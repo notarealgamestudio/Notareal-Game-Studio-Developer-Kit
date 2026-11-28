@@ -2,6 +2,7 @@
 // Move lengths follow the SvR 2009 timing bands in DESIGN.md (strikes ~40 frames, grapples ~130, getups ~70).
 #include "icw.h"
 #include "motion.h"
+#include "limb.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -122,6 +123,7 @@ typedef struct {
     int health, spirit;
     const unsigned char *mvm;   // grapple per direction (from the roster)
     int pw, tg, sp, gn;   // wrestler stats in percent: power (damage dealt), toughness (damage taken is divided by it), speed, momentum gain
+    int part[LIMB_COUNT], warned;   // body-part damage (head, body, arm, leg) and which parts have been announced
     int cool;          // AI / move cooldown
     Pose pose;
     Motion mo; int mstate;   // motion layer (render-side follow-through)
@@ -133,6 +135,7 @@ typedef struct {
 
 static W w[2];          // 0 = Steve (player), 1 = Python (CPU)
 static W ref;
+int limb_on = 1;        // body-part damage from the WRCF rules byte; 0 = the old limb-free balance
 
 static float wrap180(float a) { while (a > 180) a -= 360; while (a < -180) a += 360; return a; }
 static float dist(const W *a, const W *b) { float dx = a->x - b->x, dz = a->z - b->z; return sqrtf(dx * dx + dz * dz); }
@@ -213,11 +216,33 @@ static void bars(void)
         for (int y = 52; y < 55; y++)
             for (int x = 0; x < 62; x++)
                 sub[y * 256 + x0 + x] = (x < sw ? RGB15(31, 26, 6) : RGB15(4, 3, 1)) | BIT(15);
+        if (limb_on)                                            // body-part damage: head, body, arm, leg
+            for (int q = 0; q < LIMB_COUNT; q++) {
+                int dmg = w[i].part[q];
+                u16 c = dmg > 66 ? RGB15(31, 6, 4) : dmg > 33 ? RGB15(31, 20, 4) : RGB15(10, 26, 8);
+                for (int y = 57; y < 60; y++) for (int x = 0; x < 14; x++) sub[y * 256 + x0 + q * 16 + x] = c | BIT(15);
+            }
     }
 }
 
 // ---------------------------------------------------------------- moves
-static void hurt(W *d, int dmg) { d->health -= d->tg > 0 ? dmg * 100 / d->tg : dmg; if (d->health < 0) d->health = 0; }
+static void banner_text(const char *s, u16 col);
+static const char *const LIMB_NAME[LIMB_COUNT] = { "HEAD", "BODY", "ARM", "LEG" };
+
+// All damage goes through here so the body part is recorded wherever a hit lands.
+static void hurt_part(W *d, int dmg, int part)
+{
+    d->health -= d->tg > 0 ? dmg * 100 / d->tg : dmg; if (d->health < 0) d->health = 0;
+    if (!limb_on || part < 0 || part >= LIMB_COUNT || dmg <= 0) return;
+    int before = d->part[part];
+    d->part[part] = limb_add(before, dmg);
+    if (part != LIMB_BODY && before < 60 && d->part[part] >= 60 && !(d->warned & (1 << part))) {
+        d->warned |= 1 << part;
+        char b[28]; strcpy(b, LIMB_NAME[part]); strcat(b, " WORKED OVER");
+        banner_text(b, RGB15(31, 22, 8));
+    }
+}
+static void hurt(W *d, int dmg) { hurt_part(d, dmg, LIMB_BODY); }
 static void gain(W *a, int n)
 {
     if (a->gn > 0) n = n * a->gn / 100;
@@ -298,8 +323,9 @@ static int land_hit(W *a, W *d, int dmg, int knock)
         return 0;
     }
     if (a->pw > 0) dmg = dmg * a->pw / 100;
+    dmg = dmg * limb_power_pct(a->part[LIMB_ARM]) / 100;                 // a worked-over arm hits softer
     if (match_type == MT_NODQ || match_type == MT_CAGE || match_type == MT_LMS) dmg += dmg / 3;
-    hurt(d, dmg);
+    hurt_part(d, dmg, (a->state == S_GROUND) ? LIMB_LEG : LIMB_HEAD);   // stomps work the legs, strikes the head
     sfx(SFX_HIT);
     gain(a, (dmg * 3 + 2) / 4);                 // momentum follows the kit's table (about 3/4 of the damage)
     if (knock) set_state(d, S_KNOCK, 24);
@@ -468,7 +494,7 @@ static void update_w(W *a, W *d, int idx)
             const Pose *ps[6] = { &P_STANCE, &P_STOMPU, &P_STOMP, &P_STOMPU, &P_STOMP, &P_STANCE };
             keys(&a->pose, a->t, 6, fr, ps);
             if (a->t == 14 || a->t == 28) {
-                if (d->state == S_DOWN && dist(a, d) < 1.8f) { hurt(d, 6); gain(a, 5); sfx(SFX_HIT); motion_hit(&d->mo, 0.5f); }
+                if (d->state == S_DOWN && dist(a, d) < 1.8f) { hurt_part(d, 6, LIMB_LEG); gain(a, 5); sfx(SFX_HIT); motion_hit(&d->mo, 0.5f); }
                 motion_hit(&a->mo, 0.4f);
             }
         } else if (a->mv == 1) {                        // leap and drop the elbow
@@ -479,7 +505,7 @@ static void update_w(W *a, W *d, int idx)
             a->pose.py += 0.55f * k;
             if (a->t < 30 && dist(a, d) > 0.7f) { a->x += fx * 0.03f; a->z += fz * 0.03f; }
             if (a->t == 36) {
-                if (d->state == S_DOWN && dist(a, d) < 1.6f) { hurt(d, 11); gain(a, 8); sfx(SFX_SLAM); motion_hit(&d->mo, 0.9f); }
+                if (d->state == S_DOWN && dist(a, d) < 1.6f) { hurt_part(d, 11, LIMB_LEG); gain(a, 8); sfx(SFX_SLAM); motion_hit(&d->mo, 0.9f); }
                 motion_hit(&a->mo, 0.8f);
             }
         } else {                                        // leg drop: jump, fall back across his chest
@@ -490,7 +516,7 @@ static void update_w(W *a, W *d, int idx)
             a->pose.py += 0.5f * k;
             if (a->t < 26 && dist(a, d) > 0.7f) { a->x += fx * 0.03f; a->z += fz * 0.03f; }
             if (a->t == 34) {
-                if (d->state == S_DOWN && dist(a, d) < 1.6f) { hurt(d, 12); gain(a, 9); sfx(SFX_SLAM); motion_hit(&d->mo, 0.9f); }
+                if (d->state == S_DOWN && dist(a, d) < 1.6f) { hurt_part(d, 12, LIMB_LEG); gain(a, 9); sfx(SFX_SLAM); motion_hit(&d->mo, 0.9f); }
                 motion_hit(&a->mo, 0.7f);
             }
         }
@@ -516,7 +542,7 @@ static void update_w(W *a, W *d, int idx)
         static const int fr[3] = { 0, 6, 24 };
         const Pose *ps[3] = { &P_STANCE, &P_HIT, &P_LYING };
         keys(&a->pose, a->t, 3, fr, ps);
-        if (a->t >= a->dur) { a->pose = P_LYING; set_state(a, S_DOWN, 110 + (100 - a->health) / 2); }
+        if (a->t >= a->dur) { a->pose = P_LYING; set_state(a, S_DOWN, 110 + (100 - a->health) / 2 + limb_stun_add(a->part[LIMB_HEAD])); }
         break;
     }
     case S_FIN_A: {
@@ -548,7 +574,7 @@ static void update_w(W *a, W *d, int idx)
             else if (t < 70) { float k = (t - 46) / 24; q = P_LYINGFD; q.py = -0.70f - 0.22f * k; q.pz = 0.30f; }
             else { q = P_LYINGFD; q.pz = 0.30f; }
             pose_lerp(&a->pose, &a->pose, &q, 0.6f);
-            if (a->t == 46) { hurt(a, a->fdmg ? a->fdmg : 28); sfx(SFX_SLAM); sfx(SFX_CROWD); motion_hit(&a->mo, 0.9f); }
+            if (a->t == 46) { hurt_part(a, a->fdmg ? a->fdmg : 28, LIMB_HEAD); sfx(SFX_SLAM); sfx(SFX_CROWD); motion_hit(&a->mo, 0.9f); }
             if (a->t >= a->dur) {
                 float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f);
                 a->x += fx * 0.30f; a->z += fz * 0.30f;
@@ -579,7 +605,7 @@ static void update_w(W *a, W *d, int idx)
             else if (t < 46) { float k = (t - 20) / 26; k = k * k; q.body = -90 * k; q.py = -0.08f - 0.84f * k; q.pz = -0.10f * k; q.head = -20; }
             else { q = P_LYING; q.pz = -0.10f; }
             pose_lerp(&a->pose, &a->pose, &q, 0.6f);
-            if (a->t == 46) { hurt(a, a->fdmg ? a->fdmg : 26); sfx(SFX_SLAM); sfx(SFX_CROWD); motion_hit(&a->mo, 0.9f); }
+            if (a->t == 46) { hurt_part(a, a->fdmg ? a->fdmg : 26, LIMB_HEAD); sfx(SFX_SLAM); sfx(SFX_CROWD); motion_hit(&a->mo, 0.9f); }
             if (a->t >= a->dur) {
                 float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f);
                 a->x -= fx * 0.10f; a->z -= fz * 0.10f;
@@ -782,7 +808,7 @@ static void move(W *a, float dx, float dz)
     float len = sqrtf(dx * dx + dz * dz);
     a->speed = 0;
     if (len < 0.001f || a->state != S_IDLE) return;
-    float sp = (a->run ? 0.068f : 0.032f) * (a->sp > 0 ? a->sp / 100.0f : 1.0f);
+    float sp = (a->run ? 0.068f : 0.032f) * (a->sp > 0 ? a->sp / 100.0f : 1.0f) * limb_speed_pct(a->part[LIMB_LEG]) / 100.0f;
     a->x += dx / len * sp; a->z += dz / len * sp;
     a->speed = sp;
     a->walk += a->run ? 0.34f : 0.22f;
@@ -897,13 +923,13 @@ static void update_pin(void)
     if (pi == 1) {
         int before = pin_count;             // CPU decides just before the hand would land
         if (ph == 30) {
-            int h = p->health;
+            int h = p->health - p->part[LIMB_LEG] / 4;      // hurt legs make the CPU miss kick-outs
             if (before == 0 && h > 60) kick = 1;
             else if (before == 1 && h > 35) kick = 1;
             else if (before == 2 && h > 12 && (rand() % 100) < 70) kick = 1;
         }
     } else {
-        int need = 4 + (100 - p->health) / 7;
+        int need = 4 + (100 - p->health) / 7 + limb_kick_add(p->part[LIMB_LEG]);
         if (mash >= need && ph < 36) kick = 1;
     }
     int ropes = fabsf(p->x) > 2.25f || fabsf(p->z) > 2.25f;

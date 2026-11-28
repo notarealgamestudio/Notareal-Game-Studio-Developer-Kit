@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+/* Regression test for the N64 wrestling data writer. */
+const W = require('../kit/nrwrestling64.js');
+const assert = require('assert');
+let n = 0;
+const ok = (v, msg) => { assert.ok(v, msg); n++; };
+
+ok(W.MOVES.length === 24, '24 moves');
+ok(W.MATCHES.length === 8, '8 match types');
+ok(W.SLOTS.length === 12, '12 move slots');
+ok(W.MOVES[18].type === 'finish', 'stunner is a finisher');
+ok(W.MOVES[7].type === 'front', 'body slam is a front grapple');
+ok(W.moveChoices(9).every(m => m.type === 'finish'), 'finisher slot only offers finishers');
+ok(W.moveChoices(7).every(m => m.type === 'ground'), 'ground slot only offers ground moves');
+
+const P = {
+  meta: { title: 'Saturday Night Slam' }, console: 'n64', genre: 'wrestling',
+  cast: [
+    { name: 'Ace', skin: 1, hair: 2, hairc: 1, eyes: 1, beard: 0, top: 3, pants: 2, boots: 1, power: 92, speed: 78, tough: 88, tech: 80, gain: 70, fin: 1, heel: 0, n64taunt: 2 },
+    { name: 'Brick', skin: 5, hair: 0, hairc: 0, eyes: 2, beard: 2, top: 1, pants: 1, boots: 2, power: 100, speed: 50, tough: 100, tech: 45, gain: 55, fin: 2, heel: 1, n64taunt: 1 },
+    { name: 'Sky', skin: 3, hair: 4, hairc: 4, eyes: 3, beard: 0, top: 5, pants: 4, boots: 5, power: 55, speed: 100, tough: 55, tech: 92, gain: 88, fin: 0, heel: 0, n64taunt: 3 },
+    { name: 'Rook', skin: 6, hair: 1, hairc: 2, eyes: 1, beard: 1, top: 2, pants: 0, boots: 3, power: 70, speed: 70, tough: 70, tech: 70, gain: 70, fin: 0, heel: 1 }
+  ],
+  wrestle: { n64: { title: 'Saturday Night Slam', matchType: 3, arena: 1, difficulty: 2, minutes: 10, rules: { ropeBreak: true, countOut: false, reversals: true, limbDamage: true }, colors: { ring: [30, 4, 6], mat: [4, 8, 30], rope: [30, 30, 4], apron: [8, 8, 8] }, crowd: 1, lights: 1, logo: 1 } }
+};
+const built = W.build(P);
+ok(built.roster === 4, 'four wrestlers');
+ok(built.bytes === 64 + 52 * 4, 'payload size');
+const parsed = W.parse(built.block);
+ok(parsed.title === 'Saturday Night Slam', 'title round trip');
+ok(parsed.matchType === 3, 'match type round trip');
+ok(parsed.arena === 1 && parsed.difficulty === 2 && parsed.minutes === 10, 'settings round trip');
+ok(parsed.roster.length === 4 && parsed.roster[0].name === 'Ace', 'roster round trip');
+ok(parsed.roster[1].finisher === 20, 'finisher maps to the sixth seal');
+ok(parsed.roster[0].moves.length === 12 && parsed.roster[0].moves[0] === 0, 'moves round trip');
+
+/* The engine's 64K data window must hold the section with room for assets. */
+ok(built.block.length < 65536, 'fits the 64K NRG window');
+ok(built.block[0] === 78 && built.block[7] === 49, 'NRGDATA1 magic');
+
+/* Limit checks. */
+const P2 = { ...P, cast: P.cast.slice(0, 1) };
+assert.throws(() => W.build(P2), /at least 2/); n++;
+const P3 = { ...P, cast: P.cast.concat([{ name: 'Extra' }]) };
+ok(W.build(P3).roster === 4, 'caps at four wrestlers');
+
+/* Slots and custom move picks are preserved. */
+P.cast[0].n64moves = [1, 3, 10, 9, 8, 7, 11, 14, 17, 18, 5, 22];
+const custom = W.parse(W.build(P).block);
+ok(custom.roster[0].moves[0] === 1 && custom.roster[0].moves[2] === 10, 'custom move slots preserved');
+
+/* Choosing Nintendo 64 must keep the project on N64 and give it N64 defaults. */
+const T = require('../kit/nrtemplates.js');
+const tpl = T.apply('wrestling', { meta: {}, sprites: { hero: {}, walker: {} } }, { console: 'n64', title: 'N64 Test' });
+ok(tpl.project.console === 'n64', 'wrestling template keeps the N64 console');
+ok(tpl.project.wrestle && tpl.project.wrestle.n64 && tpl.project.wrestle.n64.title === 'N64 Test', 'wrestling template seeds N64 settings');
+ok(tpl.project.meta.title === 'N64 Test', 'wrestling template title');
+
+console.log('test_wrestling64: OK (' + n + ' checks)');

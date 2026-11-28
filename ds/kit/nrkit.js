@@ -346,9 +346,9 @@ NR.buildDSWorld = (project, assets) => {
 NR.buildDSPuzzle = P => {
     const C = P.puzzle; if (!C) throw new Error('No puzzle set up yet');
     const S = C[C.mode], b = new Uint8Array(66), dv = new DataView(b.buffer), hex = h => [1, 3, 5].map(i => parseInt((h || '#000000').slice(i, i + 2), 16) || 0);
-    const pat = ['chevron', 'diagonal', 'candy', 'diamond'];
-    b[0] = C.mode === 'bracelet' ? 1 : 0; b[1] = S.w || 8; b[2] = S.h || 8; b[3] = S.colors || 5; b[4] = Math.min(255, S.moves || 20); dv.setUint16(6, Math.min(65535, S.goal || 1000), true);
-    b[8] = S.threads || 6; b[9] = S.rows || 10; b[10] = S.tries || 6; b[11] = Math.max(0, pat.indexOf(S.pattern)); const pal = (S.palette || []).slice(0, 6); b[12] = pal.length;
+    const pat = ['chevron', 'diagonal', 'candy', 'diamond'], q = (v, a, z, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.max(a, Math.min(z, v)) : d; };
+    b[0] = C.mode === 'bracelet' ? 1 : 0; b[1] = q(S.w, 4, 12, 8); b[2] = q(S.h, 4, 12, 8); b[3] = q(S.colors, 3, 6, 5); b[4] = q(S.moves, 1, 255, 20); dv.setUint16(6, q(S.goal, 100, 65535, 1000), true);
+    b[8] = q(S.threads, 2, 8, 6); b[9] = q(S.rows, 1, 40, 10); b[10] = q(S.tries, 1, 20, 6); b[11] = Math.max(0, pat.indexOf(S.pattern)); const pal = (S.palette || []).slice(0, 6); b[12] = pal.length;
     pal.forEach((h, i) => b.set(hex(h), 16 + i * 3)); const t = String(S.title || 'Puzzle').slice(0, 31); for (let i = 0; i < t.length; i++) b[34 + i] = t.charCodeAt(i) & 127;
     const hdr = 20 + 12, off = (hdr + 15) & ~15, blk = new Uint8Array((off + b.length + 15) & ~15), v = new DataView(blk.buffer);
     blk.set([...'NRGDATA1'].map(c => c.charCodeAt(0)), 0); v.setUint32(12, blk.length, true); v.setUint32(16, 1, true);
@@ -386,7 +386,8 @@ NR.buildDSSkate = P => {
     const A = P.arcade; if (!A || A.mode !== 'skate') throw new Error('No skate game set up yet');
     let c = A.cfg || {}; const sk = NR.castFor(P, 'skate')[0]; if (sk) c = Object.assign({}, c, { sex: sk.sex, skin: sk.skin, hair: sk.hair, hairc: sk.hairc, eyes: sk.eyes, beard: sk.beard, top: sk.top, pants: sk.pants, boots: sk.boots, skaterHeight: sk.height, skaterBuild: sk.build });   // the shared cast decides who skates
     const b = new Uint8Array(120), dv = new DataView(b.buffer), u = (i, v) => dv.setUint16(i * 2, Math.max(0, Math.min(65535, Math.round(+v || 0))), true);
-    u(0, (c.spot || 0) % 3); u(1, c.seconds || 120); u(2, c.goalScore || 0); u(3, (c.maxSpeed || 4.2) * 4.05); u(4, (c.ollie || 4.6) * 4.13); u(5, (c.gravity || .24) * 45.8);
+    const L = (typeof require === 'function' ? require('./nrlimits.js') : root.NRLimits).SKATE, q = (v, r, d) => { v = +v; return Number.isFinite(v) ? Math.max(r[0], Math.min(r[1], v)) : d; };
+    u(0, (c.spot || 0) % 3); u(1, q(c.seconds, L.seconds, 120)); u(2, q(c.goalScore, L.goalScore, 0)); u(3, q(c.maxSpeed, L.maxSpeed, 4.2) * 4.05); u(4, q(c.ollie, L.ollie, 4.6) * 4.13); u(5, q(c.gravity, L.gravity, .24) * 45.8);
     [c.sex, c.skin, c.hair, c.hairc, c.eyes, c.beard, c.top, c.pants, c.boots].forEach((v, i) => u(6 + i, v)); u(15, (c.skaterHeight || 1) * 100); u(16, (c.skaterBuild || 1) * 100);
     const t = String(c.title || 'Skate Session').slice(0, 30).toUpperCase(); for (let i = 0; i < t.length; i++) b[40 + i] = t.charCodeAt(i) & 127;
     const hdr = 20 + 12, off = (hdr + 15) & ~15, blk = new Uint8Array((off + b.length + 15) & ~15), v = new DataView(blk.buffer);
@@ -405,6 +406,7 @@ NR.castFor = (P, game) => (P.cast || []).filter(c => !c.games || c.games[game] !
 NR.buildDSWrestling = P => {
     const W = P.wrestle || NR.WRESTLE_DEFAULT(), cast = NR.castFor(P, 'wrestling'), R = (cast.length >= 2 ? cast : (W.roster || [])).slice(0, 8); if (R.length < 2) throw new Error('A wrestling game needs at least 2 wrestlers');
     const pl = new Uint8Array(4 + 40 * R.length); pl[0] = R.length; pl[1] = W.matchType == null ? 5 : Math.max(0, Math.min(5, W.matchType | 0));
+    pl[2] = W.limbs === false ? 0 : 1;   // rules byte bit 0: body-part damage (worked legs slow you, a hurt arm hits softer, head damage keeps you down)
     R.forEach((w, i) => { const o = 4 + i * 40, nm = String(w.name || 'WRESTLER').slice(0, 15).toUpperCase(); for (let k = 0; k < nm.length; k++) pl[o + k] = nm.charCodeAt(k) & 127;
         [w.sex, w.skin, w.hair, w.hairc, w.eyes, w.beard, w.top, w.pants, w.boots].forEach((v, k) => { pl[o + 16 + k] = (+v || 0) & 255; });
         pl[o + 25] = Math.round((w.height || 1) * 100); pl[o + 26] = Math.round((w.build || 1) * 100); pl[o + 27] = (w.fin || 0) & 3; pl[o + 28] = w.heel ? 1 : 0; pl[o + 29] = (w.preset || 0) % 3; pl[o + 30] = (w.key || 0) % 12; pl[o + 31] = Math.max(60, Math.min(200, +w.tempo || 120)); [w.power, w.tough, w.speed, w.gain].forEach((v, k) => { pl[o + 32 + k] = Math.max(40, Math.min(200, Math.round(+v || 100))); });
@@ -456,6 +458,41 @@ NR.shmupDesign = d => {
     wv.forEach((w, k) => { const o = 56 + k * 6, at = cl(w.at, 0, 65535); b[o] = at & 255; b[o + 1] = at >> 8; b[o + 2] = cl(w.type, 0, Math.max(0, ty.length - 1)); b[o + 3] = cl(w.n, 1, 12); b[o + 4] = cl(w.form, 0, 3); b[o + 5] = cl(w.x, 0, 255); });
     return b;
 };
+/* The Gradius campaign for the DS arcade engine (kit/nrgradius.js on the PC side). CMP4:
+ *   [0]=1 [1] stages (1-4) [2] flags (bit0 = power-ups) [3] 0, then u32 offsets at 4 + 4k,
+ *   then one 160-byte record per stage laid out exactly like SHMP, except:
+ *     [6] = the stage's exclusive power id (255 = none) and enemy type byte 7 = carrier code
+ *     (0 plain, 1 the common capsule cycle, 2 the stage's exclusive). Enemy colour bytes use the
+ *     engine's extended palette: 1 gold, 2 green, 3 purple, 4 white, 5 red, 6 bright green, 7 blue,
+ *     8 magenta (the capsule), 9 amber. */
+NR.GRADIUS_POWER_ID = { speed: 0, rapid: 1, shield: 2, option: 3, missile: 4, spread: 5, nova: 6 };
+NR.GRADIUS_PALETTE = [['#ffd24a', 1], ['#5be08a', 2], ['#c07aff', 3], ['#ffffff', 4], ['#ff4a4a', 5], ['#4aff8a', 6], ['#4a9bff', 7], ['#ff4ad2', 8], ['#ffb03a', 9]];
+NR.gradiusColour = tint => { const t = String(tint || '').toLowerCase(), hit = NR.GRADIUS_PALETTE.find(p => p[0] === t); return hit ? hit[1] : 4; };
+NR.shmupCampaign = camp => {
+    const st = (camp && camp.stages) || camp;
+    if (!Array.isArray(st)) throw new Error('A campaign needs a list of stages');
+    if (st.length < 1 || st.length > 4) throw new Error('A campaign has 1-4 stages (got ' + st.length + ')');
+    const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v || 0)));
+    const blocks = st.map((s, i) => {
+        const ty = (s.types || []).slice(0, 6), wv = (s.waves || []).slice(0, 16).sort((p, q) => p.at - q.at);
+        if (!ty.length) throw new Error('Stage ' + (i + 1) + ' needs at least one enemy type');
+        if (!wv.length) throw new Error('Stage ' + (i + 1) + ' needs at least one wave');
+        if (!ty.some(t => t.carrier === 'common')) throw new Error('Stage ' + (i + 1) + ' has no common (capsule) carrier');
+        const sp = s.special == null ? 255 : NR.GRADIUS_POWER_ID[s.special];
+        if (s.special != null && sp === undefined) throw new Error('Stage ' + (i + 1) + ' has an unknown exclusive power-up: ' + s.special);
+        const b = new Uint8Array(160);
+        b[0] = 1; b[1] = ty.length; b[2] = wv.length;
+        b[3] = cl(s.boss && s.boss.hp, 0, 255); b[4] = cl(s.boss && s.boss.pattern, 0, 2); b[5] = cl(s.boss && s.boss.fire, 0, 255);
+        b[6] = sp === undefined ? 255 : sp; b[7] = 0;
+        ty.forEach((t, k) => { const o = 8 + k * 8; b[o] = cl(t.hp, 1, 60); b[o + 1] = cl((t.speed || 1) * 4, 1, 24); b[o + 2] = cl(t.pattern, 0, 3); b[o + 3] = cl((t.fire || 0) / 4, 0, 255); b[o + 4] = cl((t.score || 100) / 10, 1, 250); b[o + 5] = NR.gradiusColour(t.tint); b[o + 6] = cl(t.size, 0, 2); b[o + 7] = t.carrier === 'common' ? 1 : t.carrier === 'special' ? 2 : 0; });
+        wv.forEach((w, k) => { const o = 56 + k * 6, at = cl(w.at, 0, 65535); b[o] = at & 255; b[o + 1] = at >> 8; b[o + 2] = cl(w.type, 0, Math.max(0, ty.length - 1)); b[o + 3] = cl(w.n, 1, 12); b[o + 4] = cl(w.form, 0, 3); b[o + 5] = cl(w.x, 0, 255); });
+        return b;
+    });
+    const head = 4 + blocks.length * 4, out = new Uint8Array(head + blocks.length * 160), dv = new DataView(out.buffer);
+    out[0] = 1; out[1] = blocks.length; out[2] = 1; out[3] = 0;
+    blocks.forEach((b, i) => { dv.setUint32(4 + i * 4, head + i * 160, true); out.set(b, head + i * 160); });
+    return out;
+};
 /* RACE: [0]=1 [1] sections [4..6] grass rgb; sections at 8 + 2k: length (x50 units), curve (signed) */
 NR.raceDesign = d => { const t = d.track.slice(0, 16), b = new Uint8Array(8 + t.length * 2 + 8), g = d.grass || [42, 138, 42]; b[0] = 1; b[1] = t.length; for (let i = 0; i < 3; i++) b[4 + i] = Math.max(0, Math.min(255, g[i] | 0)); t.forEach((q, k) => { b[8 + k * 2] = Math.max(1, Math.min(20, q.len | 0)); b[9 + k * 2] = Math.max(-6, Math.min(6, Math.round(q.curve || 0))) & 255; }); return b; };
 /* BRWL: [0]=1 [1] types [2] waves [3] boss hp [4] boss dmg; types at 8 + 6k: hp, speed x4, dmg, score/10, colour; waves at 40 + 3k: type, n, side */
@@ -481,7 +518,11 @@ NR.buildDSArcade = (P, scenes) => {
         dv.setUint16(20, rgb15(hex(cfg.color)), true); dv.setUint16(22, rgb15(hex(cfg.color2)), true); const t = String(cfg.title || 'Arcade').slice(0, 31); for (let i = 0; i < t.length; i++) b[24 + i] = t.charCodeAt(i) & 127; return b; };
     const cfg = A.cfg || {}, b = mk(A.mode, cfg);
     const sections = [['ARCF', b]];
-    if (!scenes && A.mode === 'shmup' && cfg.design && cfg.design.types && cfg.design.waves) sections.push(['SHMP', NR.shmupDesign(cfg.design)]);
+    if (!scenes && A.mode === 'shmup' && cfg.campaign) {
+        const camp = cfg.campaign === 'gradius' ? (typeof NRArcade !== 'undefined' ? NRArcade : require('./nrgradius.js')).gradiusCampaign() : cfg.campaign;
+        sections.push(['CMP4', NR.shmupCampaign(camp)]);
+    }
+    else if (!scenes && A.mode === 'shmup' && cfg.design && cfg.design.types && cfg.design.waves) sections.push(['SHMP', NR.shmupDesign(cfg.design)]);
     if (!scenes && A.mode === 'falling' && cfg.design && Array.isArray(cfg.design.pieces) && cfg.design.pieces.length) sections.push(['FALD', NR.fallingDesign(cfg.design)]);
     if (!scenes && A.mode === 'maze' && cfg.design && Array.isArray(cfg.design.rows)) { const A2 = typeof NRArcade !== 'undefined' ? NRArcade : require('./nrarcade.js'); const bad = A2.mazeCheck(cfg.design.rows); if (bad.length) throw new Error('The maze design has a problem: ' + bad[0]); sections.push(['MAZD', NR.mazeDesign(cfg.design)]); }
     if (!scenes && A.mode === 'memory' && cfg.design && Array.isArray(cfg.design.cards) && cfg.design.cards.length >= 2) sections.push(['MEMC', NR.memoryDesign(cfg.design)]);

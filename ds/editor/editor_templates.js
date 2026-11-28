@@ -1,18 +1,14 @@
 /* Templates, Arcade games and "Make me a game" (v1.1). One starter for every game type; works offline, the AI is optional. */
 const TPL = { family: 'All', ai: { kind: (typeof window !== 'undefined' && window.NR_DESKTOP) ? 'bundled' : 'none', url: '', model: '' }, log: [], busy: false };
 function tplBase() { return (P && P.sprites && P.tileset && P.songs && P.songs.length) ? P : EXAMPLE; }
-/* every new game starts with a Timeline plan: title -> the game's own sections -> credits. Each section is editable in the Timeline tab and the tab that owns it. */
+/* Every new game starts with a Timeline plan: title -> the game's own sections -> credits. NRTimeline.forProject
+ * knows every game type (platformer, race, RPG, fight, puzzle, rhythm, bracelet shop, god sim, every arcade engine),
+ * so a game of any kind opens on a timeline that already contains its own game. Each section is editable in the
+ * Timeline tab and in the tab that owns it. */
 function tplTimeline(p, r) {
-    const T = NRTimeline, steps = [], ttl = (p.arcade && p.arcade.cfg && p.arcade.cfg.title) || p.title || p.name || 'My Game';
-    steps.push(T.step('title', { title: 'Title screen', text: ttl }));
-    if (r.engine === 'race' && p.console === 'ds' && p.arcade && p.arcade.mode) steps.push(T.step('arcade', { title: ttl, mode: p.arcade.mode, cfg: p.arcade.cfg || {} }));   // the DS runs racing as the arcade engine
-    else if (r.engine === 'side2d' || r.engine === 'race') (p.levels || []).forEach((L, i) => steps.push(T.step(r.engine === 'race' ? 'race' : 'level', { title: L.name || 'Level ' + (i + 1), level: i })));
-    else if (r.engine === 'world') steps.push(T.step('world', { title: (p.world && p.world.maps && p.world.maps[0] && p.world.maps[0].name) || 'World', map: p.world && p.world.maps && p.world.maps[0] ? p.world.maps[0].id : '' }));
-    else if (r.engine === 'fight') steps.push(T.step('fight', { title: 'Match' }));
-    else if (r.engine === 'puzzle') steps.push(T.step('puzzle', { title: 'Puzzle' }));
-    else if (p.arcade && p.arcade.mode) steps.push(T.step('arcade', { title: ttl, mode: p.arcade.mode, cfg: p.arcade.cfg || {} }));
-    steps.push(T.step('credits', { title: 'Credits' }));
-    return steps;
+    const T = NRTimeline, ttl = (p.arcade && p.arcade.cfg && p.arcade.cfg.title) || (p.meta && p.meta.title) || p.title || p.name || 'My Game';
+    const own = T.forProject(p, r && r.engine);
+    return [T.step('title', { title: 'Title screen', text: ttl }), ...own, T.step('credits', { title: 'Credits' })];
 }
 function applyResult(r) {
     P = r.project; curLevel = 0; imgCache.clear();
@@ -71,6 +67,7 @@ async function playArcade() {
     const A = P.arcade, cv = el('canvas', { width: 320, height: 240, class: 'pix play' }), k = {}; cv.style.cssText = 'width:640px;height:480px;image-rendering:pixelated';
     const kd = e => { k[e.key] = true; if (e.key === ' ') k.z = true; if (e.key === 'Escape') close(); if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); }, ku = e => { k[e.key] = false; if (e.key === ' ') k.z = false; };
     addEventListener('keydown', kd); addEventListener('keyup', ku);
+    if (A.mode === 'rpg3d' && P.berea) A.cfg.berea = P.berea;
     const game = NRArcade.play(cv, A.mode, A.cfg, { keys: k, seed: Date.now() & 0xffff }); window.__arcade = game;
     const close = () => { game.stop(); removeEventListener('keydown', kd); removeEventListener('keyup', ku); m.remove(); };
     const m = modal('🕹 ' + (A.cfg.title || 'Arcade'), el('div', {}, cv, el('p', { class: 'hint' }, NRArcade.MODES[A.mode].controls + ' · Z/Space = A · X = B · C = Y · Esc closes')), [['Close', () => { close(); return false; }, 'alt']]);
@@ -127,7 +124,8 @@ function builderTab(main) {
         TPL.ai.kind !== 'none' ? el('button', { class: 'alt', onclick: async () => { try { const r = await aiClient()('Reply with {"ok":1}', { maxTokens: 20 }); st.textContent = 'AI answered: ' + String(r).slice(0, 60); } catch (e) { st.textContent = 'AI did not answer: ' + e.message; } } }, 'Test') : ''));
     box.append(ai); main.append(box);
     /* assistant with tools: does what the buttons do */
-    const ctx = () => ({ P: () => P, tesRef: () => bereaRef(), codedb: () => CODEDB.concat(labLoad()), measured: () => MEASURED, refs: () => REFS, catalog: () => CATALOG, hooks: { markDirty: () => { dirty = true; }, useTemplate: (id, o) => useTemplate(id, o), exportRom: () => exportRom(), openTab: t => { if (!window.NR_TABS_OK(t)) return false; tab = t; renderAll(); return true; } } });
+    const ctx = () => ({ P: () => P, tesRef: () => bereaRef(), codedb: () => CODEDB.concat(labLoad()), measured: () => MEASURED, refs: () => REFS, catalog: () => CATALOG, hooks: { markDirty: () => { dirty = true; }, useTemplate: (id, o) => useTemplate(id, o), exportRom: () => exportRom(), saveFile: () => saveFile(), play: () => testPlay(), newProject: () => wizard(), openProject: () => openFile(), currentTab: () => tab, openTab: t => { if (!window.NR_TABS_OK(t)) return false; tab = t; renderAll(); return true; },
+        makeGame: async (text, con) => { try { const r = await NRAI.make(text, tplBase(), aiClient(), null, con ? { console: con } : undefined); if (!r || !r.project) return { ok: false, msg: 'The planner did not produce a game.' }; const use = () => { applyResult(r); return { ok: true, msg: 'Built ' + (r.project.meta.title || 'the game') + '.', data: { title: r.project.meta.title, genre: r.project.genre, engine: r.engine } }; }; if (P && dirty) { modal('Replace your game?', el('p', {}, 'The new game \"' + r.project.meta.title + '\" is ready. Starting it replaces the one you are working on.'), [['Cancel', () => true, 'alt'], ['Use it', () => { use(); return true; }, 'go']]); return { ok: true, msg: 'The new game is ready; confirm \"Use it\" in the window.' }; } return use(); } catch (e) { return { ok: false, msg: 'Make me a game failed: ' + e.message }; } } } });
     const ask = el('input', { placeholder: 'Tell the assistant what to change: "4 player kart game, 3 rivals, 5 laps", "late game long blade", "validate the campaign"...', style: 'width:100%' }), out = el('pre', { class: 'hint', style: 'white-space:pre-wrap;min-height:40px' }, '');
     const run = async () => { if (!ask.value.trim()) return; const r = await NRTools.agent(ask.value, ctx(), TPL.ai.kind !== 'none' ? aiClient() : null); out.textContent = (r.understood ? '(' + (r.source === 'ai' ? 'local AI' : 'keywords') + ')\n' : 'I did not understand. Tools I can use:\n' + NRTools.list().map(t => '• ' + t.about).join('\n')) + r.steps.map(s => (s.ok ? '✔ ' : '✘ ') + s.msg).join('\n'); if (P) { renderAssistKeep = true; } };
     let renderAssistKeep = false;

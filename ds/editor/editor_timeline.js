@@ -32,7 +32,9 @@ function tlSel(opts, val, on, w) { return el('select', { style: w ? 'width:' + w
 
 function timelineTab(main) {
     const TL = NRTimeline, steps = TL.get(P), con = P.console || 'pc', box = el('div', { class: 'pane' });
-    if (!steps.length && !P.tlTouched && ((P.levels || []).length + (P.cutscenes || []).length + (P.arcade ? 1 : 0))) { steps.push(...TL.fromProject(P)); P.tlTouched = true; }
+    /* any game type can start here: NRTimeline.forProject knows every engine, so a rhythm set, a bracelet shop, a
+       god sim or an RPG opens with its own section instead of an empty track */
+    if (!steps.length && !P.tlTouched) { const auto = TL.forProject(P); if (auto.length) { steps.push(...auto); P.tlTouched = true; } }
     const sel = steps.find(s => s.id === TLS.sel) || null; if (!sel) TLS.sel = null;
     const redraw = () => { dirty = true; P.tlTouched = true; renderAll(); }, add = (id, at) => { const s = TL.fromPalette(id); if (!s) return; if (s.type === 'level' && !(P.levels || [])[0]) { notify('Make a level on the Levels tab first, then add it here.'); return; } at = at == null ? steps.length : at; steps.splice(at, 0, s); TLS.sel = s.id; redraw(); };
     box.append(el('h2', {}, '🧭 Timeline'), el('p', { class: 'hint' }, 'Your whole game in order. Drag sections from the left onto the track, drag clips to reorder, click one to edit it. One game can switch genre at every clip: walk around a 3D town, drive (transition), fight, step into an arcade room full of mini games.'));
@@ -60,7 +62,8 @@ function timelineTab(main) {
     const end = el('div', { class: 'tlclip', style: 'width:90px;background:#222;border:2px dashed #666;cursor:default', ondragover: e => e.preventDefault(), ondrop: e => drop(e, steps.length) }, el('small', {}, '+ drop here'), el('small', {}, 'THE END')); lane.append(end);
     track.ondragover = e => e.preventDefault(); track.ondrop = e => { if (e.target === track) drop(e, steps.length); };
     track.append(lane, mlane, blane);
-    if (!steps.length) track.append(el('p', { class: 'hint' }, 'Nothing here yet. Click or drag a section from the left, or load a ready-made timeline below.'));
+    if (!steps.length) track.append(el('p', { class: 'hint' }, 'Nothing here yet. Click or drag a section from the left, or load a ready-made timeline below. Every game type has a section here: platformer levels, races, RPG maps, fights, puzzles, rhythm sets, the bracelet shop, the god sim and every arcade engine.'),
+        el('button', { class: 'alt', onclick: () => { const auto = TL.forProject(P); if (!auto.length) { notify('This project has no game content yet - pick a template or add a section from the left.'); return; } steps.push(...auto); P.tlTouched = true; TLS.sel = auto[0].id; redraw(); } }, 'Add this game\'s own section'));
     /* DS bottom-screen lane: only for DS games */
     const showDS = con === 'ds' || TLS.ds, dsBox = el('div', {});
     if (showDS) {
@@ -114,7 +117,7 @@ function tlInspector(s, steps, redraw) {
     }
     if (s.type === 'level' || s.type === 'race' || s.type === 'fps') box.append(el('label', {}, 'Level ', tlSel((P.levels || []).map((L, k) => [k, L.name || 'Level ' + (k + 1)]), s.level | 0, v => set('level', +v))));
     if (s.type === 'world' && P.world) box.append(el('label', {}, 'Map ', tlSel((P.world.maps || []).map(m => [m.id, m.name]), s.map, v => set('map', v))));
-    if (['rpg', 'puzzle', 'fight'].includes(s.type)) box.append(el('p', { class: 'hint' }, s.type === 'puzzle' ? 'Settings: Puzzle tab.' : s.type === 'fight' ? 'Settings: Fighting tab.' : 'Settings: World tab.'));
+    if (['rpg', 'puzzle', 'fight', 'sigil', 'bracelet', 'godsim'].includes(s.type)) box.append(el('p', { class: 'hint' }, 'Settings: ' + ({ puzzle: 'Puzzle tab', fight: 'Fighting tab', world: 'World tab', sigil: 'Rhythm & music tab', bracelet: 'Bracelet tab', godsim: 'God sim tab' }[s.type] || 'World tab') + '.'));
     /* how the section starts, sounds and ends */
     box.append(el('h3', {}, 'Music, transition and what happens next'),
         el('div', { class: 'row wrap' }, el('label', {}, '♪ Music ', tlSel([['', '↪ keep what is playing'], ['-1', '🔇 silence'], ...(P.songs || []).map((sg, k) => [String(k), '♪ ' + (sg.name || sg.style || 'Song ' + (k + 1))])], s.music == null ? '' : String(s.music), v => { s.music = v === '' ? null : +v; redraw(); })),

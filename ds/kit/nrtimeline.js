@@ -23,16 +23,19 @@ T.TYPES = {
     arcade: { label: 'Arcade / sport / mission game', family: 'arcade', group: 'Minigames & arcade', icon: '🕹', about: 'Any Arcade-tab engine: skateboarding, military missions, zombie rounds, bracelet shop, shooter, racing, brawler, puzzles, basketball, arcade room...' },
     world: { label: 'Open-world map', family: 'world', group: 'Open world & adventure', icon: '🗺', about: 'A World-tab map played top-down (PC / Xbox / DS).' },
     puzzle: { label: 'Puzzle game', family: 'puzzle', group: 'Minigames & arcade', icon: '🧩', about: 'Match-3 or bracelet pattern puzzle (PC / DS).' },
-    fight: { label: 'Fight / wrestling match', family: 'fight', group: 'Fighting & wrestling', icon: '🤼', about: 'A match from the Fight tab (PC / DS).' }
+    fight: { label: 'Fight / wrestling match', family: 'fight', group: 'Fighting & wrestling', icon: '🤼', about: 'A match from the Fight tab (PC / DS).' },
+    sigil: { label: 'Rhythm / music maker', family: 'music', group: 'Music & rhythm', icon: '🎚', about: 'The Sigil music workstation: the player performs a song set (Rhythm tab). PC / Xbox and the Memphis Sigil DS ROM.' },
+    bracelet: { label: 'Bracelet shop', family: 'bracelet', group: 'Open world & adventure', icon: '📿', about: 'The bracelet shop / bead arranging game (Bracelet tab). PC / Xbox and the DS bracelet ROM.' },
+    godsim: { label: 'Cosmos Keeper (god sim)', family: 'godsim', group: 'Open world & adventure', icon: '🌌', about: 'The god sim: 12 stages from the Big Bang to the Singularity (God sim tab). PC / Xbox and the Cosmos Keeper DS ROM.' }
 };
 T.TRANSITIONS = { cut: 'Cut', fade: 'Fade', wipe: 'Wipe', door: 'Door', vehicle: 'Vehicle (speed lines)', portal: 'Portal (iris)' };
-T.GROUPS = ['Screens & story', 'Open world & adventure', 'Action & shooters', 'Platformer', 'Racing & vehicles', 'Fighting & wrestling', 'Sports', 'Minigames & arcade'];
-T.COLORS = { 'Screens & story': '#6a7fd8', 'Open world & adventure': '#3fae6a', 'Action & shooters': '#d8584a', 'Platformer': '#e0a63a', 'Racing & vehicles': '#e0703a', 'Fighting & wrestling': '#b04ad8', 'Sports': '#3aa8c8', 'Minigames & arcade': '#d84a9a' };
+T.GROUPS = ['Screens & story', 'Open world & adventure', 'Action & shooters', 'Platformer', 'Racing & vehicles', 'Fighting & wrestling', 'Music & rhythm', 'Sports', 'Minigames & arcade'];
+T.COLORS = { 'Screens & story': '#6a7fd8', 'Open world & adventure': '#3fae6a', 'Action & shooters': '#d8584a', 'Platformer': '#e0a63a', 'Racing & vehicles': '#e0703a', 'Fighting & wrestling': '#b04ad8', 'Music & rhythm': '#7a5ad8', 'Sports': '#3aa8c8', 'Minigames & arcade': '#d84a9a' };
 /* the palette on the left of the timeline: every kind of section a game can have, named the way players name them. mode = an Arcade-tab engine */
 T.PALETTE = [
     { id: 'title', type: 'title' }, { id: 'loading', type: 'loading' }, { id: 'cutscene', type: 'cutscene' }, { id: 'dialogue', type: 'dialogue' }, { id: 'menu', type: 'menu' }, { id: 'credits', type: 'credits' }, { id: 'transition', type: 'transition' },
     { id: 'rpg', type: 'rpg' }, { id: 'world', type: 'world' }, { id: 'open3d', type: 'arcade', mode: 'sandbox3d', label: '3D open world', icon: '🌆', group: 'Open world & adventure' }, { id: 'rpg3d', type: 'arcade', mode: 'rpg3d', label: '3D open-world RPG', icon: '☢', group: 'Open world & adventure' },
-    { id: 'store3d', type: 'arcade', mode: 'store3d', label: 'Store job sim (3D)', icon: '🏪', group: 'Open world & adventure' }, { id: 'life3d', type: 'arcade', mode: 'life3d', label: 'Life sim (3D town)', icon: '🏡', group: 'Open world & adventure' }, { id: 'sim', type: 'arcade', mode: 'sim', label: 'City builder', icon: '🏙', group: 'Open world & adventure' },
+    { id: 'store3d', type: 'arcade', mode: 'store3d', label: 'Store job sim (3D)', icon: '🏪', group: 'Open world & adventure' }, { id: 'life3d', type: 'arcade', mode: 'life3d', label: 'Life sim (3D town)', icon: '🏡', group: 'Open world & adventure' }, { id: 'alife', type: 'arcade', mode: 'alife', label: 'Artificial Life (3D household)', icon: '🏠', group: 'Open world & adventure' }, { id: 'sim', type: 'arcade', mode: 'sim', label: 'City builder', icon: '🏙', group: 'Open world & adventure' },
     { id: 'godsim', type: 'arcade', mode: 'godsim', label: 'God sim', icon: '🌌', group: 'Open world & adventure' }, { id: 'craft', type: 'arcade', mode: 'craft', label: 'Bracelet shop (life sim)', icon: '📿', group: 'Open world & adventure' },
     { id: 'fps', type: 'arcade', mode: 'fps', label: 'First-person shooter', icon: '🔫', group: 'Action & shooters' }, { id: 'military', type: 'arcade', mode: 'military', label: 'Military shooter / zombies', icon: '🪖', group: 'Action & shooters' }, { id: 'warfare3d', type: 'arcade', mode: 'warfare3d', label: '3D warfare (large map)', icon: '💥', group: 'Action & shooters' },
     { id: 'rail', type: 'arcade', mode: 'rail', label: 'Rail shooter', icon: '🎯', group: 'Action & shooters' }, { id: 'shmup', type: 'arcade', mode: 'shmup', label: 'Shoot-em-up', icon: '🚀', group: 'Action & shooters' }, { id: 'brawler', type: 'arcade', mode: 'brawler', label: 'Beat-em-up', icon: '👊', group: 'Action & shooters' },
@@ -42,7 +45,8 @@ T.PALETTE = [
     { id: 'hoops', type: 'arcade', mode: 'hoops', label: 'Hoop shootout', icon: '🏀', group: 'Sports' }, { id: 'basketball', type: 'arcade', mode: 'basketball', label: 'Basketball 2-on-2', icon: '🏀', group: 'Sports' }, { id: 'baseball', type: 'arcade', mode: 'baseball', label: 'Baseball', icon: '⚾', group: 'Sports' }, { id: 'skate', type: 'arcade', mode: 'skate', label: 'Skateboarding', icon: '🛹', group: 'Sports' }, { id: 'airhockey', type: 'arcade', mode: 'airhockey', label: 'Air hockey', icon: '🏒', group: 'Sports' },
     { id: 'room', type: 'arcade', mode: 'room', label: 'Arcade room (walk-in, machines)', icon: '🕹', group: 'Minigames & arcade' }, { id: 'claw', type: 'arcade', mode: 'claw', label: 'Claw machine', icon: '🧸', group: 'Minigames & arcade' },
     { id: 'puzzle', type: 'puzzle', label: 'Match-3 / bracelet arrange' }, { id: 'falling', type: 'arcade', mode: 'falling', label: 'Falling blocks', icon: '🟪', group: 'Minigames & arcade' }, { id: 'memory', type: 'arcade', mode: 'memory', label: 'Memory pairs', icon: '🃏', group: 'Minigames & arcade' },
-    { id: 'breakout', type: 'arcade', mode: 'breakout', label: 'Breakout', icon: '🧱', group: 'Minigames & arcade' }, { id: 'coloring', type: 'arcade', mode: 'coloring', label: 'Coloring book', icon: '🖍', group: 'Minigames & arcade' }
+    { id: 'breakout', type: 'arcade', mode: 'breakout', label: 'Breakout', icon: '🧱', group: 'Minigames & arcade' }, { id: 'coloring', type: 'arcade', mode: 'coloring', label: 'Coloring book', icon: '🖍', group: 'Minigames & arcade' },
+    { id: 'sigil', type: 'sigil' }, { id: 'bracelet', type: 'bracelet' }, { id: 'cosmos', type: 'godsim', label: 'Cosmos Keeper (god sim)' }
 ].map(p => { const t = T.TYPES[p.type]; return Object.assign({ label: t.label, icon: t.icon, group: t.group }, p); });
 /* palette entries that can actually be built right now (an engine that is not loaded is hidden) */
 T.palette = () => T.PALETTE.filter(p => p.type !== 'arcade' || (Arcade && Arcade.MODES && Arcade.MODES[p.mode]));
@@ -51,26 +55,48 @@ T.fromPalette = id => { const p = T.PALETTE.find(x => x.id === id); if (!p) retu
 T.DS_ARCADE = ['shmup', 'breakout', 'race', 'fps', 'brawler', 'falling', 'memory', 'sim', 'paint', 'hoops', 'music', 'coloring', 'maze'];
 /* which step families a console can hold in ONE game: a small-console ROM is a single engine; DS holds one engine ROM; PC / Xbox mix everything */
 T.CAN = {
-    pc: ['story', 'platformer', 'race', 'rpg', 'fps3d', 'arcade', 'world', 'puzzle', 'fight'], xbox: ['story', 'platformer', 'race', 'rpg', 'fps3d', 'arcade', 'world', 'puzzle', 'fight'],
-    ds: ['story', 'platformer', 'world', 'puzzle', 'fight', 'arcade'], snes: ['story', 'platformer'], gb: ['story', 'platformer', 'race', 'rpg'], gbc: ['story', 'platformer', 'race', 'rpg'], nes: ['story', 'platformer', 'race', 'rpg'],
-    gba: ['story', 'platformer', 'race', 'rpg'], n64: ['story', 'platformer', 'race', 'rpg', 'fps3d'], psx: ['story', 'platformer', 'race', 'rpg', 'fps3d']
+    pc: ['story', 'platformer', 'race', 'rpg', 'fps3d', 'arcade', 'world', 'puzzle', 'fight', 'music', 'bracelet', 'godsim'], xbox: ['story', 'platformer', 'race', 'rpg', 'fps3d', 'arcade', 'world', 'puzzle', 'fight', 'music', 'bracelet', 'godsim'],
+    ds: ['story', 'platformer', 'world', 'puzzle', 'fight', 'arcade', 'music', 'bracelet', 'godsim'], snes: ['story', 'platformer', 'race', 'arcade'], gb: ['story', 'platformer', 'race', 'rpg', 'world'], gbc: ['story', 'platformer', 'race', 'rpg', 'world'], nes: ['story', 'platformer', 'race', 'rpg', 'world'],
+    gba: ['story', 'platformer', 'race', 'rpg', 'world'], n64: ['story', 'platformer', 'race', 'rpg', 'world', 'fps3d', 'arcade', 'fight'], psx: ['story', 'platformer', 'race', 'rpg', 'world', 'fps3d', 'arcade']
 };
 let uid = 1; T.newId = () => 's' + (uid++) + Math.floor(Math.random() * 1e4).toString(36);
 T.step = (type, o = {}) => Object.assign({ id: T.newId(), type, title: o.title || T.TYPES[type].label, text: '', speaker: '', mode: '', cfg: {}, level: 0, map: '', onWin: 'next', onLose: T.TYPES[type].family === 'story' ? 'next' : 'retry', needs: '', sets: '', reward: 0, music: null, transition: '', dur: 0, lines: [], choices: [], triggers: [] }, o);
 /* rough length in seconds, for the width of a clip on the timeline ruler */
-T.length = s => { if (s.dur) return s.dur / 60; const t = s.type; if (t === 'title') return 4; if (t === 'loading') return 3; if (t === 'cutscene') return 6; if (t === 'dialogue') return Math.max(4, (s.lines && s.lines.length || String(s.text || '').split('\n').length) * 4); if (t === 'menu') return 4; if (t === 'credits') return 20; if (t === 'transition') return 1.5; if (t === 'arcade') { if (s.mode === 'room') return 120; return 90; } if (t === 'level') return 120; if (t === 'race') return 90; if (t === 'rpg' || t === 'world') return 300; if (t === 'fight') return 150; return 60; };
+T.length = s => { if (s.dur) return s.dur / 60; const t = s.type; if (t === 'title') return 4; if (t === 'loading') return 3; if (t === 'cutscene') return 6; if (t === 'dialogue') return Math.max(4, (s.lines && s.lines.length || String(s.text || '').split('\n').length) * 4); if (t === 'menu') return 4; if (t === 'credits') return 20; if (t === 'transition') return 1.5; if (t === 'arcade') { if (s.mode === 'room') return 120; return 90; } if (t === 'level') return 120; if (t === 'race') return 90; if (t === 'rpg' || t === 'world') return 300; if (t === 'fight') return 150; if (t === 'sigil') return 180; if (t === 'bracelet') return 240; if (t === 'godsim') return 300; return 60; };
 T.get = P => (P.timeline = Array.isArray(P.timeline) ? P.timeline : []);
-/* a timeline from what the project already has, so old projects open with a sensible one */
-T.fromProject = P => {
-    const out = [];
-    for (const c of (P.cutscenes || []).filter(c => c.when === 'intro')) out.push(T.step('cutscene', { title: 'Intro', text: c.text, speaker: c.speaker }));
-    if (P.arcade && P.arcade.mode && !(P.levels || []).length) out.push(T.step('arcade', { title: (P.arcade.cfg && P.arcade.cfg.title) || 'Game', mode: P.arcade.mode, cfg: P.arcade.cfg || {} }));
-    const ty = P.miniMode === 'race' ? 'race' : P.miniMode === 'fps' ? 'fps' : 'level';
-    (P.levels || []).forEach((L, i) => { for (const c of (P.cutscenes || []).filter(c => c.when === 'level' && (c.level | 0) === i)) out.push(T.step('cutscene', { title: 'Before ' + (L.name || i + 1), text: c.text, speaker: c.speaker })); out.push(T.step(ty, { title: L.name || 'Level ' + (i + 1), level: i })); });
-    if (P.world && (P.world.maps || []).length) out.push(T.step('world', { title: P.world.maps[0].name, map: P.world.maps[0].id }));
-    for (const c of (P.cutscenes || []).filter(c => c.when === 'ending')) out.push(T.step('cutscene', { title: 'Ending', text: c.text, speaker: c.speaker }));
+/* A starter timeline for ANY game type: the story intro, the sections that make up this game (whatever engine it
+ * uses), and the ending. `engine` is the one NRTemplates reported; when it is missing the project is inspected.
+ * This is what makes the Timeline usable for every kind of game, not only platformers and arcade games. */
+T.forProject = (P, engine) => {
+    const out = [], lv = P.levels || [], arc = (P.arcade && P.arcade.mode) ? P.arcade : null;
+    const con = P.console || 'pc', small = con !== 'pc' && con !== 'xbox';
+    const ttl = (arc && arc.cfg && arc.cfg.title) || (P.meta && P.meta.title) || P.title || P.name || 'My Game';
+    const cs = when => (P.cutscenes || []).filter(c => c.when === when);
+    const add = (t, o) => out.push(T.step(t, o));
+    if (!engine) engine = P.sigil ? 'music' : P.bracelet ? 'bracelet' : P.godsim ? 'godsim' : P.fight ? 'fight' : P.puzzle ? 'puzzle' : arc ? 'arcade' : lv.length ? (P.miniMode === 'race' ? 'race' : 'side2d') : (P.world && (P.world.maps || []).length) ? 'world' : null;
+    const lvSteps = type => lv.forEach((L, i) => {
+        cs('level').filter(c => (c.level | 0) === i).forEach(c => add('cutscene', { title: 'Before ' + (L.name || i + 1), text: c.text, speaker: c.speaker }));
+        add(type, { title: L.name || (type === 'race' ? 'Track ' : 'Level ') + (i + 1), level: i });
+    });
+    cs('intro').forEach(c => add('cutscene', { title: 'Intro', text: c.text, speaker: c.speaker }));
+    if (engine === 'music' || (P.sigil && engine !== 'arcade')) add('sigil', { title: ttl });
+    else if (engine === 'bracelet' || P.bracelet) add('bracelet', { title: ttl });
+    else if (engine === 'godsim' || P.godsim) add('godsim', { title: ttl });
+    else if (engine === 'fight' || P.fight) add('fight', { title: (P.fight && P.fight.title) || ttl });
+    else if (engine === 'puzzle' || P.puzzle) add('puzzle', { title: ttl, mode: (P.puzzle && P.puzzle.mode) || 'match3' });
+    else if (engine === 'fps3d' && lv.length) lvSteps('fps');
+    else if (engine === 'race' && small && arc) add('arcade', { title: ttl, mode: arc.mode, cfg: arc.cfg || {} });   // a DS / SNES race is the arcade engine
+    else if ((engine === 'side2d' || engine === 'race') && lv.length) lvSteps(engine === 'race' ? 'race' : 'level');
+    else if ((engine === 'world' || engine === 'rpgmini') && P.world && (P.world.maps || []).length) add('world', { title: P.world.maps[0].name || 'World', map: P.world.maps[0].id });
+    else if (arc && !lv.length) add('arcade', { title: ttl, mode: arc.mode, cfg: arc.cfg || {} });
+    else if (lv.length) lvSteps(P.miniMode === 'race' ? 'race' : P.miniMode === 'fps' ? 'fps' : 'level');
+    else if (P.world && (P.world.maps || []).length) add('world', { title: P.world.maps[0].name || 'World', map: P.world.maps[0].id });
+    else if (arc) add('arcade', { title: ttl, mode: arc.mode, cfg: arc.cfg || {} });
+    cs('ending').forEach(c => add('cutscene', { title: 'Ending', text: c.text, speaker: c.speaker }));
     return out;
 };
+/* a timeline from what the project already has, so old projects open with a sensible one */
+T.fromProject = P => T.forProject(P);
 T.validate = (P, con) => {
     const tl = T.get(P), errors = [], warnings = [], can = T.CAN[con || P.console || 'pc'] || T.CAN.pc, fams = new Set();
     if (!tl.length) errors.push('The timeline is empty. Add a step.');

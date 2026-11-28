@@ -45,7 +45,9 @@ export DEPSDIR  := $(CURDIR)/$(BUILD)
 CFILES   := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 CPPFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
 SFILES   := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
-BINFILES := $(foreach dir,$(DATA),$(notdir $(wildcard $(dir)/*.*)))
+# Every file in data/ is linked with bin2o, so notes are filtered out: data/README.txt (written by
+# createProject) has no bin2o rule and used to stop the build with "No rule to make target README.txt.o".
+BINFILES := $(foreach dir,$(DATA),$(notdir $(filter-out %.txt %.md,$(wildcard $(dir)/*.*))))
 
 ifeq ($(strip $(CPPFILES)),)
   export LD := $(CC)

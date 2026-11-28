@@ -139,6 +139,11 @@ jobs:
         run: |
           echo "BLOCKSDS=${BLOCKSDS:-/opt/blocksds/core}"
           ls "${BLOCKSDS:-/opt/blocksds/core}" | head
+      - name: Install the one npm dependency (pngjs, from the lockfile)
+        # test_side2d_style.js and the other kit suites read PNGs through pngjs; without this the job
+        # stopped with MODULE_NOT_FOUND instead of running the tests.
+        working-directory: ds/tools
+        run: npm ci --no-audit --no-fund
       - name: Build the 3D world engine (now with source/inv.c)
         working-directory: ds/engine/world3d
         run: make -j4

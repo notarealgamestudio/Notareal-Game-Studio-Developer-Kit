@@ -3,7 +3,7 @@
  * read ROM folders from disk, scan them with the Research Lab + Graphics lab, and keep the results in Notareal_Data next to the program. */
 const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
 const NRLab = require('../kit/nrlab.js'), NRGfx = require('../kit/nrgfx.js'), NRRE = require('../kit/nrre.js'), NRScan = require('../kit/nrscan.js');
-const NRDev = require('../kit/nrdevtools.js'), NRWS = require('../kit/nrworkspace.js');
+const NRDev = require('../kit/nrdevtools.js'), NRWS = require('../kit/nrworkspace.js'), NREmu = require('../kit/nremu.js');
 let STUDIO_HTML = null;
 try { STUDIO_HTML = require('./studio.html'); } catch (e) { /* dev mode: read from disk below */ }
 const isSea = (() => { try { return require('node:sea').isSea(); } catch (e) { return false; } })();
@@ -83,6 +83,23 @@ function handler(PORT) {
             if (u.pathname === '/api/engine' && req.method === 'GET') { const id = u.searchParams.get('id'); if (!validEngineId(id) || !fs.existsSync(path.join(ENG, id + '.rom'))) return send(res, 404, { error: 'no such engine' }); const b = fs.readFileSync(path.join(ENG, id + '.rom')); res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' }); return res.end(b); }
             if (u.pathname === '/api/engine' && req.method === 'POST') { const { id, name, b64 } = await body(req); if (!validEngineId(id) || typeof b64 !== 'string') return send(res, 400, { error: 'bad engine id or data' }); const buf = Buffer.from(b64, 'base64'); if (buf.length < 4096 || buf.length > 48 << 20) return send(res, 400, { error: 'engine ROM has a strange size' });
                 fs.mkdirSync(ENG, { recursive: true }); fs.writeFileSync(path.join(ENG, id + '.rom'), buf); fs.writeFileSync(path.join(ENG, id + '.json'), JSON.stringify({ id, name: String(name || id).slice(0, 60), size: buf.length, date: new Date().toISOString() })); log('engine installed ' + id + ' ' + buf.length); return send(res, 200, { ok: true }); }
+            if (u.pathname === '/api/play' && req.method === 'POST') {
+                /* the studio sends the ROM it just built; the launcher writes it and starts the console's emulator */
+                const { platform, name, b64 } = await body(req);
+                if (!platform || !NREmu.PLATFORMS.includes(platform) || typeof b64 !== 'string') return send(res, 400, { error: 'bad platform or ROM data' });
+                const buf = Buffer.from(b64, 'base64');
+                if (buf.length < 512 || buf.length > 64 << 20) return send(res, 400, { error: 'That is not a ROM the launcher can write.' });
+                const dir = path.join(DATA, 'play'); fs.mkdirSync(dir, { recursive: true });
+                const file = path.join(dir, String(name || ('game.' + platform)).replace(/[^\w.\-]+/g, '_').slice(-80));
+                fs.writeFileSync(file, buf);
+                const list = NREmu.adapters().filter(a => (a.platforms || [a.platform]).includes(platform)), ready = list.filter(a => a.available);
+                if (!ready.length) return send(res, 200, {
+                    ok: false, file, msg: 'No ' + platform + ' emulator is installed on this computer, so the studio cannot run the file for you. The ROM is saved at ' + file + '.',
+                    steps: list.reduce((o, a) => o.concat([a.name + ':'], a.install || []), [])
+                });
+                const r = NREmu.play(ready[0].id, file);
+                return send(res, 200, { ok: !!r.ok, msg: r.msg, emulator: ready[0].name, file, cmd: r.cmd, steps: r.steps || [] });
+            }
             if (u.pathname === '/api/engine/remove' && req.method === 'POST') { const { id } = await body(req); if (!validEngineId(id)) return send(res, 400, { error: 'bad engine id' }); for (const e of ['.rom', '.json']) { try { fs.unlinkSync(path.join(ENG, id + e)); } catch (x) { } } log('engine removed ' + id); return send(res, 200, { ok: true }); }
             if (u.pathname === '/api/update-app' && req.method === 'POST') { const { html, build } = await body(req); if (typeof html !== 'string' || !html.includes('const ROMS=') || !html.includes('NRKit') || !html.includes('Notareal')) return send(res, 400, { error: 'That file is not a Notareal Game Studio program page.' });
                 fs.mkdirSync(UPD, { recursive: true }); if (fs.existsSync(UPD_FILE)) fs.copyFileSync(UPD_FILE, UPD_FILE + '.bak'); fs.writeFileSync(UPD_FILE, html); fs.writeFileSync(UPD_FILE + '.json', JSON.stringify({ date: new Date().toISOString(), build: String(build || '').slice(0, 60) })); log('program update installed ' + html.length); return send(res, 200, { ok: true }); }

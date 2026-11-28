@@ -573,7 +573,35 @@ function fileToDataUrl(f) { return new Promise(res => { const r = new FileReader
 async function imageDataFromImg(im) { const c = el('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return { w: im.width, h: im.height, data: g.getImageData(0, 0, im.width, im.height).data }; }
 /* downloads: the published page asks the viewer through the 'downloads' capability; a local copy uses a normal link */
 let dlCap; setTimeout(async () => { try { dlCap = window.claude && await window.claude.use('downloads'); } catch (e) { dlCap = null; } }, 0);
+/* ---------------------------------------------------------------- play the built game in an emulator */
+/* The studio has no emulator inside it: the desktop program starts one that is installed on this computer. */
+const PLAY_EXT = { nds: 'nds', sfc: 'snes', smc: 'snes', gb: 'gb', gbc: 'gbc', nes: 'nes', gba: 'gba', z64: 'n64', n64: 'n64', v64: 'n64', exe: 'psx', iso: 'psx' };
+let lastBuild = null;
+function bytesToB64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+function rememberBuild(name, data, type) {
+    if (!DESK.ok || !/octet-stream/.test(type || '') || !data) return;
+    const platform = PLAY_EXT[String(name).split('.').pop().toLowerCase()];
+    if (!platform) return;
+    try { lastBuild = { name, platform, bytes: data instanceof Uint8Array ? data : new Uint8Array(data) }; } catch (e) { return; }
+    const box = document.getElementById('buildmsg');
+    if (box && !box.querySelector('.playemu')) {
+        const b = el('button', { class: 'playemu', onclick: playInEmulator }, '▶ Play in an emulator');
+        b.style.marginTop = '8px';
+        box.append(el('br'), b);
+    }
+}
+async function playInEmulator() {
+    if (!lastBuild) return notify('Build the game first with Export: the Play button appears in the build window.');
+    try {
+        const r = await deskCall('/api/play', { platform: lastBuild.platform, name: lastBuild.name, b64: bytesToB64(lastBuild.bytes) });
+        if (r && r.ok) return notify('Opened ' + lastBuild.name + ' in ' + (r.emulator || 'the emulator') + '.');
+        modal('Play ' + lastBuild.name, el('div', {}, el('p', {}, (r && r.msg) || 'No emulator answered.'),
+            ...(((r && r.steps) || []).map(x => el('p', { class: 'hint' }, String(x))))),
+            [['Close', () => true, 'alt']]);
+    } catch (e) { notify('Starting an emulator needs the desktop program: ' + e.message); }
+}
 async function download(name, data, type) {
+    rememberBuild(name, data, type);
     if (dlCap) { try { await dlCap.save({ filename: name, data: new Blob([data], { type }) }); return; } catch (e) { try { await dlCap.save({ filename: name, data: typeof data === 'string' ? data : new Uint8Array(data) }); return; } catch (e2) { notify('The download was cancelled.'); return; } } }
     const a = el('a', { href: URL.createObjectURL(new Blob([data], { type })), download: name }); document.body.append(a); a.click(); a.remove();
 }
@@ -624,6 +652,11 @@ async function exportRom() {
 async function testPlay() {
     if (P && P.sigil && String(P.genre) === 'music_maker') return sigilPlay();
     if (!P) return;
+    /* only the 2D platformer has a canvas player here; every other game type runs as a built ROM in an emulator */
+    if (!P.levels || !P.levels.length || (P.kit && P.kit.engine !== 'side2d')) {
+        notify('This game type does not have a canvas player in the studio. Building the ROM now: press "▶ Play in an emulator" in the build window (it uses an emulator installed on this computer, and tells you which one to install if there is none).');
+        return exportRom();
+    }
     const cv = el('canvas', { width: 256, height: 192, class: 'pix play' }), info = el('p', { class: 'hint' }, 'Arrows move · Z or Space jumps · X runs · Esc closes. This preview follows the same rules as the DS engine.');
     const m = modal('Test play: ' + P.levels[curLevel].name, el('div', {}, cv, info), [['Close', () => { stop = true; }, 'alt']]);
     let stop = false; const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;

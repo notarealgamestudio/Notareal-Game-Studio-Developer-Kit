@@ -255,3 +255,20 @@ Still not built: warfare open world + third person + vehicles, DS skating rebuil
   test_emu_matrix 10; the packaged Windows build serves the page with the new tabs and the fix register.
 - Not verified: DS ROM behaviour on a real emulator screen after the extra button actions (the actions are the engine's
   existing ones; CI's DeSmuME job boots the bag test only).
+
+## v1.26 - playing a built game, and the truth about emulators
+- Corrected claim: the studio has **no emulator inside it** and never did. `kit/nremu.js` is a bridge that starts emulators
+  installed on the computer; no screen called it. docs/EMULATORS.md now exists (editor_fit.js pointed at a missing file) and
+  says exactly what is and is not built in, with the console table and install steps.
+- Done: `▶ Play in an emulator` in every build window (the launcher's new `POST /api/play` writes the ROM to
+  `Notareal_Data/play/` and starts the console's emulator; with none installed it lists what to install). Test play on a game
+  type that has no canvas player now builds the ROM and offers the same button instead of failing on a missing level.
+- Done: assistant parity - `emulator_play_file` (console from the extension) next to the existing adapter-id `emulator_play`;
+  shared `NREmu.platformFor()`/`EXT` used by the launcher, the tool and the tests.
+- Verified: tests/test_play.js 7 (mapping for every exported console, an adapter for each, missing-emulator steps, and the
+  real launcher endpoint with a stub emulator: ROM written, correct size, emulator started with that exact file, bad requests
+  refused); test_devtools 46, test_capabilities 27, test_plan 294, test_cover 59, test_tools 38, test_ds_tpad 16.
+- Not done, and now stated plainly in the README: the Characters creator reaches wrestling, the skater and the fighters only;
+  every engine's own art lives in its Kit panel (text, sprites with a pixel editor, textures, backgrounds) and engine-internal
+  art such as generated faces is not exposed as pixels. Sigil is a music maker by design, so its "play" is the sequencer.
+- Not verified: launching a real emulator on a machine that has one installed (the test uses a stub binary); no GUI window.

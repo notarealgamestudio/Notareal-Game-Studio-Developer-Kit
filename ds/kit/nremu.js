@@ -253,6 +253,9 @@
         const list = E.adapters(opts).filter(a => (a.platforms || [a.platform]).includes(p));
         return { platform: p, ready: list.filter(a => a.available).map(a => a.id), adapters: list };
     });
+    /* which console a file belongs to, from its extension: the launcher, the developer tools and the tests all use this */
+    E.EXT = { nds: 'nds', sfc: 'snes', smc: 'snes', gba: 'gba', gb: 'gb', gbc: 'gbc', nes: 'nes', z64: 'n64', n64: 'n64', v64: 'n64', exe: 'psx', iso: 'psx', chd: 'psx' };
+    E.platformFor = f => E.EXT[String(f || '').split('.').pop().toLowerCase()] || null;
     E.install = id => { const a = ALL().find(x => x.id === id); return a ? (a.install || []) : []; };
     if (typeof module !== 'undefined') module.exports = E; else root.NREmu = E;
 })(typeof window !== 'undefined' ? window : globalThis);

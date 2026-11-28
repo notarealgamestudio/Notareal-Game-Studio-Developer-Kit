@@ -34,7 +34,7 @@ function fitTab(main) {
         catch (e) { vout.textContent = 'Could not read ' + vsel.value + ': ' + e.message; }
     } }, 'Check this ROM');
     if (romKeys.length) box.append(el('h3', {}, 'Built-in build check (no emulator needed)'),
-        el('p', { class: 'hint' }, 'Every build the studio makes is checked from its own bytes: console signature, header and checksums, program bounds, and every packed game section. That is the job an emulator or an outside ROM tool would do when a file will not boot. Running and looking at the game still needs a real emulator (see docs/EMULATORS.md).'),
+        el('p', { class: 'hint' }, 'Every build the studio makes is checked from its own bytes: console signature, header and checksums, program bounds, and every packed game section. That is the job an emulator or an outside ROM tool would do when a file will not boot. Running and looking at the game needs an emulator installed on this computer: Export then Play in an emulator, or use Test play, which builds it for you. There is no emulator inside the studio (see docs/EMULATORS.md).'),
         el('div', { class: 'row wrap' }, vsel, vgo), vout);
     main.append(box);
 }

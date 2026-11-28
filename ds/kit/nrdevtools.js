@@ -149,6 +149,15 @@
         const emu = EMU().open('desmume'); const r = emu.runTest(String(a.rom || ''), { frames: +a.frames || 600, keys: a.keys, shots: a.shots ? String(a.shots).split(',').map(Number) : [] }, a.outDir);
         return { ok: r.ok, msg: r.msg, data: r };
     });
+    def('emulator_play_file', 'Open an exported ROM in the emulator installed on this computer (DS, SNES, GBA, GB/GBC, NES, N64, PlayStation), working out the console from the file extension. The console comes from the file extension; when no emulator is installed it says exactly what to install instead of failing silently.', { rom: 'path to the exported ROM' }, '{ok, emulator, cmd, steps[]}', 'command', a => {
+        const rom = String(a.rom || ''); if (!rom) return no('Give the path of the ROM to play.');
+        const plat = EMU().platformFor(rom);
+        if (!plat) return no('That file type is not a console the studio knows: .nds .sfc .gba .gb .gbc .nes .z64 .exe .iso');
+        const E = EMU(), list = E.adapters().filter(x => (x.platforms || [x.platform]).includes(plat)), ready = list.filter(x => x.available);
+        if (!ready.length) return no('No ' + plat + ' emulator is installed. ' + list.map(x => x.name + ': ' + (x.install || []).join(' ')).join('  '));
+        const r = E.play(ready[0].id, rom);
+        return { ok: !!r.ok, msg: r.msg, data: r };
+    });
     def('gameplay_test', 'The whole loop in one call: build the project, check the ROM, play it in the emulator with scripted input, collect screenshots and report what worked. Stops at the first stage that is unavailable and says which.', { dir: 'project folder', frames: 'frames to play (default 900)', keys: 'input holds', shots: 'frames to screenshot' }, '{ok, stages[{stage,ok,msg}], rom, screenshots[], report}', 'command', (a, c) => {
         const ws = get(c, a); if (!ws) return no('No project folder.');
         const stages = [], t = (stage, r) => { stages.push({ stage, ok: !!r.ok, msg: r.msg }); ws.log({ kind: 'stage', stage, ok: !!r.ok, msg: String(r.msg || '').slice(0, 300) }); return r; };

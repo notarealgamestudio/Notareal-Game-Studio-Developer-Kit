@@ -57,7 +57,7 @@
         { id: 'engines', label: 'The engines the program carries (export, replace, add)', tab: 'engines', fn: 'enginesTab', ai: ['engine_list', 'engine_manifest', 'engine_search', 'engine_fork', 'engine_doc', 'dev_tools', 'dev_tool'] },
         { id: 'fix', label: 'Check the game and fix problems', tab: 'fix', fn: 'fixTab', ai: ['check_project', 'rom_verify', 'rom_validate'] },
         { id: 'export', label: 'Export the ROM / PC package', tab: null, fn: 'exportRom', ai: ['export_rom', 'build_project'] },
-        { id: 'play', label: 'Play the game in the studio window or an emulator', tab: null, fn: 'testPlay', ai: ['editor_play', 'gameplay_test', 'emulator_run', 'emulator_play', 'emulator_matrix', 'emulator_list'] },
+        { id: 'play', label: 'Play: the 2D platformer and the Sigil song on the studio canvas; every built ROM starts in an emulator installed on the computer', tab: null, fn: 'testPlay', ai: ['editor_play', 'gameplay_test', 'emulator_run', 'emulator_play', 'emulator_play_file', 'emulator_matrix', 'emulator_list'] },
         { id: 'save', label: 'Save / open / new project', tab: null, fn: 'saveFile', ai: ['editor_save', 'editor_open', 'editor_new', 'project_create', 'project_info', 'file_read', 'file_write'] },
         { id: 'caps', label: 'Console capability checks and level remixing', tab: 'fit', fn: 'fitTab', ai: ['caps_list', 'caps_brief', 'caps_set', 'caps_remix', 'caps_remix_level', 'caps_set'] },
         { id: 'fixes', label: 'The fix register: every problem this program had and what fixed it', tab: 'fix', fn: 'fixTab', ai: ['fix_list', 'fix_about', 'fix_record'] },

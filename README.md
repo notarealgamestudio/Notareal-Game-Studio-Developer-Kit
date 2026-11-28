@@ -11,6 +11,19 @@ Offline desktop program (Windows, Electron) for making ROM / PC / Xbox games fro
 - **A fix register** (`kit/nrfixes.js`, `Fixes` tab): every problem this program has had, with the symptom, the cause, the fix, the files and the test that proves it. The assistant reads the same register (`fix_list`, `fix_about`, `fix_record`) before inventing an explanation.
 - **Console capability checks** (`nrverify`, `NRPlatform.ds.validate`) are the single source of truth for what each console can do; the plan refuses to claim a feature an engine does not read.
 
+## Playing what you make
+
+The studio does not contain an emulator. **Export** builds the ROM, and the build window has **▶ Play in an emulator**: the
+desktop program writes the file and starts an emulator installed on your PC (Snes9x, mGBA, DeSmuME/melonDS, Mesen,
+Mupen64Plus, DuckStation, RetroArch), telling you exactly what to install when there is none. The 2D platformer and the
+Sigil sequencer also play on the studio canvas. Details and the per-console list: [ds/docs/EMULATORS.md](ds/docs/EMULATORS.md).
+
+## Where each engine's art is edited
+
+Open the engine starter in the **Engines** tab: its **Kit** panel has the engine's own text, sprites (with a pixel editor),
+textures, backgrounds, timeline and prerendered screenshots, for all 24 starters. The Characters, Story, Timeline and
+Graphics tabs are shared by every game type.
+
 ## Run
 
 Unzip `NotarealStudio_Desktop_Windows.zip` (release, split into `.part0/.part1/.part2` - concatenate or use 7-Zip) and start `NotarealStudio.exe`.

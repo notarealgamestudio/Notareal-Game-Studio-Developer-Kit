@@ -1,7 +1,7 @@
 // ICW ARM7: sound hardware + input, serviced through a polled shared-memory mailbox (see shared/mailbox.h).
 // No libnds FIFO and no interrupt handlers: DraStic drops IPC FIFO interrupts, which deadlocked the stock core.
 #include <nds.h>
-#include "../../shared/mailbox.h"
+#include "../../../shared/mailbox.h"
 
 static void run_cmd(const volatile MbCmd *c)
 {

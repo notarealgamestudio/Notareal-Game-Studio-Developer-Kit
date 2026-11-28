@@ -1,7 +1,7 @@
 // coloring book engine: pages, fill / brush / erase / stamp, undo, pointer, completion, generated pages, rendering
 const A = require('../kit/nrarcade.js'), CC = require('../kit/nrcolor.js'); let ok = 0, bad = 0; const t = (n, c) => { c ? ok++ : (bad++, console.log('FAIL', n)); };
 const stub = () => new Proxy({}, { get: (o, k) => k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 5 }) : (() => { }), set: () => true });
-t('24 hand-built pages', CC.pageCount() >= 24);
+t('40+ hand-built pages', CC.pageCount() >= 40);
 let thin = 0, miss = 0; for (let i = 0; i < CC.pageCount() + 6; i++) { const pg = CC.pageAt(i, 3); if (pg.regions.length < 5) thin++; for (const rg of pg.regions) { const c = CC.center(rg); if (!CC.inside(rg, c[0], c[1])) miss++; } } t('every page has 5+ shapes', thin === 0); t('every shape has an interior point', miss === 0);
 t('generated mandalas differ by seed', JSON.stringify(CC.mandala(1).regions) !== JSON.stringify(CC.mandala(2).regions) && CC.mandala(5).regions.length > 30);
 const g = A.create('coloring', { pages: 3 }, { seed: 4 }), s = g.s;
@@ -21,5 +21,5 @@ tool(0); let guard = 0; while (s.status === 'play' && guard++ < 5000) { const R 
     for (let i = 0; i < R.length; i++) if (!s.fills[i]) { s.fills[i] = { c: R[i].hint || 3, st: 0 }; } g.step({ z: true }); g.step({}); if (s.finishedThis) { g.step({ n: true }); g.step({}); } }
 t('finishing three pages wins the book', s.status === 'win' && s.done.length === 3 && s.stars >= 3);
 g.draw(stub()); g.snapshot(stub(), 2); t('draws and snapshots without errors', true);
-const h = A.create('coloring', { page: 30 }, { seed: 9 }); t('endless generated pages after the 24', h.s.pic.theme === 'mandala' || h.s.pic.theme === 'glass');
+const h = A.create('coloring', { page: CC.pageCount() }, { seed: 9 }); t('endless generated pages after the built-ins', h.s.pic.theme === 'mandala' || h.s.pic.theme === 'glass');
 console.log('color tests', ok, 'pass', bad, 'fail'); process.exit(bad ? 1 : 0);

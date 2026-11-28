@@ -3,6 +3,7 @@
  * read ROM folders from disk, scan them with the Research Lab + Graphics lab, and keep the results in Notareal_Data next to the program. */
 const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
 const NRLab = require('../kit/nrlab.js'), NRGfx = require('../kit/nrgfx.js'), NRRE = require('../kit/nrre.js'), NRScan = require('../kit/nrscan.js');
+const NRDev = require('../kit/nrdevtools.js'), NRWS = require('../kit/nrworkspace.js');
 let STUDIO_HTML = null;
 try { STUDIO_HTML = require('./studio.html'); } catch (e) { /* dev mode: read from disk below */ }
 const isSea = (() => { try { return require('node:sea').isSea(); } catch (e) { return false; } })();
@@ -14,6 +15,18 @@ const log = m => { try { fs.mkdirSync(DATA, { recursive: true }); fs.appendFileS
 const LOCALAI = require('./localai.js')(HOME, log);
 process.on('exit', () => { try { LOCALAI.stop(); } catch (e) {} });
 const UPD = path.join(DATA, 'update'), UPD_FILE = path.join(UPD, 'notareal_studio.html'), ENG = path.join(DATA, 'engines');
+/* The AI's developer tools may only touch projects under this folder (set NR_DEV_ROOT to use another folder).
+   This keeps file_write / file_delete / build_project inside a workspace the user chose for projects. */
+const DEV_ROOT = path.resolve(process.env.NR_DEV_ROOT || path.join(DATA, 'projects'));
+try { fs.mkdirSync(DEV_ROOT, { recursive: true }); } catch (e) {}
+const devInside = p => { const r = path.resolve(DEV_ROOT, String(p || '.')); const d = path.relative(DEV_ROOT, r); if (d.startsWith('..') || path.isAbsolute(d)) throw new Error('Refused: that path is outside the projects folder (' + DEV_ROOT + ').'); return r; };
+function devArgs(input) {
+    const a = JSON.parse(JSON.stringify(input || {}));
+    for (const k of ['dir', 'parent', 'outDir', 'dest']) if (a[k] != null && a[k] !== '') a[k] = devInside(a[k]);
+    for (const k of ['path', 'rom', 'png']) if (a[k] != null && a[k] !== '' && path.isAbsolute(String(a[k]))) a[k] = devInside(a[k]);
+    if (a.dir == null || a.dir === '') a.dir = DEV_ROOT;
+    return a;
+}
 const validEngineId = id => /^[a-z0-9_]{2,40}$/.test(String(id || ''));
 function updatedHtml() { try { const h = fs.readFileSync(UPD_FILE, 'utf8'); return h.includes('const ROMS=') && h.includes('NRKit') ? h : null; } catch (e) { return null; } }
 function updInfo() { try { const st = fs.statSync(UPD_FILE), m = JSON.parse(fs.readFileSync(UPD_FILE + '.json', 'utf8')); return { installed: !!updatedHtml(), size: st.size, date: m.date, build: m.build || '' }; } catch (e) { return { installed: false }; } }
@@ -78,6 +91,18 @@ function handler(PORT) {
             if (u.pathname === '/api/library' && req.method === 'POST') { const add = await body(req); const cur = loadLib(); for (const r of Array.isArray(add) ? add : []) { const i = cur.findIndex(c => c.id === r.id); if (i >= 0) cur[i] = r; else cur.push(r); } saveLib(cur); return send(res, 200, { ok: true, count: cur.length }); }
             if (u.pathname === '/api/library/remove' && req.method === 'POST') { const { id } = await body(req); saveLib(loadLib().filter(r => r.id !== id)); return send(res, 200, { ok: true }); }
             if (u.pathname === '/api/list' && req.method === 'POST') { const { dir } = await body(req); if (!dir || !fs.existsSync(dir)) return send(res, 400, { error: 'That folder does not exist on this computer.' }); const st = fs.statSync(dir); const files = st.isDirectory() ? listRoms(dir) : [{ path: dir, name: path.basename(dir), size: st.size }]; return send(res, 200, { files }); }
+            if (u.pathname === '/api/dev/tools' && req.method === 'GET') return send(res, 200, { root: DEV_ROOT, tools: NRDev.list() });
+            if (u.pathname === '/api/dev' && req.method === 'POST') {
+                const { tool, args } = await body(req);
+                const meta = NRDev.list().find(t => t.id === tool);
+                if (!meta) return send(res, 404, { ok: false, msg: 'There is no developer tool called ' + tool + '.' });
+                if (meta.permission === 'destructive' && !(args && args.confirm === 'yes')) return send(res, 200, { ok: false, msg: 'That tool deletes or overwrites something. Send confirm:"yes" only after the user agreed.' });
+                let safe; try { safe = devArgs(args); } catch (e) { return send(res, 200, { ok: false, msg: e.message }); }
+                let ws = null; try { ws = NRWS.open(safe.dir || DEV_ROOT); } catch (e) { return send(res, 200, { ok: false, msg: e.message }); }
+                const out = await Promise.resolve(NRDev.run(tool, safe, { ws }));
+                log('dev tool ' + tool + ' -> ' + (out && out.ok ? 'ok' : 'failed'));
+                return send(res, 200, out || { ok: false, msg: 'The tool returned nothing.' });
+            }
             if (u.pathname === '/api/ai/status') return send(res, 200, await LOCALAI.status());
             if (u.pathname === '/api/ai/start' && req.method === 'POST') { const { model } = await body(req); return send(res, 200, await LOCALAI.start(model)); }
             if (u.pathname === '/api/ai/stop' && req.method === 'POST') return send(res, 200, LOCALAI.stop());

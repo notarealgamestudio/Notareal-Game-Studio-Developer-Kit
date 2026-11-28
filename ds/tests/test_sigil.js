@@ -16,6 +16,38 @@ const w = S.renderWav(S.starter('house'), { bars: 1 }), dv = new DataView(w.wav.
 const D = S.data(); t('korg data: 24 DS-10 patches', D.ds10_patches.length === 24 && D.ds10_patches[16].name === 'KICK1'); t('korg data: 36 M01 grooves', D.grooves.length === 36); t('korg data: M01 programs and kits', D.m01_programs.length > 300 && D.m01_kits.length > 20);
 t('DS-10 demo tempos plausible', D.ds10_demos.filter(x => x.chain.length).every(x => x.bpm >= 100 && x.bpm <= 140));
 for (let i = 0; i < 6; i++) { const q = S.fromKorgDemo(i); t('korg demo ' + i, q.songmode === 1 && q.chainlen >= 1 && q.bpm >= 100 && S.unpack(S.pack(q)).ok === 0); }
+
+// ---- v3: melody layer, drum kits and the old saves that must keep loading
+const Q = S.starter('boom-bap');
+Q.kit = 2; Q.melv = 5; Q.meloct = 3; Q.tape = 1; Q.mel[2][5] = 19; Q.mel[4][31] = 24;
+const qb = S.pack(Q), qr = S.unpack(qb);
+t('v3 pack size', qb.length === S.SIZE && S.SIZE === 1681 && qb[4] === 3);
+t('melody layer round-trips', qr.ok === 0 && qr.proj.mel[2][5] === 19 && qr.proj.mel[4][31] === 24 && qr.proj.mel[0][1] === 255);
+t('kit and melody preset round-trip', qr.proj.kit === 2 && qr.proj.melv === 5 && qr.proj.meloct === 3);
+t('tape colour round-trips (a v2 field the packer used to drop)', qr.proj.tape === 1 && S.unpack(S.pack(Object.assign(S.blank(), { tape: 4 }))).proj.tape === 4);
+t('a melody note outside 0-24 becomes a rest on load', (() => { const P2 = S.blank(); P2.mel[1][3] = 25; return S.unpack(S.pack(P2)).proj.mel[1][3] === 255; })());
+t('kits: four, eight voices each, all real sounds, bass on row 7', S.KIT_LIST.length === 4 && S.KIT_LIST.every(k => k.snd.length === 8 && k.snd.every(i => i >= 0 && i < S.SOUNDS.length) && k.snd[7] === S.SOUNDS.findIndex(x => x[1] === 'BASS')));
+t('the four kits are distinct', new Set(S.KIT_LIST.map(k => k.snd.join(','))).size === 4);
+t('applyKit sets the rows and remembers the kit', (() => { const P2 = S.blank(); S.applyKit(P2, 3); return P2.kit === 3 && P2.snd.join(',') === S.KIT_LIST[3].snd.join(','); })());
+t('twelve melody presets, all different', S.MELODY.length === 12 && new Set(S.MELODY).size === 12);
+const st = S.starter('house');
+t('a starter carries a melody and a kit', st.kit >= 0 && st.kit < S.KITS && st.mel[0].filter(n => n !== 255).length >= 3);
+t('summary counts melody notes', S.summary(st).mel >= 3 && S.summary(st).mel > S.summary(S.blank()).mel);
+// a v2 file is the first 1506 payload bytes with version 2; a v1 file drops the tape/bassv pair
+function older(ver) {
+    const v3 = S.pack(Q), pay = v3.slice(8, 8 + 1669);
+    const body = ver === 2 ? pay.slice(0, 1506) : Buffer.concat([pay.slice(0, 64), pay.slice(66, 1506)]);
+    const head = Buffer.from([77, 83, 73, 71, ver, 0, body.length & 255, body.length >> 8]);
+    const all = Buffer.concat([head, body]); const c = S.crc(all, all.length);
+    return Buffer.concat([all, Buffer.from([c & 255, (c >>> 8) & 255, (c >>> 16) & 255, c >>> 24])]);
+}
+const r2 = S.unpack(older(2));
+t('a v2 save still loads', r2.ok === 0 && r2.proj.bpm === Q.bpm && r2.proj.name === Q.name);
+t('a v2 save keeps its tape and gets an empty melody', r2.proj.tape === 1 && r2.proj.kit === 0 && r2.proj.mel[2][5] === 255);
+const r1 = S.unpack(older(1));
+t('a v1 save still loads', r1.ok === 0 && r1.proj.bpm === Q.bpm && r1.proj.pat[0][0][0] === Q.pat[0][0][0]);
+t('a v1 save gets the later defaults', r1.proj.tape === 0 && r1.proj.bassv === 255 && r1.proj.meloct === 4);
+
 const blk = S.buildDS(P).block; t('block header', Buffer.from(blk.slice(0, 8)).toString() === 'NRGDATA1' && Buffer.from(blk.slice(20, 24)).toString() === 'SGPJ');
 const rom = fs.readFileSync(__dirname + '/../engine/sigil/nr_sigil.nds'), out = Kit.patchROM(new Uint8Array(rom), blk); t('patchROM accepts the block', out.rom.length === rom.length && !!Buffer.from(out.rom).includes(Buffer.from(b.slice(0, 40))));
 t('ROM has the NRGDATA1 block and is a sane size', rom.length > 200000 && rom.length < 600000 && Buffer.from(rom).includes(Buffer.from('NRGDATA1')));

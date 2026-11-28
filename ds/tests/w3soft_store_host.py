@@ -1,6 +1,6 @@
 # N64/PSX store engine logic (engine/w3soft/source/w3store.h) on the host build: walk in, clock in, serve a queued customer, count the change, check the till.
-import subprocess, sys, re
-K = '/home/claude/notareal-kit/ds'; ok = bad = 0
+import os, subprocess, sys, re
+K = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ok = bad = 0
 def chk(n, c):
     global ok, bad; ok += bool(c); bad += not c; print('PASS' if c else 'FAIL', n)
 subprocess.run(['node', '-e', 'const W=require("./kit/nrworld3d.js"),fs=require("fs");fs.writeFileSync("/tmp/store_t.bin",Buffer.from(W.build({arcade:{mode:"store3d",cfg:{title:"Quick Mart"}}}).block));'], cwd=K, check=True)

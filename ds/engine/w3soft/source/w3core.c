@@ -403,7 +403,7 @@ static void render3d(void)
                 qbox(p->x, p->y + bo, p->z, 0.38f, 0.76f, 0.38f, a, c); qbox(p->x, p->y + bo + 0.19f, p->z, 0.38f, 0.38f, 0.38f, a + 0.78f, shade(c, 28)); break; }
             case 3: if (mode == M_FRONT) { front_npc(k); break; } person(E0[k].x / 8.0f, floor_at(E0[k].x / 8.0f, E0[k].z / 8.0f, 20, .4f), E0[k].z / 8.0f, 0.5f + k, 1, RGB15(10, 16, 24) | BIT(15), RGB15(24, 18, 14) | BIT(15), 0, 0); break;
             case 4: person(px, py + mount_h, pz, yaw, 1, RGB15(8, 14, 26) | BIT(15), RGB15(26, 20, 16) | BIT(15), bob, 0); break;
-            case 6: case 7: case 8: case 9: case 10: store_draw(items[q].kind, k); break;
+            case 6: case 7: case 8: case 9: case 10: case 11: store_draw(items[q].kind, k); break;
             case 12: front_draw(12); break;
             default: { float a = frames * 0.03f; qbox(H->ex / 8.0f, floor_at(H->ex / 8.0f, H->ez / 8.0f, 20, 1), H->ez / 8.0f, 1.6f, 0.15f, 1.6f, a, RGB15(10, 28, 10) | BIT(15)); }
         }

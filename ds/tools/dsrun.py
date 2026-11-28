@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Kit DS test harness (DeSmuME, headless). Usage:
 dsrun.py rom.nds outprefix frames --shots 100,200 --keys "300-305:START,400-900:RIGHT+B" --taps "f,x,y" """
-import sys, argparse
+import os, sys, argparse
+# Headless: DeSmuME still initialises SDL video, and CI (and any server) has no video device.
+os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
+os.environ.setdefault('SDL_AUDIODRIVER', 'dummy')
 from desmume.emulator import DeSmuME
 from desmume.controls import Keys, keymask
 from PIL import Image

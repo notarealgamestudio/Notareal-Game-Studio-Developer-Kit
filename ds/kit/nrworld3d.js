@@ -7,6 +7,84 @@
     W3.MODES = { sandbox3d: 0, warfare3d: 1, rpg3d: 2 };
     W3.SOFT = { store3d: 3, frontier3d: 4, combat: 5 };   // N64 / PlayStation only (engine/w3soft store mode); the DS engine has no store game
     W3.idx = m => m in W3.MODES ? W3.MODES[m] : W3.SOFT[m];
+    /* starting inventory for the DS rpg3d game type: the same items the PC kit uses (ds/engine/world3d/source/inv.c reads these).
+       kind: 0 not usable, 1 heal HP, 2 remove rads, 3 ammo (the DS engine has no radiation, so rad items show but refuse to be used). */
+    W3.DS_ITEMS = [
+        { item: 'stim', name: 'STIMPAK', kind: 1, amount: 45 },
+        { item: 'radaway', name: 'RADAWAY', kind: 2, amount: 120 },
+        { item: 'radx', name: 'RAD-X', kind: 2, amount: 90 },
+        { item: 'soda', name: 'COLA', kind: 1, amount: 10 },
+        { item: 'bullets', name: 'ROUNDS', kind: 3, amount: 20 },
+        { item: 'shells', name: 'SHELLS', kind: 3, amount: 10 },
+        { item: 'scrap', name: 'SCRAP', kind: 0, amount: 0 },
+        { item: 'chip', name: 'CHIP', kind: 0, amount: 0 },
+    ];
+    W3.INV_SLOTS = 8;
+    W3.inventoryTable = () => W3.DS_ITEMS.map((it, i) => ({ id: i + 1, item: it.item, name: it.name, kind: it.kind, amount: it.amount }));
+    W3.inventoryDefault = () => [{ item: 'stim', count: 2 }, { item: 'radx', count: 1 }, { item: 'bullets', count: 36 }, { item: 'soda', count: 1 }];
+    /* one validator for the packer and for the AI tools: ids, counts, duplicates and the 8-slot limit */
+    W3.validateInventory = (slots, mode) => {
+        const problems = [], out = [], seen = {};
+        if (mode && mode !== 'rpg3d') return { ok: false, problems: ['only the rpg3d game type has an inventory on the DS (got "' + mode + '")'], slots: [] };
+        if (slots == null) slots = W3.inventoryDefault();
+        if (!Array.isArray(slots)) return { ok: false, problems: ['inventory must be a list of { item, count }'], slots: [] };
+        if (slots.length > W3.INV_SLOTS) problems.push(slots.length + ' slots: the DS engine shows ' + W3.INV_SLOTS);
+        slots.slice(0, W3.INV_SLOTS).forEach((s, i) => {
+            if (!s || typeof s !== 'object') { problems.push('slot ' + (i + 1) + ' is not an item'); return; }
+            const id = typeof s.id === 'number' ? s.id : W3.DS_ITEMS.findIndex(it => it.item === s.item) + 1;
+            const def = W3.DS_ITEMS[id - 1]; if (!def) { problems.push('slot ' + (i + 1) + ': unknown item ' + (s.item || s.id)); return; }
+            const count = Math.round(Number(s.count));
+            if (!Number.isFinite(count) || count < 1 || count > 255) { problems.push('slot ' + (i + 1) + ' (' + def.item + '): count must be 1-255'); return; }
+            if (seen[id]) { problems.push(def.item + ' is in two slots; the DS save format keeps one'); return; }
+            seen[id] = 1; out.push({ id, item: def.item, name: def.name, count });
+        });
+        return { ok: problems.length === 0, problems, slots: out };
+    };
+    /* ---- engine rules (the RULS section of the data block): the knobs a user turns to make a different game
+       out of the same engine, without touching C. Borrowed from three places at once - Fallout 4 for the
+       systems (tougher world, better loot, settlements), Red Dead Redemption for the open-world feel (long
+       days, honor that moves when you kill) and Garry's Mod for the sandbox (flood the map with enemies).
+       Physics feel (run / jump / gravity) is already in the header and comes from the game config. */
+    W3.RULE_VERSION = 1;
+    W3.RULE_LIMITS = { enemyScale: [50, 300], lootChance: [0, 100], dayLen: [0, 3600], honorStart: [-100, 100], honorStep: [-10, 10], extraSpawns: [0, 16] };
+    W3.PRESETS = {
+        wasteland: { name: 'Wasteland (Fallout 4)', note: 'Richer loot, a slow day cycle, honor drifts down with every kill.', enemyScale: 100, lootChance: 55, dayLen: 600, honorStart: 0, honorStep: -2, extraSpawns: 2 },
+        frontier: { name: 'Frontier (Red Dead Redemption)', note: 'Long days, slightly softer enemies, honor rises with every kill.', enemyScale: 90, lootChance: 35, dayLen: 900, honorStart: 25, honorStep: 3, extraSpawns: 0 },
+        mayhem: { name: "Sandbox mayhem (Garry's Mod)", note: 'More enemies, more loot, short days, no honor worth keeping.', enemyScale: 150, lootChance: 80, dayLen: 300, honorStart: 0, honorStep: -1, extraSpawns: 8 }
+    };
+    W3.rulesDefault = () => ({ preset: 'wasteland', enemyScale: 100, lootChance: 40, dayLen: 0, honorStart: 0, honorStep: 0, extraSpawns: 0 });
+    W3.ruleModes = () => ['sandbox3d', 'warfare3d', 'rpg3d'];
+    /* one validator for the packer and the tools: ranges, types, unknown presets */
+    W3.validateRules = input => {
+        const problems = [], r = Object.assign(W3.rulesDefault(), input && typeof input === 'object' ? input : {}), out = {};
+        if (input && typeof input === 'object' && input.preset && !W3.PRESETS[input.preset]) problems.push('unknown preset "' + input.preset + '" (try ' + Object.keys(W3.PRESETS).join(', ') + ')');
+        for (const k of Object.keys(W3.RULE_LIMITS)) {
+            const [lo, hi] = W3.RULE_LIMITS[k], v = Number(r[k]);
+            if (!Number.isFinite(v)) { problems.push(k + ' must be a number'); out[k] = W3.rulesDefault()[k]; continue; }
+            if (v < lo || v > hi) problems.push(k + ' must be ' + lo + '-' + hi + ' (got ' + v + ')');
+            out[k] = Math.max(lo, Math.min(hi, Math.round(v)));
+        }
+        out.preset = r.preset || 'wasteland';
+        return { ok: problems.length === 0, problems, rules: out };
+    };
+    /* preset first, explicit fields on top; null when this game type has no rules block */
+    W3.resolveRules = (cfg, mode) => {
+        if (!mode || W3.ruleModes().indexOf(mode) < 0) return null;
+        if (cfg && cfg.rules === false) return null;
+        const raw = (cfg && cfg.rules && typeof cfg.rules === 'object') ? cfg.rules : {};
+        const preset = W3.PRESETS[raw.preset] ? raw.preset : 'wasteland';
+        return W3.validateRules(Object.assign({}, W3.PRESETS[preset], { preset }, raw));
+    };
+    /* 16 bytes: 'RULS' ver flags enemyScale lootChance dayLen honorStart honorStep extraSpawns pad */
+    W3.packRules = r => {
+        const b = new Uint8Array(16), v = new DataView(b.buffer);
+        b.set([82, 85, 76, 83], 0); b[4] = W3.RULE_VERSION;
+        b[5] = (r.honorStart || r.honorStep) ? 1 : 0;
+        b[6] = r.enemyScale & 255; b[7] = r.lootChance & 255;
+        v.setUint16(8, r.dayLen, true); v.setInt16(10, r.honorStart, true); v.setInt16(12, r.honorStep, true);
+        b[14] = r.extraSpawns & 255; b[15] = 0;
+        return b;
+    };
     const WP = w => ({ name: w.name, dmg: w.dmg, rate: w.rate, mag: w.mag, pellets: w.pellets || 1, reserve: w.reserve, spread: Math.round((w.spread || 0) * 1000), autof: w.auto ? 1 : 0, reload: w.reload || 90 });
     const ST = (name, hp, sh, spd, dmg, cd, burst, acc, score, scale, range, col) => ({ name, hp, sh, spd, dmg, cd, burst, acc, score, scale, range, col });
     function sandbox(cfg) {
@@ -33,7 +111,8 @@
         [[-30, 10], [30, -15], [10, 40], [-10, -40]].forEach((p, i) => ents.push({ type: i % 2 ? 6 : 5, x: p[0], z: p[1], y: .3 }));
         const E = R.ENEMIES, Rw = R.WEAPONS, wp = (k, auto) => ({ name: Rw[k].name.slice(0, 11), dmg: Rw[k].dmg, rate: Math.round(Rw[k].rate * 60), mag: Rw[k].clip, pellets: Rw[k].pellets || 1, reserve: Rw[k].clip * 6, spread: Math.round(Rw[k].spread * 1000), autof: auto ? 1 : 0, reload: 90 });
         const et = [ST('raider', E.raider.hp * d, 0, E.raider.speed * 10, E.raider.dmg, 50, 3, 6, E.raider.xp * 4, 100, 15, [150, 100, 60]), ST('chief', E.chief.hp * d, 40, E.chief.speed * 10, E.chief.dmg, 40, 4, 4, E.chief.xp * 4, 115, 18, [120, 50, 50]), ST('dog', E.dog.hp * d, 0, E.dog.speed * 10, E.dog.dmg, 40, 1, 0, E.dog.xp * 4, 70, 0, [140, 110, 80]), ST('scorpion', E.scorpion.hp * d, 0, E.scorpion.speed * 10, E.scorpion.dmg, 50, 1, 0, E.scorpion.xp * 4, 90, 0, [120, 70, 40])];
-        return { boxes, ents, weapons: [wp('pistol', 0), wp('rifle', 0), wp('shotgun', 0)], etypes: et, half: 75, spawn: { x: 0, z: 14, yaw: 0 }, ex: 0, ez: 0, sky: [[210, 180, 130], [236, 210, 160]], ground: [190, 160, 110], run: 5.4, jump: 7, grav: 22, hp: cfg.health || 100, sh: 0, goal: 0, time: 0 };
+        const inv = W3.validateInventory(cfg.inventory, 'rpg3d');
+        return { boxes, ents, weapons: [wp('pistol', 0), wp('rifle', 0), wp('shotgun', 0)], etypes: et, half: 75, spawn: { x: 0, z: 14, yaw: 0 }, ex: 0, ez: 0, sky: [[210, 180, 130], [236, 210, 160]], ground: [190, 160, 110], run: 5.4, jump: 7, grav: 22, hp: cfg.health || 100, sh: 0, goal: 0, time: 0, inv: { items: W3.DS_ITEMS, slots: inv.slots, problems: inv.problems } };
     }
 
     function store(cfg) {
@@ -43,7 +122,7 @@
         w.piles.forEach(p => E(10, pidx(p.id), p.fx, p.fz));
         E(11, 0, w.reg.x, w.reg.z); w.queue.forEach((q, i) => E(12, i, q.x, q.z)); E(13, 0, w.hobo.x, w.hobo.z); E(14, 0, w.dealer.x, w.dealer.z); E(15, 0, w.door.x, w.door.z); E(15, 1, w.spawnOut.x, w.spawnOut.z);
         E(17, 0, w.zone.x0, w.zone.z0); E(17, 1, w.zone.x1, w.zone.z1);
-        const hr = (+d.startHour || 14) | ((+d.endHour || 22) << 8), fl = Math.round((d.thieves == null ? .16 : d.thieves) * 100) | ((d.hobo === false ? 0 : 1) << 8) | ((d.dealer === false ? 0 : 2) << 8) | ((d.robbery === false ? 0 : 4) << 8);
+        const hr = (+d.startHour || 14) | ((+d.endHour || 22) << 8), fl = Math.round((d.thieves == null ? .16 : d.thieves) * 100) | ((d.hobo === false ? 0 : 1) << 8) | ((d.dealer === false ? 0 : 2) << 8) | ((d.robbery === false ? 0 : 4) << 8) | (d.mission ? 8 : 0);
         return { boxes, ents, weapons: [], etypes: [], half: 45, spawn: { x: w.spawnHero.x, z: w.spawnHero.z, yaw: 0 }, ex: 0, ez: 0, sky: [[110, 170, 230], [180, 215, 245]], ground: [92, 96, 104], run: 4.4, jump: 0, grav: 24, hp: 100, sh: Math.round(d.wallet == null ? 25 : d.wallet), time: Math.round(d.shiftSeconds || 300), goal: Math.round(d.goal || 20), pad: [Math.round(d.till || 100), hr, fl] };
     }
     function frontier(cfg) {
@@ -85,6 +164,7 @@
         let g = A.mode === 'frontier3d' ? frontier(cfg) : A.mode === 'store3d' ? store(cfg) : A.mode === 'sandbox3d' ? sandbox(cfg) : A.mode === 'warfare3d' ? warfare(cfg) : rpg(cfg);
         if (P.level3d && P.level3d.objs && P.level3d.objs.length && (A.mode === 'sandbox3d' || A.mode === 'warfare3d' || A.mode === 'rpg3d')) g = W3.levelOver(P.level3d, g, A.mode);   // the shared level builder replaces the built-in map
         let boxes = g.boxes.filter(b => b.x1 > b.x0 && b.z1 > b.z0 && b.y1 > b.y0); if (boxes.length > 290) { const big = boxes.slice().sort((a, b) => (b.x1 - b.x0) * (b.z1 - b.z0) * (b.y1 - b.y0) - (a.x1 - a.x0) * (a.z1 - a.z0) * (a.y1 - a.y0)).slice(0, 290); warn.push(`${boxes.length - 290} small objects left out to fit the DS (290 solid boxes max).`); boxes = boxes.filter(b => big.includes(b)); }
+        const rules = W3.resolveRules(cfg, A.mode); if (rules && rules.problems.length) warn.push('rules: ' + rules.problems.join('; '));
         let ents = g.ents.slice(0, 60); if (g.ents.length > 60) warn.push(`${g.ents.length - 60} extra enemies / pickups left out (60 max).`);
         const wps = g.weapons.slice(0, 4), ets = g.etypes.slice(0, 4), nb = boxes.length, ne = ents.length, nw = wps.length, nt = ets.length, size = 80 + nb * 24 + ne * 8 + nw * 24 + nt * 16, b = new Uint8Array(size), dv = new DataView(b.buffer);
         let o = 0; const u8 = v => { b[o++] = v; }, u16 = v => { dv.setUint16(o, v & 0xffff, true); o += 2; }, i16 = v => { dv.setInt16(o, s16(v), true); o += 2; };
@@ -96,10 +176,16 @@
         for (const w of wps) { for (let i = 0; i < 12; i++) u8(i < w.name.length ? w.name.toUpperCase().charCodeAt(i) & 127 : 0); u8(clampu(w.dmg, 255)); u8(clampu(w.rate, 255)); u8(clampu(w.mag, 255)); u8(clampu(w.pellets, 255)); u16(clampu(w.reserve, 65535)); u8(clampu(w.spread, 255)); u8(w.autof); u16(clampu(w.reload, 65535)); u8(0); u8(0); }
         for (const e of ets) { u16(clampu(e.hp, 65535)); u16(clampu(e.sh, 65535)); u16(clampu(e.spd, 65535)); u8(clampu(e.dmg, 255)); u8(clampu(e.cd, 255)); u8(clampu(e.burst, 255)); u8(clampu(e.acc, 255)); u16(clampu(e.score, 65535)); u8(clampu(e.scale, 255)); u8(clampu(e.range, 255)); u16(rgb15(e.col)); }
         if (o !== size) throw new Error('size mismatch ' + o + ' vs ' + size);
-        const secs = [['W3DW', b]]; if (g.front) secs.push(['FRNT', g.front]); const hdr = 20 + secs.length * 12; let off = (hdr + 15) & ~15, total = off; for (const x of secs) total += (x[1].length + 15) & ~15;
+        let invBytes = null;
+        if (g.inv) { const n = g.inv.items.length, sl = g.inv.slots; invBytes = new Uint8Array(2 + n * 12 + sl.length * 2); invBytes[0] = n; invBytes[1] = sl.length;
+            g.inv.items.forEach((it, i) => { const at = 2 + i * 12; for (let k = 0; k < 10 && k < it.name.length; k++) invBytes[at + k] = it.name.charCodeAt(k) & 127; invBytes[at + 10] = it.kind & 255; invBytes[at + 11] = it.amount & 255; });
+            sl.forEach((s, i) => { invBytes[2 + n * 12 + i * 2] = s.id; invBytes[3 + n * 12 + i * 2] = s.count; }); }
+        const ruleBytes = rules ? W3.packRules(rules.rules) : null;
+        const secs = [['W3DW', b]]; if (g.front) secs.push(['FRNT', g.front]); if (invBytes) secs.push(['INVT', invBytes]); if (ruleBytes) secs.push(['RULS', ruleBytes]); const hdr = 20 + secs.length * 12; let off = (hdr + 15) & ~15, total = off; for (const x of secs) total += (x[1].length + 15) & ~15;
         const blk = new Uint8Array(total), v = new DataView(blk.buffer); blk.set([...'NRGDATA1'].map(c => c.charCodeAt(0)), 0); v.setUint32(12, blk.length, true); v.setUint32(16, secs.length, true);
         secs.forEach((x, i) => { blk.set([...x[0]].map(c => c.charCodeAt(0)), 20 + i * 12); v.setUint32(24 + i * 12, off, true); v.setUint32(28 + i * 12, x[1].length, true); blk.set(x[1], off); off += (x[1].length + 15) & ~15; });
-        return { block: blk, warnings: warn, stats: { mode: A.mode, boxes: nb, entities: ne, weapons: nw, enemyTypes: nt, bytes: size } };
+        if (g.inv && g.inv.problems && g.inv.problems.length) warn.push('inventory: ' + g.inv.problems.join('; '));
+        return { block: blk, warnings: warn, stats: { mode: A.mode, boxes: nb, entities: ne, weapons: nw, enemyTypes: nt, bytes: size, items: g.inv ? g.inv.items.length : 0, inventorySlots: g.inv ? g.inv.slots.length : 0, rules: rules ? rules.rules : null } };
     };
     if (node) module.exports = W3; else root.NRWorld3D = W3;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -27,7 +27,8 @@
         const chap = LD.CHAPTERS.slice(0, 8), goals = [0, 15, 40, 120, 300, 600, 1000, 1600];
         const size = 50 + 17 * 10 + beads.length * 24 + pats.length * (14 + B.NB) + custs.length * 20 + chap.length * 26 + LD.ENDINGS.length * 20, b = new Uint8Array(size), dv = new DataView(b.buffer); let o = 0;
         const u8 = v => { b[o++] = v & 255; }, u16 = v => { dv.setUint16(o, v & 0xffff, true); o += 2; }, u32 = v => { dv.setUint32(o, v >>> 0, true); o += 4; }, str = (s, n) => { for (let i = 0; i < n; i++) u8(i < s.length ? s.charCodeAt(i) : 0); };
-        u8(beads.length); u8(STY.length); u8(pats.length); u8(custs.length); u8(chap.length); u8(LD.ENDINGS.length); u16(Math.round((cfg.startMoney == null ? 60 : cfg.startMoney) * 100)); u8(cfg.days || 28); u8(B.NB);
+        const money = Math.max(0, Math.min(655.35, +(cfg.startMoney == null ? 60 : cfg.startMoney) || 0)), days = Math.max(1, Math.min(255, Math.round(+(cfg.days == null ? 28 : cfg.days) || 28)));
+        u8(beads.length); u8(STY.length); u8(pats.length); u8(custs.length); u8(chap.length); u8(LD.ENDINGS.length); u16(Math.round(money * 100)); u8(days); u8(B.NB);
         str(up(cfg.title || 'Friendship Bracelets', 31), 32); u32(0); u32(0);
         if (o !== 50) throw new Error('header ' + o);
         for (const s of STY) str(up(s, 9), 10);

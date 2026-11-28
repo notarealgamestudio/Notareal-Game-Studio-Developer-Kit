@@ -6,6 +6,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "nrg.h"
+#include "pwr.h"      /* Gradius campaign: rack, carrier drops, pickups (host-tested in ds/tests/test_arcade_c.c) */
 #include "splash_bin.h"
 #include "font_bin.h"
 
@@ -91,31 +92,87 @@ static void say(const char *s) { strncpy(msg, s, 39); msg[39] = 0; }
 typedef struct { int x, y, vx, vy, hp, t, on, ty; } Mob;
 static Mob en[24], pb[16], eb[32]; static int sx, sy, wave, spawned, boss, fire_t, sh_t, inv;
 static const u8 *SHM; static int sh_q, sh_bhp;   /* SHMP design section: enemy types + scheduled waves (kit/nrkit.js NR.shmupDesign) */
-static void shmup_init(void) { u32 zz; SHM = sec("SHMP", &zz); if (SHM && (zz < 152 || !SHM[0])) SHM = 0; sh_q = 0; sh_bhp = SHM ? SHM[3] : 40; memset(en, 0, sizeof en); memset(pb, 0, sizeof pb); memset(eb, 0, sizeof eb); sx = 120; sy = 170; wave = 0; spawned = 0; boss = 0; lives = P[0]; score = 0; inv = 0; }
+/* ---- Gradius campaign (CMP4): four stages, coloured carriers, drops and the power-up rack (pwr.h) ----
+ * SOURCE ONLY: this machine has no BlocksDS toolchain, so this half is uncompiled, exactly like the
+ * world3d RULS reader. Its rules (pwr.c) are host-tested in ds/tests/test_arcade_c.c and its bytes in
+ * ds/tests/test_campaign_ds.js. CMP4: [0]=1 [1] stages [2] flags, u32 stage offsets at 4+4k, and each
+ * stage is a 160-byte SHMP record where [6] is the stage's exclusive power id and enemy type byte 7 is
+ * the carrier code (0 plain, 1 the common capsule, 2 the stage's exclusive). */
+static const u8 *CMP; static int cmp_n, cmp_stage, cmp_special, cmp_cycle;
+static PwrRack pw; static PwrDrop dr[PWR_MAX_DROPS];
+static int cmp_at(int i) { const u8 *p = CMP + 4 + i * 4; return p[0] | p[1] << 8 | p[2] << 16 | (int)((u32)p[3] << 24); }
+static void cmp_reset_stage(void) {
+    memset(en, 0, sizeof en); memset(pb, 0, sizeof pb); memset(eb, 0, sizeof eb); memset(dr, 0, sizeof dr);
+    sh_q = 0; wave = 0; spawned = 0; boss = 0; t = 0; sx = 120; sy = 170; sh_bhp = SHM[3]; cmp_special = SHM[6];
+}
+static void cmp_load(int i) { if (!CMP) return; if (i < 0) i = 0; if (i >= cmp_n) i = cmp_n - 1; cmp_stage = i; SHM = CMP + cmp_at(i); cmp_reset_stage(); inv = 60; }
+static void shmup_clear_stage(void) {
+    if (!CMP) { status = 1; return; }
+    score += 1000 * (cmp_stage + 1);
+    if (cmp_stage + 1 >= cmp_n) { status = 1; return; }
+    lives++;
+    cmp_load(cmp_stage + 1);
+}
+static void shmup_hit(void) {
+    if (pwr_shield_take(&pw)) { inv = 90; thud(4); return; }     /* the bubble eats the hit */
+    lives--; inv = 90; thud(10);
+    if (lives <= 0) { status = 2; return; }
+    if (CMP) cmp_load(cmp_stage);                                /* Gradius: the stage restarts, the rack stays */
+}
+static void shmup_init(void) {
+    u32 zz; memset(dr, 0, sizeof dr); pwr_rack_reset(&pw); cmp_cycle = 0; cmp_special = 255; cmp_n = 0; cmp_stage = 0;
+    CMP = sec("CMP4", &zz);
+    if (CMP && (zz < 20u || CMP[0] != 1 || CMP[1] < 1 || CMP[1] > 4 || zz < 4u + 4u * CMP[1] + 160u * CMP[1])) CMP = 0;
+    if (CMP) cmp_n = CMP[1];
+    SHM = CMP ? CMP + cmp_at(0) : sec("SHMP", &zz); if (SHM && (zz < 152 || !SHM[0])) SHM = 0;
+    sh_q = 0; sh_bhp = SHM ? SHM[3] : 40; memset(en, 0, sizeof en); memset(pb, 0, sizeof pb); memset(eb, 0, sizeof eb);
+    sx = 120; sy = 170; wave = 0; spawned = 0; boss = 0; lives = P[0]; score = 0; inv = 0;
+    if (CMP && SHM) { cmp_special = SHM[6]; inv = 60; }
+}
 static void add_mob(Mob *a, int n, int x, int y, int vx, int vy, int hp) { for (int i = 0; i < n; i++) if (!a[i].on) { a[i] = (Mob){ x, y, vx, vy, hp, 0, 1 }; return; } }
-static u16 shm_col(int k) { static u16 t[5]; if (!t[1]) { t[1] = RGB(255, 210, 74); t[2] = RGB(91, 224, 138); t[3] = RGB(192, 122, 255); t[4] = RGB(255, 255, 255); } return k ? t[k > 4 ? 4 : k] : c2; }
+/* 1 gold, 2 green, 3 purple, 4 white, then the campaign carriers: 5 red, 6 bright green, 7 blue, 8 magenta
+ * (the capsule), 9 amber. A carrier is drawn in its own colour, which is how a player finds it. */
+static u16 shm_col(int k) { static u16 t[10]; if (!t[1]) { t[1] = RGB(255, 210, 74); t[2] = RGB(91, 224, 138); t[3] = RGB(192, 122, 255); t[4] = RGB(255, 255, 255); t[5] = RGB(255, 74, 74); t[6] = RGB(74, 255, 138); t[7] = RGB(74, 155, 255); t[8] = RGB(255, 74, 210); t[9] = RGB(255, 176, 58); } return k ? t[k > 9 ? 4 : k] : c2; }
+static u16 pwr_col(int kind) { return kind == PW_SHIELD ? RGB(120, 200, 255) : kind == PW_NOVA ? RGB(255, 240, 120) : kind == PW_SPEED ? RGB(140, 255, 140) : kind == PW_RAPID ? RGB(255, 200, 120) : RGB(255, 255, 255); }
 static void shmup_step_d(void) {
-    int spd = P[1] < 1 ? 3 : P[1]; t++;
+    int spd = pwr_ship_speed(&pw, P[1] < 1 ? 3 : P[1]); t++;
     if (kh & KEY_LEFT) sx -= spd; if (kh & KEY_RIGHT) sx += spd; if (kh & KEY_UP) sy -= spd; if (kh & KEY_DOWN) sy += spd; if (sx < 8) sx = 8; if (sx > 240) sx = 240; if (sy < 90) sy = 90; if (sy > 184) sy = 184;
-    if (fire_t) fire_t--; if ((kh & KEY_A) && !fire_t) { add_mob(pb, 16, sx, sy - 8, 0, -7, 1); fire_t = P[2] < 3 ? 8 : P[2]; beep(900, 3); }
+    if (fire_t) fire_t--;
+    if ((kh & KEY_A) && !fire_t) {
+        add_mob(pb, 16, sx, sy - 8, 0, -7, 1);
+        for (int o = 0; o < pw.n[PW_OPTION]; o++) add_mob(pb, 16, sx + (o ? 14 : -14), sy + 4, 0, -7, 1);
+        if (pw.n[PW_SPREAD]) { add_mob(pb, 16, sx, sy - 6, -2, -7, 1); add_mob(pb, 16, sx, sy - 6, 2, -7, 1); }
+        if (pw.n[PW_MISSILE]) { int bi = -1, by = -999; for (int i = 0; i < 24; i++) if (en[i].on && en[i].y > by) { by = en[i].y; bi = i; }
+            if (bi >= 0) { int mvx = (en[bi].x - sx) / 30, mvy = (en[bi].y - sy) / 30; if (mvy > -3) mvy = -3; add_mob(pb, 16, sx, sy - 6, mvx, mvy, 1); } }
+        fire_t = pwr_fire_interval(&pw, P[2] < 3 ? 8 : P[2]); beep(900, 3);
+    }
+    if ((kh & KEY_B) && pwr_nova_take(&pw)) {                    /* Nova Bomb: clear the screen */
+        for (int k = 0; k < 32; k++) eb[k].on = 0;
+        for (int i = 0; i < 24; i++) if (en[i].on) { en[i].hp -= i == 0 && boss ? 7 : 3; if (en[i].hp <= 0) { en[i].on = 0; if (!boss || i) score += 100; } }
+        thud(12);
+    }
     int nt = SHM[1], nw = SHM[2]; int alive = 0; for (int i = 0; i < 24; i++) if (en[i].on) alive++;
     while (sh_q < nw && !boss) { const u8 *w = SHM + 56 + sh_q * 6; int at = w[0] | (w[1] << 8); if (at > t) break; int ty = w[2] < nt ? w[2] : 0, n = w[3], f = w[4], x0 = w[5]; const u8 *T = SHM + 8 + ty * 8;
         for (int i = 0; i < n; i++) { int x, y = -10 - i * 14, k = i - (n - 1) / 2; if (f == 0) x = x0 + k * 34 + ((n & 1) ? 0 : 17); else if (f == 1) { x = x0 + k * 30 + ((n & 1) ? 0 : 15); y = -10 - (k < 0 ? -k : k) * 16; } else if (f == 2) { x = x0; y = -10 - i * 24; } else x = (i & 1) ? 240 : 16; if (x < 12) x = 12; if (x > 244) x = 244;
             add_mob(en, 24, x, y, 0, 0, T[0]); for (int j = 0; j < 24; j++) if (en[j].on && en[j].t == 0 && en[j].ty == 0 && en[j].hp == T[0] && en[j].x == x && en[j].y == y) { en[j].ty = ty; break; } }
         sh_q++; }
-    if (!alive && sh_q >= nw && !boss) { if (P[5] && sh_bhp > 0) { boss = 1; add_mob(en, 24, 120, -30, 1, 1, sh_bhp); } else status = 1; }
-    if (boss && !alive) status = 1;
+    if (!alive && sh_q >= nw && !boss) { if (P[5] && sh_bhp > 0) { boss = 1; add_mob(en, 24, 120, -30, 1, 1, sh_bhp); } else shmup_clear_stage(); }
+    if (boss && !alive) shmup_clear_stage();
     for (int i = 0; i < 24; i++) if (en[i].on) { Mob *e = &en[i]; e->t++;
         if (boss && i == 0) { int bp = SHM[4], fr = SHM[5] ? SHM[5] : 40; if (bp == 2) { if (e->x < sx - 2) e->x++; else if (e->x > sx + 2) e->x--; } else { e->x += e->vx * (bp == 1 ? 2 : 1); if (e->x < 40 || e->x > 216) e->vx = -e->vx; } if (e->y < 30) e->y += 1; if (e->t % fr == 0) for (int k = -1; k <= 1; k++) add_mob(eb, 32, e->x, e->y + 12, k, 3, 1); }
         else { const u8 *T = SHM + 8 + e->ty * 8; int sp = T[1], pat = T[2], fire = T[3] * 4;
             if (pat == 3) e->y += (e->t > 40 ? sp * 2 : sp) / 4 + ((e->t * (e->t > 40 ? sp * 2 : sp)) % 4 < ((e->t > 40 ? sp * 2 : sp) % 4) ? 1 : 0); else e->y += sp / 4 + ((e->t * sp) % 4 < (sp % 4) ? 1 : 0);
             if (pat == 1) e->x += (((e->t / 6) % 12) < 6 ? 1 : -1) * 2; else if (pat == 2) { if (e->x < sx - 1) e->x++; else if (e->x > sx + 1) e->x--; }
             if (fire && e->t % fire == (i * 7) % fire) add_mob(eb, 32, e->x, e->y + 8, (sx - e->x) / 60, 3, 1); if (e->y > 196) e->on = 0; }
-        for (int k = 0; k < 16; k++) if (pb[k].on && abs(pb[k].x - e->x) < (boss ? 18 : (SHM[8 + e->ty * 8 + 6] ? 14 : 10)) && abs(pb[k].y - e->y) < (boss ? 14 : 8)) { pb[k].on = 0; e->hp--; thud(2); if (e->hp <= 0) { e->on = 0; score += boss ? 500 : SHM[8 + e->ty * 8 + 4] * 10; beep(300, 6); } } }
-    for (int k = 0; k < 16; k++) if (pb[k].on) { pb[k].y += pb[k].vy; if (pb[k].y < -8) pb[k].on = 0; }
+        for (int k = 0; k < 16; k++) if (pb[k].on && abs(pb[k].x - e->x) < (boss ? 18 : (SHM[8 + e->ty * 8 + 6] ? 14 : 10)) && abs(pb[k].y - e->y) < (boss ? 14 : 8)) { pb[k].on = 0; e->hp--; thud(2); if (e->hp <= 0) { e->on = 0; score += boss ? 500 : SHM[8 + e->ty * 8 + 4] * 10; beep(300, 6);
+            /* a carrier dies: it drops what it carries, and only a carrier does */
+            { int kind = pwr_carrier_kind(SHM[8 + e->ty * 8 + 7], cmp_special, &cmp_cycle); if (kind >= 0) pwr_spawn(dr, PWR_MAX_DROPS, e->x, e->y, kind); } } } }
+    for (int k = 0; k < 16; k++) if (pb[k].on) { pb[k].x += pb[k].vx; pb[k].y += pb[k].vy; if (pb[k].y < -8) pb[k].on = 0; }
+    pwr_step(dr, PWR_MAX_DROPS, 196);
+    { int got = pwr_collect(dr, PWR_MAX_DROPS, sx, sy, &pw); if (got >= 0) { beep(1200, 6); score += 50; } }
     if (inv) inv--;
-    for (int k = 0; k < 32; k++) if (eb[k].on) { eb[k].x += eb[k].vx; eb[k].y += eb[k].vy; if (eb[k].y > 200 || eb[k].x < -8 || eb[k].x > 264) eb[k].on = 0; else if (!inv && abs(eb[k].x - sx) < 6 && abs(eb[k].y - sy) < 8) { eb[k].on = 0; lives--; inv = 90; thud(10); if (lives <= 0) status = 2; } }
-    for (int i = 0; i < 24; i++) if (en[i].on && !inv && abs(en[i].x - sx) < 10 && abs(en[i].y - sy) < 10) { lives--; inv = 90; en[i].on = boss ? 1 : 0; if (lives <= 0) status = 2; }
+    for (int k = 0; k < 32; k++) if (eb[k].on) { eb[k].x += eb[k].vx; eb[k].y += eb[k].vy; if (eb[k].y > 200 || eb[k].x < -8 || eb[k].x > 264) eb[k].on = 0; else if (!inv && abs(eb[k].x - sx) < 6 && abs(eb[k].y - sy) < 8) { eb[k].on = 0; shmup_hit(); } }
+    for (int i = 0; i < 24; i++) if (en[i].on && !inv && abs(en[i].x - sx) < 10 && abs(en[i].y - sy) < 10) { if (boss) en[i].on = 1; else en[i].on = 0; shmup_hit(); }
 }
 static void shmup_step(void) {
     if (SHM) { shmup_step_d(); return; }
@@ -139,6 +196,7 @@ static void shmup_draw(void) {
     for (int i = 0; i < 24; i++) if (en[i].on) { if (boss && i == 0) { rect(en[i].x - 18, en[i].y - 10, 36, 20, c2); rect(en[i].x - 6, en[i].y + 6, 12, 8, RGB(255, 220, 80)); } else { u16 cc = SHM ? shm_col(SHM[8 + en[i].ty * 8 + 5]) : c2; int zs = SHM ? SHM[8 + en[i].ty * 8 + 6] : 0, hw = zs == 2 ? 14 : zs == 1 ? 11 : 8; rect(en[i].x - hw, en[i].y - hw * 3 / 4, hw * 2, hw * 5 / 4, cc); rect(en[i].x - 3, en[i].y + hw / 2, 6, 4, RGB(255, 255, 255)); } }
     for (int k = 0; k < 16; k++) if (pb[k].on) rect(pb[k].x - 1, pb[k].y - 4, 3, 8, RGB(255, 255, 120));
     for (int k = 0; k < 32; k++) if (eb[k].on) disc(eb[k].x, eb[k].y, 3, RGB(255, 120, 60));
+    for (int k = 0; k < PWR_MAX_DROPS; k++) if (dr[k].on) { disc(dr[k].x, dr[k].y, 5, pwr_col(dr[k].kind)); rect(dr[k].x - 1, dr[k].y - 6, 2, 12, RGB(0, 0, 0)); }   /* a carrier's drop */
     if (!(inv & 4)) { rect(sx - 8, sy - 4, 16, 10, c1); rect(sx - 2, sy - 12, 4, 10, c1); rect(sx - 12, sy + 2, 24, 4, RGB(255, 255, 255)); }
 }
 /* ======================= breakout ======================= */

@@ -12,6 +12,7 @@
     P.pedFor = k => { const s = P.PEDS[k] || P.PEDS.shopper; return { patience: Math.round(30 + (100 - s.temper) * .55), fear: s.fear, temper: s.temper, law: s.law, defend: s.defend, attack: s.attack }; };
     const L = {
         store3d: {
+            'CONVENIENCE STORE 64 - Mission 1: The Night Shift': { title: 'CONVENIENCE STORE 64', mission: true, shiftSeconds: 300, startHour: 21, endHour: 29, goal: 20, thieves: .18, robbery: true, rate: 1, wallet: 25, preShift: true, hobo: true, dealer: true, traffic: true },
             'Convenience Store 64 (GTA street: hobo + gear dealer)': { title: 'Convenience Store 64', shiftSeconds: 300, startHour: 14, endHour: 22, goal: 20, thieves: .2, robbery: true, rate: 1, wallet: 25, preShift: true, hobo: true, dealer: true, traffic: true },
             'Armed shift (start with cash for Mack)': { title: 'Convenience Store 64: Armed', shiftSeconds: 300, goal: 24, thieves: .3, robbery: true, rate: 1.1, wallet: 300, preShift: true },
             'Inside only (no street, no dealer)': { title: 'Quick Mart Classic', shiftSeconds: 300, goal: 20, thieves: .16, robbery: true, rate: 1, preShift: false, hobo: false, dealer: false, traffic: false },

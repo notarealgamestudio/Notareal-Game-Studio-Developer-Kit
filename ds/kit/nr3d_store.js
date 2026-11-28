@@ -24,7 +24,7 @@
         suit: { fear: 35, temper: 60, law: 60, defend: 1.2, w: 2 }, tough: { fear: 30, temper: 70, law: 50, defend: 1.5, w: 1 }, geek: { fear: 45, temper: 10, law: 40, defend: 1.7, w: 2 },
         criminal: { fear: 30, temper: 55, law: 10, defend: 1.3, w: 0 }, psycho: { fear: 0, temper: 100, law: 0, defend: 1, w: 0 }
     };
-    const DEF = { wallet: 25, owned: null, ammo: null, preShift: true, hobo: true, dealer: true, traffic: true, title: 'Quick Mart', shiftSeconds: 300, startHour: 14, endHour: 22, goal: 20, till: 100, rate: 1, thieves: .16, robbery: true, hero: 'austin', color: '#f5c542', color2: '#4ae8ff', assist: false };
+    const DEF = { wallet: 25, owned: null, ammo: null, preShift: true, hobo: true, dealer: true, traffic: true, mission: 0, title: 'Quick Mart', shiftSeconds: 300, startHour: 14, endHour: 22, goal: 20, till: 100, rate: 1, thieves: .16, robbery: true, hero: 'austin', color: '#f5c542', color2: '#4ae8ff', assist: false };
     A.DEFAULTS.store3d = DEF;
     /* the street outside: Ol' Gus (hobo, funny lines, tips for a dollar) and Mack (crewcut, shades, trenchcoat) who sells weapons and gear */
     ST.WEAPONS = { fists: { name: 'Fists', range: 2.4 }, bat: { name: 'Aluminum bat', cost: 25, range: 2.3, cd: .7, desc: 'Swing at thieves and robbers up close' }, spray: { name: 'Pepper spray', cost: 40, range: 3.2, cd: .9, ammo: 4, desc: 'Blinds a shoplifter; 4 charges' }, taser: { name: 'Taser', cost: 60, range: 5, cd: 2.2, ammo: 3, desc: 'Drops a thief or robber from 5m; 3 charges' }, shotgun: { name: 'Pump shotgun', cost: 140, range: 14, cd: 1.0, ammo: 4, desc: 'Ends a robbery fast. Customers hate the noise' } };

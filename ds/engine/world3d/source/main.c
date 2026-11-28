@@ -7,9 +7,15 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <fat.h>
 #include "font_bin.h"
 #include "splash_bin.h"
 #include "aset.h"
+#include "inv.h"
+// Capability stamp: the kit's tools and the bag test read this out of the ROM. A ROM without NRCAPS1
+// predates the inventory, which is how a stale build is told apart from a broken one. Bump the bits
+// when a feature lands. 0x01 bag, 0x02 save file, 0x04 stylus select, 0x08 save record v2.
+__attribute__((used)) static const unsigned char NR_CAPS[9] = { 'N', 'R', 'C', 'A', 'P', 'S', '1', 0x0F, 2 };
 void snd_psg_ch(int ch, int duty, int hz, int vol, int pan);
 void snd_noise_ch(int ch, int hz, int vol, int pan);
 void snd_stop(int ch);
@@ -138,6 +144,74 @@ static int has_los(float x0, float y0, float z0, float x1, float y1, float z1)
     return 1;
 }
 
+// ---------------------------------------------------------------- inventory (logic lives in inv.c, tested on the host)
+#define INVT_MAX 8
+static Inv inv; static InvItem invItems[INVT_MAX]; static int invN;
+static InvSlot invStart[INV_SLOTS]; static int invStartN;
+static char savePath[256]; static int saveOk;
+static const InvItem DEF_ITEMS[] = { { "STIMPAK", INV_USE_HEAL, 45 }, { "ROUNDS", INV_USE_AMMO, 20 }, { "SHELLS", INV_USE_AMMO, 10 } };
+static const InvSlot DEF_SLOTS[] = { { 1, 2 }, { 2, 36 } };
+static void inv_default_table(void)
+{
+    invN = (int)(sizeof DEF_ITEMS / sizeof DEF_ITEMS[0]); memcpy(invItems, DEF_ITEMS, sizeof DEF_ITEMS);
+    invStartN = (int)(sizeof DEF_SLOTS / sizeof DEF_SLOTS[0]); memcpy(invStart, DEF_SLOTS, sizeof DEF_SLOTS);
+}
+// INVT section: count(1) slots(1) | items (count x 12: name, kind, amount) | start slots (slots x 2: id, count)
+static void inv_read_section(const u8 *p, unsigned size)
+{
+    if (size < 2) return; int ni = p[0], ns = p[1];
+    if (ni < 1 || ni > INVT_MAX || ns < 0 || ns > INV_SLOTS || size < (unsigned)(2 + ni * 12 + ns * 2)) return;
+    for (int i = 0; i < ni; i++) { memcpy(&invItems[i], p + 2 + i * 12, 12); invItems[i].name[INV_NAME - 1] = 0; }
+    invN = ni; invStartN = ns;
+    for (int i = 0; i < ns; i++) { invStart[i].id = p[2 + ni * 12 + i * 2]; invStart[i].count = p[3 + ni * 12 + i * 2]; }
+}
+// ---------------------------------------------------------------- engine rules (RULS section, packed by kit/nrworld3d.js)
+// The knobs a user turns without touching C: how tough enemies are, how rich the loot is, how long a day
+// lasts, honor that moves when you kill, and extra enemies roaming. No RULS section = the classic game.
+static int ruleScale = 100, ruleLoot = 40, ruleDay = 0, ruleHonor = 0, ruleStep = 0, ruleExtra = 0, ruleFlags = 0, honorA = 0;
+static void rules_read_section(const u8 *p, unsigned size)
+{
+    if (size < 16 || memcmp(p, "RULS", 4) || p[4] != 1) return;
+    ruleFlags = p[5]; ruleScale = p[6] ? p[6] : 100; ruleLoot = p[7] > 100 ? 100 : p[7];
+    ruleDay = p[8] | (p[9] << 8); ruleHonor = (s16)(p[10] | (p[11] << 8)); ruleStep = (s16)(p[12] | (p[13] << 8)); ruleExtra = p[14];
+}
+static void inv_reset(void) { inv_init(&inv, invItems, invN); for (int i = 0; i < invStartN; i++) inv_add(&inv, invStart[i].id, invStart[i].count); }
+static int savewarn;
+static int inv_save(void)
+{
+    if (!saveOk || !savePath[0]) return 0;
+    u8 b[INV_PACK_SIZE]; if (inv_pack(&inv, b, sizeof b) != INV_PACK_SIZE) return 0;
+    FILE *f = fopen(savePath, "wb"); if (!f) return 0;
+    if (fwrite(b, INV_PACK_SIZE, 1, f) != 1) { fclose(f); return 0; }
+    fclose(f); return 1;
+}
+/* save, and tell the player when it did not work (full or removed card) instead of failing silently */
+static void inv_persist(void)
+{
+    if (inv_save() || !saveOk) return;
+    savewarn = 240; say("SAVE FAILED");
+}
+static void inv_load(void)
+{
+    if (!saveOk || !savePath[0]) return; u8 b[INV_PACK_SIZE]; FILE *f = fopen(savePath, "rb"); if (!f) return;
+    int got = (int)fread(b, 1, sizeof b, f); fclose(f); if (got == INV_PACK_SIZE) inv_unpack(&inv, b, got);
+}
+static void inv_path(int argc, char **argv)
+{
+    savePath[0] = 0; if (argc < 1 || !argv[0] || strlen(argv[0]) < 4 || strlen(argv[0]) > 250) return;
+    strcpy(savePath, argv[0]); char *dot = strrchr(savePath, '.'); if (dot) strcpy(dot, ".sav"); else strcat(savePath, ".sav");
+}
+static void inv_use_current(void)
+{
+    int ammo = nw > wsel ? res[wsel] : 0, kind = inv_use(&inv, &hp, maxhp, 0, &ammo);
+    if (kind == INV_USE_HEAL) { say("HEALTH"); sfx_blip(1100, 1); }
+    else if (kind == INV_USE_AMMO) { if (nw > wsel) res[wsel] = ammo; say("AMMO"); sfx_blip(1200, 1); }
+    else if (kind == INV_ERR_UNUSABLE) say("CANNOT USE");
+    else if (kind == INV_ERR_NOEFFECT) say("NO EFFECT");
+    else if (kind == INV_ERR_EMPTY) say("EMPTY SLOT");
+    if (kind > 0) inv_persist();
+}
+
 // ---------------------------------------------------------------- setup
 static const Wp DW[2] = { { "RIFLE", 8, 5, 30, 1, 210, 20, 1, 100, { 0, 0 } }, { "PISTOL", 22, 16, 12, 1, 60, 4, 0, 80, { 0, 0 } } };
 static const Et DE[3] = { { 20, 0, 33, 6, 55, 3, 7, 100, 78, 14, 0x28a4 | 0x8000 }, { 45, 70, 43, 11, 44, 4, 4, 300, 100, 18, 0x1d66 | 0x8000 }, { 30, 30, 34, 48, 140, 1, 0, 250, 100, 40, 0x3c0c | 0x8000 } };
@@ -156,6 +230,10 @@ static void load_world(void)
     const Hdr *h = (const Hdr *)nr_gamedata; H = 0;
     if (h->used) for (unsigned i = 0; i < h->count; i++) if (!memcmp(h->sec[i].id, "W3DW", 4)) { const u8 *p = nr_gamedata + h->sec[i].off; H = (const Hd *)p; p += sizeof(Hd); B = (const Bx *)p; nb = H->nbox; p += nb * sizeof(Bx); E0 = (const Ent *)p; ne0 = H->nent; p += ne0 * sizeof(Ent); W = (const Wp *)p; nw = H->nweap; p += nw * sizeof(Wp); ET = (const Et *)p; nety = H->nety; }
     if (!H) default_world(); if (nb > MAXB) nb = MAXB; if (ne0 > MAXE) ne0 = MAXE;
+    invN = 0; invStartN = 0;
+    if (h->used && h->count < 32) for (unsigned i = 0; i < h->count; i++) if (!memcmp(h->sec[i].id, "INVT", 4)) inv_read_section(nr_gamedata + h->sec[i].off, h->sec[i].size);
+    if (h->used && h->count < 32) for (unsigned i = 0; i < h->count; i++) if (!memcmp(h->sec[i].id, "RULS", 4)) rules_read_section(nr_gamedata + h->sec[i].off, h->sec[i].size);
+    if (!invN) inv_default_table();
     for (int i = 0; i < nb; i++) make_box(&cb[i], &B[i]);
     mode = H->mode > 2 ? 0 : H->mode; tp = H->res & 1; plat = (H->res & 2) != 0 && mode == 0; sky0 = H->sky0 | BIT(15); sky1 = H->sky1 | BIT(15); groundc = H->ground | BIT(15); RUN = H->run / 10.0f; JUMP = H->jump / 10.0f; GRAV = H->grav / 10.0f; if (RUN < 2) RUN = 7; if (JUMP < 2) JUMP = 9; if (GRAV < 5) GRAV = 24;
 }
@@ -163,11 +241,18 @@ static void new_game(void)
 {
     px = H->sx / 8.0f; pz = H->sz / 8.0f; yaw = H->yaw * 0.0174533f; pit = 0; py = floor_at(px, pz, 50, 0.4f); vy = 0; hp = H->hp ? H->hp : 100; sh = H->sh; maxhp = hp; maxsh = sh; wsel = 0; cdw = reload = 0; score = stars = kills = 0; state = 0; tleft = H->time * 60; goal = H->goal;
     for (int i = 0; i < 4; i++) { mag[i] = i < nw ? W[i].mag : 0; res[i] = i < nw ? W[i].reserve : 0; }
-    nen = npk = 0; killsNeeded = 0; static int dummy; (void)dummy;
+    nen = npk = 0; killsNeeded = 0; static int dummy; (void)dummy; inv_reset(); inv_load();
     for (int i = 0; i < ne0; i++)
     {   const Ent *e = &E0[i];
-        if (e->type <= 3 && nen < MAXE) { En *n = &en[nen++]; memset(n, 0, sizeof *n); n->x = e->x / 8.0f; n->z = e->z / 8.0f; n->y = floor_at(n->x, n->z, e->y / 8.0f + 1, 0.4f); n->type = e->type < nety ? e->type : 0; n->hp = ET[n->type].hp; n->sh = ET[n->type].sh; n->alive = 1; n->yaw = frand() * 6.28f; n->cd = 30 + rnd() % 60; if (e->flags & 1) n->st = 0; killsNeeded++; }
+        if (e->type <= 3 && nen < MAXE) { En *n = &en[nen++]; memset(n, 0, sizeof *n); n->x = e->x / 8.0f; n->z = e->z / 8.0f; n->y = floor_at(n->x, n->z, e->y / 8.0f + 1, 0.4f); n->type = e->type < nety ? e->type : 0; n->hp = ET[n->type].hp * ruleScale / 100; if (n->hp < 1) n->hp = 1; n->sh = ET[n->type].sh; n->alive = 1; n->yaw = frand() * 6.28f; n->cd = 30 + rnd() % 60; if (e->flags & 1) n->st = 0; killsNeeded++; }
         else if (e->type >= 4 && npk < MAXE) { Pk *k = &pk[npk++]; k->x = e->x / 8.0f; k->y = e->y / 8.0f; k->z = e->z / 8.0f; k->type = e->type; k->taken = 0; }
+    }
+    honorA = ruleHonor;
+    for (int i = 0; i < ruleExtra && nety > 0 && nen < MAXE; i++)        // the sandbox knob: more trouble on the map
+    {   En *n = &en[nen++]; memset(n, 0, sizeof *n);
+        n->x = px + (frand() - .5f) * 20; n->z = pz + (frand() - .5f) * 20; n->y = floor_at(n->x, n->z, 40, .4f);
+        n->type = rnd() % nety; n->hp = ET[n->type].hp * ruleScale / 100; if (n->hp < 1) n->hp = 1; n->sh = ET[n->type].sh;
+        n->alive = 1; n->yaw = frand() * 6.28f; n->cd = 30 + rnd() % 60;
     }
     if (mode == M_SAND && goal == 0) goal = npk;
     say(mode == M_SAND ? "COLLECT THE STARS" : mode == M_WAR ? "CLEAR THE AREA" : "CLEAR THE RAIDERS");
@@ -186,6 +271,7 @@ static void hud_bottom(void)
     text(6, 4, H->title, gold);
     const char *obj = mode == M_SAND ? "STARS" : mode == M_WAR ? "HOSTILES" : "RAIDERS"; int have = mode == M_SAND ? stars : kills, need = mode == M_SAND ? goal : killsNeeded;
     sprintf(b, "%s %d/%d", obj, have, need); text(6, 18, b, wh); sprintf(b, "SCORE %d", score); text(6, 30, b, gr);
+    if ((ruleFlags & 1) || ruleStep) { sprintf(b, "HONOR %d", honorA); text(150, 4, b, honorA < 0 ? RGB15(28, 6, 6) | BIT(15) : gold); }
     if (H->time) { sprintf(b, "TIME %d:%02d", tleft / 3600, (tleft / 60) % 60); text(6, 42, b, gr); }
     if (mode != M_SAND) { text(6, 58, "HEALTH", gr); bar(6, 68, 100, hp, maxhp, RGB15(24, 5, 5) | BIT(15)); if (maxsh) { text(6, 78, "SHIELD", gr); bar(6, 88, 100, sh, maxsh, RGB15(8, 18, 28) | BIT(15)); }
         if (nw) { char wn[13]; memcpy(wn, W[wsel].name, 12); wn[12] = 0; wn[10] = 0; text(6, 102, wn, wh); sprintf(b, "AMMO %d/%d", mag[wsel], res[wsel]); text(6, 112, b, reload ? gold : wh); } }
@@ -197,7 +283,14 @@ static void hud_bottom(void)
     for (int i = 0; i < nen; i++) if (en[i].alive) rect(mx + (int)((en[i].x + half) * k) - 1, my + (int)((en[i].z + half) * k) - 1, 3, 3, RGB15(28, 4, 4) | BIT(15));
     int ppx = mx + (int)((px + half) * k), ppz = my + (int)((pz + half) * k); rect(ppx - 1, ppz - 1, 3, 3, wh); for (int i = 1; i < 6; i++) px2(ppx + (int)(sinf(yaw) * i), ppz - (int)(cosf(yaw) * i), wh);
     if (mode != M_SAND) { int ex = mx + (int)((H->ex / 8.0f + half) * k), ez = my + (int)((H->ez / 8.0f + half) * k); if (H->ex || H->ez) rect(ex - 2, ez - 2, 5, 5, RGB15(10, 26, 10) | BIT(15)); }
-    if (msgt) text(6, 120, msg, gold);
+    if (inv.open) {                                     // inventory overlay: slots, cursor, controls
+        rect(18, 36, 220, 108, RGB15(2, 4, 8) | BIT(15)); rect(18, 36, 220, 1, gold); rect(18, 143, 220, 1, gold);
+        text(26, 40, "INVENTORY", gold);
+        for (int i = 0; i < INV_SLOTS; i++) { const InvSlot *sl = inv_slot(&inv, i); int y = 52 + i * 9; if (!sl) continue; const InvItem *it = inv_item(&inv, sl->id); if (!it) continue;
+            char line[18]; sprintf(line, "%s%s", i == inv.cursor ? ">" : " ", it->name); text(26, y, line, i == inv.cursor ? wh : gr); sprintf(line, "X%d", sl->count); text(150, y, line, wh); }
+        if (savewarn > 0) text(26, 134, "SAVE FAILED", RGB15(28, 6, 6) | BIT(15));
+        else text(26, 134, inv_count(&inv) ? "A USE  TAP ROW  B CLOSE" : "BAG EMPTY  B CLOSE", gr);
+    } else if (msgt) text(6, 120, msg, gold);
     text(4, 142, plat ? "A JUMP (CHAIN 3X)  X+A LONG JUMP" : "D-PAD MOVE  L/R TURN  A JUMP", gr); text(4, 152, plat ? "B GROUND POUND  A AT WALL: KICK" : mode == M_SAND ? "STYLUS: LOOK" : "B FIRE  X RELOAD  SEL WEAPON", gr); text(4, 162, "Y 3RD PERSON  STYLUS LOOKS", gr);
     if (state == 1) { text(60, 176, "MISSION COMPLETE  A=AGAIN", gold); } else if (state == 2) text(70, 176, "DOWN  A=RETRY", RGB15(28, 6, 6) | BIT(15));
 }
@@ -220,12 +313,23 @@ static void fire(void)
         float wt = world_ray(ex, ey, ez, dx, dy, dz, 90), bt = wt; int hit = -1;
         for (int i = 0; i < nen; i++) { if (!en[i].alive) continue; float rx = en[i].x - ex, ry = en[i].y + 1.0f - ey, rz = en[i].z - ez, t = rx * dx + ry * dy + rz * dz; if (t < 0 || t > bt) continue; float qx = ex + dx * t - en[i].x, qy = ey + dy * t - (en[i].y + 1.0f), qz = ez + dz * t - en[i].z; float r = 0.6f * ET[en[i].type].scale / 100.0f; if (qx * qx + qz * qz + qy * qy * 0.5f < r * r) { bt = t; hit = i; } }
         if (hit >= 0) { En *n = &en[hit]; int d = w->dmg; if (n->sh > 0) { n->sh -= d; if (n->sh < 0) { n->hp += n->sh; n->sh = 0; } } else n->hp -= d; n->hurt = 8; n->st = 2; hitm = 8; sfx_blip(1800, 0);
-            if (n->hp <= 0) { n->alive = 0; kills++; score += ET[n->type].score; say("TARGET DOWN"); if (frand() < .4f && npk < MAXE) { Pk *k = &pk[npk++]; k->x = n->x; k->y = n->y + .3f; k->z = n->z; k->type = frand() < .5f ? 5 : 6; k->taken = 0; } } }
+            if (n->hp <= 0) { n->alive = 0; kills++; score += ET[n->type].score; say("TARGET DOWN");
+                if (ruleStep) { honorA += ruleStep; if (honorA > 100) honorA = 100; if (honorA < -100) honorA = -100; }
+                if (frand() * 100.0f < (float)ruleLoot && npk < MAXE) { Pk *k = &pk[npk++]; k->x = n->x; k->y = n->y + .3f; k->z = n->z; k->type = frand() < .5f ? 5 : 6; k->taken = 0; } } }
     }
 }
 static void step_player(void)
 {
     scanKeys(); u32 kh = keysHeld(), kd = keysDown(); touchPosition t; touchRead(&t); static int lx = -1, ly = -1;
+    if (savewarn > 0) savewarn--;
+    if (kd & KEY_START) { if (inv.open) { inv_close(&inv); inv_persist(); } else inv_open(&inv); return; }
+    if (inv.open) {
+        if (kd & KEY_DOWN) inv_move(&inv, 1); if (kd & KEY_UP) inv_move(&inv, -1);
+        if (kd & KEY_A) inv_use_current();
+        if (kh & KEY_TOUCH) { int row = (t.py - 52) / 9; if (t.py >= 50 && t.py < 130 && row >= 0 && row < INV_SLOTS) inv_select(&inv, row); }
+        if (kd & KEY_B) { inv_close(&inv); inv_persist(); }
+        return;
+    }
     if (kh & KEY_TOUCH) { if (lx >= 0) { yaw += (t.px - lx) * 0.012f; pit -= (t.py - ly) * 0.010f; } lx = t.px; ly = t.py; } else lx = ly = -1;
     if (kh & KEY_LEFT) yaw -= 0.045f; if (kh & KEY_RIGHT) yaw += 0.045f; if (kh & KEY_L) yaw -= 0.03f; if (kh & KEY_R) yaw += 0.03f;
     if (kh & KEY_X && mode != M_SAND) { if (reload == 0 && mag[wsel] < W[wsel].mag && res[wsel] > 0) reload = W[wsel].reload; }
@@ -293,9 +397,15 @@ static void overlay_quad(float x0, float y0, float x1, float y1, u16 c)    // ca
 {
     glColor(c); glVertex3v16(floattov16(x0), floattov16(y0), floattov16(-0.1f)); glVertex3v16(floattov16(x1), floattov16(y0), floattov16(-0.1f)); glVertex3v16(floattov16(x1), floattov16(y1), floattov16(-0.1f)); glVertex3v16(floattov16(x0), floattov16(y1), floattov16(-0.1f));
 }
+static u16 sky_now(void)                                    // a day cycle only when the rules ask for one
+{
+    if (!ruleDay) return sky0;
+    float ph = (float)(frames % (ruleDay * 60)) / (float)(ruleDay * 60), day = 0.5f + 0.5f * cosf(ph * 6.2831853f), k = 0.3f + 0.7f * day;
+    return RGB15((int)((sky0 & 31) * k), (int)(((sky0 >> 5) & 31) * k), (int)(((sky0 >> 10) & 31) * k)) | BIT(15);
+}
 static void render(void)
 {
-    glClearColor(0, 0, 0, 31); glClearColor((sky0 & 31), (sky0 >> 5) & 31, (sky0 >> 10) & 31, 31); glClearPolyID(63); glClearDepth(0x7FFF);
+    u16 skyc = sky_now(); glClearColor(0, 0, 0, 31); glClearColor(skyc & 31, (skyc >> 5) & 31, (skyc >> 10) & 31, 31); glClearPolyID(63); glClearDepth(0x7FFF);
     float cy = cosf(yaw), sy = sinf(yaw), cp = cosf(pit), sp = sinf(pit); float ex = px, ey = py + EYE, ez = pz;
     float fx = sy * cp, fy = sp, fz = -cy * cp;
     if (tp) { ex -= fx * 4.2f; ey -= fy * 4.2f - 0.6f; ez -= fz * 4.2f; ex += cy * 0.7f; ez += sy * 0.7f; if (ey < 0.3f) ey = 0.3f; }   // over the shoulder
@@ -358,7 +468,7 @@ static void render(void)
     glFlush(0);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     defaultExceptionHandler(); powerOn(POWER_ALL_2D | POWER_3D_CORE); lcdMainOnTop(); videoSetMode(MODE_0_3D); videoSetModeSub(MODE_5_2D); vramSetBankA(VRAM_A_TEXTURE); vramSetBankF(VRAM_F_TEX_PALETTE); vramSetBankC(VRAM_C_SUB_BG);
     int bg = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0); botv = bgGetGfxPtr(bg); glInit(); glEnable(GL_ANTIALIAS); glDisable(GL_TEXTURE_2D);
@@ -367,10 +477,11 @@ int main(void)
     glEnable(GL_BLEND); glViewport(0, 0, 255, 191);
     glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(70, 256.0f / 192.0f, 0.01f, 12.0f);
     dmaCopy(splash_bin, botv, 256 * 192 * 2); for (int i = 0; i < 150; i++) { swiWaitForVBlank(); snd_input(); }
+    inv_path(argc, argv); saveOk = savePath[0] && fatInitDefault();     // <rom>.sav next to the ROM (BlocksDS save_data pattern)
     load_world(); new_game(); snd_master(110);
     for (;;)
     {
-        snd_input(); step_player(); if (!state) step_enemies(); frames++;
+        snd_input(); step_player(); if (!state && !inv.open) step_enemies(); frames++;   // the bag pauses the fight, not just the player
         hud_bottom(); render(); swiWaitForVBlank(); dmaCopy(botb, botv, sizeof botb);
     }
 }

@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"; TOOLS=${TOOLS:-/tmp/ntools}; ELEC=${ELEC:-/tmp/elec}; VER=${EVER:-45.4.1}
 mkdir -p build ../dist; cp ../dist/notareal_studio.html studio.html
-$TOOLS/node_modules/.bin/esbuild server.js --bundle --platform=node --target=node22 --loader:.html=text --outfile=desktop/launcher.cjs --log-level=warning
+$TOOLS/node_modules/.bin/esbuild server.js --bundle --platform=node --target=node22 --loader:.html=text --external:../kit/vendor/facefinder --outfile=desktop/launcher.cjs --log-level=warning
 pack() { # $1=platform zip, $2=exe name, $3=out dir
   rm -rf "$3"; mkdir -p "$3"; unzip -q "$ELEC/electron-v$VER-$1.zip" -d "$3"
   mv "$3/$2" "$3/$4"; rm -f "$3/resources/default_app.asar" "$3/LICENSES.chromium.html"

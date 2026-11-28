@@ -15,6 +15,19 @@ Storage: desktop program -> `Notareal_Data/engines/<id>.rom` + `.json` (served b
 
 Tests: `tests/engines_e2e.py` (browser + desktop server: export, replace, game built on the replacement, junk refused, pack round trip, program update / safe mode).
 
+## v1.61 — DS wrestling: body-part damage
+- The DS engine (`ds/engine/wrestling`, the ICW match engine) now carries an AKI-style limb layer in `source/limb.h`: arm damage cuts damage dealt, leg damage slows movement and lengthens the kick-out mash, head damage lengthens knockdowns.
+- The HUD shows HEAD / BODY / ARM / LEG bars under each spirit bar; a part past 60% is announced once.
+- The WRCF rules byte (header byte 2, bit 0) turns it on or off; the Fight tab has the switch and the block defaults to on. Old blocks without the byte keep the previous balance.
+- Tests: `ds/tests/test_wrestling_ds_limb.c` (host) and the rules-byte checks in `ds/tests/test_wrestle_ds.js`. The ROM is rebuilt from source; no DS emulator was available to boot it here.
+
+## v1.60 — NOTAREAL WRESTLING 64 (N64, AKI-inspired)
+- Engine: `ds/engine/wrestling64`, built with libdragon; data section `WR64`; editor kit `kit/nrwrestling64.js`.
+- The match core is separate from the renderer and host-tested. Spirit meter, weak/strong strikes, front/back/side grapples, run/ground/top-rope moves, timed reversals, limb damage, pins with a kick-out mash, rope breaks, and eight match types (Singles, No DQ, 2/3 Falls, Triple Threat, Fatal 4-Way, Last Man Standing, Iron Man, Cage Escape).
+- 24 fixed moves, 12 slots per wrestler, five AKI-style presets, JSON move import/export and a `.z64` export from the Fight tab. Original wrestlers, moves, arena and code.
+- Tests: `ds/tests/test_wrestling64.c` (host, `-Wall -Wextra -Werror`) and `ds/tests/test_wrestling64.js` (23 checks). CI runs both.
+- Not verified: no N64 emulator was available to boot the ROM; no pose-level move editor or in-editor match preview. See `ds/docs/N64_WRESTLING.md`.
+
 ## v1.19 engines (added this chunk)
 - **Cosmos Keeper (god sim)**: DS ROM (`engine/godsim`) and PC version (`A.godsim`). 12 stages Big Bang to Singularity; tap, buy upgrades, pick one trait per slot (traits matching the stage environment give +25%). Pacing set by `cfg.pace` (seconds per stage for a player buying upgrades).
 - **Frontier shooter (N64 / PSX)**: over-the-shoulder, horse, factions (LAW / OUTLAWS / SETTLERS) with reputation and bounty, dialogue trees, quests, duels, Dead Eye. Data in `kit/nr3d_frontier.js`. See `docs/W3SOFT.md`.
@@ -31,5 +44,5 @@ Still stand-ins: shooter_tps on PC / DS (first person; the frontier shooter is t
 
 ## v1.20 (jewelry 3D, coloring book, over-the-shoulder shooter)
 - **3D jewels, beads and charms** (`kit/nrgems.js`): round / oval / pear / heart / marquise / emerald / cushion gem cuts built facet by facet with twinkling sparkle and glints; cabochons (opal, moonstone, labradorite sheen); pearls with a pearly sheen; mirror-like gold / silver / platinum; faceted, bicone, glass, sea glass, wood, ceramic, pony and vintage beads; letter cubes; 22 puffy enamel charms with a metal rim and shine spot (heart, star, flower, moon, sun, butterfly, key, feather, anchor, cloud, bolt, smiley, crown, gear, skull, shell, compass, dice, rose, infinity, leaf, stud). Used by the Friendship Bracelets workbench preview (PC / desktop) and as small sprites in its bead palette and strand. The DS Bracelets ROM keeps its flat tiles.
-- **Coloring book** (`kit/nrcolor.js`, mode `coloring`): 24 hand-built pages plus endless mandalas and stained glass; fill, brush (stays inside the shape), erase, stamps, glitter; 24 colours and 5 fill styles; undo; stars; mouse / touch / keys; `snapshot()` draws the finished picture for saving. The DS ROM keeps the simpler paint-by-number grid (`paint`).
+- **Coloring book** (`kit/nrcolor.js`, mode `coloring`): 40+ hand-built pages plus endless mandalas and stained glass; fill, brush (stays inside the shape), erase, stamps, glitter; 24 colours and 5 fill styles; undo; stars; mouse / touch / keys; `snapshot()` draws the finished picture for saving. The DS ROM keeps the simpler paint-by-number grid (`paint`).
 - **Third-person shooter**: `cfg.camera = 'third'` in the warfare engine gives an over-the-shoulder camera (V toggles first person, zoom pulls it in). The DS ROM starts over the shoulder too (Y toggles first person); N64 / PSX run the frontier shooter.

@@ -24,7 +24,7 @@
     G.ENDINGS = ['DIM SPARK', 'PATIENT GARDENER', 'WISE KEEPER', 'COSMIC ARCHITECT'];
     const COST = [.02, .05, .1, .18, .3, .5], RATE = [1, 2, 4, 7, 12, 20];
     G.goal = s => { const g = 100 * Math.pow(4.2, s), p = Math.pow(10, Math.floor(Math.log10(g)) - 1); return Math.round(g / p) * p; };
-    G.stageData = (s, cfg = {}) => { const goal = G.goal(s), R = goal / (cfg.pace || 25), sum = RATE.reduce((a, b) => a + b, 0); return { goal, click: Math.max(1, Math.round(goal / 500)), ups: COST.map((c, k) => ({ cost: Math.max(5, Math.round(goal * c)), auto: Math.max(1, Math.round(R * RATE[k] / sum)) })) }; };
+    G.stageData = (s, cfg = {}) => { const goal = G.goal(s), pace = Math.max(1, Math.min(1000, Math.round(+(cfg.pace == null ? 25 : cfg.pace) || 25))), R = goal / pace, sum = RATE.reduce((a, b) => a + b, 0); return { goal, click: Math.max(1, Math.round(goal / 500)), ups: COST.map((c, k) => ({ cost: Math.max(5, Math.round(goal * c)), auto: Math.max(1, Math.round(R * RATE[k] / sum)) })) }; };
     G.build = P => {
         const cfg = (P && P.godsim && P.godsim.cfg) || {}, S = G.STAGES, people = LD.build(cfg.seed || 7).npcs.map(n => up(String(n.n).split(' ')[0], 13)).filter((n, i, a) => n && a.indexOf(n) === i).slice(0, 12);
         while (people.length < 12) people.push('FRIEND ' + people.length);

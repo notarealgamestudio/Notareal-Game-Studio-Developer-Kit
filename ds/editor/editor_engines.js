@@ -17,6 +17,7 @@ const ENGINE_INFO = {
     ds_bracelet: ['Friendship Bracelets bead-shop sim', 'ds', 'BRDT', 'Crafting / shop sim with customers'],
     ds_world3d: ['3D worlds engine (sandbox / warfare / wasteland)', 'ds', 'W3DW', '3D platformer, open world, shooters, survival RPG'],
     n64_world3d: ['3D worlds + store engine (software renderer)', 'n64', 'W3DW', 'Same worlds as the DS plus the convenience-store job sim'],
+    n64_wrestling64: ['AKI-inspired Wrestling 64 engine', 'n64', 'WR64', 'Wrestling: spirit meter, reversals, limb damage, pins, 8 match types'],
     psx_world3d: ['3D worlds + store engine (software renderer)', 'psx', 'W3DW', 'Same worlds as the DS plus the convenience-store job sim']
 };
 const ENGINE_MARKERS = ['NRGDATA1', 'NRGSNES1', 'NRMNDATA'], ENGINE_EXT = { ds: 'nds', snes: 'sfc', gb: 'gb', gbc: 'gbc', nes: 'nes', gba: 'gba', n64: 'z64', psx: 'exe' };

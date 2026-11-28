@@ -17,27 +17,39 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Join the program zip
         run: |
+          set -euo pipefail
           cat downloads/NotarealStudio_Desktop_Windows.zip.part* > app.zip
           unzip -q app.zip
-          ls NotarealStudio_Desktop_Windows | head
+          ls NotarealStudio_Desktop_Windows
       - name: Add the AI engine (llama.cpp for Windows)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           mkdir eng && cd eng
-          # look through the 15 newest llama.cpp releases for a Windows CPU zip (names change between releases)
-          URL=$(gh api "repos/ggml-org/llama.cpp/releases?per_page=15" --jq '[.[].assets[] | select(.name | test("win.*(cpu|avx2).*x64.*\\.zip$")) | select(.name | test("cuda|cudart|vulkan|hip|sycl|opencl|arm|openvino"; "i") | not)][0].browser_download_url')
-          echo "engine: $URL"; test -n "$URL" && test "$URL" != "null"
+          # Ask the GitHub API directly instead of relying on the gh CLI. Names change between releases, so
+          # try the 15 newest releases, then a pinned, known-good release if the API or the name match fails.
+          URL=""
+          if curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=15" -o releases.json; then
+            URL=$(jq -r '[.[] | .assets[] | select(.name | test("win.*(cpu|avx2).*x64.*\\.zip$")) | select(.name | test("cuda|cudart|vulkan|hip|sycl|opencl|arm|openvino"; "i") | not)][0].browser_download_url // empty' releases.json)
+          fi
+          if [ -z "$URL" ]; then
+            echo "No matching asset from the API; using the pinned b12833 Windows CPU build."
+            URL="https://github.com/ggml-org/llama.cpp/releases/download/b12833/llama-b12833-bin-win-cpu-x64.zip"
+          fi
+          echo "engine: $URL"
           curl -L --fail --retry 3 -o engine.zip "$URL"
+          test -s engine.zip
           unzip -q engine.zip
-          SRV=$(find . -name llama-server.exe | head -1); test -n "$SRV"
+          SRV=$(find . -name llama-server.exe -print -quit); test -n "$SRV"
           mkdir -p ../NotarealStudio_Desktop_Windows/ai/bin ../NotarealStudio_Desktop_Windows/ai/models
           cp -r "$(dirname "$SRV")"/. ../NotarealStudio_Desktop_Windows/ai/bin/
           rm -f ../NotarealStudio_Desktop_Windows/ai/bin/*.zip
-          ls ../NotarealStudio_Desktop_Windows/ai/bin | head
+          ls ../NotarealStudio_Desktop_Windows/ai/bin
       - name: Add the model
         run: |
           M="${{ github.event.inputs.model }}"; [ -z "$M" ] && M=1.5b
@@ -59,3 +71,118 @@ jobs:
           files: |
             NotarealStudio_Windows_WITH_AI.zip*
             JOIN_THE_PARTS.txt
+
+  windows-package:
+    name: Windows packaged program (downloadable AI build)
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Download the published Windows build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "windows-with-ai-$env:RUN_NUMBER"
+          New-Item -ItemType Directory -Force package | Out-Null
+          $downloaded = $false
+          for ($i = 0; $i -lt 12; $i++) {
+            Remove-Item package\* -Force -ErrorAction SilentlyContinue
+            gh release download $tag --pattern 'NotarealStudio_Windows_WITH_AI.zip*' --dir package
+            if ($LASTEXITCODE -eq 0) { $downloaded = $true; break }
+            Start-Sleep -Seconds 5
+          }
+          if (-not $downloaded) { throw "Could not download release $tag" }
+          $parts = @(Get-ChildItem package -File | Where-Object { $_.Name -like 'NotarealStudio_Windows_WITH_AI.zip*' } | Sort-Object Name)
+          if ($parts.Count -eq 0) { throw 'The release has no Windows zip asset' }
+          $zip = Join-Path $env:RUNNER_TEMP 'NotarealStudio_Windows_WITH_AI.zip'
+          if ($parts.Count -eq 1) {
+            Copy-Item $parts[0].FullName $zip -Force
+          } else {
+            $out = [IO.File]::Create($zip)
+            try { foreach ($part in $parts) { $in = [IO.File]::OpenRead($part.FullName); try { $in.CopyTo($out) } finally { $in.Dispose() } } }
+            finally { $out.Dispose() }
+          }
+          Write-Host "Joined $($parts.Count) part(s) into $zip"
+
+      - name: Unzip and inspect the package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'package'
+          Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
+          Expand-Archive -Path (Join-Path $env:RUNNER_TEMP 'NotarealStudio_Windows_WITH_AI.zip') -DestinationPath $root -Force
+          $app = Join-Path $root 'NotarealStudio_Desktop_Windows'
+          $exe = Join-Path $app 'NotarealStudio.exe'
+          $engine = Join-Path $app 'ai\bin\llama-server.exe'
+          $models = @(Get-ChildItem (Join-Path $app 'ai\models') -Filter '*.gguf' -File -ErrorAction SilentlyContinue)
+          if (-not (Test-Path $exe)) { throw 'NotarealStudio.exe is missing from the package' }
+          if (-not (Test-Path (Join-Path $app 'resources\app\launcher.cjs'))) { throw 'resources\app\launcher.cjs is missing' }
+          if (-not (Test-Path $engine)) { throw 'The bundled AI engine (ai\bin\llama-server.exe) is missing' }
+          if ($models.Count -lt 1) { throw 'The bundled AI model (ai\models\*.gguf) is missing' }
+          Write-Host "Packaged program: $exe"
+          Write-Host "AI engine: $engine"
+          Write-Host "AI model: $($models[0].Name)"
+
+      - name: Launch it and verify the page, AI and developer bridge
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'package'
+          $app = Join-Path $root 'NotarealStudio_Desktop_Windows'
+          $exe = Join-Path $app 'NotarealStudio.exe'
+          $log = Join-Path $app 'Notareal_Data\launcher.log'
+          $proc = $null
+          try {
+            $proc = Start-Process -FilePath $exe -ArgumentList '--disable-gpu' -PassThru
+            $port = $null
+            for ($i = 0; $i -lt 120; $i++) {
+              if (Test-Path $log) {
+                $line = Get-Content $log -Tail 50 | Select-String -Pattern 'started http://127\.0\.0\.1:(\d+)/' | Select-Object -Last 1
+                if ($line) { $port = [int]$line.Matches[0].Groups[1].Value; break }
+              }
+              if ($proc.HasExited) { throw "NotarealStudio.exe exited before it started the studio (code $($proc.ExitCode))" }
+              Start-Sleep -Milliseconds 500
+            }
+            if (-not $port) { throw 'The packaged program never reported a studio port in launcher.log' }
+            $base = "http://127.0.0.1:$port"
+            $headers = @{ 'X-Notareal' = '1' }
+            $tools = $null
+            for ($i = 0; $i -lt 60; $i++) {
+              try { $tools = Invoke-RestMethod -Uri "$base/api/dev/tools" -Headers $headers -TimeoutSec 2; break } catch { Start-Sleep -Milliseconds 500 }
+            }
+            if (-not $tools) { throw "The studio server at $base did not answer /api/dev/tools" }
+            $page = Invoke-WebRequest -Uri "$base/" -TimeoutSec 30
+            if ($page.StatusCode -ne 200 -or $page.Content -notmatch '<title>Notareal Game Studio' -or $page.Content -notmatch 'NRDevTools' -or $page.Content -notmatch 'NR_DESKTOP=true') { throw 'The studio page did not load the editor bundle in desktop mode' }
+            if ($tools.tools.Count -ne 35) { throw "Expected 35 developer tools, got $($tools.tools.Count)" }
+            $created = Invoke-RestMethod -Method Post -Uri "$base/api/dev" -Headers $headers -ContentType 'application/json' -TimeoutSec 30 -Body (@{ tool = 'project_create'; args = @{ dir = 'ci-smoke'; platform = 'snes'; title = 'Windows smoke' } } | ConvertTo-Json -Depth 6)
+            if (-not $created.ok) { throw "project_create failed: $($created.msg)" }
+            $outside = Join-Path $env:RUNNER_TEMP 'outside'
+            New-Item -ItemType Directory -Path $outside -Force | Out-Null
+            $escape = Invoke-RestMethod -Method Post -Uri "$base/api/dev" -Headers $headers -ContentType 'application/json' -TimeoutSec 30 -Body (@{ tool = 'file_list'; args = @{ dir = $outside } } | ConvertTo-Json -Depth 6)
+            if ($escape.ok) { throw 'The developer bridge accepted a folder outside the projects root' }
+            $engine = Join-Path $app 'ai\bin\llama-server.exe'
+            $version = & $engine --version 2>&1
+            if ($LASTEXITCODE -ne 0) { throw "llama-server.exe --version failed with exit code $LASTEXITCODE" }
+            $ai = Invoke-RestMethod -Uri "$base/api/ai/status" -Headers $headers -TimeoutSec 10
+            if (-not $ai.hasServer) { throw 'The packaged app does not see its bundled AI engine' }
+            if (@($ai.models).Count -lt 1) { throw 'The packaged app does not see its bundled AI model' }
+            $started = Invoke-RestMethod -Method Post -Uri "$base/api/ai/start" -Headers $headers -ContentType 'application/json' -Body '{}' -TimeoutSec 300
+            if (-not $started.ok) { throw "The bundled AI engine did not start: $($started.msg)" }
+            $ready = Invoke-RestMethod -Uri "$base/api/ai/status" -Headers $headers -TimeoutSec 10
+            if (-not $ready.ready) { throw 'The bundled AI model did not become ready' }
+            Invoke-RestMethod -Method Post -Uri "$base/api/ai/stop" -Headers $headers -ContentType 'application/json' -Body '{}' -TimeoutSec 10 | Out-Null
+            Write-Host "Studio page: 200; developer tools: $($tools.tools.Count); project creation: $($created.ok); outside-folder refusal: $(-not $escape.ok); AI: $($ready.phase)"
+          }
+          catch {
+            if (Test-Path $log) { Write-Host '--- launcher.log (tail) ---'; Get-Content $log -Tail 120 }
+            throw
+          }
+          finally {
+            if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+            Get-Process -Name 'NotarealStudio' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Get-Process -Name 'llama-server' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          }

@@ -14,6 +14,29 @@ static int s_state, s_min, s_start, s_end, s_cash, s_sales, s_goal, s_rep, s_wal
 static int s_sf, owned[4], ammo[4], wcur, wcd, gus_given, mk_sel, shopm, regm, reg_c, reg_total, reg_paid, reg_give, reg_rep, hobo_chat, tillstart;
 static float sp_x[3], sp_z[3]; static int sp_on[3], sp_slipped[3];
 static char s_msg[40]; static const char *prompt;
+// ---------------------------------------------------------------- MISSION 1: THE NIGHT SHIFT
+// Data flag: pad2[2] bit 3 (8) = story mode. The shift sandbox is unchanged when it is clear, so old exports behave exactly as before.
+enum { M1_TITLE, M1_BRIEF, M1_CLOCKIN, M1_STOCK, M1_CLEAN, M1_SERVE, M1_THIEVES, M1_FOURTH, M1_CHASE, M1_ACCIDENT, M1_CUT1, M1_CUT2, M1_DONE };
+static int s_m1, m1_step, m1_page, m1_t, m1_caught3, m1_done, m1_done_t;
+static float m1_carx, m1_carz, m1_carv, m1_hitx;
+static const char *M1_OBJ[13] = {
+    "", "", "WALK INTO THE STORE AND CLOCK IN", "GRAB A BOX IN THE BACK AND STOCK A SHELF",
+    "MOP THE SPILL IN THE AISLE", "RING UP A CUSTOMER AT THE REGISTER", "CATCH 3 THIEVES",
+    "THE FOURTH THIEF - STOP HIM", "HE IS RUNNING - FOLLOW HIM OUTSIDE", "", "", "", "" };
+static const char *M1_BRIEF_TXT[3][3] = {
+    { "MIDTOWN. 9:40 PM.", "AUSTIN'S CONVENIENCE STORE.", "ONE MORE NIGHT SHIFT." },
+    { "STOCK THE SHELVES.", "RING UP CUSTOMERS. MOP THE SPILLS.", "WATCH FOR SHOPLIFTERS." },
+    { "THIS IS THE NIGHT", "EVERYTHING CHANGES.", "A: BEGIN THE SHIFT" } };
+static const char *M1_SCENE1[3][3] = {
+    { "THE FOURTH THIEF BOLTS INTO THE STREET.", "A CAR NEVER SEES HIM.", "THE SOUND IS NOT LOUD. IT IS AWFUL." },
+    { "AUSTIN STANDS IN THE ROAD.", "SIRENS. A CROWD. SOMEONE IS SHOUTING.", "HIS HANDS WILL NOT STOP SHAKING." },
+    { "THREE DAYS LATER.", "DOWNTOWN. DR. VANE'S OFFICE.", "A: CONTINUE" } };
+static const char *M1_SCENE2[3][3] = {
+    { "DR. VANE: YOU HAVE BEEN UNDER STRESS.", "SHE SMILES. IT DOES NOT REACH HER EYES.", "TELL ME ABOUT THE STORE." },
+    { "AUSTIN: STRANGE PEOPLE. WATCHING ME.", "DR. VANE WRITES SOMETHING DOWN.", "THAT IS A LOT TO CARRY, AUSTIN." },
+    { "SHE PICKS UP THE PHONE.", "SHE DIALS A NUMBER SHE KNOWS BY HEART.", "YOUR NEXT APPOINTMENT" } };
+static void m1_set(int st, const char *msg) { m1_step = st; m1_page = 0; if (msg) { strncpy(s_msg, msg, 39); s_msg[39] = 0; s_msgt = 200; } }
+static int m1_thief_alive(void) { for (int i = 0; i < 8; i++) if (cu[i].alive && (cu[i].role == 1 || cu[i].role == 3)) return 1; return 0; }
 static void ssay(const char *s) { strncpy(s_msg, s, 39); s_msg[39] = 0; s_msgt = 200; }
 static const char *WN[4] = { "FISTS", "BAT", "PEPPER", "TASER" }; static const int WR10[4] = { 24, 23, 32, 50 }, WCD[4] = { 40, 42, 54, 130 }, WPRICE[4] = { 0, 2500, 4000, 6000 }, WAMMO[4] = { 0, 0, 4, 3 };
 static const u16 BODY[8] = { RGB15(24, 8, 8), RGB15(8, 14, 26), RGB15(10, 22, 10), RGB15(26, 20, 6), RGB15(18, 10, 24), RGB15(22, 22, 24), RGB15(8, 20, 22), RGB15(26, 12, 4) };
@@ -39,11 +62,13 @@ static void store_load(void)
     s_start = (H->pad2[1] & 255) * 60; s_end = (H->pad2[1] >> 8) * 60; if (s_end <= s_start) s_end = s_start + 480; s_goal = H->goal * 100; tillstart = H->pad2[0] * 100; s_wallet = H->sh * 100;
     s_thief = H->pad2[2] & 255; s_hobo = (H->pad2[2] >> 8) & 1; s_dealer = (H->pad2[2] >> 8) & 2; s_rob = (H->pad2[2] >> 8) & 4; s_shiftf = (H->time ? H->time : 300) * 60;
     owned[0] = 1; owned[1] = owned[2] = owned[3] = 0; ammo[2] = ammo[3] = 0; wcur = 0; gus_given = 0; s_rep = 55;
+    s_m1 = (H->pad2[2] & 8) ? 1 : 0;
 }
 static void store_shift(void)    // start / restart a shift: street spawn, stocked shelves, clock before the doors open
 {
     px = H->sx / 8.0f; pz = H->sz / 8.0f; yaw = 3.14159f; pit = -0.1f; py = 0; vy = 0; onground = 1; tp = 1; s_state = 0; s_sf = 0; s_min = s_start - 40; s_cash = tillstart; s_sales = s_loss = s_done = s_caught = s_stolen = s_mopped = s_stocked = 0; s_started = 0; s_tk = s_next = 0; s_robdone = 0; s_gusw = 0;
     for (int i = 0; i < NPROD; i++) { sstock[i] = 6; pile[i] = 14; } carry_p = -1; carry_q = 0; memset(cu, 0, sizeof cu); memset(sp_on, 0, sizeof sp_on); s_spillt = 600; s_next = 400; regm = 0; shopm = 0; wcd = 0; s_mop = 0;
+    m1_step = s_m1 ? (m1_done ? M1_DONE : M1_TITLE) : M1_DONE; m1_page = m1_t = m1_caught3 = 0; m1_carv = 0; if (s_m1 && !m1_done) { s_spillt = 240; s_next = 240; }
     s_robt = s_shiftf * 4 / 10 + rnd() % (s_shiftf / 4);
     ssay("WALK INTO THE STORE TO CLOCK IN");
 }
@@ -70,16 +95,22 @@ static void spawn_cust(int role)
     int k = -1; for (int i = 0; i < 8; i++) if (!cu[i].alive) { k = i; break; } if (k < 0) return; Cu *c = &cu[k]; memset(c, 0, sizeof *c);
     c->alive = 1; c->x = out_x; c->z = out_z; c->role = role; c->col = BODY[rnd() & 7] | BIT(15); c->skin = SKIN[rnd() & 3] | BIT(15); c->sp = 1.7f; c->yaw = 0;
     if (role == 2) { c->col = RGB15(5, 5, 6) | BIT(15); float p[6] = { out_x, door_z - 1.5f, 0, door_z + 0.8f, q_x[0] + 0.2f, q_z[0] }; setp(c, G_ROB, 3, p); c->sp = 2.2f; ssay("SOMEONE SKETCHY ENTERS..."); return; }
-    c->nwant = role == 1 ? 1 : 1 + rnd() % 3; for (int i = 0; i < c->nwant; i++) { int p = pick_prod(rnd() % NPROD); if (p < 0) { c->nwant = i; break; } c->want[i] = p; }
+    c->nwant = (role == 1 || role == 3) ? 1 : 1 + rnd() % 3; for (int i = 0; i < c->nwant; i++) { int p = pick_prod(rnd() % NPROD); if (p < 0) { c->nwant = i; break; } c->want[i] = p; }
     if (c->nwant == 0) { s_rep -= 1; plan_leave(c, 1.7f); ssay("SHELVES ARE EMPTY - STOCK UP"); return; }
-    plan_shelf(c, 1); if (role == 1) c->sp = 1.5f;
+    plan_shelf(c, 1); if (role == 1 || role == 3) c->sp = 1.5f;
 }
 static int cust_total(const Cu *c) { int t = 0; for (int i = 0; i < c->got; i++) t += PR[c->want[i]].price; t += t * 7 / 100; return (t + 2) / 5 * 5; }
 static void remove_cust(Cu *c) { c->alive = 0; }
 static void stun_cust(Cu *c, int caught)
 {
+    if (c->role == 3) { ssay("HE SHOVES PAST YOU!"); return; }
     if (caught && c->role == 1 && c->got) { for (int i = 0; i < c->got; i++) sstock[c->want[i]]++; c->got = 0; } if (caught && c->role == 2) { s_wallet += 2000; s_rep += 8; ssay("ROBBER DOWN! +$20 REWARD"); } else if (caught) { s_rep += 3; ssay("CAUGHT THE THIEF!"); }
-    if (caught) s_caught++; c->st = CS_STUN; c->t = 150; c->role = 0; h_shot(1);
+    if (caught) s_caught++; if (s_m1 && caught && c->role == 1) m1_caught3++; c->st = CS_STUN; c->t = 150; c->role = 0; h_shot(1);
+}
+static void m1_car_start(Cu *c)   // the fourth thief steps into the road; a car is already too close
+{
+    m1_carx = c->x - 9.0f; m1_carz = c->z; m1_carv = 12.0f; m1_t = 0; m1_hitx = c->x;
+    m1_set(M1_ACCIDENT, 0); c->st = CS_STUN; c->t = 4000; h_shot(1);
 }
 static void cust_step(Cu *c)
 {
@@ -87,7 +118,8 @@ static void cust_step(Cu *c)
     if (c->st == CS_STUN) { if (--c->t <= 0) { plan_leave(c, 1.4f); } return; }
     if (c->st == CS_PICK) { if (--c->t <= 0) { int p = c->want[c->got]; if (sstock[p] > 0) { sstock[p]--; c->got++; } else s_rep -= 1;
             if (c->got < c->nwant) { c->want[c->got] = pick_prod(c->want[c->got] + 1) < 0 ? c->want[c->got] : pick_prod(c->want[c->got] + 1); plan_shelf(c, 0); }
-            else if (c->role == 1) { float p2[8] = { 0, c->z, 0, door_z, 0, door_z - 3.0f, out_x + 2, out_z }; setp(c, G_FLEE, 4, p2); c->sp = 3.6f; }
+            else if (c->role == 1 || c->role == 3) { float p2[8] = { 0, c->z, 0, door_z, 0, door_z - 3.0f, out_x + 2, out_z }; setp(c, G_FLEE, 4, p2); c->sp = c->role == 3 ? 3.9f : 3.6f;
+                if (c->role == 3 && s_m1) m1_set(M1_CHASE, "THE FOURTH THIEF IS RUNNING - FOLLOW HIM OUTSIDE"); }
             else if (c->got == 0) plan_leave(c, 1.7f); else plan_queue(c); } return; }
     if (c->st == CS_QWAIT || c->st == CS_SERVED)
     {   int rk = 0; for (int i = 0; i < 8; i++) if (cu[i].alive && &cu[i] != c && cu[i].goal == G_QUEUE && cu[i].role != 2 && cu[i].tk < c->tk) rk++;
@@ -100,7 +132,7 @@ static void cust_step(Cu *c)
       if (d < 0.14f) { if (++c->wp >= c->nwp)
         {   if (c->goal == G_SHELF) { c->st = CS_PICK; c->t = 45; c->yaw = sh_x[c->want[c->got]] < 0 ? -1.57f : sh_x[c->want[c->got]] > 8 ? -1.57f : 0; }
             else if (c->goal == G_QUEUE) c->st = CS_QWAIT; else if (c->goal == G_ROB) { c->st = CS_ROB; c->t = 480; ssay("ROBBERY! STOP HIM!"); h_blip(300, 1); }
-            else if (c->goal == G_FLEE) { if (c->role == 1) { int v = 0; for (int i = 0; i < c->got; i++) v += PR[c->want[i]].price; s_loss += v; s_stolen++; s_rep -= 1; ssay("A THIEF GOT AWAY"); } remove_cust(c); }
+            else if (c->goal == G_FLEE) { if (c->role == 1) { int v = 0; for (int i = 0; i < c->got; i++) v += PR[c->want[i]].price; s_loss += v; s_stolen++; s_rep -= 1; ssay("A THIEF GOT AWAY"); } if (c->role == 3 && s_m1) { m1_car_start(c); return; } remove_cust(c); }
             else remove_cust(c); } }
       else { c->yaw = atan2f(dx, -dz); float s = c->sp / 60.0f; c->x += dx / d * s; c->z += dz / d * s; } }
 }
@@ -161,7 +193,13 @@ static void reg_step(void)
 }
 static void store_step(void)
 {
-    u32 kh = w3_kh, kd = w3_kd; prompt = 0; if (s_msgt > 0) s_msgt--; if (s_state == 1) { if (kd & KEY_A) { s_wallet += s_pay; store_shift(); } return; }
+    u32 kh = w3_kh, kd = w3_kd; prompt = 0; if (s_msgt > 0) s_msgt--; if (m1_done_t > 0) m1_done_t--; if (s_state == 1) { if (kd & KEY_A) { s_wallet += s_pay; store_shift(); } return; }
+    if (s_m1 && m1_step == M1_TITLE) { if (kd & (KEY_START | KEY_A)) { m1_set(M1_BRIEF, 0); h_blip(1300, 0); } return; }
+    if (s_m1 && m1_step == M1_BRIEF) { if (kd & KEY_A) { if (++m1_page >= 3) m1_set(M1_CLOCKIN, "CLOCK IN - WALK INTO THE STORE"); h_blip(1100, 0); } return; }
+    if (s_m1 && m1_step == M1_ACCIDENT) { m1_t++; if (m1_carv > 0) { m1_carx += m1_carv / 60.0f; if (m1_carx >= m1_hitx - 0.3f) { m1_carv = 0; ssay("THE CAR HITS THE FOURTH THIEF"); } } if (m1_t > 110) m1_set(M1_CUT1, 0); return; }
+    if (s_m1 && (m1_step == M1_CUT1 || m1_step == M1_CUT2))
+    {   if (kd & KEY_A) { if (++m1_page >= 3) { if (m1_step == M1_CUT1) m1_set(M1_CUT2, 0); else { m1_set(M1_DONE, "MISSION COMPLETE - THE NIGHT SHIFT"); s_wallet += 1500; s_rep += 8; m1_done = 1; m1_done_t = 900; } } else h_blip(900, 0); }
+        return; }
     if (regm) { reg_step(); goto world; } if (shopm) { shop_step(); goto world; }
     if (kh & KEY_LEFT) yaw -= 0.048f; if (kh & KEY_RIGHT) yaw += 0.048f; if (yaw > 6.2832f) yaw -= 6.2832f; if (yaw < -6.2832f) yaw += 6.2832f;
     { float f = 0; if (kh & KEY_UP) f += 1; if (kh & KEY_DOWN) f -= 0.6f; float sp = H->run / 10.0f; if (kh & KEY_R) sp *= 1.7f; float mx = sinf(yaw) * f * sp / 60.0f, mz = -cosf(yaw) * f * sp / 60.0f;
@@ -173,13 +211,26 @@ world:
     if (s_started)
     {   s_sf++; s_min = s_start + (int)((float)(s_end - s_start) * s_sf / s_shiftf); if (s_min > s_end) s_min = s_end;
         { int f = 32; if (s_min > 17 * 60) f = 32 - (s_min - 17 * 60) * 20 / 300; if (f < 12) f = 12; s_night = f; }
-        if (--s_next <= 0) { int act = 0; for (int i = 0; i < 8; i++) act += cu[i].alive; if (act < 6) spawn_cust((int)(rnd() % 100) < (s_gusw ? s_thief / 2 : s_thief) ? 1 : 0); s_next = 560 - s_rep * 2 + (int)(rnd() % 300); }
+        if (--s_next <= 0)
+        {   int act = 0; for (int i = 0; i < 8; i++) act += cu[i].alive;
+            int role = (int)(rnd() % 100) < (s_gusw ? s_thief / 2 : s_thief) ? 1 : 0;
+            if (s_m1) role = (m1_step == M1_THIEVES && m1_caught3 < 3 && !m1_thief_alive()) ? 1 : 0;
+            if (act < 6) spawn_cust(role);
+            s_next = 560 - s_rep * 2 + (int)(rnd() % 300); if (s_m1 && m1_step == M1_THIEVES) s_next = 200;
+        }
         if (s_rob && !s_robdone && s_sf > s_robt) { s_robdone = 1; spawn_cust(2); }
         if (--s_spillt <= 0) { s_spillt = 1500 + (int)(rnd() % 1500); for (int i = 0; i < 3; i++) if (!sp_on[i]) { sp_on[i] = 1; sp_slipped[i] = 0; sp_x[i] = -2.0f + frand() * 4.0f; sp_z[i] = -5.5f + frand() * 11.0f; ssay("SPILL IN THE AISLE - MOP IT"); break; } }
         for (int i = 0; i < 8; i++) { Cu *c = &cu[i]; cust_step(c); if (c->alive && c->st == CS_WALK && c->role == 0) for (int k = 0; k < 3; k++) if (sp_on[k] && !sp_slipped[k] && fd2(c->x, c->z, sp_x[k], sp_z[k]) < 0.5f) { sp_slipped[k] = 1; c->st = CS_STUN; c->t = 100; s_rep -= 2; ssay("A CUSTOMER SLIPPED ON THE SPILL!"); h_shot(0); } }
-        if (s_sf >= s_shiftf) { s_state = 1; s_pay = (s_end - s_start) / 60 * 900 + s_sales / 20 + (s_sales >= s_goal ? 1500 : 0); regm = shopm = 0; }
+        if (s_sf >= s_shiftf) { if (s_m1 && m1_step < M1_DONE) { s_shiftf += 18000; s_end += 300; } else { s_state = 1; s_pay = (s_end - s_start) / 60 * 900 + s_sales / 20 + (s_sales >= s_goal ? 1500 : 0); regm = shopm = 0; } }
     }
     else s_min = s_start - 40;
+    if (s_m1 && m1_step >= M1_CLOCKIN && m1_step < M1_DONE)
+    {   if (m1_step == M1_CLOCKIN && s_started) m1_set(M1_STOCK, "STOCK A SHELF - GRAB A BOX FROM THE BACK");
+        else if (m1_step == M1_STOCK && s_stocked >= 4) m1_set(M1_CLEAN, "A SPILL WILL SHOW UP - MOP IT");
+        else if (m1_step == M1_CLEAN && s_mopped >= 1) { m1_set(M1_SERVE, "RING UP THE CUSTOMER AT THE COUNTER"); spawn_cust(0); }
+        else if (m1_step == M1_SERVE && s_done >= 1) { m1_set(M1_THIEVES, "CATCH 3 THIEVES BEFORE THEY LEAVE"); s_next = 60; }
+        else if (m1_step == M1_THIEVES && m1_caught3 >= 3) { m1_set(M1_FOURTH, "THE FOURTH THIEF IS IN THE STORE"); spawn_cust(3); }
+    }
 }
 // ---------------------------------------------------------------- 3D drawing (called from render3d)
 static void store_items(void)
@@ -190,6 +241,7 @@ static void store_items(void)
     for (int i = 0; i < 3; i++) if (sp_on[i]) add_item(8, i, (int)((sp_x[i] - px) * 8), (int)((sp_z[i] - pz) * 8));
     if (s_hobo) add_item(9, 0, (int)((hob_x - px) * 8), (int)((hob_z - pz) * 8)); if (s_dealer) add_item(9, 1, (int)((dea_x - px) * 8), (int)((dea_z - pz) * 8));
     if (carry_q) add_item(10, 0, (int)(-fx * 4), (int)(-fz * 4));
+    if (s_m1 && (m1_step == M1_ACCIDENT || m1_step == M1_CUT1)) add_item(11, 0, (int)((m1_carx - px) * 8), (int)((m1_carz - pz) * 8));
 }
 static void store_draw(int kind, int k)
 {
@@ -201,4 +253,5 @@ static void store_draw(int kind, int k)
     else if (kind == 8) qbox(sp_x[k], 0, sp_z[k], 0.5f, 0.03f, 0.4f, 0.6f, RGB15(10, 18, 28) | BIT(15));
     else if (kind == 9) { if (k == 0) person(hob_x, 0, hob_z, 1.57f, 1, RGB15(14, 11, 7) | BIT(15), RGB15(22, 16, 12) | BIT(15), 0, 0); else person(dea_x, 0, dea_z, -1.57f, 1.05f, RGB15(3, 3, 4) | BIT(15), RGB15(18, 13, 10) | BIT(15), 0, 0); }
     else if (kind == 10) qbox(px + sinf(yaw) * 0.55f, 0.9f, pz - cosf(yaw) * 0.55f, 0.3f, 0.35f, 0.3f, yaw, PR[carry_p].col | BIT(15));
+    else if (kind == 11) { qbox(m1_carx, 0.15f, m1_carz, 1.1f, 0.75f, 0.55f, 0, RGB15(26, 6, 6) | BIT(15)); qbox(m1_carx, 0.9f, m1_carz, 0.6f, 0.55f, 0.5f, 0, RGB15(16, 18, 24) | BIT(15)); }
 }

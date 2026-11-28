@@ -1,7 +1,46 @@
 // STORE MODE HUD + overlays (included by w3core.c after the HUD helpers).
 static void ov_box(int x, int y, int w, int h) { rect(x, y, w, h, RGB15(3, 2, 6)); for (int i = x; i < x + w; i++) { px2(i, y, RGB15(24, 20, 6)); px2(i, y + h - 1, RGB15(24, 20, 6)); } for (int j = y; j < y + h; j++) { px2(x, j, RGB15(24, 20, 6)); px2(x + w - 1, j, RGB15(24, 20, 6)); } }
+// ---------------------------------------------------------------- MISSION 1 screens
+static void m1_title_hud(void)
+{
+    rect(0, 0, 320, 240, RGB15(2, 2, 4));
+    for (int i = 0; i < 8; i++) rect(i * 40 + 2, 54, 36, 12, i & 1 ? RGB15(26, 20, 6) : RGB15(20, 15, 5));
+    rect(0, 66, 320, 3, RGB15(4, 3, 3));
+    for (int i = 0; i < 12; i++) rect(30 + i * 22, 150, 16, 26, RGB15(10, 12, 16));
+    text((320 - 160) / 2, 88, "CONVENIENCE STORE 64", RGB15(31, 26, 8));
+    text((320 - 128) / 2, 106, "A NOTAREAL GAME", RGB15(18, 18, 22));
+    text((320 - 208) / 2, 124, "MISSION 1: THE NIGHT SHIFT", RGB15(24, 22, 18));
+    text((320 - 88) / 2, 186, "PRESS START", RGB15(28, 26, 14));
+    text((320 - 296) / 2, 228, "UP/DOWN WALK - LEFT/RIGHT TURN - A DO", RGB15(12, 12, 14));
+}
+static void m1_cut_hud(void)
+{
+    const char *(*P)[3] = m1_step == M1_CUT1 ? M1_SCENE1 : M1_SCENE2;
+    int page = m1_page < 0 ? 0 : m1_page > 2 ? 2 : m1_page;
+    rect(0, 0, 320, 28, RGB15(1, 1, 2)); rect(0, 190, 320, 50, RGB15(1, 1, 2));
+    rect(14, 66, 292, 108, RGB15(2, 2, 4));
+    for (int i = 0; i < 3; i++)
+    {   const char *t = P[page][i]; int w = (int)strlen(t);
+        text(w * 8 > 300 ? 6 : (320 - w * 8) / 2, 82 + i * 22, t, RGB15(26, 24, 20)); }
+    for (int i = 0; i < 3; i++) rect(146 + i * 10, 160, 6, 4, i == page ? RGB15(26, 22, 8) : RGB15(10, 10, 12));
+    text(6, 198, m1_step == M1_CUT1 ? "THE ACCIDENT" : "DR. VANE", RGB15(18, 18, 20));
+    text(248, 198, "A: NEXT", RGB15(24, 22, 12));
+}
+static void m1_brief_hud(void)
+{
+    int page = m1_page < 0 ? 0 : m1_page > 2 ? 2 : m1_page;
+    rect(0, 0, 320, 240, RGB15(2, 2, 4));
+    for (int i = 0; i < 3; i++)
+    {   const char *t = M1_BRIEF_TXT[page][i]; int w = (int)strlen(t);
+        text(w * 8 > 300 ? 6 : (320 - w * 8) / 2, 62 + i * 24, t, RGB15(26, 24, 20)); }
+    text((320 - 88) / 2, 198, "A: CONTINUE", RGB15(24, 22, 12));
+    text(6, 228, "MISSION 1 - THE NIGHT SHIFT", RGB15(14, 14, 16));
+}
 static void store_hud(void)
 {
+    if (s_m1 && m1_step == M1_TITLE) { m1_title_hud(); return; }
+    if (s_m1 && m1_step == M1_BRIEF) { m1_brief_hud(); return; }
+    if (s_m1 && (m1_step == M1_CUT1 || m1_step == M1_CUT2)) { m1_cut_hud(); return; }
     u16 gold = RGB15(26, 22, 8), wh = RGB15(28, 28, 28), gr = RGB15(14, 14, 16), gn = RGB15(8, 26, 10); char b[48], t[20];
     rect(0, 192, 320, 48, RGB15(2, 2, 5)); text(4, 195, H->title, gold); clock_s(t, s_min); text(200, 195, t, wh);
     strcpy(b, "SALES "); money(t, s_sales); strcat(b, t); strcat(b, "/"); money(t, s_goal); strcat(b, t); text(4, 206, b, s_sales >= s_goal ? gn : wh);
@@ -21,6 +60,11 @@ static void store_hud(void)
     {   ov_box(50, 30, 220, 130); text(104, 36, "MACK'S TRUNK", gold); static const char *NM[5] = { "", "ALUMINUM BAT", "PEPPER SPRAY", "TASER", "REFILL CHARGES" }; static const int PRC[5] = { 0, 2500, 4000, 6000, 1000 };
         for (int i = 1; i <= 4; i++) { strcpy(b, i == mk_sel ? "> " : "  "); strcat(b, NM[i]); text(58, 56 + (i - 1) * 16, b, i == mk_sel ? gold : wh); money(t, PRC[i]); text(210, 56 + (i - 1) * 16, i < 4 && owned[i] ? "OWNED" : t, gr); }
         strcpy(b, "WALLET "); money(t, s_wallet); strcat(b, t); text(58, 128, b, wh); text(58, 142, "UP/DOWN  A BUY  B LEAVE", gr); }
+    if (s_m1 && m1_step >= M1_CLOCKIN && m1_step < M1_DONE)
+    {   char ob[64]; strcpy(ob, M1_OBJ[m1_step]);
+        if (m1_step == M1_THIEVES) { char n[8]; itoa_(n, m1_caught3); strcat(ob, " ("); strcat(ob, n); strcat(ob, "/3)"); }
+        rect(0, 0, 268, 11, RGB15(3, 2, 6)); text(3, 1, ob, gold); }
+    else if (s_m1 && m1_step == M1_DONE && m1_done_t > 0) { rect(0, 0, 268, 11, RGB15(3, 2, 6)); text(3, 1, "THE NIGHT SHIFT - MISSION COMPLETE", gold); }
     if (s_state == 1)
     {   ov_box(50, 24, 220, 150); text(104, 30, "SHIFT OVER", gold); strcpy(b, "SALES  "); money(t, s_sales); strcat(b, t); text(60, 50, b, wh); strcpy(b, "GOAL   "); money(t, s_goal); strcat(b, t); text(60, 62, b, s_sales >= s_goal ? gn : RGB15(28, 8, 8));
         strcpy(b, "LOSSES "); money(t, s_loss); strcat(b, t); text(60, 74, b, gr); cat_int(b, "CUSTOMERS ", s_done, "  CAUGHT ", s_caught); text(60, 86, b, wh); cat_int(b, "STOCKED ", s_stocked, "  MOPPED ", s_mopped); text(60, 98, b, wh);

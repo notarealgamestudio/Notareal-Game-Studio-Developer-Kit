@@ -3,30 +3,54 @@
    starter projects built from the Korg DS-10 / M01 data, and the DS ROM data block (section "SGPJ"). */
 (function (root) {
     const node = typeof module !== 'undefined', S = {};
-    S.ROWS = 8; S.STEPS = 32; S.PATS = 5; S.VER = 1; S.HZ = 22050; S.SIZE = 8 + 16 + 2 + 4 + 16 + 2 + 8 + 8 + 8 + 5 * (8 * 32 + 32) + 4;
+    S.ROWS = 8; S.STEPS = 32; S.PATS = 5; S.VER = 3; S.HZ = 22050; S.MEL = 25; S.MEL_REST = 255; S.KITS = 4;
+    S.PAY = { 1: 1504, 2: 1506, 3: 1669 }; S.SIZE = 8 + S.PAY[3] + 4;   // v3 adds kit/melv/meloct + 5x32 melody steps
     S.SOUNDS = [['808 KICK', 'KICK'], ['PUNCH KICK', 'PNCH'], ['SNARE', 'SNR'], ['CLAP', 'CLAP'], ['CLOSED HAT', 'CHAT'], ['OPEN HAT', 'OHAT'], ['COWBELL', 'COWB'], ['RIMSHOT', 'RIM'], ['METAL HAT', 'METL'], ['PERC TOM', 'PERC'], ['808 BASS', 'BASS'], ['SNAP SNARE', 'SNP2']];
     const LEN = [11025, 5512, 4851, 5512, 1543, 8820, 6615, 1323, 3308, 6615, 19845, 4410], TUNE = [[0x11, 0x4c], [0x11, 0x43], [0x1d, 0x44], [0x1d, 0x21], [0x7f, 0], [0x7f, 1], [0x15, 0x1c], [0x39, 0], [0x7f, 3], [0x3e, 0], [0x0e, 0x61], [0x39, 0]];
     S.LEN = LEN; S.ROOT_MIDI = 33; S.PAN = [64, 64, 80, 40, 90, 100, 30, 64];
     /* ---------------- CRC32 + codec */
     const CT = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; CT[i] = c >>> 0; }
     S.crc = (b, n) => { let c = 0xFFFFFFFF; for (let i = 0; i < n; i++) c = CT[(c ^ b[i]) & 255] ^ (c >>> 8); return (~c) >>> 0; };
-    S.blank = () => ({ name: 'NEW SONG', bpm: 100, swing: 0, master: 110, npat: 5, chainlen: 1, chain: new Array(16).fill(0), songmode: 0, bassnote: 33, snd: [0, 2, 3, 4, 5, 6, 7, 10], pitch: new Array(8).fill(0), vol: [118, 100, 100, 80, 100, 70, 100, 115], pat: Array.from({ length: 5 }, () => Array.from({ length: 8 }, () => new Array(32).fill(0))), note: Array.from({ length: 5 }, () => new Array(32).fill(0)) });
+    S.blank = () => ({ name: 'NEW SONG', bpm: 100, swing: 0, master: 110, npat: 5, chainlen: 1, chain: new Array(16).fill(0), songmode: 0, bassnote: 33, snd: [0, 2, 3, 4, 5, 6, 7, 10], pitch: new Array(8).fill(0), vol: [118, 100, 100, 80, 100, 70, 100, 115], tape: 0, bassv: 255, kit: 0, melv: 0, meloct: 4, pat: Array.from({ length: 5 }, () => Array.from({ length: 8 }, () => new Array(32).fill(0))), note: Array.from({ length: 5 }, () => new Array(32).fill(0)), mel: Array.from({ length: 5 }, () => new Array(32).fill(255)) });
+    /* the four drum kits and the twelve melody presets, in the same order as engine/sigil/source/main.c */
+    S.KIT_LIST = [{ id: 'graveyard', name: 'GRAVEYARD', snd: [0, 2, 3, 4, 5, 6, 7, 10] }, { id: 'cassette', name: 'CASSETTE', snd: [1, 11, 3, 4, 5, 7, 9, 10] }, { id: 'hollow', name: 'HOLLOW', snd: [0, 2, 3, 8, 5, 9, 6, 10] }, { id: 'club', name: 'CLUB', snd: [1, 2, 3, 4, 5, 6, 9, 10] }];
+    S.MELODY = ['MINOR PIANO', 'HAUNTED ORGAN', 'CHOIR PAD', 'COLD STRINGS', 'DETUNED BELLS', 'BLACK CANDLE', 'CHAPEL CHOIR', 'RADIO GHOST', 'CHURCH ORGAN', 'VINYL KEYS', 'FOG PAD', 'FUNK CLAV'];
+    S.applyKit = (P, k) => { const kit = S.KIT_LIST[((+k % S.KITS) + S.KITS) % S.KITS]; P.kit = S.KIT_LIST.indexOf(kit); for (let r = 0; r < 8; r++) P.snd[r] = kit.snd[r]; P.snd[7] = 10; return P; };
+    /* clamp to the ranges unpack() accepts, so a project built from a capability-map value always reloads */
+    S.sanitize = P => {
+        const q = (v, a, z, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.max(a, Math.min(z, v)) : d; }, Q = Object.assign({}, P);
+        Q.bpm = q(P.bpm, 40, 240, 100); Q.npat = q(P.npat, 1, 5, 5); Q.chainlen = q(P.chainlen, 1, 16, 1);
+        Q.swing = q(P.swing, 0, 100, 0); Q.master = q(P.master, 0, 127, 110); Q.kit = q(P.kit, 0, 3, 0);
+        Q.melv = q(P.melv, 0, 11, 0); Q.meloct = q(P.meloct, 2, 5, 4); Q.bassnote = q(P.bassnote, 0, 127, 33);
+        Q.snd = (P.snd || []).map(v => q(v, 0, S.SOUNDS.length - 1, 0)); Q.vol = (P.vol || []).map(v => q(v, 0, 127, 100));
+        Q.pitch = (P.pitch || []).map(v => q(v, -24, 24, 0)); Q.chain = (P.chain || []).slice(0, 16).map(v => q(v, 0, 4, 0));
+        return Q;
+    };
     S.pack = P => {
+        P = S.sanitize(P);
         const b = new Uint8Array(S.SIZE); let o = 0; b.set([77, 83, 73, 71], 0); o = 4; b[o++] = S.VER; b[o++] = 0; const sz = o; o += 2;
         const nm = String(P.name || '').toUpperCase().slice(0, 15); for (let i = 0; i < 16; i++) b[o + i] = i < nm.length ? nm.charCodeAt(i) & 127 : 0; o += 16;
         b[o++] = P.bpm & 255; b[o++] = P.bpm >> 8; b[o++] = P.swing; b[o++] = P.master; b[o++] = P.npat; b[o++] = P.chainlen; for (let i = 0; i < 16; i++) b[o++] = P.chain[i] | 0; b[o++] = P.songmode; b[o++] = P.bassnote;
         for (let i = 0; i < 8; i++) b[o++] = P.snd[i]; for (let i = 0; i < 8; i++) b[o++] = P.pitch[i] & 255; for (let i = 0; i < 8; i++) b[o++] = P.vol[i];
+        b[o++] = P.tape | 0; b[o++] = P.bassv == null ? 255 : P.bassv | 0;
         for (let p = 0; p < 5; p++) { for (let r = 0; r < 8; r++) for (let s = 0; s < 32; s++) b[o++] = P.pat[p][r][s] | 0; for (let s = 0; s < 32; s++) b[o++] = P.note[p][s] | 0; }
+        b[o++] = P.kit | 0; b[o++] = P.melv | 0; b[o++] = P.meloct == null ? 4 : P.meloct | 0;
+        for (let p = 0; p < 5; p++) for (let s = 0; s < 32; s++) b[o++] = P.mel[p][s] == null ? 255 : P.mel[p][s] | 0;
         const pay = o - (sz + 2); b[sz] = pay & 255; b[sz + 1] = pay >> 8; const c = S.crc(b, o); b[o++] = c & 255; b[o++] = (c >>> 8) & 255; b[o++] = (c >>> 16) & 255; b[o++] = c >>> 24; return b.slice(0, o);
     };
     /* returns {ok:0, proj} or {ok:code}: 1 too short, 2 bad magic, 3 version too new, 4 bad crc, 5 size mismatch / out of range */
     S.unpack = b => {
-        const n = b.length; if (n < 12) return { ok: 1 }; if (b[0] !== 77 || b[1] !== 83 || b[2] !== 73 || b[3] !== 71) return { ok: 2 }; if ((b[4] | b[5] << 8) > S.VER) return { ok: 3 };
-        const pay = b[6] | b[7] << 8; if (n < 8 + pay + 4) return { ok: 1 }; const c = S.crc(b, 8 + pay), s = (b[8 + pay] | b[9 + pay] << 8 | b[10 + pay] << 16 | b[11 + pay] << 24) >>> 0; if (c !== s) return { ok: 4 }; if (pay !== S.SIZE - 12) return { ok: 5 };
+        const n = b.length; if (n < 12) return { ok: 1 }; if (b[0] !== 77 || b[1] !== 83 || b[2] !== 73 || b[3] !== 71) return { ok: 2 }; const ver = b[4] | b[5] << 8; if (ver < 1 || ver > S.VER) return { ok: 3 };
+        const pay = b[6] | b[7] << 8; if (n < 8 + pay + 4) return { ok: 1 }; const c = S.crc(b, 8 + pay), s = (b[8 + pay] | b[9 + pay] << 8 | b[10 + pay] << 16 | b[11 + pay] << 24) >>> 0; if (c !== s) return { ok: 4 }; if (pay !== S.PAY[ver]) return { ok: 5 };
         const P = S.blank(); let o = 8; let nm = ''; for (let i = 0; i < 16 && b[o + i]; i++) nm += String.fromCharCode(b[o + i]); P.name = nm; o += 16; P.bpm = b[o] | b[o + 1] << 8; o += 2; P.swing = b[o++]; P.master = b[o++]; P.npat = b[o++]; P.chainlen = b[o++];
         for (let i = 0; i < 16; i++) P.chain[i] = b[o++]; P.songmode = b[o++]; P.bassnote = b[o++]; for (let i = 0; i < 8; i++) P.snd[i] = b[o++]; for (let i = 0; i < 8; i++) P.pitch[i] = (b[o++] << 24) >> 24; for (let i = 0; i < 8; i++) P.vol[i] = b[o++];
+        if (ver >= 2) { P.tape = b[o++]; P.bassv = b[o++]; } else { P.tape = 0; P.bassv = 255; }
         for (let p = 0; p < 5; p++) { for (let r = 0; r < 8; r++) for (let s2 = 0; s2 < 32; s2++) P.pat[p][r][s2] = b[o++]; for (let s2 = 0; s2 < 32; s2++) P.note[p][s2] = b[o++]; }
-        if (P.bpm < 40 || P.bpm > 240 || P.npat > 5 || P.chainlen > 16) return { ok: 5 }; return { ok: 0, proj: P };
+        if (ver >= 3) { P.kit = b[o++]; P.melv = b[o++]; P.meloct = b[o++]; for (let p = 0; p < 5; p++) for (let s2 = 0; s2 < 32; s2++) P.mel[p][s2] = b[o++]; }
+        if (P.bpm < 40 || P.bpm > 240 || P.npat > 5 || P.chainlen > 16) return { ok: 5 };
+        if (P.kit >= S.KITS) P.kit = 0; if (P.melv > 11) P.melv = 0; if (P.meloct < 2 || P.meloct > 5) P.meloct = 4;
+        for (let p = 0; p < 5; p++) for (let s2 = 0; s2 < 32; s2++) if (P.mel[p][s2] >= S.MEL && P.mel[p][s2] !== 255) P.mel[p][s2] = 255;
+        return { ok: 0, proj: P };
     };
     /* ---------------- the integer drum synth (mirror of synth.h) */
     const mul15 = (a, b) => Math.floor(a * b / 32768), clip16 = v => v > 32767 ? 32767 : v < -32768 ? -32768 : v, sat8 = v => v > 127 ? 127 : v < -128 ? -128 : v;
@@ -81,11 +105,12 @@
     S.data = D;
     S.starter = (kind = 'boom-bap') => {
         const P = S.blank(), K = (a, b) => { for (const s of b) P.pat[a][0][s] = s ? 100 : 127; };
-        P.name = kind.toUpperCase().slice(0, 15); P.snd = [0, 2, 3, 4, 5, 6, 7, 10];
+        P.name = kind.toUpperCase().slice(0, 15); P.kit = 0; P.melv = 0; P.meloct = 4;
         const set = (p, r, steps, v) => steps.forEach(s => P.pat[p][r][s] = v), preset = {
             'boom-bap': { bpm: 92, sw: 3, k: [[0, 6, 10], [0, 3, 8, 10, 15]], sn: [4, 12], h: 2, bass: [[0, 0], [7, 7], [10, 3]] }, 'trap': { bpm: 140, sw: 0, k: [[0, 7, 10], [0, 3, 10, 13]], sn: [8], h: 1, bass: [[0, 0], [3, 0], [10, 5]] }, 'house': { bpm: 124, sw: 0, k: [[0, 4, 8, 12], [0, 4, 8, 12]], sn: [4, 12], h: 2, bass: [[2, 0], [6, 0], [10, 3], [14, 0]] }
         }[kind] || null; if (!preset) throw new Error('Unknown starter: ' + kind);
-        P.bpm = preset.bpm; P.swing = preset.sw; for (let p = 0; p < 2; p++) { K(p, preset.k[p]); set(p, 1, preset.sn, 118); set(p, 2, preset.sn, 80); for (let s = 0; s < 16; s += preset.h) P.pat[p][3][s] = s % 4 ? 64 : 90; if (kind === 'trap') for (const s of [13, 14, 15]) P.pat[p][3][s] = 50; set(p, 4, [14], 90); for (const [s, n] of preset.bass) { P.pat[p][7][s] = 105; P.note[p][s] = n; } }
+        P.bpm = preset.bpm; P.swing = preset.sw; for (let p = 0; p < 2; p++) { K(p, preset.k[p]); set(p, 1, preset.sn, 118); set(p, 2, preset.sn, 80); for (let s = 0; s < 16; s += preset.h) P.pat[p][3][s] = s % 4 ? 64 : 90; if (kind === 'trap') for (const s of [13, 14, 15]) P.pat[p][3][s] = 50; set(p, 4, [14], 90); for (const [s, n] of preset.bass) { P.pat[p][7][s] = 105; P.note[p][s] = n; }
+            for (const [s, n] of [[0, 12], [3, 15], [6, 19], [10, 17], [12, 12]]) P.mel[p][s] = n; }
         const G = D().grooves; for (let p = 2; p < 5; p++) for (let r = 0; r < 7; r++) for (let s = 0; s < 16; s++) P.pat[p][r][s] = G[(p * 7 + 1) % G.length][r][s];
         P.chainlen = 4; P.chain.splice(0, 4, 0, 0, 1, 0); return P;
     };
@@ -93,7 +118,7 @@
     S.fromKorgDemo = i => { const d = D().ds10_demos.filter(x => x.chain.length)[i % 6], P = S.starter('boom-bap'), uniq = []; for (const c of d.chain) if (!uniq.includes(c)) uniq.push(c);
         P.name = ('DS10 ' + d.name).slice(0, 15); P.bpm = Math.max(40, Math.min(240, d.bpm)); const seq = []; for (const c of d.chain) { const q = uniq.indexOf(c) % 5; if (seq.length === 0 || seq[seq.length - 1] !== q) seq.push(q); } P.chainlen = Math.min(16, seq.length); P.chain = seq.concat(new Array(16).fill(0)).slice(0, 16); P.songmode = 1; return P; };
     S.randomise = (P, p, rnd) => { const R = rnd || Math.random; const g = P.pat[p]; for (const r of g) r.fill(0); P.note[p].fill(0); for (let s = 0; s < 16; s++) { if (s === 0 || (!(s & 3) && R() < .33) || (s & 1 && R() < .14)) g[0][s] = s ? 100 : 127; if (s === 4 || s === 12) g[1][s] = 118; if (!(s & 1)) g[3][s] = 55 + Math.floor(R() * 4) * 14; if (R() < .2) { g[7][s] = 100; P.note[p][s] = [0, 0, 3, 5, 7, 10, 12][Math.floor(R() * 7)]; } } };
-    S.summary = P => { let hits = 0; for (let p = 0; p < 5; p++) for (let r = 0; r < 8; r++) for (let s = 0; s < 16; s++) if (P.pat[p][r][s]) hits++; return { hits, bars: P.songmode ? P.chainlen : 1, seconds: Math.round((P.songmode ? P.chainlen : 1) * 4 * 60 / P.bpm * 10) / 10 }; };
+    S.summary = P => { let hits = 0, mel = 0; for (let p = 0; p < 5; p++) { for (let r = 0; r < 8; r++) for (let s = 0; s < 16; s++) if (P.pat[p][r][s]) hits++; for (let s = 0; s < 16; s++) if (P.mel[p][s] !== 255) mel++; } return { hits, mel, bars: P.songmode ? P.chainlen : 1, seconds: Math.round((P.songmode ? P.chainlen : 1) * 4 * 60 / P.bpm * 10) / 10 }; };
     /* ---------------- DS ROM data block: a single SGPJ section holding the .msig bytes the engine boots into */
     S.buildDS = P => {
         const b = S.pack(P), hdr = 20 + 12, off = (hdr + 15) & ~15, blk = new Uint8Array((off + b.length + 15) & ~15), v = new DataView(blk.buffer);

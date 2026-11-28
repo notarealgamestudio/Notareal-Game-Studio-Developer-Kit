@@ -288,3 +288,22 @@ Still not built: warfare open world + third person + vehicles, DS skating rebuil
   (285 done, 0 partial, 0 missing, 51 not-applicable); test_capabilities 27.
 - Not done: engines other than the DS arcade router draw their own boot screens; the shell menu is data for them, not a
   rendered menu. Per-engine gameplay rules are still not editable, only their data.
+
+## v1.28 - Friendship Bracelets is editable, not generated
+- Problem: the Bracelets tab was 17 lines (title, seed, money, days, export). The beads, prices, patterns, customers,
+  chapters and endings were regenerated from the life sim on every build, so none of the jewelry design could be changed.
+- Done: `kit/nrbracelet.js` now holds the whole game as data in `P.bracelet.data` - beads / letters / charms / stones with
+  name, RGB colour, kind, price and style tags; up to 30 patterns of 12 bead slots; up to 24 customers with two favourite
+  styles, a favourite colour and a budget; up to 8 chapters with earning goals; and the endings. `B.seed(P)` makes the
+  generated starter, `B.build(P)` writes exactly that data into BRDT, and the engine (which reads counts from the header)
+  needs no change.
+- Done: a real editor in the Bracelets tab - colour pickers, price fields, kind and style tags, twelve bead dropdowns per
+  pattern, customer style/colour/budget, chapter goals, endings, add/remove rows, JSON import/export. The assistant gets
+  `bracelet_data` and `bracelet_set`, both in the capability index.
+- Fixed: chapter goals are cents in 16 bits, and the old writer wrapped 1000 and 1600 dollars through `& 0xffff`. Goals are
+  now clamped to $655.35 with a warning. Beads are capped at the engine's 64-stock limit with a warning, and an empty shop
+  is refused instead of writing a broken section.
+- Verified: tests/test_bracelet_edit.js 22 - header counts, edited bead name/colour/price in the bytes, the twelve pattern
+  slots, customer name, chapter goal in cents, the 64-bead cap, the goal clamp, and the refusal. test_bracelet 7,
+  test_capabilities 27, test_shell 13, test_cover 59, test_plan 294, test_tools 38, test_devtools 46.
+- Not verified: the new data set booted in DeSmuME (the existing e2e needs the emulator harness) or on hardware.

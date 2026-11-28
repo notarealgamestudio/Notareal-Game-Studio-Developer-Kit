@@ -76,6 +76,25 @@
     const shape = v => Array.isArray(v) ? 'list[' + v.length + ']' : v === null ? 'null' : Array.isArray(v) ? 'list' : typeof v === 'object' ? 'object{' + Object.keys(v).length + '}' : typeof v + ' ' + JSON.stringify(v).slice(0, 60);
     /* the game shell: title, story, menu and credits that every pair gets (kit/nrshell.js) */
     const Shell = () => typeof require === 'function' ? require('./nrshell.js') : root.NRShell;
+    /* the bracelet game's own data: beads, patterns, customers, chapters, endings (kit/nrbracelet.js) */
+    const Brace = () => typeof require === 'function' ? require('./nrbracelet.js') : root.NRBracelet;
+    T.register({ id: 'bracelet_data', about: 'Read the Friendship Bracelets game data: every bead (name, colour, kind, price, style tags), the 12-bead patterns, the customers and what they like, the chapters with earning goals and the endings. Its editor is the Bracelets tab.', args: {}, permission: 'read', output: 'counts and the data', fn: (a, c) => {
+        const P = c.P(); if (!P) return no('No game open.');
+        const B = Brace(), D = (P.bracelet && P.bracelet.data) || B.seed(P);
+        return ok(D.beads.length + ' beads, ' + D.patterns.length + ' patterns, ' + D.customers.length + ' customers, ' + D.chapters.length + ' chapters, ' + D.endings.length + ' endings', D);
+    } });
+    T.register({ id: 'bracelet_set', about: 'Edit one value of the bracelet data by array path, e.g. "beads.0.n" "MOONSTONE", "beads.0.v" 1.25, "beads.0.rgb" [240,220,180], "patterns.2.seq" [0,1,0,1,0,1,0,1,0,1,0,1], "customers.0.budget" 40, "chapters.3.goal" 300. The Bracelets tab shows the same data.', args: { path: 'array path', value: 'new value (text, number or JSON)' }, permission: 'workspace', output: 'old -> new', fn: (a, c) => {
+        const P = c.P(); if (!P) return no('No game open.');
+        const B = Brace(); P.bracelet = P.bracelet || { cfg: {} };
+        if (!P.bracelet.data) P.bracelet.data = B.seed(P);
+        const w = pwalk(P.bracelet.data, String(a.path || '')); if (!w || !(w.key in w.parent)) return no('There is no "' + a.path + '" in the bracelet data. Use bracelet_data first.');
+        const old = w.parent[w.key]; let v = a.value;
+        if (typeof v === 'string' && /^[[{\d]/.test(v)) { try { v = JSON.parse(v); } catch (e) { } }
+        if (typeof old === 'number' && typeof v === 'string' && v.trim() !== '' && isFinite(+v)) v = +v;
+        w.parent[w.key] = v;
+        try { const r = B.build(P); return ok(a.path + ': ' + JSON.stringify(old) + ' -> ' + JSON.stringify(v) + ' (' + r.stats.bytes + ' bytes)', { path: a.path, old, value: v, warnings: r.warnings }); }
+        catch (e) { w.parent[w.key] = old; return no('That change does not build: ' + e.message); }
+    } });
     T.register({ id: 'game_shell', about: 'Read the game shell of the open project: title, tagline, story (intro / goal / ending), credits, the start menu items and whether the shell is complete. Every game type on every console has one.', args: {}, permission: 'read', output: 'the shell and its checklist', fn: (a, c) => {
         const P = c.P(); if (!P) return no('No game open.');
         const S = Shell(), v = S.audit(P);

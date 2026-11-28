@@ -36,7 +36,7 @@
         { id: 'puzzle', label: 'Puzzle mode, board and colours', tab: 'puzzle', fn: 'puzzleTab', ai: ['project_set'] },
         { id: 'arcade', label: 'Minigames and their content designers', tab: 'arcade', fn: 'arcadeTab', ai: ['set_arcade', 'get_design', 'set_design', 'add_design_item', 'remove_design_item'] },
         { id: 'sigil', label: 'Sigil Studio: patterns, kit, song chain', tab: 'sigil', fn: 'sigilTab', ai: ['project_set'] },
-        { id: 'bracelet', label: 'Bead shop: beads, orders, prices', tab: 'bracelet', fn: 'braceletTab', ai: ['project_set'] },
+        { id: 'bracelet', label: 'Bead shop: beads, orders, prices', tab: 'bracelet', fn: 'braceletTab', ai: ['project_set', 'bracelet_data', 'bracelet_set'] },
         { id: 'godsim', label: 'Cosmos Keeper: stages, upgrades, traits', tab: 'godsim', fn: 'godsimTab', ai: ['project_set'] },
         { id: 'berea', label: 'Berea wasteland RPG: campaign, settlement, quests', tab: 'berea', fn: 'bereaTab', ai: ['berea_validate', 'berea_simulate', 'berea_apply_real', 'berea_build', 'berea_quest_check'] },
         { id: 'frontier', label: 'Frontier western shooter', tab: 'frontier', fn: 'frontierTab', ai: ['project_set'] },

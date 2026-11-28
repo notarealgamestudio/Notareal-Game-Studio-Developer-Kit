@@ -185,6 +185,9 @@ jobs:
           }
           catch {
             if (Test-Path $log) { Write-Host '--- launcher.log (tail) ---'; Get-Content $log -Tail 120 }
+            # The job log needs repository admin rights; an annotation is readable by everyone.
+            $why = ($_.Exception.Message -replace '%', '%25' -replace "`r", '' -replace "`n", ' / ')
+            Write-Host "::error title=Windows package check::$why"
             throw
           }
           finally {

@@ -24,6 +24,21 @@ function devToolsPanel() {
 }
 
 
+
+/* the fix register, for the person as well as the assistant (kit/nrfixes.js) */
+function fixRegisterPanel() {
+    const box = el('div', {});
+    if (typeof NRFixes === 'undefined') return box;
+    const list = el('div', { class: 'row wrap', style: 'max-height:300px;overflow:auto' });
+    for (const f of NRFixes.ALL()) list.append(el('div', { class: 'tech small', style: 'min-width:280px' },
+        el('b', {}, f.id), el('small', {}, ' · ' + f.area), el('small', { style: 'display:block' }, 'Saw: ' + f.symptom),
+        el('small', { style: 'display:block;color:#9c9' }, 'Fixed: ' + f.fix), f.where ? el('small', { style: 'display:block;color:#8cf;font-size:10px' }, f.where) : ''));
+    const cov = (typeof NRMatrix !== 'undefined') ? (() => { try { const a = NRMatrix.audit(); return `${a.editable}/${a.total} game type + console pairs open as editable games${a.gaps.length ? ' (' + a.gaps.length + ' gaps)' : ''}`; } catch (e) { return 'coverage not measured in this window'; } })() : '';
+    box.append(el('h3', {}, '🩹 Fixes made to the program, and why'),
+        el('p', { class: 'hint' }, `${NRFixes.ALL().length} recorded fixes. The assistant reads the same register (fix_list / fix_about / fix_record) before inventing a new explanation. ` + cov), list);
+    return box;
+}
+
 /* the program's own index: every capability, where a person finds it, and the assistant tool that does the same */
 function capabilitiesPanel() {
     if (typeof NRCapabilities === 'undefined') return el('div');

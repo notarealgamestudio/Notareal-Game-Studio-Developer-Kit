@@ -27,7 +27,8 @@
         { id: 'music', label: 'Music', scope: 'all', why: 'Songs for the title, levels and clear (Music tab).' },
         { id: 'sfx', label: 'Sound effects', scope: 'all', why: 'Coins, hits, jumps (Sounds tab).' },
         { id: 'banner', label: 'DS banner (icon + 3 title lines)', scope: 'ds', why: 'The ROM shows its own icon and title in the DS menu.' },
-        { id: 'bottomscreen', label: 'DS bottom screen (buttons)', scope: 'ds', why: 'The second screen has buttons that call scenes.' },
+        { id: 'bottomscreen', label: 'DS bottom screen (touch pad the ROM draws)', scope: 'ds', why: 'The ROM reads a TPAD layout: buttons with engine actions and live widgets.' },
+        { id: 'touchscenes', label: 'Bottom-screen buttons that jump to timeline scenes', scope: 'ds', why: 'The editor and the PC preview call scenes; the DS ROM reads actions, not scene jumps yet.' },
         { id: 'cast', label: 'Shared cast (characters)', scope: 'all', why: 'One cast list every engine reads (Characters tab).' },
         { id: 'art', label: 'Art from the library (backdrop or skyline)', scope: 'all', why: 'A backdrop for 2D, a skyline for 3D (Asset library tab).' },
         { id: 'editors', label: 'Text, sprites, textures and backgrounds are editable', scope: 'all', why: 'The four editors every engine has.' },
@@ -50,7 +51,9 @@
         banner: (P, kit) => !isDs(kit) ? 'na' : (P.banner && String(P.banner.title || '').trim()) ? 'done' : 'missing',
         /* docs/SPEC_AUDIT.md: the editor, validation and the PC preview use these buttons; the DS ROM does not read them
          * yet, so a project that has them is partial, never done. */
-        bottomscreen: (P, kit) => !isDs(kit) ? 'na' : ((P.ds && P.ds.bottomScreen && (P.ds.bottomScreen.buttons || []).filter(b => b && b.label)) || []).length >= 2 ? 'partial' : 'missing',
+        /* the ROM reads P.touch (kit/nrkit.js writes it as TPAD; engine/side2d reads it) - that is the real bottom screen */
+        bottomscreen: (P, kit) => !isDs(kit) ? 'na' : (P.touch && P.touch.layout && P.touch.layout !== 'text') ? 'done' : 'missing',
+        touchscenes: (P, kit) => !isDs(kit) ? 'na' : ((P.ds && P.ds.bottomScreen && (P.ds.bottomScreen.buttons || []).filter(b => b && b.label)) || []).length >= 2 ? 'partial' : 'missing',
         /* docs/ENGINE_AUDIT.md: the wrestling roster, the skater and the 2D fighters read the cast; the 3D world,
          * basketball and the 2D platformer engines do not read it yet. */
         cast: P => (P.cast || []).length ? 'partial' : 'missing',
@@ -96,7 +99,7 @@
             if (it.scope === 'ds' && !isDs(kit)) return { id: it.id, label: it.label, status: 'na', note: 'This console has no ' + it.id + '.' };
             let st = 'missing', note = '';
             try { st = CHECKS[it.id](P, kit) || 'missing'; } catch (e) { st = 'missing'; note = e.message; }
-            if (it.id === 'bottomscreen' && st === 'partial') note = 'Editor and PC preview only: the DS ROM does not read the buttons yet.';
+            if (it.id === 'touchscenes' && st === 'partial') note = 'The buttons call scenes in the editor and the PC preview; the DS ROM reads the same pad as engine actions (restart, pause, map, music), not as scene jumps.';
             if (it.id === 'cast' && st === 'partial') note = 'Read by wrestling, skate and the fighters; the 3D world, basketball and 2D engines do not read it yet.';
             if (it.id === 'timeline' && st === 'missing') { try { const v = Timeline().validate(P, kit.console); note = (v.errors || []).slice(0, 2).join(' · '); } catch (e) { note = e.message; } }
             return { id: it.id, label: it.label, status: st, note, why: it.why };
@@ -140,6 +143,12 @@
                 filled.push('banner');
             }
             P.ds = P.ds || {};
+            if (!P.touch || !P.touch.layout || P.touch.layout === 'text') {
+                const NT = isNode ? require('./nrtouch.js') : root.NRTouch;
+                P.touch = Object.assign({ layout: 'command', theme: 'cute' }, P.touch || {});
+                if (!NT || !NT.LAYOUTS[P.touch.layout]) P.touch.layout = 'command';
+                filled.push('bottom screen (TPAD)');
+            }
             if (!P.ds.bottomScreen || !(P.ds.bottomScreen.buttons || []).filter(b => b && b.label).length) {
                 const titleId = steps[0].id;
                 P.ds.bottomScreen = Object.assign({ layout: 'buttons', theme: P.ds.bottomScreen && P.ds.bottomScreen.theme }, P.ds.bottomScreen, {

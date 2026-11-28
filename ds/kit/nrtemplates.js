@@ -57,5 +57,20 @@
         if (t.engine === 'music') { const Sg = node ? require('./nrsigil.js') : root.NRSigil; P.sigil = Sg.starter('boom-bap'); return { engine: 'music', tab: 'sigil', template: t, project: P }; }
         P.arcade = { mode: t.kind, cfg: Object.assign({}, Arcade.DEFAULTS[t.kind], { title, color: col[0], color2: col[1] }, id === 'snowboarding' ? { sport: 'snow' } : id === 'bmx' ? { sport: 'bmx' } : {}) }; if (o.console) P.console = o.console; return { engine: t.engine, tab: 'arcade', template: t, project: P };
     };
+    /* Every applied template carries its timeline. The studio's template screen used to add it after the fact, which left
+     * games made by the assistant, the tests and the coverage matrix without one. NRTimeline.forProject knows every game
+     * type, so a game of any kind on any console opens on a timeline that already contains its own sections. */
+    const applyPlain = T.apply;
+    T.apply = (id, base, o = {}) => {
+        const r = applyPlain(id, base, o), Q = r && r.project;
+        const TL = node ? require('./nrtimeline.js') : root.NRTimeline;
+        if (Q && TL && TL.forProject && (!Array.isArray(Q.timeline) || !Q.timeline.length)) {
+            try {
+                const ttl = (Q.arcade && Q.arcade.cfg && Q.arcade.cfg.title) || (Q.meta && Q.meta.title) || 'My Game';
+                Q.timeline = [TL.step('title', { title: 'Title screen', text: ttl }), ...TL.forProject(Q, r.engine), TL.step('credits', { title: 'Credits' })];
+            } catch (e) { /* a game without a timeline is still playable; the matrix reports it */ }
+        }
+        return r;
+    };
     if (typeof module !== 'undefined') module.exports = T; else root.NRTemplates = T;
 })(typeof window !== 'undefined' ? window : globalThis);

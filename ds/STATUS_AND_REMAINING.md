@@ -213,3 +213,27 @@ Still not built: warfare open world + third person + vehicles, DS skating rebuil
   UI endpoint; test_capabilities 27, test_enginekit 282, test_plan 284, test_tools 38, test_devtools 46, test_kit 41, test_aiagent 14.
 - Not verified: clicking the new Developer tools Run buttons in a real desktop window (the endpoint behind them was exercised);
   a real AI model choosing these tools (no model here).
+
+## v1.24 - the DS screens, the fix register, and every game type on every console
+- Fixed (DS screens): the plan said "bottom screen done" while the exported ROM had no second screen. The exporter and
+  engine/side2d use P.touch -> a TPAD section (256x192 pad picture, buttons with engine actions, live widgets); the plan
+  was writing buttons into P.ds.bottomScreen, which nothing reads. DS starters now get P.touch (command layout, restart /
+  pause / map / music), so the shipped ROM has a working touch pad, and the plan splits into "bottom screen (the ROM draws
+  it)" = done and "buttons that jump to timeline scenes" = partial, with the reason (the ROM reads actions, not scene jumps).
+  tests/test_ds_tpad.js checks the TPAD section in the real data block (13 checks), including other DS kits.
+- Fixed (every game type + console): NRTemplates.apply never attached a timeline - the studio's template screen added one
+  afterwards, so games made by the assistant, by tests or by the matrix had no timeline at all. apply now attaches it for
+  every engine. kit/nrmatrix.js measures the result: 430/430 (43 game types x 10 consoles) open as editable games - text,
+  sprites, backgrounds and a title-to-credits timeline - with 0 gaps. tests/test_cover.js checks every pair, and renames
+  text and swaps sprites on one project per console to prove the surfaces are live.
+- New (fix register, for the assistant and the person): kit/nrfixes.js records 12 fixes with symptom, cause, fix, files and
+  test (DS TPAD dead data, launcher port 0, GCC 15 string, bin2o README, pngjs, sh vs bash, python3 in BlocksDS, tab without
+  button, skate export routing, plan claiming done, kit without AI tool, Moonlight line edit). The assistant reads them with
+  fix_list / fix_about / fix_record (auto-seeded into nrknowledge FIXES so existing prompt lookups find them) and the Fixes
+  tab shows the same register; cover_report answers "can I make X on console Y".
+- Capability index grew to 85 rows, still 0 missing screens, 0 missing tools, 0 orphan tools.
+- Verified: test_cover 57, test_fixes 25, test_ds_tpad 13, test_capabilities 27, test_plan 284, test_enginekit 282,
+  test_kit 41, test_tools 38, test_devtools 46, test_aiagent 14, test_timeline_types, test_emu_matrix 10,
+  test_export_console 11; the packaged Windows build serves the new page and 36 dev tools.
+- Not verified: a DS ROM running on hardware/emulator after the TPAD wiring (CI's DeSmuME job runs the bag test only);
+  the touch pad's on-screen look, which needs an emulator screenshot.

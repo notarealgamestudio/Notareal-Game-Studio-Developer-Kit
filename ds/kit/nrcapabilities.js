@@ -60,6 +60,8 @@
         { id: 'play', label: 'Play the game in the studio window or an emulator', tab: null, fn: 'testPlay', ai: ['editor_play', 'gameplay_test', 'emulator_run', 'emulator_play', 'emulator_matrix', 'emulator_list'] },
         { id: 'save', label: 'Save / open / new project', tab: null, fn: 'saveFile', ai: ['editor_save', 'editor_open', 'editor_new', 'project_create', 'project_info', 'file_read', 'file_write'] },
         { id: 'caps', label: 'Console capability checks and level remixing', tab: 'fit', fn: 'fitTab', ai: ['caps_list', 'caps_brief', 'caps_set', 'caps_remix', 'caps_remix_level', 'caps_set'] },
+        { id: 'fixes', label: 'The fix register: every problem this program had and what fixed it', tab: 'fix', fn: 'fixTab', ai: ['fix_list', 'fix_about', 'fix_record'] },
+        { id: 'coverage', label: 'Coverage: every game type on every console', tab: 'fix', fn: 'fixTab', ai: ['cover_report'] },
         { id: 'learn', label: 'What the assistant has learned from your scans', tab: 'lab', fn: 'labTab', ai: ['learn_status', 'learn_scan'] },
         { id: 'lab', label: 'Research lab: scan a ROM and learn from it', tab: 'lab', fn: 'labTab', ai: ['how_to_scan', 'library_search'] },
         { id: 'tech', label: 'Technique library and real-game numbers', tab: 'tech', fn: 'techTab', ai: ['library_search', 'genre_advice', 'design_weapon', 'design_armor', 'enemy_for_level', 'spell_cost', 'rank_ladder'] },

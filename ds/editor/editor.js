@@ -479,6 +479,7 @@ function logFix(complaint, lines, source) {
     (P.fixlog = P.fixlog || []).push({ time: new Date().toISOString(), complaint, source, changes: lines });
 }
 function fixTab(main) {
+    if (typeof fixRegisterPanel === 'function') main.append(fixRegisterPanel());
     const box = el('div', { class: 'pane' }), L = P.levels[fixLevel] || P.levels[0];
     const ta = el('textarea', { rows: 3, class: 'wide', placeholder: 'Tell the studio what\'s wrong. Example: "the trampoline is stuck in the ground" or "I can\'t jump over the spikes after the first platform"' });
     ta.value = aiState.complaint || '';

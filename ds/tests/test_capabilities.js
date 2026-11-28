@@ -1,5 +1,5 @@
 require('../kit/nrcolor.js'); require('../kit/nr3d_sandbox.js');
-const C = require('../kit/nrcapabilities.js'), KAI = require('../kit/nrkitai.js'), T = require('../kit/nrtools.js'), Dev = require('../kit/nrdevtools.js'), K = require('../kit/nrenginekit.js');
+require('../kit/nrfixes.js'); require('../kit/nrmatrix.js'); const C = require('../kit/nrcapabilities.js'), KAI = require('../kit/nrkitai.js'), T = require('../kit/nrtools.js'), Dev = require('../kit/nrdevtools.js'), K = require('../kit/nrenginekit.js');
 let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log('FAIL', m)); };
 
 /* 1. every capability has both sides: a place for the user and a tool for the assistant */

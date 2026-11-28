@@ -34,6 +34,7 @@ function snesHeader(d) {
     }
     return null;
 }
+L.snesHeader = snesHeader;   // exported so the ROM checker reads the same header the detector found
 L.PLATFORMS = { nds: 'Nintendo DS', gba: 'Game Boy Advance', gb: 'Game Boy', gbc: 'Game Boy Color', snes: 'Super Nintendo', nes: 'NES', n64: 'Nintendo 64', psx: 'PlayStation', psxexe: 'PlayStation (EXE)', unknown: 'Unknown' };
 
 /* ------------------------------------------------------------------ data format fingerprints (DS + PSX + generic) */

@@ -1,0 +1,170 @@
+name: Developer kit tests and DS build
+
+# Unit suites for the AI developer foundation, plus a real devkitARM build of the DS project template.
+# The DS build job is the first place the generated Makefile is compiled: this sandbox had no devkitARM.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ds/kit/**'
+      - 'ds/tests/**'
+      - 'ds/tools/**'
+      - 'ds/platform/**'
+      - 'ds/engine/**'
+      - 'docs/**'
+      - '.github/workflows/devkit.yml'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Unit suites (node)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install the one npm dependency (pngjs, from the lockfile)
+        working-directory: ds/tools
+        run: npm ci --no-audit --no-fund
+      - name: DS inventory core (host compiler)
+        run: |
+          set -euo pipefail
+          cc -std=c99 -Wall -Wextra -Werror -I ds/engine/world3d/source ds/engine/world3d/source/inv.c ds/tests/test_inv_c.c -o nr_inv_test
+          cc -std=c99 -Wall -Wextra -Werror -I ds/engine/arcade/source ds/engine/arcade/source/pwr.c ds/tests/test_arcade_c.c -o nr_arcade_c_test
+          cc -std=c99 -Wall -Wextra -Werror -I ds/engine/godsim/source ds/engine/godsim/source/cell.c ds/tests/test_cell_c.c -o nr_cell_test
+          cc -std=c99 -Wall -Wextra -Werror -I ds/engine/sigil/source ds/tests/test_sigil_c.c -o nr_sigil_c_test
+          cc -std=c99 -Wall -Wextra -Werror -I ds/engine/wrestling64/source ds/tests/test_wrestling64.c ds/engine/wrestling64/source/match.c -lm -o nr_wrestling64_test
+          cc -std=c99 -Wall -Wextra -Werror -I ds/engine/wrestling/source ds/tests/test_wrestling_ds_limb.c -o nr_wrestling_ds_limb_test
+          ./nr_inv_test
+          ./nr_arcade_c_test
+          ./nr_cell_test
+          ./nr_sigil_c_test
+          ./nr_wrestling64_test
+          ./nr_wrestling_ds_limb_test
+      - name: Developer foundation + existing kit suites
+        working-directory: ds/tools
+        run: |
+          set -euo pipefail
+          for f in test_tasks test_devtools test_project_bridge test_emu test_inventory test_inventory_ds test_bagcheck test_tools test_aiagent test_ai_games test_kit test_caps test_identity_editor test_export_console test_emu_matrix test_selflearn test_wrestling64 test_wrestle_ds test_timeline_types test_verify; do
+            echo "== $f"
+            node "../tests/$f.js"
+          done
+
+  ds-build:
+    name: Nintendo DS build (devkitARM + libnds)
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm:latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Report the toolchain
+        run: |
+          node ds/tools/devkit.js doctor
+          make --version | head -1
+          ndstool --help 2>&1 | head -2 || true
+      - name: Create, build and validate the starter DS project
+        run: |
+          node ds/tools/devkit.js new build/NRExample --title "NR Example" --gamecode NREX
+          node ds/tools/devkit.js build build/NRExample
+          node ds/tools/devkit.js validate build/NRExample/NRExample.nds
+      - name: Keep the ROM
+        uses: actions/upload-artifact@v4
+        with:
+          name: NRExample-nds
+          path: build/NRExample/NRExample.nds
+          if-no-files-found: error
+
+  ds-engine-build:
+    name: Nintendo DS engine build (BlocksDS) + inventory block
+    runs-on: ubuntu-latest
+    # Pinned: a moving :dev-latest can change the compiler under a green build.
+    container: skylyrac/blocksds:dev-v1.25.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Locate the BlocksDS SDK
+        run: |
+          echo "BLOCKSDS=${BLOCKSDS:-/opt/blocksds/core}"
+          ls "${BLOCKSDS:-/opt/blocksds/core}" | head
+      - name: Build the 3D world engine (now with source/inv.c)
+        working-directory: ds/engine/world3d
+        run: make -j4
+      - name: Validate the ROM and the packed inventory block
+        working-directory: ds
+        run: |
+          node tools/devkit.js validate engine/world3d/nr_world3d.nds
+          node tests/test_world3d.js
+          node tests/test_inventory_ds.js
+          node tests/test_side2d_style.js
+          node tests/test_gradius.js
+          node tests/test_campaign_ds.js
+          node tests/test_cell.js
+          node tests/test_sigil.js
+      - name: Convenience Store 64 host tests (store sim + Mission 1)
+        working-directory: ds
+        run: |
+          set -euo pipefail
+          python3 tests/w3soft_store_host.py
+          python3 tests/w3soft_mission1_host.py
+      - name: Keep the rebuilt engine ROM
+        uses: actions/upload-artifact@v4
+        with:
+          name: nr_world3d-nds
+          path: ds/engine/world3d/nr_world3d.nds
+          if-no-files-found: error
+
+  emulator:
+    name: Emulator bag test (DeSmuME, best effort)
+    # Only worth starting once there is a ROM built from the new engine source: the ROM in the
+    # repository predates the inventory, so the engine job above produces the one this plays.
+    needs: ds-engine-build
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Take the rebuilt engine ROM
+        uses: actions/download-artifact@v4
+        with:
+          name: nr_world3d-nds
+          path: ds/engine/world3d
+      - name: Install pngjs (the screenshot reader)
+        working-directory: ds/tools
+        run: npm ci --no-audit --no-fund
+      - name: Install DeSmuME and its Python bindings
+        # Verified 2026-11: the package is py-desmume (there is no 'desmume' on PyPI), it needs Pillow,
+        # and a venv avoids PEP 668 on Ubuntu. dsrun.py runs it headless with SDL's dummy drivers.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-venv python3-pip
+          python3 -m venv .emuvenv
+          .emuvenv/bin/pip install --quiet py-desmume pillow
+          .emuvenv/bin/python -c "import os; os.environ['SDL_VIDEODRIVER']='dummy'; from desmume.emulator import DeSmuME; DeSmuME(); print('DeSmuME ok')"
+          echo "$PWD/.emuvenv/bin" >> "$GITHUB_PATH"
+      - name: What the adapter can do here
+        run: node ds/tools/devkit.js emu
+      - name: 'Live adapter check - DeSmuME boots a real ROM through NREmu'
+        run: node ds/tests/test_emu_live.js --require
+      - name: 'Inventory bag - START opens, A uses, DOWN moves, B closes, START reopens'
+        # Exits 0 with a SKIP line when the emulator is missing and 1 when the bag misbehaves, so the
+        # job's log never implies a pass it did not get.
+        run: node ds/tests/test_bag_emu.js --out build/bag-shots
+      - name: Keep the bag screenshots and the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bag-shots
+          path: build/bag-shots
+          if-no-files-found: ignore

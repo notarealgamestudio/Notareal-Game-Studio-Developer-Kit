@@ -24,5 +24,17 @@ function fitTab(main) {
         const btn = lv => el('button', { class: 'go', onclick: () => { out.textContent = 'Playing...'; setTimeout(() => { const r = NRBalance.tune(mode, P.arcade.cfg, lv, { runs: 10 }); P.arcade.cfg = r.cfg; dirty = true; FIT.bal = `${lv}: a casual bot wins ${Math.round(r.winRate * 100)}% of games (target ${Math.round(r.target * 100)}%), about ${r.avgSeconds}s per game. Settings applied.`; renderAll(); }, 30); } }, lv[0].toUpperCase() + lv.slice(1));
         box.append(el('h3', {}, 'Auto-Balance: ' + NRArcade.MODES[mode].name), el('div', { class: 'row' }, btn('easy'), btn('normal'), btn('hard')), out);
     } else box.append(el('p', { class: 'hint' }, 'Auto-Balance works on Shoot-em-up, Racing and Falling-blocks games from the Arcade tab. More modes come later.'));
+    // 5. built-in build check: the studio reads the ROM itself, no emulator and no outside ROM tool
+    const romKeys = (typeof ROMS !== 'undefined' && ROMS) ? Object.keys(ROMS) : [];
+    const vsel = el('select', {}, ...romKeys.map(k => el('option', { value: k }, k)));
+    const vout = el('pre', { class: 'hint', style: 'white-space:pre-wrap;max-height:280px;overflow:auto;background:#101018;padding:8px' }, FIT.verify || 'Pick a ROM the studio ships, then press Check this ROM.');
+    const vgo = el('button', { class: 'go', onclick: async () => {
+        vout.textContent = 'Reading ' + vsel.value + '\u2026';
+        try { const chk = NRVerify.rom(await gunzipB64(ROMS[vsel.value]), { file: vsel.value }); FIT.verify = NRVerify.summary(chk).join('\n'); vout.textContent = FIT.verify; }
+        catch (e) { vout.textContent = 'Could not read ' + vsel.value + ': ' + e.message; }
+    } }, 'Check this ROM');
+    if (romKeys.length) box.append(el('h3', {}, 'Built-in build check (no emulator needed)'),
+        el('p', { class: 'hint' }, 'Every build the studio makes is checked from its own bytes: console signature, header and checksums, program bounds, and every packed game section. That is the job an emulator or an outside ROM tool would do when a file will not boot. Running and looking at the game still needs a real emulator (see docs/EMULATORS.md).'),
+        el('div', { class: 'row wrap' }, vsel, vgo), vout);
     main.append(box);
 }

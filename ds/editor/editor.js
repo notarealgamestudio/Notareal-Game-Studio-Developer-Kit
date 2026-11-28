@@ -17,7 +17,7 @@ const CONSOLES = [
     { id: 'psx', name: 'PlayStation', ready: true, note: 'Platformer (2D engine) with sound, exported as a PS-EXE: runs on emulators (DuckStation, PCSX) and PS1 loaders. 3D engine: Domino Run' },
     { id: 'gbc', name: 'Game Boy Color', ready: true, note: 'Platformer ROM: colour art, levels, enemies, coins. No sound yet. Also plays on a plain Game Boy' },
     { id: 'gb', name: 'Game Boy', ready: true, note: 'Platformer ROM in 4 shades of green/grey. No sound yet' },
-    { id: 'gba', name: 'Game Boy Advance', ready: true, note: 'Platformer ROM with 16-colour art, sound, cutscenes' }, { id: 'n64', name: 'Nintendo 64', ready: true, note: 'Platformer (2D engine) with sound, .z64 ROM: runs on emulators and flash carts. 3D engines: CS64 / Quick Mart Shift' },
+    { id: 'gba', name: 'Game Boy Advance', ready: true, note: 'Platformer ROM with 16-colour art, sound, cutscenes' }, { id: 'n64', name: 'Nintendo 64', ready: true, note: 'Platformer, 3D worlds and the AKI-inspired Wrestling 64 engine: .z64 ROMs for emulators and flash carts' },
     { id: 'nes', name: 'NES', ready: true, note: 'Platformer ROM: 4 background colours, 3-colour sprites. No sound yet' }, { id: 'pc', name: 'PC (Windows / Xbox controller)', ready: true, note: 'Plays in a window on Windows with keyboard or Xbox controller. Every game type works here (38 of 39; the music maker is DS-only)' },
 ];
 const PRESETS = [
@@ -25,7 +25,7 @@ const PRESETS = [
     { id: 'side3d', name: '3D Sidescroller', ready: false }, { id: 'rpg2d', name: '2D Open World / RPG', ready: false, from: 'Last Dream, Hindu Defense League' },
     { id: 'farm', name: 'Farm / Life Sim', ready: false, from: 'Moonlight Holler' }, { id: 'open3d', name: '3D Open World / Sim', ready: false, from: 'CS64, ICW open world' },
     { id: 'shooter', name: 'War Game / Shooter', ready: false, from: 'Hounds Reloaded' }, { id: 'adv3d', name: '3D Open Adventure', ready: false },
-    { id: 'rpg3d', name: '3D RPG Linear Quest', ready: false }, { id: 'wrestling', name: 'Wrestling', ready: false, from: 'ICW' },
+    { id: 'rpg3d', name: '3D RPG Linear Quest', ready: false }, { id: 'wrestling', name: 'Wrestling', ready: true, from: 'ICW / AKI' },
     { id: 'basketball', name: 'Basketball', ready: false }, { id: 'racing', name: 'Racing', ready: false, from: 'Domino Run' },
     { id: 'puzzle', name: 'Puzzle / Memory', ready: false, from: 'Pillman' },
 ];
@@ -59,10 +59,10 @@ function setProject(p) { P = p; curLevel = 0; dirty = false; imgCache.clear(); r
 
 /* ------------------------------------------------------------------ shell */
 /* ---- grouped navigation (Master Plan panels): Project / World / Assets / Studio (only the tools of this game type) / Test / Research */
-const NAV_GROUPS = [['Game', ['templates', 'builder', 'settings', 'recipes', 'fit', 'engines']], ['Timeline', ['timeline', 'story', 'touch']],
+const NAV_GROUPS = [['Game', ['templates', 'builder', 'identity', 'settings', 'recipes', 'fit', 'engines']], ['Timeline', ['timeline', 'story', 'touch']],
     ['Game types', ['level', 'world', 'fight', 'arcade', 'color', 'puzzle', 'bracelet', 'sigil', 'godsim', 'frontier', 'berea', 'mhgb']], ['Assets', ['assets', 'level3d', 'chars', 'art', 'gfx', 'music', 'sound']], ['Test', ['fix']], ['Research', ['tech', 'lab']], ['Advanced', ['advanced']], ['About', ['about']]];
 /* the names players use, not the names of the games we built them for */
-const NAV_LABELS = { color: '🖍 Coloring book', recipes: '🧪 Recipes', about: 'ℹ About', advanced: '🛠 Advanced', templates: '📦 Templates', builder: '✨ Make me a game', settings: '⚙ Game settings', fit: '🎯 Console fit', engines: '⚙ Engines', timeline: '🧭 Timeline', story: '🎬 Cutscenes & banner', touch: '📱 DS bottom screen',
+const NAV_LABELS = { identity: '🪪 Identity', color: '🖍 Coloring book', recipes: '🧪 Recipes', about: 'ℹ About', advanced: '🛠 Advanced', templates: '📦 Templates', builder: '✨ Make me a game', settings: '⚙ Game settings', fit: '🎯 Console fit', engines: '⚙ Engines', timeline: '🧭 Timeline', story: '🎬 Cutscenes & banner', touch: '📱 DS bottom screen',
     level: '🏃 Platformer', world: '🌍 RPG & open world', fight: '🤼 Fighting & wrestling', arcade: '🕹 Minigames (shooters, racing, sports & sims)', puzzle: '🧩 Puzzle & match-3', bracelet: '📿 Arrange (bracelets)', sigil: '🎚 Rhythm & music maker', godsim: '🌌 God sim', mhgb: '🌙 Moonlight Holler (GBC)', berea: '☢ Berea (wasteland RPG tools)', frontier: '🤠 Western open world',
     assets: '🧰 Asset library', level3d: '🏙 Level / content builder', chars: '🧍 Characters', art: '🎨 Art', gfx: '🖼 Graphics', music: '🎵 Music', sound: '🔊 Sounds', fix: '🩺 Fix it', tech: '📚 Technique library', lab: '🔬 Research lab' };
 function studioTabs() {
@@ -92,14 +92,14 @@ function navGroups() {
 }
 let navGrp = 'Game', navLock = false;
 function navTabs(tabs) { return tabs.filter(t => t !== 'touch' || !P || P.console === 'ds'); }   /* the bottom-screen editor only exists for Nintendo DS games */
-window.NR_TABS_OK = id => ['assets','level3d','level','chars','art','music','sigil','bracelet','godsim','berea','frontier','engines','mhgb','sound','touch','world','gfx','fight','puzzle','arcade','templates','builder','fit','story','timeline','color','recipes','about','advanced','settings','tech','fix','lab'].indexOf(id) >= 0;
+window.NR_TABS_OK = id => ['identity','assets','level3d','level','chars','art','music','sigil','bracelet','godsim','berea','frontier','engines','mhgb','sound','touch','world','gfx','fight','puzzle','arcade','templates','builder','fit','story','timeline','color','recipes','about','advanced','settings','tech','fix','lab'].indexOf(id) >= 0;
 function renderAll() {
     navGroups();
     $('#title').textContent = P ? P.meta.title : 'Notareal Game Studio';
     $$('.tabbtn').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     const main = $('#main'); main.innerHTML = '';
     if (!P) { main.append(welcome()); return; }
-    const TABS = { mhgb: mhgbTab, assets: assetsTab, level3d: level3dTab, level: levelTab, chars: charsTab, art: artTab, music: musicTab, sigil: sigilTab, bracelet: braceletTab, godsim: godsimTab, berea: bereaTab, frontier: frontierTab, engines: enginesTab, sound: soundTab, touch: touchTab, world: worldTab, gfx: gfxTab, fight: fightTab, puzzle: puzzleTab, arcade: arcadeTab, templates: templatesTab, builder: builderTab, fit: fitTab, story: storyTab, timeline: timelineTab, color: colorTab, recipes: recipesTab, about: aboutTab, advanced: advancedTab, settings: settingsTab, tech: techTab, fix: fixTab, lab: labTab };
+    const TABS = { identity: identityTab, mhgb: mhgbTab, assets: assetsTab, level3d: level3dTab, level: levelTab, chars: charsTab, art: artTab, music: musicTab, sigil: sigilTab, bracelet: braceletTab, godsim: godsimTab, berea: bereaTab, frontier: frontierTab, engines: enginesTab, sound: soundTab, touch: touchTab, world: worldTab, gfx: gfxTab, fight: fightTab, puzzle: puzzleTab, arcade: arcadeTab, templates: templatesTab, builder: builderTab, fit: fitTab, story: storyTab, timeline: timelineTab, color: colorTab, recipes: recipesTab, about: aboutTab, advanced: advancedTab, settings: settingsTab, tech: techTab, fix: fixTab, lab: labTab };
     if (typeof TABS[tab] !== 'function') tab = 'level3d';
     TABS[tab](main);
 }
@@ -586,6 +586,7 @@ async function exportRom() {
     if (P.sigil && String(P.genre) === 'music_maker') return P.console === 'pc' ? download((P.sigil.name || 'song').replace(/\W+/g, '_') + '.wav', NRSigil.renderWav(P.sigil, { bars: P.sigil.songmode ? P.sigil.chainlen : 4 }).wav, 'audio/wav') : exportSigilRom();
     if (P.bracelet && P.console === 'ds') return exportBraceletRom();
     if (P.godsim && P.console === 'ds') return exportGodsimRom();
+    if (P.console === 'n64' && String(P.genre) === 'wrestling') return exportWrestle64Rom();
     if (P.fight && P.console === 'ds' && String(P.genre) === 'wrestling') return exportWrestleRom();
     if (P.console === 'pc') { if (P.arcade) return exportArcade(); return exportPC(); }
     if (P.console === 'ds' && P.arcade && NRWorld3D.MODES[P.arcade.mode] !== undefined) return exportArcadeDS();
@@ -606,15 +607,15 @@ async function exportRom() {
         problems.forEach(([n, iss]) => iss.forEach(i => res.warnings.push(`${n}: ${i.msg} (open 🩺 Fix it to repair)`)));
         if (P.console === 'snes') {
             const sres = NRSnes.build(P, { img: r => imgs.get(r), snd: r => NRKit.parseWav(bytesFromDataUrl(libUrl(r))) });
-            const sout = NRSnes.patch(await gunzipB64(ROMS.snes_side2d), sres.block);
+            const sout = NRSnes.patch(await gunzipB64(ROMS.snes_side2d), sres.block), vchk = NRVerify.rom(sout.rom);
             download((P.meta.title || 'game').replace(/\W+/g, '_') + '.sfc', sout.rom, 'application/octet-stream');
-            $('#buildmsg').innerHTML = `Done! <b>${P.meta.title || 'game'}.sfc</b> downloaded (${Math.round(sres.used / 1024)} KB of game data; music ${Math.round(sres.sound.bytes / 1024)} KB of the 56 KB sound memory).<br>Plays in Snes9x / bsnes, on the RG DS Plus SNES core, or on a flash cart.` + ([...res.warnings, ...sres.warnings].length ? '<br><br>⚠️ ' + [...res.warnings, ...sres.warnings].join('<br>⚠️ ') : '');
+            $('#buildmsg').innerHTML = `Done! <b>${P.meta.title || 'game'}.sfc</b> downloaded (${Math.round(sres.used / 1024)} KB of game data; music ${Math.round(sres.sound.bytes / 1024)} KB of the 56 KB sound memory).<br>Plays in Snes9x / bsnes, on the RG DS Plus SNES core, or on a flash cart.<br><br>${NRVerify.brief(vchk)}` + (vchk.ok ? '' : '<br>❌ ' + vchk.errors.join('<br>❌ ')) + ([...res.warnings, ...sres.warnings].length ? '<br><br>⚠️ ' + [...res.warnings, ...sres.warnings].join('<br>⚠️ ') : '');
             return;
         }
         const tpl = await gunzipB64(ROMS.ds_side2d);
-        const out = NRKit.patchROM(tpl, res.block);
-        download((P.meta.title || 'game').replace(/\W+/g, '_') + '.nds', await withBanner(out.rom), 'application/octet-stream');
-        $('#buildmsg').innerHTML = `Done! <b>${(P.meta.title || 'game')}.nds</b> downloaded (${Math.round(out.used / 1024)} KB of game data, ${Math.round(out.used / out.capacity * 100)}% of the space).<br>Copy it to your RG DS Plus (roms/NDS) and open it in DraStic.` + (res.warnings.length ? '<br><br>⚠️ ' + res.warnings.join('<br>⚠️ ') : '');
+        const out = NRKit.patchROM(tpl, res.block), finalRom = await withBanner(out.rom), vchk = NRVerify.rom(finalRom);
+        download((P.meta.title || 'game').replace(/\W+/g, '_') + '.nds', finalRom, 'application/octet-stream');
+        $('#buildmsg').innerHTML = `Done! <b>${(P.meta.title || 'game')}.nds</b> downloaded (${Math.round(out.used / 1024)} KB of game data, ${Math.round(out.used / out.capacity * 100)}% of the space).<br>Copy it to your RG DS Plus (roms/NDS) and open it in DraStic.<br><br>${NRVerify.brief(vchk)}` + (vchk.ok ? '' : '<br>❌ ' + vchk.errors.join('<br>❌ ')) + (res.warnings.length ? '<br><br>⚠️ ' + res.warnings.join('<br>⚠️ ') : '');
     } catch (e) { $('#buildmsg').textContent = 'Something went wrong: ' + e.message; console.error(e); }
 }
 

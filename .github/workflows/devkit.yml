@@ -59,15 +59,19 @@ jobs:
           done
       # Job logs need repository admin rights; the step summary is readable by everyone, so put the reason
       # a step failed there. Each step tees its output to /tmp/ci-step.log for this.
-      - name: What failed (run summary)
+      - name: What failed (annotation + run summary)
         if: failure()
         run: |
-          {
-            echo '### What failed'
-            echo '```'
-            tail -60 /tmp/ci-step.log 2>/dev/null || echo 'The step captured no output.'
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -s /tmp/ci-step.log ]; then
+            tail -40 /tmp/ci-step.log > /tmp/ci-tail.txt
+            { echo '### What failed'; echo '```'; cat /tmp/ci-tail.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            # Job logs need repository admin rights; annotations and the step summary are public.
+            while IFS= read -r line; do
+              [ -n "$line" ] && echo "::error title=CI step failed::$(printf '%s' "$line" | sed 's/%/%25/g')"
+            done < <(tail -8 /tmp/ci-tail.txt)
+          else
+            echo '::error title=CI step failed::the step produced no captured output'
+          fi
 
   ds-build:
     name: Nintendo DS build (devkitARM + libnds)
@@ -89,15 +93,19 @@ jobs:
           node ds/tools/devkit.js new build/NRExample --title "NR Example" --gamecode NREX
           node ds/tools/devkit.js build build/NRExample
           node ds/tools/devkit.js validate build/NRExample/NRExample.nds
-      - name: What failed (run summary)
+      - name: What failed (annotation + run summary)
         if: failure()
         run: |
-          {
-            echo '### What failed'
-            echo '```'
-            tail -60 /tmp/ci-step.log 2>/dev/null || echo 'The step captured no output.'
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -s /tmp/ci-step.log ]; then
+            tail -40 /tmp/ci-step.log > /tmp/ci-tail.txt
+            { echo '### What failed'; echo '```'; cat /tmp/ci-tail.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            # Job logs need repository admin rights; annotations and the step summary are public.
+            while IFS= read -r line; do
+              [ -n "$line" ] && echo "::error title=CI step failed::$(printf '%s' "$line" | sed 's/%/%25/g')"
+            done < <(tail -8 /tmp/ci-tail.txt)
+          else
+            echo '::error title=CI step failed::the step produced no captured output'
+          fi
       - name: Keep the ROM
         uses: actions/upload-artifact@v4
         with:
@@ -134,15 +142,19 @@ jobs:
           node tests/test_campaign_ds.js
           node tests/test_cell.js
           node tests/test_sigil.js
-      - name: What failed (run summary)
+      - name: What failed (annotation + run summary)
         if: failure()
         run: |
-          {
-            echo '### What failed'
-            echo '```'
-            tail -60 /tmp/ci-step.log 2>/dev/null || echo 'The step captured no output.'
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -s /tmp/ci-step.log ]; then
+            tail -40 /tmp/ci-step.log > /tmp/ci-tail.txt
+            { echo '### What failed'; echo '```'; cat /tmp/ci-tail.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            # Job logs need repository admin rights; annotations and the step summary are public.
+            while IFS= read -r line; do
+              [ -n "$line" ] && echo "::error title=CI step failed::$(printf '%s' "$line" | sed 's/%/%25/g')"
+            done < <(tail -8 /tmp/ci-tail.txt)
+          else
+            echo '::error title=CI step failed::the step produced no captured output'
+          fi
       - name: Convenience Store 64 host tests (store sim + Mission 1)
         working-directory: ds
         run: |

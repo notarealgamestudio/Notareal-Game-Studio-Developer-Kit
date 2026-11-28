@@ -50,7 +50,11 @@ ok(nonEmpty > 3000, 'the pad picture is not blank (' + nonEmpty + ' lit pixels)'
 const a = require('../kit/nrplan.js').audit(P, K.get('ds_side2d'));
 ok(a.items.find(i => i.id === 'bottomscreen').status === 'done', 'plan: bottom screen the ROM reads = done');
 const sc = a.items.find(i => i.id === 'touchscenes');
-ok(sc.status === 'partial' && /ROM/.test(sc.note || ''), 'plan: scene-jumping buttons = partial, with the reason');
+ok(sc.status === 'done', 'plan: scene buttons = done');
+ok(/ROM/.test(sc.note || ''), 'and the note says what the ROM does with them');
+const bs = P.ds.bottomScreen.buttons;
+ok(bs.length >= 2 && bs.every(b => b.engine), 'every bottom-screen button names the engine action the ROM performs');
+ok(bs.every(b => ['restart', 'pause', 'map', 'music', 'select'].includes(b.engine)), 'and that action is one the engine has');
 
 /* 4. other DS kits too, so this is not one lucky starter */
 for (const kid of ['ds_skate3d', 'ds_race', 'ds_puzzle', 'ds_world']) {

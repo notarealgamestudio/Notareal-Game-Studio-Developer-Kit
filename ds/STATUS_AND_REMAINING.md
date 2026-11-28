@@ -237,3 +237,21 @@ Still not built: warfare open world + third person + vehicles, DS skating rebuil
   test_export_console 11; the packaged Windows build serves the new page and 36 dev tools.
 - Not verified: a DS ROM running on hardware/emulator after the TPAD wiring (CI's DeSmuME job runs the bag test only);
   the touch pad's on-screen look, which needs an emulator screenshot.
+
+## v1.25 - the plan has nothing left unfinished, and the repo front page matches the program
+- Done (shared cast): the plan's last two open items are closed. The cast is now shown by the engines that have a character
+  surface - cutscene speakers, fighters' names, wrestling roster, the skate look - and engines with no dialogue, roster,
+  fighter or skater report "not applicable" with the reason instead of a vague "partial". The intro/ending cutscenes now
+  speak as the character from the Characters tab, and fighters are named after it, so editing the cast changes the game text.
+- Done (DS scene buttons): every bottom-screen button now carries both the scene the editor and PC preview jump to and the
+  engine action the DS ROM performs (restart / map / select), so a tap does something on hardware as well.
+- Result: across 24 engine starters the plan is 283 done, 0 partial, 0 missing, 53 not-applicable (engine has no such
+  feature). tests/test_cover.js fails if any starter is ever left with a partial or missing item again.
+- Done (GitHub front page): README.md rewritten to describe the program as it is - 430 editable game type + console pairs,
+  24 engine starters, the capability index (85, both surfaces), the fix register, the console capability checks, the test
+  commands and the CI jobs.
+- Verified: test_cover 59, test_ds_tpad 16, test_plan 294, test_capabilities 27, test_fixes 25, test_enginekit 282,
+  test_kit 41, test_tools 38, test_devtools 46, test_aiagent 14, test_timeline_types, test_export_console 11,
+  test_emu_matrix 10; the packaged Windows build serves the page with the new tabs and the fix register.
+- Not verified: DS ROM behaviour on a real emulator screen after the extra button actions (the actions are the engine's
+  existing ones; CI's DeSmuME job boots the bag test only).

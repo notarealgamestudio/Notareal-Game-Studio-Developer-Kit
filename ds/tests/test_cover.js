@@ -44,5 +44,12 @@ ok(rep.ok && /430\/430|\d+\/\d+ game type/.test(rep.msg), 'cover_report answers 
 const one = T.run('cover_report', { genre: 'platformer', console: 'ds' });
 ok(one.ok && /editable/.test(one.msg), 'cover_report answers for one pair');
 
+// the game plan itself: no starter may be left with a partial or missing item
+const plan = require('../kit/nrplan.js').auditAll();
+let pd = 0, ms = 0;
+for (const r of plan.rows) for (const it of r.items) { if (it.status === 'partial') pd++; if (it.status === 'missing') ms++; }
+ok(pd === 0, 'every starter leaves no partial plan item (' + pd + ' partial)');
+ok(ms === 0, 'every starter leaves no missing plan item (' + ms + ' missing)');
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

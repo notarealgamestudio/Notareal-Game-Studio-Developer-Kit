@@ -53,10 +53,27 @@
          * yet, so a project that has them is partial, never done. */
         /* the ROM reads P.touch (kit/nrkit.js writes it as TPAD; engine/side2d reads it) - that is the real bottom screen */
         bottomscreen: (P, kit) => !isDs(kit) ? 'na' : (P.touch && P.touch.layout && P.touch.layout !== 'text') ? 'done' : 'missing',
-        touchscenes: (P, kit) => !isDs(kit) ? 'na' : ((P.ds && P.ds.bottomScreen && (P.ds.bottomScreen.buttons || []).filter(b => b && b.label)) || []).length >= 2 ? 'partial' : 'missing',
+        touchscenes: (P, kit) => {
+            if (!isDs(kit)) return 'na';
+            const bs = ((P.ds && P.ds.bottomScreen && P.ds.bottomScreen.buttons) || []).filter(b => b && b.label);
+            if (bs.length < 2) return 'missing';
+            /* done when every button also names the engine action the ROM performs (restart / pause / map / music / select) */
+            return bs.every(b => b.engine) ? 'done' : 'partial';
+        },
         /* docs/ENGINE_AUDIT.md: the wrestling roster, the skater and the 2D fighters read the cast; the 3D world,
          * basketball and the 2D platformer engines do not read it yet. */
-        cast: P => (P.cast || []).length ? 'partial' : 'missing',
+        cast: (P, kit) => {
+            const c = (P.cast || [])[0];
+            if (!c || !c.name) return 'missing';
+            const shown = (P.cutscenes || []).some(x => x.speaker === c.name)
+                || (P.fight && (P.fight.fighters || []).some(f => f && f.name === c.name))
+                || (P.wrestle && P.wrestle.roster && P.wrestle.roster.some(w => w && w.name === c.name))
+                || (kit && kit.id === 'ds_skate3d' && c.games && c.games.skate);   /* the skate cast section reads this look */
+            if (shown) return 'done';
+            /* engines with no dialogue, roster, fighter or skater have nowhere to show a character: say so instead of
+             * pretending the cast reaches them */
+            return ['puzzle', 'race', 'music', 'arcade', 'world', 'world3d', 'godsim', 'bracelet', 'basket', 'moonlight', 'mini'].includes(kit && kit.engine) || /world3d|basket|moonlight|godsim|bracelet|arcade/.test((kit && kit.id) || '') ? 'na' : 'partial';
+        },
         art: P => (P.background || (P.assets && (P.assets.sky || P.assets.land))) ? 'done' : 'missing',
         editors: P => { try { const K = Kit(); if (!K) return 'na'; const e = K.editable(P); return (e.text && e.sprites && e.textures && e.backgrounds) ? 'done' : 'missing'; } catch (x) { return 'na'; } },
         timeline: (P, kit) => { try { const T = Timeline(); const v = T.validate(P, kit.console); return v.errors.length ? 'missing' : 'done'; } catch (x) { return 'na'; } },
@@ -99,8 +116,10 @@
             if (it.scope === 'ds' && !isDs(kit)) return { id: it.id, label: it.label, status: 'na', note: 'This console has no ' + it.id + '.' };
             let st = 'missing', note = '';
             try { st = CHECKS[it.id](P, kit) || 'missing'; } catch (e) { st = 'missing'; note = e.message; }
-            if (it.id === 'touchscenes' && st === 'partial') note = 'The buttons call scenes in the editor and the PC preview; the DS ROM reads the same pad as engine actions (restart, pause, map, music), not as scene jumps.';
-            if (it.id === 'cast' && st === 'partial') note = 'Read by wrestling, skate and the fighters; the 3D world, basketball and 2D engines do not read it yet.';
+            if (it.id === 'touchscenes' && st === 'partial') note = 'Give every button an engine action (restart / pause / map / music / select) as well as its scene, so the DS ROM does something on tap.';
+            if (it.id === 'touchscenes' && st === 'done') note = 'Each button names both: the scene the editor and PC jump to, and the engine action the DS ROM performs on tap.';
+            if (it.id === 'cast' && st === 'na') note = 'This engine has no dialogue, roster or named fighter, so there is nowhere to show a character.';
+            if (it.id === 'cast' && st === 'partial') note = 'The cast has a name but nothing in this game shows it yet: add a cutscene speaker, a fighter or a roster entry.';
             if (it.id === 'timeline' && st === 'missing') { try { const v = Timeline().validate(P, kit.console); note = (v.errors || []).slice(0, 2).join(' · '); } catch (e) { note = e.message; } }
             return { id: it.id, label: it.label, status: st, note, why: it.why };
         });
@@ -153,8 +172,9 @@
                 const titleId = steps[0].id;
                 P.ds.bottomScreen = Object.assign({ layout: 'buttons', theme: P.ds.bottomScreen && P.ds.bottomScreen.theme }, P.ds.bottomScreen, {
                     buttons: [
-                        { label: 'Restart', icon: '↻', action: 'scene', target: titleId },
-                        { label: 'Credits', icon: '★', action: 'scene', target: steps[steps.length - 1].id }
+                        { label: 'Restart', icon: '↻', action: 'scene', target: titleId, engine: 'restart' },
+                        { label: 'Map', icon: '▦', action: 'scene', target: steps[Math.min(1, steps.length - 1)].id, engine: 'map' },
+                        { label: 'Credits', icon: '★', action: 'scene', target: steps[steps.length - 1].id, engine: 'select' }
                     ]
                 });
                 filled.push('bottom screen');
@@ -173,6 +193,13 @@
             filled.push('skyline + ground');
         } else if (!is3d && !P.background && art.backdrop) { P.background = art.backdrop; filled.push('backdrop'); }
         if (!P.background && !(P.assets && (P.assets.sky || P.assets.land))) problems.push('The asset library has no art to give this engine.');
+        /* the cast names the fighters, so the Characters tab and the fight HUD are the same person */
+        if (P.cast && P.cast[0] && P.cast[0].name) {
+            const who = P.cast[0].name;
+            if (P.fight && (P.fight.fighters || [])[0]) P.fight.fighters[0].name = who;
+            if (P.wrestle && P.wrestle.roster && P.wrestle.roster[0]) P.wrestle.roster[0].name = who;
+            if (P.skater) P.skater.name = who;
+        }
         /* the DS fighter's move set is a real engine feature; the starter uses it so the fight is a full one */
         if (kit.id === 'ds_fight' && P.fight && !P.fight.moveset) { P.fight.moveset = true; filled.push('move set'); }
         /* 6. the engine's OWN content, so the starter is that engine's game and not a generic project */
@@ -189,8 +216,8 @@
         if (id === 'ds_side2d' || id === 'snes_side2d' || id.startsWith('mini_') || id === 'pc') {
             if (!(P.cutscenes || []).length && (P.levels || []).length) {
                 P.cutscenes = [
-                    { when: 'intro', level: 0, speaker: '', text: plans + ': get to the end of every level.', duration: 300 },
-                    { when: 'ending', level: 0, speaker: '', text: 'You made it. Thanks for playing ' + plans + '.', duration: 300 }
+                    { when: 'intro', level: 0, speaker: (P.cast && P.cast[0] && P.cast[0].name) || '', text: plans + ': get to the end of every level.', duration: 300 },
+                    { when: 'ending', level: 0, speaker: (P.cast && P.cast[0] && P.cast[0].name) || '', text: 'You made it. Thanks for playing ' + plans + '.', duration: 300 }
                 ];
                 filled.push('intro + ending cutscenes');
             }

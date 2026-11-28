@@ -157,7 +157,13 @@ jobs:
             if (-not $tools) { throw "The studio server at $base did not answer /api/dev/tools" }
             $page = Invoke-WebRequest -Uri "$base/" -TimeoutSec 30
             if ($page.StatusCode -ne 200 -or $page.Content -notmatch '<title>Notareal Game Studio' -or $page.Content -notmatch 'NRDevTools' -or $page.Content -notmatch 'NR_DESKTOP=true') { throw 'The studio page did not load the editor bundle in desktop mode' }
-            if ($tools.tools.Count -ne 35) { throw "Expected 35 developer tools, got $($tools.tools.Count)" }
+            # The tool list grows as the kit grows, so assert the floor and the tools the bridge must expose
+            # instead of one hardcoded count that goes stale (it did: rom_verify took the list past 35).
+            $ids = @($tools.tools | ForEach-Object { $_.id })
+            if ($tools.tools.Count -lt 35) { throw "Expected at least 35 developer tools, got $($tools.tools.Count)" }
+            foreach ($need in @('project_create', 'build_project', 'rom_validate', 'rom_verify', 'file_read', 'emulator_list', 'dev_doctor')) {
+              if ($ids -notcontains $need) { throw "The developer bridge is missing the $need tool (got: $($ids -join ', '))" }
+            }
             $created = Invoke-RestMethod -Method Post -Uri "$base/api/dev" -Headers $headers -ContentType 'application/json' -TimeoutSec 30 -Body (@{ tool = 'project_create'; args = @{ dir = 'ci-smoke'; platform = 'snes'; title = 'Windows smoke' } } | ConvertTo-Json -Depth 6)
             if (-not $created.ok) { throw "project_create failed: $($created.msg)" }
             $outside = Join-Path $env:RUNNER_TEMP 'outside'

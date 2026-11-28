@@ -35,6 +35,7 @@ jobs:
       - name: DS inventory core (host compiler)
         run: |
           set -euo pipefail
+          exec > >(tee /tmp/ci-step.log) 2>&1
           cc -std=c99 -Wall -Wextra -Werror -I ds/engine/world3d/source ds/engine/world3d/source/inv.c ds/tests/test_inv_c.c -o nr_inv_test
           cc -std=c99 -Wall -Wextra -Werror -I ds/engine/arcade/source ds/engine/arcade/source/pwr.c ds/tests/test_arcade_c.c -o nr_arcade_c_test
           cc -std=c99 -Wall -Wextra -Werror -I ds/engine/godsim/source ds/engine/godsim/source/cell.c ds/tests/test_cell_c.c -o nr_cell_test
@@ -51,10 +52,22 @@ jobs:
         working-directory: ds/tools
         run: |
           set -euo pipefail
+          exec > >(tee /tmp/ci-step.log) 2>&1
           for f in test_tasks test_devtools test_project_bridge test_emu test_inventory test_inventory_ds test_bagcheck test_tools test_aiagent test_ai_games test_kit test_caps test_identity_editor test_export_console test_emu_matrix test_selflearn test_wrestling64 test_wrestle_ds test_timeline_types test_verify; do
             echo "== $f"
             node "../tests/$f.js"
           done
+      # Job logs need repository admin rights; the step summary is readable by everyone, so put the reason
+      # a step failed there. Each step tees its output to /tmp/ci-step.log for this.
+      - name: What failed (run summary)
+        if: failure()
+        run: |
+          {
+            echo '### What failed'
+            echo '```'
+            tail -60 /tmp/ci-step.log 2>/dev/null || echo 'The step captured no output.'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   ds-build:
     name: Nintendo DS build (devkitARM + libnds)
@@ -72,9 +85,19 @@ jobs:
           ndstool --help 2>&1 | head -2 || true
       - name: Create, build and validate the starter DS project
         run: |
+          exec > >(tee /tmp/ci-step.log) 2>&1
           node ds/tools/devkit.js new build/NRExample --title "NR Example" --gamecode NREX
           node ds/tools/devkit.js build build/NRExample
           node ds/tools/devkit.js validate build/NRExample/NRExample.nds
+      - name: What failed (run summary)
+        if: failure()
+        run: |
+          {
+            echo '### What failed'
+            echo '```'
+            tail -60 /tmp/ci-step.log 2>/dev/null || echo 'The step captured no output.'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Keep the ROM
         uses: actions/upload-artifact@v4
         with:
@@ -102,6 +125,7 @@ jobs:
       - name: Validate the ROM and the packed inventory block
         working-directory: ds
         run: |
+          exec > >(tee /tmp/ci-step.log) 2>&1
           node tools/devkit.js validate engine/world3d/nr_world3d.nds
           node tests/test_world3d.js
           node tests/test_inventory_ds.js
@@ -110,6 +134,15 @@ jobs:
           node tests/test_campaign_ds.js
           node tests/test_cell.js
           node tests/test_sigil.js
+      - name: What failed (run summary)
+        if: failure()
+        run: |
+          {
+            echo '### What failed'
+            echo '```'
+            tail -60 /tmp/ci-step.log 2>/dev/null || echo 'The step captured no output.'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Convenience Store 64 host tests (store sim + Mission 1)
         working-directory: ds
         run: |

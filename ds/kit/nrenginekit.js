@@ -79,7 +79,9 @@
         if (kit.custom === 'moonlight') {          /* the GBC game is complete: this engine's editable surface is its dialogue */
             const P0 = K.base(); P0.meta.title = title; P0.meta.author = opts.author || P0.meta.author; P0.console = 'gbc'; P0.genre = 'farm_sim';
             P0.kit = { engine: kit.id, starter: kit.name, genre: kit.genre, made: 'starter' }; P0.mh = { dialog: {} };
-            P0.timeline = Timeline().forProject(P0, 'world'); return P0;
+            P0.timeline = Timeline().forProject(P0, 'world');
+            const Pl = isNode ? require('./nrplan.js') : root.NRPlan; if (Pl) P0.planReport = Pl.complete(P0, kit);
+            return P0;
         }
         const r = T.apply(kit.genre, K.base(), { console: kit.console, title, seed: opts.seed || 7, theme: opts.theme, levels: opts.levels || 3, story: opts.story });
         const P = r.project;
@@ -87,6 +89,10 @@
         P.console = kit.console; P.genre = P.genre || kit.genre;
         P.kit = { engine: kit.id, starter: kit.name, genre: kit.genre, made: 'starter' };
         P.timeline = Timeline().forProject(P, r.engine);
+        /* the same plan every engine is held to: title, the game, credits, music, sounds, DS banner + bottom screen,
+         * the shared cast and library art (kit/nrplan.js). Filling it here is what makes a starter a whole game. */
+        const Plan = isNode ? require('./nrplan.js') : root.NRPlan;
+        if (Plan) P.planReport = Plan.complete(P, kit);
         return P;
     };
 

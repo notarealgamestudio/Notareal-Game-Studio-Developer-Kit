@@ -82,6 +82,19 @@ async function kitTab(main) {
     const counts = K.editable(P);
     box.append(el('p', {}, `This game has ${counts.text} editable strings, ${counts.sprites} sprites, ${counts.textures} textures, ${counts.backgrounds} backgrounds and ${counts.timeline} timeline steps.`));
 
+    /* the full game plan for this engine: every item the studio's audits name, checked on this project */
+    if (typeof NRPlan !== 'undefined') {
+        const plan = NRPlan.audit(P, sel), mark = s => s === 'done' ? '✓' : s === 'partial' ? '◐' : s === 'na' ? '–' : '✗';
+        const rows = el('div', { class: 'row wrap' });
+        for (const it of plan.items) rows.append(el('div', { class: 'tech small' + (it.status === 'missing' ? '' : ''), title: it.why || '' }, el('b', {}, mark(it.status) + ' ' + it.label), it.note ? el('small', {}, ' ' + it.note) : ''));
+        for (const c of plan.caps) rows.append(el('div', { class: 'tech small' }, el('b', {}, mark(c.status) + ' ' + c.label), c.note ? el('small', {}, ' ' + c.note) : ''));
+        box.append(el('h3', {}, '📋 Full game plan for this engine'),
+            el('p', { class: 'hint' }, `What a finished game on ${sel.name} has to contain, checked on this project: ${plan.done} done, ${plan.partial} partial, ${plan.missing} missing, ${plan.na} not on this console. The starter opens with the plan already complete; this list is how you see what is left after you edit it.`), rows,
+            el('div', { class: 'row wrap' },
+                el('button', { onclick: () => { const r = NRPlan.complete(P, sel); dirty = true; renderAll(); notify(r.filled.length ? 'Added: ' + r.filled.join(', ') + '.' : 'The plan was already complete.' + (r.problems.length ? ' ' + r.problems.join(' ') : '')); } }, '✓ Complete the plan'),
+                el('button', { class: 'alt', onclick: () => { P.planShown = true; dirty = true; renderAll(); } }, 'Refresh the checklist')));
+    }
+
     /* 1. text */
     const tx = el('div', {});
     for (const t of K.texts(P)) {

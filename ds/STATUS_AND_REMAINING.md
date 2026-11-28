@@ -175,3 +175,23 @@ Still not built: warfare open world + third person + vehicles, DS skating rebuil
   canvas, so it is not the same code path as the tested node renderer (same layout, different implementation).
 - Honest gaps: engine source folders with no engine ROM in the program (ds/basketball on PC, ds/w3soft) have no kit, because a kit is a
   starter written into a ROM and there is no ROM to write into; Moonlight Holler's maps, items and art are still not editable (dialogue is).
+
+## v1.22 - the full game plan, per engine, checked and filled
+- Done: kit/nrplan.js turns what the audits promise for a finished game into 13 checkable items (playable content, title screen,
+  the game as timeline steps, ending/credits, music, sound effects, DS banner, DS bottom screen with buttons, shared cast, library
+  art, the four editors, a timeline that validates for that console, and a screen that prerenders) plus each engine's own capability
+  list from docs/ENGINE_AUDIT.md (painted levels, cutscenes, track designer, teams, puzzle board, fighters, move set, roster, ring,
+  N64 match rules, minigame design, skate park, patterns, stages, shop, 3D world + shared art, Moonlight dialogue and maps, levels,
+  PC page). Statuses are done / partial / na, and a partial always carries the reason.
+- Done: every starter now satisfies the plan - NREngineKit.start runs NRPlan.complete, so each of the 24 engines opens with a title
+  screen, its own gameplay steps, credits, music, sounds, DS banner and bottom-screen buttons (DS), the shared cast and library art.
+- Done: the engine's own content is written, not just referenced: intro + ending cutscenes for the 2D engines (CUTS), a custom skate
+  park with all 7 letters (SKPK), a shoot-em-up design with 3 enemy types, 3 waves and a boss (SHMP), a designed kart track (RACE),
+  the fighting ring, and the fighter's move set.
+- Done: 🧰 Engine kits shows the plan checklist for the open engine and a "Complete the plan" button; tests/test_plan.js (284 checks:
+  every engine has no missing item, the timeline opens on title and ends on credits and validates per console, DS kits have banner
+  and working buttons, the plan is idempotent, the engine content is really in the project, and partially-planned engines say so).
+- Not verified: no emulator run of a starter carrying the new SHMP/SKPK/RACE/CUTS content (the builders are the existing tested ones,
+  the data shapes come from their own docs); the installed Windows app; the browser checklist is not click-tested.
+- Still partial by design (and reported as partial, never as done): Moonlight Holler's maps/items/art, SNES basketball's teams and court,
+  and the built-in content of engines whose designer you have not used yet.

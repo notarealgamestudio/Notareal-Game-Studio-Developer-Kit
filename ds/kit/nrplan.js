@@ -186,6 +186,10 @@
             P.cast = [{ id: 'hero', name: 'Player One', skin: 2, hair: 1, top: 1, pants: 2, games: { [fam]: true }, note: 'Made by the game plan; edit in the Characters tab.' }];
             filled.push('shared cast');
         }
+        /* whoever created the intro scene, the cast speaks it: the character you edit is the one in the story */
+        { const intro = (P.cutscenes || []).find(c => c && (c.when || 'intro') === 'intro' && String(c.text || '').trim());
+          const nm = P.cast && P.cast[0] && P.cast[0].name;
+          if (intro && !String(intro.speaker || '').trim() && nm) { intro.speaker = nm; filled.push('cast speaker'); } }
         /* 5. art: skyline + ground textures for the 3D engines (the ASET section), a backdrop for the 2D ones */
         const is3d = (kit.engine === 'arcade' && /world3d|sandbox|war|rpg|store|kart|life/.test(kit.id)) || kit.id === 'ds_skate3d' || kit.id === 'ds_wrestling' || kit.id === 'n64_wrestling64';
         if (is3d && art.sky && !(P.assets && P.assets.sky)) {

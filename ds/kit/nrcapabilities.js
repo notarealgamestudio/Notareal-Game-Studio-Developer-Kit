@@ -31,7 +31,7 @@
         { id: 'world', label: 'Build the world, maps, people and doors', tab: 'world', fn: 'worldTab', ai: ['project_set', 'project_add'] },
         { id: 'level3d', label: '3D level / content builder (buildings, props, parks, stores)', tab: 'level3d', fn: 'level3dTab', ai: ['project_set', 'get_design', 'set_design'] },
         { id: 'timeline', label: 'The timeline: order, branches, dialogue, music', tab: 'timeline', fn: 'timelineTab', ai: ['timeline_show', 'kit_timeline_rebuild', 'project_set'] },
-        { id: 'story', label: 'Cutscenes and the DS banner', tab: 'story', fn: 'storyTab', ai: ['project_set', 'kit_plan_complete'] },
+        { id: 'story', label: 'Cutscenes and the DS banner', tab: 'story', fn: 'storyTab', ai: ['project_set', 'kit_plan_complete', 'game_shell', 'game_shell_set'] },
         { id: 'fight', label: 'Fighters, moves and the ring', tab: 'fight', fn: 'fightTab', ai: ['project_set'] },
         { id: 'puzzle', label: 'Puzzle mode, board and colours', tab: 'puzzle', fn: 'puzzleTab', ai: ['project_set'] },
         { id: 'arcade', label: 'Minigames and their content designers', tab: 'arcade', fn: 'arcadeTab', ai: ['set_arcade', 'get_design', 'set_design', 'add_design_item', 'remove_design_item'] },

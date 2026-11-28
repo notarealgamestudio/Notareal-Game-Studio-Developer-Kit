@@ -18,6 +18,14 @@ desktop program writes the file and starts an emulator installed on your PC (Sne
 Mupen64Plus, DuckStation, RetroArch), telling you exactly what to install when there is none. The 2D platformer and the
 Sigil sequencer also play on the studio canvas. Details and the per-console list: [ds/docs/EMULATORS.md](ds/docs/EMULATORS.md).
 
+## The game shell: title, menu, story, ending
+
+Every game type on every console starts with a shell: a title and tagline, a start menu (Start / Story / How to play /
+Credits), a short story (who you are, what you are doing), an ending and credits. It is written for all 430 pairs and is
+edited in **Story → Game shell**, or by the assistant with `game_shell` / `game_shell_set`. The story's character is the one
+from the Characters tab, so renaming them changes the dialogue. On the DS arcade engine the title, story and credits are
+drawn by the ROM's scene router; on the 2D engines the story plays as cutscenes before the first level and after the last.
+
 ## Where each engine's art is edited
 
 Open the engine starter in the **Engines** tab: its **Kit** panel has the engine's own text, sprites (with a pixel editor),

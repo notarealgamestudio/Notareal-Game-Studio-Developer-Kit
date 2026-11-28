@@ -70,6 +70,9 @@
                 Q.timeline = [TL.step('title', { title: 'Title screen', text: ttl }), ...TL.forProject(Q, r.engine), TL.step('credits', { title: 'Credits' })];
             } catch (e) { /* a game without a timeline is still playable; the matrix reports it */ }
         }
+        if (Q) {
+            try { const Sh = node ? require('./nrshell.js') : root.NRShell; if (Sh && Sh.complete) Sh.complete(Q, r.engine); } catch (e) { /* the shell is data; a failure is reported by tests/test_shell */ }
+        }
         return r;
     };
     if (typeof module !== 'undefined') module.exports = T; else root.NRTemplates = T;

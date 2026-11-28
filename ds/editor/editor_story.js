@@ -6,8 +6,35 @@ async function withBanner(rom) {
     let icon = null; if (P.banner.icon) { const im = await loadImage(P.banner.icon), c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); icon = { w: c.width, h: c.height, data: g.getImageData(0, 0, c.width, c.height).data }; }
     return NRKit.patchBanner(rom, { title: P.banner.title, icon });
 }
+/* the game shell: title, story, menu and credits, for every game type on every console */
+function shellPanel(box) {
+    if (typeof NRShell === 'undefined' || !P) return;
+    const Sh = NRShell, a = Sh.audit(P);
+    const field = (label, path, value, long) => el('div', { class: 'row', style: 'margin:3px 0' }, el('label', { style: 'min-width:120px;font-size:12px' }, label),
+        long ? el('textarea', { style: 'flex:1;min-height:44px', onchange: e => { Sh.set(P, path, e.target.value); dirty = true; } }, value)
+             : el('input', { style: 'flex:1', value: value || '', onchange: e => { Sh.set(P, path, e.target.value); dirty = true; } }));
+    const menu = el('div', {});
+    const drawMenu = () => {
+        menu.innerHTML = '';
+        ((P.menu && P.menu.items) || []).forEach((it, i) => menu.append(el('div', { class: 'row' },
+            el('input', { value: it.label, style: 'width:140px', onchange: e => { it.label = e.target.value; dirty = true; } }),
+            el('select', { onchange: e => { it.action = e.target.value; dirty = true; } }, ...(Sh.MENU_ACTIONS || ['play', 'story', 'help', 'credits']).map(x => { const o = el('option', { value: x }, x); if (it.action === x) o.selected = true; return o; })),
+            el('button', { class: 'alt', onclick: () => { P.menu.items.splice(i, 1); dirty = true; drawMenu(); } }, 'Remove'))));
+        menu.append(el('button', { class: 'alt', onclick: () => { P.menu.items.push({ label: 'New item', action: 'story' }); dirty = true; drawMenu(); } }, '+ Add menu item'));
+    };
+    drawMenu();
+    box.append(el('div', { class: 'pane' }, el('h2', {}, '🎬 Game shell: title, story, menu, credits'),
+        el('p', { class: 'hint' }, 'Every game type on every console gets these, and they are what the player sees first. The DS arcade engine draws the title, story and credits as real screens (the scene router); the 2D engines play the story as cutscenes before the first level and after the last.'),
+        el('p', { class: 'hint' }, a.ok ? '✓ The shell is complete.' : 'Missing: ' + a.missing.join(', ')),
+        field('Title', 'meta.title', P.meta && P.meta.title), field('Tagline', 'meta.tagline', P.meta && P.meta.tagline),
+        field('Story: who you are', 'story.intro', P.story && P.story.intro, true),
+        field('Story: what you do', 'story.goal', P.story && P.story.goal, true),
+        field('Ending', 'story.ending', P.story && P.story.ending, true),
+        field('Credits', 'credits', P.credits, true),
+        el('h3', {}, 'Start menu'), menu));
+}
 function storyTab(main) {
-    const box = el('div', { class: 'pane' }); P.cutscenes = P.cutscenes || []; const CS = P.cutscenes, n = P.levels.length;
+    const box = el('div', { class: 'pane' }); shellPanel(main); P.cutscenes = P.cutscenes || []; const CS = P.cutscenes, n = P.levels.length;
     box.append(el('h2', {}, '🎬 Story & Banner'), el('p', { class: 'hint' }, 'Cutscenes play on the Nintendo DS platformer ROM: an intro after the title screen, a scene before any level, and an ending after the last level. A / START / touch moves on. (SNES and the PC page do not play cutscenes yet.)'));
     const slots = [['all', 'All'], ['intro', 'Intro'], ...P.levels.map((l, i) => ['level' + i, 'Before ' + (i + 1)]), ['ending', 'Ending']];
     const count = k => CS.filter(c => k === 'all' || slotOf(c) === k).length, slotOf = c => c.when === 'ending' ? 'ending' : c.when === 'level' ? 'level' + (c.level | 0) : 'intro';

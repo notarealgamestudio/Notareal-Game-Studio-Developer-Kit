@@ -272,3 +272,19 @@ Still not built: warfare open world + third person + vehicles, DS skating rebuil
   every engine's own art lives in its Kit panel (text, sprites with a pixel editor, textures, backgrounds) and engine-internal
   art such as generated faces is not exposed as pixels. Sigil is a music maker by design, so its "play" is the sequencer.
 - Not verified: launching a real emulator on a machine that has one installed (the test uses a stub binary); no GUI window.
+
+## v1.27 - the game shell: every pair opens with a title, menu, story, ending and credits
+- Done: `kit/nrshell.js` writes a shell into every (game type x console) project - title, tagline, story (intro / goal /
+  ending), credits, a start menu (Start first, then Story / How to play / Credits) and the timeline steps title -> story ->
+  game -> credits. `NRTemplates.apply` applies it, so all 430 pairs have it; `audit()` says what is missing.
+- Done: the shell reaches the ROM. The story becomes CUTS on the DS/SNES/PC/2D engines, and on the DS arcade engine the title,
+  story and credits are SCNS scene cards (buildDSScenes now accepts title/credits as cards). The story speaker is the
+  character from the Characters tab, and editing `story.intro` updates the shell-owned cutscene text.
+- Done: one editor for it - **Story -> Game shell** (title, tagline, story, ending, credits, menu items) - and the assistant
+  gets `game_shell` (read + checklist) and `game_shell_set` (edit by path); both are in the capability index, so the audit
+  reports no orphan tools.
+- Verified: tests/test_shell.js 13 (430/430 pairs shelled, Start is first, audit can fail, dotted-path edits, the intro text in
+  the real DS data block, and a four-scene SCNS block carrying the story and credits card text); test_cover 59; test_plan 294
+  (285 done, 0 partial, 0 missing, 51 not-applicable); test_capabilities 27.
+- Not done: engines other than the DS arcade router draw their own boot screens; the shell menu is data for them, not a
+  rendered menu. Per-engine gameplay rules are still not editable, only their data.

@@ -48,8 +48,12 @@
         music: P => (P.songs || []).length ? 'done' : 'missing',
         sfx: P => Object.keys(P.sfx || {}).length ? 'done' : 'missing',
         banner: (P, kit) => !isDs(kit) ? 'na' : (P.banner && String(P.banner.title || '').trim()) ? 'done' : 'missing',
-        bottomscreen: (P, kit) => !isDs(kit) ? 'na' : ((P.ds && P.ds.bottomScreen && (P.ds.bottomScreen.buttons || []).filter(b => b && b.label)) || []).length >= 2 ? 'done' : 'missing',
-        cast: P => (P.cast || []).length ? 'done' : 'missing',
+        /* docs/SPEC_AUDIT.md: the editor, validation and the PC preview use these buttons; the DS ROM does not read them
+         * yet, so a project that has them is partial, never done. */
+        bottomscreen: (P, kit) => !isDs(kit) ? 'na' : ((P.ds && P.ds.bottomScreen && (P.ds.bottomScreen.buttons || []).filter(b => b && b.label)) || []).length >= 2 ? 'partial' : 'missing',
+        /* docs/ENGINE_AUDIT.md: the wrestling roster, the skater and the 2D fighters read the cast; the 3D world,
+         * basketball and the 2D platformer engines do not read it yet. */
+        cast: P => (P.cast || []).length ? 'partial' : 'missing',
         art: P => (P.background || (P.assets && (P.assets.sky || P.assets.land))) ? 'done' : 'missing',
         editors: P => { try { const K = Kit(); if (!K) return 'na'; const e = K.editable(P); return (e.text && e.sprites && e.textures && e.backgrounds) ? 'done' : 'missing'; } catch (x) { return 'na'; } },
         timeline: (P, kit) => { try { const T = Timeline(); const v = T.validate(P, kit.console); return v.errors.length ? 'missing' : 'done'; } catch (x) { return 'na'; } },
@@ -92,6 +96,8 @@
             if (it.scope === 'ds' && !isDs(kit)) return { id: it.id, label: it.label, status: 'na', note: 'This console has no ' + it.id + '.' };
             let st = 'missing', note = '';
             try { st = CHECKS[it.id](P, kit) || 'missing'; } catch (e) { st = 'missing'; note = e.message; }
+            if (it.id === 'bottomscreen' && st === 'partial') note = 'Editor and PC preview only: the DS ROM does not read the buttons yet.';
+            if (it.id === 'cast' && st === 'partial') note = 'Read by wrestling, skate and the fighters; the 3D world, basketball and 2D engines do not read it yet.';
             if (it.id === 'timeline' && st === 'missing') { try { const v = Timeline().validate(P, kit.console); note = (v.errors || []).slice(0, 2).join(' · '); } catch (e) { note = e.message; } }
             return { id: it.id, label: it.label, status: st, note, why: it.why };
         });

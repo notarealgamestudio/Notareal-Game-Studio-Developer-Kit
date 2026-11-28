@@ -122,9 +122,14 @@ function handler(PORT) {
 }
 function openBrowser(url) { try { if (process.platform === 'win32') cp.spawn('cmd', ['/c', 'start', '""', url], { stdio: 'ignore', detached: true }).unref(); else if (process.platform === 'darwin') cp.spawn('open', [url], { stdio: 'ignore', detached: true }).unref(); else cp.spawn('xdg-open', [url], { stdio: 'ignore', detached: true }).unref(); } catch (e) {} }
 function start(port = +process.env.NR_PORT || 8765, tries = 0) {
-    const srv = http.createServer(); srv.on('request', handler(port));
+    const srv = http.createServer();
+    /* port 0 asks the OS for a free port (main.js does that so two copies never collide), so the real
+     * port only exists after listen(). Logging the requested port wrote ":0" and every health check
+     * that reads launcher.log gave up. */
+    let bound = port;
+    srv.on('request', (req, res) => handler(bound)(req, res));
     srv.on('error', e => { if (e.code === 'EADDRINUSE' && tries < 20) start(port + 1, tries + 1); else { console.error('Could not start: ' + e.message); process.exit(1); } });
-    srv.listen(port, '127.0.0.1', () => { const url = `http://127.0.0.1:${port}/`; fs.mkdirSync(DATA, { recursive: true });
+    srv.listen(port, '127.0.0.1', () => { bound = srv.address().port; const url = `http://127.0.0.1:${bound}/`; fs.mkdirSync(DATA, { recursive: true });
         console.log(`\n  NOTAREAL GAME STUDIO v1.4 is running (no internet needed).\n  Open: ${url}\n  Your data: ${DATA}\n  Keep this window open while you work. Close it to quit.\n`); log('started ' + url);
         if (!process.env.NR_NO_BROWSER) openBrowser(url); });
     return srv;

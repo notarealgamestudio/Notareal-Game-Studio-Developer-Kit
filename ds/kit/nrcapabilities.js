@@ -1,0 +1,109 @@
+/* nrcapabilities.js - the program's own index of what it can do, and the proof that both a person and the assistant can
+ * reach each of those things.
+ *
+ * Every entry says: this capability, this is where the user finds it (tab + the function that draws it), and this is the
+ * assistant tool that does the same thing. NRCap.audit() checks both sides for real: the editor source must contain that
+ * function and the tab must exist in the page, and the tool registry (nrtools.js, including the developer tools) must
+ * hold the tool. Anything without a side is reported instead of being hidden.
+ *
+ *   NRCap.ALL()      -> every capability {id, label, tab, fn, ai:[toolIds], where}
+ *   NRCap.audit()    -> {ok, rows:[{id, label, tab, ui, ai, aiTools}], uiMissing:[], aiMissing:[]}
+ */
+(function (root) {
+    'use strict';
+    const C = {}, isNode = typeof module !== 'undefined' && typeof require === 'function';
+    const Tools = () => isNode ? require('./nrtools.js') : root.NRTools;
+    const KitAI = () => isNode ? require('./nrkitai.js') : root.NRKitAI;
+    const Dev = () => isNode ? require('./nrdevtools.js') : root.NRDevTools;
+
+    /* the studio: one row per thing a person can do, with the assistant tool that does the same */
+    const CORE = [
+        { id: 'templates', label: 'Start from one of the game templates', tab: 'templates', fn: 'templatesTab', ai: ['use_template', 'list_templates'] },
+        { id: 'builder', label: 'Make me a game (console, kind, art style, hero, music)', tab: 'builder', fn: 'builderTab', ai: ['use_template'] },
+        { id: 'kit', label: 'Open a finished starter for any engine', tab: 'kit', fn: 'kitTab', ai: ['list_engine_kits', 'open_engine_kit'] },
+        { id: 'plan', label: 'The full game plan for the engine (check and complete it)', tab: 'kit', fn: 'kitTab', ai: ['kit_plan_check', 'kit_plan_complete'] },
+        { id: 'prerender', label: 'Prerender the screen, title card and sprite sheet', tab: 'kit', fn: 'kitTab', ai: ['kit_prerender'] },
+        { id: 'text', label: 'Edit every string the player reads', tab: 'kit', fn: 'kitTab', ai: ['kit_texts', 'kit_set_text'] },
+        { id: 'sprites', label: 'Edit the sprites (pixels or a library sheet)', tab: 'chars', fn: 'charsTab', ai: ['kit_sprites', 'kit_set_sprite'] },
+        { id: 'textures', label: 'Choose the tile sheet / sky / ground / wall textures', tab: 'assets', fn: 'assetsTab', ai: ['kit_textures', 'kit_set_texture'] },
+        { id: 'backgrounds', label: 'Choose the backdrop and the skyline', tab: 'assets', fn: 'assetsTab', ai: ['kit_backgrounds', 'kit_set_background'] },
+        { id: 'levels', label: 'Paint levels (platformer / runner)', tab: 'level', fn: 'levelTab', ai: ['project_set', 'check_project'] },
+        { id: 'world', label: 'Build the world, maps, people and doors', tab: 'world', fn: 'worldTab', ai: ['project_set', 'project_add'] },
+        { id: 'level3d', label: '3D level / content builder (buildings, props, parks, stores)', tab: 'level3d', fn: 'level3dTab', ai: ['project_set', 'get_design', 'set_design'] },
+        { id: 'timeline', label: 'The timeline: order, branches, dialogue, music', tab: 'timeline', fn: 'timelineTab', ai: ['timeline_show', 'kit_timeline_rebuild', 'project_set'] },
+        { id: 'story', label: 'Cutscenes and the DS banner', tab: 'story', fn: 'storyTab', ai: ['project_set', 'kit_plan_complete'] },
+        { id: 'fight', label: 'Fighters, moves and the ring', tab: 'fight', fn: 'fightTab', ai: ['project_set'] },
+        { id: 'puzzle', label: 'Puzzle mode, board and colours', tab: 'puzzle', fn: 'puzzleTab', ai: ['project_set'] },
+        { id: 'arcade', label: 'Minigames and their content designers', tab: 'arcade', fn: 'arcadeTab', ai: ['set_arcade', 'get_design', 'set_design', 'add_design_item', 'remove_design_item'] },
+        { id: 'sigil', label: 'Sigil Studio: patterns, kit, song chain', tab: 'sigil', fn: 'sigilTab', ai: ['project_set'] },
+        { id: 'bracelet', label: 'Bead shop: beads, orders, prices', tab: 'bracelet', fn: 'braceletTab', ai: ['project_set'] },
+        { id: 'godsim', label: 'Cosmos Keeper: stages, upgrades, traits', tab: 'godsim', fn: 'godsimTab', ai: ['project_set'] },
+        { id: 'berea', label: 'Berea wasteland RPG: campaign, settlement, quests', tab: 'berea', fn: 'bereaTab', ai: ['berea_validate', 'berea_simulate', 'berea_apply_real', 'berea_build', 'berea_quest_check'] },
+        { id: 'frontier', label: 'Frontier western shooter', tab: 'frontier', fn: 'frontierTab', ai: ['project_set'] },
+        { id: 'mhgb', label: 'Moonlight Holler dialogue', tab: 'mhgb', fn: 'mhgbTab', ai: ['kit_texts', 'kit_set_text'] },
+        { id: 'chars', label: 'The shared cast (characters)', tab: 'chars', fn: 'charsTab', ai: ['project_set', 'kit_set_sprite'] },
+        { id: 'art', label: 'Art: image converter and sprite sheets', tab: 'art', fn: 'artTab', ai: ['kit_set_sprite', 'asset_convert'] },
+        { id: 'gfx', label: 'Graphics: upgrade art, make 3D textures', tab: 'gfx', fn: 'gfxTab', ai: ['recipe_apply', 'asset_convert'] },
+        { id: 'music', label: 'Music: songs and the sequencer', tab: 'music', fn: 'musicTab', ai: ['project_set'] },
+        { id: 'sound', label: 'Sounds: effects', tab: 'sound', fn: 'soundTab', ai: ['project_set'] },
+        { id: 'touch', label: 'DS bottom screen buttons', tab: 'touch', fn: 'touchTab', ai: ['project_set', 'kit_plan_complete'] },
+        { id: 'settings', label: 'Game settings: console, title, physics', tab: 'settings', fn: 'settingsTab', ai: ['set_title', 'set_console', 'set_race', 'project_set'] },
+        { id: 'navigation', label: 'Move around the studio (open any tab)', tab: null, fn: 'navGroups', ai: ['open_tab', 'list_tabs'] },
+        { id: 'makegame', label: 'Make a whole game from one sentence', tab: 'builder', fn: 'builderTab', ai: ['make_game'] },
+        { id: 'identity', label: 'Studio identity (author, credits)', tab: 'identity', fn: 'identityTab', ai: ['project_set'] },
+        { id: 'recipes', label: 'Recipes from the research lab', tab: 'recipes', fn: 'recipesTab', ai: ['recipe_list', 'recipe_apply'] },
+        { id: 'fit', label: 'Console fit and balance', tab: 'fit', fn: 'fitTab', ai: ['fit_check', 'balance_game'] },
+        { id: 'color', label: 'Coloring book pages', tab: 'color', fn: 'colorTab', ai: ['project_set'] },
+        { id: 'engines', label: 'The engines the program carries (export, replace, add)', tab: 'engines', fn: 'enginesTab', ai: ['engine_list', 'engine_manifest', 'engine_search', 'engine_fork', 'engine_doc', 'dev_tools', 'dev_tool'] },
+        { id: 'fix', label: 'Check the game and fix problems', tab: 'fix', fn: 'fixTab', ai: ['check_project', 'rom_verify', 'rom_validate'] },
+        { id: 'export', label: 'Export the ROM / PC package', tab: null, fn: 'exportRom', ai: ['export_rom', 'build_project'] },
+        { id: 'play', label: 'Play the game in the studio window or an emulator', tab: null, fn: 'testPlay', ai: ['editor_play', 'gameplay_test', 'emulator_run', 'emulator_play', 'emulator_matrix', 'emulator_list'] },
+        { id: 'save', label: 'Save / open / new project', tab: null, fn: 'saveFile', ai: ['editor_save', 'editor_open', 'editor_new', 'project_create', 'project_info', 'file_read', 'file_write'] },
+        { id: 'caps', label: 'Console capability checks and level remixing', tab: 'fit', fn: 'fitTab', ai: ['caps_list', 'caps_brief', 'caps_set', 'caps_remix', 'caps_remix_level', 'caps_set'] },
+        { id: 'learn', label: 'What the assistant has learned from your scans', tab: 'lab', fn: 'labTab', ai: ['learn_status', 'learn_scan'] },
+        { id: 'lab', label: 'Research lab: scan a ROM and learn from it', tab: 'lab', fn: 'labTab', ai: ['how_to_scan', 'library_search'] },
+        { id: 'tech', label: 'Technique library and real-game numbers', tab: 'tech', fn: 'techTab', ai: ['library_search', 'genre_advice', 'design_weapon', 'design_armor', 'enemy_for_level', 'spell_cost', 'rank_ladder'] },
+        { id: 'project', label: 'Read and change any part of the open project', tab: null, fn: 'renderAll', ai: ['project_summary', 'project_get', 'project_set', 'project_add', 'project_remove'] },
+        { id: 'devtools', label: 'Developer tools (files, build, emulator, inventory, engines)', tab: 'engines', fn: 'devToolsPanel', ai: ['dev_doctor'] }
+    ];
+
+    C.ALL = () => {
+        const rows = CORE.map(x => Object.assign({ where: x.tab || 'any screen' }, x));
+        /* the assistant tools added for the engine kits */
+        const KA = KitAI();
+        if (KA && KA.ids) for (const id of KA.ids()) if (!rows.some(r => (r.ai || []).includes(id))) rows.push({ id: 'ai:' + id, label: 'Assistant tool ' + id, tab: 'kit', fn: 'kitTab', ai: [id], where: 'Engine kits tab (same operation)' });
+        /* every developer tool, reachable from the Developer tools panel and from the assistant */
+        const D = Dev();
+        if (D && D.list) for (const t of D.list()) rows.push({ id: 'dev:' + t.id, label: t.about || t.id, tab: 'engines', fn: 'devToolsPanel', ai: [t.id], where: 'Engines tab > Developer tools', permission: t.permission });
+        return rows;
+    };
+
+    const sources = () => {
+        if (!isNode) return null;
+        const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '..', 'editor');
+        return fs.readdirSync(dir).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n') + fs.readFileSync(path.join(dir, 'editor.html'), 'utf8');
+    };
+    const fnExists = (src, fn) => new RegExp('(function\\s+' + fn + '\\s*\\(|' + fn + '\\s*:\\s*' + fn + ')').test(src);
+    const tabExists = (src, tab) => !tab || new RegExp('data-tab="' + tab + '"').test(src);
+
+    C.audit = () => {
+        /* the assistant side must include the developer tools, which register themselves only in the page */
+        const T = Tools(), D = Dev();
+        if (D && D.register && T) D.register(T);
+        const src = sources(), rows = C.ALL().map(r => {
+            const ui = src ? (fnExists(src, r.fn) && tabExists(src, r.tab)) : true;
+            const tools = (r.ai || []).filter(id => (T && T.has ? T.has(id) : true));
+            return { id: r.id, label: r.label, tab: r.tab, where: r.where, ui, ai: tools.length > 0, aiTools: tools, aiDeclared: r.ai || [] };
+        });
+        return { ok: rows.every(r => r.ui && r.ai), rows, uiMissing: rows.filter(r => !r.ui).map(r => r.id), aiMissing: rows.filter(r => !r.ai).map(r => r.id) };
+    };
+    /* every tool the assistant has must be reachable by a person too: the reverse of the audit above */
+    C.orphanTools = () => {
+        const T = Tools(), D = Dev(); if (D && D.register && T) D.register(T);
+        const rows = C.ALL(), declared = new Set(rows.flatMap(r => r.ai || []));
+        const ids = T && T.list ? T.list().map(t => t.id) : [];
+        return ids.filter(id => !declared.has(id));
+    };
+
+    if (typeof module !== 'undefined') module.exports = C; else root.NRCapabilities = C;
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -195,3 +195,21 @@ Still not built: warfare open world + third person + vehicles, DS skating rebuil
   the data shapes come from their own docs); the installed Windows app; the browser checklist is not click-tested.
 - Still partial by design (and reported as partial, never as done): Moonlight Holler's maps/items/art, SNES basketball's teams and court,
   and the built-in content of engines whose designer you have not used yet.
+
+## v1.23 - every function reachable by the person and by the assistant
+- Done: kit/nrcapabilities.js indexes the program: 83 capabilities, each with the tab/function the user reaches it through and
+  the assistant tool that does the same thing. tests/test_capabilities.js audits both sides for real (the editor source must
+  contain that function, the page must contain that tab, nrtools must hold that tool), and reports 0 with no surface, 0 with no
+  tool and 0 assistant tools missing from the index.
+- Done: kit/nrkitai.js adds the 11 assistant tools the engine kits were missing - list_engine_kits, open_engine_kit, kit_texts,
+  kit_set_text, kit_sprites, kit_set_sprite, kit_textures, kit_set_texture, kit_backgrounds, kit_set_background, kit_plan_check,
+  kit_plan_complete, kit_timeline_rebuild, kit_prerender - all writing the open project, never a copy.
+- Done: Engines tab > Developer tools lists all 36 developer tools with their permission level and a Run button that goes through
+  the launcher's existing /api/dev bridge (same tools the assistant calls, same arguments); Engines tab > "Every function, and where
+  to find it" shows the whole index with its assistant tool names.
+- Fixed (found by the audit): the Asset library, 3D level / content builder, Berea and Moonlight Holler tabs had no nav button, so
+  they were unreachable from the interface even though the code was there. All four now have one.
+- Verified: the packaged desktop program serves /api/dev/tools (36), the page carries all five tabs, and dev_doctor runs through the
+  UI endpoint; test_capabilities 27, test_enginekit 282, test_plan 284, test_tools 38, test_devtools 46, test_kit 41, test_aiagent 14.
+- Not verified: clicking the new Developer tools Run buttons in a real desktop window (the endpoint behind them was exercised);
+  a real AI model choosing these tools (no model here).

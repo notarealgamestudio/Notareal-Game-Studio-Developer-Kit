@@ -1,3 +1,40 @@
+/* ------------------------------------------------------------------ Developer tools
+   Every developer tool the assistant can call, with the same permission labels, and a Run button for each: the studio
+   asks the desktop program to run it (launcher /api/dev) and shows the reply. In a browser copy the panel explains
+   that these tools work on files, so they need the desktop program. */
+function devToolsPanel() {
+    const box = el('div', {}), list = el('div', {});
+    const badge = p => p === 'read' ? '👁 read' : p === 'workspace' ? '📁 project files' : p === 'command' ? '⚙ runs a program' : p === 'destructive' ? '⚠ deletes' : p === 'release' ? '📤 export' : p;
+    const load = async () => {
+        list.innerHTML = '';
+        if (!window.NR_DESKTOP) { list.append(el('p', { class: 'hint' }, 'These tools work on files, a build or an emulator, so they run in the desktop program (NotarealStudio.exe). In the desktop app every one of them has a Run button here and is also available to the assistant.')); return; }
+        let r; try { r = await deskCall('/api/dev/tools'); } catch (e) { list.append(el('p', { class: 'hint' }, 'The desktop program did not answer: ' + e.message)); return; }
+        for (const t of (r.tools || [])) {
+            const args = el('input', { placeholder: '{"dir":"…"}', style: 'flex:1;min-width:160px;font-family:monospace;font-size:11px' }), out = el('small', { style: 'display:block;white-space:pre-wrap;color:#9cf' });
+            const defaults = Object.keys(t.args || {}).length ? JSON.stringify(Object.fromEntries(Object.keys(t.args).map(k => [k, ''])), null, 0) : '{}';
+            args.value = defaults;
+            list.append(el('div', { class: 'tech small', style: 'margin:3px 0' },
+                el('b', {}, t.id), el('small', {}, ' · ' + badge(t.permission)), el('div', { class: 'hint' }, t.about),
+                el('div', { class: 'row' }, args, el('button', { onclick: async () => { out.textContent = 'working…'; try { let a = {}; try { a = JSON.parse(args.value || '{}'); } catch (e) { out.textContent = 'The arguments must be JSON.'; return; } const res = await deskCall('/api/dev', { tool: t.id, args: a }); out.textContent = (res.ok ? '✓ ' : '✗ ') + (res.msg || '') + (res.data ? '\n' + JSON.stringify(res.data).slice(0, 1200) : ''); } catch (e) { out.textContent = '✗ ' + e.message; } } }, 'Run')), out));
+        }
+    };
+    box.append(el('h3', {}, '🛠 Developer tools'), el('p', { class: 'hint' }, 'Everything the assistant can do to a project on disk: create and read projects, edit files, make source files, inspect and validate ROMs, convert art, build, run an emulator, check an inventory, browse and fork engines, back up and restore, and the journal and doctor. Same tools, same permission levels - now with a button.'), list);
+    load();
+    return box;
+}
+
+
+/* the program's own index: every capability, where a person finds it, and the assistant tool that does the same */
+function capabilitiesPanel() {
+    if (typeof NRCapabilities === 'undefined') return el('div');
+    const a = NRCapabilities.audit(), box = el('div', {}), tbl = el('div', { class: 'row wrap', style: 'max-height:340px;overflow:auto' });
+    for (const r of a.rows) tbl.append(el('div', { class: 'tech small', style: 'min-width:250px' },
+        el('b', {}, (r.ui && r.ai ? '✓ ' : '✗ ') + r.label), el('small', {}, ' · ' + (r.where || 'any screen')), el('small', { style: 'color:#8cf;display:block;font-size:10px' }, 'AI: ' + (r.aiTools.join(', ') || 'none'))));
+    box.append(el('h3', {}, '🔎 Every function, and where to find it'),
+        el('p', { class: 'hint' }, `${a.rows.length} capabilities. Each one has a place in the studio and an assistant tool: ${a.rows.filter(r => r.ui && r.ai).length} have both, ${a.uiMissing.length} have no screen, ${a.aiMissing.length} have no tool. Click a tab above to use it; the assistant dock at the bottom can do the same things.`), tbl);
+    return box;
+}
+
 /* ------------------------------------------------------------------ Engine kits
    Every engine the studio carries, as a complete little game you can open and then make your own: the text the player
    reads, the sprites, the textures, the backgrounds, the timeline for that engine, and prerendered screens (PNG).

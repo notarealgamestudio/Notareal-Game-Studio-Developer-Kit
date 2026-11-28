@@ -1,0 +1,70 @@
+require('../kit/nrcolor.js'); require('../kit/nr3d_sandbox.js'); require('../kit/nr3d_war.js'); require('../kit/nr3d_store.js'); require('../kit/nr3d_rpg.js');
+const K = require('../kit/nrenginekit.js');
+let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log('FAIL', m)); };
+
+/* 1. every engine the studio ships has a starter, and the starter is a playable project */
+ok(K.KITS.length >= 23, 'a kit for every engine (' + K.KITS.length + ')');
+const cov = K.coverage();
+ok(cov.ok, 'the shipped engine ROMs all have a starter: missing ' + cov.missing.join(', '));
+
+for (const kit of K.KITS) {
+    let P;
+    try { P = K.start(kit.id, { seed: 4, title: 'Test ' + kit.id }); } catch (e) { ok(false, kit.id + ' starts: ' + e.message); continue; }
+    ok(!!P && P.kit && P.kit.engine === kit.id, kit.id + ' remembers which engine it is');
+    ok(P.meta.title.length > 0 && P.meta.title.length <= 30, kit.id + ' has a title');
+    ok(P.console === kit.console, kit.id + ' keeps its console (' + P.console + ')');
+    /* something to play: levels, a world, a mode, or engine data */
+    const playable = (P.levels || []).length > 0 || (P.world && (P.world.maps || []).length) || (P.arcade && P.arcade.cfg) || P.sigil || P.bracelet || P.godsim || (P.puzzle) || (P.fight && P.wrestle);
+    ok(!!playable, kit.id + ' has a game in it');
+    /* the four things the request names */
+    ok(K.texts(P).length > 0, kit.id + ' has editable text');
+    ok(K.sprites(P).length > 0, kit.id + ' has editable sprites');
+    ok(K.textures(P).length > 0, kit.id + ' lists its textures');
+    ok(K.backgrounds(P).length > 0, kit.id + ' lists its backgrounds');
+    ok(K.timeline(P, kit.id).length > 0, kit.id + ' gets a timeline');
+    /* text round-trip */
+    const t0 = K.texts(P)[0]; K.setText(P, t0.path, 'Renamed'); ok(K.texts(P)[0].value === 'Renamed', kit.id + ' text can be edited');
+}
+
+/* 2. engine-specific data really is there (this is what makes the starter that engine's game) */
+const byId = id => K.start(id, { seed: 2 });
+ok(byId('ds_puzzle').puzzle.mode.length > 0, 'puzzle starter carries its mode');
+ok(byId('ds_sigil').sigil.npat > 0, 'sigil starter carries its pattern count');
+ok(byId('ds_bracelet').bracelet.cfg.days === 28, 'bracelet starter carries 28 days');
+ok(byId('ds_godsim').godsim.cfg.pace > 0, 'godsim starter carries its pace');
+ok(byId('n64_wrestling64').wrestle.n64.rules !== undefined || byId('n64_wrestling64').wrestle.n64.arena !== undefined, 'wrestling 64 starter carries its match rules');
+ok(byId('ds_wrestling').fight.moveset === true, 'DS wrestling starter carries the moveset');
+ok(byId('ds_world3d').arcade.mode === 'sandbox3d', '3D world starter is the sandbox mode');
+ok(byId('n64_world3d').console === 'n64' && byId('psx_world3d').console === 'psx', 'the software-rendered 3D starters keep their console');
+ok(byId('snes_kart').miniMode === 'race', 'SNES kart starter is a race');
+ok((byId('ds_side2d').levels || []).length === 3, 'side-scroller starter has 3 levels');
+
+/* 3. prerendering: a real PNG, decodable, not a flat colour */
+for (const id of ['ds_side2d', 'snes_side2d', 'mini_gb', 'ds_world3d', 'n64_wrestling64', 'pc']) {
+    const P = K.start(id, { seed: 9 }), r = K.prerender(P);
+    ok(r.png[0] === 137 && r.png[1] === 80 && r.png[2] === 78 && r.png[3] === 71, id + ' prerender is a PNG');
+    const back = K.readPng(r.png);
+    ok(back.w === r.w && back.h === r.h, id + ' prerender keeps the engine resolution ' + r.w + 'x' + r.h);
+    const colours = new Set(); for (let i = 0; i < back.data.length; i += 4) colours.add(back.data[i] << 16 | back.data[i + 1] << 8 | back.data[i + 2]);
+    ok(colours.size > 3, id + ' prerender draws the game, not one colour (' + colours.size + ')');
+    const card = K.card(P); ok(card.title.length > 0 && card.png.length > 100, id + ' title card renders');
+}
+const sheet = K.sheet(K.start('ds_side2d'));
+ok(sheet.sprites > 0 && K.readPng(sheet.png).w === 384, 'sprite sheet prerenders every sprite');
+
+/* 5. the GBC game whose engine is a finished ROM: its dialogue is the editable text */
+const mh = K.start('gb_moonlight');
+const ml = K.texts(mh).filter(t => t.moonlight);
+ok(ml.length > 20, 'Moonlight Holler exposes its dialogue (' + ml.length + ' lines)');
+K.setText(mh, ml[0].path, 'TESTING ONE TWO');
+ok(K.texts(mh).find(t => t.path.join('.') === ml[0].path.join('.')).value === 'TESTING ONE TWO', 'a Moonlight Holler line can be rewritten');
+ok(K.texts(mh).filter(t => t.moonlight && t.value === 'TESTING ONE TWO').length === 1, 'only the edited line changes');
+
+/* 4. the library art the prerender reads is real */
+const img = K.image('lib:tiles/grass.png');
+ok(img && img.w % 16 === 0 && img.h === 16, 'library tile sheet decodes (' + (img && img.w) + 'x' + (img && img.h) + ')');
+const bg = K.image('lib:backgrounds/hills.png');
+ok(bg && bg.w >= 128, 'library backdrop decodes (' + (bg && bg.w) + 'x' + (bg && bg.h) + ')');
+
+console.log(pass + ' passed, ' + fail + ' failed');
+process.exit(fail ? 1 : 0);

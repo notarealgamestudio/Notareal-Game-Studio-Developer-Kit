@@ -156,3 +156,22 @@ Still not built: warfare open world + third person + vehicles, DS skating rebuil
 ## v1.20 - jewelry 3D graphics, coloring book engine, over-the-shoulder camera
 - Done: nrgems.js (3D gems / beads / charms), nrcolor.js (coloring book), third-person camera for shooter_tps on PC / Xbox.
 - Not verified: no hands-on feel; gem sparkle and charm looks were judged from rendered contact sheets only; the DS Bracelets ROM does not use the 3D graphics; coloring pages cannot be added from the Studio UI yet (they are plain data in nrcolor.js).
+
+## v1.21 - engine kits: every engine as a finished game, with its own art editors
+- Done: kit/nrenginekit.js - one playable starter for every engine ROM the studio ships (24 kits: DS side-scroller, SNES side-scroller,
+  SNES kart, SNES basketball, DS puzzle, DS fighter, DS wrestling, Wrestling 64, DS arcade, DS skate, DS Sigil, DS god sim, DS bead shop,
+  DS 3D world, N64 3D world, PSX 3D world, Moonlight Holler GBC, mini engine on GB/GBC/NES/GBA/N64/PSX, PC package). Each starter comes
+  from the same builders the exporters patch into the ROMs, so opening a kit gives a game that plays, not a mock-up.
+- Each kit lists what you can change: every string the player reads (title, levels, cutscenes, dialogue, Moonlight Holler's sign and
+  neighbour lines), its sprites (with a per-sprite pixel editor and a library swap), its textures (tile sheet, sky/land/wall), its
+  backgrounds (backdrop and skyline), its timeline (NRTimeline.forProject for that engine) and prerendered screens.
+- Prerendering: NREngineKit.prerender drives the opening screen at the engine's own resolution and writes a real PNG with no browser
+  (its own PNG reader with zlib inflate and a stored-deflate writer); sheet() lays every sprite on one sheet, card() makes a title card.
+- New Studio tab 🧰 Engine kits, tests/test_enginekit.js (282 checks: every kit starts, has text/sprites/textures/backgrounds/timeline,
+  text round-trips, engine-specific data is present, PNGs decode at the engine resolution with real colour, Moonlight Holler dialogue edits).
+- Fixed: a DS skate project exported through the platformer exporter instead of the skate engine (exportRom routed only the NRWorld3D
+  modes); the 3D world / warfare / sandbox modes and skate now all go to the DS arcade exporter that carries them.
+- Not verified: no hands-on play of the starters here and no emulator run of the rebuilt DS skate ROM; the browser prerender preview uses
+  canvas, so it is not the same code path as the tested node renderer (same layout, different implementation).
+- Honest gaps: engine source folders with no engine ROM in the program (ds/basketball on PC, ds/w3soft) have no kit, because a kit is a
+  starter written into a ROM and there is no ROM to write into; Moonlight Holler's maps, items and art are still not editable (dialogue is).

@@ -9,6 +9,9 @@ require('../kit/nr3d_rpg.js');
 let ok = 0, bad = 0; const t = (n, c) => { if (c) ok++; else { bad++; console.log('FAIL', n); } };
 
 const rom = new Uint8Array(fs.readFileSync(__dirname + '/../engine/world3d/nr_world3d.nds'));
+/* The engine stores the name in `char name[10]` and the packer writes 10 bytes, so a longer name is silently
+ * cut (and a compiler that checks initialisers refuses it outright). Guard the shipped table, not just the test. */
+t('every shipped item name fits the 10-byte engine field', W.DS_ITEMS.every(it => typeof it.name === 'string' && it.name.length > 0 && it.name.length < 10));
 const sections = blk => { const dv = new DataView(blk.buffer, blk.byteOffset), out = {}; for (let i = 0; i < dv.getUint32(16, true); i++) out[Buffer.from(blk.slice(20 + i * 12, 24 + i * 12)).toString()] = { off: dv.getUint32(24 + i * 12, true), size: dv.getUint32(28 + i * 12, true) }; return out; };
 const rpg = cfg => W.build({ arcade: { mode: 'rpg3d', cfg: cfg || {} } });
 

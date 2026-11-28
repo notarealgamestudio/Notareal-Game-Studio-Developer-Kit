@@ -14,7 +14,7 @@ static const InvItem ITEMS[] = {
     { "STIMPAK",    INV_USE_HEAL,  45 },
     { "RADAWAY",    INV_USE_RAD,  120 },
     { "RAD-X",      INV_USE_RAD,   90 },
-    { "FIZZY COLA", INV_USE_HEAL,  10 },
+    { "COLA",       INV_USE_HEAL,  10 },   /* the shipped name; INV_NAME is 10 bytes incl. the NUL */
     { "ROUNDS",     INV_USE_AMMO,  20 },
     { "SHELLS",     INV_USE_AMMO,  10 },
     { "SCRAP",      INV_USE_NONE,   0 },
@@ -137,7 +137,7 @@ int main(void)
     {
         /* a save written for a different item table must not load: same shape, different amounts */
         static const InvItem OTHER[] = { { "STIMPAK", INV_USE_HEAL, 45 }, { "RADAWAY", INV_USE_RAD, 121 }, { "RAD-X", INV_USE_RAD, 90 },
-                                         { "FIZZY COLA", INV_USE_HEAL, 10 }, { "ROUNDS", INV_USE_AMMO, 20 }, { "SHELLS", INV_USE_AMMO, 10 },
+                                         { "COLA", INV_USE_HEAL, 10 }, { "ROUNDS", INV_USE_AMMO, 20 }, { "SHELLS", INV_USE_AMMO, 10 },
                                          { "SCRAP", INV_USE_NONE, 0 }, { "CHIP", INV_USE_NONE, 0 }, { "KEYCARD", INV_USE_NONE, 0 } };
         Inv o; inv_init(&o, OTHER, NITEMS);
         uint8_t b2[INV_PACK_SIZE], b3[INV_PACK_SIZE]; int got = inv_pack(&v, b2, (int)sizeof b2);

@@ -6,7 +6,4 @@ const bad = PZ.match3({}, { seed: 3 }); let rej = 0; for (let y = 0; y < 8 && !r
 T('non-adjacent swap refused', PZ.match3({}, { seed: 1 }).swap(0, 0, 3, 3) === 0);
 const g = PZ.match3({ moves: 3, goal: 99999 }, { seed: 5 }); for (let k = 0; k < 200 && !g.state.over; k++) for (let y = 0; y < 8 && !g.state.over; y++) for (let x = 0; x < 7; x++) if (g.swap(x, y, x + 1, y)) break; T('running out of moves ends the game', g.state.over && !g.state.over.win && g.state.moves === 0);
 const w = PZ.match3({ goal: 30 }, { seed: 9 }); for (let y = 0; y < 8 && !w.state.over; y++) for (let x = 0; x < 7; x++) if (w.swap(x, y, x + 1, y)) break; T('reaching the goal wins', w.state.over && w.state.over.win);
-const b = PZ.bracelet({ rows: 3, threads: 4, pattern: 'diagonal' }); for (let r = 0; r < 3; r++) { b.hint().forEach((c, i) => b.paint(i, c)); b.check(); } T('bracelet copied correctly finishes and scores', b.state.over && b.state.over.win && b.state.score >= 300);
-const b2 = PZ.bracelet({ rows: 2, threads: 4, tries: 2 }); b2.check(); T('checking an empty row asks to fill threads', b2.state.row === 0 && b2.state.tries === 2); for (let k = 0; k < 2; k++) { const h = b2.hint(); h.forEach((c, i) => b2.paint(i, (c + 1) % 3)); b2.check(); } T('too many wrong rows tangles the bracelet', b2.state.over && !b2.state.over.win);
-for (const k of Object.keys(PZ.PATTERNS)) T('pattern ' + k + ' uses only palette colours 0-2', PZ.PATTERNS[k](6, 12).every(r => r.length === 6 && r.every(v => v >= 0 && v <= 2)));
 console.log(`\n${p} passed, ${f} failed`); process.exit(f ? 1 : 0);

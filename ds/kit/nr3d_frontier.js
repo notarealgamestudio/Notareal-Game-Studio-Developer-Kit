@@ -1,6 +1,6 @@
 /* nr3d_frontier.js - the FRONTIER third-person shooter: a dusty western town, a homestead, an outlaw camp and a mine, with factions you build a reputation with,
-   people to talk to (choices change standing and start quests), a horse, duels at high noon, a bounty the law collects on and a Dead Eye slow-motion aim.
-   Feel: Red Dead Redemption (horse, duels, bounty, Dead Eye) x Fallout: New Vegas (factions, reputation titles, dialogue choices, quests) x Gun (2005-08: a hard, dirty, dusty frontier).
+   people to talk to (choices change standing and start quests), a horse, duels at high noon, a bounty the law collects on and a focus-aim slow-motion mode.
+   Feel: open-frontier western (horse, duels, bounty, focus aim) with a wasteland layer (factions, reputation titles, dialogue choices, quests) and a hard, dusty frontier tone.
    world(seed) -> boxes + entities + the FRNT tables (factions, people, dialogues, quests) that engine/w3soft/source/w3front.h plays. All text is upper-case, short (the font is 8x8). */
 (function (root) {
     'use strict'; const F = {};

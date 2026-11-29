@@ -6,6 +6,8 @@
 (function (root) {
 'use strict';
 const W = {};
+/* the 2D power-ups are shared with the editor and console bench; the PC package bundles this module too */
+const PW = (() => { try { return (typeof module !== 'undefined' && typeof require === 'function') ? require('./nr2dpowers.js') : root.NR2DPowers; } catch (e) { return null; } })();
 
 /* ------------------------------------------------------------------ templates and actions (the editor builds its UI from these) */
 W.TEMPLATES = {
@@ -18,6 +20,7 @@ W.TEMPLATES = {
     chest:   { label: 'Chest', icon: 'spring', props: { item: 'coin', count: 10 }, triggers: ['talk'], kid: true, about: 'Opens once and gives what is inside.' },
     shop:    { label: 'Shop keeper', icon: 'hero', props: { name: 'Shop', sprite: 'hero', stock: 'potion:10, key:50' }, triggers: ['talk'], kid: true, about: 'Sells items for money (item:price, comma separated).' },
     save:    { label: 'Save point', icon: 'heart', props: {}, triggers: ['talk'], kid: false, about: 'Saves the game (and heals) when used.' },
+    power:   { label: 'Power-up', icon: 'heart', props: { power: 'speed' }, triggers: ['touch'], kid: true, about: 'A 2D power-up: speed, high jump, shield, coin magnet, double jump, double coins, freeze or an extra life.' },
     trigger: { label: 'Trigger area', icon: 'none', props: { w: 2, h: 2, once: true }, triggers: ['enter'], kid: false, about: 'Invisible area: runs its rules when the player walks in. Cut-scenes, traps, story beats.' },
     spawner: { label: 'Enemy spawner', icon: 'flyer', props: { sprite: 'flyer', ai: 'chase', hp: 1, damage: 1, speed: 0.7, every: 4, max: 4 }, triggers: [], kid: false, about: 'Makes enemies every few seconds (waves, zombie mode).' },
     prop:    { label: 'Prop (decoration)', icon: 'spring', props: { sprite: 'spring', solid: true }, triggers: ['talk', 'touch'], kid: false, about: 'Any picture placed on the map, solid or not. Give it rules to make it interactive.' },
@@ -79,6 +82,7 @@ W.fromPlatformer = (P, keep) => {
             if (o.type === 'start') continue;
             if (o.type === 'coin') E('item', o.x, o.y, { item: 'coin', count: 1, sprite: 'coin' });
             else if (o.type === 'heart') E('item', o.x, o.y, { item: 'heart', count: 1, sprite: 'heart' });
+            else if (o.type === 'power') E('power', o.x, o.y, { power: o.power || 'speed' });
             else if (o.type === 'walker') E('enemy', o.x, o.y, { sprite: 'walker', ai: 'patrol', hp: 1, damage: 1, speed: 0.5, drop: '' });
             else if (o.type === 'hopper') E('enemy', o.x, o.y, { sprite: 'hopper', ai: 'wander', hp: 1, damage: 1, speed: 0.7, drop: '' });
             else if (o.type === 'flyer') E('enemy', o.x, o.y, { sprite: 'flyer', ai: 'chase', hp: 1, damage: 1, speed: 0.5, drop: '' });
@@ -129,7 +133,7 @@ W.play = (cv, P, opts = {}) => {
     const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
     const world = JSON.parse(JSON.stringify(P.world)), ims = opts.images || {}, keys = opts.keys || {};
     const SW = cv.width, SH = cv.height, TS = 16;
-    const st = { hp: world.player.hp, maxhp: world.player.hp, money: 0, inv: {}, flags: {}, taken: {}, msg: null, over: null, log: [], frame: 0 };
+    const st = { hp: world.player.hp, maxhp: world.player.hp, money: 0, inv: {}, flags: {}, taken: {}, msg: null, over: null, log: [], frame: 0, power: null, lives: Math.max(1, +((P.meta && P.meta.lives) || 3)) };
     let map, M, cols, ents = [], px = 0, py = 0, vx = 0, vy = 0, face = 2, ground = false, inv = 0, camx = 0, camy = 0, atk = 0, busy = null, stopped = false;
     const items = Object.fromEntries(world.items.map(i => [i.id, i]));
     const log = s => { st.log.push(s); if (opts.onEvent) opts.onEvent(s); };
@@ -150,8 +154,10 @@ W.play = (cv, P, opts = {}) => {
     /* ---------------------------------------------------------- rules */
     const condOk = c => { if (!c || !c.kind) return true; if (c.kind === 'has') return (st.inv[c.item] || 0) >= (c.n || 1); if (c.kind === 'flag') return (st.flags[c.flag] || 0) >= (c.value == null ? 1 : c.value); if (c.kind === 'notflag') return !st.flags[c.flag]; if (c.kind === 'money') return st.money >= (c.n || 0); return true; };
     const queue = [];
+    const pwOn = id => !!(PW && PW.on(st.power, id));
+    const pwInfo = () => PW && st.power ? PW.info(st.power.id) : null;
     function run(rule, e) { if (!condOk(rule.if)) return; if (rule.once && e && st.taken['r' + e.id + rule.on]) return; if (rule.once && e) st.taken['r' + e.id + rule.on] = 1; queue.push(...(rule.actions || []).map(a => [a, e])); }
-    function addItem(id, n, pickup) { const it = items[id]; if (!it) return; if (it.kind === 'money') st.money += n * (it.value || 1); else if (it.kind === 'heal' && pickup && st.hp < st.maxhp) st.hp = Math.min(st.maxhp, st.hp + n * (it.value || 1)); else st.inv[id] = (st.inv[id] || 0) + n; }
+    function addItem(id, n, pickup) { const it = items[id]; if (!it) return; if (it.kind === 'money') st.money += n * (it.value || 1) * (pickup && pwOn('coins2') ? 2 : 1); else if (it.kind === 'heal' && pickup && st.hp < st.maxhp) st.hp = Math.min(st.maxhp, st.hp + n * (it.value || 1)); else st.inv[id] = (st.inv[id] || 0) + n; }
     function step_actions() {
         while (!busy && queue.length) {
             const [a, e] = queue.shift();
@@ -179,7 +185,18 @@ W.play = (cv, P, opts = {}) => {
     }
     const parseStock = s => String(s || '').split(',').map(p => p.trim()).filter(Boolean).map(p => { const [id, price] = p.split(':'); return { id: id.trim(), price: +price || 0 }; }).filter(x => items[x.id]);
     function damage(n) { if (inv) return; st.hp -= n; inv = 60; log('hurt'); if (opts.sound) opts.sound('hurt'); if (st.hp <= 0) die(); }
-    function die() { if (st.cp) { st.hp = st.maxhp; st.over = null; load(st.cp.map, st.cp.x, st.cp.y); inv = 90; log('respawn'); return; } st.over = { win: false, text: 'Game over' }; log('dead'); }
+    function die() {
+        /* a side-view platformer world uses the project's lives, so the extra-life power means something there */
+        if (M.view === 'side' && (st.lives == null ? 3 : st.lives) > 0) {
+            st.lives = (st.lives == null ? 3 : st.lives) - 1;
+            if (!st.lives) { st.over = { win: false, text: 'Game over' }; log('dead'); return; }
+            st.hp = st.maxhp; st.over = null; inv = 90;
+            if (st.cp) load(st.cp.map, st.cp.x, st.cp.y);
+            else { const s = M.entities.find(e => e.t === 'start'); load(M.id, s ? s.x : 2, s ? s.y : 2); }
+            log('respawn'); return;
+        }
+        if (st.cp) { st.hp = st.maxhp; st.over = null; load(st.cp.map, st.cp.x, st.cp.y); inv = 90; log('respawn'); return; } st.over = { win: false, text: 'Game over' }; log('dead');
+    }
     function interact(e) {
         if (e.t === 'npc') { const rules = e.rules.filter(r => r.on === 'talk' && condOk(r.if) && !(r.once && st.taken['r' + e.id + r.on])); if (rules.length) run(rules[0], e); else String(e.props.lines || '').split('\n').filter(Boolean).forEach(l => queue.push([{ do: 'say', text: (e.props.name ? e.props.name + ': ' : '') + l }, e])); }
         else if (e.t === 'sign') { queue.push([{ do: 'say', text: e.props.text }, e]); e.rules.filter(r => r.on === 'talk').forEach(r => run(r, e)); }
@@ -189,9 +206,10 @@ W.play = (cv, P, opts = {}) => {
         else e.rules.filter(r => r.on === 'talk').forEach(r => run(r, e));
     }
     /* ---------------------------------------------------------- update */
-    let prevA = false, prevB = false, prevU = false, prevD = false, prevC = false, prevJ = false, jbuf = 0, coy = 0;
+    let prevA = false, prevB = false, prevU = false, prevD = false, prevC = false, prevJ = false, jbuf = 0, coy = 0, air = 0;
     function update() {
         st.frame++;
+        if (st.power && PW) st.power = PW.tick(st.power);
         const A = !!(keys.z || keys.Z || keys[' '] || keys.Enter), B = !!(keys.x || keys.X);
         const pA = A && !prevA, pB = B && !prevB; prevA = A; prevB = B;
         const up = !!keys.ArrowUp, dn = !!keys.ArrowDown, pU = up && !prevU, pD = dn && !prevD; prevU = up; prevD = dn;
@@ -209,19 +227,20 @@ W.play = (cv, P, opts = {}) => {
         if (pC) { busy = { kind: 'bag', sel: 0 }; return; }
         const side = M.view === 'side', ph = P.meta.physics, sp = world.player.speed || 1.4;
         if (side) {
-            const maxv = B ? ph.runFast : ph.run;
+            const maxv = (B ? ph.runFast : ph.run) * (PW ? PW.speedMul(st.power) : 1);
             if (keys.ArrowLeft) { vx = Math.max(-maxv, vx - ph.accel); face = 1; } else if (keys.ArrowRight) { vx = Math.min(maxv, vx + ph.accel); face = 3; } else vx = vx > 0 ? Math.max(0, vx - ph.accel) : Math.min(0, vx + ph.accel);
             const hw = 12, hh = (P.sprites.hero.h || 32) - 2;
             let nx = px + vx; if (blocked(nx, py, hw, hh)) { vx = 0; nx = px; } px = nx;
             const talkT = pA ? ents.find(e => !e.dead && ['npc', 'sign', 'chest', 'shop', 'save'].includes(e.t) && Math.abs(e.ex + 8 - (px + 6)) < 22 && Math.abs(e.ey + 8 - (py + hh - 8)) < 24) : null;
             if (talkT) { interact(talkT); prevJ = A; return; }
             if (A && !prevJ) jbuf = 6; else if (jbuf) jbuf--; prevJ = A; coy = ground ? 6 : Math.max(0, coy - 1);
-            if (jbuf && coy) { let j = ph.jump; if (ph.jumpRun && ph.runFast) j += (ph.jumpRun - ph.jump) * Math.min(Math.abs(vx), ph.runFast) / ph.runFast; vy = -j; ground = false; jbuf = coy = 0; if (opts.sound) opts.sound('jump'); }
+            if (jbuf && coy) { let j = ph.jump; if (ph.jumpRun && ph.runFast) j += (ph.jumpRun - ph.jump) * Math.min(Math.abs(vx), ph.runFast) / ph.runFast; vy = -j * (PW ? PW.jumpMul(st.power) : 1); ground = false; jbuf = coy = 0; air = 0; if (opts.sound) opts.sound('jump'); }
+            else if (jbuf && pwOn('double') && air < 1) { vy = -ph.jump * 0.9; jbuf = 0; air = 1; if (opts.sound) opts.sound('jump'); }
             vy = Math.min(ph.maxFall || 5, vy + ph.gravity * (vy < 0 && !A ? 2 : 1));
             let ny = py + vy; ground = false;
             if (blocked(px, ny, hw, hh)) { if (vy > 0) { ny = Math.floor((ny + hh) / TS) * TS - hh; ground = true; } else ny = Math.floor(ny / TS) * TS + TS; vy = 0; if (blocked(px, ny, hw, hh)) ny = py; }
             else if (vy > 0) { const c1 = colAt(px + 2, ny + hh), c2 = colAt(px + hw - 2, ny + hh), top = Math.floor((ny + hh) / TS) * TS; if ((c1 === 2 || c2 === 2) && py + hh <= top) { ny = top - hh; vy = 0; ground = true; } }
-            py = ny;
+            py = ny; if (ground) air = 0;
             if (!ground && vy >= 0) { const b1 = colAt(px + 1, py + hh + 0.5), b2 = colAt(px + hw - 2, py + hh + 0.5); if (b1 === 1 || b2 === 1 || ((b1 === 2 || b2 === 2) && (py + hh) % TS < 1)) ground = true; }
             if (colAt(px + hw / 2, py + hh - 1) === 3 || py > M.h * TS) { if (py > M.h * TS) { st.hp = 0; inv = 0; } damage(1); if (st.hp <= 0 && !st.over) die(); }
             for (const e of ents) if (e.t === 'prop' && e.props.checkpoint && !e.on && Math.abs(e.ex + 8 - (px + hw / 2)) < 12 && Math.abs(e.ey + 8 - (py + hh / 2)) < 16) { for (const o of ents) if (o.props && o.props.checkpoint) o.on = false; e.on = true; st.cp = { map: map.id, x: e.x, y: e.y }; log('checkpoint'); if (opts.sound) opts.sound('pick'); }
@@ -246,23 +265,32 @@ W.play = (cv, P, opts = {}) => {
             if (e.dead) continue; e.timer++;
             const hit = (bx, by, bw, bh) => px < bx + bw && bx < px + HW && py < by + bh && by < py + (side ? (P.sprites.hero.h || 32) - 2 : HH);
             if (e.t === 'enemy') {
-                const ai = e.props.ai || 'chase', spd = +e.props.speed || 0.6, dxp = px - e.ex, dyp = py - e.ey, dist = Math.hypot(dxp, dyp);
-                let mx = 0, my = 0;
-                if (ai === 'chase' && dist < 160) { mx = dxp / dist * spd; my = side ? 0 : dyp / dist * spd; }
-                else if (ai === 'wander') { if (e.timer % 90 === 1) { const a = Math.random() * 6.28; e.vx = Math.cos(a) * spd; e.vy = side ? 0 : Math.sin(a) * spd; } mx = e.vx; my = e.vy; }
-                else if (ai === 'patrol') { if (!e.vx) e.vx = spd; mx = e.vx; }
-                else if (ai === 'fly') { mx = Math.sign(dxp || 1) * spd * 0.8; my = Math.sin(e.timer / 20) * 0.8; }
-                else if (ai === 'shooter') { if (dist < 60) { mx = -dxp / dist * spd; my = side ? 0 : -dyp / dist * spd; } if (e.timer % 90 === 0 && dist < 180) ents.push({ id: 'b', t: 'bullet', ex: e.ex + 4, ey: e.ey + 4, vx: dxp / dist * 2, vy: dyp / dist * 2, props: {}, rules: [], timer: 0, dead: false }); }
-                if (side && ai !== 'fly') { e.vy = (e.vy || 0) + ph.gravity; if (blocked(e.ex, e.ey + e.vy, 14, 14, e)) e.vy = 0; e.ey += e.vy; }
-                if (!blocked(e.ex + mx, e.ey, 14, 14, e)) e.ex += mx; else if (ai === 'patrol') e.vx = -e.vx;
-                if (!blocked(e.ex, e.ey + my, 14, 14, e)) e.ey += my;
+                if (!pwOn('freeze')) {
+                    const ai = e.props.ai || 'chase', spd = +e.props.speed || 0.6, dxp = px - e.ex, dyp = py - e.ey, dist = Math.hypot(dxp, dyp);
+                    let mx = 0, my = 0;
+                    if (ai === 'chase' && dist < 160) { mx = dxp / dist * spd; my = side ? 0 : dyp / dist * spd; }
+                    else if (ai === 'wander') { if (e.timer % 90 === 1) { const a = Math.random() * 6.28; e.vx = Math.cos(a) * spd; e.vy = side ? 0 : Math.sin(a) * spd; } mx = e.vx; my = e.vy; }
+                    else if (ai === 'patrol') { if (!e.vx) e.vx = spd; mx = e.vx; }
+                    else if (ai === 'fly') { mx = Math.sign(dxp || 1) * spd * 0.8; my = Math.sin(e.timer / 20) * 0.8; }
+                    else if (ai === 'shooter') { if (dist < 60) { mx = -dxp / dist * spd; my = side ? 0 : -dyp / dist * spd; } if (e.timer % 90 === 0 && dist < 180) ents.push({ id: 'b', t: 'bullet', ex: e.ex + 4, ey: e.ey + 4, vx: dxp / dist * 2, vy: dyp / dist * 2, props: {}, rules: [], timer: 0, dead: false }); }
+                    if (side && ai !== 'fly') { e.vy = (e.vy || 0) + ph.gravity; if (blocked(e.ex, e.ey + e.vy, 14, 14, e)) e.vy = 0; e.ey += e.vy; }
+                    if (!blocked(e.ex + mx, e.ey, 14, 14, e)) e.ex += mx; else if (ai === 'patrol') e.vx = -e.vx;
+                    if (!blocked(e.ex, e.ey + my, 14, 14, e)) e.ey += my;
+                }
                 // player attack (top-down sword swing) or stomp (side view)
                 const ax = px + 6 + [0, -14, 0, 14][face], ay = py + 6 + [-14, 0, 14, 0][face];
                 if (atk === 11 && Math.abs(e.ex + 8 - ax) < 14 && Math.abs(e.ey + 8 - ay) < 14) { e.hp -= world.player.attack || 1; e.ex += Math.sign(e.ex - px) * 10; e.ey += side ? 0 : Math.sign(e.ey - py) * 10; if (e.hp <= 0) defeat(e); continue; }
-                if (hit(e.ex + 1, e.ey + 1, 14, 14)) { if (side && vy > 0 && py + 20 < e.ey + 10) { vy = -ph.jump * 0.6; e.hp = 0; defeat(e); } else damage(+e.props.damage || 1); }
-            } else if (e.t === 'bullet') { e.ex += e.vx; e.ey += e.vy; if (e.timer > 200 || colAt(e.ex + 4, e.ey + 4) === 1) e.dead = true; else if (hit(e.ex, e.ey, 8, 8)) { e.dead = true; damage(1); } }
+                if (hit(e.ex + 1, e.ey + 1, 14, 14)) { if (side && vy > 0 && py + 20 < e.ey + 10) { vy = -ph.jump * 0.6; e.hp = 0; defeat(e); } else if (!pwOn('shield')) damage(+e.props.damage || 1); }
+            } else if (e.t === 'bullet') { e.ex += e.vx; e.ey += e.vy; if (e.timer > 200 || colAt(e.ex + 4, e.ey + 4) === 1) e.dead = true; else if (hit(e.ex, e.ey, 8, 8)) { e.dead = true; if (!pwOn('shield')) damage(1); } }
             else if (e.t === 'prop' && side && e.props.sprite === 'spring') { if (vy > 0 && hit(e.ex + 1, e.ey + 4, 14, 12)) { vy = -ph.jump * 1.55; ground = false; log('spring'); if (opts.sound) opts.sound('jump'); } }
-            else if (e.t === 'item') { if (hit(e.ex + 2, e.ey + 2, 12, 12)) { e.dead = true; st.taken[e.id] = 1; addItem(e.props.item, +e.props.count || 1, true); log('pick:' + e.props.item); if (opts.sound) opts.sound('coin'); e.rules.filter(r => r.on === 'touch').forEach(r => run(r, e)); } }
+            else if (e.t === 'item') {
+                if (PW && PW.on(st.power, 'magnet') && items[e.props.item] && items[e.props.item].kind === 'money') {
+                    const dx = px + 6 - (e.ex + 8), dy = py + (side ? (P.sprites.hero.h || 32) - 10 : 6) - (e.ey + 8), d = Math.hypot(dx, dy) || 1;
+                    if (d < 80) { e.ex += dx / d * 3; e.ey += dy / d * 3; }
+                }
+                if (hit(e.ex + 2, e.ey + 2, 12, 12)) { e.dead = true; st.taken[e.id] = 1; addItem(e.props.item, +e.props.count || 1, true); log('pick:' + e.props.item); if (opts.sound) opts.sound('coin'); e.rules.filter(r => r.on === 'touch').forEach(r => run(r, e)); }
+            }
+            else if (e.t === 'power') { if (hit(e.ex + 1, e.ey + 1, 14, 14)) { e.dead = true; st.taken[e.id] = 1; const w = PW && PW.info(e.props.power); if (w) { if (w.instant) st.lives++; else st.power = PW.grant(st.power, w.id); } log('power:' + e.props.power); if (opts.sound) opts.sound('coin'); e.rules.filter(r => r.on === 'touch').forEach(r => run(r, e)); } }
             else if (e.t === 'door') { if (hit(e.ex + 3, e.ey + 3, 10, 10)) { if (e.props.needItem && !(st.inv[e.props.needItem] > 0)) { if (!e._msg) { queue.push([{ do: 'say', text: 'It is locked. You need: ' + ((items[e.props.needItem] || {}).name || e.props.needItem) }, e]); e._msg = 1; } } else { e.rules.filter(r => r.on === 'touch').forEach(r => run(r, e)); if (e.props.toMap) { load(e.props.toMap, +e.props.toX || 0, +e.props.toY || 0); log('door'); return; } } } else e._msg = 0; }
             else if (e.t === 'trigger') { const inside = hit(e.ex, e.ey, (+e.props.w || 1) * TS, (+e.props.h || 1) * TS); if (inside && !e.inside && !(e.props.once && e.fired)) { e.fired = true; e.rules.filter(r => r.on === 'enter').forEach(r => run(r, e)); log('trigger'); } e.inside = inside; }
             else if (e.t === 'spawner') { if (e.timer % Math.max(30, (+e.props.every || 4) * 60) === 0 && ents.filter(x => x.t === 'enemy' && x.from === e.id && !x.dead).length < (+e.props.max || 4)) ents.push({ id: W.newId(), from: e.id, t: 'enemy', ex: e.ex, ey: e.ey, hp: +e.props.hp || 1, props: { sprite: e.props.sprite, ai: e.props.ai, damage: e.props.damage, speed: e.props.speed }, rules: [], vx: 0, vy: 0, timer: 0 }); }
@@ -293,6 +321,7 @@ W.play = (cv, P, opts = {}) => {
             if (ex < -40 || ey < -70 || ex > SW + 8 || ey > SH + 8) continue;
             if (e.t === 'bullet') { g.fillStyle = '#ff5'; g.fillRect(ex, ey, 6, 6); continue; }
             if (e.t === 'door') { g.fillStyle = 'rgba(80,40,10,.6)'; g.fillRect(ex + 2, ey, 12, 16); continue; }
+            if (e.t === 'power') { if (PW) PW.draw(g, ex + 2, ey + 2, 12, e.props.power, st.frame); else { g.fillStyle = '#ff0'; g.fillRect(ex + 3, ey + 3, 10, 10); } continue; }
             if (e.t === 'item') { const it = items[e.props.item]; if (e.props.sprite && P.sprites[e.props.sprite] && ims[e.props.sprite]) spr(e.props.sprite, (st.frame >> 3) & 3, ex, ey); else { g.fillStyle = (it && it.color) || '#ff0'; g.beginPath(); g.arc(ex + 8, ey + 8, 5, 0, 7); g.fill(); } continue; }
             if (e.t === 'sign') { g.fillStyle = '#a0703c'; g.fillRect(ex + 2, ey + 2, 12, 9); g.fillRect(ex + 7, ey + 11, 2, 5); continue; }
             if (e.t === 'chest') { g.fillStyle = e.opened || st.taken[e.id] ? '#6b4a2a' : '#c0802a'; g.fillRect(ex + 1, ey + 4, 14, 11); g.fillStyle = '#ffd34d'; g.fillRect(ex + 7, ey + 8, 2, 3); continue; }
@@ -303,9 +332,31 @@ W.play = (cv, P, opts = {}) => {
         }
         if (!heroDrawn) drawHero();
         for (let my = y0; my <= y0 + SH / TS + 1 && my < M.h; my++) for (let mx = x0; mx <= x0 + SW / TS + 1 && mx < M.w; mx++) { const t = M.over[my * M.w + mx]; if (t && ts) g.drawImage(ts, t * TS, 0, TS, TS, mx * TS - cx, my * TS - cy, TS, TS); }
+        // A foreground tile over a hazard tile would hide the damage. Mark those tiles so a canopy cannot turn a pit into a surprise.
+        for (let my = y0; my <= y0 + SH / TS + 1 && my < M.h; my++) for (let mx = x0; mx <= x0 + SW / TS + 1 && mx < M.w; mx++) {
+            if (!M.over || !M.over[my * M.w + mx] || !cols || cols[M.ground[my * M.w + mx]] !== 3) continue;
+            const hx = Math.round(mx * TS - cx), hy = Math.round(my * TS - cy);
+            g.fillStyle = 'rgba(8,10,18,.86)'; g.fillRect(hx + 2, hy - 7, 12, 5);
+            g.fillStyle = '#ff7a2a'; g.fillRect(hx + 7, hy - 11, 2, 5);
+        }
+        // The over layer is foreground art (canopies, roofs), but it must not make a pickup, door or enemy disappear. A compact
+        // beacon above anything it covers keeps those interactive things findable without pulling the whole layer behind sprites.
+        const beacon = e => e.t === 'item' || e.t === 'power' || e.t === 'chest' || e.t === 'save' || e.t === 'door' || e.t === 'sign' || e.t === 'npc' || e.t === 'shop' || e.t === 'enemy';
+        for (const e of list) {
+            if (!beacon(e) || !M.over) continue;
+            const tx = Math.floor((e.ex + 8) / TS), ty = Math.floor((e.ey + 8) / TS);
+            if (tx < 0 || ty < 0 || tx >= M.w || ty >= M.h || !M.over[ty * M.w + tx]) continue;
+            const ox = Math.round(e.ex - cx), oy = Math.round(e.ey - cy);
+            if (ox < -16 || oy < -16 || ox > SW + 16 || oy > SH + 16) continue;
+            g.fillStyle = 'rgba(8,10,18,.86)'; g.fillRect(ox + 3, oy - 12, 10, 10);
+            g.fillStyle = e.t === 'enemy' ? '#ff6b6b' : (e.t === 'item' || e.t === 'power') ? '#ffe14a' : '#7fe8ff';
+            g.fillRect(ox + 5, oy - 10, 6, 6); g.fillStyle = '#fff'; g.fillRect(ox + 7, oy - 9, 2, 2);
+        }
         // HUD
         g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, 0, SW, 11); g.font = '8px monospace'; g.fillStyle = '#f55';
         g.fillText('♥'.repeat(Math.max(0, st.hp)) + '♡'.repeat(Math.max(0, st.maxhp - st.hp)), 3, 8); g.fillStyle = '#fd4'; g.fillText('$' + st.money, SW - 40, 8);
+        if (M.view === 'side') { g.fillStyle = '#cde'; g.fillText('L' + st.lives, SW - 58, 8); }
+        const activePower = pwInfo(); if (activePower) { g.fillStyle = activePower.colour; g.fillText(activePower.name.toUpperCase() + ' ' + PW.left(st.power) + 's', 3, SH - 3); }
         const invs = Object.entries(st.inv).filter(([, n]) => n > 0).slice(0, 4).map(([k, n]) => (items[k] ? items[k].name : k).slice(0, 5) + 'x' + n).join(' ');
         g.fillStyle = '#ddd'; g.fillText(invs, 70, 8);
         if (busy && (busy.kind === 'say' || busy.kind === 'choice')) {
@@ -401,7 +452,7 @@ W.moonlightHoller = (P, tilesetId) => {
     return world;
 };
 
-/* Fallout-style survival RPG reference game: "Berea: After the Fall" (a ruined Kentucky college town). A settlement hub with a trader and a doctor,
+/* wasteland-style survival RPG reference game: "Berea: After the Fall" (a ruined Kentucky college town). A settlement hub with a trader and a doctor,
  * a wasteland road with raiders, mutant dogs and a roach nest, the college ruins with a raider boss, a mountain cave and a bunker ending.
  * Quests use story flags and counters; stimpaks, scrap, ammo, water and a key gate the way. Everything is editable in the World tab. */
 W.berea = (P, tilesetId) => {
@@ -513,7 +564,7 @@ W.compileDS = (world, ctx) => {
         } };
         emit(acts); out.push(0); return out;
     }
-    const TRIG = { talk: 1, touch: 2, enter: 3, defeat: 4, load: 5 }, TT = { start: 0, npc: 1, enemy: 2, item: 3, door: 4, sign: 5, chest: 6, shop: 7, save: 8, trigger: 9, spawner: 10, prop: 11 }, AIX = { stand: 0, wander: 1, patrol: 2, chase: 3, shooter: 4, fly: 5 };
+    const TRIG = { talk: 1, touch: 2, enter: 3, defeat: 4, load: 5 }, TT = { start: 0, npc: 1, enemy: 2, item: 3, door: 4, sign: 5, chest: 6, shop: 7, save: 8, trigger: 9, spawner: 10, prop: 11, power: 13 }, AIX = { stand: 0, wander: 1, patrol: 2, chase: 3, shooter: 4, fly: 5 };
     const B = []; const u8 = v => B.push(v & 255), u16 = v => { u8(v); u8(v >> 8); }, u32 = v => { u16(v & 0xFFFF); u16(v >>> 16); }, align = () => { while (B.length & 3) B.push(0); };
     let start = null; for (const m of world.maps) { const e = m.entities.find(x => x.t === 'start'); if (e) { start = [mapIx(m.id), e.x, e.y]; break; } }
     start = start || [0, 2, 2];
@@ -533,7 +584,7 @@ W.compileDS = (world, ctx) => {
             const [dk, dv] = String(p.drop || '').split(':'); const dropKind = dk === 'money' ? 1 : dk && itemIx(dk) !== 0xFF ? 2 : 0;
             u8(TT[e.t] || 0); u8(e.x); u8(e.y); u8(sheet(p.sprite || (e.t === 'enemy' ? 'walker' : e.t === 'npc' || e.t === 'shop' ? 'hero' : ''))); u8(AIX[p.ai || p.move] || 0); u8(Math.min(255, +p.hp || 1)); u8(Math.min(255, +p.damage || 1)); u8(Math.min(255, Math.round((+p.speed || 0.6) * 32)));
             u8(p.move === 'wander' ? 1 : 0); u8(p.solid ? 1 : 0); u8(p.invisible ? 1 : 0); u8(p.once ? 1 : 0); u8(Math.min(255, +p.w || 1)); u8(Math.min(255, +p.h || 1)); u8(Math.min(255, +p.every || 4)); u8(Math.min(255, +p.max || 4));
-            u8(p.item ? itemIx(p.item) : 0xFF); u8(Math.min(255, +p.count || 1)); u8(p.toMap ? mapIx(p.toMap) : 0xFF); u8(+p.toX || 0); u8(+p.toY || 0); u8(p.needItem ? itemIx(p.needItem) : 0xFF); u8(dropKind); u8(dropKind === 1 ? Math.min(255, +dv || 1) : Math.min(255, +dv || 1)); u8(dropKind === 2 ? itemIx(dk) : 0); u8(rules.length); { const sn = p.sprite || (e.t === 'npc' || e.t === 'shop' ? 'hero' : ''); u8(sn ? sheet(sn + '__td') : 0xFF); } u8(0);
+            u8(e.t === 'power' ? Math.max(0, PW ? PW.IDS.indexOf(p.power || 'speed') : 0) : p.item ? itemIx(p.item) : 0xFF); u8(Math.min(255, +p.count || 1)); u8(p.toMap ? mapIx(p.toMap) : 0xFF); u8(+p.toX || 0); u8(+p.toY || 0); u8(p.needItem ? itemIx(p.needItem) : 0xFF); u8(dropKind); u8(dropKind === 1 ? Math.min(255, +dv || 1) : Math.min(255, +dv || 1)); u8(dropKind === 2 ? itemIx(dk) : 0); u8(rules.length); { const sn = p.sprite || (e.t === 'npc' || e.t === 'shop' ? 'hero' : ''); u8(sn ? sheet(sn + '__td') : 0xFF); } u8(0);
             u16(str(p.name || '')); u16(str(p.lines != null ? p.lines : p.text != null ? p.text : ''));
             for (const r of rules) { const c = cond(r.if), cd = code(r.actions); u8(TRIG[r.on] || 1); u8(c[0]); u8(c[1]); u8(r.once ? 1 : 0); u16(c[2] & 0xFFFF); u16(cd.length); for (const b of cd) u8(b); if (B.length & 1) u8(0); }
         }

@@ -8,6 +8,17 @@ const S = {};
 const NRK = () => (typeof module !== 'undefined') ? require('./nrkit.js') : root.NRKit;
 const MUS = () => (typeof module !== 'undefined') ? require('./nrmusic.js') : root.NRMusic;
 const rgb15 = (r, g, b) => (r >> 3) | ((g >> 3) << 5) | ((b >> 3) << 10);
+const hexRgb = (hex, fallback) => {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+    if (!m) return fallback.slice();
+    const n = parseInt(m[1], 16);
+    return [n >> 16 & 255, n >> 8 & 255, n & 255];
+};
+const shadeRgb = (rgb, k) => rgb.map(v => Math.max(0, Math.min(255, Math.round(v * k))));
+const writeRgb15 = (out, at, rgb) => {
+    const v = rgb15(rgb[0], rgb[1], rgb[2]);
+    out[at] = v & 255; out[at + 1] = v >> 8;
+};
 class W { constructor() { this.a = []; } u8(v) { this.a.push(v & 255); } u16(v) { this.u8(v); this.u8(v >> 8); } u32(v) { this.u16(v & 0xFFFF); this.u16(v >>> 16); } bytes(b) { for (const x of b) this.a.push(x & 255); } str(s, n) { for (let i = 0; i < n; i++) this.u8(i < s.length ? s.charCodeAt(i) : 0); } out() { return Uint8Array.from(this.a); } }
 
 /* ------------------------------------------------------------------ graphics helpers */
@@ -304,7 +315,10 @@ S.patch = (rom, block) => {
     out[0x7FDE] = sum & 255; out[0x7FDF] = sum >> 8; out[0x7FDC] = (~sum) & 255; out[0x7FDD] = ((~sum) >> 8) & 255;
     return { rom: out, used: block.length, capacity: 0x100000 };
 };
-/* Street basketball engine (snes/basket): the settings live in a small block at ROM offset 0x8000 ("NRGBSKT1"). */
+/* Street basketball engine (snes/basket): the settings live in a small block at ROM offset 0x8000 ("NRGBSKT1").
+ * Team colours are the engine's OBJ palettes at $82:EBEB (four 16-colour palettes, home/away twice); the court
+ * wood is in the BG palette at $82:F26B. The C engine reads team 0 as palette 0 and team 1 as palette 1.
+ * Names, ratings and hidden characters are compiled into the prebuilt engine and do not cross the ROM boundary. */
 S.patchBasket = (rom, cfg) => {
     const out = Uint8Array.from(rom), c = cfg || {};
     if (String.fromCharCode(...out.subarray(0x8000, 0x8008)) !== 'NRGBSKT1') throw new Error('This is not the NOTAREAL SNES basketball ROM');
@@ -312,12 +326,33 @@ S.patchBasket = (rom, cfg) => {
     out[0x8008] = secs & 255; out[0x8009] = secs >> 8; out[0x800A] = Math.max(1, Math.min(3, c.skill || 1)); out[0x800B] = Math.max(1, Math.min(3, c.turbo || 1));
     const title = String(c.title || 'STREET HOOPS').toUpperCase().replace(/[^ -_]/g, '').slice(0, 23);
     out.fill(0, 0x8010, 0x8028); for (let i = 0; i < title.length; i++) out[0x8010 + i] = title.charCodeAt(i);
+    /* the team builder writes P.arcade.cfg.design; only the colour fields can reach this prebuilt ROM */
+    const D = c.design;
+    if (D && D.home && D.away) {
+        const OBJ_PAL = 0x16BEB, BG_PAL = 0x1726B;
+        [D.home, D.away].forEach((T, team) => {
+            const P = team ? [1, 3] : [0, 2];
+            const first = T.players && T.players[0] ? T.players[0] : {};
+            const colours = [
+                hexRgb(first.skin, [232, 184, 140]),
+                hexRgb(T.color, team ? [74, 232, 255] : [245, 138, 66]),
+                hexRgb(T.trim, [255, 255, 255]),
+                hexRgb(T.shorts, team ? [26, 58, 90] : [138, 58, 26])
+            ];
+            for (const pal of P) for (let i = 0; i < colours.length; i++) writeRgb15(out, OBJ_PAL + pal * 32 + (i + 1) * 2, colours[i]);
+        });
+        const court = hexRgb(D.court, [200, 144, 90]);
+        writeRgb15(out, BG_PAL + 2, court);
+        writeRgb15(out, BG_PAL + 4, shadeRgb(court, .82));
+    }
     out[0x7FDC] = 0xFF; out[0x7FDD] = 0xFF; out[0x7FDE] = 0; out[0x7FDF] = 0;
     let sum = 0; for (let i = 0; i < out.length; i++) sum = (sum + out[i]) & 0xFFFF;
     out[0x7FDE] = sum & 255; out[0x7FDF] = sum >> 8; out[0x7FDC] = (~sum) & 255; out[0x7FDD] = ((~sum) >> 8) & 255;
     return { rom: out };
 };
-/* Mode 7 kart engine (snes/kart): settings block at ROM offset 0x8000 ("NRGKART1"): laps, speed class 1-3, rivals 1-5, rival skill 1-3, title. */
+/* Mode 7 kart engine (snes/kart): settings block at ROM offset 0x8000 ("NRGKART1"): laps, speed class 1-3, rivals 1-5, rival skill 1-3, title.
+ * The prebuilt circuit is fixed. Its grass colours are ground.pal entries 32/33 at $85:FDF0, which the track designer's
+ * Grass colour writes; the track sections themselves are a PC-race preview, not an exported SNES circuit. */
 S.patchKart = (rom, cfg) => {
     const out = Uint8Array.from(rom), c = cfg || {};
     if (String.fromCharCode(...out.subarray(0x8000, 0x8008)) !== 'NRGKART1') throw new Error('This is not the NOTAREAL SNES kart ROM');
@@ -325,6 +360,11 @@ S.patchKart = (rom, cfg) => {
     out[0x800A] = Math.max(1, Math.min(5, Math.round(c.rivals || 3))); out[0x800B] = Math.max(1, Math.min(3, Math.round(c.skill || 2)));
     const title = String(c.title || 'NOTAREAL KART').toUpperCase().replace(/[^ -_]/g, '').slice(0, 23);
     out.fill(0, 0x8010, 0x8028); for (let i = 0; i < title.length; i++) out[0x8010 + i] = title.charCodeAt(i);
+    if (c.design && Array.isArray(c.design.grass)) {
+        const grass = c.design.grass.map(v => Math.max(0, Math.min(255, Math.round(+v || 0))));
+        writeRgb15(out, 0x2FDF0 + 32 * 2, grass);
+        writeRgb15(out, 0x2FDF0 + 33 * 2, shadeRgb(grass, .88));
+    }
     out[0x7FDC] = 0xFF; out[0x7FDD] = 0xFF; out[0x7FDE] = 0; out[0x7FDF] = 0;
     let sum = 0; for (let i = 0; i < out.length; i++) sum = (sum + out[i]) & 0xFFFF;
     out[0x7FDE] = sum & 255; out[0x7FDF] = sum >> 8; out[0x7FDC] = (~sum) & 255; out[0x7FDD] = ((~sum) >> 8) & 255;

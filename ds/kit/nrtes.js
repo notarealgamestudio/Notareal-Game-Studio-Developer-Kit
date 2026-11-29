@@ -1,4 +1,4 @@
-/* NOTAREAL TES reader: reads a Morrowind-format plugin/master (.esm / .esp) fully offline and boils it down to design NUMBERS
+/* NOTAREAL TES reader: reads a 3D RPG-format plugin/master (.esm / .esp) fully offline and boils it down to design NUMBERS
  * (weapon and armour stats, spell and effect costs, classes, races, factions, skills, creatures, levelled lists, weather, game constants).
  * No dialogue text, book text, models or textures are kept. The result feeds the RPG tools (Berea, Frontier) as a real-game reference. */
 (function (root) {

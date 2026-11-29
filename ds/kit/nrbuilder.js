@@ -29,7 +29,6 @@
         puzzle_platformer: { physics: 'floaty', coin: .6, enemy: .6, spring: 2, len: .9 },
         runner: { physics: 'snappy', coin: 1.4, enemy: .7, spring: .5, len: 1.7, runner: true },
         collectathon2d: { physics: 'floaty', coin: 2.4, enemy: .5, spring: 1.2, len: 1.1 },
-        kids_first: { physics: 'floaty', coin: 1.5, enemy: .25, spring: 1, len: .8, gentle: true },
         platformer_3d: { physics: 'floaty', coin: 1.2, enemy: .8, spring: 1.2, len: 1 },
         skate: { physics: 'skate', coin: 2.2, enemy: .3, spring: 2.4, len: 1.5, runner: true },
         sidescroller_3d: { physics: 'classic', coin: 1, enemy: 1, spring: 1, len: 1 }

@@ -10,6 +10,7 @@ const OBJ = [
     { type: 'flyer', label: 'Flyer enemy', icon: 'flyer' }, { type: 'spring', label: 'Spring', icon: 'spring' },
     { type: 'heart', label: 'Heart (1-UP)', icon: 'heart' }, { type: 'check', label: 'Checkpoint', icon: 'check' },
     { type: 'goal', label: 'Goal flag', icon: 'goal' },
+    { type: 'power', label: 'Power-up', icon: 'heart' },
 ];
 const CONSOLES = [
     { id: 'ds', name: 'Nintendo DS', ready: true, note: 'Plays on the RG DS Plus (DraStic) and DS flash carts' },
@@ -24,16 +25,50 @@ const PRESETS = [
     { id: 'side2d', name: '2D Sidescroller', ready: true, from: 'Viper Bros (Convenience Store)' },
     { id: 'side3d', name: '3D Sidescroller', ready: false }, { id: 'rpg2d', name: '2D Open World / RPG', ready: false, from: 'Last Dream, Hindu Defense League' },
     { id: 'farm', name: 'Farm / Life Sim', ready: false, from: 'Moonlight Holler' }, { id: 'open3d', name: '3D Open World / Sim', ready: false, from: 'CS64, ICW open world' },
-    { id: 'shooter', name: 'War Game / Shooter', ready: false, from: 'Hounds Reloaded' }, { id: 'adv3d', name: '3D Open Adventure', ready: false },
+    { id: 'shooter', name: 'War Game / Shooter', ready: false, from: 'squad shooters' }, { id: 'adv3d', name: '3D Open Adventure', ready: false },
     { id: 'rpg3d', name: '3D RPG Linear Quest', ready: false }, { id: 'wrestling', name: 'Wrestling', ready: true, from: 'ICW / AKI' },
     { id: 'basketball', name: 'Basketball', ready: false }, { id: 'racing', name: 'Racing', ready: false, from: 'Domino Run' },
     { id: 'puzzle', name: 'Puzzle / Memory', ready: false, from: 'Pillman' },
 ];
-let lastCheck = null, P = null, tab = 'level', curLevel = 0, brush = { kind: 'tile', id: 1 }, dirty = false;
+let lastCheck = null, P = null, tab = 'level', curLevel = 0, brush = { kind: 'tile', id: 1 }, powerPick = 'speed', dirty = false;
 const imgCache = new Map();
 
 /* ------------------------------------------------------------------ asset access */
 function libUrl(ref) { if (!ref) return null; if (ref.startsWith('lib:')) return LIB.files[ref.slice(4)]; return ref; }
+/* starter art packs (kit/nrpacks.js): one click replaces the hero, the enemies, the tile sheet and the backdrop, and the
+   result is exactly what the Sprites and Level editors already edit. */
+function packPicker(engine) {
+    const packs = (typeof NRPacks === 'undefined' ? [] : NRPacks.list(engine));
+    if (!packs.length) return '';
+    const toUrl = (w, h, px) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), im = g.createImageData(w, h); im.data.set(px); g.putImageData(im, 0, 0); return c.toDataURL(); };
+    return el('div', { class: 'row wrap' }, el('b', {}, '🎨 Art packs:'), ...packs.map(pk => el('button', {
+        class: 'mini alt', title: pk.about,
+        onclick: () => {
+            const r = NRPacks.apply(P, pk, toUrl); if (!r.ok) return notify(r.problems.join(' '));
+            P.sprites = Object.assign(P.sprites || {}, r.project.sprites); P.tileset = r.project.tileset; P.meta.backdrop = r.project.meta.backdrop;
+            dirty = true; renderAll(); notify('Art pack: ' + pk.name + ' — the hero, the enemies and the tiles are in the Sprite and Level editors now.');
+        }
+    }, pk.name)));
+}
+/* starter 3D packs (kit/nrpacks.js): a skyline, a ground texture, a wall texture and the character look the 3D engines
+   build people from. They land in the Asset library slots (P.assets.sky / .land / .wall) and in P.arcade.cfg.heroStyle,
+   which the Asset library tab, the Characters tab and the 3D engines already read. */
+function packPicker3d(engine) {
+    const packs = (typeof NRPacks === 'undefined' || !NRPacks.list3d) ? [] : NRPacks.list3d(engine);
+    if (!packs.length) return '';
+    const toUrl = (w, h, px) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), im = g.createImageData(w, h); im.data.set(px); g.putImageData(im, 0, 0); return c.toDataURL(); };
+    return el('div', { class: 'row wrap' }, el('b', {}, '🧱 3D packs:'), ...packs.map(pk => el('button', {
+        class: 'mini alt', title: pk.about,
+        onclick: async () => {
+            const r = NRPacks.apply3d(P, pk, toUrl); if (!r.ok) return notify(r.problems.join(' '));
+            P.assets = r.project.assets; P.arcade = r.project.arcade; if (r.project.cast) P.cast = r.project.cast;
+            if (typeof NRAnim !== 'undefined' && NRAnim.STYLES) NRAnim.STYLES[r.styleKey] = r.project.arcade.cfg.heroStyle;
+            if (typeof assetBackdrop === 'function') { try { await assetBackdrop(); } catch (e) { } }
+            dirty = true; renderAll();
+            notify('3D pack: ' + pk.name + ' — the skyline, ground and wall textures are in the Asset library, and the character look is set for this engine.');
+        }
+    }, pk.name)));
+}
 function loadImage(ref) {
     if (imgCache.has(ref)) return imgCache.get(ref);
     const pr = new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = libUrl(ref); });
@@ -59,12 +94,12 @@ function setProject(p) { P = p; curLevel = 0; dirty = false; imgCache.clear(); r
 
 /* ------------------------------------------------------------------ shell */
 /* ---- grouped navigation (Master Plan panels): Project / World / Assets / Studio (only the tools of this game type) / Test / Research */
-const NAV_GROUPS = [['Game', ['templates', 'builder', 'kit', 'identity', 'settings', 'recipes', 'fit', 'engines']], ['Timeline', ['timeline', 'story', 'touch']],
-    ['Game types', ['level', 'world', 'fight', 'arcade', 'color', 'puzzle', 'bracelet', 'sigil', 'godsim', 'frontier', 'berea', 'mhgb']], ['Assets', ['assets', 'level3d', 'chars', 'art', 'gfx', 'music', 'sound']], ['Test', ['fix']], ['Research', ['tech', 'lab']], ['Advanced', ['advanced']], ['About', ['about']]];
+const NAV_GROUPS = [['Game', ['templates', 'builder', 'kit', 'identity', 'settings', 'recipes', 'presets', 'fit', 'engines']], ['Timeline', ['timeline', 'scenes', 'story', 'touch']],
+    ['Game types', ['level', 'world', 'fight', 'arcade', 'color', 'puzzle', 'bracelet', 'sigil', 'godsim', 'evolution', 'frontier', 'berea', 'mhgb']], ['Assets', ['assets', 'sprite3d', 'level3d', 'chars', 'art', 'gfx', 'music', 'sound']], ['Test', ['emu', 'fix']], ['Research', ['tech', 'lab']], ['Advanced', ['advanced']], ['About', ['about']]];
 /* the names players use, not the names of the games we built them for */
-const NAV_LABELS = { identity: '🪪 Identity', color: '🖍 Coloring book', recipes: '🧪 Recipes', about: 'ℹ About', advanced: '🛠 Advanced', templates: '📦 Templates', builder: '✨ Make me a game', settings: '⚙ Game settings', fit: '🎯 Console fit', engines: '⚙ Engines', kit: '🧰 Engine kits', timeline: '🧭 Timeline', story: '🎬 Cutscenes & banner', touch: '📱 DS bottom screen',
-    level: '🏃 Platformer', world: '🌍 RPG & open world', fight: '🤼 Fighting & wrestling', arcade: '🕹 Minigames (shooters, racing, sports & sims)', puzzle: '🧩 Puzzle & match-3', bracelet: '📿 Arrange (bracelets)', sigil: '🎚 Rhythm & music maker', godsim: '🌌 God sim', mhgb: '🌙 Moonlight Holler (GBC)', berea: '☢ Berea (wasteland RPG tools)', frontier: '🤠 Western open world',
-    assets: '🧰 Asset library', level3d: '🏙 Level / content builder', chars: '🧍 Characters', art: '🎨 Art', gfx: '🖼 Graphics', music: '🎵 Music', sound: '🔊 Sounds', fix: '🩺 Fix it', tech: '📚 Technique library', lab: '🔬 Research lab' };
+const NAV_LABELS = { identity: '🪪 Identity', color: '🖍 Coloring book', recipes: '🧪 Recipes', presets: '🎨 Style lab', about: 'ℹ About', advanced: '🛠 Advanced', templates: '📦 Templates', builder: '✨ Make me a game', settings: '⚙ Game settings', fit: '🎯 Console fit', engines: '⚙ Engines', kit: '🧰 Engine kits', timeline: '🧭 Timeline', scenes: '🎬 Cutscene builder', story: '🎬 Cutscenes & banner', touch: '📱 DS bottom screen',
+    level: '🏃 Platformer', world: '🌍 RPG & open world', fight: '🤼 Fighting & wrestling', arcade: '🕹 Minigames (shooters, racing, sports & sims)', puzzle: '🧩 Puzzle & match-3', bracelet: '📿 Arrange (bracelets)', sigil: '🎚 Rhythm & music maker', godsim: '🌌 God sim', evolution: '🧬 Evolution stages', mhgb: '🌙 Moonlight Holler (GBC)', berea: '☢ Berea (wasteland RPG tools)', frontier: '🤠 Western open world',
+    assets: '🧰 Asset library', sprite3d: '🧱 3D sprite builder', level3d: '🏙 Level / content builder', chars: '🧍 Characters', art: '🎨 Art', gfx: '🖼 Graphics', music: '🎵 Music', sound: '🔊 Sounds', fix: '🩺 Fix it', emu: '🕹 Console bench', tech: '📚 Technique library', lab: '🔬 Research lab' };
 function studioTabs() {
     if (!P) return ['arcade', 'puzzle', 'fight', 'sigil']; const g = String(P.genre || ''), out = [];
     if (P.arcade || /craft|life|sim|shooter|warfare|sandbox|open_world|platformer_3d|racing|breakout|falling|memory|skate|shmup/.test(g)) out.push('arcade');
@@ -92,16 +127,20 @@ function navGroups() {
 }
 let navGrp = 'Game', navLock = false;
 function navTabs(tabs) { return tabs.filter(t => t !== 'touch' || !P || P.console === 'ds'); }   /* the bottom-screen editor only exists for Nintendo DS games */
-window.NR_TABS_OK = id => ['kit','identity','assets','level3d','level','chars','art','music','sigil','bracelet','godsim','berea','frontier','engines','mhgb','sound','touch','world','gfx','fight','puzzle','arcade','templates','builder','fit','story','timeline','color','recipes','about','advanced','settings','tech','fix','lab'].indexOf(id) >= 0;
+window.NR_TABS_OK = id => ['kit','identity','assets','sprite3d','level3d','level','chars','art','music','sigil','bracelet','godsim','evolution','berea','frontier','engines','mhgb','sound','touch','world','gfx','fight','puzzle','arcade','templates','builder','fit','story','scenes','emu','timeline','color','recipes','presets','about','advanced','settings','tech','fix','lab'].indexOf(id) >= 0;
+/* tabs that are lists, research or tools rather than a game with options: no live example on those */
+const PV_NO_PREVIEW = { about: 1, tech: 1, lab: 1, advanced: 1, templates: 1, builder: 1, fix: 1, recipes: 1, engines: 1, kit: 1, fit: 1, sprite3d: 1, evolution: 1 };
 function renderAll() {
     navGroups();
     $('#title').textContent = P ? P.meta.title : 'Notareal Game Studio';
     $$('.tabbtn').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     const main = $('#main'); main.innerHTML = '';
     if (!P) { main.append(welcome()); return; }
-    const TABS = { kit: kitTab, identity: identityTab, mhgb: mhgbTab, assets: assetsTab, level3d: level3dTab, level: levelTab, chars: charsTab, art: artTab, music: musicTab, sigil: sigilTab, bracelet: braceletTab, godsim: godsimTab, berea: bereaTab, frontier: frontierTab, engines: enginesTab, sound: soundTab, touch: touchTab, world: worldTab, gfx: gfxTab, fight: fightTab, puzzle: puzzleTab, arcade: arcadeTab, templates: templatesTab, builder: builderTab, fit: fitTab, story: storyTab, timeline: timelineTab, color: colorTab, recipes: recipesTab, about: aboutTab, advanced: advancedTab, settings: settingsTab, tech: techTab, fix: fixTab, lab: labTab };
+    const TABS = { kit: kitTab, identity: identityTab, mhgb: mhgbTab, assets: assetsTab, sprite3d: sprite3dTab, level3d: level3dTab, level: levelTab, chars: charsTab, art: artTab, music: musicTab, sigil: sigilTab, bracelet: braceletTab, godsim: godsimTab, evolution: evolutionTab, berea: bereaTab, frontier: frontierTab, engines: enginesTab, sound: soundTab, touch: touchTab, world: worldTab, gfx: gfxTab, fight: fightTab, puzzle: puzzleTab, arcade: arcadeTab, presets: presetsTab, templates: templatesTab, builder: builderTab, fit: fitTab, story: storyTab, scenes: scenesTab, emu: emuTab, timeline: timelineTab, color: colorTab, recipes: recipesTab, about: aboutTab, advanced: advancedTab, settings: settingsTab, tech: techTab, fix: fixTab, lab: labTab };
     if (typeof TABS[tab] !== 'function') tab = 'level3d';
     TABS[tab](main);
+    /* every customisation tab opens with a live example of the game, so a setting is seen instead of guessed */
+    if (typeof previewCard === 'function' && !PV_NO_PREVIEW[tab]) main.prepend(previewCard(tab));
 }
 function welcome() {
     return el('div', { class: 'welcome' },
@@ -137,6 +176,23 @@ function levelTab(main) {
         el('label', {}, 'Name ', el('input', { value: L.name, onchange: e => { L.name = e.target.value.slice(0, 23); dirty = true; renderAll(); } })),
         el('label', {}, 'Music ', el('select', { onchange: e => { L.song = +e.target.value; dirty = true; } }, ...P.songs.map((s, i) => { const o = el('option', { value: i }, s.name); if (i === L.song) o.selected = true; return o; }))));
     tools.append(el('label', {}, 'Width ', el('input', { type: 'number', min: 16, max: 512, value: L.w, onchange: e => { resizeLevel(L, Math.max(16, Math.min(512, +e.target.value))); renderAll(); } })));
+    tools.append(packPicker('platformer'));
+    /* block-theme platformer themes + 16-bit platformer movement (kit/nrside2d.js). Both are data only: the packer writes
+       the backdrop, lives and physics numbers into META, which the DS and SNES roms already read. */
+    {
+        const style = P.style || {}, curTheme = style.theme || '', curFeel = style.feel || (P.meta.physics && P.meta.physics.preset) || 'classic';
+        const theme = el('select', {}, el('option', { value: '' }, 'Keep the current look'), ...NRSide2D.describe().map(t => { const o = el('option', { value: t.id }, t.name + ' — ' + t.feel_name); if (t.id === curTheme) o.selected = true; return o; }));
+        const feel = el('select', {}, ...NRSide2D.FEEL_IDS().map(id => { const o = el('option', { value: id }, NRKit.PHYSICS[id].name); if (id === curFeel) o.selected = true; return o; }));
+        const lives = el('input', { type: 'number', min: 1, max: 9, value: P.meta.lives });
+        tools.append(el('h3', {}, 'Look & feel'), el('p', { class: 'hint' }, 'block-theme editor level themes set the backdrop and a matching movement preset; classic platformer movement sets gravity, run speed and the speed-dependent jump. Both go into the game data, so the roms read them without a rebuild.'),
+            el('label', {}, 'Theme ', theme), el('label', {}, 'Movement ', feel), el('label', {}, 'Lives ', lives),
+            el('button', { onclick: () => {
+                const r = NRSide2D.apply({ meta: P.meta, style: P.style }, { theme: theme.value || undefined, feel: feel.value, lives: +lives.value });
+                if (!r.ok) return notify(r.problems.join(' '));
+                P.meta = r.project.meta; P.style = r.project.style; dirty = true; lastCheck = null; renderAll();
+                notify('Applied ' + (r.meta.theme || 'movement') + ' (' + (r.meta.feel || 'unchanged') + '). The DS and SNES exports pick it up when you build.');
+            } }, 'Apply style'));
+    }
     tools.append(el('h3', {}, 'Tiles'));
     const tpal = el('div', { class: 'palette' }); tools.append(tpal);
     P.tileset.cols.forEach((col, i) => {
@@ -148,11 +204,31 @@ function levelTab(main) {
     const RL = { start: 'Start grid (your car)', walker: 'Rival car', coin: 'Boost pad', check: 'Checkpoint (drive order)', goal: 'Finish line' };
     for (const o of OBJ) {
         if (P.miniMode === 'race' && !RL[o.type]) continue;
+        if (o.type === 'power') {           /* drawn from its own shape, not a sprite */
+            const w = NR2DPowers.info(powerPick) || NR2DPowers.LIST[0];
+            const b = el('div', { class: 'pick' + (brush.kind === 'obj' && brush.id === 'power' ? ' on' : ''), title: 'Power-up: ' + w.name, onclick: () => { brush = { kind: 'obj', id: 'power' }; renderAll(); } });
+            const c = el('canvas', { width: 40, height: 40 }); NR2DPowers.draw(c.getContext('2d'), 4, 4, 32, w.id, 0);
+            b.append(c, el('small', {}, 'Power')); opal.append(b);
+            continue;
+        }
         const s = P.sprites[o.icon]; if (!s) continue;
         const b = el('div', { class: 'pick' + (brush.kind === 'obj' && brush.id === o.type ? ' on' : ''), title: (P.miniMode === 'race' && RL[o.type]) || o.label, onclick: () => { brush = { kind: 'obj', id: o.type }; renderAll(); } });
         thumb(b, s.image, s.w, s.h, 0, s.h > 16 ? 1 : 2); opal.append(b);
     }
     const er = el('div', { class: 'pick' + (brush.kind === 'erase' ? ' on' : ''), onclick: () => { brush = { kind: 'erase' }; renderAll(); } }, '🧽'); opal.append(er);
+    /* the eight powers: each one is a pickup object, one active at a time */
+    {
+        const ppal = el('div', { class: 'palette' });
+        for (const w of NR2DPowers.LIST) {
+            const b = el('div', { class: 'pick' + (brush.kind === 'obj' && brush.id === 'power' && powerPick === w.id ? ' on' : ''), title: w.name + ': ' + w.about, onclick: () => { powerPick = w.id; brush = { kind: 'obj', id: 'power' }; renderAll(); } });
+            const c = el('canvas', { width: 40, height: 40 }); NR2DPowers.draw(c.getContext('2d'), 4, 4, 32, w.id, 0);
+            b.append(c, el('small', {}, w.name)); ppal.append(b);
+        }
+        const w = NR2DPowers.info(powerPick) || NR2DPowers.LIST[0];
+        tools.append(el('h3', {}, '⚡ Power-ups'),
+            el('p', { class: 'hint' }, 'Pick a power-up, then click the level to place it. The hero picks it up on touch; only one power is active at a time, and a new pickup replaces the old one.'),
+            ppal, el('p', { class: 'hint' }, w.name + ': ' + w.about));
+    }
     if (P.miniMode === 'race') raceSettings(tools);
     tools.append(el('p', { class: 'hint' }, P.miniMode === 'race' ? 'Paint road tiles, put the start grid, rival cars and checkpoints in driving order, and the finish line. Grass and sand slow you down, water sends you back to the last checkpoint, fences and trees are walls.' : 'Click or drag to paint. Right-click removes things. Tip: put the goal flag at the end!'),
         el('button', { class: 'go', onclick: () => { lastCheck = { li: curLevel, r: NRKit.checkLevel(P, curLevel) }; renderAll(); } }, '🩺 Check this level'));
@@ -173,7 +249,7 @@ function levelTab(main) {
         else if (brush.kind === 'tile') L.map[y * L.w + x] = brush.id;
         else if (brush.kind === 'obj') {
             if (brush.id === 'start') L.objects = L.objects.filter(o => o.type !== 'start');
-            if (!L.objects.some(o => o.x === x && o.y === y)) L.objects.push({ type: brush.id, x, y });
+            if (!L.objects.some(o => o.x === x && o.y === y)) L.objects.push(brush.id === 'power' ? { type: 'power', power: powerPick, x, y } : { type: brush.id, x, y });
         }
         dirty = true; drawLevel(cv, L);
     };
@@ -195,6 +271,7 @@ async function drawLevel(cv, L) {
     const ts = await loadImage(P.tileset.image);
     for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) { const t = L.map[y * L.w + x]; if (t) g.drawImage(ts, t * 16, 0, 16, 16, x * 16 * S, y * 16 * S, 16 * S, 16 * S); }
     for (const o of L.objects) {
+        if (o.type === 'power') { const w = NR2DPowers.info(o.power); NR2DPowers.draw(g, o.x * 16 * S + 4, o.y * 16 * S + 4, 24, w ? w.id : 'speed', 0); continue; }
         const icon = OBJ.find(k => k.type === o.type).icon, s = P.sprites[icon]; if (!s) continue;
         const im = await loadImage(s.image), dy = o.type === 'goal' ? -16 : (o.type === 'start' ? 16 - s.h : 0);
         g.drawImage(im, 0, 0, s.w, s.h, o.x * 16 * S, (o.y * 16 + dy) * S, s.w * S, s.h * S);
@@ -217,7 +294,7 @@ function charsTab(main) {
     const cur = el('div', { class: 'row' }); thumb(cur, P.sprites.hero.image, P.sprites.hero.w, P.sprites.hero.h, 0, 4).then(() => {}); box.append(cur);
     box.append(el('h3', {}, 'Pick a premade hero'));
     box.append(el('div', { class: 'row' }, ...byStyle(LIB.sprites.filter(s => s.role === 'hero')).map(s => { const b = el('div', { class: 'pick', onclick: () => { P.sprites.hero = spriteRef(s); dirty = true; renderAll(); } }); thumb(b, 'lib:' + s.png, s.w, s.h, 0, s.h > 32 ? 2 : 3); b.append(el('small', {}, s.name)); return b; })));
-    box.append(el('div', { class: 'row' }, el('button', { class: 'big alt', onclick: faceWrapMaker }, '📸 Face wrap maker (use your own face)')), builderUI());
+    box.append(el('div', { class: 'row' }, el('button', { class: 'big alt', onclick: faceWrapMaker }, '📸 Face wrap maker (use your own face)')), el('p', { class: 'hint' }, 'For the 3D characters: the 3D level builder (Person tool) sets each person’s body, clothes and face picture, and its “🧍 Player look” panel does the same for the hero — including uploaded T-shirt, shirt, top, dress and full body suit pictures.'), builderUI());
     box.append(el('h3', {}, 'Enemies and items'));
     const roles = ['walker', 'hopper', 'flyer', 'coin', 'goal', 'spring', 'heart', 'check'];
     for (const r of roles) {
@@ -229,11 +306,11 @@ function charsTab(main) {
     }
     main.append(box);
 }
-/* Character builder: proportions measured from the SmackDown vs Raw 2009 shared skeleton (BODY), our own drawing code */
+/* Character builder: proportions measured from the a DS wrestling game shared skeleton (BODY), our own drawing code */
 const HAIR = ['short', 'long', 'bun', 'mohawk', 'curly', 'bald', 'cap', 'ponytail'];
 let CB = { size: 'realistic', build: 'average', skin: '#c99a76', hair: '#2a1d14', hairStyle: 'short', shirt: '#3c78d8', pants: '#2b3350', shoes: '#ececec', glasses: false, beard: false, apron: false };
 function builderUI() {
-    const wrap = el('div', { class: 'builder' }), prev = el('div', { class: 'row' });
+    const wrap = el('div', { class: 'builder', id: 'charbuilder' }), prev = el('div', { class: 'row' });
     const field = (label, input) => el('label', {}, label + ' ', input);
     const color = k => el('input', { type: 'color', value: CB[k], oninput: e => { CB[k] = e.target.value; draw(); } });
     const sel = (k, opts) => el('select', { onchange: e => { CB[k] = e.target.value; draw(); } }, ...opts.map(o => { const op = el('option', { value: o }, o); if (o === CB[k]) op.selected = true; return op; }));
@@ -244,8 +321,8 @@ function builderUI() {
         const g = c.getContext('2d'); g.imageSmoothingEnabled = false; const t = el('canvas'); t.width = sheet.w; t.height = sheet.h;
         t.getContext('2d').putImageData(new ImageData(sheet.data, sheet.w, sheet.h), 0, 0); g.drawImage(t, 0, 0, c.width, c.height); prev.append(c);
     }
-    wrap.append(el('h3', {}, 'Character builder'),
-        el('p', { class: 'hint' }, 'Body proportions come from the measured shared skeleton in WWE SmackDown vs Raw 2009 (DS): legs half the height, arm span equal to height, about 7 heads tall, bulk from lean to heavy. Frames: idle, walk, walk, jump, hurt.'),
+    wrap.append(el('h3', {}, '🧍 Character editor'),
+        el('p', { class: 'hint' }, 'Body proportions come from the measured shared skeleton in WWE a DS wrestling game (DS): legs half the height, arm span equal to height, about 7 heads tall, bulk from lean to heavy. Frames: idle, walk, walk, jump, hurt.'),
         el('div', { class: 'row wrap' }, field('Size', sel('size', ['classic', 'realistic'])), field('Build', sel('build', ['lean', 'average', 'heavy'])), field('Hair', sel('hairStyle', HAIR)),
             field('Skin', color('skin')), field('Hair colour', color('hair')), field('Shirt', color('shirt')), field('Pants', color('pants')), field('Shoes', color('shoes')),
             field('Glasses', chk('glasses')), field('Beard', chk('beard')), field('Apron', chk('apron'))),
@@ -356,7 +433,7 @@ async function importSheet(role) {
 /* ------------------------------------------------------------------ art: tiles, background, image converter */
 function artTab(main) {
     const box = el('div', { class: 'pane' });
-    box.append(styleBar(), el('h2', {}, 'World art'), el('h3', {}, 'Tile set'));
+    box.append(styleBar(), el('h2', {}, 'World art'), artDirectorPanel(), el('h3', {}, 'Tile set'));
     box.append(el('div', { class: 'row' }, ...byStyle(LIB.tilesets).map(t => { const b = el('div', { class: 'pick' + (P.tileset.image === 'lib:' + t.png ? ' on' : ''), onclick: () => { P.tileset = { image: 'lib:' + t.png, cols: t.tiles.map(x => x.col), names: t.tiles.map(x => x.name) }; dirty = true; renderAll(); } }); thumb(b, 'lib:' + t.png, 16 * t.tiles.length, 16, 0, 2); b.append(el('small', {}, t.name)); return b; })));
     const tl = el('div', { class: 'row wrap' });
     P.tileset.cols.forEach((c, i) => { const cell = el('div', { class: 'tilecell' }); thumb(cell, P.tileset.image, 16, 16, i, 3);
@@ -446,7 +523,7 @@ function settingsTab(main) {
         el('label', {}, 'Lives ', el('input', { type: 'number', min: 1, max: 9, value: M.lives, onchange: e => { M.lives = +e.target.value; dirty = true; } })),
         el('label', {}, 'Title music ', el('select', { onchange: e => { M.titleSong = +e.target.value; dirty = true; } }, ...P.songs.map((s, i) => { const o = el('option', { value: i }, s.name); if (i === M.titleSong) o.selected = true; return o; }))),
         consoleSwitch(), openingSection(), el('h3', {}, 'How the hero moves (Technique Library)'));
-    const G = GENRES.types.find(g => g.id === P.genre); if (G) box.prepend(el('div', { class: 'genreinfo' }, el('b', {}, 'Game type: ' + G.name), el('p', {}, G.about), el('small', {}, 'Learns from: ' + G.learns_from.slice(0, 6).join(', '))));
+    const G = GENRES.types.find(g => g.id === P.genre); if (G) box.prepend(el('div', { class: 'genreinfo' }, el('b', {}, 'Game type: ' + G.name), el('p', {}, G.about), el('small', {}, 'Core systems: ' + ((G.systems || []).slice(0, 6).join(', ') || '-'))));
     for (const [id, ph] of Object.entries(NRKit.PHYSICS)) {
         box.append(el('div', { class: 'card' + (M.physics.preset === id ? ' on' : ''), onclick: () => { M.physics = Object.assign({ preset: id }, ph); dirty = true; renderAll(); } }, el('b', {}, ph.name), el('small', {}, ph.source)));
     }
@@ -613,7 +690,8 @@ function saveFile() { if (!P) return; download((P.meta.title || 'game').replace(
 async function exportRom() {
     if (!P) return;
     if (P.sigil && String(P.genre) === 'music_maker') return P.console === 'pc' ? download((P.sigil.name || 'song').replace(/\W+/g, '_') + '.wav', NRSigil.renderWav(P.sigil, { bars: P.sigil.songmode ? P.sigil.chainlen : 4 }).wav, 'audio/wav') : exportSigilRom();
-    if (P.bracelet && P.console === 'ds') return exportBraceletRom();
+    /* a bracelet project that is also the 3D town exports the town from Build; the bench ROM has its own button */
+    if (P.bracelet && P.console === 'ds') return (P.level3d && P.arcade && String(P.genre) === 'platformer_3d') ? exportArcadeDS() : exportBraceletRom();
     if (P.godsim && P.console === 'ds') return exportGodsimRom();
     if (P.console === 'n64' && String(P.genre) === 'wrestling') return exportWrestle64Rom();
     if (P.fight && P.console === 'ds' && String(P.genre) === 'wrestling') return exportWrestleRom();
@@ -650,8 +728,10 @@ async function exportRom() {
 
 /* ------------------------------------------------------------------ test play (same rules as the DS engine) */
 async function testPlay() {
-    if (P && P.sigil && String(P.genre) === 'music_maker') return sigilPlay();
     if (!P) return;
+    /* a project with a built 3D world plays that world: the Hollow / town, not only its tool screen */
+    if (P.level3d && Array.isArray(P.level3d.objs) && P.level3d.objs.length && typeof playWorld3D === 'function') return playWorld3D();
+    if (P.sigil && String(P.genre) === 'music_maker') return notify('This project is a song, not a game: edit it on the Sigil tab and press ▶ Play there to hear it. Play here is for games.');
     /* only the 2D platformer has a canvas player here; every other game type runs as a built ROM in an emulator */
     if (!P.levels || !P.levels.length || (P.kit && P.kit.engine !== 'side2d')) {
         notify('This game type does not have a canvas player in the studio. Building the ROM now: press "▶ Play in an emulator" in the build window (it uses an emulator installed on this computer, and tells you which one to install if there is none).');
@@ -668,47 +748,57 @@ async function testPlay() {
     const col = (x, y) => { const mx = Math.floor(x / 16), my = Math.floor(y / 16); if (mx < 0 || mx >= L.w) return 1; if (my < 0 || my >= L.h) return 0; return cols[L.map[my * L.w + mx]] || 0; };
     const hero = sp.hero, hw = hero.w - 4, hh = hero.h - 2;
     const st = L.objects.find(o => o.type === 'start') || { x: 2, y: 11 };
-    let px = st.x * 16 + (16 - hw) / 2, py = st.y * 16 + 16 - hh, vx = 0, vy = 0, ground = false, coy = 0, jb = 0, camx = 0, camy = 64, dir = 1, frame = 0, coins = 0, dead = 0, clear = 0, score = 0;
+    let px = st.x * 16 + (16 - hw) / 2, py = st.y * 16 + 16 - hh, vx = 0, vy = 0, ground = false, coy = 0, jb = 0, camx = 0, camy = 64, dir = 1, frame = 0, coins = 0, dead = 0, clear = 0, score = 0, lives = (P.meta && P.meta.lives) || 3, pw = null, air = 0;
     const acts = L.objects.filter(o => o.type !== 'start').map(o => ({ ...o, ax: o.x * 16, ay: o.y * 16, vx: o.type === 'walker' ? -0.5 : o.type === 'flyer' ? -0.6 : 0, vy: 0, alive: true, t: 0, st: 0, y0: o.y * 16 }));
     const solidish = c => c === 1 || c === 2;
     let prevJump = false;
     function step() {
         frame++;
+        pw = NR2DPowers.tick(pw);
         const jumpHeld = keys['z'] || keys['Z'] || keys[' '] || keys['ArrowUp'], jumpPressed = jumpHeld && !prevJump; prevJump = jumpHeld;
-        if (dead) { dead++; vy += ph.gravity; py += vy; if (dead > 90) { dead = 0; px = st.x * 16; py = st.y * 16 + 16 - hh; vx = vy = 0; } return; }
+        if (dead) { dead++; vy += ph.gravity; py += vy; if (dead > 90) { dead = 0; px = st.x * 16; py = st.y * 16 + 16 - hh; vx = vy = 0; lives = Math.max(1, lives - 1); } return; }
         if (clear) { clear++; return; }
-        const maxv = (keys['x'] || keys['X']) ? ph.runFast : ph.run;
+        const maxv = ((keys['x'] || keys['X']) ? ph.runFast : ph.run) * NR2DPowers.speedMul(pw);
         if (keys['ArrowLeft']) { vx = Math.max(-maxv, vx - ph.accel); dir = 0; } else if (keys['ArrowRight']) { vx = Math.min(maxv, vx + ph.accel); dir = 1; } else vx = vx > 0 ? Math.max(0, vx - ph.accel) : Math.min(0, vx + ph.accel);
         let nx = px + vx;
         if (vx > 0 && [py, py + hh / 2, py + hh - 1].some(y => col(nx + hw - 1, y) === 1)) { nx = Math.floor((nx + hw - 1) / 16) * 16 - hw; vx = 0; }
         if (vx < 0 && [py, py + hh / 2, py + hh - 1].some(y => col(nx, y) === 1)) { nx = Math.floor(nx / 16) * 16 + 16; vx = 0; }
         px = Math.max(0, nx);
         jb = jumpPressed ? 6 : Math.max(0, jb - 1); coy = ground ? 6 : Math.max(0, coy - 1);
-        if (jb && coy) { let j = ph.jump; if (ph.jumpRun && ph.runFast) j += (ph.jumpRun - ph.jump) * Math.min(Math.abs(vx), ph.runFast) / ph.runFast; vy = -j; jb = coy = 0; ground = false; }
+        if (jb && coy) { let j = ph.jump; if (ph.jumpRun && ph.runFast) j += (ph.jumpRun - ph.jump) * Math.min(Math.abs(vx), ph.runFast) / ph.runFast; vy = -j * NR2DPowers.jumpMul(pw); jb = coy = 0; ground = false; air = 0; }
+        else if (jb && NR2DPowers.on(pw, 'double') && air < 1) { vy = -ph.jump * 0.9; jb = 0; air = 1; }
         let gr = ph.gravity; if (vy < 0 && !jumpHeld) gr *= 2; vy = Math.min(ph.maxFall || 6, vy + gr);
         let ny = py + vy; ground = false;
         if (vy >= 0) { for (const sx of [px + 1, px + hw - 2]) { const c = col(sx, ny + hh), top = Math.floor((ny + hh) / 16) * 16; if (c === 1 || (c === 2 && py + hh <= top)) { ny = top - hh; vy = 0; ground = true; break; } } }
         else if (col(px + 1, ny) === 1 || col(px + hw - 2, ny) === 1) { ny = Math.floor(ny / 16) * 16 + 16; vy = 0; }
-        py = ny;
+        py = ny; if (ground) air = 0;
         if (col(px + hw / 2, py + hh - 2) === 3 || py > L.h * 16 + 32) { dead = 1; vy = -4; }
         for (const a of acts) {
             if (!a.alive) continue; a.t++;
-            if (a.type === 'walker' || a.type === 'hopper') {
-                if (a.st) { if (++a.st > 24) a.alive = false; continue; }
-                if (a.type === 'hopper') { const gnd = solidish(col(a.ax + 8, a.ay + 16)); if (gnd && a.vy >= 0 && a.t % 70 === 0) { a.vy = -4; a.vx = (px < a.ax ? -1 : 1) * 0.75; } if (gnd && a.vy >= 0 && a.t % 70 > 2) a.vx = 0; }
-                a.vy = Math.min(5, a.vy + ph.gravity); a.ax += a.vx;
-                if ((a.vx < 0 && col(a.ax, a.ay + 8) === 1) || (a.vx > 0 && col(a.ax + 15, a.ay + 8) === 1)) { a.vx = -a.vx; a.ax += a.vx * 2; }
-                if (a.type === 'walker') { const fx = a.vx < 0 ? a.ax - 1 : a.ax + 16; if (!solidish(col(fx, a.ay + 17)) && col(a.ax + 8, a.ay + 17)) a.vx = -a.vx; }
-                a.ay += a.vy; if (a.vy >= 0 && (solidish(col(a.ax + 3, a.ay + 16)) || solidish(col(a.ax + 12, a.ay + 16)))) { a.ay = Math.floor((a.ay + 16) / 16) * 16 - 16; a.vy = 0; }
+            const frozen = NR2DPowers.on(pw, 'freeze');
+            if (!frozen) {
+                if (a.type === 'walker' || a.type === 'hopper') {
+                    if (a.st) { if (++a.st > 24) a.alive = false; continue; }
+                    if (a.type === 'hopper') { const gnd = solidish(col(a.ax + 8, a.ay + 16)); if (gnd && a.vy >= 0 && a.t % 70 === 0) { a.vy = -4; a.vx = (px < a.ax ? -1 : 1) * 0.75; } if (gnd && a.vy >= 0 && a.t % 70 > 2) a.vx = 0; }
+                    a.vy = Math.min(5, a.vy + ph.gravity); a.ax += a.vx;
+                    if ((a.vx < 0 && col(a.ax, a.ay + 8) === 1) || (a.vx > 0 && col(a.ax + 15, a.ay + 8) === 1)) { a.vx = -a.vx; a.ax += a.vx * 2; }
+                    if (a.type === 'walker') { const fx = a.vx < 0 ? a.ax - 1 : a.ax + 16; if (!solidish(col(fx, a.ay + 17)) && col(a.ax + 8, a.ay + 17)) a.vx = -a.vx; }
+                    a.ay += a.vy; if (a.vy >= 0 && (solidish(col(a.ax + 3, a.ay + 16)) || solidish(col(a.ax + 12, a.ay + 16)))) { a.ay = Math.floor((a.ay + 16) / 16) * 16 - 16; a.vy = 0; }
+                }
+                if (a.type === 'flyer') { a.ax += a.vx; if (a.t % 160 === 0) a.vx = -a.vx; a.ay = a.y0 + Math.sin(a.t * 300 / 32768 * Math.PI * 2) * 20; }
             }
-            if (a.type === 'flyer') { a.ax += a.vx; if (a.t % 160 === 0) a.vx = -a.vx; a.ay = a.y0 + Math.sin(a.t * 300 / 32768 * Math.PI * 2) * 20; }
+            if (NR2DPowers.on(pw, 'magnet') && a.type === 'coin') {
+                const dx = px + hw / 2 - (a.ax + 8), dy = py + hh / 2 - (a.ay + 8), d = Math.hypot(dx, dy) || 1;
+                if (d < 80) { a.ax += dx / d * 3; a.ay += dy / d * 3; }
+            }
             const bh = a.type === 'goal' ? 224 : 16, by = a.type === 'goal' ? a.ay - 208 : a.ay;
             if (!(px < a.ax + 14 && a.ax + 2 < px + hw && py < by + bh && by + 2 < py + hh)) continue;
-            if (a.type === 'coin') { a.alive = false; coins++; score += 10; }
-            else if (a.type === 'heart') { a.alive = false; score += 50; }
+            if (a.type === 'coin') { a.alive = false; const n = NR2DPowers.coinMul(pw); coins += n; score += 10 * n; }
+            else if (a.type === 'heart') { a.alive = false; lives++; score += 50; }
+            else if (a.type === 'power') { a.alive = false; const w = NR2DPowers.info(a.power); if (w) { if (w.instant) lives++; else pw = NR2DPowers.grant(pw, w.id); score += 100; } }
             else if (a.type === 'spring' && vy > 0) { vy = -ph.jump * 1.6; a.st = 8; }
             else if (a.type === 'goal') { clear = 1; score += 1000; }
-            else if (['walker', 'hopper', 'flyer'].includes(a.type) && !a.st) { if (vy > 0 && py + hh < a.ay + 10) { a.st = 1; if (a.type === 'flyer') a.alive = false; vy = -ph.jump * 0.6; score += 100; } else { dead = 1; vy = -4; } }
+            else if (['walker', 'hopper', 'flyer'].includes(a.type) && !a.st) { if (vy > 0 && py + hh < a.ay + 10) { a.st = 1; if (a.type === 'flyer') a.alive = false; vy = -ph.jump * 0.6; score += 100; } else if (!NR2DPowers.on(pw, 'shield')) { dead = 1; vy = -4; } }
         }
         const tx = px + hw / 2 - 112 + (dir ? 16 : -16); camx += (tx - camx) / 6; camx = Math.max(0, Math.min(L.w * 16 - 256, camx));
         const ty = py - 100; camy += (ty - camy) / 6; camy = Math.max(0, Math.min(L.h * 16 - 192, camy));
@@ -718,14 +808,18 @@ async function testPlay() {
         if (bg) { const bx = -((camx / 2) % 256); g.drawImage(bg, bx, -camy / 4); g.drawImage(bg, bx + 256, -camy / 4); }
         const cx = Math.floor(camx), cy = Math.floor(camy);
         for (let my = 0; my < L.h; my++) for (let mx = Math.floor(cx / 16); mx <= Math.floor(cx / 16) + 16 && mx < L.w; mx++) { const t = L.map[my * L.w + mx]; if (t) g.drawImage(ts, t * 16, 0, 16, 16, mx * 16 - cx, my * 16 - cy, 16, 16); }
-        for (const a of acts) { if (!a.alive) continue; const s = sp[OBJ.find(o => o.type === a.type).icon]; if (!s) continue;
+        for (const a of acts) {
+            if (!a.alive) continue;
+            if (a.type === 'power') { NR2DPowers.draw(g, Math.round(a.ax - cx + 1), Math.round(a.ay - cy + 1), 14, a.power, frame); continue; }
+            const s = sp[OBJ.find(o => o.type === a.type).icon]; if (!s) continue;
             let f = 0; if (a.type === 'coin') f = (frame >> 3) & 3; else if (a.st && a.type !== 'spring') f = 2; else if (a.type === 'spring') { f = a.st ? 1 : 0; if (a.st) a.st--; } else f = (frame >> 4) & 1;
             g.drawImage(s.im, (f % s.frames) * s.w, 0, s.w, s.h, Math.round(a.ax - cx), Math.round(a.ay - cy - (a.type === 'goal' ? 16 : 0)), s.w, s.h); }
         const hf = dead ? 4 : !ground ? 3 : vx ? 1 + ((frame >> 3) & 1) : 0;
         g.save(); const hx = Math.round(px - (hero.w - hw) / 2 - cx), hy = Math.round(py - (hero.h - hh) - cy);
         if (!dir) { g.translate(hx + hero.w, hy); g.scale(-1, 1); g.drawImage(hero.im, hf * hero.w, 0, hero.w, hero.h, 0, 0, hero.w, hero.h); } else g.drawImage(hero.im, hf * hero.w, 0, hero.w, hero.h, hx, hy, hero.w, hero.h);
         g.restore();
-        g.fillStyle = '#fff'; g.font = '8px monospace'; g.fillText(`SCORE ${score}  COINS ${coins}`, 4, 10);
+        g.fillStyle = '#fff'; g.font = '8px monospace'; g.fillText(`SCORE ${score}  COINS ${coins}  LIVES ${lives}`, 4, 10);
+        if (pw) { const w = NR2DPowers.info(pw.id); g.fillStyle = w ? w.colour : '#fff'; g.fillText(`${w ? w.name.toUpperCase() : pw.id} ${NR2DPowers.left(pw)}s`, 4, 20); }
         if (clear) { g.font = 'bold 14px monospace'; g.fillText('LEVEL CLEAR!', 80, 90); }
     }
     let last = performance.now(), acc = 0;

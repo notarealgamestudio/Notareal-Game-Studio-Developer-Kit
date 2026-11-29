@@ -8,4 +8,15 @@ for (const seed of [1, 2, 3, 4]) { const g = A.create('basketball', { seconds: 6
 }
 // determinism
 const run = sd => { const g = A.create('basketball', {}, { seed: sd }); for (let i = 0; i < 1500; i++) g.step({ ArrowRight: i % 50 < 30, z: i % 70 === 0 }); return JSON.stringify(g.s.score) + g.s.t; }; t('deterministic', run(9) === run(9));
+// roster depth, hidden unlock, initials and the court corners
+const D = A.BASKETBALL_DESIGN();
+t('every player has nine ratings and a look', D.home.players.every(p => ['speed', 'shooting', 'three', 'dunk', 'passing', 'blocking', 'stealing', 'defense', 'stamina'].every(k => typeof p[k] === 'number') && p.skin && p.hair), JSON.stringify(D.home.players[0]));
+D.hidden[0].unlock = 'score'; D.hidden[0].need = 1;
+const ug = A.create('basketball', { design: D, seconds: 20 }, { seed: 2 });
+t('baskets are in the top corners', ug.s.hoops.away[0] < 70 && ug.s.hoops.home[0] > 250 && ug.s.hoops.home[1] < 120, JSON.stringify(ug.s.hoops));
+ug.s.t = 0; ug.s.score[0] = 7; ug.s.score[1] = 3; ug.step({});
+t('secret unlocks at the buzzer', D.hidden[0].unlocked && ug.s.status === 'entry' && ug.s.newUnlocks.includes('Cosmo'), ug.s.status + ' ' + JSON.stringify(ug.s.newUnlocks));
+for (const ch of ['a', 'b', 'c']) { ug.step({ [ch]: true }); ug.step({}); }
+ug.step({ Enter: true });
+t('initials create a high-score row', ug.s.status === 'scoreboard' && ug.s.scores[0].name === 'ABC' && D.scores[0].score === 7, JSON.stringify(ug.s.scores));
 console.log('basketball', ok, 'pass', bad, 'fail'); process.exit(bad ? 1 : 0);

@@ -1,11 +1,11 @@
-/* nrside2d.js - Super Mario World + Super Mario Maker style presets for the ds/side2d platformer.
+/* nrside2d.js - 16-bit platformer + block-theme platformer style presets for the ds/side2d platformer.
  *
  * Two ideas, both data-only (they land in project.meta, which kit/nrkit.js already writes into the META
  * section of the game block - no engine change, no rebuild):
  *
- *   themes  Mario Maker's level themes: one choice sets the backdrop colour and the default feel
- *           (grass / cave / castle / ghost house, the four a Mario game starts from).
- *   feels   Super Mario World's movement: the measured movement presets already in NR.PHYSICS
+ *   themes  block-theme editor's level themes: one choice sets the backdrop colour and the default feel
+ *           (grass / cave / castle / ghost house, the four a platformer starts from).
+ *   feels   16-bit platformer's movement: the measured movement presets already in NR.PHYSICS
  *           (classic is documented as SMW's run/P-speed and speed-dependent jump), so nothing here
  *           invents numbers.
  *
@@ -22,13 +22,13 @@
     const kit = () => isNode ? require('./nrkit.js') : root.NRKit;
 
     S.THEMES = {
-        grass: { name: 'Overworld (grass)', source: 'Super Mario World: bright sky, green hills', backdrop: [100, 170, 240], feel: 'classic', lives: 3,
-                 note: 'The default Mario look: blue sky, classic run and P-speed jump.' },
-        cave: { name: 'Underground (cave)', source: 'Super Mario World: dark cave, tighter control', backdrop: [14, 14, 24], feel: 'snappy', lives: 3,
+        grass: { name: 'Overworld (grass)', source: '16-bit platformer: bright sky, green hills', backdrop: [100, 170, 240], feel: 'classic', lives: 3,
+                 note: 'The default platformer look: blue sky, classic run and P-speed jump.' },
+        cave: { name: 'Underground (cave)', source: '16-bit platformer: dark cave, tighter control', backdrop: [14, 14, 24], feel: 'snappy', lives: 3,
                 note: 'Near-black backdrop. Snappy movement so tight cave jumps stay fair.' },
-        castle: { name: 'Castle', source: 'Super Mario World: castle interiors, hazards', backdrop: [44, 16, 14], feel: 'classic', lives: 3,
+        castle: { name: 'Castle', source: '16-bit platformer: castle interiors, hazards', backdrop: [44, 16, 14], feel: 'classic', lives: 3,
                   note: 'Dark red backdrop; classic feel, for hazard-heavy levels.' },
-        ghost: { name: 'Ghost house', source: 'Super Mario World: ghost houses, slow floating', backdrop: [30, 22, 46], feel: 'floaty', lives: 5,
+        ghost: { name: 'Ghost house', source: '16-bit platformer: ghost houses, slow floating', backdrop: [30, 22, 46], feel: 'floaty', lives: 5,
                  note: 'Purple backdrop, floaty jumps and an extra life, for slower puzzle levels.' }
     };
     S.THEME_IDS = () => Object.keys(S.THEMES);

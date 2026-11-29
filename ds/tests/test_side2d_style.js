@@ -1,4 +1,4 @@
-/* ds/side2d style presets: Super Mario World movement + Super Mario Maker themes, packed for real.
+/* ds/side2d style presets: 16-bit platformer movement + block-theme platformer themes, packed for real.
  * The claim is data-only, so this test packs the example project with the kit's own assets and reads the
  * META section back: backdrop colour, lives and every physics number have to be the chosen ones.
  */
@@ -17,10 +17,10 @@ const section = (block, id) => {
 };
 
 /* themes and feels */
-t('four Mario Maker themes', S.THEME_IDS().length === 4 && ['grass', 'cave', 'castle', 'ghost'].every(k => !!S.THEMES[k]));
+t('four block-theme editor themes', S.THEME_IDS().length === 4 && ['grass', 'cave', 'castle', 'ghost'].every(k => !!S.THEMES[k]));
 t('themes use real movement presets', S.describe().every(x => S.FEEL_IDS().includes(x.feel)));
 t('every theme has a backdrop and lives', S.describe().every(x => x.backdrop.length === 3 && x.backdrop.every(v => v >= 0 && v <= 255) && x.lives >= 1));
-t('classic is Super Mario World', /Super Mario World/.test(NR.PHYSICS.classic.source));
+t('classic is 16-bit platformer', /16-bit platformer/.test(NR.PHYSICS.classic.source));
 
 /* validation */
 t('an unknown theme is refused', (() => { const v = S.validate({ theme: 'water' }); return !v.ok && /unknown theme/.test(v.problems.join(' ')); })());

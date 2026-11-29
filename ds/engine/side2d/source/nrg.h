@@ -26,7 +26,10 @@ typedef struct {
 } NrgMeta;
 
 enum { COL_EMPTY, COL_SOLID, COL_PLATFORM, COL_HAZARD };
-enum { OB_START, OB_COIN, OB_WALKER, OB_HOPPER, OB_GOAL, OB_SPRING, OB_HEART, OB_CHECK, OB_FLYER, OB_TYPES };
+/* Types 9-16 are the eight power-ups. The type byte itself is 9 + the power index, so the existing
+   four-byte object record needs no extra payload byte. */
+enum { OB_START, OB_COIN, OB_WALKER, OB_HOPPER, OB_GOAL, OB_SPRING, OB_HEART, OB_CHECK, OB_FLYER, OB_POWER, OB_TYPES };
+#define OB_POWER_COUNT 8
 enum { SH_HERO, SH_WALKER, SH_HOPPER, SH_FLYER, SH_COIN, SH_GOAL, SH_SPRING, SH_HEART, SH_CHECK, SH_COUNT };
 enum { SFX_JUMP, SFX_COIN, SFX_STOMP, SFX_HURT, SFX_GOAL, SFX_SPRING, SFX_1UP, SFX_COUNT };
 

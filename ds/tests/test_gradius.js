@@ -1,6 +1,6 @@
-/* Gradius-style campaign for ds/arcade: four stages, carrier power-ups, and a playthrough that finishes.
+/* four-stage campaign campaign for ds/arcade: four stages, carrier power-ups, and a playthrough that finishes.
  * The point of this file is the last part: a simple autopilot has to beat all four stages with the lives
- * the game gives you, otherwise "beatable, unlike Gradius III" is just a claim.
+ * the game gives you, otherwise "beatable, unlike Nova III" is just a claim.
  */
 const A = require('../kit/nrgradius.js');   // loads nrarcade.js and adds the campaign
 let ok = 0, bad = 0;
@@ -21,9 +21,9 @@ t('one common capsule carrier per stage', D.stages.every(st => st.types.filter(x
 t('the capsule is the same magenta enemy everywhere', new Set(D.stages.map(st => st.types.find(x => x.carrier === 'common').tint)).size === 1);
 t('the special carrier is never the capsule and never a second special', D.stages.every(st => st.types.filter(x => x.carrier === 'special').length === 1 && st.types[st.carrier].carrier === 'special'));
 
-/* ---- Gradius, but beatable: a difficulty ladder with ceilings ---- */
+/* ---- Nova, but beatable: a difficulty ladder with ceilings ---- */
 t('difficulty climbs every stage', L.every((x, i) => i === 0 || (x.enemy_hp >= L[i - 1].enemy_hp && x.boss_hp > L[i - 1].boss_hp && x.enemies >= L[i - 1].enemies)));
-t('enemy fire never gets Gradius III fast', L.every(x => x.fastest_enemy_fire >= 55));
+t('enemy fire never gets Nova III fast', L.every(x => x.fastest_enemy_fire >= 55));
 t('bosses stay under 60 hp', L.every(x => x.boss_hp <= 60));
 t('the campaign gives real lives and a stage-clear bonus life', A.DEFAULTS.gradius.lives >= 5);
 t('boss hp is monotonic and the last stage is the hardest', L[3].boss_hp > L[0].boss_hp && L[3].enemies > L[0].enemies);
@@ -106,7 +106,7 @@ t('specials are exactly the four exclusives', (() => {
 })());
 t('no power-up other than the rack ever drops', runs.every(r => [...r.seen].every(id => A.GRADIUS_POWERUPS[id])));
 
-/* ---- picks carry across stages (Gradius) ---- */
+/* ---- picks carry across stages (Nova) ---- */
 const g2 = make(7);
 let stageAtFirstPick = -1;
 for (let i = 0; i < 40000 && g2.s.status === 'play'; i++) {

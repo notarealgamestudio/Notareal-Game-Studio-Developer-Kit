@@ -18,6 +18,7 @@ function skateparkTab(main) {
     const tools = [['rail', 'Rail'], ['ledge', 'Ledge'], ['coping', 'Coping'], ['kicker', 'Kicker'], ['funbox', 'Funbox'], ['block', 'Block'], ['letter', 'Letter'], ['spawn', 'Spawn'], ['erase', 'Erase']];
     box.append(el('h2', {}, '🛹 Skate park builder'), el('p', { class: 'hint' }, 'Your park, not a preset: pick a tool, click for the start, click again for the end of rails, ledges and blocks. Limits: 8 rails, 4 ramps, 2 blocks, 7 letters. The DS skate engine plays exactly what you draw.'));
     box.append(el('div', { class: 'row wrap' }, 'Start from: ', ...NRKit.SKATE_PARKS.map((p, i) => el('button', { class: 'alt', onclick: () => { P.skatepark = NRKit.SKATE_NEW(i); P.skatepark.on = true; dirty = true; renderAll(); } }, p.name))));
+    box.append(packPicker3d('skate'));
     box.append(el('div', { class: 'row wrap' }, ...tools.map(([k, n]) => el('button', { class: SK.tool === k ? 'go' : 'alt', onclick: () => { SK.tool = k; SK.p0 = null; renderAll(); } }, n))));
     const cols = [['sky0', 'Sky top'], ['sky1', 'Sky bottom'], ['slab', 'Floor'], ['walls', 'Walls'], ['deck', 'Deck']], hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
     box.append(el('div', { class: 'row wrap' }, ...cols.map(([k, n]) => el('label', {}, n + ' ', el('input', { type: 'color', value: hex(sp.c[k]), onchange: e => { const v = e.target.value; sp.c[k] = [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)); dirty = true; skateparkDraw(cv); } }))),

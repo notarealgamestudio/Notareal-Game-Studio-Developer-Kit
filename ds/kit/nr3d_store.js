@@ -1,8 +1,8 @@
-/* nr3d_store.js (v1.13) - Convenience Store 64 grown up: a third-person job sim in a lit 3D store with real people (nranim.js), GTA-style controls and HUD.
+/* nr3d_store.js (v1.13) - Convenience Store 64 grown up: a third-person job sim in a lit 3D store with real people (nranim.js), open-city controls and HUD.
  * You run the shift: ring up customers at the register (scan every item, take cash, count out the right change), stock shelves from the back room,
  * mop spills, and stop thieves (shout, chase, tackle). A masked robber can show up late in the shift. Customers browse, queue, get impatient
  * (foot tap, check watch, crossed arms from the idle manager), and the Urbz-style reputation meter (0-100, shown as 0-5 stars) decides whether you keep the job.
- * Controls (GTA-style on foot): Up/Down walk, Left/Right turn, hold C sprint (stamina), Z action (context prompt at the bottom), X shout / tackle;
+ * Controls (open-city on foot): Up/Down walk, Left/Right turn, hold C sprint (stamina), Z action (context prompt at the bottom), X shout / tackle;
  *   at the register Up/Down = +/- $1, Left/Right = +/- $0.05 (hold C for $0.25) when counting change.
  * HUD: clock + cash top right, reputation stars, energy and stamina bars, radar mini-map bottom left, task list top left, context prompt bottom centre.
  * g = A.create('store3d', cfg, {seed}); g.step(keys); g.draw(ctx); g.s = state. */
@@ -18,7 +18,7 @@
         { id: 'bread', name: 'Bread', price: 3.19, cost: 1.6, col: [200, 160, 100] }, { id: 'energy', name: 'Energy drink', price: 2.99, cost: 1.4, col: [60, 200, 90] }, { id: 'milk', name: 'Milk', price: 3.89, cost: 2.2, col: [235, 240, 250] }
     ];
     ST.TAX = .07;
-    /* customer types: fear/temper/lawfulness/defend from GTA III PEDSTATS.DAT (STAT_SHOPPER, OLDSHOPPER, TOURIST, SUIT_GUY, TOUGH_GUY, GEEK_GUY, CRIMINAL, PSYCHO); w = spawn weight */
+    /* customer types: fear/temper/lawfulness/defend from city-driving PEDSTATS.DAT (STAT_SHOPPER, OLDSHOPPER, TOURIST, SUIT_GUY, TOUGH_GUY, GEEK_GUY, CRIMINAL, PSYCHO); w = spawn weight */
     ST.TYPES = {
         shopper: { fear: 30, temper: 75, law: 50, defend: 1.5, w: 4 }, oldshopper: { fear: 45, temper: 65, law: 70, defend: 2.5, w: 2 }, tourist: { fear: 100, temper: 20, law: 70, defend: 1.8, w: 2 },
         suit: { fear: 35, temper: 60, law: 60, defend: 1.2, w: 2 }, tough: { fear: 30, temper: 70, law: 50, defend: 1.5, w: 1 }, geek: { fear: 45, temper: 10, law: 40, defend: 1.7, w: 2 },
@@ -32,7 +32,7 @@
     ST.HOBO_CHAT = ["Spare change? I'm saving up for a lawyer for my pigeon.", "I used to be a mattress tester. Then I got fired for sleeping on the job.", "Your store has a two-for-one on bad decisions. Aisle three.", "I don't beg. I crowdfund. In person. With eye contact.", "I'm between homes. Technically I'm a tourist in my own life.", "Three weeks ago I found a hat. Now I'm a hat guy. Respect the hat.", "That chip guy skims. Count your Doritos.", "I got a degree in dumpster science. Minored in sandwich recovery.", "Sir, this is a Wendy's... no wait, wrong corner. Never mind.", "You ever notice the moon follows you? I think it wants a job here.", "I knew a guy named Viper. Hit a Mario pipe, never came back. Classic.", "I had a landline once. Cat answered. Best manager I ever had.", "If you see a seagull in a tie, he's with me.", "Free advice: never trust a vending machine that smiles.", "The Goodwill across town? I've been banned from the fitting room. Long story. Mostly shoes.", "I'm not saying I'm cursed. I'm saying the pigeons look away when I walk up.", "Back in my day a dollar bought you a soda AND a meaningful conversation.", "I was in a band. We were called The Open Cans. We never opened.", "Kid, the secret to retail: smile, scan, survive.", "That's a nice jacket. Is it hiring?", "I told the barrel fire my dreams. It crackled. Supportive.", "Why do they call it a convenience store if I can't convenience in the bathroom? Think about it."];
     ST.HOBO_THANKS = ["Bless you! I'll name my next pigeon after you.", "A whole dollar! I'm gonna spend it ALL on one thing. Probably soup.", "You're a legend. I'm telling the barrel.", "Careful, generosity is contagious.", "Add that to my tab with the universe."];
     ST.DEALER_LINES = ["Keep it quiet, kid. I'm just a guy who sells bats.", "You didn't get these from me. You got these from 'a friend.'", "Looking for protection? I got insurance... with a wooden handle.", "Customers come and go. Thieves come and go faster. Be faster.", "No refunds. No receipts. No questions. Fine, one question: you got cash?", "Nice store. Be a shame if somebody robbed it. Anyway, shotguns."];
-    A.MODES.store3d = { name: 'Convenience store job sim (3D, GTA-style controls)', controls: 'Up/Down walk, Left/Right turn, hold C sprint, Z action or talk (see prompt), X shout / tackle or use weapon, V swap weapon; at the register Up/Down = +$1, Left/Right = +5c (hold C = 25c)', genres: ['crafting_sim', 'life_sim', 'open_world_3d', 'action_adventure'] };
+    A.MODES.store3d = { name: 'Convenience store job sim (3D)', controls: 'Up/Down walk, Left/Right turn, hold C sprint, Z action or talk (see prompt), X shout / tackle or use weapon, V swap weapon; at the register Up/Down = +$1, Left/Right = +5c (hold C = 25c)', genres: ['crafting_sim', 'life_sim', 'open_world_3d', 'action_adventure'] };
     const money = v => Math.round(v * 100) / 100;
     /* the default store (also the starting point of the editor's store builder): products, shelves (product, x, z, length, facing) and the counter */
     ST.DEFAULT_STORE = () => ({ products: ST.PRODUCTS.map(p => Object.assign({}, p, { col: p.col.slice() })), counter: { x: 8, z: -6.1 },
@@ -57,7 +57,7 @@
         const piles = PR.map((p, i) => { const x = -12.6 + (i % 3) * 2.8, z = 10.8 + Math.floor(i / 3) * 2.6; add(N3.box(x, 0, z, 1.6, 1.0, 1.2), [150, 110, 70], 'crate', { nonav: false }); return { id: p.id, x, z, fx: x, fz: z + (i < 3 ? -1.0 : 1.0), qty: 14 }; }); // pick position beside the pile
         // outside: kerb + parked cars (decor, solid)
         add(N3.box(0, 0, -11, 60, .15, 1), [150, 150, 150], 'kerb', { ghost: true }); add(N3.box(-20, 0, -18, 4.4, 1.5, 2), [60, 90, 150], 'car'); add(N3.box(18, 0, -22, 4.4, 1.5, 2), [160, 160, 170], 'car'); add(N3.box(-30, 0, -4, 1, 1, 30), [150, 150, 150], 'fence', { ghost: false });
-        // GTA street: dumpster, barrel fire, cart, lamp posts, a van, bounds
+        // city street: dumpster, barrel fire, cart, lamp posts, a van, bounds
         add(N3.box(-17, 0, -12.6, 3, 1.3, 1.4), [50, 110, 70], 'solid'); add(N3.box(-11.8, 0, -13.6, .9, 1.0, .9), [110, 60, 40], 'solid', { barrel: true }); add(N3.box(-20.6, 0, -13.2, 1.3, .9, .8), [150, 150, 158], 'solid');
         for (const lx of [-22, -8, 8, 22]) add(N3.box(lx, 0, -25.4, .22, 4.8, .22), [60, 62, 70], 'solid', { lamp: true });
         add(N3.box(27, 0, -17.5, 2.6, 2.0, 5.4), [26, 28, 34], 'car'); add(N3.box(-9.9, 0, -14.4, .7, 1.8, .7), 0, 'npc', { ghost: false }); add(N3.box(23.8, 0, -17.6, .7, 1.8, .7), 0, 'npc', { ghost: false });
@@ -69,7 +69,7 @@
     };
     A.store3d = (cfg, o) => {
         const C = Object.assign({}, DEF, cfg), r = rng(o.seed || 1), Wd = ST.world(C.store), grid = Wd.grid, nav = Wd.nav, P = C.store && C.store.products && C.store.products.length ? C.store.products : ST.PRODUCTS, prod = id => P.find(q => q.id === id), PS0 = P.filter(p => Wd.shelves.some(q => q.id === p.id)), PS = PS0.length ? PS0 : P;
-        const hero = An.actor(Object.assign({}, An.STYLES[C.hero] || An.STYLES.austin), 31), per = 1 / 60, minPerSec = (C.endHour - C.startHour) * 60 / C.shiftSeconds;
+        const hero = An.actor(Object.assign({}, C.heroStyle || An.STYLES[C.hero] || An.STYLES.austin), 31), per = 1 / 60, minPerSec = (C.endHour - C.startHour) * 60 / C.shiftSeconds;
         const p = { x: Wd.start.x, y: 0, z: Wd.start.z, yaw: 0, r: .36, h: 1.75, vx: 0, vy: 0, vz: 0, groundFn: () => 0, speed: 0 };
         const s = { status: 'play', t: 0, min: C.startHour * 60, p, cash: C.till, bank: 0, sales: 0, loss: 0, rep: 55, energy: 1, stamina: 1, health: 100, custDone: 0, caught: 0, stolen: 0, spills: 0, mopped: 0, stocked: 0, robbed: 0, cust: [], carry: null, reg: null, prompt: '', msg: '', msgT: 0, last: {}, shelves: Wd.shelves, piles: Wd.piles, world: Wd, anim: hero, spill: [], items: [], log: [], heldKey: {}, robber: null, nextCust: 4, nextSpill: 60 + r() * 40, cid: 0, alarm: 0, police: 0, noise: 0, stats: { scanned: 0, changeOk: 0, changeBad: 0, shouts: 0, tackles: 0, left: 0 } };
         const sv = o && o.save || C.save || {}; s.wallet = sv.wallet != null ? sv.wallet : C.wallet; s.owned = Object.assign({}, sv.owned || C.owned || {}); s.ammo = Object.assign({}, sv.ammo || C.ammo || {}); s.maxAmmo = Object.assign({}, sv.maxAmmo || {}); s.weapon = sv.weapon && s.owned[sv.weapon] ? sv.weapon : 'fists'; s.wcd = 0; s.talk = null; s.hobo = Object.assign({ given: 0, chats: 0, capGiven: false }, sv.hobo || {}); s.clocked = !C.preShift; s.lateT = 0; s.armedT = 0; s.hitCd = 0; s.paid = false; s.wage = 0; s.dealerSeen = 0;
@@ -157,7 +157,7 @@
             if (vP) { const wl = wlist(); s.weapon = wl[(wl.indexOf(s.weapon) + 1) % wl.length]; say(s.weapon === 'fists' ? 'Weapon holstered' : WP[s.weapon].name + ' ready (X to use)', 70); }
             s.wcd = Math.max(0, s.wcd - dt);
             const busyAct = s.act && s.act.t > 0, regOn = !!s.reg;
-            /* movement: GTA-style tank controls, sprint with stamina */
+            /* movement: open-city tank controls, sprint with stamina */
             const fw = (k.ArrowUp ? 1 : 0) - (k.ArrowDown ? 1 : 0), tr = (k.ArrowRight ? 1 : 0) - (k.ArrowLeft ? 1 : 0);
             let canMove = !regOn && !busyAct && !(s.tackle && s.tackle > 0) && s.status === 'play';
             if (regOn && s.reg.ph !== 'change') canMove = false;
@@ -211,13 +211,13 @@
             /* animate everyone */
             hero.x = p.x; hero.y = 0; hero.z = p.z; hero.yaw = p.yaw; hero.crouch = 0; hero.ctx = s.cust.some(c => c.st === 'queue' || c.st === 'service') ? 'waiting' : 'bored'; hero.mood = s.energy < .45 ? 'tired' : 'onduty'; hero.energy = s.energy; hero.near = inZone() ? 'counter' : null; hero.look = hc && inZone() ? { x: hc.x, z: hc.z, y: 1.55 } : null; hero.update(dt, { speed: p.speed, grounded: true, yaw: p.yaw, energy: s.energy });
             for (const c of s.cust) { const a = c.actor; a.x = c.x; a.y = 0; a.z = c.z; a.yaw = c.yaw; a.update(dt, { speed: c.speed, grounded: true, yaw: c.yaw }); }
-            /* camera: behind and above like GTA, pulled in by walls */
+            /* camera: behind and above like city-crime, pulled in by walls */
             const cam = s.cam = s.cam || { x: p.x, y: 3, z: p.z - 5, yaw: p.yaw }; cam.yaw += angDiff(cam.yaw, p.yaw) * Math.min(1, 3.2 * dt); const tx = p.x, ty = 1.5, tz = p.z; let dist = 4.8, hgt = 2.3, dd = 1; const cx = tx - Math.sin(cam.yaw) * dist, cz = tz - Math.cos(cam.yaw) * dist; for (let i = 1; i <= 8; i++) { const t = i / 8; if (grid.blocked(tx, ty, tz, tx + (cx - tx) * t, ty + (hgt - .0) * t, tz + (cz - tz) * t, .4)) { dd = Math.max(.15, (i - 1) / 8 - .1); break; } }
             cam.tx = tx + (cx - tx) * dd; cam.tz = tz + (cz - tz) * dd; cam.ty = ty + hgt * dd * .9 + .4; cam.px = cam.px == null ? cam.tx : cam.px + (cam.tx - cam.px) * .3; cam.py = cam.py == null ? cam.ty : cam.py + (cam.ty - cam.py) * .3; cam.pz = cam.pz == null ? cam.tz : cam.pz + (cam.tz - cam.pz) * .3; if (p.z > -8.2 && Math.abs(p.x) < 13.4) { cam.px = clamp(cam.px, -13.3, 13.3); cam.pz = Math.max(cam.pz, -8.3); cam.py = Math.min(cam.py, 3.0); } cam.look = [tx, 1.2, tz];
         };
         s.cogs = () => money(s.sales * .35); // cost of goods is charged when stock is bought; here sales are gross and shrink shows in loss
         /* ---------------------------------------------------------------- drawing */
-        const R = N3.create(W, H); let anim = 0;
+        const R = N3.create(W, H); R.fx = true; R.sun = true; let anim = 0;
         const tod = () => { const h = s.min / 60, k = clamp((h - 16.5) / 4.5, 0, 1); return N3.mix([120, 175, 235], [20, 26, 60], k); };
         const drawShelf = sh => { const b = sh.b, p0 = prod(sh.id), cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, frac = sh.stock / sh.cap;
             R.box(cx, 0, cz, b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0, sh.id === 'milk' ? [200, 224, 240] : [150, 156, 168], 0, null);
@@ -230,7 +230,7 @@
             R.begin({ x: cam.px, y: cam.py, z: cam.pz, yaw: Math.atan2(dx, dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), fov: 1.05 }, { top: sky, bottom: N3.mix(sky, [220, 220, 230], .5), fog: N3.mix(sky, [210, 214, 226], .5), fogNear: 45, fogFar: 120, ambient: .58 });
             // street + lot + sidewalk
             R.floor(-60, -60, 60, -9, 0, [64, 64, 70], [60, 60, 66], 6); R.floor(-30, -22, 30, -11, .01, [104, 106, 114], [98, 100, 108], 3); R.floor(-30, -26, 30, -22, .012, [184, 178, 166], [174, 168, 156], 2); R.floor(-30, -11, 30, -9, .012, [196, 192, 180], [186, 182, 170], 2); for (let i = -3; i <= 3; i++) R.quad([i * 1.2 - .4, .035, -36], [i * 1.2 + .4, .035, -36], [i * 1.2 + .4, .035, -26], [i * 1.2 - .4, .035, -26], [235, 235, 235]); for (let x = -28; x < 28; x += 7) R.quad([x, .014, -20], [x + .25, .014, -20], [x + .25, .014, -12.5], [x, .014, -12.5], [220, 220, 200]); R.quad([-60, .02, -36], [60, .02, -36], [60, .02, -26], [-60, .02, -26], [50, 50, 56]); for (let x = -50; x < 50; x += 8) R.quad([x, .03, -31.2], [x + 4, .03, -31.2], [x + 4, .03, -30.8], [x, .03, -30.8], [230, 210, 80]);
-            // opposite side of the street: shop fronts, lamps, traffic (GTA block)
+            // opposite side of the street: shop fronts, lamps, traffic (city-crime block)
             const FR = [[190, 120, 90, 'BURGER BARN'], [90, 120, 170, 'LAUNDROMAT'], [170, 150, 80, 'PAWN & LOAN'], [120, 150, 110, 'DONUTS 24H'], [150, 100, 140, 'VIDEO RENTAL'], [100, 100, 110, 'MOTEL']];
             for (let i = 0; i < 6; i++) { const fx = -26 + i * 10.4, c = FR[i]; R.box(fx, 0, -43, 9.6, 6 + (i % 3) * 1.6, 3, [c[0], c[1], c[2]]); R.box(fx, 3.2, -41.4, 8, 1.1, .12, [c[0] * .6, c[1] * .6, c[2] * .6]); const lit = clamp((s.min / 60 - 17) / 3, 0, 1); for (let j = -1; j <= 1; j += 2) R.box(fx + j * 2.8, 1.2, -41.45, 2.2, 1.6, .1, N3.mix([160, 200, 225], [250, 220, 120], lit)); }
             for (const lx of [-22, -8, 8, 22]) { const lit = clamp((s.min / 60 - 17.5) / 2, 0, 1); R.box(lx, 4.8, -25.4, .9, .16, .2, N3.mix([90, 92, 100], [255, 238, 160], lit)); if (lit > .3) R.quad([lx - 3.5, .04, -28.5], [lx + 3.5, .04, -28.5], [lx + 3.5, .04, -22], [lx - 3.5, .04, -22], [255, 238, 160], .18 * lit); }
@@ -255,7 +255,7 @@
             An.draw(R, hero, { lod: 0 });
             if (s.robber) R.box(s.robber.x, 2.5, s.robber.z, .22, .22, .22, [255, 20, 20]);
             R.end(g);
-            // HUD: GTA-style
+            // HUD: open-city
             const hh = Math.floor(s.min / 60) % 24, mm = Math.floor(s.min % 60), ap = hh >= 12 ? 'PM' : 'AM', h12 = hh % 12 || 12;
             g.font = 'bold 12px monospace'; g.textAlign = 'right'; g.fillStyle = '#000'; g.fillText(h12 + ':' + String(mm).padStart(2, '0') + ' ' + ap, W - 5, 15); g.fillStyle = '#fff'; g.fillText(h12 + ':' + String(mm).padStart(2, '0') + ' ' + ap, W - 6, 14);
             g.fillStyle = '#6ff06a'; g.font = 'bold 13px monospace'; g.fillText('$' + s.cash.toFixed(2), W - 6, 30); g.font = '9px monospace'; g.fillStyle = '#fff'; g.fillText('SALES $' + s.sales.toFixed(2) + '  LOSS $' + s.loss.toFixed(2), W - 6, 41);

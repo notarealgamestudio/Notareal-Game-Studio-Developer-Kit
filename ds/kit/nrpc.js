@@ -11,7 +11,7 @@ const X = {};
 const hasNode = typeof module !== 'undefined' && typeof require !== 'undefined';
 X.sources = () => {
     if (typeof KITSRC !== 'undefined') return KITSRC;
-    if (hasNode) { const fs = require('fs'), path = require('path'); return { nrworld: fs.readFileSync(path.join(__dirname, 'nrworld.js'), 'utf8'), nrmusic: fs.readFileSync(path.join(__dirname, 'nrmusic.js'), 'utf8'), nrfight: fs.readFileSync(path.join(__dirname, 'nrwrestling.js'), 'utf8') + '\n;\n' + fs.readFileSync(path.join(__dirname, 'nrfight.js'), 'utf8'), nrarcade: ['nrmotion', 'nr3d', 'nranim', 'nrarcade', 'nr3d_sandbox', 'nr3d_war', 'nr3d_store', 'nrberea', 'nr3d_rpg', 'nr3d_frontier', 'nrkartparty', 'nrlife_data', 'nrgems', 'nrcolor', 'nrroom', 'nrlife', 'nrlife_ui', 'nralife', 'nralife_ui'].map(m => fs.readFileSync(path.join(__dirname, m + '.js'), 'utf8')).join('\n;\n'), nrpuzzle: fs.readFileSync(path.join(__dirname, 'nrpuzzle.js'), 'utf8'), nrtimeline: fs.readFileSync(path.join(__dirname, 'nrtimeline.js'), 'utf8') }; }
+    if (hasNode) { const fs = require('fs'), path = require('path'); return { nrworld: fs.readFileSync(path.join(__dirname, 'nrworld.js'), 'utf8'), nr2dpowers: fs.readFileSync(path.join(__dirname, 'nr2dpowers.js'), 'utf8'), nrmusic: fs.readFileSync(path.join(__dirname, 'nrmusic.js'), 'utf8'), nrfight: fs.readFileSync(path.join(__dirname, 'nrwrestling.js'), 'utf8') + '\n;\n' + fs.readFileSync(path.join(__dirname, 'nrfight.js'), 'utf8'), nrarcade: ['nrmotion', 'nr3d', 'nranim', 'nrfacade', 'nrcloth', 'nrarcade', 'nr3d_sandbox', 'nr3d_war', 'nr3d_store', 'nrberea', 'nr3d_rpg', 'nr3d_frontier', 'nrkartparty', 'nrlife_data', 'nrgems', 'nrcolor', 'nrroom', 'nrlife', 'nrlife_ui', 'nralife', 'nralife_ui'].map(m => fs.readFileSync(path.join(__dirname, m + '.js'), 'utf8')).join('\n;\n'), nrpuzzle: fs.readFileSync(path.join(__dirname, 'nrpuzzle.js'), 'utf8'), nrtimeline: fs.readFileSync(path.join(__dirname, 'nrtimeline.js'), 'utf8'), nrcutscene: fs.readFileSync(path.join(__dirname, 'nrcutscene.js'), 'utf8') }; }
     throw new Error('kit sources unavailable');
 };
 const slugOf = t => String(t || 'game').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'game';
@@ -192,7 +192,7 @@ X.playerHTML = (P, ctx = {}) => {
     return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="mobile-web-app-capable" content="yes"><title>${title.replace(/[<&]/g, '')}</title>
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}body{display:flex;align-items:center;justify-content:center}canvas{image-rendering:pixelated;image-rendering:crisp-edges;background:#000}</style></head>
 <body><canvas id="c" width="384" height="216"></canvas>
-${OPEN}${esc(src.nrmusic)}${CLOSE}${OPEN}${esc(src.nrworld)}${CLOSE}
+${OPEN}${esc(src.nrmusic)}${CLOSE}${OPEN}${esc(src.nr2dpowers || '')}${CLOSE}${OPEN}${esc(src.nrworld)}${CLOSE}
 ${OPEN}const PROJ=${esc(JSON.stringify(proj))};const IMGS=${esc(JSON.stringify(images))};const SFX=${esc(JSON.stringify(ctx.sfx || {}))};const LOGO=${JSON.stringify(ctx.logo || '')};${CLOSE}
 ${OPEN}${esc(js)}${CLOSE}</body></html>`;
 };

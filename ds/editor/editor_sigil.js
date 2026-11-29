@@ -1,4 +1,5 @@
-/* ------------------------------------------------------------------ Sigil Studio: the Memphis Sigil music workstation (drum machine + 16-step sequencer + song chain) */
+/* ------------------------------------------------------------------ Sigil Studio: the Memphis Sigil music workstation (drum machine + 16-step sequencer + song chain).
+   An editor only: patterns, sounds, pitch, volume, song chain, presets and the exports. No game is played here. */
 function sigilProj() { if (!P.sigil) P.sigil = NRSigil.starter('boom-bap'); return P.sigil; }
 let sigilPat = 0, sigilAudio = null;
 function sigilStop() { if (sigilAudio) { try { sigilAudio.stop(); } catch (e) { } sigilAudio = null; } }
@@ -15,6 +16,13 @@ function sigilTab(main) {
     /* starters: three genre beats + the six Korg DS-10 demo layouts */
     const starters = [['boom-bap', 'Boom bap 92'], ['trap', 'Trap 140'], ['house', 'House 124'], ...[0, 1, 2, 3, 4, 5].map(i => ['demo' + i, 'DS-10 ' + ['Demo 1 (130)', 'Demo -1 (126)', 'Demo -2 (132)', 'Think (130)', 'Demo 01 (120)', 'Demo 02 (120)'][i]])];
     box.append(el('div', { class: 'row wrap' }, el('b', {}, 'Start from:'), ...starters.map(([k, n]) => el('button', { class: 'alt', onclick: () => { P.sigil = k.startsWith('demo') ? NRSigil.fromKorgDemo(+k.slice(4)) : NRSigil.starter(k); dirty = true; renderAll(); } }, n))));
+    /* the same tempo/swing presets the Recipes tab offers, one click here. The numbered ones are the tempos measured in the
+       scanned Korg DS-10 demo songs; the named ones are this engine's own starter grooves. */
+    box.append(el('div', { class: 'row wrap' }, el('b', {}, 'Presets:'), ...NRRecipes.ingredients().filter(i => i.target === 'sigil').map(i => el('button', {
+        class: 'mini alt', title: i.name + ' — ' + i.what + ' (from ' + i.origin + ')',
+        onclick: () => { Object.assign(S, i.set); dirty = true; renderAll(); notify('Preset: ' + i.name + ' — from ' + i.origin); }
+    }, i.name.replace(/^Sigil (groove|tempo) /, '')))),
+        el('p', { class: 'hint' }, 'Presets come from the Research Lab recipes: the named grooves are the starter presets of this engine, the "N BPM" ones are the tempos measured in the Korg DS-10 demo songs that were scanned.'));
     /* pattern tabs */
     box.append(el('div', { class: 'row' }, el('b', {}, 'Pattern:'), ...'ABCDE'.split('').map((l, i) => el('button', { class: i === sigilPat ? 'go' : 'alt', onclick: () => { sigilPat = i; renderAll(); } }, l)),
         el('button', { class: 'alt', onclick: () => { clipSig = JSON.parse(JSON.stringify({ p: S.pat[sigilPat], n: S.note[sigilPat] })); notify('Pattern copied'); } }, 'Copy'), el('button', { class: 'alt', onclick: () => { if (!clipSig) return; S.pat[sigilPat] = JSON.parse(JSON.stringify(clipSig.p)); S.note[sigilPat] = clipSig.n.slice(); dirty = true; renderAll(); } }, 'Paste'),
@@ -45,7 +53,9 @@ function sigilTab(main) {
         el('p', { class: 'hint' }, `${sm.hits} hits, ${sm.bars} bar(s) in the chain, about ${sm.seconds} s. On the DS: stylus edits the grid, X plays, Y records live from the pads, L/R switch pattern, Up/Down change tempo; SAVE writes this same .msig to the SD card (or a RAM slot if there is no SD).`));
     /* Korg data this engine borrows */
     const kd = el('details', {}, el('summary', {}, '🎹 Korg data used by this engine'), el('p', { class: 'hint' }, `From the DS-10 ROM: ${D.ds10_patches.length} synth patches (${D.ds10_patches.map(p => p.name).join(', ')}) tune the drum voices, and the ${D.ds10_demos.filter(x => x.chain.length).length} demo songs supply tempo and section layouts. From the KORG M01 ROM: ${D.grooves.length} drum grooves, plus ${D.m01_programs.length} sound-program names (${D.m01_kits.length} drum kits) as a naming and kit-structure reference. Only structure and parameter values are used; no audio or artwork is copied.`));
-    box.append(kd); box.append(sealPanel()); main.append(box);
+    box.append(kd);
+    if (typeof hollowPanel === 'function') hollowPanel(box);
+    main.append(box);
 }
 let clipSig = null, grvIx = -1;
 async function exportSigilRom() {
@@ -53,25 +63,5 @@ async function exportSigilRom() {
     catch (e) { notify('Could not build the DS ROM: ' + e.message); }
 }
 
-/* ---- SIXTH SEAL: Memphis Underground. Six-track mixtape, six sigils, beat battles and the weekend DJ gig (game logic; the DS engine plays the studio part). */
-function sealState() { if (!P.sixthseal) P.sixthseal = { tape: NRSixthSeal.newTape(), prog: NRSixthSeal.newProgress() }; return P.sixthseal; }
-function sealPanel() {
-    const X = NRSixthSeal, Z = sealState(), T = Z.tape, G = Z.prog, box = el('details', { open: '' }, el('summary', {}, '🕯 Sixth Seal: Memphis Underground (mixtape, sigils, battles, gigs)'));
-    box.append(el('p', { class: 'hint' }, 'The progression around the studio. Fill six track slots with beats (they store the pattern settings, not audio). When the sixth is saved, The Hollow unlocks: beat battles, Saturday DJ gigs, sigils that unlock new kits, basses, keys and tape effects. The DS engine plays the drum studio today; this panel is the game logic and save model the full DS version is built on.'));
-    box.append(el('div', { class: 'gfxpanel' }, el('b', {}, `${T.title}: ${X.filled(T)}/6 tracks`), el('span', { class: 'hint' }, G.hollow ? '  🔓 The Hollow is unlocked' : '  🔒 fill all six to unlock The Hollow'),
-        el('div', { class: 'row wrap' }, ...T.slots.map((sl, i) => el('div', { class: 'tech' }, el('b', {}, (i + 1) + '. ' + (sl.used ? sl.name : '(empty)')), el('small', {}, sl.used ? ` ${sl.bpm} BPM · ${X.KITS.find(k => k.id === sl.kit).name}` : ''),
-            el('select', { onchange: e => { const pr = X.PRESETS[+e.target.value]; if (!pr) return; const doIt = () => { X.saveBeat(T, i, X.fromPreset(pr, i + 1), { confirm: true }); X.checkUnlock(T, G); dirty = true; renderAll(); return true; }; if (sl.used) { e.target.value = ''; modal('Overwrite track ' + (i + 1) + '?', el('p', {}, 'This replaces "' + sl.name + '" with the preset.'), [['Overwrite', doIt, 'go'], ['Keep it', () => true, 'alt']]); } else doIt(); } }, el('option', { value: '' }, sl.used ? 'Replace with preset…' : 'Fill from preset…'), ...X.PRESETS.map((pr, k) => el('option', { value: k }, pr.name))),
-            sl.used ? el('button', { class: 'mini alt', onclick: () => { T.slots[i] = X.blankBeat('TRACK 0' + (i + 1)); dirty = true; renderAll(); } }, '🗑') : null)))));
-    /* sigils */
-    box.append(el('b', {}, 'The six sigils'), el('div', { class: 'row wrap' }, ...X.SIGILS.map(sg => { const has = G.sigils.includes(sg.id); return el('div', { class: 'tech', style: has ? '' : 'opacity:.55' }, el('b', {}, (has ? '🔓 ' : '🔒 ') + sg.name), el('small', {}, sg.unlocks), el('small', {}, 'How: ' + sg.how + ' (' + sg.place + ')'), has ? null : el('button', { class: 'mini alt', title: 'For testing: grant it', onclick: () => { X.grant(G, sg.id); dirty = true; renderAll(); } }, 'Grant (test)')); })));
-    /* progress + day */
-    box.append(el('div', { class: 'row wrap' }, el('b', {}, `💵 $${G.cash}   ⭐ respect ${G.respect}   📅 ${X.DAYS[G.day]} (week ${G.week})   battles won ${G.battlesWon}   gigs ${G.gigs}`), el('button', { class: 'mini alt', onclick: () => { const d = X.nextDay(G); dirty = true; notify(d.saturday ? 'Saturday night: the Blacklight Club has a gig.' : d.sunday ? 'Sunday: secret encounters and sigil hunting.' : 'Next day: ' + d.day); renderAll(); } }, 'Next day ▶'), el('button', { class: 'mini alt', onclick: () => modal('Reset Sixth Seal?', el('p', {}, 'Clears the six tracks, sigils, cash and respect.'), [['Reset', () => { P.sixthseal = null; dirty = true; renderAll(); return true; }, 'go'], ['Cancel', () => true, 'alt']]) }, 'Reset')));
-    if (!G.hollow) { box.append(el('p', { class: 'hint' }, 'Battles and gigs unlock once all six tracks are saved.')); return box; }
-    /* battles */
-    box.append(el('b', {}, 'Beat battles (rivals check measurable things: kit, tempo, bass notes, pads, tape, keys)'), el('div', { class: 'row wrap' }, ...X.RIVALS.map(rv => el('div', { class: 'tech' }, el('b', {}, rv.name), el('small', {}, rv.style), el('small', {}, `Reward $${rv.reward.cash}, respect ${rv.reward.respect}${rv.sigil ? ', unlocks a sigil' : ''}`), el('select', { onchange: e => { const i = +e.target.value; if (isNaN(i)) return; const res = X.scoreBattle(T.slots[i], rv), rw = X.finishBattle(G, rv, res); dirty = true; modal((res.win ? '🏆 You beat ' : 'Lost to ') + rv.name, el('div', {}, el('p', {}, `Score ${res.total}/100: compliance ${res.parts.compliance}, drums ${res.parts.drums}, bass ${res.parts.bass}, melody ${res.parts.melody}, tempo ${res.parts.tempo}`), ...res.checks.map(c => el('div', { class: c.ok ? 'ok' : 'bad' }, (c.ok ? '✔ ' : '✖ ') + c.why)), el('p', {}, res.win ? `Won $${rw.cash} and ${rw.respect} respect.` : 'Edit your beat to meet the challenge and try again (+1 respect for trying).')), [['OK', () => { renderAll(); return true; }, 'go']]); } }, el('option', { value: '' }, 'Battle with track…'), ...T.slots.map((sl, i) => el('option', { value: i }, (i + 1) + '. ' + sl.name)))))));
-    /* gig */
-    const ord = [0, 1, 2], pick = k => el('select', { onchange: e => { ord[k] = +e.target.value; } }, ...T.slots.map((sl, i) => { const o = el('option', { value: i }, (i + 1) + '. ' + sl.name); if (i === ord[k]) o.selected = true; return o; }));
-    box.append(el('b', {}, 'Saturday DJ gig at The Blacklight Club'), el('div', { class: 'row wrap' }, 'Order: ', pick(0), pick(1), pick(2), el('button', { class: 'go', onclick: () => { try { const res = X.scoreGig(T, ord, [.9, .8, .7]); X.finishGig(G, res); dirty = true; modal('🎧 Gig result', el('div', {}, el('p', {}, `Crowd mood ${res.mood}/100. Paid $${res.cash}, +${res.respect} respect.`), ...res.log.map(l => el('div', { class: 'hint' }, '• ' + l))), [['OK', () => { renderAll(); return true; }, 'go']]); } catch (e) { notify(e.message); } } }, 'Play the gig')));
-    box.append(el('div', { class: 'row' }, el('button', { class: 'alt', onclick: () => download((T.title || 'tape').replace(/\W+/g, '_') + '.ssm', X.pack(T, G), 'application/octet-stream') }, '⬇ Save tape + progress (.ssm)'), el('button', { class: 'alt', onclick: async () => { const f = await pickFile('.ssm'); if (!f) return; const r = X.unpack(new Uint8Array(await f.arrayBuffer())); if (r.ok) return notify('Could not read that file (code ' + r.ok + ').'); P.sixthseal = { tape: r.tape, prog: r.prog }; dirty = true; renderAll(); } }, '📥 Load a tape')));
-    return box;
-}
+/* The game panel that used to sit here (mixtape slots, beat battles, DJ gigs, day/cash progression) was playable
+   game logic inside an editing tab, so it was removed: this tab is for making songs, not for playing the game. */

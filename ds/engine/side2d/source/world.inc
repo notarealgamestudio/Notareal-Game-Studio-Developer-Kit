@@ -3,7 +3,7 @@
    people, enemies, items, doors, signs, chests, shops, save points, triggers and spawners, and rule byte-code
    (WRLD / WTXT sections written by NRWorld.compileDS). Same rules as the studio's in-app player (kit/nrworld.js).
    Top screen: the world. Bottom screen: HUD, dialog, questions, shop and bag. */
-enum { T_START, T_NPC, T_ENEMY, T_ITEM, T_DOOR, T_SIGN, T_CHEST, T_SHOP, T_SAVE, T_TRIGGER, T_SPAWNER, T_PROP, T_BULLET };
+enum { T_START, T_NPC, T_ENEMY, T_ITEM, T_DOOR, T_SIGN, T_CHEST, T_SHOP, T_SAVE, T_TRIGGER, T_SPAWNER, T_PROP, T_BULLET, T_POWER };
 enum { OP_END, OP_SAY, OP_CHOICE, OP_GIVE, OP_TAKE, OP_MONEY, OP_HEAL, OP_HURT, OP_FLAG, OP_ADDFLAG, OP_IF, OP_WARP, OP_MUSIC, OP_SOUND, OP_TILE, OP_REMOVE, OP_SPAWN, OP_SHOP, OP_WAIT, OP_WIN, OP_LOSE, OP_JMP };
 enum { TR_TALK = 1, TR_TOUCH, TR_ENTER, TR_DEFEAT, TR_LOAD };
 static const u8 *WR, *WT; static int w_nmaps, w_nitems;
@@ -16,6 +16,7 @@ typedef struct { const u8 *rec; const u8 *rules; u8 t, dead, sheet, dir; s32 x, 
 static Ent E[MAXE]; static int ne;
 /* game state */
 static int w_hp, w_maxhp, w_money, w_inv[64], w_flags[64], w_attack, w_over, w_win; static s32 w_speed;
+static int w_extra, w_respawn; static s32 w_spawnx, w_spawny;
 static u32 w_taken[1024]; static int n_taken;
 static int taken(u32 k) { for (int i = 0; i < n_taken; i++) if (w_taken[i] == k) return 1; return 0; }
 static void take_k(u32 k) { if (!taken(k) && n_taken < 1024) w_taken[n_taken++] = k; }
@@ -36,6 +37,11 @@ static void ui_hud(void) {
     if (pn_on) return;
     int shown = 0;
     for (i = 0; i < w_nitems && shown < 4; i++) if (w_inv[i] > 0) { printf("%.10s x%d  ", wstr(rd16(witem(i))), w_inv[i]); shown++; }
+    printf("\x1b[K");
+    printf("\x1b[4;0H");
+    if (power_id >= 0) printf("POWER %s %2ds", POWER_NAMES[power_id], (power_t + 59) / 60);
+    else printf("POWER -   ");
+    if (w_extra) printf("  LIFE +%d", w_extra);
     printf("\x1b[K");
 }
 /* text box: wraps at 30 columns on rows 8-15 */
@@ -80,6 +86,8 @@ static void w_draw_tiles(void) {
         int sx = mx & 31, sy = my & 15; u32 key = ((u32)(my & 0xFFFF) << 16) | (mx & 0xFFFF);
         if (tagk[sy][sx] == key) continue; tagk[sy][sx] = key;
         int g = (mx >= 0 && my >= 0 && mx < mw && my < mh) ? g_ground[my * mw + mx] : 0, o = (mx >= 0 && my >= 0 && mx < mw && my < mh) ? g_over[my * mw + mx] : 0;
+        /* never let a foreground tile paint over a hazard tile: the hole keeps a pit or spikes readable */
+        if (o && g < nmtil && mcol[g] == COL_HAZARD) o = 0;
         for (int k = 0; k < 4; k++) { int x = sx * 2 + (k & 1), y = sy * 2 + (k >> 1), at = (x >= 32 ? 1024 : 0) + y * 32 + (x & 31);
             map0[at] = g ? g * 4 + k : 0; map2[at] = o ? o * 4 + k : 0; }
     }
@@ -114,7 +122,21 @@ static void add_item(int it, int n, int pickup) {
     else w_inv[it] += n;
     ui_dirty = 1;
 }
-static void w_damage(int n) { if (winv) return; w_hp -= n; winv = 60; sfx(SFX_HURT); ui_dirty = 1; if (w_hp <= 0) { w_over = 1; w_win = 0; } }
+static void w_damage(int n) {
+    if (winv || power_id == 2) return;                 /* shield */
+    w_hp -= n; winv = 60; sfx(SFX_HURT); ui_dirty = 1;
+    if (w_hp <= 0) {
+        if (w_extra > 0) { w_extra--; w_hp = w_maxhp; winv = 90; w_respawn = 1; w_over = 0; w_win = 0; }
+        else { w_over = 1; w_win = 0; }
+    }
+}
+static void w_grant_power(int id) {
+    static const u8 secs[OB_POWER_COUNT] = { 12, 12, 15, 12, 15, 15, 8, 0 };
+    if (id < 0 || id >= OB_POWER_COUNT) return;
+    if (id == 7) { w_extra++; if (w_hp < w_maxhp) w_hp = w_maxhp; sfx(SFX_1UP); ui_dirty = 1; return; }
+    power_id = id; power_t = secs[id] * 60; air_jump_used = 0;
+    sfx(SFX_COIN); ui_dirty = 1;
+}
 static void spawn_enemy(int sheet, int hp, s32 x, s32 y, int from);
 static int step_scripts(void) {     /* runs until something waits; returns 1 if busy */
     while (!busy && nrq) {
@@ -172,7 +194,7 @@ static void pn_map(void) {
     int cw = (mw + s - 1) / s, ch = (mh + s - 1) / s; static char cell[15][32]; static u8 clr[15][32];
     for (int y = 0; y < ch; y++) for (int x = 0; x < cw; x++) { int solid = w_col((x * s + s / 2) * 16 + 8, (y * s + s / 2) * 16 + 8) == COL_SOLID; cell[y][x] = solid ? '#' : '.'; clr[y][x] = solid ? 36 : 34; }
     for (int i = 0; i < ne; i++) { Ent *e = &E[i]; if (e->dead) continue; int cx = (e->x >> 8) / 16 / s, cy = (e->y >> 8) / 16 / s; if (cx >= cw || cy >= ch || cx < 0 || cy < 0) continue; char c = 0; int k = 37;
-        switch (e->t) { case T_CHEST: c = taken(KEY_ENT(e)) ? 'c' : 'C'; k = taken(KEY_ENT(e)) ? 32 : 33; break; case T_DOOR: c = 'D'; k = 35; break; case T_SHOP: c = '$'; k = 33; break; case T_SAVE: c = 'S'; k = 32; break; case T_NPC: c = 'n'; k = 37; break; case T_ITEM: c = '!'; k = 33; break; case T_ENEMY: c = 'e'; k = 31; break; case T_SIGN: c = '?'; k = 37; break; }
+        switch (e->t) { case T_CHEST: c = taken(KEY_ENT(e)) ? 'c' : 'C'; k = taken(KEY_ENT(e)) ? 32 : 33; break; case T_DOOR: c = 'D'; k = 35; break; case T_SHOP: c = '$'; k = 33; break; case T_SAVE: c = 'S'; k = 32; break; case T_NPC: c = 'n'; k = 37; break; case T_ITEM: c = '!'; k = 33; break; case T_POWER: c = 'p'; k = 33; break; case T_ENEMY: c = 'e'; k = 31; break; case T_SIGN: c = '?'; k = 37; break; }
         if (c) { cell[cy][cx] = c; clr[cy][cx] = k; } }
     int px = ((wx >> 8) + 6) / 16 / s, py = ((wy >> 8) + 6) / 16 / s; if (px < cw && py < ch && px >= 0 && py >= 0 && ((frame >> 4) & 1)) { cell[py][px] = '@'; clr[py][px] = 97; }
     int x0 = 1 + (30 - cw) / 2;
@@ -233,9 +255,10 @@ static void w_load(int mi, int tx, int ty) {
         if (ne >= MAXE) continue;
         Ent *e = &E[ne]; memset(e, 0, sizeof *e); e->rec = rec; e->rules = ent_rules(rec); e->t = rec[0]; e->sheet = rec[3]; e->hp = rec[5];
         e->x = rec[1] * 16 * FX; e->y = rec[2] * 16 * FX;
-        if (taken(KEY_ENT(e)) && (e->t == T_ITEM || e->t == T_ENEMY)) continue;
+        if (taken(KEY_ENT(e)) && (e->t == T_ITEM || e->t == T_ENEMY || e->t == T_POWER)) continue;
         ne++;
     }
+    w_spawnx = tx; w_spawny = ty;
     wx = tx * 16 * FX; wy = ty * 16 * FX; wvx = wvy = 0; wground = 0;
     memset(tagk, 0xFF, sizeof tagk);
     if (mview) REG_DISPCNT |= DISPLAY_BG1_ACTIVE; else REG_DISPCNT &= ~DISPLAY_BG1_ACTIVE;
@@ -275,6 +298,7 @@ static int pA, pB, pU, pD, pX;
 static void w_update(void) {
     pA = kd & KEY_A; pB = kd & KEY_B; pU = kd & KEY_UP; pD = kd & KEY_DOWN; pX = kd & (KEY_X | KEY_SELECT);
     if (w_over) return;
+    if (w_respawn) { w_respawn = 0; w_load(mid_i, w_spawnx, w_spawny); winv = 90; return; }
     if (busy) {
         if (busy == B_WAIT) { if (--bwait <= 0) busy = 0; }
         else if (busy == B_SAY) { if (pA || pB) { busy = 0; ui_clear_box(); } }
@@ -296,6 +320,7 @@ static void w_update(void) {
     int phh = mview ? ph - 2 : WHH;
     if (mview) {
         s32 maxv = (kh & KEY_Y) && META->run_fast ? META->run_fast : META->run, acc = META->accel;
+        if (power_id == 0) maxv = maxv * 8 / 5;              /* speed boost */
         if (kh & KEY_LEFT) { wvx -= acc; if (wvx < -maxv) wvx = -maxv; wface = 1; } else if (kh & KEY_RIGHT) { wvx += acc; if (wvx > maxv) wvx = maxv; wface = 3; }
         else { if (wvx > 0) { wvx -= acc; if (wvx < 0) wvx = 0; } else if (wvx < 0) { wvx += acc; if (wvx > 0) wvx = 0; } }
         int nx = (wx + wvx) >> 8; if (!w_blocked(nx, wy >> 8, WHW, phh, 0)) wx += wvx; else wvx = 0;
@@ -304,19 +329,21 @@ static void w_update(void) {
             int dx = ((e->x >> 8) + 8) - ((wx >> 8) + 6), dy = ((e->y >> 8) + 8) - ((wy >> 8) + phh - 8); if (dx < 22 && dx > -22 && dy < 24 && dy > -24) { interact(e); return; } }
         if (pA) wjbuf = 6; else if (wjbuf) wjbuf--;
         wcoy = wground ? 6 : (wcoy ? wcoy - 1 : 0);
-        if (wjbuf && wcoy) { wvy = -META->jump; wjbuf = wcoy = 0; wground = 0; sfx(SFX_JUMP); }
+        if (wjbuf && wcoy) { wvy = -META->jump * (power_id == 1 ? 13 : 10) / 10; wjbuf = wcoy = 0; wground = 0; sfx(SFX_JUMP); }
+        else if (wjbuf && power_id == 4 && !air_jump_used) { wvy = -META->jump * 9 / 10; wjbuf = 0; air_jump_used = 1; wground = 0; sfx(SFX_JUMP); }
         s32 g = META->gravity; if (wvy < 0 && !(kh & KEY_A)) g *= 2; wvy += g; s32 mf = (META->max_fall ? META->max_fall : 5) * FX; if (wvy > mf) wvy = mf;
         int ny = (wy + wvy) >> 8; wground = 0;
         if (wvy > 0) {
             int foot = ny + phh, top = (foot >> 4) << 4, c1 = w_col((wx >> 8) + 1, foot), c2 = w_col((wx >> 8) + WHW - 2, foot);
             if (c1 == COL_SOLID || c2 == COL_SOLID || ((c1 == COL_PLATFORM || c2 == COL_PLATFORM) && (wy >> 8) + phh <= top)) { wy = (top - phh) * FX; wvy = 0; wground = 1; } else wy += wvy;
         } else if (wvy < 0) { if (w_blocked(wx >> 8, ny, WHW, 4, 0)) wvy = 0; else wy += wvy; }
+        if (wground) air_jump_used = 0;
         if (w_col((wx >> 8) + 6, (wy >> 8) + phh - 1) == COL_HAZARD) w_damage(1);
-        if ((wy >> 8) > mh * 16) { w_hp = 0; w_over = 1; w_win = 0; }
+        if ((wy >> 8) > mh * 16) { w_hp = 0; if (w_extra > 0) { w_extra--; w_hp = w_maxhp; w_respawn = 1; } else { w_over = 1; w_win = 0; } }
     } else {
         int dx = 0, dy = 0;
         if (kh & KEY_LEFT) { dx = -1; wface = 1; } if (kh & KEY_RIGHT) { dx = 1; wface = 3; } if (kh & KEY_UP) { dy = -1; wface = 0; } if (kh & KEY_DOWN) { dy = 1; wface = 2; }
-        s32 s = w_speed * ((kh & KEY_B) ? 3 : 2) / 2; if (dx && dy) s = s * 181 / 256;
+        s32 s = w_speed * ((kh & KEY_B) ? 3 : 2) / 2; if (power_id == 0) s = s * 8 / 5; if (dx && dy) s = s * 181 / 256;
         if (dx && !w_blocked((wx + dx * s) >> 8, wy >> 8, WHW, WHH, 0)) wx += dx * s;
         if (dy && !w_blocked(wx >> 8, (wy + dy * s) >> 8, WHW, WHH, 0)) wy += dy * s;
         if (w_col((wx >> 8) + 6, (wy >> 8) + 6) == COL_HAZARD) w_damage(1);
@@ -334,23 +361,41 @@ static void w_update(void) {
         int ex = e->x >> 8, ey = e->y >> 8;
         #define HIT(bx, by, bw, bh) (px_ < (bx) + (bw) && (bx) < px_ + WHW && py_ < (by) + (bh) && (by) < py_ + phh)
         if (e->t == T_ENEMY) {
-            int ai = e->rec ? e->rec[4] : 3; s32 spd = (e->rec ? e->rec[7] : 19) * FX / 32; int dxp = px_ - ex, dyp = py_ - ey, ad = (dxp < 0 ? -dxp : dxp) + (dyp < 0 ? -dyp : dyp);
-            s32 mx = 0, my = 0;
-            if (ai == 3 && ad < 200 && ad > 0) { mx = dxp * spd / ad; my = mview ? 0 : dyp * spd / ad; }
-            else if (ai == 1) { if (e->timer % 90 == 1) { int r = (e->timer * 1103515245 + i * 12345) >> 8; e->vx = ((r & 3) - 1) * spd; e->vy = mview ? 0 : (((r >> 2) & 3) - 1) * spd; } mx = e->vx; my = e->vy; }
-            else if (ai == 2) { if (!e->vx) e->vx = spd; mx = e->vx; }
-            else if (ai == 5) { mx = (dxp > 0 ? spd : -spd) * 4 / 5; my = ((e->timer >> 4) & 2) ? FX / 2 : -FX / 2; }
-            else if (ai == 4) { if (ad < 60 && ad > 0) { mx = -dxp * spd / ad; my = mview ? 0 : -dyp * spd / ad; } if (e->timer % 90 == 0 && ad < 180 && ad > 0 && ne < MAXE) { Ent *b = &E[ne++]; memset(b, 0, sizeof *b); b->t = T_BULLET; b->x = e->x + 4 * FX; b->y = e->y + 4 * FX; b->vx = dxp * 2 * FX / ad; b->vy = dyp * 2 * FX / ad; b->sheet = 0xFF; } }
-            if (mview && ai != 5) { e->vy += META->gravity; if (w_blocked(ex, (e->y + e->vy) >> 8, 14, 14, e)) e->vy = 0; e->y += e->vy; if (ai != 1) {} }
-            if (!w_blocked((e->x + mx) >> 8, ey, 14, 14, e)) e->x += mx; else if (ai == 2) e->vx = -e->vx;
-            if (!mview && !w_blocked(e->x >> 8, (e->y + my) >> 8, 14, 14, e)) e->y += my;
+            if (power_id != 6) {                                  /* freeze enemies */
+                int ai = e->rec ? e->rec[4] : 3; s32 spd = (e->rec ? e->rec[7] : 19) * FX / 32; int dxp = px_ - ex, dyp = py_ - ey, ad = (dxp < 0 ? -dxp : dxp) + (dyp < 0 ? -dyp : dyp);
+                s32 mx = 0, my = 0;
+                if (ai == 3 && ad < 200 && ad > 0) { mx = dxp * spd / ad; my = mview ? 0 : dyp * spd / ad; }
+                else if (ai == 1) { if (e->timer % 90 == 1) { int r = (e->timer * 1103515245 + i * 12345) >> 8; e->vx = ((r & 3) - 1) * spd; e->vy = mview ? 0 : (((r >> 2) & 3) - 1) * spd; } mx = e->vx; my = e->vy; }
+                else if (ai == 2) { if (!e->vx) e->vx = spd; mx = e->vx; }
+                else if (ai == 5) { mx = (dxp > 0 ? spd : -spd) * 4 / 5; my = ((e->timer >> 4) & 2) ? FX / 2 : -FX / 2; }
+                else if (ai == 4) { if (ad < 60 && ad > 0) { mx = -dxp * spd / ad; my = mview ? 0 : -dyp * spd / ad; } if (e->timer % 90 == 0 && ad < 180 && ad > 0 && ne < MAXE) { Ent *b = &E[ne++]; memset(b, 0, sizeof *b); b->t = T_BULLET; b->x = e->x + 4 * FX; b->y = e->y + 4 * FX; b->vx = dxp * 2 * FX / ad; b->vy = dyp * 2 * FX / ad; b->sheet = 0xFF; } }
+                if (mview && ai != 5) { e->vy += META->gravity; if (w_blocked(ex, (e->y + e->vy) >> 8, 14, 14, e)) e->vy = 0; e->y += e->vy; if (ai != 1) {} }
+                if (!w_blocked((e->x + mx) >> 8, ey, 14, 14, e)) e->x += mx; else if (ai == 2) e->vx = -e->vx;
+                if (!mview && !w_blocked(e->x >> 8, (e->y + my) >> 8, 14, 14, e)) e->y += my;
+            }
             ex = e->x >> 8; ey = e->y >> 8;
             static const int FXO[4] = {0, -14, 0, 14}, FYO[4] = {-14, 0, 14, 0};
             int ax = px_ + 6 + FXO[wface], ay = py_ + 6 + FYO[wface];
             if (watk == 11 && ex + 8 - ax < 14 && ax - ex - 8 < 14 && ey + 8 - ay < 14 && ay - ey - 8 < 14) { e->hp -= w_attack; e->x += (ex > px_ ? 10 : -10) * FX; if (!mview) e->y += (ey > py_ ? 10 : -10) * FX; if (e->hp <= 0) defeat(e); continue; }
             if (HIT(ex + 1, ey + 1, 14, 14)) { if (mview && wvy > 0 && py_ + 20 < ey + 10) { wvy = -META->jump * 3 / 5; defeat(e); } else w_damage(e->rec ? e->rec[6] : 1); }
         } else if (e->t == T_BULLET) { e->x += e->vx; e->y += e->vy; if (e->timer > 200 || w_col((e->x >> 8) + 3, (e->y >> 8) + 3) == COL_SOLID) e->dead = 1; else if (HIT(e->x >> 8, e->y >> 8, 6, 6)) { e->dead = 1; w_damage(1); } }
-        else if (e->t == T_ITEM) { if (HIT(ex + 2, ey + 2, 12, 12)) { e->dead = 1; take_k(KEY_ENT(e)); add_item(e->rec[16], e->rec[17], 1); sfx(SFX_COIN); run_rules(e, TR_TOUCH, 0); } }
+        else if (e->t == T_ITEM) {
+            if (power_id == 3 && e->rec && e->rec[16] < w_nitems && witem(e->rec[16])[2] == 3) {   /* coin magnet */
+                int mdx = px_ + 6 - (ex + 8), mdy = py_ + phh / 2 - (ey + 8);
+                if ((mdx < 0 ? -mdx : mdx) < 80 && (mdy < 0 ? -mdy : mdy) < 80) {
+                    e->x += (mdx > 0 ? 3 : -3) * FX; e->y += (mdy > 0 ? 3 : -3) * FX; ex = e->x >> 8; ey = e->y >> 8;
+                }
+            }
+            if (HIT(ex + 2, ey + 2, 12, 12)) {
+                e->dead = 1; take_k(KEY_ENT(e));
+                int n = e->rec[17] ? e->rec[17] : 1;
+                if (power_id == 5 && e->rec[16] < w_nitems && witem(e->rec[16])[2] == 3) n *= 2;   /* double coins */
+                add_item(e->rec[16], n, 1); sfx(SFX_COIN); run_rules(e, TR_TOUCH, 0);
+            }
+        }
+        else if (e->t == T_POWER) {
+            if (HIT(ex + 1, ey + 1, 14, 14)) { e->dead = 1; take_k(KEY_ENT(e)); w_grant_power(e->rec[16]); run_rules(e, TR_TOUCH, 0); }
+        }
         else if (e->t == T_DOOR) {
             if (HIT(ex + 3, ey + 3, 10, 10)) {
                 int need = e->rec[21];
@@ -368,6 +413,7 @@ static void w_update(void) {
         }
     }
     /* camera */
+    if (power_id >= 0) { if (power_t > 0) power_t--; if (power_t <= 0) { power_id = -1; ui_dirty = 1; } }
     int sw = 256, sh = 192;
     wcamx = (wx >> 8) + 6 - sw / 2; wcamy = (wy >> 8) + 6 - sh / 2;
     if (wcamx > mw * 16 - sw) wcamx = mw * 16 - sw; if (wcamx < 0) wcamx = 0;
@@ -388,6 +434,7 @@ static void w_draw(void) {
         if (e->t == T_CHEST) { spr(SH_SPRING, taken(KEY_ENT(e)) ? 1 : 0, sx, sy, 0); continue; }
         if (e->t == T_SAVE) { spr(SH_HEART, (frame >> 4) & 1, sx, sy, 0); continue; }
         if (e->t == T_ITEM) { if (sh_ != 0xFF && sheet_frames[sh_]) spr(sh_, (frame >> 3) & 3, sx, sy, 0); else spr(SH_COIN, (frame >> 3) & 3, sx, sy, 0); continue; }
+        if (e->t == T_POWER) { spr_power(e->rec[16], sx, sy); continue; }
         if (sh_ == 0xFF || sh_ >= 32 || !sheet_frames[sh_]) sh_ = e->t == T_ENEMY ? SH_WALKER : SH_HERO;
         if (!mview && e->rec && e->rec[26] != 0xFF && e->rec[26] < MAXSH && sheet_frames[e->rec[26]]) {
             int tdh = e->rec[26], ddx = (wx >> 8) - (e->x >> 8), ddy = (wy >> 8) - (e->y >> 8), dir = (ddx < 0 ? -ddx : ddx) > (ddy < 0 ? -ddy : ddy) ? (ddx < 0 ? 1 : 3) : (ddy < 0 ? 0 : 2);
@@ -404,14 +451,16 @@ static void w_draw(void) {
         else spr(SH_HERO, f, (wx >> 8) - (pw - WHW) / 2 - wcamx, (wy >> 8) + phh - ph - wcamy + (mview ? 2 : 0), wface == 1);
         if (watk) text((wx >> 8) + 2 + (wface == 1 ? -14 : wface == 3 ? 14 : 0) - wcamx, (wy >> 8) + 2 + (wface == 0 ? -14 : wface == 2 ? 14 : 0) - wcamy, "+");
     }
+    power_hud();
 }
 static void world_main(void) {
     u32 sz;
     WR = sec("WRLD", &sz); WT = sec("WTXT", &sz);
     w_nmaps = WR[0]; w_nitems = WR[1]; pn_on = WR[2] & 1;
-    /* over layer on BG2 (above the sprites), same tiles as BG0 */
-    int b2 = bgInit(2, BgType_Text8bpp, BgSize_T_512x256, 28, 0); bgSetPriority(b2, 0); map2 = bgGetMapPtr(b2);
-    bgSetPriority(bg0, 2);
+    /* over layer on BG2, same tiles as BG0: above the ground but below the sprites, so a canopy can never swallow a
+       pickup, door, enemy or hazard marker. Sprites use OAM priority 1; BG priorities 2 and 3 keep that order. */
+    int b2 = bgInit(2, BgType_Text8bpp, BgSize_T_512x256, 28, 0); bgSetPriority(b2, 2); map2 = bgGetMapPtr(b2);
+    bgSetPriority(bg0, 3);
     if (has_tpad) { videoSetModeSub(MODE_0_2D); vramSetBankC(VRAM_C_SUB_BG); consoleInit(NULL, 0, BgType_Text4bpp, BgSize_T_256x256, 31, 0, false, true); has_tpad = 0; }
     while (1) {
         /* title */
@@ -424,6 +473,7 @@ static void world_main(void) {
         }
         /* new game */
         memset(w_inv, 0, sizeof w_inv); memset(w_flags, 0, sizeof w_flags); n_taken = 0; nrq = 0; busy = 0; w_over = 0;
+        w_extra = 0; w_respawn = 0; power_id = -1; power_t = 0; air_jump_used = 0;
         w_maxhp = w_hp = WR[6]; w_attack = WR[7]; w_speed = rd16(WR + 8); w_money = 0;
         printf("\x1b[2J"); pn_seen = 0; pn_tab = 0; pn_sel = -1; pn_msg[0] = 0; pn_dirty = 1;
         w_load(WR[3], WR[4], WR[5]);

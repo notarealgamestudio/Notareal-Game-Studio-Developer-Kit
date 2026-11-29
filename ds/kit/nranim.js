@@ -3,13 +3,13 @@
  *  - ~70 authored pose clips (work, idle, movement, platforming, combat, social). Timing/ease of each clip uses the measured move classes of
  *    nrmotion.js (ease profiles from ~9,800 real clips); the poses themselves are authored here (no game animation data is copied).
  *  - Layers: procedural locomotion (walk/run/sneak/air from real speed) + upper-body or full-body action clips + idle manager + mood + look-at,
- *    breathing, blinking and weight shift on top, so a standing character never freezes (Sims / GTA style "alive" idle).
+ *    breathing, blinking and weight shift on top, so a standing character never freezes (life-sim / open-city style "alive" idle).
  *  - Idle manager: after N still seconds it plays check-watch, foot-tap, look-around, stretch, yawn, scratch-head... weighted by mood/energy/context.
  *  const a = Anim.actor(Anim.STYLES.austin, seed); a.play('ring_register'); a.update(dt, {speed, grounded}); Anim.draw(R, a);
  *  Pose angles are radians. Local frame: x right, y up, z forward. */
 (function (root) {
     'use strict';
-    const Anim = {}, N3 = (typeof require !== 'undefined' && typeof module !== 'undefined') ? require('./nr3d.js') : root.NR3D, Mo = (typeof require !== 'undefined' && typeof module !== 'undefined') ? require('./nrmotion.js') : root.NRMotion;
+    const Anim = {}, N3 = (typeof require !== 'undefined' && typeof module !== 'undefined') ? require('./nr3d.js') : root.NR3D, Mo = (typeof require !== 'undefined' && typeof module !== 'undefined') ? require('./nrmotion.js') : root.NRMotion, Sp = (typeof require !== 'undefined' && typeof module !== 'undefined') ? require('./nrsprite3d.js') : root.NRSprite3D;
     const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, D = x => x * Math.PI / 180;
     const NEUTRAL = { y: 0, lean: 0, twist: 0, roll: 0, hp: 0, hy: 0, hr: 0, flip: 0, spin: 0, hipTwist: 0, aLp: .06, aLr: .12, aLe: .2, aRp: .06, aRr: .12, aRe: .2, lLp: 0, lLk: 0, lRp: 0, lRk: 0, jaw: 0, brow: 0, smile: 0, eye: 1 };
     const KEYS = Object.keys(NEUTRAL), UPPER = ['lean', 'twist', 'roll', 'hp', 'hy', 'hr', 'aLp', 'aLr', 'aLe', 'aRp', 'aRr', 'aRe', 'jaw', 'brow', 'smile', 'eye'], ARMS = ['aLp', 'aLr', 'aLe', 'aRp', 'aRr', 'aRe'], LOWER = ['y', 'hipTwist', 'lLp', 'lLk', 'lRp', 'lRk'], HEAD = ['hp', 'hy', 'hr', 'jaw', 'brow', 'smile', 'eye'], RLEG = ['lRp', 'lRk'], FULL = KEYS;
@@ -87,7 +87,7 @@
     L('fall_flail', 'move', .5, 'full', 'idle', [[0, { aLp: 2.7, aRp: 2.2, aLr: .8, aRr: .6, lLp: .4, lLk: .6, lRp: -.2, lRk: .2, jaw: .6, brow: .5 }], [.5, { aLp: 2.2, aRp: 2.7, aLr: .6, aRr: .8, lLp: -.2, lLk: .2, lRp: .4, lRk: .6, jaw: .6 }], [1, { aLp: 2.7, aRp: 2.2, aLr: .8, aRr: .6, lLp: .4, lLk: .6, lRp: -.2, lRk: .2, jaw: .6 }]]);
     C('ledge_hang', 'move', .6, 'full', 'climb', [[0, { aLp: 3.0, aRp: 3.0, aLe: .15, aRe: .15, aLr: .1, aRr: .1, lLp: .2, lLk: .4, lRp: .1, lRk: .3, y: .02 }], [1, { aLp: 3.0, aRp: 3.0, aLe: .15, aRe: .15, lLp: .2, lLk: .4, lRp: .1, lRk: .3 }]], { hold: true });
     C('die', 'combat', 1.4, 'full', 'fall', [[0, {}], [.25, { lean: -.4, aLp: 1.2, aRp: 1.2, aLr: .8, aRr: .8, hp: -.4, jaw: .7 }], [.7, { lean: -1.3, y: -.55, lLp: .8, lLk: 1.5, lRp: .4, lRk: 1.0, aLp: .3, aRp: .3, aLr: .9, aRr: .9, hp: -.2 }], [1, { lean: -1.5, y: -.8, lLp: .6, lLk: 1.2, lRp: .3, lRk: .9, aLp: .2, aRp: .3, aLr: .9, aRr: .8 }]], { hold: true });
-    /* combat / warfare (Halo style) */
+    /* combat / warfare (shielded style) */
     L('aim_rifle', 'combat', 1, 'upper', 'idle', [[0, { aRp: 1.35, aRe: .9, aRr: -.15, aLp: 1.45, aLe: .5, aLr: -.2, lean: .04, twist: -.25, hp: -.04 }], [1, { aRp: 1.35, aRe: .9, aRr: -.15, aLp: 1.45, aLe: .5, aLr: -.2, lean: .04, twist: -.25, hp: -.04 }]]);
     L('hip_rifle', 'combat', 1, 'arms', 'idle', [[0, { aRp: .75, aRe: 1.0, aRr: .05, aLp: 1.1, aLe: .6, aLr: -.2 }], [1, { aRp: .75, aRe: 1.0, aRr: .05, aLp: 1.1, aLe: .6, aLr: -.2 }]]);
     L('aim_pistol', 'combat', 1, 'arms', 'idle', [[0, { aRp: 1.5, aRe: .1, aRr: .03, aLp: .06, aLe: .2 }], [1, { aRp: 1.5, aRe: .1, aRr: .03 }]]);
@@ -232,7 +232,7 @@
         const add = (o, v) => [o[0] + v[0], o[1] + v[1], o[2] + v[2]], T = (M, v, o) => add(o || H, mv(M, v));
         const J = { H, base, hipM, torso, headM, S, B };
         J.chest = T(torso, [0, .32 * S, 0]); J.neck = T(torso, [0, .57 * S, 0]); J.head = add(J.neck, mv(headM, [0, .13 * S, .012 * S]));
-        const sh = (side) => T(torso, [side * .205 * S * Math.sqrt(B), .5 * S, 0]);
+        const sh = (side) => T(torso, [side * .205 * S * Math.sqrt(B) * (a.style.shoulders || 1), .5 * S, 0]);
         J.shL = sh(-1); J.shR = sh(1);
         const arm = (shp, side, p, r, e) => { const ua = .29 * S, fa = .27 * S, d1 = limbDir(p, r, side), d2 = limbDir(p + e, r * .8, side), m1 = mv(torso, d1), m2 = mv(torso, d2), el = add(shp, m1.map(v => v * ua)), ha = add(el, m2.map(v => v * fa)); return { el, ha, dir: mv(torso, limbDir(p + e * .5, r * .9, side)) }; };
         const aL = arm(J.shL, -1, P.aLp, P.aLr, P.aLe), aR = arm(J.shR, 1, P.aRp, P.aRr, P.aRe); J.elL = aL.el; J.haL = aL.ha; J.elR = aR.el; J.haR = aR.ha; J.dirR = aR.dir; J.dirL = aL.dir;
@@ -253,8 +253,15 @@
     Anim.ellipsoid = ell;
     const darker = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
     Anim.draw = (R, a, opt) => {
-        opt = opt || {}; const J = Anim.skeleton(a), st = a.style, S = J.S, B = J.B, P = a.pose, cam = R.cam, dist = Math.hypot(a.x - cam.x, a.z - cam.z);
+        opt = opt || {};
+        /* a block-built model from the 3D sprite builder draws itself through the same engine */
+        if (a && a.style && a.style.model && Sp && Sp.draw) return Sp.draw(R, a, opt);
+        const J = Anim.skeleton(a), st = a.style, S = J.S, B = J.B, P = a.pose, cam = R.cam, dist = Math.hypot(a.x - cam.x, a.z - cam.z);
         const lod = opt.lod != null ? opt.lod : dist < 14 ? 0 : dist < 38 ? 1 : 2, skin = st.skin, shirt = st.shirt, pants = st.pants, I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+        /* a woman or a man reads at a glance: wider hips and narrower chest one way, the opposite the other */
+        const hipW = (st.sex === 'f' ? 1.14 : 1) * (st.hips || 1), chestW = (st.sex === 'f' ? .92 : 1) * (st.chest || 1), waistW = st.waist || 1;
+        /* a top leaves the shoulders and arms bare; a shirt has long sleeves; a suit puts the arms and legs in the same cloth */
+        const sleeveLong = st.sleeveLong || st.outfit === 'shirt' || st.outfit === 'suit', sleeveNone = st.sleeveNone || st.outfit === 'top';
         const shirtLo = st.jacket || shirt, sleeve = st.jacket || shirt;
         if (!opt.noShadow) R.shadow(a.x, a.floor != null ? a.floor : a.y, a.z, .38 * S * B, a.y > (a.floor || 0) + .5 ? .22 : .38);
         const sd = lod === 0 ? 6 : 5;
@@ -263,18 +270,31 @@
         for (const l of legs) { R.limb(l[1], l[2], .075 * S * B, .058 * S * B, pants, sd); R.limb(l[2], l[3], .058 * S * B, .044 * S * B, pants, sd); R.limb(l[4], l[5], .052 * S, .05 * S, st.shoes, 5); }
         // pelvis, belly, chest (ellipsoids on the torso frame)
         const hipC = [J.H[0], J.H[1] + .02 * S, J.H[2]];
-        ell(R, J.hipM, hipC, .165 * S * B, .11 * S, .115 * S * B, pants, 3, 8);
+        ell(R, J.hipM, hipC, .165 * S * B * hipW, .11 * S, .115 * S * B * hipW, pants, 3, 8);
         const bel = [J.H[0] + J.up[0] * .17 * S, J.H[1] + J.up[1] * .17 * S, J.H[2] + J.up[2] * .17 * S];
-        ell(R, J.torso, bel, .15 * S * B, .15 * S, .105 * S * B, shirt, 3, 8);
+        ell(R, J.torso, bel, .15 * S * B * waistW, .15 * S, .105 * S * B * waistW, shirt, 3, 8);
         const chc = [J.H[0] + J.up[0] * .38 * S, J.H[1] + J.up[1] * .38 * S, J.H[2] + J.up[2] * .38 * S];
-        ell(R, J.torso, chc, .19 * S * Math.sqrt(B), .16 * S, .115 * S * B, st.jacket || shirt, 4, 9);
+        ell(R, J.torso, chc, .19 * S * Math.sqrt(B) * chestW, .16 * S, .115 * S * B * chestW, st.jacket || shirt, 4, 9);
+        if (st.skirt) { const km2 = [(J.knL[0] + J.knR[0]) / 2, (J.knL[1] + J.knR[1]) / 2 + .03 * S, (J.knL[2] + J.knR[2]) / 2]; R.limb([hipC[0], hipC[1] + .03 * S, hipC[2]], km2, .155 * S * B * hipW, .3 * S * B, st.skirt, 8); }
+        /* an uploaded clothing picture: a textured panel over the chest, front and back, so the picture is worn, not just averaged */
+        if (st.clothTex && st.clothTex.data && R.texQuad) {
+            const cwv = .2 * S * Math.sqrt(B) * chestW, chv = .17 * S, fwd = J.fwd, rgt = J.right, upv = J.up, dep = .11 * S * B;
+            const p = (dx, dy, dz) => [chc[0] + rgt[0] * dx + upv[0] * dy + fwd[0] * dz, chc[1] + rgt[1] * dx + upv[1] * dy + fwd[1] * dz, chc[2] + rgt[2] * dx + upv[2] * dy + fwd[2] * dz];
+            R.texQuad(p(-cwv, -chv, dep), p(cwv, -chv, dep), p(cwv, chv, dep), p(-cwv, chv, dep), st.clothTex, null, { light: .95 });
+            R.texQuad(p(cwv, -chv, -dep), p(-cwv, -chv, -dep), p(-cwv, chv, -dep), p(cwv, chv, -dep), st.clothTex, null, { light: .7 });
+        }
+        if (st.outfit === 'shirt' && lod < 2) ell(R, J.torso, [J.neck[0], J.neck[1] - .05 * S, J.neck[2]], .085 * S * B, .03 * S, .075 * S, st.jacket || shirt, 3, 7);
         if (st.coat) { const km = [(J.knL[0] + J.knR[0]) / 2, (J.knL[1] + J.knR[1]) / 2 + .1 * S, (J.knL[2] + J.knR[2]) / 2]; R.limb([hipC[0] + J.up[0] * .06 * S, hipC[1] + J.up[1] * .06 * S, hipC[2] + J.up[2] * .06 * S], km, .205 * S * B, .215 * S * B, st.coat, 8); const f2 = J.fwd; R.limb([hipC[0] + f2[0] * .15 * S * B, hipC[1] + .1 * S, hipC[2] + f2[2] * .15 * S * B], [km[0] + f2[0] * .16 * S * B, km[1], km[2] + f2[2] * .16 * S * B], .01, .01, darker(st.coat, .6), 4, false); }
         if (st.apron) { const f = J.fwd, ac = [bel[0] + f[0] * .098 * S * B, bel[1] + f[1] * .098 * S * B - .03 * S, bel[2] + f[2] * .098 * S * B]; ell(R, J.torso, ac, .13 * S * B, .21 * S, .02 * S, st.apron, 3, 8); }
         if (st.helmet || st.vest) { const f = J.fwd; ell(R, J.torso, [chc[0] + f[0] * .012, chc[1], chc[2] + f[2] * .012], .2 * S * Math.sqrt(B), .17 * S, .125 * S * B, darker(st.helmet || shirt, .8), 3, 8); }
         // neck + arms
         R.limb([J.neck[0] - J.up[0] * .05 * S, J.neck[1] - J.up[1] * .05 * S, J.neck[2] - J.up[2] * .05 * S], [J.neck[0] + J.up[0] * .06 * S, J.neck[1] + J.up[1] * .06 * S, J.neck[2] + J.up[2] * .06 * S], .05 * S, .045 * S, skin, 5);
         const arms = [[J.shL, J.elL, J.haL], [J.shR, J.elR, J.haR]];
-        for (const r of arms) { ell(R, I, r[0], .062 * S * Math.sqrt(B), .062 * S, .062 * S, sleeve, 3, 6); R.limb(r[0], r[1], .056 * S * B, .045 * S * B, sleeve, sd); R.limb(r[1], r[2], .045 * S * B, .036 * S, st.jacket ? sleeve : skin, sd); ell(R, I, r[2], .04 * S, .045 * S, .04 * S, skin, 3, 6); }
+        for (const r of arms) {
+            const upCol = sleeveNone ? skin : sleeve, loCol = (sleeveLong || st.jacket) ? sleeve : skin;
+            ell(R, I, r[0], .062 * S * Math.sqrt(B), .062 * S, .062 * S, upCol, 3, 6);
+            R.limb(r[0], r[1], .056 * S * B, .045 * S * B, upCol, sd); R.limb(r[1], r[2], .045 * S * B, .036 * S, loCol, sd); ell(R, I, r[2], .04 * S, .045 * S, .04 * S, skin, 3, 6);
+        }
         // held items
         if (a.held) drawHeld(R, a, J);
         // head
@@ -299,7 +319,11 @@
             if (st.beard) ell(R, hm, hp(0, -.085, .03), .075 * hs, .065 * hs, .08 * hs, st.beard, 3, 8);
             if (hairStyle === 'crewcut') ell(R, hm, hp(0, .085, 0), .09 * hs, .02 * hs, .1 * hs, hair, 3, 8);
             if (st.cap) { ell(R, hm, hp(0, .05, -.008), .104 * hs, .075 * hs, .114 * hs, st.cap, 3, 9); R.limb(hp(0, .045, .08), hp(0, .02, .17), .06 * hs, .05 * hs, st.cap, 4); }
-            if (lod === 0) {
+            /* an uploaded face picture is drawn on the front of the head instead of the generated eyes, nose and mouth */
+            if (st.faceTex && st.faceTex.data && R.texQuad) {
+                const fp = (x, y, z) => hp(x, y, z);
+                R.texQuad(fp(-.078, -.058, .105), fp(.078, -.058, .105), fp(.078, .06, .1), fp(-.078, .06, .1), st.faceTex, null, { light: .96 });
+            } else if (lod === 0) {
                 const eyeO = P.eye, blink = clamp(eyeO, .06, 1.2), ec = st.eye || [50, 36, 26];
                 for (const sx of [-1, 1]) {
                     ell(R, hm, hp(sx * .04, .022, .088), .02 * hs, .0135 * hs * blink, .012 * hs, [236, 232, 226], 2, 7);
@@ -314,7 +338,74 @@
                 if (jw > .08) ell(R, hm, hp(0, my, .095), .03 * hs, (.006 + jw * .02) * hs, .01 * hs, [70, 24, 28], 2, 7);
                 else R.limb(hp(-.03, my + sm * .008, .097), hp(0, my - sm * .004, .102), .005 * hs, .005 * hs, [120, 56, 56], 4, false), R.limb(hp(0, my - sm * .004, .102), hp(.03, my + sm * .008, .097), .005 * hs, .005 * hs, [120, 56, 56], 4, false);
                 if (st.glasses) { const gc = [30, 30, 34]; for (const sx of [-1, 1]) { const cx = sx * .04, cy = .022, w = .027, h = .022; const q = [hp(cx - w, cy - h, .108), hp(cx + w, cy - h, .108), hp(cx + w, cy + h, .108), hp(cx - w, cy + h, .108)]; for (let i = 0; i < 4; i++) R.limb(q[i], q[(i + 1) % 4], .0035 * hs, .0035 * hs, gc, 3, false); R.quad(q[0], q[1], q[2], q[3], [160, 190, 210], .18); } R.limb(hp(-.013, .026, .108), hp(.013, .026, .108), .0035 * hs, .0035 * hs, gc, 3, false); }
+                /* alien eyes: two big glossy almond eyes that sit over the human pair, with optional cheek freckles */
+                if (st.alienEyes) {
+                    for (const sx of [-1, 1]) {
+                        ell(R, hm, hp(sx * .044, .014, .096), .037 * hs, .046 * hs, .014 * hs, st.alienEye || [16, 14, 30], 4, 9);
+                        if (st.alienGlow) ell(R, hm, hp(sx * .044, .014, .105), .018 * hs, .024 * hs, .005 * hs, st.alienGlow, 2, 7);
+                        ell(R, hm, hp(sx * .031, .032, .11), .008 * hs, .009 * hs, .004 * hs, [255, 255, 255], 2, 5);
+                    }
+                    if (st.alienSpots) for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) ell(R, hm, hp(sx * (.055 + i * .008), -.025 + i * .012, .094), .004 * hs, .004 * hs, .002 * hs, st.alienSpotCol || [180, 240, 230], 2, 5);
+                }
             }
+        }
+        /* ---- celestial anatomy: halos, wings, orbiting eyes, antennae and a floor aura ---- */
+        if (st.halo || st.wings || st.manyEyes || st.antennae || st.aura) {
+            const yaw = a.yaw, rt = [Math.cos(yaw), 0, -Math.sin(yaw)], fw = [Math.sin(yaw), 0, Math.cos(yaw)], up = [0, 1, 0];
+            const addv = (p, x, y, z) => [p[0] + rt[0] * x + up[0] * y + fw[0] * z, p[1] + rt[1] * x + up[1] * y + fw[1] * z, p[2] + rt[2] * x + up[2] * y + fw[2] * z];
+            const gold = st.haloCol || [255, 214, 120], wingCol = st.wingCol || [232, 240, 255];
+            if (st.halo) {
+                const rings = Math.max(1, Math.min(2, st.halo | 0));
+                for (let q = 0; q < rings; q++) {
+                    const rad = (.15 + q * .045) * S, yy = J.head[1] + (.185 + q * .04) * S, pts = [];
+                    for (let i = 0; i < 20; i++) { const t = i / 20 * Math.PI * 2; pts.push([J.head[0] + Math.cos(t) * rad, yy + Math.sin(t * 2 + a.t * .7) * .008 * S, J.head[2] + Math.sin(t) * rad]); }
+                    for (let i = 0; i < 20; i++) R.limb(pts[i], pts[(i + 1) % 20], .015 * S, .015 * S, gold, 3, false);
+                    for (let i = 0; i < 7; i++) { const t = i / 7 * Math.PI * 2 + a.t * .25; ell(R, I, [J.head[0] + Math.cos(t) * rad, yy + .022 * S, J.head[2] + Math.sin(t) * rad], .02 * S, .02 * S, .02 * S, gold, 2, 5); }
+                }
+            }
+            if (st.wings) {
+                const pairs = Math.max(1, Math.min(3, st.wings | 0));
+                for (let p = 0; p < pairs; p++) for (const side of [-1, 1]) for (let k = 0; k < 2; k++) {
+                    const root = addv(J.chest, side * (.07 + p * .028) * S, (.09 - p * .025 + k * .025) * S, -.05 * S);
+                    const mid = addv(root, side * (.18 + p * .05) * S, (.18 + p * .07 + k * .035) * S, -.11 * S);
+                    const tip = addv(root, side * (.4 + p * .09 + k * .045) * S, (.29 + p * .1 + k * .05) * S, -.2 * S);
+                    const low = addv(root, side * (.16 + p * .035) * S, -.13 * S, -.12 * S);
+                    R.quad(root, mid, tip, low, wingCol);
+                    R.quad(root, mid, tip, low, [255, 251, 238], .26);
+                    R.limb(root, tip, .022 * S, .004 * S, N3.mix(wingCol, [36, 30, 52], .35), 3, false);
+                    R.limb(root, tip, .012 * S, .002 * S, gold, 3, false);
+                    R.limb(mid, tip, .012 * S, .003 * S, N3.mix(wingCol, [36, 30, 52], .2), 3, false);
+                    for (let f = 0; f < 3; f++) R.limb(addv(root, side * (.1 + f * .08) * S, f * .06 * S, -.04 * S), addv(tip, side * (-.03 - f * .03) * S, -.06 - f * .07 * S, 0), .006 * S, .002 * S, N3.mix(wingCol, [255, 255, 255], .45), 3, false);
+                }
+            }
+            if (st.manyEyes) {
+                const n = Math.max(1, Math.min(10, st.manyEyes | 0)), rad = .17 * S;
+                for (let i = 0; i < n; i++) {
+                    const t = i / n * Math.PI * 2 + a.t * .18, dir = [rt[0] * Math.cos(t) + fw[0] * Math.sin(t), 0, rt[2] * Math.cos(t) + fw[2] * Math.sin(t)];
+                    const c = [J.head[0] + dir[0] * rad, J.head[1] + (.03 + (i % 2) * .06) * S, J.head[2] + dir[2] * rad];
+                    if (i % 2 === 0) R.limb(addv(J.head, dir[0] * rad * .5, 0, dir[2] * rad * .5), c, .01 * S, .007 * S, N3.mix(skin, gold, .35), 3, false);
+                    ell(R, I, c, .052 * S, .038 * S, .038 * S, [250, 246, 235], 3, 8);
+                    ell(R, I, [c[0] + dir[0] * .024 * S, c[1], c[2] + dir[2] * .024 * S], .022 * S, .022 * S, .016 * S, st.alienEye || [22, 18, 38], 2, 6);
+                }
+                const fc = addv(J.head, 0, .09 * S, .098 * S);
+                ell(R, I, fc, .05 * S, .04 * S, .02 * S, [250, 246, 235], 3, 8);
+                ell(R, I, addv(fc, 0, 0, .016 * S), .022 * S, .022 * S, .01 * S, st.alienEye || [22, 18, 38], 2, 6);
+                if (n >= 6) for (let i = 0; i < 4; i++) { // body eyes: the part that stops being cute
+                    const t = i / 4 * Math.PI * 2 + .45, c = addv(J.chest, Math.cos(t) * .26 * S, (i % 2 ? .14 : -.06) * S, Math.sin(t) * .16 * S + .03 * S);
+                    ell(R, I, c, .05 * S, .036 * S, .016 * S, [248, 240, 226], 2, 7);
+                    ell(R, I, addv(c, 0, 0, .016 * S), .02 * S, .02 * S, .008 * S, st.alienEye || [22, 18, 38], 2, 6);
+                }
+            }
+            if (st.antennae) {
+                for (const side of [-1, 1]) {
+                    if (st.antennae < 2 && side < 0) continue;
+                    const root = addv(J.head, side * .05 * S, .11 * S, -.01 * S);
+                    const tip = addv(root, side * .09 * S, .22 * S, .015 * S);
+                    R.limb(root, tip, .012 * S, .005 * S, st.antennaCol || skin, 4, false);
+                    ell(R, I, tip, .018 * S, .018 * S, .018 * S, st.antennaGlow || [255, 220, 140], 2, 6);
+                }
+            }
+            if (st.aura) ell(R, I, [a.x, a.y + .018, a.z], .5 * S, .02 * S, .5 * S, st.auraCol || [150, 230, 255], 3, 14, .17);
         }
         return J;
     };

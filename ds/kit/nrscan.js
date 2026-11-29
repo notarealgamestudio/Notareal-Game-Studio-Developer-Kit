@@ -144,7 +144,7 @@ S.scanPath = (p, o = {}) => {
 S.PLAT = { xdvdfs: 'Xbox / Xbox 360', iso9660: 'Disc image', folder: 'Windows PC game', zip: 'Windows PC game (zip)', program: 'Windows PC program', zip64: 'Windows PC game (zip)' };
 S.finish = (rep, p, size) => {
     const isX = rep.kind === 'xdvdfs' || rep.exes.some(e => /Xbox/.test(e.machine)); rep.platform = isX ? 'Xbox / Xbox 360' : S.PLAT[rep.kind] || 'PC';
-    rep.record = { id: rep.name + ':' + size, name: rep.titles[0] || rep.name, file: path.basename(p), platform: rep.platform, genre: '', size, scanned: new Date().toISOString().slice(0, 10), header: { volume: rep.volume, kind: rep.kind }, formats: rep.formats, sound: rep.audio.wav ? { wav: rep.audio.wav } : null, tech: rep.tech, code: null, uses: rep.uses, gfx: null, functions: [], pcscan: { images: rep.images, apis: rep.apis, note: 'Measurements only. No pictures, sounds, models, text or code are kept.' } };
+    rep.record = { id: rep.name + ':' + size, name: rep.titles[0] || rep.name, file: path.basename(p), platform: rep.platform, genre: '', size, scanned: new Date().toISOString().slice(0, 10), header: { volume: rep.volume, kind: rep.kind }, formats: rep.formats, sound: rep.audio.wav ? { wav: rep.audio.wav } : null, tech: rep.tech, code: null, uses: rep.uses, gfx: null, functions: [], tables: (rep.tables || []).map(t => ({ file: t.file, kind: t.kind, rows: t.rows, cols: t.cols, stats: t.stats })), pcscan: { images: rep.images, apis: rep.apis, note: 'Measurements only. No pictures, sounds, models, text or code are kept.' } };
     return rep;
 };
 
@@ -156,11 +156,11 @@ S.multiReader = paths => { const fds = paths.map(p => fs.openSync(p, 'r')), size
 /* raw 2352-byte-sector CD image (BIN/CUE, Mode 1 or Mode 2 form 1) -> a 2048-byte-sector reader the ISO code understands */
 S.rawCdReader = rd => { const h = rd.read(0, 16); const sync = h[0] === 0 && h[11] === 0 && h.slice(1, 11).every(v => v === 255); if (!sync) return null; const mode = h[15], off = mode === 2 ? 24 : 16;
     return { size: Math.floor(rd.size / 2352) * 2048, raw: true, read: (o, l) => { l = Math.max(0, Math.min(l, Math.floor(rd.size / 2352) * 2048 - o)); const out = Buffer.alloc(l); let got = 0; while (got < l) { const sec = Math.floor((o + got) / 2048), so = (o + got) % 2048, n = Math.min(l - got, 2048 - so), b = rd.read(sec * 2352 + off + so, n); b.copy(out, got); got += n; } return out; }, close: () => {} }; };
-/* Fallout 1/2 style DAT2 (zlib entries, directory tree at the end). Lists names and sizes; read() inflates one entry on demand. */
+/* wasteland 1/2 style DAT2 (zlib entries, directory tree at the end). Lists names and sizes; read() inflates one entry on demand. */
 S.openDat2 = rd => { if (rd.size < 64) return null; const t = rd.read(rd.size - 8, 8), tree = u32(t, 0), dsz = u32(t, 4); if (dsz !== rd.size || tree < 8 || tree > rd.size) return null; const tb = rd.read(rd.size - 8 - tree, tree), cnt = u32(tb, 0); if (cnt < 1 || cnt > 400000) return null; let p = 4; const files = [];
     for (let i = 0; i < cnt && p + 4 <= tb.length; i++) { const nl = u32(tb, p); p += 4; if (nl > 260 || p + nl + 13 > tb.length) return null; const nm = tb.toString('latin1', p, p + nl).replace(/\\/g, '/'); p += nl; const ty = tb[p], rs = u32(tb, p + 1), ps = u32(tb, p + 5), off = u32(tb, p + 9); p += 13;
         files.push({ path: nm, size: rs, read: (o, l) => { const raw = rd.read(off, ps), d = ty === 1 ? zlib.inflateSync(raw) : raw; return d.subarray(o, o + l); } }); }
-    return { kind: 'Fallout DAT2', files }; };
+    return { kind: 'wasteland DAT2', files }; };
 const _expandOne = S.expandOne;
 S.expandOne = f => { const r = _expandOne(f); if (r) return r; if (f.size > 4096 && /\.dat$/i.test(f.path)) { const d = S.openDat2({ size: f.size, read: (o, l) => f.read(o, l) }); if (d) return d; } return null; };
 /* zip with zip64 + split parts */

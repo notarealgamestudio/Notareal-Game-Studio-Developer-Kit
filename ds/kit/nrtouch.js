@@ -2,7 +2,7 @@
  * A layout = touch buttons (each runs an action) + live widgets (score, lives, mini-map...) + decoration.
  * renderTouch() paints it in a visual theme to a 256x192 picture; the engine gets the picture + the button
  * rectangles and lights a button up while it is pressed. Ideas from how the DS games in the catalog use the
- * lower screen: Pokemon Platinum's big command buttons and touch menus, the stats panels of action games,
+ * lower screen: pocket-monster RPG's big command buttons and touch menus, the stats panels of action games,
  * DS-10's touch pads. All drawn from scratch. */
 (function (root) {
 'use strict';
@@ -70,7 +70,7 @@ const PN = (x, y, w, h, label) => ({ type: 'panel', x, y, w, h, label });
 T.LAYOUTS = {
     stats: { label: 'Stats panel', for: 'Any game. The player uses the buttons; the touch screen shows the numbers.', how: ['D-pad moves, B/A jumps, Y runs.', 'Tap the pause button (or press START) to pause.', 'Good for: platformers, racing, sports.'],
         items: [PN(8, 8, 240, 30), W('title', 16, 19, 220, 10, null, 1), PN(8, 46, 116, 92), PN(132, 46, 116, 92), W('score', 18, 70, 100, 10, 'SCORE', 2), W('coins', 18, 112, 100, 10, 'COINS', 2), W('lives', 142, 70, 100, 10, 'LIVES', 2), W('timer', 142, 112, 100, 10, 'TIME', 2), B(8, 146, 116, 38, 'pause', 'PAUSE', 4), B(132, 146, 116, 38, 'music', 'MUSIC', 1)] },
-    command: { label: 'Command menu (pocket monster style)', for: 'RPG-style big touch buttons, like the battle menu in the Pokemon DS games: one giant main command and smaller ones under it.', how: ['Tap the big button for the main move (jump here; attack or talk in RPG engines).', 'The three buttons below are shortcuts: auto-run, map, pause.', 'Works one-handed: hold the DS in your left hand and tap with your thumb.', 'Good for: RPGs, adventure, monster collecting, kids.'],
+    command: { label: 'Command menu (pocket monster style)', for: 'RPG-style big touch buttons, like the battle menu in the pocket-monster RPGs: one giant main command and smaller ones under it.', how: ['Tap the big button for the main move (jump here; attack or talk in RPG engines).', 'The three buttons below are shortcuts: auto-run, map, pause.', 'Works one-handed: hold the DS in your left hand and tap with your thumb.', 'Good for: RPGs, adventure, monster collecting, kids.'],
         items: [W('levelname', 12, 8, 160, 10, null, 1), W('hearts', 180, 6, 70, 10, null, 1), B(16, 24, 224, 92, 'jump', 'JUMP', 0, { big: true }), B(4, 124, 80, 64, 'runtoggle', 'RUN', 1), B(88, 124, 80, 64, 'map', 'MAP', 2), B(172, 124, 80, 64, 'pause', 'PAUSE', 3)] },
     controller: { label: 'Touch controller', for: 'Play with the stylus or a thumb only: left/right pads and a big jump button.', how: ['Hold the arrows to walk. Hold the big round button to jump higher.', 'RUN switches auto-run on and off.', 'Good for: players who prefer touch, accessibility, one-thumb play.'],
         items: [W('score', 12, 22, 100, 10, 'SCORE', 1), W('lives', 180, 22, 60, 10, 'LIVES', 1), B(8, 60, 60, 80, 'left', '', 4, { icon: 'left' }), B(72, 60, 60, 80, 'right', '', 4, { icon: 'right' }), B(150, 50, 98, 98, 'jump', 'JUMP', 0, { round: true }), B(8, 152, 80, 34, 'runtoggle', 'RUN', 1), B(96, 152, 64, 34, 'restart', 'RETRY', 2), B(168, 152, 80, 34, 'pause', 'PAUSE', 3)] },
@@ -84,6 +84,64 @@ T.LAYOUTS = {
         items: [W('title', 16, 80, 224, 10, null, 2), B(0, 160, 255, 32, 'pause', 'PAUSE', 4)] },
 };
 T.layout = id => { const L = T.LAYOUTS[id]; if (L.mirrorOf) { const S = T.LAYOUTS[L.mirrorOf]; return Object.assign({}, L, { items: S.items.map(it => it.type === 'button' && it.y >= 40 && it.y < 150 ? Object.assign({}, it, { x: 256 - it.x - it.w }) : it) }); } return L; };
+/* ---------------------------------------------------------------- dual screens: what each DS game type shows, and which layout suits it
+   The ROMs are prebuilt, so the studio can only drive the screens the engine already reads:
+   - side2d reads TPAD (this module's layout: buttons + live widgets),
+   - the top-down world engine reads P.world.panel (Map / World / Items / Chests),
+   - the 3D world engine draws its own bottom screen (live map, health, ammo, inventory, .sav save).
+   Engines with no second-screen code say so instead of pretending. */
+T.SCREENS = {
+    side2d: { name: '2D side-scroller, town and puzzle games', top: 'the level, the town or the board', bottom: 'the touch panel: a live level map or the stats, with big buttons for MAP, PAUSE, RETRY and RUN', control: 'tpad', data: 'P.touch (TPAD)' },
+    world: { name: 'Top-down world / town', top: 'the town and its people', bottom: 'Map, World (places found), Items (use or drop) and Chests, by tap or L / R', control: 'panel', data: 'P.world.panel' },
+    world3d: { name: '3D world (open world, war, RPG, store, frontier, skate)', top: 'the 3D game', bottom: 'a live map, health and shield, weapon and ammo, score and objective, the inventory (START or tap a row) and the .sav save', control: 'builtin', data: 'the engine itself (inventory table INVT)' },
+    arcade: { name: 'Arcade ROM (shooter, racing, sports, breakout, maze...)', top: 'the game', bottom: 'the engine\'s own second screen', control: 'builtin', data: 'the prebuilt engine' },
+    puzzle: { name: 'Puzzle / bracelet ROM', top: 'the game screen (the engine swaps the screens)', bottom: 'the board and touch controls', control: 'builtin', data: 'the prebuilt engine' },
+    fight: { name: 'Fighting / wrestling ROM', top: 'the ring', bottom: 'the engine\'s own second screen', control: 'builtin', data: 'the prebuilt engine' },
+    other: { name: 'This DS engine', top: 'the game', bottom: 'the engine\'s own second screen, if this ROM has one', control: 'builtin', data: 'the prebuilt engine' },
+    none: { name: 'This engine', top: 'the game', bottom: 'no second-screen code in this prebuilt ROM: it cannot be added without rebuilding the engine (no ARM toolchain here)', control: 'none', data: '' }
+};
+/* the recommended touch layout for a game type, with the reason shown in the editor */
+T.RECOMMEND = [
+    { re: /platform|jump|runner|adventur|open.?world|metroid|collect|explor|zelda/i, layout: 'mapscreen', why: 'A live level map with the hero on it, score and lives, and MAP / RETRY / PAUSE. The bottom screen shows where you are while the game plays above it.' },
+    { re: /rpg|quest|survival|monster|craft|god|life|farm|city|tycoon|sim\b|game ?sim/i, layout: 'command', why: 'Big pocket-monster style command buttons: the main move under your thumb, with RUN, MAP and PAUSE below, and hearts and the level on top.' },
+    { re: /race|kart|skate|sport|basket|baseball|fight|wrestl|golf|tennis/i, layout: 'stats', why: 'Score, lives and time on big readable panels with PAUSE and MUSIC buttons; the action stays on the top screen.' },
+    { re: /shmup|shoot|fps|brawl|breakout|puzzle|match|memory|falling|maze|music|color/i, layout: 'quickbar', why: 'Stats on top and a row of four shortcut buttons along the bottom: RETRY, MAP, MUSIC and PAUSE.' }
+];
+T.recommend = (genre, mode) => {
+    const s = String([genre, mode].filter(Boolean).join(' ')).toLowerCase(), hit = T.RECOMMEND.find(r => r.re.test(s));
+    const L = hit || { layout: 'stats', why: 'Score, lives and time on big readable panels with PAUSE and MUSIC buttons.' };
+    return { id: L.layout, why: L.why, layout: T.layout(L.layout) };
+};
+T.engineFor = P => {
+    if (!P) return 'other';
+    if (P.world && P.world.maps) return 'world';
+    const m = P.arcade && P.arcade.mode;
+    if (m && /3d|combat/.test(String(m))) return 'world3d';
+    if (m === 'store3d') return 'world3d';
+    if (m) return 'arcade';
+    if (P.puzzle) return 'puzzle';
+    if (P.fight) return 'fight';
+    if (P.levels && P.levels.length) return 'side2d';
+    return 'other';
+};
+T.engineScreen = P => T.SCREENS[T.engineFor(P)] || T.SCREENS.other;
+/* make this DS game use both screens the way its engine reads them; returns what it changed */
+T.apply = (P, o = {}) => {
+    if (!P) return { ok: false, why: 'no project' };
+    if ((P.console || 'ds') !== 'ds') return { ok: false, why: 'only the Nintendo DS has a second screen' };
+    const eng = T.engineFor(P), sc = T.SCREENS[eng] || T.SCREENS.other, rec = T.recommend(P.genre || o.genre, P.arcade && P.arcade.mode);
+    if (sc.control === 'none') return { ok: false, why: sc.bottom, engine: eng };
+    const done = [];
+    if (sc.control === 'tpad') {
+        P.touch = P.touch || {};
+        if (o.force || !P.touch.layout || P.touch.layout === 'text' || !T.LAYOUTS[P.touch.layout]) { P.touch.layout = rec.id; done.push('bottom-screen layout: ' + rec.id); }
+        if (!P.touch.theme) P.touch.theme = o.theme || 'cute';
+        delete P.touch.items;
+    }
+    if (sc.control === 'panel') { P.world = P.world || {}; if (P.world.panel !== true) { P.world.panel = true; done.push('Map / World / Items / Chests panel'); } }
+    /* builtin engines already draw their second screen: nothing to set, so the plan stays idempotent */
+    return { ok: true, engine: eng, screen: sc, layout: rec.id, why: rec.why, changed: done };
+};
 /* ---------------------------------------------------------------- render */
 T.render = (items, themeId, opts = {}) => {
     const th = T.THEMES[themeId] || T.THEMES.cute, c = canvas();

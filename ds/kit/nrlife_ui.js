@@ -20,7 +20,7 @@
 
     A.life3d = (cfg, o) => {
         const G = L.create(cfg, (o && o.seed) || (cfg && cfg.seed) || 7), s = G.s, api = G.api, world = G.world, C = G.C, cm = G.compMap;
-        const R = N3.create(W, H), R2 = N3.create(W, TOP);
+        const R = N3.create(W, H), R2 = N3.create(W, TOP); R.fx = true; R.sun = true; R2.smooth = false;
         const rt = { panels: [], last: {}, lastPn: 0, t: 0, view: 3, actors: {}, npcPos: {}, near: null, hint: '', cacheKey: '', visible: [], previewT: 0, wb: null, hero: null, camYaw: 0, saveMsg: '', creating: !s.flags.created, create: { skin: 2, hair: 1, hairc: 3, shirt: 0, pants: 0, glasses: 0, makeup: 0, nails: 0, earrings: 0, build: 1, height: 1 }, hourTick: 0, introDone: false };
         const bdgs = world.buildings, doors = bdgs.filter(b => b.kind !== 'home' || true), distOf = (x, z) => { let best = null, bd = 1e9; for (const d of world.districts) { const dd = Math.hypot(x - d.cx, z - d.cz); if (dd < bd) { bd = dd; best = d; } } return best; };
         const heroStyle = () => ({ skin: s.hero.skin, hair: s.hero.hairCol, hairStyle: s.hero.hair, shirt: s.hero.shirt, pants: s.hero.pants, shoes: [40, 34, 30], glasses: !!s.hero.glasses, height: (s.hero.height || 1) * .97 * ({ petite: .94, tall: 1.05 }[s.hero.build] || 1), bulk: .92 * ({ slim: .9, curvy: 1.08, athletic: 1.04, petite: .92 }[s.hero.build] || 1), eye: [50, 34, 24] });

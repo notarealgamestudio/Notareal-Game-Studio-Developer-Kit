@@ -3,9 +3,9 @@
  * (Notareal_Data/engines) or in the browser's IndexedDB, and gunzipB64() hands the override out instead of the built-in whenever an exporter asks for that engine.
  * Engine packs (.nrengines) move several engines at once; a program update (.html) replaces the whole studio page the desktop program shows. */
 const ENGINE_INFO = {
-    ds_side2d: ['2D platformer / runner engine', 'ds', 'META BPAL SPAL MTIL MCOL BGIM SPRS LVLS SONG SFXC', 'Side-scrolling games, kids games, collectathons'],
+    ds_side2d: ['2D platformer / runner engine', 'ds', 'META BPAL SPAL MTIL MCOL BGIM SPRS LVLS SONG SFXC', 'Side-scrolling games, runners, collectathons'],
     snes_basket: ['Street basketball engine', 'snes', 'NRGBSKT1 block', '2-on-2 street basketball on the SNES'],
-    snes_kart: ['Mode 7 kart racer', 'snes', 'NRGKART1 block', 'Mario-Kart-style Mode 7 racer on the SNES'],
+    snes_kart: ['Mode 7 kart racer', 'snes', 'NRGKART1 block', 'classic Mode 7 kart racer on the SNES'],
     snes_side2d: ['2D platformer engine', 'snes', 'NRGSNES1 block', 'Side-scrolling games on the SNES'],
     ds_puzzle: ['Puzzle engine (match-3, falling blocks, bracelets)', 'ds', 'puzzle block', 'Puzzle and mini-game types'],
     ds_fight: ['Simple 2D fighter engine', 'ds', 'fight block', 'Fighting'],

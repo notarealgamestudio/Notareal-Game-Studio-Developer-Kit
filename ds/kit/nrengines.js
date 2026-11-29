@@ -137,5 +137,7 @@
             'Licence: ' + (m.license.file || 'none found'),
             '', m.note].join('\n');
     };
-    if (typeof module !== 'undefined') module.exports = E; else root.NREngines = E;
+    /* In the page the Engines tab already owns the global NREngines (engine packs and overrides), so the manifest
+       library is published as NREngineIndex there; node still gets it as the module. */
+    if (typeof module !== 'undefined') module.exports = E; else root.NREngineIndex = E;
 })(typeof window !== 'undefined' ? window : globalThis);

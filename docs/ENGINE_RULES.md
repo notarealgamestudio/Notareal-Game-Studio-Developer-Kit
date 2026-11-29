@@ -6,17 +6,17 @@ applies it.
 
 The design borrows from three games at once:
 
-- **Fallout 4** for the systems: a world that can be made tougher or richer, loot that matters.
-- **Red Dead Redemption** for the open-world feel: long days, and honor that moves when you kill someone.
-- **Garry's Mod** for the sandbox: flood the map with extra enemies and see what happens.
+- **wasteland RPG** for the systems: a world that can be made tougher or richer, loot that matters.
+- **open-frontier western** for the open-world feel: long days, and honor that moves when you kill someone.
+- **sandbox** for the sandbox: flood the map with extra enemies and see what happens.
 
 ## Presets
 
 | preset | borrows from | enemy scale | loot | day | honor start / per kill | extra enemies |
 | --- | --- | --- | --- | --- | --- | --- |
-| `wasteland` | Fallout 4 | 100% | 55% | 600 s | 0 / −2 | 2 |
-| `frontier` | Red Dead Redemption | 90% | 35% | 900 s | +25 / +3 | 0 |
-| `mayhem` | Garry's Mod | 150% | 80% | 300 s | 0 / −1 | 8 |
+| `wasteland` | wasteland RPG | 100% | 55% | 600 s | 0 / −2 | 2 |
+| `frontier` | open-frontier western | 90% | 35% | 900 s | +25 / +3 | 0 |
+| `mayhem` | sandbox | 150% | 80% | 300 s | 0 / −1 | 8 |
 
 Explicit fields win over the preset, so `{ preset: 'mayhem', enemyScale: 120 }` is a mayhem world with
 normal enemies.
@@ -82,7 +82,7 @@ A block without `RULS` is the classic game: 100% / 40% / static sky / no honor. 
 
 ## Not built yet
 
-These are the Fallout 4 / Red Dead Redemption systems that need engine code, not data — listed so nobody
+These are the wasteland RPG / open-frontier western systems that need engine code, not data — listed so nobody
 mistakes the current knobs for them: mounts and horse stables, settlement building and its budget, weapon
 and armour modding, factions and reputation, weather beyond the sky colour, radiant quests, and hunting
 with pelts. Each becomes a rule field only once the engine actually implements it.
@@ -96,14 +96,15 @@ with pelts. Each becomes a rule field only once the engine actually implements i
   `ds/engine/world3d/source/main.c`) is source only until a ROM is rebuilt with BlocksDS; the C inventory
   core is host-tested, this part is not yet.
 
-## ds/side2d: themes and feel (Super Mario World + Super Mario Maker)
+## ds/side2d: themes and feel (16-bit platformer + block-theme platformer)
 
-Second engine of the customization pass, shaped by the answer "Super Mario World + Super Mario Maker".
-Everything here is **data**: `kit/nrside2d.js` writes `project.meta` and `project.style`, and the packer
+Second engine of the customization pass, shaped by the answer "16-bit platformer + block-theme platformer".
+Themes and feels are **data**: `kit/nrside2d.js` writes `project.meta` and `project.style`, and the packer
 (`kit/nrkit.js`) already puts that record into the `META` section of the game block. The engine reads `META`
-today, so a theme works on the current ROM - no engine change and no toolchain.
+today, so a theme works on the current ROM - no engine change and no toolchain. Power-ups also pack as data,
+but the DS engine was rebuilt to read their new object types (see below).
 
-### Themes (Mario Maker's level themes)
+### Themes (block-theme editor's level themes)
 
 | id | name | backdrop | feel | lives |
 | --- | --- | --- | --- | --- |
@@ -115,13 +116,13 @@ today, so a theme works on the current ROM - no engine change and no toolchain.
 A theme sets the backdrop colour (`meta.backdrop`, the sky behind the level), the starting lives, and the
 default movement feel. Say `feel` explicitly to override the theme's choice, or `lives` to override its count.
 
-### Feels (Super Mario World movement)
+### Feels (16-bit platformer movement)
 
 The feels are the measured movement presets already in `NR.PHYSICS` (`kit/nrkit.js`), not new numbers:
 
 | id | name | gravity | jump | jumpRun | run | runFast | accel | maxFall |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `classic` | Classic platformer (Super Mario World) | 0.1875 | 5.0 | 6.06 | 1.25 | 2.25 | 0.094 | 4 |
+| `classic` | Classic platformer (16-bit platformer) | 0.1875 | 5.0 | 6.06 | 1.25 | 2.25 | 0.094 | 4 |
 | `floaty` | Floaty adventurer | 0.125 | 3.6 | 0 | 1.0 | 1.5 | 0.0625 | 3 |
 | `skate` | Skate run | 0.2 | 4.8 | 6.2 | 1.9 | 2.8 | 0.035 | 5 |
 | `snappy` | Snappy arcade | 0.25 | 4.6 | 5.2 | 1.5 | 2.25 | 0.12 | 5 |
@@ -137,11 +138,23 @@ hold-to-jump-higher rule. All of it is already consumed by `ds/engine/side2d/sou
   Unknown ids and out-of-range lives are refused **before** anything is written; valid calls back up
   `project.json` first. Rebuild to pack the change.
 
+### Power-ups on DS
+
+The eight 2D power-ups are level objects `{ type: 'power', power: '<id>', x, y }`. `kit/nrkit.js` packs one as
+object type `9 + NR2DPowers.IDS.indexOf(power)`, so the four-byte object record keeps its existing layout and
+old nine-type levels pack unchanged. The rebuilt `engine/side2d` reads types 9-16 and implements the same
+effects as Test play: speed 1.6x, high jump 1.3x, a 15-second shield, coin magnet, one double jump, double
+coins, an 8-second enemy freeze and an instant extra life. A HUD label and a generated diamond icon show the
+active pickup. Platformer projects exported as World maps use the same powers in World mode: `NRWorld.compileDS`
+writes entity type 13 with the power index in the record, and `source/world.inc` applies the same effects. World
+extra lives are retries (`LIFE +N` in the HUD): the next fatal hit reloads the current map at its entry instead of
+ending the game. The SNES side2d ROM is prebuilt and has no source in this repository, so it still ignores powers.
+
 ### Not built (needs engine code, listed so the knobs are not mistaken for it)
 
 A level **time limit** and hurry-up music, **autoscroll**, **dragon coins** (the five red coins), a
 **secret exit** and a second goal per level, per-level themes (one theme per project), an on-DS level
-editor (Mario Maker's actual idea), and water/swimming levels. Each becomes a rule field only once
+editor (block-theme editor's actual idea), and water/swimming levels. Each becomes a rule field only once
 `main.c` implements it.
 
 ### Verification
@@ -152,11 +165,11 @@ editor (Mario Maker's actual idea), and water/swimming levels. Each becomes a ru
   round-tripping `project.json` (including a refused write leaving the file byte-identical).
 - The engine half needs nothing new: `main.c` has read these `META` fields since the platformer shipped.
 
-## ds/arcade: a Gradius campaign you can finish (`kit/nrgradius.js`)
+## ds/arcade: a Nova campaign you can finish (`kit/nrgradius.js`)
 
-Third engine of the customization pass, from the answer "Gradius, but Gradius III was too hard to beat -
+Third engine of the customization pass, from the answer "Nova, but Nova III was too hard to beat -
 four levels, and power-ups from coloured enemies". It runs on the headless arcade runtime, so the whole
-campaign is playable and testable without a DS: `A.create('gradius', cfg, {seed})`, step it with keys,
+campaign is playable and testable without a DS: the campaign mode's create call, step it with keys,
 draw it to a canvas.
 
 ### The four stages
@@ -171,10 +184,10 @@ draw it to a canvas.
 Every stage also has the magenta **Power Capsule** (`#ff4ad2`), the common carrier. Destroying a carrier
 drops a pickup that falls to you: the capsule cycles **Speed Up -> Rapid Fire -> Shield** (shield = a bubble
 worth two hits), and the stage's own coloured carrier drops that stage's exclusive, which is available from
-nothing else in the game. Power-ups carry over between stages (the Gradius rule), and dying restarts the
+nothing else in the game. Power-ups carry over between stages (the Nova rule), and dying restarts the
 current stage, not the run: you keep your rack and your score.
 
-### Why this one is beatable (the Gradius III problem)
+### Why this one is beatable (the Nova III problem)
 
 These are deliberate, measured choices, not hope:
 
@@ -243,7 +256,7 @@ thing as the PC runtime:
   carrier colours (red, green, blue, gold), the exclusives `option/missile/spread/nova`, refusals for bad
   campaigns, that `buildDSArcade` emits `CMP4` (and `SHMP` only when there is no campaign), and that
   `main.c` really wires the section, the carrier byte, the colours, the drops and every rack effect.
-- **Turning it on** for a DS project: `arcade.cfg.campaign = 'gradius'` (or the campaign object itself) makes
+- **Turning it on** for a DS project: `arcade.cfg.campaign` set to the campaign object (or its id) makes
   `NR.buildDSArcade` pack `CMP4` for the four-stage campaign; without it the project keeps the ordinary
   single-stage `SHMP` shmup.
 - **Still not compiled**: `main.c` needs the BlocksDS toolchain, which is not available on this machine, so

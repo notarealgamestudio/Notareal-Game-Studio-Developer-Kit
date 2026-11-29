@@ -57,7 +57,15 @@ function listRoms(dir, out = [], depth = 0) {
     return out;
 }
 const PHYS = path.join(DATA, 'physics_library.json'); function loadPhys() { try { return JSON.parse(fs.readFileSync(PHYS, 'utf8')); } catch (e) { return { games: {} }; } }
-function scanPC(p) { const r = NRScan.scanPath(p, { maxMs: 90000 }); if (r.skipped) return r; return { record: r.record, ms: r.ms, pc: true }; }
+/* one place that turns any scan with numeric tables into build data (vehicles, weapons, characters, handling...) */
+function saveScanData(name, r) {
+    if (!r || !name) return;
+    const pre = r.presets || {}, tables = Array.isArray(r.tables) ? r.tables : [];
+    if (!tables.length && !Object.keys(pre.vehicles || {}).length && !Object.keys(pre.characters || {}).length && !Object.keys(pre.weapons || {}).length) return;
+    const pl = loadPhys(); pl.games[name] = { scanned: new Date().toISOString().slice(0, 10), vehicles: pre.vehicles || {}, characters: pre.characters || {}, weapons: pre.weapons || {}, light: pre.light || [], tables: tables.map(t => ({ file: t.file, kind: t.kind, rows: t.rows, cols: t.cols, stats: t.stats, data: t.data })) };
+    try { fs.writeFileSync(PHYS, JSON.stringify(pl)); } catch (e) { log('could not save scan data for ' + name + ': ' + e.message); }
+}
+function scanPC(p) { const r = NRScan.scanPath(p, { maxMs: 90000 }); if (r.skipped) return r; return { record: r.record, ms: r.ms, pc: true, tables: r.tables || [], presets: r.presets || {} }; }
 function scanFile(p) {
     const st = fs.statSync(p), ext = path.extname(p).toLowerCase();
     if (st.isDirectory() || st.size > 512 << 20 || /^\.(zip|xbe|xex|xiso)$/.test(ext) || (ext === '.exe' && st.size > 4096)) { try { const r = scanPC(p); if (r.record || st.isDirectory() || ext !== '.exe') return r; } catch (e) { log('PC scan failed for ' + p + ': ' + e.message); if (st.isDirectory()) return { skipped: e.message }; } }
@@ -131,7 +139,7 @@ function handler(PORT) {
                 return send(res, out.code, out.j); }
             if (u.pathname === '/api/scan-any' && req.method === 'POST') { const { file } = await body(req); if (!file || !fs.existsSync(file)) return send(res, 400, { error: 'File not found' }); const r = await NRScan.scanAny(file, { maxMs: 120000 }); if (r.skipped) return send(res, 200, r); const pl = loadPhys(), key = (r.name || path.basename(file)); const pre = r.presets || {}; pl.games[key] = { scanned: new Date().toISOString().slice(0, 10), vehicles: pre.vehicles || {}, characters: pre.characters || {}, weapons: pre.weapons || {}, light: pre.light || [], tables: (r.tables || []).map(t => ({ file: t.file, kind: t.kind, rows: t.rows, cols: t.cols, stats: t.stats, data: t.data })) }; fs.writeFileSync(PHYS, JSON.stringify(pl)); if (r.record) { const cur = loadLib(), i = cur.findIndex(c => c.id === r.record.id); if (i >= 0) cur[i] = Object.assign(r.record, { genre: cur[i].genre || '' }); else cur.push(r.record); saveLib(cur); } log('scan-any ' + file); return send(res, 200, { name: key, tables: (r.tables || []).map(t => ({ file: t.file, kind: t.kind, rows: t.rows, cols: t.cols })), vehicles: Object.keys(pre.vehicles || {}).length, characters: Object.keys(pre.characters || {}).length, weapons: Object.keys(pre.weapons || {}).length, light: (pre.light || []).length, files: r.discFiles || r.files, parts: r.parts || 1 }); }
             if (u.pathname === '/api/physics' && req.method === 'GET') return send(res, 200, loadPhys());
-            if (u.pathname === '/api/scan' && req.method === 'POST') { const { file } = await body(req); if (!file || !fs.existsSync(file)) return send(res, 400, { error: 'File not found' }); const r = scanFile(file); if (r.record) { const cur = loadLib(), i = cur.findIndex(c => c.id === r.record.id); if (i >= 0) cur[i] = Object.assign(r.record, { genre: cur[i].genre || '' }); else cur.push(r.record); saveLib(cur); log('scanned ' + file); } return send(res, 200, r); }
+            if (u.pathname === '/api/scan' && req.method === 'POST') { const { file } = await body(req); if (!file || !fs.existsSync(file)) return send(res, 400, { error: 'File not found' }); const r = scanFile(file); if (r.record) { const cur = loadLib(), i = cur.findIndex(c => c.id === r.record.id); if (i >= 0) cur[i] = Object.assign(r.record, { genre: cur[i].genre || '' }); else cur.push(r.record); saveLib(cur); saveScanData(r.record.name, r); log('scanned ' + file); } return send(res, 200, r); }
             if (u.pathname === '/api/report') { const db = loadLib(); writeReport(db); return send(res, 200, fs.readFileSync(REPORT, 'utf8'), 'text/markdown'); }
             return send(res, 404, { error: 'unknown call' });
         } catch (e) { log('error ' + e.stack); return send(res, 500, { error: String(e.message || e) }); }

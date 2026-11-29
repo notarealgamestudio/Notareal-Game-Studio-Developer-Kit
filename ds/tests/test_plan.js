@@ -56,7 +56,10 @@ const caps = all.rows.map(r => ({ id: r.engine, caps: (r.caps || []).map(c => c.
 ok(caps.every(c => c.caps.length > 0), 'every engine reports its own capabilities');
 ok(caps.filter(c => c.caps.some(x => x.endsWith(':missing'))).length === 0, 'no engine capability is simply missing: ' + caps.filter(c => c.caps.some(x => x.endsWith(':missing'))).map(c => c.id).join(','));
 ok(caps.find(c => c.id === 'gb_moonlight').caps.includes('maps:partial'), 'Moonlight Holler honestly reports its maps as not editable');
-ok(caps.find(c => c.id === 'snes_basket').caps.includes('teams:partial'), 'SNES basketball honestly reports built-in teams');
+ok(caps.find(c => c.id === 'snes_basket').caps.includes('colors:done'), 'SNES basketball exports team and court colours');
+ok(caps.find(c => c.id === 'snes_basket').caps.includes('teams:partial'), 'SNES basketball honestly reports built-in names and ratings');
+ok(caps.find(c => c.id === 'snes_kart').caps.includes('colors:done'), 'SNES kart exports the track designer\'s grass colour');
+ok(caps.find(c => c.id === 'snes_kart').caps.includes('track:partial'), 'SNES kart honestly reports the fixed circuit shape');
 
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

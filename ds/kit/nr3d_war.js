@@ -1,9 +1,9 @@
-/* nr3d_war.js (v1.13) - large-map first-person sci-fi shooter ("Ring Ops"): the Halo style of fight rather than the corridor-shooter style.
+/* nr3d_war.js (v1.13) - large-map first-person sci-fi shooter ("Ring Ops"): the shielded style of fight rather than the corridor-shooter style.
  *   - a 130 x 130 m valley with a crash site, boulder fields, low walls, ridges and a walled outpost with a sniper tower; enemies hide in ambush
  *     behind cover until you come close, then pop up, peek, strafe, flank and throw grenades;
  *   - regenerating shield + health (shield recharges ~4.5 s after the last hit; health only from packs), headshots, frag grenades, melee,
  *     pick-up weapons dropped by enemies, a motion-tracker radar, dodgeable plasma bolts and a sniper's laser telegraph;
- *   - enemy tactics are chosen with the score-table scheme of the Pokemon trainer AI recorded in the ROM catalog (every tactic starts at 10,
+ *   - enemy tactics are chosen with the score-table scheme of the pocket-monster trainer AI recorded in the ROM catalog (every tactic starts at 10,
  *     rules add or subtract, the LOWEST score wins, ties are random) so each enemy type feels different with almost no code;
  *   - damage has the catalog's random 217..255 / 255 spread (about 15%) and headshots count as criticals.
  * Keys: Up/Down move, Left/Right turn, hold C = strafe (Left/Right) or look up/down (Up/Down), Z fire, X reload (melee when close), Up+Down = grenade,
@@ -28,7 +28,7 @@
     };
     const DEF = { title: 'Ring Ops', mode: 'campaign', camera: 'first', health: 100, shield: 100, lives: 3, difficulty: 1, color: '#5ab0ff', color2: '#ffd84a' };
     A.DEFAULTS.warfare3d = DEF;
-    A.MODES.warfare3d = { name: 'Large-map 3D warfare (Halo style: cover, flanking, shields)', controls: 'Up/Down move, Left/Right turn, hold C to strafe or look up/down, Z fire, X reload (melee up close), Up+Down grenade, Left+Right swap weapon', genres: ['military_shooter', 'shooter_fps', 'shooter_tps', 'open_world_3d'] };
+    A.MODES.warfare3d = { name: 'Large-map 3D warfare (cover, flanking, shields)', controls: 'Up/Down move, Left/Right turn, hold C to strafe or look up/down, Z fire, X reload (melee up close), Up+Down grenade, Left+Right swap weapon', genres: ['military_shooter', 'shooter_fps', 'shooter_tps', 'open_world_3d'] };
     const HALF = 100;
 
     /* ---------------------------------------------------------------- the map */
@@ -85,7 +85,7 @@
 
     A.warfare3d = (cfg, o) => {
         const C = Object.assign({}, DEF, cfg), r = rng(o.seed || 1), Wd = WR.world(), grid = Wd.grid, nav = Wd.nav, WEAP = WR.WEAPONS, ET = WR.ENEMIES, diff = C.difficulty || 1;
-        const soldier = An.actor(An.STYLES.soldier, 99); soldier.noShadowHack = true;
+        const soldier = An.actor(C.heroStyle || An.STYLES.soldier, 99); soldier.noShadowHack = true;
         const p = { x: Wd.spawn.x, y: 0, z: Wd.spawn.z, yaw: 0, pitch: 0, r: .42, h: 1.8, vx: 0, vy: 0, vz: 0, groundFn: () => 0, bob: 0 };
         const s = { status: 'play', score: 0, t: 0, kills: 0, headshots: 0, lives: C.lives, health: C.health, shield: C.shield, shT: 0, hurtT: 0, dmgDir: [], flash: 0, hit: 0, p, en: [], bolts: [], gren: [], tracers: [], pick: [], msg: '', msgT: 0, obj: 0, zone: [0, 0, 0], zoneTotal: [0, 0, 0], cp: { x: p.x, z: p.z, yaw: 0 }, last: {}, wi: 0, grenades: [2, 0], world: Wd, log: [], noise: 0, zoom: 0, fireT: 0, rel: 0, melT: 0, deaths: 0, eid: 0 };
         s.tp = C.camera === 'third'; s.veh = 0; s.jeep = { x: Wd.jeep.x, z: Wd.jeep.z, yaw: Wd.jeep.yaw, v: 0, rot: 0 };
@@ -99,7 +99,7 @@
             const sq = { id: s.eid, q, alert: false, flankT: 0, alive: 0 };
             for (const u of q.units) {
                 const T = ET[u[0]], e = { id: s.eid++, type: u[0], T, scale: T.scale, x: u[1], z: u[2], y: u[4] === 'tower' ? 9.5 : u[4] === 'radio' ? 11.5 : u[4] === 'ridge' ? 5.5 : 0, yaw: r() * 6.28, hp: T.hp * (diff >= 1.5 ? 1.2 : 1), sh: T.sh, maxsh: T.sh, shT: 0, st: u[3] ? 'hide' : (q.patrol ? 'patrol' : 'idle'), hidden: !!u[3], zone: q.zone, squad: sq, patrol: q.patrol, pi: 0, path: null, pk: 0, t: r() * 2, fireT: 60 + r() * 60, burst: 0, bT: 0, seen: null, seeT: 0, node: null, crouch: false, dead: 0, hurtT: 0, post: !!q.post, postY: u[4] === 'tower' ? 9.5 : u[4] === 'ridge' ? 5.5 : 0, flee: 0, lastDecide: 0, gren: u[0] === 'warden' ? 1 : 0, laser: 0, tgt: null, speed: 0, aware: 0 };
-                e.actor = An.actor(An.STYLES[T.style], e.id + 3); e.actor.held = { kind: T.held }; e.actor.style.height = T.scale; e.actor.mood = 'onduty'; e.actor.ctx = 'onduty';
+                e.actor = An.actor(An.STYLES[T.style], e.id + 3); e.actor.held = { kind: T.held }; e.actor.style.height = T.scale; e.actor.mood = 'onduty'; e.actor.ctx = 'onduty'; const emd = (C.enemyModels && C.enemyModels[e.type]) || C.enemyModel; if (emd) e.actor.style.model = emd;
                 e.optional = !!q.post; s.en.push(e); sq.alive++; if (!e.optional) s.zoneTotal[q.zone]++;
             }
         }
@@ -145,7 +145,7 @@
         const melee = () => { if (s.melT > 0 || s.rel > 0) return; s.melT = 28; soldier.play('melee_butt', { mask: 'upper', replace: true }); const d = dirOf(p.yaw, 0); for (const e of s.en) { if (e.dead) continue; const dx = e.x - p.x, dz = e.z - p.z, L = Math.hypot(dx, dz); if (L < 2.4 && (dx * d[0] + dz * d[2]) / (L || 1) > .45) { const back = Math.atan2(p.x - e.x, p.z - e.z), behind = Math.abs(angDiff(back, e.yaw)) > 2.2; hitEnemy(e, behind ? 999 : 55, behind, 'melee'); } } };
         const throwGren = () => { if (s.gT > 0 || s.grenades[0] <= 0) return; s.grenades[0]--; s.gT = 50; soldier.play('throw_grenade', { mask: 'upper', replace: true }); const d = dirOf(p.yaw, p.pitch + .22); s.gren.push({ x: p.x, y: p.y + 1.5, z: p.z, vx: d[0] * 15 + p.vx, vy: d[1] * 15 + 2.5, vz: d[2] * 15 + p.vz, t: 120, own: 'p' }); };
         const explode = (g) => { s.shake = 14; s.booms = (s.booms || []); s.booms.push({ x: g.x, y: g.y, z: g.z, t: 14 }); const R2 = 5.5; for (const e of s.en) { if (e.dead) continue; const d = Math.hypot(e.x - g.x, e.z - g.z); if (d < R2 && hasLOS(g.x, g.y + .3, g.z, e.x, e.y + 1, e.z)) hitEnemy(e, 90 * (1 - d / R2) + 15, false, 'grenade'); } const d = Math.hypot(p.x - g.x, p.z - g.z); if (d < R2 && hasLOS(g.x, g.y + .3, g.z, p.x, p.y + 1, p.z)) dmgPlayer(70 * (1 - d / R2) + 10, g.x, g.z); };
-        /* ---- enemy brain: score table, lowest wins (Pokemon trainer-AI scheme from the catalog) ---- */
+        /* ---- enemy brain: score table, lowest wins (pocket-monster trainer-AI scheme from the catalog) ---- */
         const TACTICS = ['attack', 'peek', 'cover', 'flank', 'advance', 'retreat', 'melee', 'grenade', 'hold'];
         const scoreTactics = (e, ctx) => {
             const sc = {}; for (const t of TACTICS) sc[t] = 10; const T = e.T, shp = e.maxsh ? e.sh / e.maxsh : 1, d = ctx.d, los = ctx.los, inCover = ctx.inCover, hp = e.hp / T.hp;
@@ -277,7 +277,7 @@
             s.en = s.en.filter(e => !(e.dead && e.dt > 12));
         };
         /* ---- drawing ---- */
-        const R = N3.create(W, H); const mountains = (() => { const m = []; const rr = rng(9); for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, d = 175 + rr() * 30; m.push({ x: Math.sin(a) * d, z: Math.cos(a) * d, h: 28 + rr() * 40, w: 36 + rr() * 30 }); } return m; })();
+        const R = N3.create(W, H); R.fx = true; R.sun = true; const mountains = (() => { const m = []; const rr = rng(9); for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, d = 175 + rr() * 30; m.push({ x: Math.sin(a) * d, z: Math.cos(a) * d, h: 28 + rr() * 40, w: 36 + rr() * 30 }); } return m; })();
         const drawBox = b => { const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, w = b.x1 - b.x0, d = b.z1 - b.z0, h = b.y1 - b.y0, c = b.col; if (b.ramp) { N3.drawRamp(R, b, c); return; } if (b.kind === 'rock') { R.sphere(cx, b.y0 + b.ry * .75, cz, b.rx, c, 4, 7, b.ry, b.rz); return; } R.box(cx, b.y0, cz, w, h, d, c, 0, [c, c, N3.shade(c, .88), N3.shade(c, .88), N3.shade(c, 1.12), c]); if (b.kind === 'crate') R.box(cx, b.y1 - .08, cz, w + .03, .08, d + .03, [90, 74, 46]); };
         s.draw = g => {
             const sh = s.shake > 0 ? (Math.random() - .5) * .08 : 0, eye = p.y + 1.62 + Math.sin(p.bob) * .035 * Math.min(1, Math.hypot(p.vx, p.vz) / 5), fov = lerp(1.2, 1.2 / (WEAP[curW().id].zoom || 1), s.zoom);
@@ -309,7 +309,7 @@
             // HUD
             if (WD.zoom >= 4 && s.zoom > .6) { g.fillStyle = '#000'; g.fillRect(0, 0, W, 30); g.fillRect(0, H - 30, W, 30); g.strokeStyle = 'rgba(0,0,0,.9)'; g.lineWidth = 60; g.beginPath(); g.arc(W / 2, H / 2, 150, 0, 6.3); g.stroke(); g.lineWidth = 1; g.strokeStyle = '#111'; g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.moveTo(W / 2, 0); g.lineTo(W / 2, H); g.stroke(); }
             else { const sp3 = 6 + (Math.hypot(p.vx, p.vz) > 2 ? 3 : 0) + (s.recoil || 0) * .6; g.strokeStyle = s.hit > 0 ? '#ff5050' : '#9ff'; g.lineWidth = 1; g.beginPath(); g.moveTo(W / 2 - sp3 - 5, H / 2); g.lineTo(W / 2 - sp3, H / 2); g.moveTo(W / 2 + sp3, H / 2); g.lineTo(W / 2 + sp3 + 5, H / 2); g.moveTo(W / 2, H / 2 - sp3 - 5); g.lineTo(W / 2, H / 2 - sp3); g.moveTo(W / 2, H / 2 + sp3); g.lineTo(W / 2, H / 2 + sp3 + 5); g.stroke(); }
-            // shield + health (Halo style: segmented bar)
+            // shield + health (shielded style: segmented bar)
             const segs = 10; for (let i = 0; i < segs; i++) { const on = s.shield / C.shield * segs > i; g.fillStyle = on ? (s.shield < 30 && ((s.t * 6) | 0) % 2 ? '#ff6a4a' : '#6ae0ff') : 'rgba(0,0,0,.4)'; g.fillRect(70 + i * 18, 8, 15, 6); }
             for (let i = 0; i < 10; i++) { g.fillStyle = s.health / C.health * 10 > i ? '#e84a4a' : 'rgba(0,0,0,.4)'; g.fillRect(70 + i * 18, 17, 15, 3); }
             g.font = '10px monospace'; g.fillStyle = '#fff'; g.textAlign = 'right'; const cw = curW(); g.fillText(WEAP[cw.id].name + '  ' + cw.mag + ' / ' + cw.res, W - 8, H - 22); g.fillText('GRENADES ' + s.grenades[0], W - 8, H - 10); g.textAlign = 'left'; g.fillText('KILLS ' + s.kills + '  SCORE ' + Math.round(s.score), 8, 14); g.fillText('LIVES ' + s.lives, 8, 26);

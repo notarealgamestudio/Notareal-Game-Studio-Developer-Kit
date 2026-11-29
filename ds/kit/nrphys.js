@@ -1,4 +1,4 @@
-/* nrphys.js (v1.13) - the physics library: vehicle handling from the GTA III handling table, character movement packs, surfaces, and a tiny
+/* nrphys.js (v1.13) - the physics library: vehicle handling from the city-driving handling table, character movement packs, surfaces, and a tiny
  * fixed-step vehicle model so every number is usable straight away. Numbers only.
  *   Ph.vehicles() -> names   Ph.vehicle(name) -> {mass, maxSpeed(m/s), accel, brake, grip, slide, steer(rad), ...}   Ph.classes() -> grouped by feel
  *   Ph.character(pack) -> movement constants (run, jump, gravity, air control, coyote time...)   Ph.packs()   Ph.surface(name)

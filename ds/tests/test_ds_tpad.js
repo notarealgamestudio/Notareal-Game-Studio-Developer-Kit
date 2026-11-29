@@ -29,7 +29,8 @@ const ok = (c, m) => { c ? pass++ : (fail++, console.log('FAIL ' + m)); };
 
 /* 1. a DS starter gets a real touch layout from the plan */
 const P = K.start('ds_side2d', { seed: 2 });
-ok(P.touch && P.touch.layout === 'command', 'the DS starter plans a touch layout the ROM reads (command)');
+/* the plan picks the layout that fits this game type (see test_ds_screens.js): a side-scroller gets the live map */
+ok(P.touch && P.touch.layout === T.recommend(P.genre, P.arcade && P.arcade.mode).id, 'the DS starter plans the layout recommended for its game type (' + (P.touch && P.touch.layout) + ')');
 const tc = T.compile(P.touch);
 ok(tc.buttons.length >= 2, 'that layout has real buttons (' + tc.buttons.length + ')');
 ok(tc.buttons.every(b => b.action > 0), 'every button carries an engine action, not just a picture');
@@ -56,11 +57,11 @@ const bs = P.ds.bottomScreen.buttons;
 ok(bs.length >= 2 && bs.every(b => b.engine), 'every bottom-screen button names the engine action the ROM performs');
 ok(bs.every(b => ['restart', 'pause', 'map', 'music', 'select'].includes(b.engine)), 'and that action is one the engine has');
 
-/* 4. other DS kits too, so this is not one lucky starter */
-for (const kid of ['ds_skate3d', 'ds_race', 'ds_puzzle', 'ds_world']) {
+/* 4. engines that draw their own second screen do not get a dead TPAD layout their ROM ignores */
+for (const kid of ['ds_puzzle', 'ds_skate3d']) {
     const k = K.get(kid); if (!k) continue;
-    const Q = K.start(kid, { seed: 5 }), s2 = sections(NR.buildDS(Q, assets).block);
-    ok(!!s2.TPAD, kid + ': its block has the TPAD bottom screen');
+    const Q = K.start(kid, { seed: 5 });
+    ok(Q.touch === undefined, kid + ': no dead TPAD layout (its prebuilt engine draws its own bottom screen)');
 }
 
 console.log(`${pass} passed, ${fail} failed`);

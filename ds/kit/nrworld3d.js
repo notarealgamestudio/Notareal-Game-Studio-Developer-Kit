@@ -41,16 +41,16 @@
         return { ok: problems.length === 0, problems, slots: out };
     };
     /* ---- engine rules (the RULS section of the data block): the knobs a user turns to make a different game
-       out of the same engine, without touching C. Borrowed from three places at once - Fallout 4 for the
-       systems (tougher world, better loot, settlements), Red Dead Redemption for the open-world feel (long
-       days, honor that moves when you kill) and Garry's Mod for the sandbox (flood the map with enemies).
+       out of the same engine, without touching C. Borrowed from three places at once - wasteland RPG for the
+       systems (tougher world, better loot, settlements), open-frontier western for the open-world feel (long
+       days, honor that moves when you kill) and a sandbox mode that floods the map with enemies.
        Physics feel (run / jump / gravity) is already in the header and comes from the game config. */
     W3.RULE_VERSION = 1;
     W3.RULE_LIMITS = { enemyScale: [50, 300], lootChance: [0, 100], dayLen: [0, 3600], honorStart: [-100, 100], honorStep: [-10, 10], extraSpawns: [0, 16] };
     W3.PRESETS = {
-        wasteland: { name: 'Wasteland (Fallout 4)', note: 'Richer loot, a slow day cycle, honor drifts down with every kill.', enemyScale: 100, lootChance: 55, dayLen: 600, honorStart: 0, honorStep: -2, extraSpawns: 2 },
-        frontier: { name: 'Frontier (Red Dead Redemption)', note: 'Long days, slightly softer enemies, honor rises with every kill.', enemyScale: 90, lootChance: 35, dayLen: 900, honorStart: 25, honorStep: 3, extraSpawns: 0 },
-        mayhem: { name: "Sandbox mayhem (Garry's Mod)", note: 'More enemies, more loot, short days, no honor worth keeping.', enemyScale: 150, lootChance: 80, dayLen: 300, honorStart: 0, honorStep: -1, extraSpawns: 8 }
+        wasteland: { name: 'Wasteland', note: 'Richer loot, a slow day cycle, honor drifts down with every kill.', enemyScale: 100, lootChance: 55, dayLen: 600, honorStart: 0, honorStep: -2, extraSpawns: 2 },
+        frontier: { name: 'Frontier', note: 'Long days, slightly softer enemies, honor rises with every kill.', enemyScale: 90, lootChance: 35, dayLen: 900, honorStart: 25, honorStep: 3, extraSpawns: 0 },
+        mayhem: { name: 'Sandbox mayhem', note: 'More enemies, more loot, short days, no honor worth keeping.', enemyScale: 150, lootChance: 80, dayLen: 300, honorStart: 0, honorStep: -1, extraSpawns: 8 }
     };
     W3.rulesDefault = () => ({ preset: 'wasteland', enemyScale: 100, lootChance: 40, dayLen: 0, honorStart: 0, honorStep: 0, extraSpawns: 0 });
     W3.ruleModes = () => ['sandbox3d', 'warfare3d', 'rpg3d'];
@@ -144,28 +144,62 @@
        enemy / weapon tables of the chosen game type stay. Props are blocky on purpose: this engine draws boxes. */
     const PROP = { tree: [[.5, 1.6, [110, 74, 40]], [2.2, 1.8, [50, 130, 60], 1.6]], pine: [[.4, 1.2, [100, 70, 40]], [2, 3, [36, 100, 60], 1.2]], bush: [[1.4, .9, [60, 140, 70]]], rock: [[1.3, 1.1, [130, 130, 138]]], crate: [[1, 1, [170, 120, 60]]], barrel: [[.8, 1, [150, 90, 50]]],
         bench: [[1.6, .5, [160, 110, 60]]], lamp: [[.2, 3.4, [70, 70, 76]]], sign: [[.2, 2.2, [90, 70, 50]]], car: [[2.2, 1.2, [200, 50, 50]]], fence: [[3, 1, [190, 170, 130]]], cone: [[.5, .7, [250, 120, 30]]], hydrant: [[.4, .8, [210, 40, 40]]], trash_can: [[.6, .9, [100, 106, 116]]], rail: [[3, .9, [180, 184, 196]]], chest: [[.9, .7, [150, 100, 50]]], torch: [[.2, 1.8, [110, 74, 40]]] };
+    /* lava / water patches (the editor's Hazard tool). The PC sandbox compiles these as damage volumes; the console data block
+       carries the same rectangles in HAZD so an exported level never silently loses them. 64 is the same order as the other
+       fixed-size console tables, and keeps the whole block comfortably inside the 64 KB game-data window. */
+    W3.HAZARD_MAX = 64; W3.HAZARD_KINDS = ['lava', 'water'];
+    const packHazards = (list, half) => {
+        const src = Array.isArray(list) ? list : [], out = [];
+        for (const h of src) {
+            if (!h || typeof h !== 'object') continue;
+            if (out.length >= W3.HAZARD_MAX) break;
+            const x = +h.x, z = +h.z, w = +h.w, d = +h.d;
+            if (![x, z, w, d].every(Number.isFinite)) continue;
+            out.push({ x: Math.max(-half, Math.min(half, x)), z: Math.max(-half, Math.min(half, z)), w: Math.max(1, Math.min(1023, w)), d: Math.max(1, Math.min(1023, d)), kind: h.kind === 'water' ? 1 : 0 });
+        }
+        const b = new Uint8Array(4 + out.length * 12), dv = new DataView(b.buffer); b[0] = 1; b[1] = out.length;
+        out.forEach((h, i) => { const o = 4 + i * 12; dv.setInt16(o, s16(h.x * 8), true); dv.setInt16(o + 2, s16(h.z * 8), true); dv.setUint16(o + 4, Math.round(h.w * 8), true); dv.setUint16(o + 6, Math.round(h.d * 8), true); b[o + 8] = h.kind; b[o + 9] = h.kind ? 1 : 2; b[o + 10] = 0; b[o + 11] = 0; });
+        return { bytes: b, count: out.length, dropped: Math.max(0, src.length - out.length) };
+    };
+    /* A console engine without texture support can still wear the picture's average colour: uploaded facade records
+       carry `col` (set by the editor when the picture is read), so a ROM does not fall back to the unrelated building colour. */
+    W3.wallColor = (L, o) => {
+        const f = L && L.facades && o && L.facades[o.skin];
+        return f && Array.isArray(f.col) && f.col.length > 2 ? f.col : (o && o.col) || [150, 120, 90];
+    };
     W3.levelOver = (L, g, mode) => {
-        const boxes = [], ents = [], half = Math.max(20, Math.min(120, L.half || 45)), clampH = v => Math.max(-half, Math.min(half, v));
+        const boxes = [], ents = [], hazards = [], half = Math.max(20, Math.min(120, L.half || 45)), clampH = v => Math.max(-half, Math.min(half, v));
         for (const o of L.objs) {
             const x = +o.x || 0, z = +o.z || 0, col = o.col || [150, 120, 90];
-            if (o.t === 'building') { const w = Math.max(2, o.w || 8), d = Math.max(2, o.d || 8), h = Math.max(2, o.h || 10); boxes.push({ x0: x - w / 2, y0: 0, z0: z - d / 2, x1: x + w / 2, y1: h, z1: z + d / 2, col, top: col.map(v => Math.max(0, v - 40)) }); }
+            if (o.t === 'building') { const w = Math.max(2, o.w || 8), d = Math.max(2, o.d || 8), h = Math.max(2, o.h || 10), wc = W3.wallColor(L, o); boxes.push({ x0: x - w / 2, y0: 0, z0: z - d / 2, x1: x + w / 2, y1: h, z1: z + d / 2, col: wc, top: wc.map(v => Math.max(0, v - 40)) }); }
             else if (o.t === 'ramp') { const w = Math.max(2, o.w || 6), d = Math.max(2, o.d || 8), h = Math.max(.5, o.h || 2.5), ax = o.axis === 'x' ? 'x' : 'z'; boxes.push({ x0: x - w / 2, y0: 0, z0: z - d / 2, x1: x + w / 2, y1: h, z1: z + d / 2, col: col, ramp: { axis: ax, h0: 0, h1: h } }); }
             else if (o.t === 'prop') { const parts = PROP[o.id] || [[1, 1, col]]; for (const p of parts) { const s = p[0], h = p[1], y0 = p[3] || 0; boxes.push({ x0: x - s / 2, y0, z0: z - s / 2, x1: x + s / 2, y1: y0 + h, z1: z + s / 2, col: p[2] }); } }
             else if (o.t === 'star') ents.push({ type: 4, x, z, y: .5 }); else if (o.t === 'health') ents.push({ type: 5, x, z, y: .3 }); else if (o.t === 'ammo') ents.push({ type: 6, x, z, y: .3 });
-            else if (o.t === 'enemy') ents.push({ type: Math.max(0, Math.min(3, o.kind | 0)), x, z, y: 0 }); else if (o.t === 'npc') ents.push({ type: 8, x, z, y: 0 });
+            else if (o.t === 'enemy') ents.push({ type: Math.max(0, Math.min(3, o.kind | 0)), x, z, y: 0 }); else if (o.t === 'npc') ents.push({ type: 8, x, z, y: 0 }); else if (o.t === 'boss') ents.push({ type: 3, x, z, y: 0 });
+            else if (o.t === 'hazard') hazards.push({ x, z, w: +o.w || 6, d: +o.d || 6, kind: o.kind === 'water' ? 'water' : 'lava' });
         }
         const sp = L.spawn || { x: 0, z: -half + 6 };
         const nStars = ents.filter(e => e.type === 4).length;
-        return Object.assign({}, g, mode === 'sandbox3d' ? { goal: Math.max(1, nStars) } : {}, { boxes, ents, half, spawn: { x: clampH(sp.x), z: clampH(sp.z), yaw: L.yaw != null ? L.yaw : 180 } });
+        /* a campaign level can set its own goal, enemy table and starting weapon: the final rival is a real boss, not scenery */
+        return Object.assign({}, g, mode === 'sandbox3d' ? { goal: Math.max(1, L.goal != null ? L.goal : nStars) } : {}, {
+            boxes, ents, hazards, half, spawn: { x: clampH(sp.x), z: clampH(sp.z), yaw: L.yaw != null ? L.yaw : 180 },
+            sky: Array.isArray(L.sky) && L.sky.length > 1 ? L.sky : g.sky, ground: Array.isArray(L.ground) ? L.ground : g.ground,
+            etypes: L.etypes || g.etypes, weapons: L.weapons || g.weapons, hp: L.hp || g.hp, sh: L.sh != null ? L.sh : g.sh
+        });
     };
     W3.build = P => {
         const A = P.arcade; if (!A || W3.idx(A.mode) === undefined) throw new Error('No 3D game (sandbox3d / warfare3d / rpg3d / store3d / frontier3d) set up yet'); const cfg = A.cfg || {}, warn = [];
         if (A.mode === 'combat') { const b = W3.combatBlock(cfg), hdr = 32, blk = new Uint8Array(hdr + b.length + 16), v = new DataView(blk.buffer); blk.set([...'NRGDATA1'].map(c => c.charCodeAt(0)), 0); v.setUint32(12, blk.length, true); v.setUint32(16, 1, true); blk.set([...'W3DW'].map(c => c.charCodeAt(0)), 20); v.setUint32(24, hdr, true); v.setUint32(28, b.length, true); blk.set(b, hdr); return { block: blk, warnings: warn, stats: { mode: 'combat', boxes: 0, entities: 0, weapons: 3, enemyTypes: 1, bytes: b.length } }; }
         let g = A.mode === 'frontier3d' ? frontier(cfg) : A.mode === 'store3d' ? store(cfg) : A.mode === 'sandbox3d' ? sandbox(cfg) : A.mode === 'warfare3d' ? warfare(cfg) : rpg(cfg);
-        if (P.level3d && P.level3d.objs && P.level3d.objs.length && (A.mode === 'sandbox3d' || A.mode === 'warfare3d' || A.mode === 'rpg3d')) g = W3.levelOver(P.level3d, g, A.mode);   // the shared level builder replaces the built-in map
+        const packedLevel = A.mode === 'sandbox3d' || A.mode === 'warfare3d' || A.mode === 'rpg3d';
+        if (P.level3d && P.level3d.objs && P.level3d.objs.length && packedLevel) {
+            g = W3.levelOver(P.level3d, g, A.mode);   // the shared level builder replaces the built-in map
+            const artWalls = (P.level3d.facades && P.level3d.objs || []).filter(o => { const f = P.level3d.facades[o.skin]; return o.t === 'building' && f && Array.isArray(f.col) && f.col.length > 2; }).length;
+            if (artWalls) warn.push(artWalls + ' uploaded wall picture' + (artWalls === 1 ? ' is' : 's are') + ' packed as average colour: the console engine is prebuilt without wall textures. The in-editor 3D game and PC export keep the picture.');
+        }
         let boxes = g.boxes.filter(b => b.x1 > b.x0 && b.z1 > b.z0 && b.y1 > b.y0); if (boxes.length > 290) { const big = boxes.slice().sort((a, b) => (b.x1 - b.x0) * (b.z1 - b.z0) * (b.y1 - b.y0) - (a.x1 - a.x0) * (a.z1 - a.z0) * (a.y1 - a.y0)).slice(0, 290); warn.push(`${boxes.length - 290} small objects left out to fit the DS (290 solid boxes max).`); boxes = boxes.filter(b => big.includes(b)); }
         const rules = W3.resolveRules(cfg, A.mode); if (rules && rules.problems.length) warn.push('rules: ' + rules.problems.join('; '));
-        let ents = g.ents.slice(0, 60); if (g.ents.length > 60) warn.push(`${g.ents.length - 60} extra enemies / pickups left out (60 max).`);
+        let ents = g.ents.slice(0, 64); if (g.ents.length > 64) warn.push(`${g.ents.length - 64} extra enemies / pickups left out (64 max).`);
         const wps = g.weapons.slice(0, 4), ets = g.etypes.slice(0, 4), nb = boxes.length, ne = ents.length, nw = wps.length, nt = ets.length, size = 80 + nb * 24 + ne * 8 + nw * 24 + nt * 16, b = new Uint8Array(size), dv = new DataView(b.buffer);
         let o = 0; const u8 = v => { b[o++] = v; }, u16 = v => { dv.setUint16(o, v & 0xffff, true); o += 2; }, i16 = v => { dv.setInt16(o, s16(v), true); o += 2; };
         u8(W3.idx(A.mode)); u8((cfg.camera === 'third' ? 1 : 0) | (A.mode === 'sandbox3d' && (cfg.platformer || String(P.genre) === 'platformer_3d') ? 2 : 0)); u16(nb); u16(ne); u8(nw); u8(nt); i16(g.spawn.x * 8); i16(g.spawn.z * 8); i16(g.spawn.yaw || 0); i16(g.half * 8); u16(rgb15(g.sky[0])); u16(rgb15(g.sky[1])); u16(rgb15(g.ground)); u16(g.time); i16(g.ex * 8); i16(g.ez * 8); u16(g.goal); u16(0);
@@ -181,11 +215,12 @@
             g.inv.items.forEach((it, i) => { const at = 2 + i * 12; for (let k = 0; k < 10 && k < it.name.length; k++) invBytes[at + k] = it.name.charCodeAt(k) & 127; invBytes[at + 10] = it.kind & 255; invBytes[at + 11] = it.amount & 255; });
             sl.forEach((s, i) => { invBytes[2 + n * 12 + i * 2] = s.id; invBytes[3 + n * 12 + i * 2] = s.count; }); }
         const ruleBytes = rules ? W3.packRules(rules.rules) : null;
-        const secs = [['W3DW', b]]; if (g.front) secs.push(['FRNT', g.front]); if (invBytes) secs.push(['INVT', invBytes]); if (ruleBytes) secs.push(['RULS', ruleBytes]); const hdr = 20 + secs.length * 12; let off = (hdr + 15) & ~15, total = off; for (const x of secs) total += (x[1].length + 15) & ~15;
+        const hz = packHazards(g.hazards, g.half); if (hz.dropped) warn.push(`${hz.dropped} hazard${hz.dropped === 1 ? '' : 's'} left out (${W3.HAZARD_MAX} max).`);
+        const secs = [['W3DW', b]]; if (hz.count) secs.push(['HAZD', hz.bytes]); if (g.front) secs.push(['FRNT', g.front]); if (invBytes) secs.push(['INVT', invBytes]); if (ruleBytes) secs.push(['RULS', ruleBytes]); const hdr = 20 + secs.length * 12; let off = (hdr + 15) & ~15, total = off; for (const x of secs) total += (x[1].length + 15) & ~15;
         const blk = new Uint8Array(total), v = new DataView(blk.buffer); blk.set([...'NRGDATA1'].map(c => c.charCodeAt(0)), 0); v.setUint32(12, blk.length, true); v.setUint32(16, secs.length, true);
         secs.forEach((x, i) => { blk.set([...x[0]].map(c => c.charCodeAt(0)), 20 + i * 12); v.setUint32(24 + i * 12, off, true); v.setUint32(28 + i * 12, x[1].length, true); blk.set(x[1], off); off += (x[1].length + 15) & ~15; });
         if (g.inv && g.inv.problems && g.inv.problems.length) warn.push('inventory: ' + g.inv.problems.join('; '));
-        return { block: blk, warnings: warn, stats: { mode: A.mode, boxes: nb, entities: ne, weapons: nw, enemyTypes: nt, bytes: size, items: g.inv ? g.inv.items.length : 0, inventorySlots: g.inv ? g.inv.slots.length : 0, rules: rules ? rules.rules : null } };
+        return { block: blk, warnings: warn, stats: { mode: A.mode, boxes: nb, entities: ne, weapons: nw, enemyTypes: nt, bytes: size, hazards: hz.count, items: g.inv ? g.inv.items.length : 0, inventorySlots: g.inv ? g.inv.slots.length : 0, rules: rules ? rules.rules : null } };
     };
     if (node) module.exports = W3; else root.NRWorld3D = W3;
 })(typeof window !== 'undefined' ? window : globalThis);

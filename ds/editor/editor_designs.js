@@ -37,8 +37,11 @@ function breakoutDesignTab(main) {
     main.append(box);
 }
 function raceDesignTab(main) {
+    if (P.arcade && P.arcade.mode === 'kartparty') return kartDesignTab(main);
     const A = P.arcade; A.cfg = A.cfg || {}; if (!A.cfg.design || !A.cfg.design.track) A.cfg.design = NRArcade.RACE_DESIGN(); const D = A.cfg.design, box = el('div', { class: 'pane' });
-    box.append(el('h2', {}, '🏁 Track designer'), el('p', { class: 'hint' }, 'Build the track as sections: how long each is and how hard it bends (negative = left, positive = right). Up to 16 sections. The lap counter, time limit and rival cars are in the Arcade tab.'),
+    box.append(el('h2', {}, '🏁 Track designer'), el('p', { class: 'hint' }, 'Build the track as sections: how long each is and how hard it bends (negative = left, positive = right). Up to 16 sections. The lap counter, time limit and rival cars are in the Arcade tab.'));
+    if (P.console === 'snes') box.append(el('div', { class: 'gfxpanel' }, el('b', {}, 'SNES export'), el('p', { class: 'hint' }, 'The prebuilt SNES circuit is fixed. Its grass colour, laps, speed class, rival count, rival skill and title export from here and the Arcade tab. The sections below preview the PC race; they do not reshape the SNES road.')));
+    box.append(
         el('div', { class: 'row wrap' }, el('button', { class: 'alt', onclick: () => { const g = D.grass; A.cfg.design = NRArcade.RACE_DESIGN(); A.cfg.design.grass = g; dirty = true; renderAll(); } }, 'Reset to the starter track'), el('button', { class: 'alt', onclick: () => { D.track = [{ len: 6, curve: 0 }]; dirty = true; renderAll(); } }, 'Straight road'),
             el('label', {}, 'Grass ', el('input', { type: 'color', value: '#' + (D.grass || [42, 138, 42]).map(v => v.toString(16).padStart(2, '0')).join(''), onchange: e => { const v = e.target.value; D.grass = [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)); dirty = true; renderAll(); } }))));
     const tt = el('table', { class: 'tbl' }, el('tr', {}, ...['#', 'Length', 'Bend (-6 left … 6 right)', ''].map(h => el('th', {}, h))));
@@ -47,6 +50,74 @@ function raceDesignTab(main) {
     box.append(tt, D.track.length < 16 ? el('button', { class: 'alt', onclick: () => { D.track.push({ len: 3, curve: 0 }); dirty = true; renderAll(); } }, '+ Add section') : '');
     const cv = el('canvas', { width: 400, height: 400, style: 'width:100%;max-width:400px;border:1px solid #444;border-radius:6px;background:#1b3a1b' }), g = cv.getContext('2d'); let x = 200, y = 360, a = -Math.PI / 2; g.strokeStyle = '#999'; g.lineWidth = 10; g.beginPath(); g.moveTo(x, y);
     for (const q of D.track) for (let k = 0; k < q.len * 4; k++) { a += q.curve * .006; x += Math.cos(a) * 3; y += Math.sin(a) * 3; g.lineTo(x, y); } g.stroke(); box.append(el('div', { class: 'hint' }, 'Top-down sketch of the road (a straight-ahead view in the game, not a loop).'), cv);
+    main.append(box);
+}
+/* ---------------------------------------------------------------- kart racing: the arcade kart racing / road-trip menu, cups, cars and track looks */
+function kartDesignTab(main) {
+    const A = P.arcade, C = A.cfg = A.cfg || {}, DEF = NRArcade.DEFAULTS.kartparty, box = el('div', { class: 'pane' });
+    const mode = C.mode || DEF.mode, cupIdx = Math.max(0, Math.min(3, C.cup | 0)), cup = NRArcade.KART_CUPS[cupIdx], trackIdx = Math.max(0, Math.min(3, C.track | 0)), track = cup.tracks[trackIdx];
+    const set = (k, v) => { C[k] = v; dirty = true; renderAll(); };
+    box.append(el('h2', {}, '🏁 Kart racing — menus, cups and cars'),
+        el('p', { class: 'hint' }, 'This engine mixes arcade kart racing with the road-trip series. Build the menu the player sees: Quick Race, a four-race Grand Prix with points and a podium, or a solo Time Trial. Pick the cup, the speed class, the car, the camera, the laps, the rivals and the weapons. Everything here is played in the studio and the PC / Xbox export; a console ROM uses its own prebuilt racing engine.'));
+    box.append(el('div', { class: 'row wrap' }, ...[
+        ['Race mode', el('select', { onchange: e => set('mode', e.target.value) }, ...[['quick', 'Quick race (one track)'], ['gp', 'Grand Prix (4 tracks, points)'], ['timetrial', 'Time trial (solo, best lap)']].map(([v, n]) => { const o = el('option', { value: v }, n); if (mode === v) o.selected = true; return o; }))],
+        ['Cup', el('select', { onchange: e => { C.cup = +e.target.value; C.track = 0; dirty = true; renderAll(); } }, ...NRArcade.KART_CUPS.map((c, i) => { const o = el('option', { value: i }, c.name); if (i === cupIdx) o.selected = true; return o; }))],
+        ['Track', el('select', { onchange: e => set('track', +e.target.value) }, ...cup.tracks.map((t, i) => { const o = el('option', { value: i }, t.name); if (i === trackIdx) o.selected = true; return o; }))],
+        ['Speed class', el('select', { onchange: e => set('cc', +e.target.value) }, ...[1, 2, 3].map(v => { const o = el('option', { value: v }, ['50cc', '100cc', '150cc'][v - 1]); if ((C.cc | 0 || 2) === v) o.selected = true; return o; }))],
+        ['Vehicle', el('select', { onchange: e => set('vehicle', e.target.value) }, ...(typeof NRDrive !== 'undefined' ? NRDrive.VEHICLES : [{ id: 'kart', name: 'Go-kart' }]).map(v => { const o = el('option', { value: v.id }, v.name + ' · ' + v.cls); if ((C.vehicle || 'kart') === v.id) o.selected = true; return o; }))],
+        ['Camera', el('select', { onchange: e => set('camera', e.target.value) }, ...(typeof NRDrive !== 'undefined' ? NRDrive.VIEWS : [{ id: 'chase', name: '3rd person' }]).map(v => { const o = el('option', { value: v.id }, v.name); if ((C.camera || 'chase') === v.id) o.selected = true; return o; }))],
+        ['Handling', el('select', { onchange: e => set('handling', e.target.value) }, ...(typeof NRDrive !== 'undefined' ? NRDrive.PRESETS : [{ id: 'kart', name: 'Kart' }]).map(v => { const o = el('option', { value: v.id }, v.name); if ((C.handling || 'kart') === v.id) o.selected = true; return o; }))],
+        ['Laps', dsgNum(C.laps || 3, 1, 9, 1, v => set('laps', v), 50)],
+        ['CPU rivals', dsgNum(C.cpus == null ? 3 : C.cpus, 0, 3, 1, v => set('cpus', v), 50)],
+        ['CPU skill', el('select', { onchange: e => set('skill', +e.target.value) }, ...[['0', 'Mixed'], ['1', 'Racer'], ['2', 'Ace']].map(([v, n]) => { const o = el('option', { value: +v }, n); if ((C.skill | 0) === +v) o.selected = true; return o; }))],
+        ['Items', el('label', {}, el('input', { type: 'checkbox', checked: C.items !== 0, onchange: e => set('items', e.target.checked ? 1 : 0) }), ' On')],
+        ['Drift & mini-turbo', el('label', {}, el('input', { type: 'checkbox', checked: C.drift !== 0, onchange: e => set('drift', e.target.checked ? 1 : 0) }), ' On')],
+        ['Track palette', el('label', {}, el('input', { type: 'checkbox', checked: C.themeMode === 'global', onchange: e => {
+            C.themeMode = e.target.checked ? 'global' : 'tracks';
+            if (e.target.checked) C.theme = Object.assign({}, (typeof NRPresets !== 'undefined' ? NRPresets.theme(P) : {}), C.theme || {});
+            dirty = true; renderAll();
+        } }), ' Use one palette on every track')]
+    ].map(([l, c]) => el('label', {}, l + ' ', c))));
+    box.append(el('div', { class: 'row wrap' }, el('button', { class: 'alt', onclick: () => { A.cfg = Object.assign({}, NRArcade.DEFAULTS.kartparty); dirty = true; renderAll(); } }, 'Reset every racing option'),
+        el('span', { class: 'hint' }, 'Menu controls: Up/Down pick a row, Left/Right change it, Z starts. In a race, hold brake + steer to drift; release for a mini-turbo.')));
+
+    /* ---- the car roster: real numbers, editable down to the handling ---- */
+    if (typeof NRDrive !== 'undefined') {
+        const tt = el('table', { class: 'tbl' }, el('tr', {}, ...['Vehicle', 'Class', 'Top', 'Accel', 'Handling', 'Weight', 'Body colour', ''].map(h => el('th', {}, h))));
+        NRDrive.VEHICLES.forEach(v => {
+            const base = NRDrive.stats(v.id, C.handling || 'kart'), T = (C.tuning = C.tuning || {})[v.id] = C.tuning[v.id] || {};
+            const val = (k, st) => el('input', { type: 'number', min: 0, max: k === 'top' ? 99 : 1, step: st, value: T[k] == null ? +base[k].toFixed(3) : T[k], style: 'width:62px', onchange: e => { T[k] = +e.target.value; dirty = true; } });
+            tt.append(el('tr', {}, el('td', {}, el('b', {}, v.name)), el('td', {}, v.cls), el('td', {}, val('top', .1)), el('td', {}, val('accel', .001)), el('td', {}, val('handling', .001)), el('td', {}, val('weight', .05)),
+                el('td', {}, el('input', { type: 'color', value: '#' + (v.body || [200, 80, 80]).map(x => x.toString(16).padStart(2, '0')).join(''), onchange: e => { C.carColors = C.carColors || {}; C.carColors[v.id] = e.target.value; dirty = true; } })),
+                el('td', {}, el('button', { class: 'mini alt', onclick: () => { C.vehicle = v.id; dirty = true; renderAll(); } }, (C.vehicle || 'kart') === v.id ? 'In use' : 'Use'))));
+        });
+        box.append(el('h3', {}, 'Car roster'), tt, el('p', { class: 'hint' }, 'Top, acceleration and handling are the values the kart uses (before the speed class). Leave a field alone and the roster default is used. Body colour tints the car in the 3D platformers; the kart draws its own colour per player.'));
+        const cc = el('div', { class: 'row wrap' }, el('b', {}, 'Player colours '));
+        for (let i = 0; i < 4; i++) cc.append(el('label', {}, 'P' + (i + 1) + ' ', el('input', { type: 'color', value: (C.playerColors && C.playerColors[i]) || ['#ff5a3a', '#f5d63a', '#ff6ad0', '#3aeee0'][i], onchange: e => { C.playerColors = C.playerColors || []; C.playerColors[i] = e.target.value; dirty = true; } })));
+        box.append(cc);
+    }
+
+    /* ---- the four tracks in the selected cup, with their own look ---- */
+    const cupFull = NRArcade.kartCup(cup.id, C);
+    box.append(el('h3', {}, cup.name + ' — track looks'));
+    cupFull.tracks.forEach((t, i) => {
+        const key = cup.id + ':' + i, ed = (C.trackEdits = C.trackEdits || {})[key] = C.trackEdits[key] || {};
+        ed.env = ed.env || {}; const env = t.env || {};
+        const rgb = e => [1, 3, 5].map(j => parseInt(String(e.target.value).slice(j, j + 2), 16));
+        box.append(el('div', { class: 'gfxpanel' }, el('div', { class: 'row wrap' }, el('b', {}, (i + 1) + '. '), el('label', {}, 'Name ', el('input', { value: t.name, style: 'width:140px', onchange: e => { ed.name = e.target.value.slice(0, 24); dirty = true; renderAll(); } })),
+            el('label', {}, 'Seed ', el('input', { type: 'number', value: t.seed, style: 'width:70px', onchange: e => { ed.seed = +e.target.value || 1; dirty = true; renderAll(); } })),
+            el('label', {}, 'Sky ', el('input', { type: 'color', value: NRPresets ? NRPresets.hex(env.sky) : '#468cff', onchange: e => { ed.env.sky = rgb(e); dirty = true; } })),
+            el('label', {}, 'Ground ', el('input', { type: 'color', value: NRPresets ? NRPresets.hex(env.ground) : '#2e8c34', onchange: e => { ed.env.ground = rgb(e); dirty = true; } })),
+            el('label', {}, 'Road ', el('input', { type: 'color', value: NRPresets ? NRPresets.hex(env.road) : '#6c6c76', onchange: e => { ed.env.road = rgb(e); dirty = true; } })),
+            el('label', {}, 'Accent ', el('input', { type: 'color', value: NRPresets ? NRPresets.hex(env.accent) : '#ffd23c', onchange: e => { ed.env.accent = rgb(e); ed.env.kerb = rgb(e); dirty = true; } })),
+            el('button', { class: 'mini alt', onclick: () => { C.track = i; dirty = true; renderAll(); } }, trackIdx === i ? 'In use' : 'Use'))));
+    });
+    /* top-down sketch of the selected track */
+    const Tk = NRArcade.kartTrack(track.seed), pv = el('canvas', { width: 300, height: 200, style: 'width:100%;max-width:440px;border:1px solid #444;border-radius:6px;background:#12203a' }), pg = pv.getContext('2d');
+    const xs = Tk.line.map(p => p[0]), ys = Tk.line.map(p => p[1]), mnx = Math.min(...xs), mxx = Math.max(...xs), mny = Math.min(...ys), mxy = Math.max(...ys), sc = Math.min(280 / Math.max(1, mxx - mnx), 180 / Math.max(1, mxy - mny));
+    pg.strokeStyle = NRPresets ? NRPresets.hex(track.env.accent) : '#ffd23c'; pg.lineWidth = 5; pg.lineCap = 'round'; pg.beginPath();
+    Tk.line.forEach((p, i) => { const X = 10 + (p[0] - mnx) * sc, Y = 10 + (p[1] - mny) * sc; i ? pg.lineTo(X, Y) : pg.moveTo(X, Y); }); pg.stroke();
+    box.append(el('h3', {}, 'Track preview'), el('p', { class: 'hint' }, track.name + ' · ' + cup.name + ' · seed ' + track.seed + '. Change the seed for a different circuit shape.'), pv, el('p', { class: 'hint' }, 'The preview is the real road the engine builds. The palette above colours its sky, ground and tarmac; the Style lab can repaint all 16 tracks at once.'));
     main.append(box);
 }
 function brawlerDesignTab(main) {
@@ -68,16 +139,66 @@ function brawlerDesignTab(main) {
 function dsgColor(v, fn) { return el('input', { type: 'color', value: v, onchange: e => { fn(e.target.value); dirty = true; renderAll(); } }); }
 function dsgRange(v, mn, mx, st, fn) { return el('span', {}, el('input', { type: 'range', min: mn, max: mx, step: st, value: v, onchange: e => { fn(+e.target.value); dirty = true; renderAll(); } }), ' ' + (+v).toFixed(2)); }
 function basketballDesignTab(main) {
-    const A = P.arcade; A.cfg = A.cfg || {}; if (!A.cfg.design || !A.cfg.design.home) A.cfg.design = NRArcade.BASKETBALL_DESIGN(); const D = A.cfg.design, box = el('div', { class: 'pane' });
-    box.append(el('h2', {}, '🏀 Team builder (street basketball)'), el('p', { class: 'hint' }, 'Two teams of two. Set each player: Speed, Shooting, Dunk (0 = cannot dunk) and Defense. The home team is yours. The court colour is the floor. Plays on PC, Xbox and the desktop window; the DS has no street-basketball ROM engine yet.'),
-        el('div', { class: 'row wrap' }, el('button', { class: 'alt', onclick: () => { A.cfg.design = NRArcade.BASKETBALL_DESIGN(); dirty = true; renderAll(); } }, 'Reset to the starter teams'), el('label', {}, 'Court ', dsgColor(D.court || '#c8905a', v => D.court = v))));
-    for (const [key, label] of [['home', 'Your team'], ['away', 'Rivals']]) { const T = D[key];
-        box.append(el('h3', {}, label), el('div', { class: 'row wrap' }, el('label', {}, 'Team name ', el('input', { value: T.name, style: 'width:110px', onchange: e => { T.name = e.target.value.slice(0, 14); dirty = true; } })), el('label', {}, 'Colour ', dsgColor(T.color, v => T.color = v))));
-        const tb = el('table', { class: 'tbl' }, el('tr', {}, ...['Player', 'Speed', 'Shooting', 'Dunk', 'Defense'].map(h => el('th', {}, h))));
-        T.players.forEach(p => tb.append(el('tr', {}, el('td', {}, el('input', { value: p.name, style: 'width:90px', onchange: e => { p.name = e.target.value.slice(0, 10); dirty = true; } })), el('td', {}, dsgRange(p.speed, .6, 1.5, .05, v => p.speed = v)), el('td', {}, dsgRange(p.shooting, .6, 1.4, .05, v => p.shooting = v)), el('td', {}, dsgRange(p.dunk, 0, 1.5, .05, v => p.dunk = v)), el('td', {}, dsgRange(p.defense, .5, 1.5, .05, v => p.defense = v)))));
-        box.append(tb); }
+    const A = P.arcade; A.cfg = A.cfg || {};
+    const DEF = NRArcade.BASKETBALL_DESIGN();
+    if (!A.cfg.design || !A.cfg.design.home) A.cfg.design = DEF;
+    const D = A.cfg.design;
+    for (const side of ['home', 'away']) {
+        const base = DEF[side], T = D[side] = Object.assign({}, base, D[side] || {});
+        T.players = (Array.isArray(T.players) ? T.players : []).slice(0, 4).map((p, i) => Object.assign({}, base.players[i % base.players.length], p));
+        while (T.players.length < 2) T.players.push(Object.assign({}, base.players[T.players.length]));
+    }
+    D.hidden = (Array.isArray(D.hidden) ? D.hidden : DEF.hidden).map((h, i) => Object.assign({}, DEF.hidden[i % DEF.hidden.length], h));
+    D.scores = Array.isArray(D.scores) ? D.scores : [];
+    const box = el('div', { class: 'pane' });
+    box.append(el('h2', {}, '🏀 Team builder (street basketball)'),
+        el('p', { class: 'hint' }, 'Build the two teams and their secret characters. Every player has nine ratings, a skin tone, hair and a look; colour the jerseys, trim and shorts; then play the court preview below. The baskets are in the top-left and top-right corners, and the ball, players, passes, blocks, dunks and celebrations are drawn by the game.'));
+    if (P.console === 'snes') box.append(el('div', { class: 'gfxpanel' }, el('b', {}, 'SNES export'), el('p', { class: 'hint' }, 'The SNES ROM reads each team\'s jersey, trim, shorts and first player\'s skin tone, the court wood colour and the title. Player names, the nine ratings, secret characters and the initials board are the built-in 2-on-2 set there; export the PC build to play with all of them.')));
+    box.append(
+        el('div', { class: 'row wrap' }, el('button', { class: 'alt', onclick: () => { A.cfg.design = NRArcade.BASKETBALL_DESIGN(); dirty = true; renderAll(); } }, 'Reset to the starter teams'),
+            el('label', {}, 'Court ', dsgColor(D.court || '#c8905a', v => D.court = v))));
+    const lookPicker = (cur, fn) => el('select', { onchange: e => { fn(e.target.value); dirty = true; renderAll(); } },
+        ...NRArcade.BASKETBALL_LOOKS.map(l => { const o = el('option', { value: l.id }, l.name); if ((cur || 'human') === l.id) o.selected = true; return o; }));
+    const statSpecs = [['speed', 'Speed', .6, 1.5], ['shooting', 'Shooting', .5, 1.5], ['three', '3-point', .5, 1.5], ['dunk', 'Dunk', 0, 1.5],
+        ['passing', 'Passing', .4, 1.6], ['blocking', 'Blocking', .4, 1.6], ['stealing', 'Stealing', .4, 1.6], ['defense', 'Defense', .4, 1.6], ['stamina', 'Stamina', .5, 1.6]];
+    const stats = p => el('details', { open: '' }, el('summary', {}, 'Ability ratings'),
+        el('div', { class: 'row wrap' }, ...statSpecs.map(([k, l, mn, mx]) => el('label', {}, l + ' ', dsgRange(p[k] == null ? 1 : p[k], mn, mx, .05, v => p[k] = v)))));
+    const playerCard = (p, team, i) => el('div', { class: 'gfxpanel' },
+        el('div', { class: 'row wrap' }, el('b', {}, 'Player ' + (i + 1)), el('label', {}, 'Name ', el('input', { value: p.name || '', maxlength: 12, style: 'width:110px', onchange: e => { p.name = e.target.value.slice(0, 12); dirty = true; } })),
+            el('label', {}, 'Look ', lookPicker(p.look, v => p.look = v)), el('label', {}, 'Skin ', dsgColor(p.skin || '#d9a37a', v => p.skin = v)), el('label', {}, 'Hair ', dsgColor(p.hair || '#241a12', v => p.hair = v))),
+        stats(p));
+    for (const [key, label] of [['home', 'Your team'], ['away', 'Rivals']]) {
+        const T = D[key];
+        box.append(el('h3', {}, label), el('div', { class: 'row wrap' },
+            el('label', {}, 'Team name ', el('input', { value: T.name || '', style: 'width:110px', maxlength: 14, onchange: e => { T.name = e.target.value.slice(0, 14); dirty = true; } })),
+            el('label', {}, 'Jersey ', dsgColor(T.color || '#f58a42', v => T.color = v)), el('label', {}, 'Trim ', dsgColor(T.trim || '#ffffff', v => T.trim = v)),
+            el('label', {}, 'Shorts ', dsgColor(T.shorts || '#222222', v => T.shorts = v))));
+        T.players.forEach((p, i) => box.append(playerCard(p, key, i)));
+    }
+    box.append(el('h3', {}, 'Secret characters'), el('p', { class: 'hint' }, 'These do not look like basketball players. Set what unlocks each one, then it joins your team in later games. Unlock conditions are checked when the final buzzer goes.'),
+        ...D.hidden.map((h, i) => el('div', { class: 'gfxpanel' },
+            el('div', { class: 'row wrap' }, el('b', {}, 'Secret ' + (i + 1)), el('label', {}, 'Name ', el('input', { value: h.name || '', maxlength: 12, style: 'width:100px', onchange: e => { h.name = e.target.value.slice(0, 12); dirty = true; } })),
+                el('label', {}, 'Look ', lookPicker(h.look, v => h.look = v)),
+                el('label', {}, 'Unlock ', el('select', { onchange: e => { h.unlock = e.target.value; dirty = true; renderAll(); } }, ...[['dunks', 'Dunks'], ['score', 'Team score'], ['blocks', 'Blocks'], ['steals', 'Steals'], ['win', 'Win by']].map(([v, n]) => { const o = el('option', { value: v }, n); if (h.unlock === v) o.selected = true; return o; }))),
+                el('label', {}, 'Need ', el('input', { type: 'number', min: 1, max: 40, value: h.need || 1, style: 'width:56px', onchange: e => { h.need = Math.max(1, Math.min(40, +e.target.value)); dirty = true; } })),
+                el('label', {}, el('input', { type: 'checkbox', ...(h.unlocked ? { checked: '' } : {}), onchange: e => { h.unlocked = e.target.checked; dirty = true; } }), ' Unlocked')),
+            el('div', { class: 'row wrap' }, el('label', {}, 'Skin ', dsgColor(h.skin || '#77d66a', v => h.skin = v)), el('label', {}, 'Jersey ', dsgColor(h.jersey || '#8a3ad8', v => h.jersey = v)), el('label', {}, 'Shorts ', dsgColor(h.shorts || '#2a1a4a', v => h.shorts = v))),
+            stats(h))),
+        el('div', { class: 'row wrap' }, D.hidden.length < 6 ? el('button', { class: 'alt', onclick: () => {
+            const h = Object.assign({}, NRArcade.basketballHidden()[0], { id: 'secret' + (D.hidden.length + 1), name: 'Secret ' + (D.hidden.length + 1), unlocked: false });
+            D.hidden.push(h); dirty = true; renderAll();
+        } }, '+ Add secret character') : '', el('button', { class: 'alt', onclick: () => { D.hidden.forEach(h => h.unlocked = true); dirty = true; renderAll(); } }, 'Unlock all (test)'),
+            el('button', { class: 'alt', onclick: () => { D.hidden.forEach(h => h.unlocked = false); dirty = true; renderAll(); } }, 'Lock all')));
+    const hs = D.scores.slice().sort((a, b) => b.score - a.score).slice(0, 5);
+    box.append(el('h3', {}, 'High scoreboard'), el('p', { class: 'hint' }, 'The game asks for three initials at the final buzzer. These scores are saved with the project; Clear starts a fresh board.'),
+        hs.length ? el('table', { class: 'tbl' }, el('tr', {}, ...['#', 'Initials', 'Score', 'Result'].map(x => el('th', {}, x))), ...hs.map((row, i) => el('tr', {}, el('td', {}, String(i + 1)), el('td', {}, row.name), el('td', {}, String(row.score)), el('td', {}, row.win ? 'Win' : 'Loss')))) : el('p', { class: 'hint' }, 'No scores yet.'),
+        D.scores.length ? el('button', { class: 'alt', onclick: () => { D.scores = []; dirty = true; renderAll(); } }, 'Clear scores') : '');
+    const cv = el('canvas', { width: 320, height: 240, style: 'width:100%;max-width:520px;border:1px solid #444;border-radius:6px;image-rendering:pixelated;background:#161c2c' });
+    try { const game = NRArcade.create('basketball', { design: D, seconds: 1 }, { seed: 1 }); game.draw(cv.getContext('2d')); } catch (e) { }
+    box.append(el('h3', {}, 'Court preview'), cv, el('p', { class: 'hint' }, 'Baskets: top-left and top-right corners. Players are drawn with their skin, hair and jersey colours; pass, block, dunk and celebration poses are part of the game, not separate pictures.'));
     main.append(box);
 }
+
 function baseballDesignTab(main) {
     const A = P.arcade; A.cfg = A.cfg || {}; if (!A.cfg.design || !A.cfg.design.pitcher) A.cfg.design = NRArcade.BASEBALL_DESIGN(); const D = A.cfg.design, box = el('div', { class: 'pane' });
     box.append(el('h2', {}, '⚾ Pitcher and ballpark designer'), el('p', { class: 'hint' }, 'Choose which pitches the pitcher throws, how often they are strikes and how fast, then colour the ballpark. Plays on PC, Xbox and the desktop window; the DS has no baseball engine yet.'),

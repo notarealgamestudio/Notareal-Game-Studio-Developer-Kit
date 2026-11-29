@@ -4,7 +4,8 @@
  * 12-bead patterns, customers (two favourite styles, favourite colour, budget), story chapters with earning goals,
  * and endings. Everything here is editable: P.bracelet.data holds it, kit/nrbracelet.js writes it, engine/bracelet reads it.
  *
- *   B.seed(P)  -> the generated starter data (48 beads, 30 patterns, 24 customers, 8 chapters, 8 endings), plain objects
+ *   B.seed(P)  -> the starter data (48 beads, 30 patterns, 24 customers, 8 chapters, 8 endings); when the project has
+ *                 a Friendship Town (P.bracelet.life) the bench uses its parts, people and story instead of the seed
  *   B.data(P)  -> P.bracelet.data when the project has its own, else the seeded data
  *   B.build(P) -> { block, warnings, stats } with one BRDT section in an NRGDATA1 block
  *
@@ -12,7 +13,7 @@
  */
 (function (root) {
     'use strict';
-    const node = typeof module !== 'undefined' && typeof require !== 'undefined', LD = node ? require('./nrlife_data.js') : root.NRLifeData, B = {};
+    const node = typeof module !== 'undefined' && typeof require !== 'undefined', LD = node ? require('./nrlife_data.js') : root.NRLifeData, LE = root.NRLifeEdit || (node ? require('./nrlifeedit.js') : null), B = {};
     const rgb15 = c => (c[0] >> 3) | (c[1] >> 3) << 5 | (c[2] >> 3) << 10, up = (s, n) => String(s).toUpperCase().replace(/[^A-Z0-9 .'$!?-]/g, '').slice(0, n);
     const dist = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
 
@@ -32,7 +33,9 @@
 
     /* the starter data, in the same shape the editor writes: plain names, colours, prices in dollars */
     B.seed = P => {
-        const cfg = (P && P.bracelet && P.bracelet.cfg) || {}, world = LD.build(cfg.seed || 7), STY = LD.STYLES;
+        const cfg = (P && P.bracelet && P.bracelet.cfg) || {}, seed = cfg.seed || 7, life = P && P.bracelet && P.bracelet.life;
+        /* the bench is the same town: names, parts, patterns and chapters come from Friendship Town when it exists */
+        const res = life && LE ? LE.resolve(life, seed) : null, world = res ? res.world : LD.build(seed), STY = LD.STYLES;
         const beads = B.pick(world, 7).map(c => ({
             n: up(c.n.replace('Plastic bead', 'PLASTIC').replace('Alphabet bead', 'LETTER'), 13),
             rgb: c.rgb.slice(0, 3), kind: B.KINDS.includes(c.kind) ? c.kind : 'bead',
@@ -51,8 +54,8 @@
             return { n: up(n.n, 13), s0, s1, col: nearest(col), budget: Math.min(255, 12 + Math.round(((n.age || '').includes('adult') ? 1 : .7) * 18 + (n.career || '').length % 9 * 3)) };
         });
         const goals = [0, 15, 40, 120, 300, 600, 1000, 1600];
-        const chapters = LD.CHAPTERS.slice(0, B.LIMITS.chapters).map((c, i) => ({ n: up(c.n, 23), goal: goals[i] == null ? 0 : goals[i] }));
-        return { beads, patterns, customers, chapters, endings: LD.ENDINGS.slice(0, B.LIMITS.endings).map(e => ({ n: up(e.n, 19) })) };
+        const chapters = (res ? res.life.chapters : LD.CHAPTERS).slice(0, B.LIMITS.chapters).map((c, i) => ({ n: up(c.n, 23), goal: goals[i] == null ? 0 : goals[i] }));
+        return { beads, patterns, customers, chapters, endings: (res ? res.life.endings : LD.ENDINGS).slice(0, B.LIMITS.endings).map(e => ({ n: up(e.n, 19) })) };
     };
     B.data = P => (P && P.bracelet && P.bracelet.data) || B.seed(P);
 

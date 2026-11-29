@@ -14,7 +14,7 @@
 
     N3.create = (w, h) => {
         const buf = new Uint8ClampedArray(w * h * 4), zb = new Float32Array(w * h), cam = { x: 0, y: 1.6, z: 0, yaw: 0, pitch: 0, fov: 1.15 };
-        const R = { w, h, buf, zb, cam, light: [-0.35, 0.8, -0.5], ambient: 0.4, fogNear: 25, fogFar: 90, fog: [150, 190, 230], tris: 0, drawn: 0 };
+        const R = { w, h, buf, zb, cam, light: [-0.35, 0.8, -0.5], sunDir: [.38, .28, .9], ambient: 0.4, fogNear: 25, fogFar: 90, fog: [150, 190, 230], tris: 0, drawn: 0, smooth: true, sun: false, fx: false, _fxDone: false };
         let cy = 1, sy = 0, cp = 1, sp = 0, F = 1, alphaQ = [], img = null;
         const NEAR = 0.12;
         const ll = Math.hypot(R.light[0], R.light[1], R.light[2]); R.light = R.light.map(v => v / ll);
@@ -25,7 +25,8 @@
             const top = sky.top || [90, 140, 230], bot = sky.bottom || R.fog, hz = h / 2 - Math.tan(cam.pitch) * F; // horizon row
             for (let y = 0; y < h; y++) { const t = clamp((y - (hz - h * 0.55)) / (h * 0.55), 0, 1), r = top[0] + (bot[0] - top[0]) * t, g = top[1] + (bot[1] - top[1]) * t, b = top[2] + (bot[2] - top[2]) * t; for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; buf[i] = r; buf[i + 1] = g; buf[i + 2] = b; buf[i + 3] = 255; } }
             if (N3.assets && (N3.assets.sky || N3.assets.land)) paintAssets(hz);   // shared asset library: skyline + land type
-            zb.fill(1e9); R.tris = 0; R.drawn = 0; alphaQ = [];
+            if (sky.sun || R.sun) paintSun();                                      // warm sun + atmospheric bloom for 3D games
+            zb.fill(1e9); R.tris = 0; R.drawn = 0; alphaQ = []; R._fxDone = false;
         };
         const paintAssets = hz => {
             const A = N3.assets, S = A.sky, L = A.land, fr = R.fog, TAU = 6.283185307; const col = new Float32Array(w);
@@ -42,8 +43,32 @@
                     buf[i] = L.data[si] + (fr[0] - L.data[si]) * f; buf[i + 1] = L.data[si + 1] + (fr[1] - L.data[si + 1]) * f; buf[i + 2] = L.data[si + 2] + (fr[2] - L.data[si + 2]) * f; }
             }
         };
+        /* a soft sun disc and atmospheric bloom, projected from the renderer's own light direction */
+        const paintSun = () => {
+            const l = R.sunDir || R.light; if (l[1] <= .02) return;
+            const q = R.project(cam.x + l[0] * 1000, cam.y + l[1] * 1000, cam.z + l[2] * 1000); if (!q) return;
+            const rad = Math.max(10, Math.min(w, h) * .24), core = Math.max(2, rad * .12), sx = q[0], sy2 = q[1];
+            const x0 = Math.max(0, Math.floor(sx - rad)), x1 = Math.min(w - 1, Math.ceil(sx + rad)), y0 = Math.max(0, Math.floor(sy2 - rad)), y1 = Math.min(h - 1, Math.ceil(sy2 + rad));
+            for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+                const d = Math.hypot(x + .5 - sx, y + .5 - sy2); if (d > rad) continue;
+                const a = Math.pow(1 - d / rad, 2.2) * .5 + (d < core ? .38 : 0), i = (y * w + x) * 4;
+                buf[i] += (255 - buf[i]) * a; buf[i + 1] += (238 - buf[i + 1]) * a; buf[i + 2] += (190 - buf[i + 2]) * a;
+            }
+        };
         const toCam = (x, y, z) => { const dx = x - cam.x, dy = y - cam.y, dz = z - cam.z, x1 = dx * cy - dz * sy, z1 = dx * sy + dz * cy; return [x1, dy * cp - z1 * sp, dy * sp + z1 * cp]; };
         R.project = (x, y, z) => { const c = toCam(x, y, z); if (c[2] < NEAR) return null; return [w / 2 + c[0] / c[2] * F, h / 2 - c[1] / c[2] * F, c[2]]; };
+        /* bilinear filtered texture fetch, with wrapping. Smoothing is the default for the 3D games; set R.smooth=false
+           for hard pixel-art texels (UI icons and jewel previews keep their crisp look). */
+        const texel = (tex, u, v, out) => {
+            const tw = tex.w, th = tex.h, td = tex.data;
+            const x0 = Math.floor(u), y0 = Math.floor(v), fx = u - x0, fy = v - y0;
+            const xa = ((x0 % tw) + tw) % tw, xb = (xa + 1) % tw, ya = ((y0 % th) + th) % th, yb = (ya + 1) % th;
+            const ia = (ya * tw + xa) * 4, ib = (ya * tw + xb) * 4, ic = (yb * tw + xa) * 4, id = (yb * tw + xb) * 4;
+            const topR = td[ia] + (td[ib] - td[ia]) * fx, topG = td[ia + 1] + (td[ib + 1] - td[ia + 1]) * fx, topB = td[ia + 2] + (td[ib + 2] - td[ia + 2]) * fx;
+            out[0] = topR + ((td[ic] + (td[id] - td[ic]) * fx) - topR) * fy;
+            out[1] = topG + ((td[ic + 1] + (td[id + 1] - td[ic + 1]) * fx) - topG) * fy;
+            out[2] = topB + ((td[ic + 2] + (td[id + 2] - td[ic + 2]) * fx) - topB) * fy;
+        };
         const lightAt = (n, vx, vy, vz) => { // two-sided diffuse
             let d = n[0] * R.light[0] + n[1] * R.light[1] + n[2] * R.light[2]; const toC = n[0] * (cam.x - vx) + n[1] * (cam.y - vy) + n[2] * (cam.z - vz); if (toC < 0) d = -d; const hl = 0.5 + 0.5 * d; return R.ambient + (1 - R.ambient) * hl * hl;
         };
@@ -81,6 +106,46 @@
         };
         R.flushAlpha = () => { for (const q of alphaQ) for (let i = 1; i < q[0].length - 1; i++) raster(q[0][0], q[0][i], q[0][i + 1], q[1][0], q[1][i], q[1][i + 1], q[2], q[3]); alphaQ = []; };
         R.quad = (a, b, c, d, col, alpha) => { R.tri(a, b, c, col, null, null, null, alpha); R.tri(a, c, d, col, null, null, null, alpha); };
+        /* textured quad: samples a {w,h,data(RGBA)} image, so a building wall can wear an uploaded picture or a facade skin.
+           UV are in texture pixels and the sampler wraps, so a facade repeats. Same depth test, fog and face lighting as
+           the flat path; a corner behind the camera falls back to the flat colour so nothing pops out of the world. */
+        const texTri = (A, B, C, ua, ub, uc, tex, light) => {
+            const area = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]); if (!area || !isFinite(area)) return;
+            const x0 = Math.max(0, Math.floor(Math.min(A[0], B[0], C[0]))), x1 = Math.min(w - 1, Math.ceil(Math.max(A[0], B[0], C[0]))), y0 = Math.max(0, Math.floor(Math.min(A[1], B[1], C[1]))), y1 = Math.min(h - 1, Math.ceil(Math.max(A[1], B[1], C[1])));
+            if (x0 > x1 || y0 > y1) return;
+            const inv = 1 / area, iz0 = 1 / A[2], iz1 = 1 / B[2], iz2 = 1 / C[2], fn = R.fogNear, ff = R.fogFar, fr = R.fog[0], fg = R.fog[1], fb = R.fog[2], samp = [0, 0, 0];
+            for (let y = y0; y <= y1; y++) {
+                const py = y + .5, row = y * w;
+                for (let x = x0; x <= x1; x++) {
+                    const px = x + .5, w0 = ((B[0] - px) * (C[1] - py) - (C[0] - px) * (B[1] - py)) * inv, w1 = ((C[0] - px) * (A[1] - py) - (A[0] - px) * (C[1] - py)) * inv, w2 = 1 - w0 - w1;
+                    if (w0 < -1e-6 || w1 < -1e-6 || w2 < -1e-6) continue;
+                    const iz = w0 * iz0 + w1 * iz1 + w2 * iz2, z = 1 / iz, zi = row + x; if (z >= zb[zi]) continue;
+                    const f = z <= fn ? 0 : z >= ff ? 1 : (z - fn) / (ff - fn), u = (w0 * ua[0] * iz0 + w1 * ub[0] * iz1 + w2 * uc[0] * iz2) / iz, v = (w0 * ua[1] * iz0 + w1 * ub[1] * iz1 + w2 * uc[1] * iz2) / iz;
+                    const i = zi * 4;
+                    let sr, sg, sb;
+                    if (R.smooth !== false) { texel(tex, u, v, samp); sr = samp[0]; sg = samp[1]; sb = samp[2]; }
+                    else { const tx = ((Math.floor(u) % tex.w) + tex.w) % tex.w, ty = ((Math.floor(v) % tex.h) + tex.h) % tex.h, si = (ty * tex.w + tx) * 4; sr = tex.data[si]; sg = tex.data[si + 1]; sb = tex.data[si + 2]; }
+                    let r = sr * light, g = sg * light, b = sb * light; r += (fr - r) * f; g += (fg - g) * f; b += (fb - b) * f;
+                    zb[zi] = z; buf[i] = r; buf[i + 1] = g; buf[i + 2] = b; buf[i + 3] = 255;
+                }
+            }
+        };
+        R.texQuad = (a, b, c, d, tex, uv, opt) => {
+            opt = opt || {}; if (!tex || !tex.data || !tex.w || !tex.h) return R.quad(a, b, c, d, opt.col || [150, 140, 130]);
+            const light = opt.light == null ? .92 : opt.light, tv = [toCam(a[0], a[1], a[2]), toCam(b[0], b[1], b[2]), toCam(c[0], c[1], c[2]), toCam(d[0], d[1], d[2])];
+            if (tv.some(p => p[2] < NEAR)) return R.quad(a, b, c, d, opt.col || [150, 140, 130]);
+            const sp = tv.map(p => [w / 2 + p[0] / p[2] * F, h / 2 - p[1] / p[2] * F, p[2]]), U = uv || [[0, 0], [tex.w, 0], [tex.w, tex.h], [0, tex.h]];
+            texTri(sp[0], sp[1], sp[2], U[0], U[1], U[2], tex, light); texTri(sp[0], sp[2], sp[3], U[0], U[2], U[3], tex, light);
+        };
+        /* a box wearing a facade: four textured walls (u repeats every uMetres, v every vMetres) and a flat lid */
+        R.texBox = (x, y, z, sx, sy, sz, tex, opt) => {
+            opt = opt || {}; const hx = sx / 2, hz = sz / 2, yaw = opt.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw), P = (lx, ly, lz) => [x + lx * c + lz * s, y + ly, z - lx * s + lz * c];
+            const v = [P(-hx, 0, -hz), P(hx, 0, -hz), P(hx, 0, hz), P(-hx, 0, hz), P(-hx, sy, -hz), P(hx, sy, -hz), P(hx, sy, hz), P(-hx, sy, hz)];
+            const uM = opt.uMetres || 3.2, vM = opt.vMetres || 3.2, u1 = Math.max(1, sx / uM) * tex.w, v1 = Math.max(1, sy / vM) * tex.h, lights = opt.lights || [.95, .72, .82, .88];
+            const faces = [[3, 2, 6, 7], [1, 0, 4, 5], [2, 1, 5, 6], [0, 3, 7, 4]];
+            faces.forEach((q, i) => R.texQuad(v[q[0]], v[q[1]], v[q[2]], v[q[3]], tex, [[0, v1], [u1, v1], [u1, 0], [0, 0]], { light: lights[i], col: opt.col }));
+            const top = opt.top || (opt.col ? N3.shade(opt.col, .9) : [170, 166, 158]); R.quad(v[4], v[7], v[6], v[5], top);
+        };
         // axis box (centre x,z; y = bottom), optional yaw about its own centre
         R.box = (x, y, z, sx, sy, sz, col, yaw, cols) => {
             const hx = sx / 2, hz = sz / 2, c = Math.cos(yaw || 0), s = Math.sin(yaw || 0), P = (lx, ly, lz) => [x + lx * c + lz * s, y + ly, z - lx * s + lz * c];
@@ -112,13 +177,16 @@
         };
         // checkered ground / floor
         const texFloor = (x0, z0, x1, z1, y, L) => {
-            const fr = R.fog; const ux = -sy * sp, uz = -cy * sp;
+            const fr = R.fog, ux = -sy * sp, uz = -cy * sp, samp = [0, 0, 0];
             for (let py = 0; py < h; py++) {
                 const yc = (h / 2 - (py + .5)) / F, dyw = sp + yc * cp; if (dyw > -1e-4) continue; const t = (y - cam.y) / dyw; if (t <= 0 || t > 160) continue;
                 const f = t <= R.fogNear ? 0 : Math.min(1, (t - R.fogNear) / Math.max(1, R.fogFar - R.fogNear)), bx = cam.x + t * (sy * cp + yc * ux), bz = cam.z + t * (cy * cp + yc * uz), stx = t * cy / F, stz = -t * sy / F;
                 for (let px = 0; px < w; px++) { const a = px + .5 - w / 2, wx = bx + a * stx, wz = bz + a * stz; if (wx < x0 || wx > x1 || wz < z0 || wz > z1) continue; const zi = py * w + px; if (t >= zb[zi]) continue;
-                    const u = ((Math.floor(wx * 8) % L.w) + L.w) % L.w, v = ((Math.floor(wz * 8) % L.h) + L.h) % L.h, si = (v * L.w + u) * 4, i = zi * 4; zb[zi] = t;
-                    buf[i] = L.data[si] + (fr[0] - L.data[si]) * f; buf[i + 1] = L.data[si + 1] + (fr[1] - L.data[si + 1]) * f; buf[i + 2] = L.data[si + 2] + (fr[2] - L.data[si + 2]) * f; buf[i + 3] = 255; }
+                    const u = wx * 8, v = wz * 8, i = zi * 4; zb[zi] = t;
+                    let sr, sg, sb;
+                    if (R.smooth !== false) { texel(L, u, v, samp); sr = samp[0]; sg = samp[1]; sb = samp[2]; }
+                    else { const tx = ((Math.floor(u) % L.w) + L.w) % L.w, ty = ((Math.floor(v) % L.h) + L.h) % L.h, si = (ty * L.w + tx) * 4; sr = L.data[si]; sg = L.data[si + 1]; sb = L.data[si + 2]; }
+                    buf[i] = sr + (fr[0] - sr) * f; buf[i + 1] = sg + (fr[1] - sg) * f; buf[i + 2] = sb + (fr[2] - sb) * f; buf[i + 3] = 255; }
             }
         };
         R.floor = (x0, z0, x1, z1, y, c1, c2, tile) => {
@@ -129,7 +197,21 @@
         // soft blob shadow on the ground under something
         R.shadow = (x, y, z, r, a) => { const pts = []; for (let i = 0; i < 8; i++) { const t = i / 8 * Math.PI * 2; pts.push([x + Math.cos(t) * r, y + 0.02, z + Math.sin(t) * r]); } for (let i = 1; i < 7; i++) R.tri(pts[0], pts[i + 1], pts[i], [0, 0, 0], null, null, null, a == null ? 0.35 : a); };
         R.end = ctx => {
-            R.flushAlpha(); if (!ctx) return buf;
+            R.flushAlpha();
+            /* cinematic finish for the 3D games: calibrated vignette, a little saturation/contrast and a fine dither.
+               R.fx is opt-in so jewel icons and UI previews stay clean and ungraded. */
+            if (R.fx && !R._fxDone) {
+                R._fxDone = true; const cx = w * .5, cy2 = h * .5, ix = 1 / (w * .5), iy = 1 / (h * .5);
+                for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+                    const dx = (x - cx) * ix, dy = (y - cy2) * iy, d = Math.min(1, Math.hypot(dx, dy) * .92), vig = 1 - d * d * .24, i = (y * w + x) * 4;
+                    const r = buf[i], g = buf[i + 1], b = buf[i + 2], l = (r + g + b) / 3, t = l / 255;
+                    const dith = ((x + y) & 1) ? .35 : -.35;
+                    buf[i] = clamp((l + (r - l) * 1.035 + (t - .5) * 2.5) * vig + dith, 0, 255);
+                    buf[i + 1] = clamp((l + (g - l) * 1.035) * vig + dith, 0, 255);
+                    buf[i + 2] = clamp((l + (b - l) * 1.035 + (.5 - t) * 2.5) * vig + dith, 0, 255);
+                }
+            }
+            if (!ctx) return buf;
             if (ctx.createImageData && ctx.putImageData) { try { if (!img || img.width !== w) img = ctx.createImageData(w, h); if (img && img.data && img.data.set) { img.data.set(buf); ctx.putImageData(img, 0, 0); } } catch (e) { /* headless stub */ } }
             return buf;
         };

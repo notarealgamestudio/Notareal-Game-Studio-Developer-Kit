@@ -14,6 +14,7 @@ function storeTab(main) {
     const s = storeInit(), box = el('div', { class: 'pane' }), cv = el('canvas', { width: 600, height: 780, style: 'width:100%;max-width:600px;border:1px solid #444;border-radius:6px;cursor:crosshair' });
     box.append(el('h2', {}, '🏪 Store builder'), el('p', { class: 'hint' }, 'Design your own store: set the products and prices, then place shelves and the counter on the floor plan. Customers shop only for products that have a shelf. The shop shell (walls, door, back room) is fixed.'));
     box.append(el('div', { class: 'row wrap' }, el('button', { class: 'alt', onclick: () => { P.arcade.cfg.store = NRStore.DEFAULT_STORE(); dirty = true; renderAll(); } }, 'Reset to the default store'), el('button', { class: 'alt', onclick: () => { s.shelves = []; dirty = true; renderAll(); } }, 'Clear shelves')));
+    box.append(packPicker3d('store'));
     const tools = [['shelf', 'Shelf'], ['counter', 'Move register'], ['decor', 'Outside prop'], ['erase', 'Erase']];
     box.append(el('div', { class: 'row wrap' }, ...tools.map(([k, n]) => el('button', { class: SB.tool === k ? 'go' : 'alt', onclick: () => { SB.tool = k; renderAll(); } }, n))));
     const sel = (opts, cur, fn) => el('select', { onchange: e => fn(e.target.value) }, ...opts.map(([v, n]) => { const o = el('option', { value: v }, n); if (String(v) === String(cur)) o.selected = true; return o; }));

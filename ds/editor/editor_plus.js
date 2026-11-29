@@ -31,8 +31,8 @@ function wizard() {
         const fams = [...new Set(GENRES.types.map(g => g.family))];
         for (const fam of fams) body.append(el('div', { class: 'famrow' }, el('b', {}, fam), el('div', { class: 'cards small' }, ...GENRES.types.filter(g => g.family === fam).map(g => el('div', { class: 'card' + (NRFit.supports(g.id, cons) ? '' : ' soon') + (g.id === genre ? ' on' : ''), title: g.about, onclick: () => { info = g.id; genre = g.id; music = null; draw(); } }, el('b', {}, (NRFit.supports(g.id, cons) ? '✅ ' : '↪ ') + g.name))))));
         const I = GENRES.types.find(g => g.id === (info || genre));
-        if (I) body.append(el('div', { class: 'genreinfo' }, el('b', {}, I.name), el('p', {}, I.about), el('small', {}, 'Learns from: ' + (I.learns_from.slice(0, 8).join(', ') || '-') + (I.learns_from.length > 8 ? ` and ${I.learns_from.length - 8} more` : '')),
-            I.systems.length ? el('small', {}, ' · Measured systems: ' + I.systems.slice(0, 5).join(', ')) : '', el('small', {}, ' · Controls: ' + I.controls + ' · Consoles: ' + NRFit.consolesFor(I.id).join(', ').toUpperCase()),
+        if (I) body.append(el('div', { class: 'genreinfo' }, el('b', {}, I.name), el('p', {}, I.about), el('small', {}, 'Systems: ' + ((I.systems || []).slice(0, 8).join(', ') || '-') + ((I.systems || []).length > 8 ? ` and ${(I.systems || []).length - 8} more` : '')),
+            I.systems.length ? el('small', {}, ' · Controls and measured systems: ' + (I.systems || []).slice(0, 5).join(', ')) : '', el('small', {}, ' · Controls: ' + I.controls + ' · Consoles: ' + NRFit.consolesFor(I.id).join(', ').toUpperCase()),
             !NRFit.supports(I.id, cons) ? el('p', { class: 'hint' }, 'The ' + CONSOLES.find(c => c.id === cons).name + ' has engines for: ' + GENRES.types.filter(g => NRFit.supports(g.id, cons)).map(g => g.name).join(', ') + '. This type is made as a full starter game for ' + NRFit.consolesFor(I.id).map(c => c.toUpperCase()).join(' / ') + ' (the project switches to the DS when you press Create).') : ''));
         body.append(el('h3', {}, '3. Art style'), el('div', { class: 'cards small' }, ...LIB.styles.map(s => el('div', { class: 'card' + (s.id === style ? ' on' : ''), onclick: () => { style = s.id; hero = null; draw(); } }, el('b', {}, s.name), el('small', {}, s.about)))));
         const heroes = LIB.sprites.filter(s => s.role === 'hero' && (s.style || 'classic') === style); if (!hero || !heroes.some(h => h.id === hero)) hero = heroes[0].id;
@@ -62,7 +62,7 @@ function newProject(opts) {
     const phys = G.preset_physics || 'classic';
     const p = {
         format: 'notareal-project', version: 2, console: opts.console || 'ds', preset: 'side2d', genre: G.id, style,
-        meta: { title: opts.title || 'My Game', author: opts.author || '', tagline: '', lives: G.id === 'kids_first' ? 9 : 5, physics: Object.assign({ preset: phys }, NRKit.PHYSICS[phys] || NRKit.PHYSICS.classic), titleSong: 0, clearSong: 3 },
+        meta: { title: opts.title || 'My Game', author: opts.author || '', tagline: '', lives: 5, physics: Object.assign({ preset: phys }, NRKit.PHYSICS[phys] || NRKit.PHYSICS.classic), titleSong: 0, clearSong: 3 },
         tileset: { image: 'lib:' + ts.png, cols: ts.tiles.map(t => t.col), names: ts.tiles.map(t => t.name) },
         background: 'lib:' + bg.png,
         sprites: { hero: spriteRef(LIB.sprites.find(s => s.id === opts.hero) || libSprite('hero', style)) },
@@ -131,11 +131,27 @@ function musicTab(main) {
 /* ------------------------------------------------------------------ bottom screen (DS touch layouts) */
 function touchTab(main) {
     if (P.console !== 'ds') { main.append(el('div', { class: 'pane' }, el('h2', {}, '📱 Bottom screen'), el('p', {}, 'Only the Nintendo DS has a second (touch) screen. This game is for the ' + (CONSOLES.find(c => c.id === P.console) || {}).name + '. Switch the console in ⚙ Game to use touch layouts.'))); return; }
-    P.touch = P.touch || { layout: 'stats', theme: STYLE_THEME[P.style || 'classic'] };
-    const T = P.touch, box = el('div', { class: 'pane' });
+    const box = el('div', { class: 'pane' });
     const canvasOf = (img, scale = 1) => { const c = el('canvas', { class: 'pix', width: 256 * scale, height: 192 * scale }); const t = el('canvas'); t.width = 256; t.height = 192; t.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(img.data), 256, 192), 0, 0); const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(t, 0, 0, c.width, c.height); return c; };
-    box.append(el('h2', {}, '📱 DS bottom screen'), el('p', { class: 'hint' }, 'The touch screen under the game. Pick a layout and a look; the buttons light up when pressed on the DS. Ideas taken from how the catalogued DS games use their lower screen (Pokemon Platinum\'s big command buttons and touch menus, DS-10\'s touch pads, the stats screens of action games).'));
-    box.append(el('label', {}, el('input', { type: 'checkbox', ...(T.layout === 'text' ? { checked: '' } : {}), onchange: e => { T.layout = e.target.checked ? 'text' : 'stats'; dirty = true; renderAll(); } }), ' Plain text screen (old style, no touch buttons)'));
+    box.append(el('h2', {}, '📱 DS bottom screen'), el('p', { class: 'hint' }, 'The touch screen under the game. Pick a layout and a look; the buttons light up when pressed on the DS. Ideas taken from how the catalogued DS games use their lower screen (pocket-monster RPG\'s big command buttons and touch menus, DS-10\'s touch pads, the stats screens of action games).'));
+    /* what the two screens show for this engine, and the layout that fits this game type */
+    { const sc = NRTouch.engineScreen(P), rec = NRTouch.recommend(P.genre, P.arcade && P.arcade.mode);
+        box.append(el('div', { class: 'gfxpanel' }, el('b', {}, '🖥 Dual screens: what each screen shows'),
+            el('p', { class: 'hint' }, 'Top screen: ' + sc.top + '.  Bottom (touch) screen: ' + sc.bottom + '.'),
+            el('p', { class: 'hint' }, sc.name + (sc.control === 'none' ? '' : ' · the kit drives it with ' + sc.data) + '.'),
+            el('p', { class: 'hint' }, 'Recommended for this game: ' + NRTouch.LAYOUTS[rec.id].label + ' — ' + rec.why),
+            el('div', { class: 'row wrap' }, el('button', { class: 'go', onclick: () => { const r = NRTouch.apply(P, { force: true }); dirty = true; renderAll(); notify(r.ok ? 'Dual screens set up: ' + (r.changed.length ? r.changed.join(', ') : 'already set') + '. ' + sc.bottom : r.why); } }, 'Use the recommended setup'),
+                sc.control === 'none' ? el('span', { class: 'hint' }, 'This prebuilt ROM has no second-screen code, and the engine cannot be rebuilt here.') : '',
+                sc.control === 'builtin' ? el('span', { class: 'hint' }, 'This engine draws its own bottom screen; the studio can\u2019t change its contents without rebuilding the engine.') : ''))); }
+    { const sc0 = NRTouch.engineScreen(P), rec0 = NRTouch.recommend(P.genre, P.arcade && P.arcade.mode);
+        if (sc0.control !== 'tpad') {
+            box.append(el('p', { class: 'hint' }, sc0.control === 'panel' ? 'This game\u2019s bottom screen is the Map / World / Items / Chests panel. Turn it on in the 🌍 World tab; the ROM draws it itself, so there is no touch layout to lay out here.' : 'This ROM engine draws its own touch screen: ' + sc0.bottom + '. The studio cannot change its layout without rebuilding the engine.'));
+            main.append(box); return;
+        }
+        P.touch = P.touch || { layout: rec0.id, theme: STYLE_THEME[P.style || 'classic'] };
+    }
+    const T = P.touch;
+    box.append(el('label', {}, el('input', { type: 'checkbox', ...(T.layout === 'text' ? { checked: '' } : {}), onchange: e => { T.layout = e.target.checked ? 'text' : NRTouch.recommend(P.genre, P.arcade && P.arcade.mode).id; dirty = true; renderAll(); } }), ' Plain text screen (old style, no touch buttons)'));
     if (T.layout !== 'text') {
         box.append(el('h3', {}, 'Look'), el('div', { class: 'row' }, ...Object.entries(NRTouch.THEMES).map(([id, th]) => el('button', { class: T.theme === id ? 'on' : 'alt', onclick: () => { T.theme = id; dirty = true; renderAll(); } }, th.label))),
             el('label', {}, el('input', { type: 'checkbox', ...(T.useBackground ? { checked: '' } : {}), onchange: e => { T.useBackground = e.target.checked; dirty = true; renderAll(); } }), ' Show my game background behind the buttons'));
@@ -247,9 +263,11 @@ function pasteFace(put, hx0, top, hw, headH, frame) {
 /* ------------------------------------------------------------------ Research Lab: scan ROMs into the studio database */
 const LAB_KEY = 'notareal_lab_db_v1';
 /* Desktop launcher: the research library lives in a file next to the program, not in browser storage */
-const DESK = { ok: false, data: '', lib: [] };
+const DESK = { ok: false, data: '', lib: [], phys: { games: {} } };
 async function deskCall(path, body) { const r = await fetch(path, { method: body === undefined ? 'GET' : 'POST', headers: { 'X-Notareal': '1', 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) { j = t; } if (!r.ok) throw new Error((j && j.error) || ('error ' + r.status)); return j; }
-async function deskInit() { if (!window.NR_DESKTOP) return; try { const p = await deskCall('/api/ping'); DESK.ok = true; DESK.data = p.data; DESK.lib = await deskCall('/api/library'); const old = (() => { try { return JSON.parse(localStorage.getItem(LAB_KEY) || '[]'); } catch (e) { return []; } })(); const fresh = old.filter(r => !DESK.lib.some(c => c.id === r.id)); if (fresh.length) { await deskCall('/api/library', fresh); DESK.lib = await deskCall('/api/library'); } } catch (e) { DESK.ok = false; } }
+async function deskInit() { if (!window.NR_DESKTOP) return; try { const p = await deskCall('/api/ping'); DESK.ok = true; DESK.data = p.data; DESK.lib = await deskCall('/api/library'); try { DESK.phys = await deskCall('/api/physics'); } catch (e) {} const old = (() => { try { return JSON.parse(localStorage.getItem(LAB_KEY) || '[]'); } catch (e) { return []; } })(); const fresh = old.filter(r => !DESK.lib.some(c => c.id === r.id)); if (fresh.length) { await deskCall('/api/library', fresh); DESK.lib = await deskCall('/api/library'); } } catch (e) { DESK.ok = false; } }
+/* the detailed scan measurements (vehicles, tables, characters, weapons) the AI and the builder read */
+function scanLib() { try { return (DESK.phys && DESK.phys.games) ? DESK.phys : { games: {} }; } catch (e) { return { games: {} }; } }
 function labLoad() { if (DESK.ok) return DESK.lib; try { return JSON.parse(localStorage.getItem(LAB_KEY) || '[]'); } catch (e) { return LABMEM || []; } }
 let LABMEM = null;
 function labSave(db) {
@@ -274,8 +292,8 @@ function labDesktopPanel() {
 
 /* ------------------------------------------------------------------ Physics + data library, and AI art tools */
 async function physPanelRefresh(box) {
-    box.innerHTML = ''; let lib = { games: {} }; try { lib = await deskCall('/api/physics'); } catch (e) {}
-    const games = Object.entries(lib.games || {}), st = el('p', { class: 'hint' }, games.length ? '' : 'Nothing scanned yet. Built in: GTA III vehicle handling (' + NRPhys.vehicles().length + ' cars), movement packs, surfaces.');
+    box.innerHTML = ''; let lib = { games: {} }; try { lib = await deskCall('/api/physics'); DESK.phys = lib; } catch (e) {}
+    const games = Object.entries(lib.games || {}), st = el('p', { class: 'hint' }, games.length ? '' : 'Nothing scanned yet. Built in: city-driving vehicle handling (' + NRPhys.vehicles().length + ' cars), movement packs, surfaces.');
     const dir = el('input', { class: 'wide', placeholder: 'Any game: disc image, .zip, first split part (game.zip.001), BIN/CUE, DAT archive, or a game folder' });
     const go = el('button', { class: 'go', onclick: async () => { const f = dir.value.trim().replace(/^"|"$/g, ''); if (!f) return; go.disabled = true; st.textContent = 'Scanning (large discs take about a minute)...'; try { const r = await deskCall('/api/scan-any', { file: f }); st.textContent = r.skipped ? r.skipped : `${r.name}: ${r.tables.length} data tables, ${r.vehicles} vehicles, ${r.characters} characters, ${r.weapons} weapons, ${r.light} light frames${r.parts > 1 ? ' (joined ' + r.parts + ' parts)' : ''}.`; if (!r.skipped) await physPanelRefresh(box); } catch (e) { st.textContent = e.message; } go.disabled = false; } }, '🔍 Scan for physics + data');
     box.append(el('b', {}, '⚙ Physics and game data library'), el('p', { class: 'hint' }, 'Reads numbers from the games you scan: vehicle handling, weapon and character stats, day/night light, object physics. Only numbers and names are kept. Games use them as presets.'), el('div', { class: 'row wrap' }, dir, go), st);
@@ -291,10 +309,58 @@ function artToolsPanel() {
     box.append(el('b', {}, '🎨 Art tools: textures, ground tiles and backgrounds (made from maths, seamless, original)'), el('div', { class: 'row wrap' }, prompt, el('button', { class: 'go', onclick: () => make(prompt.value || 'grass texture') }, 'Make it'), el('button', { class: 'alt', onclick: () => { const k = NRTex.kinds(); prompt.value = (Math.random() < .5 ? k[Math.floor(Math.random() * k.length)] + ' ground tiles' : NRTex.backgrounds()[Math.floor(Math.random() * 11)] + ' background'); make(prompt.value); } }, '🎲 Surprise me'), el('button', { class: 'alt', onclick: () => { if (!last) return; last.im.toBlob ? 0 : 0; NRTex.toCanvas(last.im).toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (last.plan.args.kind || 'art') + '_' + last.plan.tool + '.png'; a.click(); }); } }, '⬇ Save PNG')), st, view);
     return box;
 }
+/* AI art director: the studio's list of pictures a game can use, plus the generators that draw them. The model (when set up)
+   picks the slots and subjects; without a model the keyword picker does the same. Every picture can go into the project slot
+   it belongs to, be saved as a PNG, or be turned into a prompt for an image model. */
+function artDirectorPanel() {
+    const box = el('div', { class: 'gfxpanel' });
+    const q = el('input', { class: 'wide', placeholder: 'Describe your game or picture: "rainy neon city with brick walls, posters and a night sky"' });
+    const out = el('div', { class: 'row wrap' });
+    const st = el('p', { class: 'hint' }, 'The art director knows every picture a game can use and the size each one is. It reads your description, picks the pictures you need and draws them here from maths - offline, nothing leaves this computer.');
+    const known = el('details', {}, el('summary', { class: 'hint' }, 'What it can make (' + NRArt.NEEDS.length + ' kinds of picture)'),
+        el('ul', {}, ...NRArt.NEEDS.map(n => el('li', {}, el('b', {}, n.name + ' ' + (Array.isArray(n.size) ? n.size.join('x') : n.size) + 'px: '), n.about + ' Goes in: ' + n.where))));
+    let items = [];
+    const card = it => {
+        const need = it.need, c = el('div', { style: 'border:1px solid #3a3a46;border-radius:6px;padding:6px;width:196px' }, el('b', {}, need.name), el('div', { class: 'hint', style: 'min-height:32px' }, need.about));
+        if (it.photo) { c.append(el('p', { class: 'hint' }, it.note)); return c; }
+        const cv = NRTex.toCanvas(it.image); cv.style.cssText = 'width:100%;image-rendering:pixelated;border-radius:4px;background:#1c1c22'; c.append(cv);
+        c.append(el('div', { class: 'row wrap' },
+            el('button', { class: 'mini go', onclick: () => {
+                const r = NRArt.apply(P, [it], dataUrlFromRGBA);
+                if (!r.length) { notify('That kind of picture has no slot yet: save it and upload it where you want it.'); return; }
+                dirty = true; notify('Added the ' + need.name.toLowerCase() + ' to your ' + r[0].label + '. Pick it in ' + need.where);
+            } }, 'Use it'),
+            el('button', { class: 'mini alt', onclick: () => { const cc = NRTex.toCanvas(it.image); cc.toBlob(b => { const a = el('a', { href: URL.createObjectURL(b), download: need.id + '.png' }); a.click(); }); } }, '⬇ PNG')));
+        c.append(el('details', {}, el('summary', { class: 'hint' }, 'Prompt for an image model'), el('p', { class: 'hint' }, NRArt.brief(need.id, q.value)),
+            el('button', { class: 'mini alt', onclick: () => { try { navigator.clipboard.writeText(NRArt.brief(need.id, q.value)); notify('Prompt copied. Paste it into an image maker, then upload the picture in ' + need.where); } catch (e) { } } }, 'Copy prompt')));
+        return c;
+    };
+    const render = () => { out.innerHTML = ''; for (const it of items) out.append(card(it)); };
+    const run = async (askAI) => {
+        st.textContent = 'Reading your description...';
+        try {
+            if (askAI && typeof aiClient === 'function' && aiClient()) {
+                const r = await NRAI.artKit(q.value || 'a small retro game', aiClient(), { seed: (Date.now() & 0xffff) });
+                items = r.items; st.textContent = 'Art director (' + r.plan.source + '): ' + r.plan.assets.map(a => a.need).join(', ') + '.';
+            } else {
+                items = NRArt.kit(q.value || 'a small retro game', { count: 6, seed: (Date.now() & 0xffff) });
+                st.textContent = 'Picked from your words (works without AI): ' + items.filter(i => i.image).length + ' pictures drawn. Use them here, or copy a prompt to any image maker.';
+            }
+            render();
+        } catch (e) { st.textContent = 'Could not make the art: ' + e.message; }
+    };
+    const hasAI = typeof aiClient === 'function' && !!aiClient();
+    box.append(el('b', {}, '🎬 AI art director: what pictures the game needs, drawn here'), st,
+        el('div', { class: 'row wrap' }, q, el('button', { class: 'go', onclick: () => run(false) }, '✨ Make the art'),
+            hasAI ? el('button', { class: 'alt', onclick: () => run(true) }, '🧠 Ask the AI what art I need') : el('span', { class: 'hint' }, 'Set up the offline AI in Make me a game to let the model choose the pictures; the offline picker works now.'),
+            el('button', { class: 'alt', onclick: () => { let n = 0; for (const it of items) if (it.image) n += NRArt.apply(P, [it], dataUrlFromRGBA).length; if (n) { dirty = true; notify('Added ' + n + ' pictures to the project slots they belong in.'); } } }, 'Use all in project')),
+        known, out);
+    return box;
+}
 let labLast = null;
 function labTab(main) {
     const box = el('div', { class: 'pane' }), db = labLoad();
-    box.append(el('h2', {}, '🔬 Research Lab'), el('p', { class: 'hint' }, 'Drop in any game ROM (DS, GBA, Game Boy, Game Boy Color, NES, SNES, N64, PlayStation) or a Morrowind-style .esm/.esp data file. The lab reads it on this computer: header, file system, data formats, sound budget, and the code (every function it can find from the entry point and which hardware each one talks to). What it learns goes into your studio database and the Technique Library. The studio stores facts and numbers only; nothing from a scanned game is copied into the games you make.'),
+    box.append(el('h2', {}, '🔬 Research Lab'), el('p', { class: 'hint' }, 'Drop in any game ROM (DS, GBA, Game Boy, Game Boy Color, NES, SNES, N64, PlayStation) or a 3D RPG-style .esm/.esp data file. The lab reads it on this computer: header, file system, data formats, sound budget, and the code (every function it can find from the entry point and which hardware each one talks to). What it learns goes into your studio database and the Technique Library. The studio stores facts and numbers only; nothing from a scanned game is copied into the games you make.'),
         el('div', { class: 'row' }, el('button', { class: 'big', onclick: labScanFile }, '📥 Scan a ROM…'), el('button', { class: 'alt', onclick: () => download('notareal_research_db.json', JSON.stringify(labLoad(), null, 1), 'application/json') }, '⬇ Export database'),
             el('button', { class: 'alt', onclick: async () => { const f = await pickFile('.json'); if (!f) return; try { const add = JSON.parse(await f.text()); const cur = labLoad(); for (const r of add) if (!cur.some(c => c.id === r.id)) cur.push(r); labSave(cur); renderAll(); } catch (e) { notify('That is not a research database file.'); } } }, '⬆ Import database')));
     box.append(labDesktopPanel());
@@ -358,7 +424,7 @@ function labCard(r, removable) {
 }
 /* Technique Library gets the lab's findings too */
 function labTechRows() { return [...CODEDB, ...labLoad()].flatMap(r => r.uses.map(u => ({ system: u.area + ' · ' + r.name, category: u.area === 'Graphic design' ? 'Graphic design' : 'Research Lab', game: r.name, platform: r.platform, what: u.text, numbers: '', feel: '' }))); }
-function genreTechRows() { return GENRES.types.map(g => ({ system: 'Game type: ' + g.name + (g.status === 'ready' ? '' : ' (blueprint)'), category: 'Game types', game: g.learns_from.slice(0, 4).join(', '), platform: g.consoles.join('/').toUpperCase(), what: g.about + ' Controls: ' + g.controls + '. Bottom screen: ' + g.touch_layout + '. Music: ' + g.music + '.', numbers: g.systems.join('; '), feel: '' })); }
+function genreTechRows() { return GENRES.types.map(g => ({ system: 'Game type: ' + g.name + (g.status === 'ready' ? '' : ' (blueprint)'), category: 'Game types', game: (g.systems || []).slice(0, 4).join(', '), platform: g.consoles.join('/').toUpperCase(), what: g.about + ' Controls: ' + g.controls + '. Bottom screen: ' + g.touch_layout + '. Music: ' + g.music + '.', numbers: g.systems.join('; '), feel: '' })); }
 async function importMidi() { const f = await pickFile('.mid,.midi,audio/midi'); if (!f) return; try { const s = NRKit.parseMidi(new Uint8Array(await f.arrayBuffer())); s.name = f.name.replace(/\.\w+$/, ''); P.songs.push(NRMusic.upgradeSong(s)); curSong = P.songs.length - 1; dirty = true; renderAll(); } catch (e) { notify('Could not read that MIDI file: ' + e.message); } }
 /* MP3 -> song: decode audio, detect the melody pitch every 16th note (autocorrelation), bass from a low-passed copy, drums from energy onsets */
 async function importMp3() {

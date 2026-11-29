@@ -1,5 +1,5 @@
-/* nrgodsim.js - data for the DS "Cosmos Keeper" ROM (engine/godsim): a god sim that is a cross of Spore (shape what lives in each stage), The Sims (look after the people of the later stages)
- * and Cell to Singularity (an idle / upgrade climb through the history of the known universe, 12 stages from the Big Bang to the Singularity).
+/* nrgodsim.js - data for the DS "Cosmos Keeper" ROM (engine/godsim): a god sim that is a cross of Evolution (shape what lives in each stage), household life sims (look after the people of the later stages)
+ * and incremental evolution (an idle / upgrade climb through the history of the known universe, 12 stages from the Big Bang to the Singularity).
  * G.build(P) -> { block, warnings, stats }: one GSDT section in an NRGDATA1 block. G.simulate(data, opts) is the pacing check used by the tests. */
 (function (root) {
     'use strict';

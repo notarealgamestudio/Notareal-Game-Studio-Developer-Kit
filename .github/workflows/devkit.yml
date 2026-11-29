@@ -168,6 +168,7 @@ jobs:
           echo '== step: validate the ROM and the packed inventory block'
           node tools/devkit.js validate engine/world3d/nr_world3d.nds
           node tests/test_world3d.js
+          node tests/test_hazard_export.js
           node tests/test_inventory_ds.js
           node tests/test_side2d_style.js
           node tests/test_gradius.js

@@ -51,11 +51,74 @@
     C.PART_IDS = Object.keys(C.PARTS);
     C.LIMITS = { parts: 8, name: 15, startMutations: 0 };
 
-    C.defaultBuild = () => ({
-        name: 'FIRST SPARK',
-        parts: [{ id: 'flagellum' }, { id: 'filter' }],
-        color: 0, pattern: 0
-    });
+    /* ---- the three ways to start a life ----
+     * cell: the tide pool. humanoid: a sperm race, a womb and then the creature stage. nudibranch: a reef
+     * where every meal is a body plan, from photosynthesis to a starfish's regeneration. */
+    C.MODES = {
+        cell: { id: 'cell', name: 'CELL', short: 'Tide pool', phases: ['cell'], desc: 'Swim, eat, grow and rebuild a cell.' },
+        humanoid: { id: 'humanoid', name: 'HUMANOID', short: 'Sperm to creature', phases: ['sperm', 'womb', 'creature'], desc: 'Absorb rival sperm, reach the egg, grow in the womb, then walk out into the creature stage.' },
+        nudibranch: { id: 'nudibranch', name: 'NUDIBRANCH', short: 'Eat to evolve', phases: ['reef'], desc: 'Eat plants for photosynthesis and animals for their bodies: starfish regeneration, crab armour, giant size.' }
+    };
+    C.MODE_IDS = Object.keys(C.MODES);
+    C.mode = m => C.MODES[m] ? m : 'cell';
+
+    /* Every ability is a body plan stolen from a meal. Stats are added on top of the workshop build. */
+    C.ABILITIES = {
+        photosynthesis: { name: 'PHOTOSYNTHESIS', stats: { plant: 0.20 }, energy: 0.06, desc: 'Sunlight feeds you while you swim.' },
+        fast: { name: 'SWIFT FIN', stats: { speed: 0.24 }, desc: 'A fish fin: faster swimming.' },
+        armour: { name: 'CRAB SHELL', stats: { armor: 0.18 }, desc: 'A crab shell: bites hurt less.' },
+        thorns: { name: 'URCHIN SPINES', stats: { thorns: 1 }, desc: 'Spines punish anything that bites you.' },
+        shock: { name: 'JELLY STING', stats: { shock: 1 }, desc: 'A jellyfish sting: shock nearby predators.' },
+        regenerate: { name: 'STARFISH REGENERATION', regen: 0.07, desc: 'A starfish arm: health comes back over time.' },
+        giant: { name: 'GIANT BODY', size: 0.65, desc: 'A giant meal: grow far beyond your starting size.' },
+        sense: { name: 'SENSE ORGANS', stats: { sense: 8 }, desc: 'Rival sperm cannot hide from you.' },
+        enzyme: { name: 'ENZYME COAT', stats: { reach: 3, speed: 0.06 }, desc: 'Digest and absorb from further away.' },
+        hardy: { name: 'HARDY MEMBRANE', stats: { armor: 0.06 }, desc: 'A tougher membrane.' }
+    };
+    C.SPERM_TYPES = [
+        { kind: 'fast', ability: 'fast', name: 'FAST SPERM', color: 'RUST' },
+        { kind: 'enzyme', ability: 'enzyme', name: 'ENZYME SPERM', color: 'ACID' },
+        { kind: 'armour', ability: 'hardy', name: 'HARDY SPERM', color: 'INK' },
+        { kind: 'sense', ability: 'sense', name: 'SENSE SPERM', color: 'CYAN' },
+        { kind: 'giant', ability: 'giant', name: 'BIG SPERM', color: 'BRUISE' }
+    ];
+    C.PREY_TYPES = [
+        { kind: 'fish', ability: 'fast', name: 'FISH' },
+        { kind: 'crab', ability: 'armour', name: 'CRAB' },
+        { kind: 'starfish', ability: 'regenerate', name: 'STARFISH' },
+        { kind: 'giant', ability: 'giant', name: 'GIANT CREATURE' },
+        { kind: 'urchin', ability: 'thorns', name: 'URCHIN' },
+        { kind: 'jelly', ability: 'shock', name: 'JELLYFISH' }
+    ];
+    C.preyType = (kind, i) => {
+        const k = String(kind || '').toLowerCase(), alias = { jellyfish: 'jelly', fish: 'fish', starfish: 'starfish' }[k] || k;
+        return C.PREY_TYPES.find(p => p.kind === alias) || C.PREY_TYPES[(i || 0) % C.PREY_TYPES.length];
+    };
+
+    C.defaultBuild = (mode) => {
+        const m = C.mode(mode);
+        if (m === 'humanoid') return { name: 'HUMAN SPERM', parts: [{ id: 'flagellum' }, { id: 'filter' }], color: 0, pattern: 0 };
+        if (m === 'nudibranch') return { name: 'NUDIBRANCH', parts: [{ id: 'flagellum' }, { id: 'filter' }, { id: 'jaw' }, { id: 'frill' }], color: 5, pattern: 1 };
+        return { name: 'FIRST SPARK', parts: [{ id: 'flagellum' }, { id: 'filter' }], color: 0, pattern: 0 };
+    };
+
+    /* Apply the bodies a nudibranch (or a sperm) has absorbed. A copy, so the workshop build is never changed. */
+    C.applyAbilities = (stats, abilities) => {
+        const st = Object.assign({}, stats);
+        for (const [id, n] of Object.entries(abilities || {})) {
+            const a = C.ABILITIES[id];
+            if (!a || !n) continue;
+            for (const [k, v] of Object.entries(a.stats || {})) st[k] = (st[k] || 0) + v * n;
+        }
+        st.speed = clamp(st.speed, 0.4, 4.0);
+        st.turn = clamp(st.turn, 0.04, 0.9);
+        st.sense = clamp(st.sense, 12, 160);
+        st.armor = clamp(st.armor, 0, 0.9);
+        st.plant = clamp(st.plant, 0.05, 1.6);
+        st.meat = clamp(st.meat, 0.05, 1.6);
+        st.diet = st.plant > st.meat * 1.25 ? 'plant' : st.meat > st.plant * 1.25 ? 'meat' : 'mixed';
+        return st;
+    };
 
     /* ---- workshop: validate, normalise, stats ---- */
     C.workshop = {};
@@ -137,57 +200,152 @@
 
     C.create = (cfg, opt) => {
         cfg = Object.assign({}, C.DEFAULTS, cfg || {});
+        const mode = C.mode(cfg.mode);
         const w = C.WORLD.w, h = C.WORLD.h, r = rnd((opt && opt.seed) || cfg.seed);
-        const build = (C.workshop.validate(cfg.build || C.defaultBuild()).clean) || C.workshop.validate(C.defaultBuild()).clean;
+        const fallback = C.defaultBuild(mode);
+        const build = (C.workshop.validate(cfg.build || fallback).clean) || C.workshop.validate(fallback).clean;
         const st = C.workshop.stats(build);
         const s = {
             status: 'play', t: 0, px: w / 2, py: h / 2, vx: 0, vy: 0,
             health: cfg.health, energy: 100, growth: 0, mutations: cfg.startMutations || 0,
             plant: 0, meat: 0, eaten: { plant: 0, prey: 0 }, hurt: 0, kills: 0,
-            build, stats: st, paused: false, mode: 'play',
+            build, stats: st, paused: false, mode, phase: mode === 'humanoid' ? 'sperm' : mode === 'nudibranch' ? 'reef' : 'cell',
             food: [], prey: [], predators: [], nest: { x: w / 2, y: h - 26 },
             goal: cfg.goal, canEvolveAt: cfg.canEvolveAt, last: '', lastT: 0,
+            target: null, abilities: {}, traits: [], size: 1, absorbed: 0, devoured: {},
+            egg: null, rivals: [], womb: null, creature: null, world: null,
             diet: st.diet, seeds: { plants: cfg.plants, prey: cfg.prey, predators: cfg.predators, drain: cfg.energyDrain }
         };
         const spot = (pad) => ({ x: pad + r() * (w - pad * 2), y: pad + r() * (h - pad * 2) });
         for (let i = 0; i < cfg.plants; i++) { const p = spot(14); s.food.push({ x: p.x, y: p.y, r: 3 + Math.floor(r() * 2), on: 1, kind: 'plant' }); }
-        for (let i = 0; i < cfg.prey; i++) { const p = spot(20); s.prey.push({ x: p.x, y: p.y, vx: 0, vy: 0, r: 4, hp: 2, on: 1 }); }
+        for (let i = 0; i < cfg.prey; i++) { const p = spot(20); const kind = C.preyType(null, i); s.prey.push({ x: p.x, y: p.y, vx: 0, vy: 0, r: 4, hp: 2, on: 1, kind: kind.kind, name: kind.name }); }
         for (let i = 0; i < cfg.predators; i++) { const p = spot(30); s.predators.push({ x: p.x, y: p.y, r: 8, hp: 3, cd: 60, on: 1, stun: 0 }); }
+        if (mode === 'humanoid') {
+            s.food = []; s.prey = []; s.predators = []; s.egg = { x: w - 30, y: h / 2, r: 16 };
+            for (let i = 0; i < 10; i++) {
+                const kind = C.SPERM_TYPES[i % C.SPERM_TYPES.length], p = spot(18);
+                s.rivals.push({ x: p.x, y: p.y, vx: 0, vy: 0, r: 4, on: 1, kind: kind.kind, ability: kind.ability, name: kind.name, color: kind.color });
+            }
+        }
+        if (mode === 'nudibranch') {
+            s.phase = 'reef'; s.abilities = {}; s.devoured = {}; s.size = 1;
+        }
 
-        const radius = () => clamp(4 + Math.sqrt(s.growth) * 1.1, 4, 10);
+        const radius = () => clamp((4 + Math.sqrt(s.growth) * 1.1) * (s.size || 1), 4, mode === 'nudibranch' ? 26 : 14);
         const say = (m) => { s.last = m; s.lastT = 90; };
+        const recalc = () => { s.stats = C.applyAbilities(C.workshop.stats(s.build), s.abilities); s.diet = s.stats.diet; };
         const move = (input) => {
-            const tx = Number.isFinite(+input.tx) ? +input.tx : s.px, ty = Number.isFinite(+input.ty) ? +input.ty : s.py;
+            let tx = Number.isFinite(+input.tx) ? +input.tx : s.px, ty = Number.isFinite(+input.ty) ? +input.ty : s.py, go = false;
+            if (s.target) {
+                tx = s.target.x; ty = s.target.y; go = true;
+                if (Math.hypot(tx - s.px, ty - s.py) < 3) { s.target = null; go = false; }
+            } else if (input.down) go = true;
             let dx = 0, dy = 0;
-            if (input.down) { dx = tx - s.px; dy = ty - s.py; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d; }
-            const acc = 0.045 + st.turn * 0.12;
+            if (go) { dx = tx - s.px; dy = ty - s.py; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d; }
+            const acc = 0.045 + s.stats.turn * 0.12;
             s.vx += dx * acc; s.vy += dy * acc;
             s.vx *= 0.94; s.vy *= 0.94;
-            const sp = Math.hypot(s.vx, s.vy), cap = st.speed;
+            const sp = Math.hypot(s.vx, s.vy), cap = s.stats.speed;
             if (sp > cap) { s.vx *= cap / sp; s.vy *= cap / sp; }
-            s.px = clamp(s.px + s.vx, 8, w - 8); s.py = clamp(s.py + s.vy, 8, h - 8);
+            const bw = s.world ? s.world.w : w, bh = s.world ? s.world.h : h;
+            s.px = clamp(s.px + s.vx, 8, bw - 8); s.py = clamp(s.py + s.vy, 8, bh - 8);
+        };
+        const setTarget = (x, y) => {
+            const bw = s.world ? s.world.w : w, bh = s.world ? s.world.h : h;
+            s.target = { x: clamp(+x || bw / 2, 8, bw - 8), y: clamp(+y || bh / 2, 8, bh - 8) };
+            return s.target;
+        };
+        /* ---- absorbed bodies. A nudibranch keeps every body plan it eats; a sperm keeps every rival it absorbs. ---- */
+        const gainAbility = id => {
+            if (!C.ABILITIES[id]) return;
+            s.abilities[id] = (s.abilities[id] || 0) + 1;
+            recalc();
+        };
+        const devour = p => {
+            const def = C.preyType(p.kind, 0), a = C.ABILITIES[def.ability] || {};
+            s.devoured[def.kind] = (s.devoured[def.kind] || 0) + 1;
+            if (a.size) s.size = Math.min(2.5, s.size + a.size);
+            gainAbility(def.ability);
+            say('ATE ' + def.name + ' - ' + (a.name || 'NEW BODY'));
+        };
+        const absorb = r => {
+            if (!r || !r.on) return;
+            r.on = 0; s.absorbed++;
+            if (r.name && s.traits.indexOf(r.name) < 0) s.traits.push(r.name);
+            const a = C.ABILITIES[r.ability] || {};
+            if (a.size) s.size = Math.min(2.5, s.size + a.size);
+            gainAbility(r.ability);
+            say('ABSORBED ' + r.name + ' - ' + (a.name || 'ABILITY'));
+        };
+        const beginWomb = () => {
+            if (s.phase !== 'sperm') return;
+            s.phase = 'womb'; s.px = w / 2; s.py = h / 2; s.vx = s.vy = 0; s.target = null;
+            s.food = []; s.prey = []; s.predators = [];
+            s.womb = { t: 0, goal: 5, eaten: 0, food: [] };
+            for (let i = 0; i < 8; i++) { const p = spot(20); s.womb.food.push({ x: p.x, y: p.y, r: 4, on: 1 }); }
+            say('EGG REACHED - WOMB STAGE');
+        };
+        const beginCreature = () => {
+            s.phase = 'creature'; s.world = { w: 384, h: 288 };
+            s.px = 192; s.py = 240; s.vx = s.vy = 0; s.target = null;
+            s.energy = 100; s.health = 100;
+            s.creature = { t: 0, goal: 6, eaten: 0, props: [], food: [] };
+            for (let i = 0; i < 22; i++) s.creature.props.push({ x: 18 + r() * 348, y: 18 + r() * 252, r: 4 + Math.floor(r() * 5), kind: ['tree', 'rock', 'bush'][i % 3] });
+            for (let i = 0; i < 12; i++) s.creature.food.push({ x: 18 + r() * 348, y: 18 + r() * 252, r: 4, on: 1, kind: i % 3 === 0 ? 'meat' : 'fruit' });
+            say('BORN - CREATURE STAGE');
+        };
+        const stepSperm = input => {
+            move(input);
+            for (let i = 0; i < s.rivals.length; i++) {
+                const q = s.rivals[i];
+                if (!q.on) continue;
+                const a = Math.atan2(s.egg.y - q.y, s.egg.x - q.x);
+                q.x = clamp(q.x + Math.cos(a) * 0.22 + Math.sin((s.t + i * 31) / 18) * 0.08, 8, w - 8);
+                q.y = clamp(q.y + Math.sin(a) * 0.22 + Math.cos((s.t + i * 23) / 21) * 0.08, 8, h - 8);
+                if (Math.hypot(q.x - s.px, q.y - s.py) < radius() + q.r + 2) absorb(q);
+            }
+            if (Math.hypot(s.egg.x - s.px, s.egg.y - s.py) < s.egg.r + radius()) beginWomb();
+        };
+        const stepWomb = input => {
+            move(input); s.womb.t++;
+            for (const f of s.womb.food) if (f.on && Math.hypot(f.x - s.px, f.y - s.py) < radius() + f.r + 2) {
+                f.on = 0; s.womb.eaten++; s.growth += 1.4; s.mutations += 1; s.energy = clamp(s.energy + 8, 0, 100);
+                say('WOMB NUTRIENT ' + s.womb.eaten + '/' + s.womb.goal);
+            }
+            if (s.womb.eaten >= s.womb.goal) beginCreature();
+        };
+        const stepCreature = input => {
+            move(input); s.creature.t++;
+            for (const f of s.creature.food) if (f.on && Math.hypot(f.x - s.px, f.y - s.py) < radius() + f.r + 3) {
+                f.on = 0; s.creature.eaten++; s.growth += 1.5; s.mutations += 2; s.energy = clamp(s.energy + 10, 0, 100);
+                say('ATE ' + (f.kind === 'meat' ? 'A CREATURE' : 'A FRUIT'));
+            }
         };
         const eatPlant = () => {
+            const st = s.stats;
             for (const f of s.food) {
                 if (!f.on) continue;
                 if (Math.hypot(f.x - s.px, f.y - s.py) < radius() + f.r + st.reach * 0.4) {
                     f.on = 0; s.eaten.plant++; s.plant++;
                     s.energy = clamp(s.energy + 12 * st.plant + 4, 0, 100);
                     s.growth += 1.1 + st.plant; s.mutations += 1;
-                    say('ATE ' + (f.kind === 'plant' ? 'ALGAE' : 'REMAINS'));
+                    if (s.mode === 'nudibranch') { gainAbility('photosynthesis'); say('ATE PLANT - PHOTOSYNTHESIS'); }
+                    else say('ATE ' + (f.kind === 'plant' ? 'ALGAE' : 'REMAINS'));
                 }
             }
         };
         const hunt = (input) => {
+            const st = s.stats;
             for (const p of s.prey) {
                 if (!p.on) continue;
                 const d = Math.hypot(p.x - s.px, p.y - s.py);
                 if (d < 48) { const a = Math.atan2(s.py - p.y, s.px - p.x); p.vx -= Math.cos(a) * 0.10 * (st.meat + 0.2); p.vy -= Math.sin(a) * 0.10 * (st.meat + 0.2); }
-                if (input.b && d < radius() + p.r + 4 && st.bite > 0) { p.hp -= 1 + st.bite; s.energy = clamp(s.energy + 2, 0, 100); if (p.hp <= 0) { p.on = 0; s.eaten.prey++; s.meat++; s.energy = clamp(s.energy + 16 * st.meat + 6, 0, 100); s.growth += 2.4 + st.meat * 2; s.mutations += 6; say('HUNTED'); } }
+                if (input.b && d < radius() + p.r + 4 && st.bite > 0) { p.hp -= 1 + st.bite; s.energy = clamp(s.energy + 2, 0, 100); if (p.hp <= 0) { p.on = 0; s.eaten.prey++; s.meat++; s.energy = clamp(s.energy + 16 * st.meat + 6, 0, 100); s.growth += 2.4 + st.meat * 2; s.mutations += 6; if (s.mode === 'nudibranch') devour(p); else say('HUNTED'); } }
                 p.vx *= 0.9; p.vy *= 0.9; p.x = clamp(p.x + p.vx, 10, w - 10); p.y = clamp(p.y + p.vy, 10, h - 10);
             }
         };
         const sting = (input) => {
+            const st = s.stats;
             if (!input.b) return;
             const weapon = st.toxin ? 'toxin' : st.shock ? 'shock' : null;
             if (!weapon || s.t % (st.toxin ? 90 : 150) !== 0) return;
@@ -199,11 +357,12 @@
             else { best.stun = 45; say(weapon === 'toxin' ? 'TOXIN HIT' : 'SHOCK HIT'); }
         };
         const predators = () => {
+            const st = s.stats;
             for (const p of s.predators) {
                 if (!p.on) continue;
                 if (p.stun > 0) { p.stun--; continue; }
                 const d = Math.hypot(s.px - p.x, s.py - p.y);
-                if (d < 130) { const a = Math.atan2(s.py - p.y, s.px - p.x), sp = 0.42 + (s.predators.length ? 0 : 0); p.x += Math.cos(a) * sp; p.y += Math.sin(a) * sp; }
+                if (d < 130) { const a = Math.atan2(s.py - p.y, s.px - p.x), sp = 0.42; p.x += Math.cos(a) * sp; p.y += Math.sin(a) * sp; }
                 if (p.cd > 0) p.cd--;
                 if (d < p.r + radius() + 2 && p.cd === 0) {
                     p.cd = 45;
@@ -220,7 +379,17 @@
                 input = input || {};
                 if (s.status !== 'play' || s.paused) return s;
                 s.t++; if (s.lastT > 0) s.lastT--; if (s.hurt > 0) s.hurt--;
+                if (s.mode === 'humanoid') {
+                    if (s.phase === 'sperm') stepSperm(input);
+                    else if (s.phase === 'womb') stepWomb(input);
+                    else if (s.phase === 'creature') stepCreature(input);
+                    return s;
+                }
                 move(input); eatPlant(); hunt(input); sting(input); predators();
+                if (s.mode === 'nudibranch') {
+                    if (s.abilities.photosynthesis) s.energy = clamp(s.energy + 0.06 * s.abilities.photosynthesis, 0, 100);
+                    if (s.abilities.regenerate) s.health = clamp(s.health + 0.07 * s.abilities.regenerate, 0, 100);
+                }
                 const effort = Math.hypot(s.vx, s.vy);
                 s.energy -= cfg.energyDrain + effort * 0.02;
                 if (s.energy <= 0) { s.energy = 0; s.health -= 0.35; if (s.health <= 0) { s.health = 0; s.status = 'lose'; say('STARVED'); } }
@@ -229,27 +398,31 @@
                 return s;
             },
             /* the workshop pauses the pool; closing it with a new creation applies the new stats at once */
-            openWorkshop() { s.paused = true; s.mode = 'workshop'; return s; },
+            openWorkshop() { s.paused = true; s.workshop = true; return s; },
             closeWorkshop(newBuild) {
                 if (newBuild) {
                     const v = C.workshop.validate(newBuild);
                     if (!v.ok) return { ok: false, problems: v.problems, s };
-                    s.build = v.clean; s.stats = C.workshop.stats(v.clean); s.diet = s.stats.diet;
+                    s.build = v.clean; recalc(); s.stats = C.applyAbilities(C.workshop.stats(v.clean), s.abilities); s.diet = s.stats.diet;
                 }
-                s.paused = false; s.mode = 'play'; return { ok: true, problems: [], s };
+                s.paused = false; s.workshop = false; return { ok: true, problems: [], s };
             },
+            setTarget(x, y) { return setTarget(x, y); },
+            moveToMap(x, y) { return setTarget(x, y); },
             /* mid-run snapshot: everything a save needs, no functions */
-            snapshot() { return { status: s.status, t: s.t, px: s.px, py: s.py, health: s.health, energy: s.energy, growth: s.growth, mutations: s.mutations, build: s.build, eaten: s.eaten }; }
+            snapshot() { return { status: s.status, t: s.t, px: s.px, py: s.py, health: s.health, energy: s.energy, growth: s.growth, mutations: s.mutations, build: s.build, eaten: s.eaten, mode: s.mode, phase: s.phase, abilities: s.abilities, size: s.size, absorbed: s.absorbed, traits: s.traits, devoured: s.devoured, target: s.target, egg: s.egg, rivals: s.rivals, womb: s.womb, creature: s.creature, world: s.world }; }
         };
     };
 
     /* ---- the CELL section the DS engine reads (engine/godsim/source/main.c -> cell_unpack) ----
      * 48 bytes: version, parts, colour, pattern, goal, canEvolveAt, plants, prey, predators, drain,
-     * 8 part ids, 15-byte name. The C test holds the same bytes, so the two layouts cannot drift apart. */
+     * 8 part ids, 15-byte name, then the mode in the first unused byte after the name. The C test holds the
+     * same bytes, so the two layouts cannot drift apart. Mode 0 is the original tide pool, so old CELL data
+     * still loads. */
     C.SECTION = { id: 'CELL', size: 48, version: 1 };
     C.pack = (cfg, build) => {
         cfg = Object.assign({}, C.DEFAULTS, cfg || {});
-        const v = C.workshop.validate(build || cfg.build || C.defaultBuild());
+        const v = C.workshop.validate(build || cfg.build || C.defaultBuild(cfg.mode));
         if (!v.ok) throw new Error('The cell data is not valid: ' + v.problems[0]);
         const b = v.clean, out = new Uint8Array(C.SECTION.size);
         out[0] = C.SECTION.version; out[1] = b.parts.length; out[2] = b.color; out[3] = b.pattern;
@@ -262,6 +435,7 @@
         out[11] = Math.max(0, Math.min(255, Math.round((+cfg.energyDrain || 0) * 100)));
         b.parts.forEach((p, i) => { out[12 + i] = C.PART_IDS.indexOf(p.id); });
         for (let i = 0; i < 15; i++) out[20 + i] = i < b.name.length ? b.name.charCodeAt(i) : 0;
+        out[35] = Math.max(0, C.MODE_IDS.indexOf(C.mode(cfg.mode)));
         return out;
     };
     /* the DS campaign block: one CELL section in an NRGDATA1 block, the same shape nrgodsim GSDT uses */
@@ -269,7 +443,7 @@
         const cfg = Object.assign({}, C.DEFAULTS, (P && P.cell) || {});
         const sec = C.pack(cfg, cfg.build);
         const warn = [];
-        const st = C.workshop.stats(cfg.build || C.defaultBuild());
+        const st = C.workshop.stats(cfg.build || C.defaultBuild(cfg.mode));
         if (st.complexity > 8) warn.push('A complexity of ' + st.complexity + ' is a lot for one cell; the first pool is meant to be simple.');
         if (st.diet === 'mixed') warn.push('A mixed diet is the hardest build to feed; it is allowed, just slower.');
         const hdr = 20 + 12, off = (hdr + 15) & ~15, total = (off + sec.length + 15) & ~15;
@@ -279,16 +453,18 @@
         blk.set([...'CELL'].map(c => c.charCodeAt(0)), 20);
         v.setUint32(24, off, true); v.setUint32(28, sec.length, true);
         blk.set(sec, off);
-        return { block: blk, warnings: warn, stats: { stage: 'I', name: 'CELL', parts: st.parts, complexity: st.complexity, diet: st.diet, goal: cfg.goal, bytes: sec.length } };
+        return { block: blk, warnings: warn, stats: { stage: 'I', name: C.MODES[C.mode(cfg.mode)].name, mode: C.mode(cfg.mode), parts: st.parts, complexity: st.complexity, diet: st.diet, goal: cfg.goal, bytes: sec.length } };
     };
 
     /* restore a snapshot into a fresh game (the pool regenerates from the same seed, so it is deterministic) */
     C.restore = (cfg, snap) => {
+        cfg = Object.assign({}, cfg || {}, snap && snap.mode ? { mode: snap.mode } : {});
         const g = C.create(cfg, { seed: (cfg && cfg.seed) || 7 });
         if (!snap || typeof snap !== 'object') return g;
         const v = C.workshop.validate(snap.build);
         if (v.ok) { g.s.build = v.clean; g.s.stats = C.workshop.stats(v.clean); }
-        for (const k of ['status', 't', 'px', 'py', 'health', 'energy', 'growth', 'mutations', 'eaten']) if (snap[k] !== undefined) g.s[k] = snap[k];
+        for (const k of ['status', 't', 'px', 'py', 'health', 'energy', 'growth', 'mutations', 'eaten', 'phase', 'abilities', 'size', 'absorbed', 'traits', 'devoured', 'target', 'egg', 'rivals', 'womb', 'creature', 'world']) if (snap[k] !== undefined) g.s[k] = snap[k];
+        g.s.stats = C.applyAbilities(C.workshop.stats(g.s.build), g.s.abilities); g.s.diet = g.s.stats.diet;
         return g;
     };
 

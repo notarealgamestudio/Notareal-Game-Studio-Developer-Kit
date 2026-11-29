@@ -119,6 +119,33 @@ t('fight: block cuts damage', () => { const run = blk => { const G2 = FIGHT.play
     const open = go(false), blocked = go(true); ok(open.log.includes('hit:strike') && !open.log.includes('block:strike'), 'open'); ok(blocked.log.includes('block:strike') && !blocked.log.includes('hit:strike'), 'blocked log'); const per = blocked.lost / blocked.log.filter(x => x === 'block:strike').length; ok(per <= 2, 'chip damage per blocked hit ' + per); });
 t('fight: a pin on a weak downed fighter usually wins the match', () => { let wins = 0; for (let seed = 1; seed <= 15; seed++) { const k = { z: true }, G2 = FIGHT.play(fakeCv(), FIGHT.DEFAULT, { keys: k, manual: true, seed }), a = G2.state.f[0], v = G2.state.f[1]; a.x = 150; v.x = 170; v.hp = 5; v.st = 'down'; v.t = 3000; G2.step(260); if (G2.state.over && G2.state.over.winner === 'Steve' && G2.state.over.how === 'Pin') wins++; } ok(wins >= 8, 'pins ' + wins + '/15'); });
 t('fight: KO ends the match and the AI fights back', () => { const G2 = FIGHT.play(fakeCv(), FIGHT.DEFAULT, { keys: {}, manual: true, seed: 5 }); G2.state.f[1].x = G2.state.f[0].x + 22; G2.step(1500); ok(G2.state.f[0].hp < 100, 'AI landed hits: ' + G2.state.f[0].hp); });
+/* ---- the four-stage campaign campaign: reachable in the studio, and exportable to a DS ROM ---- */
+const ARC = require('../kit/nrarcade.js'); require('../kit/nrgradius.js');
+t('gradius: the campaign mode is registered with four named stages', () => { ok(ARC.MODES.gradius, 'mode'); const c = ARC.gradiusCampaign(); eq(c.stages.length, 4); ok(c.stages.every(s => s && s.name), 'stage names'); });
+const EDITOR_SRC = () => fs.readFileSync(path.join(__dirname, '..', 'editor', 'build_editor.py'), 'utf8');
+t('built page: every inline script parses (a broken bundle cannot ship)', () => {
+    const f = path.join(__dirname, '..', 'dist', 'notareal_studio.html');
+    if (!fs.existsSync(f)) return;                       // nothing built yet in this checkout
+    const html = fs.readFileSync(f, 'utf8'), scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)], bad = [];
+    scripts.forEach((s, i) => { try { new Function(s[1]); } catch (e) { bad.push('script ' + i + ': ' + e.message); } });
+    ok(scripts.length >= 2, 'inline scripts found (' + scripts.length + ')');
+    eq(bad.join(' | ') || 'none', 'none');
+});
+const KIT_LIST = () => (EDITOR_SRC().match(/for m in \(([\s\S]*?)\)\)/) || [, ''])[1].match(/'[^']+\.js'/g) || [];
+t('bundle: every browser-safe kit module is in the studio page', () => {
+    const listed = new Set(KIT_LIST().map(s => s.slice(1, -1)));
+    const NODE_ONLY = ['nremu.js', 'nrscan.js', 'nrselflearn.js', 'nrworkspace.js'];   // read files / start processes: desktop + CLI only
+    const files = fs.readdirSync(path.join(__dirname, '..', 'kit')).filter(f => f.endsWith('.js'));
+    const missing = files.filter(f => !NODE_ONLY.includes(f) && !listed.has(f));
+    eq(missing.join(', ') || 'none', 'none');
+    const stale = [...listed].filter(f => f.indexOf('/') < 0 && !files.includes(f));
+    eq(stale.join(', ') || 'none', 'none');
+    ok(listed.has('nrgradius.js') && listed.has('nrcell.js') && listed.has('nrside2d.js') && listed.has('nrengines.js'), 'the recent engines are listed');
+});
+t('bundle: the exported arcade page carries the Nova campaign too', () => { ok(EDITOR_SRC().includes("'nrgradius'")); });
+t('bundle: the manifest library does not take the Engines tab global', () => { const s = fs.readFileSync(path.join(__dirname, '..', 'kit', 'nrengines.js'), 'utf8'); ok(s.includes('root.NREngineIndex = E')); ok(!/root\.NREngines\s*=/.test(s)); });
+t('gradius: the DS ROM carries CMP4 whether the project names the mode or the campaign', () => { const byMode = Buffer.from(NR.buildDSArcade({ arcade: { mode: 'gradius', cfg: { title: 'G' } } }).block), byCampaign = Buffer.from(NR.buildDSArcade({ arcade: { mode: 'shmup', cfg: { campaign: 'gradius', title: 'G' } } }).block); ok(byMode.includes('CMP4'), 'by mode'); ok(byCampaign.includes('CMP4'), 'by campaign'); });
+t('gradius: the campaign section packs four stages', () => { const b = NR.shmupCampaign(ARC.gradiusCampaign()); eq(b[0], 1); eq(b[1], 4); });
 results.forEach(r => console.log(r[0], r[1]));
 console.log(`\n${pass} passed, ${fail} failed`);
 fs.writeFileSync(path.join(__dirname, 'unit_results.json'), JSON.stringify({ pass, fail, results }, null, 1));

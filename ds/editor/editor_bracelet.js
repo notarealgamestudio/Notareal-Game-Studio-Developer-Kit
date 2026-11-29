@@ -13,8 +13,14 @@ function braceletTab(main) {
     box.append(el('h2', {}, '📿 Friendship Bracelets'),
         el('p', { class: 'hint' }, 'The whole jewelry game is yours to edit: every bead and charm with its colour, price and style tags; the 12-bead patterns; the customers who walk in with a favourite style, colour and budget; the chapters with their earning goals; and the endings. Changes go straight into the DS ROM.'),
         el('div', { class: 'row wrap' }, el('label', {}, 'Title ', el('input', { value: C.title || '', maxlength: 31, onchange: e => { C.title = e.target.value.slice(0, 31); dirty = true; } })), num('Seed', 'seed', 1, 9999), num('Start $', 'startMoney', 0, 999), num('Days', 'days', 7, 99)),
+        /* season presets straight from the Recipes tab (kit/nrrecipes.js), with where the numbers came from */
+        el('div', { class: 'row wrap' }, el('b', {}, 'Presets:'), ...NRRecipes.ingredients().filter(i => i.target === 'bracelet').map(i => el('button', {
+            class: 'mini alt', title: i.name + ' — ' + i.what + ' (from ' + i.origin + ')',
+            onclick: () => { Object.assign(C, i.set); dirty = true; renderAll(); notify('Preset: ' + i.name + ' — from ' + i.origin); }
+        }, i.name.replace(/^Bracelet shop: /, '')))),
+        el('p', { class: 'hint' }, 'Presets are Research Lab recipes: starting money and season length tuned to cozy shop-life shop pacing.'),
         el('div', { class: 'row wrap' },
-            el('button', { onclick: () => { P.bracelet.data = NRBracelet.seed(P); dirty = true; renderAll(); } }, '↻ Load the generated set (replaces your edits)'),
+            el('button', { onclick: () => { if (!confirm('Rebuild the bench data from Friendship Town? Parts, customers and story follow the town; bead edits made here are replaced.')) return; P.bracelet.data = NRBracelet.seed(P); dirty = true; renderAll(); } }, '↻ Rebuild from Friendship Town (replaces bead edits)'),
             el('button', { class: 'alt', onclick: () => download('bracelets_data.json', JSON.stringify(D, null, 1), 'application/json') }, '⬇ Export data'),
             el('button', { class: 'alt', onclick: async () => { const f = await pickFile('.json'); if (!f) return; try { const j = JSON.parse(await f.text()); if (!Array.isArray(j.beads) || !Array.isArray(j.customers)) throw new Error('not bracelet data'); P.bracelet.data = j; dirty = true; renderAll(); } catch (e) { notify('Could not read that file: ' + e.message); } } }, '⬆ Import data')),
         el('p', {}, `${r.stats.beads} beads, ${r.stats.patterns} patterns, ${r.stats.customers} customers, ${(D.chapters || []).length} chapters, ${(D.endings || []).length} endings - ${r.stats.bytes} bytes of game data.`),
@@ -94,6 +100,7 @@ function braceletTab(main) {
 
     box.append(el('div', { class: 'row wrap' }, el('button', { class: 'go', onclick: exportBraceletRom }, '⬇ Export DS ROM (.nds)')),
         el('p', { class: 'hint' }, 'On the DS everything is stylus: BEAD SHOP buys beads, DESIGN builds a strand (PATTERN loads a ready one, FINISH uses up the beads), OPEN STALL serves customers - tap a bracelet, set the price and OFFER. Quality comes from symmetry, repeats, colour harmony and letters/charms. No save file yet: a season is one sitting.'));
+    if (typeof braceLifePanel === 'function') braceLifePanel(box);
     main.append(box);
 }
 async function exportBraceletRom() {

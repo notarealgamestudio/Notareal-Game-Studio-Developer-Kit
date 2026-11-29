@@ -80,6 +80,8 @@ static void w_draw_tiles(void) {
         int sx = mx & 31, sy = my & 15; u32 key = ((u32)(my & 0xFFFF) << 16) | (mx & 0xFFFF);
         if (tagk[sy][sx] == key) continue; tagk[sy][sx] = key;
         int g = (mx >= 0 && my >= 0 && mx < mw && my < mh) ? g_ground[my * mw + mx] : 0, o = (mx >= 0 && my >= 0 && mx < mw && my < mh) ? g_over[my * mw + mx] : 0;
+        /* never let a foreground tile paint over a hazard tile: the hole keeps a pit or spikes readable */
+        if (o && g < nmtil && mcol[g] == COL_HAZARD) o = 0;
         for (int k = 0; k < 4; k++) { int x = sx * 2 + (k & 1), y = sy * 2 + (k >> 1), at = (x >= 32 ? 1024 : 0) + y * 32 + (x & 31);
             map0[at] = g ? g * 4 + k : 0; map2[at] = o ? o * 4 + k : 0; }
     }
@@ -409,9 +411,10 @@ static void world_main(void) {
     u32 sz;
     WR = sec("WRLD", &sz); WT = sec("WTXT", &sz);
     w_nmaps = WR[0]; w_nitems = WR[1]; pn_on = WR[2] & 1;
-    /* over layer on BG2 (above the sprites), same tiles as BG0 */
-    int b2 = bgInit(2, BgType_Text8bpp, BgSize_T_512x256, 28, 0); bgSetPriority(b2, 0); map2 = bgGetMapPtr(b2);
-    bgSetPriority(bg0, 2);
+    /* over layer on BG2, same tiles as BG0: above the ground but below the sprites, so a canopy can never swallow a
+       pickup, door, enemy or hazard marker. Sprites use OAM priority 1; BG priorities 2 and 3 keep that order. */
+    int b2 = bgInit(2, BgType_Text8bpp, BgSize_T_512x256, 28, 0); bgSetPriority(b2, 2); map2 = bgGetMapPtr(b2);
+    bgSetPriority(bg0, 3);
     if (has_tpad) { videoSetModeSub(MODE_0_2D); vramSetBankC(VRAM_C_SUB_BG); consoleInit(NULL, 0, BgType_Text4bpp, BgSize_T_256x256, 31, 0, false, true); has_tpad = 0; }
     while (1) {
         /* title */

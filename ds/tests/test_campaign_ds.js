@@ -1,4 +1,4 @@
-/* The Gradius campaign as the DS arcade engine will read it: CMP4 packed by NR.shmupCampaign,
+/* The Nova campaign as the DS arcade engine will read it: CMP4 packed by NR.shmupCampaign,
  * and NR.buildDSArcade putting it in the data block instead of the single-stage SHMP record.
  * The C side of this (engine/arcade/source/pwr.c and main.c) is source-only; this test proves the bytes.
  */

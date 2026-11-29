@@ -1,4 +1,4 @@
-/* 3D engines: renderer, animation library + idle manager, sandbox movement, war AI, store sim (bot plays shifts), presets, GTA/Fallout data */
+/* 3D engines: renderer, animation library + idle manager, sandbox movement, war AI, store sim (bot plays shifts), presets, city-crime/wasteland data */
 const A=require('../kit/nrarcade.js');require('../kit/nr3d_sandbox.js');require('../kit/nr3d_war.js');require('../kit/nr3d_store.js');require('../kit/nr3d_rpg.js');require('../kit/nrlife_ui.js');
 const N3=require('../kit/nr3d.js'),An=require('../kit/nranim.js'),P=require('../kit/nr3dpresets.js'),B=require('./bots3d.js');
 let ok=0,bad=0;const t=(n,c)=>{c?ok++:(bad++,console.log('FAIL',n))};

@@ -1,11 +1,11 @@
-/* nrgradius.js - a Gradius-style campaign for the ds/arcade shoot-em-up.
+/* nrgradius.js - a four-stage campaign campaign for the ds/arcade shoot-em-up.
  *
- * Gradius, but beatable: four stages, each with its own backdrop, enemy roster and boss, getting harder
- * without the Gradius III wall. Power-ups come from coloured carriers:
+ * Nova, but beatable: four stages, each with its own backdrop, enemy roster and boss, getting harder
+ * without the Nova III wall. Power-ups come from coloured carriers:
  *   - a magenta Power Capsule enemy is in every stage and cycles Speed Up / Rapid / Shield;
  *   - every stage has ONE second carrier in its own colour (red, green, blue, gold) and destroying it is
  *     the only way to get that stage's exclusive power-up (Option / Missile / Spread / Nova).
- * Gradius rule: power-ups carry over from stage to stage, dying restarts the current stage (not the run).
+ * Nova rule: power-ups carry over from stage to stage, dying restarts the current stage (not the run).
  *
  * A.create('gradius', cfg, { seed }) -> { s, step(keys), draw(ctx) }
  * keys: arrows move, z fire, c Nova Bomb (when you have one).
@@ -21,7 +21,7 @@
 
     /* ---- the weapon rack (what a carrier drops) ---- */
     A.GRADIUS_POWERUPS = {
-        speed: { name: 'Speed Up', max: 3, icon: 'SPD', note: 'Gradius speed-up: three steps, then it caps' },
+        speed: { name: 'Speed Up', max: 3, icon: 'SPD', note: 'Nova speed-up: three steps, then it caps' },
         rapid: { name: 'Rapid Fire', max: 2, icon: 'RPD', note: 'shorter shot cooldown' },
         shield: { name: 'Shield', max: 3, icon: 'SHD', note: 'a bubble that absorbs two hits before it pops' },
         option: { name: 'Option', max: 2, icon: 'OPT', note: 'a wing gun that fires with you (stage 1 exclusive)' },
@@ -72,11 +72,11 @@
                   { at: 1120, type: 2, n: 6, form: 3, x: 128 }],
           special: 'nova', carrier: 3 }
     ];
-    A.GRADIUS = { title: 'Gradius Run', stages, powerups: A.GRADIUS_POWERUPS, common: A.GRADIUS_COMMON };
+    A.GRADIUS = { title: 'Nova Run', stages, powerups: A.GRADIUS_POWERUPS, common: A.GRADIUS_COMMON };
     A.DEFAULTS = A.DEFAULTS || {};
-    A.DEFAULTS.gradius = { title: 'Gradius Run', lives: 5, speed: 3, fireRate: 8, color: '#4ae8ff', color2: '#ff5a5a' };
+    A.DEFAULTS.gradius = { title: 'Nova Run', lives: 5, speed: 3, fireRate: 8, color: '#4ae8ff', color2: '#ff5a5a' };
     A.MODES = A.MODES || {};
-    A.MODES.gradius = { name: 'Gradius-style campaign (4 stages, carrier power-ups)', controls: 'D-pad move, Z fire, C Nova Bomb', genres: ['shmup', 'rail_shooter'] };
+    A.MODES.gradius = { name: 'Four-stage shoot-em-up campaign (carrier power-ups)', controls: 'D-pad move, Z fire, C Nova Bomb', genres: ['shmup', 'rail_shooter'] };
 
     /* sanity: the campaign as data, so tools and tests can read it without starting a game */
     A.gradiusData = () => stages.map((st, i) => ({
@@ -197,7 +197,7 @@
                 else {
                     s.lives--;
                     if (s.lives <= 0) { s.status = 'lose'; return; }
-                    s.stageRestarts++; load(s.stage);       /* Gradius rule: back to the start of this stage */
+                    s.stageRestarts++; load(s.stage);       /* Nova rule: back to the start of this stage */
                     return;
                 }
             }

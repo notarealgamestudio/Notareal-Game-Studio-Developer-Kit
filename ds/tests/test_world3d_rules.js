@@ -1,7 +1,7 @@
 /* Engine rules for ds/world3d: the RULS section, its presets, and the validator the tools share.
- * These are the knobs a user turns to make a different game out of the same engine - Fallout 4 systems
- * (tougher world, richer loot), Red Dead Redemption feel (long days, honor that moves on a kill) and
- * Garry's Mod sandbox (flood the map with enemies) - so the numbers, the refusals and the packed bytes
+ * These are the knobs a user turns to make a different game out of the same engine - wasteland RPG systems
+ * (tougher world, richer loot), open-frontier western feel (long days, honor that moves on a kill) and
+ * sandbox mode (flood the map with enemies) - so the numbers, the refusals and the packed bytes
  * all have to be right. */
 const W = require('../kit/nrworld3d.js');
 let ok = 0, bad = 0;

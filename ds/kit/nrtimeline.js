@@ -8,6 +8,7 @@
 'use strict';
 const T = {}, node = typeof require === 'function' && typeof module !== 'undefined';
 const Arcade = node ? require('./nrarcade.js') : root.NRArcade; if (node) { try { require('./nrroom.js'); } catch (e) {} }
+const Scene = node ? (() => { try { return require('./nrcutscene.js'); } catch (e) { return null; } })() : root.NRCutscene;
 T.TYPES = {
     title: { label: 'Title screen', family: 'story', group: 'Screens & story', icon: '🏷', about: 'Game title and PRESS Z. Plays on every console.' },
     loading: { label: 'Loading screen', family: 'story', group: 'Screens & story', icon: '⏳', about: 'A loading bar with a tip. Use it to hide a switch between two engines.' },
@@ -146,7 +147,9 @@ T.run = (P, o = {}) => {
         const s = tl[i]; let res = 'win';
         if (s.needs && !st.flags[s.needs]) { log.push({ id: s.id, skipped: 'needs ' + s.needs }); i++; continue; }
         if (s.type === 'arcade') {
-            const g = Arcade.create(s.mode, Object.assign({}, s.cfg), { seed: o.seed || 1 }); const lim = o.frames || 6000;
+            /* a military step plays with the project's own cast, so the squad on screen is the cast from the Characters tab */
+            const cfg = s.mode === 'military' && Arcade.withCast && P.cast ? Arcade.withCast(s.cfg, P.cast) : Object.assign({}, s.cfg);
+            const g = Arcade.create(s.mode, cfg, { seed: o.seed || 1 }); const lim = o.frames || 6000;
             for (let f = 0; f < lim && g.s.status === 'play'; f++) g.step(o.bot ? o.bot(s, g, f) || {} : {});
             res = g.s.status === 'win' ? 'win' : g.s.status === 'lose' ? 'lose' : (o.timeoutIs || 'lose'); st.score += g.s.score | 0;
         } else if (s.type !== 'cutscene') res = o.result ? o.result(s) : 'win';
@@ -214,7 +217,7 @@ T.session = (P, o = {}) => {
         if (!isCall && s.needs && !S.flags[s.needs]) { S.log.push({ id: s.id, skipped: 'needs ' + s.needs }); return enter(idx + 1); }
         S.idx = idx; cur = { idx, s, t: 0, G: null, hold: 0, sel: 0, line: 0, call: !!isCall, fired: false };
         if (s.music != null) setMusic(s.music); cur.mus = musicNow;
-        if (s.type === 'arcade' && Arcade.MODES[s.mode]) cur.G = Arcade.create(s.mode, JSON.parse(JSON.stringify(s.cfg || {})), { seed: ((o.seed || 1) * 977 + idx * 131 + S.calls) >>> 0 });
+        if (s.type === 'arcade' && Arcade.MODES[s.mode]) { const cfg = JSON.parse(JSON.stringify(s.cfg || {})); if (s.mode === 'military' && Arcade.withCast) { const cast = JSON.parse(JSON.stringify(P.cast || [])); if (cast.length) cur.G = Arcade.create(s.mode, Arcade.withCast(cfg, cast), { seed: ((o.seed || 1) * 977 + idx * 131 + S.calls) >>> 0 }); } if (!cur.G) cur.G = Arcade.create(s.mode, cfg, { seed: ((o.seed || 1) * 977 + idx * 131 + S.calls) >>> 0 }); }
         if (s.type === 'dialogue') cur.L = (s.lines && s.lines.length ? s.lines : String(s.text || '').split('\n').filter(Boolean).map(l => { const m = l.match(/^([^:]{1,18}):\s*(.*)$/); return m ? { speaker: m[1], text: m[2] } : { speaker: s.speaker || '', text: l }; }));
     };
     const target = (t, def) => { if (!t || t === 'next') return def; if (t === 'end') return -1; const j = byId(t); return j >= 0 ? j : def; };
@@ -250,8 +253,16 @@ T.session = (P, o = {}) => {
         if (ty === 'title') { const gr = g.createLinearGradient ? g.createLinearGradient(0, 0, 0, HH) : null; if (gr) { gr.addColorStop(0, '#1a1f4a'); gr.addColorStop(1, '#0a0a14'); g.fillStyle = gr; g.fillRect(0, 0, WW, HH); } txt(g, String((P.meta && P.meta.title) || s.title).toUpperCase(), 160, 100, '#fff', 22, 'center'); txt(g, s.text || (P.meta && P.meta.tagline) || '', 160, 124, '#9ac', 10, 'center'); if ((c.t >> 5) & 1) txt(g, 'PRESS Z', 160, 180, '#ffd070', 12, 'center'); }
         else if (ty === 'loading') { const p = Math.min(1, c.t / (s.dur || 120)); txt(g, 'LOADING', 160, 104, '#fff', 14, 'center'); g.fillStyle = '#333'; g.fillRect(60, 120, 200, 10); g.fillStyle = '#7ad'; g.fillRect(60, 120, 200 * p, 10); txt(g, s.text || '', 160, 160, '#9ab', 9, 'center'); }
         else if (ty === 'transition') { const p = Math.min(1, c.t / (s.dur || 60)); T.drawTransition(g, s.mode || 'fade', Math.sin(p * Math.PI), c.t); if (p > .3 && p < .7 && s.text) txt(g, s.text, 160, 124, '#fff', 12, 'center'); }
-        else if (ty === 'cutscene') { g.fillStyle = '#9cd'; g.fillRect(20, 70, 280, 100); g.fillStyle = '#112'; txt(g, s.speaker || s.title || '', 30, 90, '#112', 11); wrapT(s.text || s.title, 38).slice(0, 5).forEach((l, n) => txt(g, l, 30, 108 + n * 12, '#112', 10)); if (c.t > 20) txt(g, 'Z', 290, 164, '#336', 9, 'right'); }
-        else if (ty === 'dialogue') { const L = (c.L || [])[Math.min(c.line, (c.L || []).length - 1)] || { speaker: '', text: '' }, n = Math.min(L.text.length, Math.floor((c.t - (c.lt0 || 0)) / 2)); g.fillStyle = '#0b1830'; g.fillRect(0, 150, WW, 90); g.strokeStyle = '#7ad'; g.lineWidth = 2; g.strokeRect(4, 154, WW - 8, 82); txt(g, L.speaker, 14, 172, '#ffd070', 11); wrapT(L.text.slice(0, n), 40).slice(0, 4).forEach((l, i) => txt(g, l, 14, 190 + i * 12, '#fff', 10)); }
+        else if (ty === 'cutscene') {
+            /* a scene from the Cutscene builder: world, characters, text box and audio, drawn by NRCutscene */
+            if (s.scene && Scene) { try { Scene.frame(P, s.scene, g, { w: WW, h: HH, t: c.t }); } catch (e) { g.fillStyle = '#9cd'; g.fillRect(20, 70, 280, 100); } }
+            else { g.fillStyle = '#9cd'; g.fillRect(20, 70, 280, 100); g.fillStyle = '#112'; txt(g, s.speaker || s.title || '', 30, 90, '#112', 11); wrapT(s.text || s.title, 38).slice(0, 5).forEach((l, n) => txt(g, l, 30, 108 + n * 12, '#112', 10)); if (c.t > 20) txt(g, 'Z', 290, 164, '#336', 9, 'right'); }
+        }
+        else if (ty === 'dialogue') {
+            const L = (c.L || [])[Math.min(c.line, (c.L || []).length - 1)] || { speaker: '', text: '' };
+            if (s.scene && Scene) { try { Scene.frame(P, Object.assign({}, s.scene, { speaker: L.speaker, text: L.text }), g, { w: WW, h: HH, t: c.t - (c.lt0 || 0), line: 0 }); } catch (e) { } }
+            else { const n = Math.min(L.text.length, Math.floor((c.t - (c.lt0 || 0)) / 2)); g.fillStyle = '#0b1830'; g.fillRect(0, 150, WW, 90); g.strokeStyle = '#7ad'; g.lineWidth = 2; g.strokeRect(4, 154, WW - 8, 82); txt(g, L.speaker, 14, 172, '#ffd070', 11); wrapT(L.text.slice(0, n), 40).slice(0, 4).forEach((l, i) => txt(g, l, 14, 190 + i * 12, '#fff', 10)); }
+        }
         else if (ty === 'menu') { txt(g, s.text || s.title, 160, 60, '#fff', 13, 'center'); (s.choices || []).forEach((ch, i) => txt(g, (i === c.sel ? '> ' : '  ') + ch.text, 160, 100 + i * 20, i === c.sel ? '#ffd070' : '#aab', 12, 'center')); }
         else if (ty === 'credits') { const L = String(s.text || '').split('\n'); L.forEach((l, i) => { const y = HH - c.t * .8 + i * 22; if (y > -10 && y < HH + 10) txt(g, l, 160, y, i === 0 ? '#ffd070' : '#fff', i === 0 ? 14 : 11, 'center'); }); }
         else if (c.G) { c.G.draw(g); txt(g, 'STEP ' + (c.idx + 1) + '/' + steps.length + '  LIVES ' + S.lives + '  TOTAL ' + S.score, 316, 236, '#fff', 8, 'right'); if (c.G.s.status !== 'play' && c.hold > 30) txt(g, 'Z to continue', 160, 150, '#fff', 8, 'center'); }
@@ -273,7 +284,7 @@ T.html = (P, src) => {
     const Q = { meta: P.meta || {}, console: P.console, timeline: T.get(P), ds: P.ds || null, songs: (P.songs || []).map((s, i) => used.has(i) ? s : null) };
     const data = JSON.stringify(Q).replace(/<\//g, '<\\/');
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${String((P.meta && P.meta.title) || 'Game').replace(/[<>&]/g, '')}</title><style>html,body{margin:0;background:#000;height:100%;display:flex;align-items:center;justify-content:center}canvas{image-rendering:pixelated;width:min(100vw,calc(100vh*4/3));height:auto;aspect-ratio:4/3;background:#111}</style></head><body><canvas id="c"></canvas>
-${OPEN}${esc(src.nrarcade)}${CLOSE}${OPEN}${esc(src.nrmusic)}${CLOSE}${OPEN}${esc(src.nrtimeline)}${CLOSE}${OPEN}
+${OPEN}${esc(src.nrarcade)}${CLOSE}${OPEN}${esc(src.nrmusic)}${CLOSE}${OPEN}${esc(src.nrtimeline)}${CLOSE}${T.get(P).some(s => (s.type === 'cutscene' || s.type === 'dialogue') && s.scene) && src.nrcutscene ? OPEN + esc(src.nrcutscene) + CLOSE : ''}${OPEN}
 const P=${data},cv=document.getElementById('c');cv.width=320;cv.height=240;const g=cv.getContext('2d'),k={};
 addEventListener('keydown',e=>{k[e.key]=true;k[e.key.toLowerCase()]=true;unlock();if(e.key.startsWith('Arrow')||e.key===' ')e.preventDefault()});addEventListener('keyup',e=>{k[e.key]=false;k[e.key.toLowerCase()]=false});addEventListener('pointerdown',unlock);
 setInterval(()=>{const p=[...(navigator.getGamepads?navigator.getGamepads():[])].find(x=>x&&x.connected);if(!p)return;const b=i=>!!(p.buttons[i]&&p.buttons[i].pressed);k.ArrowLeft=p.axes[0]<-0.45||b(14);k.ArrowRight=p.axes[0]>0.45||b(15);k.ArrowUp=p.axes[1]<-0.45||b(12);k.ArrowDown=p.axes[1]>0.45||b(13);k.z=b(0);k.x=b(1);k.c=b(2);k['1']=b(4);k['2']=b(5);k['3']=b(6);k['4']=b(7)},16);

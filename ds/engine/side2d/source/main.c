@@ -139,6 +139,7 @@ static u16 *map0, *map1;
 #define MAXSH 32
 static u32 sheet_off[MAXSH]; static u8 sheet_w[MAXSH], sheet_h[MAXSH], sheet_frames[MAXSH];
 static int oam_n;
+static u32 power_gfx_off;
 static SpriteSize ssize(int w, int h) {
     if (w == 8 && h == 8) return SpriteSize_8x8; if (w == 16 && h == 16) return SpriteSize_16x16; if (w == 32 && h == 32) return SpriteSize_32x32;
     if (w == 16 && h == 32) return SpriteSize_16x32; if (w == 32 && h == 16) return SpriteSize_32x16; if (w == 64 && h == 64) return SpriteSize_64x64;
@@ -160,6 +161,31 @@ static void text(int x, int y, const char *s) {
     }
 }
 static void ctext(int y, const char *s) { text((256 - (int)strlen(s) * 8) / 2, y, s); }
+/* Power pickups have no sprite sheet of their own.  Build eight 16x16 diamond frames in spare OBJ VRAM:
+   white diamond, dark power glyph.  The glyph is copied from the engine font so this needs no new asset. */
+static void power_icon_px(int id, int x, int y, u8 c) {
+    if ((unsigned)x >= 16 || (unsigned)y >= 16) return;
+    u8 *g = (u8 *)SPRITE_GFX + power_gfx_off + id * 256;
+    g[((y >> 3) * 2 + (x >> 3)) * 64 + (y & 7) * 8 + (x & 7)] = c;
+}
+static void build_power_icons(void) {
+    static const char glyph[OB_POWER_COUNT] = { '>', '^', 'O', 'U', '2', 'X', '*', '+' };
+    if (power_gfx_off + OB_POWER_COUNT * 256 > 128 * 1024) { power_gfx_off = 0; return; }
+    for (int id = 0; id < OB_POWER_COUNT; id++) {
+        memset((u8 *)SPRITE_GFX + power_gfx_off + id * 256, 0, 256);
+        for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+            int dx = x - 7, dy = y - 7; if (dx < 0) dx = -dx; if (dy < 0) dy = -dy;
+            if (dx + dy <= 7) power_icon_px(id, x, y, 255);
+        }
+        const u8 *f = font_bin + (glyph[id] - 32) * 64;
+        for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) if (f[y * 8 + x]) power_icon_px(id, x + 4, y + 4, 254);
+    }
+}
+static void spr_power(int id, int x, int y) {
+    if (!power_gfx_off || id < 0 || id >= OB_POWER_COUNT || oam_n >= 120 || x < -32 || x > 256 || y < -32 || y > 192) return;
+    oamSet(&oamMain, oam_n++, x & 511, y & 255, 1, 0, SpriteSize_16x16, SpriteColorFormat_256Color,
+           (u16 *)((u8 *)SPRITE_GFX + power_gfx_off + id * 256), -1, false, false, false, false, false);
+}
 static void frame_begin(void) { oam_n = 0; }
 static void frame_end(void) {
     for (int i = oam_n; i < 128; i++) oamSet(&oamMain, i, 0, 192, 0, 0, SpriteSize_8x8, SpriteColorFormat_256Color, 0, -1, false, true, false, false, false);
@@ -238,6 +264,8 @@ static void setup_video(void) {
             q += 4 + fr * w * h;
         }
     }
+    power_gfx_off = off;
+    build_power_icons();
     load_inst();
     if ((p = sec("SFXC", &sz))) {
         int n = p[0]; const u8 *q = p + 4;
@@ -286,11 +314,14 @@ static void draw_col(int mx) {
 }
 
 /* ------------------------------------------------------------ actors */
-typedef struct { u8 type, alive, dir, state; s32 x, y, vx, vy; s32 x0, y0; int t; } Actor;
+typedef struct { u8 type, alive, dir, state, power; s32 x, y, vx, vy; s32 x0, y0; int t; } Actor;
 #define MAXA 160
 static Actor A[MAXA]; static int na;
 static s32 px, py, pvx, pvy; static int pdir = 1, on_ground, coyote, jbuf, pw, ph, hw, hh, panim, dead_t, clear_t;
 static int lives, score, coins, level_i, cp_x, cp_y, cam_x, cam_y;
+/* one active timed power at a time; extra life is instant and never replaces it */
+static int power_id = -1, power_t, air_jump_used;
+static const char *POWER_NAMES[OB_POWER_COUNT] = { "SPEED", "JUMP", "SHIELD", "MAGNET", "DOUBLE", "COINS X2", "FREEZE", "LIFE" };
 #define FX 256
 
 static void spawn_actors(void) {
@@ -298,17 +329,21 @@ static void spawn_actors(void) {
     cp_x = 32; cp_y = 160;
     for (int i = 0; i < LV.nobj && na < MAXA; i++) {
         const u8 *o = LV.obj + i * 4; int type = o[0], oy = o[1], ox = rd16(o + 2);
+        int power = -1;
+        if (type >= OB_POWER) { power = type - OB_POWER; if (power >= OB_POWER_COUNT) continue; type = OB_POWER; }
         if (type == OB_START) { cp_x = ox * 16; cp_y = oy * 16; continue; }
         /* kit rule BURIED_OBJECT: a thing placed inside a solid/hazard tile is lifted to the first free tile above */
         while (oy > 0 && ox < LV.w && oy < LV.h && (mcol[LV.map[ox * LV.h + oy] < nmtil ? LV.map[ox * LV.h + oy] : 0] == COL_SOLID || mcol[LV.map[ox * LV.h + oy] < nmtil ? LV.map[ox * LV.h + oy] : 0] == COL_HAZARD)) oy--;
         Actor *a = &A[na++]; memset(a, 0, sizeof(*a));
         a->type = type; a->alive = 1; a->x = a->x0 = ox * 16 * FX; a->y = a->y0 = oy * 16 * FX; a->dir = 0;
+        a->power = power < 0 ? 0 : power;
         if (type == OB_WALKER) a->vx = -FX / 2;
         if (type == OB_FLYER) a->vx = -FX * 6 / 10;
     }
 }
 static void respawn(void) {
     px = (cp_x + (16 - hw) / 2) * FX; py = (cp_y + 16 - hh) * FX; pvx = pvy = 0; dead_t = 0; on_ground = 0;
+    power_id = -1; power_t = 0; air_jump_used = 0;
     for (int i = 0; i < 32; i++) slot_mx[i] = -9999;
 }
 /* ------------------------------------------------------------ bottom screen: touch layout (TPAD) or text HUD
@@ -416,6 +451,8 @@ static void hud(void) {
     printf("\x1b[6;1HSCORE  %7d", score);
     printf("\x1b[8;1HCOINS  %3d", coins);
     printf("\x1b[10;1HLIVES  %2d", lives);
+    if (power_id >= 0) printf("\x1b[12;1HPOWER  %s %2ds", POWER_NAMES[power_id], (power_t + 59) / 60);
+    else printf("\x1b[12;1HPOWER  -");
     printf("\x1b[14;1HD-PAD  MOVE      B/A  JUMP");
     printf("\x1b[15;1HY      RUN       START PAUSE");
     printf("\x1b[19;9H[ TAP TO PAUSE ]");
@@ -426,6 +463,18 @@ static int overlap(s32 ax, s32 ay, int aw, int ah, s32 bx, s32 by, int bw, int b
     return ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
 }
 static void kill_player(void) { if (dead_t) return; dead_t = 1; sfx(SFX_HURT); pvy = -FX * 4; }
+static void apply_power(int id) {
+    static const u8 secs[OB_POWER_COUNT] = { 12, 12, 15, 12, 15, 15, 8, 0 };
+    if (id < 0 || id >= OB_POWER_COUNT) return;
+    if (id == 7) { lives++; score += 50; sfx(SFX_1UP); hud_dirty = 1; return; }   /* extra life is instant */
+    power_id = id; power_t = secs[id] * 60; air_jump_used = 0;
+    score += 25; sfx(SFX_COIN); hud_dirty = 1;
+}
+static void power_hud(void) {
+    if (power_id < 0) return;
+    char b[32]; sprintf(b, "%s %d", POWER_NAMES[power_id], (power_t + 59) / 60);
+    text(4, 4, b);
+}
 
 #ifdef NR_AUTOTEST
 static void bot_input(void) {
@@ -453,6 +502,7 @@ static void update_player(void) {
     /* Technique Library physics: target speed from the run button, fixed acceleration toward it
        (measured behaviour of classic platformers; numbers come from the game data) */
     s32 maxv = (kh & KEY_Y) ? (META->run_fast ? META->run_fast : META->run * 3 / 2) : META->run, acc = META->accel;
+    if (power_id == 0) maxv = maxv * 8 / 5;                       /* speed boost: 1.6x */
     if (kh & KEY_LEFT) { pvx -= acc; if (pvx < -maxv) pvx = -maxv; pdir = 0; }
     else if (kh & KEY_RIGHT) { pvx += acc; if (pvx > maxv) pvx = maxv; pdir = 1; }
     else { if (pvx > 0) { pvx -= acc; if (pvx < 0) pvx = 0; } else if (pvx < 0) { pvx += acc; if (pvx > 0) pvx = 0; } }
@@ -463,10 +513,12 @@ static void update_player(void) {
     px = nx; if (px < 0) px = 0;
     /* jump (buffered + coyote time) */
     if (kd & (KEY_B | KEY_A)) jbuf = 6; else if (jbuf) jbuf--;
-    if (on_ground) coyote = 6; else if (coyote) coyote--;
-    if (jbuf && coyote) {
+    if (on_ground) { coyote = 6; air_jump_used = 0; } else if (coyote) coyote--;
+    if (jbuf && (coyote || (power_id == 4 && !air_jump_used))) {
         s32 j = META->jump;                         /* speed-dependent jump: running jumps go higher */
         if (META->jump_run && META->run_fast) { s32 sp = pvx < 0 ? -pvx : pvx; j += (META->jump_run - META->jump) * (sp > META->run_fast ? META->run_fast : sp) / META->run_fast; }
+        if (power_id == 1) j = j * 13 / 10;         /* high jump: 1.3x */
+        if (!coyote) { j = j * 9 / 10; air_jump_used = 1; }   /* double jump is slightly weaker */
         pvy = -j; jbuf = 0; coyote = 0; on_ground = 0; sfx(SFX_JUMP);
     }
     s32 g = META->gravity; if (pvy < 0 && !(kh & (KEY_B | KEY_A))) g *= 2;    /* variable gravity: hold to jump higher */
@@ -498,10 +550,16 @@ static void update_actors(void) {
         if (!a->alive) continue;
         int ax = a->x >> 8, ay = a->y >> 8;
         if (ax < cam_x - 128 || ax > cam_x + 384) continue;      /* sleep off-screen */
+        if (a->type == OB_COIN && power_id == 3) {                /* coin magnet */
+            int dx = (px >> 8) - ax, dy = (py >> 8) - ay;
+            int adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
+            if (adx < 96 && ady < 96) { a->x += (dx > 0 ? 3 : -3) * FX; a->y += (dy > 0 ? 3 : -3) * FX; }
+        }
         a->t++;
         switch (a->type) {
         case OB_WALKER: case OB_HOPPER:
             if (a->state) { if (++a->state > 24) a->alive = 0; continue; }
+            if (power_id == 6) break;                             /* freeze enemies */
             if (a->type == OB_HOPPER) {
                 int ground = col_at_px(ax + 8, ay + 16) == COL_SOLID || col_at_px(ax + 8, ay + 16) == COL_PLATFORM;
                 if (ground && a->vy >= 0 && (a->t % 70) == 0) { a->vy = -FX * 4; a->vx = ((px >> 8) < ax ? -FX : FX) * 3 / 4; }
@@ -521,6 +579,7 @@ static void update_actors(void) {
             if (ay > LV.h * 16 + 32) a->alive = 0;
             break;
         case OB_FLYER:
+            if (power_id == 6) break;                             /* freeze enemies */
             a->x += a->vx; if ((a->t % 160) == 0) a->vx = -a->vx;
             a->y = a->y0 + ((sinLerp(a->t * 300) * 20) >> 4);
             break;
@@ -531,13 +590,15 @@ static void update_actors(void) {
         if (a->type == OB_GOAL) { bh = 32 + 192; ay -= 16 + 192; }   /* the goal pole counts all the way up: no jumping over it */
         if (!overlap(px >> 8, py >> 8, hw, hh, ax + 2, ay + 2, bw - 4, bh - 2)) continue;
         switch (a->type) {
-        case OB_COIN: a->alive = 0; coins++; score += 10; sfx(SFX_COIN); if (coins % 100 == 0) { lives++; sfx(SFX_1UP); } hud_dirty = 1; break;
+        case OB_COIN: a->alive = 0; { int before = coins, add = power_id == 5 ? 2 : 1; coins += add; score += 10 * add; sfx(SFX_COIN); if (coins / 100 > before / 100) { lives++; sfx(SFX_1UP); } hud_dirty = 1; } break;
         case OB_HEART: a->alive = 0; lives++; score += 50; sfx(SFX_1UP); hud_dirty = 1; break;
         case OB_CHECK: if (!a->state) { a->state = 1; cp_x = ax; cp_y = ay; sfx(SFX_COIN); } break;
         case OB_SPRING: if (pvy > 0) { pvy = -META->jump * 8 / 5; a->state = 8; sfx(SFX_SPRING); } break;
         case OB_GOAL: clear_t = 1; sfx(SFX_GOAL); score += 1000; hud_dirty = 1; break;
+        case OB_POWER: a->alive = 0; apply_power(a->power); break;
         case OB_WALKER: case OB_HOPPER: case OB_FLYER:
             if (a->state) break;
+            if (power_id == 2) { if (pvy > 0) pvy = -META->jump * 3 / 5; break; }   /* shield: no damage */
             if (pvy > 0 && (py >> 8) + hh < ay + 10) { a->state = 1; if (a->type == OB_FLYER) a->alive = 0; pvy = -META->jump * 6 / 10; score += 100; sfx(SFX_STOMP); hud_dirty = 1; }
             else kill_player();
             break;
@@ -563,10 +624,12 @@ static void draw_world(void) {
         case OB_SPRING: spr(SH_SPRING, a->state ? 1 : 0, sx, sy, 0); if (a->state) a->state--; break;
         case OB_HEART: spr(SH_HEART, (frame >> 4) & 1, sx, sy + ((frame >> 3) & 1), 0); break;
         case OB_CHECK: spr(SH_CHECK, a->state ? 1 : 0, sx, sy, 0); break;
+        case OB_POWER: spr_power(a->power, sx, sy); break;
         }
     }
     int hero_frame = dead_t ? 4 : panim;
     spr(SH_HERO, hero_frame, (px >> 8) - (pw - hw) / 2 - cam_x, (py >> 8) - (ph - hh) - cam_y, pdir == 0);
+    power_hud();
 }
 static void update_camera(void) {
     int tx = (px >> 8) + hw / 2 - 112 + (pdir ? 16 : -16);
@@ -665,6 +728,7 @@ int main(void) {
                     else update_player();
                     update_actors();
                     update_camera();
+                    if (power_id >= 0) { if (power_t > 0) power_t--; if (power_t <= 0) { power_id = -1; hud_dirty = 1; } }
                 }
                 draw_world();
                 if (paused) ctext(88, "PAUSED");

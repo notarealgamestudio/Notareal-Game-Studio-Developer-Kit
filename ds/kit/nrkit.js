@@ -152,19 +152,23 @@ NR.parseMidi = (u8, maxSteps = 512) => {
 /* ---------------------------------------------------------------- DS NRG1 builder */
 /* Technique Library: movement presets built from measured behaviour in the ROM catalog (numbers only, our own code) */
 NR.PHYSICS = {
-    classic: { name: 'Classic platformer', source: 'Super Mario World (SNES): run/P-speed, speed-dependent jump, hold-to-jump gravity 3/6',
+    classic: { name: 'Classic platformer', source: '16-bit platformer (SNES): run/P-speed, speed-dependent jump, hold-to-jump gravity 3/6',
                gravity: 0.1875, jump: 5.0, jumpRun: 6.06, run: 1.25, runFast: 2.25, accel: 0.094, maxFall: 4 },
     floaty:  { name: 'Floaty adventurer', source: "Link's Awakening DX (GBC) side-view rooms: 1 px/frame walk, slow air steering",
                gravity: 0.125, jump: 3.6, jumpRun: 0, run: 1.0, runFast: 1.5, accel: 0.0625, maxFall: 3 },
     skate:   { name: 'Skate run', source: 'Notareal skate engine (nrarcade skate): long glide, low friction, big ollie, kicker ramps',
                gravity: 0.2, jump: 4.8, jumpRun: 6.2, run: 1.9, runFast: 2.8, accel: 0.035, maxFall: 5 },
-    snappy:  { name: 'Snappy arcade', source: 'Notareal default: fast start, short air time (good for kids)',
+    snappy:  { name: 'Snappy arcade', source: 'Notareal default: fast start, short air time (good for beginners)',
                gravity: 0.25, jump: 4.6, jumpRun: 5.2, run: 1.5, runFast: 2.25, accel: 0.12, maxFall: 5 },
 };
 const ROLE_ORDER = ['hero', 'walker', 'hopper', 'flyer', 'coin', 'goal', 'spring', 'heart', 'check'];
 const SFX_ORDER = ['jump', 'coin', 'stomp', 'hurt', 'goal', 'spring', '1up'];
 const OBJ_TYPES = { start: 0, coin: 1, walker: 2, hopper: 3, goal: 4, spring: 5, heart: 6, check: 7, flyer: 8 };
-NR.OBJ_TYPES = OBJ_TYPES; NR.ROLE_ORDER = ROLE_ORDER; NR.SFX_ORDER = SFX_ORDER;
+/* Power-ups are object type 9 + the power's index in NR2DPowers.IDS.  The payload is the type byte itself,
+   so no extra object byte is needed and old nine-type levels still pack unchanged. */
+const POWER_BASE = 9;
+const powerAPIs = () => (typeof root.NR2DPowers !== 'undefined' ? root.NR2DPowers : (typeof require === 'function' ? require('./nr2dpowers.js') : null));
+NR.OBJ_TYPES = OBJ_TYPES; NR.ROLE_ORDER = ROLE_ORDER; NR.SFX_ORDER = SFX_ORDER; NR.POWER_BASE = POWER_BASE;
 
 class Writer {
     constructor() { this.a = []; this.n = 0; }
@@ -229,11 +233,13 @@ NR.buildDS = (project, assets) => {
     const LV = new Writer(); LV.u8(P.levels.length); LV.u8(0); LV.u16(0);
     for (const L of P.levels) {
         LV.str(L.name || 'Level', 24); LV.u16(L.w); LV.u8(L.h); LV.u8(L.song || 0); LV.u8(0); LV.u8(0); LV.u8(0); LV.u8(0);
-        const objs = (L.objects || []).filter(o => o.type in OBJ_TYPES);
+        const PW = powerAPIs(), powerIndex = o => PW && PW.IDS ? PW.IDS.indexOf(o.power) : -1;
+        const objs = (L.objects || []).filter(o => o.type in OBJ_TYPES || (o.type === 'power' && powerIndex(o) >= 0));
+        for (const o of L.objects || []) if (o.type === 'power' && powerIndex(o) < 0) warn.push(`${L.name}: unknown power-up '${o.power}' skipped`);
         LV.u16(objs.length); LV.u16(0);
         for (let x = 0; x < L.w; x++) for (let y = 0; y < L.h; y++) LV.u8(L.map[y * L.w + x] || 0);   // editor stores row-major; engine wants column-major
         LV.align();
-        for (const o of objs) { LV.u8(OBJ_TYPES[o.type]); LV.u8(o.y); LV.u16(o.x); }
+        for (const o of objs) { LV.u8(o.type === 'power' ? POWER_BASE + powerIndex(o) : OBJ_TYPES[o.type]); LV.u8(o.y); LV.u16(o.x); }
         if (!objs.some(o => o.type === 'start')) warn.push(`${L.name}: no player start (using the left edge)`);
         if (!objs.some(o => o.type === 'goal')) warn.push(`${L.name}: no goal flag, the level can't be finished`);
     }
@@ -459,7 +465,7 @@ NR.shmupDesign = d => {
     wv.forEach((w, k) => { const o = 56 + k * 6, at = cl(w.at, 0, 65535); b[o] = at & 255; b[o + 1] = at >> 8; b[o + 2] = cl(w.type, 0, Math.max(0, ty.length - 1)); b[o + 3] = cl(w.n, 1, 12); b[o + 4] = cl(w.form, 0, 3); b[o + 5] = cl(w.x, 0, 255); });
     return b;
 };
-/* The Gradius campaign for the DS arcade engine (kit/nrgradius.js on the PC side). CMP4:
+/* The Nova campaign for the DS arcade engine (kit/nrgradius.js on the PC side). CMP4:
  *   [0]=1 [1] stages (1-4) [2] flags (bit0 = power-ups) [3] 0, then u32 offsets at 4 + 4k,
  *   then one 160-byte record per stage laid out exactly like SHMP, except:
  *     [6] = the stage's exclusive power id (255 = none) and enemy type byte 7 = carrier code
@@ -512,7 +518,10 @@ NR.fallingDesign = d => { const ps = d.pieces.slice(0, 12), b = new Uint8Array(5
     ps.forEach((p, k) => { let m = 0; for (let i = 0; i < 16; i++) if ((p.cells || '')[i] === '1') m |= 1 << (15 - i); b[8 + k * 2] = m & 255; b[9 + k * 2] = m >> 8; const v = hx(p.color), w = (v[0] >> 3) | (v[1] >> 3) << 5 | (v[2] >> 3) << 10; b[32 + k * 2] = w & 255; b[33 + k * 2] = w >> 8; }); return b; };
 NR.breakoutDesign = d => { const g = d.grid.slice(0, 8), cols = Math.max(2, Math.min(16, Math.max(...g.map(r => r.length)))), b = new Uint8Array(4 + g.length * cols); b[0] = 1; b[1] = g.length; b[2] = cols; g.forEach((r, y) => { for (let x = 0; x < cols; x++) b[4 + y * cols + x] = Math.max(0, Math.min(4, (r[x] | 0))); }); return b; };
 NR.buildDSArcade = (P, scenes) => {
-    const A = scenes ? { mode: scenes.first.mode, cfg: scenes.first.cfg } : P.arcade; if (!A) throw new Error('No arcade game set up yet');
+    let A = scenes ? { mode: scenes.first.mode, cfg: scenes.first.cfg } : P.arcade; if (!A) throw new Error('No arcade game set up yet');
+    /* The four-stage campaign campaign is the shoot-em-up engine plus the CMP4 stage table. Accept the mode on its own too, so choosing
+       "four-stage campaign campaign" in the studio exports the campaign ROM instead of failing with "unknown arcade game: gradius". */
+    if (A.mode === 'gradius') A = Object.assign({}, A, { mode: 'shmup', cfg: Object.assign({}, A.cfg, { campaign: 'gradius' }) });
     const modes = Object.keys(NR.ARCADE_KEYS), hex = h => [1, 3, 5].map(i => parseInt((h || '#000000').slice(i, i + 2), 16) || 0), rgb15 = c => (c[0] >> 3 | (c[1] >> 3) << 5 | (c[2] >> 3) << 10 | 0x8000), warn = [];
     const mk = (mode, cfg) => { const mi = modes.indexOf(mode); if (mi < 0) throw new Error('Unknown arcade game: ' + mode); cfg = cfg || {}; const b = new Uint8Array(56), dv = new DataView(b.buffer);
         b[0] = mode === 'combat' ? 13 : mode === 'maze' ? 14 : mi; NR.ARCADE_KEYS[mode].forEach((k, i) => { let v = cfg[k]; if (k === 'picture') v = Math.max(0, ['house', 'cat', 'tree'].indexOf(v)); if (k === 'tempo') v = v || 120; if (k === 'meterSpeed') v = Math.round((v || 2.2) * 10); dv.setInt16(4 + i * 2, Math.max(-32768, Math.min(32767, Math.round(+v || 0))), true); });
@@ -534,10 +543,12 @@ NR.buildDSArcade = (P, scenes) => {
     if (A.mode === 'combat' && !scenes) { const W3 = typeof NRWorld3D !== 'undefined' ? NRWorld3D : require('./nrworld3d.js'), cb = W3.combatBlock(cfg); sections.push(['KCFG', cb.subarray(80, 110)]); }
     if (A.mode === 'coloring' || (scenes && scenes.list.some(x => x.mode === 'coloring'))) {   /* COLR: the coloring-book pages (shapes + magic hint colours), same data as the PC engine; the DS ROM rasterises them itself */
         const CC = typeof NRColor !== 'undefined' ? NRColor : require('./nrcolor.js'), cu = ((A.cfg && A.cfg.custom) || (P.coloring && P.coloring.pages) || []).map(CC.cleanPage).filter(p => p.regions.length), only = !!((A.cfg && A.cfg.onlyCustom) || (P.coloring && P.coloring.only)), list = (only && cu.length ? [] : CC.PAGES).concat(cu).slice(0, 60), W = [], u8 = v => W.push(v & 255), i16 = v => { v = Math.max(-32768, Math.min(32767, Math.round(v))); u8(v); u8(v >> 8); }, rec = (kind, hint, vals) => { u8(kind); u8(hint); u8(vals.length); u8(vals.length >> 8); vals.forEach(i16); };
+        /* the DS ROM's own table has the original 24 colours, so a hint or page colour from the PC engine's 60 is mapped to the closest one of those 24 */
+        const hexc = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)], nearDS = i => { if (i == null) return 255; if (i < 24) return i; const c = hexc(CC.PALETTE[i] || '#ffffff'); let best = 18, bd = 1e9; for (let k = 0; k < 24; k++) { const p = hexc(CC.PALETTE[k]), d = Math.pow(p[0] - c[0], 2) + Math.pow(p[1] - c[1], 2) + Math.pow(p[2] - c[2], 2); if (d < bd) { bd = d; best = k; } } return best; };
         u8(list.length); u8(0); u8(0); u8(0);
         for (const pg of list) {
-            const rg = pg.regions.slice(0, 127); u8(rg.length); u8(pg.bg == null ? 18 : pg.bg); const nm = String(pg.name || 'PAGE').toUpperCase().replace(/[^ -~]/g, '').slice(0, 14); for (let i = 0; i < 14; i++) u8(i < nm.length ? nm.charCodeAt(i) : 0);
-            for (const r of rg) { const hint = r.hint == null ? 255 : r.hint;
+            const rg = pg.regions.slice(0, 127); u8(rg.length); u8(nearDS(pg.bg == null ? 18 : pg.bg)); const nm = String(pg.name || 'PAGE').toUpperCase().replace(/[^ -~]/g, '').slice(0, 14); for (let i = 0; i < 14; i++) u8(i < nm.length ? nm.charCodeAt(i) : 0);
+            for (const r of rg) { const hint = nearDS(r.hint);
                 if (r.k === 'e') rec(0, hint, [r.cx, r.cy, r.rx, r.ry, (r.rot || 0) * 1000]); else if (r.k === 'r') rec(1, hint, [r.x, r.y, r.w, r.h, r.r || 0]);
                 else { let pts = r.pts; if (pts.length > 64) pts = Array.from({ length: 64 }, (_, i) => r.pts[Math.floor(i * r.pts.length / 64)]); rec(2, hint, pts.flatMap(q => [q[0], q[1]])); } }
         }

@@ -26,6 +26,13 @@ function shellPanel(box) {
     box.append(el('div', { class: 'pane' }, el('h2', {}, '🎬 Game shell: title, story, menu, credits'),
         el('p', { class: 'hint' }, 'Every game type on every console gets these, and they are what the player sees first. The DS arcade engine draws the title, story and credits as real screens (the scene router); the 2D engines play the story as cutscenes before the first level and after the last.'),
         el('p', { class: 'hint' }, a.ok ? '✓ The shell is complete.' : 'Missing: ' + a.missing.join(', ')),
+        (() => {
+            const cur = Sh.storyFor(P).id, pick = el('select', { onchange: e => { pick.dataset.id = e.target.value; } }, ...Sh.presets().map(x => { const o = el('option', { value: x.id }, x.name); if (x.id === cur) o.selected = true; return o; }));
+            pick.dataset.id = cur;
+            return el('div', { class: 'row wrap' }, el('b', {}, 'Story preset'), pick,
+                el('button', { class: 'go', onclick: () => { const r = Sh.applyStory(P, pick.dataset.id); dirty = true; renderAll(); notify(r.ok ? 'Story set to ' + r.name + '. Every field below can still be edited.' : r.msg); } }, 'Use this story'),
+                el('span', { class: 'hint' }, 'Starts from a story shaped for this engine, then you can rewrite every line.'));
+        })(),
         field('Title', 'meta.title', P.meta && P.meta.title), field('Tagline', 'meta.tagline', P.meta && P.meta.tagline),
         field('Story: who you are', 'story.intro', P.story && P.story.intro, true),
         field('Story: what you do', 'story.goal', P.story && P.story.goal, true),

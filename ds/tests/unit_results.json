@@ -1,5 +1,5 @@
 {
- "pass": 41,
+ "pass": 48,
  "fail": 0,
  "results": [
   [
@@ -165,6 +165,34 @@
   [
    "PASS",
    "fight: KO ends the match and the AI fights back"
+  ],
+  [
+   "PASS",
+   "gradius: the campaign mode is registered with four named stages"
+  ],
+  [
+   "PASS",
+   "built page: every inline script parses (a broken bundle cannot ship)"
+  ],
+  [
+   "PASS",
+   "bundle: every browser-safe kit module is in the studio page"
+  ],
+  [
+   "PASS",
+   "bundle: the exported arcade page carries the Nova campaign too"
+  ],
+  [
+   "PASS",
+   "bundle: the manifest library does not take the Engines tab global"
+  ],
+  [
+   "PASS",
+   "gradius: the DS ROM carries CMP4 whether the project names the mode or the campaign"
+  ],
+  [
+   "PASS",
+   "gradius: the campaign section packs four stages"
   ]
  ]
 }

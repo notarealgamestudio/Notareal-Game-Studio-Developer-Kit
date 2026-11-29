@@ -48,11 +48,11 @@ g.s.hp=-1;g.step({});t('death',g.s.status==='dead');g.draw(ctx);
 g=mk();e=g.s.enemies.find(q=>q.type==='dog');e.x=g.s.x+2;e.z=g.s.z;e.st='chase';const hp1=g.s.hp;for(let i=0;i<300;i++)g.step({});t('enemy attacks',g.s.hp<hp1);
 // line of sight
 g=mk();{const b=g.world.B.find(q=>q.id==='doc');e=g.s.enemies.find(q=>q.type==='raider');g.s.x=b.x;g.s.z=b.z1+4;e.x=b.x;e.z=b.z0-4;e.hp=100;e.st='idle';g.s.yaw=0;const hp0=g.s.hp;for(let i=0;i<10;i++){g.s.cool=0;g.step({x:1});g.step({})}t('no shot through wall',e.hp===100);t('no VATS through wall',g.vatsTargets().length===0);for(let i=0;i<300;i++)g.step({});t('raider cannot shoot through wall',g.s.hp>=hp0)}
-// Berea campaign data drives the playable Pip-Boy (factions, town, quests, ending)
+// Berea campaign data drives the playable character menu (factions, town, quests, ending)
 const NB=require('../kit/nrberea.js');const bc=NB.defaults(7);bc.settlement.gold=5000;bc.special={STR:5,PER:6,END:6,CHA:6,INT:8,AGI:5,LCK:5};
 g=A.create('rpg3d',{berea:bc},{seed:2});g.step({});g.start();
 t('berea runtime attached',!!g.s.berea&&NB.FACTIONS.length===8&&g.s.berea.S.name==='Moonlight Holler');
-t('SPECIAL from Berea data',g.s.stats.INT===8);
+t('attributes from Berea data',g.s.stats.INT===8);
 press(g,'b');t('B opens factions',g.s.menu&&g.s.menu.tab===5);g.draw(ctx);press(g,'x');
 const B0=g.api.berea.build('farm');t('build farm in free plot',B0.ok&&g.s.berea.S.plots.length===1&&g.s.berea.S.plots[0].id==='farm');
 t('build costs settlement caps',g.s.berea.S.gold===4930);

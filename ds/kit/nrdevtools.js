@@ -21,7 +21,7 @@
     const WS = dir => { const w = isNode ? require('./nrworkspace.js') : null; if (!w) throw new Error('Workspaces need node/desktop.'); return w.open(dir); };
     const P = () => isNode ? require('./nrplatform.js') : root.NRPlatform;
     const EMU = () => isNode ? require('./nremu.js') : root.NREmu;
-    const ENG = () => isNode ? require('./nrengines.js') : root.NREngines;
+    const ENG = () => isNode ? require('./nrengines.js') : root.NREngineIndex;
     const W3 = () => isNode ? require('./nrworld3d.js') : root.NRWorld3D;
     const ok = (msg, data) => ({ ok: true, msg, data });
     const no = (msg, data) => ({ ok: false, msg, data });
@@ -235,9 +235,9 @@
         return ok('Engine rules set: ' + v.rules.preset + ' (enemy scale ' + v.rules.enemyScale + '%, loot ' + v.rules.lootChance + '%, day ' + v.rules.dayLen + 's, honor ' + v.rules.honorStart + ' ' + v.rules.honorStep + '/kill, +' + v.rules.extraSpawns + ' enemies). Rebuild to pack it into the ROM.', { before, after: v.rules, problems: [] });
     });
 
-    /* ---------------- ds/side2d style (Super Mario World feel + Super Mario Maker themes) ---------------- */
+    /* ---------------- ds/side2d style (16-bit platformer feel + block-theme platformer themes) ---------------- */
     const S2D = () => isNode ? require('./nrside2d.js') : root.NRSide2D;
-    def('side2d_style', 'List the ds/side2d themes (Mario Maker style: grass / cave / castle / ghost) and movement feels (Super Mario World style), and the style a platformer project uses now.', { dir: 'project folder' }, '{ok, themes[], feels[], current{}}', 'read', (a, c) => {
+    def('side2d_style', 'List the ds/side2d themes (block-theme editor style: grass / cave / castle / ghost) and movement feels (16-bit platformer style), and the style a platformer project uses now.', { dir: 'project folder' }, '{ok, themes[], feels[], current{}}', 'read', (a, c) => {
         const ws = get(c, a); if (!ws) return no('No project folder.');
         const p = projectJson(ws); if (!p) return no('There is no project.json in ' + ws.root + '.');
         const cur = p.style || {}, feel = (p.meta && p.meta.physics && p.meta.physics.preset) || cur.feel || null;
@@ -257,8 +257,8 @@
             { before: { theme: (p.style || {}).theme || null, feel: (p.meta && p.meta.physics && p.meta.physics.preset) || null, lives: p.meta ? p.meta.lives : null }, after: r.meta, problems: r.warnings || [] });
     });
 
-    /* ---------------- ds/arcade: the Gradius-style campaign ---------------- */
-    def('arcade_campaign', 'Show the Gradius-style ds/arcade campaign: the four stages, each one\'s look and boss, the coloured carrier enemy that drops its exclusive power-up, and the difficulty ladder.', {}, '{ok, stages[], ladder[], powerups{}, common[]}', 'read', () => {
+    /* ---------------- ds/arcade: the four-stage campaign campaign ---------------- */
+    def('arcade_campaign', 'Show the four-stage campaign ds/arcade campaign: the four stages, each one\'s look and boss, the coloured carrier enemy that drops its exclusive power-up, and the difficulty ladder.', {}, '{ok, stages[], ladder[], powerups{}, common[]}', 'read', () => {
         const G = isNode ? require('./nrgradius.js') : root.NRArcade;
         const st = G.gradiusData(), lad = G.gradiusLadder();
         return ok('4 stages: ' + st.map(s => s.stage + ') ' + s.name + ' (' + s.theme + ') - ' + s.exclusive + ' only from the ' + s.carrier + ' [' + s.carrier_tint + ']').join('; ') + '. DS: packed as CMP4 (kit NR.shmupCampaign); engine/arcade/source/main.c reads it and pwr.c handles the drops.',

@@ -27,7 +27,7 @@
         { id: 'music', label: 'Music', scope: 'all', why: 'Songs for the title, levels and clear (Music tab).' },
         { id: 'sfx', label: 'Sound effects', scope: 'all', why: 'Coins, hits, jumps (Sounds tab).' },
         { id: 'banner', label: 'DS banner (icon + 3 title lines)', scope: 'ds', why: 'The ROM shows its own icon and title in the DS menu.' },
-        { id: 'bottomscreen', label: 'DS bottom screen (touch pad the ROM draws)', scope: 'ds', why: 'The ROM reads a TPAD layout: buttons with engine actions and live widgets.' },
+        { id: 'bottomscreen', label: 'DS bottom screen (touch pad, panel or the engine\'s own)', scope: 'ds', why: 'Every DS game uses both screens: a TPAD touch layout (2D side-scrollers), the Map / World / Items / Chests panel (towns) or the 3D engine\'s own map, inventory and save screen.' },
         { id: 'touchscenes', label: 'Bottom-screen buttons that jump to timeline scenes', scope: 'ds', why: 'The editor and the PC preview call scenes; the DS ROM reads actions, not scene jumps yet.' },
         { id: 'cast', label: 'Shared cast (characters)', scope: 'all', why: 'One cast list every engine reads (Characters tab).' },
         { id: 'art', label: 'Art from the library (backdrop or skyline)', scope: 'all', why: 'A backdrop for 2D, a skyline for 3D (Asset library tab).' },
@@ -52,7 +52,15 @@
         /* docs/SPEC_AUDIT.md: the editor, validation and the PC preview use these buttons; the DS ROM does not read them
          * yet, so a project that has them is partial, never done. */
         /* the ROM reads P.touch (kit/nrkit.js writes it as TPAD; engine/side2d reads it) - that is the real bottom screen */
-        bottomscreen: (P, kit) => !isDs(kit) ? 'na' : (P.touch && P.touch.layout && P.touch.layout !== 'text') ? 'done' : 'missing',
+        bottomscreen: (P, kit) => {
+            if (!isDs(kit)) return 'na';
+            const NT = isNode ? require('./nrtouch.js') : root.NRTouch, sc = NT.engineScreen(P);
+            /* engines with their own second screen are done; the data-driven ones must actually be set */
+            if (sc.control === 'none') return 'missing';
+            if (sc.control === 'tpad') return (P.touch && P.touch.layout && P.touch.layout !== 'text') ? 'done' : 'missing';
+            if (sc.control === 'panel') return (P.world && P.world.panel) ? 'done' : 'missing';
+            return 'done';
+        },
         touchscenes: (P, kit) => {
             if (!isDs(kit)) return 'na';
             const bs = ((P.ds && P.ds.bottomScreen && P.ds.bottomScreen.buttons) || []).filter(b => b && b.label);
@@ -87,8 +95,10 @@
         ds_side2d: [{ id: 'levels', label: 'Painted levels (Level tab)', check: P => (P.levels || []).every(L => L.map && L.objects) && (P.levels || []).length ? 'done' : 'missing' },
             { id: 'cutscenes', label: 'Cutscenes (intro / before level / ending)', check: P => ((P.cutscenes || []).length ? 'done' : 'partial'), note: 'No scenes written yet: the Story tab adds them, and the DS engine plays them.' }],
         snes_side2d: [{ id: 'levels', label: 'Painted levels', check: P => (P.levels || []).length ? 'done' : 'missing' }],
-        snes_kart: [{ id: 'track', label: 'Designed track (sections and grass)', check: P => (P.arcade && P.arcade.cfg && P.arcade.cfg.design && P.arcade.cfg.design.track) ? 'done' : 'partial', note: 'The starter uses a generated track; the track designer is in the Levels tab.' }],
-        snes_basket: [{ id: 'teams', label: 'Teams and court', check: P => (P.arcade && P.arcade.cfg) ? (P.arcade.cfg.design ? 'done' : 'partial') : 'missing', note: 'Starter plays the built-in 2-on-2 rules; the teams/court designer is in the Minigames tab.' }],
+        snes_kart: [{ id: 'colors', label: 'Grass colour', check: P => (P.arcade && P.arcade.cfg && P.arcade.cfg.design && P.arcade.cfg.design.grass) ? 'done' : 'partial', note: 'The track designer\'s grass colour is written into the SNES ground palette.' },
+            { id: 'track', label: 'Designed track layout', check: () => 'partial', note: 'The prebuilt SNES circuit is fixed; the section designer previews the PC race. Laps, class, rivals, skill, grass colour and title do export.' }],
+        snes_basket: [{ id: 'colors', label: 'Team colours, court and title', check: P => (P.arcade && P.arcade.cfg && P.arcade.cfg.design && P.arcade.cfg.design.home) ? 'done' : 'partial', note: 'Jersey, trim, shorts, skin, court wood and title are written into the SNES ROM.' },
+            { id: 'teams', label: 'Player names, ratings and secret characters', check: () => 'partial', note: 'These are compiled into the prebuilt SNES 2-on-2 engine; the PC build of this game reads all of them. They do not cross the ROM boundary.' }],
         ds_puzzle: [{ id: 'board', label: 'Puzzle board, palette and mode (Puzzle tab)', check: P => P.puzzle && P.puzzle.match3 && (P.puzzle.match3.palette || []).length ? 'done' : 'missing' }],
         ds_fight: [{ id: 'fighters', label: 'Two fighters with their own looks', check: P => P.fight && (P.fight.fighters || []).length >= 2 ? 'done' : 'missing' },
             { id: 'moves', label: 'Move set', check: P => P.fight && P.fight.moveset ? 'done' : 'partial', note: 'The starter fights with the basic moves; the Fight tab turns the move set on.' }],
@@ -162,12 +172,7 @@
                 filled.push('banner');
             }
             P.ds = P.ds || {};
-            if (!P.touch || !P.touch.layout || P.touch.layout === 'text') {
-                const NT = isNode ? require('./nrtouch.js') : root.NRTouch;
-                P.touch = Object.assign({ layout: 'command', theme: 'cute' }, P.touch || {});
-                if (!NT || !NT.LAYOUTS[P.touch.layout]) P.touch.layout = 'command';
-                filled.push('bottom screen (TPAD)');
-            }
+            { const NT = isNode ? require('./nrtouch.js') : root.NRTouch; const r = NT.apply(P); if (r.ok && r.changed.length) filled.push(...r.changed); }
             if (!P.ds.bottomScreen || !(P.ds.bottomScreen.buttons || []).filter(b => b && b.label).length) {
                 const titleId = steps[0].id;
                 P.ds.bottomScreen = Object.assign({ layout: 'buttons', theme: P.ds.bottomScreen && P.ds.bottomScreen.theme }, P.ds.bottomScreen, {
@@ -248,6 +253,13 @@
         if (id === 'snes_kart') {
             const c = P.arcade && P.arcade.cfg;
             if (c && !c.design) { c.design = { track: [{ len: 6, curve: 0 }, { len: 5, curve: 3 }, { len: 6, curve: 0 }, { len: 5, curve: -3 }, { len: 6, curve: 0 }], grass: [64, 140, 72] }; filled.push('kart track design (RACE)'); }
+        }
+        if (id === 'snes_basket') {
+            const c = P.arcade && P.arcade.cfg;
+            if (c && !c.design) {
+                const A = isNode ? require('./nrarcade.js') : root.NRArcade;
+                if (A) { c.design = A.BASKETBALL_DESIGN(); filled.push('basketball colours (NRGBSKT1)'); }
+            }
         }
         if ((id === 'ds_fight' || id === 'ds_wrestling') && P.fight && !P.fight.ring) {
             const F = isNode ? require('./nrfight.js') : root.NRFight;

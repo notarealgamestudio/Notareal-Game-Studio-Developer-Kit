@@ -4,7 +4,7 @@ let ok = 0, bad = 0; const t = (n, c) => { if (c) ok++; else { bad++; console.lo
 const CASES = [
   ['an advanced skateboarding game with grinds and flip tricks', 'trick_sports'], ['call of duty style military shooter with a zombie mode', 'military_shooter'],
   ['friendship bracelet shop where I weave bracelets for customers', 'crafting_sim'], ['fallout style wasteland survival game in Berea Kentucky', 'survival_rpg'],
-  ['monster catching rpg', 'monster_rpg'], ['open world game like GTA', 'open_world_2d'], ['a kart race in the desert', 'kart_racing'], ['first person shooter in a corridor', 'shooter_fps'],
+  ['monster catching rpg', 'monster_rpg'], ['open world game like city-crime', 'open_world_2d'], ['a kart race in the desert', 'kart_racing'], ['first person shooter in a corridor', 'shooter_fps'],
   ['a haunted castle platformer 4 levels', 'platformer'], ['basketball shooting game', 'basketball'], ['wrestling game', 'wrestling'], ['city builder tycoon', 'city_builder']];
 (async () => {
   for (const [text, genre] of CASES) {

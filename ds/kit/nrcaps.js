@@ -65,6 +65,14 @@
         if (P.arcade && P.arcade.cfg) out.push(str('arcade.cfg.title', 'Title on the game screen', 'identity', P.arcade.cfg.title, '', 30));
         return out;
     };
+    /* story is a first-class identity lever too: the assistant and Identity tab can edit the same fields the Story tab does */
+    const story = P => {
+        const St = P.story || (P.story = {});
+        return [str('story.intro', 'Story: who you are', 'identity', St.intro, '', 400),
+            str('story.goal', 'Story: what you do', 'identity', St.goal, '', 300),
+            str('story.ending', 'Story: ending', 'identity', St.ending, '', 300),
+            str('credits', 'Credits', 'identity', P.credits, '', 300)];
+    };
     /* gameplay knobs come straight from the defaults table the engine merges its config over */
     const gameplay = P => {
         const out = [], D = Arc().DEFAULTS || {};
@@ -173,7 +181,7 @@
         (P.levels || []).forEach((L, i) => out.push(knob('levels.' + i + '.song', 'Level ' + (i + 1) + ' (' + (L.name || 'untitled') + ') track', 'music', L.song, 0, sd ? { min: sd[0], max: sd[1] } : null)));
         return out;
     };
-    C.list = P => !P ? [] : identity(P).concat(gameplay(P), puzzle(P), fight(P), bracelet(P), godsim(P), sigil(P), music(P));
+    C.list = P => !P ? [] : identity(P).concat(story(P), gameplay(P), puzzle(P), fight(P), bracelet(P), godsim(P), sigil(P), music(P));
     C.groups = P => { const g = {}; C.list(P).forEach(k => (g[k.group] = g[k.group] || []).push(k)); return g; };
     C.find = (P, key) => C.list(P).find(k => k.key === key) || null;
 
@@ -217,6 +225,7 @@
         if (wm) { resizeWorldMap(P.world.maps[+wm[1]], wm[2] === 'w' ? v : null, wm[2] === 'h' ? v : null); return { ok: true, msg: key + ' = ' + v, key, from: null, to: v }; }
         const from = getPath(P, key);
         setPath(P, key, v);
+        if (/^story\.(intro|goal|ending)$/.test(key)) { const Sh = isNode ? require('./nrshell.js') : root.NRShell; if (Sh && Sh.set) Sh.set(P, key, v); }
         if (key === 'meta.title') { [P.arcade && P.arcade.cfg, P.godsim && P.godsim.cfg, P.berea && P.berea.cfg, P.race].forEach(x => { if (x) x.title = v; }); }
         return { ok: true, msg: key + ' = ' + JSON.stringify(v) + ' (was ' + JSON.stringify(from) + ')', key, from, to: v };
     };

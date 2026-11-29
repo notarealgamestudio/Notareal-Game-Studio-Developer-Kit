@@ -1,4 +1,4 @@
-/* nrrecipes.js (v1.24) - Research Lab recipes: every useful number the kit knows (measured game physics, GTA III vehicle handling, Fallout 2 / GTA III presets,
+/* nrrecipes.js (v1.24) - Research Lab recipes: every useful number the kit knows (measured game physics, city-driving vehicle handling, wasteland RPG / city-driving presets,
  * studio difficulty packs, and anything you scan) is an INGREDIENT with a plain name, what it does, where it came from, and which game types it fits.
  * A RECIPE is a named bundle of ingredients ("Frankenstein" = mix ingredients from different games). Adding a recipe to a game changes only the settings that game
  * actually has; the rest is reported as "not used by this game", never silently dropped. Everything is plain data, so recipes can be saved, shared and edited.
@@ -22,6 +22,19 @@
         sim: [{ cash: 1000, goalPop: 80 }, { cash: 300, goalPop: 200 }], airhockey: [{ cpuSkill: 0.6, goal: 3 }, { cpuSkill: 1.6, goal: 7 }], claw: [{ grip: 0.9, tries: 8 }, { grip: 0.5, tries: 3 }],
         baseball: [{ cpuSkill: 0.8, contact: 1.3 }, { cpuSkill: 1.6, contact: 0.8 }], rail: [{ hp: 8, mag: 9 }, { hp: 3, mag: 4 }], combat: [{ rivals: 3, rivalHp: 20 }, { rivals: 8, rivalHp: 45 }]
     };
+    /* the newer engines get presets too: the cell stage, Sigil and the bracelet shop. Cell and bracelet numbers are studio
+       tuning in the style of their references; the Sigil tempos are the ones measured in the Korg DS-10 ROM scan. */
+    const CELL = {
+        gentle: { goal: 16, canEvolveAt: 8, plants: 18, prey: 6, predators: 1, energyDrain: 0.04 },
+        classic: { goal: 24, canEvolveAt: 12, plants: 14, prey: 5, predators: 3, energyDrain: 0.055 },
+        gauntlet: { goal: 30, canEvolveAt: 14, plants: 9, prey: 4, predators: 7, energyDrain: 0.07 },
+        marathon: { goal: 48, canEvolveAt: 20, plants: 16, prey: 6, predators: 4, energyDrain: 0.05 }
+    };
+    const CELL_ABOUT = { gentle: 'A calm first pool: plenty of algae, one predator, slow energy loss.', classic: 'The Evolution-like default: a few predators and enough food to grow steadily.', gauntlet: 'A crowded pool with seven predators. Grow fast or be eaten.', marathon: 'A long, steady climb to a 48-mutation creature.' };
+    const CELL_ENV = { gentle: 'Cell stage (easy)', classic: 'Cell stage', gauntlet: 'Cell stage (hard)', marathon: 'incremental evolution pacing' };
+    const BRACE = { cozy: { startMoney: 100, days: 35 }, classic: { startMoney: 60, days: 28 }, tight: { startMoney: 40, days: 21 }, summer: { startMoney: 60, days: 60 } };
+    const BRACE_ABOUT = { cozy: 'Plenty of money and a long summer: relaxed shop keeping.', classic: 'The default season: 28 days and 60 coins to start.', tight: 'Little money, three weeks. A hard shop run.', summer: 'A double-length season for long, slow stories.' };
+    const SIGIL_GROOVES = { 'boom-bap': { bpm: 92, swing: 3 }, 'drum-and-bass': { bpm: 174, swing: 0 }, 'lo-fi': { bpm: 78, swing: 5 }, 'house': { bpm: 126, swing: 1 } };
     const MODE_NAME = { shmup: 'Shoot-em-up', breakout: 'Breakout', race: 'Racing', fps: 'First-person shooter', brawler: 'Beat-em-up', falling: 'Falling blocks', memory: 'Memory match', hoops: 'Basketball hoops', sim: 'Town builder', airhockey: 'Air hockey', claw: 'Claw machine', baseball: 'Baseball', rail: 'Rail shooter', combat: 'Vehicle combat', store3d: 'Convenience store 3D', rpg3d: 'Wasteland RPG 3D', skate: 'Skate / snow / BMX', warfare3d: 'War game 3D', sandbox3d: '3D platformer world' };
     const mname = m => MODE_NAME[m] || m;
 
@@ -29,8 +42,13 @@
         const out = [], K = dep('NRKit', 'nrkit'), Ph = dep('NRPhys', 'nrphys'), PR = dep('NR3DPresets', 'nr3dpresets');
         if (K && K.PHYSICS) for (const [id, ph] of Object.entries(K.PHYSICS)) out.push({ id: 'phys:' + id, name: ph.name, cat: 'Hero movement', what: 'How the hero runs, jumps and falls (gravity, jump height, run speed).', origin: ph.source, target: 'physics', set: { gravity: ph.gravity, jump: ph.jump, jumpRun: ph.jumpRun, run: ph.run, runFast: ph.runFast, accel: ph.accel, maxFall: ph.maxFall }, tags: 'jump platformer mario run gravity' });
         if (Ph) for (const n of Ph.vehicles()) { const v = Ph.VEH[n], kmh = Math.round(v.maxKmh), cls = v.mass > 3500 ? 'heavy' : v.maxKmh >= 190 ? 'fast' : v.mass < 900 ? 'tiny' : 'family';
-            for (const m of ['race', 'combat']) out.push({ id: 'veh:' + m + ':' + n, name: 'Vehicle: ' + n + ' (' + cls + ')', cat: 'Vehicles', what: `Top speed ${kmh} km/h, grip ${v.grip}, ${v.mass} kg.`, origin: 'GTA III handling table', target: 'arcade:' + m, set: { maxSpeed: Math.max(60, Math.min(320, kmh)) }, tags: 'car vehicle driving speed handling ' + cls + ' ' + n }); }
-        if (PR) for (const m of PR.modes()) for (const n of PR.list(m)) out.push({ id: 'mode:' + m + ':' + n, name: mname(m) + ': ' + n.replace(/ \(.*$/, ''), cat: 'Game-type presets', what: (n.match(/\((.*)\)/) || [])[1] || 'A ready-made setup for this game type.', origin: 'GTA III / Fallout 2 / Jabroni Hawk data tables + Studio tuning', target: 'arcade:' + m, set: (() => { const o = PR.apply(m, n, {}); delete o.title; return o; })(), tags: m + ' preset ' + n });
+            for (const m of ['race', 'combat']) out.push({ id: 'veh:' + m + ':' + n, name: 'Vehicle: ' + n + ' (' + cls + ')', cat: 'Vehicles', what: `Top speed ${kmh} km/h, grip ${v.grip}, ${v.mass} kg.`, origin: 'city-driving handling table', target: 'arcade:' + m, set: { maxSpeed: Math.max(60, Math.min(320, kmh)) }, tags: 'car vehicle driving speed handling ' + cls + ' ' + n }); }
+        if (PR) for (const m of PR.modes()) for (const n of PR.list(m)) out.push({ id: 'mode:' + m + ':' + n, name: mname(m) + ': ' + n.replace(/ \(.*$/, ''), cat: 'Game-type presets', what: (n.match(/\((.*)\)/) || [])[1] || 'A ready-made setup for this game type.', origin: 'city-driving / wasteland RPG / Jabroni Hawk data tables + Studio tuning', target: 'arcade:' + m, set: (() => { const o = PR.apply(m, n, {}); delete o.title; return o; })(), tags: m + ' preset ' + n });
+        for (const [id, set] of Object.entries(CELL)) out.push({ id: 'cell:' + id, name: 'Cell stage: ' + id, cat: 'Cell stage', what: CELL_ABOUT[id], origin: CELL_ENV[id] + ' + Studio tuning', target: 'cell', set, tags: 'cell spore pool evolution god sim ' + id });
+        for (const [id, set] of Object.entries(BRACE)) out.push({ id: 'brace:' + id, name: 'Bracelet shop: ' + id, cat: 'Bracelet shop', what: BRACE_ABOUT[id], origin: 'cozy shop-life pacing + Studio tuning', target: 'bracelet', set, tags: 'bracelet shop friend money days ' + id });
+        for (const [id, set] of Object.entries(SIGIL_GROOVES)) out.push({ id: 'sigil:' + id, name: 'Sigil groove: ' + id, cat: 'Music', what: 'Tempo and swing for the step sequencer.', origin: 'Sigil starter presets (Korg DS-10 / M01 structure)', target: 'sigil', set, tags: 'sigil music bpm swing tracker ' + id });
+        const S10 = dep('NRSigilData', 'nrsigil_data');
+        if (S10 && Array.isArray(S10.ds10_demos)) { const seen = new Set(); for (const d of S10.ds10_demos) { const bpm = Math.round(+d.bpm || 0); if (bpm < 40 || bpm > 260 || seen.has(bpm)) continue; seen.add(bpm); out.push({ id: 'sigil:tempo:' + bpm, name: 'Sigil tempo ' + bpm + ' BPM (' + d.name + ')', cat: 'Music', what: 'Project tempo measured in a Korg DS-10 demo song.', origin: 'Korg DS-10 ROM scan (demo ' + d.name + ')', target: 'sigil', set: { bpm }, tags: 'sigil music tempo bpm ' + bpm }); } }
         for (const [m, [easy, hard]] of Object.entries(DIFF)) { out.push({ id: 'diff:' + m + ':easy', name: mname(m) + ': easygoing', cat: 'Difficulty', what: 'More lives / time and weaker enemies, for relaxed play.', origin: 'Studio tuning', target: 'arcade:' + m, set: easy, tags: m + ' easy casual kids cozy' }); out.push({ id: 'diff:' + m + ':hard', name: mname(m) + ': hardcore', cat: 'Difficulty', what: 'Fewer lives, tougher enemies, tighter timers.', origin: 'Studio tuning', target: 'arcade:' + m, set: hard, tags: m + ' hard brutal challenge' }); }
         return out.concat(extra || R.extra || []);
     };
@@ -42,6 +60,9 @@
         const out = []; if (P && P.meta && P.meta.physics && (P.levels || []).length) out.push({ target: 'physics', label: 'Hero movement', obj: P.meta.physics });
         if (P && P.arcade && P.arcade.mode) out.push({ target: 'arcade:' + P.arcade.mode, label: mname(P.arcade.mode) + ' (Minigames tab)', obj: P.arcade.cfg || (P.arcade.cfg = {}) });
         ((P && P.timeline) || []).forEach(s => { if (s && s.type === 'arcade' && s.mode) out.push({ target: 'arcade:' + s.mode, label: (s.title || mname(s.mode)) + ' (timeline)', obj: s.cfg || (s.cfg = {}) }); });
+        if (P && P.cell) out.push({ target: 'cell', label: 'Cell stage (Cosmos)', obj: P.cell });
+        if (P && P.sigil) out.push({ target: 'sigil', label: 'Sigil (rhythm)', obj: P.sigil });
+        if (P && P.bracelet && P.bracelet.cfg) out.push({ target: 'bracelet', label: 'Bracelets (shop)', obj: P.bracelet.cfg });
         return out;
     };
     const index = P => { const m = {}; R.ingredients().forEach(i => m[i.id] = i); return m; };
@@ -65,18 +86,25 @@
     R.RECIPES = () => [
         { id: 'r_easy', name: 'Easygoing everything', about: 'Relaxed settings for every minigame and engine in your game.', items: allDiff('easy') },
         { id: 'r_hard', name: 'Hardcore everything', about: 'Fewer lives, meaner enemies, tighter timers across the board.', items: allDiff('hard') },
-        { id: 'r_classic', name: 'Classic platformer hero', about: 'Super Mario World style run, P-speed and hold-to-jump.', items: ['phys:classic'] },
+        { id: 'r_classic', name: 'Classic platformer hero', about: '16-bit platformer style run, P-speed and hold-to-jump.', items: ['phys:classic'] },
         { id: 'r_floaty', name: 'Floaty dream hero', about: 'Soft, long jumps. Good for cozy exploration.', items: ['phys:floaty'] },
         { id: 'r_snappy', name: 'Snappy action hero', about: 'Quick, tight controls for precision platforming.', items: ['phys:snappy'] },
-        { id: 'r_sports', name: 'Sports-car racing', about: 'Top speed and feel from the GTA III sports car (Infernus).', items: ['veh:race:infernus', 'veh:combat:infernus'] },
-        { id: 'r_hauler', name: 'Heavy hauler', about: 'Slow, heavy truck handling from the GTA III Linerunner.', items: ['veh:race:linerun', 'veh:combat:linerun'] },
-        { id: 'r_taxi', name: 'City taxi', about: 'Family-car speed from the GTA III Taxi: fast enough, forgiving.', items: ['veh:race:taxi', 'veh:combat:taxi'] },
+        { id: 'r_sports', name: 'Sports-car racing', about: 'Top speed and feel from the city-driving sports car (Infernus).', items: ['veh:race:infernus', 'veh:combat:infernus'] },
+        { id: 'r_hauler', name: 'Heavy hauler', about: 'Slow, heavy truck handling from the city-driving Linerunner.', items: ['veh:race:linerun', 'veh:combat:linerun'] },
+        { id: 'r_taxi', name: 'City taxi', about: 'Family-car speed from the city-driving Taxi: fast enough, forgiving.', items: ['veh:race:taxi', 'veh:combat:taxi'] },
         { id: 'r_rookie_war', name: 'Boot camp shooter', about: 'Big shield and forgiving enemies for new players.', items: [mode('warfare3d', 'Rookie'), 'diff:fps:easy'] },
         { id: 'r_vet_war', name: 'Veteran war game', about: 'Thin shield and sharp AI.', items: [mode('warfare3d', 'Veteran'), 'diff:fps:hard'] },
-        { id: 'r_wasteland', name: 'Wasteland survivor', about: 'Fallout 2 style stats and gunslinger pacing.', items: [mode('rpg3d', 'Wasteland Walker')] },
+        { id: 'r_wasteland', name: 'Wasteland survivor', about: 'wasteland RPG style stats and gunslinger pacing.', items: [mode('rpg3d', 'Wasteland Walker')] },
         { id: 'r_skatepro', name: 'Skate park pro', about: 'Big bowl, combo goals.', items: [mode('skate', 'Concrete Bowl')] },
-        { id: 'r_franken1', name: 'Frankenstein: Mario hero + GTA sports car', about: 'The hero moves like Super Mario World; when the game switches to driving you get the GTA III Infernus.', items: ['phys:classic', 'veh:race:infernus'] },
-        { id: 'r_franken2', name: 'Frankenstein: floaty hero + heavy truck + easy arcade', about: 'A gentle game: dreamy hero, slow truck, relaxed minigames.', items: ['phys:floaty', 'veh:race:linerun'].concat(allDiff('easy')) }
+        { id: 'r_franken1', name: 'Frankenstein: platformer hero + city-crime sports car', about: 'The hero moves like 16-bit platformer; when the game switches to driving you get the city-driving Infernus.', items: ['phys:classic', 'veh:race:infernus'] },
+        { id: 'r_franken2', name: 'Frankenstein: floaty hero + heavy truck + easy arcade', about: 'A gentle game: dreamy hero, slow truck, relaxed minigames.', items: ['phys:floaty', 'veh:race:linerun'].concat(allDiff('easy')) },
+        { id: 'r_cell_gentle', name: 'Cosmos: gentle first pool', about: 'A calm cell stage for the first minutes of a god sim.', items: ['cell:gentle'] },
+        { id: 'r_cell_gauntlet', name: 'Cosmos: predator gauntlet', about: 'Seven predators and thin algae: grow fast or be eaten.', items: ['cell:gauntlet'] },
+        { id: 'r_cell_marathon', name: 'Cosmos: marathon to the singularity', about: 'A long cell stage, then the twelve-stage climb.', items: ['cell:marathon'] },
+        { id: 'r_sigil_dnb', name: 'Sigil: drum and bass', about: '174 BPM straight grid for a fast, breakbeat session.', items: ['sigil:drum-and-bass'] },
+        { id: 'r_sigil_lofi', name: 'Sigil: lo-fi swing', about: '78 BPM with swing, for dusty, lazy beats.', items: ['sigil:lo-fi'] },
+        { id: 'r_brace_cozy', name: 'Bracelets: cozy summer', about: 'Long season and generous starting money.', items: ['brace:cozy'] },
+        { id: 'r_brace_tight', name: 'Bracelets: hard season', about: 'Three weeks and 40 coins: every sale counts.', items: ['brace:tight'] }
     ].map(r => Object.assign(r, { items: r.items.filter(Boolean) }));
     R.all = P => R.RECIPES().concat((P && P.recipes) || []);
     R.make = (P, name, ids, about, custom) => { P.recipes = P.recipes || []; const r = { id: 'u_' + Date.now().toString(36), name: String(name || 'My recipe').slice(0, 40), about: String(about || '').slice(0, 160), items: ids.slice(), custom: custom || [], mine: true }; P.recipes.push(r); return r; };

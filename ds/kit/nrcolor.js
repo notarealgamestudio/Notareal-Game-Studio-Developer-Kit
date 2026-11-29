@@ -1,8 +1,10 @@
-/* nrcolor.js (v1.20) - the coloring book engine ("Color Me"): real line-art pages you colour in, runs offline in the desktop window / browser and exports to PC.
+/* nrcolor.js (v1.29) - the coloring book engine ("Color Me"): real line-art pages you colour in, runs offline in the desktop window / browser and exports to PC.
  *   - 40+ hand-built pages (animals, food, vehicles, nature, space, jewelry, cozy rooms, seasonal, fantasy) + endless generated mandalas and stained-glass windows (new one every seed)
- *   - tools: FILL (tap a shape), BRUSH (freehand, stays inside the shape you start in, 3 sizes), ERASE, STAMP (stars / hearts / flowers / sparkles), GLOW (sparkle dust)
- *   - 24 colours + 5 fill styles (solid, stripes, dots, glitter, soft gradient), unlimited undo, progress meter, a "magic hint" colour per shape, stars for matching it
- *   - mouse / touch / stylus (keys.ptr) or keys: arrows move, Z apply, X next tool, C next colour, V next fill style, U undo, Up+Down together = next page
+ *   - 10 tools: FILL (tap a shape), BRUSH, PENCIL, CRAYON, MARKER, PEN, ERASE, STAMP, GLOW, and EYE DROP (pick a colour off the page); freehand strokes stay inside the shape you start in, 3 sizes
+ *   - 80 stickers (20 hand-drawn shapes in 4 colours each), placed with STAMP, then dragged to move, [ and ] to resize, D to remove
+ *   - 60 colours (the first 24 are the original palette, which is what the DS ROM's own table holds) + 5 fill styles (solid, stripes, dots, glitter, soft gradient)
+ *   - 12 backdrops and 10 frames per page, a notebook that saves finished pictures (G saves, L loads), unlimited undo, progress meter, a "magic hint" colour per shape, stars for matching it
+ *   - mouse / touch / stylus (keys.ptr) or keys: arrows move, Z apply, X next tool, C next colour, V next fill style, K/J next/previous sticker, [ ] sticker size, D remove sticker, G save to notebook, L load from notebook, U undo, P palette page, Up+Down together = next page
  * g = A.create('coloring', cfg, {seed}); g.step(keys); g.draw(ctx); g.s = state;  g.snapshot(ctx, scale) draws only the picture (for saving a PNG). Regions are plain data so pages can be added in the Studio. */
 (function (root) {
     'use strict';
@@ -10,9 +12,15 @@
     const A = isNode ? require('./nrarcade.js') : root.NRArcade, W = A.W, H = A.H, TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
     const rng = seed => { let s = (seed >>> 0) || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; };
     const PICW = 320, PICH = 196, CC = {};
-    CC.PALETTE = ['#e84a4a', '#ff7a45', '#ffb23a', '#ffe14a', '#b6e04a', '#4ae87a', '#2fb89a', '#4ae8ff', '#4a9be8', '#4a5fe8', '#8a4ae8', '#d24ae8', '#ff6fb5', '#ffb3d1', '#f5deb3', '#c8864a', '#8b5a2b', '#5a3a1e', '#ffffff', '#cfd6dd', '#8a929c', '#3a3f48', '#101218', '#ffd9a8'];
-    CC.PNAMES = ['red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'indigo', 'violet', 'magenta', 'pink', 'blush', 'sand', 'tan', 'brown', 'cocoa', 'white', 'silver', 'gray', 'charcoal', 'black', 'peach'];
-    CC.TOOLS = ['FILL', 'BRUSH', 'ERASE', 'STAMP', 'GLOW']; CC.STYLES = ['SOLID', 'STRIPES', 'DOTS', 'GLITTER', 'GRADIENT']; CC.STAMPS = ['star', 'heart', 'flower', 'sparkle'];
+    /* 60 colours. The first 24 are the original palette in their original order: the DS ROM ships its own copy of exactly those, so an exported page keeps its hints. */
+    CC.PALETTE = ['#e84a4a', '#ff7a45', '#ffb23a', '#ffe14a', '#b6e04a', '#4ae87a', '#2fb89a', '#4ae8ff', '#4a9be8', '#4a5fe8', '#8a4ae8', '#d24ae8', '#ff6fb5', '#ffb3d1', '#f5deb3', '#c8864a', '#8b5a2b', '#5a3a1e', '#ffffff', '#cfd6dd', '#8a929c', '#3a3f48', '#101218', '#ffd9a8',
+        '#d7263d', '#ff6f61', '#ffa07a', '#ffcfa3', '#ffcc33', '#fff59a', '#9aa63a', '#b8f2d8', '#2f9e6e', '#1f6f8b', '#8fd6ff', '#2f7fe0', '#3b2a9e', '#6b2d5c', '#c06fd6', '#cbb2f0', '#e8a0b4', '#7a1f3d', '#a98bb0', '#fff1c9', '#fffdf0', '#e3c16f', '#c98a3c', '#7a4a22', '#3b2318', '#5b6472', '#9aa7b8', '#151a24', '#1b2a5e', '#d9f0c7', '#7fd9c4', '#5a6ec9', '#b5651d', '#f0b7e0', '#c7c7c7', '#f2d7b6'];
+    CC.PNAMES = ['red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'indigo', 'violet', 'magenta', 'pink', 'blush', 'sand', 'tan', 'brown', 'cocoa', 'white', 'silver', 'gray', 'charcoal', 'black', 'peach',
+        'cherry', 'coral', 'salmon', 'apricot', 'gold', 'lemon', 'olive', 'mint', 'jade', 'sea', 'sky', 'azure', 'royal', 'plum', 'orchid', 'lilac', 'rose', 'wine', 'mauve', 'cream', 'ivory', 'wheat', 'caramel', 'chestnut', 'espresso', 'slate', 'steel', 'ink', 'navy', 'pistachio', 'aqua', 'cornflower', 'rust', 'bubblegum', 'ash', 'biscuit'];
+    CC.TOOLS = ['FILL', 'BRUSH', 'ERASE', 'STAMP', 'GLOW', 'PENCIL', 'CRAYON', 'MARKER', 'PEN', 'DROP']; CC.STYLES = ['SOLID', 'STRIPES', 'DOTS', 'GLITTER', 'GRADIENT']; CC.STAMPS = ['star', 'heart', 'flower', 'sparkle'];
+    /* 12 backdrops and 10 frames a page can wear (drawBg / drawFrame below paint them). */
+    CC.BGS = ['Paper', 'Blue sky', 'Sunset', 'Night', 'Ocean', 'Meadow', 'Bubbles', 'Starry', 'Hearts', 'Graph paper', 'Polka dots', 'Rainbow'];
+    CC.FRAMES = ['No frame', 'Thin', 'Double', 'Dashed', 'Dots', 'Hearts', 'Stars', 'Scallop', 'Corners', 'Wood'];
     /* ---- shape helpers: ellipse, polygon, rounded rectangle; each region {k, ..., hint} ---- */
     const E = (cx, cy, rx, ry, hint, rot) => ({ k: 'e', cx, cy, rx, ry, rot: rot || 0, hint });
     const P = (pts, hint) => ({ k: 'p', pts, hint });
@@ -70,7 +78,8 @@
     CC.PAGES = PAGES; CC.pageCount = () => PAGES.length;
     CC.pageAt = (i, seed) => i < PAGES.length ? PAGES[i] : ((i - PAGES.length) % 2 ? CC.glass((seed || 1) + i) : CC.mandala((seed || 1) + i));
     /* your own pages (cfg.custom = [{name, theme, regions, bg}]): played after the built-in ones, or alone with cfg.onlyCustom. Bad shapes are dropped so a broken page can never crash the game. */
-    CC.cleanPage = pg => { const ok = r => r && ((r.k === 'e' && [r.cx, r.cy, r.rx, r.ry].every(Number.isFinite) && r.rx > 0 && r.ry > 0) || (r.k === 'r' && [r.x, r.y, r.w, r.h].every(Number.isFinite) && r.w > 0 && r.h > 0) || (r.k === 'p' && Array.isArray(r.pts) && r.pts.length >= 3 && r.pts.every(q => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1])))); return { name: String((pg && pg.name) || 'My page').slice(0, 24), theme: (pg && pg.theme) || 'mine', bg: Number.isFinite(pg && pg.bg) ? pg.bg : 18, regions: ((pg && pg.regions) || []).filter(ok).slice(0, 160).map(r => Object.assign({}, r, { rot: r.rot || 0 })) }; };
+    CC.cleanPage = pg => { const ok = r => r && ((r.k === 'e' && [r.cx, r.cy, r.rx, r.ry].every(Number.isFinite) && r.rx > 0 && r.ry > 0) || (r.k === 'r' && [r.x, r.y, r.w, r.h].every(Number.isFinite) && r.w > 0 && r.h > 0) || (r.k === 'p' && Array.isArray(r.pts) && r.pts.length >= 3 && r.pts.every(q => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1]))));         const pick = (v, n) => Number.isFinite(v) ? Math.max(0, Math.min(n - 1, Math.round(v))) : 0;
+        return { name: String((pg && pg.name) || 'My page').slice(0, 24), theme: (pg && pg.theme) || 'mine', bg: Number.isFinite(pg && pg.bg) ? pg.bg : 18, bgStyle: pick(pg && pg.bgStyle, CC.BGS.length), frame: pick(pg && pg.frame, CC.FRAMES.length), regions: ((pg && pg.regions) || []).filter(ok).slice(0, 160).map(r => Object.assign({}, r, { rot: r.rot || 0 })) }; };
     CC.pageFor = (C, i, seed) => { const cu = (C.custom || []).map(CC.cleanPage).filter(p => p.regions.length), base = C.onlyCustom && cu.length ? [] : PAGES, list = base.concat(cu); if (!list.length) return CC.pageAt(i, seed); if (i < list.length) return list[i]; return C.onlyCustom && cu.length ? list[i % list.length] : CC.pageAt(i - cu.length, seed); };
 
     /* ---- geometry ---- */
@@ -89,47 +98,89 @@
     const OY = 12;   // picture top offset on screen; toolbar sits under the picture
     A.coloring = (cfg, o) => {
         const C = Object.assign({}, A.DEFAULTS.coloring, cfg), seed = o.seed || 1, r = rng(seed + 9);
-        const s = { status: 'play', score: 0, page: C.page || 0, tool: 0, color: 0, style: 0, size: 1, cx: 160, cy: 100, fills: {}, strokes: [], stamps: [], undo: [], done: [], last: {}, msg: '', msgT: 0, filled: 0, total: 0, stars: 0, held: false, drawing: null, ptrN: 0, pic: null, finishedThis: false };
+        const s = { status: 'play', score: 0, page: C.page || 0, tool: 0, color: 0, style: 0, size: 1, cx: 160, cy: 100, fills: {}, strokes: [], stamps: [], undo: [], done: [], last: {}, msg: '', msgT: 0, filled: 0, total: 0, stars: 0, held: false, drawing: null, ptrN: 0, pic: null, finishedThis: false, palPage: 0, sticker: 0, selStamp: -1, stampDrag: null, prevTool: 0, gallery: (C.notebook || []).slice(0, 60), savedIdx: -1 };
         const edge = (k, n) => { const v = !!k[n], w = !!s.last[n]; s.last[n] = v; return v && !w; };
-        const load = i => { s.page = i; s.pic = CC.pageFor(C, i, seed); s.fills = {}; s.strokes = []; s.stamps = []; s.undo = []; s.filled = 0; s.total = s.pic.regions.length; s.finishedThis = false; s.drawing = null; };
+        const load = i => { s.page = i; s.pic = CC.pageFor(C, i, seed); s.fills = {}; s.strokes = []; s.stamps = []; s.undo = []; s.filled = 0; s.total = s.pic.regions.length; s.finishedThis = false; s.drawing = null; s.selStamp = -1; s.stampDrag = null; s.savedIdx = -1; };
         const say = (m, t) => { s.msg = m; s.msgT = t || 70; };
         const snap = () => { s.undo.push(JSON.stringify([s.fills, s.strokes, s.stamps])); if (s.undo.length > 80) s.undo.shift(); };
         const regionAt = (x, y) => { const R = s.pic.regions; for (let i = R.length - 1; i >= 0; i--) if (inside(R[i], x, y)) return i; return -1; };
         const count = () => { s.filled = Object.keys(s.fills).length; };
         const check = () => { count(); if (!s.finishedThis && s.filled >= s.total) { s.finishedThis = true; let st = 1; const hit = Object.keys(s.fills).filter(k => s.pic.regions[k].hint === s.fills[k].c).length; if (hit / s.total > .5) st++; if (s.strokes.length + s.stamps.length >= 3) st++; s.stars += st; s.score += 100 * st + 50; s.done.push(s.page); say('PAGE COMPLETE!  ' + '*'.repeat(st), 120); if (s.done.length >= (C.pages || 3)) s.status = 'win'; } };
+        /* each freehand tool: how wide its line is, how opaque, how it ends, and whether it has a texture */
+        const STROKEMODE = { 1: { w: z => 3 + z * 3, a: 1, cap: 'round' }, 4: { w: z => 4 + z * 2, a: 1, cap: 'round', glow: 1 }, 5: { w: z => 1 + z * .6, a: 1, cap: 'round' }, 6: { w: z => 3 + z * 2, a: .85, cap: 'round', grain: 1 }, 7: { w: z => 6 + z * 3, a: .5, cap: 'butt' }, 8: { w: () => 1, a: 1, cap: 'round' } };
         const apply = (x, y, press) => {
             const i = regionAt(x, y); const tool = s.tool;
             if (tool === 0) { if (i < 0) return; snap(); s.fills[i] = { c: s.color, st: s.style }; s.score += 5 + (s.pic.regions[i].hint === s.color ? 5 : 0); check(); }
             else if (tool === 2) { if (i < 0) return; if (s.fills[i] || s.strokes.some(q => q.rg === i)) { snap(); delete s.fills[i]; s.strokes = s.strokes.filter(q => q.rg !== i); s.stamps = s.stamps.filter(q => q.rg !== i); count(); } }
-            else if (tool === 1 || tool === 4) { if (i < 0 && !s.drawing) return; if (press || !s.drawing) { snap(); s.drawing = { rg: i < 0 ? 0 : i, c: s.color, size: tool === 4 ? 2 : s.size, glow: tool === 4, pts: [] }; s.strokes.push(s.drawing); } s.drawing.pts.push([x, y]); s.score += 0; }
-            else if (tool === 3 && press) { snap(); s.stamps.push({ x, y, c: s.color, kind: CC.STAMPS[s.size % 4], sz: 8 + s.size * 3, rg: i }); s.score += 3; }
+            else if (tool === 9) { if (i < 0) { say('NOTHING TO PICK', 40); return; } const f = s.fills[i]; s.color = f ? f.c : (s.pic.regions[i].hint != null ? s.pic.regions[i].hint : s.color); s.tool = s.prevTool; say('PICKED ' + CC.PNAMES[s.color].toUpperCase(), 45); }
+            else if (STROKEMODE[tool]) {
+                if (i < 0 && !s.drawing) return;
+                if (press || !s.drawing) { snap(); const m = STROKEMODE[tool]; s.drawing = { rg: i < 0 ? 0 : i, c: s.color, size: s.size, w: m.w(s.size), a: m.a, cap: m.cap, glow: !!m.glow, grain: !!m.grain, pts: [] }; s.strokes.push(s.drawing); }
+                s.drawing.pts.push([x, y]);
+            }
+            else if (tool === 3 && press) { s.stamps.push({ x, y, sk: s.sticker, sz: 10 + s.size * 5, rg: i }); s.selStamp = s.stamps.length - 1; s.score += 3; }
+        };
+        /* the notebook: finished pictures live in s.gallery (the project keeps them in P.coloring.notebook) */
+        const saveNotebook = () => {
+            const e = { page: s.page, name: s.pic.name, when: Date.now(), fills: JSON.parse(JSON.stringify(s.fills)), strokes: JSON.parse(JSON.stringify(s.strokes)), stamps: JSON.parse(JSON.stringify(s.stamps)) };
+            s.gallery = s.gallery.filter(q => q.page !== s.page); s.gallery.push(e); if (s.gallery.length > 60) s.gallery.shift();
+            s.savedIdx = s.gallery.length - 1; s.score += 25; say('SAVED TO NOTEBOOK', 90); return e;
+        };
+        const loadNotebook = dir => {
+            const mine = s.gallery.filter(q => q.page === s.page); if (!mine.length) { say('NOTEBOOK EMPTY', 60); return null; }
+            s.savedIdx = ((s.savedIdx + (dir || 1)) % mine.length + mine.length) % mine.length;
+            const e = mine[s.savedIdx]; snap(); s.fills = JSON.parse(JSON.stringify(e.fills)); s.strokes = JSON.parse(JSON.stringify(e.strokes)); s.stamps = JSON.parse(JSON.stringify(e.stamps)); s.selStamp = -1; s.finishedThis = false; count(); say('NOTEBOOK ' + (s.savedIdx + 1) + '/' + mine.length, 70); return e;
         };
         load(s.page);
-        const palRect = i => ({ x: 4 + i * 13, y: PICH + OY + 18, w: 12, h: 13 });
+        const palRect = i => ({ x: (i % 30) * 10, y: PICH + OY + 14, w: 10, h: 13 });
         const ptr = k => k.ptr || null;
-        return { s, C, CC, load, regionAt, step(k) {
+        return { s, C, CC, load, regionAt, notebook: () => s.gallery, saveNotebook, loadNotebook, step(k) {
             if (s.status !== 'play') return; if (s.msgT > 0) s.msgT--;
             const p = ptr(k);
-            if (p) { // pointer: toolbar clicks, otherwise paint
-                const px = p.x, py = p.y, pressNow = p.down && p.n !== s.ptrN; if (p.down) s.ptrN = p.n; if (!p.down) { s.drawing = null; }
-                if (py >= PICH + OY) { if (pressNow) { for (let i = 0; i < 24; i++) { const q = palRect(i); if (px >= q.x && px <= q.x + q.w && py >= q.y && py <= q.y + q.h) s.color = i; } for (let i = 0; i < 5; i++) if (px >= 4 + i * 26 && px < 29 + i * 26 && py >= PICH + OY + 2 && py < PICH + OY + 15) s.tool = i; for (let i = 0; i < 5; i++) if (px >= 140 + i * 26 && px < 165 + i * 26 && py >= PICH + OY + 2 && py < PICH + OY + 15) s.style = i; if (px >= 272 && py < PICH + OY + 16) s.size = (s.size + 1) % 3; } }
-                else if (p.down) { s.cx = px; s.cy = py - OY; apply(px, py - OY, pressNow); }
+            if (p) { // pointer: toolbar clicks, sticker dragging, otherwise paint
+                const px = p.x, py = p.y, pressNow = p.down && p.n !== s.ptrN; if (p.down) s.ptrN = p.n; if (!p.down) { s.drawing = null; s.stampDrag = null; }
+                if (py < OY) { if (pressNow) { if (px >= 196 && px <= 254) { s.style = (s.style + 1) % CC.STYLES.length; say(CC.STYLES[s.style], 40); } else if (px >= 256 && px <= 318) s.size = (s.size + 1) % 3; } }
+                else if (py >= PICH + OY) {
+                    if (pressNow) {
+                        if (py < PICH + OY + 14) { const was = s.tool; s.tool = clamp(Math.floor(px / 32), 0, CC.TOOLS.length - 1); if (s.tool === 9) s.prevTool = was; say(CC.TOOLS[s.tool], 40); }
+                        else if (px >= 300) s.palPage = (s.palPage + 1) % Math.ceil(CC.PALETTE.length / 30);
+                        else { const idx = s.palPage * 30 + Math.floor(px / 10); if (idx >= 0 && idx < CC.PALETTE.length) s.color = idx; }
+                    }
+                }
+                else if (s.stampDrag != null && s.tool === 3) { const q = s.stamps[s.stampDrag]; if (q) { q.x = px; q.y = py - OY; } }
+                else if (p.down) {
+                    if (s.tool === 3 && pressNow) { const hit = s.stamps.findIndex(q => Math.hypot(q.x - px, q.y - (py - OY)) < Math.max(7, (q.sz || 10) * .6)); if (hit >= 0) { s.selStamp = hit; s.stampDrag = hit; return; } }
+                    s.cx = px; s.cy = py - OY; apply(px, py - OY, pressNow);
+                }
             } else {
                 const mx = (k.ArrowRight ? 1 : 0) - (k.ArrowLeft ? 1 : 0), my = (k.ArrowDown ? 1 : 0) - (k.ArrowUp ? 1 : 0), both = k.ArrowUp && k.ArrowDown; s.cx = clamp(s.cx + mx * (k.z && s.tool === 1 ? 1.4 : 2.6), 0, PICW); s.cy = clamp(s.cy + (both ? 0 : my) * (k.z && s.tool === 1 ? 1.4 : 2.6), 0, PICH);
                 if (both && !s.last._both) load(s.page + 1); s.last._both = !!both;
-                if (edge(k, 'x')) { s.tool = (s.tool + 1) % 5; say(CC.TOOLS[s.tool], 40); } if (edge(k, 'c')) { s.color = (s.color + 1) % 24; } if (edge(k, 'v')) { s.style = (s.style + 1) % 5; say(CC.STYLES[s.style], 40); }
-                if (edge(k, 'u') && s.undo.length) { const [f, st, sm] = JSON.parse(s.undo.pop()); s.fills = f; s.strokes = st; s.stamps = sm; s.finishedThis = false; count(); }
+                if (edge(k, 'x')) { const was = s.tool; s.tool = (s.tool + 1) % CC.TOOLS.length; if (s.tool === 9) s.prevTool = was; say(CC.TOOLS[s.tool], 40); }
+                if (edge(k, 'c')) { s.color = (s.color + 1) % CC.PALETTE.length; s.palPage = Math.floor(s.color / 30); say(CC.PNAMES[s.color].toUpperCase(), 45); }
+                if (edge(k, 'v')) { s.style = (s.style + 1) % CC.STYLES.length; say(CC.STYLES[s.style], 40); }
+                if (edge(k, 'p')) s.palPage = (s.palPage + 1) % Math.ceil(CC.PALETTE.length / 30);
+                if (edge(k, 'k')) { s.sticker = (s.sticker + 1) % CC.STICKERS.length; say(CC.STICKERS[s.sticker].name.toUpperCase(), 45); }
+                if (edge(k, 'j')) { s.sticker = (s.sticker + CC.STICKERS.length - 1) % CC.STICKERS.length; say(CC.STICKERS[s.sticker].name.toUpperCase(), 45); }
+                if (edge(k, '[') && s.stamps.length) { const q = s.stamps[s.selStamp] || s.stamps[s.stamps.length - 1]; q.sz = Math.max(6, (q.sz || 10) - 4); }
+                if (edge(k, ']') && s.stamps.length) { const q = s.stamps[s.selStamp] || s.stamps[s.stamps.length - 1]; q.sz = Math.min(64, (q.sz || 10) + 4); }
+                if (edge(k, 'd') && s.stamps.length) { snap(); s.stamps.splice(s.selStamp >= 0 ? s.selStamp : s.stamps.length - 1, 1); s.selStamp = -1; s.stampDrag = null; say('STICKER REMOVED', 40); }
+                if (edge(k, 'g')) saveNotebook();
+                if (edge(k, 'l')) loadNotebook(1);
+                if (edge(k, 'u') && s.undo.length) { const [f, st, sm] = JSON.parse(s.undo.pop()); s.fills = f; s.strokes = st; s.stamps = sm; s.finishedThis = false; s.selStamp = -1; count(); }
                 if (edge(k, 'n')) load(s.page + 1);
                 if (k.z) { const press = edge(k, 'z'); apply(s.cx, s.cy, press); } else { s.last.z = false; s.drawing = null; }
             }
         }, snapshot(g, scale) { drawPic(g, s, scale || 1, 0, 0, false); },
         draw(g) {
             g.fillStyle = '#26212e'; g.fillRect(0, 0, W, H); drawPic(g, s, 1, 0, OY, true);
-            g.fillStyle = '#3a3248'; g.fillRect(0, 0, W, OY); T(g, s.pic.name.toUpperCase() + ' (' + (s.page + 1) + ')', 4, 9, '#fff', 8); T(g, 'DONE ' + s.filled + '/' + s.total + '  STARS ' + s.stars + '  ' + CC.PNAMES[s.color].toUpperCase(), W - 4, 9, '#ffd84a', 7, 'right');
+            g.fillStyle = '#3a3248'; g.fillRect(0, 0, W, OY);
+            T(g, s.pic.name.toUpperCase() + ' (' + (s.page + 1) + ')', 4, 9, '#fff', 7); T(g, 'DONE ' + s.filled + '/' + s.total + ' *' + s.stars, 118, 9, '#ffd84a', 6);
+            g.fillStyle = '#3b2f66'; g.fillRect(196, 1, 58, 10); T(g, CC.STYLES[s.style].slice(0, 6), 225, 9, '#fff', 5, 'center');
+            g.fillStyle = '#3b2f66'; g.fillRect(256, 1, 62, 10); T(g, 'SIZE ' + (s.size + 1), 287, 9, '#fff', 5, 'center');
             const by = PICH + OY; g.fillStyle = '#1d1830'; g.fillRect(0, by, W, H - by);
-            for (let i = 0; i < 24; i++) { const q = palRect(i); g.fillStyle = CC.PALETTE[i]; g.fillRect(q.x, q.y, q.w, q.h); if (i === s.color) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(q.x - 1, q.y - 1, q.w + 2, q.h + 2); } }
-            for (let i = 0; i < 5; i++) { g.fillStyle = i === s.tool ? '#8b5cf6' : '#3b2f66'; g.fillRect(4 + i * 26, by + 2, 25, 13); T(g, CC.TOOLS[i], 16 + i * 26, by + 12, '#fff', 6, 'center'); g.fillStyle = i === s.style ? '#22c55e' : '#3b2f66'; g.fillRect(140 + i * 26, by + 2, 25, 13); T(g, CC.STYLES[i].slice(0, 5), 152 + i * 26, by + 12, '#fff', 6, 'center'); }
-            g.fillStyle = '#3b2f66'; g.fillRect(272, by + 2, 44, 13); T(g, 'SIZE ' + (s.size + 1), 294, by + 12, '#fff', 6, 'center');
+            for (let i = 0; i < CC.TOOLS.length; i++) { g.fillStyle = i === s.tool ? '#8b5cf6' : '#3b2f66'; g.fillRect(i * 32, by, 31, 13); T(g, CC.TOOLS[i], i * 32 + 15, by + 10, '#fff', 5, 'center'); }
+            for (let i = 0; i < 30; i++) { const ci = s.palPage * 30 + i; if (ci >= CC.PALETTE.length) break; const q = palRect(ci); g.fillStyle = CC.PALETTE[ci]; g.fillRect(q.x, q.y, q.w, q.h); if (ci === s.color) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.strokeRect(q.x + .5, q.y + .5, q.w - 1, q.h - 1); } }
+            g.fillStyle = '#3b2f66'; g.fillRect(301, by + 14, 18, 13); T(g, (s.palPage + 1) + '/' + Math.ceil(CC.PALETTE.length / 30), 310, by + 23, '#fff', 5, 'center');
             if (!s.pointerMode) { const cx = s.cx, cy = s.cy + OY; g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, 5, 0, TAU); g.stroke(); g.strokeStyle = CC.PALETTE[s.color]; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, 5, 0, TAU); g.stroke(); }
             if (s.msgT > 0) { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(W / 2 - 80, 80, 160, 22); T(g, s.msg, W / 2, 95, '#fff', 11, 'center'); }
             if (s.status === 'win') { g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(0, 70, W, 70); T(g, 'COLORING BOOK COMPLETE!', W / 2, 100, '#ffd84a', 14, 'center'); T(g, 'STARS ' + s.stars + '   SCORE ' + s.score, W / 2, 122, '#fff', 10, 'center'); }
@@ -137,11 +188,41 @@
     };
     const T = (g, str, x, y, col, size, al) => { g.font = (size || 8) + 'px monospace'; g.textAlign = al || 'left'; g.fillStyle = col || '#fff'; g.fillText(str, x, y); };
     const star5 = (g, x, y, r) => { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; i ? g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : g.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.fill(); };
-    const drawStamp = (g, q) => { g.fillStyle = CC.PALETTE[q.c]; g.strokeStyle = '#2a2a2a'; g.lineWidth = 1; const r = q.sz; if (q.kind === 'star') star5(g, q.x, q.y, r); else if (q.kind === 'heart') { g.beginPath(); g.moveTo(q.x, q.y + r * .8); g.bezierCurveTo(q.x - r * 1.4, q.y - r * .2, q.x - r * .6, q.y - r * 1.2, q.x, q.y - r * .4); g.bezierCurveTo(q.x + r * .6, q.y - r * 1.2, q.x + r * 1.4, q.y - r * .2, q.x, q.y + r * .8); g.fill(); } else if (q.kind === 'flower') { for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; g.beginPath(); g.arc(q.x + Math.cos(a) * r * .55, q.y + Math.sin(a) * r * .55, r * .4, 0, TAU); g.fill(); } g.fillStyle = '#ffe14a'; g.beginPath(); g.arc(q.x, q.y, r * .3, 0, TAU); g.fill(); } else { g.fillRect(q.x - r, q.y - 1, r * 2, 2); g.fillRect(q.x - 1, q.y - r, 2, r * 2); g.fillStyle = '#fff'; g.fillRect(q.x - 1, q.y - 1, 2, 2); } };
+    const drawStamp = (g, q) => { if (q.sk != null) { drawSticker(g, q); return; } g.fillStyle = CC.PALETTE[q.c]; g.strokeStyle = '#2a2a2a'; g.lineWidth = 1; const r = q.sz; if (q.kind === 'star') star5(g, q.x, q.y, r); else if (q.kind === 'heart') { g.beginPath(); g.moveTo(q.x, q.y + r * .8); g.bezierCurveTo(q.x - r * 1.4, q.y - r * .2, q.x - r * .6, q.y - r * 1.2, q.x, q.y - r * .4); g.bezierCurveTo(q.x + r * .6, q.y - r * 1.2, q.x + r * 1.4, q.y - r * .2, q.x, q.y + r * .8); g.fill(); } else if (q.kind === 'flower') { for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; g.beginPath(); g.arc(q.x + Math.cos(a) * r * .55, q.y + Math.sin(a) * r * .55, r * .4, 0, TAU); g.fill(); } g.fillStyle = '#ffe14a'; g.beginPath(); g.arc(q.x, q.y, r * .3, 0, TAU); g.fill(); } else { g.fillRect(q.x - r, q.y - 1, r * 2, 2); g.fillRect(q.x - 1, q.y - r, 2, r * 2); g.fillStyle = '#fff'; g.fillRect(q.x - 1, q.y - 1, 2, 2); } };
     const hex2 = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
     const lighten = (h, t) => { const c = hex2(h); return 'rgb(' + c.map(v => Math.round(v + (255 - v) * t)).join(',') + ')'; }, darken = (h, t) => { const c = hex2(h); return 'rgb(' + c.map(v => Math.round(v * (1 - t))).join(',') + ')'; };
+    /* ---- 12 backdrops and 10 frames (page.bgStyle / page.frame) ---- */
+    const drawBg = (g, style, w, h) => {
+        const C = CC.PALETTE, grad = (a, b) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, a); gr.addColorStop(1, b); return gr; };
+        if (style === 1) { g.fillStyle = grad('#a8dcff', '#eefaff'); g.fillRect(0, 0, w, h); }
+        else if (style === 2) { g.fillStyle = grad('#ffb37a', '#6b3f7a'); g.fillRect(0, 0, w, h); g.fillStyle = '#ffe27a'; g.beginPath(); g.arc(w * .5, h * .68, 32, 0, TAU); g.fill(); }
+        else if (style === 3) { g.fillStyle = grad('#0a1030', '#22305e'); g.fillRect(0, 0, w, h); g.fillStyle = '#fff6c8'; g.beginPath(); g.arc(w * .76, h * .26, 22, 0, TAU); g.fill(); g.fillStyle = '#0a1030'; g.beginPath(); g.arc(w * .76 - 9, h * .26 + 5, 20, 0, TAU); g.fill(); g.fillStyle = '#fff'; for (let i = 0; i < 40; i++) g.fillRect((i * 97) % w, (i * 53) % h, 2, 2); }
+        else if (style === 4) { g.fillStyle = '#2f7fe0'; g.fillRect(0, 0, w, h); for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#4a9be8' : '#8fd6ff'; g.fillRect(0, i * h / 6, w, h / 6 - 5); } }
+        else if (style === 5) { g.fillStyle = grad('#bfe9ff', '#e8f7c9'); g.fillRect(0, 0, w, h); g.fillStyle = '#7fd9a0'; g.beginPath(); g.arc(w * .3, h, h * .5, Math.PI, TAU); g.fill(); g.fillStyle = '#5cc484'; g.beginPath(); g.arc(w * .82, h, h * .42, Math.PI, TAU); g.fill(); }
+        else if (style === 6) { g.fillStyle = '#e6f7ff'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8fd6ff'; g.lineWidth = 2; for (let i = 0; i < 26; i++) { g.beginPath(); g.arc((i * 61) % w, (i * 37) % h, 4 + (i % 5) * 3, 0, TAU); g.stroke(); } }
+        else if (style === 7) { g.fillStyle = '#1b1030'; g.fillRect(0, 0, w, h); for (let i = 0; i < 30; i++) { g.fillStyle = i % 3 ? '#fff6c8' : '#cbb2f0'; star5(g, (i * 71) % w, (i * 41) % h, 3 + (i % 4) * 1.6); } }
+        else if (style === 8) { g.fillStyle = '#ffe6f2'; g.fillRect(0, 0, w, h); g.fillStyle = '#ff9fc4'; for (let i = 0; i < 14; i++) { const x = (i * 79) % w, y = (i * 47) % h, r = 5 + (i % 3) * 3; g.beginPath(); g.moveTo(x, y + r * .8); g.bezierCurveTo(x - r * 1.4, y - r * .2, x - r * .6, y - r * 1.2, x, y - r * .4); g.bezierCurveTo(x + r * .6, y - r * 1.2, x + r * 1.4, y - r * .2, x, y + r * .8); g.fill(); } }
+        else if (style === 9) { g.fillStyle = '#fffdf0'; g.fillRect(0, 0, w, h); g.strokeStyle = '#cfd6dd'; g.lineWidth = .6; for (let x = 0; x <= w; x += 10) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y <= h; y += 10) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } }
+        else if (style === 10) { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { g.fillStyle = C[[3, 12, 7, 5][i % 4]]; g.beginPath(); g.arc((i * 67) % w, (i * 43) % h, 4, 0, TAU); g.fill(); } }
+        else if (style === 11) { ['#ff6f61', '#ffb23a', '#ffe14a', '#7fd9a0', '#4ae8ff', '#8a4ae8'].forEach((col, i) => { g.fillStyle = col; g.fillRect(0, i * h / 6, w, h / 6 + 1); }); }
+        else { g.fillStyle = C[18]; g.fillRect(0, 0, w, h); }
+    };
+    const drawFrame = (g, f, w, h) => {
+        g.save();
+        if (f === 1) { g.strokeStyle = '#3a3f48'; g.lineWidth = 3; g.strokeRect(2, 2, w - 4, h - 4); }
+        else if (f === 2) { g.strokeStyle = '#3a3f48'; g.lineWidth = 2; g.strokeRect(2, 2, w - 4, h - 4); g.strokeStyle = '#8a929c'; g.lineWidth = 1; g.strokeRect(6, 6, w - 12, h - 12); }
+        else if (f === 3) { g.strokeStyle = '#8a4ae8'; g.lineWidth = 2; g.setLineDash([6, 4]); g.strokeRect(3, 3, w - 6, h - 6); g.setLineDash([]); }
+        else if (f === 4) { for (let x = 6; x < w; x += 12) { g.fillStyle = '#ff6fb5'; g.beginPath(); g.arc(x, 6, 3, 0, TAU); g.fill(); g.beginPath(); g.arc(x, h - 6, 3, 0, TAU); g.fill(); } for (let y = 6; y < h; y += 12) { g.fillStyle = '#ff6fb5'; g.beginPath(); g.arc(6, y, 3, 0, TAU); g.fill(); g.beginPath(); g.arc(w - 6, y, 3, 0, TAU); g.fill(); } }
+        else if (f === 5) { g.strokeStyle = '#ff6fb5'; g.lineWidth = 2; g.strokeRect(4, 4, w - 8, h - 8); [[12, 12], [w - 12, 12], [12, h - 12], [w - 12, h - 12]].forEach(q => SHAPE_BY.heart.d(g, q[0], q[1], 7, '#ff6fb5')); }
+        else if (f === 6) { g.strokeStyle = '#3a3f48'; g.lineWidth = 2; g.strokeRect(4, 4, w - 8, h - 8); [[12, 12], [w - 12, 12], [12, h - 12], [w - 12, h - 12]].forEach(q => { g.fillStyle = '#ffd84a'; star5(g, q[0], q[1], 8); }); }
+        else if (f === 7) { g.fillStyle = '#4ae8ff'; for (let x = 0; x < w; x += 16) { g.beginPath(); g.arc(x + 8, 2, 8, 0, Math.PI); g.fill(); g.beginPath(); g.arc(x + 8, h - 2, 8, Math.PI, TAU); g.fill(); } }
+        else if (f === 8) { g.strokeStyle = '#3b2a9e'; g.lineWidth = 3; [[0, 0, 1, 1], [w, 0, -1, 1], [0, h, 1, -1], [w, h, -1, -1]].forEach(c => { g.beginPath(); g.moveTo(c[0] + c[2] * 20, c[1] + c[3] * 3); g.lineTo(c[0] + c[2] * 3, c[1] + c[3] * 3); g.lineTo(c[0] + c[2] * 3, c[1] + c[3] * 20); g.stroke(); }); }
+        else if (f === 9) { g.fillStyle = '#8b5a2b'; g.fillRect(0, 0, w, 8); g.fillRect(0, h - 8, w, 8); g.fillRect(0, 0, 8, h); g.fillRect(w - 8, 0, 8, h); g.strokeStyle = '#5a3a1e'; g.lineWidth = 1; for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo(0, 4 + i * h / 12); g.lineTo(8, 4 + i * h / 12 + 3); g.moveTo(w - 8, 4 + i * h / 12); g.lineTo(w, 4 + i * h / 12 + 3); g.stroke(); } }
+        g.restore();
+    };
     const drawPic = (g, s, sc, ox, oy, ui) => {
         g.save(); g.translate(ox, oy); g.scale(sc, sc); const pic = s.pic; g.fillStyle = CC.PALETTE[pic.bg] || '#fff'; g.fillRect(0, 0, PICW, PICH);
+        if (pic.bgStyle) drawBg(g, pic.bgStyle, PICW, PICH);
         pic.regions.forEach((rg, i) => {
             const f = s.fills[i]; path(g, rg); g.fillStyle = f ? CC.PALETTE[f.c] : '#fffdf6'; g.fill();
             if (f && f.st) { g.save(); path(g, rg); g.clip(); const b = bbox(rg), col = CC.PALETTE[f.c];
@@ -151,10 +232,41 @@
                 else if (f.st === 4) { const gr = g.createLinearGradient(0, b[1], 0, b[3]); gr.addColorStop(0, lighten(col, .6)); gr.addColorStop(1, darken(col, .18)); g.fillStyle = gr; g.fillRect(b[0], b[1], b[2] - b[0], b[3] - b[1]); }
                 g.restore(); }
         });
-        for (const q of s.strokes) { if (!q.pts.length) continue; g.save(); path(g, pic.regions[q.rg]); g.clip(); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = CC.PALETTE[q.c]; g.lineWidth = 2 + q.size * 3; g.beginPath(); g.moveTo(q.pts[0][0], q.pts[0][1]); for (const p of q.pts) g.lineTo(p[0], p[1]); if (q.pts.length === 1) g.lineTo(q.pts[0][0] + .1, q.pts[0][1]); g.stroke(); if (q.glow) { g.fillStyle = '#fff'; q.pts.forEach((p, n) => { if (n % 3 === 0) g.fillRect(p[0] + ((n * 7) % 5) - 2, p[1] + ((n * 11) % 5) - 2, 1.5, 1.5); }); } g.restore(); }
+        for (const q of s.strokes) { if (!q.pts.length) continue; g.save(); path(g, pic.regions[q.rg]); g.clip(); g.lineCap = q.cap || 'round'; g.lineJoin = 'round'; g.strokeStyle = CC.PALETTE[q.c]; g.lineWidth = q.w != null ? q.w : 2 + q.size * 3; if (q.a != null) g.globalAlpha = q.a; g.beginPath(); g.moveTo(q.pts[0][0], q.pts[0][1]); for (const p of q.pts) g.lineTo(p[0], p[1]); if (q.pts.length === 1) g.lineTo(q.pts[0][0] + .1, q.pts[0][1]); g.stroke();
+            if (q.grain) { g.fillStyle = CC.PALETTE[q.c]; q.pts.forEach((p, n) => { if (n % 2 === 0) g.fillRect(p[0] + ((n * 13) % 7) - 3, p[1] + ((n * 5) % 7) - 3, 1.3, 1.3); }); }
+            if (q.glow) { g.fillStyle = '#fff'; q.pts.forEach((p, n) => { if (n % 3 === 0) g.fillRect(p[0] + ((n * 7) % 5) - 2, p[1] + ((n * 11) % 5) - 2, 1.5, 1.5); }); } g.restore(); }
         g.strokeStyle = '#262230'; g.lineWidth = 2; g.lineJoin = 'round'; for (const rg of pic.regions) { path(g, rg); g.stroke(); }
         for (const q of s.stamps) drawStamp(g, q);
+        if (pic.frame) drawFrame(g, pic.frame, PICW, PICH);
         g.restore();
     };
+    /* ---- stickers: 20 hand-drawn shapes in 4 colours each = 80 in the catalogue ---- */
+    const SHAPES = [
+        { id: 'star', name: 'Star', d(g, x, y, r, c) { g.fillStyle = c; star5(g, x, y, r); } },
+        { id: 'heart', name: 'Heart', d(g, x, y, r, c) { g.fillStyle = c; g.beginPath(); g.moveTo(x, y + r * .8); g.bezierCurveTo(x - r * 1.4, y - r * .2, x - r * .6, y - r * 1.2, x, y - r * .4); g.bezierCurveTo(x + r * .6, y - r * 1.2, x + r * 1.4, y - r * .2, x, y + r * .8); g.fill(); } },
+        { id: 'flower', name: 'Flower', d(g, x, y, r, c) { g.fillStyle = c; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; g.beginPath(); g.arc(x + Math.cos(a) * r * .55, y + Math.sin(a) * r * .55, r * .42, 0, TAU); g.fill(); } g.fillStyle = '#ffe14a'; g.beginPath(); g.arc(x, y, r * .3, 0, TAU); g.fill(); } },
+        { id: 'sparkle', name: 'Sparkle', d(g, x, y, r, c) { g.fillStyle = c; g.beginPath(); g.moveTo(x, y - r); g.quadraticCurveTo(x + r * .16, y - r * .16, x + r, y); g.quadraticCurveTo(x + r * .16, y + r * .16, x, y + r); g.quadraticCurveTo(x - r * .16, y + r * .16, x - r, y); g.quadraticCurveTo(x - r * .16, y - r * .16, x, y - r); g.fill(); } },
+        { id: 'rainbow', name: 'Rainbow', d(g, x, y, r, c) { g.strokeStyle = c; g.lineWidth = r * .3; g.lineCap = 'round'; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(x, y + r * .5, r - i * r * .3, Math.PI, TAU); g.stroke(); } } },
+        { id: 'crown', name: 'Crown', d(g, x, y, r, c) { g.fillStyle = c; g.beginPath(); g.moveTo(x - r, y + r * .5); g.lineTo(x - r, y - r * .5); g.lineTo(x - r * .45, y + r * .1); g.lineTo(x, y - r * .8); g.lineTo(x + r * .45, y + r * .1); g.lineTo(x + r, y - r * .5); g.lineTo(x + r, y + r * .5); g.closePath(); g.fill(); } },
+        { id: 'cloud', name: 'Cloud', d(g, x, y, r, c) { g.fillStyle = c; [[-.5, .1, .42], [0, -.22, .55], [.5, .1, .42]].forEach(q => { g.beginPath(); g.arc(x + q[0] * r, y + q[1] * r, q[2] * r, 0, TAU); g.fill(); }); g.fillRect(x - r * .9, y, r * 1.8, r * .4); } },
+        { id: 'sun', name: 'Sun', d(g, x, y, r, c) { g.fillStyle = c; for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; g.beginPath(); g.moveTo(x + Math.cos(a) * r * .6, y + Math.sin(a) * r * .6); g.lineTo(x + Math.cos(a + .22) * r, y + Math.sin(a + .22) * r); g.lineTo(x + Math.cos(a - .22) * r, y + Math.sin(a - .22) * r); g.closePath(); g.fill(); } g.beginPath(); g.arc(x, y, r * .55, 0, TAU); g.fill(); } },
+        { id: 'moon', name: 'Moon', d(g, x, y, r, c) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.fillStyle = '#101218'; g.beginPath(); g.arc(x + r * .45, y - r * .18, r * .86, 0, TAU); g.fill(); } },
+        { id: 'leaf', name: 'Leaf', d(g, x, y, r, c) { g.fillStyle = c; g.beginPath(); g.moveTo(x - r, y + r); g.quadraticCurveTo(x - r, y - r, x + r, y - r); g.quadraticCurveTo(x + r, y + r, x - r, y + r); g.fill(); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - r * .8, y + r * .8); g.lineTo(x + r * .8, y - r * .8); g.stroke(); } },
+        { id: 'cherry', name: 'Cherry', d(g, x, y, r, c) { g.fillStyle = c; g.beginPath(); g.arc(x - r * .5, y + r * .45, r * .45, 0, TAU); g.fill(); g.beginPath(); g.arc(x + r * .5, y + r * .45, r * .45, 0, TAU); g.fill(); g.strokeStyle = '#2f9e6e'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x - r * .5, y + r * .1); g.quadraticCurveTo(x, y - r, x + r * .4, y - r); g.moveTo(x + r * .5, y + r * .1); g.quadraticCurveTo(x + r * .5, y - r * .5, x + r * .4, y - r); g.stroke(); } },
+        { id: 'gem', name: 'Gem', d(g, x, y, r, c) { g.fillStyle = c; g.beginPath(); g.moveTo(x - r, y - r * .2); g.lineTo(x - r * .4, y - r); g.lineTo(x + r * .4, y - r); g.lineTo(x + r, y - r * .2); g.lineTo(x, y + r); g.closePath(); g.fill(); g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - r, y - r * .2); g.lineTo(x + r, y - r * .2); g.moveTo(x, y + r); g.lineTo(x - r * .4, y - r); g.moveTo(x, y + r); g.lineTo(x + r * .4, y - r); g.stroke(); } },
+        { id: 'cat', name: 'Cat', d(g, x, y, r, c) { g.fillStyle = c; g.beginPath(); g.arc(x, y + r * .1, r * .8, 0, TAU); g.fill(); g.beginPath(); g.moveTo(x - r * .8, y - r * .3); g.lineTo(x - r * .65, y - r); g.lineTo(x - r * .2, y - r * .6); g.closePath(); g.fill(); g.beginPath(); g.moveTo(x + r * .8, y - r * .3); g.lineTo(x + r * .65, y - r); g.lineTo(x + r * .2, y - r * .6); g.closePath(); g.fill(); g.fillStyle = '#101218'; g.beginPath(); g.arc(x - r * .28, y, r * .1, 0, TAU); g.fill(); g.beginPath(); g.arc(x + r * .28, y, r * .1, 0, TAU); g.fill(); } },
+        { id: 'fish', name: 'Fish', d(g, x, y, r, c) { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, r * .8, r * .5, 0, 0, TAU); g.fill(); g.beginPath(); g.moveTo(x + r * .6, y); g.lineTo(x + r, y - r * .45); g.lineTo(x + r, y + r * .45); g.closePath(); g.fill(); g.fillStyle = '#101218'; g.beginPath(); g.arc(x - r * .45, y - r * .1, r * .1, 0, TAU); g.fill(); } },
+        { id: 'butterfly', name: 'Butterfly', d(g, x, y, r, c) { g.fillStyle = c; [[-.5, -.35], [.5, -.35], [-.45, .3], [.45, .3]].forEach(q => { g.beginPath(); g.ellipse(x + q[0] * r, y + q[1] * r, r * .42, r * .34, q[1] < 0 ? -.4 : .4, 0, TAU); g.fill(); }); g.fillStyle = '#3a3f48'; g.fillRect(x - 1, y - r * .7, 2, r * 1.4); } },
+        { id: 'snowflake', name: 'Snowflake', d(g, x, y, r, c) { g.strokeStyle = c; g.lineWidth = Math.max(1, r * .12); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.stroke(); g.beginPath(); g.moveTo(x + Math.cos(a) * r * .6, y + Math.sin(a) * r * .6); g.lineTo(x + Math.cos(a + .5) * r * .85, y + Math.sin(a + .5) * r * .85); g.moveTo(x + Math.cos(a) * r * .6, y + Math.sin(a) * r * .6); g.lineTo(x + Math.cos(a - .5) * r * .85, y + Math.sin(a - .5) * r * .85); g.stroke(); } } },
+        { id: 'bow', name: 'Bow', d(g, x, y, r, c) { g.fillStyle = c; g.beginPath(); g.moveTo(x, y); g.lineTo(x - r, y - r * .5); g.lineTo(x - r, y + r * .5); g.closePath(); g.fill(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + r, y - r * .5); g.lineTo(x + r, y + r * .5); g.closePath(); g.fill(); g.beginPath(); g.arc(x, y, r * .22, 0, TAU); g.fill(); } },
+        { id: 'balloon', name: 'Balloon', d(g, x, y, r, c) { g.fillStyle = c; g.beginPath(); g.ellipse(x, y - r * .2, r * .55, r * .7, 0, 0, TAU); g.fill(); g.beginPath(); g.moveTo(x - r * .1, y + r * .48); g.lineTo(x + r * .1, y + r * .48); g.lineTo(x, y + r * .62); g.closePath(); g.fill(); g.strokeStyle = '#8a929c'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y + r * .62); g.quadraticCurveTo(x + r * .2, y + r, x - r * .1, y + r * 1.1); g.stroke(); } },
+        { id: 'cupcake', name: 'Cupcake', d(g, x, y, r, c) { g.fillStyle = c; g.beginPath(); g.moveTo(x - r * .6, y - r * .1); g.lineTo(x + r * .6, y - r * .1); g.lineTo(x + r * .42, y + r * .8); g.lineTo(x - r * .42, y + r * .8); g.closePath(); g.fill(); g.fillStyle = '#ffb3d1'; g.beginPath(); g.arc(x - r * .32, y - r * .25, r * .34, 0, TAU); g.fill(); g.beginPath(); g.arc(x + r * .32, y - r * .25, r * .34, 0, TAU); g.fill(); g.beginPath(); g.arc(x, y - r * .45, r * .36, 0, TAU); g.fill(); g.fillStyle = '#e84a4a'; g.beginPath(); g.arc(x, y - r * .8, r * .14, 0, TAU); g.fill(); } },
+        { id: 'rocket', name: 'Rocket', d(g, x, y, r, c) { g.fillStyle = c; g.beginPath(); g.moveTo(x, y - r); g.quadraticCurveTo(x + r * .45, y - r * .2, x + r * .35, y + r * .6); g.lineTo(x - r * .35, y + r * .6); g.quadraticCurveTo(x - r * .45, y - r * .2, x, y - r); g.fill(); g.beginPath(); g.moveTo(x - r * .35, y + r * .3); g.lineTo(x - r * .8, y + r * .8); g.lineTo(x - r * .3, y + r * .62); g.closePath(); g.fill(); g.beginPath(); g.moveTo(x + r * .35, y + r * .3); g.lineTo(x + r * .8, y + r * .8); g.lineTo(x + r * .3, y + r * .62); g.closePath(); g.fill(); g.fillStyle = '#4ae8ff'; g.beginPath(); g.arc(x, y - r * .1, r * .18, 0, TAU); g.fill(); } }
+    ];
+    const SHAPE_BY = {}; SHAPES.forEach(s => { SHAPE_BY[s.id] = s; });
+    CC.SHAPE_NAMES = SHAPES.map(s => s.name);
+    CC.STICKERS = [];
+    [3, 12, 7, 4].forEach(ci => SHAPES.forEach(s => CC.STICKERS.push({ name: CC.PNAMES[ci][0].toUpperCase() + CC.PNAMES[ci].slice(1) + ' ' + s.name, shape: s.id, c: ci })));
+    const drawSticker = (g, q) => { const sk = CC.STICKERS[q.sk] || CC.STICKERS[0], sh = SHAPE_BY[sk.shape]; if (!sh) return; g.save(); sh.d(g, q.x, q.y, (q.sz || 12) * .5, CC.PALETTE[sk.c] || '#ffe14a'); g.restore(); };
     if (isNode) module.exports = CC; else root.NRColor = CC;
 })(typeof window !== 'undefined' ? window : globalThis);

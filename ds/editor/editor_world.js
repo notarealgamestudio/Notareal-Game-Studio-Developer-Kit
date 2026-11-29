@@ -6,13 +6,15 @@ function worldTab(main) {
     const box = el('div', { class: 'pane worldpane' });
     if (!P.world) {
         box.append(el('h2', {}, '🌍 World builder'), el('p', {}, 'Build open games: towns, houses, fields, dungeons and side-view stages joined by doors. Put people, enemies, items, chests, shops, signs and triggers on the maps, and give them rules like "when the player talks to Maya, if they have the key, give $50". Everything runs on this computer.'),
-            el('div', { class: 'row' }, el('button', { class: 'big', onclick: () => { syncWorldTilesets(); P.world = NRWorld.starterTown(P, (P.style || 'classic') + '_town'); castStarter(); dirty = true; renderAll(); } }, '🏘 Start from the Town starter (town, house, field, side-view cliffs, a quest)'),
+            el('div', { class: 'row' }, el('button', { class: 'big', onclick: () => { syncWorldTilesets(); P.world = NRWorld.starterTown(P, (P.style || 'classic') + '_town'); if (P.console === 'ds') P.world.panel = true; castStarter(); dirty = true; renderAll(); } }, '🏘 Start from the Town starter (town, house, field, side-view cliffs, a quest)'),
                 el('button', { class: 'big', onclick: () => { syncWorldTilesets(); P.world = NRWorld.moonlightHoller(P, (P.style || 'classic') + '_town'); castStarter(); dirty = true; renderAll(); } }, '🌙 Moonlight Holler DS preset (bottom screen: map, world, items, chests)'),
-                el('button', { class: 'big alt', onclick: () => { syncWorldTilesets(); P.world = NRWorld.newWorld(); P.world.maps.push(NRWorld.newMap('Map 1', 32, 24, 'topdown', (P.style || 'classic') + '_town')); P.world.maps[0].entities.push(NRWorld.entity('start', 4, 4)); dirty = true; renderAll(); } }, '⬜ Empty world')));
+                el('button', { class: 'big alt', onclick: () => { syncWorldTilesets(); P.world = NRWorld.newWorld(); P.world.maps.push(NRWorld.newMap('Map 1', 32, 24, 'topdown', (P.style || 'classic') + '_town')); P.world.maps[0].entities.push(NRWorld.entity('start', 4, 4)); if (P.console === 'ds') P.world.panel = true; dirty = true; renderAll(); } }, '⬜ Empty world')));
         main.append(box); return;
     }
     syncWorldTilesets();
     const Wd = P.world; if (wsel.map >= Wd.maps.length) wsel.map = 0;
+    /* every DS town game uses its bottom screen: turn the Map / World / Items / Chests panel on unless it was set off */
+    if (P.console === 'ds' && Wd.panel == null) Wd.panel = true;
     const m = Wd.maps[wsel.map], tsl = worldTilesetList(), ts = tsl.find(t => t.id === m.tileset) || tsl[0];
     // ---------------- left: maps
     const left = el('div', { class: 'wleft' }, el('h3', {}, 'Maps'));
@@ -55,6 +57,7 @@ function worldTab(main) {
             for (const e of m.entities) {
                 const x = e.x * Z, y = e.y * Z, T = NRWorld.TEMPLATES[e.t];
                 if (e.t === 'trigger') { g.strokeStyle = '#f0f'; g.setLineDash([4, 3]); g.strokeRect(x, y, (+e.props.w || 1) * Z, (+e.props.h || 1) * Z); g.setLineDash([]); }
+                if (e.t === 'power') { if (typeof NR2DPowers !== 'undefined') NR2DPowers.draw(g, x + 2, y + 2, Z - 4, e.props.power, 0); if (wsel.ent === e.id) { g.strokeStyle = '#ff0'; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, Z - 2, Z - 2); g.lineWidth = 1; } continue; }
                 const sn = e.props.sprite || (e.t === 'start' || e.t === 'npc' || e.t === 'shop' ? 'hero' : T.icon), s = spr[sn];
                 if (s && sn !== 'none' && e.t !== 'door' && e.t !== 'sign' && e.t !== 'chest' && e.t !== 'save') g.drawImage(s.im, 0, 0, s.w, s.h, x + Z / 2 - s.w * wsel.zoom / 4, y + Z - s.h * wsel.zoom / 2, s.w * wsel.zoom / 2, s.h * wsel.zoom / 2);
                 else { g.fillStyle = { door: '#a0522d', sign: '#c19a6b', chest: '#d4a017', save: '#5ef', trigger: 'rgba(255,0,255,.25)', spawner: '#f44' }[e.t] || '#fff'; g.fillRect(x + 3, y + 3, Z - 6, Z - 6); }
@@ -114,6 +117,7 @@ function fieldInput(type, val, set, opts = {}) {
     if (type === 'number') return el('input', { type: 'number', value: val == null ? 0 : val, style: 'width:70px', oninput: e => set(+e.target.value) });
     if (type === 'bool') return el('input', { type: 'checkbox', ...(val ? { checked: '' } : {}), onchange: e => set(e.target.checked) });
     const sel = (list) => el('select', { onchange: e => set(e.target.value) }, el('option', { value: '' }, '—'), ...list.map(([v, t]) => { const o = el('option', { value: v }, t); if (String(v) === String(val)) o.selected = true; return o; }));
+    if (type === 'power') return sel((typeof NR2DPowers !== 'undefined' ? NR2DPowers.LIST : []).map(w => [w.id, w.name]));
     if (type === 'map') return sel(W.maps.map(m => [m.id, m.name]));
     if (type === 'item') return sel(W.items.map(i => [i.id, i.name]));
     if (type === 'sprite') { const s = el('select', { onchange: e => { let v = e.target.value; if (v.startsWith('lib:')) { const L = LIB.sprites.find(x => x.id === v.slice(4)); const key = 'npc_' + L.id; P.sprites[key] = spriteRef(L); v = key; } set(v); renderAll(); } }, el('option', { value: '' }, '—'));
@@ -127,8 +131,8 @@ function fieldInput(type, val, set, opts = {}) {
     if (type === 'tile') return el('input', { type: 'number', min: 0, value: val || 0, style: 'width:60px', oninput: e => set(+e.target.value) });
     return el('input', { value: val || '', oninput: e => set(e.target.value) });
 }
-const PROP_TYPES = { name: 'text', lines: 'text', text: 'text', sprite: 'sprite', ai: 'ai', hp: 'number', damage: 'number', speed: 'number', drop: 'text', item: 'item', count: 'number', toMap: 'map', toX: 'number', toY: 'number', needItem: 'item', invisible: 'bool', stock: 'text', w: 'number', h: 'number', once: 'bool', every: 'number', max: 'number', solid: 'bool', move: 'move' };
-const PROP_LABEL = { lines: 'What they say (one line each)', drop: 'Drops (money:5 or item:count)', toMap: 'Goes to map', toX: 'Arrive at x', toY: 'Arrive at y', needItem: 'Needs item', invisible: 'Invisible', stock: 'Sells (item:price, …)', every: 'Every (seconds)', max: 'At most', once: 'Only once', w: 'Width (tiles)', h: 'Height (tiles)', ai: 'Behaviour', move: 'Moves' };
+const PROP_TYPES = { name: 'text', lines: 'text', text: 'text', sprite: 'sprite', ai: 'ai', hp: 'number', damage: 'number', speed: 'number', drop: 'text', item: 'item', count: 'number', toMap: 'map', toX: 'number', toY: 'number', needItem: 'item', invisible: 'bool', stock: 'text', w: 'number', h: 'number', once: 'bool', every: 'number', max: 'number', solid: 'bool', move: 'move', power: 'power' };
+const PROP_LABEL = { lines: 'What they say (one line each)', drop: 'Drops (money:5 or item:count)', toMap: 'Goes to map', toX: 'Arrive at x', toY: 'Arrive at y', needItem: 'Needs item', invisible: 'Invisible', stock: 'Sells (item:price, …)', every: 'Every (seconds)', max: 'At most', once: 'Only once', w: 'Width (tiles)', h: 'Height (tiles)', ai: 'Behaviour', move: 'Moves', power: 'Power' };
 function entityInspector(e, m) {
     const T = NRWorld.TEMPLATES[e.t], box = el('div', {});
     box.append(el('h3', {}, T.label), el('p', { class: 'hint' }, T.about), el('small', {}, `at ${e.x}, ${e.y}`));
@@ -223,7 +227,7 @@ async function pcContext() {
 async function exportPC() {
     if (!P) return;
     let Q = P;
-    if (!P.world || !P.world.maps.length) {
+    if (!P.world || !P.world.maps.length || P.worldFromPlatformer) {
         if (!P.levels || !P.levels.length) { notify('Make a World or platformer game first.'); return; }
         Q = JSON.parse(JSON.stringify(P)); NRWorld.fromPlatformer(Q, true); syncWorldTilesets(); Q.worldTilesets = P.worldTilesets;     // platformer levels become side-view World maps
     }

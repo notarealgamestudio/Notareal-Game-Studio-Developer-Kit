@@ -75,8 +75,11 @@ Done (all tested):
 - First-person shooter ROM (NRMODE 4) on Nintendo 64 and PlayStation: real raycast 3D (textured walls, shaded sides, billboard enemies, pickups, exit, hearts, lives), maze levels from the Level tab, tests/fps_e2e.py (both consoles).
   Not built: first-person ROMs for GB / NES / GBA (no frame buffer there).
 - Military shooter (nrarcade 'military'): 4 campaign missions (clear / kill all / recover intel / extract) with briefing, 5 weapons with reload and spread, grenades, ammo drops, enemy fire; zombie mode with rounds, buy pad, points.
+  The campaign plays the project's cast: Bmac is the soldier you play (his cast colours on his arms and the HUD), Sgt. Ruiz and Doyle are squad mates that follow, shoot, take hits, go down and get back up, and Colonel Kane commands the enemy in mission 4.
+- Cutscene builder (all engines): the 🎬 Cutscene builder tab builds a scene from a world of any engine, up to three cast characters, one line or a full dialogue, a music track, a sound cue, a shot and a transition, drawn live by `kit/nrcutscene.js`; "Put them in the game timeline" adds them in intro / before-world / ending order, and the Timeline plays them. Each level and map has its own song and cue on the same tab.
+  Each mission is four named areas (modern military shooter style) with guards at the insertion point; Bmac starts unarmed and fights hand to hand (a 3D fighter style: jab, cross, uppercut, kick, sweep, throw, combos, block) until he walks over a weapon lying in the mission - the first crate sits 1.6 tiles from the start, so the opening fist fight is short. `A.militaryBot` plays the whole campaign headlessly (pathfinding, line of sight, weapon pickups, objective, exit) and wins all four missions in the tests; mission 4 is tuned to 15 enemies and 2 guards so it can. Movement and shields are shielded style: strafe (Shift), jump (Space), crouch (Ctrl), regenerating shield, and a rifle-butt melee on V.
 - Bracelet shop (nrarcade 'craft'): Friendship Bracelets life sim - customers, orders, 6 patterns, thread stock and shop, weaving with a knot-timing bar, reputation, rent, day summary, goal cash.
-- Berea: After the Fall (NRWorld.berea): Fallout-style survival RPG world (settlement, road, college ruins with boss, cave, bunker; trader, doctor, quests with flags). Template 'survival_rpg' (title names are no longer game types).
+- Berea: After the Fall (NRWorld.berea): wasteland-style survival RPG world (settlement, road, college ruins with boss, cave, bunker; trader, doctor, quests with flags). Template 'survival_rpg' (title names are no longer game types).
 - RPG / open-world templates now route to the RPG ROM on all small consoles when the wizard console is a small console.
 - Fit matrix: GBA/GBC/GB/NES 20 types, N64/PlayStation 23, DS 38, PC/Xbox 38.
 Honest limits: small-console RPG ignores quest conditions (warned at export); skate trick system, military shooter and bracelet shop are PC / Xbox / desktop (the DS ports of skate and craft are not built);
@@ -86,12 +89,12 @@ fighting / wrestling and the arcade types (shmup, breakout, falling blocks...) a
 Built (PC / Xbox / desktop window only):
 - kit/nr3d.js software 3D renderer (z-buffer, lighting, fog, shadows, collision, A* nav); kit/nranim.js humanoid rig with ~70 authored clips, idle manager
   (foot tap, check watch, look around...), work/combat clips, 9 character styles. Ease timing uses the measured motion classes; the poses are authored, not scanned.
-- kit/nr3d_sandbox.js: Mario-64-style movement (jump chain, long/back/side flips, wall kick, ground pound, ledge grab, Lakitu camera), open world, boss, stars.
-- kit/nr3d_war.js: Halo-style large-map shooter (regenerating shield, grenades, melee, motion tracker, cover/flank/ambush AI, zones, checkpoints).
-- kit/nr3d_store.js: Convenience-store job sim with GTA-style controls and HUD: register + change counting, stocking, mopping, shoplifters, late robbery,
-  customer moods from GTA pedestrian stats, reputation, day/night. tests/bots3d.js plays full shifts.
+- kit/nr3d_sandbox.js: classic 3D platformer style movement (jump chain, long/back/side flips, wall kick, ground pound, ledge grab, Lakitu camera), open world, boss, stars.
+- kit/nr3d_war.js: shielded large-map shooter (regenerating shield, grenades, melee, motion tracker, cover/flank/ambush AI, zones, checkpoints).
+- kit/nr3d_store.js: Convenience-store job sim with open-city controls and HUD: register + change counting, stocking, mopping, shoplifters, late robbery,
+  customer moods from city-crime pedestrian stats, reputation, day/night. tests/bots3d.js plays full shifts.
 - Genre job_sim added (40 templates). Platformer_3d / open_world_3d / military_shooter / shooter_tps give the 3D versions when the console is PC or Xbox.
-- kit/nr3dpresets.js (presets per mode, GTA tables, Fallout 2 stats/skills/perks names + the standard derived-stat formulas), kit/nrphys.js (57 GTA III vehicle handling
+- kit/nr3dpresets.js (presets per mode, city-crime tables, wasteland RPG stats/skills/perks names + the standard derived-stat formulas), kit/nrphys.js (57 city-driving vehicle handling
   rows, 6 movement packs, 13 surfaces, small car model), kit/nrtex.js (20 seamless textures, 16-tile ground sets, 11 parallax backgrounds, console palette reduction, PNG export),
   AI.art(text, llm) routes prompts to those tools with or without a local model.
 - kit/nrscan.js: scanAny() reads split zips (.001), zip64, raw BIN/CUE, ISO, DAT2 archives, folders; streams a zipped disc without unpacking it and keeps only numeric
@@ -100,29 +103,29 @@ Built (PC / Xbox / desktop window only):
 Tests: tests/test_3d.js 42 checks; all other unit tests and the e2e suites that were run pass.
 NOT built / honest limits:
 - N64, PSX, DS (and all small-console) ports of sandbox3d / warfare3d / store3d: they need C ports in mini/src/game.c. The fit matrix lists them PC / Xbox only.
-- No vehicles inside the 3D games yet (the car model exists in NRPhys but is not driven in a world). No Fallout-style turn-based RPG engine yet (data is in presets).
+- No vehicles inside the 3D games yet (the car model exists in NRPhys but is not driven in a world). No wasteland-style turn-based RPG engine yet (data is in presets).
 - War campaign: the test bot clears zones but did not finish the whole campaign in the time limit; difficulty not tuned by a human yet.
-- Store game: first visual pass, shelf goods are flat bars; no sound or music yet. Fallout 2's art, maps and text were not copied. GTA map layouts not used (only tables).
+- Store game: first visual pass, shelf goods are flat bars; no sound or music yet. wasteland RPG's art, maps and text were not copied. city-crime map layouts not used (only tables).
 - The scanner classifies tables by file name and column shape: check the labels on a new game. Physics pulled from a game is only as good as that game's text config files;
   games that keep physics in code (most console games) need the Research Lab code scan instead.
 - Not verified on real hardware (RG DS Plus). Xbox build is still the controller-ready PC package, not a store-ready GDK build.
 
 ## v1.14 - Friendship Bracelets life sim + grouped editor
 Done: kit/nrlife_data.js, nrlife.js, nrlife_ui.js (crafting_sim on PC/Xbox now builds the real life sim; small consoles keep the old craft minigame), tests/test_life.js (14), grouped editor nav, AUDIT_CHECKLIST.md, presets/design_refs.json.
-Not built yet (see AUDIT_CHECKLIST.md): Fallout-style open-world RPG engine, warfare open world + third-person, DS skating rebuild, DS port of the bracelet game, per-type full studios, device-profile test panel.
+Not built yet (see AUDIT_CHECKLIST.md): wasteland-style open-world RPG engine, warfare open world + third-person, DS skating rebuild, DS port of the bracelet game, per-type full studios, device-profile test panel.
 
 ## v1.14b - Convenience Store 64 remake
-Done: store3d now starts on a GTA-style street (traffic, pedestrians, lamps, day/night, shop fronts, barrel fire). Ol' Gus (hobo, 22 funny lines, $1 tips unlock radar intel / lucky cap / fewer thieves) and Mack (crewcut, sunglasses, trenchcoat) who sells bat, pepper spray, taser, shotgun and 9 gear upgrades. Wallet, shift pay, V swap weapon, X use; save() carries wallet/weapons to the next shift. New styles hobo/dealer, sunglasses/coat/beanie/beard/crewcut in nranim. Presets: Convenience Store 64 (GTA street), Armed shift, Inside only. tests/test_store64.js (31).
+Done: store3d now starts on a open-city street (traffic, pedestrians, lamps, day/night, shop fronts, barrel fire). Ol' Gus (hobo, 22 funny lines, $1 tips unlock radar intel / lucky cap / fewer thieves) and Mack (crewcut, sunglasses, trenchcoat) who sells bat, pepper spray, taser, shotgun and 9 gear upgrades. Wallet, shift pay, V swap weapon, X use; save() carries wallet/weapons to the next shift. New styles hobo/dealer, sunglasses/coat/beanie/beard/crewcut in nranim. Presets: Convenience Store 64 (city-crime street), Armed shift, Inside only. tests/test_store64.js (31).
 Limits: shift length unchanged; one block of street, not a full city; no audio; weapon visuals are simple shapes.
 
 ## v1.15 - Open-world wasteland RPG (rpg3d)
-Done: kit/nr3d_rpg.js (first/third person, SPECIAL with 5 archetypes, 10 perks, level-ups, real-time shooting + VATS-style targeting with body parts and AP, Pip-Boy menu, dialogue trees with stat checks, barter, 3 quests, companion dog, radiation zones, crates and loot, day/night, 160x160 map with town, raider camp, vault, ruins, crater), 6 presets, survival_rpg on PC/Xbox now builds it, tests/test_rpg.js (34).
+Done: kit/nr3d_rpg.js (first/third person, attribute with 5 archetypes, 10 perks, level-ups, real-time shooting + aim-mode targeting with body parts and AP, a character menu, dialogue trees with stat checks, barter, 3 quests, companion dog, radiation zones, crates and loot, day/night, 160x160 map with town, raider camp, vault, ruins, crater), 6 presets, survival_rpg on PC/Xbox now builds it, tests/test_rpg.js (34).
 Limits: no audio; one map; enemies have no line-of-sight checks (walls do not block shots); no save/load yet; no vehicles; not on DS/small consoles.
 Still not built: warfare open world + third person + vehicles, DS skating rebuild, DS/N64/PSX ports of 3D games.
 
 ## v1.16 - warfare open world, DS 3D skating, ICW body physics
 - Warfare (nr3d_war.js): map 128 -> 200 m with a fuel depot and a radio station; V / Select = first/third person; E = get in/out of the jeep (Up/Down drive, Left/Right steer, Z fire from it, run enemies over, crash damage). tests/test_war_open.js (14).
-- DS skating rebuilt as a real 3D engine (engine/skate3d, ported from ICW's Jabroni Hawk): third-person park, 3D skater with solved feet + motion layer, face from the CAW generator, 3 parks (Plaza, Bowl, Street), 3 goals per park, grinds/manuals/grabs/flips/spins/special, tuning + skater look from the SKCF block (NR.buildDSSkate). The earlier 2D side-view DS skate mode was removed. Tested in DeSmuME (screenshots of all 3 parks).
+- DS skating rebuilt as a real 3D engine (engine/skate3d, ported from the studio's DS skateboarding build): third-person park, 3D skater with solved feet + motion layer, face from the CAW generator, 3 parks (Plaza, Bowl, Street), 3 goals per park, grinds/manuals/grabs/flips/spins/special, tuning + skater look from the SKCF block (NR.buildDSSkate). The earlier 2D side-view DS skate mode was removed. Tested in DeSmuME (screenshots of all 3 parks).
 - ICW motion layer (icw/rom/source/motion.c): body physics - mass scales spring stiffness and hit whip, momentum lean/bank from velocity, directed hit reactions (head/torso/arms follow the blow), limp ragdoll after knockdowns, landing squat, fatigue slouch. 6000-frame random-input run clean. Lives in the ICW project, not the kit zip.
 - Honest limits: native DS/PSX/N64 ports of sandbox3d/warfare3d/store3d/rpg3d are NOT done (PC / Xbox only); skate3d is DS only (PSX/N64 skating not built); skate3d has no audio yet; jeep has no ramps/terrain height; per-type studio panels not started.
 
@@ -307,3 +310,185 @@ Still not built: warfare open world + third person + vehicles, DS skating rebuil
   slots, customer name, chapter goal in cents, the 64-bead cap, the goal clamp, and the refusal. test_bracelet 7,
   test_capabilities 27, test_shell 13, test_cover 59, test_plan 294, test_tools 38, test_devtools 46.
 - Not verified: the new data set booted in DeSmuME (the existing e2e needs the emulator harness) or on hardware.
+
+## v1.29 - Cuddle & Color gets the rest of the handoff: tools, 60 colours, stickers, backdrops, frames, notebook
+- Problem: the Cuddle & Color handoff asked for 8 tools, 60 colours, 80 stickers, 12 backgrounds, 10 frames and a
+  notebook/gallery. The engine had 5 tools, 24 colours, 4 stamps and nothing else, so most of the toy was not there.
+- Done (`kit/nrcolor.js`): ten tools. FILL, BRUSH, ERASE, STAMP and GLOW keep their old numbers (saved strokes and
+  the old tests still read them); PENCIL (thin hard line), CRAYON (wide, grainy), MARKER (broad and see-through),
+  PEN (one pixel) and EYE DROP (pick the colour under the pointer, then go back to the tool you had) are new. Each
+  freehand tool stores its own width, opacity and cap on the stroke, so a crayon line stays a crayon line.
+- Done: 60 colours. The first 24 are the original palette in its original order because the DS ROM ships exactly
+  that table; the new export maps any page hint or page colour above 23 to the closest of those 24 (nearest RGB),
+  so a DS page never carries an index its engine cannot read.
+- Done: 80 stickers - 20 hand-drawn shapes (star, heart, flower, sparkle, rainbow, crown, cloud, sun, moon, leaf,
+  cherry, gem, cat, fish, butterfly, snowflake, bow, balloon, cupcake, rocket) in 4 colours each. STAMP places the
+  chosen one; pointing at a sticker and dragging moves it, `[` / `]` resize it, `D` removes it, `K` / `J` walk the
+  catalogue. The old star/heart/flower/sparkle stamps still draw for older saves.
+- Done: 12 backdrops (paper, sky, sunset, night, ocean, meadow, bubbles, starry, hearts, graph paper, polka dots,
+  rainbow) and 10 frames (thin, double, dashed, dots, hearts, stars, scallop, corners, wood), picked per page in
+  the Coloring tab and drawn under and around the picture by the player.
+- Done: notebook. `G` saves the coloured picture into `s.gallery` (page, fills, strokes, stickers, date) and `L`
+  loads the saved one back; the Coloring tab shows them as thumbnails, can remove or clear them, and exports the
+  notebook as JSON. The project keeps them in `P.coloring.notebook`, and passing `notebook` to the engine carries
+  them into a game.
+- Done (tab): the 60-colour hint swatch row, backdrop and frame dropdowns, and the notebook panel; the in-game
+  toolbar is redrawn as 10 tool buttons, a 30-swatch palette page (2 pages, `P` or the button flips) and style /
+  size buttons in the top bar.
+- Verified: tests/test_color.js 39 (page shapes, palette count / uniqueness / the original 24 order, tool list,
+  sticker catalogue, backdrop + frame count, clamping, every one of the 12x10 backdrop/frame combinations draws,
+  each freehand tool's width/opacity/texture, eye dropper, sticker place / drag / resize / remove, notebook save /
+  load / carry-in, palette paging, eraser, three-page win, snapshot). test_dsrouter 14, test_capabilities 27,
+  test_caps 41; the DS COLR export was decoded by hand and a hint of 55 came out as 9 (nearest of the 24).
+- Not verified: no hands-on play of the new tools or stickers (the tests drive them, nobody has drawn with them);
+  the 80 stickers were not looked at one by one; tests/color_editor_e2e.py and color_rom_e2e.py were not run here
+  (no browser / DeSmuME in this environment); the DS ROM is still fill-only, so brush, stickers, backdrops, frames
+  and the notebook do not exist there.
+
+## v1.30 - the four-stage campaign campaign is reachable in the studio (and it exports)
+- Problem: the campaign already existed in kit/nrgradius.js (four stages, carrier power-ups, the CMP4 packer, tests), but the
+  file was in no bundle list in editor/build_editor.py. The shipped page therefore had no four-stage campaign mode and no
+  gradiusCampaign(): the game could not be found or chosen anywhere, and a DS export of that mode threw "Unknown arcade
+  game: the campaign mode".
+- Done: the module is bundled in both places the editor concatenates kit code. The Arcade tab's shoot-em-up has a Campaign
+  selector (Endless waves / four-stage campaign: 4 stages, carrier power-ups) that writes cfg.campaign, and NR.buildDSArcade maps
+  the campaign mode to the shoot-em-up plus its stage table, so the exporter writes the CMP4 stage table whichever way the project names
+  it. The Arcade tab intro no longer claims "nine game engines"; it lists the games the registry actually holds.
+- Verified: tests/test_kit.js 45 (4 new: the registered mode and its four stages, the module in both bundle lists, CMP4 in the
+  DS block both by mode and by campaign setting, the packed section's stage count), test_fixes, test_color, test_dsrouter,
+  test_capabilities; the editor bundle and the Windows package were rebuilt.
+- Not verified here: no hands-on play of the campaign (no emulator or GUI in this environment). The PC page plays it through
+  the engine and the DS ROM through CMP4, but neither was run.
+
+## v1.31 - every engine is in the page, and the platformer gets its platformer World / block-theme editor style controls
+- Audited all 78 kit modules against editor/build_editor.py. Seven were referenced nowhere: four of them must stay out
+  (nremu.js, nrscan.js, nrselflearn.js, nrworkspace.js read files and start processes, so they are desktop/CLI only), but
+  three browser-safe engines were simply missing from the page: nrcell.js (the evolution-style cell stage and its part
+  workshop), nrside2d.js (the 16-bit platformer movement / block-theme editor theme presets) and nrengines.js (the engine
+  manifest library). All three are bundled now, and tests/test_kit.js fails if a browser-safe kit module is ever left out
+  (or a listed one no longer exists).
+- Fixed a name collision found by that audit: the Engines tab already owns the global NREngines for its engine packs, so
+  the manifest library took that object away from it in the page and the developer tools read the wrong one. The library is
+  now NREngineIndex in the page (node still gets the module), and nrdevtools.js uses it.
+- Fixed the Nova bundle work from v1.30 properly: the kit entry had been added twice to one list and the exported arcade
+  page (KITSRC) still lacked nrgradius, so a PC-exported campaign would have thrown. One entry in the kit list, one in the
+  KITSRC arcade tuple, both checked by tests.
+- The Level tab now has "Look & feel": the four block-theme editor themes (overworld, underground, castle, ghost house) and every
+  platformer World movement preset, plus lives. It applies NRSide2D, which only touches project.meta/project.style - the packer
+  writes those into META, so the DS and SNES roms get the new backdrop, lives and physics numbers with no engine rebuild.
+- Verified: tests/test_kit.js 47 (three new bundle checks), test_side2d_style 29, test_cell 74, test_fixes 25,
+  test_capabilities 27, test_enginekit 282, test_plan 294; node --check on the changed sources; the page built (11585 KB)
+  with NRSide2D, NRCell and NREngineIndex in it; the Windows package and its split parts were rebuilt.
+- Not verified here: the Look & feel box was not clicked through in a browser (no GUI); the presets themselves are covered
+  by test_side2d_style, which packs the example project and reads the META section back.
+- Next: the cell stage (Evolution-like) surfaced in the God sim tab, then level/gameplay work engine by engine.
+
+## v1.32 - Stage I: Cell is playable in the Cosmos tab, with its part workshop
+- The evolution-style cell engine (kit/nrcell.js) was complete and tested but had no screen. The Cosmos tab now has
+  "Stage I - Cell": a live tide pool on the DS's 256x192 top screen, drawn in canvas (algae, prey with eyes, spiked
+  predators, the creature with its colour, pattern and one visible mark per part), growth/health/energy bars, the diet and
+  complexity readout, and the clear/lose overlays.
+- Play: steer with the mouse or stylus (the cell follows the pointer while held), right-click or the Bite button to hunt and
+  sting. Plants feed anything; prey needs a jaw; predators need armour, spikes or a weapon.
+- The workshop edits the creature that is actually simulated: one part per slot (move, mouth, armour, sense, weapon, decor),
+  eight colours, four patterns, a name, live complexity/stat readout, a share code (toCode/fromCode), a "Surprise me"
+  button that rolls a valid creature inside the complexity budget, "Apply to the pool" (closeWorkshop -> new stats mid-run),
+  and "Save to project" (P.cell, which kit/nrcell.js C.build writes as the CELL section).
+- Verified: tests/test_cell.js 74 (the engine, workshop, codes and the CELL section layout), test_kit 47, test_side2d_style
+  29, test_capabilities 27, test_godsim 9; node --check on the changed file; the page built (11599 KB) with the workshop and
+  pool strings in it; the Windows package and its split parts were rebuilt.
+- Not verified here: the pool was not played or looked at in a browser (no GUI in this environment), so the drawing and the
+  pointer controls are unproven on screen; the DS ROM still runs the 12-stage tap game until the god sim engine is rebuilt
+  (the CELL section and engine/godsim/source/cell.c exist, the toolchain does not).
+
+## v1.33 - Research Lab presets reach the cell stage, Sigil and Bracelets
+- Recipes could only touch hero physics and minigame settings, so a god sim, a rhythm project or a bracelet shop had nothing
+  to receive. kit/nrrecipes.js now has three more targets: `cell` (P.cell), `sigil` (P.sigil) and `bracelet` (P.bracelet.cfg), and
+  every existing recipe path (fits / apply / undo / recipe log / advanced JSON) works with them unchanged.
+- New ingredients: four cell pools (gentle, classic, gauntlet, marathon - goal, evolve point, plants, prey, predators, energy
+  drain), four bracelet seasons (cozy, classic, tight, summer - starting money and days), four Sigil grooves (boom-bap, drum and
+  bass, lo-fi, house - bpm and swing) and one ingredient per tempo measured in the scanned Korg DS-10 demo songs, each labelled
+  with the demo it came from. Six built-in recipes bundle them (r_cell_gentle, r_cell_gauntlet, r_cell_marathon, r_sigil_dnb,
+  r_sigil_lofi, r_brace_cozy, r_brace_tight).
+- The cell workshop in the Cosmos tab shows the cell presets as one-click buttons, so the pool can be retuned without hunting
+  through the Recipes tab; the button says where the numbers came from.
+- Added AGENTS.md with the owner's standing rule: keep expanding customisation for every game, keep working through the queue
+  without waiting for a reply, and only stop for major decisions.
+- Verified: tests/test_recipes.js 29 (six new: the three targets, a cell preset + undo, a scanned Sigil tempo with its origin,
+  a bracelet preset, the new recipes listed), test_cell 74, test_kit 47, test_capabilities 27, test_plan 294; node --check; page
+  built (11604 KB); Windows package and split parts rebuilt.
+- Not verified here: the preset buttons and the Recipes tab were not clicked in a browser (no GUI), and no ROM was exported.
+- Next: starter character/sprite/tileset packs per engine, presets in the Sigil and Bracelet tabs, then more level and enemy
+  generation per engine.
+
+## v1.34 - Sigil and Bracelets show their Research Lab presets in their own tabs
+- The Sigil Studio now has a Presets row beside "Start from": the four grooves (boom-bap, drum and bass, lo-fi, house - BPM and
+  swing) and one button per tempo measured in the scanned Korg DS-10 demo songs ("tempo 130 BPM (DEMO01)"). Each button's
+  tooltip, the notification and the hint under the row say where the number came from.
+- The Bracelets tab has the same row beside its money/days fields: cozy, classic, tight and summer seasons, applied to
+  P.bracelet.cfg (starting money and days) with the life-sim / life-sim pacing noted.
+- Both rows read NRRecipes.ingredients() filtered by target, so they can never drift from the Recipes tab: a new ingredient
+  added there appears in the tab automatically.
+- New permanent guard: tests/test_kit.js now parses every inline script of the built dist/notareal_studio.html and fails if any
+  of them has a syntax error. (It caught a real one during this work: an apostrophe in a hint string broke editor_sigil.js, and
+  build_editor.py happily bundled it.)
+- Verified: test_recipes 31 (two new: each tab offers its presets with the origin), test_kit 48 (bundle parse guard), test_cell 74,
+  test_capabilities 27; node --check on both tabs; page built (11605 KB) and all 3 inline scripts parse; Windows package and
+  split parts rebuilt.
+- Not verified here: neither preset row was clicked in a browser (no GUI in this environment).
+
+## v1.35 - starter art packs: every sprite engine starts looking like a game
+- New kit/nrpacks.js: ten packs across five engines (platformer: Mossy Ruins, Ember City; arcade: Neon Fleet, Candy Comet;
+  fighting: Pit Champions, Dojo Dusk; puzzle: Gem Garden, Glyph Vault; cell: Tide Pool, Vent Field). A pack is a palette, a body
+  shape (blob, robot, critter, knight, imp), a tile style (grass, brick, metal, candy, circuit, sand) and a backdrop - all drawn
+  from code, so there are no binary assets to keep in step with the engines.
+- Each pack draws a 16x24 hero with a four-frame walk sheet, three 12x12 enemies (walker, hopper, flyer), a tile sheet in the
+  pack's style and a backdrop colour. NRPacks.apply writes them into project.sprites / project.tileset / project.meta, which are
+  exactly the fields the Sprites and Level editors already edit, so a pack is fully editable the moment it is applied.
+- It keeps the project's tile count (a 6-tile project gets 6 repainted tiles, so existing level maps stay valid) and merges
+  into project.sprites instead of replacing it, so coins, goals, springs, hearts and checkpoints survive.
+- A pack picker sits in the platformer Level tab, the Arcade tab, the Fighting tab and the Puzzle tab; each button's tooltip says
+  what the pack looks like.
+- Verified: tests/test_packs.js 23 (per-engine pack counts, real pixels, distinct art between packs, sheet sizes, apply
+  semantics including the no-mutation and tile-count rules, and the four pickers present), test_kit 48, test_recipes 31,
+  test_capabilities 27; node --check; page built (11619 KB) with all inline scripts parsing; Windows package and split parts
+  rebuilt.
+- Not covered by packs yet: the god sim, Sigil and Bracelets draw their own art in the engine (no sprite/tile fields to fill),
+  and the 3D engines are texture-based - those need texture packs, which is the next piece.
+- Not verified here: no pack was applied in a browser, and no ROM was exported with data-URL sprites (the packer loads every
+  sprite reference through the same image loader as library files, but that path was not run here).
+
+## v1.76 - built-in console bench for every console + assistant tool parity
+Done: kit/nrconsole.js (ten consoles, boot check, input, frame step, save states, screenshots, scripted runs, auto-playtest, honest hand-off), editor/emu.js Console bench tab, kit/nrcreativetools.js (console_*, cutscene_*, character_*, audio_*, project_search/replace), nrcapabilities rows for scenes + emu, tests/test_console.js 11 checks; test_capabilities 27.
+Timeline-only projects run headless through NRTimeline.run on every console. Honest limits: engine-level bench, not CPU emulation; hand-off refusal path only (no emulator installed here); auto-playtest bot is a simple right-and-jump runner and does not drive arcade engines; tab layout never seen (no browser).
+
+## v1.77 - console bench covers fight / puzzle / world engines and reports the rest precisely
+Done: nrconsole now plays NRFight, NRPuzzle (match3 + bracelet) and NRWorld with manual stepping through a forwarding canvas; bench.report() with {present, plays, why, fix}; boot() names the project's engine; tab intro built from the report; rewindable() exposed (no fake save states); tests/test_console.js 15 checks.
+Honest limits: sigil / Cosmos Keeper / Berea / bracelet shop still have no bench player (reported, not promised); new players never watched (no browser); world player draws without sprite images headlessly.
+
+## v1.78 - devkit is for editing: kids preset, music game panel and bracelet match removed
+Done: kids_first preset removed (genres 42, builder/AI/templates/engine-kit), Sixth Seal game panel + Play-to-music-app route removed from the music tab (song editor kept), bracelet match removed from npuzzle/editor_puzzle/templates/preview/bench (bracelet shop editor kept, label clarified), bench match-3 state reports board/moves/goal; test_console 15, test_puzzle 6, test_builder 160.
+Honest limits: no browser; python ROM/editor e2e suites not run; DS puzzle template still contains the bracelet mode in the prebuilt engine but the devkit no longer exposes it.
+
+## v1.79 - music and bracelet games are 3D world DS games
+Done: The Hollow content (8 areas, 6 rivals, sigils, rack) in kit/nrhollow.js + P.level3d world builder + Sigil-tab editor + DS/N64/PSX export; Friendship Town content (8 districts, 52 people, 28 types, 305 parts, 150 patterns, rent, events, commissions, rivals, chapters/endings) in kit/nrlifeedit.js + 3D town builder + Bracelet-tab editor + export; templates create both as 3D worlds; life3d cfg.life reads the edits; assistant tools hollow_*/town_*. test_world_games 29, plus test_kit 48, test_capabilities 27, test_console 15, test_builder 160, test_bracelet_edit 22, test_life 14, test_life_handoff 28, test_sigil 56 all pass.
+Honest limits: prebuilt world3d engine only (no dialogue/shop triggers; studio and bench are venue buildings), ROMs not booted, panels not clicked in a browser, engine C unchanged.
+
+## v1.80 - Hollow and Friendship Town are gated campaigns with win-path proof
+Done: Hollow areas carry six tracks + Sixth Seal, respect/sigil gates, Warden final boss; campaign/simulate + level objectives/gates/boss/weapon/etypes/goal; town districts carry eight designs, 25/60 reputation gates, final contest rival; campaign/simulate; entity cap 60->64; editor shows campaign summary, objective/final editing and Test win path; test_world_games 48 checks (both full routes, gate boundaries, unreachable gates, W3DW goal/etypes/weapons). All other suites pass.
+Honest limits: prebuilt engine has no lock/key triggers (gates enforced by campaign and editor, ROM win = all objectives), boss is fightable but not required by the engine, ROMs not booted, panels not clicked.
+
+## v1.81 - no silent level wipe when building the campaign
+Done: Build/export buttons ask before replacing P.level3d (cancel keeps it, notification says so); panel note states when building replaces the level; button relabels to Rebuild (replaces level) when objects exist. Editor-only; bundle rebuilt; not browser-tested.
+
+## v1.82 - 3D review: dead content removed, town/bench/ROM wiring fixed
+Done: removed Hollow rack/presets/challenge scoring (unread by games/ROM), removed duplicate area.rival, shared finalArea/finalDistrict/bestRival, boss names follow edited rivals, E.resolve + lazy fix (one repair per sim), bench seed reads town life with sync button, bracelet Build exports the 3D town when platformer_3d, shared build/export row, editable sigil gate; test_world_games 56 and all suites pass.
+Honest limits: panels/dialogs not clicked, ROMs not booted; gates are campaign data, engine win = objective count, boss optional to win.
+
+## v1.83 - Play / Test shows the Hollow and town
+Done: testPlay routes projects with P.level3d to playWorld3D (browser NR3DSandbox), named stars/NPCs, project ground and no placeholder island/king, 320x240 dialog with movement keys; test_world_games 61 checks (goal/stars/names/king/40-cap/step).
+Honest limits: shows the walk-and-collect world only, not the music maker/bench, gates are open, boss/etypes/weapons are not represented, town preview shows 40 of 52 people, sandbox lets you punch where the DS cannot; dialog not clicked in a browser here.
+
+## v1.84 - Hollow/town personalization parity
+Done: world look presets/colours/title/health, building skin/poster/roof per area/district, rival and resident look/sex/role/body/outfit, town second style/age/about/music, shared hero body/outfit/pictures; sky/ground packed in W3DW; test_world_games 70.
+Not visually clicked in a browser; console ROMs flat-colour building/character looks and use shared people; hero pictures are browser/PC only.

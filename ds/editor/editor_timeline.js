@@ -98,7 +98,20 @@ function tlInspector(s, steps, redraw) {
         el('button', { class: 'mini alt', title: 'Duplicate', onclick: () => { const c = JSON.parse(JSON.stringify(s)); c.id = TL.newId(); c.title = (c.title + ' copy').slice(0, 30); steps.splice(i + 1, 0, c); TLS.sel = c.id; redraw(); } }, '⧉'), el('button', { class: 'mini alt', onclick: () => { steps.splice(i, 1); TLS.sel = null; redraw(); } }, '🗑 Delete')));
     box.append(el('p', { class: 'hint' }, ty.about || ''));
     /* what the section is */
-    if (s.type === 'cutscene') box.append(el('div', {}, el('input', { value: s.speaker, placeholder: 'Who talks', style: 'width:160px', oninput: e => set('speaker', e.target.value.slice(0, 23)) }), el('textarea', { rows: 3, class: 'wide', maxlength: 160, oninput: e => set('text', e.target.value) }, s.text || '')));
+    if (s.type === 'cutscene') {
+        box.append(el('div', {}, el('input', { value: s.speaker, placeholder: 'Who talks', style: 'width:160px', oninput: e => set('speaker', e.target.value.slice(0, 23)) }), el('textarea', { rows: 3, class: 'wide', maxlength: 160, oninput: e => set('text', e.target.value) }, s.text || '')));
+        /* every cutscene can be built visually: world, characters, text and audio, then played by the timeline */
+        if (typeof NRCutscene !== 'undefined') {
+            const sc = s.scene ? NRCutscene.norm(s.scene) : null, w = sc && NRCutscene.worldOf(P, sc.world);
+            box.append(el('div', { class: 'row wrap' }, el('button', { class: 'alt', onclick: () => {
+                P.cutscenes = NRCutscene.scenes(P);
+                const scene = sc ? NRCutscene.norm(sc) : NRCutscene.fromStep(s, P);
+                if (!P.cutscenes.some(x => x.id === scene.id)) P.cutscenes.push(scene);
+                SCS.id = scene.id; tab = 'scenes'; dirty = true; renderAll();
+            } }, '🎬 Open in the Cutscene builder'),
+                el('small', { class: 'hint' }, sc ? (NRCutscene.ENGINE_NAME[sc.engine] || sc.engine) + ' · ' + (w ? w.name : 'no world') + ' · ' + (sc.cast || []).join(', ') + ' · ' + (sc.music == null ? 'no music' : (NRCutscene.music(P)[sc.music] || {}).name || 'song') : 'This is a plain text card. Build it in the Cutscene builder to give it a world, characters and audio.')));
+        }
+    }
     if (s.type === 'title') box.append(el('label', {}, 'Subtitle ', el('input', { value: s.text, class: 'wide', oninput: e => set('text', e.target.value.slice(0, 50)) })));
     if (s.type === 'loading') box.append(el('div', { class: 'row wrap' }, el('label', {}, 'Tip shown ', el('input', { value: s.text, class: 'wide', oninput: e => set('text', e.target.value.slice(0, 60)) })), el('label', {}, 'Seconds ', el('input', { type: 'number', min: 1, max: 30, value: (s.dur || 120) / 60, style: 'width:60px', onchange: e => set('dur', Math.max(1, Math.min(30, +e.target.value || 2)) * 60) }))));
     if (s.type === 'credits') box.append(el('textarea', { rows: 5, class: 'wide', oninput: e => set('text', e.target.value) }, s.text || ''), el('p', { class: 'hint' }, 'One line per row. The first line is shown big.'));

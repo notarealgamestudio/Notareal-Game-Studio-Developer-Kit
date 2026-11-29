@@ -19,4 +19,20 @@ const back = R.importRecipe({}, R.exportRecipe(mine)); t('recipe export/import r
 const sc = R.fromScan({ games: { 'Test Game': { vehicles: { speedy: { maxKmh: 301 }, slow: { maxKmh: 40 } } } } }); t('scanned vehicles become ingredients with their origin', sc.length === 4 && sc[0].origin === 'scanned from Test Game' && sc[0].set.maxSpeed === 301 && sc[2].set.maxSpeed === 60);
 R.extra = sc; const P2 = { arcade: { mode: 'race', cfg: {} } }; t('scanned ingredient fits and applies', R.fits(P2, sc[0]).fits && (R.apply(P2, sc[0]), P2.arcade.cfg.maxSpeed === 301));
 const d = R.describe(P); t('describe gives editable JSON of the touched settings', Object.keys(d).length === 3); d[Object.keys(d)[1]].laps = 5; R.setFromDescribe(P, d); t('editing it writes back', P.arcade.cfg.laps === 5);
+/* the newer engines are recipe targets too */
+const E3 = { cell: { goal: 24, canEvolveAt: 12, plants: 14, prey: 5, predators: 3, energyDrain: 0.055 }, sigil: { bpm: 92, swing: 3 }, bracelet: { cfg: { startMoney: 60, days: 28 } } };
+t('cell, sigil and bracelet are recipe targets', R.targets(E3).map(x => x.target).sort().join() === 'bracelet,cell,sigil');
+const gent = R.ingredients().find(i => i.id === 'cell:gentle');
+t('a cell preset applies to the pool', !!gent && (R.apply(E3, gent), E3.cell.goal === 16 && E3.cell.predators === 1));
+t('undo restores the cell pool', R.undo(E3) && E3.cell.goal === 24 && E3.cell.predators === 3);
+const tempo = R.ingredients().find(i => i.id === 'sigil:tempo:130');
+t('a DS-10 scanned tempo applies to Sigil', !!tempo && /Korg DS-10/.test(tempo.origin) && (R.apply(E3, tempo), E3.sigil.bpm === 130));
+const cozy = R.ingredients().find(i => i.id === 'brace:cozy');
+t('a bracelet preset applies to the shop', !!cozy && (R.apply(E3, cozy), E3.bracelet.cfg.days === 35 && E3.bracelet.cfg.startMoney === 100));
+t('the engine recipes are listed', ['r_cell_gentle', 'r_sigil_dnb', 'r_brace_cozy'].every(id => R.RECIPES().some(r => r.id === id)));
+/* the two tabs offer their recipes as one-click presets, with the origin in the button's title */
+const FSR = require('fs'), PSR = require('path');
+const sigSrc = FSR.readFileSync(PSR.join(__dirname, '..', 'editor', 'editor_sigil.js'), 'utf8'), brSrc = FSR.readFileSync(PSR.join(__dirname, '..', 'editor', 'editor_bracelet.js'), 'utf8');
+t('the Sigil tab offers its presets with their origin', /target === 'sigil'/.test(sigSrc) && /NRRecipes\.ingredients\(\)/.test(sigSrc) && /from ' \+ i\.origin/.test(sigSrc));
+t('the Bracelet tab offers its presets with their origin', /target === 'bracelet'/.test(brSrc) && /NRRecipes\.ingredients\(\)/.test(brSrc) && /from ' \+ i\.origin/.test(brSrc));
 console.log('recipe tests', ok, 'pass', bad, 'fail'); process.exit(bad ? 1 : 0);

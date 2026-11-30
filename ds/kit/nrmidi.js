@@ -68,7 +68,14 @@
             for (const n of mid.notes) {
                 if (n.t0 >= maxSec) continue; const frame = Math.round(n.t0 * FPS), vel = Math.max(1, Math.min(31, n.vel >> 2)); let v, note = n.note, dur = Math.max(1, Math.round((Math.min(n.t1, maxSec) - n.t0) * FPS));
                 if (mid.tracks[n.track].drum) { v = DR[n.note]; if (v === undefined) continue; if (v === 2 && drop.hat) continue; const key = v + ':' + frame; if (seen.has(key)) continue; seen.add(key); dur = 0; }
-                else { v = vmap[n.track]; if (v === undefined || v < 0) continue; if (v === 6 && drop.pad) continue; if (v === 5 && drop.lead2 && mid.tracks[n.track].count < 80) continue; if (dur > 510) dur = 510; }
+                else {
+                    v = vmap[n.track]; if (v === undefined || v < 0) continue;
+                    /* the DS speaker is silent below ~110 Hz (MIDI 45): fold low notes up by octaves. The bass voice is monophonic, so a second
+                     * note on the same frame goes to the pad voices instead of overwriting the first. */
+                    if (v === 4) { while (note < 45) note += 12; const k = 'b:' + frame; if (seen.has(k)) v = 6; else seen.add(k); }
+                    if (v === 6 && drop.pad) continue; if (v === 5 && drop.lead2 && mid.tracks[n.track].count < 80) continue;
+                    if (dur < 8) dur = 8; if (dur > 510) dur = 510;     /* very short notes were clicks, not notes */
+                }
                 ev.push({ f: frame, v, vel, note, dur });
             }
             ev.sort((a, b) => a.f - b.f || a.v - b.v);

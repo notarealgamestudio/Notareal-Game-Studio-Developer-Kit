@@ -162,6 +162,7 @@ static float surf(float x, float z, float *gx, float *gz)          // ground hei
         if (az >= 14) return qh;
     }
     float best = 0;
+    for (int oi = 0; oi < PK->nobs; oi++) { const Obst *o = &PK->obs[oi]; if (x > o->x0 && x < o->x1 && z > o->z0 && z < o->z1 && o->h > best) best = o->h; }   /* land on top of a block instead of falling into it */
     for (int i = 0; i < PK->nramp; i++) {
         const Ramp *r = &PK->ramp[i]; float dx = x - r->x, dz = z - r->z, adz = fabsf(dz);
         if (fabsf(dx) >= r->hw || adz >= r->hd) continue;
@@ -521,6 +522,97 @@ static void fitw(char *s, int px, const u8 *font)
     int n = (int)strlen(s);
     while (n > 0 && text_width(font, s) > px) s[--n] = 0;
 }
+/* ---------------------------------------------------------------- gabagool slices, solid things, the overhead map and the touch buttons */
+static void skate_draw(void);
+#define GBN 18
+static float GB[GBN][3]; static unsigned gb_got; static int gb_n, gb_count;
+static void gb_place(void)                       /* floating slices of gabagool: a ring round the area, above the rails and above the ramps */
+{
+    gb_n = 0; gb_got = 0; gb_count = 0;
+    for (int i = 0; i < 8; i++) {
+        float a = i * 0.785398f + 0.4f, x = 11.5f * sinf(a), z = 9.0f * cosf(a);
+        for (int k = 0; k < 6; k++) { int in = 0; for (int oi = 0; oi < PK->nobs; oi++) { const Obst *o = &PK->obs[oi]; if (x > o->x0 - 1 && x < o->x1 + 1 && z > o->z0 - 1 && z < o->z1 + 1) in = 1; } if (!in) break; z += 1.5f; }
+        GB[gb_n][0] = x; GB[gb_n][1] = (i % 3 == 2) ? 2.4f : 1.2f; GB[gb_n][2] = z; gb_n++;
+    }
+    for (int i = 0; i < PK->nrail && i < 6; i++) { const Rail *r = &PK->rail[i]; if (r->kind == 2 || gb_n >= GBN) continue; GB[gb_n][0] = (r->x0 + r->x1) * 0.5f; GB[gb_n][1] = r->h + 1.0f; GB[gb_n][2] = (r->z0 + r->z1) * 0.5f; gb_n++; }
+    for (int i = 0; i < PK->nramp && gb_n < GBN; i++) { const Ramp *r = &PK->ramp[i]; GB[gb_n][0] = r->x; GB[gb_n][1] = r->h + 1.7f; GB[gb_n][2] = r->z; gb_n++; }
+}
+static void gb_draw(void)
+{
+    for (int i = 0; i < gb_n; i++) if (!((gb_got >> i) & 1)) {
+        glPushMatrix(); glTranslatef(GB[i][0] * SC, (GB[i][1] + sinf(frame * 0.08f + i) * 0.12f) * SC, GB[i][2] * SC); glRotateY(frame * 3 + i * 40); glRotateX(-55);
+        box(-0.34f, -0.025f, -0.22f, 0.34f, 0.025f, 0.22f, 214, 64, 78);              /* the slice: cured red meat */
+        box(-0.20f, 0.025f, -0.03f, 0.22f, 0.04f, 0.03f, 250, 226, 214);              /* fat marbling */
+        box(-0.28f, 0.025f, 0.10f, 0.10f, 0.04f, 0.14f, 250, 226, 214); box(-0.05f, 0.025f, -0.15f, 0.30f, 0.04f, -0.11f, 250, 226, 214);
+        glPopMatrix(1);
+    }
+}
+static void gb_collect(void)
+{
+    for (int i = 0; i < gb_n; i++) if (!((gb_got >> i) & 1)) {
+        float dx = GB[i][0] - sx, dy = GB[i][1] - (sy + 0.9f), dz = GB[i][2] - sz;
+        if (dx * dx + dy * dy + dz * dz < 2.0f) {
+            gb_got |= 1u << i; gb_count++; score += 150; sfx_blip(1175, 90); sfx_blip(1568, 90);
+            if (gb_count == gb_n) { score += 3000; say("ALL GABAGOOL! +3000"); } else { char b[40]; sprintf(b, "GABAGOOL %d/%d", gb_count, gb_n); say(b); }
+        }
+    }
+}
+/* things the skater cannot ride through at height y: obstacle blocks (unless he is above them) and the landmark building. */
+static int solid_at(float x, float z, float y, float m)
+{
+    for (int oi = 0; oi < PK->nobs; oi++) { const Obst *o = &PK->obs[oi]; if (x > o->x0 - m && x < o->x1 + m && z > o->z0 - m && z < o->z1 + m && y < o->h - 0.1f) return oi + 1; }
+    float dx = x - lmx, dz = z - lmz, u = dx * lux + dz * luz, v = dx * lvx + dz * lvz;
+    if (fabsf(u) < 4.6f * lm_su + m && v > -0.1f * lm_su - m && v < 2.3f * lm_su + m && y < 7.0f * lm_sh) return 100;
+    return 0;
+}
+static void solid_centre(int hit, float *cx, float *cz)
+{
+    if (hit >= 100) { *cx = lmx + lvx * 0.9f * lm_su; *cz = lmz + lvz * 0.9f * lm_su; }
+    else { const Obst *o = &PK->obs[hit - 1]; *cx = (o->x0 + o->x1) * 0.5f; *cz = (o->z0 + o->z1) * 0.5f; }
+}
+
+#define MAPX 4
+#define MAPY 26
+#define MAPW 128
+#define MAPH 116
+static u16 mapbuf[MAPW * MAPH];
+static float map_sc = 3.5f; static int map_sg = 1;
+static int mpx(float x) { return MAPX + MAPW / 2 + (int)(map_sg * x * map_sc); }
+static int mpy(float z) { return MAPY + MAPH / 2 + (int)(map_sg * z * map_sc); }
+static void mline(u16 *d, int x0, int y0, int x1, int y1, u16 c)
+{
+    int ax = x1 > x0 ? x1 - x0 : x0 - x1, ay = y1 > y0 ? y1 - y0 : y0 - y1, n = ax > ay ? ax : ay; if (!n) n = 1;
+    for (int i = 0; i <= n; i++) { int x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; fill_rect(d, x, y, x + 2, y + 2, c); }
+}
+static void mrect(u16 *d, float xa, float za, float xb, float zb, u16 c)
+{
+    int x0 = mpx(xa), x1 = mpx(xb), y0 = mpy(za), y1 = mpy(zb); if (x0 > x1) { int t = x0; x0 = x1; x1 = t; } if (y0 > y1) { int t = y0; y0 = y1; y1 = t; }
+    fill_rect(d, x0, y0, x1 + 1, y1 + 1, c);
+}
+static void map_build(void)                       /* the area seen from above, drawn once per level and copied in on every HUD pass */
+{
+    map_sg = cosf(PK->yaw / DEG) < 0 ? 1 : -1;      /* north-up for the way the skater faces at the start, like the camera sees it */
+    u16 *d = ui_back;
+    fill_rect(d, MAPX - 2, MAPY - 2, MAPX + MAPW + 2, MAPY + MAPH + 2, RGB15(8, 8, 10));
+    fill_rect(d, MAPX, MAPY, MAPX + MAPW, MAPY + MAPH, RGB15(PK->slab[0] * 2 / 5 >> 3, PK->slab[1] * 2 / 5 >> 3, PK->slab[2] * 2 / 5 >> 3));
+    if (PK->qh > 0) { u16 c = RGB15(PK->deck[0] >> 3, PK->deck[1] >> 3, PK->deck[2] >> 3); mrect(d, -17.5f, 12, 17.5f, 15.8f, c); mrect(d, -17.5f, -15.8f, 17.5f, -12, c); }
+    for (int i = 0; i < PK->nramp; i++) { const Ramp *r = &PK->ramp[i]; mrect(d, r->x - r->hw, r->z - r->hd, r->x + r->hw, r->z + r->hd, r->kind ? RGB15(20, 16, 8) : RGB15(24, 20, 10)); }
+    for (int i = 0; i < PK->nobs; i++) { const Obst *o = &PK->obs[i]; mrect(d, o->x0, o->z0, o->x1, o->z1, PK->qh > 0 ? RGB15(6, 20, 10) : RGB15(22, 18, 6)); }
+    for (int i = 0; i < PK->nrail; i++) { const Rail *r = &PK->rail[i]; mline(d, mpx(r->x0), mpy(r->z0), mpx(r->x1), mpy(r->z1), r->kind == 2 ? RGB15(14, 14, 18) : RGB15(26, 28, 31)); }
+    for (int y = 0; y < MAPH; y++) memcpy(&mapbuf[y * MAPW], &d[(MAPY + y) * 256 + MAPX], MAPW * 2);
+}
+static void hud_btn(u16 *d, int x0, int y0, int x1, int y1, const char *s, u16 col, u16 txt)
+{
+    fill_rect(d, x0, y0, x1, y1, RGB15(3, 3, 6)); fill_rect(d, x0, y0, x1, y0 + 1, col); fill_rect(d, x0, y1 - 1, x1, y1, col); fill_rect(d, x0, y0, x0 + 1, y1, col); fill_rect(d, x1 - 1, y0, x1, y1, col);
+    draw_text_c(d, font_ui_bin, (x0 + x1) / 2, y0 + (y1 - y0) / 2 - 4, s, txt);
+}
+#define BT_X0 138
+#define BT_X1 252
+#define BT_TY0 102
+#define BT_TY1 120
+#define BT_MY0 124
+#define BT_MY1 142
+static int menu_arm;                              /* the MENU button needs a second tap, so a stray touch does not throw the run away */
 static void skate_hud(void)
 {
     u16 *real = fb; fb = ui_back;
@@ -529,37 +621,65 @@ static void skate_hud(void)
     char t[32]; strcpy(t, CF.title); fitw(t, 170, font_big_bin);              /* a 31-char title would run off the screen */
     draw_text_c(fb, font_big_bin, 128, 2, t, RGB15(31, 31, 31));
     char b[64];
-    sprintf(b, "SCORE %d", score); draw_text(fb, font_big_bin, 8, 28, b, RGB15(31, 27, 8));
+    draw_text(fb, font_big_bin, 216, 4, "", RGB15(0, 0, 0));
     sprintf(b, "%d:%02d", timer / 3600, (timer / 60) % 60); draw_text(fb, font_big_bin, 216, 4, b, timer < 600 ? RGB15(31, 10, 10) : RGB15(31, 31, 31));
-    if (combo_n) { sprintf(b, "%d x %d", combo_pts, combo_n); draw_text(fb, font_big_bin, 8, 50, b, RGB15(12, 31, 14)); draw_text(fb, font_ui_bin, 8, 70, combo_str, RGB15(31, 31, 31)); }
-    else if (msg_t) draw_text(fb, font_big_bin, 8, 50, msg, RGB15(31, 31, 31));
-    draw_text(fb, font_ui_bin, 8, 86, "SPECIAL", RGB15(22, 22, 28));
-    fill_rect(fb, 62, 88, 164, 96, RGB15(4, 4, 6)); fill_rect(fb, 63, 89, 63 + special, 95, special >= 100 ? RGB15(31, 26, 4) : RGB15(8, 16, 28));
-    if (special >= 100) draw_text(fb, font_ui_bin, 170, 86, "B+Y IN AIR!", RGB15(31, 26, 4));
+    /* overhead map: the red cross is where you are */
+    fill_rect(fb, MAPX - 2, MAPY - 2, MAPX + MAPW + 2, MAPY + MAPH + 2, RGB15(8, 8, 10));
+    for (int y = 0; y < MAPH; y++) memcpy(&fb[(MAPY + y) * 256 + MAPX], &mapbuf[y * MAPW], MAPW * 2);
+    for (int i = 0; i < 7; i++) if (!((letters >> i) & 1)) { int x = mpx(LET[i][0]), y = mpy(LET[i][2]); fill_rect(fb, x - 1, y - 1, x + 2, y + 2, RGB15(31, 27, 4)); }
+    for (int i = 0; i < gb_n; i++) if (!((gb_got >> i) & 1)) { int x = mpx(GB[i][0]), y = mpy(GB[i][2]); fill_rect(fb, x - 1, y - 1, x + 2, y + 2, RGB15(31, 12, 20)); }
+    {
+        int cx = mpx(sx), cy = mpy(sz); if (cx < MAPX + 5) cx = MAPX + 5; if (cx > MAPX + MAPW - 6) cx = MAPX + MAPW - 6; if (cy < MAPY + 5) cy = MAPY + 5; if (cy > MAPY + MAPH - 6) cy = MAPY + MAPH - 6;
+        fill_rect(fb, cx - 5, cy - 2, cx + 6, cy + 3, RGB15(31, 31, 31)); fill_rect(fb, cx - 2, cy - 5, cx + 3, cy + 6, RGB15(31, 31, 31));
+        fill_rect(fb, cx - 4, cy - 1, cx + 5, cy + 2, RGB15(31, 2, 2)); fill_rect(fb, cx - 1, cy - 4, cx + 2, cy + 5, RGB15(31, 2, 2));
+        int hx = cx + (int)(map_sg * sinf(yaw / DEG) * 9), hy = cy + (int)(map_sg * cosf(yaw / DEG) * 9); fill_rect(fb, hx - 1, hy - 1, hx + 2, hy + 2, RGB15(31, 27, 4));
+    }
+    /* right column: score, gabagool, letters, special / balance, buttons */
+    draw_text(fb, font_ui_bin, BT_X0, 27, "SCORE", RGB15(22, 22, 28)); sprintf(b, "%d", score); draw_text(fb, font_big_bin, BT_X0, 36, b, RGB15(31, 27, 8));
+    sprintf(b, "GABAGOOL %d/%d", gb_count, gb_n); draw_text(fb, font_ui_bin, BT_X0, 55, b, RGB15(31, 14, 22));
+    for (int i = 0; i < 7; i++) { char s[2] = { LWORD[i], 0 }; draw_text(fb, font_ui_bin, BT_X0 + i * 12, 67, s, (letters >> i) & 1 ? RGB15(31, 27, 6) : RGB15(9, 9, 13)); }
     if (grind >= 0 || manual) {
         float bb = grind >= 0 ? gbal : mbal;
-        draw_text(fb, font_ui_bin, 150, 100, grind >= 0 ? "BALANCE" : "MANUAL", RGB15(22, 22, 28));
-        fill_rect(fb, 150, 112, 250, 120, RGB15(4, 4, 6)); fill_rect(fb, 199, 110, 201, 122, RGB15(20, 20, 20));
-        int bx = 200 + (int)(bb * 48); fill_rect(fb, bx - 3, 109, bx + 3, 123, fabsf(bb) > 0.7f ? RGB15(31, 8, 8) : RGB15(10, 31, 12));
+        draw_text(fb, font_ui_bin, BT_X0, 80, grind >= 0 ? "BALANCE" : "MANUAL", RGB15(22, 22, 28));
+        fill_rect(fb, BT_X0, 90, BT_X1, 98, RGB15(4, 4, 6)); fill_rect(fb, 194, 88, 196, 100, RGB15(20, 20, 20));
+        int bx = 195 + (int)(bb * 54); fill_rect(fb, bx - 3, 87, bx + 3, 101, fabsf(bb) > 0.7f ? RGB15(31, 8, 8) : RGB15(10, 31, 12));
+    } else {
+        draw_text(fb, font_ui_bin, BT_X0, 80, special >= 100 ? "SPECIAL: B+Y IN AIR" : "SPECIAL", special >= 100 ? RGB15(31, 26, 4) : RGB15(22, 22, 28));
+        fill_rect(fb, BT_X0, 90, BT_X1, 98, RGB15(4, 4, 6)); fill_rect(fb, BT_X0 + 1, 91, BT_X0 + 1 + special * 112 / 100, 97, special >= 100 ? RGB15(31, 26, 4) : RGB15(8, 16, 28));
     }
-    for (int i = 0; i < 7; i++) { char s[2] = { LWORD[i], 0 }; draw_text(fb, font_big_bin, 10 + i * 18, 102, s, (letters >> i) & 1 ? RGB15(31, 27, 6) : RGB15(8, 8, 12)); }
-    for (int i = 0; i < 3; i++) { char gl[64]; int ok = goal_ok(i); if (PK->goal[i].type == 0) sprintf(gl, "%s SCORE %d", ok ? "OK" : "-", CF.goal ? CF.goal : PK->goal[i].val); else { sprintf(gl, "%s %s", ok ? "OK" : "-", PK->goal[i].text); fitw(gl, 118, font_ui_bin); } draw_text(fb, font_ui_bin, 8, 121 + i * 10, gl, ok ? RGB15(10, 31, 12) : RGB15(22, 22, 28)); }
-    /* combo coach: seven cards on the right, the current move highlighted. This is the DS bottom screen's own UI. */
-    int active = air ? 1 : grind >= 0 ? 3 : manual ? 4 : special >= 100 ? 6 : 0;
-    draw_text(fb, font_ui_bin, 130, 22, "COMBO COACH", RGB15(24, 20, 8));
-    for (int i = 0; i < 7; i++) {
-        int y = 31 + i * 17; if (i == active) { fill_rect(fb, 128, y - 1, 252, y + 15, RGB15(18, 16, 6)); fill_rect(fb, 128, y - 1, 252, y, RGB15(31, 24, 8)); }
-        fill_rect(fb, 131, y + 2, 157, y + 13, i == active ? RGB15(31, 24, 8) : RGB15(10, 10, 14));
-        draw_text_c(fb, font_ui_bin, 144, y + 4, COACH_GLYPH[i], i == active ? RGB15(4, 4, 6) : RGB15(22, 23, 29));
-        char cn[16], cc[16]; strcpy(cn, COACH[i].name); strcpy(cc, COACH[i].combo); fitw(cn, 90, font_ui_bin); fitw(cc, 90, font_ui_bin);
-        draw_text(fb, font_ui_bin, 161, y + 1, cn, i == active ? RGB15(31, 31, 31) : RGB15(20, 21, 27));
-        draw_text(fb, font_ui_bin, 161, y + 9, cc, i == active ? RGB15(31, 27, 10) : RGB15(14, 15, 20));
-    }
-    fill_rect(fb, 0, 156, 256, 192, RGB15(2, 2, 4)); fill_rect(fb, 0, 156, 256, 157, RGB15(8, 28, 12));
-    { char h1[24]; strcpy(h1, COACH[active].hint); fitw(h1, 248, font_ui_bin); draw_text(fb, font_ui_bin, 4, 159, h1, RGB15(24, 23, 18)); }
-    draw_text(fb, font_ui_bin, 4, 171, "Z ADVANCE STORY / START QUIT", RGB15(16, 17, 22));
-    draw_text(fb, font_ui_bin, 4, 183, "THE GOLD CARD IS THE MOVE FOR NOW", RGB15(12, 13, 18));
+    hud_btn(fb, BT_X0, BT_TY0, BT_X1, BT_TY1, "TRICKS", RGB15(31, 24, 8), RGB15(31, 27, 10));
+    hud_btn(fb, BT_X0, BT_MY0, BT_X1, BT_MY1, menu_arm ? "TAP AGAIN: LEVELS" : "LEVEL SELECT", menu_arm ? RGB15(31, 6, 6) : RGB15(10, 22, 31), menu_arm ? RGB15(31, 20, 20) : RGB15(20, 26, 31));
+    /* goals and the current combo */
+    for (int i = 0; i < 3; i++) { char gl[64]; int ok = goal_ok(i); if (PK->goal[i].type == 0) sprintf(gl, "%s SCORE %d", ok ? "OK" : "-", CF.goal ? CF.goal : PK->goal[i].val); else { sprintf(gl, "%s %s", ok ? "OK" : "-", PK->goal[i].text); } fitw(gl, 246, font_ui_bin); draw_text(fb, font_ui_bin, 4, 145 + i * 10, gl, ok ? RGB15(10, 31, 12) : RGB15(22, 22, 28)); }
+    fill_rect(fb, 0, 175, 256, 192, RGB15(2, 2, 4)); fill_rect(fb, 0, 175, 256, 176, RGB15(8, 28, 12));
+    if (combo_n) { sprintf(b, "%d x %d", combo_pts, combo_n); draw_text(fb, font_big_bin, 4, 176, b, RGB15(12, 31, 14)); char cs[40]; strcpy(cs, combo_str); fitw(cs, 150, font_ui_bin); draw_text(fb, font_ui_bin, 100, 180, cs, RGB15(31, 31, 31)); }
+    else if (msg_t) { char m[40]; strcpy(m, msg); fitw(m, 246, font_big_bin); draw_text(fb, font_big_bin, 4, 176, m, RGB15(31, 31, 31)); }
     fb = real; ui_flip(fb);
+}
+/* the trick list: opened with the TRICKS button, pauses the run until BACK (or B) is tapped */
+static const char *TRICK_LINES[][2] = {
+    { "A", "HOLD = CROUCH, RELEASE = OLLIE" }, { "B", "KICKFLIP (GROUND OR AIR)" }, { "B+UP", "HEELFLIP" }, { "B+DOWN", "IMPOSSIBLE" },
+    { "B+SIDE", "SHOVE-IT (AIR: TREFLIP)" }, { "Y", "IN AIR: GRAB (+DIR = OTHERS)" }, { "X", "NEAR RAIL: GRIND (A: OLLIE OUT)" },
+    { "L+UP", "MANUAL (L+DOWN: NOSE)" }, { "SIDE", "IN THE AIR: SPIN" }, { "B+Y", "IN AIR, BAR FULL: SPECIAL" }, { "DOWN", "BRAKE" }, { "START", "END THE RUN" } };
+static void tricks_screen(void)
+{
+    sfx_stop_loop();
+    for (;;) {
+        u16 *real = fb; fb = ui_back;
+        for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(3, 2 + y / 48, 6 + y / 24));
+        fill_rect(fb, 0, 0, 256, 22, RGB15(18, 6, 26)); fill_rect(fb, 0, 22, 256, 24, RGB15(8, 28, 12));
+        draw_text_c(fb, font_big_bin, 128, 2, "TRICKS", RGB15(31, 31, 31));
+        for (int i = 0; i < 12; i++) {
+            int y = 27 + i * 11; draw_text(fb, font_ui_bin, 6, y, TRICK_LINES[i][0], RGB15(31, 24, 8)); char l[48]; strcpy(l, TRICK_LINES[i][1]); fitw(l, 196, font_ui_bin); draw_text(fb, font_ui_bin, 56, y, l, RGB15(24, 25, 31));
+        }
+        hud_btn(fb, 60, 164, 196, 186, "BACK TO THE RUN", RGB15(10, 31, 12), RGB15(20, 31, 22));
+        fb = real; ui_flip(fb);
+        for (int f = 0; f < 6; f++) {
+            skate_draw(); swiWaitForVBlank(); input_scan(); u32 kd = keys_down();
+            if (kd & (KEY_B | KEY_START)) return;
+            if (kd & KEY_TOUCH) { touchPosition tp; touch_get(&tp); if (tp.px >= 60 && tp.px <= 196 && tp.py >= 164 && tp.py <= 186) return; }
+        }
+    }
 }
 
 typedef struct { const char *name; int pts; int hand; float lift, pitch, byaw, sh, roll, torso, hipB, hipF; } Grab;
@@ -656,6 +776,7 @@ static void skate_draw(void)
         box(-0.25f, -0.25f, -0.06f, 0.25f, 0.25f, 0.06f, 255, 220, 40);
         glPopMatrix(1);
     }
+    if (!scene) gb_draw();
     lights_on();
     float h = skater->height;
     // ---- what the body is doing -> target style
@@ -846,6 +967,7 @@ static int skate_game(void)
     sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
     score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = CF.seconds * 60; best_combo = best_grind = best_manual = best_spin = gframes = mframes = 0; goal_done[0] = goal_done[1] = goal_done[2] = 0; special_on = 0;
     pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0;
+    gb_place(); map_build(); menu_arm = 0;
     say("GO! SKATE!");
     while (timer > 0) {
         frame++; timer--;
@@ -853,6 +975,12 @@ static int skate_game(void)
         u32 kd = keys_down(), kh = keysHeld(), ku = keysUp();
         if (kd & KEY_START) break;
         if (msg_t) msg_t--;
+        if (menu_arm) menu_arm--;
+        if (kd & KEY_TOUCH) {                                   /* touch buttons on the bottom screen */
+            touchPosition tp; touch_get(&tp);
+            if (tp.px >= BT_X0 && tp.px <= BT_X1 && tp.py >= BT_TY0 && tp.py <= BT_TY1) { tricks_screen(); menu_arm = 0; skate_hud(); }
+            else if (tp.px >= BT_X0 && tp.px <= BT_X1 && tp.py >= BT_MY0 && tp.py <= BT_MY1) { if (menu_arm) { sfx_stop_loop(); return 2; } menu_arm = 150; skate_hud(); }
+        }
         sfx_loop(!air && grind < 0 && !bail_t && !manual, grind >= 0 && !bail_t, spd);
         int dirx = (kh & KEY_RIGHT) ? 1 : (kh & KEY_LEFT) ? -1 : 0;
         int diry = (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? -1 : 0;
@@ -947,9 +1075,19 @@ static int skate_game(void)
                 float fx = sinf(yaw / DEG), fz = cosf(yaw / DEG);
                 if (air) { fx = sinf((yaw - spin) / DEG); fz = cosf((yaw - spin) / DEG); }
                 float nx = sx + fx * spd, nz = sz + fz * spd;
-                over_dump = 0; for (int oi = 0; oi < PK->nobs; oi++) { const Obst *o = &PK->obs[oi]; int inside = nx > o->x0 - 0.2f && nx < o->x1 + 0.2f && nz > o->z0 - 0.2f && nz < o->z1 + 0.2f;
-                    if (inside && air && sy > o->h - 0.2f) over_dump = oi + 1;
-                    else if (inside && sy < o->h - 0.1f) { if (spd > 0.1f) bail(); else spd = 0; nx = sx; nz = sz; } }
+                over_dump = 0; for (int oi = 0; oi < PK->nobs; oi++) { const Obst *o = &PK->obs[oi]; if (nx > o->x0 - 0.2f && nx < o->x1 + 0.2f && nz > o->z0 - 0.2f && nz < o->z1 + 0.2f && air && sy > o->h - 0.2f) over_dump = oi + 1; }
+                int hit = solid_at(nx, nz, sy, 0.25f);
+                if (hit) {                                                                      /* never stop dead against a wall or block: slide along it, then get pushed clear */
+                    if (!solid_at(nx, sz, sy, 0.25f)) { nz = sz; spd *= 0.9f; }
+                    else if (!solid_at(sx, nz, sy, 0.25f)) { nx = sx; spd *= 0.9f; }
+                    else {
+                        nx = sx; nz = sz; if (!air && hit < 100 && spd > 0.16f) bail(); else spd *= 0.4f;
+                        yaw += (dirx < 0 ? -7 : 7); yawvis = yaw;
+                    }
+                }
+                if (hit && fabsf(nx - sx) + fabsf(nz - sz) < 0.5f * spd) { yaw += (dirx < 0 ? -6 : 6); yawvis = yaw; spd *= 0.85f; }   /* head-on: turn away instead of pushing against it */
+                { float cx, cz; int h2 = solid_at(nx, nz, sy, 0.25f);
+                  for (int k = 0; h2 && k < 24; k++) { solid_centre(h2, &cx, &cz); float ex = nx - cx, ez = nz - cz, l = sqrtf(ex * ex + ez * ez); if (l < 0.01f) { ex = 1; ez = 0; l = 1; } nx += ex / l * 0.12f; nz += ez / l * 0.12f; h2 = solid_at(nx, nz, sy, 0.25f); } }
                 if (nx < -17.5f || nx > 17.5f) { yaw = -yaw; spin = -spin; nx = sx; spd *= 0.6f; yawvis = yaw; }
                 if (PK->qh <= 0 && fabsf(nz) >= 14.0f) { yaw = 180 - yaw; spin = -spin; nz = sz; spd *= 0.6f; yawvis = yaw; }
                 if (PK->qh > 0 && fabsf(nz) >= 14.0f) {                                           // over the coping: ride the lip or drop in
@@ -967,6 +1105,7 @@ static int skate_game(void)
             float dx = LET[i][0] - sx, dy = LET[i][1] - (sy + 0.9f), dz = LET[i][2] - sz;
             if (dx * dx + dy * dy + dz * dz < 1.6f) { letters |= 1 << i; score += 250; if (letters == 127) { score += 5000; say("ALL LETTERS!"); } }
         }
+        gb_collect();
         if (grind >= 0) { gframes++; if (gframes > best_grind) best_grind = gframes; } else gframes = 0;
         if (manual) { mframes++; if (mframes > best_manual) best_manual = mframes; } else mframes = 0;
         for (int gi = 0; gi < 3; gi++) if (!goal_done[gi] && goal_ok(gi)) { goal_done[gi] = 1; score += 1000; say("GOAL DONE! +1000"); sfx_blip(660, 100); sfx_blip(990, 100); sfx_blip(1320, 100); }
@@ -1422,10 +1561,11 @@ static void cutscene(void)
     sfx_blip(660, 40); sfx_blip(990, 40);
 }
 
+static int title_skip;                      /* 1: back from a run through the LEVEL SELECT button: straight to the menu on the level line */
 static void title_screen(void)
 {
-    menu_sel = 0; int shown = -1;
-    title_phase = 0;
+    menu_sel = title_skip ? 1 : 0; int shown = -1;
+    title_phase = title_skip ? 1 : 0; if (title_skip) { mus_play(1); title_skip = 0; }
     scenes_build(); scene = 3; cam_on = 1; hide_rider = 1;
     for (;;) {
         title_attract(&shown);                                     /* the park behind the menu, on the top screen */
@@ -1455,4 +1595,4 @@ static void title_screen(void)
     }
 }
 
-void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); load_coach(); load_campaign(); CAMP_I = 0; mus_play(0); cutscene(); title_screen(); for (;;) { int quit = skate_game(); if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % CAMP_N; glClearColor(3, 3, 5, 31); } }
+void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); load_coach(); load_campaign(); CAMP_I = 0; mus_play(0); cutscene(); title_skip = 0; for (;;) { title_screen(); for (;;) { int quit = skate_game(); glClearColor(3, 3, 5, 31); if (quit == 2) { title_skip = 1; break; } if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % CAMP_N; } } }

@@ -30,3 +30,10 @@ Not checked: audio by ear (headless emulator), levels 2-4 far-wall dressing and 
 
 ## Follow-up: music drowned by sound effects (2026-11-30)
 The user heard the MIDI songs only on the menu; in the intro and levels there were only annoying effects that followed the buttons and speed. Mailbox logging showed the music commands were being sent in every scene, so the cause was mixing and timing, not missing data: music was quiet (volume 14-45) against effects at up to 127, and the song clock ran once per drawn frame, so levels under 60 fps played slow (the same 300 frames sent about 1.6x more notes once the clock followed real time). Changes: louder music, effects at 40%, quiet rolling rumble, no looping effects in the intro, timer-based 60 Hz song clock. Still not heard by ear by me; the Dre and Goldfinger MIDIs are also sparse (few bass/pad notes), so they will sound thin whatever the volume. Entry id `ds-music-drowned-by-sfx`.
+
+## Follow-up 2 (2026-11-30): intro silence, sticking, collectibles, bottom screen
+- Intro music was inaudible: see `ds-midi-bass-inaudible` (nrmidi.js folds notes up, routes chords to pads, minimum note length).
+- Sticking on buildings and stairs: see `ds-stuck-on-solids`. The landmark building sits inside the plaza (4 m ahead and 7 m left of the spawn) and had no collision; it is now solid. Tested in DeSmuME by placing the skater against it: head-on hits turn away and slide off.
+- Gabagool: up to 18 floating slices per level (ring of 8, one above each rail, one above each ramp), +150 each, +3000 for all; drawn in `gb_draw`, collected in `gb_collect`.
+- Bottom screen: overhead map drawn once into `mapbuf` (`map_build`) with letters (yellow), gabagool (pink) and a red cross for the skater plus a yellow heading dot; TRICKS button opens a pausing trick list; LEVEL SELECT needs two taps and returns to the menu on the level line (`title_skip`).
+- Not checked: stair blocks specifically (no stair block in the first level's data), real hardware, audio by ear.

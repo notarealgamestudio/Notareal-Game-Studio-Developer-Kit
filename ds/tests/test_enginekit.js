@@ -19,6 +19,16 @@ ok(inv.byId.frontier3d.kind === 'editor-rom', 'Frontier is marked editor + ROM')
 ok(inv.byId.cell.kind === 'studio-only', 'the Cell stage is marked studio / PC only');
 ok(sum.withGaps >= 6, 'the inventory exposes real gaps (' + sum.withGaps + ')');
 
+/* The library PNG decoder behind every prerender, title card and store picture: an unfilter fix once left it
+   shearing rows into colour noise, so the hills must come back as hills. */
+const hills = K.image('lib:backgrounds/hills.png');
+ok(hills && hills.w === 256 && hills.h === 192, 'a library PNG decodes at its own size');
+if (hills) {
+    const cols = new Set(); for (let i = 0; i < hills.data.length; i += 4) cols.add(hills.data[i] + ',' + hills.data[i + 1] + ',' + hills.data[i + 2]);
+    ok(cols.size < 128, 'a library PNG decodes cleanly (' + cols.size + ' colours, not noise)');
+    ok(hills.data[0] === 110 && hills.data[1] === 180 && hills.data[2] === 250, 'the first pixel is the sky blue the file holds');
+}
+
 for (const kit of K.KITS) {
     let P;
     try { P = K.start(kit.id, { seed: 4, title: 'Test ' + kit.id }); } catch (e) { ok(false, kit.id + ' starts: ' + e.message); continue; }

@@ -98,7 +98,10 @@ Checked in a browser (the built studio served over HTTP, cloud Chromium): the Ed
 the Wrestling (DS), Wrestling (N64), 3D world (DS) and Trick sports (DS) starters, their edit screens render every
 canvas (text, sprites, textures, backgrounds, prerendered graphics) with no script errors, the prerendered graphics
 panel draws the engine's own frame and title card, and "Play it" boots the DS trick-sports engine to its title menu,
-starts the game on Enter and draws the 3D parking-lot scene. Sample art: `ds/build/shots/art/`.
+starts the game on Enter and draws the 3D parking-lot scene. All 30 engine starters also build their prerender in
+node at the engine's own resolution with clean art (`ds/build/shots/engines_all.png`), after fixing the library PNG
+decoder, which had been unfiltering each row against the RGBA output instead of the previous row's channel layout and
+sheared every prerender into colour noise outside the browser. Sample art: `ds/build/shots/art/`.
 
 Not verified: the prebuilt DS / N64 / PSX ROMs only carry the data sections their engines already read — a console
 engine that samples a face/body texture needs the engine rebuilt (the N64 template ROM was rebuilt for the AKIM player,

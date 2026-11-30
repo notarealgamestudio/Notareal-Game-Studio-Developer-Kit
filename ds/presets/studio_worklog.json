@@ -29,17 +29,20 @@
     "editor/editor_sprite3d.js: Character look row (hair, beard, eyes, paint, outfit, accent, scar, heel) and console technique picker, saved on the model; uploads are marked manual.",
     "kit/nrdevtools.js: art_knowledge returns technique and the character option lists; art_bake describes the passes; char_wrap takes look options and returns the look.",
     "tests/test_artstyle.js: 40 checks (console signatures, character variety, export-console remaking).",
-    "docs/AI_KNOWLEDGE.md: the console pass table and the character-look API."
+    "docs/AI_KNOWLEDGE.md: the console pass table and the character-look API.",
+    "kit/nrenginekit.js: the PNG decoder behind every engine prerender, title card and store picture now unfilters each row against the previous row in the file's own channel layout; it used to read the previous row out of the 4-byte RGBA output, which sheared library art into colour noise in node (the browser's <img> path hid it).",
+    "tests/test_enginekit.js: three checks that a library PNG decodes at its size, cleanly (under 128 colours) with the file's own first pixel."
    ],
    "verification": [
     "node tests/test_artstyle.js: 40 pass, 0 fail.",
     "test_kit, test_devtools, test_sprite3d, test_export_console, test_templates, test_wrestling64, test_enginekit all pass.",
     "node --check editor/editor_sprite3d.js passes.",
-    "Contact sheets inspected: nine consoles of the same hero pre-render, nine of one face, nine grass tilesets, six different characters, four costumes, five skies - all visibly different."
+    "Contact sheets inspected: nine consoles of the same hero pre-render, nine of one face, nine grass tilesets, six different characters, four costumes, five skies - all visibly different.",
+    "All 30 engine kits start and prerender at their engine resolution, fully painted, with clean art and the hero sprite drawn (contact sheet ds/build/shots/engines_all.png); before the decoder fix these were colour noise."
    ],
    "limits": [
-    "No engine ROM was rebuilt for the new textures in this job; the prebuilt ROMs keep their old textures until re-exported.",
-    "The studio was not clicked through in a browser for the new controls at the time this entry was written; the kit paths behind them are tested."
+    "The prebuilt DS / N64 / PSX ROMs keep the data their engines already read; a console engine that samples a new face/body texture needs the engine rebuilt.",
+    "The whole screen is not run through the console art pass: the prerender keeps its UI text crisp while the textures, tilesets and backgrounds it draws are already baked for the console."
    ],
    "files": [
     "kit/nrartstyle.js",

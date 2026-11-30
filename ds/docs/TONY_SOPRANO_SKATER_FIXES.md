@@ -27,3 +27,6 @@ Not checked: audio by ear (headless emulator), levels 2-4 far-wall dressing and 
 - If a DS 3D object appears tiny, mirrored or in the wrong place, look for coordinates over 32 m (x0.25).
 - Test harness: tap keys ~8 frames with ~14 between, wait ~260 frames for splash+intro, one emulator per process.
 - Never claim sound works from a headless run; check the mailbox and say audio was not heard.
+
+## Follow-up: music drowned by sound effects (2026-11-30)
+The user heard the MIDI songs only on the menu; in the intro and levels there were only annoying effects that followed the buttons and speed. Mailbox logging showed the music commands were being sent in every scene, so the cause was mixing and timing, not missing data: music was quiet (volume 14-45) against effects at up to 127, and the song clock ran once per drawn frame, so levels under 60 fps played slow (the same 300 frames sent about 1.6x more notes once the clock followed real time). Changes: louder music, effects at 40%, quiet rolling rumble, no looping effects in the intro, timer-based 60 Hz song clock. Still not heard by ear by me; the Dre and Goldfinger MIDIs are also sparse (few bass/pad notes), so they will sound thin whatever the volume. Entry id `ds-music-drowned-by-sfx`.

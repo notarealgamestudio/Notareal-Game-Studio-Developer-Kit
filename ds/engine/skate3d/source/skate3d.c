@@ -175,15 +175,16 @@ static float surf(float x, float z, float *gx, float *gz)          // ground hei
 
 // ---- sound effects (ARM7 mailbox voices: 12-13 square, 14 noise; the music engine owns the rest)
 static int sfx_roll_on, sfx_grind_on, sfx_t;
-static void sfx_blip(int hz, int vol) { static int rr; snd_psg_ch(12 + (rr ^= 1), 2, hz, vol, 64); }
-static void sfx_noise(int hz, int vol) { snd_noise_ch(14, hz, vol, 64); }
+/* Effects sit well under the music: they were at full volume (rolling hiss, bail crash) and drowned the MIDI songs. */
+static void sfx_blip(int hz, int vol) { static int rr; snd_psg_ch(12 + (rr ^= 1), 2, hz, vol * 2 / 5, 64); }
+static void sfx_noise(int hz, int vol) { snd_noise_ch(14, hz, vol * 2 / 5, 64); }
 static void sfx_stop_loop(void) { if (sfx_roll_on || sfx_grind_on) snd_stop(14); sfx_roll_on = sfx_grind_on = 0; }
 static void sfx_loop(int rolling, int grinding, float speed)         // called every frame: wheels on the ground / sparks on a rail
 {
     int want_roll = rolling && speed > 0.03f, want_grind = grinding;
     if (!want_roll && !want_grind) { sfx_stop_loop(); return; }
-    if ((want_grind && !sfx_grind_on) || (want_roll && !sfx_roll_on)) { sfx_noise(want_grind ? 5200 : 1900, want_grind ? 70 : 34); sfx_grind_on = want_grind; sfx_roll_on = want_roll; }
-    else if ((++sfx_t & 3) == 0) { int hz = want_grind ? 4600 + (int)(speed * 2500) : 1500 + (int)(speed * 5200); snd_pitch(14, hz); snd_vol(14, want_grind ? 72 : 20 + (int)(speed * 120)); }
+    if ((want_grind && !sfx_grind_on) || (want_roll && !sfx_roll_on)) { sfx_noise(want_grind ? 4200 : 700, want_grind ? 55 : 18); sfx_grind_on = want_grind; sfx_roll_on = want_roll; }
+    else if ((++sfx_t & 3) == 0) { int hz = want_grind ? 3800 + (int)(speed * 1200) : 600 + (int)(speed * 500); snd_pitch(14, hz); snd_vol(14, want_grind ? 22 : 4 + (int)(speed * 14)); }
 }
 static void add_trick(const char *name, int pts)
 {
@@ -1408,7 +1409,7 @@ static void cutscene(void)
             cam_t[0] = tx; cam_t[1] = 1.3f + shake; cam_t[2] = -3.5f; cam_p[0] = tx + 3.0f * (1 - e); cam_p[1] = 2.0f; cam_p[2] = 7.0f;
             line = "THE BADA BING";
         }
-        sfx_loop(!air && grind < 0 && sx > -11, grind >= 0, spd);
+        sfx_loop(0, 0, 0);
         skate_draw();
         cs_card(tag, line);
         swiWaitForVBlank(); frame++;

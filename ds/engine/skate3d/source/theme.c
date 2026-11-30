@@ -185,6 +185,7 @@ static u32 mus_dt(void)
 {
     u32 dt = *mus_p++; if (dt & 128) dt = (dt & 127) | ((u32)*mus_p++ << 7); return dt;
 }
+static void mus_step(void);
 void mus_stop(void)
 {
     mus_on = 0; mus_song = -1; seq_stop();
@@ -202,21 +203,36 @@ static void mus_note(int v, int note, int vel, int dur)
     static int lt, pt;
     int hz = (int)(440.0f * powf(2.0f, (note - 69) / 12.0f)); if (hz < 1) hz = 1;
     while (hz * WAVE_N > 110000) hz >>= 1;
-    int peak = 14 + vel, hold = dur * 2 + 1;
-    if (v == 4) voice_on(V_BASS, w_bass, hz, peak + 10, peak * 3 / 4, 1, 8, 5, hold, 64);
+    int peak = 34 + vel * 2, hold = dur * 2 + 1;
+    if (v == 4) voice_on(V_BASS, w_bass, hz, peak + 24, peak * 3 / 4, 1, 8, 5, hold, 64);
     else if (v == 5) { int vv = (lt ^= 1) ? V_KEYS : V_ECHO; voice_on(vv, w_keys, hz, peak, peak / 2, 1, 12, 8, hold, vv == V_KEYS ? 46 : 82); }
     else { int vv = V_PAD0 + (pt++ % 5); voice_on(vv, w_pad, hz, peak * 3 / 4, peak / 2, 2, 14, 10, hold, 28 + vv * 12); }
 }
+/* The song clock follows real time (hardware timers 0+1 cascaded, 60 steps/s), not drawn frames: in busy levels the game
+ * draws under 60 fps and the songs used to crawl. */
+static u32 mus_last;
+static u32 mus_clock(void)
+{
+    if (!(TIMER_CR(0) & TIMER_ENABLE)) { TIMER_DATA(0) = 0; TIMER_DATA(1) = 0; TIMER_CR(1) = TIMER_ENABLE | TIMER_CASCADE; TIMER_CR(0) = TIMER_ENABLE | TIMER_DIV_1024; }
+    u32 lo = TIMER_DATA(0), hi = TIMER_DATA(1); if (TIMER_DATA(0) < lo) { lo = TIMER_DATA(0); hi = TIMER_DATA(1); }
+    return (u32)(((unsigned long long)((hi << 16) | lo) * 60u) / 32728u);
+}
 void mus_tick(void)
+{
+    u32 now = mus_clock(), steps = now - mus_last; if (steps > 6) steps = 6; mus_last = now;
+    if (!steps) return;
+    for (u32 k = 0; k < steps; k++) mus_step();
+}
+static void mus_step(void)
 {
     voices_tick();
     if (!mus_on) return;
     while (mus_left && mus_next <= mus_t) {
         int b0 = *mus_p++, note = *mus_p++, dur = *mus_p++, v = b0 & 7, vel = b0 >> 3;
-        if (v == 0) snd_sample_ch(0, drum_kick_bin, drum_kick_bin_size, 0, 16384, 60 + vel, 64, 0);
-        else if (v == 1) snd_sample_ch(1, drum_snare_bin, drum_snare_bin_size, 0, 16384, 44 + vel, 58, 0);
-        else if (v == 2) snd_sample_ch(15, s_hat, sizeof s_hat, 0, 32000, 14 + vel / 2, 80, 0);
-        else if (v == 3) snd_sample_ch(2, drum_clap_bin, drum_clap_bin_size, 0, 16384, 46 + vel, 70, 0);
+        if (v == 0) snd_sample_ch(0, drum_kick_bin, drum_kick_bin_size, 0, 16384, 92 + vel, 64, 0);
+        else if (v == 1) snd_sample_ch(1, drum_snare_bin, drum_snare_bin_size, 0, 16384, 76 + vel, 58, 0);
+        else if (v == 2) snd_sample_ch(15, s_hat, sizeof s_hat, 0, 32000, 30 + vel, 80, 0);
+        else if (v == 3) snd_sample_ch(2, drum_clap_bin, drum_clap_bin_size, 0, 16384, 70 + vel, 70, 0);
         else if (v >= 4 && v <= 6) mus_note(v, note, vel, dur);
         if (--mus_left) mus_next += mus_dt();
     }

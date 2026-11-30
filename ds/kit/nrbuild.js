@@ -78,7 +78,7 @@
         if (P.puzzle) return 'ds_puzzle';
         if (P.arcade && P.arcade.mode) {
             const mode = P.arcade.mode;
-            if (mode === 'skate') return 'ds_skate3d';
+            if (mode === 'skate') return P.console === 'n64' ? 'n64_skate3d' : 'ds_skate3d';
             if (mode === 'basketball') return 'snes_basket';
             if (mode === 'kart' || mode === 'race') return P.console === 'snes' ? 'snes_kart' : 'ds_arcade';
             let w3 = false;
@@ -118,6 +118,8 @@
         if (rk && rk.engine === 'side2d' && /^mini_/.test(kit.id)) return { ok: true, reason: 'A ' + CONSOLE_NAME[kit.console] + ' build of the same side-scroller.' };
         /* the same wrestling project builds through the DS, N64 and PlayStation match cores */
         if (rk && rk.genre === 'wrestling' && kit.genre === 'wrestling') return { ok: true, reason: 'A ' + CONSOLE_NAME[kit.console] + ' build of the same wrestling game.' };
+        /* the same skate park builds through the DS and N64 trick-sports engines */
+        if (rk && rk.genre === 'trick_sports' && kit.genre === 'trick_sports') return { ok: true, reason: 'A ' + CONSOLE_NAME[kit.console] + ' build of the same skate game.' };
         return { ok: false, reason: 'The open game is ' + B.summary(P) + '; this template builds ' + kit.makes + '.' };
     };
 

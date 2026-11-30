@@ -12,6 +12,7 @@ const ENGINE_INFO = {
     ds_wrestling: ['3D wrestling engine (ICW match engine)', 'ds', 'WRCF roster block', 'Wrestling'],
     ds_arcade: ['Arcade engine (shmup, breakout, brawler, memory, hoops ...)', 'ds', 'arcade block', 'Arcade game types'],
     ds_skate3d: ['Trick-sports 3D engine', 'ds', 'skate block', 'Skating, snowboarding and BMX games (with audio)'],
+    n64_skate3d: ['Trick-sports 3D engine (N64)', 'n64', 'skate block', 'Skating, snowboarding and BMX games on the N64'],
     ds_sigil: ['Music workstation', 'ds', 'SGPJ', 'Drum machine, sequencer, song chain'],
     ds_godsim: ['God sim (12 stages)', 'ds', 'GSDT', 'God sim / idle evolution'],
     ds_bracelet: ['Bead-shop sim', 'ds', 'BRDT', 'Crafting / shop sim with customers'],

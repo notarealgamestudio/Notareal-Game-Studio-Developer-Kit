@@ -204,6 +204,75 @@
     "If a new genre id is added, add it to NRAI.KEYS and run test_ai_types.js.",
     "Consider a one-time repair for old saved projects that contain both levels and another engine, if users report them."
    ]
+  },
+  {
+   "id": "2026-11-30-n64-skate-engine-and-rom",
+   "date": "2026-11-30",
+   "title": "A real N64 3D skating engine and ROM, wired into Build & Export",
+   "request": "Build the N64 engine and ROM for the skating game, update the internal AI data with every step taken, then update GitHub.",
+   "status": "implemented; uncommitted",
+   "goal": "Give the trick-sports game a genuine Nintendo 64 build: a libdragon engine that plays the park, skater, goals and campaign from the studio's skate data, a real .z64 that passes the verifier, and an N64 export path in the studio so a skate project can build for the N64 without code.",
+   "approach": [
+    "Read what already existed before writing anything: ds/engine/skate3d/source/skate3d.c (the DS trick-sports engine and its SKCF/SKPK/SKLV/SKCH parsers), ds/kit/nrkit.js NR.buildDSSkate()/NR.skatePark()/NR.skateCampaign()/NR.skateCoach(), and ds/engine/w3soft (the working N64 software-3D engine: n64/Makefile, n64/hal_n64.c, source/w3core.c) to reuse a proven libdragon build and rasteriser approach instead of inventing one.",
+    "Confirmed the toolchain in this checkout: N64_INST=ds/.n64-sdk/toolchain/opt/libdragon (it holds include/n64.mk and mips64-elf/lib/libdragon.a), with mips64-elf-gcc under its bin/.",
+    "Created ds/engine/skate64/ so the skate data format is shared, not copied: source/skate64.c (park/campaign/coach parsing, skater physics, tricks, scoring, software 3D renderer, HUD), source/nrg_data.c + source/nrg.h (the 64 KB NRGDATA1 block the studio patches), n64/hal_n64.c (display, joypad, two-voice audio, NOTAREAL splash, main) and n64/Makefile modelled on the w3soft one (title NOTAREAL SKATE 64, ipl3_notareal.z64, 2 MB, no ELF compression).",
+    "Implemented the data side byte-for-byte against the DS engine: NRGDATA1 section table read little-endian, SKCF (park, seconds, goal, speed/pop/gravity, skater look, title), SKPK (one 224-byte park blob), SKLV (4-byte header + up to four 336-byte campaign records) and SKCH (seven 48-byte coach cards). Defaults mirror the three built-in parks and coach cards so a bare ROM still plays.",
+    "Implemented the gameplay: carve/accelerate/brake, ollie with crouch, flat-ground and air flip tricks, grabs, spins, rail snapping with balance, manuals with balance, bail on a bad landing, combo banking, special meter, seven letters, three goals and a countdown; the N64 pad maps A ollie, B trick, Z grind, C-down manual, C-up grab, L brake, stick/D-pad steer.",
+    "Implemented the renderer: 160x96 float-projected, flat-shaded, painter-sorted boxes doubled to 320x192, a gradient sky/ground horizon, walls with murals, quarter pipes and coping, kickers/funboxes, rails on posts, dumpsters and stairs, lamps, planters and benches, the spinning SKATER letters, an oriented-box skater with board, legs, torso, arms and head, and a 48-line HUD (title, timer, score, special meter, combo, three goals, coach hint, letter slots).",
+    "Built with make -C ds/engine/skate64/n64 after exporting N64_INST and PATH; the first link produced a 2,101,248-byte nr_skate64_n64.z64. Fixed three real warnings found by the first builds (coach cards longer than their 16-byte fields, and a sprintf over a 64-byte buffer) and rebuilt clean.",
+    "Found and fixed a build trap: n64/hal_n64.c #includes ../source/skate64.c, so make did not see edits to skate64.c; a clean rebuild is required (make clean) after engine-source changes.",
+    "Verified the ROM instead of assuming it: magic 0x80371240 (z64 big endian), title NOTAREAL SKATE 64, NRGDATA1 present, byte length a multiple of 4 and inside the N64 limits. First verification failed because NRVerify treats a data block as real only when its capacity is at least 65536; the block was 16384, so it was raised to 64 KB (matching engine/w3soft) and the ROM then verified clean.",
+    "Proved the studio data actually patches in: built NRKit.buildDSSkate() for a skate project with a park, campaign and coach, patched it with NRKit.patchROM into the ROM, and confirmed the result verifies OK with four sections SKCF 120, SKPK 224, SKLV 1348, SKCH 340 (2144 bytes of 65536 used) each sitting at its recorded offset inside the block.",
+    "Wired it into the studio: build_editor.py embeds the ROM as ROMS.n64_skate3d; nrenginekit.js gains the n64_skate3d starter (console n64, ext z64) and an honest ROM status; nrbuild.js recommends n64_skate3d for a skate project on the N64 and allows the same park to build through the DS and N64 trick-sports engines; editor_engines.js lists the engine; editor.js dispatches N64 skate to the new export before the old 'no skate ROM' message (which now points at N64 and DS); editor_templates.js gains exportSkate64Rom() which patches ROMS.n64_skate3d and downloads a .z64."
+   ],
+   "findings": [
+    "The DS skate engine cannot be compiled for the N64 as-is (it depends on icw.h/motion.h/aset.h, the DS GL API and the ARM7 sound mailbox), so the N64 build is a new compact engine that reads the same sections; the studio's park/campaign/coach data is what crosses over, not the C.",
+    "NRVerify only accepts an NRGDATA1 block whose capacity is between 64 KB and 4 MB; a smaller block is silently reported as 'no game data', which would have made a correct ROM look broken.",
+    "make does not track the .c that hal_n64.c includes, so engine edits need make clean (or touching the HAL) before the ROM reflects them.",
+    "The N64 pad has no Y/X buttons: Z is mapped to grind, C-down to manual and C-up to grab, and the HUD and default coach cards say so.",
+    "The skate block was already section-compatible between engines, so no change to NR.buildDSSkate or the data format was needed."
+   ],
+   "changes": [
+    "Added ds/engine/skate64/: n64/Makefile, n64/hal_n64.c, source/skate64.c, source/nrg_data.c, source/nrg.h and the built n64/nr_skate64_n64.z64 (2,101,248 bytes).",
+    "Added ds/tests/test_skate64.js: ROM header/verify, the four patched sections and their offsets, the build target and status, N64 vs DS recommendation and compatibility, preflight output name, and the editor/export wiring.",
+    "ds/editor/build_editor.py now embeds ROMS.n64_skate3d.",
+    "ds/kit/nrenginekit.js: n64_skate3d starter, ROM status with its real gaps, and the coverage list.",
+    "ds/kit/nrbuild.js: N64 skate recommendation and trick-sports port compatibility.",
+    "ds/editor/editor_engines.js: engine table row for the N64 skate engine.",
+    "ds/editor/editor.js: N64 skate export dispatch; the unsupported-console message now names N64 and DS.",
+    "ds/editor/editor_templates.js: exportSkate64Rom().",
+    "This worklog entry."
+   ],
+   "verification": [
+    "make -C ds/engine/skate64/n64: built n64/nr_skate64_n64.z64, 2,101,248 bytes, no warnings after the fixes.",
+    "NRVerify.rom on the engine ROM: ok, platform n64, byte order z64 (big endian), title 'NOTAREAL SKATE 64', game data at 224800 with capacity 65536 and 0 sections (bare engine).",
+    "NRVerify.rom after NRKit.patchROM with a park, campaign and coach: ok, four sections SKCF 120 / SKPK 224 / SKLV 1348 / SKCH 340, used 2144 of 65536; each section's magic was read back at block offset + recorded offset.",
+    "node ds/tests/test_skate64.js: 7 checks.",
+    "Not verified: the game has not been run on real N64 hardware or in an emulator in this checkout, so play feel, framerate and audio are unproven; only the ROM format, the data block and the studio wiring were checked."
+   ],
+   "limits": [
+    "No emulator run: the engine is statically verified only (header, data block, sections, build), not played.",
+    "Software-rendered flat-shaded 3D at 160x96 doubled to 320x192; no RDP, no textures.",
+    "Same custom-park limitation as the DS engine: a custom park exports, but its goals still come from the base park unless a campaign is exported.",
+    "The N64 engine reads SKLV campaigns in order; there is no level-select menu."
+   ],
+   "files": [
+    "ds/engine/skate64/source/skate64.c",
+    "ds/engine/skate64/source/nrg_data.c",
+    "ds/engine/skate64/source/nrg.h",
+    "ds/engine/skate64/n64/hal_n64.c",
+    "ds/engine/skate64/n64/Makefile",
+    "ds/engine/skate64/n64/nr_skate64_n64.z64",
+    "ds/editor/build_editor.py",
+    "ds/editor/editor.js",
+    "ds/editor/editor_templates.js",
+    "ds/editor/editor_engines.js",
+    "ds/kit/nrenginekit.js",
+    "ds/kit/nrbuild.js",
+    "ds/tests/test_skate64.js",
+    "ds/presets/studio_worklog.json"
+   ],
+   "next": "Run the .z64 in a N64 emulator (ParaLLEl/Mupen64Plus) to check play feel and framerate, then give the N64 skate engine the same in-studio preview the DS park builder has."
   }
  ]
 }

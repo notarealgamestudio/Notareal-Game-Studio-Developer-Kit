@@ -141,6 +141,16 @@ async function exportKartSnes() {
 async function exportArcadeDS() {
     try { const sk = P.arcade.mode === 'skate', w3 = NRWorld3D.MODES[P.arcade.mode] !== undefined; if (w3 && typeof l3EnsureFacadeColours === 'function') await l3EnsureFacadeColours(); const res = w3 ? NRWorld3D.build(P) : sk ? NRKit.buildDSSkate(P, { campaign: P.arcade.cfg.campaign === 'glorified' && P.arcade.cfg.dsCampaign !== false }) : NRKit.buildDSArcade(P); if (w3 || sk) res.block = await withAssets(res.block); const out = NRKit.patchROM(await gunzipB64(w3 ? ROMS.ds_world3d : sk ? ROMS.ds_skate3d : ROMS.ds_arcade), res.block), nm = ((P.arcade.cfg.title || 'arcade').replace(/\W+/g, '_')); await download(nm + '.nds', await withBanner(out.rom), 'application/octet-stream'); notify('Saved ' + nm + '.nds: copy to roms/NDS on your RG DS Plus and open in DraStic. It opens on the NOTAREAL logo.' + (res.warnings && res.warnings.length ? ' Warnings: ' + res.warnings.join(' ') : '')); } catch (e) { notify('Could not build the DS ROM: ' + e.message); }
 }
+/* N64 skate ROM: the same SKCF / SKPK / SKLV / SKCH block the DS engine takes, patched into the N64 soft-3D skate engine */
+async function exportSkate64Rom() {
+    try {
+        const res = NRKit.buildDSSkate(P, { campaign: P.arcade.cfg.campaign === 'glorified' && P.arcade.cfg.dsCampaign !== false });
+        res.block = await withAssets(res.block);
+        const out = NRKit.patchROM(await gunzipB64(ROMS.n64_skate3d), res.block), nm = ((P.arcade.cfg.title || 'skate').replace(/\W+/g, '_'));
+        await download(nm + '.z64', out.rom, 'application/octet-stream');
+        notify('Saved ' + nm + '.z64 (Nintendo 64, software-rendered 3D): the park, skater, goals and campaign come from your skate settings. Open it in a N64 emulator or copy it to roms/N64 on your RG DS Plus. It opens on the NOTAREAL logo.' + (res.warnings && res.warnings.length ? ' Warnings: ' + res.warnings.join(' ') : ''));
+    } catch (e) { notify('Could not build the N64 skate ROM: ' + e.message); }
+}
 async function exportArcadeSoft(conArg) {
     const con = typeof conArg === 'string' ? conArg : P.console;
     try { if (NRWorld3D.MODES[P.arcade.mode] !== undefined && typeof l3EnsureFacadeColours === 'function') await l3EnsureFacadeColours(); const res = NRWorld3D.build(P); res.block = await withAssets(res.block); const out = NRKit.patchROM(await gunzipB64(con === 'n64' ? ROMS.n64_world3d : ROMS.psx_world3d), res.block), nm = ((P.arcade.cfg.title || 'arcade').replace(/\W+/g, '_')), ext = con === 'n64' ? 'z64' : 'exe'; await download(nm + '.' + ext, out.rom, 'application/octet-stream'); notify('Saved ' + nm + '.' + ext + ' (software-rendered 3D, same world as the DS and PC versions). It opens on the NOTAREAL logo.' + (res.warnings.length ? ' ' + res.warnings.join(' ') : '')); } catch (e) { notify('Could not build the ' + (con === 'n64' ? 'N64' : 'PlayStation') + ' ROM: ' + e.message); }

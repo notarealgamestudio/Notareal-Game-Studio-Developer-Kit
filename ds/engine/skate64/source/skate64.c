@@ -1,0 +1,693 @@
+// NOTAREAL Game Studio - N64 3D skating engine.
+//
+// Third-person park skating with a real 3D skater, built on libdragon. The park, skater, goals, physics numbers
+// and the four-level campaign all come from the game data block (SKCF / SKPK / SKLV / SKCH) that kit/nrkit.js
+// NR.buildDSSkate() writes, so the studio's skate park builder and skater editor drive this ROM exactly as they
+// drive the DS one.
+//
+// Rendering is a software rasteriser (no RDP microcode): boxes are projected with floats into a 160x96 buffer,
+// flat shaded and drawn back to front, then doubled to 320x192 with a 48-line HUD underneath. It is the same
+// approach engine/w3soft uses for the N64, kept compact so the park stays fast on hardware.
+#include <stdint.h>
+#include <string.h>
+#include <stdio.h>
+
+typedef uint8_t u8; typedef int16_t s16; typedef uint16_t u16; typedef uint32_t u32;
+#define BIT(n) (1u << (n))
+#define RGB15(r, g, b) ((u16)((r) | ((g) << 5) | ((b) << 10)))
+
+/* platform layer (n64/hal_n64.c) */
+void h_present(const u16 *fb);          // 320x240 RGB555, waits for vblank
+unsigned h_keys(void);                  // KEY_* bits held
+void h_blip(int hz, int ch);            // short square beep
+void h_shot(int big);                   // noise burst
+
+extern const unsigned char nr_gamedata[];
+
+#define KEY_UP 1
+#define KEY_DOWN 2
+#define KEY_LEFT 4
+#define KEY_RIGHT 8
+#define KEY_L 16
+#define KEY_R 32
+#define KEY_A 64
+#define KEY_B 128
+#define KEY_X 256
+#define KEY_Y 512
+#define KEY_SELECT 1024
+#define KEY_START 2048
+
+#define DEG 57.2958f
+
+/* ---- maths without libm (the same cheap versions the other software renderer uses) */
+static float nr_fabs(float x) { return x < 0 ? -x : x; }
+static float nr_sin(float x)
+{
+    const float TP = 6.2831853f, PI = 3.14159265f; x -= TP * (float)(int)(x / TP); if (x > PI) x -= TP; if (x < -PI) x += TP;
+    float y = 1.27323954f * x - 0.405284735f * x * nr_fabs(x); return 0.225f * (y * nr_fabs(y) - y) + y;
+}
+static float nr_cos(float x) { return nr_sin(x + 1.57079633f); }
+static float nr_sqrt(float x)
+{
+    if (x <= 0) return 0; union { float f; u32 i; } u; u.f = x; u.i = 0x5f3759dfu - (u.i >> 1); float y = u.f;
+    y = y * (1.5f - 0.5f * x * y * y); y = y * (1.5f - 0.5f * x * y * y); y = y * (1.5f - 0.5f * x * y * y); return x * y;
+}
+static float nr_atan2(float y, float x)
+{
+    float ax = nr_fabs(x), ay = nr_fabs(y), mx = ax > ay ? ax : ay, mn = ax > ay ? ay : ax; if (mx == 0) return 0;
+    float a = mn / mx, s = a * a, r = ((-0.0464964749f * s + 0.15931422f) * s - 0.327622764f) * s * a + a;
+    if (ay > ax) r = 1.57079637f - r; if (x < 0) r = 3.14159274f - r; if (y < 0) r = -r; return r;
+}
+static float nr_fmod(float x, float y) { return y ? x - y * (float)(int)(x / y) : 0; }
+#define sinf nr_sin
+#define cosf nr_cos
+#define sqrtf nr_sqrt
+#define atan2f nr_atan2
+#define fabsf nr_fabs
+#define fmodf nr_fmod
+
+/* ---- park data (the same shapes engine/skate3d reads out of SKCF / SKPK) */
+typedef struct { float x0, z0, x1, z1, h; int kind; } Rail;       // kind 0 rail, 1 ledge, 2 coping
+typedef struct { float x, z, hw, hd, h; int kind; } Ramp;         // kind 0 spine / kicker, 1 funbox
+typedef struct { float x0, z0, x1, z1, h; } Obst;                 // solid block to jump over
+typedef struct { int type, val; const char *text; } Goal;         // 0 score, 1 letters, 2 obstacle, 3 combo, 4 grind, 5 manual, 6 spin
+typedef struct { const char *name; u8 sky0[3], sky1[3], slab[3], walls[3], deck[3]; float qh; int nrail; Rail rail[8]; int nramp; Ramp ramp[4]; int nobs; Obst obs[2]; float let[7][3]; float sx, sz, yaw; Goal goal[3]; } Park;
+static const Park PARKS[3] = {
+    { "PLAZA", { 150, 196, 240 }, { 60, 110, 210 }, { 150, 150, 154 }, { 150, 150, 160 }, { 110, 90, 60 }, 2.2f,
+      5, { { -12, -6, -2, -6, 0.7f, 0 }, { 4, 6, 14, 6, 0.7f, 0 }, { -15, 2, -15, 10, 0.9f, 0 }, { -7, 7.85f, -5, 7.85f, 0.5f, 1 }, { 5, 7.85f, 7, 7.85f, 0.5f, 1 } },
+      1, { { 0, 0, 2.0f, 1.4f, 0.7f, 0 } }, 1, { { 7, -5.6f, 9, -4.4f, 1.2f } },
+      { { -7, 1.6f, -6 }, { 0, 2.6f, 0 }, { 9, 1.6f, 6 }, { -15, 2.0f, 6 }, { 8, 2.4f, -5 }, { 0, 4.5f, 13 }, { 0, 4.5f, -13 } }, 3.5f, 3, 180,
+      { { 0, 10000, "SCORE 10,000" }, { 2, 0, "KICKFLIP THE DUMPSTER" }, { 1, 0, "COLLECT ALL 7 LETTERS" } } },
+    { "BOWL", { 250, 170, 120 }, { 90, 70, 150 }, { 176, 166, 150 }, { 190, 150, 120 }, { 90, 80, 70 }, 3.2f,
+      3, { { -10, -5, -2, -5, 0.8f, 0 }, { 3, 5, 11, 5, 0.8f, 0 }, { 14, -4, 14, 4, 1.0f, 0 } },
+      3, { { 0, 0, 3.0f, 2.6f, 1.0f, 1 }, { -9, 5, 2.0f, 1.4f, 0.7f, 0 }, { 9, -5, 2.0f, 1.4f, 0.7f, 0 } }, 1, { { -8, -9.4f, -6, -8.2f, 1.0f } },
+      { { -9, 1.6f, 5 }, { 0, 2.2f, 0 }, { 9, 1.6f, -5 }, { -14, 2.4f, 0 }, { 14, 2.4f, 0 }, { 0, 5.0f, 13 }, { 0, 5.0f, -13 } }, -3.5f, 8, 180,
+      { { 0, 15000, "SCORE 15,000" }, { 3, 6, "COMBO OF 6 TRICKS" }, { 6, 4, "LAND A 720 SPIN" } } },
+    { "STREET", { 170, 180, 200 }, { 80, 96, 140 }, { 128, 128, 132 }, { 120, 112, 108 }, { 70, 70, 76 }, 0.0f,
+      6, { { -14, -8, -4, -8, 0.7f, 0 }, { 2, -8, 12, -8, 0.5f, 1 }, { -12, 6, -2, 6, 0.9f, 0 }, { 4, 6, 14, 6, 0.5f, 1 }, { 15, -4, 15, 6, 0.7f, 0 }, { -6, 0, 6, 0, 0.5f, 1 } },
+      2, { { 0, 10, 3.0f, 2.0f, 0.9f, 1 }, { -8, -2, 2.0f, 1.4f, 0.7f, 0 } }, 2, { { -3, -12.4f, 3, -11.2f, 1.5f }, { 8, 1.8f, 10, 3.2f, 1.1f } },
+      { { -12, 1.6f, -8 }, { -9, 1.6f, 6 }, { 0, 2.0f, 0 }, { 14, 1.6f, -6 }, { 0, 2.6f, 10 }, { -14, 1.8f, 12 }, { 10, 2.6f, -2 } }, 0, -4, 0,
+      { { 0, 12000, "SCORE 12,000" }, { 4, 140, "GRIND 2+ SECONDS" }, { 5, 180, "MANUAL 3 SECONDS" } } } };
+static const Park *PK = &PARKS[0];
+
+/* custom park from the shared level builder ('SKPK' section, written by kit/nrkit.js buildDSSkate) */
+static Park CUSTOM; static int have_custom;
+/* one 224-byte park blob, shared by SKPK (one park) and each record of SKLV (the campaign) */
+static void park_from_blob(Park *dst, const unsigned char *p, int base)
+{
+    if (!p[0]) return;
+    #define S16(o) ((short)(p[o] | (p[(o) + 1] << 8)))
+    *dst = PARKS[base]; dst->name = "YOUR PARK"; dst->qh = (signed char)p[1] / 10.0f;
+    int nr = p[2] > 8 ? 8 : p[2], nm = p[3] > 4 ? 4 : p[3], no = p[4] > 2 ? 2 : p[4];
+    for (int k = 0; k < 3; k++) { dst->sky0[k] = p[5 + k]; dst->sky1[k] = p[8 + k]; dst->slab[k] = p[11 + k]; dst->walls[k] = p[14 + k]; dst->deck[k] = p[17 + k]; }
+    dst->sx = (signed char)p[20] / 2.0f; dst->sz = (signed char)p[21] / 2.0f; dst->yaw = (float)(p[22] | (p[23] << 8));
+    dst->nrail = nr; for (int k = 0; k < nr; k++) { int o = 24 + k * 12; dst->rail[k] = (Rail){ S16(o) / 10.0f, S16(o + 2) / 10.0f, S16(o + 4) / 10.0f, S16(o + 6) / 10.0f, p[o + 8] / 10.0f, p[o + 9] }; }
+    dst->nramp = nm; for (int k = 0; k < nm; k++) { int o = 120 + k * 10; dst->ramp[k] = (Ramp){ S16(o) / 10.0f, S16(o + 2) / 10.0f, p[o + 4] / 10.0f, p[o + 5] / 10.0f, p[o + 6] / 10.0f, p[o + 7] }; }
+    dst->nobs = no; for (int k = 0; k < no; k++) { int o = 160 + k * 10; dst->obs[k] = (Obst){ S16(o) / 10.0f, S16(o + 2) / 10.0f, S16(o + 4) / 10.0f, S16(o + 6) / 10.0f, p[o + 8] / 10.0f }; }
+    for (int k = 0; k < 7; k++) { int o = 180 + k * 6; dst->let[k][0] = S16(o) / 10.0f; dst->let[k][1] = S16(o + 2) / 10.0f; dst->let[k][2] = S16(o + 4) / 10.0f; }
+    #undef S16
+}
+static unsigned rd32(const u8 *p) { return p[0] | p[1] << 8 | p[2] << 16 | (unsigned)p[3] << 24; }
+/* the little-endian section table at the start of the game data block */
+static const u8 *sec_find(const char *id, unsigned *size)
+{
+    const u8 *g = nr_gamedata; unsigned used = rd32(g + 12), count = rd32(g + 16);
+    if (!used || memcmp(g, "NRGDATA1", 8) || count > 256) return 0;
+    for (unsigned i = 0; i < count; i++) { const u8 *s = g + 20 + i * 12; if (!memcmp(s, id, 4)) { unsigned o = rd32(s + 4); *size = rd32(s + 8); return g + o; } }
+    return 0;
+}
+static void load_custom_park(int base)
+{
+    unsigned n; const u8 *p = sec_find("SKPK", &n); have_custom = 0;
+    if (!p || n < 222 || !p[0]) return;
+    park_from_blob(&CUSTOM, p, base); have_custom = 1;
+}
+/* the four-level campaign: SKLV holds a 4-byte header and up to four 336-byte records. A record is
+ * title[24], seconds u16, score goal u16, the same 224-byte park blob as SKPK, then three goals:
+ * type u8 at 252, value u16 at 255, text[24] at 261. */
+#define LV_REC 336
+static unsigned char CAMP[4][LV_REC]; static int CAMP_N, CAMP_I;
+static int camp_u16(const unsigned char *p, int o) { return p[o] | (p[o + 1] << 8); }
+static void load_campaign(void)
+{
+    unsigned n; const u8 *p = sec_find("SKLV", &n); CAMP_N = CAMP_I = 0;
+    if (!p || n < 4) return;
+    int c = p[0] > 4 ? 4 : p[0]; if ((unsigned)(4 + c * LV_REC) > n) return;
+    for (int k = 0; k < c; k++) memcpy(CAMP[k], p + 4 + k * LV_REC, LV_REC);
+    CAMP_N = c;
+}
+static Rail rl[10]; static int nrl;
+// game config (SKCF section); the defaults give the plaza with the stock skater
+static struct { int park, seconds, goal; float cap, pop, grav; int sex, skin, hair, hairc, eyes, beard, top, pants, boots; float height, build; u16 deck; char title[32]; } CF = { 0, 120, 0, 0.17f, 0.171f, 0.011f, 0, 2, 0, 1, 1, 0, 1, 2, 4, 1.0f, 1.0f, 0, "SKATE SESSION" };
+static void select_level(int i)
+{
+    const unsigned char *p = CAMP[i];
+    memcpy(CF.title, p, 24); CF.title[24] = 0; if (!CF.title[0]) strcpy(CF.title, "SKATE SESSION");
+    CF.seconds = camp_u16(p, 24); if (!CF.seconds) CF.seconds = 120;
+    CF.goal = camp_u16(p, 26);
+    park_from_blob(&CUSTOM, p + 28, CF.park); CUSTOM.name = (const char *)p;
+    for (int k = 0; k < 3; k++) { CUSTOM.goal[k].type = p[252 + k]; CUSTOM.goal[k].val = camp_u16(p, 255 + 2 * k); CUSTOM.goal[k].text = (const char *)(p + 261 + 24 * k); }
+    have_custom = 1;
+}
+// combo coach (SKCH section): seven move cards written by the studio's coach editor.
+typedef struct { char name[16], combo[16], hint[16]; } Coach;
+static Coach COACH[7] = {
+    { "OLLIE", "HOLD A, RELEASE", "HOLD A, RELEASE" },
+    { "KICKFLIP", "IN AIR, B", "PRESS B IN AIR" },
+    { "GRAB", "AIR: C-UP", "HOLD C-UP IN AIR" },
+    { "GRIND", "BY A RAIL: Z", "PRESS Z BY RAIL" },
+    { "MANUAL", "GROUND: C-DOWN", "C-DOWN + UP/DOWN" },
+    { "SPIN", "AIR: LEFT/RIGHT", "AIR: LEFT/RIGHT" },
+    { "SPECIAL", "B+C WHEN FULL", "B+C WHEN FULL" }
+};
+static void load_coach(void)
+{
+    unsigned n; const u8 *p = sec_find("SKCH", &n); if (!p || n < 4) return;
+    int count = p[0] > 7 ? 7 : p[0];
+    for (int k = 0; k < count; k++) { int o = 4 + k * 48; if ((unsigned)(o + 48) > n) break; memcpy(COACH[k].name, p + o, 15); COACH[k].name[15] = 0; memcpy(COACH[k].combo, p + o + 16, 15); COACH[k].combo[15] = 0; memcpy(COACH[k].hint, p + o + 32, 15); COACH[k].hint[15] = 0; }
+}
+static void load_cfg(void)
+{
+    unsigned n; const u8 *p = sec_find("SKCF", &n); if (!p || n < 80) return;
+    #define U(k) (p[(k) * 2] | (p[(k) * 2 + 1] << 8))
+    CF.park = U(0) % 3; CF.seconds = U(1) ? U(1) : 120; CF.goal = U(2); if (U(3)) CF.cap = U(3) / 100.0f; if (U(4)) CF.pop = U(4) / 100.0f; if (U(5)) CF.grav = U(5) / 1000.0f;
+    CF.sex = U(6) & 1; CF.skin = U(7) & 7; CF.hair = U(8) & 7; CF.hairc = U(9) & 7; CF.eyes = U(10) & 3; CF.beard = U(11) & 3; CF.top = U(12) % 10; CF.pants = U(13) % 10; CF.boots = U(14) % 10;
+    CF.height = U(15) ? U(15) / 100.0f : 1.0f; CF.build = U(16) ? U(16) / 100.0f : 1.0f; CF.deck = U(17);
+    memcpy(CF.title, p + 40, 32); CF.title[31] = 0; if (!CF.title[0]) strcpy(CF.title, "SKATE SESSION");
+    #undef U
+}
+
+/* ---------------------------------------------------------------- software renderer */
+#define RW 160
+#define RH 96
+#define CXS 80
+#define CYS 48
+#define FOC 112
+#define NEARD 160
+static u16 fb3[RW * RH], outb[320 * 240];
+static short spl[RH], spr[RH];
+static float camx, camy, camz, Rx, Ry, Rz, Ux, Uy, Uz, Fx, Fy, Fz;
+static u16 uc(int r, int g, int b) { if (r > 255) r = 255; if (g > 255) g = 255; if (b > 255) b = 255; return (u16)(RGB15(r >> 3, g >> 3, b >> 3) | BIT(15)); }
+static u16 shade(u16 c, int f) { int r = (c & 31) * f >> 5, g = ((c >> 5) & 31) * f >> 5, b = ((c >> 10) & 31) * f >> 5; return (u16)(RGB15(r, g, b) | BIT(15)); }
+static void fill_poly(const int *v3, int n, u16 col)
+{
+    int ox[12], oy[12], od[12], m = 0, px[12], py[12], i;
+    for (i = 0; i < n && i < 11; i++)
+    {   const int *a = v3 + i * 3, *b = v3 + ((i + 1) % n) * 3; int ia = a[2] >= NEARD, ib = b[2] >= NEARD;
+        if (ia) { ox[m] = a[0]; oy[m] = a[1]; od[m] = a[2]; m++; }
+        if (ia != ib) { float t = (float)(NEARD - a[2]) / (float)(b[2] - a[2]); ox[m] = a[0] + (int)((b[0] - a[0]) * t); oy[m] = a[1] + (int)((b[1] - a[1]) * t); od[m] = NEARD; m++; }
+    }
+    if (m < 3) return;
+    int miny = 9999, maxy = -9999;
+    for (i = 0; i < m; i++)
+    {   int x = CXS + (ox[i] * FOC) / od[i], y = CYS - (oy[i] * FOC) / od[i]; if (x < -3000) x = -3000; if (x > 3000) x = 3000; if (y < -3000) y = -3000; if (y > 3000) y = 3000;
+        px[i] = x; py[i] = y; if (y < miny) miny = y; if (y > maxy) maxy = y; }
+    if (maxy < 0 || miny >= RH) return;
+    int y0c = miny < 0 ? 0 : miny, y1c = maxy >= RH ? RH - 1 : maxy;
+    for (int y = y0c; y <= y1c; y++) { spl[y] = 32767; spr[y] = -32767; }
+    for (i = 0; i < m; i++)
+    {   int a = px[i], b = py[i], c = px[(i + 1) % m], d = py[(i + 1) % m]; if (b == d) { if (b >= 0 && b < RH) { int lo = a < c ? a : c, hi = a < c ? c : a; if (lo < spl[b]) spl[b] = lo; if (hi > spr[b]) spr[b] = hi; } continue; }
+        if (b > d) { int t = a; a = c; c = t; t = b; b = d; d = t; }
+        int slope = ((c - a) << 8) / (d - b), xx = (a << 8) + 128, ys = b < 0 ? 0 : b, ye = d >= RH ? RH - 1 : d; xx += slope * (ys - b);
+        for (int y = ys; y <= ye; y++, xx += slope) { int x = xx >> 8; if (x < spl[y]) spl[y] = x; if (x > spr[y]) spr[y] = x; }
+    }
+    for (int y = y0c; y <= y1c; y++)
+    {   int a = spl[y], b = spr[y]; if (a > b) continue; if (a < 0) a = 0; if (b > RW - 1) b = RW - 1; u16 *row = fb3 + y * RW; for (int x = a; x <= b; x++) row[x] = col; }
+}
+static void tc(const float *p, int *o)      /* world -> camera space, 1/128 m units */
+{ float dx = p[0] - camx, dy = p[1] - camy, dz = p[2] - camz;
+  o[0] = (int)((dx * Rx + dy * Ry + dz * Rz) * 128.0f); o[1] = (int)((dx * Ux + dy * Uy + dz * Uz) * 128.0f); o[2] = (int)((dx * Fx + dy * Fy + dz * Fz) * 128.0f); }
+static void wpoly(const float *pts, int n, u16 col) { int v[12 * 3]; for (int i = 0; i < n && i < 12; i++) tc(pts + i * 3, v + i * 3); fill_poly(v, n, col); }
+typedef struct { float x0, y0, z0, x1, y1, z1, h0, h1; u16 col; u8 kind; } Prim;
+static Prim prim[220]; static int nprim;
+static void pbox(float x0, float y0, float z0, float x1, float y1, float z1, u16 col)
+{
+    if (nprim >= 220) return; Prim *p = &prim[nprim++]; p->kind = 0;
+    p->x0 = x0; p->y0 = y0; p->z0 = z0; p->x1 = x1; p->y1 = y1; p->z1 = z1; p->h0 = p->h1 = 0; p->col = col;
+}
+static void pwedge(float x0, float x1, float z0, float z1, float h0, float h1, u16 col)
+{
+    if (nprim >= 220) return; Prim *p = &prim[nprim++]; p->kind = 1;
+    p->x0 = x0; p->x1 = x1; p->z0 = z0; p->z1 = z1; p->h0 = h0; p->h1 = h1; p->y0 = p->y1 = 0; p->col = col;
+}
+static void wbox8(const float *X, const float *Y, const float *Z, const u16 *cols, int mask)
+{
+    static const u8 QF[6][4] = { { 4, 6, 7, 5 }, { 2, 3, 7, 6 }, { 1, 0, 4, 5 }, { 3, 1, 5, 7 }, { 0, 2, 6, 4 }, { 0, 1, 3, 2 } };
+    for (int f = 0; f < 6; f++) { if (!(mask & (1 << f))) continue; float q[12]; for (int k = 0; k < 4; k++) { int i = QF[f][k]; q[k * 3] = X[i]; q[k * 3 + 1] = Y[i]; q[k * 3 + 2] = Z[i]; } wpoly(q, 4, cols[f]); }
+}
+static void draw_prim(const Prim *p)
+{
+    u16 top = shade(p->col, 34), side = shade(p->col, 25), dark = shade(p->col, 17);
+    if (!p->kind) {
+        float X[8], Y[8], Z[8];
+        for (int i = 0; i < 8; i++) { X[i] = i & 1 ? p->x1 : p->x0; Z[i] = i & 2 ? p->z1 : p->z0; Y[i] = i & 4 ? p->y1 : p->y0; }
+        int mask = 0; if (camy > p->y1) mask |= 1; if (camz > p->z1) mask |= 2; if (camz < p->z0) mask |= 4; if (camx > p->x1) mask |= 8; if (camx < p->x0) mask |= 16; if (camy < p->y0) mask |= 32;
+        u16 cols[6] = { top, dark, side, dark, side, top };
+        wbox8(X, Y, Z, cols, mask);
+    } else {
+        float A[3] = { p->x0, p->h0, p->z0 }, B[3] = { p->x1, p->h0, p->z0 }, C[3] = { p->x1, p->h1, p->z1 }, D[3] = { p->x0, p->h1, p->z1 };
+        float A2[3] = { p->x0, 0, p->z0 }, B2[3] = { p->x1, 0, p->z0 }, C2[3] = { p->x1, 0, p->z1 }, D2[3] = { p->x0, 0, p->z1 };
+        float q[12];
+        #define FACE(a, b, c, d, col) do { memcpy(q, a, 12); memcpy(q + 3, b, 12); memcpy(q + 6, c, 12); memcpy(q + 9, d, 12); wpoly(q, 4, col); } while (0)
+        FACE(A, B, C, D, top); FACE(A, D, D2, A2, side); FACE(B, C, C2, B2, dark); FACE(A, B, B2, A2, side); FACE(D, C, C2, D2, dark);
+        #undef FACE
+    }
+}
+/* an oriented box: centre x/z, bottom y, half width/depth, height, yaw in radians */
+static void obox(float cx, float y0, float cz, float hx, float h, float hz, float yaw, u16 col)
+{
+    float s = sinf(yaw), c = cosf(yaw), X[8], Y[8], Z[8];
+    for (int i = 0; i < 8; i++) { float lx = (i & 1 ? hx : -hx), lz = (i & 2 ? hz : -hz); X[i] = cx + lx * c + lz * s; Z[i] = cz - lx * s + lz * c; Y[i] = y0 + (i & 4 ? h : 0); }
+    float ex = camx - cx, ez = camz - cz, exl = ex * c - ez * s, ezl = ex * s + ez * c; int mask = 0;
+    if (camy > y0 + h) mask |= 1; if (ezl > hz) mask |= 2; if (ezl < -hz) mask |= 4; if (exl > hx) mask |= 8; if (exl < -hx) mask |= 16; if (camy < y0) mask |= 32;
+    u16 cols[6] = { shade(col, 34), shade(col, 17), shade(col, 25), shade(col, 17), shade(col, 25), shade(col, 34) };
+    wbox8(X, Y, Z, cols, mask);
+}
+
+/* ---------------------------------------------------------------- park geometry */
+static void build_park(void)
+{
+    nprim = 0; const Park *K = PK;
+    for (int i = 0; i < 18; i++) {                                   // skyline beyond the walls
+        float x0 = -54 + i * 6.0f, h = 7 + ((i * 37) % 11) * 1.4f; int g = 44 + (i * 23) % 24;
+        pbox(x0, 0, -58, x0 + 5.2f, h, -54, uc(g, g + 6, g + 22));
+        pbox(x0, 0, 54, x0 + 5.2f, h * 0.8f, 58, uc(g - 8, g, g + 18));
+    }
+    pbox(-60, -0.08f, -60, 60, -0.03f, -16.2f, uc(58, 92, 54));      // grass beyond the walls
+    pbox(-60, -0.08f, 16.2f, 60, -0.03f, 60, uc(58, 92, 54));
+    pbox(-18.2f, -0.05f, -16.2f, 18.2f, 0, 16.2f, uc(K->slab[0], K->slab[1], K->slab[2]));
+    pbox(-18.6f, 0, -16.2f, -18.2f, 3.0f, 16.2f, uc(K->walls[0], K->walls[1], K->walls[2]));
+    pbox(18.2f, 0, -16.2f, 18.6f, 3.0f, 16.2f, uc(K->walls[0], K->walls[1], K->walls[2]));
+    pbox(-18.6f, 0, -16.6f, 18.6f, 3.4f, -16.2f, uc(K->walls[0], K->walls[1], K->walls[2]));
+    for (int i = 0; i < 6; i++) {                                     // painted murals
+        float z0 = -13 + i * 4.3f;
+        pbox(-18.19f, 0.4f, z0, -18.16f, 2.5f, z0 + 3.2f, uc(70 + i * 26, 40 + (i % 3) * 60, 200 - i * 22));
+        pbox(18.16f, 0.6f, z0 + 0.6f, 18.19f, 2.2f, z0 + 3.0f, uc(220 - i * 22, 90 + (i % 2) * 80, 60 + i * 24));
+    }
+    pbox(-18.6f, 3.4f, -16.7f, 18.6f, 6.2f, -16.3f, uc(70, 108, 188));   // billboard over the back wall
+    pbox(-6.0f, 3.9f, -16.3f, 6.0f, 5.7f, -16.25f, uc(230, 60, 120));
+    if (K->qh > 0) {                                                  // curved quarter pipes (drawn as steep wedges) + deck
+        pwedge(-18.2f, 18.2f, 11.6f, 14.0f, 0, K->qh, uc(K->deck[0], K->deck[1], K->deck[2]));
+        pwedge(-18.2f, 18.2f, -14.0f, -11.6f, K->qh, 0, uc(K->deck[0], K->deck[1], K->deck[2]));
+        pbox(-18.2f, K->qh - 0.12f, 14.0f, 18.2f, K->qh, 16.2f, uc(K->deck[0] + 30, K->deck[1] + 20, K->deck[2] + 10));
+        pbox(-18.2f, K->qh - 0.12f, -16.2f, 18.2f, K->qh, -14.0f, uc(K->deck[0] + 30, K->deck[1] + 20, K->deck[2] + 10));
+        pbox(-18.2f, K->qh, 13.88f, 18.2f, K->qh + 0.1f, 14.02f, uc(206, 212, 226));
+        pbox(-18.2f, K->qh, -14.02f, 18.2f, K->qh + 0.1f, -13.88f, uc(206, 212, 226));
+    }
+    for (int i = 0; i < K->nramp; i++) {                               // kickers, spines and funboxes
+        const Ramp *r = &K->ramp[i]; float x0 = r->x - r->hw, x1 = r->x + r->hw;
+        if (r->kind == 0) { pwedge(x0, x1, r->z - r->hd, r->z, 0, r->h, uc(198, 168, 112)); pwedge(x0, x1, r->z, r->z + r->hd, r->h, 0, uc(198, 168, 112)); }
+        else { float td = r->hd * 0.4f; pwedge(x0, x1, r->z - r->hd, r->z - td, 0, r->h, uc(198, 168, 112)); pbox(x0, 0, r->z - td, x1, r->h, r->z + td, uc(210, 182, 126)); pwedge(x0, x1, r->z + td, r->z + r->hd, r->h, 0, uc(198, 168, 112)); }
+    }
+    for (int i = 0; i < K->nrail; i++) {                               // rails: galvanised bar on dark posts
+        const Rail *r = &K->rail[i]; float t = 0.055f;
+        if (r->z0 == r->z1) {
+            pbox(r->x0, r->h - t, r->z0 - t, r->x1, r->h + t, r->z0 + t, uc(206, 212, 228));
+            pbox(r->x0, r->h + t, r->z0 - 0.02f, r->x1, r->h + t + 0.03f, r->z0 + 0.02f, uc(246, 248, 255));
+            for (float x = r->x0; x <= r->x1 + 0.01f; x += (r->x1 - r->x0) / 3) pbox(x - 0.045f, 0, r->z0 - 0.045f, x + 0.045f, r->h, r->z0 + 0.045f, uc(66, 70, 82));
+        } else {
+            pbox(r->x0 - t, r->h - t, r->z0, r->x0 + t, r->h + t, r->z1, uc(206, 212, 228));
+            pbox(r->x0 - 0.02f, r->h + t, r->z0, r->x0 + 0.02f, r->h + t + 0.03f, r->z1, uc(246, 248, 255));
+            for (float z = r->z0; z <= r->z1 + 0.01f; z += (r->z1 - r->z0) / 3) pbox(r->x0 - 0.045f, 0, z - 0.045f, r->x0 + 0.045f, r->h, z + 0.045f, uc(66, 70, 82));
+        }
+    }
+    for (int i = 0; i < K->nobs; i++) {                                // dumpster or stair block
+        const Obst *o = &K->obs[i];
+        if (K->qh > 0) {
+            pbox(o->x0, 0.1f, o->z0, o->x1, o->h, o->z1, uc(38, 96, 58));
+            pbox(o->x0 - 0.05f, o->h - 0.18f, o->z0 - 0.05f, o->x1 + 0.05f, o->h - 0.12f, o->z1 + 0.05f, uc(26, 70, 44));
+            pbox(o->x0 + 0.15f, 0.55f, o->z1, o->x1 - 0.15f, 0.68f, o->z1 + 0.02f, uc(240, 200, 40));
+        } else {
+            for (int s = 0; s < 4; s++) { float hh = o->h * (s + 1) / 4; pbox(o->x0, 0, o->z0 + (o->z1 - o->z0) * s / 4, o->x1, hh, o->z0 + (o->z1 - o->z0) * (s + 1) / 4, uc(150 - s * 6, 150 - s * 6, 158 - s * 6)); }
+            pbox(o->x0 - 0.05f, o->h, o->z1 - 0.05f, o->x1 + 0.05f, o->h + 0.06f, o->z1 + 0.05f, uc(220, 180, 40));
+        }
+    }
+    for (int i = 0; i < 4; i++) {                                      // lamp posts
+        float x = -15 + i * 9.0f;
+        pbox(x, 0, -10.2f, x + 0.16f, 4, -10.04f, uc(58, 60, 70));
+        pbox(x - 0.5f, 4, -10.4f, x + 0.6f, 4.12f, -9.9f, uc(58, 60, 70));
+        pbox(x - 0.4f, 3.92f, -10.32f, x + 0.5f, 4.0f, -9.98f, uc(255, 244, 190));
+    }
+    for (int i = 0; i < 3; i++) {                                      // planters with trees
+        float x = -12 + i * 12.0f, z = 9.5f;
+        pbox(x - 0.8f, 0, z - 0.8f, x + 0.8f, 0.5f, z + 0.8f, uc(130, 130, 140));
+        pbox(x - 0.7f, 0.5f, z - 0.7f, x + 0.7f, 0.54f, z + 0.7f, uc(90, 70, 40));
+        pbox(x - 0.1f, 0.5f, z - 0.1f, x + 0.1f, 2.2f, z + 0.1f, uc(100, 70, 40));
+        pbox(x - 0.9f, 2.0f, z - 0.9f, x + 0.9f, 3.0f, z + 0.9f, uc(50, 140, 60));
+        pbox(x - 0.6f, 2.9f, z - 0.6f, x + 0.6f, 3.5f, z + 0.6f, uc(70, 170, 80));
+    }
+    for (int i = 0; i < 2; i++) {                                      // benches
+        float x = -6 + i * 12.0f;
+        pbox(x - 1, 0.42f, 7.6f, x + 1, 0.5f, 8.1f, uc(150, 100, 60));
+        pbox(x - 0.9f, 0, 7.7f, x - 0.8f, 0.42f, 8.0f, uc(60, 60, 66));
+        pbox(x + 0.8f, 0, 7.7f, x + 0.9f, 0.42f, 8.0f, uc(60, 60, 66));
+    }
+}
+
+/* ---------------------------------------------------------------- world state */
+static float sx, sz, sy, vy, yaw, yawvis, spd, camyaw, spin, gbal, gvel, gpos, mbal, mvel, bs;
+static int air, grind = -1, gtype, gdir, bail_t, manual, special, score, combo_pts, combo_n, timer, letters, did_gap, msg_t, best_combo, best_grind, best_manual, gframes, mframes, crouch, grab, over_obs, air_t, finished;
+static char combo_str[64], msg[40];
+static const char *LWORD = "SKATERS";
+
+static float surf(float x, float z, float *gx, float *gz)          // ground height under (x, z) and its slope
+{
+    float az = fabsf(z), sgn = z < 0 ? -1.0f : 1.0f, qh = PK->qh; *gx = 0; *gz = 0;
+    if (qh > 0) {
+        if (az >= 12 && az < 14) { float u = (az - 12) * 0.5f; if (u > 0.985f) u = 0.985f; float r = sqrtf(1 - u * u); *gz = sgn * (qh * 0.5f) * u / r; return qh * (1 - r); }
+        if (az >= 14) return qh;
+    }
+    float best = 0;
+    for (int i = 0; i < PK->nramp; i++) {
+        const Ramp *r = &PK->ramp[i]; float dx = x - r->x, dz = z - r->z, adz = fabsf(dz);
+        if (fabsf(dx) >= r->hw || adz >= r->hd) continue;
+        float h, g;
+        if (r->kind == 0) { h = r->h * (1 - adz / r->hd); g = r->h / r->hd; }
+        else { float td = r->hd * 0.4f; if (adz < td) { h = r->h; g = 0; } else { h = r->h * (r->hd - adz) / (r->hd - td); g = r->h / (r->hd - td); } }
+        if (h >= best) { best = h; *gz = (dz < 0 ? 1.0f : -1.0f) * g; }
+    }
+    return best;
+}
+static int rnd(void) { static unsigned s = 0x2545f491u; s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s & 0x7fffffff; }
+static void say(const char *s) { strncpy(msg, s, 39); msg[39] = 0; msg_t = 120; }
+static void add_trick(const char *name, int pts)
+{
+    h_blip(520 + combo_n * 70, 0);
+    combo_pts += pts; combo_n++;
+    if (strlen(combo_str) + strlen(name) + 4 < sizeof combo_str) { if (combo_str[0]) strcat(combo_str, " + "); strcat(combo_str, name); }
+    else strcpy(combo_str, name);
+}
+static void bank(void)
+{
+    if (!combo_n) return;
+    int total = combo_pts * combo_n;
+    score += total; special += total / 40; if (special > 100) special = 100;
+    if (combo_n > best_combo) best_combo = combo_n;
+    char b[48]; sprintf(b, "%d x %d = %d", combo_pts, combo_n, total); say(b);
+    h_blip(880, 1); h_blip(1320, 0);
+    combo_pts = combo_n = 0; combo_str[0] = 0;
+}
+static void bail(void)
+{
+    h_shot(1); h_blip(110, 0);
+    bail_t = 60; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; manual = 0; grab = 0; air = 0; vy = 0; special = special * 2 / 3; gframes = mframes = 0; say("BAIL!");
+}
+static void land(void)
+{
+    air = 0; vy = 0; h_shot(0);
+    float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
+    if (sp > 55) { bail(); return; }
+    int half = (int)((fabsf(spin) + 55) / 180);
+    if (half) { char b[16]; sprintf(b, "%d SPIN", half * 180); add_trick(b, half * 150); }
+    spin = 0; bank();
+}
+static const char *GRIND_N[5] = { "50-50", "NOSEGRIND", "5-0 GRIND", "BOARDSLIDE", "NOSESLIDE" };
+static const int GRIND_P[5] = { 100, 140, 140, 180, 200 };
+static int try_grind(unsigned kh, int dirx)                    // snap to the nearest rail / ledge / coping line
+{
+    for (int i = 0; i < nrl; i++) {
+        const Rail *r = &rl[i];
+        float rx = r->x1 - r->x0, rz = r->z1 - r->z0, len = sqrtf(rx * rx + rz * rz);
+        if (len < 0.1f) continue;
+        float t = ((sx - r->x0) * rx + (sz - r->z0) * rz) / (len * len);
+        if (t < 0 || t > 1) continue;
+        float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz;
+        if (px * px + pz * pz < 1.8f && sy > r->h - 0.9f && sy < r->h + 1.6f) {
+            grind = i; gpos = t * len; gbal = 0; gvel = 0; grab = 0; air = 0; manual = 0; gframes = 0;
+            gdir = (sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) >= 0 ? 1 : -1;
+            yaw = atan2f(rx * gdir, rz * gdir) * DEG; yawvis = yaw;
+            gtype = (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? 2 : dirx ? 3 : 0;
+            if ((kh & KEY_UP) && dirx) gtype = 4;
+            if (r->kind == 2 && gtype > 2) gtype = 0;
+            add_trick(GRIND_N[gtype], GRIND_P[gtype]);
+            return 1;
+        }
+    }
+    return 0;
+}
+static int goal_ok(int i)
+{
+    const Goal *g = &PK->goal[i]; int target = g->type == 0 && CF.goal ? CF.goal : g->val;
+    switch (g->type) { case 0: return score >= target; case 1: return letters == 127; case 2: return did_gap; case 3: return best_combo >= g->val; case 4: return best_grind >= g->val; case 5: return best_manual >= g->val; default: return (int)(fabsf(spin)) >= g->val; }
+}
+static void reset_run(void)
+{
+    if (CAMP_N) select_level(CAMP_I); else load_custom_park(CF.park);
+    PK = (CAMP_N || have_custom) ? &CUSTOM : &PARKS[CF.park];
+    nrl = 0; for (int i = 0; i < PK->nrail && nrl < 8; i++) rl[nrl++] = PK->rail[i];
+    if (PK->qh > 0) { rl[nrl++] = (Rail){ -18, -14, 18, -14, PK->qh + 0.05f, 2 }; rl[nrl++] = (Rail){ -18, 14, 18, 14, PK->qh + 0.05f, 2 }; }
+    sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
+    score = combo_pts = combo_n = special = letters = did_gap = 0; combo_str[0] = 0; msg_t = 0; timer = CF.seconds * 60;
+    best_combo = best_grind = best_manual = gframes = mframes = 0; spin = gbal = gvel = gpos = mbal = mvel = bs = 0; finished = 0; crouch = 0;
+    build_park(); say("GO SKATE!");
+}
+
+/* ---------------------------------------------------------------- game step */
+static void step(unsigned kh, unsigned kd, unsigned ku)
+{
+    if (msg_t) msg_t--;
+    if (finished) { if (kd & KEY_A) { CAMP_I = 0; reset_run(); } return; }
+    if (timer > 0) timer--;
+    if (timer == 0) { bank(); finished = 1; say("TIME UP - A TO SKATE AGAIN"); return; }
+    int dirx = (kh & KEY_RIGHT) ? 1 : (kh & KEY_LEFT) ? -1 : 0;
+    int diry = (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? -1 : 0;
+    if (bail_t) { if (--bail_t == 0) { spd = 0; vy = 0; air = 0; } return; }
+
+    if (grind >= 0) {
+        const Rail *r = &rl[grind];
+        float len = sqrtf((r->x1 - r->x0) * (r->x1 - r->x0) + (r->z1 - r->z0) * (r->z1 - r->z0));
+        if (len < 0.1f) len = 0.1f;
+        gpos += gdir * (spd < 0.1f ? 0.1f : spd);
+        gvel += (rnd() % 200 - 100) * 0.00002f + gbal * 0.0015f + dirx * 0.004f * (gdir < 0 ? -1 : 1);
+        gbal += gvel;
+        combo_pts += 4; if (++gframes > best_grind) best_grind = gframes;
+        float t = gpos / len;
+        sx = r->x0 + (r->x1 - r->x0) * t; sz = r->z0 + (r->z1 - r->z0) * t; sy = r->h;
+        if (fabsf(gbal) > 1) { gframes = 0; bail(); return; }
+        if (t < 0 || t > 1 || (kd & KEY_A)) {
+            grind = -1; air = 1; air_t = 0; gframes = 0; vy = (kd & KEY_A) ? 0.2f : 0.08f; spin = 0;
+            if (kd & KEY_A) add_trick("GRIND OLLIE OUT", 40);
+            bank();
+        }
+    } else if (!air) {
+        float gx, gz; float gy = surf(sx, sz, &gx, &gz);
+        sy = gy;
+        if (!manual) yaw -= dirx * 3.2f;
+        yawvis += (yaw - yawvis) * 0.5f;
+        int onramp = PK->qh > 0 && fabsf(sz) >= 12;
+        if (kh & KEY_L) {                                       // manual: C-down + up/down, balance with left/right
+            if (!manual && diry && spd > 0.04f && !onramp) { manual = diry; mbal = 0; mvel = 0; mframes = 0; add_trick(diry > 0 ? "MANUAL" : "NOSE MANUAL", 60); }
+            if (manual) {
+                mvel += (rnd() % 200 - 100) * 0.00002f + mbal * 0.0012f - diry * 0.001f * manual + dirx * 0.0015f;
+                mbal += mvel; combo_pts += 2; if (++mframes > best_manual) best_manual = mframes;
+                if (fabsf(mbal) > 1) { mframes = 0; bail(); return; }
+            }
+        } else if (manual) { manual = 0; bank(); }
+        if (!manual) {
+            if (kh & KEY_DOWN) spd -= 0.006f; else if (spd < CF.cap && !onramp) spd += 0.0045f;
+            if (spd < 0) spd = 0;
+            crouch = (kh & KEY_A) != 0;
+            if (onramp) spd -= 0.0025f;
+            if (onramp && spd < 0.012f) { yaw = sz > 0 ? 180 : 0; yawvis = yaw; spd = 0.05f; }
+            if (ku & KEY_A) { h_shot(0); air = 1; air_t = 0; vy = CF.pop + spd * 0.09f; spin = 0; crouch = 0; add_trick("OLLIE", 10); }
+            if ((kd & KEY_B) && spd > 0.04f) {                  // flat-ground flip: pop and flip together
+                air = 1; air_t = 0; vy = 0.171f + spd * 0.09f; spin = 0; crouch = 0;
+                if (diry > 0) { bs = -360; add_trick("HEELFLIP", 100); }
+                else if (diry < 0) { bs = 360; add_trick("IMPOSSIBLE", 200); }
+                else if (dirx) { bs = 360 * dirx; add_trick("POP SHOVE-IT", 120); }
+                else { bs = 360; add_trick("KICKFLIP", 100); }
+            }
+            if (kd & KEY_X) try_grind(kh, dirx);
+            for (int ri = 0; ri < PK->nramp; ri++) {            // kicker lip launch
+                const Ramp *rp = &PK->ramp[ri]; float dx = sx - rp->x, dz = sz - rp->z;
+                if (fabsf(dx) < rp->hw && fabsf(dz) < rp->hd && spd > 0.08f && rp->kind == 0 && fabsf(dz) < 0.55f) {
+                    air = 1; air_t = 0; vy = 0.2f + spd * 0.5f; spin = 0;
+                }
+            }
+        }
+    } else {
+        air_t++;
+        if (!grab) yaw -= dirx * 7;
+        spin += dirx * 7;
+        vy -= CF.grav; sy += vy;
+        if (kd & KEY_B) {
+            if ((kh & KEY_Y) && special >= 100) { add_trick("JABRONI DRIVER", 1000); special = 0; bs = 1080; }
+            else if (fabsf(bs) < 1) {
+                if (diry > 0) { bs = -360; add_trick("HEELFLIP", 100); }
+                else if (diry < 0) { bs = 360; add_trick("IMPOSSIBLE", 200); }
+                else if (dirx) { bs = 360 * dirx; add_trick("POP SHOVE-IT", 120); }
+                else { bs = 360; add_trick("KICKFLIP", 100); }
+                if (over_obs && !did_gap) { did_gap = 1; add_trick("GAP BONUS", 500); }
+            }
+        }
+        if ((kh & KEY_Y) && !grab) { grab = 1; add_trick("INDY", 80); }
+        if (grab) { if (kh & KEY_Y) combo_pts += 3; else grab = 0; }
+        if (kd & KEY_X) try_grind(kh, dirx);
+        if (grind < 0) { float gx, gz; float gy = surf(sx, sz, &gx, &gz); if (sy <= gy && vy < 0) { sy = gy; land(); if (bail_t) return; } }
+    }
+    bs *= 0.9f;
+
+    float fx = sinf(yaw / DEG), fz = cosf(yaw / DEG);
+    if (air) { fx = sinf((yaw - spin) / DEG); fz = cosf((yaw - spin) / DEG); }
+    float nx = sx + fx * spd, nz = sz + fz * spd;
+    over_obs = 0;
+    for (int oi = 0; oi < PK->nobs; oi++) {
+        const Obst *o = &PK->obs[oi];
+        int inside = nx > o->x0 - 0.2f && nx < o->x1 + 0.2f && nz > o->z0 - 0.2f && nz < o->z1 + 0.2f;
+        if (inside && air && sy > o->h - 0.25f) over_obs = oi + 1;
+        else if (inside && sy < o->h - 0.1f) { if (spd > 0.1f) { bail(); return; } spd = 0; nx = sx; nz = sz; }
+    }
+    if (nx < -17.4f || nx > 17.4f) { yaw = -yaw; spin = -spin; nx = sx; spd *= 0.6f; }
+    if (PK->qh <= 0 && fabsf(nz) >= 13.8f) { yaw = 180 - yaw; spin = -spin; nz = sz; spd *= 0.6f; }
+    if (PK->qh > 0 && fabsf(nz) >= 13.8f) {
+        if (air) { nz = sz; yaw = 180 - yaw; spin = -spin; }
+        else { air = 1; air_t = 0; vy = 0.1f + spd * 0.8f; spin = 0; sy = PK->qh; yaw = 180 - yaw; nz = nz > 0 ? 13.7f : -13.7f; spd *= 0.8f; }
+    }
+    sx = nx; sz = nz;
+    for (int i = 0; i < 7; i++) if (!((letters >> i) & 1)) {
+        float dx = PK->let[i][0] - sx, dz = PK->let[i][2] - sz, dy = PK->let[i][1] - (sy + 1.0f);
+        if (dx * dx + dz * dz + dy * dy < 1.3f) { letters |= 1 << i; score += 500; h_blip(1500, 0); say("SKATER LETTER!"); }
+    }
+}
+
+/* ---------------------------------------------------------------- 3D scene */
+static int order[220];
+static void sort_prims(void)
+{
+    for (int i = 0; i < nprim; i++) order[i] = i;
+    for (int i = 1; i < nprim; i++) {                    // insertion sort, far to near
+        int k = order[i], j = i - 1;
+        Prim *pk = &prim[k]; float kx = (pk->x0 + pk->x1) * 0.5f - camx, kz = (pk->z0 + pk->z1) * 0.5f - camz, kd2 = kx * kx + kz * kz;
+        while (j >= 0) { Prim *pj = &prim[order[j]]; float jx = (pj->x0 + pj->x1) * 0.5f - camx, jz = (pj->z0 + pj->z1) * 0.5f - camz; if (jx * jx + jz * jz >= kd2) break; order[j + 1] = order[j]; j--; }
+        order[j + 1] = k;
+    }
+}
+static void draw_skater(void)
+{
+    float yw = yawvis / DEG;
+    u16 pants = uc((CF.pants & 1) ? 40 : 36, 52, (CF.pants & 2) ? 96 : 70);
+    u16 shirt = uc(150, 52 + (CF.top % 4) * 26, 60 + (CF.top % 5) * 20);
+    u16 skin = uc(232 - CF.skin * 12, 190 - CF.skin * 10, 158 - CF.skin * 8);
+    u16 deck = uc(200, 60, 160);
+    float base = sy;
+    float sidex = cosf(yw) * 0.13f, sidez = -sinf(yw) * 0.13f;
+    obox(sx, base + 0.1f, sz, 0.135f, 0.025f, 0.4f, yw, deck);                       // board
+    obox(sx, base + 0.125f, sz, 0.12f, 0.012f, 0.37f, yw, uc(28, 28, 34));            // grip tape
+    obox(sx + sidex * 2.1f, base + 0.05f, sz + sidez * 2.1f, 0.1f, 0.055f, 0.3f, yw, uc(240, 238, 220));   // wheels
+    obox(sx - sidex * 2.1f, base + 0.05f, sz - sidez * 2.1f, 0.1f, 0.055f, 0.3f, yw, uc(240, 238, 220));
+    float leg = crouch ? 0.34f : (grab ? 0.42f : 0.62f);
+    obox(sx + sidex, base + 0.13f, sz + sidez, 0.075f, leg, 0.09f, yw, pants);
+    obox(sx - sidex, base + 0.13f, sz - sidez, 0.075f, leg, 0.09f, yw, pants);
+    float hip = base + 0.13f + leg;
+    obox(sx, hip, sz, 0.21f, 0.52f, 0.135f, yw, shirt);                                // torso
+    float armup = air ? 0.2f : (bail_t ? 0.0f : 0.02f);
+    float sw = sinf(air_t * 0.8f) * 0.02f;
+    obox(sx + cosf(yw) * 0.31f + sw, hip - 0.1f + armup, sz - sinf(yw) * 0.31f, 0.06f, 0.46f, 0.075f, yw, shirt);
+    obox(sx - cosf(yw) * 0.31f - sw, hip - 0.1f + armup, sz + sinf(yw) * 0.31f, 0.06f, 0.46f, 0.075f, yw, shirt);
+    float head = hip + 0.52f;
+    obox(sx, head, sz, 0.105f, 0.11f, 0.105f, yw, skin);
+    obox(sx, head + 0.11f, sz, 0.11f, 0.1f, 0.11f, yw, uc(30 + CF.hairc * 12, 24 + CF.hairc * 10, 20));   // hair / cap
+}
+static void draw_letters(void)
+{
+    for (int i = 0; i < 7; i++) if (!((letters >> i) & 1)) {
+        float b = sinf(i * 1.7f + air_t * 0.05f) * 0.16f;
+        float a = (float)i * 0.9f + (float)score * 0.01f;
+        obox(PK->let[i][0], PK->let[i][1] + b, PK->let[i][2], 0.26f, 0.5f, 0.08f, a, uc(255, 214, 40));
+    }
+}
+static void render(void)
+{
+    float d = yaw - camyaw; while (d > 180) d -= 360; while (d < -180) d += 360;
+    if (!air) camyaw += d * 0.06f;
+    float a = camyaw / DEG, ca = cosf(a), sa = sinf(a);
+    camx = sx - sa * 5.4f; camz = sz - ca * 5.4f; camy = sy * 0.55f + 2.9f;
+    float tx = sx - camx, ty = sy + 1.0f - camy, tz = sz - camz;
+    float dl = sqrtf(tx * tx + ty * ty + tz * tz); if (dl < 0.2f) dl = 0.2f;
+    Fx = tx / dl; Fy = ty / dl; Fz = tz / dl;
+    Rx = -Fz; Ry = 0; Rz = Fx; float rl = sqrtf(Rx * Rx + Rz * Rz); if (rl < 1e-4f) { Rx = 1; Rz = 0; rl = 1; }
+    Rx /= rl; Rz /= rl;
+    Ux = Ry * Fz - Rz * Fy; Uy = Rz * Fx - Rx * Fz; Uz = Rx * Fy - Ry * Fx;
+
+    const Park *K = PK;
+    u16 sky0 = uc(K->sky0[0], K->sky0[1], K->sky0[2]), sky1 = uc(K->sky1[0], K->sky1[1], K->sky1[2]);
+    u16 gnd = shade(uc(K->slab[0], K->slab[1], K->slab[2]), 22);
+    int hor = Uy > 0.02f ? CYS + (int)(Fy * FOC / Uy) : -1;
+    if (hor < -40) hor = -40;
+    for (int y = 0; y < RH; y++) {
+        u16 *row = fb3 + y * RW;
+        if (y < hor) { int t = hor > 0 ? (y * 32) / hor : 0; u16 c = (t < 16) ? shade(sky0, 20 + t) : shade(sky1, 24 + (t - 16)); for (int x = 0; x < RW; x++) row[x] = c; }
+        else { int t = RH > hor ? ((y - hor) * 20) / (RH - hor) : 0; u16 c = shade(gnd, 22 - t / 2); for (int x = 0; x < RW; x++) row[x] = c; }
+    }
+    sort_prims();
+    for (int i = 0; i < nprim; i++) draw_prim(&prim[order[i]]);
+    draw_letters();
+    draw_skater();
+}
+
+/* ---------------------------------------------------------------- HUD and compose */
+#include "../../w3soft/source/font_data.h"
+static void px2(int x, int y, u16 c) { if ((unsigned)x < 320 && (unsigned)y < 240) outb[y * 320 + x] = c; }
+static void rect_(int x, int y, int w, int h, u16 c) { for (int j = y; j < y + h; j++) for (int i = x; i < x + w; i++) px2(i, j, c); }
+static void text(int x, int y, const char *s, u16 c) { for (; *s; s++, x += 8) { int ch = (u8)*s; if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch <= 32 || ch > 127) continue; const u8 *g = font_bin + (ch - 32) * 64; for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) px2(x + i, y + j, c); } }
+static int tlen(const char *s) { int n = 0; while (s[n]) n++; return n; }
+static void itoa_(char *b, int v) { char t[12]; int n = 0, neg = v < 0; if (neg) v = -v; do { t[n++] = '0' + v % 10; v /= 10; } while (v); int o = 0; if (neg) b[o++] = '-'; while (n) b[o++] = t[--n]; b[o] = 0; }
+static void hud(void)
+{
+    u16 gold = uc(255, 216, 60), wh = uc(238, 238, 242), gr = uc(130, 134, 148), dim = uc(70, 74, 86);
+    char b[64];
+    rect_(0, 192, 320, 48, uc(8, 10, 18));
+    rect_(0, 192, 320, 1, uc(40, 220, 90));
+    text(4, 192, CF.title, gold);
+    if (timer > 0) { int sec = timer / 60; sprintf(b, "%d:%02d", sec / 60, sec % 60); text(316 - tlen(b) * 8, 192, b, timer < 600 ? uc(250, 70, 70) : wh); }
+    else text(316 - 8 * 8, 192, "TIME UP", uc(250, 70, 70));
+    sprintf(b, "SCORE %d", score); text(4, 200, b, wh);
+    /* special meter beside the score */
+    rect_(150, 202, 100, 6, uc(20, 22, 30)); rect_(151, 203, special, 4, special >= 100 ? uc(255, 210, 40) : uc(50, 110, 210));
+    text(256, 200, special >= 100 ? "SPECIAL!" : "SPECIAL", special >= 100 ? gold : dim);
+    if (combo_n) { char cb[96]; snprintf(cb, sizeof cb, "%d x %d  %s", combo_pts, combo_n, combo_str); text(4, 208, cb, uc(120, 240, 130)); }
+    else if (msg_t) text(4, 208, msg, wh);
+    else if (grind >= 0 || manual) { int bb = 150 + (int)((grind >= 0 ? gbal : mbal) * 50); sprintf(b, "%s - BALANCE", grind >= 0 ? GRIND_N[gtype] : "MANUAL"); text(4, 208, b, wh); rect_(150, 209, 110, 5, uc(22, 24, 32)); rect_(bb - 2, 207, 4, 9, fabsf(grind >= 0 ? gbal : mbal) > 0.7f ? uc(250, 70, 70) : uc(80, 230, 120)); }
+    else text(4, 208, "A OLLIE  B TRICK  Z GRIND  C-DOWN MANUAL  C-UP GRAB  L BRAKE", dim);
+    for (int i = 0; i < 3; i++) {
+        const Goal *g = &PK->goal[i]; int ok = goal_ok(i);
+        if (g->type == 0) sprintf(b, "%s SCORE %d", ok ? "DONE:" : "GOAL:", CF.goal ? CF.goal : g->val);
+        else sprintf(b, "%s %s", ok ? "DONE:" : "GOAL:", g->text);
+        b[39] = 0;
+        text(4, 216 + i * 8, b, ok ? uc(110, 235, 130) : (i == 0 ? wh : gr));
+    }
+    {   /* the combo coach from the SKCH cards: the hint for the move this moment allows */
+        int active = special >= 100 ? 6 : air ? (grab ? 2 : 1) : grind >= 0 ? 3 : manual ? 4 : 0;
+        rect_(0, 177, 320, 12, uc(10, 12, 20));
+        text(4, 179, COACH[active].hint, dim);
+    }
+    if (finished) { rect_(60, 96, 200, 34, uc(10, 12, 22)); text(74, 102, "TIME UP", gold); sprintf(b, "SCORE %d - A SKATES AGAIN", score); text(70, 114, b, wh); }
+    /* letter slots, drawn over the scene */
+    for (int i = 0; i < 7; i++) {
+        char s[2] = { LWORD[i], 0 };
+        u16 c = (letters >> i) & 1 ? gold : uc(50, 54, 66);
+        rect_(6 + i * 12, 100, 10, 12, uc(10, 12, 20)); text(7 + i * 12, 102, s, c);
+    }
+}
+static void compose(void)
+{
+    for (int y = 0; y < RH; y++) { const u16 *s = fb3 + y * RW; u16 *d0 = outb + (y * 2) * 320, *d1 = d0 + 320; for (int x = 0; x < RW; x++) { u16 c = s[x]; d0[x * 2] = d0[x * 2 + 1] = d1[x * 2] = d1[x * 2 + 1] = c; } }
+    hud();
+}
+
+/* ---------------------------------------------------------------- entry point */
+void sk_run(void)
+{
+    load_cfg(); load_campaign(); load_coach();
+    CAMP_I = 0;
+    reset_run();
+    unsigned prevk = 0;
+    for (;;) {
+        unsigned kh = h_keys(), kd = kh & ~prevk, ku = prevk & ~kh; prevk = kh;
+        if (kd & KEY_START) return;
+        step(kh, kd, ku);
+        render();
+        compose();
+        h_present(outb);
+    }
+}

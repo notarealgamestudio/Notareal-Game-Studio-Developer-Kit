@@ -822,10 +822,11 @@ async function exportRom() {
     if (P.console === 'ds' && P.fight) return /wrestling/i.test(String(P.genre || '')) ? exportWrestleRom() : exportFightRom();
     if (P.console === 'ds' && P.puzzle) return exportPuzzleRom();
     if (P.console === 'ds' && P.arcade) return exportArcadeDS();
+    if (P.console === 'n64' && P.arcade && P.arcade.mode === 'skate') return exportSkate64Rom();
     if ((P.console === 'n64' || P.console === 'psx') && P.arcade && NRWorld3D.idx(P.arcade.mode) !== undefined) return exportArcadeSoft();
-    /* no small-console skate engine exists: never send a skate project through the platformer ROM exporter */
-    if (P.arcade && P.arcade.mode === 'skate' && !['ds', 'pc', 'xbox'].includes(P.console))
-        return exportArcade('There is no ' + (((typeof NRFit !== 'undefined' && NRFit.CONSOLES[P.console]) || {}).name || P.console || 'that console') + ' skate ROM yet, so this is the playable PC page. Switch Console to Nintendo DS for the 3D skate ROM.');
+    /* a skate project only ever builds through the DS or N64 trick-sports engine, never the platformer packer */
+    if (P.arcade && P.arcade.mode === 'skate' && !['ds', 'n64', 'pc', 'xbox'].includes(P.console))
+        return exportArcade('There is no ' + (((typeof NRFit !== 'undefined' && NRFit.CONSOLES[P.console]) || {}).name || P.console || 'that console') + ' skate ROM yet, so this is the playable PC page. Switch Console to Nintendo 64 or Nintendo DS for the 3D skate ROM.');
     if (P.miniMode === 'race' && P.console === 'ds' && P.arcade) return exportArcadeDS();
     if (P.miniMode === 'race' && P.console === 'snes') return exportKartSnes();
     if (P.console === 'snes' && P.arcade && P.arcade.mode === 'basketball') return exportBasketSnes();

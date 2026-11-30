@@ -76,7 +76,7 @@
             const shown = (P.cutscenes || []).some(x => x.speaker === c.name)
                 || (P.fight && (P.fight.fighters || []).some(f => f && f.name === c.name))
                 || (P.wrestle && P.wrestle.roster && P.wrestle.roster.some(w => w && w.name === c.name))
-                || (kit && kit.id === 'ds_skate3d' && c.games && c.games.skate);   /* the skate cast section reads this look */
+                || (kit && (kit.id === 'ds_skate3d' || kit.id === 'n64_skate3d') && c.games && c.games.skate);   /* the skate cast section reads this look */
             if (shown) return 'done';
             /* engines with no dialogue, roster, fighter or skater have nowhere to show a character: say so instead of
              * pretending the cast reaches them */
@@ -107,6 +107,7 @@
         n64_wrestling64: [{ id: 'match', label: 'N64 match rules and move table', check: P => P.wrestle && P.wrestle.n64 ? 'done' : 'missing' }],
         ds_arcade: [{ id: 'design', label: 'This minigame\'s own design (waves, bricks, track...)', check: P => (P.arcade && P.arcade.cfg && P.arcade.cfg.design) ? 'done' : 'partial', note: 'The starter plays the engine\'s built-in content; the content designer for this mode is in the Level / content builder tab.' }],
         ds_skate3d: [{ id: 'park', label: 'Skate park built in the park builder (SKPK)', check: P => P.skatepark && P.skatepark.on ? 'done' : 'partial', note: 'Starter uses one of the three built-in parks; the park builder writes a custom SKPK section.' }],
+        n64_skate3d: [{ id: 'park', label: 'Skate park built in the park builder (SKPK)', check: P => P.skatepark && P.skatepark.on ? 'done' : 'partial', note: 'The N64 engine reads the same SKPK park as the DS one; the park builder writes it.' }],
         ds_sigil: [{ id: 'patterns', label: 'Patterns, kit and song chain', check: P => P.sigil && P.sigil.pat && (P.sigil.npat > 0) ? 'done' : 'missing' }],
         ds_godsim: [{ id: 'stages', label: '12 stages, upgrades and traits', check: P => P.godsim && P.godsim.cfg ? 'done' : 'missing' }],
         ds_bracelet: [{ id: 'shop', label: 'Beads, orders, money and 28 days', check: P => P.bracelet && P.bracelet.cfg && P.bracelet.cfg.days ? 'done' : 'missing' }],
@@ -189,7 +190,7 @@
         }
         /* 4. the shared cast: one character per engine family, so the Characters tab has something real to edit */
         if (!(P.cast || []).length) {
-            const fam = kit.engine === 'fight' ? 'wrestling' : kit.engine === 'arcade' && kit.id === 'ds_skate3d' ? 'skate' : kit.engine;
+            const fam = kit.engine === 'fight' ? 'wrestling' : (kit.id === 'ds_skate3d' || kit.id === 'n64_skate3d') ? 'skate' : kit.engine;
             P.cast = [{ id: 'hero', name: 'Player One', skin: 2, hair: 1, top: 1, pants: 2, games: { [fam]: true }, note: 'Made by the game plan; edit in the Characters tab.' }];
             filled.push('shared cast');
         }
@@ -198,7 +199,7 @@
           const nm = P.cast && P.cast[0] && P.cast[0].name;
           if (intro && !String(intro.speaker || '').trim() && nm) { intro.speaker = nm; filled.push('cast speaker'); } }
         /* 5. art: skyline + ground textures for the 3D engines (the ASET section), a backdrop for the 2D ones */
-        const is3d = (kit.engine === 'arcade' && /world3d|sandbox|war|rpg|store|kart|life/.test(kit.id)) || kit.id === 'ds_skate3d' || kit.id === 'ds_wrestling' || kit.id === 'n64_wrestling64';
+        const is3d = (kit.engine === 'arcade' && /world3d|sandbox|war|rpg|store|kart|life/.test(kit.id)) || kit.id === 'ds_skate3d' || kit.id === 'n64_skate3d' || kit.id === 'ds_wrestling' || kit.id === 'n64_wrestling64';
         if (is3d && art.sky && !(P.assets && P.assets.sky)) {
             P.assets = Object.assign({}, P.assets, { sky: art.sky, land: art.land, wall: art.wall, buildings: (P.assets && P.assets.buildings) || art.buildings || [], props: (P.assets && P.assets.props) || art.props || [] });
             filled.push('skyline + ground');
@@ -233,7 +234,7 @@
                 filled.push('intro + ending cutscenes');
             }
         }
-        if (id === 'ds_skate3d') {
+        if (id === 'ds_skate3d' || id === 'n64_skate3d') {
             if (!(P.skatepark && P.skatepark.on)) {
                 try { const N = isNode ? require('./nrkit.js') : root.NRKit; P.skatepark = Object.assign({ on: true }, N.SKATE_NEW(0), { on: true, name: plans + ' Plaza' }); filled.push('custom skate park (SKPK)'); }
                 catch (e) { problems.push('Could not build the skate park data: ' + e.message); }

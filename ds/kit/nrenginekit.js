@@ -43,6 +43,7 @@
         { id: 'n64_wrestling64', name: 'Wrestling (N64)', console: 'n64', genre: 'wrestling', engine: 'fight', makes: 'N64 match core', screen: [320, 240], ext: 'z64', note: 'Spirit meter, reversals, limb damage, 24-move table, 8 match types.' },
         { id: 'ds_arcade', name: 'Arcade (DS)', console: 'ds', genre: 'shmup', engine: 'arcade', makes: 'shmup, breakout, brawler, memory, maze, hoops, falling blocks', screen: [256, 192], ext: 'nds', note: 'Change the game in the Minigames tab; the same engine plays a dozen kinds.' },
         { id: 'ds_skate3d', name: 'Trick sports (DS)', console: 'ds', genre: 'trick_sports', engine: 'skate', makes: 'skating, snowboarding, BMX', screen: [256, 192], ext: 'nds', note: 'The trick-sports engine: park, tricks, goals, audio.' },
+        { id: 'n64_skate3d', name: 'Trick sports (N64)', console: 'n64', genre: 'trick_sports', engine: 'skate', makes: 'skating, snowboarding, BMX on the N64', screen: [320, 240], ext: 'z64', note: 'The same park, skater, goals and campaign on the N64 software renderer.' },
         { id: 'ds_sigil', name: 'Music workstation (DS)', console: 'ds', genre: 'music_maker', engine: 'music', makes: 'drum machine, sequencer, mixtape', screen: [256, 192], ext: 'nds', note: '8 tracks, 16 steps, song chain, WAV export.' },
         { id: 'ds_godsim', name: 'God sim (DS)', console: 'ds', genre: 'god_sim', engine: 'godsim', makes: '12-stage evolution sim', screen: [256, 192], ext: 'nds', note: 'Tap, upgrade and pick traits from the Big Bang to the Singularity.' },
         { id: 'ds_bracelet', name: 'Bead-shop sim (DS)', console: 'ds', genre: 'crafting_sim', engine: 'bracelet', makes: 'crafting + customers + 28 days', screen: [256, 192], ext: 'nds', note: 'Beads, orders, money and days in a shop sim.' },
@@ -87,6 +88,7 @@
         n64_wrestling64: { kind: 'rom', studio: 'Wrestling tab', export: 'N64 .z64', source: 'engine/wrestling64', checked: 'host tests + N64 emulator', gaps: ['Not run on real N64 hardware in this checkout.'] },
         ds_arcade: { kind: 'rom', studio: 'Arcade / Minigames', export: 'DS .nds', source: 'engine/arcade', checked: 'node + DeSmuME', gaps: ['The DS ROM supports a subset of the 32 studio modes; per-mode editors and content differ (see Minigames).'] },
         ds_skate3d: { kind: 'rom', studio: 'Skate park builder', export: 'DS .nds', source: 'engine/skate3d', checked: 'node + DeSmuME', gaps: ['Three built-in parks; a custom park exports, but its goals still come from the selected base park.'] },
+        n64_skate3d: { kind: 'rom', studio: 'Skate park builder', export: 'N64 .z64', source: 'engine/skate64', checked: 'built with libdragon; ROM header + SKCF/SKPK game-data checks', gaps: ['Not run on real N64 hardware or an emulator in this checkout; software-rendered flat-shaded 3D.', 'The same custom-park limitation as the DS engine: a custom park exports, but its goals come from the base park.'] },
         ds_sigil: { kind: 'rom', studio: 'Sigil tab', export: 'DS .nds', source: 'engine/sigil', checked: 'node + emulator counters', gaps: ['The FAT save path has not been verified on hardware.'] },
         ds_godsim: { kind: 'rom', studio: 'Cosmos tab', export: 'DS .nds', source: 'engine/godsim', checked: 'node (no hardware run)', gaps: ['The DS ROM is the 12-stage tap game; the Cell stage C source exists but the ROM was not rebuilt here.'] },
         ds_bracelet: { kind: 'rom', studio: 'Bracelets tab', export: 'DS .nds', source: 'engine/bracelet', checked: 'node + data checks', gaps: ['No save file and no 3D town on DS; bead/pattern/customer data is editable.'] },
@@ -124,7 +126,7 @@
     /* the engine ROMs the studio carries, each with the starter that builds for it */
     K.coverage = () => {
         const ids = ['ds_side2d', 'snes_side2d', 'snes_kart', 'snes_basket', 'ds_puzzle', 'ds_fight', 'ds_wrestling', 'ds_arcade',
-            'ds_skate3d', 'ds_sigil', 'ds_godsim', 'ds_bracelet', 'ds_world3d', 'n64_world3d', 'n64_wrestling64', 'psx_world3d', 'gb_moonlight'];
+            'ds_skate3d', 'n64_skate3d', 'ds_sigil', 'ds_godsim', 'ds_bracelet', 'ds_world3d', 'n64_world3d', 'n64_wrestling64', 'psx_world3d', 'gb_moonlight'];
         const missing = ids.filter(id => !K.get(id));
         return { ok: missing.length === 0, engines: ids.length, starters: K.KITS.length, missing };
     };

@@ -231,8 +231,11 @@ function fightPreviewEditor(hit) {
    The preview is drawn with the same software 3D renderer and the same animated people as the games, using the
    project's own cast and WR64 ring colours. Clicking a wrestler opens their look/body controls. */
 const W64 = { sel: 0, orbit: .62, zoom: 9.5, timer: 0, refresh: null };
-function w64Hex(c) { return '#' + (Array.isArray(c) ? c : [0, 0, 0]).map(v => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0')).join(''); }
-function w64Read(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+/* The header stores 5-bit channels (the engine's rgb() masks with 31); the editor shows 8-bit hex and the preview
+   scales the same numbers, so the picture here and the ROM agree. */
+function w64Hex(c) { return NRWrestling64.hex(c); }
+function w64Read(h) { return NRWrestling64.fromHex(h); }
+function w64Col(c) { return NRWrestling64.col8x3(c); }
 function w64Num(obj, k, label, min, max, step) {
     return el('label', {}, label + ' ', el('input', { type: 'number', min: min, max: max, step: step || 1, value: obj[k], style: 'width:64px', onchange: e => { obj[k] = Math.max(min, Math.min(max, +e.target.value)); dirty = true; if (W64.refresh) W64.refresh(); } }));
 }
@@ -242,29 +245,43 @@ function w64Sel(obj, k, label, names) {
 function w64ArenaFields(C) {
     const col = C.colors = Object.assign({}, NRWrestling64.DEFAULT().colors, C.colors || {});
     const set = () => { dirty = true; if (W64.refresh) W64.refresh(); };
+    const preset = a => { C.colors = { ring: a.colors.ring.slice(), mat: a.colors.mat.slice(), rope: a.colors.rope.slice(), apron: a.colors.apron.slice() }; C.crowd = a.crowd; C.lights = a.lights; C.logo = a.logo; C.arena = a.id; set(); renderAll(); };
     return el('div', { class: 'gfxpanel', style: 'background:#121522' }, el('b', {}, '🏟 Arena palette and crowd'),
-        el('p', { class: 'hint' }, 'These four colours are written into the N64 ROM header. Crowd, lights and the arena logo are real engine switches, not a screenshot effect.'),
+        el('p', { class: 'hint' }, 'The four colours and the three switches are written into the N64 ROM header. The palette is the hardware\'s 15-bit one (5 bits a channel), which is why the picker snaps.'),
+        el('div', { class: 'row wrap' }, el('b', {}, 'AKI venue looks: '), ...NRWrestling64.ARENAS.map(a => el('button', { class: 'alt mini', title: a.hint, onclick: () => preset(a) }, a.name))),
         el('div', { class: 'row wrap' }, ...[['ring', 'Ring frame'], ['mat', 'Mat'], ['rope', 'Ropes'], ['apron', 'Apron']].map(([k, n]) => el('label', {}, n + ' ', el('input', { type: 'color', value: w64Hex(col[k]), onchange: e => { col[k] = w64Read(e.target.value); set(); } })))),
         el('div', { class: 'row wrap' }, ...[['crowd', 'Crowd'], ['lights', 'Spotlights'], ['logo', 'Logo / tron']].map(([k, n]) => el('label', {}, el('input', { type: 'checkbox', ...(C[k] ? { checked: '' } : {}), onchange: e => { C[k] = e.target.checked; set(); } }), ' ' + n))));
 }
 function w64LookFields(w, i) {
+    /* the engine's own tables: 8 skin and 8 hair colours, 32 trunks and 32 boot colours reached by index, and `top`
+       is a yes/no singlet, not a colour. The controls show exactly those. */
+    const skin = NRWrestling64.SKIN, hair = NRWrestling64.HAIR;
     return [
-        el('div', { class: 'row wrap' }, el('b', {}, 'Look: '), w64Sel(w, 'sex', 'Body', ['Male', 'Female']), w64Sel(w, 'skin', 'Skin', ['1', '2', '3', '4', '5', '6', '7', '8']), w64Sel(w, 'hair', 'Hair', ['Short', 'Long', 'Bun', 'Curly', 'Bald', 'Mohawk', 'Ponytail', 'Crew cut']),
-            w64Sel(w, 'hairc', 'Hair colour', ['Black', 'Brown', 'Auburn', 'Blonde', 'Red', 'Blue', 'Grey', 'Purple']), w64Sel(w, 'eyes', 'Eyes', ['Brown', 'Blue', 'Green', 'Dark']), w64Sel(w, 'beard', 'Beard', ['None', 'Stubble', 'Goatee', 'Full'])),
-        el('div', { class: 'row wrap' }, el('b', {}, 'Outfit: '), w64Sel(w, 'top', 'Top', ['Gold', 'Pink', 'Cyan', 'Green', 'Orange', 'Purple', 'White', 'Blue', 'Red', 'Black']), w64Sel(w, 'pants', 'Trunks', ['Navy', 'Black', 'Brown', 'Green', 'Maroon', 'Grey', 'Tan', 'Rust', 'Teal', 'Charcoal']), w64Sel(w, 'boots', 'Boots', ['Black', 'White', 'Brown', 'Blue', 'Red', 'Green', 'Gold', 'Grey', 'Silver', 'Purple']),
+        el('div', { class: 'row wrap' }, el('b', {}, 'Look: '), w64Sel(w, 'sex', 'Body', ['Male', 'Female']), w64Sel(w, 'skin', 'Skin', skin), w64Sel(w, 'hair', 'Hair', ['Short', 'Long', 'Bun', 'Curly', 'Bald', 'Mohawk', 'Ponytail', 'Crew cut']),
+            w64Sel(w, 'hairc', 'Hair colour', hair), w64Sel(w, 'eyes', 'Eyes', ['Brown', 'Blue', 'Green', 'Dark']), w64Sel(w, 'beard', 'Beard', ['None', 'Stubble', 'Goatee', 'Full'])),
+        el('div', { class: 'row wrap' }, el('b', {}, 'Outfit: '), w64Sel(w, 'top', 'Top', ['Bare chest', 'Singlet']),
+            el('label', {}, 'Trunks ', el('input', { type: 'color', value: NRWrestling64.TRUNKS[(w.pants | 0) % 32], onchange: e => { w.pants = NRWrestling64.nearestTrunks(e.target.value); dirty = true; if (W64.refresh) W64.refresh(); } })),
+            el('label', {}, 'Boots ', el('input', { type: 'color', value: NRWrestling64.BOOTS[(w.boots | 0) % 32], onchange: e => { w.boots = NRWrestling64.nearestBoots(e.target.value); dirty = true; if (W64.refresh) W64.refresh(); } })),
             w64Num(w, 'height', 'Height', .8, 1.3, .05), w64Num(w, 'build', 'Build', .7, 1.4, .05), w64Num(w, 'weight', 'Weight class', 0, 2, 1)),
-        el('p', { class: 'hint' }, 'The shared cast stores these exact indices: the N64 engine turns them into the wrestler model. Height and build change the 3D body in the live preview.'),
+        el('p', { class: 'hint' }, 'Skin and hair are the engine\'s 8-colour tables; trunks and boots snap to the 32 colours its formulas can draw (a narrow band on purpose, like the tights in the AKI games). The singlet reuses the trunks colour, so pick dark trunks for a black singlet.'),
         el('div', { class: 'row wrap' }, el('label', {}, 'Name ', el('input', { value: w.name || '', style: 'width:140px', onchange: e => { w.name = e.target.value.slice(0, 15); dirty = true; } })),
-            el('label', {}, 'Entrance theme ', el('select', { onchange: e => { w.preset = +e.target.value; dirty = true; } }, ...['Rock', 'Dark', 'Punk'].map((n, k) => { const o = el('option', { value: k }, n); if ((w.preset | 0) === k) o.selected = true; return o; }))),
+            el('label', {}, 'Entrance theme ', el('select', { onchange: e => { w.preset = +e.target.value; dirty = true; if (W64.refresh) W64.refresh(); } }, ...['Rock', 'Dark', 'Punk'].map((n, k) => { const o = el('option', { value: k }, n); if ((w.preset | 0) === k) o.selected = true; return o; }))),
+            w64Num(w, 'key', 'Theme key', 0, 11, 1), w64Num(w, 'tempo', 'Theme tempo', 60, 200, 4),
             el('label', {}, 'Role ', el('select', { onchange: e => { w.heel = +e.target.value; dirty = true; } }, ...[['0', 'Face'], ['1', 'Heel']].map(([v, n]) => { const o = el('option', { value: v }, n); if ((w.heel ? 1 : 0) === +v) o.selected = true; return o; })))),
+        el('p', { class: 'hint' }, 'The entrance theme is written in AKI\'s song format — notes and commands a player reads sixty times a second — so it costs about 2 KB instead of the 4,050 bytes a second a recorded sample would. The theme, key and tempo are what the N64 ROM plays: preset picks the arrangement (Rock, Dark, Punk), key the scale root and tempo the speed.'),
         el('div', { class: 'row wrap' }, el('b', {}, 'Stats (%): '), ...[['power', 'Power'], ['tough', 'Toughness'], ['speed', 'Speed'], ['gain', 'Momentum']].map(([k, n]) => w64Num(w, k, n, 0, 100, 5)))
     ];
 }
 function w64RGB(hex) { const s = String(hex || '#888888').replace('#', ''); return [0, 2, 4].map(i => parseInt(s.slice(i, i + 2), 16) || 0); }
 function w64Style(c) {
-    const A = (typeof NRArcade !== 'undefined' && NRArcade.NRSkate) || {}, skin = A.SKIN || ['#c68642'], hair = A.HAIR || ['#161616'], top = A.TOPS || ['#f5c542'], pants = A.PANTS || ['#35507a'], boots = A.BOOTS || ['#1b1b1b'];
+    /* the engine's own tables, so the preview wears exactly what the ROM draws: 8 skins, 8 hair colours, the 32-colour
+       trunks and boot bands, and a singlet in the trunks colour */
     const H = ['short', 'long', 'bun', 'curly', 'bald', 'mohawk', 'ponytail', 'crewcut'];
-    return { skin: w64RGB(skin[((c.skin | 0) % 8 + 8) % 8]), hair: w64RGB(hair[((c.hairc | 0) % 8 + 8) % 8]), hairStyle: H[((c.hair | 0) % 8 + 8) % 8], shirt: w64RGB(top[((c.top | 0) % 10 + 10) % 10]), pants: w64RGB(pants[((c.pants | 0) % 10 + 10) % 10]), shoes: w64RGB(boots[((c.boots | 0) % 10 + 10) % 10]), height: c.height || 1, bulk: c.build || 1, eye: [60, 44, 30] };
+    const pick = (pal, i) => pal[((i | 0) % pal.length + pal.length) % pal.length];
+    const trunks = pick(NRWrestling64.TRUNKS, c.pants), boots = pick(NRWrestling64.BOOTS, c.boots);
+    return { skin: w64RGB(pick(NRWrestling64.SKIN, c.skin)), hair: w64RGB(pick(NRWrestling64.HAIR, c.hairc)), hairStyle: H[((c.hair | 0) % 8 + 8) % 8],
+        shirt: c.top ? w64RGB(trunks) : w64RGB(pick(NRWrestling64.SKIN, c.skin)), pants: w64RGB(trunks), shoes: w64RGB(boots),
+        height: c.height || 1, bulk: c.build || 1, eye: [60, 44, 30] };
 }
 function wrestle64Scene(C, R) {
     const cv = el('canvas', { width: 320, height: 240, style: 'width:100%;max-width:440px;image-rendering:pixelated;border-radius:6px;background:#080a12;display:block;cursor:pointer' });
@@ -275,7 +292,8 @@ function wrestle64Scene(C, R) {
     let boxes = [], actors = [], actorKey = '';
     const draw = () => {
         if (!cv.isConnected) { if (W64.timer) clearInterval(W64.timer); W64.timer = 0; W64.refresh = null; return; }
-        const g = cv.getContext('2d'), W = 320, H = 240, col = C.colors || NRWrestling64.DEFAULT().colors;
+        const g = cv.getContext('2d'), W = 320, H = 240, raw = C.colors || NRWrestling64.DEFAULT().colors,
+            col = { ring: w64Col(raw.ring), mat: w64Col(raw.mat), rope: w64Col(raw.rope), apron: w64Col(raw.apron), title: raw.title };
         const ang = W64.orbit * Math.PI * 2, dist = W64.zoom, cx = Math.cos(ang) * dist, cz = Math.sin(ang) * dist;
         R3.begin({ x: cx, y: 4.7, z: cz, yaw: Math.atan2(-cx, -cz), pitch: Math.atan2(1.25 - 4.7, dist), fov: 1.07 },
             { top: [17, 18, 34], bottom: [58, 45, 48], fog: [24, 22, 34], fogNear: 17, fogFar: 65, ambient: .68 });
@@ -326,7 +344,8 @@ function wrestle64Scene(C, R) {
 function w64Changed() { dirty = true; if (typeof PV !== 'undefined') { PV.sig = ''; PV.live = null; } if (W64.refresh) W64.refresh(); if (typeof pvTick === 'function') pvTick(); }
 function w64Render(g, C, R, st) {
     const W = 320, H = 240, R3 = st.R3 || (st.R3 = NR3D.create(W, H)); R3.fx = true; R3.sun = true;
-    const col = C.colors || NRWrestling64.DEFAULT().colors;
+    const rawc = C.colors || NRWrestling64.DEFAULT().colors,
+        col = { ring: w64Col(rawc.ring), mat: w64Col(rawc.mat), rope: w64Col(rawc.rope), apron: w64Col(rawc.apron) };
     st.t = (st.t || 0) + .13;
     const ang = (st.orbit == null ? .62 : st.orbit) * Math.PI * 2, dist = st.zoom || 10.2, cx = Math.cos(ang) * dist, cz = Math.sin(ang) * dist;
     R3.begin({ x: cx, y: 4.7, z: cz, yaw: Math.atan2(-cx, -cz), pitch: Math.atan2(1.25 - 4.7, dist), fov: 1.07 },

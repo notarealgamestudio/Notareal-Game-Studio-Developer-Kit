@@ -7,7 +7,9 @@
 #include <string.h>
 #include <stdio.h>
 #include "wr64.h"
+#include "akim.h"
 #include "notareal_splash.h"
+#include "../../w3soft/source/nrg.h"
 
 extern const unsigned char nr_gamedata[];
 #include "../../w3soft/source/font_data.h"
@@ -41,6 +43,16 @@ static void text(int x, int y, const char *s, u16 c) {
     }
 }
 static void text_c(int cx, int y, const char *s, u16 c) { text(cx - (int)strlen(s) * 4, y, s, c); }
+/* A name that fits its pixel width: the select cards are 70 px wide and a 15-character name is 120, so the long ones
+ * are cut at the card edge instead of running into the card beside them. The font is a fixed 8 px. */
+static void text_fit(int x, int y, int maxpx, const char *s, u16 c) {
+    char b[24]; int n = (int)strlen(s), fit = maxpx / 8;
+    if (fit < 0) fit = 0;
+    if (fit > (int)sizeof b - 1) fit = (int)sizeof b - 1;
+    if (n > fit) n = fit;
+    memcpy(b, s, n); b[n] = 0;
+    text(x, y, b, c);
+}
 static void bar(int x, int y, int w, int v, int mx, u16 c) {
     rect(x, y, w, 6, rgb(4, 4, 6)); if (mx > 0) rect(x + 1, y + 1, (w - 2) * (v < 0 ? 0 : v > mx ? mx : v) / mx, 4, c);
 }
@@ -91,6 +103,30 @@ static void load_game_data(void) {
         for (int k = 0; k < n; k++) memcpy(&ROSTER[k], g + off + sizeof(WrHeader) + k * sizeof(WrWrestler), sizeof(WrWrestler));
         return;
     }
+}
+
+/* One section of the NRGDATA1 block. The music bank lives beside the game data in an AKIM section, so a ROM made
+ * by the editor carries its songs and a ROM without one simply has no music. */
+static const unsigned char *gamedata_section(const char *id, unsigned *size) {
+    const unsigned char *g = nr_gamedata;
+    if (memcmp(g, "NRGDATA1", 8) != 0) return 0;
+    unsigned count = rd32(g + 16);
+    for (unsigned i = 0; i < count && i < 64; i++) {
+        const unsigned char *s = g + 20 + i * 12;
+        if (memcmp(s, id, 4) != 0) continue;
+        unsigned off = rd32(s + 4), n = rd32(s + 8);
+        if (off < 20 || n == 0 || off + n > (unsigned)NRG_CAPACITY) return 0;
+        if (size) *size = n;
+        return g + off;
+    }
+    return 0;
+}
+static const unsigned char *MUSIC; static unsigned MUSIC_LEN; static char MUSIC_ID[5];
+/* Switch to a song, once. The AKI player has four voices, so the menu and the four wrestlers share the bank. */
+static void music(const char *id) {
+    if (!MUSIC || !MUSIC_LEN) return;
+    if (!strncmp(MUSIC_ID, id, 4) && akim_playing()) return;
+    if (akim_start(MUSIC, MUSIC_LEN, id) == 0) { memcpy(MUSIC_ID, id, 4); MUSIC_ID[4] = 0; }
 }
 
 /* ---------------------------------------------------------------- 3D */
@@ -251,15 +287,21 @@ static void draw_ring(void) {
     }
 }
 
-static u16 skin_color(int s) { static const u16 S[8] = { 0x6318, 0x7b5a, 0x8c1c, 0x9c9e, 0x6b18, 0xad5f, 0x7b18, 0x8c9c }; return S[s & 7]; }
-static u16 hair_color(int s) { static const u16 S[8] = { 0x2108, 0x318c, 0x5294, 0x7bde, 0x18c6, 0x6318, 0x39ce, 0x9c00 }; return S[s & 7]; }
+/* The wrestler wardrobe. Trunks and boots used to be narrow index formulas (only 32 dark warm colours for tights), and
+ * the skin and hair tables held unrelated colours, so every wrestler read grey or red. These are explicit 32-colour
+ * wardrobes and real skin/hair tones in the N64's 15-bit format; ds/kit/nrwrestling64.js mirrors them exactly, so the
+ * editor's swatches are what the engine draws. */
+static const u16 TRUNKS[32] = { 0x8C4B, 0x9092, 0x98B8, 0x88CC, 0x9154, 0x95DB, 0x8D4D, 0x9214, 0x9ADC, 0x9144, 0x99E6, 0xA6A9, 0xA942, 0xBDE4, 0xD6A5, 0xB0C3, 0xCD44, 0xE9C6, 0xAC87, 0xC8EC, 0xE151, 0xA4AD, 0xB914, 0xCD9C, 0x8C63, 0xA508, 0xB9CE, 0xD694, 0xF79C, 0xA4A3, 0x950B, 0x948E };
+static const u16 BOOTS[32] = { 0x8827, 0x8C4B, 0x9070, 0x8488, 0x88CC, 0x8D32, 0x88C8, 0x8D4D, 0x91F2, 0x88C2, 0x9144, 0x99C6, 0x98C1, 0xA942, 0xB9C3, 0x9C82, 0xB0C3, 0xC524, 0x9C65, 0xAC87, 0xC0CB, 0x9468, 0xA4AD, 0xB512, 0x8842, 0x94A5, 0xA929, 0xB5AD, 0xD694, 0xF37B, 0x90C9, 0x906A };
+static u16 skin_color(int s) { static const u16 S[8] = { 0xDF5E, 0xCEFC, 0xC29A, 0xB637, 0xA5D3, 0x9D50, 0x950C, 0x90C9 }; return S[s & 7]; }
+static u16 hair_color(int s) { static const u16 S[8] = { 0x8843, 0x8CA7, 0x950C, 0x9D91, 0xB6DA, 0x94D2, 0xCA31, 0xF7BD }; return S[s & 7]; }
 
 static void draw_man(int i) {
     WrFighter *f = &G.m.f[i]; WrWrestler *w = &G.m.roster[f->id];
     float x = f->x, z = f->z, y = 0.22f;
     float sc = 0.9f + (w->weight_class * 0.06f) + (w->sex ? -0.03f : 0);
-    u16 skin = skin_color(w->skin), trunks = rgb(18 + (w->trunks_color * 7) % 12, 4 + (w->trunks_color * 3) % 12, 8 + (w->trunks_color * 5) % 16);
-    u16 boots = rgb(5 + (w->boot_color * 3) % 10, 5 + (w->boot_color * 2) % 10, 5 + (w->boot_color * 4) % 10);
+    u16 skin = skin_color(w->skin), trunks = TRUNKS[w->trunks_color & 31];
+    u16 boots = BOOTS[w->boot_color & 31];
     u16 hair = hair_color(w->hairc);
     int down = f->state == FS_DOWN || f->state == FS_PINNED || f->state == FS_GETUP;
     float lean = 0, lift = 0, leg = 0;
@@ -339,7 +381,7 @@ static void hud(void) {
     WrMatch *m = &G.m;
     for (int i = 0; i < m->n && i < 2; i++) {
         int left = i == 0, x = left ? 8 : 202, w = 110;
-        text(x, 7, m->roster[i].name, rgb(31, 30, 26));
+        text_fit(x, 7, w, m->roster[i].name, rgb(31, 30, 26));
         bar(x, 19, w, m->f[i].hp, m->f[i].max_hp, m->f[i].hp > m->f[i].max_hp / 2 ? rgb(12, 28, 10) : rgb(30, 8, 6));
         bar(x, 28, w, m->f[i].spirit, 100, rgb(31, 24, 4));
     }
@@ -364,7 +406,10 @@ static void hud(void) {
 
 /* ---------------------------------------------------------------- menus */
 static void draw_title(void) {
-    camx = 0; camy = 3.6f; camz = 13; cyaw = 0; cpit = -0.16f; camera_basis();
+    /* The AKI title screens never sit still: the camera drifts across the ring behind the logo. */
+    float t = (float)G.frame;
+    cyaw = 0.30f * sinf(t * 0.006f); cpit = -0.16f + 0.03f * sinf(t * 0.0043f);
+    camx = 0.6f * sinf(t * 0.0031f); camy = 3.6f + 0.25f * sinf(t * 0.0052f); camz = 13; camera_basis();
     draw_arena(); draw_ring();
     G.m.n = 0;
     for (int y = 0; y < 92; y++) for (int x = 0; x < SW; x++) {
@@ -378,8 +423,8 @@ static void draw_title(void) {
     text_c(SW / 2, 116, H.title, rgb(26, 24, 18));
 }
 static void card(int x, int y, int w, int h, int on) {
-    rect(x, y, w, h, on ? rgb(31, 24, 6) : rgb(8, 9, 14));
-    rect(x + 1, y + 1, w - 2, h - 2, on ? rgb(20, 16, 8) : rgb(13, 14, 22));
+    rect(x, y, w, h, on ? rgb(31, 24, 6) : rgb(6, 7, 11));
+    rect(x + 1, y + 1, w - 2, h - 2, on ? rgb(20, 16, 8) : rgb(11, 12, 19));
 }
 static void draw_pick(int p2) {
     camx = 0; camy = 3.6f; camz = 13; cyaw = 0; cpit = -0.16f; camera_basis();
@@ -389,13 +434,16 @@ static void draw_pick(int p2) {
         int x = 10 + i * 78, y = 34, on = G.sel == i;
         card(x, y, 70, 128, on);
         WrWrestler *w = &ROSTER[i];
-        u16 sk = skin_color(w->skin);
-        text(x + 5, y + 5, w->name, on ? rgb(31, 28, 14) : rgb(22, 23, 30));
+        text_fit(x + 5, y + 5, 60, w->name, on ? rgb(31, 28, 14) : rgb(22, 23, 30));
+        /* the wardrobe, as the card's colour chips: trunks, boots and skin, the same tables the ring uses */
+        rect(x + 5, y + 15, 18, 7, TRUNKS[w->trunks_color & 31]);
+        rect(x + 25, y + 15, 18, 7, BOOTS[w->boot_color & 31]);
+        rect(x + 45, y + 15, 18, 7, skin_color(w->skin));
         text(x + 5, y + 48, "PWR", rgb(15, 16, 22)); bar(x + 32, y + 48, 32, w->strength, 100, rgb(30, 8, 6));
         text(x + 5, y + 60, "SPD", rgb(15, 16, 22)); bar(x + 32, y + 60, 32, w->speed, 100, rgb(8, 24, 8));
         text(x + 5, y + 72, "TEC", rgb(15, 16, 22)); bar(x + 32, y + 72, 32, w->technique, 100, rgb(8, 16, 30));
         text(x + 5, y + 90, w->heel ? "HEEL" : "FACE", rgb(20, 20, 26));
-        text(x + 5, y + 102, wr_move(w->finisher) ? wr_move(w->finisher)->name : "FINISHER", rgb(24, 18, 6));
+        text_fit(x + 5, y + 102, 60, wr_move(w->finisher) ? wr_move(w->finisher)->name : "FINISHER", rgb(24, 18, 6));
     }
     text_c(SW / 2, 174, "LEFT / RIGHT   A CONFIRM   B BACK", rgb(18, 20, 26));
     if (p2) text_c(SW / 2, 190, "RIVALS FILL THE REMAINING SLOTS", rgb(16, 18, 24));
@@ -475,17 +523,18 @@ static void poll_input(void) {
 #define BTN(n) (held & (n))
 #define PR(n) (pressed & (n))
 
-/* Two raspy voices and a noise burst; enough for hits, the bell and the crowd. */
+    /* Two raspy voices and a noise burst; enough for hits, the bell and the crowd. The song is mixed over them. */
 static int bf[2], bl[2], nz; static uint32_t bph[2], lfsr = 1;
 static void snd_fill(void) {
     if (!audio_can_write()) return;
     short *b = audio_write_begin(); int n = audio_get_buffer_length();
     for (int i = 0; i < n; i++) {
         int s = 0;
-        for (int v = 0; v < 2; v++) if (bl[v]) { bph[v] += (uint32_t)bf[v] * 65536u / 32000u; s += ((bph[v] & 0xFFFF) < 32768 ? 1 : -1) * 1800; }
+        for (int v = 0; v < 2; v++) if (bl[v]) { bph[v] += (uint32_t)bf[v] * 65536u / 28800u; s += ((bph[v] & 0xFFFF) < 32768 ? 1 : -1) * 1800; }
         if (nz) { lfsr = (lfsr >> 1) ^ (-(lfsr & 1u) & 0xB400u); s += (lfsr & 1 ? 1 : -1) * nz * 180; }
         b[i * 2] = b[i * 2 + 1] = (short)s;
     }
+    akim_render(b, n, 28800);
     audio_write_end();
     for (int v = 0; v < 2; v++) if (bl[v]) bl[v]--;
     if (nz) nz--;
@@ -511,15 +560,18 @@ int main(void) {
     debug_init_isviewer(); debug_init_usblog();
     dfs_init(DFS_DEFAULT_LOCATION);
     display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_DISABLED);
-    joypad_init(); audio_init(32000, 4);
+    joypad_init(); audio_init(28800, 4);   /* the AKI cartridges run 28,800 Hz; the DAC divider is 1690 */
     notareal_splash_cpu();
     load_game_data();
+    MUSIC = gamedata_section("AKIM", &MUSIC_LEN);
+    music("MENU");
     G.p1 = 0; G.p2 = 1; G.type = H.match_type < WR_MATCH_TYPES ? H.match_type : WR_SINGLES;
     G.difficulty = H.difficulty; G.minutes = H.time_minutes ? H.time_minutes : 5; G.arena = H.arena;
     G.mode = M_TITLE; G.sel = 0; G.opt = 0;
     for (;;) {
         poll_input();
         G.frame++;
+        akim_tick();
         if (G.mode == M_MATCH) {
             WrInput in; memset(&in, 0, sizeof in);
             in.x = (BTN(8) ? 100 : 0) - (BTN(4) ? 100 : 0);
@@ -535,6 +587,7 @@ int main(void) {
             if (!before && G.m.over) { G.mode = M_RESULT; beep(880, 0); beep(1320, 1); }
             draw_match_scene(); hud();
         } else if (G.mode == M_TITLE) {
+            music("MENU");
             draw_title();
             if (PR(2048) || PR(16)) { G.mode = M_P1; G.sel = G.p1; beep(660, 0); }
             if (PR(32)) G.mode = M_OPTIONS;
@@ -547,11 +600,12 @@ int main(void) {
                 else if (G.sel != G.p1) { G.p2 = G.sel; G.mode = M_TYPE; G.type = H.match_type < WR_MATCH_TYPES ? H.match_type : WR_SINGLES; }
             }
             if (PR(32)) { G.mode = p2 ? M_P1 : M_TITLE; G.sel = G.p1; }
+            { char s[6]; snprintf(s, sizeof s, "THM%d", G.sel & 3); music(s); }   /* the theme of whoever is highlighted */
             draw_pick(p2);
         } else if (G.mode == M_TYPE) {
             if (PR(1)) G.type = (G.type + WR_MATCH_TYPES - 1) % WR_MATCH_TYPES;
             if (PR(2)) G.type = (G.type + 1) % WR_MATCH_TYPES;
-            if (PR(16)) { start_match(); beep(990, 0); }
+            if (PR(16)) { start_match(); beep(990, 0); { char s[6]; snprintf(s, sizeof s, "THM%d", G.p1 & 3); music(s); } }
             if (PR(32)) G.mode = M_P2;
             draw_type();
         } else if (G.mode == M_OPTIONS) {

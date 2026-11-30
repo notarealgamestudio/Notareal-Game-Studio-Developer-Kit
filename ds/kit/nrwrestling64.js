@@ -64,6 +64,147 @@ W.DEFAULT = () => ({
     crowd: 1, lights: 1, logo: 1
 });
 
+/* ------------------------------------------------------------------ the N64 hardware rules this engine imitates
+ * Everything in W.AKI is a published fact about the AKI wrestling cartridges (product codes, cart sizes, the damage
+ * formula, the pin rule, the music format and the Z64 header layout), so the editor, the preview and the assistant
+ * share one description of what the game is supposed to feel like. Sources are in docs/WRESTLING_AKI.md. */
+W.AKI = {
+    games: [
+        { code: 'NWNE', name: 'WCW vs. nWo: World Tour', cart: '12 MB', rate: 22050, player: 'libultra' },
+        { code: 'NVPJ', name: 'Virtual Pro-Wrestling 64', cart: '16 MB', rate: 22050, player: 'libultra' },
+        { code: 'NW2E', name: 'WCW/nWo Revenge', cart: '16 MB', rate: 28800, player: 'libmus' },
+        { code: 'NWXE', name: 'WWF WrestleMania 2000', cart: '32 MB', rate: 28800, player: 'libmus' },
+        { code: 'NA2J', name: 'Virtual Pro-Wrestling 2', cart: '32 MB', rate: 28800, player: 'libmus' },
+        { code: 'NW4E', name: 'WWF No Mercy', cart: '32 MB', rate: 28800, player: 'libmus' }
+    ],
+    hp: 255, hpFloor: 64, condition: 50, special: 1.2,
+    level: [0.5, 0.625, 0.75, 0.875, 1, 1.16, 1.33],
+    pinLead: 70, pinCount: 3, pinMashPerPress: 1,
+    slots: 4, costumes: 4,
+    audio: { rate: 28805.8, themeRate: 7200, themeBytesPerSec: 4050, tickHz: 60, voices: 4, rightDelayTicks: 4, channels: [4, 18], maxTheme: 93.2 },
+    cart: { magic: [0x80, 0x37, 0x12, 0x40], productAt: 0x3B, revisionAt: 0x3F, checksum1At: 0x10, checksum2At: 0x14 }
+};
+
+/* AKI damage: three sums and a clamp. base is the move's damage, cond the attacking body part's condition (0..50, a
+ * fresh limb is 50), atk/def the parameter slots the move names (1..5), spirit the two meters (0..100). Returns the
+ * health taken and the permanent maximum-health loss (a quarter of the hit, clamped by the engine). */
+W.akiDamage = o => {
+    o = o || {};
+    const base = Math.max(0, Math.round(+o.base || 0)), special = o.special ? 1 : 0;
+    const cond = special ? 50 : Math.max(0, Math.min(50, o.cond == null ? 50 : +o.cond));
+    const atk = Math.max(1, Math.min(5, o.atk == null ? 3 : +o.atk)), def = Math.max(1, Math.min(5, o.def == null ? 3 : +o.def));
+    const sA = Math.max(0, Math.min(100, +o.spiritA || 0)), sD = Math.max(0, Math.min(100, +o.spiritD || 0));
+    const p1 = Math.trunc((cond + 50) * base / 100);
+    const p2 = Math.trunc((atk - def) * base / 10);
+    const p3 = base ? Math.trunc((sA - sD) / 20) : 0;
+    let sum = Math.max(0, p1) + Math.max(0, p2) + Math.max(0, p3);
+    if (special) sum = Math.trunc(sum * W.AKI.special);
+    if (o.level != null) sum = Math.trunc(sum * Math.max(0, +o.level));
+    return { sum: sum, parts: [p1, p2, p3], maxLoss: Math.floor(sum / 4), special: !!special };
+};
+
+/* A move's AKI row: base damage, the body part it marks, the two parameter slots it names, the spirit it builds and
+ * the flag bits that make it behave like its kind (a hold needs rope_break, a splash needs splash, a slam giant). */
+W.FLAGS = {
+    reverse: 0, no_stance: 1, splash: 4, roll: 6, submission: 7, rope_break: 8, pin: 9,
+    to_ropes: 11, to_corner: 12, giant: 13, run: 16, far_corner: 17, leap: 20, no_crawl: 21, no_track: 22, no_health: 27
+};
+const AKI_ROWS = {
+    0: { base: 6, body: 1, atk: 1, def: 2, spirit: 6, flags: ['reverse'] },
+    1: { base: 8, body: 1, atk: 1, def: 2, spirit: 7, flags: ['reverse'] },
+    2: { base: 14, body: 1, atk: 2, def: 2, spirit: 9, flags: ['reverse', 'giant'] },
+    3: { base: 15, body: 2, atk: 2, def: 2, spirit: 10, flags: ['reverse', 'giant'] },
+    4: { base: 18, body: 1, atk: 3, def: 2, spirit: 12, flags: ['reverse', 'run', 'giant'] },
+    5: { base: 24, body: 2, atk: 3, def: 2, spirit: 14, flags: ['reverse', 'run', 'giant'] },
+    6: { base: 20, body: 2, atk: 3, def: 2, spirit: 12, flags: ['reverse', 'giant'] },
+    7: { base: 18, body: 2, atk: 3, def: 3, spirit: 11, flags: ['reverse', 'giant'] },
+    8: { base: 26, body: 1, atk: 3, def: 3, spirit: 14, flags: ['reverse', 'giant'] },
+    9: { base: 32, body: 2, atk: 4, def: 3, spirit: 16, flags: ['reverse', 'giant'] },
+    10: { base: 34, body: 1, atk: 4, def: 3, spirit: 16, flags: ['reverse'] },
+    11: { base: 28, body: 2, atk: 4, def: 3, spirit: 14, flags: ['reverse', 'giant'] },
+    12: { base: 22, body: 1, atk: 3, def: 2, spirit: 12, flags: ['reverse'] },
+    13: { base: 10, body: 2, atk: 2, def: 2, spirit: 8, flags: ['splash'] },
+    14: { base: 11, body: 3, atk: 2, def: 2, spirit: 8, flags: ['splash'] },
+    15: { base: 5, body: 3, atk: 1, def: 2, spirit: 5, flags: [] },
+    16: { base: 30, body: 2, atk: 3, def: 2, spirit: 16, flags: ['splash', 'giant'] },
+    17: { base: 35, body: 2, atk: 4, def: 2, spirit: 18, flags: ['splash'] },
+    18: { base: 44, body: 1, atk: 4, def: 3, spirit: 0, flags: ['reverse', 'roll'] },
+    19: { base: 50, body: 1, atk: 4, def: 3, spirit: 0, flags: ['roll'] },
+    20: { base: 53, body: 2, atk: 5, def: 3, spirit: 0, flags: ['roll', 'giant'] },
+    21: { base: 12, body: 1, atk: 3, def: 3, spirit: 9, flags: ['reverse', 'submission', 'rope_break', 'no_crawl', 'no_track'] },
+    22: { base: 0, body: 2, atk: 1, def: 1, spirit: 4, flags: ['reverse', 'no_health', 'to_ropes'] },
+    23: { base: 25, body: 1, atk: 3, def: 2, spirit: 14, flags: ['reverse', 'run', 'giant'] }
+};
+W.MOVES.forEach(m => { m.aki = AKI_ROWS[m.id]; });
+W.moveFlags = m => (m && m.aki) ? m.aki.flags.map(f => ({ flag: f, bit: W.FLAGS[f] })) : [];
+
+/* The 16-bit colours the engine actually has, so the editor can show the real thing instead of a guessed name. */
+const rgb5hex = v => '#' + [(v & 31), (v >> 5 & 31), (v >> 10 & 31)].map(x => Math.round(x * 255 / 31).toString(16).padStart(2, '0')).join('');
+W.rgb5hex = rgb5hex;
+W.SKIN_555 = [0x6318, 0x7b5a, 0x8c1c, 0x9c9e, 0x6b18, 0xad5f, 0x7b18, 0x8c9c];
+W.HAIR_555 = [0x2108, 0x318c, 0x5294, 0x7bde, 0x18c6, 0x6318, 0x39ce, 0x9c00];
+W.SKIN = W.SKIN_555.map(rgb5hex);
+W.HAIR = W.HAIR_555.map(rgb5hex);
+/* trunks and boots are index -> colour formulas in the engine (main.c), so the palette is fixed and narrow: these are
+ * every colour the hardware can actually show for each index, which is why an index, not a free colour picker, is right. */
+W.TRUNKS = Array.from({ length: 32 }, (_, i) => rgb5hex((18 + (i * 7) % 12) | ((4 + (i * 3) % 12) << 5) | ((8 + (i * 5) % 16) << 10)));
+W.BOOTS = Array.from({ length: 32 }, (_, i) => rgb5hex((5 + (i * 3) % 10) | ((5 + (i * 2) % 10) << 5) | ((5 + (i * 4) % 10) << 10)));
+/* the index whose rendered colour is nearest a wanted colour, so a designer picks a colour and the ROM gets the
+   closest thing the engine can draw instead of a wrong name */
+const near = (pal, hex) => {
+    const want = [1, 3, 5].map(i => parseInt(String(hex || '#000000').slice(i, i + 2), 16) || 0);
+    let best = 0, bd = 1e9;
+    pal.forEach((p, i) => { const c = [1, 3, 5].map(j => parseInt(p.slice(j, j + 2), 16)); const d = (c[0] - want[0]) ** 2 * .3 + (c[1] - want[1]) ** 2 * .59 + (c[2] - want[2]) ** 2 * .11; if (d < bd) { bd = d; best = i; } });
+    return best;
+};
+W.nearestTrunks = hex => near(W.TRUNKS, hex);
+W.nearestBoots = hex => near(W.BOOTS, hex);
+
+/* 5-bit colours: the WR64 header stores the palette the way the N64 hardware wants it (0..31 a channel). Anything
+ * given in 0..255 is quantised on the way in, so what the editor shows is what the ROM draws. */
+W.col5 = v => { v = Math.round(+v || 0); return v > 31 ? Math.round(v * 31 / 255) : Math.max(0, v); };
+W.col8 = v => Math.round(Math.max(0, Math.min(31, +v || 0)) * 255 / 31);
+W.col8x3 = c => (Array.isArray(c) ? c : [0, 0, 0]).map(W.col8);
+W.fromHex = h => [1, 3, 5].map(i => W.col5(parseInt(String(h || '#000000').slice(i, i + 2), 16)));
+W.hex = c => '#' + W.col8x3(c).map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('');
+W.normColors = c => ({ ring: W.fromHex(W.hex(c.ring)), mat: W.fromHex(W.hex(c.mat)), rope: W.fromHex(W.hex(c.rope)), apron: W.fromHex(W.hex(c.apron)) });
+
+/* Three venue looks that read like AKI's arenas on a 320x240 N64 screen: one dark big-show set, one daylight
+ * backyard and one cage/underground. Colours are already 5-bit; the switches are real engine flags. */
+W.ARENAS = [
+    { id: 0, name: 'Arena (dark big show)', hint: 'Black mat, deep blue apron, gold ropes, spotlights and the tron logo.',
+      colors: { ring: [6, 7, 14], mat: [3, 4, 9], rope: [28, 22, 5], apron: [4, 5, 15] }, crowd: 1, lights: 1, logo: 1 },
+    { id: 1, name: 'Backyard (daylight)', hint: 'Tarpaulin blue apron, dirt-brown mat, white ropes, no spotlights.',
+      colors: { ring: [9, 9, 10], mat: [14, 10, 6], rope: [28, 28, 28], apron: [6, 10, 16] }, crowd: 1, lights: 0, logo: 0 },
+    { id: 2, name: 'Cage / underground', hint: 'Near-black frame, grey mat, blood-red ropes, hard key light.',
+      colors: { ring: [4, 4, 5], mat: [11, 11, 12], rope: [24, 3, 4], apron: [5, 5, 6] }, crowd: 1, lights: 0, logo: 1 }
+];
+W.arenaPreset = id => W.ARENAS[+id] || W.ARENAS[0];
+W.applyArena = (P, id) => {
+    const a = W.arenaPreset(id), cfg = W.settings(P);
+    cfg.arena = a.id; cfg.colors = { ring: a.colors.ring.slice(), mat: a.colors.mat.slice(), rope: a.colors.rope.slice(), apron: a.colors.apron.slice() };
+    cfg.crowd = a.crowd; cfg.lights = a.lights; cfg.logo = a.logo;
+    return cfg;
+};
+
+/* Audio and cartridge facts: an AKI entrance theme is one mono sample played at a quarter of the output rate (7,200 Hz,
+ * 4,050 bytes a second) and a song is a 60 Hz note list with a loop that never ends. A theme this long needs this many
+ * bytes of cartridge, which is what decides whether it fits in the free tail. */
+W.ticksPerFrame = bpm => Math.trunc(Math.trunc((+bpm || 120) * 24576 / 120) / 60);
+W.themeBytes = sec => Math.ceil(Math.max(0, +sec || 0) * W.AKI.audio.themeBytesPerSec);
+W.themeFits = (sec, freeBytes) => W.themeBytes(sec) <= Math.max(0, +freeBytes || 0);
+/* Z64 header: magic 80 37 12 40, product code at 0x3B, mask revision at 0x3F, the two checksums at 0x10/0x14. */
+W.checkCart = bytes => {
+    let b;
+    try { b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes); } catch (e) { return { ok: false, why: 'not bytes' }; }
+    if (!b || b.length < 0x40) return { ok: false, why: 'shorter than a ROM header' };
+    const be = o => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0, hex = v => (v >>> 0).toString(16).padStart(8, '0').toUpperCase();
+    const magic = [...b.slice(0, 4)].map(v => v.toString(16).padStart(2, '0')).join(' ');
+    const product = String.fromCharCode(b[0x3B], b[0x3C], b[0x3D], b[0x3E]).replace(/[^ -~]/g, '?');
+    const known = W.AKI.games.find(g => g.code === product) || null;
+    return { ok: magic === '80 37 12 40', magic: magic, productCode: product, revision: b[0x3F], checksum1: hex(be(0x10)), checksum2: hex(be(0x14)), known: known ? known.name : null, size: b.length };
+};
+
 /* The complete story mode the wrestling game ships with. It is data, not code: the Story Mode editor and the
    in-game Story Mode both read and write these fields. {player} and {opponent} are filled from the roster, so
    changing a wrestler's name changes the story around them. */
@@ -165,6 +306,166 @@ W.slots = w => {
     return out;
 };
 
+/* ------------------------------------------------------------------ AKI music: the sng sequence format
+ * AKI's six N64 wrestling games store no recorded music. A song is a list of notes and commands a player routine
+ * reads sixty times a second and mixes with a bank of short samples
+ * (https://martymonero.com/blog/aki-n64-wrestling-music-format). These are those bytes:
+ *
+ *   byte < 0x80          a note (MIDI number, 0x60 rest), then its length
+ *        length           1 byte while under 0x80, else 15 bits over two bytes, high byte first with bit 7 set
+ *   byte 0x80 .. 0xAC    a command
+ *        0x80 stop            0x81 wave n          0x8B fixed_length (two-byte length for the notes after it)
+ *        0x90 envelope n      0x95 loop_start c   0x9C pan p (p >> 1)      0xA6 volume v
+ *
+ * The player has four voices (No Mercy's themes use four, two left and two right), so a song here has at most four
+ * tracks. Lengths are counted in the player's 60 Hz ticks and the writer turns beats per minute into ticks, so a
+ * length byte means the same thing in the ROM as it does here. A looping track opens with loop_start 0xFF and ends
+ * with it: the player jumps back to the marker it met first, which is the endless-loop track shape the format uses.
+ * The ROM reads this through source/akim.c; ds/kit/nrwrestling64.js is what writes it.
+ */
+W.SNG = { REST: 0x60, STOP: 0x80, WAVE: 0x81, FIXED: 0x8B, ENVELOPE: 0x90, LOOP: 0x95, PAN: 0x9C, VOLUME: 0xA6 };
+W.SNG_VOICES = 4;
+W.SNG_TICK_HZ = 60;
+/* 7 bytes the envelope command loads: rate, start, attack, peak, decay, sustain, release. The rate divides a 1024
+ * step into (1024 / rate), the same scaling the game code uses. */
+W.ENVELOPES = {
+    lead: [255, 0, 3, 210, 14, 120, 70],
+    pad: [150, 0, 24, 120, 40, 110, 90],
+    bass: [255, 0, 1, 190, 10, 150, 60],
+    perc: [255, 0, 0, 230, 8, 0, 40]
+};
+const sngLen = n => { n = Math.max(1, Math.min(0x7FFF, Math.round(+n || 1))); return n < 0x80 ? [n] : [(n >> 8) | 0x80, n & 0xFF]; };
+W.sngLength = sngLen;
+W.sngNote = (note, ticks) => [note == null ? W.SNG.REST : Math.max(0, Math.min(0x7F, note | 0)), ...sngLen(ticks)];
+W.sngCommand = (cmd, arg) => arg == null ? [cmd] : [cmd, arg & 0xFF];
+/* beats at a tempo become the player's ticks */
+W.sngTicks = (bpm, beats) => Math.max(1, Math.round(beats * W.SNG_TICK_HZ * 60 / Math.max(20, +bpm || 120)));
+
+W.songStream = track => {
+    const out = [];
+    if (track.wave != null) out.push(...W.sngCommand(W.SNG.WAVE, track.wave));
+    if (track.envelope != null) out.push(...W.sngCommand(W.SNG.ENVELOPE, track.envelope));
+    if (track.pan != null) out.push(...W.sngCommand(W.SNG.PAN, track.pan));
+    if (track.volume != null) out.push(...W.sngCommand(W.SNG.VOLUME, track.volume));
+    if (track.loop) out.push(...W.sngCommand(W.SNG.LOOP, track.loop === true ? 0xFF : track.loop & 0xFF));
+    for (const [note, ticks] of track.notes || []) out.push(...W.sngNote(note, ticks));
+    if (track.loop) out.push(...W.sngCommand(W.SNG.LOOP, track.loop === true ? 0xFF : track.loop & 0xFF));
+    else out.push(W.SNG.STOP);
+    return Uint8Array.from(out);
+};
+
+/* SONG header: 'SONG' 01 bpm ntracks nenv, nenv x 7 envelope bytes, ntracks u16 track offsets, then the streams. */
+W.songEncode = song => {
+    song = song || {};
+    const tracks = (song.tracks || []).slice(0, W.SNG_VOICES);
+    const envs = (song.envelopes || []).slice(0, 16).map(e => (Array.isArray(e) ? e : W.ENVELOPES[e] || W.ENVELOPES.lead));
+    if (!envs.length) envs.push(W.ENVELOPES.lead);
+    const streams = tracks.map(W.songStream);
+    const head = 8 + envs.length * 7 + tracks.length * 2;
+    let total = head; for (const s of streams) total += s.length;
+    const out = new Uint8Array(total), dv = new DataView(out.buffer);
+    out.set([...'SONG'].map(c => c.charCodeAt(0)), 0);
+    out[4] = 1; out[5] = Math.max(20, Math.min(255, Math.round(+song.bpm || 120))); out[6] = tracks.length; out[7] = envs.length;
+    envs.forEach((e, i) => e.slice(0, 7).forEach((v, k) => { out[8 + i * 7 + k] = Math.max(0, Math.min(255, v | 0)); }));
+    let at = head;
+    streams.forEach((s, i) => { dv.setUint16(8 + envs.length * 7 + i * 2, at, true); out.set(s, at); at += s.length; });
+    return { bytes: out, bpm: out[5], tracks: tracks.length, envelopes: envs.length };
+};
+
+/* AKIM section: 'AKIM' 01 00 nsongs 00, nsongs x (id[4], u32 offset, u32 size) relative to the section, songs. */
+W.songBank = entries => {
+    const list = (entries || []).filter(e => e && e.song).slice(0, 16);
+    const songs = list.map(e => ({ id: String(e.id || 'SONG').toUpperCase().slice(0, 4).padEnd(4, ' '), bytes: W.songEncode(e.song).bytes }));
+    const head = 8 + songs.length * 12;
+    let total = head; for (const s of songs) total += s.bytes.length;
+    const out = new Uint8Array(total), dv = new DataView(out.buffer);
+    out.set([...'AKIM'].map(c => c.charCodeAt(0)), 0); out[4] = 1; out[6] = songs.length;
+    let at = head;
+    songs.forEach((s, i) => {
+        const o = 8 + i * 12;
+        out.set([...s.id].map(c => c.charCodeAt(0)), o);
+        dv.setUint32(o + 4, at, true); dv.setUint32(o + 8, s.bytes.length, true);
+        out.set(s.bytes, at); at += s.bytes.length;
+    });
+    return out;
+};
+
+/* Eight-bar entrance theme built from the wrestler's preset, key and tempo: a lead, a bass and, for rock and punk,
+ * a noise drum. Everything is deterministic, so the same wrestler always gets the same tune in the ROM. */
+const SCALES = { minor: [0, 2, 3, 5, 7, 8, 10], major: [0, 2, 4, 5, 7, 9, 11] };
+W.themeSong = (preset, key, bpm) => {
+    const p = [0, 1, 2].includes(preset | 0) ? preset | 0 : 0;
+    const k = ((key | 0) % 12 + 12) % 12, tempo = Math.max(60, Math.min(200, Math.round(+bpm || 120)));
+    const style = [
+        { bpm: Math.round(tempo * 1.08), scale: 'minor', lead: 0, bass: 2, drums: true, eighth: 2, pad: false },
+        { bpm: Math.round(tempo * 0.74), scale: 'minor', lead: 1, bass: 1, drums: true, eighth: 4, pad: true },
+        { bpm: Math.round(tempo * 1.22), scale: 'major', lead: 2, bass: 2, drums: true, eighth: 1, pad: false }
+    ][p];
+    const sc = SCALES[style.scale], root = 45 + k;   // A2..G#3: bass sits here, the lead two octaves up
+    const riff = [0, 4, 2, 5, 4, 2, 7, 2];
+    const tick = (n, b) => W.sngTicks(style.bpm, b * n);
+    const lead = [], bass = [], drums = [];
+    for (let bar = 0; bar < 8; bar++) {
+        for (let s = 0; s < 8; s++) {
+            const deg = riff[(s + bar * 3) % riff.length];
+            const note = bar === 7 && s > 5 ? null : root + 12 + sc[deg % sc.length] + 12 * Math.floor(deg / sc.length);
+            lead.push([note, tick(style.eighth, 0.5)]);
+        }
+        for (let q = 0; q < 4; q++) bass.push([root + sc[[0, 0, 4, 2][q] % sc.length] - 12, tick(style.eighth, 1)]);
+        drums.push([null, tick(style.eighth, 1)], [0x60, tick(style.eighth, 0.5)], [0x60, tick(style.eighth, 0.5)], [null, tick(style.eighth, 2)]);
+    }
+    const tracks = [
+        { wave: style.lead, envelope: 0, pan: 84, volume: 190, loop: true, notes: lead },
+        { wave: style.bass, envelope: 2, pan: 44, volume: 170, loop: true, notes: bass }
+    ];
+    if (style.drums) tracks.push({ wave: 3, envelope: 3, pan: 64, volume: 130, loop: true, notes: drums });
+    if (style.pad) tracks.push({ wave: 1, envelope: 1, pan: 120, volume: 90, loop: true, notes: lead.map(([n, t]) => [n == null ? null : n + 12, t * 2]) });
+    return { bpm: style.bpm, envelopes: [W.ENVELOPES.lead, W.ENVELOPES.pad, W.ENVELOPES.bass, W.ENVELOPES.perc], tracks };
+};
+W.menuSong = () => W.themeSong(0, 4, 118);
+
+/* Reads the bytes back the way the ROM's player does: useful to the editor and to the tests, and the check that a
+ * track is well formed is the one the AKI reader uses (it has to end in stop, or in an endless loop with no bytes
+ * left over). */
+W.songParse = bytes => {
+    const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    if (String.fromCharCode(...b.slice(0, 4)) !== 'SONG') throw new Error('Not a SONG');
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    const bpm = b[5], ntracks = b[6], nenv = b[7], envAt = 8, tableAt = envAt + nenv * 7;
+    const envelopes = []; for (let i = 0; i < nenv; i++) envelopes.push([...b.slice(envAt + i * 7, envAt + i * 7 + 7)]);
+    const tracks = [];
+    for (let t = 0; t < ntracks; t++) {
+        const start = dv.getUint16(tableAt + t * 2, true), end = t + 1 < ntracks ? dv.getUint16(tableAt + (t + 1) * 2, true) : b.length;
+        const tr = { wave: 0, volume: 255, pan: 64, envelope: 0, notes: [], events: 0, loops: 0, ended: '', problems: [] };
+        let p = start, guard = 0;
+        while (p < end && guard++ < 20000) {
+            const c = b[p++];
+            if (c < 0x80) {
+                let len = b[p++]; tr.events++;
+                if (len & 0x80) { len = ((len & 0x7F) << 8) | b[p++]; }
+                if (!len) { tr.problems.push('note with no length'); break; }
+                tr.notes.push({ note: c === W.SNG.REST ? null : c, ticks: len });
+                continue;
+            }
+            tr.events++;
+            switch (c) {
+                case W.SNG.STOP: tr.ended = 'stop'; p = end; break;
+                case W.SNG.WAVE: tr.wave = b[p++]; break;
+                case W.SNG.ENVELOPE: tr.envelope = b[p++]; break;
+                case W.SNG.PAN: tr.pan = b[p++] >> 1; break;
+                case W.SNG.VOLUME: tr.volume = b[p++]; break;
+                case W.SNG.LOOP: { const n = b[p++]; tr.loops++; if (tr.loops > 1) tr.ended = 'loop'; tr.loopCount = n; break; }
+                case W.SNG.FIXED: p += 2; break;
+                default: tr.problems.push('unknown command 0x' + c.toString(16)); p = end; break;
+            }
+        }
+        if (!tr.ended) tr.problems.push('track ends without stop or loop');
+        if (p !== end && tr.ended === 'stop' && p > end) tr.problems.push('track overran its stream');
+        tracks.push(tr);
+    }
+    return { bpm, tracks, envelopes };
+};
+
 W.encode = (P) => {
     const cfg = W.settings(P), list = W.roster(P);
     if (list.length < 2) throw new Error('The N64 wrestling engine needs at least 2 wrestlers.');
@@ -174,8 +475,9 @@ W.encode = (P) => {
     hdr[10] = (cfg.rules.ropeBreak ? 1 : 0) | (cfg.rules.countOut ? 2 : 0) | (cfg.rules.reversals ? 4 : 0) | (cfg.rules.limbDamage ? 8 : 0);
     hdr[11] = cfg.matchType === 2 ? 2 : 0;
     wstr(hdr, 12, P.meta && P.meta.title || cfg.title || 'Notareal Wrestling 64', 32);
-    const col = cfg.colors || W.DEFAULT().colors;
-    ['ring', 'mat', 'rope', 'apron'].forEach((k, i) => { const c = col[k] || [0, 0, 0]; hdr[44 + i * 3] = byte(c[0]); hdr[45 + i * 3] = byte(c[1]); hdr[46 + i * 3] = byte(c[2]); });
+    /* the engine's rgb() masks each channel with 31, so the header must carry 5-bit values, not 0..255 bytes */
+    const col = W.normColors(cfg.colors || W.DEFAULT().colors);
+    ['ring', 'mat', 'rope', 'apron'].forEach((k, i) => { const c = col[k] || [0, 0, 0]; hdr[44 + i * 3] = c[0]; hdr[45 + i * 3] = c[1]; hdr[46 + i * 3] = c[2]; });
     hdr[56] = cfg.crowd ? 1 : 0; hdr[57] = cfg.lights ? 1 : 0; hdr[58] = cfg.logo ? 1 : 0;
     list.forEach((w, i) => {
         const o = i * 52, mv = W.slots(w);
@@ -192,18 +494,31 @@ W.encode = (P) => {
         hr[o + 47] = int(w.trunks, 0, 255, i + 1); hr[o + 48] = int(w.n64boots, 0, 255, 3); hr[o + 49] = int(w.accent, 0, 255, 5);
     });
     const payload = new Uint8Array(64 + hr.length); payload.set(hdr, 0); payload.set(hr, 64);
-    const out = W.wrap(payload);
-    return { block: out, roster: list.length, bytes: payload.length, cfg };
+    /* the music bank: the menu tune plus one entrance theme per wrestler, so a pick switches the song in the ROM */
+    const music = W.songBank([{ id: 'MENU', song: W.menuSong() }].concat(list.slice(0, W.SNG_VOICES).map((w, i) => ({
+        id: 'THM' + i, song: W.themeSong(w.preset, w.key, w.tempo)
+    }))));
+    const out = W.wrap(payload, [['AKIM', music]]);
+    return { block: out, roster: list.length, bytes: payload.length, cfg, music: music.length };
 };
 
 W.build = W.encode;
-W.wrap = payload => {
-    const hdr = 20 + 12, off = (hdr + 15) & ~15, total = (off + payload.length + 15) & ~15;
-    const block = new Uint8Array(total), dv = new DataView(block.buffer);
+/* sections: [['WR64', payload], ['AKIM', music]] - the engine walks the table, so a game can carry game data and a
+ * music bank, or either one on its own. */
+W.wrap = (payload, extra) => {
+    const secs = [['WR64', payload]].concat(extra || []);
+    const hdr = 20 + 12 * secs.length;
+    let off = (hdr + 15) & ~15;
+    const offs = secs.map(([, d]) => { const o = off; off = (off + d.length + 15) & ~15; return o; });
+    const total = off, block = new Uint8Array(total), dv = new DataView(block.buffer);
     block.set([...'NRGDATA1'].map(c => c.charCodeAt(0)), 0);
-    dv.setUint32(12, total, true); dv.setUint32(16, 1, true);
-    block.set([...'WR64'].map(c => c.charCodeAt(0)), 20); dv.setUint32(24, off, true); dv.setUint32(28, payload.length, true);
-    block.set(payload, off); return block;
+    dv.setUint32(12, total, true); dv.setUint32(16, secs.length, true);
+    secs.forEach(([id, d], k) => {
+        block.set([...id].map(c => c.charCodeAt(0)), 20 + k * 12);
+        dv.setUint32(24 + k * 12, offs[k], true); dv.setUint32(28 + k * 12, d.length, true);
+        block.set(d, offs[k]);
+    });
+    return block;
 };
 
 W.parse = block => {
@@ -222,7 +537,8 @@ W.parse = block => {
             const o = off + 64 + k * 52, name = String.fromCharCode(...b.slice(o, o + 16)).replace(/\0.*$/, '');
             roster.push({ name, finisher: b[o + 25], moves: [...b.slice(o + 35, o + 47)], strength: b[o + 27], speed: b[o + 28], endurance: b[o + 29] });
         }
-        return { title: String.fromCharCode(...hdr.slice(12, 44)).replace(/\0.*$/, ''), matchType: hdr[6], arena: hdr[7], difficulty: hdr[8], minutes: hdr[9], rules: hdr[10], size, roster };
+        const colors = {}; ['ring', 'mat', 'rope', 'apron'].forEach((k, i) => { colors[k] = [hdr[44 + i * 3], hdr[45 + i * 3], hdr[46 + i * 3]]; });
+        return { title: String.fromCharCode(...hdr.slice(12, 44)).replace(/\0.*$/, ''), matchType: hdr[6], arena: hdr[7], difficulty: hdr[8], minutes: hdr[9], rules: hdr[10], colors, crowd: hdr[56], lights: hdr[57], logo: hdr[58], size, roster };
     }
     throw new Error('No WR64 section');
 };

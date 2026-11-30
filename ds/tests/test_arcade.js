@@ -34,18 +34,17 @@ ok(Object.keys(A.MODES).every(k=>A.DEFAULTS[k]),'modes have defaults');try{A.cre
   let okc = 0, badc = 0; const t2 = (n, c) => { if (c) okc++; else { badc++; console.log('FAIL', n); } };
   const stubCtx = () => { const c = { fillStyle: '', font: '', textAlign: '', strokeStyle: '', lineWidth: 1 }; ['fillRect','strokeRect','beginPath','moveTo','lineTo','closePath','fill','stroke','arc','save','restore','translate','rotate','scale','fillText'].forEach(n => c[n] = () => {}); return c; };
   for (const spot of [0, 1, 2]) {
-    const g = A.create('skate', { spot }, { seed: 1 }), s = g.s, P = g.P; let combo = 0;
-    for (let f = 0; f < 3000 && s.status === 'play'; f++) {
-      const k = {}; if (s.state === 'roll' || s.state === 'manual') k.ArrowRight = s.vx < 3.2;
-      const gap = P.gaps.find(q => q.x1 > s.x && q.x0 - s.x < 60 && q.x0 > s.x - 5), rl = P.rails.find(r => r.x1 > s.x && r.x0 - s.x < 34 && r.x0 > s.x - 30);
-      if (s.state === 'roll' && (gap || (rl && rl.x0 - s.x < 34))) k.z = true;
-      if (s.state === 'air') { if (rl && s.air > 6) k.c = true; else if (s.air === 5 && !s.trick && !s.grab) k.x = true; }
-      if (s.state === 'grind') { if (s.x > s.grind.x1 - 24) k.z = true; k.ArrowLeft = s.bal > .2; k.ArrowRight = s.bal < -.2; }
-      g.step(k); combo = Math.max(combo, s.combo.length);
+    const g = A.create('skate', { spot }, { seed: 1 }), s = g.s;
+    for (let f = 0; f < 90; f++) g.step({ ArrowUp: true });
+    for (let n = 0; n < 4; n++) {
+      s.state = 'air'; s.ground = false; s.y = 2.2; s.vy = .08; s.air = 8; s.speed = 3; s.z = 14 + n; s.x = 0;
+      g.step({ x: true }); for (let f = 0; f < 16; f++) g.step({});
     }
-    t2('skate spot ' + spot + ': bot scores and chains tricks', s.score > 1000 && s.tricks > 4 && s.maxCombo >= 3); g.draw(stubCtx());
+    s.y = .05; s.vy = -.1; s.state = 'air'; s.ground = false; g.step({});
+    for (let f = 0; f < 170 && s.status === 'play'; f++) g.step({});
+    t2('skate spot ' + spot + ': 3D run banks a chained combo', s.score > 1000 && s.tricks >= 4 && s.maxCombo >= 3); g.draw(stubCtx());
   }
-  t2('skate: 9 flips, 9 grabs, 9 grinds, 2 manuals, spins to 900', A.NRSkate.TRICKS.flip.length === 9 && A.NRSkate.TRICKS.grab.length === 9 && A.NRSkate.TRICKS.grind.length === 9 && A.NRSkate.TRICKS.manual.length === 2 && A.NRSkate.TRICKS.spin.length === 5);
+  t2('skate: 16 flips, 14 grabs, 14 grinds, 3 manuals, spins to 1260 and four V specials', A.NRSkate.TRICKS.flip.length >= 16 && A.NRSkate.TRICKS.grab.length >= 14 && A.NRSkate.TRICKS.grind.length >= 14 && A.NRSkate.TRICKS.manual.length >= 3 && A.NRSkate.TRICKS.spin.length >= 7 && A.NRSkate.TRICKS.specialMoves.length >= 4);
   for (const mode of ['campaign', 'zombies']) { const g = A.create('military', { mode, rounds: 2 }, { seed: 5 }), s = g.s; for (let f = 0; f < 3000 && s.status === 'play'; f++) g.step({ z: f % 2 === 0, ArrowLeft: f % 50 < 8, ArrowUp: f % 100 < 40 }); t2('military ' + mode + ' runs', ['play', 'win', 'lose'].includes(s.status)); g.draw(stubCtx()); }
   { const g = A.create('military', { mode: 'zombies', rounds: 2 }, { seed: 5 }), s = g.s; for (let f = 0; f < 30000 && s.status === 'play'; f++) { const live = s.en.filter(e => e.hp > 0).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0], k = {}; if (live) { const ang = Math.atan2(live.y - s.y, live.x - s.x), da = ((ang - s.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI; if (da > .02) k.ArrowRight = true; else if (da < -.02) k.ArrowLeft = true; if (Math.abs(da) < .06) k.z = true; if (Math.hypot(live.x - s.x, live.y - s.y) < 2) k.ArrowDown = true; } g.step(k); } t2('military zombies: a simple bot clears the rounds', s.status === 'win'); }
   { const g = A.create('craft', {}, { seed: 2 }), s = g.s; for (let f = 0; f < 80000 && s.status === 'play'; f++) { const k = {};

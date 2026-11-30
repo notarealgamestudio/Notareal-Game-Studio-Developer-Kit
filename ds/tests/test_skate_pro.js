@@ -1,0 +1,190 @@
+/* The 3D skate rework: third-person pushing and steering, chained flips, advanced Z variants,
+ * grabs, rail grinds, manuals, V specials, custom trick data and 3D drawing. */
+const fs = require('fs'), path = require('path');
+const A = require('../kit/nrarcade.js'), Sk = A.NRSkate, NRK = require('../kit/nrkit.js');
+let pass = 0, fail = 0;
+const t = (n, fn) => { try { fn(); pass++; console.log('  ok   ' + n); } catch (e) { fail++; console.log('  FAIL ' + n + ': ' + e.message); } };
+const ok = (v, m) => { if (!v) throw new Error(m || 'assertion failed'); };
+const eq = (a, b, m) => { if (a !== b) throw new Error((m ? m + ': ' : '') + 'expected ' + JSON.stringify(b) + ', got ' + JSON.stringify(a)); };
+const stub = () => {
+    const c = { fillStyle: '', font: '', textAlign: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1, lineCap: 'round' };
+    ['fillRect', 'strokeRect', 'beginPath', 'moveTo', 'lineTo', 'closePath', 'fill', 'stroke', 'arc', 'save', 'restore', 'translate', 'rotate', 'scale', 'fillText'].forEach(n => c[n] = () => {});
+    c.createLinearGradient = () => ({ addColorStop() { } });
+    return c;
+};
+const game = (cfg) => A.create('skate', Object.assign({ spot: 0, seconds: 600 }, cfg || {}), { seed: 2 });
+
+t('the trick book stayed complete', () => {
+    ok(Sk.TRICKS.flip.length >= 16, 'flips ' + Sk.TRICKS.flip.length);
+    ok(Sk.TRICKS.grab.length >= 14, 'grabs ' + Sk.TRICKS.grab.length);
+    ok(Sk.TRICKS.grind.length >= 14, 'grinds ' + Sk.TRICKS.grind.length);
+    ok(Sk.TRICKS.manual.length >= 3, 'manuals');
+    ok(Sk.TRICKS.spin.at(-1).deg >= 1080, 'spins');
+    ok(Sk.TRICKS.specialMoves.length >= 4, 'V specials');
+    ok(Sk.TRICKS.flip.some(x => x.name === 'Laser Flip') && Sk.TRICKS.grab.some(x => x.name === 'Seatbelt Air') && Sk.TRICKS.grind.some(x => x.name === 'Hurricane'), 'named moves');
+});
+
+t('the course is a real 3D run with rails and gaps', () => {
+    const g = game(), P = g.P;
+    ok(P.len > 150, 'course length ' + P.len);
+    ok(P.rails.length > 3 && P.rails.every(r => typeof r.x === 'number' && typeof r.z0 === 'number' && r.z1 > r.z0), 'rails are 3D lines');
+    ok(P.gaps.length && P.gaps.every(q => q.z1 > q.z0 && q.x1 > q.x0), 'gaps are 3D holes');
+    ok(Sk.groundAt(P, 0, -20) === 0 || Sk.groundAt(P, 0, -20) === -999, 'ground query');
+});
+
+t('pushing and steering move the skater through the park', () => {
+    const g = game(), s = g.s;
+    let z0 = s.z;
+    for (let i = 0; i < 110; i++) g.step({ ArrowUp: true });
+    ok(s.speed > 1, 'rolling speed ' + s.speed.toFixed(2));
+    ok(s.z > z0 + 2, 'moved forward ' + (s.z - z0).toFixed(1));
+    const yaw0 = s.yaw;
+    for (let i = 0; i < 30; i++) g.step({ ArrowUp: true, ArrowRight: true });
+    ok(Math.abs(s.yaw - yaw0) > .1, 'steered yaw ' + s.yaw.toFixed(2));
+    const fast = s.speed;
+    for (let i = 0; i < 30; i++) g.step({ ArrowDown: true });
+    ok(s.speed < fast, 'braked ' + s.speed.toFixed(2));
+});
+
+t('X can chain a second flip before landing', () => {
+    const g = game(), s = g.s;
+    s.state = 'air'; s.ground = false; s.y = 4; s.vy = .1; s.air = 8; s.speed = 2; s.z = 30;
+    g.step({ x: true });
+    const first = s.trick && s.trick.name;
+    for (let i = 0; i < 20; i++) g.step({});
+    g.step({ x: true });
+    ok(first, 'first flip');
+    ok(s.combo.length >= 2, 'combo ' + s.combo.join(' + '));
+    ok(s.trickChain >= 2, 'flip chain ' + s.trickChain);
+});
+
+t('Z + X is an advanced flip and V fires a full-meter special', () => {
+    const g = game(), s = g.s;
+    s.state = 'air'; s.ground = false; s.y = 4; s.vy = .1; s.air = 8;
+    g.step({ z: true, x: true });
+    ok(s.trick && /Inward|Laser|Dolphin|Hardflip|Double|Nightmare|Impossible/.test(s.trick.name), 'advanced ' + (s.trick && s.trick.name));
+    const h = game(), h2 = h.s;
+    h2.state = 'air'; h2.ground = false; h2.y = 4; h2.vy = .1; h2.air = 8; h2.specialOn = true;
+    h.step({ v: true });
+    ok(h2.specialMove && h2.combo.some(x => x === h2.specialMove.name), 'special ' + (h2.specialMove && h2.specialMove.name));
+    ok(!h2.specialOn && h2.special === 0, 'meter spent');
+});
+
+t('a grab and a rail grind are both reachable in the air', () => {
+    const g = game(), s = g.s;
+    s.state = 'air'; s.ground = false; s.y = 3; s.vy = .1; s.air = 8; s.x = 0; s.z = 30;
+    g.step({ c: true });
+    ok(s.grab && s.combo.includes(s.grab.name), 'grab ' + (s.grab && s.grab.name));
+    const h = game(), h2 = h.s, r = h.P.rails[0];
+    h2.state = 'air'; h2.ground = false; h2.x = r.x; h2.z = (r.z0 + r.z1) / 2; h2.y = r.y; h2.vy = 0; h2.speed = 2; h2.air = 8;
+    h.step({ c: true });
+    eq(h2.state, 'grind'); ok(h2.gk && h2.gk.name, 'grind name');
+});
+
+t('manuals still balance and score while rolling', () => {
+    const g = game(), s = g.s;
+    s.z = 20; s.speed = 2;
+    g.step({ x: true });
+    eq(s.state, 'manual'); ok(s.combo.includes('Manual'), 'manual move');
+    const before = s.comboPts;
+    for (let i = 0; i < 4; i++) g.step({ ArrowLeft: true });
+    ok(s.comboPts > before, 'manual points');
+});
+
+t('the 3D course, rig and HUD render every state headlessly', () => {
+    const g = game(), s = g.s, c = stub();
+    for (const state of ['roll', 'air', 'grind', 'manual', 'bail']) {
+        s.state = state; s.ground = state !== 'air' && state !== 'bail'; s.y = 2; s.vy = state === 'air' ? -2 : 0;
+        if (state === 'grind') s.grind = g.P.rails[0];
+        s.charge = state === 'roll' ? 5 : 0; s.trick = state === 'air' ? Sk.TRICKS.flip[0] : null; s.trickT = 8;
+        g.draw(c);
+        ok(g.s.proj && g.s.proj.R.drawn > 0, 'drew ' + state);
+    }
+    for (const look of Object.keys(Sk.LOOKS)) { g.C.look = look; g.draw(c); }
+    ok(Sk.colors({ skin: 2, hairc: 1, hair: 0, top: 1, pants: 2, boots: 4, color: '#f5c542', color2: '#4ae8ff' }).deck === '#f5c542', 'colours');
+});
+
+t('custom trick data in the project reaches the engine', () => {
+    const custom = {
+        flip: [{ id: 'testflip', name: 'Test Flip', pts: 999, f: 20, axis: 'long', turns: 1 }],
+        grab: [{ id: 'testgrab', name: 'Test Grab', pts: 700, f: 14 }],
+        grind: [{ id: 'testgrind', name: 'Test Grind', pts: 650 }],
+        manual: [{ id: 'testmanual', name: 'Test Manual', pts: 80 }],
+        spin: [{ deg: 180, name: '180', pts: 70 }],
+        specialMoves: [{ id: 'testspecial', name: 'Test Special', pts: 1200, f: 30, axis: 'both', turns: 1 }]
+    };
+    const g = game({ tricks: custom });
+    eq(g.T.flip.length, 1); eq(g.T.flip[0].name, 'Test Flip'); eq(g.T.grab[0].pts, 700); eq(g.T.specialMoves[0].name, 'Test Special');
+});
+
+t('the Arcade tab exposes the trick book, movement and 3D look controls', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'editor', 'editor_templates.js'), 'utf8');
+    ok(/Trick book/.test(src), 'trick book panel');
+    ok(/pushRate/.test(src) && /airControl/.test(src) && /landWindow/.test(src) && /trickSpeed/.test(src), 'movement fields');
+    ok(/SK\.LOOKS/.test(src) && /sky0/.test(src), 'park look fields');
+    ok(/NRSkate/.test(src), 'engine wiring');
+    ok(/3D X-Games/.test(src) && /Up pushes/.test(src), 'the panel describes the 3D engine and controls');
+    ok(/Glorified Crew/.test(src) && /Story cards/.test(src) && /Combo coach/.test(src), 'campaign, story and coach controls');
+    ok(/DS: pack all 4 levels/.test(src), 'DS campaign packing control');
+});
+
+t('the Glorified Crew campaign has four real 3D levels', () => {
+    const names = [];
+    for (let i = 0; i < 4; i++) {
+        const g = A.create('skate', { campaign: 'glorified', level: i, storyOn: false, coachOn: true, seconds: 600 }, { seed: 2 });
+        names.push(g.spot.name);
+        ok(g.P.len > 150 && g.P.gab.length >= 5, g.spot.name + ' course and gabagool');
+        ok(g.s.goals.some(q => q.k === 'gab'), g.spot.name + ' gabagool goal');
+        ok(g.P.npcs.length >= 1, g.spot.name + ' NPCs');
+        ok(g.coach.length === 7 && g.coach[0].name === 'Ollie', 'coach cards');
+        g.draw(stub());
+    }
+    eq(names.join('|'), 'NORTH CALDWELL|SATRIALE\'S|BADA BING|WASTE MANAGEMENT');
+    const bing = A.create('skate', { campaign: 'glorified', level: 2, storyOn: false }, { seed: 2 });
+    ok(bing.P.hoors.length === 3 && bing.P.shooter && bing.P.shooter.after === 2, 'Bada Bing hoors and crack ho');
+});
+
+t('campaign story cards stop play until they are read', () => {
+    const g = A.create('skate', { campaign: 'glorified', level: 0, storyOn: true, seconds: 600 }, { seed: 2 }), s = g.s;
+    ok(s.card && s.card.lines.length === 4 && /Christopher/.test(s.card.lines[0].who), 'intro card');
+    const z0 = s.z;
+    for (let i = 0; i < 4; i++) { g.step({ z: true }); g.step({}); }
+    ok(!s.card, 'card closed');
+    g.step({ ArrowUp: true });
+    ok(s.z >= z0, 'play resumed');
+});
+
+t('campaign pickups, hoors and the crack ho all fire in play', () => {
+    const home = A.create('skate', { campaign: 'glorified', level: 0, storyOn: false, seconds: 600 }, { seed: 2 });
+    home.s.x = home.P.gab[0].x; home.s.z = home.P.gab[0].z; home.step({});
+    ok(home.s.gab === 1 && home.P.gab[0].got, 'gabagool collected');
+    const bing = A.create('skate', { campaign: 'glorified', level: 2, storyOn: false, seconds: 600 }, { seed: 2 }), s = bing.s, h = bing.P.hoors[0];
+    s.state = 'air'; s.ground = false; s.y = 1.4; s.vy = .05; s.air = 8; s.x = h.x; s.z = h.z; s.trick = { name: 'Kickflip', f: 20 }; s.trickT = 1; bing.step({});
+    ok(s.hoors === 1 && h.got && s.combo.some(n => /KICKFLIP OVER/.test(n)), 'kickflip over a hoor');
+    s.hoors = 2; s.x = bing.P.shooter.x; s.z = bing.P.shooter.z; s.state = 'roll'; s.ground = true; s.y = 0;
+    for (let i = 0; i < 160; i++) bing.step({});
+    ok(s.shooterOn && s.state === 'bail', 'crack ho shoots after two hoors');
+});
+
+t('the DS SKCH section carries the seven coach cards', () => {
+    const block = NRK.buildDSSkate({ arcade: { mode: 'skate', cfg: { coachOn: true, coach: [{ name: 'TEST OLLIE', combo: 'HOLD TEST', hint: 'POP TEST' }] } } }).block;
+    const dv = new DataView(block.buffer), n = dv.getUint32(16, true);
+    let off = -1, size = 0; for (let i = 0; i < n; i++) if (String.fromCharCode(...block.subarray(20 + i * 12, 24 + i * 12)) === 'SKCH') { off = dv.getUint32(24 + i * 12, true); size = dv.getUint32(28 + i * 12, true); }
+    ok(off > 0 && size === 340, 'SKCH section ' + size);
+    ok(block[off] === 7 && String.fromCharCode(...block.subarray(off + 4, off + 14)) === 'TEST OLLIE', 'first card packed');
+});
+
+t('the DS SKLV section carries four campaign levels', () => {
+    const block = NRK.buildDSSkate({ arcade: { mode: 'skate', cfg: { campaign: 'glorified' } } }).block;
+    const dv = new DataView(block.buffer), n = dv.getUint32(16, true);
+    let off = -1, size = 0; for (let i = 0; i < n; i++) if (String.fromCharCode(...block.subarray(20 + i * 12, 24 + i * 12)) === 'SKLV') { off = dv.getUint32(24 + i * 12, true); size = dv.getUint32(28 + i * 12, true); }
+    ok(off > 0, 'SKLV section exists');
+    eq(size, 4 + 4 * 336, 'four 336-byte level records');
+    eq(block[off], 4, 'four levels');
+    const titles = []; for (let i = 0; i < 4; i++) { const o = off + 4 + i * 336; let s = ''; for (let k = 0; k < 24 && block[o + k]; k++) s += String.fromCharCode(block[o + k]); titles.push(s); }
+    eq(titles.join('|'), "NORTH CALDWELL|SATRIALE'S|BADA BING|WASTE MANAGEMENT", 'level titles');
+    eq(block.slice(off + 4 + 28, off + 4 + 29)[0], 1, 'first park blob is present');
+});
+
+console.log('\n' + pass + ' passed, ' + fail + ' failed');
+process.exit(fail ? 1 : 0);

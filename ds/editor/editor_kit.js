@@ -103,25 +103,37 @@ async function kitSpriteEditor(key) {
 
 async function kitTab(main) {
     const K = NREngineKit, box = el('div', { class: 'pane' });
-    box.append(el('h2', {}, '🧰 Engine kits: every engine as a finished game'),
-        el('p', { class: 'hint' }, 'One starter per engine the studio carries - each already playable, with its own text, sprites, textures and backgrounds, its timeline, and a prerenderer that writes the screen out as a PNG. Open a kit to make it yours; the Timeline tab keeps working for whichever engine you picked.'));
-    const cov = K.coverage();
-    box.append(el('p', { class: 'hint' }, `${K.list().length} kits · every engine ROM covered: ${cov.ok ? 'yes' : 'missing ' + cov.missing.join(', ')}`));
+    const inv = K.inventory(), sum = K.summary(), status = K.statusOf;
+    const badge = r => { const s = status(r.id) || r; return (K.STATUS_LABEL[s.kind] || s.kind) + (s.gaps && s.gaps.length ? ' · ' + s.gaps.length + ' gap' + (s.gaps.length === 1 ? '' : 's') : ''); };
+    box.append(el('h2', {}, '🧰 Engine kits: playable starters, with gaps marked'),
+        el('p', { class: 'hint' }, 'One starter per engine the studio carries, with its text, sprites, textures, backgrounds, timeline and a prerenderer. A starter is not the same as a finished engine: the badge says whether it is a built ROM, a PC page, source only, or only an editor. Gaps are listed under the selected engine and in the plan checklist below.'));
+    box.append(el('p', { class: 'hint' }, `${sum.rom} built-ROM starters · ${sum.host} PC/HTML starter · ${sum.romNoKit} ROM with no starter · ${sum.sourceOnly} source only · ${sum.hostTest} host-test only · ${sum.studioOnly + sum.editorRom + sum.partialRom} studio/editor-only or partial · ${sum.withGaps} rows carry an explicit gap.`));
 
     /* pick an engine */
     const cards = el('div', { class: 'row wrap' });
     for (const kit of K.list()) {
-        const on = (P && P.kit && P.kit.engine === kit.id) || kitPick === kit.id;
+        const on = (P && P.kit && P.kit.engine === kit.id) || kitPick === kit.id, s = status(kit.id) || {};
         cards.append(el('div', { class: 'card' + (on ? ' on' : ''), style: 'width:210px;cursor:pointer', onclick: () => { kitPick = kit.id; renderAll(); } },
             el('b', {}, kit.name), el('small', {}, kit.console.toUpperCase() + ' · ' + kit.makes),
+            el('small', { style: 'display:block;color:' + (s.kind === 'rom' || s.kind === 'host' ? '#8fd18f' : '#f0b45a') + ';font-size:11px' }, badge(kit)),
             el('small', { class: 'hint' }, kit.note)));
     }
     box.append(cards);
+    /* the engines that have no starter are listed, not hidden behind a coverage count */
+    const extra = inv.extras;
+    if (extra.length) box.append(el('h3', {}, 'Engines not in the kit list'),
+        el('p', { class: 'hint' }, 'These have source, a ROM, an editor or a host test, but not a complete starter kit. They are listed so the list above is not mistaken for the whole engine tree.'),
+        el('div', { class: 'row wrap' }, ...extra.map(e => el('div', { class: 'tech small', style: 'min-width:250px' },
+            el('b', {}, e.name), el('small', {}, ' · ' + (K.STATUS_LABEL[e.kind] || e.kind)),
+            el('small', { style: 'display:block;color:#f0b45a' }, (e.gaps || []).join(' ') || 'No gap recorded.'),
+            el('small', { style: 'display:block;color:#8cf;font-size:10px' }, 'Export: ' + e.export + ' · Source: ' + e.source)))));
 
     const sel = K.get(kitPick || (P && P.kit && P.kit.engine));
     if (!sel) { box.append(el('p', { class: 'hint' }, 'Pick an engine above to see its starter and what you can edit.')); main.append(box); return; }
-    const playing = !!(P && P.kit && P.kit.engine === sel.id);
+    const playing = !!(P && P.kit && P.kit.engine === sel.id), ssel = status(sel.id) || {};
     box.append(el('h3', {}, sel.name + ' — ' + sel.makes),
+        el('p', { style: 'margin:4px 0;color:' + (ssel.kind === 'rom' || ssel.kind === 'host' ? '#8fd18f' : '#f0b45a') }, badge(sel) + ' · ' + (ssel.studio || 'no studio player') + ' · exports ' + (ssel.export || 'nothing') + (ssel.checked ? ' · checked: ' + ssel.checked : '')),
+        (ssel.gaps || []).length ? el('div', { class: 'tech small', style: 'border-left:3px solid #f0b45a;padding-left:8px' }, el('b', {}, 'What is still missing'), ...ssel.gaps.map(g => el('div', {}, '• ' + g))) : el('p', { class: 'hint' }, 'No known engine gap in this starter.'),
         el('div', { class: 'row wrap' },
             el('button', { class: 'go', onclick: () => { try { P = K.start(sel.id, { title: sel.name }); curLevel = 0; dirty = true; renderAll(); notify('Opened the ' + sel.name + ' starter. Press ▶ Play to try it, then edit the text, sprites, textures and background below.'); } catch (e) { notify('Could not open the starter: ' + e.message); } } }, playing ? '↻ Start this starter again' : '▶ Open this starter'),
             el('button', { class: 'alt', onclick: () => testPlay() }, 'Play it'),
@@ -140,10 +152,11 @@ async function kitTab(main) {
         const rows = el('div', { class: 'row wrap' });
         for (const it of plan.items) rows.append(el('div', { class: 'tech small' + (it.status === 'missing' ? '' : ''), title: it.why || '' }, el('b', {}, mark(it.status) + ' ' + it.label), it.note ? el('small', {}, ' ' + it.note) : ''));
         for (const c of plan.caps) rows.append(el('div', { class: 'tech small' }, el('b', {}, mark(c.status) + ' ' + c.label), c.note ? el('small', {}, ' ' + c.note) : ''));
+        const capGaps = plan.caps.filter(c => c.status === 'partial').length + plan.caps.filter(c => c.status === 'missing').length;
         box.append(el('h3', {}, '📋 Full game plan for this engine'),
-            el('p', { class: 'hint' }, `What a finished game on ${sel.name} has to contain, checked on this project: ${plan.done} done, ${plan.partial} partial, ${plan.missing} missing, ${plan.na} not on this console. The starter opens with the plan already complete; this list is how you see what is left after you edit it.`), rows,
+            el('p', { class: 'hint' }, `What a finished game on ${sel.name} has to contain, checked on this project: ${plan.done} done, ${plan.partial} partial, ${plan.missing} missing, ${plan.na} not on this console.${capGaps ? ' ' + capGaps + ' engine-specific item(s) are still partial or missing - they are marked ◐/✗ and are not counted as finished.' : ' The shared plan items pass; the engine-specific list below is the honest gap list.'}`), rows,
             el('div', { class: 'row wrap' },
-                el('button', { onclick: () => { const r = NRPlan.complete(P, sel); dirty = true; renderAll(); notify(r.filled.length ? 'Added: ' + r.filled.join(', ') + '.' : 'The plan was already complete.' + (r.problems.length ? ' ' + r.problems.join(' ') : '')); } }, '✓ Complete the plan'),
+                el('button', { onclick: () => { const r = NRPlan.complete(P, sel); dirty = true; renderAll(); notify(r.filled.length ? 'Added: ' + r.filled.join(', ') + '.' : 'The shared plan items were already present; the engine gaps above are separate and are not filled by this button.' + (r.problems.length ? ' ' + r.problems.join(' ') : '')); } }, '✓ Complete shared plan items'),
                 el('button', { class: 'alt', onclick: () => { P.planShown = true; dirty = true; renderAll(); } }, 'Refresh the checklist')));
     }
 

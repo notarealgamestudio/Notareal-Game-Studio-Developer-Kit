@@ -1,5 +1,5 @@
-/* test_bmac.js - the built-in "Bmac Goes to War" preset: it appears in the template list, builds a complete
- * war game (title, four missions, zombie finale, weapons, editable cast) and the engine really plays it.
+/* test_bmac.js - the built-in modern military shooter preset: it appears in the template list under a game
+ * style, builds a complete war game (four missions, zombie finale, weapons, editable cast) and the engine plays it.
  * Runs from ds/tools: node ../tests/test_bmac.js */
 'use strict';
 const path = require('path');
@@ -17,7 +17,7 @@ const rec = T.all().find(x => x.id === 'bmac_goes_to_war');
 
 t('the preset is in the built-in list', () => {
     ok(rec, 'NRTemplates.all() lists bmac_goes_to_war');
-    ok(rec.name === 'Bmac Goes to War', 'name is Bmac Goes to War');
+    ok(rec.name === 'Modern military shooter', 'name is a game style, got ' + rec.name);
     ok(rec.engine === 'arcade' && rec.kind === 'military', 'it uses the military shooter engine, got ' + rec.engine + '/' + rec.kind);
     ok(rec.tab === 'arcade', 'it opens the Arcade tab');
     ok(/war/i.test(rec.about) && /mission/i.test(rec.about), 'its description says what the game is');
@@ -28,10 +28,10 @@ const P = r.project;
 
 t('one click builds the whole game', () => {
     ok(r.engine === 'arcade' && r.tab === 'arcade', 'engine and tab are set');
-    ok(P.meta.title === 'Bmac Goes to War', 'project title is Bmac Goes to War, got ' + P.meta.title);
+    ok(P.meta.title === 'Modern Military Shooter', 'project title is Modern Military Shooter, got ' + P.meta.title);
     ok(P.genre === 'military_shooter', 'genre is military shooter');
     ok(P.arcade && P.arcade.mode === 'military', 'the Arcade tab holds the military game');
-    ok(P.arcade.cfg.title === 'BMAC GOES TO WAR', 'the in-game title is set');
+    ok(P.arcade.cfg.title === 'MODERN MILITARY SHOOTER', 'the in-game title is set');
     ok(P.arcade.cfg.mode === 'campaign', 'it starts in the campaign');
 });
 

@@ -22,6 +22,12 @@ let m3=T.run('level3d_data',{},ctx3);t('AI reads the 3D map and missing picture 
 t('AI changes a wall picture',T.run('level3d_wall',{index:0,skin:'brick'},ctx3).ok&&P3.level3d.objs[0].skin==='brick');t('AI refuses a bad wall index',!T.run('level3d_wall',{index:9,skin:'brick'},ctx3).ok&&!T.run('level3d_wall',{index:0,skin:'nope'},ctx3).ok);
 t('AI puts the uploaded picture back on the building',T.run('level3d_wall',{index:0,skin:'art_old'},ctx3).ok&&P3.level3d.objs[0].skin==='art_old');
 P3.level3d.facades.art_old.col=[12,80,200];const mr=T.run('level3d_rom_check',{},ctx3);t('AI checks the packed ROM wall colour',mr.ok&&mr.data.packedWallColours[0].join(',')==='8,80,200'&&/average colour/.test(mr.data.warnings.join(' ')));
+/* regression: a prop packs its own box before the building does, so the packed wall colour must follow the building object, not box order */
+const P4={meta:{title:'Prop First'},genre:'platformer_3d',console:'ds',arcade:{mode:'sandbox3d',cfg:{title:'Prop First'}},level3d:{half:20,spawn:{x:0,z:-14},facades:{art_a:{name:'Building art',src:'data:image/png;base64,AA==',col:[12,80,200]}},objs:[{t:'prop',id:'crate',x:-6,z:0,col:[200,20,20]},{t:'building',x:4,z:0,w:8,d:8,h:8,skin:'art_a'}]}};
+const ctx4={P:()=>P4,hooks:{markDirty:()=>{}}};
+const mr4=T.run('level3d_rom_check',{},ctx4);
+t('packed wall colour belongs to the building behind a prop',mr4.ok&&!!mr4.data.packedWalls&&mr4.data.packedWalls.length===1&&mr4.data.packedWalls[0].index===1&&mr4.data.packedWalls[0].box>=1&&mr4.data.packedWallColours[0].join(',')==='8,80,200');
+t('a prop packed before the building is never reported as a wall',mr4.ok&&!!mr4.data.packedWalls&&mr4.data.packedWallColours.length===1);
 t('AI guide and keyword route know the 3D wall tools',/level3d_data/.test(T.GUIDE)&&T.route('show the 3d map walls').some(x=>x.tool==='level3d_data'));
 (async()=>{
  let a=await T.agent('make it a 4 player kart game with 3 rivals and 5 laps',ctx,null);t('keywords: multiplayer kart',a.steps[0].tool==='set_race'&&a.steps[0].ok&&P.arcade.cfg.players===4&&P.arcade.cfg.laps===5);

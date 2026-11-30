@@ -30,13 +30,14 @@
     const u8 = (d, o) => d[o] | 0, u16 = (d, o) => d[o] | d[o + 1] << 8, u32 = (d, o) => (d[o] | d[o + 1] << 8 | d[o + 2] << 16 | d[o + 3] << 24) >>> 0;
     const be16 = (d, o) => d[o] << 8 | d[o + 1], be32 = (d, o) => (d[o] << 24 | d[o + 1] << 16 | d[o + 2] << 8 | d[o + 3]) >>> 0;
     const txt = (d, o, n) => { let s = ''; for (let i = 0; i < n && o + i < d.length; i++) { const c = d[o + i]; if (!c) break; s += c >= 32 && c < 127 ? String.fromCharCode(c) : '\u00b7'; } return s.trim(); };
+    const hasMagic = (d, magic) => { const m = [...magic].map(c => c.charCodeAt(0)); outer: for (let i = 0; i + m.length <= d.length; i++) { for (let j = 0; j < m.length; j++) if (d[i + j] !== m[j]) continue outer; return true; } return false; };
     const printable = s => /^[ -~]*$/.test(s) && s.length > 0;
     const hex = n => '0x' + (n >>> 0).toString(16).toUpperCase();
     const kb = n => n >= 1048576 ? Math.round(n / 1048576 * 10) / 10 + ' MB' : Math.round(n / 1024 * 10) / 10 + ' KB';
 
     V.LIMITS = {
-        nds: [256 << 10, 256 << 20], n64: [1 << 20, 64 << 20], snes: [32 << 10, 8 << 20],
-        gba: [96 << 10, 32 << 20], gb: [32 << 10, 8 << 20], gbc: [32 << 10, 8 << 20], nes: [16 << 10, 4 << 20], psx: [2 << 10, 128 << 20]
+        nds: [128 << 10, 256 << 20], n64: [1 << 20, 64 << 20], snes: [32 << 10, 8 << 20],
+        gba: [32 << 10, 32 << 20], gb: [32 << 10, 8 << 20], gbc: [32 << 10, 8 << 20], nes: [16 << 10, 4 << 20], psx: [2 << 10, 128 << 20]
     };
     const nameOf = (L, p) => (L && L.PLATFORMS && L.PLATFORMS[p]) || (p === 'unknown' ? 'Unknown' : p);
 
@@ -216,7 +217,7 @@
         if (r.platform === 'unknown') { E(r, 'This is not a ROM the studio knows: no DS, N64, SNES, GBA, Game Boy, NES or PlayStation signature.'); return r; }
         const lim = V.LIMITS[r.platform];
         if (lim && (d.length < lim[0] || d.length > lim[1])) E(r, 'The file is ' + kb(d.length) + ', outside the ' + r.name + ' range (' + kb(lim[0]) + ' to ' + kb(lim[1]) + ').');
-        try { ({ nds, n64, snes, gba, gb, nes, psx })[r.platform](d, r); } catch (e) { E(r, 'The header could not be read: ' + e.message); }
+        try { ({ nds, n64, snes, gba, gb, gbc: gb, nes, psx })[r.platform](d, r); } catch (e) { E(r, 'The header could not be read: ' + e.message); }
         if (r.platform !== 'gb' && r.platform !== 'gbc' && r.platform !== 'nes') {
             const b = V.nrg(d);
             r.block = b;
@@ -224,6 +225,8 @@
             b.errors.forEach(m => E(r, m));
             b.warnings.forEach(m => W(r, m));
             if (b.at >= 0) r.info.gameData = { at: b.at, capacity: b.capacity, used: b.used, count: b.count };
+            /* the N64 mini engine carries its own NRMNDATA block instead of NRGDATA1 */
+            else if (r.platform === 'n64' && hasMagic(d, 'NRMNDATA')) r.info.gameData = 'mini-engine format (NRMNDATA)';
             /* only the DS and N64 engines keep their game data in the NRGDATA1 block; the SNES and PlayStation
              * engines pack their own format, so a missing block there is normal and says nothing about the build. */
             else if (r.platform === 'nds' || r.platform === 'n64') E(r, 'No NRGDATA1 game-data block was found, so this ' + r.name + ' build carries no packed game data.');

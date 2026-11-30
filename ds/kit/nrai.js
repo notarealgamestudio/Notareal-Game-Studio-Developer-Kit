@@ -8,12 +8,62 @@
     const AI = {}, Builder = typeof require === 'function' && typeof module !== 'undefined' ? require('./nrbuilder.js') : root.NRBuilder, Tpl = typeof require === 'function' && typeof module !== 'undefined' ? require('./nrtemplates.js') : root.NRTemplates,
         cut = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, Math.max(0, n - 1)) + '…' : s; },
         Scans = () => (typeof require === 'function' && typeof module !== 'undefined') ? require('./nrscans.js') : root.NRScans,
-        Timeline = () => (typeof require === 'function' && typeof module !== 'undefined') ? require('./nrtimeline.js') : root.NRTimeline;
+        Timeline = () => (typeof require === 'function' && typeof module !== 'undefined') ? require('./nrtimeline.js') : root.NRTimeline,
+        Knowledge = () => (typeof require === 'function' && typeof module !== 'undefined') ? require('./nrknowledge.js') : root.NRKnowledge;
     AI.safeJson = txt => { if (!txt) return null; const m = String(txt).replace(/```(?:json)?/g, '').match(/\{[\s\S]*\}/); if (!m) return null; try { return JSON.parse(m[0]); } catch (e) { try { return JSON.parse(m[0].replace(/,\s*([}\]])/g, '$1').replace(/'/g, '"')); } catch (x) { return null; } } };
-    const KEYS = [[/convenience store|corner store|shopkeep|cashier|job sim|stock(ing)? shelves|quick ?mart|gas station|night shift/i, 'job_sim'], [/skate|skateboard|tony hawk|\bthps?\b|kickflip/i, 'trick_sports'], [/zombie|call of duty|halo|military|soldier|war game|warfare|\bcod\b|special ops|bmac|goes to war/i, 'military_shooter'], [/bracelet|jewel|friendship|bead|craft shop/i, 'crafting_sim'], [/fallout|wasteland|post.?apoc|survival|berea|after the fall/i, 'survival_rpg'], [/pokemon|monster.?catch|catch.*monster|creature collect|monster collect/i, 'monster_rpg'], [/gta|san andreas|open.?world|sandbox/i, 'open_world_2d'], [/baseball|batting/i, 'baseball'], [/wrestl|ring|ppv/i, 'wrestling'], [/fight|fighter|versus|vs\b|street/i, 'fighting'], [/brawl|beat.?em|belt/i, 'beat_em_up'], [/shmup|shoot.?em|space ship|spaceship|bullet/i, 'shmup'], [/fps|first.?person|doom|corridor/i, 'shooter_fps'], [/third.?person|tps|cover shooter/i, 'shooter_tps'], [/race|racing|\bcar\b|kart/i, 'racing'], [/farm|crop|harvest|stardew/i, 'farm_sim'], [/city|town builder|tycoon|build a town/i, 'city_builder'], [/god game|villager/i, 'god_sim'], [/rpg|quest|monster|party|jrpg/i, 'jrpg'], [/puzzle|match|gem|block|tetris/i, 'puzzle_falling'], [/memory|cards|pairs/i, 'memory_puzzle'], [/breakout|paddle|brick/i, 'breakout'], [/basket|hoop|dunk/i, 'basketball'], [/color|colour|paint/i, 'coloring_book'], [/music|song|beat maker/i, 'music_maker'], [/run|runner|endless/i, 'runner'], [/collect|coin|gather/i, 'collectathon2d'], [/zelda|adventure|explore|dungeon|open world|overworld/i, 'action_adventure'], [/platform|jump|mario|side.?scroll/i, 'platformer']];
+    /* One entry per supported game type plus the common words people use for it. Specific entries come first:
+     * "3D platformer" must not become the 2D platformer, and "puzzle platformer" must not become a falling-block puzzle. */
+    const KEYS = [
+        [/puzzle.?platform|platform.*puzzle/i, 'puzzle_platformer'],
+        [/3d platform|platformer 3d|platform.*3d|mario 64|collect.?a.?thon 3d/i, 'platformer_3d'],
+        [/2\.5d|3d side.?scroll|side.?scroll.*3d|sidescroll.*3d/i, 'sidescroller_3d'],
+        [/kids|children|preschool|first game|easy for (a )?(child|kid)/i, 'kids_first'],
+        [/convenience store|corner store|shopkeep|cashier|job sim|stock(ing)? shelves|quick ?mart|gas station|night shift|cook|chef|restaurant|waiter/i, 'job_sim'],
+        [/skate.*bmx.*snowboard|skate,? bmx,? (and )?snowboard/i, 'trick_sports'],
+        [/snowboard|snowboarding/i, 'snowboarding'],
+        [/bmx|bicycle|bike|cycling/i, 'bmx'],
+        [/skate|skateboard|tony hawk|\bthps?\b|kickflip|trick sports|extreme sports/i, 'trick_sports'],
+        [/third.?person|tps|over.?the.?shoulder|cover shooter/i, 'shooter_tps'],
+        [/zombie|call of duty|halo|military|soldier|war game|warfare|\bcod\b|special ops|bmac|goes to war|battle royale/i, 'military_shooter'],
+        [/fallout|wasteland|post.?apoc|survival|berea|after the fall/i, 'survival_rpg'],
+        [/pokemon|monster.?catch|catch.*monster|creature collect|monster collect|monster.?collect/i, 'monster_rpg'],
+        [/bracelet|jewel|friendship|bead|craft shop|crafting/i, 'crafting_sim'],
+        [/baseball|batting/i, 'baseball'],
+        [/wrestl|\bring\b|ppv/i, 'wrestling'],
+        [/fight|fighter|versus|vs\b|street fighter/i, 'fighting'],
+        [/brawl|beat.?em|belt/i, 'beat_em_up'],
+        [/vehicle combat|car combat|twisted metal|armed car|tank battle/i, 'vehicle_combat'],
+        [/rail shooter|on.?rails|light gun|time crisis/i, 'rail_shooter'],
+        [/fps|first.?person|doom|corridor/i, 'shooter_fps'],
+        [/shmup|shoot.?em|space ship|spaceship|bullet hell|space shooter/i, 'shmup'],
+        [/3d open adventure|open 3d adventure/i, 'adventure_explore'],
+        [/3d open world|open world 3d|3d adventure|open adventure|the sims/i, 'open_world_3d'],
+        [/gta|san andreas|open.?world|sandbox/i, 'open_world_2d'],
+        [/3d rpg|linear rpg|story rpg/i, 'rpg_linear'],
+        [/rpg|quest|monster|party|jrpg|dragon quest|final fantasy/i, 'jrpg'],
+        [/farm|crop|harvest|stardew|gardening|animal crossing|pet|animal/i, 'farm_sim'],
+        [/city|town builder|tycoon|build a town|tower defense|simcity|management/i, 'city_builder'],
+        [/god game|villager|planet sim|god sim/i, 'god_sim'],
+        [/adventure explore|explore.*world|open.*adventure|detective|mystery|fishing/i, 'adventure_explore'],
+        [/zelda|action.?adventure|adventure|explore|dungeon|overworld|horror|stealth|metroidvania|roguelike/i, 'action_adventure'],
+        [/memory|cards|pairs|card game/i, 'memory_puzzle'],
+        [/puzzle|match|gem|block|tetris|columns/i, 'puzzle_falling'],
+        [/mini.?game|party game|collection of games|board game|soccer|football|golf|tennis|hockey|sports collection/i, 'minigames'],
+        [/maze chase|pac.?man|ghost.*maze|maze.*ghost/i, 'maze_chase'],
+        [/breakout|arkanoid|paddle|brick/i, 'breakout'],
+        [/basket|hoop|dunk|nba/i, 'basketball'],
+        [/color|colour|paint|coloring|colouring/i, 'coloring_book'],
+        [/music|song|beat maker|rhythm|dj/i, 'music_maker'],
+        [/run|runner|endless runner/i, 'runner'],
+        [/collect|coin|gather/i, 'collectathon2d'],
+        [/platform|jump|mario|side.?scroll/i, 'platformer'],
+        [/race|racing|\bcar\b|kart|driving|gran turismo/i, 'racing']
+    ];
     const THEMES = ['forest', 'castle', 'space', 'cave', 'city', 'ice', 'fire', 'ocean', 'desert', 'factory'];
     AI.heuristicPlan = (text, o = {}) => {
-        const t = String(text || ''); let genre = 'platformer', matched = false; for (const [re, g] of KEYS) if (re.test(t)) { genre = g; matched = true; break; } if (/kart/i.test(t)) genre = 'kart_racing';
+        const t = String(text || ''); let genre = 'adventure_explore', matched = false; for (const [re, g] of KEYS) if (re.test(t)) { genre = g; matched = true; break; } if (/kart/i.test(t)) genre = 'kart_racing';
+        /* Last resort: match a template's own name, so every supported type can be named directly. */
+        if (!matched) { const low = t.toLowerCase(); for (const tpl of Tpl.all()) { if (!Tpl.ids().includes(tpl.id)) continue; const words = String(tpl.name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').split(' ').filter(w => w.length >= 4 && !['game', 'with', 'from', 'that', 'your'].includes(w)); if (words.some(w => low.includes(w))) { genre = tpl.id; matched = true; break; } } }
         /* a vague request ("make a game from that ROM") can still pick the right template from the scanned game's own genre */
         if (!matched && o.scans) { try { const hint = Scans().genreHint(o.scans, o.records, text); if (hint && Tpl.ids().includes(hint)) genre = hint; } catch (e) {} }
         const theme = THEMES.find(x => new RegExp(x + (x === 'city' ? '|street|town' : x === 'space' ? '|star|galaxy|alien' : x === 'castle' ? '|haunted|ghost|knight' : x === 'fire' ? '|lava|volcano' : x === 'ocean' ? '|sea|water|pirate|island' : ''), 'i').test(t)) || 'forest';
@@ -28,8 +78,9 @@
         /* the model must see what each template can really build, not only its id */
         const tpls = Tpl.all().slice(0, 42).map(t => t.id + ': ' + String(t.name || '').replace(/\s+/g, ' ').slice(0, 34) + ' (' + (t.engine || '?') + ', ' + ((t.runs || []).slice(0, 2).join(' / ') || 'playable') + ')').join('; ');
         const con = o.console ? '\nTarget console: ' + o.console + '.' : '';
+        const design = (() => { try { return Knowledge().gameContext(text, { max: 1200 }); } catch (e) { return ''; } })();
         return `You design complete, playable retro games from a short request. User request: "${String(text).slice(0, 400)}"` + con +
-            `\nTemplates you can choose (use the id inside the genre field): ${cut(tpls, 2200)}` + (recs ? '\n' + recs : '') + (scan ? '\n' + scan + '\nUse the scanned numbers where they fit the chosen game type.' : '') +
+            `\nTemplates you can choose (use the id inside the genre field): ${cut(tpls, 2200)}` + (recs ? '\n' + recs : '') + (scan ? '\n' + scan + '\nUse the scanned numbers where they fit the chosen game type.' : '') + (design ? '\n' + design : '') +
             `\nAnswer with JSON only, no other words:\n{"title":"max 30 letters","genre":"one of: ${Tpl.ids().join(', ')}","theme":"one of: ${THEMES.join(', ')}","levels":3,"story":"one sentence, max 100 letters","hero":"short description"}`;
     };
     AI.plan = async (text, llm, o = {}) => {

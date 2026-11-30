@@ -1,15 +1,17 @@
 /* Story & Banner tab (v1.5): the cutscene timeline (intro, before each level, ending) and the DS banner (icon + title lines shown by the DS menu / DraStic). */
 const STORY = { slot: 'all' };
-async function withBanner(rom) {
-    rom = applyPatches(rom);
-    if (!P || !P.banner || (!P.banner.title && !P.banner.icon)) return rom;
-    let icon = null; if (P.banner.icon) { const im = await loadImage(P.banner.icon), c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); icon = { w: c.width, h: c.height, data: g.getImageData(0, 0, c.width, c.height).data }; }
-    return NRKit.patchBanner(rom, { title: P.banner.title, icon });
+async function withBanner(rom, project) {
+    const W = project || P; rom = applyPatches(rom);
+    if (!W || !W.banner || (!W.banner.title && !W.banner.icon)) return rom;
+    let icon = null; if (W.banner.icon) { const im = await loadImage(W.banner.icon), c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); icon = { w: c.width, h: c.height, data: g.getImageData(0, 0, c.width, c.height).data }; }
+    return NRKit.patchBanner(rom, { title: W.banner.title, icon });
 }
 /* the game shell: title, story, menu and credits, for every game type on every console */
 function shellPanel(box) {
     if (typeof NRShell === 'undefined' || !P) return;
-    const Sh = NRShell, a = Sh.audit(P);
+    const Sh = NRShell;
+    if (P) { const noCh = !(P.story && Array.isArray(P.story.chapters) && P.story.chapters.length); Sh.chapters(P); if (noCh) { Sh.syncChapters(P); dirty = true; } }
+    const a = Sh.audit(P);
     const field = (label, path, value, long) => el('div', { class: 'row', style: 'margin:3px 0' }, el('label', { style: 'min-width:120px;font-size:12px' }, label),
         long ? el('textarea', { style: 'flex:1;min-height:44px', onchange: e => { Sh.set(P, path, e.target.value); dirty = true; } }, value)
              : el('input', { style: 'flex:1', value: value || '', onchange: e => { Sh.set(P, path, e.target.value); dirty = true; } }));
@@ -37,8 +39,37 @@ function shellPanel(box) {
         field('Story: who you are', 'story.intro', P.story && P.story.intro, true),
         field('Story: what you do', 'story.goal', P.story && P.story.goal, true),
         field('Ending', 'story.ending', P.story && P.story.ending, true),
+        el('h3', {}, 'Chapters: the full story, editable at any time'),
+        el('p', { class: 'hint' }, 'Every game starts with a four-chapter arc written for its genre. Each chapter has a title, a speaker, a scene and a job for the player. Edit any line here and the game\u2019s Story page, cutscenes and timeline update together. Add, remove or reorder chapters whenever you like.'),
+        chaptersPanel(),
         field('Credits', 'credits', P.credits, true),
         el('h3', {}, 'Start menu'), menu));
+    function chaptersPanel() {
+        const wrap = el('div', {});
+        const draw = () => {
+            wrap.innerHTML = '';
+            const CS = Sh.chapters(P);
+            CS.forEach((c, i) => {
+                const sync = () => { Sh.syncChapters(P); dirty = true; };
+                wrap.append(el('div', { class: 'gfxpanel' }, el('div', { class: 'row wrap' },
+                    el('b', {}, 'Chapter ' + (i + 1)),
+                    el('label', {}, 'Title ', el('input', { value: c.title || '', style: 'width:170px', oninput: e => { c.title = e.target.value; sync(); } })),
+                    el('label', {}, 'Speaker ', el('input', { value: c.speaker || '', style: 'width:120px', oninput: e => { c.speaker = e.target.value; sync(); } })),
+                    el('button', { class: 'mini alt', onclick: () => { if (i > 0) { [CS[i - 1], CS[i]] = [CS[i], CS[i - 1]]; sync(); draw(); } } }, '↑'),
+                    el('button', { class: 'mini alt', onclick: () => { if (i < CS.length - 1) { [CS[i + 1], CS[i]] = [CS[i], CS[i + 1]]; sync(); draw(); } } }, '↓'),
+                    el('button', { class: 'mini alt', onclick: () => { CS.splice(i, 1); sync(); draw(); } }, '🗑')),
+                    el('textarea', { rows: 2, class: 'wide', oninput: e => { c.text = e.target.value; sync(); } }, c.text || ''),
+                    el('label', { class: 'row' }, el('span', { style: 'min-width:90px;font-size:12px' }, 'Player\u2019s job'),
+                        el('input', { style: 'flex:1', value: c.objective || '', oninput: e => { c.objective = e.target.value; sync(); } }))));
+            });
+            wrap.append(el('div', { class: 'row wrap' },
+                el('button', { class: 'alt', onclick: () => { CS.push({ title: 'New chapter', speaker: 'Narrator', text: '', objective: '', chapter: CS.length + 1 }); Sh.syncChapters(P); dirty = true; draw(); } }, '+ Add chapter'),
+                el('button', { class: 'alt', onclick: () => { P.story.chapters = Sh.chaptersFor(P); Sh.syncChapters(P); dirty = true; draw(); notify('The complete ' + Sh.storyFor(P).name + ' story arc is back. Every line is still editable.'); } }, '↺ Restore the full preset arc'),
+                el('span', { class: 'hint' }, CS.length + ' chapters. The in-game Story page shows them one at a time.')));
+        };
+        draw();
+        return wrap;
+    }
 }
 function storyTab(main) {
     const box = el('div', { class: 'pane' }); shellPanel(main); P.cutscenes = P.cutscenes || []; const CS = P.cutscenes, n = P.levels.length;

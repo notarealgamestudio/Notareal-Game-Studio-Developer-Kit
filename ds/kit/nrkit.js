@@ -374,6 +374,34 @@ NR.SKATE_PARKS = [
   { name: 'Street', qh: 0, c: { sky0: [170,180,200], sky1: [80,96,140], slab: [128,128,132], walls: [120,112,108], deck: [70,70,76] }, spawn: { x: 0, z: -4 }, yaw: 0,
     rails: [[-14,-8,-4,-8,.7,0],[2,-8,12,-8,.5,1],[-12,6,-2,6,.9,0],[4,6,14,6,.5,1],[15,-4,15,6,.7,0],[-6,0,6,0,.5,1]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })), ramps: [{ x: 0, z: 10, hw: 3, hd: 2, h: .9, kind: 1 }, { x: -8, z: -2, hw: 2, hd: 1.4, h: .7, kind: 0 }], obs: [{ x0: -3, z0: -12.4, x1: 3, z1: -11.2, h: 1.5 }, { x0: 8, z0: 1.8, x1: 10, z1: 3.2, h: 1.1 }],
     letters: [[-12,1.6,-8],[-9,1.6,6],[0,2,0],[14,1.6,-6],[0,2.6,10],[-14,1.8,12],[10,2.6,-2]].map(l => ({ x: l[0], y: l[1], z: l[2] })) }];
+/* The four Glorified Crew levels as DS parks. Each one uses the same 224-byte SKPK layout, so the campaign
+   is data-only on the ROM: one SKLV section, four level records, no compiler for the levels themselves. */
+NR.SKATE_LEVELS = [
+  { name: 'NORTH CALDWELL', title: 'NORTH CALDWELL', seconds: 150, goal: 1800, qh: 0,
+    c: { sky0: [92,156,228], sky1: [238,228,198], slab: [86,118,72], walls: [210,202,184], deck: [116,92,58] }, spawn: { x: 0, z: -10 }, yaw: 0,
+    rails: [[-8,-4,8,-4,.8,0],[-12,6,-12,12,.6,0],[4,6,10,6,.5,1]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
+    ramps: [{ x: 0, z: 0, hw: 2, hd: 1.4, h: .7, kind: 0 }], obs: [{ x0: -9, z0: 8, x1: -6, z1: 11, h: .5 }],
+    letters: [[-6,1.6,-8],[0,2.6,0],[8,1.6,6],[-14,2,10],[12,2.4,-6],[0,4.5,13],[0,4.5,-13]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
+    goals: [{ type: 'score', text: 'SCORE 1,800' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'grind', n: 60, text: 'GRIND 1 SECOND' }] },
+  { name: "SATRIALE'S", title: "SATRIALE'S", seconds: 150, goal: 3000, qh: 0,
+    c: { sky0: [120,162,202], sky1: [242,214,178], slab: [126,120,108], walls: [176,74,58], deck: [120,74,52] }, spawn: { x: -3, z: -8 }, yaw: 0,
+    rails: [[-12,-6,-2,-6,.7,0],[2,5,12,5,.8,0],[-14,3,-14,10,.6,0],[0,10,6,10,.5,1]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
+    ramps: [{ x: 0, z: 2, hw: 2.6, hd: 1.6, h: .8, kind: 0 }], obs: [{ x0: -10, z0: -1, x1: -7, z1: 2, h: 1.2 }],
+    letters: [[-8,1.6,-6],[0,2.2,0],[8,1.6,6],[-14,2,10],[13,2.4,-4],[0,4.2,13],[0,4.2,-12]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
+    goals: [{ type: 'score', text: 'SCORE 3,000' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'combo', n: 5, text: '5-TRICK COMBO' }] },
+  { name: 'BADA BING', title: 'BADA BING', seconds: 180, goal: 4500, qh: 2.2,
+    c: { sky0: [24,12,36], sky1: [112,36,72], slab: [76,64,84], walls: [58,24,48], deck: [62,30,46] }, spawn: { x: -3.5, z: 8 }, yaw: 180,
+    rails: [[-10,-5,-2,-5,.8,0],[3,5,11,5,.8,0],[-14,0,-14,8,.7,0],[6,-8,12,-8,.5,1]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
+    ramps: [{ x: 0, z: 0, hw: 3, hd: 2.4, h: 1, kind: 1 }], obs: [{ x0: 7, z0: 2, x1: 10, z1: 5, h: 1.1 }],
+    letters: [[-9,1.6,5],[0,2.2,0],[9,1.6,-5],[-14,2.4,0],[14,2.4,0],[0,5,13],[0,5,-13]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
+    goals: [{ type: 'score', text: 'SCORE 4,500' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'spin', n: 4, text: 'LAND A 720' }] },
+  { name: 'WASTE MANAGEMENT', title: 'WASTE MANAGEMENT', seconds: 180, goal: 7000, qh: 0,
+    c: { sky0: [74,74,108], sky1: [232,154,104], slab: [112,86,62], walls: [148,116,64], deck: [86,66,46] }, spawn: { x: 0, z: -9 }, yaw: 0,
+    rails: [[-12,-5,-4,-5,.7,0],[3,5,12,5,.7,0],[-14,8,-4,8,.8,0],[5,-9,11,-9,.5,1]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
+    ramps: [{ x: 0, z: -1, hw: 2.4, hd: 1.8, h: .9, kind: 0 }], obs: [{ x0: -9, z0: 2, x1: -6, z1: 5, h: 1.4 }, { x0: 7, z0: 9, x1: 9, z1: 12, h: 1.2 }],
+    letters: [[-8,1.6,-6],[0,2.4,0],[8,1.6,6],[-14,2.2,11],[13,2.4,-4],[0,4.6,13],[0,4.6,-12]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
+    goals: [{ type: 'score', text: 'SCORE 7,000' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'manual', n: 180, text: 'MANUAL 3 SECONDS' }] }
+];
 NR.SKATE_NEW = base => JSON.parse(JSON.stringify(NR.SKATE_PARKS[base || 0]));
 NR.skatePark = sp => {
     const b = new Uint8Array(224), dv = new DataView(b.buffer), s16 = (o, v) => dv.setInt16(o, Math.max(-32000, Math.min(32000, Math.round(v * 10))), true), u8 = (o, v) => { b[o] = Math.max(0, Math.min(255, Math.round(v))); };
@@ -387,8 +415,37 @@ NR.skatePark = sp => {
     for (let k = 0; k < 7; k++) { const l = (sp.letters || [])[k] || { x: 0, y: 2, z: 0 }, o = 180 + k * 6; s16(o, l.x); s16(o + 2, l.y); s16(o + 4, l.z); }
     return b;
 };
+/* DS campaign ('SKLV'): header (count, version, 0, 0) + up to four 336-byte levels. A level is title[24],
+   seconds u16, score goal u16, the 224-byte park blob, then three goals (type u8, value u16, text[24]). */
+NR.skateCampaign = levels => {
+    const list = (levels && levels.length ? levels : NR.SKATE_LEVELS).slice(0, 4), REC = 336, data = new Uint8Array(4 + REC * list.length), GT = { score: 0, letters: 1, obstacle: 2, combo: 3, grind: 4, manual: 5, spin: 6 };
+    data[0] = list.length; data[1] = 1;
+    list.forEach((L, i) => {
+        const o = 4 + i * REC, put = (at, s, n) => { const t = String(s || '').toUpperCase().slice(0, n - 1); for (let k = 0; k < t.length; k++) data[at + k] = t.charCodeAt(k) & 127; };
+        put(o, L.title || L.name || 'LEVEL ' + (i + 1), 24); data[o + 24] = (L.seconds || 120) & 255; data[o + 25] = (L.seconds || 120) >> 8; data[o + 26] = (L.goal || 0) & 255; data[o + 27] = (L.goal || 0) >> 8;
+        data.set(NR.skatePark(L), o + 28);
+        (L.goals || []).slice(0, 3).forEach((g, k) => { data[o + 252 + k] = GT[g.type] == null ? 0 : GT[g.type]; const v = Math.max(0, Math.min(65535, Math.round(g.n || 0))); data[o + 255 + k * 2] = v & 255; data[o + 256 + k * 2] = v >> 8; put(o + 261 + k * 24, g.text || g.type, 24); });
+    });
+    return data;
+};
+/* DS bottom-screen combo coach (SKCH): 7 cards of button glyph / name / combo / hint. Kept separate from SKCF so an
+   engine that does not know the section still boots the same game. */
+NR.SKATE_COACH = [
+    { ds: 'A', name: 'OLLIE', combo: 'HOLD A, RELEASE', hint: 'HOLD A TO CROUCH, RELEASE TO POP' },
+    { ds: 'B', name: 'KICKFLIP', combo: 'IN AIR, B', hint: 'PRESS B IN THE AIR; B AGAIN CHAINS' },
+    { ds: 'Y', name: 'GRAB', combo: 'IN AIR, Y', hint: 'HOLD Y WHILE AIRBORNE' },
+    { ds: 'X', name: 'GRIND', combo: 'NEAR RAIL, X', hint: 'NEAR A RAIL OR LEDGE, PRESS X' },
+    { ds: 'L', name: 'MANUAL', combo: 'ON GROUND, L', hint: 'TAP L ON THE GROUND, BALANCE WITH DPAD' },
+    { ds: 'DPAD', name: 'SPIN', combo: 'AIR, LEFT/RIGHT', hint: 'LEFT/RIGHT IN THE AIR; LAND STRAIGHT' },
+    { ds: 'B+Y', name: 'SPECIAL', combo: 'FULL METER, B+Y', hint: 'FILL THE METER, THEN B+Y IN THE AIR' }
+];
+NR.skateCoach = list => {
+    const b = new Uint8Array(4 + 7 * 48), put = (o, s, n) => { const t = String(s || '').toUpperCase().slice(0, n - 1); for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i) & 127; };
+    b[0] = 7; for (let i = 0; i < 7; i++) { const c = Object.assign({}, NR.SKATE_COACH[i], list && list[i] || {}), o = 4 + i * 48; put(o, c.name, 16); put(o + 16, c.combo, 16); put(o + 32, c.hint, 16); }
+    return b;
+};
 /* DS 3D skate ROM (engine/skate3d, built from the Jabroni Hawk engine): one SKCF section = park, run length, goal, physics, skater look (the CAW face generator), title */
-NR.buildDSSkate = P => {
+NR.buildDSSkate = (P, o = {}) => {
     const A = P.arcade; if (!A || A.mode !== 'skate') throw new Error('No skate game set up yet');
     let c = A.cfg || {}; const sk = NR.castFor(P, 'skate')[0]; if (sk) c = Object.assign({}, c, { sex: sk.sex, skin: sk.skin, hair: sk.hair, hairc: sk.hairc, eyes: sk.eyes, beard: sk.beard, top: sk.top, pants: sk.pants, boots: sk.boots, skaterHeight: sk.height, skaterBuild: sk.build });   // the shared cast decides who skates
     const b = new Uint8Array(120), dv = new DataView(b.buffer), u = (i, v) => dv.setUint16(i * 2, Math.max(0, Math.min(65535, Math.round(+v || 0))), true);
@@ -399,7 +456,11 @@ NR.buildDSSkate = P => {
     const hdr = 20 + 12, off = (hdr + 15) & ~15, blk = new Uint8Array((off + b.length + 15) & ~15), v = new DataView(blk.buffer);
     blk.set([...'NRGDATA1'].map(ch => ch.charCodeAt(0)), 0); v.setUint32(12, blk.length, true); v.setUint32(16, 1, true);
     blk.set([...'SKCF'].map(ch => ch.charCodeAt(0)), 20); v.setUint32(24, off, true); v.setUint32(28, b.length, true); blk.set(b, off);
-    let out = blk; if (P.skatepark && P.skatepark.on) { const A2 = typeof NRAssets !== 'undefined' ? NRAssets : require('./nrassets.js'); out = A2.attach(blk, NR.skatePark(P.skatepark), 'SKPK'); }
+    let out = blk; const A2 = typeof NRAssets !== 'undefined' ? NRAssets : require('./nrassets.js');
+    if (P.skatepark && P.skatepark.on) out = A2.attach(out, NR.skatePark(P.skatepark), 'SKPK');
+    const campaign = o.campaign != null ? !!o.campaign : (c.campaign === 'glorified' && c.dsCampaign !== false);
+    if (campaign) out = A2.attach(out, NR.skateCampaign(o.levels || P.dsLevels), 'SKLV');
+    if (c.coachOn || Array.isArray(c.coach)) out = A2.attach(out, NR.skateCoach(c.coach), 'SKCH');
     return { block: out, warnings: [] };
 };
 /* DS 3D wrestling ROM (engine/wrestling, the ICW match engine): WRCF section = up to 8 wrestlers (40-byte records, see engine/wrestling/source/main.c) + the match type */
@@ -426,10 +487,131 @@ NR.buildDSWrestling = P => {
     secs.forEach(([id, d], k) => { blk.set([...id].map(ch => ch.charCodeAt(0)), 20 + k * 12); v.setUint32(24 + k * 12, offs[k], true); v.setUint32(28 + k * 12, d.length, true); blk.set(d, offs[k]); });
     return { block: blk, warnings: [] };
 };
+/* Moonlight Holler's maps: a tile array followed by a terrain/collision array, both width x height bytes.
+   The farm map is in the fixed bank at 0x416d8, its terrain array follows at 0x41838, and its 8x8 tiles
+   start at 0x41248.  Editing these bytes changes the map the ROM draws; no compiler is involved. */
+NR.gbMoonlightMaps = (rom, info) => {
+    const out = [];
+    if (!info || !Array.isArray(info.maps)) return out;
+    for (const md of info.maps) {
+        const w = md.width | 0, h = md.height | 0, n = w * h;
+        const o = md.offset | 0, co = md.collisionOffset | 0;
+        if (w < 1 || h < 1 || n > 4096 || o < 0 || o + n > rom.length || co < 0 || co + n > rom.length) continue;
+        out.push({
+            id: md.id, name: md.name || md.id, width: w, height: h,
+            offset: o, collisionOffset: co, tileBase: md.tileBase | 0, palette: md.palette == null ? 0 : md.palette | 0,
+            tileFirst: md.tileFirst == null ? 0 : md.tileFirst | 0,
+            tileCount: md.tileCount == null ? 256 : md.tileCount | 0,
+            tiles: Array.from(rom.subarray(o, o + n)),
+            collision: Array.from(rom.subarray(co, co + n))
+        });
+    }
+    return out;
+};
+/* Moonlight Holler's items: 34 NUL-separated names with a pointer table, followed by one little-endian u16
+   value per item.  The pointer table lets the exporter repack a renamed item and keep every later name valid.
+   The ROM's shop/sell code loads both tables (LD BC,$647a / $64be in bank 6), so these are real item values,
+   not a display-only copy. Returns { names, prices, namePointers, nameStart, nameEnd }. */
+NR.gbMoonlightItems = (rom, info) => {
+    const md = info && info.items, out = { names: [], prices: [], namePointers: [], nameStart: 0, nameEnd: 0 };
+    if (!md) return out;
+    const n = Math.max(0, Math.min(256, md.count | 0)), no = md.namesOffset | 0, po = md.priceOffset | 0, np = md.namePtrOffset | 0;
+    out.nameStart = no; let p = no;
+    for (let i = 0; i < n; i++) {
+        if (p < 0 || p >= rom.length) break;
+        let e = p; while (e < rom.length && rom[e] !== 0) e++;
+        out.names.push(String.fromCharCode.apply(null, rom.subarray(p, e)));
+        const q = po + i * 2; out.prices.push(q + 1 < rom.length ? rom[q] | (rom[q + 1] << 8) : 0);
+        if (np > 0 && np + i * 2 + 1 < rom.length) out.namePointers.push(rom[np + i * 2] | (rom[np + i * 2 + 1] << 8));
+        p = e + 1;
+    }
+    out.nameEnd = p;
+    return out;
+};
 /* Moonlight Holler (Game Boy Color, the studio's first game): the finished ROM is the engine. Its dialogue is one blob of fixed 3 x 18 character pages (see presets/mh_dialog.json);
    edits are written in place, so a line can be changed but a page can not be added. Returns { rom, changed, problems } */
-NR.buildGBMoonlight = (rom, edits, info) => {
+NR.buildGBMoonlight = (rom, edits, info, art, items, maps) => {
     const out = new Uint8Array(rom), chars = info.chars, L = info.lineLen, problems = []; let changed = 0, pageNo = 0;
+    /* Colour: the CGB palette table is 8 palettes x 4 colours x RGB555. The editor writes colours it read from
+       this same table, so an untouched palette is byte-identical. */
+    if (art && Array.isArray(art.palettes)) {
+        const po = art.paletteOffset == null ? 0x224 : art.paletteOffset;
+        art.palettes.slice(0, 8).forEach((pal, pi) => pal.slice(0, 4).forEach((c, ci) => {
+            const o = po + pi * 8 + ci * 2; if (o + 1 >= out.length) return;
+            const v = rgb15(Math.max(0, Math.min(255, c[0] | 0)), Math.max(0, Math.min(255, c[1] | 0)), Math.max(0, Math.min(255, c[2] | 0)));
+            if (out[o] !== (v & 255) || out[o + 1] !== (v >> 8)) changed++;
+            out[o] = v & 255; out[o + 1] = v >> 8;
+        }));
+    }
+    /* Tiles: art.tiles is { absoluteByteOffset: [64 palette indices, row-major] }. 2bpp Game Boy tiles are
+       two bitplanes per row: low bits then high bits, most-significant pixel first. */
+    if (art && art.tiles) for (const key of Object.keys(art.tiles)) {
+        const off = +key, px = art.tiles[key];
+        if (!Number.isFinite(off) || off < 0 || off + 16 > out.length) { problems.push('A tile edit points outside the ROM.'); continue; }
+        if (!Array.isArray(px) || px.length !== 64) { problems.push('A tile edit needs 64 pixels.'); continue; }
+        let tileChanged = false;
+        for (let r = 0; r < 8; r++) { let lo = 0, hi = 0; for (let x = 0; x < 8; x++) { const v = (px[r * 8 + x] | 0) & 3; lo |= (v & 1) << (7 - x); hi |= ((v >> 1) & 1) << (7 - x); } if (out[off + r * 2] !== lo || out[off + r * 2 + 1] !== hi) tileChanged = true; out[off + r * 2] = lo; out[off + r * 2 + 1] = hi; }
+        if (tileChanged) changed++;
+    }
+    /* Item names: the names are NUL-separated and the ROM has a pointer table to each start.  Repack the
+       whole block and rewrite the pointers, so a longer or shorter name still leaves every later name valid.
+       The old block's capacity is a hard limit: writing past it would overwrite the game code that follows. */
+    if (items && Array.isArray(items.names) && info.items) {
+        const md = info.items, original = NR.gbMoonlightItems(rom, info), count = Math.max(0, Math.min(256, md.count | 0));
+        const names = items.names.slice(0, count).map(v => String(v));
+        const capacity = Math.max(0, (md.namesEnd == null ? original.nameEnd : md.namesEnd | 0) - (md.namesOffset | 0));
+        let ok = names.length === count && capacity > 0, total = 0;
+        if (names.length !== count) { problems.push('The item-name list needs all ' + count + ' names.'); ok = false; }
+        if (capacity <= 0) { problems.push('The item-name block has no room in this ROM.'); ok = false; }
+        names.forEach((name, i) => {
+            if (!name.length) { problems.push('Item ' + (i + 1) + ': the name cannot be empty'); ok = false; }
+            if (name.length > 16) { problems.push('Item ' + (i + 1) + ': the name can be at most 16 characters'); ok = false; }
+            for (const ch of name) if (!chars.includes(ch)) { problems.push('Item ' + (i + 1) + ': the character ' + ch + ' is not in the game font'); ok = false; }
+            total += name.length + 1;
+        });
+        if (total > capacity) { problems.push('The item names are too long: they need ' + total + ' bytes but the ROM has room for ' + capacity + '.'); ok = false; }
+        if (ok) {
+            const different = names.some((name, i) => name !== original.names[i]);
+            if (different) {
+                let p = md.namesOffset | 0; const np = md.namePtrOffset | 0, bankBase = p & ~0x3fff;
+                for (let i = 0; i < names.length; i++) {
+                    const ptr = 0x4000 + (p - bankBase);
+                    if (np > 0 && np + i * 2 + 1 < out.length) { out[np + i * 2] = ptr & 255; out[np + i * 2 + 1] = ptr >> 8; }
+                    for (const ch of names[i]) out[p++] = ch.charCodeAt(0);
+                    out[p++] = 0;
+                }
+                while (p < (md.namesOffset | 0) + capacity) out[p++] = 0;
+                changed++;
+            }
+        }
+    }
+    /* Item values: items.prices is the full table the editor read; write only values that differ. */
+    if (items && Array.isArray(items.prices) && info.items) {
+        const md = info.items, n = Math.max(0, Math.min(256, md.count | 0)), names = NR.gbMoonlightItems(rom, info).names;
+        items.prices.slice(0, n).forEach((v, i) => {
+            const value = Math.round(Number(v)), o = (md.priceOffset | 0) + i * 2;
+            if (!Number.isFinite(value) || value < 0 || value > 65535) { problems.push((names[i] || ('item ' + (i + 1))) + ': the coin value must be 0-65535'); return; }
+            if (o < 0 || o + 1 >= out.length) { problems.push('An item value points outside the ROM.'); return; }
+            if (rom[o] === (value & 255) && rom[o + 1] === (value >> 8)) return;
+            out[o] = value & 255; out[o + 1] = value >> 8; changed++;
+        });
+    }
+    /* Maps: maps[id] = { tiles, collision }; each array is width x height, row-major, like the ROM. */
+    if (maps && Array.isArray(info.maps)) for (const md of info.maps) {
+        const ed = maps[md.id]; if (!ed) continue;
+        const w = md.width | 0, h = md.height | 0, n = w * h, o = md.offset | 0, co = md.collisionOffset | 0;
+        const first = md.tileFirst == null ? 0 : md.tileFirst | 0, count = md.tileCount == null ? 256 : md.tileCount | 0;
+        const tiles = Array.isArray(ed.tiles) ? ed.tiles : null, collision = Array.isArray(ed.collision) ? ed.collision : null;
+        if (tiles && tiles.length !== n) { problems.push((md.name || md.id) + ': the tile map needs ' + n + ' cells'); continue; }
+        if (collision && collision.length !== n) { problems.push((md.name || md.id) + ': the collision map needs ' + n + ' cells'); continue; }
+        let ok = true, mapChanged = false;
+        if (tiles) tiles.forEach((v, i) => { const value = Math.round(Number(v)); if (!Number.isFinite(value) || value < first || value >= first + count) { problems.push((md.name || md.id) + ' cell ' + (i + 1) + ': the tile must be ' + first + '-' + (first + count - 1)); ok = false; } });
+        if (collision) collision.forEach((v, i) => { const value = Math.round(Number(v)); if (!Number.isFinite(value) || value < 0 || value > 7) { problems.push((md.name || md.id) + ' cell ' + (i + 1) + ': the collision value must be 0-7'); ok = false; } });
+        if (!ok) continue;
+        if (tiles) tiles.forEach((v, i) => { const value = Math.round(Number(v)); if (rom[o + i] !== value) mapChanged = true; out[o + i] = value; });
+        if (collision) collision.forEach((v, i) => { const value = Math.round(Number(v)); if (rom[co + i] !== value) mapChanged = true; out[co + i] = value; });
+        if (mapChanged) changed++;
+    }
     for (const d of info.dialogs) {
         const ed = edits && edits[d.id];
         d.pages.forEach((pg, pi) => {
@@ -446,13 +628,13 @@ NR.buildGBMoonlight = (rom, edits, info) => {
 NR.DS_ARCADE_MODES = () => Object.keys(NR.ARCADE_KEYS).filter(k => k !== 'combat');   /* combat has its own KCFG section: single-game ROM only, not in timeline routers */
 /* Timeline -> DS router ROM: every game step must be one of the DS arcade engines; story steps become text cards; branches (win / lose / menus) are resolved to scene indexes */
 NR.buildDSScenes = P => {
-    const tl = (P.timeline || []).filter(s => s && s.type !== 'transition' && s.type !== 'menu'), ok = new Set(NR.DS_ARCADE_MODES()), bad = [], MAP = { paint: 'coloring' };
-    const kinds = tl.map(s => { if (s.type === 'arcade') { const m = MAP[s.mode] || s.mode; if (ok.has(m)) return { game: true, mode: m }; bad.push((s.title || s.mode || 'arcade') + ' (' + (s.mode || '?') + ')'); return null; } const fam = (typeof NRTimeline !== 'undefined' ? NRTimeline : require('./nrtimeline.js')).TYPES[s.type]; if (fam && fam.family === 'story') return { card: true };
+    const tl = (P.timeline || []).filter(s => s && s.type !== 'transition' && s.type !== 'menu'), ok = new Set(NR.DS_ARCADE_MODES()), bad = [], MAP = { paint: 'coloring', money: 'falling', gradius: 'shmup' };
+    const kinds = tl.map(s => { if (s.type === 'arcade') { const m = MAP[s.mode] || s.mode, cfg = m === 'shmup' && s.mode === 'gradius' ? Object.assign({}, s.cfg, { campaign: 'gradius' }) : s.cfg; if (ok.has(m)) return { game: true, mode: m, cfg: cfg }; bad.push((s.title || s.mode || 'arcade') + ' (' + (s.mode || '?') + ')'); return null; } const fam = (typeof NRTimeline !== 'undefined' ? NRTimeline : require('./nrtimeline.js')).TYPES[s.type]; if (fam && fam.family === 'story') return { card: true };
         if (s.type === 'title' || s.type === 'credits') return { card: true };   /* the shell's title and credits are real screens in the router */ bad.push((s.title || s.type) + ' (' + s.type + ')'); return null; });
     if (bad.length) throw new Error('These sections are not in the DS arcade ROM yet: ' + bad.join(', ') + '. Keep to the DS arcade games (shoot-em-up, breakout, racing, first-person, brawler, falling blocks, memory, town builder, hoops, music maker, coloring) and story cards, or export to PC / Xbox.');
     if (!kinds.some(k => k.game)) throw new Error('Add at least one arcade game section to the timeline.');
     const idx = id => tl.findIndex(x => x.id === id), link = (v, i, dflt) => { if (v === 'retry') return 254; if (v === 'end') return 255; if (v === 'next' || v == null || v === '') return i + 1 < tl.length ? i + 1 : 255; if (v === 'skip') return i + 1 < tl.length ? i + 1 : 255; const j = idx(v); return j >= 0 ? j : dflt; };
-    const list = tl.map((s, i) => { const k = kinds[i]; const lines = (s.lines || []).map(l => (l.speaker ? l.speaker + ': ' : '') + (l.text || l)).join('\n'); return Object.assign({ card: !!k.card, mode: k.mode, cfg: Object.assign({}, k.game ? s.cfg : {}), title: s.title || (k.game ? '' : 'Story'), text: s.text || lines, music: s.music, win: link(s.onWin, i, 255), lose: s.onLose === 'next' || s.type && kinds[i].card ? link('next', i) : link(s.onLose || 'retry', i, 254) }); });
+    const list = tl.map((s, i) => { const k = kinds[i]; const lines = (s.lines || []).map(l => (l.speaker ? l.speaker + ': ' : '') + (l.text || l)).join('\n'); return Object.assign({ card: !!k.card, mode: k.mode, cfg: Object.assign({}, k.game ? (k.cfg || s.cfg) : {}), title: s.title || (k.game ? '' : 'Story'), text: s.text || lines, music: s.music, win: link(s.onWin, i, 255), lose: s.onLose === 'next' || s.type && kinds[i].card ? link('next', i) : link(s.onLose || 'retry', i, 254) }); });
     const first = list.find(x => !x.card); const col = list.find(x => x.mode === 'coloring');
     if (col && !(P.coloring && P.coloring.pages && P.coloring.pages.length) && col.cfg.custom) P = Object.assign({}, P, { coloring: { pages: col.cfg.custom, only: !!col.cfg.onlyCustom } });
     return NR.buildDSArcade(P, { list, first });
@@ -522,18 +704,19 @@ NR.buildDSArcade = (P, scenes) => {
     /* The four-stage campaign campaign is the shoot-em-up engine plus the CMP4 stage table. Accept the mode on its own too, so choosing
        "four-stage campaign campaign" in the studio exports the campaign ROM instead of failing with "unknown arcade game: gradius". */
     if (A.mode === 'gradius') A = Object.assign({}, A, { mode: 'shmup', cfg: Object.assign({}, A.cfg, { campaign: 'gradius' }) });
+    if (A.mode === 'money') A = Object.assign({}, A, { mode: 'falling' });
     const modes = Object.keys(NR.ARCADE_KEYS), hex = h => [1, 3, 5].map(i => parseInt((h || '#000000').slice(i, i + 2), 16) || 0), rgb15 = c => (c[0] >> 3 | (c[1] >> 3) << 5 | (c[2] >> 3) << 10 | 0x8000), warn = [];
     const mk = (mode, cfg) => { const mi = modes.indexOf(mode); if (mi < 0) throw new Error('Unknown arcade game: ' + mode); cfg = cfg || {}; const b = new Uint8Array(56), dv = new DataView(b.buffer);
         b[0] = mode === 'combat' ? 13 : mode === 'maze' ? 14 : mi; NR.ARCADE_KEYS[mode].forEach((k, i) => { let v = cfg[k]; if (k === 'picture') v = Math.max(0, ['house', 'cat', 'tree'].indexOf(v)); if (k === 'tempo') v = v || 120; if (k === 'meterSpeed') v = Math.round((v || 2.2) * 10); dv.setInt16(4 + i * 2, Math.max(-32768, Math.min(32767, Math.round(+v || 0))), true); });
         dv.setUint16(20, rgb15(hex(cfg.color)), true); dv.setUint16(22, rgb15(hex(cfg.color2)), true); const t = String(cfg.title || 'Arcade').slice(0, 31); for (let i = 0; i < t.length; i++) b[24 + i] = t.charCodeAt(i) & 127; return b; };
     const cfg = A.cfg || {}, b = mk(A.mode, cfg);
     const sections = [['ARCF', b]];
-    if (!scenes && A.mode === 'shmup' && cfg.campaign) {
+    if (A.mode === 'shmup' && cfg.campaign) {
         const camp = cfg.campaign === 'gradius' ? (typeof NRArcade !== 'undefined' ? NRArcade : require('./nrgradius.js')).gradiusCampaign() : cfg.campaign;
         sections.push(['CMP4', NR.shmupCampaign(camp)]);
     }
     else if (!scenes && A.mode === 'shmup' && cfg.design && cfg.design.types && cfg.design.waves) sections.push(['SHMP', NR.shmupDesign(cfg.design)]);
-    if (!scenes && A.mode === 'falling' && cfg.design && Array.isArray(cfg.design.pieces) && cfg.design.pieces.length) sections.push(['FALD', NR.fallingDesign(cfg.design)]);
+    if (A.mode === 'falling' && cfg.design && Array.isArray(cfg.design.pieces) && cfg.design.pieces.length) sections.push(['FALD', NR.fallingDesign(cfg.design)]);
     if (!scenes && A.mode === 'maze' && cfg.design && Array.isArray(cfg.design.rows)) { const A2 = typeof NRArcade !== 'undefined' ? NRArcade : require('./nrarcade.js'); const bad = A2.mazeCheck(cfg.design.rows); if (bad.length) throw new Error('The maze design has a problem: ' + bad[0]); sections.push(['MAZD', NR.mazeDesign(cfg.design)]); }
     if (!scenes && A.mode === 'memory' && cfg.design && Array.isArray(cfg.design.cards) && cfg.design.cards.length >= 2) sections.push(['MEMC', NR.memoryDesign(cfg.design)]);
     if (!scenes && A.mode === 'fps' && cfg.design && Array.isArray(cfg.design.map) && cfg.design.map.length) sections.push(['FPSL', NR.fpsDesign(cfg.design)]);

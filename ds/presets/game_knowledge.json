@@ -1,0 +1,3675 @@
+{
+ "_note": "Internal design knowledge for the studio AI. Options are design choices, not legal project paths: use caps_list/get_design for the paths this project actually exposes. All text is original guidance, not copied game content.",
+ "version": 1,
+ "basics": {
+  "core_loop": "Every game is a loop: the player reads a situation, chooses a verb, gets immediate feedback, and earns progress that changes the next choice. If any part is missing, the loop feels dead.",
+  "pillars": [
+   {
+    "id": "fantasy",
+    "name": "Player fantasy",
+    "what": "The thing the player wants to feel: clever, fast, brave, caring, powerful, creative.",
+    "test": "Does every mechanic feed that feeling?"
+   },
+   {
+    "id": "goal",
+    "name": "Clear goal",
+    "what": "A visible short-term goal and a larger reason to keep playing.",
+    "test": "Can the player say what to do next without reading a manual?"
+   },
+   {
+    "id": "verbs",
+    "name": "Readable verbs",
+    "what": "A small set of actions with distinct outcomes.",
+    "test": "Does each button have a job the player can see?"
+   },
+   {
+    "id": "feedback",
+    "name": "Immediate feedback",
+    "what": "Sound, animation, numbers and screen response that confirm what happened.",
+    "test": "Can the player tell a hit from a miss?"
+   },
+   {
+    "id": "fairness",
+    "name": "Fair challenge",
+    "what": "Failure comes from a readable mistake, not hidden information.",
+    "test": "Can the player explain why they lost?"
+   },
+   {
+    "id": "progress",
+    "name": "Visible progress",
+    "what": "New places, tools, numbers or story that prove the time mattered.",
+    "test": "What changed in the last five minutes?"
+   },
+   {
+    "id": "surprise",
+    "name": "Surprise within a rule",
+    "what": "A new combination of familiar pieces, not a random rule change.",
+    "test": "Is the twist understandable in one attempt?"
+   },
+   {
+    "id": "rest",
+    "name": "Rest and pace",
+    "what": "Quiet beats, safe rooms and breathers make tension work.",
+    "test": "Is there a moment to breathe between spikes?"
+   }
+  ],
+  "feedback": [
+   "Hit: flash, freeze-frame, sound, knockback and a number.",
+   "Miss: clear whiff sound and no false hit spark.",
+   "Pickup: sound rises in pitch with value; show the total.",
+   "Danger: telegraph before damage with colour, sound or animation.",
+   "Success: short celebration, then get out of the way."
+  ],
+  "fairness": [
+   "Telegraph every damaging action.",
+   "Never spawn a hazard on the player without warning.",
+   "Keep the camera showing the next decision.",
+   "Make failure cost time, not the whole run, unless the run is the point.",
+   "Put checkpoints before difficulty, not after it."
+  ],
+  "pacing": [
+   "Alternate tension and release.",
+   "Introduce, test, combine, surprise.",
+   "Put the hardest beat near the end of a session, not the start.",
+   "Let the player stop after a clear win."
+  ],
+  "difficulty": [
+   "Easy: one threat at a time, generous timing, clear tells.",
+   "Normal: two threats, one twist, fair punishment.",
+   "Hard: combined threats, tighter timing, optional.",
+   "Never use hidden stat inflation as the only difficulty."
+  ],
+  "onboarding": [
+   "Teach by doing, not by a wall of text.",
+   "One new verb per screen.",
+   "Put the safe version before the dangerous version.",
+   "Let the player fail once cheaply, then show the fix."
+  ],
+  "economy": [
+   "Every price needs a visible income source.",
+   "Make the first upgrade affordable in one session.",
+   "Give the player a meaningful choice between two upgrades at the same tier.",
+   "Avoid one dominant strategy that makes the rest pointless."
+  ],
+  "narrative": [
+   "Story is a reason to act, not a replacement for acting.",
+   "Give the player a want, an obstacle and a cost.",
+   "Use environment and NPC behaviour before cutscenes.",
+   "End on a choice or image that pays off the theme."
+  ],
+  "audio": [
+   "One clear sound per verb.",
+   "Music states: explore, tension, victory, rest.",
+   "Silence is a tool; use it before a reveal.",
+   "Never let music hide a needed warning."
+  ],
+  "accessibility": [
+   "Remappable controls and a pause that actually pauses.",
+   "Colour is never the only signal.",
+   "Text size and contrast options.",
+   "Assist modes do not need to be hidden or punished."
+  ],
+  "scope": [
+   "One strong loop beats five shallow ones.",
+   "Cut features that do not feed the pillar.",
+   "Build the smallest complete game first: title, loop, fail, win, credits.",
+   "Every added system needs a tutorial, a counter and a payoff."
+  ],
+  "playtest": [
+   "Watch a new player without explaining.",
+   "Ask what they were trying to do, not whether they liked it.",
+   "Note the first confusion, the first unfair death and the first bored moment.",
+   "Fix the earliest confusion first."
+  ]
+ },
+ "glossary": [
+  {
+   "term": "verb",
+   "meaning": "A distinct action the player can take."
+  },
+  {
+   "term": "core loop",
+   "meaning": "The repeated action-feedback-reward cycle."
+  },
+  {
+   "term": "affordance",
+   "meaning": "A visual cue that suggests what can be done."
+  },
+  {
+   "term": "telegraph",
+   "meaning": "A warning before a dangerous action."
+  },
+  {
+   "term": "hitstop",
+   "meaning": "A brief freeze on impact that makes a hit feel heavy."
+  },
+  {
+   "term": "i-frames",
+   "meaning": "Brief invulnerability after damage or a dodge."
+  },
+  {
+   "term": "checkpoint",
+   "meaning": "A safe restart point."
+  },
+  {
+   "term": "difficulty curve",
+   "meaning": "How challenge rises across the game."
+  },
+  {
+   "term": "power curve",
+   "meaning": "How the player’s options and strength grow."
+  },
+  {
+   "term": "economy",
+   "meaning": "Sources and sinks of money, XP or resources."
+  },
+  {
+   "term": "sink",
+   "meaning": "Something that spends a resource so it stays meaningful."
+  },
+  {
+   "term": "gate",
+   "meaning": "A lock that requires a tool, key or skill."
+  },
+  {
+   "term": "hub",
+   "meaning": "A safe central place that connects to missions."
+  },
+  {
+   "term": "run",
+   "meaning": "One attempt in an endless or roguelike game."
+  },
+  {
+   "term": "build",
+   "meaning": "A chosen combination of stats, gear or skills."
+  },
+  {
+   "term": "meta progression",
+   "meaning": "Permanent progress between runs."
+  },
+  {
+   "term": "juice",
+   "meaning": "Feedback effects that make actions feel good."
+  },
+  {
+   "term": "set-piece",
+   "meaning": "A scripted spectacle or unique action sequence."
+  },
+  {
+   "term": "boss",
+   "meaning": "A climax enemy that tests the chapter’s lesson."
+  },
+  {
+   "term": "post-game",
+   "meaning": "Optional content after the main ending."
+  }
+ ],
+ "themes": [
+  {
+   "id": "forest",
+   "name": "Forest / woodland",
+   "planner_theme": "forest",
+   "mood": "alive, sheltered, ancient",
+   "palette": [
+    "moss green",
+    "bark brown",
+    "sunlit yellow",
+    "deep teal"
+   ],
+   "motifs": [
+    "trees",
+    "roots",
+    "streams",
+    "mushrooms",
+    "ruins under leaves"
+   ],
+   "hazards": [
+    "falling branches",
+    "thorn vines",
+    "deep water",
+    "mist"
+   ],
+   "enemies": [
+    "walkers",
+    "hoppers",
+    "bees",
+    "wolves"
+   ],
+   "music": [
+    "world_celtic",
+    "chip_adventure"
+   ],
+   "mechanics": [
+    "climb roots",
+    "hide in bushes",
+    "ride a log",
+    "gather herbs"
+   ],
+   "story_hooks": [
+    "a village under threat",
+    "a lost shrine",
+    "the forest remembers"
+   ],
+   "avoid": "Generic green walls with no landmarks."
+  },
+  {
+   "id": "castle",
+   "name": "Castle / fortress",
+   "planner_theme": "castle",
+   "mood": "grand, cold, secretive",
+   "palette": [
+    "stone grey",
+    "royal purple",
+    "blood red",
+    "torch gold"
+   ],
+   "motifs": [
+    "banners",
+    "portcullis",
+    "stained glass",
+    "candles",
+    "dungeons"
+   ],
+   "hazards": [
+    "spikes",
+    "crushing gates",
+    "fire jets",
+    "long falls"
+   ],
+   "enemies": [
+    "knights",
+    "bats",
+    "gargoyles",
+    "guards"
+   ],
+   "music": [
+    "orchestral_epic",
+    "metal_gallop"
+   ],
+   "mechanics": [
+    "raise gates",
+    "light braziers",
+    "secret passages",
+    "ring bells"
+   ],
+   "story_hooks": [
+    "a stolen crown",
+    "a cursed bloodline",
+    "the last loyal guard"
+   ],
+   "avoid": "Endless identical grey corridors."
+  },
+  {
+   "id": "space",
+   "name": "Space / orbital",
+   "planner_theme": "space",
+   "mood": "vast, clean, dangerous",
+   "palette": [
+    "deep navy",
+    "cyan",
+    "magenta",
+    "star white"
+   ],
+   "motifs": [
+    "stars",
+    "planets",
+    "airlocks",
+    "solar panels",
+    "nebula"
+   ],
+   "hazards": [
+    "vacuum",
+    "meteors",
+    "laser grids",
+    "low gravity"
+   ],
+   "enemies": [
+    "drones",
+    "aliens",
+    "turrets",
+    "hunters"
+   ],
+   "music": [
+    "cloud_static",
+    "metal_thrash"
+   ],
+   "mechanics": [
+    "low gravity",
+    "airlock puzzles",
+    "ship sections",
+    "oxygen"
+   ],
+   "story_hooks": [
+    "the last signal",
+    "a colony gone quiet",
+    "first contact"
+   ],
+   "avoid": "A black background with no scale cues."
+  },
+  {
+   "id": "cave",
+   "name": "Cave / underground",
+   "planner_theme": "cave",
+   "mood": "close, echoing, hidden",
+   "palette": [
+    "charcoal",
+    "limestone",
+    "crystal blue",
+    "lava orange"
+   ],
+   "motifs": [
+    "stalactites",
+    "crystals",
+    "mine carts",
+    "underground lakes"
+   ],
+   "hazards": [
+    "pits",
+    "falling rocks",
+    "water",
+    "gas"
+   ],
+   "enemies": [
+    "crawlers",
+    "bats",
+    "golems",
+    "miners"
+   ],
+   "music": [
+    "world_andes",
+    "cloud_static"
+   ],
+   "mechanics": [
+    "light radius",
+    "echo location",
+    "mine cart rides",
+    "crystal switches"
+   ],
+   "story_hooks": [
+    "a lost expedition",
+    "a buried city",
+    "the thing below"
+   ],
+   "avoid": "Dark screens with no light source or landmarks."
+  },
+  {
+   "id": "city",
+   "name": "City / streets",
+   "planner_theme": "city",
+   "mood": "busy, vertical, full of stories",
+   "palette": [
+    "asphalt grey",
+    "neon pink",
+    "taxi yellow",
+    "window blue"
+   ],
+   "motifs": [
+    "skylines",
+    "alleys",
+    "rooftops",
+    "subway",
+    "shop signs"
+   ],
+   "hazards": [
+    "traffic",
+    "cranes",
+    "security lasers",
+    "crowds"
+   ],
+   "enemies": [
+    "thugs",
+    "drones",
+    "security",
+    "rival crews"
+   ],
+   "music": [
+    "vapor_mall",
+    "vapor_sunset"
+   ],
+   "mechanics": [
+    "rooftop routes",
+    "traffic timing",
+    "shop economy",
+    "fast travel"
+   ],
+   "story_hooks": [
+    "one bad night",
+    "a missing friend",
+    "the city never sleeps"
+   ],
+   "avoid": "Empty streets and buildings that cannot be entered."
+  },
+  {
+   "id": "ice",
+   "name": "Ice / tundra",
+   "planner_theme": "ice",
+   "mood": "sharp, quiet, fragile",
+   "palette": [
+    "pale blue",
+    "white",
+    "deep teal",
+    "aurora green"
+   ],
+   "motifs": [
+    "glaciers",
+    "icicles",
+    "snowdrifts",
+    "frozen ships",
+    "aurora"
+   ],
+   "hazards": [
+    "slippery floor",
+    "thin ice",
+    "avalanche",
+    "blizzards"
+   ],
+   "enemies": [
+    "frost beasts",
+    "ice golems",
+    "birds",
+    "poachers"
+   ],
+   "music": [
+    "cloud_static",
+    "orchestral_epic"
+   ],
+   "mechanics": [
+    "slide physics",
+    "break ice",
+    "warmth meter",
+    "ice bridges"
+   ],
+   "story_hooks": [
+    "a frozen expedition",
+    "the long winter",
+    "a voice under the ice"
+   ],
+   "avoid": "Low-contrast white-on-white play spaces."
+  },
+  {
+   "id": "fire",
+   "name": "Fire / volcano / forge",
+   "planner_theme": "fire",
+   "mood": "urgent, industrial, primal",
+   "palette": [
+    "charcoal",
+    "ember orange",
+    "magma red",
+    "smoke grey"
+   ],
+   "motifs": [
+    "lava flows",
+    "forges",
+    "ash",
+    "chimneys",
+    "obsidian"
+   ],
+   "hazards": [
+    "lava",
+    "steam vents",
+    "collapsing floor",
+    "heat"
+   ],
+   "enemies": [
+    "fire imps",
+    "golems",
+    "forgers",
+    "drakes"
+   ],
+   "music": [
+    "metal_doom",
+    "metal_thrash"
+   ],
+   "mechanics": [
+    "heat meter",
+    "cooling vents",
+    "forge crafting",
+    "rising lava"
+   ],
+   "story_hooks": [
+    "the forge that never cools",
+    "a bargain with a dragon",
+    "the last smith"
+   ],
+   "avoid": "Constant screen-shake and orange-on-orange hazards."
+  },
+  {
+   "id": "ocean",
+   "name": "Ocean / island",
+   "planner_theme": "ocean",
+   "mood": "open, rhythmic, mysterious",
+   "palette": [
+    "turquoise",
+    "deep blue",
+    "coral",
+    "sand"
+   ],
+   "motifs": [
+    "reefs",
+    "waves",
+    "ships",
+    "lighthouses",
+    "underwater ruins"
+   ],
+   "hazards": [
+    "currents",
+    "deep water",
+    "storms",
+    "sea creatures"
+   ],
+   "enemies": [
+    "crabs",
+    "sharks",
+    "pirates",
+    "jellyfish"
+   ],
+   "music": [
+    "world_caribbean",
+    "world_latin"
+   ],
+   "mechanics": [
+    "swim and dive",
+    "tides",
+    "boats",
+    "underwater breathing"
+   ],
+   "story_hooks": [
+    "a message in a bottle",
+    "the island that moves",
+    "a lighthouse keeper"
+   ],
+   "avoid": "Slow swimming with no current or oxygen tension."
+  },
+  {
+   "id": "desert",
+   "name": "Desert / ruins",
+   "planner_theme": "desert",
+   "mood": "exposed, timeless, harsh",
+   "palette": [
+    "sand",
+    "terracotta",
+    "sky blue",
+    "sun white"
+   ],
+   "motifs": [
+    "dunes",
+    "obelisks",
+    "caravans",
+    "oases",
+    "buried temples"
+   ],
+   "hazards": [
+    "heat",
+    "quicksand",
+    "sandstorms",
+    "collapsing floors"
+   ],
+   "enemies": [
+    "scorpions",
+    "raiders",
+    "mummies",
+    "sand worms"
+   ],
+   "music": [
+    "world_mideast",
+    "world_mexico"
+   ],
+   "mechanics": [
+    "water supply",
+    "buried doors",
+    "sand currents",
+    "night travel"
+   ],
+   "story_hooks": [
+    "a lost tomb",
+    "the last oasis",
+    "a caravan debt"
+   ],
+   "avoid": "Featureless sand and invisible walls."
+  },
+  {
+   "id": "factory",
+   "name": "Factory / industrial",
+   "planner_theme": "factory",
+   "mood": "mechanical, loud, relentless",
+   "palette": [
+    "steel grey",
+    "warning yellow",
+    "rust",
+    "coolant blue"
+   ],
+   "motifs": [
+    "conveyors",
+    "pipes",
+    "gears",
+    "smokestacks",
+    "control rooms"
+   ],
+   "hazards": [
+    "crushers",
+    "steam",
+    "conveyors",
+    "electrical floors"
+   ],
+   "enemies": [
+    "machines",
+    "drones",
+    "workers",
+    "security"
+   ],
+   "music": [
+    "metal_gallop",
+    "cloud_screw"
+   ],
+   "mechanics": [
+    "conveyor belts",
+    "magnet cranes",
+    "power routing",
+    "assembly puzzles"
+   ],
+   "story_hooks": [
+    "the plant that never stops",
+    "a missing shift",
+    "the machine that learned"
+   ],
+   "avoid": "Mazes of identical pipes with no function."
+  },
+  {
+   "id": "jungle",
+   "name": "Jungle / overgrowth",
+   "planner_theme": "forest",
+   "mood": "dense, hot, watching",
+   "palette": [
+    "emerald",
+    "vine green",
+    "earth brown",
+    "flower red"
+   ],
+   "motifs": [
+    "vines",
+    "canopy",
+    "waterfalls",
+    "temple steps",
+    "fireflies"
+   ],
+   "hazards": [
+    "poison plants",
+    "quicksand",
+    "falling fruit",
+    "hidden pits"
+   ],
+   "enemies": [
+    "apes",
+    "snakes",
+    "beetles",
+    "poachers"
+   ],
+   "music": [
+    "world_caribbean",
+    "world_brazil"
+   ],
+   "mechanics": [
+    "vine swing",
+    "camouflage",
+    "canopy layers",
+    "river routes"
+   ],
+   "story_hooks": [
+    "a temple swallowed by green",
+    "a missing biologist",
+    "the jungle answers"
+   ],
+   "avoid": "A green wall where every path looks the same."
+  },
+  {
+   "id": "haunted",
+   "name": "Haunted / ghost house",
+   "planner_theme": "castle",
+   "mood": "eerie, playful, unstable",
+   "palette": [
+    "bruised purple",
+    "candle gold",
+    "bone white",
+    "black"
+   ],
+   "motifs": [
+    "portraits",
+    "dust sheets",
+    "candles",
+    "mirrors",
+    "creaking doors"
+   ],
+   "hazards": [
+    "vanishing floors",
+    "possessed furniture",
+    "cold spots",
+    "darkness"
+   ],
+   "enemies": [
+    "ghosts",
+    "poltergeists",
+    "dolls",
+    "shadows"
+   ],
+   "music": [
+    "cloud_purple",
+    "vapor_rain"
+   ],
+   "mechanics": [
+    "lights",
+    "mirrors",
+    "hidden rooms",
+    "sanity or courage"
+   ],
+   "story_hooks": [
+    "the house remembers",
+    "a family portrait",
+    "one room that should not exist"
+   ],
+   "avoid": "Cheap jumpscares with no rules."
+  },
+  {
+   "id": "cyberpunk",
+   "name": "Cyberpunk / neon future",
+   "planner_theme": "city",
+   "mood": "electric, unequal, fast",
+   "palette": [
+    "black",
+    "neon cyan",
+    "hot magenta",
+    "amber"
+   ],
+   "motifs": [
+    "neon signs",
+    "implants",
+    "rain",
+    "data towers",
+    "night markets"
+   ],
+   "hazards": [
+    "security grids",
+    "drones",
+    "traffic",
+    "black ice"
+   ],
+   "enemies": [
+    "corps",
+    "hackers",
+    "drones",
+    "gangs"
+   ],
+   "music": [
+    "cloud_screw",
+    "vapor_sunset"
+   ],
+   "mechanics": [
+    "hacking",
+    "augments",
+    "reputation",
+    "data theft"
+   ],
+   "story_hooks": [
+    "a stolen identity",
+    "the corpo tower",
+    "one last job"
+   ],
+   "avoid": "Neon everywhere with no readable interactables."
+  },
+  {
+   "id": "underwater",
+   "name": "Underwater / abyss",
+   "planner_theme": "ocean",
+   "mood": "weightless, dark, immense",
+   "palette": [
+    "abyss blue",
+    "bio-luminescent green",
+    "coral pink",
+    "silt"
+   ],
+   "motifs": [
+    "reefs",
+    "wrecks",
+    "thermal vents",
+    "giant creatures"
+   ],
+   "hazards": [
+    "pressure",
+    "currents",
+    "oxygen",
+    "darkness"
+   ],
+   "enemies": [
+    "jellyfish",
+    "anglerfish",
+    "submersibles",
+    "leviathans"
+   ],
+   "music": [
+    "cloud_static",
+    "world_caribbean"
+   ],
+   "mechanics": [
+    "oxygen",
+    "sonar",
+    "pressure doors",
+    "light"
+   ],
+   "story_hooks": [
+    "the signal below",
+    "a sunken city",
+    "the thing in the trench"
+   ],
+   "avoid": "Murky screens where the player cannot see the path."
+  },
+  {
+   "id": "volcano",
+   "name": "Volcano / eruption",
+   "planner_theme": "fire",
+   "mood": "explosive, urgent, survival",
+   "palette": [
+    "black rock",
+    "lava orange",
+    "ash grey",
+    "sulphur yellow"
+   ],
+   "motifs": [
+    "craters",
+    "lava tubes",
+    "ash clouds",
+    "obsidian",
+    "geysers"
+   ],
+   "hazards": [
+    "lava",
+    "ashfall",
+    "earthquakes",
+    "heat"
+   ],
+   "enemies": [
+    "fire beasts",
+    "ash wraiths",
+    "scavengers"
+   ],
+   "music": [
+    "metal_doom",
+    "orchestral_epic"
+   ],
+   "mechanics": [
+    "escape timer",
+    "cooling",
+    "lava flow",
+    "ash visibility"
+   ],
+   "story_hooks": [
+    "the evacuation",
+    "a city below the mountain",
+    "the last eruption"
+   ],
+   "avoid": "A timer with no visible route or feedback."
+  },
+  {
+   "id": "tundra",
+   "name": "Tundra / frozen north",
+   "planner_theme": "ice",
+   "mood": "lonely, huge, survival",
+   "palette": [
+    "white",
+    "slate blue",
+    "pine green",
+    "sunset pink"
+   ],
+   "motifs": [
+    "snowfields",
+    "pine forests",
+    "frozen lakes",
+    "aurora"
+   ],
+   "hazards": [
+    "cold",
+    "whiteouts",
+    "thin ice",
+    "wolves"
+   ],
+   "enemies": [
+    "wolves",
+    "hunters",
+    "ice giants",
+    "birds"
+   ],
+   "music": [
+    "cloud_static",
+    "world_celtic"
+   ],
+   "mechanics": [
+    "warmth",
+    "tracking",
+    "shelter",
+    "dog sled"
+   ],
+   "story_hooks": [
+    "a missing caravan",
+    "the long dark",
+    "a light on the ridge"
+   ],
+   "avoid": "Endless white with no shelter or landmark."
+  },
+  {
+   "id": "wasteland",
+   "name": "Wasteland / post-apocalypse",
+   "planner_theme": "desert",
+   "mood": "scarred, scavenged, stubborn",
+   "palette": [
+    "dust brown",
+    "rust",
+    "sickly green",
+    "bleached white"
+   ],
+   "motifs": [
+    "wrecks",
+    "shantytowns",
+    "rad zones",
+    "road signs",
+    "craters"
+   ],
+   "hazards": [
+    "radiation",
+    "raiders",
+    "unstable ruins",
+    "storms"
+   ],
+   "enemies": [
+    "raiders",
+    "mutants",
+    "machines",
+    "scavengers"
+   ],
+   "music": [
+    "metal_doom",
+    "cloud_purple"
+   ],
+   "mechanics": [
+    "scavenging",
+    "radiation",
+    "faction rep",
+    "settlement building"
+   ],
+   "story_hooks": [
+    "the last working machine",
+    "a cure",
+    "who fired first"
+   ],
+   "avoid": "Brown mush with no safe haven."
+  },
+  {
+   "id": "western",
+   "name": "Western / frontier",
+   "planner_theme": "desert",
+   "mood": "quiet, tense, wide",
+   "palette": [
+    "sun-bleached tan",
+    "dust red",
+    "denim blue",
+    "gunmetal"
+   ],
+   "motifs": [
+    "saloon",
+    "railroad",
+    "canyons",
+    "dust",
+    "hitching posts"
+   ],
+   "hazards": [
+    "gunfights",
+    "horses",
+    "rockfalls",
+    "heat"
+   ],
+   "enemies": [
+    "outlaws",
+    "bounty hunters",
+    "wildlife",
+    "rival gangs"
+   ],
+   "music": [
+    "world_mexico",
+    "metal_gallop"
+   ],
+   "mechanics": [
+    "duels",
+    "horse travel",
+    "bounty board",
+    "reputation"
+   ],
+   "story_hooks": [
+    "the bounty",
+    "a town with no sheriff",
+    "the railroad comes"
+   ],
+   "avoid": "Empty desert and a duel with no telegraph."
+  },
+  {
+   "id": "mall",
+   "name": "Mall / retail",
+   "planner_theme": "city",
+   "mood": "bright, social, slightly surreal",
+   "palette": [
+    "tile white",
+    "neon sale red",
+    "plastic blue",
+    "plant green"
+   ],
+   "motifs": [
+    "storefronts",
+    "food court",
+    "escalators",
+    "signs",
+    "arcade"
+   ],
+   "hazards": [
+    "crowds",
+    "security",
+    "closing time",
+    "broken escalators"
+   ],
+   "enemies": [
+    "rival shoppers",
+    "security",
+    "robots",
+    "thieves"
+   ],
+   "music": [
+    "vapor_mall",
+    "vapor_sunset"
+   ],
+   "mechanics": [
+    "shopping",
+    "jobs",
+    "reputation",
+    "store upgrades"
+   ],
+   "story_hooks": [
+    "the night shift",
+    "a contest",
+    "the mall after dark"
+   ],
+   "avoid": "A maze of identical shops with nothing to do."
+  },
+  {
+   "id": "school",
+   "name": "School / campus",
+   "planner_theme": "city",
+   "mood": "nostalgic, social, pressured",
+   "palette": [
+    "chalk green",
+    "notebook white",
+    "locker blue",
+    "marker red"
+   ],
+   "motifs": [
+    "classrooms",
+    "lockers",
+    "gym",
+    "cafeteria",
+    "notice board"
+   ],
+   "hazards": [
+    "cliques",
+    "detention",
+    "locked doors",
+    "time limits"
+   ],
+   "enemies": [
+    "rivals",
+    "bullies",
+    "strict teachers"
+   ],
+   "music": [
+    "vapor_rain",
+    "chip_adventure"
+   ],
+   "mechanics": [
+    "schedule",
+    "friendship",
+    "grades",
+    "clubs"
+   ],
+   "story_hooks": [
+    "the big exam",
+    "a secret club",
+    "the last day"
+   ],
+   "avoid": "Endless fetch tasks with no social consequence."
+  },
+  {
+   "id": "farm",
+   "name": "Farm / countryside",
+   "planner_theme": "forest",
+   "mood": "patient, seasonal, warm",
+   "palette": [
+    "wheat gold",
+    "field green",
+    "barn red",
+    "sky blue"
+   ],
+   "motifs": [
+    "fields",
+    "barns",
+    "fences",
+    "windmills",
+    "market stalls"
+   ],
+   "hazards": [
+    "weather",
+    "mud",
+    "market prices",
+    "energy"
+   ],
+   "enemies": [
+    "crows",
+    "pests",
+    "rivals"
+   ],
+   "music": [
+    "world_celtic",
+    "world_mexico"
+   ],
+   "mechanics": [
+    "seasons",
+    "crops",
+    "animals",
+    "festivals"
+   ],
+   "story_hooks": [
+    "the old farm",
+    "a town in decline",
+    "the harvest festival"
+   ],
+   "avoid": "Waiting with no task and no visible season change."
+  }
+ ],
+ "progression_models": [
+  {
+   "id": "linear_stages",
+   "name": "Linear stages",
+   "structure": "Stage 1 -> 2 -> 3, each a short self-contained test.",
+   "pacing": "One idea per stage; 3-5 stages per sitting.",
+   "difficulty": "Rise by combining verbs, not by inflating numbers.",
+   "content_unit": "A stage with a safe teach, one twist and a finish.",
+   "best_for": [
+    "platformer",
+    "shooter_fps",
+    "beat_em_up",
+    "puzzle_falling"
+   ],
+   "watch_out": "Repetition without a new idea."
+  },
+  {
+   "id": "world_map",
+   "name": "World map / overworld",
+   "structure": "A map of nodes; each node opens stages or towns.",
+   "pacing": "Player chooses order inside a chapter; bosses gate the next region.",
+   "difficulty": "Region levels and optional harder nodes.",
+   "content_unit": "A node with a stage, reward and shortcut.",
+   "best_for": [
+    "platformer",
+    "jrpg",
+    "monster_rpg",
+    "action_adventure"
+   ],
+   "watch_out": "Backtracking without fast travel."
+  },
+  {
+   "id": "hub_spoke",
+   "name": "Hub and spokes",
+   "structure": "A safe hub connects to missions or dungeons that return to it.",
+   "pacing": "Short visits to the hub between 10-20 minute spokes.",
+   "difficulty": "Each spoke teaches one tool; hub upgrades widen options.",
+   "content_unit": "A spoke with a goal, a hazard and a reward that changes the hub.",
+   "best_for": [
+    "action_adventure",
+    "open_world_3d",
+    "adventure_explore"
+   ],
+   "watch_out": "A hub that is only a menu."
+  },
+  {
+   "id": "metroidvania",
+   "name": "Metroidvania / ability gates",
+   "structure": "One connected map; new abilities open shortcuts and old areas.",
+   "pacing": "Explore, find an ability, revisit, reach the next layer.",
+   "difficulty": "Navigation and combat mastery, not stat walls.",
+   "content_unit": "A room cluster with one lock and one key ability.",
+   "best_for": [
+    "action_adventure",
+    "platformer",
+    "open_world_2d"
+   ],
+   "watch_out": "A lock with no clue and a long walk back."
+  },
+  {
+   "id": "open_world",
+   "name": "Open world",
+   "structure": "Many regions and activities reachable in any order.",
+   "pacing": "Main quest plus side stories; the player sets the session.",
+   "difficulty": "Region danger bands and optional challenges.",
+   "content_unit": "A landmark, a quest, a secret and a fast-travel point.",
+   "best_for": [
+    "open_world_2d",
+    "open_world_3d",
+    "survival_rpg"
+   ],
+   "watch_out": "Empty space and level walls without warning."
+  },
+  {
+   "id": "chapters",
+   "name": "Story chapters",
+   "structure": "Ordered chapters with a town, a dungeon and a boss each.",
+   "pacing": "15-40 minute chapters; a clear stop after each.",
+   "difficulty": "One new party or combat rule per chapter.",
+   "content_unit": "A chapter with a goal, a complication and a boss.",
+   "best_for": [
+    "jrpg",
+    "rpg_linear",
+    "monster_rpg"
+   ],
+   "watch_out": "Long cutscenes before the player has agency."
+  },
+  {
+   "id": "waves",
+   "name": "Waves / arenas",
+   "structure": "Enemies arrive in waves; survive or clear the room.",
+   "pacing": "2-5 minute waves with a breather between.",
+   "difficulty": "Wave composition and simultaneous threats.",
+   "content_unit": "A wave with one new enemy behaviour.",
+   "best_for": [
+    "shmup",
+    "beat_em_up",
+    "military_shooter",
+    "maze_chase"
+   ],
+   "watch_out": "A wave that is only more HP."
+  },
+  {
+   "id": "endless_score",
+   "name": "Endless / score attack",
+   "structure": "One run, rising pressure, score and rank.",
+   "pacing": "1-10 minute runs; instant restart.",
+   "difficulty": "Speed and density rise until failure.",
+   "content_unit": "A run with a new pattern band every minute.",
+   "best_for": [
+    "runner",
+    "puzzle_falling",
+    "breakout",
+    "shmup"
+   ],
+   "watch_out": "Runs that end in luck, not a readable mistake."
+  },
+  {
+   "id": "seasons_days",
+   "name": "Days and seasons",
+   "structure": "A calendar of days; each day has tasks, weather and events.",
+   "pacing": "A day is 5-20 minutes; a season is 5-10 days.",
+   "difficulty": "Energy, money and weather pressure; festivals as checks.",
+   "content_unit": "A day with one goal, one surprise and one relationship beat.",
+   "best_for": [
+    "farm_sim",
+    "crafting_sim",
+    "open_world_3d",
+    "job_sim"
+   ],
+   "watch_out": "Waiting with nothing to do."
+  },
+  {
+   "id": "tiered_unlocks",
+   "name": "Tiered unlocks",
+   "structure": "Spend currency or reputation on tiers of tools and buildings.",
+   "pacing": "A new tier every 2-4 sessions.",
+   "difficulty": "Costs and needs rise; old systems stay useful.",
+   "content_unit": "A tier with 2-4 meaningful choices.",
+   "best_for": [
+    "city_builder",
+    "god_sim",
+    "crafting_sim",
+    "job_sim"
+   ],
+   "watch_out": "Straight-line upgrades with no trade-off."
+  },
+  {
+   "id": "xp_levels",
+   "name": "XP and levels",
+   "structure": "Actions grant XP; levels grant stats, skills or perks.",
+   "pacing": "A level every 10-30 minutes early, slower later.",
+   "difficulty": "Enemy stats and new abilities; avoid pure HP scaling.",
+   "content_unit": "A level with one meaningful choice.",
+   "best_for": [
+    "jrpg",
+    "survival_rpg",
+    "monster_rpg",
+    "rpg_linear"
+   ],
+   "watch_out": "Grind walls and trap builds."
+  },
+  {
+   "id": "quest_chain",
+   "name": "Quest chain",
+   "structure": "A leads to B leads to C, with choices and faction reactions.",
+   "pacing": "One quest per 10-20 minute session.",
+   "difficulty": "Quest complexity, not just enemy level.",
+   "content_unit": "A quest with a goal, a twist and a consequence.",
+   "best_for": [
+    "open_world_2d",
+    "open_world_3d",
+    "survival_rpg"
+   ],
+   "watch_out": "Fetch chains with no character or choice."
+  },
+  {
+   "id": "roguelike_run",
+   "name": "Roguelike run",
+   "structure": "Procedural rooms, permadeath or meta-unlocks between runs.",
+   "pacing": "20-40 minute runs; short meta progression.",
+   "difficulty": "Random combinations and resource scarcity.",
+   "content_unit": "A room with a risk/reward choice.",
+   "best_for": [
+    "action_adventure",
+    "shmup",
+    "survival_rpg",
+    "maze_chase"
+   ],
+   "watch_out": "Runs decided by an unlucky first room."
+  },
+  {
+   "id": "sandbox",
+   "name": "Sandbox",
+   "structure": "Tools, no required order, player-set goals.",
+   "pacing": "Open-ended; a session is one project.",
+   "difficulty": "Self-imposed and systemic, not scripted.",
+   "content_unit": "A tool, a material set or a building type.",
+   "best_for": [
+    "city_builder",
+    "god_sim",
+    "coloring_book",
+    "music_maker"
+   ],
+   "watch_out": "No feedback and no visible progress."
+  },
+  {
+   "id": "tournament",
+   "name": "Tournament / ladder",
+   "structure": "A bracket or series of matches; each opponent adds a tactic.",
+   "pacing": "3-6 minute matches; a cup in 15-30 minutes.",
+   "difficulty": "Opponent skill and counterplay.",
+   "content_unit": "A match with one new tactic to answer.",
+   "best_for": [
+    "fighting",
+    "wrestling",
+    "racing",
+    "kart_racing",
+    "basketball",
+    "baseball"
+   ],
+   "watch_out": "The same match repeated with higher stats."
+  },
+  {
+   "id": "puzzle_pack",
+   "name": "Puzzle pack",
+   "structure": "A sequence of hand-made boards with one new rule each.",
+   "pacing": "2-10 minutes per board; a world in 20-40 minutes.",
+   "difficulty": "Rule combinations and tighter limits.",
+   "content_unit": "A board with a teach, a twist and an aha.",
+   "best_for": [
+    "puzzle_platformer",
+    "memory_puzzle",
+    "puzzle_falling",
+    "breakout"
+   ],
+   "watch_out": "Difficulty from hidden rules instead of clever ones."
+  }
+ ],
+ "modes": [
+  {
+   "id": "campaign",
+   "name": "Campaign",
+   "what": "Ordered story levels with a beginning and ending.",
+   "use_when": "The player should feel an authored journey."
+  },
+  {
+   "id": "endless",
+   "name": "Endless",
+   "what": "One run that continues until failure.",
+   "use_when": "The core verb is fun in short bursts."
+  },
+  {
+   "id": "time_attack",
+   "name": "Time attack",
+   "what": "Finish a known course as fast as possible.",
+   "use_when": "Mastery and replay matter."
+  },
+  {
+   "id": "survival",
+   "name": "Survival",
+   "what": "Hold out against rising waves.",
+   "use_when": "Combat or movement tension is the point."
+  },
+  {
+   "id": "versus",
+   "name": "Versus",
+   "what": "Two or more players compete.",
+   "use_when": "The rules are readable at a glance."
+  },
+  {
+   "id": "co_op",
+   "name": "Co-op",
+   "what": "Players share a goal and split roles.",
+   "use_when": "Roles create talk, not just extra damage."
+  },
+  {
+   "id": "challenge",
+   "name": "Challenge rooms",
+   "what": "Short optional tests of one skill.",
+   "use_when": "The main game needs optional mastery."
+  },
+  {
+   "id": "sandbox",
+   "name": "Sandbox",
+   "what": "Tools and no required order.",
+   "use_when": "Creation or systems are the fantasy."
+  },
+  {
+   "id": "new_game_plus",
+   "name": "New Game+",
+   "what": "Replay with carried tools and harder remixes.",
+   "use_when": "The ending should not be the end."
+  },
+  {
+   "id": "boss_rush",
+   "name": "Boss rush",
+   "what": "Back-to-back boss tests.",
+   "use_when": "Bosses are the best content."
+  },
+  {
+   "id": "practice",
+   "name": "Practice / training",
+   "what": "A safe place to learn one verb.",
+   "use_when": "The main game is execution-heavy."
+  }
+ ],
+ "genres": {
+  "platformer": {
+   "name": "2D platformer",
+   "family": "Action",
+   "about": "Run and jump through side-scrolling levels to reach the goal.",
+   "engine": "side2d",
+   "status": "ready",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "D-pad move, B jump, Y run",
+   "touch_layout": "stats",
+   "default_music": "chip_adventure",
+   "default_art": "classic",
+   "core_loop": "Run, read the gap and enemy pattern, jump or attack, land, repeat.",
+   "goal": "Reach the goal at the end of each level.",
+   "fail": "Lose health or lives, fall into a hazard, or run out of time.",
+   "progression": "Worlds introduce one movement idea at a time; later levels combine ideas under time and hazard pressure.",
+   "session": "2-6 minute stages; 3-5 stages in a sitting.",
+   "curve": "Teach one verb on a safe screen, test it with one twist, combine two verbs, then add time or hazard pressure.",
+   "units": "Levels, worlds, checkpoints, boss stages.",
+   "options": [
+    "difficulty",
+    "lives or health",
+    "level count and length",
+    "checkpoints",
+    "time limit",
+    "theme and hazards",
+    "music",
+    "controls",
+    "jump height and gravity",
+    "run speed",
+    "level length",
+    "enemy types and density",
+    "coin and secret count",
+    "boss or goal type"
+   ],
+   "themes": [
+    "forest",
+    "castle",
+    "cave",
+    "ice",
+    "fire",
+    "factory",
+    "city"
+   ],
+   "signature_moments": [
+    "first wide gap",
+    "secret high route",
+    "boss chase"
+   ],
+   "onboarding": "Safe first screen: walk, one shallow pit, one jump.",
+   "ending": "Final castle or boss, then credits and optional harder worlds.",
+   "avoid": "Blind jumps, off-screen enemies, and spikes after a blind drop."
+  },
+  "puzzle_platformer": {
+   "name": "Puzzle platformer",
+   "family": "Action",
+   "about": "Short single-screen stages where the route is the puzzle: keys, switches, careful jumps.",
+   "engine": "side2d",
+   "status": "ready",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "D-pad move, B jump, retry button on the touch screen",
+   "touch_layout": "quickbar",
+   "default_music": "vapor_rain",
+   "default_art": "blocky",
+   "core_loop": "Read the single screen, move blocks or switches, and solve the route with careful jumps.",
+   "goal": "Reach the exit or unlock the door.",
+   "fail": "Lose health or lives, fall into a hazard, or run out of time.",
+   "progression": "Each screen teaches one interaction; later screens chain two or three interactions.",
+   "session": "2-6 minute stages; 3-5 stages in a sitting.",
+   "curve": "Teach one verb on a safe screen, test it with one twist, combine two verbs, then add time or hazard pressure.",
+   "units": "Single-screen rooms, world floors, boss puzzle.",
+   "options": [
+    "difficulty",
+    "lives or health",
+    "level count and length",
+    "checkpoints",
+    "time limit",
+    "theme and hazards",
+    "music",
+    "controls",
+    "room size",
+    "block and switch types",
+    "time or move limit",
+    "hint system",
+    "retry speed"
+   ],
+   "themes": [
+    "castle",
+    "cave",
+    "factory",
+    "ice"
+   ],
+   "signature_moments": [
+    "aha switch chain",
+    "one-block-left solution",
+    "timed door"
+   ],
+   "onboarding": "One key, one door, no hazards.",
+   "ending": "Final multi-step vault.",
+   "avoid": "Unreadable switch state, soft-locks, and a hidden reset."
+  },
+  "runner": {
+   "name": "Auto-runner / speedrun",
+   "family": "Action",
+   "about": "The hero always runs; timing the jumps is everything.",
+   "engine": "side2d",
+   "status": "ready",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "Tap jump; auto-run on",
+   "touch_layout": "controller",
+   "default_music": "metal_thrash",
+   "default_art": "cute",
+   "core_loop": "The hero runs automatically; jump, slide or attack at the right moment.",
+   "goal": "Survive to the distance or time goal, or chase a high score.",
+   "fail": "Lose health or lives, fall into a hazard, or run out of time.",
+   "progression": "Speed and obstacle density rise; new obstacle patterns combine old verbs.",
+   "session": "2-6 minute stages; 3-5 stages in a sitting.",
+   "curve": "Teach one verb on a safe screen, test it with one twist, combine two verbs, then add time or hazard pressure.",
+   "units": "Runs, distance bands, score ranks.",
+   "options": [
+    "difficulty",
+    "lives or health",
+    "level count and length",
+    "checkpoints",
+    "time limit",
+    "theme and hazards",
+    "music",
+    "controls",
+    "speed",
+    "obstacle density",
+    "jump and slide timing",
+    "power-ups",
+    "distance or time goal",
+    "authored vs procedural"
+   ],
+   "themes": [
+    "city",
+    "forest",
+    "factory",
+    "space"
+   ],
+   "signature_moments": [
+    "first triple obstacle",
+    "near-miss chain",
+    "speed burst"
+   ],
+   "onboarding": "Ten seconds of empty track, then one obstacle.",
+   "ending": "Distance milestone or endless score loop.",
+   "avoid": "Unavoidable obstacle clusters and speed changes without warning."
+  },
+  "collectathon2d": {
+   "name": "Collect-a-thon 2D",
+   "family": "Action",
+   "about": "Big levels full of coins and secrets to find; the map screen helps.",
+   "engine": "side2d",
+   "status": "ready",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "D-pad, B jump, map on the touch screen",
+   "touch_layout": "mapscreen",
+   "default_music": "world_caribbean",
+   "default_art": "cute",
+   "core_loop": "Explore wide levels, defeat or avoid enemies, and collect the required items.",
+   "goal": "Collect the quota or all secrets and reach the exit.",
+   "fail": "Lose health or lives, fall into a hazard, or run out of time.",
+   "progression": "Levels grow wider and hide collectibles behind movement upgrades.",
+   "session": "2-6 minute stages; 3-5 stages in a sitting.",
+   "curve": "Teach one verb on a safe screen, test it with one twist, combine two verbs, then add time or hazard pressure.",
+   "units": "Levels, secret rooms, worlds, 100% completion.",
+   "options": [
+    "difficulty",
+    "lives or health",
+    "level count and length",
+    "checkpoints",
+    "time limit",
+    "theme and hazards",
+    "music",
+    "controls",
+    "collectible count",
+    "level size",
+    "secret count",
+    "movement upgrades",
+    "enemy density",
+    "map or compass"
+   ],
+   "themes": [
+    "forest",
+    "cave",
+    "city",
+    "ocean"
+   ],
+   "signature_moments": [
+    "hidden alcove",
+    "100% route",
+    "upgrade unlock"
+   ],
+   "onboarding": "One visible coin trail and one easy secret.",
+   "ending": "Final vault with the full set.",
+   "avoid": "Invisible collectibles and backtracking without shortcuts."
+  },
+  "kids_first": {
+   "name": "First game (for kids)",
+   "family": "Action",
+   "about": "Gentle levels, lots of lives, big touch buttons, no hard jumps.",
+   "engine": "side2d",
+   "status": "ready",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "Touch: one big JUMP button; auto-run",
+   "touch_layout": "command",
+   "default_music": "chip_adventure",
+   "default_art": "cute",
+   "core_loop": "Move, jump and collect with generous timing and clear goals.",
+   "goal": "Finish a short level and see a cheerful reward.",
+   "fail": "Lose health or lives, fall into a hazard, or run out of time.",
+   "progression": "One new button or hazard per level; no failure pressure at first.",
+   "session": "2-6 minute stages; 3-5 stages in a sitting.",
+   "curve": "Teach one verb on a safe screen, test it with one twist, combine two verbs, then add time or hazard pressure.",
+   "units": "Short levels, picture rewards, stickers.",
+   "options": [
+    "difficulty",
+    "lives or health",
+    "level count and length",
+    "checkpoints",
+    "time limit",
+    "theme and hazards",
+    "music",
+    "controls",
+    "assist mode",
+    "level length",
+    "hazard count",
+    "reading amount",
+    "character",
+    "reward art"
+   ],
+   "themes": [
+    "forest",
+    "city",
+    "ocean",
+    "space"
+   ],
+   "signature_moments": [
+    "first jump",
+    "sticker reward",
+    "character high-five"
+   ],
+   "onboarding": "No enemies; a character says the one button to press.",
+   "ending": "Celebration screen with all stickers.",
+   "avoid": "Timers, dense text, punishing pits, and small hitboxes."
+  },
+  "platformer_3d": {
+   "name": "3D platformer",
+   "family": "Action",
+   "about": "Explore 3D worlds, jump between platforms, collect items.",
+   "engine": "plat3d",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "psx",
+    "n64"
+   ],
+   "controls": "D-pad/stick move, B jump, camera on L/R",
+   "touch_layout": "mapscreen",
+   "default_music": "orchestral_epic",
+   "default_art": "realistic",
+   "core_loop": "Move in 3D, jump between platforms, collect items and reach the goal.",
+   "goal": "Collect the star or key and reach the exit.",
+   "fail": "Lose health or lives, fall into a hazard, or run out of time.",
+   "progression": "Each world adds a movement verb or camera challenge; later worlds ask for chains.",
+   "session": "2-6 minute stages; 3-5 stages in a sitting.",
+   "curve": "Teach one verb on a safe screen, test it with one twist, combine two verbs, then add time or hazard pressure.",
+   "units": "Worlds, missions or stars, boss arenas.",
+   "options": [
+    "difficulty",
+    "lives or health",
+    "level count and length",
+    "checkpoints",
+    "time limit",
+    "theme and hazards",
+    "music",
+    "controls",
+    "camera behaviour",
+    "jump and air control",
+    "collectible count",
+    "world size",
+    "mission types",
+    "hazards"
+   ],
+   "themes": [
+    "castle",
+    "space",
+    "ice",
+    "fire",
+    "city"
+   ],
+   "signature_moments": [
+    "first long jump",
+    "camera reveal",
+    "star chase"
+   ],
+   "onboarding": "Open plaza, one visible platform path, no enemies.",
+   "ending": "Final boss star.",
+   "avoid": "Bad camera angles, imprecise landings, and unmarked pits."
+  },
+  "sidescroller_3d": {
+   "name": "3D side-scroller (2.5D)",
+   "family": "Action",
+   "about": "3D graphics on a 2D path, like modern side-scrollers.",
+   "engine": "plat3d",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "psx",
+    "n64"
+   ],
+   "controls": "D-pad move, B jump",
+   "touch_layout": "stats",
+   "default_music": "orchestral_epic",
+   "default_art": "realistic",
+   "core_loop": "Run along a 3D path, jump gaps and fight enemies with 2.5D depth.",
+   "goal": "Reach the end of the course.",
+   "fail": "Lose health or lives, fall into a hazard, or run out of time.",
+   "progression": "Gaps widen and enemy patterns combine; visual depth cues become the challenge.",
+   "session": "2-6 minute stages; 3-5 stages in a sitting.",
+   "curve": "Teach one verb on a safe screen, test it with one twist, combine two verbs, then add time or hazard pressure.",
+   "units": "Courses, chapters, boss chase.",
+   "options": [
+    "difficulty",
+    "lives or health",
+    "level count and length",
+    "checkpoints",
+    "time limit",
+    "theme and hazards",
+    "music",
+    "controls",
+    "path width",
+    "depth cues",
+    "gap width",
+    "enemy density",
+    "speed",
+    "camera distance"
+   ],
+   "themes": [
+    "city",
+    "factory",
+    "cave",
+    "fire"
+   ],
+   "signature_moments": [
+    "narrow beam",
+    "wall kick",
+    "chase camera"
+   ],
+   "onboarding": "Wide straight path with one gap.",
+   "ending": "Final gauntlet.",
+   "avoid": "Depth ambiguity and objects that look reachable but are not."
+  },
+  "action_adventure": {
+   "name": "Action adventure (top-down)",
+   "family": "Adventure",
+   "about": "Explore an overworld and dungeons from above, swing a weapon, find items that open new paths.",
+   "engine": "topdown",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "D-pad walk, A attack, B item, touch: map + items",
+   "touch_layout": "quickbar",
+   "default_music": "world_celtic",
+   "default_art": "classic",
+   "core_loop": "Explore an overworld or dungeon, fight enemies, solve locks and find key items.",
+   "goal": "Defeat the boss or recover the relic.",
+   "fail": "Health depleted, a key item missed, or the quest state becomes impossible.",
+   "progression": "Dungeons gate new tools; each tool opens old and new routes.",
+   "session": "10-30 minute exploration chunks; 1-2 dungeons a sitting.",
+   "curve": "Each area introduces one traversal or combat tool; later areas combine tools and ask for route planning.",
+   "units": "Overworld regions, dungeons, keys, boss rooms.",
+   "options": [
+    "map size",
+    "dungeon or area count",
+    "item gating",
+    "combat difficulty",
+    "puzzle density",
+    "hint system",
+    "save points",
+    "dungeon count"
+   ],
+   "themes": [
+    "forest",
+    "castle",
+    "cave",
+    "desert",
+    "ocean"
+   ],
+   "signature_moments": [
+    "item that opens the map",
+    "dungeon shortcut",
+    "boss weakness"
+   ],
+   "onboarding": "One village, one cave, one sword.",
+   "ending": "Final dungeon and relic restored.",
+   "avoid": "Unclear next objectives, one-item dungeons, and dead ends without clues."
+  },
+  "monster_rpg": {
+   "name": "Monster-collecting RPG",
+   "family": "RPG",
+   "about": "Catch creatures, train a team, battle with a command menu on the bottom screen.",
+   "engine": "rpg",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "D-pad walk, A talk; battles on big touch commands",
+   "touch_layout": "command",
+   "default_music": "world_japan",
+   "default_art": "cute",
+   "core_loop": "Explore, catch creatures, build a team, and win turn-based battles.",
+   "goal": "Beat the league or rival and complete the team.",
+   "fail": "The party is defeated, a resource runs out, or a quest is failed; reload or retry.",
+   "progression": "New areas add types and evolutions; gyms and bosses test team composition.",
+   "session": "15-40 minute chunks; towns and one dungeon per sitting.",
+   "curve": "Each chapter adds a party member, skill or dungeon rule; encounters rise, then a boss tests resource management.",
+   "units": "Routes, towns, gyms, evolutions, legendary quest.",
+   "options": [
+    "party size",
+    "classes and stats",
+    "XP and gold curve",
+    "encounter rate",
+    "quest count",
+    "difficulty",
+    "inventory size",
+    "save points",
+    "creature count",
+    "type chart",
+    "team size",
+    "catch rate",
+    "XP curve",
+    "evolution levels",
+    "trainer difficulty"
+   ],
+   "themes": [
+    "forest",
+    "cave",
+    "ocean",
+    "city",
+    "ice"
+   ],
+   "signature_moments": [
+    "first catch",
+    "evolution",
+    "type-advantage win"
+   ],
+   "onboarding": "One weak creature, one catch tutorial, one easy trainer.",
+   "ending": "Champion battle and credits.",
+   "avoid": "Hidden type rules, grind walls, and one dominant creature."
+  },
+  "jrpg": {
+   "name": "Party RPG (turn-based)",
+   "family": "RPG",
+   "about": "A party of heroes, towns, dungeons and turn-based battles.",
+   "engine": "rpg",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "D-pad walk, A confirm, B cancel, touch menus",
+   "touch_layout": "command",
+   "default_music": "orchestral_epic",
+   "default_art": "classic",
+   "core_loop": "Explore towns and dungeons, manage a party, and win turn-based battles.",
+   "goal": "Defeat the final boss and finish the story.",
+   "fail": "The party is defeated, a resource runs out, or a quest is failed; reload or retry.",
+   "progression": "Chapters add party members, skills and world access; bosses test resource management.",
+   "session": "15-40 minute chunks; towns and one dungeon per sitting.",
+   "curve": "Each chapter adds a party member, skill or dungeon rule; encounters rise, then a boss tests resource management.",
+   "units": "Chapters, towns, dungeons, party members, side quests.",
+   "options": [
+    "party size",
+    "classes and stats",
+    "XP and gold curve",
+    "encounter rate",
+    "quest count",
+    "difficulty",
+    "inventory size",
+    "save points",
+    "classes"
+   ],
+   "themes": [
+    "castle",
+    "forest",
+    "desert",
+    "ice",
+    "fire",
+    "space"
+   ],
+   "signature_moments": [
+    "party joins",
+    "first summon or skill",
+    "final boss"
+   ],
+   "onboarding": "Small town, one fetch quest, one safe battle.",
+   "ending": "Final boss, epilogue, optional post-game.",
+   "avoid": "Mandatory grinding, obscure objectives, and long unskippable scenes."
+  },
+  "rpg_linear": {
+   "name": "3D RPG linear quest",
+   "family": "RPG",
+   "about": "A story-driven 3D quest through a set path of areas and boss fights.",
+   "engine": "rpg3d",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "psx",
+    "n64"
+   ],
+   "controls": "Stick move, A act, touch command menu",
+   "touch_layout": "command",
+   "default_music": "orchestral_epic",
+   "default_art": "realistic",
+   "core_loop": "Follow a story path through 3D areas, fight and solve quests.",
+   "goal": "Reach the next story beat and defeat the chapter boss.",
+   "fail": "The party is defeated, a resource runs out, or a quest is failed; reload or retry.",
+   "progression": "Chapters unlock areas and party tools; combat adds one rule at a time.",
+   "session": "15-40 minute chunks; towns and one dungeon per sitting.",
+   "curve": "Each chapter adds a party member, skill or dungeon rule; encounters rise, then a boss tests resource management.",
+   "units": "Chapters, areas, bosses, party members.",
+   "options": [
+    "party size",
+    "classes and stats",
+    "XP and gold curve",
+    "encounter rate",
+    "quest count",
+    "difficulty",
+    "inventory size",
+    "save points",
+    "chapter count",
+    "combat speed",
+    "quest density",
+    "camera"
+   ],
+   "themes": [
+    "castle",
+    "city",
+    "forest",
+    "factory",
+    "space"
+   ],
+   "signature_moments": [
+    "area reveal",
+    "party banter",
+    "boss twist"
+   ],
+   "onboarding": "Guided path with one companion.",
+   "ending": "Story finale.",
+   "avoid": "Backtracking without a map and unclear quest markers."
+  },
+  "open_world_2d": {
+   "name": "2D open world / RPG",
+   "family": "RPG",
+   "about": "A big map to roam freely with towns, side quests and secrets.",
+   "engine": "topdown",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "D-pad walk, A talk, touch map",
+   "touch_layout": "mapscreen",
+   "default_music": "world_andes",
+   "default_art": "classic",
+   "core_loop": "Roam a large map, take quests, fight, and discover towns and secrets.",
+   "goal": "Complete the main quest or explore freely.",
+   "fail": "The party is defeated, a resource runs out, or a quest is failed; reload or retry.",
+   "progression": "Regions gate by level or items; side quests fill gaps; fast travel opens.",
+   "session": "15-40 minute chunks; towns and one dungeon per sitting.",
+   "curve": "Each chapter adds a party member, skill or dungeon rule; encounters rise, then a boss tests resource management.",
+   "units": "Regions, towns, quests, dungeons, secrets.",
+   "options": [
+    "party size",
+    "classes and stats",
+    "XP and gold curve",
+    "encounter rate",
+    "quest count",
+    "difficulty",
+    "inventory size",
+    "save points",
+    "map size",
+    "level gating",
+    "fast travel",
+    "faction or reputation"
+   ],
+   "themes": [
+    "forest",
+    "desert",
+    "city",
+    "ocean",
+    "cave"
+   ],
+   "signature_moments": [
+    "first horizon",
+    "secret town",
+    "faction choice"
+   ],
+   "onboarding": "Starting town with one local quest and a safe road.",
+   "ending": "Main quest finale; the world remains open.",
+   "avoid": "Empty map, level walls without warning, and quest-log overload."
+  },
+  "open_world_3d": {
+   "name": "3D open world / life sim",
+   "family": "Simulation",
+   "about": "A living 3D town to explore: jobs, friends, daily routines.",
+   "engine": "world3d",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "psx",
+    "n64"
+   ],
+   "controls": "Stick move, A interact, touch map + phone",
+   "touch_layout": "mapscreen",
+   "default_music": "vapor_mall",
+   "default_art": "realistic",
+   "core_loop": "Explore a living 3D town or world, take jobs, build relationships and routines.",
+   "goal": "Reach a life or business milestone, or follow the main story.",
+   "fail": "Bankruptcy, collapse, happiness at zero, or a deadline missed.",
+   "progression": "Days and seasons plus reputation unlock districts, jobs and upgrades.",
+   "session": "20-60 minute sessions; one in-game day or season is a natural stop.",
+   "curve": "Needs expand in layers; each season or tier adds one system, then efficiency pressure rises.",
+   "units": "Days, districts, jobs, relationships, business tiers.",
+   "options": [
+    "starting money",
+    "day or season length",
+    "economy difficulty",
+    "building/item count",
+    "events",
+    "goals",
+    "map size",
+    "day length",
+    "season length",
+    "job count",
+    "relationship depth"
+   ],
+   "themes": [
+    "city",
+    "forest",
+    "ocean",
+    "desert",
+    "factory"
+   ],
+   "signature_moments": [
+    "first paycheck",
+    "district unlock",
+    "relationship milestone"
+   ],
+   "onboarding": "One district, one job, one friendly NPC.",
+   "ending": "Business or life milestone, with sandbox continue.",
+   "avoid": "Long commutes, hidden timers, and shallow jobs."
+  },
+  "farm_sim": {
+   "name": "Farm / life sim",
+   "family": "Simulation",
+   "about": "Plant, harvest, raise animals and grow your farm through the seasons.",
+   "engine": "topdown",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "D-pad walk, A use tool, touch tool belt",
+   "touch_layout": "quickbar",
+   "default_music": "world_mexico",
+   "default_art": "cute",
+   "core_loop": "Plant, water, harvest, sell, raise animals, and improve the farm.",
+   "goal": "Meet seasonal and community goals and grow the farm.",
+   "fail": "Bankruptcy, collapse, happiness at zero, or a deadline missed.",
+   "progression": "Seasons unlock crops, animals and tools; money and relationships open upgrades.",
+   "session": "20-60 minute sessions; one in-game day or season is a natural stop.",
+   "curve": "Needs expand in layers; each season or tier adds one system, then efficiency pressure rises.",
+   "units": "Days, seasons, crops, animals, festivals, upgrades.",
+   "options": [
+    "starting money",
+    "day or season length",
+    "economy difficulty",
+    "building/item count",
+    "events",
+    "goals",
+    "map size",
+    "day length",
+    "season length",
+    "crop count",
+    "animal count",
+    "energy drain",
+    "festival count"
+   ],
+   "themes": [
+    "forest",
+    "city",
+    "ocean",
+    "desert"
+   ],
+   "signature_moments": [
+    "first harvest",
+    "first animal",
+    "festival"
+   ],
+   "onboarding": "One plot, one seed, one shipping bin.",
+   "ending": "Year-end evaluation or open-ended farm.",
+   "avoid": "Waiting without tasks, obscure shipping rules, and energy walls."
+  },
+  "city_builder": {
+   "name": "City builder",
+   "family": "Simulation",
+   "about": "Zone land, build roads and power, keep the citizens happy.",
+   "engine": "sim",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "snes"
+   ],
+   "controls": "Stylus places buildings; D-pad scrolls",
+   "touch_layout": "quickbar",
+   "default_music": "vapor_sunset",
+   "default_art": "blocky",
+   "core_loop": "Place roads, zones and services, balance the budget, and watch the city grow.",
+   "goal": "Reach a population, happiness or profit milestone.",
+   "fail": "Bankruptcy, collapse, happiness at zero, or a deadline missed.",
+   "progression": "Needs layer (power, water, jobs, health); new buildings unlock as population rises.",
+   "session": "20-60 minute sessions; one in-game day or season is a natural stop.",
+   "curve": "Needs expand in layers; each season or tier adds one system, then efficiency pressure rises.",
+   "units": "Tiles, zones, buildings, districts, milestones.",
+   "options": [
+    "starting money",
+    "day or season length",
+    "economy difficulty",
+    "building/item count",
+    "events",
+    "goals",
+    "map size",
+    "starting funds",
+    "tax rate",
+    "service costs",
+    "disaster frequency",
+    "milestone goals"
+   ],
+   "themes": [
+    "city",
+    "desert",
+    "ocean",
+    "forest"
+   ],
+   "signature_moments": [
+    "first skyline",
+    "traffic fix",
+    "budget crisis"
+   ],
+   "onboarding": "Flat plot, one road, one power plant, one house.",
+   "ending": "Metropolis milestone; sandbox continues.",
+   "avoid": "Hidden demand formulas and death spirals without warnings."
+  },
+  "god_sim": {
+   "name": "Planet / god sim",
+   "family": "Simulation",
+   "about": "Shape a whole world: climate, life and civilisation.",
+   "engine": "sim",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "snes"
+   ],
+   "controls": "Stylus tools, map on the touch screen",
+   "touch_layout": "mapscreen",
+   "default_music": "cloud_static",
+   "default_art": "realistic",
+   "core_loop": "Shape a world with broad tools and watch life and civilisation respond.",
+   "goal": "Guide a species or civilisation to a target stage.",
+   "fail": "Bankruptcy, collapse, happiness at zero, or a deadline missed.",
+   "progression": "Eras unlock new tools and hazards; the world grows more complex.",
+   "session": "20-60 minute sessions; one in-game day or season is a natural stop.",
+   "curve": "Needs expand in layers; each season or tier adds one system, then efficiency pressure rises.",
+   "units": "Eras, species, biomes, disasters, milestones.",
+   "options": [
+    "starting money",
+    "day or season length",
+    "economy difficulty",
+    "building/item count",
+    "events",
+    "goals",
+    "map size",
+    "planet size",
+    "era length",
+    "disaster rate",
+    "species traits",
+    "intervention cost",
+    "win condition"
+   ],
+   "themes": [
+    "space",
+    "ocean",
+    "desert",
+    "forest",
+    "ice"
+   ],
+   "signature_moments": [
+    "first life",
+    "first city",
+    "mass extinction"
+   ],
+   "onboarding": "One continent, one tool, one simple organism.",
+   "ending": "Singularity or space age.",
+   "avoid": "Opaque simulation, no feedback, and runaway collapse."
+  },
+  "fighting": {
+   "name": "1-on-1 fighting",
+   "family": "Fighting",
+   "about": "Two fighters, special moves from button combos, rounds and a timer.",
+   "engine": "fight",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "D-pad + 4 attack buttons, touch specials",
+   "touch_layout": "stats",
+   "default_music": "metal_gallop",
+   "default_art": "realistic",
+   "core_loop": "Read the opponent, move, block, strike and use specials to win rounds.",
+   "goal": "Win the match by KO, ring-out or time.",
+   "fail": "Health depleted, ring-out, or time expires with fewer points.",
+   "progression": "Opponents add behaviours and counters; the ladder tests defence and matchup knowledge.",
+   "session": "2-4 minute rounds; a 20-40 minute ladder.",
+   "curve": "One new move or opponent behaviour per fight; later opponents counter the habits the player relied on.",
+   "units": "Rounds, matches, arcade ladder, training.",
+   "options": [
+    "rounds and time",
+    "health and damage",
+    "move list",
+    "AI skill",
+    "ring size",
+    "finishers",
+    "difficulty"
+   ],
+   "themes": [
+    "city",
+    "castle",
+    "factory",
+    "space"
+   ],
+   "signature_moments": [
+    "first combo",
+    "perfect round",
+    "finisher"
+   ],
+   "onboarding": "Training dummy that telegraphs one punch.",
+   "ending": "Final rival and title.",
+   "avoid": "Unblockable combos, input reading, and unclear hitboxes."
+  },
+  "wrestling": {
+   "name": "Wrestling",
+   "family": "Fighting",
+   "about": "Grapples, strikes, reversals, pins and submissions in the ring; create-a-wrestler with face wraps.",
+   "engine": "wrestle",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "D-pad move, B strike, A grapple, R run, touch finishers",
+   "touch_layout": "command",
+   "default_music": "metal_doom",
+   "default_art": "realistic",
+   "core_loop": "Grapple, strike, reverse, wear down and pin or submit the opponent.",
+   "goal": "Win by pinfall, submission or judges decision.",
+   "fail": "Health depleted, ring-out, or time expires with fewer points.",
+   "progression": "Opponents counter more; stipulations add rules; the title ladder rises.",
+   "session": "2-4 minute rounds; a 20-40 minute ladder.",
+   "curve": "One new move or opponent behaviour per fight; later opponents counter the habits the player relied on.",
+   "units": "Matches, events, title ladder, create-a-wrestler.",
+   "options": [
+    "rounds and time",
+    "health and damage",
+    "move list",
+    "AI skill",
+    "ring size",
+    "finishers",
+    "difficulty",
+    "match rules",
+    "reversal window",
+    "finisher count",
+    "roster size"
+   ],
+   "themes": [
+    "city",
+    "factory",
+    "castle"
+   ],
+   "signature_moments": [
+    "first reversal",
+    "finisher",
+    "title win"
+   ],
+   "onboarding": "One slow opponent that teaches grapple and reversal.",
+   "ending": "Title defence.",
+   "avoid": "Mash-only reversals, unclear stamina, and long dead time."
+  },
+  "beat_em_up": {
+   "name": "Beat-em-up",
+   "family": "Fighting",
+   "about": "Walk right and fight waves of enemies with combos and throws.",
+   "engine": "brawler",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "D-pad move, B attack, A jump",
+   "touch_layout": "stats",
+   "default_music": "metal_thrash",
+   "default_art": "classic",
+   "core_loop": "Walk right, fight waves of enemies with combos, throws and crowd control.",
+   "goal": "Clear the stage and beat the boss.",
+   "fail": "Health depleted, ring-out, or time expires with fewer points.",
+   "progression": "New enemy types and weapons appear; waves grow and mix.",
+   "session": "2-4 minute rounds; a 20-40 minute ladder.",
+   "curve": "One new move or opponent behaviour per fight; later opponents counter the habits the player relied on.",
+   "units": "Stages, waves, bosses, playable characters.",
+   "options": [
+    "rounds and time",
+    "health and damage",
+    "move list",
+    "AI skill",
+    "ring size",
+    "finishers",
+    "difficulty",
+    "wave count",
+    "enemy mix",
+    "combo length",
+    "weapon drops",
+    "health pickups"
+   ],
+   "themes": [
+    "city",
+    "factory",
+    "cave",
+    "castle"
+   ],
+   "signature_moments": [
+    "first crowd",
+    "weapon pickup",
+    "boss"
+   ],
+   "onboarding": "Two slow enemies and one combo.",
+   "ending": "Final boss.",
+   "avoid": "Off-screen attacks, stun-lock, and repetitive waves."
+  },
+  "shooter_fps": {
+   "name": "First-person shooter",
+   "family": "Shooter",
+   "about": "Explore levels in first person and complete missions.",
+   "engine": "fps",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "psx",
+    "n64"
+   ],
+   "controls": "D-pad move, stylus aim, L fire",
+   "touch_layout": "quickbar",
+   "default_music": "cloud_purple",
+   "default_art": "realistic",
+   "core_loop": "Move, aim, shoot, take cover and manage ammo and health.",
+   "goal": "Complete the mission objective and reach extraction.",
+   "fail": "Health or shield depleted, ammo gone at the wrong time, or the objective lost.",
+   "progression": "Missions add weapons, enemy behaviours and cover rules; ammo and health pressure rises.",
+   "session": "10-20 minute missions.",
+   "curve": "One new weapon, enemy or cover rule per mission; ammo and health pressure rises.",
+   "units": "Missions, objectives, weapons, enemy types.",
+   "options": [
+    "weapon roster",
+    "ammo",
+    "enemy density",
+    "AI accuracy",
+    "health or shield",
+    "mission length",
+    "cover density",
+    "difficulty"
+   ],
+   "themes": [
+    "factory",
+    "city",
+    "space",
+    "cave",
+    "desert"
+   ],
+   "signature_moments": [
+    "first firefight",
+    "new weapon",
+    "set-piece"
+   ],
+   "onboarding": "One corridor, one target, one reload.",
+   "ending": "Final mission or boss.",
+   "avoid": "Hitscan enemies off-screen, unclear hit feedback, and ammo starvation."
+  },
+  "shooter_tps": {
+   "name": "Third-person shooter / war game",
+   "family": "Shooter",
+   "about": "Squad up, take cover and push across the battlefield.",
+   "engine": "fps",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "psx",
+    "n64"
+   ],
+   "controls": "Stick move, R aim, L fire, touch squad map",
+   "touch_layout": "mapscreen",
+   "default_music": "metal_doom",
+   "default_art": "realistic",
+   "core_loop": "Move in third person, use cover, aim and push with a squad.",
+   "goal": "Take the objective and survive the counterattack.",
+   "fail": "Health or shield depleted, ammo gone at the wrong time, or the objective lost.",
+   "progression": "New cover layouts, squad tools and enemy flankers; objectives chain.",
+   "session": "10-20 minute missions.",
+   "curve": "One new weapon, enemy or cover rule per mission; ammo and health pressure rises.",
+   "units": "Missions, squads, cover arenas, bosses.",
+   "options": [
+    "weapon roster",
+    "ammo",
+    "enemy density",
+    "AI accuracy",
+    "health or shield",
+    "mission length",
+    "cover density",
+    "difficulty",
+    "camera shoulder",
+    "squad size",
+    "enemy flanking"
+   ],
+   "themes": [
+    "city",
+    "desert",
+    "factory",
+    "forest"
+   ],
+   "signature_moments": [
+    "first flank",
+    "squad revive",
+    "last stand"
+   ],
+   "onboarding": "One cover lane and one enemy.",
+   "ending": "Final push.",
+   "avoid": "Camera occlusion, allies blocking shots, and unclear cover."
+  },
+  "rail_shooter": {
+   "name": "3D rail shooter",
+   "family": "Shooter",
+   "about": "Fly through space on a set path, shoot everything, dodge.",
+   "engine": "rail3d",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "D-pad steer, B fire, A bomb",
+   "touch_layout": "stats",
+   "default_music": "orchestral_epic",
+   "default_art": "realistic",
+   "core_loop": "Fly a set path, aim and shoot, dodge hazards, and manage bombs.",
+   "goal": "Survive the route and beat the boss.",
+   "fail": "Health or shield depleted, ammo gone at the wrong time, or the objective lost.",
+   "progression": "Routes add enemy formations and hazards; speed and bullet density rise.",
+   "session": "10-20 minute missions.",
+   "curve": "One new weapon, enemy or cover rule per mission; ammo and health pressure rises.",
+   "units": "Routes, waves, bosses, score ranks.",
+   "options": [
+    "weapon roster",
+    "ammo",
+    "enemy density",
+    "AI accuracy",
+    "health or shield",
+    "mission length",
+    "cover density",
+    "difficulty",
+    "route length",
+    "bullet speed",
+    "bomb count",
+    "lock-on",
+    "score multiplier"
+   ],
+   "themes": [
+    "space",
+    "city",
+    "factory",
+    "ocean"
+   ],
+   "signature_moments": [
+    "first boss",
+    "barrel roll",
+    "score chain"
+   ],
+   "onboarding": "Empty route with one slow target.",
+   "ending": "Final boss.",
+   "avoid": "Off-screen bullets, unclear hitbox, and no dodge feedback."
+  },
+  "shmup": {
+   "name": "Shoot-em-up (2D)",
+   "family": "Shooter",
+   "about": "A ship, endless bullets, power-ups and big bosses.",
+   "engine": "shmup",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "D-pad fly, B fire",
+   "touch_layout": "stats",
+   "default_music": "metal_thrash",
+   "default_art": "blocky",
+   "core_loop": "Fly, dodge bullet patterns, shoot and collect power-ups.",
+   "goal": "Survive the waves, beat the boss and score.",
+   "fail": "Health or shield depleted, ammo gone at the wrong time, or the objective lost.",
+   "progression": "Patterns layer and speed up; power-ups change the shot; bosses test routing.",
+   "session": "10-20 minute missions.",
+   "curve": "One new weapon, enemy or cover rule per mission; ammo and health pressure rises.",
+   "units": "Stages, waves, bosses, loops.",
+   "options": [
+    "weapon roster",
+    "ammo",
+    "enemy density",
+    "AI accuracy",
+    "health or shield",
+    "mission length",
+    "cover density",
+    "difficulty",
+    "ship speed",
+    "shot type",
+    "power-up rate",
+    "bullet density",
+    "lives",
+    "bombs",
+    "score chain"
+   ],
+   "themes": [
+    "space",
+    "ocean",
+    "factory",
+    "fire"
+   ],
+   "signature_moments": [
+    "first dense pattern",
+    "power-up",
+    "boss"
+   ],
+   "onboarding": "Slow single bullets and one weak enemy.",
+   "ending": "Final boss and score.",
+   "avoid": "Unreadable bullets, tiny hitboxes, and unfair spawns."
+  },
+  "vehicle_combat": {
+   "name": "Vehicle combat",
+   "family": "Racing",
+   "about": "Armed cars in an arena; last one driving wins.",
+   "engine": "race3d",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "psx",
+    "n64"
+   ],
+   "controls": "D-pad steer, A gas, B fire",
+   "touch_layout": "stats",
+   "default_music": "metal_gallop",
+   "default_art": "realistic",
+   "core_loop": "Drive, aim and fire while managing speed and armour.",
+   "goal": "Destroy the opposing vehicles or capture the objective.",
+   "fail": "Finish outside the required position or miss the time.",
+   "progression": "Arenas add weapons, hazards and faster opponents.",
+   "session": "3-6 minute races; a 15-30 minute cup.",
+   "curve": "Track complexity and speed class rise; AI improves; one new mechanic per cup.",
+   "units": "Arenas, vehicles, weapons, tournaments.",
+   "options": [
+    "laps",
+    "rivals",
+    "speed class",
+    "AI skill",
+    "track count",
+    "vehicles",
+    "items",
+    "weather",
+    "vehicle handling",
+    "weapon loadout",
+    "armour",
+    "arena size",
+    "match length"
+   ],
+   "themes": [
+    "desert",
+    "city",
+    "factory",
+    "fire"
+   ],
+   "signature_moments": [
+    "first takedown",
+    "weapon pickup",
+    "last car"
+   ],
+   "onboarding": "Open arena and one slow target.",
+   "ending": "Final tournament.",
+   "avoid": "Bad handling, camera spin, and unreadable damage."
+  },
+  "racing": {
+   "name": "Racing",
+   "family": "Racing",
+   "about": "Laps, opponents, boosts and a finish line.",
+   "engine": "race3d",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx",
+    "n64"
+   ],
+   "controls": "A gas, B brake, R drift, touch track map",
+   "touch_layout": "mapscreen",
+   "default_music": "vapor_sunset",
+   "default_art": "realistic",
+   "core_loop": "Drive the racing line, brake or drift, manage speed and overtake.",
+   "goal": "Finish first or beat the target time.",
+   "fail": "Finish outside the required position or miss the time.",
+   "progression": "Tracks add corners, weather and speed classes; AI improves.",
+   "session": "3-6 minute races; a 15-30 minute cup.",
+   "curve": "Track complexity and speed class rise; AI improves; one new mechanic per cup.",
+   "units": "Races, cups, championships, time trials.",
+   "options": [
+    "laps",
+    "rivals",
+    "speed class",
+    "AI skill",
+    "track count",
+    "vehicles",
+    "items",
+    "weather"
+   ],
+   "themes": [
+    "city",
+    "desert",
+    "ice",
+    "forest",
+    "factory"
+   ],
+   "signature_moments": [
+    "first overtake",
+    "final lap",
+    "photo finish"
+   ],
+   "onboarding": "Wide oval, no rivals, one lap.",
+   "ending": "Final cup or championship.",
+   "avoid": "Rubber-band AI, invisible walls, and a camera that hides the corner."
+  },
+  "kart_racing": {
+   "name": "Kart racing",
+   "family": "Racing",
+   "about": "Cute karts, items to throw, shortcuts and battle mode.",
+   "engine": "race3d",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "snes",
+    "n64"
+   ],
+   "controls": "A gas, R hop/drift, L item",
+   "touch_layout": "mapscreen",
+   "default_music": "world_brazil",
+   "default_art": "cute",
+   "core_loop": "Race cute karts, drift, collect items and use shortcuts.",
+   "goal": "Win the cup or the battle.",
+   "fail": "Finish outside the required position or miss the time.",
+   "progression": "Cups add track complexity, items and faster classes.",
+   "session": "3-6 minute races; a 15-30 minute cup.",
+   "curve": "Track complexity and speed class rise; AI improves; one new mechanic per cup.",
+   "units": "Cups, tracks, battle arenas, characters.",
+   "options": [
+    "laps",
+    "rivals",
+    "speed class",
+    "AI skill",
+    "track count",
+    "vehicles",
+    "items",
+    "weather",
+    "drift",
+    "battle mode"
+   ],
+   "themes": [
+    "forest",
+    "city",
+    "ice",
+    "fire",
+    "space"
+   ],
+   "signature_moments": [
+    "first drift",
+    "item hit",
+    "final lap"
+   ],
+   "onboarding": "Wide track, no items, one lap.",
+   "ending": "Final cup and unlock.",
+   "avoid": "Unfair items, rubber-banding, and unclear shortcuts."
+  },
+  "trick_sports": {
+   "name": "Skate / BMX / snowboard tricks",
+   "family": "Sports",
+   "about": "Big parks, combos of tricks, grinds and a score attack timer.",
+   "engine": "trick3d",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "psx",
+    "n64"
+   ],
+   "controls": "D-pad + A ollie, B grab, R spin",
+   "touch_layout": "stats",
+   "default_music": "cloud_screw",
+   "default_art": "realistic",
+   "core_loop": "Ride, find a line, chain tricks and grinds, and land cleanly for score.",
+   "goal": "Hit the score target or complete the run.",
+   "fail": "Score deficit when the clock or innings end.",
+   "progression": "Parks add bigger obstacles and trick types; combos require linking.",
+   "session": "5-15 minute matches.",
+   "curve": "A new play or opponent tactic each match; score pressure rises.",
+   "units": "Parks, runs, goals, score ranks.",
+   "options": [
+    "match length",
+    "team size",
+    "AI skill",
+    "rules",
+    "difficulty",
+    "court or field",
+    "players",
+    "park layout",
+    "timer",
+    "trick list",
+    "grind rails",
+    "score target",
+    "bail penalty"
+   ],
+   "themes": [
+    "city",
+    "factory",
+    "desert",
+    "ice"
+   ],
+   "signature_moments": [
+    "first combo",
+    "big air",
+    "perfect line"
+   ],
+   "onboarding": "Flat park, one ramp, one trick.",
+   "ending": "Final park or session.",
+   "avoid": "Fiddly inputs, unclear landings, and camera clipping."
+  },
+  "basketball": {
+   "name": "Arcade basketball",
+   "family": "Sports",
+   "about": "2-on-2 dunks, turbo, on-fire streaks.",
+   "engine": "sports",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "A shoot, B pass, R turbo",
+   "touch_layout": "stats",
+   "default_music": "cloud_purple",
+   "default_art": "realistic",
+   "core_loop": "Pass, dribble, shoot or dunk, defend and manage the clock.",
+   "goal": "Score more points before the buzzer.",
+   "fail": "Score deficit when the clock or innings end.",
+   "progression": "Opponents defend better; new plays and shot types unlock.",
+   "session": "5-15 minute matches.",
+   "curve": "A new play or opponent tactic each match; score pressure rises.",
+   "units": "Matches, tournaments, challenge modes.",
+   "options": [
+    "match length",
+    "team size",
+    "AI skill",
+    "rules",
+    "difficulty",
+    "court or field",
+    "players",
+    "shot meter",
+    "turbo"
+   ],
+   "themes": [
+    "city",
+    "factory"
+   ],
+   "signature_moments": [
+    "first dunk",
+    "buzzer beater",
+    "on-fire streak"
+   ],
+   "onboarding": "Practice shot, then a short match.",
+   "ending": "Tournament final.",
+   "avoid": "Unclear shot timing, unfair steals, and slow restarts."
+  },
+  "baseball": {
+   "name": "Baseball",
+   "family": "Sports",
+   "about": "Pitch, bat and field through 9 innings.",
+   "engine": "sports",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "A swing/pitch, D-pad aim",
+   "touch_layout": "stats",
+   "default_music": "world_latin",
+   "default_art": "classic",
+   "core_loop": "Pitch, read the ball, swing and field through innings.",
+   "goal": "Score more runs over the innings.",
+   "fail": "Score deficit when the clock or innings end.",
+   "progression": "Pitchers add speed and breaking balls; fielding situations get harder.",
+   "session": "5-15 minute matches.",
+   "curve": "A new play or opponent tactic each match; score pressure rises.",
+   "units": "Innings, games, season.",
+   "options": [
+    "match length",
+    "team size",
+    "AI skill",
+    "rules",
+    "difficulty",
+    "court or field",
+    "players",
+    "innings",
+    "pitch speed",
+    "bat window",
+    "field size"
+   ],
+   "themes": [
+    "city",
+    "forest"
+   ],
+   "signature_moments": [
+    "first home run",
+    "double play",
+    "final out"
+   ],
+   "onboarding": "Batting practice with slow pitches.",
+   "ending": "Final game or season.",
+   "avoid": "Tiny timing windows and an unclear strike zone."
+  },
+  "puzzle_falling": {
+   "name": "Falling-block puzzle",
+   "family": "Puzzle",
+   "about": "Pieces fall; match or clear lines before the board fills.",
+   "engine": "puzzle",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "D-pad move, A rotate",
+   "touch_layout": "stats",
+   "default_music": "vapor_mall",
+   "default_art": "cute",
+   "core_loop": "Move and rotate falling pieces, clear lines or matches, and keep the board alive.",
+   "goal": "Survive, score, and clear the target.",
+   "fail": "The board fills, time runs out, or moves run out.",
+   "progression": "Speed rises and new pieces appear; board pressure grows.",
+   "session": "2-10 minute boards.",
+   "curve": "A new piece or rule every few boards; speed or board pressure rises.",
+   "units": "Levels, speed tiers, endless score.",
+   "options": [
+    "grid size",
+    "speed",
+    "piece set",
+    "level count",
+    "hints",
+    "time or move limit",
+    "difficulty",
+    "fall speed",
+    "garbage",
+    "level target",
+    "hold and next pieces"
+   ],
+   "themes": [
+    "city",
+    "space",
+    "factory",
+    "ocean"
+   ],
+   "signature_moments": [
+    "first combo",
+    "four-line clear",
+    "speed peak"
+   ],
+   "onboarding": "Slow pieces, empty board, one line target.",
+   "ending": "Level 99 or endless.",
+   "avoid": "Unreadable pieces, unfair garbage, and lag."
+  },
+  "breakout": {
+   "name": "Ball-and-paddle arcade",
+   "family": "Puzzle",
+   "about": "Bounce a ball to break every block on the screen.",
+   "engine": "puzzle",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "D-pad or stylus moves the paddle",
+   "touch_layout": "stats",
+   "default_music": "chip_adventure",
+   "default_art": "blocky",
+   "core_loop": "Move the paddle, bounce the ball, break blocks and catch power-ups.",
+   "goal": "Clear all blocks without losing the ball.",
+   "fail": "The board fills, time runs out, or moves run out.",
+   "progression": "Layouts add armoured blocks, movers and multiple balls; speed rises.",
+   "session": "2-10 minute boards.",
+   "curve": "A new piece or rule every few boards; speed or board pressure rises.",
+   "units": "Levels, worlds, boss blocks.",
+   "options": [
+    "grid size",
+    "speed",
+    "piece set",
+    "level count",
+    "hints",
+    "time or move limit",
+    "difficulty",
+    "paddle size",
+    "ball speed",
+    "block layout",
+    "power-ups",
+    "lives"
+   ],
+   "themes": [
+    "space",
+    "cave",
+    "factory",
+    "city"
+   ],
+   "signature_moments": [
+    "first multi-ball",
+    "last block",
+    "boss"
+   ],
+   "onboarding": "Wide paddle, slow ball, one row.",
+   "ending": "Final layout.",
+   "avoid": "Tiny paddles, blind angles, and unwinnable layouts."
+  },
+  "memory_puzzle": {
+   "name": "Puzzle / memory",
+   "family": "Puzzle",
+   "about": "Flip cards, match pairs, remember patterns; perfect for touch.",
+   "engine": "puzzle",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "Stylus taps cards",
+   "touch_layout": "controller",
+   "default_music": "world_indonesia",
+   "default_art": "cute",
+   "core_loop": "Flip cards, remember positions, and match pairs or patterns.",
+   "goal": "Match all pairs in as few moves or as little time as possible.",
+   "fail": "The board fills, time runs out, or moves run out.",
+   "progression": "Grids grow and patterns get subtler; limits tighten.",
+   "session": "2-10 minute boards.",
+   "curve": "A new piece or rule every few boards; speed or board pressure rises.",
+   "units": "Boards, levels, themes, daily puzzles.",
+   "options": [
+    "grid size",
+    "speed",
+    "piece set",
+    "level count",
+    "hints",
+    "time or move limit",
+    "difficulty",
+    "time limit",
+    "move limit",
+    "card art",
+    "peek time"
+   ],
+   "themes": [
+    "forest",
+    "city",
+    "ocean",
+    "space"
+   ],
+   "signature_moments": [
+    "first perfect board",
+    "memory chain",
+    "last pair"
+   ],
+   "onboarding": "2x2 board with two pairs.",
+   "ending": "Final board.",
+   "avoid": "Too many cards too soon and unreadable art."
+  },
+  "minigames": {
+   "name": "Minigame collection",
+   "family": "Party",
+   "about": "Lots of tiny games in one cartridge, like a party pack.",
+   "engine": "puzzle",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "snes",
+    "psx"
+   ],
+   "controls": "Different per minigame; touch menus",
+   "touch_layout": "command",
+   "default_music": "world_balkan",
+   "default_art": "cute",
+   "core_loop": "Switch between short, self-contained challenges with one rule each.",
+   "goal": "Win enough rounds or points across the set.",
+   "fail": "A minigame is lost or the score stays behind.",
+   "progression": "Minigames rotate and combine; later rounds add speed or rule twists.",
+   "session": "5-20 minute rounds.",
+   "curve": "Short variety, rising stakes, then a final bonus round.",
+   "units": "Rounds, minigames, cups, score.",
+   "options": [
+    "round count",
+    "minigame pool",
+    "players",
+    "scoring",
+    "difficulty",
+    "bonus rounds"
+   ],
+   "themes": [
+    "city",
+    "space",
+    "forest",
+    "factory"
+   ],
+   "signature_moments": [
+    "first win",
+    "surprise mode",
+    "final bonus"
+   ],
+   "onboarding": "One simple minigame with a demo.",
+   "ending": "Award ceremony.",
+   "avoid": "Long instructions, dead time, and unequal teams."
+  },
+  "music_maker": {
+   "name": "Music maker (Memphis Sigil)",
+   "family": "Creative",
+   "about": "A pocket DS music workstation: 8-row drum machine, 16-step sequencer, 5 patterns + song chain, 808 bass and 12 original sounds. Grooves from the KORG M01, drum tuning from the Korg DS-10.",
+   "engine": "music",
+   "status": "ready",
+   "consoles": [
+    "ds"
+   ],
+   "controls": "Stylus on the step grid and pads; X play, Y record, L/R pattern, Up/Down tempo",
+   "touch_layout": "controller",
+   "default_music": "cloud_static",
+   "default_art": "realistic",
+   "core_loop": "Place notes and steps, choose instruments, and build loops into a song.",
+   "goal": "Create and save a song, or complete a challenge track.",
+   "fail": "No fail state; the limits are time, pages or undo mistakes.",
+   "progression": "Tools unlock (instruments, effects, pattern length); challenges add constraints.",
+   "session": "10-30 minutes of making.",
+   "curve": "New tools and materials unlock; prompts become more complex.",
+   "units": "Patterns, tracks, songs, challenges.",
+   "options": [
+    "canvas or page count",
+    "tool set",
+    "palette",
+    "undo",
+    "save slots",
+    "prompts",
+    "music",
+    "tempo",
+    "instruments",
+    "pattern length",
+    "effects",
+    "song chain",
+    "metronome"
+   ],
+   "themes": [
+    "city",
+    "space",
+    "factory"
+   ],
+   "signature_moments": [
+    "first loop",
+    "drop",
+    "full song"
+   ],
+   "onboarding": "One drum loop with four steps.",
+   "ending": "Save or share the song.",
+   "avoid": "Tiny touch targets, no undo, and confusing transport."
+  },
+  "adventure_explore": {
+   "name": "3D open adventure",
+   "family": "Adventure",
+   "about": "Tombs, traps, climbing and puzzles in big 3D spaces.",
+   "engine": "plat3d",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "psx",
+    "n64"
+   ],
+   "controls": "Stick move, A jump, B action, touch inventory",
+   "touch_layout": "mapscreen",
+   "default_music": "world_mideast",
+   "default_art": "realistic",
+   "core_loop": "Explore 3D ruins, climb, solve traps and find treasure.",
+   "goal": "Recover the relic and escape.",
+   "fail": "Health depleted, a key item missed, or the quest state becomes impossible.",
+   "progression": "Areas add traversal tools and trap types; puzzles combine.",
+   "session": "10-30 minute exploration chunks; 1-2 dungeons a sitting.",
+   "curve": "Each area introduces one traversal or combat tool; later areas combine tools and ask for route planning.",
+   "units": "Areas, tombs, puzzles, treasures.",
+   "options": [
+    "map size",
+    "dungeon or area count",
+    "item gating",
+    "combat difficulty",
+    "puzzle density",
+    "hint system",
+    "save points",
+    "area size",
+    "trap density",
+    "climb and jump",
+    "puzzle count",
+    "camera"
+   ],
+   "themes": [
+    "cave",
+    "desert",
+    "castle",
+    "ocean",
+    "forest"
+   ],
+   "signature_moments": [
+    "first tomb",
+    "trap escape",
+    "relic"
+   ],
+   "onboarding": "One corridor, one jump, one switch.",
+   "ending": "Relic secured and escape.",
+   "avoid": "Unclear ledges, instant deaths, and mazes without landmarks."
+  },
+  "survival_rpg": {
+   "name": "Survival action RPG (post-apocalyptic)",
+   "family": "RPG",
+   "about": "Post-apocalyptic Appalachian action RPG: survive alien-virus infected, scavenge, join factions, rebuild settlements and a government, then the Robot War. 30-50 compact connected maps.",
+   "engine": "topdown",
+   "status": "blueprint",
+   "consoles": [
+    "ds"
+   ],
+   "controls": "D-pad move, A attack/talk, B item, touch: map, inventory, settlement menu",
+   "touch_layout": "command",
+   "default_music": "metal_doom",
+   "default_art": "realistic",
+   "core_loop": "Scavenge, fight, manage hunger and health, build settlements and choose factions.",
+   "goal": "Survive and complete the main faction or robot-war story.",
+   "fail": "The party is defeated, a resource runs out, or a quest is failed; reload or retry.",
+   "progression": "Regions and factions unlock gear, allies and settlement systems; threats scale.",
+   "session": "15-40 minute chunks; towns and one dungeon per sitting.",
+   "curve": "Each chapter adds a party member, skill or dungeon rule; encounters rise, then a boss tests resource management.",
+   "units": "Maps, settlements, quests, factions, chapters.",
+   "options": [
+    "party size",
+    "classes and stats",
+    "XP and gold curve",
+    "encounter rate",
+    "quest count",
+    "difficulty",
+    "inventory size",
+    "save points",
+    "survival needs",
+    "combat difficulty",
+    "faction reputation",
+    "settlement count",
+    "resource rate"
+   ],
+   "themes": [
+    "desert",
+    "forest",
+    "factory",
+    "city",
+    "cave"
+   ],
+   "signature_moments": [
+    "first settlement",
+    "faction choice",
+    "robot war"
+   ],
+   "onboarding": "One ruined town, one scavenge run, one safe NPC.",
+   "ending": "Final faction choice and epilogue.",
+   "avoid": "Resource starvation, unclear reputation, and unwinnable builds."
+  },
+  "crafting_sim": {
+   "name": "Crafting / jewelry life sim",
+   "family": "Simulation",
+   "about": "Cozy town life sim: make jewelry on the touch screen, befriend social circles, take commissions, grow a jewelry business.",
+   "engine": "world3d",
+   "status": "blueprint",
+   "consoles": [
+    "ds"
+   ],
+   "controls": "D-pad walk, A talk; jewelry design on the touch screen",
+   "touch_layout": "command",
+   "default_music": "vapor_mall",
+   "default_art": "cute",
+   "core_loop": "Gather materials, design and craft items, take commissions and grow a business.",
+   "goal": "Reach a business or friendship milestone.",
+   "fail": "Bankruptcy, collapse, happiness at zero, or a deadline missed.",
+   "progression": "Materials and tools unlock; customers ask for more complex designs; shop tiers rise.",
+   "session": "20-60 minute sessions; one in-game day or season is a natural stop.",
+   "curve": "Needs expand in layers; each season or tier adds one system, then efficiency pressure rises.",
+   "units": "Days, commissions, designs, shop tiers, relationships.",
+   "options": [
+    "starting money",
+    "day or season length",
+    "economy difficulty",
+    "building/item count",
+    "events",
+    "goals",
+    "map size",
+    "day length",
+    "material count",
+    "design parts",
+    "customer difficulty",
+    "rent and economy",
+    "friendship depth"
+   ],
+   "themes": [
+    "city",
+    "forest",
+    "ocean"
+   ],
+   "signature_moments": [
+    "first sale",
+    "first big commission",
+    "shop upgrade"
+   ],
+   "onboarding": "One material, one simple design, one customer.",
+   "ending": "Luxury brand milestone.",
+   "avoid": "Fiddly editors, unclear pricing, and grind."
+  },
+  "coloring_book": {
+   "name": "Coloring book (touch art)",
+   "family": "Creative",
+   "about": "Color cute line art (floral patterns, guinea pigs, rabbits, cats, ferrets, turtles, frogs, foods) with marker, paintbrush, pen and glitter pen in many colours; save designs in your notebook.",
+   "engine": "paint",
+   "status": "blueprint",
+   "consoles": [
+    "ds"
+   ],
+   "controls": "Stylus draws/fills; touch tool and colour palette; L/R undo/redo",
+   "touch_layout": "controller",
+   "default_music": "vapor_sunset",
+   "default_art": "cute",
+   "core_loop": "Pick a page, choose a tool and colour, fill or draw, and save.",
+   "goal": "Finish a picture or complete a set.",
+   "fail": "No fail state; the limits are time, pages or undo mistakes.",
+   "progression": "More pages and tools unlock; complex line art and glitter effects.",
+   "session": "10-30 minutes of making.",
+   "curve": "New tools and materials unlock; prompts become more complex.",
+   "units": "Pages, books, tool sets, saves.",
+   "options": [
+    "canvas or page count",
+    "tool set",
+    "palette",
+    "undo",
+    "save slots",
+    "prompts",
+    "music",
+    "page count",
+    "fill styles"
+   ],
+   "themes": [
+    "forest",
+    "ocean",
+    "city",
+    "space"
+   ],
+   "signature_moments": [
+    "first fill",
+    "glitter",
+    "gallery"
+   ],
+   "onboarding": "One large shape and one colour.",
+   "ending": "Gallery of finished pages.",
+   "avoid": "Tiny regions, no undo, and slow fill."
+  },
+  "military_shooter": {
+   "name": "Military shooter (story missions + zombie mode)",
+   "family": "Shooter",
+   "about": "Story campaign of modern-warfare missions: drones, microwave and sound weapons, psyops; weapon racks and in-mission choices on the bottom screen; mission map on the touch screen where you drop a flare to mark a spot; unlockable mission modes and a zombie survival mode.",
+   "engine": "fps",
+   "status": "blueprint",
+   "consoles": [
+    "ds"
+   ],
+   "controls": "D-pad move, stylus aim, L fire; touch weapon rack + map flare",
+   "touch_layout": "mapscreen",
+   "default_music": "metal_doom",
+   "default_art": "realistic",
+   "core_loop": "Move with a squad, use cover, complete mission objectives and manage the loadout.",
+   "goal": "Complete the campaign mission or survive the zombie waves.",
+   "fail": "Health or shield depleted, ammo gone at the wrong time, or the objective lost.",
+   "progression": "Missions add weapons, drones, enemy types and objectives; zombie waves escalate.",
+   "session": "10-20 minute missions.",
+   "curve": "One new weapon, enemy or cover rule per mission; ammo and health pressure rises.",
+   "units": "Missions, loadouts, waves, unlocks.",
+   "options": [
+    "weapon roster",
+    "ammo",
+    "enemy density",
+    "AI accuracy",
+    "health or shield",
+    "mission length",
+    "cover density",
+    "difficulty",
+    "weapon rack",
+    "loadout",
+    "drone support",
+    "zombie waves"
+   ],
+   "themes": [
+    "factory",
+    "city",
+    "desert",
+    "forest"
+   ],
+   "signature_moments": [
+    "first breach",
+    "drone call",
+    "zombie wave"
+   ],
+   "onboarding": "One corridor, one target, one reload.",
+   "ending": "Final mission.",
+   "avoid": "Off-screen hits, unclear objectives, and ammo starvation."
+  },
+  "job_sim": {
+   "name": "Job sim (convenience store, 3D)",
+   "family": "Simulation",
+   "about": "Run a shift in a real 3D store: ring up customers and count change, stock shelves from the back room, mop spills, stop shoplifters and survive a late-night robbery. GTA-style third-person controls, radar and HUD; customers have moods and idle animations (foot tapping, checking a watch).",
+   "engine": "arcade3d",
+   "status": "built",
+   "consoles": [
+    "pc",
+    "xbox"
+   ],
+   "controls": "Up/Down walk, Left/Right turn, hold C sprint, Z action, X shout / tackle",
+   "touch_layout": "command",
+   "default_music": "vapor_mall",
+   "default_art": "cute",
+   "core_loop": "Clock in, serve customers, stock, mop and ring up while keeping reputation and money up.",
+   "goal": "Finish the shift with the job and reputation intact.",
+   "fail": "Bankruptcy, collapse, happiness at zero, or a deadline missed.",
+   "progression": "Shifts add duties, rush periods, thieves and upgrades.",
+   "session": "20-60 minute sessions; one in-game day or season is a natural stop.",
+   "curve": "Needs expand in layers; each season or tier adds one system, then efficiency pressure rises.",
+   "units": "Shifts, days, job ranks, store upgrades.",
+   "options": [
+    "starting money",
+    "day or season length",
+    "economy difficulty",
+    "building/item count",
+    "events",
+    "goals",
+    "map size",
+    "shift length",
+    "customer rate",
+    "pay",
+    "reputation",
+    "thieves",
+    "store layout"
+   ],
+   "themes": [
+    "city",
+    "factory"
+   ],
+   "signature_moments": [
+    "first rush",
+    "thief",
+    "perfect shift"
+   ],
+   "onboarding": "One customer, one register, one task.",
+   "ending": "Promotion or store ownership.",
+   "avoid": "Confusing task priority, no feedback, and long waits."
+  },
+  "snowboarding": {
+   "name": "Snowboarding tricks",
+   "family": "Sports",
+   "about": "Big Air, Half Pipe and Slope Style: grabs, spins, rails and combos on the mountain.",
+   "engine": "trick3d",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "psx",
+    "n64"
+   ],
+   "controls": "D-pad + A ollie, B grab, R spin",
+   "touch_layout": "stats",
+   "default_music": "cloud_screw",
+   "default_art": "realistic",
+   "core_loop": "Ride downhill, carve, jump and chain tricks for score or time.",
+   "goal": "Finish the course or hit the score target.",
+   "fail": "Score deficit when the clock or innings end.",
+   "progression": "Slopes add jumps, rails and weather; trick chains score more.",
+   "session": "5-15 minute matches.",
+   "curve": "A new play or opponent tactic each match; score pressure rises.",
+   "units": "Slopes, events, score ranks.",
+   "options": [
+    "match length",
+    "team size",
+    "AI skill",
+    "rules",
+    "difficulty",
+    "court or field",
+    "players",
+    "slope length",
+    "jump count",
+    "trick list",
+    "timer",
+    "weather",
+    "bail penalty"
+   ],
+   "themes": [
+    "ice",
+    "forest",
+    "city"
+   ],
+   "signature_moments": [
+    "first big air",
+    "rail chain",
+    "perfect run"
+   ],
+   "onboarding": "Wide slope and one jump.",
+   "ending": "Final event.",
+   "avoid": "Fiddly landings and camera clipping."
+  },
+  "bmx": {
+   "name": "BMX freestyle",
+   "family": "Sports",
+   "about": "Street, Dirt and Vert: peg grinds, bar tricks, manuals and combos on a bike.",
+   "engine": "trick3d",
+   "status": "blueprint",
+   "consoles": [
+    "ds",
+    "psx",
+    "n64"
+   ],
+   "controls": "D-pad + A ollie, B grab, R spin",
+   "touch_layout": "stats",
+   "default_music": "cloud_screw",
+   "default_art": "realistic",
+   "core_loop": "Ride, pump, jump and chain tricks and grinds in a park.",
+   "goal": "Hit the score target or complete the run.",
+   "fail": "Score deficit when the clock or innings end.",
+   "progression": "Parks add bigger lines and trick types; combos link.",
+   "session": "5-15 minute matches.",
+   "curve": "A new play or opponent tactic each match; score pressure rises.",
+   "units": "Parks, runs, goals, score ranks.",
+   "options": [
+    "match length",
+    "team size",
+    "AI skill",
+    "rules",
+    "difficulty",
+    "court or field",
+    "players",
+    "park layout",
+    "timer",
+    "trick list",
+    "grind rails",
+    "score target",
+    "bail penalty"
+   ],
+   "themes": [
+    "city",
+    "factory",
+    "desert"
+   ],
+   "signature_moments": [
+    "first combo",
+    "big air",
+    "perfect line"
+   ],
+   "onboarding": "Flat park and one ramp.",
+   "ending": "Final park.",
+   "avoid": "Fiddly inputs and unclear landings."
+  },
+  "maze_chase": {
+   "name": "Maze chase",
+   "family": "Puzzle",
+   "about": "Eat every dot in the maze while ghosts chase you; big dots turn the tables. A Pac-Man style minigame that can also be a whole game.",
+   "engine": "arcade",
+   "status": "ready",
+   "consoles": [
+    "ds",
+    "pc"
+   ],
+   "controls": "D-pad moves",
+   "touch_layout": "controller",
+   "default_music": "world_indonesia",
+   "default_art": "cute",
+   "core_loop": "Move through a maze, eat all dots, avoid ghosts and use power pellets.",
+   "goal": "Clear the maze or survive the wave.",
+   "fail": "The board fills, time runs out, or moves run out.",
+   "progression": "Mazes add dead ends, faster ghosts and new ghost behaviours.",
+   "session": "2-10 minute boards.",
+   "curve": "A new piece or rule every few boards; speed or board pressure rises.",
+   "units": "Mazes, waves, score ranks.",
+   "options": [
+    "grid size",
+    "speed",
+    "piece set",
+    "level count",
+    "hints",
+    "time or move limit",
+    "difficulty",
+    "maze size",
+    "ghost speed",
+    "ghost count",
+    "power pellet time",
+    "fruit bonus",
+    "wave count"
+   ],
+   "themes": [
+    "city",
+    "cave",
+    "space"
+   ],
+   "signature_moments": [
+    "first power pellet",
+    "ghost chain",
+    "last dot"
+   ],
+   "onboarding": "Small maze and one slow ghost.",
+   "ending": "Final maze.",
+   "avoid": "Unfair ghost traps and blind corners."
+  }
+ }
+}

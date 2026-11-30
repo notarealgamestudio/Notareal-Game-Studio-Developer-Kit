@@ -76,7 +76,7 @@
     A.DEFAULTS = A.DEFAULTS || {};
     A.DEFAULTS.gradius = { title: 'Nova Run', lives: 5, speed: 3, fireRate: 8, color: '#4ae8ff', color2: '#ff5a5a' };
     A.MODES = A.MODES || {};
-    A.MODES.gradius = { name: 'Four-stage shoot-em-up campaign (carrier power-ups)', controls: 'D-pad move, Z fire, C Nova Bomb', genres: ['shmup', 'rail_shooter'] };
+    A.MODES.gradius = { name: 'Nova Run (four-stage Gradius-style campaign)', about: 'Four-stage shoot-em-up campaign (carrier power-ups)', controls: 'D-pad move, Z fire, C Nova Bomb', genres: ['shmup', 'rail_shooter'] };
 
     /* sanity: the campaign as data, so tools and tests can read it without starting a game */
     A.gradiusData = () => stages.map((st, i) => ({

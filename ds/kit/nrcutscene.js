@@ -33,7 +33,7 @@
     const TOPS = ['#3c78d8', '#d84a4a', '#4ad86a', '#d8c84a', '#8a4ad8', '#4ad8d8', '#d8844a', '#eeeeee', '#33333f', '#7a5ad8'];
     const PANTS = ['#2b3350', '#4a3a2a', '#2a4a3a', '#5a2a3a', '#333333', '#6a6a7a', '#8a6a4a', '#1a1a2a', '#4a5a7a', '#7a4a6a'];
     const TINT = { level: ['#8fc4e8', '#6aa860'], world: ['#9ed0a8', '#4a8a58'], arcade: ['#2a2a44', '#4a4a66'], level3d: ['#7a86a8', '#575f7a'], fight: ['#8a4a4a', '#5a3030'], puzzle: ['#3a5a7a', '#2a3a52'], sigil: ['#3a2a5a', '#241a3a'], bracelet: ['#c8a878', '#8a6a4a'], godsim: ['#12122a', '#221a3a'], berea: ['#8a8a5a', '#4a4a2a'], frontier: ['#e0b878', '#a87a48'], mhgb: ['#a8c878', '#5a7a3a'] };
-    const ENGINE_NAME = { level: 'Platformer level', world: 'Open world', arcade: 'Arcade engine', level3d: '3D map', fight: 'Fight ring', puzzle: 'Puzzle board', sigil: 'Rhythm set', bracelet: 'Bracelet shop', godsim: 'God sim', berea: 'Berea wasteland', frontier: 'Western town', mhgb: 'Moonlight Holler' };
+    const ENGINE_NAME = { level: 'Platformer level', world: 'Open world', arcade: 'Arcade engine', level3d: '3D map', fight: 'Fight ring', puzzle: 'Puzzle board', sigil: 'Rhythm set', bracelet: 'Bracelet shop', godsim: 'God sim', berea: 'Berea wasteland', frontier: 'Western town', mhgb: 'Farm & life sim (GBC)' };
     C.ENGINE_NAME = ENGINE_NAME;
 
     const num = (v, list) => list[Math.max(0, Math.min(list.length - 1, v | 0))];

@@ -6,6 +6,12 @@
 (function (root) {
     'use strict';
     const K = {};
+    /* The design library is data, so the same text feeds the browser AI, the node tests and the desktop model. */
+    const isNode = typeof module !== 'undefined' && typeof require === 'function';
+    const GK = (() => { try { return isNode ? require('../presets/game_knowledge.json') : (typeof GAME_KNOWLEDGE !== 'undefined' ? GAME_KNOWLEDGE : {}); } catch (e) { return {}; } })();
+    const WL = (() => { try { return isNode ? require('../presets/studio_worklog.json') : (typeof STUDIO_WORKLOG !== 'undefined' ? STUDIO_WORKLOG : {}); } catch (e) { return {}; } })();
+    K.GAME = GK;
+    K.WORKLOG = (WL && WL.entries) || [];
     K.CONSOLES = {
         ds: { name: 'Nintendo DS', cpu: 'ARM946E-S 67 MHz (ARM9) + ARM7 33 MHz', screen: 'two 256x192 screens, bottom is a resistive touch screen', ram: '4 MB main RAM, 656 KB VRAM',
             gfx: '2D engines A (top) and B (bottom), 4 text/affine BG layers each, 128 sprites each, 16-bit bitmap Mode 5, 3D engine on the top screen',
@@ -92,6 +98,68 @@
         let out = c ? `Console: ${c.name}. CPU ${c.cpu}. Screen ${c.screen}. RAM ${c.ram}. Graphics: ${c.gfx}. Sound: ${c.sound}. Input: ${c.input}. Notes: ${c.notes}\n` : '';
         if (hits.length) out += 'Known fixes that may apply:\n' + hits.map(h => `- ${h.fix.symptom} Cause: ${h.fix.cause} Fix: ${h.fix.fix}`).join('\n') + '\n';
         return out;
+    };
+    /* ---------------------------------------------------------------- design knowledge: basics, themes, progression and every game type */
+    const gameWords = s => String(s || '').toLowerCase().match(/[a-z0-9]{3,}/g) || [];
+    const GAME_STOP = /^(the|and|for|with|from|that|this|your|you|are|was|were|has|have|had|not|but|all|any|can|could|would|should|make|made|game|games|want|into|about|when|then|than|they|them|their|there|here|what|which|how|why|who|will|just|like|more|most|some|new|use|used|using|get|set|add|one|two|own|its|our|out|off|per|via|also|very|much|many|each|other|same|only|over|under|after|before|between|inside|outside|player|players|level|levels|mode|modes|design|create|idea|concept)$/;
+    const gameTokens = s => [...new Set(gameWords(s).filter(w => !GAME_STOP.test(w)))];
+    const gameHit = (hay, toks) => { const h = String(hay || '').toLowerCase(); return toks.reduce((n, w) => n + (h.includes(w) ? 1 : 0), 0); };
+    const gameArr = a => Array.isArray(a) ? a : [];
+    K.gameIds = () => Object.keys((K.GAME && K.GAME.genres) || {});
+    K.genre = id => ((K.GAME && K.GAME.genres) || {})[String(id || '')] || null;
+    K.theme = id => gameArr(K.GAME && K.GAME.themes).find(x => x.id === String(id || '')) || null;
+    K.progressionModel = id => gameArr(K.GAME && K.GAME.progression_models).find(x => x.id === String(id || '')) || null;
+    K.gameBrief = () => ({ basics: !!(K.GAME && K.GAME.basics), genres: K.gameIds().length, themes: gameArr(K.GAME && K.GAME.themes).length, progression: gameArr(K.GAME && K.GAME.progression_models).length, modes: gameArr(K.GAME && K.GAME.modes).length });
+    /* Pick the most relevant genre, theme and progression model for a request and return a compact prompt block. */
+    K.gameContext = (text, arg) => {
+        const opts = typeof arg === 'string' ? { genre: arg } : (arg || {}), raw = String(text || ''), toks = gameTokens(raw + ' ' + (opts.genre || '')), gs = (K.GAME && K.GAME.genres) || {};
+        let best = null, bestScore = 0;
+        for (const id of Object.keys(gs)) {
+            const g = gs[id]; if (!g) continue;
+            /* Name and id are strong signals; the about line is a hint. A random body word must not pick the game type. */
+            const s = (opts.genre === id ? 100 : 0)
+                + gameHit(g.name, toks) * 6
+                + gameHit(id.replace(/_/g, ' '), toks) * 5
+                + gameHit(g.about, toks) * 2
+                + gameHit(gameArr(g.themes).join(' '), toks) * 2
+                + gameHit([g.core_loop, g.progression, gameArr(g.options).join(' ')].join(' '), toks);
+            if (s > bestScore) { bestScore = s; best = id; }
+        }
+        if (bestScore < 4) { best = null; bestScore = 0; }
+        let theme = null, themeScore = 0;
+        for (const th of gameArr(K.GAME && K.GAME.themes)) {
+            const s = gameHit([th.id, th.name, th.mood, gameArr(th.motifs).join(' '), gameArr(th.mechanics).join(' '), gameArr(th.enemies).join(' ')].join(' '), toks);
+            if (s > themeScore) { themeScore = s; theme = th; }
+        }
+        let prog = null, progScore = 0;
+        for (const p of gameArr(K.GAME && K.GAME.progression_models)) {
+            const s = gameHit([p.id, p.name, p.structure, p.pacing, gameArr(p.best_for).join(' ')].join(' '), toks);
+            if (s > progScore) { progScore = s; prog = p; }
+        }
+        const wantsProgress = /progress|level|stage|chapter|season|unlock|difficulty|curve|run|mode|structure|pacing/.test(raw.toLowerCase());
+        const out = [];
+        const b = (K.GAME && K.GAME.basics) || {};
+        if (b.core_loop) out.push('Design basics: ' + b.core_loop + (b.fairness ? ' Fairness: ' + b.fairness[0] : '') + (b.pacing ? ' Pacing: ' + b.pacing[0] : ''));
+        /* Theme first: it is short, and it is the part a small model most often loses when the genre line is long. */
+        if (theme) out.push('Theme ' + theme.name + ': mood ' + theme.mood + '; palette ' + gameArr(theme.palette).join(', ') + '; motifs ' + gameArr(theme.motifs).join(', ') + '; hazards ' + gameArr(theme.hazards).join(', ') + '; music ' + gameArr(theme.music).join(', ') + '.');
+        if (best) {
+            const g = gs[best];
+            out.push('Game type ' + g.name + ' (' + best + ', ' + g.family + '): loop: ' + g.core_loop + ' Goal: ' + g.goal + ' Fail: ' + g.fail + ' Progression: ' + g.progression + ' Session: ' + g.session + ' Units: ' + g.units + '.');
+            out.push('Options for this type (design choices, not editor paths): ' + gameArr(g.options).join(', ') + '. Common themes: ' + gameArr(g.themes).join(', ') + '. Onboarding: ' + g.onboarding + ' Ending: ' + g.ending + ' Avoid: ' + g.avoid);
+        } else if (K.gameIds().length) out.push('No exact game-type match. ' + K.gameIds().length + ' types are in the library (for example ' + K.gameIds().slice(0, 8).join(', ') + ', ...); use game_knowledge with a genre id for its loop, progression and options.');
+        if (prog && (wantsProgress || bestScore === 0)) out.push('Progression model ' + prog.name + ': ' + prog.structure + ' Pacing: ' + prog.pacing + ' Difficulty: ' + prog.difficulty + ' Watch out: ' + prog.watch_out);
+        return out.join('\n').slice(0, Math.max(400, +opts.max || 1800));
+    };
+    /* The work record is always available, so a later request can continue the last job without guessing. */
+    K.workContext = (text, opts) => {
+        opts = opts || {}; const entries = K.WORKLOG || []; if (!entries.length) return '';
+        const toks = gameTokens(text), all = opts.all || /\b(all work|all entries|work history|work log|worklog|list (?:the )?work|show all|everything you(?:'ve| have)? done|full (?:work )?record)\b/i.test(String(text || ''));
+        if (all) return 'Studio work record (' + entries.length + ' entries): ' + entries.map(e => e.date + ' ' + e.title + ' [' + e.status + ']').join('; ') + '. Ask for a title for its approach, evidence and limits.';
+        const ranked = entries.map(e => ({ e, s: gameHit([e.title, e.request, gameArr(e.approach).join(' '), gameArr(e.findings).join(' '), gameArr(e.changes).join(' '), gameArr(e.limits).join(' '), gameArr(e.files).join(' ')].join(' '), toks) })).sort((a, b) => b.s - a.s);
+        /* A general design request should not carry a long unrelated history. One line is enough; the tool has the detail. */
+        if (!ranked[0] || ranked[0].s < 2) { const e = entries[entries.length - 1]; return 'Latest studio work: ' + e.date + ' ' + e.title + ' [' + e.status + ']. Use game_knowledge with topic "worklog" for the approach, evidence and limits.'; }
+        const pick = ranked.slice(0, Math.max(1, +opts.maxEntries || 1)).map(x => x.e);
+        return 'Studio work record: ' + pick.map(e => e.date + ' ' + e.title + ' — request: ' + e.request + ' Approach: ' + gameArr(e.approach).slice(0, 3).join(' ') + ' Findings: ' + gameArr(e.findings).slice(0, 2).join(' ') + ' Changed: ' + gameArr(e.changes).slice(0, 3).join(' ') + ' Verified: ' + gameArr(e.verification).slice(0, 2).join(' ') + ' Limits: ' + gameArr(e.limits).slice(0, 2).join(' ')).join(' | ').slice(0, Math.max(600, +opts.max || 1300));
     };
     K.record = (P, entry) => { P.knowledge = P.knowledge || []; const e = F('user-' + (P.knowledge.length + 1), entry.con || ['*'], entry.kw || entry.symptom, entry.symptom, entry.cause || '', entry.fix || '', 'user'); P.knowledge.push(e); return e; };
     if (typeof module !== 'undefined') module.exports = K; else root.NRKnowledge = K;

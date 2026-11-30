@@ -1,5 +1,5 @@
 {
- "pass": 48,
+ "pass": 49,
  "fail": 0,
  "results": [
   [
@@ -173,6 +173,10 @@
   [
    "PASS",
    "built page: every inline script parses (a broken bundle cannot ship)"
+  ],
+  [
+   "PASS",
+   "bundle: the mini console ROMs are real engine bytes, not empty gzip"
   ],
   [
    "PASS",

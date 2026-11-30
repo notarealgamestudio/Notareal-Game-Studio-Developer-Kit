@@ -60,11 +60,14 @@ t('the PC exporter writes a self-contained page for store3d', () => {
     html = PC.arcadeHTML(WP);
     ok(html.length > 100000, 'page is ' + html.length + ' bytes');
     ok(/<!DOCTYPE html>/.test(html) && /NRArcade\.play/.test(html), 'player boot code');
+    ok(/NRGameMenus/.test(html), 'the exported shell carries the family menu rules');
     ok(!/<script[^>]+src=|<link[^>]+href="http|src="https?:/.test(html), 'no external files');
     ok(/Store Night/.test(html), 'title in the page');
 });
 t('the page data is this project, not the arcade default', () => {
-    const m = html.match(/const D=(\{.*?\});const k=\{\}/s);
+    /* The boot page now declares the shared keyboard map as `keys`, so the data block ends at
+       the line break rather than at the old `const k={}` marker. */
+    const m = html.match(/^const D=(\{.*\});$/m);
     ok(m, 'game data block found');
     const D = JSON.parse(m[1]);
     eq(D.mode, 'store3d');

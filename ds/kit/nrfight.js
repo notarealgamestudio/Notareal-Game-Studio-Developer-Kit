@@ -5,7 +5,7 @@
 (function (root) {
 'use strict';
 const F = {}, Wr = (typeof require === 'function' && typeof module !== 'undefined') ? require('./nrwrestling.js') : root.NRWrestling;
-F.DEFAULT = { title: 'Ring Fight', ring: { floor: 0x3b5ba8, rope: 0xe84a4a }, fighters: [
+F.DEFAULT = { title: 'Ring Fight', ring: { floor: 0x3b5ba8, rope: 0xe84a4a, canvas: 0x22345e, apron: 0x151b2c, turnbuckle: 0xf5c542, crowd: 0x191d34, lights: true, crowdOn: true }, fighters: [
     { name: 'Steve', sprite: 'hero', hp: 100, power: 1, speed: 1, color: '#e8a33d' }, { name: 'Rival', sprite: 'walker', hp: 100, power: 1, speed: 0.9, color: '#c43c3c' }] };
 F.play = (cv, cfg = F.DEFAULT, opts = {}) => {
     const g = cv.getContext('2d'), W = cv.width, H = cv.height, FLOOR = H - 44, keys = opts.keys || {}, keys2 = opts.keys2 || null, ims = opts.images || {};
@@ -13,6 +13,9 @@ F.play = (cv, cfg = F.DEFAULT, opts = {}) => {
     const mk = (d, x, face) => ({ d, x, y: FLOOR, vx: 0, vy: 0, face, hp: d.hp || 100, maxhp: d.hp || 100, mom: 0, st: 'idle', t: 0, combo: 0, hold: 0, grabbed: null, lastHit: 0, run: 0, mv: null, pose: null, held: false, dazed: 0 });
     const f = [mk(cfg.fighters[0], W * 0.3, 1), mk(cfg.fighters[1], W * 0.7, -1)];
     const S = { f, over: null, frame: 0, pin: null, log: [] }; let stopped = false;
+    const ring = Object.assign({}, F.DEFAULT.ring, cfg.ring || {});
+    const colOf = (v, fb) => typeof v === 'string' ? (v[0] === '#' ? v : '#' + v) : '#' + ((v == null ? fb : v) >>> 0).toString(16).padStart(6, '0');
+    const RG = { floor: colOf(ring.floor, 0x3b5ba8), rope: colOf(ring.rope, 0xe84a4a), canvas: colOf(ring.canvas, 0x22345e), apron: colOf(ring.apron, 0x151b2c), turnbuckle: colOf(ring.turnbuckle, 0xf5c542), crowd: colOf(ring.crowd, 0x191d34), bg: colOf(ring.bg, 0x0d1020) };
     const log = m => { S.log.push(m); if (opts.onEvent) opts.onEvent(m); };
     const prevK = [{}, {}];
     const input = (i, k) => { const p = prevK[i], o = { l: !!(k.ArrowLeft || k.a), r: !!(k.ArrowRight || k.d), A: !!(k.z || k.Z), B: !!(k.x || k.X), Y: !!(k.c || k.C), X: !!(k.v || k.V) }; o.pA = o.A && !p.A; o.pB = o.B && !p.B; o.pY = o.Y && !p.Y; o.pX = o.X && !p.X; prevK[i] = o; return o; };
@@ -64,15 +67,34 @@ F.play = (cv, cfg = F.DEFAULT, opts = {}) => {
         if (im) { const fr = p.st === 'walk' ? (S.frame >> 3) % Math.max(1, sp.frames) : 0; const sc = 1.4; g.drawImage(im, fr * sp.w, 0, sp.w, sp.h, -sp.w * sc / 2, -sp.h * sc, sp.w * sc, sp.h * sc); } else { g.fillStyle = d.color || '#fff'; g.fillRect(-8, -34, 16, 34); }
         if (p.st === 'attack') { g.fillStyle = '#fff'; g.fillRect(10, -26, 14, 4); } if (p.pose && (p.pose.arm || p.pose.leg)) { g.strokeStyle = d.color || '#fff'; g.lineWidth = 3; const ln = (x, y, a, l) => { g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(a * Math.PI / 180) * l, y + Math.cos(a * Math.PI / 180) * l); g.stroke(); }; ln(0, -26, p.pose.arm, 13); ln(0, -12, p.pose.leg, 12); } if (p.st === 'block') { g.strokeStyle = '#8cf'; g.strokeRect(6, -34, 6, 30); } g.restore(); };
     function draw() {
-        g.fillStyle = '#10142a'; g.fillRect(0, 0, W, H); g.fillStyle = '#' + (cfg.ring && cfg.ring.floor != null ? cfg.ring.floor : 0x3b5ba8).toString(16).padStart(6, '0'); g.fillRect(0, FLOOR, W, H - FLOOR);
-        g.fillStyle = '#' + ((cfg.ring && cfg.ring.rope) || 0xe84a4a).toString(16).padStart(6, '0'); for (let i = 0; i < 3; i++) g.fillRect(0, 60 + i * 26, W, 2);
+        const ringOn = ring.crowdOn !== false;
+        g.fillStyle = RG.bg; g.fillRect(0, 0, W, H);
+        /* arena: tiered crowd, barricade, apron and ring canvas */
+        if (ringOn) {
+            g.fillStyle = RG.crowd; g.fillRect(0, 34, W, FLOOR - 62);
+            for (let r = 0; r < 5; r++) { const yy = 48 + r * 15, shade = 18 + r * 7; g.fillStyle = 'rgb(' + (shade + 12) + ',' + (shade + 15) + ',' + (shade + 34) + ')'; g.fillRect(0, yy + 10, W, 5); for (let x = (r % 2) * 7; x < W; x += 14) { g.fillStyle = 'rgba(' + (130 + r * 16) + ',' + (115 + r * 14) + ',' + (150 + r * 12) + ',.55)'; g.beginPath(); g.arc(x, yy, 3.2, 0, 6.3); g.fill(); g.fillRect(x - 3, yy + 3, 6, 7); } }
+            if (ring.lights !== false) for (const lx of [W * .22, W * .5, W * .78]) { g.fillStyle = 'rgba(255,244,190,.10)'; g.beginPath(); g.moveTo(lx, 0); g.lineTo(lx - 89, FLOOR); g.lineTo(lx + 89, FLOOR); g.closePath(); g.fill(); g.fillStyle = '#ffeaa0'; g.fillRect(lx - 8, 1, 16, 3); }
+            g.fillStyle = '#0a0c16'; g.fillRect(0, FLOOR - 25, W, 6); g.fillStyle = RG.apron; g.fillRect(0, FLOOR - 19, W, 19);
+            for (let x = 8; x < W; x += 23) { g.fillStyle = 'rgba(255,255,255,.055)'; g.fillRect(x, FLOOR - 18, 11, 8); }
+        }
+        g.fillStyle = RG.canvas; g.fillRect(0, FLOOR, W, 8); g.fillStyle = RG.floor; g.fillRect(0, FLOOR + 8, W, H - FLOOR - 8);
+        g.fillStyle = 'rgba(255,255,255,.06)'; for (let x = 0; x < W; x += 22) g.fillRect(x, FLOOR + 8, 1, H - FLOOR - 8);
+        /* posts, turnbuckles and three ropes */
+        for (const px of [9, W - 9]) { g.fillStyle = RG.turnbuckle; g.fillRect(px - 5, 46, 10, FLOOR - 46); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(px + 1, 46, 4, FLOOR - 46); for (let j = 0; j < 3; j++) { g.fillStyle = RG.turnbuckle; g.fillRect(px - 7, 61 + j * 26, 14, 7); } }
+        g.fillStyle = RG.rope; for (let i = 0; i < 3; i++) { g.fillRect(0, 62 + i * 26, W, 3); g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(0, 62 + i * 26, W, 1); g.fillStyle = RG.rope; }
         [...f].sort((a, b) => a.y - b.y).forEach(spr);
+        /* selection bracket for the in-editor click */
+        if (api.sel != null) { const idx = String(api.sel).indexOf('fighter:') === 0 ? +String(api.sel).split(':')[1] : -1, p = f[idx]; if (p) { const x0 = p.x - 24, y0 = p.y - 54, x1 = p.x + 24, y1 = p.y + 6; g.save(); g.strokeStyle = '#ffd23c'; g.lineWidth = 2; g.setLineDash([5, 4]); g.strokeRect(x0, y0, x1 - x0, y1 - y0); g.setLineDash([]); g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0 + 9); g.lineTo(x0, y0); g.lineTo(x0 + 9, y0); g.moveTo(x1 - 9, y0); g.lineTo(x1, y0); g.lineTo(x1, y0 + 9); g.moveTo(x0, y1 - 9); g.lineTo(x0, y1); g.lineTo(x0 + 9, y1); g.moveTo(x1 - 9, y1); g.lineTo(x1, y1); g.lineTo(x1, y1 - 9); g.stroke(); g.restore(); } }
         for (let i = 0; i < 2; i++) { const p = f[i], x = i ? W - 12 - 150 : 12; g.fillStyle = '#222'; g.fillRect(x, 8, 150, 10); g.fillStyle = p.hp / p.maxhp > 0.4 ? '#4ade80' : '#f87171'; g.fillRect(x, 8, 150 * p.hp / p.maxhp, 10); g.fillStyle = '#f5c542'; g.fillRect(x, 20, 150 * p.mom / 100, 3); g.fillStyle = '#fff'; g.font = '9px monospace'; g.textAlign = i ? 'right' : 'left'; g.fillText(p.d.name, i ? x + 150 : x, 34); }
         if (S.callout && S.callout.t > 0) { S.callout.t--; g.fillStyle = '#ffe38a'; g.font = 'bold 13px monospace'; g.textAlign = 'center'; g.fillText(S.callout.name.toUpperCase(), W / 2, H - 14); }
         if (S.pin) { g.fillStyle = '#fff'; g.font = 'bold 20px monospace'; g.textAlign = 'center'; g.fillText(String(Math.min(3, Math.floor(S.pin.n / 40) + 1)), W / 2, 60); }
         if (S.over) { g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(0, H / 2 - 24, W, 48); g.fillStyle = '#ffe38a'; g.font = 'bold 16px monospace'; g.textAlign = 'center'; g.fillText(`${S.over.winner} wins by ${S.over.how}!`, W / 2, H / 2 + 5); }
     }
-    const api = { state: S, stop: () => stopped = true, step: n => { for (let i = 0; i < n; i++) update(); draw(); }, draw };
+    const api = { state: S, sel: null, stop: () => stopped = true, step: n => { for (let i = 0; i < n; i++) update(); draw(); }, draw,
+        pick: (sx, sy) => {
+            for (let i = 0; i < f.length; i++) { const p = f[i], x0 = p.x - 24, x1 = p.x + 24, y0 = p.y - 58 - (p.st === 'down' ? 20 : 0), y1 = p.y + 8; if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) return { src: 'fighter:' + i, kind: 'fighter', idx: i, label: p.d.name || ('Fighter ' + (i + 1)), fighter: p }; }
+            return { src: 'ring', kind: 'ring', label: 'Ring and arena' };
+        } };
     if (!opts.manual) { let last = 0, acc = 0; const loop = t => { if (stopped) return; if (!last) last = t; acc += Math.min(100, t - last); last = t; while (acc >= 1000 / 60) { update(); acc -= 1000 / 60; } draw(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); } else draw();
     return api;
 };

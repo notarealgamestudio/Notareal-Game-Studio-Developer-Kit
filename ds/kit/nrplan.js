@@ -114,7 +114,9 @@
         n64_world3d: [{ id: 'world', label: 'Same world, software rendered', check: P => P.arcade && P.arcade.cfg && (P.assets && P.assets.sky) ? 'done' : 'missing' }],
         psx_world3d: [{ id: 'world', label: 'Same world, software rendered', check: P => P.arcade && P.arcade.cfg && (P.assets && P.assets.sky) ? 'done' : 'missing' }],
         gb_moonlight: [{ id: 'dialog', label: 'Editable dialogue (every sign and neighbour)', check: P => P.mh && P.mh.dialog ? 'done' : 'missing' },
-            { id: 'maps', label: 'Editable maps, items and art', check: () => 'partial', note: 'Not in the studio: the GBC game\'s maps, items, prices and art are still fixed.' }],
+            { id: 'art', label: 'Tile and CGB palette painter', check: P => P.mh && P.mh.art && ((Object.keys(P.mh.art.tiles || {}).length || (P.mh.art.palettes || []).length)) ? 'done' : 'partial', note: 'The Graphics section repaints the ROM\'s 8x8 tiles and its 8x4 CGB palette; open it to see the banks.' },
+            { id: 'items', label: 'Item names and coin values', check: P => P.mh && P.mh.items && ((P.mh.items.names || []).length || (P.mh.items.prices || []).length) ? 'done' : 'partial', note: 'The Items section edits all 34 names and coin values the ROM\'s shop and selling screens read.' },
+            { id: 'maps', label: 'Editable maps', check: P => P.mh && P.mh.maps && Object.keys(P.mh.maps).length ? 'done' : 'partial', note: 'The farm map\'s tiles and collision are editable; the remaining area maps are still fixed.' }],
         mini_gb: [{ id: 'levels', label: 'Levels and cutscenes in the small-console engine', check: P => (P.levels || []).length ? 'done' : 'missing' }],
         pc: [{ id: 'page', label: 'A game page that plays offline with a controller', check: P => (P.levels || []).length ? 'done' : 'missing' }]
     };

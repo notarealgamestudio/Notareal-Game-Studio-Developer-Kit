@@ -63,6 +63,7 @@ static inline void BIND(int id)
 static inline void PFMT(u32 v) { if (g_rec) REC(0x29, v); else glPolyFmt(v); }
 static inline void DIFAMB(u16 dif, u16 amb) { if (g_rec) REC(0x30, dif | ((u32)amb << 16)); else { glMaterialf(GL_DIFFUSE, dif); glMaterialf(GL_AMBIENT, amb); } }
 void rec_begin(void);
+void rec_reset(void);      // reuse the shared display-list pool for a new park
 void rec_pool(u32 *buf);   // NULL = back to the shared pool
 const u32 *rec_end(void);
 

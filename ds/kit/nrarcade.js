@@ -16,6 +16,7 @@
         fps: { title: 'Corridor Ops', size: 16, enemies: 6, health: 100, ammo: 40, damage: 2, color: '#8b8bff', color2: '#ff5a5a' },
         brawler: { title: 'Street Brawl', lives: 3, waves: 4, enemyHp: 3, boss: 1, color: '#ffcf5a', color2: '#e84a4a' },
         falling: { title: 'Block Drop', w: 10, h: 18, startSpeed: 30, goalLines: 20, color: '#b04ae8', color2: '#4ae8ff' },
+        money: { title: 'Money Stackaz', w: 10, h: 18, startSpeed: 30, goalLines: 20, color: '#ffd24a', color2: '#e84a9a' },
         maze: { title: 'Dot Dash', lives: 3, ghosts: 3, stepFrames: 9, powerFrames: 360, color: '#f5c542', color2: '#e84a8a' },
         memory: { title: 'Pair Up', pairs: 8, cols: 4, tries: 20, color: '#4ae87a', color2: '#f58a42' },
         sim: { title: 'Little Town', w: 16, h: 12, cash: 600, goalPop: 120, color: '#4ae87a', color2: '#f5c542' },
@@ -35,6 +36,7 @@
         fps: { name: 'First-person shooter', controls: 'Up/Down move, Left/Right turn, A fire', genres: ['shooter_fps', 'shooter_tps', 'rpg_linear'] },
         brawler: { name: 'Beat-em-up', controls: 'D-pad walk, A punch, B kick', genres: ['beat_em_up'] },
         falling: { name: 'Falling blocks', controls: 'Left/Right move, Up rotate, Down drop', genres: ['puzzle_falling'] },
+        money: { name: 'Money Stackaz', controls: 'Left/Right move, Up rotate, Down drop', genres: ['puzzle_falling'] },
         maze: { name: 'Maze chase', controls: 'D-pad move: eat every dot, avoid the ghosts, big dots let you chase them', genres: ['minigames', 'puzzle_falling'] },
         memory: { name: 'Memory pairs', controls: 'D-pad move, A flip', genres: ['memory_puzzle', 'minigames'] },
         sim: { name: 'Town / city builder', controls: 'D-pad cursor, A build, B change building', genres: ['city_builder', 'god_sim'] },
@@ -194,6 +196,11 @@
             for (let y = 0; y < C.h; y++) for (let x = 0; x < C.w; x++) if (s.b[y][x]) { g.fillStyle = cc(s.b[y][x]); g.fillRect(ox + x * cs, oy + y * cs, cs - 1, cs - 1); } if (s.p) s.p.m.forEach((row, j) => row.forEach((v, i) => { if (v) { g.fillStyle = cc(s.p.c); g.fillRect(ox + (s.px + i) * cs, oy + (s.py + j) * cs, cs - 1, cs - 1); } }));
             fillText(g, 'LINES ' + s.lines + '/' + C.goalLines, 6, 20, '#fff', 9); fillText(g, 'SCORE ' + s.score, 6, 34, '#fff', 9); end(g, s); } };
     };
+
+    /* Money Stackaz: the falling-block engine as its own named game, with the gold-and-pink bank theme.
+       The board, speed, line goal, colours and piece shapes are all editable in the Puzzle tab. */
+    A.DEFAULTS.money = Object.assign({}, A.DEFAULTS.falling, { title: 'Money Stackaz', color: '#ffd24a', color2: '#e84a9a', design: A.FALLING_DESIGN() });
+    A.money = (cfg, o) => A.falling(Object.assign({}, A.DEFAULTS.money, cfg), o);
 
     /* ---------------------------------------------------------------- memory pairs */
     /* design = { pal: 16 colours (index 0 = transparent), cards: [{ name, px: 256 hex digits, a 16x16 picture of palette indexes }] } - 2 to 16 pairs */
@@ -1155,70 +1162,98 @@
             end(g, s); } };
     };
 
-    /* ---------------------------------------------------------------- skate: trick-skating engine (see header) */
-/* nrskate.js (v1.0) - a real trick-skating engine (side view): the same game for the PC / Xbox package, the desktop window and, in a smaller form,
- * the small-console ROMs (nrmodes.js skate mode). Headless state machine like every NRArcade engine: g = Skate.create(cfg, {seed}); g.step(keys); g.draw(ctx).
- * What it models (all of it is data in Skate.TRICKS / Skate.SPOTS, so a game can rename, rescore or add tricks):
- *   ground:  push, brake, rolling friction, slopes that speed you up and slow you down, quarter-pipes, bowls, funboxes, gaps, pits
- *   air:     ollie (hold for height), 8 flip tricks, 8 grabs, 180 / 360 / 540 / 720 spins, board rotation, landing checks (sloppy / clean / perfect, or bail)
- *   rails:   8 grinds (50-50, 5-0, nosegrind, boardslide, lipslide, smith, feeble, tailslide) with a balance meter, ledges, rails, boxes
- *   ground:  manuals and nose manuals with a balance meter, revert on landing off a ramp
- *   scoring: base points x number of different moves in the combo, special meter that makes special tricks worth double, bonus gaps, S-K-A-T-E letters
- *   spots:   a park per level with a two-minute run and goals (score, letters, gaps, grinds, combo size)
- * keys: ArrowLeft/Right (push / brake in the street, spin in the air, balance on rails), ArrowUp/Down (trick direction), z ollie, x flip, c grab / grind. */
-    const nm = () => { try { return typeof module !== 'undefined' ? require('./nrmotion.js') : root.NRMotion; } catch (e) { return null; } }, mEase = (c, u) => { const NM = nm(); return NM && NM.ease ? NM.ease(c, u) : u; };   /* measured ease profiles (nrmotion.js, from ~9,800 real clips) shape flips, spins and bails when the library is present */
+    /* ---------------------------------------------------------------- skate: shared trick / sport / park data */
+/* The 3D engine (Sk3 below) owns play. This block is the data every skate project reads and saves: the move book,
+ * looks, sports, spots and defaults. The old side-view simulator and canvas renderer were removed. */
     const Sk = (function () {
-const Sk = {}, W = 320, H = 240;
-const rng2 = seed => { let s = (seed >>> 0) || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; };
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-/* direction index: 0 none, 1 up, 2 up-right, 3 right, 4 down-right, 5 down, 6 down-left, 7 left, 8 up-left */
-const dirOf = k => { const x = (k.ArrowRight ? 1 : 0) - (k.ArrowLeft ? 1 : 0), y = (k.ArrowDown ? 1 : 0) - (k.ArrowUp ? 1 : 0); return [[0, 8, 1], [7, 0, 3], [6, 5, 4]].map(r => r)[y + 1][x + 1] === 0 && !x && !y ? 0 : ({ '0,-1': 1, '1,-1': 2, '1,0': 3, '1,1': 4, '0,1': 5, '-1,1': 6, '-1,0': 7, '-1,-1': 8 })[x + ',' + y] || 0; };
-/* ---------------------------------------------------------------- the move lists. pts = base score, f = frames the move takes, rot = board turns */
+'use strict';
+const Sk = {};
+
+/* ---------------------------------------------------------------- the move book. pts = base score, f = frames the move takes, axis = board rotation.
+ * A skater can chain any complete flip into another before landing: X, X again. Z + X picks the advanced flip for that
+ * direction; Z + C picks the advanced grab / grind. V fires a full-meter special. */
 Sk.TRICKS = {
-    flip: [   // x + direction. rot: board spins around its long axis (kickflip, heelflip) or flat (shove-it)
-        { id: 'kickflip', name: 'Kickflip', pts: 150, f: 26, axis: 'long', turns: 1 },
-        { id: 'heelflip', name: 'Heelflip', pts: 150, f: 26, axis: 'long', turns: -1 },
-        { id: 'shove', name: 'Pop Shove-it', pts: 120, f: 24, axis: 'flat', turns: .5 },
-        { id: 'fsshove', name: 'FS Pop Shove-it', pts: 130, f: 24, axis: 'flat', turns: -.5 },
-        { id: 'varial', name: 'Varial Kickflip', pts: 220, f: 30, axis: 'both', turns: 1 },
-        { id: 'varheel', name: 'Varial Heelflip', pts: 220, f: 30, axis: 'both', turns: -1 },
-        { id: 'tre', name: '360 Flip', pts: 300, f: 36, axis: 'both', turns: 1.5 },
-        { id: 'hard', name: 'Hardflip', pts: 280, f: 34, axis: 'both', turns: 1.25 },
-        { id: 'impossible', name: 'Impossible', pts: 260, f: 32, axis: 'wrap', turns: 1 }],
-    grab: [   // c + direction in the air
-        { id: 'indy', name: 'Indy', pts: 100, f: 16 }, { id: 'melon', name: 'Melon', pts: 110, f: 16 }, { id: 'nose', name: 'Nose Grab', pts: 120, f: 16 }, { id: 'tail', name: 'Tail Grab', pts: 120, f: 16 },
-        { id: 'stalefish', name: 'Stalefish', pts: 160, f: 20 }, { id: 'mute', name: 'Mute', pts: 140, f: 18 }, { id: 'method', name: 'Method', pts: 200, f: 22 }, { id: 'japan', name: 'Japan Air', pts: 180, f: 20 }, { id: 'christ', name: 'Christ Air', pts: 260, f: 24 }],
-    grind: [  // c near a rail or ledge, direction picks the grind
-        { id: '5050', name: '50-50', pts: 90 }, { id: '50', name: '5-0', pts: 110 }, { id: 'nose', name: 'Nosegrind', pts: 130 }, { id: 'board', name: 'Boardslide', pts: 140 },
-        { id: 'lip', name: 'Lipslide', pts: 150 }, { id: 'smith', name: 'Smith', pts: 170 }, { id: 'feeble', name: 'Feeble', pts: 170 }, { id: 'tail', name: 'Tailslide', pts: 160 }, { id: 'crook', name: 'Crooked', pts: 190 }],
-    manual: [{ id: 'manual', name: 'Manual', pts: 40 }, { id: 'nosemanual', name: 'Nose Manual', pts: 45 }],
-    spin: [{ deg: 180, name: '180', pts: 60 }, { deg: 360, name: '360', pts: 140 }, { deg: 540, name: '540', pts: 260 }, { deg: 720, name: '720', pts: 440 }, { deg: 900, name: '900', pts: 700 }],
-    special: { fill: 1000, mult: 2, note: 'When the special meter is full, flips, grabs and grinds score double.' }
+    flip: [
+        { id: 'kickflip', name: 'Kickflip', pts: 150, f: 24, axis: 'long', turns: 1 },
+        { id: 'heelflip', name: 'Heelflip', pts: 150, f: 24, axis: 'long', turns: -1 },
+        { id: 'shove', name: 'Pop Shove-it', pts: 120, f: 22, axis: 'flat', turns: .5 },
+        { id: 'fsshove', name: 'FS Pop Shove-it', pts: 130, f: 22, axis: 'flat', turns: -.5 },
+        { id: 'varial', name: 'Varial Kickflip', pts: 220, f: 28, axis: 'both', turns: 1 },
+        { id: 'varheel', name: 'Varial Heelflip', pts: 220, f: 28, axis: 'both', turns: -1 },
+        { id: 'tre', name: '360 Flip', pts: 300, f: 34, axis: 'both', turns: 1.5 },
+        { id: 'hard', name: 'Hardflip', pts: 280, f: 32, axis: 'both', turns: 1.25 },
+        { id: 'impossible', name: 'Impossible', pts: 260, f: 30, axis: 'wrap', turns: 1 },
+        { id: 'inward', name: 'Inward Heelflip', pts: 210, f: 30, axis: 'long', turns: -1 },
+        { id: 'laser', name: 'Laser Flip', pts: 340, f: 36, axis: 'both', turns: 1.5 },
+        { id: 'dolphin', name: 'Dolphin Flip', pts: 300, f: 34, axis: 'both', turns: 1 },
+        { id: 'hard360', name: '360 Hardflip', pts: 420, f: 40, axis: 'both', turns: 2 },
+        { id: 'doublekick', name: 'Double Kickflip', pts: 420, f: 40, axis: 'long', turns: 2 },
+        { id: 'doubleheel', name: 'Double Heelflip', pts: 420, f: 40, axis: 'long', turns: -2 },
+        { id: 'nightmare', name: 'Nightmare Flip', pts: 480, f: 44, axis: 'both', turns: 2 }
+    ],
+    grab: [
+        { id: 'indy', name: 'Indy', pts: 100, f: 16 }, { id: 'melon', name: 'Melon', pts: 110, f: 16 },
+        { id: 'nose', name: 'Nose Grab', pts: 120, f: 16 }, { id: 'tail', name: 'Tail Grab', pts: 120, f: 16 },
+        { id: 'stalefish', name: 'Stalefish', pts: 160, f: 20 }, { id: 'mute', name: 'Mute', pts: 140, f: 18 },
+        { id: 'method', name: 'Method', pts: 200, f: 22 }, { id: 'japan', name: 'Japan Air', pts: 180, f: 20 },
+        { id: 'christ', name: 'Christ Air', pts: 260, f: 24 }, { id: 'benihana', name: 'Benihana', pts: 180, f: 20 },
+        { id: 'crossbone', name: 'Crossbone', pts: 190, f: 20 }, { id: 'rocket', name: 'Rocket Air', pts: 210, f: 22 },
+        { id: 'coffin', name: 'Coffin', pts: 230, f: 22 }, { id: 'seatbelt', name: 'Seatbelt Air', pts: 240, f: 24 }
+    ],
+    grind: [
+        { id: '5050', name: '50-50', pts: 90 }, { id: '50', name: '5-0', pts: 110 }, { id: 'nose', name: 'Nosegrind', pts: 130 },
+        { id: 'board', name: 'Boardslide', pts: 140 }, { id: 'lip', name: 'Lipslide', pts: 150 }, { id: 'smith', name: 'Smith', pts: 170 },
+        { id: 'feeble', name: 'Feeble', pts: 170 }, { id: 'tail', name: 'Tailslide', pts: 160 }, { id: 'crook', name: 'Crooked', pts: 190 },
+        { id: 'hurricane', name: 'Hurricane', pts: 210 }, { id: 'salad', name: 'Salad Grind', pts: 190 }, { id: 'suski', name: 'Suski', pts: 200 },
+        { id: 'noseblunt', name: 'Noseblunt Slide', pts: 230 }, { id: 'blunt', name: 'Blunt Slide', pts: 220 }
+    ],
+    manual: [{ id: 'manual', name: 'Manual', pts: 40 }, { id: 'nosemanual', name: 'Nose Manual', pts: 45 }, { id: 'onefoot', name: 'One-Foot Manual', pts: 70 }],
+    spin: [{ deg: 180, name: '180', pts: 60 }, { deg: 360, name: '360', pts: 140 }, { deg: 540, name: '540', pts: 260 }, { deg: 720, name: '720', pts: 440 }, { deg: 900, name: '900', pts: 700 }, { deg: 1080, name: '1080', pts: 1050 }, { deg: 1260, name: '1260', pts: 1500 }],
+    specialMoves: [
+        { id: 'mctwist', name: 'McTwist', pts: 600, f: 42, axis: 'both', turns: 1 },
+        { id: 'christair', name: 'Christ Air', pts: 650, f: 36, axis: 'long', turns: 1 },
+        { id: 'the900', name: 'The 900', pts: 900, f: 54, axis: 'wrap', turns: 2.5 },
+        { id: 'frontflip', name: 'Front Flip', pts: 700, f: 44, axis: 'flat', turns: -1 }
+    ],
+    special: { fill: 1000, mult: 2, note: 'A full meter makes every trick worth double and unlocks V special moves.' }
 };
-const FLIP_BY_DIR = [0, 6, 4, 2, 7, 8, 5, 1, 3], GRAB_BY_DIR = [0, 4, 3, 2, 1, 5, 7, 8, 6], GRIND_BY_DIR = [0, 3, 2, 1, 4, 5, 6, 7, 8];   // none -> kickflip, indy, 50-50 ... (index into the lists above)
-/* ---------------------------------------------------------------- spots: a park piece list, rails and goals */
+const SKIN = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#5b3a1e', '#ffdbac', '#d9a066', '#a86b3c'];
+const HAIR = ['#161616', '#4a2f1a', '#8a5a2b', '#d9b35a', '#b33a3a', '#3a5a8a', '#e8e8e8', '#6a3a8a'];
+const TOPS = ['#f5c542', '#e84a8a', '#4ae8ff', '#4ae87a', '#ff8a42', '#c07aff', '#f7f1dc', '#3b6ea8', '#d94a4a', '#222733'];
+const PANTS = ['#35507a', '#1d2638', '#6b4a2b', '#2d5c46', '#6b2d4a', '#4a4a52', '#b8a06a', '#7a3a2a', '#2b4f6b', '#222'];
+const BOOTS = ['#1b1b1b', '#f2f2f2', '#7a3a22', '#2a4a7a', '#d94a4a', '#4a7a3a', '#8a6a2a', '#333', '#bdbdbd', '#5a2a7a'];
+const LOOKS = {
+    xgames: { sky0: '#172442', sky1: '#ff8b5c', sun: '#ffe6a0', cloud: 'rgba(255,236,214,.42)', ground: '#6f7684', ground2: '#4d5360', rail: '#d9e6ff', accent: '#ffd24a', city: '#252e46', night: 0 },
+    sunset: { sky0: '#3b1f52', sky1: '#ff9a55', sun: '#fff0a0', cloud: 'rgba(255,214,190,.38)', ground: '#765a55', ground2: '#493d45', rail: '#ffd9a0', accent: '#ffca58', city: '#2e1f35', night: 0 },
+    night: { sky0: '#050b1b', sky1: '#263e68', sun: '#e8f2ff', cloud: 'rgba(155,180,225,.18)', ground: '#3b4658', ground2: '#242c3a', rail: '#b8e8ff', accent: '#72f0ff', city: '#121a2b', night: 1 },
+    classic: { sky0: '#6db8e8', sky1: '#d6ecff', sun: '#fff6ca', cloud: 'rgba(255,255,255,.62)', ground: '#a5a5a5', ground2: '#7b7b7b', rail: '#f2f2f2', accent: '#f5c542', city: '#8b95a3', night: 0 }
+};
+Sk.LOOKS = LOOKS;
+Sk.SKIN = SKIN; Sk.HAIR = HAIR; Sk.TOPS = TOPS; Sk.PANTS = PANTS; Sk.BOOTS = BOOTS;
+
+function colors(C) {
+    return { skin: SKIN[((C.skin | 0) % 8 + 8) % 8], hair: HAIR[((C.hairc | 0) % 8 + 8) % 8], hairStyle: ((C.hair | 0) % 8 + 8) % 8, top: TOPS[((C.top | 0) % 10 + 10) % 10], pants: PANTS[((C.pants | 0) % 10 + 10) % 10], boots: BOOTS[((C.boots | 0) % 10 + 10) % 10], deck: C.color || '#f5c542', accent: C.color2 || '#4ae8ff' };
+}
+Sk.colors = colors;
+
+/* ---------------------------------------------------------------- parks. A spot is the piece list, run length and goals the 3D course generator reads. */
 Sk.SPOTS = [
     { name: 'Parking Lot', length: 2600, seconds: 120, pieces: ['flat 200', 'rail 140', 'flat 120', 'box 90', 'flat 100', 'gap 60', 'flat 160', 'qp 90', 'flat 80', 'ledge 160', 'flat 140', 'funbox 200', 'flat 160', 'rail 160', 'flat 120', 'qp 90'], goals: [{ k: 'score', n: 4000, t: 'Score 4,000' }, { k: 'letters', n: 5, t: 'Spell S-K-A-T-E' }, { k: 'gaps', n: 1, t: 'Clear the gap' }] },
     { name: 'Skate Park', length: 3400, seconds: 120, pieces: ['flat 200', 'qp 100', 'bowl 220', 'qp 100', 'flat 120', 'rail 200', 'flat 80', 'funbox 220', 'flat 100', 'gap 80', 'ledge 220', 'flat 100', 'bowl 260', 'flat 100', 'rail 220', 'flat 140'], goals: [{ k: 'score', n: 9000, t: 'Score 9,000' }, { k: 'combo', n: 6, t: 'A 6-move combo' }, { k: 'letters', n: 5, t: 'Spell S-K-A-T-E' }, { k: 'grinds', n: 5, t: 'Five grinds' }] },
     { name: 'Downtown', length: 4200, seconds: 150, pieces: ['flat 220', 'rail 220', 'gap 70', 'ledge 240', 'down 140', 'flat 140', 'box 120', 'rail 260', 'gap 74', 'funbox 240', 'flat 120', 'ledge 300', 'qp 110', 'flat 100', 'rail 300', 'flat 160', 'gap 78', 'flat 200'], goals: [{ k: 'score', n: 16000, t: 'Score 16,000' }, { k: 'combo', n: 9, t: 'A 9-move combo' }, { k: 'gaps', n: 3, t: 'Clear three gaps' }, { k: 'letters', n: 5, t: 'Spell S-K-A-T-E' }] }
 ];
-/* ---------------------------------------------------------------- sports: one trick engine, three extreme sports. cfg.sport = 'skate' | 'snow' | 'bmx'.
- * Trick names, events and course themes were read from the games themselves: DS skateboarding's Pro Skater / THUG2 (GBC, GBA: trick lists, goal tiers, balance meters),
- * Cool Boarders 4 (PlayStation: Big Air / Half Pipe / Slope Style events, trick-point averages, unlockable boards, Trickmaster) and Dave Mirra Freestyle BMX (PlayStation:
- * Street / Dirt / Vert, peg grinds, bar tricks, manuals, "longest manual / longest grind / single trick / trick set" records). Physics numbers are tuned feel, not measured. */
 const PEG = [['5050', 'Double Peg', 90], ['50', 'Feeble', 120], ['nose', 'Toothpick', 150], ['board', 'Sprocket', 140], ['lip', 'Icepick', 170], ['smith', 'Smith', 170], ['feeble', 'Crooked', 180], ['tail', 'Luc-E', 190], ['crook', 'Pegless Crook', 200]];
 Sk.SPORTS = {
     skate: { name: 'Skateboarding', rider: 'board' },
-    snow: { name: 'Snowboarding', rider: 'snowboard', physics: { push: .06, friction: .0015, maxSpeed: 6.2, gravity: .21, ollie: 5.4, bailTime: 80, balance: .9, color: '#bfe8ff', color2: '#ff8a4a' },
-        tricks: { flip: [{ id: 'rodeo', name: 'Rodeo', pts: 220, f: 34, axis: 'both', turns: 1.5 }, { id: 'backflip', name: 'Backflip', pts: 320, f: 40, axis: 'flat', turns: 1 }, { id: 'frontflip', name: 'Front Flip', pts: 320, f: 40, axis: 'flat', turns: -1 }, { id: 'cork', name: 'Cork', pts: 260, f: 32, axis: 'both', turns: 1 },
-            { id: 'misty', name: 'Misty', pts: 300, f: 36, axis: 'both', turns: 1.25 }, { id: 'tamedog', name: 'Tame Dog', pts: 200, f: 30, axis: 'long', turns: .75 }, { id: 'sloth', name: 'Sloth Roll', pts: 180, f: 28, axis: 'long', turns: .5 }, { id: 'rocketair', name: 'Rocket Air', pts: 240, f: 30, axis: 'flat', turns: .5 }],
+    snow: { name: 'Snowboarding', rider: 'snowboard', physics: { push: .06, friction: .0015, maxSpeed: 6.2, gravity: .21, ollie: 5.4, bailTime: 80, balance: .9, color: '#bfe8ff', color2: '#ff8a4a', look: 'night' },
+        tricks: { flip: [{ id: 'rodeo', name: 'Rodeo', pts: 220, f: 34, axis: 'both', turns: 1.5 }, { id: 'backflip', name: 'Backflip', pts: 320, f: 40, axis: 'flat', turns: 1 }, { id: 'frontflip', name: 'Front Flip', pts: 320, f: 40, axis: 'flat', turns: -1 }, { id: 'cork', name: 'Cork', pts: 260, f: 32, axis: 'both', turns: 1 }, { id: 'misty', name: 'Misty', pts: 300, f: 36, axis: 'both', turns: 1.25 }, { id: 'tamedog', name: 'Tame Dog', pts: 200, f: 30, axis: 'long', turns: .75 }, { id: 'sloth', name: 'Sloth Roll', pts: 180, f: 28, axis: 'long', turns: .5 }, { id: 'rocketair', name: 'Rocket Air', pts: 240, f: 30, axis: 'flat', turns: .5 }],
             grab: [{ id: 'indy', name: 'Indy', pts: 110, f: 16 }, { id: 'melon', name: 'Melon', pts: 120, f: 16 }, { id: 'nose', name: 'Nose Grab', pts: 130, f: 16 }, { id: 'tail', name: 'Tail Grab', pts: 130, f: 16 }, { id: 'stalefish', name: 'Stalefish', pts: 170, f: 20 }, { id: 'mute', name: 'Mute', pts: 150, f: 18 }, { id: 'method', name: 'Method', pts: 220, f: 22 }, { id: 'japan', name: 'Japan Air', pts: 200, f: 20 }, { id: 'truck', name: 'Truck Driver', pts: 240, f: 22 }],
             grind: [{ id: '5050', name: '50-50', pts: 100 }, { id: '50', name: 'Tail Press', pts: 130 }, { id: 'nose', name: 'Nose Press', pts: 130 }, { id: 'board', name: 'Boardslide', pts: 150 }, { id: 'lip', name: 'Lipslide', pts: 160 }, { id: 'smith', name: 'Bluntslide', pts: 180 }, { id: 'feeble', name: 'Backside Slide', pts: 170 }, { id: 'tail', name: 'Tailslide', pts: 170 }, { id: 'crook', name: 'Nosepress Slide', pts: 190 }],
             manual: [{ id: 'manual', name: 'Tail Press', pts: 30 }, { id: 'nosemanual', name: 'Nose Press', pts: 35 }], spin: [{ deg: 180, name: '180', pts: 70 }, { deg: 360, name: '360', pts: 160 }, { deg: 540, name: '540', pts: 300 }, { deg: 720, name: '720', pts: 520 }, { deg: 900, name: '900', pts: 800 }, { deg: 1080, name: '1080', pts: 1200 }, { deg: 1260, name: '1260', pts: 1800 }], special: { fill: 1200, mult: 2, note: 'Boost meter: a full meter makes grabs and flips double.' } },
         spots: [{ name: 'Big Air', length: 3000, seconds: 90, pieces: ['flat 160', 'down 200', 'flat 80', 'gap 90', 'down 220', 'qp 120', 'flat 100', 'gap 100', 'down 200', 'flat 120'], goals: [{ k: 'score', n: 5000, t: 'Score 5,000' }, { k: 'combo', n: 3, t: 'Land a 3-trick combo' }] },
             { name: 'Half Pipe', length: 3200, seconds: 90, pieces: ['flat 160', 'qp 100', 'bowl 240', 'qp 100', 'bowl 240', 'qp 100', 'bowl 240', 'qp 100', 'flat 120'], goals: [{ k: 'score', n: 8000, t: 'Score 8,000' }, { k: 'combo', n: 4, t: 'Land a 4-trick combo' }] },
             { name: 'Slope Style', length: 4200, seconds: 120, pieces: ['flat 160', 'rail 200', 'down 140', 'box 120', 'gap 90', 'down 160', 'rail 240', 'funbox 200', 'gap 110', 'down 140', 'ledge 220', 'qp 110', 'rail 260', 'flat 140'], goals: [{ k: 'score', n: 14000, t: 'Score 14,000' }, { k: 'grinds', n: 5, t: 'Grind 5 rails' }, { k: 'letters', n: 5, t: 'Collect S-K-A-T-E' }] }] },
-    bmx: { name: 'BMX', rider: 'bike', physics: { push: .075, friction: .005, maxSpeed: 3.8, gravity: .23, ollie: 4.2, bailTime: 75, balance: 1.05, color: '#ffb23a', color2: '#4ae8ff' },
+    bmx: { name: 'BMX', rider: 'bike', physics: { push: .075, friction: .005, maxSpeed: 3.8, gravity: .23, ollie: 4.2, bailTime: 75, balance: 1.05, color: '#ffb23a', color2: '#4ae8ff', look: 'xgames' },
         tricks: { flip: [{ id: 'tailwhip', name: 'Tailwhip', pts: 160, f: 28, axis: 'flat', turns: 1 }, { id: 'barspin', name: 'Barspin', pts: 150, f: 24, axis: 'flat', turns: 1 }, { id: 'xup', name: 'X-Up', pts: 130, f: 22, axis: 'flat', turns: .5 }, { id: 'turndown', name: 'Turndown', pts: 240, f: 30, axis: 'both', turns: .75 }, { id: 'candybar', name: 'Candy Bar', pts: 260, f: 32, axis: 'both', turns: 1 }, { id: 'flair', name: 'Flair', pts: 360, f: 42, axis: 'flat', turns: 1 }, { id: 'backflip', name: 'Backflip', pts: 340, f: 40, axis: 'flat', turns: 1 }, { id: 'decade', name: 'Decade', pts: 280, f: 34, axis: 'both', turns: 1 }, { id: 'tailwhipbf', name: 'Tailwhip Backflip', pts: 520, f: 48, axis: 'both', turns: 2 }],
             grab: [{ id: 'nohand', name: 'No Hander', pts: 110, f: 16 }, { id: 'nofoot', name: 'No Footer', pts: 120, f: 16 }, { id: 'seatgrab', name: 'Seat Grab', pts: 130, f: 16 }, { id: 'onefoot', name: 'One Footer', pts: 100, f: 14 }, { id: 'superman', name: 'Superman', pts: 190, f: 22 }, { id: 'supermanindian', name: 'Superman Indian', pts: 230, f: 24 }, { id: 'cancan', name: 'Can-Can', pts: 150, f: 18 }, { id: 'rocketair', name: 'Rocket Air', pts: 170, f: 20 }, { id: 'suicide', name: 'Suicide No Hander', pts: 260, f: 24 }],
             grind: PEG.map(g => ({ id: g[0], name: g[1], pts: g[2] })), manual: [{ id: 'manual', name: 'Manual', pts: 45 }, { id: 'nosemanual', name: 'Nose Wheelie', pts: 50 }],
@@ -1227,160 +1262,445 @@ Sk.SPORTS = {
             { name: 'Dirt', length: 3800, seconds: 120, pieces: ['flat 200', 'gap 80', 'flat 100', 'gap 100', 'down 120', 'gap 90', 'flat 100', 'gap 110', 'qp 100', 'gap 80', 'flat 100', 'gap 110', 'flat 140'], goals: [{ k: 'score', n: 8000, t: 'Score 8,000' }, { k: 'gaps', n: 4, t: 'Clear 4 gaps' }] },
             { name: 'Vert', length: 3400, seconds: 120, pieces: ['flat 180', 'qp 100', 'bowl 260', 'qp 100', 'bowl 260', 'qp 100', 'flat 120'], goals: [{ k: 'score', n: 12000, t: 'Score 12,000' }, { k: 'combo', n: 4, t: 'Land a 4-trick combo' }] }] }
 };
-/* skater body rig (Jabroni Hawk movement update): a jointed body (hips, torso, head, two-bone arms and legs) posed per state and per trick, so every grab reaches
- * a different part of the board, an ollie winds up (crouch, arms back), pops (legs tuck, arms forward), flips kick the feet, grinds sit low with balancing arms,
- * manuals lean back, and the spin turns the shoulders. Angles are degrees; 0 = straight down for limbs, 0 = upright for the torso. */
-const RIG = { grabs: { indy: [-2, 62, 100], melon: [4, 70, 100], nose: [-14, 120, 140], tail: [14, 120, 140], stalefish: [2, 100, 70], method: [26, 150, 60], mute: [-6, 70, 130], japan: [12, 140, 90], airwalk: [0, 160, 130], nohand: [0, 150, 150], superman: [-40, 160, 160], melonchicken: [10, 90, 110] } };
-const limb = (g, x0, y0, a0, l0, bend, l1, col, w) => { const r0 = a0 * Math.PI / 180, kx = x0 + Math.sin(r0) * l0, ky = y0 + Math.cos(r0) * l0, r1 = (a0 + bend) * Math.PI / 180, ex = kx + Math.sin(r1) * l1, ey = ky + Math.cos(r1) * l1; g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(kx, ky); g.lineTo(ex, ey); g.stroke(); return [ex, ey]; };
-Sk.rig = (g, s, C, lift) => {
-    const st = s.state, air = st === 'air', t = s.t || 0, tr = s.trick, gr = s.grab, charge = s.charge > 3 ? Math.min(1, s.charge / 14) : 0, vy = s.vy || 0, spinA = ((s.spin || 0) % 360) * Math.PI / 180, sh = Math.cos(spinA), fl = tr ? Math.min(1, s.trickT / Math.max(1, tr.f)) : 0, bal = s.bal || 0;
-    let crouch = 0, torso = 0, aF = 25, aB = -25, hipx = 0, lF = 0, lB = 0, bF = 12, bB = 12;
-    if (st === 'roll') { const push = s.pushT > 0 ? Math.sin(t * .5) : 0; crouch = 1 + (s.pushT > 0 ? 1.5 : 0); torso = 4; aF = 22 + push * 18; aB = -20 - push * 18; lB = s.pushT > 0 ? -20 - push * 18 : 0; }
-    if (charge) { crouch = 3 + charge * 3; torso = 8 + charge * 8; aF = -30 - charge * 30; aB = -50 - charge * 20; bF = bB = 40; }
-    if (air) { const up = vy < 0; crouch = up ? 4 : 2; torso = up ? -4 : 6; aF = up ? 60 : 40; aB = up ? -60 : -40; bF = bB = 50; lF = 14; lB = -14; if (tr) { lF = 24 + 30 * Math.sin(fl * Math.PI); lB = -18 - 30 * Math.sin(fl * Math.PI); aF = 90; aB = -90; } if (s.spin) aF += 20 * sh; }
-    if (gr && RIG.grabs[gr.id]) { const a = RIG.grabs[gr.id]; crouch = 6; torso = a[0]; aF = a[1]; aB = a[1] > 140 ? -a[1] : -30; lF = 18; lB = -18; bF = bB = 90 + (a[2] - 100) / 3; }
-    if (st === 'grind') { crouch = 6; torso = 6 + bal * 10; aF = 70 + bal * 30; aB = -70 + bal * 30; bF = bB = 70; lF = 10; lB = -10; }
-    if (st === 'manual') { crouch = 1; torso = -16 - bal * 8; aF = 80 + bal * 40; aB = -80 + bal * 40; hipx = -2; }
-    if (s.specialOn) { aF += 12 * Math.sin(t * .3); aB -= 12 * Math.sin(t * .3); }
-    const hy = lift - 12 + crouch, tx = hipx, lean = torso * Math.PI / 180, sx = tx + Math.sin(lean) * 11, sy = hy - Math.cos(lean) * 11, col = C.color, skin = '#e8b890', pants = '#35507a', wide = Math.abs(sh) * .75 + .25, fx = 5 * wide, bx = -5 * wide;
-    g.save();
-    limb(g, tx - 1.5, hy, -lB, 6, -bB, 6, pants, 3); limb(g, tx + 1.5, hy, lF, 6, bF, 6, pants, 3);
-    g.fillStyle = '#222'; g.fillRect(bx - 2, lift + 1, 4, 2); g.fillRect(fx - 2, lift + 1, 4, 2);
-    g.strokeStyle = col; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(tx, hy); g.lineTo(sx, sy); g.stroke();
-    limb(g, sx, sy, aB, 5, 18, 5, skin, 2.4); limb(g, sx, sy, aF, 5, 18, 5, skin, 2.4);
-    g.fillStyle = skin; g.beginPath(); g.arc(sx + Math.sin(lean) * 3, sy - 4, 3.3, 0, 7); g.fill(); g.fillStyle = '#222'; g.fillRect(sx + Math.sin(lean) * 3 - 3.4, sy - 7.4, 6.8, 2);
-    g.restore();
+Sk.DEFAULTS = {
+    title: 'X Games: Street Session', sport: 'skate', spot: 0, seed: 3, seconds: 0,
+    push: .09, maxSpeed: 4.2, gravity: .24, ollie: 4.6, friction: .006, bailTime: 70, balance: 1,
+    pushPower: 1, pushRate: 14, spinSpeed: 1, airControl: 1, landWindow: 1, trickSpeed: 1,
+    look: 'xgames', sky0: '#172442', sky1: '#ff8b5c', ground: '#6f7684', rail: '#d9e6ff', accent: '#ffd24a',
+    color: '#f5c542', color2: '#4ae8ff', goalScore: 0,
+    sex: 0, skin: 2, hair: 0, hairc: 1, eyes: 1, beard: 0, top: 1, pants: 2, boots: 4, skaterHeight: 1, skaterBuild: 1,
+    tricks: null
 };
-Sk.DEFAULTS = { title: 'Street Session', sport: 'skate', spot: 0, seed: 3, seconds: 0, push: .09, maxSpeed: 4.2, gravity: .24, ollie: 4.6, friction: .006, bailTime: 70, balance: 1, color: '#f5c542', color2: '#4ae8ff', goalScore: 0, sex: 0, skin: 2, hair: 0, hairc: 1, eyes: 1, beard: 0, top: 1, pants: 2, boots: 4, skaterHeight: 1, skaterBuild: 1 };
-function park(spot, seed) {
-    const r = rng2(seed), len = spot.length, ground = new Float32Array(len + 400), GY = 190, rails = [], boxes = [], gaps = [], letters = [], ramps = [];
-    let x = 0; ground.fill(GY);
-    const setH = (a, b, f) => { for (let i = a; i < b && i < ground.length; i++) ground[i] = f(i - a, b - a); };
-    spot.pieces.forEach(p => {
-        const [t, ns] = p.split(' '), n = +ns, x0 = x;
-        if (t === 'qp') { setH(x0, x0 + n, (i, m) => GY - 34 * Math.pow(i / m, 1.8)); ramps.push({ x0, x1: x0 + n, kind: 'qp' }); }
-        else if (t === 'bowl') { setH(x0, x0 + n, (i, m) => GY + 26 * Math.sin(Math.PI * i / m)); ramps.push({ x0, x1: x0 + n, kind: 'bowl' }); }
-        else if (t === 'down') setH(x0, x0 + n, (i, m) => GY - 40 + i / m * 40);
-        else if (t === 'funbox') { const a = 40, top = GY - 28; setH(x0, x0 + a, (i, m) => GY - i / m * 28); setH(x0 + a, x0 + n - a, () => top); setH(x0 + n - a, x0 + n, (i, m) => top + i / m * 28); boxes.push({ x0: x0 + a, x1: x0 + n - a, y: top }); ramps.push({ x0, x1: x0 + n, kind: 'fun' }); }
-        else if (t === 'box') { setH(x0 + 14, x0 + n - 14, () => GY - 24); setH(x0, x0 + 14, (i, m) => GY - i / m * 24); setH(x0 + n - 14, x0 + n, (i, m) => GY - 24 + i / m * 24); boxes.push({ x0: x0 + 14, x1: x0 + n - 14, y: GY - 24 }); }
-        else if (t === 'rail') rails.push({ x0: x0 + 10, x1: x0 + n - 10, y: GY - 30, kind: 'rail' });
-        else if (t === 'ledge') { setH(x0 + 12, x0 + n - 12, () => GY - 18); setH(x0, x0 + 12, (i, m) => GY - i / m * 18); setH(x0 + n - 12, x0 + n, (i, m) => GY - 18 + i / m * 18); rails.push({ x0: x0 + 12, x1: x0 + n - 12, y: GY - 18, kind: 'ledge' }); }
-        else if (t === 'gap') { setH(x0, x0 + n, () => 400); gaps.push({ x0, x1: x0 + n, name: ['Dumpster', 'Stairs', 'Fountain', 'Bus Stop', 'Hydrant'][gaps.length % 5], done: false }); }
-        x += n;
-    });
-    // gaps are bridged by a rail-free pit: ground 400 means "pit"; the surface before/after is GY
-    const names = 'SKATE'; for (let i = 0; i < 5; i++) { const px = 300 + Math.floor((len - 500) / 5 * (i + .5) + r() * 40); letters.push({ x: px, y: GY - 70 - r() * 40, ch: names[i], got: false }); }
-    return { ground, len, rails, boxes, gaps, letters, ramps, GY };
-}
-Sk.create = (cfg, o = {}) => {
-    const SP = Sk.SPORTS[(cfg && cfg.sport) || 'skate'] || Sk.SPORTS.skate, C = Object.assign({}, Sk.DEFAULTS, SP.physics || {}, cfg), spots = SP.spots || Sk.SPOTS, spot = spots[C.spot % spots.length], P = park(spot, C.seed + (o.seed || 0)), T = SP.tricks ? Object.assign({}, Sk.TRICKS, SP.tricks) : Sk.TRICKS;
-    const s = { status: 'play', t: (C.seconds || spot.seconds) * 60, score: 0, x: 40, y: P.GY, vx: 0, vy: 0, state: 'roll', ground: true, rot: 0, spin: 0, spinTarget: 0, board: 0, boardAxis: 'long', trick: null, trickT: 0, grab: null, grabT: 0, grind: null, grindX: 0, bal: 0, manual: 0, combo: [], comboPts: 0, comboT: 0, special: 0, specialOn: false, bail: 0, msg: '', msgT: 0, best: 0, letters: 0, gaps: 0, grinds: 0, maxCombo: 0, tricks: 0, last: {}, upT: 99, dnT: 99, charge: 0, cam: 0, goals: spot.goals.map(g => Object.assign({ done: false }, g)), air: 0, pushSnd: 0, lastGround: 0 };
-    const edge = (k, n) => { const v = !!k[n], w = !!s.last[n]; s.last[n] = v; return v && !w; };
-    const surf = x => P.ground[clamp(Math.floor(x), 0, P.ground.length - 1)], slope = x => (surf(x + 3) - surf(x - 3)) / 6;
-    const say = (m, n) => { s.msg = m; s.msgT = n || 70; };
-    const addMove = (name, pts) => {
-        const dup = s.combo.includes(name) ? .5 : 1; s.combo.push(name); const mult = s.combo.length, gain = Math.round(pts * (s.specialOn ? T.special.mult : 1) * dup);
-        s.comboPts += gain; s.comboT = 130; s.special = Math.min(T.special.fill, s.special + gain * .5); if (s.special >= T.special.fill) s.specialOn = true; s.tricks++;
-        s.maxCombo = Math.max(s.maxCombo, s.combo.length); s.lastMove = name; say(name + '  ' + s.comboPts + ' x' + mult, 50);
-    };
-    const cash = () => { if (!s.combo.length) return; const total = s.comboPts * s.combo.length; s.score += total; s.best = Math.max(s.best, total); say('+' + total, 60); s.combo = []; s.comboPts = 0; s.comboT = 0; };
-    const bail = why => { if (s.state === 'bail') return; s.state = 'bail'; s.bail = C.bailTime; s.vx *= .3; s.combo = []; s.comboPts = 0; s.comboT = 0; s.grind = null; s.specialOn = false; s.special = Math.max(0, s.special - 300); say('BAIL! ' + (why || ''), 70); };
-    const nearRail = () => P.rails.find(r => s.x + 4 >= r.x0 && s.x - 4 <= r.x1 && Math.abs(s.y - r.y) < 16 && s.vy >= -1);
-    const goals = () => { s.goals.forEach(g => { if (g.done) return; const v = { score: s.score, letters: s.letters, gaps: s.gaps, grinds: s.grinds, combo: s.maxCombo }[g.k]; if (v >= g.n) { g.done = true; say('GOAL: ' + g.t, 90); } }); };
-    const land = () => {
-        const turns = s.trick ? (s.trick.turns || 0) : 0, boardOk = !s.trick || s.trickT >= s.trick.f * .6, bt = s.trick && !boardOk, spinOff = ((s.spin % 180) + 180) % 180, spinBad = Math.min(spinOff, 180 - spinOff) > 38;
-        s.ground = true; s.vy = 0; s.y = surf(s.x); s.air = 0;
-        if (bt || spinBad) { bail(bt ? 'board not landed' : 'bad landing'); return; }
-        const deg = Math.round(Math.abs(s.spin) / 180) * 180; if (deg >= 180) { const sp = T.spin.filter(x => x.deg <= deg).pop(); if (sp) addMove(sp.name + (s.spin < 0 ? ' BS' : ' FS'), sp.pts); }
-        const clean = Math.min(spinOff, 180 - spinOff) < 12; s.state = 'roll'; s.rot = 0; s.spin = 0; s.board = 0; s.trick = null; s.grab = null; s.lastGround = 0;
-        if (clean && s.combo.length) { s.comboPts = Math.round(s.comboPts * 1.1); say('CLEAN  ' + s.comboPts, 40); }
-        P.gaps.forEach(g => { if (!g.done && s.cleared === g) { g.done = true; s.gaps++; addMove('GAP: ' + g.name, 400); } });
-        s.cleared = null; s.revert = s.vy;
-    };
-    const take = (x, y) => P.letters.forEach(l => { if (!l.got && Math.abs(l.x - x) < 14 && Math.abs(l.y - y) < 26) { l.got = true; s.letters++; s.score += 250; say('LETTER ' + l.ch, 40); } });
-    const step = k => {
-        if (s.status !== 'play') return;
-        if (s.x > P.len + 40) { cash(); s.status = s.goals.every(g => g.done) ? 'win' : 'lose'; return; }
-        s.t--; if (s.t <= 0) { cash(); s.status = s.goals.every(g => g.done) ? 'win' : 'lose'; return; }
-        if (s.msgT > 0) s.msgT--; if (s.comboT > 0 && s.state !== 'air' && s.state !== 'grind' && s.state !== 'manual' && --s.comboT <= 0) cash();
-        const d = dirOf(k); s.upT++; s.dnT++; if (edge(k, 'ArrowUp')) s.upT = 0; if (edge(k, 'ArrowDown')) s.dnT = 0;
-        if (s.state === 'bail') { s.bail--; s.x += s.vx; s.vx *= .94; s.y = surf(s.x); if (s.bail <= 0) { s.state = 'roll'; s.ground = true; s.vx = 0; s.rot = 0; s.spin = 0; s.board = 0; } s.cam += (s.x - 100 - s.cam) * .1; return; }
-        if (s.ground && (s.state === 'roll' || s.state === 'manual')) {
-            const sl = slope(s.x); if (k.ArrowRight) s.vx += C.push; if (k.ArrowLeft) s.vx -= C.push * 1.6; s.vx += clamp(sl, -.6, .6) * C.gravity * .55; s.vx -= s.vx * C.friction; s.vx = clamp(s.vx, -.5, C.maxSpeed + (sl < 0 ? 0 : sl * 1.5));
-            if (s.vx < 0 && !k.ArrowLeft) s.vx = 0;
-            const nx = s.x + s.vx; s.x = nx; const gy = surf(s.x), prev = s.y;
-            if (gy - prev > 5 + Math.abs(s.vx) * 1.5 && gy < 380) { s.ground = false; s.vy = -Math.max(0, -sl) * s.vx - (prev - gy < 0 ? 0 : 0); s.y = prev; s.state = 'air'; s.air = 0; }
-            else if (gy >= 380) { s.ground = false; s.state = 'air'; s.vy = 0; s.y = prev; P.gaps.forEach(g => { if (s.x >= g.x0 - 12 && s.x <= g.x1) s.cleared = g; }); }
-            else s.y = gy;
-            // ollie: tap = low, hold = higher (charge counts while z is held)
-            if (k.z && s.charge < 14) s.charge++; else if (k.z) { s.charge = 15; } else if (s.charge > 0 || edge(k, 'z')) { }
-            if (s.ground && ((!k.z && s.charge > 0) || s.charge >= 15 || edge(k, 'z') && false)) { s.vy = -(C.ollie * .72 + s.charge / 14 * C.ollie * .5) - Math.max(0, -sl) * s.vx * .3; s.ground = false; s.state = 'air'; s.charge = 0; s.air = 0; s.y -= 1; if (s.combo.length || s.comboT > 0) { } addMove('Ollie', 30); s.comboT = 0; s.comboPts = Math.round(s.comboPts); }
-            // manuals: up,down quickly = manual; down,up = nose manual
-            if (s.state === 'roll' && s.ground) { if (edge(k, 'ArrowDown') && s.upT < 14 && s.vx > 1) { s.state = 'manual'; s.manual = 1; s.bal = 0; s.mkind = 0; addMove('Manual', 0); } else if (edge(k, 'ArrowUp') && s.dnT < 14 && s.vx > 1) { s.state = 'manual'; s.manual = 1; s.bal = 0; s.mkind = 1; addMove('Nose Manual', 0); } }
-            if (s.state === 'manual') { s.bal += (Math.sin(s.t / 17) * .012 + (s.bal > 0 ? .006 : -.006)) * C.balance; if (k.ArrowRight) s.bal -= .02; if (k.ArrowLeft) s.bal += .02; s.comboPts += s.mkind ? 1 : 1; s.comboT = 130; if (Math.abs(s.bal) > 1 || s.vx < .6) { if (Math.abs(s.bal) > 1) bail('lost balance'); else { s.state = 'roll'; cash(); } } if (!k.ArrowUp && !k.ArrowDown && s.state === 'manual' && !k.z && Math.abs(s.bal) < .02 && false) s.state = 'roll'; if (s.state === 'manual' && edge(k, 'x')) { s.state = 'roll'; cash(); } }
-            if (s.state === 'roll' && s.combo.length === 0) s.comboPts = 0;
-        } else if (s.state === 'air') {
-            s.air++; s.vy += C.gravity; s.x += s.vx; s.y += s.vy; s.vx -= s.vx * .0015;
-            // spin: Left/Right in the air; flips: x + direction; grabs: c + direction
-            if (k.ArrowLeft) { s.spin -= 6; } else if (k.ArrowRight) { s.spin += 6; }
-            if (s.spin !== 0) { const sp = T.spin.filter(x => x.deg <= Math.abs(s.spin) - 20).length; if (sp > (s.spunNames || 0)) { s.spunNames = sp; } }
-            if (edge(k, 'x') && !s.trick && s.air > 3) { const t = T.flip[FLIP_BY_DIR[d] % T.flip.length === 0 && d === 0 ? 0 : (FLIP_BY_DIR[d] - 1 + T.flip.length) % T.flip.length]; s.trick = t; s.trickT = 0; addMove(t.name, t.pts); }
-            if (s.trick && s.trickT < s.trick.f) s.trickT += 1.5;
-            if (edge(k, 'c')) { const rl = nearRail(); if (rl) { const gd = T.grind[(GRIND_BY_DIR[d] || 1) - 1]; s.state = 'grind'; s.grind = rl; s.gk = gd; s.bal = 0; s.y = rl.y; s.vy = 0; s.ground = false; s.trick = null; s.spin = Math.round(s.spin / 180) * 180; addMove(gd.name, gd.pts); s.grinds++; s.grindT = 0; sfxSkip(); }
-                else if (!s.grab) { const g = T.grab[(GRAB_BY_DIR[d] || 1) - 1 + (d === 0 ? 0 : 0)]; s.grab = g; s.grabT = 0; addMove(g.name, g.pts); } }
-            if (s.grab) { s.grabT++; if (s.grabT > s.grab.f + 8 && !k.c) s.grab = null; }
-            take(s.x, s.y - 14);
-            const gy = surf(s.x);
-            if (s.y >= gy && s.vy >= 0) { if (gy >= 380) { if (s.y > 300) { bail('fell in the gap'); s.y = P.GY; s.x = Math.max(0, s.x - 80); } } else land(); }
-            if (s.x > P.len + 60) { cash(); s.status = s.goals.every(g => g.done) ? 'win' : 'lose'; }
-        } else if (s.state === 'grind') {
-            const r = s.grind; s.x += s.vx * .94; s.y = r.y; s.grindT++; s.comboT = 130;
-            s.bal += (Math.sin(s.t / 11) * .02 + (s.bal >= 0 ? .008 : -.008)) * C.balance; if (k.ArrowRight) s.bal -= .025; if (k.ArrowLeft) s.bal += .025; s.comboPts += 1.2; s.vx = Math.max(1.4, s.vx - .004);
-            if (Math.abs(s.bal) > 1) { bail('fell off the ' + (r.kind === 'ledge' ? 'ledge' : 'rail')); return; }
-            if (edge(k, 'z') || s.x > r.x1) { s.state = 'air'; s.ground = false; s.vy = -C.ollie * .6; s.grind = null; s.air = 0; if (s.x <= r.x1) addMove('Ollie out', 20); }
-        }
-        if (s.state === 'air' || s.state === 'roll') { /* nothing */ }
-        s.rot += ((s.state === 'air' ? 0 : slope(s.x) * 20) - s.rot) * .2;
-        s.cam += (s.x - 110 - s.cam) * .12; goals();
-        s.pushSnd = 0;
-    };
-    function sfxSkip() { }
-    return { s, C, P, spot, step, draw: g => draw(g, s, C, P, spot) };
-};
-/* ---------------------------------------------------------------- drawing (code-drawn so it works the moment it exists) */
-function draw(g, s, C, P, spot) {
-    g.fillStyle = '#8fc4ee'; g.fillRect(0, 0, W, H); g.fillStyle = '#b9dcf5'; for (let i = 0; i < 6; i++) g.fillRect(((i * 150 - s.cam * .15) % 480 + 480) % 480 - 80, 30 + (i % 3) * 18, 70, 10);
-    g.fillStyle = '#7d8590'; for (let i = 0; i < 10; i++) { const bx = ((i * 120 - s.cam * .4) % 1200 + 1200) % 1200 - 100, bh = 50 + (i * 37) % 60; g.fillRect(bx, 190 - bh, 60, bh); g.fillStyle = '#6a727c'; g.fillRect(bx + 8, 190 - bh + 8, 8, 8); g.fillRect(bx + 28, 190 - bh + 8, 8, 8); g.fillStyle = '#7d8590'; }
-    const sx = x => Math.round(x - s.cam);
-    g.fillStyle = '#9a9a9a'; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 2) { const wx = s.cam + x, y = P.ground[clamp(Math.floor(wx), 0, P.ground.length - 1)]; g.lineTo(x, Math.min(y, H)); } g.lineTo(W, H); g.closePath(); g.fill();
-    g.strokeStyle = '#555'; g.lineWidth = 2; g.beginPath(); for (let x = 0; x <= W; x += 2) { const wx = s.cam + x, y = P.ground[clamp(Math.floor(wx), 0, P.ground.length - 1)]; if (y < 380) { x === 0 ? g.moveTo(x, y) : g.lineTo(x, y); } else g.moveTo(x, H); } g.stroke();
-    P.gaps.forEach(gp => { g.fillStyle = '#222'; g.fillRect(sx(gp.x0), P.GY + 4, gp.x1 - gp.x0, H); g.fillStyle = gp.done ? '#4ae87a' : '#f5c542'; g.font = '8px monospace'; g.textAlign = 'center'; g.fillText(gp.name.toUpperCase(), sx((gp.x0 + gp.x1) / 2), P.GY - 6); });
-    P.rails.forEach(r => { g.strokeStyle = r.kind === 'rail' ? '#d8d8e0' : '#c9a66b'; g.lineWidth = r.kind === 'rail' ? 3 : 5; g.beginPath(); g.moveTo(sx(r.x0), r.y); g.lineTo(sx(r.x1), r.y); g.stroke(); if (r.kind === 'rail') { g.fillStyle = '#888'; g.fillRect(sx(r.x0), r.y, 3, P.GY - r.y); g.fillRect(sx(r.x1) - 3, r.y, 3, P.GY - r.y); } });
-    P.letters.forEach(l => { if (l.got) return; g.fillStyle = C.color; g.beginPath(); g.arc(sx(l.x), l.y, 9, 0, 7); g.fill(); g.fillStyle = '#222'; g.font = 'bold 11px monospace'; g.textAlign = 'center'; g.fillText(l.ch, sx(l.x), l.y + 4); });
-    // skater
-    const x = sx(s.x), y = s.y, ang = s.state === 'air' ? 0 : s.rot, face = 1; g.save(); g.translate(x, y); g.rotate(ang);
-    const bt = s.trick ? mEase('aerial', Math.min(1, s.trickT / s.trick.f)) : 0, flipA = s.trick ? (s.trick.axis === 'long' || s.trick.axis === 'both' ? bt * Math.PI * 2 * s.trick.turns : 0) : 0, flatA = s.trick ? (s.trick.axis === 'flat' || s.trick.axis === 'both' || s.trick.axis === 'wrap' ? bt * Math.PI * 2 * s.trick.turns : 0) : 0;
-    const lift = s.state === 'air' ? -5 : 0, bail = s.state === 'bail';
-    if (!bail) { g.save(); g.translate(0, lift - 2); g.scale(Math.cos(flatA) || 1, Math.abs(Math.cos(flipA)) * .8 + .2); g.fillStyle = '#3b2a1a'; g.fillRect(-13, -2, 26, 3); g.fillStyle = C.color2; g.fillRect(-13, 1, 26, 2); g.restore(); g.fillStyle = '#222'; g.fillRect(-9, lift + 2, 4, 4); g.fillRect(5, lift + 2, 4, 4); }
-    const spinA = (s.spin % 360) * Math.PI / 180, body = Math.cos(spinA), crouch = s.state === 'manual' ? 2 : s.charge > 3 ? 4 : s.grab ? 3 : 0;
-    if (!bail) Sk.rig(g, s, C, lift);
-    else { g.rotate(Math.PI / 2 * mEase('fall', Math.min(1, (C.bailTime - s.bail) / 24)) + Math.sin((C.bailTime - s.bail) / 7) * .15); g.fillStyle = C.color; g.fillRect(-10, -6, 20, 6); g.fillStyle = '#e8b890'; g.fillRect(8, -8, 6, 6); }
-    g.restore();
-    // HUD
-    g.font = '9px monospace'; g.textAlign = 'left'; g.fillStyle = '#fff'; g.fillText(spot.name.toUpperCase() + '  TIME ' + Math.ceil(s.t / 60), 4, 11); g.textAlign = 'right'; g.fillText('SCORE ' + s.score, W - 4, 11);
-    g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(4, 16, 90, 6); g.fillStyle = s.specialOn ? '#ff5aff' : '#f5c542'; g.fillRect(4, 16, 90 * s.special / Sk.TRICKS.special.fill, 6);
-    if (s.state === 'grind' || s.state === 'manual') { g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(W / 2 - 40, 26, 80, 7); g.fillStyle = Math.abs(s.bal) > .7 ? '#ff5a5a' : '#4ae87a'; g.fillRect(W / 2 + s.bal * 38 - 2, 26, 4, 7); }
-    if (s.combo.length) { g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 11px monospace'; g.fillText(s.comboPts + ' x ' + s.combo.length, W / 2, 46); g.font = '8px monospace'; g.fillStyle = '#ffe9a0'; g.fillText(s.combo.slice(-4).join(' + '), W / 2, 58); }
-    if (s.msgT > 0 && s.msg) { g.textAlign = 'center'; g.font = 'bold 13px monospace'; g.fillStyle = s.state === 'bail' ? '#ff5a5a' : '#ffe14a'; g.fillText(s.msg, W / 2, 84); }
-    g.textAlign = 'left'; g.font = '8px monospace'; g.fillStyle = '#fff'; g.fillText('SKATE ' + 'SKATE'.split('').map((c, i) => P.letters[i].got ? c : '.').join(''), 4, H - 4);
-    g.textAlign = 'right'; s.goals.forEach((gl, i) => { g.fillStyle = gl.done ? '#4ae87a' : '#fff'; g.fillText((gl.done ? '[x] ' : '[ ] ') + gl.t, W - 4, H - 4 - (s.goals.length - 1 - i) * 10); });
-    if (s.status !== 'play') { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, H / 2 - 30, W, 60); g.textAlign = 'center'; g.fillStyle = s.status === 'win' ? '#4ae87a' : '#ff5a5a'; g.font = '18px monospace'; g.fillText(s.status === 'win' ? 'SESSION COMPLETE!' : 'TIME UP', W / 2, H / 2 - 4); g.font = '9px monospace'; g.fillStyle = '#fff'; g.fillText('SCORE ' + s.score + '   BEST COMBO ' + s.best + '   LETTERS ' + s.letters + '/5', W / 2, H / 2 + 16); }
-}
     return Sk; })();
-    A.NRSkate = Sk;
-    A.DEFAULTS.skate = Sk.DEFAULTS;
-    A.MODES.skate = { name: 'Skateboarding (trick skating)', controls: 'Right push / Left brake, hold Z + release = ollie, X flip trick (+direction), C grab or grind (+direction), Left/Right spin in the air, Up-Down / Down-Up manual', genres: ['skateboarding', 'trick_sports'] };
-    A.skate = (cfg, o) => Sk.create(cfg, o);
+
+    /* ---------------------------------------------------------------- skate 3D: the PC/studio skate engine.
+     * This is the 3D replacement for the old side-view NRSkate engine, built on the same NR3D software renderer and
+     * NRAnim rig as the ICW / Jabroni Hawk engine. The trick book, sports and park data stay in Sk so projects keep
+     * their saved names, points and custom moves; the play field is a real third-person 3D course.
+     *
+     * Controls: Up/W push, Left/Right steer, Down brake, hold Z then release to ollie, X flip in the air,
+     * C grab (near a rail it grinds), V fires a full-meter special. */
+    const Sk3 = (function () {
+'use strict';
+const N3 = (typeof require !== 'undefined' && typeof module !== 'undefined') ? require('./nr3d.js') : root.NR3D;
+const AN = (typeof require !== 'undefined' && typeof module !== 'undefined') ? require('./nranim.js') : root.NRAnim;
+const S3 = {}, W = 320, H = 240;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const deep = o => JSON.parse(JSON.stringify(o));
+const rng = seed => { let s = (seed >>> 0) || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; };
+S3.TRICKS = Sk.TRICKS; S3.SPOTS = Sk.SPOTS; S3.SPORTS = Sk.SPORTS; S3.LOOKS = Sk.LOOKS;
+S3.SKIN = Sk.SKIN; S3.HAIR = Sk.HAIR; S3.TOPS = Sk.TOPS; S3.PANTS = Sk.PANTS; S3.BOOTS = Sk.BOOTS;
+S3.colors = Sk.colors;
+S3.DEFAULTS = Object.assign({}, Sk.DEFAULTS, { camera: 'third', courseWidth: 13, cameraDistance: 6.5, cameraHeight: 2.9, seconds: 120, campaign: '', level: 0, coachOn: false, storyOn: true });
+/* The four-level Glorified Crew campaign. Each level is a real 3D course: the pieces below feed the same
+ * course generator as the stock parks, and the look/props/goals/story make each place read as itself. */
+S3.GLORIFIED = [
+    { id: 'home', name: 'NORTH CALDWELL', subtitle: 'The house, the pool, the backyard', seconds: 150,
+      look: { sky0: '#68a4e2', sky1: '#ece0be', ground: '#5e7e4a', rail: '#d8d2c2', accent: '#ffd24a' },
+      pieces: ['flat 200', 'rail 140', 'ledge 140', 'gap 90', 'box 110', 'rail 130', 'down 80'],
+      props: [{ kind: 'house', x: 9, z: 24, col: '#d9c8a6' }, { kind: 'pool', x: -6, z: 43, col: '#3f8fbf' }, { kind: 'grill', x: 12, z: 58, col: '#8f2e2e' }, { kind: 'fence', x: -9, z: 70, col: '#ddd6c2' }],
+      gab: [{ x: 2.2, z: 19, y: 1.1 }, { x: -2.6, z: 31, y: 1.4 }, { x: -4, z: 43, y: 1.2 }, { x: 4.5, z: 56, y: 1.2 }, { x: 0, z: 72, y: 1.1 }, { x: 3, z: 84, y: 1.3 }],
+      npcs: [{ x: -3, z: 13, who: 'CHRISTOPHER', col: '#d9a441' }],
+      goals: [{ k: 'gab', n: 5, t: 'Collect 5 gabagool' }, { k: 'score', n: 1800, t: 'Score 1,800' }, { k: 'grinds', n: 1, t: 'Grind the clothesline' }],
+      story: {
+        intro: [{ who: 'Christopher', text: "Tony! The pork store's short on gabagool, and the guys say you're out front doing kickflips." }, { who: 'Tony', text: "I'm not doing kickflips, Chrissy. I'm conducting a family meeting. On a skateboard." }, { who: 'Christopher', text: 'The ducks are in the pool again. Also, I wrote a screenplay about a crew that settles everything with skate challenges.' }, { who: 'Tony', text: "Everybody's got a screenplay. Get the gabagool. And tell Paulie the pool is not a marinade." }],
+        outro: [{ who: 'Paulie', text: "Tone, the gabagool's moving. The psychic says it's cursed." }, { who: 'Tony', text: "The gabagool's got a best-before date, Paulie. Meet me at the store." }]
+      } },
+    { id: 'pork', name: "SATRIALE'S", subtitle: 'Pork store, sidewalk, loading dock', seconds: 150,
+      look: { sky0: '#78a2ca', sky1: '#f2d6b2', ground: '#847e70', rail: '#ded6c6', accent: '#ff8a4a' },
+      pieces: ['flat 170', 'box 100', 'rail 140', 'gap 90', 'ledge 120', 'funbox 100', 'gap 80'],
+      props: [{ kind: 'shop', x: 9, z: 24, col: '#b04a3a' }, { kind: 'truck', x: -7, z: 43, col: '#d8d8d0' }, { kind: 'counter', x: 4, z: 52, col: '#c8c8c0' }, { kind: 'dumpster', x: -8, z: 66, col: '#3f6a4a' }],
+      gab: [{ x: 0, z: 18, y: 1.2 }, { x: 3, z: 30, y: 1.2 }, { x: -3.5, z: 44, y: 1.6 }, { x: 2.5, z: 57, y: 2.1 }, { x: -2, z: 71, y: 1.2 }, { x: 4, z: 86, y: 1.3 }],
+      npcs: [{ x: 3.4, z: 15, who: 'PAULIE', col: '#c9b27a' }, { x: -3.8, z: 34, who: 'VITO', col: '#8fb3d9' }],
+      goals: [{ k: 'gab', n: 6, t: 'Collect 6 gabagool' }, { k: 'score', n: 3000, t: 'Score 3,000' }, { k: 'gaps', n: 1, t: 'Clear a gap' }],
+      story: {
+        intro: [{ who: 'Paulie', text: "Gabagool's flying off the shelf. Literally. You gonna skate it back?" }, { who: 'Tony', text: "I'm the boss. I delegate the skating." }, { who: 'Vito', text: "The truck's parked out front. If anybody asks, the gabagool is construction material." }, { who: 'Tony', text: "That's what I said." }],
+        outro: [{ who: 'Junior', text: "I hear you're jumping over dancers now. In my day we settled things with a walker and a good lawyer." }, { who: 'Tony', text: "Junior, it's a skate challenge. It's basically a committee meeting with wheels." }]
+      } },
+    { id: 'bing', name: 'BADA BING', subtitle: 'Stage, bar, parking lot, bad decisions', seconds: 180,
+      look: { sky0: '#120a1e', sky1: '#6a2440', ground: '#3a3442', rail: '#ff5ac8', accent: '#ffd24a' },
+      pieces: ['flat 160', 'qp 160', 'rail 120', 'box 110', 'gap 100', 'ledge 130', 'gap 90'],
+      props: [{ kind: 'club', x: 9, z: 24, col: '#7a3a8a' }, { kind: 'pole', x: -6, z: 42, col: '#d8c8a8' }, { kind: 'booth', x: 8, z: 55, col: '#35182a' }, { kind: 'bar', x: -9, z: 30, col: '#3a1c28' }],
+      gab: [{ x: -2, z: 20, y: 1.2 }, { x: 3, z: 33, y: 1.5 }, { x: -4, z: 47, y: 1.2 }, { x: 4, z: 60, y: 2.2 }, { x: 0, z: 74, y: 1.2 }, { x: -3, z: 88, y: 1.3 }],
+      hoors: [{ x: -2.4, z: 48, name: 'HOOR 1' }, { x: 0, z: 53, name: 'HOOR 2' }, { x: 2.4, z: 58, name: 'HOOR 3' }],
+      npcs: [{ x: 4, z: 14, who: 'CHRISTOPHER', col: '#d9a441' }],
+      shooter: { x: -4.2, z: 82, name: 'CRACK HO', after: 2 },
+      goals: [{ k: 'hoors', n: 3, t: 'Kickflip over 3 hoors' }, { k: 'gab', n: 6, t: 'Collect 6 gabagool' }, { k: 'score', n: 4500, t: 'Score 4,500' }],
+      story: {
+        intro: [{ who: 'Christopher', text: "Tony, the Bing's got a problem. Somebody's been shooting at the customers." }, { who: 'Tony', text: 'So? Charge them extra.' }, { who: 'Christopher', text: "Also, the girls want hazard pay. And the crack ho by the dumpster says you owe her twenty." }, { who: 'Tony', text: "I owe everybody twenty. Get the gabagool and try not to get shot before the chorus." }],
+        outro: [{ who: 'Vito', text: 'The trucks are ready. The construction yard is quiet. Too quiet.' }, { who: 'Tony', text: "It's a construction yard, Vito. Quiet is the sound of nobody working." }]
+      } },
+    { id: 'yard', name: 'WASTE MANAGEMENT', subtitle: 'Construction yard, trucks, final score', seconds: 180,
+      look: { sky0: '#4a4a6c', sky1: '#e89a68', ground: '#70563e', rail: '#d8a848', accent: '#ffd24a' },
+      pieces: ['flat 150', 'gap 100', 'box 120', 'rail 140', 'gap 100', 'qp 160', 'ledge 120', 'down 100'],
+      props: [{ kind: 'site', x: 9, z: 24, col: '#c8a04a' }, { kind: 'truck', x: -7, z: 40, col: '#3a7a3a' }, { kind: 'truck', x: 7, z: 62, col: '#2f5a3c' }, { kind: 'crane', x: 0, z: 78, col: '#d8a848' }, { kind: 'trailer', x: -10, z: 92, col: '#8c7a5e' }],
+      gab: [{ x: 2, z: 19, y: 1.2 }, { x: -3, z: 33, y: 1.5 }, { x: 4, z: 46, y: 2.0 }, { x: -4, z: 61, y: 2.3 }, { x: 0, z: 77, y: 3.4 }, { x: 3, z: 91, y: 1.3 }, { x: -3, z: 104, y: 1.2 }, { x: 2, z: 116, y: 1.2 }],
+      npcs: [{ x: -4, z: 14, who: 'JUNIOR', col: '#b7b7b7' }, { x: 5, z: 48, who: 'VITO', col: '#8fb3d9' }],
+      shooter: { x: 5.2, z: 96, name: 'CRACK HO', after: 0 },
+      goals: [{ k: 'gab', n: 8, t: 'Collect 8 gabagool' }, { k: 'score', n: 7000, t: 'Score 7,000' }, { k: 'grinds', n: 3, t: 'Grind 3 pipes' }],
+      story: {
+        intro: [{ who: 'Junior', text: "This is a construction site, not a skate park. I'm the boss of this family." }, { who: 'Tony', text: "You're the boss of a glorified crew, Junior. And this is a diversified portfolio." }, { who: 'Vito', text: 'The trucks are for waste management.' }, { who: 'Tony', text: "That's what I said. Now somebody get the gabagool before the crack ho finds the crane." }],
+        outro: [{ who: 'Tony', text: "Four neighborhoods. One board. A whole lot of gabagool. And a family that's little more than a glorified crew." }, { who: 'Christopher', text: "That's the ending of my screenplay." }, { who: 'Tony', text: "It's the ending of every family meeting, Chrissy. Now somebody clean the pool." }]
+      } }
+];
+S3.CAMPAIGN = S3.GLORIFIED;
+/* The seven cards the DS bottom screen shows. key = desktop key, ds = DS button; combo/hint can be edited per project. */
+S3.COACH = [
+    { id: 'ollie', key: 'Z', ds: 'A', name: 'Ollie', combo: 'HOLD Z, RELEASE', hint: 'Hold Z to crouch, let go to pop' },
+    { id: 'kickflip', key: 'X', ds: 'B', name: 'Kickflip', combo: 'IN AIR, X', hint: 'Press X in the air; X again chains' },
+    { id: 'grab', key: 'C', ds: 'Y', name: 'Grab', combo: 'IN AIR, C', hint: 'Hold C while airborne' },
+    { id: 'grind', key: 'C', ds: 'X', name: 'Grind', combo: 'NEAR RAIL, C', hint: 'Near a rail or ledge, press C' },
+    { id: 'manual', key: 'X', ds: 'L', name: 'Manual', combo: 'ON GROUND, X', hint: 'Tap X on the ground, balance with arrows' },
+    { id: 'spin', key: '← →', ds: 'D-PAD', name: 'Spin', combo: 'AIR, LEFT/RIGHT', hint: 'Left/Right in the air; land straight' },
+    { id: 'special', key: 'V', ds: 'B+Y', name: 'Special', combo: 'FULL METER, V', hint: 'Fill the meter, then V in the air' }
+];
+function coachOf(over) {
+    const base = deep(S3.COACH); if (!Array.isArray(over) || !over.length) return base;
+    return base.map((c, i) => Object.assign(c, over[i] || {}));
+}
+function mergeTricks(base, over) {
+    const out = deep(base || Sk.TRICKS);
+    if (!over) return out;
+    for (const k of ['flip', 'grab', 'grind', 'manual', 'spin', 'specialMoves']) if (Array.isArray(over[k]) && over[k].length) out[k] = over[k].map(t => Object.assign({}, t));
+    if (over.special) out.special = Object.assign({}, out.special, over.special);
+    return out;
+}
+/* the DS 3D park pieces become a real 3D course: a centre lane of ramps, rails, ledges and gaps between buildings */
+function course(spot, seed) {
+    const r = rng(seed), len = Math.max(220, (spot.len || spot.length || 0) / 12), rails = [], boxes = [], gaps = [], letters = [], ramps = [], city = [], lamps = [], props = [];
+    let z = 8, side = 1;
+    const ACC = ['#ffd24a', '#4ae8ff', '#ff6ab0', '#7dff9a'];
+    (spot.pieces || []).forEach(p => {
+        const [t, ns] = String(p).split(' '), n = Math.max(14, +ns / 12), z0 = z, z1 = z + n;
+        if (t === 'rail') { rails.push({ x: side * 2.2, z0: z0 + 4, z1: z1 - 4, y: .62, kind: 'rail' }); side *= -1; }
+        else if (t === 'ledge') { boxes.push({ x0: -3.4, x1: 3.4, z0, z1, y: .48, kind: 'ledge' }); rails.push({ x: 3.4, z0: z0 + 2, z1: z1 - 2, y: .48, kind: 'ledge' }); }
+        else if (t === 'box' || t === 'funbox') { const top = t === 'funbox' ? 1.25 : .75; boxes.push({ x0: -3.8, x1: 3.8, z0, z1, y: top, kind: t }); rails.push({ x: 3.8, z0: z0 + 3, z1: z1 - 3, y: top, kind: 'ledge' }); }
+        else if (t === 'qp' || t === 'bowl') { const h = t === 'bowl' ? 1.7 : 2.2; ramps.push({ x0: -6.5, x1: -2.6, z0, z1, h0: 0, h1: h, kind: t }); ramps.push({ x0: 2.6, x1: 6.5, z0, z1, h0: 0, h1: h, kind: t }); rails.push({ x: -2.6, z0: z0 + 4, z1: z1 - 4, y: h, kind: 'coping' }, { x: 2.6, z0: z0 + 4, z1: z1 - 4, y: h, kind: 'coping' }); }
+        else if (t === 'down') { ramps.push({ x0: -6.5, x1: 6.5, z0, z1, h0: 2.6, h1: 0, kind: 'down' }); }
+        else if (t === 'gap') { gaps.push({ x0: -3.8, x1: 3.8, z0: z0 + 2, z1: z1 - 2, name: ['Dumpster', 'Stairs', 'Fountain', 'Bus Stop', 'Hydrant'][gaps.length % 5], done: false }); }
+        z = z1;
+    });
+    /* a readable warm-up: one rail and one ledge in view from the start line, before the generated pieces */
+    if (!rails.some(r => r.z0 < 22)) rails.push({ x: -2.8, z0: 15, z1: 24, y: .58, kind: 'rail' });
+    if (!boxes.some(b => b.z0 < 38)) boxes.push({ x0: -2.2, x1: 2.2, z0: 32, z1: 37, y: .5, kind: 'ledge' });
+    const names = 'SKATE';
+    for (let i = 0; i < 5; i++) letters.push({ x: Math.sin(i * 2.1) * 3.4, z: 30 + (len - 50) * (i + .5) / 5, y: 1.5, ch: names[i], got: false });
+    for (let bz = -10; bz < len + 40;) { const d = 8 + r() * 12, h = 5 + r() * 16, w = 7 + r() * 9; city.push({ x: -10 - w / 2, z: bz, w, d, h, col: r() < .5 ? '#6d6a63' : '#7a7168', win: r() < .7 }); city.push({ x: 10 + w / 2, z: bz + 3, w, d, h: Math.max(4, h * (.7 + r() * .5)), col: r() < .5 ? '#5f6268' : '#736a60', win: r() < .7 }); bz += d + 2; }
+    for (let lz = 16; lz < len; lz += 34) lamps.push({ x: side * 7.2, z: lz, h: 4.2 });
+    /* a few course props that make the four levels read as places, not an empty test plane */
+    if (/House|Neighborhood|Soprano/i.test(spot.name)) props.push({ kind: 'house', x: 8, z: 28, col: '#c8b08a' }, { kind: 'pool', x: -7, z: 44, col: '#4ab8ff' });
+    if (/Pork|Store|Satriale/i.test(spot.name)) props.push({ kind: 'shop', x: 8, z: 26, col: '#b04a3a' }, { kind: 'truck', x: -7, z: 48, col: '#d8d8d0' });
+    if (/Bada|Bing|Club/i.test(spot.name)) props.push({ kind: 'club', x: 8, z: 26, col: '#7a3a8a' }, { kind: 'pole', x: -7, z: 52, col: '#c8c8d8' });
+    if (/Construction|Waste/i.test(spot.name)) props.push({ kind: 'site', x: 8, z: 26, col: '#c8a04a' }, { kind: 'truck', x: -7, z: 50, col: '#3a7a3a' });
+    if (Array.isArray(spot.props)) props.push(...deep(spot.props));
+    const gab = (spot.gab || []).map((g, i) => ({ x: g.x, z: g.z, y: g.y || 1.2, got: false, spin: i * 1.7 }));
+    const hoors = (spot.hoors || []).map((h, i) => ({ x: h.x, z: h.z, y: 0, name: h.name || 'HOOR ' + (i + 1), got: false, sway: i * 2.1 }));
+    const npcs = (spot.npcs || []).map((n, i) => ({ x: n.x, z: n.z, who: n.who, col: n.col || '#c9b27a', yaw: n.yaw || 0, sway: i * 1.9 }));
+    const shooter = spot.shooter ? Object.assign({ x: 0, z: 60, name: 'CRACK HO', after: 0, y: 0 }, spot.shooter) : null;
+    return { len, rails, boxes, gaps, letters, ramps, city, lamps, props, gab, hoors, npcs, shooter, story: spot.story || null, subtitle: spot.subtitle || '', width: 13, GY: 0, ACC };
+}
+S3.course = course;
+function groundAt(P, x, z) {
+    for (const g of P.gaps) if (x > g.x0 && x < g.x1 && z > g.z0 && z < g.z1) return -999;
+    let y = 0;
+    for (const b of P.boxes) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) y = Math.max(y, b.y);
+    for (const r of P.ramps) if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) y = Math.max(y, r.h0 + (r.h1 - r.h0) * clamp((z - r.z0) / Math.max(.01, r.z1 - r.z0), 0, 1));
+    return y;
+}
+S3.groundAt = groundAt;
+S3.create = (cfg, o = {}) => {
+    const SP = Sk.SPORTS[(cfg && cfg.sport) || 'skate'] || Sk.SPORTS.skate;
+    const C = Object.assign({}, S3.DEFAULTS, SP.physics || {}, cfg);
+    const campaign = C.campaign === 'glorified' || C.campaign === true;
+    if (campaign && (!cfg || !cfg.title || /skate session|x games/i.test(cfg.title))) C.title = 'GLORIFIED CREW';
+    const spots = campaign ? S3.GLORIFIED : (SP.spots || Sk.SPOTS);
+    const spotI = campaign ? clamp(C.level | 0, 0, S3.GLORIFIED.length - 1) : (C.spot | 0) % spots.length;
+    const spot = spots[spotI] || spots[0], P = course(spot, (C.seed || 3) + (o.seed || 0));
+    P.story = (C.storyLevels && C.storyLevels[spotI]) || P.story;
+    const T = mergeTricks(SP.tricks ? mergeTricks(Sk.TRICKS, SP.tricks) : Sk.TRICKS, C.tricks);
+    const style = (() => { const c = Sk.colors(C), h = (v) => N3.hex(v); return { skin: h(c.skin), hair: h(c.hair), hairStyle: ['short', 'buzz', 'long', 'bun', 'curly', 'bald', 'ponytail', 'mohawk'][c.hairStyle] || 'short', shirt: h(c.top), pants: h(c.pants), shoes: h(c.boots), height: .92 + .12 * (C.skaterHeight || 1), bulk: .9 + .18 * (C.skaterBuild || 1), eye: [50, 34, 24] }; })();
+    const s = {
+        status: 'play', t: (C.seconds || spot.seconds) * 60, score: 0, x: 0, z: 12, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, speed: 0, face: 1,
+        state: 'roll', ground: true, air: 0, charge: 0, crouch: 0, rot: 0, spin: 0, spinAbs: 0, spinScored: 0, trick: null, trickT: 0, trickChain: 0,
+        grab: null, grabT: 0, grind: null, grindT: 0, gk: null, bal: 0, manual: 0, mkind: 0, specialMove: null,
+        combo: [], comboPts: 0, comboT: 0, special: 0, specialOn: false, bail: 0, msg: '', msgT: 0, best: 0,
+        letters: 0, gaps: 0, grinds: 0, maxCombo: 0, tricks: 0, last: {}, upT: 99, dnT: 99, cam: 0, camY: 0,
+        gab: 0, hoors: 0, shooterT: 0, shooterOn: false, shot: 0, card: null, coachI: 0,
+        goals: spot.goals.map(g => Object.assign({ done: false }, g)), dust: [], sparks: [], trail: [], lastGround: 0,
+        flipFlash: 0, specialFlash: 0, editorSel: null, camX: 0, camZ: 0, camYaw: 0, proj: null, rig: null
+    };
+    const coach = coachOf(C.coach);
+    const story = P.story && (P.story.intro || P.story.outro) ? P.story : null;
+    if (story && story.intro && story.intro.length && C.storyOn !== false) s.card = { lines: story.intro.map(l => ({ who: l.who || l.speaker || 'TONY', text: l.text || l.line || '' })), i: 0, title: spot.name };
+    const edge = (k, n) => { const v = !!k[n], w = !!s.last[n]; s.last[n] = v; return v && !w; };
+    const say = (m, n) => { s.msg = m; s.msgT = n || 65; };
+    const addMove = (name, pts) => {
+        const dup = s.combo.includes(name) ? .5 : 1, mult = s.combo.length + 1;
+        const gain = Math.round((pts || 0) * (s.specialOn ? T.special.mult : 1) * dup);
+        s.combo.push(name); s.comboPts += gain; s.comboT = 150; s.special = Math.min(T.special.fill, s.special + gain * .5);
+        if (s.special >= T.special.fill) s.specialOn = true;
+        s.tricks++; s.maxCombo = Math.max(s.maxCombo, s.combo.length); s.lastMove = name;
+        say(name + '  ' + s.comboPts + ' x' + mult, 52); s.flipFlash = 7;
+    };
+    const cash = () => {
+        if (!s.combo.length) return;
+        const total = s.comboPts * Math.max(1, s.combo.length);
+        s.score += total; s.best = Math.max(s.best, total); s.lastBank = total;
+        say('+' + total, 55); s.combo = []; s.comboPts = 0; s.comboT = 0; s.trickChain = 0;
+    };
+    const bail = why => {
+        if (s.state === 'bail') return;
+        s.state = 'bail'; s.bail = C.bailTime; s.speed *= .3; s.vy = 2.2; s.ground = false;
+        s.combo = []; s.comboPts = 0; s.comboT = 0; s.grind = null; s.trick = null; s.grab = null; s.manual = 0;
+        s.specialOn = false; s.special = Math.max(0, s.special - 300); s.specialMove = null;
+        for (let i = 0; i < 8; i++) s.dust.push({ x: s.x, y: s.y + .3, z: s.z, vx: (i % 2 ? 1 : -1) * (.02 + i * .004), vy: .02 + i * .003, vz: (i % 3 - 1) * .02, life: 22, max: 22, r: .05 + (i % 3) * .02, col: '#ff9a68' });
+        say('BAIL! ' + (why || ''), 75);
+    };
+    const nearRail = () => P.rails.find(r => Math.abs(s.x - r.x) < 1.7 && s.z > r.z0 - 1 && s.z < r.z1 + 1 && s.y > r.y - 1.4 && s.y < r.y + 1.6);
+    const goals = () => {
+        const live = s.score + (s.combo.length ? s.comboPts * s.combo.length : 0);
+        s.goals.forEach(g => { if (g.done) return; const v = ({ score: live, letters: s.letters, gaps: s.gaps, grinds: s.grinds, combo: s.maxCombo, gab: s.gab, hoors: s.hoors })[g.k]; if (v >= g.n) { g.done = true; say('GOAL: ' + g.t, 95); } });
+    };
+    const take = () => P.letters.forEach(l => {
+        if (!l.got && Math.hypot(l.x - s.x, l.z - s.z) < 1.5 && Math.abs(l.y - (s.y + 1)) < 2) { l.got = true; s.letters++; s.score += 250; say('LETTER ' + l.ch, 45); s.special = Math.min(T.special.fill, s.special + 35); }
+    });
+    const takeGab = () => P.gab.forEach(g => {
+        if (!g.got && Math.hypot(g.x - s.x, g.z - s.z) < 1.35 && Math.abs(g.y - (s.y + .9)) < 1.9) { g.got = true; s.gab++; s.score += 100; s.special = Math.min(T.special.fill, s.special + 8); say('GABAGOOL  ' + s.gab + '/' + P.gab.length, 40); }
+    });
+    const finish = status => {
+        cash(); s.status = status;
+        if (status === 'win' && story && story.outro && story.outro.length) s.card = { lines: story.outro.map(l => ({ who: l.who || l.speaker || 'TONY', text: l.text || l.line || '' })), i: 0, title: spot.name };
+    };
+    const pop = () => {
+        if (!s.ground || s.state === 'air') return false;
+        const ch = clamp(s.charge, 0, 14);
+        s.vy = C.ollie * (.72 + ch / 14 * .5) / 60; s.ground = false; s.state = 'air'; s.air = 0; s.charge = 0;
+        s.trick = null; s.trickT = 0; s.trickChain = 0; s.grab = null; s.grind = null; s.specialMove = null; s.spin = 0; s.spinAbs = 0; s.spinScored = 0;
+        s.y += .02; for (let i = 0; i < 4; i++) s.dust.push({ x: s.x + (i - 1.5) * .1, y: .04, z: s.z, vx: 0, vy: .02 + i * .008, vz: 0, life: 14, max: 14, r: .04, col: C.ground || '#c9c0ae' });
+        return true;
+    };
+    const land = () => {
+        const tr = s.trick, fin = tr ? s.trickT / Math.max(1, tr.f) : 1;
+        const boardOk = !tr || fin >= Math.max(.55, .9 - .18 * (C.landWindow || 1));
+        const spinOff = ((s.spin % 180) + 180) % 180, bad = Math.min(spinOff, 180 - spinOff) > (30 + 18 * (C.landWindow || 1));
+        s.ground = true; s.vy = 0; s.air = 0; s.y = Math.max(0, groundAt(P, s.x, s.z));
+        if (!boardOk || bad) { bail(!boardOk ? 'board not landed' : 'bad landing'); return; }
+        const deg = Math.round(Math.abs(s.spin) / 180) * 180;
+        if (deg >= 180 && deg > s.spinScored) { const sp = T.spin.filter(x => x.deg <= deg).pop(); if (sp) addMove(sp.name + (s.spin < 0 ? ' BS' : ' FS'), sp.pts); s.spinScored = deg; }
+        const clean = Math.min(spinOff, 180 - spinOff) < 11, perfect = Math.min(spinOff, 180 - spinOff) < 4;
+        s.state = 'roll'; s.spin = 0; s.spinAbs = 0; s.spinScored = 0; s.trick = null; s.trickT = 0; s.grab = null; s.specialMove = null; s.trickChain = 0;
+        s.lastGround = 0;
+        if (perfect && s.combo.length) { s.comboPts = Math.round(s.comboPts * 1.15); say('PERFECT LANDING  +15%', 55); }
+        else if (clean && s.combo.length) { s.comboPts = Math.round(s.comboPts * 1.08); say('CLEAN  ' + s.comboPts, 42); }
+        for (let i = 0; i < 7; i++) s.dust.push({ x: s.x + (i - 3) * .08, y: s.y + .03, z: s.z, vx: (i - 3) * .006, vy: .02 + (i % 3) * .008, vz: .01, life: 18, max: 18, r: .04 + (i % 3) * .02, col: C.ground || '#c9c0ae' });
+        P.gaps.forEach(g => { if (!g.done && s.cleared === g) { g.done = true; s.gaps++; addMove('GAP: ' + g.name, 400); } }); s.cleared = null;
+    };
+    const step = k => {
+        if (s.card) { if (edge(k, 'z') || edge(k, 'Enter') || edge(k, ' ') || edge(k, 'x')) { s.card.i++; if (s.card.i >= s.card.lines.length) s.card = null; } return; }
+        if (s.status !== 'play') return;
+        if (s.z > P.len + 4) { finish(s.goals.every(g => g.done) ? 'win' : 'lose'); return; }
+        s.t--; if (s.t <= 0) { finish(s.goals.every(g => g.done) ? 'win' : 'lose'); return; }
+        if (s.msgT > 0) s.msgT--; if (s.flipFlash > 0) s.flipFlash--; if (s.specialFlash > 0) s.specialFlash--;
+        if (s.comboT > 0 && s.state !== 'air' && s.state !== 'grind' && s.state !== 'manual' && --s.comboT <= 0) cash();
+        const pZ = edge(k, 'z'), pX = edge(k, 'x'), pC = edge(k, 'c'), pV = edge(k, 'v');
+        const push = !!(k.ArrowUp || k.w || k.W), brake = !!(k.ArrowDown || k.s || k.S);
+        const steer = (k.ArrowRight || k.d || k.D ? 1 : 0) - (k.ArrowLeft || k.a || k.A ? 1 : 0);
+        const fwd = { x: Math.sin(s.yaw), z: Math.cos(s.yaw) };
+        const gAt = groundAt(P, s.x, s.z);
+        if (s.state === 'bail') {
+            s.bail--; s.vy -= C.gravity * .012; s.x += s.vx; s.z += s.vz; s.y += s.vy; s.speed *= .96;
+            const g = groundAt(P, s.x, s.z); if (g > -900 && s.y < g) { s.y = g; s.vy = 0; }
+            if (s.bail <= 0) { s.state = 'roll'; s.ground = true; s.speed = 0; s.vy = 0; s.charge = 0; }
+            s.camX += (s.x - s.camX) * .12; s.camZ += (s.z - 7 - s.camZ) * .12; goals(); return;
+        }
+        if (s.ground) {
+            s.speed += (push ? C.push * 1.8 * (C.pushPower || 1) : 0) - s.speed * C.friction * .55;
+            if (brake) s.speed *= .94;
+            s.speed = clamp(s.speed, -C.maxSpeed * .45, C.maxSpeed);
+            if (!s.speed) s.speed = 0;
+            if (Math.abs(s.speed) > .08) s.yaw += steer * .028 * (0.45 + Math.min(1, Math.abs(s.speed) / 2)) * (s.speed < 0 ? -1 : 1);
+            s.x += fwd.x * s.speed / 60; s.z += fwd.z * s.speed / 60;
+            s.x = clamp(s.x, -P.width / 2 + .5, P.width / 2 - .5);
+            const g2 = groundAt(P, s.x, s.z);
+            if (g2 < -900) { s.ground = false; s.state = 'air'; s.vy = Math.min(s.vy, -.02); s.cleared = P.gaps.find(g => s.x > g.x0 && s.x < g.x1 && s.z > g.z0 && s.z < g.z1) || null; }
+            else if (g2 > s.y + .35 && s.speed > .4) { s.y += (g2 - s.y) * .4; }
+            else s.y = Math.max(0, g2);
+            if (k.z) s.charge = Math.min(14, s.charge + 1.15); else if (s.charge > 0) pop();
+            if (s.charge >= 14 && s.ground) pop();
+            if (s.state === 'roll') takeGab();
+            if (s.state === 'roll' && pX) { s.state = 'manual'; s.manual = 1; s.mkind = 0; s.bal = 0; s.manualT = 0; addMove('Manual', 0); }
+            if (s.state === 'manual') {
+                s.manualT = (s.manualT || 0) + 1;
+                s.bal += (Math.sin(s.t / 16) * .012 + (s.bal >= 0 ? .005 : -.005)) * (C.balance || 1);
+                if (steer < 0) s.bal -= .02; if (steer > 0) s.bal += .02;
+                s.comboPts += s.mkind ? 1.15 : 1; s.comboT = 150;
+                if ((pZ || pX) && s.manualT > 3) { s.state = 'roll'; cash(); } else if (Math.abs(s.bal) > 1) bail('lost balance'); else if (Math.abs(s.speed) < .5) s.state = 'roll';
+            }
+            if (s.state === 'roll' && !s.combo.length) s.comboPts = 0;
+        } else if (s.state === 'air') {
+            s.air++; s.vy -= C.gravity * .012; s.y += s.vy;
+            s.x += fwd.x * s.speed / 60; s.z += fwd.z * s.speed / 60; s.x = clamp(s.x, -P.width / 2 + .5, P.width / 2 - .5);
+            if (steer) { s.spin += steer * 5.6 * (C.spinSpeed || 1); s.spinAbs += 5.6 * (C.spinSpeed || 1); s.yaw += steer * .015; }
+            const canFlip = !s.trick || s.trickT >= s.trick.f * .9;
+            if (pX && canFlip && s.air > 2 && !s.specialMove) { const flips = k.z ? [13, 8, 9, 10, 11, 12, 13, 14, 15] : [0, 0, 1, 2, 3, 4, 5, 6, 7, 8]; const idx = flips[clamp(steer + 4, 0, 8)] || 0, t = T.flip[idx % T.flip.length]; s.trick = t; s.trickT = 0; s.trickChain++; addMove(t.name, t.pts); }
+            if (pV && s.specialOn && !s.specialMove) { const moves = T.specialMoves || Sk.TRICKS.specialMoves, sm = moves[(steer ? 1 : 0) % moves.length]; s.specialMove = sm; s.trick = sm; s.trickT = 0; s.specialFlash = 28; addMove(sm.name, sm.pts); s.special = 0; s.specialOn = false; }
+            if (s.trick && s.trickT < s.trick.f) s.trickT += 1.8 * (C.trickSpeed || 1);
+            if (pC && !s.specialMove) {
+                const rl = nearRail();
+                if (rl) { const gl = k.z ? [8, 8, 9, 10, 11, 12, 13, 9, 10] : [0, 0, 1, 2, 3, 4, 5, 6, 7, 8], gd = T.grind[(gl[clamp(steer + 4, 0, 8)] || 0) % T.grind.length]; s.state = 'grind'; s.grind = rl; s.gk = gd; s.bal = 0; s.y = rl.y; s.vy = 0; s.x = rl.x; s.trick = null; s.trickT = 0; s.spin = 0; s.grab = null; s.grindT = 0; addMove(gd.name, gd.pts); s.grinds++; }
+                else if (!s.grab) { const gl = k.z ? [9, 9, 10, 11, 12, 13, 9, 10, 11] : [0, 1, 2, 3, 4, 5, 6, 7, 8], g = T.grab[(gl[clamp(steer + 4, 0, 8)] || 0) % T.grab.length]; s.grab = g; s.grabT = 0; addMove(g.name, g.pts); }
+            }
+            if (s.grab) { s.grabT++; if (s.grabT > s.grab.f + 10 && !k.c) s.grab = null; }
+            take(); takeGab();
+            P.hoors.forEach(h => { if (!h.got && Math.abs(s.x - h.x) < 2.0 && Math.abs(s.z - h.z) < 2.3 && s.y > 1.15 && s.trick) { h.got = true; s.hoors++; addMove('KICKFLIP OVER ' + h.name, 500); } });
+            const gy2 = groundAt(P, s.x, s.z);
+            if (gy2 < -900) { if (s.y < -2.5) { bail('fell in the gap'); s.y = 0; s.z = Math.max(0, s.z - 2); s.speed = 0; } }
+            else if (s.y <= gy2 && s.vy <= 0) land();
+        } else if (s.state === 'grind') {
+            const r = s.grind; if (!r) { s.state = 'air'; s.ground = false; }
+            else {
+                s.z += Math.max(.03, s.speed / 60); s.x = r.x; s.y = r.y; s.grindT++; s.comboT = 150;
+                s.bal += (Math.sin(s.t / 11) * .02 + (s.bal >= 0 ? .007 : -.007)) * (C.balance || 1);
+                if (steer) s.bal += steer * .027;
+                s.comboPts += 1.3; s.speed = Math.max(1.4, s.speed - .004);
+                if (s.grindT % 3 === 0) s.sparks.push({ x: s.x, y: r.y + .05, z: s.z, vx: (Math.random() - .5) * .4, vy: .1 + Math.random() * .2, vz: (Math.random() - .5) * .4, life: 13, max: 13, r: .02, col: '#ffe58a' });
+                if (Math.abs(s.bal) > 1) { bail('fell off the ' + (r.kind === 'ledge' ? 'ledge' : 'rail')); return; }
+                if (pZ || s.z > r.z1) { s.state = 'air'; s.ground = false; s.vy = C.ollie * .58 / 60; s.grind = null; s.air = 0; if (s.z <= r.z1) addMove('Ollie out', 20); }
+            }
+        }
+        s.camX += (s.x - fwd.x * (C.cameraDistance || 9) - s.camX) * .12;
+        s.camZ += (s.z - fwd.z * (C.cameraDistance || 9) - s.camZ) * .12;
+        s.camYaw += (s.yaw - s.camYaw) * .12;
+        s.camY += ((s.y + (C.cameraHeight || 3.6)) - s.camY) * .14;
+        s.dust.forEach(p => { p.x += p.vx; p.y += p.vy; p.z += p.vz; p.vy -= .002; p.life--; }); s.dust = s.dust.filter(p => p.life > 0).slice(-40);
+        s.sparks.forEach(p => { p.x += p.vx; p.y += p.vy; p.z += p.vz; p.vy -= .01; p.life--; }); s.sparks = s.sparks.filter(p => p.life > 0).slice(-24);
+        if (s.state === 'roll' && Math.abs(s.speed) > 3.6) s.trail.push({ x: s.x, y: s.y + .02, z: s.z, life: 9, max: 9 }); s.trail = s.trail.filter(p => --p.life > 0).slice(-12);
+        if (s.shot > 0) s.shot--;
+        if (P.shooter && s.hoors >= (P.shooter.after || 0)) {
+            s.shooterOn = true; s.shooterT++;
+            if (s.shooterT > 150 && s.state !== 'bail' && Math.abs(s.z - P.shooter.z) < 13 && Math.abs(s.x - P.shooter.x) < 4.5) { s.shooterT = 0; s.shot = 24; bail(P.shooter.name + ' GOT YOU'); }
+        }
+        goals();
+    };
+    const restart = () => { const G = S3.create(C, o); Object.assign(s, G.s); return G; };
+
+    /* ---------------------------------------------------------------- 3D drawing */
+    const R = N3.create(W, H); R.fx = true; R.sun = true; R.smooth = true;
+    const actor = AN.actor(style, (C.seed || 3) * 13 + 7);
+    const hx = (v, d) => v == null ? d : v;
+    const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const drawBoard = (x, y, z, yaw, pitch, roll) => {
+        const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll);
+        const p = (lx, ly, lz) => { const ax = lx * cr - ly * sr, ay = lx * sr + ly * cr; const by = ay * cp - lz * sp, bz = ay * sp + lz * cp; return [x + ax * cy + bz * sy, y + by, z - ax * sy + bz * cy]; };
+        const deck = N3.hex(C.color || '#f5c542'), trim = N3.hex(C.color2 || '#4ae8ff'), dark = [26, 24, 28], metal = [180, 186, 196];
+        const a = p(-.16, .04, -.54), b = p(.16, .04, -.54), c = p(.16, .04, .54), d = p(-.16, .04, .54);
+        R.quad(a, b, c, d, deck); R.quad(p(-.13, .045, -.48), p(.13, .045, -.48), p(.13, .045, .48), p(-.13, .045, .48), trim, .65);
+        R.quad(p(-.16, -.02, -.54), p(.16, -.02, -.54), p(.16, .02, -.54), p(-.16, .02, -.54), dark);
+        R.quad(p(-.16, -.02, .54), p(.16, -.02, .54), p(.16, .02, .54), p(-.16, .02, .54), dark);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const q = p(sx * .1, -.055, sz * .34); R.box(q[0], q[1], q[2], .05, .04, .05, metal, yaw); }
+        for (const sz of [-1, 1]) { const q = p(0, -.09, sz * .38); R.limb(q, [q[0], q[1] + .1, q[2]], .025, .025, metal, 4); }
+    };
+    const drawPerson = (x, z, shirt, pants, skin, yaw = 0) => {
+        const sh = N3.hex(shirt), pt = N3.hex(pants), sk = N3.hex(skin), hr = [36, 26, 22];
+        for (const sxn of [-1, 1]) { R.box(x + sxn * .11, 0, z, .12, .7, .15, pt, yaw); R.box(x + sxn * .11, 0, z + .04, .14, .1, .25, [30, 28, 30], yaw); }
+        R.box(x, .68, z, .42, .58, .24, sh, yaw); R.box(x, 1.26, z, .18, .12, .18, sk, yaw); R.sphere(x, 1.44, z, .16, sk, 4, 8); R.box(x, 1.55, z, .22, .1, .2, hr, yaw);
+        for (const sxn of [-1, 1]) R.limb([x + sxn * .22, 1.2, z], [x + sxn * .3, .8, z + .06], .045, .045, sk, 3);
+    };
+    const drawCourse = (look) => {
+        const c1 = N3.hex(look.ground), c2 = N3.shade(c1, .78), rail = N3.hex(look.rail), accent = N3.hex(look.accent);
+        /* concrete lane, with the gaps cut out by dark pits */
+        const z0 = Math.floor((s.camZ - 16) / 4) * 4, z1 = s.camZ + 72;
+        for (let z = z0; z < z1; z += 4) for (let x = -P.width / 2; x < P.width / 2; x += 4) {
+            const cx = x + 2, cz = z + 2; if (groundAt(P, cx, cz) < -900) continue;
+            R.quad([x, .001, z], [x, .001, z + 4], [x + 4, .001, z + 4], [x + 4, .001, z], ((Math.round(x / 4) + Math.round(z / 4)) & 1) ? c1 : c2);
+        }
+        P.gaps.forEach(g => { if (s.camZ > g.z1 + 20 || s.camZ < g.z0 - 30) return; R.quad([g.x0, .02, g.z0], [g.x0, .02, g.z1], [g.x1, .02, g.z1], [g.x1, .02, g.z0], [12, 14, 18]); for (let z = g.z0 + .4; z < g.z1; z += 1.2) R.box((g.x0 + g.x1) / 2, .02, z, g.x1 - g.x0 - .3, .02, .12, [50, 54, 60]); });
+        /* ramps: a sloped top and solid sides */
+        P.ramps.forEach(r => { if (s.camZ > r.z1 + 20 || s.camZ < r.z0 - 30) return; const y0 = r.h0, y1 = r.h1; R.quad([r.x0, y0, r.z0], [r.x0, y1, r.z1], [r.x1, y1, r.z1], [r.x1, y0, r.z0], N3.shade(c1, .9)); R.quad([r.x0, 0, r.z0], [r.x0, 0, r.z1], [r.x0, y1, r.z1], [r.x0, y0, r.z0], N3.shade(c1, .62)); R.quad([r.x1, 0, r.z0], [r.x1, y1, r.z1], [r.x1, 0, r.z1], [r.x1, y0, r.z0], N3.shade(c1, .7)); const lip = r.kind === 'qp' || r.kind === 'bowl' ? rail : accent; R.limb([r.x0, y1, r.z1], [r.x1, y1, r.z1], .05, .05, lip, 5); });
+        P.boxes.forEach(b => { if (s.camZ > b.z1 + 20 || s.camZ < b.z0 - 30) return; R.box((b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2, b.x1 - b.x0, b.y, b.z1 - b.z0, N3.shade(c1, .86), 0, [N3.shade(c1, .76), N3.shade(c1, .76), N3.shade(c1, .86), N3.shade(c1, .9), N3.shade(c1, 1.04), N3.shade(c1, .7)]); });
+        P.rails.forEach(r => { if (s.camZ > r.z1 + 12 || s.camZ < r.z0 - 12) return; const col = r.kind === 'coping' ? rail : N3.mix(rail, [255, 255, 255], .18), mz = (r.z0 + r.z1) / 2, ln = r.z1 - r.z0; R.box(r.x, r.y - .075, mz, .14, .09, ln, col); R.box(r.x, r.y - .06, mz, .07, .02, ln, N3.mix(col, [255, 255, 255], .45)); for (let z = r.z0 + .8; z < r.z1; z += 3.6) R.limb([r.x, 0, z], [r.x, r.y - .08, z], .028, .028, [108, 112, 120], 4); });
+        P.letters.forEach(l => { if (l.got || s.camZ > l.z + 14 || s.camZ < l.z - 14) return; const y = l.y + Math.sin(s.t / 20 + l.z) * .16; R.sphere(l.x, y, l.z, .38, accent, 5, 10); R.sphere(l.x, y, l.z, .18, [255, 250, 200], 4, 8); R.limb([l.x, 0, l.z], [l.x, y - .4, l.z], .012, .012, N3.shade(accent, .5), 3, false); });
+        P.city.forEach(b => { if (s.camZ > b.z + b.d + 20 || s.camZ < b.z - 20) return; R.box(b.x, 0, b.z + b.d / 2, b.w, b.h, b.d, N3.hex(b.col)); const wc = [230, 214, 150], wx = b.x + (b.x > 0 ? -b.w / 2 - .02 : b.w / 2 + .02); if (b.win) for (let yy = 1.4; yy < b.h - 1; yy += 2.6) for (let zz = b.z + 1.1; zz < b.z + b.d - .8; zz += 3.1) R.box(wx, yy, zz, .03, .55, 1.1, wc); });
+        P.lamps.forEach(l => { if (s.camZ > l.z + 10 || s.camZ < l.z - 10) return; R.limb([l.x, 0, l.z], [l.x, l.h, l.z], .045, .045, [58, 62, 70], 5); R.sphere(l.x, l.h, l.z, .16, [255, 232, 160], 4, 8); });
+        P.props.forEach(p => { if (s.camZ > p.z + 22 || s.camZ < p.z - 22) return; const col = N3.hex(p.col);
+            if (p.kind === 'truck') { R.box(p.x, 0, p.z, 2.2, 1.5, 4.2, col); R.box(p.x, 1.5, p.z - 1.2, 2.2, 1.2, 1.4, N3.shade(col, .8)); R.box(p.x, 2.7, p.z - 1.2, 2.3, .18, 1.5, [235, 232, 220]); for (const zz of [-1.4, 1.4]) for (const xx of [-1, 1]) R.sphere(p.x + xx * 1.05, .35, p.z + zz, .35, [24, 24, 26], 3, 7); }
+            else if (p.kind === 'pole') { R.limb([p.x, 0, p.z], [p.x, 5, p.z], .07, .07, col, 6); R.sphere(p.x, 5.1, p.z, .18, [255, 180, 220], 4, 8); }
+            else if (p.kind === 'pool') { R.quad([p.x - 4, .03, p.z - 3], [p.x - 4, .03, p.z + 3], [p.x + 4, .03, p.z + 3], [p.x + 4, .03, p.z - 3], [48, 145, 205]); for (let zz = -2.5; zz <= 2.5; zz += 1.25) R.box(p.x, .035, p.z + zz, 7.6, .015, .08, [155, 225, 245]); R.box(p.x - 4.1, 0, p.z, .2, .35, 6.4, [210, 205, 190]); R.box(p.x + 4.1, 0, p.z, .2, .35, 6.4, [210, 205, 190]); }
+            else if (p.kind === 'fence') { R.box(p.x, 0, p.z, 4.2, 1.15, .08, col); for (let xx = -2; xx <= 2; xx += .7) R.box(p.x + xx, 0, p.z, .09, 1.25, .12, N3.shade(col, .82)); }
+            else if (p.kind === 'crane') { R.box(p.x, 0, p.z, 1.0, 8, 1.0, col); R.box(p.x + 4, 7.8, p.z, 8, .2, .25, col); R.limb([p.x + 8, 7.7, p.z], [p.x + 8, 4.2, p.z], .03, .03, [80, 80, 80], 4); R.box(p.x + 8, 3.7, p.z, .7, .5, .7, [210, 180, 80]); }
+            else if (p.kind === 'bar') { R.box(p.x, 0, p.z, 8, 1.1, 2.2, col); R.box(p.x, 1.1, p.z, 8.4, .12, 2.4, [192, 160, 96]); for (let i = -1; i <= 1; i++) R.box(p.x + i * 2.6, 1.2, p.z, .3, .7, .3, [120, 60, 110]); }
+            else if (p.kind === 'counter' || p.kind === 'dumpster' || p.kind === 'booth') { R.box(p.x, 0, p.z, 3.8, p.kind === 'dumpster' ? 1.7 : 1.0, 2.0, col); R.box(p.x, p.kind === 'dumpster' ? 1.7 : 1.0, p.z, 4.0, .12, 2.2, N3.shade(col, .75)); }
+            else { const h = p.kind === 'club' ? 4.2 : p.kind === 'shop' ? 3.2 : p.kind === 'trailer' ? 3.5 : 3.6, w = p.kind === 'trailer' ? 6 : 5.4; R.box(p.x, 0, p.z, w, h, 7, col); R.box(p.x, h, p.z, w + .3, .25, 7.2, N3.shade(col, .72)); R.box(p.x, 0, p.z + 3.6, 1.5, 1.9, .12, [40, 30, 28]); if (p.kind !== 'trailer') for (let yy = 1; yy < h - .5; yy += 1.3) for (const xx of [-1.6, 0, 1.6]) R.box(p.x + xx, yy, p.z + 3.55, .7, .65, .08, [230, 210, 150]); } });
+        P.gab.forEach(g => { if (g.got || s.camZ > g.z + 12 || s.camZ < g.z - 12) return; const y = g.y + Math.sin(s.t / 18 + g.spin) * .12; R.box(g.x - .17, y - .1, g.z, .34, .16, .5, [224, 176, 104]); R.box(g.x - .15, y + .06, g.z, .3, .08, .34, [180, 54, 48]); R.box(g.x - .2, y + .02, g.z - .2, .4, .03, .16, [246, 220, 160]); R.sphere(g.x, y + .16, g.z, .06, [255, 240, 180], 2, 5); });
+        P.hoors.forEach(h => { if (s.camZ > h.z + 14 || s.camZ < h.z - 14) return; drawPerson(h.x + Math.sin(s.t / 26 + h.sway) * .16, h.z, h.got ? '#6a4a5a' : '#ff5ab4', '#2a2230', '#b97a52', 0); if (!h.got) R.sphere(h.x, 2.15, h.z, .07 + Math.sin(s.t / 5 + h.sway) * .02, [255, 230, 120], 2, 5); });
+        P.npcs.forEach(n => { if (s.camZ > n.z + 16 || s.camZ < n.z - 16) return; drawPerson(n.x, n.z, n.col, '#24242c', '#b97a52', 0); });
+        if (P.shooter) { const q = P.shooter; if (s.camZ < q.z + 20 && s.camZ > q.z - 20) { drawPerson(q.x, q.z, '#8a2a2a', '#24242c', '#b97a52', 0); R.limb([q.x, 1.15, q.z], [q.x + .3, 1.25, q.z + .2], .04, .04, [30, 30, 34], 3); if (s.shot > 18) R.sphere(q.x + .3, 1.25, q.z + .2, .12, [255, 220, 60], 2, 5); } }
+    };
+    const draw = g => {
+        const base = Object.assign({}, Sk.LOOKS.xgames, Sk.LOOKS[C.look] || {}, spot.look || {});
+        const look = Object.assign({}, base, { sky0: C.sky0 || base.sky0, sky1: C.sky1 || base.sky1, ground: C.ground || base.ground, rail: C.rail || base.rail, accent: C.accent || base.accent });
+        const cam = { x: s.camX, y: Math.max(1.2, s.camY), z: s.camZ, yaw: s.camYaw, pitch: -.18, fov: 1.12 };
+        R.begin(cam, { top: N3.hex(look.sky0), bottom: N3.hex(look.sky1), fog: N3.mix(N3.hex(look.sky1), N3.hex(look.ground), .25), fogNear: 24, fogFar: 80, sun: true });
+        drawCourse(look);
+        /* skater */
+        const y = s.y + (s.state === 'air' ? 0 : .02);
+        const pitch = s.state === 'air' ? -Math.min(.9, Math.abs(s.vy) * .18) : 0, roll = s.state === 'grind' ? .18 : 0;
+        drawBoard(s.x, y + .015, s.z, s.yaw, pitch, roll);
+        actor.x = s.x; actor.z = s.z; actor.y = y + .1; actor.yaw = s.yaw; actor.grounded = s.state === 'roll' || s.state === 'manual' || s.state === 'grind'; actor.vy = s.vy; actor.speed = Math.abs(s.speed); actor.crouch = s.state === 'grind' ? .18 : s.charge > 3 ? .22 : 0;
+        actor.update?.(1 / 60, { speed: Math.abs(s.speed) * .35, grounded: actor.grounded, vy: s.vy * .2, yaw: s.yaw });
+        if (actor.pose) {
+            const P0 = actor.pose, crouchK = clamp(s.charge / 14, 0, 1);
+            P0.lLp = .42; P0.lRp = -.42; P0.lLk = .48 + crouchK * .35; P0.lRk = .48 + crouchK * .35; P0.lean = .16 + crouchK * .18; P0.aLp = 1.1; P0.aRp = 1.1; P0.aLr = .75; P0.aRr = .75; P0.aLe = .55; P0.aRe = .55;
+            if (s.state === 'air') { P0.lLp = .9; P0.lRp = -.2; P0.lLk = 1.2; P0.lRk = .9; P0.aLp = 2.1; P0.aRp = 1.9; P0.aLr = .4; P0.aRr = .4; }
+            if (s.state === 'grind') { P0.lean = .25; P0.aLp = 1.7; P0.aRp = 1.7; P0.aLr = .3; P0.aRr = .3; }
+            if (s.state === 'bail') { P0.lean = 1.2; P0.aLp = 2.4; P0.aRp = 2.2; P0.aLr = .8; P0.aRr = .8; }
+            if (s.grab) { P0.aRp = 1.9; P0.aRe = 1.4; P0.lean = .42; }
+        }
+        AN.draw(R, actor, { lod: 0 });
+        if (P.shooter) { const q = P.shooter; if (s.shot > 12 && Math.abs(s.z - q.z) < 20) R.limb([q.x + .3, 1.25, q.z + .2], [s.x, s.y + 1.0, s.z], .018, .018, [255, 70, 70], 3); }
+        s.dust.forEach(p => R.sphere(p.x, p.y, p.z, p.r, N3.hex(p.col), 2, 4));
+        s.sparks.forEach(p => R.sphere(p.x, p.y, p.z, p.r, N3.hex(p.col), 2, 4));
+        s.trail.forEach(p => R.quad([p.x - .12, p.y, p.z - .4], [p.x - .12, p.y, p.z + .4], [p.x + .12, p.y, p.z + .4], [p.x + .12, p.y, p.z - .4], [255, 255, 255], .25));
+        R.end(g);
+        s.proj = { cam: cam, R: R };
+        /* a story card owns the screen: no score, combo or coach panel bleeding through the text */
+        if (s.card && g && g.fillText) { const lines = s.card.lines, active = lines[Math.min(s.card.i, lines.length - 1)]; g.save(); g.fillStyle = 'rgba(3,8,18,.93)'; g.fillRect(8, 42, W - 16, 144); g.fillStyle = look.accent; g.fillRect(8, 42, W - 16, 2); g.textAlign = 'center'; g.font = 'bold 10px monospace'; g.fillStyle = look.accent; g.fillText(s.card.title, W / 2, 60); g.font = 'bold 8px monospace'; g.fillStyle = '#fff'; g.fillText(String(active.who || '').toUpperCase(), W / 2, 80); g.font = '7px monospace'; g.fillStyle = '#e8dfc8'; const words = String(active.text || '').split(' '); let line = '', ly = 98; for (const w of words) { if ((line + ' ' + w).trim().length > 42) { g.fillText(line, W / 2, ly); line = w; ly += 12; } else line = (line + ' ' + w).trim(); } if (line) g.fillText(line, W / 2, ly); g.font = '6px monospace'; g.fillStyle = '#9fb0c8'; g.fillText('Z / X  NEXT   ' + (s.card.i + 1) + '/' + lines.length, W / 2, 172); g.restore(); return; }
+        /* HUD on top of the rendered frame */
+        if (!g || !g.fillText) return;
+        g.save(); g.fillStyle = 'rgba(7,16,29,.82)'; g.fillRect(0, 0, W, 18); g.fillStyle = look.accent; g.fillRect(0, 17, W, 1);
+        g.font = 'bold 7px monospace'; g.textAlign = 'left'; g.fillStyle = '#fff'; g.fillText(String(C.title || spot.name).toUpperCase().slice(0, 29), 5, 11);
+        g.textAlign = 'right'; g.fillText((spot.name + '  ' + Math.max(0, Math.ceil(s.t / 60)) + 's').toUpperCase(), W - 5, 11);
+        g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(5, 20, 92, 4); g.fillStyle = s.specialOn ? '#ff6aff' : look.accent; g.fillRect(5, 20, 92 * Math.min(1, s.special / T.special.fill), 4);
+        g.font = '6px monospace'; g.textAlign = 'left'; g.fillStyle = s.specialOn ? '#ff9aff' : 'rgba(255,255,255,.7)'; g.fillText(s.specialOn ? 'SPECIAL READY  V' : 'SPECIAL', 101, 24);
+        if (s.state === 'grind' || s.state === 'manual') { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(W / 2 - 43, 27, 86, 8); g.fillStyle = Math.abs(s.bal) > .7 ? '#ff5a5a' : '#4ae87a'; g.fillRect(W / 2 + clamp(s.bal, -1, 1) * 39 - 2, 27, 4, 8); g.fillStyle = '#fff'; g.font = '6px monospace'; g.textAlign = 'center'; g.fillText(s.state === 'grind' ? 'GRIND BALANCE' : (s.mkind ? 'NOSE MANUAL' : 'MANUAL'), W / 2, 43); }
+        if (s.combo.length) { const ccx = C.coachOn ? W / 2 - 34 : W / 2; g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 14px monospace'; g.fillText(s.comboPts + '  x' + s.combo.length, ccx, 58); g.font = '7px monospace'; g.fillStyle = '#ffe9a0'; g.fillText(s.combo.slice(-5).join(' + '), ccx, 68); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(ccx - 55, 72, 110, 2); g.fillStyle = '#72f0ff'; g.fillRect(ccx - 55, 72, 110 * Math.min(1, s.comboT / 150), 2); }
+        if (s.msgT > 0 && s.msg) { g.textAlign = 'center'; g.font = 'bold 12px monospace'; g.fillStyle = s.state === 'bail' ? '#ff6a6a' : (s.msg === 'PERFECT LANDING  +15%' ? '#ffe45a' : '#fff3a8'); g.fillText(s.msg, C.coachOn ? W / 2 - 44 : W / 2, 92); }
+        g.font = '7px monospace'; g.textAlign = 'left'; g.fillStyle = '#fff'; for (let i = 0; i < 5; i++) { const l = P.letters[i]; g.fillStyle = l.got ? look.accent : 'rgba(255,255,255,.25)'; g.beginPath(); g.arc(9 + i * 14, H - 12, 4.5, 0, 7); g.fill(); g.fillStyle = l.got ? '#1b1b20' : '#fff'; g.textAlign = 'center'; g.font = 'bold 6px monospace'; g.fillText('SKATE'[i], 9 + i * 14, H - 9.8); }
+        g.textAlign = 'right'; g.font = '7px monospace'; s.goals.forEach((gl, i) => { g.fillStyle = gl.done ? '#4ae87a' : '#fff'; g.fillText((gl.done ? '✓ ' : '○ ') + gl.t, W - 5, 34 + i * 9); });
+        g.textAlign = 'left'; g.font = '6px monospace'; g.fillStyle = '#ffe9a0'; g.fillText('GAB ' + s.gab + '/' + P.gab.length, 5, H - 20); if (P.hoors.length) { g.fillStyle = '#ff9ade'; g.fillText('HOORS ' + s.hoors + '/' + P.hoors.length, 72, H - 20); }
+        P.npcs.forEach(n => { const q = s.proj && s.proj.R.project(n.x, 1.75, n.z); if (q) { g.textAlign = 'center'; g.font = 'bold 5px monospace'; g.fillStyle = 'rgba(4,10,18,.72)'; g.fillRect(q[0] - n.who.length * 2.4 - 2, q[1] - 8, n.who.length * 4.8 + 4, 7); g.fillStyle = n.col; g.fillText(n.who, q[0], q[1] - 2); } });
+        if (C.coachOn && !s.card) { const cw = 114, cx = W - cw - 4, cy = 74; g.fillStyle = 'rgba(4,10,18,.82)'; g.fillRect(cx, cy, cw, 122); g.fillStyle = look.accent; g.fillRect(cx, cy, cw, 1); g.textAlign = 'left'; g.font = 'bold 6px monospace'; g.fillStyle = look.accent; g.fillText('COMBO COACH', cx + 5, cy + 9);
+            const active = s.state === 'air' ? 1 : s.state === 'grind' ? 3 : s.state === 'manual' ? 4 : s.specialOn ? 6 : 0;
+            coach.forEach((c, i) => { const yy = cy + 14 + i * 15; if (i === active) { g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(cx + 2, yy, cw - 4, 14); } g.fillStyle = i === active ? look.accent : 'rgba(255,255,255,.22)'; g.fillRect(cx + 5, yy + 2, 11, 10); g.fillStyle = i === active ? '#101820' : '#fff'; g.font = 'bold 6px monospace'; g.textAlign = 'center'; g.fillText(String(c.key || '?').slice(0, 3), cx + 10.5, yy + 9.5); g.textAlign = 'left'; g.fillStyle = i === active ? '#fff' : 'rgba(255,255,255,.78)'; g.font = 'bold 6px monospace'; g.fillText(c.name.toUpperCase().slice(0, 12), cx + 20, yy + 6); g.font = '5px monospace'; g.fillStyle = i === active ? '#ffe9a0' : 'rgba(255,255,255,.5)'; g.fillText((c.combo || '').slice(0, 24), cx + 20, yy + 12); }); }
+        g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(5, H - 5, W - 10, 2); g.fillStyle = look.accent; g.fillRect(5, H - 5, (W - 10) * clamp(s.z / P.len, 0, 1), 2);
+        if (s.status !== 'play') { g.fillStyle = 'rgba(3,8,18,.78)'; g.fillRect(0, H / 2 - 37, W, 74); g.textAlign = 'center'; g.fillStyle = s.status === 'win' ? '#65ff95' : '#ff6a6a'; g.font = 'bold 17px monospace'; g.fillText(s.status === 'win' ? 'SESSION COMPLETE' : 'SESSION OVER', W / 2, H / 2 - 5); g.font = '8px monospace'; g.fillStyle = '#fff'; g.fillText('SCORE ' + s.score + '   BEST COMBO ' + s.best + '   LETTERS ' + s.letters + '/5', W / 2, H / 2 + 13); g.fillStyle = '#9fb0c8'; g.fillText('Press Z for another run', W / 2, H / 2 + 27); }
+        g.restore();
+    };
+    const project = (x, y, z) => { const q = s.proj && s.proj.R.project(x, y, z); return q ? [q[0], q[1]] : null; };
+    return { s, C, P, spot, T, coach, story, step, restart, draw,
+        pick: (mx, my) => {
+            const me = project(s.x, s.y + .9, s.z); if (me && Math.hypot(mx - me[0], my - me[1]) < 36) return { src: 'skater', kind: 'skater', label: 'Your skater and board' };
+            for (let i = 0; i < P.letters.length; i++) { const q = project(P.letters[i].x, P.letters[i].y, P.letters[i].z); if (q && Math.hypot(mx - q[0], my - q[1]) < 20) return { src: 'letter:' + i, kind: 'letter', idx: i, label: 'SKATE letter ' + (i + 1) }; }
+            for (let i = 0; i < P.rails.length; i++) { const r = P.rails[i], a = project(r.x, r.y, r.z0), b = project(r.x, r.y, r.z1); if (a && b && mx > Math.min(a[0], b[0]) - 8 && mx < Math.max(a[0], b[0]) + 8 && my > Math.min(a[1], b[1]) - 12 && my < Math.max(a[1], b[1]) + 12) return { src: 'rail:' + i, kind: 'rail', idx: i, label: (r.kind === 'ledge' ? 'Ledge' : 'Rail') + ' ' + (i + 1) }; }
+            return { src: 'park', kind: 'park', label: 'The 3D park' };
+        } };
+};
+    return S3; })();
+
+    A.NRSkate = Sk3;
+    A.DEFAULTS.skate = Sk3.DEFAULTS;
+    A.MODES.skate = { name: 'Skateboarding (3D park / THPS-style)', controls: 'Up/W push, Left/Right steer, Down brake, hold Z then release to ollie. Air: Left/Right spin, X flip (chain X for another flip), Z+X advanced flip, C grab or rail grind (Z+C advanced), V full-meter special', genres: ['skateboarding', 'trick_sports'] };
+    A.skate = (cfg, o) => Sk3.create(cfg, o);
 
     /* ---------------------------------------------------------------- rail shooter (light-gun style, on a fixed path). Built from the three big names of the genre:
      * cover rail shooter (duck behind cover to reload and dodge, enemies telegraph before they fire), cover rail shooter (civilians you must not shoot, weak points / headshots, boss with a moving core)
@@ -1576,6 +1896,7 @@ function draw(g, s, C, P, spot) {
         fps: { tint: [130, 180, 220], amt: .035, sat: .94, con: 1.1, scan: .16, grain: .02 },
         brawler: { tint: [255, 120, 80], amt: .04, sat: 1.12, con: 1.05, scan: .1, grain: .01 },
         falling: { tint: [170, 110, 255], amt: .04, sat: 1.08, con: 1.06, scan: .12, grain: .006 },
+        money: { tint: [255, 205, 70], amt: .045, sat: 1.12, con: 1.06, scan: .12, grain: .006, glow: .1 },
         maze: { tint: [90, 240, 150], amt: .035, sat: 1.05, con: 1.04, scan: .1, grain: .006 },
         memory: { tint: [255, 160, 210], amt: .035, sat: 1.06, con: 1.02 },
         sim: { tint: [255, 220, 120], amt: .035, sat: 1.04, con: 1.02 },

@@ -11,7 +11,7 @@ const X = {};
 const hasNode = typeof module !== 'undefined' && typeof require !== 'undefined';
 X.sources = () => {
     if (typeof KITSRC !== 'undefined') return KITSRC;
-    if (hasNode) { const fs = require('fs'), path = require('path'); return { nrworld: fs.readFileSync(path.join(__dirname, 'nrworld.js'), 'utf8'), nr2dpowers: fs.readFileSync(path.join(__dirname, 'nr2dpowers.js'), 'utf8'), nrmusic: fs.readFileSync(path.join(__dirname, 'nrmusic.js'), 'utf8'), nrfight: fs.readFileSync(path.join(__dirname, 'nrwrestling.js'), 'utf8') + '\n;\n' + fs.readFileSync(path.join(__dirname, 'nrfight.js'), 'utf8'), nrarcade: ['nrmotion', 'nr3d', 'nranim', 'nrfacade', 'nrcloth', 'nrarcade', 'nr3d_sandbox', 'nr3d_war', 'nr3d_store', 'nrberea', 'nr3d_rpg', 'nr3d_frontier', 'nrkartparty', 'nrlife_data', 'nrgems', 'nrcolor', 'nrroom', 'nrlife', 'nrlife_ui', 'nralife', 'nralife_ui'].map(m => fs.readFileSync(path.join(__dirname, m + '.js'), 'utf8')).join('\n;\n'), nrpuzzle: fs.readFileSync(path.join(__dirname, 'nrpuzzle.js'), 'utf8'), nrtimeline: fs.readFileSync(path.join(__dirname, 'nrtimeline.js'), 'utf8'), nrcutscene: fs.readFileSync(path.join(__dirname, 'nrcutscene.js'), 'utf8') }; }
+    if (hasNode) { const fs = require('fs'), path = require('path'); const rd = m => fs.readFileSync(path.join(__dirname, m + '.js'), 'utf8'); return { nrworld: rd('nrworld'), nr2dpowers: rd('nr2dpowers'), nrmusic: rd('nrmusic'), nrfight: rd('nrwrestling') + '\n;\n' + rd('nrwrestling64') + '\n;\n' + rd('nrfight'), nr3d: rd('nr3d'), nranim: rd('nranim'), nrwrestling64: rd('nrwrestling64'), nraki: rd('nraki'), nrarcade: ['nrmotion', 'nr3d', 'nranim', 'nrfacade', 'nrcloth', 'nrarcade', 'nrgradius', 'nr3d_sandbox', 'nr3d_war', 'nr3d_store', 'nrberea', 'nr3d_rpg', 'nr3d_frontier', 'nrkartparty', 'nrlife_data', 'nrgems', 'nrcolor', 'nrroom', 'nrlife', 'nrlife_ui', 'nralife', 'nralife_ui'].map(rd).join('\n;\n'), nrpuzzle: rd('nrpuzzle'), nrtimeline: rd('nrtimeline'), nrcutscene: rd('nrcutscene'), nrplaymenu: rd('nrplaymenu'), nrgame: rd('nrgame') }; }
     throw new Error('kit sources unavailable');
 };
 const slugOf = t => String(t || 'game').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'game';
@@ -199,43 +199,85 @@ ${OPEN}${esc(js)}${CLOSE}</body></html>`;
 
 /* ------------------------------------------------------------------ the portable package */
 
-X.fightHTML = (P, ctx = {}) => {
-    const src = ctx.sources || X.sources(), C = P.fight, title = C.title || 'Match', sp = {}, im = {};
-    for (const [n, v] of Object.entries(P.sprites || {})) { sp[n] = Object.assign({}, v); im[n] = (ctx.images && ctx.images[n]) || v.image; sp[n].image = im[n]; }
+/* One page shape for every exported game: it opens on the same title, menu and story pages as the
+   studio, then starts the canvas player when the player picks Start. `startBody` defines start(). */
+const bootPage = (P, opts) => {
+    const w = opts.w || 384, h = opts.h || 216, title = opts.title || (P.meta && P.meta.title) || 'Game';
     const OPEN = '<' + 'script>', CLOSE = '<' + '/script>', esc = t => String(t).replace(/<\/script/gi, '<\\/script');
-    const data = JSON.stringify({ cfg: C, sprites: sp }).replace(/<\//g, '<\\/');
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title.replace(/[<>&]/g, '')}</title><style>html,body{margin:0;background:#000;height:100%;display:flex;align-items:center;justify-content:center}canvas{image-rendering:pixelated;width:min(100vw,177.7vh);height:min(56.25vw,100vh)}</style></head><body><canvas id="c" width="384" height="216"></canvas>
-${OPEN}${esc(src.nrfight)}${CLOSE}${OPEN}
-const D=${data};const k={},imgs={};
-addEventListener('keydown',e=>{k[e.key]=true;if(e.key.startsWith('Arrow'))e.preventDefault()});addEventListener('keyup',e=>{k[e.key]=false});
-setInterval(()=>{const p=[...(navigator.getGamepads?navigator.getGamepads():[])].find(x=>x&&x.connected);if(!p)return;const b=i=>!!(p.buttons[i]&&p.buttons[i].pressed);k.ArrowLeft=p.axes[0]<-0.45||b(14);k.ArrowRight=p.axes[0]>0.45||b(15);k.z=b(0);k.x=b(2);k.c=b(1);k.v=b(3);k.Select=b(8);k.Start=b(9);k.q=b(4);k.e=b(5)},16);
-let n=0;const names=Object.keys(D.sprites);Promise.all(names.map(nm=>new Promise(r=>{const i=new Image();i.onload=()=>{imgs[nm]=i;r()};i.onerror=r;i.src=D.sprites[nm].image}))).then(()=>{NRFight.play(document.getElementById('c'),D.cfg,{keys:k,keys2:null,images:imgs,sprites:D.sprites,sound:()=>{}})});
+    const shell = { meta: Object.assign({}, P.meta || {}, { title: title }), menu: P.menu || null, story: P.story || null, credits: P.credits || null, console: P.console || null };
+    const shellJSON = JSON.stringify(shell).replace(/<\//g, '<\\/');
+    const mods = (opts.modules || []).filter(Boolean).map(s => `${OPEN}${esc(s)}${CLOSE}`).join('');
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${String(title).replace(/[<>&]/g, '')}</title><style>html,body{margin:0;background:#000;height:100%;overflow:hidden}body{display:flex;align-items:center;justify-content:center}#wrap{position:relative;width:min(100vw,${(w / h * 100).toFixed(4)}vh);aspect-ratio:${w}/${h}}#c,#m{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}#m{touch-action:none}</style></head><body><div id="wrap"><canvas id="c" width="${w}" height="${h}"></canvas><canvas id="m" width="${w}" height="${h}"></canvas></div>
+${mods}${OPEN}${esc(opts.menuSource || '')}${CLOSE}${OPEN}
+const SHELL=${shellJSON};const keys={};let started=false;
+const cv=document.getElementById('c'),menu=document.getElementById('m');
+addEventListener('keydown',e=>{keys[e.key]=true;if(e.key.startsWith('Arrow')||e.key===' ')e.preventDefault()});addEventListener('keyup',e=>{keys[e.key]=false});
+setInterval(()=>{const p=[...(navigator.getGamepads?navigator.getGamepads():[])].find(x=>x&&x.connected);if(!p)return;const b=i=>!!(p.buttons[i]&&p.buttons[i].pressed);keys.ArrowLeft=p.axes[0]<-0.45||b(14);keys.ArrowRight=p.axes[0]>0.45||b(15);keys.ArrowUp=p.axes[1]<-0.45||b(12);keys.ArrowDown=p.axes[1]>0.45||b(13);keys.z=b(0);keys.x=b(1);keys.c=b(2);keys.v=b(3);keys.q=b(4);keys.e=b(5);keys.Shift=b(7);keys.Start=b(9)},16);
+${esc(opts.startBody || '')}
+const controls=${JSON.stringify(opts.controls || [])};
+function launch(){if(started)return;started=true;menu.style.display='none';start()}
+if(typeof NRPlayMenu==='undefined'){launch()}else{
+ const shell=NRPlayMenu.create(SHELL,{w:${w},h:${h},controls:controls,onPlay:launch});
+ menu.addEventListener('pointerdown',e=>{const r=menu.getBoundingClientRect();shell.pointer((e.clientX-r.left)*${w}/Math.max(1,r.width),(e.clientY-r.top)*${h}/Math.max(1,r.height))});
+ menu.addEventListener('pointermove',e=>{const r=menu.getBoundingClientRect();shell.move((e.clientX-r.left)*${w}/Math.max(1,r.width),(e.clientY-r.top)*${h}/Math.max(1,r.height))});
+ (function loop(){if(started)return;shell.step(keys);shell.draw(menu.getContext('2d'));requestAnimationFrame(loop)})();
+}
 ${CLOSE}</body></html>`;
+};
+X.wrestlingHTML = (P, ctx = {}) => {
+    const src = ctx.sources || X.sources(), title = (P.meta && P.meta.title) || 'Notareal Wrestling';
+    const proj = JSON.parse(JSON.stringify(P)); delete proj.fixlog;
+    const data = JSON.stringify(proj).replace(/<\//g, '<\\/');
+    const modules = [src.nr3d, src.nranim, src.nrwrestling64, src.nraki].filter(Boolean);
+    return bootPage(P, {
+        title: title, w: 320, h: 240, modules: modules, menuSource: src.nrplaymenu,
+        controls: ['Arrows / stick move', 'A / Z strike', 'B / X grapple', 'X / C block + reverse', 'Y / V taunt', 'LB / Q pin', 'RB / E climb', 'RT / Shift run', 'Start pause'],
+        startBody: `const PROJ=${data};const A=NRAki.play(PROJ,cv,keys);window.__game=A;\n(function loop(){if(!document.getElementById('c')||A.state.done)return;A.step(keys);A.draw(cv.getContext('2d'));requestAnimationFrame(loop)})();`
+    });
+};
+X.buildWrestlingPackage = (P, ctx = {}) => {
+    const title = (P.meta && P.meta.title) || 'Notareal Wrestling', slug = slugOf(title), root = slug + '/', files = [];
+    const add = (n, d) => files.push({ name: root + n, data: d });
+    add('index.html', X.wrestlingHTML(P, ctx));
+    add('PLAY_ME.txt', `${title}\n\nOpen index.html (or windows\\play_edge.bat) and press Start. The main menu has Story Mode, Exhibition and Create a Wrestler.\n\nKeyboard: arrows / WASD move, Z strike or confirm, X grapple or back, C block and reverse, V taunt, Q pin, E climb, Shift run, P pause.\nMenus: up / down choose, Z confirm, X back. Story Mode: pick your wrestler, read the chapter card, Z starts the match, X returns to the menu.\nCreate a Wrestler: up / down field, left / right change, Z next field, type letters to name, V randomise, Y save, X back. The created wrestler is saved in this browser and appears first on the roster.\nXbox: left stick, A strike, B grapple, X block / reverse, Y taunt, LB pin, RB climb, RT run, Start pause.\n\nThe match uses the AKI-style rules: spirit meter, timed reversals, body-part damage, rope breaks, pins with a kick-out mash, submissions, eight match types and 24 moves. Story Mode is an eight-chapter complete arc, editable in the studio's Wrestling tab.\n`);
+    add('game/wrestling.nrpack.json', JSON.stringify({ format: 'notareal-aki', version: 1, title, project: P, moves: (W => W ? W.MOVES : [])(typeof NRWrestling64 !== 'undefined' ? NRWrestling64 : null) }, null, 1));
+    add('windows/play_edge.bat', '@echo off\r\nstart "" msedge --app="file:///%~dp0..\\index.html" --start-fullscreen\r\n');
+    add('windows/play_chrome.bat', '@echo off\r\nstart "" chrome --app="file:///%~dp0..\\index.html" --start-fullscreen\r\n');
+    const bytes = files.reduce((a, f) => a + (typeof f.data === 'string' ? f.data.length : f.data.length), 0);
+    return { files, zip: () => X.zip(files), slug, bytes };
+};
+X.fightHTML = (P, ctx = {}) => {
+    const src = ctx.sources || X.sources(), C = P.fight, title = C.title || 'Match', sp = {};
+    for (const [n, v] of Object.entries(P.sprites || {})) { sp[n] = Object.assign({}, v); sp[n].image = (ctx.images && ctx.images[n]) || v.image; }
+    const data = JSON.stringify({ cfg: C, sprites: sp }).replace(/<\//g, '<\\/');
+    return bootPage(P, {
+        title: title, w: 384, h: 216, modules: [src.nrgame, src.nrfight], menuSource: src.nrplaymenu,
+        controls: ['Arrows / stick move', 'A strike', 'X grab / throw', 'B block', 'Y taunt', 'Start pause'],
+        startBody: `const D=${data};const imgs={};
+async function start(){const names=Object.keys(D.sprites);await Promise.all(names.map(nm=>new Promise(r=>{const i=new Image();i.onload=()=>{imgs[nm]=i;r()};i.onerror=r;i.src=D.sprites[nm].image})));NRFight.play(cv,D.cfg,{keys:keys,keys2:null,images:imgs,sprites:D.sprites,sound:()=>{}})}`
+    });
 };
 
 X.puzzleHTML = (P, ctx = {}) => {
     const src = ctx.sources || X.sources(), C = P.puzzle, S = C[C.mode], title = S.title || 'Puzzle';
-    const OPEN = '<' + 'script>', CLOSE = '<' + '/script>', esc = t => String(t).replace(/<\/script/gi, '<\\/script'), data = JSON.stringify({ mode: C.mode, cfg: S }).replace(/<\//g, '<\\/');
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title.replace(/[<>&]/g, '')}</title><style>html,body{margin:0;background:#000;height:100%;display:flex;align-items:center;justify-content:center}canvas{image-rendering:pixelated;width:min(100vw,177.7vh);height:min(56.25vw,100vh)}</style></head><body><canvas id="c" width="384" height="216"></canvas>
-${OPEN}${esc(src.nrpuzzle)}${CLOSE}${OPEN}
-const D=${data};const k={};
-addEventListener('keydown',e=>{k[e.key]=true;if(e.key.startsWith('Arrow'))e.preventDefault()});addEventListener('keyup',e=>{k[e.key]=false});
-setInterval(()=>{const p=[...(navigator.getGamepads?navigator.getGamepads():[])].find(x=>x&&x.connected);if(!p)return;const b=i=>!!(p.buttons[i]&&p.buttons[i].pressed);k.ArrowLeft=p.axes[0]<-0.45||b(14);k.ArrowRight=p.axes[0]>0.45||b(15);k.ArrowUp=p.axes[1]<-0.45||b(12);k.ArrowDown=p.axes[1]>0.45||b(13);k.z=b(0);k.x=b(1);k.c=b(3)},16);
-window.__game=NRPuzzle.play(document.getElementById('c'),D.mode,D.cfg,{keys:k,seed:Date.now()&0xffff});
-${CLOSE}</body></html>`;
+    const data = JSON.stringify({ mode: C.mode, cfg: S }).replace(/<\//g, '<\\/');
+    return bootPage(P, {
+        title: title, w: 384, h: 216, modules: [src.nrgame, src.nrpuzzle], menuSource: src.nrplaymenu,
+        controls: ['Arrows / pointer select', 'A confirm', 'B cancel', 'Y hint', 'Start pause'],
+        startBody: `const D=${data};
+function start(){window.__game=NRPuzzle.play(cv,D.mode,D.cfg,{keys:keys,seed:Date.now()&0xffff})}`
+    });
 };
 X.arcadeHTML = (P, ctx = {}) => {
     const src = ctx.sources || X.sources(), C = P.arcade, title = (C.cfg && C.cfg.title) || 'Arcade game';
-    const OPEN = '<' + 'script>', CLOSE = '<' + '/script>', esc = t => String(t).replace(/<\/script/gi, '<\\/script'), data = JSON.stringify({ mode: C.mode, cfg: C.cfg, assets: ctx.assets || null }).replace(/<\//g, '<\\/');
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title.replace(/[<>&]/g, '')}</title><style>html,body{margin:0;background:#000;height:100%;display:flex;align-items:center;justify-content:center}canvas{image-rendering:pixelated;width:min(100vw,133.3vh);height:min(75vw,100vh)}</style></head><body><canvas id="c"></canvas>
-${OPEN}${esc(src.nrarcade)}${CLOSE}${OPEN}
-const D=${data};const k={};
-addEventListener('keydown',e=>{k[e.key]=true;if(e.key.startsWith('Arrow')||e.key===' ')e.preventDefault()});addEventListener('keyup',e=>{k[e.key]=false});
-setInterval(()=>{const p=[...(navigator.getGamepads?navigator.getGamepads():[])].find(x=>x&&x.connected);if(!p)return;const b=i=>!!(p.buttons[i]&&p.buttons[i].pressed);k.ArrowLeft=p.axes[0]<-0.45||b(14);k.ArrowRight=p.axes[0]>0.45||b(15);k.ArrowUp=p.axes[1]<-0.45||b(12);k.ArrowDown=p.axes[1]>0.45||b(13);k.z=b(0);k.x=b(1);k.c=b(3)},16);
-(async()=>{const dec=async u=>{const im=new Image();im.src=u;await im.decode();const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d');g.drawImage(im,0,0);return{w:c.width,h:c.height,data:g.getImageData(0,0,c.width,c.height).data}};
-if(D.assets&&window.NR3D){NR3D.assets={};for(const q in D.assets)if(D.assets[q])NR3D.assets[q]=await dec(D.assets[q])}
-window.__game=NRArcade.play(document.getElementById('c'),D.mode,D.cfg,{keys:k,seed:Date.now()&0xffff})})();
-${CLOSE}</body></html>`;
+    const data = JSON.stringify({ mode: C.mode, cfg: C.cfg, assets: ctx.assets || null }).replace(/<\//g, '<\\/');
+    return bootPage(P, {
+        title: title, w: 320, h: 240, modules: [src.nrgame, src.nrarcade], menuSource: src.nrplaymenu,
+        controls: ['Arrows / stick move', 'A fire / confirm', 'B run / cancel', 'Start pause'],
+        startBody: `const D=${data};
+const dec=async u=>{const im=new Image();im.src=u;await im.decode();const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d');g.drawImage(im,0,0);return{w:c.width,h:c.height,data:g.getImageData(0,0,c.width,c.height).data}};
+async function start(){if(D.assets&&window.NR3D){NR3D.assets={};for(const q in D.assets)if(D.assets[q])NR3D.assets[q]=await dec(D.assets[q])}window.__game=NRArcade.play(cv,D.mode,D.cfg,{keys:keys,seed:Date.now()&0xffff})}`
+    });
 };
 X.guide = (P, check) => `# ${((P.meta && P.meta.title) || 'Game')}: PC and Xbox guide
 
@@ -266,6 +308,7 @@ The game is data. A native Xbox runtime only has to: read \`game.nrpack.json\`, 
 ${check.map(c => `- [${c.ok ? 'x' : ' '}] ${c.msg}${c.ok ? '' : ' → ' + c.fix}`).join('\n')}
 `;
 X.buildPackage = (P, ctx = {}) => {
+    if (String(P.genre) === 'wrestling') return X.buildWrestlingPackage(P, ctx);
     const title = (P.meta && P.meta.title) || 'Game', slug = slugOf(title), root = slug + '/', files = [];
     const add = (n, d) => files.push({ name: root + n, data: d });
     const html = X.playerHTML(P, ctx); add('index.html', html);

@@ -122,32 +122,29 @@ async function playWorld3D() {
         return notify('No 3D world in this project yet: open the ' + tab + ' tab and press Build the 3D world first.');
     }
     if (typeof NRView === 'undefined' || typeof NRArcade === 'undefined') return notify('The 3D preview engine is not loaded.');
-    let frame, pl = {};
-    try { pl = await level3dPayload(); } catch (e) { pl = {}; }   /* uploaded pictures are optional; never stop Play for one */
-    try {
-        const LV = pl.level3d || L;
-        const cfg = Object.assign({}, (P.arcade && P.arcade.cfg) || {}, {
-            level3d: LV, facades: pl.facades || {}, cloth: pl.cloth || {}, faces: pl.faces || {}, posters: pl.posters || {},
-            goalStars: Math.max(1, +LV.goal || LV.objs.filter(o => o.t === 'star').length || 1)
-        });
-        if (pl.heroStyle) cfg.heroStyle = pl.heroStyle;
-        if (LV.hp) cfg.health = LV.hp;
-        frame = NRView.make(P, { mode: 'sandbox3d', cfg: cfg, seed: 7 });
-    } catch (e) { return notify('The 3D preview could not start: ' + e.message); }
-    const st = frame.game.s;
-    if (st && st.king) st.king.dead = 1;                 // a project world has no sandbox king
-    const cv = el('canvas', { width: 320, height: 240, class: 'pix play', style: 'width:min(640px,100%);height:auto;image-rendering:pixelated' });
-    const controls = el('p', { class: 'hint' }, 'Arrows walk · Left/Right steer the camera · Z jump · X punch / dive · C crouch / ground pound · Esc closes. Live 3D from this project’s level, using the same world data the DS / N64 / PSX build packs.');
-    const limits = el('p', { class: 'hint' }, 'What this preview does not show: the music maker or the bead bench (those stay on their own tabs), the sigil / reputation gates (all areas are open here), the final rival (the browser sandbox has no boss from the level), and all 52 town people (the browser sandbox draws at most 40). It also lets you punch enemies, which the exported DS sandbox cannot.');
-    let stop = false, raf = 0; const keys = {};
-    const close = () => { if (stop) return; stop = true; cancelAnimationFrame(raf); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); m.remove(); };
-    const kd = e => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; keys[k] = true; if (k === 'Escape') close(); if (e.key.indexOf('Arrow') === 0 || e.key === ' ') e.preventDefault(); };
-    const ku = e => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; keys[k] = false; };
-    const m = modal('Test play: ' + ((P.meta && P.meta.title) || '3D world'), el('div', {}, cv, controls, limits), [['Close', close, 'alt']]);
-    window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
-    const g = cv.getContext('2d');
-    const tick = () => { if (stop) return; if (!cv.isConnected) { close(); return; } frame.game.step(keys); frame.game.draw(g); raf = requestAnimationFrame(tick); };
-    tick();
+    if (typeof openGameShell !== 'function' || typeof NRPlayMenu === 'undefined') return notify('The game shell is not loaded. Rebuild the studio page.');
+    return openGameShell({
+        w: 320, h: 240,
+        controls: ['Arrows walk', 'Left / Right steer the camera', 'Z jump', 'X punch / dive', 'C crouch / ground pound', 'Esc pause'],
+        hint: 'Live 3D from this project’s level, using the same world data the DS / N64 / PSX build packs. What this preview does not show: the music maker or the bead bench, the sigil / reputation gates, the final rival, and all 52 town people (the browser sandbox draws at most 40). It also lets you punch enemies, which the exported DS sandbox cannot.',
+        make: async () => {
+            let pl = {};
+            try { pl = await level3dPayload(); } catch (e) { pl = {}; }   /* uploaded pictures are optional; never stop Play for one */
+            const LV = pl.level3d || L;
+            const cfg = Object.assign({}, (P.arcade && P.arcade.cfg) || {}, {
+                level3d: LV, facades: pl.facades || {}, cloth: pl.cloth || {}, faces: pl.faces || {}, posters: pl.posters || {},
+                goalStars: Math.max(1, +LV.goal || LV.objs.filter(o => o.t === 'star').length || 1)
+            });
+            if (pl.heroStyle) cfg.heroStyle = pl.heroStyle;
+            if (LV.hp) cfg.health = LV.hp;
+            let frame;
+            try { frame = NRView.make(P, { mode: 'sandbox3d', cfg: cfg, seed: 7 }); }
+            catch (e) { throw new Error('the 3D preview could not start: ' + e.message); }
+            const st = frame.game.s;
+            if (st && st.king) st.king.dead = 1;                 // a project world has no sandbox king
+            return { step: k => frame.game.step(k), draw: g => frame.game.draw(g), stop: () => { } };
+        }
+    });
 }
 
 async function g3ExportDS(level, title, consoleName) {

@@ -1,5 +1,9 @@
 # Engine audit (written 2026-11-24) - what is real, what is starter, what is not built
 
+> **Status note (2026-11-30):** this file is the detailed feature audit. The per-engine built / source-only /
+> host-only / editor-only list, with the gaps the studio now shows, is [ENGINE_INVENTORY.md](ENGINE_INVENTORY.md).
+> Do not read the old "every kit is complete" claim as current; the inventory is the status source.
+
 Plain categories. "Verified" means I ran it in this session (emulator, browser or host build) and looked at the result.
 
 ## Shared tools (apply to every game type)

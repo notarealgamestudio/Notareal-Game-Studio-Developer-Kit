@@ -253,6 +253,7 @@ void rec_pool(u32 *buf)
     else { cur_pool = pool; cur_used = &pool_used; }
 }
 void rec_begin(void) { g_rec = cur_pool + *cur_used; g_reclen = 1; }
+void rec_reset(void) { pool_used = 0; }
 const u32 *rec_end(void)
 {
     g_rec[0] = g_reclen - 1;

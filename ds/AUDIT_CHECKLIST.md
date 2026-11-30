@@ -19,7 +19,11 @@ Legend: DONE = works and tested here; PART = exists but incomplete; MISSING = no
 ## Open-world Fallout-style RPG, warfare as open world, first/third person
 - DONE rpg3d engine (SPECIAL, perks, VATS-style targeting, companion, radiation, dialogue checks, barter, quests); PART: no factions/endings, no save, no vehicles
 - PART warfare3d is a large first-person map; third-person toggle and drivable vehicles not added
-## DS skating rebuild
-- MISSING (existing skate engine unchanged)
+## Skate engine replacement + Glorified Crew
+- DONE PC / studio skate engine is 3D (third-person course, rigged skater and board, rails, ledges, gaps, flips, grabs, grinds, manuals, specials); the old side-view engine code was removed, not just left unused
+- DONE four-level Tony Soprano Pro Skater: Glorified Crew campaign in the engine: North Caldwell, Satriale's, Bada Bing and Waste Management, with story cards, gabagool pickups, Bada Bing hoors and the crack-ho shooter
+- DONE editor controls and project persistence for the campaign, levels, story cards and seven-card combo coach
+- DONE DS bottom screen: the engine was rebuilt with BlocksDS and draws the seven coach cards from SKCH; booted in DeSmuME
+- DONE the DS ROM packs all four Glorified Crew levels (SKLV) and advances North Caldwell > Satriale's > Bada Bing > Waste Management with A after a run; the built ROM is ds/build/glorified_crew.nds
 ## Presets from research
 - PART presets/design_refs.json records the research; presets not yet generated from it

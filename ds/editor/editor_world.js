@@ -7,7 +7,7 @@ function worldTab(main) {
     if (!P.world) {
         box.append(el('h2', {}, '🌍 World builder'), el('p', {}, 'Build open games: towns, houses, fields, dungeons and side-view stages joined by doors. Put people, enemies, items, chests, shops, signs and triggers on the maps, and give them rules like "when the player talks to Maya, if they have the key, give $50". Everything runs on this computer.'),
             el('div', { class: 'row' }, el('button', { class: 'big', onclick: () => { syncWorldTilesets(); P.world = NRWorld.starterTown(P, (P.style || 'classic') + '_town'); if (P.console === 'ds') P.world.panel = true; castStarter(); dirty = true; renderAll(); } }, '🏘 Start from the Town starter (town, house, field, side-view cliffs, a quest)'),
-                el('button', { class: 'big', onclick: () => { syncWorldTilesets(); P.world = NRWorld.moonlightHoller(P, (P.style || 'classic') + '_town'); castStarter(); dirty = true; renderAll(); } }, '🌙 Moonlight Holler DS preset (bottom screen: map, world, items, chests)'),
+                el('button', { class: 'big', onclick: () => { syncWorldTilesets(); P.world = NRWorld.moonlightHoller(P, (P.style || 'classic') + '_town'); castStarter(); dirty = true; renderAll(); } }, '🌙 Farm & life sim DS preset (bottom screen: map, world, items, chests)'),
                 el('button', { class: 'big alt', onclick: () => { syncWorldTilesets(); P.world = NRWorld.newWorld(); P.world.maps.push(NRWorld.newMap('Map 1', 32, 24, 'topdown', (P.style || 'classic') + '_town')); P.world.maps[0].entities.push(NRWorld.entity('start', 4, 4)); if (P.console === 'ds') P.world.panel = true; dirty = true; renderAll(); } }, '⬜ Empty world')));
         main.append(box); return;
     }
@@ -198,20 +198,23 @@ function itemsEditor() {
 let worldGame = null;
 async function playWorld(mapId, x, y) {
     if (!P.world || !P.world.maps.length) return;
+    if (typeof openGameShell !== 'function' || typeof NRPlayMenu === 'undefined') return notify('The game shell is not loaded. Rebuild the studio page.');
     syncWorldTilesets();
-    const cv = el('canvas', { width: 256, height: 192, class: 'pix play' }), info = el('p', { class: 'hint' }, 'Arrows move · Z / Space: talk, attack, jump, confirm · X: run / back · C: bag (use potions) · Esc closes. Same rules the console engines will follow.');
-    const keys = {}, imgs = {};
-    for (const [k, s] of Object.entries(P.sprites)) { imgs[k] = await loadImage(s.image); if (s.td) imgs[k + '__td'] = await loadImage(s.td); }
-    for (const t of worldTilesetList()) imgs['__ts_' + t.id] = await loadImage(t.image);
-    if (P.background) imgs.__bg = await loadImage(P.background);
-    const kd = e => { keys[e.key] = true; if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) e.preventDefault(); if (e.key === 'Escape') close(); };
-    const ku = e => { keys[e.key] = false; };
-    window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
-    const close = () => { if (worldGame) worldGame.stop(); stopSong(); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); mdl.remove(); };
-    const sfxPlay = k => { try { const r = P.sfx && P.sfx[k]; if (r) { const a = new Audio(libUrl(r)); a.volume = 0.5; a.play(); } } catch (e) {} };
-    const mdl = modal('▶ ' + (P.meta.title || 'World'), el('div', {}, cv, info), [['Close', () => { close(); return false; }, 'alt']]);
-    worldGame = NRWorld.play(cv, P, { keys, images: imgs, map: mapId, x, y, music: n => { if (P.songs[n]) playSong(P.songs[n]); }, sound: sfxPlay });
-    window.__world = worldGame; window.__worldKeys = keys;
+    return openGameShell({
+        w: 256, h: 192,
+        controls: ['Arrows move', 'Z / Space talk, attack, jump, confirm', 'X run / back', 'C bag', 'Esc pause'],
+        hint: 'The same world, people, doors and rules the console build exports. The title, menu and story are in the Story tab.',
+        make: async (cv, keys) => {
+            const imgs = {};
+            for (const [k, s] of Object.entries(P.sprites)) { imgs[k] = await loadImage(s.image); if (s.td) imgs[k + '__td'] = await loadImage(s.td); }
+            for (const t of worldTilesetList()) imgs['__ts_' + t.id] = await loadImage(t.image);
+            if (P.background) imgs.__bg = await loadImage(P.background);
+            const sfxPlay = k => { try { const r = P.sfx && P.sfx[k]; if (r) { const a = new Audio(libUrl(r)); a.volume = 0.5; a.play(); } } catch (e) { } };
+            worldGame = NRWorld.play(cv, P, { keys, images: imgs, map: mapId, x, y, manual: true, music: n => { if (P.songs[n]) playSong(P.songs[n]); }, sound: sfxPlay });
+            window.__world = worldGame; window.__worldKeys = keys;
+            return { step: () => worldGame.step(1), draw: () => { }, stop: () => { worldGame.stop(); stopSong(); } };
+        }
+    });
 }
 
 /* ------------------------------------------------------------------ PC / Xbox package */

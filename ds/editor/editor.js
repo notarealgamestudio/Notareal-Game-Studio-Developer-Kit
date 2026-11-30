@@ -30,7 +30,7 @@ const PRESETS = [
     { id: 'basketball', name: 'Basketball', ready: false }, { id: 'racing', name: 'Racing', ready: false, from: 'Domino Run' },
     { id: 'puzzle', name: 'Puzzle / Memory', ready: false, from: 'Pillman' },
 ];
-let lastCheck = null, P = null, tab = 'level', curLevel = 0, brush = { kind: 'tile', id: 1 }, powerPick = 'speed', dirty = false;
+let lastCheck = null, P = null, tab = 'level', curLevel = 0, brush = { kind: 'tile', id: 1 }, powerPick = 'speed', dirty = false, levelSel = { li: -1, i: -1 };
 const imgCache = new Map();
 
 /* ------------------------------------------------------------------ asset access */
@@ -90,21 +90,22 @@ function blankLevel(name, w) {
     for (let x = 0; x < w; x++) { map[13 * w + x] = 1; map[14 * w + x] = 2; map[15 * w + x] = 2; }
     return { name, w, h: H, song: 0, map, objects: [{ type: 'start', x: 2, y: 11 }, { type: 'goal', x: w - 3, y: 12 }] };
 }
-function setProject(p) { P = p; curLevel = 0; dirty = false; imgCache.clear(); renderAll(); }
+function setProject(p) { P = p; curLevel = 0; dirty = false; if (typeof NRTemplates !== 'undefined' && NRTemplates.repair && NRTemplates.repair(P)) dirty = true; if (P && P.wrestle && /wrestling/i.test(String(P.genre || ''))) tab = 'wrestling'; imgCache.clear(); renderAll(); }
 
 /* ------------------------------------------------------------------ shell */
 /* ---- grouped navigation (Master Plan panels): Project / World / Assets / Studio (only the tools of this game type) / Test / Research */
-const NAV_GROUPS = [['Game', ['templates', 'builder', 'kit', 'identity', 'settings', 'recipes', 'presets', 'fit', 'engines']], ['Timeline', ['timeline', 'scenes', 'story', 'touch']],
-    ['Game types', ['level', 'world', 'fight', 'arcade', 'color', 'puzzle', 'bracelet', 'sigil', 'godsim', 'evolution', 'frontier', 'berea', 'mhgb']], ['Assets', ['assets', 'sprite3d', 'level3d', 'chars', 'art', 'gfx', 'music', 'sound']], ['Test', ['emu', 'fix']], ['Research', ['tech', 'lab']], ['Advanced', ['advanced']], ['About', ['about']]];
+const NAV_GROUPS = [['Game', ['templates', 'builder', 'kit', 'identity', 'settings', 'recipes', 'presets', 'fit', 'build', 'engines']], ['Timeline', ['timeline', 'scenes', 'story', 'touch']],
+    ['Game types', ['level', 'world', 'fight', 'wrestling', 'arcade', 'color', 'puzzle', 'bracelet', 'sigil', 'godsim', 'evolution', 'frontier', 'berea', 'mhgb']], ['Assets', ['assets', 'sprite3d', 'level3d', 'chars', 'art', 'gfx', 'music', 'sound']], ['Test', ['emu', 'fix']], ['Research', ['tech', 'lab']], ['Advanced', ['advanced']], ['About', ['about']]];
 /* the names players use, not the names of the games we built them for */
-const NAV_LABELS = { identity: '🪪 Identity', color: '🖍 Coloring book', recipes: '🧪 Recipes', presets: '🎨 Style lab', about: 'ℹ About', advanced: '🛠 Advanced', templates: '📦 Templates', builder: '✨ Make me a game', settings: '⚙ Game settings', fit: '🎯 Console fit', engines: '⚙ Engines', kit: '🧰 Engine kits', timeline: '🧭 Timeline', scenes: '🎬 Cutscene builder', story: '🎬 Cutscenes & banner', touch: '📱 DS bottom screen',
-    level: '🏃 Platformer', world: '🌍 RPG & open world', fight: '🤼 Fighting & wrestling', arcade: '🕹 Minigames (shooters, racing, sports & sims)', puzzle: '🧩 Puzzle & match-3', bracelet: '📿 Arrange (bracelets)', sigil: '🎚 Rhythm & music maker', godsim: '🌌 God sim', evolution: '🧬 Evolution stages', mhgb: '🌙 Moonlight Holler (GBC)', berea: '☢ Berea (wasteland RPG tools)', frontier: '🤠 Western open world',
+const NAV_LABELS = { identity: '🪪 Identity', color: '🖍 Coloring book', recipes: '🧪 Recipes', presets: '🎨 Style lab', about: 'ℹ About', advanced: '🛠 Advanced', templates: '📦 Templates', builder: '✨ Make me a game', settings: '⚙ Game settings', fit: '🎯 Console fit', build: '🔨 Build & export', engines: '⚙ Engines', kit: '🧰 Engine kits', timeline: '🧭 Timeline', scenes: '🎬 Cutscene builder', story: '🎬 Cutscenes & banner', touch: '📱 DS bottom screen',
+    level: '🏃 Platformer', world: '🌍 RPG & open world', fight: '👊 Fighting (2D)', wrestling: '🤼 Wrestling (3D)', arcade: '🕹 Minigames (shooters, racing, sports & sims)', puzzle: '🧩 Puzzle & match-3', bracelet: '📿 Arrange (bracelets)', sigil: '🎚 Rhythm & music maker', godsim: '🌌 God sim', evolution: '🧬 Evolution stages', mhgb: '🌙 Farm & life sim (GBC)', berea: '☢ Wasteland RPG tools', frontier: '🤠 Western shooter',
     assets: '🧰 Asset library', sprite3d: '🧱 3D sprite builder', level3d: '🏙 Level / content builder', chars: '🧍 Characters', art: '🎨 Art', gfx: '🖼 Graphics', music: '🎵 Music', sound: '🔊 Sounds', fix: '🩺 Fix it', emu: '🕹 Console bench', tech: '📚 Technique library', lab: '🔬 Research lab' };
 function studioTabs() {
     if (!P) return ['arcade', 'puzzle', 'fight', 'sigil']; const g = String(P.genre || ''), out = [];
     if (P.arcade || /craft|life|sim|shooter|warfare|sandbox|open_world|platformer_3d|racing|breakout|falling|memory|skate|shmup/.test(g)) out.push('arcade');
     if (P.puzzle || /puzzle|match|minigame/.test(g)) out.push('puzzle');
-    if (P.fight || /fight|brawl|versus/.test(g)) out.push('fight');
+    if (P.wrestle || /wrestling/.test(g)) out.push('wrestling');
+    else if (P.fight || /fight|brawl|versus/.test(g)) out.push('fight');
     if (P.sigil || /music_maker|music/.test(g)) out.push('sigil');
     if (P.bracelet) out.push('bracelet');
     if (P.godsim) out.push('godsim');
@@ -127,16 +128,16 @@ function navGroups() {
 }
 let navGrp = 'Game', navLock = false;
 function navTabs(tabs) { return tabs.filter(t => t !== 'touch' || !P || P.console === 'ds'); }   /* the bottom-screen editor only exists for Nintendo DS games */
-window.NR_TABS_OK = id => ['kit','identity','assets','sprite3d','level3d','level','chars','art','music','sigil','bracelet','godsim','evolution','berea','frontier','engines','mhgb','sound','touch','world','gfx','fight','puzzle','arcade','templates','builder','fit','story','scenes','emu','timeline','color','recipes','presets','about','advanced','settings','tech','fix','lab'].indexOf(id) >= 0;
+window.NR_TABS_OK = id => ['kit','identity','assets','sprite3d','level3d','level','chars','art','music','sigil','bracelet','godsim','evolution','berea','frontier','build','engines','mhgb','sound','touch','world','gfx','fight','wrestling','puzzle','arcade','templates','builder','fit','story','scenes','emu','timeline','color','recipes','presets','about','advanced','settings','tech','fix','lab'].indexOf(id) >= 0;
 /* tabs that are lists, research or tools rather than a game with options: no live example on those */
-const PV_NO_PREVIEW = { about: 1, tech: 1, lab: 1, advanced: 1, templates: 1, builder: 1, fix: 1, recipes: 1, engines: 1, kit: 1, fit: 1, sprite3d: 1, evolution: 1 };
+const PV_NO_PREVIEW = { about: 1, tech: 1, lab: 1, advanced: 1, templates: 1, builder: 1, fix: 1, recipes: 1, build: 1, engines: 1, kit: 1, fit: 1, sprite3d: 1, evolution: 1 };
 function renderAll() {
     navGroups();
     $('#title').textContent = P ? P.meta.title : 'Notareal Game Studio';
     $$('.tabbtn').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     const main = $('#main'); main.innerHTML = '';
     if (!P) { main.append(welcome()); return; }
-    const TABS = { kit: kitTab, identity: identityTab, mhgb: mhgbTab, assets: assetsTab, sprite3d: sprite3dTab, level3d: level3dTab, level: levelTab, chars: charsTab, art: artTab, music: musicTab, sigil: sigilTab, bracelet: braceletTab, godsim: godsimTab, evolution: evolutionTab, berea: bereaTab, frontier: frontierTab, engines: enginesTab, sound: soundTab, touch: touchTab, world: worldTab, gfx: gfxTab, fight: fightTab, puzzle: puzzleTab, arcade: arcadeTab, presets: presetsTab, templates: templatesTab, builder: builderTab, fit: fitTab, story: storyTab, scenes: scenesTab, emu: emuTab, timeline: timelineTab, color: colorTab, recipes: recipesTab, about: aboutTab, advanced: advancedTab, settings: settingsTab, tech: techTab, fix: fixTab, lab: labTab };
+    const TABS = { kit: kitTab, identity: identityTab, mhgb: mhgbTab, assets: assetsTab, sprite3d: sprite3dTab, level3d: level3dTab, level: levelTab, chars: charsTab, art: artTab, music: musicTab, sigil: sigilTab, bracelet: braceletTab, godsim: godsimTab, evolution: evolutionTab, berea: bereaTab, frontier: frontierTab, build: buildPanel, engines: enginesTab, sound: soundTab, touch: touchTab, world: worldTab, gfx: gfxTab, fight: fightTab, wrestling: wrestlingTab, puzzle: puzzleTab, arcade: arcadeTab, presets: presetsTab, templates: templatesTab, builder: builderTab, fit: fitTab, story: storyTab, scenes: scenesTab, emu: emuTab, timeline: timelineTab, color: colorTab, recipes: recipesTab, about: aboutTab, advanced: advancedTab, settings: settingsTab, tech: techTab, fix: fixTab, lab: labTab };
     if (typeof TABS[tab] !== 'function') tab = 'level3d';
     TABS[tab](main);
     /* every customisation tab opens with a live example of the game, so a setting is seen instead of guessed */
@@ -199,8 +200,9 @@ function levelTab(main) {
         const b = el('div', { class: 'pick' + (brush.kind === 'tile' && brush.id === i ? ' on' : ''), title: (P.tileset.names || [])[i] || ('Tile ' + i), onclick: () => { brush = { kind: 'tile', id: i }; renderAll(); } });
         thumb(b, P.tileset.image, 16, 16, i, 2); if (col === 3) b.classList.add('danger'); tpal.append(b);
     });
-    tools.append(el('h3', {}, 'Things'));
+    tools.append(el('h3', {}, 'Things'), el('p', { class: 'hint' }, 'Use ↖ Select / edit, then click the player or any object on the level to change its picture. Painting tools still work as before.'));
     const opal = el('div', { class: 'palette' }); tools.append(opal);
+    opal.append(el('div', { class: 'pick' + (brush.kind === 'select' ? ' on' : ''), title: 'Select / edit the player or an object already on the level', onclick: () => { brush = { kind: 'select' }; renderAll(); } }, '↖'));
     const RL = { start: 'Start grid (your car)', walker: 'Rival car', coin: 'Boost pad', check: 'Checkpoint (drive order)', goal: 'Finish line' };
     for (const o of OBJ) {
         if (P.miniMode === 'race' && !RL[o.type]) continue;
@@ -211,8 +213,14 @@ function levelTab(main) {
             b.append(c, el('small', {}, 'Power')); opal.append(b);
             continue;
         }
-        const s = P.sprites[o.icon]; if (!s) continue;
         const b = el('div', { class: 'pick' + (brush.kind === 'obj' && brush.id === o.type ? ' on' : ''), title: (P.miniMode === 'race' && RL[o.type]) || o.label, onclick: () => { brush = { kind: 'obj', id: o.type }; renderAll(); } });
+        if (P.miniMode === 'race') {
+            /* the racing engine draws its own cars and markers, so the palette shows what the track will draw */
+            const c = el('canvas', { width: 40, height: 40 });
+            NRRace3D.icon(c.getContext('2d'), o.type, o.type === 'walker' ? (P.race && P.race.rival) : o.type === 'start' ? (P.race && P.race.car) : (P.race && P.race.checkCol), 40, 40);
+            b.append(c, el('small', {}, (RL[o.type] || o.label).split(' ')[0])); opal.append(b); continue;
+        }
+        const s = P.sprites[o.icon]; if (!s) continue;
         thumb(b, s.image, s.w, s.h, 0, s.h > 16 ? 1 : 2); opal.append(b);
     }
     const er = el('div', { class: 'pick' + (brush.kind === 'erase' ? ' on' : ''), onclick: () => { brush = { kind: 'erase' }; renderAll(); } }, '🧽'); opal.append(er);
@@ -230,30 +238,39 @@ function levelTab(main) {
             ppal, el('p', { class: 'hint' }, w.name + ': ' + w.about));
     }
     if (P.miniMode === 'race') raceSettings(tools);
-    tools.append(el('p', { class: 'hint' }, P.miniMode === 'race' ? 'Paint road tiles, put the start grid, rival cars and checkpoints in driving order, and the finish line. Grass and sand slow you down, water sends you back to the last checkpoint, fences and trees are walls.' : 'Click or drag to paint. Right-click removes things. Tip: put the goal flag at the end!'),
-        el('button', { class: 'go', onclick: () => { lastCheck = { li: curLevel, r: NRKit.checkLevel(P, curLevel) }; renderAll(); } }, '🩺 Check this level'));
+    tools.append(el('p', { class: 'hint' }, P.miniMode === 'race' ? 'Paint road tiles, put the start grid, rival cars and checkpoints in driving order, and the finish line. Grass and sand slow you down, water sends you back to the last checkpoint, fences and trees are walls. Click ↖ Select / edit or a car in the picture to change it.' : 'Click or drag to paint. Right-click removes things. Tip: put the goal flag at the end!'),
+        el('div', { class: 'row wrap' },
+            el('button', { class: 'go', onclick: () => { lastCheck = { li: curLevel, r: P.miniMode === 'race' && typeof NRRace3D !== 'undefined' ? NRRace3D.checkLevel(P, curLevel) : NRKit.checkLevel(P, curLevel) }; renderAll(); } }, P.miniMode === 'race' ? '🩺 Check this track' : '🩺 Check this level'),
+            P.miniMode === 'race' ? el('button', { onclick: () => testPlay() }, '▶ Test drive') : ''));
     if (lastCheck && lastCheck.li === curLevel) {
         const r = lastCheck.r;
-        tools.append(el('div', { class: 'checkres ' + (r.issues.length ? 'bad' : 'good') }, r.issues.length ? `${r.issues.length} problem(s):` : '✅ Playable: the goal can be reached without needing the run button.',
-            ...r.issues.map(i => el('div', {}, '• ' + i.msg))),
-            r.issues.length ? el('button', { onclick: () => { const f = NRKit.autofixLevel(P, curLevel); logFix('Check level button', f.log, 'offline'); lastCheck = { li: curLevel, r: f.check }; dirty = true; renderAll(); } }, '🔧 Fix it for me') : '');
+        tools.append(el('div', { class: 'checkres ' + (r.issues.length ? 'bad' : 'good') }, r.issues.length ? `${r.issues.length} problem(s):` : (P.miniMode === 'race' ? '✅ Race ready: the road connects the start, every checkpoint and the finish line.' : '✅ Playable: the goal can be reached without needing the run button.'),
+            ...r.issues.map(i => el('div', {}, '• ' + (i.msg || i))),
+            r.issues.length && P.miniMode !== 'race' ? el('button', { onclick: () => { const f = NRKit.autofixLevel(P, curLevel); logFix('Check level button', f.log, 'offline'); lastCheck = { li: curLevel, r: f.check }; dirty = true; renderAll(); } }, '🔧 Fix it for me') : ''));
     }
+    if (levelSel.li !== curLevel) levelSel = { li: curLevel, i: -1 };
     const wrap = el('div', { class: 'canvaswrap' }), cv = el('canvas', { class: 'pix level' });
     main.append(el('div', { class: 'split' }, tools, wrap)); wrap.append(cv);
-    drawLevel(cv, L);
+    drawLevel(cv, L, levelSel.i);
     let down = false;
     const at = e => { const r = cv.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * L.w), Math.floor((e.clientY - r.top) / r.height * L.h)]; };
     const paint = (e, right) => {
         const [x, y] = at(e); if (x < 0 || y < 0 || x >= L.w || y >= L.h) return;
         if (right || brush.kind === 'erase') { const n = L.objects.length; L.objects = L.objects.filter(o => !(o.x === x && (o.y === y || (o.type === 'goal' && o.y - 1 === y)))); if (L.objects.length === n && brush.kind === 'erase') L.map[y * L.w + x] = 0; }
+        else if (brush.kind === 'select') {
+            const hit = L.objects.findIndex(o => o.x === x && (o.y === y || (o.type === 'goal' && o.y - 1 === y)));
+            levelSel = { li: curLevel, i: hit }; dirty = true; drawLevel(cv, L, hit);
+            if (hit >= 0) gameObjectEditor(L.objects[hit].type);
+            return;
+        }
         else if (brush.kind === 'tile') L.map[y * L.w + x] = brush.id;
         else if (brush.kind === 'obj') {
             if (brush.id === 'start') L.objects = L.objects.filter(o => o.type !== 'start');
             if (!L.objects.some(o => o.x === x && o.y === y)) L.objects.push(brush.id === 'power' ? { type: 'power', power: powerPick, x, y } : { type: brush.id, x, y });
         }
-        dirty = true; drawLevel(cv, L);
+        dirty = true; drawLevel(cv, L, levelSel.i);
     };
-    cv.onmousedown = e => { down = true; paint(e, e.button === 2); }; cv.onmousemove = e => { if (down && brush.kind !== 'obj') paint(e, e.buttons === 2); };
+    cv.onmousedown = e => { down = true; paint(e, e.button === 2); if (brush.kind === 'select') down = false; }; cv.onmousemove = e => { if (down && !['obj', 'select'].includes(brush.kind)) paint(e, e.buttons === 2); };
     window.onmouseup = () => down = false; cv.oncontextmenu = e => e.preventDefault();
 }
 function resizeLevel(L, w) {
@@ -262,7 +279,7 @@ function resizeLevel(L, w) {
     if (w > L.w) for (let x = L.w; x < w; x++) { m[13 * w + x] = 1; m[14 * w + x] = 2; m[15 * w + x] = 2; }
     L.map = m; L.w = w; L.objects = L.objects.filter(o => o.x < w); dirty = true;
 }
-async function drawLevel(cv, L) {
+async function drawLevel(cv, L, sel) {
     const S = 2; cv.width = L.w * 16 * S; cv.height = L.h * 16 * S;
     const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
     const bg = P.background ? await loadImage(P.background) : null;
@@ -270,19 +287,28 @@ async function drawLevel(cv, L) {
     if (bg) for (let x = 0; x < cv.width; x += 256 * S) { g.drawImage(bg, x, (L.h * 16 - 192) * S, 256 * S, 192 * S); g.drawImage(bg, 0, 0, 256, 2, x, 0, 256 * S, (L.h * 16 - 192) * S); }
     const ts = await loadImage(P.tileset.image);
     for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) { const t = L.map[y * L.w + x]; if (t) g.drawImage(ts, t * 16, 0, 16, 16, x * 16 * S, y * 16 * S, 16 * S, 16 * S); }
+    const race = P.miniMode === 'race' && typeof NRRace3D !== 'undefined';
+    const raceCol = t => t === 'walker' ? (P.race && P.race.rival) : t === 'start' ? (P.race && P.race.car) : (P.race && P.race.checkCol);
     for (const o of L.objects) {
         if (o.type === 'power') { const w = NR2DPowers.info(o.power); NR2DPowers.draw(g, o.x * 16 * S + 4, o.y * 16 * S + 4, 24, w ? w.id : 'speed', 0); continue; }
+        /* a racing project's level shows the cars, checkpoints and finish line the track really drives through */
+        if (race) { NRRace3D.icon(g, o.type, raceCol(o.type), 16 * S, 16 * S, o.x * 16 * S, o.y * 16 * S); continue; }
         const icon = OBJ.find(k => k.type === o.type).icon, s = P.sprites[icon]; if (!s) continue;
         const im = await loadImage(s.image), dy = o.type === 'goal' ? -16 : (o.type === 'start' ? 16 - s.h : 0);
         g.drawImage(im, 0, 0, s.w, s.h, o.x * 16 * S, (o.y * 16 + dy) * S, s.w * S, s.h * S);
+    }
+    if (sel != null && sel >= 0 && L.objects[sel]) {
+        const o = L.objects[sel], icon = OBJ.find(k => k.type === o.type)?.icon, s = icon && P.sprites[icon];
+        const dy = o.type === 'goal' ? -16 : (o.type === 'start' && s ? 16 - s.h : 0), w = o.type === 'power' ? 16 : (s ? s.w : 16), h = s ? s.h : 16;
+        g.strokeStyle = '#ffd23c'; g.lineWidth = 2; g.strokeRect(o.x * 16 * S, (o.y * 16 + dy) * S, w * S, h * S); g.lineWidth = 1;
     }
     g.strokeStyle = 'rgba(255,255,255,0.12)';
     for (let x = 0; x <= L.w; x++) { g.beginPath(); g.moveTo(x * 16 * S, 0); g.lineTo(x * 16 * S, cv.height); g.stroke(); }
     for (let y = 0; y <= L.h; y++) { g.beginPath(); g.moveTo(0, y * 16 * S); g.lineTo(cv.width, y * 16 * S); g.stroke(); }
     g.strokeStyle = 'rgba(255,255,0,0.5)'; g.strokeRect(0, (L.h * 16 - 192) * S, 256 * S, 192 * S);
     if (lastCheck && P.levels[lastCheck.li] === L) {           /* checker overlay: green = the hero can stand here, red = stuck */
-        g.fillStyle = 'rgba(40,220,90,0.45)'; for (const [x, y] of lastCheck.r.visited) g.fillRect(x * 16 * S + 8, (y * 16 - 4) * S, 16 * S - 16, 4 * S);
-        for (const i of lastCheck.r.issues) if (i.x != null) { g.strokeStyle = '#ff3b3b'; g.lineWidth = 3; g.strokeRect(i.x * 16 * S, (i.y != null ? i.y * 16 : 0) * S, 16 * S, (i.y != null ? 16 : L.h * 16) * S); g.lineWidth = 1; }
+        g.fillStyle = 'rgba(40,220,90,0.45)'; for (const [x, y] of (lastCheck.r.visited || [])) g.fillRect(x * 16 * S + 8, (y * 16 - 4) * S, 16 * S - 16, 4 * S);
+        for (const i of (lastCheck.r.issues || [])) if (i && i.x != null) { g.strokeStyle = '#ff3b3b'; g.lineWidth = 3; g.strokeRect(i.x * 16 * S, (i.y != null ? i.y * 16 : 0) * S, 16 * S, (i.y != null ? 16 : L.h * 16) * S); g.lineWidth = 1; }
     }
 }
 
@@ -306,6 +332,81 @@ function charsTab(main) {
     }
     main.append(box);
 }
+
+/* One editor for every object and character in a 2D game. The level painter and the console bench both open this
+   same panel, so a coin or the player can be changed from either place and the project keeps one sprite per role. */
+function gameSpriteKey(type) {
+    if (type === 'start' || type === 'player' || type === 'hero') return 'hero';
+    if (type === 'power') return null;
+    const o = (typeof OBJ !== 'undefined') ? OBJ.find(x => x.type === type) : null;
+    return o ? o.icon : type;
+}
+function gameSpriteLabel(type) {
+    if (type === 'start' || type === 'player' || type === 'hero') return 'Player';
+    const o = (typeof OBJ !== 'undefined') ? OBJ.find(x => x.type === type) : null;
+    return o ? o.label : (type || 'Object');
+}
+function gameObjectEditor(type) {
+    /* a racing project's objects are cars, checkpoints and the finish line: edit the race data, not a platformer sprite */
+    if (P && P.miniMode === 'race' && typeof raceObjectEditor === 'function') return raceObjectEditor(type);
+    if (type === 'power') return notify('Power-ups are chosen from the ⚡ Power-ups palette on the Level tab; their shape is drawn by the engine.');
+    const key = gameSpriteKey(type), sp = P && P.sprites && P.sprites[key];
+    if (!sp) return notify('This object has no sprite yet. Add the sprite in the Characters tab first.');
+    const label = gameSpriteLabel(type), body = el('div', {});
+    const preview = el('canvas', { width: 160, height: 160, class: 'pix', style: 'image-rendering:pixelated;background:#171722;border:1px solid #3d3460;border-radius:5px' });
+    const paint = async () => {
+        const cur = P.sprites[key]; if (!cur) return;
+        const im = await loadImage(cur.image), scale = Math.max(1, Math.min(6, Math.floor(160 / Math.max(cur.w, cur.h))));
+        preview.width = cur.w * scale; preview.height = cur.h * scale;
+        const g = preview.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, preview.width, preview.height); g.drawImage(im, 0, 0, cur.w, cur.h, 0, 0, preview.width, preview.height);
+    };
+    paint();
+    const libs = (typeof LIB !== 'undefined' && LIB.sprites) ? LIB.sprites : [];
+    const role = key === 'hero' ? 'hero' : key, matching = libs.filter(s => s.role === role), others = libs.filter(s => s.role !== role);
+    const opt = l => { const o = el('option', { value: l.id }, l.name); if (P.sprites[key].image === 'lib:' + l.png) o.selected = true; return o; };
+    const picker = el('select', { style: 'flex:1;min-width:190px', onchange: e => {
+        const l = libs.find(x => x.id === e.target.value); if (!l) return;
+        P.sprites[key] = { image: 'lib:' + l.png, w: l.w, h: l.h, frames: l.frames };
+        imgCache.clear(); dirty = true; paint(); renderAll();
+        notify(label + ' now uses "' + l.name + '". It is saved in the project and used by the level and the console bench.');
+    } },
+        el('option', { value: '' }, '— pick a library picture —'),
+        matching.length ? el('optgroup', { label: 'Matching ' + role }, ...matching.map(opt)) : '',
+        others.length ? el('optgroup', { label: 'All sprites' }, ...others.map(opt)) : '');
+    const dims = el('p', { class: 'hint' }, `${sp.w}×${sp.h} px · ${sp.frames || 1} frame(s). The same image strip is used by the game.`);
+    body.append(el('p', { class: 'hint' }, `Change the picture for the ${label.toLowerCase()}. This is the same sprite the level editor and the console bench draw, so one change applies everywhere.`), preview, dims,
+        el('label', { class: 'hint', style: 'display:block;margin:8px 0' }, 'Library picture ', picker),
+        el('div', { class: 'row wrap' },
+            el('button', { class: 'alt', onclick: () => { setTimeout(() => importSheet(key), 0); return true; } }, '🖼 Import a picture…'),
+            el('button', { class: 'alt', onclick: () => { setTimeout(() => kitSpriteEditor(key), 0); return true; } }, '✏ Draw the pixels'),
+            el('button', { class: 'alt', onclick: () => { tab = 'chars'; navGrp = 'Assets'; renderAll(); return true; } }, '🧍 Open the character editor')));
+    modal('Edit ' + label + ' · ' + key, body, [['Done', () => { dirty = true; renderAll(); }, 'go'], ['Cancel', () => true, 'alt']]);
+}
+/* Clicking a track object in the race picture (or the Levels palette) edits what that object really is. */
+function raceObjectEditor(type) {
+    const label = ({ start: 'your car', walker: 'rival car', check: 'checkpoint', goal: 'finish line', coin: 'boost pad' })[type] || 'track object';
+    const RC = P.race = Object.assign({ laps: 3, rivals: 3, rivalPct: 92, top: 3, car: [214, 40, 40], rival: [40, 90, 220], checkCol: [255, 210, 60], finish: 'FINISH', boost: 2 }, P.race || {});
+    const toHex = a => '#' + (Array.isArray(a) ? a : [255, 255, 255]).map(v => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0')).join('');
+    const toRgb = h => [1, 3, 5].map(i => parseInt(String(h).slice(i, i + 2), 16));
+    const body = el('div', {}), cv = el('canvas', { width: 180, height: 130, class: 'pix', style: 'image-rendering:pixelated;background:#151a2a;border:1px solid #3d3460;border-radius:6px;display:block;margin:8px 0' });
+    const paint = () => { const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); NRRace3D.icon(g, type, type === 'walker' ? RC.rival : type === 'start' ? RC.car : RC.checkCol, cv.width, cv.height); };
+    const colourRow = (text, key) => el('label', { style: 'display:block;margin:6px 0' }, text + ' ', el('input', { type: 'color', value: toHex(RC[key]), oninput: e => { RC[key] = toRgb(e.target.value); paint(); }, onchange: () => { dirty = true; renderAll(); } }));
+    if (type === 'start') body.append(el('p', { class: 'hint' }, 'The car you drive. Its colour is used in every race and in the picture behind this window.'), colourRow('Your car colour', 'car'));
+    else if (type === 'walker') body.append(el('p', { class: 'hint' }, 'Rival cars drive the same circuit. Their colour and skill come from this project.'), colourRow('Rival car colour', 'rival'),
+        el('label', { style: 'display:block;margin:6px 0' }, 'Rival skill ', el('input', { type: 'range', min: '60', max: '115', step: '1', value: RC.rivalPct, oninput: e => { RC.rivalPct = +e.target.value; }, onchange: () => { dirty = true; renderAll(); } }), ' ' + RC.rivalPct + '%'),
+        el('p', { class: 'hint' }, 'Rival speed is a percentage of your top speed.'));
+    else if (type === 'check') {
+        const n = (P.levels[curLevel].objects || []).filter(o => o.type === 'check').length;
+        body.append(el('p', { class: 'hint' }, 'There are ' + n + ' checkpoint(s) on this track. They must be driven through in order; the finish line only counts a lap after every checkpoint.'), colourRow('Checkpoint colour', 'checkCol'));
+    } else if (type === 'goal') body.append(el('p', { class: 'hint' }, 'The chequered line that ends a lap.'),
+        el('label', { style: 'display:block;margin:6px 0' }, 'Banner text ', el('input', { value: RC.finish, maxlength: '12', style: 'width:130px', onchange: e => { RC.finish = String(e.target.value || 'FINISH').toUpperCase().slice(0, 12); dirty = true; renderAll(); } })), colourRow('Banner colour', 'checkCol'));
+    else if (type === 'coin') body.append(el('p', { class: 'hint' }, 'A boost pad. Drive over it for a burst of speed; the chevrons show it is a boost.'),
+        el('label', { style: 'display:block;margin:6px 0' }, 'Boost strength ', el('select', { onchange: e => { RC.boost = +e.target.value; dirty = true; renderAll(); } }, ...[1, 2, 3].map(v => { const o = el('option', { value: v }, v === 1 ? 'Light' : v === 2 ? 'Strong' : 'Maximum'); if ((RC.boost || 2) === v) o.selected = true; return o; }))));
+    else body.append(el('p', { class: 'hint' }, 'This object is drawn by the race engine.'));
+    paint(); body.append(cv);
+    modal('Edit ' + label, body, [['Done', () => { dirty = true; renderAll(); }, 'go'], ['Cancel', () => true, 'alt']]);
+}
+
 /* Character builder: proportions measured from the a DS wrestling game shared skeleton (BODY), our own drawing code */
 const HAIR = ['short', 'long', 'bun', 'mohawk', 'curly', 'bald', 'cap', 'ponytail'];
 let CB = { size: 'realistic', build: 'average', skin: '#c99a76', hair: '#2a1d14', hairStyle: 'short', shirt: '#3c78d8', pants: '#2b3350', shoes: '#ececec', glasses: false, beard: false, apron: false };
@@ -678,30 +779,67 @@ async function playInEmulator() {
     } catch (e) { notify('Starting an emulator needs the desktop program: ' + e.message); }
 }
 async function download(name, data, type) {
+    if (typeof NRBuild !== 'undefined' && NRBuild.active) {
+        try { if (NRBuild.active.nameFor) name = NRBuild.active.nameFor(name) || name; } catch (e) { }
+        try { if (NRBuild.active.capture) NRBuild.active.capture(name, data, type); } catch (e) { }
+    }
     rememberBuild(name, data, type);
     if (dlCap) { try { await dlCap.save({ filename: name, data: new Blob([data], { type }) }); return; } catch (e) { try { await dlCap.save({ filename: name, data: typeof data === 'string' ? data : new Uint8Array(data) }); return; } catch (e2) { notify('The download was cancelled.'); return; } } }
     const a = el('a', { href: URL.createObjectURL(new Blob([data], { type })), download: name }); document.body.append(a); a.click(); a.remove();
 }
-function notify(msg) { modal('Notareal Game Studio', el('p', {}, msg), [['OK', () => true, 'go']]); }
+function notify(msg) {
+    if (typeof NRBuild !== 'undefined' && NRBuild.active && NRBuild.active.note) { NRBuild.active.note(String(msg)); return; }
+    modal('Notareal Game Studio', el('p', {}, msg), [['OK', () => true, 'go']]);
+}
+/* progress for the Build tab: the old export windows wrote into #buildmsg, which only exists in their own dialog */
+function buildMsg(html, text) {
+    if (typeof NRBuild !== 'undefined' && NRBuild.active && NRBuild.active.progress) { NRBuild.active.progress(text || String(html).replace(/<[^>]+>/g, ' ')); return; }
+    const b = $('#buildmsg'); if (b) b.innerHTML = html;
+}
+function buildFailMsg(text) {
+    if (typeof NRBuild !== 'undefined' && NRBuild.active && NRBuild.active.note) { NRBuild.active.note(text); return; }
+    const b = $('#buildmsg'); if (b) b.textContent = text;
+}
 async function openFile() { const f = await pickFile('.json,.nrproj'); if (!f) return; try { const p = JSON.parse(await f.text()); if (p.format !== 'notareal-project') throw new Error('not a Notareal project'); setProject(p); } catch (e) { notify('Could not open: ' + e.message); } }
 function saveFile() { if (!P) return; download((P.meta.title || 'game').replace(/\W+/g, '_') + '.nrproj.json', JSON.stringify(P), 'application/json'); dirty = false; }
 
 /* ------------------------------------------------------------------ export ROM */
 async function exportRom() {
     if (!P) return;
+    if (typeof NRTemplates !== 'undefined' && NRTemplates.repair && NRTemplates.repair(P)) dirty = true;
     if (P.sigil && String(P.genre) === 'music_maker') return P.console === 'pc' ? download((P.sigil.name || 'song').replace(/\W+/g, '_') + '.wav', NRSigil.renderWav(P.sigil, { bars: P.sigil.songmode ? P.sigil.chainlen : 4 }).wav, 'audio/wav') : exportSigilRom();
     /* a bracelet project that is also the 3D town exports the town from Build; the bench ROM has its own button */
     if (P.bracelet && P.console === 'ds') return (P.level3d && P.arcade && String(P.genre) === 'platformer_3d') ? exportArcadeDS() : exportBraceletRom();
     if (P.godsim && P.console === 'ds') return exportGodsimRom();
     if (P.console === 'n64' && String(P.genre) === 'wrestling') return exportWrestle64Rom();
+    if (P.console === 'psx' && String(P.genre) === 'wrestling' && typeof exportWrestlePSX === 'function') return exportWrestlePSX();
+    if (P.console === 'pc' && String(P.genre) === 'wrestling' && typeof exportWrestlePCZip === 'function') return exportWrestlePCZip();
+    if (P.console === 'xbox' && String(P.genre) === 'wrestling' && typeof exportWrestlePCZip === 'function') return exportWrestlePCZip();
     if (P.fight && P.console === 'ds' && String(P.genre) === 'wrestling') return exportWrestleRom();
-    if (P.console === 'pc') { if (P.arcade) return exportArcade(); return exportPC(); }
-    if (P.console === 'ds' && P.arcade && (P.arcade.mode === 'skate' || NRWorld3D.MODES[P.arcade.mode] !== undefined)) return exportArcadeDS();
+    if (P.console === 'pc' || P.console === 'xbox') { if (P.arcade) return exportArcade(); return exportPC(); }
+    /* DS: every real engine has its own cartridge exporter. Never let an arcade, fighting or puzzle project fall through
+       to the 2D platformer packer, which used to turn those games into a side-scroller ROM. */
+    if (P.console === 'ds' && P.fight) return /wrestling/i.test(String(P.genre || '')) ? exportWrestleRom() : exportFightRom();
+    if (P.console === 'ds' && P.puzzle) return exportPuzzleRom();
+    if (P.console === 'ds' && P.arcade) return exportArcadeDS();
     if ((P.console === 'n64' || P.console === 'psx') && P.arcade && NRWorld3D.idx(P.arcade.mode) !== undefined) return exportArcadeSoft();
+    /* no small-console skate engine exists: never send a skate project through the platformer ROM exporter */
+    if (P.arcade && P.arcade.mode === 'skate' && !['ds', 'pc', 'xbox'].includes(P.console))
+        return exportArcade('There is no ' + (((typeof NRFit !== 'undefined' && NRFit.CONSOLES[P.console]) || {}).name || P.console || 'that console') + ' skate ROM yet, so this is the playable PC page. Switch Console to Nintendo DS for the 3D skate ROM.');
     if (P.miniMode === 'race' && P.console === 'ds' && P.arcade) return exportArcadeDS();
     if (P.miniMode === 'race' && P.console === 'snes') return exportKartSnes();
     if (P.console === 'snes' && P.arcade && P.arcade.mode === 'basketball') return exportBasketSnes();
-    const status = modal('Building your ROM…', el('p', { id: 'buildmsg' }, 'Converting art, music and sounds for the DS…'), [['Close', () => true, 'alt']]);
+    /* No silent 2D fallback: if this console has no exporter for the game's engine, say so. */
+    const conName = (((typeof NRFit !== 'undefined' && NRFit.CONSOLES[P.console]) || {}).name || P.console || 'that console');
+    const noExport = (what, best) => notify('There is no ' + conName + ' exporter for ' + what + ' yet. ' + best);
+    if (P.arcade && !['ds', 'pc', 'xbox'].includes(P.console)) return noExport('this arcade game', 'Export the playable PC page, or switch Console to Nintendo DS for the cartridge ROM.');
+    if (P.fight && !['ds', 'pc', 'xbox'].includes(P.console)) return noExport('this fighting game', 'Export the playable PC match, or switch Console to Nintendo DS or PC.');
+    if (P.puzzle && !['ds', 'pc', 'xbox'].includes(P.console)) return noExport('this puzzle game', 'Export the playable PC puzzle, or switch Console to Nintendo DS or PC.');
+    if (P.console === 'snes' && P.world && P.world.maps && P.world.maps.length) return noExport('this world / RPG game', 'Export it for Nintendo DS, Game Boy Advance, Game Boy Color, NES, PlayStation, Nintendo 64 or PC.');
+    /* a world project on a small console is the RPG mini engine, not the platformer packer */
+    if (P.world && P.world.maps && P.world.maps.length && !P.miniMode) P.miniMode = 'rpg';
+    const quiet = typeof NRBuild !== 'undefined' && !!NRBuild.active;
+    if (!quiet) modal('Building your ROM…', el('p', { id: 'buildmsg' }, 'Converting art, music and sounds for the DS…'), [['Close', () => true, 'alt']]);
     try {
         const refs = new Set([P.tileset.image, P.background, ...Object.values(P.sprites).flatMap(s => [s.image, s.td]), P.opening && P.opening.top, P.opening && P.opening.bottom].filter(Boolean));
         const imgs = new Map(); for (const r of refs) imgs.set(r, await imageData(r));
@@ -716,34 +854,88 @@ async function exportRom() {
             const sres = NRSnes.build(P, { img: r => imgs.get(r), snd: r => NRKit.parseWav(bytesFromDataUrl(libUrl(r))) });
             const sout = NRSnes.patch(await gunzipB64(ROMS.snes_side2d), sres.block), vchk = NRVerify.rom(sout.rom);
             download((P.meta.title || 'game').replace(/\W+/g, '_') + '.sfc', sout.rom, 'application/octet-stream');
-            $('#buildmsg').innerHTML = `Done! <b>${P.meta.title || 'game'}.sfc</b> downloaded (${Math.round(sres.used / 1024)} KB of game data; music ${Math.round(sres.sound.bytes / 1024)} KB of the 56 KB sound memory).<br>Plays in Snes9x / bsnes, on the RG DS Plus SNES core, or on a flash cart.<br><br>${NRVerify.brief(vchk)}` + (vchk.ok ? '' : '<br>❌ ' + vchk.errors.join('<br>❌ ')) + ([...res.warnings, ...sres.warnings].length ? '<br><br>⚠️ ' + [...res.warnings, ...sres.warnings].join('<br>⚠️ ') : '');
+            buildMsg(`Done! <b>${P.meta.title || 'game'}.sfc</b> downloaded (${Math.round(sres.used / 1024)} KB of game data; music ${Math.round(sres.sound.bytes / 1024)} KB of the 56 KB sound memory).<br>Plays in Snes9x / bsnes, on the RG DS Plus SNES core, or on a flash cart.<br><br>${NRVerify.brief(vchk)}` + (vchk.ok ? '' : '<br>❌ ' + vchk.errors.join('<br>❌ ')) + ([...res.warnings, ...sres.warnings].length ? '<br><br>⚠️ ' + [...res.warnings, ...sres.warnings].join('<br>⚠️ ') : ''), 'Built ' + (P.meta.title || 'game') + '.sfc. ' + NRVerify.brief(vchk));
             return;
         }
         const tpl = await gunzipB64(ROMS.ds_side2d);
         const out = NRKit.patchROM(tpl, res.block), finalRom = await withBanner(out.rom), vchk = NRVerify.rom(finalRom);
         download((P.meta.title || 'game').replace(/\W+/g, '_') + '.nds', finalRom, 'application/octet-stream');
-        $('#buildmsg').innerHTML = `Done! <b>${(P.meta.title || 'game')}.nds</b> downloaded (${Math.round(out.used / 1024)} KB of game data, ${Math.round(out.used / out.capacity * 100)}% of the space).<br>Copy it to your RG DS Plus (roms/NDS) and open it in DraStic.<br><br>${NRVerify.brief(vchk)}` + (vchk.ok ? '' : '<br>❌ ' + vchk.errors.join('<br>❌ ')) + (res.warnings.length ? '<br><br>⚠️ ' + res.warnings.join('<br>⚠️ ') : '');
-    } catch (e) { $('#buildmsg').textContent = 'Something went wrong: ' + e.message; console.error(e); }
+        buildMsg(`Done! <b>${(P.meta.title || 'game')}.nds</b> downloaded (${Math.round(out.used / 1024)} KB of game data, ${Math.round(out.used / out.capacity * 100)}% of the space).<br>Copy it to your RG DS Plus (roms/NDS) and open it in DraStic.<br><br>${NRVerify.brief(vchk)}` + (vchk.ok ? '' : '<br>❌ ' + vchk.errors.join('<br>❌ ')) + (res.warnings.length ? '<br><br>⚠️ ' + res.warnings.join('<br>⚠️ ') : ''), 'Built ' + (P.meta.title || 'game') + '.nds. ' + NRVerify.brief(vchk));
+    } catch (e) { buildFailMsg('Something went wrong: ' + e.message); console.error(e); }
 }
 
 /* ------------------------------------------------------------------ test play (same rules as the DS engine) */
+/* a racing project drives in its own window: the real track map, checkpoints, rivals and finish line */
+function raceTestPlay() {
+    const L = (P.levels || [])[curLevel]; if (!L) return notify('Add a track first.');
+    if (typeof openGameShell !== 'function' || typeof NRPlayMenu === 'undefined') {
+        return notify('The game shell is not loaded. Rebuild the studio page.');
+    }
+    return openGameShell({
+        w: 320, h: 240,
+        controls: ['Up / Down gas and brake', 'Left / Right steer', 'R restart', 'Esc pause'],
+        hint: 'The real circuit: start grid, rival cars, checkpoints in order, boost pads and the finish line. Arrow keys drive; Esc opens the title menu.',
+        make: async (cv, keys, choice) => {
+            const G = (typeof NRGameMenus !== 'undefined') ? NRGameMenus : null;
+            const session = G ? G.session(P, choice || { mode: 'arcade' }) : { kind: 'arcade', stages: 1 };
+            const make = stage => {
+                const cfg = G ? G.stageCfg(P, 'race', stage, session) : {};
+                if (cfg.timeLimit) cfg.seconds = cfg.timeLimit;
+                let race;
+                try { race = NRRace3D.make(P, curLevel, { attract: false, race: cfg }); }
+                catch (e) { throw new Error('this track cannot be driven yet: ' + e.message); }
+                return { race: race, state: race.s, step: k => race.step(k), draw: g => race.draw(g), stop: () => { }, restart: () => race.restart() };
+            };
+            if (typeof NRGameRun === 'undefined') return make(1);
+            return NRGameRun.make({
+                key: G ? G.scoreKey(P, session.mode) : '', mode: session.kind, stages: session.stages, time: 0,
+                safe: session.safe, make: make, step: (g, k) => g.step(k), draw: (g, ctx) => g.draw(ctx),
+                score: g => Math.max(0, Math.round((g.state.lap || 1) * 5000 + Math.max(0, 60000 - (g.state.t || 0) * 10)))
+            });
+        }
+    });
+}
 async function testPlay() {
     if (!P) return;
+    if (typeof NRTemplates !== 'undefined' && NRTemplates.repair && NRTemplates.repair(P)) dirty = true;
+    /* wrestling is its own 3D game: never let a leftover level or 2D fight setting hijack Test play */
+    if (P.wrestle && /wrestling/i.test(String(P.genre || '')) && typeof playWrestle64 === 'function') return playWrestle64();
     /* a project with a built 3D world plays that world: the Hollow / town, not only its tool screen */
     if (P.level3d && Array.isArray(P.level3d.objs) && P.level3d.objs.length && typeof playWorld3D === 'function') return playWorld3D();
-    if (P.sigil && String(P.genre) === 'music_maker') return notify('This project is a song, not a game: edit it on the Sigil tab and press ▶ Play there to hear it. Play here is for games.');
-    /* only the 2D platformer has a canvas player here; every other game type runs as a built ROM in an emulator */
+    if (P.sigil && String(P.genre) === 'music_maker' && !(P.arcade && P.arcade.mode)) return notify('This project is a song, not a game: edit it on the Sigil tab and press ▶ Play there to hear it. Play here is for games.');
+    if (P.miniMode === 'race' && P.levels && P.levels.length && typeof NRRace3D !== 'undefined') return raceTestPlay();
+    /* Explicit engines win over leftover level data. A fighting or puzzle template applied over a platformer used to
+       keep its levels, so Play fell through to the 2D loop. Only a real platformer may enter that loop. */
+    const explicit = !!(P.arcade || P.fight || P.puzzle || P.world || P.godsim || P.coloring || P.sigil || P.bracelet || P.miniMode);
+    const has2d = !!(P.levels && P.levels.length && !explicit && (!P.kit || P.kit.engine === 'side2d'));
+    const worldGame = !!(P.world && Array.isArray(P.world.maps) && P.world.maps.length && P.exportWorld !== false &&
+        (/jrpg|rpg|world|adventure|farm|survival/i.test(String(P.genre || '')) || P.miniMode === 'rpg' || (P.kit && /world|rpgmini/.test(P.kit.engine))));
+    if (worldGame && typeof playWorld === 'function') return playWorld();
+    if (P.fight && typeof playFight === 'function') return playFight();
+    if (P.puzzle && typeof playPuzzle === 'function') return playPuzzle();
+    if (P.coloring && Array.isArray(P.coloring.pages) && P.coloring.pages.length && typeof colorPlay === 'function') return colorPlay(null);
+    if (P.godsim && typeof playArcadeGame === 'function' && typeof NRArcade !== 'undefined') {
+        if (!P.arcade || !P.arcade.mode) P.arcade = { mode: 'godsim', cfg: Object.assign({}, NRArcade.DEFAULTS.godsim, P.godsim.cfg || {}) };
+        return playArcadeGame(P.arcade.mode);
+    }
+    if (P.arcade && P.arcade.mode && typeof playArcadeGame === 'function') return playArcadeGame(P.arcade.mode);
+    if (P.miniMode === 'fps') return notify('This first-person game builds a raycast ROM for ' + (((typeof NRFit !== 'undefined' && NRFit.CONSOLES[P.console]) || {}).name || P.console) + '. Press Export ROM to build it; the 2D preview is not this game.');
     if (!P.levels || !P.levels.length || (P.kit && P.kit.engine !== 'side2d')) {
+        if (typeof bootShellThen === 'function') return bootShellThen({
+            controls: ['Start opens the build window', 'Export ROM builds this game type', 'Play it in an emulator after the build'],
+            hint: 'This game type does not have a canvas player in the studio yet. Its title, menu and story still open here; Start takes you to the build, where an installed emulator can play the finished file.'
+        }, exportRom);
         notify('This game type does not have a canvas player in the studio. Building the ROM now: press "▶ Play in an emulator" in the build window (it uses an emulator installed on this computer, and tells you which one to install if there is none).');
         return exportRom();
     }
-    const cv = el('canvas', { width: 256, height: 192, class: 'pix play' }), info = el('p', { class: 'hint' }, 'Arrows move · Z or Space jumps · X runs · Esc closes. This preview follows the same rules as the DS engine.');
-    const m = modal('Test play: ' + P.levels[curLevel].name, el('div', {}, cv, info), [['Close', () => { stop = true; }, 'alt']]);
+    const cv = el('canvas', { width: 256, height: 192, class: 'pix play', tabindex: '0' }), info = el('p', { class: 'hint' }, 'Arrows move · Z or Space jumps · X runs · Esc opens the pause menu. This preview follows the same rules as the DS engine.');
+    const shell = (typeof NRPlayMenu !== 'undefined') ? NRPlayMenu.create(P, { w: 256, h: 192, controls: ['Arrows move', 'Z / Space jump', 'X run', 'Esc pause'], hint: 'The title, menu, story and credits come from this project.' }) : null;
+    const m = modal('▶ ' + ((P.meta && P.meta.title) || P.levels[curLevel].name), el('div', {}, cv, info), [['Close', () => { stop = true; }, 'alt']]);
     let stop = false; const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
     const ts = await loadImage(P.tileset.image), bg = P.background ? await loadImage(P.background) : null;
     const sp = {}; for (const [k, s] of Object.entries(P.sprites)) sp[k] = { ...s, im: await loadImage(s.image) };
     const L = P.levels[curLevel], ph = P.meta.physics, cols = P.tileset.cols, keys = {};
-    const kd = e => { keys[e.key] = true; if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) e.preventDefault(); if (e.key === 'Escape') { stop = true; m.remove(); } };
+    const kd = e => { if (e.key === 'Escape' && shell) { e.preventDefault(); if (shell.scene === 'game') shell.pause(); else if (shell.scene === 'pause') shell.resume(); else shell.back(); return; } keys[e.key] = true; if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) e.preventDefault(); };
     const ku = e => keys[e.key] = false; window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
     const col = (x, y) => { const mx = Math.floor(x / 16), my = Math.floor(y / 16); if (mx < 0 || mx >= L.w) return 1; if (my < 0 || my >= L.h) return 0; return cols[L.map[my * L.w + mx]] || 0; };
     const hero = sp.hero, hw = hero.w - 4, hh = hero.h - 2;
@@ -823,13 +1015,25 @@ async function testPlay() {
         if (clear) { g.font = 'bold 14px monospace'; g.fillText('LEVEL CLEAR!', 80, 90); }
     }
     let last = performance.now(), acc = 0;
-    (function loop(t) { if (stop) { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); return; } acc += Math.min(100, t - last); last = t; while (acc >= 1000 / 60) { step(); acc -= 1000 / 60; } draw(); requestAnimationFrame(loop); })(last);
+    (function loop(t) {
+        if (stop || !cv.isConnected) { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); return; }
+        acc += Math.min(100, t - last); last = t;
+        if (!shell || shell.scene === 'game') {
+            while (acc >= 1000 / 60) { step(); acc -= 1000 / 60; }
+            draw();
+        } else {
+            if (shell.scene === 'pause') draw();
+            shell.step(keys); shell.draw(g);
+        }
+        requestAnimationFrame(loop);
+    })(last);
 }
 
 /* ------------------------------------------------------------------ boot */
 window.addEventListener('DOMContentLoaded', () => {
     $$('.tabbtn').forEach(b => b.onclick = () => { if (!P) return; tab = b.dataset.tab; renderAll(); });
     $('#new').onclick = wizard; $('#open').onclick = openFile; $('#save').onclick = saveFile; $('#play').onclick = testPlay; $('#export').onclick = exportRom;
+    if ($('#build')) $('#build').onclick = openBuildTab;
     deskInit().then(() => { try { reRefreshStyles(); if (DESK.ok) renderAll(); } catch (e) {} });
     window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
     renderAll();
@@ -840,5 +1044,5 @@ async function exportMini(imgs) {
     const logoUrl = document.querySelector('header img').src, logo = await imageData(logoUrl);
     const res = NRMini.build(P, { img: r => imgs.get(r) }, c, logo), rom = NRMini.patch(await gunzipB64(tpl), res, c);
     download((P.meta.title || 'game').replace(/\W+/g, '_') + '.' + ext, rom, 'application/octet-stream');
-    $('#buildmsg').innerHTML = `Done! <b>${P.meta.title || 'game'}.${ext}</b> downloaded (${Math.round(res.stats.bytes / 1024)} KB of ${Math.round(res.stats.capacity / 1024)} KB game data, ${res.stats.levels} levels).<br>Plays in any ${NRMini.CON[c === 'gbc' ? 'gb' : c].name} emulator or on a flash cart.` + (c === 'psx' ? '<br>PlayStation: this is a PS-EXE (load it in DuckStation / PCSX or a PS1 loader; burning a disc needs the SDK image tool).' : '') + (res.warnings.length ? '<br><br>⚠️ ' + res.warnings.join('<br>⚠️ ') : '');
+    buildMsg(`Done! <b>${P.meta.title || 'game'}.${ext}</b> downloaded (${Math.round(res.stats.bytes / 1024)} KB of ${Math.round(res.stats.capacity / 1024)} KB game data, ${res.stats.levels} levels).<br>Plays in any ${NRMini.CON[c === 'gbc' ? 'gb' : c].name} emulator or on a flash cart.` + (c === 'psx' ? '<br>PlayStation: this is a PS-EXE (load it in DuckStation / PCSX or a PS1 loader; burning a disc needs the SDK image tool).' : '') + (res.warnings.length ? '<br><br>⚠️ ' + res.warnings.join('<br>⚠️ ') : ''), 'Built ' + (P.meta.title || 'game') + '.' + ext + ' (' + res.stats.levels + ' levels).');
 }

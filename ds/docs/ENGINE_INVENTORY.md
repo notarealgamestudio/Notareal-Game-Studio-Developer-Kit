@@ -1,0 +1,107 @@
+# Engine inventory — what is built, what is source, what is only an editor
+
+Checked 2026-11-30 against the engine files, the embedded ROMs, the exporters and the test suite.
+This is the list the **Engine kits** and **Engines** tabs now show. A starter is not the same thing as a
+finished engine: the status below is the honest boundary.
+
+Statuses used by the UI:
+
+| Status | Meaning |
+|---|---|
+| **Built ROM** | A real `.nds` / `.sfc` / `.gb` / `.nes` / `.gba` / `.z64` / `.exe` is embedded and an exporter writes game data into it. |
+| **PC / HTML** | A browser/desktop game page. No console ROM. |
+| **ROM, no starter** | The ROM is embedded, but there is no Engine-kits starter for it. |
+| **Source only** | C/data sources exist, but this checkout has no built ROM. |
+| **Host test only** | The logic exists as a C host test/harness. There is no ROM, starter or studio player. |
+| **Studio / PC only** | A canvas engine that runs in the studio / PC page, with no console port. |
+| **Editor + ROM** | An editor tab and a console ROM exist, but there is no in-studio player. |
+| **Partial ROM** | The ROM implements only part of what the editor exposes. |
+
+“Checked” means the evidence available in the repository, not a claim that every path was re-run in this
+session. Hardware checks are called out separately.
+
+## The 24 Engine-kits starters
+
+### Built ROM starters
+
+| Starter | Console | Studio player | Export | Checked | Still missing |
+|---|---|---|---|---|---|
+| `ds_side2d` — Side-scroller | DS | 2D canvas | `.nds` | node + DeSmuME | Nothing known in this engine. |
+| `snes_side2d` — Side-scroller | SNES | 2D canvas | `.sfc` | Snes9x + ROM checksum tests | Nothing known in this engine. |
+| `snes_kart` — Kart racer | SNES | 2D preview | `.sfc` | Snes9x + patch tests | Prebuilt circuit layout is fixed; only grass colour, laps, class, rivals and title export. |
+| `snes_basket` — Street basketball | SNES | 2D preview | `.sfc` | Snes9x + patch tests | Player names/ratings are compiled in; only team colours, court and title export. |
+| `ds_puzzle` — Puzzle | DS | Puzzle tab | `.nds` | node + DeSmuME | No known engine gap. |
+| `ds_fight` — Fighter | DS | Fight tab | `.nds` | node + DeSmuME | 1 player vs CPU; no 2-player DS mode. |
+| `ds_wrestling` — Wrestling | DS | Wrestling tab | `.nds` | node + DeSmuME | Move set is fixed; roster and looks are editable. |
+| `n64_wrestling64` — Wrestling 64 | N64 | Wrestling tab | `.z64` | host tests + N64 emulator | No real-hardware run in this checkout. |
+| `ds_arcade` — Arcade | DS | Arcade / Minigames | `.nds` | node + DeSmuME | DS supports 13 router modes plus combat's single-game section; the 32-mode PC list is not all on DS. Per-mode editors differ. |
+| `ds_skate3d` — Trick sports | DS | Skate park builder | `.nds` | node + DeSmuME | Three base parks; a custom park exports, but goals still come from the base park. |
+| `ds_sigil` — Music workstation | DS | Sigil tab | `.nds` | node + emulator counters | FAT save path not verified on hardware. |
+| `ds_godsim` — God sim | DS | Cosmos tab | `.nds` | node (no hardware run) | DS ROM is the 12-stage tap game; `cell.c` exists but the ROM was not rebuilt here. |
+| `ds_bracelet` — Bead-shop sim | DS | Bracelets tab | `.nds` | node + data checks | No save file and no 3D town on DS. |
+| `ds_world3d` — 3D world | DS | 3D world preview | `.nds` | earlier DeSmuME runs | Box geometry only; no store, dialogue or music; store/frontier are N64/PSX. |
+| `n64_world3d` — 3D world | N64 | 3D world preview | `.z64` | host + N64 emulator | Flat-shaded software renderer; reduced store/frontier scope; no hardware run here. |
+| `psx_world3d` — 3D world | PSX | 3D world preview | `.exe` | host + PCSX | Software-rendered PS-EXE; reduced store/frontier scope; slow on hardware. |
+| `gb_moonlight` — Moonlight Holler | GBC | Moonlight Holler tab | `.gbc` | PyBoy + host data checks | Farm map tiles/collision, dialogue, signs, tiles, palettes and item names/values are editable; other area maps are fixed. |
+| `mini_gb` — Mini engine | GB | 2D canvas | `.gb` | PyBoy | Base ROM is the platformer; race/RPG are separate GB builds. |
+| `mini_gbc` — Mini engine | GBC | 2D canvas | `.gbc` | mGBA | Uses the same GB engine with the GBC flag/palette; no separate GBC-only build. |
+| `mini_nes` — Mini engine | NES | 2D canvas | `.nes` | Mesen (audio not measured) | Base ROM is the platformer; race/RPG are separate NES builds. |
+| `mini_gba` — Mini engine | GBA | 2D canvas | `.gba` | mGBA (audio channels only) | Only the platformer ROM is built; no GBA race/RPG builds. |
+| `mini_n64` — Mini engine | N64 | 2D canvas | `.z64` | N64 emulator (audio not measured) | Only the platformer ROM; no race/RPG; no hardware run. |
+| `mini_psx` — Mini engine | PSX | 2D canvas | `.exe` | PCSX (audio not measured) | Only the platformer ROM; no race/RPG; PS-EXE is not a disc image. |
+
+### PC / HTML starter
+
+| Starter | Console | Studio player | Export | Checked | Still missing |
+|---|---|---|---|---|---|
+| `pc` — PC / Xbox package | PC | browser / desktop | `.html` | Chromium + host tests | It is an HTML game page, not a native Xbox GDK build. |
+
+## Engines and games outside the 24 starters
+
+These are the rows the kit list used to hide. They are now shown under **Engine kits → Engines not in the kit list** and in the **Engines** tab.
+
+| Engine / game | Status | What exists | What is missing |
+|---|---|---|---|
+| `psx_wrestling64` | **ROM, no starter** | PlayStation wrestling `.exe` is embedded and its exporter exists. | No PlayStation wrestling starter in Engine kits. |
+| `ds_basketball` | **Source only** | `engine/basketball/` has C/data sources. | No `.nds` in this checkout; no DS player or starter. SNES basketball is the built basketball engine. |
+| Kart combat | **Host test only** | `engine/kart/host_test.c` drives `shared/kartcombat.h` and writes a PPM frame. | No ROM, starter or studio player; this is a rules harness, not a game build. SNES kart is the built kart engine. |
+| Frontier shooter (`frontier3d`) | **Editor + ROM** | Frontier tab edits the world; N64/PSX `w3soft` can export it. | No `A.MODES.frontier3d`, so no studio or PC player. |
+| Cosmos Stage I — Cell | **Studio / PC only** | Cell pool and workshop in the Cosmos tab; `engine/godsim/source/cell.c` exists. | The DS Cell ROM was not rebuilt; only the PC canvas pool/workshop is playable. |
+| Cuddle & Color | **Partial ROM** | PC canvas player has tools, stickers, backdrops, frames and notebook; DS `COLR` exists. | DS ROM is fill-only. The DS does not get brush, stamps, backdrops, frames or the notebook. |
+| Friendship Bracelets 3D town (`life3d`) | **Studio / PC only** | 3D town/life-sim engine runs through the Bracelets workflow. | No DS/N64/PSX 3D-town port; the DS Bracelets ROM is the 2D shop game. |
+| Arcade room / air hockey / claw (`room`) | **Studio / PC only** | Canvas modes in `nrroom.js`. | No console port. |
+
+## The shared PC canvas mode list (32 modes)
+
+These all run through `NRArcade` in the studio/PC page. Their console support is not uniform:
+
+`shmup`, `breakout`, `race`, `fps`, `brawler`, `falling`, `money`, `maze`, `memory`, `sim`, `paint`, `military`,
+`craft`, `hoops`, `combat`, `rail`, `godsim`, `baseball`, `basketball`, `skate`, `coloring`, `room`, `airhockey`,
+`claw`, `life3d`, `alife`, `gradius`, `sandbox3d`, `side3d`, `warfare3d`, `store3d`, `rpg3d`.
+
+What is actually on a console:
+
+- **DS arcade ROM:** 13 router modes (`shmup`, `breakout`, `race`, `fps`, `brawler`, `falling`, `memory`, `maze`, `sim`, `paint`, `hoops`, `music`, `coloring`) plus `combat`'s own single-game section. It does not carry every PC mode; god sim and bracelets are separate DS engines.
+- **DS 3D world:** `sandbox3d`, `warfare3d`, `rpg3d` (reduced, box geometry). No store or frontier.
+- **DS skate:** `skate` only.
+- **N64 / PSX `w3soft`:** `sandbox3d`, `warfare3d`, `rpg3d`, `store3d`, `frontier3d`, `combat` — software-rendered, reduced store/frontier scope.
+- **SNES:** side-scroller, kart, basketball only.
+- **GB / GBC / NES / GBA / N64 / PSX mini:** 2D platformer (separate race/RPG builds only where the ROM exists: GB and NES).
+- **PC / Xbox:** all 32 canvas modes plus the editor-only Frontier world. Xbox means the same HTML page.
+
+Excluded from the table: `engine/arm7` (shared ARM7 support code) and `engine/_autotest` (a `nr_side2d.nds` test harness, not a game engine).
+
+## “Host test only” and other limits
+
+- `engine/w3soft` (N64 / PSX) has ROMs, but the store/frontier paths are host-tested and emulator-tested; this checkout has no real-hardware run.
+- `engine/wrestling64` has N64 and PSX ROMs; the N64 path is host-tested and emulator-tested, not hardware-tested here.
+- `nrcell` is the clearest **editor/PC-only** engine: its DS C source is present but no Cell ROM was rebuilt.
+- `frontier3d` is the clearest **editor + ROM only** game: the Frontier tab edits it, but the studio has no player for it.
+- `engine/basketball` is the clearest **source-only** engine: there is no built DS ROM.
+- `engine/kart` is the clearest **host-test-only** engine: `host_test.c` exercises the shared kart-combat rules and writes a PPM frame, but there is no game ROM, starter or studio player.
+
+## Changes made with this audit
+
+- The studio bundle now reads the mini-console ROMs from their real build folders (`mini/gb`, `mini/nes`, `mini/gba`, `mini/n64`, `mini/psx`). The old `mini/dist` path did not exist, so exports could embed an empty engine.
+- Engine kits and Engines now show the status and gap text above instead of “every engine is covered”.
+- The README and the kit header no longer claim every starter is a complete game.

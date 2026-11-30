@@ -177,7 +177,7 @@ Still not built: warfare open world + third person + vehicles, DS skating rebuil
 - Not verified: no hands-on play of the starters here and no emulator run of the rebuilt DS skate ROM; the browser prerender preview uses
   canvas, so it is not the same code path as the tested node renderer (same layout, different implementation).
 - Honest gaps: engine source folders with no engine ROM in the program (ds/basketball on PC, ds/w3soft) have no kit, because a kit is a
-  starter written into a ROM and there is no ROM to write into; Moonlight Holler's maps, items and art are still not editable (dialogue is).
+  starter written into a ROM and there is no ROM to write into; Moonlight Holler's farm map, item names/values and art are editable, while its other area maps are still fixed.
 
 ## v1.22 - the full game plan, per engine, checked and filled
 - Done: kit/nrplan.js turns what the audits promise for a finished game into 13 checkable items (playable content, title screen,

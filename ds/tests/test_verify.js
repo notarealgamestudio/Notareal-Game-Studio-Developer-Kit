@@ -41,6 +41,12 @@ const tnds = V.rom(nds);
 ck(tnds.platform === 'nds' && tnds.ok, 'DS wrestling template verifies clean' + (tnds.errors.length ? ': ' + tnds.errors.join(' | ') : ''));
 ck(tnds.info.arm9.size > 0 && tnds.info.arm7.size > 0, 'the DS ARM9 and ARM7 programs are both inside the file');
 ck(tnds.info.banner !== 'none', 'the DS template has a banner');
+const puzzleRom = V.rom(read('ds/engine/puzzle/nr_puzzle.nds'));
+ck(puzzleRom.ok, 'the trimmed 231 KB puzzle engine is a valid DS image' + (puzzleRom.errors.length ? ': ' + puzzleRom.errors.join(' | ') : ''));
+const moonlight = V.rom(read('ds/engine/gb_moonlight/moonlight-holler.gb'));
+ck(moonlight.ok, 'the GBC Moonlight engine checks as a Game Boy Color image' + (moonlight.errors.length ? ': ' + moonlight.errors.join(' | ') : ''));
+const miniN64 = V.rom(read('mini/n64/nr_mini_n64.z64'));
+ck(miniN64.ok && miniN64.info.gameData === 'mini-engine format (NRMNDATA)', 'the N64 mini engine is accepted with its NRMNDATA block' + (miniN64.errors.length ? ': ' + miniN64.errors.join(' | ') : ''));
 
 /* ---- a real export: the game data is patched in, then checked */
 const out64 = patchAt(z64, block([['WR64', 512]]));

@@ -96,7 +96,8 @@ Mo.track = (o = {}) => {
     const fx = x0 + 6; for (let y = 0; y < h; y++) if (map[y * w + fx] === T.road) { set(fx, y, T.line); }
     // checkpoints spread along the path (skipping the start straight), in driving order
     const objs = [], per = Math.max(6, Math.floor(path.length / (o.checkpoints || 10)));
-    for (let i = 0; i < path.length; i += per) { const [x, y] = path[i]; if (i < 8 || i > path.length - 6) continue; objs.push({ type: 'check', x, y }); }
+    const firstCheck = Math.max(12, Math.floor(path.length * .08));
+    for (let i = 0; i < path.length; i += per) { const [x, y] = path[i]; if (i < firstCheck || i > path.length - 6) continue; objs.push({ type: 'check', x, y }); }
     objs.push({ type: 'goal', x: fx, y: path[fx - x0][1] });
     const sy = path[fx - x0][1];
     objs.unshift({ type: 'start', x: fx - 2, y: sy });

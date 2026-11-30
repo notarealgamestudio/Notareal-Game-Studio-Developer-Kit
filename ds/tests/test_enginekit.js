@@ -6,6 +6,16 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log
 ok(K.KITS.length >= 23, 'a kit for every engine (' + K.KITS.length + ')');
 const cov = K.coverage();
 ok(cov.ok, 'the shipped engine ROMs all have a starter: missing ' + cov.missing.join(', '));
+const inv = K.inventory(), sum = K.summary();
+ok(inv.rows.length === K.KITS.length + K.EXTRA_STATUS.length, 'the inventory lists kits and extra engines (' + inv.rows.length + ')');
+ok(sum.rom === K.KITS.filter(k => k.id !== 'pc').length, 'built-ROM starters are counted separately (' + sum.rom + ')');
+ok(sum.host === 1 && inv.byId.pc.kind === 'host', 'the PC page is host, not a ROM');
+ok(inv.byId.ds_basketball.kind === 'source-only', 'DS basketball is marked source only');
+ok(inv.byId.kart_combat.kind === 'host-test', 'kart combat is marked host-test only');
+ok(inv.byId.psx_wrestling64.kind === 'rom-no-kit', 'PSX wrestling is marked ROM without a starter');
+ok(inv.byId.frontier3d.kind === 'editor-rom', 'Frontier is marked editor + ROM');
+ok(inv.byId.cell.kind === 'studio-only', 'the Cell stage is marked studio / PC only');
+ok(sum.withGaps >= 6, 'the inventory exposes real gaps (' + sum.withGaps + ')');
 
 for (const kit of K.KITS) {
     let P;
@@ -14,7 +24,7 @@ for (const kit of K.KITS) {
     ok(P.meta.title.length > 0 && P.meta.title.length <= 30, kit.id + ' has a title');
     ok(P.console === kit.console, kit.id + ' keeps its console (' + P.console + ')');
     /* something to play: levels, a world, a mode, or engine data */
-    const playable = (P.levels || []).length > 0 || (P.world && (P.world.maps || []).length) || (P.arcade && P.arcade.cfg) || P.sigil || P.bracelet || P.godsim || (P.puzzle) || (P.fight && P.wrestle);
+    const playable = (P.levels || []).length > 0 || (P.world && (P.world.maps || []).length) || (P.arcade && P.arcade.cfg) || P.sigil || P.bracelet || P.godsim || (P.puzzle) || P.fight;
     ok(!!playable, kit.id + ' has a game in it');
     /* the four things the request names */
     ok(K.texts(P).length > 0, kit.id + ' has editable text');

@@ -10,7 +10,7 @@ function braceletTab(main) {
     const C = braceProj(), D = braceData(), box = el('div', { class: 'pane' }), LD = NRLifeData, STY = LD.STYLES;
     const num = (label, key, mn, mx) => el('label', {}, label + ' ', el('input', { type: 'number', min: mn, max: mx, value: C[key], style: 'width:70px', onchange: e => { C[key] = Math.max(mn, Math.min(mx, +e.target.value || mn)); dirty = true; renderAll(); } }));
     let r; try { r = NRBracelet.build(P); } catch (e) { r = { stats: { beads: 0, patterns: 0, customers: 0, bytes: 0 }, warnings: [e.message] }; }
-    box.append(el('h2', {}, '📿 Friendship Bracelets'),
+    box.append(el('h2', {}, '📿 Bead-shop sim'),
         el('p', { class: 'hint' }, 'The whole jewelry game is yours to edit: every bead and charm with its colour, price and style tags; the 12-bead patterns; the customers who walk in with a favourite style, colour and budget; the chapters with their earning goals; and the endings. Changes go straight into the DS ROM.'),
         el('div', { class: 'row wrap' }, el('label', {}, 'Title ', el('input', { value: C.title || '', maxlength: 31, onchange: e => { C.title = e.target.value.slice(0, 31); dirty = true; } })), num('Seed', 'seed', 1, 9999), num('Start $', 'startMoney', 0, 999), num('Days', 'days', 7, 99)),
         /* season presets straight from the Recipes tab (kit/nrrecipes.js), with where the numbers came from */

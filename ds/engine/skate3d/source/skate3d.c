@@ -38,22 +38,43 @@ static const Park PARKS[3] = {
 static const Park *PK = &PARKS[0];
 // ---- custom park from the shared level builder ('SKPK' section, written by kit/nrkit.js buildDSSkate): rails, ramps, obstacles, letters, colours, spawn
 static Park CUSTOM; static int have_custom;
+/* one 224-byte park blob, shared by SKPK (one park) and each record of SKLV (the campaign) */
+static void park_from_blob(Park *dst, const unsigned char *p, int base)
+{
+    if (!p[0]) return;
+    #define S16(o) ((short)(p[o] | (p[(o) + 1] << 8)))
+    *dst = PARKS[base]; dst->name = "YOUR PARK"; dst->qh = (signed char)p[1] / 10.0f;
+    int nr = p[2] > 8 ? 8 : p[2], nm = p[3] > 4 ? 4 : p[3], no = p[4] > 2 ? 2 : p[4];
+    for (int k = 0; k < 3; k++) { dst->sky0[k] = p[5 + k]; dst->sky1[k] = p[8 + k]; dst->slab[k] = p[11 + k]; dst->walls[k] = p[14 + k]; dst->deck[k] = p[17 + k]; }
+    dst->sx = (signed char)p[20] / 2.0f; dst->sz = (signed char)p[21] / 2.0f; dst->yaw = (float)(p[22] | (p[23] << 8));
+    dst->nrail = nr; for (int k = 0; k < nr; k++) { int o = 24 + k * 12; dst->rail[k] = (Rail){ S16(o) / 10.0f, S16(o + 2) / 10.0f, S16(o + 4) / 10.0f, S16(o + 6) / 10.0f, p[o + 8] / 10.0f, p[o + 9] }; }
+    dst->nramp = nm; for (int k = 0; k < nm; k++) { int o = 120 + k * 10; dst->ramp[k] = (Ramp){ S16(o) / 10.0f, S16(o + 2) / 10.0f, p[o + 4] / 10.0f, p[o + 5] / 10.0f, p[o + 6] / 10.0f, p[o + 7] }; }
+    dst->nobs = no; for (int k = 0; k < no; k++) { int o = 160 + k * 10; dst->obs[k] = (Obst){ S16(o) / 10.0f, S16(o + 2) / 10.0f, S16(o + 4) / 10.0f, S16(o + 6) / 10.0f, p[o + 8] / 10.0f }; }
+    for (int k = 0; k < 7; k++) { int o = 180 + k * 6; dst->let[k][0] = S16(o) / 10.0f; dst->let[k][1] = S16(o + 2) / 10.0f; dst->let[k][2] = S16(o + 4) / 10.0f; }
+    #undef S16
+}
 static void load_custom_park(int base)
 {
     const NrgHeader *H = (const NrgHeader *)nr_gamedata; have_custom = 0; if (!H->used) return;
     for (unsigned i = 0; i < H->count; i++) if (!memcmp(H->sec[i].id, "SKPK", 4)) {
         const unsigned char *p = nr_gamedata + H->sec[i].off; if (H->sec[i].size < 222 || !p[0]) return;
-        #define S16(o) ((short)(p[o] | (p[(o) + 1] << 8)))
-        CUSTOM = PARKS[base]; CUSTOM.name = "YOUR PARK"; CUSTOM.qh = (signed char)p[1] / 10.0f;
-        int nr = p[2] > 8 ? 8 : p[2], nm = p[3] > 4 ? 4 : p[3], no = p[4] > 2 ? 2 : p[4];
-        for (int k = 0; k < 3; k++) { CUSTOM.sky0[k] = p[5 + k]; CUSTOM.sky1[k] = p[8 + k]; CUSTOM.slab[k] = p[11 + k]; CUSTOM.walls[k] = p[14 + k]; CUSTOM.deck[k] = p[17 + k]; }
-        CUSTOM.sx = (signed char)p[20] / 2.0f; CUSTOM.sz = (signed char)p[21] / 2.0f; CUSTOM.yaw = (float)(p[22] | (p[23] << 8));
-        CUSTOM.nrail = nr; for (int k = 0; k < nr; k++) { int o = 24 + k * 12; CUSTOM.rail[k] = (Rail){ S16(o) / 10.0f, S16(o + 2) / 10.0f, S16(o + 4) / 10.0f, S16(o + 6) / 10.0f, p[o + 8] / 10.0f, p[o + 9] }; }
-        CUSTOM.nramp = nm; for (int k = 0; k < nm; k++) { int o = 120 + k * 10; CUSTOM.ramp[k] = (Ramp){ S16(o) / 10.0f, S16(o + 2) / 10.0f, p[o + 4] / 10.0f, p[o + 5] / 10.0f, p[o + 6] / 10.0f, p[o + 7] }; }
-        CUSTOM.nobs = no; for (int k = 0; k < no; k++) { int o = 160 + k * 10; CUSTOM.obs[k] = (Obst){ S16(o) / 10.0f, S16(o + 2) / 10.0f, S16(o + 4) / 10.0f, S16(o + 6) / 10.0f, p[o + 8] / 10.0f }; }
-        for (int k = 0; k < 7; k++) { int o = 180 + k * 6; CUSTOM.let[k][0] = S16(o) / 10.0f; CUSTOM.let[k][1] = S16(o + 2) / 10.0f; CUSTOM.let[k][2] = S16(o + 4) / 10.0f; }
-        #undef S16
-        have_custom = 1;
+        park_from_blob(&CUSTOM, p, base); have_custom = 1;
+    }
+}
+/* the four-level campaign: SKLV holds a 4-byte header and up to four 336-byte records. A record is
+ * title[24], seconds u16, score goal u16, the same 224-byte park blob as SKPK, then three goals:
+ * type u8 at 252, value u16 at 255, text[24] at 261. */
+#define LV_REC 336
+static unsigned char CAMP[4][LV_REC]; static int CAMP_N, CAMP_I;
+static int camp_u16(const unsigned char *p, int o) { return p[o] | (p[o + 1] << 8); }
+static void load_campaign(void)
+{
+    const NrgHeader *H = (const NrgHeader *)nr_gamedata; CAMP_N = CAMP_I = 0; if (!H->used) return;
+    for (unsigned i = 0; i < H->count; i++) if (!memcmp(H->sec[i].id, "SKLV", 4)) {
+        const unsigned char *p = nr_gamedata + H->sec[i].off; unsigned n = H->sec[i].size; if (n < 4) return;
+        int c = p[0] > 4 ? 4 : p[0]; if ((unsigned)(4 + c * LV_REC) > n) return;
+        for (int k = 0; k < c; k++) memcpy(CAMP[k], p + 4 + k * LV_REC, LV_REC);
+        CAMP_N = c; return;
     }
 }
 static Rail rl[10]; static int nrl;
@@ -63,6 +84,37 @@ static Rail rl[10]; static int nrl;
 static const u32 *dl_park;
 // game config (SKCF section); defaults give the plaza with the stock skater
 static struct { int park, seconds, goal; float cap, pop, grav; int sex, skin, hair, hairc, eyes, beard, top, pants, boots; float height, build; u16 deck; char title[32]; } CF = { 0, 120, 0, 0.17f, 0.171f, 0.011f, 0, 2, 0, 1, 1, 0, 1, 2, 4, 1.0f, 1.0f, 0, "SKATE SESSION" };
+static void select_level(int i)
+{
+    const unsigned char *p = CAMP[i];
+    memcpy(CF.title, p, 24); CF.title[24] = 0; if (!CF.title[0]) strcpy(CF.title, "GLORIFIED CREW");
+    CF.seconds = camp_u16(p, 24); if (!CF.seconds) CF.seconds = 120;
+    CF.goal = camp_u16(p, 26);
+    park_from_blob(&CUSTOM, p + 28, CF.park); CUSTOM.name = (const char *)p;
+    for (int k = 0; k < 3; k++) { CUSTOM.goal[k].type = p[252 + k]; CUSTOM.goal[k].val = camp_u16(p, 255 + 2 * k); CUSTOM.goal[k].text = (const char *)(p + 261 + 24 * k); }
+    have_custom = 1;
+}
+// bottom-screen combo coach (SKCH section): seven move cards. The defaults mirror kit/nrkit.js SKATE_COACH.
+typedef struct { char name[16], combo[16], hint[16]; } Coach;
+static Coach COACH[7] = {
+    { "OLLIE", "HOLD A, RELEASE", "HOLD A, RELEASE TO POP" },
+    { "KICKFLIP", "IN AIR, B", "PRESS B IN THE AIR" },
+    { "GRAB", "IN AIR, Y", "HOLD Y WHILE AIRBORNE" },
+    { "GRIND", "NEAR RAIL, X", "NEAR A RAIL, PRESS X" },
+    { "MANUAL", "ON GROUND, L", "TAP L, BALANCE WITH DPAD" },
+    { "SPIN", "AIR, LEFT/RIGHT", "LEFT/RIGHT IN THE AIR" },
+    { "SPECIAL", "FULL METER, B+Y", "B+Y IN THE AIR WHEN READY" }
+};
+static const char *COACH_GLYPH[7] = { "A", "B", "Y", "X", "L", "D-PAD", "B+Y" };
+static void load_coach(void)
+{
+    const NrgHeader *H = (const NrgHeader *)nr_gamedata; if (!H->used) return;
+    for (unsigned i = 0; i < H->count; i++) if (!memcmp(H->sec[i].id, "SKCH", 4)) {
+        const unsigned char *p = nr_gamedata + H->sec[i].off; unsigned n = H->sec[i].size; if (n < 4) return;
+        int count = p[0] > 7 ? 7 : p[0];
+        for (int k = 0; k < count; k++) { int o = 4 + k * 48; if ((unsigned)(o + 48) > n) break; memcpy(COACH[k].name, p + o, 15); COACH[k].name[15] = 0; memcpy(COACH[k].combo, p + o + 16, 15); COACH[k].combo[15] = 0; memcpy(COACH[k].hint, p + o + 32, 15); COACH[k].hint[15] = 0; }
+    }
+}
 static void load_cfg(void)
 {
     const NrgHeader *H = (const NrgHeader *)nr_gamedata; if (!H->used) return;
@@ -149,6 +201,7 @@ static void bail(void)
 static int tSkyL = -1, tLandL = -1;
 static void build_park(void)
 {
+    rec_reset();
     const Park *K = PK; float qh = K->qh;
     if (tSkyL < 0) {   // the shared asset library: skyline backdrop + land type (loaded once, before the display list starts)
         const unsigned char *aS = aset_tex(nr_gamedata, ASET_SKY), *aL = aset_tex(nr_gamedata, ASET_LAND);
@@ -325,10 +378,20 @@ static void skate_hud(void)
     }
     for (int i = 0; i < 7; i++) { char s[2] = { LWORD[i], 0 }; draw_text(fb, font_big_bin, 10 + i * 18, 102, s, (letters >> i) & 1 ? RGB15(31, 27, 6) : RGB15(8, 8, 12)); }
     for (int i = 0; i < 3; i++) { char gl[64]; int ok = goal_ok(i); if (PK->goal[i].type == 0) sprintf(gl, "%s SCORE %d", ok ? "DONE:" : "GOAL:", CF.goal ? CF.goal : PK->goal[i].val); else sprintf(gl, "%s %s", ok ? "DONE:" : "GOAL:", PK->goal[i].text); draw_text(fb, font_ui_bin, 8, 121 + i * 10, gl, ok ? RGB15(10, 31, 12) : RGB15(22, 22, 28)); }
+    /* combo coach: seven cards on the right, the current move highlighted. This is the DS bottom screen's own UI. */
+    int active = air ? 1 : grind >= 0 ? 3 : manual ? 4 : special >= 100 ? 6 : 0;
+    draw_text(fb, font_ui_bin, 130, 22, "COMBO COACH", RGB15(24, 20, 8));
+    for (int i = 0; i < 7; i++) {
+        int y = 31 + i * 17; if (i == active) { fill_rect(fb, 128, y - 1, 252, y + 15, RGB15(18, 16, 6)); fill_rect(fb, 128, y - 1, 252, y, RGB15(31, 24, 8)); }
+        fill_rect(fb, 132, y + 2, 145, y + 13, i == active ? RGB15(31, 24, 8) : RGB15(10, 10, 14));
+        draw_text_c(fb, font_ui_bin, 138, y + 4, COACH_GLYPH[i], i == active ? RGB15(4, 4, 6) : RGB15(22, 23, 29));
+        draw_text(fb, font_ui_bin, 149, y + 1, COACH[i].name, i == active ? RGB15(31, 31, 31) : RGB15(20, 21, 27));
+        draw_text(fb, font_ui_bin, 149, y + 9, COACH[i].combo, i == active ? RGB15(31, 27, 10) : RGB15(14, 15, 20));
+    }
     fill_rect(fb, 0, 156, 256, 192, RGB15(2, 2, 4)); fill_rect(fb, 0, 156, 256, 157, RGB15(8, 28, 12));
-    draw_text(fb, font_ui_bin, 4, 159, "A OLLIE (HOLD, RELEASE)  B+DIR FLIP/SHOVE", RGB15(20, 21, 27));
-    draw_text(fb, font_ui_bin, 4, 171, "Y+DIR GRAB  X+DIR GRIND (NEAR RAIL/COPING)", RGB15(20, 21, 27));
-    draw_text(fb, font_ui_bin, 4, 183, "L+UP/DOWN MANUAL  <> SPIN  START QUIT", RGB15(20, 21, 27));
+    draw_text(fb, font_ui_bin, 4, 159, COACH[active].hint, RGB15(24, 23, 18));
+    draw_text(fb, font_ui_bin, 4, 171, "Z ADVANCE STORY / START QUIT", RGB15(16, 17, 22));
+    draw_text(fb, font_ui_bin, 4, 183, "COACH HIGHLIGHTS THE MOVE YOU CAN USE NOW", RGB15(12, 13, 18));
     fb = real; ui_flip(fb);
 }
 
@@ -546,11 +609,13 @@ static void land(void)
 }
 
 static Look sk_look;
-static void skate_game(void)
+static int skate_game(void)
 {
-    load_custom_park(CF.park); PK = have_custom ? &CUSTOM : &PARKS[CF.park]; nrl = 0; for (int i = 0; i < PK->nrail && nrl < 10; i++) rl[nrl++] = PK->rail[i];
+    if (CAMP_N) { select_level(CAMP_I); PK = &CUSTOM; }
+    else { load_custom_park(CF.park); PK = have_custom ? &CUSTOM : &PARKS[CF.park]; }
+    nrl = 0; for (int i = 0; i < PK->nrail && nrl < 10; i++) rl[nrl++] = PK->rail[i];
     if (PK->qh > 0) { rl[nrl++] = (Rail){ -18, -14, 18, -14, PK->qh + 0.05f, 2 }; rl[nrl++] = (Rail){ -18, 14, 18, 14, PK->qh + 0.05f, 2 }; }
-    if (!dl_park) build_park();
+    build_park();
     npc_look(&sk_look, CF.sex, CF.skin, CF.hair, CF.hairc, CF.eyes, CF.beard, CF.top, CF.pants, CF.boots, CF.height, CF.build);
     skater = &sk_look;
     sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
@@ -691,10 +756,13 @@ static void skate_game(void)
     sprintf(b, "FINAL SCORE  %d", score); draw_text_c(fb, font_big_bin, 128, 64, b, RGB15(31, 27, 8));
     sprintf(b, "GOALS DONE  %d / 3", done); draw_text_c(fb, font_ui_bin, 128, 90, b, done == 3 ? RGB15(10, 31, 12) : RGB15(24, 28, 31));
     for (int i = 0; i < 3; i++) { sprintf(b, "%s %s", goal_done[i] ? "[X]" : "[ ]", PK->goal[i].type == 0 ? "SCORE GOAL" : PK->goal[i].text); draw_text(fb, font_ui_bin, 34, 104 + i * 10, b, goal_done[i] ? RGB15(10, 31, 12) : RGB15(22, 22, 28)); }
-    draw_text_c(fb, font_ui_bin, 128, 140, "PRESS A", RGB15(20, 21, 27));
+    if (CAMP_N > 1) { sprintf(b, "LEVEL %d / %d", CAMP_I + 1, CAMP_N); draw_text_c(fb, font_ui_bin, 128, 128, b, RGB15(20, 21, 27)); }
+    draw_text_c(fb, font_ui_bin, 128, 140, CAMP_N > 1 ? (CAMP_I + 1 < CAMP_N ? "PRESS A: NEXT LEVEL" : "PRESS A: BACK TO LEVEL 1") : "PRESS A", RGB15(20, 21, 27));
     for (int i = 0; i < 30; i++) { skate_draw(); swiWaitForVBlank(); }
     sfx_stop_loop();
-    while (1) { input_scan(); if (keys_down() & (KEY_A | KEY_START | KEY_TOUCH)) break; frame++; skate_draw(); swiWaitForVBlank(); }
+    int quit = 0;
+    while (1) { input_scan(); u32 kd = keys_down(); if (kd & (KEY_A | KEY_START | KEY_TOUCH)) { quit = (kd & KEY_START) != 0; break; } frame++; skate_draw(); swiWaitForVBlank(); }
+    return quit;
 }
 
-void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); for (;;) { skate_game(); glClearColor(3, 3, 5, 31); } }
+void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); load_coach(); load_campaign(); for (;;) { int quit = skate_game(); if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % CAMP_N; glClearColor(3, 3, 5, 31); } }

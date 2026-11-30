@@ -27,6 +27,7 @@
     const Templates = () => isNode ? require('./nrtemplates.js') : root.NRTemplates;
     const Timeline = () => isNode ? require('./nrtimeline.js') : root.NRTimeline;
     const Assets = () => isNode ? require('./nrassets.js') : root.NRAssets;
+    const Kit = () => isNode ? require('./nrkit.js') : root.NRKit;
 
     /* ------------------------------------------------------------------ the engines */
     /* id is the engine ROM the studio patches (editor_engines.js), genre+console are what makes the starter, screen is
@@ -39,16 +40,16 @@
         { id: 'ds_puzzle', name: 'Puzzle (DS)', console: 'ds', genre: 'minigames', engine: 'puzzle', makes: 'match-3, falling blocks, bracelets', screen: [256, 192], ext: 'nds', note: 'The puzzle engine: pick the mode, the gems and the palette.' },
         { id: 'ds_fight', name: 'Fighter (DS)', console: 'ds', genre: 'fighting', engine: 'fight', makes: '1-on-1 fighting', screen: [256, 192], ext: 'nds', note: 'Two fighters, moves, hitboxes; sprites come from the sprite editor.' },
         { id: 'ds_wrestling', name: 'Wrestling (DS)', console: 'ds', genre: 'wrestling', engine: 'fight', makes: '3D ring wrestling', screen: [256, 192], ext: 'nds', note: 'Ring, ropes, pins, finishers, match types, face painter.' },
-        { id: 'n64_wrestling64', name: 'Wrestling 64', console: 'n64', genre: 'wrestling', engine: 'fight', makes: 'AKI-inspired N64 match core', screen: [320, 240], ext: 'z64', note: 'Spirit meter, reversals, limb damage, 24-move table, 8 match types.' },
+        { id: 'n64_wrestling64', name: 'Wrestling (N64)', console: 'n64', genre: 'wrestling', engine: 'fight', makes: 'N64 match core', screen: [320, 240], ext: 'z64', note: 'Spirit meter, reversals, limb damage, 24-move table, 8 match types.' },
         { id: 'ds_arcade', name: 'Arcade (DS)', console: 'ds', genre: 'shmup', engine: 'arcade', makes: 'shmup, breakout, brawler, memory, maze, hoops, falling blocks', screen: [256, 192], ext: 'nds', note: 'Change the game in the Minigames tab; the same engine plays a dozen kinds.' },
-        { id: 'ds_skate3d', name: 'Skate 3D (DS)', console: 'ds', genre: 'trick_sports', engine: 'skate', makes: 'skating, snowboarding, BMX', screen: [256, 192], ext: 'nds', note: 'The skate engine: park, tricks, goals, audio.' },
-        { id: 'ds_sigil', name: 'Music workstation (DS)', console: 'ds', genre: 'music_maker', engine: 'music', makes: 'drum machine, sequencer, mixtape', screen: [256, 192], ext: 'nds', note: 'Memphis Sigil: 8 tracks, 16 steps, song chain, WAV export.' },
-        { id: 'ds_godsim', name: 'God sim (DS)', console: 'ds', genre: 'god_sim', engine: 'godsim', makes: '12-stage evolution sim', screen: [256, 192], ext: 'nds', note: 'Cosmos Keeper: tap, upgrade, traits from the Big Bang to the Singularity.' },
-        { id: 'ds_bracelet', name: 'Bead shop sim (DS)', console: 'ds', genre: 'crafting_sim', engine: 'bracelet', makes: 'crafting + customers + 28 days', screen: [256, 192], ext: 'nds', note: 'Friendship Bracelets: beads, orders, money, days.' },
+        { id: 'ds_skate3d', name: 'Trick sports (DS)', console: 'ds', genre: 'trick_sports', engine: 'skate', makes: 'skating, snowboarding, BMX', screen: [256, 192], ext: 'nds', note: 'The trick-sports engine: park, tricks, goals, audio.' },
+        { id: 'ds_sigil', name: 'Music workstation (DS)', console: 'ds', genre: 'music_maker', engine: 'music', makes: 'drum machine, sequencer, mixtape', screen: [256, 192], ext: 'nds', note: '8 tracks, 16 steps, song chain, WAV export.' },
+        { id: 'ds_godsim', name: 'God sim (DS)', console: 'ds', genre: 'god_sim', engine: 'godsim', makes: '12-stage evolution sim', screen: [256, 192], ext: 'nds', note: 'Tap, upgrade and pick traits from the Big Bang to the Singularity.' },
+        { id: 'ds_bracelet', name: 'Bead-shop sim (DS)', console: 'ds', genre: 'crafting_sim', engine: 'bracelet', makes: 'crafting + customers + 28 days', screen: [256, 192], ext: 'nds', note: 'Beads, orders, money and days in a shop sim.' },
         { id: 'ds_world3d', name: '3D world (DS)', console: 'ds', genre: 'platformer_3d', engine: 'arcade', makes: '3D platformer, open world, shooter, survival RPG', screen: [256, 192], ext: 'nds', note: 'Sandbox 3D on the DS, with the shared sky/land/wall textures.' },
         { id: 'n64_world3d', name: '3D world (N64)', console: 'n64', genre: 'platformer_3d', engine: 'arcade', makes: 'software-rendered 3D on the N64', screen: [320, 240], ext: 'z64', note: 'The same world as the DS build, flat shaded, software rendered.' },
         { id: 'psx_world3d', name: '3D world (PlayStation)', console: 'psx', genre: 'platformer_3d', engine: 'arcade', makes: 'software-rendered 3D on the PlayStation', screen: [320, 240], ext: 'exe', note: 'The same world again as a PS-EXE.' },
-        { id: 'gb_moonlight', name: 'Moonlight Holler (Game Boy Color)', console: 'gbc', genre: 'farm_sim', engine: 'gb_moonlight', custom: 'moonlight', makes: 'the studio\'s finished farm RPG, as an editable template', screen: [160, 144], ext: 'gbc', note: 'The finished ROM is the game: what you edit is every sign, neighbour and tip it says.' },
+        { id: 'gb_moonlight', name: 'Farm & life sim (Game Boy Color)', console: 'gbc', genre: 'farm_sim', engine: 'gb_moonlight', custom: 'moonlight', makes: 'a complete farm RPG, as an editable template', screen: [160, 144], ext: 'gbc', note: 'A finished ROM is the starter: edit its signs, neighbours, dialogue, title art, tiles, item names/values and farm map.' },
         { id: 'mini_gb', name: 'Mini engine (Game Boy)', console: 'gb', genre: 'platformer', engine: 'side2d', makes: 'platformer / RPG on the Game Boy', screen: [160, 144], ext: 'gb', note: 'The small-console engine: 4 tones, 2bpp tiles, cutscenes.' },
         { id: 'mini_gbc', name: 'Mini engine (Game Boy Color)', console: 'gbc', genre: 'platformer', engine: 'side2d', makes: 'platformer / RPG in colour on the GBC', screen: [160, 144], ext: 'gbc', note: 'The same engine with the GBC palette.' },
         { id: 'mini_nes', name: 'Mini engine (NES)', console: 'nes', genre: 'platformer', engine: 'side2d', makes: 'platformer / RPG on the NES', screen: [256, 240], ext: 'nes', note: '4 colours per tile, the NES sound driver.' },
@@ -61,6 +62,65 @@
     K.list = () => K.KITS.map(k => Object.assign({}, k, { exportName: 'Export ' + (k.ext === 'html' ? 'game page' : '.' + k.ext.toUpperCase()) }));
     K.get = id => K.KITS.find(k => k.id === id) || null;
     K.ids = () => K.KITS.map(k => k.id);
+
+    /* ------------------------------------------------------------------ honest status
+     * A starter existing is not the same as an engine being finished. These rows say what is actually
+     * built, what runs where, and what is still a gap. `kind` is deliberately plain:
+     *   rom          a real engine ROM is embedded and exportable (verified as noted)
+     *   host         a PC / browser page; no console ROM
+     *   rom-no-kit   the ROM exists, but there is no starter in Engine kits
+     *   source-only  C / data sources with no built ROM in this checkout
+     *   host-test    a C host test / harness, with no ROM or starter
+     *   studio-only  a canvas engine with no console export
+     *   editor-rom   an editor tab and a console ROM, but no in-studio player
+     *   partial-rom  a ROM that only implements part of the editor's feature set
+     * Gaps are shown in the studio; they are not silently counted as done by the plan checklist. */
+    K.STATUS_LABEL = { rom: 'Built ROM', host: 'PC / HTML', 'rom-no-kit': 'ROM, no starter', 'source-only': 'Source only', 'host-test': 'Host test only', 'studio-only': 'Studio / PC only', 'editor-rom': 'Editor + ROM', 'partial-rom': 'Partial ROM' };
+    K.KIT_STATUS = {
+        ds_side2d: { kind: 'rom', studio: '2D preview', export: 'DS .nds', source: 'engine/side2d', checked: 'node + DeSmuME', gaps: [] },
+        snes_side2d: { kind: 'rom', studio: '2D preview', export: 'SNES .sfc', source: 'snes/side2d', checked: 'Snes9x + checksum tests', gaps: [] },
+        snes_kart: { kind: 'rom', studio: '2D preview', export: 'SNES .sfc', source: 'snes/kart', checked: 'Snes9x + ROM patch tests', gaps: ['The prebuilt circuit layout is fixed; grass colour, laps, class, rivals and title export.'] },
+        snes_basket: { kind: 'rom', studio: '2D preview', export: 'SNES .sfc', source: 'snes/basket', checked: 'Snes9x + ROM patch tests', gaps: ['Player names and ratings are compiled into the SNES engine; only team colours, court and title export.'] },
+        ds_puzzle: { kind: 'rom', studio: 'Puzzle tab', export: 'DS .nds', source: 'engine/puzzle', checked: 'node + DeSmuME', gaps: [] },
+        ds_fight: { kind: 'rom', studio: 'Fight tab', export: 'DS .nds', source: 'engine/fight', checked: 'node + DeSmuME', gaps: ['One player against the computer; there is no two-player DS mode.'] },
+        ds_wrestling: { kind: 'rom', studio: 'Wrestling tab', export: 'DS .nds', source: 'engine/wrestling', checked: 'node + DeSmuME', gaps: ['The move set is fixed; the roster and looks are editable.'] },
+        n64_wrestling64: { kind: 'rom', studio: 'Wrestling tab', export: 'N64 .z64', source: 'engine/wrestling64', checked: 'host tests + N64 emulator', gaps: ['Not run on real N64 hardware in this checkout.'] },
+        ds_arcade: { kind: 'rom', studio: 'Arcade / Minigames', export: 'DS .nds', source: 'engine/arcade', checked: 'node + DeSmuME', gaps: ['The DS ROM supports a subset of the 32 studio modes; per-mode editors and content differ (see Minigames).'] },
+        ds_skate3d: { kind: 'rom', studio: 'Skate park builder', export: 'DS .nds', source: 'engine/skate3d', checked: 'node + DeSmuME', gaps: ['Three built-in parks; a custom park exports, but its goals still come from the selected base park.'] },
+        ds_sigil: { kind: 'rom', studio: 'Sigil tab', export: 'DS .nds', source: 'engine/sigil', checked: 'node + emulator counters', gaps: ['The FAT save path has not been verified on hardware.'] },
+        ds_godsim: { kind: 'rom', studio: 'Cosmos tab', export: 'DS .nds', source: 'engine/godsim', checked: 'node (no hardware run)', gaps: ['The DS ROM is the 12-stage tap game; the Cell stage C source exists but the ROM was not rebuilt here.'] },
+        ds_bracelet: { kind: 'rom', studio: 'Bracelets tab', export: 'DS .nds', source: 'engine/bracelet', checked: 'node + data checks', gaps: ['No save file and no 3D town on DS; bead/pattern/customer data is editable.'] },
+        ds_world3d: { kind: 'rom', studio: '3D world preview', export: 'DS .nds', source: 'engine/world3d', checked: 'earlier DeSmuME runs', gaps: ['Box geometry only on DS; no store, dialogue or music; the store/frontier modes are N64/PSX-only.'] },
+        n64_world3d: { kind: 'rom', studio: '3D world preview', export: 'N64 .z64', source: 'engine/w3soft', checked: 'host tests + N64 emulator', gaps: ['Software-rendered and flat-shaded; store/frontier scope is reduced; not run on real hardware here.'] },
+        psx_world3d: { kind: 'rom', studio: '3D world preview', export: 'PSX .exe', source: 'engine/w3soft', checked: 'host tests + PCSX', gaps: ['Software-rendered PS-EXE (not a disc image); store/frontier scope is reduced; slow on real hardware.'] },
+        gb_moonlight: { kind: 'rom', studio: 'Moonlight Holler tab', export: 'GBC .gbc', source: 'engine/gb_moonlight', checked: 'PyBoy + host data checks', gaps: ['The farm map\'s tiles and collision, dialogue, signs, tiles, palettes and item names/values are editable; the other area maps are still fixed.'] },
+        mini_gb: { kind: 'rom', studio: '2D preview', export: 'GB .gb', source: 'mini/gb', checked: 'PyBoy', gaps: ['The base ROM is the platformer; race and RPG are separate GB builds.'] },
+        mini_gbc: { kind: 'rom', studio: '2D preview', export: 'GBC .gbc', source: 'mini/gb', checked: 'mGBA', gaps: ['Uses the same GB engine with the GBC flag/palette; there is no separate GBC-only build.'] },
+        mini_nes: { kind: 'rom', studio: '2D preview', export: 'NES .nes', source: 'mini/nes', checked: 'Mesen (audio not measured)', gaps: ['The base ROM is the platformer; race and RPG are separate NES builds.'] },
+        mini_gba: { kind: 'rom', studio: '2D preview', export: 'GBA .gba', source: 'mini/gba', checked: 'mGBA (audio channels only)', gaps: ['Only the platformer GBA ROM is built; there are no GBA race/RPG builds.'] },
+        mini_n64: { kind: 'rom', studio: '2D preview', export: 'N64 .z64', source: 'mini/n64', checked: 'N64 emulator (audio not measured)', gaps: ['Only the platformer ROM is built; no N64 race/RPG build; not run on real hardware.'] },
+        mini_psx: { kind: 'rom', studio: '2D preview', export: 'PSX .exe', source: 'mini/psx', checked: 'PCSX (audio not measured)', gaps: ['Only the platformer ROM is built; no PSX race/RPG build; PS-EXE is not a disc image.'] },
+        pc: { kind: 'host', studio: 'Browser / desktop', export: 'PC / Xbox .html', source: 'kit/*', checked: 'Chromium + host tests', gaps: ['This is an HTML game page, not a native Xbox GDK build.'] }
+    };
+    K.EXTRA_STATUS = [
+        { id: 'psx_wrestling64', name: 'Wrestling (PlayStation)', console: 'psx', kind: 'rom-no-kit', export: 'PSX .exe', studio: 'No starter; Engines tab only', source: 'engine/wrestling64/psx', checked: 'ROM embedded; no kit test', gaps: ['The ROM is carried and exports, but Engine kits has no PlayStation wrestling starter.'] },
+        { id: 'ds_basketball', name: 'Basketball (DS)', console: 'ds', kind: 'source-only', export: 'none', studio: 'No DS player', source: 'engine/basketball', checked: 'not built', gaps: ['C and data sources only; there is no .nds in this checkout. SNES basketball is the built basketball engine.'] },
+        { id: 'kart_combat', name: 'Kart combat (host test)', console: 'host', kind: 'host-test', export: 'none', studio: 'No starter; test binary only', source: 'engine/kart/host_test.c + shared/kartcombat.h', checked: 'host test; no console build', gaps: ['Only a C host test that drives the shared kart-combat rules and writes a PPM frame; there is no ROM, starter or studio player. SNES kart is the built kart engine.'] },
+        { id: 'frontier3d', name: 'Frontier shooter', console: 'n64/psx', kind: 'editor-rom', export: 'N64 .z64 / PSX .exe', studio: 'Frontier editor tab; no canvas player', source: 'kit/nr3d_frontier.js + engine/w3soft', checked: 'host tests; not in-studio play', gaps: ['No A.MODES entry, so there is no in-studio or PC player; it plays only in the N64/PSX soft-engine exports.'] },
+        { id: 'cell', name: 'Cosmos Stage I - Cell', console: 'pc/ds', kind: 'studio-only', export: 'none yet', studio: 'Cosmos tab pool + workshop', source: 'kit/nrcell.js + engine/godsim/source/cell.c', checked: 'node tests + browser not played', gaps: ['The pool and workshop are playable on PC; the DS cell.c is source only until the DS ROM is rebuilt.'] },
+        { id: 'coloring', name: 'Cuddle & Color', console: 'pc/ds', kind: 'partial-rom', export: 'DS .nds (fill only) / PC', studio: 'Coloring tab + canvas player', source: 'kit/nrcolor.js + engine/side2d COLR', checked: 'node tests; DS export decoded', gaps: ['The DS ROM is fill-only; brush, stamps, backdrops, frames and the notebook are PC-only.'] },
+        { id: 'life3d', name: 'Friendship Bracelets 3D town', console: 'pc', kind: 'studio-only', export: 'PC HTML', studio: 'Bracelets tab 3D town', source: 'kit/nrlife_ui.js + nrlife.js', checked: 'host tests; not clicked in a browser', gaps: ['No DS/N64/PSX 3D-town port; the DS Bracelets ROM is the 2D shop game.'] },
+        { id: 'arcade_room', name: 'Arcade room / air hockey / claw', console: 'pc', kind: 'studio-only', export: 'PC HTML', studio: 'Arcade modes', source: 'kit/nrroom.js', checked: 'node tests', gaps: ['Studio/PC modes only; there is no DS/N64/PSX port.'] }
+    ];
+    K.statusOf = id => K.KIT_STATUS[id] || K.EXTRA_STATUS.find(e => e.id === id) || null;
+    K.inventory = () => {
+        const kits = K.KITS.map(k => Object.assign({}, k, { kit: true }, K.KIT_STATUS[k.id] || { kind: 'rom', gaps: [] }));
+        const extras = K.EXTRA_STATUS.map(e => Object.assign({}, e, { kit: false }));
+        const rows = kits.concat(extras), byId = {}; for (const r of rows) byId[r.id] = r;
+        const count = kind => rows.filter(r => r.kind === kind).length;
+        return { rows, kits, extras, byId, counts: { total: rows.length, rom: count('rom'), host: count('host'), romNoKit: count('rom-no-kit'), sourceOnly: count('source-only'), hostTest: count('host-test'), studioOnly: count('studio-only'), editorRom: count('editor-rom'), partialRom: count('partial-rom') } };
+    };
+    K.summary = () => { const i = K.inventory(), gaps = i.rows.filter(r => (r.gaps || []).length); return Object.assign({}, i.counts, { withGaps: gaps.length, gapRows: gaps }); };
     /* the engine ROMs the studio carries, each with the starter that builds for it */
     K.coverage = () => {
         const ids = ['ds_side2d', 'snes_side2d', 'snes_kart', 'snes_basket', 'ds_puzzle', 'ds_fight', 'ds_wrestling', 'ds_arcade',
@@ -88,6 +148,11 @@
         P.meta.title = title; P.meta.author = opts.author || P.meta.author || 'Notareal Game Studio';
         P.console = kit.console; P.genre = P.genre || kit.genre;
         P.kit = { engine: kit.id, starter: kit.name, genre: kit.genre, made: 'starter' };
+        /* a wrestling starter needs an opponent before its ROM can pack a match; the shared cast is the roster */
+        if (kit.genre === 'wrestling' && P.wrestle) {
+            const W = Kit(); P.cast = P.cast || [];
+            while (P.cast.length < 2 && W && W.CAST_NEW) { const c = W.CAST_NEW(P.cast.length); c.name = 'Wrestler ' + (P.cast.length + 1); P.cast.push(c); }
+        }
         P.timeline = Timeline().forProject(P, r.engine);
         /* the same plan every engine is held to: title, the game, credits, music, sounds, DS banner + bottom screen,
          * the shared cast and library art (kit/nrplan.js). Filling it here is what makes a starter a whole game. */

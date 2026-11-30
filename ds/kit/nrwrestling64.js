@@ -64,6 +64,58 @@ W.DEFAULT = () => ({
     crowd: 1, lights: 1, logo: 1
 });
 
+/* The complete story mode the wrestling game ships with. It is data, not code: the Story Mode editor and the
+   in-game Story Mode both read and write these fields. {player} and {opponent} are filled from the roster, so
+   changing a wrestler's name changes the story around them. */
+W.STORY_DEFAULT = () => ({
+    title: 'The First Bell',
+    protagonist: 'A rookie with one borrowed pair of boots and a name nobody in the building knows yet.',
+    intro: 'The independent circuit has one night left before it closes for good. You have a locker, a borrowed pair of boots and a contract with no guarantees. Eight matches stand between you and the last show in the building.',
+    ending: 'The building goes quiet, then loud enough to shake the lights. You leave the belt in the ring and walk out through the crowd with the only thing you came in with: a name they will remember. Thanks for playing.',
+    chapters: [
+        { title: 'The Local Show', opponent: 1, venue: 'A converted warehouse with one working spotlight', stipulation: 0,
+          objective: 'Win the opening match and earn a locker.',
+          intro: 'The promoter puts you in the opener against {opponent}, a veteran who has worked this building longer than the roof has held. The crowd is small, tired and close enough to hear everything.',
+          win: '{opponent} shakes your hand and points at the locker room door. The promoter writes your name on the board for the next show.',
+          loss: 'The promoter tears your name off the board before the crowd has cleared. He offers you one more opener if you can walk back to the locker room.' },
+        { title: 'The Tag Team That Wasn\u2019t', opponent: 2, venue: 'The county fair, between the livestock hall and the ride line', stipulation: 1,
+          objective: 'Survive a no-disqualification grudge match.',
+          intro: 'Your scheduled partner takes the money and leaves before the bell. {opponent} is already in the ring, and the fair crowd has been promised a fight with no rules.',
+          win: 'You walk out through the ride line with the crowd chanting a name that is finally starting to stick.',
+          loss: 'The fair closes around you. {opponent} leaves a hand out and pulls you up before the lights go off.' },
+        { title: 'The Second Bell', opponent: 3, venue: 'The old armory, with the roof leaking over the ring', stipulation: 2,
+          objective: 'Win two falls before the roof gives out.',
+          intro: 'The armory show is a two-out-of-three falls match and the roof is leaking on the far corner. {opponent} has been waiting for this since the fair, and the promoter has put the last of the budget into the lights.',
+          win: 'The second fall lands in the puddle and the crowd loses its mind. The promoter starts talking about a main event.',
+          loss: 'The third fall slips away in the wet corner. {opponent} helps you up, but the promoter is already looking past you.' },
+        { title: 'The Champion\u2019s Shadow', opponent: 1, venue: 'The regional television taping', stipulation: 5,
+          objective: 'Survive the Last Man Standing match and get noticed.',
+          intro: 'The champion sends {opponent} to soften you up on television. Last Man Standing means there is no bell until one of you stays down, and the cameras are rolling for the first time.',
+          win: 'You beat the ten count and the champion finally looks at you from the ramp. The locker room changes after that.',
+          loss: 'The ten count is the loudest thing in the building. The champion walks past you without a word.' },
+        { title: 'The Alliance', opponent: 2, venue: 'The parking lot behind the regional taping', stipulation: 1,
+          objective: 'Take the champion\u2019s enforcer out of the equation.',
+          intro: 'The champion\u2019s enforcer, {opponent}, jumps you before the next taping. The cameras are off, the parking lot is empty, and nobody is coming to break it up.',
+          win: 'You leave the enforcer on the asphalt and the champion\u2019s locker room goes quiet when you walk past.',
+          loss: 'You wake up on the asphalt with the champion\u2019s card in your pocket and a title match clause you did not agree to.' },
+        { title: 'The Iron Man', opponent: 3, venue: 'The last independent show before the building closes', stipulation: 6,
+          objective: 'Score the most falls in fifteen minutes.',
+          intro: 'The building is closing and the promoter books an Iron Man match to send it out. {opponent} is the only wrestler who has been here every night, and fifteen minutes is a long time to be alone with someone who knows you.',
+          win: 'The final fall comes with ten seconds left. The crowd counts the last three together.',
+          loss: 'The clock runs out with you one fall short. The building starts taking down the chairs before you are on your feet.' },
+        { title: 'The Cage', opponent: 2, venue: 'The final show, under a steel cage', stipulation: 7,
+          objective: 'Escape the cage and earn the title match.',
+          intro: 'The promoter makes the final qualifier a cage escape. {opponent} has the door key, and the champion is watching from the front row.',
+          win: 'You hit the floor first. The champion stands up, takes off his jacket and nods once.',
+          loss: 'The cage door closes with you still inside. The champion leaves before the announcement.' },
+        { title: 'The Last Show', opponent: 0, venue: 'The main event, one night only', stipulation: 5,
+          objective: 'Beat the champion and leave the building with your name.',
+          intro: 'The last show in the building is you against the champion, {opponent}, with no disqualification and no time limit. The locker room watches from the curtain. The crowd knows this is the end of something.',
+          win: 'The champion stays down for the ten count. The building shakes, and for the first time the name on the marquee is yours.',
+          loss: 'The champion stays on his feet. The lights go down, the building empties, and the story waits for the next person who walks in with borrowed boots.' }
+    ]
+});
+
 const byte = (v) => Math.max(0, Math.min(255, Math.round(+v || 0)));
 const int = (v, lo, hi, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
 function wstr(dst, off, s, n) { const t = String(s == null ? '' : s).slice(0, n - 1); for (let i = 0; i < t.length; i++) dst[off + i] = t.charCodeAt(i) & 127; }

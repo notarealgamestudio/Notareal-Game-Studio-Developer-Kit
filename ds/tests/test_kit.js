@@ -1,5 +1,5 @@
 // Unit tests for the kit core (offline). node tests/test_kit.js  (run from ds/tools so pngjs resolves)
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const NR = require('../kit/nrkit.js');
 const { PNG } = require(path.join(__dirname, '../tools/node_modules/pngjs'));
 let pass = 0, fail = 0; const results = [];
@@ -132,6 +132,17 @@ t('built page: every inline script parses (a broken bundle cannot ship)', () => 
     eq(bad.join(' | ') || 'none', 'none');
 });
 const KIT_LIST = () => (EDITOR_SRC().match(/for m in \(([\s\S]*?)\)\)/) || [, ''])[1].match(/'[^']+\.js'/g) || [];
+t('bundle: the mini console ROMs are real engine bytes, not empty gzip', () => {
+    const f = path.join(__dirname, '..', 'dist', 'notareal_studio.html');
+    if (!fs.existsSync(f)) return;
+    const html = fs.readFileSync(f, 'utf8'), sizes = {};
+    for (const [key, min] of [['mini_gb', 30000], ['mini_nes', 40000], ['mini_gba', 70000], ['mini_n64', 2000000], ['mini_psx', 200000], ['mini_race_gb', 30000]]) {
+        const m = html.match(new RegExp('(?:^|[,{])' + key + ':"([A-Za-z0-9+/=]+)"'));
+        if (!m) { eq(key + ' base64 missing', 'present'); continue; }
+        try { sizes[key] = zlib.gunzipSync(Buffer.from(m[1], 'base64')).length; } catch (e) { eq(key + ' gunzip', 'valid gzip'); }
+        ok(sizes[key] >= min, key + ' engine is ' + sizes[key] + ' bytes (need ' + min + ')');
+    }
+});
 t('bundle: every browser-safe kit module is in the studio page', () => {
     const listed = new Set(KIT_LIST().map(s => s.slice(1, -1)));
     const NODE_ONLY = ['nremu.js', 'nrscan.js', 'nrselflearn.js', 'nrworkspace.js'];   // read files / start processes: desktop + CLI only

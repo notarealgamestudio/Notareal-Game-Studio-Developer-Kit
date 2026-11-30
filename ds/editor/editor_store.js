@@ -1,7 +1,11 @@
 /* ------------------------------------------------------------------ store builder (shown in the 3D level builder tab when the project is the store job sim)
    Your own store: products with names and prices, shelves placed on a floor plan, the counter / register, outside props. Stored in P.arcade.cfg.store; the PC / Xbox store engine plays it. */
 const SB = { tool: 'shelf', prod: null, face: -1, len: 7, decor: 'dumpster' };
-function storeInit() { const A = P.arcade; A.cfg = A.cfg || {}; if (!A.cfg.store) A.cfg.store = NRStore.DEFAULT_STORE(); const s = A.cfg.store; SB.prod = SB.prod && s.products.some(p => p.id === SB.prod) ? SB.prod : (s.products[0] || {}).id; return s; }
+function storeInit() {
+    const A = P.arcade; A.cfg = A.cfg || {}; if (!A.cfg.store) A.cfg.store = NRStore.DEFAULT_STORE(); const s = A.cfg.store;
+    s.look = NRStore.LOOK(s); if (!A.cfg.customerStyles) A.cfg.customerStyles = {}; if (!A.cfg.types) A.cfg.types = {}; if (!A.cfg.people) A.cfg.people = {};
+    SB.prod = SB.prod && s.products.some(p => p.id === SB.prod) ? SB.prod : (s.products[0] || {}).id; return s;
+}
 function storeDraw(cv) {
     const s = storeInit(), g = cv.getContext('2d'), W = 30, S = cv.width / W, X = x => (x + 15) * S, Y = z => (z + 20) * S, rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
     g.fillStyle = '#c9c3b0'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#6a6a70'; g.fillRect(0, 0, cv.width, Y(-9)); g.fillStyle = '#e8e4d6'; g.fillRect(X(-14), Y(-9), 28 * S, 18 * S); g.fillStyle = '#d6d2c2'; g.fillRect(X(-14), Y(9), 8 * S, 8 * S);
@@ -12,7 +16,8 @@ function storeDraw(cv) {
 }
 function storeTab(main) {
     const s = storeInit(), box = el('div', { class: 'pane' }), cv = el('canvas', { width: 600, height: 780, style: 'width:100%;max-width:600px;border:1px solid #444;border-radius:6px;cursor:crosshair' });
-    box.append(el('h2', {}, '🏪 Store builder'), el('p', { class: 'hint' }, 'Design your own store: set the products and prices, then place shelves and the counter on the floor plan. Customers shop only for products that have a shelf. The shop shell (walls, door, back room) is fixed.'));
+    box.append(el('h2', {}, '🏪 Store builder'), el('p', { class: 'hint' }, 'Design your own store: set the products and prices, then place shelves and the counter on the floor plan. Customers shop only for products that have a shelf. Click the live 3D preview to edit any person, shelf, prop or wall.'));
+    storeVisualPanel(s, box);
     box.append(el('div', { class: 'row wrap' }, el('button', { class: 'alt', onclick: () => { P.arcade.cfg.store = NRStore.DEFAULT_STORE(); dirty = true; renderAll(); } }, 'Reset to the default store'), el('button', { class: 'alt', onclick: () => { s.shelves = []; dirty = true; renderAll(); } }, 'Clear shelves')));
     box.append(packPicker3d('store'));
     const tools = [['shelf', 'Shelf'], ['counter', 'Move register'], ['decor', 'Outside prop'], ['erase', 'Erase']];
@@ -38,4 +43,116 @@ function storeTab(main) {
         dirty = true; renderAll();
     };
     main.append(box); storeDraw(cv);
+}
+
+/* ------------------------------------------------------------------ click-to-edit store visuals
+   These controls write into the same store/character data the 3D engine reads, so the live preview and
+   the export always agree. Arrays are copied on edit so the engine's stock palettes are never altered. */
+function sbRGB(c) { return Array.isArray(c) && c.length === 3 ? c : [150, 150, 150]; }
+function sbHex(c) { return '#' + sbRGB(c).map(v => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0')).join(''); }
+function sbRead(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+function sbChanged() { dirty = true; if (typeof PV !== 'undefined') { PV.sig = ''; PV.frame = null; PV.live = null; } if (typeof pvTick === 'function') pvTick(); }
+function sbColorRow(obj, keys, commit) {
+    return keys.map(([k, label]) => el('label', {}, label + ' ', el('input', { type: 'color', value: sbHex(obj[k]), onchange: e => { obj[k] = sbRead(e.target.value); commit(); } })));
+}
+function sbStyleFields(style, commit) {
+    const rows = [];
+    rows.push(el('div', { class: 'row wrap' }, sbColorRow(style, [['skin', 'Skin'], ['hair', 'Hair'], ['shirt', 'Top'], ['pants', 'Trousers'], ['shoes', 'Shoes'], ['eye', 'Eyes']], commit)));
+    const extras = [['jacket', 'Jacket'], ['apron', 'Apron'], ['helmet', 'Helmet'], ['beanie', 'Beanie'], ['cap', 'Cap'], ['mask', 'Mask']].filter(([k]) => Array.isArray(style[k]));
+    if (extras.length) rows.push(el('div', { class: 'row wrap' }, sbColorRow(style, extras, commit)));
+    const hairStyles = ['short', 'long', 'bun', 'curly', 'bald', 'mohawk', 'ponytail', 'crewcut'];
+    rows.push(el('div', { class: 'row wrap' },
+        el('label', {}, 'Hair style ', el('select', { onchange: e => { style.hairStyle = e.target.value; commit(); } }, ...hairStyles.map(n => { const o = el('option', { value: n }, n); if (style.hairStyle === n) o.selected = true; return o; }))),
+        el('label', {}, 'Height ', el('input', { type: 'range', min: .8, max: 1.3, step: .01, value: style.height || 1, onchange: e => { style.height = +e.target.value; commit(); } })),
+        el('label', {}, 'Build ', el('input', { type: 'range', min: .7, max: 1.4, step: .01, value: style.bulk || 1, onchange: e => { style.bulk = +e.target.value; commit(); } }))));
+    const feats = [['glasses', 'Glasses'], ['sunglasses', 'Sunglasses'], ['stubble', 'Stubble'], ['mustache', 'Moustache']];
+    rows.push(el('div', { class: 'row wrap' }, ...feats.map(([k, n]) => el('label', {}, el('input', { type: 'checkbox', ...(style[k] ? { checked: '' } : {}), onchange: e => { style[k] = e.target.checked; commit(); } }), ' ' + n))));
+    return rows;
+}
+function sbNum(obj, k, label, min, max, step, commit) {
+    return el('label', {}, label + ' ', el('input', { type: 'number', min: min, max: max, step: step || 1, value: obj[k], style: 'width:66px', onchange: e => { obj[k] = Math.max(min, Math.min(max, +e.target.value || min)); commit(); } }));
+}
+function storeVisualPanel(s, box) {
+    const A = P.arcade, C = A.cfg, look = s.look = NRStore.LOOK(s), commit = sbChanged;
+    const colors = [['wall', 'Walls'], ['trim', 'Trim / awning'], ['floor', 'Shop floor'], ['floorLine', 'Floor tiles'], ['shelf', 'Shelves'], ['shelfX', 'Wall shelves'], ['counter', 'Counter'], ['counterTop', 'Counter top'], ['sign', 'Sign'], ['awning', 'Red band'], ['street', 'Street'], ['lot', 'Car park'], ['sidewalk', 'Pavement'], ['backRoom', 'Back room']];
+    box.append(el('details', { class: 'gfxpanel', open: '' }, el('summary', {}, '🎨 Storefront, interior and lighting'),
+        el('p', { class: 'hint' }, 'Repaint the whole shop and the street outside. Every colour here is used by the 3D engine. Click any wall in the live picture to edit it again.'),
+        el('div', { class: 'row wrap' }, ...sbColorRow(look, colors, commit)),
+        el('div', { class: 'row wrap' }, el('label', {}, 'Shop sign ', el('input', { value: look.title || '', maxlength: 24, style: 'width:150px', onchange: e => { look.title = e.target.value.slice(0, 24); commit(); } })),
+            el('label', {}, 'Light ', el('input', { type: 'range', min: .3, max: 1.7, step: .05, value: look.light, onchange: e => { look.light = +e.target.value; commit(); } })),
+            el('label', {}, 'Glow ', el('input', { type: 'range', min: 0, max: 2, step: .05, value: look.glow, onchange: e => { look.glow = +e.target.value; commit(); } })),
+            el('label', {}, 'Shelf detail ', el('select', { onchange: e => { look.detail = +e.target.value; commit(); } }, ...[0, 1, 2].map(v => { const o = el('option', { value: v }, ['Sparse', 'Normal', 'Packed'][v]); if (look.detail === v) o.selected = true; return o; })))),
+        el('p', { class: 'hint' }, 'Shift rules and difficulty'), el('div', { class: 'row wrap' },
+            el('label', {}, 'Shop name ', el('input', { value: C.title || '', style: 'width:130px', onchange: e => { C.title = e.target.value; commit(); } })),
+            sbNum(C, 'shiftSeconds', 'Shift seconds', 60, 1200, 10, commit), sbNum(C, 'startHour', 'Open hour', 0, 23, 1, commit), sbNum(C, 'endHour', 'Close hour', 1, 24, 1, commit),
+            sbNum(C, 'goal', 'Profit goal $', 0, 500, 5, commit), sbNum(C, 'till', 'Starting till $', 0, 500, 5, commit), sbNum(C, 'rate', 'Customer rate', .2, 4, .1, commit), sbNum(C, 'thieves', 'Shoplifter rate', 0, 1, .01, commit)),
+        el('div', { class: 'row wrap' }, ...[['preShift', 'Walk in from the street'], ['traffic', 'Traffic and pedestrians'], ['hobo', "Ol' Gus outside"], ['dealer', 'Mack the dealer'], ['robbery', 'Late-night robbery'], ['assist', 'Change-counting assist']].map(([k, n]) => el('label', {}, el('input', { type: 'checkbox', ...(C[k] ? { checked: '' } : {}), onchange: e => { C[k] = e.target.checked; commit(); } }), ' ' + n)))));
+    /* hero */
+    const h = C.heroStyle = Object.assign({}, NRAnim.STYLES[C.hero] || NRAnim.STYLES.austin, C.heroStyle || {});
+    box.append(el('details', { class: 'gfxpanel' }, el('summary', {}, '🧍 Your clerk — face, body and clothes'),
+        el('p', { class: 'hint' }, 'This is the person you play. The same style is used by the 3D store engine and the live picture.'), ...sbStyleFields(h, commit)));
+    /* the two street characters */
+    const PPL = C.people = C.people || {}, hb = PPL.hobo = Object.assign({}, NRAnim.STYLES.hobo, PPL.hobo || {}), dl = PPL.dealer = Object.assign({}, NRAnim.STYLES.dealer, PPL.dealer || {});
+    box.append(el('details', { class: 'gfxpanel' }, el('summary', {}, '🧢 Ol’ Gus and Mack — names, faces and clothes'),
+        el('div', { class: 'row wrap' }, el('label', {}, "Ol' Gus name ", el('input', { value: PPL.hoboName || "Ol' Gus", style: 'width:130px', onchange: e => { PPL.hoboName = e.target.value.slice(0, 18); commit(); } })),
+            el('label', {}, 'Dealer name ', el('input', { value: PPL.dealerName || 'Mack', style: 'width:130px', onchange: e => { PPL.dealerName = e.target.value.slice(0, 18); commit(); } }))),
+        el('h4', {}, "Ol' Gus"), ...sbStyleFields(hb, commit), el('h4', {}, 'Mack'), ...sbStyleFields(dl, commit)));
+    storeCustomerPanel(box);
+}
+function storeCustomerPanel(box) {
+    const C = P.arcade.cfg, CST = C.customerStyles = C.customerStyles || {}, TY = C.types = C.types || {};
+    const types = Object.keys(NRStore.TYPES).filter(k => (NRStore.TYPES[k].w || 0) > 0 || k === 'criminal' || k === 'psycho');
+    box.append(el('details', { class: 'gfxpanel' }, el('summary', {}, '🧑‍🤝‍🧑 Customers and shoplifters — every type editable'),
+        el('p', { class: 'hint' }, 'Each type has its own look, patience, temper, fear, lawfulness and spawn weight. A look you set here is shared by every customer of that type. Shoplifters and the robber also have their own looks.')));
+    types.forEach((k, i) => {
+        const base = NRStore.TYPES[k], look = CST[k] = CST[k] || Object.assign({}, NRAnim.randomStyle(i * 17 + 9)), ty = TY[k] = Object.assign({}, base, TY[k] || {});
+        box.append(el('details', { class: 'gfxpanel' }, el('summary', {}, (base.label || k) + (base.w ? ' · ' + base.w + ' in ' + types.reduce((a, q) => a + (NRStore.TYPES[q].w || 0), 0) : ' · special') + ' — look & behaviour'),
+            el('div', { class: 'row wrap' }, el('label', {}, 'Type name ', el('input', { value: ty.label || base.label || k, style: 'width:120px', onchange: e => { ty.label = e.target.value.slice(0, 20); sbChanged(); } })),
+                sbNum(ty, 'fear', 'Fear', 0, 100, 1, sbChanged), sbNum(ty, 'temper', 'Patience', 0, 100, 1, sbChanged), sbNum(ty, 'law', 'Lawfulness', 0, 100, 1, sbChanged), sbNum(ty, 'defend', 'Toughness', .5, 3, .1, sbChanged), sbNum(ty, 'w', 'Spawn weight', 0, 20, 1, sbChanged)),
+            ...sbStyleFields(look, sbChanged)));
+    });
+}
+function storePreviewEditor(hit) {
+    const C = P.arcade.cfg, s = storeInit(), box = el('div', { class: 'gfxpanel', style: 'margin-top:6px' }, el('b', {}, '🎯 Selected: ' + hit.label));
+    const wrap = (label, ...kids) => el('div', { class: 'row wrap', style: 'margin-top:4px' }, el('b', { style: 'font-size:12px' }, label), ...kids);
+    if (hit.kind === 'hero') {
+        const h = C.heroStyle = Object.assign({}, NRAnim.STYLES[C.hero] || NRAnim.STYLES.austin, C.heroStyle || {});
+        box.append(el('p', { class: 'hint' }, 'The clerk you play. Change the face, body, clothes and colours here; the 3D model updates immediately.'), ...sbStyleFields(h, sbChanged));
+    } else if (hit.kind === 'customer') {
+        const c = hit.customer, key = hit.ckind === 'thief' ? 'thief' : hit.ckind === 'robber' ? 'robber' : hit.ctype;
+        const base = NRAnim.STYLES[key] || hit.customer.actor.style;
+        const style = C.customerStyles = C.customerStyles || {}; style[key] = style[key] || Object.assign({}, base);
+        const types = C.types = C.types || {}, ty = types[hit.ctype] = Object.assign({}, NRStore.TYPES[hit.ctype] || {}, types[hit.ctype] || {});
+        box.append(el('p', { class: 'hint' }, 'This ' + (hit.label || '').toLowerCase() + ' uses the “' + key + '” look and “' + hit.ctype + '” behaviour. Changes apply to every customer of that type.'), ...sbStyleFields(style[key], sbChanged),
+            wrap('Behaviour', el('label', {}, 'Name ', el('input', { value: ty.label || hit.ctype, style: 'width:110px', onchange: e => { ty.label = e.target.value; sbChanged(); } })), sbNum(ty, 'fear', 'Fear', 0, 100, 1, sbChanged), sbNum(ty, 'temper', 'Patience', 0, 100, 1, sbChanged), sbNum(ty, 'law', 'Lawfulness', 0, 100, 1, sbChanged), sbNum(ty, 'defend', 'Toughness', .5, 3, .1, sbChanged)));
+    } else if (hit.kind === 'npc') {
+        const PPL = C.people = C.people || {}, who = hit.who === 'dealer' ? 'dealer' : 'hobo', nm = who === 'dealer' ? 'dealerName' : 'hoboName';
+        PPL[who] = Object.assign({}, NRAnim.STYLES[who], PPL[who] || {});
+        box.append(el('p', { class: 'hint' }, who === 'hobo' ? "The man outside with the barrel fire." : 'The gear dealer across the lot.'), wrap('Name', el('input', { value: PPL[nm] || (who === 'hobo' ? "Ol' Gus" : 'Mack'), style: 'width:140px', onchange: e => { PPL[nm] = e.target.value.slice(0, 18); sbChanged(); } })), ...sbStyleFields(PPL[who], sbChanged));
+    } else if (hit.kind === 'shelf' && hit.shelf) {
+        const q = hit.shelf.cfg || s.shelves.find(x => x.id === hit.shelf.id && x.x === hit.shelf.x) || {};
+        box.append(wrap('Product', el('select', { onchange: e => { q.id = e.target.value; sbChanged(); } }, ...s.products.map(p => { const o = el('option', { value: p.id }, p.name); if (p.id === q.id) o.selected = true; return o; }))),
+            wrap('Facing', el('select', { onchange: e => { q.face = e.target.value === 'x-' ? 'x-' : +e.target.value; sbChanged(); } }, ...[[-1, 'Aisle side'], [1, 'Back side'], ['x-', 'Tall wall unit']].map(([v, n]) => { const o = el('option', { value: v }, n); if (String(q.face) === String(v)) o.selected = true; return o; }))),
+            wrap('Position', el('label', {}, 'X ', el('input', { type: 'number', step: .5, value: q.x, style: 'width:64px', onchange: e => { q.x = +e.target.value; sbChanged(); } })), el('label', {}, 'Z ', el('input', { type: 'number', step: .5, value: q.z, style: 'width:64px', onchange: e => { q.z = +e.target.value; sbChanged(); } })),
+                el('label', {}, 'Length ', el('input', { type: 'number', min: 2, max: 14, value: q.w || 7, style: 'width:64px', onchange: e => { q.w = Math.max(2, Math.min(14, +e.target.value)); sbChanged(); } })),
+                el('button', { class: 'alt', onclick: () => { const i = s.shelves.indexOf(q); if (i >= 0) s.shelves.splice(i, 1); sbChanged(); } }, 'Remove shelf')));
+    } else if (hit.kind === 'counter' || hit.kind === 'display') {
+        box.append(el('p', { class: 'hint' }, 'Move the checkout in the floor plan or edit its exact position here.'), wrap('Register', el('label', {}, 'X ', el('input', { type: 'number', step: .5, value: s.counter.x, style: 'width:64px', onchange: e => { s.counter.x = +e.target.value; sbChanged(); } })), el('label', {}, 'Z ', el('input', { type: 'number', step: .5, value: s.counter.z, style: 'width:64px', onchange: e => { s.counter.z = +e.target.value; sbChanged(); } }))));
+    } else if (hit.kind === 'pile' && hit.pile) {
+        const p = s.products.find(x => x.id === hit.pile.id) || {};
+        box.append(el('p', { class: 'hint' }, 'A case of ' + (p.name || hit.pile.id) + ' in the back room. Use the floor plan to move shelves; pick this up in the game to restock its aisle.'));
+    } else if ((hit.kind === 'car' || hit.kind === 'solid' || hit.kind === 'crate' || hit.kind === 'decor') && hit.box && hit.box.cfg) {
+        const d = hit.box.cfg;
+        box.append(wrap('Outside prop', el('select', { onchange: e => { d.kind = e.target.value; sbChanged(); } }, ...['dumpster', 'crate', 'barrel', 'car', 'lamp', 'bench', 'tree'].map(k => { const o = el('option', { value: k }, k); if (d.kind === k) o.selected = true; return o; }))),
+            wrap('Position', el('label', {}, 'X ', el('input', { type: 'number', step: .5, value: d.x, style: 'width:64px', onchange: e => { d.x = +e.target.value; sbChanged(); } })), el('label', {}, 'Z ', el('input', { type: 'number', step: .5, value: d.z, style: 'width:64px', onchange: e => { d.z = +e.target.value; sbChanged(); } })), el('button', { class: 'alt', onclick: () => { const i = s.decor.indexOf(d); if (i >= 0) s.decor.splice(i, 1); sbChanged(); } }, 'Remove prop')));
+    } else if (hit.kind === 'pedestrian') {
+        const key = hit.idx | 0, S = C.pedStyles = C.pedStyles || [], st = S[key] = S[key] || Object.assign({}, (hit.ped && hit.ped.a && hit.ped.a.style) || NRAnim.randomStyle(key + 3));
+        box.append(el('p', { class: 'hint' }, 'A pedestrian outside. Editing this one also restyles that pavement walker.'), ...sbStyleFields(st, sbChanged));
+    } else if (hit.kind === 'wall' || hit.kind === 'spill') {
+        box.append(el('p', { class: 'hint' }, hit.kind === 'wall' ? 'The walls, floors, sign and street are all part of the storefront palette.' : 'A spill is a gameplay event, so it has no permanent look. Change the floor colour to make future spills easier to spot.'), el('button', { class: 'alt', onclick: () => { storeVisualPanel(storeInit(), box); } }, 'Open storefront colours'));
+    }
+    if (typeof storeVisualPanel === 'function' && !/hero|customer|npc|pedestrian/.test(hit.kind)) {
+        box.append(el('div', { class: 'hint' }, 'Tip: click the wall or a prop in the picture to edit its position; everything here is saved in the project.'));
+    }
+    return box;
 }

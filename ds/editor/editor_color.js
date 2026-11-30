@@ -92,9 +92,18 @@ function colorTab(main) {
 }
 function colorPlay(only) {
     const pages = ((P.coloring && P.coloring.pages) || []).map(NRColor.cleanPage).filter(p => p.regions.length), use = only ? [NRColor.cleanPage(only)] : pages; if (!use.length) { notify('Draw at least one shape first.'); return; }
-    const G = NRArcade.create('coloring', { custom: use, onlyCustom: true, pages: use.length, notebook: ((P.coloring && P.coloring.notebook) || []).slice(0, 60) }, { seed: Date.now() & 0xffff }), cv = el('canvas', { width: 320, height: 240, style: 'width:640px;height:480px;image-rendering:pixelated;background:#fff;touch-action:none' }), g = cv.getContext('2d'), keys = {}; let raf = 0, stopped = false, acc = 0, last = performance.now();
-    const kd = e => { keys[e.key] = true; keys[e.key.toLowerCase()] = true; if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); }, ku = e => { keys[e.key] = false; keys[e.key.toLowerCase()] = false; }; addEventListener('keydown', kd); addEventListener('keyup', ku);
-    const pt = e => { const b = cv.getBoundingClientRect(); return { x: (e.clientX - b.left) * 320 / b.width, y: (e.clientY - b.top) * 240 / b.height }; }; cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); keys.ptr = Object.assign(pt(e), { down: true }); }; cv.onpointermove = e => { if (keys.ptr) Object.assign(keys.ptr, pt(e)); else keys.ptr = Object.assign(pt(e), { down: false }); }; cv.onpointerup = e => { if (keys.ptr) keys.ptr.down = false; };
-    const loop = t => { if (stopped) return; acc += Math.min(100, t - last); last = t; while (acc >= 16.7) { acc -= 16.7; G.step(keys); } G.draw(g); raf = requestAnimationFrame(loop); }; raf = requestAnimationFrame(loop);
-    modal('Coloring preview', el('div', {}, cv, el('br'), el('small', {}, 'Click shapes to fill, or pick a tool from the bar under the picture. G saves the picture to the notebook, L loads it back, K/J walk the sticker catalogue, [ and ] resize a sticker, D removes it.')), [['Close', () => { stopped = true; cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', ku); P.coloring = P.coloring || { pages: [] }; P.coloring.notebook = (G.s.gallery || []).slice(0, 60); dirty = true; return true; }, 'alt']]);
+    if (typeof openGameShell !== 'function' || typeof NRPlayMenu === 'undefined') { notify('The game shell is not loaded. Rebuild the studio page.'); return; }
+    return openGameShell({
+        w: 320, h: 240,
+        controls: ['Click / drag to colour', 'G save picture', 'L load picture', 'K / J sticker catalogue', '[ / ] resize', 'Esc pause'],
+        hint: 'Your colouring book as the game draws it: pages, palette and brush. The notebook is saved back into this project when you close the window.',
+        make: async (cv, keys) => {
+            const G = NRArcade.create('coloring', { custom: use, onlyCustom: true, pages: use.length, notebook: ((P.coloring && P.coloring.notebook) || []).slice(0, 60) }, { seed: Date.now() & 0xffff });
+            return {
+                step: () => G.step(keys),
+                draw: g => G.draw(g),
+                stop: () => { P.coloring = P.coloring || { pages: [] }; P.coloring.notebook = (G.s.gallery || []).slice(0, 60); dirty = true; }
+            };
+        }
+    });
 }

@@ -1,0 +1,209 @@
+{
+ "_note": "Plain-language record of substantial studio work, kept for the internal AI and for the next person who continues it. Each entry says what was asked, how the answer was found, what changed, what was actually checked, and what remains limited. This is project history, not an instruction to rerun the work.",
+ "entries": [
+  {
+   "id": "2026-11-30-moonlight-map-items-prices",
+   "date": "2026-11-30",
+   "title": "Moonlight Holler: real farm map, item names and prices",
+   "request": "Add real Moonlight map, item and price editing so the farm game is not limited to dialogue, tiles and palette; if that cannot be done without a GBC toolchain, say exactly why and what can be done instead.",
+   "status": "implemented; uncommitted",
+   "goal": "Make the shipped Moonlight Holler GBC ROM editable as data: the farm map, its collision, the 34 item names and their coin values.",
+   "approach": [
+    "Read the existing Moonlight editor and kit path first: dialogue text, 8x8 tiles and CGB palettes were already patched into the prebuilt ROM.",
+    "Searched the ROM for a 22x16 byte array that matched the visible farm layout, then checked it against the collision array and the map tile graphics base.",
+    "Patched one map tile in a copy of the ROM and loaded it in PyBoy; read VRAM cell 0x9800 back and confirmed it became 0xBD, proving the array is the live map.",
+    "Extended the kit parser and builder so map bytes and collision bytes are validated and patched, and item names are repacked behind the ROM's existing pointer table.",
+    "Added the editor UI, project persistence, reset controls and export wiring; rebuilt the single-file studio and checked the rendered panel in the browser."
+   ],
+   "findings": [
+    "Farm tile array: 0x416D8 (267992), 22 columns x 16 rows, row-major.",
+    "Farm collision/terrain array: 0x41838 (268344), same 22x16 layout.",
+    "Map tile graphics base: 0x41248 (266824); live map tile ids are 0x80 through 0xC1 (66 tiles).",
+    "Visible GBC screen is 20 columns; the last two map columns are the off-screen edge.",
+    "Item names: 34 entries, pointer table at 0x1A470 (107632), name text starts at 0x1A524 (107812), name block ends at 0x1A63F (108095), capacity 283 bytes.",
+    "Item prices: 34 little-endian 16-bit values at 0x1A4BE (107710).",
+    "Map preview uses CGB palette 3 (green/blue) from the palette table at 0x224."
+   ],
+   "changes": [
+    "Added NR.gbMoonlightMaps(rom, info): reads the farm map, collision, dimensions, offsets and tile metadata.",
+    "Extended NR.gbMoonlightItems to expose namePointers, nameStart and nameEnd.",
+    "Extended NR.buildGBMoonlight(rom, edits, info, art, items, maps) to patch tiles and collision, repack item names and rewrite the pointer table.",
+    "Validation refuses map tiles outside 0x80-0xC1, collision outside 0-7, empty or overlong names, characters outside the game font, and names that exceed the 283-byte block.",
+    "A no-op build remains byte-identical to the source ROM.",
+    "Added farm map metadata and item name metadata to ds/presets/mh_dialog.json.",
+    "Added the Farm map editor: 22x16 canvas preview, tile picker, paint/collision modes, collision overlay and cycling, map selector and reset.",
+    "Added item name inputs beside coin values, with font/length validation, project persistence and reset.",
+    "Export now passes S.maps and reports names, values and farm-map changes.",
+    "Updated capability text, engine gaps, status docs and tests."
+   ],
+   "verification": [
+    "ds/tests/test_mhgb.js: 25 passed, including map parsing, no-op byte identity, tile patch, collision patch, invalid tiles/collision, item rename pointer rewrite and invalid names.",
+    "ds/tests/test_plan.js: 297 passed, 0 failed.",
+    "ds/tests/test_kit.js: 49 passed, 0 failed.",
+    "ds/tests/test_enginekit.js: 291 passed, 0 failed.",
+    "node --check passed on ds/kit/nrkit.js and ds/editor/editor_mhgb.js.",
+    "git diff --check passed.",
+    "ds/dist/notareal_studio.html and ds/launcher/studio.html rebuilt identical at 14,070,404 bytes; no source file was newer than the build.",
+    "Browser check: created a Moonlight project, opened the mhgb tab, saw the 352x256 farm canvas and 336x105 tile picker, clicked a map cell, and got P.mh.maps.farm plus '1 map cell(s) changed'.",
+    "Final browser render showed the Moonlight Holler farm in palette 3, the item name/price rows, and no console errors.",
+    "Earlier PyBoy check confirmed a patched farm tile changed VRAM 0x9800 to 0xBD."
+   ],
+   "limits": [
+    "This is data patching, not a GBC engine rebuild. No GBDK/SDCC or GBC toolchain is installed here, so engine-code changes cannot be compiled into a ROM.",
+    "Only the farm map table was located and verified. Other area maps remain fixed; there is no engine source in the repository to decode them safely.",
+    "Item names must fit the original 283-byte name block; export stops with an error rather than writing a broken pointer table.",
+    "Renamed items were verified by ROM read-back and pointer-table tests, not by playing the exported ROM through the in-game shop/selling screens.",
+    "The studio bundle was rebuilt; no source ROM was modified in place."
+   ],
+   "files": [
+    "ds/kit/nrkit.js",
+    "ds/editor/editor_mhgb.js",
+    "ds/presets/mh_dialog.json",
+    "ds/tests/test_mhgb.js",
+    "ds/kit/nrplan.js",
+    "ds/kit/nrenginekit.js",
+    "ds/tests/test_plan.js",
+    "ds/STATUS_AND_REMAINING.md",
+    "ds/docs/ENGINE_INVENTORY.md",
+    "ds/dist/notareal_studio.html",
+    "ds/launcher/studio.html"
+   ],
+   "next": [
+    "If more areas must be editable, locate and verify each area's tile and collision arrays the same way, then add their metadata to mh_dialog.json.",
+    "If engine behavior must change, install a GBC toolchain and rebuild from source instead of patching data.",
+    "Play the exported ROM through the shop and selling screens to confirm every renamed item appears correctly in context."
+   ]
+  },
+  {
+   "id": "2026-11-30-ai-design-library-and-worklog",
+   "date": "2026-11-30",
+   "title": "Studio AI: game-design library and permanent work record",
+   "request": "Make sure the internal AI has a record of all the work done and how it was done; it needs basic data about video games, common themes and how games generally progress for each game type and its options.",
+   "status": "implemented; uncommitted",
+   "goal": "Give the studio AI a structured, retrievable body of game-design knowledge and a durable record of substantial work, without bloating every prompt.",
+   "approach": [
+    "Read the existing AI path first: NRTools.retrieve builds the context, NRTools.step_prompt injects it, NRAI.PLAN_PROMPT plans a new game, and NRKnowledge already held console facts and fixes.",
+    "Created ds/presets/game_knowledge.json as the single design library, generated by ds/tools/make_ai_knowledge.py from compact tables and validated against every id in presets/genres.json.",
+    "Covered all 43 game types with a core loop, goal, fail state, progression, session shape, difficulty curve, content units, design options, themes, signature moments, onboarding, ending and pitfalls.",
+    "Added a design primer (core loop, pillars, feedback, fairness, pacing, difficulty, onboarding, economy, narrative, audio, accessibility, scope, playtest), a 20-term glossary, 21 common themes, 16 progression models and 11 modes.",
+    "Added ds/presets/studio_worklog.json with the Moonlight job and this knowledge-base job, including offsets, approach, changes, evidence and limits.",
+    "Extended NRKnowledge with GAME/WORKLOG, genre/theme/progression lookup, gameContext for compact prompt context and workContext for the work record.",
+    "Wired the compact context into NRTools.retrieve, added a read-only game_knowledge tool for full on-demand reads, and added the design context to NRAI.PLAN_PROMPT so new-game planning uses it too.",
+    "Embedded both JSON files in the single-file studio via build_editor.py so the browser copy reads the same data as Node."
+   ],
+   "findings": [
+    "The AI already had hardware facts, fixes, scanned-ROM data, templates and design refs, but no per-type progression/options guide and no work history.",
+    "The planner runs its own prompt before the tool loop, so retrieval alone would not help a newly generated game; the plan prompt now receives a compact design block.",
+    "Full prompts must stay small for a 1.5B local model, so retrieval returns a focused blueprint and game_knowledge is used only when full detail is needed.",
+    "The library is design guidance, not a list of legal editor paths; the AI must use caps_list, get_design and project_get for real paths."
+   ],
+   "changes": [
+    "Added ds/presets/game_knowledge.json (43 genres, 21 themes, 16 progression models, 11 modes, basics, glossary).",
+    "Added ds/tools/make_ai_knowledge.py to regenerate and validate coverage against presets/genres.json.",
+    "Added ds/presets/studio_worklog.json with structured work entries.",
+    "Extended ds/kit/nrknowledge.js with the design/work data and retrieval helpers.",
+    "Extended ds/kit/nrtools.js with design/work retrieval, the game_knowledge tool and a guide/example for it.",
+    "Extended ds/kit/nrai.js so PLAN_PROMPT includes the relevant design context.",
+    "Extended ds/editor/build_editor.py to embed GAME_KNOWLEDGE and STUDIO_WORKLOG.",
+    "Added ds/tests/test_ai_knowledge.js and expanded ds/tests/test_knowledge.js."
+   ],
+   "verification": [
+    "make_ai_knowledge.py validates that all 43 ids in presets/genres.json have a blueprint and writes 43 genres, 21 themes, 16 progression models and 11 modes.",
+    "ds/tests/test_knowledge.js: 41 passed, 0 failed.",
+    "ds/tests/test_ai_knowledge.js: 15 passed, 0 failed, including retrieval of the farm blueprint, the Moonlight offsets, PyBoy evidence and the toolchain limit.",
+    "ds/tests/test_aiagent.js: 14 passed, 0 failed.",
+    "Built studio browser check: GAME_KNOWLEDGE carries 43 genres and 21 themes, STUDIO_WORKLOG carries both entries, game_knowledge returns the farm blueprint and the Moonlight work detail, the haunted-lighthouse theme survives retrieval and the planner prompt, and the console is clean.",
+    "ds/dist/notareal_studio.html and ds/launcher/studio.html rebuilt identical; the builder reported 13,859 KB."
+   ],
+   "limits": [
+    "No local llama.cpp model is installed in this environment, so model answer quality was not tested end to end; the data, retrieval block, plan prompt and tool surface were tested.",
+    "The work record covers the substantial Moonlight and AI-knowledge jobs, not every small edit in the repository's history.",
+    "The library is broad design guidance; it does not claim every option is exposed by every engine. Real paths still come from caps_list, get_design and project_get."
+   ],
+   "files": [
+    "ds/presets/game_knowledge.json",
+    "ds/presets/studio_worklog.json",
+    "ds/tools/make_ai_knowledge.py",
+    "ds/kit/nrknowledge.js",
+    "ds/kit/nrtools.js",
+    "ds/kit/nrai.js",
+    "ds/editor/build_editor.py",
+    "ds/tests/test_knowledge.js",
+    "ds/tests/test_ai_knowledge.js"
+   ],
+   "next": [
+    "If a local model is installed, run a few real planning and tool-loop requests and record any prompt-size or JSON failures.",
+    "Add a work entry whenever a feature changes engine data, export behavior or the AI's own tool surface.",
+    "Extend the genre library when a new template or engine is added; make_ai_knowledge.py fails if genres.json gains an id without a blueprint."
+   ]
+  },
+  {
+   "id": "2026-11-30-engine-routing-no-2d-fallback",
+   "date": "2026-11-30",
+   "title": "Stop game types falling back to the 2D platformer",
+   "request": "It seems many game types just revert back to 2d platformer; fix that.",
+   "status": "implemented; uncommitted",
+   "goal": "Make every template, Play action, preview and export keep the game type that was chosen, and refuse honestly when a console has no exporter instead of silently building a platformer.",
+   "approach": [
+    "Reproduced the problem by applying every template over a platformer base and inspecting the returned engine, project fields and NRView kind.",
+    "Traced the fallback to three places: NRTemplates.apply cloned the base project without clearing its levels/arcade/world fields; testPlay and NRView.kind preferred leftover levels over explicit fight/puzzle/world engines; exportRom sent most DS arcade, fighting and puzzle projects, and unsupported small-console projects, through the 2D platformer packer.",
+    "Also traced prompt requests that became a platformer to NRAI.heuristicPlan defaulting to genre 'platformer' and covering only part of the 43-type catalog.",
+    "Added a per-engine keep list to NRTemplates.apply so a new template owns only its own data, then made Play, preview and export use the explicit engine before looking at levels.",
+    "Expanded the no-model planner to all 43 type names plus common aliases, and changed the no-match default to adventure_explore instead of platformer."
+   ],
+   "findings": [
+    "Applying fighting, wrestling, minigames, music, arcade or world templates over a platformer left P.levels from the old project; fighting and puzzle were hidden behind has2d, and the generic preview drew the old level.",
+    "A world template could also keep the old P.arcade, so Test play opened the previous arcade game instead of the new world.",
+    "On DS, exportRom routed only skate and NRWorld3D arcade modes to exportArcadeDS; shmup, falling-block, memory, maze and other arcade games fell through to NRKit.buildDS, the platformer packer. Regular fighting and puzzle projects did the same.",
+    "On GB/GBC/NES/GBA/N64/PSX, an unsupported arcade, fighting or puzzle project went through exportMini and silently produced a 2D game.",
+    "kids_first had no MAP entry, so it defaulted to arcade/shmup instead of the 2D kids game.",
+    "The wrestling keyword regex matched the substring 'ring' inside 'coloring', so 'a coloring book' planned as wrestling.",
+    "NRAI.heuristicPlan's default genre was 'platformer'; requests such as 'a horror game' or 'a fishing game' became 2D platformers even though the catalog has a better type."
+   ],
+   "changes": [
+    "Added ENGINE_FIELDS and a KEEP table to ds/kit/nrtemplates.js; T.apply now removes levels, kit, arcade, world, fight, puzzle, race, sigil, bracelet, godsim, coloring and other engine data that the new engine does not own, and records P.engine.",
+    "Added kids_first: ['side2d', 'kids_first'] to the template MAP.",
+    "Changed testPlay so explicit fight, puzzle, world, godsim, coloring, arcade and race engines win over leftover levels; only a real side2d project reaches the 2D loop.",
+    "Changed NRView.kind so fight, puzzle, world, race, music and other explicit projects do not report '2d' merely because old levels exist.",
+    "Changed exportRom to route DS fighting to exportFightRom, DS puzzle to exportPuzzleRom and every DS arcade mode to exportArcadeDS; unsupported console/engine combinations now notify with the supported alternatives instead of building a platformer.",
+    "Changed small-console world export to use the RPG mini engine when the project has a world but no miniMode.",
+    "Expanded NRAI.KEYS to cover every catalog type and common aliases; default no-match genre is now adventure_explore; template-name matching is the final fallback.",
+    "Added ds/tests/test_templates.js and ds/tests/test_ai_types.js.",
+    "Rebuilt ds/dist/notareal_studio.html and ds/launcher/studio.html."
+   ],
+   "verification": [
+    "ds/tests/test_templates.js: 326 passed, 0 failed; every template keeps its engine, non-level engines have no inherited levels, and fight/puzzle/shmup/world previews are not '2d'.",
+    "ds/tests/test_ai_types.js: 73 passed, 0 failed; all 43 catalog names and common aliases map to their own type, and a vague request no longer defaults to platformer.",
+    "ds/tests/test_ai_games.js: 127 passed, 0 failed; planned games still build and run across their supported consoles.",
+    "ds/tests/test_builder.js: 165 passed, 0 failed.",
+    "ds/tests/test_skate_template.js: 79 passed, 0 failed.",
+    "ds/tests/test_aiscans.js: 21 passed, 0 failed.",
+    "ds/tests/test_view.js: 7 passed, 0 failed.",
+    "ds/tests/test_aiagent.js: 14 passed; ds/tests/test_ai_knowledge.js: 17 passed; ds/tests/test_knowledge.js: 41 passed.",
+    "Browser check on the rebuilt studio: fighting and wrestling templates have 0 levels and engine fight; minigames has 0 levels and engine puzzle; shmup has 0 levels and engine arcade; platformer still has 3 levels and engine side2d; all 43 type names map correctly.",
+    "Browser export-route check with stubbed exporters: DS arcade called exportArcadeDS, DS fighting called exportFightRom, DS puzzle called exportPuzzleRom, PC arcade called exportArcade; no console errors.",
+    "git diff --check passed; rebuilt files are identical."
+   ],
+   "limits": [
+    "The export-route check stubbed the exporter functions, so it proves routing, not that every DS arcade or puzzle mode produces a valid ROM. The individual DS packers already have their own tests.",
+    "Unsupported console/engine combinations now refuse with a message. They do not gain a new exporter in this change.",
+    "Some old saved projects may still carry both levels and another engine. The Play and preview ordering now prefers the explicit engine, but this change does not rewrite old save files.",
+    "No local llama.cpp model is installed, so model answer quality was not tested; keyword planning and the template engine routing were tested."
+   ],
+   "files": [
+    "ds/kit/nrtemplates.js",
+    "ds/kit/nrview.js",
+    "ds/kit/nrai.js",
+    "ds/editor/editor.js",
+    "ds/tests/test_templates.js",
+    "ds/tests/test_ai_types.js",
+    "ds/presets/studio_worklog.json"
+   ],
+   "next": [
+    "If a new engine or template is added, add its fields to the NRTemplates KEEP table and its console support to exportRom.",
+    "If a new genre id is added, add it to NRAI.KEYS and run test_ai_types.js.",
+    "Consider a one-time repair for old saved projects that contain both levels and another engine, if users report them."
+   ]
+  }
+ ]
+}

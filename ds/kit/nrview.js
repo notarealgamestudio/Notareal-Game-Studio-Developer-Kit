@@ -24,6 +24,8 @@
     V.kind = P => {
         const A = arcade(), a = P && P.arcade;
         if (A && a && a.mode && A.MODES[a.mode]) return 'arcade';
+        /* a fight, puzzle, world, race or music project may carry leftover levels from the base project; it is not 2D */
+        if (P && (P.fight || P.puzzle || P.world || P.race || P.sigil || P.bracelet || P.godsim || P.coloring || P.miniMode)) return 'none';
         if (P && P.levels && P.levels.length) return '2d';
         return 'none';
     };

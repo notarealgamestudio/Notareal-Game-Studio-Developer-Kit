@@ -70,7 +70,7 @@
      * The same rules the DS / SNES platformer uses (gravity, run, jump, solid and jump-through tiles, coins and the goal),
      * drawn with the project's own tile colours so any console's screen can show it. */
     const solid = (kit, c) => c === 1 || (kit && kit.cols && kit.cols[c] === 1);
-    function platformer(P) {
+    function platformer(P, art) {
         const L = (P.levels || [])[0]; if (!L) return null;
         const cols = (P.tileset && P.tileset.cols) || [], ph = Object.assign({ gravity: .22, run: 1.4, runFast: 2.4, accel: .12, jump: 4.2, maxFall: 6 }, (P.meta && P.meta.physics) || {});
         const map = L.map, W = L.w, H = L.h;
@@ -78,6 +78,8 @@
         const st = (L.objects || []).find(o => o.type === 'start') || { x: 2, y: H - 4 };
         const s = { x: st.x * 16 + 4, y: st.y * 16 + 2, vx: 0, vy: 0, dir: 1, ground: false, coy: 0, jb: 0, air: 0, coins: 0, lives: (P.meta && P.meta.lives) || 3, power: null, dead: 0, win: 0, frame: 0, prevJump: false };
         const things = (L.objects || []).filter(o => o.type !== 'start');
+        const view = { sx: 0, sy: 0 };
+        const NAMES = { coin: 'coin', heart: 'heart', goal: 'goal', spring: 'spring', check: 'checkpoint', walker: 'walker', hopper: 'hopper', flyer: 'flyer' };
         const step = k => {
             s.frame++;
             if (s.power && PW) s.power = PW.tick(s.power);
@@ -118,8 +120,22 @@
             kind: '2d', s: s, level: L,
             step: step,
             solidAt: (px, py) => solid(P.tileset, at(Math.floor(px / 16), Math.floor(py / 16))),
+            pick: (px, py) => {
+                const wx = px + view.sx, wy = py + view.sy;
+                for (let i = things.length - 1; i >= 0; i--) {
+                    const o = things[i]; if (!o || o.got) continue;
+                    const a = art && art[o.type], ow = (a && a.w) || 16, oh = (a && a.h) || 16, oy = o.type === 'goal' ? o.y * 16 - 16 : o.y * 16;
+                    if (wx >= o.x * 16 && wx <= o.x * 16 + ow && wy >= oy && wy <= oy + (o.type === 'goal' ? oh + 16 : oh)) return { kind: 'obj', index: L.objects.indexOf(o), type: o.type, key: o.type, label: NAMES[o.type] || o.type };
+                }
+                const hw = (art && art.hero && art.hero.w) || 10, hh = (art && art.hero && art.hero.h) || 14;
+                if (wx >= s.x && wx <= s.x + hw && wy >= s.y && wy <= s.y + hh) return { kind: 'hero', key: 'hero', label: 'player' };
+                return null;
+            },
+            view: view,
+            things: things,
             draw: (g, W2, H2) => {
                 const sx = Math.max(0, Math.min(Math.max(0, W * 16 - W2), s.x - W2 / 2)), sy = Math.max(0, Math.min(Math.max(0, H * 16 - H2), s.y - H2 * .6));
+                view.sx = sx; view.sy = sy;
                 g.fillStyle = '#8fc4e8'; g.fillRect(0, 0, W2, H2);
                 const TS = 16, pal = ['rgba(0,0,0,0)', '#5a4a3a', '#8a6a4a', '#d84a4a'];
                 for (let ty = Math.floor(sy / TS); ty < Math.ceil((sy + H2) / TS); ty++) for (let tx = Math.floor(sx / TS); tx < Math.ceil((sx + W2) / TS); tx++) {
@@ -130,11 +146,15 @@
                 for (const o of things) {
                     if (o.got) continue;
                     if (o.type === 'power' && PW) { PW.draw(g, Math.round(o.x * 16 - sx + 2), Math.round(o.y * 16 - sy + 2), 12, o.power, s.frame); continue; }
+                    const a = art && art[o.type];
+                    if (a && a.im) { const w = a.w || 16, h = a.h || 16, oy = o.type === 'goal' ? -16 : 0; g.drawImage(a.im, 0, 0, w, h, Math.round(o.x * 16 - sx), Math.round(o.y * 16 + oy - sy), w, h); continue; }
                     g.fillStyle = o.type === 'coin' ? '#ffd24a' : o.type === 'goal' ? '#4ae87a' : o.type === 'walker' ? '#d84a4a' : o.type === 'hopper' ? '#d88a4a' : o.type === 'flyer' ? '#c84ad8' : '#8ad8ff';
                     g.fillRect(Math.round(o.x * 16 - sx + 3), Math.round(o.y * 16 - sy + 3), 10, 10);
                 }
-                g.fillStyle = s.dead ? '#f88' : '#ffffff'; g.fillRect(Math.round(s.x - sx), Math.round(s.y - sy), 10, 14);
-                g.fillStyle = '#222'; g.fillRect(Math.round(s.x - sx + (s.dir > 0 ? 6 : 1)), Math.round(s.y - sy + 4), 3, 3);
+                const ha = art && art.hero;
+                if (ha && ha.im) g.drawImage(ha.im, 0, 0, ha.w || 16, ha.h || 16, Math.round(s.x - sx), Math.round(s.y - sy), ha.w || 16, ha.h || 16);
+                else { g.fillStyle = s.dead ? '#f88' : '#ffffff'; g.fillRect(Math.round(s.x - sx), Math.round(s.y - sy), 10, 14); }
+                if (!ha || !ha.im) { g.fillStyle = '#222'; g.fillRect(Math.round(s.x - sx + (s.dir > 0 ? 6 : 1)), Math.round(s.y - sy + 4), 3, 3); }
                 g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, 0, W2, 12);
                 g.fillStyle = '#fff'; g.font = 'bold 8px monospace'; g.textAlign = 'left';
                 g.fillText('COINS ' + s.coins + '  LIVES ' + s.lives + (s.win ? '   CLEAR!' : ''), 4, 9);
@@ -232,7 +252,7 @@
                 bench.engine = 'world map "' + ((api.snapshot && api.snapshot().map) || '') + '"';
             } catch (e) { bench.why = 'The world engine could not start: ' + e.message; }
         } else {
-            game = platformer(P);
+            game = platformer(P, o.art);
             if (game) { bench.kind = '2d'; bench.engine = '2D platformer level ' + (o.level == null ? 1 : (o.level + 1)); }
             else if (P && P.timeline && P.timeline.length) {
                 bench.kind = 'timeline'; bench.tl = TL();
@@ -240,6 +260,7 @@
             }
         }
         bench.game = game;
+        bench.pick = (px, py) => game && typeof game.pick === 'function' ? game.pick(px, py) : null;
         if (bench.kind === 'none') {
             bench.engine = 'nothing playable';
             bench.why = bench.why || 'This project has no engine with a player yet.';

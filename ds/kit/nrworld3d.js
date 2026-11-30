@@ -169,9 +169,12 @@
     };
     W3.levelOver = (L, g, mode) => {
         const boxes = [], ents = [], hazards = [], half = Math.max(20, Math.min(120, L.half || 45)), clampH = v => Math.max(-half, Math.min(half, v));
-        for (const o of L.objs) {
+        for (let oi = 0; oi < L.objs.length; oi++) {
+            const o = L.objs[oi];
             const x = +o.x || 0, z = +o.z || 0, col = o.col || [150, 120, 90];
-            if (o.t === 'building') { const w = Math.max(2, o.w || 8), d = Math.max(2, o.d || 8), h = Math.max(2, o.h || 10), wc = W3.wallColor(L, o); boxes.push({ x0: x - w / 2, y0: 0, z0: z - d / 2, x1: x + w / 2, y1: h, z1: z + d / 2, col: wc, top: wc.map(v => Math.max(0, v - 40)) }); }
+            /* `wall: oi` marks the box as building oi's walls: props and ramps pack into boxes too, so box order alone
+               cannot say which building a packed colour belongs to (level3d_rom_check reads these marks). */
+            if (o.t === 'building') { const w = Math.max(2, o.w || 8), d = Math.max(2, o.d || 8), h = Math.max(2, o.h || 10), wc = W3.wallColor(L, o); boxes.push({ x0: x - w / 2, y0: 0, z0: z - d / 2, x1: x + w / 2, y1: h, z1: z + d / 2, col: wc, top: wc.map(v => Math.max(0, v - 40)), wall: oi }); }
             else if (o.t === 'ramp') { const w = Math.max(2, o.w || 6), d = Math.max(2, o.d || 8), h = Math.max(.5, o.h || 2.5), ax = o.axis === 'x' ? 'x' : 'z'; boxes.push({ x0: x - w / 2, y0: 0, z0: z - d / 2, x1: x + w / 2, y1: h, z1: z + d / 2, col: col, ramp: { axis: ax, h0: 0, h1: h } }); }
             else if (o.t === 'prop') { const parts = PROP[o.id] || [[1, 1, col]]; for (const p of parts) { const s = p[0], h = p[1], y0 = p[3] || 0; boxes.push({ x0: x - s / 2, y0, z0: z - s / 2, x1: x + s / 2, y1: y0 + h, z1: z + s / 2, col: p[2] }); } }
             else if (o.t === 'star') ents.push({ type: 4, x, z, y: .5 }); else if (o.t === 'health') ents.push({ type: 5, x, z, y: .3 }); else if (o.t === 'ammo') ents.push({ type: 6, x, z, y: .3 });
@@ -198,6 +201,9 @@
             if (artWalls) warn.push(artWalls + ' uploaded wall picture' + (artWalls === 1 ? ' is' : 's are') + ' packed as average colour: the console engine is prebuilt without wall textures. The in-editor 3D game and PC export keep the picture.');
         }
         let boxes = g.boxes.filter(b => b.x1 > b.x0 && b.z1 > b.z0 && b.y1 > b.y0); if (boxes.length > 290) { const big = boxes.slice().sort((a, b) => (b.x1 - b.x0) * (b.z1 - b.z0) * (b.y1 - b.y0) - (a.x1 - a.x0) * (a.z1 - a.z0) * (a.y1 - a.y0)).slice(0, 290); warn.push(`${boxes.length - 290} small objects left out to fit the DS (290 solid boxes max).`); boxes = boxes.filter(b => big.includes(b)); }
+        /* which packed box holds each building's walls, after the fit filtering above: checked tools report the packed
+           colour against the building object it came from, not against the first N boxes. */
+        const packedWalls = boxes.map((x, i) => x.wall == null ? null : { index: x.wall, box: i, colour: (x.col || [150, 120, 90]).slice(0, 3) }).filter(Boolean);
         const rules = W3.resolveRules(cfg, A.mode); if (rules && rules.problems.length) warn.push('rules: ' + rules.problems.join('; '));
         let ents = g.ents.slice(0, 64); if (g.ents.length > 64) warn.push(`${g.ents.length - 64} extra enemies / pickups left out (64 max).`);
         const wps = g.weapons.slice(0, 4), ets = g.etypes.slice(0, 4), nb = boxes.length, ne = ents.length, nw = wps.length, nt = ets.length, size = 80 + nb * 24 + ne * 8 + nw * 24 + nt * 16, b = new Uint8Array(size), dv = new DataView(b.buffer);
@@ -220,7 +226,7 @@
         const blk = new Uint8Array(total), v = new DataView(blk.buffer); blk.set([...'NRGDATA1'].map(c => c.charCodeAt(0)), 0); v.setUint32(12, blk.length, true); v.setUint32(16, secs.length, true);
         secs.forEach((x, i) => { blk.set([...x[0]].map(c => c.charCodeAt(0)), 20 + i * 12); v.setUint32(24 + i * 12, off, true); v.setUint32(28 + i * 12, x[1].length, true); blk.set(x[1], off); off += (x[1].length + 15) & ~15; });
         if (g.inv && g.inv.problems && g.inv.problems.length) warn.push('inventory: ' + g.inv.problems.join('; '));
-        return { block: blk, warnings: warn, stats: { mode: A.mode, boxes: nb, entities: ne, weapons: nw, enemyTypes: nt, bytes: size, hazards: hz.count, items: g.inv ? g.inv.items.length : 0, inventorySlots: g.inv ? g.inv.slots.length : 0, rules: rules ? rules.rules : null } };
+        return { block: blk, warnings: warn, stats: { mode: A.mode, boxes: nb, entities: ne, weapons: nw, enemyTypes: nt, bytes: size, hazards: hz.count, items: g.inv ? g.inv.items.length : 0, inventorySlots: g.inv ? g.inv.slots.length : 0, rules: rules ? rules.rules : null, walls: packedWalls } };
     };
     if (node) module.exports = W3; else root.NRWorld3D = W3;
 })(typeof window !== 'undefined' ? window : globalThis);

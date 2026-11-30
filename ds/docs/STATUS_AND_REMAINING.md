@@ -265,7 +265,7 @@
 - Face painter: lit faces (key light, eye sockets, nose, jaw, skin grain, hair strands, cheek colour via a precomputed table) in the wrestling and skate engines and in ICW. Hair outlines are still blocky.
 - Wrestler stats (power, toughness, speed, momentum gain) change the match; proven in the emulator.
 - 3D platformer is now its own game (world3d header flag): classic 3D platformer style momentum, single/double/triple jump chain, long jump (X+A), ground pound (B), wall kick. Measured chained heights 2.15 / 3.34 / 7.51.
-- Skate preset now edits the 3D skate game (see skate panel); the side-view skater is PC-only.
+- Skate preset now edits the 3D skate game (see skate panel); the old side-view skater code is gone.
 
 
 ## v1.21 - Timeline v2, arcade room, reorganized menus (from the DeepSeek spec, "Devkit Updates")

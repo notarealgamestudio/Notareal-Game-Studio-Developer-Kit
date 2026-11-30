@@ -8,15 +8,14 @@ t('bmx grinds are peg grinds, flips are bar tricks', S.bmx.tricks.grind.some(g =
 t('snow spins go to 1260', S.snow.tricks.spin.at(-1).deg === 1260);
 t('sports feel different (top speed, gravity)', new Set(['skate', 'snow', 'bmx'].map(s => A.create('skate', { sport: s }, { seed: 1 }).C.maxSpeed)).size === 3);
 for (const sport of ['skate', 'snow', 'bmx']) for (const spot of [0, 1, 2]) {
-    const g = A.create('skate', { sport, spot }, { seed: 1 }), s = g.s, P = g.P;
-    for (let f = 0; f < 4000 && s.status === 'play'; f++) {
-        const k = {}; if (s.state === 'roll' || s.state === 'manual') k.ArrowRight = s.vx < 3.2;
-        const gap = P.gaps.find(q => q.x1 > s.x && q.x0 - s.x < 60 && q.x0 > s.x - 5), rl = P.rails.find(r => r.x1 > s.x && r.x0 - s.x < 34 && r.x0 > s.x - 30);
-        if (s.state === 'roll' && (gap || (rl && rl.x0 - s.x < 34) || (f % 100 === 40 && s.vx > 1.5))) k.z = true;
-        if (s.state === 'air') { if (rl && s.air > 6) k.c = true; else if (s.air === 5 && !s.trick && !s.grab) k.x = true; else if (s.air > 14 && !s.grab && !s.trick) k.c = true; }
-        if (s.state === 'grind') { if (s.x > s.grind.x1 - 24) k.z = true; k.ArrowLeft = s.bal > .2; k.ArrowRight = s.bal < -.2; }
-        g.step(k);
+    const g = A.create('skate', { sport, spot }, { seed: 1 }), s = g.s;
+    for (let f = 0; f < 90; f++) g.step({ ArrowUp: true });
+    for (let n = 0; n < 4; n++) {
+        s.state = 'air'; s.ground = false; s.y = 2.2; s.vy = .08; s.air = 8; s.speed = 3; s.z = 14 + n; s.x = 0;
+        g.step({ x: true }); for (let f = 0; f < 16; f++) g.step({});
     }
-    t(`${sport} ${g.spot.name}: bot scores and chains tricks`, s.score > 800 && s.tricks > 3); g.draw(stub());
+    s.y = .05; s.vy = -.1; s.state = 'air'; s.ground = false; g.step({});
+    for (let f = 0; f < 170 && s.status === 'play'; f++) g.step({});
+    t(`${sport} ${g.spot.name}: 3D run banks a chained combo`, s.score > 800 && s.tricks > 3); g.draw(stub());
 }
 console.log('sports tests', ok, 'pass', bad, 'fail'); process.exit(bad ? 1 : 0);

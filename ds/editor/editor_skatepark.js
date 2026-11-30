@@ -1,6 +1,6 @@
 /* ------------------------------------------------------------------ skate park builder (shown in the 3D level builder tab when the project is a skate game)
    Top-down: rails, ledges, coping, kickers / funboxes, blocks, the 7 letters, spawn and colours. Written to the 'SKPK' section; the DS skate engine plays it. */
-const SK = { tool: 'rail', h: 0.7, kind: 0 };
+const SK = { tool: 'select', h: 0.7, kind: 0, sel: null };
 function skateparkInit() { if (!P.skatepark) { P.skatepark = NRKit.SKATE_NEW(0); P.skatepark.on = true; } return P.skatepark; }
 function skateparkDraw(cv) {
     const sp = skateparkInit(), g = cv.getContext('2d'), S = cv.width / 40, X = x => (x + 20) * S, Y = z => (z + 20) * S, rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
@@ -15,7 +15,7 @@ function skateparkDraw(cv) {
 }
 function skateparkTab(main) {
     const sp = skateparkInit(), box = el('div', { class: 'pane' }), cv = el('canvas', { width: 640, height: 640, style: 'width:100%;max-width:640px;border:1px solid #444;border-radius:6px;cursor:crosshair' });
-    const tools = [['rail', 'Rail'], ['ledge', 'Ledge'], ['coping', 'Coping'], ['kicker', 'Kicker'], ['funbox', 'Funbox'], ['block', 'Block'], ['letter', 'Letter'], ['spawn', 'Spawn'], ['erase', 'Erase']];
+    const tools = [['select', 'Select'], ['rail', 'Rail'], ['ledge', 'Ledge'], ['coping', 'Coping'], ['kicker', 'Kicker'], ['funbox', 'Funbox'], ['block', 'Block'], ['letter', 'Letter'], ['spawn', 'Spawn'], ['erase', 'Erase']];
     box.append(el('h2', {}, '🛹 Skate park builder'), el('p', { class: 'hint' }, 'Your park, not a preset: pick a tool, click for the start, click again for the end of rails, ledges and blocks. Limits: 8 rails, 4 ramps, 2 blocks, 7 letters. The DS skate engine plays exactly what you draw.'));
     box.append(el('div', { class: 'row wrap' }, 'Start from: ', ...NRKit.SKATE_PARKS.map((p, i) => el('button', { class: 'alt', onclick: () => { P.skatepark = NRKit.SKATE_NEW(i); P.skatepark.on = true; dirty = true; renderAll(); } }, p.name))));
     box.append(packPicker3d('skate'));
@@ -24,11 +24,18 @@ function skateparkTab(main) {
     box.append(el('div', { class: 'row wrap' }, ...cols.map(([k, n]) => el('label', {}, n + ' ', el('input', { type: 'color', value: hex(sp.c[k]), onchange: e => { const v = e.target.value; sp.c[k] = [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)); dirty = true; skateparkDraw(cv); } }))),
         el('label', {}, 'Height m ', el('input', { type: 'number', step: .1, min: .2, max: 3, value: SK.h, style: 'width:56px', onchange: e => { SK.h = Math.max(.2, Math.min(3, +e.target.value)); } })),
         el('label', {}, 'Quarter-pipe walls m ', el('input', { type: 'number', step: .2, min: 0, max: 5, value: sp.qh, style: 'width:56px', onchange: e => { sp.qh = Math.max(0, Math.min(5, +e.target.value)); dirty = true; skateparkDraw(cv); } }))));
-    box.append(cv, el('div', { class: 'hint' }, sp.rails.length + ' rails · ' + sp.ramps.length + ' ramps · ' + sp.obs.length + ' blocks'));
+    box.append(cv, el('div', { class: 'hint' }, sp.rails.length + ' rails · ' + sp.ramps.length + ' ramps · ' + sp.obs.length + ' blocks · ' + sp.letters.length + ' letters'));
+    if (SK.sel) box.append(skateObjectPanel(sp, SK.sel));
     cv.onclick = e => {
         const r = cv.getBoundingClientRect(), S = r.width / 40, x = Math.round(((e.clientX - r.left) / S - 20) * 2) / 2, z = Math.round(((e.clientY - r.top) / S - 20) * 2) / 2, t = SK.tool, h = SK.h;
         const near = (ax, az) => Math.hypot(ax - x, az - z);
-        if (t === 'spawn') sp.spawn = { x, z };
+        if (t === 'select') {
+            let best = null, bd = 3; const hit = (arr, d, kind) => arr.forEach((o, i) => { const q = d(o); if (q < bd) { bd = q; best = { kind, i }; } });
+            hit(sp.rails, o => near((o.x0 + o.x1) / 2, (o.z0 + o.z1) / 2), 'rails'); hit(sp.ramps, o => near(o.x, o.z), 'ramps'); hit(sp.obs, o => near((o.x0 + o.x1) / 2, (o.z0 + o.z1) / 2), 'obs'); hit(sp.letters, o => near(o.x, o.z), 'letters');
+            if (Math.hypot(sp.spawn.x - x, sp.spawn.z - z) < 3) best = { kind: 'spawn' };
+            SK.sel = best; dirty = true; renderAll(); return;
+        }
+        else if (t === 'spawn') sp.spawn = { x, z };
         else if (t === 'letter') { sp.letters.push({ x, y: 2, z }); if (sp.letters.length > 7) sp.letters.shift(); }
         else if (t === 'kicker' || t === 'funbox') { if (sp.ramps.length < 4) sp.ramps.push({ x, z, hw: t === 'kicker' ? 2 : 3, hd: t === 'kicker' ? 1.4 : 2, h, kind: t === 'funbox' ? 1 : 0 }); }
         else if (t === 'erase') {

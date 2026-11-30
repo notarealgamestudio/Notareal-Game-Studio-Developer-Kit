@@ -156,7 +156,8 @@
         const L = Lim().GODSIM; if (!P.godsim) return [];
         const cfg = P.godsim.cfg || (P.godsim.cfg = {});
         return [str('godsim.cfg.title', 'Cosmos title', 'identity', cfg.title, '', L.titleLen),
-            num('godsim.cfg.pace', 'Pace (lower = longer stages)', 'gameplay', cfg.pace, 25, L.pace)];
+            num('godsim.cfg.pace', 'Pace (lower = longer stages)', 'gameplay', cfg.pace, 25, L.pace),
+            num('godsim.cfg.seed', 'World seed', 'gameplay', cfg.seed, 7, null)];
     };
     const sigil = P => {
         const S = P.sigil, L = Lim().SIGIL; if (!S) return [];

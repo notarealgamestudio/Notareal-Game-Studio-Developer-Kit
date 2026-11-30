@@ -57,13 +57,17 @@ static void service(void)
 static void input(void)
 {
     Mailbox *mb = MAILBOX;
-    u16 keys = REG_KEYXY | KEYXY_TOUCH;              // KEYXY_TOUCH set = not touching
+    /* REG_KEYXY uses the ARM7 bit layout; libnds wants active-high KEY_* bits. Passing the raw
+       register made the ARM9 see Select/Start/Right/Left/Up as held on every frame. */
+    u16 xy = REG_KEYXY, keys = 0;
+    if (!(xy & KEYXY_X)) keys |= KEY_X;
+    if (!(xy & KEYXY_Y)) keys |= KEY_Y;
     if (touchPenDown()) {
         touchPosition t;
         touchReadXY(&t);
         if (t.rawx && t.rawy) {
             mb->rawx = t.rawx; mb->rawy = t.rawy; mb->px = t.px; mb->py = t.py;
-            keys &= ~KEYXY_TOUCH;
+            keys |= KEY_TOUCH;
         }
     }
     mb->keyxy = keys;

@@ -142,6 +142,28 @@ t('an engine with no player is reported precisely, not promised', () => {
     ok(/cannot play this one/.test(cv) && /The bench plays:/.test(cv) && !/Every console plays your game/i.test(cv), 'the tab itself states the per-project truth');
 });
 
+t('the bench can pick the player and every object on the 2D screen', () => {
+    const b = C.open(fixture(), 'ds', {}), g = ctx(); b.draw(g);
+    ok(typeof b.pick === 'function', 'the bench exposes a picker for click editing');
+    const coin = b.game.things.find(o => o.type === 'coin'); ok(coin, 'the example has a coin');
+    const hit = b.pick(coin.x * 16 + 8 - b.game.view.sx, coin.y * 16 + 8 - b.game.view.sy);
+    ok(hit && hit.kind === 'obj' && hit.type === 'coin' && hit.index >= 0, 'a click on the coin picks it: ' + JSON.stringify(hit));
+    const hero = b.pick(b.game.s.x + 4 - b.game.view.sx, b.game.s.y + 7 - b.game.view.sy);
+    ok(hero && hero.kind === 'hero' && hero.key === 'hero', 'a click on the player picks the hero: ' + JSON.stringify(hero));
+    const tall = C.open(fixture(), 'ds', { art: { hero: { im: {}, w: 16, h: 32 } } }); tall.draw(g);
+    const head = tall.pick(tall.game.s.x + 4 - tall.game.view.sx, tall.game.s.y + 1 - tall.game.view.sy);
+    ok(head && head.kind === 'hero', 'the whole 16x32 player sprite is clickable, including the head: ' + JSON.stringify(head));
+    ok(b.pick(-100, -100) === null, 'a click on empty space picks nothing');
+});
+
+t('the bench draws the project sprite image when the editor supplies one', () => {
+    let images = 0; const drawn = ctx();
+    drawn.drawImage = () => { images++; };
+    const art = { coin: { im: { fake: true }, w: 16, h: 16 }, hero: { im: { fake: true }, w: 16, h: 32 } };
+    const b = C.open(fixture(), 'ds', { art: art }); b.draw(drawn);
+    ok(images >= 2, 'the coin and player were drawn from their sprite images, got ' + images);
+});
+
 t('a scripted run reports frames, states and the shots it was asked for', () => {
     const b = C.open(fixture(), 'ds', {}), r = b.runScript({ frames: 300, keys: '0-120:RIGHT,140-160:Z', shots: '60,299' });
     ok(r.frames === 300 && r.shots.length === 2, 'ran 300 frames and took 2 shots, got ' + r.frames + '/' + r.shots.length);

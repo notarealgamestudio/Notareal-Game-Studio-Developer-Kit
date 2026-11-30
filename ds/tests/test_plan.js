@@ -1,4 +1,4 @@
-require('../kit/nrcolor.js'); require('../kit/nr3d_sandbox.js'); require('../kit/nr3d_war.js'); require('../kit/nr3d_store.js'); require('../kit/nr3d_rpg.js');
+require('../kit/nrcolor.js'); require('../kit/nr3d_sandbox.js'); require('../kit/nr3d_war.js'); require('../kit/nr3d_store.js'); require('../kit/nr3d_rpg.js'); require('../kit/nrgradius.js');
 const K = require('../kit/nrenginekit.js'), PN = require('../kit/nrplan.js'), T = require('../kit/nrtimeline.js'), A = require('../kit/nrarcade.js');
 let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : (fail++, console.log('FAIL', m)); };
 
@@ -43,7 +43,8 @@ const skate = K.start('ds_skate3d');
 ok(skate.skatepark && skate.skatepark.on && skate.skatepark.rails.length > 0, 'skate starter has a custom SKPK park');
 ok(skate.skatepark.letters.length === 7, 'the park has all 7 letters');
 const shmup = K.start('ds_arcade');
-ok(shmup.arcade.cfg.design && shmup.arcade.cfg.design.waves.length >= 2 && shmup.arcade.cfg.design.boss.hp > 0, 'shoot-em-up starter has its own waves and boss');
+const nova = shmup.arcade.cfg.campaign === 'gradius' ? A.gradiusCampaign() : null;
+ok((shmup.arcade.cfg.design && shmup.arcade.cfg.design.waves.length >= 2 && shmup.arcade.cfg.design.boss.hp > 0) || (nova && nova.stages.length === 4 && nova.stages.every(s => s.boss && s.boss.hp > 0)), 'shoot-em-up starter has its own waves and boss (or the four-stage Nova campaign)');
 ok(!!A.MODES[shmup.arcade.mode], 'the design belongs to a real arcade mode');
 const kart = K.start('snes_kart');
 ok(kart.arcade.cfg.design.track.length >= 3, 'SNES kart starter has a designed track');
@@ -55,7 +56,7 @@ ok(K.start('ds_fight').fight.moveset === true, 'fighter starter uses the move se
 const caps = all.rows.map(r => ({ id: r.engine, caps: (r.caps || []).map(c => c.id + ':' + c.status) }));
 ok(caps.every(c => c.caps.length > 0), 'every engine reports its own capabilities');
 ok(caps.filter(c => c.caps.some(x => x.endsWith(':missing'))).length === 0, 'no engine capability is simply missing: ' + caps.filter(c => c.caps.some(x => x.endsWith(':missing'))).map(c => c.id).join(','));
-ok(caps.find(c => c.id === 'gb_moonlight').caps.includes('maps:partial'), 'Moonlight Holler honestly reports its maps as not editable');
+ok(caps.find(c => c.id === 'gb_moonlight').caps.includes('maps:partial'), 'Moonlight Holler offers map editing and reports the untouched starter honestly');
 ok(caps.find(c => c.id === 'snes_basket').caps.includes('colors:done'), 'SNES basketball exports team and court colours');
 ok(caps.find(c => c.id === 'snes_basket').caps.includes('teams:partial'), 'SNES basketball honestly reports built-in names and ratings');
 ok(caps.find(c => c.id === 'snes_kart').caps.includes('colors:done'), 'SNES kart exports the track designer\'s grass colour');

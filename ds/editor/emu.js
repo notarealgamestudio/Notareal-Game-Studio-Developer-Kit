@@ -3,14 +3,31 @@
    through console_* tools, so a person and the AI see the same game on the same console.
    A pixel-exact hardware run still comes from the emulator installed on the computer: the button at the bottom hands
    the exported file to it and says what to install when there is none. */
-const EMU = { con: null, bench: null, timer: 0, keys: {}, frames: 0, state: '', script: '0-120:RIGHT,140-200:Z', report: [] };
+const EMU = { con: null, bench: null, project: null, timer: 0, keys: {}, frames: 0, state: '', script: '0-120:RIGHT,140-200:Z', report: [], art: {} };
+
+/* Draw the sprites the project really uses in the bench, and keep one mutable cache so an edit made from a click
+   appears on the next frame without restarting the level. */
+async function emuLoadArt() {
+    const out = EMU.art || (EMU.art = {}), keys = ['hero', 'coin', 'walker', 'hopper', 'flyer', 'spring', 'heart', 'check', 'goal'];
+    for (const k of keys) {
+        const s = P && P.sprites && P.sprites[k]; if (!s) continue;
+        try { out[k] = { im: await loadImage(s.image), w: s.w, h: s.h }; } catch (e) { delete out[k]; }
+    }
+    return out;
+}
+function emuEditHit(hit) {
+    if (!hit) return;
+    if (hit.kind === 'hero') return gameObjectEditor('start');
+    if (hit.type === 'power') { notify('Power-ups are chosen from the ⚡ Power-ups palette on the Level tab; their shape is drawn by the engine.'); return; }
+    gameObjectEditor(hit.type);
+}
 
 function emuStop() { if (EMU.timer) { cancelAnimationFrame(EMU.timer); EMU.timer = 0; } }
 function emuKick() {
     const K = (typeof NRConsole === 'undefined') ? null : NRConsole; if (!K || !P) return;
     emuStop();
     const con = EMU.con || (P.console || 'pc');
-    EMU.bench = K.open(P, con, { seed: 7 });
+    EMU.bench = K.open(EMU.project || P, con, { seed: 7, art: EMU.art });
     const cv = document.getElementById('emuCanvas'); if (!cv) return;
     const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
     let last = performance.now(), acc = 0;
@@ -29,17 +46,20 @@ function emuKick() {
 function emuTab(main) {
     const K = (typeof NRConsole === 'undefined') ? null : NRConsole;
     if (!K) { main.append(el('p', { class: 'hint' }, 'The console bench is not loaded in this build.')); return; }
-    P.console = P.console || 'ds';
-    if (!EMU.con) EMU.con = P.console;
+    const Q = EMU.project || P;
+    Q.console = Q.console || 'ds';
+    if (!EMU.con) EMU.con = Q.console;
     const list = K.list(), con = K.get(EMU.con) || list[0]; EMU.con = con.id;
     const box = el('div', { class: 'pane' });
     const repText = r => r.playable
         ? 'This project plays as ' + r.engine + ' here, on all ' + K.list().length + ' consoles.'
         : 'This project has ' + (r.present.length ? r.present.join(', ') : 'no game data yet') + ' — the bench cannot play this one: ' + r.why + ' ' + r.fix + ' The bench plays: ' + r.plays.join('; ') + '.';
     const intro = el('p', { class: 'hint' }, 'This project: reading the bench…');
+    emuLoadArt();
     box.append(el('h2', {}, '🕹 Console bench: every console, built in'),
         el('p', { class: 'hint' }, 'The bench runs this project on that console’s real screen with the console pad, frame stepping, screenshots, scripted input and a boot check of the built ROM. It is engine-level playback, not a CPU emulator — for pixel-exact hardware play the last button opens the exported file in the emulator installed on your computer.'),
         intro);
+    if (EMU.project) box.append(el('div', { class: 'row wrap' }, el('p', { class: 'hint' }, 'Bench preview: ' + ((Q.meta && Q.meta.title) || 'another game') + '. It is not saved into this project.'), el('button', { class: 'alt mini', onclick: () => { EMU.project = null; EMU.bench = null; EMU.frames = 0; renderAll(); } }, 'Back to this project')));
 
     /* console chips */
     const chips = el('div', { class: 'row wrap' });
@@ -50,7 +70,7 @@ function emuTab(main) {
     const cv = el('canvas', { id: 'emuCanvas', width: con.screen[0], height: con.screen[1], class: 'pix', tabindex: '0', style: 'width:min(100%,' + (con.screen[0] * 2) + 'px);image-rendering:pixelated;background:#000;border:1px solid #3d3460;border-radius:8px' });
     const frames = el('small', { class: 'hint', id: 'emuFrames' }, '0 frames');
     const report = el('div', { class: 'hint' });
-    box.append(el('div', { class: 'split' }, el('div', {}, cv, frames, el('p', { class: 'hint' }, 'Keys: arrows = pad, Z = A (jump / fire), X = B (run / back), C = START. Click the picture first so it takes the keys.')), report));
+    box.append(el('div', { class: 'split' }, el('div', {}, cv, frames, el('p', { class: 'hint' }, 'Keys: arrows = pad, Z = A (jump / fire), X = B (run / back), C = START. Click the player or any object in the picture to change its sprite. Click empty ground first if you only want the keys.')), report));
 
     /* key handling while this tab is on screen */
     const onScreen = () => !!document.getElementById('emuCanvas');
@@ -58,7 +78,8 @@ function emuTab(main) {
     const ku = e => { if (!onScreen()) return; EMU.keys[e.key] = false; EMU.keys[e.key.toLowerCase()] = false; };
     window.onkeydown = kd; window.onkeyup = ku;
 
-    if (!EMU.bench || EMU.bench.id !== con.id) { EMU.bench = K.open(P, con.id, { seed: 7 }); EMU.frames = 0; }
+    if (!EMU.bench || EMU.bench.id !== con.id) { EMU.bench = K.open(Q, con.id, { seed: 7, art: EMU.art }); EMU.frames = 0; }
+    if (EMU.bench.kind === '2d') { cv.title = 'Click the player or any object in the picture to change its sprite'; cv.style.cursor = 'pointer'; }
     const boot = EMU.bench.boot();
     EMU.report = boot.lines;
     intro.textContent = repText(EMU.bench.report());
@@ -69,7 +90,7 @@ function emuTab(main) {
     const saveIn = el('input', { value: EMU.state || '', placeholder: 'save a state, then paste it back to load', style: 'flex:1;min-width:220px' });
     box.append(el('h3', {}, 'Controls'),
         el('div', { class: 'row wrap' },
-            btn('⟲ Reset', () => { EMU.bench = K.open(P, con.id, { seed: 7 }); EMU.frames = 0; emuKick(); }, 'go'),
+            btn('⟲ Reset', () => { EMU.bench = K.open(P, con.id, { seed: 7, art: EMU.art }); EMU.frames = 0; emuKick(); }, 'go'),
             btn('⏸ Pause / ▶ Play', () => { if (EMU.timer) emuStop(); else emuKick(); }),
             btn('⏭ 1 frame', () => { emuStop(); EMU.bench.step(EMU.keys); EMU.bench.draw(cv.getContext('2d')); }),
             btn('⏩ 60 frames', () => { emuStop(); EMU.bench.run(60, EMU.keys); EMU.bench.draw(cv.getContext('2d')); }),
@@ -118,5 +139,12 @@ function emuTab(main) {
 
     main.append(box);
     EMU.bench.draw(cv.getContext('2d'));
+    cv.onclick = e => {
+        const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * cv.width / Math.max(1, r.width), y = (e.clientY - r.top) * cv.height / Math.max(1, r.height);
+        cv.focus();
+        const hit = EMU.bench.pick ? EMU.bench.pick(x, y) : null;
+        if (hit) emuEditHit(hit);
+    };
+    emuLoadArt().then(() => { if (EMU.bench) EMU.bench.draw(cv.getContext('2d')); });
     setTimeout(() => { if (!EMU.timer) emuKick(); }, 0);
 }

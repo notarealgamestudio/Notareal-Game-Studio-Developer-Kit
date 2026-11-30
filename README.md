@@ -5,7 +5,7 @@ Offline desktop program (Windows, Electron) for making ROM / PC / Xbox games fro
 ## What it does
 
 - **Every game type on every console.** 43 game types x 10 consoles (DS, SNES, GBA, GB, GBC, NES, N64, PlayStation, PC, Xbox) = **430 game type + console pairs**, each opening as a real, editable game: text, sprites, textures, backgrounds and a title-to-credits timeline. Measured by `kit/nrmatrix.js`, checked by `tests/test_cover.js`.
-- **24 engine starters** (`Engine kits` tab): each one is a complete small game for its engine, not a settings page - platformer, RPG, kart, skate park, shoot-em-up, fighter, wrestling, puzzle, rhythm, shop sims, 3D worlds - with its own art, music, cutscenes, levels and design data.
+- **24 engine starters** (`Engine kits` tab): each one opens as an editable game for its engine - platformer, RPG, kart, skate park, shoot-em-up, fighter, wrestling, puzzle, rhythm, shop sims, 3D worlds - with its own art, music, cutscenes, levels and design data. **They are not all equally finished.** The kit badge and the engine inventory say which are built ROMs, which are PC/HTML only, which are source only, and which still have gaps. See [ds/docs/ENGINE_INVENTORY.md](ds/docs/ENGINE_INVENTORY.md).
 - **Everything is editable**: the sprite pixel editor, tile sheets, textures, backgrounds, the text/dialogue editor, per-engine designers (levels, skate park, kart track, shmup waves, fighting moves, puzzles), the timeline, the shared cast, and the touch pad for the DS bottom screen.
 - **The assistant can do what you can do.** `kit/nrcapabilities.js` indexes 85 capabilities, and for each one it checks that the studio has a screen for it *and* the built-in assistant has a tool for it: 0 missing screens, 0 missing tools, 0 tools no person can reach (`tests/test_capabilities.js`).
 - **A fix register** (`kit/nrfixes.js`, `Fixes` tab): every problem this program has had, with the symptom, the cause, the fix, the files and the test that proves it. The assistant reads the same register (`fix_list`, `fix_about`, `fix_record`) before inventing an explanation.
@@ -28,9 +28,7 @@ drawn by the ROM's scene router; on the 2D engines the story plays as cutscenes 
 
 ## Where each engine's art is edited
 
-Open the engine starter in the **Engines** tab: its **Kit** panel has the engine's own text, sprites (with a pixel editor),
-textures, backgrounds, timeline and prerendered screenshots, for all 24 starters. The Characters, Story, Timeline and
-Graphics tabs are shared by every game type.
+Open the engine starter in the **Engine kits** tab: its panel has the engine's own text, sprites (with a pixel editor), textures, backgrounds, timeline and prerendered screenshots, for all 24 starters. The Characters, Story, Timeline and Graphics tabs are shared by every game type. The **Engines** tab lists only the ROMs actually embedded in the program, with the same status labels.
 
 ## Run
 
@@ -52,7 +50,7 @@ Run from `ds/tools` so `pngjs` resolves:
 ```
 node ../tests/test_cover.js        # 43 x 10 pairs are editable games
 node ../tests/test_capabilities.js # every capability has a screen and an assistant tool
-node ../tests/test_plan.js         # every starter's game plan is complete
+node ../tests/test_plan.js         # shared plan items; engine-specific gaps are listed separately
 node ../tests/test_ds_tpad.js      # the DS bottom screen is in the ROM data
 node ../tests/test_fixes.js        # the fix register reaches the assistant and the UI
 node ../tests/test_enginekit.js    # engine kit text / sprites / textures / backgrounds / prerender

@@ -201,59 +201,37 @@ static void bail(void)
 /* ---- the four show locations, built from boxes just beyond the walls so they read as the places from the
  * show while the skatable park stays exactly the same size. 0 North Caldwell, 1 Satriale's, 2 Bada Bing,
  * 3 Waste Management. */
+/* The park is recorded into a display list and the recorder stores vertices only: glTranslate/glRotate/glScale
+ * inside it are ignored, which is why the neighbourhood models never moved off the back wall. Map their coordinates
+ * here instead: local x runs along the wall, local z is depth (front at z = -20.5, back at z = -27) and y is height. */
+static int lm_side;
+/* Compact landmark: six boxes only. The DS drops geometry past its per-frame quad budget, and the full
+ * multi-box neighbourhoods never survived; these stand against the side wall and fit in the list. */
+static void mb(float x0, float y0, float z0, float x1, float y1, float z1, int r, int g, int b)
+{
+    if (lm_side) { float t = -x0; x0 = -x1; x1 = t; }
+    box(x0, y0, z0, x1, y1, z1, r, g, b);
+}
+static void landmark_body(int which)
+{
+    /* Four boxes standing in the park in front of the back wall, either side of the billboard: that band of the
+     * park is recorded and drawn reliably, unlike geometry pushed out past the side walls. */
+    int r = 198, g = 190, b = 172, rr = 124, rg = 62, rb = 54;
+    if (which == 1) { r = 152; g = 96; b = 78; rr = 236; rg = 226; rb = 200; }
+    else if (which == 2) { r = 62; g = 56; b = 78; rr = 220; rg = 66; rb = 210; }
+    else if (which == 3) { r = 96; g = 118; b = 104; rr = 226; rg = 196; rb = 70; }
+    mb(-18.6f, 0, -6.0f, -17.1f, 4.6f, 6.0f, r, g, b);            /* the place itself, against the side wall */
+    mb(-18.9f, 4.6f, -6.3f, -16.8f, 5.7f, 6.3f, rr, rg, rb);      /* roof / fascia */
+    mb(-17.1f, 0, -1.4f, -16.95f, 2.4f, 0.6f, 60, 55, 50);        /* door */
+    mb(-17.1f, 1.2f, 1.6f, -16.95f, 2.6f, 4.2f, 120, 168, 200);   /* window */
+    if (which == 2) mb(-17.05f, 2.7f, -5.6f, -16.95f, 3.3f, 5.6f, 235, 80, 225);   /* neon strip */
+    if (which == 2) mb(-17.05f, 0.2f, -0.6f, -16.95f, 2.4f, 1.0f, 240, 200, 120);  /* lit doorway */
+    if (which == 1) mb(-17.05f, 3.3f, -5.8f, -16.9f, 4.0f, 5.8f, 250, 245, 235);   /* awning band */
+}
 static void landmarks(int which)
 {
-    glPushMatrix();                                     /* stood up behind the south wall and turned to face the park */
-    glTranslatef(0, 0, 3.0f);
-    glScalef(1.2f, 1.9f, 1.0f);
-    glRotateY(180);
-    if (which == 0) {                                   /* suburban houses on a street with driveways and hedges */
-        for (int k = 0; k < 3; k++) {
-            float x0 = -14.0f + k * 14.0f, x1 = x0 + 10.0f, z0 = -27.0f, z1 = -20.5f;
-            box(x0, 0, z0, x1, 5.4f, z1, 198, 190, 172);                       /* clapboard house */
-            box(x0 - 0.3f, 5.4f, z0 - 0.3f, x1 + 0.3f, 5.9f, z1 + 0.3f, 96, 78, 68);
-            box(x0 + 0.2f, 5.9f, z0 - 0.3f, x1 - 0.2f, 6.8f, z1 + 0.3f, 124, 62, 54);   /* peaked roof */
-            box(x0 + 1.8f, 0.1f, z1, x0 + 5.2f, 2.5f, z1 + 0.35f, 84, 80, 74);         /* garage door */
-            box(x0 + 6.2f, 1.1f, z1, x0 + 8.4f, 2.4f, z1 + 0.1f, 116, 172, 206);       /* window */
-            box(x0 - 2.4f, 0, z1, x0 + 10.4f, 0.08f, z1 + 5.0f, 88, 88, 94);           /* driveway */
-            box(x0 - 2.6f, 0, z1 + 0.2f, x0 - 1.5f, 1.15f, z1 + 4.6f, 40, 116, 58);    /* hedge */
-        }
-        box(-1.0f, 0, -18.8f, 1.0f, 0.9f, -17.8f, 60, 60, 66);                  /* a car on the street */
-        box(-0.8f, 0.9f, -18.6f, 0.8f, 1.5f, -18.0f, 150, 40, 40);
-    }
-    else if (which == 1) {                              /* Satriale's: brick front, striped awning, hanging pig, crates */
-        box(-11, 0, -27, 11, 6.0f, -20.5f, 152, 96, 78);
-        for (int i = 0; i < 10; i++) box(-11.0f + i * 2.2f, 0.2f, -20.55f, -9.2f + i * 2.2f, 1.1f, -20.45f, 120, 70, 56);
-        for (int i = 0; i < 10; i++) box(-11.0f + i * 2.2f, 3.5f, -20.4f, -9.15f + i * 2.2f, 4.0f, -18.9f, i & 1 ? 236 : 190, i & 1 ? 236 : 44, i & 1 ? 236 : 44);   /* awning */
-        box(-9.6f, 1.3f, -20.5f, -2.2f, 3.3f, -20.35f, 112, 158, 176);         /* window */
-        box(2.2f, 0, -20.5f, 4.4f, 3.3f, -20.35f, 72, 62, 54);                 /* door */
-        box(5.4f, 4.5f, -20.4f, 10.5f, 5.9f, -20.1f, 236, 232, 224);           /* sign board */
-        box(6.4f, 4.8f, -20.45f, 9.5f, 5.6f, -20.38f, 226, 132, 150);          /* the pig */
-        box(7.7f, 4.6f, -20.5f, 8.1f, 5.0f, -20.42f, 226, 132, 150);
-        box(-7.2f, 0, 15.4f, -5.2f, 0.9f, 17.2f, 154, 122, 82);                /* crates outside */
-        box(-4.8f, 0, 15.8f, -3.0f, 0.8f, 17.2f, 164, 130, 88);
-    }
-    else if (which == 2) {                              /* Bada Bing: dark club, neon sign, glowing door */
-        box(-13, 0, -28, 13, 7.2f, -20.5f, 46, 42, 52);
-        box(-13, 7.2f, -28, 13, 7.7f, -20.5f, 26, 24, 30);
-        box(-6.2f, 5.1f, -20.55f, 6.2f, 6.4f, -20.3f, 240, 40, 142);           /* neon sign */
-        box(-5.6f, 5.35f, -20.5f, 5.6f, 6.15f, -20.25f, 62, 10, 42);
-        box(-1.7f, 0, -20.55f, 1.7f, 3.5f, -20.3f, 250, 198, 118);             /* doorway */
-        box(3.4f, 0, -20.3f, 4.5f, 2.0f, -19.6f, 30, 30, 36);                  /* someone on the door */
-        for (int i = 0; i < 4; i++) box(-12.2f + i * 7.0f, 0.6f, -20.52f, -11.8f + i * 7.0f, 4.7f, -20.44f, 220, 62, 200);
-        for (int i = 0; i < 3; i++) box(-9.0f + i * 3.0f, 0, -19.4f, -8.4f + i * 3.0f, 2.6f, -18.6f, 190, 170, 60);   /* the poles out back */
-    }
-    else {                                              /* Waste Management: depot, dumpsters, truck, scrap */
-        box(-14, 0, -27, -2.0f, 4.3f, -20.5f, 96, 100, 104);
-        box(-2.0f, 0, -24, 9, 3.3f, -20.5f, 72, 76, 80);
-        for (int i = 0; i < 3; i++) box(-10.0f + i * 6.5f, 0, -19.3f, -6.4f + i * 6.5f, 1.5f, -18.0f, 40, 118, 62);
-        box(-14.0f, 0.2f, -17.9f, 1.8f, 2.3f, -17.0f, 82, 82, 88);            /* truck bed */
-        box(-14.0f, 0.2f, -17.9f, -9.4f, 2.7f, -16.9f, 58, 58, 64);            /* cab */
-        box(1.8f, 0.1f, -18.0f, 4.2f, 2.4f, -17.0f, 202, 188, 62);             /* the truck's yellow nose */
-        for (int i = 0; i < 5; i++) box(6.0f + i * 1.6f, 0, -19.6f, 8.0f + i * 1.6f, 0.6f + i * 0.35f, -18.2f, 92 + i * 8, 86 + i * 6, 80 + i * 4);
-        for (int i = 0; i < 10; i++) box(-18.0f + i * 4.0f, 0, -19.95f, -17.8f + i * 4.0f, 2.2f, -19.85f, 122, 126, 132);   /* chain fence */
-    }
-    glPopMatrix(1);
+    lm_side = 0; landmark_body(which);      /* against the left wall */
+    lm_side = 1; landmark_body(which);      /* and the right */
 }
 
 static int tSkyL = -1, tLandL = -1;

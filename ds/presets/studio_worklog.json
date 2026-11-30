@@ -544,6 +544,14 @@
     "Check the arena/display-list pool for overflow or aliasing (pool[190000] with rec_reset during builds) and give the park its own pool like caw_pool.",
     "Compare frames 520-535 of the repro one by one with a per-frame log of dl_park and the GL state."
    ]
+  },
+  {
+   "id": 10,
+   "title": "Neighbourhood landmarks: display-list recorder ignores transforms",
+   "date": "2026-11-30",
+   "what": "Root cause of the invisible landmarks: the park is a packed display list whose recorder keeps vertex data only, so glTranslate/glRotate/glScale issued while recording are dropped - every earlier 'move' left the models on the back wall. On top of that the follow camera's 48-degree view means anything at the side walls is outside the frame unless the skater turns. The landmarks are now compact box models placed by coordinate against both side walls (x +/-17.05..18.9, z -6..6), colour-coded per neighbourhood (beige clapboard house, brick storefront with awning, dark club with magenta neon, depot with yellow fascia) so they read as soon as the camera faces the wall.",
+   "still_open": "Verified from the DS harness: the four neighbourhoods are visible when the skater turns toward a side wall (screenshots in build/shots/neighbourhoods). They are still small in a 36 m park and invisible while riding straight, so the next pass should mirror them onto the far ends of the park as well. N64 (skate64.c) is not mirrored yet.",
+   "checks": "make -C engine/skate3d ok; glorified_crew.nds rebaked 365,468 B verify OK; harness screenshots per level"
   }
  ]
 }

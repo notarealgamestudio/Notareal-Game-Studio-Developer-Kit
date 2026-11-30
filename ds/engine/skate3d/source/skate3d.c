@@ -177,14 +177,18 @@ static float surf(float x, float z, float *gx, float *gz)          // ground hei
 // ---- sound effects (ARM7 mailbox voices: 12-13 square, 14 noise; the music engine owns the rest)
 static int sfx_roll_on, sfx_grind_on, sfx_t;
 /* Effects sit well under the music: they were at full volume (rolling hiss, bail crash) and drowned the MIDI songs. */
-static void sfx_blip(int hz, int vol) { static int rr; snd_psg_ch(12 + (rr ^= 1), 2, hz, vol * 2 / 5, 64); }
-static void sfx_noise(int hz, int vol) { snd_noise_ch(14, hz, vol * 2 / 5, 64); }
+/* Every one-shot gets a cut-off timer (service runs once per drawn frame from skate_draw): PSG blips and noise bursts were started
+ * and never stopped, so the last trick blip or landing crash rang on until another sound replaced it - the "constant ringing". */
+static int blip_t[2], noise_t, blip_rr;
+static void sfx_blip(int hz, int vol) { blip_rr ^= 1; blip_t[blip_rr] = 7; snd_psg_ch(12 + blip_rr, 2, hz, vol * 2 / 5, 64); }
+static void sfx_noise(int hz, int vol) { noise_t = vol > 100 ? 16 : 7; snd_noise_ch(14, hz, vol * 2 / 5, 64); }
+static void sfx_svc(void) { for (int i = 0; i < 2; i++) if (blip_t[i] > 0 && --blip_t[i] == 0) snd_stop(12 + i); if (noise_t > 0 && --noise_t == 0) snd_stop(14); }
 static void sfx_stop_loop(void) { if (sfx_roll_on || sfx_grind_on) snd_stop(14); sfx_roll_on = sfx_grind_on = 0; }
 static void sfx_loop(int rolling, int grinding, float speed)         // called every frame: wheels on the ground / sparks on a rail
 {
     int want_roll = rolling && speed > 0.03f, want_grind = grinding;
     if (!want_roll && !want_grind) { sfx_stop_loop(); return; }
-    if ((want_grind && !sfx_grind_on) || (want_roll && !sfx_roll_on)) { sfx_noise(want_grind ? 4200 : 700, want_grind ? 55 : 18); sfx_grind_on = want_grind; sfx_roll_on = want_roll; }
+    if ((want_grind && !sfx_grind_on) || (want_roll && !sfx_roll_on)) { sfx_noise(want_grind ? 4200 : 700, want_grind ? 55 : 18); noise_t = 0; sfx_grind_on = want_grind; sfx_roll_on = want_roll; }
     else if ((++sfx_t & 3) == 0) { int hz = want_grind ? 3800 + (int)(speed * 1200) : 600 + (int)(speed * 500); snd_pitch(14, hz); snd_vol(14, want_grind ? 22 : 4 + (int)(speed * 14)); }
 }
 static void add_trick(const char *name, int pts)
@@ -257,6 +261,30 @@ static void TV(float x, float y, float z)
     if (!txt_lm) { V(x, y, z); return; }
     float u = (2 * txt_cx - x) * lm_su;                     /* the viewer faces +v, so his right is -u */
     V(lmx + lux * u + lvx * z, y * lm_sh, lmz + luz * u + lvz * z);
+}
+/* A collectible letter: the 5x7 glyph as stacked layers (dark rim, gold body, bright face) so it reads as a chunky extruded letter. */
+static void letter3d(char ch, float cell)
+{
+    const unsigned char *rw = 0;
+    for (unsigned k = 0; k < sizeof GLY5 / sizeof GLY5[0]; k++) if (GLY5[k].c == ch) rw = GLY5[k].r;
+    if (!rw) return;
+    static const struct { float z, g; int r, gg, b; } L[7] = { { -0.07f, 1, 255, 244, 150 }, { -0.045f, 1, 232, 180, 24 }, { -0.02f, 1, 150, 90, 10 }, { 0.0f, 1, 90, 50, 6 }, { 0.02f, 1, 150, 90, 10 }, { 0.045f, 1, 232, 180, 24 }, { 0.07f, 1, 255, 244, 150 } };
+    BIND(0); BEGIN(GL_QUADS);
+    for (int l = 0; l < 7; l++) {
+        C(L[l].r, L[l].gg, L[l].b); float e = l == 3 ? cell * 0.16f : 0, x = -2.5f * cell, y0 = -3.5f * cell;
+        for (int row = 0; row < 7; row++) {
+            float y = y0 + (6 - row) * cell; int bit = 0;
+            while (bit < 5) {
+                if (!((rw[row] >> (4 - bit)) & 1)) { bit++; continue; }
+                int en = bit; while (en < 5 && ((rw[row] >> (4 - en)) & 1)) en++;
+                float xa = x + bit * cell - e, xb = x + en * cell + e, ya = y - e, yb = y + cell + e, z = L[l].z;
+                if (l == 0 || l == 6) { xa += cell * 0.12f; xb -= cell * 0.12f; ya += cell * 0.12f; yb -= cell * 0.12f; }
+                V(xa, ya, z); V(xb, ya, z); V(xb, yb, z); V(xa, yb, z);
+                bit = en;
+            }
+        }
+    }
+    END();
 }
 static void mb(float u0, float y0, float v0, float u1, float y1, float v1, int r, int g, int b)
 {
@@ -739,9 +767,11 @@ static int cam_hit(float x, float y, float z)
     }
     return 0;
 }
+static void flat(float x0, float z0, float x1, float z1, float y, int r, int g, int b);
+static void zq(float x0, float y0, float x1, float y1, float z, int r, int g, int b);
 static void skate_draw(void)
 {
-    mus_tick();
+    mus_tick(); sfx_svc();
     glClearColor(12, 18, 30, 31);
     if (scene == 2) glClearColor(3, 2, 4, 31); else if (scene) glClearColor(14, 20, 31, 31);
     float d = yaw - camyaw; while (d > 180) d -= 360; while (d < -180) d += 360;
@@ -772,9 +802,18 @@ static void skate_draw(void)
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(4)); glBindTexture(0, 0);
     for (int i = 0; i < 7; i++) if (!((letters >> i) & 1)) {
         float b = sinf(frame * 0.1f + i) * 0.15f;
+        glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(4));
+        float gxx, gzz, gy = surf(LET[i][0], LET[i][2], &gxx, &gzz); if (gy < 0) gy = 0;                                    /* shadow on the ground, shrinks as the letter rises */
+        float sh = 0.30f - (LET[i][1] + b - gy) * 0.05f; if (sh < 0.12f) sh = 0.12f;
+        glPolyFmt(POLY_ALPHA(14) | POLY_CULL_NONE | POLY_ID(5)); flat(LET[i][0] - sh, LET[i][2] - sh, LET[i][0] + sh, LET[i][2] + sh, gy + 0.02f, 0, 0, 0);
+        glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(4));
         glPushMatrix(); glTranslatef(LET[i][0] * SC, (LET[i][1] + b) * SC, LET[i][2] * SC); glRotateY(frame * 4 + i * 50);
-        box(-0.25f, -0.25f, -0.06f, 0.25f, 0.25f, 0.06f, 255, 220, 40);
+        letter3d(LWORD[i], 0.13f);
         glPopMatrix(1);
+        glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(7));
+        for (int k = 0; k < 2; k++) { float an = frame * 0.12f + i + k * 3.14f, sx2 = LET[i][0] + cosf(an) * 0.6f, sz2 = LET[i][2] + sinf(an) * 0.6f, sy2 = LET[i][1] + b + sinf(an * 2) * 0.3f;
+            glPushMatrix(); glTranslatef(sx2 * SC, sy2 * SC, sz2 * SC); glRotateY(frame * 9); box(-0.05f, -0.05f, -0.01f, 0.05f, 0.05f, 0.01f, 255, 250, 200); glRotateZ(45); box(-0.05f, -0.05f, -0.01f, 0.05f, 0.05f, 0.01f, 255, 250, 200); glPopMatrix(1); }
+        glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(4));
     }
     if (!scene) gb_draw();
     lights_on();

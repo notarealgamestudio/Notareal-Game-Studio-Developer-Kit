@@ -17,6 +17,5 @@ $(BUILD_DIR)/nrg_data.o: ../source/nrg_data.c
 nr_skate64_n64.z64: N64_ROM_TITLE="NOTAREAL SKATE 64"
 nr_skate64_n64.z64: N64_ROM_HEADER=$(NOTAREAL_KIT)/ipl3_notareal.z64
 nr_skate64_n64.z64: $(BUILD_DIR)/nr_skate64_n64.dfs
-	@cp $@ ../nr_skate64_n64.z64
 clean:
 	rm -rf $(BUILD_DIR) filesystem nr_skate64_n64.z64

@@ -198,6 +198,59 @@ static void bail(void)
     bx_w = sx; by_w = sy + 0.1f; bz_w = sz; bvx = sinf(yaw / DEG) * spd * 1.3f; bvz = cosf(yaw / DEG) * spd * 1.3f; bvy = 0.12f; bspin = 14;
     vy = 0; special = special * 2 / 3; say("BAIL!"); sk_m.init = 0;
 }
+/* ---- the four show locations, built from boxes just beyond the walls so they read as the places from the
+ * show while the skatable park stays exactly the same size. 0 North Caldwell, 1 Satriale's, 2 Bada Bing,
+ * 3 Waste Management. */
+static void landmarks(int which)
+{
+    if (which == 0) {                                   /* suburban houses on a street with driveways and hedges */
+        for (int k = 0; k < 3; k++) {
+            float x0 = -14.0f + k * 14.0f, x1 = x0 + 10.0f, z0 = -27.0f, z1 = -20.5f;
+            box(x0, 0, z0, x1, 5.4f, z1, 198, 190, 172);                       /* clapboard house */
+            box(x0 - 0.3f, 5.4f, z0 - 0.3f, x1 + 0.3f, 5.9f, z1 + 0.3f, 96, 78, 68);
+            box(x0 + 0.2f, 5.9f, z0 - 0.3f, x1 - 0.2f, 6.8f, z1 + 0.3f, 124, 62, 54);   /* peaked roof */
+            box(x0 + 1.8f, 0.1f, z1, x0 + 5.2f, 2.5f, z1 + 0.35f, 84, 80, 74);         /* garage door */
+            box(x0 + 6.2f, 1.1f, z1, x0 + 8.4f, 2.4f, z1 + 0.1f, 116, 172, 206);       /* window */
+            box(x0 - 2.4f, 0, z1, x0 + 10.4f, 0.08f, z1 + 5.0f, 88, 88, 94);           /* driveway */
+            box(x0 - 2.6f, 0, z1 + 0.2f, x0 - 1.5f, 1.15f, z1 + 4.6f, 40, 116, 58);    /* hedge */
+        }
+        box(-1.0f, 0, -18.8f, 1.0f, 0.9f, -17.8f, 60, 60, 66);                  /* a car on the street */
+        box(-0.8f, 0.9f, -18.6f, 0.8f, 1.5f, -18.0f, 150, 40, 40);
+    }
+    else if (which == 1) {                              /* Satriale's: brick front, striped awning, hanging pig, crates */
+        box(-11, 0, -27, 11, 6.0f, -20.5f, 152, 96, 78);
+        for (int i = 0; i < 10; i++) box(-11.0f + i * 2.2f, 0.2f, -20.55f, -9.2f + i * 2.2f, 1.1f, -20.45f, 120, 70, 56);
+        for (int i = 0; i < 10; i++) box(-11.0f + i * 2.2f, 3.5f, -20.4f, -9.15f + i * 2.2f, 4.0f, -18.9f, i & 1 ? 236 : 190, i & 1 ? 236 : 44, i & 1 ? 236 : 44);   /* awning */
+        box(-9.6f, 1.3f, -20.5f, -2.2f, 3.3f, -20.35f, 112, 158, 176);         /* window */
+        box(2.2f, 0, -20.5f, 4.4f, 3.3f, -20.35f, 72, 62, 54);                 /* door */
+        box(5.4f, 4.5f, -20.4f, 10.5f, 5.9f, -20.1f, 236, 232, 224);           /* sign board */
+        box(6.4f, 4.8f, -20.45f, 9.5f, 5.6f, -20.38f, 226, 132, 150);          /* the pig */
+        box(7.7f, 4.6f, -20.5f, 8.1f, 5.0f, -20.42f, 226, 132, 150);
+        box(-7.2f, 0, 15.4f, -5.2f, 0.9f, 17.2f, 154, 122, 82);                /* crates outside */
+        box(-4.8f, 0, 15.8f, -3.0f, 0.8f, 17.2f, 164, 130, 88);
+    }
+    else if (which == 2) {                              /* Bada Bing: dark club, neon sign, glowing door */
+        box(-13, 0, -28, 13, 7.2f, -20.5f, 46, 42, 52);
+        box(-13, 7.2f, -28, 13, 7.7f, -20.5f, 26, 24, 30);
+        box(-6.2f, 5.1f, -20.55f, 6.2f, 6.4f, -20.3f, 240, 40, 142);           /* neon sign */
+        box(-5.6f, 5.35f, -20.5f, 5.6f, 6.15f, -20.25f, 62, 10, 42);
+        box(-1.7f, 0, -20.55f, 1.7f, 3.5f, -20.3f, 250, 198, 118);             /* doorway */
+        box(3.4f, 0, -20.3f, 4.5f, 2.0f, -19.6f, 30, 30, 36);                  /* someone on the door */
+        for (int i = 0; i < 4; i++) box(-12.2f + i * 7.0f, 0.6f, -20.52f, -11.8f + i * 7.0f, 4.7f, -20.44f, 220, 62, 200);
+        for (int i = 0; i < 3; i++) box(-9.0f + i * 3.0f, 0, -19.4f, -8.4f + i * 3.0f, 2.6f, -18.6f, 190, 170, 60);   /* the poles out back */
+    }
+    else {                                              /* Waste Management: depot, dumpsters, truck, scrap */
+        box(-14, 0, -27, -2.0f, 4.3f, -20.5f, 96, 100, 104);
+        box(-2.0f, 0, -24, 9, 3.3f, -20.5f, 72, 76, 80);
+        for (int i = 0; i < 3; i++) box(-10.0f + i * 6.5f, 0, -19.3f, -6.4f + i * 6.5f, 1.5f, -18.0f, 40, 118, 62);
+        box(-14.0f, 0.2f, -17.9f, 1.8f, 2.3f, -17.0f, 82, 82, 88);            /* truck bed */
+        box(-14.0f, 0.2f, -17.9f, -9.4f, 2.7f, -16.9f, 58, 58, 64);            /* cab */
+        box(1.8f, 0.1f, -18.0f, 4.2f, 2.4f, -17.0f, 202, 188, 62);             /* the truck's yellow nose */
+        for (int i = 0; i < 5; i++) box(6.0f + i * 1.6f, 0, -19.6f, 8.0f + i * 1.6f, 0.6f + i * 0.35f, -18.2f, 92 + i * 8, 86 + i * 6, 80 + i * 4);
+        for (int i = 0; i < 10; i++) box(-18.0f + i * 4.0f, 0, -19.95f, -17.8f + i * 4.0f, 2.2f, -19.85f, 122, 126, 132);   /* chain fence */
+    }
+}
+
 static int tSkyL = -1, tLandL = -1;
 static void build_park(void)
 {
@@ -348,6 +401,7 @@ static void build_park(void)
         box(x - 1, 0.42f, 7.6f, x + 1, 0.5f, 8.1f, 150, 100, 60);
         box(x - 0.9f, 0, 7.7f, x - 0.8f, 0.42f, 8.0f, 60, 60, 66); box(x + 0.8f, 0, 7.7f, x + 0.9f, 0.42f, 8.0f, 60, 60, 66);
     }
+    landmarks(CAMP_N ? (CAMP_I & 3) : (CF.park & 3));
     dl_park = rec_end();
 }
 static const char *LWORD = "SKATERS";
@@ -617,6 +671,13 @@ static int skate_game(void)
     if (PK->qh > 0) { rl[nrl++] = (Rail){ -18, -14, 18, -14, PK->qh + 0.05f, 2 }; rl[nrl++] = (Rail){ -18, 14, 18, 14, PK->qh + 0.05f, 2 }; }
     build_park();
     npc_look(&sk_look, CF.sex, CF.skin, CF.hair, CF.hairc, CF.eyes, CF.beard, CF.top, CF.pants, CF.boots, CF.height, CF.build);
+    if (CAMP_N) {   /* Glorified Crew: heavy build, white polo, black slacks, dark short hair, clean-shaven, gold chain */
+        sk_look.build = 1.44f; sk_look.height = 0.99f;
+        sk_look.top = RGB15(30, 30, 30); sk_look.pants = RGB15(6, 6, 9); sk_look.boots = RGB15(5, 5, 7);
+        sk_look.accent = RGB15(31, 24, 4); sk_look.skin = RGB15(29, 22, 16);
+        sk_look.hair = sk_look.hair2 = RGB15(6, 5, 4); sk_look.hairstyle = HAIR_SHORT; sk_look.goatee = 0;   /* clean-shaven, as in the show */
+        build_look(&sk_look);
+    }
     skater = &sk_look;
     sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
     score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = CF.seconds * 60; best_combo = best_grind = best_manual = best_spin = gframes = mframes = 0; goal_done[0] = goal_done[1] = goal_done[2] = 0; special_on = 0;
@@ -765,4 +826,86 @@ static int skate_game(void)
     return quit;
 }
 
-void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); load_coach(); load_campaign(); for (;;) { int quit = skate_game(); if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % CAMP_N; glClearColor(3, 3, 5, 31); } }
+/* ---------------------------------------------------------------- title screen + menu
+ * The game opened straight into a level before this. It now boots to the show's title card: the city at dusk,
+ * the logo, and a menu (start, pick a level, credits) on the top screen, with the controls spelled out at the
+ * bottom. UP / DOWN choose, LEFT / RIGHT pick the level, A selects, START skates. */
+static int menu_sel;
+static const char *level_name(int i)
+{
+    if (!CAMP_N) return "QUARRY PLAZA";
+    if (i < 0 || i >= CAMP_N) i = 0;
+    return CAMP[i][0] ? (const char *)CAMP[i] : "GLORIFIED CREW";
+}
+static void title_paint(void)
+{
+    u16 *real = fb; fb = ui_back;
+    for (int y = 0; y < 140; y++) {                                             /* dusk sky */
+        int r = 3 + y / 22, g = 2 + y / 34, b = 15 + y / 30;
+        if (y > 96) { r += (y - 96) / 5; g += (y - 96) / 9; b -= (y - 96) / 14; }
+        if (r > 31) r = 31; if (g > 31) g = 31; if (b < 0) b = 0;
+        fill_rect(fb, 0, y, 256, y + 1, RGB15(r, g, b));
+    }
+    for (int i = 0; i < 34; i++) { int x = (i * 71) % 250 + 3, y = (i * 37) % 86 + 3; fill_rect(fb, x, y, x + 1, y + 1, RGB15(24, 24, 20)); }
+    for (int i = 0; i < 11; i++) {                                              /* skyline */
+        int x = i * 25 - 6, h = 16 + ((i * 37) % 6) * 7, w = 18 + (i % 3) * 5;
+        fill_rect(fb, x, 140 - h, x + w, 140, RGB15(5, 5, 9));
+        for (int wy = 140 - h + 4; wy < 136; wy += 7) for (int wx = x + 3; wx < x + w - 3; wx += 5) if (((wx + wy + i) % 3) == 0) fill_rect(fb, wx, wy, wx + 2, wy + 3, RGB15(30, 22, 6));
+    }
+    fill_rect(fb, 0, 140, 256, 192, RGB15(9, 9, 11));                          /* the street */
+    for (int x = 0; x < 256; x += 32) fill_rect(fb, x, 168, x + 16, 170, RGB15(26, 26, 18));
+    draw_text_c(fb, font_big_bin, 128, 14, "TONY SOPRANO", RGB15(31, 31, 31));
+    draw_text_c(fb, font_big_bin, 128, 38, "PRO SKATER", RGB15(31, 26, 4));
+    fill_rect(fb, 52, 60, 204, 62, RGB15(31, 26, 4));
+    draw_text_c(fb, font_ui_bin, 128, 66, "GLORIFIED CREW", RGB15(238 >> 3, 100 >> 3, 40 >> 3));
+    {   /* menu */
+        char b[48];
+        for (int i = 0; i < 3; i++) {
+            int y = 96 + i * 15;
+            if (i == menu_sel) { fill_rect(fb, 40, y - 2, 216, y + 11, RGB15(20, 14, 26)); fill_rect(fb, 40, y - 2, 43, y + 11, RGB15(31, 26, 4)); }
+            if (i == 0) strcpy(b, "START GAME");
+            else if (i == 1) sprintf(b, "LEVEL %d: %s", CAMP_N ? CAMP_I + 1 : 1, level_name(CAMP_I));
+            else strcpy(b, "CREDITS");
+            draw_text_c(fb, font_ui_bin, 128, y, b, i == menu_sel ? RGB15(31, 31, 31) : RGB15(20, 20, 26));
+        }
+        if (menu_sel == 1) draw_text_c(fb, font_ui_bin, 128, 142, "LEFT / RIGHT: PICK THE NEIGHBOURHOOD", RGB15(26, 26, 20));
+    }
+    draw_text_c(fb, font_ui_bin, 128, 150, "UP/DOWN CHOOSE   A SELECT   START SKATE", RGB15(24, 24, 20));
+    draw_text_c(fb, font_ui_bin, 128, 162, "LETTERS - COMBOS - GOALS", RGB15(14, 14, 18));
+    draw_text_c(fb, font_ui_bin, 128, 178, "UNOFFICIAL FAN PARODY - NOT HBO", RGB15(16, 10, 10));
+    fb = real; ui_flip(fb);
+}
+static void credits_paint(void)
+{
+    u16 *real = fb; fb = ui_back;
+    fill_rect(fb, 0, 0, 256, 192, RGB15(2, 2, 4));
+    draw_text_c(fb, font_big_bin, 128, 18, "GLORIFIED CREW", RGB15(31, 26, 4));
+    static const char *L[] = {
+        "TONY SOPRANO PRO SKATER", "FOUR NEIGHBOURHOODS, ONE BOARD",
+        "NORTH CALDWELL - SATRIALE'S", "BADA BING - WASTE MANAGEMENT",
+        "", "AN UNOFFICIAL FAN PARODY", "NOT AFFILIATED WITH HBO",
+        "MADE WITH NOTAREAL GAME STUDIO", "DS + N64 3D ENGINE", "", "A / B / START: BACK" };
+    for (int i = 0; i < (int)(sizeof L / sizeof L[0]); i++) draw_text_c(fb, font_ui_bin, 128, 44 + i * 12, L[i], i > 7 ? RGB15(16, 16, 22) : RGB15(24, 24, 28));
+    fb = real; ui_flip(fb);
+}
+static void title_screen(void)
+{
+    menu_sel = 0;
+    for (;;) {
+        input_scan(); u32 kd = keys_down();
+        if (kd & KEY_UP) menu_sel = (menu_sel + 2) % 3;
+        if (kd & KEY_DOWN) menu_sel = (menu_sel + 1) % 3;
+        if (menu_sel == 1 && CAMP_N) {
+            if (kd & KEY_LEFT) CAMP_I = (CAMP_I + CAMP_N - 1) % CAMP_N;
+            if (kd & KEY_RIGHT) CAMP_I = (CAMP_I + 1) % CAMP_N;
+        }
+        if ((kd & KEY_A) || (kd & KEY_START)) {
+            if (menu_sel == 2) { for (;;) { credits_paint(); swiWaitForVBlank(); input_scan(); if (keys_down() & (KEY_A | KEY_B | KEY_START)) break; } menu_sel = 0; continue; }
+            return;
+        }
+        if (kd & KEY_B) return;
+        title_paint(); swiWaitForVBlank(); frame++;
+    }
+}
+
+void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); load_coach(); load_campaign(); title_screen(); for (;;) { int quit = skate_game(); if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % CAMP_N; glClearColor(3, 3, 5, 31); } }

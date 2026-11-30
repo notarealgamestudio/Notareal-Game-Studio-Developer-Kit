@@ -264,6 +264,45 @@ static void obox(float cx, float y0, float cz, float hx, float h, float hz, floa
     wbox8(X, Y, Z, cols, mask);
 }
 
+/* the four show locations, built just beyond the back wall: 0 North Caldwell, 1 Satriale's, 2 Bada Bing,
+ * 3 Waste Management. Same idea as the DS build, drawn with the N64 software renderer's shaded boxes. */
+static void landmarks(int which)
+{
+    if (which == 0) {
+        for (int k = 0; k < 3; k++) {
+            float x0 = -15.0f + k * 15.0f, x1 = x0 + 11.0f, z0 = -27.0f, z1 = -20.0f;
+            pbox(x0, 0, z0, x1, 6.0f, z1, uc(198, 190, 172));
+            pbox(x0 - 0.4f, 6.0f, z0 - 0.4f, x1 + 0.4f, 6.6f, z1 + 0.4f, uc(96, 78, 68));
+            pbox(x0 + 0.2f, 6.6f, z0 - 0.4f, x1 - 0.2f, 7.6f, z1 + 0.4f, uc(124, 62, 54));
+            pbox(x0 + 1.8f, 0.1f, z1, x1 - 5.6f, 2.6f, z1 + 0.35f, uc(84, 80, 74));
+            pbox(x0 + 6.4f, 1.2f, z1, x1 - 0.4f, 2.7f, z1 + 0.1f, uc(116, 172, 206));
+            pbox(x0 - 2.6f, 0, z1 + 0.2f, x0 - 1.5f, 1.2f, z1 + 4.8f, uc(40, 116, 58));
+        }
+    } else if (which == 1) {
+        pbox(-12, 0, -27.0f, 12, 6.4f, -20.0f, uc(152, 96, 78));
+        for (int i = 0; i < 10; i++) pbox(-12.0f + i * 2.4f, 3.7f, -20.2f, -9.8f + i * 2.4f, 4.3f, -18.6f, (i & 1) ? uc(236, 236, 236) : uc(190, 44, 44));
+        pbox(-10.4f, 1.4f, -20.05f, -2.4f, 3.5f, -19.9f, uc(112, 158, 176));
+        pbox(2.4f, 0, -20.05f, 4.8f, 3.5f, -19.9f, uc(72, 62, 54));
+        pbox(6.0f, 4.8f, -20.1f, 11.4f, 6.2f, -19.8f, uc(236, 232, 224));
+        pbox(7.0f, 5.1f, -20.2f, 10.4f, 5.9f, -20.05f, uc(226, 132, 150));
+        pbox(-7.6f, 0, 15.4f, -5.4f, 1.0f, 17.4f, uc(154, 122, 82));
+    } else if (which == 2) {
+        pbox(-14, 0, -28.0f, 14, 7.6f, -20.0f, uc(46, 42, 52));
+        pbox(-14, 7.6f, -28.0f, 14, 8.2f, -20.0f, uc(26, 24, 30));
+        pbox(-6.4f, 5.4f, -20.2f, 6.4f, 6.8f, -19.9f, uc(240, 40, 142));
+        pbox(-1.8f, 0, -20.2f, 1.8f, 3.6f, -19.9f, uc(250, 198, 118));
+        for (int i = 0; i < 4; i++) pbox(-13.0f + i * 7.2f, 0.6f, -20.15f, -12.5f + i * 7.2f, 4.9f, -20.05f, uc(220, 62, 200));
+    } else {
+        pbox(-15, 0, -27.0f, -2.0f, 4.5f, -20.0f, uc(96, 100, 104));
+        pbox(-2.0f, 0, -24.0f, 10, 3.5f, -20.0f, uc(72, 76, 80));
+        for (int i = 0; i < 3; i++) pbox(-10.0f + i * 6.8f, 0, -19.4f, -6.2f + i * 6.8f, 1.5f, -18.0f, uc(40, 118, 62));
+        pbox(-15.0f, 0.2f, -17.9f, 1.8f, 2.4f, -16.9f, uc(82, 82, 88));
+        pbox(-15.0f, 0.2f, -17.9f, -9.6f, 2.8f, -16.8f, uc(58, 58, 64));
+        pbox(1.8f, 0.1f, -18.0f, 4.4f, 2.5f, -16.9f, uc(202, 188, 62));
+        for (int i = 0; i < 5; i++) pbox(6.0f + i * 1.7f, 0, -19.6f, 8.2f + i * 1.7f, 0.7f + i * 0.4f, -18.2f, uc(92 + i * 8, 86 + i * 6, 80 + i * 4));
+    }
+}
+
 /* ---------------------------------------------------------------- park geometry */
 static void build_park(void)
 {
@@ -342,6 +381,7 @@ static void build_park(void)
         pbox(x - 0.9f, 0, 7.7f, x - 0.8f, 0.42f, 8.0f, uc(60, 60, 66));
         pbox(x + 0.8f, 0, 7.7f, x + 0.9f, 0.42f, 8.0f, uc(60, 60, 66));
     }
+    landmarks(CAMP_N ? (CAMP_I & 3) : 0);
 }
 
 /* ---------------------------------------------------------------- world state */
@@ -568,6 +608,8 @@ static void draw_skater(void)
     u16 pants = uc((CF.pants & 1) ? 40 : 36, 52, (CF.pants & 2) ? 96 : 70);
     u16 shirt = uc(150, 52 + (CF.top % 4) * 26, 60 + (CF.top % 5) * 20);
     u16 skin = uc(232 - CF.skin * 12, 190 - CF.skin * 10, 158 - CF.skin * 8);
+    int tony = CAMP_N != 0;          /* Glorified Crew: white polo, black slacks, dark hair, heavy build */
+    if (tony) { pants = uc(14, 14, 20); shirt = uc(236, 236, 240); skin = uc(226, 182, 150); }
     u16 deck = uc(200, 60, 160);
     float base = sy;
     float sidex = cosf(yw) * 0.13f, sidez = -sinf(yw) * 0.13f;
@@ -579,14 +621,15 @@ static void draw_skater(void)
     obox(sx + sidex, base + 0.13f, sz + sidez, 0.075f, leg, 0.09f, yw, pants);
     obox(sx - sidex, base + 0.13f, sz - sidez, 0.075f, leg, 0.09f, yw, pants);
     float hip = base + 0.13f + leg;
-    obox(sx, hip, sz, 0.21f, 0.52f, 0.135f, yw, shirt);                                // torso
+    obox(sx, hip, sz, tony ? 0.255f : 0.21f, 0.52f, tony ? 0.16f : 0.135f, yw, shirt);   // torso (heavier for Tony)
+    if (tony) obox(sx, hip + 0.10f, sz, 0.27f, 0.22f, 0.175f, yw, shirt);              // belly
     float armup = air ? 0.2f : (bail_t ? 0.0f : 0.02f);
     float sw = sinf(air_t * 0.8f) * 0.02f;
     obox(sx + cosf(yw) * 0.31f + sw, hip - 0.1f + armup, sz - sinf(yw) * 0.31f, 0.06f, 0.46f, 0.075f, yw, shirt);
     obox(sx - cosf(yw) * 0.31f - sw, hip - 0.1f + armup, sz + sinf(yw) * 0.31f, 0.06f, 0.46f, 0.075f, yw, shirt);
     float head = hip + 0.52f;
     obox(sx, head, sz, 0.105f, 0.11f, 0.105f, yw, skin);
-    obox(sx, head + 0.11f, sz, 0.11f, 0.1f, 0.11f, yw, uc(30 + CF.hairc * 12, 24 + CF.hairc * 10, 20));   // hair / cap
+    obox(sx, head + 0.11f, sz, 0.11f, 0.1f, 0.11f, yw, tony ? uc(26, 20, 16) : uc(30 + CF.hairc * 12, 24 + CF.hairc * 10, 20));   // hair
 }
 static void draw_letters(void)
 {
@@ -675,11 +718,69 @@ static void compose(void)
     hud();
 }
 
+/* ---------------------------------------------------------------- title screen + menu */
+static void text2(int x, int y, const char *s, u16 c) { for (; *s; s++, x += 16) { int ch = (u8)*s; if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch <= 32 || ch > 127) continue; const u8 *g = font_bin + (ch - 32) * 64; for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) rect_(x + i * 2, y + j * 2, 2, 2, c); } }
+static void n64_credits(void)
+{
+    unsigned prev = h_keys();
+    for (;;) {
+        rect_(0, 0, 320, 240, uc(8, 8, 14));
+        text2(160 - 12 * 8, 18, "GLORIFIED CREW", uc(255, 216, 60));
+        const char *L[] = { "TONY SOPRANO PRO SKATER", "FOUR NEIGHBOURHOODS, ONE BOARD", "NORTH CALDWELL - SATRIALE'S", "BADA BING - WASTE MANAGEMENT", "AN UNOFFICIAL FAN PARODY", "NOT AFFILIATED WITH HBO", "MADE WITH NOTAREAL GAME STUDIO", "A / B / START: BACK" };
+        for (int i = 0; i < 8; i++) text(160 - tlen(L[i]) * 4, 50 + i * 16, L[i], i > 5 ? uc(120, 120, 132) : uc(220, 220, 228));
+        h_present(outb);
+        unsigned kh = h_keys(), kd = kh & ~prev; prev = kh;
+        if (kd & (KEY_A | KEY_B | KEY_START)) return;
+    }
+}
+static void n64_title(void)
+{
+    int sel = 0, level = CAMP_I; unsigned prev = h_keys();
+    for (;;) {
+        unsigned kh = h_keys(), kd = kh & ~prev; prev = kh;
+        if (kd & KEY_UP) sel = (sel + 2) % 3;
+        if (kd & KEY_DOWN) sel = (sel + 1) % 3;
+        if (sel == 1 && CAMP_N) { if (kd & KEY_LEFT) level = (level + CAMP_N - 1) % CAMP_N; if (kd & KEY_RIGHT) level = (level + 1) % CAMP_N; }
+        if (kd & (KEY_A | KEY_START)) { if (sel == 2) { n64_credits(); sel = 0; continue; } CAMP_I = level; return; }
+        for (int y = 0; y < 240; y++) {
+            int r = 4 + y / 26, g = 3 + y / 40, b = 18 + y / 34;
+            if (y > 150) { r += (y - 150) / 6; g += (y - 150) / 10; b -= (y - 150) / 16; }
+            if (r > 31) r = 31; if (g > 31) g = 31; if (b < 0) b = 0;
+            rect_(0, y, 320, 1, uc(r * 8, g * 8, b * 8));
+        }
+        for (int i = 0; i < 12; i++) {
+            int x = i * 28 - 8, h = 22 + ((i * 37) % 6) * 9;
+            rect_(x, 150 - h, 26, h, uc(12, 12, 18));
+            for (int wy = 150 - h + 5; wy < 146; wy += 9) for (int wx = x + 4; wx < x + 22; wx += 7) if (((wx + wy + i) % 3) == 0) rect_(wx, wy, 3, 4, uc(120, 88, 24));
+        }
+        rect_(0, 150, 320, 90, uc(20, 20, 26));
+        for (int x = 0; x < 320; x += 40) rect_(x, 214, 20, 2, uc(84, 84, 70));
+        text2(160 - 12 * 8, 20, "TONY SOPRANO", uc(238, 238, 242));
+        text2(160 - 10 * 8, 42, "PRO SKATER", uc(255, 216, 60));
+        rect_(80, 68, 160, 2, uc(255, 216, 60));
+        text(160 - tlen("GLORIFIED CREW") * 4, 76, "GLORIFIED CREW", uc(200, 110, 60));
+        char b[64];
+        for (int i = 0; i < 3; i++) {
+            int y = 100 + i * 18;
+            if (i == sel) { rect_(60, y - 3, 200, 15, uc(46, 30, 62)); rect_(60, y - 3, 3, 15, uc(255, 216, 60)); }
+            if (i == 0) strcpy(b, "START GAME");
+            else if (i == 1) sprintf(b, "LEVEL %d: %s", CAMP_N ? level + 1 : 1, (CAMP_N && CAMP[level][0]) ? (const char *)CAMP[level] : "QUARRY PLAZA");
+            else strcpy(b, "CREDITS");
+            text(160 - tlen(b) * 4, y, b, i == sel ? uc(238, 238, 242) : uc(150, 152, 166));
+        }
+        text(160 - tlen("UP/DOWN CHOOSE   A SELECT   START SKATE") * 4, 160, "UP/DOWN CHOOSE   A SELECT   START SKATE", uc(160, 160, 170));
+        text(160 - tlen("LETTERS - COMBOS - GOALS") * 4, 172, "LETTERS - COMBOS - GOALS", uc(110, 112, 124));
+        text(160 - tlen("UNOFFICIAL FAN PARODY - NOT HBO") * 4, 194, "UNOFFICIAL FAN PARODY - NOT HBO", uc(120, 80, 80));
+        h_present(outb);
+    }
+}
+
 /* ---------------------------------------------------------------- entry point */
 void sk_run(void)
 {
     load_cfg(); load_campaign(); load_coach();
     CAMP_I = 0;
+    n64_title();
     reset_run();
     unsigned prevk = 0;
     for (;;) {

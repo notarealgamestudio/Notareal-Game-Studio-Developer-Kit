@@ -415,6 +415,52 @@
     "Wire a DS/N64 save backend.",
     "Install GBDK and PSn00bSDK to turn the last two monster kits into built ROMs."
    ]
+  },
+  {
+   "id": "2026-11-30-glorified-crew-title-locations",
+   "date": "2026-11-30",
+   "title": "Glorified Crew: title screen, menu, show locations and a Tony-shaped skater",
+   "request": "The Tony Soprano pro skater game should have a title screen and menu, 3D models of locations from the show, and look like Tony instead of a generic stick figure. Correction: Tony has no goatee.",
+   "status": "implemented; committed",
+   "goal": "Make the skate game read as the meme on both built consoles: a title card with a menu, four landmark builds matching the campaign names, and a heavy clean-shaven skater in a white polo and black slacks.",
+   "approach": [
+    "Read both skate engines first. The DS engine (engine/skate3d/source/skate3d.c) boots straight into a level (skate_boot calls skate_game directly), draws the rider with the shared wrestler model from npc_look/build_look, and builds one generic plaza for every campaign record. The N64 engine (engine/skate64/source/skate64.c) is a separate software renderer with its own draw_skater and build_park, also with no title screen.",
+    "Added a title screen and menu to the DS engine: dusk sky gradient, city skyline with lit windows, street, TONY SOPRANO / PRO SKATER / GLORIFIED CREW logo, and a three-item menu (Start, Level 1-4 with LEFT/RIGHT, Credits) with the controls and the unofficial-parody line. skate_boot now shows it before the first run; Credits has its own screen.",
+    "Added the same title and menu to the N64 engine (text2 helper for the 2x logo, same three items, its own credits screen) and made sk_run call it before reset_run.",
+    "Made the skater Tony: on campaign levels the look is overridden to a heavy build (1.44 width, 0.99 height), white polo, black slacks, dark short hair, gold accent, and clean-shaven (goatee 0 after the owner corrected an earlier wrong goatee). The N64 renderer gets the same colours, a wider torso and an extra belly box, plus dark hair.",
+    "Built four landmark models just beyond the back wall, chosen by campaign level: North Caldwell suburban houses with garages, driveways, hedges and a car; Satriale's butcher shop with striped awning, window, door, hanging pig sign and crates; Bada Bing with a dark club front, magenta neon sign, lit doorway and neon strips; Waste Management with a depot, dumpsters, a truck with a yellow nose, scrap piles and a chain fence. Same four in the N64 box renderer.",
+    "Fixed the N64 skate Makefile: it had an explicit recipe on nr_skate64_n64.z64 that copied a file the rule itself never built, so a clean build failed. Removed the recipe so libdragon's pattern rule builds the .z64, and the studio copies it to the engine folder.",
+    "Rebaked the Glorified Crew campaign into both freshly built engines, then verified each ROM and its SKCF/SKPK/SKLV/SKCH sections."
+   ],
+   "findings": [
+    "The game had no title screen at all on either console; the campaign loop went level -> results -> next level.",
+    "The parks were one generic plaza/bowl/street shape whatever the level name was, so Satriale's looked like any skatepark.",
+    "Both engines drive the rider from a small set of look parameters, so \"looks like Tony\" is build + colours + hair, not new geometry; the N64 renderer needed the extra belly box to read as heavy."
+   ],
+   "changes": [
+    "engine/skate3d/source/skate3d.c: landmarks(), title_paint(), credits_paint(), title_screen(), campaign look override, skate_boot shows the title.",
+    "engine/skate64/source/skate64.c: landmarks(), text2/n64_title/n64_credits, Tony colours + belly + hair in draw_skater, sk_run shows the title.",
+    "engine/skate64/n64/Makefile: removed the broken explicit .z64 recipe.",
+    "Rebuilt engine/skate3d/nr_skate3d.nds (365,468-byte Glorified Crew build) and engine/skate64/nr_skate64_n64.z64 (2,101,248 bytes), both with the four-level campaign."
+   ],
+   "verification": [
+    "DS: game/glorified_crew.nds 365,468 bytes, NRVerify OK, sections SKCF,SKPK,SKLV,SKCH, 2,144 bytes of game data.",
+    "N64: game/glorified_crew.z64 2,101,248 bytes, NRVerify OK, same four sections; strings show the four location names and GLORIFIED CREW.",
+    "test_skate64 6/0, test_skate_pro 15/0, test_skatepark 8/0, test_skate_template 79/0, test_monrpg 8/0."
+   ],
+   "limits": [
+    "No DS or N64 emulator in this workspace, so the title card, menu and landmarks have not been looked at on screen; only the builds and ROM data are verified.",
+    "The landmarks sit beyond the walls (out of reach) and are built from boxes, not modelled meshes; the sign text is not real lettering."
+   ],
+   "files": [
+    "ds/engine/skate3d/source/skate3d.c",
+    "ds/engine/skate64/source/skate64.c",
+    "ds/engine/skate64/n64/Makefile"
+   ],
+   "next": [
+    "Run both builds in melonDS / Ares and adjust the title layout and landmark scale by eye.",
+    "Replace the box landmarks with proper low-poly meshes if the box versions read too plainly."
+   ]
   }
  ]
 }

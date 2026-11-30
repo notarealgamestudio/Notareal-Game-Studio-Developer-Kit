@@ -461,6 +461,48 @@
     "Run both builds in melonDS / Ares and adjust the title layout and landmark scale by eye.",
     "Replace the box landmarks with proper low-poly meshes if the box versions read too plainly."
    ]
+  },
+  {
+   "id": "2026-11-30-ds-headless-screenshots",
+   "date": "2026-11-30",
+   "title": "Actually looking at the DS build: the headless DeSmuME harness runs here, and what it showed",
+   "request": "\"I thought the program had internal emulators for every system, wasn't that part of the plan\"",
+   "status": "investigated; fixes committed",
+   "goal": "Establish what emulation the studio really has, get the DS harness running on this machine, and fix what its screenshots exposed.",
+   "findings": [
+    "There is no emulator inside the studio, and the repo says so in so many words: docs/EMULATORS.md opens with \"There is no emulator inside Notareal Game Studio\" and notes it was written because \"every console has an emulator built in\" was not true. kit/nremu.js is an adapter layer: it launches emulators installed on the computer (RetroArch, Snes9x, mGBA, Mupen64Plus, Mednafen, DuckStation) and reports per-capability honesty; only the DS path can script input and take screenshots.",
+    "The DS harness (tools/dsrun.py, py-desmume) does work on this machine once LD_LIBRARY_PATH includes ds/.desmume-libs/usr/lib/x86_64-linux-gnu, which holds glib/GL/X11 that py-desmume needs. Without it the import fails with libglib-2.0.so.0, which is why earlier sessions concluded \"no emulator here\" and never looked at a screen. That conclusion was wrong.",
+    "Screenshots of the rebaked campaign confirmed the title card, menu, level switching and the Satriale's/North Caldwell gameplay screens. They also showed four real problems: the top screen was plain navy during the title, the menu rows sat on top of the skyline, goal text ran under the combo-coach column, and a score goal read \"GOAL: SCORE 18\" after a naive clip."
+   ],
+   "approach": [
+    "Ran tools/dsrun.py against the campaign ROM with SDL dummy drivers and LD_LIBRARY_PATH pointing at ds/.desmume-libs, taking shots every 40-60 frames, with scripted button ranges to move the menu.",
+    "Fixed the title: it now renders the neighbourhood on the top screen as a slow-orbit attract view (level changes reload the park behind the menu), keeps the menu on the bottom screen, and puts a dark panel behind the three rows so the city does not run through the text.",
+    "Fixed the HUD overlap: goal lines are clipped to the left column and score goals print as \"GOAL 1800\" instead of losing digits; combo-coach names and combos are clipped to their own column.",
+    "Stood the landmarks up (1.9x height, pushed 9 m back) on both engines so they clear the back wall and billboard.",
+    "Rebuilt both engines, rebaked both campaign ROMs, re-verified the sections, and re-ran the skate tests."
+   ],
+   "verification": [
+    "DS campaign ROM 366,492 bytes: SKCF 120, SKPK 224, SKLV 1348, SKCH 340, verify ok (only the usual \"game code not set\" warning).",
+    "N64 campaign ROM 2,101,248 bytes: same four sections, verify ok.",
+    "Screenshots (ds/build/shots): title with the park behind it and level 1/2 switching; North Caldwell and Satriale's gameplay.",
+    "test_skate64 6/0, test_skate_pro 15/0, test_skatepark 8/0, test_skate_template 79/0, test_kit 49/0."
+   ],
+   "limits": [
+    "The harness plays scripted frames; it is not an interactive emulator, so no one has played the game by hand.",
+    "The N64 build has no emulation path here at all (Mupen64Plus is not installed), so its landmarks and title remain build-verified only.",
+    "While driving into the planter/tree the camera ended up looking at sky (frames 470-519 of run r5); that camera case is a real open bug, not fixed by these changes.",
+    "The landmarks are still hard to see from inside the park: the back wall and billboard hide most of them even after the scale-up."
+   ],
+   "files": [
+    "ds/engine/skate3d/source/skate3d.c",
+    "ds/engine/skate64/source/skate64.c",
+    "ds/tools/dsrun.py"
+   ],
+   "next": [
+    "Fix the camera when the skater is jammed against an obstacle (sky-only view).",
+    "Move the landmarks to the side walls or into the park so they read during play.",
+    "Install Mupen64Plus if the N64 build should get the same visual check."
+   ]
   }
  ]
 }

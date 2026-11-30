@@ -203,6 +203,9 @@ static void bail(void)
  * 3 Waste Management. */
 static void landmarks(int which)
 {
+    glPushMatrix();                                     /* stood up and pushed back so the neighbourhood reads over the back wall */
+    glTranslatef(0, 0, -9.0f);
+    glScalef(1.2f, 1.9f, 1.0f);
     if (which == 0) {                                   /* suburban houses on a street with driveways and hedges */
         for (int k = 0; k < 3; k++) {
             float x0 = -14.0f + k * 14.0f, x1 = x0 + 10.0f, z0 = -27.0f, z1 = -20.5f;
@@ -249,6 +252,7 @@ static void landmarks(int which)
         for (int i = 0; i < 5; i++) box(6.0f + i * 1.6f, 0, -19.6f, 8.0f + i * 1.6f, 0.6f + i * 0.35f, -18.2f, 92 + i * 8, 86 + i * 6, 80 + i * 4);
         for (int i = 0; i < 10; i++) box(-18.0f + i * 4.0f, 0, -19.95f, -17.8f + i * 4.0f, 2.2f, -19.85f, 122, 126, 132);   /* chain fence */
     }
+    glPopMatrix(1);
 }
 
 static int tSkyL = -1, tLandL = -1;
@@ -410,6 +414,7 @@ static int goal_ok(int i)
     const Goal *g = &PK->goal[i]; int target = g->type == 0 && CF.goal ? CF.goal : g->val;
     switch (g->type) { case 0: return score >= target; case 1: return letters == 127; case 2: return did_dumpster; case 3: return best_combo >= g->val; case 4: return best_grind >= g->val; case 5: return best_manual >= g->val; default: return best_spin >= g->val; }
 }
+static void clip(char *s, int n) { int l = 0; while (s[l]) l++; if (l > n) s[n] = 0; }
 static void skate_hud(void)
 {
     u16 *real = fb; fb = ui_back;
@@ -431,7 +436,7 @@ static void skate_hud(void)
         int bx = 200 + (int)(bb * 48); fill_rect(fb, bx - 3, 109, bx + 3, 123, fabsf(bb) > 0.7f ? RGB15(31, 8, 8) : RGB15(10, 31, 12));
     }
     for (int i = 0; i < 7; i++) { char s[2] = { LWORD[i], 0 }; draw_text(fb, font_big_bin, 10 + i * 18, 102, s, (letters >> i) & 1 ? RGB15(31, 27, 6) : RGB15(8, 8, 12)); }
-    for (int i = 0; i < 3; i++) { char gl[64]; int ok = goal_ok(i); if (PK->goal[i].type == 0) sprintf(gl, "%s SCORE %d", ok ? "DONE:" : "GOAL:", CF.goal ? CF.goal : PK->goal[i].val); else sprintf(gl, "%s %s", ok ? "DONE:" : "GOAL:", PK->goal[i].text); draw_text(fb, font_ui_bin, 8, 121 + i * 10, gl, ok ? RGB15(10, 31, 12) : RGB15(22, 22, 28)); }
+    for (int i = 0; i < 3; i++) { char gl[64]; int ok = goal_ok(i); if (PK->goal[i].type == 0) sprintf(gl, "%s %d", ok ? "DONE" : "GOAL", CF.goal ? CF.goal : PK->goal[i].val); else { sprintf(gl, "%s %s", ok ? "DONE:" : "GOAL:", PK->goal[i].text); clip(gl, 14); } draw_text(fb, font_ui_bin, 8, 121 + i * 10, gl, ok ? RGB15(10, 31, 12) : RGB15(22, 22, 28)); }
     /* combo coach: seven cards on the right, the current move highlighted. This is the DS bottom screen's own UI. */
     int active = air ? 1 : grind >= 0 ? 3 : manual ? 4 : special >= 100 ? 6 : 0;
     draw_text(fb, font_ui_bin, 130, 22, "COMBO COACH", RGB15(24, 20, 8));
@@ -439,8 +444,9 @@ static void skate_hud(void)
         int y = 31 + i * 17; if (i == active) { fill_rect(fb, 128, y - 1, 252, y + 15, RGB15(18, 16, 6)); fill_rect(fb, 128, y - 1, 252, y, RGB15(31, 24, 8)); }
         fill_rect(fb, 132, y + 2, 145, y + 13, i == active ? RGB15(31, 24, 8) : RGB15(10, 10, 14));
         draw_text_c(fb, font_ui_bin, 138, y + 4, COACH_GLYPH[i], i == active ? RGB15(4, 4, 6) : RGB15(22, 23, 29));
-        draw_text(fb, font_ui_bin, 149, y + 1, COACH[i].name, i == active ? RGB15(31, 31, 31) : RGB15(20, 21, 27));
-        draw_text(fb, font_ui_bin, 149, y + 9, COACH[i].combo, i == active ? RGB15(31, 27, 10) : RGB15(14, 15, 20));
+        char cn[16], cc[16]; strcpy(cn, COACH[i].name); strcpy(cc, COACH[i].combo); clip(cn, 13); clip(cc, 13);
+        draw_text(fb, font_ui_bin, 149, y + 1, cn, i == active ? RGB15(31, 31, 31) : RGB15(20, 21, 27));
+        draw_text(fb, font_ui_bin, 149, y + 9, cc, i == active ? RGB15(31, 27, 10) : RGB15(14, 15, 20));
     }
     fill_rect(fb, 0, 156, 256, 192, RGB15(2, 2, 4)); fill_rect(fb, 0, 156, 256, 157, RGB15(8, 28, 12));
     draw_text(fb, font_ui_bin, 4, 159, COACH[active].hint, RGB15(24, 23, 18));
@@ -663,13 +669,8 @@ static void land(void)
 }
 
 static Look sk_look;
-static int skate_game(void)
+static void set_sk_look(void)
 {
-    if (CAMP_N) { select_level(CAMP_I); PK = &CUSTOM; }
-    else { load_custom_park(CF.park); PK = have_custom ? &CUSTOM : &PARKS[CF.park]; }
-    nrl = 0; for (int i = 0; i < PK->nrail && nrl < 10; i++) rl[nrl++] = PK->rail[i];
-    if (PK->qh > 0) { rl[nrl++] = (Rail){ -18, -14, 18, -14, PK->qh + 0.05f, 2 }; rl[nrl++] = (Rail){ -18, 14, 18, 14, PK->qh + 0.05f, 2 }; }
-    build_park();
     npc_look(&sk_look, CF.sex, CF.skin, CF.hair, CF.hairc, CF.eyes, CF.beard, CF.top, CF.pants, CF.boots, CF.height, CF.build);
     if (CAMP_N) {   /* Glorified Crew: heavy build, white polo, black slacks, dark short hair, clean-shaven, gold chain */
         sk_look.build = 1.44f; sk_look.height = 0.99f;
@@ -679,6 +680,15 @@ static int skate_game(void)
         build_look(&sk_look);
     }
     skater = &sk_look;
+}
+static int skate_game(void)
+{
+    if (CAMP_N) { select_level(CAMP_I); PK = &CUSTOM; }
+    else { load_custom_park(CF.park); PK = have_custom ? &CUSTOM : &PARKS[CF.park]; }
+    nrl = 0; for (int i = 0; i < PK->nrail && nrl < 10; i++) rl[nrl++] = PK->rail[i];
+    if (PK->qh > 0) { rl[nrl++] = (Rail){ -18, -14, 18, -14, PK->qh + 0.05f, 2 }; rl[nrl++] = (Rail){ -18, 14, 18, 14, PK->qh + 0.05f, 2 }; }
+    build_park();
+    set_sk_look();
     sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
     score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = CF.seconds * 60; best_combo = best_grind = best_manual = best_spin = gframes = mframes = 0; goal_done[0] = goal_done[1] = goal_done[2] = 0; special_on = 0;
     pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0;
@@ -858,6 +868,8 @@ static void title_paint(void)
     draw_text_c(fb, font_big_bin, 128, 38, "PRO SKATER", RGB15(31, 26, 4));
     fill_rect(fb, 52, 60, 204, 62, RGB15(31, 26, 4));
     draw_text_c(fb, font_ui_bin, 128, 66, "GLORIFIED CREW", RGB15(238 >> 3, 100 >> 3, 40 >> 3));
+    fill_rect(fb, 30, 90, 226, 136, RGB15(4, 4, 7));                         /* menu panel: text stays readable over the city */
+    fill_rect(fb, 30, 90, 226, 91, RGB15(20, 16, 6));
     {   /* menu */
         char b[48];
         for (int i = 0; i < 3; i++) {
@@ -888,10 +900,22 @@ static void credits_paint(void)
     for (int i = 0; i < (int)(sizeof L / sizeof L[0]); i++) draw_text_c(fb, font_ui_bin, 128, 44 + i * 12, L[i], i > 7 ? RGB15(16, 16, 22) : RGB15(24, 24, 28));
     fb = real; ui_flip(fb);
 }
+static void title_attract(int *shown)
+{
+    if (CAMP_I == *shown) return;
+    if (CAMP_N) { select_level(CAMP_I); PK = &CUSTOM; }
+    else { load_custom_park(CF.park); PK = have_custom ? &CUSTOM : &PARKS[CF.park]; }
+    nrl = 0; for (int i = 0; i < PK->nrail && nrl < 10; i++) rl[nrl++] = PK->rail[i];
+    if (PK->qh > 0) { rl[nrl++] = (Rail){ -18, -14, 18, -14, PK->qh + 0.05f, 2 }; rl[nrl++] = (Rail){ -18, 14, 18, 14, PK->qh + 0.05f, 2 }; }
+    build_park(); set_sk_look();
+    sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; grind = -1; grab = 0; bail_t = 0; manual = 0; crouch = 0; pitch_s = roll_s = spin = 0;
+    sk_m.init = 0; board_reset(); *shown = CAMP_I;
+}
 static void title_screen(void)
 {
-    menu_sel = 0;
+    menu_sel = 0; int shown = -1;
     for (;;) {
+        title_attract(&shown);                                     /* the park behind the menu, on the top screen */
         input_scan(); u32 kd = keys_down();
         if (kd & KEY_UP) menu_sel = (menu_sel + 2) % 3;
         if (kd & KEY_DOWN) menu_sel = (menu_sel + 1) % 3;
@@ -904,6 +928,7 @@ static void title_screen(void)
             return;
         }
         if (kd & KEY_B) return;
+        yaw = camyaw; skate_draw(); camyaw += 0.55f;               /* slow orbit of the neighbourhood behind the menu */
         title_paint(); swiWaitForVBlank(); frame++;
     }
 }

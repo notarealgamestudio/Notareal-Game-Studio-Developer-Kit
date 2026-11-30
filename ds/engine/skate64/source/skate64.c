@@ -220,8 +220,10 @@ static void tc(const float *p, int *o)      /* world -> camera space, 1/128 m un
 static void wpoly(const float *pts, int n, u16 col) { int v[12 * 3]; for (int i = 0; i < n && i < 12; i++) tc(pts + i * 3, v + i * 3); fill_poly(v, n, col); }
 typedef struct { float x0, y0, z0, x1, y1, z1, h0, h1; u16 col; u8 kind; } Prim;
 static Prim prim[220]; static int nprim;
+static int land_scale;              /* the landmarks are stood up and pushed back so they read over the back wall */
 static void pbox(float x0, float y0, float z0, float x1, float y1, float z1, u16 col)
 {
+    if (land_scale) { y0 *= 1.9f; y1 *= 1.9f; z0 -= 9.0f; z1 -= 9.0f; }
     if (nprim >= 220) return; Prim *p = &prim[nprim++]; p->kind = 0;
     p->x0 = x0; p->y0 = y0; p->z0 = z0; p->x1 = x1; p->y1 = y1; p->z1 = z1; p->h0 = p->h1 = 0; p->col = col;
 }
@@ -268,6 +270,7 @@ static void obox(float cx, float y0, float cz, float hx, float h, float hz, floa
  * 3 Waste Management. Same idea as the DS build, drawn with the N64 software renderer's shaded boxes. */
 static void landmarks(int which)
 {
+    land_scale = 1;
     if (which == 0) {
         for (int k = 0; k < 3; k++) {
             float x0 = -15.0f + k * 15.0f, x1 = x0 + 11.0f, z0 = -27.0f, z1 = -20.0f;
@@ -301,6 +304,7 @@ static void landmarks(int which)
         pbox(1.8f, 0.1f, -18.0f, 4.4f, 2.5f, -16.9f, uc(202, 188, 62));
         for (int i = 0; i < 5; i++) pbox(6.0f + i * 1.7f, 0, -19.6f, 8.2f + i * 1.7f, 0.7f + i * 0.4f, -18.2f, uc(92 + i * 8, 86 + i * 6, 80 + i * 4));
     }
+    land_scale = 0;
 }
 
 /* ---------------------------------------------------------------- park geometry */

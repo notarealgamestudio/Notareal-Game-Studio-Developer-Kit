@@ -45,12 +45,14 @@ static float surf(float x, float z, float *gx, float *gz)          // ground hei
     float az = fabsf(z), sgn = z < 0 ? -1.0f : 1.0f; *gx = 0; *gz = 0;
     if (az >= 12 && az < 14) { float u = (az - 12) * 0.5f; if (u > 0.985f) u = 0.985f; float r = sqrtf(1 - u * u); *gz = sgn * 1.1f * u / r; return 2.2f * (1 - r); }
     if (az >= 14) return 2.2f;
+    if (x > 7.0f && x < 9.0f && z > -5.6f && z < -4.4f) return 1.2f;      /* land on the dumpster instead of falling into it */
     if (fabsf(x) < 2.0f && az < 1.4f) { *gz = (z < 0 ? 1.0f : -1.0f) * 0.5f; return 0.7f * (1 - az / 1.4f); }
     return 0;
 }
 
 static void add_trick(const char *name, int pts)
 {
+    sfx(SFX_TRICK);
     combo_pts += pts; combo_n++;
     if (strlen(combo_str) + strlen(name) + 4 < sizeof combo_str) { if (combo_str[0]) strcat(combo_str, " + "); strcat(combo_str, name); }
     else strcpy(combo_str, name);
@@ -67,7 +69,7 @@ static void bank(void)
 static void board_reset(void) { for (int i = 0; i < 3; i++) bt[i] = bc[i] = 0; flip_comp[0] = flip_comp[1] = flip_comp[2] = 0; board_lift = 0; board_pitch_extra = 0; }
 static void bail(void)
 {
-    bail_t = 75; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; grab = 0; manual = 0; air = 0; vert = 0;
+    sfx(SFX_BAIL); bail_t = 75; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; grab = 0; manual = 0; air = 0; vert = 0;
     bx_w = sx; by_w = sy + 0.1f; bz_w = sz; bvx = sinf(yaw / DEG) * spd * 1.3f; bvz = cosf(yaw / DEG) * spd * 1.3f; bvy = 0.12f; bspin = 14;
     vy = 0; special = special * 2 / 3; say("BAIL!"); sk_m.init = 0;
 }
@@ -418,7 +420,7 @@ static int try_grind(u32 kh, int dirx)                    // snap to the nearest
 
 static void land(void)
 {
-    air = 0; vert = 0; vy = 0; grab = 0; air_t = 0;
+    air = 0; vert = 0; vy = 0; grab = 0; air_t = 0; sfx(SFX_LAND);
     float err = fabsf(bc[0] - bt[0]) + fabsf(bc[1] - bt[1]) + fabsf(bc[2] - bt[2]);
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
     if (err > 25 || sp > 55) { bail(); return; }
@@ -434,6 +436,7 @@ static void skate_run(const Look *who)
     sx = 3.5f; sz = 3; sy = 0; vy = 0; yaw = 180; yawvis = 180; camyaw = 180; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
     score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = 120 * 60; special_on = 0;
     pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0;
+    int prev_bgm = bgm_now(); bgm_start(5);                  /* punk rock for the run */
     say("2 MINUTE RUN. GO!");
     while (timer > 0) {
         frame++; timer--;
@@ -531,7 +534,14 @@ static void skate_run(const Look *who)
                 if (air) { fx = sinf((yaw - spin) / DEG); fz = cosf((yaw - spin) / DEG); }
                 float nx = sx + fx * spd, nz = sz + fz * spd;
                 over_dump = air && sy > 1.0f && nx > 6.8f && nx < 9.2f && nz > -5.8f && nz < -4.2f;
-                if (!over_dump && nx > 6.8f && nx < 9.2f && nz > -5.8f && nz < -4.2f && sy < 1.2f) { if (spd > 0.1f) bail(); else spd = 0; nx = sx; nz = sz; }
+#define IN_DUMP(x, z, m) ((x) > 6.75f - (m) && (x) < 9.25f + (m) && (z) > -5.85f - (m) && (z) < -4.15f + (m))
+                if (!over_dump && IN_DUMP(nx, nz, 0.25f) && sy < 1.1f) {                       /* a solid block: slide along it and get pushed clear, never stop dead against it */
+                    if (!IN_DUMP(nx, sz, 0.25f)) { nz = sz; spd *= 0.9f; }
+                    else if (!IN_DUMP(sx, nz, 0.25f)) { nx = sx; spd *= 0.9f; }
+                    else { nx = sx; nz = sz; if (!air && spd > 0.16f) bail(); else spd *= 0.4f; yaw += (dirx < 0 ? -7 : 7); yawvis = yaw; }
+                    if (fabsf(nx - sx) + fabsf(nz - sz) < 0.5f * spd) { yaw += (dirx < 0 ? -6 : 6); yawvis = yaw; spd *= 0.85f; }
+                    for (int k = 0; k < 24 && IN_DUMP(nx, nz, 0.25f); k++) { float ex = nx - 8.0f, ez = nz + 5.0f, l = sqrtf(ex * ex + ez * ez); if (l < 0.01f) { ex = 1; ez = 0; l = 1; } nx += ex / l * 0.12f; nz += ez / l * 0.12f; }
+                }
                 if (nx < -17.5f || nx > 17.5f) { yaw = -yaw; spin = -spin; nx = sx; spd *= 0.6f; yawvis = yaw; }
                 if (fabsf(nz) >= 14.0f) {                                           // over the coping: ride the lip or drop in
                     if (air) { nz = sz; yaw = 180 - yaw; spin = -spin; }
@@ -563,6 +573,7 @@ static void skate_run(const Look *who)
     draw_text_c(fb, font_ui_bin, 128, 130, "PRESS A", RGB15(20, 21, 27));
     for (int i = 0; i < 30; i++) { skate_draw(); swiWaitForVBlank(); }
     while (1) { input_scan(); if (keys_down() & (KEY_A | KEY_START | KEY_TOUCH)) break; frame++; skate_draw(); swiWaitForVBlank(); }
+    if (prev_bgm >= 0) bgm_start(prev_bgm); else bgm_stop();
 }
 
 // ================================================================ Joe's room

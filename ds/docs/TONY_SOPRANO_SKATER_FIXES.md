@@ -1,0 +1,29 @@
+# Tony Soprano Pro Skater (DS) - what was wrong, what fixed it
+
+Written for the studio AI's memory. Machine-readable versions: `FIXES` in `ds/kit/nrknowledge.js` (ids `ds-3d-*`, `ds-midi-music`, `ds-harness-keys-held`) and entry 11 in `ds/presets/studio_worklog.json`. Date: 2026-11-30.
+
+## The request
+Intro: Tony grinds the rim of the Soprano pool while ducks fly off, cut to him crashing through the Bada Bing doors and kickflipping onto the stage with two women dancing, then a title screen of Tony eating a sandwich in front of Satriale's pork store with his board against the building. Four levels that look like the show. Music: Sopranos theme on the intro and press-start screen, Goldfinger on the menu, two more songs on the levels.
+
+## Root causes found (in the order they bit)
+1. **Backdrop quads wrapped.** DS vertices are 16-bit fixed point with 12 fractional bits (+/-8 units). Engines scale metres by `SC = 0.25`, so the limit is +/-32 m. The park's sky walls and grass used +/-60 m, which wraps to -1/+1 unit: the skyline was an 8 m box around the origin, and in the new pool scene a lawn quad covered the water. Fix: all backdrop geometry inside +/-29 m (sky 28 m out, 24 m high). Applied to the park, too.
+2. **No way to stage a shot.** `skate_draw()` always used the follow camera and the park list. Fix: `scene` id, `cam_on/cam_p/cam_t`, `hide_rider`, and a `scene_extras()` hook. Each scene is its own recorded display list (`scenes_build`, 30000-word pool each) so `build_park`/`rec_reset` can't wipe it. `surf()` returns 0 while a scene is active.
+3. **Polygon budget.** 2048 polys / 6144 vertices per frame, each `box()` is 6 quads. Floors and walls are single flat quads (`flat`, `zq`, `xq`), lettering is a 5x7 block font merged into runs (`sign_text`).
+4. **Wrong texture/level sameness.** All four levels shared one plaza. Added `level_dress()` (far-wall dressing per level: Soprano hedge/trees/pool, Satriale's brick row, Bada Bing dark brick and neon, Barone yard and truck), per-level ground tint, and facade signs on each landmark (`txt_lm=1` maps `sign_text` onto the building's axes; reading direction is -u).
+5. **Cutscene design.** Shots are per-frame scripts (position, pose flags, camera). Pool: grind pose on the coping (`grind=0`, `sy=0.12`), ducks take off by distance to Tony. Club: doors are two rotating leaves plus splinters, kickflip arc `sy = 0.5*f + 1.35*sin(pi*f)` so he clears the 0.5 m stage lip and lands on it. Title: Tony drawn in `scene_extras` with a custom pose, sandwich boxes follow the raised arm, board stands on its nose rotated 75 degrees.
+6. **Title flow.** Added a PRESS START phase over the sandwich scene; START there switches music and shows the menu.
+
+## Music
+- `ds/kit/nrmidi.js`: MIDI -> `MUSC` section. Drums (GM numbers) -> kick/snare/hat/clap; melodic tracks -> bass (name or avg pitch < 48), pad (chordy, >30% overlapping notes), lead. 60 Hz clock, 3-4 bytes/event, thinned (hats, pads, minor leads, then length) until under a per-song byte budget (13,000 B, max 180 s).
+- `theme.c`: `mus_play(n)`, `mus_stop()`, `mus_tick()` (called once per drawn frame from `skate_draw`), `mus_count()`. Uses the existing wavetable voices and drum samples; channels 0-10 and 15 are music, 11-14 sound effects.
+- Song order in the data: 0 intro + press-start, 1 menu, 2 even levels, 3 odd levels. `tools/build_soprano.js` picks files named `intro*`, `menu*`, `level1*`, `level2*` from `--music` (default `ds/examples/tony_music`); no folder = no music.
+- The MIDI files are copyrighted songs and are NOT committed.
+
+## How it was checked, and what was not
+Checked: `make -C engine/skate3d`, `build_soprano.js` verify (sections incl. MUSC, 34,864/65,536 B), DeSmuME screenshots of the pool shot, club shot, press-start, menu and level 1, and the ARM7 mailbox (wr advances, rd catches up, backlog 0 over 600 frames).
+Not checked: audio by ear (headless emulator), levels 2-4 far-wall dressing and tints in-game, real hardware. Moveset still lacks revert, wallride and lip tricks. The N64 skate build has none of this and still has the red band at the bottom of the screen.
+
+## Reusable lessons
+- If a DS 3D object appears tiny, mirrored or in the wrong place, look for coordinates over 32 m (x0.25).
+- Test harness: tap keys ~8 frames with ~14 between, wait ~260 frames for splash+intro, one emulator per process.
+- Never claim sound works from a headless run; check the mailbox and say audio was not heard.

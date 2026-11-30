@@ -604,6 +604,14 @@
    "what": "Root cause of the invisible landmarks: the park is a packed display list whose recorder keeps vertex data only, so glTranslate/glRotate/glScale issued while recording are dropped - every earlier 'move' left the models on the back wall. On top of that the follow camera's 48-degree view means anything at the side walls is outside the frame unless the skater turns. The landmarks are now compact box models placed by coordinate against both side walls (x +/-17.05..18.9, z -6..6), colour-coded per neighbourhood (beige clapboard house, brick storefront with awning, dark club with magenta neon, depot with yellow fascia) so they read as soon as the camera faces the wall.",
    "still_open": "Verified from the DS harness: the four neighbourhoods are visible when the skater turns toward a side wall (screenshots in build/shots/neighbourhoods). They are still small in a 36 m park and invisible while riding straight, so the next pass should mirror them onto the far ends of the park as well. N64 (skate64.c) is not mirrored yet.",
    "checks": "make -C engine/skate3d ok; glorified_crew.nds rebaked 365,468 B verify OK; harness screenshots per level"
+  },
+  {
+   "id": 11,
+   "title": "Tony Soprano Pro Skater DS: storyboard intro, title, per-level dressing, MIDI music",
+   "date": "2026-11-30",
+   "what": "Asked for: intro = Tony grinding the pool rim as ducks fly off, cut to him crashing through the Bada Bing doors and kickflipping onto the stage with two dancers, then a title of Tony eating a sandwich outside Satriale's with his board against the wall; four levels that look like the show; four MIDI songs (Sopranos theme on intro + press-start, Goldfinger on the menu, Dre/Primus on levels). Found first that every big sky/grass quad used +/-60 m coordinates, which wrap in the DS 16-bit vertex format (+/-32 m at our scale), so the skyline was an 8 m box and a lawn quad covered the pool: all backdrop geometry now stays inside +/-29 m. Added storyboard scenes (own display lists, camera override, scene_extras hook), block-font sign lettering, per-level far-wall dressing and ground tint, a title press-start phase, a MIDI converter (kit/nrmidi.js) and a player (theme.c mus_play/mus_tick) fed by a MUSC data section. Full write-up: ds/docs/TONY_SOPRANO_SKATER_FIXES.md.",
+   "still_open": "Audio was not heard (headless emulator): only checked that music commands reach ARM7 with zero ring backlog. Levels 2-4 far-wall dressing and tints were not viewed in-game (only level 1 and the title scene). Moveset is not the full Tony Hawk set (no revert, wallride, lip tricks). N64 skate64 has none of this and still has the red band at the bottom; waiting for photos from screen-test.z64.",
+   "checks": "make -C engine/skate3d ok; build_soprano verify ok sections SKCF,SKPK,SKLV,SKCH,SKLM,ASET,MUSC (34,864/65,536 B); emulator screenshots of pool shot, club shot, press-start, menu, level 1; mailbox wr/rd backlog 0 over 600 frames"
   }
  ]
 }

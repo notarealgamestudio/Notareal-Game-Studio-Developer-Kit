@@ -257,9 +257,10 @@ static void landmarks(int which)
 }
 
 static int tSkyL = -1, tLandL = -1;
+static u32 park_pool[70000];                  /* the park's display list lives here, not in the shared pool the body uses */
 static void build_park(void)
 {
-    rec_reset();
+    rec_pool(park_pool);
     const Park *K = PK; float qh = K->qh;
     if (tSkyL < 0) {   // the shared asset library: skyline backdrop + land type (loaded once, before the display list starts)
         const unsigned char *aS = aset_tex(nr_gamedata, ASET_SKY), *aL = aset_tex(nr_gamedata, ASET_LAND);
@@ -411,6 +412,7 @@ static void build_park(void)
     }
     landmarks(CAMP_N ? (CAMP_I & 3) : (CF.park & 3));
     dl_park = rec_end();
+    rec_pool(NULL);
 }
 static const char *LWORD = "SKATERS";
 static int goal_ok(int i)
@@ -706,6 +708,7 @@ static void set_sk_look(void)
     /* build_park() resets the shared display-list pool, so the body lists recorded before it would be overwritten by
      * the new park (the skater vanished and later frames drew nothing). Rebuild them after the park, every time. */
     memset(sk_look.dl, 0, sizeof sk_look.dl);
+    rec_reset();
     npc_look(&sk_look, CF.sex, CF.skin, CF.hair, CF.hairc, CF.eyes, CF.beard, CF.top, CF.pants, CF.boots, CF.height, CF.build);
     build_look(&sk_look);
     if (CAMP_N) {   /* Glorified Crew: heavy build, white polo, black slacks, dark short hair, clean-shaven, gold chain */

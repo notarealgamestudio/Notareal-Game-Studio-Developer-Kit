@@ -523,12 +523,14 @@
     "Turned the tall planter trees into knee-high flower beds so nothing in the park can stand between the camera and the skater.",
     "Extended the 3D far plane from 40 to 220 so the skyline backdrop at +/-60 m is not clipped.",
     "Rebuilt the skater body display lists after every park build (the shared pool is reset by build_park).",
-    "Verified each step in the headless harness with the same scripted input (START at frame 200, UP held 240-420) and before/after frame sets."
+    "Verified each step in the headless harness with the same scripted input (START at frame 200, UP held 240-420) and before/after frame sets.",
+    "Gave the park its own display-list pool (park_pool) so a park rebuild can never overwrite the body lists, and reset the shared pool before rebuilding the body."
    ],
    "verification": [
     "DS campaign ROM rebuilt: 367,516 bytes, sections SKCF 120 / SKPK 224 / SKLV 1348 / SKCH 340, verify ok.",
     "Harness screenshots ds/build/shots/r5_* (before) and ds/build/shots/final_* (after): the camera no longer sits inside the planter and the skater stays in frame in the frames where it previously filled the screen with green.",
-    "test_skate64 6/0, test_skate_pro 15/0, test_skatepark 8/0, test_skate_template 79/0."
+    "test_skate64 6/0, test_skate_pro 15/0, test_skatepark 8/0, test_skate_template 79/0.",
+    "After the pool split, 4 of 6 sampled frames of the same run show the skater and the park; frames 530 and 585 are still empty sky."
    ],
    "limits": [
     "NOT fixed: frames 530 and 585 of the same run still show a completely empty 3D view above a live HUD.",

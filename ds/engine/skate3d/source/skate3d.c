@@ -145,9 +145,18 @@ static const Look *skater;
 static float s_ph = 0.85f, s_hipB = 20, s_hipF = 30, s_spread = 10;
 static Motion sk_m;
 static int best_combo, best_grind, best_manual, best_spin, gframes, mframes, goal_done[3];
+/* ---- storyboard scenes (intro + title): their own small display lists, camera and extras, so the park is untouched */
+static int scene;                          /* 0 = the park, 1 = pool rim, 2 = Bada Bing, 3 = pork store (title) */
+static int cam_on, hide_rider;
+static float cam_p[3], cam_t[3], scene_t;
+static const u32 *dl_scene[4];
+static u32 scene_pool[3][30000];
+static void scene_extras(void);
+static void make_dancers(void);
 static float surf(float x, float z, float *gx, float *gz)          // ground height under (x, z) and its slope
 {
     float az = fabsf(z), sgn = z < 0 ? -1.0f : 1.0f, qh = PK->qh; *gx = 0; *gz = 0;
+    if (scene) return 0;                                       /* the storyboard scenes are flat */
     if (qh > 0) {
         if (az >= 12 && az < 14) { float u = (az - 12) * 0.5f; if (u > 0.985f) u = 0.985f; float r = sqrtf(1 - u * u); *gz = sgn * (qh * 0.5f) * u / r; return qh * (1 - r); }
         if (az >= 14) return qh;
@@ -210,6 +219,43 @@ static float lmx, lmz;               /* anchor: the middle of the facade's front
 static float lux, luz;               /* u axis: along the facade (across the way the skater faces) */
 static float lvx, lvz;               /* v axis: away from the park (the building's depth) */
 static float lm_su = 1, lm_sh = 1;    /* the building is authored 9 m wide and 5.6 m tall, then scaled to fit */
+static const struct { char c; unsigned char r[7]; } GLY5[] = {
+    { 'A', { 14, 17, 17, 31, 17, 17, 17 } }, { 'B', { 30, 17, 17, 30, 17, 17, 30 } }, { 'D', { 30, 17, 17, 17, 17, 17, 30 } },
+    { 'E', { 31, 16, 16, 30, 16, 16, 31 } }, { 'G', { 14, 17, 16, 23, 17, 17, 14 } }, { 'I', { 31, 4, 4, 4, 4, 4, 31 } },
+    { 'K', { 17, 18, 20, 24, 20, 18, 17 } }, { 'L', { 16, 16, 16, 16, 16, 16, 31 } }, { 'N', { 17, 25, 21, 19, 17, 17, 17 } },
+    { 'O', { 14, 17, 17, 17, 17, 17, 14 } }, { 'P', { 30, 17, 17, 30, 16, 16, 16 } }, { 'R', { 30, 17, 17, 30, 20, 18, 17 } },
+    { 'S', { 15, 16, 16, 14, 1, 1, 30 } }, { 'T', { 31, 4, 4, 4, 4, 4, 4 } }, { '\'', { 4, 4, 8, 0, 0, 0, 0 } },
+};
+static int txt_lm;                       /* 1: lettering goes on the landmark's facade (building axes), 0: flat in world x/y/z */
+static float txt_cx;
+static void TV(float x, float y, float z);
+static void sign_text(float cx, float y0, float z, float cell, const char *s, int r, int g, int b)
+{
+    int n = strlen(s); float x = cx - (n * 6 - 1) * cell * 0.5f; txt_cx = cx;
+    BIND(0); BEGIN(GL_QUADS); C(r, g, b);
+    for (int i = 0; s[i]; i++, x += 6 * cell) {
+        const unsigned char *rw = 0;
+        for (unsigned k = 0; k < sizeof GLY5 / sizeof GLY5[0]; k++) if (GLY5[k].c == s[i]) rw = GLY5[k].r;
+        if (!rw) continue;
+        for (int row = 0; row < 7; row++) {
+            float y = y0 + (6 - row) * cell; int bit = 0;
+            while (bit < 5) {
+                if (!((rw[row] >> (4 - bit)) & 1)) { bit++; continue; }
+                int e = bit; while (e < 5 && ((rw[row] >> (4 - e)) & 1)) e++;
+                float xa = x + bit * cell, xb = x + e * cell;
+                TV(xa, y, z); TV(xb, y, z); TV(xb, y + cell, z); TV(xa, y + cell, z);
+                bit = e;
+            }
+        }
+    }
+    END();
+}
+static void TV(float x, float y, float z)
+{
+    if (!txt_lm) { V(x, y, z); return; }
+    float u = (2 * txt_cx - x) * lm_su;                     /* the viewer faces +v, so his right is -u */
+    V(lmx + lux * u + lvx * z, y * lm_sh, lmz + luz * u + lvz * z);
+}
 static void mb(float u0, float y0, float v0, float u1, float y1, float v1, int r, int g, int b)
 {
     u0 *= lm_su; u1 *= lm_su; y0 *= lm_sh; y1 *= lm_sh;
@@ -264,14 +310,18 @@ static void landmark_body(int which)
         mb(-2.9f, 3.9f, -0.3f, 2.9f, 4.9f, -0.02f, 240, 236, 228);                       /* sign board */
         mb(-2.1f, 4.05f, -0.36f, 2.1f, 4.7f, -0.08f, 226, 132, 150);                     /* sign lettering */
         mb(-4.6f, 0, -1.0f, -3.9f, 1.1f, 3.0f, 154, 122, 82);                          /* pork-store crates */
+        txt_lm = 1; sign_text(0, 4.1f, -0.37f, 0.098f, "SATRIALE'S", 176, 36, 36); txt_lm = 0;
     } else if (decor == 2) {
         mb(-4.3f, 3.6f, -0.32f, 4.3f, 4.6f, -0.02f, r[0], r[1], r[2]);                    /* neon band in the roof colour */
         mb(-1.2f, 0, -0.24f, 1.2f, 2.7f, -0.02f, d[0], d[1], d[2]);                       /* lit doorway */
+        mb(-3.8f, 3.65f, -0.36f, 3.8f, 4.55f, -0.3f, 24, 10, 20);                          /* dark backing for the neon letters */
+        txt_lm = 1; sign_text(0, 3.72f, -0.38f, 0.125f, "BADA BING", 255, 80, 170); txt_lm = 0;
         for (int i = 0; i < 3; i++) mb(-4.0f + i * 2.8f, 0.8f, -0.12f, -3.5f + i * 2.8f, 3.4f, 0.02f, 236, 90, 220);
     } else if (decor == 3) {
         mb(-4.4f, 3.9f, -0.3f, 4.4f, 5.0f, -0.02f, r[0], r[1], r[2]);                    /* depot fascia */
         for (int i = 0; i < 3; i++) mb(-4.0f + i * 2.8f, 0, -0.9f, -2.8f + i * 2.8f, 1.4f, 1.6f, 44, 124, 66);  /* dumpsters */
         mb(2.2f, 0, -0.26f, 4.2f, 2.8f, -0.02f, 92, 92, 98);                              /* roller door */
+        txt_lm = 1; sign_text(0, 4.0f, -0.34f, 0.14f, "BARONE", 30, 30, 44); txt_lm = 0;
     } else {
         mb(-4.4f, 0, -1.0f, -3.4f, 1.2f, 3.0f, 46, 132, 64);                            /* hedge by the house */
         mb(-4.2f, 5.6f, -0.2f, -0.4f, 7.0f, 1.6f, r[0], r[1], r[2]);                    /* gable in the roof colour */
@@ -297,6 +347,7 @@ static void landmarks(int which)
 
 static int tSkyL = -1, tLandL = -1;
 static u32 park_pool[70000];                  /* the park's display list lives here, not in the shared pool the body uses */
+static void level_dress(int which);
 static void build_park(void)
 {
     rec_pool(park_pool);
@@ -314,13 +365,14 @@ static void build_park(void)
     if (tS) {
         BIND(tS); BEGIN(GL_QUADS);
         for (int k = 0; k < 4; k++) {
-            float e = 60, ax = k == 0 ? -e : k == 1 ? e : k == 2 ? e : -e, az = k == 0 ? -e : k == 1 ? -e : k == 2 ? e : e, bx = k == 0 ? e : k == 1 ? e : k == 2 ? -e : -e, bz = k == 0 ? -e : k == 1 ? e : k == 2 ? e : -e;
-            C(255, 255, 255); T(0, 64); V(ax, -1, az); T(128, 64); V(bx, -1, bz); T(128, 0); V(bx, 30, bz); T(0, 0); V(ax, 30, az);
+            float e = 28, ax = k == 0 ? -e : k == 1 ? e : k == 2 ? e : -e, az = k == 0 ? -e : k == 1 ? -e : k == 2 ? e : e, bx = k == 0 ? e : k == 1 ? e : k == 2 ? -e : -e, bz = k == 0 ? -e : k == 1 ? e : k == 2 ? e : -e;
+            C(255, 255, 255); T(0, 64); V(ax, -1, az); T(128, 64); V(bx, -1, bz); T(128, 0); V(bx, 24, bz); T(0, 0); V(ax, 24, az);
         }
         END(); BIND(0);
     }
     if (tL) {
-        BIND(tL); BEGIN(GL_QUADS); C(255, 255, 255);
+        { static const unsigned char TINT[4][3] = { { 255, 255, 255 }, { 255, 238, 216 }, { 188, 170, 218 }, { 238, 234, 192 } };   /* each place has its own ground */
+          BIND(tL); BEGIN(GL_QUADS); C(TINT[lm_which & 3][0], TINT[lm_which & 3][1], TINT[lm_which & 3][2]); }
         for (int j = -5; j < 5; j++) for (int i = -6; i < 6; i++) { float x0 = i * 3.0f, z0 = j * 2.8f; T(0, 0); V(x0, 0, z0); T(64, 0); V(x0 + 3.0f, 0, z0); T(64, 64); V(x0 + 3.0f, 0, z0 + 2.8f); T(0, 64); V(x0, 0, z0 + 2.8f); }
         END(); BIND(0);
     }
@@ -338,7 +390,7 @@ static void build_park(void)
         C(g, g + 8, g + 30); V(x0, 0, -58); V(x0 + 7, 0, -58); V(x0 + 7, h, -58); V(x0, h, -58);
         C(g - 10, g, g + 24); V(x0, 0, 58); V(x0 + 7, 0, 58); V(x0 + 7, h * 0.8f, 58); V(x0, h * 0.8f, 58);
     }
-    C(96, 110, 80); V(-60, -0.02f, -60); V(60, -0.02f, -60); V(60, -0.02f, 60); V(-60, -0.02f, 60);   // grass beyond the walls
+    C(96, 110, 80); V(-29, -0.02f, -29); V(29, -0.02f, -29); V(29, -0.02f, 29); V(-29, -0.02f, 29);   // grass beyond the walls
     // smooth concrete slab: 1.5 m tiles with per-corner tone variation
     for (int j = -5; j < (tL ? -5 : 5); j++) for (int i = -6; i < 6; i++) {
         float x0 = i * 3.0f, z0 = j * 2.8f;
@@ -451,6 +503,7 @@ static void build_park(void)
         box(x - 1, 0.42f, 7.6f, x + 1, 0.5f, 8.1f, 150, 100, 60);
         box(x - 0.9f, 0, 7.7f, x - 0.8f, 0.42f, 8.0f, 60, 60, 66); box(x + 0.8f, 0, 7.7f, x + 0.9f, 0.42f, 8.0f, 60, 60, 66);
     }
+    level_dress(lm_which);
     landmarks(lm_which);
     dl_park = rec_end();
     rec_pool(NULL);
@@ -567,7 +620,9 @@ static int cam_hit(float x, float y, float z)
 }
 static void skate_draw(void)
 {
+    mus_tick();
     glClearColor(12, 18, 30, 31);
+    if (scene == 2) glClearColor(3, 2, 4, 31); else if (scene) glClearColor(14, 20, 31, 31);
     float d = yaw - camyaw; while (d > 180) d -= 360; while (d < -180) d += 360;
     if (!air) camyaw += d * 0.06f;
     float fx = sinf(camyaw / DEG), fz = cosf(camyaw / DEG);
@@ -590,8 +645,9 @@ static void skate_draw(void)
     float cx = sx + ox * lim, cz = sz + oz * lim;
     if (cy < 3.2f) cy = 3.2f;
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
-    gluLookAt(cx * SC, cy * SC, cz * SC, sx * SC, (sy * 0.7f + 1.0f) * SC, sz * SC, 0, 1, 0);
-    glCallList(dl_park);
+    if (cam_on) gluLookAt(cam_p[0] * SC, cam_p[1] * SC, cam_p[2] * SC, cam_t[0] * SC, cam_t[1] * SC, cam_t[2] * SC, 0, 1, 0);
+    else gluLookAt(cx * SC, cy * SC, cz * SC, sx * SC, (sy * 0.7f + 1.0f) * SC, sz * SC, 0, 1, 0);
+    glCallList(scene ? dl_scene[scene] : dl_park);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(4)); glBindTexture(0, 0);
     for (int i = 0; i < 7; i++) if (!((letters >> i) & 1)) {
         float b = sinf(frame * 0.1f + i) * 0.15f;
@@ -671,7 +727,8 @@ static void skate_draw(void)
     } else if (air) { float tp = vy * 220; if (tp > 40) tp = 40; if (tp < -40) tp = -40; if (vert) tp *= 0.8f; pitch_s += (tp - pitch_s) * 0.15f; roll_s *= 0.9f; }
     else { pitch_s *= 0.8f; roll_s *= 0.8f; }
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(5)); glBindTexture(0, 0);
-    if (!bail_t) {
+    if (hide_rider) { }
+    else if (!bail_t) {
         glPushMatrix();
         glTranslatef(sx * SC, sy * SC, sz * SC);
         glRotateY(yawvis);
@@ -701,7 +758,7 @@ static void skate_draw(void)
         draw_board(0);
         glPopMatrix(1);
     }
-    if (!bail_t && fabsf(gz) < 0.4f && fabsf(gx) < 0.4f) {                       // blob shadow on the ground
+    if (!bail_t && !scene && fabsf(gz) < 0.4f && fabsf(gx) < 0.4f) {                       // blob shadow on the ground
         float gy = surf(sx, sz, &gx, &gz) + 0.012f, base = 0;
         glPolyFmt(POLY_ALPHA(12) | POLY_CULL_NONE | POLY_ID(6)); glBindTexture(0, 0);
         glBegin(GL_QUADS); glColor3b(0, 0, 0);
@@ -713,6 +770,7 @@ static void skate_draw(void)
         }
         glEnd();
     }
+    if (scene) scene_extras();
     glFlush(0);
 }
 
@@ -768,6 +826,7 @@ static void set_sk_look(void)
     }
     build_look(&sk_look);
     skater = &sk_look;
+    make_dancers();
 }
 /* the campaign record or the free-skate park, with its rails - shared by the game and the title's attract mode */
 static void load_park(void)
@@ -782,6 +841,7 @@ static int skate_game(void)
     load_park();
     build_park();
     set_sk_look();
+    mus_play(2 + ((CAMP_N ? CAMP_I : CF.park) & 1));          /* Dre on the even levels, Primus on the odd ones */
     sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
     score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = CF.seconds * 60; best_combo = best_grind = best_manual = best_spin = gframes = mframes = 0; goal_done[0] = goal_done[1] = goal_done[2] = 0; special_on = 0;
     pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0;
@@ -942,6 +1002,7 @@ static const char *level_name(int i)
     if (i < 0 || i >= CAMP_N) i = 0;
     return CAMP[i][0] ? (const char *)CAMP[i] : "GLORIFIED CREW";
 }
+static int title_phase;                      /* 0 = PRESS START over the sandwich scene, 1 = the menu */
 static void title_paint(void)
 {
     u16 *real = fb; fb = ui_back;
@@ -963,6 +1024,11 @@ static void title_paint(void)
     draw_text_c(fb, font_big_bin, 128, 38, "PRO SKATER", RGB15(31, 26, 4));
     fill_rect(fb, 52, 60, 204, 62, RGB15(31, 26, 4));
     draw_text_c(fb, font_ui_bin, 128, 66, "GLORIFIED CREW", RGB15(238 >> 3, 100 >> 3, 40 >> 3));
+    if (!title_phase) {
+        if ((frame >> 5) & 1) draw_text_c(fb, font_big_bin, 128, 100, "PRESS START", RGB15(31, 31, 31));
+        draw_text_c(fb, font_ui_bin, 128, 178, "UNOFFICIAL FAN PARODY - NOT HBO", RGB15(16, 10, 10));
+        fb = real; ui_flip(fb); return;
+    }
     fill_rect(fb, 30, 90, 226, 136, RGB15(4, 4, 7));                         /* menu panel: text stays readable over the city */
     fill_rect(fb, 30, 90, 226, 91, RGB15(20, 16, 6));
     {   /* menu */
@@ -1009,9 +1075,292 @@ static void title_attract(int *shown)
  * it, then drops into a long manual that the camera tracks three-quarter front. Every frame is scripted here -
  * position, pose, board flip, camera aim - so nothing touches the saved game state, and any button skips
  * straight to the menu. */
-#define CS_LEN 216
+#define CS_POOL 112
+#define CS_LEN (CS_POOL + 98)
 static float cs_ease(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3.0f - 2.0f * t); }
 static float cs_lerp(float a, float b, float t) { return a + (b - a) * t; }
+/* ================================================================ storyboard scenes
+ * Three places from the show, each its own recorded display list (viewed from +z, x to the right):
+ *   1 the Soprano pool: stone coping to grind, a house behind, ducks on the water
+ *   2 the Bada Bing: swinging doors, a raised stage, two poles, the neon sign
+ *   3 Satriale's: brick front, striped awning, SATRIALE'S sign, street and curb
+ * The lettering is a 5x7 block font drawn as flat quads, so a sign costs a few dozen polygons, not hundreds. */
+static void flat(float x0, float z0, float x1, float z1, float y, int r, int g, int b)           /* horizontal quad */
+{ BIND(0); BEGIN(GL_QUADS); C(r, g, b); V(x0, y, z0); V(x1, y, z0); V(x1, y, z1); V(x0, y, z1); END(); }
+static void zq(float x0, float y0, float x1, float y1, float z, int r, int g, int b)             /* wall facing +z */
+{ BIND(0); BEGIN(GL_QUADS); C(r, g, b); V(x0, y0, z); V(x1, y0, z); V(x1, y1, z); V(x0, y1, z); END(); }
+static void xq(float x, float y0, float z0, float y1, float z1, int r, int g, int b)             /* wall facing +x */
+{ BIND(0); BEGIN(GL_QUADS); C(r, g, b); V(x, y0, z0); V(x, y0, z1); V(x, y1, z1); V(x, y1, z0); END(); }
+static void sky_quads(void)
+{
+    if (!tSkyL) return;
+    BIND(tSkyL); BEGIN(GL_QUADS);
+    for (int k = 0; k < 4; k++) {
+        float e = 28, ax = k == 0 ? -e : k == 1 ? e : k == 2 ? e : -e, az = k == 0 ? -e : k == 1 ? -e : k == 2 ? e : e, bx = k == 0 ? e : k == 1 ? e : k == 2 ? -e : -e, bz = k == 0 ? -e : k == 1 ? e : k == 2 ? e : -e;
+        C(255, 255, 255); T(0, 64); V(ax, -1, az); T(128, 64); V(bx, -1, bz); T(128, 0); V(bx, 24, bz); T(0, 0); V(ax, 24, az);
+    }
+    END(); BIND(0);
+}
+static void tree(float x, float z, float s)
+{
+    box(x - 0.18f * s, 0, z - 0.18f * s, x + 0.18f * s, 2.4f * s, z + 0.18f * s, 96, 70, 46);
+    box(x - 1.2f * s, 2.2f * s, z - 1.2f * s, x + 1.2f * s, 3.6f * s, z + 1.2f * s, 52, 112, 58);
+    box(x - 0.8f * s, 3.6f * s, z - 0.8f * s, x + 0.8f * s, 4.5f * s, z + 0.8f * s, 66, 130, 68);
+}
+static void win(float x0, float y0, float x1, float y1, float z, int lit)
+{
+    zq(x0 - 0.12f, y0 - 0.12f, x1 + 0.12f, y1 + 0.12f, z + 0.01f, 236, 232, 220);
+    zq(x0, y0, x1, y1, z + 0.03f, lit ? 250 : 120, lit ? 226 : 150, lit ? 150 : 176);
+    zq(x0 + (x1 - x0) * 0.48f, y0, x0 + (x1 - x0) * 0.52f, y1, z + 0.05f, 236, 232, 220);
+}
+static void geo_pool(void)
+{
+    sky_quads();
+    flat(-29, -29, 29, -10, -0.03f, 74, 124, 62); flat(-29, -10, -16, 29, -0.03f, 74, 124, 62);     /* lawn around the deck (every coordinate stays inside +/-32 m: the DS vertex format wraps past that) */
+    flat(16, -10, 29, 29, -0.03f, 74, 124, 62); flat(-16, 9.5f, 16, 29, -0.03f, 74, 124, 62);
+    flat(-16, -10, 16, 0, 0, 196, 190, 178); flat(-16, 0, -8, 9.5f, 0, 196, 190, 178); flat(8, 0, 16, 9.5f, 0, 196, 190, 178); flat(-8, 7, 8, 9.5f, 0, 196, 190, 178);
+    flat(-8, 0, 8, 7, -0.55f, 46, 138, 204);                                         /* the water */
+    for (int i = 0; i < 5; i++) flat(-7.4f + i * 3.2f, 1.2f + (i & 1) * 2.5f, -5.6f + i * 3.2f, 1.45f + (i & 1) * 2.5f, -0.54f, 120, 200, 238);
+    zq(-8, -0.55f, 8, 0, -0.01f, 120, 196, 226);                                     /* tiled inside wall, far side */
+    xq(-7.99f, -0.55f, 0, 0, 7, 100, 180, 214); xq(7.99f, -0.55f, 0, 0, 7, 100, 180, 214);
+    box(-8.3f, 0, -0.32f, 8.3f, 0.12f, 0.02f, 226, 218, 202);                       /* the coping Tony grinds on */
+    box(-8.3f, 0, 0.02f, -7.98f, 0.12f, 7.2f, 226, 218, 202); box(7.98f, 0, 0.02f, 8.3f, 0.12f, 7.2f, 226, 218, 202);
+    box(-8.3f, 0, 7.0f, 8.3f, 0.12f, 7.3f, 226, 218, 202);
+    /* the house: stone, a gable, a patio of French doors, lit windows */
+    box(-15, 0, -19, 15, 7.4f, -12.6f, 168, 146, 118);
+    box(-15.6f, 7.4f, -19.4f, 15.6f, 8.2f, -12.0f, 78, 62, 62);
+    box(-10, 8.2f, -19, 10, 10.6f, -14, 78, 62, 62);
+    box(-3.2f, 0, -12.7f, 3.2f, 3.2f, -12.4f, 220, 214, 200);                          /* patio doors recess */
+    for (int i = 0; i < 4; i++) zq(-3.0f + i * 1.55f, 0.1f, -1.75f + i * 1.55f, 3.0f, -12.38f, 250, 232, 160);
+    for (int i = 0; i < 4; i++) win(-13.4f + i * 3.0f, 1.2f, -11.7f + i * 3.0f, 3.0f, -12.6f, 1);
+    for (int i = 0; i < 4; i++) win(4.7f + i * 2.9f, 1.2f, 6.4f + i * 2.9f, 3.0f, -12.6f, i & 1);
+    for (int i = 0; i < 7; i++) win(-12.5f + i * 4.2f, 4.6f, -11.0f + i * 4.2f, 6.2f, -12.6f, (i + 1) % 3);
+    box(-4.2f, 0, -12.6f, -3.2f, 3.4f, -11.6f, 128, 110, 92); box(3.2f, 0, -12.6f, 4.2f, 3.4f, -11.6f, 128, 110, 92);   /* stone piers */
+    tree(-12.5f, -7.5f, 1.2f); tree(12.8f, -8.0f, 1.3f); tree(-17, 3, 1.4f); tree(18, 5, 1.5f);
+    box(-14, 0, -9.4f, 14, 0.9f, -8.8f, 52, 112, 60);                                   /* hedge */
+    for (int i = 0; i < 2; i++) {                                                         /* loungers */
+        float x = -12.0f + i * 3.2f;
+        box(x, 0.28f, -4.2f, x + 0.8f, 0.4f, -2.2f, 236, 236, 232); box(x, 0.4f, -2.2f, x + 0.8f, 1.0f, -1.9f, 236, 236, 232);
+        box(x + 0.05f, 0, -4.1f, x + 0.15f, 0.28f, -4.0f, 180, 180, 186); box(x + 0.65f, 0, -2.4f, x + 0.75f, 0.28f, -2.3f, 180, 180, 186);
+    }
+    box(10.0f, 0, -5.0f, 10.08f, 2.4f, -4.92f, 200, 200, 206); box(8.6f, 2.4f, -6.4f, 11.4f, 2.6f, -3.6f, 190, 60, 52);   /* umbrella */
+    box(9.4f, 0.7f, -5.6f, 10.6f, 0.78f, -4.4f, 230, 230, 232);
+}
+static void geo_club(void)
+{
+    flat(-11.5f, -6.5f, 12, 8, 0, 66, 18, 28);                                      /* carpet */
+    flat(-11.5f, -6.5f, 12, 8, 3.8f, 20, 12, 16);                                   /* ceiling */
+    for (int i = 0; i < 9; i++) { float x0 = -11.5f + i * 2.6f; zq(x0, 0, x0 + 2.6f, 3.8f, -6.5f, (i & 1) ? 126 : 100, (i & 1) ? 26 : 20, (i & 1) ? 44 : 36); }   /* back wall */
+    zq(-11.5f, 0, 12, 1.1f, -6.49f, 70, 38, 28);                                    /* wainscot */
+    xq(12, 0, -6.5f, 3.8f, 8, 100, 24, 40);
+    xq(-11.5f, 0, -6.5f, 3.8f, -4.3f, 100, 24, 40); xq(-11.5f, 0, -1.7f, 3.8f, 8, 100, 24, 40); xq(-11.5f, 2.7f, -4.3f, 3.8f, -1.7f, 100, 24, 40);
+    box(-11.9f, 0, -4.5f, -11.3f, 2.9f, -4.25f, 40, 22, 20); box(-11.9f, 0, -1.75f, -11.3f, 2.9f, -1.5f, 40, 22, 20); box(-11.9f, 2.7f, -4.5f, -11.3f, 2.9f, -1.5f, 40, 22, 20);   /* door frame */
+    xq(-12.6f, 0, -4.5f, 3.0f, -1.5f, 255, 240, 196);                                /* daylight outside the doors */
+    flat(-12.6f, -4.5f, -11.5f, -1.5f, 0.0f, 150, 150, 146);
+    box(1.6f, 0, -6.4f, 11.6f, 0.5f, -1.0f, 52, 24, 44); flat(1.6f, -6.4f, 11.6f, -1.0f, 0.505f, 132, 70, 104);   /* the stage */
+    box(1.6f, 0.4f, -1.04f, 11.6f, 0.5f, -0.99f, 255, 60, 170);                     /* neon edge */
+    for (int i = 0; i < 10; i++) zq(1.6f + i, 0.5f, 2.6f + i, 3.4f, -6.45f, (i & 1) ? 150 : 118, 14, (i & 1) ? 46 : 36);    /* velvet curtain */
+    box(2.2f, 2.55f, -6.5f, 11.0f, 3.65f, -6.4f, 24, 10, 20);
+    sign_text(6.6f, 2.72f, -6.38f, 0.135f, "BADA BING", 255, 80, 170);               /* the neon sign */
+    for (int i = 0; i < 2; i++) { float x = 3.2f + i * 6.6f; box(x, 0.5f, -5.4f, x + 0.07f, 3.7f, -5.33f, 214, 218, 226); box(x - 0.2f, 0.5f, -5.6f, x + 0.27f, 0.58f, -5.13f, 214, 218, 226); }
+    box(-10.6f, 0, -6.4f, -3.4f, 1.1f, -5.2f, 92, 52, 30); box(-10.7f, 1.1f, -6.4f, -3.3f, 1.18f, -5.1f, 150, 98, 54);   /* the bar */
+    for (int i = 0; i < 7; i++) box(-10.2f + i * 1.0f, 1.55f, -6.3f, -9.95f + i * 1.0f, 2.0f + (i % 3) * 0.15f, -6.1f, 70 + (i * 60) % 180, 120 + (i * 37) % 120, 60 + (i * 91) % 160);
+    box(-10.6f, 1.45f, -6.4f, -3.4f, 1.5f, -6.0f, 90, 60, 40);
+    for (int i = 0; i < 4; i++) { float x = -9.4f + i * 1.7f; box(x, 0, -4.6f, x + 0.3f, 0.66f, -4.3f, 40, 22, 20); box(x - 0.05f, 0.66f, -4.65f, x + 0.35f, 0.74f, -4.25f, 190, 40, 50); }
+    for (int i = 0; i < 3; i++) { float x = -6.5f + i * 7.5f, z = 1.8f - (i & 1) * 0.9f;   /* tables with red cloths, candles */
+        box(x - 0.5f, 0, z - 0.5f, x + 0.5f, 0.76f, z + 0.5f, 170, 30, 44); box(x - 0.04f, 0.76f, z - 0.04f, x + 0.04f, 0.9f, z + 0.04f, 255, 220, 140); }
+    for (int i = 0; i < 4; i++) box(-8.0f + i * 6.4f, 3.7f, -1.0f, -7.5f + i * 6.4f, 3.8f, -0.5f, 255, 232, 170);   /* spots */
+    for (int i = 0; i < 3; i++) flat(2.6f + i * 3.2f, -4.0f + (i & 1) * 1.2f, 4.6f + i * 3.2f, -2.4f + (i & 1) * 1.2f, 0.51f, 214, 120, 200);
+}
+static void geo_pork(void)
+{
+    sky_quads();
+    flat(-29, 0, 29, 3.4f, 0, 186, 182, 172); flat(-29, 3.4f, 29, 3.7f, 0.04f, 150, 150, 148);       /* sidewalk and curb */
+    flat(-29, 3.7f, 29, 29, -0.05f, 54, 56, 62);                                                      /* the street */
+    for (int i = 0; i < 7; i++) flat(-28 + i * 8, 14.0f, -24.5f + i * 8, 14.3f, -0.04f, 230, 200, 60);
+    box(-7.2f, 0, -8, 5.4f, 5.0f, 0, 144, 74, 58);                                                   /* the store, brick */
+    for (int i = 0; i < 14; i++) zq(-7.2f, 0.3f + i * 0.34f, 5.4f, 0.34f + i * 0.34f, 0.01f, 126, 62, 48);   /* brick courses */
+    box(-7.4f, 5.0f, -8, 5.6f, 5.4f, 0.35f, 226, 218, 204);                                           /* cornice */
+    box(5.6f, 0, -8, 14, 6.4f, 0, 120, 134, 150); box(5.4f, 6.4f, -8, 14.2f, 6.7f, 0.3f, 90, 94, 100);   /* the next house, siding */
+    for (int i = 0; i < 3; i++) win(6.8f + i * 2.4f, 3.4f, 7.9f + i * 2.4f, 5.2f, 0.0f, i != 1);
+    box(6.4f, 0, 0, 7.8f, 2.6f, 0.2f, 232, 230, 224); zq(6.55f, 0.1f, 7.65f, 2.5f, 0.22f, 96, 66, 44);
+    box(-6.5f, 0.8f, -0.1f, -2.1f, 3.0f, 0.2f, 38, 28, 24);                                           /* display window */
+    zq(-6.3f, 1.0f, -2.3f, 2.8f, 0.22f, 190, 220, 228); zq(-6.3f, 1.0f, -2.3f, 1.5f, 0.24f, 238, 234, 226);
+    for (int i = 0; i < 5; i++) box(-6.0f + i * 0.8f, 1.6f + (i & 1) * 0.3f, 0.2f, -5.75f + i * 0.8f, 2.5f, 0.28f, 170, 52, 52);   /* hanging meats */
+    box(-6.5f, 0, -0.05f, -2.1f, 0.8f, 0.25f, 70, 46, 34);
+    box(-1.3f, 0, -0.1f, 0.7f, 2.7f, 0.2f, 38, 28, 24); zq(-1.1f, 0.1f, 0.5f, 2.5f, 0.22f, 112, 72, 44); zq(-0.8f, 1.2f, 0.2f, 2.3f, 0.24f, 190, 224, 232);
+    box(0.4f, 1.45f, 0.22f, 0.65f, 1.65f, 0.3f, 220, 190, 60);
+    for (int i = 0; i < 7; i++) {                                                                     /* striped awning, sloping out over the sidewalk */
+        float x0 = -6.8f + i * 1.45f, x1 = x0 + 1.45f; int on = i & 1;
+        BIND(0); BEGIN(GL_QUADS); C(on ? 240 : 38, on ? 238 : 124, on ? 232 : 66);
+        V(x0, 3.5f, 0.0f); V(x1, 3.5f, 0.0f); V(x1, 2.95f, 1.35f); V(x0, 2.95f, 1.35f);
+        V(x0, 2.95f, 1.35f); V(x1, 2.95f, 1.35f); V(x1, 2.65f, 1.35f); V(x0, 2.65f, 1.35f); END();
+    }
+    box(-5.1f, 3.65f, -0.05f, 2.1f, 4.75f, 0.3f, 236, 230, 214);                                      /* sign board */
+    box(-5.2f, 3.6f, -0.1f, 2.2f, 3.67f, 0.34f, 38, 124, 66); box(-5.2f, 4.75f, -0.1f, 2.2f, 4.82f, 0.34f, 38, 124, 66);
+    sign_text(-1.5f, 3.9f, 0.33f, 0.108f, "SATRIALE'S", 176, 36, 36);
+    box(-7.9f, 0, -0.3f, -7.5f, 3.9f, 0.2f, 140, 100, 70); box(-8.2f, 3.7f, -0.3f, -7.2f, 3.8f, 0.2f, 140, 100, 70);   /* utility pole */
+    box(-4.4f, 0, 2.4f, -4.05f, 0.7f, 2.75f, 200, 38, 38); box(-4.5f, 0.7f, 2.35f, -3.95f, 0.8f, 2.8f, 200, 38, 38);   /* fire hydrant */
+    box(4.3f, 0, 0.7f, 4.9f, 1.0f, 1.3f, 68, 76, 72);                                                  /* bin */
+    box(-3.4f, 0, 0.4f, -1.9f, 0.5f, 1.0f, 130, 94, 60);                                               /* crates */
+}
+/* What makes each of the four campaign places read as itself: set dressing along the far wall and the corners, on top of the
+ * shared plaza. Same park physics underneath; only look changes. All of it is plain boxes and flat lettering. */
+static void level_dress(int which)
+{
+    box(-18, 0, -16.1f, 18, 0.01f, -15.2f, 0, 0, 0);          /* (keeps the far strip's depth sorted under everything below) */
+    switch (which & 3) {
+    case 0:   /* North Caldwell: hedge and trees along the back, stone gateposts, the pool out in the corner */
+        box(-18, 0, -16.1f, 18, 1.7f, -15.2f, 44, 104, 56);
+        for (int i = 0; i < 5; i++) tree(-14.5f + i * 7.3f, -14.2f, 1.3f);
+        for (int i = 0; i < 2; i++) { float x = -2.9f + i * 5.4f; box(x, 0, 15.2f, x + 0.7f, 2.4f, 15.9f, 150, 130, 104); box(x - 0.1f, 2.4f, 15.1f, x + 0.8f, 2.6f, 16.0f, 190, 176, 150); box(x + 0.15f, 2.6f, 15.35f, x + 0.55f, 3.0f, 15.75f, 255, 244, 190); }
+        flat(7.5f, -13.0f, 15.5f, -7.5f, 0.02f, 46, 138, 204);                      /* pool: water, then the stone coping around it */
+        box(7.3f, 0, -13.2f, 15.7f, 0.1f, -13.0f, 226, 218, 202); box(7.3f, 0, -7.5f, 15.7f, 0.1f, -7.3f, 226, 218, 202);
+        box(7.3f, 0, -13.0f, 7.5f, 0.1f, -7.5f, 226, 218, 202); box(15.5f, 0, -13.0f, 15.7f, 0.1f, -7.5f, 226, 218, 202);
+        break;
+    case 1:   /* Satriale's: a brick row with awnings and a PORK STORE board; hydrant and crates */
+        box(-18, 0, -16.1f, 18, 6.0f, -15.0f, 144, 74, 58);
+        for (int i = 0; i < 12; i++) zq(-18, 0.4f + i * 0.45f, 18, 0.45f + i * 0.45f, -14.98f, 126, 62, 48);
+        for (int i = 0; i < 12; i++) { float x0 = -18 + i * 3.0f; BIND(0); BEGIN(GL_QUADS); C((i & 1) ? 240 : 38, (i & 1) ? 238 : 124, (i & 1) ? 232 : 66);
+            V(x0, 3.4f, -15.0f); V(x0 + 3, 3.4f, -15.0f); V(x0 + 3, 2.9f, -13.9f); V(x0 + 3, 2.9f, -13.9f); END(); }
+        box(-4.4f, 3.7f, -15.0f, 4.4f, 4.9f, -14.7f, 236, 230, 214); sign_text(0, 3.95f, -14.68f, 0.13f, "PORK STORE", 176, 36, 36);
+        box(-14, 0, 9.6f, -13.65f, 0.7f, 9.95f, 200, 38, 38); box(-14.1f, 0.7f, 9.55f, -13.55f, 0.8f, 10.0f, 200, 38, 38);
+        box(12.5f, 0, -13.5f, 14.1f, 0.5f, -12.7f, 130, 94, 60);
+        break;
+    case 2:   /* Bada Bing: dark brick, neon strips, velvet rope posts */
+        box(-18, 0, -16.1f, 18, 6.0f, -15.0f, 36, 24, 40);
+        for (int i = 0; i < 12; i++) zq(-18, 0.4f + i * 0.45f, 18, 0.45f + i * 0.45f, -14.98f, 30, 20, 34);
+        box(-17, 4.1f, -15.0f, 17, 4.2f, -14.9f, 255, 70, 170); box(-17, 4.5f, -15.0f, 17, 4.6f, -14.9f, 70, 230, 255);
+        box(-3.2f, 2.0f, -15.0f, 3.2f, 3.6f, -14.8f, 24, 10, 20); sign_text(0, 2.12f, -14.78f, 0.17f, "OPEN", 70, 230, 255);
+        for (int i = 0; i < 6; i++) { float x = -9.0f + i * 3.6f; box(x, 0, 13.0f, x + 0.1f, 1.0f, 13.1f, 214, 176, 60); box(x - 0.1f, 1.0f, 12.9f, x + 0.2f, 1.1f, 13.2f, 214, 176, 60); }
+        box(-9.0f, 0.75f, 13.03f, 9.0f, 0.82f, 13.07f, 170, 20, 40);
+        break;
+    default:  /* Barone Sanitation: a chain-link yard, dumpsters and a truck with BARONE on the side */
+        box(-18, 0, -16.1f, 18, 3.4f, -15.9f, 150, 154, 160);
+        for (int i = 0; i < 13; i++) box(-18 + i * 3.0f, 0, -16.1f, -17.9f + i * 3.0f, 3.8f, -15.9f, 90, 94, 100);
+        box(-14.5f, 0, -14.6f, -11.5f, 1.4f, -12.8f, 44, 124, 66); box(-10.5f, 0, -14.6f, -7.5f, 1.4f, -12.8f, 44, 124, 66); box(-6.5f, 0, -14.6f, -3.5f, 1.4f, -12.8f, 70, 74, 80);
+        box(6.0f, 0.5f, -14.9f, 14.5f, 3.3f, -12.6f, 226, 226, 220); box(14.5f, 0.5f, -14.9f, 16.8f, 2.4f, -12.6f, 214, 196, 70);
+        box(14.7f, 1.5f, -12.62f, 16.6f, 2.3f, -12.6f, 160, 210, 226);
+        for (int i = 0; i < 3; i++) box(7.0f + i * 3.6f, 0, -12.8f, 8.2f + i * 3.6f, 0.9f, -12.6f, 20, 20, 24);
+        sign_text(10.25f, 1.45f, -12.58f, 0.19f, "BARONE", 40, 120, 70);
+        break;
+    }
+}
+static void scenes_build(void)
+{
+    static int built;
+    if (built) return;
+    static void (*const G[3])(void) = { geo_pool, geo_club, geo_pork };
+    for (int s = 0; s < 3; s++) { rec_pool(scene_pool[s]); rec_begin(); poly(31, 0); BIND(0); G[s](); dl_scene[s + 1] = rec_end(); }
+    rec_pool(NULL); built = 1;
+}
+
+/* ---- the extras that move: ducks, doors, dancers, Tony's lunch */
+static Look dancer_look[2];
+static void make_dancers(void)
+{
+    static const u16 tops[2] = { RGB15(31, 5, 12), RGB15(6, 14, 31) }, hairs[2] = { RGB15(29, 24, 8), RGB15(7, 4, 3) };
+    for (int i = 0; i < 2; i++) {
+        npc_look(&dancer_look[i], 1, 1, 2, 2, 1, 0, 0, 0, 0, 0.94f, 0.9f);
+        Look *d = &dancer_look[i];
+        d->top = tops[i]; d->pants = i ? RGB15(8, 8, 14) : RGB15(24, 3, 8); d->boots = RGB15(30, 30, 28); d->accent = RGB15(31, 28, 12);
+        d->skin = RGB15(29, 22, 18); d->hair = d->hair2 = hairs[i]; d->hairstyle = i ? HAIR_PONY : HAIR_LONG; d->goatee = 0; d->fem = 1;
+        build_look(d);
+    }
+}
+static void duck(float x, float y, float z, float yaw, float flap)
+{
+    glPushMatrix(); glTranslatef(x * SC, y * SC, z * SC); glRotateY(yaw); glScalef(0.75f, 0.75f, 0.75f);
+    box(-0.11f, 0, -0.17f, 0.11f, 0.12f, 0.17f, 126, 98, 66); box(-0.1f, 0.1f, -0.15f, 0.1f, 0.14f, 0.0f, 150, 150, 156);
+    box(-0.05f, 0.12f, 0.1f, 0.05f, 0.26f, 0.2f, 22, 112, 62); box(-0.035f, 0.15f, 0.2f, 0.035f, 0.18f, 0.29f, 240, 170, 30);
+    box(-0.04f, 0.1f, -0.22f, 0.04f, 0.16f, -0.17f, 40, 40, 44);
+    for (int s = -1; s <= 1; s += 2) {
+        glPushMatrix(); glTranslatef(s * 0.1f * SC, 0.1f * SC, 0); glRotateZ(s * flap);
+        if (s > 0) box(0, -0.01f, -0.12f, 0.34f, 0.01f, 0.1f, 112, 88, 60); else box(-0.34f, -0.01f, -0.12f, 0, 0.01f, 0.1f, 112, 88, 60);
+        glPopMatrix(1);
+    }
+    glPopMatrix(1);
+}
+static const float DUCK_P[6][2] = { { -2.4f, 3.2f }, { -0.9f, 4.6f }, { 0.5f, 2.7f }, { 1.9f, 4.0f }, { 3.3f, 3.0f }, { 1.2f, 5.4f } };
+static void extras_pool(void)
+{
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(12)); glBindTexture(0, 0);
+    for (int i = 0; i < 6; i++) {
+        float tk = (DUCK_P[i][0] - 2.6f + 6.5f) / 0.125f + (i & 1) * 3, a = scene_t - tk;
+        if (a < 0) { duck(DUCK_P[i][0], -0.5f + 0.02f * sinf(scene_t * 0.12f + i), DUCK_P[i][1], 20 + i * 61, 0); continue; }
+        float vx = 0.05f + 0.01f * i, vy = 0.038f + 0.002f * i, vz = -0.045f;
+        float x = DUCK_P[i][0] + vx * a * (1 + a * 0.01f), y = -0.4f + vy * a, z = DUCK_P[i][1] + vz * a;
+        duck(x, y, z, atan2f(vx, vz) * DEG, 38 * sinf(a * 1.15f + i));
+    }
+}
+static void dancer(int i, float x, float z, float yaw, float ph)
+{
+    Pose p; memset(&p, 0, sizeof p);
+    float t = scene_t * 0.13f + ph, h = dancer_look[i].height;
+    p.torso = 3 + 3 * sinf(t * 2); p.bank = 7 * sinf(t); p.hipy = 20 * sinf(t * 0.5f + 1); p.twist = -10 * sinf(t * 0.5f + 1);
+    p.sh[0] = 150 + 18 * sinf(t * 1.3f); p.roll[0] = 18; p.el[0] = 15;
+    p.sh[1] = 55 + 35 * sinf(t * 1.1f + 2); p.roll[1] = 30 + 10 * sinf(t); p.el[1] = 35;
+    solve_legs(&p, h, 0.985f * h, 3 + 5 * sinf(t), 3 - 5 * sinf(t), 6, 0);
+    p.py += 0.015f * sinf(t * 2);
+    glPushMatrix(); glTranslatef(x * SC, 0.5f * SC, z * SC);
+    draw_wrestler(&dancer_look[i], 0, 0, yaw, &p, 9 + i);
+    glPopMatrix(1);
+}
+static void leaf(float hx, float hz, float dir, float ang)
+{
+    glPushMatrix(); glTranslatef(hx * SC, 0, hz * SC); glRotateY(dir * ang);
+    float z0 = dir > 0 ? 0 : -1.37f, z1 = dir > 0 ? 1.37f : 0;
+    box(-0.05f, 0, z0, 0.05f, 2.6f, z1, 104, 22, 30);
+    float a = dir > 0 ? 0.12f : -1.25f, b = dir > 0 ? 1.25f : -0.12f;
+    box(-0.07f, 1.4f, a, 0.07f, 2.4f, b, 238, 214, 150);                                  /* glass panel */
+    box(-0.1f, 1.0f, a + (dir > 0 ? 1.0f : 0.1f), 0.1f, 1.08f, a + (dir > 0 ? 1.15f : 0.25f), 214, 176, 60);   /* push bar */
+    glPopMatrix(1);
+}
+static void extras_club(void)
+{
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(12)); glBindTexture(0, 0);
+    float hit = (scene_t - 11) / 9.0f; if (hit < 0) hit = 0; if (hit > 1) hit = 1;
+    float ang = 100.0f * hit * (2 - hit);                      /* doors burst open, fast then slowing */
+    leaf(-11.45f, -4.4f, 1, ang); leaf(-11.45f, -1.6f, -1, ang);
+    if (scene_t > 11 && scene_t < 40) {                         /* splinters */
+        float a = scene_t - 11;
+        for (int i = 0; i < 9; i++) {
+            float vx = 0.07f + 0.01f * (i % 4), vy = 0.07f + 0.012f * (i % 3), vz = ((i % 5) - 2) * 0.025f;
+            float x = -11.4f + vx * a, y = 1.0f + 0.5f * (i % 3) + vy * a - 0.0045f * a * a, z = -3.0f + vz * a;
+            if (y < 0.03f) y = 0.03f;
+            box(x, y, z, x + 0.12f, y + 0.05f, z + 0.05f, 150, 70, 54);
+        }
+    }
+    dancer(0, 4.6f, -4.3f, 0, 0); dancer(1, 8.6f, -4.3f, 0, 2.4f);
+}
+static void extras_pork(void)
+{
+    /* Tony, between bites, in front of the store; the board stands on its nose against the brick */
+    float t = (float)((int)scene_t % 150), up = t < 25 ? cs_ease(t / 25) : t < 100 ? 1 : t < 125 ? 1 - cs_ease((t - 100) / 25) : 0;
+    float chew = (t >= 25 && t < 100) ? sinf(t * 0.7f) : 0;
+    Pose p; memset(&p, 0, sizeof p); float h = skater->height;
+    p.torso = 2 + up * 2; p.head = -6 + 3 * chew * up; p.twist = -10;
+    p.sh[1] = 14 + 66 * up; p.el[1] = 20 + 80 * up; p.roll[1] = 8 + 10 * up;
+    p.sh[0] = 8; p.el[0] = 25; p.roll[0] = 10;
+    solve_legs(&p, h, 0.99f * h, 3, 6, 9, 0);
+    glPushMatrix(); glTranslatef(2.5f * SC, 0, 1.8f * SC);
+    draw_wrestler(skater, 0, 0, 24, &p, 5);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(13)); glBindTexture(0, 0);
+    glPushMatrix(); glRotateY(24);                                                        /* sandwich: bread, lettuce, ham, bread */
+    glTranslatef((-0.26f + 0.16f * up) * SC, (0.95f + 0.57f * up) * SC, (0.05f + 0.13f * up) * SC);
+    box(-0.1f, 0, -0.05f, 0.1f, 0.035f, 0.05f, 214, 164, 84); box(-0.11f, 0.035f, -0.055f, 0.11f, 0.05f, 0.055f, 86, 170, 66);
+    box(-0.1f, 0.05f, -0.05f, 0.1f, 0.08f, 0.05f, 220, 110, 118); box(-0.1f, 0.08f, -0.05f, 0.1f, 0.115f, 0.05f, 214, 164, 84);
+    glPopMatrix(1);
+    glPopMatrix(1);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(14)); glBindTexture(0, 0);
+    glPushMatrix(); glTranslatef(3.9f * SC, 0.5f * SC, 0.34f * SC); glRotateY(190); glRotateX(75);
+    float sv = board_pitch_extra; board_pitch_extra = 0; draw_board(0); board_pitch_extra = sv;
+    glPopMatrix(1);
+}
+static void scene_extras(void)
+{
+    if (scene == 1) extras_pool(); else if (scene == 2) extras_club(); else if (scene == 3) extras_pork();
+}
 static void cs_card(const char *tag, const char *line)
 {
     u16 *real = fb; fb = ui_back;
@@ -1029,31 +1378,37 @@ static void cs_card(const char *tag, const char *line)
 }
 static void cutscene(void)
 {
-    load_park(); build_park(); set_sk_look();
+    load_park(); build_park(); set_sk_look(); scenes_build();
     letters = 127; bail_t = 0; grab = 0; manual = 0; grind = -1; crouch = 0; air = 0; spin = 0;
     board_reset(); sk_m.init = 0; pitch_s = roll_s = 0; push_t = 0; vy = 0; vert = 0;
     input_scan(); swiWaitForVBlank(); input_scan();   /* settle the key edge state: the first scan after boot reports every key as new */
     const char *tag = "GLORIFIED CREW", *line = "NORTH CALDWELL";
+    cam_on = 1; hide_rider = 0;
     for (int t = 0; t < CS_LEN; t++) {
-        if (t < 120) {                                            /* shot 1: he rides at the lens and kickflips over it */
-            float u = (float)t, car = sinf(u * 0.05f);
-            sx = 1.2f + car * 1.5f; sz = 6.0f - u * 0.058f; yaw = 180 + car * 18; yawvis = yaw; spd = 0.08f;
-            int t0 = 50, dur = 46; float au = (float)(t - t0);
-            if (au >= 0 && au < dur) { air = 1; air_t = (int)au; sy = 1.0f * sinf(3.14159f * au / dur); }
-            else { air = 0; sy = 0; air_t = 0; grind = -1; }
-            if (t == t0 + 2) { bt[2] = 360; sfx_blip(560, 50); }
-            if (au >= dur) board_reset();
-            camyaw = yaw + 168 + car * 10;                        /* camera ahead of him, looking back down the line */
-            tag = "GLORIFIED CREW"; line = "NORTH CALDWELL";
-        } else if (t < 210) {                                     /* shot 2: long manual, camera rides alongside */
-            int u = t - 120, ph = u < 70 ? 0 : 1;
-            if (!ph) { sx = -6.0f + u * 0.075f; sz = 0.0f; yaw = 90; manual = 1; mbal = sinf(u * 0.12f) * 0.45f; spd = 0.075f; }
-            else { sx = -0.75f + (u - 70) * 0.09f; sz = 0.0f; yaw = 90; manual = 1; mbal = cosf(u * 0.15f) * 0.30f; spd = 0.09f; }
-            yawvis = yaw; air = 0; air_t = 0; sy = 0; grind = -1;
-            camyaw = yaw + 62;                                    /* three-quarter front, watching him come */
-            tag = "SATRIALE'S COUNTER"; line = "MANUAL";
+        if (t < CS_POOL) {                                        /* shot 1: Tony grinds the pool coping, the ducks scatter */
+            float u = (float)t; scene = 1; scene_t = u;
+            sx = -6.5f + u * 0.125f; sz = -0.15f; sy = 0.12f; yaw = 90; yawvis = 90; spd = 0.125f;
+            air = 0; air_t = 0; manual = 0; grind = 0; gtype = 0; gbal = 0.3f * sinf(u * 0.2f); bail_t = 0;
+            float tx = 0.42f * sx;
+            cam_t[0] = tx; cam_t[1] = 0.9f; cam_t[2] = 0;
+            cam_p[0] = tx + 0.8f; cam_p[1] = 1.9f; cam_p[2] = 6.4f;
+            tag = "GLORIFIED CREW"; line = "THE POOL";
+        } else {                                                  /* shot 2: through the Bada Bing doors, kickflip onto the stage */
+            float u = (float)(t - CS_POOL); scene = 2; scene_t = u;
+            if (t == CS_POOL) { board_reset(); sk_m.init = 0; grind = -1; sfx_noise(300, 60); }
+            yaw = 90; yawvis = 90; sz = -2.2f; grind = -1; manual = 0; bail_t = 0;
+            if (u < 77) sx = -14.5f + u * 0.27f; else sx = 6.4f + (u - 77) * 0.18f;
+            spd = u < 77 ? 0.12f : 0.07f;
+            if (sx >= -0.6f && sx < 6.4f) {
+                float fr = (sx + 0.6f) / 7.0f; air = 1; air_t = (int)(fr * 27); sy = 0.5f * fr + 1.35f * sinf(3.14159f * fr);
+                if ((int)u == 53) { bt[2] = 360; sfx_blip(560, 50); }
+            } else { air = 0; air_t = 0; sy = sx >= 6.4f ? 0.5f : 0; if ((int)u == 78) { board_reset(); sfx_blip(300, 60); } }
+            if ((int)u == 11) sfx_noise(500, 70);
+            float e = cs_ease(u / 90.0f), tx = cs_lerp(-8.5f, 5.0f, e), shake = (u >= 11 && u < 19) ? 0.09f * sinf(u * 3) * (19 - u) / 8 : 0;
+            cam_t[0] = tx; cam_t[1] = 1.3f + shake; cam_t[2] = -3.5f; cam_p[0] = tx + 3.0f * (1 - e); cam_p[1] = 2.0f; cam_p[2] = 7.0f;
+            line = "THE BADA BING";
         }
-        sfx_loop(!air && grind < 0, grind >= 0, spd);
+        sfx_loop(!air && grind < 0 && sx > -11, grind >= 0, spd);
         skate_draw();
         cs_card(tag, line);
         swiWaitForVBlank(); frame++;
@@ -1061,30 +1416,42 @@ static void cutscene(void)
         if (keys_down() & (KEY_A | KEY_B | KEY_START | KEY_X | KEY_Y | KEY_L | KEY_R)) break;
     }
     sfx_loop(0, 0, 0);
-    air = 0; grind = -1; grab = 0; manual = 0; board_reset(); vy = 0; spd = 0; mbal = 0;
+    scene = 0; cam_on = 0; hide_rider = 0;
+    air = 0; grind = -1; grab = 0; manual = 0; board_reset(); vy = 0; spd = 0; mbal = 0; sy = 0;
     sfx_blip(660, 40); sfx_blip(990, 40);
 }
 
 static void title_screen(void)
 {
     menu_sel = 0; int shown = -1;
+    title_phase = 0;
+    scenes_build(); scene = 3; cam_on = 1; hide_rider = 1;
     for (;;) {
         title_attract(&shown);                                     /* the park behind the menu, on the top screen */
         input_scan(); u32 kd = keys_down();
         if (kd & KEY_UP) menu_sel = (menu_sel + 2) % 3;
         if (kd & KEY_DOWN) menu_sel = (menu_sel + 1) % 3;
+        if (!title_phase) {
+            if (kd & (KEY_A | KEY_START)) { title_phase = 1; mus_play(1); sfx_blip(660, 40); }
+            scene = 3; hide_rider = 1; scene_t = (float)frame;
+            cam_t[0] = -0.4f + 0.5f * sinf(frame * 0.007f); cam_t[1] = 2.1f; cam_t[2] = 0.0f; cam_p[0] = cam_t[0] + 0.6f; cam_p[1] = 1.5f; cam_p[2] = 8.4f;
+            skate_draw(); title_paint(); swiWaitForVBlank(); frame++; continue;
+        }
         if (menu_sel == 1 && CAMP_N) {
             if (kd & KEY_LEFT) CAMP_I = (CAMP_I + CAMP_N - 1) % CAMP_N;
             if (kd & KEY_RIGHT) CAMP_I = (CAMP_I + 1) % CAMP_N;
         }
         if ((kd & KEY_A) || (kd & KEY_START)) {
             if (menu_sel == 2) { for (;;) { credits_paint(); swiWaitForVBlank(); input_scan(); if (keys_down() & (KEY_A | KEY_B | KEY_START)) break; } menu_sel = 0; continue; }
-            return;
+            scene = 0; cam_on = 0; hide_rider = 0; return;
         }
-        if (kd & KEY_B) return;
-        yaw = camyaw; skate_draw(); camyaw += 0.55f;               /* slow orbit of the neighbourhood behind the menu */
+        if (kd & KEY_B) { scene = 0; cam_on = 0; hide_rider = 0; return; }
+        scene_t = (float)frame;                                     /* Tony outside Satriale's, camera drifting slowly */
+        cam_t[0] = -0.4f + 0.5f * sinf(frame * 0.007f); cam_t[1] = 2.1f; cam_t[2] = 0.0f;
+        cam_p[0] = cam_t[0] + 0.6f; cam_p[1] = 1.5f; cam_p[2] = 8.4f;
+        skate_draw();
         title_paint(); swiWaitForVBlank(); frame++;
     }
 }
 
-void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); load_coach(); load_campaign(); CAMP_I = 0; cutscene(); title_screen(); for (;;) { int quit = skate_game(); if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % CAMP_N; glClearColor(3, 3, 5, 31); } }
+void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); load_coach(); load_campaign(); CAMP_I = 0; mus_play(0); cutscene(); title_screen(); for (;;) { int quit = skate_game(); if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % CAMP_N; glClearColor(3, 3, 5, 31); } }

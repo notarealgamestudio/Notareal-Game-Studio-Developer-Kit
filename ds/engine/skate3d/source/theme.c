@@ -152,6 +152,77 @@ static void play_step(const Theme *t, int s)
     }
 }
 
+
+// ---------------------------------------------------------------- MIDI songs ('MUSC' section, built by kit/nrmidi.js)
+// Songs are note events on a 60 Hz clock: kick/snare/hat/clap are our drum samples, bass/lead/pad are the wavetable
+// voices above. One call per drawn frame (skate_draw -> mus_tick) advances the clock.
+extern const unsigned char nr_gamedata[];
+static const u8 *mus_head, *mus_p;
+static u32 mus_left, mus_frames, mus_t, mus_next, mus_evn;
+static int mus_on, mus_song = -1;
+static const u8 *mus_find(int song, u32 *evn, u32 *frames)
+{
+    const u8 *g = nr_gamedata; u32 used = g[12] | g[13] << 8 | g[14] << 16 | g[15] << 24;
+    if (!used || memcmp(g, "NRGDATA1", 8)) return 0;
+    u32 n = g[16] | g[17] << 8; if (n > 16) return 0;
+    for (u32 i = 0; i < n; i++) {
+        const u8 *e = g + 20 + i * 12; if (memcmp(e, "MUSC", 4)) continue;
+        const u8 *sec = g + (e[4] | e[5] << 8 | e[6] << 16);
+        if (song < 0 || song >= sec[0]) return 0;
+        const u8 *d = sec + (sec[4 + song * 8] | sec[5 + song * 8] << 8 | sec[6 + song * 8] << 16);
+        *evn = d[0] | d[1] << 8 | d[2] << 16; *frames = d[4] | d[5] << 8 | d[6] << 16;
+        return d + 8;
+    }
+    return 0;
+}
+int mus_count(void)
+{
+    const u8 *g = nr_gamedata; u32 n = g[16] | g[17] << 8; if (!(g[12] | g[13] | g[14]) || memcmp(g, "NRGDATA1", 8) || n > 16) return 0;
+    for (u32 i = 0; i < n; i++) { const u8 *e = g + 20 + i * 12; if (!memcmp(e, "MUSC", 4)) return g[e[4] | e[5] << 8 | e[6] << 16]; }
+    return 0;
+}
+static u32 mus_dt(void)
+{
+    u32 dt = *mus_p++; if (dt & 128) dt = (dt & 127) | ((u32)*mus_p++ << 7); return dt;
+}
+void mus_stop(void)
+{
+    mus_on = 0; mus_song = -1; seq_stop();
+}
+void mus_play(int song)
+{
+    if (song == mus_song && mus_on) return;
+    mus_stop();
+    if (!waves_ok) make_waves();
+    mus_head = mus_find(song, &mus_evn, &mus_frames); if (!mus_head || !mus_evn) return;
+    mus_p = mus_head; mus_left = mus_evn; mus_t = 0; mus_next = mus_dt(); mus_on = 1; mus_song = song;
+}
+static void mus_note(int v, int note, int vel, int dur)
+{
+    static int lt, pt;
+    int hz = (int)(440.0f * powf(2.0f, (note - 69) / 12.0f)); if (hz < 1) hz = 1;
+    while (hz * WAVE_N > 110000) hz >>= 1;
+    int peak = 14 + vel, hold = dur * 2 + 1;
+    if (v == 4) voice_on(V_BASS, w_bass, hz, peak + 10, peak * 3 / 4, 1, 8, 5, hold, 64);
+    else if (v == 5) { int vv = (lt ^= 1) ? V_KEYS : V_ECHO; voice_on(vv, w_keys, hz, peak, peak / 2, 1, 12, 8, hold, vv == V_KEYS ? 46 : 82); }
+    else { int vv = V_PAD0 + (pt++ % 5); voice_on(vv, w_pad, hz, peak * 3 / 4, peak / 2, 2, 14, 10, hold, 28 + vv * 12); }
+}
+void mus_tick(void)
+{
+    voices_tick();
+    if (!mus_on) return;
+    while (mus_left && mus_next <= mus_t) {
+        int b0 = *mus_p++, note = *mus_p++, dur = *mus_p++, v = b0 & 7, vel = b0 >> 3;
+        if (v == 0) snd_sample_ch(0, drum_kick_bin, drum_kick_bin_size, 0, 16384, 60 + vel, 64, 0);
+        else if (v == 1) snd_sample_ch(1, drum_snare_bin, drum_snare_bin_size, 0, 16384, 44 + vel, 58, 0);
+        else if (v == 2) snd_sample_ch(15, s_hat, sizeof s_hat, 0, 32000, 14 + vel / 2, 80, 0);
+        else if (v == 3) snd_sample_ch(2, drum_clap_bin, drum_clap_bin_size, 0, 16384, 46 + vel, 70, 0);
+        else if (v >= 4 && v <= 6) mus_note(v, note, vel, dur);
+        if (--mus_left) mus_next += mus_dt();
+    }
+    if (++mus_t >= mus_frames) { mus_p = mus_head; mus_left = mus_evn; mus_t = 0; mus_next = mus_dt(); }   /* loop */
+}
+
 void seq_start(const Theme *t) { cur = t; playing = 1; step = 15; acc = 899; bar = -1; prog = NULL; swing = 0; chord_root = 0; }
 void seq_stop(void)
 {

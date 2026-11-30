@@ -1,0 +1,98 @@
+/* NOTAREAL kit - MIDI -> 'MUSC' song data for the DS engine.
+ * A song is a list of events on a 60 Hz clock: drums (kick, snare, hat, clap) and three melodic voices (bass, lead, pad)
+ * that the DS plays with its own wavetable voices. Everything is plain bytes so the editor can show and edit it.
+ *
+ * MUSC section: u8 count, 3 pad, then per song { u32 off, u32 size } (off relative to the section start);
+ * song: u32 events, u32 frames, then events: varint dt (frames since the last event, 7 bits per byte, high bit = more),
+ *       byte voice|vel<<3 (voice 0 kick 1 snare 2 hat 3 clap 4 bass 5 lead 6 pad; vel is 0..31), byte note, byte dur/2 (frames). */
+(function (root) {
+    'use strict';
+    const M = {};
+    M.VOICES = ['kick', 'snare', 'hat', 'clap', 'bass', 'lead', 'pad'];
+    /* parse a standard MIDI file into { notes:[{track, ch, note, vel, t0, t1 (seconds)}], tracks:[{name, ch, drum}] } */
+    M.parse = (u8) => {
+        const dv = new DataView(u8.buffer, u8.byteOffset, u8.length);
+        if (String.fromCharCode(...u8.subarray(0, 4)) !== 'MThd') throw new Error('not a MIDI file');
+        const ntr = dv.getUint16(10), div = dv.getUint16(12); if (div & 0x8000) throw new Error('SMPTE timing is not supported');
+        let p = 8 + dv.getUint32(4); const tempo = [{ tick: 0, us: 500000 }], tracks = [], raw = [];
+        for (let t = 0; t < ntr && p + 8 <= u8.length; t++) {
+            if (String.fromCharCode(...u8.subarray(p, p + 4)) !== 'MTrk') break;
+            const len = dv.getUint32(p + 4), end = Math.min(u8.length, p + 8 + len); p += 8;
+            let tick = 0, run = 0, name = '', prog = {}; const on = {}, notes = [];
+            const vl = () => { let v = 0, b; do { b = u8[p++]; v = (v << 7) | (b & 127); } while (b & 128 && p < end); return v; };
+            while (p < end) {
+                tick += vl(); let st = u8[p]; if (st & 128) { p++; if (st < 0xF0) run = st; } else st = run;
+                if (st === 0xFF) { const type = u8[p++], l = vl(); if (type === 3 && !name) name = String.fromCharCode(...u8.subarray(p, p + l)).replace(/[^\x20-\x7e]/g, '').trim(); if (type === 0x51 && l === 3) tempo.push({ tick, us: (u8[p] << 16) | (u8[p + 1] << 8) | u8[p + 2] }); p += l; run = 0; }
+                else if (st === 0xF0 || st === 0xF7) { p += vl(); }
+                else {
+                    const ty = st & 0xF0, ch = st & 15, a = u8[p++], b = (ty === 0xC0 || ty === 0xD0) ? 0 : u8[p++];
+                    if (ty === 0xC0) prog[ch] = a;
+                    else if (ty === 0x90 && b > 0) { const k = ch + ':' + a; if (on[k] !== undefined) notes.push({ ch, note: a, vel: on[k].vel, t0: on[k].t, t1: tick }); on[k] = { t: tick, vel: b }; }
+                    else if (ty === 0x80 || ty === 0x90) { const k = ch + ':' + a; if (on[k] !== undefined) { notes.push({ ch, note: a, vel: on[k].vel, t0: on[k].t, t1: tick }); delete on[k]; } }
+                }
+            }
+            p = end; raw.push({ name, notes, prog });
+        }
+        tempo.sort((a, b) => a.tick - b.tick);
+        const sec = (tick) => { let s = 0, lt = 0, us = 500000; for (const e of tempo) { if (e.tick > tick) break; s += (e.tick - lt) * us / 1e6 / div; lt = e.tick; us = e.us; } return s + (tick - lt) * us / 1e6 / div; };
+        const notes = [], tr = [];
+        raw.forEach((r, ti) => {
+            const chs = [...new Set(r.notes.map(n => n.ch))];
+            for (const ch of chs) {
+                const ns = r.notes.filter(n => n.ch === ch), drum = ch === 9 || /drum|kit|perc/i.test(r.name);
+                const id = tr.length; tr.push({ name: r.name || ('track ' + ti), ch, drum, program: r.prog[ch], count: ns.length });
+                for (const n of ns) notes.push({ track: id, ch, note: n.note, vel: n.vel, t0: sec(n.t0), t1: sec(n.t1) });
+            }
+        });
+        return { notes, tracks: tr };
+    };
+    const DR = { 35: 0, 36: 0, 41: 0, 43: 0, 45: 0, 38: 1, 40: 1, 37: 1, 47: 1, 48: 1, 50: 1, 39: 3, 42: 2, 44: 2, 46: 2, 49: 2, 51: 2, 52: 2, 53: 2, 55: 2, 57: 2, 59: 2 };
+    /* decide each melodic track's voice: lowest / 'bass' -> bass, chordy -> pad, otherwise lead */
+    M.assign = (mid) => {
+        const out = {}, mel = mid.tracks.map((t, i) => ({ t, i })).filter(x => !x.t.drum && x.t.count);
+        for (const x of mel) {
+            const ns = mid.notes.filter(n => n.track === x.i).sort((a, b) => a.t0 - b.t0);
+            x.avg = ns.reduce((s, n) => s + n.note, 0) / ns.length; let ov = 0; for (let k = 1; k < ns.length; k++) if (ns[k].t0 < ns[k - 1].t1 - 0.02) ov++;
+            x.poly = ov / ns.length;
+        }
+        for (const x of mel) out[x.i] = (/bass/i.test(x.t.name) || x.avg < 48) ? 4 : (x.poly > 0.3 ? 6 : 5);
+        for (const t of mid.tracks.map((t, i) => i)) if (mid.tracks[t].drum) out[t] = -1;
+        return out;
+    };
+    /* events for one song, trimmed to maxSec and thinned until the encoding fits in budget bytes */
+    M.events = (mid, opt) => {
+        opt = opt || {}; const maxSec = opt.maxSec || 120, budget = opt.budget || 10000, vmap = M.assign(mid), FPS = 60;
+        let drop = { pad: false, hat: false, lead2: false }, ev;
+        const build = () => {
+            ev = []; const seen = new Set();
+            for (const n of mid.notes) {
+                if (n.t0 >= maxSec) continue; const frame = Math.round(n.t0 * FPS), vel = Math.max(1, Math.min(31, n.vel >> 2)); let v, note = n.note, dur = Math.max(1, Math.round((Math.min(n.t1, maxSec) - n.t0) * FPS));
+                if (mid.tracks[n.track].drum) { v = DR[n.note]; if (v === undefined) continue; if (v === 2 && drop.hat) continue; const key = v + ':' + frame; if (seen.has(key)) continue; seen.add(key); dur = 0; }
+                else { v = vmap[n.track]; if (v === undefined || v < 0) continue; if (v === 6 && drop.pad) continue; if (v === 5 && drop.lead2 && mid.tracks[n.track].count < 80) continue; if (dur > 510) dur = 510; }
+                ev.push({ f: frame, v, vel, note, dur });
+            }
+            ev.sort((a, b) => a.f - b.f || a.v - b.v);
+        };
+        const size = () => { let s = 8, last = 0; for (const e of ev) { s += (e.f - last) < 128 ? 4 : 5; last = e.f; } return s; };
+        build();
+        if (size() > budget) { drop.hat = true; build(); }
+        if (size() > budget) { drop.pad = true; build(); }
+        if (size() > budget) { drop.lead2 = true; build(); }
+        let ms = maxSec; while (size() > budget && ms > 20) { ms *= 0.92; opt = Object.assign({}, opt); build(); ev = ev.filter(e => e.f < ms * FPS); }
+        return { ev, frames: ev.length ? ev[ev.length - 1].f + (ev[ev.length - 1].dur | 0) + 12 : 0, dropped: Object.keys(drop).filter(k => drop[k]) };
+    };
+    M.encodeSong = (s) => {
+        const out = []; let last = 0;
+        for (const e of s.ev) { let dt = e.f - last; last = e.f; if (dt < 128) out.push(dt); else out.push(0x80 | (dt & 127), dt >> 7); out.push(e.v | (e.vel << 3), e.note & 127, Math.min(255, (e.dur + 1) >> 1)); }
+        const b = new Uint8Array(8 + out.length), dv = new DataView(b.buffer); dv.setUint32(0, s.ev.length, true); dv.setUint32(4, s.frames, true); b.set(out, 8); return b;
+    };
+    /* songs: array of Uint8Array (MIDI files); returns the MUSC section payload */
+    M.musc = (files, opt) => {
+        const per = (opt && opt.perSong) || Math.floor(((opt && opt.total) || 40000) / files.length), songs = files.map(f => M.encodeSong(M.events(M.parse(f), { budget: per, maxSec: (opt && opt.maxSec) || 120 })));
+        let off = 4 + files.length * 8, total = off; for (const s of songs) total += (s.length + 3) & ~3;
+        const out = new Uint8Array(total), dv = new DataView(out.buffer); out[0] = files.length; let o = off;
+        songs.forEach((s, i) => { dv.setUint32(4 + i * 8, o, true); dv.setUint32(8 + i * 8, s.length, true); out.set(s, o); o += (s.length + 3) & ~3; });
+        return out;
+    };
+    if (typeof module !== 'undefined') module.exports = M; else root.NRMidi = M;
+})(typeof window !== 'undefined' ? window : globalThis);

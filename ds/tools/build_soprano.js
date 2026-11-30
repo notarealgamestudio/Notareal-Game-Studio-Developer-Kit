@@ -29,7 +29,19 @@ const built = NR.buildDSSkate(P, { campaign: true });
 const NRP = require('../kit/nrpacks.js'), NRA = require('../kit/nrassets.js');
 const pack = JSON.parse(JSON.stringify(NRP.get3d('downtown')));
 const tx = NRP.textures3d(pack), img = t => ({ w: t.w, h: t.h, data: t.pixels });
-const block = built.block, blockDS = NRA.attach(built.block, NRA.payload({ sky: img(tx.sky), land: img(tx.land), wall: img(tx.wall) }, 'ds'));
+let blockDS = NRA.attach(built.block, NRA.payload({ sky: img(tx.sky), land: img(tx.land), wall: img(tx.wall) }, 'ds'));
+const block = built.block;
+/* Music: MIDI files in --music <dir> become the game's MUSC section (DS only). Order: intro + press-start screen, menu, level 1 (and odd levels), level 2 (even).
+ * Files are matched by name: intro*.mid, menu*.mid, level1*.mid, level2*.mid. No folder, no music. */
+const musicDir = arg('music', path.join(__dirname, '..', 'examples', 'tony_music'));
+if (fs.existsSync(musicDir)) {
+    const names = fs.readdirSync(musicDir), pick = k => names.find(n => n.toLowerCase().startsWith(k) && /\.midi?$/i.test(n)), want = ['intro', 'menu', 'level1', 'level2'].map(pick);
+    if (want.every(Boolean)) {
+        const NRM = require('../kit/nrmidi.js'), files = want.map(n => new Uint8Array(fs.readFileSync(path.join(musicDir, n))));
+        blockDS = NRA.attach(blockDS, NRM.musc(files, { perSong: 13000, maxSec: 180 }), 'MUSC');
+        console.log('  music: ' + want.join(', ') + '  (data ' + blockDS.length + '/65536)');
+    } else console.log('  music: skipped - need intro*, menu*, level1*, level2* .mid in ' + musicDir);
+}
 
 const checks = [];
 function build(name, template, ext, banner, blk) {

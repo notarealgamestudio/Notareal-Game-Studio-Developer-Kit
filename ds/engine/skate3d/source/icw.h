@@ -128,6 +128,10 @@ extern u16 caw_portrait[46 * 46];
 void face_to_portrait(const u16 *tex64, u16 *out);
 void seq_start(const Theme *t);
 void seq_stop(void);
+void mus_play(int song);   // MIDI song from the game's MUSC section (no-op if the game has none)
+void mus_stop(void);
+void mus_tick(void);   // once per drawn frame
+int mus_count(void);
 int seq_tick(void);
 int seq_step(void);
 int theme_used(const Theme *t);

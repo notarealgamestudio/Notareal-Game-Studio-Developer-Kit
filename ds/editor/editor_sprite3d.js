@@ -333,6 +333,82 @@ function sprite3dTab(main) {
         Object.assign(m, d); SPR3D.sel = (m.joints[0] || {}).id; selectedId = SPR3D.sel; selectedBlock = ''; SPR3D.block = ''; dirty = true; renderAll();
     };
 
+    /* ---------------------------------------------------------------- 4 · face and body wrap (every 3D engine)
+       The create-a-wrestler layout, on every character in every 3D game: a face texture and a body atlas. The art
+       doctrine (kit/nrartstyle.js) makes them in the project console's technique; a picture you upload replaces
+       either one. The head block wears the face and the torso wears the body in the live preview. */
+    const wrapBox = el('div', { class: 'row wrap', style: 'align-items:flex-start;gap:14px;margin-top:6px' });
+    const wrapNote = el('p', { class: 'hint' }, '');
+    const W = () => (typeof NRArtStyle === 'undefined' ? null : NRArtStyle);
+    /* The style the wraps are drawn in: the character's own choice, else the project's art style, else the console
+       the project exports to. A ROM export uses the console; the picker is for looking at the same character on
+       another machine, and it is saved with the project. */
+    function wrapConsole() { return (m.art && m.art.console) || (P && P.artStyle) || (P && P.console) || 'ds'; }
+    m.art = m.art || {};
+    function wrapRegen(which) {
+        const A = W(); if (!A) return notify('The art doctrine is not loaded in this build.');
+        const look = A.modelLook(m);                        // colours from the blocks, features from m.art
+        if (which !== 'body') m.face = Object.assign({ src: A.dataURL(A.faceWrap(wrapConsole(), look)), console: wrapConsole(), look: look });
+        if (which !== 'face') m.body = Object.assign({ src: A.dataURL(A.bodyWrap(wrapConsole(), look)), console: wrapConsole(), look: look });
+        dirty = true; wrapRefresh(); NRSprite3D.loadTextures(m, () => drawPreview());
+    }
+    function artColour(key, label) {
+        const cur = m.art[key];
+        const hex = Array.isArray(cur) ? '#' + cur.map(v => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0')).join('') : '#c83c32';
+        return el('label', {}, label + ' ', el('input', { type: 'color', value: hex, onchange: e => {
+            const h = String(e.target.value).replace('#', '');
+            m.art[key] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) || 0); dirty = true; wrapRegen();
+        } }));
+    }
+    function artPick(key, label, names, fallback) {
+        const cur = m.art[key] == null ? -1 : m.art[key] | 0;
+        return el('label', {}, label + ' ', el('select', { onchange: e => { m.art[key] = +e.target.value; dirty = true; wrapRegen(); } },
+            ...names.map((n, i) => { const o = el('option', { value: i }, n); if (cur === i) o.selected = true; return o; }),
+            (() => { const o = el('option', { value: -1 }, '(' + fallback + ')'); if (cur < 0) o.selected = true; return o; })()));
+    }
+    function artOpts() {
+        const A = W(); if (!A) return el('span', {});
+        return el('div', { class: 'row wrap', style: 'gap:8px;align-items:center;margin:4px 0' },
+            el('b', {}, 'Look: '),
+            artPick('hairStyle', 'Hair', A.hairStyles(), 'from the name'),
+            artPick('beard', 'Beard', A.beards(), 'none'),
+            artPick('eyes', 'Eyes', A.eyeShapes(), 'from the name'),
+            artPick('paint', 'Paint', A.paints(), 'none'),
+            artPick('costume', 'Outfit', A.costumes(), 'from the name'),
+            artColour('accent', 'Accent'),
+            el('label', {}, el('input', { type: 'checkbox', checked: !!m.art.scar, onchange: e => { m.art.scar = e.target.checked; dirty = true; wrapRegen(); } }), ' Scar'),
+            el('label', {}, el('input', { type: 'checkbox', checked: !!m.art.heel, onchange: e => { m.art.heel = e.target.checked; dirty = true; wrapRegen(); } }), ' Heel'));
+    }
+    function artStyleRow() {
+        const A = W(); if (!A) return el('span', {});
+        const con = wrapConsole(), opts = A.consoles();
+        return el('label', {}, 'Console technique ', el('select', { onchange: e => { m.art.console = e.target.value === '' ? null : e.target.value; dirty = true; wrapRegen(); } },
+            (() => { const o = el('option', { value: '' }, 'Project console'); if (!(m.art && m.art.console)) o.selected = true; return o; })(),
+            ...opts.map(c => { const o = el('option', { value: c }, A.spec(c).name); if (con === c && m.art.console) o.selected = true; return o; })));
+    }
+    function wrapUpload(which) {
+        const inp = el('input', { type: 'file', accept: 'image/png,image/*' });
+        inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { m[which] = { src: String(rd.result), console: wrapConsole(), manual: true }; dirty = true; wrapRefresh(); NRSprite3D.loadTextures(m, () => drawPreview()); notify((which === 'face' ? 'Face' : 'Body') + ' wrap set from ' + f.name + '.'); }; rd.readAsDataURL(f); };
+        inp.click();
+    }
+    function wrapRefresh() {
+        wrapBox.innerHTML = '';
+        [['face', 'Face wrap (head)', 96], ['body', 'Body wrap (torso, arms, legs)', 128]].forEach(([k, label, px]) => {
+            const art = m[k];
+            wrapBox.append(el('div', { style: 'min-width:150px' }, el('b', {}, label),
+                art && art.src ? el('img', { src: art.src, style: 'display:block;width:' + px + 'px;image-rendering:pixelated;border:1px solid #3d3460;border-radius:4px;margin:4px 0;background:#111' }) : el('p', { class: 'hint' }, 'not made yet'),
+                el('div', { class: 'row wrap' }, el('button', { class: 'mini alt', onclick: () => wrapRegen(k) }, '↻ Make new'), el('button', { class: 'mini alt', onclick: () => wrapUpload(k) }, '⬆ Upload'))));
+        });
+        const A = W(), spec = A && A.spec(wrapConsole());
+        if (A) wrapBox.append(el('div', { style: 'flex-basis:100%' }, el('b', {}, '😀 Character look'), artOpts(), artStyleRow()));
+        wrapNote.textContent = spec ? 'Made for the ' + spec.name + ': ' + spec.character.face.join('×') + ' face, ' + spec.character.body.join('×') + ' body, ' + spec.character.colours + ' colours, laid out like the wrestling games (eyes at 31.5/64 of the height, 11/64 apart, plain skin all around so the head has no seam). Every 3D engine draws this model with them.' : 'The art doctrine is not loaded here.';
+    }
+    box.append(el('h3', {}, '4 · Face and body wrap (every 3D engine)'),
+        el('p', { class: 'hint' }, 'Every 3D character carries the two textures the wrestling games use: a face for the head and a body atlas for the torso, arms and legs. The look controls below are what the face and body are drawn from — hair style, beard, eyes, paint, outfit, accent colour — and each is saved with the character. The console technique picker redraws the same character in another console’s art style; a ROM export remakes generated wraps in its own console’s technique, and an uploaded picture is never replaced. The live preview wears both.'),
+        wrapBox, el('div', { class: 'row wrap' }, el('button', { class: 'alt', onclick: () => { const A = W(); if (!A) return; const r = A.ensureChars(P, wrapConsole()); dirty = true; wrapRefresh(); NRSprite3D.loadTextures(m, () => drawPreview()); notify(r.ok ? 'Face and body wraps made for ' + r.made.length + ' character(s).' : r.why); } }, '★ Make for every character'), el('button', { class: 'alt', onclick: () => { wrapRegen(); } }, '↻ Make for this character')), wrapNote);
+    try { if (W() && (!m.face || !m.body)) W().ensureChars(P, wrapConsole()); } catch (e) { }
+    wrapRefresh();
+
     /* ---------------------------------------------------------------- 3D preview loop */
     let t = 0, last = 0, raf = 0;
     function drawPreview() {
@@ -360,6 +436,7 @@ function sprite3dTab(main) {
     preview.addEventListener('pointercancel', () => { preview._drag = null; });
 
     /* initial state */
-    fillBoneSelect(); fillBlockForm(); refreshLimbs(); refreshBlockList(); drawSkel(); statusUpdate(); drawPreview();
+    fillBoneSelect(); fillBlockForm(); refreshLimbs(); refreshBlockList(); drawSkel(); statusUpdate();
+    NRSprite3D.loadTextures(m, () => drawPreview()); drawPreview();
     return box;
 }

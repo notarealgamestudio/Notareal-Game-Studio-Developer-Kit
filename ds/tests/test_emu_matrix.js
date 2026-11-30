@@ -20,11 +20,12 @@ t('adapter ids are unique and platforms are real', () => {
     eq(new Set(ids).size, ids.length, 'unique ids');
     all.forEach(a => { ok(a.name && a.platforms.length, a.id + ' shape'); a.platforms.forEach(p => ok(E.PLATFORMS.includes(p), a.id + ' platform ' + p)); });
 });
-t('only the DS harness claims scripted tests and screenshots', () => {
-    E.adapters().forEach(a => {
-        if (a.id === 'desmume') return;
-        ok(!a.capabilities.runTest && !a.capabilities.screenshot && !a.capabilities.input, a.id + ' overclaims');
-    });
+t('every console has a harness, and it claims scripted tests and screenshots', () => {
+    const harness = E.adapters().filter(a => a.batch);
+    ['nds', 'snes', 'gba', 'gb', 'gbc', 'nes', 'n64', 'psx'].forEach(p => ok(harness.some(a => a.platforms.includes(p)), 'no harness for ' + p));
+    harness.forEach(a => ok(a.capabilities.runTest && a.capabilities.screenshot && a.capabilities.input, a.id + ' underclaims'));
+    /* launch-only adapters must not claim any of it */
+    E.adapters().filter(a => !a.batch).forEach(a => ok(!a.capabilities.runTest && !a.capabilities.screenshot && !a.capabilities.input, a.id + ' overclaims'));
 });
 t('a missing emulator says so and gives install steps', () => {
     const p = E.probe('snes9x', { bin: '/definitely/not/here' });
@@ -61,8 +62,9 @@ t('the matrix reports what is ready, honestly', () => {
     const m = E.matrix({ binFor: id => id === 'snes9x' ? fake : null });
     const snes = m.find(x => x.platform === 'snes');
     ok(snes.ready.includes('snes9x'), 'fake snes9x ready: ' + snes.ready);
-    const psx = m.find(x => x.platform === 'psx');
-    ok(!psx.ready.length, 'psx should not be ready here: ' + psx.ready);
+    /* a launch-only player that is not installed is not ready; a provisioned harness is (that is what it is for) */
+    const psx = m.find(x => x.platform === 'psx'), psxCli = psx.adapters.filter(a => !a.batch).map(a => a.id);
+    ok(!psx.ready.some(id => psxCli.includes(id)), 'psx launch-only should not be ready here: ' + psx.ready);
 });
 t('the PC target is labelled as not emulation', () => {
     const pc = E.adapters().find(a => a.id === 'browser');

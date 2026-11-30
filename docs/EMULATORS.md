@@ -61,6 +61,58 @@ It stops at the first unavailable stage and names it. On this machine it stops a
 - Ubuntu/Debian (verified 2026-11): `python3 -m venv .venv && .venv/bin/pip install py-desmume pillow`, then put `.venv/bin` on PATH. There is no `pip install desmume` package on PyPI — that name does not exist, `py-desmume` is the one.
 - The bindings bundle the DeSmuME core and want `libglib-2.0.so.0` and `libGL.so.1`; on a bare server `apt install libglib2.0-0t64 libgl1`. `dsrun.py` starts it headless with SDL's dummy drivers, so no display is needed.
 
+## The harness: every console
+
+`ds/tools/emusetup.py` provisions one headless harness for **every console the studio exports to**, without root and
+without touching the system: it downloads a libretro core per console and `libretro.h` into `ds/.emu-libs`, then
+compiles the repo's own frontend (`n64/armrig_fe.c`) to `ds/.emu-libs/bin/emu_fe`. Delete the folder and re-run to
+reproduce it (~35 MB).
+
+| Console | Core | ROM in this repo it was booted with (frame size) |
+| --- | --- | --- |
+| SNES | Snes9x | none in the repo — provisioned and reported, nothing to boot |
+| GBA | mGBA | `mini/gba/nr_mini_gba.gba` (240x160) |
+| GB / GBC | Gambatte | `engine/gb_moonlight/moonlight-holler.gb` (160x144) |
+| NES | FCEUmm | `mini/nes/nr_mini_nes.nes` (256x240) |
+| N64 | ParaLLEl N64, angrylion RDP + cxd4 RSP | `artifacts/tony_soprano_pro_skater/glorified_crew.z64` (640x240) |
+| PlayStation | Beetle PSX (HLE BIOS, no BIOS file needed) | `mini/psx/nr_mini_psx.exe` (700x480) |
+| DS | DeSmuME (`tools/dsrun.py`, see "Install requirements") | `engine/arcade/nr_arcade.nds` (256x384) |
+
+```bash
+python3 ds/tools/emusetup.py                  # every console
+python3 ds/tools/emusetup.py --check           # what is ready here
+python3 ds/tools/emusetup.py --platform gba    # one console
+python3 ds/tools/emurun.py game.gba build/shots/gba 600 --shots 120,300 --keys "20-30:START"
+python3 ds/tools/n64run.py ds/artifacts/tony_soprano_pro_skater/glorified_crew.z64 \
+    build/shots/n64/play 800 --shots 460,700 --keys "380-390:A,500-800:UP"
+```
+
+`emurun.py` takes the same arguments as `dsrun.py`: ROM, output prefix, frame count, `--shots` frames and a `--keys`
+script (`"f0-f1:BTN+BTN,…"`, buttons `A B X Y START SELECT UP DOWN LEFT RIGHT L R Z CUP CDOWN CLEFT CRIGHT`). It
+writes `<prefix>_<frame>.png` and `<prefix>_last.png` at the console's real resolution, needs no GPU, X server or
+display, takes the console from the file extension (`--platform` overrides) and translates N64 button names to the
+retrofit pad (N64 **A** is libretro **B**) so `--keys` always takes the console's own names. `n64run.py` and
+`n64setup.py` are the N64-only forms of the same two programs.
+
+**One harness, three fronts** — a person and the assistant look at the same frame with the same command:
+
+| Front | How |
+| --- | --- |
+| command line | `python3 ds/tools/emurun.py …` (above) |
+| the program | Console bench → **Real emulator: the console's own pixels**: ROM path, frames, keys, shots, the frames on screen, and a button that provisions the harness |
+| the assistant | tools `emulator_run` (ROM, console, frames, keys, shots → PNG paths **and up to 4 frames inline as images**), `emulator_check` (which console is ready, what is missing) and `emulator_setup` (provision) |
+
+Why not mupen64plus for the N64: its GL video plugins (Rice, Glide64) and its HLE RSP never finish libdragon's own RSP
+tasks, so the emulated console sits idle and not one frame is produced; current mupen64plus cores also fail to boot
+libdragon IPL3 r5+ ROMs (mupen64plus-core issue #1185). ParaLLEl N64 with the `angrylion` RDP and `cxd4` RSP runs the
+RSP and RDP in software, which boots the ROM and draws real frames.
+
+Verified 2026-11-30, each booted through `emurun.py`/`nremu.js` with screenshots opened and looked at: GB title screen,
+GBA and NES mini demos (they paint one background colour by design — see `mini/*/hal_*.c`), the PSX spinning cube,
+N64 level select + gameplay at 640x240, and the DS arcade ROM through DeSmuME. `ds/tests/test_emu_harness.js` repeats
+the console boots and checks each PNG's size and that it is drawn; the SNES is reported as provisioned but unverified
+because the repo has no SNES image.
+
 ## Adding an adapter
 
 Implement the same eleven methods and declare `capabilities`. Report a capability as `true` only when you
@@ -96,20 +148,21 @@ and the AI has the same data through the `emulator_matrix` tool.
 
 | Console | Adapters (first one installed wins) | What the adapter can do |
 | --- | --- | --- |
-| DS | `desmume` (headless harness) — **READY here**, see below — `melonds`, `retroarch` (melonds core) | `desmume`: scripted frames + screenshots. Others: launch only. |
-| SNES | `snes9x`, `mednafen` — **READY here**, boot-smoked — `retroarch` (snes9x core) | launch + boot smoke (no frames) |
-| GBA | `mgba`, `mednafen` — **READY here** — `retroarch` (mgba core) | launch + boot smoke (no frames; no GBA ROM in the repo to boot) |
-| GB / GBC | `mgba`, `sameboy`, `mednafen` — **READY here**, boot-smoked — `retroarch` (gambatte core) | launch + boot smoke (no frames) |
-| NES | `mesen`, `fceux`, `mednafen` — **READY here** — `retroarch` (mesen core) | launch + boot smoke (no frames; no NES ROM in the repo to boot) |
-| N64 | `mupen64plus`, `retroarch` (mupen64plus_next core) | launch only |
-| PlayStation | `mednafen` — **READY here** — `duckstation`, `retroarch` (swanstation core) | launch + boot smoke (no frames; no PSX image in the repo to boot) |
+| DS | `desmume` (DeSmuME harness) — **READY here** — `melonds`, `retroarch` (melonds core) | `desmume`: scripted frames + screenshots. Others: launch only. |
+| SNES | `lr_snes` (libretro harness) — **READY here** — `snes9x`, `mednafen`, `retroarch` | `lr_snes`: scripted frames + screenshots (no SNES ROM in the repo to boot). Others: launch + boot smoke. |
+| GBA | `lr_gba` (libretro harness) — **READY here**, booted — `mgba`, `mednafen`, `retroarch` | `lr_gba`: scripted frames + screenshots. Others: launch only. |
+| GB / GBC | `lr_gb`, `lr_gbc` (libretro harness) — **READY here**, booted — `mgba`, `sameboy`, `mednafen`, `retroarch` | harness: scripted frames + screenshots. Others: launch only. |
+| NES | `lr_nes` (libretro harness) — **READY here**, booted — `mesen`, `fceux`, `mednafen`, `retroarch` | harness: scripted frames + screenshots. Others: launch only. |
+| N64 | `lr_n64` (libretro harness, ParaLLEl N64) — **READY here**, booted — `mupen64plus`, `retroarch` | harness: scripted frames + screenshots. Others: launch only. |
+| PlayStation | `lr_psx` (libretro harness, Beetle PSX) — **READY here**, booted — `mednafen`, `duckstation`, `retroarch` | harness: scripted frames + screenshots. Others: launch only. |
 | PC | `browser` | **not emulation**: opens the exported HTML page |
 
 `launch` is real: `NREmu.play(id, rom)` spawns the emulator with the ROM. `NREmu.smoke(id, rom, {ms})` goes one
 step further: it starts the emulator, waits a short window and reports success only if the process stayed alive with
 the ROM loaded - it does **not** claim a rendered frame. Scripted input, screenshots, save states and pause are
-**not** claimed for these command adapters; only the DS harness implements them, and the test suite fails any
-adapter that claims a capability it does not have.
+**not** claimed for the command adapters, and are claimed by the harness adapters only (DS + one libretro core for
+every other console); the test suite fails any adapter that claims a capability it does not have, and any console
+without a harness.
 
 RetroArch needs a core file. The adapter looks for `<core>_libretro.so/.dll/.dylib` in the usual libretro folders and
 in `~/.config/retroarch/cores`, and when the binary exists but the core does not it says exactly which core is missing
@@ -181,16 +234,15 @@ export LD_LIBRARY_PATH="$HOME/nremu-libs/usr/lib/x86_64-linux-gnu:$HOME/nremu-li
   no screenshot path, so **no frame or audio was captured for these two consoles** - the claim is "the emulator
   loaded the ROM and kept running", not "the game rendered correctly".
 
-**What was only detected** (no binary on this machine, so nothing was booted): N64. Its adapter is exercised with a
-fake executable in `test_emu_matrix.js` (real spawn, real argv, real missing-binary paths) but no game was run.
-With the environment above, the matrix reports `ds: desmume`, `snes/gba/gb/gbc/nes/psx: mednafen`, and
-`n64: nothing installed`.
+**Superseded 2026-11-30:** the all-console harness ("The harness: every console") now boots every console frame by
+frame and saves screenshots, so N64 is no longer "detected only" and GBA/NES/PSX no longer "no frames": the
+Mednafen notes above stay as the record of the earlier boot-only check.
 
 ### Other consoles
 
-Mednafen covers the six platforms above with one binary; GBA, NES and PlayStation have no ROM/image in this
-repository, so although the matrix marks the adapter ready for them, only GB and SNES were boot-smoked. `mupen64plus`
-is not installed, so N64 stays "detected only".
+Mednafen covered six platforms with one binary, launch-only. The libretro harness is the path that produces frames for
+every console; the repo's mini GBA, NES and PSX images boot in it (see the table above), and only the SNES has no image
+here to boot.
 
 ## Playing a ROM
 

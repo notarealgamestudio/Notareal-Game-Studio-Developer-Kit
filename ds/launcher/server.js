@@ -105,8 +105,11 @@ function handler(PORT) {
                     ok: false, file, msg: 'No ' + platform + ' emulator is installed on this computer, so the studio cannot run the file for you. The ROM is saved at ' + file + '.',
                     steps: list.reduce((o, a) => o.concat([a.name + ':'], a.install || []), [])
                 });
-                const r = NREmu.play(ready[0].id, file);
-                return send(res, 200, { ok: !!r.ok, msg: r.msg, emulator: ready[0].name, file, cmd: r.cmd, steps: r.steps || [] });
+                /* Play starts a window for the user: prefer an emulator that launches a command over a headless
+                   harness (the harness can only run a scripted test, not open the game). */
+                const pick = ready.filter(a => a.launch)[0] || ready[0];
+                const r = NREmu.play(pick.id, file);
+                return send(res, 200, { ok: !!r.ok, msg: r.msg, emulator: pick.name, harnessOnly: !pick.launch, file, cmd: r.cmd, steps: r.steps || [] });
             }
             if (u.pathname === '/api/engine/remove' && req.method === 'POST') { const { id } = await body(req); if (!validEngineId(id)) return send(res, 400, { error: 'bad engine id' }); for (const e of ['.rom', '.json']) { try { fs.unlinkSync(path.join(ENG, id + e)); } catch (x) { } } log('engine removed ' + id); return send(res, 200, { ok: true }); }
             if (u.pathname === '/api/update-app' && req.method === 'POST') { const { html, build } = await body(req); if (typeof html !== 'string' || !html.includes('const ROMS=') || !html.includes('NRKit') || !html.includes('Notareal')) return send(res, 400, { error: 'That file is not a Notareal Game Studio program page.' });

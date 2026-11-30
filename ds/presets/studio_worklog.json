@@ -2,6 +2,55 @@
  "_note": "Plain-language record of substantial studio work, kept for the internal AI and for the next person who continues it. Each entry says what was asked, how the answer was found, what changed, what was actually checked, and what remains limited. This is project history, not an instruction to rerun the work.",
  "entries": [
   {
+   "id": "2026-11-30-console-art-styles",
+   "date": "2026-11-30",
+   "title": "Per-console art passes and character-driven faces and body wraps",
+   "request": "Make each console visibly its own style - SNES pre-rendered depth and band skies, PSX dither and warp character, N64 soft no-dither lighting with fog tint, GBA layered transparency, GB a strict 4-shade look - and give the generated faces and body wraps real variety from each character's data (hair, costume, features) instead of one generic mask.",
+   "status": "implemented and verified; committed with this entry",
+   "goal": "Replace the single generic bake with one pass per console, and draw character wraps from each character's hair, beard, eyes, paint, costume and colour data while keeping the wrestling UV contract.",
+   "approach": [
+    "Read the existing bake (median cut ramps plus ordered dither) and the doctrine table in kit/nrartstyle.js; every console shared it and differed only in colour count and dither strength.",
+    "Split it into PASS.gb/gbc/nes/snes/gba/ds/n64/psx/pc over one shared rampBake helper, so each console changes the picture, not the palette: tile-local palettes (GBC), attribute blocks (NES), relief lighting and HDMA sky bands (SNES), 4x4 dither plus row shear plus 15-bit rounding (PSX), double 3-tap filter plus no dither plus coloured fog after the ramp (N64), a translucent second layer (GBA), a hard outline plus half-tone seam (GB), toon bands (DS), smooth AO (PC).",
+    "Found that N64 fog cannot be folded into the ramp bake: a 16-colour CLUT eats it, so fog is blended per pixel after quantising. N64 colour count therefore rises above the CLUT size; the art test allows up to 128.",
+    "Rewrote faceWrap around eight hair styles, four beards, four eye shapes and iris colours, eyebrows from the heel flag, mouth and grin, eye-stripe and cheek paints, a scar and costume collars, seeded per character; rewrote bodyWrap around four costumes with emblem, stripes, wristbands and laced boots.",
+    "Added characterLook/modelLook so a character's name and palette decide the look, and ensureChars regenerates a generated wrap when it was made for another console while never replacing a user upload.",
+    "Added the Character look controls and console technique picker to the 3D sprite builder section 4, persisted on the model.",
+    "Extended tests/test_artstyle.js with per-console signature checks and character-variety checks, and generated contact sheets to look at the result."
+   ],
+   "findings": [
+    "Measured churn (how much neighbouring pixels differ) on the hero pre-render at 64px: psx 107.2, snes 81.1, gba 55.1, gb 45.8 (before the half-tone was narrowed), gbc 39.8, nes 37.9, ds 43.6, n64 30.9, pc 41.1.",
+    "N64 with fog holds 96 colours at that size; the fog lowers grass saturation from 61.6 at the bottom to 49.0 at the top, which is what makes it read as N64 distance haze.",
+    "The first GB half-tone filled gradients with a visible checkerboard at 16px tiles; narrowing it to a thin luminance seam keeps the four-shade read without the noise.",
+    "A 16-colour CLUT (N64) cannot hold a 25-step fog wash, hence the post-bake blend."
+   ],
+   "changes": [
+    "kit/nrartstyle.js: rampBake and PASS.* per console, DMG palette, outlineAt/filter3/quant15/saturate/variety helpers, A.styles/A.techniques/A.spec.technique/A.skyBands/A.background, character-driven A.faceWrap and A.bodyWrap, A.hairStyles/beards/eyeShapes/paints/costumes, A.characterLook/A.modelLook, A.ensureChars remakes wraps per export console and keeps uploads.",
+    "kit/nrtex.js and kit/nrassets.js: the baker hook and the console argument on pt(), so exported textures use the pass.",
+    "editor/editor_sprite3d.js: Character look row (hair, beard, eyes, paint, outfit, accent, scar, heel) and console technique picker, saved on the model; uploads are marked manual.",
+    "kit/nrdevtools.js: art_knowledge returns technique and the character option lists; art_bake describes the passes; char_wrap takes look options and returns the look.",
+    "tests/test_artstyle.js: 40 checks (console signatures, character variety, export-console remaking).",
+    "docs/AI_KNOWLEDGE.md: the console pass table and the character-look API."
+   ],
+   "verification": [
+    "node tests/test_artstyle.js: 40 pass, 0 fail.",
+    "test_kit, test_devtools, test_sprite3d, test_export_console, test_templates, test_wrestling64, test_enginekit all pass.",
+    "node --check editor/editor_sprite3d.js passes.",
+    "Contact sheets inspected: nine consoles of the same hero pre-render, nine of one face, nine grass tilesets, six different characters, four costumes, five skies - all visibly different."
+   ],
+   "limits": [
+    "No engine ROM was rebuilt for the new textures in this job; the prebuilt ROMs keep their old textures until re-exported.",
+    "The studio was not clicked through in a browser for the new controls at the time this entry was written; the kit paths behind them are tested."
+   ],
+   "files": [
+    "kit/nrartstyle.js",
+    "tests/test_artstyle.js",
+    "editor/editor_sprite3d.js",
+    "kit/nrdevtools.js",
+    "docs/AI_KNOWLEDGE.md"
+   ],
+   "next": "Open the 3D sprite builder, change the look and console picker, confirm the preview updates; re-export the engines that should carry the new art."
+  },
+  {
    "id": "2026-11-30-moonlight-map-items-prices",
    "date": "2026-11-30",
    "title": "Moonlight Holler: real farm map, item names and prices",

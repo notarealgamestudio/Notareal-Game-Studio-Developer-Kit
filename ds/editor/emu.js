@@ -57,7 +57,7 @@ function emuTab(main) {
     const intro = el('p', { class: 'hint' }, 'This project: reading the bench…');
     emuLoadArt();
     box.append(el('h2', {}, '🕹 Console bench: every console, built in'),
-        el('p', { class: 'hint' }, 'The bench runs this project on that console’s real screen with the console pad, frame stepping, screenshots, scripted input and a boot check of the built ROM. It is engine-level playback, not a CPU emulator — for pixel-exact hardware play the last button opens the exported file in the emulator installed on your computer.'),
+        el('p', { class: 'hint' }, 'The bench runs this project on that console’s real screen with the console pad, frame stepping, screenshots, scripted input and a boot check of the built ROM. It is engine-level playback, not a CPU emulator: “Real emulator” at the bottom plays the built ROM on the console itself and shows you its frames.'),
         intro);
     if (EMU.project) box.append(el('div', { class: 'row wrap' }, el('p', { class: 'hint' }, 'Bench preview: ' + ((Q.meta && Q.meta.title) || 'another game') + '. It is not saved into this project.'), el('button', { class: 'alt mini', onclick: () => { EMU.project = null; EMU.bench = null; EMU.frames = 0; renderAll(); } }, 'Back to this project')));
 
@@ -122,17 +122,43 @@ function emuTab(main) {
                 EMU.bench.draw(cv.getContext('2d'));
             }, 'go')), out);
 
-    /* hand-off to a real emulator */
-    const file = el('input', { type: 'text', placeholder: 'path to the exported .nds / .sfc / .gba / … (desktop)', style: 'flex:1;min-width:260px' });
-    box.append(el('h3', {}, 'Hardware-exact play'),
-        el('p', { class: 'hint' }, 'The bench is engine-level. For a pixel-exact run, export the game and open the file in the emulator installed on this computer (DeSmuME harness, RetroArch, mGBA, Snes9x, …). With none installed it says exactly what to install.'),
-        el('div', { class: 'row wrap' }, el('label', { style: 'flex:1' }, 'File ', file), btn('🖥 Open in the installed emulator', () => {
-            const r = EMU.bench.handOff(file.value.trim());
+    /* real emulator: the built ROM on the console's own emulator, the same harness the assistant calls */
+    const HW = EMU.hw || (EMU.hw = { rom: '', frames: 600, keys: '', shots: '120,300' });
+    const file = el('input', { type: 'text', value: HW.rom, placeholder: 'a built ROM on this computer, e.g. …/nr_arcade.nds', style: 'flex:1;min-width:260px' });
+    const hwFrames = el('input', { type: 'number', min: 1, max: 60000, value: HW.frames, style: 'width:90px' });
+    const hwKeys = el('input', { value: HW.keys, placeholder: 'empty, or e.g. 20-30:START,60-200:RIGHT', style: 'flex:1;min-width:200px' });
+    const hwShots = el('input', { value: HW.shots, placeholder: '120,300', style: 'width:120px' });
+    const gallery = el('div', { class: 'row wrap' });
+    const hwOut = el('div', { class: 'hint' }, 'The console comes from the file extension (.nds .sfc .smc .gba .gb .gbc .nes .z64 .exe .iso).');
+    const hwRun = async () => {
+        const rom = String(file.value || '').trim();
+        HW.rom = rom; HW.frames = +hwFrames.value || 600; HW.keys = hwKeys.value || ''; HW.shots = hwShots.value || '';
+        if (!rom) return notify('Type the path of a built ROM first (the Console bench does not need one: it plays the project’s own data).');
+        if (typeof DESK === 'undefined' || !DESK.ok) return notify('The real emulator runs in the Notareal Studio desktop program. In a browser tab the bench above still plays the game, but the console itself needs the program.');
+        hwOut.textContent = 'Running ' + rom + ' on its console for ' + HW.frames + ' frames…';
+        try {
+            const r = await deskCall('/api/dev', { tool: 'emulator_run', args: { rom: rom, frames: HW.frames, keys: HW.keys, shots: HW.shots } });
+            gallery.innerHTML = '';
+            const imgs = (r && r.data && r.data.images) || [];
+            imgs.forEach(im => { if (!im.png) return; gallery.append(el('div', {}, el('img', { src: im.png, style: 'width:min(100%,620px);image-rendering:pixelated;border:1px solid #3d3460;border-radius:6px' }), el('small', { class: 'hint' }, (r.data.console || '') + ' frame ' + (im.frame == null ? '?' : im.frame)))); });
+            hwOut.textContent = (r && r.msg) || 'The desktop program sent no answer.';
+        } catch (e) { hwOut.textContent = 'The real emulator could not run: ' + e.message; }
+    };
+    box.append(el('h3', {}, 'Real emulator: the console’s own pixels'),
+        el('p', { class: 'hint' }, 'Play a built ROM on the console itself, headless, for a set number of frames with a scripted pad, and look at the frames it draws. Every console the studio exports to has one: DS (DeSmuME), SNES, GBA, GB/GBC, NES, N64 and PlayStation. The assistant runs the same harness with the same arguments, so what you see here is what it checks.'),
+        el('div', { class: 'row wrap' }, el('label', { style: 'flex:1' }, 'ROM ', file), el('label', {}, 'Frames ', hwFrames), el('label', {}, 'Shots ', hwShots)),
+        el('div', { class: 'row wrap' }, el('label', { style: 'flex:1' }, 'Keys ', hwKeys), btn('▶ Run in the real emulator', hwRun, 'go'), btn('🔧 Set up the harness', async () => {
+            if (typeof DESK === 'undefined' || !DESK.ok) return notify('The harness is set up in the desktop program.');
+            hwOut.textContent = 'Downloading the cores and building the frontend…';
+            try { const r = await deskCall('/api/dev', { tool: 'emulator_setup', args: {} }); hwOut.textContent = r.msg || ''; notify(r.ok ? 'Emulator harness ready.' : 'The setup failed: see the line below.'); } catch (e) { hwOut.textContent = 'The setup could not run: ' + e.message; }
+        }, 'alt'), btn('🖥 Open in the installed player', () => {
+            const r = EMU.bench.handOff(String(file.value || '').trim());
             notify(r.msg);
-        }, 'go')));
+        }, 'alt')),
+        gallery, hwOut);
 
     /* capability table: what works here for this console, honestly */
-    const caps = Object.assign({}, EMU.bench.capabilities, { save: EMU.bench.capabilities.save && EMU.bench.rewindable() }), rows = [['Boot check (fit + ROM bytes)', caps.boot], ['Play the game', caps.play], ['Pad input', caps.input], ['Frame step', caps.step], ['Save / load state', caps.save], ['Scripted runs', caps.script], ['Screenshots', caps.screenshot], ['Hand-off to an installed emulator', caps.handoff]];
+    const caps = Object.assign({}, EMU.bench.capabilities, { save: EMU.bench.capabilities.save && EMU.bench.rewindable() }), rows = [['Boot check (fit + ROM bytes)', caps.boot], ['Play the game', caps.play], ['Pad input', caps.input], ['Frame step', caps.step], ['Save / load state', caps.save], ['Scripted runs', caps.script], ['Screenshots', caps.screenshot], ['Hand-off to an installed player', caps.handoff], ['Real emulator run (desktop)', typeof DESK !== 'undefined' && DESK.ok]];
     box.append(el('h3', {}, 'What this console’s bench can do'),
         el('div', { class: 'row wrap' }, ...rows.map(([n, v]) => el('span', { class: 'tech', style: 'padding:3px 7px;margin:2px' }, (v ? '✔ ' : '✖ ') + n))));
     box.append(el('p', { class: 'hint' }, 'The console the game is set to is ' + String(P.console || '?').toUpperCase() + '. Changing the console on the Game settings tab changes which file the export writes; the bench plays the same project on any of them so you can compare.'));

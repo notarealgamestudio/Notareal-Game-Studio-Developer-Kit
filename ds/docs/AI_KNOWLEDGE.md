@@ -42,6 +42,40 @@ does not expose.
   - `{topic:"glossary"}`
   - `{topic:"worklog"}` or `{topic:"worklog", id:"moonlight"}`
 
+## Art: one pass per console, characters drawn from their data
+
+Art is not one pipeline in nine palettes. `ds/kit/nrartstyle.js` runs a separate pass for each console, and the same
+source picture becomes a different picture on each machine:
+
+| console | what its bake does |
+|---|---|
+| GB | four DMG greens, a hard outline on the silhouette, a thin 2x2 half-tone seam on gradients |
+| GBC | a four-colour palette chosen per 8x8 tile, so neighbouring tiles shift palette |
+| NES | four colours stepped per 16x16 attribute block, sparse half-tone inside gradients |
+| SNES | the picture as a height field lit from the upper left (rim, contact shadow), five-step ramps, ordered dither, banded HDMA skies (`A.skyBands`, `A.background(kind,'snes')`) |
+| GBA | a clean 16-colour base plus a second translucent layer (rim light, haze band, sheen) with real alpha |
+| DS | a five-band toon ramp, no dither, saturated |
+| N64 | the RDP 3-tap filter twice, no dither, a 16-colour CLUT, coloured distance fog blended after the ramp |
+| PSX | half-resolution texels upscaled nearest, the 4x4 ordered dither, an affine row shear, 15-bit colour |
+| PC | smooth full colour with ambient occlusion from the relief |
+
+`A.bake(im, console)` is the entry point; `NRTex.forConsole` and `NRAssets.pt(img, w, h, bpp, console)` call it, so
+textures, tilesets, pre-renders, prop/skyline art and character wraps carry the console automatically.
+`A.spec(con).technique` is the one-line summary, `A.techniques()` the whole table.
+
+Characters are drawn from their data, not from one mask. `A.characterLook(con, character)` hashes the name and palette
+and picks a look; `A.faceWrap(con, look)` draws it (hair styles 0-7, beard 0-3, eye shape 0-3, paint 0-2, scar, heel,
+skin/hair/cloth/accent). `A.bodyWrap(con, look)` draws the costume (0 singlet, 1 trunks, 2 shirt, 3 suit) with waistband,
+side stripes, chest emblem, wristbands, shorts cuffs and boots with soles and laces. `A.ensureChars(P, console)` gives
+every 3D model both wraps: a generated wrap is remade for the console it is exported to, and a wrap the user uploaded
+(`manual: true`) is never replaced. The wrestling UV contract holds: eyes at 31.5/64 height, 11/64 apart, plain skin
+at the seam.
+
+In the editor, the 3D sprite builder's face-and-body section has the look controls and a console technique picker, all
+saved with the model. The AI's tools are `art_knowledge` (adds `technique` and the character option lists),
+`art_bake` (per-console passes), `art_prompt` and `char_wrap` (takes hair, beard, eyes, paint, outfit, accent, scar,
+heel, skin and draws one character when there is no project).
+
 ## Extending the library
 
 The source tables live in `ds/tools/make_ai_knowledge.py`. Edit the `GENRES`, `THEMES`, `PROGRESSION` or `MODES`

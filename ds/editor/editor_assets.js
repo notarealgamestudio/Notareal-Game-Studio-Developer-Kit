@@ -49,6 +49,6 @@ function assetsTab(main) {
 }
 /* decoded picks for the DS engines, and a block with the ASET section attached */
 async function assetsForExport() { const A = assetsInit(), out = {}; for (const [k, ref] of [['sky', A.sky], ['land', A.land], ['wall', A.wall]]) out[k] = ref ? await imageData(ref) : null; return out; }
-async function withAssets(block) { if (!P || !P.assets) return block; const sel = await assetsForExport(); if (!sel.sky && !sel.land && !sel.wall) return block; return NRAssets.attach(block, NRAssets.payload(sel)); }
+async function withAssets(block) { if (!P || !P.assets) return block; const sel = await assetsForExport(); if (!sel.sky && !sel.land && !sel.wall) return block;     return NRAssets.attach(block, NRAssets.payload(sel, (P && P.console) || 'ds')); }
 
 function assetsDataUrls() { const A = P && P.assets; if (!A || (!A.sky && !A.land)) return null; return { sky: A.sky ? libUrl(A.sky) : null, land: A.land ? libUrl(A.land) : null }; }

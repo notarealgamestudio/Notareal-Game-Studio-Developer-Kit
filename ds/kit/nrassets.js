@@ -26,9 +26,22 @@
         }
         return boxes.map(b => { let w = 0, r = 0, g = 0, bl = 0; for (const p of b) { w += p[3]; r += p[0] * p[3]; g += p[1] * p[3]; bl += p[2] * p[3]; } return [Math.round(r / w * 255 / 31), Math.round(g / w * 255 / 31), Math.round(bl / w * 255 / 31)]; });
     }
-    /* image -> engine texture ('PT' + bpp + flags + palette + pixels) */
-    A.pt = (img, W, H, bpp) => {
-        const px = resize(img, W, H), K = bpp === 8 ? 256 : 16, cnt = new Map();
+    /* image -> engine texture ('PT' + bpp + flags + palette + pixels). Pass a console and the picture carries that
+       console's art technique (kit/nrartstyle.js: ramps and ordered dither from the games that used them) before the
+       palette is built, so a wall or land texture in a ROM looks like the hardware's best work, not a median cut. */
+    A.pt = (img, W, H, bpp, console) => {
+        let px = resize(img, W, H);
+        if (console) {
+            const AR = (typeof require === 'function' && typeof module !== 'undefined') ? (() => { try { return require('./nrartstyle.js'); } catch (e) { return null; } })() : root.NRArtStyle;
+            if (AR && AR.bake) {
+                const im = { w: W, h: H, data: new Uint8ClampedArray(W * H * 4) };
+                for (let i = 0; i < W * H; i++) { im.data[i * 4] = px[i * 3]; im.data[i * 4 + 1] = px[i * 3 + 1]; im.data[i * 4 + 2] = px[i * 3 + 2]; im.data[i * 4 + 3] = 255; }
+                const b = AR.bake(im, console), out = new Uint8Array(W * H * 3);
+                for (let i = 0; i < W * H; i++) { out[i * 3] = b.data[i * 4]; out[i * 3 + 1] = b.data[i * 4 + 1]; out[i * 3 + 2] = b.data[i * 4 + 2]; }
+                px = out;
+            }
+        }
+        const K = bpp === 8 ? 256 : 16, cnt = new Map();
         for (let i = 0; i < W * H; i++) { const k = (px[i * 3] >> 3) << 10 | (px[i * 3 + 1] >> 3) << 5 | px[i * 3 + 2] >> 3; cnt.set(k, (cnt.get(k) || 0) + 1); }
         const pal = medianCut(cnt, K); while (pal.length < K) pal.push([0, 0, 0]);
         const out = new Uint8Array(4 + K * 2 + (bpp === 8 ? W * H : W * H / 2)); out[0] = 80; out[1] = 84; out[2] = bpp; out[3] = 0;
@@ -39,9 +52,9 @@
         return out;
     };
     /* sel: { sky, land, wall } each a decoded image or null -> ASET payload (flags byte, 3 pad, then the textures that are present, in order) */
-    A.payload = sel => {
+    A.payload = (sel, console) => {
         const parts = [], flags = (sel.sky ? 1 : 0) | (sel.land ? 2 : 0) | (sel.wall ? 4 : 0);
-        for (const [k, bit] of [['sky', 1], ['land', 2], ['wall', 4]]) if (flags & bit) { const s = A.SLOTS[k]; parts.push(A.pt(sel[k], s.w, s.h, s.bpp)); }
+        for (const [k, bit] of [['sky', 1], ['land', 2], ['wall', 4]]) if (flags & bit) { const s = A.SLOTS[k]; parts.push(A.pt(sel[k], s.w, s.h, s.bpp, console)); }
         const n = 4 + parts.reduce((s, p) => s + p.length, 0), out = new Uint8Array(n); out[0] = flags; let o = 4; for (const p of parts) { out.set(p, o); o += p.length; } return out;
     };
     /* append (or replace) the ASET section of an NRGDATA1 block */

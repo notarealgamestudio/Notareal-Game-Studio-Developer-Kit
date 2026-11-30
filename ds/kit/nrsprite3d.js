@@ -498,7 +498,10 @@
 
     /* ------------------------------------------------------------------ block rendering */
     function face(R, p, colour) { R.quad(p[0], p[1], p[2], p[3], colour); }
-    function blockBox(R, M, Mo, centre, size, colour) {
+    /* the wrap a block wears: a face texture on the head, the body atlas on the torso. They are ordinary images
+       {w,h,data}, so a photo-derived face or a generated body wrap both work, and every 3D engine that draws this
+       model gets them. */
+    function blockBox(R, M, Mo, centre, size, colour, tex, uv) {
         const h = [size[0] / 2, size[1] / 2, size[2] / 2], c = at(M, centre);
         const ax = [Mo.m[0] * h[0], Mo.m[3] * h[0], Mo.m[6] * h[0]], ay = [Mo.m[1] * h[1], Mo.m[4] * h[1], Mo.m[7] * h[1]], az = [Mo.m[2] * h[2], Mo.m[5] * h[2], Mo.m[8] * h[2]];
         const v = [];
@@ -507,9 +510,47 @@
         const front = shade(1); const side = shade(.78); const back = shade(.62); const top = shade(1.12); const bottom = shade(.5);
         // indices: [sz][sy][sx]
         const q = (a, b, c2, d, col) => R.quad(v[a], v[b], v[c2], v[d], col);
+        if (tex && tex.data && tex.w && R.texQuad) {
+            /* the wrap covers the whole block face (the face texture is already padded with skin, like AKI's) */
+            const U = uv || [0, 0, 1, 1], u0 = U[0] * tex.w, v0 = U[1] * tex.h, u1 = (U[0] + U[2]) * tex.w, v1 = (U[1] + U[3]) * tex.h;
+            const quad = (a, b, c2, d, light) => R.texQuad(v[a], v[b], v[c2], v[d], tex, [[u0, v1], [u1, v1], [u1, v0], [u0, v0]], { light: light });
+            quad(1, 3, 7, 5, .95); quad(0, 4, 6, 2, .7); quad(2, 6, 7, 3, .85); quad(0, 1, 5, 4, .85);
+            q(4, 5, 7, 6, top); q(0, 2, 3, 1, bottom);
+            return;
+        }
         q(1, 3, 7, 5, front); q(0, 4, 6, 2, back); q(4, 5, 7, 6, top); q(0, 2, 3, 1, bottom);
         q(2, 6, 7, 3, side); q(0, 1, 5, 4, shade(.86));
     }
+    /* decode the stored wraps once (browser) and keep the pixels on the model for every draw */
+    const texCache = new WeakMap();
+    S.textures = m => {
+        if (!m) return {};
+        if (texCache.has(m)) return texCache.get(m);
+        const out = { face: S.raw(m.face), body: S.raw(m.body) };
+        if (out.face && out.body) texCache.set(m, out);
+        return out;
+    };
+    S.raw = w => {
+        if (!w) return null;
+        if (w.data && w.w) return w;
+        if (typeof document === 'undefined' || !w.src) return null;
+        const im = new Image(); im.src = w.src;
+        return im.complete && im.naturalWidth ? (() => { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return { w: c.width, h: c.height, data: g.getImageData(0, 0, c.width, c.height).data }; })() : null;
+    };
+    S.loadTextures = (m, done) => {
+        if (!m) return done && done({});
+        let left = 0, res = {};
+        const finish = () => { if (--left <= 0) { done && done(res); } };
+        ['face', 'body'].forEach(k => {
+            const w = m[k]; if (!w || !w.src || (w.data && w.w)) { res[k] = S.raw(w); return; }
+            if (typeof Image === 'undefined') { res[k] = null; return; }
+            left++;
+            const im = new Image();
+            const got = () => { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d'); g.drawImage(im, 0, 0); res[k] = { w: c.width, h: c.height, data: g.getImageData(0, 0, c.width, c.height).data }; if (left === 0) texCache.set(m, res); finish(); };
+            im.onload = got; im.onerror = () => { res[k] = null; finish(); }; im.src = w.src;
+        });
+        if (!left) { texCache.set(m, res); done && done(res); }
+    };
     S.draw = (R, actor, opts) => {
         opts = opts || {};
         const m = (opts.model || (actor && actor.style && actor.style.model) || (actor && actor.model));
@@ -525,7 +566,10 @@
             const size = [(+b.size[0] || .01), (+b.size[1] || .01), (+b.size[2] || .01)];
             let Mo = M;
             if (b.align && j.parent) { const p = rest[j.parent]; if (p) { const a = Math.atan2(-(j.x - p.x), j.y - p.y); Mo = compose(M, RZ(a)); } }
-            blockBox(R, M, Mo, off, size, (b.color || [180, 180, 180]).slice(0, 3));
+            const tx = opts.textures || S.textures(m);
+            const tex = b.id === 'head' ? tx.face : (b.id === 'torso' ? tx.body : null);
+            const uv = b.id === 'torso' && m.body && m.body.uv && m.body.uv.torso ? m.body.uv.torso : null;
+            blockBox(R, M, Mo, off, size, (b.color || [180, 180, 180]).slice(0, 3), tex, uv);
         }
         return true;
     };

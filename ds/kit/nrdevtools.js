@@ -145,11 +145,49 @@
     def('emulator_list', 'List emulator adapters and exactly which operations each one supports (and which it does not).', {}, '{ok, adapters[{id,available,capabilities,why}]}', 'read', () => {
         const a = EMU().adapters(); return ok(a.map(x => x.id + ': ' + (x.available ? 'ready' : 'unavailable') + (x.available ? '' : ' (' + x.why + ')')).join('; '), a);
     });
-    def('emulator_run', 'Play a DS ROM in the emulator for N frames with scripted input and save screenshots. This is the only emulator operation the DS adapter supports today (no pause, no save states).', { rom: 'path to .nds', frames: 'how many frames (default 600)', keys: 'holds, e.g. "120-125:START,300-360:RIGHT+B"', shots: 'frames to screenshot, e.g. "180,600"', outDir: 'folder for screenshots' }, '{ok, screenshots[], log, frames}', 'command', a => {
-        const emu = EMU().open('desmume'); const r = emu.runTest(String(a.rom || ''), { frames: +a.frames || 600, keys: a.keys, shots: a.shots ? String(a.shots).split(',').map(Number) : [] }, a.outDir);
-        return { ok: r.ok, msg: r.msg, data: r };
+    /* the frames a harness wrote, as data URLs, so the assistant's answer and the Console bench can both show the
+       console's real picture without a second round trip */
+    /* a one-line description of the frame so a model without vision still gets something to reason about */
+    const frameNote = f => {
+        try {
+            const { PNG } = require(node('path').join(__dirname, '..', 'tools', 'node_modules', 'pngjs'));
+            const p = PNG.sync.read(node('fs').readFileSync(f)), set = new Set();
+            let n = 0, sum = 0;
+            for (let i = 0; i < p.data.length; i += 16) { set.add(p.data[i] + ',' + p.data[i + 1] + ',' + p.data[i + 2]); sum += (p.data[i] + p.data[i + 1] + p.data[i + 2]) / 3; n++; }
+            const bright = n ? sum / n : 0;
+            return p.width + 'x' + p.height + ', ' + (set.size > 200 ? 'many' : set.size) + ' colours, ' + (bright < 40 ? 'mostly dark' : bright > 215 ? 'mostly bright' : 'mid brightness');
+        } catch (e) { return null; }
+    };
+    const shotImages = (files, max) => (files || []).slice(0, max || 4).map(f => {
+        try { const b = node('fs').readFileSync(f), m = /_(\d+)\.png$/.exec(f); return { file: f, frame: m ? +m[1] : 'last', bytes: b.length, note: frameNote(f), png: 'data:image/png;base64,' + b.toString('base64') }; }
+        catch (e) { return { file: f, frame: null, error: e.message }; }
     });
-    def('emulator_play_file', 'Open an exported ROM in the emulator installed on this computer (DS, SNES, GBA, GB/GBC, NES, N64, PlayStation), working out the console from the file extension. The console comes from the file extension; when no emulator is installed it says exactly what to install instead of failing silently.', { rom: 'path to the exported ROM' }, '{ok, emulator, cmd, steps[]}', 'command', a => {
+    def('emulator_run', 'Play a built ROM on its console for N frames with scripted input and save screenshots: every console has a harness (DS: DeSmuME, SNES/GBA/GB/GBC/NES/N64/PSX: the libretro harness). Returns where the PNGs are and up to 4 of them inline so you can look at the frame. No pause or save states: it is a batch run.', { rom: 'path to the ROM (.nds .sfc .smc .gba .gb .gbc .nes .z64 .exe .iso)', console: 'optional, when the extension is ambiguous', frames: 'how many frames (default 600)', keys: 'holds, e.g. "120-125:START,300-360:RIGHT+B"', shots: 'frames to screenshot, e.g. "180,600"', outDir: 'folder for screenshots', maxImages: 'how many frames to return inline (default 4)' }, '{ok, console, adapter, screenshots[], images[], frames, log}', 'command', a => {
+        const rom = String(a.rom || ''); if (!rom) return no('Give the path of the ROM to play.');
+        const E = EMU(), plat = String(a.console || '').trim() || E.platformFor(rom);
+        if (!plat) return no('That file type is not a console the studio knows: .nds .sfc .smc .gba .gb .gbc .nes .z64 .exe .iso');
+        const ready = E.adapters().filter(x => x.batch && (x.platforms || [x.platform]).includes(plat) && x.available);
+        if (!ready.length) return no('There is no emulator harness ready for ' + plat + ' on this computer. ' + E.setupSteps().join(' '), { steps: E.setupSteps(), matrix: E.matrix() });
+        const r = E.open(ready[0].id).runTest(rom, { frames: +a.frames || 600, keys: a.keys, shots: a.shots ? String(a.shots).split(',').map(Number).filter(n => !isNaN(n)) : [] }, a.outDir);
+        const images = r.ok ? shotImages(r.screenshots, Math.max(1, Math.min(8, +a.maxImages || 4))) : [];
+        return { ok: r.ok, msg: r.msg + (images.length ? ' ' + images.length + ' frame(s) returned inline.' : ''), data: Object.assign({}, r, { console: plat, adapter: ready[0].id, images }) };
+    });
+    def('emulator_check', 'Which console has a working emulator on this computer right now, with the harness and the launch-only players found for each, and what is missing.', {}, '{ok, consoles[{console, ready[], harness[], launch[]}], missing[], steps[]}', 'read', () => {
+        const E = EMU(), m = E.matrix().filter(x => x.platform !== 'pc');
+        const consoles = m.map(x => ({ console: x.platform, ready: x.ready, harness: x.adapters.filter(a => a.batch).map(a => a.id), launch: x.adapters.filter(a => !a.batch && a.available).map(a => a.id) }));
+        const missing = consoles.filter(x => !x.ready.length).map(x => x.console);
+        return ok(consoles.map(x => x.console + ': ' + (x.ready.length ? 'ready (' + x.ready.join(', ') + ')' : 'nothing installed')).join('; ') + (missing.length ? '. Provision the harness with emulator_setup.' : '.'), { consoles, missing, steps: E.setupSteps() });
+    });
+    def('emulator_setup', 'Build the headless emulator harness and download the core for every console (SNES, GBA, GB/GBC, NES, N64, PlayStation), or for one console. One time per computer; about 35 MB into ds/.emu-libs, nothing installed system-wide. Safe to run again.', { console: 'optional: snes|gba|gb|gbc|nes|n64|psx' }, '{ok, log, matrix}', 'command', a => {
+        const path = node('path'), cp = node('child_process');
+        const script = path.join(__dirname, '..', 'tools', 'emusetup.py');
+        const args = [script].concat(a.console ? ['--platform', String(a.console)] : []);
+        const r = cp.spawnSync(process.env.PYTHON || 'python3', args, { encoding: 'utf8', timeout: 300000, maxBuffer: 8 << 20 });
+        const log = String((r.stdout || '') + (r.stderr || '')).slice(-4000);
+        const m = EMU().matrix().filter(x => x.platform !== 'pc');
+        return { ok: r.status === 0, msg: r.status === 0 ? 'Harness provisioned: ' + m.map(x => x.platform + (x.ready.length ? ' ✔' : ' ✖')).join(' ') : 'The setup failed: ' + (log.split('\n').filter(Boolean).pop() || 'exit ' + r.status), data: { log, matrix: m } };
+    });
+    def('emulator_play_file', 'Open an exported ROM in the player installed on this computer (a window, not a check) (DS, SNES, GBA, GB/GBC, NES, N64, PlayStation), working out the console from the file extension. The console comes from the file extension; when no emulator is installed it says exactly what to install instead of failing silently.', { rom: 'path to the exported ROM' }, '{ok, emulator, cmd, steps[]}', 'command', a => {
         const rom = String(a.rom || ''); if (!rom) return no('Give the path of the ROM to play.');
         const plat = EMU().platformFor(rom);
         if (!plat) return no('That file type is not a console the studio knows: .nds .sfc .gba .gb .gbc .nes .z64 .exe .iso');
@@ -169,6 +207,94 @@
         if (!probe.available) { stages.push({ stage: 'emulator', ok: false, msg: probe.why }); return { ok: false, msg: 'Built and validated the ROM, but the emulator is not available here: ' + probe.why, data: { stages, rom: b.data.rom, report: D.report(stages) } }; }
         const run = t('play', emu.runTest(romAbs, { frames: +a.frames || 900, keys: a.keys, shots: a.shots ? String(a.shots).split(',').map(Number) : [60, 300] }, node('path').join(ws.root, '.devkit', 'shots')));
         return { ok: !!(run.ok), msg: run.ok ? 'Built, validated, played ' + run.data.frames + ' frames and saved ' + run.data.screenshots.length + ' screenshot(s).' : 'The ROM built but the emulator run failed: ' + run.msg, data: { stages, rom: b.data.rom, screenshots: run.data && run.data.screenshots, report: D.report(stages) } };
+    });
+
+    /* ---------------- art doctrine: the techniques of the best games on each console ---------------- */
+    const ART = () => isNode ? require('./nrartstyle.js') : (root.NRArtStyle || null);
+    def('art_knowledge', 'Read the studio art doctrine: for each console, the techniques the best-looking games used (colour counts, ramps, dither, light, tile rules, character wrap sizes), the one-line description of what that console\'s bake does to a picture (technique), the character options it can draw (hairStyles, beards, eyeShapes, paints, costumes), and the games and sources behind every rule. This is the brief an image generator must follow; use art_prompt for the ready-made prompt and art_bake to see it.', { console: 'optional: gb|gbc|nes|snes|gba|ds|n64|psx|pc' }, '{ok, specs[], sources[]}', 'read', a => {
+        const A = ART(); if (!A) return no('The art doctrine is not loaded.');
+        const con = String(a.console || '').trim(), specs = con ? [A.spec(con)] : A.all();
+        if (con && !A.spec(con)) return no('There is no art doctrine for "' + con + '". Consoles: ' + A.consoles().join(', '));
+        return ok(specs.map(s => s.name + ': ' + s.colours + ' colours, ' + s.shades + ' shades a material, ' + s.dither + '; technique: ' + s.technique + '; look: ' + s.games.join(', ')).join('\n'), { specs, techniques: A.techniques(), sources: A.SOURCES });
+    });
+    def('art_prompt', 'The image-generation brief for one console and one subject, built from the studio art doctrine: colour count, ramps, dither, light, tile grid and the games it should feel like.', { console: 'gb|gbc|nes|snes|gba|ds|n64|psx|pc', subject: 'what the picture is, e.g. "a stone wall tile"' }, '{ok, prompt}', 'read', a => {
+        const A = ART(); if (!A) return no('The art doctrine is not loaded.');
+        const con = String(a.console || 'ds'); if (!A.spec(con)) return no('Consoles: ' + A.consoles().join(', '));
+        return ok(A.prompt(con, String(a.subject || 'a game texture')));
+    });
+    def('art_bake', 'Make or convert art in one console’s technique: each console has its own pass (GB four shades plus outline, GBC per-tile palette, NES attribute blocks, SNES pre-rendered relief and banded skies, GBA a translucent second layer, DS toon bands, N64 filtered no-dither with coloured fog, PSX dither and affine warp, PC smooth). kind texture|tileset|prerender generates it (ground, wall and building tiles included); give path to bake an existing PNG instead. Returns the picture inline so you can look at it.', { console: 'gb|gbc|nes|snes|gba|ds|n64|psx|pc', kind: 'texture|tileset|prerender (default texture)', material: 'texture kind: grass, stone, brick, wood, metal, tile, snow, dirt, sand, cobble, concrete, asphalt, carpet, ice, lava, water, mud, leaves, fabric, rust; or a pre-render: orb, rock, crate, hero, tree', path: 'optional PNG to convert instead of generating', size: 'pixels (default 32; tileset 16)', seed: 'number' }, '{ok, image (data URL), width, height, spec}', 'read', a => {
+        const A = ART(); if (!A) return no('The art doctrine is not loaded.');
+        const con = String(a.console || 'ds'); if (!A.spec(con)) return no('Consoles: ' + A.consoles().join(', '));
+        const kind = String(a.kind || 'texture'), mat = String(a.material || 'stone').toLowerCase(), size = +a.size || (kind === 'tileset' ? 16 : 32), seed = +a.seed || 7;
+        let im;
+        if (a.path) {
+            try { const { PNG } = require(node('path').join(__dirname, '..', 'tools', 'node_modules', 'pngjs')); const p = PNG.sync.read(node('fs').readFileSync(String(a.path))); im = { w: p.width, h: p.height, data: p.data }; }
+            catch (e) { return no('Could not read that PNG: ' + e.message); }
+            im = A.bake(im, con);
+        } else if (kind === 'tileset') im = A.tileset(mat, con, { size, seed });
+        else if (kind === 'prerender') im = A.prerender(mat, con, { size, seed });
+        else im = A.texture(mat, con, { size, seed });
+        const url = A.dataURL(im);
+        return ok(kind + ' ' + mat + ' for the ' + A.spec(con).name + ' (' + im.w + 'x' + im.h + ', ' + (im.ramps ? im.ramps.length + ' material ramps' : 'baked') + ')', { image: url, width: im.w, height: im.h, spec: A.spec(con), png: url });
+    });
+    def('char_wrap', 'Give 3D characters their face and body wrap, the way the wrestling engines do, on every 3D engine: attach both textures to each character in the open project (project.json) and save, or return them without a project. In a project each character uses its own look (hair, beard, eyes, paint, outfit, accent, scar, heel); the look options here draw one character without a project. A wrap the user uploaded is never replaced; a generated one is remade for the console it is exported to.', { dir: 'project folder', console: 'optional, default the project console', force: 'yes to replace wraps that already exist', name: 'character name, seeds the look', hair: '0-7 hair style', beard: '0 none, 1 stubble, 2 goatee, 3 full', eyes: '0-3 eye shape', paint: '0 none, 1 stripe, 2 cheeks', outfit: '0 singlet, 1 trunks, 2 shirt, 3 suit', accent: 'R,G,B emblem and trim colour', scar: 'yes', heel: 'yes', skin: 'R,G,B' }, '{ok, made[], console, images}', 'workspace', (a, c) => {
+        const A = ART(); if (!A) return no('The art doctrine is not loaded.');
+        const ws = get(c, a); let P = null;
+        try { P = ws ? JSON.parse(ws.read('project.json')) : null; } catch (e) { P = null; }
+        const con = String(a.console || (P && P.console) || 'ds');
+        if (!A.spec(con)) return no('Consoles: ' + A.consoles().join(', '));
+        const rgb = v => { const m = String(v || '').match(/\d+/g); return m && m.length >= 3 ? [+m[0], +m[1], +m[2]] : null; };
+        const look = { name: String(a.name || 'Character'), hairStyle: Math.max(0, Math.min(7, +a.hair || 0)), beard: Math.max(0, Math.min(3, +a.beard || 0)), eyes: Math.max(0, Math.min(3, +a.eyes || 0)), paint: Math.max(0, Math.min(2, +a.paint || 0)), costume: Math.max(0, Math.min(3, +a.outfit || 0)), scar: String(a.scar) === 'yes', heel: String(a.heel) === 'yes' };
+        if (rgb(a.accent)) look.accent = rgb(a.accent);
+        if (rgb(a.skin)) look.skin = rgb(a.skin);
+        const face = A.faceWrap(con, look), body = A.bodyWrap(con, look);
+        if (!P) return ok('No project folder: here is ' + look.name + ' as a ' + A.spec(con).name + ' face and body wrap (' + A.hairStyles()[look.hairStyle] + ', ' + A.costumes()[look.costume] + ').', { console: con, made: [], look, face: A.dataURL(face), body: A.dataURL(body), spec: A.spec(con) });
+        if (String(a.force) === 'yes' && P.sprite3d && Array.isArray(P.sprite3d.models)) P.sprite3d.models.forEach(m => { delete m.face; delete m.body; });
+        const r = A.ensureChars(P, con);
+        if (!r.ok) return no(r.why);
+        try { ws.write('project.json', JSON.stringify(P, null, 2)); } catch (e) { return no('The wraps were made but could not be saved: ' + e.message); }
+        const first = (P.sprite3d.models[0] || {});
+        return ok('Face and body wrap on ' + r.made.length + ' of ' + r.total + ' 3D character(s) in ' + con + ' style, saved to project.json.', { console: con, made: r.made, images: { face: first.face && first.face.src, body: first.body && first.body.src }, spec: A.spec(con) });
+    });
+
+    /* ---------------- the AKI N64 wrestling doctrine ---------------- */
+    def('wrestling_knowledge', 'What the AKI N64 wrestling games actually do, for designing, balancing or explaining the wrestling game: the damage formula (three sums and a clamp), the spirit meter, reversals, the pin rule, every move flag bit, the music and entrance-theme format, the Z64 cartridge header, and the arena/outfit look this engine can draw.', { topic: 'rules|moves|look|audio|cart|all (default all)', move: 'optional move id or name, for that move\'s AKI row' }, '{ok, topic, facts}', 'read', a => {
+        const W = isNode ? require('./nrwrestling64.js') : root.NRWrestling64;
+        if (!W || !W.AKI) return no('The wrestling doctrine is not loaded.');
+        const topic = String(a.topic || 'all').toLowerCase(), A = W.AKI, out = {};
+        if (topic === 'rules' || topic === 'all') out.rules = {
+            hp: A.hp, hpFloor: A.hpFloor, condition: A.condition, special: A.special, level: A.level,
+            damage: 'part1 (condition + 50) * base / 100; part2 (attack - defence) * base / 10; part3 (spirit attacker - spirit defender) / 20, only when base is not 0; sum the positive parts, special mode fixes condition at 50 and multiplies by 1.2; HP falls by the sum, maximum HP by a quarter of it (floored)',
+            pin: { lead: A.pinLead, count: A.pinCount, note: 'in Revenge the first two pins only win with a 70-point spirit lead; three counts to a fall' },
+            spirit: '0..100; a full meter is the only way into special mode and the finisher',
+            slots: A.slots, costumes: A.costumes,
+            example: W.akiDamage({ base: 35, cond: 50, atk: 3, def: 3, spiritA: 50, spiritD: 50 })
+        };
+        if (topic === 'moves' || topic === 'all') {
+            const want = String(a.move || '').trim().toLowerCase();
+            out.moves = W.MOVES.map(m => ({ id: m.id, name: m.name, slot: m.type, dmg: m.dmg, reversal: m.reversal, aki: m.aki, flags: W.moveFlags(m) }))
+                .filter(m => !want || m.name.toLowerCase() === want || String(m.id) === want);
+            out.flagBits = W.FLAGS;
+            out.missing = out.moves.length ? 0 : 'no move with that name or id';
+        }
+        if (topic === 'look' || topic === 'all') out.look = {
+            arenas: W.ARENAS, palette: 'the header stores 5 bits a channel (the engine masks with 31); the editor shows 8-bit hex and snaps',
+            skin: W.SKIN, hair: W.HAIR, trunks: W.TRUNKS, boots: W.BOOTS,
+            note: 'trunks and boots are index formulas in the engine, so each has only 32 colours; `top` is a bare-chest/singlet switch in the trunks colour, not a colour of its own'
+        };
+        if (topic === 'audio' || topic === 'all') out.audio = {
+            outputRateHz: A.audio.rate, themeRateHz: A.audio.themeRate, bytesPerSecond: A.audio.themeBytesPerSec,
+            tickHz: A.audio.tickHz, voices: A.audio.voices, rightDelayTicks: A.audio.rightDelayTicks, channelsPerSong: A.audio.channels,
+            ticksPerFrame: bpm => W.ticksPerFrame(bpm),
+            theme: sec => ({ seconds: sec, bytes: W.themeBytes(sec) }),
+            facts: ['a song is a note list played 60 times a second with a short sample bank, not a recording',
+                'the later four games play at 28,805.8 Hz and loop most songs forever',
+                'an entrance theme is one long mono sample played two octaves down, so a quarter of the output rate: 7,200 Hz, 4,050 bytes a second',
+                'No Mercy fits 27 songs and 39.6 minutes of music in 145,782 bytes of sequence data']
+        };
+        if (topic === 'cart' || topic === 'all') out.cart = { header: A.cart, games: A.games, check: 'W.checkCart(bytes) -> magic, productCode, revision, checksum1, checksum2, known' };
+        if (!Object.keys(out).length) return no('Topics: rules, moves, look, audio, cart, all.');
+        return ok('AKI N64 wrestling doctrine (' + topic + (out.moves ? ', ' + out.moves.length + ' move(s)' : '') + '): the damage formula is three sums and a clamp, a full spirit meter is the only way into special mode, and an entrance theme is one 7,200 Hz mono sample at 4,050 bytes a second.', out);
     });
 
     /* ---------------- inventory (DS rpg3d) ---------------- */

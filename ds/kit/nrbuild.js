@@ -63,11 +63,13 @@
         if (P.arcade && P.arcade.mode) return 'a ' + String(P.arcade.mode).replace(/_/g, ' ') + ' game';
         if (P.world && Array.isArray(P.world.maps) && P.world.maps.length) return 'a world / RPG game';
         if (P.levels && P.levels.length) return 'a 2D platformer';
+        if (P.mon) return 'a monster-collection RPG';
         if (P.mh) return 'a farm / life sim';
         return String(P.genre || 'a game').replace(/_/g, ' ');
     };
     B.recommended = P => {
         if (!P) return 'pc';
+        if (P.mon) return P.console === 'gbc' ? 'gbc_mon' : P.console === 'gba' ? 'gba_mon' : P.console === 'n64' ? 'n64_mon' : P.console === 'psx' ? 'psx_mon' : 'nds_mon';
         if (P.sigil || (P.kit && P.kit.engine === 'ds_sigil')) return 'ds_sigil';
         if (P.bracelet) return 'ds_bracelet';
         if (P.godsim) return 'ds_godsim';
@@ -120,6 +122,8 @@
         if (rk && rk.genre === 'wrestling' && kit.genre === 'wrestling') return { ok: true, reason: 'A ' + CONSOLE_NAME[kit.console] + ' build of the same wrestling game.' };
         /* the same skate park builds through the DS and N64 trick-sports engines */
         if (rk && rk.genre === 'trick_sports' && kit.genre === 'trick_sports') return { ok: true, reason: 'A ' + CONSOLE_NAME[kit.console] + ' build of the same skate game.' };
+        /* the same collection builds through all five monster-RPG engines */
+        if (rk && rk.engine === 'monrpg' && kit.engine === 'monrpg') return { ok: true, reason: 'The same 151 species, towns, roads, gates and story on ' + CONSOLE_NAME[kit.console] + '.' };
         return { ok: false, reason: 'The open game is ' + B.summary(P) + '; this template builds ' + kit.makes + '.' };
     };
 

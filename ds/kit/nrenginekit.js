@@ -57,6 +57,11 @@
         { id: 'mini_gba', name: 'Mini engine (GBA)', console: 'gba', genre: 'platformer', engine: 'side2d', makes: 'platformer / RPG on the GBA', screen: [240, 160], ext: 'gba', note: 'The GBA build: 256 colours, its own sound.' },
         { id: 'mini_n64', name: 'Mini engine (N64)', console: 'n64', genre: 'platformer', engine: 'side2d', makes: '2D game on the Nintendo 64', screen: [320, 240], ext: 'z64', note: '2D on the N64 through the mini engine.' },
         { id: 'mini_psx', name: 'Mini engine (PlayStation)', console: 'psx', genre: 'platformer', engine: 'side2d', makes: '2D game on the PlayStation', screen: [320, 240], ext: 'exe', note: '2D PS-EXE through the mini engine.' },
+        { id: 'gbc_mon', name: 'Monster RPG (Game Boy Color)', console: 'gbc', genre: 'monster_rpg', engine: 'monrpg', makes: 'a 151-monster collection RPG on the Game Boy Color', screen: [160, 144], ext: 'gbc', note: 'The compact build: every species, town, road and hidden area, with lore text trimmed to fit 16 KB.' },
+        { id: 'gba_mon', name: 'Monster RPG (Game Boy Advance)', console: 'gba', genre: 'monster_rpg', engine: 'monrpg', makes: 'a 151-monster collection RPG on the GBA', screen: [240, 160], ext: 'gba', note: 'The full colour build: procedural creatures, turn battles, catching, crests and gates, SRAM save.' },
+        { id: 'nds_mon', name: 'Monster RPG (Nintendo DS)', console: 'ds', genre: 'monster_rpg', engine: 'monrpg', makes: 'a 151-monster collection RPG on the DS', screen: [256, 192], ext: 'nds', note: 'The same game on the DS top screen at 256x192.' },
+        { id: 'n64_mon', name: 'Monster RPG (Nintendo 64)', console: 'n64', genre: 'monster_rpg', engine: 'monrpg', makes: 'a 151-monster collection RPG on the N64', screen: [320, 240], ext: 'z64', note: 'The same game on the N64 software renderer at 320x240.' },
+        { id: 'psx_mon', name: 'Monster RPG (PlayStation)', console: 'psx', genre: 'monster_rpg', engine: 'monrpg', makes: 'a 151-monster collection RPG on the PlayStation', screen: [320, 240], ext: 'exe', note: 'The same game as a PS-EXE; building it needs PSn00bSDK.' },
         { id: 'pc', name: 'PC / Xbox package', console: 'pc', genre: 'platformer', engine: 'side2d', makes: 'a game page that plays offline with a controller', screen: [320, 200], ext: 'html', note: 'No emulator needed: one HTML file with the game, gamepad support included.' }
     ];
 
@@ -78,6 +83,11 @@
      * Gaps are shown in the studio; they are not silently counted as done by the plan checklist. */
     K.STATUS_LABEL = { rom: 'Built ROM', host: 'PC / HTML', 'rom-no-kit': 'ROM, no starter', 'source-only': 'Source only', 'host-test': 'Host test only', 'studio-only': 'Studio / PC only', 'editor-rom': 'Editor + ROM', 'partial-rom': 'Partial ROM' };
     K.KIT_STATUS = {
+        gba_mon: { kind: 'rom', studio: 'Monsters tab', export: 'GBA .gba', source: 'engine/monrpg/gba', checked: 'built with arm-none-eabi; header + 11 game-data sections verified', gaps: ['Not run on GBA hardware or an emulator in this checkout.'] },
+        nds_mon: { kind: 'rom', studio: 'Monsters tab', export: 'DS .nds', source: 'engine/monrpg/nds', checked: 'built with BlocksDS; DS header + 11 game-data sections verified', gaps: ['No save backend on the DS port yet; the game starts fresh each boot.'] },
+        n64_mon: { kind: 'rom', studio: 'Monsters tab', export: 'N64 .z64', source: 'engine/monrpg/n64', checked: 'built with libdragon; ROM header + 11 game-data sections verified', gaps: ['Not run on N64 hardware or an emulator in this checkout.', 'No save backend on the N64 port yet.'] },
+        gbc_mon: { kind: 'source-only', studio: 'Monsters tab', export: 'GBC .gbc (needs a GBDK build)', source: 'engine/monrpg/source', checked: 'packer and editor tested; the GBC ROM is not built in this checkout', gaps: ['GBDK is not installed here, so no .gbc template is embedded.'] },
+        psx_mon: { kind: 'source-only', studio: 'Monsters tab', export: 'PS-EXE (needs PSn00bSDK)', source: 'engine/monrpg/psx', checked: 'engine source only', gaps: ['PSn00bSDK + CMake are not installed here, so no .exe template is embedded.'] },
         ds_side2d: { kind: 'rom', studio: '2D preview', export: 'DS .nds', source: 'engine/side2d', checked: 'node + DeSmuME', gaps: [] },
         snes_side2d: { kind: 'rom', studio: '2D preview', export: 'SNES .sfc', source: 'snes/side2d', checked: 'Snes9x + checksum tests', gaps: [] },
         snes_kart: { kind: 'rom', studio: '2D preview', export: 'SNES .sfc', source: 'snes/kart', checked: 'Snes9x + ROM patch tests', gaps: ['The prebuilt circuit layout is fixed; grass colour, laps, class, rivals and title export.'] },

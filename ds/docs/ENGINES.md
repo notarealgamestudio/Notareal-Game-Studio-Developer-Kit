@@ -46,3 +46,17 @@ Still stand-ins: shooter_tps on PC / DS (first person; the frontier shooter is t
 - **3D jewels, beads and charms** (`kit/nrgems.js`): round / oval / pear / heart / marquise / emerald / cushion gem cuts built facet by facet with twinkling sparkle and glints; cabochons (opal, moonstone, labradorite sheen); pearls with a pearly sheen; mirror-like gold / silver / platinum; faceted, bicone, glass, sea glass, wood, ceramic, pony and vintage beads; letter cubes; 22 puffy enamel charms with a metal rim and shine spot (heart, star, flower, moon, sun, butterfly, key, feather, anchor, cloud, bolt, smiley, crown, gear, skull, shell, compass, dice, rose, infinity, leaf, stud). Used by the Friendship Bracelets workbench preview (PC / desktop) and as small sprites in its bead palette and strand. The DS Bracelets ROM keeps its flat tiles.
 - **Coloring book** (`kit/nrcolor.js`, mode `coloring`): 40+ hand-built pages plus endless mandalas and stained glass; 10 tools (fill, brush, pencil, crayon, marker, pen, erase, stamp, glitter, eye dropper), 60 colours, 80 stickers (move / resize / remove), 12 backdrops, 10 frames and a notebook (`G` saves, `L` loads); 5 fill styles; undo; stars; mouse / touch / keys; `snapshot()` draws the finished picture for saving. The DS ROM keeps the simpler paint-by-number grid (`paint`) with its own 24-colour table, so a page exported to DS maps newer colours to the closest of those 24.
 - **Third-person shooter**: `cfg.camera = 'third'` in the warfare engine gives an over-the-shoulder camera (V toggles first person, zoom pulls it in). The DS ROM starts over the shoulder too (Y toggles first person); N64 / PSX run the frontier shooter.
+
+## Monster-collection RPG (one engine, five consoles)
+
+- Engine: `ds/engine/monrpg`, one portable core (`source/mon.c`) plus five HALs; data block `NRGDATA1`
+  (96 KB) for GBA / DS / N64 / PSX and `NRMDATA1` (16 KB) for GBC.
+- Games: 151 species, 8 towns, 16 routes, 4 hidden areas, 15 gates (crest count + key item), 32 trainers,
+  24 items, 12 story beats. All editable in the Monsters tab; packer `kit/nrmon.js`, content `kit/nrmon_data.js`.
+- Built and checked here: `engine/monrpg/gba/nr_mon_gba.gba` (arm-none-eabi), `engine/monrpg/nds/nr_mon.nds`
+  (BlocksDS), `engine/monrpg/nr_mon_n64.z64` (libdragon). Each verifies and carries 11 game sections.
+- Source only in this checkout: the GBC port (needs GBDK + a tile renderer for 8 KB WRAM) and the
+  PlayStation port (needs PSn00bSDK + CMake). The studio's Monsters tab states those gaps instead of
+  exporting a file it cannot build.
+- Battle presentation: flat 2D on GBC/GBA, and a perspective arena (horizon, converging floor, monsters at
+  depth) on DS/N64/PSX via `-DHAL_3D_BATTLE`.

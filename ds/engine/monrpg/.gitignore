@@ -1,0 +1,8 @@
+build/
+*.o
+*.elf
+*.dfs
+*.d
+*.map
+*.sym
+n64/filesystem/

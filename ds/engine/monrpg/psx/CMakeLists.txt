@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.21)
+project(nr_mon_psx LANGUAGES C ASM VERSION 1.0.0)
+set(KIT ${CMAKE_CURRENT_SOURCE_DIR}/../../../psx)
+psn00bsdk_add_executable(mon GPREL hal_psx.c ../source/mon.c ../source/mon_data.c ${KIT}/notareal_psx.c)
+target_include_directories(mon PRIVATE ${KIT} ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(mon PRIVATE -Wno-unused-parameter -Wno-misleading-indentation -std=gnu99 -O2)
+target_compile_definitions(mon PRIVATE HAL_SCR_W=320 HAL_SCR_H=240 HAL_3D_BATTLE=1)
+psn00bsdk_target_incbin(mon PRIVATE nr_splash ${CMAKE_CURRENT_SOURCE_DIR}/../../../psx/notareal_splash.raw)

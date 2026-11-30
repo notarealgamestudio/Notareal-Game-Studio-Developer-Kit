@@ -1,0 +1,354 @@
+/* nrmon_data.js - the written content of the monster-collection RPG ("Hollow Chorus").
+ *
+ * This is plain data, deliberately kept apart from the builder in nrmon.js so the editor, the node tests and
+ * the console engines can all read one source of truth. A user can change every row from the studio's
+ * Monsters, Towns, Trainers and Story screens; nothing here is hidden inside engine code.
+ *
+ * Species row: [name, type1, type2, hp, atk, def, spd, catch, evolveTo, evolveLv, shape, tint]
+ *   shape 0..9 picks the body plan the engines draw (0 blob, 1 quadruped, 2 bird, 3 insect, 4 serpent,
+ *   5 humanoid, 6 floating, 7 hulking, 8 crystalline, 9 masked); tint 0..15 picks a 4-colour palette.
+ *   Seven of the ten shapes read as cute; 6..9 read as strange to creepy, so the collection runs from
+ *   soft round starters to the pale, many-eyed things under the Hush.
+ * Type ids index NRMonData.TYPES. A type2 of 0 means single-typed.
+ */
+(function (root) {
+    'use strict';
+    const D = {};
+    /* twelve types, each with the type it beats (x1.6) and the one it fades against (x0.65) */
+    D.TYPES = [
+        { id: 0, key: 'none', name: 'None', beats: 0, weak: 0, color: '#9aa0a6' },
+        { id: 1, key: 'bloom', name: 'Bloom', beats: 3, weak: 5, color: '#5fbf5f' },
+        { id: 2, key: 'ember', name: 'Ember', beats: 1, weak: 4, color: '#e2622f' },
+        { id: 3, key: 'tide', name: 'Tide', beats: 2, weak: 6, color: '#3f8fe0' },
+        { id: 4, key: 'frost', name: 'Frost', beats: 6, weak: 2, color: '#8fd6e8' },
+        { id: 5, key: 'stone', name: 'Stone', beats: 4, weak: 3, color: '#a98252' },
+        { id: 6, key: 'spark', name: 'Spark', beats: 3, weak: 5, color: '#f2cf4a' },
+        { id: 7, key: 'gale', name: 'Gale', beats: 1, weak: 6, color: '#b9e0c9' },
+        { id: 8, key: 'gloom', name: 'Gloom', beats: 10, weak: 9, color: '#6a5a86' },
+        { id: 9, key: 'gleam', name: 'Gleam', beats: 8, weak: 10, color: '#f0e3a0' },
+        { id: 10, key: 'beast', name: 'Beast', beats: 11, weak: 8, color: '#c98a5b' },
+        { id: 11, key: 'toxic', name: 'Toxic', beats: 1, weak: 5, color: '#9b6abf' },
+        { id: 12, key: 'spirit', name: 'Spirit', beats: 9, weak: 8, color: '#c9c4e8' }
+    ];
+    /* [name, t1, t2, hp, atk, def, spd, catch, evo, evoLv, shape, tint] */
+    D.SPECIES = [
+        ['Spriggle', 1, 0, 45, 49, 49, 45, 190, 2, 16, 0, 4],
+        ['Thornlet', 1, 10, 60, 62, 63, 55, 90, 3, 32, 1, 4],
+        ['Verdantir', 1, 10, 80, 82, 85, 70, 45, 0, 0, 7, 4],
+        ['Cindlet', 2, 0, 44, 52, 43, 48, 190, 5, 16, 0, 1],
+        ['Emberpup', 2, 10, 58, 66, 52, 62, 90, 6, 32, 1, 1],
+        ['Pyrohound', 2, 10, 78, 88, 70, 82, 45, 0, 0, 7, 1],
+        ['Dripling', 3, 0, 47, 48, 50, 47, 190, 8, 16, 0, 3],
+        ['Riptide', 3, 4, 61, 60, 64, 58, 90, 9, 32, 4, 3],
+        ['Maelstrom', 3, 4, 82, 80, 86, 72, 45, 0, 0, 4, 3],
+        ['Puffbat', 7, 0, 40, 35, 30, 60, 255, 0, 0, 6, 6],
+        ['Nibbit', 10, 0, 38, 45, 35, 55, 255, 0, 0, 1, 11],
+        ['Fluffox', 10, 9, 55, 40, 38, 62, 190, 13, 20, 1, 0],
+        ['Vixglow', 10, 9, 70, 62, 55, 78, 90, 0, 0, 1, 9],
+        ['Pebblin', 5, 0, 52, 50, 78, 25, 255, 15, 18, 0, 12],
+        ['Bouldrit', 5, 0, 72, 68, 98, 32, 120, 0, 0, 7, 12],
+        ['Dewdrop', 3, 1, 44, 38, 42, 50, 255, 0, 0, 6, 5],
+        ['Zaptail', 6, 0, 42, 48, 38, 70, 255, 18, 22, 1, 13],
+        ['Voltail', 6, 0, 64, 68, 55, 92, 120, 0, 0, 1, 13],
+        ['Mossling', 1, 0, 50, 42, 55, 35, 255, 0, 0, 0, 4],
+        ['Grubkin', 11, 0, 45, 35, 45, 30, 255, 21, 14, 3, 11],
+        ['Mothrave', 11, 7, 62, 55, 50, 75, 120, 0, 0, 3, 11],
+        ['Chirpet', 7, 0, 35, 30, 28, 72, 255, 0, 0, 2, 6],
+        ['Mudlet', 3, 5, 54, 50, 52, 30, 255, 0, 0, 0, 7],
+        ['Glimmoth', 9, 0, 48, 42, 40, 58, 190, 0, 0, 3, 9],
+        ['Snoutle', 10, 0, 46, 44, 40, 42, 255, 0, 0, 1, 11],
+        ['Twiglin', 1, 0, 40, 40, 38, 48, 255, 0, 0, 5, 4],
+        ['Breezel', 7, 0, 42, 36, 34, 66, 255, 0, 0, 6, 6],
+        ['Shellby', 3, 0, 58, 45, 72, 28, 190, 0, 0, 0, 3],
+        ['Kraklet', 3, 10, 52, 62, 48, 58, 190, 30, 30, 4, 3],
+        ['Krakon', 3, 10, 74, 86, 66, 72, 90, 0, 0, 7, 3],
+        ['Waxling', 2, 8, 50, 45, 50, 42, 190, 32, 26, 6, 1],
+        ['Waxwretch', 2, 8, 66, 66, 62, 52, 90, 0, 0, 5, 1],
+        ['Duskmouse', 8, 0, 40, 40, 35, 66, 255, 0, 0, 1, 8],
+        ['Potgeist', 12, 0, 55, 45, 60, 50, 190, 0, 0, 6, 12],
+        ['Wispuff', 9, 0, 45, 30, 40, 52, 255, 0, 0, 6, 9],
+        ['Bonbon', 9, 1, 60, 40, 55, 45, 190, 0, 0, 0, 9],
+        ['Gritter', 5, 11, 48, 55, 60, 35, 255, 0, 0, 3, 12],
+        ['Frostnip', 4, 0, 44, 44, 42, 58, 255, 39, 22, 0, 14],
+        ['Frostjaw', 4, 10, 68, 72, 62, 70, 120, 0, 0, 7, 14],
+        ['Glowmite', 6, 9, 38, 40, 35, 80, 255, 41, 18, 3, 13],
+        ['Lumenid', 6, 9, 55, 60, 50, 95, 120, 0, 0, 3, 13],
+        ['Puddlehop', 3, 0, 42, 35, 38, 62, 255, 0, 0, 2, 3],
+        ['Reedle', 1, 7, 45, 48, 40, 55, 255, 0, 0, 3, 4],
+        ['Bramblew', 1, 0, 58, 62, 55, 42, 190, 0, 0, 0, 4],
+        ['Scorchit', 2, 0, 46, 58, 40, 64, 190, 0, 0, 2, 1],
+        ['Ashling', 2, 8, 52, 55, 48, 50, 255, 0, 0, 6, 1],
+        ['Cobblet', 5, 0, 44, 42, 60, 30, 255, 0, 0, 0, 12],
+        ['Quarrel', 5, 0, 62, 60, 82, 36, 120, 0, 0, 7, 12],
+        ['Mistral', 7, 4, 50, 50, 45, 70, 190, 0, 0, 6, 6],
+        ['Gloomcap', 8, 1, 55, 48, 60, 38, 190, 0, 0, 0, 8],
+        ['Sporeling', 8, 11, 42, 40, 42, 44, 255, 0, 0, 0, 8],
+        ['Toxibloom', 11, 1, 68, 60, 66, 46, 120, 0, 0, 0, 11],
+        ['Snapvine', 1, 10, 66, 78, 60, 52, 120, 0, 0, 4, 4],
+        ['Cindermaw', 2, 10, 70, 84, 62, 58, 90, 0, 0, 4, 1],
+        ['Tideling', 3, 0, 46, 42, 46, 52, 255, 0, 0, 0, 3],
+        ['Coralfin', 3, 9, 64, 58, 70, 48, 120, 0, 0, 4, 3],
+        ['Kelpcurl', 3, 1, 58, 50, 62, 40, 190, 0, 0, 4, 4],
+        ['Skitter', 11, 10, 44, 52, 40, 72, 255, 0, 0, 3, 11],
+        ['Widoweb', 11, 8, 62, 70, 55, 82, 120, 0, 0, 3, 11],
+        ['Nightjar', 8, 7, 54, 58, 45, 84, 190, 0, 0, 2, 8],
+        ['Mournbell', 12, 8, 60, 52, 68, 44, 120, 0, 0, 6, 12],
+        ['Tombstone', 5, 12, 70, 62, 90, 30, 90, 0, 0, 8, 12],
+        ['Ghastrel', 12, 0, 55, 65, 45, 70, 120, 0, 0, 6, 12],
+        ['Hollowmaw', 8, 10, 78, 90, 70, 66, 45, 0, 0, 7, 8],
+        ['Grinling', 8, 0, 48, 60, 42, 68, 120, 0, 0, 9, 8],
+        ['Palechoir', 12, 9, 62, 55, 60, 58, 90, 0, 0, 5, 12],
+        ['Choirling', 12, 0, 46, 45, 42, 60, 190, 0, 0, 5, 12],
+        ['Hushpaw', 10, 8, 58, 72, 50, 74, 120, 0, 0, 1, 8],
+        ['Dreadmoth', 8, 7, 66, 70, 58, 80, 90, 0, 0, 3, 8],
+        ['Emberveil', 2, 12, 64, 74, 58, 66, 90, 0, 0, 9, 1],
+        ['Tidewisp', 3, 12, 70, 76, 66, 62, 90, 0, 0, 9, 3],
+        ['Glaceling', 4, 0, 48, 46, 50, 46, 255, 0, 0, 0, 14],
+        ['Bergjaw', 4, 5, 74, 78, 88, 38, 90, 0, 0, 7, 14],
+        ['Snowmoth', 4, 7, 54, 48, 50, 76, 190, 0, 0, 3, 14]
+    ];
+    /* the rest of the collection is appended by nrmon_data2 content below */
+    D.SPECIES2 = [
+        ['Hailfling', 4, 0, 44, 40, 44, 60, 255, 0, 0, 2, 14],
+        ['Cinderfly', 2, 7, 62, 72, 50, 86, 120, 0, 0, 2, 1],
+        ['Magmoth', 2, 5, 80, 86, 82, 40, 45, 0, 0, 3, 1],
+        ['Sparkit', 6, 10, 46, 52, 42, 70, 255, 0, 0, 1, 13],
+        ['Voltane', 6, 0, 66, 74, 58, 88, 90, 0, 0, 7, 13],
+        ['Staticat', 6, 10, 54, 58, 48, 82, 190, 0, 0, 1, 13],
+        ['Mudmaw', 3, 5, 66, 70, 78, 34, 120, 0, 0, 4, 7],
+        ['Reefguard', 3, 5, 78, 72, 92, 36, 90, 0, 0, 7, 3],
+        ['Driftkelp', 3, 8, 60, 54, 66, 42, 190, 0, 0, 4, 4],
+        ['Petalix', 1, 9, 58, 52, 58, 66, 190, 0, 0, 5, 4],
+        ['Sunbloom', 1, 9, 78, 70, 76, 60, 90, 0, 0, 5, 9],
+        ['Thistle', 1, 11, 50, 56, 52, 58, 255, 0, 0, 3, 4],
+        ['Barkhide', 1, 5, 72, 64, 86, 30, 120, 0, 0, 7, 4],
+        ['Rootgrasp', 1, 8, 66, 68, 72, 38, 120, 0, 0, 4, 4],
+        ['Rimemourn', 4, 12, 62, 66, 60, 56, 120, 0, 0, 9, 14],
+        ['Shiverlet', 4, 8, 46, 44, 46, 54, 255, 0, 0, 0, 14],
+        ['Glasswing', 9, 7, 56, 60, 46, 92, 120, 0, 0, 3, 9],
+        ['Prismite', 9, 5, 64, 58, 74, 50, 90, 0, 0, 8, 9],
+        ['Shardling', 5, 9, 50, 54, 62, 44, 190, 0, 0, 8, 12],
+        ['Crystalis', 5, 9, 74, 72, 92, 48, 90, 0, 0, 8, 9],
+        ['Voidling', 8, 12, 52, 58, 50, 64, 120, 0, 0, 6, 8],
+        ['Nullmaw', 8, 0, 70, 82, 64, 60, 90, 0, 0, 9, 8],
+        ['Echolet', 12, 7, 48, 46, 46, 72, 190, 0, 0, 6, 12],
+        ['Resonant', 12, 9, 66, 62, 64, 66, 120, 0, 0, 9, 12],
+        ['Dreamer', 12, 0, 58, 54, 60, 54, 120, 0, 0, 6, 12],
+        ['Dreadlurk', 8, 12, 84, 92, 72, 78, 30, 0, 0, 7, 8],
+        ['Shadekin', 8, 0, 56, 66, 48, 76, 120, 0, 0, 5, 8],
+        ['Umbrafang', 8, 10, 72, 84, 62, 82, 90, 0, 0, 1, 8],
+        ['Glimfin', 3, 9, 54, 50, 52, 70, 190, 0, 0, 4, 9],
+        ['Aurafin', 3, 9, 70, 66, 68, 78, 90, 0, 0, 4, 9],
+        ['Steamlet', 2, 3, 50, 52, 48, 56, 190, 0, 0, 6, 5],
+        ['Boilback', 2, 3, 72, 70, 74, 52, 90, 0, 0, 7, 5],
+        ['Sandskip', 5, 7, 46, 44, 40, 74, 255, 0, 0, 2, 12],
+        ['Duneshell', 5, 0, 64, 56, 84, 36, 120, 0, 0, 0, 12],
+        ['Cactling', 1, 5, 52, 56, 58, 42, 190, 0, 0, 5, 4],
+        ['Barbcrown', 1, 5, 76, 74, 84, 44, 90, 0, 0, 7, 4],
+        ['Gustling', 7, 0, 42, 40, 38, 70, 255, 0, 0, 6, 6],
+        ['Skyrend', 7, 10, 70, 82, 58, 94, 90, 0, 0, 2, 6],
+        ['Cloudpuff', 7, 9, 50, 44, 48, 62, 190, 0, 0, 6, 6],
+        ['Stormherd', 7, 6, 80, 84, 70, 88, 45, 0, 0, 7, 13],
+        ['Barkling', 1, 0, 40, 38, 44, 36, 255, 0, 0, 0, 4],
+        ['Elderbark', 1, 12, 84, 70, 96, 30, 45, 0, 0, 7, 4],
+        ['Boglet', 11, 3, 50, 48, 50, 40, 255, 0, 0, 0, 11],
+        ['Mirefang', 11, 10, 68, 76, 58, 62, 120, 0, 0, 4, 11],
+        ['Fenlight', 11, 9, 54, 50, 58, 66, 190, 0, 0, 6, 9],
+        ['Miasma', 11, 8, 74, 70, 70, 58, 90, 0, 0, 6, 11],
+        ['Chimelet', 12, 9, 44, 38, 42, 68, 190, 0, 0, 6, 12],
+        ['Bellghast', 12, 8, 68, 60, 68, 60, 90, 0, 0, 9, 12],
+        ['Feardrake', 8, 10, 82, 94, 74, 76, 30, 0, 0, 7, 8],
+        ['Sunscale', 2, 9, 66, 70, 62, 72, 90, 0, 0, 4, 9],
+        ['Moonpelt', 4, 9, 64, 62, 60, 74, 90, 0, 0, 1, 14],
+        ['Dawnhorn', 9, 0, 60, 58, 62, 60, 190, 0, 0, 7, 9],
+        ['Duskhorn', 8, 0, 62, 64, 58, 66, 190, 0, 0, 7, 8],
+        ['Emberling', 2, 0, 38, 40, 36, 50, 255, 0, 0, 0, 1],
+        ['Coalfang', 2, 5, 70, 82, 76, 40, 90, 0, 0, 7, 1],
+        ['Tidalisk', 3, 0, 60, 56, 64, 56, 190, 0, 0, 4, 3],
+        ['Abyssfang', 3, 8, 82, 88, 78, 60, 30, 0, 0, 4, 3],
+        ['Glimbug', 9, 0, 40, 34, 38, 66, 255, 0, 0, 3, 9],
+        ['Lumenmoth', 9, 7, 58, 54, 50, 88, 120, 0, 0, 3, 9],
+        ['Hushling', 12, 0, 46, 42, 46, 58, 190, 0, 0, 6, 12],
+        ['Whisper', 12, 7, 62, 56, 58, 70, 120, 0, 0, 9, 12],
+        ['Screamlet', 12, 8, 56, 62, 50, 74, 120, 0, 0, 9, 12],
+        ['Rattlejaw', 8, 5, 60, 66, 72, 48, 120, 0, 0, 5, 12],
+        ['Cryptclaw', 8, 10, 72, 80, 66, 68, 90, 0, 0, 7, 8],
+        ['Palewing', 4, 8, 60, 58, 56, 82, 90, 0, 0, 2, 14],
+        ['Rimecrown', 4, 9, 84, 78, 86, 66, 30, 0, 0, 7, 14],
+        ['Oldgrowth', 1, 10, 100, 104, 96, 74, 20, 0, 0, 7, 4],
+        ['Cindrex', 2, 10, 98, 112, 90, 78, 20, 0, 0, 7, 1],
+        ['Abyssal', 3, 12, 100, 96, 100, 80, 20, 0, 0, 4, 3],
+        ['Skystorm', 7, 6, 96, 104, 84, 96, 20, 0, 0, 7, 13],
+        ['Stonewomb', 5, 12, 108, 88, 116, 40, 20, 0, 0, 8, 12],
+        ['Cantorel', 12, 8, 92, 90, 88, 90, 25, 0, 0, 9, 12],
+        ['Gloamking', 8, 12, 106, 106, 100, 84, 15, 0, 0, 9, 8],
+        ['Mirrorlit', 9, 12, 94, 90, 94, 94, 25, 0, 0, 8, 9],
+        ['Ashenpil', 2, 8, 90, 96, 82, 76, 30, 0, 0, 5, 1],
+        ['The Hush', 12, 8, 110, 100, 104, 100, 10, 0, 0, 9, 12],
+        ['Starborn', 9, 12, 100, 100, 100, 100, 10, 0, 0, 8, 9]
+    ];
+    D.SPECIES = D.SPECIES.concat(D.SPECIES2);
+    /* Moves: [name (<=7), type, power, accuracy, pp, effect, amount]
+     * effect 0 damage, 1 lower foe atk, 2 lower foe def, 3 heal self, 4 drain half, 5 hits twice,
+     * 6 high crit, 7 poison, 8 raise own def, 9 raise own atk, 10 raise own spd, 11 lower foe spd */
+    D.MOVES = [
+        ['Tackle', 10, 40, 100, 35, 0, 0], ['Nibble', 10, 35, 100, 30, 0, 0], ['Pounce', 10, 55, 95, 20, 0, 0],
+        ['Rend', 10, 75, 90, 10, 6, 0], ['Bite', 8, 50, 100, 25, 0, 0], ['Maul', 8, 80, 85, 10, 0, 0],
+        ['Sprout', 1, 35, 100, 30, 0, 0], ['Vinewhip', 1, 55, 95, 20, 0, 0], ['Leafstorm', 1, 85, 85, 8, 0, 0],
+        ['Leech', 1, 30, 95, 15, 4, 0], ['Bloom', 1, 0, 100, 10, 3, 50], ['Thornvolley', 1, 45, 95, 15, 5, 0],
+        ['Ember', 2, 40, 100, 30, 0, 0], ['Flare', 2, 65, 95, 15, 0, 0], ['Cinderrush', 2, 90, 85, 6, 0, 0],
+        ['Scorch', 2, 55, 95, 15, 7, 0], ['Bubble', 3, 40, 100, 30, 0, 0], ['Aquajet', 3, 60, 95, 18, 0, 0],
+        ['Tidalwave', 3, 88, 85, 6, 0, 0], ['Undertow', 3, 45, 95, 15, 11, 1], ['Siphon', 3, 35, 100, 15, 4, 0],
+        ['Spark', 6, 40, 100, 30, 0, 0], ['Thunder', 6, 72, 90, 12, 0, 0], ['Voltcrash', 6, 92, 80, 5, 0, 0],
+        ['Static', 6, 0, 100, 15, 11, 2], ['Frostbite', 4, 45, 100, 25, 0, 0], ['Icefang', 4, 65, 95, 15, 0, 0],
+        ['Blizzard', 4, 90, 80, 5, 0, 0], ['Chill', 4, 0, 100, 15, 11, 2], ['Pebble', 5, 40, 100, 30, 0, 0],
+        ['Rockslide', 5, 70, 90, 12, 0, 0], ['Quake', 5, 95, 75, 4, 0, 0], ['Harden', 5, 0, 100, 20, 8, 2],
+        ['Gust', 7, 35, 100, 30, 0, 0], ['Airslash', 7, 60, 95, 18, 0, 0], ['Cyclone', 7, 82, 85, 7, 0, 0],
+        ['Gale', 7, 45, 100, 15, 11, 1], ['Shadows', 8, 40, 100, 25, 0, 0], ['Nightfall', 8, 70, 90, 12, 0, 0],
+        ['Gloomray', 8, 88, 80, 5, 2, 3], ['Haunt', 8, 50, 95, 15, 7, 0], ['Flash', 9, 40, 100, 25, 0, 0],
+        ['Prism', 9, 72, 90, 12, 0, 0], ['Radiance', 9, 92, 80, 5, 0, 0], ['Dazzle', 9, 0, 100, 10, 1, 5],
+        ['Venom', 11, 40, 100, 25, 7, 0], ['Toxiccloud', 11, 30, 90, 10, 7, 2], ['Sting', 11, 60, 95, 15, 0, 0],
+        ['Wail', 12, 40, 95, 25, 0, 0], ['Soulrend', 12, 78, 90, 8, 0, 0], ['Curse', 12, 0, 90, 10, 2, 3],
+        ['Mend', 0, 0, 100, 10, 3, 50], ['Focus', 0, 0, 100, 20, 9, 2], ['Guard', 0, 0, 100, 20, 8, 2],
+        ['Haste', 0, 0, 100, 15, 10, 2], ['Screech', 0, 0, 85, 15, 2, 2], ['Mirror', 9, 0, 100, 10, 8, 1], ['Soothe', 12, 0, 100, 10, 3, 35]
+    ];
+    /* Towns: [id, name (<=13), theme, mapX, mapY, gymType, leader, shop, crestName] */
+    D.TOWNS = [
+        [1, 'Arbor Hollow', 'town', 20, 74, 1, 1, 1, 'Leaf Crest'],
+        [2, 'Emberwick', 'town', 34, 62, 2, 2, 2, 'Cinder Crest'],
+        [3, 'Tidefall', 'port', 52, 78, 3, 3, 2, 'Tide Crest'],
+        [4, 'Coppervein', 'mine', 44, 44, 5, 4, 3, 'Stone Crest'],
+        [5, 'Galecrest', 'cliff', 66, 34, 7, 5, 3, 'Gale Crest'],
+        [6, 'Frostmere', 'snow', 78, 58, 4, 6, 4, 'Frost Crest'],
+        [7, 'Marshveil', 'swamp', 62, 88, 11, 7, 4, 'Mire Crest'],
+        [8, 'Prism Spire', 'league', 88, 82, 9, 8, 5, 'Prism Crest']
+    ];
+    /* Routes: [id, name, fromTown, toTown, theme, gateId, encounters[[species, minLv, maxLv]...], trainers[id...]] */
+    D.ROUTES = [
+        [1, 'Route 1 - Fernway', 1, 2, 'meadow', 0, [[12, 3, 5], [10, 3, 5], [25, 4, 6]], [1, 2]],
+        [2, 'Route 2 - Cinder Road', 2, 4, 'ash', 0, [[45, 8, 11], [46, 9, 12], [14, 8, 10]], [3, 4]],
+        [3, 'Route 3 - Copper Run', 4, 3, 'cave', 0, [[47, 12, 15], [37, 13, 16], [28, 12, 15]], [5, 6]],
+        [4, 'Route 4 - Saltwind', 3, 5, 'coast', 1, [[55, 16, 19], [57, 16, 19], [42, 15, 18]], [7, 8]],
+        [5, 'Route 5 - Highstep', 5, 6, 'mountain', 0, [[71, 20, 24], [72, 21, 24], [38, 20, 23]], [9, 10]],
+        [6, 'Route 6 - Longnight', 6, 7, 'marsh', 2, [[117, 26, 30], [60, 27, 31], [118, 28, 31]], [11, 12]],
+        [7, 'Route 7 - Spire Approach', 7, 8, 'spire', 3, [[129, 32, 36], [132, 33, 37], [123, 34, 38]], [13, 14]],
+        [8, 'Route 8 - Shellshore', 1, 3, 'beach', 0, [[42, 5, 8], [28, 5, 8], [16, 4, 7]], [15]],
+        [9, 'Route 9 - Ashen Pass', 2, 5, 'mountain', 4, [[78, 18, 22], [76, 19, 22], [40, 18, 21]], [16, 17]],
+        [10, 'Route 10 - Deepvein', 4, 7, 'cave', 5, [[109, 22, 26], [38, 22, 26], [72, 21, 25]], [18]],
+        [11, 'Route 11 - Snowmelt', 6, 8, 'snow', 6, [[139, 30, 34], [74, 30, 34], [90, 29, 33]], [19, 20]],
+        [12, 'Route 12 - Cliffwalk', 5, 3, 'cliff', 0, [[111, 18, 22], [60, 19, 23], [49, 18, 21]], [21]],
+        [13, 'Route 13 - Sunken Way', 7, 4, 'tunnel', 7, [[43, 28, 32], [117, 28, 32], [118, 29, 33]], [22]],
+        [14, 'Route 14 - Victory Road', 8, 1, 'road', 8, [[146, 40, 44], [147, 41, 45], [149, 40, 44]], [23, 24]],
+        [15, 'Route 15 - Seahollow', 3, 6, 'sea', 9, [[130, 24, 28], [104, 25, 29], [82, 24, 27]], [25]],
+        [16, 'Route 16 - Smuggler Trail', 1, 7, 'forest', 10, [[44, 10, 14], [85, 11, 14], [59, 10, 13]], [26, 27]]
+    ];
+    /* Hidden areas: [id, name, theme, gateId, encounters, guardianSpecies, lore] */
+    D.HIDDEN = [
+        [1, 'Sunken Grotto', 'grotto', 9, [[103, 34, 38], [104, 35, 38], [83, 34, 37]], 143, 'The tide goes out twice a year and leaves a door behind it.'],
+        [2, 'Ashfall Cavern', 'ashcave', 4, [[77, 26, 30], [129, 27, 30], [70, 26, 29]], 142, 'A mine that closed the day the mountain breathed out.'],
+        [3, 'Mirror Lakebed', 'lakebed', 6, [[148, 38, 42], [91, 38, 42], [92, 37, 41]], 148, 'The lake keeps a second sky. Do not look at your own reflection for too long.'],
+        [4, 'The Hush', 'hush', 8, [[150, 46, 50], [147, 45, 49], [146, 44, 48]], 150, 'No wind, no water, no birds. The quiet has a floor you can walk on.']
+    ];
+    /* Gates: [id, name, crestNeeded, flagNeeded, message] - flagNeeded is a story flag id, 0 for none */
+    D.GATES = [
+        [1, 'Saltwind Gate', 3, 0, 'The gate warden taps your crest case. Three crests and the coast road is yours.'],
+        [2, 'Longnight Bog', 5, 0, 'The bog swallows anyone without five crests. The warden is not joking.'],
+        [3, 'Spire Stair', 7, 0, 'Seven crests. The stair counts them itself, somehow.'],
+        [4, 'Ashen Pass', 0, 14, 'A rockslide covers the pass. The warden says only the Ember Charm keeps the ash off your lungs.'],
+        [5, 'Deepvein Door', 4, 0, 'A steel door with four crest-shaped sockets.'],
+        [6, 'Snowmelt Toll', 6, 0, 'Six crests, or turn back before the snow turns you.'],
+        [7, 'Sunken Way Seal', 3, 18, 'The seal wants three crests and a permit stamped by the Marshveil council.'],
+        [8, 'Victory Gate', 8, 0, 'Eight crests. Beyond this, only the League.'],
+        [9, 'Seahollow Bell', 0, 13, 'The bell rings under the water. You need the Dive Bell to answer it.'],
+        [10, 'Smuggler Trail', 0, 17, 'Brambles grown thick as a wall. Something has to cut them: the Old Sickle.'],
+        [11, 'Grotto Door', 0, 13, 'A door of wet stone, only open at low tide. The Dive Bell hums near it.'],
+        [12, 'Ashfall Shaft', 0, 14, 'The shaft is hot. The Ember Charm makes it survivable.'],
+        [13, 'Lakebed Steps', 0, 15, 'Steps go down into the water and keep going. The Mirror Shard lights them.'],
+        [14, 'The Hush Mouth', 8, 16, 'Eight crests and the Hush Key. The opening breathes out cold air that smells of old paper.'],
+        [15, 'Hollow Choir Camp', 0, 0, 'The Choir has camped here since the first town went quiet.' ]
+    ];
+    /* Trainers: [id, name (<=11), class, team[[species, level]...], ai, reward, before, after] */
+    D.TRAINERS = [
+        [1, 'Leader Fern', 'bloom', [[2, 14], [44, 15]], 0, 700, 'The hedge remembers everyone who walks past. Show me what it remembers about you.', 'The hedge likes you. That is rarer than it sounds.'],
+        [2, 'Leader Cinder', 'ember', [[5, 17], [32, 18]], 0, 900, 'Cold hands, cold heart, cold food. None of that here.', 'Warm enough. Take the Cinder Crest.'],
+        [3, 'Leader Marin', 'tide', [[8, 20], [56, 21]], 1, 1200, 'The tide does not hurry and it always arrives.', 'You arrived. That is the whole trick.'],
+        [4, 'Leader Flint', 'stone', [[15, 24], [48, 25]], 0, 1600, 'Everything down here is older than your family name.', 'Solid. The Stone Crest is yours.'],
+        [5, 'Leader Wren', 'gale', [[79, 28], [112, 29]], 1, 2000, 'Hold your hat. Or do not. I am not your mother.', 'You kept your feet. Impressive.'],
+        [6, 'Leader Boreal', 'frost', [[39, 32], [73, 33]], 0, 2400, 'The snow is honest. It only kills people who lie to it.', 'You did not lie to it.'],
+        [7, 'Leader Mire', 'toxic', [[118, 36], [45, 37]], 1, 2800, 'Everything in the bog is patient. Be patient back.', 'Patience. Good. Take the Mire Crest.'],
+        [8, 'Champion Lumen', 'gleam', [[147, 44], [144, 45], [146, 46]], 2, 5000, 'Eight crests and a quiet town behind you. Let us see which one you are.', 'Then the Spire is yours, and the Hush is not.'],
+        [9, 'Rival Kestrel', 'rival', [[5, 6], [18, 7]], 0, 300, 'You took the one I wanted. Fine. I will take everything else.', 'Lucky. That is all that was.'],
+        [10, 'Rival Kestrel', 'rival', [[6, 18], [18, 19]], 1, 900, 'Still walking? I have been training. Actually training.', 'You are not bad. Do not let it go to your head.'],
+        [11, 'Rival Kestrel', 'rival', [[6, 34], [30, 35]], 1, 2600, 'The Choir asked me to join. I said I had better enemies.', 'Go on then. Finish it.'],
+        [12, 'Hiker Bram', 'hiker', [[14, 6], [23, 6]], 0, 220, 'These rocks are older than the sea. Do not tell the sea.', 'Good walk. Good fight.'],
+        [13, 'Bug Kid Pip', 'bugcatcher', [[20, 7], [21, 8]], 0, 240, 'I found a bug. It found me back.', 'My bug says you are okay.'],
+        [14, 'Angler Sol', 'angler', [[42, 9], [55, 10]], 0, 320, 'The fish here have opinions about bait.', 'They have opinions about you now too.'],
+        [15, 'Sailor Rook', 'sailor', [[28, 10], [57, 11]], 0, 360, 'Been at sea thirty years. The sea has been at me longer.', 'Ha! Good scrap.'],
+        [16, 'Scout Vale', 'scout', [[111, 19], [60, 20]], 1, 700, 'I watch the pass. Nothing gets by. Except you, apparently.', 'I will write that down.'],
+        [17, 'Miner Gus', 'miner', [[47, 20], [109, 21]], 0, 760, 'Mind the ceiling. Mind the floor. Mind the middle, too.', 'You mind well.'],
+        [18, 'Spelunker Ada', 'spelunker', [[38, 23], [72, 24]], 1, 980, 'I have been deeper than anyone. It is quiet down there.', 'Not as quiet as you fight.'],
+        [19, 'Skier Nils', 'skier', [[74, 31], [90, 32]], 0, 1500, 'Downhill is easy. It is the stopping that gets people.', 'You stop well.'],
+        [20, 'Warden Ines', 'warden', [[139, 33], [75, 34]], 1, 1700, 'The snowmelt toll is six crests. You have them. Fight me anyway.', 'Paid in full.'],
+        [21, 'Climber Theo', 'climber', [[49, 20], [112, 21]], 0, 800, 'Every cliff is a staircase with an attitude.', 'Nice footwork.'],
+        [22, 'Tunnel Rat Mo', 'rat', [[43, 29], [117, 30]], 0, 1200, 'Down here, everyone is a rat eventually.', 'Squeak. Good one.'],
+        [23, 'Veteran Rosa', 'veteran', [[131, 40], [80, 41]], 1, 2400, 'Victory Road is a lie. Nobody wins it. They just survive it.', 'Survived. Well done.'],
+        [24, 'Veteran Cass', 'veteran', [[123, 41], [126, 42]], 1, 2500, 'I have been on this road since before you were born.', 'And you still got past. Huh.'],
+        [25, 'Pearl Diver Juno', 'diver', [[130, 26], [103, 27]], 0, 1400, 'The sea keeps everything. It only lends.', 'It lent you a win.'],
+        [26, 'Smuggler Wix', 'smuggler', [[59, 12], [66, 13]], 0, 500, 'You did not see me. I am not here. Fight me anyway.', 'You saw me.'],
+        [27, 'Choir Acolyte', 'choir', [[68, 14], [67, 15]], 1, 700, 'The Hush is not cruel. It is only thorough.', 'It will be thorough with you too.'],
+        [28, 'Choir Cantor', 'choir', [[65, 30], [64, 31]], 1, 2200, 'We do not take. We simply stop returning things.', 'You will return. They always do.'],
+        [29, 'Choir Precentor', 'choir', [[96, 40], [135, 41]], 2, 3000, 'Listen. Can you hear the space where a town used to be?', 'You heard it. Good.'],
+        [30, 'Hush Warden', 'choir', [[150, 48]], 2, 4000, 'You brought eight crests and a key. You forgot to bring a reason.', 'Then go. Learn one.'],
+        [31, 'Townsfolk', 'civilian', [[25, 4]], 0, 100, 'My monster is shy. It will still fight you.', 'It says sorry.'],
+        [32, 'Rival Kestrel', 'rival', [[6, 46], [30, 47], [123, 48]], 2, 6000, 'Last time. If you win, I stop following you. If I win, you stop being interesting.', 'Fine. You are interesting. Go finish it.']
+    ];
+    /* Items: [id, name (<=7), kind, price, effect, amount]
+     * kind 0 ball, 1 heal, 2 key, 3 revive, 4 repel. effect: ball = catch bonus %, heal = HP, revive = HP fraction */
+    D.ITEMS = [
+        [1, 'Ball', 0, 200, 100, 0], [2, 'GreatBall', 0, 600, 160, 0], [3, 'HushBall', 0, 1200, 230, 0],
+        [4, 'CrestBall', 0, 3000, 320, 0], [5, 'Tonic', 1, 300, 20, 0], [6, 'Elixir', 1, 700, 50, 0],
+        [7, 'Fullmend', 1, 2500, 200, 0], [8, 'Revive', 3, 1500, 0, 50], [9, 'Repel', 4, 350, 0, 100],
+        [10, 'Crest Case', 2, 0, 0, 0], [11, 'Dex', 2, 0, 0, 0], [12, 'Town Map', 2, 0, 0, 0],
+        [13, 'Dive Bell', 2, 0, 0, 0], [14, 'Ember Charm', 2, 0, 0, 0], [15, 'Mirror Shard', 2, 0, 0, 0],
+        [16, 'Hush Key', 2, 0, 0, 0], [17, 'Old Sickle', 2, 0, 0, 0], [18, 'Marsh Permit', 2, 0, 0, 0],
+        [19, 'Fern Tea', 1, 150, 12, 0], [20, 'Salt Loaf', 1, 200, 15, 0], [21, 'Moth Dust', 4, 500, 0, 150],
+        [22, 'Cinder Pin', 2, 0, 0, 0], [23, 'Tide Chime', 2, 0, 0, 0], [24, 'Rime Feather', 2, 0, 0, 0]
+    ];
+    /* the shape of a new project: everything the editor edits lives under P.mon */
+    D.STORY = [
+        { id: 1, flag: 0, kind: 'intro', text: 'Arbor Hollow. You are fourteen and late. The hedge at the edge of town has been humming all morning.' },
+        { id: 2, flag: 1, kind: 'start', text: 'The Warden hands you a Spriggle, a Crest Case and the worst map anybody has ever drawn. Eight crests. Eight towns. Go.' },
+        { id: 3, flag: 2, kind: 'crest', text: 'The Ashfall road is choked with rock and ash. Somewhere past it, an old charm is still warm.' },
+        { id: 4, flag: 3, kind: 'crest', text: 'The tide pulls back farther than it should. There is a door in the wet stone, and a bell under the water.' },
+        { id: 5, flag: 4, kind: 'villain', text: 'The Hollow Choir keep a camp on every road. They do not rob anyone. They only ask what you are carrying, and then you cannot remember.' },
+        { id: 6, flag: 5, kind: 'crest', text: 'Deepvein is closed. The Choir opened it and did not close it again.' },
+        { id: 7, flag: 6, kind: 'rival', text: 'Kestrel has been one town ahead of you all year. He says he joined the Choir. He says it is a joke.' },
+        { id: 8, flag: 7, kind: 'villain', text: 'The Hush is not a monster. It is the quiet left behind when a whole town stopped answering, and it has been growing a body ever since.' },
+        { id: 9, flag: 8, kind: 'league', text: 'Eight crests. The Spire opens its doors and the Champion is already standing in the hall.' },
+        { id: 10, flag: 9, kind: 'clear', text: 'The Hush goes quiet for the first time in a hundred years. Somewhere behind you, a town starts answering again.' },
+        { id: 11, flag: 10, kind: 'postgame', text: 'Post-game: the grotto, the shaft, the lakebed and the Hush itself stay open. They are darker now. Something with one eye is waiting in the lake.' },
+        { id: 12, flag: 11, kind: 'legend', text: 'It fell a long way to be here. It has not decided what to become. It looks at you as if you might know.' }
+    ];
+    D.DEFAULT = {
+        title: 'Hollow Chorus', author: 'Notareal', player: 'Wren', startTown: 1, dexGoal: 151,
+        money: 500, rival: 'Kestrel', villain: 'The Hollow Choir',
+        intro: 'Arbor Hollow. You are fourteen and late. The hedge at the edge of town has been humming all morning.',
+        blurb: 'A monster-collection RPG: eight towns, sixteen roads, four places nobody maps, and 151 things that live in them.'
+    };
+    D.LORE = {
+        'Spriggle': 'It hums when it is happy; the hum makes weeds grow between paving stones.',
+        'Cindlet': 'A coal with legs. It sleeps in cold hearths and wakes when someone is lonely.',
+        'Dripling': 'A raindrop that decided to stay. It follows umbrellas.',
+        'Waxling': 'A candle that learned to walk. Its flame leans toward whoever is lying.',
+        'Mournbell': 'It rings once for every name the Hush has taken. Nobody has counted them all.',
+        'Grinling': 'It has too many teeth and knows it. It smiles wider when you look away.',
+        'Palechoir': 'A hymn with no singers. Standing near it, you remember a song you never learned.',
+        'Gloamking': 'The first thing that was ever afraid of the dark. It has been afraid ever since.',
+        'The Hush': 'Not a monster. A silence that grew a body so it could follow people home.',
+        'Starborn': 'It fell a long way to be here and has not decided what to become.',
+        'Hushpaw': 'It walks without sound on purpose. The quiet is a courtesy, not a threat.',
+        'Elderbark': 'Villagers leave letters in its hollows. Sometimes it answers.'
+    };
+    root.NRMonData = D;
+    if (typeof module !== 'undefined' && module.exports) module.exports = D;
+})(typeof window !== 'undefined' ? window : globalThis);

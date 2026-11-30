@@ -32,6 +32,7 @@
         kart: ['Mode 7 racing', 'rivals', 'weapons'],
         w3soft: ['software 3D', 'store', 'shooter'],
         gb_moonlight: ['GB/GBC farm RPG'],
+        monrpg: ['monster collection RPG', '151 species', '8 towns / 16 routes', 'gates and key items', 'turn battles', 'GBC/GBA/DS/N64/PSX'],
         mini: ['platformer/rpg mini engine', 'GB/GBC/NES/GBA/N64/PSX', 'sound driver', 'cutscenes']
     };
     const DIRS = [
@@ -49,6 +50,7 @@
         { id: 'ds/basketball', dir: 'ds/engine/basketball', platform: 'nds', type: 'sports' },
         { id: 'ds/w3soft', dir: 'ds/engine/w3soft', platform: 'nds+n64+psx', type: 'software 3d' },
         { id: 'ds/gb_moonlight', dir: 'ds/engine/gb_moonlight', platform: 'gbc', type: 'farm rpg' },
+        { id: 'ds/monrpg', dir: 'ds/engine/monrpg', platform: 'gbc+gba+nds+n64+psx', type: 'monster collection rpg' },
         { id: 'snes/side2d', dir: 'snes/side2d', platform: 'snes', type: 'platformer' },
         { id: 'snes/kart', dir: 'snes/kart', platform: 'snes', type: 'racing' },
         { id: 'snes/basket', dir: 'snes/basket', platform: 'snes', type: 'sports' },

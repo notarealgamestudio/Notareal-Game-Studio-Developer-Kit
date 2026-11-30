@@ -273,6 +273,77 @@
     "ds/presets/studio_worklog.json"
    ],
    "next": "Run the .z64 in a N64 emulator (ParaLLEl/Mupen64Plus) to check play feel and framerate, then give the N64 skate engine the same in-studio preview the DS park builder has."
+  },
+  {
+   "id": "2026-11-30-monster-rpg-five-consoles",
+   "date": "2026-11-30",
+   "title": "Hollow Chorus: a 151-monster collection RPG engine on five consoles",
+   "request": "In-depth 2D engines (GBC, GBA, DS with some 3D) and 3D engines (N64, PSX) for a vast monster-collection RPG mixing Monster Rancher, Pokemon and Palworld: 151 monsters from cute to creepy, Pokemon-like towns and story, 8 towns, 16 roads, 4 hidden areas, areas blocked until in-game events, same customisation as comparable engines. Build the engine and game.",
+   "status": "implemented; committed",
+   "goal": "One data-driven monster-collection RPG that runs on Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 64 and PlayStation, with the whole game (species, towns, roads, hidden areas, gates, trainers, items, story) editable in the studio and packed into prebuilt cartridges.",
+   "approach": [
+    "Read the existing engine pattern first: NRGDATA1 block + patchROM, per-console HAL, editor tab, NRBuild kit, build_editor.py embedding. The skate64 work was the closest model.",
+    "Checked which toolchains actually exist in the checkout instead of assuming: arm-none-eabi-gcc in ds/.blocksds-root (GBA and DS), libdragon in ds/.n64-sdk (N64), BlocksDS core + ndstool in ds/.blocksds-root/opt/wonderful/thirdparty/blocksds (DS). No GBDK (GBC) and no CMake/PSn00bSDK setup (PSX).",
+    "Decided one portable C core (engine/monrpg/source/mon.c) + one shared soft framebuffer (softfb.h) + five thin HALs, rather than five drifting engines. Every rule lives in the core: tile worlds, gates, encounters, battles, catching, evolution, party, bag, dex, story.",
+    "Wrote the content as data in kit/nrmon_data.js: 12 types, 151 species with name/type/base stats/catch rate/evolution/body plan/palette, 58 moves, 8 towns with leaders and crests, 16 routes with encounter tables and trainers, 4 hidden areas with guardians, 15 gates (crest count + key item), 32 trainers, 24 items, 12 story beats.",
+    "Wrote kit/nrmon.js: default project, normalisation, three moves per species by type, a deduplicated text pool, record packers for 11 sections (META MONS MOVS TOWN ROUT HIDE GATE TRNR ITEM TEXT STRY), a compact NRMDATA1 build for GBC (u16 header, 16 KB), patch() for both headers, read()/decode() for tests and the editor, and verify() preflight.",
+    "Wrote the engine: data parser for both headers, procedural town/route/hidden map generation from the records, grid walking with exits and hidden-area doors, gate checks against crests and key items, grass encounters, turn-based battles with type wheel, status, buffs, catching, exp/level/evolution, a party and bag, a dex, shops, healing, story flags/beats, and a save block.",
+    "Wrote the battle presentation twice on purpose: flat 2D on GBC/GBA, and a perspective arena with a horizon, converging floor lines and two monsters at different depths on DS/N64/PSX (-DHAL_3D_BATTLE), which is the requested \"some 3D elements\" on DS.",
+    "GBA HAL: Mode 3, 240x160, in-place palette conversion, SRAM save, pulse audio, own crt0/linker script; built with arm-none-eabi-gcc (118 KB .gba).",
+    "DS HAL: libnds Mode 5 bitmap at 256x192, PSG tones; built with BlocksDS (190 KB .nds).",
+    "N64 HAL: libdragon 320x240 16bpp, analogue/d-pad, software renderer, Notareal splash; built with libdragon (4 MB .z64).",
+    "Wired the studio: Monsters tab (species editor with live creature preview, towns, routes, hidden areas, gates, trainers, story, export/check), NRBuild recommendation and compatibility for monster_rpg, five NRBuild kits with honest KIT_STATUS rows, engine registry row, build_editor embedding of the three ROMs, exportMonRom() and exportRom dispatch.",
+    "Fixed a data bug found by the tests: an earlier bulk edit had written gate item ids into the route \"to\" fields, which made towns 9-18 in the map graph; restored the eight town links and pointed the four hidden areas at the gates of the routes they hang off.",
+    "Built and verified each ROM and the block patch with NRVerify; added tests/test_monrpg.js covering the ROMs, the content rules, reachability, gates, the GBC budget and the studio wiring."
+   ],
+   "findings": [
+    "A 96 KB NRGDATA1 block fits every full-size target; the shipped game is 14 KB. The GBC build uses a 16 KB NRMDATA1 block and still keeps all 151 species, 8 towns, 16 routes, 4 hidden, every trainer and item, trimming only lore and long lines (9 KB used).",
+    "Three real toolchains were present and used; the GBC and PlayStation halves are the only ones not built here, and the studio says so instead of exporting an empty file.",
+    "Gates had to ask for an item id rather than an abstract flag; the engine hands out Ember Charm, Dive Bell, Old Sickle, Marsh Permit, Mirror Shard and Hush Key as crests are won.",
+    "The map graph had to be tested, not eyeballed: the reachability test now proves all eight towns connect from the start town through the sixteen roads."
+   ],
+   "changes": [
+    "New engine ds/engine/monrpg: source/mon.c, mon.h, softfb.h, font5.h, mon_data.c (96 KB NRGDATA1), gba/ (HAL, crt0, linker, build.sh), nds/ (HAL + BlocksDS Makefile), n64/ (HAL + Makefile), psx/ (HAL + CMakeLists), gbc/README (what the GBC port still needs).",
+    "New content and packer: ds/kit/nrmon_data.js (151 species, 8 towns, 16 routes, 4 hidden areas, gates, trainers, items, story), ds/kit/nrmon.js (project, packer, patch, decode, verify).",
+    "New studio tab ds/editor/editor_mon.js with species/town/route/hidden/gate/trainer/story editors, live creature preview and per-console export.",
+    "Wiring: editor.js (tab, NR_TABS_OK, exportRom dispatch), editor_build.js (monrpg engine build), nrenginekit.js (5 kits + status), nrbuild.js (recommendation, summary, compatibility), nrengines.js (registry row + capabilities), build_editor.py (kit + tab + 3 ROMs).",
+    "Built ROMs: engine/monrpg/gba/nr_mon_gba.gba (119,544 bytes), engine/monrpg/nds/nr_mon.nds (195,484), engine/monrpg/nr_mon_n64.z64 (4,198,400).",
+    "New test ds/tests/test_monrpg.js (8 checks)."
+   ],
+   "verification": [
+    "node tests/test_monrpg.js: 8 passed, 0 failed (GBA/DS/N64 headers verify; 151/8/16/4 content; reachability; gates; pack/patch/decode round trip; studio wiring).",
+    "NRVerify on each ROM after patching a built game: GBA \"11 game sections (13.8 KB of 96 KB)\", DS same, N64 \"11 game sections\".",
+    "NRMon.verify(default project): all 12 preflight checks pass.",
+    "Builds rerun from clean sources after the 3D battle change: GBA with arm-none-eabi-gcc, DS with BlocksDS, N64 with libdragon; all produced ROMs with no errors."
+   ],
+   "limits": [
+    "No console emulator or hardware in this workspace: the game has not been played. Boot, input feel, balance, text wrapping and the 3D arena are unverified beyond compiling and ROM/header/data checks.",
+    "GBC: the compact data block and packer exist, but no .gbc is built (GBDK not installed and the tile renderer for 8 KB WRAM is not written); the studio reports this instead of exporting one.",
+    "PlayStation: engine + HAL + CMakeLists exist, but no PS-EXE is built (PSn00bSDK/CMake not installed here).",
+    "Saves: GBA writes real SRAM; DS, N64 and PSX start fresh each boot.",
+    "The 3D elements are a software-rendered arena in battle, not a 3D overworld; the field is the tile world on every console."
+   ],
+   "files": [
+    "ds/engine/monrpg/source/mon.c",
+    "ds/engine/monrpg/source/mon.h",
+    "ds/engine/monrpg/source/softfb.h",
+    "ds/engine/monrpg/source/font5.h",
+    "ds/engine/monrpg/source/mon_data.c",
+    "ds/engine/monrpg/gba/hal_gba.c",
+    "ds/engine/monrpg/nds/source/hal_nds.c",
+    "ds/engine/monrpg/n64/hal_n64.c",
+    "ds/engine/monrpg/psx/hal_psx.c",
+    "ds/kit/nrmon_data.js",
+    "ds/kit/nrmon.js",
+    "ds/editor/editor_mon.js",
+    "ds/tests/test_monrpg.js"
+   ],
+   "next": [
+    "Install GBDK-2020 and write the GBC tile renderer, then build a real .gbc template.",
+    "Build the PS-EXE with PSn00bSDK and embed it as psx_mon.",
+    "Run the GBA and N64 builds in an emulator to tune battle balance and the 3D arena.",
+    "Add a DS/N64 battle-camera toggle and a 3D town option once the flat field is proven."
+   ]
   }
  ]
 }

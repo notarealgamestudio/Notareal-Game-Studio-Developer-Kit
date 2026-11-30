@@ -76,6 +76,7 @@ async function runPresetBuild(preset, opts) {
     NRBuild.active = runner; P = work;
     try {
         if (preset.engine === 'gb_moonlight' && typeof exportMhgb === 'function') await exportMhgb();
+        else if (preset.engine === 'monrpg' && typeof exportMonRom === 'function') await exportMonRom(preset.console);
         else if (preset.engine === 'snes_kart' && typeof exportKartSnes === 'function') await exportKartSnes();
         else if (preset.console === 'pc' && !P.sigil && !P.arcade && !P.wrestle && !/wrestling/i.test(P.genre || '') && (P.levels || P.world)) await buildPcPackage();
         else await exportRom();

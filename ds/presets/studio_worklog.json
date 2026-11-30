@@ -503,6 +503,45 @@
     "Move the landmarks to the side walls or into the park so they read during play.",
     "Install Mupen64Plus if the N64 build should get the same visual check."
    ]
+  },
+  {
+   "id": "2026-11-30-skate-camera-sky",
+   "date": "2026-11-30",
+   "title": "Skate camera: the empty-sky frames after riding into the planter (partially fixed, still reproducible)",
+   "request": "Fix the skate camera bug where driving into the planter/tree leaves the view staring at empty sky; verify in the headless DS harness with before/after screenshots.",
+   "status": "attempted; partially fixed; empty-sky frames still reproduce",
+   "goal": "Reproduce the frame where the 3D view is nothing but sky, find the state that causes it, and verify the fix in tools/dsrun.py.",
+   "findings": [
+    "The follow camera had no bounds: it sat 5.5 m behind the skater and could end up inside the planter/hedge boxes (the whole screen filled with green) and outside the park walls, looking out over the open side of the park.",
+    "The harness DBG overlay (temporary, removed) showed sane finite positions for the skater (x 0, z inside the park, y 0) in many of the sky-only frames, so the empty screen is not simply a NaN transform.",
+    "The sky-only frames are drawn with the 3D layer empty (HUD still fine) and the top of the screen is the light-blue sky texture, not the clear colour: the park display list is not reaching the screen in those frames.",
+    "The park display list shares one arena pool with the wrestler/body display lists, and build_park() calls rec_reset() on that pool. The body lists are recorded in the same pool, so a park rebuild can overwrite them; rebuilding the body after the park did not remove the symptom."
+   ],
+   "approach": [
+    "Added bounds and a line-of-sight pull-in to the camera: it now stays inside the walls (x +/-15.6, z +/-14.4) and steps in towards the skater when the planter box is in the way.",
+    "Added the missing south wall (0 to 3.2 m) with a poster, so the camera does not look into blank space over the south edge, and moved the show-location models behind it.",
+    "Turned the tall planter trees into knee-high flower beds so nothing in the park can stand between the camera and the skater.",
+    "Extended the 3D far plane from 40 to 220 so the skyline backdrop at +/-60 m is not clipped.",
+    "Rebuilt the skater body display lists after every park build (the shared pool is reset by build_park).",
+    "Verified each step in the headless harness with the same scripted input (START at frame 200, UP held 240-420) and before/after frame sets."
+   ],
+   "verification": [
+    "DS campaign ROM rebuilt: 367,516 bytes, sections SKCF 120 / SKPK 224 / SKLV 1348 / SKCH 340, verify ok.",
+    "Harness screenshots ds/build/shots/r5_* (before) and ds/build/shots/final_* (after): the camera no longer sits inside the planter and the skater stays in frame in the frames where it previously filled the screen with green.",
+    "test_skate64 6/0, test_skate_pro 15/0, test_skatepark 8/0, test_skate_template 79/0."
+   ],
+   "limits": [
+    "NOT fixed: frames 530 and 585 of the same run still show a completely empty 3D view above a live HUD.",
+    "The remaining empty-sky frames are not explained by the camera alone; the park display list appears not to render in those frames.",
+    "No interactive play: the harness plays scripted frames only."
+   ],
+   "files": [
+    "ds/engine/skate3d/source/skate3d.c"
+   ],
+   "next": [
+    "Check the arena/display-list pool for overflow or aliasing (pool[190000] with rec_reset during builds) and give the park its own pool like caw_pool.",
+    "Compare frames 520-535 of the repro one by one with a per-frame log of dl_park and the GL state."
+   ]
   }
  ]
 }

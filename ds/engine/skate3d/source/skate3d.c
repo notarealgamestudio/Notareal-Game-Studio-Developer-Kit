@@ -203,9 +203,10 @@ static void bail(void)
  * 3 Waste Management. */
 static void landmarks(int which)
 {
-    glPushMatrix();                                     /* stood up and pushed back so the neighbourhood reads over the back wall */
-    glTranslatef(0, 0, -9.0f);
+    glPushMatrix();                                     /* stood up behind the south wall and turned to face the park */
+    glTranslatef(0, 0, 3.0f);
     glScalef(1.2f, 1.9f, 1.0f);
+    glRotateY(180);
     if (which == 0) {                                   /* suburban houses on a street with driveways and hedges */
         for (int k = 0; k < 3; k++) {
             float x0 = -14.0f + k * 14.0f, x1 = x0 + 10.0f, z0 = -27.0f, z1 = -20.5f;
@@ -384,6 +385,8 @@ static void build_park(void)
     }
     box(-18, 3.2f, -16.6f, 18, 7, -16.3f, 70, 110, 190); box(-18, 6.2f, -16.3f, 18, 7, -16.1f, 240, 240, 240);
     box(-6, 3.8f, -16.1f, 6, 5.8f, -16.0f, 230, 60, 120); box(-5.6f, 4.1f, -16.0f, 5.6f, 5.5f, -15.95f, 255, 240, 200);   // JH billboard
+    box(-18, 0, 16.3f, 18, 3.2f, 16.6f, K->walls[0], K->walls[1], K->walls[2]);   /* south wall: without it the follow camera looked into empty sky */
+    box(-6, 0.2f, 16.2f, 6, 3.0f, 16.3f, 120, 60, 120);                          /* poster on the south wall */
     box(-18, 3.2f, 16.3f, 18, 6, 16.6f, 190, 150, 110);
     // lamp posts with glowing heads, planters with trees
     for (int i = 0; i < 4; i++) {
@@ -396,9 +399,10 @@ static void build_park(void)
         float x = -12 + i * 12.0f, z = 9.5f;
         box(x - 0.8f, 0, z - 0.8f, x + 0.8f, 0.5f, z + 0.8f, 130, 130, 140);
         box(x - 0.7f, 0.5f, z - 0.7f, x + 0.7f, 0.54f, z + 0.7f, 90, 70, 40);
-        box(x - 0.1f, 0.5f, z - 0.1f, x + 0.1f, 2.2f, z + 0.1f, 100, 70, 40);
-        box(x - 0.9f, 2.0f, z - 0.9f, x + 0.9f, 3.0f, z + 0.9f, 50, 140, 60);
-        box(x - 0.6f, 2.9f, z - 0.6f, x + 0.6f, 3.5f, z + 0.6f, 70, 170, 80);
+        /* a knee-high flower bed, not a tree: a tall planter used to swallow the follow camera */
+        box(x - 0.7f, 0.5f, z - 0.7f, x + 0.7f, 0.85f, z + 0.7f, 90, 70, 40);
+        box(x - 0.5f, 0.8f, z - 0.5f, x + 0.1f, 1.0f, z + 0.1f, 60, 150, 70);
+        box(x + 0.1f, 0.8f, z - 0.3f, x + 0.6f, 0.95f, z + 0.5f, 200, 90, 120);
     }
     for (int i = 0; i < 2; i++) {                                              // benches
         float x = -6 + i * 12.0f;
@@ -498,14 +502,42 @@ static void solve_legs(Pose *p, float h, float ph, float hipB, float hipF, float
     p->py = soleY + ph - MAT_Y - 1.02f * h;
 }
 
+/* The follow camera used to sit inside the planters and the hedge beside them, and then outside the park altogether,
+ * which is why riding into that planter left the screen on a wall of green and then on nothing but sky. */
+static int cam_hit(float x, float y, float z)
+{
+    for (int i = 0; i < 3; i++) {
+        float px = -12.0f + i * 12.0f;
+        if (x > px - 1.05f && x < px + 1.05f && z > 8.45f && z < 10.55f && y < 1.05f) return 1;   /* planter box */
+    }
+    return 0;
+}
 static void skate_draw(void)
 {
     glClearColor(12, 18, 30, 31);
     float d = yaw - camyaw; while (d > 180) d -= 360; while (d < -180) d += 360;
     if (!air) camyaw += d * 0.06f;
     float fx = sinf(camyaw / DEG), fz = cosf(camyaw / DEG);
+    /* The camera sat 5.5 m behind the skater with no bounds of its own, so riding the edge put it through the wall
+     * and out over the open side of the park: the whole screen became sky. Keep it inside the walls and above the
+     * tree canopies (3.5 m) instead. */
+    float ox = -fx * 5.5f, oz = -fz * 5.5f, cy = sy * 0.6f + 3.2f;   /* the old follow height, now bounded and occlusion-aware */
+    if (cy < 3.2f) cy = 3.2f;
+    float lim = 1.0f;                    /* pull the camera in along its own line of sight instead of sliding it sideways */
+    if (ox < -1e-4f) { float t = (-15.6f - sx) / ox; if (t < lim) lim = t; }
+    if (ox > 1e-4f) { float t = (15.6f - sx) / ox; if (t < lim) lim = t; }
+    if (oz < -1e-4f) { float t = (-14.4f - sz) / oz; if (t < lim) lim = t; }
+    if (oz > 1e-4f) { float t = (14.4f - sz) / oz; if (t < lim) lim = t; }
+    for (int it = 0; it < 8; it++) {     /* and step in past the planters and hedges, which are not obstacles the skater hits */
+        float cx0 = sx + ox * lim, cz0 = sz + oz * lim;
+        if (!cam_hit(cx0, cy, cz0) || lim < 0.25f) break;
+        lim *= 0.75f;
+    }
+    if (lim < 0.25f) lim = 0.25f; if (lim > 1.0f) lim = 1.0f;
+    float cx = sx + ox * lim, cz = sz + oz * lim;
+    if (cy < 3.2f) cy = 3.2f;
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
-    gluLookAt((sx - fx * 5.5f) * SC, (sy * 0.6f + 3.2f) * SC, (sz - fz * 5.5f) * SC, sx * SC, (sy * 0.7f + 1.0f) * SC, sz * SC, 0, 1, 0);
+    gluLookAt(cx * SC, cy * SC, cz * SC, sx * SC, (sy * 0.7f + 1.0f) * SC, sz * SC, 0, 1, 0);
     glCallList(dl_park);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(4)); glBindTexture(0, 0);
     for (int i = 0; i < 7; i++) if (!((letters >> i) & 1)) {
@@ -671,7 +703,11 @@ static void land(void)
 static Look sk_look;
 static void set_sk_look(void)
 {
+    /* build_park() resets the shared display-list pool, so the body lists recorded before it would be overwritten by
+     * the new park (the skater vanished and later frames drew nothing). Rebuild them after the park, every time. */
+    memset(sk_look.dl, 0, sizeof sk_look.dl);
     npc_look(&sk_look, CF.sex, CF.skin, CF.hair, CF.hairc, CF.eyes, CF.beard, CF.top, CF.pants, CF.boots, CF.height, CF.build);
+    build_look(&sk_look);
     if (CAMP_N) {   /* Glorified Crew: heavy build, white polo, black slacks, dark short hair, clean-shaven, gold chain */
         sk_look.build = 1.44f; sk_look.height = 0.99f;
         sk_look.top = RGB15(30, 30, 30); sk_look.pants = RGB15(6, 6, 9); sk_look.boots = RGB15(5, 5, 7);
@@ -803,6 +839,8 @@ static int skate_game(void)
                     else { air = 1; air_t = 0; vert = 1; vy = 0.1f + spd * 0.8f; spin = 0; sy = PK->qh; yaw = 180 - yaw; yawvis = yaw; nz = nz > 0 ? 13.9f : -13.9f; spd *= 0.8f; board_reset(); }
                 }
                 sx = nx; sz = nz;
+                if (sx < -17.0f) sx = -17.0f; if (sx > 17.0f) sx = 17.0f;
+                if (sz < -15.0f) sz = -15.0f; if (sz > 15.0f) sz = 15.0f;
                 if (vert && !air) vert = 0;
                 if (air && vert && sy > 0 && fabsf(sz) < 12) vert = 0;
             }

@@ -25,7 +25,7 @@ int main(void)
     glViewport(0, 0, 255, 191);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    gluPerspective(48, 256.0 / 192.0, 0.05, 40);
+    gluPerspective(48, 256.0 / 192.0, 0.05, 220);   /* far enough to reach the skyline backdrop at +/-60: at 40 it was clipped and the horizon was flat clear colour */
     dmaCopy(splash_bin, sub, 256 * 192 * 2);                       // NOTAREAL logo first
     for (int i = 0; i < 150; i++) swiWaitForVBlank();
     skate_boot(sub);

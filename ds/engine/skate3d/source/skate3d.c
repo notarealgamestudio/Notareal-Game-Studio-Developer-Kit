@@ -98,13 +98,13 @@ static void select_level(int i)
 // bottom-screen combo coach (SKCH section): seven move cards. The defaults mirror kit/nrkit.js SKATE_COACH.
 typedef struct { char name[16], combo[16], hint[16]; } Coach;
 static Coach COACH[7] = {
-    { "OLLIE", "HOLD A, RELEASE", "HOLD A, RELEASE TO POP" },
-    { "KICKFLIP", "IN AIR, B", "PRESS B IN THE AIR" },
-    { "GRAB", "IN AIR, Y", "HOLD Y WHILE AIRBORNE" },
-    { "GRIND", "NEAR RAIL, X", "NEAR A RAIL, PRESS X" },
-    { "MANUAL", "ON GROUND, L", "TAP L, BALANCE WITH DPAD" },
-    { "SPIN", "AIR, LEFT/RIGHT", "LEFT/RIGHT IN THE AIR" },
-    { "SPECIAL", "FULL METER, B+Y", "B+Y IN THE AIR WHEN READY" }
+    { "OLLIE", "HOLD, RELEASE", "HOLD A, RELEASE TO POP" },
+    { "KICKFLIP", "IN AIR", "PRESS B IN THE AIR" },
+    { "GRAB", "IN AIR", "HOLD Y WHILE AIRBORNE" },
+    { "GRIND", "NEAR RAIL", "NEAR A RAIL, PRESS X" },
+    { "MANUAL", "ON GROUND", "TAP L, BALANCE WITH DPAD" },
+    { "SPIN", "IN AIR", "LEFT/RIGHT IN THE AIR" },
+    { "SPECIAL", "METER FULL", "B+Y IN THE AIR WHEN READY" }
 };
 static const char *COACH_GLYPH[7] = { "A", "B", "Y", "X", "L", "D-PAD", "B+Y" };
 static void load_coach(void)
@@ -472,11 +472,11 @@ static void skate_hud(void)
     u16 *real = fb; fb = ui_back;
     for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(3, 2 + y / 48, 6 + y / 24));
     fill_rect(fb, 0, 0, 256, 22, RGB15(18, 6, 26)); fill_rect(fb, 0, 22, 256, 24, RGB15(8, 28, 12));
-    char t[32]; strcpy(t, CF.title); fitw(t, 240, font_big_bin);              /* a 31-char title would run off the screen */
+    char t[32]; strcpy(t, CF.title); fitw(t, 170, font_big_bin);              /* a 31-char title would run off the screen */
     draw_text_c(fb, font_big_bin, 128, 2, t, RGB15(31, 31, 31));
     char b[64];
     sprintf(b, "SCORE %d", score); draw_text(fb, font_big_bin, 8, 28, b, RGB15(31, 27, 8));
-    sprintf(b, "%d:%02d", timer / 3600, (timer / 60) % 60); draw_text(fb, font_big_bin, 206, 28, b, timer < 600 ? RGB15(31, 10, 10) : RGB15(31, 31, 31));
+    sprintf(b, "%d:%02d", timer / 3600, (timer / 60) % 60); draw_text(fb, font_big_bin, 216, 4, b, timer < 600 ? RGB15(31, 10, 10) : RGB15(31, 31, 31));
     if (combo_n) { sprintf(b, "%d x %d", combo_pts, combo_n); draw_text(fb, font_big_bin, 8, 50, b, RGB15(12, 31, 14)); draw_text(fb, font_ui_bin, 8, 70, combo_str, RGB15(31, 31, 31)); }
     else if (msg_t) draw_text(fb, font_big_bin, 8, 50, msg, RGB15(31, 31, 31));
     draw_text(fb, font_ui_bin, 8, 86, "SPECIAL", RGB15(22, 22, 28));
@@ -489,22 +489,22 @@ static void skate_hud(void)
         int bx = 200 + (int)(bb * 48); fill_rect(fb, bx - 3, 109, bx + 3, 123, fabsf(bb) > 0.7f ? RGB15(31, 8, 8) : RGB15(10, 31, 12));
     }
     for (int i = 0; i < 7; i++) { char s[2] = { LWORD[i], 0 }; draw_text(fb, font_big_bin, 10 + i * 18, 102, s, (letters >> i) & 1 ? RGB15(31, 27, 6) : RGB15(8, 8, 12)); }
-    for (int i = 0; i < 3; i++) { char gl[64]; int ok = goal_ok(i); if (PK->goal[i].type == 0) sprintf(gl, "%s %d", ok ? "DONE" : "GOAL", CF.goal ? CF.goal : PK->goal[i].val); else { sprintf(gl, "%s %s", ok ? "DONE:" : "GOAL:", PK->goal[i].text); fitw(gl, 118, font_ui_bin); } draw_text(fb, font_ui_bin, 8, 121 + i * 10, gl, ok ? RGB15(10, 31, 12) : RGB15(22, 22, 28)); }
+    for (int i = 0; i < 3; i++) { char gl[64]; int ok = goal_ok(i); if (PK->goal[i].type == 0) sprintf(gl, "%s SCORE %d", ok ? "OK" : "-", CF.goal ? CF.goal : PK->goal[i].val); else { sprintf(gl, "%s %s", ok ? "OK" : "-", PK->goal[i].text); fitw(gl, 118, font_ui_bin); } draw_text(fb, font_ui_bin, 8, 121 + i * 10, gl, ok ? RGB15(10, 31, 12) : RGB15(22, 22, 28)); }
     /* combo coach: seven cards on the right, the current move highlighted. This is the DS bottom screen's own UI. */
     int active = air ? 1 : grind >= 0 ? 3 : manual ? 4 : special >= 100 ? 6 : 0;
     draw_text(fb, font_ui_bin, 130, 22, "COMBO COACH", RGB15(24, 20, 8));
     for (int i = 0; i < 7; i++) {
         int y = 31 + i * 17; if (i == active) { fill_rect(fb, 128, y - 1, 252, y + 15, RGB15(18, 16, 6)); fill_rect(fb, 128, y - 1, 252, y, RGB15(31, 24, 8)); }
-        fill_rect(fb, 132, y + 2, 145, y + 13, i == active ? RGB15(31, 24, 8) : RGB15(10, 10, 14));
-        draw_text_c(fb, font_ui_bin, 138, y + 4, COACH_GLYPH[i], i == active ? RGB15(4, 4, 6) : RGB15(22, 23, 29));
-        char cn[16], cc[16]; strcpy(cn, COACH[i].name); strcpy(cc, COACH[i].combo); fitw(cn, 100, font_ui_bin); fitw(cc, 100, font_ui_bin);
-        draw_text(fb, font_ui_bin, 149, y + 1, cn, i == active ? RGB15(31, 31, 31) : RGB15(20, 21, 27));
-        draw_text(fb, font_ui_bin, 149, y + 9, cc, i == active ? RGB15(31, 27, 10) : RGB15(14, 15, 20));
+        fill_rect(fb, 131, y + 2, 157, y + 13, i == active ? RGB15(31, 24, 8) : RGB15(10, 10, 14));
+        draw_text_c(fb, font_ui_bin, 144, y + 4, COACH_GLYPH[i], i == active ? RGB15(4, 4, 6) : RGB15(22, 23, 29));
+        char cn[16], cc[16]; strcpy(cn, COACH[i].name); strcpy(cc, COACH[i].combo); fitw(cn, 90, font_ui_bin); fitw(cc, 90, font_ui_bin);
+        draw_text(fb, font_ui_bin, 161, y + 1, cn, i == active ? RGB15(31, 31, 31) : RGB15(20, 21, 27));
+        draw_text(fb, font_ui_bin, 161, y + 9, cc, i == active ? RGB15(31, 27, 10) : RGB15(14, 15, 20));
     }
     fill_rect(fb, 0, 156, 256, 192, RGB15(2, 2, 4)); fill_rect(fb, 0, 156, 256, 157, RGB15(8, 28, 12));
-    draw_text(fb, font_ui_bin, 4, 159, COACH[active].hint, RGB15(24, 23, 18));
+    { char h1[24]; strcpy(h1, COACH[active].hint); fitw(h1, 248, font_ui_bin); draw_text(fb, font_ui_bin, 4, 159, h1, RGB15(24, 23, 18)); }
     draw_text(fb, font_ui_bin, 4, 171, "Z ADVANCE STORY / START QUIT", RGB15(16, 17, 22));
-    draw_text(fb, font_ui_bin, 4, 183, "COACH HIGHLIGHTS THE MOVE YOU CAN USE NOW", RGB15(12, 13, 18));
+    draw_text(fb, font_ui_bin, 4, 183, "THE GOLD CARD IS THE MOVE FOR NOW", RGB15(12, 13, 18));
     fb = real; ui_flip(fb);
 }
 
@@ -558,6 +558,10 @@ static int cam_hit(float x, float y, float z)
     for (int i = 0; i < 3; i++) {
         float px = -12.0f + i * 12.0f;
         if (x > px - 1.05f && x < px + 1.05f && z > 8.45f && z < 10.55f && y < 1.05f) return 1;   /* planter box */
+    }
+    {   /* the level's landmark building: keep the follow camera outside it (it used to drive straight into the wall and fill the screen white) */
+        float dx = x - lmx, dz = z - lmz, u = dx * lux + dz * luz, v = dx * lvx + dz * lvz;
+        if (fabsf(u) < 4.9f * lm_su + 0.4f && v > -0.7f * lm_su - 0.4f && v < 2.5f * lm_su + 0.4f && y < 7.0f * lm_sh) return 1;
     }
     return 0;
 }

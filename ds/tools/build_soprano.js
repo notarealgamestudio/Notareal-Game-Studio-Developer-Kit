@@ -24,13 +24,18 @@ P.arcade.cfg.campaign = 'glorified';
 P.arcade.cfg.coachOn = true;
 if (!Array.isArray(P.cast) || !P.cast.length) P.cast = [NR.CAST_NEW(0)];
 const built = NR.buildDSSkate(P, { campaign: true });
-const block = built.block;
+/* the shared asset library (ASET): skyline, ground and wall textures. The editor attaches these on export (withAssets); the headless builder
+   skipped it, so the DS ROM drew a flat gradient sky and a plain green plane. North Caldwell uses the Downtown pack's textures with a lawn-green sky-to-haze and brick. */
+const NRP = require('../kit/nrpacks.js'), NRA = require('../kit/nrassets.js');
+const pack = JSON.parse(JSON.stringify(NRP.get3d('downtown')));
+const tx = NRP.textures3d(pack), img = t => ({ w: t.w, h: t.h, data: t.pixels });
+const block = built.block, blockDS = NRA.attach(built.block, NRA.payload({ sky: img(tx.sky), land: img(tx.land), wall: img(tx.wall) }, 'ds'));
 
 const checks = [];
-function build(name, template, ext, banner) {
+function build(name, template, ext, banner, blk) {
     const tpl = path.join(root, template);
     if (!fs.existsSync(tpl)) throw new Error('missing engine template ' + tpl);
-    const patched = NR.patchROM(new Uint8Array(fs.readFileSync(tpl)), block);
+    const patched = NR.patchROM(new Uint8Array(fs.readFileSync(tpl)), blk || block);
     let rom = patched.rom;
     if (banner) rom = NR.patchBanner(rom, { title: banner });
     /* the N64 cartridge header: a real title, product code and revision instead of the linker's placeholder */
@@ -47,7 +52,7 @@ function build(name, template, ext, banner) {
     return { file, rom, v };
 }
 
-const ds = build('glorified_crew', 'engine/skate3d/nr_skate3d.nds', 'nds', 'TONY SOPRANO\nPRO SKATER\nGLORIFIED CREW');
+const ds = build('glorified_crew', 'engine/skate3d/nr_skate3d.nds', 'nds', 'TONY SOPRANO\nPRO SKATER\nGLORIFIED CREW', blockDS);
 const n64 = build('glorified_crew', 'engine/skate64/nr_skate64_n64.z64', 'z64', null);
 
 for (const c of checks) {

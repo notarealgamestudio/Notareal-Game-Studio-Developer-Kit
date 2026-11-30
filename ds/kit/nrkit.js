@@ -523,13 +523,13 @@ NR.skateLandmarks = levels => {
 /* DS bottom-screen combo coach (SKCH): 7 cards of button glyph / name / combo / hint. Kept separate from SKCF so an
    engine that does not know the section still boots the same game. */
 NR.SKATE_COACH = [
-    { ds: 'A', name: 'OLLIE', combo: 'HOLD A, RELEASE', hint: 'HOLD A TO CROUCH, RELEASE TO POP' },
-    { ds: 'B', name: 'KICKFLIP', combo: 'IN AIR, B', hint: 'PRESS B IN THE AIR; B AGAIN CHAINS' },
-    { ds: 'Y', name: 'GRAB', combo: 'IN AIR, Y', hint: 'HOLD Y WHILE AIRBORNE' },
-    { ds: 'X', name: 'GRIND', combo: 'NEAR RAIL, X', hint: 'NEAR A RAIL OR LEDGE, PRESS X' },
-    { ds: 'L', name: 'MANUAL', combo: 'ON GROUND, L', hint: 'TAP L ON THE GROUND, BALANCE WITH DPAD' },
-    { ds: 'DPAD', name: 'SPIN', combo: 'AIR, LEFT/RIGHT', hint: 'LEFT/RIGHT IN THE AIR; LAND STRAIGHT' },
-    { ds: 'B+Y', name: 'SPECIAL', combo: 'FULL METER, B+Y', hint: 'FILL THE METER, THEN B+Y IN THE AIR' }
+    { ds: 'A', name: 'OLLIE', combo: 'HOLD, RELEASE', hint: 'HOLD A, RELEASE' },
+    { ds: 'B', name: 'KICKFLIP', combo: 'IN AIR', hint: 'B IN THE AIR' },
+    { ds: 'Y', name: 'GRAB', combo: 'IN AIR', hint: 'HOLD Y IN AIR' },
+    { ds: 'X', name: 'GRIND', combo: 'NEAR RAIL', hint: 'X NEAR A RAIL' },
+    { ds: 'L', name: 'MANUAL', combo: 'ON GROUND', hint: 'TAP L, D-PAD' },
+    { ds: 'DPAD', name: 'SPIN', combo: 'IN AIR', hint: 'D-PAD IN AIR' },
+    { ds: 'B+Y', name: 'SPECIAL', combo: 'METER FULL', hint: 'B+Y IN AIR' }
 ];
 NR.skateCoach = list => {
     const b = new Uint8Array(4 + 7 * 48), put = (o, s, n) => { const t = String(s || '').toUpperCase().slice(0, n - 1); for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i) & 127; };

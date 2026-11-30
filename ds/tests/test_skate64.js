@@ -28,15 +28,16 @@ t('the N64 skate engine ROM is a real libdragon build', () => {
 });
 
 t('a skate park, campaign and coach patch into the N64 ROM and still verify', () => {
-    const out = Kit.patchROM(rom(), Kit.buildDSSkate(skate(), { campaign: true }).block), d = out.rom;
+    const P = skate();
+    const out = Kit.patchROM(rom(), Kit.buildDSSkate(P, { campaign: true }).block), d = out.rom;
     const r = V.rom(d, { platform: 'n64', name: 'test_park.z64', file: 'test_park.z64' });
     ok(r.ok, 'verify: ' + r.errors.join('; '));
-    eq(r.sections.map(s => s.id).join(','), 'SKCF,SKPK,SKLV,SKCH');
-    eq(r.info.gameData.count, 4);
+    eq(r.sections.map(s => s.id).join(','), 'SKCF,SKPK,SKLV,SKCH,SKLM');
+    eq(r.info.gameData.count, 5);
     ok(r.info.gameData.used > 2000, 'used ' + r.info.gameData.used);
     // the section table in the ROM names each section, and its data is inside the block
     const at = r.block.at;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < r.sections.length; i++) {
         const o = at + 20 + i * 12, id = Buffer.from(d.slice(o, o + 4)).toString('latin1'), off = d[o + 4] | d[o + 5] << 8 | d[o + 6] << 16 | d[o + 7] << 24, size = d[o + 8] | d[o + 9] << 8 | d[o + 10] << 16 | d[o + 11] << 24;
         eq(id, r.sections[i].id, 'record ' + i);
         eq(off, r.sections[i].offset); eq(size, r.sections[i].size);
@@ -47,6 +48,17 @@ t('a skate park, campaign and coach patch into the N64 ROM and still verify', ()
     eq(data('SKLV')[0], 4, 'SKLV carries the four campaign levels');
     eq(data('SKCH')[0], 7, 'SKCH carries the seven coach cards');
     eq(Buffer.from(data('SKCF').slice(40, 49)).toString('latin1'), 'TEST PARK', 'SKCF title');
+    // the landmarks come from the project's levels, not from a table in the engine
+    const lm = data('SKLM'), lmdv = new DataView(lm.buffer, lm.byteOffset, lm.byteLength);
+    eq(lm[0], 4, 'SKLM carries four landmarks');
+    eq(Buffer.from(lm.slice(4, 20)).toString('latin1').replace(/\0.*$/, ''), 'NORTH CALDWELL');
+    eq(lmdv.getInt16(29, true), 40, 'first landmark stands 4 m ahead of the spawn');
+    Kit.skateLevels(P)[0].landmark.wall = [9, 8, 7];
+    const re = Kit.patchROM(rom(), Kit.buildDSSkate(P, { campaign: true }).block).rom;
+    const rr = V.rom(re, { platform: 'n64', name: 'recolour.z64', file: 'recolour.z64' });
+    ok(rr.ok, 'recolour verifies: ' + rr.errors.join('; '));
+    const s2 = rr.sections.find(x => x.id === 'SKLM'), lm2 = re.slice(rr.block.at + s2.offset, rr.block.at + s2.offset + s2.size);
+    eq([lm2[20], lm2[21], lm2[22]].join(','), '9,8,7', 'a recoloured landmark reaches the ROM');
 });
 
 t('the N64 trick-sports engine is a carried, buildable target', () => {
@@ -83,7 +95,10 @@ t('the studio page carries the ROM and routes N64 skate exports to it', () => {
 
 t('the engine sources read the same sections the studio writes', () => {
     const c = fs.readFileSync(path.join(__dirname, '../engine/skate64/source/skate64.c'), 'utf8');
-    for (const id of ['SKCF', 'SKPK', 'SKLV', 'SKCH']) ok(c.includes('"' + id + '"'), id + ' section');
+    for (const id of ['SKCF', 'SKPK', 'SKLV', 'SKCH', 'SKLM']) ok(c.includes('"' + id + '"'), id + ' section');
+    ok(!/LM_COL\[/.test(c), 'no hard-coded landmark colour table left in the N64 engine');
+    const d3 = fs.readFileSync(path.join(__dirname, '../engine/skate3d/source/skate3d.c'), 'utf8');
+    ok(/"SKLM"/.test(d3) && !/LM_COL\[/.test(d3), 'the DS engine reads the same SKLM section');
     ok(/NRGDATA1/.test(c), 'finds the data block by its magic');
     const mk = fs.readFileSync(path.join(__dirname, '../engine/skate64/n64/Makefile'), 'utf8');
     ok(/nr_skate64_n64\.z64/.test(mk) && /N64_ROM_TITLE="NOTAREAL SKATE 64"/.test(mk), 'Makefile names the ROM');

@@ -51,4 +51,5 @@ function skateparkTab(main) {
         dirty = true; renderAll();
     };
     main.append(box); skateparkDraw(cv);
+    main.append(skateLevelsPanel());
 }

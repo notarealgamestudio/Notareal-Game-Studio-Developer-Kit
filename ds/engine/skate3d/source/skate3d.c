@@ -82,6 +82,7 @@ static Rail rl[10]; static int nrl;
 #define NRAIL nrl
 #define LET (PK->let)
 static const u32 *dl_park;
+static int lm_which;
 // game config (SKCF section); defaults give the plaza with the stock skater
 static struct { int park, seconds, goal; float cap, pop, grav; int sex, skin, hair, hairc, eyes, beard, top, pants, boots; float height, build; u16 deck; char title[32]; } CF = { 0, 120, 0, 0.17f, 0.171f, 0.011f, 0, 2, 0, 1, 1, 0, 1, 2, 4, 1.0f, 1.0f, 0, "SKATE SESSION" };
 static void select_level(int i)
@@ -198,40 +199,100 @@ static void bail(void)
     bx_w = sx; by_w = sy + 0.1f; bz_w = sz; bvx = sinf(yaw / DEG) * spd * 1.3f; bvz = cosf(yaw / DEG) * spd * 1.3f; bvy = 0.12f; bspin = 14;
     vy = 0; special = special * 2 / 3; say("BAIL!"); sk_m.init = 0;
 }
-/* ---- the four show locations, built from boxes just beyond the walls so they read as the places from the
- * show while the skatable park stays exactly the same size. 0 North Caldwell, 1 Satriale's, 2 Bada Bing,
- * 3 Waste Management. */
-/* The park is recorded into a display list and the recorder stores vertices only: glTranslate/glRotate/glScale
- * inside it are ignored, which is why the neighbourhood models never moved off the back wall. Map their coordinates
- * here instead: local x runs along the wall, local z is depth (front at z = -20.5, back at z = -27) and y is height. */
-static int lm_side;
-/* Compact landmark: six boxes only. The DS drops geometry past its per-frame quad budget, and the full
- * multi-box neighbourhoods never survived; these stand against the side wall and fit in the list. */
-static void mb(float x0, float y0, float z0, float x1, float y1, float z1, int r, int g, int b)
+/* ---- the four show locations: 0 North Caldwell, 1 Satriale's, 2 Bada Bing, 3 Waste Management.
+ * These used to be one low building against each side wall, which only entered frame when the follow camera swung
+ * toward the wall - in normal play the neighbourhood never read. Each one now stands past the end of the park the
+ * skater faces at spawn, wide and tall enough to rise over the wall, so it is in shot from the default riding camera
+ * (the camera follows behind the skater, so "ahead at spawn" is "in the middle of the view" until the first trick).
+ * The park is a packed display list of raw vertices, so transforms issued while recording are ignored: the anchor and
+ * the two facade axes are baked into the coordinates here. */
+static float lmx, lmz;               /* anchor: the middle of the facade's front line, past the end of the park */
+static float lux, luz;               /* u axis: along the facade (across the way the skater faces) */
+static float lvx, lvz;               /* v axis: away from the park (the building's depth) */
+static float lm_su = 1, lm_sh = 1;    /* the building is authored 9 m wide and 5.6 m tall, then scaled to fit */
+static void mb(float u0, float y0, float v0, float u1, float y1, float v1, int r, int g, int b)
 {
-    if (lm_side) { float t = -x0; x0 = -x1; x1 = t; }
-    box(x0, y0, z0, x1, y1, z1, r, g, b);
+    u0 *= lm_su; u1 *= lm_su; y0 *= lm_sh; y1 *= lm_sh;
+    float xa = lmx + lux * u0 + lvx * v0, za = lmz + luz * u0 + lvz * v0;
+    float xb = lmx + lux * u1 + lvx * v1, zb = lmz + luz * u1 + lvz * v1;
+    box(xa < xb ? xa : xb, y0, za < zb ? za : zb, xa < xb ? xb : xa, y1, za < zb ? zb : za, r, g, b);
+}
+/* The landmark is project data now ('SKLM', written by kit/nrkit.js from each level's landmark): three colours,
+ * where it stands relative to the spawn, its frontage and height, and which decoration to build. These four rows are
+ * only the fallback for a ROM with no SKLM section - they are the buildings the game shipped with. */
+static unsigned char LM_W[4][3] = { { 198, 190, 172 }, { 152, 96, 78 }, { 62, 56, 78 }, { 96, 118, 104 } };  /* walls */
+static unsigned char LM_R[4][3] = { { 124, 62, 54 }, { 236, 226, 200 }, { 220, 66, 210 }, { 226, 196, 70 } };  /* roof / fascia */
+static unsigned char LM_D[4][3] = { { 120, 86, 52 }, { 154, 122, 82 }, { 252, 206, 120 }, { 92, 92, 98 } };  /* lit door */
+static float LM_AHEAD[4] = { 4, 4, 4, 4 }, LM_SIDE[4] = { 7, 7, 7, 7 };
+static float LM_WID[4] = { 9, 9, 9, 9 }, LM_HGT[4] = { 5.6f, 5.6f, 5.6f, 5.6f };
+static int LM_DEC[4] = { 0, 1, 2, 3 };                 /* 0 corner house, 1 pork store, 2 club, 3 depot */
+/* 'SKLM': count, version, then 40-byte records - name[16], wall rgb, roof rgb, door rgb, ahead i16 (m x10),
+ * side i16 (m x10), width u8 (m x10), height u8 (m x10), decoration u8, eight reserved bytes. */
+static void load_landmarks(void)
+{
+    const NrgHeader *H = (const NrgHeader *)nr_gamedata; if (!H->used) return;
+    for (unsigned i = 0; i < H->count; i++) if (!memcmp(H->sec[i].id, "SKLM", 4)) {
+        const unsigned char *p = nr_gamedata + H->sec[i].off; unsigned n = H->sec[i].size;
+        int c = n < 4 ? 0 : p[0]; if (c > 4) c = 4;
+        for (int k = 0; k < c; k++) {
+            int o = 4 + k * 40; if ((unsigned)(o + 40) > n) break;
+            for (int j = 0; j < 3; j++) { LM_W[k][j] = p[o + 16 + j]; LM_R[k][j] = p[o + 19 + j]; LM_D[k][j] = p[o + 22 + j]; }
+            LM_AHEAD[k] = (short)(p[o + 25] | (p[o + 26] << 8)) / 10.0f;
+            LM_SIDE[k] = (short)(p[o + 27] | (p[o + 28] << 8)) / 10.0f;
+            LM_WID[k] = p[o + 29] / 10.0f; LM_HGT[k] = p[o + 30] / 10.0f; LM_DEC[k] = p[o + 31] & 3;
+        }
+        return;
+    }
 }
 static void landmark_body(int which)
 {
-    /* Four boxes standing in the park in front of the back wall, either side of the billboard: that band of the
-     * park is recorded and drawn reliably, unlike geometry pushed out past the side walls. */
-    int r = 198, g = 190, b = 172, rr = 124, rg = 62, rb = 54;
-    if (which == 1) { r = 152; g = 96; b = 78; rr = 236; rg = 226; rb = 200; }
-    else if (which == 2) { r = 62; g = 56; b = 78; rr = 220; rg = 66; rb = 210; }
-    else if (which == 3) { r = 96; g = 118; b = 104; rr = 226; rg = 196; rb = 70; }
-    mb(-18.6f, 0, -6.0f, -17.1f, 4.6f, 6.0f, r, g, b);            /* the place itself, against the side wall */
-    mb(-18.9f, 4.6f, -6.3f, -16.8f, 5.7f, 6.3f, rr, rg, rb);      /* roof / fascia */
-    mb(-17.1f, 0, -1.4f, -16.95f, 2.4f, 0.6f, 60, 55, 50);        /* door */
-    mb(-17.1f, 1.2f, 1.6f, -16.95f, 2.6f, 4.2f, 120, 168, 200);   /* window */
-    if (which == 2) mb(-17.05f, 2.7f, -5.6f, -16.95f, 3.3f, 5.6f, 235, 80, 225);   /* neon strip */
-    if (which == 2) mb(-17.05f, 0.2f, -0.6f, -16.95f, 2.4f, 1.0f, 240, 200, 120);  /* lit doorway */
-    if (which == 1) mb(-17.05f, 3.3f, -5.8f, -16.9f, 4.0f, 5.8f, 250, 245, 235);   /* awning band */
+    const unsigned char *c = LM_W[which & 3], *r = LM_R[which & 3], *d = LM_D[which & 3];
+    int decor = LM_DEC[which & 3];
+    lm_su = LM_WID[which & 3] / 9.0f; lm_sh = LM_HGT[which & 3] / 5.6f;
+    mb(-4.5f, 0, 0, 4.5f, 5.6f, 2.2f, c[0], c[1], c[2]);                      /* the place itself */
+    mb(-4.9f, 5.6f, -0.3f, 4.9f, 6.6f, 2.5f, r[0], r[1], r[2]);               /* roof / fascia, overhanging the front */
+    mb(-2.2f, 0, -0.2f, -0.6f, 2.9f, -0.02f, 24, 22, 20);                             /* doorway, dark */
+    mb(-2.0f, 0, -0.24f, -0.8f, 2.6f, -0.12f, d[0], d[1], d[2]);                       /* door panel, lit */
+    mb(-4.2f, 1.3f, -0.2f, -2.5f, 3.4f, -0.02f, 30, 32, 36);                             /* left window frame */
+    mb(-3.9f, 1.5f, -0.24f, -2.8f, 3.2f, -0.12f, 200, 238, 250);                         /* left window, lit */
+    mb(0.2f, 1.4f, -0.2f, 2.2f, 3.3f, -0.02f, 30, 32, 36);                               /* right window frame */
+    mb(0.5f, 1.6f, -0.24f, 1.9f, 3.1f, -0.12f, 200, 238, 250);                           /* right window, lit */
+    if (decor == 1) {
+        for (int i = 0; i < 6; i++)                                                    /* pork-store striped awning band */
+            mb(-4.2f + i * 1.4f, 2.9f, -0.42f, -2.8f + i * 1.4f, 3.8f, -0.02f,
+               (i & 1) ? 236 : 190, (i & 1) ? 236 : 44, (i & 1) ? 232 : 44);
+        mb(-2.9f, 3.9f, -0.3f, 2.9f, 4.9f, -0.02f, 240, 236, 228);                       /* sign board */
+        mb(-2.1f, 4.05f, -0.36f, 2.1f, 4.7f, -0.08f, 226, 132, 150);                     /* sign lettering */
+        mb(-4.6f, 0, -1.0f, -3.9f, 1.1f, 3.0f, 154, 122, 82);                          /* pork-store crates */
+    } else if (decor == 2) {
+        mb(-4.3f, 3.6f, -0.32f, 4.3f, 4.6f, -0.02f, r[0], r[1], r[2]);                    /* neon band in the roof colour */
+        mb(-1.2f, 0, -0.24f, 1.2f, 2.7f, -0.02f, d[0], d[1], d[2]);                       /* lit doorway */
+        for (int i = 0; i < 3; i++) mb(-4.0f + i * 2.8f, 0.8f, -0.12f, -3.5f + i * 2.8f, 3.4f, 0.02f, 236, 90, 220);
+    } else if (decor == 3) {
+        mb(-4.4f, 3.9f, -0.3f, 4.4f, 5.0f, -0.02f, r[0], r[1], r[2]);                    /* depot fascia */
+        for (int i = 0; i < 3; i++) mb(-4.0f + i * 2.8f, 0, -0.9f, -2.8f + i * 2.8f, 1.4f, 1.6f, 44, 124, 66);  /* dumpsters */
+        mb(2.2f, 0, -0.26f, 4.2f, 2.8f, -0.02f, 92, 92, 98);                              /* roller door */
+    } else {
+        mb(-4.4f, 0, -1.0f, -3.4f, 1.2f, 3.0f, 46, 132, 64);                            /* hedge by the house */
+        mb(-4.2f, 5.6f, -0.2f, -0.4f, 7.0f, 1.6f, r[0], r[1], r[2]);                    /* gable in the roof colour */
+    }
 }
 static void landmarks(int which)
 {
-    lm_side = 0; landmark_body(which);      /* against the left wall */
-    lm_side = 1; landmark_body(which);      /* and the right */
+    /* The follow camera sits 5.5 m behind the skater and the DS build only carries geometry out to roughly 10 m
+     * from it, so a landmark parked at the far end of the plaza is never drawn at all. Stand it just off the
+     * spawn instead - the shipped data puts it 4 m ahead and 7 m to the skater's left, facade square to the camera.
+     * That puts it about 9 m from the follow camera, filling the left of the default riding view without standing
+     * in the ride line. Both numbers come from the level's landmark data, so the park builder can move it.
+     * (This is why the old side-wall copies only appeared when the skater turned to face a wall.) */
+    const float AHEAD = LM_AHEAD[which & 3], SIDE = LM_SIDE[which & 3];   /* from the project's level data */
+    float yaw = PK->yaw / DEG, fx = sinf(yaw), fz = cosf(yaw);
+    float lx = cosf(yaw), lz = -sinf(yaw);                    /* the skater's left: the facade runs this way */
+    lmx = PK->sx + fx * AHEAD + lx * SIDE;
+    lmz = PK->sz + fz * AHEAD + lz * SIDE;
+    if (fabsf(fz) >= fabsf(fx)) { lux = lx >= 0 ? 1 : -1; luz = 0; lvx = 0; lvz = fz >= 0 ? 1 : -1; }
+    else { lux = 0; luz = lz >= 0 ? 1 : -1; lvx = fx >= 0 ? 1 : -1; lvz = 0; }
+    landmark_body(which);
 }
 
 static int tSkyL = -1, tLandL = -1;
@@ -245,6 +306,8 @@ static void build_park(void)
         tSkyL = aS ? load_tex(aS, 128, 64, 1) : 0; tLandL = aL ? load_tex(aL, 64, 64, 1) : 0;
     }
     int tS = tSkyL, tL = tLandL;
+    load_landmarks();
+    lm_which = CAMP_N ? (CAMP_I & 3) : (CF.park & 3);
     rec_begin();
     poly(31, 0);
     BIND(0);
@@ -252,7 +315,7 @@ static void build_park(void)
         BIND(tS); BEGIN(GL_QUADS);
         for (int k = 0; k < 4; k++) {
             float e = 60, ax = k == 0 ? -e : k == 1 ? e : k == 2 ? e : -e, az = k == 0 ? -e : k == 1 ? -e : k == 2 ? e : e, bx = k == 0 ? e : k == 1 ? e : k == 2 ? -e : -e, bz = k == 0 ? -e : k == 1 ? e : k == 2 ? e : -e;
-            C(255, 255, 255); T(0, 64); V(ax, -1, az); T(256, 64); V(bx, -1, bz); T(256, 0); V(bx, 30, bz); T(0, 0); V(ax, 30, az);
+            C(255, 255, 255); T(0, 64); V(ax, -1, az); T(128, 64); V(bx, -1, bz); T(128, 0); V(bx, 30, bz); T(0, 0); V(ax, 30, az);
         }
         END(); BIND(0);
     }
@@ -388,7 +451,7 @@ static void build_park(void)
         box(x - 1, 0.42f, 7.6f, x + 1, 0.5f, 8.1f, 150, 100, 60);
         box(x - 0.9f, 0, 7.7f, x - 0.8f, 0.42f, 8.0f, 60, 60, 66); box(x + 0.8f, 0, 7.7f, x + 0.9f, 0.42f, 8.0f, 60, 60, 66);
     }
-    landmarks(CAMP_N ? (CAMP_I & 3) : (CF.park & 3));
+    landmarks(lm_which);
     dl_park = rec_end();
     rec_pool(NULL);
 }
@@ -398,13 +461,19 @@ static int goal_ok(int i)
     const Goal *g = &PK->goal[i]; int target = g->type == 0 && CF.goal ? CF.goal : g->val;
     switch (g->type) { case 0: return score >= target; case 1: return letters == 127; case 2: return did_dumpster; case 3: return best_combo >= g->val; case 4: return best_grind >= g->val; case 5: return best_manual >= g->val; default: return best_spin >= g->val; }
 }
-static void clip(char *s, int n) { int l = 0; while (s[l]) l++; if (l > n) s[n] = 0; }
+/* trim text to a pixel width: goal text and coach names come from the editor, so their length is not fixed */
+static void fitw(char *s, int px, const u8 *font)
+{
+    int n = (int)strlen(s);
+    while (n > 0 && text_width(font, s) > px) s[--n] = 0;
+}
 static void skate_hud(void)
 {
     u16 *real = fb; fb = ui_back;
     for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(3, 2 + y / 48, 6 + y / 24));
     fill_rect(fb, 0, 0, 256, 22, RGB15(18, 6, 26)); fill_rect(fb, 0, 22, 256, 24, RGB15(8, 28, 12));
-    draw_text_c(fb, font_big_bin, 128, 2, CF.title, RGB15(31, 31, 31));
+    char t[32]; strcpy(t, CF.title); fitw(t, 240, font_big_bin);              /* a 31-char title would run off the screen */
+    draw_text_c(fb, font_big_bin, 128, 2, t, RGB15(31, 31, 31));
     char b[64];
     sprintf(b, "SCORE %d", score); draw_text(fb, font_big_bin, 8, 28, b, RGB15(31, 27, 8));
     sprintf(b, "%d:%02d", timer / 3600, (timer / 60) % 60); draw_text(fb, font_big_bin, 206, 28, b, timer < 600 ? RGB15(31, 10, 10) : RGB15(31, 31, 31));
@@ -420,7 +489,7 @@ static void skate_hud(void)
         int bx = 200 + (int)(bb * 48); fill_rect(fb, bx - 3, 109, bx + 3, 123, fabsf(bb) > 0.7f ? RGB15(31, 8, 8) : RGB15(10, 31, 12));
     }
     for (int i = 0; i < 7; i++) { char s[2] = { LWORD[i], 0 }; draw_text(fb, font_big_bin, 10 + i * 18, 102, s, (letters >> i) & 1 ? RGB15(31, 27, 6) : RGB15(8, 8, 12)); }
-    for (int i = 0; i < 3; i++) { char gl[64]; int ok = goal_ok(i); if (PK->goal[i].type == 0) sprintf(gl, "%s %d", ok ? "DONE" : "GOAL", CF.goal ? CF.goal : PK->goal[i].val); else { sprintf(gl, "%s %s", ok ? "DONE:" : "GOAL:", PK->goal[i].text); clip(gl, 14); } draw_text(fb, font_ui_bin, 8, 121 + i * 10, gl, ok ? RGB15(10, 31, 12) : RGB15(22, 22, 28)); }
+    for (int i = 0; i < 3; i++) { char gl[64]; int ok = goal_ok(i); if (PK->goal[i].type == 0) sprintf(gl, "%s %d", ok ? "DONE" : "GOAL", CF.goal ? CF.goal : PK->goal[i].val); else { sprintf(gl, "%s %s", ok ? "DONE:" : "GOAL:", PK->goal[i].text); fitw(gl, 118, font_ui_bin); } draw_text(fb, font_ui_bin, 8, 121 + i * 10, gl, ok ? RGB15(10, 31, 12) : RGB15(22, 22, 28)); }
     /* combo coach: seven cards on the right, the current move highlighted. This is the DS bottom screen's own UI. */
     int active = air ? 1 : grind >= 0 ? 3 : manual ? 4 : special >= 100 ? 6 : 0;
     draw_text(fb, font_ui_bin, 130, 22, "COMBO COACH", RGB15(24, 20, 8));
@@ -428,7 +497,7 @@ static void skate_hud(void)
         int y = 31 + i * 17; if (i == active) { fill_rect(fb, 128, y - 1, 252, y + 15, RGB15(18, 16, 6)); fill_rect(fb, 128, y - 1, 252, y, RGB15(31, 24, 8)); }
         fill_rect(fb, 132, y + 2, 145, y + 13, i == active ? RGB15(31, 24, 8) : RGB15(10, 10, 14));
         draw_text_c(fb, font_ui_bin, 138, y + 4, COACH_GLYPH[i], i == active ? RGB15(4, 4, 6) : RGB15(22, 23, 29));
-        char cn[16], cc[16]; strcpy(cn, COACH[i].name); strcpy(cc, COACH[i].combo); clip(cn, 13); clip(cc, 13);
+        char cn[16], cc[16]; strcpy(cn, COACH[i].name); strcpy(cc, COACH[i].combo); fitw(cn, 100, font_ui_bin); fitw(cc, 100, font_ui_bin);
         draw_text(fb, font_ui_bin, 149, y + 1, cn, i == active ? RGB15(31, 31, 31) : RGB15(20, 21, 27));
         draw_text(fb, font_ui_bin, 149, y + 9, cc, i == active ? RGB15(31, 27, 10) : RGB15(14, 15, 20));
     }
@@ -683,27 +752,30 @@ static void land(void)
 static Look sk_look;
 static void set_sk_look(void)
 {
-    /* build_park() resets the shared display-list pool, so the body lists recorded before it would be overwritten by
-     * the new park (the skater vanished and later frames drew nothing). Rebuild them after the park, every time. */
-    memset(sk_look.dl, 0, sizeof sk_look.dl);
+    /* build_park() resets the shared display-list pool, so body lists recorded before it would be overwritten by the
+     * new park and the skater would vanish. Set the look first, then record it once, after the park. */
     rec_reset();
     npc_look(&sk_look, CF.sex, CF.skin, CF.hair, CF.hairc, CF.eyes, CF.beard, CF.top, CF.pants, CF.boots, CF.height, CF.build);
-    build_look(&sk_look);
     if (CAMP_N) {   /* Glorified Crew: heavy build, white polo, black slacks, dark short hair, clean-shaven, gold chain */
         sk_look.build = 1.44f; sk_look.height = 0.99f;
         sk_look.top = RGB15(30, 30, 30); sk_look.pants = RGB15(6, 6, 9); sk_look.boots = RGB15(5, 5, 7);
         sk_look.accent = RGB15(31, 24, 4); sk_look.skin = RGB15(29, 22, 16);
         sk_look.hair = sk_look.hair2 = RGB15(6, 5, 4); sk_look.hairstyle = HAIR_SHORT; sk_look.goatee = 0;   /* clean-shaven, as in the show */
-        build_look(&sk_look);
     }
+    build_look(&sk_look);
     skater = &sk_look;
 }
-static int skate_game(void)
+/* the campaign record or the free-skate park, with its rails - shared by the game and the title's attract mode */
+static void load_park(void)
 {
     if (CAMP_N) { select_level(CAMP_I); PK = &CUSTOM; }
     else { load_custom_park(CF.park); PK = have_custom ? &CUSTOM : &PARKS[CF.park]; }
     nrl = 0; for (int i = 0; i < PK->nrail && nrl < 10; i++) rl[nrl++] = PK->rail[i];
     if (PK->qh > 0) { rl[nrl++] = (Rail){ -18, -14, 18, -14, PK->qh + 0.05f, 2 }; rl[nrl++] = (Rail){ -18, 14, 18, 14, PK->qh + 0.05f, 2 }; }
+}
+static int skate_game(void)
+{
+    load_park();
     build_park();
     set_sk_look();
     sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
@@ -922,14 +994,73 @@ static void credits_paint(void)
 static void title_attract(int *shown)
 {
     if (CAMP_I == *shown) return;
-    if (CAMP_N) { select_level(CAMP_I); PK = &CUSTOM; }
-    else { load_custom_park(CF.park); PK = have_custom ? &CUSTOM : &PARKS[CF.park]; }
-    nrl = 0; for (int i = 0; i < PK->nrail && nrl < 10; i++) rl[nrl++] = PK->rail[i];
-    if (PK->qh > 0) { rl[nrl++] = (Rail){ -18, -14, 18, -14, PK->qh + 0.05f, 2 }; rl[nrl++] = (Rail){ -18, 14, 18, 14, PK->qh + 0.05f, 2 }; }
+    load_park();
     build_park(); set_sk_look();
     sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; grind = -1; grab = 0; bail_t = 0; manual = 0; crouch = 0; pitch_s = roll_s = spin = 0;
     sk_m.init = 0; board_reset(); *shown = CAMP_I;
 }
+
+/* ---------------------------------------------------------------- boot cutscene
+ * A scripted ride shown before the title menu, in North Caldwell: Tony carves at the lens and kickflips over
+ * it, then drops into a long manual that the camera tracks three-quarter front. Every frame is scripted here -
+ * position, pose, board flip, camera aim - so nothing touches the saved game state, and any button skips
+ * straight to the menu. */
+#define CS_LEN 216
+static float cs_ease(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3.0f - 2.0f * t); }
+static float cs_lerp(float a, float b, float t) { return a + (b - a) * t; }
+static void cs_card(const char *tag, const char *line)
+{
+    u16 *real = fb; fb = ui_back;
+    fill_rect(fb, 0, 0, 256, 192, RGB15(2, 2, 4));
+    for (int y = 128; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(3 + (y - 128) / 10, 3, 8));
+    for (int i = 0; i < 9; i++) { int x = i * 30, h = 12 + ((i * 37) % 5) * 6;   /* a skyline band under the card */
+        fill_rect(fb, x, 128 - h, x + 24, 128, RGB15(5, 5, 9)); }
+    draw_text_c(fb, font_big_bin, 128, 24, "TONY SOPRANO", RGB15(31, 31, 31));
+    draw_text_c(fb, font_big_bin, 128, 46, "PRO SKATER", RGB15(31, 26, 4));
+    fill_rect(fb, 56, 66, 200, 67, RGB15(28, 22, 6));
+    if (tag) draw_text_c(fb, font_ui_bin, 128, 74, tag, RGB15(18, 18, 24));
+    if (line) draw_text_c(fb, font_big_bin, 128, 96, line, RGB15(31, 20, 8));
+    draw_text_c(fb, font_ui_bin, 128, 176, "PRESS ANY BUTTON TO SKIP", RGB15(12, 12, 16));
+    fb = real; ui_flip(fb);
+}
+static void cutscene(void)
+{
+    load_park(); build_park(); set_sk_look();
+    letters = 127; bail_t = 0; grab = 0; manual = 0; grind = -1; crouch = 0; air = 0; spin = 0;
+    board_reset(); sk_m.init = 0; pitch_s = roll_s = 0; push_t = 0; vy = 0; vert = 0;
+    input_scan(); swiWaitForVBlank(); input_scan();   /* settle the key edge state: the first scan after boot reports every key as new */
+    const char *tag = "GLORIFIED CREW", *line = "NORTH CALDWELL";
+    for (int t = 0; t < CS_LEN; t++) {
+        if (t < 120) {                                            /* shot 1: he rides at the lens and kickflips over it */
+            float u = (float)t, car = sinf(u * 0.05f);
+            sx = 1.2f + car * 1.5f; sz = 6.0f - u * 0.058f; yaw = 180 + car * 18; yawvis = yaw; spd = 0.08f;
+            int t0 = 50, dur = 46; float au = (float)(t - t0);
+            if (au >= 0 && au < dur) { air = 1; air_t = (int)au; sy = 1.0f * sinf(3.14159f * au / dur); }
+            else { air = 0; sy = 0; air_t = 0; grind = -1; }
+            if (t == t0 + 2) { bt[2] = 360; sfx_blip(560, 50); }
+            if (au >= dur) board_reset();
+            camyaw = yaw + 168 + car * 10;                        /* camera ahead of him, looking back down the line */
+            tag = "GLORIFIED CREW"; line = "NORTH CALDWELL";
+        } else if (t < 210) {                                     /* shot 2: long manual, camera rides alongside */
+            int u = t - 120, ph = u < 70 ? 0 : 1;
+            if (!ph) { sx = -6.0f + u * 0.075f; sz = 0.0f; yaw = 90; manual = 1; mbal = sinf(u * 0.12f) * 0.45f; spd = 0.075f; }
+            else { sx = -0.75f + (u - 70) * 0.09f; sz = 0.0f; yaw = 90; manual = 1; mbal = cosf(u * 0.15f) * 0.30f; spd = 0.09f; }
+            yawvis = yaw; air = 0; air_t = 0; sy = 0; grind = -1;
+            camyaw = yaw + 62;                                    /* three-quarter front, watching him come */
+            tag = "SATRIALE'S COUNTER"; line = "MANUAL";
+        }
+        sfx_loop(!air && grind < 0, grind >= 0, spd);
+        skate_draw();
+        cs_card(tag, line);
+        swiWaitForVBlank(); frame++;
+        input_scan();
+        if (keys_down() & (KEY_A | KEY_B | KEY_START | KEY_X | KEY_Y | KEY_L | KEY_R)) break;
+    }
+    sfx_loop(0, 0, 0);
+    air = 0; grind = -1; grab = 0; manual = 0; board_reset(); vy = 0; spd = 0; mbal = 0;
+    sfx_blip(660, 40); sfx_blip(990, 40);
+}
+
 static void title_screen(void)
 {
     menu_sel = 0; int shown = -1;
@@ -952,4 +1083,4 @@ static void title_screen(void)
     }
 }
 
-void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); load_coach(); load_campaign(); title_screen(); for (;;) { int quit = skate_game(); if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % CAMP_N; glClearColor(3, 3, 5, 31); } }
+void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); load_coach(); load_campaign(); CAMP_I = 0; cutscene(); title_screen(); for (;;) { int quit = skate_game(); if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % CAMP_N; glClearColor(3, 3, 5, 31); } }

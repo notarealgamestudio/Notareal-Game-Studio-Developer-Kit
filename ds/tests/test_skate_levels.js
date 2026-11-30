@@ -1,0 +1,117 @@
+/* The four Glorified Crew levels are project data: they are created, normalised, edited and written to the SKLV
+ * section from P.dsLevels, not from a constant in kit/nrkit.js.
+ *   node ds/tests/test_skate_levels.js
+ */
+const NR = require('../kit/nrkit.js');
+let ok = 0, bad = 0;
+const t = (n, c, m) => { if (c) { ok++; } else { bad++; console.log('FAIL ' + n + (m ? ': ' + m : '')); } };
+const P = () => ({ meta: { title: 'Glorified Crew' }, arcade: { mode: 'skate', cfg: { campaign: 'glorified' } } });
+function sections(block) {
+    const dv = new DataView(block.buffer, block.byteOffset, block.byteLength), out = {};
+    for (let i = 0; i < dv.getUint32(16, true); i++) {
+        const o = 20 + i * 12, id = String.fromCharCode(...block.subarray(o, o + 4));
+        out[id] = { at: dv.getUint32(o + 4, true), size: dv.getUint32(o + 8, true) };
+    }
+    return { secs: out, dv };
+}
+const str = (b, o, n) => String.fromCharCode(...b.subarray(o, o + n)).replace(/\0.*$/, '');
+const s16 = (dv, o) => dv.getInt16(o, true);
+const u16 = (dv, o) => dv.getUint16(o, true);
+
+/* creating them */
+const p1 = P();
+const list = NR.skateLevels(p1);
+t('an empty project gets the four default levels', list.length === 4 && p1.dsLevels === list && list[0].title === 'NORTH CALDWELL');
+t('reading twice returns the same objects (no churn)', NR.skateLevels(p1) === list && NR.skateLevels(p1)[2] === list[2]);
+t('a project level is a copy, not the kit constant', (() => { const a = NR.skateLevelNew(1); a.seconds = 9; return NR.SKATE_LEVELS[1].seconds === 150; })());
+t('normalising fills every field the encoder needs', (() => {
+    const p = P(); p.dsLevels = [{ title: 'x' }];
+    const l = NR.skateLevels(p);
+    return l.length === 4 && l[0].title === 'X' && l[0].seconds >= 10 && l[0].goals.length === 3 && l[0].letters.length === 7 && l[0].c.slab.length === 3 && typeof l[0].spawn.x === 'number';
+})());
+t('limits are the engine limits', (() => {
+    const p = P(); NR.skateLevels(p);
+    const l = p.dsLevels[0];
+    l.rails = Array.from({ length: 12 }, () => ({ x0: 0, z0: 0, x1: 1, z1: 1, h: .5, kind: 0 }));
+    l.ramps = Array.from({ length: 9 }, () => ({ x: 0, z: 0, hw: 1, hd: 1, h: .5, kind: 0 }));
+    l.obs = Array.from({ length: 5 }, () => ({ x0: 0, z0: 0, x1: 1, z1: 1, h: 1 }));
+    l.letters = Array.from({ length: 12 }, () => ({ x: 0, y: 2, z: 0 }));
+    NR.skateLevelFix(l, 0);
+    return l.rails.length === 8 && l.ramps.length === 4 && l.obs.length === 2 && l.letters.length === 7;
+})());
+t('seconds and title are clamped like the record', (() => {
+    const p = P(); const l = NR.skateLevels(p)[0];
+    l.seconds = 9999; l.goal = -5; l.title = 'a very long level title that will not fit in 24 bytes'; NR.skateLevelFix(l, 0);
+    return l.seconds === 600 && l.goal === 0 && l.title.length <= 23;
+})());
+
+/* editing them lands in the DS campaign the engine reads */
+const p2 = P();
+const L = NR.skateLevels(p2);
+L[0].title = 'THE OLD NEIGHBORHOOD'; L[0].seconds = 240; L[0].goal = 4200;
+L[0].spawn = { x: 6.5, z: -7.5 }; L[0].yaw = 90;
+L[0].rails = [{ x0: -6, z0: -2, x1: 6, z1: -2, h: 1.1, kind: 2 }];
+L[0].ramps = [{ x: 2, z: 3, hw: 2.5, hd: 1.5, h: 1.2, kind: 1 }];
+L[0].obs = [{ x0: -8, z0: 4, x1: -6, z1: 6, h: 1.4 }];
+L[0].c.slab = [10, 20, 30];
+L[0].goals = [{ type: 'spin', n: 2, text: 'LAND A 720' }, { type: 'grind', n: 90, text: 'GRIND 1.5 S' }, { type: 'letters', n: 0, text: 'COLLECT LETTERS' }];
+const out = NR.buildDSSkate(p2), { secs, dv } = sections(out.block);
+t('the campaign writes an SKLV section', !!secs.SKLV && secs.SKLV.size === 4 + 336 * 4);
+const b = out.block, o = secs.SKLV.at;
+t('level 1 title is the edited one', str(b, o + 4, 24) === 'THE OLD NEIGHBORHOOD');
+t('level 1 clock and score goal are the edited ones', u16(dv, o + 4 + 24) === 240 && u16(dv, o + 4 + 26) === 4200);
+const pk = o + 4 + 28;
+t('level 1 spawn is the edited one', (b[pk + 20] << 24 >> 24) === 13 && (b[pk + 21] << 24 >> 24) === -15 && u16(dv, pk + 22) === 90);
+t('level 1 park geometry is the edited one', b[pk + 2] === 1 && s16(dv, pk + 24) === -60 && b[pk + 32] === 11 && b[pk + 33] === 2);
+t('level 1 colours are the edited ones', b[pk + 11] === 10 && b[pk + 12] === 20 && b[pk + 13] === 30);
+t('level 1 goals carry the edited type, amount and text', b[o + 4 + 252] === 6 && u16(dv, o + 4 + 255) === 2 && str(b, o + 4 + 261, 24) === 'LAND A 720');
+t('the other three levels are still the shipped ones', str(b, o + 4 + 336, 24) === "SATRIALE'S" && u16(dv, o + 4 + 336 + 24) === 150);
+t('the kit constant was not mutated by the edit', NR.SKATE_LEVELS[0].title === 'NORTH CALDWELL' && NR.SKATE_LEVELS[0].seconds === 150);
+
+/* landmarks: project data, one per level, written as its own section so both engines place the same building */
+const pLM = P(), LL = NR.skateLevels(pLM);
+t('each level carries a landmark with a name, three colours, a place and a decoration', LL.every(l => l.landmark && l.landmark.name && l.landmark.wall.length === 3 && l.landmark.roof.length === 3 && l.landmark.door.length === 3 && typeof l.landmark.ahead === 'number' && typeof l.landmark.side === 'number' && NR.SKATE_LANDMARK_KEYS.includes(l.landmark.decor)));
+t('the four shipped decorations are the four buildings', NR.SKATE_LANDMARK_KEYS.join(',') === 'house,deli,club,depot');
+t('a level with no landmark gets the shipped one', (() => { const p = P(); p.dsLevels = [{ title: 'x' }]; const l = NR.skateLevels(p)[0]; return l.landmark.decor === 'house' && l.landmark.wall.join(',') === '198,190,172'; })());
+t('landmark placement and size are clamped to the record', (() => {
+    const p = P(), l = NR.skateLevels(p)[1];
+    l.landmark = { ahead: 99, side: -99, width: 99, height: 0.1, decor: 'nope' };
+    NR.skateLevelFix(l, 1);
+    return l.landmark.ahead === 12 && l.landmark.side === -12 && l.landmark.width === 14 && l.landmark.height === 3 && l.landmark.decor === 'deli';
+})());
+LL[2].landmark = { name: 'THE BING', wall: [10, 20, 30], roof: [40, 50, 60], door: [70, 80, 90], ahead: -2.5, side: 11, width: 12.5, height: 7, decor: 'depot' };
+const outLM = NR.buildDSSkate(pLM), secLM = sections(outLM.block).secs.SKLM;
+t('the skate ROM carries an SKLM section', !!secLM && secLM.size === 4 + 40 * 4);
+const lb = outLM.block, lo = secLM.at, lov = new DataView(lb.buffer, lb.byteOffset, lb.byteLength);
+t('SKLM names the four landmarks in level order', str(lb, lo + 4, 16) === 'NORTH CALDWELL' && str(lb, lo + 4 + 80, 16) === 'THE BING');
+t('SKLM carries the edited colours', [lb[lo + 84 + 16], lb[lo + 84 + 17], lb[lo + 84 + 18]].join(',') === '10,20,30' && [lb[lo + 84 + 19], lb[lo + 84 + 20], lb[lo + 84 + 21]].join(',') === '40,50,60');
+t('SKLM carries the edited placement and size', lov.getInt16(lo + 84 + 25, true) === -25 && lov.getInt16(lo + 84 + 27, true) === 110 && lb[lo + 84 + 29] === 125 && lb[lo + 84 + 30] === 70);
+t('SKLM carries the edited decoration', lb[lo + 84 + 31] === NR.SKATE_LANDMARK_KEYS.indexOf('depot'));
+t('the landmark edit did not touch the kit defaults', NR.SKATE_LEVELS[2].landmark.wall.join(',') === '62,56,78');
+
+/* reset, and the export defaults */
+t('reset puts one level back', (() => { const p = P(); const l = NR.skateLevels(p); l[2].title = 'CHANGED'; NR.skateLevelReset(p, 2); return p.dsLevels[2].title === 'BADA BING'; })());
+t('a separate park section is still written alongside the campaign', (() => {
+    const p = P(); p.skatepark = Object.assign({ on: true }, NR.SKATE_NEW(1));
+    const s = sections(NR.buildDSSkate(p).block).secs;
+    return !!s.SKLV && !!s.SKPK;
+})());
+t('no campaign, no SKLV', (() => {
+    const p = P(); p.arcade.cfg = {};
+    return !sections(NR.buildDSSkate(p).block).secs.SKLV;
+})());
+
+console.log('skate campaign levels: ' + ok + ' passed, ' + bad + ' failed so far');
+
+/* the editor side: the panel exists, is built into the page, and is mounted in both places a person looks */
+const fs = require('fs'), path = require('path');
+const src = f => fs.readFileSync(path.join(__dirname, '..', 'editor', f), 'utf8');
+t('the level panel is mounted in the park builder', /skateLevelsPanel\(\)/.test(src('editor_skatepark.js')));
+t('the level panel is offered in the skate game section', /skateLevelsPanel\(true\)/.test(src('editor_templates.js')));
+t('the panel edits title, clock, score goal, spawn, park and goals', (() => { const s = src('editor_skatelevels.js'); return /Clock \(seconds\)/.test(s) && /Score goal/.test(s) && /Spawn:/.test(s) && /Park from:/.test(s) && /SKATE_GOAL_TYPES/.test(s) && /qh/.test(s); })());
+t('the panel places and recolours the landmark', (() => { const s = src('editor_skatelevels.js'); return /Landmark:/.test(s) && /SKATE_LANDMARK_DECORS/.test(s) && /ahead of spawn m/.test(s) && /left of spawn m/.test(s) && /frontage m/.test(s); })());
+t('the level plan draws the landmark', /the landmark, placed the way both engines place it/.test(src('editor_skatelevels.js')));
+t('the new editor file is in the bundle list', /editor_skatelevels\.js/.test(fs.readFileSync(path.join(__dirname, '..', 'editor', 'build_editor.py'), 'utf8')));
+t('the skate picker reads the project levels', /NRKit\.skateLevels\(P\)/.test(src('editor_templates.js')));
+console.log('skate campaign levels: ' + ok + ' passed, ' + bad + ' failed');
+process.exit(bad ? 1 : 0);

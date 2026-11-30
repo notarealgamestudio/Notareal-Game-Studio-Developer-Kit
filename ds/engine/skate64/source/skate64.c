@@ -219,17 +219,15 @@ static void tc(const float *p, int *o)      /* world -> camera space, 1/128 m un
   o[0] = (int)((dx * Rx + dy * Ry + dz * Rz) * 128.0f); o[1] = (int)((dx * Ux + dy * Uy + dz * Uz) * 128.0f); o[2] = (int)((dx * Fx + dy * Fy + dz * Fz) * 128.0f); }
 static void wpoly(const float *pts, int n, u16 col) { int v[12 * 3]; for (int i = 0; i < n && i < 12; i++) tc(pts + i * 3, v + i * 3); fill_poly(v, n, col); }
 typedef struct { float x0, y0, z0, x1, y1, z1, h0, h1; u16 col; u8 kind; } Prim;
-static Prim prim[220]; static int nprim;
-static int land_scale;              /* the landmarks are stood up and pushed back so they read over the back wall */
+static Prim prim[320]; static int nprim;
 static void pbox(float x0, float y0, float z0, float x1, float y1, float z1, u16 col)
 {
-    if (land_scale) { y0 *= 1.9f; y1 *= 1.9f; z0 -= 9.0f; z1 -= 9.0f; }
-    if (nprim >= 220) return; Prim *p = &prim[nprim++]; p->kind = 0;
+    if (nprim >= 320) return; Prim *p = &prim[nprim++]; p->kind = 0;
     p->x0 = x0; p->y0 = y0; p->z0 = z0; p->x1 = x1; p->y1 = y1; p->z1 = z1; p->h0 = p->h1 = 0; p->col = col;
 }
 static void pwedge(float x0, float x1, float z0, float z1, float h0, float h1, u16 col)
 {
-    if (nprim >= 220) return; Prim *p = &prim[nprim++]; p->kind = 1;
+    if (nprim >= 320) return; Prim *p = &prim[nprim++]; p->kind = 1;
     p->x0 = x0; p->x1 = x1; p->z0 = z0; p->z1 = z1; p->h0 = h0; p->h1 = h1; p->y0 = p->y1 = 0; p->col = col;
 }
 static void wbox8(const float *X, const float *Y, const float *Z, const u16 *cols, int mask)
@@ -266,45 +264,89 @@ static void obox(float cx, float y0, float cz, float hx, float h, float hz, floa
     wbox8(X, Y, Z, cols, mask);
 }
 
-/* the four show locations, built just beyond the back wall: 0 North Caldwell, 1 Satriale's, 2 Bada Bing,
- * 3 Waste Management. Same idea as the DS build, drawn with the N64 software renderer's shaded boxes. */
+/* the four show locations: 0 North Caldwell, 1 Satriale's, 2 Bada Bing, 3 Waste Management.
+ * Same placement as the DS build, and the same data: each level's landmark (SKLM) says how far ahead of and
+ * beside the spawn it stands, how wide and tall it is, its three colours and its decoration, so editing the
+ * level in the park builder moves the same building in both engines. The anchor and the two facade axes come
+ * from the level's spawn and yaw, so the two builds frame the neighbourhood the same way. */
+static float lmx, lmz;               /* anchor: the middle of the facade's front line */
+static float lux, luz;               /* u axis: along the facade */
+static float lvx, lvz;               /* v axis: into the building */
+static float lm_su = 1, lm_sh = 1;    /* the building is authored 9 m wide and 5.6 m tall, then scaled to fit */
+static void lmb(float u0, float y0, float v0, float u1, float y1, float v1, int r, int g, int b)
+{
+    u0 *= lm_su; u1 *= lm_su; y0 *= lm_sh; y1 *= lm_sh;
+    float xa = lmx + lux * u0 + lvx * v0, za = lmz + luz * u0 + lvz * v0;
+    float xb = lmx + lux * u1 + lvx * v1, zb = lmz + luz * u1 + lvz * v1;
+    pbox(xa < xb ? xa : xb, y0, za < zb ? za : zb, xa < xb ? xb : xa, y1, za < zb ? zb : za, uc(r, g, b));
+}
+/* The landmark is project data ('SKLM', the same section the DS engine reads, written by kit/nrkit.js from each
+ * level's landmark): three colours, where it stands relative to the spawn, its frontage and height, and which
+ * decoration to build. These rows are the fallback for a ROM with no SKLM section. */
+static unsigned char LM_W[4][3] = { { 198, 190, 172 }, { 152, 96, 78 }, { 62, 56, 78 }, { 96, 118, 104 } };  /* walls */
+static unsigned char LM_R[4][3] = { { 124, 62, 54 }, { 236, 226, 200 }, { 220, 66, 210 }, { 226, 196, 70 } };  /* roof / fascia */
+static unsigned char LM_D[4][3] = { { 120, 86, 52 }, { 154, 122, 82 }, { 252, 206, 120 }, { 92, 92, 98 } };  /* lit door */
+static float LM_AHEAD[4] = { 4, 4, 4, 4 }, LM_SIDE[4] = { 7, 7, 7, 7 };
+static float LM_WID[4] = { 9, 9, 9, 9 }, LM_HGT[4] = { 5.6f, 5.6f, 5.6f, 5.6f };
+static int LM_DEC[4] = { 0, 1, 2, 3 };                 /* 0 corner house, 1 pork store, 2 club, 3 depot */
+/* 'SKLM': count, version, then 40-byte records - name[16], wall rgb, roof rgb, door rgb, ahead i16 (m x10),
+ * side i16 (m x10), width u8 (m x10), height u8 (m x10), decoration u8, eight reserved bytes. */
+static void load_landmarks(void)
+{
+    unsigned n; const u8 *p = sec_find("SKLM", &n);
+    if (!p || n < 4) return;
+    int c = p[0] > 4 ? 4 : p[0];
+    for (int k = 0; k < c; k++) {
+        int o = 4 + k * 40; if ((unsigned)(o + 40) > n) break;
+        for (int j = 0; j < 3; j++) { LM_W[k][j] = p[o + 16 + j]; LM_R[k][j] = p[o + 19 + j]; LM_D[k][j] = p[o + 22 + j]; }
+        LM_AHEAD[k] = (short)(p[o + 25] | (p[o + 26] << 8)) / 10.0f;
+        LM_SIDE[k] = (short)(p[o + 27] | (p[o + 28] << 8)) / 10.0f;
+        LM_WID[k] = p[o + 29] / 10.0f; LM_HGT[k] = p[o + 30] / 10.0f; LM_DEC[k] = p[o + 31] & 3;
+    }
+}
+static void landmark_body(int which)
+{
+    const unsigned char *c = LM_W[which & 3], *r = LM_R[which & 3], *d = LM_D[which & 3];
+    int decor = LM_DEC[which & 3];
+    lm_su = LM_WID[which & 3] / 9.0f; lm_sh = LM_HGT[which & 3] / 5.6f;
+    lmb(-4.5f, 0, 0, 4.5f, 5.6f, 2.2f, c[0], c[1], c[2]);                      /* the place itself */
+    lmb(-4.9f, 5.6f, -0.3f, 4.9f, 6.6f, 2.5f, r[0], r[1], r[2]);               /* roof / fascia */
+    lmb(-2.2f, 0, -0.2f, -0.6f, 2.9f, -0.02f, 24, 22, 20);                             /* doorway, dark */
+    lmb(-2.0f, 0, -0.24f, -0.8f, 2.6f, -0.12f, d[0], d[1], d[2]);                       /* door panel, lit */
+    lmb(-4.2f, 1.3f, -0.2f, -2.5f, 3.4f, -0.02f, 30, 32, 36);                          /* left window frame */
+    lmb(-3.9f, 1.5f, -0.24f, -2.8f, 3.2f, -0.12f, 200, 238, 250);                      /* left window, lit */
+    lmb(0.2f, 1.4f, -0.2f, 2.2f, 3.3f, -0.02f, 30, 32, 36);                            /* right window frame */
+    lmb(0.5f, 1.6f, -0.24f, 1.9f, 3.1f, -0.12f, 200, 238, 250);                        /* right window, lit */
+    if (decor == 1) {
+        for (int i = 0; i < 6; i++)                                                    /* pork-store striped awning band */
+            lmb(-4.2f + i * 1.4f, 2.9f, -0.42f, -2.8f + i * 1.4f, 3.8f, -0.02f,
+                (i & 1) ? 236 : 190, (i & 1) ? 236 : 44, (i & 1) ? 232 : 44);
+        lmb(-2.9f, 3.9f, -0.3f, 2.9f, 4.9f, -0.02f, 240, 236, 228);                    /* sign board */
+        lmb(-2.1f, 4.05f, -0.36f, 2.1f, 4.7f, -0.08f, 226, 132, 150);                  /* sign lettering */
+        lmb(-4.6f, 0, -1.0f, -3.9f, 1.1f, 3.0f, 154, 122, 82);                         /* pork-store crates */
+    } else if (decor == 2) {
+        lmb(-4.3f, 3.6f, -0.32f, 4.3f, 4.6f, -0.02f, r[0], r[1], r[2]);                /* neon band in the roof colour */
+        lmb(-1.2f, 0, -0.24f, 1.2f, 2.7f, -0.02f, d[0], d[1], d[2]);                   /* lit doorway */
+        for (int i = 0; i < 3; i++) lmb(-4.0f + i * 2.8f, 0.8f, -0.12f, -3.5f + i * 2.8f, 3.4f, 0.02f, 236, 90, 220);
+    } else if (decor == 3) {
+        lmb(-4.4f, 3.9f, -0.3f, 4.4f, 5.0f, -0.02f, r[0], r[1], r[2]);                /* depot fascia */
+        for (int i = 0; i < 3; i++) lmb(-4.0f + i * 2.8f, 0, -0.9f, -2.8f + i * 2.8f, 1.4f, 1.6f, 44, 124, 66);   /* dumpsters */
+        lmb(2.2f, 0, -0.26f, 4.2f, 2.8f, -0.02f, d[0], d[1], d[2]);                    /* roller door */
+    } else {
+        lmb(-4.4f, 0, -1.0f, -3.4f, 1.2f, 3.0f, 46, 132, 64);                          /* hedge by the house */
+        lmb(-4.2f, 5.6f, -0.2f, -0.4f, 7.0f, 1.6f, r[0], r[1], r[2]);                  /* gable in the roof colour */
+    }
+}
 static void landmarks(int which)
 {
-    land_scale = 1;
-    if (which == 0) {
-        for (int k = 0; k < 3; k++) {
-            float x0 = -15.0f + k * 15.0f, x1 = x0 + 11.0f, z0 = -27.0f, z1 = -20.0f;
-            pbox(x0, 0, z0, x1, 6.0f, z1, uc(198, 190, 172));
-            pbox(x0 - 0.4f, 6.0f, z0 - 0.4f, x1 + 0.4f, 6.6f, z1 + 0.4f, uc(96, 78, 68));
-            pbox(x0 + 0.2f, 6.6f, z0 - 0.4f, x1 - 0.2f, 7.6f, z1 + 0.4f, uc(124, 62, 54));
-            pbox(x0 + 1.8f, 0.1f, z1, x1 - 5.6f, 2.6f, z1 + 0.35f, uc(84, 80, 74));
-            pbox(x0 + 6.4f, 1.2f, z1, x1 - 0.4f, 2.7f, z1 + 0.1f, uc(116, 172, 206));
-            pbox(x0 - 2.6f, 0, z1 + 0.2f, x0 - 1.5f, 1.2f, z1 + 4.8f, uc(40, 116, 58));
-        }
-    } else if (which == 1) {
-        pbox(-12, 0, -27.0f, 12, 6.4f, -20.0f, uc(152, 96, 78));
-        for (int i = 0; i < 10; i++) pbox(-12.0f + i * 2.4f, 3.7f, -20.2f, -9.8f + i * 2.4f, 4.3f, -18.6f, (i & 1) ? uc(236, 236, 236) : uc(190, 44, 44));
-        pbox(-10.4f, 1.4f, -20.05f, -2.4f, 3.5f, -19.9f, uc(112, 158, 176));
-        pbox(2.4f, 0, -20.05f, 4.8f, 3.5f, -19.9f, uc(72, 62, 54));
-        pbox(6.0f, 4.8f, -20.1f, 11.4f, 6.2f, -19.8f, uc(236, 232, 224));
-        pbox(7.0f, 5.1f, -20.2f, 10.4f, 5.9f, -20.05f, uc(226, 132, 150));
-        pbox(-7.6f, 0, 15.4f, -5.4f, 1.0f, 17.4f, uc(154, 122, 82));
-    } else if (which == 2) {
-        pbox(-14, 0, -28.0f, 14, 7.6f, -20.0f, uc(46, 42, 52));
-        pbox(-14, 7.6f, -28.0f, 14, 8.2f, -20.0f, uc(26, 24, 30));
-        pbox(-6.4f, 5.4f, -20.2f, 6.4f, 6.8f, -19.9f, uc(240, 40, 142));
-        pbox(-1.8f, 0, -20.2f, 1.8f, 3.6f, -19.9f, uc(250, 198, 118));
-        for (int i = 0; i < 4; i++) pbox(-13.0f + i * 7.2f, 0.6f, -20.15f, -12.5f + i * 7.2f, 4.9f, -20.05f, uc(220, 62, 200));
-    } else {
-        pbox(-15, 0, -27.0f, -2.0f, 4.5f, -20.0f, uc(96, 100, 104));
-        pbox(-2.0f, 0, -24.0f, 10, 3.5f, -20.0f, uc(72, 76, 80));
-        for (int i = 0; i < 3; i++) pbox(-10.0f + i * 6.8f, 0, -19.4f, -6.2f + i * 6.8f, 1.5f, -18.0f, uc(40, 118, 62));
-        pbox(-15.0f, 0.2f, -17.9f, 1.8f, 2.4f, -16.9f, uc(82, 82, 88));
-        pbox(-15.0f, 0.2f, -17.9f, -9.6f, 2.8f, -16.8f, uc(58, 58, 64));
-        pbox(1.8f, 0.1f, -18.0f, 4.4f, 2.5f, -16.9f, uc(202, 188, 62));
-        for (int i = 0; i < 5; i++) pbox(6.0f + i * 1.7f, 0, -19.6f, 8.2f + i * 1.7f, 0.7f + i * 0.4f, -18.2f, uc(92 + i * 8, 86 + i * 6, 80 + i * 4));
-    }
-    land_scale = 0;
+    const float AHEAD = LM_AHEAD[which & 3], SIDE = LM_SIDE[which & 3];   /* from the project's level data */
+    float yw = PK->yaw / DEG, fx = sinf(yw), fz = cosf(yw);
+    float lx = cosf(yw), lz = -sinf(yw);                      /* the skater's left: the facade runs this way */
+    lmx = PK->sx + fx * AHEAD + lx * SIDE;
+    lmz = PK->sz + fz * AHEAD + lz * SIDE;
+    if (fabsf(fz) >= fabsf(fx)) { lux = lx >= 0 ? 1 : -1; luz = 0; lvx = 0; lvz = fz >= 0 ? 1 : -1; }
+    else { lux = 0; luz = lz >= 0 ? 1 : -1; lvx = fx >= 0 ? 1 : -1; lvz = 0; }
+    landmark_body(which);
 }
 
 /* ---------------------------------------------------------------- park geometry */
@@ -385,6 +427,7 @@ static void build_park(void)
         pbox(x - 0.9f, 0, 7.7f, x - 0.8f, 0.42f, 8.0f, uc(60, 60, 66));
         pbox(x + 0.8f, 0, 7.7f, x + 0.9f, 0.42f, 8.0f, uc(60, 60, 66));
     }
+    load_landmarks();
     landmarks(CAMP_N ? (CAMP_I & 3) : 0);
 }
 
@@ -595,7 +638,7 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
 }
 
 /* ---------------------------------------------------------------- 3D scene */
-static int order[220];
+static int order[320];
 static void sort_prims(void)
 {
     for (int i = 0; i < nprim; i++) order[i] = i;

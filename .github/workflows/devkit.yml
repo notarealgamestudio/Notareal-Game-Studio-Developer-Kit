@@ -72,7 +72,7 @@ jobs:
           set -eu
           : > /tmp/ci-step.log
           exec 3>&1 1>>/tmp/ci-step.log 2>&1
-          for f in test_tasks test_devtools test_project_bridge test_emu test_inventory test_inventory_ds test_bagcheck test_tools test_aiagent test_ai_games test_ai_types test_templates test_knowledge test_ai_knowledge test_kit test_caps test_identity_editor test_export_console test_emu_matrix test_selflearn test_wrestling64 test_wrestle_ds test_timeline_types test_verify test_enginekit test_plan test_capabilities test_fixes test_cover test_ds_tpad test_play test_shell test_bracelet_edit; do
+          for f in test_tasks test_devtools test_project_bridge test_emu test_inventory test_inventory_ds test_bagcheck test_tools test_aiagent test_ai_games test_ai_types test_templates test_knowledge test_ai_knowledge test_kit test_caps test_identity_editor test_export_console test_emu_matrix test_selflearn test_wrestling64 test_wrestle_ds test_timeline_types test_verify test_enginekit test_plan test_capabilities test_fixes test_cover test_ds_tpad test_play test_shell test_bracelet_edit test_skate_pro test_skatepark test_skate_levels test_skate64 test_skate_template; do
             echo "== $f"
             node "../tests/$f.js"
           done
@@ -159,6 +159,29 @@ jobs:
       - name: Build the 3D world engine (now with source/inv.c)
         working-directory: ds/engine/world3d
         run: make -j4
+      - name: Build the skate engine (Glorified Crew - parks, campaign, landmarks, boot cutscene)
+        working-directory: ds/engine/skate3d
+        run: make -j4
+      - name: Validate the skate ROM and the skate data sections
+        working-directory: ds
+        run: |
+          set -eu
+          : > /tmp/ci-step.log
+          exec 3>&1 1>>/tmp/ci-step.log 2>&1
+          echo '== step: validate the skate ROM and the skate data sections'
+          node tools/devkit.js validate engine/skate3d/nr_skate3d.nds
+          node tests/test_skate_pro.js
+          node tests/test_skatepark.js
+          node tests/test_skate_levels.js
+          node tests/test_skate64.js
+          exec 1>&3 2>&3
+          cat /tmp/ci-step.log
+      - name: Keep the rebuilt skate ROM
+        uses: actions/upload-artifact@v4
+        with:
+          name: nr_skate3d-nds
+          path: ds/engine/skate3d/nr_skate3d.nds
+          if-no-files-found: error
       - name: Validate the ROM and the packed inventory block
         working-directory: ds
         run: |

@@ -6,5 +6,5 @@ for(let i=0;i<n;i++)if(String.fromCharCode(...b.subarray(20+i*12,24+i*12))==='SK
 t('SKPK present',o>0&&sz===224);t('counts',b[o+2]===1&&b[o+3]===1&&b[o+4]===0);t('slab colour',b[o+11]===200&&b[o+12]===40);
 t('rail x0',dv.getInt16(o+24,true)===-100);t('ramp h',b[o+126]===11&&b[o+127]===1);t('spawn',(b[o+20]<<24>>24)===-8&&(b[o+21]<<24>>24)===6);
 let n2=0;for(let i=0;i<dv.getUint32(16,true);i++)if(String.fromCharCode(...b.subarray(20+i*12,24+i*12))==='SKCF')n2++;t('SKCF kept',n2===1);
-const P2={arcade:{mode:'skate',cfg:{}}};const r2=NR.buildDSSkate(P2);t('no park = no SKPK',new DataView(r2.block.buffer).getUint32(16,true)===1);
+const P2={arcade:{mode:'skate',cfg:{}}};const r2=NR.buildDSSkate(P2),b2=r2.block,dv2=new DataView(b2.buffer,b2.byteOffset,b2.byteLength);let pk2=0;for(let i=0;i<dv2.getUint32(16,true);i++)if(String.fromCharCode(...b2.subarray(20+i*12,24+i*12))==='SKPK')pk2++;t('no park = no SKPK',pk2===0);
 console.log(ok+' passed, '+bad+' failed');process.exit(bad?1:0);

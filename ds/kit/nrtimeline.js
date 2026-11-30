@@ -53,7 +53,7 @@ T.PALETTE = [
 T.palette = () => T.PALETTE.filter(p => p.type !== 'arcade' || (Arcade && Arcade.MODES && Arcade.MODES[p.mode]));
 T.fromPalette = id => { const p = T.PALETTE.find(x => x.id === id); if (!p) return null; const o = { title: p.label }; if (p.type === 'arcade') { o.mode = p.mode; o.cfg = JSON.parse(JSON.stringify((Arcade.DEFAULTS && Arcade.DEFAULTS[p.mode]) || {})); if (p.mode === 'room') o.cfg.machines = JSON.parse(JSON.stringify(Arcade.ROOM_MACHINES || o.cfg.machines || [])); o.title = p.label; } if (p.type === 'transition') o.mode = 'fade'; if (p.type === 'menu') o.choices = [{ text: 'Continue', next: 'next' }]; return T.step(p.type, o); };
 /* arcade engines the DS ROM scene router can chain (kept equal to NRKit.ARCADE_KEYS minus the old paint key; checked by tests) */
-T.DS_ARCADE = ['shmup', 'gradius', 'breakout', 'race', 'fps', 'brawler', 'falling', 'money', 'memory', 'sim', 'paint', 'hoops', 'music', 'coloring', 'maze'];
+T.DS_ARCADE = ['shmup', 'gradius', 'breakout', 'race', 'fps', 'brawler', 'falling', 'money', 'memory', 'sim', 'paint', 'hoops', 'music', 'coloring', 'maze'];   /* gradius / money are aliases the router maps to shmup / falling */
 /* which step families a console can hold in ONE game: a small-console ROM is a single engine; DS holds one engine ROM; PC / Xbox mix everything */
 T.CAN = {
     pc: ['story', 'platformer', 'race', 'rpg', 'fps3d', 'arcade', 'world', 'puzzle', 'fight', 'music', 'bracelet', 'godsim'], xbox: ['story', 'platformer', 'race', 'rpg', 'fps3d', 'arcade', 'world', 'puzzle', 'fight', 'music', 'bracelet', 'godsim'],
@@ -74,13 +74,20 @@ T.forProject = (P, engine) => {
     const ttl = (arc && arc.cfg && arc.cfg.title) || (P.meta && P.meta.title) || P.title || P.name || 'My Game';
     const cs = when => (P.cutscenes || []).filter(c => c.when === when);
     const add = (t, o) => out.push(T.step(t, o));
-    if (!engine) engine = P.sigil ? 'music' : P.bracelet ? 'bracelet' : P.godsim ? 'godsim' : P.fight ? 'fight' : P.puzzle ? 'puzzle' : arc ? 'arcade' : lv.length ? (P.miniMode === 'race' ? 'race' : 'side2d') : (P.world && (P.world.maps || []).length) ? 'world' : null;
+    if (!engine) engine = P.mon ? 'mon' : P.sigil ? 'music' : P.bracelet ? 'bracelet' : P.godsim ? 'godsim' : P.fight ? 'fight' : P.puzzle ? 'puzzle' : arc ? 'arcade' : lv.length ? (P.miniMode === 'race' ? 'race' : 'side2d') : (P.world && (P.world.maps || []).length) ? 'world' : null;
     const lvSteps = type => lv.forEach((L, i) => {
         cs('level').filter(c => (c.level | 0) === i).forEach(c => add('cutscene', { title: 'Before ' + (L.name || i + 1), text: c.text, speaker: c.speaker }));
         add(type, { title: L.name || (type === 'race' ? 'Track ' : 'Level ') + (i + 1), level: i });
     });
     cs('intro').forEach(c => add('cutscene', { title: 'Intro', text: c.text, speaker: c.speaker }));
-    if (engine === 'music' || (P.sigil && engine !== 'arcade')) add('sigil', { title: ttl });
+    if ((engine === 'mon' || engine === 'monrpg' || P.mon) && P.mon) {
+        /* the monster RPG plays its own packed game; the timeline is the plan of that story - the opening, one
+         * section per town on the road, the story beats between them, and the league at the end. */
+        if (P.mon.intro) add('cutscene', { title: 'Opening', text: P.mon.intro });
+        (P.mon.towns || []).forEach((t, i) => add('world', { title: (i + 1) + '. ' + (t.name || 'Town'), map: '' }));
+        (P.mon.story || []).filter(b => b && b.text).slice(1, 6).forEach(b => add('cutscene', { title: 'Story ' + b.id, text: b.text }));
+    }
+    else if (engine === 'music' || (P.sigil && engine !== 'arcade')) add('sigil', { title: ttl });
     else if (engine === 'bracelet' || P.bracelet) add('bracelet', { title: ttl });
     else if (engine === 'godsim' || P.godsim) add('godsim', { title: ttl });
     else if (engine === 'fight' || P.fight) add('fight', { title: (P.fight && P.fight.title) || ttl });

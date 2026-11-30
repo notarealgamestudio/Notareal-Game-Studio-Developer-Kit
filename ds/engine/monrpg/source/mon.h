@@ -32,6 +32,11 @@ typedef signed long i32;
 /* screen */
 void hal_init(void);
 void hal_frame(void);                 /* present the frame, wait for vblank, poll input */
+#ifdef HAL_BOTTOM
+/* The DS second screen: the party panel. Only the DS HAL implements these. */
+void hal_bottom_clear(u8 c);
+void hal_bottom_rect(i16 x, i16 y, i16 w, i16 h, u8 c);
+#endif
 u8   hal_pad(void);                   /* P_* bits for this frame */
 void hal_clear(u8 col);
 void hal_rect(i16 x, i16 y, i16 w, i16 h, u8 col);

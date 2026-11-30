@@ -157,7 +157,7 @@
   },
   {
    "term": "power curve",
-   "meaning": "How the player’s options and strength grow."
+   "meaning": "How the player\u2019s options and strength grow."
   },
   {
    "term": "economy",
@@ -197,7 +197,7 @@
   },
   {
    "term": "boss",
-   "meaning": "A climax enemy that tests the chapter’s lesson."
+   "meaning": "A climax enemy that tests the chapter\u2019s lesson."
   },
   {
    "term": "post-game",
@@ -1921,14 +1921,16 @@
    "name": "Monster-collecting RPG",
    "family": "RPG",
    "about": "Catch creatures, train a team, battle with a command menu on the bottom screen.",
-   "engine": "rpg",
-   "status": "blueprint",
+   "engine": "monrpg",
+   "status": "engine built (GBA, DS, N64); GBC and PSX source-only",
    "consoles": [
+    "gbc",
+    "gba",
     "ds",
-    "snes",
+    "n64",
     "psx"
    ],
-   "controls": "D-pad walk, A talk; battles on big touch commands",
+   "controls": "D-pad walk and menu, A talk / confirm, B back, L/R about; battles are menu-driven",
    "touch_layout": "command",
    "default_music": "world_japan",
    "default_art": "cute",
@@ -1970,7 +1972,9 @@
    ],
    "onboarding": "One weak creature, one catch tutorial, one easy trainer.",
    "ending": "Champion battle and credits.",
-   "avoid": "Hidden type rules, grind walls, and one dominant creature."
+   "avoid": "Hidden type rules, grind walls, and one dominant creature.",
+   "studio": "Monsters tab: species, towns, roads, hidden areas, gates, trainers, story and per-console export",
+   "built_game": "Hollow Chorus: 151 species (body plans 0-9 x 16 palettes), 8 towns, 16 roads, 4 hidden areas, 15 gates, 32 trainers, 24 items, 12 story beats"
   },
   "jrpg": {
    "name": "Party RPG (turn-based)",
@@ -3670,6 +3674,32 @@
    "onboarding": "Small maze and one slow ghost.",
    "ending": "Final maze.",
    "avoid": "Unfair ghost traps and blind corners."
+  }
+ },
+ "engines": {
+  "_note": "How each console engine is actually built, what its packed data looks like, and what is honestly missing. Read this before changing an engine or explaining one.",
+  "monrpg": {
+   "name": "Monster RPG (Hollow Chorus)",
+   "summary": "One portable C core (engine/monrpg/source/mon.c) with thin per-console HALs. Same 151-species game on GBA, DS, N64; GBC and PSX have source and a packer but no built ROM here.",
+   "data": "96 KB NRGDATA1 block for GBA/DS/N64/PSX: 11 sections META MONS MOVS TOWN ROUT HIDE GATE TRNR ITEM TEXT STRY. GBC uses NRMDATA1 with u16 capacity/used/count in a 16 KB block. Packed with kit/nrmon.js (build / pack / patch / read / decode / verify).",
+   "content": "151 species (3 moves each by type, 12 types, evolutions, catch rates, lore), 8 towns with leaders and crests, 16 roads with encounter tables, 4 hidden areas with guardians, 15 gates (crest count + key item), 32 trainers, 24 items, 12 story beats.",
+   "gates": "Roads stay blocked until crest counts and key items (Ember Charm, Dive Bell, Old Sickle, Marsh Permit, Mirror Shard, Hush Key). Hidden areas hang off the gates of roads 15, 9, 11 and 14.",
+   "battle": "Turn-based with the type wheel, status, buffs, catching, exp/level/evolution, a party of six, bag, dex, shop and healing. Flat 2D on GBC/GBA; a perspective 3D arena (horizon, converging floor, two monsters at depth) on DS/N64/PSX via -DHAL_3D_BATTLE.",
+   "builds": {
+    "gba": "arm-none-eabi + own crt0/linker: 119,544-byte .gba, Mode 3 240x160, SRAM save",
+    "ds": "BlocksDS/libnds: 197,532-byte .nds, Mode 5 256x192, party/HP/crest/dex panel on the second screen",
+    "n64": "libdragon: 4,198,400-byte .z64, 320x240 16bpp software renderer",
+    "psx": "PSn00bSDK HAL + CMakeLists exist; no PS-EXE built here (no toolchain)",
+    "gbc": "NRMDATA1 packer keeps all 151 species in 9 KB; no .gbc until GBDK and a tile renderer for 8 KB WRAM exist"
+   },
+   "editing": "The Monsters tab edits every species (body plan, palette, stats, evolution, lore), town, road and encounter, hidden area, gate, trainer, item and story beat, previews the creature, checks the pack, and patches the chosen console ROM.",
+   "limits": "Not played on hardware or in an emulator in this checkout; DS and N64 have no save backend yet."
+  },
+  "skate64": {
+   "name": "Trick sports (N64)",
+   "summary": "3D skate engine built with libdragon, 2.1 MB .z64, flat-shaded software renderer, analogue stick or d-pad.",
+   "data": "NRGDATA1 block with SKCF (config), SKPK (park), SKLV (levels) and SKCH (story cards); the four-level Glorified Crew campaign uses all four sections.",
+   "editing": "Skate park builder tab writes SKPK; campaign, goals and story cards are patched into the ROM by the studio."
   }
  }
 }

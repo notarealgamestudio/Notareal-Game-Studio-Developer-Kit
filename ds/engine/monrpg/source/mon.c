@@ -1058,13 +1058,57 @@ static void game_draw(void) {
     default: draw_field(); break;
     }
 }
+#ifdef HAL_BOTTOM
+/* The DS bottom screen: the party you are carrying, its HP, money, crests and dex count, redrawn a few times a
+ * second so the top screen keeps the game and the panel keeps the numbers. */
+static void btext(i16 x, i16 y, const char *s, u8 col) {
+    u16 g; u8 r, c, ch;
+    while (*s) {
+        ch = (u8)*s++;
+        if (ch >= 97 && ch <= 122) ch = (u8)(ch - 32);
+        if (ch < 32 || ch > 95) ch = 32;
+        g = FONT5[ch - 32];
+        for (r = 0; r < 5; r++) for (c = 0; c < 3; c++) if (g & (1 << (r * 3 + c))) hal_bottom_rect((i16)(x + c), (i16)(y + r), 1, 1, col);
+        x = (i16)(x + 4);
+    }
+}
+static void dpanel(void) {
+    u8 i, k; i16 y; u16 m; char b[12];
+    u8 dex = 0;
+    hal_bottom_clear(1);
+    hal_bottom_rect(0, 0, 256, 13, 3);
+    btext(4, 4, "PARTY", 0);
+    btext(150, 4, S.mapId >= 1 && S.mapId <= townN() ? townName(S.mapId) : "ON THE ROAD", 0);
+    for (i = 0; i < S.partyN && i < 6; i++) {
+        y = (i16)(18 + i * 15);
+        btext(4, y, monName(S.party[i].species), 0);
+        b[0] = 'L'; k = 1; if (S.party[i].level >= 10) b[k++] = (char)('0' + S.party[i].level / 10); b[k++] = (char)('0' + S.party[i].level % 10); b[k] = 0;
+        btext(66, y, b, 0);
+        hal_bottom_rect(90, (i16)(y + 1), 150, 5, 8);
+        if (S.party[i].maxhp) hal_bottom_rect(90, (i16)(y + 1), (i16)(150 * S.party[i].hp / S.party[i].maxhp), 5, (u8)(S.party[i].hp ? 2 : 6));
+    }
+    hal_bottom_rect(0, 170, 256, 22, 3);
+    btext(4, 175, "MONEY", 0);
+    m = S.money; k = 0; do { b[k++] = (char)('0' + m % 10); m /= 10; } while (m && k < 10);
+    { char d2[12]; u8 j; for (j = 0; j < k; j++) d2[j] = b[k - 1 - j]; d2[k] = 0; btext(40, 175, d2, 0); }
+    btext(120, 175, "CRESTS", 0); b[0] = (char)('0' + S.crests); b[1] = 0; btext(164, 175, b, 0);
+    for (i = 0; i < DEX_BYTES * 8; i++) if (S.caught[i >> 3] & (1 << (i & 7))) dex++;
+    btext(184, 175, "DEX", 0); b[0] = (char)('0' + dex / 100); b[1] = (char)('0' + (dex / 10) % 10); b[2] = (char)('0' + dex % 10); b[3] = 0; btext(208, 175, b, 0);
+    btext(4, 184, "TOUCH OR A: MENU    START: SAVE", 0);
+}
+#endif
+
 void main(void) {
+    u16 frames = 0;
     hal_init();
     game_boot();
     for (;;) {
         pad = hal_pad();
         game_step();
         game_draw();
+#ifdef HAL_BOTTOM
+        if (!(frames++ & 15)) dpanel();
+#endif
         hal_frame();
         prev = pad;
     }

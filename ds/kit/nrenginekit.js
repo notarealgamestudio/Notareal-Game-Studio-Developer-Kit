@@ -83,8 +83,8 @@
      * Gaps are shown in the studio; they are not silently counted as done by the plan checklist. */
     K.STATUS_LABEL = { rom: 'Built ROM', host: 'PC / HTML', 'rom-no-kit': 'ROM, no starter', 'source-only': 'Source only', 'host-test': 'Host test only', 'studio-only': 'Studio / PC only', 'editor-rom': 'Editor + ROM', 'partial-rom': 'Partial ROM' };
     K.KIT_STATUS = {
-        gba_mon: { kind: 'rom', studio: 'Monsters tab', export: 'GBA .gba', source: 'engine/monrpg/gba', checked: 'built with arm-none-eabi; header + 11 game-data sections verified', gaps: ['Not run on GBA hardware or an emulator in this checkout.'] },
-        nds_mon: { kind: 'rom', studio: 'Monsters tab', export: 'DS .nds', source: 'engine/monrpg/nds', checked: 'built with BlocksDS; DS header + 11 game-data sections verified', gaps: ['No save backend on the DS port yet; the game starts fresh each boot.'] },
+        gba_mon: { kind: 'rom', studio: 'Monsters tab', export: 'GBA .gba', source: 'engine/monrpg/gba', checked: 'built with arm-none-eabi; header checksum + 11 game-data sections verified; SRAM save', gaps: ['Not run on GBA hardware or an emulator in this checkout.'] },
+        nds_mon: { kind: 'rom', studio: 'Monsters tab', export: 'DS .nds', source: 'engine/monrpg/nds', checked: 'built with BlocksDS; DS header + 11 game-data sections verified; party/HP/crest/dex panel on the second screen', gaps: ['No save backend on the DS port yet; the game starts fresh each boot.', 'The bottom-screen panel compiles and is drawn, but has not been seen on hardware or an emulator in this checkout.'] },
         n64_mon: { kind: 'rom', studio: 'Monsters tab', export: 'N64 .z64', source: 'engine/monrpg/n64', checked: 'built with libdragon; ROM header + 11 game-data sections verified', gaps: ['Not run on N64 hardware or an emulator in this checkout.', 'No save backend on the N64 port yet.'] },
         gbc_mon: { kind: 'source-only', studio: 'Monsters tab', export: 'GBC .gbc (needs a GBDK build)', source: 'engine/monrpg/source', checked: 'packer and editor tested; the GBC ROM is not built in this checkout', gaps: ['GBDK is not installed here, so no .gbc template is embedded.'] },
         psx_mon: { kind: 'source-only', studio: 'Monsters tab', export: 'PS-EXE (needs PSn00bSDK)', source: 'engine/monrpg/psx', checked: 'engine source only', gaps: ['PSn00bSDK + CMake are not installed here, so no .exe template is embedded.'] },
@@ -136,7 +136,8 @@
     /* the engine ROMs the studio carries, each with the starter that builds for it */
     K.coverage = () => {
         const ids = ['ds_side2d', 'snes_side2d', 'snes_kart', 'snes_basket', 'ds_puzzle', 'ds_fight', 'ds_wrestling', 'ds_arcade',
-            'ds_skate3d', 'n64_skate3d', 'ds_sigil', 'ds_godsim', 'ds_bracelet', 'ds_world3d', 'n64_world3d', 'n64_wrestling64', 'psx_world3d', 'gb_moonlight'];
+            'ds_skate3d', 'n64_skate3d', 'ds_sigil', 'ds_godsim', 'ds_bracelet', 'ds_world3d', 'n64_world3d', 'n64_wrestling64', 'psx_world3d', 'gb_moonlight',
+            'gba_mon', 'nds_mon', 'n64_mon'];   /* the monster RPG's three built ROMs; GBC and PSX are source-only, so they are not claimed here */
         const missing = ids.filter(id => !K.get(id));
         return { ok: missing.length === 0, engines: ids.length, starters: K.KITS.length, missing };
     };
@@ -154,6 +155,22 @@
             P0.timeline = Timeline().forProject(P0, 'world');
             const Pl = isNode ? require('./nrplan.js') : root.NRPlan; if (Pl) P0.planReport = Pl.complete(P0, kit);
             return P0;
+        }
+        if (kit.engine === 'monrpg') {          /* the monster RPG's starter is the packed game: 151 species, 8 towns, 16 roads */
+            const Mon = isNode ? require('./nrmon.js') : root.NRMon;
+            if (!Mon) throw new Error('The monster RPG packer is not loaded.');
+            const P = K.base();
+            P.mon = Mon.defaultProject();
+            /* this engine plays its own game, so the platformer content a base project carries is removed */
+            P.levels = []; P.world = null; P.arcade = null; P.puzzle = null; P.fight = null; P.sigil = null; P.bracelet = null; P.godsim = null; P.skatepark = null; P.miniMode = null;
+            P.meta.title = title; P.meta.author = opts.author || P.meta.author || 'Notareal Game Studio';
+            P.meta.tagline = (P.mon.title || title) + ': catch, raise and battle ' + P.mon.monsters.length + ' creatures';
+            P.console = kit.console; P.genre = 'monster_rpg';
+            P.kit = { engine: kit.id, starter: kit.name, genre: kit.genre, made: 'starter' };
+            P.timeline = Timeline().forProject(P, 'mon');
+            const Plan0 = isNode ? require('./nrplan.js') : root.NRPlan;
+            if (Plan0) P.planReport = Plan0.complete(P, kit);
+            return P;
         }
         const r = T.apply(kit.genre, K.base(), { console: kit.console, title, seed: opts.seed || 7, theme: opts.theme, levels: opts.levels || 3, story: opts.story });
         const P = r.project;
@@ -193,6 +210,20 @@
         (P.cutscenes || []).forEach((c, i) => { add(['cutscenes', i, 'speaker'], 'Cutscene ' + (i + 1) + ' speaker'); add(['cutscenes', i, 'text'], 'Cutscene ' + (i + 1) + ' text', true); });
         (P.ds && P.ds.bottomScreen && P.ds.bottomScreen.buttons || []).forEach((b, i) => add(['ds', 'bottomScreen', 'buttons', i, 'label'], 'Bottom-screen button ' + (i + 1)));
         (P.timeline || []).forEach((s, i) => { if (s.type === 'dialogue' || s.type === 'cutscene' || s.type === 'menu') { add(['timeline', i, 'title'], 'Timeline step ' + (i + 1) + ' title'); add(['timeline', i, 'text'], 'Timeline step ' + (i + 1) + ' text', true); } });
+        if (P.mon) {          /* the monster RPG: every name and line the player reads in the packed game */
+            const m = P.mon;
+            add(['mon', 'title'], 'Game title (ROM header)'); add(['mon', 'blurb'], 'Back-of-the-box blurb', true);
+            add(['mon', 'intro'], 'Opening story text', true); add(['mon', 'player'], 'Player name'); add(['mon', 'rival'], 'Rival name'); add(['mon', 'villain'], 'Villain name');
+            (m.monsters || []).forEach((s, i) => add(['mon', 'monsters', i, 'name'], 'Species ' + s.id + ' name'));
+            (m.towns || []).forEach((t, i) => add(['mon', 'towns', i, 'name'], 'Town ' + t.id + ' name'));
+            (m.routes || []).forEach((r, i) => add(['mon', 'routes', i, 'name'], 'Route ' + r.id + ' name'));
+            (m.hidden || []).forEach((h, i) => add(['mon', 'hidden', i, 'name'], 'Hidden area ' + h.id + ' name'));
+            (m.items || []).forEach((it, i) => add(['mon', 'items', i, 'name'], 'Item ' + it.id + ' name'));
+            (m.trainers || []).forEach((t, i) => { add(['mon', 'trainers', i, 'name'], 'Trainer ' + t.id + ' name'); add(['mon', 'trainers', i, 'line'], 'Trainer ' + t.id + ' line', true); });
+            (m.gates || []).forEach((g, i) => add(['mon', 'gates', i, 'msg'], 'Gate ' + g.id + ' message', true));
+            (m.story || []).forEach((b, i) => add(['mon', 'story', i, 'text'], 'Story beat ' + b.id + ' text', true));
+            (m.moves || []).forEach((mv, i) => add(['mon', 'moves', i, 'name'], 'Move ' + (mv.id || i + 1) + ' name'));
+        }
         if (P.mh) {           /* Moonlight Holler: every page of every sign, neighbour and tip */
             const src = isNode ? require('../presets/mh_dialog.json') : (typeof MH_DIALOG !== 'undefined' ? MH_DIALOG : null);
             if (src) for (const d of src.dialogs) { const pages = (P.mh.dialog && P.mh.dialog[d.id]) || d.pages;
@@ -212,7 +243,12 @@
 
     /* ------------------------------------------------------------------ sprites */
     const SPRITE_LABEL = { hero: 'Hero / player', walker: 'Enemy (walker)', hopper: 'Enemy (hopper)', flyer: 'Enemy (flyer)', coin: 'Pickup / coin', heart: 'Heart / health', goal: 'Goal', spring: 'Spring', block: 'Block' };
-    K.sprites = P => P && P.sprites ? Object.entries(P.sprites).map(([key, s]) => ({ key, label: SPRITE_LABEL[key] || key, ref: s.image, w: s.w, h: s.h, frames: s.frames || 1 })) : [];
+    K.sprites = P => {
+        /* the monster RPG has no sprite files: every species is drawn from its body plan and palette by the engine,
+         * so each species is listed here as the 'sprite' the player sees, marked procedural. */
+        if (P && P.mon && (P.mon.monsters || []).length) return P.mon.monsters.map(s => ({ key: 'mon' + s.id, label: s.name, ref: null, w: 32, h: 32, frames: 1, procedural: true, shape: s.shape, tint: s.tint, species: s.id }));
+        return P && P.sprites ? Object.entries(P.sprites).map(([key, s]) => ({ key, label: SPRITE_LABEL[key] || key, ref: s.image, w: s.w, h: s.h, frames: s.frames || 1 })) : [];
+    };
     /* the sprites the player actually controls in this engine, so the editor can say what they do */
     K.spriteRoles = P => {
         const out = { hero: 'The player', coin: 'Collecting', goal: 'Winning the level', walker: 'Enemies', hopper: 'Enemies', flyer: 'Enemies' };
@@ -222,6 +258,11 @@
     /* ------------------------------------------------------------------ textures + backgrounds */
     K.textures = P => {
         const out = [], A = Assets();
+        if (P && P.mon) {   /* a theme is a four-shade palette the engine paints every town, road and battle with */
+            const Mon = isNode ? require('./nrmon.js') : root.NRMon, names = (Mon && Mon.THEME_NAMES) || [];
+            for (const [id, name] of names) out.push({ slot: 'mon.theme.' + id, label: name + ' theme palette', ref: null, w: 16, h: 16, bpp: 2, present: true, palette: MONPAL[(id - 1) % MONPAL.length], theme: id });
+            return out;
+        }
         if (P && P.tileset && P.tileset.image) out.push({ slot: 'tileset', label: 'Tile sheet (every level is built from these tiles)', ref: P.tileset.image, w: 16, h: 16, bpp: 4, present: true, tiles: (P.tileset.cols || []).length });
         if (P && P.assets) for (const [slot, label] of [['sky', 'Skyline / backdrop texture'], ['land', 'Ground texture'], ['wall', 'Building wall texture']]) {
             const s = A && A.SLOTS ? A.SLOTS[slot] : null;
@@ -230,6 +271,10 @@
         return out;
     };
     K.backgrounds = P => {
+        if (P && P.mon) return [
+            { slot: 'mon.battle', label: 'Battle backdrop (3D arena on DS / N64)', ref: null, w: 256, h: 192, present: true },
+            { slot: 'mon.title', label: 'Title screen', ref: P.background || null, w: 256, h: 192, present: !!(P && P.background) }
+        ];
         const out = [{ slot: 'background', label: 'Backdrop (2D games, title screen)', ref: P && P.background || null, w: 256, h: 192, present: !!(P && P.background) }];
         if (P && P.assets && P.assets.sky) out.push({ slot: 'assets.sky', label: 'Skyline (3D engines)', ref: P.assets.sky, w: 128, h: 64, present: true });
         return out;
@@ -323,6 +368,56 @@
     };
     const frame = (w, h, rgb) => { const d = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) { d[i * 4] = rgb[0]; d[i * 4 + 1] = rgb[1]; d[i * 4 + 2] = rgb[2]; d[i * 4 + 3] = 255; } return d; };
     const tint = (img, w, h) => { const c = frame(w, h, [40, 60, 100]); blit(c, w, h, img, 0, 0, 0, 0, Math.min(img.w, w), Math.min(img.h, h), 1); return c; };
+    /* the monster RPG's 20 theme palettes (dark, mid, light, accent), in the same order as the packer's themes */
+    const MONPAL = [
+        [[46, 52, 44], [96, 128, 84], [150, 176, 120], [232, 224, 176]], [[36, 56, 84], [64, 112, 152], [110, 168, 200], [230, 240, 252]],
+        [[52, 40, 34], [112, 84, 60], [166, 130, 96], [240, 214, 160]], [[56, 44, 60], [110, 84, 116], [164, 132, 168], [240, 224, 244]],
+        [[44, 52, 68], [92, 112, 140], [150, 176, 204], [240, 248, 255]], [[34, 46, 38], [66, 98, 70], [110, 148, 96], [206, 226, 172]],
+        [[40, 36, 60], [84, 70, 120], [132, 116, 172], [236, 226, 255]], [[44, 62, 44], [104, 148, 88], [156, 192, 124], [246, 244, 196]],
+        [[56, 40, 36], [126, 76, 62], [180, 118, 92], [248, 216, 180]], [[28, 30, 36], [70, 74, 84], [120, 126, 138], [214, 220, 230]],
+        [[30, 50, 62], [68, 116, 138], [118, 170, 190], [232, 246, 250]], [[46, 46, 50], [104, 104, 112], [158, 158, 166], [240, 240, 244]],
+        [[36, 44, 40], [78, 104, 84], [126, 152, 118], [222, 236, 200]], [[40, 34, 56], [92, 70, 134], [146, 120, 190], [240, 232, 255]],
+        [[60, 54, 36], [140, 122, 70], [196, 176, 110], [252, 240, 190]], [[26, 30, 34], [64, 72, 80], [110, 120, 130], [206, 214, 224]],
+        [[48, 44, 44], [112, 96, 92], [166, 146, 140], [240, 232, 226]], [[24, 40, 60], [52, 92, 130], [96, 144, 186], [220, 240, 255]],
+        [[32, 48, 36], [72, 108, 74], [118, 156, 112], [226, 240, 206]], [[30, 34, 40], [70, 82, 96], [120, 136, 154], [222, 234, 246]]
+    ];
+    /* a species drawn the way the engine draws it: a body from its plan, shaded in its palette */
+    function monCreature(out, W, H, cx, cy, r, pal, shape) {
+        const put = (x, y, c) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 4; out[i] = c[0]; out[i + 1] = c[1]; out[i + 2] = c[2]; out[i + 3] = 255; };
+        const rx = shape === 4 ? r * 1.3 : shape === 7 ? r * 1.15 : r, ry = shape === 4 ? r * 0.62 : shape === 2 ? r * 1.1 : r * 0.92;
+        for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) {
+            const d = (x * x) / (rx * rx) + (y * y) / (ry * ry); if (d > 1) continue;
+            put(cx + x, cy + y, d > 0.72 ? pal[0] : y < -ry * 0.25 ? pal[3] : pal[1]);
+        }
+        /* eyes, and ears / horn for the plans that have them */
+        const er = Math.max(1, r * 0.13);
+        for (const s of [-1, 1]) for (let y = -er * 2; y <= er * 2; y++) for (let x = -er * 2; x <= er * 2; x++) if (x * x + y * y <= er * er * 4) put(cx + s * r * 0.33 + x, cy - r * 0.12 + y, pal[0]);
+        if (shape === 9) { for (let y = 0; y < r * 0.35; y++) for (let x = -rx * 0.8; x < rx * 0.8; x++) if (y > r * 0.05) put(cx + x, cy + y, pal[0]); }
+        if (shape === 1 || shape === 7) for (const s of [-1, 1]) for (let y = 0; y < r * 0.7; y++) for (let x = 0; x < r * 0.22; x++) put(cx + s * (rx * 0.55 + x), cy - ry * 0.75 - y, pal[2]);
+        if (shape === 5) for (let y = 0; y < r * 1.1; y++) for (let x = -r * 0.18; x < r * 0.18; x++) put(cx + x, cy + ry + y, pal[2]);
+    }
+    /* the monster RPG's opening screen: the town you start in, or the battle arena on the consoles that have one */
+    function composeMon(P, W, H, battle) {
+        const m = P.mon, Mon = isNode ? require('./nrmon.js') : root.NRMon;
+        const town = (m.towns || [])[0] || { theme: 'town' }, id = (Mon && Mon.THEME && Mon.THEME[town.theme]) || 1, pal = MONPAL[(id - 1) % MONPAL.length];
+        const out = frame(W, H, pal[1]), hor = Math.round(H * (battle ? 0.46 : 0.38));
+        for (let y = 0; y < hor; y++) { const c = y < hor * 0.55 ? pal[3] : pal[2]; for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; out[i] = c[0]; out[i + 1] = c[1]; out[i + 2] = c[2]; } }
+        for (let y = hor; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, c = ((y >> 3) & 1) ? pal[0] : pal[1]; out[i] = c[0]; out[i + 1] = c[1]; out[i + 2] = c[2]; }
+        if (battle) {
+            /* the arena's converging floor lines, then both creatures at different depths */
+            for (let y = hor; y < H; y += 6) for (let x = 0; x < W; x++) { const d = (x - W / 2) * (y - hor) / (H - hor), i = (y * W + Math.round(W / 2 + d)) * 4; if (i >= 0 && i < out.length) { out[i] = pal[2][0]; out[i + 1] = pal[2][1]; out[i + 2] = pal[2][2]; } }
+            const a = (m.monsters || [])[0] || { shape: 0, tint: 4 }, b = (m.monsters || [])[24] || { shape: 7, tint: 9 };
+            monCreature(out, W, H, W * 0.74, hor - H * 0.14, Math.max(10, W * 0.1), MONPAL[(a.tint || 0) % MONPAL.length], a.shape || 0);
+            monCreature(out, W, H, W * 0.3, hor + H * 0.16, Math.max(14, W * 0.14), MONPAL[(b.tint || 0) % MONPAL.length], b.shape || 0);
+        } else {
+            /* the town: roofs, a road out, and the grass you walk through */
+            const bx = W * 0.12, by = hor - H * 0.22, bw = W * 0.22, bh = H * 0.22, roof = pal[0];
+            for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) for (const o of [0, bw * 1.3]) { const px = bx + o + x, py = by + y, i = ((py | 0) * W + (px | 0)) * 4; if (px < W && py >= 0 && py < H) { const c = y < bh * 0.35 ? roof : pal[3]; out[i] = c[0]; out[i + 1] = c[1]; out[i + 2] = c[2]; } }
+            for (let y = hor; y < H; y++) for (let x = W * 0.38; x < W * 0.62; x++) { const i = ((y | 0) * W + (x | 0)) * 4; out[i] = pal[3][0]; out[i + 1] = pal[3][1]; out[i + 2] = pal[3][2]; }
+            monCreature(out, W, H, W * 0.5, H * 0.74, Math.max(9, W * 0.09), MONPAL[((m.monsters || [{}])[0].tint || 0) % MONPAL.length], (m.monsters || [{}])[0].shape || 0);
+        }
+        return out;
+    }
 
     function composeScreen(P, kit, levelIndex) {
         const [W, H] = kit.screen, out = frame(W, H, [58, 74, 110]);
@@ -349,7 +444,9 @@
     }
     K.prerender = (P, opts = {}) => {
         const kit = (P && P.kit && K.get(P.kit.engine)) || K.get(opts.engine) || K.KITS[0];
-        const [w, h] = kit.screen, rgba = composeScreen(P, kit, opts.level | 0);
+        const [w, h] = kit.screen;
+        if (P && P.mon) return { w, h, rgba: composeMon(P, w, h, opts.battle !== false), png: K.png(w, h, composeMon(P, w, h, opts.battle !== false)), engine: kit.id };
+        const rgba = composeScreen(P, kit, opts.level | 0);
         return { w, h, rgba, png: K.png(w, h, rgba), engine: kit.id };
     };
     K.sheet = P => {

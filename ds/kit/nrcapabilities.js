@@ -67,6 +67,7 @@
         { id: 'learn', label: 'What the assistant has learned from your scans', tab: 'lab', fn: 'labTab', ai: ['learn_status', 'learn_scan'] },
         { id: 'lab', label: 'Research lab: scan a ROM and learn from it', tab: 'lab', fn: 'labTab', ai: ['how_to_scan', 'library_search', 'scan_summary', 'scan_search', 'scan_table', 'scan_apply', 'scan_set'] },
         { id: 'tech', label: 'Technique library and real-game numbers', tab: 'tech', fn: 'techTab', ai: ['library_search', 'genre_advice', 'design_weapon', 'design_armor', 'enemy_for_level', 'spell_cost', 'rank_ladder'] },
+        { id: 'knowledge', label: 'The design library: game types, themes and the studio work record', tab: 'tech', fn: 'techTab', ai: ['game_knowledge'] },
         { id: 'project', label: 'Read and change any part of the open project', tab: null, fn: 'renderAll', ai: ['project_summary', 'project_get', 'project_set', 'project_add', 'project_remove', 'project_search', 'project_replace'] },
         { id: 'devtools', label: 'Developer tools (files, build, emulator, inventory, engines)', tab: 'engines', fn: 'devToolsPanel', ai: ['dev_doctor'] }
     ];

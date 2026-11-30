@@ -107,6 +107,7 @@
     const gameArr = a => Array.isArray(a) ? a : [];
     K.gameIds = () => Object.keys((K.GAME && K.GAME.genres) || {});
     K.genre = id => ((K.GAME && K.GAME.genres) || {})[String(id || '')] || null;
+    K.engine = id => ((K.GAME && K.GAME.engines) || {})[String(id || '')] || null;
     K.theme = id => gameArr(K.GAME && K.GAME.themes).find(x => x.id === String(id || '')) || null;
     K.progressionModel = id => gameArr(K.GAME && K.GAME.progression_models).find(x => x.id === String(id || '')) || null;
     K.gameBrief = () => ({ basics: !!(K.GAME && K.GAME.basics), genres: K.gameIds().length, themes: gameArr(K.GAME && K.GAME.themes).length, progression: gameArr(K.GAME && K.GAME.progression_models).length, modes: gameArr(K.GAME && K.GAME.modes).length });

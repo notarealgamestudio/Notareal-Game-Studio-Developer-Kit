@@ -6,14 +6,35 @@
 
 static u16 SCR[HAL_SCR_W * HAL_SCR_H];
 static int bgMain;
+#ifdef HAL_BOTTOM
+static u16 *SUB;   /* the second screen: a 256x192 16bpp bitmap in VRAM bank C */
+#endif
 
 void hal_init(void) {
     videoSetMode(MODE_5_2D);
     vramSetBankA(VRAM_A_MAIN_BG);
     bgMain = bgInit(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     bgSetPriority(bgMain, 3);
+#ifdef HAL_BOTTOM
+    videoSetModeSub(MODE_5_2D);
+    vramSetBankC(VRAM_C_SUB_BG);
+    REG_BG3CNT_SUB = BG_BMP16_256x256 | BG_BMP_BASE(0) | BG_PRIORITY(3);
+    REG_BG3PA_SUB = 1 << 8; REG_BG3PB_SUB = 0; REG_BG3PC_SUB = 0; REG_BG3PD_SUB = 1 << 8;
+    REG_BG3X_SUB = 0; REG_BG3Y_SUB = 0;
+    SUB = (u16 *)BG_BMP_RAM_SUB(0);
+#endif
     soundEnable();
 }
+#ifdef HAL_BOTTOM
+void hal_bottom_clear(u8 c) { int i; for (i = 0; i < 256 * 192; i++) SUB[i] = PAL16[c]; }
+void hal_bottom_rect(i16 x, i16 y, i16 w, i16 h, u8 c) {
+    i16 xx, yy; u16 col = PAL16[c];
+    for (yy = 0; yy < h; yy++) for (xx = 0; xx < w; xx++) {
+        i16 px = (i16)(x + xx), py = (i16)(y + yy);
+        if (px >= 0 && px < 256 && py >= 0 && py < 192) SUB[py * 256 + px] = col;
+    }
+}
+#endif
 void hal_clear(u8 c) { sf_clear(c); }
 void hal_rect(i16 x, i16 y, i16 w, i16 h, u8 c) { sf_rect(x, y, w, h, c); }
 void hal_creature(i16 x, i16 y, i16 w, u8 shape, u8 tint, u8 flip) { sf_creature(x, y, w, shape, tint, flip); }

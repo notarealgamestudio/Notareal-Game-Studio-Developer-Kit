@@ -42,7 +42,7 @@
 
     /* ------------------------------------------------------------------ checks */
     const CHECKS = {
-        playable: P => ((P.levels || []).length || (P.world && (P.world.maps || []).length) || (P.arcade && P.arcade.cfg) || P.sigil || P.bracelet || P.godsim || P.puzzle || (P.fight && P.wrestle)) ? 'done' : 'missing',
+        playable: P => ((P.levels || []).length || (P.world && (P.world.maps || []).length) || (P.arcade && P.arcade.cfg) || P.sigil || P.bracelet || P.godsim || P.puzzle || P.fight || (P.mon && (P.mon.monsters || []).length)) ? 'done' : 'missing',
         title: P => has(P, 'title') ? 'done' : 'missing',
         gameplay: P => tl(P).some(s => s.type !== 'title' && s.type !== 'credits' && s.type !== 'cutscene' && s.type !== 'transition' && s.type !== 'loading') ? 'done' : 'missing',
         ending: P => (has(P, 'credits') || (P.timeline || []).slice(-1).some(s => s.type === 'cutscene')) ? 'done' : 'missing',
@@ -80,7 +80,7 @@
             if (shown) return 'done';
             /* engines with no dialogue, roster, fighter or skater have nowhere to show a character: say so instead of
              * pretending the cast reaches them */
-            return ['puzzle', 'race', 'music', 'arcade', 'world', 'world3d', 'godsim', 'bracelet', 'basket', 'moonlight', 'mini'].includes(kit && kit.engine) || /world3d|basket|moonlight|godsim|bracelet|arcade/.test((kit && kit.id) || '') ? 'na' : 'partial';
+            return ['puzzle', 'race', 'music', 'arcade', 'world', 'world3d', 'godsim', 'bracelet', 'basket', 'moonlight', 'mini', 'monrpg'].includes(kit && kit.engine) || /world3d|basket|moonlight|godsim|bracelet|arcade/.test((kit && kit.id) || '') ? 'na' : 'partial';
         },
         art: P => (P.background || (P.assets && (P.assets.sky || P.assets.land))) ? 'done' : 'missing',
         editors: P => { try { const K = Kit(); if (!K) return 'na'; const e = K.editable(P); return (e.text && e.sprites && e.textures && e.backgrounds) ? 'done' : 'missing'; } catch (x) { return 'na'; } },
@@ -118,10 +118,14 @@
             { id: 'art', label: 'Tile and CGB palette painter', check: P => P.mh && P.mh.art && ((Object.keys(P.mh.art.tiles || {}).length || (P.mh.art.palettes || []).length)) ? 'done' : 'partial', note: 'The Graphics section repaints the ROM\'s 8x8 tiles and its 8x4 CGB palette; open it to see the banks.' },
             { id: 'items', label: 'Item names and coin values', check: P => P.mh && P.mh.items && ((P.mh.items.names || []).length || (P.mh.items.prices || []).length) ? 'done' : 'partial', note: 'The Items section edits all 34 names and coin values the ROM\'s shop and selling screens read.' },
             { id: 'maps', label: 'Editable maps', check: P => P.mh && P.mh.maps && Object.keys(P.mh.maps).length ? 'done' : 'partial', note: 'The farm map\'s tiles and collision are editable; the remaining area maps are still fixed.' }],
+        gbc_mon: [{ id: 'dex', label: '151 species, moves and evolutions', check: P => P.mon && (P.mon.monsters || []).length === 151 ? 'done' : 'missing' },
+            { id: 'towns', label: '8 towns, 16 roads and 4 hidden areas', check: P => P.mon && (P.mon.towns || []).length === 8 && (P.mon.routes || []).length === 16 && (P.mon.hidden || []).length === 4 ? 'done' : 'missing' },
+            { id: 'gates', label: 'Roads blocked until crests / key items', check: P => P.mon && (P.mon.gates || []).length > 0 && (P.mon.routes || []).some(r => r.gate) ? 'done' : 'missing' },
+            { id: 'story', label: 'Story beats and the league ending', check: P => P.mon && (P.mon.story || []).length >= 10 ? 'done' : 'missing' }],
         mini_gb: [{ id: 'levels', label: 'Levels and cutscenes in the small-console engine', check: P => (P.levels || []).length ? 'done' : 'missing' }],
         pc: [{ id: 'page', label: 'A game page that plays offline with a controller', check: P => (P.levels || []).length ? 'done' : 'missing' }]
     };
-    P_.capsFor = kit => (P_.CAPS[kit.id] || P_.CAPS[kit.id.startsWith('mini_') ? 'mini_gb' : kit.id] || []);
+    P_.capsFor = kit => (P_.CAPS[kit.id] || P_.CAPS[kit.engine === 'monrpg' ? 'gbc_mon' : kit.id.startsWith('mini_') ? 'mini_gb' : kit.id] || []);
     P_.auditCaps = (P, kit) => P_.capsFor(kit).map(c => { let st = 'missing'; try { st = c.check(P); } catch (e) { st = 'missing'; } return { id: c.id, label: c.label, status: st, note: st === 'partial' ? (c.note || '') : '' }; });
 
     P_.audit = (P, kit) => {

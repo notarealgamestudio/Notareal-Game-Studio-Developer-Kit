@@ -8,7 +8,9 @@ const cov = K.coverage();
 ok(cov.ok, 'the shipped engine ROMs all have a starter: missing ' + cov.missing.join(', '));
 const inv = K.inventory(), sum = K.summary();
 ok(inv.rows.length === K.KITS.length + K.EXTRA_STATUS.length, 'the inventory lists kits and extra engines (' + inv.rows.length + ')');
-ok(sum.rom === K.KITS.filter(k => k.id !== 'pc').length, 'built-ROM starters are counted separately (' + sum.rom + ')');
+const romKits = K.KITS.filter(k => k.id !== 'pc' && (K.KIT_STATUS[k.id] ? K.KIT_STATUS[k.id].kind !== 'source-only' : true));
+ok(sum.rom === romKits.length, 'built-ROM starters are counted separately (' + sum.rom + ')');
+ok(K.KITS.length - 1 - romKits.length === 2 && K.KIT_STATUS.gbc_mon.kind === 'source-only' && K.KIT_STATUS.psx_mon.kind === 'source-only', 'the two source-only monster kits are not counted as built ROMs');
 ok(sum.host === 1 && inv.byId.pc.kind === 'host', 'the PC page is host, not a ROM');
 ok(inv.byId.ds_basketball.kind === 'source-only', 'DS basketball is marked source only');
 ok(inv.byId.kart_combat.kind === 'host-test', 'kart combat is marked host-test only');
@@ -24,7 +26,7 @@ for (const kit of K.KITS) {
     ok(P.meta.title.length > 0 && P.meta.title.length <= 30, kit.id + ' has a title');
     ok(P.console === kit.console, kit.id + ' keeps its console (' + P.console + ')');
     /* something to play: levels, a world, a mode, or engine data */
-    const playable = (P.levels || []).length > 0 || (P.world && (P.world.maps || []).length) || (P.arcade && P.arcade.cfg) || P.sigil || P.bracelet || P.godsim || (P.puzzle) || P.fight;
+    const playable = (P.levels || []).length > 0 || (P.world && (P.world.maps || []).length) || (P.arcade && P.arcade.cfg) || P.sigil || P.bracelet || P.godsim || (P.puzzle) || P.fight || (P.mon && (P.mon.monsters || []).length);
     ok(!!playable, kit.id + ' has a game in it');
     /* the four things the request names */
     ok(K.texts(P).length > 0, kit.id + ' has editable text');

@@ -5,7 +5,7 @@ GAME_SUBTITLE := A monster-collection RPG
 GAME_AUTHOR := Notareal Dev Kit
 
 SOURCEDIRS := source ../source
-CFLAGS += -DHAL_3D_BATTLE=1
+CFLAGS += -DHAL_3D_BATTLE=1 -DHAL_BOTTOM=1
 INCLUDEDIRS := ../source
 include $(BLOCKSDS)/sys/default_makefiles/rom_arm9/Makefile
 NDSTOOL_ARGS += -uc 0

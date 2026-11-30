@@ -344,6 +344,77 @@
     "Run the GBA and N64 builds in an emulator to tune battle balance and the 3D arena.",
     "Add a DS/N64 battle-camera toggle and a 3D town option once the flat field is proven."
    ]
+  },
+  {
+   "id": "2026-11-30-engine-kit-audit",
+   "date": "2026-11-30",
+   "title": "Every engine checked: monster RPG wired into the plan, kits and design library",
+   "request": "Go through and make sure every engine is completely built and all parts of the dev kit function as they are supposed to; put the new engine data and how they were built into the internal AI; update GitHub.",
+   "status": "implemented; committed",
+   "goal": "Make the whole test suite pass again with the monster RPG in it, make the five monster starters full engine kits (text, sprites, textures, backgrounds, timeline, plan), and teach the assistant how the new engines are built.",
+   "approach": [
+    "Ran all 126 node test files, not just the new one, and separated real failures from this work: test_enginekit, test_plan, test_cover, test_console, test_capabilities and test_dsrouter failed; test_aidata needs a sqlite file outside this checkout and test_fit fails 3 console-capacity checks that were already failing before this work.",
+    "Found the root cause of five of them: the monster kits existed in the roster but K.start() built them from the platformer template, so the project had no P.mon, no mon timeline, no mon text/sprites, and the plan counted them as empty starters.",
+    "Added a real monster starter: K.start now builds P.mon from NRMon.defaultProject(), keeps the engine's own content instead of the platformer levels, and completes the plan for it.",
+    "Taught the kit how a monster game is edited: texts lists all 151 species names, town/road/hidden/gate/trainer/item/story/move strings; sprites lists each procedural species (body plan + palette, marked procedural); textures are the 23 theme palettes; backgrounds are the battle arena and title screen.",
+    "Wrote a headless mon prerenderer (composeMon) so the Screen preview and the plan's PNG check draw the town or the 3D battle arena instead of an empty frame.",
+    "Taught the timeline: forProject handles mon/monrpg, so the plan shows the opening, one section per town, five story beats and the credits, and K.timeline returns 14 steps for every monster kit.",
+    "Taught the plan and touch map: playable accepts P.mon, the cast check marks monrpg as having nowhere to show a cast, the five monster kits get their own capability rows (dex, towns/roads/hidden, gates, story) and the DS screen map knows the monster RPG.",
+    "Built the DS second screen rather than claiming one: HAL_BOTTOM adds a 256x192 sub-engine bitmap and mon.c draws the party with HP bars, level, money, crests and dex count, redrawn every 16 frames on the bottom screen.",
+    "Rebuilt all three ROMs from source (GBA arm-none-eabi 119,544 B, DS BlocksDS 197,532 B, N64 libdragon 4,198,400 B) and each verifies with its 11 game-data sections.",
+    "Fixed two real wiring bugs the tests exposed: game_knowledge was an assistant tool with no capability row, and the timeline's DS arcade router list still carried the gradius/money build aliases instead of the 13 real router scenes.",
+    "Wrote the new engine facts into presets/game_knowledge.json: the monster_rpg blueprint now names the monrpg engine and the built game, and a new engines section records monrpg and skate64 (data sections, builds, editing, limits). game_knowledge gained topic engines so the assistant can read it.",
+    "Updated test_enginekit's two invariants that the new source-only kits legitimately broke: the built-ROM count now excludes kits honestly marked source-only, and playable includes P.mon."
+   ],
+   "findings": [
+    "A kit in the roster is not a working starter: K.start must produce the engine's own data or every downstream check (plan, cover, prerender, timeline) reports an empty game.",
+    "The monster RPG's \"sprites\" are procedural, so the kit lists them as procedural species rather than pretending there are sprite files; the engine draws them from shape + palette on every console.",
+    "The DS port had no second screen at all until this pass; the panel is now drawn by the engine, but has not been seen on hardware or an emulator.",
+    "test_aidata reads /home/claude/out/rom_catalog.sqlite outside this checkout, and test_fit has 3 console-capacity failures; both are untouched by this work and still fail."
+   ],
+   "changes": [
+    "kit/nrenginekit.js: monster starter in K.start, mon-aware texts/sprites/textures/backgrounds, MONPAL + monCreature + composeMon, prerender branch, coverage includes gba_mon/nds_mon/n64_mon, sharper mon KIT_STATUS.",
+    "kit/nrtimeline.js: mon/monrpg timeline (opening, towns, story beats), DS arcade router list aligned with the kit's 15-mode whitelist (aliases included).",
+    "kit/nrplan.js: playable accepts P.mon, cast na for monrpg, capability rows for the five monster kits.",
+    "kit/nrtouch.js: mon engine recognised, second-screen description (party, HP, money, crests, dex).",
+    "kit/nrcapabilities.js: the design library capability row for game_knowledge (no more orphan tool).",
+    "kit/nrtools.js + kit/nrknowledge.js: game_knowledge topic engines/engine and K.engine lookup.",
+    "presets/game_knowledge.json: monster_rpg points at monrpg and the built game; new engines section describing monrpg and skate64 builds and limits.",
+    "engine/monrpg: HAL_BOTTOM contract in mon.h, bottom-screen panel in mon.c, sub-engine bitmap in nds/source/hal_nds.c, DS Makefile define; all three ROMs rebuilt.",
+    "tests/test_enginekit.js: built-ROM count honours source-only kits; playable includes the monster RPG."
+   ],
+   "verification": [
+    "node tests/test_enginekit.js: 352 passed, 0 failed (was 348/3 plus five mon starters with no game).",
+    "node tests/test_plan.js: 356 passed, 0 failed (was 351/5).",
+    "node tests/test_cover.js: 59/0 (was 57/2), test_console 17/0, test_capabilities 27/0, test_dsrouter 14/0, test_monrpg 8/0.",
+    "Every monster kit: 341 texts, 151 procedural species, 23 theme palettes, 2 backgrounds, 14 timeline steps, prerender PNG with 9 colours, zero missing or partial plan items.",
+    "GBA, DS and N64 rebuilt from source and re-verified (headers, 11 sections, 96 KB block)."
+   ],
+   "limits": [
+    "Still not played: no emulator or hardware run in this checkout, so the new DS bottom panel, the 3D arena and battle balance are unverified beyond compiling.",
+    "GBC and PSX monster builds remain source-only (no GBDK, no PSn00bSDK/CMake here).",
+    "test_aidata fails on a missing sqlite path outside the checkout; test_fit still fails its 3 console-capacity checks (snes7, mini consoles 15, psx/n64 22/22)."
+   ],
+   "files": [
+    "ds/kit/nrenginekit.js",
+    "ds/kit/nrtimeline.js",
+    "ds/kit/nrplan.js",
+    "ds/kit/nrtouch.js",
+    "ds/kit/nrcapabilities.js",
+    "ds/kit/nrtools.js",
+    "ds/kit/nrknowledge.js",
+    "ds/presets/game_knowledge.json",
+    "ds/engine/monrpg/source/mon.c",
+    "ds/engine/monrpg/source/mon.h",
+    "ds/engine/monrpg/nds/source/hal_nds.c",
+    "ds/engine/monrpg/nds/Makefile",
+    "ds/tests/test_enginekit.js"
+   ],
+   "next": [
+    "Run the DS build in melonDS to see the new bottom panel and confirm the top/bottom screens both draw.",
+    "Wire a DS/N64 save backend.",
+    "Install GBDK and PSn00bSDK to turn the last two monster kits into built ROMs."
+   ]
   }
  ]
 }

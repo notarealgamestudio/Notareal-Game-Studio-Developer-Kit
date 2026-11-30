@@ -95,6 +95,7 @@ T.SCREENS = {
     world: { name: 'Top-down world / town', top: 'the town and its people', bottom: 'Map, World (places found), Items (use or drop) and Chests, by tap or L / R', control: 'panel', data: 'P.world.panel' },
     world3d: { name: '3D world (open world, war, RPG, store, frontier, skate)', top: 'the 3D game', bottom: 'a live map, health and shield, weapon and ammo, score and objective, the inventory (START or tap a row) and the .sav save', control: 'builtin', data: 'the engine itself (inventory table INVT)' },
     arcade: { name: 'Arcade ROM (shooter, racing, sports, breakout, maze...)', top: 'the game', bottom: 'the engine\'s own second screen', control: 'builtin', data: 'the prebuilt engine' },
+    mon: { name: 'Monster RPG (DS)', top: 'the town, the roads and the battle arena', bottom: 'the party panel: your six creatures with HP, money, crests and where you are', control: 'builtin', data: 'the prebuilt engine' },
     puzzle: { name: 'Puzzle / bracelet ROM', top: 'the game screen (the engine swaps the screens)', bottom: 'the board and touch controls', control: 'builtin', data: 'the prebuilt engine' },
     fight: { name: 'Fighting / wrestling ROM', top: 'the ring', bottom: 'the engine\'s own second screen', control: 'builtin', data: 'the prebuilt engine' },
     other: { name: 'This DS engine', top: 'the game', bottom: 'the engine\'s own second screen, if this ROM has one', control: 'builtin', data: 'the prebuilt engine' },
@@ -114,6 +115,7 @@ T.recommend = (genre, mode) => {
 };
 T.engineFor = P => {
     if (!P) return 'other';
+    if (P.mon) return 'mon';
     if (P.world && P.world.maps) return 'world';
     const m = P.arcade && P.arcade.mode;
     if (m && /3d|combat/.test(String(m))) return 'world3d';

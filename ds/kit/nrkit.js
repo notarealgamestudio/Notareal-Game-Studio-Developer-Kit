@@ -625,7 +625,9 @@ NR.buildGBMoonlight = (rom, edits, info, art, items, maps) => {
     }
     return { rom: out, changed, problems };
 };
-NR.DS_ARCADE_MODES = () => Object.keys(NR.ARCADE_KEYS).filter(k => k !== 'combat');   /* combat has its own KCFG section: single-game ROM only, not in timeline routers */
+/* The modes the DS router can chain: every arcade mode except combat (single-game KCFG only), plus the two
+ * build-time aliases the router maps (money -> falling, gradius -> shmup) that existing projects use. */
+NR.DS_ARCADE_MODES = () => Object.keys(NR.ARCADE_KEYS).filter(k => k !== 'combat').concat(['money', 'gradius']);
 /* Timeline -> DS router ROM: every game step must be one of the DS arcade engines; story steps become text cards; branches (win / lose / menus) are resolved to scene indexes */
 NR.buildDSScenes = P => {
     const tl = (P.timeline || []).filter(s => s && s.type !== 'transition' && s.type !== 'menu'), ok = new Set(NR.DS_ARCADE_MODES()), bad = [], MAP = { paint: 'coloring', money: 'falling', gradius: 'shmup' };

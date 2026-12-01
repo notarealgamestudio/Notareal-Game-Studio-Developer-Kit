@@ -173,15 +173,27 @@ wrestling), `MUSC` (DS MIDI songs), `ASET`, `W3DW`, `PZCF`, `ARCF`, `SKPK`, etc.
 whose capacity field is 65536, never the literal in the code. Overwriting that one crashes the game. Full
 detail: `ds/docs/CRUISE64_ENGINE_GUIDE.md` and `ds/docs/N64_CRUISE64.md`.
 
-### 2.3 Version numbering is unreliable
+### 2.3 Version numbering
 
-- `ds/VERSION` says **1.30**.
-- The last release commit (`acf17a17`) is titled **v1.32**.
-- `ds/docs/STATUS_AND_REMAINING.md` runs in order from v1.5 and its newest entry is **v1.59**.
+The current label is **1.85**, and three files carry it. Bump all three together, in the same change:
 
-So `ds/VERSION` is stale and no doc states the shipped version correctly. Use the newest heading in
-`STATUS_AND_REMAINING.md` and `git log` to decide what exists. Never tell the owner a version number from
-`ds/VERSION`, and never treat an old handoff's file list as current.
+- `ds/VERSION` — `1.85`.
+- `downloads/README.md` — the v1.85 Windows package, and `downloads/*.part0-2` are that package.
+- `ds/docs/STATUS_AND_REMAINING.md` — a `## v1.85` entry at the top of the file.
+
+It is easy to read this wrong, so know the traps:
+
+- **The file is newest-first at the top, not the bottom.** Recent entries run v1.85 down to v1.58 from line 1,
+  but below them sits an older append-ordered run (v1.33, v1.21-v1.30, v1.34-v1.40) that is not sorted. The last
+  heading in the file is *not* the newest. Earlier handoffs — including the previous revision of this one — read
+  the bottom and claimed v1.59, which was simply wrong. Read the top.
+- **`ds/VERSION` is not maintained per build.** It sat at `1.30`, the "first public version" entry from 24 Nov,
+  until v1.85 finally set it. A long stretch of entries above 1.30 shipped while it still said 1.30.
+- **Commit titles carry stale labels too.** The last release commit (`acf17a17`) is titled v1.32, so a version
+  in a commit subject is not evidence either. Trust the top of `STATUS_AND_REMAINING.md` plus `git log`.
+- **A new feature batch needs its own entry.** The Cruise 64, TLC wrestling, skate MIDI, ROM-library and engine
+  audit work all landed with no STATUS entry at all before v1.85, which is how the numbers and the tree drifted
+  apart. If the work is in the tree, it belongs in an entry.
 
 ---
 
@@ -220,7 +232,7 @@ So `ds/VERSION` is stale and no doc states the shipped version correctly. Use th
 - **ROM libraries** `ds/library/rom_libraries/`: v0.9 (19 Nov), v0.14 (newest full, 767 ROM-source files),
   v0.17 (incremental, dev kit v1.5, needs v0.14 for ROM sources). Unzipped by nobody; nothing in the app reads
   them yet. `README.md` inside that folder explains the contents.
-- Last release on disk (`downloads/`): `v1.59` Windows package, rebuilt 1 December 2026 from this tree. Its
+- Last release on disk (`downloads/`): `v1.85` Windows package, rebuilt 1 December 2026 from this tree. Its
   inlined studio bundle carries `NR_BUILD="2026-12-01 15:09 UTC"`, so it does include the work in §4.
 
 ---

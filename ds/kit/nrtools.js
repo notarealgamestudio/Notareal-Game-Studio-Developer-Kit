@@ -275,13 +275,17 @@
     const Cruise = () => typeof require === 'function' ? require('./nrcruise64.js') : root.NRCruise64;
     const cruiseData = P => {
         const C = Cruise(); P.race = P.race || {};
-        if (!P.race.n64 || !Array.isArray(P.race.n64.cars) || !Array.isArray(P.race.n64.stages)) P.race.n64 = JSON.parse(JSON.stringify(C.DEFAULT));
+        if (!P.race.n64 || !Array.isArray(P.race.n64.cars) || !Array.isArray(P.race.n64.stages)) {
+            P.race.n64 = JSON.parse(JSON.stringify(C.DEFAULT));
+            /* a fresh Cruise game is an N64 racing project, so Build & export routes to the Cruise exporter */
+            P.console = 'n64'; if (!P.genre || P.genre === 'platformer') P.genre = 'racing';
+        }
         P.race.n64.cars = P.race.n64.cars.slice(0, C.MAX_CARS);
         P.race.n64.stages = P.race.n64.stages.slice(0, C.MAX_STAGES);
         return P.race.n64;
     };
     const cruiseRange = { top: [40, 200], accel: [0, 100], grip: [0, 100], weight: [0, 100], nitro: [0, 100], unlock: [0, 2], difficulty: [0, 3], traffic: [0, 12], rival: [0, 9], rivalSpeed: [20, 120], time0: [10, 120], timeCheck: [10, 120], width: [6, 20] };
-    T.register({ id: 'cruise_content', about: 'Read the N64 Cruise 64 racing game data, creating it from the engine defaults if the project has none: title, difficulty, cars (speed, handling, weight, nitro, unlock, four colours) and stages (theme, time of day, weather, traffic, rival, times, width, story text, road pieces). This is the only way to author a Cruise 64 game: the studio carries the engine ROM but has no Cruise tab, template or export button yet.', args: {}, permission: 'workspace', output: 'counts, the legal values and the data', fn: (a, c) => {
+    T.register({ id: 'cruise_content', about: 'Read the N64 Cruise 64 racing game data, creating it from the engine defaults if the project has none: title, difficulty, cars (speed, handling, weight, nitro, unlock, four colours) and stages (theme, time of day, weather, traffic, rival, times, width, story text, road pieces). The Cruise tab edits the same data by hand and Build & export (or export_rom) writes the .z64.', args: {}, permission: 'workspace', output: 'counts, the legal values and the data', fn: (a, c) => {
         const P = c.P(); if (!P) return no('No game open.');
         const C = Cruise(), D = cruiseData(P); dirty(c);
         return ok(D.cars.length + ' of ' + C.MAX_CARS + ' cars, ' + D.stages.length + ' of ' + C.MAX_STAGES + ' stages. Car style: ' + C.STYLES.join(', ') + '. Stage theme: ' + C.THEMES.join(', ') + '. Time of day: ' + C.TOD.join(', ') + '. Weather: ' + C.WEATHER.join(', ') + '. A piece is [length in 8 m units, curve -127..127 (+ right), hill -127..127 (+ up), flags, scenery left | right<<4]; flags: ' + Object.keys(C.FLAGS).join(', ') + '. Use cruise_set to change one value and cruise_build to check it packs.', D);
@@ -309,11 +313,11 @@
         parent[key] = v; dirty(c);
         return ok(path + ': ' + JSON.stringify(old) + ' -> ' + JSON.stringify(v), { path, from: old, to: v });
     } });
-    T.register({ id: 'cruise_build', about: 'Pack the Cruise 64 racing data exactly as the ROM reads it (CR64 cars, CRST stages and story) and report the size against the 65,536-byte NRGDATA1 window. Read-only: it checks the data, it does not write a ROM, because the studio has no Cruise 64 export button yet.', args: {}, permission: 'read', output: 'section sizes, counts and problems', fn: (a, c) => {
+    T.register({ id: 'cruise_build', about: 'Pack the Cruise 64 racing data exactly as the ROM reads it (CR64 cars, CRST stages and story) and report the size against the 65,536-byte NRGDATA1 window. Read-only: it checks the data, it does not write a ROM; export_rom (or the export button in the Cruise tab) writes the .z64.', args: {}, permission: 'read', output: 'section sizes, counts and problems', fn: (a, c) => {
         const P = c.P(); if (!P) return no('No game open.');
         const C = Cruise(), D = cruiseData(P), b = C.build({ race: { n64: D } }), k = 65536, fits = b.block.length <= k;
         const short = D.stages.filter(s => C.stageLength(s) < 2500).map(s => s.name);
-        return ok(b.cars + ' cars, ' + b.stages + ' stages, two sections, ' + b.block.length + ' of ' + k + ' bytes (' + (fits ? 'fits' : 'TOO BIG, remove a stage or shorten a road') + ')' + (short.length ? '. Short stages (under 2,500 m): ' + short.join(', ') : '. Every stage is a real road.') + ' No ROM was written: there is no Cruise 64 export button in the studio yet.', { cars: b.cars, stages: b.stages, bytes: b.block.length, window: k, fits, shortStages: short });
+        return ok(b.cars + ' cars, ' + b.stages + ' stages, two sections, ' + b.block.length + ' of ' + k + ' bytes (' + (fits ? 'fits' : 'TOO BIG, remove a stage or shorten a road') + ')' + (short.length ? '. Short stages (under 2,500 m): ' + short.join(', ') : '. Every stage is a real road.') + ' Run export_rom, or press Export in the Cruise tab, to write the .z64.', { cars: b.cars, stages: b.stages, bytes: b.block.length, window: k, fits, shortStages: short });
     } });
     T.list = () => TOOLS.map(t => ({ id: t.id, about: t.about, args: t.args, permission: t.permission || 'workspace', output: t.output || '', group: t.group || 'studio' }));
     /* ctx.guard (optional, from nrtasks.js) can refuse a tool before it runs: guided mode, release approval. */

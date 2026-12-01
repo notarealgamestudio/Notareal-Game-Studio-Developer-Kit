@@ -42,21 +42,23 @@ does not expose.
   - `{topic:"glossary"}`
   - `{topic:"worklog"}` or `{topic:"worklog", id:"moonlight"}`
 
-## Authoring a Cruise 64 game (the one engine with no tab)
+## Authoring a Cruise 64 game
 
-`ds/engine/cruise64/` is a real N64 racing engine and its ROM is in the tree, but the studio has no Cruise tab,
-template or export button for it. Until one exists, three tools are the whole authoring surface:
+`ds/engine/cruise64/` is a real N64 racing engine, its ROM is in the tree, and the Racing tab ("🏎 Cruise 64")
+edits the same data by hand and exports the `.z64`. Three tools are the assistant's surface for the same thing:
 
 - `cruise_content` — reads `P.race.n64`, creating it from `kit/nrcruise64.js` defaults if the project has none.
+  A fresh one also makes the project an N64 racing game, so Build & export routes to the Cruise exporter.
 - `cruise_set` — edits one dotted path: title, difficulty, a car's name/style/top/accel/grip/weight/nitro/unlock/
   colours, a stage's theme/tod/weather/traffic/rival/times/width/story text, or one road piece. It refuses a
   value the packer cannot carry (bad enum index, name over 24 characters, a piece that is not five numbers).
 - `cruise_build` — packs CR64 + CRST exactly as the ROM reads them and reports the size against the 65,536-byte
-  `NRGDATA1` window. It does not write a ROM.
+  `NRGDATA1` window. It does not write a ROM; `export_rom` (or the tab's Export button) does.
 
 A piece is `[length in 8 m units, curve -127..127 (+ right), hill -127..127 (+ up), flags, scenery left | right<<4]`.
 Flags are RAMP, GAP, TUNNEL, BRIDGE, WALLS, CHECK and NARROW. A stage shorter than 2,500 m is reported as short.
-Do not tell the user their Cruise 64 game can be exported: it cannot, yet.
+Car `top` is in half-mph (96 = 192 mph). There is still no Cruise template in the template list: create the project
+with `cruise_content` and it is ready to export.
 
 ## Art: one pass per console, characters drawn from their data
 
@@ -128,8 +130,7 @@ testing that did not happen.
 - No local llama.cpp model is installed in this environment, so model answer quality is untested end to end. The
   retrieval block, planner prompt, tool surface and data integrity are tested.
 - The work record covers substantial jobs, not every small edit in the repository's history.
-- Cruise 64 can be authored through the three tools above but not exported, previewed or edited by hand: there is
-  no editor tab, template or export button for it. Authoring game data counts; shipping a `.z64` from the studio
-  does not exist yet.
+- Cruise 64 can be authored through the tab or the three tools and exported as a `.z64`, but there is no Cruise
+  template in the template list and the ROM itself was not booted in an emulator or on hardware here.
 - The studio's About tab reads its version from `ds/VERSION` through `NR_VERSION`, which `build_editor.py`
   emits. If a copy of the studio reports an old version, it was built from an old `ds/VERSION`, not patched.

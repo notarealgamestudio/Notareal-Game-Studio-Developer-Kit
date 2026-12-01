@@ -37,6 +37,7 @@
         { id: 'story', label: 'Cutscenes and the DS banner', tab: 'story', fn: 'storyTab', ai: ['project_set', 'kit_plan_complete', 'game_shell', 'game_shell_set'] },
         { id: 'fight', label: 'Fighters, moves and the ring', tab: 'fight', fn: 'fightTab', ai: ['project_set', 'wrestling_knowledge'] },
         { id: 'puzzle', label: 'Puzzle mode, board and colours', tab: 'puzzle', fn: 'puzzleTab', ai: ['project_set'] },
+        { id: 'cruise', label: 'Cruise 64: cars, stages, the race story and the N64 ROM export', tab: 'cruise', fn: 'cruiseTab', ai: ['cruise_content', 'cruise_set', 'cruise_build'] },
         { id: 'arcade', label: 'Minigames and their content designers', tab: 'arcade', fn: 'arcadeTab', ai: ['set_arcade', 'get_design', 'set_design', 'add_design_item', 'remove_design_item'] },
         { id: 'sigil', label: 'Sigil Studio + The Hollow 3D world: areas, rivals, sigils, rack', tab: 'sigil', fn: 'sigilTab', ai: ['project_set', 'hollow_content', 'hollow_set', 'hollow_world'] },
         { id: 'bracelet', label: 'Friendship Town 3D world + bead bench: districts, people, shops, events', tab: 'bracelet', fn: 'braceletTab', ai: ['project_set', 'bracelet_data', 'bracelet_set', 'town_content', 'town_set', 'town_world'] },

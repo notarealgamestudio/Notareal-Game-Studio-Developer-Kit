@@ -11,7 +11,8 @@ t('worked examples always included',/Worked examples/.test(a)&&/kart_racing/.tes
 const b=q('skating game with grind and trick physics');t('measured systems found for skating',/How real games do it/.test(b));
 const c=q('wrestling fighter animation');t('measured motion data given for wrestling',/Measured motion data/.test(c));
 const d=q('open world rpg');t('design research found',/Design research/.test(d));
-t('prompt stays small enough for a 1.5B model',[a,b,c,d].every(x=>x.length<9000));
+/* what the model really sees is step_prompt (retrieve is cut to 5600 characters there); the bundled model runs with an 8192-token context (launcher/localai.js -c 8192), about 28000 characters; keep the prompt under 20000 so the reply and the history fit */
+const sp=['make a 3D convenience store game with guns and stealable cars','skating game with grind and trick physics','wrestling fighter animation','open world rpg'].map(x=>T.step_prompt(x,ctx,[]).length);console.log('step prompt sizes',sp.join('/'));t('prompt stays small enough for a 1.5B model',sp.every(n=>n<20000));
 const e=q('mario 3d open world like super mario 64 with rebecca');t('new scanned Mario 64 DS found',/S\.MARIO64DS/.test(e));t('your characters + rules given',/Rebecca = /.test(e)&&/NOTAREAL logo/.test(e));
 const g=q('how was the icw wrestling game built');t('own ROM source notes found',/How your own ROMs were built/.test(g)&&/ICW/i.test(g));
 const KN=require('../kit/nrknowledge.js');t('problem log has the bank white-screen fix',KN.lookup('white screen on handheld','gbc').some(x=>x.fix&&x.fix.id==='gbc-white-screen-bank'));

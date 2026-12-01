@@ -13,6 +13,7 @@ const ROM_EXT = new Set(['.nds', '.gba', '.gb', '.gbc', '.sfc', '.smc', '.z64', 
 const PC_EXE = /\.(exe|xbe|xex)$/i;
 const log = m => { try { fs.mkdirSync(DATA, { recursive: true }); fs.appendFileSync(LOG, new Date().toISOString() + ' ' + m + '\n'); } catch (e) {} };
 const LOCALAI = require('./localai.js')(HOME, log);
+const WEB = require('./web.js')(DATA, log);
 process.on('exit', () => { try { LOCALAI.stop(); } catch (e) {} });
 const UPD = path.join(DATA, 'update'), UPD_FILE = path.join(UPD, 'notareal_studio.html'), ENG = path.join(DATA, 'engines');
 /* The AI's developer tools may only touch projects under this folder (set NR_DEV_ROOT to use another folder).
@@ -131,6 +132,10 @@ function handler(PORT) {
                 log('dev tool ' + tool + ' -> ' + (out && out.ok ? 'ok' : 'failed'));
                 return send(res, 200, out || { ok: false, msg: 'The tool returned nothing.' });
             }
+            if (u.pathname === '/api/web/status') return send(res, 200, WEB.status());
+            if (u.pathname === '/api/web/enable' && req.method === 'POST') { const { on } = await body(req); return send(res, 200, WEB.setEnabled(on)); }
+            if (u.pathname === '/api/web/search' && req.method === 'POST') { const { query, max } = await body(req); return send(res, 200, await WEB.search(query, max)); }
+            if (u.pathname === '/api/web/read' && req.method === 'POST') { const { url, max } = await body(req); return send(res, 200, await WEB.read(url, max)); }
             if (u.pathname === '/api/ai/status') return send(res, 200, await LOCALAI.status());
             if (u.pathname === '/api/ai/start' && req.method === 'POST') { const { model } = await body(req); return send(res, 200, await LOCALAI.start(model)); }
             if (u.pathname === '/api/ai/stop' && req.method === 'POST') return send(res, 200, LOCALAI.stop());

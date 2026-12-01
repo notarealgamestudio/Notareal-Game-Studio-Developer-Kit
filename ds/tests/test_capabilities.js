@@ -60,7 +60,7 @@ ok(r.ok && /^iVBOR/.test(r.data.pngBase64), 'kit_prerender makes the title card 
 /* 6. every tool the assistant has documents itself */
 const all = T.list();
 ok(all.every(t => t.id && t.about && typeof t.args === 'object'), 'every tool has an id, a description and typed args');
-ok(all.every(t => !t.permission || ['read', 'workspace', 'command', 'destructive', 'release'].includes(t.permission)), 'every tool permission is one of the five documented levels');
+ok(all.every(t => !t.permission || ['read', 'workspace', 'command', 'destructive', 'release', 'network'].includes(t.permission)), 'every tool permission is one of the six documented levels (network = sends search words or a page address over the internet; off until the user switches it on)');
 
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

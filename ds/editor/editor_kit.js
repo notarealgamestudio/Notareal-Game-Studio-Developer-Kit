@@ -4,7 +4,7 @@
    that these tools work on files, so they need the desktop program. */
 function devToolsPanel() {
     const box = el('div', {}), list = el('div', {});
-    const badge = p => p === 'read' ? '👁 read' : p === 'workspace' ? '📁 project files' : p === 'command' ? '⚙ runs a program' : p === 'destructive' ? '⚠ deletes' : p === 'release' ? '📤 export' : p;
+    const badge = p => p === 'read' ? '👁 read' : p === 'workspace' ? '📁 project files' : p === 'command' ? '⚙ runs a program' : p === 'destructive' ? '⚠ deletes' : p === 'release' ? '📤 export' : p === 'network' ? '🌐 goes online' : p;
     const load = async () => {
         list.innerHTML = '';
         if (!window.NR_DESKTOP) { list.append(el('p', { class: 'hint' }, 'These tools work on files, a build or an emulator, so they run in the desktop program (NotarealStudio.exe). In the desktop app every one of them has a Run button here and is also available to the assistant.')); return; }

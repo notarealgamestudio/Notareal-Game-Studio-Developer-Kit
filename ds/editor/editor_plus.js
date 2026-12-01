@@ -364,6 +364,7 @@ function labTab(main) {
         el('div', { class: 'row' }, el('button', { class: 'big', onclick: labScanFile }, '📥 Scan a ROM…'), el('button', { class: 'alt', onclick: () => download('notareal_research_db.json', JSON.stringify(labLoad(), null, 1), 'application/json') }, '⬇ Export database'),
             el('button', { class: 'alt', onclick: async () => { const f = await pickFile('.json'); if (!f) return; try { const add = JSON.parse(await f.text()); const cur = labLoad(); for (const r of add) if (!cur.some(c => c.id === r.id)) cur.push(r); labSave(cur); renderAll(); } catch (e) { notify('That is not a research database file.'); } } }, '⬆ Import database')));
     box.append(labDesktopPanel());
+    box.append(researchPanel());
     { const pb = el('div', { class: 'gfxpanel' }); box.append(pb); physPanelRefresh(pb); }
     box.append(artToolsPanel());
     box.append(reGfxPanel());

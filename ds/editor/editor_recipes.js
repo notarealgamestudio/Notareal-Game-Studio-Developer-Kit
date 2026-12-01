@@ -84,7 +84,7 @@ function advancedTab(main) {
 function aboutTab(main) {
     const box = el('div', { class: 'pane' }), msg = String(typeof ABOUT_TEXT === 'string' ? ABOUT_TEXT : '').trim(), paras = msg.split(/\n\s*\n/);
     box.append(el('h2', {}, 'About Notareal Game Studio'), el('div', { class: 'gfxpanel', style: 'font-size:15px;line-height:1.55;max-width:760px' }, ...paras.map(t => el('p', {}, t))),
-        el('p', { class: 'hint' }, 'Build ' + (typeof NR_BUILD === 'string' ? NR_BUILD : '') + ' · games export with the NOTAREAL logo screen.'),
+        el('p', { class: 'hint' }, 'Version ' + (typeof NR_VERSION === 'string' ? NR_VERSION : 'unknown') + ' · Build ' + (typeof NR_BUILD === 'string' ? NR_BUILD : '') + ' · games export with the NOTAREAL logo screen.'),
         el('details', {}, el('summary', {}, 'What is inside'), el('ul', {}, ...['Game types: platformer, RPG and open world, fighting and wrestling (30 pro moves), minigames (shooters, racing, basketball, baseball, skating), puzzle, music maker, god sim, coloring, bracelets', 'Timeline: chain games, cutscenes and a DS bottom screen into one game', 'Recipes: reuse measured physics, vehicles and presets in any game', 'Advanced (🛠): edit settings, engine code and ROM patches of your own games', 'Exports: Nintendo DS ROM, PC / Xbox package, and ROMs for the other supported consoles'].map(t => el('li', {}, t)))),
         el('details', {}, el('summary', {}, 'Honest limits'), el('ul', {}, ...['Not every game type exists on every console. The Templates screen lists where each one runs.', 'ROMs are tested in emulators and bots; test on your handheld and tell us what breaks.', 'Original games only: bring your own art, music and ideas.'].map(t => el('li', {}, t)))));
     main.append(box);

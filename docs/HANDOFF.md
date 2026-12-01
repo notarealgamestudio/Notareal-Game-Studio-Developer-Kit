@@ -3,7 +3,9 @@
 Date: 1 December 2026. Repo: `notarealgamestudio/Notareal-Game-Studio-Developer-Kit`, branch `main`.
 Written from commit `21d8a6d8` ("Add handoff: Cruise 64 RDP work, ROM libraries and repo map").
 Updated 1 December 2026 from `d5d713c`: `main` is now level with the tree (§1a), and §4b records the
-Bmac Goes to War depth work and the four next steps for it.
+Bmac Goes to War depth work and the four next steps for it. A later pass set the version to **1.85** in every
+place that states it, gave the About tab a version line read from `ds/VERSION`, and rebuilt the page, launcher
+and package on top of the Bmac and wrestling engine work (§2.3, §1d).
 
 This page supersedes `ds/HANDOFF.md` and the state sections of
 `ds/docs/HANDOFF_CRUISE64_AND_LIBRARIES.md`. Those two are still useful for history and for the Cruise 64
@@ -17,7 +19,8 @@ build notes, but their "where things stand" parts are older than this page.
 > Then prove you are on the right tree: `git log --oneline -1` must show `d5d713c` or a descendant of it,
 > and `ds/kit/nrcruise64.js` must exist. GitHub `main` now carries all of this (§1a), so a fresh clone is a
 > complete kit; if `nrcruise64.js` is missing you are on an old tree and must stop and sync.
-> Do not hand-write project JSON, do not set `version: 1`, do not read `ds/VERSION` as the current version, and
+> Do not hand-write project JSON, do not set `version: 1`; the version is **1.85** and `ds/VERSION`, the About
+> tab and `downloads/README.md` all say so (§2.3), and
 > do not hand-edit `launcher/studio.html` or `launcher/desktop/launcher.cjs` — refresh both from a fresh bundle
 > with the recipe in §4b, and check they carry the same `NR_BUILD` as `ds/dist/notareal_studio.html`.
 > Commit only when asked, and say plainly what you did not verify.
@@ -31,7 +34,7 @@ Every one of them is still a live trap, so check for them explicitly.
 
 ### 1a. GitHub `main` is behind the work that exists (was the big one — resolved 1 December 2026)
 
-> **Resolved.** `main` is now `d5d713c` and holds exactly the same 1516 files as this tree, including
+> **Resolved.** `main` now holds this tree plus the later handoff and v1.85 commits (still 1516 files), including
 > `ds/kit/nrcruise64.js`, `ds/kit/nrmidi.js` and the ROM library zips. A fresh clone is a complete kit.
 > Prove it with `git ls-tree -r --name-only origin/main | wc -l` → `1516` and
 > `git rev-list --count origin/main..HEAD` → `0`. The table and commit list below are kept as history of why
@@ -125,13 +128,15 @@ ships an old app:
 | Generated file | Built from | How |
 |---|---|---|
 | `ds/dist/notareal_studio.html` (gitignored) | `ds/kit/*.js` + `ds/editor/*.js` + `editor.html` | `cd ds && python3 editor/build_editor.py` |
-| `launcher/studio.html` (tracked, 15.2 MB) | a copy of `ds/dist/notareal_studio.html` | `launcher/build_desktop.sh` / `build_exe.sh` copy it in |
-| `launcher/desktop/launcher.cjs` (tracked, 19.1 MB) | `launcher/server.js` + its requires, with `studio.html` inlined as text | esbuild in `build_desktop.sh` |
-| `downloads/NotarealStudio_Desktop_Windows.zip.part0-2` (163.8 MB in total) | the packaged Electron app | `launcher/build_desktop.sh`, then `split` |
+| `launcher/studio.html` (tracked, 15.4 MB) | a copy of `ds/dist/notareal_studio.html` | `launcher/build_desktop.sh` / `build_exe.sh` copy it in |
+| `launcher/desktop/launcher.cjs` (tracked, 19.3 MB) | `launcher/server.js` + its requires, with `studio.html` inlined as text | esbuild in `build_desktop.sh` |
+| `downloads/NotarealStudio_Desktop_Windows.zip.part0-2` (163.9 MB in total) | the packaged Electron app | `launcher/build_desktop.sh`, then `split` |
 
-All three were rebuilt from the current sources on 1 December 2026: `launcher/studio.html` and the copy inside
-`launcher/desktop/launcher.cjs` carry `NR_BUILD="2026-12-01 15:09 UTC"`, and the zip in `downloads/` is
-163,839,687 bytes split into 73,400,320 / 73,400,320 / 17,039,047. They go stale again the moment you change
+All three were rebuilt from the current sources at the end of 1 December 2026: `launcher/studio.html` and the
+copy inside `launcher/desktop/launcher.cjs` carry `NR_BUILD="2026-12-01 16:49 UTC"` and `NR_VERSION="1.85"`, and
+the zip in `downloads/` is 163,884,231 bytes split into 73,400,320 / 73,400,320 / 17,083,591 (sha256
+`0c264cd6…f5ccbb`). They were rebuilt *after* the Bmac and wrestling engine commits landed, so the shipped app
+contains them. They go stale again the moment you change
 `ds/kit/*.js`, `ds/editor/*.js` or `launcher/server.js`, and they are never the place to make a change. To
 refresh them:
 
@@ -184,11 +189,15 @@ detail: `ds/docs/CRUISE64_ENGINE_GUIDE.md` and `ds/docs/N64_CRUISE64.md`.
 
 ### 2.3 Version numbering
 
-The current label is **1.85**, and three files carry it. Bump all three together, in the same change:
+The current label is **1.85**, and these all carry it. Bump them together, in the same change:
 
-- `ds/VERSION` — `1.85`.
+- `ds/VERSION` — `1.85`. `build_editor.py` reads this file and emits `NR_VERSION`, and the studio's About tab
+  shows it beside the build stamp, so the app states its own version and cannot drift from `ds/VERSION`.
 - `downloads/README.md` — the v1.85 Windows package, and `downloads/*.part0-2` are that package.
 - `ds/docs/STATUS_AND_REMAINING.md` — a `## v1.85` entry at the top of the file.
+- `ds/STATUS_AND_REMAINING.md` — the short parallel copy needs the same entry; it was left at v1.84 once already.
+- `ds/launcher/HOW_TO_USE_DESKTOP.txt` — ships inside the package as `HOW_TO_USE.txt`; its header said v1.0 until
+  v1.85.
 
 It is easy to read this wrong, so know the traps:
 
@@ -203,6 +212,9 @@ It is easy to read this wrong, so know the traps:
 - **A new feature batch needs its own entry.** The Cruise 64, TLC wrestling, skate MIDI, ROM-library and engine
   audit work all landed with no STATUS entry at all before v1.85, which is how the numbers and the tree drifted
   apart. If the work is in the tree, it belongs in an entry.
+- **Numbers are duplicated in the long status file.** Two different entries are both headed v1.59 (the assistant
+  and tools work, and 3D platformers), and the bottom block jumps around (v1.35, then v1.76-v1.84). Do not
+  renumber history; a heading is a label someone chose. Trust `ds/VERSION`, the About tab and `git log` for state.
 
 ---
 
@@ -241,12 +253,13 @@ It is easy to read this wrong, so know the traps:
 - **ROM libraries** `ds/library/rom_libraries/`: v0.9 (19 Nov), v0.14 (newest full, 767 ROM-source files),
   v0.17 (incremental, dev kit v1.5, needs v0.14 for ROM sources). Unzipped by nobody; nothing in the app reads
   them yet. `README.md` inside that folder explains the contents.
-- Last release on disk (`downloads/`): `v1.85` Windows package, checked in as `downloads/*.part*`. Those parts
-  were built 1 December 2026 and their inlined studio bundle carries `NR_BUILD="2026-12-01 15:09 UTC"`, so they
-  **predate** §4b. The page in the tree — `ds/launcher/studio.html` and the copy embedded in
-  `ds/launcher/desktop/launcher.cjs` — is `16:35 UTC` and does contain §4b. `ds/launcher/build_desktop.sh`
-  rebuilds the zip from it; that rebuild was **not** run on 1 December 2026 (§4b), because it needs the Electron
-  release zips under `/tmp/elec` and produces ~157 MB of split parts.
+- Last release on disk (`downloads/`): `v1.85` Windows package, checked in as `downloads/*.part*`. It was rebuilt
+  at 16:49 UTC on 1 December 2026 **after** §4b and the wrestling engine commits, so its inlined page carries
+  `NR_BUILD="2026-12-01 16:49 UTC"`, `NR_VERSION="1.85"` and that work; the parts are 163,884,231 bytes
+  (73,400,320 / 73,400,320 / 17,083,591, sha256 `0c264cd6…f5ccbb`). The tree's `ds/launcher/studio.html` and the
+  copy inside `ds/launcher/desktop/launcher.cjs` are the same 16:49 build. `launcher/build_desktop.sh` regenerates
+  all three; it needs esbuild, `resedit` and `pe-library` in `$TOOLS` and the Electron 45.4.1 win32-x64 zip in
+  `$ELEC` under `/tmp`.
 
 ---
 
@@ -325,7 +338,7 @@ Checks run on this tree on 1 Dec 2026, from `ds/tools` after `npm ci`:
 | Command | Result |
 |---|---|
 | `node ../tests/test_bmac.js` | 19 pass, 0 fail — abilities, streaks, melee/juggle, perks (§4b) |
-| packaged launcher serves the page | started `node desktop/launcher.cjs`, HTTP 200, served `NR_BUILD="2026-12-01 16:35 UTC"` |
+| packaged launcher serves the page | started `node desktop/launcher.cjs`, HTTP 200, served the 16:35 page. The page and package were rebuilt again at 16:49 (version line + §4b); that later build was checked by reading `NR_BUILD`/`NR_VERSION` out of it, **not** by serving it again |
 | `node ../tests/test_kit.js` | 49 pass, 0 fail (was 48/1: `nrcruise64.js` and `nrmidi.js` were missing from the bundle list; fixed and rebuilt) |
 | `node ../tests/test_capabilities.js` | 27 pass, 0 fail |
 | `node ../tests/test_fixes.js` | 25 pass, 0 fail |
@@ -395,8 +408,9 @@ CI (`.github/workflows/devkit.yml`) runs the kit suites plus the DS build, DeSmu
 
 1. **Keep the bundle complete:** `nrcruise64.js` and `nrmidi.js` are listed and the page is rebuilt, so
    `test_kit.js` is 49/0. Add any new browser-safe `ds/kit/` module to `build_editor.py` in the same change.
-2. **~~Get the tree onto GitHub~~ — done 1 December 2026:** `main` is at `d5d713c` and level with this tree
-   (§1a). Push your own work to `main` when the owner asks, so the next agent starts level. The four next steps
+2. **~~Get the tree onto GitHub~~ — done 1 December 2026:** `main` descends from `d5d713c` and now also carries
+   the handoff and v1.85 commits (§1a). Push your own work to `main` when the owner asks, so the next agent starts
+   level — and if someone else pushed first, rebase and rebuild the bundles rather than force anything. The four next steps
    for the Bmac shooter are in §4b — treat them as part of the always-on customisation workstream.
 3. **Customisation, engine by engine** (the always-on workstream): a Cruise 64 editor tab (cars, stages,
    track pieces, weather, rivals, story — the data already exists in `nrcruise64.js`), then the same treatment

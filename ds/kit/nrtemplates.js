@@ -51,7 +51,7 @@
         learnsFrom: ['four-stage campaigns', 'carrier power-ups', 'boss ladders'], controls: 'D-pad move, Z fire, C Nova Bomb'
     }, {
         id: 'bmac_goes_to_war', name: 'Modern military shooter', family: 'Shooter', engine: 'arcade', kind: 'military',
-        about: 'A modern military war campaign: a title screen, four story missions (clear the compound, wipe out the hangar garrison, recover the black file, take the command post) and a zombie finale, with a briefing before each one. Each mission runs through four named areas (beach landing, compound gate, courtyard, extraction...) and Bmac starts it with his fists: punch, kick, throw and combo moves until he walks over the pistol, SMG, rifle, shotgun or sniper lying in the area. regenerating shields, strafing, jumping and crouching; Sgt. Ruiz and Doyle fight beside you and Colonel Kane commands the enemy at the command post. All four are edited in Characters.',
+        about: 'A modern military war campaign: a title screen, four story missions (clear the compound, wipe out the hangar garrison, recover the black file, take the command post) and a zombie finale, with a briefing before each one. Each mission runs through four named areas (beach landing, compound gate, courtyard, extraction...) and Bmac starts it with his fists: jab, cross, uppercut, hook kick, low sweep, low kick, knee launcher and throw, with a juggle bonus on a launched enemy, until he walks over the pistol, magnum, SMG, rifle, AK, DMR, LMG, shotgun or sniper lying in the area. He carries one armour ability (sprint, active camo, jet pack, armour lock, drop shield, hologram or evade, fired with Q) and climbs a killstreak ladder (UAV, care package, sentry gun, napalm strike, chopper gunner, attack dogs, spent with R) and three perk slots chosen before each mission (lightweight, scavenger, hardline, flak jacket, second chance, marathon), with regenerating shields, strafing, jumping and crouching; Sgt. Ruiz and Doyle fight beside you and Colonel Kane commands the enemy at the command post. The four are edited in Characters; the ability, the perks, the ladder and every strike are edited in the Arcade tab.',
         note: 'Runs in the Arcade tab and exports as a DS ROM or PC page. Change the title, health, mission, rounds and colours in the Arcade tab; the cast is in Characters.',
         runs: RUNS.fps, tab: TABS.fps, steps: STEPS.fps, learnsFrom: ['squad campaigns', 'shielded movement', 'named mission areas'], controls: 'Up/Down move, Left/Right turn (Shift strafes), Space jump, Ctrl crouch, Z fire / jab, X reload / kick (Up+Z uppercut, Down+X sweep, Z+X throw), V melee, C swap weapon / block, Up+Down grenade, walk over a weapon to pick it up'
     }];
@@ -83,7 +83,12 @@
             const Pb = cl(base), TL = node ? require('./nrtimeline.js') : root.NRTimeline, star = 'bmac';
             Pb.meta.title = 'Modern Military Shooter'; Pb.genre = 'military_shooter'; Pb.theme = theme || 'factory';
             if (o.console) Pb.console = o.console;
-            Pb.arcade = { mode: 'military', cfg: Object.assign({}, Arcade.DEFAULTS.military, { title: 'MODERN MILITARY SHOOTER', mode: 'campaign', mission: 0, health: 100, rounds: 10, color: '#7d8f5a', color2: '#e8c84a' }) };
+            Pb.arcade = { mode: 'military', cfg: Object.assign({}, Arcade.DEFAULTS.military, {
+                title: 'MODERN MILITARY SHOOTER', mode: 'campaign', mission: 0, health: 100, rounds: 10,
+                ability: 'camo', abilityPower: 90, killstreaks: 1, streakEase: 100,
+                perks: ['lightweight', 'flak', 'second'],
+                streakList: Arcade.STREAKS.map(s => ({ id: s.id, at: s.at, on: true })),
+                color: '#7d8f5a', color2: '#e8c84a' }) };
             Pb.cast = [
                 { id: star, name: 'Bmac', role: 'hero', skin: 2, hair: 1, top: 3, pants: 2, games: { arcade: true }, note: 'The soldier you play: his skin, hair, uniform and trousers are the arms and body on screen. Edit them in Characters and they change in the game.' },
                 { id: 'ruiz', name: 'Sgt. Ruiz', role: 'ally', skin: 4, hair: 2, top: 2, pants: 3, games: { arcade: true }, note: 'Squad leader; fights beside Bmac in every mission and briefs the hangar mission.' },
@@ -99,12 +104,12 @@
             Pb.timeline = [TL.step('title', { title: 'Title screen', text: 'BMAC GOES TO WAR' })];
             briefs.forEach(([nm, line], m) => {
                 Pb.timeline.push(TL.step('cutscene', { title: 'Briefing: ' + nm, speaker: 'Command', text: line }));
-                Pb.timeline.push(TL.step('arcade', { title: nm, mode: 'military', cfg: { mode: 'campaign', mission: m, single: true, health: 100, title: nm.toUpperCase() }, sets: 'm' + (m + 1), reward: 300 + m * 100 }));
+                Pb.timeline.push(TL.step('arcade', { title: nm, mode: 'military', cfg: { mode: 'campaign', mission: m, single: true, health: 100, title: nm.toUpperCase(), ability: 'camo', killstreaks: 1 }, sets: 'm' + (m + 1), reward: 300 + m * 100 }));
             });
             Pb.timeline.push(TL.step('cutscene', { title: 'After the last light', speaker: 'Bmac', text: 'The war is over. Then the dead start standing up.' }));
-            Pb.timeline.push(TL.step('arcade', { title: 'Zombie mode', mode: 'military', cfg: { mode: 'zombies', rounds: 8, title: 'ZOMBIE MODE' }, needs: 'm4', reward: 1000 }));
+            Pb.timeline.push(TL.step('arcade', { title: 'Zombie mode', mode: 'military', cfg: { mode: 'zombies', rounds: 8, title: 'ZOMBIE MODE', ability: 'sprint', killstreaks: 1 }, needs: 'm4', reward: 1000 }));
             Pb.timeline.push(TL.step('credits', { title: 'Credits', text: 'MODERN MILITARY SHOOTER\nMade with Notareal Game Studio' }));
-            return { engine: 'arcade', tab: 'arcade', template: t0, project: Pb, note: 'Modern military shooter: four campaign missions and a zombie finale, five weapons and a squad. Arcade tab for the game and its numbers, Characters tab for the cast.' };
+            return { engine: 'arcade', tab: 'arcade', template: t0, project: Pb, note: 'Modern military shooter: four campaign missions and a zombie finale, nine weapons, seven armour abilities, six killstreak rewards and a squad. Arcade tab for the game, its numbers, the armour ability, the three-slot perk loadout, the killstreak ladder and the hand-to-hand move list; Characters tab for the cast.' };
         }
         if (id === 'crafting_sim' && o.console === 'ds') { const Pb = cl(base), LE = node ? require('./nrlifeedit.js') : root.NRLifeEdit; Pb.meta.title = title; Pb.genre = id; Pb.theme = theme; Pb.bracelet = { cfg: { title, seed: o.seed || 7, startMoney: 60, days: 28 } }; if (LE) { Pb.bracelet.life = LE.seed(o.seed || 7); Pb.level3d = LE.level(Pb.bracelet.life, Pb); Pb.arcade = { mode: 'sandbox3d', cfg: { title: title || 'Friendship Town', theme: 'city', camera: 'third' } }; Pb.genre = 'platformer_3d'; } return { engine: 'bracelet', tab: 'bracelet', template: t, project: Pb, note: 'Friendship Bracelets (DS): a walkable 3D town (8 districts, 52 people, shops) with the bead-shop workbench; the 3D town and the bead ROM both export from the Bracelet tab.' }; }
         if (id === 'god_sim' && o.console === 'ds') { const Pg = cl(base); Pg.meta.title = title; Pg.genre = id; Pg.theme = theme; Pg.godsim = { cfg: { title, seed: o.seed || 7, pace: 25 } }; return { engine: 'godsim', tab: 'godsim', template: t, project: Pg, note: 'Cosmos Keeper (DS): 12-stage god sim from the Big Bang to the Singularity (evolution, household and incremental progression).' }; }

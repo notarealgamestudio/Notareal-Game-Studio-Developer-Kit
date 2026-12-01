@@ -54,8 +54,10 @@ function arcadeTab(main) {
             el('div', { class: 'row wrap' }, col('wall', 'Wall'), col('floor', 'Floor'), col('trim', 'Gold trim'), col('accent', 'Glow'), col('accent2', 'Second glow'), col('halo', 'Halo'), col('wing', 'Wings'), col('aura', 'Aura')),
             el('p', { class: 'hint' }, 'Every number and colour here is a live scene setting: it is saved with the project, used by Play and by the PC / Xbox export. The DS / N64 / PlayStation life-sim ROMs are not built yet, so there is no cartridge art to redraw.')));
     }
-    for (const [k, v] of Object.entries(def)) { if (k === 'enemyTypes' || k === 'celestial') continue; const cur = A.cfg[k] == null ? v : A.cfg[k];
+    for (const [k, v] of Object.entries(def)) { if (k === 'enemyTypes' || k === 'celestial' || k === 'perks') continue; const cur = A.cfg[k] == null ? v : A.cfg[k];
         fields.append(el('label', {}, k === 'color' ? 'Main colour ' : k === 'color2' ? 'Second colour ' : k.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase()) + ' ',
+            k === 'ability' ? el('select', { onchange: e => { A.cfg.ability = e.target.value; dirty = true; renderAll(); } }, ...NRArcade.ABILITIES.map(a => { const o = el('option', { value: a.id }, a.name); if (String(A.cfg.ability || NRArcade.DEFAULTS.military.ability) === a.id) o.selected = true; return o; })) :
+            k === 'killstreaks' ? el('input', { type: 'checkbox', checked: !!cur, onchange: e => { A.cfg.killstreaks = e.target.checked ? 1 : 0; dirty = true; } }) :
             k === 'sport' ? el('select', { onchange: e => { A.cfg.sport = e.target.value; dirty = true; renderAll(); } }, ...['skate', 'snow', 'bmx'].map(s => { const o = el('option', { value: s }, { skate: 'Skateboard', snow: 'Snowboard', bmx: 'BMX' }[s]); if ((A.cfg.sport || 'skate') === s) o.selected = true; return o; })) : typeof v === 'number' ? el('input', { type: 'number', value: cur, style: 'width:70px', onchange: e => { A.cfg[k] = +e.target.value; dirty = true; } }) : /^#/.test(v) ? el('input', { type: 'color', value: cur, onchange: e => { A.cfg[k] = e.target.value; dirty = true; } }) : el('input', { value: cur, onchange: e => { A.cfg[k] = e.target.value; dirty = true; } }))); }
     const songSel = (key, label, dflt) => el('label', {}, label + ' ', el('select', { onchange: e => { A.cfg[key] = +e.target.value; dirty = true; } }, ...[['0', '(none)'], ...(P.songs || []).slice(0, 8).map((s, i) => [String(i + 1), s.name || 'Song ' + (i + 1)])].map(([v, n]) => { const o = el('option', { value: v }, n); if (String(A.cfg[key] == null ? dflt : A.cfg[key]) === v) o.selected = true; return o; })));
     if (A.mode === 'gradius') fields.append(el('label', {}, 'Campaign ', el('strong', {}, 'Nova Run: four stages, carrier power-ups, a boss at the end of each')));
@@ -123,6 +125,7 @@ function arcadeTab(main) {
     const gt = (GENRES.types || []).find(g => g.id === P.genre), ms = ((MEASURED || {}).genres || {})[P.genre];
     if (gt) box.append(el('details', {}, el('summary', {}, '📚 Systems behind this game type'), el('p', { class: 'hint' }, `${gt.name} uses: ${(gt.systems || []).join(' · ') || '-'}.` + (ms ? ` Measured across ${ms.games} scanned games (${(ms.platforms || []).join(', ')}): median ${ms.medianMB} MB, ${ms.medianRoutines} routines, hardware use ${Object.entries(ms.hardwareShare || {}).map(([k, v]) => k + ' ' + v + '%').join(', ')}.` : '') + ' The Technique Library tab lists the numbers pulled from each ROM.')));
     if (A.mode === 'gradius' || A.mode === 'shmup' || A.mode === 'money' || A.mode === 'falling') box.append(el('div', { class: 'gfxpanel' }, el('h3', {}, A.mode === 'money' || A.mode === 'falling' ? '💰 Money Stackaz on a console' : '🚀 Nova Run on a console'), el('p', { class: 'hint' }, A.mode === 'money' || A.mode === 'falling' ? 'The falling-block board is playable on every console bench at that machine’s real screen size. DS is the native ROM export; NES, SNES and GBA have no native falling-block ROM in the studio yet.' : 'The four-stage campaign is playable on every console bench at that machine’s real screen size. DS is the native ROM export; NES, SNES and GBA have no native Nova Run ROM in the studio yet.'), stapleConsoles(P)));
+    if (A.mode === 'military') box.append(militaryTools(A));
     box.append(fields, el('div', { class: 'row' }, el('button', { class: 'go', onclick: playArcade }, '▶ Play'), el('button', { class: 'go', onclick: exportArcade }, '⬇ Export PC game page (.html)'), el('button', { class: 'go', onclick: exportArcadeDS }, '⬇ Export Nintendo DS ROM (.nds)'), A.mode === 'basketball' ? el('button', { class: 'go', onclick: exportBasketSnes }, '⬇ Export SNES ROM (.sfc)') : '', A.mode === 'combat' ? el('button', { class: 'go', onclick: () => exportArcadeSoft('n64') }, '⬇ Export Nintendo 64 ROM (.z64)') : '', A.mode === 'combat' ? el('button', { class: 'go', onclick: () => exportArcadeSoft('psx') }, '⬇ Export PlayStation (.exe)') : '', el('button', { class: 'alt', onclick: () => { P.arcade = null; dirty = true; renderAll(); } }, 'Pick another game')),
         el('p', { class: 'hint' }, 'The page works offline, with keyboard or an Xbox controller. The DS ROM has the game on the top screen and a touch panel on the bottom (score, minimap, controls). Copy it to roms/NDS on your RG DS Plus.'));
     main.append(box);
@@ -200,4 +203,76 @@ function builderTab(main) {
     const run = async () => { if (!ask.value.trim()) return; const r = await NRTools.agent(ask.value, ctx(), TPL.ai.kind !== 'none' ? aiClient() : null); out.textContent = (r.understood ? '(' + (r.source === 'ai' ? 'local AI' : 'keywords') + ')\n' : 'I did not understand. Tools I can use:\n' + NRTools.list().map(t => '• ' + t.about).join('\n')) + r.steps.map(s => (s.ok ? '✔ ' : '✘ ') + s.msg).join('\n'); if (P) { renderAssistKeep = true; } };
     let renderAssistKeep = false;
     box.append(el('h3', {}, '🛠 Assistant (uses the same tools as the buttons)'), el('p', { class: 'hint' }, 'It can build a whole game, change race settings, title and console, design weapons / armour / enemies from scanned RPG data, read the tables and vehicle handling you scanned, check and test the wasteland campaign, search the games you scanned, and export. It can only use the listed tools.'), ask, el('div', { class: 'row' }, el('button', { class: 'go', onclick: run }, 'Do it'), el('button', { class: 'alt', onclick: () => { out.textContent = NRTools.list().map(t => '• ' + t.id + ' - ' + t.about).join('\n'); } }, 'What can you do?')), out);
+}
+
+
+/* ---------------------------------------------------------------- the military shooter's own tools ---------------
+ * The three layers that make the war game read like a modern military shooter, edited on screen and saved in the
+ * project: the armour ability the soldier carries (Q), the killstreak ladder (R) and the hand-to-hand move list.
+ * NRArcade reads every one of these from P.arcade.cfg, so Play, the timeline, the assistant and the PC export agree. */
+function militaryTools(A) {
+    const Arc = NRArcade, C = A.cfg, box = el('div', { class: 'gfxpanel' });
+    if (!C.ability) C.ability = Arc.DEFAULTS.military.ability;
+    const ladder = () => {
+        const out = Arc.STREAKS.map(s => {
+            const f = (Array.isArray(C.streakList) ? C.streakList : []).filter(x => x && x.id === s.id)[0];
+            return { id: s.id, at: f && f.at != null ? f.at : s.at, on: !f || f.on !== false };
+        });
+        C.streakList = out;
+        return out;
+    };
+    const book = () => { if (!C.melee || typeof C.melee !== 'object') C.melee = {}; return C.melee; };
+    box.append(el('b', {}, '🎖 Armour ability, killstreak rewards and the move list'),
+        el('p', { class: 'hint' }, 'Pick the power the soldier carries (fired with Q on the keyboard), set the killstreak ladder (spent with R) and retune any hand-to-hand strike. Every number is saved in this project and is what Play and the PC export run.'));
+    box.append(el('div', { class: 'cards' }, ...Arc.ABILITIES.map(a => el('div', { class: 'card' + (C.ability === a.id ? ' on' : ''), onclick: () => { C.ability = a.id; dirty = true; renderAll(); } },
+        el('b', {}, a.name), el('small', {}, a.about),
+        el('span', { class: 'hint' }, a.dur ? Math.round(a.dur / 60) + 's on, ' + Math.round(a.cd / 60) + 's recharge' : 'no ability')))));
+    const slots = () => {
+        if (!Array.isArray(C.perks)) C.perks = [];
+        C.perks = C.perks.filter(id => Arc.PERKS.some(p => p.id === id)).slice(0, 3);
+        return C.perks;
+    };
+    const picked = slots();
+    box.append(el('p', { class: 'hint' }, 'Perks: three passive slots, chosen before a mission and saved in this project. They stack with the armour ability, so the loadout is the other half of how you play.'),
+        el('div', { class: 'cards' }, ...Arc.PERKS.map(p => {
+            const on = picked.indexOf(p.id) >= 0;
+            return el('div', { class: 'card' + (on ? ' on' : ''), title: on ? 'Equipped - click to take it off' : 'Click to equip (three slots)', onclick: () => {
+                const list2 = slots(), at = list2.indexOf(p.id);
+                if (at >= 0) list2.splice(at, 1);
+                else if (list2.length < 3) list2.push(p.id);
+                else { notify('Three perk slots are full - take one off first.'); return; }
+                dirty = true; renderAll();
+            } }, el('b', {}, p.name), el('small', {}, p.about));
+        })));
+    const rows = el('table', { class: 'tbl' }, el('tr', {}, el('th', {}, 'Reward'), el('th', {}, 'Kills'), el('th', {}, 'On'), el('th', {}, 'What it does')));
+    const list = ladder();
+    for (const s of Arc.STREAKS) {
+        const cur = list.filter(x => x.id === s.id)[0];
+        rows.append(el('tr', {}, el('td', {}, s.name),
+            el('td', {}, el('input', { type: 'number', min: 1, max: 60, value: cur.at, style: 'width:60px', onchange: e => { cur.at = Math.max(1, Math.min(60, Math.round(+e.target.value || s.at))); dirty = true; } })),
+            el('td', {}, el('input', { type: 'checkbox', checked: cur.on, onchange: e => { cur.on = e.target.checked; dirty = true; } })),
+            el('td', { class: 'hint' }, s.about)));
+    }
+    box.append(el('p', { class: 'hint' }, 'Killstreak rewards: kills climb the ladder and the next reward waits until R spends it.'), rows);
+    const mv = el('table', { class: 'tbl' }, el('tr', {}, el('th', {}, 'Strike'), el('th', {}, 'Key'), el('th', {}, 'Damage'), el('th', {}, 'Reach'), el('th', {}, 'Frames'), el('th', {}, '')));
+    const B = book();
+    for (const id of Object.keys(Arc.MELEE)) {
+        const d = Arc.MELEE[id], cur = Object.assign({}, d, B[id] || {});
+        const num = (k, min, max, step) => el('input', { type: 'number', min: min, max: max, step: step || 1, value: cur[k] == null ? d[k] : cur[k], style: 'width:64px', onchange: e => {
+            const v = +e.target.value;
+            B[id] = Object.assign({}, d, B[id] || {});
+            B[id][k] = isFinite(v) ? Math.max(min, Math.min(max, v)) : d[k];
+            dirty = true;
+        } });
+        mv.append(el('tr', {}, el('td', {}, d.name), el('td', { class: 'hint' }, d.key),
+            el('td', {}, num('dmg', 0, 30, .1)), el('td', {}, num('reach', .4, 8, .1)), el('td', {}, num('frames', 4, 60, 1)),
+            el('td', {}, el('button', { class: 'mini alt', onclick: () => { delete C.melee[id]; dirty = true; renderAll(); } }, '↺'))));
+    }
+    box.append(el('p', { class: 'hint' }, 'The move list: the campaign starts with Bmac unarmed, so these strikes are the first weapon you have. Up+X is the launcher (it puts an enemy in the air, where the next strike lands harder), Down+Z the low kick, Z+X the throw.'), mv,
+        el('div', { class: 'row wrap' },
+            el('button', { class: 'alt', onclick: () => { C.streakList = Arc.STREAKS.map(s => ({ id: s.id, at: s.at, on: true })); dirty = true; renderAll(); } }, 'Reset the killstreak ladder'),
+            el('button', { class: 'alt', onclick: () => { C.melee = {}; dirty = true; renderAll(); } }, 'Reset the move list'),
+            el('button', { class: 'alt', onclick: () => { C.perks = []; dirty = true; renderAll(); } }, 'Clear the loadout'),
+            el('button', { class: 'alt', onclick: () => { C.ability = Arc.DEFAULTS.military.ability; C.abilityPower = 100; C.killstreaks = 1; C.streakEase = 100; C.perks = []; dirty = true; renderAll(); } }, 'Reset the ability, the loadout and the ladder speed')));
+    return box;
 }

@@ -51,7 +51,7 @@ t('it has a title screen, four missions and the zombie finale', () => {
 t('enemies, weapons and the areas they are in', () => {
     ok(A.MISSIONS.length >= 4, 'the engine has at least four missions');
     ok(A.MISSIONS.every(m => m.enemies > 0 && m.brief && m.areas.length === 4 && m.find.length >= 1), 'every mission has enemies, a briefing, four named areas and weapons to find');
-    ok(A.WEAPONS.length === 5, 'five weapons, got ' + A.WEAPONS.length);
+    ok(A.WEAPONS.length === 9, 'nine weapons, got ' + A.WEAPONS.length);
     ok(A.WEAPONS.every(w => w.name && w.dmg > 0 && w.mag > 0), 'every weapon has damage and a magazine');
     const g = A.military({ mode: 'campaign', mission: 0, health: 100 }, { seed: 4 });
     ok(g.s.en.length > 0, 'soldiers are on the map');
@@ -229,6 +229,166 @@ t('a headless bot wins every mission from the unarmed start', () => {
         ok(s.guns.length > 0, 'mission ' + (m + 1) + ': it found a weapon on the way');
         g.draw(ctx());
     }
+});
+
+
+/* ------------------------------------------------------------------ the depth layers (Halo: Reach, Black Ops, 3D fighting) */
+const fresh = (cfg, seed) => {
+    const g = A.military(Object.assign({}, P.arcade.cfg, { mission: 0, single: true }, cfg || {}), { seed: seed || 4 }), s = g.s;
+    let f = 0; while (s.brief > 0 && f++ < 300) g.step({ z: true });
+    for (let i = 0; i < 40; i++) g.step({});          /* let the briefing's own jab finish */
+    s.en = []; s.hp = 100; s.shield = s.shieldMax; s.status = 'play';
+    s.kills = 0; s.streakKills = 0; s.pending = 0; s.doneStreaks = [];
+    return { g: g, s: s };
+};
+/* a point d tiles in front of Bmac, where a strike can reach */
+const ahead = (g, d) => ({ x: g.s.x + Math.cos(g.s.a) * d, y: g.s.y + Math.sin(g.s.a) * d });
+
+t('seven armour abilities, each doing its own job (Halo: Reach style)', () => {
+    ok(A.ABILITIES.length === 8 && A.ABILITIES.filter(a => a.dur > 0).length === 7, 'seven abilities plus None, got ' + A.ABILITIES.length);
+    ok(A.ABILITIES.map(a => a.id).join() === 'none,sprint,camo,jet,lock,bubble,decoy,evade', 'the Reach set is there, got ' + A.ABILITIES.map(a => a.id).join());
+    const boom = (ability, on) => {
+        const r2 = fresh({ ability: ability });
+        if (on) r2.g.step({ q: true });
+        r2.s.nade = { x: r2.s.x, y: r2.s.y, dx: 0, dy: 0, t: 1 };
+        for (let i = 0; i < 3; i++) r2.g.step({});
+        return r2.s;
+    };
+    const plain = boom('lock', false);
+    ok(plain.shield < plain.shieldMax, 'without the ability a grenade at your feet takes shield, ' + plain.shield.toFixed(0));
+    const locked = boom('lock', true);
+    ok(locked.lock > 0 || locked.abCd > 0, 'Q fires the ability');
+    ok(locked.shield === locked.shieldMax && locked.hp === 100, 'armour lock stopped it, shield ' + locked.shield.toFixed(0) + ' hp ' + locked.hp);
+    const dome = boom('bubble', true);
+    ok(dome.shield === dome.shieldMax && dome.bubble < 45, 'the drop shield soaked the blast instead, ' + dome.bubble + ' of the dome left');
+    const jet = fresh({ ability: 'jet' }); jet.g.step({ q: true });
+    for (let i = 0; i < 20; i++) jet.g.step({});
+    ok(jet.s.height > .3, 'the jet pack lifted Bmac off the floor, height ' + jet.s.height.toFixed(2));
+    const hol = fresh({ ability: 'decoy' }); hol.g.step({ q: true });
+    ok(hol.s.friends.some(f => f.decoy), 'the hologram is standing there as a target');
+    const ev = fresh({ ability: 'evade' }); ev.g.step({ q: true });
+    ok(ev.s.dash > 0 && ev.s.abCd > 0, 'evade fires and goes on its recharge clock, ' + ev.s.abCd + ' frames');
+});
+
+t('kills climb the killstreak ladder and R spends the reward (Black Ops style)', () => {
+    ok(A.STREAKS.length === 6 && A.STREAKS.map(s => s.id).join() === 'uav,care,sentry,napalm,chopper,dogs', 'six rewards, got ' + A.STREAKS.map(s => s.id).join());
+    const r2 = fresh({ killstreaks: 1, streakEase: 10, ability: 'none' });
+    ok(r2.s.streakKills === 0 && r2.s.pending === 0, 'the ladder starts empty');
+    for (let i = 0; i < 3; i++) r2.s.en.push({ x: r2.s.x + Math.cos(r2.s.a) * (1.2 + i * .15), y: r2.s.y + Math.sin(r2.s.a) * (1.2 + i * .15), hp: .1, type: 'soldier', cd: 1e9 });
+    r2.g.step({ z: true });
+    ok(r2.s.kills === 3, 'all three targets went down from one strike, ' + r2.s.kills);
+    ok(r2.s.pending && A.STREAKS.some(s => s.id === r2.s.pending), 'a reward is waiting, ' + r2.s.pending);
+    r2.g.step({ r: true });
+    ok(r2.s.pending === 0, 'R spent the reward');
+    ok(r2.s.sentry > 0 || r2.s.uav > 0 || r2.s.chopper > 0 || r2.s.burn > 0, 'and its effect is live');
+    /* a project can switch the whole ladder off */
+    const off = fresh({ killstreaks: 0, ability: 'none' });
+    off.s.en = [Object.assign(ahead(off.g, 1.2), { hp: .1, type: 'soldier', cd: 1e9 })];
+    off.g.step({ z: true });
+    ok(off.s.kills === 1 && off.s.pending === 0, 'with killstreaks off a kill gives no reward');
+});
+
+t('the move list is editable and a launcher sets up a juggle (3D fighting style)', () => {
+    ok(A.MELEE.launcher && A.MELEE.low, 'the knee launcher and the low kick are in the move list');
+    const r2 = fresh({ ability: 'none', melee: { jab: { dmg: 9 } } });
+    r2.s.en = [Object.assign(ahead(r2.g, 1.2), { hp: 999, type: 'soldier', cd: 1e9 })];
+    const before = r2.s.en[0].hp;
+    r2.g.step({ z: true });
+    ok(Math.abs((before - r2.s.en[0].hp) - 9) < .01, 'a project that sets the jab to 9 damage gets 9, got ' + (before - r2.s.en[0].hp).toFixed(2));
+    const jabAt = air => {
+        const q2 = fresh({ ability: 'none' });
+        q2.s.en = [Object.assign(ahead(q2.g, 1.2), { hp: 999, type: 'soldier', cd: 1e9 })];
+        if (air) q2.s.en[0].air = 40;
+        const b = q2.s.en[0].hp;
+        q2.g.step({ z: true });
+        return b - q2.s.en[0].hp;
+    };
+    const grounded = jabAt(false), airborne = jabAt(true);
+    ok(airborne > grounded * 1.4, 'a target still in the air takes the juggle bonus: ' + airborne.toFixed(2) + ' vs ' + grounded.toFixed(2));
+    const L = fresh({ ability: 'none' });
+    L.s.en = [Object.assign(ahead(L.g, 1.2), { hp: 999, type: 'soldier', cd: 1e9 })];
+    L.g.step({ ArrowUp: true, x: true });
+    ok(L.s.en[0].air > 0, 'Up+X is the knee launcher and it puts the target in the air, ' + L.s.en[0].air);
+    for (let i = 0; i < 60; i++) L.g.step({});
+    ok(L.s.en[0].air === 0, 'and it comes back down');
+});
+
+
+t('perks: three passive slots, and each one changes the fight (Black Ops style)', () => {
+    ok(A.PERKS.length === 6, 'six perks, got ' + A.PERKS.length);
+    ok(A.PERKS.map(p2 => p2.id).join() === 'lightweight,scavenger,hardline,flak,second,marathon', 'the loadout list is ' + A.PERKS.map(p2 => p2.id).join());
+    ok(A.perk('flak') && A.perk('flak').name === 'Flak Jacket', 'a perk can be looked up by id');
+
+    /* Lightweight: one frame of walking covers a quarter more ground */
+    const walk = perks => {
+        const r2 = fresh({ ability: 'none', perks: perks, killstreaks: 0 });
+        const x0 = r2.s.x, y0 = r2.s.y;
+        r2.g.step({ ArrowUp: true });
+        return Math.hypot(r2.s.x - x0, r2.s.y - y0);
+    };
+    const plod = walk([]), light = walk(['lightweight']);
+    ok(light > plod * 1.2, 'lightweight walks faster: ' + light.toFixed(4) + ' vs ' + plod.toFixed(4));
+
+    /* Flak Jacket: the same grenade at your feet hurts half as much */
+    const bang = perks => {
+        const r2 = fresh({ ability: 'none', perks: perks });
+        r2.s.nade = { x: r2.s.x, y: r2.s.y, dx: 0, dy: 0, t: 1 };
+        for (let i = 0; i < 3; i++) r2.g.step({});
+        return r2.s.shieldMax - r2.s.shield;
+    };
+    const soft = bang([]), hard = bang(['flak']);
+    ok(Math.abs(hard - soft / 2) < .01, 'flak jacket halves the blast: ' + hard + ' vs ' + soft);
+
+    /* Scavenger: a kill brings a magazine back on the gun you carry */
+    const ammo = perks => {
+        const r2 = fresh({ ability: 'none', perks: perks, killstreaks: 0 });
+        r2.s.guns = [{ id: 'rifle', mag: 30, reserve: 100 }]; r2.s.w = 0;
+        r2.s.en = [Object.assign(ahead(r2.g, 1.2), { hp: .1, type: 'soldier', cd: 1e9 })];
+        r2.g.step({ z: true });
+        return r2.s.guns[0].reserve - 100;
+    };
+    const plainAmmo = ammo([]), scavAmmo = ammo(['scavenger']);
+    ok(scavAmmo > plainAmmo + 20, 'scavenger brings more ammo back: ' + scavAmmo + ' vs ' + plainAmmo);
+
+    /* Hardline: the first reward arrives a kill earlier */
+    const ladderAt = perks => {
+        const r2 = fresh({ ability: 'none', perks: perks, killstreaks: 1, streakEase: 100 });
+        r2.s.en = [];
+        for (let i = 0; i < 2; i++) r2.s.en.push(Object.assign(ahead(r2.g, 1.2 + i * .1), { hp: .1, type: 'soldier', cd: 1e9 }));
+        r2.g.step({ z: true });
+        return r2.s.pending;
+    };
+    ok(ladderAt([]) === 0, 'two kills alone earn nothing, the UAV is at three');
+    ok(ladderAt(['hardline']) === 'uav', 'with hardline two kills already earn the UAV, got ' + ladderAt(['hardline']));
+
+    /* Second Chance: the first death in a mission is a knock-down */
+    const down = perks => {
+        const r2 = fresh({ ability: 'none', perks: perks });
+        r2.s.hp = 0;
+        r2.g.step({});
+        return r2.s.status;
+    };
+    ok(down([]) === 'lose', 'without the perk zero health ends the mission');
+    const sc = fresh({ ability: 'none', perks: ['second'] });
+    sc.s.hp = 0; sc.g.step({});
+    ok(sc.s.status === 'play' && sc.s.hp === 40, 'second chance gets Bmac up on 40 health, status ' + sc.s.status + ' hp ' + sc.s.hp);
+    sc.s.hp = 0; sc.g.step({});
+    ok(sc.s.status === 'lose', 'and it only works once a mission');
+
+    /* Marathon: the ability comes back sooner */
+    const cd = perks => {
+        const r2 = fresh({ ability: 'sprint', perks: perks });
+        r2.g.step({ q: true });
+        return r2.s.abCd;
+    };
+    const slowCd = cd([]), fastCd = cd(['marathon']);
+    ok(fastCd < slowCd * .7, 'marathon recharges the ability faster: ' + fastCd + ' vs ' + slowCd);
+
+    /* three slots, and only perks the engine knows */
+    const r3 = fresh({ ability: 'none', perks: ['lightweight', 'flak', 'second', 'marathon', 'nonsense'] });
+    ok(r3.s.perks.length === 3 && r3.s.perks.indexOf('nonsense') < 0, 'only three real perks make the loadout, got ' + r3.s.perks.join());
+    const none = fresh({ ability: 'none', perks: [] });
+    ok(none.s.perks.length === 0, 'an empty loadout is allowed');
 });
 
 console.log('\n' + pass + ' pass, ' + fail + ' fail');

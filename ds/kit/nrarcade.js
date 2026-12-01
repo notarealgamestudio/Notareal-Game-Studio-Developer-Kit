@@ -21,7 +21,7 @@
         memory: { title: 'Pair Up', pairs: 8, cols: 4, tries: 20, color: '#4ae87a', color2: '#f58a42' },
         sim: { title: 'Little Town', w: 16, h: 12, cash: 600, goalPop: 120, color: '#4ae87a', color2: '#f5c542' },
         paint: { title: 'Color Me', picture: 'house', color: '#ff7aa8', color2: '#4ae8ff' },
-        military: { title: 'Task Force', mode: 'campaign', mission: 0, rounds: 10, health: 100, shield: 60, color: '#8ab070', color2: '#e8c84a' },
+        military: { title: 'Task Force', mode: 'campaign', mission: 0, rounds: 10, health: 100, shield: 60, ability: 'sprint', abilityPower: 100, killstreaks: 1, streakEase: 100, perks: [], color: '#8ab070', color2: '#e8c84a' },
         craft: { title: 'Friendship Bracelets', threads: 5, rows: 6, perDay: 4, days: 14, cash: 40, rent: 30, goalCash: 1200, color: '#e84a8a', color2: '#f5c542' },
         hoops: { title: 'Hoop Shot', seconds: 60, goal: 12, meterSpeed: 2.2, color: '#f58a42', color2: '#ffffff' },
         combat: { title: 'Scrap Run', laps: 2, rivals: 5, hp: 100, rivalHp: 30, missiles: 3, mines: 2, gunDamage: 4, missileDamage: 18, mineDamage: 22, maxSpeed: 150, curves: 2, timeLimit: 150, difficulty: 1, color: '#4ae8ff', color2: '#ff5a5a' },
@@ -41,7 +41,7 @@
         memory: { name: 'Memory pairs', controls: 'D-pad move, A flip', genres: ['memory_puzzle', 'minigames'] },
         sim: { name: 'Town / city builder', controls: 'D-pad cursor, A build, B change building', genres: ['city_builder', 'god_sim'] },
         paint: { name: 'Coloring book', controls: 'D-pad cursor, A paint, B next colour', genres: ['coloring_book'] },
-        military: { name: 'Military shooter (campaign + zombie mode)', controls: 'Up/Down move, Left/Right turn, hold Shift to strafe, Space jump, Ctrl crouch, Z fire / jab, X reload / kick, Up+Z uppercut, Down+X sweep, Z+X throw, V melee, C swap weapon (or block when unarmed), Up+Down grenade, walk over a weapon to pick it up', genres: ['military_shooter', 'shooter_fps', 'shooter_tps'] },
+        military: { name: 'Military shooter (campaign + zombie mode)', controls: 'Up/Down move, Left/Right turn, hold Shift to strafe, Space jump, Ctrl crouch, Z fire / jab, X reload / kick, Up+Z uppercut, Down+X sweep, Z+X throw, Up+X knee launcher, Down+Z low kick, V melee, C swap weapon (or block when unarmed), Up+Down grenade, Q armour ability, R killstreak reward, walk over a weapon to pick it up', genres: ['military_shooter', 'shooter_fps', 'shooter_tps'] },
         craft: { name: 'Bracelet shop (jewelry life sim)', controls: 'Z take order / tie knot, X turn away / back, C thread shop, D-pad pick threads', genres: ['crafting_sim'] },
         hoops: { name: 'Basketball shooting', controls: 'A to stop the meter, Left/Right aim', genres: ['basketball'] },
         combat: { name: 'Vehicle combat (armed vehicle combat / arcade kart racing items)', controls: 'Up gas, Down brake, Left/Right steer, hold Z machine gun, X homing missile, C drop a mine', genres: ['vehicle_combat'] },
@@ -651,7 +651,11 @@
         { id: 'smg', name: 'MP5 SMG', dmg: 1.4, rate: 5, mag: 30, spread: .06, pellets: 1, cost: 500, reserve: 150 },
         { id: 'rifle', name: 'M4 Rifle', dmg: 2.4, rate: 7, mag: 30, spread: .03, pellets: 1, cost: 900, reserve: 120 },
         { id: 'shotgun', name: 'Shotgun', dmg: 1.6, rate: 34, mag: 6, spread: .16, pellets: 6, cost: 1200, reserve: 36 },
-        { id: 'sniper', name: 'Sniper', dmg: 9, rate: 50, mag: 5, spread: .004, pellets: 1, cost: 1800, reserve: 25 }
+        { id: 'sniper', name: 'Sniper', dmg: 9, rate: 50, mag: 5, spread: .004, pellets: 1, cost: 1800, reserve: 25 },
+        { id: 'ak', name: 'AK-47', dmg: 2.8, rate: 8, mag: 30, spread: .045, pellets: 1, cost: 1100, reserve: 120 },
+        { id: 'dmr', name: 'M14 DMR', dmg: 4.2, rate: 14, mag: 20, spread: .012, pellets: 1, cost: 1400, reserve: 80 },
+        { id: 'lmg', name: 'M60 LMG', dmg: 2.2, rate: 4, mag: 100, spread: .07, pellets: 1, cost: 1500, reserve: 300 },
+        { id: 'magnum', name: 'Python', dmg: 5.5, rate: 28, mag: 6, spread: .03, pellets: 1, cost: 600, reserve: 42 }
     ];
     A.MISSIONS = [
         { name: 'Insertion', brief: 'Clear the compound and reach the extraction point.', goal: 'extract', size: 18, enemies: 7, intel: 0, guards: 3, find: ['pistol', 'rifle'], areas: ['Beach landing', 'Compound gate', 'Courtyard', 'Extraction'] },
@@ -668,8 +672,48 @@
         upper: { name: 'Uppercut', key: 'Up+Z', dmg: 5.4, reach: 2.1, arc: .6, frames: 18, stun: 45 },
         kick: { name: 'Hook kick', key: 'X', dmg: 4.2, reach: 2.7, arc: .5, frames: 16, stun: 20 },
         sweep: { name: 'Low sweep', key: 'Down+X', dmg: 3.4, reach: 2.7, arc: .7, frames: 18, stun: 55 },
-        throw: { name: 'Throw', key: 'Z+X', dmg: 9, reach: 1.6, arc: .9, frames: 26, stun: 70 }
+        throw: { name: 'Throw', key: 'Z+X', dmg: 9, reach: 1.6, arc: .9, frames: 26, stun: 70 },
+        launcher: { name: 'Knee launcher', key: 'Up+X', dmg: 3.2, reach: 2.4, arc: .5, frames: 20, stun: 0, launch: 46 },
+        low: { name: 'Low kick', key: 'Down+Z', dmg: 2.4, reach: 2.5, arc: .65, frames: 12, stun: 0, low: 1 }
     };
+    /* ---------------------------------------------------------------- armour abilities (Halo: Reach style) */
+    /* One power per soldier, fired with Q and recharging on a timer. Every number here is the default; the Arcade tab
+     * edits the chosen ability and the cooldown scale, and a project can ship its own list. */
+    A.ABILITIES = [
+        { id: 'none', name: 'None', dur: 0, cd: 0, color: '#8a8a8a', about: 'No armour ability: the shooter as it always played.' },
+        { id: 'sprint', name: 'Sprint', dur: 150, cd: 210, spd: 1.7, color: '#4ae8ff', about: 'Run at nearly twice the speed for a few seconds: close the gap or break contact.' },
+        { id: 'camo', name: 'Active Camo', dur: 600, cd: 900, color: '#7affc0', about: 'Soldiers cannot pick you out and shoot far less accurately; taking a hit ends it.' },
+        { id: 'jet', name: 'Jet Pack', dur: 120, cd: 360, lift: .05, color: '#ffb23a', about: 'Lift off the ground and shoot from above the crates.' },
+        { id: 'lock', name: 'Armour Lock', dur: 120, cd: 480, emp: 2.6, color: '#c0a0ff', about: 'Invincible but frozen; when it ends a burst stuns everyone around you.' },
+        { id: 'bubble', name: 'Drop Shield', dur: 420, cd: 720, heal: .25, color: '#6cf', about: 'A dome that soaks damage and slowly heals you while it lasts.' },
+        { id: 'decoy', name: 'Hologram', dur: 480, cd: 600, color: '#9fe', about: 'A double that the enemy shoots instead of you.' },
+        { id: 'evade', name: 'Evade', dur: 30, cd: 240, spd: 2.6, color: '#ffd24a', about: 'A very fast short roll in the direction you are moving.' }
+    ];
+    A.ability = id => A.ABILITIES.filter(a => a.id === id)[0] || A.ABILITIES[0];
+    /* ---------------------------------------------------------------- killstreak rewards (Black Ops style) */
+    /* Kills earn rewards that unlock in order; R spends the one waiting. The Arcade tab edits every threshold and can
+     * switch any of them off, so a project can run a bare campaign or a full streak ladder. */
+    A.STREAKS = [
+        { id: 'uav', name: 'UAV', at: 3, dur: 1200, about: 'Marks every enemy on the compass for twenty seconds.' },
+        { id: 'care', name: 'Care Package', at: 4, about: 'A fresh weapon and a grenade, dropped where you stand.' },
+        { id: 'sentry', name: 'Sentry Gun', at: 5, dur: 900, dmg: 2.4, about: 'A turret that shoots whatever comes near it.' },
+        { id: 'napalm', name: 'Napalm Strike', at: 6, dmg: 2.2, about: 'Burns a long strip of ground in front of you.' },
+        { id: 'chopper', name: 'Chopper Gunner', at: 8, dur: 600, dmg: 3, about: 'A gunship cuts down the enemy around you.' },
+        { id: 'dogs', name: 'Attack Dogs', at: 10, dur: 900, about: 'Three dogs hunt the enemy for you.' }
+    ];
+    A.streak = id => A.STREAKS.filter(x => x.id === id)[0] || A.STREAKS[0];
+    /* ---------------------------------------------------------------- perks: passive loadout slots (Black Ops style) */
+    /* Three are carried into a mission, chosen in the Arcade tab and saved with the project. Each one is a small rule the
+     * engine applies for the whole run, so a loadout changes how the fight plays instead of only the numbers. */
+    A.PERKS = [
+        { id: 'lightweight', name: 'Lightweight', short: 'LGT', about: 'Move a quarter faster with the same kit: the difference between clearing a doorway and dying in it.' },
+        { id: 'scavenger', name: 'Scavenger', short: 'SCV', about: 'Every body you drop refills a magazine on every gun you carry.' },
+        { id: 'hardline', name: 'Hardline', short: 'HDL', about: 'Killstreak rewards come one kill earlier.' },
+        { id: 'flak', name: 'Flak Jacket', short: 'FLK', about: 'Explosions do half damage: grenades at your feet stop being a death sentence.' },
+        { id: 'second', name: 'Second Chance', short: '2ND', about: 'The first time you would go down you get back up on 40 health. Once a mission.' },
+        { id: 'marathon', name: 'Marathon', short: 'MTH', about: 'The armour ability recharges 40% faster.' }
+    ];
+    A.perk = id => A.PERKS.filter(x => x.id === id)[0] || null;
     A.FISTS = { id: 'fists', name: 'Fists', dmg: 0, rate: 12, mag: 0, reserve: 0, spread: 0, pellets: 1 };
     /* A headless bot for the campaign: it plays with the same keys a person has (turn, walk, fire, punch), reading the
      * mission's own map to reach the weapon, the enemies, the intel and the extraction point. Deterministic for a seed,
@@ -749,6 +793,12 @@
     };
     A.military = (cfg, o) => {
         const C = Object.assign({}, A.DEFAULTS.military, cfg), r = rng(o.seed || 1), Z = C.mode === 'zombies';
+        /* the strike list the game actually uses: A.MELEE with whatever the project changed in the Arcade tab */
+        const MOVES = {};
+        for (const id of Object.keys(A.MELEE)) MOVES[id] = Object.assign({}, A.MELEE[id], (C.melee && C.melee[id]) || {});
+        /* the three perk slots this mission runs with (at most three, and only ids the engine knows) */
+        const PERKS = (Array.isArray(C.perks) ? C.perks : []).filter(id => A.perk(id)).slice(0, 3);
+        const hasPerk = id => PERKS.indexOf(id) >= 0;
         const CA = A.militaryCast(C);   /* Bmac, the squad and the enemy commander from the Characters tab */
         let mi = Math.min(C.mission || 0, A.MISSIONS.length - 1), N, M, s;
         const wallAt = (x, y) => { const row = M[Math.floor(y)]; return !row || row[Math.floor(x)] !== 0; };
@@ -800,6 +850,12 @@
                 buyPad: { x: N / 2 + 2.5, y: N / 2 + .5 }, exit: { x: N - 2.5, y: N - 2.5 }, item: m.intel ? { x: N - 3.5, y: 2.5 } : null,
                 pickups: [], area: -1, height: 0, vz: 0, crouch: 0, block: 0, strike: 0, strikeId: '', butt: 0, combo: 0, comboT: 0, lastStrike: '', shake: 0, t: 0, tracers: [] };
             s.shield = s.shieldMax;
+            /* the armour ability and the killstreak ladder: fresh every mission, like the map */
+            s.ability = A.ability(C.ability); s.abCd = 0; s.abT = 0; s.lastQ = false; s.lastR = false;
+            s.sprint = 0; s.camo = 0; s.jet = 0; s.lock = 0; s.bubble = 0; s.bubbleT = 0; s.dash = 0;
+            s.streakKills = 0; s.pending = 0; s.doneStreaks = []; s.uav = 0; s.sentry = 0; s.chopper = 0; s.burn = 0;
+            s.perks = PERKS.slice(); s.usedSecond = 0;
+            s.sentryX = s.x; s.sentryY = s.y;
             s.hero = CA.hero ? CA.hero.name : ''; s.look = CA.hero;
             s.friends = [];
             CA.allies.forEach((look, i) => { const dx = 1.8 + i * 1.0, x = s.x + dx, y = s.y + .8, at = free(x, y) ? [x, y] : spawnPoint(2); s.friends.push({ x: at[0], y: at[1], hp: 100, max: 100, down: 0, cd: 26 + i * 14, hit: 0, name: look.name, look: look }); });
@@ -816,10 +872,18 @@
         const armed = () => s.guns.length > 0;
         const gun = () => armed() ? A.WEAPONS.find(w => w.id === s.guns[s.w].id) : A.FISTS;
         const say = (m, n) => { s.msg = m; s.msgT = n || 100; };
-        const downed = e => { if (e.type === 'boss') { s.score += 1500; say((e.name || 'THE COMMANDER').toUpperCase() + ' IS DOWN', 160); return; } s.score += Z ? 60 : 100; };
+        const downed = e => {
+            if (hasPerk('scavenger') && !Z) for (const gg of s.guns) { const w4 = A.WEAPONS.filter(x => x.id === gg.id)[0] || A.FISTS; gg.reserve += w4.mag; }
+            award(); if (e.type === 'boss') { s.score += 1500; say((e.name || 'THE COMMANDER').toUpperCase() + ' IS DOWN', 160); return; } s.score += Z ? 60 : 100; };
         const hurtFriend = (f, n) => { if (!f || f.down > 0) return; f.hp -= n; f.hit = 8; if (f.hp <= 0) { f.hp = 0; f.down = 900; say(f.name.toUpperCase() + ' IS DOWN', 90); } };
         /* shielded shooter style shields: they soak the hit first and recharge when you break contact */
-        const hurt = n => { const t = Math.min(s.shield, n); s.shield -= t; s.hp -= n - t; s.regen = 150; s.hurt = 10; s.shake = Math.max(s.shake, 4); };
+        const hurt = (n, boom) => {
+            if (boom && hasPerk('flak')) n *= .5;          /* flak jacket: explosions do half damage */
+            if (s.lock > 0) { s.shake = Math.max(s.shake, 3); return; }                  /* armour lock: nothing gets through */
+            if (s.bubble > 0) { const b = Math.min(s.bubble, n); s.bubble -= b; n -= b; if (n <= 0) { s.shake = Math.max(s.shake, 2); return; } }
+            const t = Math.min(s.shield, n); s.shield -= t; s.hp -= n - t; s.regen = 150; s.hurt = 10; s.shake = Math.max(s.shake, 4);
+            if (s.camo > 0) s.camo = Math.min(s.camo, 20);                              /* a hit breaks camouflage */
+        };
         const addEnemy = (hp) => { const [x, y] = spawnPoint(8); s.en.push({ x, y, hp, cd: 0, type: 'zombie', sp: .018 + Math.min(.02, s.round * .0012) }); };
         const reloadNow = () => { if (!armed()) return; const g = s.guns[s.w], w = gun(); if (s.reload || g.mag >= w.mag || g.reserve <= 0) return; s.reload = 60; };
         const fire = () => {
@@ -836,20 +900,81 @@
         };
         /* a landed strike: limbs from A.MELEE, a combo multiplier while the chain keeps landing, a throw at close range */
         const meleeHit = id => {
-            const Mv = A.MELEE[id]; let hit = false;
+            const Mv = MOVES[id]; let hit = false;
             for (const e of s.en) { if (e.hp <= 0) continue; const d = dist(e.x, e.y, s.x, s.y); if (d > Mv.reach) continue; const ang = Math.atan2(e.y - s.y, e.x - s.x), da = Math.abs(((ang - s.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (da > Mv.arc) continue;
-                e.hp -= Mv.dmg * (1 + Math.min(4, s.combo) * .2); e.hit = 8; e.stun = Math.max(e.stun || 0, Mv.stun); hit = true; s.shake = 6; if (e.hp <= 0) { s.kills++; downed(e); } }
+                const jug = (e.air || 0) > 0 ? 1.6 : 1;   /* a target still in the air takes the juggle bonus */
+                e.hp -= Mv.dmg * (1 + Math.min(4, s.combo) * .2) * jug; e.hit = 8; e.stun = Math.max(e.stun || 0, Mv.stun);
+                if (Mv.launch) e.air = Mv.launch; hit = true; s.shake = 6; if (e.hp <= 0) { s.kills++; downed(e); } }
             if (hit) { s.combo++; s.comboT = 48; s.score += 15 * s.combo; if (s.combo >= 3) say(s.combo + ' HIT COMBO', 60); }
         };
         const strike = k => {
             if (s.strike > 0) return;
             const up = !!k.ArrowUp, down = !!k.ArrowDown, both = !!k.z && !!k.x;
-            let id = both ? 'throw' : k.z ? (up ? 'upper' : (s.lastStrike === 'jab' && s.comboT > 0 ? 'cross' : 'jab')) : (down ? 'sweep' : 'kick');
+            let id = both ? 'throw' : k.z ? (up ? 'upper' : down ? 'low' : (s.lastStrike === 'jab' && s.comboT > 0 ? 'cross' : 'jab')) : (up ? 'launcher' : down ? 'sweep' : 'kick');
             if (id === 'throw' && !s.en.some(e => e.hp > 0 && dist(e.x, e.y, s.x, s.y) < 1.7)) id = 'jab';
-            s.strike = A.MELEE[id].frames; s.strikeId = id; meleeHit(id); s.lastStrike = id;
+            s.strike = (MOVES[id] || MOVES.jab).frames; s.strikeId = id; meleeHit(id); s.lastStrike = id;
         };
         /* shielded shooter melee: a rifle butt when you have a gun, heavy and short, knocking the target out of the fight for a moment */
         const butt = () => { if (s.butt > 0) return; s.butt = 26; let hit = false; for (const e of s.en) { if (e.hp <= 0) continue; const d = dist(e.x, e.y, s.x, s.y), ang = Math.atan2(e.y - s.y, e.x - s.x), da = Math.abs(((ang - s.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (d < 2.1 && da < .6) { e.hp -= 7; e.hit = 8; e.stun = Math.max(e.stun || 0, 30); hit = true; s.shake = 8; if (e.hp <= 0) { s.kills++; downed(e); } } } if (hit) { s.score += 25; say('MELEE', 40); } };
+        /* ---- armour ability + killstreak rewards ------------------------------------------------------------ */
+        const abScale = () => Math.max(.2, (C.abilityPower == null ? 100 : C.abilityPower) / 100);
+        const activate = () => {
+            const a = s.ability; if (!a || !a.dur || s.abCd > 0) return;
+            s.abCd = Math.max(30, Math.round((a.cd || 60) * abScale() * (hasPerk('marathon') ? .6 : 1))); s.abT = a.dur;
+            if (a.id === 'sprint') s.sprint = a.dur;
+            else if (a.id === 'camo') s.camo = a.dur;
+            else if (a.id === 'jet') s.jet = a.dur;
+            else if (a.id === 'lock') s.lock = a.dur;
+            else if (a.id === 'bubble') { s.bubble = 45; s.bubbleT = a.dur; }   /* 45 points of dome, on its own clock */
+            else if (a.id === 'decoy') s.friends.push({ x: s.x, y: s.y, hp: 1, max: 1, down: 0, cd: 99, hit: 0, name: 'DECOY', decoy: 1, life: a.dur, look: s.look || { top: '#3a4a60', skin: '#c99a72', pants: '#2a3140' } });
+            else if (a.id === 'evade') s.dash = a.dur;
+            say(a.name.toUpperCase() + ' OUT', 60);
+        };
+        const useStreak = () => {
+            if (!s.pending) { say('NO KILLSTREAK REWARD READY', 50); return; }
+            const id = s.pending, rw = A.streak(id); s.pending = 0; s.streakKills = 0;
+            if (id === 'uav') s.uav = rw.dur;
+            else if (id === 'sentry') { s.sentry = rw.dur; s.sentryX = s.x; s.sentryY = s.y; }
+            else if (id === 'chopper') s.chopper = rw.dur;
+            else if (id === 'napalm') s.burn = 110;
+            else if (id === 'dogs') { for (let d3 = 0; d3 < 3; d3++) { const [ex, ey] = spawnPoint(3); s.friends.push({ x: ex, y: ey, hp: 60, max: 60, down: 0, cd: 10 + d3 * 6, hit: 0, name: 'DOG ' + (d3 + 1), dog: 1, look: { top: '#6a4a2a', skin: '#8a6a3a', hair: '#3a2a1a', pants: '#4a3a22' } }); } }
+            else if (id === 'care') {
+                s.grenades = Math.min(4, s.grenades + 1);
+                const w2 = A.WEAPONS[Math.min(A.WEAPONS.length - 1, 1 + Math.floor(r() * (A.WEAPONS.length - 1)))];
+                s.guns.push({ id: w2.id, mag: w2.mag, reserve: w2.reserve }); s.w = s.guns.length - 1;
+                say('CARE PACKAGE: ' + w2.name.toUpperCase(), 120); return;
+            }
+            say(rw.name.toUpperCase() + ' INBOUND', 120);
+        };
+        const award = () => {
+            if (!C.killstreaks) return;
+            s.streakKills = (s.streakKills || 0) + 1;
+            const ease = Math.max(.2, (C.streakEase == null ? 100 : C.streakEase) / 100);
+            const list = (C.streakList && C.streakList.length ? C.streakList.filter(x => x && x.id && x.on !== false) : A.STREAKS);
+            const done = s.doneStreaks || (s.doneStreaks = []);
+            const next = list.map(x => ({ id: x.id, at: Math.max(1, Math.round((x.at || A.streak(x.id).at) * ease) - (hasPerk('hardline') ? 1 : 0)) }))
+                .filter(x => x.at <= s.streakKills && done.indexOf(x.id) < 0).sort((a2, b2) => a2.at - b2.at)[0];
+            if (!next) return;
+            done.push(next.id); s.pending = next.id;
+            say('REWARD: ' + A.streak(next.id).name.toUpperCase() + '  PRESS R', 140);
+        };
+        /* the strip under the score: what is recharging, what is waiting, and the compass a UAV gives you */
+        const milHud = g => {
+            const a = s.ability; if (!a) return;
+            const cw = 78, x0 = W - 4 - cw, y0 = 46;
+            const full = Math.max(1, Math.round((a.cd || 1) * abScale())), ready = a.cd ? 1 - s.abCd / full : 1;
+            fillText(g, 'Q ' + a.name.toUpperCase(), x0, y0, s.abCd > 0 ? '#8aa' : '#9fe', 7);
+            g.fillStyle = '#123'; g.fillRect(x0, y0 + 3, cw, 3);
+            g.fillStyle = a.color || '#6cf'; g.fillRect(x0, y0 + 3, cw * clamp(ready, 0, 1), 3);
+            if (s.pending) fillText(g, 'R: ' + A.streak(s.pending).name.toUpperCase(), x0, y0 + 16, '#ffd24a', 7);
+            else if (s.streakKills) fillText(g, 'STREAK ' + s.streakKills, x0, y0 + 16, '#8aa', 7);
+            if (PERKS.length) fillText(g, PERKS.map(id => A.perk(id).short).join(' '), x0, y0 + 35, '#8aa', 7);
+            if (s.uav > 0) {
+                fillText(g, 'UAV', x0, y0 + 26, '#5f5', 7);
+                g.fillStyle = '#5f5';
+                for (const e of s.en) if (e.hp > 0) { const ang2 = Math.atan2(e.y - s.y, e.x - s.x), da2 = ((ang2 - s.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI; if (Math.abs(da2) < 1.3) g.fillRect(W / 2 + da2 * 96, 22, 2, 2); }
+            }
+        };
         /* ---- 3D renderer: the same map, cast and rules, drawn as a textured first-person world ----
          * The browser and PC builds have NR3D; the headless tests keep the old flat draw as a stub-safe fallback. */
         const TEX = {};
@@ -964,6 +1089,7 @@
             g.fillStyle = '#123'; g.fillRect(4, H - 17, 90, 5); g.fillStyle = '#6cf'; g.fillRect(4, H - 17, 90 * Math.max(0, s.shield) / s.shieldMax, 5);
             const areaNm = Z ? '' : ((A.MISSIONS[mi].areas || [])[s.area] || '').toUpperCase();
             fillText(g, Z ? 'ROUND ' + s.round + '/' + C.rounds + '  POINTS ' + s.pts : 'M' + (mi + 1) + ' ' + A.MISSIONS[mi].name.toUpperCase() + '  ' + areaNm + '  KILLS ' + s.kills, 4, 10, '#fff', 9); fillText(g, 'SCORE ' + s.score, W - 4, 10, '#fff', 8, 'right');
+            milHud(g);
             if (s.friends.length) fillText(g, s.friends.map(f => f.name.toUpperCase() + (f.down > 0 ? ':DOWN' : ':' + Math.max(0, Math.round(f.hp)))).join('  '), 4, 20, '#9fe', 7);
             if (s.combo >= 2 && s.comboT > 0) fillText(g, s.combo + ' HIT COMBO', W - 6, 34, '#ffd24a', 10, 'right');
             if (s.msgT > 0 && s.msg) fillText(g, s.msg, W / 2, 40, '#ffe14a', 10, 'center');
@@ -983,7 +1109,8 @@
             const strafing = !!(k.Shift || k.strafe), crouching = !!(k.Control || k.crouch);
             s.crouch = crouching ? 1 : 0; s.block = (!armed() && !!k.c) ? 1 : 0;
             if (!strafing) s.a += ax(k) * .05;
-            const spd = .06 * (crouching ? .55 : 1), side = strafing ? ax(k) * .05 * (crouching ? .55 : 1) : 0, mv = -ay(k) * spd;
+            const boost = s.lock > 0 ? 0 : (s.sprint > 0 ? (s.ability.spd || 1.7) : 1) * (s.dash > 0 ? (s.ability.spd || 2.6) : 1) * (hasPerk('lightweight') ? 1.25 : 1);
+            const spd = .06 * boost * (crouching ? .55 : 1), side = strafing ? ax(k) * .05 * boost * (crouching ? .55 : 1) : 0, mv = -ay(k) * spd;
             const nx = s.x + Math.cos(s.a) * mv + Math.cos(s.a + Math.PI / 2) * side, ny = s.y + Math.sin(s.a) * mv + Math.sin(s.a + Math.PI / 2) * side;
             movePlayer(nx, ny);
             if ((k[' '] || k.Space || k.jump) && s.height === 0 && !crouching) { s.vz = .085; s.height = .01; }
@@ -1010,10 +1137,49 @@
             else if (armed() && s.guns[s.w].mag <= 0) reloadNow();
             if (armed() && s.guns[s.w].mag <= 0 && s.guns[s.w].reserve <= 0) { const o2 = s.guns.findIndex(gg => gg.mag > 0 || gg.reserve > 0); if (o2 >= 0) { s.w = o2; say('SWITCHED WEAPON', 50); } }
             if (k.ArrowDown && k.ArrowUp && !s.nade && s.grenades > 0) { s.grenades--; s.nade = { x: s.x, y: s.y, dx: Math.cos(s.a) * .18, dy: Math.sin(s.a) * .18, t: 50 }; }
-            if (s.nade) { const nd = s.nade; if (wallAt(nd.x + nd.dx, nd.y)) nd.dx *= -.5; if (wallAt(nd.x, nd.y + nd.dy)) nd.dy *= -.5; nd.x += nd.dx; nd.y += nd.dy; if (--nd.t <= 0) { for (const e of s.en) if (e.hp > 0 && dist(e.x, e.y, nd.x, nd.y) < 2.6) { e.hp -= 8; if (e.hp <= 0) { s.kills++; downed(e); } } if (dist(s.x, s.y, nd.x, nd.y) < 2) hurt(25); s.nade = null; s.flash = 6; } }
+            if (s.nade) { const nd = s.nade; if (wallAt(nd.x + nd.dx, nd.y)) nd.dx *= -.5; if (wallAt(nd.x, nd.y + nd.dy)) nd.dy *= -.5; nd.x += nd.dx; nd.y += nd.dy; if (--nd.t <= 0) { for (const e of s.en) if (e.hp > 0 && dist(e.x, e.y, nd.x, nd.y) < 2.6) { e.hp -= 8; if (e.hp <= 0) { s.kills++; downed(e); } } if (dist(s.x, s.y, nd.x, nd.y) < 2) hurt(25, true); s.nade = null; s.flash = 6; } }
+            /* ---- armour ability: one power on Q, recharging, with its own effect (Halo: Reach style) ---- */
+            if (s.abCd > 0) s.abCd--;
+            if (s.sprint > 0) s.sprint--;
+            if (s.camo > 0) s.camo--;
+            if (s.jet > 0) s.jet--;
+            if (s.lock > 0) s.lock--;
+            if (s.dash > 0) s.dash--;
+            if (s.bubbleT > 0) { s.bubbleT--; s.hp = Math.min(100, s.hp + (s.ability.heal || .25)); if (!s.bubbleT) s.bubble = 0; }
+            if (s.jet > 0) { s.height = Math.min(2.4, s.height + (s.ability.lift || .05)); s.vz = Math.max(s.vz, 0); }
+            if (s.lock === 1) { for (const e of s.en) if (e.hp > 0 && dist(e.x, e.y, s.x, s.y) < 3.2) { e.stun = Math.max(e.stun || 0, 60); e.hp -= 1.5; } say('ARMOUR LOCK BURST', 60); }
+            if (k.q && !s.lastQ) activate();
+            s.lastQ = !!k.q;
+            /* ---- killstreak rewards: every kill climbs the ladder, R spends the reward that is waiting (Black Ops style) ---- */
+            if (s.uav > 0) s.uav--;
+            if (s.sentry > 0) {
+                s.sentry--;
+                if (s.sentry % 9 === 0) {
+                    const seen = s.en.filter(e => e.hp > 0 && dist(e.x, e.y, s.sentryX, s.sentryY) < 10)
+                        .sort((a2, b2) => dist(a2.x, a2.y, s.sentryX, s.sentryY) - dist(b2.x, b2.y, s.sentryX, s.sentryY))[0];
+                    if (seen) { seen.hp -= 2.4; seen.hit = 5; s.tracers.push({ x0: s.sentryX, y0: 1.1, z0: s.sentryY, x1: seen.x, y1: 1.1, z1: seen.y, t: 3 }); if (seen.hp <= 0) { s.kills++; downed(seen); } }
+                }
+            }
+            if (s.chopper > 0) {
+                s.chopper--;
+                if (s.chopper % 20 === 0) {
+                    const near2 = s.en.filter(e => e.hp > 0 && dist(e.x, e.y, s.x, s.y) < 16);
+                    if (near2.length) { const t2 = near2[Math.floor(r() * near2.length)]; t2.hp -= 3; t2.hit = 6; s.tracers.push({ x0: s.x + Math.cos(s.a) * 3, y0: 2.4, z0: s.y + Math.sin(s.a) * 3, x1: t2.x, y1: 1.1, z1: t2.y, t: 3 }); if (t2.hp <= 0) { s.kills++; downed(t2); } }
+                }
+            }
+            if (s.burn > 0) {
+                s.burn--;
+                if (s.burn % 6 === 0) for (const e of s.en) {
+                    if (e.hp <= 0) continue;
+                    const dx2 = e.x - s.x, dy2 = e.y - s.y, along = dx2 * Math.cos(s.a) + dy2 * Math.sin(s.a), off = Math.abs(-dx2 * Math.sin(s.a) + dy2 * Math.cos(s.a));
+                    if (along > 0 && along < 9 && off < 1.8) { e.hp -= 2.2; e.hit = 4; if (e.hp <= 0) { s.kills++; downed(e); } }
+                }
+            }
+            if (k.r && !s.lastR) useStreak();
+            s.lastR = !!k.r;
             /* enemies pick the closest of Bmac and the squad: soldiers shoot it, guards charge it, zombies shamble at it */
             for (const e of s.en) {
-                if (e.hp <= 0) continue; if (e.hit > 0) e.hit--; if (e.stun > 0) { e.stun--; continue; }
+                if (e.hp <= 0) continue; if (e.hit > 0) e.hit--; if (e.air > 0) { e.air--; if (e.air > 0) continue; } if (e.stun > 0) { e.stun--; continue; }
                 let who = { x: s.x, y: s.y, me: 1 }, d = dist(e.x, e.y, s.x, s.y);
                 for (const f of s.friends) { if (f.down > 0) continue; const fd = dist(e.x, e.y, f.x, f.y); if (fd < d) { who = f; d = fd; } }
                 if (e.type === 'zombie') {
@@ -1025,25 +1191,27 @@
                     if (d > 1.35) { const a2 = Math.atan2(who.y - e.y, who.x - e.x), nx2 = e.x + Math.cos(a2) * .028, ny2 = e.y + Math.sin(a2) * .028; if (!wallAt(nx2, e.y)) e.x = nx2; if (!wallAt(e.x, ny2)) e.y = ny2; }
                     else if (--e.cd <= 0) { e.cd = 42; if (who.me && s.height >= .3) say('JUMPED THE SWING', 40); else if (who.me) hurt(7 + mi); else hurtFriend(who, 7 + mi); }
                 } else {
-                    const boss = e.type === 'boss', ang = Math.atan2(who.y - e.y, who.x - e.x), seen = d < (boss ? 14 : 12) && (function () { let t = 0; while (t < d) { t += .1; if (wallAt(e.x + Math.cos(ang) * t, e.y + Math.sin(ang) * t)) return false; } return true; })();
+                    const boss = e.type === 'boss', ang = Math.atan2(who.y - e.y, who.x - e.x), spot = (boss ? 14 : 12) * (s.camo > 0 && who.me ? .4 : 1), seen = d < spot && (function () { let t = 0; while (t < d) { t += .1; if (wallAt(e.x + Math.cos(ang) * t, e.y + Math.sin(ang) * t)) return false; } return true; })();
                     if (seen) {
                         if (d > (boss ? 3 : 4)) { const sp2 = boss ? .026 : .018, nx2 = e.x + Math.cos(ang) * sp2, ny2 = e.y + Math.sin(ang) * sp2; if (!wallAt(nx2, e.y)) e.x = nx2; if (!wallAt(e.x, ny2)) e.y = ny2; }
-                        if (--e.cd <= 0) { e.cd = boss ? 34 + Math.floor(r() * 20) : 55 + Math.floor(r() * 40); const acc = Math.max(boss ? .45 : .2, (boss ? .85 : .7) - d / 18) * (who.me && s.height >= .3 ? .5 : 1) * (who.me && s.crouch ? .75 : 1); if (r() < acc) { const hit = (boss ? 9 : 6) + mi; if (who.me) hurt(hit); else hurtFriend(who, hit); } }
+                        if (--e.cd <= 0) { e.cd = boss ? 34 + Math.floor(r() * 20) : 55 + Math.floor(r() * 40); const acc = Math.max(boss ? .45 : .2, (boss ? .85 : .7) - d / 18) * (who.me && s.height >= .3 ? .5 : 1) * (who.me && s.crouch ? .75 : 1) * (who.me && s.camo > 0 ? .3 : 1); if (r() < acc) { const hit = (boss ? 9 : 6) + mi; if (who.me) hurt(hit); else hurtFriend(who, hit); } }
                     }
                 }
             }
             s.en = s.en.filter(e => e.hp > 0 || (e.dead = (e.dead || 0) + 1) < 25);
             /* the squad fights: Ruiz and Doyle close on what they can see, fire on it, and get back up after a knock-down */
             for (const f of s.friends) {
+                if (f.decoy) { if (--f.life <= 0) f.down = 9999; continue; }   /* a hologram does not fight or get back up */
                 if (f.down > 0) { if (--f.down === 0) { f.hp = 60; const [fx, fy] = spawnPoint(2); f.x = fx; f.y = fy; say(f.name.toUpperCase() + ' IS BACK UP', 80); } continue; }
                 if (f.hit > 0) f.hit--; if (f.cd > 0) f.cd--;
                 const tgt = s.en.filter(e => e.hp > 0).map(e => ({ e: e, d: dist(e.x, e.y, f.x, f.y) }))
                     .filter(q => q.d < 9 && !(function () { const a2 = Math.atan2(q.e.y - f.y, q.e.x - f.x); for (let t = .2; t < q.d; t += .15) if (wallAt(f.x + Math.cos(a2) * t, f.y + Math.sin(a2) * t)) return true; return false; })())
                     .sort((a2, b2) => a2.d - b2.d)[0];
-                const goal = tgt ? { x: tgt.e.x, y: tgt.e.y } : { x: s.x, y: s.y }, gd = dist(f.x, f.y, goal.x, goal.y), keep = tgt ? 3.5 : 2.2;
-                if (gd > keep) { const a2 = Math.atan2(goal.y - f.y, goal.x - f.x), nx2 = f.x + Math.cos(a2) * .03, ny2 = f.y + Math.sin(a2) * .03; if (free(nx2, f.y)) f.x = nx2; if (free(f.x, ny2)) f.y = ny2; }
-                if (tgt && f.cd <= 0) { f.cd = 22; const e = tgt.e; e.hp -= 1.4; e.hit = 4; if (e.hp <= 0) { s.score += 60; if (e.type === 'boss') s.score += 1000; say(f.name.toUpperCase() + ' GOT ONE', 50); } }
+                const goal = tgt ? { x: tgt.e.x, y: tgt.e.y } : { x: s.x, y: s.y }, gd = dist(f.x, f.y, goal.x, goal.y), keep = f.dog ? 1.2 : tgt ? 3.5 : 2.2;
+                if (gd > keep) { const a2 = Math.atan2(goal.y - f.y, goal.x - f.x), nx2 = f.x + Math.cos(a2) * (f.dog ? .055 : .03), ny2 = f.y + Math.sin(a2) * (f.dog ? .055 : .03); if (free(nx2, f.y)) f.x = nx2; if (free(f.x, ny2)) f.y = ny2; }
+                if (tgt && f.cd <= 0) { f.cd = f.dog ? 14 : 22; const e = tgt.e; e.hp -= f.dog ? 3.2 : 1.4; e.hit = 4; if (e.hp <= 0) { s.score += 60; if (e.type === 'boss') s.score += 1000; say(f.name.toUpperCase() + ' GOT ONE', 50); } }
             }
+            s.friends = s.friends.filter(f => !f.decoy || f.life > 0);
             if (Z) {
                 const alive = s.en.filter(e => e.hp > 0).length;
                 if (s.spawnLeft > 0) { if (s.between > 0) s.between--; else if (alive < 14 && s.t % 40 === 0) { addEnemy(2 + Math.floor(s.round * .8)); s.spawnLeft--; } }
@@ -1057,7 +1225,8 @@
                 else if (done && dist(s.x, s.y, s.exit.x, s.exit.y) < 1.2 && !s.hasIntel) say('GET THE INTEL FIRST', 60);
             }
             if (s.tracers) s.tracers = s.tracers.filter(t => --t.t > 0);
-            if (s.hp <= 0) s.status = 'lose';
+            if (s.hp <= 0 && hasPerk('second') && !s.usedSecond) { s.usedSecond = 1; s.hp = 40; s.shield = Math.max(s.shield, 20); s.regen = 0; s.hurt = 12; say('SECOND CHANCE - GET UP', 140); }
+            else if (s.hp <= 0) s.status = 'lose';
         }, draw(g) {
             if (draw3D(g)) return;
             /* the horizon rises with a high drop and shakes when a blow lands */
@@ -1094,7 +1263,7 @@
                 g.fillStyle = HL.skin; g.fillRect(W / 2 - 16, H - 24, 10, 13); g.fillRect(W / 2 + 6, H - 24, 10, 13);
                 g.fillStyle = '#333'; g.fillRect(W / 2 - 5, H - 56, 10, 40); g.fillStyle = '#555'; g.fillRect(W / 2 - 3, H - 70, 6, 20);
             } else {
-                const Mv = A.MELEE[s.strikeId] || A.MELEE.jab, ph = s.strike > 0 ? 1 - s.strike / Mv.frames : 0, pn = Math.sin(ph * Math.PI), id = s.strikeId;
+                const Mv = MOVES[s.strikeId] || MOVES.jab, ph = s.strike > 0 ? 1 - s.strike / Mv.frames : 0, pn = Math.sin(ph * Math.PI), id = s.strikeId;
                 if (s.block) { hand(W / 2 - 20, H - 66, 9); hand(W / 2 + 20, H - 66, 9); }
                 else if (id === 'kick' || id === 'sweep') { g.fillStyle = HL.pants; g.fillRect(W / 2 + 8, H - 46 - pn * 26, 18, 40); g.fillStyle = '#222'; g.fillRect(W / 2 + 5, H - 54 - pn * 40, 24, 12); hand(W / 2 - 22, H - 46, 9); }
                 else if (id === 'upper') { hand(W / 2 + 16, H - 58 - pn * 96, 10); hand(W / 2 - 24, H - 46, 8); }
@@ -1109,6 +1278,7 @@
             g.fillStyle = '#123'; g.fillRect(4, H - 17, 90, 5); g.fillStyle = '#6cf'; g.fillRect(4, H - 17, 90 * Math.max(0, s.shield) / s.shieldMax, 5);
             const areaNm = Z ? '' : ((A.MISSIONS[mi].areas || [])[s.area] || '').toUpperCase();
             fillText(g, Z ? 'ROUND ' + s.round + '/' + C.rounds + '  POINTS ' + s.pts : 'M' + (mi + 1) + ' ' + A.MISSIONS[mi].name.toUpperCase() + '  ' + areaNm + '  KILLS ' + s.kills, 4, 10, '#fff', 9); fillText(g, 'SCORE ' + s.score, W - 4, 10, '#fff', 8, 'right');
+            milHud(g);
             if (s.friends.length) fillText(g, s.friends.map(f => f.name.toUpperCase() + (f.down > 0 ? ':DOWN' : ':' + Math.max(0, Math.round(f.hp)))).join('  '), 4, 20, '#9fe', 7);
             if (s.combo >= 2 && s.comboT > 0) fillText(g, s.combo + ' HIT COMBO', W - 6, 34, '#ffd24a', 10, 'right');
             if (s.msgT > 0 && s.msg) fillText(g, s.msg, W / 2, 40, '#ffe14a', 10, 'center');

@@ -1,0 +1,334 @@
+# Handoff — read this before you touch the kit
+
+Date: 1 December 2026. Repo: `notarealgamestudio/Notareal-Game-Studio-Developer-Kit`, branch `main`.
+Written from commit `21d8a6d8` ("Add handoff: Cruise 64 RDP work, ROM libraries and repo map").
+
+This page supersedes `ds/HANDOFF.md` and the state sections of
+`ds/docs/HANDOFF_CRUISE64_AND_LIBRARIES.md`. Those two are still useful for history and for the Cruise 64
+build notes, but their "where things stand" parts are older than this page.
+
+---
+
+## 0. TL;DR to paste into a fresh session
+
+> You are working on the Notareal Game Studio Developer Kit. First read `AGENTS.md` and `docs/HANDOFF.md`.
+> Then prove you are on the right tree: `git log --oneline -1` must show `21d8a6d8` or something that has it as
+> an ancestor, and `ds/kit/nrcruise64.js` must exist. GitHub `main` is behind this and does not contain that
+> file — if it is missing you are on the old tree and must stop and sync before editing anything.
+> Do not hand-write project JSON, do not set `version: 1`, do not edit `launcher/studio.html` or
+> `launcher/desktop/launcher.cjs`, and do not read `ds/VERSION` as the current version.
+> Commit only when asked, and say plainly what you did not verify.
+
+---
+
+## 1. The old-format problem (why this file exists)
+
+The last session's complaints came from three separate things that all look like "working on an older dev kit".
+Every one of them is still a live trap, so check for them explicitly.
+
+### 1a. GitHub `main` is behind the work that exists (the big one)
+
+At the time of writing:
+
+| | Commit | Date | What it is |
+|---|---|---|---|
+| GitHub `origin/main` | `6fc07dc5` | 30 Nov 2026 | "Codebuff Point the skate engine at the committed ARM7 binary…" |
+| This workspace (`HEAD`) | `21d8a6d8` | 1 Dec 2026 | 23 commits ahead of `origin/main`, which is a strict ancestor of it |
+
+The 23 commits that exist here but **not** on GitHub:
+
+- `c34fa07c` N64 wrestling AKI music, cartridge identity, readable select screen
+- `f5fa248e` per-console art pass, characters drawn from their own data, Play opens a window again
+- `398b4f4c` library PNG decoder fix (engine prerenders were colour noise)
+- `85eb7471`, `619b6c86`, `f294be20`, `5433f155` Tony Soprano DS: headless builder, sky/ground/wall textures,
+  storyboard intro, MIDI player (`kit/nrmidi.js`, `MUSC` section), written-up fixes
+- `6983a62c`, `8e0eddc8` DS skater: music mix, gabagool pickups, overhead map, touch buttons
+- `4b200519`, `bd4e8f70`, `31abd30d` ICW body physics; Skate3D one-shots and extruded letters; Tony skate gaps,
+  mall level, skater select, ending cutscene
+- `944ddcdd`, `240f57e9` N64 wrestling: jointed keyframed wrestlers, TLC, Exploding Barbed Wire, 5M+5F roster,
+  story, create-a-wrestler
+- `6740df00` engine audit fixes (tiled default floor, monster RPG `dfs_init` boot crash, side2d unpatched-ROM
+  guard, boot-check script, knowledge entries)
+- `bba80d83`, `7d8b3fc5`, `ece243a4`, `0148f3dc` Cruise 64: the engine, the RDP rewrite via libdragon `rdpq`,
+  ending-screen fix, rebuilt ROM plus the engine guide and knowledge entries
+- `99d1e6e7`, `606a1b1e`, `6d0fa294` ROM library zips v0.9 / v0.14 / v0.17 in `ds/library/rom_libraries/`
+- `21d8a6d8` the Cruise 64 handoff
+
+So: **pulling `main` does not give you this work; it is not on the remote.** If you are starting from a GitHub
+clone, the newest files listed above are simply absent, and every answer you give about "what the kit does" will
+describe the 30 November kit. That is the "older format" the owner kept hitting.
+
+Proof before you write anything:
+
+```bash
+git fetch origin main
+git log --oneline -1                    # 21d8a6d8 (or a descendant of it)
+git merge-base --is-ancestor 21d8a6d8 HEAD && echo "on the right tree"
+ls ds/kit/nrcruise64.js ds/kit/nrmidi.js # both must exist
+git rev-list --count origin/main..HEAD  # 23 until the work is pushed
+```
+
+If `origin/main..HEAD` is 0 you are on the old tree. Do not "fix" the kit from there, do not re-create the
+Cruise 64 files, and do not re-derive the project format from the example file (see §2.1).
+The correct action is to get the tree that contains `bba80d83` (Cruise 64) before editing.
+
+The earlier session hit this same class of failure and worked around it by pushing with git plumbing from a
+stale checkout. Do not do that: those pushes are part of how the remote ended up behind. Fetch, confirm, then
+commit normally from a checkout that actually contains the work.
+
+### 1b. The studio project format moved to version 2
+
+- The current generator is `newProject()` in `ds/editor/editor_plus.js` (~line 64) and it writes
+  `format: 'notareal-project', version: 2`.
+- `ds/examples/lakewood_run.json` and `ds/tools/make_example.js` still write **`version: 1`**. They are the old
+  shape: no `genre`, no `style`, no `tileset.names`, no `songs`/`sfx`/`touch` block. Opening one gives a
+  project that is missing anything added since.
+- `openFile()` in `ds/editor/editor.js` (~line 803) only checks `p.format !== 'notareal-project'`. It does not
+  look at `version` and there is no migration step. So an old file opens silently, and saving it again writes
+  the old shape straight back. `NRTemplates.repair()` does not migrate versions either — it only fixes the old
+  small-console skate fallback.
+
+Rules that follow from this:
+
+1. Never hand-write a project JSON and never copy `lakewood_run.json` as a starting point. Start from a project
+   the current studio created (New game / Make me a game) or from `newProject()`.
+2. If you must touch a project file, keep `format: 'notareal-project'` and `version: 2`, and keep the v2 blocks
+   (`genre`, `style`, `tileset.names`, `songs`, `sfx`, `touch`) intact.
+3. If you find a `version: 1` file in the repo, say so instead of quietly editing it. `make_example.js` and the
+   example it builds are known-old and are not the format reference.
+
+### 1c. Two different "project" files exist — they are not interchangeable
+
+| File | Written by | Marker | Read by |
+|---|---|---|---|
+| `<Title>.nrproj.json` | studio **Save** (`saveFile()` in `editor.js`) | `format: 'notareal-project'`, `version: 2` | studio **Open project** |
+| `Notareal_Data/projects/<name>/project.json` | desktop developer tools (`kit/nrdevtools.js`) and `project_create` | `format: 'notareal.project/1'` | `nrtools`/`nrdevtools` (`inventory_*`, `world3d_set_rules`, …) |
+
+The studio's Open refuses `project.json` with "not a Notareal project", and the developer tools do not
+understand a `.nrproj.json`. If a task touches "the project file", decide which of the two it means before
+editing, and never convert one into the other by hand.
+
+### 1d. Do not hand-edit generated copies
+
+These are tracked in git but are build output. Editing them either does nothing (they get overwritten) or
+ships an old app:
+
+| Generated file | Built from | How |
+|---|---|---|
+| `ds/dist/notareal_studio.html` (gitignored) | `ds/kit/*.js` + `ds/editor/*.js` + `editor.html` | `cd ds && python3 editor/build_editor.py` |
+| `launcher/studio.html` (tracked, 14.8 MB) | a copy of `ds/dist/notareal_studio.html` | `launcher/build_desktop.sh` / `build_exe.sh` copy it in |
+| `launcher/desktop/launcher.cjs` (tracked, 18 MB) | `launcher/server.js` + its requires | esbuild in `build_desktop.sh` |
+| `downloads/NotarealStudio_Desktop_Windows.zip.part0-2` | the packaged Electron app | `launcher/build_desktop.sh` |
+
+`launcher/studio.html` still carries `NR_BUILD="2026-11-30 14:12 UTC"`, i.e. it predates the Cruise 64 and
+MIDI work. That is expected until someone rebuilds it; it is not a place to make a change.
+
+Change source (`ds/editor/*.js`, `ds/kit/*.js`, `launcher/server.js`), then rebuild if the task needs the
+bundled app.
+
+---
+
+## 2. Formats you must match
+
+### 2.1 Studio project (`notareal-project` v2)
+
+Top-level keys the current studio writes and expects: `format`, `version` (2), `console`, `preset`, `genre`,
+`style`, `meta` (title/author/tagline/lives/physics/songs), `tileset` (`image`, `cols`, `names`),
+`background`, `sprites`, `levels`, `songs`, `sfx`, `touch`. Engine-specific blocks are added by templates:
+`arcade`, `world`, `fight`, `puzzle`, `race`, `sigil`, `bracelet`, `godsim`, `coloring`, `level3d`, `berea`,
+`coloring.notebook`, etc.
+
+There is no schema file. The authoritative writer is `newProject()` plus `NRTemplates.apply()`, and the
+authoritative reader is `setProject()` → `renderAll()`.
+
+### 2.2 Engine data block (`NRGDATA1`)
+
+Built by `ds/kit/nrkit.js` and patched into a prebuilt engine ROM:
+
+```text
+offset 0   "NRGDATA1"            8-byte magic
+offset 8   capacity (uint32 LE)   the engine's data window in a ROM slot, 65536 for Cruise 64
+offset 12  used length (uint32 LE)  `nrkit` writes the size it built
+offset 16  section count (uint32 LE)
+offset 20  section table, 12 bytes per entry:
+             4-char id, payload offset (uint32 LE), payload length (uint32 LE)
+```
+
+Payloads live at their offsets, 16-byte aligned. Section ids are 4 characters and each payload carries its own
+version byte where relevant: `CR64`/`CRST` (Cruise 64, `C.VERSION = 1` in `kit/nrcruise64.js`), `WR64` (N64
+wrestling), `MUSC` (DS MIDI songs), `ASET`, `W3DW`, `PZCF`, `ARCF`, `SKPK`, etc. Other markers: SNES builds use
+`NRGSNES1` (`NRSnes.build`/`patch`) and the monster RPG uses `NRMNDATA`.
+
+**The ROM patch trap:** the string `NRGDATA1` also appears once in engine code with capacity 0. Patch the copy
+whose capacity field is 65536, never the literal in the code. Overwriting that one crashes the game. Full
+detail: `ds/docs/CRUISE64_ENGINE_GUIDE.md` and `ds/docs/N64_CRUISE64.md`.
+
+### 2.3 Version numbering is unreliable
+
+- `ds/VERSION` says **1.30**.
+- The last release commit (`acf17a17`) is titled **v1.32**.
+- `ds/docs/STATUS_AND_REMAINING.md` runs in order from v1.5 and its newest entry is **v1.59**.
+
+So `ds/VERSION` is stale and no doc states the shipped version correctly. Use the newest heading in
+`STATUS_AND_REMAINING.md` and `git log` to decide what exists. Never tell the owner a version number from
+`ds/VERSION`, and never treat an old handoff's file list as current.
+
+---
+
+## 3. Standing rules (from `AGENTS.md` — they stay in force)
+
+- **No-code is the completion test.** Could someone who does not know code turn this game into a different
+  game using only what is on screen? Every element needs a control, a live preview and persistence. A feature
+  that still needs a `.js`/`.json`/`.c`/`.h` edit is not finished.
+- **Keep going on customisation.** Tools, presets and content per engine, engine by engine, without waiting to
+  be asked for each piece. Research Lab data becomes presets the engines can consume (`ds/kit/nrrecipes.js`).
+- **Be honest about verification.** The owner has been burned by false "tested" claims. Say what ran and what
+  did not. Emulator numbers are labelled emulator numbers; no hardware speed claims without measurement.
+- **Console engines are C and their ROMs are prebuilt.** This machine has no BlocksDS / ARM toolchain, so
+  engine-code changes cannot be rebuilt into working `.nds`/`.gb` here. Data-only changes (sections the engine
+  already reads) can ship. Always say which kind a change is.
+- **Keep the editor bundle complete.** Every browser-safe module in `ds/kit/` must be listed in
+  `ds/editor/build_editor.py`; `ds/tests/test_kit.js` guards this. Node-only modules stay out: `nremu.js`,
+  `nrscan.js`, `nrselflearn.js`, `nrworkspace.js`.
+- **Commit only when asked.** Report checks that were run, and just as plainly anything that was not.
+- Every ROM starts with the NOTAREAL logo, ships with source, and is dissected into editable options with a
+  complete story. Record every fix in `ds/kit/nrknowledge.js` (`F(...)`) and in docs.
+
+---
+
+## 4. What is in this tree now
+
+- **Cruise 64** (`ds/engine/cruise64/`): true-3D N64 arcade racer, 8 stages, 12 cars, 8 racers, traffic,
+  story, EEPROM save. Renderer now draws through libdragon `rdpq` (`source/rdp_backend.h`); the old software
+  path stays behind the `CR_RDP` flag for host tests. Engine guide: `ds/docs/CRUISE64_ENGINE_GUIDE.md`;
+  data format: `ds/docs/N64_CRUISE64.md`; data model: `ds/kit/nrcruise64.js`.
+- **N64 wrestling** (`ds/engine/wrestling64/`): jointed keyframed wrestlers, TLC, Exploding Barbed Wire,
+  5M+5F roster, men's/women's story, unlocks, create-a-wrestler, AKI music and cartridge identity.
+- **Tony Soprano DS skate** (`ds/engine/skate3d/`): storyboard intro, per-level dressing, MIDI player
+  (`kit/nrmidi.js`, `MUSC`), overhead map, touch buttons, audio mix fixes.
+- **ICW DS wrestling** (`ds/engine/wrestling/` + `ds/icw_source/`): body physics, action intro.
+- **ROM libraries** `ds/library/rom_libraries/`: v0.9 (19 Nov), v0.14 (newest full, 767 ROM-source files),
+  v0.17 (incremental, dev kit v1.5, needs v0.14 for ROM sources). Unzipped by nobody; nothing in the app reads
+  them yet. `README.md` inside that folder explains the contents.
+- Last release on disk (`downloads/`): v1.32 Windows package; its studio bundle predates everything in §4.
+
+---
+
+## 5. Red or unverified right now — do not assume green
+
+Checks run on this tree on 1 Dec 2026, from `ds/tools` after `npm ci`:
+
+| Command | Result |
+|---|---|
+| `node ../tests/test_kit.js` | **48 pass, 1 FAIL** — "every browser-safe kit module is in the studio page: expected none, got `nrcruise64.js`, `nrmidi.js`" |
+| `node ../tests/test_capabilities.js` | 27 pass, 0 fail |
+| `node ../tests/test_fixes.js` | 25 pass, 0 fail |
+| `node ../tests/test_enginekit.js` | 355 pass, 0 fail |
+| `node ../tests/test_tools.js` | 46 pass, 0 fail |
+| `node ../tests/test_project_bridge.js` | 44 pass, 0 fail |
+
+The `test_kit.js` failure is real and is the §3 bundling rule catching two new modules: `nrcruise64.js` and
+`nrmidi.js` are browser-safe (no `require('fs')`, no node-only imports) but were never added to the module
+tuple in `ds/editor/build_editor.py`. Until both are added there and the bundle is rebuilt, the studio page
+does not contain the Cruise 64 data model or the MIDI reader, even though the engine and the tests do.
+
+Other things that are not verified, in the owner's own terms:
+
+- No real hardware: RG DS Plus speed and behaviour, power-cycle save persistence, the "erase save" option, and
+  sound by ear are all unmeasured. Cruise 64 is roughly 12 fps **in the emulator** after the RDP rewrite
+  (about 4 fps before); no hardware number exists.
+- Convenience Store 64: the red band at the bottom of the screen is still unreproduced; needs a photo or
+  description from the owner.
+- DS games reported with no floor tiles (separate from the audit fix in `6740df00`).
+- Cruise 64 has no editor tab in the kit yet, the car models are boxy, and the adaptive-quality thresholds are
+  untuned on hardware.
+- The owner is testing the Cruise 64 ROM on the device. Wait for his report before changing performance
+  settings; if it is slow, the first levers are the `DRAWSEG` start in `start_race` (`main.c`) and traffic
+  count.
+
+---
+
+## 6. Build and test
+
+Host tests need `pngjs`; run them from `ds/tools` so it resolves:
+
+```bash
+cd ds/tools && npm ci
+node ../tests/test_kit.js
+node ../tests/test_capabilities.js
+node ../tests/test_fixes.js
+node ../tests/test_tools.js
+node ../tests/test_enginekit.js
+```
+
+Editor bundle:
+
+```bash
+cd ds && python3 editor/build_editor.py    # -> ds/dist/notareal_studio.html
+```
+
+Cruise 64 (needs libdragon at `/opt/libdragon`; not installed on every machine):
+
+```bash
+export N64_INST=/opt/libdragon PATH=/opt/libdragon/bin:$PATH
+cd ds/engine/cruise64 && touch source/main.c && make   # the Makefile has no header dependencies
+gcc -O1 -Ids/engine/cruise64/source -o t ds/tests/test_cruise64.c -lm && ./t
+node ds/tests/test_cruise64.js
+```
+
+Emulator runner: `ds/tools/n64run.py` (parallel-n64 core, angrylion RDP). Read game state from the ELF as
+documented in the Cruise 64 guide (mode at offset 0, stage at 16, frame at 28). Button taps are flaky: loop
+until the mode variable matches instead of trusting a fixed number of presses.
+
+CI (`.github/workflows/devkit.yml`) runs the kit suites plus the DS build, DeSmuME and Windows package jobs.
+
+---
+
+## 7. What to work on next
+
+1. **Fix the red check first:** add `nrcruise64.js` and `nrmidi.js` to `build_editor.py`, rebuild, confirm
+   `test_kit.js` is 49/0. Otherwise every later bundle claim is false.
+2. **Get the tree onto GitHub** (owner's decision, not yours to do silently): the 23 commits above need to
+   land on `main` before another AI can work from GitHub without repeating §1a.
+3. **Customisation, engine by engine** (the always-on workstream): a Cruise 64 editor tab (cars, stages,
+   track pieces, weather, rivals, story — the data already exists in `nrcruise64.js`), then the same treatment
+   for wrestling 64 and the skate engines.
+4. **DS floor tiles bug**, then Convenience Store 64's red band when the owner can describe it.
+5. **Then** the bigger plan already recorded in `docs/FOUR_GAME_HANDOFFS.md` (Berea maps, Overwatch campaign,
+   DS 3D town for Bracelets).
+
+Do not start a second pass over finished work. If something looks like polish and was not asked for, offer it
+in a list; do not build it.
+
+---
+
+## 8. Where things are
+
+- `AGENTS.md`, `README.md` — rules and the public description. Read both.
+- `ds/` — the whole dev kit.
+- `ds/kit/` — JS data models, validators, ROM writers; `nrknowledge.js` is the fix/knowledge database the
+  assistant reads.
+- `ds/engine/<name>/` — one folder per engine with `Makefile`, `source/`, usually `data/` and the built ROM.
+- `ds/editor/` — studio source modules; `build_editor.py` is the bundle list.
+- `ds/tests/` — host tests (`test_*.js`), emulator end-to-end tests (`*_e2e.py`), C harnesses.
+- `ds/docs/` — engine docs: `ENGINES.md`, `ENGINE_INVENTORY.md`, `CRUISE64_ENGINE_GUIDE.md`,
+  `N64_CRUISE64.md`, `N64_WRESTLING.md`, `AI_KNOWLEDGE.md`, `TONY_SOPRANO_SKATER_FIXES.md`, `EMULATORS.md`.
+- `ds/library/` — scanned data, sprites, songs, `rom_libraries/`.
+- `docs/` — project-wide docs (`AI_DEVELOPER.md`, `ENGINE_RULES.md`, `GAME_IDENTITY.md`, `EMULATORS.md`,
+  `FOUR_GAME_HANDOFFS.md`).
+- `mini/`, `n64/`, `psx/`, `snes/`, `tools/` — shared toolchains, boot logo, per-console engines and scanners.
+  See `ds/docs/HANDOFF_CRUISE64_AND_LIBRARIES.md` §5 for the detailed map; it is accurate for these folders.
+
+---
+
+## 9. Checklist before you save or push anything
+
+- [ ] `git fetch origin main` and confirm `HEAD` contains `21d8a6d8` (§1a). If not, stop.
+- [ ] `git status` — you are not carrying someone else's uncommitted files.
+- [ ] The files you edited are sources, not `launcher/studio.html`, `launcher/desktop/launcher.cjs`,
+      `downloads/*.part*` or `ds/dist/*` (§1d).
+- [ ] Any project JSON you touched is `notareal-project` **version 2** (§1b), or it is a deliberate
+      `project.json` dev-tool edit (§1c).
+- [ ] Any `NRGDATA1` patch used the 65536-capacity copy (§2.2).
+- [ ] New browser-safe `ds/kit/` modules are in `build_editor.py` (§3) and `test_kit.js` passes.
+- [ ] You can name every check you ran, and every check you did not. Do not upgrade "it compiled" to "it works".

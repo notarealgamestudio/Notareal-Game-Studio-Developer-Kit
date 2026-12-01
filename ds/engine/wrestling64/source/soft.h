@@ -1,0 +1,101 @@
+/* Software rasteriser shared by the N64 front end and the host figure-sheet test (ds/tests/fig_sheet.c): a 320x240
+ * 15-bit framebuffer, a pinhole camera, a clipped flat-shaded polygon filler and the oriented box/segment helpers. */
+#ifndef SOFT_H
+#define SOFT_H
+#include <math.h>
+#include <string.h>
+#include <stdint.h>
+#ifndef WR64_H
+typedef uint16_t u16;
+#endif
+#define SW 320
+#define SH 240
+#define FOC 255.0f
+#define NEARZ 0.18f
+
+static u16 fb[SW * SH];
+static const u16 C_BLACK = 0x0001, C_WHITE = 0x7fff;
+static u16 rgb(int r, int g, int b) { return (u16)((r & 31) | ((g & 31) << 5) | ((b & 31) << 10) | 0x8000); }
+static u16 shade(u16 c, int f) {
+    int r = ((c & 31) * f) >> 5, g = (((c >> 5) & 31) * f) >> 5, b = (((c >> 10) & 31) * f) >> 5;
+    return rgb(r, g, b);
+}
+typedef struct { float x, y, z; } V3;
+static float camx, camy, camz, cyaw, cpit;
+static float Rx, Ry, Rz, Ux, Uy, Uz, Fx, Fy, Fz;
+static void camera_basis(void) {
+    float cy = cosf(cyaw), sy = sinf(cyaw), cp = cosf(cpit), sp = sinf(cpit);
+    Fx = sy * cp; Fy = sp; Fz = -cy * cp;
+    Rx = cy; Ry = 0; Rz = sy;
+    Ux = -sy * sp; Uy = cp; Uz = cy * sp;
+}
+static int project(V3 p, int *sx, int *sy, float *z) {
+    float dx = p.x - camx, dy = p.y - camy, dz = p.z - camz;
+    float x = dx * Rx + dy * Ry + dz * Rz;
+    float y = dx * Ux + dy * Uy + dz * Uz;
+    float zz = dx * Fx + dy * Fy + dz * Fz;
+    if (zz < NEARZ) return 0;
+    *sx = SW / 2 + (int)(x * FOC / zz);
+    *sy = SH / 2 - (int)(y * FOC / zz);
+    *z = zz; return 1;
+}
+static void fill_poly(V3 *p, int n, u16 col) {
+    V3 q[10]; int m = 0;
+    for (int i = 0; i < n; i++) {
+        V3 a = p[i], b = p[(i + 1) % n];
+        float az = (a.x - camx) * Fx + (a.y - camy) * Fy + (a.z - camz) * Fz;
+        float bz = (b.x - camx) * Fx + (b.y - camy) * Fy + (b.z - camz) * Fz;
+        int ina = az >= NEARZ, inb = bz >= NEARZ;
+        if (ina) q[m++] = a;
+        if (ina != inb) {
+            float t = (NEARZ - az) / (bz - az);
+            q[m].x = a.x + (b.x - a.x) * t; q[m].y = a.y + (b.y - a.y) * t; q[m].z = a.z + (b.z - a.z) * t; m++;
+        }
+    }
+    if (m < 3) return;
+    int xs[10], ys[10]; float zz;
+    for (int i = 0; i < m; i++) if (!project(q[i], &xs[i], &ys[i], &zz)) return;
+    int miny = 9999, maxy = -9999;
+    for (int i = 0; i < m; i++) { if (ys[i] < miny) miny = ys[i]; if (ys[i] > maxy) maxy = ys[i]; }
+    if (maxy < 0 || miny >= SH) return;
+    if (miny < 0) miny = 0; if (maxy >= SH) maxy = SH - 1;
+    static int lo[SH], hi[SH];
+    for (int y = miny; y <= maxy; y++) { lo[y] = 9999; hi[y] = -9999; }
+    for (int i = 0; i < m; i++) {
+        int a = xs[i], b = ys[i], c = xs[(i + 1) % m], d = ys[(i + 1) % m];
+        if (b == d) { if (b >= miny && b <= maxy) { if (a < lo[b]) lo[b] = a; if (c > hi[b]) hi[b] = c; } continue; }
+        if (b > d) { int t = a; a = c; c = t; t = b; b = d; d = t; }
+        int slope = ((c - a) << 8) / (d - b), xx = (a << 8) + 128, ys0 = b < miny ? miny : b, ys1 = d > maxy ? maxy : d;
+        xx += slope * (ys0 - b);
+        for (int y = ys0; y <= ys1; y++, xx += slope) {
+            int x = xx >> 8; if (x < lo[y]) lo[y] = x; if (x > hi[y]) hi[y] = x;
+        }
+    }
+    for (int y = miny; y <= maxy; y++) {
+        int a = lo[y], b = hi[y]; if (a > b) continue; if (a < 0) a = 0; if (b >= SW) b = SW - 1;
+        u16 *row = fb + y * SW; for (int x = a; x <= b; x++) row[x] = col;
+    }
+}
+static void obox(float cx, float cy, float cz, float hx, float hy, float hz, float yaw, float tilt, u16 col) {
+    V3 v[8]; float cyw = cosf(yaw), syw = sinf(yaw), ct = cosf(tilt), st = sinf(tilt);
+    for (int i = 0; i < 8; i++) {
+        float x = (i & 1) ? hx : -hx, y = (i & 4) ? hy : -hy, z = (i & 2) ? hz : -hz;
+        float yy = y * ct - z * st, zz = y * st + z * ct;
+        float xx = x * cyw + zz * syw, z2 = -x * syw + zz * cyw;
+        v[i].x = cx + xx; v[i].y = cy + yy; v[i].z = cz + z2;
+    }
+    static const int F[6][4] = { { 4, 5, 7, 6 }, { 0, 2, 3, 1 }, { 1, 3, 7, 5 }, { 0, 4, 6, 2 }, { 2, 6, 7, 3 }, { 0, 1, 5, 4 } };
+    static const int L[6] = { 30, 18, 26, 22, 16, 28 };
+    for (int f = 0; f < 6; f++) {
+        V3 q[4]; for (int k = 0; k < 4; k++) q[k] = v[F[f][k]];
+        fill_poly(q, 4, shade(col, L[f]));
+    }
+}
+static void seg(float x0, float y0, float z0, float x1, float y1, float z1, float th, u16 col) {
+    float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+    float len = sqrtf(dx * dx + dy * dy + dz * dz); if (len < 0.01f) return;
+    float yaw = atan2f(dx, -dz), tilt = atan2f(dy, sqrtf(dx * dx + dz * dz));
+    obox((x0 + x1) * .5f, (y0 + y1) * .5f, (z0 + z1) * .5f, th, len * .5f, th, yaw, tilt, col);
+}
+
+#endif

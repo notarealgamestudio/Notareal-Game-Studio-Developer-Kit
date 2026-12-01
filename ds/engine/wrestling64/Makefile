@@ -8,7 +8,7 @@ NOTAREAL_KIT ?= $(abspath ../../../n64)
 all: nr_wrestling64.z64
 include $(NOTAREAL_KIT)/notareal.mk
 $(BUILD_DIR)/nr_wrestling64.dfs: filesystem/nr_logo.sprite
-$(BUILD_DIR)/nr_wrestling64.elf: $(BUILD_DIR)/source/main.o $(BUILD_DIR)/source/match.o $(BUILD_DIR)/source/akim.o $(BUILD_DIR)/source/nrg_data.o $(NOTAREAL_OBJS)
+$(BUILD_DIR)/nr_wrestling64.elf: $(BUILD_DIR)/source/main.o $(BUILD_DIR)/source/match.o $(BUILD_DIR)/source/fig.o $(BUILD_DIR)/source/akim.o $(BUILD_DIR)/source/nrg_data.o $(NOTAREAL_OBJS)
 nr_wrestling64.z64: N64_ROM_TITLE="NOTAREAL WRESTLING 64"
 nr_wrestling64.z64: $(BUILD_DIR)/nr_wrestling64.dfs
 clean:

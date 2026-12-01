@@ -6,30 +6,30 @@
 #include <stdio.h>
 
 static const WrMove MOVES[WR_MOVE_COUNT] = {
-    { "Jab",            WR_STRIKE_WEAK,   4,  5, 3,  8, 14, WR_HEAD,  4, 55, 0 },
-    { "Knife Chop",     WR_STRIKE_WEAK,   6,  7, 3, 10, 15, WR_HEAD,  5, 50, 0 },
-    { "Big Boot",       WR_STRIKE_STRONG,11, 13, 4, 16, 18, WR_HEAD,  8, 35, 1 },
-    { "Dropkick",       WR_STRIKE_STRONG,12, 14, 4, 18, 18, WR_BODY,  9, 40, 1 },
-    { "Clothesline",    WR_RUN,          13, 12, 4, 16, 19, WR_HEAD, 10, 30, 1 },
-    { "Spear",          WR_RUN,          16, 16, 5, 22, 20, WR_BODY, 12, 25, 1 },
-    { "Snap Suplex",    WR_GRAPPLE,      15, 18, 5, 26, 15, WR_BODY, 11, 30, 1 },
-    { "Body Slam",      WR_GRAPPLE,      13, 16, 5, 24, 15, WR_BODY, 10, 35, 1 },
-    { "DDT",            WR_GRAPPLE,      17, 15, 4, 24, 14, WR_HEAD, 12, 28, 1 },
-    { "Powerbomb",      WR_GRAPPLE,      21, 24, 6, 34, 15, WR_BODY, 14, 18, 1 },
-    { "Piledriver",     WR_GRAPPLE,      22, 26, 6, 36, 14, WR_HEAD, 14, 16, 1 },
-    { "Back Suplex",    WR_BACK,         18, 20, 5, 28, 15, WR_BODY, 12, 22, 1 },
-    { "Neckbreaker",    WR_GRAPPLE,      16, 16, 4, 26, 15, WR_HEAD, 11, 30, 1 },
-    { "Elbow Drop",     WR_GROUND,        9, 12, 4, 20, 22, WR_BODY,  8, 45, 0 },
-    { "Leg Drop",       WR_GROUND,       10, 13, 4, 20, 22, WR_LEG,   8, 45, 0 },
-    { "Stomp",          WR_GROUND,        5,  7, 3, 10, 18, WR_LEG,   5, 60, 0 },
-    { "Top Rope Splash",WR_TOP,          20, 26, 7, 30, 30, WR_BODY, 15, 15, 1 },
-    { "Moonsault",      WR_TOP,          23, 28, 7, 32, 30, WR_BODY, 16, 12, 1 },
-    { "Stunner",        WR_FINISHER,     30, 16, 5, 30, 16, WR_HEAD,  0,  8, 1 },
-    { "Jabroni Driver", WR_FINISHER,     34, 22, 6, 34, 15, WR_HEAD,  0,  6, 1 },
-    { "The Sixth Seal", WR_FINISHER,     36, 26, 7, 38, 18, WR_BODY,  0,  5, 1 },
-    { "Sleeper Hold",   WR_SUBMISSION,    8, 18,12, 30, 15, WR_HEAD,  8, 25, 0 },
-    { "Irish Whip",     WR_GRAPPLE,       0,  8, 3, 12, 16, WR_BODY,  3, 55, 0 },
-    { "Shining Wizard", WR_RUN,          17, 14, 4, 20, 20, WR_HEAD, 12, 25, 1 },
+    { "Jab",            WR_STRIKE_WEAK,   4,  5, 3,  8, 14, WR_HEAD,  4, 55, 0, 0 },
+    { "Knife Chop",     WR_STRIKE_WEAK,   6,  7, 3, 10, 15, WR_HEAD,  5, 50, 0, 0 },
+    { "Big Boot",       WR_STRIKE_STRONG,11, 13, 4, 16, 18, WR_HEAD,  8, 35, 1, 0 },
+    { "Dropkick",       WR_STRIKE_STRONG,12, 14, 4, 18, 18, WR_BODY,  9, 40, 1, 0 },
+    { "Clothesline",    WR_RUN,          13, 12, 4, 16, 19, WR_HEAD, 10, 30, 1, 0 },
+    { "Spear",          WR_RUN,          16, 16, 5, 22, 20, WR_BODY, 12, 25, 1, 0 },
+    { "Snap Suplex",    WR_GRAPPLE,      15, 18, 5, 26, 15, WR_BODY, 11, 30, 1, 0 },
+    { "Body Slam",      WR_GRAPPLE,      13, 16, 5, 24, 15, WR_BODY, 10, 35, 1, 0 },
+    { "DDT",            WR_GRAPPLE,      17, 15, 4, 24, 14, WR_HEAD, 12, 28, 1, 1 },
+    { "Powerbomb",      WR_GRAPPLE,      21, 24, 6, 34, 15, WR_BODY, 14, 18, 1, 0 },
+    { "Piledriver",     WR_GRAPPLE,      22, 26, 6, 36, 14, WR_HEAD, 14, 16, 1, 0 },
+    { "Back Suplex",    WR_BACK,         18, 20, 5, 28, 15, WR_BODY, 12, 22, 1, 0 },
+    { "Neckbreaker",    WR_GRAPPLE,      16, 16, 4, 26, 15, WR_HEAD, 11, 30, 1, 0 },
+    { "Elbow Drop",     WR_GROUND,        9, 12, 4, 20, 22, WR_BODY,  8, 45, 0, 0 },
+    { "Leg Drop",       WR_GROUND,       10, 13, 4, 20, 22, WR_LEG,   8, 45, 0, 0 },
+    { "Stomp",          WR_GROUND,        5,  7, 3, 10, 18, WR_LEG,   5, 60, 0, 0 },
+    { "Top Rope Splash",WR_TOP,          20, 26, 7, 30, 30, WR_BODY, 15, 15, 1, 0 },
+    { "Moonsault",      WR_TOP,          23, 28, 7, 32, 30, WR_BODY, 16, 12, 1, 0 },
+    { "Stunner",        WR_FINISHER,     30, 16, 5, 30, 16, WR_HEAD,  0,  8, 1, 0 },
+    { "Jabroni Driver", WR_FINISHER,     34, 22, 6, 34, 15, WR_HEAD,  0,  6, 1, 0 },
+    { "The Sixth Seal", WR_FINISHER,     36, 26, 7, 38, 18, WR_BODY,  0,  5, 1, 0 },
+    { "Sleeper Hold",   WR_SUBMISSION,    8, 18,12, 30, 15, WR_HEAD,  8, 25, 0, 0 },
+    { "Irish Whip",     WR_GRAPPLE,       0,  8, 3, 12, 16, WR_BODY,  3, 55, 0, 0 },
+    { "Shining Wizard", WR_RUN,          17, 14, 4, 20, 20, WR_HEAD, 12, 25, 1, 0 },
 };
 
 const WrMove *wr_move(int index) {
@@ -110,21 +110,22 @@ static int slot_for(WrMatch *m, WrFighter *a, WrFighter *t, const WrInput *in) {
     return mv;
 }
 
+static int is_pair(const WrMove *M) { return M->type == WR_GRAPPLE || M->type == WR_BACK || M->type == WR_SUBMISSION || M->type == WR_FINISHER; }
 static void begin_move(WrMatch *m, int who, int mv) {
     WrFighter *a = &m->f[who], *t = &m->f[a->target];
     const WrMove *M = wr_move(mv); if (!M) return;
     if (distf(a, t) > M->range / 10.0f + 0.35f) return;
     face(a, t->x, t->z);
     a->move = mv; a->hit_done = 0;
-    set_state(a, M->type == WR_GRAPPLE || M->type == WR_BACK || M->type == WR_SUBMISSION ? FS_GRAPPLE : FS_STRIKE,
-              M->startup + M->active + M->recovery);
+    set_state(a, is_pair(M) ? FS_GRAPPLE : FS_STRIKE, M->startup + M->active + M->recovery);
     if (M->type == WR_FINISHER) { a->spirit = 0; m->camera_mode = 2; m->camera_t = 90; say(m, M->name); }
-    if (M->type == WR_GRAPPLE || M->type == WR_BACK || M->type == WR_SUBMISSION) {
+    if (is_pair(M)) {
         if (is_standing(t) && t->state != FS_BLOCK) { set_state(t, FS_HELD, M->startup + M->active); t->last_hit_by = who; }
     }
     if (M->type == WR_RUN) a->state = FS_STRIKE;
 }
 
+static void end_dom(WrMatch *m, int escaped);
 static int pin_threshold(const WrFighter *f) { return 9 + (100 - f->hp) / 12 + (100 - f->spirit) / 25; }
 
 static void award_fall(WrMatch *m, int who) {
@@ -170,11 +171,13 @@ static void apply_hit(WrMatch *m, int who, int dmg, int part, int knock, const c
     if (real < 1) real = 1;
     d->hp -= real; if (d->hp < 0) d->hp = 0;
     d->limb[part] += real / 2; if (d->limb[part] > 100) d->limb[part] = 100;
-    d->hit_flash = 10; d->last_hit_by = who;
+    if (d->state == FS_SUBHELD || d->state == FS_SUB) end_dom(m, 0);
+    d->hit_flash = 10; d->last_hit_by = who; a->sweat += 2; d->sweat += 3;
     a->spirit += 3 + a->spirit_gain / 25; if (a->spirit > 100) a->spirit = 100;
     d->spirit += 1; if (d->spirit > 100) d->spirit = 100;
     if (d->hp == 0) knock = 1;
     if (knock || d->state == FS_HELD) {
+        d->dn_blend = d->state == FS_HELD ? 0 : 10; d->prone = a->move >= 0 && a->move < WR_MOVE_COUNT ? MOVES[a->move].prone : 0;
         set_state(d, FS_DOWN, 1); d->down_t = 0; d->getup_at = 90 + (100 - d->hp) / 2 + d->limb[WR_LEG] / 3;
         if (d->hp == 0) d->getup_at = 150;
         d->blocking = 0;
@@ -184,23 +187,45 @@ static void apply_hit(WrMatch *m, int who, int dmg, int part, int knock, const c
     if (name) say(m, name);
 }
 
+/* ---- the submission struggle. The holder mashes to tighten, the held wrestler mashes to break free. */
+static void begin_dom(WrMatch *m, int atk, int def) {
+    WrFighter *a = &m->f[atk], *d = &m->f[def];
+    m->dom_a = atk; m->dom_d = def; m->dom_t = 0;
+    m->dom_meter = 44 + a->technique / 8 - d->endurance / 12 + (100 - d->hp) / 8; if (m->dom_meter > 70) m->dom_meter = 70; if (m->dom_meter < 30) m->dom_meter = 30;
+    set_state(a, FS_SUB, 1); set_state(d, FS_SUBHELD, 1); a->pin_mash = d->pin_mash = 0; a->hit_done = 1;
+    say(m, "SUBMISSION! MASH A + B");
+}
+static void end_dom(WrMatch *m, int escaped) {
+    if (m->dom_a < 0) return;
+    WrFighter *a = &m->f[m->dom_a], *d = &m->f[m->dom_d];
+    if (a->state == FS_SUB) set_state(a, escaped ? FS_HIT : FS_IDLE, escaped ? 20 : 1);
+    if (d->state == FS_SUBHELD) { set_state(d, FS_IDLE, 1); if (escaped) { d->spirit += 10; if (d->spirit > 100) d->spirit = 100; } }
+    m->dom_a = m->dom_d = -1; m->dom_meter = 0;
+}
+static void step_dom(WrMatch *m) {
+    if (m->dom_a < 0) return;
+    WrFighter *a = &m->f[m->dom_a], *d = &m->f[m->dom_d];
+    if (a->state != FS_SUB || d->state != FS_SUBHELD) { end_dom(m, 0); return; }
+    m->dom_t++;
+    int up = a->pin_mash * (4 + a->technique / 40), down = d->pin_mash * (4 + d->endurance / 50 + d->spirit / 40);
+    a->pin_mash = d->pin_mash = 0;
+    m->dom_meter += up - down; m->dom_meter += (a->hp > d->hp) ? 0 : -0;
+    if ((m->dom_t % 6) == 0) m->dom_meter -= 1;                         /* the hold slowly gives */
+    if ((m->dom_t % 20) == 0) { d->hp -= 1; if (d->hp < 0) d->hp = 0; d->limb[WR_HEAD] += 1; d->sweat += 1; a->spirit += 1; if (a->spirit > 100) a->spirit = 100; m->hit_stop = 0; }
+    if ((m->rules & 1) && m->type != WR_NODQ && (fabsf(d->x) > 4.3f || fabsf(d->z) > 4.3f) && m->dom_t > 40) { say(m, "ROPE BREAK!"); end_dom(m, 1); return; }
+    if (m->dom_meter >= 100) { WrFighter *t = d; int who = m->dom_a; say(m, "TAP OUT!"); end_dom(m, 0); set_state(t, FS_DOWN, 1); t->dn_blend = 10; t->prone = 0; t->down_t = 0; t->getup_at = 180; award_fall(m, who); return; }
+    if (m->dom_meter <= 0 || m->dom_t > 60 * 9) { say(m, "ESCAPED!"); end_dom(m, 1); }
+}
 static void step_move(WrMatch *m, int who) {
     WrFighter *a = &m->f[who], *t = &m->f[a->target];
     const WrMove *M = wr_move(a->move); if (!M) { set_state(a, FS_IDLE, 1); return; }
     a->t++;
-    if (!a->hit_done && a->t >= M->startup) {
+    int hit_at = is_pair(M) ? M->startup + M->active : M->startup;      /* a throw lands when it finishes, a strike when it connects */
+    if (!a->hit_done && a->t >= hit_at) {
         a->hit_done = 1;
         int ranged = M->type == WR_TOP || M->type == WR_RUN || M->type == WR_GROUND;
         if (distf(a, t) <= M->range / 10.0f + (ranged ? 0.8f : 0.3f)) {
-            if (M->type == WR_SUBMISSION && t->state != FS_DOWN) {
-                int chance = 22 + (100 - t->hp) / 2 - t->spirit / 3 + a->technique / 3;
-                if (chance > 85) chance = 85;
-                if (rr(100) < chance) {
-                    t->hp -= 12; if (t->hp < 0) t->hp = 0;
-                    set_state(t, FS_DOWN, 1); t->down_t = 0; t->getup_at = 180;
-                    say(m, "TAP OUT!"); award_fall(m, who); return;
-                }
-            }
+            if (M->type == WR_SUBMISSION && t->state != FS_DOWN && m->dom_a < 0) { begin_dom(m, who, a->target); return; }
             apply_hit(m, who, M->dmg, M->part, M->knockdown, M->name, M->type == WR_FINISHER);
         } else if (M->type == WR_RUN) say(m, "MISSED");
     }
@@ -266,6 +291,12 @@ static void step_down(WrMatch *m, int who) {
 static void step_human(WrMatch *m, int who, const WrInput *in) {
     WrFighter *f = &m->f[who];
     if (f->frozen || f->state == FS_LOSE || f->state == FS_WIN) return;
+    if (f->state == FS_SUB || f->state == FS_SUBHELD) {
+        if (in->a && !f->prev_a) f->pin_mash++;
+        if (in->b && !f->prev_b) f->pin_mash++;
+        f->prev_a = in->a; f->prev_b = in->b;
+        return;
+    }
     if (f->state == FS_PINNED) {
         if (in->a && !f->prev_a) f->pin_mash++;
         if (in->b && !f->prev_b) f->pin_mash++;
@@ -311,6 +342,11 @@ void wr_ai(WrMatch *m, int who, WrInput *out) {
     WrFighter *f = &m->f[who];
     if (f->state == FS_PINNED) {
         out->a = out->b = ((m->frames + who) & 3) == 0;
+        return;
+    }
+    if (f->state == FS_SUB || f->state == FS_SUBHELD) {       /* mash rate rises with CPU level and falls with a long hold */
+        int every = 7 - m->difficulty * 2 - (f->state == FS_SUB ? f->technique / 60 : f->endurance / 60); if (every < 2) every = 2;
+        out->a = ((m->frames + who) % every) == 0 && rr(100) < 70 + m->difficulty * 10;
         return;
     }
     if (f->state == FS_DOWN) { if (f->t > 45 && ((m->frames + who) & 15) == 0) out->a = 1; return; }
@@ -399,6 +435,7 @@ void wr_step(WrMatch *m, WrInput *in, int input_count) {
         if (f->human) step_human(m, i, input_count > 0 ? &in[0] : &(WrInput){0});
         else { WrInput ai; wr_ai(m, i, &ai); step_human(m, i, &ai); }
     }
+    step_dom(m);
     process_pin(m);
     if (m->over) m->state = 2;
 }
@@ -411,7 +448,7 @@ int wr_begin(WrMatch *m, const WrHeader *h, const WrWrestler *roster, int roster
     m->rules = h->rules; m->arena = h->arena; m->difficulty = h->difficulty;
     m->timer = (h->time_minutes ? h->time_minutes : 5) * 60 * 60;
     m->state = 0; m->timer = 120; m->pin_count = 0; m->pinner = m->pinned = -1;
-    m->camera_mode = 0;
+    m->camera_mode = 0; m->dom_a = m->dom_d = -1;
     wr_seed(0x4e52574bu + (u32)h->wrestler_count * 977u + (u32)pick_count);
     for (int i = 0; i < pick_count; i++) {
         int id = picks[i] % (roster_count > 0 ? roster_count : 1);

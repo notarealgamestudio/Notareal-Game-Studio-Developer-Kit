@@ -78,12 +78,14 @@ typedef struct {
     u8 spirit;
     u8 reversal;                /* 0-100, how easy it is to reverse */
     u8 knockdown;
+    u8 prone;                   /* the victim lands face down */
 } WrMove;
 
 enum {
     FS_IDLE = 0, FS_WALK, FS_RUN, FS_STRIKE, FS_GRAPPLE, FS_HELD,
     FS_HIT, FS_DOWN, FS_GETUP, FS_PIN, FS_PINNED, FS_BLOCK,
-    FS_TAUNT, FS_CLIMB, FS_WIN, FS_LOSE
+    FS_TAUNT, FS_CLIMB, FS_WIN, FS_LOSE,
+    FS_SUB, FS_SUBHELD          /* the submission struggle: holder / held */
 };
 
 typedef struct {
@@ -110,6 +112,7 @@ typedef struct {
     int human;
     int frozen;                 /* tests and scripted entrances */
     int prev_a, prev_b;
+    int prone, dn_blend, sweat;
 } WrFighter;
 
 typedef struct {
@@ -132,6 +135,7 @@ typedef struct {
     int last_fall_by;
     int lms_count, lms_who;
     int hit_stop;
+    int dom_a, dom_d, dom_meter, dom_t;     /* submission struggle: holder, held, grip 0..100, frames */
 } WrMatch;
 
 const WrMove *wr_move(int index);

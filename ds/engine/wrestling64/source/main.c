@@ -14,21 +14,11 @@
 extern const unsigned char nr_gamedata[];
 #include "../../w3soft/source/font_data.h"
 
-#define SW 320
-#define SH 240
-#define FOC 255.0f
-#define NEARZ 0.18f
-
-static u16 fb[SW * SH];
-static const u16 C_BLACK = 0x0001, C_WHITE = 0x7fff;
+#include "soft.h"
+#include "fig.h"
 
 static unsigned rd32(const unsigned char *p) {
     return (unsigned)p[0] | ((unsigned)p[1] << 8) | ((unsigned)p[2] << 16) | ((unsigned)p[3] << 24);
-}
-static u16 rgb(int r, int g, int b) { return (u16)((r & 31) | ((g & 31) << 5) | ((b & 31) << 10) | 0x8000); }
-static u16 shade(u16 c, int f) {
-    int r = ((c & 31) * f) >> 5, g = (((c >> 5) & 31) * f) >> 5, b = (((c >> 10) & 31) * f) >> 5;
-    return rgb(r, g, b);
 }
 static void px(int x, int y, u16 c) { if ((unsigned)x < SW && (unsigned)y < SH) fb[y * SW + x] = c; }
 static void rect(int x, int y, int w, int h, u16 c) {
@@ -130,84 +120,6 @@ static void music(const char *id) {
 }
 
 /* ---------------------------------------------------------------- 3D */
-typedef struct { float x, y, z; } V3;
-static float camx, camy, camz, cyaw, cpit;
-static float Rx, Ry, Rz, Ux, Uy, Uz, Fx, Fy, Fz;
-static void camera_basis(void) {
-    float cy = cosf(cyaw), sy = sinf(cyaw), cp = cosf(cpit), sp = sinf(cpit);
-    Fx = sy * cp; Fy = sp; Fz = -cy * cp;
-    Rx = cy; Ry = 0; Rz = sy;
-    Ux = -sy * sp; Uy = cp; Uz = cy * sp;
-}
-static int project(V3 p, int *sx, int *sy, float *z) {
-    float dx = p.x - camx, dy = p.y - camy, dz = p.z - camz;
-    float x = dx * Rx + dy * Ry + dz * Rz;
-    float y = dx * Ux + dy * Uy + dz * Uz;
-    float zz = dx * Fx + dy * Fy + dz * Fz;
-    if (zz < NEARZ) return 0;
-    *sx = SW / 2 + (int)(x * FOC / zz);
-    *sy = SH / 2 - (int)(y * FOC / zz);
-    *z = zz; return 1;
-}
-static void fill_poly(V3 *p, int n, u16 col) {
-    V3 q[10]; int m = 0;
-    for (int i = 0; i < n; i++) {
-        V3 a = p[i], b = p[(i + 1) % n];
-        float az = (a.x - camx) * Fx + (a.y - camy) * Fy + (a.z - camz) * Fz;
-        float bz = (b.x - camx) * Fx + (b.y - camy) * Fy + (b.z - camz) * Fz;
-        int ina = az >= NEARZ, inb = bz >= NEARZ;
-        if (ina) q[m++] = a;
-        if (ina != inb) {
-            float t = (NEARZ - az) / (bz - az);
-            q[m].x = a.x + (b.x - a.x) * t; q[m].y = a.y + (b.y - a.y) * t; q[m].z = a.z + (b.z - a.z) * t; m++;
-        }
-    }
-    if (m < 3) return;
-    int xs[10], ys[10]; float zz;
-    for (int i = 0; i < m; i++) if (!project(q[i], &xs[i], &ys[i], &zz)) return;
-    int miny = 9999, maxy = -9999;
-    for (int i = 0; i < m; i++) { if (ys[i] < miny) miny = ys[i]; if (ys[i] > maxy) maxy = ys[i]; }
-    if (maxy < 0 || miny >= SH) return;
-    if (miny < 0) miny = 0; if (maxy >= SH) maxy = SH - 1;
-    static int lo[SH], hi[SH];
-    for (int y = miny; y <= maxy; y++) { lo[y] = 9999; hi[y] = -9999; }
-    for (int i = 0; i < m; i++) {
-        int a = xs[i], b = ys[i], c = xs[(i + 1) % m], d = ys[(i + 1) % m];
-        if (b == d) { if (b >= miny && b <= maxy) { if (a < lo[b]) lo[b] = a; if (c > hi[b]) hi[b] = c; } continue; }
-        if (b > d) { int t = a; a = c; c = t; t = b; b = d; d = t; }
-        int slope = ((c - a) << 8) / (d - b), xx = (a << 8) + 128, ys0 = b < miny ? miny : b, ys1 = d > maxy ? maxy : d;
-        xx += slope * (ys0 - b);
-        for (int y = ys0; y <= ys1; y++, xx += slope) {
-            int x = xx >> 8; if (x < lo[y]) lo[y] = x; if (x > hi[y]) hi[y] = x;
-        }
-    }
-    for (int y = miny; y <= maxy; y++) {
-        int a = lo[y], b = hi[y]; if (a > b) continue; if (a < 0) a = 0; if (b >= SW) b = SW - 1;
-        u16 *row = fb + y * SW; for (int x = a; x <= b; x++) row[x] = col;
-    }
-}
-static void obox(float cx, float cy, float cz, float hx, float hy, float hz, float yaw, float tilt, u16 col) {
-    V3 v[8]; float cyw = cosf(yaw), syw = sinf(yaw), ct = cosf(tilt), st = sinf(tilt);
-    for (int i = 0; i < 8; i++) {
-        float x = (i & 1) ? hx : -hx, y = (i & 4) ? hy : -hy, z = (i & 2) ? hz : -hz;
-        float yy = y * ct - z * st, zz = y * st + z * ct;
-        float xx = x * cyw + zz * syw, z2 = -x * syw + zz * cyw;
-        v[i].x = cx + xx; v[i].y = cy + yy; v[i].z = cz + z2;
-    }
-    static const int F[6][4] = { { 4, 5, 7, 6 }, { 0, 2, 3, 1 }, { 1, 3, 7, 5 }, { 0, 4, 6, 2 }, { 2, 6, 7, 3 }, { 0, 1, 5, 4 } };
-    static const int L[6] = { 30, 18, 26, 22, 16, 28 };
-    for (int f = 0; f < 6; f++) {
-        V3 q[4]; for (int k = 0; k < 4; k++) q[k] = v[F[f][k]];
-        fill_poly(q, 4, shade(col, L[f]));
-    }
-}
-static void seg(float x0, float y0, float z0, float x1, float y1, float z1, float th, u16 col) {
-    float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
-    float len = sqrtf(dx * dx + dy * dy + dz * dz); if (len < 0.01f) return;
-    float yaw = atan2f(dx, -dz), tilt = atan2f(dy, sqrtf(dx * dx + dz * dz));
-    obox((x0 + x1) * .5f, (y0 + y1) * .5f, (z0 + z1) * .5f, th, len * .5f, th, yaw, tilt, col);
-}
-
 /* ---------------------------------------------------------------- match wrapper */
 typedef enum { M_TITLE, M_P1, M_P2, M_TYPE, M_OPTIONS, M_MATCH, M_PAUSE, M_RESULT } Mode;
 static struct {
@@ -296,58 +208,24 @@ static const u16 BOOTS[32] = { 0x8827, 0x8C4B, 0x9070, 0x8488, 0x88CC, 0x8D32, 0
 static u16 skin_color(int s) { static const u16 S[8] = { 0xDF5E, 0xCEFC, 0xC29A, 0xB637, 0xA5D3, 0x9D50, 0x950C, 0x90C9 }; return S[s & 7]; }
 static u16 hair_color(int s) { static const u16 S[8] = { 0x8843, 0x8CA7, 0x950C, 0x9D91, 0xB6DA, 0x94D2, 0xCA31, 0xF7BD }; return S[s & 7]; }
 
+static void fig_emit(const FV *p, int n, unsigned short col, void *ud) {
+    (void)ud; V3 q[10]; for (int i = 0; i < n && i < 10; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly(q, n, col);
+}
+static FigLook look_of(const WrWrestler *w) {
+    FigLook l; memset(&l, 0, sizeof l);
+    l.skin = skin_color(w->skin); l.hair = hair_color(w->hairc);
+    l.top = TRUNKS[w->accent_color & 31]; l.pants = TRUNKS[w->trunks_color & 31]; l.boots = BOOTS[w->boot_color & 31];
+    l.accent = TRUNKS[w->accent_color & 31];
+    l.hairstyle = w->hair & 7; l.female = w->sex ? 1 : 0; l.topkind = (w->sex || w->top) ? 1 : 0;
+    l.bulk = (w->sex ? 0.92f : 1.08f) + w->weight_class * 0.07f; l.height = (w->sex ? 0.95f : 1.0f) + w->weight_class * 0.02f;
+    return l;
+}
 static void draw_man(int i) {
     WrFighter *f = &G.m.f[i]; WrWrestler *w = &G.m.roster[f->id];
-    float x = f->x, z = f->z, y = 0.22f;
-    float sc = 0.9f + (w->weight_class * 0.06f) + (w->sex ? -0.03f : 0);
-    u16 skin = skin_color(w->skin), trunks = TRUNKS[w->trunks_color & 31];
-    u16 boots = BOOTS[w->boot_color & 31];
-    u16 hair = hair_color(w->hairc);
-    int down = f->state == FS_DOWN || f->state == FS_PINNED || f->state == FS_GETUP;
-    float lean = 0, lift = 0, leg = 0;
-    if (f->state == FS_STRIKE) lean = 0.22f;
-    else if (f->state == FS_GRAPPLE) lean = 0.18f;
-    else if (f->state == FS_HIT) { lean = -0.28f; }
-    else if (f->state == FS_RUN) { lean = 0.14f; leg = 0.35f; }
-    else if (f->state == FS_TAUNT) lean = -0.08f;
-    else if (f->state == FS_HELD) { lift = 0.28f; }
-    else if (f->state == FS_WIN) lean = -0.05f;
-    else if (f->state == FS_CLIMB) { lift = 0.8f + f->climb_t * 0.006f; }
-    if (f->state == FS_PINNED) lift = 0;
-    if (down) {
-        float tilt = 1.48f;
-        obox(x, y + 0.16f, z, 0.34f * sc, 0.16f * sc, 0.22f * sc, f->yaw, tilt, trunks);
-        obox(x + sinf(f->yaw) * 0.42f, y + 0.18f, z - cosf(f->yaw) * 0.42f, 0.15f * sc, 0.15f * sc, 0.16f * sc, f->yaw, tilt, skin);
-        obox(x - sinf(f->yaw) * 0.35f, y + 0.11f, z + cosf(f->yaw) * 0.35f, 0.11f * sc, 0.1f * sc, 0.35f * sc, f->yaw + .4f, tilt, skin);
-        if (w->boots) obox(x - sinf(f->yaw) * 0.55f, y + 0.1f, z + cosf(f->yaw) * 0.55f, 0.12f * sc, 0.1f * sc, 0.2f * sc, f->yaw, tilt, boots);
-        return;
-    }
-    y += lift;
-    float hip = y + 0.62f * sc, chest = y + 1.08f * sc, head = y + 1.48f * sc;
-    /* shadow */
-    obox(x, 0.205f, z, 0.4f * sc, 0.008f, 0.3f * sc, f->yaw, 0, rgb(4, 4, 7));
-    /* legs */
-    for (int s = -1; s <= 1; s += 2) {
-        float lx = x + cosf(f->yaw) * 0.14f * s, lz = z + sinf(f->yaw) * 0.14f * s;
-        obox(lx, hip - 0.22f, lz, 0.11f * sc, 0.25f * sc, 0.12f * sc, f->yaw, leg * s, skin);
-        obox(lx + sinf(f->yaw) * 0.14f * leg * s, y + 0.2f, lz - cosf(f->yaw) * 0.14f * leg * s, 0.1f * sc, 0.22f * sc, 0.11f * sc, f->yaw, -leg * s * .5f, skin);
-        obox(lx + sinf(f->yaw) * 0.2f * leg * s, y + 0.04f, lz - cosf(f->yaw) * 0.2f * leg * s, 0.12f * sc, 0.08f * sc, 0.2f * sc, f->yaw, 0, boots);
-    }
-    /* trunks and torso */
-    obox(x, hip + 0.02f, z, 0.27f * sc, 0.18f * sc, 0.18f * sc, f->yaw, 0, trunks);
-    obox(x, chest, z, 0.27f * sc, 0.3f * sc, 0.17f * sc, f->yaw, lean, skin);
-    if (w->top) obox(x, chest + 0.02f, z, 0.285f * sc, 0.18f * sc, 0.18f * sc, f->yaw, lean, trunks);
-    /* arms */
-    for (int s = -1; s <= 1; s += 2) {
-        float ax = x + cosf(f->yaw) * 0.32f * s, az = z + sinf(f->yaw) * 0.32f * s;
-        float a = (f->state == FS_STRIKE ? (s > 0 ? 1.15f : 0.15f) : f->state == FS_TAUNT ? 1.55f : 0.25f + (s > 0 ? 0 : 0.1f));
-        obox(ax, chest + 0.02f, az, 0.075f * sc, 0.22f * sc, 0.09f * sc, f->yaw, a * s, skin);
-        obox(ax + sinf(f->yaw) * 0.25f * s * a, chest - 0.2f, az - cosf(f->yaw) * 0.25f * s * a, 0.07f * sc, 0.19f * sc, 0.08f * sc, f->yaw, -a * s * .6f, skin);
-    }
-    /* head and hair */
-    obox(x, head, z, 0.15f * sc, 0.16f * sc, 0.15f * sc, f->yaw, -lean * .5f, skin);
-    obox(x, head + 0.14f, z, 0.16f * sc, 0.055f * sc, 0.16f * sc, f->yaw, 0, hair);
-    if (w->hair == 2 || w->hair == 6) obox(x - sinf(f->yaw) * 0.13f, head - 0.06f, z + cosf(f->yaw) * 0.13f, 0.13f * sc, 0.14f * sc, 0.05f * sc, f->yaw, 0, hair);
+    FigLook l = look_of(w); FigState st; fig_state(&G.m, i, &st);
+    FigWear wr; wr.sweat = f->sweat; for (int k = 0; k < 4; k++) wr.bruise[k] = f->limb[k]; wr.tear = f->sweat > 60 ? (f->sweat - 60) : 0;
+    float cam[3] = { camx, camy, camz };
+    fig_draw(&l, &wr, &st, f->x, f->z, f->yaw, cam, fig_emit, 0);
 }
 
 static void draw_wrestlers(void) {
@@ -362,11 +240,15 @@ static void draw_match_scene(void) {
     float tx = 0; int alive = 0;
     for (int i = 0; i < m->n; i++) { tx += m->f[i].x; alive++; }
     if (alive) tx /= alive;
-    camx = tx * 0.35f; camy = 4.4f; camz = 11.5f;
+    float lo = 1e9f, hi = -1e9f, zc = 0;
+    for (int i = 0; i < m->n; i++) { if (m->f[i].x < lo) lo = m->f[i].x; if (m->f[i].x > hi) hi = m->f[i].x; zc += m->f[i].z; }
+    zc /= (m->n ? m->n : 1);
+    float spread = hi - lo, dist = 6.2f + spread * 0.55f; if (dist > 11.5f) dist = 11.5f;
+    camx = tx * 0.8f; camy = 2.7f + dist * 0.12f; camz = zc + dist;
     if (m->camera_mode == 2) { camz = 8.2f; camy = 3.2f; }
     if (m->camera_mode == 1) { camx = 5.0f; camz = 8.0f; camy = 2.0f; }
     if (G.shake > 0) { camx += (wr_rand() % 100 - 50) * 0.0015f; camy += (wr_rand() % 100 - 50) * 0.001f; G.shake--; }
-    cyaw = -tx * 0.008f; cpit = -0.22f;
+    cyaw = 0; cpit = -0.13f;
     camera_basis();
     draw_arena();
     draw_ring();

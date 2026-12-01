@@ -18,10 +18,28 @@ function wrestle64Panel(box) {
             flyer: [0, 3, 8, 12, 6, 9, 11, 15, 17, f, 4, 22],
             powerhouse: [0, 2, 9, 10, 7, 6, 11, 14, 16, f, 5, 22]
         }[id];
-        w.n64moves = set.slice(); dirty = true; renderAll();
+        w.n64moves = set.slice();
+        /* the studio lab follows the same archetype, so a preset changes both movesets at once */
+        delete w.moves64;
+        w.moves64 = WM.pcSlots({ fin64: w.fin64, ai: { balanced: 0, striker: 1, grappler: 2, flyer: 3, powerhouse: 4 }[id] });
+        dirty = true; renderAll();
     };
+    /* the 16-slot studio moveset, stored on the wrestler as moves64 (the 12 cartridge slots keep n64moves) */
+    const labRow = w => el('div', { class: 'row wrap' }, el('b', {}, 'Move Lab (16 slots): '),
+        ...WM.PC_SLOTS.map(([kind, label], k) => {
+            const cur = WM.pcSlots(w)[k], choices = WM.moveChoices(k);
+            return el('label', { title: kind }, label + ' ', el('select', { onchange: e => {
+                const base = WM.pcSlots(w).slice(); base[k] = +e.target.value; w.moves64 = base; dirty = true;
+            } }, ...choices.map(m => { const o = el('option', { value: m.id }, m.name + (m.type === 'submit' ? ' (submission)' : '') + (m.id >= WM.ROM_MOVES ? ' ★' : '')); if (cur === m.id) o.selected = true; return o; })));
+        }),
+        el('button', { class: 'mini alt', onclick: () => { delete w.moves64; dirty = true; renderAll(); } }, 'back to style defaults'));
+    const cartRow = w => el('div', { class: 'row wrap' }, el('b', {}, 'Cartridge slots (12): '),
+        ...WM.SLOTS.map(([slot, label], k) => {
+            const cur = WM.slots(w)[k], choices = WM.romChoices(k);
+            return el('label', {}, label + ' ', el('select', { onchange: e => { w.n64moves = WM.slots(w); w.n64moves[k] = +e.target.value; dirty = true; } }, ...choices.map(m => { const o = el('option', { value: m.id }, m.name + (m.type === 'submit' ? ' (submission)' : '')); if (cur === m.id) o.selected = true; return o; })));
+        }));
     box.append(el('div', { class: 'gfxpanel' }, el('b', {}, '🕹 N64 / PlayStation / Windows: AKI-inspired match engine'),
-        el('p', { class: 'hint' }, 'A real .z64 ROM built from the N64 engine in this kit. It follows the AKI wrestling model: a spirit meter, timed reversals, limb damage, rope breaks, weak/strong strikes, front and back grapples, running and top-rope moves, pins with a kick-out mash, and a finisher you can only hit when the spirit bar is full. The engine uses the 24 moves below; the Move Lab chooses which moves fill each wrestler\'s 12 slots. Coders can edit the C source in ds/engine/wrestling64 and replace the ROM in Engines & updates.'),
+        el('p', { class: 'hint' }, 'A real .z64 ROM built from the N64 engine in this kit. It follows the AKI wrestling model: a spirit meter, timed reversals, limb damage, rope breaks, weak/strong strikes, front and back grapples, running and top-rope moves, pins with a kick-out mash, and a finisher you can only hit when the spirit bar is full. The prebuilt cartridge has a fixed table of 24 moves; each wrestler\'s 12 cartridge slots are chosen below, and the Move Lab adds the 16-slot studio moveset (whip, corner, springboard, rebound, signature, submissions) that Test Play and the Windows / PSX exports use. Coders can edit the C source in ds/engine/wrestling64 and replace the ROM in Engines & updates.'),
         el('div', { class: 'row wrap' }, el('label', {}, 'Title ', el('input', { value: title, onchange: e => { if (!P.meta) P.meta = {}; P.meta.title = e.target.value; C.title = e.target.value; dirty = true; } })),
             selC('matchType', 'Match type', WM.MATCHES.map(m => [m.id, m.name]), () => C.matchType),
             selC('arena', 'Arena', [[0, 'Arena'], [1, 'Backyard'], [2, 'Cage / underground']], () => C.arena)),
@@ -32,27 +50,26 @@ function wrestle64Panel(box) {
             el('label', {}, el('input', { type: 'checkbox', ...(rules.reversals ? { checked: '' } : {}), onchange: e => { rules.reversals = e.target.checked; dirty = true; } }), ' Reversals')),
         el('p', { class: 'hint' }, WM.MATCHES[C.matchType] ? WM.MATCHES[C.matchType].hint : ''),
         w64ArenaFields(C),
+        w64FeelFields(C),
         wrestle64Scene(C, R),
         wrestleStoryPanel(),
         R.length < 4 ? el('p', { class: 'hint' }, 'The game menu shows four wrestlers. Add ' + (4 - R.length) + ' more in Assets > Characters to fill a Fatal 4-Way.') : '',
         ...R.map((w, i) => { const card = el('details', { class: 'gfxpanel', id: 'w64card-' + i }, el('summary', {}, el('b', {}, (w.name || ('Wrestler ' + (i + 1))) + ' - look, body and move lab'), el('span', { class: 'hint' }, '  ' + (WM.MOVES[WM.finisherIndex(w)] || {}).name)),
             ...w64LookFields(w, i),
             el('div', { class: 'row wrap' }, el('b', {}, 'AKI preset: '), ...['balanced', 'striker', 'grappler', 'flyer', 'powerhouse'].map(id => el('button', { class: 'mini alt', onclick: () => preset(w, id) }, id)),
-                el('button', { class: 'mini alt', onclick: () => { R.forEach(x => x.n64moves = WM.slots(w).slice()); dirty = true; renderAll(); } }, 'copy to all')),
+                el('button', { class: 'mini alt', onclick: () => { R.forEach(x => { x.n64moves = WM.slots(w).slice(); x.moves64 = WM.pcSlots(w).slice(); }); dirty = true; renderAll(); } }, 'copy to all')),
             el('div', { class: 'row wrap' }, el('label', {}, 'Finisher ', el('select', { onchange: e => { w.fin64 = +e.target.value; w.n64moves = WM.slots(w); dirty = true; renderAll(); } }, ...WM.MOVES.filter(m => m.type === 'finish').map(m => { const o = el('option', { value: m.id }, m.name); if (WM.finisherIndex(w) === m.id) o.selected = true; return o; }))),
                 el('label', {}, 'AI style ', el('select', { onchange: e => { w.ai = +e.target.value; dirty = true; } }, ...['Balanced', 'Striker', 'Grappler', 'High flyer', 'Powerhouse'].map((n, k) => { const o = el('option', { value: k }, n); if ((w.ai | 0) === k) o.selected = true; return o; })))),
-            el('div', { class: 'row wrap' }, ...WM.SLOTS.map(([slot, label], k) => {
-                const cur = WM.slots(w)[k], choices = WM.moveChoices(k);
-                return el('label', {}, label + ' ', el('select', { onchange: e => { w.n64moves = WM.slots(w); w.n64moves[k] = +e.target.value; dirty = true; } }, ...choices.map(m => { const o = el('option', { value: m.id }, m.name + (m.type === 'submit' ? ' (submission)' : '')); if (cur === m.id) o.selected = true; return o; })));
-            })),
-            el('p', { class: 'hint' }, 'Move timing is fixed by the engine so every wrestler can reverse it: startup / active / recovery frames, damage, body part and reversal difficulty are shown in the JSON export.')); return card; }),
+            cartRow(w),
+            labRow(w),
+            el('p', { class: 'hint' }, 'Move timing is fixed by the engine so every wrestler can reverse it: startup / active / recovery frames, damage, body part and reversal difficulty are shown in the JSON export. A ★ move only exists in the studio engine: the cartridge has 24 move entries and folds a ★ pick onto its nearest equivalent when the ROM is built.')); return card; }),
         el('div', { class: 'row wrap' },
             el('button', { class: 'go', onclick: exportWrestle64Rom }, '⬇ Export Nintendo 64 wrestling ROM (.z64)'),
             el('button', { class: 'go', onclick: exportWrestlePCZip }, '⬇ Export Windows 3D wrestling (.zip)'),
             el('button', { class: 'alt', onclick: exportWrestlePC }, '💾 Export playable Windows page (.html)'),
             el('button', { class: 'go', onclick: exportWrestlePSX }, '⬇ Export Sony PlayStation wrestling (.exe)'),
-            el('button', { class: 'alt', onclick: () => download('wrestling64_moves.json', JSON.stringify({ format: WM.FORMAT, moves: WM.MOVES, slots: WM.SLOTS, roster: R.map(w => ({ name: w.name, finisher: WM.finisherIndex(w), moves: WM.slots(w) })) }, null, 2), 'application/json') }, 'Export move data (JSON)'),
-            el('button', { class: 'alt', onclick: async () => { const f = await pickFile('.json'); if (!f) return; try { const j = JSON.parse(await f.text()); if (j.format !== WM.FORMAT || !Array.isArray(j.roster)) throw new Error('not a Wrestling 64 move file'); j.roster.forEach((x, i) => { if (R[i] && Array.isArray(x.moves)) { R[i].n64moves = x.moves.slice(0, 12); if (x.finisher != null) R[i].fin64 = x.finisher; } }); dirty = true; renderAll(); notify('Imported movesets for ' + Math.min(R.length, j.roster.length) + ' wrestler(s).'); } catch (x) { notify('Could not import: ' + x.message); } } }, 'Import move data…')),
+            el('button', { class: 'alt', onclick: () => download('wrestling64_moves.json', JSON.stringify({ format: WM.FORMAT, moves: WM.MOVES, slots: WM.SLOTS, roster: R.map(w => ({ name: w.name, finisher: WM.finisherIndex(w), moves: WM.slots(w), moves64: WM.pcSlots(w) })) }, null, 2), 'application/json') }, 'Export move data (JSON)'),
+            el('button', { class: 'alt', onclick: async () => { const f = await pickFile('.json'); if (!f) return; try { const j = JSON.parse(await f.text()); if (j.format !== WM.FORMAT || !Array.isArray(j.roster)) throw new Error('not a Wrestling 64 move file'); j.roster.forEach((x, i) => { if (R[i] && Array.isArray(x.moves)) { R[i].n64moves = x.moves.slice(0, 12); if (Array.isArray(x.moves64)) R[i].moves64 = x.moves64.slice(0, 16); if (x.finisher != null) R[i].fin64 = x.finisher; } }); dirty = true; renderAll(); notify('Imported movesets for ' + Math.min(R.length, j.roster.length) + ' wrestler(s).'); } catch (x) { notify('Could not import: ' + x.message); } } }, 'Import move data…')),
         el('p', { class: 'hint' }, 'The N64 and PlayStation downloads open on the NOTAREAL logo, then Choose Wrestler > Choose Opponent > Match Type. They are exhibition-only: the prebuilt ROM / PS-EXE cannot be rebuilt here to add the JS story and create-a-wrestler screens. The studio Test Play and the Windows downloads run Story Mode and Create a Wrestler. N64: A strike, B grapple/strong, Z block or reverse, R run, C-down pin, C-up taunt, C-left climb, Start pause. PlayStation: Cross strike, Circle grapple, Square block/reverse, R1 run, L1 pin, Triangle taunt, L2 climb, Start pause.')));
 }
 
@@ -241,6 +258,28 @@ function w64Num(obj, k, label, min, max, step) {
 }
 function w64Sel(obj, k, label, names) {
     return el('label', {}, label + ' ', el('select', { onchange: e => { obj[k] = +e.target.value; dirty = true; if (W64.refresh) W64.refresh(); } }, ...names.map((n, i) => { const o = el('option', { value: i }, n); if ((obj[k] | 0) === i) o.selected = true; return o; })));
+}
+/* Match feel switches: everything the studio engine can dress differently without new art. They live in
+   P.wrestle.n64.feel so they save with the project and travel into the Windows / PSX exports. */
+function w64FeelFields(C) {
+    const F = C.feel = Object.assign(NRWrestling64.FEEL_DEFAULT(), C.feel || {});
+    const set = () => { dirty = true; if (W64.refresh) W64.refresh(); };
+    const box = (k, n, hint) => el('label', { title: hint || '' }, el('input', { type: 'checkbox', ...(F[k] ? { checked: '' } : {}), onchange: e => { F[k] = e.target.checked; set(); } }), ' ' + n);
+    const pick = (k, n, opts) => el('label', {}, n + ' ', el('select', { onchange: e => { F[k] = +e.target.value; set(); } }, ...opts.map(([v, t]) => { const o = el('option', { value: v }, t); if ((F[k] | 0) === +v) o.selected = true; return o; })));
+    return el('div', { class: 'gfxpanel', style: 'background:#121522' }, el('b', {}, '🎛 Match feel and arena dressing'),
+        el('p', { class: 'hint' }, 'These switches are read by the studio match engine (Test Play, the Windows page and ZIP, the PSX page) and saved with the project. The prebuilt .z64 has its own fixed rules and does not read them.'),
+        el('div', { class: 'row wrap' }, box('stamina', 'Stamina bar', 'spending stamina slows movement, cuts damage and empties the run bar'),
+            box('weapons', 'Chairs and tables', 'TLC gets chairs, tables and a ladder; G picks a chair up and the chair adds damage'),
+            box('wakeTaunt', 'Wake-up taunt', 'V over a downed opponent builds spirit instead of attacking'),
+            box('blood', 'Blood', 'heavy head damage draws blood and shows on the wrestler'),
+            box('ramp', 'Entrance ramp', 'stage, tron and ramp behind the ring'),
+            box('barricades', 'Barricades', 'crowd barrier and ringside monitors'),
+            box('rig', 'Lighting rig', 'overhead truss and spotlights'),
+            box('matLogo', 'Mat logo', 'promotion logo painted on the canvas'),
+            box('signs', 'Crowd signs', 'handheld signs and camera flashes in the crowd')),
+        el('div', { class: 'row wrap' }, pick('camStyle', 'Camera', [[0, 'Hard cam'], [1, 'Broadcast'], [2, 'Ringside']]),
+            pick('reversal', 'Reversals', [[0, 'Off'], [1, 'Normal'], [2, 'Wild']]),
+            el('button', { class: 'mini alt', onclick: () => { C.feel = NRWrestling64.FEEL_DEFAULT(); dirty = true; renderAll(); } }, 'reset feel')));
 }
 function w64ArenaFields(C) {
     const col = C.colors = Object.assign({}, NRWrestling64.DEFAULT().colors, C.colors || {});
@@ -572,7 +611,7 @@ async function playWrestle64() {
     if (typeof openGameShell !== 'function' || typeof NRPlayMenu === 'undefined') return notify('The play window is not loaded. Rebuild the studio page.');
     return openGameShell({
         w: 320, h: 240,
-        controls: ['Arrows / WASD move', 'Z strike / confirm', 'X grapple / back', 'C block / reverse', 'V taunt / random CAW', 'Q pin', 'E climb', 'Shift run', 'Y save CAW', 'Esc pause'],
+        controls: ['Arrows / WASD move', 'Z strike / confirm', 'X grapple / back', 'C block / reverse', 'V taunt / random CAW', 'Q pin', 'E climb', 'G pick up a chair', 'Shift run', 'Y save CAW', 'Esc pause'],
         hint: 'Story Mode, Exhibition and Create a Wrestler. Story Mode is the complete eight-chapter arc from the Story Mode panel; pick your wrestler once and the story follows them through every opponent, venue and stipulation. Create a Wrestler has the same appearance, body, outfit, stat, move-set, finisher and theme controls the developer kit uses, and saves the wrestler in this browser.',
         make: async (cv, keys) => w64PlayGame(P, keys)
     });

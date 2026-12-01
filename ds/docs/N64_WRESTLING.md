@@ -154,3 +154,58 @@ N64 emulator.
   This has not been tested on real hardware.
 - **Figures.** Wrestlers are jointed, keyframed figures (`source/fig.c`); throws and slams move the held opponent;
   wear (sweat, bruises, torn hems) is drawn. Submissions are a mash struggle with a meter: rope break, escape or tap out.
+
+## Studio moveset: 16 slots, 85 moves and the cartridge fold-down
+
+The cartridge's move table is fixed at 24 entries (`WR_MOVE_COUNT` in `wr64.h`, `MOVES[24]` in `match.c`), and
+the prebuilt `.z64` in this kit was compiled before this work, so it still plays those 24 moves. Everything below
+lives in the studio engine (`ds/kit/nraki.js`), which Test Play, the Windows page/ZIP and the PSX page all run.
+
+- **Library.** `W.MOVES` now holds 85 moves: the original 24 plus strong strikes, running attacks, front and back
+  grapples, submissions, ground and top-rope moves, a whip, corner and rebound attacks, springboards, signatures
+  and eight more finishers. `W.ROM_MOVES` is still 24.
+- **Studio slots.** `W.PC_SLOTS` adds four studio-only slots to the twelve cartridge ones —
+  corner, springboard/aerial, rebound and signature — for sixteen in total. They are stored on the wrestler as
+  `moves64` (the cartridge twelve stay in `n64moves`, which is what the ROM header writes).
+- **Defaults by style.** `W.pcSlots(w)` builds a complete sixteen-slot set from the twelve cartridge slots and the
+  wrestler's AI style, and drops an Irish whip into slot 4 and a submission into slot 6 so an AKI-style moveset
+  works without opening the editor.
+- **What each press reaches.** Strikes and grapples depend on range and stick direction; a whip sends the opponent
+  into the ropes (rebound attack) or the turnbuckles (corner move); running into the corner offers the aerial; a
+  full spirit bar offers the finisher and half a bar the signature. The old grapple formula returned slots 4-7,
+  which left three of the four front grapples unreachable; it now returns 2-5.
+- **ROM safety.** `W.romSlot()` folds any extended move onto a cartridge move of the same kind (`W.ROM_TWIN`), and
+  `W.romFinisher()` only ever writes one of the cartridge finishers. `.z64` exports therefore stay valid and playable;
+  they simply play the folded-down move. The card in the Wrestling tab shows both lists, and the cartridge list only
+  offers cartridge moves.
+
+## Engine features added for parity
+
+- **Stamina.** Running, big moves and getting up spend stamina. An empty bar slows movement, cuts damage and takes
+  the run away, and it refills while standing still or taunting. On-screen bar next to the spirit meters.
+- **Irish whip, rebound and corner.** A whip walks the victim to the ropes or the turnbuckles; off the ropes they
+  come back and can be met with a rebound attack (or reversed), and in the corner they are open to corner moves for
+  two seconds. The AI uses both.
+- **Submissions.** A submission holds the opponent in the middle of the ring, they mash to escape, the rope break
+  rule ends it near the ropes and a held hold becomes a tap out.
+- **Weapons.** TLC spawns two chairs, two tables and a ladder. Chairs are picked up with G (`pick` input), add damage
+  and drop on a hit; whipped opponents crash through tables; the ladder is climbed for the belt.
+- **Wake-up taunt.** V over a downed opponent builds spirit and brings them up instead of hitting them.
+- **Pins.** Each of the three counts is its own mash struggle against a threshold that grows with damage and spent
+  spirit, so a fresh wrestler kicks out and a worked-over one stays down. Rope breaks still apply under the rule.
+  In simulated AI matches every match type now reaches a decision (singles end by pinfall in about fifteen seconds
+  of match time; previously every match ran to a time-limit draw).
+- **Signature moves.** Half a spirit bar; the finisher still needs a full one.
+- **Graphics.** Tiered crowd with handheld signs and camera flashes, entrance stage, tron and lighting rig, ramp,
+  barricades, ringside monitors, turnbuckle pads, sagging ropes, ring steps, painted mat logo, shadows, blood,
+  limping, and the chair carried in hand.
+- **Match feel switches.** `P.wrestle.n64.feel` holds stamina, weapons, wake-up taunt, blood, camera style, ramp,
+  barricades, lighting rig, mat logo, crowd signs and reversal level. The Wrestling tab has a control for each.
+
+## Still true
+
+- The prebuilt `.z64` and PS-EXE cannot be rebuilt on this machine (no N64 or PS1 toolchain), so they still play
+  24 moves and their own fixed rules; none of the above changes a shipped ROM.
+- The studio engine is the shared match core for Test Play and the Windows exports, and `ds/tests/test_aki.js`
+  covers the new states, the sixteen slots, the ROM fold-down, stamina, submissions, chairs, the ladder and a full
+  simulated match per match type.

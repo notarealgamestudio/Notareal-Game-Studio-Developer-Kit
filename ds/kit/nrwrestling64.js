@@ -34,8 +34,102 @@ W.MOVES = [
     { id: 20, name: 'The Sixth Seal',  type: 'finish',  dmg: 36, startup: 26, active: 7, recovery: 38, range: 1.8, part: 'body', spirit: 0,  reversal: 5,  knock: 1 },
     { id: 21, name: 'Sleeper Hold',    type: 'submit',  dmg: 8,  startup: 18, active: 12, recovery: 30, range: 1.5, part: 'head', spirit: 8,  reversal: 25, knock: 0 },
     { id: 22, name: 'Irish Whip',      type: 'front',   dmg: 0,  startup: 8,  active: 3, recovery: 12, range: 1.6, part: 'body', spirit: 3,  reversal: 55, knock: 0 },
-    { id: 23, name: 'Shining Wizard',  type: 'run',     dmg: 17, startup: 14, active: 4, recovery: 20, range: 2.0, part: 'head', spirit: 12, reversal: 25, knock: 1 }
+    { id: 23, name: 'Shining Wizard',  type: 'run',     dmg: 17, startup: 14, active: 4, recovery: 20, range: 2.0, part: 'head', spirit: 12, reversal: 25, knock: 1 },
+
+    /* ------------------------------------------------------------------ the extended move library
+     * These are the moves the studio match and the Windows / PlayStation ports play. The N64 cartridge holds a
+     * fixed 24-move table in C, so the ROM exporter maps any of these back onto the closest ROM move of the same
+     * kind (see W.romSlot); the studio engine uses them as they are. Every one carries the same frame data the
+     * fixed table does: startup / active / recovery, damage, the body part it marks, the spirit it builds and how
+     * hard it is to reverse. `limb` is the body part a hold or a limb-killer actually works over. */
+
+    /* corner work: the opponent is against the turnbuckles */
+    { id: 24, name: 'Turnbuckle Smash', type: 'corner', dmg: 12, startup: 10, active: 4, recovery: 14, range: 1.6, part: 'head', spirit: 8,  reversal: 45, knock: 0, limb: 'head' },
+    { id: 25, name: 'Corner Clothesline', type: 'corner', dmg: 15, startup: 12, active: 4, recovery: 16, range: 1.7, part: 'head', spirit: 10, reversal: 38, knock: 1 },
+    { id: 26, name: 'Corner Kick',      type: 'corner', dmg: 13, startup: 11, active: 4, recovery: 15, range: 1.7, part: 'body', spirit: 9,  reversal: 42, knock: 0 },
+    { id: 27, name: 'Superplex',        type: 'corner', dmg: 26, startup: 26, active: 6, recovery: 34, range: 1.7, part: 'body', spirit: 15, reversal: 20, knock: 1 },
+    { id: 28, name: 'Avalanche',        type: 'corner', dmg: 22, startup: 22, active: 6, recovery: 30, range: 1.7, part: 'body', spirit: 14, reversal: 22, knock: 1 },
+    { id: 29, name: 'Corner Stomp',     type: 'corner', dmg: 10, startup: 9,  active: 3, recovery: 12, range: 1.6, part: 'leg',  spirit: 6,  reversal: 50, knock: 0 },
+
+    /* Irish whip: send the opponent into the ropes or the turnbuckles */
+    { id: 30, name: 'Whip to Ropes',    type: 'whip',   dmg: 0,  startup: 8,  active: 4, recovery: 12, range: 1.7, part: 'body', spirit: 5,  reversal: 60, knock: 0 },
+    { id: 31, name: 'Whip to Corner',   type: 'whip',   dmg: 0,  startup: 8,  active: 4, recovery: 12, range: 1.7, part: 'body', spirit: 5,  reversal: 60, knock: 0 },
+
+    /* springboard and aerial attacks on a standing opponent */
+    { id: 32, name: 'Springboard Crossbody', type: 'aerial', dmg: 19, startup: 20, active: 5, recovery: 24, range: 2.6, part: 'body', spirit: 14, reversal: 18, knock: 1 },
+    { id: 33, name: 'Missile Dropkick', type: 'aerial', dmg: 17, startup: 18, active: 5, recovery: 22, range: 2.4, part: 'head', spirit: 13, reversal: 20, knock: 1 },
+    { id: 34, name: 'Springboard Lariat', type: 'aerial', dmg: 20, startup: 22, active: 5, recovery: 26, range: 2.4, part: 'head', spirit: 15, reversal: 16, knock: 1 },
+    { id: 35, name: 'Top Rope Crossbody', type: 'aerial', dmg: 21, startup: 24, active: 6, recovery: 28, range: 2.8, part: 'body', spirit: 16, reversal: 14, knock: 1 },
+
+    /* rebound attacks: the opponent is coming back off the ropes */
+    { id: 36, name: 'Rebound Lariat',   type: 'rebound', dmg: 18, startup: 12, active: 4, recovery: 18, range: 2.0, part: 'head', spirit: 12, reversal: 20, knock: 1 },
+    { id: 37, name: 'Rebound Spinebuster', type: 'rebound', dmg: 20, startup: 14, active: 5, recovery: 22, range: 1.9, part: 'body', spirit: 13, reversal: 18, knock: 1 },
+    { id: 38, name: 'Rebound Powerslam', type: 'rebound', dmg: 21, startup: 15, active: 5, recovery: 24, range: 1.9, part: 'body', spirit: 14, reversal: 16, knock: 1 },
+
+    /* front grapples the fixed table has no room for */
+    { id: 39, name: 'Arm Drag',         type: 'front',  dmg: 7,  startup: 10, active: 4, recovery: 16, range: 1.6, part: 'arm',  spirit: 7,  reversal: 45, knock: 0, limb: 'arm' },
+    { id: 40, name: 'Drop Toe Hold',    type: 'front',  dmg: 8,  startup: 12, active: 4, recovery: 18, range: 1.6, part: 'leg',  spirit: 8,  reversal: 40, knock: 1, limb: 'leg' },
+    { id: 41, name: 'Snapmare',         type: 'front',  dmg: 8,  startup: 10, active: 4, recovery: 16, range: 1.5, part: 'body', spirit: 8,  reversal: 45, knock: 1 },
+    { id: 42, name: 'Hip Toss',         type: 'front',  dmg: 12, startup: 14, active: 4, recovery: 20, range: 1.5, part: 'body', spirit: 9,  reversal: 38, knock: 1 },
+    { id: 43, name: 'Russian Leg Sweep', type: 'front', dmg: 13, startup: 14, active: 4, recovery: 20, range: 1.5, part: 'head', spirit: 10, reversal: 38, knock: 1 },
+    { id: 44, name: 'Fisherman Suplex', type: 'front',  dmg: 20, startup: 22, active: 5, recovery: 30, range: 1.5, part: 'body', spirit: 13, reversal: 25, knock: 1 },
+    { id: 45, name: 'Tiger Suplex',     type: 'front',  dmg: 22, startup: 24, active: 5, recovery: 32, range: 1.5, part: 'body', spirit: 14, reversal: 22, knock: 1 },
+    { id: 46, name: 'Brainbuster',      type: 'front',  dmg: 24, startup: 26, active: 5, recovery: 32, range: 1.4, part: 'head', spirit: 15, reversal: 18, knock: 1 },
+    { id: 47, name: 'Hurricane DDT',    type: 'front',  dmg: 19, startup: 16, active: 5, recovery: 24, range: 1.4, part: 'head', spirit: 12, reversal: 26, knock: 1 },
+    { id: 48, name: 'Sit-Out Powerbomb', type: 'front', dmg: 23, startup: 26, active: 6, recovery: 34, range: 1.5, part: 'body', spirit: 14, reversal: 20, knock: 1 },
+
+    /* back grapples */
+    { id: 49, name: 'Reverse DDT',      type: 'back',   dmg: 18, startup: 16, active: 5, recovery: 24, range: 1.5, part: 'head', spirit: 12, reversal: 30, knock: 1 },
+    { id: 50, name: 'Full Nelson Slam', type: 'back',   dmg: 20, startup: 20, active: 5, recovery: 28, range: 1.5, part: 'body', spirit: 13, reversal: 26, knock: 1 },
+    { id: 51, name: 'Atomic Drop',      type: 'back',   dmg: 14, startup: 14, active: 4, recovery: 20, range: 1.5, part: 'leg',  spirit: 10, reversal: 38, knock: 1, limb: 'leg' },
+    { id: 52, name: 'Inverted Suplex',  type: 'back',   dmg: 21, startup: 22, active: 5, recovery: 30, range: 1.5, part: 'body', spirit: 14, reversal: 24, knock: 1 },
+
+    /* running attacks */
+    { id: 53, name: 'Hurricanrana',     type: 'run',    dmg: 18, startup: 16, active: 5, recovery: 22, range: 2.0, part: 'head', spirit: 13, reversal: 20, knock: 1 },
+    { id: 54, name: 'Baseball Slide',   type: 'run',    dmg: 11, startup: 10, active: 4, recovery: 16, range: 2.0, part: 'body', spirit: 8,  reversal: 40, knock: 0 },
+    { id: 55, name: 'Running Knee',     type: 'run',    dmg: 15, startup: 12, active: 4, recovery: 18, range: 1.9, part: 'head', spirit: 11, reversal: 32, knock: 1 },
+    { id: 56, name: 'Running Senton',   type: 'run',    dmg: 17, startup: 14, active: 5, recovery: 22, range: 2.0, part: 'body', spirit: 12, reversal: 26, knock: 1 },
+
+    /* submissions: each one works a named limb, which is what the limb-damage rule is for */
+    { id: 57, name: 'Armbar',           type: 'submit', dmg: 6,  startup: 14, active: 10, recovery: 26, range: 1.5, part: 'arm',  spirit: 7,  reversal: 30, knock: 0, limb: 'arm' },
+    { id: 58, name: 'Leg Lock',         type: 'submit', dmg: 6,  startup: 14, active: 10, recovery: 26, range: 1.5, part: 'leg',  spirit: 7,  reversal: 30, knock: 0, limb: 'leg' },
+    { id: 59, name: 'Figure Four',      type: 'submit', dmg: 9,  startup: 18, active: 12, recovery: 30, range: 1.5, part: 'leg',  spirit: 9,  reversal: 20, knock: 0, limb: 'leg' },
+    { id: 60, name: 'Boston Crab',      type: 'submit', dmg: 10, startup: 18, active: 12, recovery: 32, range: 1.5, part: 'body', spirit: 10, reversal: 18, knock: 0, limb: 'body' },
+    { id: 61, name: 'Bow and Arrow',    type: 'submit', dmg: 8,  startup: 16, active: 10, recovery: 28, range: 1.5, part: 'body', spirit: 8,  reversal: 24, knock: 0, limb: 'body' },
+    { id: 62, name: 'Crossface',        type: 'submit', dmg: 9,  startup: 16, active: 12, recovery: 30, range: 1.4, part: 'head', spirit: 9,  reversal: 22, knock: 0, limb: 'head' },
+    { id: 63, name: 'Choke Hold',       type: 'submit', dmg: 11, startup: 18, active: 12, recovery: 30, range: 1.4, part: 'head', spirit: 10, reversal: 18, knock: 0, limb: 'head' },
+
+    /* ground attacks */
+    { id: 64, name: 'Double Stomp',     type: 'ground', dmg: 8,  startup: 10, active: 3, recovery: 14, range: 1.9, part: 'leg',  spirit: 6,  reversal: 50, knock: 0 },
+    { id: 65, name: 'Knee Drop',        type: 'ground', dmg: 8,  startup: 11, active: 4, recovery: 16, range: 2.0, part: 'head', spirit: 7,  reversal: 50, knock: 0 },
+    { id: 66, name: 'Elbow to the Arm', type: 'ground', dmg: 7,  startup: 12, active: 4, recovery: 18, range: 2.0, part: 'arm',  spirit: 6,  reversal: 50, knock: 0, limb: 'arm' },
+    { id: 67, name: 'Fist Drop',        type: 'ground', dmg: 6,  startup: 9,  active: 3, recovery: 12, range: 1.9, part: 'head', spirit: 5,  reversal: 55, knock: 0 },
+
+    /* top rope */
+    { id: 68, name: 'Corkscrew Moonsault', type: 'top', dmg: 25, startup: 30, active: 7, recovery: 34, range: 3.0, part: 'body', spirit: 17, reversal: 12, knock: 1 },
+    { id: 69, name: 'Shooting Star Press', type: 'top', dmg: 26, startup: 30, active: 7, recovery: 34, range: 3.0, part: 'body', spirit: 17, reversal: 10, knock: 1 },
+    { id: 70, name: '450 Splash',       type: 'top',    dmg: 24, startup: 28, active: 6, recovery: 32, range: 3.0, part: 'body', spirit: 16, reversal: 14, knock: 1 },
+    { id: 71, name: 'Diving Headbutt',  type: 'top',    dmg: 22, startup: 26, active: 6, recovery: 30, range: 2.8, part: 'head', spirit: 15, reversal: 16, knock: 1 },
+
+    /* signatures: they land once the spirit bar is over half, before the finisher is ready */
+    { id: 72, name: 'Diamond Cutter',   type: 'signature', dmg: 26, startup: 14, active: 4, recovery: 22, range: 1.5, part: 'head', spirit: 0, reversal: 20, knock: 1 },
+    { id: 73, name: 'Ace Crusher',      type: 'signature', dmg: 24, startup: 14, active: 4, recovery: 22, range: 1.5, part: 'head', spirit: 0, reversal: 22, knock: 1 },
+    { id: 74, name: 'Michinoku Driver', type: 'signature', dmg: 25, startup: 20, active: 5, recovery: 28, range: 1.5, part: 'body', spirit: 0, reversal: 20, knock: 1 },
+    { id: 75, name: 'Go To Sleep',      type: 'signature', dmg: 28, startup: 18, active: 5, recovery: 26, range: 1.5, part: 'head', spirit: 0, reversal: 16, knock: 1 },
+    { id: 76, name: 'Black Hole Slam',  type: 'signature', dmg: 27, startup: 20, active: 5, recovery: 28, range: 1.5, part: 'body', spirit: 0, reversal: 18, knock: 1 },
+
+    /* more finishers, so a roster does not share three of them */
+    { id: 77, name: 'Tombstone Piledriver', type: 'finish', dmg: 38, startup: 28, active: 6, recovery: 38, range: 1.4, part: 'head', spirit: 0, reversal: 4, knock: 1 },
+    { id: 78, name: 'Canadian Destroyer', type: 'finish', dmg: 36, startup: 22, active: 6, recovery: 34, range: 1.4, part: 'head', spirit: 0, reversal: 8,  knock: 1 },
+    { id: 79, name: 'Sweet Chin Music', type: 'finish',   dmg: 34, startup: 14, active: 5, recovery: 24, range: 1.7, part: 'head', spirit: 0, reversal: 10, knock: 1 },
+    { id: 80, name: 'Pedigree',         type: 'finish',   dmg: 35, startup: 20, active: 5, recovery: 30, range: 1.4, part: 'head', spirit: 0, reversal: 6,  knock: 1 },
+    { id: 81, name: 'Rock Bottom',      type: 'finish',   dmg: 33, startup: 18, active: 5, recovery: 28, range: 1.6, part: 'body', spirit: 0, reversal: 8,  knock: 1 },
+    { id: 82, name: 'Chokeslam',        type: 'finish',   dmg: 32, startup: 22, active: 5, recovery: 30, range: 1.7, part: 'body', spirit: 0, reversal: 10, knock: 1 },
+    { id: 83, name: 'Spear (Finisher)', type: 'finish',   dmg: 31, startup: 16, active: 5, recovery: 26, range: 1.9, part: 'body', spirit: 0, reversal: 12, knock: 1 },
+    { id: 84, name: 'Sharpshooter',     type: 'finish',   dmg: 30, startup: 20, active: 6, recovery: 30, range: 1.5, part: 'leg',  spirit: 0, reversal: 8,  knock: 0, limb: 'leg', submit: true }
 ];
+/* the cartridge's fixed table is the first 24 entries; the exporter maps everything else onto one of them */
+W.ROM_MOVES = 24;
 W.SLOTS = [
     ['weak', 'Weak strike'], ['strong', 'Strong strike'], ['up', 'Front grapple - up'],
     ['down', 'Front grapple - down'], ['left', 'Front grapple - left'], ['right', 'Front grapple - right'],
@@ -44,7 +138,8 @@ W.SLOTS = [
 ];
 W.TYPES = {
     weak: 'Weak strike', strong: 'Strong strike', front: 'Front grapple', back: 'Back grapple',
-    run: 'Running', ground: 'Ground', top: 'Top rope', finish: 'Finisher', submit: 'Submission'
+    run: 'Running', ground: 'Ground', top: 'Top rope', finish: 'Finisher', submit: 'Submission',
+    corner: 'Corner', whip: 'Irish whip', aerial: 'Springboard / aerial', rebound: 'Rebound', signature: 'Signature'
 };
 W.MATCHES = [
     { id: 0, name: 'Singles', hint: 'Pinfall or submission. Rope breaks.' },
@@ -59,11 +154,15 @@ W.MATCHES = [
     { id: 9, name: 'Exploding Barbed Wire', hint: 'Barbed ropes, no rope breaks, and ring edges that blow up.' }
 ];
 W.DEFAULT_MOVES = [0, 2, 6, 7, 8, 9, 11, 13, 16, 18, 4, 22];
+/* How the studio match (kit/nraki.js) and the Windows / PlayStation ports feel. None of this goes into the N64
+ * cartridge: its rules are fixed in C, which this machine cannot rebuild. Every switch here is something the
+ * studio engine and the PC export read, and the Fight tab writes them into the project. */
+W.FEEL_DEFAULT = () => ({ stamina: true, weapons: true, wakeTaunt: true, blood: true, camStyle: 1, ramp: true, barricades: true, rig: true, matLogo: true, signs: true, reversal: 1 });
 W.DEFAULT = () => ({
     title: 'Notareal Wrestling 64', matchType: 0, arena: 0, difficulty: 1, minutes: 5,
     rules: { ropeBreak: true, reversals: true, limbDamage: true },
     colors: { ring: [24, 8, 10], mat: [8, 18, 30], rope: [30, 24, 8], apron: [12, 12, 16] },
-    crowd: 1, lights: 1, logo: 1
+    crowd: 1, lights: 1, logo: 1, feel: W.FEEL_DEFAULT()
 });
 
 /* ------------------------------------------------------------------ the N64 hardware rules this engine imitates
@@ -271,8 +370,12 @@ W.settings = P => {
     for (const k of ['matchType', 'arena', 'difficulty', 'minutes', 'crowd', 'lights', 'logo']) if (c[k] == null) c[k] = d[k];
     if (!c.rules) c.rules = d.rules;
     if (!c.colors) c.colors = d.colors;
+    if (!c.feel || typeof c.feel !== 'object') c.feel = W.FEEL_DEFAULT();
+    const fd = W.FEEL_DEFAULT();
+    for (const k in fd) if (c.feel[k] == null) c.feel[k] = fd[k];
     return c;
 };
+W.feel = P => W.settings(P).feel;
 
 W.roster = P => {
     let list = [];
@@ -282,8 +385,44 @@ W.roster = P => {
     return list.slice(0, 15);
 };
 
+/* the studio / PC engine has sixteen slots: the twelve the cartridge knows plus four context moves */
+W.PC_SLOTS = W.SLOTS.concat([['corner', 'Corner attack'], ['aerial', 'Springboard / aerial'], ['rebound', 'Rebound attack'], ['signature', 'Signature (half spirit)']]);
+W.slotType = slot => (W.PC_SLOTS[slot] && W.PC_SLOTS[slot][0]) || 'front';
+/* every move in the extended library also fits one of the cartridge's kinds, so an N64 export always has a real
+   move to write. A "whip" becomes the Irish Whip, a signature a finisher, a corner move a strong strike. */
+W.ROM_TWIN = { corner: 2, whip: 22, aerial: 16, rebound: 4, signature: 18 };
+W.romSlot = id => { const m = W.MOVES[id]; if (!m) return 0; if (m.id < W.ROM_MOVES) return m.id; const twin = W.ROM_TWIN[m.type]; return twin == null ? 0 : twin; };
+W.romFinisher = id => { const m = W.MOVES[id]; if (m && m.id < W.ROM_MOVES && m.type === 'finish') return m.id; return 18; };
+/* the twelve cartridge slots, always ROM-safe */
+W.romSlots = w => W.slots(w).map(W.romSlot);
+/* the sixteen studio slots. A wrestler without a PC moveset gets one built from their cartridge slots and their
+   AI style, so the extended moves appear without anyone opening an editor. */
+W.PC_STYLE = {
+    0: { corner: 24, aerial: 33, rebound: 36, signature: 73, whip: 30, sub: 60 },
+    1: { corner: 25, aerial: 34, rebound: 36, signature: 72, whip: 30, sub: 57 },
+    2: { corner: 28, aerial: 32, rebound: 37, signature: 74, whip: 31, sub: 59 },
+    3: { corner: 26, aerial: 32, rebound: 36, signature: 75, whip: 30, sub: 58 },
+    4: { corner: 28, aerial: 35, rebound: 38, signature: 76, whip: 31, sub: 63 }
+};
+W.pcSlots = w => {
+    const base = W.slots(w);
+    const s = W.PC_STYLE[(w && w.ai) | 0] || W.PC_STYLE[0];
+    const out = base.concat([s.corner, s.aerial, s.rebound, s.signature]);
+    /* every default studio moveset carries an Irish whip and a submission, the way an AKI moveset does */
+    if (!Array.isArray(w && w.moves64)) { out[3] = s.whip; out[5] = s.sub; }
+    if (Array.isArray(w && w.moves64)) for (let i = 0; i < 16; i++) if (W.MOVES[w.moves64[i]]) out[i] = +w.moves64[i];
+    return out;
+};
+/* only the moves the cartridge can actually play, for the N64 panel */
+W.romChoices = slot => W.moveChoices(slot).filter(m => m.id < W.ROM_MOVES);
+
 W.moveChoices = slot => {
-    const s = W.SLOTS[slot] && W.SLOTS[slot][0];
+    const s = W.slotType(slot);
+    if (s === 'corner') return W.MOVES.filter(m => m.type === 'corner');
+    if (s === 'aerial') return W.MOVES.filter(m => m.type === 'aerial');
+    if (s === 'rebound') return W.MOVES.filter(m => m.type === 'rebound');
+    if (s === 'signature') return W.MOVES.filter(m => m.type === 'signature');
+    if (s === 'whip') return W.MOVES.filter(m => m.type === 'whip');
     if (s === 'finisher') return W.MOVES.filter(m => m.type === 'finish');
     if (s === 'ground') return W.MOVES.filter(m => m.type === 'ground');
     if (s === 'top') return W.MOVES.filter(m => m.type === 'top');
@@ -482,12 +621,12 @@ W.encode = (P) => {
     ['ring', 'mat', 'rope', 'apron'].forEach((k, i) => { const c = col[k] || [0, 0, 0]; hdr[44 + i * 3] = c[0]; hdr[45 + i * 3] = c[1]; hdr[46 + i * 3] = c[2]; });
     hdr[56] = cfg.crowd ? 1 : 0; hdr[57] = cfg.lights ? 1 : 0; hdr[58] = cfg.logo ? 1 : 0;
     list.forEach((w, i) => {
-        const o = i * 52, mv = W.slots(w);
+        const o = i * 52, mv = W.romSlots(w);
         wstr(hr, o, w.name || ('WRESTLER ' + (i + 1)), 16);
         hr[o + 16] = int(w.sex, 0, 1, 0); hr[o + 17] = int(w.skin, 0, 7, i % 8); hr[o + 18] = int(w.hair, 0, 7, i % 8);
         hr[o + 19] = int(w.hairc, 0, 7, i % 8); hr[o + 20] = int(w.eyes, 0, 3, 1); hr[o + 21] = int(w.beard, 0, 3, 0);
         hr[o + 22] = int(w.top, 0, 255, 1); hr[o + 23] = int(w.pants, 0, 255, 2); hr[o + 24] = int(w.boots, 0, 255, 0);
-        hr[o + 25] = W.finisherIndex(w); hr[o + 26] = w.heel ? 1 : 0;
+        hr[o + 25] = W.romFinisher(W.finisherIndex(w)); hr[o + 26] = w.heel ? 1 : 0;
         hr[o + 27] = int(w.power, 0, 100, 70) * 100 / 100; hr[o + 28] = int(w.speed, 0, 100, 70);
         hr[o + 29] = int(w.tough, 0, 100, 70); hr[o + 30] = int(w.tech, 0, 100, 70);
         hr[o + 31] = int(w.gain, 0, 100, 70); hr[o + 32] = int(w.weight, 0, 2, 1);

@@ -21,7 +21,9 @@ const W = (typeof NRWrestling64 !== 'undefined') ? NRWrestling64
 A.FS = {
     IDLE: 0, WALK: 1, RUN: 2, STRIKE: 3, GRAPPLE: 4, HELD: 5, HIT: 6,
     DOWN: 7, GETUP: 8, PIN: 9, PINNED: 10, BLOCK: 11, TAUNT: 12,
-    CLIMB: 13, WIN: 14, LOSE: 15
+    CLIMB: 13, WIN: 14, LOSE: 15,
+    /* the states the studio match adds on top of the cartridge's set */
+    WHIPPED: 16, REBOUND: 17, CORNERED: 18, SUB: 19, SUBHELD: 20
 };
 A.PART = { HEAD: 0, BODY: 1, ARM: 2, LEG: 3 };
 A.MAX = 4;
@@ -39,6 +41,13 @@ const facingDot = (a, b) => {
 const face = (f, x, z) => { f.yaw = Math.atan2(x - f.x, -(z - f.z)); };
 const setState = (f, s, dur) => { f.state = s; f.t = 0; f.dur = dur || 1; };
 const say = (m, s) => { m.msg = s; m.msg_t = 110; };
+const nearCorner = f => Math.abs(f.x) > 3.55 && Math.abs(f.z) > 3.55;
+const nearRopes = f => Math.abs(f.x) > 4.45 || Math.abs(f.z) > 4.45;
+const partOf = M => { const p = String((M && M.limb) || (M && M.part) || 'body').toUpperCase(); return A.PART[p] != null ? A.PART[p] : A.PART.BODY; };
+const revScale = m => (m.cfg && m.cfg.feel && m.cfg.feel.reversal != null ? +m.cfg.feel.reversal || 1 : 1);
+const feelOn = (m, k) => !(m.cfg && m.cfg.feel && m.cfg.feel[k] === false);
+const slotsOf = w => (W && W.pcSlots ? W.pcSlots(w) : ((w && (w.n64moves || w.moves64)) || []));
+A.slotsOf = slotsOf;
 
 /* deterministic xorshift, same as match.c */
 let rng = 0x12345678;
@@ -49,6 +58,8 @@ const rr = n => n > 0 ? A.rand() % n : 0;
 A.moves = () => (W && W.MOVES) || [];
 A.move = i => A.moves()[i] || null;
 A.matchName = t => ((W && W.MATCHES && W.MATCHES[t]) || {}).name || 'SINGLES';
+/* the match types this engine actually plays (the cage climb and the TLC props are implemented here) */
+A.matches = () => ((W && W.MATCHES) || [{ id: 0, name: 'Singles' }]).filter(m => m.id <= 8);
 A.partName = p => ['HEAD', 'BODY', 'ARM', 'LEG'][p] || 'BODY';
 
 A.settings = P => W ? W.settings(P) : { matchType: 0, difficulty: 1, minutes: 5, arena: 0, rules: { ropeBreak: true, limbDamage: true, reversals: true } };
@@ -70,7 +81,9 @@ A.config = P => {
         minutes: [5, 10, 15].includes(+c.minutes) ? +c.minutes : 5,
         rules: (rules.ropeBreak !== false ? 1 : 0) | (rules.reversals !== false ? 4 : 0) | (rules.limbDamage !== false ? 8 : 0),
         colors: c.colors || { ring: [24, 8, 10], mat: [8, 18, 30], rope: [30, 24, 8], apron: [12, 12, 16] },
-        crowd: c.crowd !== 0, lights: c.lights !== 0, logo: c.logo !== 0
+        crowd: c.crowd !== 0, lights: c.lights !== 0, logo: c.logo !== 0,
+        /* the studio engine's own switches (stamina, weapons, wake-up taunts, blood, camera, arena dressing) */
+        feel: Object.assign({}, (W && W.FEEL_DEFAULT) ? W.FEEL_DEFAULT() : {}, c.feel || {})
     };
 };
 
@@ -94,7 +107,7 @@ A.begin = (P, picks, type) => {
         state: 0, timer: 120, frames: 0, over: 0, winner: -1,
         pinner: -1, pinned: -1, pin_t: 0, pin_count: 0,
         msg: '', msg_t: 0, bell_t: 0, camera_mode: 0, camera_t: 0,
-        falls: [0, 0, 0, 0], last_fall_by: -1, hit_stop: 0
+        falls: [0, 0, 0, 0], last_fall_by: -1, hit_stop: 0, props: null, shake: 0
     };
     A.seed(0x4e52574b + roster.length * 977 + n);
     for (let i = 0; i < n; i++) {
@@ -112,6 +125,7 @@ A.begin = (P, picks, type) => {
             target: -1, ai_style: (w.ai | 0) || 0, difficulty: cfg.difficulty,
             strength, speed: spd, endurance: endur, technique: tech, spirit_gain: gain,
             climbing: -1, climb_t: 0, hit_flash: 0, last_hit_by: -1,
+            stamina: 100, chair: null, held_by: -1, sub: null, bleed: 0,
             human: i === 0, frozen: 0, prev_a: 0, prev_b: 0
         };
         if (n === 2) { f.x = i ? 1.3 : -1.3; f.z = 0; }
@@ -119,6 +133,14 @@ A.begin = (P, picks, type) => {
         else { f.x = i & 1 ? 2.7 : -2.7; f.z = i & 2 ? 2.7 : -2.7; }
         m.f.push(f);
     }
+    /* TLC props. The cartridge has its own C set; this is the same idea for the studio and PC match. */
+    if (m.type === 8 && feelOn(m, 'weapons')) m.props = [
+        { kind: 'chair', x: 2.6, z: -2.4, held: -1 },
+        { kind: 'chair', x: -2.8, z: 2.2, held: -1 },
+        { kind: 'table', x: -3.5, z: -3.4, broken: 0 },
+        { kind: 'table', x: 3.5, z: 3.4, broken: 0 },
+        { kind: 'ladder', x: 0, z: 0, held: -1 }
+    ];
     m.f[0].target = 1; m.f[1].target = 0;
     for (let i = 2; i < n; i++) m.f[i].target = 0;
     return m;
@@ -136,19 +158,26 @@ function pickTarget(m, who) {
     return best;
 }
 
+/* Which of the sixteen slots a button press reaches. The order is the same the AKI games use: what the situation
+   offers beats what the buttons alone would pick, so the finisher only happens at full spirit, a signature over
+   half, a corner move only in a corner, a rebound move only off the ropes and an aerial only from a corner. */
 function slotFor(m, a, t, inp) {
-    const w = m.roster[a.id], moves = (W && W.slots ? W.slots(w) : w.n64moves) || [];
+    const w = m.roster[a.id], moves = slotsOf(w);
     let slot = 0;
-    if (t.state === A.FS.DOWN) {
-        const corner = Math.abs(a.x) > 4.1 && Math.abs(a.z) > 4.1;
-        slot = corner && inp.b ? 8 : 7;
-    } else if (a.state === A.FS.RUN || (inp.run && (inp.x || inp.y))) slot = 10;
+    if (t.state === A.FS.CORNERED) slot = 12;
+    else if (t.state === A.FS.DOWN) slot = nearCorner(a) ? 8 : 7;
+    else if (t.state === A.FS.REBOUND) slot = 14;
+    else if (nearCorner(a) && dist(a, t) > 1.9) slot = 13;
+    else if (a.state === A.FS.RUN || (inp.run && (inp.x || inp.y))) slot = 10;
     else if (dist(a, t) <= 1.55) {
         if (a.spirit >= 100 && inp.b) slot = 9;
+        else if (a.spirit >= 60 && inp.b) slot = 15;
         else if (facingDot(a, t) < -0.28) slot = 6;
         else if (inp.b) {
-            const ax = Math.abs(inp.x), ay = Math.abs(inp.y);
-            slot = 2 + (ax > ay ? (inp.x > 0 ? 5 : 4) : (inp.y > 0 ? 3 : 2));
+            /* up / down / left / right are slots 2 / 3 / 4 / 5; the old sum reached 4-7, which pointed the
+               directions at the back, ground and running moves instead of the front grapples. */
+            const ax = Math.abs(inp.x || 0), ay = Math.abs(inp.y || 0);
+            slot = 2 + (ax > ay ? (inp.x > 0 ? 3 : 2) : (inp.y > 0 ? 0 : 1));
         } else slot = 0;
     } else slot = inp.run ? 10 : (inp.b ? 1 : 0);
     let mv = moves[slot];
@@ -160,19 +189,128 @@ function slotFor(m, a, t, inp) {
 function beginMove(m, who, mv) {
     const a = m.f[who], t = m.f[a.target], M = A.move(mv);
     if (!M || !t) return;
-    if (dist(a, t) > M.range + 0.35) return;
+    if (M.type !== 'aerial' && dist(a, t) > M.range + 0.35) return;
     face(a, t.x, t.z);
-    a.move = mv; a.hit_done = 0;
-    const grab = M.type === 'front' || M.type === 'back' || M.type === 'submit';
+    a.move = mv; a.hit_done = 0; a.move_name = M.name;
+    const grab = M.type === 'front' || M.type === 'back' || M.type === 'submit' || M.type === 'signature' || M.type === 'whip';
     setState(a, grab ? A.FS.GRAPPLE : A.FS.STRIKE, M.startup + M.active + M.recovery);
+    if (M.type === 'aerial') a.dash = { x: t.x, z: t.z, n: Math.max(4, M.startup | 0) };
     if (M.type === 'finish') { a.spirit = 0; m.camera_mode = 2; m.camera_t = 90; say(m, M.name); }
-    if (grab && isStanding(t) && t.state !== A.FS.BLOCK) {
+    else if (M.type === 'signature') { a.spirit = Math.max(0, a.spirit - 55); m.camera_mode = 2; m.camera_t = 55; say(m, M.name); }
+    a.stamina = Math.max(0, a.stamina - 2);
+    if (grab && M.type !== 'whip' && isStanding(t) && t.state !== A.FS.BLOCK) {
         setState(t, A.FS.HELD, M.startup + M.active); t.last_hit_by = who;
     }
     if (M.type === 'run') a.state = A.FS.STRIKE;
 }
 
-const pinThreshold = f => 6 + ((100 - f.hp) / 8 | 0) + ((100 - f.spirit) / 20 | 0) + (f.pin_exhaust | 0) * 3;
+/* Irish whip: the opponent runs to the nearest rope (or into the turnbuckles) and comes back. The attacker can meet
+   them with the rebound slot, which is the clothesline-off-the-ropes the AKI games are built around. */
+function whipOpponent(m, who) {
+    const a = m.f[who], t = m.f[a.target];
+    let dx = t.x - a.x, dz = t.z - a.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    t.whip_dir = [dx, dz];
+    setState(t, A.FS.WHIPPED, 46);
+    t.last_hit_by = who; t.spirit = Math.min(100, t.spirit + 2);
+    say(m, 'IRISH WHIP');
+}
+function stepWhip(m, who) {
+    const f = m.f[who]; f.t++;
+    const dir = f.whip_dir || [0, 1];
+    f.x = clamp(f.x + dir[0] * 0.24, -4.9, 4.9); f.z = clamp(f.z + dir[1] * 0.24, -4.9, 4.9);
+    f.yaw = Math.atan2(dir[0], -dir[1]);
+    /* a table in the path breaks and the whip ends in it */
+    if (m.props) for (const p of m.props) if (p.kind === 'table' && !p.broken && Math.hypot(p.x - f.x, p.z - f.z) < 0.9) {
+        p.broken = 1; f.x = p.x; f.z = p.z;
+        setState(f, A.FS.DOWN, 1); f.down_t = 0; f.getup_at = 150;
+        f.hp = Math.max(1, f.hp - 14); f.limb[A.PART.BODY] = Math.min(100, f.limb[A.PART.BODY] + 18);
+        say(m, 'THROUGH THE TABLE!'); m.camera_mode = 2; m.camera_t = 40; m.shake = 10;
+        return;
+    }
+    if (nearCorner(f)) { setState(f, A.FS.CORNERED, 100); say(m, 'INTO THE TURNBUCKLES'); return; }
+    if (nearRopes(f) || f.t >= 40) {
+        setState(f, A.FS.REBOUND, 52);
+        f.whip_dir = [-dir[0], -dir[1]];
+        say(m, 'OFF THE ROPES!');
+    }
+}
+function stepRebound(m, who) {
+    const f = m.f[who]; f.t++;
+    const dir = f.whip_dir || [0, 1];
+    f.x = clamp(f.x + dir[0] * 0.19, -4.9, 4.9); f.z = clamp(f.z + dir[1] * 0.19, -4.9, 4.9);
+    f.yaw = Math.atan2(dir[0], -dir[1]);
+    if (f.t >= 52) setState(f, A.FS.IDLE, 1);
+}
+
+/* submission holds: a struggle, not a dice roll. The victim mashes, the holder keeps the hold, ropes still break
+   it, and every tick works the named body part. */
+function beginSubmission(m, who, M) {
+    const a = m.f[who], t = m.f[a.target];
+    if (!t || !isStanding(t)) return;
+    setState(a, A.FS.SUB, 1); setState(t, A.FS.SUBHELD, 1);
+    const s = { who: t.id, by: who, t: 0, part: partOf(M), dmg: M.dmg, move: M.name, mash: 0 };
+    a.sub = s; t.sub = s; t.held_by = who; t.sub_mash = 0;
+    say(m, String(M.name || 'HOLD').toUpperCase() + ' LOCKED IN');
+    m.camera_mode = 2; m.camera_t = 60;
+}
+function endSubmission(m, why) {
+    for (const f of m.f) {
+        if (f.state === A.FS.SUB) setState(f, A.FS.IDLE, 1);
+        else if (f.state === A.FS.SUBHELD) setState(f, why === 'TAP OUT!' ? A.FS.DOWN : A.FS.HIT, why === 'TAP OUT!' ? 1 : 20);
+        f.sub = null; f.held_by = -1;
+    }
+    say(m, why);
+}
+function stepSubmission(m, who) {
+    const a = m.f[who], t = m.f[a.target], s = a.sub;
+    if (!s || !t) { endSubmission(m, 'HOLD RELEASED'); return; }
+    s.t++;
+    if (s.t % 24 === 0) {
+        const d = Math.max(1, (s.dmg || 6) * (60 + a.technique) / 140 | 0);
+        t.hp = Math.max(0, t.hp - d);
+        t.limb[s.part] = Math.min(100, t.limb[s.part] + 5);
+        a.spirit = Math.min(100, a.spirit + 2);
+        t.hit_flash = 6;
+    }
+    if ((m.rules & 1) && nearRopes(t)) { endSubmission(m, 'ROPE BREAK!'); return; }
+    const need = 9 + (t.limb[s.part] / 12 | 0);
+    if (s.mash >= need) { endSubmission(m, 'ESCAPED THE HOLD'); return; }
+    if (s.t > 240 || t.hp <= 0) { const w = who; endSubmission(m, 'TAP OUT!'); awardFall(m, w); return; }
+}
+
+/* a chair is a real object: pick it up, swing it, drop it */
+function grabProp(m, who) {
+    const f = m.f[who];
+    if (f.chair) { f.chair.held = -1; f.chair.x = f.x + Math.sin(f.yaw) * 0.6; f.chair.z = f.z - Math.cos(f.yaw) * 0.6; f.chair = null; say(m, 'DROPPED THE CHAIR'); return; }
+    if (!m.props) return;
+    let best = null, bd = 1.4;
+    for (const p of m.props) if (p.kind === 'chair' && p.held < 0) { const d = Math.hypot(p.x - f.x, p.z - f.z); if (d < bd) { bd = d; best = p; } }
+    if (!best) { say(m, 'NO CHAIR HERE'); return; }
+    best.held = f.id; f.chair = best; say(m, 'PICKED UP A CHAIR');
+}
+function climbStart(m, who) {
+    const f = m.f[who];
+    if (m.type === 8) {
+        const lad = (m.props || []).find(p => p.kind === 'ladder');
+        if (lad && Math.hypot(f.x - lad.x, f.z - lad.z) < 1.2) { f.climbing = who; setState(f, A.FS.CLIMB, 1); f.climb_t = 0; say(m, 'UP THE LADDER!'); return; }
+        say(m, 'GET TO THE LADDER'); return;
+    }
+    if (m.type === 7 && Math.abs(f.x) > 4.2 && Math.abs(f.z) > 4.2) { f.climbing = who; setState(f, A.FS.CLIMB, 1); f.climb_t = 0; say(m, 'CLIMB!'); return; }
+    say(m, 'NOTHING TO CLIMB');
+}
+function wakeTaunt(m, who) {
+    const f = m.f[who], t = m.f[f.target];
+    setState(f, A.FS.TAUNT, 40);
+    let gain = 12;
+    if (t && isDown(t) && dist(f, t) < 2.4) { gain = 22; t.getup_at = Math.min(t.getup_at, t.t + 16); say(m, 'CALLED FOR THE FINISHER'); }
+    f.spirit = Math.min(100, f.spirit + gain);
+    f.stamina = Math.min(100, f.stamina + 6);
+}
+
+/* Each count is its own struggle: the defender has to beat this many presses inside one second. A fresh
+ * wrestler only needs a few; a spent one needs more than a tired pair of thumbs can manage, which is what
+ * makes a worked-over opponent stay down. */
+const pinThreshold = f => Math.max(1, 3 + ((100 - Math.min(100, Math.max(0, f.hp))) / 9 | 0) + ((100 - f.spirit) / 40 | 0) + (f.pin_exhaust | 0) * 2);
 
 function awardFall(m, who) {
     m.falls[who]++;
@@ -198,12 +336,14 @@ function awardFall(m, who) {
     say(m, 'WINNER');
 }
 
-function applyHit(m, who, dmg, part, knock, name, finisher) {
+function applyHit(m, who, dmg, part, knock, name, finisher, M) {
     const a = m.f[who], d = m.f[a.target];
     if (!d) return;
     let reversed = 0;
     if (d.state !== A.FS.DOWN && d.state !== A.FS.HELD && d.reversing > 0 && who !== d.id) {
-        const chance = d.reversal_t + (d.technique / 3 | 0);
+        /* a harder move is harder to reverse, and a hurt arm cannot grab the counter */
+        const hard = M && M.reversal != null ? Math.max(0.4, (100 - M.reversal) / 100) : 1;
+        const chance = (d.reversal_t + (d.technique / 3 | 0)) * hard * (1 - d.limb[A.PART.ARM] / 240);
         if (rr(100) < chance) reversed = 1;
     }
     if (reversed && !finisher) {
@@ -215,12 +355,22 @@ function applyHit(m, who, dmg, part, knock, name, finisher) {
     let real = dmg * atk / def | 0;
     if (d.blocking && d.state !== A.FS.HELD) real = real * 28 / 100 | 0;
     if (m.rules & 8) real = real * (100 + (d.limb[part] / 3 | 0)) / 100 | 0;
+    /* a worked-over arm hits softer, a tired wrestler hits softer, and a chair is worth the risk of the DQ */
+    if (a.limb[A.PART.ARM] > 70) real = real * 82 / 100 | 0;
+    if (feelOn(m, 'stamina') && a.stamina < 20) real = real * 78 / 100 | 0;
+    if (a.chair) {
+        real = real * 17 / 10 | 0;
+        a.chair.held = -1; a.chair.x = d.x; a.chair.z = d.z; a.chair = null;
+        m.hit_stop = 8; m.shake = 9; say(m, 'CHAIR SHOT!');
+    }
     if (real < 1) real = 1;
     d.hp = Math.max(0, d.hp - real);
     d.limb[part] = Math.min(100, d.limb[part] + (real / 2 | 0));
     d.hit_flash = 10; d.last_hit_by = who;
+    if (part === A.PART.HEAD && d.limb[A.PART.HEAD] > 65 && feelOn(m, 'blood')) d.bleed = Math.min(100, (d.bleed | 0) + 12);
     a.spirit = Math.min(100, a.spirit + 3 + (a.spirit_gain / 25 | 0));
     d.spirit = Math.min(100, d.spirit + 1);
+    a.stamina = Math.max(0, a.stamina - 1.2);
     if (d.hp === 0) knock = 1;
     if (knock || d.state === A.FS.HELD) {
         setState(d, A.FS.DOWN, 1); d.down_t = 0;
@@ -237,28 +387,30 @@ function stepMove(m, who) {
     const a = m.f[who], t = m.f[a.target], M = A.move(a.move);
     if (!M || !t) { setState(a, A.FS.IDLE, 1); return; }
     a.t++;
+    /* an aerial move travels to the target while it winds up, so a springboard really crosses the ring */
+    if (a.dash) {
+        a.x += (a.dash.x - a.x) * 0.34; a.z += (a.dash.z - a.z) * 0.34;
+        if (a.t >= a.dash.n) a.dash = null;
+    }
     if (!a.hit_done && a.t >= M.startup) {
         a.hit_done = 1;
-        const ranged = M.type === 'top' || M.type === 'run' || M.type === 'ground';
-        if (dist(a, t) <= M.range + (ranged ? 0.8 : 0.3)) {
-            if (M.type === 'submit' && t.state !== A.FS.DOWN) {
-                let chance = 22 + (100 - t.hp) / 2 - t.spirit / 3 + a.technique / 3;
-                chance = Math.min(85, chance | 0);
-                if (rr(100) < chance) {
-                    t.hp = Math.max(0, t.hp - 12);
-                    setState(t, A.FS.DOWN, 1); t.down_t = 0; t.getup_at = 180;
-                    say(m, 'TAP OUT!'); awardFall(m, who); return;
-                }
+        const ranged = M.type === 'top' || M.type === 'run' || M.type === 'ground' || M.type === 'aerial';
+        if (M.type === 'whip') {
+            if (dist(a, t) <= M.range + 0.45 && isStanding(t)) whipOpponent(m, who); else say(m, 'MISSED');
+        } else if (dist(a, t) <= M.range + (ranged ? 0.9 : 0.3)) {
+            if (M.type === 'submit' && isStanding(t) && t.state !== A.FS.DOWN) beginSubmission(m, who, M);
+            else {
+                applyHit(m, who, M.dmg, partOf(M), M.knock, M.name, M.type === 'finish', M);
+                if (M.type === 'aerial' || M.type === 'corner' || M.type === 'rebound') { m.camera_mode = 2; m.camera_t = 40; }
             }
-            applyHit(m, who, M.dmg, A.PART[(M.part || 'body').toUpperCase()] != null ? A.PART[(M.part || 'body').toUpperCase()] : 1, M.knock, M.name, M.type === 'finish');
-        } else if (M.type === 'run') say(m, 'MISSED');
+        } else if (M.type === 'run' || M.type === 'aerial') say(m, 'MISSED');
     }
     if (a.t >= a.dur && a.state !== A.FS.CLIMB) setState(a, A.FS.IDLE, 1);
 }
 
 function beginPin(m, who) {
     const a = m.f[who], t = m.f[a.target];
-    if (!t || m.type === 7 || m.type === 5) return;
+    if (!t || m.type === 7 || m.type === 5 || m.type === 8) return;
     if (t.pin_immune > 0 || t.state !== A.FS.DOWN || dist(a, t) > 1.75) return;
     a.state = A.FS.PIN; a.t = 0; a.dur = 1;
     t.state = A.FS.PINNED; t.t = 0; t.pin_mash = 0; t.pin_count = 0;
@@ -283,12 +435,13 @@ function processPin(m) {
     if (!p || !d || p.state !== A.FS.PIN || d.state !== A.FS.PINNED) { m.pinner = m.pinned = -1; return; }
     m.pin_t++;
     if (m.pin_t % 60 === 0) {
+        if (d.pin_mash >= pinThreshold(d)) { breakPin(m, 'KICK OUT!'); return; }
+        d.pin_mash = 0;
         m.pin_count++;
         if (m.pin_count >= 3) { const w = m.pinner; m.pinner = m.pinned = -1; awardFall(m, w); return; }
     }
     const rope = Math.abs(d.x) > 4.55 || Math.abs(d.z) > 4.55;
     if (rope && (m.rules & 1) && m.pin_t > 18) { breakPin(m, 'ROPE BREAK!'); return; }
-    if (d.pin_mash >= pinThreshold(d)) { breakPin(m, 'KICK OUT!'); return; }
     for (let i = 0; i < m.n; i++) if (i !== m.pinner && i !== m.pinned && isStanding(m.f[i])) {
         if (dist(m.f[i], d) < 1.7) { setState(m.f[i], A.FS.HIT, 10); breakPin(m, 'PIN BROKEN!'); return; }
     }
@@ -311,40 +464,55 @@ function stepHuman(m, who, inp) {
         f.prev_a = inp.a; f.prev_b = inp.b;
         return;
     }
+    if (f.state === A.FS.SUBHELD) {
+        const holder = m.f[f.held_by];
+        if (holder && holder.sub) { if (inp.a && !f.prev_a) holder.sub.mash++; if (inp.b && !f.prev_b) holder.sub.mash++; }
+        f.prev_a = inp.a; f.prev_b = inp.b;
+        return;
+    }
+    if (f.state === A.FS.WHIPPED || f.state === A.FS.REBOUND || f.state === A.FS.CORNERED) { f.prev_a = inp.a; f.prev_b = inp.b; return; }
     if (f.state === A.FS.DOWN) { if ((inp.a || inp.b) && f.t > 30) setState(f, A.FS.GETUP, 20); return; }
-    if (f.state === A.FS.PIN || f.state === A.FS.GRAPPLE || f.state === A.FS.STRIKE || f.state === A.FS.HIT || f.state === A.FS.GETUP) return;
+    if (f.state === A.FS.PIN || f.state === A.FS.GRAPPLE || f.state === A.FS.STRIKE || f.state === A.FS.HIT || f.state === A.FS.GETUP || f.state === A.FS.SUB) return;
     f.blocking = inp.z && canAct(f);
-    if (inp.z_edge) { f.reversing = 14; f.reversal_t = 38 + (f.technique / 2 | 0) + m.difficulty * 4; }
+    if (inp.z_edge) { f.reversing = 14; f.reversal_t = Math.round((38 + (f.technique / 2 | 0) + m.difficulty * 4) * revScale(m)); }
     if (f.reversing > 0) f.reversing--;
     if (inp.start) return;
     if (inp.pin) { beginPin(m, who); return; }
-    if (inp.climb && Math.abs(f.x) > 4.2 && Math.abs(f.z) > 4.2) {
-        f.climbing = who; setState(f, A.FS.CLIMB, 1); f.climb_t = 0; say(m, 'CLIMB!'); return;
-    }
-    if (inp.taunt && canAct(f)) { setState(f, A.FS.TAUNT, 40); f.spirit = Math.min(100, f.spirit + 12); return; }
     f.target = pickTarget(m, who);
     if (f.target < 0) return;
     const t = m.f[f.target];
+    if (inp.pick) { grabProp(m, who); return; }
+    if (inp.taunt && canAct(f)) { wakeTaunt(m, who); return; }
+    if (inp.climb && canAct(f)) { climbStart(m, who); return; }
     if (canAct(f) && (inp.a || inp.b)) { beginMove(m, who, slotFor(m, f, t, inp)); return; }
     const mag = Math.hypot(inp.x || 0, inp.y || 0);
     if (mag > 12 && canAct(f)) {
-        let sp = (2.4 + (m.roster[f.id].speed | 0 || 65) / 45) * (inp.run ? 1.8 : 1) * (1 - f.limb[A.PART.LEG] / 320);
-        const mm = Math.min(100, mag);
+        /* exhaustion is real: a wrestler with an empty stamina bar walks, and cannot start a run */
+        const running = !!inp.run && f.stamina > 6;
+        const stam = feelOn(m, 'stamina') ? 0.62 + 0.38 * (f.stamina / 100) : 1;
+        let sp = (2.4 + (m.roster[f.id].speed | 0 || 65) / 45) * (running ? 1.8 : 1) * (1 - f.limb[A.PART.LEG] / 320) * stam;
         const dx = inp.x / 100, dz = -inp.y / 100;
         f.x = clamp(f.x + dx * sp * 0.018, -5.1, 5.1);
         f.z = clamp(f.z + dz * sp * 0.018, -5.1, 5.1);
         if (dist(f, t) < 2) face(f, t.x, t.z); else f.yaw = Math.atan2(dx, -dz);
-        f.state = inp.run ? A.FS.RUN : A.FS.WALK; f.t = 0;
+        f.state = running ? A.FS.RUN : A.FS.WALK; f.t = 0;
     } else if (canAct(f)) f.state = A.FS.IDLE;
 }
 
 A.ai = (m, who) => {
-    const out = { x: 0, y: 0, a: 0, b: 0, z: 0, z_edge: 0, run: 0, pin: 0, taunt: 0, climb: 0, start: 0 };
+    const out = { x: 0, y: 0, a: 0, b: 0, z: 0, z_edge: 0, run: 0, pin: 0, taunt: 0, climb: 0, pick: 0, start: 0 };
     const f = m.f[who];
-    if (f.state === A.FS.PINNED) { out.a = out.b = ((m.frames + who) % 8) === 0; return out; }
-    if (f.state === A.FS.DOWN) { if (f.t > 45 && ((m.frames + who) & 15) === 0) out.a = 1; return out; }
+    /* the CPU kicks out at a human rate, scaled by difficulty, instead of mashing perfectly */
+    if (f.state === A.FS.PINNED) { out.a = ((m.frames + who) % (14 - m.difficulty * 3)) === 0; return out; }
+    if (f.state === A.FS.SUBHELD) { out.a = ((m.frames + who) % (16 - m.difficulty * 4)) === 0; return out; }
+    if (f.state === A.FS.WHIPPED || f.state === A.FS.REBOUND || f.state === A.FS.CORNERED || f.state === A.FS.SUB) return out;
+    /* a knocked-out wrestler stays down: pressing up at zero health would break the Last Man Standing count */
+    if (f.state === A.FS.DOWN) { if (f.t > 45 && f.hp > 0 && ((m.frames + who) & 15) === 0) out.a = 1; return out; }
     if (f.state === A.FS.PIN || f.state === A.FS.WIN || f.state === A.FS.LOSE) return out;
     if (f.target < 0 || !m.f[f.target] || !isStanding(m.f[f.target]) || m.f[f.target].state === A.FS.LOSE) f.target = pickTarget(m, who);
+    /* mid-move the input is ignored, so deciding to pin while in STRIKE/HIT only threw the chance away:
+       wait for the recovery to finish and decide then. */
+    if (!canAct(f)) return out;
     if (m.type === 7 && canAct(f)) {
         if (Math.abs(f.x) > 4.2 && Math.abs(f.z) > 4.2) { out.climb = 1; return out; }
         /* commit to one corner: flipping the stick at z=0 made the N64 AI
@@ -352,30 +520,58 @@ A.ai = (m, who) => {
         if (!f.cageCorner) f.cageCorner = [f.x >= 0 ? 1 : -1, f.z >= 0 ? 1 : -1];
         out.x = f.cageCorner[0] * 100; out.y = f.cageCorner[1] * 100; return out;
     }
+    /* TLC: fetch a chair, and go for the belt once the spirit bar is full */
+    if (m.type === 8 && canAct(f) && m.props) {
+        const lad = m.props.find(p => p.kind === 'ladder');
+        const foe = f.target >= 0 ? m.f[f.target] : null;
+        if (lad && (f.spirit >= 55 || (foe && foe.hp <= 0 && !isStanding(foe)))) {
+            const d = Math.hypot(f.x - lad.x, f.z - lad.z);
+            if (d < 1.15) { out.climb = 1; return out; }
+            out.x = (lad.x - f.x) / (d || 1) * 100; out.y = -(lad.z - f.z) / (d || 1) * 100; return out;
+        }
+        if (!f.chair) {
+            let c = null, bd = 6;
+            for (const p of m.props) if (p.kind === 'chair' && p.held < 0) { const d = Math.hypot(p.x - f.x, p.z - f.z); if (d < bd) { bd = d; c = p; } }
+            if (c) {
+                if (bd < 1.05) { out.pick = 1; return out; }
+                out.x = (c.x - f.x) / (bd || 1) * 100; out.y = -(c.z - f.z) / (bd || 1) * 100; return out;
+            }
+        }
+    }
     if (f.target < 0) return out;
     const t = m.f[f.target], d = Math.floor(dist(f, t) * 10);
-    const reaction = 76 + m.difficulty * 8 - f.difficulty * 5;
+    const reaction = 76 + m.difficulty * 8 - f.difficulty * 5 - (f.stamina < 25 ? 12 : 0);
     if (t.state === A.FS.STRIKE || t.state === A.FS.GRAPPLE) {
         if (rr(100) > reaction) out.z = 1;
         if (rr(100) < 18 + m.difficulty * 8) out.z_edge = 1;
     }
+    /* coming off the ropes: meet them */
+    if (t.state === A.FS.REBOUND && d < 24) { out.a = 1; return out; }
     if (d > 15) {
         /* walk at the opponent, not blindly up the ring (the N64 core's AI
            could walk into the far ropes when the rival stood to the side). */
         const dx = t.x - f.x, dz = t.z - f.z, len = Math.hypot(dx, dz) || 1;
         out.x = dx / len * 100; out.y = -dz / len * 100;
-        out.run = d > 30 && rr(100) < 28;
+        out.run = d > 30 && f.stamina > 30 && rr(100) < 28;
         if (rr(100) < 2) out.taunt = 1;
         return out;
     }
-    if (f.spirit >= 100 && rr(100) < 55) { out.b = 1; return out; }
+    if (t.state === A.FS.CORNERED && rr(100) < 72) { out.b = 1; return out; }
+    /* a downed opponent comes first: a full spirit bar with nobody standing to use it on would otherwise
+       keep the CPU throwing finishers at air while the match runs out of time. */
     if (t.state === A.FS.DOWN) {
         /* Last Man Standing is a ten count: let the referee count instead of
            resetting the count with a ground attack every second. */
         if (m.type === 5) return out;
-        if (rr(100) < 55) { out.pin = 1; return out; }
+        /* the wake-up taunt: build the bar and bring them up instead of pinning */
+        if (f.spirit < 92 && rr(100) < 16) { out.taunt = 1; return out; }
+        /* do not pin a body lying on the ropes: it just burns a rope break */
+        const canPin = !((m.rules & 1) && nearRopes(t));
+        if (canPin && rr(100) < 55) { out.pin = 1; return out; }
         out.b = rr(100) < 35; out.a = out.b ? 0 : 1; return out;
     }
+    if (f.spirit >= 100 && rr(100) < 55) { out.b = 1; return out; }
+    if (f.spirit >= 60 && f.spirit < 100 && rr(100) < 30) { out.b = 1; return out; }
     const style = f.ai_style | 0;
     if (style === 1 || style === 4) { out.a = rr(100) < 55 ? 1 : 0; out.b = out.a ? 0 : 1; }
     else if (style === 2) out.b = 1;
@@ -421,14 +617,27 @@ A.step = (m, inputs) => {
         if (f.pin_immune > 0) f.pin_immune--;
         if (f.state === A.FS.CLIMB) {
             f.climb_t++;
-            if (f.climb_t >= 180) { m.over = 1; m.winner = i; m.state = 2; say(m, 'ESCAPED THE CAGE!'); return m; }
+            if (f.climb_t >= 180) { m.over = 1; m.winner = i; m.state = 2; say(m, m.type === 8 ? 'GRABBED THE BELT!' : 'ESCAPED THE CAGE!'); return m; }
             continue;
         }
         if (f.state === A.FS.TAUNT && ++f.t >= f.dur) setState(f, A.FS.IDLE, 1);
         if (f.state === A.FS.HIT && ++f.t >= f.dur) setState(f, A.FS.IDLE, 1);
+        /* a grabbed wrestler is only held for the move's wind-up: without this a grapple that misses its
+           distance check leaves the victim stuck in HELD for the rest of the match. */
+        if (f.state === A.FS.HELD && ++f.t >= f.dur) setState(f, A.FS.IDLE, 1);
         if (f.state === A.FS.DOWN || f.state === A.FS.GETUP) stepDown(m, i);
         if (f.state === A.FS.STRIKE || f.state === A.FS.GRAPPLE) stepMove(m, i);
+        if (f.state === A.FS.WHIPPED) stepWhip(m, i);
+        else if (f.state === A.FS.REBOUND) stepRebound(m, i);
+        else if (f.state === A.FS.CORNERED) { if (++f.t >= f.dur) setState(f, A.FS.IDLE, 1); }
+        else if (f.state === A.FS.SUB) stepSubmission(m, i);
         if (f.state === A.FS.PIN) f.t++;
+        if (feelOn(m, 'stamina')) {
+            if (f.state === A.FS.RUN) f.stamina = Math.max(0, f.stamina - 0.5);
+            else if (f.state === A.FS.WALK) f.stamina = Math.max(0, f.stamina - 0.1);
+            else f.stamina = Math.min(100, f.stamina + (f.state === A.FS.DOWN ? 0.55 : 0.24) * (f.limb[A.PART.BODY] > 70 ? 0.55 : 1));
+        } else f.stamina = 100;
+        if (f.state === A.FS.CORNERED && f.stamina < 100) f.stamina = Math.min(100, f.stamina + 0.3);
         const inp = (inputs && inputs[i]) || (f.human ? inputs && inputs[0] : null) || A.ai(m, i);
         stepHuman(m, i, inp);
     }
@@ -453,6 +662,7 @@ A.input = (keys, prev) => {
         pin: edge('q', 'Q', 'n', 'N'),
         taunt: edge('v', 'V', 'u', 'U'),
         climb: edge('e', 'E', 'm', 'M'),
+        pick: edge('g', 'G', 'g'),
         start: edge('p', 'P', 'Start')
     };
     return inp;
@@ -494,28 +704,88 @@ function scene(g, m, st) {
     if (m.hit_stop > 0) { camx += (A.rand() % 100 - 50) * 0.0015; camy += (A.rand() % 100 - 50) * 0.001; }
     R3.begin({ x: camx + cx * 0.15, y: camy, z: camz, yaw: Math.atan2(-(camx + cx * 0.15), -camz), pitch: Math.atan2(1.25 - camy, camz), fov: 1.07 },
         { top: [17, 18, 34], bottom: [58, 45, 48], fog: [24, 22, 34], fogNear: 17, fogFar: 65, ambient: 0.68 });
-    R3.floor(-22, -22, 22, 22, 0, [55, 52, 58], [44, 42, 48], 2);
+    R3.floor(-24, -24, 24, 24, 0, [52, 50, 56], [41, 40, 46], 2);
+    const feel = cfg.feel || {};
+    /* the crowd: four rising tiers, a few standing, a few signs, the odd camera flash */
     if (cfg.crowd) for (let r = 0; r < 4; r++) {
-        const yy = 0.8 + r * 0.55, zz = 7.4 + r * 0.8;
-        for (let x = -10; x <= 10; x += 1.25) {
-            R3.box(x, yy - 0.55, zz, 0.7, 0.75, 0.45, [38 + r * 8, 34 + r * 7, 48 + r * 8]);
-            R3.sphere(x, yy + 0.22, zz, 0.22, [135 + r * 12, 110 + r * 9, 96 + r * 7], 3, 6);
+        const yy = 0.72 + r * 0.6, zz = 7.2 + r * 0.85;
+        for (let x = -10; x <= 10; x += 1.2) {
+            R3.box(x, yy - 0.55, zz, 0.7, 0.8, 0.5, [31 + r * 9, 29 + r * 8, 43 + r * 9]);
+            const tall = ((x * 7 + r * 13) % 4 === 0) ? 0.08 : 0;
+            R3.sphere(x, yy + 0.24 + tall, zz, 0.21, [128 + r * 14, 104 + r * 11, 92 + r * 9], 3, 6);
+            if (feel.signs !== false && ((x * 3 + r * 5) % 11 === 0)) R3.box(x, yy + 0.52, zz - 0.18, 0.55, 0.32, 0.03, (r & 1) ? [188, 62, 62] : [216, 206, 186]);
+            if (feel.lights !== false && ((x * 5 + r * 3) % 17 === 0) && m.hit_stop <= 0) R3.box(x, yy + 0.3, zz - 0.2, 0.07, 0.07, 0.07, [255, 252, 226]);
         }
     }
-    R3.box(0, 3.2, 11.8, 13, 4.6, 0.4, [25, 27, 40]);
-    if (cfg.logo) { R3.box(0, 4.4, 11.5, 7.2, 2.2, 0.08, [185, 132, 40]); R3.box(0, 4.42, 11.42, 6.4, 1.6, 0.05, [36, 26, 18]); }
-    R3.box(0, 0, 0, 11, 0.42, 11, col.apron || [12, 12, 16]); R3.box(0, 0.42, 0, 9.7, 0.16, 9.7, col.mat || [8, 18, 30]);
-    for (let i = 0; i < 9; i++) R3.box(-4.4 + i * 1.1, 0.6, 0, 0.04, 0.012, 9.2, i % 2 ? [225, 220, 210] : [180, 40, 44]);
-    for (const sx of [-4.9, 4.9]) for (const sz of [-4.9, 4.9]) {
-        R3.box(sx, 0.42, sz, 0.32, 2.55, 0.32, col.ring || [24, 8, 10]);
-        R3.box(sx, 1.9, sz, 0.44, 0.2, 0.44, col.apron || [12, 12, 16]);
+    /* the stage behind the crowd: ramp, posts and the big screen */
+    R3.box(0, 3.1, 12.1, 14, 5.2, 0.5, [19, 21, 33]);
+    if (cfg.logo) {
+        R3.box(0, 4.5, 11.78, 7.6, 2.4, 0.1, [186, 132, 38]);
+        R3.box(0, 4.52, 11.7, 6.8, 1.7, 0.04, [30, 22, 16]);
+        for (let i = 0; i < 3; i++) R3.box(0, 4.95 + i * 0.32, 11.66, 5.6 - i * 0.4, 0.16, 0.02, i === 1 ? [40, 30, 20] : [200, 150, 50]);
+    }
+    if (feel.rig !== false) {
+        R3.box(0, 6.4, 8.6, 15, 0.22, 0.3, [26, 28, 40]);
+        for (const lx of [-4.6, -1.6, 1.6, 4.6]) R3.prism(lx, 5.9, 8.6, 0.34, 0.5, 8, [42, 44, 56], 0.22);
+    }
+    if (feel.ramp !== false) {
+        R3.box(0, 0, 7.4, 4.2, 0.1, 5.2, [36, 34, 42]);
+        R3.box(-2.25, 0, 7.4, 0.16, 1.0, 5.2, [22, 24, 34]);
+        R3.box(2.25, 0, 7.4, 0.16, 1.0, 5.2, [22, 24, 34]);
+    }
+    /* the ring: apron, mat, centre logo, turnbuckle pads, ropes that sag */
+    R3.box(0, 0, 0, 11.2, 0.44, 11.2, col.apron || [12, 12, 16]);
+    R3.box(0, 0.44, 0, 9.7, 0.16, 9.7, col.mat || [8, 18, 30]);
+    for (let i = 0; i < 9; i++) R3.box(-4.4 + i * 1.1, 0.62, 0, 0.05, 0.012, 9.2, i % 2 ? [226, 222, 212] : [176, 38, 42]);
+    if (feel.matLogo !== false) {
+        R3.prism(0, 0.61, 0, 1.5, 0.012, 20, [152, 120, 44]);
+        R3.prism(0, 0.62, 0, 1.05, 0.012, 20, col.mat || [8, 18, 30]);
+    }
+    for (const sx of [-4.95, 4.95]) for (const sz of [-4.95, 4.95]) {
+        R3.box(sx, 0.44, sz, 0.34, 2.8, 0.34, col.ring || [24, 8, 10]);
+        R3.box(sx, 0.44, sz, 0.5, 0.22, 0.5, col.apron || [12, 12, 16]);
+        R3.box(sx, 1.02, sz, 0.52, 0.5, 0.52, col.rope || [30, 24, 8]);
+        R3.box(sx, 1.62, sz, 0.52, 0.5, 0.52, col.rope || [30, 24, 8]);
     }
     for (let k = 0; k < 3; k++) {
-        const yy = 0.88 + k * 0.46, rc = col.rope || [30, 24, 8];
-        R3.box(0, yy, -5, 9.8, 0.075, 0.075, rc); R3.box(0, yy, 5, 9.8, 0.075, 0.075, rc);
-        R3.box(-5, yy, 0, 0.075, 0.075, 9.8, rc); R3.box(5, yy, 0, 0.075, 0.075, 9.8, rc);
+        const yy = 0.94 + k * 0.5, rc = col.rope || [30, 24, 8];
+        for (const [rx, rz, sideways] of [[0, -5, 1], [0, 5, 1], [-5, 0, 0], [5, 0, 0]]) for (let s = -1; s <= 1; s++) {
+            const sag = s === 0 ? 0.05 : 0;
+            if (sideways) R3.box(s * 3.28, yy - sag, rz, 3.3, 0.075, 0.075, rc);
+            else R3.box(rx, yy - sag, s * 3.28, 0.075, 0.075, 3.3, rc);
+        }
     }
-    R3.box(6.4, 0, 0, 1.4, 0.65, 2.2, [42, 44, 54]); R3.box(-6.8, 0, 2.6, 2.8, 0.75, 1.1, [30, 32, 44]); R3.box(-6.8, 0.75, 2.6, 2.8, 0.08, 1.2, [90, 62, 40]);
+    /* ring steps, the commentary table with its monitors, the barricades */
+    R3.box(6.6, 0, 0, 1.5, 0.7, 2.3, [42, 44, 54]);
+    R3.box(6.6, 0.7, 0, 1.1, 0.2, 1.9, [54, 56, 68]);
+    R3.box(-7.0, 0, 2.6, 2.9, 0.78, 1.2, [28, 30, 42]);
+    R3.box(-7.0, 0.78, 2.6, 2.9, 0.08, 1.3, [88, 60, 38]);
+    R3.box(-7.6, 0.86, 2.6, 0.5, 0.34, 0.06, [40, 90, 110]);
+    R3.box(-6.4, 0.86, 2.6, 0.5, 0.34, 0.06, [40, 90, 110]);
+    if (feel.barricades !== false) for (const [bx, bz, rot] of [[0, -6.6, 0], [0, 6.6, 0], [-6.6, 0, 1], [6.6, 0, 1]]) {
+        for (let i = -3; i <= 3; i++) R3.box(bx + (rot ? 0 : i * 1.5), 0, bz + (rot ? i * 1.5 : 0), rot ? 0.08 : 1.3, 0.95, rot ? 1.3 : 0.08, [66, 66, 80]);
+        R3.box(bx, 0.62, bz, rot ? 0.1 : 9.4, 0.1, rot ? 9.4 : 0.1, [116, 116, 136]);
+    }
+    /* TLC props: chairs, tables and the ladder */
+    if (m.props) for (const p of m.props) {
+        if (p.kind === 'chair') {
+            if (p.held >= 0) continue;
+            R3.box(p.x, 0, p.z, 0.5, 0.06, 0.5, [148, 148, 158]);
+            R3.box(p.x, 0.06, p.z, 0.07, 0.68, 0.07, [88, 88, 98]);
+            R3.box(p.x + 0.21, 0.06, p.z, 0.06, 0.92, 0.06, [88, 88, 98]);
+        } else if (p.kind === 'table') {
+            if (p.broken) {
+                R3.box(p.x - 0.4, 0, p.z, 1.6, 0.08, 0.5, [96, 70, 44], 0.3);
+                R3.box(p.x + 0.5, 0, p.z + 0.2, 1.2, 0.08, 0.4, [96, 70, 44], -0.4);
+            } else {
+                R3.box(p.x, 0.55, p.z, 1.9, 0.1, 1.0, [104, 76, 48]);
+                for (const [ox, oz] of [[-0.85, -0.4], [0.85, -0.4], [-0.85, 0.4], [0.85, 0.4]]) R3.box(p.x + ox, 0, p.z + oz, 0.1, 0.55, 0.1, [70, 72, 84]);
+            }
+        } else if (p.kind === 'ladder') {
+            for (const ox of [-0.45, 0.45]) R3.box(p.x + ox, 0, p.z, 0.12, 3.1, 0.12, [128, 130, 146]);
+            for (let k = 0; k < 7; k++) R3.box(p.x, 0.25 + k * 0.42, p.z, 0.95, 0.07, 0.07, [150, 152, 168]);
+        }
+    }
     if (m.type === 7 || m.arena === 2) for (let i = -5; i <= 5; i++) {
         R3.box(i, 1.8, -5.06, 0.025, 1.8, 0.025, [95, 95, 105]); R3.box(i, 1.8, 5.06, 0.025, 1.8, 0.025, [95, 95, 105]);
         R3.box(-5.06, 1.8, i, 0.025, 1.8, 0.025, [95, 95, 105]); R3.box(5.06, 1.8, i, 0.025, 1.8, 0.025, [95, 95, 105]);
@@ -527,6 +797,7 @@ function scene(g, m, st) {
         const f = m.f[i], a = st.actors[i];
         if (!a) continue;
         const down = isDown(f);
+        R3.shadow(f.x, 0.0, f.z, down ? 0.72 : 0.55, down ? 0.42 : 0.3);
         a.x = f.x; a.z = f.z; a.y = 0.58; a.yaw = f.yaw; a.look = { x: 0, y: 1.4, z: 0 };
         const moving = f.state === A.FS.WALK || f.state === A.FS.RUN;
         a.update(1 / 60, { speed: moving ? (f.state === A.FS.RUN ? 2.4 : 1.2) : 0, grounded: true, yaw: f.yaw });
@@ -541,6 +812,13 @@ function scene(g, m, st) {
         }
         if (down) { a.pose.lean = 1.38; a.pose.y = -0.3; a.pose.aLp = 0.5; a.pose.aRp = 0.5; }
         else if (f.state === A.FS.HELD) { a.pose.lean = -0.25; }
+        else if (f.state === A.FS.SUBHELD) { a.pose.lean = -0.5; a.pose.aLp = 1.2; a.pose.aRp = 1.2; }
+        else if (f.state === A.FS.SUB) { a.pose.lean = 0.35; a.pose.aLp = 1.1; a.pose.aRp = 1.1; }
+        else if (f.state === A.FS.CORNERED) { a.pose.lean = -0.35; }
+        /* damage shows: a cut head, a favouring leg, a chair in hand */
+        if ((f.bleed | 0) > 0) R3.box(f.x, 1.35, f.z, 0.24, 0.1 + Math.min(0.25, f.bleed / 400), 0.2, [150, 24, 28]);
+        if (f.limb[A.PART.LEG] > 60 && !down) a.pose.lRk = 0.28;
+        if (f.chair) R3.box(f.x + Math.sin(f.yaw) * 0.45, 0.95, f.z - Math.cos(f.yaw) * 0.45, 0.12, 0.62, 0.42, [140, 140, 152], f.yaw);
         AN.draw(R3, a, { lod: 0 });
     }
     R3.end(g);
@@ -559,16 +837,25 @@ A.hud = (g, m) => {
     for (let i = 0; i < m.n && i < 2; i++) {
         const f = m.f[i], x = i ? 178 : 8, w = 134, n = (m.roster[i] && m.roster[i].name) || ('WRESTLER ' + (i + 1));
         g.fillStyle = i ? '#9fe8ff' : '#ffd84a'; g.font = 'bold 8px monospace'; g.textAlign = 'left';
-        g.fillText(n.toUpperCase().slice(0, 16), x, 10);
-        g.fillStyle = '#321820'; g.fillRect(x, 14, w, 7);
-        g.fillStyle = f.hp > f.max_hp * 0.35 ? '#4ade80' : '#f87171'; g.fillRect(x, 14, w * Math.max(0, f.hp) / f.max_hp, 7);
-        g.fillStyle = '#1e2a48'; g.fillRect(x, 24, w, 4);
-        g.fillStyle = '#7dd3fc'; g.fillRect(x, 24, w * Math.min(1, f.spirit / 100), 4);
-        g.strokeStyle = '#0a0b12'; g.strokeRect(x, 14, w, 7);
+        g.fillText(n.toUpperCase().slice(0, 14), x, 9);
+        /* health, spirit, stamina */
+        g.fillStyle = '#321820'; g.fillRect(x, 12, w, 7);
+        g.fillStyle = f.hp > f.max_hp * 0.35 ? '#4ade80' : '#f87171'; g.fillRect(x, 12, w * Math.max(0, f.hp) / f.max_hp, 7);
+        g.strokeStyle = '#0a0b12'; g.strokeRect(x, 12, w, 7);
+        g.fillStyle = '#1e2a48'; g.fillRect(x, 21, w, 4);
+        g.fillStyle = f.spirit >= 100 ? '#ffd84a' : '#7dd3fc'; g.fillRect(x, 21, w * Math.min(1, f.spirit / 100), 4);
+        g.fillStyle = '#16281c'; g.fillRect(x, 27, w, 3);
+        g.fillStyle = f.stamina > 35 ? '#86efac' : '#fca5a5'; g.fillRect(x, 27, w * Math.min(1, f.stamina / 100), 3);
         for (let p = 0; p < 4; p++) {
             g.fillStyle = ['#f87171', '#fbbf24', '#60a5fa', '#a78bfa'][p];
             g.fillRect(x + p * 34, 33, 28 * Math.min(1, f.limb[p] / 100), 3);
         }
+        /* what is ready right now */
+        const w2 = m.roster[i] || {}, fin = A.move(w2.fin64 != null ? w2.fin64 : 18) || {}, slot = (W && W.pcSlots) ? W.pcSlots(w2) : [];
+        const sig = A.move(slot[15]);
+        if (f.spirit >= 100) { g.fillStyle = m.frames & 16 ? '#ffd84a' : '#fff2b0'; g.font = 'bold 7px monospace'; g.fillText(String(fin.name || 'FINISHER').toUpperCase().slice(0, 14), x, 43); }
+        else if (f.spirit >= 60 && sig) { g.fillStyle = '#9fe8ff'; g.font = 'bold 7px monospace'; g.fillText('SIGNATURE: ' + String(sig.name).toUpperCase().slice(0, 11), x, 43); }
+        if (f.chair) { g.fillStyle = '#d8d8e8'; g.font = 'bold 7px monospace'; g.textAlign = i ? 'right' : 'left'; g.fillText('CHAIR', i ? x + w : x, 43); }
     }
     for (let i = 2; i < m.n; i++) {
         const f = m.f[i], x = 8 + (i - 2) * 100, n = (m.roster[i] && m.roster[i].name) || ('CPU ' + i);
@@ -592,7 +879,7 @@ A.hud = (g, m) => {
     }
     g.fillStyle = 'rgba(5,6,12,.82)'; g.fillRect(0, 222, 320, 18);
     g.fillStyle = '#cfd8ff'; g.font = '7px monospace'; g.textAlign = 'left';
-    g.fillText('Z STRIKE  X GRAPPLE  C BLOCK/REVERSE  V TAUNT  Q PIN  E CLIMB  SHIFT RUN', 6, 233);
+    g.fillText('Z STRIKE  X GRAPPLE  C REVERSE  V TAUNT  Q PIN  E CLIMB  G CHAIR  SHIFT RUN', 6, 233);
     if (m.state === 0) {
         g.fillStyle = 'rgba(4,5,10,.7)'; g.fillRect(0, 90, 320, 40);
         g.fillStyle = '#ffd84a'; g.font = 'bold 15px monospace'; g.textAlign = 'center';
@@ -807,14 +1094,15 @@ A.menu = (g, P, st, keys) => {
         g.fillText('LEFT / RIGHT CHOOSE   Z CONFIRM   X BACK', 160, 224);
     } else {
         g.fillStyle = '#fff'; g.font = 'bold 10px monospace'; g.fillText('MATCH TYPE', 160, 66);
-        for (let i = 0; i < 8; i++) {
-            const y = 76 + i * 17, on = st.type === i;
-            g.fillStyle = on ? '#3a2c12' : '#10131e'; g.fillRect(46, y, 228, 15);
-            g.strokeStyle = on ? '#ffd84a' : '#24283c'; g.strokeRect(46, y, 228, 15);
+        const MT = A.matches();
+        for (let i = 0; i < MT.length; i++) {
+            const id = MT[i].id, y = 72 + i * 16, on = st.type === id;
+            g.fillStyle = on ? '#3a2c12' : '#10131e'; g.fillRect(46, y, 228, 14);
+            g.strokeStyle = on ? '#ffd84a' : '#24283c'; g.strokeRect(46, y, 228, 14);
             g.fillStyle = on ? '#ffd84a' : '#d8deea'; g.font = 'bold 8px monospace'; g.textAlign = 'left';
-            g.fillText(A.matchName(i).toUpperCase(), 54, y + 10);
+            g.fillText(String(MT[i].name || '').toUpperCase(), 54, y + 10);
             g.fillStyle = '#8d96aa'; g.font = '7px monospace'; g.textAlign = 'right';
-            g.fillText(((W && W.MATCHES && W.MATCHES[i] && W.MATCHES[i].hint) || '').slice(0, 32), 268, y + 10);
+            g.fillText(String(MT[i].hint || '').slice(0, 30), 268, y + 10);
         }
         g.textAlign = 'center'; g.fillStyle = '#9fe8ff'; g.font = '8px monospace';
         g.fillText('UP / DOWN CHOOSE   Z START MATCH   X BACK', 160, 228);
@@ -928,8 +1216,9 @@ A.play = (P, cv, keys) => {
             return hold();
         }
         if (st.screen === 'type') {
-            if (edge('ArrowUp', 'ArrowUp', 'w', 'W')) st.type = (st.type + 7) % 8;
-            if (edge('ArrowDown', 'ArrowDown', 's', 'S')) st.type = (st.type + 1) % 8;
+            const nT = A.matches().length;
+            if (edge('ArrowUp', 'ArrowUp', 'w', 'W')) st.type = (st.type + nT - 1) % nT;
+            if (edge('ArrowDown', 'ArrowDown', 's', 'S')) st.type = (st.type + 1) % nT;
             if (edge('z', 'z', 'Enter', ' ')) beginMatch();
             else if (edge('x', 'x')) { st.screen = 'roster'; st.stage = 1; st.sel = st.picks[1]; }
             return hold();

@@ -5,7 +5,8 @@ const assert = require('assert');
 let n = 0;
 const ok = (v, msg) => { assert.ok(v, msg); n++; };
 
-ok(W.MOVES.length === 24, '24 moves');
+ok(W.ROM_MOVES === 24, 'the cartridge move table is 24 entries');
+ok(W.MOVES.length >= 80, 'the studio move library is much larger (' + W.MOVES.length + ')');
 ok(W.MATCHES.length === 10, '10 match types (TLC and Exploding Barbed Wire added)');
 ok(W.MATCHES[8].name === 'TLC' && W.MATCHES[9].name === 'Exploding Barbed Wire', 'new match type names');
 ok(W.SLOTS.length === 12, '12 move slots');
@@ -34,6 +35,26 @@ ok(parsed.arena === 1 && parsed.difficulty === 2 && parsed.minutes === 10, 'sett
 ok(parsed.roster.length === 4 && parsed.roster[0].name === 'Ace', 'roster round trip');
 ok(parsed.roster[1].finisher === 20, 'finisher maps to the sixth seal');
 ok(parsed.roster[0].moves.length === 12 && parsed.roster[0].moves[0] === 0, 'moves round trip');
+
+/* Studio-only moves must fold down onto cartridge-safe ids so a .z64 export stays playable. */
+const wide = [1, 3, 10, 9, 8, 7, 11, 14, 17, 18, 5, 22, 30, 40, 50, 60];
+const rom = W.romSlots({ n64moves: wide });
+ok(rom.length === 12, 'twelve cartridge slots');
+ok(rom.every(id => id >= 0 && id < W.ROM_MOVES), 'every exported slot is a cartridge move');
+ok(wide.slice(0, 12).every((id, i) => rom[i] === id), 'cartridge-range picks are exported unchanged');
+ok(W.romFinisher(W.finisherIndex(P.cast[1])) === 20, 'the third finisher exports as The Sixth Seal');
+const allFin = W.moveChoices(9).map(m => W.romFinisher(m.id));
+ok(allFin.every(id => id >= 0 && id < W.ROM_MOVES), 'every finisher folds to a cartridge finisher');
+ok(W.pcSlots({ fin64: 75, ai: 2 }).length === 16, 'the studio build has sixteen slots');
+const built16 = W.pcSlots({ fin64: 75, ai: 2 });
+ok(W.slotType(15) === 'signature' && W.MOVES[built16[15]].type === 'signature', 'slot 16 is a signature move');
+ok(W.MOVES[built16[9]].type === 'finish', 'slot 10 is a finisher');
+const chosen = W.pcSlots({ ai: 2, moves64: [1, 3, 10, 25, 8, 57, 11, 13, 16, 19, 4, 22, 24, 33, 36, 75] });
+ok(chosen[3] === 25 && chosen[15] === 75, 'a hand-built studio moveset is kept exactly');
+ok(W.romChoices(9).every(m => m.id < W.ROM_MOVES), 'the cartridge panel only offers cartridge finishers');
+ok(W.moveChoices(9).length > W.romChoices(9).length, 'the studio panel offers the wider library');
+const feel = W.parse(W.build({ ...P, wrestle: { n64: { ...P.wrestle.n64, feel: { blood: false, stamina: false, camStyle: 2 } } } }).block);
+ok(feel.roster.length === 4, 'feel settings do not disturb the roster');
 
 /* The engine's 64K data window must hold the section with room for assets. */
 ok(built.block.length < 65536, 'fits the 64K NRG window');

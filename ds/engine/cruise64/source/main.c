@@ -174,9 +174,9 @@ static void draw_result(void) {
     txt_c(160, 156, "A CONTINUE     B RETRY", art_rgb(24, 26, 30), 1);
 }
 static void draw_ending(void) {
-    gradient_bg(art_rgb(2, 3, 8), art_rgb(22, 14, 4)); txt_c(160, 26, "COAST TO COAST", art_rgb(31, 30, 6), 3); txt_c(160, 58, "CHAMPION", art_rgb(31, 31, 31), 3);
-    draw_showroom(G.ncars > 8 ? 8 : 0, 0, S.spin * 0.012f, 0, 0); dim_box(0, 0, SW, 80); txt_c(160, 26, "COAST TO COAST", art_rgb(31, 30, 6), 3); txt_c(160, 56, "CHAMPION", art_rgb(31, 31, 31), 3);
-    panel(30, 170, 260, 50); txt_c(160, 178, car_unlocked(8 % G.ncars) ? "THE BLACK COMET IS YOURS" : "KEEP RACING", art_rgb(31, 30, 8), 1); txt_c(160, 194, "WIN EVERY STAGE TO UNLOCK THE SOLAR FLARE", art_rgb(24, 26, 31), 1); txt_c(160, 208, "A CONTINUE", art_rgb(24, 26, 30), 1);
+    gradient_bg(art_rgb(2, 3, 8), art_rgb(22, 14, 4)); txt_c(160, 22, "COAST TO COAST", art_rgb(31, 30, 6), 2); txt_c(160, 50, "CHAMPION", art_rgb(31, 31, 31), 3);
+    draw_showroom(G.ncars > 8 ? 8 : 0, 0, S.spin * 0.012f, 0, 0); dim_box(0, 0, SW, 80); txt_c(160, 22, "COAST TO COAST", art_rgb(31, 30, 6), 2); txt_c(160, 50, "CHAMPION", art_rgb(31, 31, 31), 3);
+    panel(30, 170, 260, 50); txt_c(160, 178, car_unlocked(8 % G.ncars) ? "THE BLACK COMET IS YOURS" : "KEEP RACING", art_rgb(31, 30, 8), 1); txt_c(160, 194, "WIN EVERY STAGE: SOLAR FLARE", art_rgb(24, 26, 31), 1); txt_c(160, 208, "A CONTINUE", art_rgb(24, 26, 30), 1);
 }
 
 /* ---------------- main ---------------- */

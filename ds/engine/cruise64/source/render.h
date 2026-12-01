@@ -32,6 +32,11 @@ static u16 FOGC; static int HOR_ROW; static int DRAWSEG = 64, QLOD = 0;   /* QLO
 static float fogk(void) { return ENV.fogk; }
 static int fog_level(float z) { float f = z * ENV.fogk; if (f < 0.18f) return 0; f = (f - 0.18f) / 0.82f; if (f > 1) f = 1; return (int)(f * f * 16.0f + 0.5f); }
 static u16 fogmix(u16 c, int f) { if (!f) return c; return (u16)((cr_(c) + (((cr_(FOGC) - cr_(c)) * f) >> 4)) | ((cg_(c) + (((cg_(FOGC) - cg_(c)) * f) >> 4)) << 5) | ((cb_(c) + (((cb_(FOGC) - cb_(c)) * f) >> 4)) << 10) | 0x8000); }
+typedef struct { float x, y, z, u, v; } TV;
+static V3 v3(float x, float y, float z) { V3 r = { x, y, z }; return r; }
+#ifdef CR_RDP
+#include "rdp_backend.h"
+#else
 static void put(int x, int y, u16 c) { if ((unsigned)x < SW && (unsigned)y < SH) fb[y * SW + x] = c; }
 static void box(int x, int y, int w, int h, u16 c) { for (int j = y < 0 ? 0 : y; j < y + h && j < SH; j++) for (int i = x < 0 ? 0 : x; i < x + w && i < SW; i++) fb[j * SW + i] = c; }
 static void dim_box(int x, int y, int w, int h) { for (int j = y < 0 ? 0 : y; j < y + h && j < SH; j++) for (int i = x < 0 ? 0 : x; i < x + w && i < SW; i++) { u16 c = fb[j * SW + i]; fb[j * SW + i] = (u16)(((c >> 1) & 0x3DEF) | 0x8000); } }
@@ -39,15 +44,16 @@ static void txt(int x, int y, const char *s, u16 c, int sc) {
     for (; *s; s++, x += 8 * sc) { int ch = (unsigned char)*s; if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch <= 32 || ch > 127) continue; const unsigned char *g = font_bin + (ch - 32) * 64;
         for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) { int gv = g[j * 8 + i]; if (!gv) continue; u16 pc = gv == 255 ? c : art_rgb(1, 1, 4); for (int a = 0; a < sc; a++) for (int b = 0; b < sc; b++) put(x + i * sc + a, y + j * sc + b, pc); } }
 }
+#endif
 static void txt_sh(int x, int y, const char *s, u16 c, int sc) { txt(x, y, s, c, sc); }
 static void txt_c(int cx, int y, const char *s, u16 c, int sc) { txt_sh(cx - (int)strlen(s) * 4 * sc, y, s, c, sc); }
 
 /* ---------- textured polygon ---------- */
-typedef struct { float x, y, z, u, v; } TV;
 static u16 TEX_AVG[16];
 #ifndef EXP_FLAT
 #define EXP_FLAT 0
 #endif
+#ifndef CR_RDP
 static void tex_poly(const TV *in, int n, const Tex *t, int fog) {
     TV q[10]; int m = 0; unsigned tp0 = PROF_NOW();
     for (int i = 0; i < n; i++) {
@@ -97,7 +103,13 @@ static void tex_poly(const TV *in, int n, const Tex *t, int fog) {
     }
     PROF_ADD(15, PROF_NOW() - tp2);
 }
+#endif
 /* quad with subdivision near the camera (affine texturing needs it) */
+#ifdef CR_RDP
+#define TQ_DEPTH 0   /* the RDP corrects perspective itself */
+#else
+#define TQ_DEPTH 2
+#endif
 static float tv_z(const TV *a) { return (a->x - camx) * Fx + (a->y - camy) * Fy + (a->z - camz) * Fz; }
 static void tquad_r(TV a, TV b, TV c, TV d, const Tex *t, int depth) {
     float za = tv_z(&a), zb = tv_z(&b), zc = tv_z(&c), zd = tv_z(&d); float zmin = fminf(fminf(za, zb), fminf(zc, zd)), zmax = fmaxf(fmaxf(za, zb), fmaxf(zc, zd));
@@ -114,10 +126,11 @@ static void tquad_r(TV a, TV b, TV c, TV d, const Tex *t, int depth) {
 static void tquad(TV a, TV b, TV c, TV d, const Tex *t) {
     /* keep texture coordinates small: the texture tiles every 64 texels, and 16.16 fixed point overflows on a long road */
     float mu = fminf(fminf(a.u, b.u), fminf(c.u, d.u)), mv = fminf(fminf(a.v, b.v), fminf(c.v, d.v)); mu = floorf(mu / 64.0f) * 64.0f; mv = floorf(mv / 64.0f) * 64.0f;
-    a.u -= mu; b.u -= mu; c.u -= mu; d.u -= mu; a.v -= mv; b.v -= mv; c.v -= mv; d.v -= mv; tquad_r(a, b, c, d, t, 2);
+    a.u -= mu; b.u -= mu; c.u -= mu; d.u -= mu; a.v -= mv; b.v -= mv; c.v -= mv; d.v -= mv; tquad_r(a, b, c, d, t, TQ_DEPTH);
 }
 
 /* ---------- flat polygons with modes (solid, shadow, smoke) ---------- */
+#ifndef CR_RDP
 static void flat_poly(V3 *p, int n, u16 col, int mode, int fog) {
     V3 q[10]; int m = 0;
     for (int i = 0; i < n; i++) { V3 a = p[i], b = p[(i + 1) % n]; float az = (a.x - camx) * Fx + (a.y - camy) * Fy + (a.z - camz) * Fz, bz = (b.x - camx) * Fx + (b.y - camy) * Fy + (b.z - camz) * Fz; int ina = az >= NEARZ, inb = bz >= NEARZ;
@@ -136,7 +149,7 @@ static void flat_poly(V3 *p, int n, u16 col, int mode, int fog) {
         else if (mode == 1) for (int x = a; x <= b; x++) row[x] = (u16)(((row[x] >> 1) & 0x3DEF) | 0x8000);
         else for (int x = a; x <= b; x++) { u16 c = row[x]; row[x] = (u16)((((c >> 1) & 0x3DEF) + ((fc >> 1) & 0x3DEF)) | 0x8000); } }
 }
-static V3 v3(float x, float y, float z) { V3 r = { x, y, z }; return r; }
+#endif
 
 /* ---------- world helpers ---------- */
 static void wpos(const Track *T, float s, float d, float *x, float *y, float *z) {
@@ -148,6 +161,7 @@ static void wpos(const Track *T, float s, float d, float *x, float *y, float *z)
 static TV tvw(const Track *T, float s, float d, float up, float u, float v) { TV t; wpos(T, s, d, &t.x, &t.y, &t.z); t.y += up; t.u = u; t.v = v; return t; }
 
 /* ---------- sky ---------- */
+#ifndef CR_RDP
 static void draw_sky(float yaw, int hor) {
     HOR_ROW = hor; FOGC = ENV.haze;
     int top = hor < 0 ? 0 : hor > SH ? SH : hor;
@@ -165,8 +179,10 @@ static void draw_sky(float yaw, int hor) {
     }
     for (int y = top; y < SH; y++) { u16 *row = fb + y * SW; for (int x = 0; x < SW; x++) row[x] = ENV.haze; }
 }
+#endif
 
 /* ---------- sprites ---------- */
+#ifndef CR_RDP
 static void draw_sprite(int id, float wx, float wy, float wz, float scale, int flip) {
     const Spr *sp = &ART_SPR[id]; V3 p = v3(wx, wy, wz); int sx, sy; float z; if (!project(p, &sx, &sy, &z)) return; if (z > ENV.fogseg * CR_DS * 1.05f) return;
     float hpx = sp->world_h * scale * FOC / z, wpx = hpx * sp->aspect; int dh = (int)hpx, dw = (int)wpx; if (dh < 2 || dw < 1) return; if (dh > 900) dh = 900; if (dw > 900) dw = 900;
@@ -176,6 +192,7 @@ static void draw_sprite(int id, float wx, float wy, float wz, float scale, int f
     for (int y = ya; y < yb; y++, v += stepv) { const u16 *src = sp->px + (v >> 16) * sp->w; int u = stepu * (xa - x0); u16 *row = fb + y * SW;
         for (int x = xa; x < xb; x++, u += stepu) { int uu = flip ? (sp->w - 1 - (u >> 16)) : (u >> 16); u16 c = src[uu]; if (c) row[x] = fog ? fogmix(c, fog) : c; } }
 }
+#endif
 
 /* ---------- cars: lofted bodies with glass, lights, wheels and a shadow ---------- */
 typedef struct { float L, W, ride, Hb, Hr, zf, wsl, zr, rws, wheel, wing; } CarDim;
@@ -232,12 +249,14 @@ static void draw_car_model(int style, u16 paint, int braking, int nitro, int lod
         float hx = wx < 0 ? xi : xo; V3 h0 = car_xf(hx, rr * 0.55f, wz - rr * 0.5f), h1 = car_xf(hx, rr * 0.55f, wz + rr * 0.5f), h2 = car_xf(hx, rr * 1.45f, wz + rr * 0.5f), h3 = car_xf(hx, rr * 1.45f, wz - rr * 0.5f);
         V3 hc = car_xf(hx + (wx < 0 ? 1.0f : -1.0f), rr, wz); cq(h0, h1, h2, h3, hc, art_rgb(18, 18, 20), 1, fog); (void)steer; }
     /* the loft */
-    for (int i = 0; i < 7; i++) {
-        Ring *a = &r[i], *b = &r[i + 1]; int cab = (i >= 2 && i <= 4);
+    static const int SEG2[3][2] = { { 0, 2 }, { 2, 4 }, { 4, 7 } };   /* far away: three loft segments instead of seven */
+    for (int si = 0; si < (lod == 2 ? 3 : 7); si++) {
+        int i = si, ib = si + 1; if (lod == 2) { i = SEG2[si][0]; ib = SEG2[si][1]; }
+        Ring *a = &r[i], *b = &r[ib]; int cab = lod == 2 ? si == 1 : (i >= 2 && i <= 4);
         V3 tl0 = car_xf(-a->wt, a->yt, a->z), tr0 = car_xf(a->wt, a->yt, a->z), tl1 = car_xf(-b->wt, b->yt, b->z), tr1 = car_xf(b->wt, b->yt, b->z);
         V3 kl0 = car_xf(-a->wk, a->yk, a->z), kr0 = car_xf(a->wk, a->yk, a->z), kl1 = car_xf(-b->wk, b->yk, b->z), kr1 = car_xf(b->wk, b->yk, b->z);
         V3 bl0 = car_xf(-a->wb, a->yb, a->z), br0 = car_xf(a->wb, a->yb, a->z), bl1 = car_xf(-b->wb, b->yb, b->z), br1 = car_xf(b->wb, b->yb, b->z);
-        int windshield = (i == 2), rear = (i == 4), roof = (i == 3);
+        int windshield = lod < 2 && (i == 2), rear = lod < 2 && (i == 4), roof = lod < 2 ? (i == 3) : si == 1;
         cq(tl0, tr0, tr1, tl1, C, (windshield || rear) ? glass : paint, 1, fog);
         if (roof) { /* roof stays paint */ }
         if (cab) { cq(kl0, tl0, tl1, kl1, C, glass, 1, fog); cq(kr0, tr0, tr1, kr1, C, glass, 1, fog); } else { cq(kl0, tl0, tl1, kl1, C, paint, 1, fog); cq(kr0, tr0, tr1, kr1, C, paint, 1, fog); }
@@ -282,11 +301,12 @@ static void draw_vehicle(const Track *T, float s, float d, float yoff, float yaw
       for (int i = 0; i < 4; i++) sp[i] = v3(wx + c2 * ox[i] + s2 * oz[i], wy + sh, wz + s2 * ox[i] - c2 * oz[i]); flat_poly(sp, 4, 0, 1, 0); }
     car_frame(wx, wy + yoff, wz, h + yaw_off, pitch - atanf(sl) * 0.0f, roll);
     /* road pitch follows the slope */ car_sp = sinf(pitch + atanf(sl)); car_cp = cosf(pitch + atanf(sl));
-    int lod = zc < 38.0f ? 0 : 1;
-    if (kind) draw_truck(paint, fog); else draw_car_model(style, paint, braking, nitro, lod, fog, steer);
+    int lod = zc < 24.0f ? 0 : zc < 60.0f ? 1 : 2;
     if (skid && zc < 60) { for (int s2 = -1; s2 <= 1; s2 += 2) { float px = wx + cosf(h + yaw_off) * s2 * 0.8f - sinf(h + yaw_off) * 2.0f, pz = wz + sinf(h + yaw_off) * s2 * 0.8f + cosf(h + yaw_off) * 2.0f; (void)px; (void)pz;
-        V3 q[4]; float rr = 0.9f + (float)((FRAMEN + s2 * 3) & 3) * 0.3f; float bx = wx - sinf(h + yaw_off) * (CARDIM[style].L * 0.5f + 0.6f) + cosf(h + yaw_off) * s2 * 0.8f, bz = wz + cosf(h + yaw_off) * (CARDIM[style].L * 0.5f + 0.6f) + sinf(h + yaw_off) * s2 * 0.8f; bx = wx + sinf(h + yaw_off) * (-CARDIM[style].L * 0.5f - 0.6f) + cosf(h + yaw_off) * s2 * 0.8f; bz = wz - cosf(h + yaw_off) * (-CARDIM[style].L * 0.5f - 0.6f) + sinf(h + yaw_off) * s2 * 0.8f;
-        q[0] = v3(bx - rr, wy + 0.3f, bz); q[1] = v3(bx, wy + 0.3f + rr * 0.9f, bz); q[2] = v3(bx + rr, wy + 0.3f, bz); q[3] = v3(bx, wy + 0.2f, bz + 0.2f); flat_poly(q, 4, art_rgb(26, 26, 27), 2, fog); } }
+        V3 q[4]; float rr = 0.5f + (float)((FRAMEN + s2 * 3) & 3) * 0.2f; float bx = wx - sinf(h + yaw_off) * (CARDIM[style].L * 0.5f + 0.6f) + cosf(h + yaw_off) * s2 * 0.8f, bz = wz + cosf(h + yaw_off) * (CARDIM[style].L * 0.5f + 0.6f) + sinf(h + yaw_off) * s2 * 0.8f; bx = wx + sinf(h + yaw_off) * (-CARDIM[style].L * 0.5f - 0.6f) + cosf(h + yaw_off) * s2 * 0.8f; bz = wz - cosf(h + yaw_off) * (-CARDIM[style].L * 0.5f - 0.6f) + sinf(h + yaw_off) * s2 * 0.8f;
+        q[0] = v3(bx - rr, wy + 0.3f, bz); q[1] = v3(bx, wy + 0.3f + rr * 0.9f, bz); q[2] = v3(bx + rr, wy + 0.3f, bz); q[3] = v3(bx, wy + 0.2f, bz + 0.2f); flat_poly(q, 4, art_rgb(26, 26, 27), 2, fog); } }   /* smoke first: the car body hides it from behind */
+    if (kind) draw_truck(paint, fog); else draw_car_model(style, paint, braking, nitro, lod, fog, steer);
+
 }
 
 /* ---------- scenery ---------- */
@@ -367,6 +387,7 @@ static void cam_update(const Race *R, int mode, float dt) {
     camx = CAMS.x + jx; camy = CAMS.y + jy; camz = CAMS.z; cyaw = CAMS.yaw; cpit = CAMS.pitch; camera_basis();
 }
 
+#ifndef CR_RDP
 static void weather_fx(const Race *R) {
     int w = R->st->weather; float sp = R->r[race_human(R)].v;
     if (w == WX_RAIN || w == WX_STORM) for (int i = 0; i < (w == WX_STORM ? 90 : 55); i++) { unsigned h = hs2(i, FRAMEN * 7 + 3); int x = (int)(h % SW), y = (int)((h >> 9) % SH); int len = 5 + (h >> 20) % 6; u16 c = ENV.night ? art_rgb(14, 15, 20) : art_rgb(19, 20, 24); for (int k = 0; k < len; k++) put(x - k / 3, y + k, c); }
@@ -374,6 +395,7 @@ static void weather_fx(const Race *R) {
     if (w == WX_STORM && (FRAMEN % 190) < 3) for (int y = 0; y < HOR_ROW && y < SH; y++) for (int x = 0; x < SW; x += 1) { u16 c = fb[y * SW + x]; fb[y * SW + x] = art_mix(c, 0x7fff, 18); }
     if (sp > 60) { /* speed lines at the edges */ int n = (int)((sp - 60) / 6); for (int i = 0; i < n; i++) { unsigned h = hs2(i, FRAMEN * 13 + 1); int side = (h & 1) ? 1 : -1; int x = 160 + side * (110 + (int)((h >> 4) % 50)), y = HOR_ROW + 5 + (int)((h >> 12) % 100); for (int k = 0; k < 10; k++) { int xx = x + side * k * 2, yy = y + k; if (xx >= 0 && xx < SW && yy < SH) fb[yy * SW + xx] = art_mix(fb[yy * SW + xx], 0x7fff, 9); } } }
 }
+#endif
 
 /* ---------- the whole frame ---------- */
 typedef struct { int kind; int idx; float s; } Drawable;

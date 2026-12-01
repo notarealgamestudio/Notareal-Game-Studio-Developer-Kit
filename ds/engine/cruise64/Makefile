@@ -4,7 +4,7 @@ include $(N64_INST)/include/n64.mk
 N64_TOOLFLAGS += --size 4M
 N64_ROM_SAVETYPE = eeprom4k
 N64_ROM_ELFCOMPRESS := 0
-N64_CFLAGS += -Wno-misleading-indentation -Wno-unused-variable -Wno-unused-function -Wno-error -std=gnu99 -O2
+N64_CFLAGS += -DCR_RDP -Wno-misleading-indentation -Wno-unused-variable -Wno-unused-function -Wno-error -std=gnu99 -O2
 NOTAREAL_KIT ?= $(abspath ../../../n64)
 all: nr_cruise64.z64
 include $(NOTAREAL_KIT)/notareal.mk

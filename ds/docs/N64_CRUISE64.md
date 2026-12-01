@@ -57,6 +57,7 @@ Regenerate built-in data after editing the JS: `node tools/gen_cruise64_defaults
 
 - Track = 12 lead-in samples plus pieces sampled every 5 m. Each sample stores position, heading (and cos/sin of it), curve, slope, width, flags, scenery.
 - Every frame: sky and skyline, then segments far to near (painter's order). Each segment draws ground, kerbs, walls and the road as textured quads; scenery sprites and vehicles are drawn after the segment they stand on so crests hide what is behind them.
+- Renderer backends: the default build (`-DCR_RDP` in the Makefile) draws with the N64 RDP through libdragon rdpq (`source/rdp_backend.h`): textured, Gouraud-shaded, fogged triangles, banded sprite uploads, gradient sky. Without `CR_RDP` the original CPU software rasteriser (`soft.h`) is used (the host test `cruise64_shot.c` uses it). Shared logic (track walk, LOD, vehicles, scenery) is in `render.h`; only the primitives differ. Textures are 64x32 or 32x32 RGBA16 because TMEM is 4 KB; sprites are drawn in row bands.
 - Level of detail: runs of 4 and 2 segments far away, flat-coloured heavily fogged polygons, simple cars beyond 38 m. `QLOD` (0-3) and `DRAWSEG` (32-64) are raised/lowered from the smoothed frame time.
 - Physics is fixed 1/60 s sub-steps; the player is in track space (distance along, lateral offset, speed, height) with arcade centrifugal force, grip, drift, nitro, wall scrapes, launches and flips. Rivals use rubber-band AI.
 - Camera blends towards a point behind the car with shake on crashes and rough ground.
@@ -64,10 +65,10 @@ Regenerate built-in data after editing the JS: `node tools/gen_cruise64_defaults
 ## Testing status (honest)
 
 - Host: `test_cruise64.c` runs bot races on all 8 stages (finish, jumps, checkpoints, crashes, flip scoring, idle time-out, junk data rejected); `test_cruise64.js` checks 17 data round-trip cases.
-- Emulator (parallel-n64): boots, title attract mode, menus, car select, story card, countdown, race, HUD, pause, time-up result screen and patched-data title were run and screenshots checked.
+- Emulator (parallel-n64, RDP build): boots, stages 0, 2, 5 and 7 raced with fog, snow, roadside sprites and sky checked by screenshot; also boots, title attract mode, menus, car select, story card, countdown, race, HUD, pause, time-up result screen and patched-data title were run and screenshots checked.
 - **Not tested**: real hardware, the RG DS Plus / GammaOS, the win/advance path to the ending screen, sound by ear, EEPROM saving, and the options menu. 
-- **Speed**: in the emulator a frame costs about 140 ms of emulated CPU time (roughly 5-6 fps) after the optimisations; the emulator's CPU timing is not calibrated to hardware, so real speed is unknown. The adaptive quality is there so the console finds its own balance. If it is too slow on your device, lower `DRAWSEG` start (`start_race` in `main.c`) or the number of traffic cars per stage.
+- **Speed**: software rasteriser build ran about 4 fps in the emulator; the RDP build about 12 fps in the same emulator. The emulator's CPU timing is not calibrated to hardware, so real speed on the RG DS Plus is NOT measured. The adaptive quality (`QLOD`, `DRAWSEG`) lets the console find its own balance; if too slow, lower the `DRAWSEG` start (`start_race` in `main.c`) or traffic count.
 
 ## Fixes recorded for the kit's AI
 
-See `kit/nrknowledge.js`: `n64-soft-raster-libm-slow`, `n64-soft-raster-lod-adaptive`, `n64-present-two-pixels`, `n64-make-header-deps`, `n64-nrgdata-literal-in-code`, `n64-emulator-input-timing`, `race-substep-events`, `soft-poly-offscreen-span`.
+See `kit/nrknowledge.js`: `n64-soft-raster-libm-slow`, `n64-soft-raster-lod-adaptive`, `n64-present-two-pixels`, `n64-make-header-deps`, `n64-nrgdata-literal-in-code`, `n64-emulator-input-timing`, `race-substep-events`, `soft-poly-offscreen-span`, `rdpq-fog-alpha-inverted`, `rdpq-tmem-texture-limits`, `rdpq-tex-blit-alignment`, `rdpq-smoke-alpha-slabs`.

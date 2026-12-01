@@ -77,16 +77,8 @@ static void snd_fill(void) {
 static void beep(int hz, int ch, int len) { beepf[ch & 1] = hz; beepl[ch & 1] = len; }
 
 /* ---------------- display ---------------- */
-static void present(void) {
-    unsigned pt = get_ticks(); surface_t *d = display_get(); u16 *dst = (u16 *)d->buffer; int stride = d->stride / 2;
-    /* BGR555 -> RGBA5551 two pixels per word */
-    for (int y = 0; y < SH; y++) { uint32_t *o = (uint32_t *)(dst + y * stride); const uint32_t *in = (const uint32_t *)(fb + y * SW);
-        for (int x = 0; x < SW / 2; x++) { uint32_t w = in[x]; o[x] = ((w & 0x001F001Fu) << 11) | ((w & 0x03E003E0u) << 1) | ((w & 0x7C007C00u) >> 9) | 0x00010001u; } }
-    data_cache_hit_writeback(d->buffer, d->stride * d->height); display_show(d); snd_fill();
-#ifdef CR_PROF
- PROFV[8] += get_ticks() - pt;
-#endif
-}
+static void frame_begin(void) { surface_t *d = display_get(); rdpq_attach(d, NULL); rdp_frame_reset(); rdpq_clear(RGBA32(0, 0, 0, 255)); }
+static void present(void) { rdpq_detach_show(); snd_fill(); }
 
 /* ---------------- helpers for screens ---------------- */
 static const char *ordinal(int n) { static const char *o[] = { "0TH", "1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH" }; return o[n < 0 || n > 8 ? 0 : n]; }
@@ -97,7 +89,7 @@ static void wrap_text(int x, int y, const char *s, u16 c, int cols) {
 }
 static void panel(int x, int y, int w, int h) { dim_box(x, y, w, h); box(x, y, w, 1, art_rgb(18, 20, 26)); box(x, y + h - 1, w, 1, art_rgb(8, 9, 14)); }
 static void bar(int x, int y, int w, int v, int vmax, u16 c) { box(x, y, w, 5, art_rgb(4, 5, 8)); box(x, y, w * v / vmax, 5, c); }
-static void gradient_bg(u16 top, u16 bot) { for (int y = 0; y < SH; y++) { u16 c = art_mix(top, bot, y * 32 / SH); u16 *row = fb + y * SW; for (int x = 0; x < SW; x++) row[x] = c; } }
+static void gradient_bg(u16 top, u16 bot) { grad(0, SH, top, bot); }
 
 static void start_race(void) {
     art_build(&G.stages[S.stage]); S.seed = S.seed * 1664525u + 1013904223u + 77; race_init(&R, &G, &T, S.stage, S.car, S.color, SV.difficulty, S.seed | 1); CAM_INIT = 0; DRAWSEG = 62; QLOD = 0; S.cam = SV.camera; S.t = 0; mus_start(G.stages[S.stage].theme, G.stages[S.stage].tod);
@@ -162,7 +154,7 @@ static void draw_carsel(void) {
 static void stage_preview(int i) { S.stage = i; art_build(&G.stages[i]); race_init(&R, &G, &T, i, S.car, S.color, SV.difficulty, 5); CAM_INIT = 0; DRAWSEG = 62; }
 static void draw_stagesel(void) {
     const CrStage *st = &G.stages[S.stage]; R.state = RS_COUNT; R.t_state = 9; render_frame(&R, 0, 1 / 30.0f);
-    panel(12, 12, 296, 56); char b[64]; txt_sh(20, 16, st->name, art_rgb(31, 30, 6), 2); txt_sh(20, 36, st->tag, art_rgb(26, 28, 31), 1);
+    panel(12, 12, 296, 56); char b[64]; txt_sh(20, 16, st->name, art_rgb(31, 30, 6), strlen(st->name) > 17 ? 1 : 2); txt_sh(20, 36, st->tag, art_rgb(26, 28, 31), 1);
     snprintf(b, sizeof b, "%s  %s  %s  %.1f MILES", C_THEME(st->theme), C_TOD(st->tod), C_WX(st->weather), T.length / 1609.0f); txt_sh(20, 50, b, art_rgb(22, 26, 31), 1);
     panel(12, 196, 296, 32); snprintf(b, sizeof b, "<  STAGE %d OF %d  >    BEST %s", S.stage + 1, G.nstages, SV.best[S.stage] ? ordinal(SV.best[S.stage]) : "--"); txt_c(160, 204, b, art_rgb(28, 30, 31), 1); txt_c(160, 216, "A RACE     B BACK", art_rgb(24, 26, 30), 1);
 }
@@ -195,12 +187,12 @@ static void after_race(void) {
 }
 int main(void) {
     debug_init_isviewer(); debug_init_usblog(); dfs_init(DFS_DEFAULT_LOCATION);
-    display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_DISABLED); joypad_init(); audio_init(32000, 4); notareal_splash_cpu();
+    display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_RESAMPLE); rdpq_init(); joypad_init(); audio_init(32000, 4); notareal_splash_cpu();
     notes_init(); load_game(); save_load(); S.seed = 12345; S.car = 2 % G.ncars;
     S.stage = 0; art_build(&G.stages[0]); start_race(); S.mode = M_TITLE; S.t = 0; static int last_ms; last_ms = (int)get_ticks_ms();
     for (;;) {
         poll_input(); S.t++; S.spin++; int now = (int)get_ticks_ms(); float dt = (now - last_ms) / 1000.0f; last_ms = now; if (dt < 1 / 60.0f) dt = 1 / 60.0f; if (dt > 0.1f) dt = 0.1f;
-        eng_rpm *= 0.9f; eng_thr = 0;
+        eng_rpm *= 0.9f; eng_thr = 0; frame_begin();
         switch (S.mode) {
         case M_TITLE: draw_title(); eng_rpm = 0.1f; if (PR(B_START) || PR(B_A)) { S.mode = M_MENU; S.menu = S.sel = 0; beep(660, 0, 6); mus_start(0, 1); } break;
         case M_MENU: draw_menu();

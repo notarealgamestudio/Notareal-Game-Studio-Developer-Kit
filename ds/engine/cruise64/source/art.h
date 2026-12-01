@@ -251,5 +251,12 @@ static void art_skyline(const CrStage *st) {
 static u8 SKY_TOP[3][SKYW];
 static void art_sky_tops(void) { for (int l = 0; l < 3; l++) { const u16 *s = l == 0 ? ART_CLOUD : l == 1 ? ART_SKY_FAR : ART_SKY_NEAR; int h = l == 0 ? 24 : 64; for (int x = 0; x < SKYW; x++) { int j = 0; while (j < h && !s[j * SKYW + x]) j++; SKY_TOP[l][x] = (u8)j; } } }
 static void art_tex_avgs(void) { for (int t = 0; t < TX_COUNT; t++) { int r = 0, g = 0, b = 0; for (int i = 0; i < TEXN * TEXN; i += 5) { u16 c = ART_TEX[t].px[i]; r += c & 31; g += (c >> 5) & 31; b += (c >> 10) & 31; } int n = (TEXN * TEXN + 4) / 5; ART_TEX[t].avg_c = (u16)((r / n) | ((g / n) << 5) | ((b / n) << 10) | 0x8000); } }
-static void art_build(const CrStage *st) { env_setup(st); art_textures(st); art_tex_avgs(); art_sprites(); art_skyline(st); art_sky_tops(); }
+#ifdef CR_RDP
+static void rdp_art_hook(void);
+#endif
+static void art_build(const CrStage *st) { env_setup(st); art_textures(st); art_tex_avgs(); art_sprites(); art_skyline(st); art_sky_tops();
+#ifdef CR_RDP
+    rdp_art_hook();
+#endif
+}
 #endif

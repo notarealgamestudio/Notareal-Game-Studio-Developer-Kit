@@ -54,7 +54,9 @@ W.MATCHES = [
     { id: 4, name: 'Fatal 4-Way', hint: 'Four wrestlers, one winner.' },
     { id: 5, name: 'Last Man Standing', hint: 'A ten count decides it.' },
     { id: 6, name: 'Iron Man', hint: 'Most falls when time expires.' },
-    { id: 7, name: 'Cage Escape', hint: 'Climb out at a corner to win.' }
+    { id: 7, name: 'Cage Escape', hint: 'Climb out at a corner to win. A hit knocks a climber off.' },
+    { id: 8, name: 'TLC', hint: 'Tables, ladders, chairs. Climb the ladder and take the belt; no pins.' },
+    { id: 9, name: 'Exploding Barbed Wire', hint: 'Barbed ropes, no rope breaks, and ring edges that blow up.' }
 ];
 W.DEFAULT_MOVES = [0, 2, 6, 7, 8, 9, 11, 13, 16, 18, 4, 22];
 W.DEFAULT = () => ({
@@ -277,7 +279,7 @@ W.roster = P => {
     if (typeof NRKit !== 'undefined' && NRKit.castFor) list = NRKit.castFor(P, 'wrestling');
     else if (P.cast) list = P.cast.filter(c => !c.games || c.games.wrestling !== false);
     if (!list || list.length < 2) list = (P.wrestle && P.wrestle.roster) || [];
-    return list.slice(0, 4);
+    return list.slice(0, 15);
 };
 
 W.moveChoices = slot => {
@@ -470,7 +472,7 @@ W.encode = (P) => {
     const cfg = W.settings(P), list = W.roster(P);
     if (list.length < 2) throw new Error('The N64 wrestling engine needs at least 2 wrestlers.');
     const hdr = new Uint8Array(64), hr = new Uint8Array(52 * list.length);
-    hdr.set([87, 82, 54, 52], 0); hdr[4] = 1; hdr[5] = list.length; hdr[6] = int(cfg.matchType, 0, 7, 0);
+    hdr.set([87, 82, 54, 52], 0); hdr[4] = 1; hdr[5] = list.length; hdr[6] = int(cfg.matchType, 0, 9, 0);
     hdr[7] = int(cfg.arena, 0, 2, 0); hdr[8] = int(cfg.difficulty, 0, 2, 1); hdr[9] = int(cfg.minutes, 1, 30, 5);
     hdr[10] = (cfg.rules.ropeBreak ? 1 : 0) | (cfg.rules.countOut ? 2 : 0) | (cfg.rules.reversals ? 4 : 0) | (cfg.rules.limbDamage ? 8 : 0);
     hdr[11] = cfg.matchType === 2 ? 2 : 0;
@@ -492,6 +494,7 @@ W.encode = (P) => {
         hr[o + 33] = int(w.ai, 0, 4, 0); hr[o + 34] = int(w.n64taunt, 0, 255, 0);
         for (let k = 0; k < 12; k++) hr[o + 35 + k] = W.MOVES[mv[k]] ? mv[k] : 0;
         hr[o + 47] = int(w.trunks, 0, 255, i + 1); hr[o + 48] = int(w.n64boots, 0, 255, 3); hr[o + 49] = int(w.accent, 0, 255, 5);
+        hr[o + 50] = int(w.unlock, 0, 2, 0);   /* 0 open; 1 opens when the women's story is cleared; 2 when the men's is */
     });
     const payload = new Uint8Array(64 + hr.length); payload.set(hdr, 0); payload.set(hr, 64);
     /* the music bank: the menu tune plus one entrance theme per wrestler, so a pick switches the song in the ROM */

@@ -40,7 +40,7 @@ int wr_move_count(void) { return WR_MOVE_COUNT; }
 const char *wr_match_name(int type) {
     static const char *const N[] = {
         "SINGLES", "NO DISQUALIFICATION", "2 OUT OF 3 FALLS", "TRIPLE THREAT",
-        "FATAL 4-WAY", "LAST MAN STANDING", "IRON MAN", "CAGE ESCAPE"
+        "FATAL 4-WAY", "LAST MAN STANDING", "IRON MAN", "CAGE ESCAPE", "TLC", "EXPLODING BARBED WIRE"
     };
     return (type >= 0 && type < WR_MATCH_TYPES) ? N[type] : "SINGLES";
 }
@@ -120,7 +120,7 @@ static void begin_move(WrMatch *m, int who, int mv) {
     set_state(a, is_pair(M) ? FS_GRAPPLE : FS_STRIKE, M->startup + M->active + M->recovery);
     if (M->type == WR_FINISHER) { a->spirit = 0; m->camera_mode = 2; m->camera_t = 90; say(m, M->name); }
     if (is_pair(M)) {
-        if (is_standing(t) && t->state != FS_BLOCK) { set_state(t, FS_HELD, M->startup + M->active); t->last_hit_by = who; }
+        if (is_standing(t) && t->state != FS_BLOCK && t->state != FS_CLIMB) { set_state(t, FS_HELD, M->startup + M->active); t->last_hit_by = who; }
     }
     if (M->type == WR_RUN) a->state = FS_STRIKE;
 }
@@ -166,6 +166,13 @@ static void apply_hit(WrMatch *m, int who, int dmg, int part, int knock, const c
     }
     int atk = 50 + a->strength, def = 50 + d->endurance;
     int real = dmg * atk / def;
+    if (a->chair > 0 && !finisher) {            /* TLC: a chair shot */
+        real += 16; knock = 1; a->chair--; name = a->chair ? "CHAIR SHOT!" : "CHAIR BREAKS!"; part = WR_HEAD;
+    }
+    if (m->type == WR_CAGE && (fabsf(d->x) > 4.3f || fabsf(d->z) > 4.3f) && knock) { real += 8; name = "INTO THE CAGE!"; }
+    if (m->type == WR_BARB && (fabsf(d->x) > 4.2f || fabsf(d->z) > 4.2f)) {     /* thrown into the wire */
+        real += 11; d->limb[WR_ARM] += 14; d->limb[WR_BODY] += 10; d->sweat += 8; name = "BARBED WIRE!"; knock = 1;
+    }
     if (d->blocking && d->state != FS_HELD) real = real * 28 / 100;
     if (m->rules & 8) real = real * (100 + d->limb[part] / 3) / 100;
     if (real < 1) real = 1;
@@ -176,6 +183,14 @@ static void apply_hit(WrMatch *m, int who, int dmg, int part, int knock, const c
     a->spirit += 3 + a->spirit_gain / 25; if (a->spirit > 100) a->spirit = 100;
     d->spirit += 1; if (d->spirit > 100) d->spirit = 100;
     if (d->hp == 0) knock = 1;
+    if (d->state == FS_CLIMB) { knock = 1; d->climbing = 0; }          /* knocked off the ladder or cage wall */
+    if (m->type == WR_TLC && knock) for (int k = 0; k < WR_MAX_OBJ; k++) {
+        WrObj *o = &m->obj[k];
+        if (o->kind == WR_OBJ_TABLE && fabsf(o->x - d->x) < 1.3f && fabsf(o->z - d->z) < 1.0f) {
+            o->kind = WR_OBJ_NONE; d->hp -= 16; if (d->hp < 0) d->hp = 0; d->limb[WR_BODY] += 22; d->sweat += 10;
+            name = "THROUGH THE TABLE!"; m->hit_stop = 10; break;
+        }
+    }
     if (knock || d->state == FS_HELD) {
         d->dn_blend = d->state == FS_HELD ? 0 : 10; d->prone = a->move >= 0 && a->move < WR_MOVE_COUNT ? MOVES[a->move].prone : 0;
         set_state(d, FS_DOWN, 1); d->down_t = 0; d->getup_at = 90 + (100 - d->hp) / 2 + d->limb[WR_LEG] / 3;
@@ -212,7 +227,7 @@ static void step_dom(WrMatch *m) {
     m->dom_meter += up - down; m->dom_meter += (a->hp > d->hp) ? 0 : -0;
     if ((m->dom_t % 6) == 0) m->dom_meter -= 1;                         /* the hold slowly gives */
     if ((m->dom_t % 20) == 0) { d->hp -= 1; if (d->hp < 0) d->hp = 0; d->limb[WR_HEAD] += 1; d->sweat += 1; a->spirit += 1; if (a->spirit > 100) a->spirit = 100; m->hit_stop = 0; }
-    if ((m->rules & 1) && m->type != WR_NODQ && (fabsf(d->x) > 4.3f || fabsf(d->z) > 4.3f) && m->dom_t > 40) { say(m, "ROPE BREAK!"); end_dom(m, 1); return; }
+    if ((m->rules & 1) && m->type != WR_NODQ && m->type != WR_BARB && (fabsf(d->x) > 4.3f || fabsf(d->z) > 4.3f) && m->dom_t > 40) { say(m, "ROPE BREAK!"); end_dom(m, 1); return; }
     if (m->dom_meter >= 100) { WrFighter *t = d; int who = m->dom_a; say(m, "TAP OUT!"); end_dom(m, 0); set_state(t, FS_DOWN, 1); t->dn_blend = 10; t->prone = 0; t->down_t = 0; t->getup_at = 180; award_fall(m, who); return; }
     if (m->dom_meter <= 0 || m->dom_t > 60 * 9) { say(m, "ESCAPED!"); end_dom(m, 1); }
 }
@@ -225,7 +240,7 @@ static void step_move(WrMatch *m, int who) {
         a->hit_done = 1;
         int ranged = M->type == WR_TOP || M->type == WR_RUN || M->type == WR_GROUND;
         if (distf(a, t) <= M->range / 10.0f + (ranged ? 0.8f : 0.3f)) {
-            if (M->type == WR_SUBMISSION && t->state != FS_DOWN && m->dom_a < 0) { begin_dom(m, who, a->target); return; }
+            if (M->type == WR_SUBMISSION && m->type != WR_TLC && t->state != FS_DOWN && m->dom_a < 0) { begin_dom(m, who, a->target); return; }
             apply_hit(m, who, M->dmg, M->part, M->knockdown, M->name, M->type == WR_FINISHER);
         } else if (M->type == WR_RUN) say(m, "MISSED");
     }
@@ -235,10 +250,25 @@ static void step_move(WrMatch *m, int who) {
     }
 }
 
+/* TLC: C-left near a chair picks it up, near the ladder starts a climb for the belt */
+static int tlc_use(WrMatch *m, int who) {
+    WrFighter *f = &m->f[who];
+    for (int k = 0; k < WR_MAX_OBJ; k++) {
+        WrObj *o = &m->obj[k]; float dx = o->x - f->x, dz = o->z - f->z, dd = sqrtf(dx * dx + dz * dz);
+        if (o->kind == WR_OBJ_CHAIR && dd < 1.1f && !f->chair) { o->kind = WR_OBJ_NONE; f->chair = 3; say(m, "GOT A CHAIR!"); return 1; }
+        if (o->kind == WR_OBJ_LADDER && dd < 1.5f && !m->belt) {
+            for (int j = 0; j < m->n; j++) if (m->f[j].state == FS_CLIMB) return 0;
+            f->x = o->x + 0.0f; f->z = o->z + 0.9f; f->yaw = 0; f->climbing = who + 1;
+            set_state(f, FS_CLIMB, 1); f->climb_t = 0; say(m, "CLIMBING FOR THE BELT!"); return 1;
+        }
+    }
+    return 0;
+}
+
 static void begin_pin(WrMatch *m, int who) {
     WrFighter *a = &m->f[who], *t = &m->f[a->target];
     /* A cage is escape-only and Last Man Standing is decided by the ten count. */
-    if (m->type == WR_CAGE || m->type == WR_LMS) return;
+    if (m->type == WR_CAGE || m->type == WR_LMS || m->type == WR_TLC) return;
     if (t->state != FS_DOWN || distf(a, t) > 1.75f) return;
     a->state = FS_PIN; a->t = 0; a->dur = 1;
     t->state = FS_PINNED; t->t = 0; t->pin_mash = 0; t->pin_count = 0;
@@ -268,7 +298,7 @@ static void process_pin(WrMatch *m) {
     }
     /* rope break: the bottom rope is only a small band, so being close to it counts. */
     int rope = (fabsf(d->x) > 4.55f || fabsf(d->z) > 4.55f);
-    if (rope && (m->rules & 1) && m->pin_t > 18) { break_pin(m, "ROPE BREAK!"); return; }
+    if (rope && (m->rules & 1) && m->type != WR_BARB && m->pin_t > 18) { break_pin(m, "ROPE BREAK!"); return; }
     if (d->pin_mash >= pin_threshold(d)) { break_pin(m, "KICK OUT!"); return; }
     for (int i = 0; i < m->n; i++) if (i != m->pinner && i != m->pinned && is_standing(&m->f[i])) {
         if (distf(&m->f[i], d) < 1.7f) {
@@ -313,6 +343,7 @@ static void step_human(WrMatch *m, int who, const WrInput *in) {
     if (f->reversing > 0) f->reversing--;
     if (in->start) return;
     if (in->pin) { begin_pin(m, who); return; }
+    if (in->climb && m->type == WR_TLC) { if (can_act(f)) tlc_use(m, who); return; }
     if (in->climb && fabsf(f->x) > 4.2f && fabsf(f->z) > 4.2f) {
         f->climbing = who; set_state(f, FS_CLIMB, 1); f->climb_t = 0; say(m, "CLIMB!"); return;
     }
@@ -352,6 +383,27 @@ void wr_ai(WrMatch *m, int who, WrInput *out) {
     if (f->state == FS_DOWN) { if (f->t > 45 && ((m->frames + who) & 15) == 0) out->a = 1; return; }
     if (f->state == FS_PIN || f->state == FS_WIN || f->state == FS_LOSE) return;
     if (f->target < 0 || !is_standing(&m->f[f->target]) || m->f[f->target].state == FS_LOSE) f->target = pick_target(m, who);
+    if (m->type == WR_BARB && m->boom_t < 100 && m->boom_side >= 0) {     /* get off the armed edge */
+        float edge = m->boom_side == 0 ? f->x + 5.0f : m->boom_side == 1 ? 5.0f - f->x : m->boom_side == 2 ? f->z + 5.0f : 5.0f - f->z;
+        if (edge < 2.2f && can_act(f)) {
+            out->x = m->boom_side == 0 ? 100 : m->boom_side == 1 ? -100 : 0; out->y = m->boom_side == 2 ? -100 : m->boom_side == 3 ? 100 : 0; out->run = 1;
+            return;
+        }
+    }
+    if (m->type == WR_TLC && can_act(f) && f->target >= 0 && !m->belt) {
+        const WrObj *want = 0; float bd = 1e9f; int ladder = 0;
+        int hunt = m->f[f->target].state == FS_DOWN || m->f[f->target].state == FS_HIT || f->hp + 8 >= m->f[f->target].hp;
+        for (int k = 0; k < WR_MAX_OBJ; k++) {
+            const WrObj *o = &m->obj[k]; float dx = o->x - f->x, dz = o->z - f->z, dd = sqrtf(dx * dx + dz * dz);
+            if (o->kind == WR_OBJ_CHAIR && !f->chair && dd < 4.5f && dd < bd) { bd = dd; want = o; ladder = 0; }
+            if (o->kind == WR_OBJ_LADDER && hunt && (f->chair || !want)) { bd = dd; want = o; ladder = 1; }
+        }
+        if (want && (ladder ? hunt : 1)) {
+            float dx = want->x - f->x, dz = want->z - f->z, dd = sqrtf(dx * dx + dz * dz);
+            if (dd < (ladder ? 1.3f : 0.9f)) { out->climb = 1; return; }
+            out->x = (int)(dx / dd * 100); out->y = (int)(-dz / dd * 100); out->run = dd > 2.5f; return;
+        }
+    }
     if (m->type == WR_CAGE && can_act(f)) {
         /* No pins in a cage: the AI walks to the nearest corner and climbs. */
         if (fabsf(f->x) > 4.0f && fabsf(f->z) > 4.0f) { out->climb = 1; return; }
@@ -419,11 +471,34 @@ void wr_step(WrMatch *m, WrInput *in, int input_count) {
         } else { m->over = 1; m->winner = -1; m->state = 2; say(m, "TIME LIMIT DRAW"); }
         return;
     }
+    if (m->boom_fire > 0) m->boom_fire--;
+    if (m->type == WR_BARB && m->state == 1) {
+        if (--m->boom_t == 90) { m->boom_side = rr(4); say(m, "THE RING EDGE IS ARMED!"); }
+        if (m->boom_t <= 0) {
+            int sd = m->boom_side < 0 ? 0 : m->boom_side;
+            for (int i = 0; i < m->n; i++) {
+                WrFighter *f = &m->f[i];
+                float edge = sd == 0 ? f->x + 5.0f : sd == 1 ? 5.0f - f->x : sd == 2 ? f->z + 5.0f : 5.0f - f->z;
+                if (edge < 1.5f && f->state != FS_LOSE && f->state != FS_WIN) {
+                    f->hp -= 24; if (f->hp < 0) f->hp = 0;
+                    f->limb[WR_BODY] += 14; f->limb[WR_LEG] += 10; f->sweat += 20; f->hit_flash = 14;
+                    if (f->state == FS_PINNED) f->pin_count = 0;
+                    set_state(f, FS_DOWN, 1); f->down_t = 0; f->prone = 0; f->dn_blend = 4; f->getup_at = 120 + (100 - f->hp) / 2;
+                }
+            }
+            m->boom_fire = 40; m->boom_t = 700 + rr(300); m->hit_stop = 8; say(m, "EXPLOSION!");
+            m->boom_side = sd;
+        }
+    }
     for (int i = 0; i < m->n; i++) {
         WrFighter *f = &m->f[i];
         if (f->hit_flash > 0) f->hit_flash--;
         if (f->state == FS_CLIMB) {
             f->climb_t++;
+            if (m->type == WR_TLC) {
+                if (f->climb_t >= 210) { m->belt = 1; m->over = 1; m->winner = i; m->state = 2; say(m, "THE BELT IS RETRIEVED!"); return; }
+                continue;
+            }
             if (f->climb_t >= 180) { m->over = 1; m->winner = i; m->state = 2; say(m, "ESCAPED THE CAGE!"); return; }
             continue;
         }
@@ -470,5 +545,11 @@ int wr_begin(WrMatch *m, const WrHeader *h, const WrWrestler *roster, int roster
     m->f[1].target = 0;
     if (m->n > 2) for (int i = 2; i < m->n; i++) m->f[i].target = 0;
     m->camera_mode = 0;
+    if (m->type == WR_TLC) {
+        static const struct { int k; float x, z; } P[] = { { WR_OBJ_LADDER, 0, 0 }, { WR_OBJ_TABLE, -3.2f, -3.3f }, { WR_OBJ_TABLE, 3.2f, 3.3f },
+            { WR_OBJ_CHAIR, -3.6f, 3.0f }, { WR_OBJ_CHAIR, 3.6f, -3.0f }, { WR_OBJ_CHAIR, 0, 3.8f }, { WR_OBJ_CHAIR, 0, -3.8f } };
+        for (int k = 0; k < 7; k++) { m->obj[k].kind = P[k].k; m->obj[k].x = P[k].x; m->obj[k].z = P[k].z; m->obj[k].hp = 1; }
+    }
+    m->boom_t = 780; m->boom_side = -1;
     return 1;
 }

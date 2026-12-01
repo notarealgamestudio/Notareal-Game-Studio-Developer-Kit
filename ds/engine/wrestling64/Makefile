@@ -2,6 +2,7 @@ BUILD_DIR=build
 LIBDRAGON_PREVIEW = 2
 include $(N64_INST)/include/n64.mk
 N64_TOOLFLAGS += --size 4M
+N64_ROM_SAVETYPE = eeprom4k
 N64_ROM_ELFCOMPRESS := 0
 N64_CFLAGS += -Wno-misleading-indentation -Wno-unused-variable -Wno-unused-function -Wno-error -std=gnu99 -O2
 NOTAREAL_KIT ?= $(abspath ../../../n64)

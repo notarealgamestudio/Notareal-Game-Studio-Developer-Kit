@@ -6,7 +6,8 @@ let n = 0;
 const ok = (v, msg) => { assert.ok(v, msg); n++; };
 
 ok(W.MOVES.length === 24, '24 moves');
-ok(W.MATCHES.length === 8, '8 match types');
+ok(W.MATCHES.length === 10, '10 match types (TLC and Exploding Barbed Wire added)');
+ok(W.MATCHES[8].name === 'TLC' && W.MATCHES[9].name === 'Exploding Barbed Wire', 'new match type names');
 ok(W.SLOTS.length === 12, '12 move slots');
 ok(W.MOVES[18].type === 'finish', 'stunner is a finisher');
 ok(W.MOVES[7].type === 'front', 'body slam is a front grapple');
@@ -42,7 +43,11 @@ ok(built.block[0] === 78 && built.block[7] === 49, 'NRGDATA1 magic');
 const P2 = { ...P, cast: P.cast.slice(0, 1) };
 assert.throws(() => W.build(P2), /at least 2/); n++;
 const P3 = { ...P, cast: P.cast.concat([{ name: 'Extra' }]) };
-ok(W.build(P3).roster === 4, 'caps at four wrestlers');
+ok(W.build(P3).roster === P3.cast.length, 'a larger roster is kept');
+const P4 = { ...P, cast: Array.from({ length: 20 }, (_, i) => ({ name: 'W' + i, unlock: i === 9 ? 2 : 0 })) };
+ok(W.build(P4).roster === 15, 'caps at fifteen wrestlers (the engine adds one custom slot)');
+const pu = W.parse(W.build({ ...P, cast: P4.cast.slice(0, 10) }).block);
+ok(pu.roster.length === 10, 'ten-wrestler roster round trip');
 
 /* Slots and custom move picks are preserved. */
 P.cast[0].n64moves = [1, 3, 10, 9, 8, 7, 11, 14, 17, 18, 5, 22];

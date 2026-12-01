@@ -22,7 +22,7 @@ used.
 - **Running, ground and top-rope moves.** R runs. The running slot is selected while running; the ground
   slot when the opponent is down; the top-rope slot when the attacker is in a corner and the opponent is
   down.
-- **Eight match types.** Singles, No Disqualification, 2 out of 3 Falls, Triple Threat, Fatal 4-Way, Last
+- **Ten match types.** Adds TLC (a ladder under a belt hung over the ring, tables that break when a fighter is thrown through them, chairs to pick up and swing; no pins, win by climbing and taking the belt, and a hit knocks the climber off) and Exploding Barbed Wire (barbed ropes that cut fighters thrown into them, no rope breaks, and every 12-17 seconds one ring edge arms and then explodes, hurting anyone standing there). Cage Escape now knocks climbers off and punishes fighters thrown into the wall. The older list:  Singles, No Disqualification, 2 out of 3 Falls, Triple Threat, Fatal 4-Way, Last
   Man Standing (ten count), Iron Man (most falls when time expires) and Cage Escape (climb out at a corner).
   In a cage and in Last Man Standing, pins are disabled. The cage AI walks to a corner and climbs too.
 - **Four wrestlers on screen.** The menu picks a wrestler and an opponent; Triple Threat and Fatal 4-Way
@@ -40,7 +40,7 @@ used.
 | R | Run (changes the move slot while running) |
 | C-down | Pin a downed opponent |
 | C-up | Taunt (builds spirit) |
-| C-left | Climb the cage at a corner (Cage Escape) |
+| C-left | Climb the cage at a corner (Cage Escape); in TLC pick up a chair or climb the ladder |
 | Start | Pause |
 
 The ROM opens on the NOTAREAL logo, then **Choose Wrestler → Choose Opponent → Match Type**.
@@ -134,3 +134,23 @@ N64 emulator.
   selection UI shows four.
 - **The arena is software-rendered** (no RSP microcode), which keeps it compatible with stock emulator
   settings and flash carts but limits polygon counts and effects.
+
+
+## Roster, story modes, unlocks and create-a-wrestler
+
+- **Roster.** Ten wrestlers by default: four men, four women and one unlockable of each, plus a custom slot. The
+  editor can send up to fifteen wrestlers. A wrestler with `unlock` 1 opens when the women's story is cleared,
+  `unlock` 2 when the men's story is cleared (header byte 50 of the wrestler record, `pad[0]` in `wr64.h`).
+- **Story modes.** Men's story *Road to the Iron Belt* and women's story *The Velvet Riot*: six chapters each
+  with a story card, a different match type per chapter (Singles, Falls, Triple Threat, TLC, Exploding Barbed
+  Wire, Cage for the men; Singles, No DQ, Falls, Barbed Wire, TLC, Cage for the women), rising CPU level. A loss
+  retries the chapter. Clearing the women's story unlocks the male unlockable and the men's story unlocks the
+  female one.
+- **Create a wrestler.** Name, sex, skin, hair, hair colour, build, outfit, trunks/boots/accent colours, four
+  stats from a 280-point pool, and a finisher, with a turntable preview. It fills the custom slot, which then
+  appears in Exhibition.
+- **Saving.** Unlocks and the custom wrestler are stored in cartridge EEPROM (60 bytes). The ROM is built with
+  save type `eeprom4k`. If the cartridge has no EEPROM the game keeps them until power off and says so on the menu.
+  This has not been tested on real hardware.
+- **Figures.** Wrestlers are jointed, keyframed figures (`source/fig.c`); throws and slams move the held opponent;
+  wear (sweat, bruises, torn hems) is drawn. Submissions are a mash struggle with a meter: rope break, escape or tap out.

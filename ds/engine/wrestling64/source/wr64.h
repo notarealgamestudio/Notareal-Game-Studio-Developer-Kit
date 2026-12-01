@@ -56,7 +56,7 @@ typedef struct {
 
 enum {
     WR_SINGLES = 0, WR_NODQ, WR_FALLS, WR_TRIPLE, WR_FATAL,
-    WR_LMS, WR_IRONMAN, WR_CAGE, WR_MATCH_TYPES
+    WR_LMS, WR_IRONMAN, WR_CAGE, WR_TLC, WR_BARB, WR_MATCH_TYPES
 };
 
 enum { WR_HEAD = 0, WR_BODY, WR_ARM, WR_LEG };
@@ -93,6 +93,10 @@ typedef struct {
     int x, y;                   /* stick, -100..100; y is forward */
 } WrInput;
 
+enum { WR_OBJ_NONE = 0, WR_OBJ_TABLE, WR_OBJ_LADDER, WR_OBJ_CHAIR };
+typedef struct { int kind; float x, z; int hp; } WrObj;   /* TLC props */
+#define WR_MAX_OBJ 8
+
 typedef struct {
     int id;
     int hp, max_hp, spirit;
@@ -113,6 +117,7 @@ typedef struct {
     int frozen;                 /* tests and scripted entrances */
     int prev_a, prev_b;
     int prone, dn_blend, sweat;
+    int chair;                  /* chair hits left in hand */
 } WrFighter;
 
 typedef struct {
@@ -135,6 +140,8 @@ typedef struct {
     int last_fall_by;
     int lms_count, lms_who;
     int hit_stop;
+    WrObj obj[WR_MAX_OBJ]; int belt;        /* TLC props; belt 1 = retrieved */
+    int boom_t, boom_side, boom_fire;       /* barbed wire: frames to the next blast, which side (0 -x,1 +x,2 -z,3 +z), blast flash */
     int dom_a, dom_d, dom_meter, dom_t;     /* submission struggle: holder, held, grip 0..100, frames */
 } WrMatch;
 

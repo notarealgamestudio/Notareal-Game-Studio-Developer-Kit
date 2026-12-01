@@ -146,6 +146,59 @@ int main(void) { setbuf(stdout, NULL);
     press(&lp, 0, 0, 0, 1);
     assert(lp.pinner == -1);
 
+    /* TLC: chair pickup, chair shot, table break, climbing the ladder wins, a hit knocks the climber off, no pins. */
+    WrMatch tl; WrHeader tlh = header(WR_TLC);
+    assert(wr_begin(&tl, &tlh, r, 4, picks, 2));
+    tl.f[1].frozen = 1;
+    intro(&tl);
+    assert(tl.obj[0].kind == WR_OBJ_LADDER && tl.obj[1].kind == WR_OBJ_TABLE);
+    tl.f[1].frozen = 1; tl.f[1].x = 4.5f; tl.f[1].z = -4.5f;
+    tl.f[0].x = -3.6f; tl.f[0].z = 2.6f;
+    { WrInput in; memset(&in, 0, sizeof in); in.climb = 1; wr_step(&tl, &in, 1); }
+    assert(tl.f[0].chair == 3);
+    tl.f[0].x = 0; tl.f[0].z = 0.2f;
+    { WrInput in; memset(&in, 0, sizeof in); in.climb = 1; wr_step(&tl, &in, 1); }
+    assert(tl.f[0].state == FS_CLIMB);
+    for (int i = 0; i < 260 && !tl.over; i++) { WrInput in; memset(&in, 0, sizeof in); wr_step(&tl, &in, 1); }
+    assert(tl.over && tl.winner == 0 && tl.belt);
+
+    WrMatch tk; assert(wr_begin(&tk, &tlh, r, 4, picks, 2)); intro(&tk);
+    tk.f[1].frozen = 1; tk.f[0].frozen = 1; tk.f[0].x = -0.3f; tk.f[0].z = 0; tk.f[1].x = 0.4f; tk.f[1].z = 0; tk.f[1].state = FS_CLIMB; tk.f[1].climb_t = 50;
+    tk.f[0].target = 1; tk.f[0].chair = 2; tk.f[0].frozen = 0;
+    int hpk = tk.f[1].hp;
+    press(&tk, 1, 0, 0, 0);
+    for (int i = 0; i < 60 && tk.f[1].state == FS_CLIMB; i++) { WrInput in; memset(&in, 0, sizeof in); wr_step(&tk, &in, 1); }
+    assert(tk.f[1].state != FS_CLIMB && tk.f[1].hp < hpk);
+    tk.obj[1].x = tk.f[1].x; tk.obj[1].z = tk.f[1].z;
+    { WrMatch tp = tk; tp.f[1].state = FS_DOWN; tp.f[1].getup_at = 9999; tp.f[0].x = 0; tp.f[0].z = 0; tp.f[0].state = FS_IDLE; tp.f[0].target = 1; tp.f[1].x = 0.4f; tp.f[1].z = 0; press(&tp, 0, 0, 0, 1); assert(tp.pinner == -1); }
+
+    /* Exploding barbed wire: the armed edge blasts anyone standing on it, and thrown fighters take wire damage. */
+    WrMatch bb; WrHeader bbh = header(WR_BARB);
+    assert(wr_begin(&bb, &bbh, r, 4, picks, 2)); intro(&bb);
+    bb.f[0].frozen = 1; bb.f[1].frozen = 1; bb.f[0].x = 4.7f; bb.f[0].z = 0; bb.f[1].x = 0; bb.f[1].z = 0;
+    bb.boom_t = 95; int fire = 0, hp1 = bb.f[0].hp;
+    for (int i = 0; i < 120; i++) { WrInput in; memset(&in, 0, sizeof in); wr_step(&bb, &in, 1); if (bb.boom_fire) fire = 1; if (i == 6) bb.boom_side = 1; }
+    assert(fire && bb.f[0].hp < hp1 && bb.f[1].hp == bb.f[1].max_hp);
+    WrMatch bw; assert(wr_begin(&bw, &bbh, r, 4, picks, 2)); intro(&bw);
+    bw.f[1].x = 4.5f; bw.f[1].z = 0; bw.f[0].x = 3.9f; bw.f[0].z = 0; bw.f[0].target = 1; bw.f[1].frozen = 1;
+    int hp2 = bw.f[1].hp; press(&bw, 1, 0, 0, 0);
+    for (int i = 0; i < 40; i++) { WrInput in; memset(&in, 0, sizeof in); wr_step(&bw, &in, 1); }
+    assert(bw.f[1].hp < hp2);
+
+    /* CPU vs CPU soak on the new types: they must finish (TLC by the belt) without wedging. */
+    for (int ty = WR_TLC; ty <= WR_BARB; ty++) {
+        int done = 0, belts = 0;
+        for (int seed = 0; seed < 6; seed++) {
+            WrMatch sm; WrHeader sh = header(ty); sh.wrestler_count = 4 + seed;
+            assert(wr_begin(&sm, &sh, r, 4, picks, 2)); sm.f[0].human = 0; sm.f[0].difficulty = 2;
+            for (int i = 0; i < 40000 && !sm.over; i++) { WrInput in; memset(&in, 0, sizeof in); wr_step(&sm, &in, 0); }
+            if (sm.over) done++;
+            if (sm.belt) belts++;
+        }
+        printf("type %d: %d/6 finished, %d belts\n", ty, done, belts);
+        assert(done >= 4);
+    }
+
     /* Iron Man time expiring with equal falls is a draw, not a win for player one. */
     WrMatch im; WrHeader imh = header(WR_IRONMAN);
     assert(wr_begin(&im, &imh, r, 4, picks, 2));

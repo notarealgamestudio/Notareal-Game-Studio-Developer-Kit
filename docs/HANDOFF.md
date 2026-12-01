@@ -220,17 +220,18 @@ Checks run on this tree on 1 Dec 2026, from `ds/tools` after `npm ci`:
 
 | Command | Result |
 |---|---|
-| `node ../tests/test_kit.js` | **48 pass, 1 FAIL** — "every browser-safe kit module is in the studio page: expected none, got `nrcruise64.js`, `nrmidi.js`" |
+| `node ../tests/test_kit.js` | 49 pass, 0 fail (was 48/1: `nrcruise64.js` and `nrmidi.js` were missing from the bundle list; fixed and rebuilt) |
 | `node ../tests/test_capabilities.js` | 27 pass, 0 fail |
 | `node ../tests/test_fixes.js` | 25 pass, 0 fail |
 | `node ../tests/test_enginekit.js` | 355 pass, 0 fail |
 | `node ../tests/test_tools.js` | 46 pass, 0 fail |
 | `node ../tests/test_project_bridge.js` | 44 pass, 0 fail |
 
-The `test_kit.js` failure is real and is the §3 bundling rule catching two new modules: `nrcruise64.js` and
-`nrmidi.js` are browser-safe (no `require('fs')`, no node-only imports) but were never added to the module
-tuple in `ds/editor/build_editor.py`. Until both are added there and the bundle is rebuilt, the studio page
-does not contain the Cruise 64 data model or the MIDI reader, even though the engine and the tests do.
+The `test_kit.js` failure was the §3 bundling rule catching two new modules: `nrcruise64.js` and `nrmidi.js`
+are browser-safe (no `require('fs')`, no node-only imports) but had never been added to the module tuple in
+`ds/editor/build_editor.py`. Both are now listed (`nrmidi.js` after `nrmusic.js`, `nrcruise64.js` after
+`nrwrestling64.js`), the bundle is rebuilt, and the page carries `NRCruise64` and `NRMidi` once each. If you
+add another browser-safe `ds/kit/` module, add it there in the same change or this check goes red again.
 
 Other things that are not verified, in the owner's own terms:
 
@@ -286,8 +287,8 @@ CI (`.github/workflows/devkit.yml`) runs the kit suites plus the DS build, DeSmu
 
 ## 7. What to work on next
 
-1. **Fix the red check first:** add `nrcruise64.js` and `nrmidi.js` to `build_editor.py`, rebuild, confirm
-   `test_kit.js` is 49/0. Otherwise every later bundle claim is false.
+1. **Keep the bundle complete:** `nrcruise64.js` and `nrmidi.js` are listed and the page is rebuilt, so
+   `test_kit.js` is 49/0. Add any new browser-safe `ds/kit/` module to `build_editor.py` in the same change.
 2. **Get the tree onto GitHub** (owner's decision, not yours to do silently): the 23 commits above need to
    land on `main` before another AI can work from GitHub without repeating §1a.
 3. **Customisation, engine by engine** (the always-on workstream): a Cruise 64 editor tab (cars, stages,

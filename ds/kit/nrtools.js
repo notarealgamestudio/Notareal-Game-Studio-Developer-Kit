@@ -270,6 +270,51 @@
     const Dev = () => isNode ? require('./nrdevtools.js') : root.NRDevTools;
     T.register({ id: 'dev_tools', about: 'List the developer tools that work on project folders, ROMs and engines (create a project, read/write/patch files, build, validate a ROM, play it in an emulator, fork an engine, convert a PNG, back up/restore). Read-only.', args: { query: 'optional words to filter' }, permission: 'read', output: 'tool id, what it does and its arguments', fn: (a, c) => { const D = Dev(); if (!D) return no('The developer tools are not loaded here.'); const q = String(a.query || '').toLowerCase(), all = D.list().filter(t => !q || (t.id + ' ' + t.about + ' ' + JSON.stringify(t.args)).toLowerCase().includes(q)); return ok(all.length + ' developer tools: ' + all.map(t => t.id).join(', '), all.map(t => ({ id: t.id, about: t.about, args: t.args, permission: t.permission }))); } });
     T.register({ id: 'dev_tool', about: 'Run one developer tool from dev_tools with its arguments. Use dev_tools first to get the exact id and argument names. Project paths must be inside the projects folder; destructive tools need confirm:"yes".', args: { tool: 'id from dev_tools', args: 'object of arguments for that tool' }, permission: 'workspace', output: 'whatever that developer tool returns', fn: (a, c) => { const D = Dev(); if (!D) return no('The developer tools are not loaded here.'); const id = String(a.tool || ''), meta = D.list().find(t => t.id === id); if (!meta) return no('There is no developer tool called "' + id + '". Call dev_tools to see them.'); const args = a.args && typeof a.args === 'object' ? a.args : {}; if (meta.permission === 'destructive' && args.confirm !== 'yes') return no('"' + id + '" deletes or overwrites something. Ask the user first, then send confirm:"yes".'); try { const r = D.run(id, args, c); return r && typeof r.then === 'function' ? r : r; } catch (e) { return no(id + ' failed: ' + e.message); } } });
+    /* Cruise 64: the N64 racer is the one built-in engine with no tab, template or export button yet, so these
+       three tools are the only way to author one. The data lives in P.race.n64 and packs into CR64 / CRST. */
+    const Cruise = () => typeof require === 'function' ? require('./nrcruise64.js') : root.NRCruise64;
+    const cruiseData = P => {
+        const C = Cruise(); P.race = P.race || {};
+        if (!P.race.n64 || !Array.isArray(P.race.n64.cars) || !Array.isArray(P.race.n64.stages)) P.race.n64 = JSON.parse(JSON.stringify(C.DEFAULT));
+        P.race.n64.cars = P.race.n64.cars.slice(0, C.MAX_CARS);
+        P.race.n64.stages = P.race.n64.stages.slice(0, C.MAX_STAGES);
+        return P.race.n64;
+    };
+    const cruiseRange = { top: [40, 200], accel: [0, 100], grip: [0, 100], weight: [0, 100], nitro: [0, 100], unlock: [0, 2], difficulty: [0, 3], traffic: [0, 12], rival: [0, 9], rivalSpeed: [20, 120], time0: [10, 120], timeCheck: [10, 120], width: [6, 20] };
+    T.register({ id: 'cruise_content', about: 'Read the N64 Cruise 64 racing game data, creating it from the engine defaults if the project has none: title, difficulty, cars (speed, handling, weight, nitro, unlock, four colours) and stages (theme, time of day, weather, traffic, rival, times, width, story text, road pieces). This is the only way to author a Cruise 64 game: the studio carries the engine ROM but has no Cruise tab, template or export button yet.', args: {}, permission: 'workspace', output: 'counts, the legal values and the data', fn: (a, c) => {
+        const P = c.P(); if (!P) return no('No game open.');
+        const C = Cruise(), D = cruiseData(P); dirty(c);
+        return ok(D.cars.length + ' of ' + C.MAX_CARS + ' cars, ' + D.stages.length + ' of ' + C.MAX_STAGES + ' stages. Car style: ' + C.STYLES.join(', ') + '. Stage theme: ' + C.THEMES.join(', ') + '. Time of day: ' + C.TOD.join(', ') + '. Weather: ' + C.WEATHER.join(', ') + '. A piece is [length in 8 m units, curve -127..127 (+ right), hill -127..127 (+ up), flags, scenery left | right<<4]; flags: ' + Object.keys(C.FLAGS).join(', ') + '. Use cruise_set to change one value and cruise_build to check it packs.', D);
+    } });
+    T.register({ id: 'cruise_set', about: 'Edit one value of the Cruise 64 racing data by dotted path, e.g. "title" "MIDNIGHT RUN", "difficulty" 2, "cars.0.name" "Stallion 70", "cars.0.style" 3, "cars.0.top" 110, "cars.9.unlock" 1, "stages.2.theme" 6, "stages.2.weather" 1, "stages.2.intro" "...", "stages.2.pieces.0" [30,0,0,1,5]. Refuses a value the engine cannot pack: a bad enum index, a name over 24 characters, a piece that is not five numbers.', args: { path: 'dotted path into the cruise data', value: 'new value (text, number or JSON)' }, permission: 'workspace', output: 'old -> new', fn: (a, c) => {
+        const P = c.P(); if (!P) return no('No game open.');
+        const C = Cruise(), D = cruiseData(P), path = String(a.path || '');
+        const w = pwalk(D, path); if (!w || !(w.key in w.parent)) return no('There is no "' + path + '" in the cruise data. Use cruise_content to see the fields.');
+        const key = w.key, parent = w.parent, old = parent[key]; let v = a.value;
+        if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { v = String(v); } }
+        const pick = (list, field) => { if (typeof v === 'string' && list.indexOf(v) >= 0) return list.indexOf(v); const n = +v; return Number.isInteger(n) && n >= 0 && n < list.length ? n : -1; };
+        const numList = (x, n, lo, hi) => Array.isArray(x) && x.length === n && x.every(k => typeof k === 'number' && Number.isInteger(k) && k >= lo && k <= hi);
+        if (key === 'style') { const i = pick(C.STYLES); if (i < 0) return no('style must be 0-' + (C.STYLES.length - 1) + ': ' + C.STYLES.join(', ') + '.'); v = i; }
+        else if (key === 'theme') { const i = pick(C.THEMES); if (i < 0) return no('theme must be 0-' + (C.THEMES.length - 1) + ': ' + C.THEMES.join(', ') + '.'); v = i; }
+        else if (key === 'tod') { const i = pick(C.TOD); if (i < 0) return no('tod must be 0-' + (C.TOD.length - 1) + ': ' + C.TOD.join(', ') + '.'); v = i; }
+        else if (key === 'weather') { const i = pick(C.WEATHER); if (i < 0) return no('weather must be 0-' + (C.WEATHER.length - 1) + ': ' + C.WEATHER.join(', ') + '.'); v = i; }
+        else if (key === 'name') { v = String(v == null ? '' : v).trim(); if (!v || v.length > 24) return no('A name must be 1-24 characters.'); }
+        else if (key === 'title') { v = String(v == null ? '' : v).trim(); if (!v || v.length > 23) return no('The title must be 1-23 characters (it is packed into a 24-byte field).'); }
+        else if (key === 'pieces') { if (!Array.isArray(v) || v.length < 1 || v.length > C.MAX_PIECES) return no('pieces must be a list of 1-' + C.MAX_PIECES + ' rows.'); const bad = v.findIndex(p => !Array.isArray(p) || p.length !== 5 || p.some(n => typeof n !== 'number' || !isFinite(n)) || p[0] < 1 || p[0] > 99); if (bad >= 0) return no('Every piece is five numbers [length 1-99, curve, hill, flags, scenery]; row ' + bad + ' is not.'); }
+        else if (Array.isArray(parent) && Array.isArray(old) && old.length === 5) { if (!Array.isArray(v) || v.length !== 5 || v.some(n => typeof n !== 'number' || !isFinite(n))) return no('A piece is five numbers [length, curve, hill, flags, scenery].'); }
+        else if (numList(old, 4, 0, 31)) { if (!numList(v, 4, 0, 31)) return no('colors is four packed colours, each 0-31 (kit rgb()).'); }
+        else if (key === 'cars' || key === 'stages') return no('Change one row at a time, e.g. "cars.0.top" or "stages.2.theme".');
+        else if (cruiseRange[key]) { if (!isFinite(+v)) return no(key + ' must be a number ' + cruiseRange[key][0] + '-' + cruiseRange[key][1] + '.'); v = Math.max(cruiseRange[key][0], Math.min(cruiseRange[key][1], Math.round(+v))); }
+        else if (v && typeof v === 'object') return no('"' + path + '" is ' + shape(old) + '; edit one field inside it.');
+        parent[key] = v; dirty(c);
+        return ok(path + ': ' + JSON.stringify(old) + ' -> ' + JSON.stringify(v), { path, from: old, to: v });
+    } });
+    T.register({ id: 'cruise_build', about: 'Pack the Cruise 64 racing data exactly as the ROM reads it (CR64 cars, CRST stages and story) and report the size against the 65,536-byte NRGDATA1 window. Read-only: it checks the data, it does not write a ROM, because the studio has no Cruise 64 export button yet.', args: {}, permission: 'read', output: 'section sizes, counts and problems', fn: (a, c) => {
+        const P = c.P(); if (!P) return no('No game open.');
+        const C = Cruise(), D = cruiseData(P), b = C.build({ race: { n64: D } }), k = 65536, fits = b.block.length <= k;
+        const short = D.stages.filter(s => C.stageLength(s) < 2500).map(s => s.name);
+        return ok(b.cars + ' cars, ' + b.stages + ' stages, two sections, ' + b.block.length + ' of ' + k + ' bytes (' + (fits ? 'fits' : 'TOO BIG, remove a stage or shorten a road') + ')' + (short.length ? '. Short stages (under 2,500 m): ' + short.join(', ') : '. Every stage is a real road.') + ' No ROM was written: there is no Cruise 64 export button in the studio yet.', { cars: b.cars, stages: b.stages, bytes: b.block.length, window: k, fits, shortStages: short });
+    } });
     T.list = () => TOOLS.map(t => ({ id: t.id, about: t.about, args: t.args, permission: t.permission || 'workspace', output: t.output || '', group: t.group || 'studio' }));
     /* ctx.guard (optional, from nrtasks.js) can refuse a tool before it runs: guided mode, release approval. */
     T.run = (id, args, ctx) => { const t = TOOLS.find(x => x.id === id); if (!t) return no('There is no tool called ' + id + '.'); try { const g = ctx && ctx.guard && ctx.guard(id, args || {}); if (g && g.ok === false) return g; const r = t.fn(args || {}, ctx); return r && typeof r.then === 'function' ? r.catch(e => no('Tool failed: ' + e.message)) : r; } catch (e) { return no('Tool failed: ' + e.message); } };

@@ -38,4 +38,14 @@ t('AI guide and keyword route know the 3D wall tools',/level3d_data/.test(T.GUID
  a=await T.agent('anything',ctx,(()=>{let n=0;const sc=[{tool:'set_race',args:{laps:2}},{tool:'launch_missiles',args:{}},{tool:'check_project',args:{}}];return async()=>JSON.stringify(sc[n++]||{done:true});})());t('AI plan: an unknown tool stops the run, known steps before it still ran',a.source==='ai'&&a.steps.length===1&&P.arcade.cfg.laps===2);
  a=await T.agent('make laps 4',ctx,async()=>'garbage');t('bad AI answer falls back to keywords',a.source==='keywords'&&P.arcade.cfg.laps===4);
  a=await T.agent('tell me about scanned games with farm',ctx,null);t('keywords: library',true);
+/* Cruise 64: the AI is the only way to author this engine, so its three tools must work on an empty project */
+const PC={meta:{title:'Cruise'},genre:'racing',console:'n64'},cc={P:()=>PC,hooks:{markDirty:()=>calls.push('cruisedirty')}};
+let cr=T.run('cruise_content',{},cc);t('cruise_content seeds 10 cars and 8 stages',cr.ok&&PC.race.n64.cars.length===10&&PC.race.n64.stages.length===8&&calls.includes('cruisedirty'));
+t('cruise_set refuses a bad style index',!T.run('cruise_set',{path:'cars.0.style',value:99},cc).ok);
+t('cruise_set accepts a style name',T.run('cruise_set',{path:'cars.0.style',value:'Hypercar'},cc).ok&&PC.race.n64.cars[0].style===4);
+t('cruise_set clamps a car speed',T.run('cruise_set',{path:'cars.0.top',value:900},cc).ok&&PC.race.n64.cars[0].top===200);
+t('cruise_set edits a stage piece',T.run('cruise_set',{path:'stages.0.pieces.0',value:[20,10,0,1,5]},cc).ok&&PC.race.n64.stages[0].pieces[0][0]===20);
+t('cruise_set refuses a bad piece',!T.run('cruise_set',{path:'stages.0.pieces.0',value:[20,10]},cc).ok);
+t('cruise_set refuses a whole car row',!T.run('cruise_set',{path:'cars.0',value:{}},cc).ok);
+let cb=T.run('cruise_build',{},cc);t('cruise_build packs into the 64K window',cb.ok&&cb.data.cars===10&&cb.data.fits&&cb.data.window===65536);
  console.log(ok+' ok, '+bad+' fail');process.exit(bad?1:0);})();

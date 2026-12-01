@@ -133,9 +133,9 @@ ships an old app:
 | `downloads/NotarealStudio_Desktop_Windows.zip.part0-2` (163.9 MB in total) | the packaged Electron app | `launcher/build_desktop.sh`, then `split` |
 
 All three were rebuilt from the current sources at the end of 1 December 2026: `launcher/studio.html` and the
-copy inside `launcher/desktop/launcher.cjs` carry `NR_BUILD="2026-12-01 16:49 UTC"` and `NR_VERSION="1.85"`, and
-the zip in `downloads/` is 163,884,231 bytes split into 73,400,320 / 73,400,320 / 17,083,591 (sha256
-`0c264cd6…f5ccbb`). They were rebuilt *after* the Bmac and wrestling engine commits landed, so the shipped app
+copy inside `launcher/desktop/launcher.cjs` carry `NR_BUILD="2026-12-01 17:05 UTC"` and `NR_VERSION="1.85"`, and
+the zip in `downloads/` is 163,892,840 bytes split into 73,400,320 / 73,400,320 / 17,092,200 (sha256
+`46b66f3e…dfa08`). They were rebuilt *after* the Bmac and wrestling engine commits landed, so the shipped app
 contains them. They go stale again the moment you change
 `ds/kit/*.js`, `ds/editor/*.js` or `launcher/server.js`, and they are never the place to make a change. To
 refresh them:
@@ -254,12 +254,17 @@ It is easy to read this wrong, so know the traps:
   v0.17 (incremental, dev kit v1.5, needs v0.14 for ROM sources). Unzipped by nobody; nothing in the app reads
   them yet. `README.md` inside that folder explains the contents.
 - Last release on disk (`downloads/`): `v1.85` Windows package, checked in as `downloads/*.part*`. It was rebuilt
-  at 16:49 UTC on 1 December 2026 **after** §4b and the wrestling engine commits, so its inlined page carries
-  `NR_BUILD="2026-12-01 16:49 UTC"`, `NR_VERSION="1.85"` and that work; the parts are 163,884,231 bytes
-  (73,400,320 / 73,400,320 / 17,083,591, sha256 `0c264cd6…f5ccbb`). The tree's `ds/launcher/studio.html` and the
-  copy inside `ds/launcher/desktop/launcher.cjs` are the same 16:49 build. `launcher/build_desktop.sh` regenerates
-  all three; it needs esbuild, `resedit` and `pe-library` in `$TOOLS` and the Electron 45.4.1 win32-x64 zip in
-  `$ELEC` under `/tmp`.
+  at 17:05 UTC on 1 December 2026 **after** §4b, the wrestling engine commits and the AI work below, so its
+  inlined page carries `NR_BUILD="2026-12-01 17:05 UTC"`, `NR_VERSION="1.85"` and that work; the parts are
+  163,892,840 bytes (73,400,320 / 73,400,320 / 17,092,200, sha256 `46b66f3e…dfa08`). The tree's
+  `ds/launcher/studio.html` and the copy inside `ds/launcher/desktop/launcher.cjs` are the same 17:02 build.
+  `launcher/build_desktop.sh` regenerates all three; it needs esbuild, `resedit` and `pe-library` in `$TOOLS` and
+  the Electron 45.4.1 win32-x64 zip in `$ELEC` under `/tmp`.
+- **Cruise 64 has no editor surface.** The kit (`kit/nrcruise64.js`), the ROM (`engine/cruise64/nr_cruise64.z64`)
+  and the data writer are real, but there is no Cruise tab, no template and no export button. The internal AI
+  authors one through `cruise_content`, `cruise_set` and `cruise_build` (they pack and check the data, and say
+  plainly that no ROM is written). Do not promise a `.z64` from the studio until that export exists; work record
+  entry 13 in `presets/studio_worklog.json` covers this pass.
 
 ---
 

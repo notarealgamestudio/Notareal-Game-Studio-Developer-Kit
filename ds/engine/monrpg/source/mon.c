@@ -1001,8 +1001,14 @@ static void game_new(void) {
     story_collect();
     if (storyQN) story_show(storyQueue[0]);
 }
+/* A bare engine ROM has no game data patched in yet: every section pointer is NULL and game_boot used to read through them (N64: NULL pointer
+   dereference at boot). Show a plain notice and idle instead; the kit patches a game in and the normal boot path runs. */
+static void no_game(void) {
+    for (;;) { hal_clear(0); tscale = 2; dtext(20, 100, "NO GAME DATA", 7); tscale = 1; dtext(20, 124, "PATCH A GAME WITH THE KIT", 7); hal_frame(); }
+}
 static void game_boot(void) {
     data_init();
+    if (!META_P) no_game();
     mode = 0; starterSel = 0; menuSel = 0; menuTab = 0;
     S.mapId = g8(META_P, 32); S.px = 10; S.py = 8; S.money = g16(META_P, 36); S.partyN = 0; S.active = 0; S.crests = 0; S.flags = 0;
     map_build(S.mapId);

@@ -472,12 +472,28 @@ static void play_cs(u16 when, u16 lv) {
     }
 }
 
+/* No game data in the ROM (a bare engine, before the kit has patched a game into it): the data directory is empty, so META is NULL and every
+   title/graphics read below would walk garbage (it printed "BY UUUUUUUT" and fell into GAME OVER). Show a plain notice instead. */
+static void no_game(void) {
+    consoleInit();
+    bgSetGfxPtr(2, 0x5000); bgSetMapPtr(2, 0x4C00, SC_32x32);
+    setMode(BG_MODE1, 0);
+    dmaCopyVram((u8 *)&nr_font, 0x5000, plo((rp)&nr_font_end) - plo((rp)&nr_font));
+    setPaletteColor(0, 0); setPaletteColor(1, 0x7FFF); setPaletteColor(2, 0x03FF); setPaletteColor(3, 0x7FFF);
+    bgSetDisable(0); bgSetDisable(1); bgSetEnable(2);
+    text_clear(); text(10, 11, "NO GAME DATA", 0); text(5, 13, "PATCH A GAME WITH THE KIT", 0);
+    dmaCopyVram((u8 *)txt, 0x4C00, 2048); txt_dirty = 0;
+    oid = 0; while (oid < 128 * 4) { oamSetVisible(oid, OBJ_HIDE); oid += 4; }
+    setBrightness(15);
+    while (1) WaitForVBlank();
+}
+
 /* ------------------------------------------------------------------ main */
 int main(void) {
     u16 len; rp s;
     DATA = mkptr(0x8000, 0x90);
     ndir = rd16(DATA + 10);
-    META = sec("META", &len);
+    META = sec("META", &len); if (!META) no_game();
     s = sec("SFXI", &len); { u16 i; for (i = 0; i < 8; i++) sfx_id[i] = s ? s[i] : 0xFF; }
     lives0 = META[56]; nlevels = META[57]; song_title = META[58]; song_clear = META[59];
     G_GRAV = (s16)rd16(META + 60); G_JUMP = (s16)rd16(META + 62); G_JUMPRUN = (s16)rd16(META + 64); G_RUN = (s16)rd16(META + 66);

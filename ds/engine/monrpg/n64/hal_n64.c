@@ -9,6 +9,7 @@ static u8 vnote[2], vvol[2];
 static u32 ph[2];
 
 void hal_init(void) {
+    dfs_init(DFS_DEFAULT_LOCATION);   /* the logo sprite lives in the ROM filesystem; without this the splash asserts "File not found: rom:/nr_logo.sprite" */
     display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_DISABLED);
     joypad_init();
     audio_init(32000, 4);

@@ -93,6 +93,20 @@ static float spd, jt; static int plat, jchain, lj, hitwall;   // 3D platformer m
 static float px, py, pz, vy, yaw, pit, bob; static int onground, hp, sh, maxhp, maxsh, wsel, cdw, reload, hurtf, rundown;
 static int mag[4], res[4]; static char msg[40];
 static float RUN, JUMP, GRAV; static u16 sky0, sky1, groundc;
+// Built-in ground: with no ASET land texture the floor was a single flat colour. This builds a 64x64 4bpp tile texture from the game's ground colour
+// (2x2-unit tiles, grout lines, alternating tint, speckle) in the same 'PT' format aset_tex returns: [w,h,bpp=4,0][16 x u16 palette][4bpp pixels].
+static u8 a_defland[4 + 32 + 64 * 32];
+static const u8 *default_land(u16 gc)
+{   int r = gc & 31, g = (gc >> 5) & 31, b = (gc >> 10) & 31; static const int m[5] = { 52, 100, 118, 88, 76 };
+    a_defland[0] = 64; a_defland[1] = 64; a_defland[2] = 4; a_defland[3] = 0;
+    for (int i = 0; i < 5; i++) { int rr = r * m[i] / 100, gg = g * m[i] / 100, bb = b * m[i] / 100; if (rr > 31) rr = 31; if (gg > 31) gg = 31; if (bb > 31) bb = 31; u16 c = rr | gg << 5 | bb << 10 | BIT(15); a_defland[4 + i * 2] = c & 255; a_defland[5 + i * 2] = c >> 8; }
+    unsigned h = 12345u;
+    for (int v = 0; v < 64; v++) for (int u = 0; u < 64; u++)
+    {   int lu = u & 31, lv = v & 31, tile = ((u >> 5) + (v >> 5)) & 1, c = tile ? 3 : 1; h = h * 1103515245u + 12345u; int rn = (h >> 16) & 15;
+        if (lu < 1 || lv < 1) c = 0; else if (lu == 1 || lv == 1) c = 2; else if (rn == 0) c = 4; else if (rn == 1 && !tile) c = 2;
+        int k = v * 64 + u; a_defland[4 + 32 + (k >> 1)] = (a_defland[4 + 32 + (k >> 1)] & ~(15 << ((k & 1) * 4))) | (c << ((k & 1) * 4)); }
+    return a_defland;
+}
 static const float EYE = 1.62f, RAD = 0.42f;
 static void say(const char *s) { strncpy(msg, s, 39); msg[39] = 0; msgt = 150; }
 static int rnd(void) { static unsigned s = 12345; s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s & 0x7fffffff; }
@@ -478,7 +492,8 @@ int main(int argc, char **argv)
     glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(70, 256.0f / 192.0f, 0.01f, 12.0f);
     dmaCopy(splash_bin, botv, 256 * 192 * 2); for (int i = 0; i < 150; i++) { swiWaitForVBlank(); snd_input(); }
     inv_path(argc, argv); saveOk = savePath[0] && fatInitDefault();     // <rom>.sav next to the ROM (BlocksDS save_data pattern)
-    load_world(); new_game(); snd_master(110);
+    load_world(); if (!tLand) { glEnable(GL_TEXTURE_2D); tLand = up_tex(default_land(groundc), 64, 64); glBindTexture(0, 0); useTex = 1; }   // no ASET land: built-in tiled floor
+    new_game(); snd_master(110);
     for (;;)
     {
         snd_input(); step_player(); if (!state && !inv.open) step_enemies(); frames++;   // the bag pauses the fight, not just the player

@@ -355,13 +355,25 @@ static int FR_ok(void) { return FR != 0; }
 // ---- shared asset library (ASET): skyline wrapped around the horizon, land texture mapped onto the ground plane. Per-row float, per-pixel integer.
 #include "aset.h"
 static const u8 *a_sky, *a_land; static int a_init; static float a_atan[RW];
-static void aset_boot(void) { a_init = 1; a_sky = aset_tex(nr_gamedata, ASET_SKY); a_land = aset_tex(nr_gamedata, ASET_LAND); for (int x = 0; x < RW; x++) { float q = (x - CXS + 0.5f) / (float)FOC; a_atan[x] = q / (1.0f + 0.28f * q * q); } }
+// Built-in ground: when the game picked no land texture the floor used to be one flat colour (a green plane with a single block on it).
+// Now a 64x64 4bpp tile texture is generated from the game's own ground colour: 2x2-unit tiles, grout lines, alternating tint, speckle.
+static u8 a_defland[4 + 32 + 64 * 32];
+static void default_land(u16 gc)
+{   int r = gc & 31, g = (gc >> 5) & 31, b = (gc >> 10) & 31; static const int m[5] = { 52, 100, 118, 88, 76 };   // grout, base, light, dark, speckle (percent)
+    for (int i = 0; i < 5; i++) { int rr = r * m[i] / 100, gg = g * m[i] / 100, bb = b * m[i] / 100; if (rr > 31) rr = 31; if (gg > 31) gg = 31; if (bb > 31) bb = 31; u16 c = rr | gg << 5 | bb << 10 | BIT(15); a_defland[4 + i * 2] = c & 255; a_defland[5 + i * 2] = c >> 8; }
+    unsigned h = 12345u;
+    for (int v = 0; v < 64; v++) for (int u = 0; u < 64; u++)
+    {   int lu = u & 31, lv = v & 31, tile = ((u >> 5) + (v >> 5)) & 1, c = tile ? 3 : 1; h = h * 1103515245u + 12345u; int rn = (h >> 16) & 15;
+        if (lu < 1 || lv < 1) c = 0; else if (lu == 1 || lv == 1) c = 2; else if (rn == 0) c = 4; else if (rn == 1 && !tile) c = 2;
+        int k = v * 64 + u; a_defland[4 + 32 + (k >> 1)] = (a_defland[4 + 32 + (k >> 1)] & ~(15 << ((k & 1) * 4))) | (c << ((k & 1) * 4)); }
+}
+static void aset_boot(void) { a_init = 1; a_sky = aset_tex(nr_gamedata, ASET_SKY); a_land = aset_tex(nr_gamedata, ASET_LAND); if (!a_land && mode != M_STORE) { default_land(groundc); a_land = a_defland; } for (int x = 0; x < RW; x++) { float q = (x - CXS + 0.5f) / (float)FOC; a_atan[x] = q / (1.0f + 0.28f * q * q); } }
 static void backdrop(float ex, float ey, float ez, float fx, float fy, float fz, float cy, float sy, float cp, float sp, u16 sk, u16 gc)
-{
+{   u16 sk0g = sky0;
     int skyu[RW]; if (a_sky) for (int x = 0; x < RW; x++) { float a = (yaw + a_atan[x]) * (512.0f / 6.2831853f); int u = (int)(a + 4096.0f); skyu[x] = u & 127; }
     int hor = -1; for (int y = 0; y < RH; y++) { float b = (CYS - y + 0.5f) / FOC; if (fy + cp * b < -0.002f) { hor = y; break; } } if (hor < 0) hor = RH;
     for (int y = 0; y < RH; y++) { u16 *row = fb3 + y * RW;
-        if (y < hor) { int v = 63 - (hor - 1 - y); if (v < 0) v = 0; if (!a_sky) { for (int x = 0; x < RW; x++) row[x] = sk; continue; }
+        if (y < hor) { int v = 63 - (hor - 1 - y); if (v < 0) v = 0; if (!a_sky) { u16 sc = y < hor / 2 ? sk0g : sk; for (int x = 0; x < RW; x++) row[x] = sc; continue; }
             const u8 *px = a_sky + 4 + 512 + v * 128; for (int x = 0; x < RW; x++) { int i = px[skyu[x]]; row[x] = a_sky[4 + i * 2] | (a_sky[5 + i * 2] << 8) | BIT(15); } continue; }
         float b = (CYS - y + 0.5f) / FOC, dy = fy + cp * b, t = ey / -dy;
         if (!a_land || t > 70.0f) { for (int x = 0; x < RW; x++) row[x] = gc; continue; }

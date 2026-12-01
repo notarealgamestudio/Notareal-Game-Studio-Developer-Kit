@@ -2,6 +2,8 @@
 
 Date: 1 December 2026. Repo: `notarealgamestudio/Notareal-Game-Studio-Developer-Kit`, branch `main`.
 Written from commit `21d8a6d8` ("Add handoff: Cruise 64 RDP work, ROM libraries and repo map").
+Updated 1 December 2026 from `d5d713c`: `main` is now level with the tree (§1a), and §4b records the
+Bmac Goes to War depth work and the four next steps for it.
 
 This page supersedes `ds/HANDOFF.md` and the state sections of
 `ds/docs/HANDOFF_CRUISE64_AND_LIBRARIES.md`. Those two are still useful for history and for the Cruise 64
@@ -12,11 +14,12 @@ build notes, but their "where things stand" parts are older than this page.
 ## 0. TL;DR to paste into a fresh session
 
 > You are working on the Notareal Game Studio Developer Kit. First read `AGENTS.md` and `docs/HANDOFF.md`.
-> Then prove you are on the right tree: `git log --oneline -1` must show `21d8a6d8` or something that has it as
-> an ancestor, and `ds/kit/nrcruise64.js` must exist. GitHub `main` is behind this and does not contain that
-> file — if it is missing you are on the old tree and must stop and sync before editing anything.
-> Do not hand-write project JSON, do not set `version: 1`, do not edit `launcher/studio.html` or
-> `launcher/desktop/launcher.cjs`, and do not read `ds/VERSION` as the current version.
+> Then prove you are on the right tree: `git log --oneline -1` must show `d5d713c` or a descendant of it,
+> and `ds/kit/nrcruise64.js` must exist. GitHub `main` now carries all of this (§1a), so a fresh clone is a
+> complete kit; if `nrcruise64.js` is missing you are on an old tree and must stop and sync.
+> Do not hand-write project JSON, do not set `version: 1`, do not read `ds/VERSION` as the current version, and
+> do not hand-edit `launcher/studio.html` or `launcher/desktop/launcher.cjs` — refresh both from a fresh bundle
+> with the recipe in §4b, and check they carry the same `NR_BUILD` as `ds/dist/notareal_studio.html`.
 > Commit only when asked, and say plainly what you did not verify.
 
 ---
@@ -26,7 +29,13 @@ build notes, but their "where things stand" parts are older than this page.
 The last session's complaints came from three separate things that all look like "working on an older dev kit".
 Every one of them is still a live trap, so check for them explicitly.
 
-### 1a. GitHub `main` is behind the work that exists (the big one)
+### 1a. GitHub `main` is behind the work that exists (was the big one — resolved 1 December 2026)
+
+> **Resolved.** `main` is now `d5d713c` and holds exactly the same 1516 files as this tree, including
+> `ds/kit/nrcruise64.js`, `ds/kit/nrmidi.js` and the ROM library zips. A fresh clone is a complete kit.
+> Prove it with `git ls-tree -r --name-only origin/main | wc -l` → `1516` and
+> `git rev-list --count origin/main..HEAD` → `0`. The table and commit list below are kept as history of why
+> the first sessions kept seeing an older kit.
 
 At the time of writing:
 
@@ -232,8 +241,80 @@ It is easy to read this wrong, so know the traps:
 - **ROM libraries** `ds/library/rom_libraries/`: v0.9 (19 Nov), v0.14 (newest full, 767 ROM-source files),
   v0.17 (incremental, dev kit v1.5, needs v0.14 for ROM sources). Unzipped by nobody; nothing in the app reads
   them yet. `README.md` inside that folder explains the contents.
-- Last release on disk (`downloads/`): `v1.85` Windows package, rebuilt 1 December 2026 from this tree. Its
-  inlined studio bundle carries `NR_BUILD="2026-12-01 15:09 UTC"`, so it does include the work in §4.
+- Last release on disk (`downloads/`): `v1.85` Windows package, checked in as `downloads/*.part*`. Those parts
+  were built 1 December 2026 and their inlined studio bundle carries `NR_BUILD="2026-12-01 15:09 UTC"`, so they
+  **predate** §4b. The page in the tree — `ds/launcher/studio.html` and the copy embedded in
+  `ds/launcher/desktop/launcher.cjs` — is `16:35 UTC` and does contain §4b. `ds/launcher/build_desktop.sh`
+  rebuilds the zip from it; that rebuild was **not** run on 1 December 2026 (§4b), because it needs the Electron
+  release zips under `/tmp/elec` and produces ~157 MB of split parts.
+
+---
+
+### 4b. The Bmac Goes to War depth work (1 December 2026, commit `d5d713c`)
+
+The military shooter preset (`bmac_goes_to_war` in `ds/kit/nrtemplates.js`) gained three layers of depth, all
+authored from the studio rather than from code:
+
+- **Armour abilities** — eight (`none, sprint, camo, jet, lock, bubble, decoy, evade`) in `A.ABILITIES`
+  (`ds/kit/nrarcade.js`), bound to `Q`. `cfg.abilityPower` sets the duration and `A.ability(id)` returns `null`
+  for an unknown id, so bad project data is inert instead of crashing. Armour lock and drop shield use their own
+  hit pools (`s.bubble`, `s.bubbleT`) rather than one shared frame counter.
+- **Killstreaks** — a Black Ops ladder (`uav, care, sentry, napalm, chopper, dogs`) in `A.STREAKS`, bound to
+  `R` once `cfg.killstreaks` is 1 and the streak's cost is met. `cfg.streakEase` scales the ladder, and the
+  strike table in the panel is editable row by row.
+- **Perks** — six passives (`lightweight, scavenger, hardline, flak, second, marathon`) in `A.PERKS`, three
+  slots max, stored in `cfg.perks`, validated by `A.perk(id)`. Lightweight is x1.25 speed; Scavenger refills the
+  magazine per kill; Hardline takes one off the streak cost; Flak cuts blast damage; Second Chance revives at
+  40 hp; Marathon cuts the ability cooldown by 40%. Camo also lowers enemy `spot` and `acc`.
+- **Weapons and melee** — nine guns (four new: `ak, dmr, lmg, magnum`) and four melee moves: throw (`Z+X`),
+  knee launcher (`Up+X`), low kick (`Down+Z`) and the original. A juggle bonus (x1.6) pays while the enemy is
+  airborne; `cfg.melee` is merged per move, so a partial override keeps reach and frames.
+
+Where it lives:
+
+| Thing | Where |
+|---|---|
+| Engine rules, tables, HUD | `ds/kit/nrarcade.js` — `A.ABILITIES`, `A.STREAKS`, `A.PERKS`, `A.MELEE`, `A.WEAPONS`, `milHud()`, `activate()`, `useStreak()`, `award()`, `hurt()` |
+| On-screen panel | `ds/editor/editor_templates.js` — `militaryTools(A)`, rendered for any preset whose `A.mode === 'military'` |
+| Preset data | `ds/kit/nrtemplates.js` — bmac `cfg` (ability, abilityPower, killstreaks, streakEase, perks, streakList) and its mission/zombie step cfgs |
+| Tests | `ds/tests/test_bmac.js` — abilities, streaks, melee/juggle, perks, weapon count |
+
+**What this did not reach: the DS cartridge.** These are engine rules in JS, and the DS arcade ROM is prebuilt C
+with no notion of abilities, streaks or perks (§3). The layers ship in the studio page, the browser preview and
+the desktop package only. Do not tell the owner the `.nds` gained them.
+
+**How to verify:**
+
+```bash
+cd ds/tools && node ../tests/test_bmac.js     # 19 pass, 0 fail
+```
+
+**How to refresh the packaged page** (both must carry the same stamp as `ds/dist/notareal_studio.html`):
+
+```bash
+cp ds/dist/notareal_studio.html ds/launcher/studio.html
+cd ds/launcher && esbuild server.js --bundle --platform=node --target=node22 \
+  --loader:.html=text --external:../kit/vendor/facefinder --outfile=desktop/launcher.cjs
+```
+
+`server.js` inlines the page at build time (`require('./studio.html')` with `--loader:.html=text`), so copying
+the page alone does **not** reach the desktop package — `desktop/launcher.cjs` is what ships. On 1 December 2026
+the packaged page had been 86 minutes stale and shipped without the panel at all, which is exactly this trap.
+
+**Not verified anywhere:** the editor panel itself was never opened in a browser. The checks above prove the
+engine, the tests and that the rebuilt bundle serves the current page over HTTP; they do not prove the panel's
+layout on screen.
+
+**The four next steps for this game, in value order** (direction agreed with the owner, none started):
+
+1. **A mission/encounter editor.** `MISSIONS` is still code: renaming an area, retargeting an objective or adding
+   a fifth mission needs a `.js` edit. It is the last place this game breaks the no-code rule.
+2. **A "test my game" button** that runs `A.militaryBot` across seeds with the current loadout and reports win
+   rate and where fights stall, so a non-coder can prove their edits are still finishable.
+3. **An export-coverage badge** per console: which cfg keys the DS C engine actually reads, so nobody ships a
+   cartridge that silently ignores the loadout.
+4. **A build-stamp guard**: fail when `ds/launcher/studio.html` or `launcher.cjs` disagrees with
+   `ds/dist/notareal_studio.html`.
 
 ---
 
@@ -243,6 +324,8 @@ Checks run on this tree on 1 Dec 2026, from `ds/tools` after `npm ci`:
 
 | Command | Result |
 |---|---|
+| `node ../tests/test_bmac.js` | 19 pass, 0 fail — abilities, streaks, melee/juggle, perks (§4b) |
+| packaged launcher serves the page | started `node desktop/launcher.cjs`, HTTP 200, served `NR_BUILD="2026-12-01 16:35 UTC"` |
 | `node ../tests/test_kit.js` | 49 pass, 0 fail (was 48/1: `nrcruise64.js` and `nrmidi.js` were missing from the bundle list; fixed and rebuilt) |
 | `node ../tests/test_capabilities.js` | 27 pass, 0 fail |
 | `node ../tests/test_fixes.js` | 25 pass, 0 fail |
@@ -312,8 +395,9 @@ CI (`.github/workflows/devkit.yml`) runs the kit suites plus the DS build, DeSmu
 
 1. **Keep the bundle complete:** `nrcruise64.js` and `nrmidi.js` are listed and the page is rebuilt, so
    `test_kit.js` is 49/0. Add any new browser-safe `ds/kit/` module to `build_editor.py` in the same change.
-2. **Get the tree onto GitHub** (owner's decision, not yours to do silently): the 23 commits above need to
-   land on `main` before another AI can work from GitHub without repeating §1a.
+2. **~~Get the tree onto GitHub~~ — done 1 December 2026:** `main` is at `d5d713c` and level with this tree
+   (§1a). Push your own work to `main` when the owner asks, so the next agent starts level. The four next steps
+   for the Bmac shooter are in §4b — treat them as part of the always-on customisation workstream.
 3. **Customisation, engine by engine** (the always-on workstream): a Cruise 64 editor tab (cars, stages,
    track pieces, weather, rivals, story — the data already exists in `nrcruise64.js`), then the same treatment
    for wrestling 64 and the skate engines.
@@ -347,10 +431,11 @@ in a list; do not build it.
 
 ## 9. Checklist before you save or push anything
 
-- [ ] `git fetch origin main` and confirm `HEAD` contains `21d8a6d8` (§1a). If not, stop.
+- [ ] `git fetch origin main` and confirm `HEAD` contains `d5d713c` (§1a). If not, stop.
 - [ ] `git status` — you are not carrying someone else's uncommitted files.
-- [ ] The files you edited are sources, not `launcher/studio.html`, `launcher/desktop/launcher.cjs`,
-      `downloads/*.part*` or `ds/dist/*` (§1d).
+- [ ] You did not hand-edit `launcher/studio.html`, `launcher/desktop/launcher.cjs`, `downloads/*.part*` or
+      `ds/dist/*` (§1d). You should still *refresh* the first two from a fresh build (§4b) — never by hand — and
+      both must report the same `NR_BUILD` as `ds/dist/notareal_studio.html`.
 - [ ] Any project JSON you touched is `notareal-project` **version 2** (§1b), or it is a deliberate
       `project.json` dev-tool edit (§1c).
 - [ ] Any `NRGDATA1` patch used the 65536-capacity copy (§2.2).

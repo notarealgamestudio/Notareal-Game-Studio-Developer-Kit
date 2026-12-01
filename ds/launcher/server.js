@@ -14,6 +14,7 @@ const PC_EXE = /\.(exe|xbe|xex)$/i;
 const log = m => { try { fs.mkdirSync(DATA, { recursive: true }); fs.appendFileSync(LOG, new Date().toISOString() + ' ' + m + '\n'); } catch (e) {} };
 const LOCALAI = require('./localai.js')(HOME, log);
 const WEB = require('./web.js')(DATA, log);
+const ROMLIB = require('./romlib.js')(DATA, [path.join(__dirname, '..', 'library', 'rom_libraries'), path.join(__dirname, 'library', 'rom_libraries'), process.resourcesPath ? path.join(process.resourcesPath, 'library', 'rom_libraries') : ''].filter(Boolean), log);
 process.on('exit', () => { try { LOCALAI.stop(); } catch (e) {} });
 const UPD = path.join(DATA, 'update'), UPD_FILE = path.join(UPD, 'notareal_studio.html'), ENG = path.join(DATA, 'engines');
 /* The AI's developer tools may only touch projects under this folder (set NR_DEV_ROOT to use another folder).
@@ -132,6 +133,11 @@ function handler(PORT) {
                 log('dev tool ' + tool + ' -> ' + (out && out.ok ? 'ok' : 'failed'));
                 return send(res, 200, out || { ok: false, msg: 'The tool returned nothing.' });
             }
+            if (u.pathname === '/api/romlib/status') return send(res, 200, ROMLIB.status());
+            if (u.pathname === '/api/romlib/refresh' && req.method === 'POST') return send(res, 200, ROMLIB.refresh());
+            if (u.pathname === '/api/romlib/search' && req.method === 'POST') { const { query, max } = await body(req); return send(res, 200, ROMLIB.search(query, max)); }
+            if (u.pathname === '/api/romlib/read' && req.method === 'POST') { const { lib, file, max } = await body(req); return send(res, 200, ROMLIB.read(lib, file, max)); }
+            if (u.pathname === '/api/romlib/list' && req.method === 'POST') { const { lib, prefix, max } = await body(req); return send(res, 200, ROMLIB.list(lib, prefix, max)); }
             if (u.pathname === '/api/web/status') return send(res, 200, WEB.status());
             if (u.pathname === '/api/web/enable' && req.method === 'POST') { const { on } = await body(req); return send(res, 200, WEB.setEnabled(on)); }
             if (u.pathname === '/api/web/search' && req.method === 'POST') { const { query, max } = await body(req); return send(res, 200, await WEB.search(query, max)); }

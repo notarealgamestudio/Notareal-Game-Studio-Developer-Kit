@@ -12,4 +12,16 @@ const lim = S.patchKart(new Uint8Array(rom), { laps: 99, cc: 9, rivals: 40, skil
 ck(lim[0x8008] === 9 && lim[0x8009] === 3 && lim[0x800A] === 5 && lim[0x800B] === 1, 'values are clamped to the engine limits');
 let threw = false; try { S.patchKart(new Uint8Array(1 << 18), {}); } catch (e) { threw = true; } ck(threw, 'refuses a non-kart ROM');
 threw = false; try { S.patchKart(new Uint8Array(fs.readFileSync(path.join(__dirname, '../../snes/basket/nr_basket.sfc'))), {}); } catch (e) { threw = true; } ck(threw, 'refuses the basketball ROM');
-process.exit(bad ? 1 : 0);
+const KT = require('../kit/nrkarttrack.js'), spec = KT.random(5), bd = KT.build(spec), cr = S.patchKart(new Uint8Array(rom), { circuit: spec }).rom;
+ck(cr.length === 524288 && ((cr[0x7FDE] | cr[0x7FDF] << 8) ^ (cr[0x7FDC] | cr[0x7FDD] << 8)) === 0xFFFF, 'circuit patch keeps size and checksum');
+ck(cr[0x800C] === 1 && cr[0x800D] === bd.startAngle, 'start angle written to config');
+const L = 0x8048, at = i => (cr[L + i * 5 + 2] & 0x7F) * 0x8000 + (cr[L + i * 5] | cr[L + i * 5 + 1] << 8 & 0x7FFF);
+ck(Buffer.compare(Buffer.from(cr.subarray(at(1), at(1) + 16384)), Buffer.from(bd.map)) === 0, 'tile map is in the ROM where the layout table says');
+ck(Buffer.compare(Buffer.from(cr.subarray(at(4), at(4) + 384)), Buffer.from(bd.wp)) === 0, 'waypoints are in the ROM');
+threw = false; try { S.patchKart(new Uint8Array(rom), { circuit: { points: [[100, 100], [900, 100], [100, 900]] } }); } catch (e) { threw = true; } ck(threw, 'an invalid circuit is refused');
+const NT = require('../kit/nrtools.js'), PP = { arcade: { mode: 'kartparty', cfg: {} } }, cc = { P: () => PP, hooks: { markDirty() { } } };
+(async () => {
+    const r1 = await NT.run('snes_circuit', { action: 'random', seed: 3 }, cc), r2 = await NT.run('snes_circuit', { action: 'set', points: [[100, 100], [900, 100], [100, 900]] }, cc), w = PP.arcade.cfg.snesCircuit.width;
+    ck(r1.ok && KT.validate(PP.arcade.cfg.snesCircuit).ok, 'Joy tool makes a valid random circuit');
+    ck(!r2.ok && PP.arcade.cfg.snesCircuit.width === w && PP.arcade.cfg.snesCircuit.points.length > 3, 'Joy tool refuses a bad circuit and leaves the good one alone');
+    })();

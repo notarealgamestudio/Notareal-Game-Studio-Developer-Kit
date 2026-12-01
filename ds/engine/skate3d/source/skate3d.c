@@ -506,6 +506,28 @@ static void draw_extras(void)
     }
     for (int i = 0; i < nXW; i++) if (!XW[i].esc) wedge_draw(&XW[i], XW[i].lv >= 25 ? 150 : 190, XW[i].lv >= 25 ? 154 : 150, XW[i].lv >= 25 ? 168 : 96);
 }
+
+/* ---- prerendered ramp surface: skatelite / plywood panels with seams, screws, grain and tyre-scuff wear. Painted once at boot, 64x64, 8-bit paletted. */
+static int tRamp = -1;
+static u32 rh(u32 x) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; return x * 2654435761u; }
+static int make_ramp_tex(void)
+{
+    static u16 px[64 * 64];
+    for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) {
+        int panel = y >> 4, py = y & 15;
+        int base = 188 + ((panel * 29) & 15) - 8;                                  /* each panel is a slightly different board */
+        int grain = (int)((rh(x * 3 + panel * 977) >> 29) & 3) * 3 + (((x + panel * 11) >> 2) & 1) * 4;   /* long wood grain streaks across the panel */
+        int r = base - grain, g = base * 0.80f - grain, b = base * 0.52f - grain;
+        if (py == 0) { r = base * 0.45f; g = base * 0.36f; b = base * 0.24f; }                         /* dark seam between panels */
+        else if (py == 1) { r += 14; g += 12; b += 8; }                                                   /* lit edge under the seam */
+        if ((py == 3 || py == 12) && ((x & 15) == 4 || (x & 15) == 12)) { r = g = b = 70; }           /* screw heads */
+        if ((rh(x * 131 + y * 17) & 255) < 5) { r -= 24; g -= 24; b -= 20; }                              /* chips and scuffs */
+        if (((x + y * 3) % 29) < 2 && (rh(y) & 3) == 0) { r -= 26; g -= 22; b -= 18; }                  /* wheel marks */
+        if (r < 0) r = 0; if (g < 0) g = 0; if (b < 0) b = 0; if (r > 255) r = 255; if (g > 255) g = 255; if (b > 255) b = 255;
+        px[y * 64 + x] = RGB15(r >> 3, g >> 3, b >> 3) | BIT(15);
+    }
+    return load_tex_pal(px, 64, 64, 1);
+}
 static void build_park(void)
 {
     rec_pool(park_pool);
@@ -514,6 +536,7 @@ static void build_park(void)
         const unsigned char *aS = aset_tex(nr_gamedata, ASET_SKY), *aL = aset_tex(nr_gamedata, ASET_LAND);
         tSkyL = aS ? load_tex(aS, 128, 64, 1) : 0; tLandL = aL ? load_tex(aL, 64, 64, 1) : 0;
     }
+    if (tRamp < 0) tRamp = make_ramp_tex();
     int tS = tSkyL, tL = tLandL;
     if (is_mall) tS = tL = 0;
     load_landmarks();
@@ -559,33 +582,62 @@ static void build_park(void)
         C(K->slab[0] + h1, K->slab[1] + h1, K->slab[2] + h1); V(x0 + 3.0f, 0, z0 + 2.8f);
         C(K->slab[0] - 6 + h0, K->slab[1] - 6 + h0, K->slab[2] - 6 + h0); V(x0, 0, z0 + 2.8f);
     }
+    END();
     if (qh > 0) {
-    // curved quarter pipes with a deck behind them
+    /* curved transitions: 16 slices along the true quarter circle, plywood texture running down the arc, shaded darker at the flat bottom and brighter at the lip */
+    BIND(tRamp); BEGIN(GL_QUADS);
     for (int s = -1; s <= 1; s += 2) {
-        const int N = 6;
+        const int N = 16; float arc = 0;
         for (int k = 0; k < N; k++) {
             float t0 = k / (float)N, t1 = (k + 1) / (float)N;
             float y0 = qh * (1 - cosf(t0 * 1.5708f)), y1 = qh * (1 - cosf(t1 * 1.5708f));
             float z0 = s * (12 + 2 * sinf(t0 * 1.5708f)), z1 = s * (12 + 2 * sinf(t1 * 1.5708f));
-            int c0 = 120 + k * 14, c1 = 134 + k * 14;
-            C(c0, c0 - 20, c0 - 52); V(-18, y0, z0); V(18, y0, z0); C(c1, c1 - 20, c1 - 52); V(18, y1, z1); V(-18, y1, z1);
+            float seg = sqrtf((y1 - y0) * (y1 - y0) + (z1 - z0) * (z1 - z0)), v0 = arc / 1.2f * 16, v1 = (arc + seg) / 1.2f * 16; arc += seg;
+            int c0 = 150 + (int)(t0 * 90), c1 = 150 + (int)(t1 * 90); if (c0 > 255) c0 = 255; if (c1 > 255) c1 = 255;
+            for (int ix = 0; ix < 4; ix++) {                                    /* four wide panels so the texture does not stretch across 36 m */
+                float xa = -18 + ix * 9.0f, xb = xa + 9.0f, ua = ix * 9.0f / 4.8f * 64, ub = (ix * 9.0f + 9.0f) / 4.8f * 64;
+                C(c0, c0, c0); T(ua, v0); V(xa, y0, z0); T(ub, v0); V(xb, y0, z0); C(c1, c1, c1); T(ub, v1); V(xb, y1, z1); T(ua, v1); V(xa, y1, z1);
+            }
         }
-        C(110, 90, 60); V(-18, qh, s * 14); V(18, qh, s * 14); V(18, qh, s * 16); V(-18, qh, s * 16);          // deck
+        /* the vertical end walls of the transition (side faces) so it is a solid ramp, not a thin sheet */
+        END(); BIND(0); BEGIN(GL_QUADS);
+        for (int side = -1; side <= 1; side += 2) for (int k = 0; k < N; k++) {
+            float t0 = k / (float)N, t1 = (k + 1) / (float)N, xx = side * 18.0f;
+            float y0 = qh * (1 - cosf(t0 * 1.5708f)), y1 = qh * (1 - cosf(t1 * 1.5708f));
+            float z0 = s * (12 + 2 * sinf(t0 * 1.5708f)), z1 = s * (12 + 2 * sinf(t1 * 1.5708f));
+            C(96, 78, 52); V(xx, 0, z0); V(xx, 0, z1); V(xx, y1, z1); V(xx, y0, z0);
+        }
+        C(116, 98, 66); V(-18, qh, s * 14); V(18, qh, s * 14); V(18, qh, s * 16); V(-18, qh, s * 16);          /* deck */
         C(80, 70, 50); V(-18, 0, s * 16); V(18, 0, s * 16); V(18, qh, s * 16); V(-18, qh, s * 16);
+        END(); BIND(tRamp); BEGIN(GL_QUADS);
     }
+    END();
     }
-    for (int ri = 0; ri < K->nramp; ri++) {                                   // kickers / spines and funboxes
+    BIND(0); BEGIN(GL_QUADS);
+    END(); BIND(tRamp); BEGIN(GL_QUADS);                                     // kickers / spines and funboxes: plywood-panel texture, lit per face
+    for (int ri = 0; ri < K->nramp; ri++) {
+        const Ramp *r = &K->ramp[ri]; float x0 = r->x - r->hw, x1 = r->x + r->hw, h = r->h; int uw = (int)((x1 - x0) / 4.8f * 64);
+        #define Q(c, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, vh) C(c, c, c); T(0, 0); V(ax, ay, az); T(uw, 0); V(bx, by, bz); T(uw, vh); V(cx, cy, cz); T(0, vh); V(dx, dy, dz)
+        if (r->kind == 0) {
+            int vh = (int)(sqrtf(h * h + r->hd * r->hd) / 1.2f * 16);
+            Q(200, x0, 0, r->z - r->hd, x1, 0, r->z - r->hd, x1, h, r->z, x0, h, r->z, vh);
+            Q(170, x0, 0, r->z + r->hd, x1, 0, r->z + r->hd, x1, h, r->z, x0, h, r->z, vh);
+        } else {
+            float td = r->hd * 0.4f; int vh = (int)(sqrtf(h * h + (r->hd - td) * (r->hd - td)) / 1.2f * 16), vt = (int)(td * 2 / 1.2f * 16);
+            Q(205, x0, 0, r->z - r->hd, x1, 0, r->z - r->hd, x1, h, r->z - td, x0, h, r->z - td, vh);
+            Q(235, x0, h, r->z - td, x1, h, r->z - td, x1, h, r->z + td, x0, h, r->z + td, vt);
+            Q(172, x0, 0, r->z + r->hd, x1, 0, r->z + r->hd, x1, h, r->z + td, x0, h, r->z + td, vh);
+        }
+        #undef Q
+    }
+    END(); BIND(0); BEGIN(GL_QUADS);                                         // the ramp side walls stay flat colour
+    for (int ri = 0; ri < K->nramp; ri++) {
         const Ramp *r = &K->ramp[ri]; float x0 = r->x - r->hw, x1 = r->x + r->hw, h = r->h;
         if (r->kind == 0) {
-            C(170, 140, 90); V(x0, 0, r->z - r->hd); V(x1, 0, r->z - r->hd); C(210, 180, 120); V(x1, h, r->z); V(x0, h, r->z);
-            C(150, 120, 80); V(x0, 0, r->z + r->hd); V(x1, 0, r->z + r->hd); C(210, 180, 120); V(x1, h, r->z); V(x0, h, r->z);
             C(120, 96, 64); V(x0, 0, r->z - r->hd); V(x0, 0, r->z + r->hd); V(x0, h, r->z); V(x0, h, r->z);
             V(x1, 0, r->z - r->hd); V(x1, 0, r->z + r->hd); V(x1, h, r->z); V(x1, h, r->z);
         } else {
             float td = r->hd * 0.4f;
-            C(176, 150, 96); V(x0, 0, r->z - r->hd); V(x1, 0, r->z - r->hd); C(214, 186, 126); V(x1, h, r->z - td); V(x0, h, r->z - td);
-            C(214, 186, 126); V(x0, h, r->z - td); V(x1, h, r->z - td); V(x1, h, r->z + td); V(x0, h, r->z + td);
-            C(154, 126, 84); V(x0, 0, r->z + r->hd); V(x1, 0, r->z + r->hd); C(214, 186, 126); V(x1, h, r->z + td); V(x0, h, r->z + td);
             C(120, 96, 64); V(x0, 0, r->z - r->hd); V(x0, 0, r->z + r->hd); V(x0, h, r->z + td); V(x0, h, r->z - td);
             V(x1, 0, r->z - r->hd); V(x1, 0, r->z + r->hd); V(x1, h, r->z + td); V(x1, h, r->z - td);
         }

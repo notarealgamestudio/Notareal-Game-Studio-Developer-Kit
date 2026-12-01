@@ -86,6 +86,7 @@ reps, mp, T = cluster(uniq, inv, cnt, 250) if len(uniq) > 250 else (list(range(l
 print('tiles after merge', len(reps), 'tolerance', T)
 tilemap = mp[inv].astype(np.uint8)
 pc7 = b''.join(bytes(uniq[r].astype(np.uint8)) for r in reps)
+pc7 = pc7.ljust(256 * 64, b'\0')                                  # always a full 256-tile Mode 7 character set so the dev kit can replace the circuit in place
 open('build/ground.pc7', 'wb').write(pc7); open('build/ground.mp7', 'wb').write(bytes(tilemap))
 # surface map per tile (what the physics sees): 0 grass, 1 road, 2 boost, 3 kerb, 4 wall band
 rsurf = np.zeros((128, 128), dtype=np.uint8)

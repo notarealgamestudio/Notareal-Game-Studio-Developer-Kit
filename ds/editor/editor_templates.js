@@ -139,10 +139,10 @@ async function exportBasketSnes() {
 async function exportKartSnes() {
     try {
         const R = Object.assign({ laps: 3, rivals: 3, rivalPct: 92, top: 3 }, P.race || {});
-        const cfg = { laps: R.laps, rivals: Math.max(1, Math.min(3, R.rivals || 3)), cc: R.top < 2.5 ? 1 : R.top < 3.5 ? 2 : 3, skill: R.rivalPct <= 80 ? 1 : R.rivalPct <= 100 ? 2 : 3, title: (P.meta && P.meta.title) || 'NOTAREAL KART', design: P.arcade && P.arcade.cfg && P.arcade.cfg.design };
+        const cfg = { laps: R.laps, rivals: Math.max(1, Math.min(3, R.rivals || 3)), cc: R.top < 2.5 ? 1 : R.top < 3.5 ? 2 : 3, skill: R.rivalPct <= 80 ? 1 : R.rivalPct <= 100 ? 2 : 3, title: (P.meta && P.meta.title) || 'NOTAREAL KART', design: P.arcade && P.arcade.cfg && P.arcade.cfg.design, circuit: P.arcade && P.arcade.cfg && P.arcade.cfg.snesCircuit && NRKartTrack.validate(P.arcade.cfg.snesCircuit).ok ? P.arcade.cfg.snesCircuit : undefined };
         const out = NRSnes.patchKart(await gunzipB64(ROMS.snes_kart), cfg), nm = String(cfg.title).replace(/\W+/g, '_');
         await download(nm + '.sfc', out.rom, 'application/octet-stream');
-        notify('Saved ' + nm + '.sfc: copy it to your SNES folder (RG DS Plus: roms/SFC). It is the Mode 7 kart racer: the circuit shape is built in; your grass colour, laps, rivals (up to 3), speed class, rival skill and title come from the Race settings. The track sections in the Levels tab preview the PC race, they do not reshape the SNES circuit. It opens on the NOTAREAL logo.');
+        notify('Saved ' + nm + '.sfc: copy it to your SNES folder (RG DS Plus: roms/SFC). It is the Mode 7 kart racer: your drawn circuit (Track tab) is built in; your colours, laps, rivals (up to 3), speed class, rival skill and title come from the Race settings. The track sections in the Levels tab preview the PC race, they do not reshape the SNES circuit. It opens on the NOTAREAL logo.');
     } catch (e) { notify('Could not build the SNES kart ROM: ' + e.message); }
 }
 async function exportArcadeDS() {

@@ -22,6 +22,7 @@ extern char tm_tab, haze_rg, haze_b, mt_ptr, mt_bank;
 
 /* ------------------------------------------------------------------ settings (patched by the dev kit) */
 static u8 cfg_laps = 3, cfg_cc = 2, cfg_rivals = 3, cfg_skill = 2;
+static u8 start_angle = START_DEFAULT;               /* the circuit's start heading; the dev kit patches it with a custom circuit */
 static char title[25];
 static void read_cfg(void) {
     rp c = mkptr(0x8000, 0x81); u16 i;
@@ -31,6 +32,7 @@ static void read_cfg(void) {
     cfg_cc = c[9]; if (cfg_cc < 1) cfg_cc = 1; if (cfg_cc > 3) cfg_cc = 3;
     cfg_rivals = c[10]; if (cfg_rivals < 1) cfg_rivals = 1; if (cfg_rivals > 3) cfg_rivals = 3;
     cfg_skill = c[11]; if (cfg_skill < 1) cfg_skill = 1; if (cfg_skill > 3) cfg_skill = 3;
+    if (c[12] == 1) start_angle = c[13];
     if (c[16]) { for (i = 0; i < 24; i++) { title[i] = c[16 + i]; if (!c[16 + i]) break; } title[24] = 0; }
 }
 

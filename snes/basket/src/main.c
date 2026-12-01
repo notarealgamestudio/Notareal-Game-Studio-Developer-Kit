@@ -26,6 +26,11 @@ extern char bg_tiles, bg_tiles_end, bg_map, bg_pal, obj_tiles, obj_tiles_end, ob
 static u16 cfg_secs = 90;
 static u8 cfg_skill = 1, cfg_turbo = 1;
 static char title[25];
+/* extended block at $81:8040 (valid when byte 0x40 is 1): points, shot clock, ratings per player, team and player names, call-outs */
+static u8 x_pts2 = 2, x_pts3 = 3, x_ptsd = 2, x_clock = 24, x_ot = 20, x_three = 120, x_dunkr = 38;
+static u8 x_spd[4] = {1, 1, 1, 1}, x_shot[4] = {50, 50, 50, 50}, x_def[4] = {50, 50, 50, 50};
+static char x_team0[7] = "YOU", x_team1[7] = "CPU", x_pn[4][9], x_dunk[13] = "SLAM DUNK!", x_swish[13] = "SWISH!", x_tre[13] = "SWISH THREE!";
+static u8 x_names;
 /* ------------------------------------------------------------------ sound (SPC700 driver + sound image built by tools/make_audio.js) */
 enum { SFX_BOUNCE, SFX_SWISH, SFX_HIT, SFX_WHISTLE, SFX_PASS, SFX_CHEER, SFX_BUZZER };
 enum { SONG_TITLE, SONG_GAME, SONG_END };
@@ -52,6 +57,23 @@ static void read_cfg(void) {
     cfg_skill = c[10]; if (cfg_skill < 1) cfg_skill = 1; if (cfg_skill > 3) cfg_skill = 3;
     cfg_turbo = c[11]; if (cfg_turbo < 1) cfg_turbo = 1; if (cfg_turbo > 3) cfg_turbo = 3;
     if (c[16]) { for (i = 0; i < 24; i++) { title[i] = c[16 + i]; if (!c[16 + i]) break; } title[24] = 0; }
+    if (c[0x40] == 1) {
+        u16 k;
+        x_pts2 = c[0x41]; x_pts3 = c[0x42]; x_ptsd = c[0x43]; x_clock = c[0x44]; x_ot = c[0x45]; x_three = c[0x46]; x_dunkr = c[0x47];
+        if (x_pts2 < 1) x_pts2 = 1; if (x_pts3 < 1) x_pts3 = 1; if (x_ptsd < 1) x_ptsd = 1;
+        if (x_clock < 5) x_clock = 5; if (x_ot < 5) x_ot = 5; if (x_three < 40) x_three = 40; if (x_dunkr < 10) x_dunkr = 10;
+        for (k = 0; k < 4; k++) {
+            x_spd[k] = c[0x48 + k]; if (x_spd[k] < 1) x_spd[k] = 1; if (x_spd[k] > 3) x_spd[k] = 3;
+            x_shot[k] = c[0x4C + k]; if (x_shot[k] > 100) x_shot[k] = 100;
+            x_def[k] = c[0x50 + k]; if (x_def[k] > 100) x_def[k] = 100;
+        }
+        if (c[0x54]) { for (k = 0; k < 6; k++) { x_team0[k] = c[0x54 + k]; if (!c[0x54 + k]) break; } x_team0[6] = 0; }
+        if (c[0x5A]) { for (k = 0; k < 6; k++) { x_team1[k] = c[0x5A + k]; if (!c[0x5A + k]) break; } x_team1[6] = 0; }
+        for (k = 0; k < 4; k++) { u16 j; for (j = 0; j < 8; j++) { x_pn[k][j] = c[0x60 + k * 8 + j]; if (!c[0x60 + k * 8 + j]) break; } x_pn[k][8] = 0; if (x_pn[k][0]) x_names = 1; }
+        if (c[0x80]) { for (k = 0; k < 12; k++) { x_dunk[k] = c[0x80 + k]; if (!c[0x80 + k]) break; } x_dunk[12] = 0; }
+        if (c[0x90]) { for (k = 0; k < 12; k++) { x_swish[k] = c[0x90 + k]; if (!c[0x90 + k]) break; } x_swish[12] = 0; }
+        if (c[0xA0]) { for (k = 0; k < 12; k++) { x_tre[k] = c[0xA0 + k]; if (!c[0xA0 + k]) break; } x_tre[12] = 0; }
+    }
 }
 
 /* ------------------------------------------------------------------ video helpers */
@@ -113,11 +135,11 @@ static void kickoff(u16 team_with_ball) {
     Y[0] = 160; Y[1] = 130; Y[2] = 160; Y[3] = 130;
     FACE[0] = FACE[1] = 0; FACE[2] = FACE[3] = 1;
     { u16 i; for (i = 0; i < 4; i++) { Z[i] = 0; VZ[i] = 0; ST[i] = 0; COOL[i] = 0; } }
-    hold = team_with_ball * 2; shot_on = 0; shotclk = 24 * 60; poss = team_with_ball; hang = 0;
+    hold = team_with_ball * 2; shot_on = 0; shotclk = x_clock * 60; poss = team_with_ball; hang = 0;
 }
 static void score_basket(u16 team, u16 pts, const char *m) {
     score[team] += pts; say(m); sfx(SFX_SWISH); if (team == 0) sfx(SFX_CHEER); kickoff(team ? 0 : 1);
-    text(2, 1, "YOU", 1); text(6, 1, num(score[0]), 0); text(11, 1, "CPU", 3); text(15, 1, num(score[1]), 0);
+    text(2, 1, x_team0, 1); text(8, 1, num(score[0]), 0); text(11, 1, x_team1, 3); text(17, 1, num(score[1]), 0);
 }
 static void new_game(void) {
     score[0] = score[1] = 0; secs = cfg_secs; sub = 60; turbo = 100; status = 0; msgt = 0; fr = 0;
@@ -129,7 +151,9 @@ static s16 nearest_mate_to_ball(void) {
     return 0;
 }
 static void move_to(u16 i, s16 tx, s16 ty, s16 sp) {
-    s16 dx = tx - X[i], dy = ty - Y[i];
+    s16 dx, dy;
+    sp += (s16)x_spd[i] - 1;
+    dx = tx - X[i]; dy = ty - Y[i];
     if (dx > sp) dx = sp; if (dx < -sp) dx = -sp;
     if (dy > 0) { if (sp < 2) { if (!(fr & 1)) dy = 0; } if (dy > 1 + (sp >> 1)) dy = 1 + (sp >> 1); }
     if (dy < 0) { if (sp < 2) { if (!(fr & 1)) dy = 0; } if (dy < -(1 + (sp >> 1))) dy = -(1 + (sp >> 1)); }
@@ -144,6 +168,7 @@ static s16 odds(u16 i) {
     o = 88 - d / 3;
     if (best < 26) o -= (30 * (26 - best)) / 26;
     if (team) o -= (cfg_skill - 1) * 8;
+    o += ((s16)x_shot[i] - 50) / 2;
     if (o < 8) o = 8; if (o > 95) o = 95;
     return o;
 }
@@ -152,7 +177,7 @@ static void shoot(u16 i, u16 dunk) {
     hold = -1; shot_on = 1; shot_f = 0; shot_by = i; shot_tx = hoopx(team); shot_sx = BX; shot_sy = BY; shot_dunk = dunk;
     if (dunk) { VZ[i] = 5; ST[i] = 3; hang = 22; shot_good = 1; shot_three = 0; return; }
     VZ[i] = 3; ST[i] = 1;
-    o = odds(i); shot_good = (rnd(100) < (u16)o); shot_three = (dist(X[i], Y[i], shot_tx, HFY) > 120);
+    o = odds(i); shot_good = (rnd(100) < (u16)o); shot_three = (dist(X[i], Y[i], shot_tx, HFY) > (s16)x_three);
 }
 static void pass_to(u16 j) { hold = j; say("PASS"); sfx(SFX_PASS); }
 static void block_loose(void) { sfx(SFX_HIT); shot_on = 0; hold = -1; BVX = (s16)rnd(5) - 2; BVY = (s16)rnd(3) - 1; BVZ = 2; }
@@ -183,7 +208,7 @@ static void ai(u16 i) {
         move_to(i, X[mark], Y[mark], 1 + (cfg_skill > 1));
         if (idx == 0) {
             d = dist(X[i], Y[i], X[hold], Y[hold]);
-            if (d < 14) { if (rnd(100) < 4 * cfg_skill) { hold = i; say("STEAL!"); } else { if (rnd(100) < 5) COOL[i] = 14; } }
+            if (d < 14) { if (rnd(100) < (4 * cfg_skill * (u16)x_def[i]) / 50) { hold = i; say("STEAL!"); } else { if (rnd(100) < 5) COOL[i] = 14; } }
             if (d < 24) { if (!shot_on) { if (rnd(100) < 1) VZ[i] = 3; } }
         }
         return;
@@ -202,9 +227,9 @@ static void play_step(void) {
     if (secs <= 0) {
         if (score[0] > score[1]) { status = 1; sfx(SFX_BUZZER); return; }
         if (score[0] < score[1]) { status = 2; sfx(SFX_BUZZER); return; }
-        secs = 20; say("OVERTIME!"); sfx(SFX_WHISTLE);
+        secs = x_ot; say("OVERTIME!"); sfx(SFX_WHISTLE);
     }
-    if (shotclk <= 0) { shotclk = 24 * 60; if (hold >= 0) { say("SHOT CLOCK!"); sfx(SFX_BUZZER); if (hold < 2) hold = 2; else hold = 0; } }
+    if (shotclk <= 0) { shotclk = x_clock * 60; if (hold >= 0) { say("SHOT CLOCK!"); sfx(SFX_BUZZER); if (hold < 2) hold = 2; else hold = 0; } }
     /* who do you control */
     if (hold >= 0 && hold < 2) me = hold; else me = nearest_mate_to_ball();
     for (i = 0; i < 4; i++) MOVING[i] = 0;
@@ -216,7 +241,7 @@ static void play_step(void) {
         if ((mx | my) && Z[me] == 0) move_to(me, X[me] + mx * 4, Y[me] + my * 4, sp);
         /* buttons */
         if ((padh & KEY_B) && Z[me] == 0) {
-            if (hold == me) { d = dist(X[me], Y[me], hoopx(0), HFY); if (d < 38) { if (tb) { shoot(me, 1); } else shoot(me, 0); } else shoot(me, 0); }
+            if (hold == me) { d = dist(X[me], Y[me], hoopx(0), HFY); if (d < (s16)x_dunkr) { if (tb) { shoot(me, 1); } else shoot(me, 0); } else shoot(me, 0); }
             else if (hold >= 2) { VZ[me] = 3; ST[me] = 2; }
         }
         if (padh & KEY_Y) {
@@ -243,7 +268,7 @@ static void play_step(void) {
                 u16 blocked = 0;
                 for (i = 0; i < 4; i++) if ((i >> 1) != (h >> 1)) if (Z[i] > 8) if (dist(X[i], Y[i], X[h], Y[h]) < 18) blocked = 1;
                 if (blocked) { if (rnd(100) < 50) { say("BLOCKED!"); block_loose(); return; } }
-                score_basket(h >> 1, 2, "SLAM DUNK!"); return;
+                score_basket(h >> 1, x_ptsd, x_dunk); return;
             }
         } else {
             h = shot_by; shot_f++;
@@ -254,7 +279,7 @@ static void play_step(void) {
                 for (i = 0; i < 4; i++) if ((i >> 1) != (h >> 1)) if (Z[i] > 10) if (dist(X[i], Y[i], X[h], Y[h]) < 20) { if (rnd(100) < 50) { say("REJECTED!"); block_loose(); return; } }
             }
             if (shot_f >= 50) {
-                if (shot_good) { if (shot_three) score_basket(h >> 1, 3, "SWISH THREE!"); else score_basket(h >> 1, 2, "SWISH!"); return; }
+                if (shot_good) { if (shot_three) score_basket(h >> 1, x_pts3, x_tre); else score_basket(h >> 1, x_pts2, x_swish); return; }
                 say("MISS"); sfx(SFX_BOUNCE); shot_on = 0; hold = -1; BVX = (s16)rnd(5) - 2; if (h >> 1) BVX -= 1; else BVX += 1; BVY = (s16)rnd(3) - 1; BVZ = 3;
             }
         }
@@ -272,7 +297,7 @@ static void play_step(void) {
         if (BZ < 22) {
             s16 bd = 99, bi = -1;
             for (i = 0; i < 4; i++) { dx = dist(X[i], Y[i], BX, BY); if (dx < 14) if (dx < bd) { bd = dx; bi = i; } }
-            if (bi >= 0) { hold = bi; BVX = BVY = 0; if ((bi >> 1) != (s16)poss) { poss = bi >> 1; shotclk = 24 * 60; } }
+            if (bi >= 0) { hold = bi; BVX = BVY = 0; if ((bi >> 1) != (s16)poss) { poss = bi >> 1; shotclk = x_clock * 60; } }
         }
     }
 }
@@ -308,7 +333,7 @@ static void draw(void) {
 }
 static void hud(void) {
     u16 i; char bar[9];
-    text(2, 1, "YOU", 1); text(6, 1, num(score[0]), 0); text(11, 1, "CPU", 3); text(15, 1, num(score[1]), 0);
+    text(2, 1, x_team0, 1); text(8, 1, num(score[0]), 0); text(11, 1, x_team1, 3); text(17, 1, num(score[1]), 0);
     text(22, 1, "TIME", 2); text(27, 1, "   ", 0); text(27, 1, num((u16)secs), 0);
     text(22, 2, "CLK", 2); text(27, 2, "   ", 0); text(27, 2, num((u16)(shotclk / 60 + 1)), 0);
     for (i = 0; i < 8; i++) bar[i] = (turbo * 8 / 101 > (s16)i) ? '#' : '-'; bar[8] = 0;
@@ -349,8 +374,7 @@ static void title_screen(void) {
     text_clear();
     text((32 - strlen(title)) / 2, 6, title, 1);
     text(9, 9, "2 ON 2 STREET BALL", 0);
-    text(4, 13, "B SHOOT   Y PASS   A TURBO", 2);
-    text(2, 15, "TURBO + B NEAR HOOP = DUNK", 2);
+    if (x_names) { u16 k; for (k = 0; k < 4; k++) if (x_pn[k][0]) text(k < 2 ? 3 : 18, 13 + (k & 1) * 2, x_pn[k], k < 2 ? 1 : 3); }
     text(10, 19, "PRESS START", 0);
     oid = 0; while (oid < 128 * 4) { oamSetVisible(oid, OBJ_HIDE); oid += 4; }
     frame_end();

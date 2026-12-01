@@ -56,5 +56,9 @@ txt_pal_end:
 .org 0
 .section "nrgcfg" force
 .db "NRGBSKT1"
-.dsb $1F8, 0
+.dsb $30 - 8, 0
+.db "PL"
+.dl obj_pal
+.dl bg_pal
+.dsb $1F8 - $30 - 2 - 6, 0
 .ends

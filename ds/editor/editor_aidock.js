@@ -11,6 +11,18 @@ aiDevBridge();
 /* Joy's web research (kit/nrweb.js): the page cannot fetch other sites, so the desktop program does it. Off until the user switches it on. */
 function aiWebBridge() { try { if (typeof NRWeb === 'undefined' || !NRWeb.setBridge) return false; return NRWeb.setBridge((path, body) => DESK.ok ? deskCall(path, body) : Promise.resolve({ ok: false, msg: 'Web research needs the Notareal Studio desktop program (a browser tab cannot fetch other sites).' })); } catch (e) { return false; } }
 aiWebBridge();
+function aiRomLibBridge() { try { if (typeof NRRomLib === 'undefined' || !NRRomLib.setBridge) return false; return NRRomLib.setBridge((path, body) => DESK.ok ? deskCall(path, body) : Promise.resolve({ ok: false, msg: 'The ROM libraries are read by the Notareal Studio desktop program.' })); } catch (e) { return false; } }
+aiRomLibBridge();
+function romLibraryPanel() {
+    const box = el('div', { class: 'gfxpanel', id: 'romLibPanel' }), st = el('p', { class: 'hint' }, 'Looking for the ROM libraries…'), out = el('div', { class: 'labdb' }), q = el('input', { class: 'wide', placeholder: 'Search the ROM source: "mode 7 hdma", "kart physics", "dialogue box", "n64 texture"…' });
+    const go = async () => { out.innerHTML = ''; const r = await NRRomLib.search(q.value, 12); if (!r || r.ok === false) { out.append(el('p', { class: 'hint' }, '✘ ' + (r && r.msg || 'No answer.'))); return; } if (!r.results.length) out.append(el('p', { class: 'hint' }, 'Nothing found. Try other words.'));
+        r.results.forEach(x => out.append(el('div', { class: 'row' }, el('div', { style: 'flex:1' }, el('b', {}, x.file), el('small', {}, ' [' + x.lib + '] ' + x.size + ' bytes'), el('div', { class: 'hint' }, x.snippet || '')),
+            el('button', { class: 'alt', onclick: async ev => { ev.target.disabled = true; const g = await NRRomLib.read(x.lib, x.file, 6000); ev.target.disabled = false; const pre = el('pre', { style: 'max-height:300px;overflow:auto;background:#111;padding:6px;white-space:pre-wrap' }, g && g.ok !== false ? g.text : '✘ ' + (g && g.msg || 'failed')); ev.target.closest('.row').after(pre); } }, 'Read')))); };
+    q.onkeydown = e => { if (e.key === 'Enter') go(); };
+    box.append(el('h3', {}, '📚 ROM source libraries (Joy can search these too)'), st, el('div', { class: 'row' }, q, el('button', { class: 'big', onclick: go }, 'Search'), el('button', { class: 'alt', title: 'Look again after adding zips', onclick: async () => { await NRRomLib.refresh(); loadSt(); } }, 'Rescan')), out);
+    const loadSt = async () => { const r = await NRRomLib.status(); st.textContent = r && r.ok !== false ? r.note + (r.libraries.length ? ' ' + r.libraries.map(l => l.id + ' (' + l.files + ' files)').join(', ') : '') : '✘ ' + (r && r.msg || 'Not available.'); }; loadSt();
+    return box;
+}
 const WEBUI = { on: false };
 async function webRefresh() { try { const r = await NRWeb.status(); WEBUI.on = !!(r && r.enabled); } catch (e) { WEBUI.on = false; } const b = document.getElementById('aidWeb'); if (b) { b.textContent = WEBUI.on ? '🌐 Research: ON' : '🌐 Research: off'; b.className = WEBUI.on ? 'go' : 'alt'; } return WEBUI.on; }
 async function webToggle() { const r = await NRWeb.setEnabled(!WEBUI.on); if (r && r.ok === false) { AID.log.push({ k: 'bad', t: '✘ ' + r.msg }); AID.open = true; aiDockDraw(); return; } await webRefresh(); AID.log.push({ k: 'dim', t: WEBUI.on ? 'Joy can now look things up online. Only search words and page addresses leave this computer; nothing from your game does.' : 'Online research is off. Joy works fully offline again.' }); AID.open = true; aiDockDraw(); const lab = document.getElementById('webPanel'); if (lab) lab.replaceWith(researchPanel()); }

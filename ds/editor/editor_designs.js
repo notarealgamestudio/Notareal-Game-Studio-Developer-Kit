@@ -36,11 +36,48 @@ function breakoutDesignTab(main) {
     box.append(gr, el('div', { class: 'hint' }, D.grid.reduce((n, r) => n + r.filter(v => v > 0).length, 0) + ' bricks'));
     main.append(box);
 }
+/* SNES Mode 7 kart: draw the real circuit that goes into the ROM (NRKartTrack makes the picture, collision map and rival waypoints) */
+function snesCircuitPanel(A) {
+    const K = NRKartTrack, C = A.cfg = A.cfg || {}; if (!C.snesCircuit) C.snesCircuit = JSON.parse(JSON.stringify(K.DEFAULT));
+    const sp = C.snesCircuit, wrap = el('div', { class: 'gfxpanel' }), hex = c => '#' + c.map(v => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0')).join(''), unhex = v => [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16));
+    const touch = () => { dirty = true; };
+    const cv = el('canvas', { width: 512, height: 512, 'data-circuit': '1', style: 'width:100%;max-width:512px;border:1px solid #444;border-radius:6px;touch-action:none;background:#2a7a30' }), g = cv.getContext('2d');
+    const msg = el('div', { class: 'hint' });
+    const draw = () => {
+        const v = K.validate(sp), pc = sp.colors || (sp.colors = {}), D = K.DEFAULT.colors, col = k => hex(pc[k] || D[k]);
+        g.fillStyle = col('grass1'); g.fillRect(0, 0, 512, 512); msg.textContent = v.ok ? 'Lap length ' + v.length + '. Drag a point to bend the road, click empty grass to add a point, double-click a point to remove it.' : '⚠ ' + v.problems.join(' ');
+        msg.style.color = v.ok ? '' : '#ff9a6b';
+        const toC = q => [q[0] / 2, q[1] / 2];
+        if (sp.points.length >= 4) { try { const P2 = K.path(sp); g.strokeStyle = col('kerbB'); g.lineWidth = sp.width / 2 + 3; g.lineJoin = 'round'; g.beginPath(); P2.dense.forEach((q, i) => i ? g.lineTo(q[0] / 2, q[1] / 2) : g.moveTo(q[0] / 2, q[1] / 2)); g.closePath(); g.stroke();
+            g.strokeStyle = col('road1'); g.lineWidth = sp.width / 2 - 2; g.stroke();
+            (sp.boosts || []).forEach(b => { const w = P2.wps[b]; if (w) { g.fillStyle = col('boost1'); g.fillRect(w[0] / 2 - 5, w[1] / 2 - 5, 10, 10); } });
+            const w0 = P2.wps[0]; g.fillStyle = '#fff'; g.fillRect(w0[0] / 2 - 6, w0[1] / 2 - 2, 12, 4); } catch (e) { } }
+        sp.points.forEach((q, i) => { const c = toC(q); g.fillStyle = i === 0 ? '#ffd23f' : '#ff4a4a'; g.beginPath(); g.arc(c[0], c[1], 7, 0, 7); g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1; g.stroke(); });
+    };
+    let drag = -1; const pos = e => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * 1024), Math.round((e.clientY - r.top) / r.height * 1024)]; };
+    const near = q => sp.points.findIndex(p => Math.hypot(p[0] - q[0], p[1] - q[1]) < 28);
+    const clampP = q => [Math.max(100, Math.min(930, q[0])), Math.max(100, Math.min(930, q[1]))];
+    cv.onpointerdown = e => { const q = pos(e), i = near(q); if (i >= 0) { drag = i; cv.setPointerCapture(e.pointerId); } else if (sp.points.length < 20) { /* insert next to the closest segment */ let best = 0, bd = 1e9; sp.points.forEach((p, k) => { const n = sp.points[(k + 1) % sp.points.length], m = [(p[0] + n[0]) / 2, (p[1] + n[1]) / 2], d = Math.hypot(m[0] - q[0], m[1] - q[1]); if (d < bd) { bd = d; best = k; } }); sp.points.splice(best + 1, 0, clampP(q)); drag = best + 1; cv.setPointerCapture(e.pointerId); touch(); draw(); } };
+    cv.onpointermove = e => { if (drag < 0) return; sp.points[drag] = clampP(pos(e)); touch(); draw(); };
+    cv.onpointerup = () => { drag = -1; };
+    cv.ondblclick = e => { const i = near(pos(e)); if (i >= 0 && sp.points.length > 6) { sp.points.splice(i, 1); touch(); draw(); } };
+    const colRow = el('div', { class: 'row wrap' });
+    [['grass1', 'Grass'], ['grass2', 'Grass 2'], ['road1', 'Road'], ['road2', 'Road 2'], ['kerbA', 'Kerb'], ['kerbB', 'Kerb 2'], ['dash', 'Centre line'], ['boost1', 'Boost pad'], ['boost2', 'Boost 2'], ['wall1', 'Wall'], ['wall2', 'Wall 2'], ['line1', 'Start line'], ['line2', 'Start line 2']].forEach(([k, n]) => {
+        colRow.append(el('label', {}, n + ' ', el('input', { type: 'color', 'data-circuit-col': k, value: hex((sp.colors || {})[k] || K.DEFAULT.colors[k]), oninput: e => { (sp.colors = sp.colors || {})[k] = unhex(e.target.value); if (k === 'grass1') { C.design = C.design || {}; C.design.grass = sp.colors.grass1; } touch(); draw(); } })));
+    });
+    const bsel = el('div', { class: 'row wrap' }, el('b', {}, 'Boost pads at waypoints: '), ...[0, 1, 2].map(n => el('label', {}, '#' + (n + 1) + ' ', dsgNum((sp.boosts || [])[n] == null ? 0 : sp.boosts[n], 0, 63, 1, v => { sp.boosts = sp.boosts || []; sp.boosts[n] = v; touch(); draw(); }, 52))));
+    wrap.append(el('b', {}, '🏁 SNES circuit — draw the real Mode 7 track'),
+        el('p', { class: 'hint' }, 'This circuit is built into the exported SNES kart ROM: the road picture, the walls, the boost pads, the start line and the lanes the rivals drive. Yellow point = start. Laps, rivals, speed class and title are in the Arcade tab.'),
+        el('div', { class: 'row wrap' }, el('label', {}, 'Road width ', dsgNum(sp.width, 30, 64, 1, v => { sp.width = v; touch(); draw(); }, 52)),
+            el('button', { class: 'alt', onclick: () => { C.snesCircuit = JSON.parse(JSON.stringify(K.DEFAULT)); touch(); renderAll(); } }, 'Reset to the shipped circuit'),
+            el('button', { class: 'alt', 'data-circuit-random': '1', onclick: () => { const c0 = sp.colors; C.snesCircuit = K.random((Math.random() * 1e9) | 0); C.snesCircuit.colors = c0; touch(); renderAll(); } }, '🎲 Random circuit')),
+        bsel, colRow, cv, msg); draw(); return wrap;
+}
 function raceDesignTab(main) {
     if (P.arcade && P.arcade.mode === 'kartparty') return kartDesignTab(main);
     const A = P.arcade; A.cfg = A.cfg || {}; if (!A.cfg.design || !A.cfg.design.track) A.cfg.design = NRArcade.RACE_DESIGN(); const D = A.cfg.design, box = el('div', { class: 'pane' });
     box.append(el('h2', {}, '🏁 Track designer'), el('p', { class: 'hint' }, 'Build the track as sections: how long each is and how hard it bends (negative = left, positive = right). Up to 16 sections. The lap counter, time limit and rival cars are in the Arcade tab.'));
-    if (P.console === 'snes') box.append(el('div', { class: 'gfxpanel' }, el('b', {}, 'SNES export'), el('p', { class: 'hint' }, 'The prebuilt SNES circuit is fixed. Its grass colour, laps, speed class, rival count, rival skill and title export from here and the Arcade tab. The sections below preview the PC race; they do not reshape the SNES road.')));
+    if (P.console === 'snes') box.append(snesCircuitPanel(A));
     box.append(
         el('div', { class: 'row wrap' }, el('button', { class: 'alt', onclick: () => { const g = D.grass; A.cfg.design = NRArcade.RACE_DESIGN(); A.cfg.design.grass = g; dirty = true; renderAll(); } }, 'Reset to the starter track'), el('button', { class: 'alt', onclick: () => { D.track = [{ len: 6, curve: 0 }]; dirty = true; renderAll(); } }, 'Straight road'),
             el('label', {}, 'Grass ', el('input', { type: 'color', value: '#' + (D.grass || [42, 138, 42]).map(v => v.toString(16).padStart(2, '0')).join(''), onchange: e => { const v = e.target.value; D.grass = [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)); dirty = true; renderAll(); } }))));
@@ -151,6 +188,12 @@ function basketballDesignTab(main) {
     D.hidden = (Array.isArray(D.hidden) ? D.hidden : DEF.hidden).map((h, i) => Object.assign({}, DEF.hidden[i % DEF.hidden.length], h));
     D.scores = Array.isArray(D.scores) ? D.scores : [];
     const box = el('div', { class: 'pane' });
+    const rule = (k, label, mn, mx, def, sub) => el('label', {}, label + ' ', dsgNum(sub ? ((A.cfg[sub] || {})[k] == null ? def : A.cfg[sub][k]) : (A.cfg[k] == null ? def : A.cfg[k]), mn, mx, 1, v => { if (sub) { A.cfg[sub] = A.cfg[sub] || {}; A.cfg[sub][k] = v; } else A.cfg[k] = v; }, 52));
+    const call = (k, label, def) => el('label', {}, label + ' ', el('input', { type: 'text', maxlength: 12, 'data-callout': k, value: (A.cfg.callouts || {})[k] || def, style: 'width:110px', oninput: e => { A.cfg.callouts = A.cfg.callouts || {}; A.cfg.callouts[k] = e.target.value; dirty = true; } }));
+    const rules = el('div', { class: 'gfxpanel' }, el('b', {}, '📏 Game rules (exported into the SNES basketball ROM)'),
+        el('div', { class: 'row wrap' }, rule('basket', 'Basket points', 1, 9, 2, 'points'), rule('three', 'Three points', 1, 9, 3, 'points'), rule('dunk', 'Dunk points', 1, 9, 2, 'points'), rule('shotClock', 'Shot clock (s)', 5, 60, 24), rule('overtime', 'Overtime (s)', 5, 120, 20), rule('threeDistance', 'Three-point distance', 40, 200, 120), rule('dunkRange', 'Dunk range', 10, 120, 38)),
+        el('div', { class: 'row wrap' }, call('dunk', 'Dunk call-out', 'SLAM DUNK!'), call('basket', 'Basket call-out', 'SWISH!'), call('three', 'Three call-out', 'SWISH THREE!')),
+        el('p', { class: 'hint' }, 'Player names, speed, shooting and defence below also go into the SNES ROM (first two players of each team). The player look and the secret characters are the PC game art and are not drawn by the SNES engine.'));
     box.append(el('h2', {}, '🏀 Team builder (street basketball)'),
         el('p', { class: 'hint' }, 'Build the two teams and their secret characters. Every player has nine ratings, a skin tone, hair and a look; colour the jerseys, trim and shorts; then play the court preview below. The baskets are in the top-left and top-right corners, and the ball, players, passes, blocks, dunks and celebrations are drawn by the game.'));
     if (P.console === 'snes') box.append(el('div', { class: 'gfxpanel' }, el('b', {}, 'SNES export'), el('p', { class: 'hint' }, 'The SNES ROM reads each team\'s jersey, trim, shorts and first player\'s skin tone, the court wood colour and the title. Player names, the nine ratings, secret characters and the initials board are the built-in 2-on-2 set there; export the PC build to play with all of them.')));
@@ -196,6 +239,7 @@ function basketballDesignTab(main) {
     const cv = el('canvas', { width: 320, height: 240, style: 'width:100%;max-width:520px;border:1px solid #444;border-radius:6px;image-rendering:pixelated;background:#161c2c' });
     try { const game = NRArcade.create('basketball', { design: D, seconds: 1 }, { seed: 1 }); game.draw(cv.getContext('2d')); } catch (e) { }
     box.append(el('h3', {}, 'Court preview'), cv, el('p', { class: 'hint' }, 'Baskets: top-left and top-right corners. Players are drawn with their skin, hair and jersey colours; pass, block, dunk and celebration poses are part of the game, not separate pictures.'));
+    box.append(rules);
     main.append(box);
 }
 

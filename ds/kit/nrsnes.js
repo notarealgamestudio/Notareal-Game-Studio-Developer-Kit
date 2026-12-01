@@ -318,7 +318,9 @@ S.patch = (rom, block) => {
 /* Street basketball engine (snes/basket): the settings live in a small block at ROM offset 0x8000 ("NRGBSKT1").
  * Team colours are the engine's OBJ palettes at $82:EBEB (four 16-colour palettes, home/away twice); the court
  * wood is in the BG palette at $82:F26B. The C engine reads team 0 as palette 0 and team 1 as palette 1.
- * Names, ratings and hidden characters are compiled into the prebuilt engine and do not cross the ROM boundary. */
+ * The palette addresses are read from the ROM's own table at 0x8030 ("PL" + two 3-byte pointers), so a rebuilt engine never needs this file edited.
+ * Extended block at 0x8040 (byte 0x40 = 1): point values, shot clock, overtime, three-point distance, dunk range, per-player speed / shooting / defence,
+ * team and player names and the three call-outs. Looks (sprites) and the hidden-character unlocks of the PC game are compiled art and stay in the engine. */
 S.patchBasket = (rom, cfg) => {
     const out = Uint8Array.from(rom), c = cfg || {};
     if (String.fromCharCode(...out.subarray(0x8000, 0x8008)) !== 'NRGBSKT1') throw new Error('This is not the NOTAREAL SNES basketball ROM');
@@ -326,10 +328,28 @@ S.patchBasket = (rom, cfg) => {
     out[0x8008] = secs & 255; out[0x8009] = secs >> 8; out[0x800A] = Math.max(1, Math.min(3, c.skill || 1)); out[0x800B] = Math.max(1, Math.min(3, c.turbo || 1));
     const title = String(c.title || 'STREET HOOPS').toUpperCase().replace(/[^ -_]/g, '').slice(0, 23);
     out.fill(0, 0x8010, 0x8028); for (let i = 0; i < title.length; i++) out[0x8010 + i] = title.charCodeAt(i);
-    /* the team builder writes P.arcade.cfg.design; only the colour fields can reach this prebuilt ROM */
+    const ext = (c.design && c.design.home && c.design.away) || c.points != null || c.shotClock != null || c.callouts;
+    if (ext) {
+        const D2 = c.design || {}, pl = [].concat((D2.home && D2.home.players) || [], (D2.away && D2.away.players) || []), put = (at, str, n) => { out.fill(0, at, at + n); const t = String(str || '').toUpperCase().replace(/[^ -_]/g, '').slice(0, n - 1); for (let i = 0; i < t.length; i++) out[at + i] = t.charCodeAt(i); };
+        const clamp = (v, lo2, hi, d) => Math.max(lo2, Math.min(hi, Math.round(v == null || isNaN(+v) ? d : +v))), pt = c.points || {}, co = c.callouts || {};
+        out[0x8040] = 1; out[0x8041] = clamp(pt.basket, 1, 9, 2); out[0x8042] = clamp(pt.three, 1, 9, 3); out[0x8043] = clamp(pt.dunk, 1, 9, 2);
+        out[0x8044] = clamp(c.shotClock, 5, 60, 24); out[0x8045] = clamp(c.overtime, 5, 120, 20); out[0x8046] = clamp(c.threeDistance, 40, 200, 120); out[0x8047] = clamp(c.dunkRange, 10, 120, 38);
+        for (let k = 0; k < 4; k++) {
+            const q = pl[k] || {}, sp = +q.speed || 1;
+            out[0x8048 + k] = sp >= 1.6 ? 3 : sp >= 1.3 ? 2 : 1;
+            out[0x804C + k] = clamp(50 * (0.6 * (+q.shooting || 1) + 0.4 * (+q.three || 1)), 0, 100, 50);
+            out[0x8050 + k] = clamp(50 * (((+q.defense || 1) + (+q.stealing || 1)) / 2), 0, 100, 50);
+            put(0x8060 + k * 8, q.name || '', 8);
+        }
+        put(0x8054, (D2.home && D2.home.name) || 'YOU', 6); put(0x805A, (D2.away && D2.away.name) || 'CPU', 6);
+        put(0x8080, co.dunk || 'SLAM DUNK!', 13); put(0x8090, co.basket || 'SWISH!', 13); put(0x80A0, co.three || 'SWISH THREE!', 13);
+    }
+    /* the team builder writes P.arcade.cfg.design: colours, names and ratings reach the ROM; the look of each player is compiled art */
     const D = c.design;
     if (D && D.home && D.away) {
-        const OBJ_PAL = 0x16BEB, BG_PAL = 0x1726B;
+        const lo = (b, o) => (b[o + 2] & 0x7F) * 0x8000 + ((b[o] | b[o + 1] << 8) & 0x7FFF);
+        if (out[0x8030] !== 0x50 || out[0x8031] !== 0x4C) throw new Error('This basketball ROM is older and cannot take team colours safely. Use the current ROM.');
+        const OBJ_PAL = lo(out, 0x8032), BG_PAL = lo(out, 0x8035);
         [D.home, D.away].forEach((T, team) => {
             const P = team ? [1, 3] : [0, 2];
             const first = T.players && T.players[0] ? T.players[0] : {};
@@ -351,7 +371,7 @@ S.patchBasket = (rom, cfg) => {
     return { rom: out };
 };
 /* Mode 7 kart engine (snes/kart): settings block at ROM offset 0x8000 ("NRGKART1"): laps, speed class 1-3, rivals 1-5, rival skill 1-3, title.
- * The prebuilt circuit is fixed. Its grass colours are ground.pal entries 32/33 at $85:FDF0, which the track designer's
+ * The circuit can be replaced with cfg.circuit (NRKartTrack spec). Grass colours are ground.pal entries 32/33 at $85:FDF0, which the track designer's
  * Grass colour writes; the track sections themselves are a PC-race preview, not an exported SNES circuit. */
 S.patchKart = (rom, cfg) => {
     const out = Uint8Array.from(rom), c = cfg || {};
@@ -360,6 +380,18 @@ S.patchKart = (rom, cfg) => {
     out[0x800A] = Math.max(1, Math.min(5, Math.round(c.rivals || 3))); out[0x800B] = Math.max(1, Math.min(3, Math.round(c.skill || 2)));
     const title = String(c.title || 'NOTAREAL KART').toUpperCase().replace(/[^ -_]/g, '').slice(0, 23);
     out.fill(0, 0x8010, 0x8028); for (let i = 0; i < title.length; i++) out[0x8010 + i] = title.charCodeAt(i);
+    if (c.circuit) {
+        /* a drawn circuit: the ROM carries its own layout table (NRGLYT1 at 0x8040: count, then address(3)+size(2) for tiles, map, palette, surface, waypoints) */
+        const Kt = (typeof module !== 'undefined') ? require('./nrkarttrack.js') : root.NRKartTrack; if (!Kt) throw new Error('The circuit maker is not loaded');
+        if (String.fromCharCode(...out.subarray(0x8040, 0x8047)) !== 'NRGLYT1') throw new Error('This kart ROM is older and cannot take a new circuit. Use the current kart ROM.');
+        const b = Kt.build(c.circuit), n = out[0x8047], ent = [];
+        if (n !== 5) throw new Error('Unexpected circuit layout table');
+        for (let i = 0; i < n; i++) { const o = 0x8048 + i * 5, bank = out[o + 2], off = out[o] | out[o + 1] << 8; ent.push({ at: (bank & 0x7F) * 0x8000 + (off & 0x7FFF), size: out[o + 3] | out[o + 4] << 8 }); }
+        const put = (e, data) => { if (data.length > e.size) throw new Error('Circuit data does not fit the ROM'); out.set(data, e.at); };
+        put(ent[0], b.tiles); put(ent[1], b.map); put(ent[3], b.surf); put(ent[4], b.wp);
+        for (const k of Object.keys(b.pal)) { const i = +k; if (i >= 0 && i < 128) writeRgb15(out, ent[2].at + i * 2, b.pal[k]); }
+        out[0x800C] = 1; out[0x800D] = b.startAngle;
+    }
     if (c.design && Array.isArray(c.design.grass)) {
         const grass = c.design.grass.map(v => Math.max(0, Math.min(255, Math.round(+v || 0))));
         writeRgb15(out, 0x2FDF0 + 32 * 2, grass);

@@ -230,6 +230,28 @@ static void pwedge(float x0, float x1, float z0, float z1, float h0, float h1, u
     if (nprim >= 320) return; Prim *p = &prim[nprim++]; p->kind = 1;
     p->x0 = x0; p->x1 = x1; p->z0 = z0; p->z1 = z1; p->h0 = h0; p->h1 = h1; p->y0 = p->y1 = 0; p->col = col;
 }
+static void pslice(float x0, float x1, float z0, float z1, float h0, float h1, u16 col)
+{
+    if (nprim >= 320) return; Prim *p = &prim[nprim++]; p->kind = 2;
+    p->x0 = x0; p->x1 = x1; p->z0 = z0; p->z1 = z1; p->h0 = h0; p->h1 = h1; p->y0 = p->y1 = 0; p->col = col;
+}
+static void pwall(float x, float zs, float dz, float qh, u16 col)
+{
+    if (nprim >= 320) return; Prim *p = &prim[nprim++]; p->kind = 3;
+    p->x0 = p->x1 = x; p->z0 = zs; p->z1 = zs + dz; p->h0 = qh; p->h1 = 0; p->y0 = p->y1 = 0; p->col = col;
+}
+/* a real curved transition: 10 slices along the quarter circle, plywood panel bands, brighter toward the lip, end walls following the curve */
+static void qpipe(float zs, float dz, float qh, const u8 *deck)
+{
+    const int N = 10; float xa = -18.2f, xb = 18.2f;
+    for (int k = 0; k < N; k++) {
+        float t0 = k * 1.5708f / N, t1 = (k + 1) * 1.5708f / N, ya = qh * (1 - cosf(t0)), yb = qh * (1 - cosf(t1)), za = zs + dz * sinf(t0), zb = zs + dz * sinf(t1);
+        int tone = 150 + k * 9 + ((k & 1) ? 12 : -6);
+        u16 col = uc(tone * 1.0f * (deck[0] + 60) / 220, tone * 0.82f * (deck[1] + 60) / 220, tone * 0.56f * (deck[2] + 60) / 220);
+        pslice(xa, xb, za, zb, ya, yb, col);
+    }
+    pwall(xa, zs, dz, qh, uc(104, 86, 58)); pwall(xb, zs, dz, qh, uc(92, 76, 52));
+}
 static void wbox8(const float *X, const float *Y, const float *Z, const u16 *cols, int mask)
 {
     static const u8 QF[6][4] = { { 4, 6, 7, 5 }, { 2, 3, 7, 6 }, { 1, 0, 4, 5 }, { 3, 1, 5, 7 }, { 0, 2, 6, 4 }, { 0, 1, 3, 2 } };
@@ -244,6 +266,13 @@ static void draw_prim(const Prim *p)
         int mask = 0; if (camy > p->y1) mask |= 1; if (camz > p->z1) mask |= 2; if (camz < p->z0) mask |= 4; if (camx > p->x1) mask |= 8; if (camx < p->x0) mask |= 16; if (camy < p->y0) mask |= 32;
         u16 cols[6] = { top, dark, side, dark, side, top };
         wbox8(X, Y, Z, cols, mask);
+    } else if (p->kind == 2) {                 /* curved-slice top only: the quarter pipe is built from these, so the surface really curves */
+        float A[3] = { p->x0, p->h0, p->z0 }, B[3] = { p->x1, p->h0, p->z0 }, C[3] = { p->x1, p->h1, p->z1 }, D[3] = { p->x0, p->h1, p->z1 }, q[12];
+        memcpy(q, A, 12); memcpy(q + 3, B, 12); memcpy(q + 6, C, 12); memcpy(q + 9, D, 12); wpoly(q, 4, p->col);
+    } else if (p->kind == 3) {                 /* the curved end wall: one polygon along the true quarter circle */
+        float q[12 * 3]; int n = 0; float zs = p->z0, dz = p->z1 - p->z0, qh = p->h0;
+        for (int k = 0; k <= 8; k++) { float t = k * 0.19635f; q[n * 3] = p->x0; q[n * 3 + 1] = qh * (1.0f - cosf(t)); q[n * 3 + 2] = zs + dz * sinf(t); n++; }
+        q[n * 3] = p->x0; q[n * 3 + 1] = 0; q[n * 3 + 2] = zs + dz; n++; wpoly(q, n, p->col);
     } else {
         float A[3] = { p->x0, p->h0, p->z0 }, B[3] = { p->x1, p->h0, p->z0 }, C[3] = { p->x1, p->h1, p->z1 }, D[3] = { p->x0, p->h1, p->z1 };
         float A2[3] = { p->x0, 0, p->z0 }, B2[3] = { p->x1, 0, p->z0 }, C2[3] = { p->x1, 0, p->z1 }, D2[3] = { p->x0, 0, p->z1 };
@@ -372,8 +401,8 @@ static void build_park(void)
     pbox(-18.6f, 3.4f, -16.7f, 18.6f, 6.2f, -16.3f, uc(70, 108, 188));   // billboard over the back wall
     pbox(-6.0f, 3.9f, -16.3f, 6.0f, 5.7f, -16.25f, uc(230, 60, 120));
     if (K->qh > 0) {                                                  // curved quarter pipes (drawn as steep wedges) + deck
-        pwedge(-18.2f, 18.2f, 11.6f, 14.0f, 0, K->qh, uc(K->deck[0], K->deck[1], K->deck[2]));
-        pwedge(-18.2f, 18.2f, -14.0f, -11.6f, K->qh, 0, uc(K->deck[0], K->deck[1], K->deck[2]));
+        qpipe(11.6f, 2.4f, K->qh, K->deck);
+        qpipe(-11.6f, -2.4f, K->qh, K->deck);
         pbox(-18.2f, K->qh - 0.12f, 14.0f, 18.2f, K->qh, 16.2f, uc(K->deck[0] + 30, K->deck[1] + 20, K->deck[2] + 10));
         pbox(-18.2f, K->qh - 0.12f, -16.2f, 18.2f, K->qh, -14.0f, uc(K->deck[0] + 30, K->deck[1] + 20, K->deck[2] + 10));
         pbox(-18.2f, K->qh, 13.88f, 18.2f, K->qh + 0.1f, 14.02f, uc(206, 212, 226));

@@ -118,7 +118,7 @@ function frontierTab(main) {
     box.append(el('h3', {}, 'Jobs'), el('p', { class: 'hint' }, 'Up to 8 jobs. Rewards are stored in $5 steps by the engine; the amount shown is the real reward. The giver must be one of the people above.'), jobs);
     drawJobs();
 
-    box.append(el('div', { class: 'row wrap' }, el('button', { class: 'go', onclick: exportFrontier }, '⬇ Export ' + (P.console === 'psx' ? 'PlayStation (.exe)' : 'Nintendo 64 (.z64)')), el('button', { class: 'alt', onclick: () => { delete C.data; frontTouch(); renderAll(); } }, 'Reset to built-in frontier')),
+    box.append(el('div', { class: 'row wrap' }, el('button', { class: 'go', 'data-frontier-play': '1', onclick: () => playArcadeGame('frontier3d') }, '▶ Play in studio'), el('button', { class: 'go', onclick: exportFrontier }, '⬇ Export ' + (P.console === 'psx' ? 'PlayStation (.exe)' : 'Nintendo 64 (.z64)')), el('button', { class: 'alt', onclick: () => { delete C.data; frontTouch(); renderAll(); } }, 'Reset to built-in frontier')),
         el('p', { class: 'hint' }, 'Controls (N64 / PlayStation): D-pad / stick left-right turn, up walk, A talk / mount / dismount / confirm, B or Z / Square fire, L aim (over-the-shoulder, slow, accurate), C-down / Circle reload, C-up / Triangle Dead Eye, Start / Select switch gun. No save file: one run is one sitting. Not tried on real hardware. The PC / Xbox / DS shooter is a separate game.'));
     main.append(box);
 }

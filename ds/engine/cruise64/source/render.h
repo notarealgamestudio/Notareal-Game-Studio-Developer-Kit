@@ -235,24 +235,45 @@ static void build_rings(int style, Ring *r) {
                   { -L * 0.88f, rd, d->Hb * 0.92f, d->Hb * 0.97f, W, W, W * 0.88f }, { -L, rd, d->Hb * 0.7f, d->Hb * 0.84f, W * 0.94f, W * 0.95f, W * 0.86f } };
     memcpy(r, t, sizeof t);
 }
+/* smooth the 8-ring loft into 15 rings (Catmull-Rom through every ring) so the bonnet, roof and tail curve instead of being flat facets; only used on the nearest cars */
+static void smooth_rings(const Ring *r, Ring *o) {
+    for (int i = 0; i < 8; i++) {
+        o[i * 2] = r[i]; if (i == 7) break;
+        const Ring *p0 = &r[i > 0 ? i - 1 : 0], *p1 = &r[i], *p2 = &r[i + 1], *p3 = &r[i < 6 ? i + 2 : 7]; Ring m;
+        #define CR(f) (0.5f * (2 * p1->f + (-p0->f + p2->f) * 0.5f * 1.0f + (2 * p0->f - 5 * p1->f + 4 * p2->f - p3->f) * 0.125f * 1.0f + (-p0->f + 3 * p1->f - 3 * p2->f + p3->f) * 0.0625f))
+        m.z = (p1->z + p2->z) * 0.5f; m.yb = (p1->yb + p2->yb) * 0.5f; m.yk = CR(yk); m.yt = CR(yt); m.wb = (p1->wb + p2->wb) * 0.5f; m.wk = CR(wk); m.wt = CR(wt);
+        #undef CR
+        if (m.yt < m.yk) m.yt = m.yk; o[i * 2 + 1] = m;
+    }
+}
+/* the four wheels, painter-ordered: the far side is drawn before the body (so the body hides it), the near side after (so tyre and rim stand proud of the body side) */
+static void car_wheels(const CarDim *d, int fog, float steer, int nearpass, float lat) {
+    /* wheels: eight-sided tyres with a dark sidewall ring, a bright alloy rim with spokes and a hub, plus a dark arch cut into the body above each wheel */
+    for (int k = 0; k < 4; k++) { float wx = (k & 1 ? 1 : -1) * (d->W * 0.5f - 0.02f), wz = (k & 2 ? -1 : 1) * d->L * 0.31f, rr = d->wheel * 1.12f, ww = 0.26f;
+        if ((wx > 0) != (lat > 0) ? nearpass : !nearpass) continue; float sgn = wx < 0 ? -1.0f : 1.0f, xo = wx + sgn * 0.02f, xi = xo - sgn * ww, wy = rr; V3 wc = car_xf(wx - sgn * 0.1f, wy, wz);
+        u16 tyre = art_rgb(2, 2, 3), wall = art_rgb(4, 4, 5), rim = art_rgb(22, 22, 24), rimd = art_rgb(11, 11, 13), hubc = art_rgb(28, 28, 30);
+        if (nearpass) { float ax = sgn * (d->W * 0.5f + 0.012f), z0 = wz - rr * 1.15f, z1 = wz + rr * 1.15f, ya = d->ride + 0.04f, yb = wy + rr * 1.12f, ym = wy + rr * 0.9f; u16 arch = art_rgb(1, 1, 2);
+          cq(car_xf(ax, ya, z0), car_xf(ax, ya, z1), car_xf(ax, ym, z1 - rr * 0.35f), car_xf(ax, ym, z0 + rr * 0.35f), car_xf(0, wy, wz), arch, 0, fog);
+          cq(car_xf(ax, ym, z0 + rr * 0.35f), car_xf(ax, ym, z1 - rr * 0.35f), car_xf(ax, yb, z1 - rr * 0.7f), car_xf(ax, yb, z0 + rr * 0.7f), car_xf(0, wy, wz), arch, 0, fog); } 
+        float cs = cosf(steer * 0.5f), sn = sinf(steer * 0.5f); (void)cs; (void)sn;
+        for (int j = 0; j < 8; j++) { float a0 = j * 0.785398f + 0.3927f, a1 = a0 + 0.785398f; float y0 = wy + cosf(a0) * rr, z0 = wz + sinf(a0) * rr, y1 = wy + cosf(a1) * rr, z1 = wz + sinf(a1) * rr;
+            cq(car_xf(xi, y0, z0), car_xf(xo, y0, z0), car_xf(xo, y1, z1), car_xf(xi, y1, z1), wc, tyre, 0, fog);                                     /* tread */
+            float r1 = rr * 0.80f, r2 = rr * 0.42f, ya = wy + cosf(a0) * r1, za = wz + sinf(a0) * r1, yb = wy + cosf(a1) * r1, zb = wz + sinf(a1) * r1;
+            cq(car_xf(xo, y0, z0), car_xf(xo, y1, z1), car_xf(xo, yb, zb), car_xf(xo, ya, za), wc, wall, 0, fog);                                     /* sidewall */
+            float yc = wy + cosf(a0) * r2, zc = wz + sinf(a0) * r2, yd = wy + cosf(a1) * r2, zd = wz + sinf(a1) * r2; float xr = xo + sgn * 0.004f;
+            cq(car_xf(xr, ya, za), car_xf(xr, yb, zb), car_xf(xr, yd, zd), car_xf(xr, yc, zc), wc, (j & 1) ? rim : rimd, 1, fog);                       /* rim, alternating = spokes */
+            cq(car_xf(xr, yc, zc), car_xf(xr, yd, zd), car_xf(xr, wy, wz), car_xf(xr, wy, wz), wc, hubc, 1, fog); }                                   /* hub */
+(void)steer; }
+}
 static void draw_car_model(int style, u16 paint, int braking, int nitro, int lod, int fog, float steer) {
-    const CarDim *d = &CARDIM[style]; Ring r[8]; build_rings(style, r); V3 C = car_xf(0, d->Hb * 0.6f, 0);
+    const CarDim *d = &CARDIM[style]; Ring r0[8], r[15]; build_rings(style, r0); V3 C = car_xf(0, d->Hb * 0.6f, 0); const int sm = lod == 0; if (sm) smooth_rings(r0, r); else memcpy(r, r0, sizeof r0);
     u16 glass = art_rgb(3, 6, 10), trim = art_rgb(4, 4, 5);
-    /* wheels first */
-    if (lod == 0) for (int k = 0; k < 4; k++) { float wx = (k & 1 ? 1 : -1) * (d->W * 0.5f - 0.02f), wz = (k & 2 ? -1 : 1) * d->L * 0.31f, rr = d->wheel, ww = 0.26f;
-        V3 a = car_xf(wx - ww * (wx < 0 ? 0 : 1) * 0 + (wx < 0 ? -ww * 0.3f : -ww), 0, wz - rr), n1;
-        /* tyre as a box with a hub on the outer face */ (void)a; (void)n1;
-        float xi = wx < 0 ? wx - 0.05f : wx - ww + 0.05f, xo = wx < 0 ? wx + ww - 0.05f : wx + 0.05f, y0 = 0.0f, y1 = rr * 2.0f, z0 = wz - rr * 0.95f, z1 = wz + rr * 0.95f; if (xi > xo) { float tt = xi; xi = xo; xo = tt; }
-        V3 P[8]; for (int i = 0; i < 8; i++) P[i] = car_xf((i & 1) ? xo : xi, (i & 4) ? y1 : y0, (i & 2) ? z1 : z0);
-        static const int F[6][4] = { { 4, 5, 7, 6 }, { 0, 2, 3, 1 }, { 1, 3, 7, 5 }, { 0, 4, 6, 2 }, { 2, 6, 7, 3 }, { 0, 1, 5, 4 } };
-        for (int f = 0; f < 6; f++) cq(P[F[f][0]], P[F[f][1]], P[F[f][2]], P[F[f][3]], car_xf(wx, rr, wz), art_rgb(2, 2, 3), 0, fog);
-        float hx = wx < 0 ? xi : xo; V3 h0 = car_xf(hx, rr * 0.55f, wz - rr * 0.5f), h1 = car_xf(hx, rr * 0.55f, wz + rr * 0.5f), h2 = car_xf(hx, rr * 1.45f, wz + rr * 0.5f), h3 = car_xf(hx, rr * 1.45f, wz - rr * 0.5f);
-        V3 hc = car_xf(hx + (wx < 0 ? 1.0f : -1.0f), rr, wz); cq(h0, h1, h2, h3, hc, art_rgb(18, 18, 20), 1, fog); (void)steer; }
+    float lat = (camx - car_px) * car_cy + (camz - car_pz) * car_sy; if (lod == 0) car_wheels(d, fog, steer, 0, lat);
     /* the loft */
     static const int SEG2[3][2] = { { 0, 2 }, { 2, 4 }, { 4, 7 } };   /* far away: three loft segments instead of seven */
-    for (int si = 0; si < (lod == 2 ? 3 : 7); si++) {
-        int i = si, ib = si + 1; if (lod == 2) { i = SEG2[si][0]; ib = SEG2[si][1]; }
-        Ring *a = &r[i], *b = &r[ib]; int cab = lod == 2 ? si == 1 : (i >= 2 && i <= 4);
+    for (int si = 0; si < (lod == 2 ? 3 : sm ? 14 : 7); si++) {
+        int i = sm ? si >> 1 : si, ib = si + 1; if (lod == 2) { i = SEG2[si][0]; ib = SEG2[si][1]; }
+        Ring *a = sm ? &r[si] : &r[i], *b = sm ? &r[si + 1] : &r[ib]; int cab = lod == 2 ? si == 1 : (i >= 2 && i <= 4);
         V3 tl0 = car_xf(-a->wt, a->yt, a->z), tr0 = car_xf(a->wt, a->yt, a->z), tl1 = car_xf(-b->wt, b->yt, b->z), tr1 = car_xf(b->wt, b->yt, b->z);
         V3 kl0 = car_xf(-a->wk, a->yk, a->z), kr0 = car_xf(a->wk, a->yk, a->z), kl1 = car_xf(-b->wk, b->yk, b->z), kr1 = car_xf(b->wk, b->yk, b->z);
         V3 bl0 = car_xf(-a->wb, a->yb, a->z), br0 = car_xf(a->wb, a->yb, a->z), bl1 = car_xf(-b->wb, b->yb, b->z), br1 = car_xf(b->wb, b->yb, b->z);
@@ -264,8 +285,9 @@ static void draw_car_model(int style, u16 paint, int braking, int nitro, int lod
         if (lod == 0 && i != 0 && i != 6) { /* side crease and sill trim */ V3 s0 = car_xf(-a->wb - 0.005f, a->yb + 0.05f, a->z), s1 = car_xf(-a->wb - 0.005f, a->yb + 0.16f, a->z), s2 = car_xf(-b->wb - 0.005f, b->yb + 0.16f, b->z), s3 = car_xf(-b->wb - 0.005f, b->yb + 0.05f, b->z); cq(s0, s1, s2, s3, C, trim, 0, fog);
             s0 = car_xf(a->wb + 0.005f, a->yb + 0.05f, a->z); s1 = car_xf(a->wb + 0.005f, a->yb + 0.16f, a->z); s2 = car_xf(b->wb + 0.005f, b->yb + 0.16f, b->z); s3 = car_xf(b->wb + 0.005f, b->yb + 0.05f, b->z); cq(s0, s1, s2, s3, C, trim, 0, fog); }
     }
+    if (lod == 0) car_wheels(d, fog, steer, 1, lat);
     /* front and rear caps with lights */
-    { Ring *f = &r[0], *b = &r[7]; V3 fb0 = car_xf(-f->wb, f->yb, f->z), fb1 = car_xf(f->wb, f->yb, f->z), ft1 = car_xf(f->wt, f->yt, f->z), ft0 = car_xf(-f->wt, f->yt, f->z); cq(fb0, fb1, ft1, ft0, C, paint, 1, fog);
+    { Ring *f = &r[0], *b = &r[sm ? 14 : 7]; V3 fb0 = car_xf(-f->wb, f->yb, f->z), fb1 = car_xf(f->wb, f->yb, f->z), ft1 = car_xf(f->wt, f->yt, f->z), ft0 = car_xf(-f->wt, f->yt, f->z); cq(fb0, fb1, ft1, ft0, C, paint, 1, fog);
       V3 bb0 = car_xf(-b->wb, b->yb, b->z), bb1 = car_xf(b->wb, b->yb, b->z), bt1 = car_xf(b->wt, b->yt, b->z), bt0 = car_xf(-b->wt, b->yt, b->z); cq(bb0, bb1, bt1, bt0, C, paint, 1, fog);
       u16 tail = braking ? art_rgb(31, 4, 3) : art_rgb(19, 2, 2), head = art_rgb(31, 30, 22); float hy0 = f->yb + (f->yt - f->yb) * 0.45f, hy1 = f->yb + (f->yt - f->yb) * 0.85f, ty0 = b->yb + (b->yt - b->yb) * 0.4f, ty1 = b->yb + (b->yt - b->yb) * 0.88f;
       for (int s = -1; s <= 1; s += 2) { float x0 = s * f->wb * 0.52f, x1 = s * f->wb * 0.9f; cq(car_xf(x0, hy0, f->z + 0.01f), car_xf(x1, hy0, f->z + 0.01f), car_xf(x1, hy1, f->z + 0.01f), car_xf(x0, hy1, f->z + 0.01f), C, head, 0, fog);

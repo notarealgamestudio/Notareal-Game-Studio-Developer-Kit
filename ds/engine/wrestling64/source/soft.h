@@ -13,7 +13,7 @@ typedef uint16_t u16;
 #define FOC 255.0f
 #define NEARZ 0.18f
 
-static u16 fb[SW * SH];
+static u16 fb[SW * SH] __attribute__((aligned(16)));
 static const u16 C_BLACK = 0x0001, C_WHITE = 0x7fff;
 static u16 rgb(int r, int g, int b) { return (u16)((r & 31) | ((g & 31) << 5) | ((b & 31) << 10) | 0x8000); }
 static u16 shade(u16 c, int f) {

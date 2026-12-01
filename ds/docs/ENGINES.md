@@ -60,3 +60,14 @@ Still stand-ins: shooter_tps on PC / DS (first person; the frontier shooter is t
   exporting a file it cannot build.
 - Battle presentation: flat 2D on GBC/GBA, and a perspective arena (horizon, converging floor, monsters at
   depth) on DS/N64/PSX via `-DHAL_3D_BATTLE`.
+
+## Arcade racer (N64): Cruise 64
+
+- Engine: `ds/engine/cruise64` (software-rasterised true 3D), ROM `nr_cruise64.z64` (libdragon). Data writer
+  `kit/nrcruise64.js` (sections `CR64` cars/stages/track pieces and `CRST` story text in `NRGDATA1`, 64 KB window).
+- Game: Coast to Coast story (8 stages, rival, intro/outro cards), arcade, garage, 10 cars, unlocks, EEPROM save.
+- Editable: cars (stats, body style, paint), stages (theme, time of day, weather, traffic, rival, time, width, seed),
+  track pieces (length, curve, hill, flags, scenery), story text, title. Full guide: `docs/N64_CRUISE64.md`.
+- Checked here: host sim test, data round-trip test, emulator boot to race, pause and results screens, patched data.
+  Real hardware speed is not measured; the engine adapts draw distance and detail to the frame time.
+

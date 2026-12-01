@@ -1,6 +1,7 @@
 // ICW character model: lit, jointed figures built from smooth lathed segments on the shared 15-joint rig,
 // with photo-textured heads. Two levels of detail are baked per character (near / far).
 #include "icw.h"
+int g_bw;
 
 int wr_lod;                 // set to 1 before draw_wrestler() for distant characters
 static int LOD;
@@ -9,6 +10,8 @@ static float XS = 1, ZS = 1;
 static void mat_col(u16 c)
 {
     int r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31;
+    if (g_bw) r = g = b = (r * 77 + g * 150 + b * 29) >> 8;
+    c = RGB15(r, g, b);
     DIFAMB(c, RGB15(r * 2 / 5, g * 2 / 5, b * 2 / 5));
 }
 static inline void N(float x, float y, float z) { NRM(NORMAL_PACK(floattov10(x), floattov10(y), floattov10(z))); }
@@ -133,14 +136,14 @@ static void build_parts(Look *lk, const u32 **dl)
     rec_begin();
     { static const Ring M[3] = { { 0.03f, 0.088f, 0.094f, 0 }, { -0.16f, 0.086f, 0.092f, 0.004f }, { -0.44f, 0.060f, 0.064f, 0 } };
       static const Ring F[3] = { { 0.03f, 0.094f, 0.100f, -0.004f }, { -0.15f, 0.086f, 0.094f, 0 }, { -0.44f, 0.054f, 0.058f, 0 } };
-      lathe(f ? F : M, 3, lk->pants, lk_l / XS); }
+      lathe(f ? F : M, 3, lk->bikini ? lk->skin : lk->pants, lk_l / XS); }
     dl[DL_THIGH] = rec_end();
 
     rec_begin();
     { static const Ring M[3] = { { 0, 0.060f, 0.064f, 0 }, { -0.13f, 0.064f, 0.072f, -0.010f }, { -0.30f, 0.048f, 0.052f, 0 } };
       static const Ring F[3] = { { 0, 0.054f, 0.058f, 0 }, { -0.13f, 0.056f, 0.064f, -0.010f }, { -0.30f, 0.042f, 0.046f, 0 } };
       static const Ring B[3] = { { -0.28f, 0.056f, 0.060f, 0 }, { -0.40f, 0.054f, 0.060f, 0.004f }, { -0.44f, 0.056f, 0.064f, 0.01f } };
-      lathe(f ? F : M, 3, lk->pants, lk_l / XS); lathe(B, 3, lk->boots, (f ? 0.9f : 1) * lk_l / XS);
+      lathe(f ? F : M, 3, lk->bikini ? lk->skin : lk->pants, lk_l / XS); lathe(B, 3, lk->boots, (f ? 0.9f : 1) * lk_l / XS);
       lbox(-0.054f, -0.50f, -0.065f, 0.054f, -0.43f, 0.15f, lk->boots); }
     dl[DL_SHIN] = rec_end();
 
@@ -153,8 +156,9 @@ static void build_parts(Look *lk, const u32 **dl)
       static const Ring NF[2] = { { 0.54f, 0.046f, 0.044f, 0.004f }, { 0.64f, 0.042f, 0.042f, 0.006f } };
       const Ring *t = f ? F : M;
       u16 belly = lk->overalls ? lk->pants : lk->top;
-      lathe(t, 3, belly, 1);
+      lathe(t, 3, lk->bikini ? lk->skin : belly, 1);
       if (lk->stripes) { lathe(t + 2, 2, lk->accent, 1); lathe(t + 3, 3, lk->top, 1); }
+      else if (lk->bikini) { static const Ring BRA[2] = { { 0.345f, 0.1475f, 0.118f, 0.027f }, { 0.455f, 0.1525f, 0.110f, 0.017f } }; lathe(t + 2, 4, lk->skin, 1); lathe(BRA, 2, lk->top, 1.03f); }
       else lathe(t + 2, 4, lk->top, 1);
       if (lk->vest) {                                           // open work vest with a name tag
           static const Ring VS[4] = { { 0.02f, 0.160f, 0.112f, -0.004f }, { 0.30f, 0.184f, 0.126f, 0.002f }, { 0.44f, 0.204f, 0.132f, 0.004f }, { 0.53f, 0.19f, 0.112f, -0.004f } };

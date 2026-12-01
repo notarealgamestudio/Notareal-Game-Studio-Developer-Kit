@@ -42,8 +42,10 @@ static inline void T(int u, int v)
     if (g_rec) REC(0x22, (u16)inttot16(u) | ((u32)(u16)inttot16(v) << 16));
     else glTexCoord2t16(inttot16(u), inttot16(v));
 }
+extern int g_bw;   /* 1: every colour recorded or drawn is turned to grey (the ending's black-and-white flashback) */
 static inline void C(int r, int g, int b)
 {
+    if (g_bw) r = g = b = (r * 77 + g * 150 + b * 29) >> 8;
     r = r > 255 ? 255 : r; g = g > 255 ? 255 : g; b = b > 255 ? 255 : b;
     if (g_rec) REC(0x20, RGB15(r >> 3, g >> 3, b >> 3));
     else glColor3b(r, g, b);
@@ -53,6 +55,7 @@ static inline void BEGIN(int type) { if (g_rec) REC(0x40, type); else glBegin(ty
 static inline void END(void) { if (g_rec) g_rec[g_reclen++] = 0x41; else glEnd(); }
 static inline void BIND(int id)
 {
+    if (g_bw) id = 0;                                 // greyscale: no coloured textures
     glBindTexture(0, id);
     if (g_rec) {
         REC(0x2A, glGetTexParameter());
@@ -91,7 +94,7 @@ typedef struct {
     float build;        // width scale: 1 normal, <1 skinny, >1 heavy
     float height;       // overall scale
     u8 hairstyle;       // 0 short, 1 mohawk+long back, 2 long, 3 ponytail
-    u8 goatee, overalls, stripes, fem, face2x, vest, sleeveless;   // face2x: 128x128 photo face map
+    u8 goatee, overalls, stripes, fem, face2x, vest, sleeveless, bikini;   // face2x: 128x128 photo face map
     int faceTex;        // cylindrical head texture (0 = none)
     const u32 *dl[16];   // baked body-part display lists (built by build_look)
 } Look;
@@ -106,6 +109,7 @@ enum { MT_SINGLES, MT_NODQ, MT_FALLS, MT_CAGE, MT_LMS, MT_COUNT };
 extern int match_type;
 extern const char *const MATCH_TYPE_NAME[MT_COUNT];
 void build_look(Look *lk);
+void build_look2(Look *lk, int lodonly);
 
 // ---- UI text + create-a-wrestler
 extern u16 ui_back[256 * 192];

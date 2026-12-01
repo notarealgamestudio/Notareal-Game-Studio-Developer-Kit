@@ -24,12 +24,14 @@ P.arcade.cfg.campaign = 'glorified';
 P.arcade.cfg.coachOn = true;
 if (!Array.isArray(P.cast) || !P.cast.length) P.cast = [NR.CAST_NEW(0)];
 const built = NR.buildDSSkate(P, { campaign: true });
+/* the DS build carries a fifth level, the mall (built in code by the DS engine); the N64 build keeps the four neighbourhoods */
+const builtDS = NR.buildDSSkate(P, { campaign: true, levels: NR.skateLevels(P).concat([NR.SKATE_MALL]) });
 /* the shared asset library (ASET): skyline, ground and wall textures. The editor attaches these on export (withAssets); the headless builder
    skipped it, so the DS ROM drew a flat gradient sky and a plain green plane. North Caldwell uses the Downtown pack's textures with a lawn-green sky-to-haze and brick. */
 const NRP = require('../kit/nrpacks.js'), NRA = require('../kit/nrassets.js');
 const pack = JSON.parse(JSON.stringify(NRP.get3d('downtown')));
 const tx = NRP.textures3d(pack), img = t => ({ w: t.w, h: t.h, data: t.pixels });
-let blockDS = NRA.attach(built.block, NRA.payload({ sky: img(tx.sky), land: img(tx.land), wall: img(tx.wall) }, 'ds'));
+let blockDS = NRA.attach(builtDS.block, NRA.payload({ sky: img(tx.sky), land: img(tx.land), wall: img(tx.wall) }, 'ds'));
 const block = built.block;
 /* Music: MIDI files in --music <dir> become the game's MUSC section (DS only). Order: intro + press-start screen, menu, level 1 (and odd levels), level 2 (even).
  * Files are matched by name: intro*.mid, menu*.mid, level1*.mid, level2*.mid. No folder, no music. */

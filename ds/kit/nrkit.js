@@ -367,10 +367,10 @@ NR.ARCADE_KEYS = { shmup: ['lives', 'speed', 'fireRate', 'waves', 'enemyHp', 'bo
 NR.SKATE_PARKS = [
   { name: 'Plaza', qh: 2.2, c: { sky0: [150,196,240], sky1: [60,110,210], slab: [150,150,154], walls: [150,150,160], deck: [110,90,60] }, spawn: { x: 3.5, z: 3 }, yaw: 180,
     rails: [[-12,-6,-2,-6,.7,0],[4,6,14,6,.7,0],[-15,2,-15,10,.9,0],[-7,7.85,-5,7.85,.5,1],[5,7.85,7,7.85,.5,1]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })), ramps: [{ x: 0, z: 0, hw: 2, hd: 1.4, h: .7, kind: 0 }], obs: [{ x0: 7, z0: -5.6, x1: 9, z1: -4.4, h: 1.2 }],
-    letters: [[-7,1.6,-6],[0,2.6,0],[9,1.6,6],[-15,2,6],[8,2.4,-5],[0,4.5,13],[0,4.5,-13]].map(l => ({ x: l[0], y: l[1], z: l[2] })) },
+    letters: [[-7,1.6,-6],[0,2.6,0],[9,1.6,6],[-15,2,6],[8,2.4,-5],[0,2.6,13],[0,2.6,-13]].map(l => ({ x: l[0], y: l[1], z: l[2] })) },
   { name: 'Bowl', qh: 3.2, c: { sky0: [250,170,120], sky1: [90,70,150], slab: [176,166,150], walls: [190,150,120], deck: [90,80,70] }, spawn: { x: -3.5, z: 8 }, yaw: 180,
     rails: [[-10,-5,-2,-5,.8,0],[3,5,11,5,.8,0],[14,-4,14,4,1,0]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })), ramps: [{ x: 0, z: 0, hw: 3, hd: 2.6, h: 1, kind: 1 }, { x: -9, z: 5, hw: 2, hd: 1.4, h: .7, kind: 0 }, { x: 9, z: -5, hw: 2, hd: 1.4, h: .7, kind: 0 }], obs: [{ x0: -8, z0: -9.4, x1: -6, z1: -8.2, h: 1 }],
-    letters: [[-9,1.6,5],[0,2.2,0],[9,1.6,-5],[-14,2.4,0],[14,2.4,0],[0,5,13],[0,5,-13]].map(l => ({ x: l[0], y: l[1], z: l[2] })) },
+    letters: [[-9,1.6,5],[0,2.2,0],[9,1.6,-5],[-14,2.4,0],[14,2.4,0],[0,2.6,13],[0,2.6,-13]].map(l => ({ x: l[0], y: l[1], z: l[2] })) },
   { name: 'Street', qh: 0, c: { sky0: [170,180,200], sky1: [80,96,140], slab: [128,128,132], walls: [120,112,108], deck: [70,70,76] }, spawn: { x: 0, z: -4 }, yaw: 0,
     rails: [[-14,-8,-4,-8,.7,0],[2,-8,12,-8,.5,1],[-12,6,-2,6,.9,0],[4,6,14,6,.5,1],[15,-4,15,6,.7,0],[-6,0,6,0,.5,1]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })), ramps: [{ x: 0, z: 10, hw: 3, hd: 2, h: .9, kind: 1 }, { x: -8, z: -2, hw: 2, hd: 1.4, h: .7, kind: 0 }], obs: [{ x0: -3, z0: -12.4, x1: 3, z1: -11.2, h: 1.5 }, { x0: 8, z0: 1.8, x1: 10, z1: 3.2, h: 1.1 }],
     letters: [[-12,1.6,-8],[-9,1.6,6],[0,2,0],[14,1.6,-6],[0,2.6,10],[-14,1.8,12],[10,2.6,-2]].map(l => ({ x: l[0], y: l[1], z: l[2] })) }];
@@ -382,30 +382,39 @@ NR.SKATE_LEVELS = [
     landmark: { name: 'NORTH CALDWELL', wall: [198, 190, 172], roof: [124, 62, 54], door: [120, 86, 52], ahead: 4, side: 7, width: 9, height: 5.6, decor: 'house' },
     rails: [[-8,-4,8,-4,.8,0],[-12,6,-12,12,.6,0],[4,6,10,6,.5,1]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
     ramps: [{ x: 0, z: 0, hw: 2, hd: 1.4, h: .7, kind: 0 }], obs: [{ x0: -9, z0: 8, x1: -6, z1: 11, h: .5 }],
-    letters: [[-6,1.6,-8],[0,2.6,0],[8,1.6,6],[-14,2,10],[12,2.4,-6],[0,4.5,13],[0,4.5,-13]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
+    letters: [[-6,1.6,-8],[0,2.6,0],[8,1.6,6],[-14,2,10],[12,2.4,-6],[0,2.6,13],[0,2.6,-13]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
     goals: [{ type: 'score', text: 'SCORE 1,800' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'grind', n: 60, text: 'GRIND 1 SECOND' }] },
   { name: "SATRIALE'S", title: "SATRIALE'S", seconds: 150, goal: 3000, qh: 0,
     c: { sky0: [120,162,202], sky1: [242,214,178], slab: [126,120,108], walls: [176,74,58], deck: [120,74,52] }, spawn: { x: -3, z: -8 }, yaw: 0,
     landmark: { name: "SATRIALE'S", wall: [152, 96, 78], roof: [236, 226, 200], door: [154, 122, 82], ahead: 4, side: 7, width: 9, height: 5.6, decor: 'deli' },
     rails: [[-12,-6,-2,-6,.7,0],[2,5,12,5,.8,0],[-14,3,-14,10,.6,0],[0,10,6,10,.5,1]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
     ramps: [{ x: 0, z: 2, hw: 2.6, hd: 1.6, h: .8, kind: 0 }], obs: [{ x0: -10, z0: -1, x1: -7, z1: 2, h: 1.2 }],
-    letters: [[-8,1.6,-6],[0,2.2,0],[8,1.6,6],[-14,2,10],[13,2.4,-4],[0,4.2,13],[0,4.2,-12]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
+    letters: [[-8,1.6,-6],[0,2.2,0],[8,1.6,6],[-14,2,10],[13,2.4,-4],[0,2.6,13],[0,2.6,-12]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
     goals: [{ type: 'score', text: 'SCORE 3,000' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'combo', n: 5, text: '5-TRICK COMBO' }] },
   { name: 'BADA BING', title: 'BADA BING', seconds: 180, goal: 4500, qh: 2.2,
     c: { sky0: [24,12,36], sky1: [112,36,72], slab: [76,64,84], walls: [58,24,48], deck: [62,30,46] }, spawn: { x: -3.5, z: 8 }, yaw: 180,
     landmark: { name: 'BADA BING', wall: [62, 56, 78], roof: [220, 66, 210], door: [252, 206, 120], ahead: 4, side: 7, width: 9, height: 5.6, decor: 'club' },
     rails: [[-10,-5,-2,-5,.8,0],[3,5,11,5,.8,0],[-14,0,-14,8,.7,0],[6,-8,12,-8,.5,1]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
     ramps: [{ x: 0, z: 0, hw: 3, hd: 2.4, h: 1, kind: 1 }], obs: [{ x0: 7, z0: 2, x1: 10, z1: 5, h: 1.1 }],
-    letters: [[-9,1.6,5],[0,2.2,0],[9,1.6,-5],[-14,2.4,0],[14,2.4,0],[0,5,13],[0,5,-13]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
+    letters: [[-9,1.6,5],[0,2.2,0],[9,1.6,-5],[-14,2.4,0],[14,2.4,0],[0,2.6,13],[0,2.6,-13]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
     goals: [{ type: 'score', text: 'SCORE 4,500' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'spin', n: 4, text: 'LAND A 720' }] },
   { name: 'WASTE MANAGEMENT', title: 'WASTE MANAGEMENT', seconds: 180, goal: 7000, qh: 0,
     c: { sky0: [74,74,108], sky1: [232,154,104], slab: [112,86,62], walls: [148,116,64], deck: [86,66,46] }, spawn: { x: 0, z: -9 }, yaw: 0,
     landmark: { name: 'WASTE MANAGEMENT', wall: [96, 118, 104], roof: [226, 196, 70], door: [92, 92, 98], ahead: 4, side: 7, width: 9, height: 5.6, decor: 'depot' },
     rails: [[-12,-5,-4,-5,.7,0],[3,5,12,5,.7,0],[-14,8,-4,8,.8,0],[5,-9,11,-9,.5,1]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
     ramps: [{ x: 0, z: -1, hw: 2.4, hd: 1.8, h: .9, kind: 0 }], obs: [{ x0: -9, z0: 2, x1: -6, z1: 5, h: 1.4 }, { x0: 7, z0: 9, x1: 9, z1: 12, h: 1.2 }],
-    letters: [[-8,1.6,-6],[0,2.4,0],[8,1.6,6],[-14,2.2,11],[13,2.4,-4],[0,4.6,13],[0,4.6,-12]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
+    letters: [[-8,1.6,-6],[0,2.4,0],[8,1.6,6],[-14,2.2,11],[13,2.4,-4],[0,2.6,13],[0,2.6,-12]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
     goals: [{ type: 'score', text: 'SCORE 7,000' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'manual', n: 180, text: 'MANUAL 3 SECONDS' }] }
 ];
+/* The fifth level, the mall: two storeys, escalators, a fountain jump. The park blob carries colours, spawn, letters, rails and the planters; the
+   engine builds the building itself (skate3d.c, geo_mall) when it reads the fifth record, so the shell, deck and fountain are code, not data. */
+NR.SKATE_MALL = { name: 'THE MALL', title: 'THE MALL', seconds: 240, goal: 9000, qh: 0,
+    c: { sky0: [226,230,238], sky1: [186,192,208], slab: [214,208,194], walls: [214,208,196], deck: [150,130,100] }, spawn: { x: 0, z: 11 }, yaw: 180,
+    landmark: { name: 'THE MALL', wall: [214, 208, 196], roof: [90, 90, 110], door: [200, 220, 240], ahead: 40, side: 40, width: 9, height: 5.6, decor: 'house' },
+    rails: [[-13,8,-7,8,.6,1],[7,8,13,8,.6,1],[-16,-2,-16,5,.5,0]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
+    ramps: [{ x: 12.5, z: -1, hw: 2, hd: 1.4, h: .7, kind: 0 }], obs: [{ x0: -9, z0: 3.5, x1: -6.5, z1: 5.5, h: .8 }, { x0: 6.5, z0: 3.5, x1: 9, z1: 5.5, h: .8 }],
+    letters: [[-13,1.6,7],[13,1.6,7],[0,2.4,-1],[-6,1.6,10],[-10,4.4,-9],[0,4.4,-11],[10,4.4,-9]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
+    goals: [{ type: 'score', text: 'SCORE 9,000' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'combo', n: 7, text: '7-TRICK COMBO' }] };
 /* ---- the four campaign levels as project data ----
  * The four parks used to be a constant in this file. They now live in the project (P.dsLevels), so a person can change
  * each level's park, goals, seconds, spawn and title on screen and the DS / N64 / PC builds use what they see. These
@@ -478,10 +487,10 @@ NR.skatePark = sp => {
     for (let k = 0; k < 7; k++) { const l = (sp.letters || [])[k] || { x: 0, y: 2, z: 0 }, o = 180 + k * 6; s16(o, l.x); s16(o + 2, l.y); s16(o + 4, l.z); }
     return b;
 };
-/* DS campaign ('SKLV'): header (count, version, 0, 0) + up to four 336-byte levels. A level is title[24],
+/* DS campaign ('SKLV'): header (count, version, 0, 0) + up to five 336-byte levels. A level is title[24],
    seconds u16, score goal u16, the 224-byte park blob, then three goals (type u8, value u16, text[24]). */
 NR.skateCampaign = levels => {
-    const list = (levels && levels.length ? levels : NR.SKATE_LEVELS).slice(0, 4), REC = 336, data = new Uint8Array(4 + REC * list.length), GT = { score: 0, letters: 1, obstacle: 2, combo: 3, grind: 4, manual: 5, spin: 6 };
+    const list = (levels && levels.length ? levels : NR.SKATE_LEVELS).slice(0, 5), REC = 336, data = new Uint8Array(4 + REC * list.length), GT = { score: 0, letters: 1, obstacle: 2, combo: 3, grind: 4, manual: 5, spin: 6 };
     data[0] = list.length; data[1] = 1;
     list.forEach((L, i) => {
         const o = 4 + i * REC, put = (at, s, n) => { const t = String(s || '').toUpperCase().slice(0, n - 1); for (let k = 0; k < t.length; k++) data[at + k] = t.charCodeAt(k) & 127; };

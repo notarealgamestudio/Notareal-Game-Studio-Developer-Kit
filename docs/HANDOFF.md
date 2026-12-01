@@ -116,15 +116,25 @@ ships an old app:
 | Generated file | Built from | How |
 |---|---|---|
 | `ds/dist/notareal_studio.html` (gitignored) | `ds/kit/*.js` + `ds/editor/*.js` + `editor.html` | `cd ds && python3 editor/build_editor.py` |
-| `launcher/studio.html` (tracked, 14.8 MB) | a copy of `ds/dist/notareal_studio.html` | `launcher/build_desktop.sh` / `build_exe.sh` copy it in |
-| `launcher/desktop/launcher.cjs` (tracked, 18 MB) | `launcher/server.js` + its requires | esbuild in `build_desktop.sh` |
-| `downloads/NotarealStudio_Desktop_Windows.zip.part0-2` | the packaged Electron app | `launcher/build_desktop.sh` |
+| `launcher/studio.html` (tracked, 15.2 MB) | a copy of `ds/dist/notareal_studio.html` | `launcher/build_desktop.sh` / `build_exe.sh` copy it in |
+| `launcher/desktop/launcher.cjs` (tracked, 19.1 MB) | `launcher/server.js` + its requires, with `studio.html` inlined as text | esbuild in `build_desktop.sh` |
+| `downloads/NotarealStudio_Desktop_Windows.zip.part0-2` (163.8 MB in total) | the packaged Electron app | `launcher/build_desktop.sh`, then `split` |
 
-`launcher/studio.html` still carries `NR_BUILD="2026-11-30 14:12 UTC"`, i.e. it predates the Cruise 64 and
-MIDI work. That is expected until someone rebuilds it; it is not a place to make a change.
+All three were rebuilt from the current sources on 1 December 2026: `launcher/studio.html` and the copy inside
+`launcher/desktop/launcher.cjs` carry `NR_BUILD="2026-12-01 15:09 UTC"`, and the zip in `downloads/` is
+163,839,687 bytes split into 73,400,320 / 73,400,320 / 17,039,047. They go stale again the moment you change
+`ds/kit/*.js`, `ds/editor/*.js` or `launcher/server.js`, and they are never the place to make a change. To
+refresh them:
 
-Change source (`ds/editor/*.js`, `ds/kit/*.js`, `launcher/server.js`), then rebuild if the task needs the
-bundled app.
+```sh
+cd ds && python3 editor/build_editor.py
+cd launcher && TOOLS=/tmp/ntools ELEC=/tmp/elec EVER=45.4.1 bash build_desktop.sh
+cd .. && split -b 73400320 -d -a 1 dist/NotarealStudio_Desktop_Windows.zip \
+    ../downloads/NotarealStudio_Desktop_Windows.zip.part
+```
+
+`build_desktop.sh` needs esbuild, `resedit` and `pe-library` in `$TOOLS`, and the Electron 45.4.1 win32-x64 zip
+in `$ELEC`. Commit the rebuilt copies with the source change that made them necessary, not separately.
 
 ---
 
@@ -210,7 +220,8 @@ So `ds/VERSION` is stale and no doc states the shipped version correctly. Use th
 - **ROM libraries** `ds/library/rom_libraries/`: v0.9 (19 Nov), v0.14 (newest full, 767 ROM-source files),
   v0.17 (incremental, dev kit v1.5, needs v0.14 for ROM sources). Unzipped by nobody; nothing in the app reads
   them yet. `README.md` inside that folder explains the contents.
-- Last release on disk (`downloads/`): v1.32 Windows package; its studio bundle predates everything in §4.
+- Last release on disk (`downloads/`): `v1.59` Windows package, rebuilt 1 December 2026 from this tree. Its
+  inlined studio bundle carries `NR_BUILD="2026-12-01 15:09 UTC"`, so it does include the work in §4.
 
 ---
 

@@ -246,7 +246,12 @@ S_(lambda d, W, H: (d.rectangle((0, 0, W, H), fill=5), d.polygon([(W * 0.3, 0), 
 S_(lambda d, W, H: (tee(d, W, H), [d.polygon([(W * k / 8, H), (W * (k + 0.5) / 8, H * 0.7), (W * (k + 1) / 8, H)], fill=2 if k % 2 else 6) for k in range(8)]))
 S_(lambda d, W, H: (tee(d, W, H), d.polygon([(W * 0.5, H * 0.2), (W * 0.58, H * 0.42), (W * 0.82, H * 0.42), (W * 0.62, H * 0.56), (W * 0.7, H * 0.8), (W * 0.5, H * 0.65), (W * 0.3, H * 0.8), (W * 0.38, H * 0.56), (W * 0.18, H * 0.42), (W * 0.42, H * 0.42)], fill=2)))
 S_(lambda d, W, H: (d.rectangle((0, 0, W, H * 0.62), fill=1), d.polygon([(W * 0.35, 0), (W * 0.65, 0), (W * 0.5, H * 0.18)], fill=0), d.rectangle((0, H * 0.58, W, H * 0.62), fill=2)))      # crop top
-S_(lambda d, W, H: (d.rectangle((W * 0.05, 0, W * 0.95, H * 0.5), fill=1), d.ellipse((W * 0.2, 0, W * 0.5, H * 0.45), fill=0), d.ellipse((W * 0.5, 0, W * 0.8, H * 0.45), fill=0), d.rectangle((W * 0.05, H * 0.46, W * 0.95, H * 0.52), fill=2)))   # sports bra
+def _bikini(d, W, H):
+    d.rectangle((0, 0, W, H * 0.44), fill=1)
+    d.rectangle((W * 0.47, 0, W * 0.53, H * 0.2), fill=0)               # gap between the cups at the top
+    d.polygon([(W * 0.0, 0), (W * 0.12, 0), (W * 0.05, H * 0.44)], fill=0); d.polygon([(W * 1.0, 0), (W * 0.88, 0), (W * 0.95, H * 0.44)], fill=0)
+    d.rectangle((0, H * 0.4, W, H * 0.46), fill=2)                       # band under the bust
+S_(_bikini)
 S_(lambda d, W, H: (tee(d, W, H), d.line((W * 0.15, 0, W * 0.85, H), fill=5, width=3 * S), d.line((W * 0.85, 0, W * 0.15, H), fill=5, width=3 * S)))                        # X straps
 S_(lambda d, W, H: (tee(d, W, H), [d.ellipse((W * 0.2 + k * W * 0.15, H * 0.2 + (k % 2) * H * 0.28, W * 0.3 + k * W * 0.15, H * 0.3 + (k % 2) * H * 0.28), fill=2) for k in range(4)]))   # dots
 S_(lambda d, W, H: (tee(d, W, H), d.ellipse((W * 0.3, H * 0.2, W * 0.7, H * 0.62), fill=4), d.ellipse((W * 0.38, H * 0.3, W * 0.47, H * 0.4), fill=5), d.ellipse((W * 0.53, H * 0.3, W * 0.62, H * 0.4), fill=5), d.rectangle((W * 0.42, H * 0.5, W * 0.58, H * 0.57), fill=5)))  # skull

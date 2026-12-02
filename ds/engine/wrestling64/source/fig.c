@@ -410,7 +410,7 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
     /* hair */
     {
         FV hy = m_app(Rh, Y); unsigned short hc = lk->hair; int st2 = lk->hairstyle;
-        FV top0 = v_add(hc0, v_mul(hy, 0.15f * sc)), top1 = v_add(hc1, v_mul(hy, 0.025f * sc));
+        FV top0 = v_add(hc0, v_mul(hy, 0.165f * sc)), top1 = v_add(hc1, v_mul(hy, 0.025f * sc));
         if (st2 != 5) {
             float k = st2 == 7 ? 1.22f : 1.06f;
             prism(v_sub(top0, v_mul(hz, 0.012f * sc)), top1, hx, hz, hwid * k, hdep * k, hwid * 0.9f * k, hdep * 0.92f * k, 8, 1, hc);
@@ -546,7 +546,7 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
         if (v_dot(nz, (FV){ cam[0] - fcw.x, cam[1] - fcw.y, cam[2] - fcw.z }) > 0.05f) {
             if (lk->faceimg && fig_tex_hook) {           /* the face image wrapped round the front of the skull: 7 columns x 2 rows that follow the head's profile */
                 enum { FC = 7, FR = 2 }; const float smax = 0.95f; int ft = lk->facetw ? lk->facetw : FACE_W;
-                float ytop = 0.213f * sc, ybot = 0.006f * sc, ymid = 0.11f * sc;
+                float ytop = 0.178f * sc, ybot = 0.006f * sc, ymid = 0.095f * sc;
                 for (int r = 0; r < FR; r++) for (int c = 0; c < FC; c++) {
                     float s0 = -smax + 2 * smax * c / FC, s1 = -smax + 2 * smax * (c + 1) / FC, sm = (s0 + s1) * 0.5f;
                     float t0 = asinf(s0), t1 = asinf(s1), tm = asinf(sm);

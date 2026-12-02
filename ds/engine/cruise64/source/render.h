@@ -279,7 +279,9 @@ static void draw_car_model(int style, u16 paint, int braking, int nitro, int lod
         V3 bl0 = car_xf(-a->wb, a->yb, a->z), br0 = car_xf(a->wb, a->yb, a->z), bl1 = car_xf(-b->wb, b->yb, b->z), br1 = car_xf(b->wb, b->yb, b->z);
         int windshield = lod < 2 && (i == 2), rear = lod < 2 && (i == 4), roof = lod < 2 ? (i == 3) : si == 1;
         cq(tl0, tr0, tr1, tl1, C, (windshield || rear) ? glass : paint, 1, fog);
-        if (roof) { /* roof stays paint */ }
+        if (lod < 2 && !windshield && !rear && (i <= 1 || i >= 5 || roof)) { /* racing stripe down bonnet, roof and boot */
+            float sw0 = a->wt * 0.2f, sw1 = b->wt * 0.2f; u16 stripe = art_mix(paint, art_rgb(31, 31, 31), 22);
+            cq(car_xf(-sw0, a->yt + 0.006f, a->z), car_xf(sw0, a->yt + 0.006f, a->z), car_xf(sw1, b->yt + 0.006f, b->z), car_xf(-sw1, b->yt + 0.006f, b->z), C, stripe, 1, fog); }
         if (cab) { cq(kl0, tl0, tl1, kl1, C, glass, 1, fog); cq(kr0, tr0, tr1, kr1, C, glass, 1, fog); } else { cq(kl0, tl0, tl1, kl1, C, paint, 1, fog); cq(kr0, tr0, tr1, kr1, C, paint, 1, fog); }
         cq(bl0, kl0, kl1, bl1, C, paint, 1, fog); cq(br0, kr0, kr1, br1, C, paint, 1, fog);
         if (lod == 0 && i != 0 && i != 6) { /* side crease and sill trim */ V3 s0 = car_xf(-a->wb - 0.005f, a->yb + 0.05f, a->z), s1 = car_xf(-a->wb - 0.005f, a->yb + 0.16f, a->z), s2 = car_xf(-b->wb - 0.005f, b->yb + 0.16f, b->z), s3 = car_xf(-b->wb - 0.005f, b->yb + 0.05f, b->z); cq(s0, s1, s2, s3, C, trim, 0, fog);
@@ -292,6 +294,7 @@ static void draw_car_model(int style, u16 paint, int braking, int nitro, int lod
       u16 tail = braking ? art_rgb(31, 4, 3) : art_rgb(19, 2, 2), head = art_rgb(31, 30, 22); float hy0 = f->yb + (f->yt - f->yb) * 0.45f, hy1 = f->yb + (f->yt - f->yb) * 0.85f, ty0 = b->yb + (b->yt - b->yb) * 0.4f, ty1 = b->yb + (b->yt - b->yb) * 0.88f;
       for (int s = -1; s <= 1; s += 2) { float x0 = s * f->wb * 0.52f, x1 = s * f->wb * 0.9f; cq(car_xf(x0, hy0, f->z + 0.01f), car_xf(x1, hy0, f->z + 0.01f), car_xf(x1, hy1, f->z + 0.01f), car_xf(x0, hy1, f->z + 0.01f), C, head, 0, fog);
           float t0 = s * b->wb * 0.5f, t1 = s * b->wb * 0.92f; cq(car_xf(t0, ty0, b->z - 0.01f), car_xf(t1, ty0, b->z - 0.01f), car_xf(t1, ty1, b->z - 0.01f), car_xf(t0, ty1, b->z - 0.01f), C, tail, 0, fog); }
+      if (lod < 2) { /* dark grille and lower intake on the nose */ float gz = f->z + 0.012f; cq(car_xf(-f->wb * 0.4f, f->yb + (f->yt - f->yb) * 0.12f, gz), car_xf(f->wb * 0.4f, f->yb + (f->yt - f->yb) * 0.12f, gz), car_xf(f->wb * 0.4f, f->yb + (f->yt - f->yb) * 0.4f, gz), car_xf(-f->wb * 0.4f, f->yb + (f->yt - f->yb) * 0.4f, gz), C, art_rgb(2, 2, 3), 0, fog); }
       if (lod == 0) { cq(car_xf(-0.28f, ty0, b->z - 0.012f), car_xf(0.28f, ty0, b->z - 0.012f), car_xf(0.28f, ty0 + 0.14f, b->z - 0.012f), car_xf(-0.28f, ty0 + 0.14f, b->z - 0.012f), C, art_rgb(28, 28, 24), 0, fog);
           if (ENV.night) { /* head and tail light glow on the road */ V3 g0 = car_xf(-0.8f, 0.02f, f->z + 0.3f), g1 = car_xf(0.8f, 0.02f, f->z + 0.3f), g2 = car_xf(1.1f, 0.02f, f->z + 9.0f), g3 = car_xf(-1.1f, 0.02f, f->z + 9.0f); V3 pp[4] = { g0, g1, g2, g3 }; flat_poly(pp, 4, art_rgb(31, 30, 20), 2, fog); } } }
     /* wing, exhaust, nitro flame */

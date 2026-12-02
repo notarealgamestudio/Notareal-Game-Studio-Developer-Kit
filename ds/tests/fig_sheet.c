@@ -16,7 +16,7 @@ static void emit_gou(const FV *p, const int *lit, int n, unsigned short col, voi
 static void emit_tex(const FV *p, const float (*uv)[2], const int *lit, int n, const unsigned short *tex, int tw, int th, void *ud) { (void)ud; V3 q[26]; for (int i = 0; i < n && i < 26; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly_tex(q, uv, lit, n, tex, tw, th); }
 static FigLook look(int fem, int variant) {
     FigLook l; memset(&l, 0, sizeof l);
-    l.skin = fem ? 0xDF5E : 0xB637; l.hair = variant ? 0xCA31 : 0x8843; l.top = fem ? 0x8000 | 28 | (4 << 5) | (10 << 10) : 0x8000 | 6 | (12 << 5) | (26 << 10);
+    l.skin = fem ? 0xD2FD : 0xB637; l.hair = variant ? 0xCA31 : 0x8843; l.top = fem ? 0x8000 | 28 | (4 << 5) | (10 << 10) : 0x8000 | 6 | (12 << 5) | (26 << 10);
     l.pants = fem ? 0x8000 | 26 | (4 << 5) | (8 << 10) : 0x8000 | 24 | (4 << 5) | (6 << 10); l.boots = 0x8000 | 3 | (3 << 5) | (4 << 10); l.accent = 0x8000 | 30 | (24 << 5) | (6 << 10);
     l.hairstyle = fem ? 2 : variant; l.female = fem; l.topkind = fem ? 1 : 0; l.bulk = fem ? 0.95f : 1.2f; l.height = fem ? 0.95f : 1.02f;
     { static unsigned short SHT[2][1024], TRK[2][1024]; unsigned short pal[8] = { 0, fem ? 0x8000 | 28 | (4 << 5) | (10 << 10) : 0x8000 | 6 | (12 << 5) | (26 << 10), 0x8000 | 28 | (22 << 5) | (6 << 10), 0, 0x7fff, 0x8421, 0x8000 | 28 | (22 << 5) | (6 << 10), 0 };

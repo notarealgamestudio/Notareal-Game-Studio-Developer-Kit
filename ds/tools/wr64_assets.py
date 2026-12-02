@@ -11,7 +11,7 @@ FONT = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 def font(sz): return ImageFont.truetype(FONT, int(sz))
 def c555(r, g, b): return 0x8000 | (r >> 3) | ((g >> 3) << 5) | ((b >> 3) << 10)
 def from555(v): return ((v & 31) << 3 | 7, ((v >> 5) & 31) << 3 | 7, ((v >> 10) & 31) << 3 | 7)
-SKIN = [0xDF5E, 0xCEFC, 0xC29A, 0xB637, 0xA5D3, 0x9D50, 0x950C, 0x90C9]       # main.c skin_color()
+SKIN = [0xD2FD, 0xCEFC, 0xC29A, 0xB637, 0xA5D3, 0x9D50, 0x950C, 0x90C9]       # main.c skin_color()
 HAIR = [0x8843, 0x8CA7, 0x950C, 0x9D91, 0xB6DA, 0x94D2, 0xCA31, 0xF7BD]
 def down(im, w, h): return im.resize((w, h), Image.LANCZOS)
 def to555(im):
@@ -41,7 +41,7 @@ def _ov(im, fn, blur=0):
     L = Image.new('RGBA', im.size, (0, 0, 0, 0)); fn(ImageDraw.Draw(L))
     if blur: L = L.filter(ImageFilter.GaussianBlur(blur))
     return Image.alpha_composite(im, L)
-def _render_base(sk, N, fem, seed, blush=False):
+def _render_base(sk, N, fem, seed, blush=False, grp=0):
     """a lit head-on face: a height field (brow, sockets, nose, cheekbones, lips, chin) shaded from the upper left"""
     yy, xx = np.mgrid[0:N, 0:N]; u = (xx + .5) / N * 2 - 1; v = (yy + .5) / N * 2 - 1
     a = (0.78 if fem else 0.86) * (1 - (0.22 if fem else 0.14) * np.clip(v - 0.25, 0, 1.2)); b = 0.96
@@ -54,13 +54,15 @@ def _render_base(sk, N, fem, seed, blush=False):
         H += _g(u, v, sg * 0.55, 0.14, 0.17, 0.15) * 0.08           # cheekbones
         H += _g(u, v, sg * 0.14, 0.34, 0.06, 0.05) * 0.11          # nostril wings
         H -= _g(u, v, sg * 0.30, 0.43, 0.04, 0.16) * 0.04           # nasolabial fold
-    H += _g(u, v, 0, 0.12, 0.07, 0.32) * 0.20 + _g(u, v, 0, 0.31, 0.10, 0.07) * 0.20     # nose bridge, tip
-    H += _g(u, v, 0, 0.545, 0.17, 0.045) * 0.05 + _g(u, v, 0, 0.645, 0.15, 0.05) * (0.09 if fem else 0.07)   # lips
+    nw = (0.062, 0.075, 0.09, 0.105)[grp]; na = (0.17, 0.18, 0.19, 0.2)[grp]; tw_ = (0.085, 0.105, 0.13, 0.15)[grp]
+    H += _g(u, v, 0, 0.12, nw, 0.32) * na + _g(u, v, 0, 0.31, tw_, 0.07) * 0.2      # nose bridge, tip (wider and flatter-bridged by group)
+    for sg in (-1, 1): H += _g(u, v, sg * (0.14 + 0.02 * grp), 0.34, 0.05 + 0.012 * grp, 0.05) * 0.05 * (1 + grp * 0.5)   # fuller nostril wings
+    H += _g(u, v, 0, 0.545, 0.17, 0.045 + 0.008 * grp) * (0.03 + 0.03 * grp) + _g(u, v, 0, 0.645, 0.15, 0.05 + 0.008 * grp) * ((0.08 if fem else 0.06) + 0.035 * grp)   # lips
     H -= _g(u, v, 0, 0.598, 0.2, 0.012) * 0.09                       # mouth groove
     H += _g(u, v, 0, 0.80, 0.16, 0.09) * 0.09 - _g(u, v, 0, 0.73, 0.14, 0.03) * 0.04   # chin
     k = N / 2.0; dv, du = np.gradient(H); n = np.dstack([-du * k * 0.9, -dv * k * 0.9, np.ones_like(H)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
     L = np.array([-0.42, -0.55, 0.72]); L /= np.linalg.norm(L); diff = np.clip(n @ L, 0, 1)
-    sh = 0.36 + 0.82 * diff; ao = 1 - np.clip((_blur(H * 0.5 + 0.5, N * 0.02) - (H * 0.5 + 0.5)) * 5, 0, 0.35)
+    sh = 0.36 + 0.07 * grp + 0.82 * diff; ao = 1 - np.clip((_blur(H * 0.5 + 0.5, N * 0.02) - (H * 0.5 + 0.5)) * 5, 0, 0.35)
     rim = 0.80 + 0.20 * np.clip(np.sqrt(np.clip(1 - r2, 0, 1)) * 3, 0, 1)
     sh = sh * ao * rim
     col = np.array(sk, float)[None, None, :] * sh[..., None]
@@ -73,15 +75,16 @@ def _arr_img(col, inside):
     al = np.where(inside, 255, 0).astype('uint8'); return Image.fromarray(np.dstack([col.astype('uint8'), al]), 'RGBA')
 def draw_face(skin555, style, seed=0):
     R = random.Random(seed * 131 + 7); FN = 48; N = FN * 8
+    sidx = SKIN.index(skin555) if skin555 in SKIN else 0; grp = (0, 0, 1, 1, 2, 2, 3, 3)[sidx]
     fem = style in ('woman', 'glam'); sk = from555(skin555); lo = shade_rgb(sk, 0.62); dk = shade_rgb(sk, 0.38)
     X = lambda u: (u + 1) / 2 * N
     Y = lambda v: (v + 1) / 2 * N
     base_sk = sk; lucha = style == 'luchador'
     if lucha: base_sk = (196, 30, 44)
-    col, inside, (uu, vv, H) = _render_base(base_sk, N, fem, seed, blush=fem)
+    col, inside, (uu, vv, H) = _render_base(base_sk, N, fem, seed, blush=fem, grp=grp)
     im = _arr_img(col, inside)
     if lucha:
-        scol, _, _ = _render_base(sk, N, fem, seed)
+        scol, _, _ = _render_base(sk, N, fem, seed, grp=grp)
         hole = Image.new('L', (N, N), 0); hd = ImageDraw.Draw(hole)
         for sg in (-1, 1): hd.ellipse((X(sg * .38 - .17), Y(-.14 - .105), X(sg * .38 + .17), Y(-.14 + .105)), fill=255)
         hd.ellipse((X(-.2), Y(.52), X(.2), Y(.72)), fill=255); hole = hole.filter(ImageFilter.GaussianBlur(N * 0.004))
@@ -92,7 +95,7 @@ def draw_face(skin555, style, seed=0):
                 d.line([(X(sg * .38 - .2), Y(-.14 - .1)), (X(sg * .38 + .2), Y(-.14 - .13)), (X(sg * .38 + .19), Y(-.14 + .12)), (X(sg * .38 - .19), Y(-.14 + .11)), (X(sg * .38 - .2), Y(-.14 - .1))], fill=(236, 196, 40, 255), width=int(N * .018))
             d.ellipse((X(-.22), Y(.5), X(.22), Y(.74)), outline=(236, 196, 40, 255), width=int(N * .018))
         im = _ov(im, gold)
-    hairc = shade_rgb(from555(HAIR[(seed // 12) % 8]), 0.55)
+    hairc = ((74, 50, 34), (58, 40, 28), (34, 24, 20), (22, 16, 14))[grp]
     skull = style == 'skull'
     if skull:
         sc, _, _ = _render_base((232, 230, 218), N, False, seed)
@@ -129,7 +132,7 @@ def draw_face(skin555, style, seed=0):
     if not skull and style not in ('shades',):
         L = Image.new('RGBA', (N, N), (0, 0, 0, 0)); eyes(ImageDraw.Draw(L)); em = L.split()[3]
         im = Image.alpha_composite(im, L)
-        irc = [(66, 96, 150), (92, 62, 34), (62, 112, 84), (74, 56, 40)][seed % 4]
+        irc = [[(66, 96, 150), (92, 62, 34), (62, 112, 84), (74, 56, 40)], [(92, 62, 34), (74, 56, 40), (62, 112, 84), (92, 62, 34)], [(74, 50, 30), (60, 40, 26), (74, 50, 30), (60, 40, 26)], [(56, 36, 22), (48, 32, 20), (56, 36, 22), (48, 32, 20)]][grp][seed % 4]
         def iris(d):
             for sg in (-1, 1):
                 cx = sg * 0.38 - sg * 0.012; r = 0.068
@@ -171,14 +174,14 @@ def draw_face(skin555, style, seed=0):
         im = _ov(im, sk_, blur=N * 0.002)
     # ---- mouth
     else:
-        my = 0.598; mw = 0.17 if not fem else 0.15
+        my = 0.598; mw = (0.17 if not fem else 0.15) * (1 + 0.07 * grp)
         lipc = shade_rgb(tuple(int(sk[i] * 0.6 + (150, 66, 70)[i] * 0.4) for i in range(3)), 0.95)
         if fem: lipc = tuple(int(sk[i] * 0.45 + (196, 70, 88)[i] * 0.55) for i in range(3))
         if style == 'glam': lipc = (178, 24, 62)
         def lips(d):
             up = [(X(-mw), Y(my)), (X(-mw * .5), Y(my - .03)), (X(-mw * .16), Y(my - .042)), (X(0), Y(my - .026)), (X(mw * .16), Y(my - .042)), (X(mw * .5), Y(my - .03)), (X(mw), Y(my)), (X(0), Y(my + .004))]
             d.polygon(up, fill=shade_rgb(lipc, 0.85) + (255,))
-            lowh = 0.062 if not fem else 0.074
+            lowh = (0.062 if not fem else 0.074) * (1 + 0.16 * grp)
             lw_ = [(X(-mw), Y(my)), (X(0), Y(my + .004)), (X(mw), Y(my)), (X(mw * .7), Y(my + lowh * .85)), (X(0), Y(my + lowh)), (X(-mw * .7), Y(my + lowh * .85))]
             d.polygon(lw_, fill=shade_rgb(lipc, 1.1) + (255,))
             d.ellipse((X(-mw * .35), Y(my + .012), X(mw * .35), Y(my + lowh * .5)), fill=shade_rgb(lipc, 1.35) + (150,))

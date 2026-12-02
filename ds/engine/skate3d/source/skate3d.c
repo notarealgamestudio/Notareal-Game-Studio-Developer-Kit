@@ -1551,28 +1551,86 @@ static const char *level_name(int i)
     if (i < 0 || i >= CAMP_N) i = 0;
     return CAMP[i][0] ? (const char *)CAMP[i] : "GLORIFIED CREW";
 }
+/* menu backdrop: waterfront skyline at dusk, a suspension bridge, lit water, and the Bada Bing sign + doorway */
+#include "title_logo.h"
+static void title_bg(void)
+{
+    for (int y = 0; y < 124; y++) {                                             /* dusk sky, violet -> orange at the horizon */
+        int r = 4 + y / 8, g = 2 + y / 14, b = 14 + y / 12;
+        if (y > 70) { r += (y - 70) / 3; g += (y - 70) / 6; b -= (y - 70) / 8; }
+        if (r > 31) r = 31; if (g > 31) g = 31; if (b < 0) b = 0; if (b > 31) b = 31;
+        fill_rect(fb, 0, y, 256, y + 1, RGB15(r, g, b));
+    }
+    for (int i = 0; i < 28; i++) { int x = (i * 71) % 250 + 3, y = (i * 37) % 60 + 2; fill_rect(fb, x, y, x + 1, y + 1, RGB15(24, 24, 20)); }
+    for (int i = 0; i < 14; i++) {                                              /* far skyline, hazy */
+        int x = i * 20 - 4, h = 14 + ((i * 53) % 5) * 6;
+        fill_rect(fb, x, 124 - h, x + 16, 124, RGB15(9, 7, 14));
+    }
+    /* bridge: two towers, deck, sagging cables, hangers */
+    fill_rect(fb, 70, 120, 200, 122, RGB15(4, 4, 8));
+    for (int t = 0; t < 2; t++) {
+        int tx = t ? 168 : 100;
+        fill_rect(fb, tx, 84, tx + 3, 124, RGB15(4, 4, 8)); fill_rect(fb, tx - 1, 84, tx + 4, 86, RGB15(4, 4, 8));
+        fill_rect(fb, tx, 100, tx + 3, 102, RGB15(8, 6, 12));
+    }
+    for (int x = 70; x < 200; x++) {
+        int d = (x - 134) * (x - 134) / 90, y;
+        y = 112 + (d > 28 ? 28 : d) - 12 + 2; if (x > 101 && x < 169) y = 86 + ((x - 134) * (x - 134)) / 90 * 1;
+        if (y > 120) y = 120; if (y < 86) y = 86;
+        fill_rect(fb, x, y, x + 1, y + 1, RGB15(6, 5, 10));
+        if (x % 7 == 0 && y < 119) fill_rect(fb, x, y, x + 1, 120, RGB15(6, 5, 10));
+        if (x % 5 == 0) fill_rect(fb, x, 118, x + 1, 119, RGB15(30, 24, 8));
+    }
+    for (int i = 0; i < 11; i++) {                                              /* near towers with lit windows; one stepped tower on the left */
+        int x = i * 25 - 6, h = 18 + ((i * 37) % 6) * 8, w = 18 + (i % 3) * 5;
+        if (x > 190) continue;
+        if (i == 1) { x = 26; w = 18; h = 70; }
+        fill_rect(fb, x, 130 - h, x + w, 130, RGB15(5, 5, 10));
+        if (i == 1) { fill_rect(fb, x + 4, 130 - h - 14, x + w - 4, 130 - h, RGB15(5, 5, 10)); fill_rect(fb, x + 7, 130 - h - 24, x + w - 7, 130 - h - 14, RGB15(5, 5, 10)); fill_rect(fb, x + w / 2, 130 - h - 34, x + w / 2 + 1, 130 - h - 24, RGB15(5, 5, 10)); }
+        for (int wy = 130 - h + 4; wy < 126; wy += 6) for (int wx = x + 3; wx < x + w - 3; wx += 5) if (((wx + wy * 3 + i) % 3) != 0) fill_rect(fb, wx, wy, wx + 2, wy + 3, RGB15(30, 22, 7));
+    }
+    fill_rect(fb, 0, 124, 256, 130, RGB15(5, 5, 9));                           /* shore */
+    for (int x = 2; x < 200; x += 6) fill_rect(fb, x, 126, x + 1, 127, RGB15(30, 22, 8));
+    for (int y = 130; y < 192; y++) {                                           /* water */
+        int k = (y - 130) / 8;
+        fill_rect(fb, 0, y, 256, y + 1, RGB15(3 + k / 2, 3 + k / 2, 12 - k / 2 > 5 ? 12 - k / 2 : 5));
+    }
+    for (int i = 0; i < 46; i++) {                                              /* window light shimmering in the water */
+        int x = (i * 41) % 200, len = 14 + (i * 7) % 26, sh = (((frame >> 3) + i) % 4) - 1;
+        for (int y = 132 + (i % 3); y < 132 + len; y += 3) {
+            int xx = x + sh * ((y >> 2) & 1);
+            fill_rect(fb, xx, y, xx + 2 + (i % 2), y + 1, (i % 3) ? RGB15(22, 16, 7) : RGB15(14, 10, 24));
+        }
+    }
+    {   /* Bada Bing: brick wall, neon sign, red doorway, rope line */
+        int fl = ((frame >> 4) % 11) == 0;
+        fill_rect(fb, 196, 54, 256, 150, RGB15(7, 3, 4));
+        for (int y = 56; y < 150; y += 6) fill_rect(fb, 196, y, 256, y + 1, RGB15(4, 2, 3));
+        fill_rect(fb, 200, 58, 254, 86, RGB15(3, 1, 4));
+        fill_rect(fb, 200, 58, 254, 59, RGB15(31, 8, 18)); fill_rect(fb, 200, 85, 254, 86, RGB15(31, 8, 18));
+        fill_rect(fb, 200, 58, 201, 86, RGB15(31, 8, 18)); fill_rect(fb, 253, 58, 254, 86, RGB15(31, 8, 18));
+        draw_text(fb, font_ui_bin, 206, 62, "BADA", fl ? RGB15(14, 4, 9) : RGB15(31, 12, 22));
+        draw_text(fb, font_ui_bin, 206, 73, "BING!", fl ? RGB15(14, 4, 9) : RGB15(31, 12, 22));
+        fill_rect(fb, 244, 66, 247, 69, RGB15(31, 12, 22)); fill_rect(fb, 243, 69, 248, 78, RGB15(31, 12, 22)); fill_rect(fb, 245, 78, 250, 80, RGB15(31, 12, 22));
+        fill_rect(fb, 202, 94, 254, 150, RGB15(21, 2, 5));                      /* red-lit doorway */
+        fill_rect(fb, 202, 94, 254, 96, RGB15(3, 2, 3)); fill_rect(fb, 226, 94, 229, 150, RGB15(3, 2, 3));
+        fill_rect(fb, 210, 112, 218, 150, RGB15(4, 1, 3)); fill_rect(fb, 211, 106, 217, 113, RGB15(4, 1, 3));    /* two silhouettes */
+        fill_rect(fb, 236, 108, 244, 150, RGB15(4, 1, 3)); fill_rect(fb, 237, 102, 243, 109, RGB15(4, 1, 3));
+    }
+    for (int y = 150; y < 192; y++) {                                           /* sidewalk, angled edge into the water */
+        int x0 = 190 - (y - 150) * 2; if (x0 < 60) x0 = 60;
+        fill_rect(fb, x0, y, 256, y + 1, y < 158 ? RGB15(11, 8, 13) : RGB15(9, 7, 11));
+    }
+    for (int i = 0; i < 4; i++) { int px = 168 + i * 20, py = 156 + i * 8; fill_rect(fb, px, py - 10, px + 2, py, RGB15(24, 24, 28)); fill_rect(fb, px - 1, py - 12, px + 3, py - 10, RGB15(26, 20, 6)); }
+}
 static int title_phase;                      /* 0 = PRESS START over the sandwich scene, 1 = the menu */
 static void title_paint(void)
 {
     u16 *real = fb; fb = ui_back;
-    for (int y = 0; y < 140; y++) {                                             /* dusk sky */
-        int r = 3 + y / 22, g = 2 + y / 34, b = 15 + y / 30;
-        if (y > 96) { r += (y - 96) / 5; g += (y - 96) / 9; b -= (y - 96) / 14; }
-        if (r > 31) r = 31; if (g > 31) g = 31; if (b < 0) b = 0;
-        fill_rect(fb, 0, y, 256, y + 1, RGB15(r, g, b));
-    }
-    for (int i = 0; i < 34; i++) { int x = (i * 71) % 250 + 3, y = (i * 37) % 86 + 3; fill_rect(fb, x, y, x + 1, y + 1, RGB15(24, 24, 20)); }
-    for (int i = 0; i < 11; i++) {                                              /* skyline */
-        int x = i * 25 - 6, h = 16 + ((i * 37) % 6) * 7, w = 18 + (i % 3) * 5;
-        fill_rect(fb, x, 140 - h, x + w, 140, RGB15(5, 5, 9));
-        for (int wy = 140 - h + 4; wy < 136; wy += 7) for (int wx = x + 3; wx < x + w - 3; wx += 5) if (((wx + wy + i) % 3) == 0) fill_rect(fb, wx, wy, wx + 2, wy + 3, RGB15(30, 22, 6));
-    }
-    fill_rect(fb, 0, 140, 256, 192, RGB15(9, 9, 11));                          /* the street */
-    for (int x = 0; x < 256; x += 32) fill_rect(fb, x, 168, x + 16, 170, RGB15(26, 26, 18));
-    draw_text_c(fb, font_big_bin, 128, 14, "TONY SOPRANO", RGB15(31, 31, 31));
-    draw_text_c(fb, font_big_bin, 128, 38, "PRO SKATER", RGB15(31, 26, 4));
-    fill_rect(fb, 52, 60, 204, 62, RGB15(31, 26, 4));
-    draw_text_c(fb, font_ui_bin, 128, 66, "GLORIFIED CREW", RGB15(238 >> 3, 100 >> 3, 40 >> 3));
+    title_bg();
+    for (int ly = 0; ly < TLOGO_H; ly++) for (int lx = 0; lx < TLOGO_W; lx++) { unsigned short c = TLOGO[ly * TLOGO_W + lx]; if (c) fb[(3 + ly) * 256 + 40 + lx] = c | 0x8000; }   /* the user's logo art */
+    fill_rect(fb, 70, 74, 186, 86, RGB15(2, 1, 5));
+    draw_text_c(fb, font_ui_bin, 128, 76, "GLORIFIED CREW", RGB15(238 >> 3, 100 >> 3, 40 >> 3));
     if (!title_phase) {
         if ((frame >> 5) & 1) draw_text_c(fb, font_big_bin, 128, 100, "PRESS START", RGB15(31, 31, 31));
         draw_text_c(fb, font_ui_bin, 128, 178, "UNOFFICIAL FAN PARODY - NOT HBO", RGB15(16, 10, 10));

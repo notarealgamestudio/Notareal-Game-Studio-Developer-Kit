@@ -1633,7 +1633,7 @@ static void title_paint(void)
     draw_text_c(fb, font_ui_bin, 128, 76, "GLORIFIED CREW", RGB15(238 >> 3, 100 >> 3, 40 >> 3));
     if (!title_phase) {
         if ((frame >> 5) & 1) draw_text_c(fb, font_big_bin, 128, 100, "PRESS START", RGB15(31, 31, 31));
-        draw_text_c(fb, font_ui_bin, 128, 178, "UNOFFICIAL FAN PARODY - NOT HBO", RGB15(16, 10, 10));
+        draw_text_c(fb, font_ui_bin, 128, 178, "NOTAREAL GAME STUDIO  2026", RGB15(22, 20, 26));
         fb = real; ui_flip(fb); return;
     }
     fill_rect(fb, 30, 88, 226, 160, RGB15(4, 4, 7));                         /* menu panel: text stays readable over the city */
@@ -1661,7 +1661,7 @@ static void title_paint(void)
         else strcpy(h, "UP/DOWN CHOOSE   A SELECT   START SKATE");
         draw_text_c(fb, font_ui_bin, 128, 162, h, RGB15(24, 24, 20));
     }
-    draw_text_c(fb, font_ui_bin, 128, 178, "UNOFFICIAL FAN PARODY - NOT HBO", RGB15(16, 10, 10));
+    draw_text_c(fb, font_ui_bin, 128, 178, "NOTAREAL GAME STUDIO  2026", RGB15(22, 20, 26));
     fb = real; ui_flip(fb);
 }
 static void credits_paint(void)

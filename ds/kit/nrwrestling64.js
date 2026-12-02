@@ -636,8 +636,8 @@ W.encode = (P) => {
         const o = i * 52, mv = W.romSlots(w);
         wstr(hr, o, w.name || ('WRESTLER ' + (i + 1)), 16);
         hr[o + 16] = int(w.sex, 0, 1, 0); hr[o + 17] = int(w.skin, 0, 7, i % 8); hr[o + 18] = int(w.hair, 0, 7, i % 8);
-        hr[o + 19] = int(w.hairc, 0, 7, i % 8); hr[o + 20] = int(w.eyes, 0, 3, 1); hr[o + 21] = int(w.beard, 0, 3, 0);
-        hr[o + 22] = int(w.top, 0, 255, 1); hr[o + 23] = int(w.pants, 0, 255, 2); hr[o + 24] = int(w.boots, 0, 255, 0);
+        hr[o + 19] = int(w.hairc, 0, 7, i % 8); hr[o + 20] = int(w.eyes, 0, 3, 1); hr[o + 21] = int(w.beard, 0, 12, 0);   /* face style: 0 auto, 1..12 = the prerendered faces (clean, stubble, beard, goatee, scar, luchador, warpaint, skull, woman, glam, eyepatch, shades) */
+        hr[o + 22] = int(w.top, 0, 15, 0); hr[o + 23] = int(w.pants, 0, 11, 0);   /* shirt design 0 bare, 1..15 / trunk style 0..11 */ hr[o + 24] = int(w.boots, 0, 255, 0);
         hr[o + 25] = W.romFinisher(W.finisherIndex(w)); hr[o + 26] = w.heel ? 1 : 0;
         hr[o + 27] = int(w.power, 0, 100, 70) * 100 / 100; hr[o + 28] = int(w.speed, 0, 100, 70);
         hr[o + 29] = int(w.tough, 0, 100, 70); hr[o + 30] = int(w.tech, 0, 100, 70);
@@ -645,8 +645,8 @@ W.encode = (P) => {
         hr[o + 33] = int(w.ai, 0, 4, 0); hr[o + 34] = int(w.n64taunt, 0, 255, 0);
         for (let k = 0; k < 12; k++) hr[o + 35 + k] = W.MOVES[mv[k]] ? mv[k] : 0;
         hr[o + 47] = int(w.trunks, 0, 255, i + 1); hr[o + 48] = int(w.n64boots, 0, 255, 3); hr[o + 49] = int(w.accent, 0, 255, 5);
-        hr[o + 50] = int(w.unlock, 0, 2, 0) | (int(w.n64face, 0, 7, 0) << 4);   /* low nibble: 0 open; 1 opens when the women's story is cleared; 2 when the men's is.  High nibble: built-in face image 1-7 (0 = none, or the studio face wrap) */
-        hr[o + 51] = int(w.n64build, 0, 3, 0) | (int(w.n64print, 0, 3, 0) << 2) | (int(w.n64printc, 0, 15, 0) << 4);   /* body build | printed shirt kind | print colour */
+        hr[o + 50] = int(w.unlock, 0, 2, 0);   /* low nibble: 0 open; 1 opens when the women's story is cleared; 2 when the men's is.  High nibble: built-in face image 1-7 (0 = none, or the studio face wrap) */
+        hr[o + 51] = int(w.n64build, 0, 3, 0);   /* body build */
     });
     const payload = new Uint8Array(64 + hr.length); payload.set(hdr, 0); payload.set(hr, 64);
     /* the music bank: the menu tune plus one entrance theme per wrestler, so a pick switches the song in the ROM */

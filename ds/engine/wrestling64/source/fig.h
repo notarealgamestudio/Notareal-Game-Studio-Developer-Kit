@@ -38,7 +38,9 @@ typedef struct {
     float muscle;                        /* 0 = default; 0.85 lean .. 1.35 massive (body build from the create screen) */
     int pkind;                           /* printed shirt / body art: 0 none, 1 chest block, 2 chest stripe, 3 chest and back */
     unsigned short pcol;
+    const unsigned short *trunkimg;      /* SHIRT_W x SHIRT_H RGB555 trunks/tights texture wrapped round the hips */
     const unsigned short *shirtimg;      /* SHIRT_W x SHIRT_H RGB555 clothing image laid on the chest (0 = clear); NULL = none */
+    int facetw;                          /* faceimg is facetw x facetw (0 = FACE_W) */
     const unsigned short *faceimg;       /* FACE_W x FACE_H RGB555 image laid over the face (0 = transparent); NULL = plain face */
 } FigLook;
 #define FACE_W 32
@@ -48,7 +50,7 @@ typedef struct {
 
 typedef void (*FigEmit)(const FV *p, int n, unsigned short col, void *ud);
 /* optional textured-polygon sink: p[n] with uv[n][2] into a tw x th RGB555 texture (0 = clear). When it is set, fig_draw lays the face and shirt images as real textures. */
-typedef void (*FigEmitTex)(const FV *p, const float (*uv)[2], int n, const unsigned short *tex, int tw, int th, int lit, void *ud);
+typedef void (*FigEmitTex)(const FV *p, const float (*uv)[2], const int *lit, int n, const unsigned short *tex, int tw, int th, void *ud);
 extern FigEmitTex fig_tex_hook;
 /* optional smooth-shaded sink: p[n] with lit[n] (0..31) per vertex and one colour */
 typedef void (*FigEmitGou)(const FV *p, const int *lit, int n, unsigned short col, void *ud);

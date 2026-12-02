@@ -6,27 +6,24 @@
 #include "wr64.h"
 #include "soft.h"
 #include "fig.h"
+#include "assets.h"
 
-static void emit(const FV *p, int n, unsigned short col, void *ud) { (void)ud; V3 q[10]; for (int i = 0; i < n && i < 10; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly(q, n, col); }
+static void emit(const FV *p, int n, unsigned short col, void *ud) { (void)ud; V3 q[26]; for (int i = 0; i < n && i < 26; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly(q, n, col); }
 #define PI_F 3.14159265f
 static WrMatch M;
 static unsigned short TESTFACE[FACE_W*FACE_H], TESTSHIRT[SHIRT_W*SHIRT_H];
-static void emit_gou(const FV *p, const int *lit, int n, unsigned short col, void *ud) { (void)ud; V3 q[10]; for (int i = 0; i < n && i < 10; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly_gouraud(q, lit, n, col); }
-static void emit_tex(const FV *p, const float (*uv)[2], int n, const unsigned short *tex, int tw, int th, int lit, void *ud) { (void)ud; V3 q[10]; for (int i = 0; i < n && i < 10; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly_tex(q, uv, n, tex, tw, th, lit); }
+static void emit_gou(const FV *p, const int *lit, int n, unsigned short col, void *ud) { (void)ud; V3 q[26]; for (int i = 0; i < n && i < 26; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly_gouraud(q, lit, n, col); }
+static void emit_tex(const FV *p, const float (*uv)[2], const int *lit, int n, const unsigned short *tex, int tw, int th, void *ud) { (void)ud; V3 q[26]; for (int i = 0; i < n && i < 26; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly_tex(q, uv, lit, n, tex, tw, th); }
 static FigLook look(int fem, int variant) {
     FigLook l; memset(&l, 0, sizeof l);
     l.skin = fem ? 0xDF5E : 0xB637; l.hair = variant ? 0xCA31 : 0x8843; l.top = fem ? 0x8000 | 28 | (4 << 5) | (10 << 10) : 0x8000 | 6 | (12 << 5) | (26 << 10);
     l.pants = fem ? 0x8000 | 26 | (4 << 5) | (8 << 10) : 0x8000 | 24 | (4 << 5) | (6 << 10); l.boots = 0x8000 | 3 | (3 << 5) | (4 << 10); l.accent = 0x8000 | 30 | (24 << 5) | (6 << 10);
     l.hairstyle = fem ? 2 : variant; l.female = fem; l.topkind = fem ? 1 : 0; l.bulk = fem ? 0.95f : 1.2f; l.height = fem ? 0.95f : 1.02f;
-    for (int y = 0; y < FACE_H; y++) for (int x = 0; x < FACE_W; x++) { unsigned short c = 0x8000 | 27 | (19 << 5) | (14 << 10);
-        if (y >= 13 && y <= 15 && ((x >= 6 && x <= 11) || (x >= 20 && x <= 25))) c = 0x8000 | 2 | (2 << 5) | (3 << 10);
-        if (y >= 13 && y <= 14 && ((x >= 8 && x <= 9) || (x >= 22 && x <= 23))) c = 0x7fff;
-        if (y >= 9 && y <= 10 && ((x >= 5 && x <= 12) || (x >= 19 && x <= 26))) c = 0x8000 | 8 | (5 << 5) | (4 << 10);
-        if (y >= 19 && y <= 22 && x >= 14 && x <= 17) c = 0x8000 | 22 | (15 << 5) | (11 << 10);
-        if (y >= 25 && y <= 26 && x >= 10 && x <= 21) c = 0x8000 | 18 | (6 << 5) | (6 << 10);
-        TESTFACE[y*FACE_W+x] = c; }
-    for (int y = 0; y < SHIRT_H; y++) for (int x = 0; x < SHIRT_W; x++) { unsigned short c = 0x8000 | 4 | (10 << 5) | (24 << 10); int cx = x - 16, cy = y - 14; if (cx*cx/2 + cy*cy < 70) c = 0x7fff; if (cx*cx/2 + cy*cy < 30) c = 0x8000 | 28 | (3 << 5) | (3 << 10); if (y > 27) c = 0x8000 | 2 | (6 << 5) | (16 << 10); TESTSHIRT[y*SHIRT_W+x] = c; }
-    l.faceimg = TESTFACE; l.shirtimg = fem ? 0 : TESTSHIRT; l.topkind = fem ? 1 : 1; l.muscle = variant ? 1.6f : 1.2f; l.pkind = 0; l.pcol = 0x8000|28|(3<<5)|(3<<10);
+    { static unsigned short SHT[2][1024], TRK[2][1024]; unsigned short pal[8] = { 0, fem ? 0x8000 | 28 | (4 << 5) | (10 << 10) : 0x8000 | 6 | (12 << 5) | (26 << 10), 0x8000 | 28 | (22 << 5) | (6 << 10), 0, 0x7fff, 0x8421, 0x8000 | 28 | (22 << 5) | (6 << 10), 0 };
+      pal[3] = shade(pal[1], 14); int sd = variant ? 1 : 8, td = variant ? 6 : 2;
+      for (int i = 0; i < 1024; i++) { unsigned v = WR_SHIRTS[(fem ? 9 : sd) * 1024 + i]; SHT[fem][i] = v ? shade(pal[v >> 5], v & 31) : 0; v = WR_TRUNKS[td * 1024 + i]; TRK[fem][i] = v ? shade(pal[v >> 5], v & 31) : 0; }
+      l.shirtimg = SHT[fem]; l.trunkimg = TRK[fem]; l.faceimg = WR_FACES + ((variant ? 2 : 3) * WR_NFACE_STYLE + (fem ? 8 : (variant ? 2 : 4))) * (WR_FACE_N * WR_FACE_N); l.facetw = WR_FACE_N; }
+    l.topkind = 1; l.muscle = variant ? 1.6f : 1.2f; l.pkind = 0; l.pcol = 0x8000|28|(3<<5)|(3<<10);
     return l;
 }
 static void clear(int x0, int y0, int w, int h) { for (int y = y0; y < y0 + h; y++) for (int x = x0; x < x0 + w; x++) if (x < SW && y < SH) fb[y * SW + x] = 0x8000 | (6 << 10) | (4 << 5) | 4; }

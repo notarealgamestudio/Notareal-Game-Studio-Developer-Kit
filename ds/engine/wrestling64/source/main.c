@@ -13,6 +13,7 @@
 
 extern const unsigned char nr_gamedata[];
 #include "../../w3soft/source/font_data.h"
+#include "assets.h"
 
 #include "soft.h"
 #include "fig.h"
@@ -58,26 +59,29 @@ static void default_data(void) {
     H.ring_r = 24; H.ring_g = 8; H.ring_b = 10; H.mat_r = 8; H.mat_g = 18; H.mat_b = 30;
     H.rope_r = 30; H.rope_g = 24; H.rope_b = 8; H.apron_r = 12; H.apron_g = 12; H.apron_b = 16;
     H.crowd = 1; H.lights = 1; H.logo = 1;
-    NROSTER = 10;
-    H.wrestler_count = 10;
-    /* 4 men and 4 women to start, then one unlockable of each: PHANTOM X comes from clearing the women's story,
-     * STARDUST from clearing the men's (pad[0] says which story opens the slot) */
-    static const struct { const char *n; u8 sex, skin, hair, hairc, wc, ai, pw, sp, en, te, fin, heel, tr, bt, ac, unl; } D[10] = {
-        { "IRON MAXWELL", 0, 2, 0, 0, 1, 2, 78, 52, 74, 62, 18, 0, 1, 3, 5, 0 },
-        { "SKYLINE JONES", 0, 5, 3, 1, 0, 3, 58, 82, 60, 70, 19, 0, 8, 12, 7, 0 },
-        { "DR VOODOO", 0, 6, 5, 6, 1, 1, 66, 60, 68, 82, 20, 1, 16, 9, 20, 0 },
-        { "BIG TEXAS", 0, 1, 2, 2, 2, 2, 90, 38, 88, 48, 18, 1, 20, 4, 14, 0 },
-        { "ROXY BLAZE", 1, 1, 4, 5, 0, 3, 56, 84, 58, 66, 19, 0, 17, 17, 21, 0 },
-        { "VELVET VIPER", 1, 3, 2, 0, 0, 1, 52, 70, 56, 90, 20, 1, 12, 5, 11, 0 },
-        { "KAI STORM", 1, 4, 6, 4, 1, 4, 74, 66, 72, 60, 18, 0, 4, 2, 24, 0 },
-        { "LADY ONYX", 1, 6, 1, 1, 1, 2, 70, 62, 76, 72, 20, 1, 24, 24, 17, 0 },
-        { "PHANTOM X", 0, 4, 7, 7, 1, 4, 80, 76, 76, 80, 20, 1, 28, 25, 26, 1 },
-        { "STARDUST", 1, 2, 4, 6, 0, 3, 76, 88, 64, 82, 19, 0, 23, 21, 28, 2 },
+    NROSTER = 14;
+    H.wrestler_count = 14;
+    /* the Notareal cast: 7 men and 7 women; PYTHON opens when the women's story is cleared, STARDUST when the men's is (pad[0]) */
+    static const struct { const char *n; u8 sex, skin, hair, hairc, wc, ai, pw, sp, en, te, fin, heel, tr, bt, ac, unl, fs, sh, tk; } D[14] = {
+        { "IRON MAXWELL", 0, 2, 0, 0, 1, 2, 78, 52, 74, 62, 18, 0, 1, 3, 5, 0, 5, 0, 1 },
+        { "STEVE", 0, 2, 1, 0, 1, 2, 70, 64, 72, 66, 19, 0, 8, 12, 7, 0, 2, 0, 4 },
+        { "JOE", 0, 0, 2, 0, 0, 3, 48, 80, 50, 74, 19, 1, 16, 9, 20, 0, 4, 3, 2 },
+        { "SQUID", 0, 0, 7, 4, 2, 1, 76, 34, 86, 50, 18, 0, 20, 4, 14, 0, 1, 2, 7 },
+        { "DR VANE", 0, 6, 5, 6, 1, 1, 66, 60, 68, 82, 20, 1, 28, 25, 26, 0, 12, 4, 9 },
+        { "AUSTIN", 0, 4, 4, 0, 0, 3, 58, 76, 60, 70, 19, 0, 12, 5, 11, 0, 2, 1, 3 },
+        { "PYTHON", 0, 5, 6, 0, 2, 4, 88, 44, 84, 56, 20, 1, 4, 2, 24, 1, 7, 0, 6 },
+        { "REBECCA", 1, 0, 2, 1, 1, 3, 56, 70, 60, 66, 19, 0, 17, 17, 21, 0, 9, 1, 5 },
+        { "LADY ONYX", 1, 6, 1, 1, 1, 2, 70, 62, 76, 72, 20, 1, 24, 24, 17, 0, 10, 0, 8 },
+        { "MICHELLE", 1, 1, 4, 2, 0, 1, 52, 70, 56, 90, 20, 1, 12, 5, 11, 0, 9, 0, 10 },
+        { "ROXY BLAZE", 1, 1, 4, 5, 0, 3, 56, 84, 58, 66, 19, 0, 17, 17, 21, 0, 10, 0, 11 },
+        { "KAI STORM", 1, 4, 6, 4, 1, 4, 74, 66, 72, 60, 18, 0, 4, 2, 24, 0, 9, 0, 0 },
+        { "HEATHER", 1, 1, 3, 6, 0, 2, 50, 76, 56, 62, 19, 0, 23, 21, 28, 0, 9, 3, 2 },
+        { "STARDUST", 1, 2, 4, 6, 0, 3, 76, 88, 64, 82, 19, 0, 23, 21, 28, 2, 10, 0, 4 },
     };
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < 14; i++) {
         WrWrestler *w = &ROSTER[i]; memset(w, 0, sizeof *w); strncpy(w->name, D[i].n, 15);
-        w->sex = D[i].sex; w->skin = D[i].skin; w->hair = D[i].hair; w->hairc = D[i].hairc; w->eyes = 1; w->beard = i == 2 || i == 3;
-        w->top = 1; w->pants = 2; w->boots = 4; w->finisher = D[i].fin; w->heel = D[i].heel;
+        w->sex = D[i].sex; w->skin = D[i].skin; w->hair = D[i].hair; w->hairc = D[i].hairc; w->eyes = 1; w->beard = D[i].fs;
+        w->top = D[i].sh; w->pants = D[i].tk; w->boots = 4; w->finisher = D[i].fin; w->heel = D[i].heel;
         w->strength = D[i].pw; w->speed = D[i].sp; w->endurance = D[i].en; w->technique = D[i].te; w->spirit_gain = 72;
         w->weight_class = D[i].wc; w->ai_style = D[i].ai; w->taunt = i;
         for (int k = 0; k < 12; k++) w->moves[k] = (u8)k;
@@ -145,26 +149,7 @@ static void save_load(void) {
     else SV.magic = SAVE_MAGIC;
 }
 static void save_store(void) { if (save_ok) eeprom_write_bytes(&SV, 0, sizeof SV); }
-/* Face images (FACE_W x FACE_H, RGB555, 0 = clear): the data behind the FACE option of the create screen.  Index 0 = no image.
- * They are painted into this table at boot so each one is plain, editable image data (the studio editor swaps the pixels). */
-#define NFACE 8
-static u16 FACE_IMG[NFACE][FACE_W * FACE_H]; static int faces_ready;
-static void fpx(int f, int x, int y, u16 c) {   /* the presets are drawn on a 10 x 10 design grid and scaled to FACE_W x FACE_H */
-    if (x < 0 || x >= 10 || y < 0 || y >= 10) return;
-    for (int j = y * FACE_H / 10; j < (y + 1) * FACE_H / 10; j++) for (int i = x * FACE_W / 10; i < (x + 1) * FACE_W / 10; i++) FACE_IMG[f][j * FACE_W + i] = c;
-}
-static void faces_init(void) {
-    if (faces_ready) return; faces_ready = 1; u16 RED = 0x8000 | 28 | (3 << 5) | (3 << 10), WHT = 0x7fff, BLK = 0x8000 | 2 | (2 << 5) | (3 << 10), BLU = 0x8000 | (3) | (10 << 5) | (28 << 10), GRN = 0x8000 | 3 | (22 << 5) | (6 << 10);
-    for (int y = 3; y < 9; y++) fpx(1, 7, y, 0x8000 | 20 | (12 << 5) | (12 << 10));                         /* 1: scar down the cheek */
-    fpx(1, 6, 3, WHT); fpx(1, 8, 4, WHT);
-    for (int x = 1; x < 9; x++) { fpx(2, x, 3, RED); fpx(2, x, 4, WHT); fpx(2, x, 5, RED); }               /* 2: war paint band across the eyes */
-    for (int y = 0; y < FACE_H; y++) for (int x = 0; x < FACE_W; x++) if (y > 0 && y < 9 && (x == 0 || x == 9 || y == 1 || (y > 5 && y < 9 && x > 1 && x < 8 && (x & 1)))) fpx(3, x, y, y == 1 ? BLK : (x == 0 || x == 9 ? BLK : WHT));   /* 3: mask */
-    for (int x = 1; x < 9; x++) for (int y = 6; y < 10; y++) if (!(y == 6 && (x < 3 || x > 6)) && !(y == 7 && x > 3 && x < 6)) fpx(4, x, y, BLK);  /* 4: full beard */
-    for (int x = 2; x < 6; x++) fpx(5, x, 3, BLK); fpx(5, 2, 4, BLK); fpx(5, 4, 4, BLK); fpx(5, 3, 4, BLK); fpx(5, 5, 4, BLK); fpx(5, 1, 2, BLK); fpx(5, 8, 2, BLK); fpx(5, 7, 3, BLK);   /* 5: eye patch */
-    for (int y = 2; y < 9; y++) for (int x = 1; x < 9; x++) if ((x + y) % 3 == 0) fpx(6, x, y, WHT);        /* 6: skull paint dashes */
-    fpx(7, 3, 6, BLU); fpx(7, 3, 7, BLU); fpx(7, 6, 6, GRN); fpx(7, 6, 7, GRN); fpx(7, 3, 5, BLU);        /* 7: tear tattoos */
-}
-static const u16 *face_img(int i) { faces_init(); return (i > 0 && i < NFACE) ? FACE_IMG[i] : 0; }
+#define NFACE_STYLE WR_NFACE_STYLE
 /* Face images from the studio's Face wrap maker (FACE section: u8 count, 3 pad, then per record u8 roster index, 3 pad,
  * FACE_W x FACE_H RGB555).  The studio cuts the 32 x 36 face area out of its 64 x 64 wrap and box-filters it to this
  * size so fifteen wrestlers fit in the 64 KB data block; fig.c lays the image on the head. */
@@ -180,7 +165,7 @@ static void load_face_wraps(void) {
 }
 static int locked(int i) { int u = ROSTER[i].pad[0] & 15; return u && !(SV.unlock & (1 << (u - 1))); }
 static void make_custom(WrWrestler *w) {
-    memset(w, 0, sizeof *w); strcpy(w->name, "YOU"); w->sex = 0; w->skin = 2; w->hair = 1; w->hairc = 1; w->eyes = 1; w->top = 1; w->pants = 2; w->boots = 4;
+    memset(w, 0, sizeof *w); strcpy(w->name, "YOU"); w->sex = 0; w->skin = 2; w->hair = 1; w->hairc = 1; w->eyes = 1; w->top = 1; w->pants = 0; w->boots = 4;
     w->finisher = 18; w->strength = w->speed = w->endurance = w->technique = 70; w->spirit_gain = 72; w->weight_class = 1; w->ai_style = 1; w->taunt = 1;
     for (int k = 0; k < 12; k++) w->moves[k] = (u8)k;
     w->moves[0] = 0; w->moves[1] = 2; w->moves[2] = 6; w->moves[3] = 7; w->moves[4] = 8; w->moves[5] = 9; w->moves[6] = 11; w->moves[7] = 13;
@@ -259,23 +244,75 @@ static void story_finish(void) {
     G.card_title = "THE END"; G.card_txt = end; G.card_next = 1; G.mode = M_CARD;
 }
 
+/* ---------------------------------------------------------------- prerendered arena art */
+static u16 MAT_TEX[WR_MAT_W * WR_MAT_H], APRON_TEX[WR_APRON_W * WR_APRON_H]; static int arena_ready;
+static void arena_compose(void) {
+    u16 ringc = rgb(H.ring_r ? H.ring_r : 24, H.ring_g ? H.ring_g : 8, H.ring_b ? H.ring_b : 10);
+    u16 matc = rgb(H.mat_r ? H.mat_r : 8, H.mat_g ? H.mat_g : 18, H.mat_b ? H.mat_b : 30);
+    u16 apronc = rgb(H.apron_r ? H.apron_r : 12, H.apron_g ? H.apron_g : 12, H.apron_b ? H.apron_b : 16);
+    u16 pm[8] = { 0, ringc, matc, shade(matc, 12), 0x7fff, 0x8421, rgb(30, 24, 8), 0 };
+    for (int k = 0; k < WR_MAT_W * WR_MAT_H; k++) { unsigned v = WR_MAT[k]; MAT_TEX[k] = v ? shade(pm[v >> 5], v & 31) : 0; }
+    u16 pa[8] = { 0, ringc, apronc, shade(apronc, 12), 0x7fff, 0x8421, rgb(30, 24, 8), 0 };
+    for (int k = 0; k < WR_APRON_W * WR_APRON_H; k++) { unsigned v = WR_APRON[k]; APRON_TEX[k] = v ? shade(pa[v >> 5], v & 31) : 0; }
+    arena_ready = 1;
+}
+/* a textured quad: corners clockwise from top-left, uv spans u0..u1 / v0..v1 */
+static void tquad(V3 a, V3 b, V3 c, V3 d, const u16 *tex, int tw, int th, float u0, float v0, float u1, float v1, int lit) {
+    V3 p[4] = { a, b, c, d }; float uv[4][2] = { { u0, v0 }, { u1, v0 }, { u1, v1 }, { u0, v1 } }; int l[4] = { lit, lit, lit, lit };
+    fill_poly_tex(p, uv, l, 4, tex, tw, th);
+}
+/* a camera-facing sprite (fans): integer-stepped, nearest sampled, 0 = clear */
+static void billboard(float x, float y, float z, float wm, float hm, const u16 *tex, int tw, int th, int lit) {
+    float dx = x - camx, dy = y - camy, dz = z - camz; float zz = dx * Fx + dy * Fy + dz * Fz; if (zz < NEARZ) return;
+    float rx = dx * Rx + dy * Ry + dz * Rz, ry = dx * Ux + dy * Uy + dz * Uz;
+    int cx = SW / 2 + (int)(rx * FOC / zz), by = SH / 2 - (int)(ry * FOC / zz), dw = (int)(wm * FOC / zz), dh = (int)(hm * FOC / zz);
+    if (dw < 2 || dh < 2) return; int x0 = cx - dw / 2, y0 = by - dh; if (x0 >= SW || x0 + dw < 0 || y0 >= SH || y0 + dh < 0) return;
+    int ya = y0 < 0 ? 0 : y0, yb = y0 + dh > SH ? SH : y0 + dh, xa = x0 < 0 ? 0 : x0, xb = x0 + dw > SW ? SW : x0 + dw;
+    for (int yy = ya; yy < yb; yy++) { const u16 *tr = tex + ((yy - y0) * th / dh) * tw; u16 *row = fb + yy * SW; for (int xx = xa; xx < xb; xx++) { u16 c = tr[(xx - x0) * tw / dw]; if (c) row[xx] = shade(c, lit); } }
+}
 static void draw_arena(void) {
-    for (int y = 0; y < SH; y++) {
-        u16 c = y < 118 ? rgb(4 + y / 30, 4 + y / 42, 9 + y / 22) : rgb(9, 8, 12);
-        for (int x = 0; x < SW; x++) fb[y * SW + x] = c;
-    }
-    /* crowd tiers: dark blocks with tiny coloured heads */
-    for (int k = 0; k < 4; k++) {
-        float z = -12.0f - k * 2.2f, y = 1.2f + k * 1.15f;
-        obox(0, y, z, 11, 1.0f, 1.0f, 0, 0, rgb(8 + k, 7 + k, 10 + k));
-        for (int i = 0; i < 22; i++) {
-            float x = -10 + i * 0.95f;
-            u16 c = rgb(12 + (i * 7 + k * 3) % 15, 8 + (i * 5) % 10, 8 + (i * 11) % 12);
-            obox(x, y + 1.4f, z + 0.4f, 0.12f, 0.12f, 0.12f, 0, 0, c);
+    if (!arena_ready) arena_compose();
+    for (int y = 0; y < SH; y++) { u16 c = rgb(2 + y / 60, 2 + y / 70, 5 + y / 40); for (int x = 0; x < SW; x++) fb[y * SW + x] = c; }
+    int fr = G.frame;
+    /* arena floor and the stage at the back */
+    obox(0, -0.3f, -2, 22, 0.1f, 20, 0, 0, rgb(4, 5, 9));
+    obox(0, 0.45f, -16.2f, 10, 0.45f, 2.4f, 0, 0, rgb(5, 5, 8)); obox(0, 0.92f, -13.9f, 10, 0.03f, 0.03f, 0, 0, rgb(28, 24, 10));
+    tquad((V3){ -8.5f, 9.0f, -18.4f }, (V3){ 8.5f, 9.0f, -18.4f }, (V3){ 8.5f, 2.2f, -18.4f }, (V3){ -8.5f, 2.2f, -18.4f }, WR_TRON, WR_TRON_W, WR_TRON_H, 0, 0, 1, 1, 31);
+    obox(-9.3f, 5.6f, -18.3f, 0.45f, 4.0f, 0.4f, 0, 0, rgb(7, 7, 9)); obox(9.3f, 5.6f, -18.3f, 0.45f, 4.0f, 0.4f, 0, 0, rgb(7, 7, 9));
+    /* lighting truss and lamps */
+    obox(0, 11.0f, -10.0f, 15, 0.14f, 0.14f, 0, 0, rgb(8, 8, 10)); obox(0, 11.0f, -4.0f, 15, 0.14f, 0.14f, 0, 0, rgb(8, 8, 10));
+    for (int k = -6; k <= 6; k++) { u16 lc = ((k + (fr >> 5)) & 3) == 0 ? rgb(31, 28, 20) : rgb(22, 20, 14); obox(k * 2.2f, 10.6f, -10.0f, 0.16f, 0.14f, 0.16f, 0, 0, lc); obox(k * 2.2f, 10.6f, -4.0f, 0.16f, 0.14f, 0.16f, 0, 0, lc); }
+    /* entrance ramp from the stage to the ring */
+    tquad((V3){ -1.6f, 1.0f, -14.6f }, (V3){ 1.6f, 1.0f, -14.6f }, (V3){ 1.6f, 0.0f, -7.3f }, (V3){ -1.6f, 0.0f, -7.3f }, WR_RAMP, WR_RAMP_W, WR_RAMP_H, 0, 0, 1, 1, 28);
+    obox(-1.7f, 0.6f, -11.0f, 0.05f, 0.45f, 3.7f, 0.0f, 0.13f, rgb(10, 10, 12)); obox(1.7f, 0.6f, -11.0f, 0.05f, 0.45f, 3.7f, 0.0f, 0.13f, rgb(10, 10, 12));
+    /* the stands: crowd riser texture on every tier, left and right of the ring and left and right of the ramp */
+    for (int k = 3; k >= 0; k--) {
+        float h = 0.9f + k * 1.15f, off = 9.4f + k * 1.7f; int lit = 24 - k * 2;
+        for (int sd = -1; sd <= 1; sd += 2) {
+            obox(sd * (off + 0.9f), h * 0.5f, -3, 0.9f, h * 0.5f, 10, 0, 0, rgb(6, 6, 9));
+            tquad((V3){ sd * off, h, sd > 0 ? 7.0f : -13.0f }, (V3){ sd * off, h, sd > 0 ? -13.0f : 7.0f }, (V3){ sd * off, h - 1.0f, sd > 0 ? -13.0f : 7.0f }, (V3){ sd * off, h - 1.0f, sd > 0 ? 7.0f : -13.0f }, WR_CROWD, WR_CROWD_W, WR_CROWD_H, 0, 0, 3.0f, 1, lit);
+        }
+        float zb = -11.0f - k * 1.5f; h = 0.9f + k * 1.0f;
+        for (int sd = -1; sd <= 1; sd += 2) {
+            obox(sd * 5.8f, h * 0.5f, zb - 0.7f, 3.5f, h * 0.5f, 0.7f, 0, 0, rgb(6, 6, 9));
+            tquad((V3){ sd * 2.4f, h, zb }, (V3){ sd * 9.2f, h, zb }, (V3){ sd * 9.2f, h - 0.95f, zb }, (V3){ sd * 2.4f, h - 0.95f, zb }, WR_CROWD, WR_CROWD_W, WR_CROWD_H, 0, 0, 1.4f, 1, lit);
         }
     }
-    /* arena floor */
-    obox(0, -0.2f, -2, 14, 0.2f, 15, 0, 0, rgb(13, 12, 16));
+    /* fans in front of the risers (bobbing; harder when someone is hurt) */
+    int hype = 0; for (int i = 0; i < G.m.n; i++) if (G.m.f[i].state == FS_DOWN) hype = 1;
+    for (int row = 0; row < 3; row++) for (int i = 0; i < 12; i++) {
+        float h = 0.9f + row * 1.15f, off = 9.1f + row * 1.7f, zz = -12.0f + i * 1.55f + (row & 1) * 0.7f; int v = (i * 5 + row * 7) % WR_NFAN; float bob = sinf(fr * (hype ? 0.34f : 0.17f) + i * 1.7f + row) * (hype ? 0.16f : 0.07f);
+        billboard(-off + 0.5f, h + bob, zz, 0.62f, 0.9f, WR_FANS + v * (WR_FAN_W * WR_FAN_H), WR_FAN_W, WR_FAN_H, 26 - row * 2);
+        billboard(off - 0.5f, h + bob * 0.8f, zz - 0.3f, 0.62f, 0.9f, WR_FANS + ((v + 5) % WR_NFAN) * (WR_FAN_W * WR_FAN_H), WR_FAN_W, WR_FAN_H, 26 - row * 2);
+    }
+    for (int row = 0; row < 3; row++) for (int i = 0; i < 6; i++) {
+        float h = 0.9f + row * 1.0f, zb = -11.0f - row * 1.5f; int v = (i * 3 + row * 5 + 2) % WR_NFAN; float bob = sinf(fr * 0.19f + i * 2.1f + row) * (hype ? 0.15f : 0.07f);
+        billboard(-3.4f - i * 1.0f, h + bob, zb + 0.4f, 0.62f, 0.9f, WR_FANS + v * (WR_FAN_W * WR_FAN_H), WR_FAN_W, WR_FAN_H, 24 - row * 2);
+        billboard(3.4f + i * 1.0f, h + bob, zb + 0.4f, 0.62f, 0.9f, WR_FANS + ((v + 7) % WR_NFAN) * (WR_FAN_W * WR_FAN_H), WR_FAN_W, WR_FAN_H, 24 - row * 2);
+    }
+    /* the barricade around the ringside */
+    for (int sd = -1; sd <= 1; sd += 2) { obox(sd * 8.2f, 0.45f, -2, 0.12f, 0.45f, 9.5f, 0, 0, rgb(10, 10, 13)); obox(sd * 8.2f, 0.93f, -2, 0.16f, 0.04f, 9.5f, 0, 0, rgb(20, 18, 10)); }
+    for (int sd = -1; sd <= 1; sd += 2) obox(sd * 4.9f, 0.45f, -8.6f, 3.2f, 0.45f, 0.12f, 0, 0, rgb(10, 10, 13));
 }
 
 static void draw_ring(void) {
@@ -284,10 +321,14 @@ static void draw_ring(void) {
     u16 ropec = rgb(H.rope_r ? H.rope_r : 30, H.rope_g ? H.rope_g : 24, H.rope_b ? H.rope_b : 8);
     if (G.m.type == WR_BARB) ropec = rgb(13, 13, 15);
     u16 apronc = rgb(H.apron_r ? H.apron_r : 12, H.apron_g ? H.apron_g : 12, H.apron_b ? H.apron_b : 16);
-    obox(0, 0, 0, 6, 0.18f, 6, 0, 0, matc);
-    obox(0, -0.25f, 0, 6.35f, 0.25f, 6.35f, 0, 0, apronc);
-    /* mat logo */
-    if (H.logo) { obox(0, 0.19f, 0, 1.8f, 0.005f, 1.8f, 0.785f, 0, ringc); obox(0, 0.195f, 0, 1.1f, 0.005f, 1.1f, 0.785f, 0, matc); }
+    if (!arena_ready) arena_compose();
+    obox(0, -0.1f, 0, 6.3f, 0.12f, 6.3f, 0, 0, rgb(6, 6, 9));
+    tquad((V3){ -6, 0.19f, -6 }, (V3){ 6, 0.19f, -6 }, (V3){ 6, 0.19f, 6 }, (V3){ -6, 0.19f, 6 }, MAT_TEX, WR_MAT_W, WR_MAT_H, 0, 0, 1, 1, 30);
+    { const float y0 = 0.19f, y1 = -0.48f, E = 6.3f;      /* the apron skirt on all four sides, prerendered with the logo */
+      tquad((V3){ -E, y0, E }, (V3){ E, y0, E }, (V3){ E, y1, E }, (V3){ -E, y1, E }, APRON_TEX, WR_APRON_W, WR_APRON_H, 0, 0, 2, 1, 28);
+      tquad((V3){ E, y0, E }, (V3){ E, y0, -E }, (V3){ E, y1, -E }, (V3){ E, y1, E }, APRON_TEX, WR_APRON_W, WR_APRON_H, 0, 0, 2, 1, 22);
+      tquad((V3){ -E, y0, -E }, (V3){ -E, y0, E }, (V3){ -E, y1, E }, (V3){ -E, y1, -E }, APRON_TEX, WR_APRON_W, WR_APRON_H, 0, 0, 2, 1, 22);
+      tquad((V3){ E, y0, -E }, (V3){ -E, y0, -E }, (V3){ -E, y1, -E }, (V3){ E, y1, -E }, APRON_TEX, WR_APRON_W, WR_APRON_H, 0, 0, 2, 1, 18); }
     /* back ropes first */
     for (int side = 0; side < 2; side++) {
         float z = side ? 5 : -5;
@@ -337,28 +378,30 @@ static u16 skin_color(int s) { static const u16 S[8] = { 0xDF5E, 0xCEFC, 0xC29A,
 static u16 hair_color(int s) { static const u16 S[8] = { 0x8843, 0x8CA7, 0x950C, 0x9D91, 0xB6DA, 0x94D2, 0xCA31, 0xF7BD }; return S[s & 7]; }
 
 static void fig_emit(const FV *p, int n, unsigned short col, void *ud) {
-    (void)ud; V3 q[10]; for (int i = 0; i < n && i < 10; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly(q, n, col);
+    (void)ud; V3 q[26]; for (int i = 0; i < n && i < 26; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly(q, n, col);
 }
 static void fig_emit_gou(const FV *p, const int *lit, int n, unsigned short col, void *ud) {
-    (void)ud; V3 q[10]; for (int i = 0; i < n && i < 10; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly_gouraud(q, lit, n, col);
+    (void)ud; V3 q[26]; for (int i = 0; i < n && i < 26; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly_gouraud(q, lit, n, col);
 }
-static void fig_emit_tex(const FV *p, const float (*uv)[2], int n, const unsigned short *tex, int tw, int th, int lit, void *ud) {
-    (void)ud; V3 q[10]; for (int i = 0; i < n && i < 10; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly_tex(q, uv, n, tex, tw, th, lit);
+static void fig_emit_tex(const FV *p, const float (*uv)[2], const int *lit, int n, const unsigned short *tex, int tw, int th, void *ud) {
+    (void)ud; V3 q[26]; for (int i = 0; i < n && i < 26; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly_tex(q, uv, lit, n, tex, tw, th);
 }
-/* The clothing image of a wrestler: the top colour (bare chest = clear) with the printed art on it.  It is plain image
- * data (SHIRT_W x SHIRT_H RGB555) that fig.c lays on the chest as a texture. */
-static u16 SHIRT_TMP[4][SHIRT_W * SHIRT_H]; static int shirt_ring;
-static const u16 *shirt_tex(const FigLook *l) {
-    u16 *t = SHIRT_TMP[shirt_ring++ & 3]; u16 base = (l->topkind && !l->female) ? l->top : (l->topkind ? l->top : 0), pc = l->pcol, pd = shade(pc, 22);
-    for (int y = 0; y < SHIRT_H; y++) for (int x = 0; x < SHIRT_W; x++) {
-        u16 c = base; int cx = x - SHIRT_W / 2, cy = y - SHIRT_H / 2 + 2;
-        if (base) { if (y > SHIRT_H - 5) c = shade(base, 24); if (x == 0 || x == SHIRT_W - 1) c = shade(base, 26); }   /* hem and side seams */
-        if (l->pkind == 1 && cx * cx / 2 + cy * cy < 60) c = (cx * cx / 2 + cy * cy < 28) ? pc : pd;                  /* round logo */
-        else if (l->pkind == 2 && y > 9 && y < 14) c = pc;                                                          /* chest stripe */
-        else if (l->pkind == 3 && ((cx > -7 && cx < 7 && cy > -8 && cy < 5) || (y > 20 && y < 23))) c = ((cx > -4 && cx < 4 && cy > -5 && cy < 2) ? pd : pc);   /* block logo + hem stripe */
-        t[y * SHIRT_W + x] = c;
-    }
-    return t;
+/* Clothing images are prerendered "index + shade" art (assets.c): index 1 = the wrestler's main colour, 2 = accent, 3 = dark, 4 white,
+ * 5 black, 6 gold; the low 5 bits are the baked-in shading.  compose() recolours one into plain RGB555 for fig.c. */
+static void compose(const unsigned char *src, u16 *dst, const u16 *pal) {
+    for (int i = 0; i < SHIRT_W * SHIRT_H; i++) { unsigned v = src[i]; dst[i] = v ? shade(pal[v >> 5], v & 31) : 0; }
+}
+static u16 SHIRT_TMP[4][SHIRT_W * SHIRT_H], TRUNK_TMP[4][SHIRT_W * SHIRT_H]; static int cloth_ring;
+static const unsigned short *face_of(const WrWrestler *w, int *tw) {
+    int st = w->beard ? (w->beard - 1) % WR_NFACE_STYLE : (w->sex ? 8 : 0); const unsigned short *f = WR_FACES + ((w->skin & 7) * WR_NFACE_STYLE + st) * (WR_FACE_N * WR_FACE_N); *tw = WR_FACE_N;
+    long ix = (long)(w - ROSTER); if (ix >= 0 && ix < NROSTER && ix < 16 && FACE_HAS[ix]) { f = FACE_WRAP[ix]; *tw = FACE_W; }
+    return f;
+}
+/* a face portrait for the select screen: nearest-sampled, 0 = clear */
+static void portrait(const WrWrestler *w, int x, int y, int sz, int dim) {
+    int tw; const unsigned short *f = face_of(w, &tw); rect(x - 1, y - 1, sz + 2, sz + 2, rgb(3, 3, 6)); rect(x, y, sz, sz, rgb(8, 9, 14));
+    for (int yy = 0; yy < sz; yy++) for (int xx = 0; xx < sz; xx++) { u16 c = f[(yy * tw / sz) * tw + xx * tw / sz]; if (c) fb[(y + yy) * SW + x + xx] = dim ? shade(c, 14) : c; }
+    if (w->hair != 5) { u16 hc = hair_color(w->hairc); if (dim) hc = shade(hc, 14); int hh = sz / 5; rect(x + sz / 8, y, sz - sz / 4, hh / 2, hc); rect(x + sz / 6, y + hh / 2, sz - sz / 3, hh / 2, hc); }
 }
 static FigLook look_of(const WrWrestler *w) {
     FigLook l; memset(&l, 0, sizeof l);
@@ -367,8 +410,14 @@ static FigLook look_of(const WrWrestler *w) {
     l.accent = TRUNKS[w->accent_color & 31];
     l.hairstyle = w->hair & 7; l.female = w->sex ? 1 : 0; l.topkind = (w->sex || w->top) ? 1 : 0;
     l.bulk = (w->sex ? 0.92f : 1.08f) + w->weight_class * 0.07f; l.height = (w->sex ? 0.95f : 1.0f) + w->weight_class * 0.02f;
-    { static const float MUF[4] = { 1.2f, 1.0f, 1.4f, 1.6f }; int bd = w->pad[1] & 3; l.muscle = MUF[bd]; l.pkind = (w->pad[1] >> 2) & 3; l.pcol = TRUNKS[(((w->pad[1] >> 4) & 15) * 2) & 31]; l.faceimg = face_img(w->pad[0] >> 4); { long ix = (long)(w - ROSTER); if (ix >= 0 && ix < NROSTER && ix < 16 && FACE_HAS[ix] && !(w->pad[0] >> 4)) l.faceimg = FACE_WRAP[ix]; } }   /* pad[1]: build | print kind << 2 | print colour << 4 (pad[0] is the unlock slot) */
-    if (l.pkind) l.shirtimg = shirt_tex(&l);
+    { static const float MUF[4] = { 1.2f, 1.0f, 1.4f, 1.6f }; l.muscle = MUF[w->pad[1] & 3]; }
+    int slot = cloth_ring++ & 3;
+    u16 pal[8] = { 0, TRUNKS[w->accent_color & 31], TRUNKS[w->trunks_color & 31], 0, 0x7fff, 0x8421, 0x8000 | 28 | (22 << 5) | (6 << 10), 0 };
+    pal[3] = shade(pal[1], 14);
+    if (w->top || w->sex) { int d = w->top ? (w->top - 1) % WR_NSHIRT : 9; compose(WR_SHIRTS + d * (SHIRT_W * SHIRT_H), SHIRT_TMP[slot], pal); l.shirtimg = SHIRT_TMP[slot]; }
+    { u16 p2[8] = { 0, TRUNKS[w->trunks_color & 31], TRUNKS[w->accent_color & 31], 0, 0x7fff, 0x8421, pal[6], 0 }; p2[3] = shade(p2[1], 14);
+      compose(WR_TRUNKS + (w->pants % WR_NTRUNK) * (SHIRT_W * SHIRT_H), TRUNK_TMP[slot], p2); l.trunkimg = TRUNK_TMP[slot]; }
+    { int tw; l.faceimg = face_of(w, &tw); l.facetw = tw; }
     return l;
 }
 static void draw_man(int i) {
@@ -419,13 +468,13 @@ static void draw_match_scene(void) {
     float lo = 1e9f, hi = -1e9f, zc = 0;
     for (int i = 0; i < m->n; i++) { if (m->f[i].x < lo) lo = m->f[i].x; if (m->f[i].x > hi) hi = m->f[i].x; zc += m->f[i].z; }
     zc /= (m->n ? m->n : 1);
-    float spread = hi - lo, dist = 6.2f + spread * 0.55f; if (dist > 11.5f) dist = 11.5f;
-    camx = tx * 0.8f; camy = 2.7f + dist * 0.12f; camz = zc + dist;
+    float spread = hi - lo, dist = 4.9f + spread * 0.5f; if (dist > 10.0f) dist = 10.0f;
+    camx = tx * 0.8f; camy = 3.3f + dist * 0.2f; camz = zc + dist;
     if (m->camera_mode == 2) { camz = 8.2f; camy = 3.2f; }
     if (m->camera_mode == 1) { camx = 5.0f; camz = 8.0f; camy = 2.0f; }
     if (m->boom_fire == 40 || m->hit_stop == 9) G.shake = m->boom_fire ? 26 : 12;
     if (G.shake > 0) { camx += (wr_rand() % 100 - 50) * 0.0015f; camy += (wr_rand() % 100 - 50) * 0.001f; G.shake--; }
-    cyaw = 0; cpit = -0.13f;
+    cyaw = 0; cpit = -0.27f;
     camera_basis();
     draw_arena();
     draw_ring();
@@ -439,21 +488,24 @@ static void draw_match_scene(void) {
 /* ---------------------------------------------------------------- HUD */
 static void hud(void) {
     WrMatch *m = &G.m;
+    /* bottom broadcast bar: brushed-metal name plates with health and spirit, a timer plate in the middle */
     for (int i = 0; i < m->n && i < 2; i++) {
-        int left = i == 0, x = left ? 8 : 202, w = 110;
-        text_fit(x, 7, w, m->roster[i].name, rgb(31, 30, 26));
-        bar(x, 19, w, m->f[i].hp, m->f[i].max_hp, m->f[i].hp > m->f[i].max_hp / 2 ? rgb(12, 28, 10) : rgb(30, 8, 6));
-        bar(x, 28, w, m->f[i].spirit, 100, rgb(31, 24, 4));
+        int left = i == 0, x = left ? 6 : 176, w = 138, y = 206;
+        for (int r = 0; r < 30; r++) { int l = 22 - (r < 15 ? 15 - r : r - 15) * 1; rect(x, y + r, w, 1, rgb(l / 2 + 4, l / 2 + 4, l / 2 + 6)); }
+        rect(x, y, w, 1, rgb(26, 26, 28)); rect(x, y + 29, w, 1, rgb(3, 3, 5)); rect(x, y, 1, 30, rgb(22, 22, 24)); rect(x + w - 1, y, 1, 30, rgb(3, 3, 5));
+        rect(left ? x : x + w - 5, y, 5, 30, left ? rgb(26, 6, 6) : rgb(6, 8, 26));
+        text_fit(x + 9, y + 3, w - 18, m->roster[i].name, rgb(31, 31, 28));
+        bar(x + 8, y + 14, w - 16, m->f[i].hp, m->f[i].max_hp, m->f[i].hp > m->f[i].max_hp / 2 ? rgb(10, 26, 8) : m->f[i].hp > m->f[i].max_hp / 4 ? rgb(30, 22, 4) : rgb(30, 6, 4));
+        bar(x + 8, y + 23, w - 16, m->f[i].spirit, 100, rgb(31, 22, 3));
     }
     if (m->n > 2) for (int i = 2; i < m->n; i++) {
-        text(8 + (i - 2) * 100, 42, m->roster[i].name, rgb(22, 24, 30));
-        bar(8 + (i - 2) * 100, 52, 82, m->f[i].hp, m->f[i].max_hp, rgb(20, 8, 20));
+        text(8 + (i - 2) * 100, 6, m->roster[i].name, rgb(22, 24, 30));
+        bar(8 + (i - 2) * 100, 16, 82, m->f[i].hp, m->f[i].max_hp, rgb(20, 8, 20));
     }
     int sec = m->timer / 60, mm = sec / 60, ss = sec % 60;
     char tb[16]; snprintf(tb, sizeof tb, "%d:%02d", mm, ss);
-    text_c(SW / 2, 10, tb, rgb(31, 28, 18));
-    const char *mn = wr_match_name(m->type);
-    text_c(SW / 2, 22, mn, rgb(17, 19, 24));
+    rect(SW / 2 - 17, 210, 34, 16, rgb(3, 3, 5)); rect(SW / 2 - 16, 211, 32, 14, rgb(6, 7, 10)); text_c(SW / 2, 214, tb, rgb(31, 28, 18));
+    { const char *mn = wr_match_name(m->type); text_c(SW / 2, 228, mn, rgb(17, 19, 24)); }
     if (m->msg_t > 0) text_c(SW / 2, 58, m->msg, m->msg_t & 8 ? rgb(31, 26, 8) : rgb(30, 12, 8));
     if (m->pinner >= 0) {
         char pb[8]; snprintf(pb, sizeof pb, "%d", m->pin_count + 1);
@@ -483,9 +535,6 @@ static void draw_title(void) {
     for (int y = 0; y < 92; y++) for (int x = 0; x < SW; x++) {
         u16 c = fb[y * SW + x]; int a = (92 - y) * 10 / 92; fb[y * SW + x] = shade(c, 32 - a);
     }
-    text_c(SW / 2, 22, "NOTAREAL", rgb(31, 30, 26));
-    text_c(SW / 2, 36, "WRESTLING 64", rgb(31, 20, 6));
-    text_c(SW / 2, 54, "AKI-INSPIRED MATCH ENGINE", rgb(20, 22, 28));
     text_c(SW / 2, 76, "PRESS START", rgb(31, 26, 8));
     text_c(SW / 2, 116, H.title, rgb(26, 24, 18));
 }
@@ -514,8 +563,9 @@ static void draw_pick(int p2) {
         WrWrestler *w = &ROSTER[i];
         if (locked(i)) { text_c(x + 25, y + 20, "LOCKED", rgb(14, 14, 18)); text_c(x + 25, y + 32, "?", rgb(14, 14, 18)); continue; }
         text_fit(x + 3, y + 4, 46, w->name, on ? rgb(31, 28, 14) : ok ? rgb(22, 23, 30) : rgb(12, 12, 16));
-        rect(x + 3, y + 16, 14, 6, TRUNKS[w->trunks_color & 31]); rect(x + 18, y + 16, 14, 6, BOOTS[w->boot_color & 31]); rect(x + 33, y + 16, 14, 6, skin_color(w->skin));
-        text(x + 3, y + 26, w->sex ? "WOMAN" : "MAN", ok ? (w->sex ? rgb(30, 14, 22) : rgb(14, 20, 31)) : rgb(12, 12, 16));
+        portrait(w, x + 3, y + 13, 24, !ok);
+        rect(x + 30, y + 13, 17, 6, TRUNKS[w->trunks_color & 31]); rect(x + 30, y + 20, 17, 6, BOOTS[w->boot_color & 31]); rect(x + 30, y + 27, 17, 5, TRUNKS[w->accent_color & 31]);
+        rect(x + 30, y + 33, 17, 4, ok ? (w->sex ? rgb(30, 14, 22) : rgb(14, 20, 31)) : rgb(12, 12, 16));
         bar(x + 3, y + 38, 44, w->strength, 100, rgb(30, 8, 6)); bar(x + 3, y + 46, 44, w->speed, 100, rgb(8, 24, 8));
     }
     if (G.sel >= 0 && G.sel < NROSTER && !locked(G.sel)) {
@@ -588,8 +638,8 @@ static void draw_card(void) {
     int y = 62; char *p = b;
     while (p) { char *q = strchr(p, '|'); if (q) *q = 0; text_c(SW / 2, y, p, rgb(26, 26, 30)); y += 16; p = q ? q + 1 : 0; }
 }
-#define NCR 20
-static const char *const CR_NAME[NCR] = { "NAME", "SEX", "SKIN", "HAIR", "HAIR COLOUR", "SIZE", "OUTFIT", "TRUNKS", "BOOTS", "ACCENT", "POWER", "SPEED", "SKILL", "ENDURANCE", "FINISHER", "BUILD", "PRINT", "PRINT COLOUR", "FACE", "SAVE AND EXIT" };
+#define NCR 19
+static const char *const CR_NAME[NCR] = { "NAME", "SEX", "SKIN", "HAIR", "HAIR COLOUR", "SIZE", "SHIRT", "TRUNKS", "BOOTS", "ACCENT", "POWER", "SPEED", "SKILL", "ENDURANCE", "FINISHER", "BUILD", "TRUNK STYLE", "FACE", "SAVE AND EXIT" };
 static const char NAME_CH[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 static int cr_points(void) { return 280 - (G.cw.strength + G.cw.speed + G.cw.technique + G.cw.endurance); }
 static int finisher_at(int cur, int dir) {
@@ -604,7 +654,7 @@ static void create_change(int dir) {
     else if (f == 3) w->hair = (w->hair + 8 + dir) & 7;
     else if (f == 4) w->hairc = (w->hairc + 8 + dir) & 7;
     else if (f == 5) w->weight_class = (w->weight_class + 3 + dir) % 3;
-    else if (f == 6) w->top ^= 1;
+    else if (f == 6) w->top = (u8)((w->top + 16 + dir) & 15);
     else if (f == 7) w->trunks_color = (w->trunks_color + 32 + dir) & 31;
     else if (f == 8) w->boot_color = (w->boot_color + 32 + dir) & 31;
     else if (f == 9) w->accent_color = (w->accent_color + 32 + dir) & 31;
@@ -614,9 +664,8 @@ static void create_change(int dir) {
     }
     else if (f == 14) { w->finisher = (u8)finisher_at(w->finisher, dir); w->moves[9] = w->finisher; }
     else if (f == 15) w->pad[1] = (u8)((w->pad[1] & ~3) | (((w->pad[1] & 3) + 4 + dir) & 3));
-    else if (f == 16) w->pad[1] = (u8)((w->pad[1] & ~12) | (((((w->pad[1] >> 2) & 3) + 4 + dir) & 3) << 2));
-    else if (f == 18) w->pad[0] = (u8)((w->pad[0] & 15) | (((((w->pad[0] >> 4) + NFACE + dir) % NFACE) & 15) << 4));
-    else if (f == 17) w->pad[1] = (u8)((w->pad[1] & 15) | (((((w->pad[1] >> 4) & 15) + 16 + dir) & 15) << 4));
+    else if (f == 16) w->pants = (u8)((w->pants + WR_NTRUNK + dir) % WR_NTRUNK);
+    else if (f == 17) w->beard = (u8)((w->beard + WR_NFACE_STYLE + 1 + dir) % (WR_NFACE_STYLE + 1));
 }
 static void draw_create(void) {
     camx = 0; camy = 1.2f; camz = 4.4f; cyaw = 0; cpit = -0.05f; camera_basis();
@@ -636,12 +685,11 @@ static void draw_create(void) {
         if (i == 0) { char nm[12]; memcpy(nm, w->name, 10); nm[10] = 0; snprintf(v, sizeof v, "%s", nm); }
         else if (i == 1) snprintf(v, sizeof v, "%s", w->sex ? "WOMAN" : "MAN");
         else if (i == 5) snprintf(v, sizeof v, "%s", w->weight_class == 0 ? "LIGHT" : w->weight_class == 1 ? "MEDIUM" : "HEAVY");
-        else if (i == 6) snprintf(v, sizeof v, "%s", w->top ? "TOP" : "BARE");
+        else if (i == 6) { if (w->top) snprintf(v, sizeof v, "SHIRT %d", w->top); else snprintf(v, sizeof v, "BARE"); }
         else if (i == 14) snprintf(v, sizeof v, "%.10s", wr_move(w->finisher) ? wr_move(w->finisher)->name : "");
         else if (i == 15) snprintf(v, sizeof v, "%s", (const char *[]){ "NORMAL", "LEAN", "MUSCLE", "MASSIVE" }[w->pad[1] & 3]);
-        else if (i == 16) snprintf(v, sizeof v, "%s", (const char *[]){ "NONE", "LOGO", "STRIPE", "FRONT+BACK" }[(w->pad[1] >> 2) & 3]);
-        else if (i == 17) rect(262, y, 20, 8, TRUNKS[(((w->pad[1] >> 4) & 15) * 2) & 31]);
-        else if (i == 18) { if (w->pad[0] >> 4) snprintf(v, sizeof v, "FACE %d", w->pad[0] >> 4); else snprintf(v, sizeof v, "NONE"); }
+        else if (i == 16) snprintf(v, sizeof v, "STYLE %d", w->pants % WR_NTRUNK + 1);
+        else if (i == 17) { if (w->beard) snprintf(v, sizeof v, "%s", (const char *[]){ "CLEAN", "STUBBLE", "BEARD", "GOATEE", "SCAR", "MASK", "WAR PAINT", "SKULL", "WOMAN", "GLAM", "EYE PATCH", "SHADES" }[(w->beard - 1) % WR_NFACE_STYLE]); else snprintf(v, sizeof v, "AUTO"); }
         if (i == 2) rect(262, y, 20, 8, skin_color(w->skin)); else if (i == 3) { snprintf(v, sizeof v, "STYLE %d", w->hair + 1); }
         else if (i == 4) rect(262, y, 20, 8, hair_color(w->hairc)); else if (i == 7) rect(262, y, 20, 8, TRUNKS[w->trunks_color & 31]);
         else if (i == 8) rect(262, y, 20, 8, BOOTS[w->boot_color & 31]); else if (i == 9) rect(262, y, 20, 8, TRUNKS[w->accent_color & 31]);

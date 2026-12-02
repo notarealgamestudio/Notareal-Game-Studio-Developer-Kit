@@ -8,7 +8,7 @@ Re-run both before changing any status here.
 ## A. Shipped ROMs in the studio bundle (28)
 | State | ROMs |
 |---|---|
-| Playable game | ds_skate3d (Tony Soprano Pro Skater), n64_skate3d, ds_wrestling, n64_wrestling64, psx_wrestling64, n64_cruise64 (CPU mode), snes_basket, snes_kart, gb_moonlight, mon_gba, ds_puzzle (match-3 grid) |
+| Playable game | ds_skate3d (Tony Soprano Pro Skater), n64_skate3d, ds_wrestling, n64_wrestling64, psx_wrestling64, n64_cruise64 (CPU mode), snes_basket, ds_basketball (2-on-2 street hoops), snes_kart, gb_moonlight, mon_gba, ds_puzzle (match-3 grid) |
 | Generic demo, not a designed game | ds_world3d / n64_world3d / psx_world3d (3D sandbox: stars, score, lives), ds_arcade (shell), ds_fight (two health bars and a platform) |
 | **Bare engine: NO GAME DATA, text or blank** | ds_bracelet, ds_godsim, ds_side2d (instructions text), snes_side2d, mon_nds (blank), mon_n64, mini_gb (cyan), mini_gba (white), mini_nes (grey), mini_n64 / mini_psx (black), mini_race_*, mini_rpg_* |
 | **Not the requested game** | ds_sigil is the old Memphis Sigil drum/bass workstation, not the 3D world |
@@ -26,7 +26,7 @@ a project is exported over it. A bare engine must never be handed over as the ga
   survival_rpg, music_maker (The Hollow: 8 venues and enemies exist, but no sigils, rivals or music gameplay).
 * **Real engine with content:** platformer, runner, collectathon2d, puzzle_platformer, kids_first (platformer engine),
   god_sim (Cosmos), wrestling, minigames (match-3).
-* **Export refused on DS (no engine yet):** sidescroller_3d, rail_shooter, basketball, baseball, job_sim.
+* **Export refused on DS (no engine yet):** sidescroller_3d, rail_shooter, baseball, job_sim. Basketball is no longer on this list: `engine/basketball/nr_basketball.nds` is built (see A), but the studio still has no basketball exporter, so its template keeps exporting the arcade shell.
 
 ## C. Evolution game (Cosmos Cell then Creature / Tribe / Civilization / Space)
 Cosmos Keeper/Cell clicker: engine and data exist. Stages II-V: `kit/nrspore.js` data and rules plus an editor panel only; no ROM.
@@ -36,5 +36,5 @@ Cosmos Keeper/Cell clicker: engine and data exist. Stages II-V: `kit/nrspore.js`
 2. The Hollow as the Sigil game: sigils as collectables, rivals as gated bosses, one track per area, venues you can enter.
 3. Friendship Town (bracelet) as the 3D life sim from its handoff doc.
 4. Evolution stages II-V engine on the 3D world base plus touch conversation screen.
-5. DS fighting, basketball, baseball, job sim, rail shooter, sidescroller 3D engines.
+5. DS fighting, basketball, baseball, job sim, rail shooter, sidescroller 3D engines. **Basketball is built** (`engine/basketball`, own `source/main.c`, header validates, 134 KB); it still needs an Engine-kits starter and a studio exporter before a template can reach it.
 6. ~~Mini engines (GB/GBA/NES/N64/PSX)~~ - dropped by the owner on 2026-12-01: they only matter if they work on their own, and as bare bases they do not. Do not spend time on them; they stay as export targets only.

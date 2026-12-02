@@ -63,7 +63,7 @@ These are the rows the kit list used to hide. They are now shown under **Engine 
 | Engine / game | Status | What exists | What is missing |
 |---|---|---|---|
 | `psx_wrestling64` | **ROM, no starter** | PlayStation wrestling `.exe` is embedded and its exporter exists. | No PlayStation wrestling starter in Engine kits. |
-| `ds_basketball` | **Source only** | `engine/basketball/` has C/data sources. | No `.nds` in this checkout; no DS player or starter. SNES basketball is the built basketball engine. |
+| `ds_basketball` | **Built ROM, no starter** | `engine/basketball/nr_basketball.nds` is built from the engine's own `source/main.c` (2-on-2 street game: charge shots, dunks, steals, blocks, shot clock, overtime, first to 11) and its header validates. | No Engine-kits starter and no studio data exporter, so the studio's basketball template still runs the arcade engine. Not booted in an emulator here. |
 | Kart combat | **Host test only** | `engine/kart/host_test.c` drives `shared/kartcombat.h` and writes a PPM frame. | No ROM, starter or studio player; this is a rules harness, not a game build. SNES kart is the built kart engine. |
 | Frontier shooter (`frontier3d`) | **Editor + ROM** | Frontier tab edits the world; N64/PSX `w3soft` can export it. | No `A.MODES.frontier3d`, so no studio or PC player. |
 | Cosmos Stage I — Cell | **Studio / PC only** | Cell pool and workshop in the Cosmos tab; `engine/godsim/source/cell.c` exists. | The DS Cell ROM was not rebuilt; only the PC canvas pool/workshop is playable. |
@@ -97,7 +97,7 @@ Excluded from the table: `engine/arm7` (shared ARM7 support code) and `engine/_a
 - `engine/wrestling64` has N64 and PSX ROMs; the N64 path is host-tested and emulator-tested, not hardware-tested here.
 - `nrcell` is the clearest **editor/PC-only** engine: its DS C source is present but no Cell ROM was rebuilt.
 - `frontier3d` is the clearest **editor + ROM only** game: the Frontier tab edits it, but the studio has no player for it.
-- `engine/basketball` is the clearest **source-only** engine: there is no built DS ROM.
+- `engine/basketball` now has the **built ROM**: it was the clearest source-only engine until its missing entry point was written and the toolchain built it (`nr_basketball.nds`).
 - `engine/kart` is the clearest **host-test-only** engine: `host_test.c` exercises the shared kart-combat rules and writes a PPM frame, but there is no game ROM, starter or studio player.
 
 ## Changes made with this audit

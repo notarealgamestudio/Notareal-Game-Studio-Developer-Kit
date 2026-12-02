@@ -12,7 +12,10 @@ const romKits = K.KITS.filter(k => k.id !== 'pc' && (K.KIT_STATUS[k.id] ? K.KIT_
 ok(sum.rom === romKits.length, 'built-ROM starters are counted separately (' + sum.rom + ')');
 ok(K.KITS.length - 1 - romKits.length === 2 && K.KIT_STATUS.gbc_mon.kind === 'source-only' && K.KIT_STATUS.psx_mon.kind === 'source-only', 'the two source-only monster kits are not counted as built ROMs');
 ok(sum.host === 1 && inv.byId.pc.kind === 'host', 'the PC page is host, not a ROM');
-ok(inv.byId.ds_basketball.kind === 'source-only', 'DS basketball is marked source only');
+ok(inv.byId.ds_basketball.kind === 'rom-no-kit', 'DS basketball is a built ROM without a starter');
+/* the ROM in the tree must really be a DS cartridge: built here, and its header checks out */
+const basketRom = require('fs').readFileSync('../engine/basketball/nr_basketball.nds'), basketVal = require('../kit/nrplatform.js').validate(basketRom);
+ok(basketVal.ok && basketRom.length > 65536, 'the DS basketball ROM is a valid cartridge (' + Math.round(basketRom.length / 1024) + ' KB)');
 ok(inv.byId.kart_combat.kind === 'host-test', 'kart combat is marked host-test only');
 ok(inv.byId.psx_wrestling64.kind === 'rom-no-kit', 'PSX wrestling is marked ROM without a starter');
 ok(inv.byId.frontier3d.kind === 'editor-rom', 'Frontier is marked editor + ROM');

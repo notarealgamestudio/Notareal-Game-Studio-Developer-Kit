@@ -9,9 +9,10 @@ other console worlds (`engine/w3soft`), in **store mode** (`source/w3store.h`, `
 kit as a normal `store3d` project for **Nintendo 64** or **PlayStation**, and built on a PC host for testing.
 
 What exists today is **Mission 1: The Night Shift** as a real, playable, tested sequence on top of the shift
-simulation, and the shift simulation itself as free play. The 12-mission campaign, the five city districts,
-vehicles, combat, stealth, police and radio in the master handoff are **not built yet**; this page is the honest
-status so nobody mistakes the plan for the game.
+simulation, and the shift simulation itself as free play. The 12-mission campaign, the five city districts, combat,
+stealth, police and radio in the master handoff are **not built yet**. The street's driveable cars are in
+(`w3car.h`), but they still lack crash damage, traffic collisions and a PSX rebuild; this page is the honest status so
+nobody mistakes the plan for the game.
 
 ## What is implemented
 

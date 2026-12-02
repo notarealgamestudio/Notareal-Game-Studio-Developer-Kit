@@ -28,6 +28,7 @@ static const u32 *dl_park;
 
 // world state
 static float sx, sz, sy, vy, yaw, yawvis, spd, camyaw, spin, pitch_s, roll_s;
+static int vturn_done, rev_t, bank_t;
 static int air, vert, crouch, grab, grind = -1, gtype, gdir, bail_t, special_on, manual, over_dump, msg_t;
 static float gbal, gvel, gpos, mbal, mvel, grind_mult;
 // board animation: target / current rotation about x (impossible), y (shove-it), z (flip)
@@ -69,7 +70,7 @@ static void bank(void)
 static void board_reset(void) { for (int i = 0; i < 3; i++) bt[i] = bc[i] = 0; flip_comp[0] = flip_comp[1] = flip_comp[2] = 0; board_lift = 0; board_pitch_extra = 0; }
 static void bail(void)
 {
-    sfx(SFX_BAIL); bail_t = 75; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; grab = 0; manual = 0; air = 0; vert = 0;
+    sfx(SFX_BAIL); bank_t = 0; bail_t = 75; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; grab = 0; manual = 0; air = 0; vert = 0;
     bx_w = sx; by_w = sy + 0.1f; bz_w = sz; bvx = sinf(yaw / DEG) * spd * 1.3f; bvz = cosf(yaw / DEG) * spd * 1.3f; bvy = 0.12f; bspin = 14;
     vy = 0; special = special * 2 / 3; say("BAIL!"); sk_m.init = 0;
 }
@@ -420,13 +421,16 @@ static int try_grind(u32 kh, int dirx)                    // snap to the nearest
 
 static void land(void)
 {
+    int fromvert = vert, ah = air_t;
     air = 0; vert = 0; vy = 0; grab = 0; air_t = 0; sfx(SFX_LAND);
     float err = fabsf(bc[0] - bt[0]) + fabsf(bc[1] - bt[1]) + fabsf(bc[2] - bt[2]);
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
     if (err > 25 || sp > 55) { bail(); return; }
     int half = (int)(fabsf(spin) + 55) / 180;
-    if (half) { char b[16]; sprintf(b, "%d SPIN", half * 180); add_trick(b, half * 150); }
-    board_reset(); yawvis = yaw; bank();
+    if (half) { char b[16]; sprintf(b, "%d SPIN", half * 180); add_trick(b, half * 150); if (fromvert) combo_pts += half * 100; }
+    if (fromvert && ah > 34) add_trick("BIG AIR", ah * 4);
+    yaw += spin; spin = 0;                                  // the spin never changed where we were travelling (travel heading = yaw + spin), so landing fakie keeps going the same way
+    board_reset(); yawvis = yaw; bank_t = 55; rev_t = (fromvert || fabsf(sz) >= 11.5f) ? 22 : 0;     // the combo stays alive a moment: a revert or manual keeps adding to it
 }
 
 static void skate_run(const Look *who)
@@ -435,7 +439,7 @@ static void skate_run(const Look *who)
     skater = who;
     sx = 3.5f; sz = 3; sy = 0; vy = 0; yaw = 180; yawvis = 180; camyaw = 180; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
     score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = 120 * 60; special_on = 0;
-    pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0;
+    pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0; rev_t = bank_t = vturn_done = 0;
     int prev_bgm = bgm_now(); bgm_start(5);                  /* punk rock for the run */
     say("2 MINUTE RUN. GO!");
     while (timer > 0) {
@@ -444,6 +448,8 @@ static void skate_run(const Look *who)
         u32 kd = keys_down(), kh = keysHeld(), ku = keysUp();
         if (kd & KEY_START) break;
         if (msg_t) msg_t--;
+        if (rev_t) rev_t--;
+        if (bank_t && !air && grind < 0 && !manual && !bail_t && --bank_t == 0) bank();
         int dirx = (kh & KEY_RIGHT) ? 1 : (kh & KEY_LEFT) ? -1 : 0;
         int diry = (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? -1 : 0;
         for (int i = 0; i < 3; i++) { float d = bt[i] - bc[i]; float st = 22; bc[i] += d > st ? st : d < -st ? -st : d; }
@@ -480,13 +486,14 @@ static void skate_run(const Look *who)
                         mbal += mvel; combo_pts += 2;
                         if (fabsf(mbal) > 1) { bail(); }
                     }
-                } else if (manual) { manual = 0; }
+                } else if (manual) { manual = 0; bank_t = 45; }
                 if (!bail_t) {
                     if (kh & KEY_DOWN && !manual) spd -= 0.006f; else if (spd < 0.17f && !onramp) spd += 0.0085f;
                     if (spd < 0) spd = 0;
                     crouch = (kh & KEY_A) != 0 && !manual;
                     if (onramp) spd -= 0.0035f;
                     if (onramp && spd < 0.012f && !manual) { yaw = sz > 0 ? 180 : 0; yawvis = yaw; spd = 0.05f; }   // ran out of speed on the ramp: gravity rolls you back down
+                    if ((kd & KEY_R) && rev_t > 0 && !manual) { rev_t = 0; add_trick("REVERT", 150); spd = spd < 0.1f ? 0.1f : spd + 0.02f; if (spd > 0.19f) spd = 0.19f; yawvis += 360; bank_t = 60; }
                     if (ku & KEY_A && !manual) { air = 1; air_t = 0; vy = 0.171f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset(); add_trick("OLLIE", 10); }
                     if (kd & KEY_B && !manual && spd > 0.04f) {                          // flat ground flip: pop and flip together
                         air = 1; air_t = 0; vy = 0.171f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
@@ -503,10 +510,13 @@ static void skate_run(const Look *who)
             } else {
                 // ----- in the air
                 air_t++;
-                if (!vert) yaw -= dirx * 7;
-                spin += dirx * 7;
-                vy -= 0.011f; sy += vy;
-                yawvis = yaw;
+                yaw -= dirx * (vert ? 5 : 7);
+                spin += dirx * (vert ? 5 : 7);
+                { float gr = 0.011f; if (vert && fabsf(vy) < 0.09f) gr *= 0.5f; vy -= gr; }          // hang time at the top of a vert air
+                sy += vy;
+                if (vert && !vturn_done && vy <= 0) { vturn_done = 1; float h0 = yaw + spin; yaw = 180 - h0 - spin; spd = spd < 0.07f ? 0.07f : spd; }   // the apex: turn round and come back into the ramp
+                if (vert && vturn_done && spd < 0.13f) spd += 0.0015f;
+                if (vert) { float dy = yaw - yawvis; while (dy > 180) dy -= 360; while (dy < -180) dy += 360; yawvis += dy * 0.2f; } else yawvis = yaw;
                 if (kd & KEY_B) {
                     float busy = fabsf(bt[0]) + fabsf(bt[1]) + fabsf(bt[2]);
                     if ((kh & KEY_Y) && special >= 100) { add_trick("JABRONI DRIVER", 1000); special = 0; special_on = 40; bt[2] += 720; bt[1] += 360; }
@@ -531,7 +541,7 @@ static void skate_run(const Look *who)
             }
             if (grind < 0 && !bail_t) {
                 float fx = sinf(yaw / DEG), fz = cosf(yaw / DEG);
-                if (air) { fx = sinf((yaw - spin) / DEG); fz = cosf((yaw - spin) / DEG); }
+                if (air) { fx = sinf((yaw + spin) / DEG); fz = cosf((yaw + spin) / DEG); }
                 float nx = sx + fx * spd, nz = sz + fz * spd;
                 over_dump = air && sy > 1.0f && nx > 6.8f && nx < 9.2f && nz > -5.8f && nz < -4.2f;
 #define IN_DUMP(x, z, m) ((x) > 6.75f - (m) && (x) < 9.25f + (m) && (z) > -5.85f - (m) && (z) < -4.15f + (m))
@@ -544,8 +554,8 @@ static void skate_run(const Look *who)
                 }
                 if (nx < -17.5f || nx > 17.5f) { yaw = -yaw; spin = -spin; nx = sx; spd *= 0.6f; yawvis = yaw; }
                 if (fabsf(nz) >= 14.0f) {                                           // over the coping: ride the lip or drop in
-                    if (air) { nz = sz; yaw = 180 - yaw; spin = -spin; }
-                    else { air = 1; air_t = 0; vert = 1; vy = 0.1f + spd * 0.8f; spin = 0; sy = 2.2f; yaw = 180 - yaw; yawvis = yaw; nz = nz > 0 ? 13.9f : -13.9f; spd *= 0.8f; board_reset(); }
+                    if (air) { nz = sz; if (!vert) { yaw = 180 - yaw; spin = -spin; } }
+                    else { air = 1; air_t = 0; vert = 1; vturn_done = 0; vy = 0.14f + spd * 0.95f; if (vy > 0.34f) vy = 0.34f; spin = 0; sy = 2.2f; yawvis = yaw; nz = nz > 0 ? 13.9f : -13.9f; spd *= 0.4f; board_reset(); }
                 }
                 sx = nx; sz = nz;
                 if (vert && !air) vert = 0;

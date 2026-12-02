@@ -1,0 +1,3 @@
+CORRIDOR PATROL
+A Notareal Game Studio rail shooter.
+The corridor, the doorways and every hostile are drawn in code; there are no image files.

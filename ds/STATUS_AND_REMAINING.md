@@ -1,6 +1,12 @@
 Short parallel copy of `docs/STATUS_AND_REMAINING.md` (which carries the full release-by-release detail).
 `ds/tests/test_fixes.js` reads this file, so keep the version entries here.
 
+## After v1.85 (not yet packaged): the last DS engines are written and built
+- Every engine that had no buildable entry point now has one. Written and compiled here with the local BlocksDS toolchain (0 warnings each), all with a valid DS header and the NRGDATA1 block the studio patches: `engine/kart/nr_kart.nds` (Wreck Road: armed lap race on `shared/kartcombat.h`), `engine/baseball/nr_baseball.nds` (Sandlot Sluggers), `engine/jobsim/nr_jobsim.nds` (Odd Jobs), `engine/railshooter/nr_rail.nds` (Corridor Patrol), `engine/side3d/nr_side3d.nds` (Block Avenue), `engine/life3d/nr_life3d.nds` (Tiny Town). `engine/godsim/nr_godsim.nds` was rebuilt so `cell.c` is really linked in (241 KB -> 300 KB).
+- Each new engine reads its own optional data section (KRTC/BLLG/JOBS/RAIL/SDE3/L3DT) and plays complete defaults without it, so a bare ROM is a finished game.
+- Not verified: this machine has no DS emulator, so none of these ROMs was booted; the evidence is compile, link and header validation. None has an Engine-kits starter or a studio exporter yet, so templates still cannot reach them.
+- Still blocked here, not by choice: the N64 engines (no libdragon installed), the PSX engines (no PSn00bSDK/mipsel toolchain) and the GB/GBC engine sources (no GBDK). Their existing ROMs are untouched.
+
 ## After v1.85 (not yet packaged): Joy and opt-in web research
 - The assistant is named **Joy**. New opt-in web research: `kit/nrweb.js`, `launcher/web.js`, `/api/web/*`, six tools (`web_status`, `web_search`, `web_read`, `research_save`, `research_list`, `research_delete`), new permission level `network`, a Research Lab card and a 🌐 dock switch; notes are kept in `P.research`. Off by default; only search words and page addresses leave the computer. Tests: `test_web.js` (39), `web_editor_e2e.py` (17). `test_fit.js` and `test_aidata.js` expectations corrected. **The Windows package and `launcher/studio.html` / `launcher.cjs` were not rebuilt and still say v1.85 without this.** Full audit and gap list: `docs/JOY_AND_GAP_AUDIT.md`.
 

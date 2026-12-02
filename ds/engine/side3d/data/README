@@ -1,0 +1,3 @@
+BLOCK AVENUE keeps every pixel in code: the blocks, the avenue skyline, the HUD font and the
+sky gradient are all drawn procedurally, so this ROM needs no image or sound files.
+This file only exists because the build packs BINDIRS into the ROM filesystem.

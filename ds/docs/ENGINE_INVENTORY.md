@@ -64,11 +64,15 @@ These are the rows the kit list used to hide. They are now shown under **Engine 
 |---|---|---|---|
 | `psx_wrestling64` | **ROM, no starter** | PlayStation wrestling `.exe` is embedded and its exporter exists. | No PlayStation wrestling starter in Engine kits. |
 | `ds_basketball` | **Built ROM, no starter** | `engine/basketball/nr_basketball.nds` is built from the engine's own `source/main.c` (2-on-2 street game: charge shots, dunks, steals, blocks, shot clock, overtime, first to 11) and its header validates. | No Engine-kits starter and no studio data exporter, so the studio's basketball template still runs the arcade engine. Not booted in an emulator here. |
-| Kart combat | **Host test only** | `engine/kart/host_test.c` drives `shared/kartcombat.h` and writes a PPM frame. | No ROM, starter or studio player; this is a rules harness, not a game build. SNES kart is the built kart engine. |
+| `ds_kart` — Kart combat | **Built ROM, no starter** | `engine/kart/nr_kart.nds` is built from `engine/kart/source/main.c` (Wreck Road: a lap circuit where everyone is armed — guns, homing missiles, mines, pickups; the rules are `shared/kartcombat.h`, the same ones `host_test.c` drives). Optional `KRTC` section. | No Engine-kits starter and no studio data exporter, so the vehicle_combat template still exports the arcade shell. Not booted in an emulator here. |
+| `ds_baseball` — Baseball | **Built ROM, no starter** | `engine/baseball/nr_baseball.nds` is built from `engine/baseball/source/main.c` (Sandlot Sluggers: pitch meter, timing swing, base runners, 3 innings). Optional `BLLG` section. | No starter or studio exporter, so the baseball template still refuses on DS. Not booted in an emulator here. |
+| `ds_jobsim` — Job sim | **Built ROM, no starter** | `engine/jobsim/nr_jobsim.nds` is built from `engine/jobsim/source/main.c` (Odd Jobs: four jobs, rent every three days, energy, ten days). Optional `JOBS` section. | No starter or studio exporter, so the job_sim template still refuses on DS. Not booted in an emulator here. |
+| `ds_rail` — Rail shooter | **Built ROM, no starter** | `engine/railshooter/nr_rail.nds` is built from `engine/railshooter/source/main.c` (Corridor Patrol: three waves and a boss, stylus aim, reload). Optional `RAIL` section. | No starter or studio exporter, so the rail_shooter template still refuses on DS. Not booted in an emulator here. |
+| `ds_side3d` — Side-scroller 3D | **Built ROM, no starter** | `engine/side3d/nr_side3d.nds` is built from `engine/side3d/source/main.c` (Block Avenue: a perspective lane of platforms, three levels, key gates, stomps). Optional `SDE3` section. | No starter or studio exporter, so the sidescroller_3d template still refuses on DS. Not booted in an emulator here. |
 | Frontier shooter (`frontier3d`) | **Editor + ROM** | Frontier tab edits the world; N64/PSX `w3soft` can export it. | No `A.MODES.frontier3d`, so no studio or PC player. |
-| Cosmos Stage I — Cell | **Studio / PC only** | Cell pool and workshop in the Cosmos tab; `engine/godsim/source/cell.c` exists. | The DS Cell ROM was not rebuilt; only the PC canvas pool/workshop is playable. |
+| Cosmos Stage I — Cell | **Built ROM inside the god sim** | Cell pool and workshop in the Cosmos tab; `engine/godsim/source/cell.c` is linked into the rebuilt `engine/godsim/nr_godsim.nds`. | No separate Cell starter or exporter; the studio still has no Cell template. Not booted in an emulator here. |
 | Cuddle & Color | **Partial ROM** | PC canvas player has tools, stickers, backdrops, frames and notebook; DS `COLR` exists. | DS ROM is fill-only. The DS does not get brush, stamps, backdrops, frames or the notebook. |
-| Friendship Bracelets 3D town (`life3d`) | **Studio / PC only** | 3D town/life-sim engine runs through the Bracelets workflow. | No DS/N64/PSX 3D-town port; the DS Bracelets ROM is the 2D shop game. |
+| Friendship Bracelets 3D town (`life3d`) | **Built DS ROM, no starter** | `engine/life3d/nr_life3d.nds` is a standalone DS 3D town (Tiny Town: five buildings, walk/touch movement, shop, bakery job, room decoration, 7 days); the PC canvas town still runs through the Bracelets workflow. | No starter or studio exporter, and no N64/PSX 3D-town port. Not booted in an emulator here. |
 | Arcade room / air hockey / claw (`room`) | **Studio / PC only** | Canvas modes in `nrroom.js`. | No console port. |
 
 ## The shared PC canvas mode list (32 modes)
@@ -81,6 +85,7 @@ These all run through `NRArcade` in the studio/PC page. Their console support is
 
 What is actually on a console:
 
+- **DS standalone engines (built, no studio exporter yet):** basketball, kart combat, baseball, job sim, rail shooter, side-scroller 3D, 3D town.
 - **DS arcade ROM:** 13 router modes (`shmup`, `breakout`, `race`, `fps`, `brawler`, `falling`, `memory`, `maze`, `sim`, `paint`, `hoops`, `music`, `coloring`) plus `combat`'s own single-game section. It does not carry every PC mode; god sim and bracelets are separate DS engines.
 - **DS 3D world:** `sandbox3d`, `warfare3d`, `rpg3d` (reduced, box geometry). No store or frontier.
 - **DS skate:** `skate` only.
@@ -98,7 +103,8 @@ Excluded from the table: `engine/arm7` (shared ARM7 support code) and `engine/_a
 - `nrcell` is the clearest **editor/PC-only** engine: its DS C source is present but no Cell ROM was rebuilt.
 - `frontier3d` is the clearest **editor + ROM only** game: the Frontier tab edits it, but the studio has no player for it.
 - `engine/basketball` now has the **built ROM**: it was the clearest source-only engine until its missing entry point was written and the toolchain built it (`nr_basketball.nds`).
-- `engine/kart` is the clearest **host-test-only** engine: `host_test.c` exercises the shared kart-combat rules and writes a PPM frame, but there is no game ROM, starter or studio player.
+- `engine/kart` now has a **built ROM** (`nr_kart.nds`, Wreck Road) on the shared `kartcombat.h` rules; `host_test.c` still drives those same rules on the host. It has no starter or studio exporter yet.
+- The five new DS engines (baseball, job sim, rail shooter, side-scroller 3D, 3D town) were written and built here with the local BlocksDS toolchain. None has been booted in an emulator: this machine has no DS emulator installed, so the evidence is compile, link and header validation only.
 
 ## Changes made with this audit
 

@@ -607,6 +607,18 @@ W.songParse = bytes => {
     return { bpm, tracks, envelopes };
 };
 
+/* the face image the ROM paints on the head: the 32 x 36 face area of a 64 x 64 RGB555 face wrap (eyes at row 31.5), box-filtered to FACE_W x FACE_H, little-endian u16 */
+W.FACE_W = 16; W.FACE_H = 16;
+W.faceImage = raw => {
+    const out = new Uint8Array(W.FACE_W * W.FACE_H * 2);
+    for (let dy = 0; dy < W.FACE_H; dy++) for (let dx = 0; dx < W.FACE_W; dx++) {
+        const x0 = 16 + Math.floor(dx * 32 / W.FACE_W), x1 = 16 + Math.floor((dx + 1) * 32 / W.FACE_W), y0 = 14 + Math.floor(dy * 36 / W.FACE_H), y1 = 14 + Math.floor((dy + 1) * 36 / W.FACE_H);
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const v = raw[(y * 64 + x) * 2] | (raw[(y * 64 + x) * 2 + 1] << 8); r += v & 31; g += (v >> 5) & 31; b += (v >> 10) & 31; n++; }
+        n = n || 1; const c = 0x8000 | Math.floor(r / n) | (Math.floor(g / n) << 5) | (Math.floor(b / n) << 10), o = (dy * W.FACE_W + dx) * 2; out[o] = c & 255; out[o + 1] = c >> 8;
+    }
+    return out;
+};
 W.encode = (P) => {
     const cfg = W.settings(P), list = W.roster(P);
     if (list.length < 2) throw new Error('The N64 wrestling engine needs at least 2 wrestlers.');
@@ -633,15 +645,21 @@ W.encode = (P) => {
         hr[o + 33] = int(w.ai, 0, 4, 0); hr[o + 34] = int(w.n64taunt, 0, 255, 0);
         for (let k = 0; k < 12; k++) hr[o + 35 + k] = W.MOVES[mv[k]] ? mv[k] : 0;
         hr[o + 47] = int(w.trunks, 0, 255, i + 1); hr[o + 48] = int(w.n64boots, 0, 255, 3); hr[o + 49] = int(w.accent, 0, 255, 5);
-        hr[o + 50] = int(w.unlock, 0, 2, 0);   /* 0 open; 1 opens when the women's story is cleared; 2 when the men's is */
+        hr[o + 50] = int(w.unlock, 0, 2, 0) | (int(w.n64face, 0, 7, 0) << 4);   /* low nibble: 0 open; 1 opens when the women's story is cleared; 2 when the men's is.  High nibble: built-in face image 1-7 (0 = none, or the studio face wrap) */
+        hr[o + 51] = int(w.n64build, 0, 3, 0) | (int(w.n64print, 0, 3, 0) << 2) | (int(w.n64printc, 0, 15, 0) << 4);   /* body build | printed shirt kind | print colour */
     });
     const payload = new Uint8Array(64 + hr.length); payload.set(hdr, 0); payload.set(hr, 64);
     /* the music bank: the menu tune plus one entrance theme per wrestler, so a pick switches the song in the ROM */
     const music = W.songBank([{ id: 'MENU', song: W.menuSong() }].concat(list.slice(0, W.SNG_VOICES).map((w, i) => ({
         id: 'THM' + i, song: W.themeSong(w.preset, w.key, w.tempo)
     }))));
-    const out = W.wrap(payload, [['AKIM', music]]);
-    return { block: out, roster: list.length, bytes: payload.length, cfg, music: music.length };
+    /* FACE section: the Face wrap maker's 64x64 RGB555 wraps (c.faceWrap.b64), one record per wrestler that has one; the engine lays the face area on the head */
+    const faces = [];
+    list.forEach((w, i) => { if (w.faceWrap && w.faceWrap.b64) { const raw = typeof Buffer !== 'undefined' ? Uint8Array.from(Buffer.from(w.faceWrap.b64, 'base64')) : Uint8Array.from(atob(w.faceWrap.b64), ch => ch.charCodeAt(0)); if (raw.length === 8192) faces.push([i, W.faceImage(raw)]); } });
+    const extra = [['AKIM', music]], FR = 4 + W.FACE_W * W.FACE_H * 2;
+    if (faces.length) { const fb = new Uint8Array(4 + faces.length * FR); fb[0] = faces.length; faces.forEach(([slot, img], k) => { fb[4 + k * FR] = slot; fb.set(img, 4 + k * FR + 4); }); extra.push(['FACE', fb]); }
+    const out = W.wrap(payload, extra);
+    return { block: out, roster: list.length, bytes: payload.length, cfg, music: music.length, faces: faces.length };
 };
 
 W.build = W.encode;

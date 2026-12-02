@@ -40,8 +40,8 @@ typedef struct {
     unsigned short pcol;
     const unsigned short *faceimg;       /* FACE_W x FACE_H RGB555 image laid over the face (0 = transparent); NULL = plain face */
 } FigLook;
-#define FACE_W 10
-#define FACE_H 10
+#define FACE_W 16
+#define FACE_H 16
 
 typedef void (*FigEmit)(const FV *p, int n, unsigned short col, void *ud);
 

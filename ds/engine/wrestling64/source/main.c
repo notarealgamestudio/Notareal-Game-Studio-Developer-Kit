@@ -25,18 +25,18 @@ static void rect(int x, int y, int w, int h, u16 c) {
     for (int j = y; j < y + h; j++) for (int i = x; i < x + w; i++) px(i, j, c);
 }
 static void text(int x, int y, const char *s, u16 c) {
-    for (; *s; s++, x += 8) {
+    for (; *s; s++, x += 6) {
         int ch = (unsigned char)*s; if (ch >= 'a' && ch <= 'z') ch -= 32;
         if (ch <= 32 || ch > 127) continue;
         const unsigned char *g = font_bin + (ch - 32) * 64;
         for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) px(x + i, y + j, c);
     }
 }
-static void text_c(int cx, int y, const char *s, u16 c) { text(cx - (int)strlen(s) * 4, y, s, c); }
+static void text_c(int cx, int y, const char *s, u16 c) { text(cx - (int)strlen(s) * 3, y, s, c); }
 /* A name that fits its pixel width: the select cards are 70 px wide and a 15-character name is 120, so the long ones
- * are cut at the card edge instead of running into the card beside them. The font is a fixed 8 px. */
+ * are cut at the card edge instead of running into the card beside them. The font is a fixed 6 px advance (clean 5x7 glyphs). */
 static void text_fit(int x, int y, int maxpx, const char *s, u16 c) {
-    char b[24]; int n = (int)strlen(s), fit = maxpx / 8;
+    char b[24]; int n = (int)strlen(s), fit = maxpx / 6;
     if (fit < 0) fit = 0;
     if (fit > (int)sizeof b - 1) fit = (int)sizeof b - 1;
     if (n > fit) n = fit;
@@ -149,7 +149,10 @@ static void save_store(void) { if (save_ok) eeprom_write_bytes(&SV, 0, sizeof SV
  * They are painted into this table at boot so each one is plain, editable image data (the studio editor swaps the pixels). */
 #define NFACE 8
 static u16 FACE_IMG[NFACE][FACE_W * FACE_H]; static int faces_ready;
-static void fpx(int f, int x, int y, u16 c) { if (x >= 0 && x < FACE_W && y >= 0 && y < FACE_H) FACE_IMG[f][y * FACE_W + x] = c; }
+static void fpx(int f, int x, int y, u16 c) {   /* the presets are drawn on a 10 x 10 design grid and scaled to FACE_W x FACE_H */
+    if (x < 0 || x >= 10 || y < 0 || y >= 10) return;
+    for (int j = y * FACE_H / 10; j < (y + 1) * FACE_H / 10; j++) for (int i = x * FACE_W / 10; i < (x + 1) * FACE_W / 10; i++) FACE_IMG[f][j * FACE_W + i] = c;
+}
 static void faces_init(void) {
     if (faces_ready) return; faces_ready = 1; u16 RED = 0x8000 | 28 | (3 << 5) | (3 << 10), WHT = 0x7fff, BLK = 0x8000 | 2 | (2 << 5) | (3 << 10), BLU = 0x8000 | (3) | (10 << 5) | (28 << 10), GRN = 0x8000 | 3 | (22 << 5) | (6 << 10);
     for (int y = 3; y < 9; y++) fpx(1, 7, y, 0x8000 | 20 | (12 << 5) | (12 << 10));                         /* 1: scar down the cheek */
@@ -162,6 +165,19 @@ static void faces_init(void) {
     fpx(7, 3, 6, BLU); fpx(7, 3, 7, BLU); fpx(7, 6, 6, GRN); fpx(7, 6, 7, GRN); fpx(7, 3, 5, BLU);        /* 7: tear tattoos */
 }
 static const u16 *face_img(int i) { faces_init(); return (i > 0 && i < NFACE) ? FACE_IMG[i] : 0; }
+/* Face images from the studio's Face wrap maker (FACE section: u8 count, 3 pad, then per record u8 roster index, 3 pad,
+ * FACE_W x FACE_H RGB555).  The studio cuts the 32 x 36 face area out of its 64 x 64 wrap and box-filters it to this
+ * size so fifteen wrestlers fit in the 64 KB data block; fig.c lays the image on the head. */
+static u16 FACE_WRAP[16][FACE_W * FACE_H]; static unsigned char FACE_HAS[16];
+static void load_face_wraps(void) {
+    unsigned n = 0; const unsigned char *p = gamedata_section("FACE", &n); if (!p || n < 4) return;
+    int c = p[0], rec = 4 + FACE_W * FACE_H * 2;
+    for (int k = 0; k < c && 4 + (k + 1) * rec <= (int)n; k++) {
+        const unsigned char *r = p + 4 + k * rec; int slot = r[0]; if (slot < 0 || slot > 15) continue;
+        for (int q = 0; q < FACE_W * FACE_H; q++) FACE_WRAP[slot][q] = (u16)((r[4 + q * 2] | (r[5 + q * 2] << 8)) | 0x8000);
+        FACE_HAS[slot] = 1;
+    }
+}
 static int locked(int i) { int u = ROSTER[i].pad[0] & 15; return u && !(SV.unlock & (1 << (u - 1))); }
 static void make_custom(WrWrestler *w) {
     memset(w, 0, sizeof *w); strcpy(w->name, "YOU"); w->sex = 0; w->skin = 2; w->hair = 1; w->hairc = 1; w->eyes = 1; w->top = 1; w->pants = 2; w->boots = 4;
@@ -330,7 +346,7 @@ static FigLook look_of(const WrWrestler *w) {
     l.accent = TRUNKS[w->accent_color & 31];
     l.hairstyle = w->hair & 7; l.female = w->sex ? 1 : 0; l.topkind = (w->sex || w->top) ? 1 : 0;
     l.bulk = (w->sex ? 0.92f : 1.08f) + w->weight_class * 0.07f; l.height = (w->sex ? 0.95f : 1.0f) + w->weight_class * 0.02f;
-    { static const float MUF[4] = { 1.0f, 0.85f, 1.15f, 1.35f }; int bd = w->pad[1] & 3; l.muscle = MUF[bd]; l.pkind = (w->pad[1] >> 2) & 3; l.pcol = TRUNKS[(((w->pad[1] >> 4) & 15) * 2) & 31]; l.faceimg = face_img(w->pad[0] >> 4); }   /* pad[1]: build | print kind << 2 | print colour << 4 (pad[0] is the unlock slot) */
+    { static const float MUF[4] = { 1.0f, 0.85f, 1.15f, 1.35f }; int bd = w->pad[1] & 3; l.muscle = MUF[bd]; l.pkind = (w->pad[1] >> 2) & 3; l.pcol = TRUNKS[(((w->pad[1] >> 4) & 15) * 2) & 31]; l.faceimg = face_img(w->pad[0] >> 4); { long ix = (long)(w - ROSTER); if (ix >= 0 && ix < NROSTER && ix < 16 && FACE_HAS[ix] && !(w->pad[0] >> 4)) l.faceimg = FACE_WRAP[ix]; } }   /* pad[1]: build | print kind << 2 | print colour << 4 (pad[0] is the unlock slot) */
     return l;
 }
 static void draw_man(int i) {
@@ -503,7 +519,7 @@ static void draw_type(void) {
             i == WR_FALLS ? "FIRST TO TWO FALLS" : i == WR_TRIPLE ? "THREE-WAY DANCE" :
             i == WR_FATAL ? "FOUR WRESTLERS, ONE WINNER" : i == WR_LMS ? "TEN COUNT" :
             i == WR_IRONMAN ? "MOST FALLS IN FIVE MINUTES" : i == WR_CAGE ? "CLIMB OUT TO WIN" : i == WR_TLC ? "GRAB THE BELT" : "EDGES EXPLODE";
-        { int nx = 64 + (int)strlen(wr_match_name(i)) * 8 + 12; if (nx + (int)strlen(hint) * 8 <= 264) text(nx, y + 4, hint, rgb(20, 20, 26)); }
+        { int nx = 64 + (int)strlen(wr_match_name(i)) * 6 + 12; if (nx + (int)strlen(hint) * 6 <= 264) text(nx, y + 4, hint, rgb(20, 20, 26)); }
     }
 }
 static void draw_options(void) {
@@ -610,7 +626,7 @@ static void draw_create(void) {
         else if (i >= 10 && i <= 13) bar(236, y + 1, 70, i == 10 ? w->strength : i == 11 ? w->speed : i == 12 ? w->technique : w->endurance, 100, rgb(14, 22, 30));
         if (v[0]) text(i == 0 ? 218 : 236, y, v, c);
     }
-    if (G.cr == 0) rect(218 + G.cr_cur * 8, 24 + 8, 7, 2, rgb(31, 26, 8));
+    if (G.cr == 0) rect(218 + G.cr_cur * 6, 22 + 8, 5, 1, rgb(31, 26, 8));
 }
 static void draw_result(void) {
     draw_match_scene();
@@ -686,7 +702,7 @@ int main(void) {
     display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_DISABLED);
     joypad_init(); audio_init(28800, 4);   /* the AKI cartridges run 28,800 Hz; the DAC divider is 1690 */
     notareal_splash_cpu();
-    load_game_data(); save_load(); custom_slot();
+    load_game_data(); load_face_wraps(); save_load(); custom_slot();
     MUSIC = gamedata_section("AKIM", &MUSIC_LEN);
     music("MENU");
     G.p1 = 0; G.p2 = 1; G.type = H.match_type < WR_MATCH_TYPES ? H.match_type : WR_SINGLES;

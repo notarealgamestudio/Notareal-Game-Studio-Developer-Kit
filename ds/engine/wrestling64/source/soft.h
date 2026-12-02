@@ -21,6 +21,9 @@ static u16 shade(u16 c, int f) {
     return rgb(r, g, b);
 }
 typedef struct { float x, y, z; } V3;
+/* depth buffer (1/z, bigger = nearer) used only while the wrestlers are drawn, so limbs and torsos overlap correctly without a painter's sort */
+static float zbuf[SW * SH]; static int zmode;
+static void zclear(void) { memset(zbuf, 0, sizeof zbuf); }
 static float camx, camy, camz, cyaw, cpit;
 static float Rx, Ry, Rz, Ux, Uy, Uz, Fx, Fy, Fz;
 static void camera_basis(void) {
@@ -111,7 +114,7 @@ static void fill_poly_tex(const V3 *p, const float (*uv)[2], const int *lit, int
         for (int x = xa; x <= xb; x++) {
             float t = (x + 0.5f - xl) / span, i0 = al[0] + (ar[0] - al[0]) * t, u = (al[1] + (ar[1] - al[1]) * t) / i0, v = (al[2] + (ar[2] - al[2]) * t) / i0; int lt = (int)(al[3] + (ar[3] - al[3]) * t);
             int tx = (int)floorf(u * tw) % tw, ty = (int)floorf(v * th); if (tx < 0) tx += tw; if (ty < 0) ty = 0; if (ty >= th) ty = th - 1;
-            u16 c = tex[ty * tw + tx]; if (c) { if (lt < 0) lt = 0; if (lt > 31) lt = 31; row[x] = shade(c, lt); }
+            u16 c = tex[ty * tw + tx]; if (c) { if (zmode) { int zi = y * SW + x; if (i0 < zbuf[zi] * 0.997f) continue; zbuf[zi] = i0; } if (lt < 0) lt = 0; if (lt > 31) lt = 31; row[x] = shade(c, lt); }
         }
     }
 }
@@ -126,21 +129,24 @@ static void fill_poly_gouraud(const V3 *p, const int *lit, int n, u16 col) {
         if (ina != inb && m < 25) { float t = (NEARZ - az) / (bz - az); q[m][0] = a.x + (b.x - a.x) * t; q[m][1] = a.y + (b.y - a.y) * t; q[m][2] = a.z + (b.z - a.z) * t; q[m][3] = lit[i] + (lit[j] - lit[i]) * t; m++; }
     }
     if (m < 3) return;
-    float sx[26], sy[26], sl[26];
+    float sx[26], sy[26], sl[26], siz[26];
     for (int i = 0; i < m; i++) {
         float dx = q[i][0] - camx, dy = q[i][1] - camy, dz = q[i][2] - camz;
         float x = dx * Rx + dy * Ry + dz * Rz, y = dx * Ux + dy * Uy + dz * Uz, z = dx * Fx + dy * Fy + dz * Fz;
-        sx[i] = SW / 2 + x * FOC / z; sy[i] = SH / 2 - y * FOC / z; sl[i] = q[i][3];
+        sx[i] = SW / 2 + x * FOC / z; sy[i] = SH / 2 - y * FOC / z; sl[i] = q[i][3]; siz[i] = 1.0f / z;
     }
     float fy0 = 1e9f, fy1 = -1e9f; for (int i = 0; i < m; i++) { if (sy[i] < fy0) fy0 = sy[i]; if (sy[i] > fy1) fy1 = sy[i]; }
     int miny = (int)ceilf(fy0), maxy = (int)floorf(fy1); if (maxy < 0 || miny >= SH) return; if (miny < 0) miny = 0; if (maxy >= SH) maxy = SH - 1;
     for (int y = miny; y <= maxy; y++) {
-        float yc = y + 0.5f, xl = 1e9f, xr = -1e9f, ll = 0, lr = 0;
+        float yc = y + 0.5f, xl = 1e9f, xr = -1e9f, ll = 0, lr = 0, zl = 0, zr = 0;
         for (int i = 0; i < m; i++) { int j = (i + 1) % m; float y0 = sy[i], y1 = sy[j];
-            if ((y0 <= yc && y1 > yc) || (y1 <= yc && y0 > yc)) { float t = (yc - y0) / (y1 - y0), xx = sx[i] + (sx[j] - sx[i]) * t, l = sl[i] + (sl[j] - sl[i]) * t; if (xx < xl) { xl = xx; ll = l; } if (xx > xr) { xr = xx; lr = l; } } }
+            if ((y0 <= yc && y1 > yc) || (y1 <= yc && y0 > yc)) { float t = (yc - y0) / (y1 - y0), xx = sx[i] + (sx[j] - sx[i]) * t, l = sl[i] + (sl[j] - sl[i]) * t, iz = siz[i] + (siz[j] - siz[i]) * t;
+                if (xx < xl) { xl = xx; ll = l; zl = iz; } if (xx > xr) { xr = xx; lr = l; zr = iz; } } }
         if (xr < xl) continue; int xa = (int)ceilf(xl - 0.5f), xb = (int)floorf(xr - 0.5f); if (xa < 0) xa = 0; if (xb >= SW) xb = SW - 1;
         float span = xr - xl; if (span < 0.001f) span = 0.001f; u16 *row = fb + y * SW;
-        for (int x = xa; x <= xb; x++) { float t = (x + 0.5f - xl) / span; int l = (int)(ll + (lr - ll) * t); if (l < 0) l = 0; if (l > 31) l = 31; row[x] = shade(col, l); }
+        for (int x = xa; x <= xb; x++) { float t = (x + 0.5f - xl) / span; int l = (int)(ll + (lr - ll) * t); if (l < 0) l = 0; if (l > 32) l = 32;
+            if (zmode) { int zi = y * SW + x; float iz = zl + (zr - zl) * t; if (iz < zbuf[zi] * 0.997f) continue; zbuf[zi] = iz; }
+            row[x] = shade(col, l); }
     }
 }
 static void obox(float cx, float cy, float cz, float hx, float hy, float hz, float yaw, float tilt, u16 col) {

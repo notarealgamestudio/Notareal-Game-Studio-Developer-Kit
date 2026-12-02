@@ -378,7 +378,8 @@ static u16 skin_color(int s) { static const u16 S[8] = { 0xD2FD, 0xCEFC, 0xC29A,
 static u16 hair_color(int s) { static const u16 S[8] = { 0x8843, 0x8CA7, 0x950C, 0x9D91, 0xB6DA, 0x94D2, 0xCA31, 0xF7BD }; return S[s & 7]; }
 
 static void fig_emit(const FV *p, int n, unsigned short col, void *ud) {
-    (void)ud; V3 q[26]; for (int i = 0; i < n && i < 26; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly(q, n, col);
+    (void)ud; V3 q[26]; for (int i = 0; i < n && i < 26; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z };
+    if (zmode) { int l32[26]; for (int i = 0; i < n && i < 26; i++) l32[i] = 32; fill_poly_gouraud(q, l32, n, col); } else fill_poly(q, n, col);
 }
 static void fig_emit_gou(const FV *p, const int *lit, int n, unsigned short col, void *ud) {
     (void)ud; V3 q[26]; for (int i = 0; i < n && i < 26; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly_gouraud(q, lit, n, col);
@@ -447,7 +448,9 @@ static void draw_wrestlers(void) {
     int order[WR_MAX_FIGHTERS], n = 0;
     for (int i = 0; i < G.m.n; i++) order[n++] = i;
     for (int i = 1; i < n; i++) { int k = order[i], j = i; while (j > 0 && G.m.f[order[j - 1]].z < G.m.f[k].z) { order[j] = order[j - 1]; j--; } order[j] = k; }
+    zclear(); zmode = 1;
     for (int i = 0; i < n; i++) draw_man(order[i]);
+    zmode = 0;
 }
 
 /* TLC props: ladder with the belt hanging over the ring, tables, chairs */
@@ -585,7 +588,7 @@ static void draw_pick(int p2) {
         static WrMatch keep; keep = G.m; memset(&G.m, 0, sizeof G.m); G.m.n = 1; G.m.roster[0] = ROSTER[G.sel]; G.m.f[0].id = 0; G.m.f[0].state = FS_IDLE; G.m.f[0].hp = G.m.f[0].max_hp = 100; G.m.f[0].yaw = 0.35f + G.frame * 0.018f; G.m.frames = G.frame;
         camx = -0.5f; camy = 1.55f; camz = 4.3f; cyaw = 0; cpit = -0.06f; camera_basis();
         for (int y = 150; y < 192; y++) for (int x = 150; x < 240; x++) { int dx = x - 196, dy = (y - 172) * 3; if (dx * dx + dy * dy < 1500) fb[y * SW + x] = shade(fb[y * SW + x], 8); }
-        draw_man(0);
+        zclear(); zmode = 1; draw_man(0); zmode = 0;
         G.m = keep;
         int px = 236;
         rect(px - 2, 30, 70, 70, rgb(31, 26, 8)); portrait(w, px, 32, 66, 0); text_c(px + 33, 24, "1P", rgb(31, 28, 14)); (void)p2;
@@ -711,7 +714,7 @@ static void draw_create(void) {
     static WrMatch pm; memset(&pm, 0, sizeof pm); pm.n = 1; pm.frames = G.frame; pm.roster[0] = G.cw; pm.f[0].hp = pm.f[0].max_hp = 100; pm.f[0].state = FS_TAUNT; pm.f[0].t = (G.frame / 2) % 40; pm.f[0].dur = 40; pm.roster[0].taunt = 1;
     FigLook l = look_of(&G.cw); FigState st; fig_state(&pm, 0, &st);
     FigWear wr = { 0, { 0, 0, 0, 0 }, 0 }; float cam[3] = { camx, camy, camz };
-    fig_draw(&l, &wr, &st, -1.0f, 0, 3.1416f + sinf((float)G.frame * 0.02f) * 0.6f, cam, fig_emit, 0);
+    zclear(); zmode = 1; fig_draw(&l, &wr, &st, -1.0f, 0, 3.1416f + sinf((float)G.frame * 0.02f) * 0.6f, cam, fig_emit, 0); zmode = 0;
     card(150, 6, 166, 228, 0);
     char b[40]; snprintf(b, sizeof b, "POINTS LEFT %d", cr_points()); text(156, 10, b, rgb(31, 26, 8));
     for (int i = 0; i < NCR; i++) {

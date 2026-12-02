@@ -8,7 +8,7 @@
 #include "fig.h"
 #include "assets.h"
 
-static void emit(const FV *p, int n, unsigned short col, void *ud) { (void)ud; V3 q[26]; for (int i = 0; i < n && i < 26; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly(q, n, col); }
+static void emit(const FV *p, int n, unsigned short col, void *ud) { (void)ud; V3 q[26]; for (int i = 0; i < n && i < 26; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; if (zmode) { int l32[26]; for (int i = 0; i < n && i < 26; i++) l32[i] = 32; fill_poly_gouraud(q, l32, n, col); } else fill_poly(q, n, col); }
 #define PI_F 3.14159265f
 static WrMatch M;
 static unsigned short TESTFACE[FACE_W*FACE_H], TESTSHIRT[SHIRT_W*SHIRT_H];
@@ -30,13 +30,17 @@ static void clear(int x0, int y0, int w, int h) { for (int y = y0; y < y0 + h; y
 static void ground(void) { obox(0, 0.1f, 0, 3, 0.1f, 2, 0, 0, 0x8000 | 8 | (18 << 5) | (28 << 10)); }
 static void setcam(float x, float y, float z, float look) { camx = x; camy = y; camz = z; cyaw = 0; cpit = look; camera_basis(); }
 static void draw(int who) {
+    if (!getenv("NOZ")) { static int cnt; (void)cnt; }
     FigState st; fig_state(&M, who, &st);
     FigLook l = look(who & 1, who);
     FigWear w = { 40, { 0, 0, 0, 0 }, 0 };
     float cam[3] = { camx, camy, camz };
+    zmode = getenv("NOZ") ? 0 : 1;
     fig_draw(&l, &w, &st, M.f[who].x, M.f[who].z, M.f[who].yaw, cam, emit, 0);
+    zmode = 0;
 }
 static void begin(void) {
+    zclear();
     memset(&M, 0, sizeof M); M.n = 2; M.dom_a = M.dom_d = -1;
     for (int i = 0; i < 2; i++) { M.f[i].hp = M.f[i].max_hp = 100; M.roster[i].taunt = i; M.f[i].id = i; M.f[i].state = FS_IDLE; M.f[i].yaw = 0; }
 }

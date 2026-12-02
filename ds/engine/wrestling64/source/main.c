@@ -195,11 +195,11 @@ static const char *const STORY_END[2] = {
     "YOU ARE THE CHAMPION!|The basement is a legend now.|In the lights above the crowd|a star-spangled stranger waves." };
 
 /* ---------------------------------------------------------------- match wrapper */
-typedef enum { M_TITLE, M_P1, M_P2, M_TYPE, M_OPTIONS, M_MATCH, M_PAUSE, M_RESULT, M_MENU, M_CARD, M_CREATE } Mode;
+typedef enum { M_TITLE, M_P1, M_P2, M_TYPE, M_OPTIONS, M_MATCH, M_PAUSE, M_RESULT, M_MENU, M_CARD, M_CREATE, M_SETUP } Mode;
 static struct {
     Mode mode;
     WrMatch m;
-    int p1, p2, type, sel, opt, difficulty, minutes, arena;
+    int p1, p2, type, sel, opt, difficulty, minutes, arena, tab, row;
     int prev_a, prev_b, prev_start, prev_up, prev_down, prev_left, prev_right, prev_cdown, prev_cup, prev_cleft;
     int frame, ready;
     int shake;
@@ -613,6 +613,24 @@ static void draw_type(void) {
         { int nx = 64 + (int)strlen(wr_match_name(i)) * 6 + 12; if (nx + (int)strlen(hint) * 6 <= 264) text(nx, y + 4, hint, rgb(20, 20, 26)); }
     }
 }
+/* No Mercy style match setup: both fighters across the top, tabs for MATCH / RULES / ARENA below */
+static void draw_setup(void) {
+    rect(0, 0, SW, SH, rgb(5, 5, 9)); rect(0, 0, SW, 70, rgb(9, 10, 18));
+    const WrWrestler *a = &ROSTER[G.p1], *b = &ROSTER[G.p2];
+    portrait(a, 14, 8, 52, 0); portrait(b, SW - 14 - 52, 8, 52, 0);
+    text_c(SW / 2, 22, "VS", rgb(31, 28, 14)); text_c(SW / 2, 36, wr_match_name(G.type), rgb(24, 24, 30));
+    text_fit(14, 62, 100, a->name, rgb(26, 26, 31)); text_fit(SW - 14 - 100, 62, 100, b->name, rgb(26, 26, 31));
+    static const char *const TABS[3] = { "MATCH", "RULES", "ARENA" };
+    for (int i = 0; i < 3; i++) { int x = 40 + i * 80, on = i == G.tab; card(x, 76, 76, 16, on); text_c(x + 38, 80, TABS[i], on ? rgb(31, 28, 14) : rgb(18, 20, 26)); }
+    const char *lab[4] = { 0 }; char val[4][24]; int n = 0;
+    if (G.tab == 0) { lab[0] = "MATCH TYPE"; snprintf(val[0], 24, "%s", wr_match_name(G.type)); lab[1] = "DIFFICULTY"; snprintf(val[1], 24, "%s", G.difficulty == 0 ? "EASY" : G.difficulty == 1 ? "NORMAL" : "HARD");
+        lab[2] = "TIME LIMIT"; snprintf(val[2], 24, "%d MIN", G.minutes); n = 3; }
+    else if (G.tab == 1) { lab[0] = "ROPE BREAKS"; snprintf(val[0], 24, "%s", (H.rules & 1) ? "ON" : "OFF"); lab[1] = "LIMB DAMAGE"; snprintf(val[1], 24, "%s", (H.rules & 8) ? "ON" : "OFF"); n = 2; }
+    else { lab[0] = "ARENA"; snprintf(val[0], 24, "%s", G.arena == 0 ? "ARENA" : G.arena == 1 ? "BACKYARD" : "CAGE"); n = 1; }
+    for (int i = 0; i < n; i++) { int y = 100 + i * 24, on = i == G.row; card(40, y, 240, 20, on); text(52, y + 6, lab[i], on ? rgb(31, 28, 14) : rgb(20, 22, 28)); text(272 - (int)strlen(val[i]) * 6 - 12, y + 6, val[i], on ? rgb(31, 24, 6) : rgb(18, 20, 26)); }
+    text_c(SW / 2, 196, "UP DOWN ROW  LEFT RIGHT CHANGE", rgb(17, 19, 25));
+    text_c(SW / 2, 208, "Z OR R TAB  A START  B BACK", rgb(17, 19, 25));
+}
 static void draw_options(void) {
     rect(0, 0, SW, SH, rgb(5, 5, 9));
     text_c(SW / 2, 18, "OPTIONS", rgb(31, 28, 18));
@@ -875,9 +893,24 @@ int main(void) {
         } else if (G.mode == M_TYPE) {
             if (PR(1)) G.type = (G.type + WR_MATCH_TYPES - 1) % WR_MATCH_TYPES;
             if (PR(2)) G.type = (G.type + 1) % WR_MATCH_TYPES;
-            if (PR(16)) { start_match(); beep(990, 0); { char s[6]; snprintf(s, sizeof s, "THM%d", G.p1 & 3); music(s); } }
+            if (PR(16)) { G.mode = M_SETUP; G.tab = 0; G.row = 0; beep(760, 0); }
             if (PR(32)) G.mode = M_P2;
             draw_type();
+        } else if (G.mode == M_SETUP) {
+            int nr = G.tab == 0 ? 3 : G.tab == 1 ? 2 : 1;
+            if (PR(1)) G.row = (G.row + nr - 1) % nr;
+            if (PR(2)) G.row = (G.row + 1) % nr;
+            if (PR(64 | 1024)) { G.tab = (G.tab + 2) % 3; G.row = 0; }
+            if (PR(128)) { G.tab = (G.tab + 1) % 3; G.row = 0; }
+            int dir = PR(8) ? 1 : PR(4) ? -1 : 0;
+            if (dir) {
+                if (G.tab == 0) { if (G.row == 0) G.type = (G.type + WR_MATCH_TYPES + dir) % WR_MATCH_TYPES; else if (G.row == 1) G.difficulty = (G.difficulty + 3 + dir) % 3; else G.minutes = G.minutes == 5 ? 10 : G.minutes == 10 ? 15 : 5; }
+                else if (G.tab == 1) H.rules ^= (G.row == 0 ? 1 : 8);
+                else G.arena = (G.arena + 3 + dir) % 3;
+            }
+            if (PR(16)) { start_match(); beep(990, 0); { char s[6]; snprintf(s, sizeof s, "THM%d", G.p1 & 3); music(s); } }
+            if (PR(32)) G.mode = M_TYPE;
+            draw_setup();
         } else if (G.mode == M_OPTIONS) {
             if (PR(1)) G.opt = (G.opt + 4) % 5;
             if (PR(2)) G.opt = (G.opt + 1) % 5;

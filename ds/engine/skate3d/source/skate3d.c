@@ -26,7 +26,7 @@ static const Park PARKS[3] = {
       { { -7, 1.6f, -6 }, { 0, 2.6f, 0 }, { 9, 1.6f, 6 }, { -15, 2.0f, 6 }, { 8, 2.4f, -5 }, { 0, 4.5f, 13 }, { 0, 4.5f, -13 } }, 3.5f, 3, 180,
       { { 0, 10000, "SCORE 10,000" }, { 2, 0, "KICKFLIP OVER THE DUMPSTER" }, { 1, 0, "COLLECT ALL 7 LETTERS" } } },
     { "BOWL", { 250, 170, 120 }, { 90, 70, 150 }, { 176, 166, 150 }, { 190, 150, 120 }, { 90, 80, 70 }, 3.2f,
-      3, { { -10, -5, -2, -5, 0.8f, 0 }, { 3, 5, 11, 5, 0.8f, 0 }, { 14, -4, 14, 4, 1.0f, 0 } },
+      6, { { -10, -5, -2, -5, 0.8f, 0 }, { 3, 5, 11, 5, 0.8f, 0 }, { 14, -4, 14, 4, 1.0f, 0 }, { -14, -4, -14, 4, 1.0f, 0 }, { -4, -9, 4, -9, 0.55f, 1 }, { -4, 9, 4, 9, 0.55f, 1 } },   /* manual pads in front of each vert wall, a rail down each side wall: a flow line wall to wall */
       3, { { 0, 0, 3.0f, 2.6f, 1.0f, 1 }, { -9, 5, 2.0f, 1.4f, 0.7f, 0 }, { 9, -5, 2.0f, 1.4f, 0.7f, 0 } }, 1, { { -8, -9.4f, -6, -8.2f, 1.0f } },
       { { -9, 1.6f, 5 }, { 0, 2.2f, 0 }, { 9, 1.6f, -5 }, { -14, 2.4f, 0 }, { 14, 2.4f, 0 }, { 0, 5.0f, 13 }, { 0, 5.0f, -13 } }, -3.5f, 8, 180,
       { { 0, 15000, "SCORE 15,000" }, { 3, 6, "COMBO OF 6 TRICKS" }, { 6, 4, "LAND A 720 SPIN" } } },
@@ -134,6 +134,7 @@ static void load_cfg(void)
 
 // world state
 static float sx, sz, sy, vy, yaw, yawvis, spd, camyaw, spin, pitch_s, roll_s;
+static int vturn_done, rev_t, bank_t, stall_t; static float vhold;
 static int air, vert, crouch, grab, grind = -1, gtype, gdir, bail_t, special_on, manual, over_dump, msg_t;
 static float gbal, gvel, gpos, mbal, mvel, grind_mult;
 // board animation: target / current rotation about x (impossible), y (shove-it), z (flip)
@@ -877,8 +878,8 @@ static void skate_hud(void)
 /* the trick list: opened with the TRICKS button, pauses the run until BACK (or B) is tapped */
 static const char *TRICK_LINES[][2] = {
     { "A", "HOLD = CROUCH, RELEASE = OLLIE" }, { "B", "KICKFLIP (GROUND OR AIR)" }, { "B+UP", "HEELFLIP" }, { "B+DOWN", "IMPOSSIBLE" },
-    { "B+SIDE", "SHOVE-IT (AIR: TREFLIP)" }, { "Y", "IN AIR: GRAB (+DIR = OTHERS)" }, { "X", "NEAR RAIL: GRIND (A: OLLIE OUT)" },
-    { "L+UP", "MANUAL (L+DOWN: NOSE)" }, { "SIDE", "IN THE AIR: SPIN" }, { "B+Y", "IN AIR, BAR FULL: SPECIAL" }, { "DOWN", "BRAKE" }, { "START", "END THE RUN" } };
+    { "B+SIDE", "SHOVE-IT (AIR: TREFLIP)" }, { "Y", "IN AIR: GRAB, HOLD FOR POINTS" }, { "X", "RAIL: GRIND. VERT LIP: STALL" },
+    { "L+UP", "MANUAL (L+DOWN: NOSE)" }, { "SIDE", "IN AIR: SPIN 180 / 360 / 540" }, { "B+Y", "AIR, BAR FULL: SPECIAL" }, { "R", "REVERT AFTER VERT LANDING" }, { "DOWN", "BRAKE (START ENDS RUN)" } };
 static void tricks_screen(void)
 {
     sfx_stop_loop();
@@ -1119,6 +1120,9 @@ static void skate_draw(void)
         if (gtype == 2) { bpitch = -20; hipB = 55; hipF = 18; ph = 0.68f * h; }          // 5-0: nose up
         if (gtype == 3) { byaw = 90; ph = 0.62f * h; torso = 16; }                        // boardslide: board across the rail
         if (gtype == 4) { byaw = 90; bpitch = 22; ph = 0.64f * h; }                       // noseslide
+        if (gtype == 5) { ph = 0.58f * h; hipB = 60; hipF = 60; torso = 22; bpitch = 0; byaw = 0; sh0 = 40; sh1 = 40; }   // axle stall: both trucks on the coping, crouched over it
+        if (gtype == 6) { ph = 0.70f * h; hipB = 25; hipF = 70; torso = 8; bpitch = 28; sh0 = 70; sh1 = 70; }        // rock to fakie: nose over the lip, tail down
+        if (gtype == 7) { ph = 0.74f * h; hipB = 70; hipF = 25; torso = 6; bpitch = -28; byaw = 40; sh0 = 80; sh1 = 80; }   // disaster: board hung out over the lip
         lift = 0.0f;
     }
     if (manual) {
@@ -1204,11 +1208,12 @@ static void skate_draw(void)
     glFlush(0);
 }
 
-static const char *GRIND_N[5] = { "50-50", "NOSEGRIND", "5-0 GRIND", "BOARDSLIDE", "NOSESLIDE" };
-static const int GRIND_P[5] = { 100, 140, 140, 180, 200 };
+static const char *GRIND_N[8] = { "50-50", "NOSEGRIND", "5-0 GRIND", "BOARDSLIDE", "NOSESLIDE", "AXLE STALL", "ROCK TO FAKIE", "DISASTER" };
+static const int GRIND_P[8] = { 100, 140, 140, 180, 200, 220, 280, 320 };
 
 static int try_grind(u32 kh, int dirx)                    // snap to the nearest rail / ledge / coping line
 {
+    int lip = vert;                                       /* captured first: snapping to a rail clears the vert flag */
     for (int i = 0; i < NRAIL; i++) {
         const Rail *r = &RAILS[i];
         float rx = r->x1 - r->x0, rz = r->z1 - r->z0, len = sqrtf(rx * rx + rz * rz);
@@ -1222,6 +1227,7 @@ static int try_grind(u32 kh, int dirx)                    // snap to the nearest
             gtype = (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? 2 : dirx ? 3 : 0;
             if ((kh & KEY_UP) && dirx) gtype = 4;
             if (r->kind == 2 && gtype > 2) gtype = 0;
+            if (r->kind == 2 && lip) { gtype = (kh & KEY_UP) ? 6 : (kh & KEY_DOWN) ? 7 : 5; stall_t = 0; }       /* in vert the coping is a lip: stall on it */
             board_reset(); special_on = 0;
             add_trick(GRIND_N[gtype], GRIND_P[gtype]);
             return 1;
@@ -1232,14 +1238,18 @@ static int try_grind(u32 kh, int dirx)                    // snap to the nearest
 
 static void land(void)
 {
+    int fromvert = vert, ah = air_t;
     sfx_noise(900, 90); air = 0; vert = 0; vy = 0; grab = 0; air_t = 0;
     float err = fabsf(bc[0] - bt[0]) + fabsf(bc[1] - bt[1]) + fabsf(bc[2] - bt[2]);
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
     if (err > 25 || sp > 55) { bail(); return; }
     if (gap_in >= 0) { if (!in_gap(sx, sz)) add_trick(XG[gap_in].name, XG[gap_in].pts); gap_in = -1; }
     int half = (int)(fabsf(spin) + 55) / 180;
-    if (half) { char b[16]; sprintf(b, "%d SPIN", half * 180); add_trick(b, half * 150); }
-    board_reset(); yawvis = yaw; bank();
+    if (half) { char b[16]; sprintf(b, "%d SPIN", half * 180); add_trick(b, half * 150); if (fromvert) combo_pts += half * 100; }
+    if (fromvert && ah > 34) add_trick("BIG AIR", ah * 4);
+    /* the spin never changed where the skater was travelling: the travel heading is yaw + spin, so landing fakie (a half turn) keeps going the same way */
+    yaw += spin; spin = 0;
+    board_reset(); yawvis = yaw; bank_t = 55; rev_t = (fromvert || fabsf(sz) >= 11.5f) ? 22 : 0;
 }
 
 static int skater_sel, look_dirty, ending_on, lv_full, ending_seen;     /* 0 Tony, 1 Junior, 2 Paulie, 3 Chris, 4 Vito */
@@ -1292,7 +1302,7 @@ static int skate_game(void)
     mus_play(2 + ((CAMP_N ? CAMP_I : CF.park) & 1));          /* Dre on the even levels, Primus on the odd ones */
     sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
     score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = CF.seconds * 60; best_combo = best_grind = best_manual = best_spin = gframes = mframes = 0; goal_done[0] = goal_done[1] = goal_done[2] = 0; special_on = 0;
-    pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0;
+    pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0; rev_t = bank_t = stall_t = vturn_done = 0;
     gap_in = -1; walkers_reset(); gb_place(); map_build(); menu_arm = 0;
     say("GO! SKATE!");
     while (timer > 0) {
@@ -1302,6 +1312,8 @@ static int skate_game(void)
         if (kd & KEY_START) break;
         if (msg_t) msg_t--;
         if (menu_arm) menu_arm--;
+        if (rev_t) rev_t--;
+        if (bank_t && !air && grind < 0 && !manual && !bail_t && --bank_t == 0) bank();      /* the combo stays alive for a moment after a landing: revert, manual or another trick keeps adding to it */
         if (kd & KEY_TOUCH) {                                   /* touch buttons on the bottom screen */
             touchPosition tp; touch_get(&tp);
             if (tp.px >= BT_X0 && tp.px <= BT_X1 && tp.py >= BT_TY0 && tp.py <= BT_TY1) { tricks_screen(); menu_arm = 0; skate_hud(); }
@@ -1318,14 +1330,18 @@ static int skate_game(void)
         else if (grind >= 0) {
             const Rail *r = &RAILS[grind];
             float len = sqrtf((r->x1 - r->x0) * (r->x1 - r->x0) + (r->z1 - r->z0) * (r->z1 - r->z0));
-            gpos += gdir * (spd < 0.1f ? 0.1f : spd);
+            if (gtype < 5) gpos += gdir * (spd < 0.1f ? 0.1f : spd); else { stall_t++; spd = 0; }
             gvel += (rand() % 200 - 100) * 0.00002f + gbal * 0.0015f + dirx * 0.004f * (gdir < 0 ? -1 : 1);
             gbal += gvel;
-            combo_pts += 4; grind_mult = 1;
+            combo_pts += gtype >= 5 ? 7 : 4; grind_mult = 1;
             float t = gpos / len;
             sx = r->x0 + (r->x1 - r->x0) * t; sz = r->z0 + (r->z1 - r->z0) * t; sy = r->h;
             if (special_on) special_on--;
-            if (fabsf(gbal) > 1) bail();
+            if (gtype >= 5) {                                           /* lip trick: hold the balance; A, or the time running out, drops in */
+                if (fabsf(gbal) > 1) bail();
+                else if ((kd & KEY_A) || stall_t >= 120) { grind = -1; air = 1; vert = 1; vturn_done = 1; air_t = 0; vy = 0.03f; spin = 0; spd = 0.09f; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; sz = sz > 0 ? 13.9f : -13.9f; add_trick("DROP IN", 120); }
+            }
+            else if (fabsf(gbal) > 1) bail();
             else if (t < 0 || t > 1 || (kd & KEY_A)) {
                 grind = -1; air = 1; air_t = 0; vy = (kd & KEY_A) ? 0.2f : 0.08f; spin = 0; vert = 0; yawvis = yaw;
                 if (kd & KEY_A) { add_trick("GRIND OLLIE OUT", 40); }
@@ -1344,13 +1360,14 @@ static int skate_game(void)
                         mvel *= 0.94f; mbal += mvel; if (!diry) mbal *= 0.995f; combo_pts += 2;
                         if (fabsf(mbal) > 1.25f) { bail(); }
                     }
-                } else if (manual) { manual = 0; }
+                } else if (manual) { manual = 0; bank_t = 45; }
                 if (!bail_t) {
                     if (kh & KEY_DOWN && !manual) spd -= 0.006f; else if (spd < CF.cap && !onramp) spd += 0.0085f;
                     if (spd < 0) spd = 0;
                     crouch = (kh & KEY_A) != 0 && !manual;
                     if (onramp) spd -= 0.0035f;
                     if (onramp && spd < 0.012f && !manual) { yaw = sz > 0 ? 180 : 0; yawvis = yaw; spd = 0.05f; }   // out of speed on the ramp: roll back down
+                    if ((kd & KEY_R) && rev_t > 0 && !manual) { rev_t = 0; add_trick("REVERT", 150); spd = spd < 0.1f ? 0.1f : spd + 0.02f; if (spd > CF.cap) spd = CF.cap; yawvis += 360; bank_t = 60; sfx_noise(1800, 50); }
                     if (ku & KEY_A && !manual) { sfx_noise(2600, 60); air = 1; air_t = 0; vy = CF.pop + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset(); add_trick("OLLIE", 10); }
                     if (kd & KEY_B && !manual && spd > 0.04f) {                          // flat ground flip: pop and flip together
                         air = 1; air_t = 0; vy = 0.171f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
@@ -1371,10 +1388,14 @@ static int skate_game(void)
             } else {
                 // ----- in the air
                 air_t++;
-                if (!vert) yaw -= dirx * 7;
-                spin += dirx * 7;
-                vy -= CF.grav; sy += vy;
-                yawvis = yaw;
+                yaw -= dirx * (vert ? 5 : 7);
+                spin += dirx * (vert ? 5 : 7);
+                { float gr = CF.grav; if (vert && fabsf(vy) < 0.09f) gr *= 0.5f; vy -= gr; }   /* hang time at the top of a vert air */
+                sy += vy;
+                if (vert && !vturn_done && vy <= 0) {                                          /* the apex: turn round and come back down into the ramp */
+                    vturn_done = 1; float h0 = yaw + spin; yaw = 180 - h0 - spin; spd = spd < 0.07f ? 0.07f : spd; }
+                if (vert && vturn_done && spd < 0.13f) spd += 0.0015f;
+                if (vert) { float dy = yaw - yawvis; while (dy > 180) dy -= 360; while (dy < -180) dy += 360; yawvis += dy * 0.2f; } else yawvis = yaw;
                 if (kd & KEY_B) {
                     float busy = fabsf(bt[0]) + fabsf(bt[1]) + fabsf(bt[2]);
                     if ((kh & KEY_Y) && special >= 100) { add_trick("JABRONI DRIVER", 1000); special = 0; special_on = 40; bt[2] += 720; bt[1] += 360; }
@@ -1400,7 +1421,7 @@ static int skate_game(void)
             }
             if (grind < 0 && !bail_t) {
                 float fx = sinf(yaw / DEG), fz = cosf(yaw / DEG);
-                if (air) { fx = sinf((yaw - spin) / DEG); fz = cosf((yaw - spin) / DEG); }
+                if (air) { fx = sinf((yaw + spin) / DEG); fz = cosf((yaw + spin) / DEG); }
                 float nx = sx + fx * spd, nz = sz + fz * spd;
                 over_dump = 0; for (int oi = 0; oi < PK->nobs; oi++) { const Obst *o = &PK->obs[oi]; if (nx > o->x0 - 0.2f && nx < o->x1 + 0.2f && nz > o->z0 - 0.2f && nz < o->z1 + 0.2f && air && sy > o->h - 0.2f) over_dump = oi + 1; }
                 int hit = solid_at(nx, nz, sy, 0.25f);
@@ -1418,8 +1439,8 @@ static int skate_game(void)
                 if (nx < -17.5f || nx > 17.5f) { yaw = -yaw; spin = -spin; nx = sx; spd *= 0.6f; yawvis = yaw; }
                 if (PK->qh <= 0 && fabsf(nz) >= 14.0f) { yaw = 180 - yaw; spin = -spin; nz = sz; spd *= 0.6f; yawvis = yaw; }
                 if (PK->qh > 0 && fabsf(nz) >= 14.0f) {                                           // over the coping: ride the lip or drop in
-                    if (air) { nz = sz; yaw = 180 - yaw; spin = -spin; }
-                    else { air = 1; air_t = 0; vert = 1; vy = 0.1f + spd * 0.8f; spin = 0; sy = PK->qh; yaw = 180 - yaw; yawvis = yaw; nz = nz > 0 ? 13.9f : -13.9f; spd *= 0.8f; board_reset(); }
+                    if (air) { if (!vert) { nz = sz; yaw = 180 - yaw; spin = -spin; } }
+                    else { air = 1; air_t = 0; vert = 1; vturn_done = 0; vy = 0.14f + spd * 0.95f; if (vy > 0.34f) vy = 0.34f; spin = 0; sy = PK->qh; yawvis = yaw; nz = nz > 0 ? 13.9f : -13.9f; spd *= 0.4f; board_reset(); }
                 }
                 sx = nx; sz = nz;
                 if (!air && !bail_t && grind < 0 && in_pit(sx, sz)) { bail(); say("FELL IN THE GAP!"); }

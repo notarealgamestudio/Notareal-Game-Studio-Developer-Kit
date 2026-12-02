@@ -329,10 +329,10 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
     FV X = { 1, 0, 0 }, Y = { 0, 1, 0 }, Z = { 0, 0, 1 };
     float mu = lk->muscle > 0 ? lk->muscle : 1.0f;
     float shw = (0.205f + 0.02f * (bulk - 1)) * (1 - 0.12f * fem) * sc * bulk * (0.74f + 0.26f * mu), chw = shw * 0.9f;
-    float hipw = (0.095f + 0.012f * fem) * sc;
+    float hipw = (0.088f + 0.012f * fem) * sc;
     /* pelvis (trunks or shorts) */
     FV O = { 0, 0, 0 };
-    FV pa = m_app(Rb, (FV){ 0, -0.10f * sc, 0 }), pb = m_app(Rb, (FV){ 0, 0.14f * sc, 0 });
+    FV pa = m_app(Rb, (FV){ 0, -0.19f * sc, 0 }), pb = m_app(Rb, (FV){ 0, 0.14f * sc, 0 });
     prism(pa, pb, m_app(Rb, X), m_app(Rb, Z), (0.18f + 0.02f * fem) * sc * (0.94f + 0.06f * bulk), 0.11f * sc, (0.165f + 0.01f * fem) * sc * (0.92f + 0.05f * bulk), 0.105f * sc, 10, 0, lk->pants);
     if (lk->trunkimg && fig_tex_hook && np > 0) { parts[np - 1].tex = lk->trunkimg; parts[np - 1].tw = SHIRT_W; parts[np - 1].th = SHIRT_H; }
     /* belt/accent line */
@@ -451,13 +451,13 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
         FV hp = m_app(Rb, (FV){ side * hipw, -0.05f * sc, 0 });
         M3 Rl = m_mul(Rb, m_mul(m_rz(side * P->spread * 0.5f * D2R), m_rx(P->hip[s] * D2R)));
         FV d1 = m_app(Rl, (FV){ 0, -1, 0 });
-        float tr = (0.098f + 0.016f * (bulk - 1)) * sc * (1 - 0.06f * fem);
+        float tr = (0.079f + 0.014f * (bulk - 1)) * sc * (1 - 0.04f * fem);
         FV k = v_add(hp, v_mul(d1, TH * sc));
         FV d2 = m_app(m_mul(Rl, m_rx(-P->knee[s] * D2R)), (FV){ 0, -1, 0 });
         FV an = v_add(k, v_mul(d2, SH * sc));
         unsigned short lc = (lk->pants == lk->boots) ? sk_leg : sk_leg;
         { float qk = 0.85f + 0.3f * mu; FV tm = v_add(hp, v_mul(d1, TH * 0.42f * sc)), cm = v_add(k, v_mul(d2, SH * 0.3f * sc));
-          limb(hp, tm, tr * 1.1f, tr * 1.32f * qk, 0, lc); limb(tm, k, tr * 1.32f * qk, tr * 0.78f, 0, lc);
+          limb(hp, tm, tr * 0.95f, tr * 1.35f * qk, 0, lc); limb(tm, k, tr * 1.4f * qk, tr * 0.82f, 0, lc);
           limb(k, cm, tr * 0.8f, tr * 0.98f * (0.92f + 0.1f * mu), 0, lc); limb(cm, an, tr * 0.98f * (0.92f + 0.1f * mu), tr * 0.55f, 0, lc); }
         limb(v_sub(k, v_mul(d2, 0.03f * sc)), v_add(k, v_mul(d1, 0.0f)), tr * 0.88f, tr * 0.88f, 1, lk->accent);                                   /* knee pad */
         FV fd = m_app(Rb, Z); FV ft = v_add(an, v_mul(fd, 0.17f * sc));

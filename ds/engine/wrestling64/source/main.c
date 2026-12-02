@@ -432,6 +432,14 @@ static void draw_man(int i) {
     FigLook l = look_of(w); FigState st; fig_state(&G.m, i, &st);
     FigWear wr; wr.sweat = f->sweat; for (int k = 0; k < 4; k++) wr.bruise[k] = f->limb[k]; wr.tear = f->sweat > 60 ? (f->sweat - 60) : 0;
     float cam[3] = { camx, camy, camz };
+    { /* a soft blob shadow on the mat under the wrestler (every one of the real games has one); it shrinks and fades with height */
+        float ht = st.oy > 0 ? st.oy : 0; float dx = f->x - camx, dy = 0.2f - camy, dz = f->z - camz; float zz = dx * Fx + dy * Fy + dz * Fz;
+        if (zz > NEARZ) {
+            float rx = dx * Rx + dy * Ry + dz * Rz, ry = dx * Ux + dy * Uy + dz * Uz; int cx = SW / 2 + (int)(rx * FOC / zz), cy = SH / 2 - (int)(ry * FOC / zz);
+            int rw = (int)(0.62f * FOC / zz / (1 + ht)), rh = rw / 3 + 1; int dark = ht > 1.5f ? 5 : 10;
+            for (int y = cy - rh; y <= cy + rh; y++) { if (y < 0 || y >= SH) continue; for (int x = cx - rw; x <= cx + rw; x++) { if (x < 0 || x >= SW) continue; float ex = (float)(x - cx) / rw, ey = (float)(y - cy) / rh; float d = ex * ex + ey * ey; if (d < 1) fb[y * SW + x] = shade(fb[y * SW + x], 31 - (int)(dark * (1 - d))); } }
+        }
+    }
     fig_draw(&l, &wr, &st, f->x, f->z, f->yaw, cam, fig_emit, 0);
 }
 

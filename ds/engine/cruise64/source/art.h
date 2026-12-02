@@ -71,14 +71,19 @@ static void art_textures(const CrStage *st) {
     /* road: asphalt with edge lines and dashed lane lines; u across (four lanes), v along 8 m */
     Tex *t = &ART_TEX[TX_ROAD];
     for (int y = 0; y < TEXN; y++) for (int x = 0; x < TEXN; x++) {
-        float n = tnoise(x, y, TEXN, 6) - 0.5f; int sp = (int)(hs2(x, y) & 7) - 3; int base = th == TH_SAHARA ? 11 : 9; int d = (int)(n * 4) + (wet ? 0 : (sp >> 1));
-        float tire = 0; int lane = (x * 4 / TEXN); int lx = x - lane * 16; if (lx > 3 && lx < 7) tire = 1.0f; if (lx > 9 && lx < 12) tire = 1.0f;
-        int rr = base + d - (int)(tire * 1.5f), gg = base + d - (int)(tire * 1.5f), bb = base + 1 + d - (int)(tire * 1.5f);
-        if (wet) { float sh = tnoise(x * 2, y, TEXN, 3); int s = (int)(sh * 9); rr = 6 + d / 2 + s / 2; gg = 6 + d / 2 + s / 2; bb = 8 + d / 2 + s; }
+        float n = tnoise(x, y, TEXN, 6) - 0.5f; float n2 = tnoise(x * 3, y * 2, TEXN, 3) - 0.5f; int sp = (int)(hs2(x, y) & 7) - 3; int base = th == TH_SAHARA ? 16 : 14; int d = (int)(n * 5 + n2 * 3) + (wet ? 0 : (sp >> 1));
+        int lane = (x * 4 / TEXN); int lx = x - lane * 16; float tire = (lx > 3 && lx < 7) || (lx > 9 && lx < 12) ? 1.0f : 0.0f;
+        int patch = tnoise(x, y, TEXN, 2) > 0.74f ? 1 : 0;                       /* repaired asphalt patches */
+        int crack = ((hs2(x >> 1, y >> 2) & 63) == 0) && !tire;                  /* hairline cracks */
+        int rr = base + d - (int)(tire * 2.0f) + patch * 2, gg = rr, bb = base + 1 + d - (int)(tire * 2.0f) + patch;
+        if (crack) { rr -= 5; gg -= 5; bb -= 4; }
+        if (wet) { float sh = tnoise(x * 2, y, TEXN, 3); int s2 = (int)(sh * 9); rr = 7 + d / 2 + s2 / 2; gg = 7 + d / 2 + s2 / 2; bb = 9 + d / 2 + s2; }
         u16 c = lit(rr, gg, bb);
-        int edge = (x < 2 || x > TEXN - 3), dash = (x == 16 || x == 32 || x == 48) && ((y & 31) < 16);
-        if (edge) c = lit(30, 30, 28); else if (dash) c = lit(29, 29, 27);
-        if (x == 31 && !dash) c = lit(wet ? 20 : 26, wet ? 18 : 22, 4);
+        int edge = (x < 3 || x > TEXN - 4), dash = (x == 15 || x == 16 || x == 31 + 17 - 1 || x == 47 || x == 48 || x == 32) && ((y & 31) < 17);
+        if (x == 32 || x == 31) dash = 0;
+        if (edge) c = lit(31, 31, 29); else if (dash) c = lit(31, 31, 29);
+        if ((x == 30 || x == 33) && !edge) c = lit(wet ? 22 : 29, wet ? 19 : 24, 3);   /* double yellow centre */
+        if (edge && x < 3 && x == 2) c = lit(20, 20, 19);                              /* soft inner edge of the line */
         if (wet && (x == 15 || x == 47) && ((hs2(y, 3) & 3) == 0)) c = lit(12, 13, 20);
         t->px[y * TEXN + x] = c;
     }

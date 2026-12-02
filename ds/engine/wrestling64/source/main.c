@@ -625,7 +625,7 @@ static void draw_setup(void) {
     const char *lab[4] = { 0 }; char val[4][24]; int n = 0;
     if (G.tab == 0) { lab[0] = "MATCH TYPE"; snprintf(val[0], 24, "%s", wr_match_name(G.type)); lab[1] = "DIFFICULTY"; snprintf(val[1], 24, "%s", G.difficulty == 0 ? "EASY" : G.difficulty == 1 ? "NORMAL" : "HARD");
         lab[2] = "TIME LIMIT"; snprintf(val[2], 24, "%d MIN", G.minutes); n = 3; }
-    else if (G.tab == 1) { lab[0] = "ROPE BREAKS"; snprintf(val[0], 24, "%s", (H.rules & 1) ? "ON" : "OFF"); lab[1] = "LIMB DAMAGE"; snprintf(val[1], 24, "%s", (H.rules & 8) ? "ON" : "OFF"); n = 2; }
+    else if (G.tab == 1) { lab[0] = "ROPE BREAKS"; snprintf(val[0], 24, "%s", (H.rules & 1) ? "ON" : "OFF"); lab[1] = "LIMB DAMAGE"; snprintf(val[1], 24, "%s", (H.rules & 8) ? "ON" : "OFF"); lab[2] = "COUNT OUT"; snprintf(val[2], 24, "%s", (H.rules & 2) ? "ON" : "OFF"); n = 3; }
     else { lab[0] = "ARENA"; snprintf(val[0], 24, "%s", G.arena == 0 ? "ARENA" : G.arena == 1 ? "BACKYARD" : "CAGE"); n = 1; }
     for (int i = 0; i < n; i++) { int y = 100 + i * 24, on = i == G.row; card(40, y, 240, 20, on); text(52, y + 6, lab[i], on ? rgb(31, 28, 14) : rgb(20, 22, 28)); text(272 - (int)strlen(val[i]) * 6 - 12, y + 6, val[i], on ? rgb(31, 24, 6) : rgb(18, 20, 26)); }
     text_c(SW / 2, 196, "UP DOWN ROW  LEFT RIGHT CHANGE", rgb(17, 19, 25));
@@ -897,7 +897,7 @@ int main(void) {
             if (PR(32)) G.mode = M_P2;
             draw_type();
         } else if (G.mode == M_SETUP) {
-            int nr = G.tab == 0 ? 3 : G.tab == 1 ? 2 : 1;
+            int nr = G.tab == 0 ? 3 : G.tab == 1 ? 3 : 1;
             if (PR(1)) G.row = (G.row + nr - 1) % nr;
             if (PR(2)) G.row = (G.row + 1) % nr;
             if (PR(64 | 1024)) { G.tab = (G.tab + 2) % 3; G.row = 0; }
@@ -905,7 +905,7 @@ int main(void) {
             int dir = PR(8) ? 1 : PR(4) ? -1 : 0;
             if (dir) {
                 if (G.tab == 0) { if (G.row == 0) G.type = (G.type + WR_MATCH_TYPES + dir) % WR_MATCH_TYPES; else if (G.row == 1) G.difficulty = (G.difficulty + 3 + dir) % 3; else G.minutes = G.minutes == 5 ? 10 : G.minutes == 10 ? 15 : 5; }
-                else if (G.tab == 1) H.rules ^= (G.row == 0 ? 1 : 8);
+                else if (G.tab == 1) H.rules ^= (G.row == 0 ? 1 : G.row == 1 ? 8 : 2);
                 else G.arena = (G.arena + 3 + dir) % 3;
             }
             if (PR(16)) { start_match(); beep(990, 0); { char s[6]; snprintf(s, sizeof s, "THM%d", G.p1 & 3); music(s); } }

@@ -118,6 +118,7 @@ typedef struct {
     int prev_a, prev_b;
     int prone, dn_blend, sweat;
     int chair;                  /* chair hits left in hand */
+    int out_t;                  /* frames spent outside the ring (count-out) */
 } WrFighter;
 
 typedef struct {

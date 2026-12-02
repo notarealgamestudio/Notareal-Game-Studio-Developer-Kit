@@ -207,6 +207,12 @@ int main(void) { setbuf(stdout, NULL);
     press(&im, 0, 0, 0, 0);
     assert(im.over && im.winner == -1);
 
+    /* Count-out: standing outside the ring for ten seconds loses a two-fighter match; stepping back in resets the count. */
+    { WrMatch co; WrHeader coh = header(WR_SINGLES); assert(wr_begin(&co, &coh, r, 4, picks, 2)); intro(&co);
+      co.f[1].frozen = 1; co.f[0].x = 7.0f; co.f[0].z = 0; tick(&co, 300); assert(!co.over && co.f[0].out_t >= 299);
+      co.f[0].x = 0; tick(&co, 100); assert(co.f[0].out_t < 300);
+      co.f[0].x = 7.0f; tick(&co, 700); assert(co.over && co.winner == 1);
+      WrMatch cg; WrHeader cgh = header(WR_CAGE); assert(wr_begin(&cg, &cgh, r, 4, picks, 2)); intro(&cg); cg.f[1].frozen = 1; cg.f[0].x = 7.0f; tick(&cg, 700); assert(!cg.over || cg.winner != 1); }
     puts("test_wrestling64: OK");
     return 0;
 }

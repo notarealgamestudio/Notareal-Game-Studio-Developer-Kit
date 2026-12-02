@@ -60,6 +60,9 @@ void wr_seed(u32 seed) { rng = seed ? seed : 1; }
 u32 wr_rand(void) { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return rng; }
 static int rr(int n) { return n > 0 ? (int)(wr_rand() % (u32)n) : 0; }
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
+/* brawling outside the ring is allowed in the standard match types; cage, ladder, last-man-standing and barbed-wire rings are closed */
+static int ringout_ok(const WrMatch *m) { return m->type == WR_SINGLES || m->type == WR_NODQ || m->type == WR_FALLS || m->type == WR_TRIPLE || m->type == WR_FATAL || m->type == WR_IRONMAN; }
+static int outside_ring(const WrFighter *f) { return fabsf(f->x) > 5.35f || fabsf(f->z) > 5.35f; }
 static float distf(const WrFighter *a, const WrFighter *b) { float dx = a->x - b->x, dz = a->z - b->z; return sqrtf(dx * dx + dz * dz); }
 static void say(WrMatch *m, const char *s) { strncpy(m->msg, s, sizeof m->msg - 1); m->msg[sizeof m->msg - 1] = 0; m->msg_t = 110; }
 
@@ -361,8 +364,7 @@ static void step_human(WrMatch *m, int who, const WrInput *in) {
         float sp = (2.4f + m->roster[f->id].speed / 45.0f) * (in->run ? 1.8f : 1.0f) * (1.0f - f->limb[WR_LEG] / 320.0f);
         if (mag > 100) mag = 100;
         float dx = in->x / 100.0f, dz = -in->y / 100.0f;
-        f->x = clampf(f->x + dx * sp * 0.018f, -5.1f, 5.1f);
-        f->z = clampf(f->z + dz * sp * 0.018f, -5.1f, 5.1f);
+        { float lim = ringout_ok(m) ? 7.6f : 5.1f; f->x = clampf(f->x + dx * sp * 0.018f, -lim, lim); f->z = clampf(f->z + dz * sp * 0.018f, -lim, ringout_ok(m) ? 7.9f : 5.1f); }
         if (distf(f, t) < 2.0f) face(f, t->x, t->z); else f->yaw = atan2f(dx, -dz);
         f->state = in->run ? FS_RUN : FS_WALK; f->t = 0;
     } else if (can_act(f)) { f->state = FS_IDLE; }
@@ -411,6 +413,7 @@ void wr_ai(WrMatch *m, int who, WrInput *out) {
         out->y = f->z >= 0 ? 100 : -100;
         return;
     }
+    if (can_act(f) && ringout_ok(m) && f->out_t > 60 * 4 && (m->rules & 2)) { float dx = -f->x, dz = -f->z, dd = sqrtf(dx * dx + dz * dz) + 0.001f; out->x = (int)(dx / dd * 100); out->y = (int)(-dz / dd * 100); out->run = 1; return; }
     if (f->target < 0) return;
     WrFighter *t = &m->f[f->target];
     int d = (int)(distf(f, t) * 10);
@@ -509,6 +512,20 @@ void wr_step(WrMatch *m, WrInput *in, int input_count) {
         if (f->state == FS_PIN) f->t++;
         if (f->human) step_human(m, i, input_count > 0 ? &in[0] : &(WrInput){0});
         else { WrInput ai; wr_ai(m, i, &ai); step_human(m, i, &ai); }
+    }
+    if (ringout_ok(m) && (m->rules & 2) && m->type != WR_NODQ) {
+        for (int i = 0; i < m->n; i++) {
+            WrFighter *f = &m->f[i];
+            if (f->state == FS_LOSE || f->state == FS_WIN) continue;
+            if (outside_ring(f)) {
+                f->out_t++;
+                if (f->out_t % 60 == 0) { char b[48]; snprintf(b, sizeof b, "%s COUNT %d", m->roster[f->id].name, f->out_t / 60); say(m, b); }
+                if (f->out_t >= 60 * 10) {
+                    if (m->n == 2) { int w = 1 - i; m->over = 1; m->winner = w; m->state = 2; set_state(&m->f[w], FS_WIN, 1); set_state(f, FS_LOSE, 1); say(m, "COUNT OUT!"); return; }
+                    f->x = clampf(f->x, -4.4f, 4.4f); f->z = clampf(f->z, -4.4f, 4.4f); f->hp -= 10; if (f->hp < 1) f->hp = 1; f->out_t = 0; say(m, "DRAGGED BACK IN");
+                }
+            } else if (f->out_t > 0) f->out_t -= f->out_t > 4 ? 4 : f->out_t;
+        }
     }
     step_dom(m);
     process_pin(m);

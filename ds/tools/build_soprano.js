@@ -33,15 +33,17 @@ const pack = JSON.parse(JSON.stringify(NRP.get3d('downtown')));
 const tx = NRP.textures3d(pack), img = t => ({ w: t.w, h: t.h, data: t.pixels });
 let blockDS = NRA.attach(builtDS.block, NRA.payload({ sky: img(tx.sky), land: img(tx.land), wall: img(tx.wall) }, 'ds'));
 const block = built.block;
-/* Music: MIDI files in --music <dir> become the game's MUSC section (DS only). Order: intro + press-start screen, menu, level 1 (and odd levels), level 2 (even).
- * Files are matched by name: intro*.mid, menu*.mid, level1*.mid, level2*.mid. No folder, no music. */
+/* Music: MIDI files in --music <dir> become the game's MUSC section (DS only). Order: intro + press-start screen, menu, then the level songs.
+ * Files are matched by name: intro*.mid, menu*.mid, level1*.mid ... level5*.mid (level1 and level2 are required; each further level file adds a song).
+ * In the game, level n plays level(n) (wrapping if there are fewer songs than levels). The folder is git-ignored: the MIDIs are not ours to commit. */
 const musicDir = arg('music', path.join(__dirname, '..', 'examples', 'tony_music'));
 if (fs.existsSync(musicDir)) {
-    const names = fs.readdirSync(musicDir), pick = k => names.find(n => n.toLowerCase().startsWith(k) && /\.midi?$/i.test(n)), want = ['intro', 'menu', 'level1', 'level2'].map(pick);
-    if (want.every(Boolean)) {
+    const names = fs.readdirSync(musicDir), pick = k => names.find(n => n.toLowerCase().startsWith(k) && /\.midi?$/i.test(n)), want = ['intro', 'menu', 'level1', 'level2', 'level3', 'level4', 'level5'].map(pick).filter(Boolean);
+    if (want.length >= 4 && pick('intro') && pick('menu') && pick('level1') && pick('level2')) {
         const NRM = require('../kit/nrmidi.js'), files = want.map(n => new Uint8Array(fs.readFileSync(path.join(musicDir, n))));
-        blockDS = NRA.attach(blockDS, NRM.musc(files, { perSong: 13000, maxSec: 180 }), 'MUSC');
-        console.log('  music: ' + want.join(', ') + '  (data ' + blockDS.length + '/65536)');
+        const per = Math.min(13000, Math.floor((64000 - blockDS.length - 64) / files.length));      /* the whole data block is 64 KB: share what the park/assets leave */
+        blockDS = NRA.attach(blockDS, NRM.musc(files, { perSong: per, maxSec: 150 }), 'MUSC');
+        console.log('  music: ' + want.join(', ') + '  (' + per + ' bytes each, data ' + blockDS.length + '/65536)');
     } else console.log('  music: skipped - need intro*, menu*, level1*, level2* .mid in ' + musicDir);
 }
 

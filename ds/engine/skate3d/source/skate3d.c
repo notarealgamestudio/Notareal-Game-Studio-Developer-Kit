@@ -8,6 +8,9 @@ typedef struct { char magic[8]; unsigned capacity, used, count; NrgSection sec[]
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#ifdef __NDS__
+#include <fat.h>
+#endif
 #include "font_ui_bin.h"
 #include "font_big_bin.h"
 
@@ -143,6 +146,44 @@ static float bx_w, by_w, bz_w, bvx, bvy, bvz, bspin;                  // the boa
 static int score, combo_pts, combo_n, special, timer, letters, did_dumpster, trick_n, flip_comp[3], grab_t, air_t;
 static char combo_str[64], msg[40];
 static const Look *skater;
+/* ---- career save + stat upgrades (the "fuller game" layer) -------------------------------------------------
+ * SV holds best score per level, which goals were ever finished, clean levels, the story ending flag, the chosen
+ * skater and four stat levels (0..5). A stat point is earned per goal finished for the first time and per clean
+ * level (all letters + all gabagool); points are never stored, they are earned minus spent, so a corrupt count cannot
+ * hand out free upgrades. The file is <rom>.sav through FAT; with no card behind the ROM (an emulator without DLDI)
+ * the game plays on and keeps the career in RAM until the power goes off. */
+#define SV_LV 5
+static struct __attribute__((packed)) { u32 magic; u32 hi[SV_LV]; u8 goals[SV_LV], st[4], full, ending, skater, crc; } SV;
+static char sv_path[256]; static int sv_ok, free_mode;
+static u8 sv_crc(void) { const u8 *p = (const u8 *)&SV; u8 c = 7; for (unsigned i = 4; i < sizeof SV - 1; i++) c = (u8)(c * 31 + p[i]); return c; }
+static int sv_bits(int m) { int n = 0; for (; m; m >>= 1) n += m & 1; return n; }
+static int sv_earned(void) { int n = 0; for (int i = 0; i < SV_LV; i++) n += sv_bits(SV.goals[i] & 7) + ((SV.full >> i) & 1); return n; }
+static int sv_spent(void) { int n = 0; for (int i = 0; i < 4; i++) n += SV.st[i]; return n; }
+static int sv_pts(void) { int p = sv_earned() - sv_spent(); return p < 0 ? 0 : p; }
+static void sv_save(void)
+{
+#ifdef __NDS__
+    SV.magic = 0x53505354; SV.crc = sv_crc();
+    if (!sv_ok || !sv_path[0]) return;
+    FILE *f = fopen(sv_path, "wb"); if (!f) return; fwrite(&SV, sizeof SV, 1, f); fclose(f);
+#endif
+}
+static void sv_load(void)
+{
+    memset(&SV, 0, sizeof SV);
+#ifdef __NDS__
+    if (sv_ok && sv_path[0]) { FILE *f = fopen(sv_path, "rb"); if (f) { size_t n = fread(&SV, sizeof SV, 1, f); fclose(f); if (n != 1 || SV.magic != 0x53505354 || SV.crc != sv_crc()) memset(&SV, 0, sizeof SV); } }
+#endif
+    for (int i = 0; i < 4; i++) if (SV.st[i] > 5) SV.st[i] = 5;
+    if (sv_spent() > sv_earned()) memset(SV.st, 0, sizeof SV.st);
+}
+void skate_save_path(int argc, char **argv)
+{
+    sv_path[0] = 0; sv_ok = 0;
+#ifdef __NDS__
+    if (argc >= 1 && argv && argv[0] && strlen(argv[0]) >= 4 && strlen(argv[0]) < 250) { strcpy(sv_path, argv[0]); char *dot = strrchr(sv_path, '.'); if (dot) strcpy(dot, ".sav"); else strcat(sv_path, ".sav"); sv_ok = 0; /* fatInitDefault() here froze all input with the kit's own ARM7 (no FIFO): saving to a card stays off until the ARM7 grows a save path */ }
+#endif
+}
 // smoothed pose scalars
 static float s_ph = 0.85f, s_hipB = 20, s_hipF = 30, s_spread = 10;
 static Motion sk_m;
@@ -841,7 +882,7 @@ static void skate_hud(void)
     draw_text_c(fb, font_big_bin, 128, 2, t, RGB15(31, 31, 31));
     char b[64];
     draw_text(fb, font_big_bin, 216, 4, "", RGB15(0, 0, 0));
-    sprintf(b, "%d:%02d", timer / 3600, (timer / 60) % 60); draw_text(fb, font_big_bin, 216, 4, b, timer < 600 ? RGB15(31, 10, 10) : RGB15(31, 31, 31));
+    if (free_mode) strcpy(b, "FREE"); else sprintf(b, "%d:%02d", timer / 3600, (timer / 60) % 60); draw_text(fb, font_big_bin, free_mode ? 208 : 216, 4, b, timer < 600 ? RGB15(31, 10, 10) : RGB15(31, 31, 31));
     /* overhead map: the red cross is where you are */
     fill_rect(fb, MAPX - 2, MAPY - 2, MAPX + MAPW + 2, MAPY + MAPH + 2, RGB15(8, 8, 10));
     for (int y = 0; y < MAPH; y++) memcpy(&fb[(MAPY + y) * 256 + MAPX], &mapbuf[y * MAPW], MAPW * 2);
@@ -1242,7 +1283,7 @@ static void land(void)
     sfx_noise(900, 90); air = 0; vert = 0; vy = 0; grab = 0; air_t = 0;
     float err = fabsf(bc[0] - bt[0]) + fabsf(bc[1] - bt[1]) + fabsf(bc[2] - bt[2]);
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
-    if (err > 25 || sp > 55) { bail(); return; }
+    if (err > 25 + SV.st[2] * 4 || sp > 55 + SV.st[2] * 3) { bail(); return; }
     if (gap_in >= 0) { if (!in_gap(sx, sz)) add_trick(XG[gap_in].name, XG[gap_in].pts); gap_in = -1; }
     int half = (int)(fabsf(spin) + 55) / 180;
     if (half) { char b[16]; sprintf(b, "%d SPIN", half * 180); add_trick(b, half * 150); if (fromvert) combo_pts += half * 100; }
@@ -1299,9 +1340,9 @@ static int skate_game(void)
     load_park();
     build_park();
     set_sk_look();
-    mus_play(2 + ((CAMP_N ? CAMP_I : CF.park) & 1));          /* Dre on the even levels, Primus on the odd ones */
+    { int pool = mus_count() - 2; if (pool < 1) pool = 1; mus_play(2 + ((CAMP_N ? CAMP_I : CF.park) % pool)); }          /* each level has its own song; with fewer songs than levels they wrap */
     sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
-    score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = CF.seconds * 60; best_combo = best_grind = best_manual = best_spin = gframes = mframes = 0; goal_done[0] = goal_done[1] = goal_done[2] = 0; special_on = 0;
+    score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = free_mode ? 99 * 3600 : CF.seconds * 60; best_combo = best_grind = best_manual = best_spin = gframes = mframes = 0; goal_done[0] = goal_done[1] = goal_done[2] = 0; special_on = 0;
     pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0; rev_t = bank_t = stall_t = vturn_done = 0;
     gap_in = -1; walkers_reset(); gb_place(); map_build(); menu_arm = 0;
     say("GO! SKATE!");
@@ -1362,13 +1403,13 @@ static int skate_game(void)
                     }
                 } else if (manual) { manual = 0; bank_t = 45; }
                 if (!bail_t) {
-                    if (kh & KEY_DOWN && !manual) spd -= 0.006f; else if (spd < CF.cap && !onramp) spd += 0.0085f;
+                    if (kh & KEY_DOWN && !manual) spd -= 0.006f; else if (spd < CF.cap + SV.st[0] * 0.005f && !onramp) spd += 0.0085f;
                     if (spd < 0) spd = 0;
                     crouch = (kh & KEY_A) != 0 && !manual;
                     if (onramp) spd -= 0.0035f;
                     if (onramp && spd < 0.012f && !manual) { yaw = sz > 0 ? 180 : 0; yawvis = yaw; spd = 0.05f; }   // out of speed on the ramp: roll back down
-                    if ((kd & KEY_R) && rev_t > 0 && !manual) { rev_t = 0; add_trick("REVERT", 150); spd = spd < 0.1f ? 0.1f : spd + 0.02f; if (spd > CF.cap) spd = CF.cap; yawvis += 360; bank_t = 60; sfx_noise(1800, 50); }
-                    if (ku & KEY_A && !manual) { sfx_noise(2600, 60); air = 1; air_t = 0; vy = CF.pop + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset(); add_trick("OLLIE", 10); }
+                    if ((kd & KEY_R) && rev_t > 0 && !manual) { rev_t = 0; add_trick("REVERT", 150); spd = spd < 0.1f ? 0.1f : spd + 0.02f; if (spd > CF.cap + SV.st[0] * 0.005f) spd = CF.cap + SV.st[0] * 0.005f; yawvis += 360; bank_t = 60; sfx_noise(1800, 50); }
+                    if (ku & KEY_A && !manual) { sfx_noise(2600, 60); air = 1; air_t = 0; vy = CF.pop + SV.st[1] * 0.004f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset(); add_trick("OLLIE", 10); }
                     if (kd & KEY_B && !manual && spd > 0.04f) {                          // flat ground flip: pop and flip together
                         air = 1; air_t = 0; vy = 0.171f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
                         if (diry > 0) { bt[2] = -360; add_trick("HEELFLIP", 100); flip_comp[2]++; }
@@ -1388,8 +1429,8 @@ static int skate_game(void)
             } else {
                 // ----- in the air
                 air_t++;
-                yaw -= dirx * (vert ? 5 : 7);
-                spin += dirx * (vert ? 5 : 7);
+                yaw -= dirx * (vert ? 5 : 7 + SV.st[3]);
+                spin += dirx * (vert ? 5 : 7 + SV.st[3]);
                 { float gr = CF.grav; if (vert && fabsf(vy) < 0.09f) gr *= 0.5f; vy -= gr; }   /* hang time at the top of a vert air */
                 sy += vy;
                 if (vert && !vturn_done && vy <= 0) {                                          /* the apex: turn round and come back down into the ramp */
@@ -1458,19 +1499,29 @@ static int skate_game(void)
         if (CAMP_N && CAMP_I == 2) walkers_tick();
         if (grind >= 0) { gframes++; if (gframes > best_grind) best_grind = gframes; } else gframes = 0;
         if (manual) { mframes++; if (mframes > best_manual) best_manual = mframes; } else mframes = 0;
-        for (int gi = 0; gi < 3; gi++) if (!goal_done[gi] && goal_ok(gi)) { goal_done[gi] = 1; score += 1000; say("GOAL DONE! +1000"); sfx_blip(660, 100); sfx_blip(990, 100); sfx_blip(1320, 100); }
+        for (int gi = 0; gi < 3 && !free_mode; gi++) if (!goal_done[gi] && goal_ok(gi)) { goal_done[gi] = 1; score += 1000; say("GOAL DONE! +1000"); sfx_blip(660, 100); sfx_blip(990, 100); sfx_blip(1320, 100); }
         skate_draw();
         swiWaitForVBlank();
         if ((frame % 6) == 0) skate_hud();
     }
     bank();
-    if (CAMP_N && CAMP_I < 4 && letters == 127 && gb_n && gb_count == gb_n) lv_full |= 1 << CAMP_I;      /* all seven letters and every slice of gabagool on this level */
+    int pts0 = sv_pts(), newrec = 0, li = CAMP_N ? CAMP_I : 0; if (li >= SV_LV) li = SV_LV - 1;
+    if (!free_mode) {
+        if (CAMP_N && CAMP_I < 4 && letters == 127 && gb_n && gb_count == gb_n) lv_full |= 1 << CAMP_I;
+        if ((u32)score > SV.hi[li]) { SV.hi[li] = score; newrec = 1; }
+        for (int i = 0; i < 3; i++) if (goal_done[i]) SV.goals[li] |= 1 << i;
+        SV.full = lv_full; SV.ending = ending_seen; SV.skater = skater_sel; sv_save();
+    }
+    int gained = sv_pts() - pts0;      /* all seven letters and every slice of gabagool on this level */
     // results
-    for (int y = 34; y < 156; y++) fill_rect(fb, 20, y, 236, y + 1, RGB15(2, 2, 5));
+    for (int y = 34; y < 170; y++) fill_rect(fb, 20, y, 236, y + 1, RGB15(2, 2, 5));
     fill_rect(fb, 20, 34, 236, 36, RGB15(8, 28, 12));
     char b[64]; int done = goal_done[0] + goal_done[1] + goal_done[2];
     draw_text_c(fb, font_big_bin, 128, 42, "RUN OVER", RGB15(31, 31, 31));
     sprintf(b, "FINAL SCORE  %d", score); draw_text_c(fb, font_big_bin, 128, 64, b, RGB15(31, 27, 8));
+    if (free_mode) strcpy(b, "FREE SKATE - NOTHING SAVED"); else if (newrec) strcpy(b, "NEW RECORD!"); else sprintf(b, "BEST  %d", SV.hi[li]);
+    draw_text_c(fb, font_ui_bin, 128, 79, b, newrec ? RGB15(31, 27, 8) : RGB15(20, 21, 27));
+    if (gained > 0) { sprintf(b, "+%d STAT POINT%s  (STATS MENU)", gained, gained > 1 ? "S" : ""); draw_text_c(fb, font_ui_bin, 128, 157, b, RGB15(10, 31, 12)); }
     sprintf(b, "GOALS DONE  %d / 3", done); draw_text_c(fb, font_ui_bin, 128, 90, b, done == 3 ? RGB15(10, 31, 12) : RGB15(24, 28, 31));
     for (int i = 0; i < 3; i++) { sprintf(b, "%s %s", goal_done[i] ? "[X]" : "[ ]", PK->goal[i].type == 0 ? "SCORE GOAL" : PK->goal[i].text); draw_text(fb, font_ui_bin, 34, 104 + i * 10, b, goal_done[i] ? RGB15(10, 31, 12) : RGB15(22, 22, 28)); }
     if (CAMP_N > 1) { int nf = 0; for (int i = 0; i < 4; i++) nf += (lv_full >> i) & 1; sprintf(b, "LEVEL %d / %d    CLEAN %d / 4", CAMP_I + 1, CAMP_N, nf); draw_text_c(fb, font_ui_bin, 128, 133, b, RGB15(20, 21, 27)); }
@@ -1520,25 +1571,31 @@ static void title_paint(void)
         draw_text_c(fb, font_ui_bin, 128, 178, "UNOFFICIAL FAN PARODY - NOT HBO", RGB15(16, 10, 10));
         fb = real; ui_flip(fb); return;
     }
-    fill_rect(fb, 30, 88, 226, 148, RGB15(4, 4, 7));                         /* menu panel: text stays readable over the city */
+    fill_rect(fb, 30, 88, 226, 160, RGB15(4, 4, 7));                         /* menu panel: text stays readable over the city */
     fill_rect(fb, 30, 88, 226, 89, RGB15(20, 16, 6));
     {   /* menu */
-        char b[48];
+        char b[64];
         static const char *const SKN[5] = { "TONY", "JUNIOR", "PAULIE", "CHRIS", "VITO" };
-        for (int i = 0; i < 4; i++) {
-            int y = 92 + i * 14;
+        for (int i = 0; i < 6; i++) {
+            int y = 91 + i * 11;
             if (i == 2 && !CAMP_N) continue;
-            if (i == menu_sel) { fill_rect(fb, 40, y - 2, 216, y + 11, RGB15(20, 14, 26)); fill_rect(fb, 40, y - 2, 43, y + 11, RGB15(31, 26, 4)); }
+            if (i == menu_sel) { fill_rect(fb, 40, y - 2, 216, y + 9, RGB15(20, 14, 26)); fill_rect(fb, 40, y - 2, 43, y + 9, RGB15(31, 26, 4)); }
             if (i == 0) strcpy(b, "START GAME");
             else if (i == 1) sprintf(b, "LEVEL %d: %s", CAMP_N ? CAMP_I + 1 : 1, level_name(CAMP_I));
             else if (i == 2) sprintf(b, "SKATER: < %s >", SKN[skater_sel]);
+            else if (i == 3) strcpy(b, "FREE SKATE");
+            else if (i == 4) { int p = sv_pts(); if (p > 0) sprintf(b, "STATS  (%d POINT%s)", p, p > 1 ? "S" : ""); else strcpy(b, "STATS + RECORDS"); }
             else strcpy(b, "CREDITS");
-            draw_text_c(fb, font_ui_bin, 128, y, b, i == menu_sel ? RGB15(31, 31, 31) : RGB15(20, 20, 26));
+            draw_text_c(fb, font_ui_bin, 128, y, b, i == menu_sel ? RGB15(31, 31, 31) : (i == 4 && sv_pts() > 0 ? RGB15(10, 31, 12) : RGB15(20, 20, 26)));
         }
-        if (menu_sel == 1) draw_text_c(fb, font_ui_bin, 128, 152, "LEFT / RIGHT: PICK THE NEIGHBOURHOOD", RGB15(26, 26, 20));
-        else if (menu_sel == 2) draw_text_c(fb, font_ui_bin, 128, 152, "LEFT / RIGHT: PICK YOUR SKATER", RGB15(26, 26, 20));
+        char h[64]; h[0] = 0;
+        if (menu_sel == 1) { int li = CAMP_N ? CAMP_I : 0; if (li >= SV_LV) li = SV_LV - 1; sprintf(h, "< > LEVEL    BEST %u%s", (unsigned)SV.hi[li], (lv_full >> li) & 1 ? "  CLEAN" : ""); }
+        else if (menu_sel == 2) strcpy(h, "< > PICK YOUR SKATER");
+        else if (menu_sel == 3) strcpy(h, "NO TIMER, NO SCORE KEPT");
+        else if (menu_sel == 4) strcpy(h, "SPEND POINTS, SEE BEST RUNS");
+        else strcpy(h, "UP/DOWN CHOOSE   A SELECT   START SKATE");
+        draw_text_c(fb, font_ui_bin, 128, 162, h, RGB15(24, 24, 20));
     }
-    draw_text_c(fb, font_ui_bin, 128, 164, "UP/DOWN CHOOSE   A SELECT   START SKATE", RGB15(24, 24, 20));
     draw_text_c(fb, font_ui_bin, 128, 178, "UNOFFICIAL FAN PARODY - NOT HBO", RGB15(16, 10, 10));
     fb = real; ui_flip(fb);
 }
@@ -1554,6 +1611,37 @@ static void credits_paint(void)
         "MADE WITH NOTAREAL GAME STUDIO", "DS + N64 3D ENGINE", "", "A / B / START: BACK" };
     for (int i = 0; i < (int)(sizeof L / sizeof L[0]); i++) draw_text_c(fb, font_ui_bin, 128, 44 + i * 12, L[i], i > 7 ? RGB15(16, 16, 22) : RGB15(24, 24, 28));
     fb = real; ui_flip(fb);
+}
+static const char *const ST_NAME[4] = { "SPEED", "AIR", "BALANCE", "SPIN" };
+static const char *const ST_HELP[4] = { "TOP SPEED", "OLLIE + VERT HEIGHT", "SAFER LANDINGS", "FASTER SPINS" };
+static void stats_screen(void)
+{
+    int sel = 0;
+    for (;;) {
+        u16 *real = fb; fb = ui_back; char b[64];
+        fill_rect(fb, 0, 0, 256, 192, RGB15(2, 2, 4));
+        draw_text_c(fb, font_big_bin, 128, 6, "STATS", RGB15(31, 26, 4));
+        sprintf(b, "POINTS TO SPEND: %d", sv_pts()); draw_text_c(fb, font_ui_bin, 128, 26, b, sv_pts() ? RGB15(10, 31, 12) : RGB15(20, 20, 26));
+        for (int i = 0; i < 4; i++) {
+            int y = 40 + i * 17;
+            if (i == sel) fill_rect(fb, 14, y - 2, 242, y + 14, RGB15(20, 14, 26));
+            sprintf(b, "%s", ST_NAME[i]); draw_text(fb, font_ui_bin, 20, y, b, RGB15(31, 31, 31));
+            char bar[12]; for (int k = 0; k < 5; k++) bar[k] = k < SV.st[i] ? '#' : '-'; bar[5] = 0;
+            draw_text(fb, font_ui_bin, 92, y, bar, RGB15(31, 26, 4));
+            draw_text(fb, font_ui_bin, 124, y, ST_HELP[i], RGB15(26, 26, 31));
+        }
+        draw_text_c(fb, font_ui_bin, 128, 112, "BEST RUNS", RGB15(31, 26, 4));
+        for (int i = 0; i < (CAMP_N ? CAMP_N : 1) && i < SV_LV; i++) {
+            sprintf(b, "%d %-14.14s %6u  %d/3 GOALS%s", i + 1, level_name(i), (unsigned)SV.hi[i], sv_bits(SV.goals[i] & 7), (lv_full >> i) & 1 ? " CLEAN" : "");
+            draw_text(fb, font_ui_bin, 8, 124 + i * 10, b, RGB15(22, 22, 28));
+        }
+        draw_text_c(fb, font_ui_bin, 128, 178, sv_ok ? "A SPEND  B BACK  (SAVED)" : "A SPEND  B BACK  (RESETS AT POWER OFF)", RGB15(16, 16, 22));
+        fb = real; ui_flip(fb); swiWaitForVBlank(); input_scan(); u32 kd = keys_down();
+        if (kd & KEY_UP) sel = (sel + 3) % 4;
+        if (kd & KEY_DOWN) sel = (sel + 1) % 4;
+        if ((kd & KEY_A) && sv_pts() > 0 && SV.st[sel] < 5) { SV.st[sel]++; sfx_blip(990, 40); sv_save(); }
+        if (kd & (KEY_B | KEY_START)) break;
+    }
 }
 static void title_attract(int *shown)
 {
@@ -2084,8 +2172,8 @@ static void title_screen(void)
     for (;;) {
         title_attract(&shown);                                     /* the park behind the menu, on the top screen */
         input_scan(); u32 kd = keys_down();
-        if (kd & KEY_UP) { menu_sel = (menu_sel + 3) % 4; if (menu_sel == 2 && !CAMP_N) menu_sel = 1; }
-        if (kd & KEY_DOWN) { menu_sel = (menu_sel + 1) % 4; if (menu_sel == 2 && !CAMP_N) menu_sel = 3; }
+        if (kd & KEY_UP) { menu_sel = (menu_sel + 5) % 6; if (menu_sel == 2 && !CAMP_N) menu_sel = 1; }
+        if (kd & KEY_DOWN) { menu_sel = (menu_sel + 1) % 6; if (menu_sel == 2 && !CAMP_N) menu_sel = 3; }
         if (!title_phase) {
             if (kd & (KEY_A | KEY_START)) { title_phase = 1; mus_play(1); sfx_blip(660, 40); }
             scene = 3; hide_rider = 1; scene_t = (float)frame;
@@ -2098,10 +2186,11 @@ static void title_screen(void)
         }
         if (menu_sel == 2 && CAMP_N && (kd & (KEY_LEFT | KEY_RIGHT))) { skater_sel = (skater_sel + ((kd & KEY_RIGHT) ? 1 : 4)) % 5; look_dirty = 1; sfx_blip(880, 30); }
         if ((kd & KEY_A) || (kd & KEY_START)) {
-            if (menu_sel == 3) { for (;;) { credits_paint(); swiWaitForVBlank(); input_scan(); if (keys_down() & (KEY_A | KEY_B | KEY_START)) break; } menu_sel = 0; continue; }
-            scene = 0; cam_on = 0; hide_rider = 0; return;
+            if (menu_sel == 4) { stats_screen(); continue; }
+            if (menu_sel == 5) { for (;;) { credits_paint(); swiWaitForVBlank(); input_scan(); if (keys_down() & (KEY_A | KEY_B | KEY_START)) break; } menu_sel = 0; continue; }
+            free_mode = menu_sel == 3; scene = 0; cam_on = 0; hide_rider = 0; return;
         }
-        if (kd & KEY_B) { scene = 0; cam_on = 0; hide_rider = 0; return; }
+        if (kd & KEY_B) { free_mode = 0; scene = 0; cam_on = 0; hide_rider = 0; return; }
         scene_t = (float)frame;                                     /* Tony outside Satriale's, camera drifting slowly */
         cam_t[0] = -0.4f + 0.5f * sinf(frame * 0.007f); cam_t[1] = 2.1f; cam_t[2] = 0.0f;
         cam_p[0] = cam_t[0] + 0.6f; cam_p[1] = 1.5f; cam_p[2] = 8.4f;
@@ -2110,4 +2199,4 @@ static void title_screen(void)
     }
 }
 
-void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); load_coach(); load_campaign(); CAMP_I = 0; mus_play(0); cutscene(); title_skip = 0; for (;;) { title_screen(); for (;;) { int quit = skate_game(); glClearColor(3, 3, 5, 31); if (CAMP_N >= 4 && (lv_full & 15) == 15 && !ending_seen) { ending_seen = 1; ending(); title_skip = 1; break; } if (quit == 2) { title_skip = 1; break; } if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % CAMP_N; } } }
+void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); load_coach(); load_campaign(); CAMP_I = 0; sv_load(); lv_full = SV.full & 15; ending_seen = SV.ending; skater_sel = SV.skater % 5; look_dirty = 1; mus_play(0); cutscene(); title_skip = 0; for (;;) { title_screen(); for (;;) { int quit = skate_game(); glClearColor(3, 3, 5, 31); if (free_mode) { title_skip = 1; break; } if (CAMP_N >= 4 && (lv_full & 15) == 15 && !ending_seen) { ending_seen = 1; ending(); title_skip = 1; break; } if (quit == 2) { title_skip = 1; break; } if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % CAMP_N; } } }

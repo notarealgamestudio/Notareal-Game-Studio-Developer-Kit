@@ -52,6 +52,7 @@ static void store_hud(void)
     for (int i = 0; i < nb; i++) { const Cb *c = &cb[i]; if (B[i].kind == 3) continue; int x0 = mx + (int)((c->x0 + half) * k), z0 = my + (int)((c->z0 + half) * k + 6), w = (int)((c->x1 - c->x0) * k) + 1, d = (int)((c->z1 - c->z0) * k) + 1; if (z0 + d > my + ms) continue; rect(x0, z0, w, d, c->y1 > 6 ? RGB15(8, 8, 10) : RGB15(11, 10, 9)); }
     for (int i = 0; i < 8; i++) if (cu[i].alive) rect(mx + (int)((cu[i].x + half) * k), my + 6 + (int)((cu[i].z + half) * k), 2, 2, cu[i].role ? RGB15(28, 4, 4) : RGB15(8, 24, 8));
     rect(mx + (int)((px + half) * k) - 1, my + 6 + (int)((pz + half) * k) - 1, 3, 3, wh);
+    if (drv >= 0) { char sb[24], nb[8]; itoa_(nb, (int)(fabsf(cr[drv].v) * 3.6f)); strcpy(sb, "SPEED "); strcat(sb, nb); text(104, 206 + 0, "", gold); rect(100, 160, 120, 12, RGB15(3, 2, 6)); text(104, 162, sb, gold); text(168, 162, "KMH", gr); }
     if (s_msgt) { int n = (int)strlen(s_msg); rect(160 - n * 4 - 4, 176, n * 8 + 8, 11, RGB15(3, 2, 6)); text(160 - n * 4, 178, s_msg, gold); }
     if (regm)
     {   ov_box(28, 36, 264, 122); text(124, 42, "REGISTER", gold); strcpy(b, "TOTAL  "); money(t, reg_total); strcat(b, t); text(44, 62, b, wh); strcpy(b, "PAID   "); money(t, reg_paid); strcat(b, t); text(44, 76, b, wh);

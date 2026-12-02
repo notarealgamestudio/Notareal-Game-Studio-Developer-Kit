@@ -856,15 +856,17 @@ void sk_run(void)
 {
     load_cfg(); load_campaign(); load_coach();
     CAMP_I = 0;
-    n64_title();
-    reset_run();
-    unsigned prevk = 0;
-    for (;;) {
-        unsigned kh = h_keys(), kd = kh & ~prevk, ku = prevk & ~kh; prevk = kh;
-        if (kd & KEY_START) return;
-        step(kh, kd, ku);
-        render();
-        compose();
-        h_present(outb);
+    for (;;) {                       /* title -> run -> (START) -> title ... never returns: main() returning halts the console */
+        n64_title();
+        reset_run();
+        unsigned prevk = h_keys();   /* START that chose "Start game" is still held: it must not count as a new press */
+        for (;;) {
+            unsigned kh = h_keys(), kd = kh & ~prevk, ku = prevk & ~kh; prevk = kh;
+            if (kd & KEY_START) break;
+            step(kh, kd, ku);
+            render();
+            compose();
+            h_present(outb);
+        }
     }
 }

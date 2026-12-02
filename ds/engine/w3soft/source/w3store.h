@@ -45,6 +45,7 @@ static float fd2(float ax, float az, float bx, float bz) { return (ax - bx) * (a
 static void money(char *o, int c) { char t[12]; if (c < 0) { *o++ = '-'; c = -c; } *o++ = '$'; itoa_(t, c / 100); strcpy(o, t); o += strlen(t); *o++ = '.'; *o++ = '0' + (c / 10) % 10; *o++ = '0' + c % 10; *o = 0; }
 static void clock_s(char *o, int mn) { int h = mn / 60, m = mn % 60, ap = h >= 12; int hh = h % 12; if (!hh) hh = 12; char t[8]; itoa_(t, hh); strcpy(o, t); o += strlen(t); *o++ = ':'; *o++ = '0' + m / 10; *o++ = '0' + m % 10; strcpy(o, ap ? " PM" : " AM"); }
 
+#include "w3car.h"
 static void store_load(void)
 {
     for (int i = 0; i < ne0; i++)
@@ -63,9 +64,11 @@ static void store_load(void)
     s_thief = H->pad2[2] & 255; s_hobo = (H->pad2[2] >> 8) & 1; s_dealer = (H->pad2[2] >> 8) & 2; s_rob = (H->pad2[2] >> 8) & 4; s_shiftf = (H->time ? H->time : 300) * 60;
     owned[0] = 1; owned[1] = owned[2] = owned[3] = 0; ammo[2] = ammo[3] = 0; wcur = 0; gus_given = 0; s_rep = 55;
     s_m1 = (H->pad2[2] & 8) ? 1 : 0;
+    cars_load();
 }
 static void store_shift(void)    // start / restart a shift: street spawn, stocked shelves, clock before the doors open
 {
+    if (drv >= 0) { drv = -1; cam_dist = car_camd; }
     px = H->sx / 8.0f; pz = H->sz / 8.0f; yaw = 3.14159f; pit = -0.1f; py = 0; vy = 0; onground = 1; tp = 1; s_state = 0; s_sf = 0; s_min = s_start - 40; s_cash = tillstart; s_sales = s_loss = s_done = s_caught = s_stolen = s_mopped = s_stocked = 0; s_started = 0; s_tk = s_next = 0; s_robdone = 0; s_gusw = 0;
     for (int i = 0; i < NPROD; i++) { sstock[i] = 6; pile[i] = 14; } carry_p = -1; carry_q = 0; memset(cu, 0, sizeof cu); memset(sp_on, 0, sizeof sp_on); s_spillt = 600; s_next = 400; regm = 0; shopm = 0; wcd = 0; s_mop = 0;
     m1_step = s_m1 ? (m1_done ? M1_DONE : M1_TITLE) : M1_DONE; m1_page = m1_t = m1_caught3 = 0; m1_carv = 0; if (s_m1 && !m1_done) { s_spillt = 240; s_next = 240; }
@@ -166,6 +169,7 @@ static void register_done(void)
 static void store_use(void)    // A button: the nearest thing you can do something with
 {
     u32 kd = w3_kd;
+    { int ci = near_drivable(px, pz); if (ci >= 0 && !(px > zn[0] && px < zn[2] && pz > zn[1] && pz < zn[3])) { prompt = ROSTER[cr[ci].spec].name; static char cp[40]; strcpy(cp, "A: DRIVE THE "); strcat(cp, ROSTER[cr[ci].spec].name); prompt = cp; if (kd & KEY_A) { drv = ci; car_camd = cam_dist; cam_dist = 7.0f; tp = 1; cr[ci].v = 0; px = cr[ci].x; pz = cr[ci].z; h_blip(600, 0); ssay("UP GAS  DOWN BRAKE  B HANDBRAKE"); } return; } }
     // register: serve the first customer in line while standing behind the counter
     if (px > zn[0] && px < zn[2] && pz > zn[1] && pz < zn[3]) { for (int i = 0; i < 8; i++) if (cu[i].alive && cu[i].st == CS_QWAIT && cu[i].goal == G_QUEUE && fabsf(cu[i].x - q_x[0]) < 0.4f) { if (kd & KEY_A) register_open(&cu[i]); prompt = "A: RING UP CUSTOMER"; return; } }
     for (int i = 0; i < 3; i++) if (sp_on[i] && near_p(sp_x[i], sp_z[i], 1.5f)) { prompt = "HOLD A: MOP THE SPILL"; if (w3_kh & KEY_A) { if (++s_mop > 50) { sp_on[i] = 0; s_mop = 0; s_mopped++; s_rep += 1; ssay("SPILL MOPPED"); h_blip(900, 1); } } else s_mop = 0; return; }
@@ -200,10 +204,12 @@ static void store_step(void)
     if (s_m1 && (m1_step == M1_CUT1 || m1_step == M1_CUT2))
     {   if (kd & KEY_A) { if (++m1_page >= 3) { if (m1_step == M1_CUT1) m1_set(M1_CUT2, 0); else { m1_set(M1_DONE, "MISSION COMPLETE - THE NIGHT SHIFT"); s_wallet += 1500; s_rep += 8; m1_done = 1; m1_done_t = 900; } } else h_blip(900, 0); }
         return; }
+    cars_step();
+    if (drv >= 0) { drive_step(); goto world; }
     if (regm) { reg_step(); goto world; } if (shopm) { shop_step(); goto world; }
     if (kh & KEY_LEFT) yaw -= 0.048f; if (kh & KEY_RIGHT) yaw += 0.048f; if (yaw > 6.2832f) yaw -= 6.2832f; if (yaw < -6.2832f) yaw += 6.2832f;
     { float f = 0; if (kh & KEY_UP) f += 1; if (kh & KEY_DOWN) f -= 0.6f; float sp = H->run / 10.0f; if (kh & KEY_R) sp *= 1.7f; float mx = sinf(yaw) * f * sp / 60.0f, mz = -cosf(yaw) * f * sp / 60.0f;
-      if (!blocked(px + mx, pz, 0, 1.7f, 0.36f)) px += mx; if (!blocked(px, pz + mz, 0, 1.7f, 0.36f)) pz += mz; if (px > 29.3f) px = 29.3f; if (px < -29.3f) px = -29.3f; if (pz < -42.5f) pz = -42.5f; if (pz > 17.5f) pz = 17.5f; py = floor_at(px, pz, py + 0.2f, 0.3f); if (f) bob += 0.22f * (kh & KEY_R ? 1.4f : 1); }
+      if (!blocked(px + mx, pz, 0, 1.7f, 0.36f) && !car_blocks_foot(px + mx, pz)) px += mx; if (!blocked(px, pz + mz, 0, 1.7f, 0.36f) && !car_blocks_foot(px, pz + mz)) pz += mz; if (px > 29.3f) px = 29.3f; if (px < -29.3f) px = -29.3f; if (pz < -42.5f) pz = -42.5f; if (pz > 17.5f) pz = 17.5f; py = floor_at(px, pz, py + 0.2f, 0.3f); if (f) bob += 0.22f * (kh & KEY_R ? 1.4f : 1); }
     if (kd & KEY_Y) tp ^= 1; if (kd & KEY_SELECT) { for (int k = 1; k <= 4; k++) { int w = (wcur + k) % 4; if (owned[w]) { wcur = w; break; } } }
     store_use(); if (kd & KEY_B) do_attack(); if (wcd > 0) wcd--;
     if (!s_started && pz > door_z + 0.8f) { s_started = 1; s_min = s_start; ssay("CLOCKED IN. KEEP THE SHELVES STOCKED."); h_blip(1200, 0); }
@@ -241,6 +247,7 @@ static void store_items(void)
     for (int i = 0; i < 3; i++) if (sp_on[i]) add_item(8, i, (int)((sp_x[i] - px) * 8), (int)((sp_z[i] - pz) * 8));
     if (s_hobo) add_item(9, 0, (int)((hob_x - px) * 8), (int)((hob_z - pz) * 8)); if (s_dealer) add_item(9, 1, (int)((dea_x - px) * 8), (int)((dea_z - pz) * 8));
     if (carry_q) add_item(10, 0, (int)(-fx * 4), (int)(-fz * 4));
+    for (int i = 0; i < ncr; i++) { float dx = cr[i].x - px, dz = cr[i].z - pz; if (dx * dx + dz * dz < 90 * 90) add_item(20, i, (int)(dx * 8), (int)(dz * 8)); }
     if (s_m1 && (m1_step == M1_ACCIDENT || m1_step == M1_CUT1)) add_item(11, 0, (int)((m1_carx - px) * 8), (int)((m1_carz - pz) * 8));
 }
 static void store_draw(int kind, int k)
@@ -253,5 +260,6 @@ static void store_draw(int kind, int k)
     else if (kind == 8) qbox(sp_x[k], 0, sp_z[k], 0.5f, 0.03f, 0.4f, 0.6f, RGB15(10, 18, 28) | BIT(15));
     else if (kind == 9) { if (k == 0) person(hob_x, 0, hob_z, 1.57f, 1, RGB15(14, 11, 7) | BIT(15), RGB15(22, 16, 12) | BIT(15), 0, 0); else person(dea_x, 0, dea_z, -1.57f, 1.05f, RGB15(3, 3, 4) | BIT(15), RGB15(18, 13, 10) | BIT(15), 0, 0); }
     else if (kind == 10) qbox(px + sinf(yaw) * 0.55f, 0.9f, pz - cosf(yaw) * 0.55f, 0.3f, 0.35f, 0.3f, yaw, PR[carry_p].col | BIT(15));
-    else if (kind == 11) { qbox(m1_carx, 0.15f, m1_carz, 1.1f, 0.75f, 0.55f, 0, RGB15(26, 6, 6) | BIT(15)); qbox(m1_carx, 0.9f, m1_carz, 0.6f, 0.55f, 0.5f, 0, RGB15(16, 18, 24) | BIT(15)); }
+    else if (kind == 11) { Cr t; t.x = m1_carx; t.z = m1_carz; t.yaw = 1.5708f; t.v = m1_carv; t.steer = 0; t.spec = 0; t.paint = 0; t.drivable = t.traffic = t.brake = 0; draw_car(&t, 0); }
+    else if (kind == 20) draw_car(&cr[k], cr[k].brake);
 }

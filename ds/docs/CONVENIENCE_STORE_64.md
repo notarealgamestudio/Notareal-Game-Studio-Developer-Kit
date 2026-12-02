@@ -97,7 +97,7 @@ at build time, so it has to be regenerated there for the desktop app to carry th
 ## Not built (from the master handoff)
 
 - The five districts (Midtown, University Heights, Downtown, Industrial Row, Westside) and district streaming.
-- Vehicles: entering, driving, traffic, damage, timed driving missions.
+- Vehicles: DONE in the street block: Cruise-style cars you can enter, drive and exit (w3car.h; N64 emulator-tested for enter/accelerate/steer/brake/exit). Still missing: crash damage, traffic collision test, timed driving missions, PSX rebuild (old exe).
 - Combat beyond the store's melee/spray/taser, enemy AI, police and wanted levels.
 - Stealth: crouching, line-of-sight states, patrols, restricted areas.
 - Pedestrians outside the store, radio stations, minimap districts, dialogue system.
@@ -107,6 +107,6 @@ at build time, so it has to be regenerated there for the desktop app to carry th
 ## Suggested next milestones
 
 1. Rebuild the N64 ROM with this source so Mission 1 exists on hardware/emulator (needs libdragon).
-2. Midtown street block: a driveable car, traffic and pedestrians on the existing street data.
+2. Midtown street block: traffic crash testing and pedestrians (driveable cars exist) on the existing street data.
 3. Mission 2 "Your Next Appointment": drive to Dr. Vane's office, a dialogue scene, a tail to shake.
 4. Combat and police, then the stealth missions.

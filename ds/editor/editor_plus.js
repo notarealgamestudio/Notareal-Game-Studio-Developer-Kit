@@ -365,6 +365,7 @@ function labTab(main) {
             el('button', { class: 'alt', onclick: async () => { const f = await pickFile('.json'); if (!f) return; try { const add = JSON.parse(await f.text()); const cur = labLoad(); for (const r of add) if (!cur.some(c => c.id === r.id)) cur.push(r); labSave(cur); renderAll(); } catch (e) { notify('That is not a research database file.'); } } }, '⬆ Import database')));
     box.append(labDesktopPanel());
     box.append(researchPanel());
+    if (typeof emuPanel === 'function') box.append(emuPanel());
     if (typeof romLibraryPanel === 'function') box.append(romLibraryPanel());
     { const pb = el('div', { class: 'gfxpanel' }); box.append(pb); physPanelRefresh(pb); }
     box.append(artToolsPanel());

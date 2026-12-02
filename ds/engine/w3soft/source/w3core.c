@@ -403,7 +403,7 @@ static void render3d(void)
     for (int i = 0; i < npk; i++) { if (pk[i].taken) continue; float dx = pk[i].x - px, dz = pk[i].z - pz; if (dx * dx + dz * dz > 60 * 60) continue; if (dx * fx + dz * fz < -2) continue; add_item(2, i, (int)(dx * 8), (int)(dz * 8)); }
     for (int i = 0; i < ne0; i++) if (E0[i].type == 8) { float dx = E0[i].x / 8.0f - px, dz = E0[i].z / 8.0f - pz; if (dx * dx + dz * dz < 60 * 60 && dx * fx + dz * fz > -3) add_item(3, i, (int)(dx * 8), (int)(dz * 8)); }
     if (mode == M_STORE) store_items(); if (mode == M_FRONT) front_items();
-    if (tp) add_item(4, 0, camx - (int)(px * 8) + 1, camz - (int)(pz * 8) + 1);
+    if (tp && !(mode == M_STORE && drv >= 0)) add_item(4, 0, camx - (int)(px * 8) + 1, camz - (int)(pz * 8) + 1);
     if (mode != M_SAND && (H->ex || H->ez)) add_item(5, 0, H->ex - (int)(px * 8), H->ez - (int)(pz * 8));
     sort_items();
     for (int q = 0; q < nitems; q++)
@@ -415,7 +415,7 @@ static void render3d(void)
                 qbox(p->x, p->y + bo, p->z, 0.38f, 0.76f, 0.38f, a, c); qbox(p->x, p->y + bo + 0.19f, p->z, 0.38f, 0.38f, 0.38f, a + 0.78f, shade(c, 28)); break; }
             case 3: if (mode == M_FRONT) { front_npc(k); break; } person(E0[k].x / 8.0f, floor_at(E0[k].x / 8.0f, E0[k].z / 8.0f, 20, .4f), E0[k].z / 8.0f, 0.5f + k, 1, RGB15(10, 16, 24) | BIT(15), RGB15(24, 18, 14) | BIT(15), 0, 0); break;
             case 4: person(px, py + mount_h, pz, yaw, 1, RGB15(8, 14, 26) | BIT(15), RGB15(26, 20, 16) | BIT(15), bob, 0); break;
-            case 6: case 7: case 8: case 9: case 10: case 11: store_draw(items[q].kind, k); break;
+            case 6: case 7: case 8: case 9: case 10: case 11: case 20: store_draw(items[q].kind, k); break;
             case 12: front_draw(12); break;
             default: { float a = frames * 0.03f; qbox(H->ex / 8.0f, floor_at(H->ex / 8.0f, H->ez / 8.0f, 20, 1), H->ez / 8.0f, 1.6f, 0.15f, 1.6f, a, RGB15(10, 28, 10) | BIT(15)); }
         }

@@ -592,3 +592,11 @@ NOT BUILT: no N64 ROM rebuild (no libdragon here; `nr_w3soft_n64.z64` is the old
 - Cruise 64: smoothed body loft, eight-sided tyres with rims and arches, painter-ordered wheels (host renders; N64 speed not measured).
 - SNES kart: richer voxel kart sprite (wing, stripe, side pods, driver arms); snes9x screenshot checked.
 - Still to do: graphics pass for the remaining engines, click-and-edit preview shell, DS world3d store/dialogue, Windows package rebuild. About 25 older *_e2e.py scripts fail identically on a clean HEAD build (stale paths/selectors/missing /tmp ROMs) - not regressions, not repaired.
+
+## Built-in emulator and engine_build (2026-12-01)
+Done: EmulatorJS 4.2.3 + 7 WebAssembly cores in `launcher/emu/`, served at `/emu/` by the launcher; `editor/editor_emu.js` (player window, Lab panel, Play-here button); Joy tools `emu_play/press/hold/wait/screenshot/control/test` (`kit/nrplayertools.js`); dev tool `engine_build` (BlocksDS / libdragon / PVSnesLib).
+Verified: boots and draws SNES, DS, GBA, GB/GBC, NES exports, PlayStation and CPU-rendered N64 (Wrestling 64). Rebuilt skate3d (DS) and nr_kart (SNES) are byte-identical to the committed ROMs.
+Not verified / limits: Cruise 64 (libdragon rdpq) stays blank because the bundled N64 core has no LLE RSP; no speed measurements; emu_test is not wired into gameplay_test (gameplay_test now points to it when no emulator is installed); Windows package not rebuilt.
+
+## ROM status audit (2026-12-01)
+Every shipped ROM and every DS template export was booted and read. Result and work order: `docs/ROM_STATUS.md`. Bare engines (data length 0) show NO GAME DATA/blank; Sigil ships as the old workstation, not the 3D Hollow; many templates are starters or boot the wrong engine; Evolution stages II-V have data/editor but no ROM. New: `tests/template_rom_build.py`, `tests/template_rom_boot.py`; knowledge entries bare-engine-no-game-data, rom-audit-method, template-routing-starters, repo-collab-pitfalls, evolution-game-status, n64-cpu-framebuffer-flush, n64-title-start-freeze, cruise64-cpu-mode. NOT done: any of the work-order items.

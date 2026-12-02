@@ -36,6 +36,7 @@ void notareal_rsp_help_screen(void)
         graphics_draw_text(d, 4, y + 33, " RSP Plugin = parallel (or cxd4)");
         graphics_draw_text(d, 4, y + 44, " GFX Plugin = angrylion");
         graphics_draw_text(d, 4, y + 55, "Then close content and start again.");
+        data_cache_hit_writeback(d->buffer, d->stride * d->height);   /* CPU-drawn: flush to RDRAM or VI shows stale memory */
         display_show(d);
     }
 }
@@ -74,6 +75,7 @@ void notareal_splash_cpu(void)
         surface_t *d = display_get();
         graphics_fill_screen(d, 0);
         graphics_draw_sprite(d, (w - s->width) / 2, (h - s->height) / 2, s);
+        data_cache_hit_writeback(d->buffer, d->stride * d->height);   /* CPU-drawn: flush to RDRAM or VI shows stale memory */
         display_show(d);
         joypad_poll();
         joypad_buttons_t p = joypad_get_buttons_pressed(JOYPAD_PORT_1);

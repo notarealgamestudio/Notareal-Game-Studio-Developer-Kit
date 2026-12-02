@@ -1,0 +1,40 @@
+# ROM status ledger (2026-12-01, measured by booting each ROM and reading the screen)
+
+This is the honest list of what is a finished game and what is a placeholder. It exists because "built" was reported
+for ROMs that were bare engines or generic shells. Method: `tests/template_rom_build.py` (exports through the real editor)
+and `tests/template_rom_boot.py` (boots in the built-in player), screens read with tesseract and by eye.
+Re-run both before changing any status here.
+
+## A. Shipped ROMs in the studio bundle (28)
+| State | ROMs |
+|---|---|
+| Playable game | ds_skate3d (Tony Soprano Pro Skater), n64_skate3d, ds_wrestling, n64_wrestling64, psx_wrestling64, n64_cruise64 (CPU mode), snes_basket, snes_kart, gb_moonlight, mon_gba, ds_puzzle (match-3 grid) |
+| Generic demo, not a designed game | ds_world3d / n64_world3d / psx_world3d (3D sandbox: stars, score, lives), ds_arcade (shell), ds_fight (two health bars and a platform) |
+| **Bare engine: NO GAME DATA, text or blank** | ds_bracelet, ds_godsim, ds_side2d (instructions text), snes_side2d, mon_nds (blank), mon_n64, mini_gb (cyan), mini_gba (white), mini_nes (grey), mini_n64 / mini_psx (black), mini_race_*, mini_rpg_* |
+| **Not the requested game** | ds_sigil is the old Memphis Sigil drum/bass workstation, not the 3D world |
+
+Why: every engine kept in `ds/engine/*` and in the bundle has an empty NRGDATA1 block (length 0). It becomes a game only when
+a project is exported over it. A bare engine must never be handed over as the game.
+
+## B. DS template exports (43 templates; 38 export, 5 refuse)
+* **Wrong game or generic shell (placeholder):** bmx, snowboarding, trick_sports all export the Tony Soprano skater unchanged;
+  action_adventure, adventure_explore, farm_sim, jrpg, monster_rpg, open_world_2d, rpg_linear all export one generic
+  top-down field with a house (monster_rpg does NOT reach the monster RPG engine); beat_em_up, breakout, city_builder,
+  coloring_book, kart_racing, maze_chase, memory_puzzle, puzzle_falling, racing, shmup, shooter_fps, vehicle_combat export the
+  DS arcade shell (title + instruction text); fighting is two bars.
+* **Generic 3D sandbox with a different title:** crafting_sim, military_shooter, shooter_tps, open_world_3d, platformer_3d,
+  survival_rpg, music_maker (The Hollow: 8 venues and enemies exist, but no sigils, rivals or music gameplay).
+* **Real engine with content:** platformer, runner, collectathon2d, puzzle_platformer, kids_first (platformer engine),
+  god_sim (Cosmos), wrestling, minigames (match-3).
+* **Export refused on DS (no engine yet):** sidescroller_3d, rail_shooter, basketball, baseball, job_sim.
+
+## C. Evolution game (Cosmos Cell then Creature / Tribe / Civilization / Space)
+Cosmos Keeper/Cell clicker: engine and data exist. Stages II-V: `kit/nrspore.js` data and rules plus an editor panel only; no ROM.
+
+## D. Work order (each item ends with: patched ROM, data length > 0, booted, screen read, knowledge entry)
+1. Route templates to the right engine (monster_rpg -> monrpg, bmx/snowboarding/trick_sports -> skate engine variants, rpg/farm -> a real world engine) and stop the generic shell standing in for a named genre.
+2. The Hollow as the Sigil game: sigils as collectables, rivals as gated bosses, one track per area, venues you can enter.
+3. Friendship Town (bracelet) as the 3D life sim from its handoff doc.
+4. Evolution stages II-V engine on the 3D world base plus touch conversation screen.
+5. DS fighting, basketball, baseball, job sim, rail shooter, sidescroller 3D engines.
+6. ~~Mini engines (GB/GBA/NES/N64/PSX)~~ - dropped by the owner on 2026-12-01: they only matter if they work on their own, and as bare bases they do not. Do not spend time on them; they stay as export targets only.

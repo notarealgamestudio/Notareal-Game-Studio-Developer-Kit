@@ -2,6 +2,7 @@
  * EEPROM save, engine/skid/crash sound and a small procedural radio. The game itself (cars, stages, tracks, story text) is data: see kit/nrcruise64.js. */
 #include <libdragon.h>
 #include <stdio.h>
+#include <string.h>
 #include "../../../../n64/notareal_splash.h"
 #include "render.h"
 #include "crz_default.h"
@@ -77,8 +78,26 @@ static void snd_fill(void) {
 static void beep(int hz, int ch, int len) { beepf[ch & 1] = hz; beepl[ch & 1] = len; }
 
 /* ---------------- display ---------------- */
+#ifdef CR_RDP   /* hardware mode: RSP + RDP (needs an accurate RSP/RDP plugin, or the real console) */
 static void frame_begin(void) { surface_t *d = display_get(); rdpq_attach(d, NULL); rdp_frame_reset(); rdpq_clear(RGBA32(0, 0, 0, 255)); }
 static void present(void) { rdpq_detach_show(); snd_fill(); }
+#define GFX_INIT() rdpq_init()
+#else           /* CPU mode (default): software rasteriser into fb, copied to the screen; runs on every emulator and plugin, no RSP code */
+static void frame_begin(void) { memset(fb, 0, sizeof fb); }
+static void present(void) {
+    surface_t *d = display_get(); u16 *dst = (u16 *)d->buffer; int stride = d->stride / 2;
+    for (int y = 0; y < SH; y++) { u16 *row = dst + y * stride; const u16 *s = fb + y * SW;
+        for (int x = 0; x < SW; x++) { u16 c = s[x]; row[x] = (u16)(((c & 31) << 11) | (((c >> 5) & 31) << 6) | (((c >> 10) & 31) << 1) | 1); } }
+    data_cache_hit_writeback(d->buffer, d->stride * d->height);
+    display_show(d); snd_fill();
+}
+#define GFX_INIT() ((void)0)
+static void grad(int y0, int y1, u16 top, u16 bot) {   /* vertical gradient for menu backdrops (the hardware path has its own) */
+    if (y0 < 0) y0 = 0; if (y1 > SH) y1 = SH; if (y1 <= y0) return;
+    for (int y = y0; y < y1; y++) { int t = (y - y0) * 256 / (y1 - y0), r = (top & 31) + (((bot & 31) - (top & 31)) * t >> 8), g = ((top >> 5) & 31) + ((((bot >> 5) & 31) - ((top >> 5) & 31)) * t >> 8), b = ((top >> 10) & 31) + ((((bot >> 10) & 31) - ((top >> 10) & 31)) * t >> 8);
+        u16 c = (u16)(r | (g << 5) | (b << 10) | (top & 0x8000)); for (int x = 0; x < SW; x++) fb[y * SW + x] = c; }
+}
+#endif
 
 /* ---------------- helpers for screens ---------------- */
 static const char *ordinal(int n) { static const char *o[] = { "0TH", "1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH" }; return o[n < 0 || n > 8 ? 0 : n]; }
@@ -187,7 +206,7 @@ static void after_race(void) {
 }
 int main(void) {
     debug_init_isviewer(); debug_init_usblog(); dfs_init(DFS_DEFAULT_LOCATION);
-    display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_RESAMPLE); rdpq_init(); joypad_init(); audio_init(32000, 4); notareal_splash_cpu();
+    display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_DISABLED); GFX_INIT(); joypad_init(); audio_init(32000, 4); notareal_splash_cpu();
     notes_init(); load_game(); save_load(); S.seed = 12345; S.car = 2 % G.ncars;
     S.stage = 0; art_build(&G.stages[0]); start_race(); S.mode = M_TITLE; S.t = 0; static int last_ms; last_ms = (int)get_ticks_ms();
     for (;;) {

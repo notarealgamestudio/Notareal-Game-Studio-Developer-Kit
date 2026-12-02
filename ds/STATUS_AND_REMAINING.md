@@ -110,7 +110,7 @@ Built (PC / Xbox / desktop window only):
 Tests: tests/test_3d.js 42 checks; all other unit tests and the e2e suites that were run pass.
 NOT built / honest limits:
 - N64, PSX, DS (and all small-console) ports of sandbox3d / warfare3d / store3d: they need C ports in mini/src/game.c. The fit matrix lists them PC / Xbox only.
-- No vehicles inside the 3D games yet (the car model exists in NRPhys but is not driven in a world). No wasteland-style turn-based RPG engine yet (data is in presets).
+- Vehicles: Convenience Store 64 (N64 w3soft) has driveable Cruise-style cars (enter, drive, exit; emulator-tested 2026-12-01; crash/traffic collisions and the PSX build are not done). No other 3D game drives vehicles yet. No wasteland-style turn-based RPG engine yet (data is in presets).
 - War campaign: the test bot clears zones but did not finish the whole campaign in the time limit; difficulty not tuned by a human yet.
 - Store game: first visual pass, shelf goods are flat bars; no sound or music yet. wasteland RPG's art, maps and text were not copied. city-crime map layouts not used (only tables).
 - The scanner classifies tables by file name and column shape: check the labels on a new game. Physics pulled from a game is only as good as that game's text config files;
@@ -517,3 +517,11 @@ Not visually clicked in a browser; console ROMs flat-colour building/character l
 - Cruise 64: smoothed body loft, eight-sided tyres with rims and arches, painter-ordered wheels (host renders; N64 speed not measured).
 - SNES kart: richer voxel kart sprite (wing, stripe, side pods, driver arms); snes9x screenshot checked.
 - Still to do: graphics pass for the remaining engines, click-and-edit preview shell, DS world3d store/dialogue, Windows package rebuild. About 25 older *_e2e.py scripts fail identically on a clean HEAD build (stale paths/selectors/missing /tmp ROMs) - not regressions, not repaired.
+
+## Built-in emulator and engine_build (2026-12-01)
+Done: EmulatorJS 4.2.3 + 7 WebAssembly cores in `launcher/emu/`, served at `/emu/` by the launcher; `editor/editor_emu.js` (player window, Lab panel, Play-here button); Joy tools `emu_play/press/hold/wait/screenshot/control/test` (`kit/nrplayertools.js`); dev tool `engine_build` (BlocksDS / libdragon / PVSnesLib).
+Verified: boots and draws SNES, DS, GBA, GB/GBC, NES exports, PlayStation and CPU-rendered N64 (Wrestling 64). Rebuilt skate3d (DS) and nr_kart (SNES) are byte-identical to the committed ROMs.
+Not verified / limits: Cruise 64 (libdragon rdpq) stays blank because the bundled N64 core has no LLE RSP; no speed measurements; emu_test is not wired into gameplay_test (gameplay_test now points to it when no emulator is installed); Windows package not rebuilt.
+
+## ROM status audit (2026-12-01)
+Every shipped ROM and every DS template export was booted and read. Result and work order: `docs/ROM_STATUS.md`. Bare engines (data length 0) show NO GAME DATA/blank; Sigil ships as the old workstation, not the 3D Hollow; many templates are starters or boot the wrong engine; Evolution stages II-V have data/editor but no ROM. New: `tests/template_rom_build.py`, `tests/template_rom_boot.py`; knowledge entries bare-engine-no-game-data, rom-audit-method, template-routing-starters, repo-collab-pitfalls, evolution-game-status, n64-cpu-framebuffer-flush, n64-title-start-freeze, cruise64-cpu-mode. NOT done: any of the work-order items.

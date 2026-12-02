@@ -167,7 +167,7 @@
         const E = EMU(), plat = String(a.console || '').trim() || E.platformFor(rom);
         if (!plat) return no('That file type is not a console the studio knows: .nds .sfc .smc .gba .gb .gbc .nes .z64 .exe .iso');
         const ready = E.adapters().filter(x => x.batch && (x.platforms || [x.platform]).includes(plat) && x.available);
-        if (!ready.length) return no('There is no emulator harness ready for ' + plat + ' on this computer. ' + E.setupSteps().join(' '), { steps: E.setupSteps(), matrix: E.matrix() });
+        if (!ready.length) return no('There is no emulator harness ready for ' + plat + ' on this computer. ' + E.setupSteps().join(' ') + ' Alternatively open the ROM in the studio\'s built-in player (no install) and run emu_test.', { steps: E.setupSteps(), matrix: E.matrix(), builtin: 'emu_play then emu_test' });
         const r = E.open(ready[0].id).runTest(rom, { frames: +a.frames || 600, keys: a.keys, shots: a.shots ? String(a.shots).split(',').map(Number).filter(n => !isNaN(n)) : [] }, a.outDir);
         const images = r.ok ? shotImages(r.screenshots, Math.max(1, Math.min(8, +a.maxImages || 4))) : [];
         return { ok: r.ok, msg: r.msg + (images.length ? ' ' + images.length + ' frame(s) returned inline.' : ''), data: Object.assign({}, r, { console: plat, adapter: ready[0].id, images }) };
@@ -394,6 +394,42 @@
 
     /* ---------------- engine library ---------------- */
     def('engine_list', 'List the game engines in the library with platform, build system and capabilities.', {}, '{ok, engines[]}', 'read', () => { const l = ENG().list(); return ok(l.length + ' engines: ' + l.map(m => m.engine_id).join(', '), l); });
+    /* engine_build: rebuild any shipped engine from its source with the toolchain that engine documents. DS: BlocksDS; N64: libdragon;
+       SNES: PVSnesLib. Nothing is downloaded or installed: when a toolchain is missing the tool says which and where it must be. */
+    def('engine_build', 'Rebuild a shipped engine from its C/assembly source: DS with BlocksDS, Nintendo 64 with libdragon, SNES with PVSnesLib (it runs the engine\'s own Makefile). Give the engine id from engine_list (or a forked project folder via dir). Reports the compiler log, the ROM it made and its size. When the toolchain is not installed it says which one and the environment variable that points to it.', { engine: 'engine id from engine_list, e.g. ds/skate3d, n64/wrestling64, snes/kart', dir: 'optional: a forked folder containing the Makefile', target: 'optional make target (default all)', timeoutMs: 'limit (default 600000)', jobs: 'parallel jobs' }, '{ok, rom, size, log, toolchain, errors[]}', 'command', a => {
+        const fs = node('fs'), path = node('path'), cp = node('child_process'), E = require('./nrengines.js'), R = path.resolve(__dirname, '..', '..');
+        let dir = a.dir ? path.resolve(String(a.dir)) : null, m = null;
+        if (!dir) { m = E.get(String(a.engine || '')); if (!m) return no('Give engine (an id from engine_list) or dir (a folder with a Makefile).'); dir = path.join(R, m.source_dir); }
+        const cmakeDir = [dir, path.join(dir, 'psx')].find(d => fs.existsSync(path.join(d, 'CMakeLists.txt')) && /psn00bsdk/i.test(fs.readFileSync(path.join(d, 'CMakeLists.txt'), 'utf8')));
+        if (cmakeDir && !fs.existsSync(path.join(dir, 'Makefile')) && !fs.existsSync(path.join(dir, 'n64', 'Makefile'))) {   /* PlayStation: CMake + Ninja + PSn00bSDK */
+            const sdk = [process.env.PSN00BSDK_HOME, '/home/claude/tc/psx/PSn00bSDK/build/tree', '/opt/psn00bsdk'].filter(Boolean).find(g => fs.existsSync(path.join(g, 'lib', 'libpsn00b', 'cmake', 'sdk.cmake')));
+            if (!sdk) return no('This engine builds with PSn00bSDK (PlayStation). Install it and set PSN00BSDK_HOME to its install tree (the folder holding lib/libpsn00b/cmake/sdk.cmake). Not found on this computer.');
+            const bdir = path.join(cmakeDir, 'build'), pe = Object.assign({}, process.env, { PSN00BSDK_LIBS: path.join(sdk, 'lib', 'libpsn00b') }), t1 = Date.now();
+            const tgt = ['mipsel-none-elf', 'mipsel-linux-gnu'].find(x => cp.spawnSync('which', [x + '-gcc']).status === 0);
+            if (!tgt) return no('No MIPS cross compiler (mipsel-none-elf-gcc or mipsel-linux-gnu-gcc) is installed for PSn00bSDK.');
+            const c1 = cp.spawnSync('cmake', ['-G', 'Ninja', '-S', cmakeDir, '-B', bdir, '-DCMAKE_TOOLCHAIN_FILE=' + path.join(sdk, 'lib', 'libpsn00b', 'cmake', 'sdk.cmake'), '-DPSN00BSDK_TC=/', '-DPSN00BSDK_TARGET=' + tgt], { env: pe, encoding: 'utf8', timeout: 300000, maxBuffer: 16 << 20 });
+            if (c1.status !== 0) return no('CMake configure failed: ' + String((c1.stdout || '') + (c1.stderr || '')).trim().split('\n').slice(-3).join(' | '));
+            const c2 = cp.spawnSync('ninja', ['-C', bdir], { env: pe, encoding: 'utf8', timeout: +a.timeoutMs || 600000, maxBuffer: 32 << 20 }), lg = String((c2.stdout || '') + (c2.stderr || ''));
+            const exes = fs.readdirSync(bdir).filter(f => /\.exe$/i.test(f)).map(f => ({ file: path.join(bdir, f), size: fs.statSync(path.join(bdir, f)).size, m: fs.statSync(path.join(bdir, f)).mtimeMs })).filter(x => x.m >= t1 - 2000);
+            const good = c2.status === 0 && exes.length > 0;
+            return { ok: good, msg: good ? 'Built ' + path.relative(R, exes[0].file) + ' (' + exes[0].size + ' bytes) with PSn00bSDK (' + tgt + ').' : 'The PlayStation build failed: ' + (lg.split('\n').filter(l => /error|FAILED/i.test(l)).slice(0, 2).join(' | ') || lg.trim().split('\n').pop()), data: { rom: exes[0] && exes[0].file, size: exes[0] && exes[0].size, toolchain: ['PSn00bSDK ' + sdk, tgt], errors: lg.split('\n').filter(l => /error|FAILED/i.test(l)).slice(0, 12), log: lg.slice(-6000) } };
+        }
+        const cand = [dir, path.join(dir, 'n64'), path.join(dir, 'ds')].find(d => fs.existsSync(path.join(d, 'Makefile')));
+        if (!cand) return no('No Makefile in ' + dir + (m && m.platform.includes('psx') ? '. PlayStation engines need a CMakeLists.txt that uses PSn00bSDK.' : '') + '.');
+        const mk = fs.readFileSync(path.join(cand, 'Makefile'), 'utf8'), env = Object.assign({}, process.env), tc = [];
+        const find = (envVar, guesses, probe) => { const hit = [process.env[envVar]].concat(guesses).filter(Boolean).find(g => fs.existsSync(path.join(g, probe))); if (hit) { env[envVar] = hit; tc.push(envVar + '=' + hit); } return hit; };
+        if (/N64_INST/.test(mk)) { if (!find('N64_INST', ['/opt/libdragon', path.join(process.env.HOME || '', 'libdragon')], 'include/n64.mk')) return no('This engine builds with libdragon (Nintendo 64). Install it and set N64_INST to its folder (the one holding include/n64.mk). Not found on this computer.'); }
+        else if (/PVSNESLIB_HOME/.test(mk)) { if (!find('PVSNESLIB_HOME', [path.join(R, '..', 'tc', 'snes', 'pvsneslib'), '/home/claude/tc/snes/pvsneslib', '/opt/pvsneslib'], 'devkitsnes/snes_rules')) return no('This engine builds with PVSnesLib (Super Nintendo). Install it and set PVSNESLIB_HOME to its folder (the one holding devkitsnes/snes_rules). Not found on this computer.'); }
+        else if (/BLOCKSDS|rom_arm9/.test(mk) || (m && m.build_system === 'BlocksDS')) { if (!find('BLOCKSDS', ['/opt/blocksds/core'], 'sys')) return no('This engine builds with BlocksDS (Nintendo DS). Install it and set BLOCKSDS to its core folder (usually /opt/blocksds/core). Not found on this computer.'); }
+        const a7 = mk.match(/^\s*ARM7ELF\s*:?=\s*(\S+)/m);   /* DS engines link a prebuilt ARM7 core: build it first when it is not there yet */
+        if (a7) { const elf = path.resolve(cand, a7[1]); if (!fs.existsSync(elf)) { const r7 = cp.spawnSync('make', [], { cwd: path.dirname(elf), env, encoding: 'utf8', timeout: 300000, maxBuffer: 8 << 20 }); if (r7.status !== 0 || !fs.existsSync(elf)) return no('The ARM7 core ' + a7[1] + ' did not build: ' + (r7.error ? r7.error.message : String((r7.stdout || '') + (r7.stderr || '')).trim()).split('\n').slice(-3).join(' | ')); tc.push('arm7 core built'); } }
+        const t0 = Date.now(), r = cp.spawnSync('make', [String(a.target || 'all'), '-j' + (+a.jobs || 4)], { cwd: cand, env, encoding: 'utf8', timeout: +a.timeoutMs || 600000, maxBuffer: 32 << 20 });
+        const log = String((r.stdout || '') + (r.stderr || '')), errors = log.split('\n').filter(l => /error[: ]|ERROR:|Couldn't|undefined reference|No rule to make|No such file/i.test(l)).slice(0, 12);
+        const roms = []; const rec = (d, depth) => { let l = []; try { l = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return; } for (const e of l) { const f = path.join(d, e.name); if (e.isDirectory()) { if (depth < 2 && !/^(\.git|node_modules)$/.test(e.name)) rec(f, depth + 1); } else if (/\.(nds|sfc|gb|gbc|gba|z64|exe)$/i.test(e.name)) { const st = fs.statSync(f); if (st.mtimeMs >= t0 - 2000) roms.push({ file: f, size: st.size }); } } };
+        rec(cand, 0); roms.sort((x, y) => y.size - x.size);
+        const ok2 = r.status === 0 && roms.length > 0 && !errors.some(e => /ERROR:|Couldn't|fatal error/.test(e));
+        return { ok: ok2, msg: ok2 ? 'Built ' + path.relative(R, roms[0].file) + ' (' + roms[0].size + ' bytes) with ' + tc.join(' ') + '.' : r.status === 0 ? 'make finished but wrote no new ROM; check the target.' : 'The build failed (exit ' + r.status + '): ' + (errors[0] || log.trim().split('\n').pop() || 'no output'), data: { rom: roms[0] && roms[0].file, size: roms[0] && roms[0].size, toolchain: tc, errors, log: log.slice(-6000) } };
+    });
     def('engine_manifest', 'Show one engine manifest (capabilities, sources, ROM, licence, tests).', { id: 'engine id, e.g. ds/arcade' }, '{ok, manifest}', 'read', a => { const m = ENG().get(a.id); return m ? ok(m.engine_id + ': ' + m.name, m) : no('No engine "' + a.id + '". Known: ' + ENG().list().map(x => x.engine_id).join(', ')); });
     def('engine_search', 'Find engines by capability, platform or name.', { query: 'words, e.g. "3d", "music", "nds"' }, '{ok, engines[]}', 'read', a => { const l = ENG().search(a.query); return ok(l.length + ' engine(s) match "' + a.query + '"', l.map(m => ({ id: m.engine_id, name: m.name, caps: m.capabilities }))); });
     def('engine_fork', 'Copy an engine\'s sources into a new project folder (build output and ROMs are skipped) and write ENGINE.json.', { id: 'engine id', dest: 'empty destination folder' }, '{ok, dir, files}', 'workspace', a => { const r = ENG().fork(a.id, a.dest); return { ok: r.ok, msg: r.msg, data: r }; });
@@ -413,7 +449,7 @@
     });
     def('dev_doctor', 'Check this computer for everything the AI needs: devkitARM, ndstool, make, python emulator bindings, engine toolchains. Says exactly what is missing.', {}, '{ok, platform, emulator, engines[]}', 'read', () => {
         const cap = P().capabilities(), det = P().detect(), emus = EMU().adapters(), eng = ENG().verify(), V = VFY();
-        return ok('build ' + (cap.build ? 'ready' : 'BLOCKED') + ', emulator ' + (emus.some(e => e.available) ? 'ready' : 'BLOCKED') + ', ROM check built in (' + (V ? V.PLATFORMS.join(', ') : 'unavailable') + '), engines ' + eng.engines, { capabilities: cap, detect: det, emulators: emus, engines: eng, verify: { builtin: !!V, platforms: V ? V.PLATFORMS : [], note: 'rom_verify checks a build from its own bytes; no emulator is needed for that part.' }, install: { ds: P().ds.installSteps(), emulator: EMU().installSteps() } });
+        return ok('build ' + (cap.build ? 'ready' : 'BLOCKED') + ', emulator ' + (emus.some(e => e.available) ? 'ready' : 'none installed (the desktop program has a built-in player: emu_play, emu_test)') + ', ROM check built in (' + (V ? V.PLATFORMS.join(', ') : 'unavailable') + '), engines ' + eng.engines, { capabilities: cap, detect: det, emulators: emus, engines: eng, verify: { builtin: !!V, platforms: V ? V.PLATFORMS : [], note: 'rom_verify checks a build from its own bytes; no emulator is needed for that part.' }, install: { ds: P().ds.installSteps(), emulator: EMU().installSteps() } });
     });
 
     D.TOOLS = TOOLS;

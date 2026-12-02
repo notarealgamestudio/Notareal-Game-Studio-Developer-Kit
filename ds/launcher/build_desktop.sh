@@ -10,6 +10,7 @@ pack() { # $1=platform zip, $2=exe name, $3=out dir
   mv "$3/$2" "$3/$4"; rm -f "$3/resources/default_app.asar" "$3/LICENSES.chromium.html"
   mkdir -p "$3/resources/app"; cp desktop/main.js desktop/package.json desktop/launcher.cjs desktop/icon.png "$3/resources/app/"
   cp HOW_TO_USE_DESKTOP.txt "$3/HOW_TO_USE.txt"
+  cp -r emu "$3/resources/emu"   # built-in emulator (EmulatorJS + WebAssembly cores), served at /emu/
 }
 pack win32-x64 electron.exe ../dist/NotarealStudio_Desktop_Windows NotarealStudio.exe
 TOOLS=$TOOLS node set_icon.cjs ../dist/NotarealStudio_Desktop_Windows/NotarealStudio.exe desktop/icon.ico   # the .exe, the taskbar and the window all show the NOTAREAL logo

@@ -1,0 +1,11 @@
+Built-in player files (this folder)
+===================================
+EmulatorJS 4.2.3 (front end) and its libretro cores compiled to WebAssembly are included unmodified in data/.
+Licence: GNU GPL v3 (EmulatorJS) - see LICENSE-EmulatorJS.txt. The cores carry their own licences:
+  snes9x (non-commercial licence), desmume (GPL-2.0+), mGBA (MPL-2.0), FCEUmm (GPL-2.0), Mupen64Plus-Next (GPL-2.0+), PCSX ReARMed (GPL-2.0+), Genesis Plus GX (non-commercial licence).
+Source code: https://github.com/EmulatorJS/EmulatorJS  and the per-core repositories under https://github.com/EmulatorJS (build scripts: https://github.com/EmulatorJS/build).
+npm packages used: @emulatorjs/emulatorjs, @emulatorjs/core-<name> (version 4.2.3).
+The studio itself talks to this player only through player.html / player.js (postMessage). Do not sell this program with the snes9x or Genesis Plus GX cores included.
+
+Notareal changes to EmulatorJS: src/emulator.js checkForUpdates() returns immediately so the offline program never contacts cdn.emulatorjs.org.
+The "-legacy" core files are the same cores built for browsers without WebGL2 and are loaded automatically when needed.

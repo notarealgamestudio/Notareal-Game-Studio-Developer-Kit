@@ -758,7 +758,11 @@ const PLAY_EXT = { nds: 'nds', sfc: 'snes', smc: 'snes', gb: 'gb', gbc: 'gbc', n
 let lastBuild = null;
 function bytesToB64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
 function rememberBuild(name, data, type) {
-    if (!DESK.ok || !/octet-stream/.test(type || '') || !data) return;
+    if (!/octet-stream/.test(type || '') || !data) return;
+    if (!PLAY_EXT[String(name).split('.').pop().toLowerCase()]) return;
+    try { lastBuild = { name, platform: PLAY_EXT[String(name).split('.').pop().toLowerCase()], bytes: data instanceof Uint8Array ? data : new Uint8Array(data) }; } catch (e) { return; }
+    { const box0 = document.getElementById('buildmsg'); if (box0 && !box0.querySelector('.playhere') && typeof emuAvailable === 'function' && emuAvailable()) { const b0 = el('button', { class: 'playhere go', 'data-play-here': '1', onclick: emuPlayBuild }, '▶ Play here (built-in)'); b0.style.marginTop = '8px'; box0.append(el('br'), b0); } }
+    if (!DESK.ok) return;
     const platform = PLAY_EXT[String(name).split('.').pop().toLowerCase()];
     if (!platform) return;
     try { lastBuild = { name, platform, bytes: data instanceof Uint8Array ? data : new Uint8Array(data) }; } catch (e) { return; }

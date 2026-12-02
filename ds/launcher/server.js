@@ -80,12 +80,26 @@ function scanFile(p) {
 }
 function body(req) { return new Promise((res, rej) => { const c = []; let n = 0; req.on('data', d => { n += d.length; if (n > 60 << 20) { rej(new Error('too big')); req.destroy(); } else c.push(d); }); req.on('end', () => { try { res(JSON.parse(Buffer.concat(c).toString() || '{}')); } catch (e) { rej(e); } }); }); }
 const send = (res, code, obj, type = 'application/json') => { res.writeHead(code, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(type === 'application/json' ? JSON.stringify(obj) : obj); };
+/* the built-in emulator player (EmulatorJS + WebAssembly cores) is a folder of static files; look beside the program, then in the packaged resources */
+const EMU_ROOTS = [process.env.NR_EMU, path.join(__dirname, 'emu'), path.join(__dirname, '..', 'launcher', 'emu'), process.resourcesPath && path.join(process.resourcesPath, 'emu'), process.resourcesPath && path.join(process.resourcesPath, 'app', 'emu'), path.join(process.cwd(), 'emu')].filter(Boolean);
+const EMU_MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.data': 'application/octet-stream', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml' };
+function serveEmu(pn, res) {
+    const rel = decodeURIComponent(pn.slice(5)).replace(/\\/g, '/');
+    if (rel.includes('..') || rel.startsWith('/')) return send(res, 400, { error: 'bad path' });
+    for (const root of EMU_ROOTS) {
+        const f = path.join(root, rel);
+        if (!f.startsWith(path.resolve(root))) continue;
+        try { const st = fs.statSync(f); if (!st.isFile()) continue; res.writeHead(200, { 'Content-Type': EMU_MIME[path.extname(f).toLowerCase()] || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'max-age=3600' }); return fs.createReadStream(f).pipe(res); } catch (e) { /* try the next folder */ }
+    }
+    return send(res, 404, { error: 'the built-in player files are not installed (emu folder missing)' });
+}
 function handler(PORT) {
     return async (req, res) => {
         const host = (req.headers.host || '').split(':')[0]; if (host !== '127.0.0.1' && host !== 'localhost') return send(res, 403, { error: 'local only' });
         const u = new URL(req.url, 'http://x');
         try {
             if (u.pathname === '/' || u.pathname === '/index.html') return send(res, 200, studioHtml(u.searchParams.get('safe') === '1').replace('<head>', '<head><script>window.NR_DESKTOP=true;</script>'), 'text/html');
+            if (u.pathname.startsWith('/emu/') && req.method === 'GET') return serveEmu(u.pathname, res);
             if (!u.pathname.startsWith('/api/')) return send(res, 404, { error: 'not found' });
             if (req.headers['x-notareal'] !== '1') return send(res, 403, { error: 'missing header' });
             if (u.pathname === '/api/ping') return send(res, 200, { ok: true, data: DATA, version: 1 });

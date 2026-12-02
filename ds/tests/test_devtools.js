@@ -91,6 +91,13 @@ t('the journal recorded the work', log.some(l => l.kind === 'project') && log.so
 const doc = Dev.run('dev_doctor', {}, {}).data;
 t('doctor reports every dependency', !!doc.capabilities && !!doc.detect && Array.isArray(doc.emulators) && doc.emulators.length >= 1);
 
+{ /* engine_build: unknown engine and missing Makefile say so; a real engine reports its toolchain */
+  const os = require('os'), path = require('path'), fs = require('fs'); let r = Dev.run('engine_build', { engine: 'nope/none' }, {});
+  t('engine_build rejects an unknown engine', !r.ok && /engine_list/.test(r.msg));
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'nrb')); r = Dev.run('engine_build', { dir: d }, {});
+  t('engine_build explains a folder with no Makefile', !r.ok && /No Makefile/.test(r.msg)); fs.rmSync(d, { recursive: true });
+  t('engine_build is a command-permission tool', Dev.list().some(x => x.id === 'engine_build' && x.permission === 'command'));
+}
 console.log(ok + ' passed, ' + bad + ' failed');
 fs.rmSync(tmp, { recursive: true, force: true });
 process.exit(bad ? 1 : 0);

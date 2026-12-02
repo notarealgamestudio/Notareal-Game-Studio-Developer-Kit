@@ -114,6 +114,34 @@ static void fill_poly_tex(const V3 *p, const float (*uv)[2], int n, const u16 *t
         }
     }
 }
+/* A smooth-shaded convex polygon: lit[i] (0..31) at each vertex is interpolated across it, so rounded limbs shade smoothly instead of in flat facets. */
+static void fill_poly_gouraud(const V3 *p, const int *lit, int n, u16 col) {
+    float q[10][4]; int m = 0;
+    for (int i = 0; i < n; i++) {
+        int j = (i + 1) % n; V3 a = p[i], b = p[j];
+        float az = (a.x - camx) * Fx + (a.y - camy) * Fy + (a.z - camz) * Fz, bz = (b.x - camx) * Fx + (b.y - camy) * Fy + (b.z - camz) * Fz;
+        int ina = az >= NEARZ, inb = bz >= NEARZ;
+        if (ina) { q[m][0] = a.x; q[m][1] = a.y; q[m][2] = a.z; q[m][3] = (float)lit[i]; m++; }
+        if (ina != inb && m < 9) { float t = (NEARZ - az) / (bz - az); q[m][0] = a.x + (b.x - a.x) * t; q[m][1] = a.y + (b.y - a.y) * t; q[m][2] = a.z + (b.z - a.z) * t; q[m][3] = lit[i] + (lit[j] - lit[i]) * t; m++; }
+    }
+    if (m < 3) return;
+    float sx[10], sy[10], sl[10];
+    for (int i = 0; i < m; i++) {
+        float dx = q[i][0] - camx, dy = q[i][1] - camy, dz = q[i][2] - camz;
+        float x = dx * Rx + dy * Ry + dz * Rz, y = dx * Ux + dy * Uy + dz * Uz, z = dx * Fx + dy * Fy + dz * Fz;
+        sx[i] = SW / 2 + x * FOC / z; sy[i] = SH / 2 - y * FOC / z; sl[i] = q[i][3];
+    }
+    float fy0 = 1e9f, fy1 = -1e9f; for (int i = 0; i < m; i++) { if (sy[i] < fy0) fy0 = sy[i]; if (sy[i] > fy1) fy1 = sy[i]; }
+    int miny = (int)ceilf(fy0), maxy = (int)floorf(fy1); if (maxy < 0 || miny >= SH) return; if (miny < 0) miny = 0; if (maxy >= SH) maxy = SH - 1;
+    for (int y = miny; y <= maxy; y++) {
+        float yc = y + 0.5f, xl = 1e9f, xr = -1e9f, ll = 0, lr = 0;
+        for (int i = 0; i < m; i++) { int j = (i + 1) % m; float y0 = sy[i], y1 = sy[j];
+            if ((y0 <= yc && y1 > yc) || (y1 <= yc && y0 > yc)) { float t = (yc - y0) / (y1 - y0), xx = sx[i] + (sx[j] - sx[i]) * t, l = sl[i] + (sl[j] - sl[i]) * t; if (xx < xl) { xl = xx; ll = l; } if (xx > xr) { xr = xx; lr = l; } } }
+        if (xr < xl) continue; int xa = (int)ceilf(xl - 0.5f), xb = (int)floorf(xr - 0.5f); if (xa < 0) xa = 0; if (xb >= SW) xb = SW - 1;
+        float span = xr - xl; if (span < 0.001f) span = 0.001f; u16 *row = fb + y * SW;
+        for (int x = xa; x <= xb; x++) { float t = (x + 0.5f - xl) / span; int l = (int)(ll + (lr - ll) * t); if (l < 0) l = 0; if (l > 31) l = 31; row[x] = shade(col, l); }
+    }
+}
 static void obox(float cx, float cy, float cz, float hx, float hy, float hz, float yaw, float tilt, u16 col) {
     V3 v[8]; float cyw = cosf(yaw), syw = sinf(yaw), ct = cosf(tilt), st = sinf(tilt);
     for (int i = 0; i < 8; i++) {

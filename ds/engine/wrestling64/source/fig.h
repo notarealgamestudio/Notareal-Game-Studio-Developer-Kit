@@ -50,6 +50,9 @@ typedef void (*FigEmit)(const FV *p, int n, unsigned short col, void *ud);
 /* optional textured-polygon sink: p[n] with uv[n][2] into a tw x th RGB555 texture (0 = clear). When it is set, fig_draw lays the face and shirt images as real textures. */
 typedef void (*FigEmitTex)(const FV *p, const float (*uv)[2], int n, const unsigned short *tex, int tw, int th, int lit, void *ud);
 extern FigEmitTex fig_tex_hook;
+/* optional smooth-shaded sink: p[n] with lit[n] (0..31) per vertex and one colour */
+typedef void (*FigEmitGou)(const FV *p, const int *lit, int n, unsigned short col, void *ud);
+extern FigEmitGou fig_gou_hook;
 
 void fig_state(const WrMatch *m, int who, FigState *out);
 void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float x, float z, float yaw,

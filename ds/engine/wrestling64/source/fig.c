@@ -304,7 +304,7 @@ static void limb(FV a, FV b, float ra, float rb, int cap, unsigned short col) {
     prism(v_sub(a, v_mul(ax, ra * 0.5f)), v_add(b, v_mul(ax, rb * 0.5f)), u, v, ra, ra, rb, rb, 10, cap, col);
 }
 
-FigEmitTex fig_tex_hook;
+FigEmitTex fig_tex_hook; FigEmitGou fig_gou_hook;
 typedef struct { FV q[4]; float uv[4][2]; const unsigned short *tex; int w, h, lit; } TexQ;   /* a textured quad built in body space, emitted after the part it sits on */
 static TexQ tq[24]; static int ntq, tq_after;
 static const float UA = 0.30f, FA = 0.27f, TH = 0.46f, SH = 0.45f;
@@ -328,7 +328,7 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
     M3 Rh = m_mul(Rt, m_mul(m_ry(P->turn * D2R), m_rx(P->head * D2R)));
     FV X = { 1, 0, 0 }, Y = { 0, 1, 0 }, Z = { 0, 0, 1 };
     float mu = lk->muscle > 0 ? lk->muscle : 1.0f;
-    float shw = (0.205f + 0.02f * (bulk - 1)) * (1 - 0.12f * fem) * sc * bulk * (0.9f + 0.1f * mu), chw = shw * 0.9f;
+    float shw = (0.205f + 0.02f * (bulk - 1)) * (1 - 0.12f * fem) * sc * bulk * (0.74f + 0.26f * mu), chw = shw * 0.9f;
     float hipw = (0.095f + 0.012f * fem) * sc;
     /* pelvis (trunks or shorts) */
     FV O = { 0, 0, 0 };
@@ -386,7 +386,7 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
         }
     }
     FV nb = v_add(a2, m_app(Rt, (FV){ 0, 0.07f * sc, 0 }));
-    limb(a2, nb, 0.066f * sc * (0.9f + 0.12f * mu), 0.052f * sc * (0.95f + 0.08f * mu), 0, sk_head);
+    limb(a2, nb, 0.075f * sc * (0.85f + 0.2f * mu), 0.062f * sc * (0.9f + 0.18f * mu), 0, sk_head);
     for (int s = -1; s <= 1; s += 2) limb(v_add(a2, m_app(Rt, (FV){ s * 0.035f * sc, -0.025f * sc, 0 })), v_add(a2, m_app(Rt, (FV){ s * (shw * 0.9f), -0.045f * sc, 0 })), 0.05f * sc * (0.8f + 0.25f * mu), 0.062f * sc * (0.85f + 0.2f * mu), 0, (lk->topkind && !lk->female && tear < 60) ? lk->top : sk_body);   /* trapezius */
     /* head: skull, jaw, face, hair */
     FV hc0 = v_add(nb, m_app(Rh, (FV){ 0, 0.015f * sc, 0 })), hc1 = v_add(nb, m_app(Rh, (FV){ 0, 0.235f * sc, 0 }));
@@ -423,10 +423,10 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
         FV d2 = m_app(m_mul(Ra, m_rx(P->el[s] * D2R)), (FV){ 0, -1, 0 });
         FV h = v_add(e, v_mul(d2, FA * sc));
         unsigned short ac = sk_arm;
-        { FV bm = v_add(shoulder[s], v_mul(d1, UA * 0.5f * sc)); float bk = 0.88f + 0.22f * mu;
+        { FV bm = v_add(shoulder[s], v_mul(d1, UA * 0.5f * sc)); float bk = 0.8f + 0.36f * mu;
           limb(shoulder[s], bm, ur * 1.12f * bk, ur * 1.3f * bk, 0, ac); limb(bm, e, ur * 1.3f * bk, ur * 0.9f, 0, ac); }
         limb(v_sub(shoulder[s], v_mul(d1, 0.02f * sc)), v_add(shoulder[s], v_mul(d1, 0.05f * sc)), ur * 1.28f, ur * 1.28f, 1, (lk->topkind && !lk->female && tear < 60) ? lk->top : ac);   /* shoulder cap / sleeve */
-        { FV fm = v_add(e, v_mul(d2, FA * 0.36f * sc)); float fk = 0.92f + 0.14f * mu;
+        { FV fm = v_add(e, v_mul(d2, FA * 0.36f * sc)); float fk = 0.86f + 0.24f * mu;
           limb(e, fm, ur * 0.9f, ur * 0.98f * fk, 0, ac); limb(fm, h, ur * 0.98f * fk, ur * 0.62f, 0, ac); }
         FV hd = v_add(h, v_mul(d2, 0.085f * sc));
         limb(h, hd, 0.047f * sc, 0.04f * sc, 1, ac);
@@ -443,7 +443,7 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
         FV d2 = m_app(m_mul(Rl, m_rx(-P->knee[s] * D2R)), (FV){ 0, -1, 0 });
         FV an = v_add(k, v_mul(d2, SH * sc));
         unsigned short lc = (lk->pants == lk->boots) ? sk_leg : sk_leg;
-        { float qk = 0.9f + 0.18f * mu; FV tm = v_add(hp, v_mul(d1, TH * 0.42f * sc)), cm = v_add(k, v_mul(d2, SH * 0.3f * sc));
+        { float qk = 0.85f + 0.3f * mu; FV tm = v_add(hp, v_mul(d1, TH * 0.42f * sc)), cm = v_add(k, v_mul(d2, SH * 0.3f * sc));
           limb(hp, tm, tr * 1.1f, tr * 1.32f * qk, 0, lc); limb(tm, k, tr * 1.32f * qk, tr * 0.78f, 0, lc);
           limb(k, cm, tr * 0.8f, tr * 0.98f * (0.92f + 0.1f * mu), 0, lc); limb(cm, an, tr * 0.98f * (0.92f + 0.1f * mu), tr * 0.55f, 0, lc); }
         limb(v_sub(k, v_mul(d2, 0.03f * sc)), v_add(k, v_mul(d1, 0.0f)), tr * 0.88f, tr * 0.88f, 1, lk->accent);                                   /* knee pad */
@@ -493,6 +493,11 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
             FV nrm = v_norm(v_cross(v_sub(q[1], q[0]), v_sub(q[3], q[0])));
             if (v_dot(nrm, v_sub(fc, mid)) < 0) nrm = v_mul(nrm, -1);
             if (v_dot(nrm, (FV){ cam[0] - fc.x, cam[1] - fc.y, cam[2] - fc.z }) <= 0) continue;
+            if (fig_gou_hook && n >= 8) {                /* rounded limb: shade each vertex by its own radial normal so the form reads smooth */
+                int lt[4]; FV ve[4] = { p->v[0][j], p->v[0][k], p->v[1][k], p->v[1][j] }; FV ce[4] = { c0, c0, c1, c1 };
+                for (int z = 0; z < 4; z++) { FV nv = v_norm(v_sub(ve[z], ce[z])); float lm = v_dot(nv, L); if (lm < 0) lm = 0; int sh = 11 + (int)(21 * lm); lt[z] = sh > 31 ? 31 : sh; }
+                fig_gou_hook(q, lt, 4, p->col, ud); continue;
+            }
             float lam = v_dot(nrm, L); if (lam < 0) lam = 0;
             int shd = 13 + (int)(17 * lam); if (shd > 31) shd = 31;
             int r = ((p->col & 31) * shd) >> 5, g = (((p->col >> 5) & 31) * shd) >> 5, b = (((p->col >> 10) & 31) * shd) >> 5;

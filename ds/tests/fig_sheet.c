@@ -11,6 +11,7 @@ static void emit(const FV *p, int n, unsigned short col, void *ud) { (void)ud; V
 #define PI_F 3.14159265f
 static WrMatch M;
 static unsigned short TESTFACE[FACE_W*FACE_H], TESTSHIRT[SHIRT_W*SHIRT_H];
+static void emit_gou(const FV *p, const int *lit, int n, unsigned short col, void *ud) { (void)ud; V3 q[10]; for (int i = 0; i < n && i < 10; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly_gouraud(q, lit, n, col); }
 static void emit_tex(const FV *p, const float (*uv)[2], int n, const unsigned short *tex, int tw, int th, int lit, void *ud) { (void)ud; V3 q[10]; for (int i = 0; i < n && i < 10; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly_tex(q, uv, n, tex, tw, th, lit); }
 static FigLook look(int fem, int variant) {
     FigLook l; memset(&l, 0, sizeof l);
@@ -25,7 +26,7 @@ static FigLook look(int fem, int variant) {
         if (y >= 25 && y <= 26 && x >= 10 && x <= 21) c = 0x8000 | 18 | (6 << 5) | (6 << 10);
         TESTFACE[y*FACE_W+x] = c; }
     for (int y = 0; y < SHIRT_H; y++) for (int x = 0; x < SHIRT_W; x++) { unsigned short c = 0x8000 | 4 | (10 << 5) | (24 << 10); int cx = x - 16, cy = y - 14; if (cx*cx/2 + cy*cy < 70) c = 0x7fff; if (cx*cx/2 + cy*cy < 30) c = 0x8000 | 28 | (3 << 5) | (3 << 10); if (y > 27) c = 0x8000 | 2 | (6 << 5) | (16 << 10); TESTSHIRT[y*SHIRT_W+x] = c; }
-    l.faceimg = TESTFACE; l.shirtimg = fem ? 0 : TESTSHIRT; l.topkind = fem ? 1 : 1; l.muscle = variant ? 1.35f : 1.0f; l.pkind = 0; l.pcol = 0x8000|28|(3<<5)|(3<<10);
+    l.faceimg = TESTFACE; l.shirtimg = fem ? 0 : TESTSHIRT; l.topkind = fem ? 1 : 1; l.muscle = variant ? 1.6f : 1.2f; l.pkind = 0; l.pcol = 0x8000|28|(3<<5)|(3<<10);
     return l;
 }
 static void clear(int x0, int y0, int w, int h) { for (int y = y0; y < y0 + h; y++) for (int x = x0; x < x0 + w; x++) if (x < SW && y < SH) fb[y * SW + x] = 0x8000 | (6 << 10) | (4 << 5) | 4; }
@@ -51,7 +52,7 @@ static void save(const char *p) {
 int main(int argc, char **argv) {
     int sheet = argc > 2 ? atoi(argv[2]) : 0;
     clear(0, 0, SW, SH);
-    fig_tex_hook = emit_tex;
+    fig_tex_hook = emit_tex; fig_gou_hook = emit_gou;
     if (sheet == 99) {   /* close-up of the head and chest: textured face and shirt */
         begin(); M.frames = 30; M.f[0].x = -0.35f; M.f[1].x = 0.35f; M.f[0].yaw = 0; M.f[1].yaw = 0.5f;
         clear(0, 0, SW, SH); ground(); setcam(0, 1.55f, 2.1f, 0.0f);

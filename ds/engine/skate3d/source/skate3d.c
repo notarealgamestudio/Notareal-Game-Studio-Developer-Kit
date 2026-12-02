@@ -13,6 +13,7 @@ typedef struct { char magic[8]; unsigned capacity, used, count; NrgSection sec[]
 #endif
 #include "font_ui_bin.h"
 #include "font_big_bin.h"
+#include "skate_faces.h"
 
 extern const unsigned char nr_gamedata[];
 static u16 *fb;
@@ -1320,6 +1321,12 @@ static void set_sk_look(void)
             sk_look.build = 1.58f; sk_look.height = 1.02f; sk_look.top = RGB15(20, 29, 25); sk_look.pants = RGB15(25, 23, 17); sk_look.boots = RGB15(12, 8, 5);
             sk_look.accent = RGB15(31, 25, 3); sk_look.skin = RGB15(27, 20, 15); sk_look.hair = sk_look.hair2 = RGB15(7, 5, 4); sk_look.hairstyle = HAIR_SHORT; break;
         }
+    }
+    if (CAMP_N) {                                           /* the cartoon face wrap for the chosen skater (cached: one 8 KB texture each) */
+        static int ftex[5]; int fi = ending_on ? 0 : skater_sel; if (fi < 0 || fi > 4) fi = 0;
+        static const unsigned short *const FT[5] = { SKFACE_0, SKFACE_1, SKFACE_2, SKFACE_3, SKFACE_4 };
+        if (!ftex[fi]) ftex[fi] = load_tex_pal(FT[fi], 64, 64, 1);
+        sk_look.faceTex = ftex[fi]; sk_look.goatee = 0;
     }
     build_look(&sk_look);
     skater = &sk_look;

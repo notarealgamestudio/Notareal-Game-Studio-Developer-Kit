@@ -29,6 +29,11 @@ t('png',X.toPNG(X.texture('stone',{size:8})).slice(1,4).toString()==='PNG');
 t('table parser',(()=>{const r=Sc.parseTable('# c\nA 1 2 3 4\nB 5 6 7 8\nC 9 10 11 12\nnoise words here\n','x.cfg');return r&&r.rows===3&&r.cols===4&&r.stats[0].max===9})());
 t('dat2 rejects junk',Sc.openDat2({size:100,read:()=>Buffer.alloc(8)})===null);
 t('raw cd detect',Sc.rawCdReader({size:2352*4,read:(o,l)=>{const b=Buffer.alloc(l);if(o===0){b[0]=0;for(let i=1;i<11;i++)b[i]=255;b[11]=0;b[15]=1}return b}})!==null);
+{ const g=A.create('store3d',{},{seed:1}), s=g.s; s.p.x=-17.5; s.p.z=-18; g.step({}); g.step({z:true}); t('store: Z beside the Stallion gets you in',!!s.drive&&s.drive.spec.hand==='stallion');
+  for(let i=0;i<120;i++) g.step({ArrowUp:true}); t('store: gas builds speed from the handling table (Stallion tops out near 160 km/h)',s.drive.ph.speed*3.6>40&&s.drive.ph.speed*3.6<165);
+  for(let i=0;i<400&&s.drive.ph.speed>.6;i++) g.step({ArrowDown:true}); for(let i=0;i<60;i++) g.step({}); t('store: braking stops the car (holding Down after the stop would reverse)',Math.abs(s.drive.ph.speed)<.8); g.step({}); g.step({z:true}); t('store: Z at a stop gets you out',!s.drive);
+  const g2=A.create('store3d',{},{seed:2}); g2.s.p.x=-17.5; g2.s.p.z=-18; g2.step({}); g2.step({z:true}); for(let i=0;i<400;i++) g2.step({ArrowUp:true}); t('store: driving into the shop front or the street edge is a crash, not a pass-through',g2.s.crashes>0&&g2.s.drive.z<=-12.5&&g2.s.drive.z>=-40);
+  let ok2=true; try{ const gg=A.create('store3d',{},{seed:3}); gg.s.p.x=-17.5; gg.s.p.z=-18; gg.step({}); gg.step({z:true}); for(let i=0;i<60;i++) gg.step({ArrowUp:true}); gg.draw(stub); }catch(e){ ok2=false; } t('store: draws while driving',ok2); }
 (async()=>{const r=await AI.art('wood plank floor texture 16px for gba',null);t('ai art tool',r.image.w===16&&r.plan.console==='gba');
 console.log('3d tests',ok,'pass',bad,'fail');process.exit(bad?1:0)})();
 //,ok,'pass',bad,'fail');process.exit(bad?1:0)

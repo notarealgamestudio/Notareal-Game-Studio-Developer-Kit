@@ -28,6 +28,11 @@ static const CarSpec ROSTER[10] = {
     { "BLACK COMET", 4, 124, { P5(2, 2, 3), P5(12, 2, 20), P5(2, 14, 14), P5(28, 20, 2) } },
     { "SOLAR FLARE", 2, 128, { P5(31, 22, 2), P5(31, 6, 2), P5(31, 31, 28), P5(2, 20, 31) } }
 };
+/* handling per roster car, taken from the city-driving handling table (kit/nrphys.js): {accel, brake, grip, steerDeg} of the matching car:
+   Stallion 69=stallion, Falcon GT=sentinel, Vortex RS=banshee, Tempest 4x4=patriot, Aurora S=cheetah, Rocket Lancer=stinger,
+   Pioneer Wagon=moonbeam, Phantom X=infernus, Black Comet=cheetah, Solar Flare=cheetah. Stallion (23, 8.17, 0.8, 35) is the reference feel. */
+static const float HND[10][4] = { { 23, 8.17f, 0.80f, 35 }, { 24, 10.17f, 0.91f, 30 }, { 33, 11.1f, 1.10f, 30 }, { 19, 8.17f, 0.92f, 30 }, { 30, 11.1f, 1.20f, 30 },
+    { 30, 11.0f, 1.20f, 30 }, { 15, 5.5f, 0.90f, 30 }, { 25, 11.0f, 1.10f, 30 }, { 30, 11.1f, 1.20f, 30 }, { 30, 11.1f, 1.20f, 30 } };
 #define MAXCARS 14
 typedef struct { float x, z, yaw, v, steer; u8 spec, paint, drivable, traffic, brake; } Cr;
 static Cr cr[MAXCARS]; static int ncr, drv = -1, car_hitcd; static float car_camd;
@@ -158,12 +163,12 @@ static void drive_step(void)
     u32 kh = w3_kh, kd = w3_kd; Cr *c = &cr[drv]; const CarSpec *sp = &ROSTER[c->spec]; float vmax = sp->top * 0.17f;
     if (kd & KEY_A) { if (fabsf(c->v) < 3.0f) { float cy = cosf(c->yaw), sy = sinf(c->yaw); px = c->x - cy * 2.1f; pz = c->z - sy * 2.1f; if (pz > -12.4f) pz = -12.4f; c->v = 0; c->brake = 0; drv = -1; cam_dist = car_camd; ssay("GOT OUT OF THE CAR"); return; } ssay("SLOW DOWN TO GET OUT"); }
     float acc = 0; c->brake = 0;
-    if (kh & KEY_UP) acc = 8.0f * (1.0f - fabsf(c->v) / (vmax * 1.05f)); else if (kh & KEY_DOWN) { if (c->v > 0.4f) { acc = -16.0f; c->brake = 1; } else acc = -5.0f * (1.0f + c->v / 6.0f); }
+    const float *hn = HND[c->spec]; if (kh & KEY_UP) acc = hn[0] * 0.35f * (1.0f - fabsf(c->v) / (vmax * 1.05f)); else if (kh & KEY_DOWN) { if (c->v > 0.4f) { acc = -hn[1] * 1.96f; c->brake = 1; } else acc = -5.0f * (1.0f + c->v / 6.0f); }
     if (kh & KEY_B) { c->brake = 1; if (c->v > 0) { c->v -= 20.0f / 60.0f; if (c->v < 0) c->v = 0; } else { c->v += 20.0f / 60.0f; if (c->v > 0) c->v = 0; } }
     c->v += acc / 60.0f; c->v -= c->v * 0.35f / 60.0f; if (!(kh & (KEY_UP | KEY_DOWN)) && !(kh & KEY_B)) { if (c->v > 0) { c->v -= 2.2f / 60.0f; if (c->v < 0) c->v = 0; } else { c->v += 2.2f / 60.0f; if (c->v > 0) c->v = 0; } }
     if (c->v > vmax) c->v = vmax; if (c->v < -6.0f) c->v = -6.0f;
     float st = 0; if (kh & KEY_LEFT) st -= 1; if (kh & KEY_RIGHT) st += 1; c->steer += (st - c->steer) * 0.25f;
-    { float sp2 = fabsf(c->v); float grip = sp2 / 5.0f; if (grip > 1) grip = 1; float rate = c->steer * 1.9f / (1.0f + sp2 * 0.06f) * grip / 60.0f; c->yaw += c->v >= 0 ? rate : -rate; }
+    { float sp2 = fabsf(c->v); float grip = sp2 / 5.0f; if (grip > 1) grip = 1; float rate = c->steer * 1.9f * (hn[3] / 35.0f) * (0.6f + 0.5f * hn[2]) / (1.0f + sp2 * 0.06f) * grip / 60.0f; c->yaw += c->v >= 0 ? rate : -rate; }
     if (c->yaw > 6.2832f) c->yaw -= 6.2832f; if (c->yaw < -6.2832f) c->yaw += 6.2832f;
     { float nx = c->x + sinf(c->yaw) * c->v / 60.0f, nz = c->z - cosf(c->yaw) * c->v / 60.0f;
       if (!car_ground_blocked(c, nx, nz)) { c->x = nx; c->z = nz; } else { if (fabsf(c->v) > 4.0f && car_hitcd == 0) { car_hitcd = 40; h_shot(1); ssay("CRASH!"); } c->v *= -0.3f; } }

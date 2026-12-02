@@ -10,11 +10,15 @@
 static void emit(const FV *p, int n, unsigned short col, void *ud) { (void)ud; V3 q[10]; for (int i = 0; i < n && i < 10; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly(q, n, col); }
 #define PI_F 3.14159265f
 static WrMatch M;
+static unsigned short TESTFACE[FACE_W*FACE_H];
 static FigLook look(int fem, int variant) {
     FigLook l; memset(&l, 0, sizeof l);
     l.skin = fem ? 0xDF5E : 0xB637; l.hair = variant ? 0xCA31 : 0x8843; l.top = fem ? 0x8000 | 28 | (4 << 5) | (10 << 10) : 0x8000 | 6 | (12 << 5) | (26 << 10);
     l.pants = fem ? 0x8000 | 26 | (4 << 5) | (8 << 10) : 0x8000 | 24 | (4 << 5) | (6 << 10); l.boots = 0x8000 | 3 | (3 << 5) | (4 << 10); l.accent = 0x8000 | 30 | (24 << 5) | (6 << 10);
     l.hairstyle = fem ? 2 : variant; l.female = fem; l.topkind = fem ? 1 : 0; l.bulk = fem ? 0.95f : 1.2f; l.height = fem ? 0.95f : 1.02f;
+    for (int x = 1; x < 9; x++) { TESTFACE[3*FACE_W+x] = 0x8000|28|(3<<5)|(3<<10); TESTFACE[4*FACE_W+x] = 0x7fff; }   /* war paint band */
+    for (int y = 6; y < 10; y++) for (int x = 2; x < 8; x++) TESTFACE[y*FACE_W+x] = 0x8000|2|(2<<5)|(3<<10);
+    l.faceimg = TESTFACE; l.muscle = variant ? 1.35f : 1.0f; l.pkind = 3; l.pcol = 0x8000|28|(3<<5)|(3<<10);
     return l;
 }
 static void clear(int x0, int y0, int w, int h) { for (int y = y0; y < y0 + h; y++) for (int x = x0; x < x0 + w; x++) if (x < SW && y < SH) fb[y * SW + x] = 0x8000 | (6 << 10) | (4 << 5) | 4; }
@@ -29,7 +33,7 @@ static void draw(int who) {
 }
 static void begin(void) {
     memset(&M, 0, sizeof M); M.n = 2; M.dom_a = M.dom_d = -1;
-    for (int i = 0; i < 2; i++) { M.f[i].hp = M.f[i].max_hp = 100; M.roster[i].taunt = i; M.f[i].id = i; M.f[i].state = FS_IDLE; M.f[i].yaw = PI_F; }
+    for (int i = 0; i < 2; i++) { M.f[i].hp = M.f[i].max_hp = 100; M.roster[i].taunt = i; M.f[i].id = i; M.f[i].state = FS_IDLE; M.f[i].yaw = 0; }
 }
 
 static void save(const char *p) {

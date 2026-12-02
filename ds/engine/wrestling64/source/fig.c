@@ -280,9 +280,10 @@ void fig_state(const WrMatch *m, int who, FigState *o) {
 }
 
 /* ---------------------------------------------------------------- body */
-#define MAXPART 48
-typedef struct { FV v[2][8]; int n; int cap; unsigned short col; float depth; unsigned char shade; } Part;
+#define MAXPART 96
+typedef struct { FV v[2][12]; int n; int cap; unsigned short col; float depth; unsigned char shade; } Part;
 static Part parts[MAXPART]; static int np;
+static unsigned short shade_c(unsigned short c) { return (unsigned short)(0x8000 | (((c & 31) * 3 / 4) & 31) | ((((c >> 5) & 31) * 3 / 4) << 5) | ((((c >> 10) & 31) * 3 / 4) << 10)); }
 static unsigned short mix(unsigned short a, unsigned short b, int t /*0..32*/) {
     int ar = a & 31, ag = (a >> 5) & 31, ab = (a >> 10) & 31, br = b & 31, bg = (b >> 5) & 31, bb = (b >> 10) & 31;
     return (unsigned short)(((ar + (br - ar) * t / 32) & 31) | (((ag + (bg - ag) * t / 32) & 31) << 5) | (((ab + (bb - ab) * t / 32) & 31) << 10) | 0x8000);
@@ -300,7 +301,7 @@ static void prism(FV a, FV b, FV u, FV v, float rax, float raz, float rbx, float
 static void limb(FV a, FV b, float ra, float rb, int cap, unsigned short col) {
     FV ax = v_norm(v_sub(b, a)), t = fabsf(ax.y) < 0.9f ? (FV){ 0, 1, 0 } : (FV){ 1, 0, 0 };
     FV u = v_norm(v_cross(ax, t)), v = v_cross(ax, u);
-    prism(v_sub(a, v_mul(ax, ra * 0.5f)), v_add(b, v_mul(ax, rb * 0.5f)), u, v, ra, ra, rb, rb, 6, cap, col);
+    prism(v_sub(a, v_mul(ax, ra * 0.5f)), v_add(b, v_mul(ax, rb * 0.5f)), u, v, ra, ra, rb, rb, 10, cap, col);
 }
 
 static const float UA = 0.30f, FA = 0.27f, TH = 0.46f, SH = 0.45f;
@@ -323,7 +324,8 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
     M3 Rt = m_mul(Rb, m_mul(m_ry(P->twist * D2R), m_rx(P->lean * D2R)));
     M3 Rh = m_mul(Rt, m_mul(m_ry(P->turn * D2R), m_rx(P->head * D2R)));
     FV X = { 1, 0, 0 }, Y = { 0, 1, 0 }, Z = { 0, 0, 1 };
-    float shw = (0.205f + 0.02f * (bulk - 1)) * (1 - 0.12f * fem) * sc * bulk, chw = shw * 0.9f;
+    float mu = lk->muscle > 0 ? lk->muscle : 1.0f;
+    float shw = (0.205f + 0.02f * (bulk - 1)) * (1 - 0.12f * fem) * sc * bulk * (0.9f + 0.1f * mu), chw = shw * 0.9f;
     float hipw = (0.095f + 0.012f * fem) * sc;
     /* pelvis (trunks or shorts) */
     FV O = { 0, 0, 0 };
@@ -334,10 +336,18 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
     FV W = pb;                                           /* waist */
     FV ax = m_app(Rt, X), az = m_app(Rt, Z);
     FV a1 = v_add(W, m_app(Rt, (FV){ 0, 0.21f * sc, 0 }));
-    prism(W, a1, ax, az, 0.155f * sc * (0.95f + 0.05f * bulk) * (1 - 0.08f * fem), 0.105f * sc, 0.16f * sc * (0.95f + 0.05f * bulk) * (1 - 0.08f * fem), 0.108f * sc, 8, 0, sk_body);
+    prism(W, a1, ax, az, (0.135f + 0.012f * mu) * sc * (0.95f + 0.05f * bulk) * (1 - 0.08f * fem), 0.1f * sc, (0.15f + 0.012f * mu) * sc * (0.95f + 0.05f * bulk) * (1 - 0.08f * fem), 0.108f * sc, 10, 0, sk_body);
     FV a2 = v_add(a1, m_app(Rt, (FV){ 0, 0.30f * sc, 0 }));
-    float chest_rz = (0.118f + 0.01f * bulk) * sc;
-    prism(a1, a2, ax, az, 0.165f * sc * (0.95f + 0.05f * bulk), chest_rz, chw * (1.0f + 0.04f * bulk), chest_rz * 0.98f, 8, 1, lk->topkind && !lk->female ? lk->top : sk_body);
+    float chest_rz = (0.118f + 0.01f * bulk + 0.012f * (mu - 1)) * sc;
+    prism(a1, a2, ax, az, 0.165f * sc * (0.95f + 0.05f * bulk), chest_rz, chw * (1.0f + 0.04f * bulk), chest_rz * 0.98f, 10, 1, lk->topkind && !lk->female ? lk->top : sk_body);
+    /* pecs, lats and traps: the muscle that gives the body its shape (the male build; women keep a smoother line) */
+    { unsigned short mc = lk->topkind && !lk->female ? lk->top : sk_body; float mk = (1 - 0.55f * fem) * mu;
+      for (int s = -1; s <= 1; s += 2) {
+        FV c = v_add(a1, m_app(Rt, (FV){ s * 0.075f * sc, 0.22f * sc, chest_rz * 0.78f }));
+        prism(c, v_add(c, v_mul(az, 0.05f * sc * mk)), ax, m_app(Rt, Y), 0.086f * sc * (0.8f + 0.2f * mk), 0.062f * sc * (0.8f + 0.2f * mk), 0.07f * sc, 0.05f * sc, 10, 1, mc);
+        FV l0 = v_add(a1, m_app(Rt, (FV){ s * (chw * 0.78f), 0.25f * sc, -chest_rz * 0.1f })), l1 = v_add(a1, m_app(Rt, (FV){ s * (0.13f + 0.01f * mk) * sc, 0.02f * sc, -chest_rz * 0.1f }));
+        limb(l0, l1, 0.07f * sc * (0.8f + 0.25f * mk), 0.05f * sc, 0, mc);
+      } }
     /* tops: a bra-style top on women, a vest or tank on men (torn higher / shorter as the match goes on) */
     if (lk->topkind) {
         float hem = tear > 40 ? 0.34f + (tear - 40) * 0.0035f : 0.0f;                 /* torn: the hem rises, never past the chest */
@@ -353,13 +363,21 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
             prism(b0, a2, ax, az, 0.17f * sc * (0.95f + 0.05f * bulk), chest_rz * 1.04f, chw * 1.04f, chest_rz * 1.02f, 8, 0, lk->top);
         }
     }
+    if (lk->pkind) {                                     /* printed art: a flat slab in the print colour on the chest (and back) */
+        for (int side = 0; side < (lk->pkind == 3 ? 2 : 1); side++) {
+            float zz = side ? -chest_rz * 1.0f : chest_rz * 1.0f; FV c = v_add(a1, m_app(Rt, (FV){ 0, 0.2f * sc, zz })); FV dz = v_mul(az, side ? -0.012f * sc : 0.012f * sc);
+            if (lk->pkind == 2) prism(c, v_add(c, dz), ax, m_app(Rt, Y), 0.165f * sc, 0.022f * sc, 0.165f * sc, 0.022f * sc, 4, 1, lk->pcol);
+            else { prism(c, v_add(c, dz), ax, m_app(Rt, Y), 0.075f * sc, 0.06f * sc, 0.075f * sc, 0.06f * sc, 4, 1, lk->pcol); prism(v_add(c, v_mul(m_app(Rt, Y), -0.012f * sc)), v_add(v_add(c, v_mul(m_app(Rt, Y), -0.012f * sc)), dz), ax, m_app(Rt, Y), 0.04f * sc, 0.018f * sc, 0.04f * sc, 0.018f * sc, 4, 1, shade_c(lk->pcol)); }
+        }
+    }
     FV nb = v_add(a2, m_app(Rt, (FV){ 0, 0.07f * sc, 0 }));
-    limb(a2, nb, 0.062f * sc, 0.05f * sc, 0, sk_head);
+    limb(a2, nb, 0.066f * sc * (0.9f + 0.12f * mu), 0.052f * sc * (0.95f + 0.08f * mu), 0, sk_head);
+    for (int s = -1; s <= 1; s += 2) limb(v_add(a2, m_app(Rt, (FV){ s * 0.035f * sc, -0.025f * sc, 0 })), v_add(a2, m_app(Rt, (FV){ s * (shw * 0.9f), -0.045f * sc, 0 })), 0.05f * sc * (0.8f + 0.25f * mu), 0.062f * sc * (0.85f + 0.2f * mu), 0, (lk->topkind && !lk->female && tear < 60) ? lk->top : sk_body);   /* trapezius */
     /* head: skull, jaw, face, hair */
     FV hc0 = v_add(nb, m_app(Rh, (FV){ 0, 0.015f * sc, 0 })), hc1 = v_add(nb, m_app(Rh, (FV){ 0, 0.235f * sc, 0 }));
     FV hx = m_app(Rh, X), hz = m_app(Rh, Z);
     float hwid = (0.1f - 0.006f * fem) * sc, hdep = (0.115f - 0.005f * fem) * sc;
-    prism(hc0, hc1, hx, hz, hwid * 0.78f, hdep * 0.82f, hwid, hdep, 8, 1, sk_head);
+    prism(hc0, hc1, hx, hz, hwid * 0.78f, hdep * 0.82f, hwid, hdep, 10, 1, sk_head);
     FV facec = v_add(v_add(hc0, m_app(Rh, (FV){ 0, 0.125f * sc, 0 })), v_mul(hz, hdep * 0.94f));
     /* hair */
     {
@@ -390,9 +408,11 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
         FV d2 = m_app(m_mul(Ra, m_rx(P->el[s] * D2R)), (FV){ 0, -1, 0 });
         FV h = v_add(e, v_mul(d2, FA * sc));
         unsigned short ac = sk_arm;
-        limb(shoulder[s], e, ur * 1.12f, ur * 0.92f, 0, ac);
+        { FV bm = v_add(shoulder[s], v_mul(d1, UA * 0.5f * sc)); float bk = 0.88f + 0.22f * mu;
+          limb(shoulder[s], bm, ur * 1.12f * bk, ur * 1.3f * bk, 0, ac); limb(bm, e, ur * 1.3f * bk, ur * 0.9f, 0, ac); }
         limb(v_sub(shoulder[s], v_mul(d1, 0.02f * sc)), v_add(shoulder[s], v_mul(d1, 0.05f * sc)), ur * 1.28f, ur * 1.28f, 1, (lk->topkind && !lk->female && tear < 60) ? lk->top : ac);   /* shoulder cap / sleeve */
-        limb(e, h, ur * 0.9f, ur * 0.66f, 0, ac);
+        { FV fm = v_add(e, v_mul(d2, FA * 0.36f * sc)); float fk = 0.92f + 0.14f * mu;
+          limb(e, fm, ur * 0.9f, ur * 0.98f * fk, 0, ac); limb(fm, h, ur * 0.98f * fk, ur * 0.62f, 0, ac); }
         FV hd = v_add(h, v_mul(d2, 0.085f * sc));
         limb(h, hd, 0.047f * sc, 0.04f * sc, 1, ac);
         if (lk->female) limb(v_sub(h, v_mul(d2, 0.04f * sc)), v_add(h, v_mul(d2, 0.01f * sc)), ur * 0.8f, ur * 0.8f, 1, lk->accent);   /* wrist tape */
@@ -408,8 +428,9 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
         FV d2 = m_app(m_mul(Rl, m_rx(-P->knee[s] * D2R)), (FV){ 0, -1, 0 });
         FV an = v_add(k, v_mul(d2, SH * sc));
         unsigned short lc = (lk->pants == lk->boots) ? sk_leg : sk_leg;
-        limb(hp, k, tr * 1.1f, tr * 0.78f, 0, lc);
-        limb(k, an, tr * 0.8f, tr * 0.58f, 0, lc);
+        { float qk = 0.9f + 0.18f * mu; FV tm = v_add(hp, v_mul(d1, TH * 0.42f * sc)), cm = v_add(k, v_mul(d2, SH * 0.3f * sc));
+          limb(hp, tm, tr * 1.1f, tr * 1.32f * qk, 0, lc); limb(tm, k, tr * 1.32f * qk, tr * 0.78f, 0, lc);
+          limb(k, cm, tr * 0.8f, tr * 0.98f * (0.92f + 0.1f * mu), 0, lc); limb(cm, an, tr * 0.98f * (0.92f + 0.1f * mu), tr * 0.55f, 0, lc); }
         limb(v_sub(k, v_mul(d2, 0.03f * sc)), v_add(k, v_mul(d1, 0.0f)), tr * 0.88f, tr * 0.88f, 1, lk->accent);                                   /* knee pad */
         FV fd = m_app(Rb, Z); FV ft = v_add(an, v_mul(fd, 0.17f * sc));
         FV boot_top = v_add(an, v_mul(d2, 0.14f * sc));
@@ -479,6 +500,15 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
         FV hxw = m_app(Rw, hxx); hxw = (FV){ hxw.x * cy + hxw.z * sy, hxw.y, -hxw.x * sy + hxw.z * cy };
         FV hyw = m_app(Rw, hy); hyw = (FV){ hyw.x * cy + hyw.z * sy, hyw.y, -hyw.x * sy + hyw.z * cy };
         if (v_dot(nz, (FV){ cam[0] - fcw.x, cam[1] - fcw.y, cam[2] - fcw.z }) > 0.05f) {
+            if (lk->faceimg) {                           /* the face image: one small quad per image pixel, laid on the front of the head */
+                float pw = 0.15f * sc / FACE_W, ph = 0.17f * sc / FACE_H; FV o0 = v_add(v_add(fcw, v_mul(hxw, -0.075f * sc)), v_mul(hyw, 0.065f * sc));
+                for (int py = 0; py < FACE_H; py++) for (int pxl = 0; pxl < FACE_W; pxl++) {
+                    unsigned short c = lk->faceimg[py * FACE_W + pxl]; if (!c) continue;
+                    FV a = v_add(v_add(o0, v_mul(hxw, pxl * pw)), v_mul(hyw, -py * ph));
+                    FV q[4] = { a, v_add(a, v_mul(hxw, pw * 1.05f)), v_add(v_add(a, v_mul(hxw, pw * 1.05f)), v_mul(hyw, -ph * 1.05f)), v_add(a, v_mul(hyw, -ph * 1.05f)) };
+                    emit(q, 4, (unsigned short)(c | 0x8000), ud);
+                }
+            }
             float u = 0.0f; (void)u;
             for (int s = -1; s <= 1; s += 2) {
                 FV e = v_add(v_add(fcw, v_mul(hxw, s * 0.037f * sc)), v_mul(hyw, 0.012f * sc)); float w = 0.018f * sc, h = st->eyes_shut ? 0.005f * sc : 0.014f * sc;

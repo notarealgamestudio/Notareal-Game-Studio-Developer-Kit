@@ -35,7 +35,13 @@ typedef struct {
     unsigned short skin, hair, top, pants, boots, accent;
     int hairstyle, female, topkind;      /* topkind: 0 bare, 1 vest/bra */
     float bulk, height;
+    float muscle;                        /* 0 = default; 0.85 lean .. 1.35 massive (body build from the create screen) */
+    int pkind;                           /* printed shirt / body art: 0 none, 1 chest block, 2 chest stripe, 3 chest and back */
+    unsigned short pcol;
+    const unsigned short *faceimg;       /* FACE_W x FACE_H RGB555 image laid over the face (0 = transparent); NULL = plain face */
 } FigLook;
+#define FACE_W 10
+#define FACE_H 10
 
 typedef void (*FigEmit)(const FV *p, int n, unsigned short col, void *ud);
 

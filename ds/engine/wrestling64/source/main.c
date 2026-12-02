@@ -401,7 +401,14 @@ static const unsigned short *face_of(const WrWrestler *w, int *tw) {
 static void portrait(const WrWrestler *w, int x, int y, int sz, int dim) {
     int tw; const unsigned short *f = face_of(w, &tw); rect(x - 1, y - 1, sz + 2, sz + 2, rgb(3, 3, 6)); rect(x, y, sz, sz, rgb(8, 9, 14));
     for (int yy = 0; yy < sz; yy++) for (int xx = 0; xx < sz; xx++) { u16 c = f[(yy * tw / sz) * tw + xx * tw / sz]; if (c) fb[(y + yy) * SW + x + xx] = dim ? shade(c, 14) : c; }
-    if (w->hair != 5) { u16 hc = hair_color(w->hairc); if (dim) hc = shade(hc, 14); int hh = sz / 5; rect(x + sz / 8, y, sz - sz / 4, hh / 2, hc); rect(x + sz / 6, y + hh / 2, sz - sz / 3, hh / 2, hc); }
+    if (w->hair != 5) {                                   /* hair: a rounded cap over the top of the portrait, with a hairline that follows the forehead */
+        u16 hc = hair_color(w->hairc); if (dim) hc = shade(hc, 14); float c = sz * 0.5f;
+        for (int yy = 0; yy < sz * 0.34f; yy++) for (int xx = 0; xx < sz; xx++) {
+            float dx = (xx - c) / (c * 1.02f), dy = (yy - sz * 0.31f) / (sz * 0.36f); if (dx * dx + dy * dy > 1) continue;
+            float ln = sz * 0.16f + sz * 0.05f * dx * dx; if (yy > ln && (w->hair & 7) != 1) continue;
+            fb[(y + yy) * SW + x + xx] = ((xx + yy) & 3) == 0 ? shade(hc, 22) : hc;
+        }
+    }
 }
 static FigLook look_of(const WrWrestler *w) {
     FigLook l; memset(&l, 0, sizeof l);
@@ -468,8 +475,8 @@ static void draw_match_scene(void) {
     float lo = 1e9f, hi = -1e9f, zc = 0;
     for (int i = 0; i < m->n; i++) { if (m->f[i].x < lo) lo = m->f[i].x; if (m->f[i].x > hi) hi = m->f[i].x; zc += m->f[i].z; }
     zc /= (m->n ? m->n : 1);
-    float spread = hi - lo, dist = 4.9f + spread * 0.5f; if (dist > 10.0f) dist = 10.0f;
-    camx = tx * 0.8f; camy = 3.3f + dist * 0.2f; camz = zc + dist;
+    float spread = hi - lo, dist = 6.2f + spread * 0.5f; if (dist > 10.5f) dist = 10.5f;
+    camx = tx * 0.8f; camy = 3.0f + dist * 0.2f; camz = zc + dist;
     if (m->camera_mode == 2) { camz = 8.2f; camy = 3.2f; }
     if (m->camera_mode == 1) { camx = 5.0f; camz = 8.0f; camy = 2.0f; }
     if (m->boom_fire == 40 || m->hit_stop == 9) G.shake = m->boom_fire ? 26 : 12;
@@ -505,7 +512,7 @@ static void hud(void) {
     int sec = m->timer / 60, mm = sec / 60, ss = sec % 60;
     char tb[16]; snprintf(tb, sizeof tb, "%d:%02d", mm, ss);
     rect(SW / 2 - 17, 210, 34, 16, rgb(3, 3, 5)); rect(SW / 2 - 16, 211, 32, 14, rgb(6, 7, 10)); text_c(SW / 2, 214, tb, rgb(31, 28, 18));
-    { const char *mn = wr_match_name(m->type); text_c(SW / 2, 228, mn, rgb(17, 19, 24)); }
+    { const char *mn = wr_match_name(m->type); text_c(SW / 2, 196, mn, rgb(20, 22, 28)); }
     if (m->msg_t > 0) text_c(SW / 2, 58, m->msg, m->msg_t & 8 ? rgb(31, 26, 8) : rgb(30, 12, 8));
     if (m->pinner >= 0) {
         char pb[8]; snprintf(pb, sizeof pb, "%d", m->pin_count + 1);
@@ -551,33 +558,37 @@ static int pick_ok(int i, int p2) {
 static void pick_step(int dir, int p2) {
     for (int k = 0; k < NROSTER; k++) { G.sel = (G.sel + NROSTER + dir) % NROSTER; if (pick_ok(G.sel, p2)) return; }
 }
+/* Superstar-select in the style of No Mercy: a grid of face portraits, the chosen wrestler turning in the middle, big portraits and stats */
 static void draw_pick(int p2) {
-    camx = 0; camy = 3.6f; camz = 13; cyaw = 0; cpit = -0.16f; camera_basis();
-    draw_arena(); draw_ring();
-    for (int y = 0; y < SH; y++) for (int x = 0; x < SW; x++) fb[y * SW + x] = shade(fb[y * SW + x], 12);
-    const char *hd = p2 ? "CHOOSE YOUR OPPONENT" : G.story == 1 ? "MEN'S STORY: CHOOSE" : G.story == 2 ? "WOMEN'S STORY: CHOOSE" : "CHOOSE YOUR WRESTLER";
-    text_c(SW / 2, 6, hd, rgb(31, 28, 18));
+    for (int y = 0; y < SH; y++) for (int x = 0; x < SW; x++) { int g = 5 + y / 18 + (((x + y) >> 3) & 1); fb[y * SW + x] = rgb(g, g, g + 4); }
+    rect(0, 0, SW, 22, rgb(3, 3, 6)); rect(0, 22, SW, 1, rgb(26, 22, 8));
+    const char *hd = p2 ? "CHOOSE YOUR OPPONENT" : G.story == 1 ? "MEN'S STORY - SUPERSTAR SELECT" : G.story == 2 ? "WOMEN'S STORY - SUPERSTAR SELECT" : "SUPERSTAR SELECT";
+    text_c(SW / 2, 7, hd, rgb(31, 26, 8));
     for (int i = 0; i < NROSTER && i < 18; i++) {
-        int x = 6 + (i % 6) * 52, y = 20 + (i / 6) * 58, on = G.sel == i, ok = pick_ok(i, p2);
-        card(x, y, 50, 54, on);
-        WrWrestler *w = &ROSTER[i];
-        if (locked(i)) { text_c(x + 25, y + 20, "LOCKED", rgb(14, 14, 18)); text_c(x + 25, y + 32, "?", rgb(14, 14, 18)); continue; }
-        text_fit(x + 3, y + 4, 46, w->name, on ? rgb(31, 28, 14) : ok ? rgb(22, 23, 30) : rgb(12, 12, 16));
-        portrait(w, x + 3, y + 13, 24, !ok);
-        rect(x + 30, y + 13, 17, 6, TRUNKS[w->trunks_color & 31]); rect(x + 30, y + 20, 17, 6, BOOTS[w->boot_color & 31]); rect(x + 30, y + 27, 17, 5, TRUNKS[w->accent_color & 31]);
-        rect(x + 30, y + 33, 17, 4, ok ? (w->sex ? rgb(30, 14, 22) : rgb(14, 20, 31)) : rgb(12, 12, 16));
-        bar(x + 3, y + 38, 44, w->strength, 100, rgb(30, 8, 6)); bar(x + 3, y + 46, 44, w->speed, 100, rgb(8, 24, 8));
+        int x = 8 + (i % 4) * 40, y = 30 + (i / 4) * 38, on = G.sel == i, ok = pick_ok(i, p2);
+        rect(x - 2, y - 2, 38, 36, on ? rgb(31, 28, 10) : rgb(3, 3, 6)); WrWrestler *w = &ROSTER[i];
+        if (locked(i)) { rect(x, y, 32, 32, rgb(7, 7, 10)); text_c(x + 16, y + 12, "?", rgb(14, 14, 18)); continue; }
+        portrait(w, x, y, 32, !ok);
+        if (p2 && i == G.p1) text_c(x + 16, y + 12, "1P", rgb(31, 12, 6));
     }
     if (G.sel >= 0 && G.sel < NROSTER && !locked(G.sel)) {
         WrWrestler *w = &ROSTER[G.sel];
-        card(6, 138, 308, 60, 0);
-        text(14, 144, w->name, rgb(31, 28, 14));
-        text(14, 158, "POWER", rgb(24, 25, 31)); bar(70, 158, 60, w->strength, 100, rgb(30, 8, 6));
-        text(14, 168, "SPEED", rgb(24, 25, 31)); bar(70, 168, 60, w->speed, 100, rgb(8, 24, 8));
-        text(14, 178, "SKILL", rgb(24, 25, 31)); bar(70, 178, 60, w->technique, 100, rgb(8, 16, 30));
-        text(150, 158, w->heel ? "HEEL" : "FACE", rgb(20, 20, 26));
-        text(150, 170, "FINISHER", rgb(24, 25, 31));
-        text_fit(150, 182, 160, wr_move(w->finisher) ? wr_move(w->finisher)->name : "", rgb(24, 18, 6));
+        /* the wrestler in the middle, turning slowly, lit against the dark floor */
+        static WrMatch keep; keep = G.m; memset(&G.m, 0, sizeof G.m); G.m.n = 1; G.m.roster[0] = ROSTER[G.sel]; G.m.f[0].id = 0; G.m.f[0].state = FS_IDLE; G.m.f[0].hp = G.m.f[0].max_hp = 100; G.m.f[0].yaw = 0.35f + G.frame * 0.018f; G.m.frames = G.frame;
+        camx = -0.5f; camy = 1.55f; camz = 4.3f; cyaw = 0; cpit = -0.06f; camera_basis();
+        for (int y = 150; y < 192; y++) for (int x = 150; x < 240; x++) { int dx = x - 196, dy = (y - 172) * 3; if (dx * dx + dy * dy < 1500) fb[y * SW + x] = shade(fb[y * SW + x], 8); }
+        draw_man(0);
+        G.m = keep;
+        int px = 236;
+        rect(px - 2, 30, 70, 70, rgb(31, 26, 8)); portrait(w, px, 32, 66, 0); text_c(px + 33, 24, "1P", rgb(31, 28, 14)); (void)p2;
+        text_fit(px - 4, 103, 76, w->name, rgb(31, 30, 24));
+        rect(6, 186, 150, 50, rgb(3, 5, 4)); rect(7, 187, 148, 48, rgb(5, 12, 6));
+        text(12, 190, w->name, rgb(31, 28, 14)); text(100, 190, w->heel ? "HEEL" : "FACE", w->heel ? rgb(31, 12, 8) : rgb(12, 24, 31));
+        text(12, 201, "POWER", rgb(24, 25, 31)); bar(58, 201, 90, w->strength, 100, rgb(30, 8, 6));
+        text(12, 210, "SPEED", rgb(24, 25, 31)); bar(58, 210, 90, w->speed, 100, rgb(8, 24, 8));
+        text(12, 219, "SKILL", rgb(24, 25, 31)); bar(58, 219, 90, w->technique, 100, rgb(8, 16, 30));
+        text_fit(12, 227, 140, wr_move(w->finisher) ? wr_move(w->finisher)->name : "", rgb(31, 22, 6));
+        if (p2) { rect(px - 2, 126, 70, 70, rgb(12, 10, 24)); WrWrestler *o = &ROSTER[G.p1]; portrait(o, px, 128, 66, 1); text_c(px + 33, 120, "VS", rgb(31, 22, 6)); }
     }
 }
 static void draw_type(void) {

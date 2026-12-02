@@ -307,7 +307,7 @@ static void limb(FV a, FV b, float ra, float rb, int cap, unsigned short col) {
 FigEmitTex fig_tex_hook; FigEmitGou fig_gou_hook;
 typedef struct { FV q[4]; float uv[4][2]; const unsigned short *tex; int w, h, lit; } TexQ;   /* a textured quad built in body space, emitted after the part it sits on */
 static TexQ tq[24]; static int ntq, tq_after;
-static const float UA = 0.30f, FA = 0.27f, TH = 0.46f, SH = 0.45f;
+static const float UA = 0.30f, FA = 0.27f, TH = 0.42f, SH = 0.41f;
 static FV ldir(M3 R, float sh, float roll, float side) { M3 r = m_mul(R, m_mul(m_rz(side * roll * D2R), m_rx(sh * D2R))); return m_app(r, (FV){ 0, -1, 0 }); }
 
 void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx, float wz, float yaw,
@@ -328,7 +328,7 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
     M3 Rh = m_mul(Rt, m_mul(m_ry(P->turn * D2R), m_rx(P->head * D2R)));
     FV X = { 1, 0, 0 }, Y = { 0, 1, 0 }, Z = { 0, 0, 1 };
     float mu = lk->muscle > 0 ? lk->muscle : 1.0f;
-    float shw = (0.205f + 0.02f * (bulk - 1)) * (1 - 0.12f * fem) * sc * bulk * (0.74f + 0.26f * mu), chw = shw * 0.9f;
+    float shw = (0.225f + 0.02f * (bulk - 1)) * (1 - 0.12f * fem) * sc * bulk * (0.74f + 0.26f * mu), chw = shw * 0.9f;
     float hipw = (0.088f + 0.012f * fem) * sc;
     /* pelvis (trunks or shorts) */
     FV O = { 0, 0, 0 };
@@ -339,9 +339,9 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
     prism(m_app(Rb, (FV){ 0, 0.12f * sc, 0 }), m_app(Rb, (FV){ 0, 0.15f * sc, 0 }), m_app(Rb, X), m_app(Rb, Z), 0.168f * sc * (0.92f + 0.05f * bulk), 0.108f * sc, 0.168f * sc * (0.92f + 0.05f * bulk), 0.108f * sc, 8, 0, lk->accent);
     FV W = pb;                                           /* waist */
     FV ax = m_app(Rt, X), az = m_app(Rt, Z);
-    FV a1 = v_add(W, m_app(Rt, (FV){ 0, 0.21f * sc, 0 }));
+    FV a1 = v_add(W, m_app(Rt, (FV){ 0, 0.24f * sc, 0 }));
     prism(W, a1, ax, az, (0.135f + 0.012f * mu) * sc * (0.95f + 0.05f * bulk) * (1 - 0.08f * fem), 0.1f * sc, (0.15f + 0.012f * mu) * sc * (0.95f + 0.05f * bulk) * (1 - 0.08f * fem), 0.108f * sc, 10, 0, sk_body);
-    FV a2 = v_add(a1, m_app(Rt, (FV){ 0, 0.30f * sc, 0 }));
+    FV a2 = v_add(a1, m_app(Rt, (FV){ 0, 0.33f * sc, 0 }));
     float chest_rz = (0.118f + 0.01f * bulk + 0.012f * (mu - 1)) * sc;
     ntq = 0; tq_after = np;   /* the chest prism is the next part: textured quads for it are emitted right after it */
     prism(a1, a2, ax, az, 0.165f * sc * (0.95f + 0.05f * bulk), chest_rz, chw * (1.0f + 0.04f * bulk), chest_rz * 0.98f, 10, 1, lk->topkind && !lk->female ? lk->top : sk_body);

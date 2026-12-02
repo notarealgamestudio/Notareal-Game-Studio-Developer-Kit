@@ -55,6 +55,10 @@ int main(int argc, char **argv) {
         clear(0, 0, SW, SH); ground(); setcam(0, 1.55f, 2.1f, 0.0f);
         draw(0); draw(1); save(argv[1]); return 0;
     }
+    if (sheet == 98) {   /* both fighters, full body, at roughly the match camera */
+        begin(); M.frames = 30; M.f[0].x = -0.7f; M.f[1].x = 0.7f; M.f[0].yaw = 0.5f; M.f[1].yaw = -0.5f;
+        clear(0, 0, SW, SH); ground(); setcam(0, 2.6f, 5.2f, -0.25f); draw(0); draw(1); save(argv[1]); return 0;
+    }
     if (sheet == 0) {
         struct { int st, mv, t; int who; } C[10] = {
             { FS_IDLE, 0, 0, 0 }, { FS_WALK, 0, 0, 0 }, { FS_RUN, 0, 0, 0 }, { FS_STRIKE, 0, 6, 0 }, { FS_STRIKE, 2, 14, 0 },

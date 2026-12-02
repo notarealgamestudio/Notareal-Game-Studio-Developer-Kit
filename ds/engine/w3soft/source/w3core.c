@@ -331,15 +331,44 @@ static void qbox(float cx, float y0, float cz, float hx, float h, float hz, floa
     if (camy / 8.0f > y0 + h) mask |= 1; if (ezl > hz) mask |= 2; if (ezl < -hz) mask |= 4; if (exl > hx) mask |= 8; if (exl < -hx) mask |= 16; if (camy / 8.0f < y0) mask |= 32;
     draw_box8(X, Y, Z, cols, mask);
 }
+// People: tapered limbs, jointed legs and arms, a round head with hair and eyes (camera-facing strips drawn far to near), replacing the old six boxes.
+typedef struct { int z; u8 t; int a[3], b[3]; int ra, rb; u16 col; } PPart;
+static void w2c(float wx, float wy, float wz, int *o)
+{   int dx = (int)(wx * 32) - camx * 4, dy = (int)(wy * 32) - camy * 4, dz = (int)(wz * 32) - camz * 4;   /* 1/32 m input; the 4096-scale matrices give camera units of 1/8192 m, so radii below are metres * 8192 */
+    o[0] = (dx * Rx + dy * Ry + dz * Rz) >> 4; o[1] = (dx * Ux + dy * Uy + dz * Uz) >> 4; o[2] = (dx * Fx + dy * Fy + dz * Fz) >> 4; }
+static void pp_limb(const int *a, const int *b, int ra, int rb, u16 col)
+{   float dx = (float)(b[0] - a[0]), dy = (float)(b[1] - a[1]), l = sqrtf(dx * dx + dy * dy), nx = 1, ny = 0; if (l > 0.5f) { nx = -dy / l; ny = dx / l; }
+    int q[12]; q[0] = a[0] + (int)(nx * ra); q[1] = a[1] + (int)(ny * ra); q[2] = a[2]; q[3] = a[0] - (int)(nx * ra); q[4] = a[1] - (int)(ny * ra); q[5] = a[2];
+    q[6] = b[0] - (int)(nx * rb); q[7] = b[1] - (int)(ny * rb); q[8] = b[2]; q[9] = b[0] + (int)(nx * rb); q[10] = b[1] + (int)(ny * rb); q[11] = b[2]; fill_poly(q, 4, col); }
+static void pp_disc(const int *c, int r, u16 col, int upper)
+{   static const signed char CS[8][2] = { { 4, 0 }, { 3, 3 }, { 0, 4 }, { -3, 3 }, { -4, 0 }, { -3, -3 }, { 0, -4 }, { 3, -3 } }; int q[24], n = 0;
+    if (upper) { static const signed char UP[5][2] = { { 4, 0 }, { 3, 3 }, { 0, 4 }, { -3, 3 }, { -4, 0 } }; for (int k = 0; k < 5; k++) { q[n * 3] = c[0] + UP[k][0] * r / 4; q[n * 3 + 1] = c[1] + UP[k][1] * r / 4 + r / 8; q[n * 3 + 2] = c[2]; n++; } q[n * 3] = c[0] - r; q[n * 3 + 1] = c[1] + r / 5; q[n * 3 + 2] = c[2]; n++; q[n * 3] = c[0] + r; q[n * 3 + 1] = c[1] + r / 5; q[n * 3 + 2] = c[2]; n++; }
+    else for (int k = 0; k < 8; k++) { q[n * 3] = c[0] + CS[k][0] * r / 4; q[n * 3 + 1] = c[1] + CS[k][1] * r / 4; q[n * 3 + 2] = c[2]; n++; }
+    fill_poly(q, n, col); }
 static void person(float x, float y, float z, float yaw, float sc, u16 body, u16 skin, float anim, float armup)
 {
-    float sw = sinf(anim) * 0.5f; float c = cosf(yaw), s = sinf(yaw);
-    qbox(x + c * 0.13f * sc + 0, y, z - s * 0.13f * sc, 0.09f * sc, 0.78f * sc, 0.1f * sc, yaw + sw * 0.4f, shade(body, 20));
-    qbox(x - c * 0.13f * sc, y, z + s * 0.13f * sc, 0.09f * sc, 0.78f * sc, 0.1f * sc, yaw - sw * 0.4f, shade(body, 20));
-    qbox(x, y + 0.78f * sc, z, 0.24f * sc, 0.62f * sc, 0.13f * sc, yaw, body);
-    qbox(x, y + 1.42f * sc, z, 0.13f * sc, 0.26f * sc, 0.13f * sc, yaw, skin);
-    qbox(x + c * 0.34f * sc, y + 0.82f * sc + armup * 0.35f * sc, z - s * 0.34f * sc, 0.06f * sc, 0.5f * sc, 0.07f * sc, yaw, shade(body, 28));
-    qbox(x - c * 0.34f * sc, y + 0.82f * sc + armup * 0.2f * sc, z + s * 0.34f * sc, 0.06f * sc, 0.5f * sc, 0.07f * sc, yaw, shade(body, 28));
+    float sw = sinf(anim) * 0.5f, c = cosf(yaw), s = sinf(yaw); PPart P[16]; int np = 0;
+    #define WP(lx, ly, lz, o) w2c(x + (lx) * c + (lz) * s, y + (ly) * sc, z - (lx) * s + (lz) * c, o)
+    u16 pants = shade(body, 13), top = shade(body, 30), sleeve = shade(body, 27), shoe = shade(0x2108, 28), hair = 0x1CA3;
+    float fz[2], fy[2], kz[2], ky[2];
+    for (int k = 0; k < 2; k++) { float a = k ? -sw : sw, hx = k ? -0.11f : 0.11f; fz[k] = sinf(a) * 0.78f; fy[k] = 0.06f + (1 - cosf(a)) * 0.12f; kz[k] = sinf(a * 0.55f) * 0.42f + (a > 0 ? 0.05f : 0); ky[k] = 0.43f;
+        PPart *p = &P[np++]; WP(hx, 0.82f, 0, p->a); WP(hx, ky[k], kz[k], p->b); p->ra = (int)(0.09f * sc * 8192); p->rb = (int)(0.07f * sc * 8192); p->col = pants; p->t = 0; p->z = (p->a[2] + p->b[2]) / 2;
+        PPart *q = &P[np++]; WP(hx, ky[k], kz[k], q->a); WP(hx, fy[k], fz[k], q->b); q->ra = (int)(0.07f * sc * 8192); q->rb = (int)(0.055f * sc * 8192); q->col = pants; q->t = 0; q->z = (q->a[2] + q->b[2]) / 2;
+        PPart *f = &P[np++]; WP(hx, fy[k] + 0.03f, fz[k] + 0.03f, f->a); WP(hx, fy[k] + 0.03f, fz[k] + 0.17f, f->b); f->ra = (int)(0.075f * sc * 8192); f->rb = (int)(0.06f * sc * 8192); f->col = shoe; f->t = 0; f->z = (f->a[2] + f->b[2]) / 2 - 2; }
+    { PPart *p = &P[np++]; WP(0, 0.84f, 0, p->a); WP(0, 1.40f, 0, p->b); p->ra = (int)(0.2f * sc * 8192); p->rb = (int)(0.27f * sc * 8192); p->col = top; p->t = 0; p->z = (p->a[2] + p->b[2]) / 2; }
+    for (int k = 0; k < 2; k++) { float a = k ? sw : -sw, sx = k ? -0.27f : 0.27f, up = k ? armup * 0.35f : armup * 0.2f; up = armup * (k ? 0.5f : 0.3f);
+        float hz = sinf(a) * 0.5f + up * 0.55f, hy = 0.84f + (1 - up) * 0.0f + up * 0.55f - 0.0f; hy = 1.38f - 0.55f * cosf(a * 0.6f) * (1 - up * 0.6f) + up * 0.35f; float ez = hz * 0.45f, ey = 1.38f - 0.28f + up * 0.12f;
+        PPart *p = &P[np++]; WP(sx * 1.08f, 1.34f, 0, p->a); WP(sx * 1.08f, ey, ez, p->b); p->ra = (int)(0.065f * sc * 8192); p->rb = (int)(0.055f * sc * 8192); p->col = sleeve; p->t = 0; p->z = (p->a[2] + p->b[2]) / 2 + (k ? -1 : 1);
+        PPart *q = &P[np++]; WP(sx * 1.08f, ey, ez, q->a); WP(sx * 1.1f, hy, hz, q->b); q->ra = (int)(0.055f * sc * 8192); q->rb = (int)(0.045f * sc * 8192); q->col = skin; q->t = 0; q->z = (q->a[2] + q->b[2]) / 2 + (k ? -1 : 1); }
+    int ctr[3]; WP(0, 1.66f, 0.01f, ctr); int hr = (int)(0.17f * sc * 8192);
+    float fx = s, fzz = c, ex = camx / 8.0f - x, ez2 = camz / 8.0f - z; int front = (fx * ex + fzz * ez2) > 0;
+    for (int i = 1; i < np; i++) { PPart t = P[i]; int j = i; while (j > 0 && P[j - 1].z < t.z) { P[j] = P[j - 1]; j--; } P[j] = t; }
+    for (int i = 0; i < np; i++) pp_limb(P[i].a, P[i].b, P[i].ra, P[i].rb, P[i].col);
+    { int nk[3], nk2[3]; WP(0, 1.38f, 0, nk); WP(0, 1.52f, 0.01f, nk2); pp_limb(nk, nk2, (int)(0.06f * sc * 8192), (int)(0.06f * sc * 8192), shade(skin, 26)); }
+    pp_disc(ctr, hr, skin, 0);
+    if (front) { pp_disc(ctr, hr, hair, 1); int e[3], d = hr * 4 / 10; e[2] = ctr[2] - 1; e[0] = ctr[0] - d; e[1] = ctr[1] - hr / 10; pp_disc(e, hr / 7 + 1, 0x0821, 0); e[0] = ctr[0] + d; pp_disc(e, hr / 7 + 1, 0x0821, 0); }
+    else pp_disc(ctr, hr + 1, hair, 0);
+    #undef WP
 }
 typedef struct { int key; short kind, idx; } Item;
 static Item items[MAXB + 2 * MAXE + 80]; static int nitems;

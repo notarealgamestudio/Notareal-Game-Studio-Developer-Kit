@@ -8,7 +8,7 @@ function wrestle64Panel(box) {
     const setNum = (k, v) => { C[k] = v; dirty = true; };
     const selC = (k, label, opts, val) => el('label', {}, label + ' ', el('select', { onchange: e => setNum(k, +e.target.value) }, ...opts.map(([v, n]) => { const o = el('option', { value: v }, n); if ((+val()) === +v) o.selected = true; return o; })));
     const rules = C.rules;
-    const title = (P.meta && P.meta.title) || C.title || 'Notareal Wrestling 64';
+    const title = (P.meta && P.meta.title) || C.title || 'Squared Circle Icons';
     const preset = (w, id) => {
         const f = WM.finisherIndex(w);
         const set = {

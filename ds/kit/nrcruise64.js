@@ -71,7 +71,7 @@ C.STAGES = [
       outro: 'You crossed the line first. Calloway hands over the keys, and the Black Comet is yours. Coast to Coast champion.',
       pieces: [[36,0,0,0,sc(1,1)],[22,18,0,0,sc(1,4)],[18,-20,4,0,sc(4,1)],[34,0,6,K,sc(1,1)],[10,0,0,R,sc(1,1)],[8,0,0,G,sc(0,0)],[30,0,-4,0,sc(1,6)],[16,36,0,0,sc(4,4)],[16,-36,0,0,sc(4,4)],[28,0,0,K,sc(1,1)],[22,0,8,0,sc(2,2)],[10,0,0,R,sc(1,1)],[8,0,0,G,sc(0,0)],[30,0,-6,0,sc(1,1)],[16,-30,0,K,sc(4,1)],[16,40,0,0,sc(1,4)],[34,0,0,0,sc(1,1)],[10,0,0,R,sc(1,1)],[9,0,0,G,sc(0,0)],[26,0,0,K,sc(1,1)],[18,-18,4,0,sc(1,2)],[50,0,0,0,sc(6,6)]] }
 ];
-C.DEFAULT = { title: 'COAST TO COAST', difficulty: 1, units: 0, cars: C.CARS, stages: C.STAGES };
+C.DEFAULT = { title: 'GET AWAY DRIVERS', difficulty: 1, units: 0, cars: C.CARS, stages: C.STAGES };
 
 const wstr = (dst, off, s, n) => { const t = String(s == null ? '' : s).slice(0, n - 1); for (let i = 0; i < t.length; i++) dst[off + i] = t.charCodeAt(i) & 127; };
 const rstr = (b, off, n) => String.fromCharCode(...b.slice(off, off + n)).replace(/\0.*$/, '');
@@ -87,7 +87,7 @@ C.encode = G => {
     stages.forEach(s => { size += C.STAGE_HEAD + C.PIECE_BYTES * Math.min(C.MAX_PIECES, s.pieces.length); });
     const out = new Uint8Array(size), dv = new DataView(out.buffer);
     out.set([...'CR64'].map(c => c.charCodeAt(0)), 0); out[4] = C.VERSION; out[5] = cars.length; out[6] = stages.length;
-    out[7] = clamp(G.difficulty == null ? 1 : G.difficulty, 0, 2); out[8] = G.units ? 1 : 0; wstr(out, 9, G.title || 'COAST TO COAST', 23);
+    out[7] = clamp(G.difficulty == null ? 1 : G.difficulty, 0, 2); out[8] = G.units ? 1 : 0; wstr(out, 9, G.title || 'GET AWAY DRIVERS', 23);
     let o = C.HEAD_BYTES;
     cars.forEach(c => {
         wstr(out, o, c.name, 16); out[o + 16] = clamp(c.style, 0, 5); out[o + 17] = clamp(c.top, 40, 160); out[o + 18] = clamp(c.accel, 10, 100);

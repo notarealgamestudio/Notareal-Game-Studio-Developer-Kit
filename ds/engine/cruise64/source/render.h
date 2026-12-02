@@ -450,26 +450,47 @@ static void render_frame(const Race *R, int cammode, float dt) {
     PROF_BEGIN(); weather_fx(R); PROF_END(4);
 }
 
-/* ---------- HUD ---------- */
+/* ---------- HUD (Cruis'n World layout) ---------- */
+/* big slanted outlined text built from the 8x8 font; sc = pixel size */
+static void txt_it(int x, int y, const char *s, u16 c, u16 oc, int sc) {
+    for (; *s; s++, x += 7 * sc) { int ch = (unsigned char)*s; if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch <= 32 || ch > 127) continue; const unsigned char *g = font_bin + (ch - 32) * 64;
+        for (int pass = 0; pass < 2; pass++) for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) { if (!g[j * 8 + i]) continue; int sx = x + i * sc + (7 - j) * sc / 3, sy = y + j * sc;
+            if (pass == 0) box(sx - 1, sy - 1, sc + 2, sc + 2, oc); else box(sx, sy, sc, sc, c); } }
+}
+static int txt_w(const char *s, int sc) { return (int)strlen(s) * 7 * sc; }
+static void plate(int x, int y, int w, int h) { dim_box(x, y, w, h); box(x, y, w, 1, art_rgb(31, 26, 4)); box(x, y + h - 1, w, 1, art_rgb(14, 10, 2)); }
 static void hud(const Race *R, int units, int cammode) {
     const Racer *p = &R->r[race_human(R)]; (void)cammode; char b[48]; float mph = p->v / 0.447f; int spd = units ? (int)(mph * 1.609f) : (int)mph;
-    /* speedo panel */
-    dim_box(214, 190, 104, 48); box(214, 190, 104, 1, art_rgb(20, 20, 24)); box(214, 190, 1, 48, art_rgb(20, 20, 24));
-    snprintf(b, sizeof b, "%03d", spd > 999 ? 999 : spd); txt_sh(222, 196, b, art_rgb(31, 31, 31), 4); txt_sh(284, 216, units ? "KMH" : "MPH", art_rgb(24, 26, 31), 1);
-    float top = car_vtop(&R->G->cars[p->car]) * 1.22f; int on = (int)(fclampf(p->v / top, 0, 1) * 24);
-    for (int i = 0; i < 24; i++) { u16 c = i < 14 ? art_rgb(6, 28, 8) : i < 20 ? art_rgb(30, 26, 4) : art_rgb(31, 5, 3); box(220 + i * 4, 230, 3, 6, i < on ? c : art_rgb(6, 6, 8)); }
-    /* nitro */
-    dim_box(6, 208, 86, 28); txt_sh(10, 211, "NITRO", art_rgb(26, 28, 31), 1); for (int i = 0; i < 20; i++) box(10 + i * 4, 222, 3, 8, i < (int)(p->nitro * 20 + 0.5f) ? ((FRAMEN & 4) && p->nitro_on ? art_rgb(31, 31, 20) : art_rgb(8, 22, 31)) : art_rgb(5, 6, 9));
-    /* time, position, score */
-    dim_box(6, 6, 96, 34); txt_sh(10, 9, "TIME", art_rgb(26, 28, 31), 1); snprintf(b, sizeof b, "%d", (int)ceilf(R->time_left)); txt_sh(52, 9, b, R->time_left < 10 && (FRAMEN & 8) ? art_rgb(31, 4, 3) : art_rgb(31, 30, 8), 3);
-    snprintf(b, sizeof b, "%d", (int)R->score); txt_sh(10, 30, "SCORE", art_rgb(26, 28, 31), 1); txt_sh(58, 30, b, art_rgb(31, 31, 31), 1);
-    dim_box(250, 6, 64, 34); txt_sh(254, 9, "POS", art_rgb(26, 28, 31), 1); snprintf(b, sizeof b, "%d", R->place); txt_sh(284, 9, b, R->place <= 3 ? art_rgb(31, 30, 8) : art_rgb(31, 31, 31), 3);
-    snprintf(b, sizeof b, "OF %d", CR_RACERS); txt_sh(268, 30, b, art_rgb(22, 24, 29), 1);
-    /* progress strip */
-    { int x0 = 112, w = 126, y = 12; box(x0, y, w, 3, art_rgb(5, 6, 9)); float len = R->T->finish * CR_DS; for (int c = 0; c < R->T->ncheck; c++) box(x0 + (int)(R->T->check[c] * CR_DS / len * w), y - 2, 1, 7, art_rgb(8, 24, 10));
-      for (int i = 0; i < CR_RACERS; i++) { int x = x0 + (int)(fclampf(R->r[i].s / len, 0, 1) * w); box(x - 1, y - 1, 3, 5, R->r[i].human ? art_rgb(31, 30, 6) : art_rgb(24, 6, 5)); } }
-    if (R->msg_t > 0 && R->state != RS_COUNT) txt_c(160, 62, R->msg, art_rgb(31, 30, 8), 2);
-    if (R->state == RS_COUNT) { int n = (int)ceilf(R->t_state); if (n >= 1 && n <= 3) { snprintf(b, sizeof b, "%d", n); txt_c(160, 78, b, n == 1 ? art_rgb(31, 28, 5) : art_rgb(31, 6, 4), 8); } }
-    if (R->state == RS_RACE && p->air && p->y > 1.0f) { if (p->flips > 0) snprintf(b, sizeof b, "AIR  FLIPS %d", p->flips); else snprintf(b, sizeof b, "AIR"); txt_c(160, 100, b, art_rgb(31, 31, 31), 2); }
+    u16 WH = art_rgb(31, 31, 31), YL = art_rgb(31, 28, 4), RD = art_rgb(31, 5, 3), BK = art_rgb(1, 1, 3), LB = art_rgb(22, 26, 31);
+    /* ELAPSED plate (top-left) */
+    { int el = (int)R->elapsed; plate(6, 6, 86, 26); txt(10, 9, "ELAPSED", LB, 1); snprintf(b, sizeof b, "%d:%02d", el / 60, el % 60); txt_it(12, 18, b, WH, BK, 2); snprintf(b, sizeof b, "%d", (int)R->score); txt(62, 22, b, YL, 1); }
+    /* TIME countdown (top-centre) */
+    { int tl = (int)ceilf(R->time_left); u16 tc = (R->time_left < 10 && (FRAMEN & 8)) ? RD : YL; snprintf(b, sizeof b, "%d", tl); txt_it(160 - txt_w(b, 4) / 2, 6, b, tc, BK, 4); txt_c(160, 40, "TIME", LB, 1); }
+    /* place (top-right, big red slanted) */
+    { static const char *sfx[] = { "th", "st", "nd", "rd" }; int pl = R->place < 1 ? 1 : R->place; int k = (pl % 100 >= 11 && pl % 100 <= 13) ? 0 : (pl % 10 >= 1 && pl % 10 <= 3 ? pl % 10 : 0);
+      snprintf(b, sizeof b, "%d", pl); int w = txt_w(b, 5); txt_it(314 - w - txt_w(sfx[k], 2), 6, b, pl <= 3 ? YL : RD, BK, 5); txt_it(314 - txt_w(sfx[k], 2), 12, sfx[k], WH, BK, 2); snprintf(b, sizeof b, "OF %d", CR_RACERS); txt(282, 48, b, LB, 1); }
+    /* MPH (bottom-left) */
+    { plate(6, 196, 78, 38); snprintf(b, sizeof b, "%d", spd > 999 ? 999 : spd); txt_it(12, 200, b, WH, BK, 3); txt(12, 224, units ? "KPH" : "MPH", LB, 1);
+      for (int i = 0; i < 6; i++) box(46 + i * 6, 225, 5, 6, i < (int)(p->nitro * 6 + 0.5f) ? ((FRAMEN & 4) && p->nitro_on ? art_rgb(31, 31, 20) : art_rgb(8, 22, 31)) : art_rgb(5, 6, 9)); }
+    /* RPM arc + gear (bottom-right) */
+    { int cx = 282, cy = 222, rr = 26; float top = car_vtop(&R->G->cars[p->car]) * 1.22f; float ratio = fclampf(p->v / top, 0, 1); int gear = 1 + (int)(ratio * 4.99f); float within = ratio * 5.0f - (gear - 1); float rpm = fclampf(0.35f + within * 0.65f, 0, 1); if (R->state == RS_COUNT) rpm = 0.3f + 0.1f * ((FRAMEN >> 1) & 1);
+      dim_box(cx - 34, cy - 34, 68, 46);
+      for (int i = 0; i <= 28; i++) { float a = 3.14159f * (1.0f - i / 28.0f); int x = cx + (int)(cosf(a) * rr), y = cy - (int)(sinf(a) * rr); u16 c = i < 18 ? art_rgb(6, 28, 8) : i < 24 ? art_rgb(30, 26, 4) : RD; if (i > (int)(rpm * 28)) c = art_rgb(7, 7, 9); box(x - 1, y - 1, 3, 3, c); }
+      { float a = 3.14159f * (1.0f - rpm); for (int k = 4; k < rr - 4; k++) put(cx + (int)(cosf(a) * k), cy - (int)(sinf(a) * k), WH); }
+      snprintf(b, sizeof b, "%d", gear); txt_c(cx, cy - 12, b, YL, 2); txt_c(cx, cy + 2, "AUTO", LB, 1); }
+    /* minimap strip (right, vertical) */
+    { int x0 = 306, y0 = 62, h = 100; float len = R->T->finish * CR_DS; box(x0 - 3, y0 - 4, 10, h + 8, art_rgb(3, 3, 6)); box(x0, y0, 4, h, art_rgb(10, 10, 12)); box(x0 + 1, y0, 2, h, art_rgb(18, 18, 20));
+      for (int c = 0; c < R->T->ncheck; c++) box(x0 - 2, y0 + h - (int)(R->T->check[c] * CR_DS / len * h), 8, 1, art_rgb(8, 24, 10));
+      for (int i = 0; i < CR_RACERS; i++) { int y = y0 + h - (int)(fclampf(R->r[i].s / len, 0, 1) * h); if (!R->r[i].human) box(x0, y - 1, 4, 3, art_rgb(24, 6, 5)); }
+      { int y = y0 + h - (int)(fclampf(p->s / len, 0, 1) * h); box(x0 - 2, y - 2, 8, 5, YL); box(x0 - 1, y - 1, 6, 3, BK); } }
+    /* message / stage card */
+    if (R->msg_t > 0 && R->state != RS_COUNT) txt_it(160 - txt_w(R->msg, 2) / 2, 62, R->msg, YL, BK, 2);
+    /* start gantry: four lights + SET banner */
+    if (R->state == RS_COUNT) { int n = (int)ceilf(R->t_state); int lit = n >= 3 ? 1 : n == 2 ? 2 : n == 1 ? 3 : 4; const char *w = n >= 3 ? "READY" : n == 2 ? "SET" : "GO";
+      box(112, 58, 96, 22, art_rgb(4, 4, 6)); box(112, 58, 96, 1, art_rgb(20, 20, 22));
+      for (int i = 0; i < 4; i++) { u16 c = i >= lit ? art_rgb(6, 6, 8) : (i < 3 ? RD : art_rgb(6, 31, 8)); if (lit == 4) c = art_rgb(6, 31, 8); box(120 + i * 22, 62, 14, 14, art_rgb(2, 2, 3)); box(122 + i * 22, 64, 10, 10, c); }
+      txt_it(160 - txt_w(w, 4) / 2, 88, w, n == 1 ? YL : RD, BK, 4);
+      if (R->t_state > 2.2f && R->st) { const char *nm = R->st->name; txt_it(160 - txt_w(nm, 2) / 2, 130, nm, WH, BK, 2); } }
+    if (R->state == RS_RACE && p->air && p->y > 1.0f) { if (p->flips > 0) snprintf(b, sizeof b, "AIR  FLIPS %d", p->flips); else snprintf(b, sizeof b, "AIR"); txt_it(160 - txt_w(b, 2) / 2, 100, b, WH, BK, 2); }
 }
 #endif

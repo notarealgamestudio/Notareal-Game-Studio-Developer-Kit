@@ -55,7 +55,7 @@ static int NROSTER;
 static void default_data(void) {
     memset(&H, 0, sizeof H); memcpy(H.magic, "WR64", 4); H.version = 1; H.wrestler_count = 4;
     H.match_type = WR_SINGLES; H.arena = 0; H.difficulty = 1; H.time_minutes = 5;
-    H.rules = 1 | 2 | 4 | 8; strcpy(H.title, "NOTAREAL WRESTLING 64");
+    H.rules = 1 | 2 | 4 | 8; strcpy(H.title, "SQUARED CIRCLE ICONS");
     H.ring_r = 24; H.ring_g = 8; H.ring_b = 10; H.mat_r = 8; H.mat_g = 18; H.mat_b = 30;
     H.rope_r = 30; H.rope_g = 24; H.rope_b = 8; H.apron_r = 12; H.apron_g = 12; H.apron_b = 16;
     H.crowd = 1; H.lights = 1; H.logo = 1;

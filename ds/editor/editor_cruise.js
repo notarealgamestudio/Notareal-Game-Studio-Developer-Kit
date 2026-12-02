@@ -26,7 +26,7 @@ function cruiseTab(main) {
     const para = (label, obj, key, max) => el('label', { style: 'display:block;margin:4px 0' }, label, el('textarea', { rows: 2, style: 'width:100%', maxlength: max, oninput: e => { obj[key] = e.target.value.slice(0, max); dirty = true; } }, obj[key] || ''));
     const rowSel = (list, at, set) => el('div', { class: 'row wrap' }, ...list.map((it, i) => el('button', { class: 'mini' + (i === at ? ' on' : ''), onclick: () => set(i) }, it.name || ('row ' + i))));
 
-    box.append(el('h2', {}, 'NOTAREAL Cruise 64'),
+    box.append(el('h2', {}, 'Get Away Drivers'),
         el('p', { class: 'hint' }, 'A true-3D N64 racer. Your cars, roads, weather and story are packed into the game and the export patches them into the studio\'s Cruise 64 ROM. A road piece is [length in 8 m units, curve (+ right), hill (+ up), flags, scenery]; flags add up: ramp 1, gap 2, tunnel 4, bridge 8, walls 16, checkpoint 32, narrow 64; scenery is a left and a right pick (the engine\'s ' + C.SCENERY.length + ' kinds) packed as left + right × 16.'));
 
     /* ---- the game ---- */

@@ -159,7 +159,7 @@ W.DEFAULT_MOVES = [0, 2, 6, 7, 8, 9, 11, 13, 16, 18, 4, 22];
  * studio engine and the PC export read, and the Fight tab writes them into the project. */
 W.FEEL_DEFAULT = () => ({ stamina: true, weapons: true, wakeTaunt: true, blood: true, camStyle: 1, ramp: true, barricades: true, rig: true, matLogo: true, signs: true, reversal: 1 });
 W.DEFAULT = () => ({
-    title: 'Notareal Wrestling 64', matchType: 0, arena: 0, difficulty: 1, minutes: 5,
+    title: 'Squared Circle Icons', matchType: 0, arena: 0, difficulty: 1, minutes: 5,
     rules: { ropeBreak: true, reversals: true, limbDamage: true },
     colors: { ring: [24, 8, 10], mat: [8, 18, 30], rope: [30, 24, 8], apron: [12, 12, 16] },
     crowd: 1, lights: 1, logo: 1, feel: W.FEEL_DEFAULT()
@@ -627,7 +627,7 @@ W.encode = (P) => {
     hdr[7] = int(cfg.arena, 0, 2, 0); hdr[8] = int(cfg.difficulty, 0, 2, 1); hdr[9] = int(cfg.minutes, 1, 30, 5);
     hdr[10] = (cfg.rules.ropeBreak ? 1 : 0) | (cfg.rules.countOut ? 2 : 0) | (cfg.rules.reversals ? 4 : 0) | (cfg.rules.limbDamage ? 8 : 0);
     hdr[11] = cfg.matchType === 2 ? 2 : 0;
-    wstr(hdr, 12, P.meta && P.meta.title || cfg.title || 'Notareal Wrestling 64', 32);
+    wstr(hdr, 12, P.meta && P.meta.title || cfg.title || 'Squared Circle Icons', 32);
     /* the engine's rgb() masks each channel with 31, so the header must carry 5-bit values, not 0..255 bytes */
     const col = W.normColors(cfg.colors || W.DEFAULT().colors);
     ['ring', 'mat', 'rope', 'apron'].forEach((k, i) => { const c = col[k] || [0, 0, 0]; hdr[44 + i * 3] = c[0]; hdr[45 + i * 3] = c[1]; hdr[46 + i * 3] = c[2]; });

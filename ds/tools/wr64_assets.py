@@ -329,7 +329,7 @@ def make_tron(w=160, h=64):
     sc = sc.filter(ImageFilter.GaussianBlur(S * 2)); im.paste(sc.crop((int(W * 0.04), int(H * 0.08), int(W * 0.96), int(H * 0.92))), (int(W * 0.04), int(H * 0.08)))
     d = ImageDraw.Draw(im); f = font(H * 0.34)
     for dx, col in ((S * 3, (0, 0, 0)), (0, (250, 240, 200))): d.text((W * 0.5 + dx, H * 0.5 + dx), 'NOTAREAL', font=f, fill=col, anchor='mm')
-    d.text((W * 0.5, H * 0.74), 'WRESTLING 64', font=font(H * 0.17), fill=(230, 60, 40), anchor='mm')
+    d.text((W * 0.5, H * 0.74), 'SQUARED CIRCLE ICONS', font=font(H * 0.12), fill=(230, 60, 40), anchor='mm')
     return down(im, w, h)
 def make_apron(w=128, h=32):          # indexed: 1 ring colour, 2 apron colour, 3 dark, 4 white, 5 black
     def fn(d, W, H):

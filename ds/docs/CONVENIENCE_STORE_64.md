@@ -1,5 +1,9 @@
 # CONVENIENCE STORE 64
 
+**Console: Nintendo 64** (plus a PlayStation build from the same C core). It is not a DS game — the `ds/` folder is
+the program's root directory, named from the studio's DS-first days, not the console a game targets; the DS 3D engine
+has no store mode (`kit/nrworld3d.js`).
+
 The official name of the game is **CONVENIENCE STORE 64**. It runs on the same software-rendered 3D engine as the
 other console worlds (`engine/w3soft`), in **store mode** (`source/w3store.h`, `source/w3storehud.h`), exported by the
 kit as a normal `store3d` project for **Nintendo 64** or **PlayStation**, and built on a PC host for testing.

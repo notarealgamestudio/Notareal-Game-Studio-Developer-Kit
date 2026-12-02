@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------ store builder (shown in the 3D level builder tab when the project is the store job sim)
-   Your own store: products with names and prices, shelves placed on a floor plan, the counter / register, outside props. Stored in P.arcade.cfg.store; the PC / Xbox store engine plays it. */
+   Your own store: products with names and prices, shelves placed on a floor plan, the counter / register, outside props. Stored in P.arcade.cfg.store; the 3D store engine (N64 / PlayStation, and the PC host build) plays it. */
 const SB = { tool: 'shelf', prod: null, face: -1, len: 7, decor: 'dumpster' };
 function storeInit() {
     const A = P.arcade; A.cfg = A.cfg || {}; if (!A.cfg.store) A.cfg.store = NRStore.DEFAULT_STORE(); const s = A.cfg.store;

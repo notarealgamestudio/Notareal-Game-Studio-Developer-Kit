@@ -60,4 +60,4 @@ node ../tests/test_tools.js        # the assistant tool registry
 
 CI runs the same suites plus the DS build, DeSmuME and Windows package jobs (`.github/workflows/devkit.yml`).
 
-See `ds/STATUS_AND_REMAINING.md` for release-by-release notes and the honest list of what is not verified. Please report bugs as GitHub issues.
+See `ds/docs/STATUS_AND_REMAINING.md` for release-by-release notes and the honest list of what is not verified. Please report bugs as GitHub issues.

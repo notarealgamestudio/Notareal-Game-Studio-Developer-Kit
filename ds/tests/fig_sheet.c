@@ -10,15 +10,22 @@
 static void emit(const FV *p, int n, unsigned short col, void *ud) { (void)ud; V3 q[10]; for (int i = 0; i < n && i < 10; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly(q, n, col); }
 #define PI_F 3.14159265f
 static WrMatch M;
-static unsigned short TESTFACE[FACE_W*FACE_H];
+static unsigned short TESTFACE[FACE_W*FACE_H], TESTSHIRT[SHIRT_W*SHIRT_H];
+static void emit_tex(const FV *p, const float (*uv)[2], int n, const unsigned short *tex, int tw, int th, int lit, void *ud) { (void)ud; V3 q[10]; for (int i = 0; i < n && i < 10; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly_tex(q, uv, n, tex, tw, th, lit); }
 static FigLook look(int fem, int variant) {
     FigLook l; memset(&l, 0, sizeof l);
     l.skin = fem ? 0xDF5E : 0xB637; l.hair = variant ? 0xCA31 : 0x8843; l.top = fem ? 0x8000 | 28 | (4 << 5) | (10 << 10) : 0x8000 | 6 | (12 << 5) | (26 << 10);
     l.pants = fem ? 0x8000 | 26 | (4 << 5) | (8 << 10) : 0x8000 | 24 | (4 << 5) | (6 << 10); l.boots = 0x8000 | 3 | (3 << 5) | (4 << 10); l.accent = 0x8000 | 30 | (24 << 5) | (6 << 10);
     l.hairstyle = fem ? 2 : variant; l.female = fem; l.topkind = fem ? 1 : 0; l.bulk = fem ? 0.95f : 1.2f; l.height = fem ? 0.95f : 1.02f;
-    for (int x = 1; x < 9; x++) { TESTFACE[3*FACE_W+x] = 0x8000|28|(3<<5)|(3<<10); TESTFACE[4*FACE_W+x] = 0x7fff; }   /* war paint band */
-    for (int y = 6; y < 10; y++) for (int x = 2; x < 8; x++) TESTFACE[y*FACE_W+x] = 0x8000|2|(2<<5)|(3<<10);
-    l.faceimg = TESTFACE; l.muscle = variant ? 1.35f : 1.0f; l.pkind = 3; l.pcol = 0x8000|28|(3<<5)|(3<<10);
+    for (int y = 0; y < FACE_H; y++) for (int x = 0; x < FACE_W; x++) { unsigned short c = 0x8000 | 27 | (19 << 5) | (14 << 10);
+        if (y >= 13 && y <= 15 && ((x >= 6 && x <= 11) || (x >= 20 && x <= 25))) c = 0x8000 | 2 | (2 << 5) | (3 << 10);
+        if (y >= 13 && y <= 14 && ((x >= 8 && x <= 9) || (x >= 22 && x <= 23))) c = 0x7fff;
+        if (y >= 9 && y <= 10 && ((x >= 5 && x <= 12) || (x >= 19 && x <= 26))) c = 0x8000 | 8 | (5 << 5) | (4 << 10);
+        if (y >= 19 && y <= 22 && x >= 14 && x <= 17) c = 0x8000 | 22 | (15 << 5) | (11 << 10);
+        if (y >= 25 && y <= 26 && x >= 10 && x <= 21) c = 0x8000 | 18 | (6 << 5) | (6 << 10);
+        TESTFACE[y*FACE_W+x] = c; }
+    for (int y = 0; y < SHIRT_H; y++) for (int x = 0; x < SHIRT_W; x++) { unsigned short c = 0x8000 | 4 | (10 << 5) | (24 << 10); int cx = x - 16, cy = y - 14; if (cx*cx/2 + cy*cy < 70) c = 0x7fff; if (cx*cx/2 + cy*cy < 30) c = 0x8000 | 28 | (3 << 5) | (3 << 10); if (y > 27) c = 0x8000 | 2 | (6 << 5) | (16 << 10); TESTSHIRT[y*SHIRT_W+x] = c; }
+    l.faceimg = TESTFACE; l.shirtimg = fem ? 0 : TESTSHIRT; l.topkind = fem ? 1 : 1; l.muscle = variant ? 1.35f : 1.0f; l.pkind = 0; l.pcol = 0x8000|28|(3<<5)|(3<<10);
     return l;
 }
 static void clear(int x0, int y0, int w, int h) { for (int y = y0; y < y0 + h; y++) for (int x = x0; x < x0 + w; x++) if (x < SW && y < SH) fb[y * SW + x] = 0x8000 | (6 << 10) | (4 << 5) | 4; }
@@ -44,6 +51,12 @@ static void save(const char *p) {
 int main(int argc, char **argv) {
     int sheet = argc > 2 ? atoi(argv[2]) : 0;
     clear(0, 0, SW, SH);
+    fig_tex_hook = emit_tex;
+    if (sheet == 99) {   /* close-up of the head and chest: textured face and shirt */
+        begin(); M.frames = 30; M.f[0].x = -0.35f; M.f[1].x = 0.35f; M.f[0].yaw = 0; M.f[1].yaw = 0.5f;
+        clear(0, 0, SW, SH); ground(); setcam(0, 1.55f, 2.1f, 0.0f);
+        draw(0); draw(1); save(argv[1]); return 0;
+    }
     if (sheet == 0) {
         struct { int st, mv, t; int who; } C[10] = {
             { FS_IDLE, 0, 0, 0 }, { FS_WALK, 0, 0, 0 }, { FS_RUN, 0, 0, 0 }, { FS_STRIKE, 0, 6, 0 }, { FS_STRIKE, 2, 14, 0 },

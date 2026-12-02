@@ -608,7 +608,7 @@ W.songParse = bytes => {
 };
 
 /* the face image the ROM paints on the head: the 32 x 36 face area of a 64 x 64 RGB555 face wrap (eyes at row 31.5), box-filtered to FACE_W x FACE_H, little-endian u16 */
-W.FACE_W = 16; W.FACE_H = 16;
+W.FACE_W = 32; W.FACE_H = 32;
 W.faceImage = raw => {
     const out = new Uint8Array(W.FACE_W * W.FACE_H * 2);
     for (let dy = 0; dy < W.FACE_H; dy++) for (let dx = 0; dx < W.FACE_W; dx++) {

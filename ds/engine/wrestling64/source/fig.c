@@ -304,6 +304,9 @@ static void limb(FV a, FV b, float ra, float rb, int cap, unsigned short col) {
     prism(v_sub(a, v_mul(ax, ra * 0.5f)), v_add(b, v_mul(ax, rb * 0.5f)), u, v, ra, ra, rb, rb, 10, cap, col);
 }
 
+FigEmitTex fig_tex_hook;
+typedef struct { FV q[4]; float uv[4][2]; const unsigned short *tex; int w, h, lit; } TexQ;   /* a textured quad built in body space, emitted after the part it sits on */
+static TexQ tq[24]; static int ntq, tq_after;
 static const float UA = 0.30f, FA = 0.27f, TH = 0.46f, SH = 0.45f;
 static FV ldir(M3 R, float sh, float roll, float side) { M3 r = m_mul(R, m_mul(m_rz(side * roll * D2R), m_rx(sh * D2R))); return m_app(r, (FV){ 0, -1, 0 }); }
 
@@ -339,6 +342,7 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
     prism(W, a1, ax, az, (0.135f + 0.012f * mu) * sc * (0.95f + 0.05f * bulk) * (1 - 0.08f * fem), 0.1f * sc, (0.15f + 0.012f * mu) * sc * (0.95f + 0.05f * bulk) * (1 - 0.08f * fem), 0.108f * sc, 10, 0, sk_body);
     FV a2 = v_add(a1, m_app(Rt, (FV){ 0, 0.30f * sc, 0 }));
     float chest_rz = (0.118f + 0.01f * bulk + 0.012f * (mu - 1)) * sc;
+    ntq = 0; tq_after = np;   /* the chest prism is the next part: textured quads for it are emitted right after it */
     prism(a1, a2, ax, az, 0.165f * sc * (0.95f + 0.05f * bulk), chest_rz, chw * (1.0f + 0.04f * bulk), chest_rz * 0.98f, 10, 1, lk->topkind && !lk->female ? lk->top : sk_body);
     /* pecs, lats and traps: the muscle that gives the body its shape (the male build; women keep a smoother line) */
     { unsigned short mc = lk->topkind && !lk->female ? lk->top : sk_body; float mk = (1 - 0.55f * fem) * mu;
@@ -363,6 +367,17 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
             prism(b0, a2, ax, az, 0.17f * sc * (0.95f + 0.05f * bulk), chest_rz * 1.04f, chw * 1.04f, chest_rz * 1.02f, 8, 0, lk->top);
         }
     }
+    if (lk->shirtimg && fig_tex_hook) {                  /* clothing image: strips following the chest ellipse, each a textured quad */
+        const int NS = 8; float x_r = chw * (1.0f + 0.04f * bulk) * 1.015f, z_r = chest_rz * 0.98f * 1.03f;
+        for (int side = 0; side < 2; side++) for (int k = 0; k < NS; k++) {
+            float t0 = -0.85f + 1.7f * k / NS, t1 = -0.85f + 1.7f * (k + 1) / NS, sg = side ? -1.0f : 1.0f;
+            float xa = x_r * sinf(t0), za = sg * z_r * cosf(t0), xb = x_r * sinf(t1), zb = sg * z_r * cosf(t1), yt = 0.34f * sc, yb = 0.04f * sc;
+            FV q[4] = { v_add(a1, m_app(Rt, (FV){ xa, yt, za })), v_add(a1, m_app(Rt, (FV){ xb, yt, zb })), v_add(a1, m_app(Rt, (FV){ xb, yb, zb })), v_add(a1, m_app(Rt, (FV){ xa, yb, za })) };
+            float u0 = (float)k / NS, u1 = (float)(k + 1) / NS; if (side) { u0 = 1 - u0; u1 = 1 - u1; }
+            float uvq[4][2] = { { u0, 0 }, { u1, 0 }, { u1, 1 }, { u0, 1 } };
+            if (ntq < 24) { TexQ *t = &tq[ntq++]; for (int z = 0; z < 4; z++) { t->q[z] = q[z]; t->uv[z][0] = uvq[z][0]; t->uv[z][1] = uvq[z][1]; } t->tex = lk->shirtimg; t->w = SHIRT_W; t->h = SHIRT_H; t->lit = 27; }
+        }
+    } else
     if (lk->pkind) {                                     /* printed art: a flat slab in the print colour on the chest (and back) */
         for (int side = 0; side < (lk->pkind == 3 ? 2 : 1); side++) {
             float zz = side ? -chest_rz * 1.0f : chest_rz * 1.0f; FV c = v_add(a1, m_app(Rt, (FV){ 0, 0.2f * sc, zz })); FV dz = v_mul(az, side ? -0.012f * sc : 0.012f * sc);
@@ -465,6 +480,7 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
         order[i] = i;
     }
     for (int i = 1; i < np; i++) { int k = order[i], j = i; while (j > 0 && parts[order[j - 1]].depth < parts[k].depth) { order[j] = order[j - 1]; j--; } order[j] = k; }
+    int tq_at = -1; for (int oi = 0; oi < np; oi++) if (order[oi] >= tq_after && order[oi] <= tq_after + 4) tq_at = oi;   /* the clothing image goes on after the last of the chest, pec and lat parts */
     FV L = v_norm((FV){ -0.35f, 0.85f, 0.55f });
     for (int oi = 0; oi < np; oi++) {
         Part *p = &parts[order[oi]]; int n = p->n;
@@ -490,7 +506,10 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
             int r = ((p->col & 31) * shd) >> 5, g = (((p->col >> 5) & 31) * shd) >> 5, b = (((p->col >> 10) & 31) * shd) >> 5;
             emit(vv, n, (unsigned short)(r | (g << 5) | (b << 10) | 0x8000), ud);
         }
-        if (order[oi] == 0) { }
+        if (oi == tq_at) for (int t = 0; t < ntq; t++) {    /* clothing image quads: same body-to-world transform as the parts */
+            FV w4[4]; for (int z = 0; z < 4; z++) { FV l = m_app(Rw, tq[t].q[z]); w4[z] = (FV){ px + l.x * cy + l.z * sy, l.y + lift, pz - l.x * sy + l.z * cy }; }
+            fig_tex_hook(w4, (const float (*)[2])tq[t].uv, 4, tq[t].tex, tq[t].w, tq[t].h, tq[t].lit, ud);
+        }
     }
     /* face: eyes, brows, mouth, drawn last on the head's front when it faces the camera */
     {
@@ -500,8 +519,12 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
         FV hxw = m_app(Rw, hxx); hxw = (FV){ hxw.x * cy + hxw.z * sy, hxw.y, -hxw.x * sy + hxw.z * cy };
         FV hyw = m_app(Rw, hy); hyw = (FV){ hyw.x * cy + hyw.z * sy, hyw.y, -hyw.x * sy + hyw.z * cy };
         if (v_dot(nz, (FV){ cam[0] - fcw.x, cam[1] - fcw.y, cam[2] - fcw.z }) > 0.05f) {
-            if (lk->faceimg) {                           /* the face image: one small quad per image pixel, laid on the front of the head */
-                float pw = 0.15f * sc / FACE_W, ph = 0.17f * sc / FACE_H; FV o0 = v_add(v_add(fcw, v_mul(hxw, -0.075f * sc)), v_mul(hyw, 0.065f * sc));
+            if (lk->faceimg && fig_tex_hook) {           /* the face image as one real textured quad on the front of the head */
+                FV o0 = v_add(v_add(fcw, v_mul(hxw, -0.075f * sc)), v_mul(hyw, 0.095f * sc)), dxv = v_mul(hxw, 0.15f * sc), dyv = v_mul(hyw, -0.17f * sc);
+                FV q[4] = { o0, v_add(o0, dxv), v_add(v_add(o0, dxv), dyv), v_add(o0, dyv) }; static const float uvq[4][2] = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
+                fig_tex_hook(q, uvq, 4, lk->faceimg, FACE_W, FACE_H, 30, ud);
+            } else if (lk->faceimg) {                    /* host sheet fallback: one small quad per image pixel */
+                float pw = 0.15f * sc / FACE_W, ph = 0.17f * sc / FACE_H; FV o0 = v_add(v_add(fcw, v_mul(hxw, -0.075f * sc)), v_mul(hyw, 0.075f * sc));
                 for (int py = 0; py < FACE_H; py++) for (int pxl = 0; pxl < FACE_W; pxl++) {
                     unsigned short c = lk->faceimg[py * FACE_W + pxl]; if (!c) continue;
                     FV a = v_add(v_add(o0, v_mul(hxw, pxl * pw)), v_mul(hyw, -py * ph));

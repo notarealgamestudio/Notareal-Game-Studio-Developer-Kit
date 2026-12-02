@@ -339,6 +339,24 @@ static u16 hair_color(int s) { static const u16 S[8] = { 0x8843, 0x8CA7, 0x950C,
 static void fig_emit(const FV *p, int n, unsigned short col, void *ud) {
     (void)ud; V3 q[10]; for (int i = 0; i < n && i < 10; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly(q, n, col);
 }
+static void fig_emit_tex(const FV *p, const float (*uv)[2], int n, const unsigned short *tex, int tw, int th, int lit, void *ud) {
+    (void)ud; V3 q[10]; for (int i = 0; i < n && i < 10; i++) q[i] = (V3){ p[i].x, p[i].y, p[i].z }; fill_poly_tex(q, uv, n, tex, tw, th, lit);
+}
+/* The clothing image of a wrestler: the top colour (bare chest = clear) with the printed art on it.  It is plain image
+ * data (SHIRT_W x SHIRT_H RGB555) that fig.c lays on the chest as a texture. */
+static u16 SHIRT_TMP[4][SHIRT_W * SHIRT_H]; static int shirt_ring;
+static const u16 *shirt_tex(const FigLook *l) {
+    u16 *t = SHIRT_TMP[shirt_ring++ & 3]; u16 base = (l->topkind && !l->female) ? l->top : (l->topkind ? l->top : 0), pc = l->pcol, pd = shade(pc, 22);
+    for (int y = 0; y < SHIRT_H; y++) for (int x = 0; x < SHIRT_W; x++) {
+        u16 c = base; int cx = x - SHIRT_W / 2, cy = y - SHIRT_H / 2 + 2;
+        if (base) { if (y > SHIRT_H - 5) c = shade(base, 24); if (x == 0 || x == SHIRT_W - 1) c = shade(base, 26); }   /* hem and side seams */
+        if (l->pkind == 1 && cx * cx / 2 + cy * cy < 60) c = (cx * cx / 2 + cy * cy < 28) ? pc : pd;                  /* round logo */
+        else if (l->pkind == 2 && y > 9 && y < 14) c = pc;                                                          /* chest stripe */
+        else if (l->pkind == 3 && ((cx > -7 && cx < 7 && cy > -8 && cy < 5) || (y > 20 && y < 23))) c = ((cx > -4 && cx < 4 && cy > -5 && cy < 2) ? pd : pc);   /* block logo + hem stripe */
+        t[y * SHIRT_W + x] = c;
+    }
+    return t;
+}
 static FigLook look_of(const WrWrestler *w) {
     FigLook l; memset(&l, 0, sizeof l);
     l.skin = skin_color(w->skin); l.hair = hair_color(w->hairc);
@@ -347,6 +365,7 @@ static FigLook look_of(const WrWrestler *w) {
     l.hairstyle = w->hair & 7; l.female = w->sex ? 1 : 0; l.topkind = (w->sex || w->top) ? 1 : 0;
     l.bulk = (w->sex ? 0.92f : 1.08f) + w->weight_class * 0.07f; l.height = (w->sex ? 0.95f : 1.0f) + w->weight_class * 0.02f;
     { static const float MUF[4] = { 1.0f, 0.85f, 1.15f, 1.35f }; int bd = w->pad[1] & 3; l.muscle = MUF[bd]; l.pkind = (w->pad[1] >> 2) & 3; l.pcol = TRUNKS[(((w->pad[1] >> 4) & 15) * 2) & 31]; l.faceimg = face_img(w->pad[0] >> 4); { long ix = (long)(w - ROSTER); if (ix >= 0 && ix < NROSTER && ix < 16 && FACE_HAS[ix] && !(w->pad[0] >> 4)) l.faceimg = FACE_WRAP[ix]; } }   /* pad[1]: build | print kind << 2 | print colour << 4 (pad[0] is the unlock slot) */
+    if (l.pkind) l.shirtimg = shirt_tex(&l);
     return l;
 }
 static void draw_man(int i) {
@@ -702,7 +721,7 @@ int main(void) {
     display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_DISABLED);
     joypad_init(); audio_init(28800, 4);   /* the AKI cartridges run 28,800 Hz; the DAC divider is 1690 */
     notareal_splash_cpu();
-    load_game_data(); load_face_wraps(); save_load(); custom_slot();
+    load_game_data(); load_face_wraps(); fig_tex_hook = fig_emit_tex; save_load(); custom_slot();
     MUSIC = gamedata_section("AKIM", &MUSIC_LEN);
     music("MENU");
     G.p1 = 0; G.p2 = 1; G.type = H.match_type < WR_MATCH_TYPES ? H.match_type : WR_SINGLES;

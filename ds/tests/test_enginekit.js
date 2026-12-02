@@ -16,10 +16,18 @@ ok(inv.byId.ds_basketball.kind === 'rom-no-kit', 'DS basketball is a built ROM w
 /* the ROM in the tree must really be a DS cartridge: built here, and its header checks out */
 const basketRom = require('fs').readFileSync('../engine/basketball/nr_basketball.nds'), basketVal = require('../kit/nrplatform.js').validate(basketRom);
 ok(basketVal.ok && basketRom.length > 65536, 'the DS basketball ROM is a valid cartridge (' + Math.round(basketRom.length / 1024) + ' KB)');
-ok(inv.byId.kart_combat.kind === 'host-test', 'kart combat is marked host-test only');
+ok(inv.byId.kart_combat.kind === 'rom-no-kit', 'kart combat is a built DS ROM without a starter');
+const kartRom = require('fs').readFileSync('../engine/kart/nr_kart.nds'), kartVal = require('../kit/nrplatform.js').validate(kartRom);
+ok(kartVal.ok && kartRom.length > 65536, 'the DS kart combat ROM is a valid cartridge (' + Math.round(kartRom.length / 1024) + ' KB)');
+for (const id of ['ds_baseball', 'ds_jobsim', 'ds_rail', 'ds_side3d', 'life3d']) ok(inv.byId[id] && inv.byId[id].kind === 'rom-no-kit', id + ' is a built ROM without a starter');
+for (const [id, p] of [['ds_baseball', '../engine/baseball/nr_baseball.nds'], ['ds_jobsim', '../engine/jobsim/nr_jobsim.nds'], ['ds_rail', '../engine/railshooter/nr_rail.nds'], ['ds_side3d', '../engine/side3d/nr_side3d.nds'], ['life3d', '../engine/life3d/nr_life3d.nds']]) {
+    const rom = require('fs').readFileSync(p), val = require('../kit/nrplatform.js').validate(rom);
+    ok(val.ok && rom.length > 65536, id + ' ships a valid DS cartridge (' + Math.round(rom.length / 1024) + ' KB)');
+}
 ok(inv.byId.psx_wrestling64.kind === 'rom-no-kit', 'PSX wrestling is marked ROM without a starter');
 ok(inv.byId.frontier3d.kind === 'editor-rom', 'Frontier is marked editor + ROM');
-ok(inv.byId.cell.kind === 'studio-only', 'the Cell stage is marked studio / PC only');
+ok(inv.byId.cell.kind === 'rom-no-kit', 'the Cell stage ships in the rebuilt DS god-sim ROM without its own starter');
+ok(require('fs').statSync('../engine/godsim/nr_godsim.nds').size > 280000, 'the god-sim ROM was rebuilt with cell.c linked in');
 ok(sum.withGaps >= 6, 'the inventory exposes real gaps (' + sum.withGaps + ')');
 
 /* The library PNG decoder behind every prerender, title card and store picture: an unfilter fix once left it

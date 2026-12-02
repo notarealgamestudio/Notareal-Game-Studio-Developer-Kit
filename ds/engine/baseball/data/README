@@ -1,0 +1,2 @@
+Sandlot Sluggers has no asset files: the engine draws the field, the batter and the ball itself.
+This folder exists so the ROM carries a DS filesystem like the other engines.

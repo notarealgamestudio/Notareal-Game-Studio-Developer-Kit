@@ -80,7 +80,7 @@ static float px = 0.0f, pz = 4.2f, hd = 0, cam = 0.0f, vx, vz, camOrbit; static 
 static MhText nameBuf; static const char *namePrompt = ""; static int renamePig = -1;
 static enum { VIEW_NONE, VIEW_CHEST, VIEW_BIN } view = VIEW_NONE;
 static struct { float x, z, tx, tz, hd; int wait; } pig[3];
-static char msg[40]; static int msgT; static char talkName[13], talkLine[MH_LINE + 1]; static int talkT;
+static char msg[40]; static int msgT; static char talkName[13], talkLine[MH_LINE + 1], talkReq[40]; static int talkT;
 static int npcLine[MH_NNPC];
 static int dragFrom = -1, dragBox = 0, dragX, dragY, dragOn;         // dragBox 0 = bag, 1 = chest/bin
 static char savePath[256]; static int saveOk;
@@ -120,7 +120,13 @@ static void do_action(void)
 {
     float fx = sinf(hd), fz = cosf(hd), tx = px + fx * 1.3f, tz = pz + fz * 1.3f; int ix, iz; MhSlot *s = &sv.bag.s[act];
     for (int i = 0; i < 3; i++) if (dist2(px, pz, pig[i].x, pig[i].z) < 2.2f * 2.2f) { renamePig = i; scene = SC_NAME; nameStage = 10 + i; memset(&nameBuf, 0, sizeof nameBuf); strcpy(nameBuf.s, sv.pig[i]); nameBuf.len = (int)strlen(sv.pig[i]); namePrompt = "RENAME YOUR GUINEA PIG"; sfx(1200, 5); return; }
-    for (int i = 0; i < MH_NNPC; i++) if (mh_npc[i].name[0] && dist2(px, pz, mh_npc[i].x, mh_npc[i].z) < 2.4f * 2.4f) { int k = npcLine[i]++ % 3; if (!mh_npc[i].line[k][0]) k = npcLine[i] = 0; strcpy(talkName, mh_npc[i].name); strcpy(talkLine, mh_npc[i].line[k]); talkT = 260; sfx(800, 3); return; }
+    for (int i = 0; i < MH_NNPC; i++) if (mh_npc[i].name[0] && dist2(px, pz, mh_npc[i].x, mh_npc[i].z) < 2.4f * 2.4f) { int k = npcLine[i]++ % 3; if (!mh_npc[i].line[k][0]) k = npcLine[i] = 0; strcpy(talkName, mh_npc[i].name); strcpy(talkLine, mh_npc[i].line[k]); talkReq[0] = 0;
+        for (int q = 0; q < MH_NQUEST; q++) if (mh_quest[q].giver == i && mh_quest[q].item && mh_quest[q].count && sv.quest[q] < 2) {
+            int gold = 0, done = quest_talk(&sv, q, &gold);
+            if (done) { strcpy(talkLine, mh_quest[q].thanks); snprintf(talkReq, sizeof talkReq, "+%d GOLD", gold); sfx(1500, 6); save_write(); }
+            else { strcpy(talkLine, mh_quest[q].ask); snprintf(talkReq, sizeof talkReq, "BRING %d %s (%dG)", mh_quest[q].count, MH_ITEMS[mh_quest[q].item].name, mh_quest[q].reward); }
+            break; }
+        talkT = 260; sfx(800, 3); return; }
     if (dist2(px, pz, CHEST_X, CHEST_Z) < 2.6f * 2.6f) { open_view(VIEW_CHEST); return; }
     if (dist2(px, pz, BIN_X, BIN_Z) < 2.6f * 2.6f) { open_view(VIEW_BIN); return; }
     if (dist2(px, pz, DOOR_X, DOOR_Z - 1.5f) < 2.6f * 2.6f) { fadeDir = 1; fadeT = 0; fadeNext = 1; scene = SC_FADE; return; }
@@ -254,7 +260,7 @@ static void draw_header(void)
         rect(4, 142, 248, 46, COL(4, 6, 12)); frame(4, 142, 248, 46, COL(28, 24, 8)); text(10, 146, talkName, COL(31, 26, 6));
         int len = (int)strlen(talkLine), cut = len; if (len > 28) { cut = 28; while (cut > 12 && talkLine[cut] != ' ') cut--; }
         char a[37], b[37]; memcpy(a, talkLine, cut); a[cut] = 0; strcpy(b, talkLine + cut + (talkLine[cut] == ' ' ? 1 : 0));
-        text(10, 160, a, COL(31, 31, 31)); text(10, 172, b, COL(31, 31, 31)); }
+        text(10, 158, a, COL(31, 31, 31)); text(10, 168, b, COL(31, 31, 31)); if (talkReq[0]) text(10, 178, talkReq, COL(8, 31, 12)); }
 }
 static void draw_keyboard(void)
 {

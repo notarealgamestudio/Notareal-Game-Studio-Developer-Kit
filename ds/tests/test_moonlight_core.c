@@ -31,5 +31,16 @@ int main(void) {
     for (int i = 0; i < MH_PINS; i++) pin_toggle(pins, 10 + i * 20, 10, 4); CHECK(pin_toggle(pins, 5, 100, 4) == -2, "pins are capped at %d", MH_PINS);
     { MhBox bn; memset(&bn, 0, sizeof bn); box_add(&bn, IT_PUMPKIN, 2); box_add(&bn, IT_EGG, 3); CHECK(bin_sell_all(&bn) == 2 * 90 + 3 * 20 && !box_count(&bn, IT_EGG), "the shipping bin pays out and empties"); }
     MhSave sv; save_defaults(&sv); CHECK(save_valid(&sv) && box_count(&sv.bag, IT_HOE) == 1 && sv.gold == 250, "default save is valid and has the tools"); sv.clk.min = 5; CHECK(!save_valid(&sv), "a corrupt clock is rejected");
+    { MhSave q; save_defaults(&q); int g = 0;   /* errands: ask, wait, hand in, done */
+      CHECK(quest_talk(&q, 0, &g) == 0 && q.quest[0] == 1, "first talk asks");
+      CHECK(quest_talk(&q, 0, &g) == 0 && q.quest[0] == 1, "without the items it keeps waiting");
+      box_add(&q.bag, IT_TURNIP, 5); int before = q.gold; CHECK(quest_talk(&q, 0, &g) == 1 && q.quest[0] == 2 && g == 120 && q.gold == before + 120 && box_count(&q.bag, IT_TURNIP) == 2, "handing in takes %d turnips and pays", 3);
+      CHECK(quest_talk(&q, 0, &g) == 0 && q.quest[0] == 2, "a finished errand stays finished");
+      CHECK(quest_talk(&q, 3, &g) == 0 && q.quest[3] == 0, "an empty errand slot does nothing"); }
+    { uint8_t d[MHDT_BYTES_QUEST]; memset(d, 0, sizeof d); d[0] = 1; d[1] = IT_NITEMS - 1; d[2] = 3; d[3] = 42; d[4] = 250;
+      uint8_t *p = d + MHDT_QUEST_BASE + 80; p[0] = 2; p[1] = IT_EGG; p[2] = 4; p[4] = 44; p[5] = 1; memcpy(p + 8, "FOUR EGGS?", 10);
+      d[MHDT_NPC_BASE] = 'Z';
+      CHECK(mh_apply(d, sizeof d) && mh_quest[1].giver == 2 && mh_quest[1].item == IT_EGG && mh_quest[1].count == 4 && mh_quest[1].reward == 300 && !strcmp(mh_quest[1].ask, "FOUR EGGS?") && mh_npc[0].name[0] == 'Z', "mh_apply reads people and errands from the block");
+      CHECK(!mh_apply(d, 100), "a short block is refused"); }
     printf("moonlight core: %d checks, %d failed\n", checks, fails); return fails != 0;
 }

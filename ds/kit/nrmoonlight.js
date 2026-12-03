@@ -5,7 +5,7 @@
     'use strict';
     const node = typeof module !== 'undefined' && typeof require !== 'undefined', M = {};
     const rgb = (r, g, b) => (r & 31) | ((g & 31) << 5) | ((b & 31) << 10);
-    M.rgb = rgb; M.BASE = 320; M.BYTES = 832; M.NNPC = 4; M.LINE = 36; M.KINDS = ['', 'Tool', 'Seed', 'Crop', 'Goods'];
+    M.rgb = rgb; M.BASE = 320; M.QBASE = 832; M.BYTES = 1152; M.NNPC = 4; M.NQUEST = 4; M.LINE = 36; M.KINDS = ['', 'Tool', 'Seed', 'Crop', 'Goods'];
     M.DEFAULT = {
         title: 'Moonlight Holler DS', gold: 250, minutes: 42,
         items: [
@@ -21,6 +21,12 @@
             { name: 'AUSTIN', shirt: 0x2a60, pants: 0x4210, x: 6, z: 10, lines: ['NICE FARM. THE PIGS LOVE IT HERE.', 'SELL THE PUMPKINS, THEY PAY THE MOST.', 'COME BY THE ROAD ANY TIME.'] },
             { name: 'JOE', shirt: 0x5294, pants: 0x2d6b, x: 14, z: -6, lines: ['HEY NEIGHBOR. QUIET MORNING.', 'THE BIN PAYS OUT WHEN THE DAY ENDS.', "DON'T STAY UP TOO LATE."] },
             { name: '', shirt: 0, pants: 0, x: 0, z: 0, lines: ['', '', ''] }
+        ],
+        quests: [
+            { giver: 0, item: 6, count: 3, reward: 120, ask: 'CAN YOU BRING ME 3 TURNIPS?', thanks: 'THANK YOU! THESE ARE PERFECT.' },
+            { giver: 1, item: 7, count: 2, reward: 250, ask: 'I NEED 2 PUMPKINS FOR A PIE.', thanks: 'GREAT PUMPKINS. HERE IS YOUR PAY.' },
+            { giver: 2, item: 11, count: 3, reward: 80, ask: 'GOT 3 WILDFLOWERS? I WANT A BUNCH.', thanks: 'THEY SMELL GREAT. TAKE THIS.' },
+            { giver: 255, item: 0, count: 0, reward: 0, ask: '', thanks: '' }
         ]
     };
     /* the engine has 11 real items (ids 1..11); the block carries 12 rows like the C table's size, the last one unused */
@@ -34,6 +40,7 @@
         o.crops = o.crops.map((c, i) => { const s = (d.crops || [])[i] || {}; return { name: up(s.name || c.name, 9) || c.name, days: Math.max(1, Math.min(30, Math.round(+s.days || c.days))), yield: Math.max(1, Math.min(9, Math.round(+s.yield || c.yield))), col: s.col == null ? c.col : s.col & 0x7fff }; });
         o.start = o.start.map((r, i) => { const s = (d.start || [])[i] || r, id = Math.max(0, Math.min(M.NITEMS, Math.round(+s[0] || 0))); return [id, id ? Math.max(1, Math.min(99, Math.round(+s[1] || 1))) : 0]; });
         o.npcs = o.npcs.map((n, i) => { const s = (d.npcs || [])[i] || n, ls = s.lines || n.lines; return { name: up(s.name == null ? n.name : s.name, 12), shirt: (+s.shirt || 0) & 0x7fff, pants: (+s.pants || 0) & 0x7fff, x: Math.max(-26, Math.min(26, Math.round(+s.x || 0))), z: Math.max(-18, Math.min(18, Math.round(+s.z || 0))), lines: [0, 1, 2].map(k => up(ls[k] == null ? n.lines[k] : ls[k], 36)) }; });
+        o.quests = o.quests.map((q, i) => { const s = (d.quests || [])[i] || q, g = s.giver == null ? q.giver : +s.giver; return { giver: g >= 0 && g < M.NNPC ? Math.round(g) : 255, item: Math.max(0, Math.min(M.NITEMS, Math.round(+s.item || 0))), count: Math.max(0, Math.min(99, Math.round(+s.count || 0))), reward: Math.max(0, Math.min(65535, Math.round(+s.reward || 0))), ask: up(s.ask == null ? q.ask : s.ask, 36), thanks: up(s.thanks == null ? q.thanks : s.thanks, 36) }; });
         o.title = d.title || o.title; return o;
     };
     M.build = P => {
@@ -44,6 +51,8 @@
         d.start.forEach((r, i) => { b[16 + 240 + 48 + i * 2] = r[0]; b[16 + 240 + 48 + i * 2 + 1] = r[1]; });
         d.npcs.forEach((n, i) => { const o = M.BASE + i * 128; for (let k = 0; k < n.name.length; k++) b[o + k] = n.name.charCodeAt(k); dv.setUint16(o + 12, n.shirt, true); dv.setUint16(o + 14, n.pants, true); dv.setInt8(o + 16, n.x); dv.setInt8(o + 17, n.z);
             n.lines.forEach((ln, k) => { for (let j = 0; j < ln.length; j++) b[o + 20 + k * 36 + j] = ln.charCodeAt(j); }); });
+        d.quests.forEach((q, i) => { const o = M.QBASE + i * 80; b[o] = q.giver; b[o + 1] = q.item; b[o + 2] = q.count; dv.setUint16(o + 4, q.reward, true);
+            for (let j = 0; j < q.ask.length; j++) b[o + 8 + j] = q.ask.charCodeAt(j); for (let j = 0; j < q.thanks.length; j++) b[o + 44 + j] = q.thanks.charCodeAt(j); });
         const off = 48, blk = new Uint8Array((off + M.BYTES + 15) & ~15), v = new DataView(blk.buffer);
         blk.set([...'NRGDATA1'].map(c => c.charCodeAt(0)), 0); v.setUint32(12, blk.length, true); v.setUint32(16, 1, true);
         blk.set([...'MHDT'].map(c => c.charCodeAt(0)), 20); v.setUint32(24, off, true); v.setUint32(28, M.BYTES, true); blk.set(b, off);
@@ -56,7 +65,8 @@
         d.items = d.items.map((it, i) => { const o = 16 + i * 20; return { name: txt(o, 12), sell: dv.getUint16(o + 12, true), stack: b[o + 14], col: dv.getUint16(o + 16, true) & 0x7fff }; });
         d.crops = d.crops.map((c, i) => { const o = 16 + 240 + i * 16; return { name: txt(o, 10), days: b[o + 10], yield: b[o + 11], col: dv.getUint16(o + 12, true) & 0x7fff }; });
         d.start = d.start.map((r, i) => [b[16 + 240 + 48 + i * 2], b[16 + 240 + 48 + i * 2 + 1]]);
-        if (b.length >= M.BYTES) d.npcs = d.npcs.map((n, i) => { const o = M.BASE + i * 128; return { name: txt(o, 12), shirt: dv.getUint16(o + 12, true) & 0x7fff, pants: dv.getUint16(o + 14, true) & 0x7fff, x: dv.getInt8(o + 16), z: dv.getInt8(o + 17), lines: [0, 1, 2].map(k => txt(o + 20 + k * 36, 36)) }; });
+        if (b.length >= M.QBASE) d.npcs = d.npcs.map((n, i) => { const o = M.BASE + i * 128; return { name: txt(o, 12), shirt: dv.getUint16(o + 12, true) & 0x7fff, pants: dv.getUint16(o + 14, true) & 0x7fff, x: dv.getInt8(o + 16), z: dv.getInt8(o + 17), lines: [0, 1, 2].map(k => txt(o + 20 + k * 36, 36)) }; });
+        if (b.length >= M.BYTES) d.quests = d.quests.map((q, i) => { const o = M.QBASE + i * 80; return { giver: b[o], item: b[o + 1], count: b[o + 2], reward: dv.getUint16(o + 4, true), ask: txt(o + 8, 36), thanks: txt(o + 44, 36) }; });
         return d;
     };
     if (node) module.exports = M; else root.NRMoonlight = M;

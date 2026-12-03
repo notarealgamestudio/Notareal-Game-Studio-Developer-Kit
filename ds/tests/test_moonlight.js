@@ -15,4 +15,8 @@ const PN = { moonlight: { npcs: [{ name: 'dee', shirt: 0x1234, pants: 0x0555, x:
 const rn = M.parse(M.build(PN).block).npcs;
 ok(rn[0].name === 'DEE' && rn[0].shirt === 0x1234 && rn[0].x === 3 && rn[0].z === -4 && rn[0].lines[0] === 'HELLO THERE' && rn[0].lines[1] === 'SECOND LINE' && rn[0].lines[2] === '', 'a person round-trips');
 ok(rn[1].name === 'AUSTIN' && M.parse(M.build({}).block).npcs[3].name === '', 'other people keep their defaults; the fourth slot is empty');
+const PQ = { moonlight: { quests: [{ giver: 1, item: 8, count: 5, reward: 300, ask: 'bring carrots', thanks: 'nice' }, {}, {}, { giver: 9 }] } };
+const rq = M.parse(M.build(PQ).block).quests;
+ok(rq[0].giver === 1 && rq[0].item === 8 && rq[0].count === 5 && rq[0].reward === 300 && rq[0].ask === 'BRING CARROTS' && rq[0].thanks === 'NICE', 'an errand round-trips');
+ok(rq[3].giver === 255 && rq[1].giver === 1 && M.parse(M.build({}).block).quests[0].item === 6, 'out-of-range giver means none; defaults hold');
 console.log('moonlight: ' + n + ' checks, 0 failed');

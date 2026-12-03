@@ -12,7 +12,7 @@ function moonlightTab(main) {
         el('div', { class: 'row wrap' }, num('Starting gold', D, 'gold', 0, 65535, 'gold the farmer starts with', 80), num('Frames per game minute', D, 'minutes', 8, 255, '42 = a day lasts about 14 real minutes (60 frames a second); lower is faster', 70),
             el('button', { class: 'go', onclick: exportMoonlightRom }, '⬇ Export Nintendo DS Moonlight Holler ROM (.nds)')));
     const items = el('div', { class: 'gfxpanel', style: 'margin:10px 0' }, el('h3', {}, 'Items (name, shipping price in gold, stack size, colour)'));
-    D.items.forEach((it, i) => items.append(el('div', { class: 'row wrap' }, el('b', { style: 'width:22px' }, String(i + 1)), txt(it, 'name', 11, 130), num('Sells for', it, 'sell', 0, 65535), num('Stack', it, 'stack', 1, 99), col(it))));
+    D.items.forEach((it, i) => items.append(el('div', { class: 'row wrap' }, el('b', { style: 'width:22px' }, String(i + 1)), txt(it, 'name', 12, 134), num('Sells for', it, 'sell', 0, 65535), num('Stack', it, 'stack', 1, 99), num('Shop price (0 = not sold)', it, 'buy', 0, 65535), col(it))));
     const crops = el('div', { class: 'gfxpanel', style: 'margin:10px 0' }, el('h3', {}, 'Crops (each seed grows into one of these when watered every day)'));
     D.crops.forEach(c => crops.append(el('div', { class: 'row wrap' }, txt(c, 'name', 9, 110), num('Days to grow', c, 'days', 1, 30), num('Harvest count', c, 'yield', 1, 9), col(c))));
     const start = el('div', { class: 'gfxpanel', style: 'margin:10px 0' }, el('h3', {}, 'Starting bag (8 slots: item number from the list above, 0 = empty, and how many)'));

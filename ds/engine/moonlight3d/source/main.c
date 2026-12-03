@@ -41,7 +41,7 @@ typedef struct { float x0, y0, z0, x1, y1, z1; u16 col; u8 solid; } Bx;
 #define MAXBX 160
 static Bx bx[MAXBX]; static int nbx;
 static void add_box(float x0, float y0, float z0, float x1, float y1, float z1, u16 col, int solid) { if (nbx < MAXBX) { Bx b = { x0, y0, z0, x1, y1, z1, col, (u8)solid }; bx[nbx++] = b; } }
-static const float CHEST_X = -8.0f, CHEST_Z = 1.5f, BIN_X = -11.5f, BIN_Z = 1.0f, DOOR_X = -15.0f, DOOR_Z = -3.6f, POND_X = 20.0f, POND_Z = 10.0f, POND_R = 5.0f;
+static const float CHEST_X = -8.0f, CHEST_Z = 1.5f, BIN_X = -11.5f, BIN_Z = 1.0f, DOOR_X = -15.0f, DOOR_Z = -3.6f, POND_X = 20.0f, POND_Z = 10.0f, POND_R = 5.0f, SHOP_X = -4.5f, SHOP_Z = -6.4f;
 static const float PEN_X0 = 9.0f, PEN_X1 = 17.0f, PEN_Z0 = 0.0f, PEN_Z1 = 6.0f;
 static const int TREES[][2] = { { -26, -16 }, { -23, -3 }, { -26, 6 }, { -24, 15 }, { -19, 18 }, { -4, 19 }, { 8, 19 }, { 23, 18 }, { 26, 3 }, { 25, -6 }, { 26, -17 }, { 6, -18 }, { -8, -19 }, { -22, -19 }, { 19, -17 }, { -10, 11 }, { 11, 12 }, { 24, -2 }, { -14, 14 } };
 static void build_world(void)
@@ -56,6 +56,9 @@ static void build_world(void)
     add_box(-1.5f, 0, -19, 1.5f, 7, -16, COL(26, 23, 18), 1); add_box(-2, 7, -19.5f, 2, 8, -15.5f, COL(14, 8, 6), 0);       // windmill tower
     add_box(CHEST_X - 0.7f, 0, CHEST_Z - 0.5f, CHEST_X + 0.7f, 0.9f, CHEST_Z + 0.5f, COL(18, 11, 4), 1); add_box(CHEST_X - 0.75f, 0.9f, CHEST_Z - 0.55f, CHEST_X + 0.75f, 1.1f, CHEST_Z + 0.55f, COL(26, 20, 6), 0);
     add_box(BIN_X - 0.9f, 0, BIN_Z - 0.7f, BIN_X + 0.9f, 1.0f, BIN_Z + 0.7f, COL(12, 14, 18), 1);                         // shipping bin
+    add_box(-7, 0, -11, -2, 3.4f, -10.2f, COL(22, 18, 14), 1); add_box(-7, 0, -11, -6.8f, 3.4f, -6.5f, COL(22, 18, 14), 1); add_box(-2.2f, 0, -11, -2, 3.4f, -6.5f, COL(22, 18, 14), 1);   // holler general store: back + side walls
+    add_box(-6.8f, 0, -7.0f, -2.2f, 1.0f, -6.4f, COL(24, 16, 8), 1); add_box(-7.2f, 3.4f, -11.2f, -1.8f, 3.7f, -10.0f, COL(26, 6, 6), 0); add_box(-5.7f, 3.7f, -10.45f, -3.3f, 4.7f, -10.25f, COL(28, 26, 8), 0);   // counter, red cap along the back wall (no roof: the camera looks down into the shop), sign board
+    add_box(-6.2f, 1.0f, -6.9f, -5.6f, 1.5f, -6.5f, COL(20, 6, 6), 0); add_box(-3.8f, 1.0f, -6.9f, -3.2f, 1.6f, -6.5f, COL(26, 22, 6), 0); add_box(-5.0f, 1.0f, -6.9f, -4.4f, 1.4f, -6.5f, COL(26, 14, 4), 0);   // goods on the counter
     add_box(-30, -0.02f, -3.6f, 30, 0.02f, -1.4f, COL(15, 14, 12), 0);                                                       // road
     for (int i = 0; i < (int)(sizeof TREES / sizeof TREES[0]); i++) { float x = (float)TREES[i][0], z = (float)TREES[i][1]; add_box(x - 0.4f, 0, z - 0.4f, x + 0.4f, 2.2f, z + 0.4f, COL(12, 7, 3), 1); add_box(x - 1.6f, 2.2f, z - 1.6f, x + 1.6f, 5, z + 1.6f, COL(4 + (i % 3), 15 + (i % 4), 5), 0); }
     // pen: four rails of fence, gate gap on the road side
@@ -78,7 +81,7 @@ enum { TAB_MAP, TAB_BAG };
 static MhSave sv; static Scene scene = SC_TITLE; static int tab = TAB_BAG, act = 0, frames = 0, nameStage = 0, haveSave = 0;
 static float px = 0.0f, pz = 4.2f, hd = 0, cam = 0.0f, vx, vz, camOrbit; static int walkAnim;
 static MhText nameBuf; static const char *namePrompt = ""; static int renamePig = -1;
-static enum { VIEW_NONE, VIEW_CHEST, VIEW_BIN } view = VIEW_NONE;
+static enum { VIEW_NONE, VIEW_CHEST, VIEW_BIN, VIEW_SHOP } view = VIEW_NONE;
 static struct { float x, z, tx, tz, hd; int wait; } pig[3];
 static char msg[40]; static int msgT; static char talkName[13], talkLine[MH_LINE + 1], talkReq[40]; static int talkT;
 static int npcLine[MH_NNPC];
@@ -113,13 +116,13 @@ static float dist2(float ax, float az, float bx_, float bz) { return (ax - bx_) 
 static void open_view(int v) { view = v; tab = TAB_BAG; dragOn = 0; sfx(700, 4); }
 static void new_day(int fromPassOut)
 {
-    int gold = bin_sell_all(&sv.bin); sv.gold += gold; farm_newday(&sv.farm_plots); sv.clk.day++; sv.clk.min = MH_DAY_START; sv.clk.sub = 0; passedOut = fromPassOut;
-    char b[40]; if (gold) snprintf(b, sizeof b, "SHIPPED %dG", gold); else snprintf(b, sizeof b, fromPassOut ? "YOU PASSED OUT" : "A NEW DAY"); say(b); save_write();
+    int gold = bin_sell_all(&sv.bin); sv.gold += gold; int gifts = pets_newday(&sv); farm_newday(&sv.farm_plots); sv.clk.day++; sv.clk.min = MH_DAY_START; sv.clk.sub = 0; passedOut = fromPassOut;
+    char b[40]; if (gold) snprintf(b, sizeof b, "SHIPPED %dG", gold); else snprintf(b, sizeof b, fromPassOut ? "YOU PASSED OUT" : "A NEW DAY"); if (gifts) snprintf(b, sizeof b, "%s +%d FLOWER IN CHEST", gold ? "SHIPPED" : "PIGS DUG UP", gifts); say(b); save_write();
 }
 static void do_action(void)
 {
     float fx = sinf(hd), fz = cosf(hd), tx = px + fx * 1.3f, tz = pz + fz * 1.3f; int ix, iz; MhSlot *s = &sv.bag.s[act];
-    for (int i = 0; i < 3; i++) if (dist2(px, pz, pig[i].x, pig[i].z) < 2.2f * 2.2f) { renamePig = i; scene = SC_NAME; nameStage = 10 + i; memset(&nameBuf, 0, sizeof nameBuf); strcpy(nameBuf.s, sv.pig[i]); nameBuf.len = (int)strlen(sv.pig[i]); namePrompt = "RENAME YOUR GUINEA PIG"; sfx(1200, 5); return; }
+    for (int i = 0; i < 3; i++) if (dist2(px, pz, pig[i].x, pig[i].z) < 2.2f * 2.2f) { if (s->id == IT_HAY) { int r = pet_feed(&sv, i, act); char b[40]; if (r == 1) { snprintf(b, sizeof b, "%s MUNCHES THE HAY", sv.pig[i]); sfx(1500, 6); } else snprintf(b, sizeof b, "%s IS FULL TODAY", sv.pig[i]); say(b); return; } renamePig = i; scene = SC_NAME; nameStage = 10 + i; memset(&nameBuf, 0, sizeof nameBuf); strcpy(nameBuf.s, sv.pig[i]); nameBuf.len = (int)strlen(sv.pig[i]); namePrompt = "RENAME YOUR GUINEA PIG"; sfx(1200, 5); return; }
     for (int i = 0; i < MH_NNPC; i++) if (mh_npc[i].name[0] && dist2(px, pz, mh_npc[i].x, mh_npc[i].z) < 2.4f * 2.4f) { int k = npcLine[i]++ % 3; if (!mh_npc[i].line[k][0]) k = npcLine[i] = 0; strcpy(talkName, mh_npc[i].name); strcpy(talkLine, mh_npc[i].line[k]); talkReq[0] = 0;
         for (int q = 0; q < MH_NQUEST; q++) if (mh_quest[q].giver == i && mh_quest[q].item && mh_quest[q].count && sv.quest[q] < 2) {
             int gold = 0, done = quest_talk(&sv, q, &gold);
@@ -129,6 +132,7 @@ static void do_action(void)
         talkT = 260; sfx(800, 3); return; }
     if (dist2(px, pz, CHEST_X, CHEST_Z) < 2.6f * 2.6f) { open_view(VIEW_CHEST); return; }
     if (dist2(px, pz, BIN_X, BIN_Z) < 2.6f * 2.6f) { open_view(VIEW_BIN); return; }
+    if (dist2(px, pz, SHOP_X, SHOP_Z) < 3.0f * 3.0f) { open_view(VIEW_SHOP); tab = TAB_BAG; say("WELCOME TO THE STORE"); return; }
     if (dist2(px, pz, DOOR_X, DOOR_Z - 1.5f) < 2.6f * 2.6f) { fadeDir = 1; fadeT = 0; fadeNext = 1; scene = SC_FADE; return; }
     if (plot_at(tx, tz, &ix, &iz)) {
         MhPlot *p = &sv.farm_plots.p[iz * MH_PW + ix]; int it, n;
@@ -176,6 +180,7 @@ static void draw_pig(int i)
     float hop = pig[i].wait ? 0.0f : fabsf(sinf(frames * 0.5f + i)) * 0.08f;
     fbox(-0.22f, hop, -0.32f, 0.22f, 0.36f + hop, 0.28f, FUR[i]); fbox(-0.18f, hop + 0.04f, 0.28f, 0.18f, 0.32f + hop, 0.48f, FUR[i]); fbox(-0.07f, hop + 0.14f, 0.48f, 0.07f, 0.22f + hop, 0.52f, COL(2, 1, 1));
     fbox(-0.19f, 0.30f + hop, 0.30f, -0.12f, 0.38f + hop, 0.36f, COL(2, 2, 2)); fbox(0.12f, 0.30f + hop, 0.30f, 0.19f, 0.38f + hop, 0.36f, COL(2, 2, 2));
+    if (sv.pet[i].fed) fbox(-0.07f, 0.55f + hop, -0.07f, 0.07f, 0.69f + hop, 0.07f, COL(31, 6, 12));   // a red heart over a fed pig
     glPopMatrix(1);
 }
 static void draw_world(float ex, float ey, float ez, float tx, float ty, float tz)
@@ -204,6 +209,7 @@ static void draw_world(float ex, float ey, float ez, float tx, float ty, float t
     glEnd();
     glBegin(GL_QUADS);
     for (int i = 0; i < 3; i++) draw_pig(i);
+    draw_person(SHOP_X, SHOP_Z - 1.4f, 0, 0, COL(26, 8, 8), COL(8, 8, 12), 0);
     for (int i = 0; i < MH_NNPC; i++) if (mh_npc[i].name[0]) draw_person(mh_npc[i].x, mh_npc[i].z, atan2f(px - mh_npc[i].x, pz - mh_npc[i].z), 0, mh_npc[i].shirt & 0x7fff, mh_npc[i].pants & 0x7fff, 0);
     draw_person(px, pz, hd, walkAnim, COL(8, 14, 26), COL(5, 6, 12), sv.bag.s[act].id && MH_ITEMS[sv.bag.s[act].id].kind == K_TOOL ? sv.bag.s[act].id : 0);
     glEnd(); glFlush(0);
@@ -234,7 +240,7 @@ static void draw_map(void)
     for (int j = 0; j < MH_PH; j++) for (int i = 0; i < MH_PW; i++) { const MhPlot *p = &sv.farm_plots.p[j * MH_PW + i]; int sx, sy; map_xy(-8.0f + i * 2.0f, 5.0f + j * 2.0f, &sx, &sy);
         u16 c = p->state == P_GRASS ? COL(9, 20, 6) : p->watered ? COL(6, 4, 2) : COL(13, 9, 5); rect(sx + 1, sy + 1, 6, 6, c); if (p->state == P_PLANTED) rect(sx + 2, sy + 2, 4, 4, farm_ripe(p) ? MH_CROPS[p->crop].col : COL(6, 20, 5)); }
     for (int i = 0; i < 3; i++) { int sx, sy; map_xy(pig[i].x, pig[i].z, &sx, &sy); disc(sx, sy, 2, COL(28, 22, 12)); }
-    { int sx, sy; map_xy(CHEST_X, CHEST_Z, &sx, &sy); rect(sx - 2, sy - 2, 5, 5, COL(31, 24, 6)); text(sx - 4, sy + 4, "CH", COL(31, 31, 31)); map_xy(BIN_X, BIN_Z, &sx, &sy); text(sx - 4, sy + 4, "BIN", COL(24, 28, 31)); }
+    { int sx, sy; map_xy(CHEST_X, CHEST_Z, &sx, &sy); rect(sx - 2, sy - 2, 5, 5, COL(31, 24, 6)); text(sx - 4, sy + 4, "CH", COL(31, 31, 31)); map_xy(BIN_X, BIN_Z, &sx, &sy); text(sx - 4, sy + 4, "BIN", COL(24, 28, 31)); map_xy(SHOP_X, SHOP_Z, &sx, &sy); text(sx - 8, sy - 12, "SHOP", COL(31, 26, 8)); }
     for (int i = 0; i < MH_PINS; i++) if (sv.pins[i].on) { static const u16 PC[4] = { RGB5(31, 4, 4), RGB5(31, 28, 4), RGB5(4, 28, 31), RGB5(30, 6, 28) }; int sx = sv.pins[i].x, sy = sv.pins[i].y; rect(sx, sy - 7, 1, 8, COL(31, 31, 31)); rect(sx + 1, sy - 7, 5, 4, PC[sv.pins[i].col] | BIT(15)); }
     { int sx, sy; map_xy(px, pz, &sx, &sy); if ((frames >> 3) & 1) disc(sx, sy, 3, COL(31, 31, 31)); disc(sx, sy, 2, COL(31, 4, 4)); int hx = sx + (int)(sinf(hd) * 7), hy = sy + (int)(cosf(hd) * 7); rect(hx, hy, 2, 2, COL(31, 31, 31)); }
     text(4, 34, "AERIAL MAP", COL(31, 31, 31)); text(4, 182, "TAP: PIN / REMOVE PIN", COL(28, 28, 31)); (void)WORLD_NAMES;
@@ -245,7 +251,13 @@ static void draw_bag(void)
     rect(232, GY, 22, 36, COL(14, 4, 4)); frame(232, GY, 22, 36, COL(26, 8, 8)); text(235, GY + 6, "BIN", COL(31, 28, 28)); text(237, GY + 20, "X", COL(31, 8, 8));       // trash
     MhBox *vb = view_box(); int showS = 0;
     if (vb) { draw_box(1, vb, -1); text(4, 104, view == VIEW_CHEST ? "CHEST" : "SHIPPING BIN: PAID AT BED", COL(31, 28, 8)); rect(232, 116, 22, 22, COL(4, 12, 6)); frame(232, 116, 22, 22, COL(8, 26, 12)); text(237, 123, "OK", COL(20, 31, 20)); showS = 1; }
-    else { text(4, 108, "TAP A SLOT TO PICK IT.", COL(24, 24, 28)); text(4, 120, "DRAG TO MOVE OR TRASH IT.", COL(24, 24, 28)); text(4, 132, "A: USE TOOL / OPEN CHEST", COL(24, 24, 28)); text(4, 144, "B: NEXT ITEM  X: MAP", COL(24, 24, 28)); text(4, 156, "L R: TURN CAMERA  Y: RUN", COL(24, 24, 28)); text(4, 168, "START: SAVE", COL(24, 24, 28)); }
+    else if (view == VIEW_SHOP) {
+        text(4, 104, "GENERAL STORE: TAP TO BUY", COL(31, 28, 8)); rect(232, 116, 22, 22, COL(4, 12, 6)); frame(232, 116, 22, 22, COL(8, 26, 12)); text(237, 123, "OK", COL(20, 31, 20));
+        for (int r = 0; r < 4; r++) { int it = MH_SHOP[r]; int y = 118 + r * 17; rect(4, y, 224, 15, sv.gold >= MH_ITEMS[it].buy ? COL(6, 12, 8) : COL(8, 6, 6)); frame(4, y, 224, 15, COL(12, 18, 14));
+            char b[48]; snprintf(b, sizeof b, "%s", MH_ITEMS[it].name); text(8, y + 4, b, COL(31, 31, 31)); snprintf(b, sizeof b, "%dG  OWN %d", MH_ITEMS[it].buy, box_count(&sv.bag, it)); text(224 - 8 * (int)strlen(b), y + 4, b, COL(31, 28, 6)); }
+    }
+    else { text(4, 108, "TAP A SLOT TO PICK IT.", COL(24, 24, 28)); text(4, 120, "DRAG TO MOVE OR TRASH IT.", COL(24, 24, 28)); text(4, 132, "A: USE TOOL / OPEN CHEST", COL(24, 24, 28)); text(4, 144, "B: NEXT ITEM  X: MAP", COL(24, 24, 28)); text(4, 156, "L R: TURN CAMERA  Y: RUN", COL(24, 24, 28)); text(4, 168, "START: SAVE  HAY: FEED PIG", COL(24, 24, 28));
+        for (int i = 0; i < 3; i++) { int bx0 = 4 + i * 84; rect(bx0, 180, 80, 10, COL(5, 6, 9)); rect(bx0, 180, sv.pet[i].love * 80 / 255, 10, sv.pet[i].fed ? COL(10, 26, 10) : COL(26, 10, 14)); frame(bx0, 180, 80, 10, COL(12, 12, 16)); char n4[5]; strncpy(n4, sv.pig[i], 4); n4[4] = 0; text(bx0 + 3, 182, n4, COL(31, 31, 31)); } }
     const MhSlot *s = &sv.bag.s[act]; char b[64]; if (s->id) snprintf(b, sizeof b, "%s X%d  %dG", MH_ITEMS[s->id].name, s->n, MH_ITEMS[s->id].sell); else snprintf(b, sizeof b, "EMPTY HANDS"); text(4, 90, b, COL(31, 31, 31)); (void)showS;
     if (dragOn) { const MhSlot *d = dragBox == 0 ? &sv.bag.s[dragFrom] : (view_box() ? &view_box()->s[dragFrom] : 0); if (d) draw_item(dragX - 14, dragY - 12, d); }
 }
@@ -255,7 +267,7 @@ static void draw_header(void)
     snprintf(b, sizeof b, "%dG", sv.gold); text(256 - 8 * (int)strlen(b) - 4, 3, b, COL(31, 28, 6));
     rect(4, 14, 60, 13, tab == TAB_MAP ? COL(8, 20, 10) : COL(6, 8, 14)); frame(4, 14, 60, 13, COL(14, 18, 24)); text(18, 17, "MAP", COL(31, 31, 31));
     rect(68, 14, 60, 13, tab == TAB_BAG ? COL(8, 20, 10) : COL(6, 8, 14)); frame(68, 14, 60, 13, COL(14, 18, 24)); text(84, 17, "BAG", COL(31, 31, 31));
-    if (msgT > 0) { rect(132, 14, 120, 13, COL(10, 4, 4)); textc(192, 17, msg, COL(31, 28, 20)); }
+    if (msgT > 0) { int w = (int)strlen(msg) * 8 + 8; if (w < 120) w = 120; if (w > 248) w = 248; rect(252 - w, 14, w, 13, COL(10, 4, 4)); textc(252 - w / 2, 17, msg, COL(31, 28, 20)); }
     if (talkT > 0) {   // a speech box over the bottom of the stylus screen: speaker, then the line wrapped at 28 characters
         rect(4, 142, 248, 46, COL(4, 6, 12)); frame(4, 142, 248, 46, COL(28, 24, 8)); text(10, 146, talkName, COL(31, 26, 6));
         int len = (int)strlen(talkLine), cut = len; if (len > 28) { cut = 28; while (cut > 12 && talkLine[cut] != ' ') cut--; }
@@ -330,6 +342,8 @@ static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDow
         else if (tab == TAB_MAP && ty >= 30) { int r = pin_toggle(sv.pins, tx, ty, 7); (void)r; sfx(r >= 0 ? 1200 : 600, 3); }
         else if (tab == TAB_BAG) {
             if (view && hit(tx, ty, 232, 116, 22, 22)) { view = VIEW_NONE; sfx(600, 3); }
+            else if (view == VIEW_SHOP && ty >= 118 && ty < 118 + 17 * 4 - 2 && tx < 228 && ((ty - 118) % 17) < 15) { int it = MH_SHOP[(ty - 118) / 17], r = shop_buy(&sv, it); char b[40];
+                if (r == BUY_OK) { snprintf(b, sizeof b, "BOUGHT %s", MH_ITEMS[it].name); sfx(1400, 4); } else if (r == BUY_POOR) { snprintf(b, sizeof b, "NOT ENOUGH GOLD"); sfx(200, 6); } else if (r == BUY_FULL) { snprintf(b, sizeof b, "BAG FULL"); sfx(200, 6); } else snprintf(b, sizeof b, "NOT FOR SALE"); say(b); }
             else for (int bo = 0; bo < 2; bo++) { MhBox *bb = bo == 0 ? &sv.bag : view_box(); if (!bb) continue; for (int i = 0; i < MH_SLOTS; i++) { int sx, sy; slot_xy(bo, i, &sx, &sy); if (hit(tx, ty, sx, sy, SW_ - 1, SH_ - 1) && bb->s[i].id) { dragOn = 1; dragFrom = i; dragBox = bo; dragX = tx; dragY = ty; if (bo == 0) act = i; sfx(1000, 2); } } }
         }
     }

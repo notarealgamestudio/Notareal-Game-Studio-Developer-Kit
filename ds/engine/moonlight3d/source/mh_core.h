@@ -8,21 +8,21 @@
 /* ---------------------------------------------------------------- items */
 enum { IT_NONE, IT_HOE, IT_CAN, IT_TURNIP_SEED, IT_PUMPKIN_SEED, IT_CARROT_SEED, IT_TURNIP, IT_PUMPKIN, IT_CARROT, IT_EGG, IT_HAY, IT_FLOWER, IT_NITEMS };
 enum { K_NONE, K_TOOL, K_SEED, K_CROP, K_GOODS };
-typedef struct { char name[12]; uint8_t kind, stack; uint16_t sell; uint8_t crop; char code[3]; uint16_t col; } MhItem;   /* crop: which crop a seed grows / a crop item is */
+typedef struct { char name[13]; uint8_t kind, stack; uint16_t sell; uint8_t crop; char code[3]; uint16_t col; uint16_t buy; } MhItem;   /* crop: which crop a seed grows / a crop item is */
 #define RGB5(r, g, b) ((uint16_t)((r) | ((g) << 5) | ((b) << 10) | 0x8000))
 static MhItem MH_ITEMS[IT_NITEMS] = {
-    { "", K_NONE, 0, 0, 0, "", 0 },
-    { "HOE", K_TOOL, 1, 0, 0, "HO", RGB5(20, 14, 6) },
-    { "WATER CAN", K_TOOL, 1, 0, 0, "WC", RGB5(6, 14, 28) },
-    { "TURNIP SEED", K_SEED, 99, 10, 1, "TS", RGB5(26, 26, 26) },
-    { "PUMPKIN SEED", K_SEED, 99, 25, 2, "PS", RGB5(28, 20, 4) },
-    { "CARROT SEED", K_SEED, 99, 15, 3, "CS", RGB5(28, 14, 4) },
-    { "TURNIP", K_CROP, 99, 35, 1, "TU", RGB5(28, 24, 28) },
-    { "PUMPKIN", K_CROP, 99, 90, 2, "PU", RGB5(31, 17, 2) },
-    { "CARROT", K_CROP, 99, 50, 3, "CA", RGB5(31, 12, 2) },
-    { "EGG", K_GOODS, 99, 20, 0, "EG", RGB5(30, 29, 24) },
-    { "HAY", K_GOODS, 99, 5, 0, "HY", RGB5(26, 24, 8) },
-    { "WILDFLOWER", K_GOODS, 99, 12, 0, "FL", RGB5(28, 10, 24) },
+    { "", K_NONE, 0, 0, 0, "", 0, 0 },
+    { "HOE", K_TOOL, 1, 0, 0, "HO", RGB5(20, 14, 6), 0 },
+    { "WATER CAN", K_TOOL, 1, 0, 0, "WC", RGB5(6, 14, 28), 0 },
+    { "TURNIP SEED", K_SEED, 99, 10, 1, "TS", RGB5(26, 26, 26), 20 },
+    { "PUMPKIN SEED", K_SEED, 99, 25, 2, "PS", RGB5(28, 20, 4), 50 },
+    { "CARROT SEED", K_SEED, 99, 15, 3, "CS", RGB5(28, 14, 4), 30 },
+    { "TURNIP", K_CROP, 99, 35, 1, "TU", RGB5(28, 24, 28), 0 },
+    { "PUMPKIN", K_CROP, 99, 90, 2, "PU", RGB5(31, 17, 2), 0 },
+    { "CARROT", K_CROP, 99, 50, 3, "CA", RGB5(31, 12, 2), 0 },
+    { "EGG", K_GOODS, 99, 20, 0, "EG", RGB5(30, 29, 24), 0 },
+    { "HAY", K_GOODS, 99, 5, 0, "HY", RGB5(26, 24, 8), 8 },
+    { "WILDFLOWER", K_GOODS, 99, 12, 0, "FL", RGB5(28, 10, 24), 0 },
 };
 /* crops: days to grow when watered each day, the item it gives, and how many */
 typedef struct { char name[10]; uint8_t days, yield_item, yield_n; uint16_t col; } MhCrop;
@@ -92,10 +92,11 @@ static inline int pin_toggle(MhPin *p, int x, int y, int radius) { for (int i = 
     for (int i = 0; i < MH_PINS; i++) if (!p[i].on) { p[i].on = 1; p[i].x = (int16_t)x; p[i].y = (int16_t)y; p[i].col = (uint8_t)(i % 4); return i; } return -2; }
 
 /* ---------------------------------------------------------------- the whole save */
-typedef struct { char magic[4]; uint8_t ver, hr; uint16_t gold; char player[MH_NAME + 1], farm[MH_NAME + 1]; char pig[3][MH_NAME + 1]; MhClock clk; MhBox bag, chest, bin; MhFarm farm_plots; MhPin pins[MH_PINS]; int16_t px, pz; uint8_t tool; uint8_t quest[4]; } MhSave;
+typedef struct { uint8_t fed, love; } MhPet;      /* fed today (0/1), how much the guinea pig likes the farmer (0..255) */
+typedef struct { char magic[4]; uint8_t ver, hr; uint16_t gold; char player[MH_NAME + 1], farm[MH_NAME + 1]; char pig[3][MH_NAME + 1]; MhClock clk; MhBox bag, chest, bin; MhFarm farm_plots; MhPin pins[MH_PINS]; int16_t px, pz; uint8_t tool; uint8_t quest[4]; MhPet pet[3]; } MhSave;
 static int mh_gold0 = 250; static uint8_t mh_start[8][2] = { { IT_HOE, 1 }, { IT_CAN, 1 }, { IT_TURNIP_SEED, 12 }, { IT_PUMPKIN_SEED, 4 }, { IT_CARROT_SEED, 6 }, { 0, 0 }, { 0, 0 }, { 0, 0 } };
 static inline void save_defaults(MhSave *s) {
-    memset(s, 0, sizeof *s); memcpy(s->magic, "MHDS", 4); s->ver = 1; s->gold = (uint16_t)mh_gold0; clock_init(&s->clk);
+    memset(s, 0, sizeof *s); memcpy(s->magic, "MHDS", 4); s->ver = 2; s->gold = (uint16_t)mh_gold0; clock_init(&s->clk);
     for (int i = 0; i < 8; i++) if (mh_start[i][0]) box_add(&s->bag, mh_start[i][0], mh_start[i][1]);
     box_add(&s->chest, IT_HAY, 10); box_add(&s->chest, IT_FLOWER, 3); }
 /* ---------------------------------------------------------------- the MHDT game-data block the studio patches into the ROM (layout: kit/nrmoonlight.js)
@@ -115,8 +116,8 @@ typedef struct { uint8_t giver, item, count; uint16_t reward; char ask[MH_LINE_Q
 typedef struct { char name[13]; uint16_t shirt, pants; int8_t x, z; char line[3][MH_LINE + 1]; } MhNpc;
 #define MH_QDEF(g, it, n, r, a, t) { g, it, n, r, a, t }
 static MhNpc mh_npc[MH_NNPC] = {
-    { "REBECCA", 0x7c1f & 0x7fff, 0x4a52, -4, 9, { "HI STEVE. THE TURNIPS LOOK GOOD.", "WATER EVERY DAY OR THEY WILL NOT GROW.", "I WILL BRING LUNCH OUT LATER." } },
-    { "AUSTIN", 0x2a60, 0x4210, 6, 10, { "NICE FARM. THE PIGS LOVE IT HERE.", "SELL THE PUMPKINS, THEY PAY THE MOST.", "COME BY THE ROAD ANY TIME." } },
+    { "REBECCA", 0x7c1f & 0x7fff, 0x4a52, -4, 9, { "HI STEVE. THE TURNIPS LOOK GOOD.", "WATER DAILY OR THEY WILL NOT GROW.", "I WILL BRING LUNCH OUT LATER." } },
+    { "AUSTIN", 0x2a60, 0x4210, 6, 10, { "NICE FARM. THE PIGS LOVE IT HERE.", "SELL PUMPKINS, THEY PAY THE MOST.", "COME BY THE ROAD ANY TIME." } },
     { "JOE", 0x5294, 0x2d6b, 14, -6, { "HEY NEIGHBOR. QUIET MORNING.", "THE BIN PAYS OUT WHEN THE DAY ENDS.", "DON'T STAY UP TOO LATE." } },
     { "", 0, 0, 0, 0, { "", "", "" } } };
 static MhQuest mh_quest[MH_NQUEST] = {
@@ -127,7 +128,7 @@ static MhQuest mh_quest[MH_NQUEST] = {
 static inline int mh_apply(const uint8_t *d, unsigned n) {
     if (!d || n < MHDT_BYTES || d[0] != 1 || d[1] != IT_NITEMS - 1 || d[2] != 3) return 0;
     if (d[3] >= 8) mh_minf = d[3]; mh_gold0 = d[4] | d[5] << 8;
-    for (int i = 1; i < IT_NITEMS; i++) { const uint8_t *p = d + 16 + (i - 1) * 20; memcpy(MH_ITEMS[i].name, p, 11); MH_ITEMS[i].name[11] = 0; MH_ITEMS[i].sell = (uint16_t)(p[12] | p[13] << 8); if (p[14] >= 1 && p[14] <= 99) MH_ITEMS[i].stack = p[14]; MH_ITEMS[i].col = (uint16_t)((p[16] | p[17] << 8) | 0x8000); }
+    for (int i = 1; i < IT_NITEMS; i++) { const uint8_t *p = d + 16 + (i - 1) * 20; memcpy(MH_ITEMS[i].name, p, 12); MH_ITEMS[i].name[12] = 0; MH_ITEMS[i].sell = (uint16_t)(p[12] | p[13] << 8); if (p[14] >= 1 && p[14] <= 99) MH_ITEMS[i].stack = p[14]; MH_ITEMS[i].col = (uint16_t)((p[16] | p[17] << 8) | 0x8000); MH_ITEMS[i].buy = (uint16_t)(p[18] | p[19] << 8); }
     for (int i = 1; i < 4; i++) { const uint8_t *p = d + 16 + 240 + (i - 1) * 16; memcpy(MH_CROPS[i].name, p, 9); MH_CROPS[i].name[9] = 0; if (p[10] >= 1) MH_CROPS[i].days = p[10]; if (p[11] >= 1) MH_CROPS[i].yield_n = p[11]; MH_CROPS[i].col = (uint16_t)((p[12] | p[13] << 8) | 0x8000); }
     for (int i = 0; i < 8; i++) { uint8_t id = d[16 + 240 + 48 + i * 2], c = d[16 + 240 + 48 + i * 2 + 1]; mh_start[i][0] = id < IT_NITEMS ? id : 0; mh_start[i][1] = c; }
     if (n >= MHDT_BYTES_FULL) for (int i = 0; i < MH_NNPC; i++) { const uint8_t *p = d + MHDT_NPC_BASE + i * 128; MhNpc *q = &mh_npc[i];
@@ -147,4 +148,25 @@ static inline int quest_talk(MhSave *s, int qi, int *gold_out) {
     return 0; }
 /* the shipping bin pays out when the day ends */
 static inline int bin_sell_all(MhBox *b) { int g = 0; for (int i = 0; i < MH_SLOTS; i++) if (b->s[i].id) { g += MH_ITEMS[b->s[i].id].sell * b->s[i].n; b->s[i].id = b->s[i].n = 0; } return g; }
-static inline int save_valid(const MhSave *s) { return !memcmp(s->magic, "MHDS", 4) && s->ver == 1 && s->clk.day >= 1 && s->clk.min >= MH_DAY_START && s->clk.min <= MH_DAY_END; }
+/* ---------------------------------------------------------------- animal care and the shop
+ * Feed a guinea pig a HAY from the bag once a day: fed pigs grow fonder (love +15); a pig that is fed and loves you (>= MH_PET_GIFT) digs up a WILDFLOWER into the chest
+ * overnight; a pig that was not fed loses love (-10).  The shop sells whatever item has a buy price: MH_SHOP lists the order of its four shelves. */
+#define MH_PET_GIFT 60
+static int mh_pet_gain = 15, mh_pet_loss = 10;
+static inline int pet_feed(MhSave *s, int i, int bag_slot) {       /* 0 = not holding hay, 1 = fed, 2 = already fed today */
+    if (i < 0 || i >= 3 || bag_slot < 0 || bag_slot >= MH_SLOTS || s->bag.s[bag_slot].id != IT_HAY) return 0;
+    if (s->pet[i].fed) return 2; box_take1(&s->bag, bag_slot); s->pet[i].fed = 1; return 1; }
+static inline int pets_newday(MhSave *s) {                           /* returns how many pigs left a gift */
+    int gifts = 0;
+    for (int i = 0; i < 3; i++) { MhPet *p = &s->pet[i];
+        if (p->fed) { int l = p->love + mh_pet_gain; p->love = (uint8_t)(l > 255 ? 255 : l); if (p->love >= MH_PET_GIFT && box_add(&s->chest, IT_FLOWER, 1) == 0) gifts++; }
+        else p->love = (uint8_t)(p->love > mh_pet_loss ? p->love - mh_pet_loss : 0);
+        p->fed = 0; }
+    return gifts; }
+static const uint8_t MH_SHOP[4] = { IT_TURNIP_SEED, IT_CARROT_SEED, IT_PUMPKIN_SEED, IT_HAY };
+enum { BUY_OK, BUY_NOT_SOLD, BUY_POOR, BUY_FULL };
+static inline int shop_buy(MhSave *s, int item) {
+    if (item <= 0 || item >= IT_NITEMS || !MH_ITEMS[item].buy) return BUY_NOT_SOLD;
+    if (s->gold < MH_ITEMS[item].buy) return BUY_POOR; if (box_add(&s->bag, item, 1)) return BUY_FULL;
+    s->gold = (uint16_t)(s->gold - MH_ITEMS[item].buy); return BUY_OK; }
+static inline int save_valid(const MhSave *s) { return !memcmp(s->magic, "MHDS", 4) && s->ver == 2 && s->clk.day >= 1 && s->clk.min >= MH_DAY_START && s->clk.min <= MH_DAY_END; }

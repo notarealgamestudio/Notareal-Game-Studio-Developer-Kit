@@ -37,6 +37,24 @@ int main(void) {
       box_add(&q.bag, IT_TURNIP, 5); int before = q.gold; CHECK(quest_talk(&q, 0, &g) == 1 && q.quest[0] == 2 && g == 120 && q.gold == before + 120 && box_count(&q.bag, IT_TURNIP) == 2, "handing in takes %d turnips and pays", 3);
       CHECK(quest_talk(&q, 0, &g) == 0 && q.quest[0] == 2, "a finished errand stays finished");
       CHECK(quest_talk(&q, 3, &g) == 0 && q.quest[3] == 0, "an empty errand slot does nothing"); }
+    { MhSave q; save_defaults(&q); int slot = -1; for (int i = 0; i < MH_SLOTS; i++) if (q.chest.s[i].id == IT_HAY) slot = i;   /* animal care */
+      box_add(&q.bag, IT_HAY, 30); int hs = -1; for (int i = 0; i < MH_SLOTS; i++) if (q.bag.s[i].id == IT_HAY) hs = i; (void)slot;
+      CHECK(pet_feed(&q, 0, 0) == 0, "feeding with a hoe in hand does nothing");
+      CHECK(pet_feed(&q, 0, hs) == 1 && q.pet[0].fed && box_count(&q.bag, IT_HAY) == 29, "feeding takes one hay and marks the pig fed");
+      CHECK(pet_feed(&q, 0, hs) == 2 && box_count(&q.bag, IT_HAY) == 29, "a fed pig refuses a second meal the same day");
+      int fl = box_count(&q.chest, IT_FLOWER); CHECK(pets_newday(&q) == 0 && q.pet[0].love == 15 && !q.pet[0].fed && box_count(&q.chest, IT_FLOWER) == fl, "one meal raises love but is not enough for a gift");
+      for (int d = 0; d < 3; d++) { pet_feed(&q, 0, hs); pets_newday(&q); } CHECK(q.pet[0].love == 60, "love climbs 15 a day: %d", q.pet[0].love);
+      fl = box_count(&q.chest, IT_FLOWER); pet_feed(&q, 0, hs);
+      CHECK(pets_newday(&q) == 1 && box_count(&q.chest, IT_FLOWER) == fl + 1, "a well-loved fed pig digs up a wildflower into the chest");
+      pets_newday(&q); CHECK(q.pet[0].love == 65, "an unfed pig loses 10 love (%d)", q.pet[0].love); for (int d = 0; d < 20; d++) pets_newday(&q); CHECK(q.pet[0].love == 0, "love never goes below zero");
+      MhSave z; save_defaults(&z); box_add(&z.bag, IT_HAY, 1); hs = -1; for (int i = 0; i < MH_SLOTS; i++) if (z.bag.s[i].id == IT_HAY) hs = i; z.pet[1].love = 250; pet_feed(&z, 1, hs); pets_newday(&z); CHECK(z.pet[1].love == 255, "love is capped at 255"); }
+    { MhSave q; save_defaults(&q); int g0 = q.gold;   /* the shop */
+      CHECK(shop_buy(&q, IT_TURNIP_SEED) == BUY_OK && q.gold == g0 - 20 && box_count(&q.bag, IT_TURNIP_SEED) == 13, "buying a turnip seed costs 20 and lands in the bag");
+      CHECK(shop_buy(&q, IT_PUMPKIN) == BUY_NOT_SOLD && q.gold == g0 - 20, "items without a price are not sold");
+      q.gold = 5; CHECK(shop_buy(&q, IT_HAY) == BUY_POOR && q.gold == 5, "not enough gold changes nothing");
+      q.gold = 500; for (int i = 0; i < MH_SLOTS; i++) if (!q.bag.s[i].id) { q.bag.s[i].id = IT_EGG; q.bag.s[i].n = 1; } CHECK(shop_buy(&q, IT_CARROT_SEED) == BUY_OK, "a seed stack with room still works");
+      for (int i = 0; i < MH_SLOTS; i++) if (q.bag.s[i].id == IT_CARROT_SEED) q.bag.s[i].n = 99; CHECK(shop_buy(&q, IT_CARROT_SEED) == BUY_FULL && q.gold == 500 - 30, "a full bag refuses and keeps the gold");
+      for (int i = 0; i < 4; i++) CHECK(MH_ITEMS[MH_SHOP[i]].buy > 0, "shelf %d has a price", i); }
     { uint8_t d[MHDT_BYTES_QUEST]; memset(d, 0, sizeof d); d[0] = 1; d[1] = IT_NITEMS - 1; d[2] = 3; d[3] = 42; d[4] = 250;
       uint8_t *p = d + MHDT_QUEST_BASE + 80; p[0] = 2; p[1] = IT_EGG; p[2] = 4; p[4] = 44; p[5] = 1; memcpy(p + 8, "FOUR EGGS?", 10);
       d[MHDT_NPC_BASE] = 'Z';

@@ -19,4 +19,8 @@ const PQ = { moonlight: { quests: [{ giver: 1, item: 8, count: 5, reward: 300, a
 const rq = M.parse(M.build(PQ).block).quests;
 ok(rq[0].giver === 1 && rq[0].item === 8 && rq[0].count === 5 && rq[0].reward === 300 && rq[0].ask === 'BRING CARROTS' && rq[0].thanks === 'NICE', 'an errand round-trips');
 ok(rq[3].giver === 255 && rq[1].giver === 1 && M.parse(M.build({}).block).quests[0].item === 6, 'out-of-range giver means none; defaults hold');
+const PB = { moonlight: { items: [{}, {}, { buy: 99 }, {}, {}, {}, {}, {}, {}, { buy: 0 }] } };
+const rb = M.parse(M.build(PB).block).items;
+ok(rb[2].buy === 99 && rb[9].buy === 0 && rb[3].buy === 50 && rb[4].buy === 30, 'shop prices round-trip; 0 means not sold; defaults hold');
+ok(M.fix({ items: [{ buy: -4 }] }).items[0].buy === 0 && M.fix({ items: [{ buy: 99999 }] }).items[0].buy === 65535, 'shop price is clamped');
 console.log('moonlight: ' + n + ' checks, 0 failed');

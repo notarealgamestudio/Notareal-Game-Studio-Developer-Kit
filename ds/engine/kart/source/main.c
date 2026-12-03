@@ -32,7 +32,8 @@ static u16 buf[KC_W * KC_H];
 static u32 kd, kh;
 
 static void input(void) { scanKeys(); kd = keysDown(); kh = keysHeld(); }
-static void wait_frame(void) { swiWaitForVBlank(); dmaCopy(buf, fb, KC_W * KC_H * 2); input(); }
+/* Bmp16 pixels need bit 15 set or they are transparent (the whole screen came up black): the engine's colours are plain RGB15, so set it on the way out */
+static void wait_frame(void) { swiWaitForVBlank(); { const u32 *s = (const u32 *)buf; u32 *d = (u32 *)fb; for (int i = 0; i < KC_W * KC_H / 2; i++) d[i] = s[i] | 0x80008000u; } input(); }
 
 #define KC_RGB(r, g, b) RGB15((r) >> 3, (g) >> 3, (b) >> 3)
 static void rect(int x, int y, int w, int h, u16 c)

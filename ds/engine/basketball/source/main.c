@@ -74,9 +74,10 @@ static void ctext(int y, const char *s, u16 c) { text((W - (int)strlen(s) * 4) /
 #define HOOP_Y (TOP + FLOOR_H / 2)
 #define HOOP_R 18
 #define HOOP_L 238
-#define CLOCK_START 90
-#define SHOT_CLOCK 24
-#define WIN_SCORE 11
+static int clockStart = 90, shotClockLen = 24, winPts = 11;   /* the BKST section can change these (bytes 56..58) */
+#define CLOCK_START clockStart
+#define SHOT_CLOCK shotClockLen
+#define WIN_SCORE winPts
 
 typedef struct { float x, y, vx, vy; int team, cool, charge, jump; } Pl;
 typedef struct { float x, y, z, vz, vx, vy; int holder, flight, pts, shooter, live; } Ball;
@@ -98,6 +99,7 @@ static void load(void)
     courtc = RGB15(18, 11, 7) | BIT(15); linec = RGB15(27, 24, 20) | BIT(15);
     if (p && sz >= 56) {
         memcpy(title, p, 24); memcpy(nameA, p + 24, 12); memcpy(nameB, p + 36, 12);
+        if (sz >= 59) { if (p[56] >= 20) clockStart = p[56]; if (p[57] >= 8) shotClockLen = p[57]; if (p[58] >= 3) winPts = p[58]; }
         colA = (p[48] | p[49] << 8) | BIT(15); colB = (p[50] | p[51] << 8) | BIT(15);
         courtc = (p[52] | p[53] << 8) | BIT(15); linec = (p[54] | p[55] << 8) | BIT(15);
     }

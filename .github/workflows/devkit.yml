@@ -74,7 +74,7 @@ jobs:
           set -eu
           : > /tmp/ci-step.log
           exec 3>&1 1>>/tmp/ci-step.log 2>&1
-          for f in test_tasks test_devtools test_project_bridge test_emu test_inventory test_inventory_ds test_bagcheck test_tools test_aiagent test_ai_games test_ai_types test_templates test_knowledge test_ai_knowledge test_kit test_caps test_identity_editor test_export_console test_emu_matrix test_selflearn test_wrestling64 test_aki test_wrestle_ds test_romid test_timeline_types test_verify test_enginekit test_plan test_capabilities test_cell_campaign test_fixes test_cover test_ds_tpad test_play test_shell test_bracelet_edit test_skate_pro test_skatepark test_skate_levels test_skate64 test_skate_template test_build_stamp test_cruise64 test_moonlight test_scope test_godsim_edit; do
+          for f in test_tasks test_devtools test_project_bridge test_emu test_inventory test_inventory_ds test_bagcheck test_tools test_aiagent test_ai_games test_ai_types test_templates test_knowledge test_ai_knowledge test_kit test_caps test_identity_editor test_export_console test_emu_matrix test_selflearn test_wrestling64 test_aki test_wrestle_ds test_romid test_timeline_types test_verify test_enginekit test_plan test_capabilities test_cell_campaign test_fixes test_cover test_ds_tpad test_play test_shell test_bracelet_edit test_skate_pro test_skatepark test_skate_levels test_skate64 test_skate_template test_build_stamp test_cruise64 test_moonlight test_scope test_godsim_edit test_dsgames; do
             echo "== $f"
             node "../tests/$f.js"
           done

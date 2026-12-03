@@ -42,7 +42,7 @@
 
     /* ------------------------------------------------------------------ checks */
     const CHECKS = {
-        playable: P => ((P.levels || []).length || (P.world && (P.world.maps || []).length) || (P.arcade && P.arcade.cfg) || P.sigil || P.bracelet || P.godsim || P.moonlight || P.puzzle || P.fight || (P.mon && (P.mon.monsters || []).length)) ? 'done' : 'missing',
+        playable: P => ((P.levels || []).length || (P.world && (P.world.maps || []).length) || (P.arcade && P.arcade.cfg) || P.sigil || P.bracelet || P.godsim || P.moonlight || P.dsgame || P.puzzle || P.fight || (P.mon && (P.mon.monsters || []).length)) ? 'done' : 'missing',
         title: P => has(P, 'title') ? 'done' : 'missing',
         gameplay: P => tl(P).some(s => s.type !== 'title' && s.type !== 'credits' && s.type !== 'cutscene' && s.type !== 'transition' && s.type !== 'loading') ? 'done' : 'missing',
         ending: P => (has(P, 'credits') || (P.timeline || []).slice(-1).some(s => s.type === 'cutscene')) ? 'done' : 'missing',

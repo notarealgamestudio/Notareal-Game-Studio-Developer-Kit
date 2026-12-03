@@ -428,8 +428,258 @@
         return out;
     }
 
+    /* ================================================================== the wrestling key art
+     * "Squared Circle Icons" opens the way a late-1990s cartridge did: the game's own low-poly ring,
+     * arena and cast, rendered by the same software 3D (NR3D) and character (NRAnim) pipeline the match
+     * uses, then framed like a period title screen (logo, PRESS START, licence line). This is a render of
+     * the project's own models rather than an illustration, so a recoloured arena, a renamed wrestler or a
+     * renamed game changes what the screen shows.
+     */
+    const wrestlingKitModule = () => { try { const W = isNode ? require('./nrwrestling64.js') : root.NRWrestling64; return W && W.DEFAULT ? W : null; } catch (e) { return null; } };
+    /* the pixel helpers the key art and the flat poster share */
+    const BAYER4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+    const bayer = (x, y) => (BAYER4[y & 3][x & 3] + 0.5) / 16;
+    const c8 = v => v < 0 ? 0 : v > 255 ? 255 : v;
+    const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const dith = (v, x, y, levels) => { const s = c8(v) / 255 * (levels - 1), f = Math.floor(s); return c8(Math.round((f + (s - f > bayer(x, y) ? 1 : 0)) * 255 / (levels - 1))); };
+    const dp = (out, W, H, x, y, c) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 4; out[i] = c8(c[0]); out[i + 1] = c8(c[1]); out[i + 2] = c8(c[2]); out[i + 3] = 255; };
+    const polyEach = (W, H, pts, cb) => {
+        let top = H, bot = 0; for (const p of pts) { top = Math.min(top, p[1]); bot = Math.max(bot, p[1]); }
+        for (let y = Math.max(0, Math.floor(top)); y <= Math.min(H - 1, Math.ceil(bot)); y++) {
+            const xs = [];
+            for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if ((a[1] <= y && b[1] > y) || (b[1] <= y && a[1] > y)) xs.push(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); }
+            xs.sort((p, q) => p - q);
+            for (let k = 0; k + 1 < xs.length; k += 2) for (let x = Math.round(xs[k]); x <= Math.round(xs[k + 1]); x++) cb(x, y);
+        }
+    };
+    const glyphsOf = t => [...String(t).toUpperCase()].map(ch => (FONT[ch] || FONT[' ']).split(','));
+    const textW = (t, s) => String(t).length * 6 * s - s;
+    /* the 5x7 font as chunky logo type: a hard shadow pass, an outline pass, then the gold band fill */
+    const drawGlyphs = (out, W, H, text, x0, y0, s, pad, colOf) => {
+        const bits = glyphsOf(text); let x = x0;
+        for (let k = 0; k < bits.length; k++) {
+            const rows = bits[k];
+            for (let ry = 0; ry < 7; ry++) for (let rx = 0; rx < 5; rx++) if (rows[ry][rx] === '1') {
+                const c = typeof colOf === 'function' ? colOf(ry) : colOf;
+                for (let yy = -pad; yy < s + pad; yy++) for (let xx = -pad; xx < s + pad; xx++) dp(out, W, H, x + rx * s + xx, y0 + ry * s + yy, c);
+            }
+            x += 6 * s;
+        }
+    };
+
+    const Wrestling3D = () => {
+        try { return { R: isNode ? require('./nr3d.js') : root.NR3D, A: isNode ? require('./nranim.js') : root.NRAnim, Aki: isNode ? require('./nraki.js') : root.NRAki }; } catch (e) { return null; }
+    };
+
+    function composeFight(P, W, H) {
+        const u = H / 240, WM = wrestlingKitModule();
+        const cfg = (P && P.wrestle && P.wrestle.n64) || (WM ? WM.DEFAULT() : { colors: {}, arena: 0, matchType: 0 });
+        const c5 = v => (WM && WM.col8x3 ? WM.col8x3(v || [8, 8, 12]) : (v || [8, 8, 12]).map(x => x <= 31 ? Math.round(x * 255 / 31) : x));
+        const raw = cfg.colors || {}, mat = c5(raw.mat), apron = c5(raw.apron), rope = c5(raw.rope), post = c5(raw.ring);
+        const arena = cfg.arena | 0, gold = [246, 196, 74], cream = [255, 246, 214], ink = [10, 8, 14];
+        const title = String((P && P.meta && P.meta.title) || cfg.title || 'Squared Circle Icons').toUpperCase();
+        const cast = ((P && P.cast && P.cast.length ? P.cast : (P && P.wrestle && P.wrestle.roster) || [])).slice(0, 4);
+        const out = frame(W, H, [8, 8, 14]);
+        const M3 = Wrestling3D();
+        /* the flat fallback is only for a window with no 3D modules: same logo and framing, no cast */
+        if (!M3 || !M3.R || !M3.A) return composeFightPoster(out, W, H, title, arena, mat, apron, rope, post, gold, cream);
+
+        /* ---- 1. the arena, the ring and the cast, drawn by the engine's own software 3D ---- */
+        const R3 = M3.R.create(W, H); R3.fx = true; R3.sun = true;
+        const camX = 0, camY = 2.7, camZ = 7.6;
+        R3.begin({ x: camX, y: camY, z: camZ, yaw: Math.atan2(-camX, -camZ), pitch: Math.atan2(1.4 - camY, camZ), fov: 1.02 },
+            { top: [17, 18, 34], bottom: [58, 45, 48], fog: arena === 1 ? [58, 56, 62] : [24, 22, 34], fogNear: 17, fogFar: 65, ambient: arena === 1 ? 0.82 : 0.66 });
+        R3.floor(-24, -24, 24, 24, 0, [52, 50, 56], [41, 40, 46], 2);
+        const feel = cfg.feel || {};
+        /* the crowd: four rising tiers, some standing, signs and the odd camera flash */
+        if (cfg.crowd !== 0) for (let r = 0; r < 4; r++) {
+            const yy = 0.72 + r * 0.6, zz = -7.2 - r * 0.9;
+            for (let x = -10; x <= 10; x += 1.2) {
+                R3.box(x, yy - 0.55, zz, 0.7, 0.8, 0.5, [31 + r * 9, 29 + r * 8, 43 + r * 9]);
+                const tall = ((x * 7 + r * 13) % 4 === 0) ? 0.08 : 0;
+                R3.sphere(x, yy + 0.24 + tall, zz, 0.21, [128 + r * 14, 104 + r * 11, 92 + r * 9], 3, 6);
+                if (feel.signs === true && ((x * 3 + r * 5) % 11 === 0)) R3.box(x, yy + 0.52, zz + 0.18, 0.55, 0.32, 0.03, (r & 1) ? [188, 62, 62] : [216, 206, 186]);
+                if (feel.lights !== false && ((x * 5 + r * 3) % 17 === 0)) R3.box(x, yy + 0.3, zz + 0.2, 0.07, 0.07, 0.07, [255, 252, 226]);
+            }
+        }
+        /* the stage behind the crowd: ramp, posts and the big screen */
+        R3.box(0, 3.1, -12.1, 14, 5.2, 0.5, [19, 21, 33]);
+        if (cfg.logo !== 0) {
+            R3.box(0, 4.5, -11.78, 7.6, 2.4, 0.1, [186, 132, 38]);
+            R3.box(0, 4.52, -11.7, 6.8, 1.7, 0.04, [30, 22, 16]);
+            for (let i = 0; i < 3; i++) R3.box(0, 4.95 + i * 0.32, -11.66, 5.6 - i * 0.4, 0.16, 0.02, i === 1 ? [40, 30, 20] : [200, 150, 50]);
+        }
+        if (feel.rig !== false) {
+            R3.box(0, 6.4, -8.6, 15, 0.22, 0.3, [26, 28, 40]);
+            for (const lx of [-4.6, -1.6, 1.6, 4.6]) R3.prism(lx, 5.9, -8.6, 0.34, 0.5, 8, [42, 44, 56], 0.22);
+        }
+        if (feel.ramp !== false) {
+            R3.box(0, 0, -7.4, 4.2, 0.1, 5.2, [36, 34, 42]);
+            R3.box(-2.25, 0, -7.4, 0.16, 1.0, 5.2, [22, 24, 34]);
+            R3.box(2.25, 0, -7.4, 0.16, 1.0, 5.2, [22, 24, 34]);
+        }
+        /* the ring: apron, mat, centre logo, turnbuckle pads and the ropes that sag */
+        R3.box(0, 0, 0, 11.2, 0.44, 11.2, apron);
+        R3.box(0, 0.44, 0, 9.7, 0.16, 9.7, mat);
+        for (let i = 0; i < 9; i++) R3.box(-4.4 + i * 1.1, 0.62, 0, 0.05, 0.012, 9.2, i % 2 ? [226, 222, 212] : [176, 38, 42]);
+        if (feel.matLogo !== false) {
+            R3.prism(0, 0.61, 0, 1.5, 0.012, 20, [152, 120, 44]);
+            R3.prism(0, 0.62, 0, 1.05, 0.012, 20, mat);
+        }
+        for (const sx of [-4.95, 4.95]) for (const sz of [-4.95, 4.95]) {
+            R3.box(sx, 0.44, sz, 0.34, 2.8, 0.34, post);
+            R3.box(sx, 0.44, sz, 0.5, 0.22, 0.5, apron);
+            R3.box(sx, 1.02, sz, 0.52, 0.5, 0.52, rope);
+            R3.box(sx, 1.62, sz, 0.52, 0.5, 0.52, rope);
+        }
+        for (let k = 0; k < 3; k++) {
+            const yy = 0.94 + k * 0.5;
+            for (const [rx, rz, sideways] of [[0, -5, 1], [0, 5, 1], [-5, 0, 0], [5, 0, 0]]) for (let s = -1; s <= 1; s++) {
+                const sag = s === 0 ? 0.05 : 0;
+                if (sideways) R3.box(s * 3.28, yy - sag, rz, 3.3, 0.075, 0.075, rope);
+                else R3.box(rx, yy - sag, s * 3.28, 0.075, 0.075, 3.3, rope);
+            }
+        }
+        /* ring steps, the commentary table with its monitors, the barricades */
+        R3.box(6.6, 0, 0, 1.5, 0.7, 2.3, [42, 44, 54]);
+        R3.box(6.6, 0.7, 0, 1.1, 0.2, 1.9, [54, 56, 68]);
+        R3.box(-7.0, 0, 2.6, 2.9, 0.78, 1.2, [28, 30, 42]);
+        R3.box(-7.0, 0.78, 2.6, 2.9, 0.08, 1.3, [88, 60, 38]);
+        R3.box(-7.6, 0.86, 2.6, 0.5, 0.34, 0.06, [40, 90, 110]);
+        R3.box(-6.4, 0.86, 2.6, 0.5, 0.34, 0.06, [40, 90, 110]);
+        if (feel.barricades !== false) for (const [bx, bz, rot] of [[0, -6.6, 0], [-6.6, 0, 1], [6.6, 0, 1]]) {
+            for (let i = -3; i <= 3; i++) R3.box(bx + (rot ? 0 : i * 1.5), 0, bz + (rot ? i * 1.5 : 0), rot ? 0.08 : 1.3, 0.95, rot ? 1.3 : 0.08, [66, 66, 80]);
+            R3.box(bx, 0.62, bz, rot ? 0.1 : 9.4, 0.1, rot ? 9.4 : 0.1, [116, 116, 136]);
+        }
+        if (arena === 2) for (let i = -5; i <= 5; i++) {
+            R3.box(i, 1.8, -5.06, 0.025, 1.8, 0.025, [95, 95, 105]); R3.box(i, 1.8, 5.06, 0.025, 1.8, 0.025, [95, 95, 105]);
+            R3.box(-5.06, 1.8, i, 0.025, 1.8, 0.025, [95, 95, 105]); R3.box(5.06, 1.8, i, 0.025, 1.8, 0.025, [95, 95, 105]);
+        }
+        /* the cast, posed on the apron for the title screen, in each character's own colours */
+        const H_STY = ['short', 'long', 'bun', 'curly', 'bald', 'mohawk', 'ponytail', 'crewcut'];
+        const look = (c, i) => {
+            if (M3.Aki && M3.Aki.style) return M3.Aki.style(c);
+            const hex = (h, fb) => [1, 3, 5].map(k => parseInt(String(h || fb).slice(k, k + 2), 16) || 0);
+            const pick = (pal, v, fb) => {
+                if (!pal) return hex(fb);
+                const h = pal[((v | 0) % pal.length + pal.length) % pal.length];
+                return typeof h === 'string' && h[0] === '#' ? hex(h, fb) : (h || [120, 90, 70]);
+            };
+            return {
+                skin: pick(WM && WM.SKIN, c.skin, '#b07a52'), hair: pick(WM && WM.HAIR, c.hairc, '#2a1c14'),
+                hairStyle: H_STY[((c.hair | 0) % 8 + 8) % 8], shirt: pick(WM && WM.TRUNKS, c.pants, '#b03a3a'),
+                pants: pick(WM && WM.TRUNKS, c.pants, '#b03a3a'), shoes: pick(WM && WM.BOOTS, c.boots, '#2a2a34'),
+                height: c.height || 1, bulk: c.build || 1, eye: [60, 44, 30]
+            };
+        };
+        for (let i = 0; i < 2; i++) {
+            const c = cast[i] || cast[0] || { name: 'Wrestler ' + (i + 1) }, s = i ? 1 : -1;
+            let a = null;
+            try { a = M3.A.actor(look(c, i), 90 + i); } catch (e) { a = null; }
+            if (!a) continue;
+            a.x = s * 1.28; a.z = 3.15; a.y = 0.62; a.yaw = s * 0.12;   // square to the camera, angled a little toward the middle
+            a.noIdle = true;                                     // a title-screen pose, not a life idle
+            a.update(0.016, { speed: 0, grounded: true, yaw: a.yaw });
+            /* the pose is written straight onto the actor, the way the match renderer sets a held or stunned
+             * wrestler: one flexing, one with his arms folded, both squared up to the camera */
+            if (i === 0) { a.pose.aLr = 1.2; a.pose.aRr = 1.2; a.pose.aLe = 1.8; a.pose.aRe = 1.8; a.pose.aLp = 0.1; a.pose.aRp = 0.1; a.pose.jaw = 0.32; a.pose.brow = -0.3; }
+            else { a.pose.aLp = 1.0; a.pose.aLe = 2.1; a.pose.aLr = -0.55; a.pose.aRp = 1.0; a.pose.aRe = 2.1; a.pose.aRr = -0.55; }
+            a.pose.lean += -0.06; a.pose.twist = -s * 0.1; a.pose.hy = -s * 0.16; a.pose.roll = s * 0.03;
+            try { M3.A.draw(R3, a, { lod: 0 }); } catch (e) { }
+        }
+        /* the same vignette and dither the match render ends with, then the frame itself */
+        let buf = null;
+        try { buf = R3.end(); } catch (e) { buf = null; }
+        if (buf) for (let i = 0; i < out.length && i < buf.length; i++) out[i] = buf[i];
+
+        /* ---- 2. the period title framing over the capture: letterbox, logo, PRESS START, licence ---- */
+        const bar = Math.round(H * 0.0417);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+            const edge = y < bar || y >= H - bar, i = (y * W + x) * 4;
+            const k = y < bar ? 0.28 + 0.72 * (y / bar) : y >= H - bar ? 0.28 + 0.72 * ((H - y) / bar) : 1;
+            out[i] = out[i] * k; out[i + 1] = out[i + 1] * k; out[i + 2] = out[i + 2] * k;
+        }
+        const words = title.split(/\s+/).filter(Boolean);
+        const fit = t => Math.max(1, Math.min(3, Math.floor((W * 0.78) / (String(t).length * 6))));
+        let lines = [title];
+        if (words.length > 1) {
+            let best = null;
+            for (let k = 1; k < words.length; k++) {
+                const a = words.slice(0, k).join(' '), b = words.slice(k).join(' '), score = Math.max(a.length, b.length);
+                if (!best || score < best.score) best = { score, lines: [a, b] };
+            }
+            if (Math.min(fit(best.lines[0]), fit(best.lines[1])) > fit(title)) lines = best.lines;
+        }
+        const ls = Math.max(1, Math.min(3, Math.min(...lines.map(fit))));
+        const blockH = lines.length * 7 * ls + (lines.length - 1) * 2 * ls;
+        let ly = Math.round(bar + 4 + (H * 0.3 - blockH) / 2);
+        for (const line of lines) {
+            const lx = Math.round((W - textW(line, ls)) / 2);
+            drawGlyphs(out, W, H, line, lx + ls, ly + ls, ls, 0, [16, 8, 10]);
+            drawGlyphs(out, W, H, line, lx, ly, ls, Math.max(1, Math.round(ls * 0.5)), [44, 20, 16]);
+            drawGlyphs(out, W, H, line, lx, ly, ls, 0, ry => ry < 2 ? cream : ry < 5 ? gold : [176, 112, 26]);
+            ly += 9 * ls;
+        }
+        const ps = H >= 220 ? 2 : 1, label = 'PRESS START';
+        const pw = textW(label, ps), px = Math.round((W - pw - 8 * ps) / 2), py = Math.round(H * 0.815);
+        polyEach(W, H, [[px, py - 3 * ps], [px + 5 * ps, py - 3 * ps + 3.5 * ps], [px, py - 3 * ps + 7 * ps]], (x, y) => dp(out, W, H, x, y, gold));
+        drawGlyphs(out, W, H, label, px + 8 * ps + ps, py + ps, ps, 0, [12, 10, 16]);
+        drawGlyphs(out, W, H, label, px + 8 * ps, py, ps, 0, _ry => [236, 240, 250]);
+        const sign = '© 1998 NOTAREAL GAMES', ss = 1, tw = textW(sign, ss), sx = Math.round((W - tw) / 2), sy = Math.round(H * 0.9);
+        if (tw < W - 8) {
+            for (let y = sy - 2; y < sy + 9; y++) for (let x = sx - 3; x < sx + tw + 3; x++) {   // a dark plate keeps the small print legible over the ring
+                if (x < 0 || y < 0 || x >= W || y >= H) continue;
+                const i = (y * W + x) * 4; out[i] *= 0.3; out[i + 1] *= 0.3; out[i + 2] *= 0.3;
+            }
+            drawGlyphs(out, W, H, sign, sx, sy, ss, 0, [186, 192, 210]);
+        }
+        for (let k = 0; k < 2; k++) {
+            const c = k ? H - 2 : 1;
+            for (let x = 2; x < W - 2; x++) dp(out, W, H, x, c, k ? ink : gold);
+            for (let y = 1; y < H - 1; y++) { dp(out, W, H, 2, y, k ? ink : gold); dp(out, W, H, W - 3, y, k ? ink : gold); }
+        }
+        return out;
+    }
+
+    /* the flat opening screen for a window with no 3D modules: the same logo and frame on a dithered arena */
+    function composeFightPoster(out, W, H, title, arena, mat, apron, rope, post, gold, cream) {
+        const skyTop = arena === 1 ? [104, 120, 158] : arena === 2 ? [26, 18, 22] : [34, 26, 64], skyBot = arena === 1 ? [60, 64, 78] : [8, 8, 15];
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+            let c = mixc(skyTop, skyBot, Math.pow(y / H, 0.8));
+            const gx = (x - W * 0.5) / (W * 0.64), gy = (y - H * 0.17) / (H * 0.58), g = Math.max(0, 1 - Math.sqrt(gx * gx + gy * gy));
+            c = mixc(c, [255, 232, 178], Math.pow(g, 1.7) * (arena === 1 ? 0.16 : 0.46));
+            const vx = (x - W * 0.5) / (W * 0.72), vy = (y - H * 0.46) / (H * 0.82), v = Math.min(1, Math.sqrt(vx * vx + vy * vy));
+            c = mixc(c, [6, 6, 13], Math.pow(v, 2.3) * 0.92);
+            dp(out, W, H, x, y, [dith(c[0], x, y, 16), dith(c[1], x, y, 16), dith(c[2], x, y, 16)]);
+        }
+        const words = title.split(/\s+/).filter(Boolean), fit = t => Math.max(1, Math.min(3, Math.floor((W * 0.78) / (String(t).length * 6))));
+        let lines = [title];
+        if (words.length > 1) {
+            let best = null;
+            for (let k = 1; k < words.length; k++) {
+                const a = words.slice(0, k).join(' '), b = words.slice(k).join(' '), score = Math.max(a.length, b.length);
+                if (!best || score < best.score) best = { score, lines: [a, b] };
+            }
+            if (Math.min(fit(best.lines[0]), fit(best.lines[1])) > fit(title)) lines = best.lines;
+        }
+        const ls = Math.max(1, Math.min(3, Math.min(...lines.map(fit)))), blockH = lines.length * 7 * ls + (lines.length - 1) * 2 * ls;
+        let ly = Math.round(H * 0.06 + (H * 0.3 - blockH) / 2);
+        for (const line of lines) {
+            const lx = Math.round((W - textW(line, ls)) / 2);
+            drawGlyphs(out, W, H, line, lx + ls, ly + ls, ls, 0, [16, 8, 10]);
+            drawGlyphs(out, W, H, line, lx, ly, ls, Math.max(1, Math.round(ls * 0.5)), [44, 20, 16]);
+            drawGlyphs(out, W, H, line, lx, ly, ls, 0, ry => ry < 2 ? cream : ry < 5 ? gold : [176, 112, 26]);
+            ly += 9 * ls;
+        }
+        const ps = H >= 220 ? 2 : 1, label = 'PRESS START', pw = textW(label, ps);
+        drawGlyphs(out, W, H, label, Math.round((W - pw) / 2), H - Math.round(14 * H / 240), ps, 0, [236, 240, 250]);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const bar = Math.round(H * 0.045); if (y < bar || y >= H - bar) { const i = (y * W + x) * 4; out[i] *= 0.3; out[i + 1] *= 0.3; out[i + 2] *= 0.3; } }
+        return out;
+    }
     function composeScreen(P, kit, levelIndex) {
         const [W, H] = kit.screen, out = frame(W, H, [58, 74, 110]);
+        /* the wrestling starters open on their own pre-rendered key art, not the platformer backdrop */
+        if (kit.genre === 'wrestling') return composeFight(P, W, H);
         let bg = null; try { bg = K.image(P && P.background); } catch (e) { bg = null; }
         if (!bg && P && P.assets) { try { bg = K.image(P.assets.sky); } catch (e) { bg = null; } }
         if (bg) { const s = Math.max(1, Math.ceil(Math.max(W / bg.w, H / bg.h))); for (let y = 0; y < H; y += bg.h * s) for (let x = 0; x < W; x += bg.w * s) blit(out, W, H, bg, x, y, 0, 0, bg.w, bg.h, s); }
@@ -486,6 +736,20 @@
     K.card = P => {
         const kit = (P && P.kit && K.get(P.kit.engine)) || K.KITS[0], [w, h] = kit.screen;
         const rgba = composeScreen(P, kit, 0), title = String((P && P.meta && P.meta.title) || kit.name).toUpperCase().slice(0, 20);
+        /* the wrestling screen is already the poster: a title card would put a second logo on it, so it gets a credit bar instead */
+        if (kit.genre === 'wrestling') {
+            for (let i = 0; i < rgba.length; i += 4) { rgba[i] *= 0.78; rgba[i + 1] *= 0.78; rgba[i + 2] *= 0.82; }
+            /* the bar covers the opening screen's PRESS START and licence line, so the card keeps one clean credit block */
+            const bh = Math.max(22, Math.round(h * 0.2)), top = h - bh;
+            for (let y = top; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, a = y === top ? 0 : 1; rgba[i] = rgba[i] * (1 - a) + 8 * a; rgba[i + 1] = rgba[i + 1] * (1 - a) + 7 * a; rgba[i + 2] = rgba[i + 2] * (1 - a) + 12 * a; }
+            for (let x = Math.round(w * 0.05); x < Math.round(w * 0.95); x++) dp(rgba, w, h, x, top, [246, 196, 74]);
+            const tag = String((P && P.meta && P.meta.tagline) || '').toUpperCase().slice(0, Math.floor((w * 0.9) / 6)), stacked = !!tag && bh >= 26;
+            const s = Math.max(1, Math.min(stacked ? 1 : 2, Math.floor((w * 0.9) / (title.length * 6))));
+            const blockTop = top + Math.max(3, Math.round((bh - (stacked ? 16 : 7 * s)) / 2));
+            drawText(rgba, w, h, title, Math.round(w * 0.05), blockTop, s, [255, 246, 214]);
+            if (stacked) drawText(rgba, w, h, tag, Math.round(w * 0.05), blockTop + 7 + 9 * s, 1, [190, 200, 220]);
+            return { w, h, rgba, png: K.png(w, h, rgba), title };
+        }
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; rgba[i] = rgba[i] * 0.35; rgba[i + 1] = rgba[i + 1] * 0.35; rgba[i + 2] = rgba[i + 2] * 0.45; }
         const scale = Math.max(1, Math.floor(w / (title.length * 6 + 4)));
         drawText(rgba, w, h, title, Math.round((w - title.length * 6 * scale) / 2), Math.round(h / 2 - 7 * scale), scale, [255, 255, 255]);

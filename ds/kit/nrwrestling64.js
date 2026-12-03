@@ -158,9 +158,27 @@ W.DEFAULT_MOVES = [0, 2, 6, 7, 8, 9, 11, 13, 16, 18, 4, 22];
  * cartridge: its rules are fixed in C, which this machine cannot rebuild. Every switch here is something the
  * studio engine and the PC export read, and the Fight tab writes them into the project. */
 W.FEEL_DEFAULT = () => ({ stamina: true, weapons: true, wakeTaunt: true, blood: true, camStyle: 1, ramp: true, barricades: true, rig: true, matLogo: true, signs: true, reversal: 1 });
+
+/* ------------------------------------------------------------------ Create-a-Match
+ * The cartridge's rules live in C and cannot change; the studio match builds a stipulation out of the same pieces
+ * instead, so a player can make matches the retail games never shipped — submissions only, knockout only, hardcore
+ * with disqualifications, an untimed iron man. Each entry is saved in the project as `wrestle.custom`. */
+W.CUSTOM_DEFAULT = () => ({
+    name: 'My Match', base: 0, minutes: 5, quit: false,
+    win: { pin: true, sub: true, ko: false, escape: false },
+    rules: { dq: false, ropeBreak: true, countOut: true, weapons: true, blood: true, stamina: true, reversals: true }
+});
+W.CUSTOM_BASES = [[0, 'Singles'], [2, '2 out of 3 Falls'], [3, 'Triple Threat'], [4, 'Fatal 4-Way'], [5, 'Last Man Standing'], [6, 'Iron Man'], [7, 'Cage Escape'], [8, 'TLC']];
+W.CUSTOM_PRESETS = [
+    { name: 'I Quit', base: 0, minutes: 0, quit: true, win: { pin: false, sub: true, ko: false, escape: false }, rules: { dq: true, ropeBreak: false, weapons: true, blood: true, stamina: true, reversals: true } },
+    { name: 'Submission Only', base: 0, minutes: 10, quit: false, win: { pin: false, sub: true, ko: false, escape: false }, rules: { dq: true, ropeBreak: true, weapons: false, blood: false, stamina: true, reversals: true } },
+    { name: 'Knockout Only', base: 0, minutes: 15, quit: false, win: { pin: false, sub: false, ko: true, escape: false }, rules: { dq: true, ropeBreak: true, weapons: false, blood: true, stamina: true, reversals: true } },
+    { name: 'Hardcore Rules', base: 0, minutes: 0, quit: false, win: { pin: true, sub: true, ko: true, escape: false }, rules: { dq: false, ropeBreak: false, countOut: false, weapons: true, blood: true, stamina: true, reversals: true } },
+    { name: 'Iron Man 15', base: 6, minutes: 15, quit: false, win: { pin: true, sub: true, ko: false, escape: false }, rules: { dq: true, ropeBreak: true, weapons: true, blood: true, stamina: true, reversals: true } }
+];
 W.DEFAULT = () => ({
     title: 'Squared Circle Icons', matchType: 0, arena: 0, difficulty: 1, minutes: 5,
-    rules: { ropeBreak: true, reversals: true, limbDamage: true },
+    rules: { ropeBreak: true, countOut: true, reversals: true, limbDamage: true },
     colors: { ring: [24, 8, 10], mat: [8, 18, 30], rope: [30, 24, 8], apron: [12, 12, 16] },
     crowd: 1, lights: 1, logo: 1, feel: W.FEEL_DEFAULT()
 });
@@ -242,8 +260,10 @@ W.moveFlags = m => (m && m.aki) ? m.aki.flags.map(f => ({ flag: f, bit: W.FLAGS[
 /* The 16-bit colours the engine actually has, so the editor can show the real thing instead of a guessed name. */
 const rgb5hex = v => '#' + [(v & 31), (v >> 5 & 31), (v >> 10 & 31)].map(x => Math.round(x * 255 / 31).toString(16).padStart(2, '0')).join('');
 W.rgb5hex = rgb5hex;
-W.SKIN_555 = [0x6318, 0x7b5a, 0x8c1c, 0x9c9e, 0x6b18, 0xad5f, 0x7b18, 0x8c9c];
-W.HAIR_555 = [0x2108, 0x318c, 0x5294, 0x7bde, 0x18c6, 0x6318, 0x39ce, 0x9c00];
+/* the engine's own skin_color() / hair_color() tables (engine/wrestling64/source/main.c). These used to hold
+ * unrelated colours, so every wrestler in the studio read grey or red while the ROM drew skin tones. */
+W.SKIN_555 = [0xD2FD, 0xCEFC, 0xC29A, 0xB637, 0xA5D3, 0x9D50, 0x950C, 0x90C9];
+W.HAIR_555 = [0x8843, 0x8CA7, 0x950C, 0x9D91, 0xB6DA, 0x94D2, 0xCA31, 0xF7BD];
 W.SKIN = W.SKIN_555.map(rgb5hex);
 W.HAIR = W.HAIR_555.map(rgb5hex);
 /* trunks and boots are index -> colour formulas in the engine (main.c), so the palette is fixed and narrow: these are
@@ -370,6 +390,7 @@ W.settings = P => {
     for (const k of ['matchType', 'arena', 'difficulty', 'minutes', 'crowd', 'lights', 'logo']) if (c[k] == null) c[k] = d[k];
     if (!c.rules) c.rules = d.rules;
     if (!c.colors) c.colors = d.colors;
+    if (!Array.isArray(c.custom)) c.custom = [];
     if (!c.feel || typeof c.feel !== 'object') c.feel = W.FEEL_DEFAULT();
     const fd = W.FEEL_DEFAULT();
     for (const k in fd) if (c.feel[k] == null) c.feel[k] = fd[k];

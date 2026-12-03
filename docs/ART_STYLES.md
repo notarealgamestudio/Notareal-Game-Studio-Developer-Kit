@@ -51,6 +51,17 @@ Generators keep their own pipelines on top of the pass:
 - `ART.tileset(kind, console)` — the 16 edge tiles with crevice shading and a lit top lip, then the console's pass.
 - `ART.prerender(kind, console)` — the DKC pipeline in miniature: a height field lit by a key light with occlusion and
   a rim, contact shadow on the silhouette, then the console's pass.
+- `NREngineKit.prerender(P)` on the wrestling starters (`n64_wrestling64`, `ds_wrestling`) — the game's own opening
+  screen at the engine's resolution (320×240 N64, 256×192 DS), rendered as a **capture of the low-poly 3D** rather than
+  an illustration: the arena, crowd, tron, ramp, barricades and ring are built from boxes, prisms and spheres in the
+  kit's software rasteriser (`NR3D`), the mat, apron, ropes and posts take the project's colours, and the two cast
+  members are the animated `NRAnim` models in their own skin, trunks and boots, posed the way `nraki.js` poses a match
+  wrestler (one double-biceps flex, one arms folded) with the faces toward the camera. Over that capture sits the period
+  framing: letterbox bars, the chunky 5×7 gold logo from `meta.title`, a blinking triangle and PRESS START, and a
+  licence line, so renaming the game or recolouring the arena redraws the screen. A window without the 3D modules gets
+  a flat dithered arena with the same logo and framing. The studio's Prerendered graphics panel draws the same buffer
+  through canvas, so the preview PNG and the exported PNG are the same pixels; the title card for these engines is the
+  same screen under a credit bar, not a second logo.
 - `ART.faceWrap / ART.bodyWrap` — the create-a-wrestler layout drawn **from the character's data**, for **every 3D
   engine**: eight hair styles, beards (stubble, goatee, full), four eye shapes with iris colours, eyebrows from the heel
   flag, mouth, eye-stripe and cheek paints, a scar and the costume collar; the body is one of four costumes (singlet,
@@ -92,7 +103,20 @@ desaturates the far end, SNES is lit from the upper left and its skies are bande
 hard toon bands, NES steps in attribute blocks — plus character variety (four characters give four faces; hair, beard,
 paint and eye colour change the face; the costume changes chest and boots), the face layout numbers, the body islands,
 `ensureChars` remaking a generated wrap for the export console while keeping an uploaded one, the renderer texturing
-head and torso when the wraps decode, and the four AI tools.
+head and torso when the wraps decode, and the four AI tools. `ds/tests/test_enginekit.js` also holds the wrestling key
+art to its look and its data wiring: dark arena edges, a large gold (not white) logo band, a different picture when the
+title changes, and ring colours from the project painted into the art.
+
+`ds/kit/nrringtex.js` paints the studio match the way a 1999 cartridge painted its arena, and every surface comes from
+the project's own palette and title, so recolouring the ring or renaming the show repaints all of it: a 128×128 canvas
+with woven cloth, scuffs, a gold promotion ring and the show's initials; an apron skirt with pleats, trim and the show
+name; 96×64 crowd billboards of drawn people, handheld signs and camera flashes; a 128×32 tron feed in a gold frame;
+corner pads with piping and a star; and 32×32 faces (iris, brows set by face or heel, nose, mouth, four beards, four
+paints) and trunks (seven patterns, waistband, belt line) that `NRAnim` lays on the head, chest and hips. `T.get` builds
+each canvas once per look. The match now textures the mat, apron, pads, tron and two crowd billboards, lights its ropes
+as boxes rather than dashed tubes, and stands its crowd tiers, ramp, stage and tron on the far side of the ring — before
+this they sat between the camera and the mat and hid the lower half of the picture. `ds/tests/test_aki.js` holds the
+canvases to their sizes, determinism and look changes, and draws a complete frame and the HUD headless.
 
 Checked in a browser (the built studio served over HTTP, cloud Chromium): the Editor opens, the Engine kits page opens
 the Wrestling (DS), Wrestling (N64), 3D world (DS) and Trick sports (DS) starters, their edit screens render every

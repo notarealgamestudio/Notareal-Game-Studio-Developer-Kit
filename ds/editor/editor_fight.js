@@ -47,9 +47,11 @@ function wrestle64Panel(box) {
             selC('minutes', 'Time', [[5, '5 min'], [10, '10 min'], [15, '15 min']], () => C.minutes),
             el('label', {}, el('input', { type: 'checkbox', ...(rules.ropeBreak ? { checked: '' } : {}), onchange: e => { rules.ropeBreak = e.target.checked; dirty = true; } }), ' Rope breaks'),
             el('label', {}, el('input', { type: 'checkbox', ...(rules.limbDamage ? { checked: '' } : {}), onchange: e => { rules.limbDamage = e.target.checked; dirty = true; } }), ' Limb damage'),
+            el('label', { title: 'stand outside the ropes for ten seconds and the referee counts you out; the ROM and the studio both read it' }, el('input', { type: 'checkbox', ...(rules.countOut !== false ? { checked: '' } : {}), onchange: e => { rules.countOut = e.target.checked; dirty = true; } }), ' Count out (10)'),
             el('label', {}, el('input', { type: 'checkbox', ...(rules.reversals ? { checked: '' } : {}), onchange: e => { rules.reversals = e.target.checked; dirty = true; } }), ' Reversals')),
         el('p', { class: 'hint' }, WM.MATCHES[C.matchType] ? WM.MATCHES[C.matchType].hint : ''),
         w64ArenaFields(C),
+        w64CustomMatchFields(C),
         w64FeelFields(C),
         wrestle64Scene(C, R),
         wrestleStoryPanel(),
@@ -261,6 +263,48 @@ function w64Sel(obj, k, label, names) {
 }
 /* Match feel switches: everything the studio engine can dress differently without new art. They live in
    P.wrestle.n64.feel so they save with the project and travel into the Windows / PSX exports. */
+/* Create-a-Match: the project's own stipulations. Every switch here is read by the studio match, the Windows page
+   and the PSX page; the built-in match types stay untouched, and the game menu lists these after them. */
+function w64CustomMatchFields(C) {
+    const WM = NRWrestling64;
+    if (!Array.isArray(C.custom)) C.custom = [];
+    const list = C.custom;
+    const set = () => { dirty = true; if (W64.refresh) W64.refresh(); renderAll(); };
+    list.forEach((c, i) => {
+        if (!c) c = {};
+        const d = WM.CUSTOM_DEFAULT();
+        c.win = Object.assign({}, d.win, c.win || {});
+        c.rules = Object.assign({}, d.rules, c.rules || {});
+        if (c.name == null) c.name = d.name;
+        if (c.base == null) c.base = d.base;
+        if (c.minutes == null) c.minutes = d.minutes;
+        list[i] = c;
+    });
+    const chk = (c, group, key, label) => el('label', { title: '' }, el('input', { type: 'checkbox', ...(c[group][key] ? { checked: '' } : {}), onchange: e => { c[group][key] = e.target.checked; set(); } }), ' ' + label);
+    const seld = (c, key, label, opts) => el('label', {}, label + ' ', el('select', { onchange: e => { c[key] = +e.target.value; set(); } }, ...opts.map(([v, n]) => { const o = el('option', { value: v }, n); if ((c[key] | 0) === +v) o.selected = true; return o; })));
+    const baseName = c => ((WM.CUSTOM_BASES.find(b => b[0] === (c.base | 0)) || ['', 'Singles'])[1]);
+    return el('div', { class: 'gfxpanel', style: 'background:#141026' }, el('b', {}, '🥊 Create-a-Match'),
+        el('p', { class: 'hint' }, 'Your own stipulations. They are saved with the project and listed in the game menu right after the built-in match types, and the studio match, the Windows page and the PSX page all play them. The prebuilt .z64 cannot read them: its rules are fixed in C.'),
+        el('div', { class: 'row wrap' },
+            ...WM.CUSTOM_PRESETS.map(p => el('button', { class: 'mini alt', title: 'add this preset', onclick: () => { list.push(JSON.parse(JSON.stringify(p))); set(); } }, '+ ' + p.name)),
+            el('button', { class: 'mini', onclick: () => { list.push(WM.CUSTOM_DEFAULT()); set(); } }, '+ blank match')),
+        ...list.map((c, i) => el('details', { class: 'gfxpanel', style: 'background:#191428', ...(i === 0 ? { open: '' } : {}) },
+            el('summary', {}, el('b', {}, (c.name || 'Match')), el('span', { class: 'hint' }, '  ' + baseName(c) + ' · ' + (c.minutes ? c.minutes + ' min' : 'no time limit'))),
+            el('div', { class: 'row wrap' },
+                el('label', {}, 'Name ', el('input', { value: c.name || '', style: 'width:160px', onchange: e => { c.name = e.target.value.slice(0, 22).toUpperCase(); set(); } })),
+                seld(c, 'base', 'Base', WM.CUSTOM_BASES),
+                seld(c, 'minutes', 'Time', [[0, 'No limit'], [5, '5 min'], [10, '10 min'], [15, '15 min']])),
+            el('div', { class: 'row wrap' }, el('b', {}, 'Win by: '),
+                chk(c, 'win', 'pin', 'Pinfall'), chk(c, 'win', 'sub', 'Submission'), chk(c, 'win', 'ko', 'Knockout'),
+                (c.base | 0) >= 7 ? el('span', { class: 'hint' }, 'escape only (the base stipulation)') : ''),
+            el('div', { class: 'row wrap' }, el('b', {}, 'Rules: '),
+                chk(c, 'rules', 'dq', 'DQ for chair shots'), chk(c, 'rules', 'ropeBreak', 'Rope breaks'), chk(c, 'rules', 'countOut', 'Count out (10)'), chk(c, 'rules', 'weapons', 'Weapons'),
+                chk(c, 'rules', 'blood', 'Blood'), chk(c, 'rules', 'stamina', 'Stamina'), chk(c, 'rules', 'reversals', 'Reversals')),
+            el('div', { class: 'row wrap' },
+                el('label', {}, el('input', { type: 'checkbox', ...(c.quit ? { checked: '' } : {}), onchange: e => { c.quit = e.target.checked; set(); } }), ' A submission makes them say "I quit"'),
+                el('button', { class: 'mini alt', onclick: () => { list.splice(i, 1); set(); } }, 'delete this match')))));
+}
+
 function w64FeelFields(C) {
     const F = C.feel = Object.assign(NRWrestling64.FEEL_DEFAULT(), C.feel || {});
     const set = () => { dirty = true; if (W64.refresh) W64.refresh(); };
@@ -299,6 +343,8 @@ function w64LookFields(w, i) {
         el('div', { class: 'row wrap' }, el('b', {}, 'Look: '), w64Sel(w, 'sex', 'Body', ['Male', 'Female']), w64Sel(w, 'skin', 'Skin', skin), w64Sel(w, 'hair', 'Hair', ['Short', 'Long', 'Bun', 'Curly', 'Bald', 'Mohawk', 'Ponytail', 'Crew cut']),
             w64Sel(w, 'hairc', 'Hair colour', hair), w64Sel(w, 'eyes', 'Eyes', ['Brown', 'Blue', 'Green', 'Dark']), w64Sel(w, 'beard', 'Beard', ['None', 'Stubble', 'Goatee', 'Full'])),
         el('div', { class: 'row wrap' }, el('b', {}, 'Outfit: '), w64Sel(w, 'top', 'Top', ['Bare chest', 'Singlet']),
+            w64Sel(w, 'pattern', 'Trunks pattern', ['Plain', 'Stripes', 'Flame hem', 'Sparks', 'Camo', 'Fade', 'Split']),
+            w64Sel(w, 'paint', 'Face paint', ['None', 'Eye stripe', 'War paint', 'Half mask']),
             el('label', {}, 'Trunks ', el('input', { type: 'color', value: NRWrestling64.TRUNKS[(w.pants | 0) % 32], onchange: e => { w.pants = NRWrestling64.nearestTrunks(e.target.value); dirty = true; if (W64.refresh) W64.refresh(); } })),
             el('label', {}, 'Boots ', el('input', { type: 'color', value: NRWrestling64.BOOTS[(w.boots | 0) % 32], onchange: e => { w.boots = NRWrestling64.nearestBoots(e.target.value); dirty = true; if (W64.refresh) W64.refresh(); } })),
             w64Num(w, 'height', 'Height', .8, 1.3, .05), w64Num(w, 'build', 'Build', .7, 1.4, .05), w64Num(w, 'weight', 'Weight class', 0, 2, 1)),
@@ -313,6 +359,8 @@ function w64LookFields(w, i) {
 }
 function w64RGB(hex) { const s = String(hex || '#888888').replace('#', ''); return [0, 2, 4].map(i => parseInt(s.slice(i, i + 2), 16) || 0); }
 function w64Style(c) {
+    /* the match engine paints the face and cloth too, so the preview asks it for the style: one source of truth */
+    if (typeof NRAki !== 'undefined' && NRAki.style) return NRAki.style(c);
     /* the engine's own tables, so the preview wears exactly what the ROM draws: 8 skins, 8 hair colours, the 32-colour
        trunks and boot bands, and a singlet in the trunks colour */
     const H = ['short', 'long', 'bun', 'curly', 'bald', 'mohawk', 'ponytail', 'crewcut'];
@@ -338,8 +386,8 @@ function wrestle64Scene(C, R) {
             { top: [17, 18, 34], bottom: [58, 45, 48], fog: [24, 22, 34], fogNear: 17, fogFar: 65, ambient: .68 });
         R3.floor(-22, -22, 22, 22, 0, [55, 52, 58], [44, 42, 48], 2);
         /* crowd stands and tron */
-        if (C.crowd) for (let r = 0; r < 4; r++) { const yy = .8 + r * .55, zz = 7.4 + r * .8; for (let x = -10; x <= 10; x += 1.25) { R3.box(x, yy - .55, zz, .7, .75, .45, [38 + r * 8, 34 + r * 7, 48 + r * 8]); R3.sphere(x, yy + .22, zz, .22, [135 + r * 12, 110 + r * 9, 96 + r * 7], 3, 6); } }
-        R3.box(0, 3.2, 11.8, 13, 4.6, .4, [25, 27, 40]); if (C.logo) { R3.box(0, 4.4, 11.5, 7.2, 2.2, .08, [185, 132, 40]); R3.box(0, 4.42, 11.42, 6.4, 1.6, .05, [36, 26, 18]); }
+        if (C.crowd) for (let r = 0; r < 4; r++) { const yy = .8 + r * .55, zz = -7.4 - r * .8; for (let x = -10; x <= 10; x += 1.25) { R3.box(x, yy - .55, zz, .7, .75, .45, [38 + r * 8, 34 + r * 7, 48 + r * 8]); R3.sphere(x, yy + .22, zz, .22, [135 + r * 12, 110 + r * 9, 96 + r * 7], 3, 6); } }
+        R3.box(0, 3.2, -11.8, 13, 4.6, .4, [25, 27, 40]); if (C.logo) { R3.box(0, 4.4, -11.5, 7.2, 2.2, .08, [185, 132, 40]); R3.box(0, 4.42, -11.42, 6.4, 1.6, .05, [36, 26, 18]); }
         /* ring: apron, mat, turnbuckle posts, three ropes per side */
         R3.box(0, 0, 0, 11, .42, 11, col.apron); R3.box(0, .42, 0, 9.7, .16, 9.7, col.mat);
         for (let i = 0; i < 9; i++) R3.box(-4.4 + i * 1.1, .6, 0, .04, .012, 9.2, i % 2 ? [225, 220, 210] : [180, 40, 44]);
@@ -348,7 +396,7 @@ function wrestle64Scene(C, R) {
         /* ring steps and commentary table */
         R3.box(6.4, 0, 0, 1.4, .65, 2.2, [42, 44, 54]); R3.box(-6.8, 0, 2.6, 2.8, .75, 1.1, [30, 32, 44]); R3.box(-6.8, .75, 2.6, 2.8, .08, 1.2, [90, 62, 40]);
         /* wrestlers */
-        const key = R.map(c => [c.skin, c.hair, c.hairc, c.top, c.pants, c.boots, c.height, c.build].join('.')).join('|');
+        const key = R.map(c => [c.skin, c.hair, c.hairc, c.top, c.pants, c.boots, c.height, c.build, c.eyes, c.beard, c.paint, c.pattern].join('.')).join('|');
         if (key !== actorKey) { actors = R.map((c, i) => { const a = NRAnim.actor(w64Style(c), 80 + i); a.x = 0; a.z = 0; return a; }); actorKey = key; }
         const n = Math.min(actors.length, 4), pos = n <= 2 ? [[-1.4, 0], [1.4, 0]] : [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]];
         boxes = [];
@@ -390,14 +438,14 @@ function w64Render(g, C, R, st) {
     R3.begin({ x: cx, y: 4.7, z: cz, yaw: Math.atan2(-cx, -cz), pitch: Math.atan2(1.25 - 4.7, dist), fov: 1.07 },
         { top: [17, 18, 34], bottom: [58, 45, 48], fog: [24, 22, 34], fogNear: 17, fogFar: 65, ambient: .68 });
     R3.floor(-22, -22, 22, 22, 0, [55, 52, 58], [44, 42, 48], 2);
-    if (C.crowd) for (let r = 0; r < 4; r++) { const yy = .8 + r * .55, zz = 7.4 + r * .8; for (let x = -10; x <= 10; x += 1.25) { R3.box(x, yy - .55, zz, .7, .75, .45, [38 + r * 8, 34 + r * 7, 48 + r * 8]); R3.sphere(x, yy + .22, zz, .22, [135 + r * 12, 110 + r * 9, 96 + r * 7], 3, 6); } }
-    R3.box(0, 3.2, 11.8, 13, 4.6, .4, [25, 27, 40]); if (C.logo) { R3.box(0, 4.4, 11.5, 7.2, 2.2, .08, [185, 132, 40]); R3.box(0, 4.42, 11.42, 6.4, 1.6, .05, [36, 26, 18]); }
+    if (C.crowd) for (let r = 0; r < 4; r++) { const yy = .8 + r * .55, zz = -7.4 - r * .8; for (let x = -10; x <= 10; x += 1.25) { R3.box(x, yy - .55, zz, .7, .75, .45, [38 + r * 8, 34 + r * 7, 48 + r * 8]); R3.sphere(x, yy + .22, zz, .22, [135 + r * 12, 110 + r * 9, 96 + r * 7], 3, 6); } }
+    R3.box(0, 3.2, -11.8, 13, 4.6, .4, [25, 27, 40]); if (C.logo) { R3.box(0, 4.4, -11.5, 7.2, 2.2, .08, [185, 132, 40]); R3.box(0, 4.42, -11.42, 6.4, 1.6, .05, [36, 26, 18]); }
     R3.box(0, 0, 0, 11, .42, 11, col.apron); R3.box(0, .42, 0, 9.7, .16, 9.7, col.mat);
     for (let i = 0; i < 9; i++) R3.box(-4.4 + i * 1.1, .6, 0, .04, .012, 9.2, i % 2 ? [225, 220, 210] : [180, 40, 44]);
     for (const sx of [-4.9, 4.9]) for (const sz of [-4.9, 4.9]) { R3.box(sx, .42, sz, .32, 2.55, .32, col.ring); R3.box(sx, 1.9, sz, .44, .2, .44, col.apron); }
     for (let k = 0; k < 3; k++) { const yy = .88 + k * .46; R3.box(0, yy, -5.0, 9.8, .075, .075, col.rope); R3.box(0, yy, 5.0, 9.8, .075, .075, col.rope); R3.box(-5.0, yy, 0, .075, .075, 9.8, col.rope); R3.box(5.0, yy, 0, .075, .075, 9.8, col.rope); }
     R3.box(6.4, 0, 0, 1.4, .65, 2.2, [42, 44, 54]); R3.box(-6.8, 0, 2.6, 2.8, .75, 1.1, [30, 32, 44]); R3.box(-6.8, .75, 2.6, 2.8, .08, 1.2, [90, 62, 40]);
-    const key = R.map(c => [c.skin, c.hair, c.hairc, c.top, c.pants, c.boots, c.height, c.build].join('.')).join('|');
+    const key = R.map(c => [c.skin, c.hair, c.hairc, c.top, c.pants, c.boots, c.height, c.build, c.eyes, c.beard, c.paint, c.pattern].join('.')).join('|');
     if (key !== st.actorKey) { st.actors = R.map((c, i) => NRAnim.actor(w64Style(c), 80 + i)); st.actorKey = key; }
     const n = Math.min(st.actors.length, 4), pos = n <= 2 ? [[-1.4, 0], [1.4, 0]] : [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]], live = st.match && st.match.fighters, dt = st.dt || .13;
     const boxes = [];

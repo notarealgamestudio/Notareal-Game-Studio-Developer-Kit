@@ -82,6 +82,28 @@ for (const id of ['ds_side2d', 'snes_side2d', 'mini_gb', 'ds_world3d', 'n64_wres
     ok(colours.size > 3, id + ' prerender draws the game, not one colour (' + colours.size + ')');
     const card = K.card(P); ok(card.title.length > 0 && card.png.length > 100, id + ' title card renders');
 }
+/* 3b. the wrestling starters open on their own pre-rendered key art: a dark arena, a gold spotlit logo and the
+   ring/apron colours from the project - not the platformer backdrop they used to share. */
+for (const id of ['n64_wrestling64', 'ds_wrestling']) {
+    const P = K.start(id, { seed: 9, title: 'Squared Circle Icons' }), r = K.prerender(P);
+    const at = (x, y) => { const i = (y * r.w + x) * 4; return [r.rgba[i], r.rgba[i + 1], r.rgba[i + 2]]; };
+    const lum = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
+    ok(lum(at(2, r.h - 2)) < 70, id + ' key art is a dark arena at the edges (' + Math.round(lum(at(2, r.h - 2))) + ')');
+    let bright = 0, gold = 0;
+    for (let y = 0; y < Math.round(r.h * 0.4); y++) for (let x = 0; x < r.w; x++) { const c = at(x, y); if (lum(c) > 170) bright++; if (c[0] > 190 && c[1] > 130 && c[2] < 130) gold++; }
+    ok(bright > r.w * 2, id + ' key art carries a big bright logo (' + bright + ' bright pixels)');
+    ok(gold > 300, id + ' the logo is gold, not white (' + gold + ')');
+    const renamed = K.prerender(K.start(id, { seed: 9, title: 'Night of Champions' }));
+    let diff = 0; for (let i = 0; i < r.rgba.length; i += 4) if (r.rgba[i] !== renamed.rgba[i] || r.rgba[i + 1] !== renamed.rgba[i + 1]) diff++;
+    ok(diff > 200, id + ' the project title is what the key art says (' + diff + ' pixels change)');
+    const recoloured = K.start(id, { seed: 9, title: 'Squared Circle Icons' }); recoloured.wrestle.n64.colors.mat = [31, 0, 31];
+    const alt = K.prerender(recoloured);
+    let changed = 0; for (let i = 0; i < r.rgba.length; i += 4) if (Math.abs(r.rgba[i] - alt.rgba[i]) > 8) changed++;
+    ok(changed > 100, id + ' the ring colours from the project are painted into the art (' + changed + ' pixels change)');
+    const card = K.card(P);
+    ok(card.png.length > 100 && card.title === 'SQUARED CIRCLE ICONS', id + ' gets a store card from the same art');
+}
+
 const sheet = K.sheet(K.start('ds_side2d'));
 ok(sheet.sprites > 0 && K.readPng(sheet.png).w === 384, 'sprite sheet prerenders every sprite');
 

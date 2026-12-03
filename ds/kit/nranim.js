@@ -271,6 +271,13 @@
         // pelvis, belly, chest (ellipsoids on the torso frame)
         const hipC = [J.H[0], J.H[1] + .02 * S, J.H[2]];
         ell(R, J.hipM, hipC, .165 * S * B * hipW, .11 * S, .115 * S * B * hipW, pants, 3, 8);
+        /* trunks: painted cloth over the hips, so stripes, flames and a belt line read the way they do in the AKI games */
+        if (st.trunksTex && st.trunksTex.data && R.texQuad) {
+            const fwd = J.fwd, rgt = J.right, upv = J.up, hw = .155 * S * B * hipW, hh = .105 * S, dep = .098 * S * B;
+            const q = (dx, dy, dz) => [hipC[0] + rgt[0] * dx + upv[0] * dy + fwd[0] * dz, hipC[1] + rgt[1] * dx + upv[1] * dy + fwd[1] * dz, hipC[2] + rgt[2] * dx + upv[2] * dy + fwd[2] * dz];
+            R.texQuad(q(-hw, -hh, dep), q(hw, -hh, dep), q(hw, hh, dep), q(-hw, hh, dep), st.trunksTex, null, { light: .95 });
+            R.texQuad(q(hw, -hh, -dep), q(-hw, -hh, -dep), q(-hw, hh, -dep), q(hw, hh, -dep), st.trunksTex, null, { light: .72 });
+        }
         const bel = [J.H[0] + J.up[0] * .17 * S, J.H[1] + J.up[1] * .17 * S, J.H[2] + J.up[2] * .17 * S];
         ell(R, J.torso, bel, .15 * S * B * waistW, .15 * S, .105 * S * B * waistW, shirt, 3, 8);
         const chc = [J.H[0] + J.up[0] * .38 * S, J.H[1] + J.up[1] * .38 * S, J.H[2] + J.up[2] * .38 * S];
@@ -278,7 +285,7 @@
         if (st.skirt) { const km2 = [(J.knL[0] + J.knR[0]) / 2, (J.knL[1] + J.knR[1]) / 2 + .03 * S, (J.knL[2] + J.knR[2]) / 2]; R.limb([hipC[0], hipC[1] + .03 * S, hipC[2]], km2, .155 * S * B * hipW, .3 * S * B, st.skirt, 8); }
         /* an uploaded clothing picture: a textured panel over the chest, front and back, so the picture is worn, not just averaged */
         if (st.clothTex && st.clothTex.data && R.texQuad) {
-            const cwv = .2 * S * Math.sqrt(B) * chestW, chv = .17 * S, fwd = J.fwd, rgt = J.right, upv = J.up, dep = .11 * S * B;
+            const cwv = .17 * S * Math.sqrt(B) * chestW, chv = .145 * S, fwd = J.fwd, rgt = J.right, upv = J.up, dep = .118 * S * B;
             const p = (dx, dy, dz) => [chc[0] + rgt[0] * dx + upv[0] * dy + fwd[0] * dz, chc[1] + rgt[1] * dx + upv[1] * dy + fwd[1] * dz, chc[2] + rgt[2] * dx + upv[2] * dy + fwd[2] * dz];
             R.texQuad(p(-cwv, -chv, dep), p(cwv, -chv, dep), p(cwv, chv, dep), p(-cwv, chv, dep), st.clothTex, null, { light: .95 });
             R.texQuad(p(cwv, -chv, -dep), p(-cwv, -chv, -dep), p(-cwv, chv, -dep), p(cwv, chv, -dep), st.clothTex, null, { light: .7 });
@@ -322,7 +329,7 @@
             /* an uploaded face picture is drawn on the front of the head instead of the generated eyes, nose and mouth */
             if (st.faceTex && st.faceTex.data && R.texQuad) {
                 const fp = (x, y, z) => hp(x, y, z);
-                R.texQuad(fp(-.078, -.058, .105), fp(.078, -.058, .105), fp(.078, .06, .1), fp(-.078, .06, .1), st.faceTex, null, { light: .96 });
+                R.texQuad(fp(-.062, -.05, .0995), fp(.062, -.05, .0995), fp(.062, .058, .096), fp(-.062, .058, .096), st.faceTex, null, { light: .98 });
             } else if (lod === 0) {
                 const eyeO = P.eye, blink = clamp(eyeO, .06, 1.2), ec = st.eye || [50, 36, 26];
                 for (const sx of [-1, 1]) {

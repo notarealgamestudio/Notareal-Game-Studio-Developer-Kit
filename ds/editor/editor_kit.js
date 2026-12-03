@@ -65,6 +65,9 @@ async function kitScreen(P, opts = {}) {
     const K = NREngineKit, kit = (P.kit && K.get(P.kit.engine)) || K.list()[0], [W, H] = kit.screen;
     const c = el('canvas', { width: W, height: H, class: 'pix', style: 'width:' + Math.min(512, W * 2) + 'px;image-rendering:pixelated;background:#000' }), g = c.getContext('2d');
     g.imageSmoothingEnabled = false; g.fillStyle = '#3a4a6e'; g.fillRect(0, 0, W, H);
+    /* the wrestling starters open on their own pre-rendered key art: draw the kit's own renderer, so this panel and
+       the PNG the tests write are the same pixels instead of two approximations */
+    if (kit.genre === 'wrestling') { try { const r = K.prerender(P); g.putImageData(new ImageData(new Uint8ClampedArray(r.rgba), W, H), 0, 0); return c; } catch (e) { } }
     const bgRef = P.background || (P.assets && P.assets.sky);
     if (bgRef) { try { const im = await loadImage(bgRef); const s = Math.max(1, Math.ceil(Math.max(W / im.width, H / im.height))); for (let y = 0; y < H; y += im.height * s) for (let x = 0; x < W; x += im.width * s) g.drawImage(im, x, y, im.width * s, im.height * s); } catch (e) { } }
     const L = P.levels && P.levels[opts.level | 0];
@@ -225,10 +228,14 @@ async function kitTab(main) {
     await addShot('Opening screen', cv);
     /* the title card and the sprite sheet use the kit's own renderer through a canvas */
     const card = el('canvas', { width: sel.screen[0], height: sel.screen[1], class: 'pix', style: 'image-rendering:pixelated;background:#000' });
-    const cg = card.getContext('2d'); cg.imageSmoothingEnabled = false; cg.drawImage(cv, 0, 0); cg.fillStyle = 'rgba(0,0,0,.55)'; cg.fillRect(0, 0, card.width, card.height);
-    cg.fillStyle = '#fff'; cg.font = 'bold ' + Math.max(10, Math.min(28, Math.floor(card.width / Math.max(6, P.meta.title.length)))) + 'px monospace'; cg.textAlign = 'center';
-    cg.fillText(String(P.meta.title).toUpperCase(), card.width / 2, card.height / 2);
-    if (P.meta.tagline) { cg.font = '8px monospace'; cg.fillText(P.meta.tagline, card.width / 2, card.height / 2 + 18); }
+    const cg = card.getContext('2d'); cg.imageSmoothingEnabled = false;
+    if (sel.genre === 'wrestling') { try { const r = NREngineKit.card(P); cg.putImageData(new ImageData(new Uint8ClampedArray(r.rgba), card.width, card.height), 0, 0); } catch (e) { cg.drawImage(cv, 0, 0); } }
+    else {
+        cg.drawImage(cv, 0, 0); cg.fillStyle = 'rgba(0,0,0,.55)'; cg.fillRect(0, 0, card.width, card.height);
+        cg.fillStyle = '#fff'; cg.font = 'bold ' + Math.max(10, Math.min(28, Math.floor(card.width / Math.max(6, P.meta.title.length)))) + 'px monospace'; cg.textAlign = 'center';
+        cg.fillText(String(P.meta.title).toUpperCase(), card.width / 2, card.height / 2);
+        if (P.meta.tagline) { cg.font = '8px monospace'; cg.fillText(P.meta.tagline, card.width / 2, card.height / 2 + 18); }
+    }
     await addShot('Title card', card);
     const sheet = el('canvas', { width: 384, height: 96, class: 'pix', style: 'image-rendering:pixelated;background:#20242c' }), sg = sheet.getContext('2d'); sg.imageSmoothingEnabled = false;
     let n = 0; for (const s of K.sprites(P)) { try { const im = await loadImage(s.ref); const cx = (n % 8) * 48, cy = Math.floor(n / 8) * 48; sg.drawImage(im, 0, 0, Math.min(48, s.w * Math.min(s.frames, 3)), Math.min(48, s.h), cx, cy, Math.min(48, s.w * Math.min(s.frames, 3)), Math.min(48, s.h)); } catch (e) { } n++; }

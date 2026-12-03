@@ -16,6 +16,10 @@ A.VERSION = 1;
 
 const W = (typeof NRWrestling64 !== 'undefined') ? NRWrestling64
     : (typeof require === 'function' ? require('./nrwrestling64.js') : null);
+/* the painted detail library: canvas, apron, ropes, pads, crowd, tron, faces and tights (kit/nrringtex.js) */
+const TX = (typeof NRingTex !== 'undefined') ? NRingTex
+    : (typeof require === 'function' ? require('./nrringtex.js') : null);
+A.TEX = TX;
 
 /* State numbers match the N64 engine's wr64.h. */
 A.FS = {
@@ -43,6 +47,10 @@ const setState = (f, s, dur) => { f.state = s; f.t = 0; f.dur = dur || 1; };
 const say = (m, s) => { m.msg = s; m.msg_t = 110; };
 const nearCorner = f => Math.abs(f.x) > 3.55 && Math.abs(f.z) > 3.55;
 const nearRopes = f => Math.abs(f.x) > 4.45 || Math.abs(f.z) > 4.45;
+/* Brawling outside the ring, as the cartridge does it: the standard singles types let a wrestler leave (and lose by a
+   ten count unless the rule is off); cage, ladder, last man standing and the barbed-wire ring are closed. */
+const ringOutOk = m => m.type === 0 || m.type === 1 || m.type === 2 || m.type === 3 || m.type === 4 || m.type === 6;
+const outsideRing = f => Math.abs(f.x) > 5.35 || Math.abs(f.z) > 5.35;
 const partOf = M => { const p = String((M && M.limb) || (M && M.part) || 'body').toUpperCase(); return A.PART[p] != null ? A.PART[p] : A.PART.BODY; };
 const revScale = m => (m.cfg && m.cfg.feel && m.cfg.feel.reversal != null ? +m.cfg.feel.reversal || 1 : 1);
 const feelOn = (m, k) => !(m.cfg && m.cfg.feel && m.cfg.feel[k] === false);
@@ -58,11 +66,44 @@ const rr = n => n > 0 ? A.rand() % n : 0;
 A.moves = () => (W && W.MOVES) || [];
 A.move = i => A.moves()[i] || null;
 A.matchName = t => ((W && W.MATCHES && W.MATCHES[t]) || {}).name || 'SINGLES';
+/* Create-a-Match: the cartridge's rules are fixed in C, so a custom stipulation is a studio match built out of the
+   same pieces (win conditions, time limit, weapon and rope rules). Entries live in the project as `wrestle.custom`
+   and are picked from the match menu with ids from 100 up, so a saved project keeps its own match list. */
+A.CUSTOM_BASE_ID = 100;
+A.customList = P => {
+    const w = (P && P.wrestle) || {}, list = Array.isArray(w.custom) ? w.custom : [];
+    const D = (W && W.CUSTOM_DEFAULT) ? W.CUSTOM_DEFAULT() : { name: 'Custom', base: 0, minutes: 5, quit: false, win: { pin: true, sub: true, ko: false, escape: false }, rules: { dq: false, ropeBreak: true, weapons: true, blood: true, stamina: true, reversals: true } };
+    return list.slice(0, 24).map((c, i) => {
+        c = c || {};
+        const win = Object.assign({}, D.win, c.win), rules = Object.assign({}, D.rules, c.rules);
+        const out = {
+            index: i, id: A.CUSTOM_BASE_ID + i,
+            name: (String(c.name || D.name).slice(0, 22) || ('Custom ' + (i + 1))).toUpperCase(),
+            base: clamp(c.base | 0, 0, 8),
+            minutes: [0, 5, 10, 15].includes(+c.minutes) ? +c.minutes : D.minutes,
+            quit: !!c.quit,
+            win: { pin: win.pin !== false, sub: win.sub !== false, ko: !!win.ko, escape: !!win.escape },
+            rules: { dq: !!rules.dq, ropeBreak: rules.ropeBreak !== false, countOut: rules.countOut !== false, weapons: rules.weapons !== false, blood: rules.blood !== false, stamina: rules.stamina !== false, reversals: rules.reversals !== false }
+        };
+        if (out.base === 7 || out.base === 8) out.win.escape = true;   /* the cage and the ladder only end by escaping */
+        /* a match has to end somehow: with no win condition left, pinfall comes back rather than a match that never stops */
+        if (!out.win.pin && !out.win.sub && !out.win.ko && !out.win.escape) out.win.pin = true;
+        return out;
+    });
+};
+A.customMatch = (P, id) => A.customList(P).find(c => c.id === (id | 0)) || null;
 /* the match types this engine actually plays (the cage climb and the TLC props are implemented here) */
-A.matches = () => ((W && W.MATCHES) || [{ id: 0, name: 'Singles' }]).filter(m => m.id <= 8);
+A.matches = P => {
+    const base = ((W && W.MATCHES) || [{ id: 0, name: 'Singles' }]).filter(m => m.id <= 8);
+    const mine = A.customList(P).map(c => ({
+        id: c.id, name: c.name, custom: true,
+        hint: 'Your match: ' + (c.minutes ? c.minutes + ' min' : 'no time limit') + ', ' + [c.win.pin ? 'pin' : '', c.win.sub ? 'sub' : '', c.win.ko ? 'KO' : '', c.win.escape ? 'escape' : ''].filter(Boolean).join(' / ')
+    }));
+    return base.concat(mine);
+};
 A.partName = p => ['HEAD', 'BODY', 'ARM', 'LEG'][p] || 'BODY';
 
-A.settings = P => W ? W.settings(P) : { matchType: 0, difficulty: 1, minutes: 5, arena: 0, rules: { ropeBreak: true, limbDamage: true, reversals: true } };
+A.settings = P => W ? W.settings(P) : { matchType: 0, difficulty: 1, minutes: 5, arena: 0, rules: { ropeBreak: true, countOut: true, limbDamage: true, reversals: true } };
 A.roster = P => {
     let list = [];
     if (W && W.roster) list = W.roster(P);
@@ -79,7 +120,7 @@ A.config = P => {
         arena: clamp(c.arena | 0, 0, 2),
         difficulty: clamp(c.difficulty | 0, 0, 2),
         minutes: [5, 10, 15].includes(+c.minutes) ? +c.minutes : 5,
-        rules: (rules.ropeBreak !== false ? 1 : 0) | (rules.reversals !== false ? 4 : 0) | (rules.limbDamage !== false ? 8 : 0),
+        rules: (rules.ropeBreak !== false ? 1 : 0) | (rules.countOut !== false ? 2 : 0) | (rules.reversals !== false ? 4 : 0) | (rules.limbDamage !== false ? 8 : 0),
         colors: c.colors || { ring: [24, 8, 10], mat: [8, 18, 30], rope: [30, 24, 8], apron: [12, 12, 16] },
         crowd: c.crowd !== 0, lights: c.lights !== 0, logo: c.logo !== 0,
         /* the studio engine's own switches (stamina, weapons, wake-up taunts, blood, camera, arena dressing) */
@@ -90,6 +131,7 @@ A.config = P => {
 /* ---------------------------------------------------------------- match rules (port of match.c) */
 A.begin = (P, picks, type) => {
     const cfg = A.config(P), roster = A.roster(P);
+    const custom = (type | 0) >= A.CUSTOM_BASE_ID ? A.customMatch(P, type | 0) : null;
     if (roster.length < 2) throw new Error('The wrestling engine needs at least 2 wrestlers.');
     picks = picks && picks.length ? picks : [0, 1];
     picks = picks.slice(0, A.MAX).map(i => ((i | 0) % roster.length + roster.length) % roster.length);
@@ -102,13 +144,25 @@ A.begin = (P, picks, type) => {
     picks = picks.slice(0, want);
     const n = picks.length;
     const m = {
-        cfg, roster: [], f: [], n, type: type == null ? cfg.matchType : type,
+        cfg, roster: [], f: [], n, type: custom ? custom.base : (type == null ? cfg.matchType : type), custom: custom || null, noLimit: 0,
         rules: cfg.rules, arena: cfg.arena, difficulty: cfg.difficulty,
         state: 0, timer: 120, frames: 0, over: 0, winner: -1,
         pinner: -1, pinned: -1, pin_t: 0, pin_count: 0,
-        msg: '', msg_t: 0, bell_t: 0, camera_mode: 0, camera_t: 0,
+        msg: '', msg_t: 0, bell_t: 0, camera_mode: 0, camera_t: 0, pyro_t: 0, win_t: 0,
         falls: [0, 0, 0, 0], last_fall_by: -1, hit_stop: 0, props: null, shake: 0
     };
+    if (custom) {
+        /* a custom stipulation only touches this match: its own weapon, blood, stamina and reversal rules, and the
+           rope break and limb damage bits the rest of the engine already reads */
+        m.cfg.feel = Object.assign({}, m.cfg.feel, {
+            weapons: custom.rules.weapons, blood: custom.rules.blood, stamina: custom.rules.stamina,
+            reversal: custom.rules.reversals ? (m.cfg.feel.reversal || 1) : 0
+        });
+        if (custom.rules.ropeBreak) m.rules |= 1; else m.rules &= ~1;
+        if (custom.rules.countOut) m.rules |= 2; else m.rules &= ~2;
+        if (custom.rules.reversals) m.rules |= 4; else m.rules &= ~4;
+        if (!custom.minutes) m.noLimit = 1;
+    }
     A.seed(0x4e52574b + roster.length * 977 + n);
     for (let i = 0; i < n; i++) {
         const w = roster[picks[i]];
@@ -126,7 +180,7 @@ A.begin = (P, picks, type) => {
             strength, speed: spd, endurance: endur, technique: tech, spirit_gain: gain,
             climbing: -1, climb_t: 0, hit_flash: 0, last_hit_by: -1,
             stamina: 100, chair: null, held_by: -1, sub: null, bleed: 0,
-            human: i === 0, frozen: 0, prev_a: 0, prev_b: 0
+            human: i === 0, frozen: 0, prev_a: 0, prev_b: 0, out_t: 0
         };
         if (n === 2) { f.x = i ? 1.3 : -1.3; f.z = 0; }
         else if (n === 3) { f.x = i === 0 ? 0 : i === 1 ? -2.6 : 2.6; f.z = i === 0 ? -2 : 2.2; }
@@ -256,7 +310,7 @@ function beginSubmission(m, who, M) {
 function endSubmission(m, why) {
     for (const f of m.f) {
         if (f.state === A.FS.SUB) setState(f, A.FS.IDLE, 1);
-        else if (f.state === A.FS.SUBHELD) setState(f, why === 'TAP OUT!' ? A.FS.DOWN : A.FS.HIT, why === 'TAP OUT!' ? 1 : 20);
+        else if (f.state === A.FS.SUBHELD) setState(f, (why === 'TAP OUT!' || why === 'I QUIT!') ? A.FS.DOWN : A.FS.HIT, (why === 'TAP OUT!' || why === 'I QUIT!') ? 1 : 20);
         f.sub = null; f.held_by = -1;
     }
     say(m, why);
@@ -275,7 +329,7 @@ function stepSubmission(m, who) {
     if ((m.rules & 1) && nearRopes(t)) { endSubmission(m, 'ROPE BREAK!'); return; }
     const need = 9 + (t.limb[s.part] / 12 | 0);
     if (s.mash >= need) { endSubmission(m, 'ESCAPED THE HOLD'); return; }
-    if (s.t > 240 || t.hp <= 0) { const w = who; endSubmission(m, 'TAP OUT!'); awardFall(m, w); return; }
+    if (s.t > 240 || t.hp <= 0) { const w = who; endSubmission(m, (m.custom && m.custom.quit) ? 'I QUIT!' : 'TAP OUT!'); awardFall(m, w); return; }
 }
 
 /* a chair is a real object: pick it up, swing it, drop it */
@@ -362,6 +416,10 @@ function applyHit(m, who, dmg, part, knock, name, finisher, M) {
         real = real * 17 / 10 | 0;
         a.chair.held = -1; a.chair.x = d.x; a.chair.z = d.z; a.chair = null;
         m.hit_stop = 8; m.shake = 9; say(m, 'CHAIR SHOT!');
+        if (m.custom && m.custom.rules.dq) {
+            m.over = 1; m.winner = d.id; m.state = 2; say(m, 'DISQUALIFIED');
+            setState(a, A.FS.LOSE, 1); setState(d, A.FS.WIN, 1); return;
+        }
     }
     if (real < 1) real = 1;
     d.hp = Math.max(0, d.hp - real);
@@ -398,7 +456,7 @@ function stepMove(m, who) {
         if (M.type === 'whip') {
             if (dist(a, t) <= M.range + 0.45 && isStanding(t)) whipOpponent(m, who); else say(m, 'MISSED');
         } else if (dist(a, t) <= M.range + (ranged ? 0.9 : 0.3)) {
-            if (M.type === 'submit' && isStanding(t) && t.state !== A.FS.DOWN) beginSubmission(m, who, M);
+            if (M.type === 'submit' && isStanding(t) && t.state !== A.FS.DOWN && !(m.custom && !m.custom.win.sub)) beginSubmission(m, who, M);
             else {
                 applyHit(m, who, M.dmg, partOf(M), M.knock, M.name, M.type === 'finish', M);
                 if (M.type === 'aerial' || M.type === 'corner' || M.type === 'rebound') { m.camera_mode = 2; m.camera_t = 40; }
@@ -409,6 +467,7 @@ function stepMove(m, who) {
 }
 
 function beginPin(m, who) {
+    if (m.custom && !m.custom.win.pin) { say(m, 'NO PINFALL IN THIS MATCH'); return; }
     const a = m.f[who], t = m.f[a.target];
     if (!t || m.type === 7 || m.type === 5 || m.type === 8) return;
     if (t.pin_immune > 0 || t.state !== A.FS.DOWN || dist(a, t) > 1.75) return;
@@ -492,8 +551,9 @@ function stepHuman(m, who, inp) {
         const stam = feelOn(m, 'stamina') ? 0.62 + 0.38 * (f.stamina / 100) : 1;
         let sp = (2.4 + (m.roster[f.id].speed | 0 || 65) / 45) * (running ? 1.8 : 1) * (1 - f.limb[A.PART.LEG] / 320) * stam;
         const dx = inp.x / 100, dz = -inp.y / 100;
-        f.x = clamp(f.x + dx * sp * 0.018, -5.1, 5.1);
-        f.z = clamp(f.z + dz * sp * 0.018, -5.1, 5.1);
+        const limX = ringOutOk(m) ? 7.6 : 5.1, limZ = ringOutOk(m) ? 7.9 : 5.1;
+        f.x = clamp(f.x + dx * sp * 0.018, -limX, limX);
+        f.z = clamp(f.z + dz * sp * 0.018, -limZ, limZ);
         if (dist(f, t) < 2) face(f, t.x, t.z); else f.yaw = Math.atan2(dx, -dz);
         f.state = running ? A.FS.RUN : A.FS.WALK; f.t = 0;
     } else if (canAct(f)) f.state = A.FS.IDLE;
@@ -509,6 +569,10 @@ A.ai = (m, who) => {
     /* a knocked-out wrestler stays down: pressing up at zero health would break the Last Man Standing count */
     if (f.state === A.FS.DOWN) { if (f.t > 45 && f.hp > 0 && ((m.frames + who) & 15) === 0) out.a = 1; return out; }
     if (f.state === A.FS.PIN || f.state === A.FS.WIN || f.state === A.FS.LOSE) return out;
+    if (canAct(f) && ringOutOk(m) && f.out_t > 240 && (m.rules & 2)) {
+        const dx = -f.x, dz = -f.z, dd = Math.hypot(dx, dz) + 0.001;
+        out.x = dx / dd * 100; out.y = -dz / dd * 100; out.run = 1; return out;
+    }
     if (f.target < 0 || !m.f[f.target] || !isStanding(m.f[f.target]) || m.f[f.target].state === A.FS.LOSE) f.target = pickTarget(m, who);
     /* mid-move the input is ignored, so deciding to pin while in STRIKE/HIT only threw the chance away:
        wait for the recovery to finish and decide then. */
@@ -587,8 +651,8 @@ A.step = (m, inputs) => {
         m.timer--;
         if (m.timer <= 0) {
             m.state = 1;
-            m.timer = (m.cfg.minutes || 5) * 60 * 60;
-            m.bell_t = 45; say(m, 'BELL');
+            m.timer = m.noLimit ? 0 : ((m.custom ? m.custom.minutes : m.cfg.minutes) || 5) * 60 * 60;
+            m.bell_t = 45; m.pyro_t = 170; say(m, 'BELL');
         }
         return m;
     }
@@ -597,19 +661,23 @@ A.step = (m, inputs) => {
     if (m.hit_stop > 0) { m.hit_stop--; return m; }
     if (m.msg_t > 0) m.msg_t--;
     if (m.bell_t > 0) m.bell_t--;
+    if (m.pyro_t > 0) m.pyro_t--;
+    if (m.over) m.win_t++;
     if (m.camera_t > 0) m.camera_t--; else m.camera_mode = 0;
-    if (m.timer > 0) m.timer--;
-    if (m.timer === 0) {
-        if (m.type === 6) {
-            let best = 0, tie = 0;
-            for (let i = 1; i < m.n; i++) {
-                if (m.falls[i] > m.falls[best]) { best = i; tie = 0; }
-                else if (m.falls[i] === m.falls[best]) tie = 1;
-            }
-            m.over = 1; m.winner = tie ? -1 : best; m.state = 2;
-            say(m, tie ? 'TIME - DRAW' : 'TIME - MOST FALLS WINS');
-        } else { m.over = 1; m.winner = -1; m.state = 2; say(m, 'TIME LIMIT DRAW'); }
-        return m;
+    if (!m.noLimit) {
+        if (m.timer > 0) m.timer--;
+        if (m.timer === 0) {
+            if (m.type === 6) {
+                let best = 0, tie = 0;
+                for (let i = 1; i < m.n; i++) {
+                    if (m.falls[i] > m.falls[best]) { best = i; tie = 0; }
+                    else if (m.falls[i] === m.falls[best]) tie = 1;
+                }
+                m.over = 1; m.winner = tie ? -1 : best; m.state = 2;
+                say(m, tie ? 'TIME - DRAW' : 'TIME - MOST FALLS WINS');
+            } else { m.over = 1; m.winner = -1; m.state = 2; say(m, 'TIME LIMIT DRAW'); }
+            return m;
+        }
     }
     for (let i = 0; i < m.n; i++) {
         const f = m.f[i];
@@ -626,6 +694,13 @@ A.step = (m, inputs) => {
            distance check leaves the victim stuck in HELD for the rest of the match. */
         if (f.state === A.FS.HELD && ++f.t >= f.dur) setState(f, A.FS.IDLE, 1);
         if (f.state === A.FS.DOWN || f.state === A.FS.GETUP) stepDown(m, i);
+        /* Create-a-Match knockout: a wrestler who has been out cold for four seconds is stopped by the referee */
+        if (m.custom && m.custom.win.ko && f.state === A.FS.DOWN && f.hp <= 0 && f.down_t >= 240) {
+            const w = f.last_hit_by >= 0 ? f.last_hit_by : (i ? 0 : 1);
+            m.over = 1; m.winner = w; m.state = 2; say(m, 'KNOCKED OUT');
+            setState(f, A.FS.LOSE, 1); if (m.f[w]) setState(m.f[w], A.FS.WIN, 1);
+            return m;
+        }
         if (f.state === A.FS.STRIKE || f.state === A.FS.GRAPPLE) stepMove(m, i);
         if (f.state === A.FS.WHIPPED) stepWhip(m, i);
         else if (f.state === A.FS.REBOUND) stepRebound(m, i);
@@ -640,6 +715,27 @@ A.step = (m, inputs) => {
         if (f.state === A.FS.CORNERED && f.stamina < 100) f.stamina = Math.min(100, f.stamina + 0.3);
         const inp = (inputs && inputs[i]) || (f.human ? inputs && inputs[0] : null) || A.ai(m, i);
         stepHuman(m, i, inp);
+    }
+    /* the referee's ten count: step outside and stay there and the match is gone; get back in and the count resets */
+    if (ringOutOk(m) && (m.rules & 2) && m.type !== 1) {
+        for (let i = 0; i < m.n; i++) {
+            const f = m.f[i];
+            if (f.state === A.FS.WIN || f.state === A.FS.LOSE) continue;
+            if (outsideRing(f)) {
+                f.out_t = (f.out_t | 0) + 1;
+                if (f.out_t % 60 === 0) say(m, String((m.roster[f.id] && m.roster[f.id].name) || 'WRESTLER').toUpperCase() + '  ' + (f.out_t / 60));
+                if (f.out_t >= 600) {
+                    if (m.n === 2) {
+                        const w = 1 - i;
+                        m.over = 1; m.winner = w; m.state = 2;
+                        setState(m.f[w], A.FS.WIN, 1); setState(f, A.FS.LOSE, 1);
+                        say(m, 'COUNT OUT!'); return m;
+                    }
+                    f.x = clamp(f.x, -4.4, 4.4); f.z = clamp(f.z, -4.4, 4.4);
+                    f.hp = Math.max(1, f.hp - 10); f.out_t = 0; say(m, 'DRAGGED BACK IN');
+                }
+            } else if (f.out_t > 0) f.out_t = f.out_t > 4 ? f.out_t - 4 : 0;
+        }
     }
     processPin(m);
     if (m.over) m.state = 2;
@@ -669,91 +765,207 @@ A.input = (keys, prev) => {
 };
 
 /* ---------------------------------------------------------------- presentation */
-const SKIN = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#5b3a1e', '#ffdbac', '#d9a066', '#a86b3c'];
-const HAIR = ['#161616', '#4a2e1c', '#8a5a2b', '#d8b45a', '#9a2b1e', '#3a4a7a', '#9a9a9a', '#5a2b6a'];
-const TOPS = ['#f5c542', '#e85a9a', '#3ac6d8', '#3aa85a', '#e88a2a', '#7a5ad8', '#e8e8e8', '#2a5ad8', '#d83a3a', '#222222'];
-const PANTS = ['#35507a', '#1b1b1b', '#5a3a22', '#2a5a32', '#6a1e2e', '#5a5a62', '#b09a6a', '#8a4a2a', '#2a6a6a', '#2a2a2a'];
-const BOOTS = ['#1b1b1b', '#e8e8e8', '#5a3a22', '#2a4a8a', '#a82a2a', '#2a7a3a', '#c8a23a', '#6a6a6a', '#b8b8c0', '#5a2a7a'];
+/* The cast's colours are the cartridge's own tables (8 skins, 8 hair colours, 32 trunks and 32 boots), so the
+   studio match wears exactly what the ROM draws and the editor's swatches pick the same numbers. */
+const W64T = (typeof NRWrestling64 !== 'undefined' && NRWrestling64) || (typeof require === 'function' ? (() => { try { return require('./nrwrestling64.js'); } catch (e) { return null; } })() : null);
+const SKIN = (W64T && W64T.SKIN) || ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#5b3a1e', '#ffdbac', '#d9a066', '#a86b3c'];
+const HAIR = (W64T && W64T.HAIR) || ['#161616', '#4a2e1c', '#8a5a2b', '#d8b45a', '#9a2b1e', '#3a4a7a', '#9a9a9a', '#5a2b6a'];
+const TOPS = W64T && W64T.TRUNKS ? W64T.TRUNKS.slice() : ['#f5c542', '#e85a9a', '#3ac6d8', '#3aa85a', '#e88a2a', '#7a5ad8', '#e8e8e8', '#2a5ad8', '#d83a3a', '#222222'];
+const PANTS = TOPS;
+const BOOTS = (W64T && W64T.BOOTS) || ['#1b1b1b', '#e8e8e8', '#5a3a22', '#2a4a8a', '#a82a2a', '#2a7a3a', '#c8a23a', '#6a6a6a', '#b8b8c0', '#5a2a7a'];
 const rgb = h => [1, 3, 5].map(i => parseInt(String(h).slice(i, i + 2), 16) || 0);
+const EYE_COL = [[70, 52, 36], [64, 92, 132], [62, 108, 78], [44, 34, 30]];
+const pickOf = (arr, i) => arr[((i | 0) % arr.length + arr.length) % arr.length];
+/* A style carries the painted face and cloth as small textures (NRAnim draws them on the head and chest), so the
+   same skin / hair / trunks / pattern data that the ROM reads also paints the studio wrestler. */
 A.style = c => {
     const H = ['short', 'long', 'bun', 'curly', 'bald', 'mohawk', 'ponytail', 'crewcut'];
-    return {
-        skin: rgb(SKIN[((c.skin | 0) % 8 + 8) % 8]),
-        hair: rgb(HAIR[((c.hairc | 0) % 8 + 8) % 8]), hairStyle: H[((c.hair | 0) % 8 + 8) % 8],
-        shirt: rgb(TOPS[((c.top | 0) % 10 + 10) % 10]), pants: rgb(PANTS[((c.pants | 0) % 10 + 10) % 10]),
-        shoes: rgb(BOOTS[((c.boots | 0) % 10 + 10) % 10]), height: c.height || 1, bulk: c.build || 1, eye: [60, 44, 30]
+    const skin = rgb(pickOf(SKIN, c.skin)), hairC = rgb(pickOf(HAIR, c.hairc)), trunks = rgb(pickOf(PANTS, c.pants)), boots = rgb(pickOf(BOOTS, c.boots));
+    const singlet = (c.top | 0) !== 0;
+    const st = {
+        skin, hair: hairC, hairStyle: H[((c.hair | 0) % 8 + 8) % 8],
+        shirt: singlet ? trunks : skin, pants: trunks, shoes: boots,
+        height: c.height || 1, bulk: c.build || 1, eye: EYE_COL[((c.eyes | 0) % 4 + 4) % 4],
+        outfit: 'top', sleeveNone: true, stubble: (c.beard | 0) === 1
     };
+    if ((c.beard | 0) >= 2) st.beard = hairC;
+    if (TX) {
+        const key = [c.skin, c.hairc, c.eyes, c.beard, c.paint, c.heel, c.pants, c.top, c.pattern].join('.');
+        st.faceTex = TX.get('face', key, () => TX.face({ skin, hair: hairC, eye: st.eye, beard: c.beard | 0, paint: c.paint | 0, heel: c.heel | 0 }));
+        st.tightsTex = TX.get('tights', key, () => TX.tights({ base: trunks, trim: TX.shade(trunks, .45), mark: String(c.name || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 3) }));
+        st.trunksTex = TX.get('trunks', key, () => TX.trunks({ base: trunks, trim: boots, pattern: c.pattern | 0, seed: (c.pants | 0) * 7 + (c.top | 0) }));   /* trunks cloth below */
+        if (singlet) st.clothTex = st.tightsTex;   /* and the chest panel is the singlet */
+    }
+    return st;
 };
 
 function scene(g, m, st) {
     st = st || {};
-    const W3 = (typeof NR3D !== 'undefined') ? NR3D : (root && root.NR3D);
-    const AN = (typeof NRAnim !== 'undefined') ? NRAnim : (root && root.NRAnim);
+    /* the studio page has the 3D modules as globals; node (tests, the PC exporter) needs them required */
+    const W3 = (typeof NR3D !== 'undefined') ? NR3D : (typeof require === 'function' ? require('./nr3d.js') : (root && root.NR3D));
+    const AN = (typeof NRAnim !== 'undefined') ? NRAnim : (typeof require === 'function' ? require('./nranim.js') : (root && root.NRAnim));
     if (!W3 || !AN) return;
     const R3 = st.R3 || (st.R3 = W3.create(320, 240)); R3.fx = true; R3.sun = true;
-    const cfg = m.cfg || {}, col = cfg.colors || {};
+    R3.smooth = false;   /* chunky nearest texels, the way a 1999 cartridge sampled its painted textures */
+    const cfg = m.cfg || {}, raw = cfg.colors || {};
+    /* the project stores arena colours 5 bits a channel; the software renderer wants 8, or the whole ring reads black */
+    const c8 = c => TX ? TX.c8(c) : c;
+    const col = { ring: c8(raw.ring || [24, 8, 10]), mat: c8(raw.mat || [8, 18, 30]), rope: c8(raw.rope || [30, 24, 8]), apron: c8(raw.apron || [12, 12, 16]) };
+    const title = String(cfg.title || (m.meta && m.meta.title) || 'SQUARED CIRCLE ICONS').toUpperCase();
+    /* every painted surface is built once per look: change a colour or the show name and the whole set repaints */
+    const tkey = [title, col.mat.join('.'), col.ring.join('.'), col.apron.join('.'), col.rope.join('.'), cfg.logo ? 1 : 0, cfg.feel && cfg.feel.signs ? 1 : 0].join('|');
+    if (TX && (!st.tex || st.tex.key !== tkey)) st.tex = {
+        key: tkey,
+        mat: TX.mat({ colors: { mat: raw.mat, ring: raw.ring }, title }),
+        apron: TX.apron({ colors: { apron: raw.apron, ring: raw.ring }, title }),
+        pad: TX.pad({ colors: { rope: raw.rope } }),
+        crowd: TX.crowd(cfg, 0), crowd2: TX.crowd(cfg, 1),
+        tron: TX.tron({ colors: { mat: raw.mat }, title })
+    };
+    const tex = st.tex || null;
     st.t = (st.t || 0) + 1 / 60;
     let tx = 0;
     for (let i = 0; i < m.n; i++) tx += m.f[i].x;
     tx /= Math.max(1, m.n);
     const ang = 0.62 * Math.PI * 2, distc = 10.2;
     let cx = Math.cos(ang) * distc, cz = Math.sin(ang) * distc;
-    let camx = tx * 0.35, camy = 4.7, camz = 11.5;
+    /* the show opens on a wide crane shot and eases down to the hard camera as the bell comes */
+    const intro = m.state === 0 ? 1 - Math.max(0, m.timer) / 120 : 1, ease = intro * intro * (3 - 2 * intro);
+    let camx = tx * 0.35, camy = 6.1 - 1.4 * ease, camz = 13.8 - 2.3 * ease;
     if (m.camera_mode === 2) { camz = 8.2; camy = 3.2; }
     if (m.camera_mode === 1) { camx = 5; camz = 8; camy = 2; }
     if (m.hit_stop > 0) { camx += (A.rand() % 100 - 50) * 0.0015; camy += (A.rand() % 100 - 50) * 0.001; }
     R3.begin({ x: camx + cx * 0.15, y: camy, z: camz, yaw: Math.atan2(-(camx + cx * 0.15), -camz), pitch: Math.atan2(1.25 - camy, camz), fov: 1.07 },
-        { top: [17, 18, 34], bottom: [58, 45, 48], fog: [24, 22, 34], fogNear: 17, fogFar: 65, ambient: 0.68 });
+        { top: [12, 13, 26], bottom: [46, 38, 44], fog: [22, 20, 30], fogNear: 16, fogFar: 62, ambient: 0.66 });
     R3.floor(-24, -24, 24, 24, 0, [52, 50, 56], [41, 40, 46], 2);
     const feel = cfg.feel || {};
     /* the crowd: four rising tiers, a few standing, a few signs, the odd camera flash */
     if (cfg.crowd) for (let r = 0; r < 4; r++) {
-        const yy = 0.72 + r * 0.6, zz = 7.2 + r * 0.85;
+        const yy = 0.72 + r * 0.6, zz = -7.2 - r * 0.85;   /* the crowd sits on the far side of the ring, not between the camera and it */
         for (let x = -10; x <= 10; x += 1.2) {
             R3.box(x, yy - 0.55, zz, 0.7, 0.8, 0.5, [31 + r * 9, 29 + r * 8, 43 + r * 9]);
             const tall = ((x * 7 + r * 13) % 4 === 0) ? 0.08 : 0;
             R3.sphere(x, yy + 0.24 + tall, zz, 0.21, [128 + r * 14, 104 + r * 11, 92 + r * 9], 3, 6);
-            if (feel.signs !== false && ((x * 3 + r * 5) % 11 === 0)) R3.box(x, yy + 0.52, zz - 0.18, 0.55, 0.32, 0.03, (r & 1) ? [188, 62, 62] : [216, 206, 186]);
-            if (feel.lights !== false && ((x * 5 + r * 3) % 17 === 0) && m.hit_stop <= 0) R3.box(x, yy + 0.3, zz - 0.2, 0.07, 0.07, 0.07, [255, 252, 226]);
+            if (feel.signs !== false && ((x * 3 + r * 5) % 11 === 0)) R3.box(x, yy + 0.52, zz + 0.18, 0.55, 0.32, 0.03, (r & 1) ? [188, 62, 62] : [216, 206, 186]);
+            if (feel.lights !== false && ((x * 5 + r * 3) % 17 === 0) && m.hit_stop <= 0) {
+                /* a camera flash: a hot core with a soft halo, so the crowd twinkles in the dark */
+                const fl = 0.55 + 0.45 * Math.sin(st.t * 7 + x * 1.7 + r);
+                R3.box(x, yy + 0.3, zz + 0.2, 0.07, 0.07, 0.07, [255, 252, 226]);
+                R3.tri([x - .3, yy + .6, zz + .21], [x + .3, yy + .6, zz + .21], [x, yy, zz + .21], [255, 250, 220], null, null, null, .10 + .12 * fl);
+                R3.tri([x + .3, yy + .6, zz + .21], [x + .3, yy, zz + .21], [x, yy, zz + .21], [255, 250, 220], null, null, null, .10 + .12 * fl);
+            }
         }
     }
+    /* painted crowd billboards in front of the tiers: drawn people, shirts, raised arms, signs and camera flashes.
+       The tier boxes behind them still give the crowd depth; the billboards give it detail the polygons cannot. */
+    if (tex && cfg.crowd) for (const [zz, yy, hh, tt, li] of [[-6.95, 0.6, 1.75, tex.crowd, .82], [-8.3, 1.05, 2.1, tex.crowd2, .62]]) {
+        for (const cx of [-6.6, 0, 6.6]) R3.texQuad([cx - 3.3, yy + hh, zz], [cx + 3.3, yy + hh, zz], [cx + 3.3, yy, zz], [cx - 3.3, yy, zz], tt, null, { light: li });
+    }
+    /* air: a thin haze band over the barricade and a glow off the video wall, so the house reads as a lit room */
+    R3.tri([-14, 0.2, -6.4], [14, 0.2, -6.4], [14, 2.6, -6.4], [120, 120, 150], null, null, null, .055);
+    R3.tri([-14, 2.6, -6.4], [14, 2.6, -6.4], [-14, 0.2, -6.4], [120, 120, 150], null, null, null, .055);
     /* the stage behind the crowd: ramp, posts and the big screen */
-    R3.box(0, 3.1, 12.1, 14, 5.2, 0.5, [19, 21, 33]);
+    R3.box(0, 3.1, -12.1, 14, 5.2, 0.5, [19, 21, 33]);
     if (cfg.logo) {
-        R3.box(0, 4.5, 11.78, 7.6, 2.4, 0.1, [186, 132, 38]);
-        R3.box(0, 4.52, 11.7, 6.8, 1.7, 0.04, [30, 22, 16]);
-        for (let i = 0; i < 3; i++) R3.box(0, 4.95 + i * 0.32, 11.66, 5.6 - i * 0.4, 0.16, 0.02, i === 1 ? [40, 30, 20] : [200, 150, 50]);
+        R3.box(0, 4.5, -11.78, 7.6, 2.4, 0.1, [186, 132, 38]);
+        R3.box(0, 4.52, -11.7, 6.8, 1.7, 0.04, [30, 22, 16]);
+        if (tex) {
+            R3.texQuad([-3.38, 5.3, -11.67], [3.38, 5.3, -11.67], [3.38, 3.72, -11.67], [-3.38, 3.72, -11.67], tex.tron, null, { light: 1 });
+            /* the screen throws light: three nested haloes, so the bloom fades out instead of ending in a line */
+            const gl = 0.045 + 0.02 * Math.sin(st.t * 2.2);
+            for (const [gx, gy, a] of [[3.9, 0.7, gl], [5.2, 1.1, gl * 0.45]]) {
+                const x0 = -3.38 - gx, x1 = 3.38 + gx, y0 = 3.72 - gy, y1 = 5.3 + gy;
+                R3.tri([x0, y1, -11.6], [x1, y1, -11.6], [x1, y0, -11.6], [255, 214, 120], null, null, null, a);
+                R3.tri([x0, y0, -11.6], [x1, y0, -11.6], [x0, y1, -11.6], [255, 214, 120], null, null, null, a);
+            }
+        }
+        else for (let i = 0; i < 3; i++) R3.box(0, 4.95 + i * 0.32, -11.66, 5.6 - i * 0.4, 0.16, 0.02, i === 1 ? [40, 30, 20] : [200, 150, 50]);
     }
     if (feel.rig !== false) {
-        R3.box(0, 6.4, 8.6, 15, 0.22, 0.3, [26, 28, 40]);
-        for (const lx of [-4.6, -1.6, 1.6, 4.6]) R3.prism(lx, 5.9, 8.6, 0.34, 0.5, 8, [42, 44, 56], 0.22);
+        R3.box(0, 6.4, -8.6, 15, 0.22, 0.3, [26, 28, 40]);
+        for (const lx of [-4.6, -1.6, 1.6, 4.6]) R3.prism(lx, 5.9, -8.6, 0.34, 0.5, 8, [42, 44, 56], 0.22);
     }
     if (feel.ramp !== false) {
-        R3.box(0, 0, 7.4, 4.2, 0.1, 5.2, [36, 34, 42]);
-        R3.box(-2.25, 0, 7.4, 0.16, 1.0, 5.2, [22, 24, 34]);
-        R3.box(2.25, 0, 7.4, 0.16, 1.0, 5.2, [22, 24, 34]);
+        R3.box(0, 0, -7.4, 4.2, 0.1, 5.2, [36, 34, 42]);
+        R3.box(-2.25, 0, -7.4, 0.16, 1.0, 5.2, [22, 24, 34]);
+        R3.box(2.25, 0, -7.4, 0.16, 1.0, 5.2, [22, 24, 34]);
     }
-    /* the ring: apron, mat, centre logo, turnbuckle pads, ropes that sag */
-    R3.box(0, 0, 0, 11.2, 0.44, 11.2, col.apron || [12, 12, 16]);
-    R3.box(0, 0.44, 0, 9.7, 0.16, 9.7, col.mat || [8, 18, 30]);
-    for (let i = 0; i < 9; i++) R3.box(-4.4 + i * 1.1, 0.62, 0, 0.05, 0.012, 9.2, i % 2 ? [226, 222, 212] : [176, 38, 42]);
-    if (feel.matLogo !== false) {
-        R3.prism(0, 0.61, 0, 1.5, 0.012, 20, [152, 120, 44]);
-        R3.prism(0, 0.62, 0, 1.05, 0.012, 20, col.mat || [8, 18, 30]);
+    /* the ring: a painted canvas on a cloth skirt, spiral ropes and padded corners, the way an AKI ring is dressed */
+    R3.box(0, 0, 0, 11.2, 0.44, 11.2, col.apron);
+    R3.box(0, 0.44, 0, 9.7, 0.16, 9.7, col.mat);
+    if (tex) {
+        R3.texQuad([-5.6, 0.44, 5.6], [5.6, 0.44, 5.6], [5.6, 0, 5.6], [-5.6, 0, 5.6], tex.apron, null, { light: .96 });      /* hard-cam skirt */
+        R3.texQuad([5.6, 0.44, -5.6], [-5.6, 0.44, -5.6], [-5.6, 0, -5.6], [5.6, 0, -5.6], tex.apron, null, { light: .7 });
+        R3.texQuad([5.6, 0.44, 5.6], [5.6, 0.44, -5.6], [5.6, 0, -5.6], [5.6, 0, 5.6], tex.apron, null, { light: .84 });
+        R3.texQuad([-5.6, 0.44, -5.6], [-5.6, 0.44, 5.6], [-5.6, 0, 5.6], [-5.6, 0, -5.6], tex.apron, null, { light: .78 });
+        /* an LED strip around the skirt, chasing the show colours: the one thing every arena since 1999 has */
+        const LED = [[255, 64, 64], [255, 170, 64], [255, 233, 120], [96, 202, 255], [186, 122, 255]];
+        const phase = Math.floor(st.t * 9);
+        for (const [ax, az, dirX, off] of [[0, 5.62, 1, 0], [0, -5.62, 1, 2], [5.62, 0, 0, 4], [-5.62, 0, 0, 1]]) {
+            for (let i = -2; i <= 2; i++) {
+                const c = LED[((i + 2 + phase + off) % LED.length + LED.length) % LED.length];
+                const x = ax + (dirX ? i * 2.1 : 0), z = az + (dirX ? 0 : i * 2.1);
+                R3.box(x, 0.20, z, dirX ? 1.82 : 0.05, 0.075, dirX ? 0.05 : 1.82, c);
+            }
+        }
+        /* the canvas itself, logo and wear included, laid on the mat box */
+        R3.texQuad([-4.85, 0.601, -4.85], [4.85, 0.601, -4.85], [4.85, 0.601, 4.85], [-4.85, 0.601, 4.85], tex.mat, null, { light: .78 });
+    } else {
+        for (let i = 0; i < 9; i++) R3.box(-4.4 + i * 1.1, 0.62, 0, 0.05, 0.012, 9.2, i % 2 ? [226, 222, 212] : [176, 38, 42]);
+        if (feel.matLogo !== false) {
+            R3.prism(0, 0.61, 0, 1.5, 0.012, 20, [152, 120, 44]);
+            R3.prism(0, 0.62, 0, 1.05, 0.012, 20, col.mat);
+        }
     }
     for (const sx of [-4.95, 4.95]) for (const sz of [-4.95, 4.95]) {
-        R3.box(sx, 0.44, sz, 0.34, 2.8, 0.34, col.ring || [24, 8, 10]);
-        R3.box(sx, 0.44, sz, 0.5, 0.22, 0.5, col.apron || [12, 12, 16]);
-        R3.box(sx, 1.02, sz, 0.52, 0.5, 0.52, col.rope || [30, 24, 8]);
-        R3.box(sx, 1.62, sz, 0.52, 0.5, 0.52, col.rope || [30, 24, 8]);
+        R3.box(sx, 0.44, sz, 0.34, 2.8, 0.34, col.ring);
+        R3.box(sx, 0.44, sz, 0.5, 0.22, 0.5, col.apron);
+        if (tex && R3.texBox) { R3.texBox(sx, 0.72, sz, 0.52, 0.5, 0.52, tex.pad, { uMetres: .52, vMetres: .5 }); R3.texBox(sx, 1.32, sz, 0.52, 0.5, 0.52, tex.pad, { uMetres: .52, vMetres: .5 }); }
+        else { R3.box(sx, 0.72, sz, 0.52, 0.5, 0.52, col.rope); R3.box(sx, 1.32, sz, 0.52, 0.5, 0.52, col.rope); }
     }
     for (let k = 0; k < 3; k++) {
-        const yy = 0.94 + k * 0.5, rc = col.rope || [30, 24, 8];
+        const yy = 0.94 + k * 0.5, rc = col.rope;
         for (const [rx, rz, sideways] of [[0, -5, 1], [0, 5, 1], [-5, 0, 0], [5, 0, 0]]) for (let s = -1; s <= 1; s++) {
-            const sag = s === 0 ? 0.05 : 0;
-            if (sideways) R3.box(s * 3.28, yy - sag, rz, 3.3, 0.075, 0.075, rc);
-            else R3.box(rx, yy - sag, s * 3.28, 0.075, 0.075, 3.3, rc);
+            /* ropes breathe and ring when the ring is hit, the way a real ring carries a bump */
+            const sway = Math.sin(st.t * 1.4 + k * 1.1 + (sideways ? 0 : 1.1)) * 0.006 + (m.shake | 0) * 0.002 * Math.sin(st.t * 7);
+            const sag = (s === 0 ? 0.018 : 0) + sway, cx = sideways ? s * 3.28 : rx, cz = sideways ? rz : s * 3.28;
+            const sx2 = sideways ? 3.3 : 0.075, sz2 = sideways ? 0.075 : 3.3;
+            R3.box(cx, yy - sag, cz, sx2, 0.075, sz2, rc);
+            /* a lit strip along the top of each rope and a shadow under it: a clean ring rope, not a dashed tube */
+            R3.box(cx, yy - sag + 0.062, cz, sx2 * .96, 0.014, sz2 * .96, [Math.min(255, rc[0] * 1.5 + 40), Math.min(255, rc[1] * 1.5 + 40), Math.min(255, rc[2] * 1.5 + 40)]);
         }
+    }
+    /* the ring lights: a square truss over the canvas, four warm cones into the mat and the pools they throw */
+    if (feel.rig !== false) {
+        const LAMPS = [[-2.7, -2.7], [2.7, -2.7], [-2.7, 2.7], [2.7, 2.7]], LY = 6.05;
+        for (const [lx, lz] of LAMPS) {
+            R3.box(lx, LY, lz, 0.5, 0.16, 0.5, [252, 226, 150]);
+            for (const rr of [2.05, 0.95]) {
+                for (let i = 0; i < 8; i++) {
+                    const a0 = i / 8 * Math.PI * 2, a1 = (i + 1) / 8 * Math.PI * 2;
+                    R3.tri([lx, LY - 0.1, lz], [lx + Math.cos(a0) * rr, 0.64, lz + Math.sin(a0) * rr], [lx + Math.cos(a1) * rr, 0.64, lz + Math.sin(a1) * rr],
+                        [255, 236, 186], null, null, null, rr > 1 ? .022 : .032);
+                }
+            }
+            for (let i = 0; i < 10; i++) {
+                const a0 = i / 10 * Math.PI * 2, a1 = (i + 1) / 10 * Math.PI * 2;
+                R3.tri([lx, 0.607, lz], [lx + Math.cos(a0) * 1.95, 0.607, lz + Math.sin(a0) * 1.95], [lx + Math.cos(a1) * 1.95, 0.607, lz + Math.sin(a1) * 1.95],
+                    [255, 238, 196], null, null, null, .026);
+            }
+        }
+        R3.box(0, LY + 0.02, -2.7, 6.1, 0.09, 0.09, [34, 36, 50]);
+        R3.box(0, LY + 0.02, 2.7, 6.1, 0.09, 0.09, [34, 36, 50]);
+        R3.box(-2.7, LY + 0.02, 0, 0.09, 0.09, 6.1, [34, 36, 50]);
+        R3.box(2.7, LY + 0.02, 0, 0.09, 0.09, 6.1, [34, 36, 50]);
+    }
+    /* every post casts a soft shadow on the canvas, which is what makes the mat read as a surface */
+    for (const sx of [-4.95, 4.95]) for (const sz of [-4.95, 4.95]) R3.shadow(sx, 0.605, sz, 0.55, 0.30);
+    /* the entrance ramp is lit from below: a pulsing gold edge on both sides */
+    if (feel.ramp !== false) {
+        const pulse = 0.55 + 0.45 * Math.sin(st.t * 1.8);
+        const gc = [Math.round(150 + 90 * pulse), Math.round(110 + 80 * pulse), Math.round(40 + 40 * pulse)];
+        R3.box(-2.26, 0.02, -7.4, 0.05, 0.05, 5.2, gc);
+        R3.box(2.26, 0.02, -7.4, 0.05, 0.05, 5.2, gc);
     }
     /* ring steps, the commentary table with its monitors, the barricades */
     R3.box(6.6, 0, 0, 1.5, 0.7, 2.3, [42, 44, 54]);
@@ -765,6 +977,28 @@ function scene(g, m, st) {
     if (feel.barricades !== false) for (const [bx, bz, rot] of [[0, -6.6, 0], [0, 6.6, 0], [-6.6, 0, 1], [6.6, 0, 1]]) {
         for (let i = -3; i <= 3; i++) R3.box(bx + (rot ? 0 : i * 1.5), 0, bz + (rot ? i * 1.5 : 0), rot ? 0.08 : 1.3, 0.95, rot ? 1.3 : 0.08, [66, 66, 80]);
         R3.box(bx, 0.62, bz, rot ? 0.1 : 9.4, 0.1, rot ? 9.4 : 0.1, [116, 116, 136]);
+    }
+    /* pyro: four posts fire gold sparks when the bell rings, the way the show opens */
+    if (m.pyro_t > 0) {
+        const age = (170 - m.pyro_t) / 170, fade = Math.max(0, m.pyro_t / 170);
+        for (const sx of [-4.95, 4.95]) for (const sz of [-4.95, 4.95]) {
+            for (let i = 0; i < 7; i++) {
+                const h = 0.6 + age * 3.4 + i * 0.22, sp = (i - 3) * 0.10;
+                const x = sx + sp * age * 3, z = sz + sp * age * 2.2, y = 2.6 + h * (1 - age * 0.35);
+                R3.tri([x - .07, y + .07, z], [x + .07, y + .07, z], [x, y - .09, z], [255, 214 + i * 4, 120], null, null, null, .55 * fade);
+                R3.tri([x - .13, y + .13, z], [x + .13, y + .13, z], [x, y - .16, z], [255, 176, 70], null, null, null, .18 * fade);
+            }
+        }
+    }
+    /* confetti once it is over: the show ends in falling gold */
+    if (m.over && m.win_t > 0 && m.win_t < 260) {
+        for (let i = 0; i < 72; i++) {
+            const seed = i * 7919, t = ((m.win_t + (seed % 60)) / 90) % 3.2;
+            const x = ((seed % 17) - 8) * 0.9, y = 5.4 - t * 1.9, z = ((seed % 13) - 6) * 0.8;
+            if (y < 0.7) continue;
+            const c = i % 3 === 0 ? [255, 214, 96] : i % 3 === 1 ? [240, 240, 255] : [255, 128, 96];
+            R3.box(x + Math.sin(st.t * 2 + i) * 0.5, y, z, 0.18, 0.05, 0.10, c);
+        }
     }
     /* TLC props: chairs, tables and the ladder */
     if (m.props) for (const p of m.props) {
@@ -790,7 +1024,18 @@ function scene(g, m, st) {
         R3.box(i, 1.8, -5.06, 0.025, 1.8, 0.025, [95, 95, 105]); R3.box(i, 1.8, 5.06, 0.025, 1.8, 0.025, [95, 95, 105]);
         R3.box(-5.06, 1.8, i, 0.025, 1.8, 0.025, [95, 95, 105]); R3.box(5.06, 1.8, i, 0.025, 1.8, 0.025, [95, 95, 105]);
     }
-    const key = m.roster.map(c => [c.skin, c.hair, c.hairc, c.top, c.pants, c.boots, c.height, c.build].join('.')).join('|');
+    /* the referee: an AKI ref in a striped shirt, standing at the ropes with his hands at his sides */
+    if (!st.ref && AN) {
+        const rs = { skin: [206, 158, 118], hair: [44, 34, 26], hairStyle: 'short', shirt: [228, 228, 232], pants: [30, 30, 38], shoes: [24, 24, 28], height: .97, bulk: .98, eye: [60, 44, 34], outfit: 'shirt', sleeveLong: true };
+        if (TX) rs.clothTex = TX.get('ref', 'shirt', () => TX.tights({ base: [232, 232, 236], trim: [24, 24, 30], pattern: 1, mark: 'REF' }));
+        st.ref = AN.actor(rs, 7); st.ref.noIdle = true;
+    }
+    if (st.ref && AN) {
+        const r = st.ref; r.x = 2.35; r.z = 1.5; r.y = 0.6; r.yaw = 2.4;
+        r.update(1 / 60, { speed: 0, grounded: true, yaw: 2.4 });
+        AN.draw(R3, r, { lod: 0 });
+    }
+    const key = m.roster.map(c => [c.skin, c.hair, c.hairc, c.top, c.pants, c.boots, c.height, c.build, c.pattern, c.paint, c.beard, c.eyes].join('.')).join('|');
     if (key !== st.actorKey) { st.actors = m.roster.map((c, i) => AN.actor(A.style(c), 80 + i)); st.actorKey = key; }
     const order = m.f.map((f, i) => i).sort((a, b) => m.f[b].z - m.f[a].z);
     for (const i of order) {
@@ -835,9 +1080,15 @@ A.hud = (g, m) => {
     g.save();
     g.fillStyle = 'rgba(5,6,12,.86)'; g.fillRect(0, 0, 320, 44);
     for (let i = 0; i < m.n && i < 2; i++) {
-        const f = m.f[i], x = i ? 178 : 8, w = 134, n = (m.roster[i] && m.roster[i].name) || ('WRESTLER ' + (i + 1));
+        const f = m.f[i], bx = i ? 178 : 8, pw = 20, x = bx + pw, w = 134 - pw;
+        const n = (m.roster[i] && m.roster[i].name) || ('WRESTLER ' + (i + 1));
+        /* a painted portrait beside the bars, the way an AKI HUD shows who you picked */
+        if (m.roster[i] && A.portrait) {
+            g.fillStyle = i ? 'rgba(30,58,82,.95)' : 'rgba(58,42,18,.95)'; g.fillRect(bx, 5, pw - 2, 38);
+            A.portrait(g, m.roster[i], bx + (pw - 2) / 2, 26, .3);
+        }
         g.fillStyle = i ? '#9fe8ff' : '#ffd84a'; g.font = 'bold 8px monospace'; g.textAlign = 'left';
-        g.fillText(n.toUpperCase().slice(0, 14), x, 9);
+        g.fillText(n.toUpperCase().slice(0, 12), x, 9);
         /* health, spirit, stamina */
         g.fillStyle = '#321820'; g.fillRect(x, 12, w, 7);
         g.fillStyle = f.hp > f.max_hp * 0.35 ? '#4ade80' : '#f87171'; g.fillRect(x, 12, w * Math.max(0, f.hp) / f.max_hp, 7);
@@ -863,10 +1114,25 @@ A.hud = (g, m) => {
         g.fillStyle = '#321820'; g.fillRect(x, 49, 82, 5);
         g.fillStyle = '#f87171'; g.fillRect(x, 49, 82 * Math.max(0, f.hp) / f.max_hp, 5);
     }
-    const sec = Math.max(0, m.timer) / 60, mm = sec / 60 | 0, ss = sec % 60 | 0;
-    g.fillStyle = '#fff'; g.font = 'bold 10px monospace'; g.textAlign = 'center';
-    g.fillText(mm + ':' + String(ss).padStart(2, '0'), 160, 12);
-    g.fillStyle = '#ffd84a'; g.font = '7px monospace'; g.fillText(A.matchName(m.type).toUpperCase(), 160, 25);
+    g.textAlign = 'center';
+    if (m.noLimit) { g.fillStyle = '#ffd84a'; g.font = 'bold 9px monospace'; g.fillText('NO TIME LIMIT', 160, 12); }
+    else {
+        const sec = Math.max(0, m.timer) / 60, mm = sec / 60 | 0, ss = sec % 60 | 0;
+        g.fillStyle = '#fff'; g.font = 'bold 10px monospace';
+        g.fillText(mm + ':' + String(ss).padStart(2, '0'), 160, 12);
+    }
+    g.fillStyle = '#ffd84a'; g.font = '7px monospace'; g.fillText(String(m.custom ? m.custom.name : A.matchName(m.type)).toUpperCase(), 160, 25);
+    if ((m.rules & 2) && ringOutOk(m)) {
+        for (let i = 0; i < m.n; i++) {
+            const f = m.f[i];
+            if (f.out_t > 0 && outsideRing(f)) {
+                g.fillStyle = '#ff7a7a'; g.font = 'bold 10px monospace'; g.textAlign = 'center';
+                g.fillText(String(Math.min(10, Math.max(1, Math.ceil((600 - f.out_t) / 60)))), 160, 46);
+                g.fillStyle = '#ffd84a'; g.font = '7px monospace'; g.fillText('COUNT OUT', 160, 56);
+                break;
+            }
+        }
+    }
     if (m.msg_t > 0) {
         g.fillStyle = m.msg_t & 8 ? '#ffe58a' : '#ff9a8a'; g.font = 'bold 9px monospace';
         g.fillText(m.msg, 160, 62);
@@ -980,15 +1246,26 @@ A.txt = (g, t, x, y, size, color, align, bold) => { g.font = (bold ? 'bold ' : '
 A.wrap = (t, n) => { const out = [], w = String(t || '').split(/\s+/); let l = ''; for (const x of w) { if (l && (l + ' ' + x).length > n) { out.push(l); l = x; } else l = l ? l + ' ' + x : x; } if (l) out.push(l); return out; };
 A.portrait = (g, c, x, y, s) => {
     const st = A.style(c), sk = 'rgb(' + st.skin.join(',') + ')', hr = 'rgb(' + st.hair.join(',') + ')', sh = 'rgb(' + st.shirt.join(',') + ')', pt = 'rgb(' + st.pants.join(',') + ')', bt = 'rgb(' + st.shoes.join(',') + ')';
+    const eye = 'rgb(' + st.eye.join(',') + ')', heel = !!c.heel, paint = c.paint | 0;
     s = s || 1; g.save(); g.translate(x, y); g.scale(s, s);
     g.fillStyle = pt; g.fillRect(-13, 22, 9, 35); g.fillRect(4, 22, 9, 35);
+    if ((c.pants | 0) % 3 === 1) { g.fillStyle = bt; g.fillRect(-13, 34, 9, 3); g.fillRect(4, 34, 9, 3); }   /* a stripe down the tights */
     g.fillStyle = bt; g.fillRect(-14, 54, 11, 8); g.fillRect(3, 54, 11, 8);
     g.fillStyle = sh; g.fillRect(-15, -2, 30, 27);
+    if ((c.pattern | 0) === 1) { g.fillStyle = bt; g.fillRect(-9, -2, 4, 27); g.fillRect(2, -2, 4, 27); }     /* the trunks pattern carries into the portrait */
     g.fillStyle = sk; g.fillRect(-19, 0, 5, 23); g.fillRect(14, 0, 5, 23);
     g.beginPath(); g.arc(0, -17, 12, 0, Math.PI * 2); g.fill();
     g.fillStyle = hr; g.beginPath(); g.arc(0, -21, 12.5, Math.PI, 0); g.fill();
     if ((c.hair | 0) === 4) { g.fillStyle = sk; g.fillRect(-12, -29, 24, 10); }
-    g.fillStyle = '#161616'; g.fillRect(-6, -18, 2, 2); g.fillRect(4, -18, 2, 2);
+    /* eyes with an iris, brows that slant for a heel, a mouth, facial hair and paint */
+    g.fillStyle = '#f2eee6'; g.fillRect(-7, -19, 5, 3); g.fillRect(2, -19, 5, 3);
+    g.fillStyle = eye; g.fillRect(-6, -19, 3, 3); g.fillRect(3, -19, 3, 3);
+    g.fillStyle = '#100c0e'; g.fillRect(-5, -18, 1, 2); g.fillRect(4, -18, 1, 2);
+    g.fillStyle = hr; g.fillRect(heel ? -8 : -8, heel ? -23 : -24, heel ? 7 : 6, 2); g.fillRect(heel ? 1 : 2, heel ? -24 : -24, heel ? 7 : 6, 2);
+    g.fillStyle = '#7a3a38'; g.fillRect(-4, -9, 8, 1);
+    if ((c.beard | 0) >= 1) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(-9, -12, 18, 5); }
+    if (paint === 1) { g.fillStyle = '#c8282c'; g.fillRect(-11, -13, 3, 7); g.fillRect(8, -13, 3, 7); }
+    if (paint === 2) { g.fillStyle = 'rgba(20,20,32,.8)'; g.fillRect(-10, -21, 20, 5); }
     g.restore();
 };
 A.drawMain = (g, P, st) => {
@@ -1094,7 +1371,7 @@ A.menu = (g, P, st, keys) => {
         g.fillText('LEFT / RIGHT CHOOSE   Z CONFIRM   X BACK', 160, 224);
     } else {
         g.fillStyle = '#fff'; g.font = 'bold 10px monospace'; g.fillText('MATCH TYPE', 160, 66);
-        const MT = A.matches();
+        const MT = A.matches(P);
         for (let i = 0; i < MT.length; i++) {
             const id = MT[i].id, y = 72 + i * 16, on = st.type === id;
             g.fillStyle = on ? '#3a2c12' : '#10131e'; g.fillRect(46, y, 228, 14);
@@ -1216,7 +1493,7 @@ A.play = (P, cv, keys) => {
             return hold();
         }
         if (st.screen === 'type') {
-            const nT = A.matches().length;
+            const nT = A.matches(P).length;
             if (edge('ArrowUp', 'ArrowUp', 'w', 'W')) st.type = (st.type + nT - 1) % nT;
             if (edge('ArrowDown', 'ArrowDown', 's', 'S')) st.type = (st.type + 1) % nT;
             if (edge('z', 'z', 'Enter', ' ')) beginMatch();

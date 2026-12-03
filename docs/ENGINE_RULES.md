@@ -421,6 +421,33 @@ Frame data is fixed in C; the editor chooses slots and the finisher. 64-byte hea
 records are asserted by the C test and mirrored by `kit/nrwrestling64.js`. Four wrestlers can be selected in
 the menu; the arena is software-rendered, so there are no RSP effects. See `ds/docs/N64_WRESTLING.md`.
 
+### Create-a-Match (studio engine)
+The studio match (`kit/nraki.js`) builds a stipulation out of the same rule pieces the cartridge uses, so a
+project can ship matches the retail games never had. Entries are saved in the project as `wrestle.custom`,
+normalised by `A.customList` (win conditions, time limit, rules, an "I quit" call) and listed in the game's
+match menu with ids from 100 up, after the nine built-in stipulations. `A.begin` resolves such an id into the
+base stipulation plus `m.custom`, and only that match is affected — the defaults are unchanged.
+
+- **Win conditions:** pinfall, submission and knockout can each be switched off. A knockout is a wrestler
+  held at zero health on the mat for four seconds; the referee stops it. A match with every condition off
+  keeps pinfall so it cannot run forever.
+- **Time limit:** 5, 10, 15 minutes or no limit (`m.noLimit`), shown as NO TIME LIMIT in the HUD.
+- **Rules:** DQ for chair shots (the attacker loses), rope breaks, count-out, weapons, blood, stamina and
+  reversals. Weapons, blood, stamina and reversals ride on the per-match `feel` copy, so a hardcore match
+  does not change the next one.
+- **Bases:** any of the built-ins — singles, 2 out of 3 falls, triple threat, fatal 4-way, Last Man Standing,
+  Iron Man, Cage Escape, TLC. Cage and ladder always end by escaping.
+- **Presets:** I Quit, Submission Only, Knockout Only, Hardcore Rules, Iron Man 15.
+- **Editor:** Fight tab → Create-a-Match, with add/delete, name, base, time and the rule checkboxes.
+- **Count-out:** the studio match now mirrors `match.c`'s ten count. In the standard singles types a
+  wrestler can walk past the ropes (bounds widen from ±5.1 to ±7.6/±7.9), the referee counts each second, the
+  HUD shows the number, the AI climbs back in after four seconds out, and ten seconds outside loses the
+  match (in multi-man matches the referee drags them back in for a ten-point toll instead). Cage, ladder,
+  Last Man Standing and No DQ have no count. The rule is rules bit 1 in the WR64 header, so the cartridge and
+  the studio read the same switch; it defaults on, matching the ROM's own setup screen.
+- **Not the cartridge:** the prebuilt .z64 reads a fixed C rule table, so custom matches play in the studio,
+  the Windows page/ZIP and the PSX page only.
+
 ### Not verified
 The ROM was built with libdragon and has a valid N64 header, but no N64 emulator is installed on this
 machine, so booting and rendering are unverified. There is no pose-by-pose move editor and no in-editor match

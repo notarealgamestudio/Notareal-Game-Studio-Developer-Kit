@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "nrg.h"
+#include "../../../shared/nr_panel.h"
 
 extern const unsigned char nr_gamedata[];
 
@@ -39,7 +40,7 @@ static void input(void)
     scanKeys(); kd = keysDown(); kh = keysHeld();
     touchRead(&t); tx = t.px; ty = t.py; down = (kh & KEY_TOUCH) != 0;
 }
-static void wait_frame(void) { swiWaitForVBlank(); dmaCopy(buf, fb, W * HGT * 2); input(); }
+static void wait_frame(void) { swiWaitForVBlank(); dmaCopy(buf, fb, W * HGT * 2); nrp_mirror(buf); input(); }
 static void px(int x, int y, u16 c) { if ((unsigned)x < W && (unsigned)y < HGT) buf[y * W + x] = c; }
 static void rect(int x, int y, int w, int h, u16 c)
 {
@@ -475,7 +476,7 @@ int main(void)
     videoSetMode(MODE_5_2D); vramSetBankA(VRAM_A_MAIN_BG);
     int bg = bgInit(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     fb = (u16 *)bgGetGfxPtr(bg);
-    videoSetModeSub(MODE_0_2D); setBackdropColorSub(RGB15(2, 3, 6));
+    nrp_init();
     soundEnable();
     load(); new_run(); rs += (u32)(REG_VCOUNT & 15);
     for (;;) {

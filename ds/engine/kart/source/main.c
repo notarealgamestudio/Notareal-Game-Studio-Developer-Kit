@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "nrg.h"
+#include "../../../shared/nr_panel.h"
 
 extern const unsigned char nr_gamedata[];
 
@@ -131,6 +132,7 @@ static unsigned keys(void)
     return k;
 }
 
+static const char *const NRP_LINES[] = { "UP OR Y: GAS    DOWN: BRAKE", "LEFT RIGHT: STEER", "A OR L: GUN", "X: MISSILE    B: MINE" };
 int main(void)
 {
     defaultExceptionHandler();
@@ -139,10 +141,10 @@ int main(void)
     vramSetBankA(VRAM_A_MAIN_BG);
     int bg = bgInit(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     fb = (u16 *)bgGetGfxPtr(bg);
-    videoSetModeSub(MODE_0_2D);
+    nrp_init();
     setBackdropColorSub(RGB15(3, 2, 6));
     soundEnable();
-    load();
+    load(); nrp_panel(title, NRP_LINES, 4, "START: RESTART THE RACE");
     cfg.color = colA; cfg.color2 = colB;
     kc_init(&cfg, (u32)(REG_VCOUNT & 15) + 1);
     for (;;) {

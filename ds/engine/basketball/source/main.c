@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "nrg.h"
+#include "../../../shared/nr_panel.h"
 
 extern const unsigned char nr_gamedata[];
 void snd_input(void);
@@ -273,6 +274,7 @@ static void draw(void)
         ctext(98, "START: PLAY AGAIN", 0xFFFF);
     }
 }
+static const char *const NRP_LINES[] = { "D-PAD: MOVE", "X HELD: SPRINT, DUNK AT HOOP", "A: HOLD TO SHOOT, TAP TO JUMP", "B: PASS, OR STEAL ON DEFENCE" };
 int main(void)
 {
     defaultExceptionHandler();
@@ -280,8 +282,8 @@ int main(void)
     videoSetMode(MODE_5_2D); vramSetBankA(VRAM_A_MAIN_BG);
     int bg = bgInit(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     fb = (u16 *)bgGetGfxPtr(bg);
-    videoSetModeSub(MODE_0_2D); setBackdropColorSub(RGB15(2, 3, 8));
-    load(); reset(); rs += (float)(REG_VCOUNT & 15);
+    nrp_init();
+    load(); nrp_panel(title, NRP_LINES, 4, "START: NEW GAME WHEN OVER"); reset(); rs += (float)(REG_VCOUNT & 15);
     for (;;) {
         wait_frame();
         if (phase && (kd & KEY_START)) reset();

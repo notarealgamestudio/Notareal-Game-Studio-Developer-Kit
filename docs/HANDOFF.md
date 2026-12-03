@@ -162,7 +162,7 @@ Naming the esbuild step on its own is enough to refresh the program: it inlines 
 in `$ELEC`. Commit the rebuilt copies with the source change that made them necessary, not separately.
 
 **3 December 2026 (later, Joy's capability/needs checklist):** refreshed again with the same recipe: page
-18,151,022 bytes, `launcher.cjs` 22,416,297 bytes, `test_build_stamp` 11/0. The Windows zip still holds the
+18,154,006 bytes, `launcher.cjs` 22,421,499 bytes, `test_build_stamp` 11/0. The Windows zip still holds the
 older page.
 
 ### 1e. Joy's capability / needs checklist
@@ -173,7 +173,10 @@ written plans, and a permission level that may ask the user first. `NRCapabiliti
 permission level is **read from the tool registry** (`nrtools.js`), so it is never typed twice.
 `NRCapabilities.joyNeeds(env)` turns it into ready / missing rows with a plain-words reason and a fix for
 `{desktop, model, web}`; `joyNeedsText(env)` is what Joy reads out; the `joy_needs` tool and the "🧭 What Joy
-needs" card in the Research Lab show the same rows. In `env`, `true` means there, `false` means known to be
+needs" card in the Research Lab show the same rows. A refused tool does not just fail: `NRTools.GUIDE` tells Joy
+to call `joy_needs` with that tool's id, which returns `joyMissingText` for exactly that work (the missing
+program, switch, AI or permission, and how to get it), and the dock logs the same line after a failed step.
+`joyMissingText` also says when the work is ready, so a bad argument is not blamed on a missing need. In `env`, `true` means there, `false` means known to be
 missing, and `null` means not checked here — never turn an unknown into a guess.
 
 When a new tool needs the desktop, the web switch or a permission level, add it to the row it belongs to (or

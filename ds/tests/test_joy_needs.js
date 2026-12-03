@@ -85,6 +85,22 @@ ok(/It asks for your approval/.test(C.joyNeedsText({ desktop: true, model: true,
     const unlisted = risky.filter(id => !listed.has(id));
     ok(risky.length >= 4, 'the registry really has network/release/destructive tools (' + risky.length + ')');
     ok(unlisted.length === 0, 'every tool that goes online, releases or destroys is on the checklist: missing ' + unlisted.join(', '));
+
+    /* 8. a refused tool gets the line for ITS work, and Joy is told to ask for it */
+    const missWeb = C.joyMissingText('web_search', { desktop: false, model: false, web: false });
+    ok(/needs the desktop program/.test(missWeb) && /web research switched on/.test(missWeb), 'a refused web tool names the program and the switch');
+    ok(/To get it:/.test(missWeb), 'the failed-tool line says how to get it');
+    ok(/is ready here/.test(C.joyMissingText('project_set', { desktop: true, model: true, web: true })), 'a tool that is ready is reported ready, not blamed on a missing need');
+    ok(/not a missing program, switch, AI or permission/.test(C.joyMissingText('project_set', { desktop: true, model: true, web: true })), 'a ready tool says the refusal was the arguments or the game');
+    ok(/asks for .*approval/.test(C.joyMissingText('export_rom', { desktop: true, model: true, web: true })), 'a release tool says it asks for approval');
+    ok(/not on the checklist/.test(C.joyMissingText('no_such_tool', { desktop: false, model: false, web: false })), 'a tool outside the checklist says so and still names what is missing');
+    const targeted = await T.run('joy_needs', { tool: 'web_read' }, {});
+    ok(targeted.ok && /needs the desktop program/.test(targeted.msg) && !/READY /.test(targeted.msg), 'joy_needs with a tool returns just that one line');
+    ok(T.GUIDE && /joy_needs/.test(T.GUIDE) && /desktop program/.test(T.GUIDE) && /web research/.test(T.GUIDE) && /permission/.test(T.GUIDE), 'Joy\'s guide tells it to call joy_needs and name the missing program, switch, AI or permission');
+    ok(/refusal was the arguments or the game/.test(T.GUIDE), 'Joy\'s guide says what to do when joy_needs reports the work ready');
+    const dockSrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'editor', 'editor_aidock.js'), 'utf8');
+    ok(/NRTools\.has\('joy_needs'\)/.test(dockSrc) && /NRTools\.run\('joy_needs'/.test(dockSrc), 'the dock turns a failed step into the same joy_needs line');
+    ok(/const failed = r\.steps\.filter\(s => !s\.ok\)/.test(dockSrc), 'the dock looks at the failed steps, not the whole run');
     console.log(`\njoy needs checklist ${pass} pass ${fail} fail`);
     process.exit(fail ? 1 : 0);
 })();

@@ -206,6 +206,21 @@
         return 'Joy on this machine: desktop program ' + word(r.env.desktop) + ', local AI ' + word(r.env.model) + ', web research ' + word(r.env.web) + '. '
             + r.ready.length + ' of ' + r.rows.length + ' kinds of work are ready; ' + r.blocked.length + ' are missing something.\n' + lines.join('\n');
     };
+    /* the one line for a refused tool: what THAT work needs, or that it is ready and the refusal is something else.
+     * The dock logs this after a failed step and the joy_needs tool returns it for a tool id, so both say the same. */
+    C.joyMissingText = (toolId, env) => {
+        const r = C.joyNeeds(env || C.joyEnv()), id = String(toolId || '');
+        const row = r.rows.find(x => x.tools.includes(id));
+        if (row) {
+            if (row.blocked.length) return row.label + ' needs ' + row.blocked.map(b => b.label).join(' and ') + '. ' + row.blocked.map(b => b.why).join(' ') + ' To get it: ' + row.blocked.map(b => b.fix).join(' ');
+            if (row.asks) return row.label + ' is ready here (' + row.permissionLabel + ') and asks for ' + row.asks + '.';
+            return row.label + ' is ready here (' + row.permissionLabel + '), so the refusal is not a missing program, switch, AI or permission: read the tool\'s own message.';
+        }
+        const need = {}; r.blocked.forEach(x => x.blocked.forEach(n => { need[n.key] = n; }));
+        const list = Object.keys(need).map(k => need[k]);
+        return list.length ? 'That tool is not on the checklist. What is missing here: ' + list.map(n => n.label + ' (to get it: ' + n.fix + ')').join('; ') + '.'
+            : 'That tool is not on the checklist, and nothing it would need is missing here: read the tool\'s own message.';
+    };
     /* what this build can see without asking: a page cannot check the model or the web switch by itself */
     C.joyEnv = () => {
         const e = { desktop: null, model: null, web: null };
@@ -218,14 +233,15 @@
         const T = Tools();
         if (T && T.register && !T.has('joy_needs')) T.register({
             id: 'joy_needs', group: 'studio', permission: 'read',
-            about: 'What every kind of work needs here and what is missing: the desktop program, the local AI, web research switched on, and the permission level (which work asks you first). Read it before saying something cannot be done; it says what is missing and how the user gets it.',
-            args: { desktop: 'true/false (optional; otherwise checked here)', model: 'true/false (optional)', web: 'true/false (optional)' },
+            about: 'What every kind of work needs here and what is missing: the desktop program, the local AI, web research switched on, and the permission level (which work asks you first). Read it before saying something cannot be done; it says what is missing and how the user gets it. Pass the failed tool\'s id to get just that one line.',
+            args: { tool: 'optional tool id that just refused, for its own line', desktop: 'true/false (optional; otherwise checked here)', model: 'true/false (optional)', web: 'true/false (optional)' },
             output: 'one line per kind of work, ready or missing, with the reason and the fix',
             fn: async a => {
                 const env = C.joyEnv();
                 if (typeof NRWeb !== 'undefined' && NRWeb && NRWeb.status) { try { const w = await NRWeb.status(); if (w && w.ok !== false) env.web = !!w.enabled; } catch (e) { /* no bridge */ } }
                 if (typeof deskCall === 'function' && env.desktop) { try { const s = await deskCall('/api/ai/status'); if (s && s.ok !== false) env.model = !!s.ready; } catch (e) { /* no server */ } }
                 for (const k of ['desktop', 'model', 'web']) if (a && a[k] != null) env[k] = a[k] === true || a[k] === 'true' || a[k] === 1;
+                if (a && a.tool) return { ok: true, msg: C.joyMissingText(String(a.tool), env), data: C.joyNeeds(env) };
                 return { ok: true, msg: C.joyNeedsText(env), data: C.joyNeeds(env) };
             }
         });

@@ -95,6 +95,14 @@ async function aiDockRun(text) {
         const llm = typeof aiClient === 'function' ? aiClient() : null; if (!llm && TPL.ai.kind === 'bundled') AID.log.push({ k: 'dim', t: 'The AI is not installed yet, so the keyword assistant is answering. Press "Install the AI" once.' });
         const r = await NRTools.agent(text, aiCtx(), llm, st => { AID.log.push({ k: st.ok ? 'ok' : 'bad', t: (st.ok ? '✔ ' : '✘ ') + st.msg }); aiDockDraw(); });
         if (r.source !== 'ai') r.steps.forEach(s => AID.log.push({ k: s.ok ? 'ok' : 'bad', t: (s.ok ? '✔ ' : '✘ ') + s.msg }));
+        /* a refused step says what it needs, not only that it failed: the same line the joy_needs tool gives Joy */
+        const failed = r.steps.filter(s => !s.ok);
+        if (failed.length && typeof NRTools !== 'undefined' && NRTools.has && NRTools.has('joy_needs')) {
+            const said = {};
+            for (const s of failed) {
+                try { const q = await NRTools.run('joy_needs', { tool: s.tool }, {}); if (q && q.ok && q.msg && !said[q.msg]) { said[q.msg] = 1; AID.log.push({ k: 'dim', t: '🧭 ' + q.msg }); } } catch (e) { }
+            }
+        }
         const nbad = r.steps.filter(s => !s.ok).length; AID.log.push({ k: nbad ? 'bad' : 'dim', t: r.understood ? (nbad ? 'NOT finished: ' + nbad + ' of ' + r.steps.length + ' steps failed (the red lines above). Nothing was fixed for those. ' + (r.say ? 'The AI said: ' + r.say : '') : (r.say || 'Done.')) + '  (' + (r.source === 'ai' ? 'offline AI' : 'keywords') + ')' : 'I did not understand that. Try: "make a kart racing game with 3 rivals and 5 laps", "make the scouts tougher", "check my game".' });
         if (P) { dirty = true; renderAll(); }
     } catch (e) { AID.log.push({ k: 'bad', t: 'Something went wrong: ' + (e && e.message || e) }); }

@@ -188,4 +188,7 @@ function start(port = +process.env.NR_PORT || 8765, tries = 0) {
     return srv;
 }
 if (require.main === module || isSea || process.env.NR_RUN) start();
-module.exports = { start, scanFile, listRoms };
+/* the desktop window hands in its own browser here, so Joy's research reads pages that need JavaScript; the command-line
+   server never calls this and keeps the plain fetcher */
+const setWebBrowser = fn => WEB.setBrowser(fn);
+module.exports = { start, scanFile, listRoms, setWebBrowser };

@@ -162,7 +162,7 @@ Naming the esbuild step on its own is enough to refresh the program: it inlines 
 in `$ELEC`. Commit the rebuilt copies with the source change that made them necessary, not separately.
 
 **3 December 2026 (later, Joy's capability/needs checklist):** refreshed again with the same recipe: page
-18,154,006 bytes, `launcher.cjs` 22,421,499 bytes, `test_build_stamp` 11/0. The Windows zip still holds the
+18,154,841 bytes, `launcher.cjs` 22,424,021 bytes, `test_build_stamp` 11/0. The Windows zip still holds the
 older page.
 
 ### 1e. Joy's capability / needs checklist
@@ -176,7 +176,9 @@ permission level is **read from the tool registry** (`nrtools.js`), so it is nev
 needs" card in the Research Lab show the same rows. A refused tool does not just fail: `NRTools.GUIDE` tells Joy
 to call `joy_needs` with that tool's id, which returns `joyMissingText` for exactly that work (the missing
 program, switch, AI or permission, and how to get it), and the dock logs the same line after a failed step.
-`joyMissingText` also says when the work is ready, so a bad argument is not blamed on a missing need. In `env`, `true` means there, `false` means known to be
+`joyMissingText` also says when the work is ready, so a bad argument is not blamed on a missing need.
+
+Joy's research reads an HTML page in the desktop program's own browser, not just with an HTTP fetch: `launcher/desktop/webbrowser.js` loads it in a hidden Electron window and returns the rendered HTML, so a site whose text JavaScript builds still reads. Only the same host may be followed and private/loopback addresses are refused there; `launcher/web.js` still checks the address first and keeps its plain fetcher as the fallback (and as the whole path for a command-line run). `/api/web/status` carries `browser: true/false`. The Electron window could not be run in this session, so the package (`main.js` + `webbrowser.js`, both added to `build_desktop.sh`) is source-checked only and the Windows zip was not rebuilt. In `env`, `true` means there, `false` means known to be
 missing, and `null` means not checked here — never turn an unknown into a guess.
 
 When a new tool needs the desktop, the web switch or a permission level, add it to the row it belongs to (or

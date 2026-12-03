@@ -68,6 +68,7 @@ function joyNeedsPanel() {
                 el('div', { class: 'hint' }, x.what));
             x.blocked.forEach(n => row.append(el('div', { class: 'hint' }, '• Needs ' + n.label + ': ' + n.why + ' To get it: ' + n.fix)));
             if (x.asks) row.append(el('div', { class: 'hint' }, '• Asks first: ' + x.asks + '.'));
+            if (x.via) row.append(el('div', { class: 'hint' }, '• Reads pages in ' + x.via + '.'));
             if (x.also) row.append(el('div', { class: 'hint' }, '• Also needs ' + x.also + '.'));
             x.degraded.forEach(n => row.append(el('div', { class: 'hint' }, '⚠ ' + n.label + ': it still works, in keyword mode. For better plans: ' + n.fix)));
             out.append(row);

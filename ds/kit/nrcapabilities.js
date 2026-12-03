@@ -150,7 +150,8 @@
         { id: 'fix', label: 'Answer a console problem', what: 'Look up a problem already solved in this project and explain the fix in plain words.',
             tools: ['fix_list', 'fix_about', 'game_knowledge', 'caps_brief'], needs: [] },
         { id: 'web', label: 'Look things up online', what: 'Search the web, read a page and keep the useful part as a note with the game.',
-            tools: ['web_status', 'web_search', 'web_read', 'research_save', 'research_list', 'research_delete'], needs: ['desktop', 'web'] },
+            tools: ['web_status', 'web_search', 'web_read', 'research_save', 'research_list', 'research_delete'], needs: ['desktop', 'web'],
+            via: "the desktop program's built-in browser (pages are loaded there, so a site that builds its text with JavaScript still reads; a plain fetch is the fallback)" },
         { id: 'files', label: 'Work on project folders', what: 'List, read, write, patch and back up files, and create a project on disk.',
             tools: ['project_create', 'file_list', 'file_read', 'file_write', 'file_patch', 'workspace_backup'], needs: ['desktop'] },
         { id: 'build', label: 'Rebuild an engine from source', what: 'Compile a DS, Nintendo 64 or SNES engine and report the log and the ROM.',
@@ -187,7 +188,7 @@
             const blocked = needs.filter(n => !n.optional && !n.have), degraded = needs.filter(n => n.optional && !n.have);
             return { id: r.id, label: r.label, what: r.what, tools, permission, permissionLabel: PERM_LABEL(permission),
                 asks: permission === 'release' ? 'your approval before it leaves the computer' : permission === 'destructive' ? 'a plain "yes" before it deletes or overwrites anything' : null,
-                needs, blocked, degraded, ready: blocked.length === 0, also: r.also || null };
+                needs, blocked, degraded, ready: blocked.length === 0, also: r.also || null, via: r.via || null };
         });
         return { env: { desktop: e.desktop, model: e.model, web: e.web }, ok: rows.every(r => r.ready), rows,
             ready: rows.filter(r => r.ready), blocked: rows.filter(r => !r.ready) };
@@ -198,6 +199,7 @@
         const lines = r.rows.map(x => {
             let s = (x.ready ? 'READY ' : 'MISSING ') + x.label + ' (' + x.permissionLabel + ')';
             if (!x.ready) s += ': needs ' + x.blocked.map(b => b.label).join(' and ') + '. ' + x.blocked.map(b => b.why).join(' ') + ' To get it: ' + x.blocked.map(b => b.fix).join(' ');
+            if (x.via) s += ' It reads pages in ' + x.via + '.';
             if (x.degraded.length) s += ' Works now in keyword mode; for better plans: ' + x.degraded.map(b => b.fix).join(' ');
             if (x.asks) s += ' It asks for ' + x.asks + '.';
             if (x.also) s += ' It also needs ' + x.also + '.';
@@ -213,8 +215,8 @@
         const row = r.rows.find(x => x.tools.includes(id));
         if (row) {
             if (row.blocked.length) return row.label + ' needs ' + row.blocked.map(b => b.label).join(' and ') + '. ' + row.blocked.map(b => b.why).join(' ') + ' To get it: ' + row.blocked.map(b => b.fix).join(' ');
-            if (row.asks) return row.label + ' is ready here (' + row.permissionLabel + ') and asks for ' + row.asks + '.';
-            return row.label + ' is ready here (' + row.permissionLabel + '), so the refusal is not a missing program, switch, AI or permission: read the tool\'s own message.';
+            if (row.asks) return row.label + ' is ready here (' + row.permissionLabel + ') and asks for ' + row.asks + (row.via ? '. It reads pages in ' + row.via : '') + '.';
+            return row.label + ' is ready here (' + row.permissionLabel + ')' + (row.via ? ', reading pages in ' + row.via : '') + ', so the refusal is not a missing program, switch, AI or permission: read the tool\'s own message.';
         }
         const need = {}; r.blocked.forEach(x => x.blocked.forEach(n => { need[n.key] = n; }));
         const list = Object.keys(need).map(k => need[k]);

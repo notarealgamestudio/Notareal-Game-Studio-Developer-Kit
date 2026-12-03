@@ -68,6 +68,38 @@ const web = createWeb(dir, null, { fetch: async u => { hits.push(u); const h = n
     t('Joy has a name', T.NAME === 'Joy' && /You are Joy/.test(T.GUIDE));
     W.setBridge(null); const nb = await T.run('web_search', { query: 'anything' }, ctx); t('with no desktop bridge the tool refuses honestly', nb.ok === false && /desktop program/.test(nb.msg));
     for (let i = 0; i < 230; i++) W.addNote(P, { title: 'n' + i, text: 'x' + i, url: 'u' + i }); t('notes are capped', P.research.length === 200);
+
+    /* ---- research in the app's own browser (Electron): rendered pages, fallback, and the same-site rule */
+    const mk = require('../launcher/desktop/webbrowser.js');
+    t('the browser may follow the same site', mk.allowNav('https://example.com/a', 'https://example.com/bc') && mk.allowNav('https://example.com/a', 'http://example.com/x'));
+    t('the browser may not follow another site', !mk.allowNav('https://example.com/a', 'https://evil.example.net/'));
+    t('the browser refuses private and odd addresses', !mk.allowNav('https://example.com/a', 'http://127.0.0.1/') && !mk.allowNav('https://example.com/a', 'http://10.0.0.5/') && !mk.allowNav('https://example.com/a', 'javascript:alert(1)') && !mk.allowNav('https://example.com/a', 'file:///etc/passwd'));
+    class FakeWC { constructor(html) { this.handlers = {}; this.html = html; this.url = ''; } on(n, f) { (this.handlers[n] = this.handlers[n] || []).push(f); } emit(n, ...a) { (this.handlers[n] || []).forEach(f => f(...a)); } setWindowOpenHandler() { } async executeJavaScript() { return this.html; } getURL() { return this.url; } }
+    const fakeWindow = (html, nav) => class { constructor() { this.webContents = new FakeWC(html); this.destroyed = false; } loadURL(u) { this.webContents.url = u; setImmediate(() => { if (nav) { const e = { prevented: false, preventDefault() { this.prevented = true; } }; this.webContents.emit('will-redirect', e, nav); if (!e.prevented) this.webContents.emit('did-finish-load'); } else this.webContents.emit('did-finish-load'); }); return Promise.resolve(); } destroy() { this.destroyed = true; } };
+    const got = await mk(fakeWindow('<html><body><p>from the window</p></body></html>'))('https://example.com/x');
+    t('the hidden browser returns the rendered HTML', got.status === 200 && /from the window/.test(got.body) && got.url === 'https://example.com/x');
+    let jumped = false; try { await mk(fakeWindow('<p>x</p>', 'https://elsewhere.example.net/'))('https://example.com/x'); } catch (e) { jumped = /another site/.test(e.message); }
+    t('the hidden browser cancels a jump to another site', jumped);
+    const browsed = [], hits2 = [];
+    const web2 = createWeb(dir, null, {
+        lookup: async () => [{ address: '93.184.216.34' }],
+        fetch: async u => { hits2.push(u); const h = net[u]; return h ? h() : resp(404, 'no', { 'content-type': 'text/plain' }); },
+        browser: async u => {
+            browsed.push(u);
+            if (/js-only/.test(u)) return { status: 200, contentType: 'text/html', url: u, body: '<html><head><title>Scripted</title></head><body><h1>Rendered by the browser</h1></body></html>' };
+            if (/private-final/.test(u)) return { status: 200, contentType: 'text/html', url: 'http://10.0.0.5/', body: '<p>secret</p>' };
+            throw new Error('the browser is not available');
+        }
+    });
+    web2.setEnabled(true);
+    const br = await web2.read('https://example.com/js-only', 3000);
+    t('a page that needs JavaScript is read in the browser', br.ok && /Rendered by the browser/.test(br.text) && browsed.includes('https://example.com/js-only') && !hits2.includes('https://example.com/js-only'));
+    t('the status says research uses the app browser', web2.status().browser === true && web.status().browser === false);
+    const fb = await web2.read('https://example.com/page', 3000);
+    t('when the browser fails the plain fetcher still reads the page', fb.ok && /Arcade drifting/.test(fb.text) && hits2.includes('https://example.com/page'));
+    const pf = await web2.read('https://example.com/private-final', 3000);
+    t('a browser that ends on a private address is not used', !(pf.ok && /secret/.test(pf.text)));
+    t('the same-site rule is the loader\'s, not the page\'s', typeof mk.allowNav === 'function' && mk.allowNav('https://example.com/a', 'https://example.com/a') === true);
     fs.rmSync(dir, { recursive: true, force: true });
     console.log('web tests', pass, 'pass', fail, 'fail'); process.exit(fail ? 1 : 0);
 })();

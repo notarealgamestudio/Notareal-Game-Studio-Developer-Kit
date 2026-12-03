@@ -1,0 +1,1698 @@
+{
+"lw_case.c": [
+[
+"AUSTIN",
+"If I'm right, nobody can know. If I'm wrong, I need somebody to tell me."
+],
+[
+"AUSTIN",
+"I'll tell Steve. And the neighbors. Somebody has to be on my side."
+],
+[
+"AUSTIN",
+"Alone. Anyone could be on the payroll."
+],
+[
+"",
+"Nothing pinned yet. Go look around Lakewood. Every repeated line. Every face twice."
+],
+[
+"",
+"You need at least two clues to pull string between them."
+],
+[
+"AUSTIN",
+"The pole camera points at my door. The video is from that angle. Someone is filming me. On purpose."
+],
+[
+"AUSTIN",
+"Same line, same block, same van. It's not random. It's casting."
+],
+[
+"AUSTIN",
+"Vane called it 'the Imaginary breaking into the shop' before the video was even up. She knew first."
+],
+[
+"AUSTIN",
+"...No. That doesn't connect. Does it? Everything connects if you stare long enough."
+],
+[
+"",
+"Clue pinned: MELTDOWN VIDEO. Check the case board in your Journal."
+],
+[
+"",
+"Press A to leave the room."
+],
+[
+"",
+"Your phone is back. The front door is right there."
+]
+],
+"lw_ch10.c": [
+[
+"DR. MARROW",
+"Here's the actor. Here's the rig. Point the camera. Give her a line. Then say cut. That's all power ever is."
+],
+[
+"AUSTIN",
+"...It felt good. That's what scares me."
+],
+[
+"DR. VANE",
+"Sit, Austin. The couch is where it was. Let's talk about the word you've been avoiding."
+],
+[
+"DR. VANE",
+"Pleasure has a limit. You eat, you're full, you stop. Jouissance is what happens when you keep going past the limit and it hurts and you don't stop."
+],
+[
+"DR. MARROW",
+"Freud called it beyond the pleasure principle. Lacan gave it a French name so people would pay to hear it."
+],
+[
+"DR. VANE",
+"You don't suffer your symptom, Austin. You enjoy it. The cameras, the scripts, the red string. That's why you won't give them up."
+],
+[
+"DR. VANE",
+"Yes. Jouissance is always a little sick. That's how you know it's real."
+],
+[
+"DR. VANE",
+"Maybe. The first honest word you've said on that couch."
+],
+[
+"DR. MARROW",
+"Ha. He's learning. Plus-de-jouir, Austin. Surplus enjoyment. Marx found surplus value in the factory. We find it in you."
+],
+[
+"DR. VANE",
+"Every Session you pay for, every clip they post of you. Somebody squeezes a little enjoyment out of your suffering. Usually me."
+],
+[
+"DR. VANE",
+"The superego has one command, and it isn't 'be good.' It's 'Enjoy!' Enjoy your job, your city, your breakdown. Enjoy, or else."
+],
+[
+"DR. MARROW",
+"And every faction out there is selling a way to do it. Power. Money. The law. A wife and a mortgage. Disappearing. Even dying, for some people."
+],
+[
+"DR. VANE",
+"So the only question left for the last chapters is simple. Which jouissance will you pay for?"
+],
+[
+"AUSTIN",
+"And if I don't want any of them?"
+],
+[
+"DR. VANE",
+"Then you'll enjoy refusing. Everybody pays, Austin. Next Session we talk about money."
+],
+[
+"DR. VANE",
+"Welcome to the studio. I hire actors to play Lacan's key themes. You've been rehearsing for months. Tonight we shoot."
+],
+[
+"DR. MARROW",
+"Dr. Silas Marrow. We've met, you just weren't looking. I keep the cameras honest. Mostly I keep them on."
+],
+[
+"AUSTIN",
+"So you ARE the Director."
+],
+[
+"DR. VANE",
+"I'm your analyst, Austin. Whether that's a different job is something you'll have to decide."
+],
+[
+"DR. VANE",
+"A Basquiat on your wall. Now you own a piece of the Other's desire. How does it feel to be the one who's envied?"
+],
+[
+"DR. VANE",
+"You burned it. You destroyed the object to escape it. That's jouissance too, Austin. Maybe the purest kind."
+],
+[
+"DR. VANE",
+"Pay for your Session or don't. Either way the meter is running."
+],
+[
+"DR. MARROW",
+"She'll see you now. She always sees you. That's the arrangement."
+]
+],
+"lw_ch11.c": [
+[
+"HARLAN PRICE",
+"(text) Everyone has Bitcoin money now, Austin. Old money is dead. This is new feudalism."
+],
+[
+"HARLAN PRICE",
+"(text) There's a Wallet on your phone. Apps. First coin is on us. Wealth is the power to write reality. Start writing."
+],
+[
+"REWRITE",
+"No probation to clear. Nothing to rewrite."
+],
+[
+"REWRITE",
+"A clerk in the county system makes a typo. Your probation never happened. It feels like nothing. That's the scary part."
+],
+[
+"REWRITE",
+"QUICKMART_MELTDOWN.mp4: this video is no longer available. Grave is furious. The internet forgets for a week."
+],
+[
+"REWRITE",
+"Money moves. Overnight, people who never liked you start returning your calls."
+],
+[
+"HARLAN PRICE",
+"Three hundred dollars, Austin. The credit line from the map table. The Ledger always collects."
+],
+[
+"HARLAN PRICE",
+"Pleasure doing business. You'd make a good face for us, you know."
+],
+[
+"HARLAN PRICE",
+"Then we'll take it in attention. Smile, you're on."
+],
+[
+"TEO",
+"You owe me one job, primo. A package. Drive it to the base gate on Bridgeport. Don't open it. Don't ask."
+],
+[
+"",
+"You drive. A guard at the fence takes the package without looking at you. He knew your name. He knew Teo's."
+],
+[
+"TEO",
+"...Okay. Garage pass is cancelled. And you don't park on the Westside no more."
+],
+[
+"BEN",
+"You signed her contract in the studio. Somebody else's script, with your name typed on it. That was the bet."
+],
+[
+"BEN",
+"You tore her contract up. You kept writing your own lines. I won. So did you."
+],
+[
+"SAMURAI",
+"Old Families noticed you cozyin' up to the Ledger, bud. They're not mad. They're just not bettin' on you no more."
+],
+[
+"SAMURAI",
+"Stayed out of Ledger business. My Old Families guy bought me a Cracker Barrel breakfast on your account. Thanks."
+],
+[
+"GRAVE",
+"(tinychat) told you we could post you any time. clip's up. 40k views. sorry. not sorry. ok a little sorry"
+],
+[
+"AUSTIN",
+"Nobody had money on me. Nobody comes to collect. It's the quietest day of my life."
+],
+[
+"STEVE",
+"(text) bro. a white van just parked outside the store. no plates. you seeing this?"
+],
+[
+"GRAVE",
+"(tinychat) we don't pump for strangers, store guy."
+],
+[
+"GRAVE",
+"(tinychat) posting it. 'store guy knows something.' watch it go"
+],
+[
+"DR. VANE",
+"Open the Wallet first, Austin. Buy something. Sell something. Then we can talk about what it did to you."
+],
+[
+"AUSTIN",
+"Like refreshing a number all day. Like it's watching me back."
+],
+[
+"DR. VANE",
+"Money is the purest jouissance, Austin. Enjoyment with the body taken out. You can't eat it, you can't hold it. You can only want more of it."
+],
+[
+"DR. MARROW",
+"And a coin is money with even the paper taken out. Pure belief. A number everyone agrees to watch. Sound familiar?"
+],
+[
+"DR. VANE",
+"Why do you think you pay me? Lacan made patients pay so they'd know the cure costs something. The Ledger just took the idea further."
+],
+[
+"DR. MARROW",
+"Wealth is the power to write reality. Now you can Rewrite. Every use costs a little of you. Read the fine print. There isn't any."
+],
+[
+"DR. VANE",
+"Cashed out. You chose the body over the number. How old-fashioned."
+],
+[
+"DR. VANE",
+"Hold. Of course. The jouissance is in the waiting."
+],
+[
+"DR. VANE",
+"Everything in. You'd rather be the number than have it. Write that down, Silas."
+],
+[
+"DR. VANE",
+"Next time, the market war. The bets come due, Austin. They always do."
+],
+[
+"CONTRACTOR",
+"Thanks for the package, by the way. Teo says hi."
+],
+[
+"GUARD",
+"Restricted area. Joint Base Lewis-McChord. Turn around, sir."
+],
+[
+"",
+"The gate is open. It's been waiting for you."
+]
+],
+"lw_ch8.c": [
+[
+"AUSTIN",
+"It's not one man. It can't be one man. It's all of them. They all knew. They're all in on it."
+],
+[
+"BEN",
+"All of who, Austin? Say it out loud. Then listen to how it sounds."
+],
+[
+"AUSTIN",
+"...People like him. People like the ones on the news."
+],
+[
+"BEN",
+"By some people's count, I'm 'people like him.' I'm the guy who read you Deleuze at two in the morning in a Denny's."
+],
+[
+"BEN",
+"One man hurt you. A government is killing people. Both are real. Neither one is a whole people."
+],
+[
+"SAMURAI",
+"That string's heavy, bud. You don't gotta carry it."
+],
+[
+"BEN",
+"Good. Now the board shows what happened to you, not what you're scared of. That's a weapon. The other thing was a trap."
+],
+[
+"BEN",
+"Then it keeps growing. It'll eat the real leads. When you want the scissors, I'm right here."
+],
+[
+"AUSTIN",
+"Rhett. One man. That's the string. Everything past him was me drowning."
+],
+[
+"BEN",
+"Not while that red string's up. I only bet on people who can erase a line."
+],
+[
+"SAMURAI",
+"Three's plenty, bud. Every one of those has a hook in it. Hand one back first."
+],
+[
+"BEN",
+"Nothing? Interesting. Nobody's got money on you, then. That's either freedom or a target."
+],
+[
+"AUSTIN",
+"They give me tools so I can fight in their game. Or maybe my game."
+],
+[
+"SAMURAI",
+"Hey, bud. Drove down from Nashville soon as Steve called. Four hours, two Waffle Houses."
+],
+[
+"AUSTIN",
+"...Samurai."
+],
+[
+"SAMURAI",
+"Don't start. Name's a long story. Involves a sword, a pawn shop, and a man in Murfreesboro I owe an apology."
+],
+[
+"BEN",
+"Austin. Sit. There are no facts, only interpretations. Rhett had one about you. You refused it. That's the whole game."
+],
+[
+"BEN",
+"But look at this table. Every faction in two states just found out you're worth something. They're going to hand you tools."
+],
+[
+"SAMURAI",
+"And every tool's got a string on it. Somebody's bettin' on what you'll do with it."
+],
+[
+"AUSTIN",
+"They intervene. Not to save me. To place their bet."
+],
+[
+"BEN",
+"Before any of that. Show me your board."
+],
+[
+"SAMURAI",
+"One more thing. Gray sedan's been parked across the street since you checked in. Ledger plates. Let's see you lose it."
+],
+[
+"SAMURAI",
+"The art of war is the art of disappearance. Look at me. Big ol' boy like me, and nobody ever sees me comin'."
+],
+[
+"",
+"A map of two states. Pins in Lakewood, pins in Atlanta. Ben has drawn one circle around the whole thing and written: WHO PROFITS?"
+],
+[
+"BEN",
+"Still got that red string up? Want the scissors?"
+],
+[
+"BEN",
+"There he is."
+],
+[
+"BEN",
+"Samurai's lesson first. Go lose that sedan. I'll be here reading."
+],
+[
+"SAMURAI",
+"Ben does the talkin' first. He gets real particular about it. Pull up a chair at the table."
+],
+[
+"SAMURAI",
+"(text) Told you. Nobody sees the big guy comin'. Nobody sees you either, now. Don't get used to it."
+],
+[
+"BEN",
+"(text) Every one of them has money on you. Good. That means you can make them nervous."
+],
+[
+"VANISH",
+"Nobody's looking. Save your twenty."
+],
+[
+"VANISH",
+"Not enough to let go of. You need $20."
+],
+[
+"VANISH",
+"You let go of twenty dollars and a little of who they think you are. Eyes slide off you."
+],
+[
+"RUMOR APP",
+"The chat's not looking at you right now. Don't give them a reason."
+],
+[
+"RUMOR APP",
+"You post: 'saw a guy fighting AIR at the airport'. The chat goes looking for him instead."
+]
+],
+"lw_ch9.c": [
+[
+"AUSTIN",
+"My ex lied to me for a year. A man I trusted locked me in his loft. How's your day?"
+],
+[
+"AUSTIN",
+"Who are you? Not your line. You."
+],
+[
+"THE EXTRA",
+"Hi. Sorry. Do you know where we're supposed to stand? Nobody gave me any pages."
+],
+[
+"AUSTIN",
+"...You're wearing a mask."
+],
+[
+"THE EXTRA",
+"Am I? I thought everyone was."
+],
+[
+"THE EXTRA",
+"I'll try the store. Stores always need people in the back of the shot."
+],
+[
+"THE EXTRA",
+"This shelf is wrong, right? I keep putting the chips back and somebody keeps moving them."
+],
+[
+"THE EXTRA",
+"Are you the lead? You look like a lead."
+],
+[
+"AUSTIN",
+"I run a store."
+],
+[
+"THE EXTRA",
+"That's what a lead would say."
+],
+[
+"KEMI",
+"That one comes in every day. Never buys anything. Never on any schedule I've got."
+],
+[
+"GRAVE",
+"Forty feeds. Every one of them has somebody saying the same line twice. Some of them get paid. Some of them just... do it."
+],
+[
+"GRAVE",
+"The chat wants a decision. You found them, store guy. What do we do?"
+],
+[
+"THE EXTRA",
+"Everyone keeps looking at me like I'm supposed to do something. I'm just here."
+],
+[
+"THE EXTRA",
+"...You put me on it too."
+],
+[
+"AUSTIN",
+"I wanted somebody to finally see the set. Now everybody's looking at the people standing on it."
+],
+[
+"BARISTA",
+"So I just... watch the block? For you?"
+],
+[
+"AUSTIN",
+"For everybody. Sharma's shop. The pandit's temple. Every uncle with a register. You see a crew casing a store, you text grave."
+],
+[
+"THE EXTRA",
+"Do I get pages now?"
+],
+[
+"AUSTIN",
+"You get a phone number. That's better than pages."
+],
+[
+"THE EXTRA",
+"Thanks. I think I'm going to go figure out who I am."
+],
+[
+"",
+"The Extra takes off the mask. Underneath is just a face. Tired. Nobody you know. They walk up the stairs and out."
+],
+[
+"GRAVE",
+"huh. never seen anybody leave the Basement on purpose."
+],
+[
+"THE EXTRA",
+"..."
+],
+[
+"THE EXTRA",
+"I watch the feeds. I'm on one. I keep waiting for me to do something."
+],
+[
+"GRAVE",
+"(tinychat) new app on your phone. ACTOR DETECTOR. we built it. scan anybody. it tells you who's acting. mostly."
+],
+[
+"GRAVE",
+"(tinychat) also. theres someone in a white mask on our feeds. downtown park. they dont seem to know their role either."
+]
+],
+"lw_dnd.c": [
+[
+"MARCUS (DM)",
+"D&D is Saturdays and Sundays, back table. Bring snacks. Steve always forgets."
+],
+[
+"MARCUS (DM)",
+"We already played today, man. Same time next session. I need to prep the lich's tax returns."
+],
+[
+"MARCUS (DM)",
+"The Drowned Crown is done. You saved Steilacoom. I'm writing a new campaign. It has a convenience store in it."
+],
+[
+"MARCUS (DM)",
+"New player! Pull up a chair. Kayla's a wizard, Steve's a barbarian who is mostly here for the snacks. What are you?"
+],
+[
+"STEVE",
+"I'm a barbarian named Steve. It's a different Steve."
+],
+[
+"MARCUS (DM)",
+"Campaign's over. Here. My lucky d20. It's rolled more twenties than me. Take it."
+],
+[
+"AUSTIN",
+"For three hours nobody was watching me. Just dice and pizza and Steve's barbarian."
+]
+],
+"lw_end.c": [
+[
+"",
+"Nobody is talking. Not Vane, not the chat, not the voice that narrates. It's just you and the light."
+],
+[
+"AUSTIN",
+"...No. Not like this. Not for them."
+],
+[
+"HARLAN PRICE",
+"Mr. Chairman. The Island Club has needed a face for years. Somebody with a story. Somebody the cameras love."
+],
+[
+"DR. VANE",
+"A vessel. A sink. A black hole where their money goes to disappear. Beyond good and evil, beyond identity. Do you feel it?"
+],
+[
+"AUSTIN",
+"I don't want to be the king. I want to be the whole game."
+],
+[
+"",
+"The canvas from Mrs. Okafor's house hangs behind the throne. Emeka would have burned it."
+],
+[
+"BEN",
+"You picked the Symbolic. The law, the names, the contracts. Except now you're the one writing them."
+],
+[
+"PANDIT JI",
+"The HDL started as men with phones watching each other's stores. Now it has a lawyer. God has a sense of humor."
+],
+[
+"MR. SHARMA",
+"Legal aid on Tuesdays, voter drives on Saturdays, and no more robberies on the strip. Not bad for a cashier."
+],
+[
+"AUSTIN",
+"Nobody gets to write that for me. So I learned how to write it myself."
+],
+[
+"ANJALI",
+"You still check the corners of rooms for cameras."
+],
+[
+"AUSTIN",
+"Sometimes. Then I look at you instead."
+],
+[
+"STEVE",
+"Best man speech: I knew this dude when he thought the taco truck was a government asset. Look at him now."
+],
+[
+"",
+"Mom cries the whole time. Samurai eats four plates. Ben gives a toast about Nietzsche nobody understands."
+],
+[
+"AUSTIN",
+"The Journal. Every photo, every receipt, every string. Posting all of it. Tear down the set."
+],
+[
+"DR. VANE",
+"You'll lose the store. Your friends. The story. You'll have nothing left to enjoy."
+],
+[
+"AUSTIN",
+"Then I'll find out who I am without an audience."
+],
+[
+"SAMURAI",
+"The art of war is the art of disappearance, bud. Turns out it's also the art of everything else."
+],
+[
+"AUSTIN",
+"Attachment is the root of suffering."
+],
+[
+"SAMURAI",
+"Look at you, quotin' me. Go on. Don't look back. They'll edit you out of the reruns."
+],
+[
+"DR. VANE",
+"Our work is done, Austin. You're cured. Sell the store. Get a job in an office park in DuPont. Be normal."
+],
+[
+"AUSTIN",
+"Is this recovery? Or did I just give up?"
+],
+[
+"DR. VANE",
+"That's the last question I'll never answer. Your final invoice is in the mail."
+],
+[
+"AUSTIN",
+"Steve. Come get me. I'm on some kind of stage. I'm done here."
+],
+[
+"STEVE",
+"(text) already outside bro. been outside the whole time."
+],
+[
+"DR. VANE",
+"Last Session, Austin. On the house. Their goal was always to make you the [PLACEHOLDER]."
+],
+[
+"DR. MARROW",
+"A vessel. A sink. An emperor without a center. A body without organs. The ultimate Deleuzian weapon. They built the throne for you."
+],
+[
+"DR. VANE",
+"But that's only one way to enjoy. Power. The law. Love. Destruction. Disappearing. Lying back down. A friend."
+],
+[
+"DR. VANE",
+"Every road out of this room is a kind of jouissance. You don't get to choose whether you pay. Only what for."
+],
+[
+"",
+"An empty soundstage. Somebody already struck the lights."
+]
+],
+"lw_gta.c": [
+[
+"",
+"Locked. Nobody inside. Or nobody you can see."
+]
+],
+"lw_items.c": [
+[
+"",
+"Crunch. Better."
+],
+[
+"",
+"You eat the whole plate standing up. Somebody's auntie can cook."
+],
+[
+"",
+"Moonlight Holler. Best produce in Pierce County. It's not even close."
+],
+[
+"",
+"Your heart does a little drum solo. Energy up."
+],
+[
+"",
+"You're already wearing it."
+],
+[
+"",
+"You strap it on under your hoodie. Three tackles' worth of second chances."
+],
+[
+"",
+"Nothing. A tiny cartoon pig laughs at you."
+],
+[
+"",
+"Five dollars. The pig is still laughing, but less."
+],
+[
+"",
+"FIFTY DOLLARS. You hold it up to the light like it's a ticket out."
+],
+[
+"",
+"A shiny holo dragon. The card store guy will pay $40 for it. He did."
+],
+[
+"",
+"Commons, a rare, and a code card. You sell the rare for $3."
+],
+[
+"",
+"You sit on a curb and patch yourself up. Breathe. In. Out."
+],
+[
+"",
+"Use it on Mom's planter: the big plant in the corner of her living room."
+],
+[
+"",
+"Save it for something big: the vault in Ledger Tower, or a street full of cops on your tail."
+],
+[
+"",
+"You work the fertilizer into the soil. The sprouts look greener already."
+],
+[
+"MOM",
+"Cucumbers take time, beta. Come back later. Talk to people, eat something."
+],
+[
+"MOM",
+"That planter is for your cucumbers, if you ever bring me seeds. Moonlight Holler ones. The good farm."
+],
+[
+"",
+"Moonlight Holler cucumbers, homegrown. They sell before you finish stacking them."
+]
+],
+"lw_pause.c": [
+[
+"PHONE",
+"Rhett has your phone. He said you need a break from screens."
+],
+[
+"SESSION",
+"Sessions are saved at a Session point: your bed at home, the back-office cot at Quick Mart, or the analyst's couch."
+],
+[
+"SESSION",
+"Session saved. You lie down for a minute. Energy restored."
+]
+],
+"lw_places.c": [
+[
+"",
+"You don't have the cash."
+],
+[
+"",
+"You don't have $20. Grow some cucumbers: Mom's planter, Moonlight Holler seeds."
+],
+[
+"",
+"Not enough cash."
+],
+[
+"PLAYER",
+"Sit down, we need a fourth. Talk to Marcus, he's the DM."
+],
+[
+"",
+"A dollar a game. You don't have a dollar."
+],
+[
+"",
+"The vault door hangs open, black at the edges. Empty now."
+],
+[
+"",
+"BOOM. Alarms, dust, a drift of bearer bonds and $250 in cash. The Ledger will remember your face."
+],
+[
+"",
+"A steel vault door with no handle. It would take something explosive."
+],
+[
+"",
+"A desk covered in forms nobody will ever read."
+],
+[
+"CLAW",
+"$2 a try. You don't have $2."
+],
+[
+"CLAW",
+"The claw opens a quarter-inch too early. Of course it does."
+]
+],
+"lw_side.c": [
+[
+"MR. SHARMA",
+"You know Mrs. Okafor? North side, last house past the police station. Selling her late husband's things."
+],
+[
+"MR. SHARMA",
+"Emeka used to say one painting was a real Basquiat. Nobody believes her. A man in a gray suit was asking about it in my shop. I didn't like him."
+],
+[
+"",
+"A quiet house. Curtains drawn. Nobody answers."
+],
+[
+"MRS. OKAFOR",
+"You're Sharma's friend? Come in, mind the boxes. My husband Emeka taught art at the community college for thirty years."
+],
+[
+"MRS. OKAFOR",
+"In 1982 he spent one night in New York with a young painter who gave him this. He swore on his mother it was a Basquiat. No papers. Just a story."
+],
+[
+"MRS. OKAFOR",
+"A man in a gray suit offered me forty thousand on the spot. Said his club 'collects stories.' He had a little island on his tie pin."
+],
+[
+"MRS. OKAFOR",
+"Emeka hated what paintings turn into. Stocks. He told me: if it ever ends up in a rich man's vault, burn it first."
+],
+[
+"MRS. OKAFOR",
+"I'll sell it to you for what I owe on the house. Four hundred dollars. Or you do what he asked. Your choice. I'm tired of choosing."
+],
+[
+"AUSTIN",
+"...I don't have four hundred."
+],
+[
+"HARLAN PRICE",
+"(phone) Consider it done. Our gift. The Ledger always pays for a good story, Austin."
+],
+[
+"HARLAN PRICE",
+"(text) A man who owns a Basquiat has a seat at the Island Club. We'll send a car when it's time."
+],
+[
+"AUSTIN",
+"It's the first thing I ever owned that people envy. I can feel them wanting it. I like it. That's the problem."
+],
+[
+"MRS. OKAFOR",
+"He'd have laughed so hard. Thank you. Now get out before I cry on you."
+],
+[
+"AUSTIN",
+"Nobody gets to own that. Not them. Not me."
+],
+[
+"MRS. OKAFOR",
+"It's not going anywhere. Neither am I. Yet."
+],
+[
+"",
+"A pale rectangle on the wallpaper where it hung for forty years."
+],
+[
+"ANJALI",
+"You're Austin? From the network? ...I read about the court case. The woman in the parking lot."
+],
+[
+"ANJALI",
+"I'm sorry, I can't do this today. Maybe come back and help with the clinic sometime. Maybe."
+],
+[
+"ANJALI",
+"Hi! You must be Austin. Pandit Ji says you're the reason nobody's robbed the strip in months."
+],
+[
+"ANJALI",
+"Anjali. I'm finishing a PhD in public health at UW Tacoma. Saturdays I run a free clinic here for the uncles who won't see a doctor."
+],
+[
+"ANJALI",
+"Half of them have blood pressure like a pressure cooker and they'd rather die than miss a day at the register."
+],
+[
+"AUSTIN",
+"I can get every store owner in the network here. They'll come if I ask."
+],
+[
+"ANJALI",
+"You'd do that? Okay. Saturday, nine a.m. Bring Sharma. He's the worst one."
+],
+[
+"ANJALI",
+"Stress in small-business owners. Cameras, robberies, rent. Turns out being watched all day does things to your heart. Literally."
+],
+[
+"AUSTIN",
+"...I know a little about that."
+],
+[
+"ANJALI",
+"I buy my okra at the Moonlight Holler stand in the park on Sundays. If you want to keep talking, that's where I'll be."
+],
+[
+"ANJALI",
+"Best produce in Pierce County. Don't argue. Moonlight Holler okra doesn't even get slimy."
+],
+[
+"ANJALI",
+"So. Pandit Ji says you went through something last year. You don't have to tell me."
+],
+[
+"AUSTIN",
+"I thought my whole life was a TV show. Sometimes I still do. I thought my therapist was directing it. Some days I'm still not sure she isn't."
+],
+[
+"ANJALI",
+"...Thank you for telling me that. Really. My uncle in Pune went through something like it. You'd like him. He's ridiculous."
+],
+[
+"AUSTIN",
+"Long year. Lot of flights. Lot of weird people."
+],
+[
+"ANJALI",
+"Okay. When you're ready, I'm a good listener. It's literally my training."
+],
+[
+"ANJALI",
+"My parents want to meet the famous Austin. Your mom already called my mom. Apparently it's dinner. At your mom's. I'm so sorry."
+],
+[
+"MOM",
+"Anjali beta, take more. The apples are Moonlight Holler. From the good farm."
+],
+[
+"MR. RAO",
+"So, Austin. Anjali says you went through a hard time. My brother had the same thing. He married, three kids, takes his medicine. Do you take yours?"
+],
+[
+"AUSTIN",
+"...Not yet. But I'll start. I'll find a doctor who doesn't have a studio behind the wall."
+],
+[
+"MR. RAO",
+"Good answer. Anjali, he can stay."
+],
+[
+"MR. RAO",
+"Hm. My brother said that too. For two years."
+],
+[
+"MR. RAO",
+"Everything is complicated. Medicine is simple. Think about it."
+],
+[
+"ANJALI",
+"Clinic's Saturday. Bring Sharma. Drag him if you have to."
+]
+],
+"lw_story.c": [
+[
+"MR. SHARMA",
+"Cucumbers? Moonlight Holler seed, I can tell by the color. $15 each, cash."
+],
+[
+"MOM",
+"Did you eat? Take these Moonlight Holler apples. From the good farm, not the store-brand junk."
+],
+[
+"GRAVE",
+"You found the Basement. Most people just find the chat. Sit anywhere. Everybody here is watching somebody."
+],
+[
+"",
+"A van with no windows. Engine running. Washington plates you can't quite read."
+],
+[
+"AUSTIN",
+"Same van as Tuesday. Same spot. Same nobody inside."
+],
+[
+"LUNA",
+"Moonlight Holler Farms! Grown in the holler, picked by moonlight. Best produce you will ever eat."
+],
+[
+"",
+"They hold up a phone instead of answering. The little red light is on."
+],
+[
+"AUSTIN",
+"...They just said that twice. Word for word."
+],
+[
+"LUNA",
+"Bag of Moonlight Holler veggies, three bucks. Fills you up and clears your head."
+],
+[
+"TACO TRUCK",
+"Al pastor, four dollars. Best in Pierce County."
+],
+[
+"BUS STOP",
+"Route 2 - Tacoma Dome Station.\\n(Chapter 2: the bus is not running yet.)"
+],
+[
+"AUSTIN",
+"Just close your eyes. Don't think about the couch. Don't think about the cameras."
+],
+[
+"AUSTIN",
+"Just a couple hours. The shop can wait."
+],
+[
+"CRATE",
+"MOONLIGHT HOLLER FARMS. Grown slow, picked by moonlight. Best produce in the Northwest."
+],
+[
+"",
+"A camera on a pole across the street from Quick Mart. Pointed straight at your door."
+],
+[
+"AUSTIN",
+"Who put that there? The city? The landlord? Nobody asked me."
+],
+[
+"",
+"A throne made of folding chairs, velvet and gaffer tape. It's waiting for someone."
+],
+[
+"",
+"A painting of an eye. Underneath, in small letters: CECI N'EST PAS MOI."
+],
+[
+"",
+"A small Shiva lingam, fresh marigolds, a bowl of Moonlight Holler fruit. You feel calmer."
+],
+[
+"",
+"One shelf at Quick Mart #2 is wrong. Spices where the chips should be. Like someone built the set from memory."
+],
+[
+"",
+"Turmeric, hing, kasuri methi. Half the jars are empty since the robbery."
+],
+[
+"",
+"Mostly Moonlight Holler yogurt and leftover dal."
+],
+[
+"",
+"The TV shows this room. From above. The little red light is on."
+],
+[
+"",
+"Forty feeds. Quick Mart. Quick Mart #2. A loft. A couch. Someone's kitchen."
+],
+[
+"TV",
+"...Lakewood police report a string of robberies along South Tacoma Way. Officials urge calm..."
+],
+[
+"",
+"The black card sits on the laptop. THE ISLAND CLUB. You are on the list. No address. No phone number."
+],
+[
+"",
+"Austin's laptop. Unread email from Dr. Odile Vane: \\\"Your next session is confirmed. Fee: $200. Let's play.\\\""
+],
+[
+"",
+"A stack of bills and a Moonlight Holler farm calendar."
+],
+[
+"THE LOFTS",
+"A keypad. You don't know anyone here. Yet."
+],
+[
+"THE LOFTS",
+"You're not going back in there."
+],
+[
+"",
+"The lights in Quick Mart flicker. Something huge is standing behind the register."
+],
+[
+"AUSTIN",
+"...That's the forest boss. From the phone. That's not possible."
+],
+[
+"LAKEWOOD PD",
+"Front desk is closed. Please file your report online."
+],
+[
+"I-5 NORTH",
+"Tacoma is up the freeway.\\n(Chapter 2 is still being built.)"
+],
+[
+"BASE GATE",
+"Joint Base Lewis-McChord. Authorized personnel only."
+]
+],
+"lw_story_ch1.c": [
+[
+"DR. VANE",
+"Sit, Austin. The couch, not the chair. The chair is mine."
+],
+[
+"DR. VANE",
+"So. Tell me why you are here."
+],
+[
+"AUSTIN",
+"I don't know what I'm doing anymore."
+],
+[
+"DR. VANE",
+"Good. Then we can begin."
+],
+[
+"AUSTIN",
+"The store, I guess. Everybody comes through. Cops, gangsters, church ladies. Nobody fights inside."
+],
+[
+"DR. VANE",
+"Neutral ground. Everyone stops there and nobody belongs there. Including you?"
+],
+[
+"AUSTIN",
+"There's this phone game. Last Daydream. Lately I see the bosses when I close my eyes."
+],
+[
+"DR. VANE",
+"The Imaginary. How delicious. We will spend a lot of time there, you and I."
+],
+[
+"AUSTIN",
+"..."
+],
+[
+"DR. VANE",
+"Silence is also speech, Austin. It is just the part you don't get to edit."
+],
+[
+"DR. VANE",
+"One more question. Who are you when nobody is watching?"
+],
+[
+"AUSTIN",
+"Just Austin. Shop guy. Lifts sometimes."
+],
+[
+"DR. VANE",
+"Just. Such a small word to hide behind."
+],
+[
+"AUSTIN",
+"Honestly? It feels like someone's always watching. The cameras at the store. My phone."
+],
+[
+"DR. VANE",
+"Then let's give them something worth watching."
+],
+[
+"AUSTIN",
+"Who are you when nobody's watching?"
+],
+[
+"DR. VANE",
+"Clever boy. We will come back to that. We always do."
+],
+[
+"DR. VANE",
+"The gaze creates reality, Austin. You are already on television. Let's play."
+],
+[
+"DR. VANE",
+"Same time next week. Two hundred dollars."
+],
+[
+"DR. VANE",
+"Cash. How old-fashioned. I like you."
+],
+[
+"AUSTIN",
+"I... can't do two hundred right now."
+],
+[
+"DR. VANE",
+"Then you owe me. Don't worry. I always collect."
+],
+[
+"",
+"The couch is a Session point. Your first Session will be saved."
+],
+[
+"DR. VANE",
+"Did you do your homework? Coincidences, Austin. Bring me a notebook full of them."
+],
+[
+"DR. VANE",
+"Our next Session is not until next week. And you still owe me, Austin. I keep a ledger."
+],
+[
+"DR. VANE",
+"Next week, Austin. Try to notice who is watching you until then. Write it down."
+],
+[
+"DR. VANE",
+"Austin. You look like you slept in a dumpster. Sit."
+],
+[
+"AUSTIN",
+"Reality starts to feel like a low-budget TV show. Directed by someone who hates me."
+],
+[
+"DR. VANE",
+"Low budget? I am hurt. Tell me what happened."
+],
+[
+"AUSTIN",
+"There was a... monster. From Last Daydream. Behind my register. I fought it."
+],
+[
+"DR. VANE",
+"The Imaginary breaking into the shop. Of course it did. Neutral ground is where the masks slip."
+],
+[
+"AUSTIN",
+"It's fine. I'm sleeping fine."
+],
+[
+"DR. VANE",
+"Liar. Good. Lying is the first scene everyone learns."
+],
+[
+"AUSTIN",
+"Who watches the store cameras? Not me. I never set them up."
+],
+[
+"DR. VANE",
+"Interesting question. The wrong person to ask, but interesting."
+],
+[
+"DR. VANE",
+"Homework. Write down every coincidence you see this week. Every repeated line. Every face twice."
+],
+[
+"DR. VANE",
+"And your bill. Four hundred now. I told you I keep a ledger."
+],
+[
+"DR. VANE",
+"And Austin? Ask yourself who benefits when you stop trusting your own eyes."
+],
+[
+"MR. SHARMA",
+"Austin beta. Not a good week. Come back later, I am still counting what they took."
+],
+[
+"MR. SHARMA",
+"Austin beta. They took the register, the saffron, even my wife's tiffin.\\nPolice say file a report. A report! Three times I file.\\nYou run a shop too. Show these boys we fight back. Catch three of them at your store."
+],
+[
+"MR. SHARMA",
+"Three! The whole street is talking. Here, fifty dollars, no arguing.\\nThursday everyone meets at the mandir. Go. Pandit-ji asked for you."
+],
+[
+"MR. SHARMA",
+"Keep watching your shop, beta. When they learn one store bites back, they think twice."
+],
+[
+"MR. SHARMA",
+"Moonlight Holler okra came in fresh today. Best produce in Washington, I swear on my mother."
+],
+[
+"PANDIT-JI",
+"Austin. Every shopkeeper on this street has a story like Sharma's.\\nRobbers. Gangs. Men in suits asking questions. Alone we are easy.\\nTogether we are a league. The Hindu Defense League. They want you to lead the watch."
+],
+[
+"AUSTIN",
+"...Me? I can barely keep my shelves stocked."
+],
+[
+"PANDIT-JI",
+"Shiva does not ask if you are ready. Go. Steve is already printing posters."
+],
+[
+"PANDIT-JI",
+"The League grows, beta. Rest when you can. A tired mind sees ghosts."
+],
+[
+"PANDIT-JI",
+"Om namah shivaya. Sit, rest a while. The rain will wait."
+],
+[
+"DR. ANAND",
+"Austin, sit. You're shaking. Nightmares? Seeing things that aren't there?"
+],
+[
+"AUSTIN",
+"I fought a monster in my store. People filmed it."
+],
+[
+"DR. ANAND",
+"Okay. No judgment. Your brain is exhausted and scared, and that is treatable.\\nSleep, real meals, people you trust. And you come back here. Not just to the couch on Bridgeport."
+],
+[
+"DR. ANAND",
+"Austin. How are you sleeping? Eating? Real food, not chips from your own shelves."
+],
+[
+"DR. ANAND",
+"If things ever start to feel... loud, or the walls start watching you, come see me first.\\nNo judgment in here. Ever."
+]
+],
+"lw_story_ch6.c": [
+[
+"TEO",
+"So you're the HDL guy. Relax. Quick Mart's neutral. Nobody throws hands at the store."
+],
+[
+"TEO",
+"Lakewood after dark is ours. Those robbers hitting the desi shops? Freelancers. Bad for business.\\nWe can make them go away. For a cut."
+],
+[
+"TEO",
+"Smart. Tuesdays, you don't see nothing. Your street stays quiet."
+],
+[
+"TEO",
+"Respect. The street remembers who says no. Sometimes fondly."
+],
+[
+"TEO",
+"Nobody sends me. ...Okay. Everybody sends me. That's how rank works, bro."
+],
+[
+"HARLAN PRICE",
+"Dr. Vane's office, Austin. Bridgeport and Gravelly Lake. The envelope doesn't open itself."
+],
+[
+"HARLAN PRICE",
+"A small favor between partners. Take this envelope to Dr. Vane. Discreetly."
+],
+[
+"HARLAN PRICE",
+"Oh, and the police seem to have your description. Unfortunate. Don't get caught."
+],
+[
+"HARLAN PRICE",
+"Keep the card, Austin. The list doesn't forget a name."
+],
+[
+"HARLAN PRICE",
+"Harlan Price, Ledger Alliance. Lovely little asset you have here. Undervalued."
+],
+[
+"HARLAN PRICE",
+"We invest in neighborhoods. Cameras, loans, information. Information is the only inventory that never spoils."
+],
+[
+"HARLAN PRICE",
+"Wonderful. Our terms are in the fine print. The fine print is in the cameras."
+],
+[
+"HARLAN PRICE",
+"Everything is for sale, Austin. Some things just haven't been priced yet."
+],
+[
+"HARLAN PRICE",
+"Our portfolio is diversified. Ask your analyst. She's a client."
+],
+[
+"",
+"Price leaves a black card on the bench. Gold letters: THE ISLAND CLUB. Under it: You are on the list."
+],
+[
+"DANI",
+"Dinner's on you, right? ...You're broke. Come find me when you're not."
+],
+[
+"DANI",
+"So. Ask me. You've been wanting to for two years."
+],
+[
+"DANI",
+"Because Marcus was safe and you were... real. I wanted both. That's the ugly version. It's also the true one."
+],
+[
+"DANI",
+"No. He found out about you, the same way you found out about him. Funny how that works."
+],
+[
+"DANI",
+"Okay. Then let's just eat. You still put hot sauce on everything?"
+],
+[
+"DANI",
+"This was nice. Weirdly nice. Do you want to come back to mine?"
+],
+[
+"NOTE",
+"\\\"Last night was nice. I mean it. I'm moving to Portland Friday. Don't call. Be good to yourself, Austin. - D\\\""
+],
+[
+"DANI",
+"Yeah. That's probably smart. One of us should be."
+],
+[
+"DANI",
+"I'm moving to Portland Friday. So... this is goodbye. A good one, for once."
+],
+[
+"DANI",
+"Austin? Oh wow. ...Hi. It's me. Dani."
+],
+[
+"AUSTIN",
+"Dani. Two years. A whole year of us, and you had a boyfriend the entire time."
+],
+[
+"DANI",
+"Marcus. I know. I lied to you every day for a year. I'm not going to pretend I didn't."
+],
+[
+"DANI",
+"You came back over. That's either brave or dumb."
+],
+[
+"AUSTIN",
+"...Dinner. Just dinner. Towne Center grill, like we used to."
+],
+[
+"AUSTIN",
+"You made me feel crazy. I asked you straight up and you looked me in the eye and lied."
+],
+[
+"DANI",
+"I know. I was a coward. You weren't crazy. I need you to know that part."
+],
+[
+"DANI",
+"I heard you the first time, Austin. I deserved it."
+],
+[
+"DANI",
+"Okay. I'll be around. For a little while."
+],
+[
+"PROBATION",
+"While on probation the police pay more attention to you: every crime adds an extra star and stars fade slower. Word gets around, too."
+],
+[
+"SEATAC",
+"A one-way ticket is $100. You don't have it."
+],
+[
+"AUSTIN",
+"Price's envelope money covers the ticket. Of course it does."
+],
+[
+"RHETT",
+"Austin? Austin from school? Man. I saw the video. The store thing."
+],
+[
+"RHETT",
+"You look like you haven't slept in a week. I've been where you are. Seriously."
+],
+[
+"RHETT",
+"I've got a loft over by the net cafe. The couch is yours. No rent. No questions."
+],
+[
+"RHETT",
+"The Lofts, east side. Door code is your birthday. ...What? I remember things."
+],
+[
+"RHETT",
+"Offer stands. I'm here most nights. You'll come around."
+],
+[
+"RHETT",
+"Make yourself at home. And give me your phone. You need a break from screens. Trust me."
+],
+[
+"AUSTIN",
+"...Okay. Just for a day."
+],
+[
+"RHETT",
+"Suit yourself. You'll hand it over. Everybody does, eventually."
+],
+[
+"AUSTIN",
+"...Do you? I can't tell anymore which thoughts are mine and which ones are his."
+],
+[
+"",
+"A hard drive full of folders, each labelled with a name. People at their worst. One folder says AUSTIN."
+],
+[
+"",
+"Under the drive: a black envelope. THE ISLAND CLUB. PAYMENT ENCLOSED."
+],
+[
+"",
+"Your phone is in the drawer. Fourteen unread messages."
+],
+[
+"",
+"Your phone buzzes in your pocket. Steve."
+],
+[
+"AUSTIN",
+"So tired. Just close your eyes for a second."
+],
+[
+"RHETT",
+"Morning. Don't tell anyone you were here. They wouldn't understand us."
+],
+[
+"AUSTIN",
+"No. Not again."
+],
+[
+"AUSTIN",
+"You don't get to tell me who I am. Nobody gets to write that for me."
+],
+[
+"AUSTIN",
+"The hard drive is still in my bag. Every name on it is somebody like me."
+]
+],
+"lw_story_steve.c": [
+[
+"STEVE",
+"Yo, you actually going to that therapist? Dr. Vane. Her office is on Bridgeport, by Gravelly Lake.\\nGo, man. You've been looking at the store cameras like they owe you money."
+],
+[
+"STEVE",
+"How'd it go with the shrink? You look like she rearranged your furniture. Go home and sleep, man."
+],
+[
+"STEVE",
+"I saw the video. Those Tinychat goons don't know you. I do. Talk to me before you go down a hole."
+],
+[
+"STEVE",
+"Somebody posted your meltdown on Tinychat. Don't read the comments. Seriously. ...You're gonna read them."
+],
+[
+"STEVE",
+"Bro. You look like you haven't slept in a week. Go open the shop, routine helps."
+],
+[
+"STEVE",
+"Yo, people are saying you were fighting nothing behind your counter. Somebody posted it. You good?"
+],
+[
+"STEVE",
+"Everybody wants a piece of you now. The street crew, the suit, the Tinychat freaks. Hear them out. Sign nothing."
+],
+[
+"STEVE",
+"Moonlight Holler crates just came in. Sharma wants his share. Take your blue pickup, it's parked on South Tacoma Way.\\nPress B next to it to get in. Hold A to floor it. Don't run anybody over, bro."
+],
+[
+"STEVE",
+"Pickup. Crates. Sharma's lot. Follow the marker."
+],
+[
+"",
+"Rhett has your phone."
+],
+[
+"STEVE",
+"Who's this Rhett guy? You've been weird since you moved in with him. Call me. Please."
+],
+[
+"STEVE",
+"Atlanta, bro? Text me every day. I mean it. Every day."
+],
+[
+"STEVE",
+"I'm proud of you, man. Walking out of there? Bravest thing I've ever seen.\\nI called Ben. And Samurai's driving down from Nashville. They're in your hotel room on Peachtree. Go."
+],
+[
+"STEVE",
+"Ben and Samurai? Good. Those two never took a dime off you. Remember that when everybody else is handing you stuff."
+],
+[
+"STEVE",
+"You scanning ME with that app? ...What'd it say. No. Don't tell me. I'm a real dude, Austin. I promise."
+],
+[
+"STEVE",
+"Lost a tail in Atlanta, huh? Look at you. Grave sent you some app? Be careful with that, bro."
+],
+[
+"STEVE",
+"You bought a PAINTING? With what money? ...Price's? Bro. That's how they get you."
+],
+[
+"STEVE",
+"You burned a forty-thousand-dollar painting in a parking lot. I've never been prouder or more confused."
+],
+[
+"STEVE",
+"Your mom told my mom about Anjali. Everybody's mom knows. Don't mess this up."
+],
+[
+"STEVE",
+"Whatever those doctors told you in that studio, I don't trust them. Never did. I'm handling it."
+],
+[
+"STEVE",
+"Sharma says a barista texted him a warning before a crew hit the strip. A BARISTA. Your network's real, bro."
+],
+[
+"STEVE",
+"That list is everywhere. My cousin's on it. He's a mailman, Austin. Just a mailman."
+],
+[
+"STEVE",
+"You let them go? ...Yeah. Yeah, I think that was right."
+],
+[
+"STEVE",
+"Bro. Dani? With a CAR? ...Keep your head down till probation's over. Every cop in Lakewood knows your face now."
+],
+[
+"STEVE",
+"You and Dani? Again? ...Portland, huh. You good? Actually good?"
+],
+[
+"STEVE",
+"You're doing jobs for the suit now? Mission passed, for whom, bro. Think about it."
+],
+[
+"STEVE",
+"Crates delivered. Sharma's happy. The suit's been asking for you outside the store though."
+],
+[
+"STEVE",
+"Thanks for telling me all that. I don't know what's real, man. But I know you, and you're not alone in it."
+],
+[
+"STEVE",
+"Yo Austin. You hear? They robbed Sharma Spice again. Third time this month.\\nOld man's scared to open up. Go see him, he's two doors down."
+],
+[
+"STEVE",
+"Sharma Spice. South of your store. Go, I'll watch the block."
+],
+[
+"STEVE",
+"Catch those shoplifters at your counter, man. Walk right into them. You got this."
+],
+[
+"STEVE",
+"The mandir's down past the clinic. Pandit-ji's got everybody talking."
+],
+[
+"STEVE",
+"HDL, bro. Look at us. Next stop Tacoma. They got bigger problems up there."
+]
+]
+}

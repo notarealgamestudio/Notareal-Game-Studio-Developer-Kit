@@ -2,6 +2,7 @@
 #include <libdragon.h>
 #include <string.h>
 #include "notareal_splash.h"
+#include "nr_present32.h"
 #include "../source/skate64.c"
 static int bf[2], bl[2], nz; static uint32_t bph[2], lfsr = 1;
 void h_blip(int hz, int ch) { bf[ch & 1] = hz; bl[ch & 1] = 9; }
@@ -33,16 +34,13 @@ unsigned h_keys(void)
 }
 void h_present(const u16 *fb)
 {
-    surface_t *d = display_get(); u16 *dst = (u16 *)d->buffer; int stride = d->stride / 2;
-    for (int y = 0; y < 240; y++) { u16 *row = dst + y * stride; const u16 *s = fb + y * 320; for (int x = 0; x < 320; x++) { u16 c = s[x]; row[x] = (u16)(((c & 31) << 11) | (((c >> 5) & 31) << 6) | (((c >> 10) & 31) << 1) | 1); } }
-    data_cache_hit_writeback(d->buffer, d->stride * d->height);
-    display_show(d); snd_fill();
+    nr_present32_bgr555(fb); snd_fill();   /* 32-bit display: the handheld core mis-decodes 16-bit framebuffers (nr_present32.h) */
 }
 int main(void)
 {
     debug_init_isviewer(); debug_init_usblog();
     dfs_init(DFS_DEFAULT_LOCATION);
-    display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_DISABLED);
+    display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_DISABLED);
     joypad_init(); audio_init(32000, 4);
     notareal_splash_cpu();          /* every Notareal ROM opens on the logo */
     sk_run();

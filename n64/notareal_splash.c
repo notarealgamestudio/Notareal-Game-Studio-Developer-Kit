@@ -65,6 +65,18 @@ void notareal_splash(void)
     sprite_free(s);
 }
 
+/* CPU blit of the RGBA16 logo into either a 16-bit or a 32-bit display surface. graphics_draw_sprite left the 32-bit
+   surfaces black on the stock core (every ROM sat on a black screen until START), so the copy is done by hand. */
+static void nr_blit_logo(surface_t *d, int x0, int y0, sprite_t *s)
+{
+    surface_t px = sprite_get_pixels(s); int w = s->width, h = s->height, dw = display_get_width(), dh = display_get_height();
+    int d32 = surface_get_format(d) == FMT_RGBA32;
+    for (int y = 0; y < h; y++) { int dy = y0 + y; if (dy < 0 || dy >= dh) continue; const uint16_t *src = (const uint16_t *)((const uint8_t *)px.buffer + y * px.stride);
+        for (int x = 0; x < w; x++) { int dx = x0 + x; if (dx < 0 || dx >= dw) continue; uint16_t c = src[x]; if (!(c & 1)) continue;
+            if (d32) { uint32_t r = (c >> 11) & 31, g = (c >> 6) & 31, b = (c >> 1) & 31; ((uint32_t *)((uint8_t *)d->buffer + dy * d->stride))[dx] = (((r << 3) | (r >> 2)) << 24) | (((g << 3) | (g >> 2)) << 16) | (((b << 3) | (b >> 2)) << 8) | 0xFF; }
+            else ((uint16_t *)((uint8_t *)d->buffer + dy * d->stride))[dx] = c; } }
+}
+
 /* CPU-only logo splash: works with every core/plugin combination (no RSP/RDP).
    Use this in "CPU mode" games that must run on stock handheld settings. */
 void notareal_splash_cpu(void)
@@ -73,9 +85,11 @@ void notareal_splash_cpu(void)
     int w = display_get_width(), h = display_get_height();
     for (int f = 0; f < 150; f++) {
         surface_t *d = display_get();
-        graphics_fill_screen(d, 0);
-        graphics_draw_sprite(d, (w - s->width) / 2, (h - s->height) / 2, s);
-        data_cache_hit_writeback(d->buffer, d->stride * d->height);   /* CPU-drawn: flush to RDRAM or VI shows stale memory */
+        if (f < 3) {   /* paint the logo into every display buffer once; later frames only flip, so the splash costs no CPU and never delays the game */
+            graphics_fill_screen(d, 0);
+            nr_blit_logo(d, (w - s->width) / 2, (h - s->height) / 2, s);
+            data_cache_hit_writeback(d->buffer, d->stride * d->height);   /* CPU-drawn: flush to RDRAM or VI shows stale memory */
+        }
         display_show(d);
         joypad_poll();
         joypad_buttons_t p = joypad_get_buttons_pressed(JOYPAD_PORT_1);

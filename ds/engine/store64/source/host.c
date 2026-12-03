@@ -1,0 +1,48 @@
+/* PC test host for CONVENIENCE STORE 64: gcc -O1 host.c -o sthost -lm ; ./sthost frames [shots...] ; env ST_KEYS="a-b:UP+LEFT;.." ST_AT=x,z (start position in cells) ST_MIN=minutes
+ * Writes /tmp/st_<frame>.ppm for each shot frame. */
+#include <stdlib.h>
+#include "store.c"
+static int frame, total, nshots, shots[32], nk, ka[64], kb[64]; static unsigned km[64];
+static u16 host_fb[SW * SH];
+pix_t *h_frame(void) { return host_fb; }
+int h_steps(void) { return 1; }
+void h_blip(int hz, int ch) { (void)hz; (void)ch; }
+void h_stick(int *sx, int *sy) { *sx = 0; *sy = 0; }
+void h_start(void) { const char *e = getenv("ST_AT"); if (e) { float x, z, y = 0; if (sscanf(e, "%f,%f,%f", &x, &z, &y) >= 2) { p_x = x * CS; p_z = z * CS; p_yaw = cam_yaw = y; } } }
+static int bot_on, bot_t, bot_last = -1, bot_pick;
+static unsigned bot_keys(void)
+{
+    unsigned k = 0; bot_t++;
+    if (gs_state == GS_TITLE) return (bot_t & 8) ? K_START : 0;
+    if (gs_state == GS_CARD || gs_state == GS_END) return (bot_t & 8) ? K_KICK : 0;
+    if (dialog_active()) { if (dq[dq_h].nopt && bot_pick >= 0) dsel = bot_pick % dq[dq_h].nopt; return (bot_t & 4) ? K_KICK : 0; }
+    if (cur_beat != bot_last) { bot_last = cur_beat; fprintf(stderr, "beat %d/%d t=%d cash=%d day=%d: %s\n", cur_beat, NBEATS, bot_t, cash, game_day, cur_beat < NBEATS ? BEATS[cur_beat].obj : "DONE"); }
+    if (cur_beat >= NBEATS) return 0; const Beat *b = &BEATS[cur_beat]; float tx, tz;
+    if (room >= 0) { if (b->kind == BK_THIEVES && room == b->where) { caught3 = b->arg; return 0; } if (!sc_cur) leave_room(); return 0; }
+    if (b->kind != BK_DRIVE && in_car >= 0) { cars[in_car].driver = -1; in_car = -1; }
+    if (b->kind == BK_DRIVE && in_car < 0) { cars[0].driver = 0; in_car = 0; }
+    if (beat_target(&tx, &tz)) { if (b->kind == BK_DRIVE) { cars[0].x = tx; cars[0].z = tz - 2; cars[0].speed = 0; } else { p_x = tx; p_z = tz + (b->kind == BK_SPOT ? 0 : 0.3f); } if (b->kind == BK_SPOT && b->where == SP_BUS && cash < b->arg) cash = b->arg; return (bot_t & 2) ? K_KICK : 0; }
+    if (b->kind == BK_STARS) { wanted = 0; return 0; }
+    return k;
+}
+static void tp_hook(void)
+{
+    const char *e = getenv("ST_TP"); int f; float x, z; if (e && sscanf(e, "%d,%f,%f", &f, &x, &z) == 3 && frame == f) { p_x = x * CS; p_z = z * CS; if (getenv("ST_WANT")) { wanted = (float)atof(getenv("ST_WANT")); crime_clock = 0; } if (getenv("ST_MINTP")) game_min = (float)atof(getenv("ST_MINTP")); if (getenv("ST_CASH")) cash = atoi(getenv("ST_CASH")); }
+}
+unsigned h_keys(void) { unsigned k = 0; tp_hook(); if (bot_on) return bot_keys(); for (int i = 0; i < nk; i++) if (frame >= ka[i] && frame <= kb[i]) k |= km[i]; return k; }
+void h_present(const pix_t *buf)
+{
+    for (int i = 0; i < nshots; i++) if (shots[i] == frame) { char n[64]; sprintf(n, "/tmp/st_%d.ppm", frame); FILE *f = fopen(n, "wb"); fprintf(f, "P6 320 240 255\n"); for (int p = 0; p < SW * SH; p++) { u16 c = buf[p]; fputc((c & 31) * 255 / 31, f); fputc(((c >> 5) & 31) * 255 / 31, f); fputc(((c >> 10) & 31) * 255 / 31, f); } fclose(f); }
+    if (frame % 300 == 0) fprintf(stderr, "f%d pos %.1f,%.1f cell %d,%d min %.0f polys %d\n", frame, p_x, p_z, (int)(p_x / CS), (int)(p_z / CS), game_min, poly_count);
+    if (++frame >= total) exit(0);
+}
+static unsigned keyname(const char *t) { static const char *nm[] = { "UP", "DOWN", "LEFT", "RIGHT", "SL", "SR", "FIRE", "KICK", "RELOAD", "GREN", "ABIL", "WEAP", "USE", "START" }; for (int i = 0; i < 14; i++) if (!strcmp(t, nm[i])) return 1u << i; return 0; }
+int main(int argc, char **argv)
+{
+    total = argc > 1 ? atoi(argv[1]) : 300; for (int i = 2; i < argc; i++) shots[nshots++] = atoi(argv[i]);
+    const char *e = getenv("ST_KEYS"); if (e) { char buf[512]; strncpy(buf, e, 511); buf[511] = 0; char *sv1; for (char *s = strtok_r(buf, ";", &sv1); s; s = strtok_r(0, ";", &sv1)) { int a, b; char nm[64]; if (sscanf(s, "%d-%d:%63s", &a, &b, nm) == 3) { unsigned m = 0; char *sv2; for (char *t = strtok_r(nm, "+", &sv2); t; t = strtok_r(0, "+", &sv2)) m |= keyname(t); ka[nk] = a; kb[nk] = b; km[nk++] = m; } } }
+    if (getenv("ST_BOT")) { bot_on = 1; bot_pick = getenv("ST_PICK") ? atoi(getenv("ST_PICK")) : 0; }
+    if (getenv("ST_MIN")) game_min = (float)atof(getenv("ST_MIN"));
+    if (getenv("ST_CHECK")) { for (int i = 0; i < SP_N; i++) { int x = SPOT_XY[i][0], y = SPOT_XY[i][1]; printf("%s (%d,%d) kind %d blocked %d | ", SPOT_NAME[i], x, y, cell_kind(x, y), blocked((x + 0.5f) * CS, (y + 0.5f) * CS, P_R)); for (int dy = -1; dy <= 1; dy++) { for (int dx = -1; dx <= 1; dx++) printf("%2d ", cell_kind(x + dx, y + dy)); printf("/ "); } printf("\n"); } return 0; }
+    store_run(); return 0;
+}

@@ -2,6 +2,7 @@
 #include <libdragon.h>
 #include <string.h>
 #include "../../../../n64/notareal_splash.h"
+#include "../../../../n64/nr_present32.h"
 #include "../source/mon.h"
 #include "../source/softfb.h"
 
@@ -10,7 +11,7 @@ static u32 ph[2];
 
 void hal_init(void) {
     dfs_init(DFS_DEFAULT_LOCATION);   /* the logo sprite lives in the ROM filesystem; without this the splash asserts "File not found: rom:/nr_logo.sprite" */
-    display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_DISABLED);
+    display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_DISABLED);
     joypad_init();
     audio_init(32000, 4);
     notareal_splash_cpu();            /* every Notareal ROM opens on the logo */
@@ -35,13 +36,10 @@ static void snd_fill(void) {
     audio_write_end();
 }
 void hal_frame(void) {
-    surface_t *d = display_get();
-    u16 *dst = (u16 *)d->buffer;
-    int stride = d->stride / 2, x, y;
+    surface_t *d = display_get(); uint32_t *dst = (uint32_t *)d->buffer; int stride = d->stride / 4, x, y;   /* 32-bit display, see nr_present32.h */
     for (y = 0; y < HAL_SCR_H; y++) {
-        u16 *row = dst + y * stride;
-        const u8 *src = FB + y * HAL_SCR_W;
-        for (x = 0; x < HAL_SCR_W; x++) row[x] = PAL16[src[x]];
+        uint32_t *row = dst + y * stride; const u8 *src = FB + y * HAL_SCR_W;
+        for (x = 0; x < HAL_SCR_W; x++) row[x] = nr_px32(PAL16[src[x]]);
     }
     data_cache_hit_writeback(d->buffer, d->stride * d->height);
     display_show(d);

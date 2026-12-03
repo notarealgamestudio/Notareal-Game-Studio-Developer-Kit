@@ -1,0 +1,593 @@
+/* CONVENIENCE STORE 64 - gameplay layer: dialogue, people, traffic, police, interiors, the chapter engine, HUD, title/pause/ending, main loop.
+ * Headings: people and cars use a heading angle a with forward (cos a, sin a); the renderer wants yaw = PI/2 - a (forward = (sin yaw, cos yaw)). */
+#include "store_story.h"
+#define PI_H 3.14159265f
+static float f_rand01(void) { return rndf(); }
+
+/* ================= flags and shared state ================= */
+static int hide_player, title_mode, fl_end, fl_basq, fl_choice, cur_beat, room = -1, room_door = -1, wanted_i, in_car = -1, started, gs_state, card_n, card_t, end_t, pause_t;
+enum { GS_TITLE, GS_PLAY, GS_CARD, GS_END };
+static float wanted, crime_clock, busted_clock; static int punch_t, caught3, shop_rep, thieves_seen;
+static char phone_from[24], phone_msg[120]; static int phone_t;
+
+/* ================= dialogue ================= */
+typedef struct { const char *who; char text[200]; char opt[3][26]; int nopt; } Q;
+static Q dq[8]; static int dq_h, dq_n, dsel, dlast = -1, dwait;
+static int dialog_active(void) { return dq_n > 0; }
+static void say_d(const char *who, const char *text)
+{
+    if (dq_n >= 8) return; Q *q = &dq[(dq_h + dq_n) % 8]; q->who = who; strncpy(q->text, text, 199); q->text[199] = 0; q->nopt = 0; dq_n++;
+}
+static void say_choice(const char *who, const char *text, const char *opts)       /* opts: "a|b|c" */
+{
+    if (dq_n >= 8) return; Q *q = &dq[(dq_h + dq_n) % 8]; q->who = who; strncpy(q->text, text, 199); q->text[199] = 0; q->nopt = 0; dsel = 0;
+    char buf[80]; strncpy(buf, opts, 79); buf[79] = 0; char *p = buf; while (q->nopt < 3 && *p) { char *e = strchr(p, '|'); if (e) *e = 0; strncpy(q->opt[q->nopt], p, 25); q->opt[q->nopt][25] = 0; q->nopt++; if (!e) break; p = e + 1; }
+    dq_n++;
+}
+static void phone_text(const char *from, const char *text) { strncpy(phone_from, from, 23); phone_from[23] = 0; strncpy(phone_msg, text, 119); phone_msg[119] = 0; phone_t = 420; h_blip(1500, 1); }
+static void dialog_input(unsigned kd, unsigned kh)
+{
+    (void)kh; if (!dq_n) return; Q *q = &dq[dq_h]; if (dwait > 0) { dwait--; return; }
+    if (q->nopt) { if (kd & K_UP) { if (dsel > 0) dsel--; } if (kd & K_DOWN) { if (dsel < q->nopt - 1) dsel++; } if (kd & K_LEFT) { if (dsel > 0) dsel--; } if (kd & K_RIGHT) { if (dsel < q->nopt - 1) dsel++; } }
+    if (kd & (K_KICK | K_USE | K_START)) { if (q->nopt) dlast = dsel; dq_h = (dq_h + 1) % 8; dq_n--; dwait = 8; h_blip(900, 0); }
+}
+static int dialog_result(void) { int r = dlast; dlast = -1; return r; }
+
+/* ================= looks and people ================= */
+typedef struct { unsigned char sr, sg, sb, pr, pg, pb, skin, hr, hg, hb, style, extra; } Look;   /* style: 0 short hair, 1 long, 2 bald, 3 cap; extra: 1 beard, 2 glasses, 4 bulky */
+static const unsigned char SKIN[4][3] = { { 27, 21, 16 }, { 22, 16, 11 }, { 15, 10, 7 }, { 29, 24, 20 } };
+static const unsigned char SHIRTS[10][3] = { { 24, 6, 6 }, { 6, 10, 22 }, { 26, 26, 25 }, { 6, 18, 9 }, { 26, 20, 4 }, { 18, 8, 22 }, { 8, 20, 22 }, { 26, 12, 4 }, { 10, 10, 12 }, { 22, 14, 18 } };
+static const unsigned char PANTS[5][3] = { { 5, 6, 10 }, { 4, 4, 5 }, { 13, 10, 7 }, { 9, 10, 12 }, { 7, 12, 8 } };
+static const unsigned char HAIRS[5][3] = { { 3, 2, 2 }, { 9, 5, 2 }, { 18, 13, 5 }, { 24, 24, 24 }, { 12, 4, 2 } };
+static Look random_look(void)
+{
+    Look l; int s = rndi(10), p = rndi(5), k = rndi(4), h = rndi(5);
+    l.sr = SHIRTS[s][0]; l.sg = SHIRTS[s][1]; l.sb = SHIRTS[s][2]; l.pr = PANTS[p][0]; l.pg = PANTS[p][1]; l.pb = PANTS[p][2]; l.skin = (unsigned char)k;
+    l.hr = HAIRS[h][0]; l.hg = HAIRS[h][1]; l.hb = HAIRS[h][2]; l.style = (unsigned char)rndi(4); l.extra = (unsigned char)((rndi(6) == 0 ? 1 : 0) | (rndi(5) == 0 ? 2 : 0)); return l;
+}
+#define LK(sr, sg, sb, pr, pg, pb, sk, hr, hg, hb, st, ex) { sr, sg, sb, pr, pg, pb, sk, hr, hg, hb, st, ex }
+static const Look L_AUSTIN = LK(6, 18, 9, 5, 6, 12, 1, 3, 2, 2, 0, 0), L_COP = LK(5, 8, 20, 3, 4, 9, 0, 3, 2, 2, 3, 0);
+typedef struct { const char *name; Look look; } Named;
+static const Named NAMED[] = {
+    { "MR. SHARMA", LK(24, 20, 10, 8, 8, 9, 1, 24, 24, 24, 0, 2) }, { "PANDIT-JI", LK(28, 15, 3, 28, 14, 3, 1, 24, 24, 24, 2, 1) }, { "DR. VANE", LK(8, 5, 12, 4, 4, 6, 0, 3, 2, 3, 1, 2) },
+    { "STEVE", LK(26, 26, 25, 5, 6, 12, 3, 12, 6, 2, 0, 1) }, { "MOM", LK(24, 14, 18, 9, 8, 11, 1, 16, 16, 16, 1, 0) }, { "HARLAN PRICE", LK(7, 7, 8, 5, 5, 6, 3, 18, 18, 18, 0, 0) },
+    { "TEO", LK(18, 4, 4, 5, 6, 10, 2, 2, 1, 1, 3, 0) }, { "DANI", LK(26, 8, 10, 6, 8, 14, 0, 10, 4, 2, 1, 0) }, { "BEN", LK(9, 13, 20, 8, 8, 9, 2, 3, 2, 2, 0, 3) },
+    { "SAMURAI", LK(7, 9, 20, 8, 9, 12, 3, 14, 6, 3, 0, 5) }, { "GRAVE", LK(5, 5, 6, 4, 4, 6, 3, 4, 4, 5, 3, 0) }, { "THE EXTRA", LK(22, 22, 22, 10, 10, 10, 3, 8, 6, 4, 0, 0) },
+    { "RHETT", LK(12, 18, 12, 6, 8, 10, 0, 18, 13, 5, 0, 1) }, { "DR. MARROW", LK(20, 20, 18, 6, 6, 8, 3, 24, 24, 24, 2, 3) }, { "MRS. OKAFOR", LK(18, 8, 14, 8, 6, 8, 2, 20, 20, 20, 1, 0) },
+    { "DR. ANAND", LK(26, 26, 26, 8, 8, 10, 1, 3, 2, 2, 0, 2) }, { "REBECCA", LK(26, 12, 12, 7, 10, 18, 0, 20, 13, 4, 1, 0) },
+};
+static const Look *named_look(const char *n) { for (unsigned i = 0; i < sizeof NAMED / sizeof NAMED[0]; i++) if (!strcmp(NAMED[i].name, n)) return &NAMED[i].look; return 0; }
+static u16 flatc(int r, int g, int b, float d) { return shade_col(r, g, b, light_k() * 0.9f + 0.1f, d); }
+static void draw_person(float x, float z, float yaw, float walk, float speed, const Look *lk, int down)
+{
+    float d = dist3(x, 1, z); if (d > 70) return;
+    float sw = speed > 0.01f ? f_sin(walk) * 0.75f : 0, w = (lk->extra & 4) ? 1.3f : 1.0f; const unsigned char *sk = SKIN[lk->skin & 3];
+    if (down) { cuboid(x, 0, z, yaw, 0, 0, 0, 0, 0, 0, 0.18f, 0, 0.3f, 0.18f, 0.85f, lk->sr, lk->sg, lk->sb); return; }
+    int pr = lk->pr, pg = lk->pg, pb = lk->pb;
+    cuboid(x, 0, z, yaw, 0, 0, 0.9f, 0, sw, -0.12f * w, -0.45f, 0, 0.1f * w, 0.45f, 0.11f * w, pr, pg, pb);
+    cuboid(x, 0, z, yaw, 0, 0, 0.9f, 0, -sw, 0.12f * w, -0.45f, 0, 0.1f * w, 0.45f, 0.11f * w, pr, pg, pb);
+    cuboid(x, 0, z, yaw, 0, -0.12f * w, 0.9f, 0, sw, 0, -0.88f, 0.04f, 0.11f * w, 0.05f, 0.15f, 3, 3, 3);       /* shoes */
+    cuboid(x, 0, z, yaw, 0, 0.12f * w, 0.9f, 0, -sw, 0, -0.88f, 0.04f, 0.11f * w, 0.05f, 0.15f, 3, 3, 3);
+    cuboid(x, 0, z, yaw, 0, 0, 0, 0, 0, 0, 1.2f, 0, 0.26f * w, 0.32f, 0.14f * w, lk->sr, lk->sg, lk->sb);
+    cuboid(x, 0, z, yaw, 0, 0.35f * w, 1.45f, 0, -sw, 0, -0.28f, 0, 0.07f * w, 0.3f, 0.08f * w, lk->sr, lk->sg, lk->sb);
+    cuboid(x, 0, z, yaw, 0, -0.35f * w, 1.45f, 0, sw, 0, -0.28f, 0, 0.07f * w, 0.3f, 0.08f * w, lk->sr, lk->sg, lk->sb);
+    cuboid(x, 0, z, yaw, 0, 0.35f * w, 1.45f, 0, -sw, 0, -0.6f, 0, 0.065f * w, 0.07f, 0.075f * w, sk[0], sk[1], sk[2]);      /* hands */
+    cuboid(x, 0, z, yaw, 0, -0.35f * w, 1.45f, 0, sw, 0, -0.6f, 0, 0.065f * w, 0.07f, 0.075f * w, sk[0], sk[1], sk[2]);
+    cuboid(x, 0, z, yaw, 0, 0, 1.58f, 0, 0, 0, 0.17f, 0, 0.07f, 0.06f, 0.07f, sk[0] * 9 / 10, sk[1] * 9 / 10, sk[2] * 9 / 10);   /* neck */
+    cuboid(x, 0, z, yaw, 0, 0, 1.58f, 0, 0, 0, 0.42f, 0, 0.15f, 0.16f, 0.14f, sk[0], sk[1], sk[2]);                                /* head */
+    if (lk->style != 2) cuboid(x, 0, z, yaw, 0, 0, 1.58f, 0, 0, 0, 0.62f, -0.01f, 0.165f, lk->style == 3 ? 0.05f : 0.06f, 0.15f, lk->hr, lk->hg, lk->hb);   /* hair top / cap */
+    if (lk->style == 1) cuboid(x, 0, z, yaw, 0, 0, 1.58f, 0, 0, 0, 0.45f, -0.12f, 0.165f, 0.2f, 0.05f, lk->hr, lk->hg, lk->hb);          /* long hair */
+    if (lk->style == 3) cuboid(x, 0, z, yaw, 0, 0, 1.58f, 0, 0, 0, 0.58f, 0.2f, 0.14f, 0.025f, 0.09f, lk->hr, lk->hg, lk->hb);            /* cap brim */
+    cuboid(x, 0, z, yaw, 0, -0.065f, 1.58f, 0, 0, 0, 0.45f, 0.145f, 0.025f, 0.03f, 0.01f, 2, 2, 3); cuboid(x, 0, z, yaw, 0, 0.065f, 1.58f, 0, 0, 0, 0.45f, 0.145f, 0.025f, 0.03f, 0.01f, 2, 2, 3);   /* eyes */
+    if (lk->extra & 1) cuboid(x, 0, z, yaw, 0, 0, 1.58f, 0, 0, 0, 0.3f, 0.1f, 0.14f, 0.07f, 0.06f, lk->hr, lk->hg, lk->hb);                     /* beard */
+    if (lk->extra & 2) cuboid(x, 0, z, yaw, 0, 0, 1.58f, 0, 0, 0, 0.46f, 0.155f, 0.14f, 0.025f, 0.01f, 2, 2, 4);                                /* glasses */
+}
+static void shadow_at(float x, float z, float rx, float rz, float yaw)
+{
+    float d = dist3(x, 0, z); if (d > 60) return; float s = f_sin(yaw), c = f_cos(yaw); u16 col = shade_col(2, 3, 2, light_k() * 0.5f, d);
+    V3 p[4]; float ex[4] = { -rx, rx, rx, -rx }, ez[4] = { -rz, -rz, rz, rz };
+    for (int i = 0; i < 4; i++) p[i] = v3(x + ex[i] * c + ez[i] * s, 0.02f, z - ex[i] * s + ez[i] * c); g_noz = 1; poly3(p, 4, col); g_noz = 0;
+}
+
+/* ================= peds, cars, police ================= */
+typedef struct { float x, z, a, speed, anim; Look look; int kind, timer, down, flee, active, talk; } Ped;       /* kind 0 pedestrian, 1 cop */
+typedef struct { float x, z, a, speed; int color, driver, active, parked, cop, dir, stuck, locked, kindc; } Car;     /* driver -1 none 0 player 1 npc; kindc 0 sedan 1 pickup */
+#define MAX_PEDS 12
+#define MAX_CARS 10
+static Ped peds[MAX_PEDS]; static Car cars[MAX_CARS];
+static const unsigned char CARCOL[8][3] = { { 6, 10, 24 }, { 24, 4, 4 }, { 26, 26, 25 }, { 4, 4, 5 }, { 24, 22, 4 }, { 6, 18, 8 }, { 18, 18, 20 }, { 22, 10, 4 } };
+static int lane_dir(int k) { switch (k) { case T_ROAD_HS: return 0; case T_ROAD_HN: return 1; case T_ROAD_VW: return 2; case T_ROAD_VE: return 3; } return -1; }
+static const int DXI[4] = { 1, -1, 0, 0 }, DZI[4] = { 0, 0, 1, -1 }, RIGHTI[4] = { 2, 3, 1, 0 }, LEFTI[4] = { 3, 2, 0, 1 };
+static float d2(float ax, float az, float bx, float bz) { return (ax - bx) * (ax - bx) + (az - bz) * (az - bz); }
+static int drivable(int k) { return k >= 0 && k != T_WATER && k < GROUND_KINDS; }
+static int find_cell(int walk, float nx, float nz, float rmin, float rmax, float *ox, float *oz, int *od)
+{
+    for (int t = 0; t < 40; t++)
+    {   float a = rndf() * 6.2832f, r = rmin + rndf() * (rmax - rmin); int cx = (int)floori((nx + f_cos(a) * r) / CS), cy = (int)floori((nz + f_sin(a) * r) / CS);
+        if (cx < 0 || cy < 0 || cx >= WORLD_W || cy >= WORLD_H) continue; int k = world_grid[cy][cx];
+        if (walk ? (k == T_SIDEWALK) : (lane_dir(k) >= 0)) { *ox = (cx + 0.5f) * CS; *oz = (cy + 0.5f) * CS; if (od) *od = lane_dir(k); return 1; }
+    }
+    return 0;
+}
+static void spawn_ped(Ped *p, int kind)
+{
+    float x, z; if (!find_cell(1, p_x, p_z, kind ? 30 : 22, kind ? 45 : 60, &x, &z, 0)) return;
+    memset(p, 0, sizeof *p); p->x = x + (rndf() - 0.5f) * 3; p->z = z + (rndf() - 0.5f) * 3; p->a = rndf() * 6.2832f; p->kind = kind; p->look = kind ? L_COP : random_look(); p->active = 1; p->talk = rndi(1000);
+}
+static void spawn_car(Car *c, int cop)
+{
+    float x, z; int d; if (!find_cell(0, p_x, p_z, cop ? 40 : 40, cop ? 70 : 90, &x, &z, &d)) return;
+    for (int i = 0; i < MAX_CARS; i++) if (cars[i].active && d2(cars[i].x, cars[i].z, x, z) < 100) return;
+    memset(c, 0, sizeof *c); c->x = x; c->z = z; c->dir = d; c->a = f_atan2((float)DZI[d], (float)DXI[d]); c->speed = 8; c->color = cop ? 2 : rndi(8); c->driver = 1; c->active = 1; c->cop = cop; c->kindc = rndi(4) == 0;
+}
+static void crime(float stars) { if (wanted < stars) wanted = stars; else wanted += 0.5f; if (wanted > 5) wanted = 5; crime_clock = 0; }
+static void clear_wanted(void) { wanted = 0; for (int i = 0; i < MAX_PEDS; i++) if (peds[i].kind == 1) peds[i].active = 0; for (int i = 0; i < MAX_CARS; i++) if (cars[i].cop && i != in_car) cars[i].active = 0; }
+static void place_player(float x, float z, float yaw) { p_x = x; p_z = z; p_yaw = yaw; cam_yaw = yaw; p_speed = 0; }
+
+static void car_draw(const Car *c)
+{
+    float d = dist3(c->x, 1, c->z); if (d > 90) return; float yaw = PI_H / 2 - c->a, night = night_amt();
+    int r = CARCOL[c->color][0], g = CARCOL[c->color][1], b = CARCOL[c->color][2]; if (c->cop) { r = 3; g = 3; b = 4; }
+    shadow_at(c->x, c->z, 1.0f, 2.0f, yaw);
+    #define CP(lx, ly, lz, hx, hy, hz, rr, gg, bb) cuboid(c->x, 0, c->z, yaw, 0, 0, 0, 0, 0, lx, ly, lz, hx, hy, hz, rr, gg, bb)
+    CP(0, 0.6f, 0, 0.92f, 0.32f, 2.1f, r, g, b);
+    if (c->cop) CP(0, 0.65f, 0, 0.94f, 0.12f, 2.12f, 26, 26, 26);
+    if (c->kindc && !c->cop) { CP(0, 1.1f, 0.9f, 0.84f, 0.3f, 0.7f, r, g, b); CP(0, 0.95f, -0.9f, 0.86f, 0.1f, 0.95f, r * 3 / 4, g * 3 / 4, b * 3 / 4); }
+    else { CP(0, 1.12f, -0.2f, 0.8f, 0.3f, 1.05f, r, g, b); CP(0, 1.14f, 0.82f, 0.74f, 0.2f, 0.02f, 4, 6, 9); CP(0, 1.14f, -1.24f, 0.74f, 0.2f, 0.02f, 4, 6, 9); CP(0.81f, 1.14f, -0.2f, 0.02f, 0.2f, 0.85f, 4, 6, 9); CP(-0.81f, 1.14f, -0.2f, 0.02f, 0.2f, 0.85f, 4, 6, 9); }
+    CP(0.95f, 0.26f, 1.35f, 0.07f, 0.26f, 0.3f, 2, 2, 2); CP(-0.95f, 0.26f, 1.35f, 0.07f, 0.26f, 0.3f, 2, 2, 2); CP(0.95f, 0.26f, -1.35f, 0.07f, 0.26f, 0.3f, 2, 2, 2); CP(-0.95f, 0.26f, -1.35f, 0.07f, 0.26f, 0.3f, 2, 2, 2);
+    int lit = night > 0.3f; CP(0.62f, 0.7f, 2.12f, 0.2f, 0.08f, 0.03f, lit ? 31 : 26, lit ? 30 : 26, lit ? 20 : 18); CP(-0.62f, 0.7f, 2.12f, 0.2f, 0.08f, 0.03f, lit ? 31 : 26, lit ? 30 : 26, lit ? 20 : 18);
+    CP(0.62f, 0.7f, -2.12f, 0.2f, 0.08f, 0.03f, 24, 2, 2); CP(-0.62f, 0.7f, -2.12f, 0.2f, 0.08f, 0.03f, 24, 2, 2);
+    if (c->cop) { int ph = (frames >> 3) & 1; CP(-0.35f, 1.5f, 0, 0.3f, 0.07f, 0.12f, ph ? 31 : 6, 2, ph ? 3 : 4); CP(0.35f, 1.5f, 0, 0.3f, 0.07f, 0.12f, ph ? 6 : 6, 3, ph ? 4 : 31); }
+    #undef CP
+}
+static void car_physics(Car *c, float gas, float brake, float steer, int hand)
+{
+    const float dt = 1.0f / 60.0f; if (gas > 0) c->speed += (c->speed < 0 ? 22 : 11) * gas * dt; if (brake > 0) c->speed -= (c->speed > 0 ? 24 : 8) * brake * dt;
+    if (gas == 0 && brake == 0) c->speed -= c->speed * 0.8f * dt; if (hand) c->speed -= c->speed * 2.2f * dt;
+    float top = c->cop ? 26 : 30; if (c->speed > top) c->speed = top; if (c->speed < -8) c->speed = -8;
+    float grip = f_min(1.0f, f_abs(c->speed) / 6.0f) * (c->speed < 0 ? -1 : 1); c->a += steer * 1.9f * grip * dt * (hand ? 1.7f : 1.0f);
+    float nx = c->x + f_cos(c->a) * c->speed * dt, nz = c->z + f_sin(c->a) * c->speed * dt; int hit = blocked(nx, nz, 1.3f);
+    for (int i = 0; i < MAX_CARS && !hit; i++) { Car *o = &cars[i]; if (o == c || !o->active) continue; if (d2(o->x, o->z, nx, nz) < 3.6f * 3.6f) { hit = 1; o->speed += c->speed * 0.3f; } }
+    if (hit) { c->speed = -c->speed * 0.3f; c->stuck++; } else { c->x = nx; c->z = nz; c->stuck = 0; }
+}
+static void traffic_update(Car *c)
+{
+    const float dt = 1.0f / 60.0f;
+    if (c->cop)
+    {   float want = f_atan2(p_z - c->z, p_x - c->x), df = f_wrap(want - c->a); float steer = df > 0.1f ? 1 : df < -0.1f ? -1 : df * 10; float dd = d2(p_x, p_z, c->x, c->z);
+        car_physics(c, dd > 64 ? 1 : 0, dd < 36 ? 1 : 0, steer, 0); if (c->stuck > 20) { c->speed = -6; c->a += 0.8f; c->stuck = 0; } return; }
+    if (c->parked || c->driver != 1) { c->speed *= 0.95f; return; }
+    int cx = (int)floori(c->x / CS), cy = (int)floori(c->z / CS); float ccx = (cx + 0.5f) * CS, ccz = (cy + 0.5f) * CS; int k = kind_at(c->x, c->z), ld = lane_dir(k);
+    if (ld >= 0 && ld != c->dir && (ld == RIGHTI[c->dir] || ld == LEFTI[c->dir] || ld == c->dir)) { if (d2(c->x, c->z, ccx, ccz) < 1.5f) c->dir = ld; }
+    if ((k == T_ROAD_X || k == T_CROSS_H || k == T_CROSS_V) && d2(c->x, c->z, ccx, ccz) < 1.0f && c->stuck != -cx * 64 - cy)
+    {   c->stuck = -cx * 64 - cy; int r = RIGHTI[c->dir]; int ahead = cell_kind(cx + DXI[c->dir], cy + DZI[c->dir]), side = cell_kind(cx + DXI[r], cy + DZI[r]);
+        int can_straight = drivable(ahead) && ahead != T_SIDEWALK && ahead != T_GRASS && ahead != T_GRASS2, can_right = lane_dir(side) == r;
+        if (can_right && (!can_straight || rndf() < 0.3f)) c->dir = r;
+        else if (!can_straight) { int l = LEFTI[c->dir], ls = cell_kind(cx + DXI[l], cy + DZI[l]); if (lane_dir(ls) == l || ls == T_ROAD_X) c->dir = l; else c->dir = RIGHTI[RIGHTI[c->dir]]; }
+        c->x = ccx; c->z = ccz;
+    }
+    if (DXI[c->dir]) c->z += (ccz - c->z) * 0.1f; else c->x += (ccx - c->x) * 0.1f;
+    c->a = f_atan2((float)DZI[c->dir], (float)DXI[c->dir]);
+    float want = 10, fx = (float)DXI[c->dir], fz = (float)DZI[c->dir];
+    for (int i = 0; i < MAX_CARS; i++) { Car *o = &cars[i]; if (o == c || !o->active) continue; float dx = o->x - c->x, dz = o->z - c->z, along = dx * fx + dz * fz, across = f_abs(dx * fz - dz * fx); if (along > 0 && along < 9 && across < 2.5f) want = 0; }
+    { float dx = p_x - c->x, dz = p_z - c->z, along = dx * fx + dz * fz, across = f_abs(dx * fz - dz * fx); if (along > 0 && along < 7 && across < 2.2f) want = 0; }
+    c->speed += (want - c->speed) * 2.0f * dt;
+    float nx = c->x + fx * c->speed * dt, nz = c->z + fz * c->speed * dt; int nk = kind_at(nx, nz);
+    if (!drivable(nk) || nk == T_SIDEWALK || nk == T_GRASS || nk == T_GRASS2) { c->dir = RIGHTI[RIGHTI[c->dir]]; c->speed = 0; return; }
+    c->x = nx; c->z = nz;
+    if (in_car < 0 && c->speed > 6 && d2(c->x, c->z, p_x, p_z) < 3.6f) { health -= 20; h_blip(200, 1); p_x += fz * 2.5f; p_z -= fx * 2.5f; if (blocked(p_x, p_z, P_R)) { p_x -= fz * 2.5f; p_z += fx * 2.5f; } }
+}
+static void move_slide(float *x, float *z, float dx, float dz, float r) { if (!blocked(*x + dx, *z, r)) *x += dx; if (!blocked(*x, *z + dz, r)) *z += dz; }
+static void ped_update(Ped *p)
+{
+    const float dt = 1.0f / 60.0f;
+    if (p->down) { if (--p->timer <= 0) { p->down = 0; p->flee = 300; } return; }
+    float sp = 1.4f, tx, tz;
+    if (p->kind == 1) { tx = p_x; tz = p_z; sp = 4.2f + wanted * 0.35f; if (d2(tx, tz, p->x, p->z) < 1.7f) { sp = 0; busted_clock += dt; } }
+    else if (p->flee > 0) { p->flee--; tx = p->x + (p->x - p_x); tz = p->z + (p->z - p_z); sp = 4.0f; }
+    else { tx = p->x + f_cos(p->a) * 4; tz = p->z + f_sin(p->a) * 4; int k = kind_at(tx, tz); if (!(k == T_SIDEWALK || k == T_CROSS_H || k == T_CROSS_V || k == T_PARKING) || rndf() < 0.004f) { p->a += (rndf() < 0.5f ? 1 : -1) * PI_H / 2; return; } }
+    float a = f_atan2(tz - p->z, tx - p->x); p->a = a; p->speed = sp; float ox = p->x, oz = p->z;
+    move_slide(&p->x, &p->z, f_cos(a) * sp * dt, f_sin(a) * sp * dt, 0.4f); if (p->x == ox && p->z == oz && sp > 0) p->a += PI_H / 2; p->anim += sp * dt * 3.2f;
+}
+
+/* ================= interiors ================= */
+#define ROOM_W 14.0f
+#define ROOM_D 10.0f
+enum { R_LOFT = 300, R_HOTEL, R_SET };
+typedef struct { float x, z, tx, tz, anim, yaw; int state, wait, thief; Look look; } Cust;
+static Cust custs[3]; static float ix, iz, iyaw, ianim, ispeed; static int ring_cust = -1, pending, itotal, ipaid;
+static const char *room_owner(int r) { switch (r) { case 2: return "MR. SHARMA"; case 3: return "PANDIT-JI"; case 8: return "DR. VANE"; case 5: return "DR. ANAND"; case 226: return "MOM"; case 206: return "MRS. OKAFOR"; case 10: return "TEO"; case 9: return "HARLAN PRICE"; case 11: return "GRAVE"; case R_LOFT: return "RHETT"; case R_HOTEL: return "BEN"; case R_SET: return "DR. VANE"; } return 0; }
+static const char *room_owner2(int r) { return r == R_HOTEL ? "SAMURAI" : r == R_SET ? "DR. MARROW" : (const char *)0; }
+static void enter_room(int r, int door)
+{
+    room = r; room_door = door; ix = ROOM_W / 2; iz = ROOM_D - 1.5f; iyaw = PI_H; memset(custs, 0, sizeof custs); ring_cust = -1; dq_n = 0;
+}
+static void leave_room(void)
+{
+    int d = room_door; room = -1;
+    if (d >= 0) { place_player((doors[d].x + 0.5f) * CS, (doors[d].y + 1.9f) * CS, PI_H); cam_yaw = PI_H; p_yaw = PI_H; }
+}
+static void cust_spawn(Cust *c)
+{
+    memset(c, 0, sizeof *c); c->x = ROOM_W / 2; c->z = ROOM_D - 0.8f; c->state = 1; c->tx = 2 + rndf() * 6; c->tz = 2.5f + rndi(3) * 2.2f; c->look = random_look();
+    c->thief = rndf() < (cur_beat == 1 ? 0.55f : 0.2f); if (c->thief) { c->look.style = 3; c->look.sr = 3; c->look.sg = 3; c->look.sb = 4; }
+}
+static int step_to(Cust *c, float sp)
+{
+    float dx = c->tx - c->x, dz = c->tz - c->z, d = f_sqrt(dx * dx + dz * dz); if (d < 0.2f) return 1; c->x += dx / d * sp / 60.0f; c->z += dz / d * sp / 60.0f; c->yaw = f_atan2(dx, dz); c->anim += sp / 60.0f * 3.2f; return 0;
+}
+static void store_sim(unsigned kd)
+{
+    for (int i = 0; i < 3; i++)
+    {   Cust *c = &custs[i];
+        switch (c->state)
+        {   case 0: if (rndi(260) == 0) cust_spawn(c); break;
+            case 1: if (step_to(c, 1.6f)) { c->state = 2; c->wait = 90; } break;
+            case 2: if (--c->wait <= 0) { if (c->thief) { c->state = 5; c->tx = ROOM_W / 2; c->tz = ROOM_D + 0.5f; } else { c->state = 3; c->tx = 10.5f; c->tz = 6.0f; } } break;
+            case 3: if (step_to(c, 1.6f)) c->state = 4; break;
+            case 4: break;
+            case 5: if (step_to(c, 3.6f)) { c->state = 0; say("A THIEF ESCAPED WITH MOON PIES"); shop_rep--; }
+                if ((kd & K_RELOAD) && d2(c->x, c->z, ix, iz) < 4.8f) { c->state = 6; c->wait = 120; caught3++; shop_rep++; h_blip(300, 1); say(caught3 >= 3 && cur_beat == 1 ? "THAT'S THREE" : "GOTCHA. NOT IN MY STORE"); }
+                break;
+            case 6: if (--c->wait <= 0) { c->state = 7; c->tx = ROOM_W / 2; c->tz = ROOM_D + 0.5f; } break;
+            case 7: if (step_to(c, 1.4f)) c->state = 0; break;
+        }
+    }
+    if ((kd & K_KICK) && !dialog_active() && ix > 11.2f && iz > 4 && iz < 8)
+        for (int i = 0; i < 3; i++) if (custs[i].state == 4)
+        {   ring_cust = i; itotal = 2 + rndi(14); ipaid = itotal < 5 ? 5 : itotal < 10 ? 10 : 20; int ch = ipaid - itotal, right = rndi(3); char t[80], o[80], tmp[8]; strcpy(t, "THAT IS $"); itoa_(itotal, tmp); strcat(t, tmp); strcat(t, ". THEY HAND YOU $"); itoa_(ipaid, tmp); strcat(t, tmp); strcat(t, ". CHANGE?");
+            o[0] = 0; for (int k = 0; k < 3; k++) { int v = k == right ? ch : ch + (k < right ? -1 - k : 1 + k); strcat(o, "$"); itoa_(v, tmp); strcat(o, tmp); if (k < 2) strcat(o, "|"); }
+            say_choice("REGISTER", t, o); pending = 1; itotal = itotal * 10 + right; break; }
+}
+static void interior_update(unsigned kd, unsigned kh, int sx, int sy)
+{
+    if (pending && !dialog_active()) { int r = dialog_result(); if (r >= 0) { if (pending == 1 && ring_cust >= 0) { if (r == itotal % 10) { cash += itotal / 10; shop_rep++; say("THANKS. HAVE A GOOD ONE"); h_blip(1400, 0); } else { shop_rep--; say("THAT'S NOT RIGHT... WHATEVER"); } custs[ring_cust].state = 7; custs[ring_cust].tx = ROOM_W / 2; custs[ring_cust].tz = ROOM_D + 0.5f; ring_cust = -1; }
+            else if (pending == 6 && r == 0 && cash >= 2) { cash -= 2; health = health + 15 > 100 ? 100 : health + 15; say("NACHO CHIPS. HEALTH +15"); }
+            else if (pending == 2 && r == 0 && cash >= 3) { cash -= 3; health = 100; say("HOLLER JOLT. HEALTH FULL"); } pending = 0; } }
+    if (dialog_active()) return;
+    float fx = sx / 100.0f, fy = sy / 100.0f; if (kh & K_LEFT) fx = -1; if (kh & K_RIGHT) fx = 1; if (kh & K_UP) fy = 1; if (kh & K_DOWN) fy = -1;
+    float m = f_sqrt(fx * fx + fy * fy);
+    if (m > 0.15f)
+    {   if (m > 1) { fx /= m; fy /= m; } float sp = ((kh & K_ABIL) ? 6.0f : 3.2f) / 60.0f; float nx = ix + fx * sp, nz = iz - fy * sp; int bl = nx < 0.5f || nx > ROOM_W - 0.5f || nz < 0.8f || nz > ROOM_D - 0.3f;
+        if (room == 1) { for (int r = 0; r < 3; r++) if (nx > 1.5f && nx < 8.5f && f_abs(nz - (2.5f + r * 2.2f) + 0.9f) < 0.45f) bl = 1; if (nx > 10.4f && nx < 11.2f && nz > 3.5f && nz < 8.5f) bl = 1; }
+        else if (room == 3 || room == 8 || room == 2 || room == 5) { if (nz < 3.2f && nx > 4 && nx < 10) bl = 1; }
+        if (!bl) { ix = nx; iz = nz; } iyaw = f_atan2(fx, -fy); ispeed = sp * 60; ianim += sp * 3.2f * 3;
+        if (iz > ROOM_D - 0.6f && f_abs(ix - ROOM_W / 2) < 1.4f && fy < 0 && room < 300) { leave_room(); return; }
+    }
+    else ispeed = 0;
+    if (room == 1) store_sim(kd);
+}
+static void flat3(float x0, float y0, float z0, float x1, float y1, float z1, int r, int g, int b) { abox((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2, r, g, b); }
+static void render_room(void)
+{
+    memset(zb, 0, sizeof zb); int fr = 20, fg = 20, fb = 18, wr = 25, wg = 24, wbl = 22, th = room;
+    if (th == 3) { fr = 22; fg = 14; fb = 7; wr = 29; wg = 23; wbl = 15; } if (th == 8 || th == R_SET) { fr = 11; fg = 8; fb = 10; wr = 16; wg = 14; wbl = 16; } if (th == 11) { fr = 5; fg = 4; fb = 9; wr = 8; wg = 6; wbl = 13; }
+    if (th >= 200 && th < 300) { fr = 15; fg = 11; fb = 7; wr = 27; wg = 25; wbl = 22; } if (th == R_HOTEL) { fr = 16; fg = 8; fb = 8; wr = 24; wg = 22; wbl = 19; } if (th == R_LOFT) { fr = 12; fg = 12; fb = 14; wr = 17; wg = 17; wbl = 20; }
+    if (th == 10) { fr = 10; fg = 10; fb = 11; wr = 18; wg = 18; wbl = 17; } if (th == 9) { fr = 24; fg = 22; fb = 20; wr = 28; wg = 28; wbl = 28; }
+    for (int y = 0; y < WH; y++) { u32 c = RGB15(1, 1, 3); c |= c << 16; u32 *row = (u32 *)(wb + y * WW); for (int x = 0; x < WW / 2; x++) row[x] = c; }
+    FOG_R = FOG_G = FOG_B = 2; FOGK = 0.003f; cam_set(ROOM_W / 2, 9.2f, ROOM_D + 8.0f, PI_H, -0.62f);
+    for (int j = 0; j < (int)ROOM_D; j++) for (int i = 0; i < (int)ROOM_W; i++) { int k = (i + j) & 1; g_noz = 1; quad3(v3((float)i, 0, (float)j), v3((float)i, 0, j + 1.0f), v3(i + 1.0f, 0, j + 1.0f), v3(i + 1.0f, 0, (float)j), RGB15(fr + k, fg + k, fb + k)); g_noz = 0; }
+    quad3(v3(0, 0, 0), v3(ROOM_W, 0, 0), v3(ROOM_W, 4.2f, 0), v3(0, 4.2f, 0), RGB15(wr, wg, wbl)); quad3(v3(0, 0, ROOM_D), v3(0, 0, 0), v3(0, 4.2f, 0), v3(0, 4.2f, ROOM_D), RGB15(wr * 9 / 10, wg * 9 / 10, wbl * 9 / 10)); quad3(v3(ROOM_W, 0, 0), v3(ROOM_W, 0, ROOM_D), v3(ROOM_W, 4.2f, ROOM_D), v3(ROOM_W, 4.2f, 0), RGB15(wr * 9 / 10, wg * 9 / 10, wbl * 9 / 10));
+    flat3(0, 3.9f, 0, ROOM_W, 4.2f, 0.1f, wr * 3 / 4, wg * 3 / 4, wbl * 3 / 4); flat3(ROOM_W / 2 - 1.4f, 0, ROOM_D - 0.1f, ROOM_W / 2 + 1.4f, 0.03f, ROOM_D + 0.4f, 24, 5, 5);        /* trim and the exit mat */
+    for (int w = 0; w < 3; w++) flat3(2 + w * 4.2f, 1.6f, 0.02f, 4 + w * 4.2f, 3.2f, 0.06f, 12, 20, 29);
+    if (th == 1) {
+        for (int r = 0; r < 3; r++) { float z = 2.5f + r * 2.2f - 0.9f; flat3(1.5f, 0, z - 0.35f, 8.5f, 1.7f, z + 0.35f, 22, 22, 24); for (int k = 0; k < 7; k++) flat3(1.7f + k, 0.4f + (k & 1) * 0.6f, z - 0.42f, 2.5f + k, 0.75f + (k & 1) * 0.6f, z + 0.42f, (k * 37 % 10) * 3 + 4, (k * 53 % 10) * 3 + 4, (k * 71 % 10) * 3 + 4); }
+        flat3(10.4f, 0, 3.5f, 11.2f, 1.1f, 8.5f, 16, 10, 6); flat3(10.5f, 1.1f, 5.4f, 11.0f, 1.5f, 6.4f, 5, 5, 6); flat3(12.4f, 0, 0.2f, 13.8f, 2.4f, 2.6f, 22, 27, 30); flat3(0.2f, 0, 8, 1.2f, 2.0f, 9.6f, 28, 9, 6);
+        flat3(5, 3.0f, 0.06f, 9, 3.6f, 0.1f, 28, 6, 4);
+    } else if (th == 8 || th == R_SET) { flat3(2, 0, 2, 6, 0.6f, 3.2f, 16, 6, 6); flat3(9, 0, 2, 10.5f, 1.0f, 3.5f, 9, 8, 6); flat3(5, 1.5f, 0.06f, 8, 3.2f, 0.1f, 28, 28, 27); flat3(6.2f, 2.1f, 0.1f, 6.8f, 2.6f, 0.14f, 6, 12, 22); if (th == R_SET) { flat3(1, 0, 6, 3, 2.2f, 7, 6, 6, 8); flat3(11, 0, 6, 13, 2.2f, 7, 6, 6, 8); flat3(5.5f, 0, 1.2f, 8.5f, 0.5f, 2.2f, 24, 20, 8); } }
+    else if (th == 3) { flat3(5, 0, 0.2f, 9, 0.8f, 1.6f, 28, 18, 6); flat3(6.5f, 0.8f, 0.4f, 7.5f, 2.6f, 1.2f, 29, 23, 9); flat3(3, 0, 6, 4, 0.2f, 8, 24, 8, 6); flat3(10, 0, 6, 11, 0.2f, 8, 24, 8, 6); }
+    else if (th == 11) { for (int k = 0; k < 4; k++) flat3(1 + k * 2.5f, 0, 0.2f, 2.6f + k * 2.5f, 2.2f, 1.2f, 6, 6, 10); flat3(8, 0, 5, 12, 0.9f, 7, 12, 8, 5); flat3(1, 0, 5, 3, 0.7f, 8, 10, 5, 12); }
+    else if (th == 10) { flat3(1, 0, 1, 5, 0.4f, 3, 6, 6, 7); flat3(9, 0, 1, 12.5f, 1.1f, 2, 14, 12, 4); for (int k = 0; k < 3; k++) flat3(1 + k * 4.2f, 0, 6, 3.5f + k * 4.2f, 0.9f, 8, 24 - k * 6, 4 + k * 2, 3); }
+    else if (th == 9) { flat3(2, 0, 2, 5, 0.5f, 3, 12, 8, 5); flat3(9, 0, 3, 12, 0.5f, 4.2f, 12, 8, 5); flat3(1, 0, 6, 2.2f, 2.2f, 7, 6, 20, 8); }
+    else if (th == R_HOTEL) { flat3(1, 0, 1, 5, 0.6f, 4, 24, 20, 14); flat3(8, 0, 5, 12, 0.8f, 7, 10, 7, 5); flat3(8, 0.8f, 5.2f, 11.5f, 1.0f, 6.8f, 24, 24, 20); flat3(0.2f, 0.1f, 0.06f, 5.8f, 2.8f, 0.1f, 6, 9, 16); for (int k = 0; k < 6; k++) flat3(0.6f + k * 0.9f, 1.0f + (k & 1) * 0.6f, 0.1f, 0.9f + k * 0.9f, 1.3f + (k & 1) * 0.6f, 0.14f, 28, 6, 6); }
+    else if (th == R_LOFT) { flat3(1, 0, 6, 5, 0.6f, 8, 10, 12, 18); flat3(9, 0, 1, 13, 0.9f, 3, 6, 6, 7); flat3(9.5f, 0.9f, 1.2f, 10.5f, 1.3f, 2, 4, 4, 5); flat3(5, 0, 1, 8, 1.4f, 1.6f, 4, 4, 6); }
+    else flat3(9, 0, 3, 12.5f, 1.1f, 4, 16, 12, 9);
+    if (th >= 200 && th < 300) { flat3(1, 0, 1, 4, 0.7f, 3, 24, 12, 8); flat3(10, 0, 5, 13, 0.5f, 7, 10, 8, 6); }
+    FOGK = 0.0f;
+    draw_person(ix, iz, iyaw, ianim, ispeed, &L_AUSTIN, 0);
+    const char *o = room_owner(th); const Look *lk;
+    if (o && (lk = named_look(o))) draw_person(th == 8 ? 9.7f : th == 3 ? 7.0f : th == R_HOTEL ? 3.0f : th == R_SET ? 7.0f : 10.7f, th == 8 ? 2.6f : th == 3 ? 2.2f : th == R_HOTEL ? 5.5f : th == R_SET ? 4.5f : 3.0f, PI_H, 0, 0, lk, 0);
+    o = room_owner2(th); if (o && (lk = named_look(o))) draw_person(10.0f, 3.5f, PI_H, 0, 0, lk, 0);
+    for (int i = 0; i < 3; i++) if (custs[i].state) draw_person(custs[i].x, custs[i].z, custs[i].yaw, custs[i].anim, (custs[i].state == 2 || custs[i].state == 4) ? 0 : 1, &custs[i].look, custs[i].state == 6);
+    upscale();
+}
+
+/* ================= story engine ================= */
+static const SL *sc_cur; static int sc_wait_choice, sc_skip, ending;
+static const char *SPOT_NAME[SP_N] = { "VAN", "POLE", "LOFTS", "BUS", "HOTEL", "PARK", "GATE", "SET" };
+static const int SPOT_XY[SP_N][2] = { { SPOT_VAN_X, SPOT_VAN_Y }, { SPOT_CAM_POLE_X, SPOT_CAM_POLE_Y + 1 }, { 44, 45 }, { SPOT_BUS_X, SPOT_BUS_Y }, { 48, 45 }, { SPOT_PARK_X + 1, SPOT_PARK_Y }, { SPOT_BASE_GATE_X, SPOT_BASE_GATE_Y - 1 }, { 40, 46 } };
+static int door_for_fac(int fac) { for (int i = 0; i < DOOR_N; i++) if (doors[i].fac == fac) return i; return -1; }
+static int beat_target(float *x, float *z)
+{
+    if (cur_beat >= NBEATS) return 0; const Beat *b = &BEATS[cur_beat];
+    if (b->kind == BK_DOOR || b->kind == BK_THIEVES) { int d = door_for_fac(b->where); if (d < 0) return 0; *x = (doors[d].x + 0.5f) * CS; *z = (doors[d].y + 1.4f) * CS; return 1; }
+    if (b->kind == BK_SPOT || b->kind == BK_DRIVE) { *x = (SPOT_XY[b->where][0] + 0.5f) * CS; *z = (SPOT_XY[b->where][1] + 0.5f) * CS; return 1; }
+    return 0;
+}
+static void next_beat(void) { cur_beat++; if (cur_beat < NBEATS) { char s[48]; strcpy(s, "NEW OBJECTIVE"); say(s); } }
+static void start_script(const SL *s) { sc_cur = s; sc_wait_choice = 0; sc_skip = 0; }
+static void card_begin(int n) { card_n = n; card_t = 0; gs_state = GS_CARD; dq_n = 0; }
+static int script_step(void)       /* returns 1 while a script is running */
+{
+    if (!sc_cur) return 0; if (dialog_active() || card_t < 0) return 1;
+    if (sc_wait_choice) { int r = dialog_result(); if (r < 0) return 1; fl_choice = r; sc_wait_choice = 0; }
+    while (sc_cur->w)
+    {   const SL *e = sc_cur++; if (sc_skip > 0) { sc_skip--; continue; }
+        if (e->w[0] != '@') { say_d(e->w[0] ? e->w : "", e->t); return 1; }
+        const char *c = e->w + 1;
+        if (!strcmp(c, "CARD")) { card_begin(atoi(e->t)); return 1; }
+        else if (!strcmp(c, "CASH")) { int v = atoi(e->t); cash += v; if (cash < 0) cash = 0; char s[32]; strcpy(s, v >= 0 ? "+$" : "-$"); itoa_(v >= 0 ? v : -v, s + 2); say(s); h_blip(1200, 0); }
+        else if (!strcmp(c, "PHONE")) { char from[24]; strncpy(from, e->t, 23); from[23] = 0; char *p = strchr(from, '|'); if (p) { *p = 0; phone_text(from, p + 1 - from + e->t); } }
+        else if (!strcmp(c, "CHOICE")) { say_choice("", "WHAT DO YOU DO?", e->t); sc_wait_choice = 1; return 1; }
+        else if (!strcmp(c, "IF")) { int r = e->t[0] - '0', n = atoi(e->t + 2); if (fl_choice != r) sc_skip = n; }
+        else if (!strcmp(c, "SET")) { if (!strncmp(e->t, "end=", 4)) fl_end = atoi(e->t + 4); else if (!strncmp(e->t, "basq=", 5)) fl_basq = atoi(e->t + 5); }
+        else if (!strcmp(c, "SLEEP")) { game_min = 8 * 60; game_day++; health = 100; clear_wanted(); }
+        else if (!strcmp(c, "ROOM")) { int t = !strcmp(e->t, "loft") ? R_LOFT : !strcmp(e->t, "hotel") ? R_HOTEL : R_SET; enter_room(t, -1); }
+        else if (!strcmp(c, "LEAVE")) { if (room >= 0) { int bd = -1; room = -1; (void)bd; if (cur_beat < NBEATS && BEATS[cur_beat].kind == BK_SPOT) { place_player((SPOT_XY[BEATS[cur_beat].where][0] + 0.5f) * CS, (SPOT_XY[BEATS[cur_beat].where][1] + 1.5f) * CS, PI_H); } else if (room_door >= 0) leave_room(); } }
+        else if (!strcmp(c, "STARS")) { wanted = (float)atoi(e->t); crime_clock = 0; }
+        else if (!strcmp(c, "END")) { gs_state = GS_END; end_t = 0; room = -1; return 1; }
+    }
+    sc_cur = 0; if (room >= 300 && !(cur_beat < NBEATS && BEATS[cur_beat].kind == BK_SPOT)) { }
+    if (room >= 300) { room = -1; if (cur_beat < NBEATS && BEATS[cur_beat].kind == BK_SPOT) place_player((SPOT_XY[BEATS[cur_beat].where][0] + 0.5f) * CS, (SPOT_XY[BEATS[cur_beat].where][1] + 1.5f) * CS, PI_H); }
+    next_beat(); return 0;
+}
+/* what each shop says when it is not the current objective */
+static void ambient_door(int fac, int di)
+{
+    switch (fac)
+    {   case 1: clear_wanted(); say("NEUTRAL GROUND. NOBODY THROWS HANDS"); break;
+        case 2: say_d("MR. SHARMA", "Take some tea masala for your mother. Tell her I said hello."); break;
+        case 3: say_d("PANDIT-JI", "Sit. Have chai. Even the busy road is quiet in here."); break;
+        case 4: say_d("GYM OWNER", "Steve's in the back hitting the bag. Says you should come to ICW Friday. Front row."); break;
+        case 5: say_d("NURSE", "Walk-ins wait. Unless you're bleeding. Are you bleeding?"); break;
+        case 6: say_d("DESK SERGEANT", wanted > 0 ? "You look familiar. Don't go anywhere." : "Lost and found is closed. Everything is lost."); break;
+        case 7: say_d("NURSE", "You're all patched up. Health restored."); health = 100; break;
+        case 8: say_d("DR. VANE", "Same time next week. And Austin... notice who is watching."); break;
+        case 9: say_d("MALL COP", "Towne Center closes at nine. The pretzel place closes whenever it feels like it."); break;
+        case 10: say_choice("CLERK", "Snacks are two bucks. Gas is for cars, which you may or may not own.", "Buy snacks ($2)|Leave"); pending = 6; break;
+        case 11: say_d("JOE", "Shh. I'm on level 9 of Hounds Reloaded. The cameras in here are pointed at ME."); break;
+        default: if (doors[di].fac >= 200) { if (!strcmp(doors[di].name, "MOM")) say_d("MOM", "You're home! Eat something. Don't let the store eat your whole life."); else say_d("MRS. OKAFOR", "The estate sale is next week. Don't touch the clocks."); } break;
+    }
+}
+static void door_enter(int di)
+{
+    int fac = doors[di].fac; enter_room(fac, di);
+    if (cur_beat < NBEATS && BEATS[cur_beat].kind == BK_DOOR && BEATS[cur_beat].where == fac) { start_script(BEATS[cur_beat].script); return; }
+    ambient_door(fac, di);
+}
+static const char *HINT_NONE = "";
+static void story_update(unsigned kd)
+{
+    if (script_step()) return;
+    if (cur_beat >= NBEATS) return;
+    const Beat *b = &BEATS[cur_beat];
+    if (room >= 0) { if (b->kind == BK_THIEVES && room == b->where && caught3 >= b->arg) start_script(b->script); return; }
+    if (b->kind == BK_THIEVES && caught3 >= b->arg && 0) start_script(b->script);
+    float tx, tz;
+    if ((b->kind == BK_SPOT) && beat_target(&tx, &tz) && d2(p_x, p_z, tx, tz) < 5.5f * 5.5f && (kd & K_KICK)) {
+        if (b->where == SP_BUS && cash < b->arg) { say("TICKET IS $100. YOU'RE SHORT"); return; }
+        start_script(b->script); if (b->where == SP_BUS && cash >= b->arg) { }
+        return; }
+    if (b->kind == BK_STARS && wanted <= 0) { if (crime_clock > 0.5f || 1) start_script(b->script); return; }
+    if (b->kind == BK_DRIVE && in_car >= 0 && beat_target(&tx, &tz) && d2(p_x, p_z, tx, tz) < 6.0f * 6.0f) { start_script(b->script); return; }
+    if (b->kind == BK_DOOR && b->arg && cash < b->arg) { }
+    (void)HINT_NONE;
+}
+
+/* ================= outside: the player on foot and in a car ================= */
+static void outside_update(unsigned kd, unsigned kh, int sx, int sy)
+{
+    const float dt = 1.0f / 60.0f; (void)dt;
+    if (kh & K_SL) cam_yaw += 0.035f; if (kh & K_SR) cam_yaw -= 0.035f;
+    float ix_ = sx / 100.0f, iy_ = sy / 100.0f; if (kh & K_LEFT) ix_ = -1; if (kh & K_RIGHT) ix_ = 1; if (kh & K_UP) iy_ = 1; if (kh & K_DOWN) iy_ = -1;
+    if (dialog_active()) { ix_ = iy_ = 0; }
+    if (in_car >= 0)
+    {   Car *c = &cars[in_car]; float steer = ix_; if (steer > 1) steer = 1; if (steer < -1) steer = -1;
+        if (dialog_active()) car_physics(c, 0, 1, 0, 0); else car_physics(c, (kh & K_KICK) ? 1 : 0, (kh & K_RELOAD) ? 1 : 0, steer, (kh & K_FIRE) ? 1 : 0);
+        if (iy_ < -0.5f && !(kh & K_KICK)) car_physics(c, 0, 0, 0, 0);
+        p_x = c->x; p_z = c->z; p_yaw = PI_H / 2 - c->a; p_speed = c->speed;
+        cam_yaw += f_wrap(p_yaw - cam_yaw) * 0.06f;
+        if (f_abs(c->speed) > 5) for (int i = 0; i < MAX_PEDS; i++) { Ped *q = &peds[i]; if (!q->active || q->down) continue; if (d2(q->x, q->z, c->x, c->z) < 4.8f) { q->down = 1; q->timer = 400; q->x += f_cos(c->a) * 3; q->z += f_sin(c->a) * 3; crime(q->kind == 1 ? 3 : 2); h_blip(180, 1); } }
+        if ((kd & K_GREN) && f_abs(c->speed) < 4) { c->driver = -1; c->speed = 0; in_car = -1; float a = c->a + PI_H / 2; p_x = c->x + f_cos(a) * 2.2f; p_z = c->z + f_sin(a) * 2.2f; if (blocked(p_x, p_z, P_R)) { p_x = c->x - f_cos(a) * 2.2f; p_z = c->z - f_sin(a) * 2.2f; } }
+        return;
+    }
+    float mag = f_sqrt(ix_ * ix_ + iy_ * iy_); if (mag > 1) { ix_ /= mag; iy_ /= mag; mag = 1; }
+    if (mag > 0.15f)
+    {   float want = cam_yaw + f_atan2(ix_, iy_); p_yaw += f_wrap(want - p_yaw) * 0.25f; float sp = WALK * mag * ((kh & K_ABIL) ? RUN_MUL : 1.0f); p_speed = sp;
+        float dx = f_sin(p_yaw) * sp, dz = f_cos(p_yaw) * sp; int moved = 0; if (!blocked(p_x + dx, p_z, P_R)) { p_x += dx; moved = 1; } if (!blocked(p_x, p_z + dz, P_R)) { p_z += dz; moved = 1; }
+        if (moved) p_walk += sp * 3.2f; if (iy_ > 0.3f) cam_yaw += f_wrap(p_yaw - cam_yaw) * 0.02f;
+    }
+    else p_speed = 0;
+    if (punch_t > 0) punch_t--;
+    if ((kd & K_RELOAD) && !dialog_active())
+    {   punch_t = 12; for (int i = 0; i < MAX_PEDS; i++) { Ped *q = &peds[i]; if (!q->active || q->down) continue; float dx = q->x - p_x, dz = q->z - p_z; if (dx * dx + dz * dz < 3.2f && dx * f_sin(p_yaw) + dz * f_cos(p_yaw) > 0) { q->down = 1; q->timer = 240; q->speed = 0; crime(q->kind == 1 ? 2 : 1); h_blip(260, 1);
+            for (int j = 0; j < MAX_PEDS; j++) if (peds[j].active && peds[j].kind == 0 && d2(peds[j].x, peds[j].z, q->x, q->z) < 400) peds[j].flee = 300; break; } } }
+    if ((kd & K_GREN) && !dialog_active())
+    {   int best = -1; float bd = 30; for (int i = 0; i < MAX_CARS; i++) { if (!cars[i].active) continue; float d = d2(cars[i].x, cars[i].z, p_x, p_z); if (d < bd) { bd = d; best = i; } }
+        if (best >= 0) { Car *c = &cars[best]; if (c->driver == 1) { for (int j = 0; j < MAX_PEDS; j++) if (!peds[j].active) { spawn_ped(&peds[j], 0); peds[j].x = c->x + 2; peds[j].z = c->z; peds[j].flee = 400; peds[j].active = 1; break; } crime(c->cop ? 3 : 2); } else if (c->locked != 2) crime(1);
+            c->driver = 0; c->parked = 0; in_car = best; p_speed = 0; h_blip(700, 0); } }
+    near_door = -1; { int cx = (int)floori(p_x / CS), cy = (int)floori(p_z / CS); for (int i = 0; i < DOOR_N; i++) if (f_abs(doors[i].x - cx) <= 1 && doors[i].y + 1 >= cy - 1 && doors[i].y + 1 <= cy + 1 && f_abs(doors[i].x - cx) <= 1) near_door = i; }
+    if (near_door >= 0 && !dialog_active() && ((kd & K_KICK) || (p_speed > 0 && f_cos(p_yaw) * 0 + (doors[near_door].y + 0.9f) * CS - p_z > -2.2f && p_z < (doors[near_door].y + 1.0f) * CS && f_sin(p_yaw) * 0 + f_cos(p_yaw) < -0.3f))) { door_enter(near_door); return; }
+    if ((kd & K_KICK) && !dialog_active() && near_door < 0)
+    {   Ped *best = 0; float bd = 6.0f; for (int i = 0; i < MAX_PEDS; i++) { if (!peds[i].active || peds[i].down) continue; float d = d2(peds[i].x, peds[i].z, p_x, p_z); if (d < bd) { bd = d; best = &peds[i]; } }
+        if (best) { static const char *LINES[] = { "Moonlight Holler eggs are back at the park stand. Becca says the hens are spoiled rotten.", "Did you catch ICW last Friday? Steve put Python through the merch table.", "Somebody at Holo Hits got past level 9 on Hounds Reloaded. I don't believe it.", "My cousin works at the Goodwill on Prince Royal. Cliff made her price snow globes in July.", "Joe skated past me yelling about cameras. Then he waved like nothing happened.", "Is it me or is someone always filming outside Quick Mart?", "Dr. Vane's sign says talent consulting. Talent for what?", "Viper Bros at the card store eats quarters. I'm still trying to get the silver chain.", "The mandir has free chai on Sundays. Pandit-ji knows everybody's business.", "Mr. Sharma got robbed. In broad daylight. On South Tacoma Way.", "Mount Rainier's out today. Means the weather's about to turn.", "I-5 traffic is the real final boss.", "You're the Quick Mart guy, right? The coffee's better since you took over." };
+            if (best->kind == 1) say_d("OFFICER", "Keep moving."); else if (wanted >= 1) say_d("PEDESTRIAN", "(They're filming you on their phone.)"); else say_d("PEDESTRIAN", LINES[best->talk % 13]); } }
+}
+static void world_update(void)
+{
+    int nped = night_amt() > 0.5f ? 6 : 10, cops = 0;
+    for (int i = 0; i < MAX_PEDS; i++) { Ped *p = &peds[i]; if (p->active && d2(p->x, p->z, p_x, p_z) > 95 * 95) p->active = 0; if (p->active && p->kind == 1) cops++; }
+    int want_cops = wanted >= 4 ? 3 : wanted >= 2 ? 2 : wanted >= 1.5f ? 1 : 0;
+    for (int i = 0, n = 0; i < MAX_PEDS; i++) { Ped *p = &peds[i]; if (!p->active) { if (cops < want_cops) { spawn_ped(p, 1); cops++; } else if (n < nped && rndi(16) == 0) spawn_ped(p, 0); } if (p->active) { n++; ped_update(p); } }
+    int cc = 0; for (int i = 0; i < MAX_CARS; i++) { Car *c = &cars[i]; if (i == in_car) continue; if (c->active && !c->parked && d2(c->x, c->z, p_x, p_z) > 130 * 130) c->active = 0; if (c->active && c->cop) cc++; }
+    int want_cc = wanted >= 3 ? (wanted >= 4.5f ? 2 : 1) : 0;
+    for (int i = 4; i < MAX_CARS; i++) { Car *c = &cars[i]; if (i == in_car) continue; if (!c->active && rndi(32) == 0) { if (cc < want_cc) { spawn_car(c, 1); cc++; } else spawn_car(c, 0); } if (c->active) traffic_update(c); }
+    for (int i = 0; i < 4; i++) if (i != in_car && cars[i].active && cars[i].driver != 0) cars[i].speed *= 0.9f;
+    crime_clock += 1.0f / 60.0f; if (wanted > 0 && crime_clock > 12.0f) { wanted -= 1; if (wanted < 0) wanted = 0; crime_clock = 0; }
+    if (in_car >= 0 && f_abs(cars[in_car].speed) > 3) busted_clock = 0;
+    if (busted_clock > 1.2f) { busted_clock = 0; cash -= cash / 4; banner("BUSTED", "POLICING AS A GAME MECHANIC", 150); if (in_car >= 0) { cars[in_car].driver = -1; in_car = -1; } clear_wanted(); place_player((SPOT_PD_DOOR_X + 0.5f) * CS, (SPOT_PD_DOOR_Y + 1.6f) * CS, PI_H); }
+    if (wanted == 0) busted_clock = 0;
+    if (health <= 0) { health = 100; cash -= cash / 10; banner("WASTED", "THE SHOW NEVER ENDS", 150); if (in_car >= 0) { cars[in_car].driver = -1; in_car = -1; } clear_wanted(); place_player((SPOT_HOSPITAL_X + 0.5f) * CS, (SPOT_HOSPITAL_Y + 0.6f) * CS, PI_H); }
+    if (health < 100 && rndi(64) == 0) health++;
+}
+static void world_init_actors(void)
+{
+    memset(peds, 0, sizeof peds); memset(cars, 0, sizeof cars);
+    Car *c = &cars[0]; c->x = (SPOT_PICKUP_X + 0.5f) * CS; c->z = (SPOT_PICKUP_Y + 0.5f) * CS; c->a = -PI_H / 2; c->color = 0; c->active = 1; c->parked = 1; c->driver = -1; c->locked = 2; c->kindc = 1;
+    for (int i = 1; i < 4; i++) { c = &cars[i]; c->x = (40 + i * 3) * CS; c->z = (SPOT_MALL_LOT_Y + 0.5f) * CS; c->a = PI_H / 2; c->color = 1 + i; c->active = 1; c->parked = 1; c->driver = -1; }
+}
+
+/* ================= drawing the town ================= */
+static Look NPC_LOOKS_STEVE, NPC_LOOKS_REBECCA;
+static void label3(float x, float y, float z, const char *s, u16 col)      /* storefront names: a screen-space label at a world point (only when facing the front) */
+{
+    float dx = x - camx, dy = y - camy, dz = z - camz; float cz = dx * Fx + dy * Fy + dz * Fz; if (cz < 3 || cz > 52) return; float cx = dx * Rx + dz * Rz, cy = dx * Ux + dy * Uy + dz * Uz;
+    int sx = SW / 2 + (int)(cx / cz * FOCW * 2), sy = SH / 2 - (int)(cy / cz * FOCW * 2); int n = (int)strlen(s); if (sx < n * 4 || sx > SW - n * 4 || sy < 4 || sy > SH - 12) return;
+    txt(sx - n * 4 + 1, sy + 1, s, RGB15(1, 1, 2), 1); txt(sx - n * 4, sy, s, col, 1);
+}
+static void draw_labels(void)
+{
+    for (int i = 0; i < BLD_N; i++) { const bld_t *b = &blds[i]; float zf = (b->y + b->h) * CS; if (camz < zf + 1) continue; float cx = (b->x + b->w * 0.5f) * CS; label3(cx, (b->height > 7 ? 5.3f : 4.3f), zf + 0.3f, facade_name[b->fac], RGB15(31, 31, 22)); }
+}
+static void world_marker(void)
+{
+    float tx, tz; if (!beat_target(&tx, &tz)) return; float bob = f_sin(frames * 0.08f) * 0.3f; float d = dist3(tx, 1, tz); if (d > 140) return;
+    abox(tx, 5.0f + bob, tz, 0.35f, 0.5f, 0.35f, 31, 28, 4); abox(tx, 8.0f, tz, 0.08f, 3.0f, 0.08f, 28, 25, 4); abox(tx, 3.9f + bob, tz, 0.15f, 0.4f, 0.15f, 31, 28, 4);
+}
+/* sky extras: Mount Rainier on the south-east horizon and drifting clouds, painted straight into the world buffer */
+static void sky_extras(void)
+{
+    float k = light_k(); if (k < 0.12f) k = 0.12f; float yh = WH / 2 - FOCW * 0.245f; const float az = 0.9f;
+    for (int x = 0; x < WW; x++)
+    {   float a = cam_yaw + (x - WW / 2) / (float)FOCW, dd = f_wrap(a - az), ad = f_abs(dd); if (ad > 0.34f) continue;
+        float h = (1.0f - ad / 0.34f) * 26.0f; h += f_sin(dd * 38.0f) * 1.6f + f_sin(dd * 91.0f) * 0.7f; if (ad < 0.04f) h += 3.0f; int top = (int)(yh - h); if (top < 0) top = 0;
+        for (int y = top; y < (int)yh && y < WH; y++) { int snow = (yh - y) > h * 0.55f; int r = snow ? 29 : 11, g = snow ? 30 : 13, b = snow ? 31 : 19; if (!snow && ((x + y) & 3) == 0) { r -= 1; g -= 1; } wb[y * WW + x] = shade_col(r, g, b, k, 0.0f); }
+    }
+    float night = night_amt(); if (night > 0.7f) return;
+    for (int c = 0; c < 5; c++)
+    {   float az2 = c * 1.3f + game_min * 0.0006f, dd = f_wrap(az2 - cam_yaw); if (f_abs(dd) > 0.7f) continue; int cx = WW / 2 + (int)(dd * FOCW), cy = (int)(yh - 38 - (c * 7) % 16), w = 14 + (c * 5) % 12;
+        for (int row = -2; row <= 2; row++) { int ww = w - row * row * 2; for (int x = cx - ww; x <= cx + ww; x++) if (x >= 0 && x < WW && cy + row >= 0 && cy + row < WH) { int cr = row < 1 ? 29 : 22, cg = row < 1 ? 29 : 23, cb = row < 1 ? 30 : 27; wb[(cy + row) * WW + x] = shade_col(cr, cg, cb, k, 0.0f); } }
+    }
+}
+static void render_world2(void)
+{
+    memset(zb, 0, sizeof zb); draw_sky(); sky_extras();
+    float cb = CAM_BACK + (in_car >= 0 ? 2.0f : 0); while (cb > 1.5f && blocked(p_x - f_sin(cam_yaw) * cb, p_z - f_cos(cam_yaw) * cb, 0.5f)) cb -= 0.5f; hide_player = cb < 2.6f && in_car < 0;
+    float lx = p_x - f_sin(cam_yaw) * cb, lz = p_z - f_cos(cam_yaw) * cb; cam_set(lx, CAM_UP * (0.55f + 0.45f * cb / CAM_BACK) + (in_car >= 0 ? 0.6f : 0), lz, cam_yaw, -0.24f);
+    int pcx = (int)floori(lx / CS), pcy = (int)floori(lz / CS), x0 = pcx - VIEW_CELLS, x1 = pcx + VIEW_CELLS, y0 = pcy - VIEW_CELLS, y1 = pcy + VIEW_CELLS; if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 >= WORLD_W) x1 = WORLD_W - 1; if (y1 >= WORLD_H) y1 = WORLD_H - 1;
+    float vr2 = (VIEW_CELLS * CS) * (VIEW_CELLS * CS);
+    for (int cy = y0; cy <= y1; cy++) for (int cx = x0; cx <= x1; cx++) { float dx = (cx + 0.5f) * CS - lx, dz = (cy + 0.5f) * CS - lz; if (dx * Fx + dz * Fz < -CS * 1.5f || dx * dx + dz * dz > vr2) continue; ground_cell(cx, cy); }
+    if (in_car < 0) shadow_at(p_x, p_z, 0.5f, 0.35f, p_yaw);
+    for (int i = 0; i < MAX_PEDS; i++) if (peds[i].active) shadow_at(peds[i].x, peds[i].z, 0.5f, 0.35f, PI_H / 2 - peds[i].a);
+    for (int cy = y0; cy <= y1; cy++) for (int cx = x0; cx <= x1; cx++) { int k = world_grid[cy][cx]; if (k < T_TREE || k == T_BUILDING || k == T_HOUSE) continue; float dx = (cx + 0.5f) * CS - lx, dz = (cy + 0.5f) * CS - lz; if (dx * Fx + dz * Fz < -CS || dx * dx + dz * dz > vr2) continue; prop_at(k, cx, cy); }
+    for (int i = 0; i < HOUSE_N; i++) { float cx = houses[i][0] * CS + CS, cz = houses[i][1] * CS + CS, dx = cx - lx, dz = cz - lz; if (dx * dx + dz * dz > 110.0f * 110.0f) continue; house_at(houses[i][0], houses[i][1]); }
+    for (int i = 0; i < BLD_N; i++) building_at(i);
+    for (int i = 0; i < MAX_CARS; i++) if (cars[i].active) car_draw(&cars[i]);
+    for (int i = 0; i < MAX_PEDS; i++) if (peds[i].active) draw_person(peds[i].x, peds[i].z, PI_H / 2 - peds[i].a, peds[i].anim, peds[i].speed, &peds[i].look, peds[i].down);
+    { float sx = (SPOT_STEVE_X + 0.5f) * CS, sz = (SPOT_STEVE_Y + 0.5f) * CS; draw_person(sx, sz, PI_H / 2, 0, 0, named_look("STEVE"), 0); }
+    { float sx = (SPOT_MH_STAND_X + 0.5f) * CS, sz = (SPOT_MH_STAND_Y + 1.6f) * CS; draw_person(sx, sz, -PI_H / 2 + PI_H, 0, 0, named_look("REBECCA"), 0); }
+    if (in_car < 0 && !title_mode && !hide_player) draw_person(p_x, p_z, p_yaw, p_walk, p_speed, &L_AUSTIN, 0);
+    world_marker(); upscale(); draw_labels();
+}
+
+/* ================= HUD ================= */
+static void clock_str(char *o) { int h = (int)(game_min / 60), m = (int)game_min % 60, ap = h >= 12; int hh = h % 12; if (!hh) hh = 12; char t[8]; itoa_(hh, t); strcpy(o, t); o += strlen(t); *o++ = ':'; *o++ = '0' + m / 10; *o++ = '0' + m % 10; strcpy(o, ap ? " PM" : " AM"); }
+static void radar(void)
+{
+    const int RX = 8, RY = 164, RS = 64, CELLS = 32, PX = RS / CELLS; rect(RX - 2, RY - 2, RS + 4, RS + 4, RGB15(2, 2, 3)); rect(RX - 1, RY - 1, RS + 2, RS + 2, RGB15(10, 10, 12));
+    int pcx = (int)(p_x / CS), pcy = (int)(p_z / CS);
+    for (int j = 0; j < CELLS; j++) for (int i = 0; i < CELLS; i++)
+    {   int cx = pcx - CELLS / 2 + i, cy = pcy - CELLS / 2 + j; u16 c;
+        if (cx < 0 || cy < 0 || cx >= WORLD_W || cy >= WORLD_H) c = RGB15(2, 3, 2);
+        else { int k = world_grid[cy][cx]; if (k == T_BUILDING) c = RGB15(24, 10, 8); else if (k == T_HOUSE) c = RGB15(18, 14, 12); else if (k == T_WATER) c = RGB15(5, 11, 20); else if (k == T_TREE || k == T_BUSH) c = RGB15(3, 9, 4); else if (k >= T_ROAD_HN && k <= T_ROAD_X) c = RGB15(7, 7, 8); else if (k == T_CROSS_H || k == T_CROSS_V) c = RGB15(12, 12, 12); else if (k == T_SIDEWALK || k == T_PARKING) c = RGB15(15, 15, 15); else if (k == T_SAND) c = RGB15(20, 18, 12); else c = RGB15(7, 15, 6); }
+        rect(RX + i * PX, RY + j * PX, PX, PX, c);
+    }
+    for (int i = 0; i < MAX_PEDS; i++) if (peds[i].active && peds[i].kind == 1) { int bx = RX + (int)((peds[i].x / CS - pcx + CELLS / 2) * PX), by = RY + (int)((peds[i].z / CS - pcy + CELLS / 2) * PX); if (bx > RX && bx < RX + RS - 2 && by > RY && by < RY + RS - 2) rect(bx, by, 2, 2, (frames >> 3) & 1 ? RGB15(31, 4, 4) : RGB15(4, 6, 31)); }
+    float tx, tz; if (beat_target(&tx, &tz)) { float fx = tx / CS - pcx + CELLS / 2, fz = tz / CS - pcy + CELLS / 2; if (fx < 1) fx = 1; if (fx > CELLS - 2) fx = CELLS - 2; if (fz < 1) fz = 1; if (fz > CELLS - 2) fz = CELLS - 2; if ((frames >> 4) & 1) rect(RX + (int)(fx * PX) - 1, RY + (int)(fz * PX) - 1, 4, 4, RGB15(31, 28, 3)); else rect(RX + (int)(fx * PX), RY + (int)(fz * PX), 2, 2, RGB15(31, 28, 3)); }
+    int mx = RX + RS / 2, my = RY + RS / 2; rect(mx - 2, my - 2, 4, 4, RGB15(31, 31, 31)); rect(mx - 1, my - 1, 2, 2, RGB15(4, 24, 4)); txt(RX + RS - 8, RY + 1, "N", RGB15(31, 31, 31), 1);
+}
+static int wrap_text(int x, int y, const char *s, int maxc, u16 col)
+{
+    char line[48]; while (*s) { int n = (int)strlen(s), cut = n > maxc ? maxc : n; if (n > maxc) { while (cut > 0 && s[cut] != ' ') cut--; if (!cut) cut = maxc; } memcpy(line, s, cut); line[cut] = 0; txt(x, y, line, col, 1); y += 10; s += cut; while (*s == ' ') s++; } return y;
+}
+static void hud(void)
+{
+    char t[24], b[48]; rect(236, 8, 78, 34, RGB15(2, 2, 5)); clock_str(t); txt(242, 12, t, RGB15(31, 31, 31), 1); strcpy(b, "DAY "); itoa_(game_day, b + 4); txt(242, 22, b, RGB15(20, 24, 31), 1);
+    b[0] = '$'; itoa_(cash, b + 1); txt(242, 32, b, RGB15(8, 31, 8), 1); rect(236, 44, 78, 5, RGB15(3, 3, 3)); rect(237, 45, (health < 0 ? 0 : health) * 76 / 100, 3, RGB15(31, 6, 6));
+    if (wanted > 0) for (int i = 0; i < 5; i++) { u16 c = (float)i < wanted ? (((frames >> 3) & 1) ? RGB15(31, 6, 6) : RGB15(8, 8, 31)) : RGB15(6, 6, 7); rect(236 + i * 16, 52, 12, 10, c); }
+    if (cur_beat < NBEATS && !dialog_active()) { rect(4, 4, 226, 24, RGB15(1, 1, 4)); wrap_text(8, 7, BEATS[cur_beat].obj, 27, RGB15(31, 28, 6)); }
+    radar();
+    if (in_car >= 0) { char s[16]; strcpy(s, ""); itoa_((int)(f_abs(cars[in_car].speed) * 3.6f), s); strcat(s, " KMH"); rect(236, 200, 78, 12, RGB15(1, 1, 4)); txt(242, 203, s, RGB15(31, 31, 31), 1); }
+    if (msg_t > 0 && !dialog_active()) { int n = (int)strlen(msg); rect(SW / 2 - n * 4 - 6, 190, n * 8 + 12, 14, RGB15(1, 1, 4)); txt_c(SW / 2, 193, msg, RGB15(31, 31, 18), 1); }
+    if (banner_t > 0) { txt_c(SW / 2, 60, banner_a, RGB15(31, 31, 31), 2); txt_c(SW / 2, 82, banner_b, RGB15(22, 26, 31), 1); }
+    if (near_door >= 0 && room < 0 && !dialog_active() && in_car < 0) { char d[48]; strcpy(d, "A: ENTER "); strcat(d, doors[near_door].name); int n = (int)strlen(d); rect(SW / 2 - n * 4 - 6, 172, n * 8 + 12, 14, RGB15(1, 1, 4)); txt_c(SW / 2, 175, d, RGB15(31, 31, 31), 1); }
+    else if (room < 0 && in_car < 0 && !dialog_active() && cur_beat < NBEATS && BEATS[cur_beat].kind == BK_SPOT) { float tx, tz; if (beat_target(&tx, &tz) && d2(p_x, p_z, tx, tz) < 30) { rect(SW / 2 - 40, 172, 80, 14, RGB15(1, 1, 4)); txt_c(SW / 2, 175, "A: TALK", RGB15(31, 31, 31), 1); } }
+    if (room == 1 && !dialog_active()) { char s[48]; strcpy(s, "COUNTER+A RING UP  B TACKLE  CAUGHT "); itoa_(caught3, s + strlen(s)); rect(4, 226, 312, 12, RGB15(1, 1, 4)); txt(8, 228, s, RGB15(26, 26, 31), 1); }
+    if (phone_t > 0 && !dialog_active()) { phone_t--; rect(170, 66, 144, 56, RGB15(2, 2, 6)); rect(171, 67, 142, 10, RGB15(4, 8, 22)); char tt[40]; strcpy(tt, "PHONE: "); strcat(tt, phone_from); txt(176, 69, tt, RGB15(31, 31, 31), 1); wrap_text(176, 82, phone_msg, 17, RGB15(26, 28, 31)); }
+    if (dialog_active())
+    {   Q *q = &dq[dq_h]; int nl = ((int)strlen(q->text) + 35) / 36 + (q->nopt ? q->nopt : 0); int y0 = 230 - 12 - nl * 10; rect(6, y0 - 8, 308, 238 - y0, RGB15(1, 1, 5)); rect(7, y0 - 7, 306, 10, RGB15(6, 6, 16)); txt(12, y0 - 6, q->who, RGB15(31, 28, 6), 1);
+        int y = wrap_text(12, y0 + 6, q->text, 36, RGB15(31, 31, 31));
+        for (int k = 0; k < q->nopt; k++) { char s[40]; strcpy(s, k == dsel ? "> " : "  "); strcat(s, q->opt[k]); txt(20, y, s, k == dsel ? RGB15(31, 28, 6) : RGB15(20, 20, 24), 1); y += 10; }
+        if (!q->nopt && ((frames >> 4) & 1)) txt(296, 224, "v", RGB15(31, 31, 31), 1);
+    }
+}
+static void draw_card(void)
+{
+    for (int i = 0; i < SW * SH; i++) fb[i] = TOPIX(RGB15(1, 1, 2)); int n = card_n > 13 ? 13 : card_n; int y = 78;
+    if (n > 0) { char s[16]; strcpy(s, "CHAPTER "); itoa_(n, s + 8); txt_c(SW / 2, 54, s, RGB15(22, 20, 14), 2); }
+    char buf[48]; const char *p = CH_TITLE[n]; while (*p) { int i = 0; while (*p && *p != '|') buf[i++] = *p++; buf[i] = 0; if (*p == '|') p++; txt_c(SW / 2, y, buf, RGB15(31, 30, 24), 2); y += 20; }
+    y += 14; p = CH_QUOTE[n]; while (*p) { int i = 0; while (*p && *p != '|') buf[i++] = *p++; buf[i] = 0; if (*p == '|') p++; txt_c(SW / 2, y, buf, RGB15(29, 6, 6), 1); y += 11; }
+    if (n == 0) { txt_c(SW / 2, 200, "NOTAREAL GAME STUDIO 2026", RGB15(14, 14, 16), 1); }
+}
+static void draw_end(void)
+{
+    for (int i = 0; i < SW * SH; i++) fb[i] = TOPIX(RGB15(0, 0, 1)); const char *ttl = fl_end == 1 ? "THE THRONE" : fl_end == 2 ? "THE SYMBOLIC" : "THE REAL"; const char *sub = fl_end == 1 ? "THEY WANTED A FACE. YOU BECAME THE SET." : fl_end == 2 ? "YOU WROTE THE LAW. NOBODY WRITES YOU." : "YOU TORE DOWN THE SET. NOW WHO ARE YOU?";
+    int y = 190 - end_t / 2; if (y < 70) y = 70; txt_c(SW / 2, 20, "CONVENIENCE", RGB15(31, 30, 24), 2); txt_c(SW / 2, 40, "STORE 64", RGB15(31, 30, 24), 2); txt_c(SW / 2, y, ttl, RGB15(29, 6, 6), 2); txt_c(SW / 2, y + 26, sub, RGB15(22, 22, 26), 1);
+    txt_c(SW / 2, y + 50, "THE SHOW NEVER ENDS", RGB15(14, 14, 18), 1); txt_c(SW / 2, y + 70, "A NOTAREAL GAME STUDIO GAME  2026", RGB15(14, 14, 16), 1); if (end_t > 240 && ((frames >> 4) & 1)) txt_c(SW / 2, 210, "PRESS START TO KEEP PLAYING", RGB15(31, 31, 31), 1);
+}
+static void shd_c(int x, int y, const char *t, u16 c, int sc) { txt_c(x + sc, y + sc, t, RGB15(1, 1, 2), sc); txt_c(x, y, t, c, sc); }
+static void draw_title(void)
+{
+    int d = door_for_fac(1); float dx = d >= 0 ? (doors[d].x + 0.5f) * CS : (SPOT_START_X + 0.5f) * CS, dz = d >= 0 ? (doors[d].y + 1.0f) * CS : (SPOT_START_Y + 0.5f) * CS;
+    float a = frames * 0.004f; cam_yaw = 3.14159f + f_sin(a) * 0.35f; p_x = dx + 9 * f_sin(a); p_z = dz + 14.0f; game_min = 18 * 60 + 40; title_mode = 1; render_world2(); title_mode = 0;
+    shd_c(SW / 2, 20, "CONVENIENCE", RGB15(31, 30, 24), 3); shd_c(SW / 2, 48, "STORE 64", RGB15(31, 30, 24), 3); shd_c(SW / 2, 78, "THE SHOW NEVER ENDS", RGB15(31, 8, 8), 1);
+    shd_c(SW / 2, 92, "LAKEWOOD, WA", RGB15(24, 28, 31), 1);
+    if ((frames >> 5) & 1) txt_c(SW / 2, 190, "PRESS START", RGB15(31, 31, 31), 1); txt_c(SW / 2, 222, "NOTAREAL GAME STUDIO 2026", RGB15(14, 14, 16), 1);
+}
+static void draw_pause(void)
+{
+    rect(50, 40, 220, 160, RGB15(1, 1, 5)); txt_c(SW / 2, 48, "PAUSED", RGB15(31, 30, 24), 2); int y = 76; static const char *CT[] = { "STICK       WALK / STEER", "C LEFT/RIGHT TURN CAMERA", "L           RUN", "A           TALK / ENTER / GAS", "B           PUNCH / BRAKE / TACKLE", "Z           HANDBRAKE", "R           GET IN / OUT OF A CAR", "START       RESUME" };
+    for (unsigned i = 0; i < sizeof CT / sizeof CT[0]; i++) { txt(60, y, CT[i], RGB15(26, 26, 30), 1); y += 11; }
+}
+
+/* ================= main loop ================= */
+static void update(unsigned kd, unsigned kh, int sx, int sy)
+{
+    frames++; if (msg_t > 0) msg_t--; if (banner_t > 0) banner_t--;
+    if (gs_state == GS_TITLE) { if (kd & K_START) { gs_state = GS_PLAY; game_min = 9 * 60 + 4; p_x = (SPOT_START_X + 0.5f) * CS; p_z = (SPOT_START_Y + 0.5f) * CS; p_yaw = 3.14159f; cam_yaw = 3.14159f; start_script(SC_intro); } return; }
+    if (gs_state == GS_CARD) { card_t++; if (card_t > 300 || (card_t > 30 && (kd & (K_KICK | K_START)))) { gs_state = GS_PLAY; card_t = 0; } return; }
+    if (gs_state == GS_END) { end_t++; if (end_t > 240 && (kd & K_START)) { gs_state = GS_PLAY; cur_beat = NBEATS; } return; }
+    if (pause_t) { if (kd & K_START) pause_t = 0; return; }
+    if ((kd & K_START) && !dialog_active() && !sc_cur) { pause_t = 1; return; }
+    game_min += MIN_PER_SEC / 60.0f; if (game_min >= 1440) { game_min -= 1440; game_day++; }
+    { int had = dialog_active(); dialog_input(kd, kh); if (had) kd &= ~(unsigned)(K_KICK | K_USE | K_START | K_RELOAD); }
+    if (room >= 0) interior_update(kd, kh, sx, sy); else { outside_update(kd, kh, sx, sy); world_update(); }
+    story_update(kd);
+}
+static void render(void)
+{
+    if (gs_state == GS_TITLE) { draw_title(); return; }
+    if (gs_state == GS_CARD) { draw_card(); return; }
+    if (gs_state == GS_END) { draw_end(); return; }
+    if (room >= 0) render_room(); else render_world2();
+    hud(); if (pause_t) draw_pause();
+}
+static void store_run(void)
+{
+    world_init_actors(); rng_s = 12345u; p_x = (SPOT_START_X + 0.5f) * CS; p_z = (SPOT_START_Y + 0.5f) * CS; p_yaw = 3.14159f; cam_yaw = 3.14159f; gs_state = GS_TITLE; cur_beat = 0; h_start();
+    for (;;)
+    {   fb = h_frame(); int steps = h_steps(), sx = 0, sy = 0; unsigned kh = h_keys(); h_stick(&sx, &sy); unsigned kd = kh & ~st_prev; st_prev = kh;
+        for (int s = 0; s < steps; s++) update(s == 0 ? kd : 0, kh, sx, sy);
+        render(); h_present(fb);
+    }
+}

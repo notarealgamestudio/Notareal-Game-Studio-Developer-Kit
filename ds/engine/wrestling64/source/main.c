@@ -9,6 +9,7 @@
 #include "wr64.h"
 #include "akim.h"
 #include "notareal_splash.h"
+#include "nr_present32.h"
 #include "../../w3soft/source/nrg.h"
 
 extern const unsigned char nr_gamedata[];
@@ -793,23 +794,14 @@ static void beep(int hz, int ch) { bf[ch & 1] = hz; bl[ch & 1] = 7; }
 static void hitfx(void) { nz = 8; }
 
 static void present(void) {
-    surface_t *d = display_get();
-    u16 *dst = (u16 *)d->buffer; int stride = d->stride / 2;
-    for (int y = 0; y < SH; y++) {
-        u16 *row = dst + y * stride; const u16 *s = fb + y * SW;
-        for (int x = 0; x < SW; x++) {
-            u16 c = s[x]; row[x] = (u16)(((c & 31) << 11) | (((c >> 5) & 31) << 6) | (((c >> 10) & 31) << 1) | 1);
-        }
-    }
-    data_cache_hit_writeback(d->buffer, d->stride * d->height);
-    display_show(d); snd_fill();
+    nr_present32_bgr555(fb); snd_fill();   /* 32-bit display, see nr_present32.h */
 }
 
 /* ---------------------------------------------------------------- main loop */
 int main(void) {
     debug_init_isviewer(); debug_init_usblog();
     dfs_init(DFS_DEFAULT_LOCATION);
-    display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_DISABLED);
+    display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_DISABLED);
     joypad_init(); audio_init(28800, 4);   /* the AKI cartridges run 28,800 Hz; the DAC divider is 1690 */
     notareal_splash_cpu();
     load_game_data(); load_face_wraps(); fig_tex_hook = fig_emit_tex; fig_gou_hook = fig_emit_gou; save_load(); custom_slot();

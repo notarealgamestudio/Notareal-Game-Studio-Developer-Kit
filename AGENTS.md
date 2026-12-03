@@ -25,7 +25,12 @@ These rules come from the owner and stay in force for every session.
 ## Repository practice
 
 - Work inside this repository only; do not touch sibling worktrees or shared Git configuration.
-- Commit only when asked. Report checks that were run and, just as plainly, anything that was not verified.
+- **Finish every task the owner asks for.** When the work is done and its checks pass, commit it and push it to
+  `main` in the same turn, without waiting to be asked for a commit or a push. The owner asking for a change *is* the
+  authorisation to land it — stopping for a separate "commit" or "push" is leaving the task unfinished. Report checks
+  that were run and, just as plainly, anything that was not verified.
+- Still stop before destructive or hard-to-undo actions the owner has not asked for: deleting files or data,
+  deploying/publishing a site, credentials or payments, force-pushes, or discarding someone else's uncommitted work.
 - Console engines are C and their ROMs are prebuilt. This machine has no BlocksDS / ARM toolchain, so engine-code changes
   cannot be rebuilt into working `.nds`/`.gb` files here; data-only changes (sections the engine already reads) can ship.
   Say which kind a change is instead of implying a ROM was rebuilt.

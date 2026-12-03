@@ -1,0 +1,101 @@
+/* mh_core.h - Moonlight Holler DS game rules in plain C (no libnds): items, inventory/chest containers with drag-drop and trash, the clock, crop plots,
+ * the touch keyboard's text buffer, pins on the map and the save record.  main.c draws and reads input; tests/test_moonlight_core.c checks all of this with the host compiler.
+ * Everything a game maker would change is a table at the top (items, crops, clock speed, prices) so the studio can expose it. */
+#pragma once
+#include <stdint.h>
+#include <string.h>
+
+/* ---------------------------------------------------------------- items */
+enum { IT_NONE, IT_HOE, IT_CAN, IT_TURNIP_SEED, IT_PUMPKIN_SEED, IT_CARROT_SEED, IT_TURNIP, IT_PUMPKIN, IT_CARROT, IT_EGG, IT_HAY, IT_FLOWER, IT_NITEMS };
+enum { K_NONE, K_TOOL, K_SEED, K_CROP, K_GOODS };
+typedef struct { char name[12]; uint8_t kind, stack; uint16_t sell; uint8_t crop; char code[3]; uint16_t col; } MhItem;   /* crop: which crop a seed grows / a crop item is */
+#define RGB5(r, g, b) ((uint16_t)((r) | ((g) << 5) | ((b) << 10) | 0x8000))
+static const MhItem MH_ITEMS[IT_NITEMS] = {
+    { "", K_NONE, 0, 0, 0, "", 0 },
+    { "HOE", K_TOOL, 1, 0, 0, "HO", RGB5(20, 14, 6) },
+    { "WATER CAN", K_TOOL, 1, 0, 0, "WC", RGB5(6, 14, 28) },
+    { "TURNIP SEED", K_SEED, 99, 10, 1, "TS", RGB5(26, 26, 26) },
+    { "PUMPKIN SEED", K_SEED, 99, 25, 2, "PS", RGB5(28, 20, 4) },
+    { "CARROT SEED", K_SEED, 99, 15, 3, "CS", RGB5(28, 14, 4) },
+    { "TURNIP", K_CROP, 99, 35, 1, "TU", RGB5(28, 24, 28) },
+    { "PUMPKIN", K_CROP, 99, 90, 2, "PU", RGB5(31, 17, 2) },
+    { "CARROT", K_CROP, 99, 50, 3, "CA", RGB5(31, 12, 2) },
+    { "EGG", K_GOODS, 99, 20, 0, "EG", RGB5(30, 29, 24) },
+    { "HAY", K_GOODS, 99, 5, 0, "HY", RGB5(26, 24, 8) },
+    { "WILDFLOWER", K_GOODS, 99, 12, 0, "FL", RGB5(28, 10, 24) },
+};
+/* crops: days to grow when watered each day, the item it gives, and how many */
+typedef struct { char name[10]; uint8_t days, yield_item, yield_n; uint16_t col; } MhCrop;
+static const MhCrop MH_CROPS[4] = { { "", 0, 0, 0, 0 }, { "TURNIP", 4, IT_TURNIP, 1, RGB5(24, 20, 26) }, { "PUMPKIN", 8, IT_PUMPKIN, 1, RGB5(30, 16, 2) }, { "CARROT", 5, IT_CARROT, 2, RGB5(30, 12, 2) } };
+
+/* ---------------------------------------------------------------- containers: bag and chests share this */
+#define MH_SLOTS 24
+typedef struct { uint8_t id, n; } MhSlot;
+typedef struct { MhSlot s[MH_SLOTS]; } MhBox;
+static inline int box_add(MhBox *b, int id, int n) {           /* returns how many did NOT fit */
+    if (id <= 0 || id >= IT_NITEMS) return n; int mx = MH_ITEMS[id].stack;
+    for (int i = 0; i < MH_SLOTS && n > 0; i++) if (b->s[i].id == id && b->s[i].n < mx) { int t = mx - b->s[i].n; if (t > n) t = n; b->s[i].n += t; n -= t; }
+    for (int i = 0; i < MH_SLOTS && n > 0; i++) if (!b->s[i].id) { int t = n > mx ? mx : n; b->s[i].id = id; b->s[i].n = t; n -= t; }
+    return n; }
+static inline int box_count(const MhBox *b, int id) { int c = 0; for (int i = 0; i < MH_SLOTS; i++) if (b->s[i].id == id) c += b->s[i].n; return c; }
+static inline int box_take1(MhBox *b, int slot) { if (slot < 0 || slot >= MH_SLOTS || !b->s[slot].id) return 0; int id = b->s[slot].id; if (--b->s[slot].n <= 0) b->s[slot].id = b->s[slot].n = 0; return id; }
+/* drag one slot onto another (possibly in another box): same item merges up to the stack limit, otherwise the two swap; dropping on the source is a no-op */
+static inline int box_drop(MhBox *src, int i, MhBox *dst, int j) {
+    if (i < 0 || j < 0 || i >= MH_SLOTS || j >= MH_SLOTS || !src->s[i].id) return 0; if (src == dst && i == j) return 0;
+    MhSlot *a = &src->s[i], *c = &dst->s[j];
+    if (c->id == a->id) { int mx = MH_ITEMS[a->id].stack, t = mx - c->n; if (t > a->n) t = a->n; c->n += t; a->n -= t; if (a->n <= 0) a->id = a->n = 0; return 1; }
+    MhSlot t = *a; *a = *c; *c = t; return 1; }
+static inline int box_trash(MhBox *b, int i) { if (i < 0 || i >= MH_SLOTS || !b->s[i].id) return 0; b->s[i].id = b->s[i].n = 0; return 1; }
+static inline int box_sell(MhBox *b, int i, int *gold) { if (i < 0 || i >= MH_SLOTS || !b->s[i].id) return 0; *gold += MH_ITEMS[b->s[i].id].sell * b->s[i].n; b->s[i].id = b->s[i].n = 0; return 1; }
+
+/* ---------------------------------------------------------------- clock: 6:00 to 26:00 (2 am); passing out costs the day's tidy-up */
+#define MH_DAY_START 360
+#define MH_DAY_END (26 * 60)
+#define MH_MIN_FRAMES 42            /* video frames per game minute (60 fps: a day is about 14 real minutes) */
+typedef struct { int day, min, sub; } MhClock;
+static inline void clock_init(MhClock *c) { c->day = 1; c->min = MH_DAY_START; c->sub = 0; }
+static inline int clock_tick(MhClock *c) { if (++c->sub >= MH_MIN_FRAMES) { c->sub = 0; if (c->min < MH_DAY_END) c->min++; } return c->min >= MH_DAY_END; }   /* 1 = past bedtime */
+static inline void clock_str(const MhClock *c, char *o) { int h = (c->min / 60) % 24, m = c->min % 60, ap = h >= 12; int h12 = h % 12 ? h % 12 : 12; o[0] = h12 >= 10 ? '1' : ' '; o[1] = '0' + h12 % 10; o[2] = ':'; o[3] = '0' + m / 10; o[4] = '0' + m % 10; o[5] = ap ? 'P' : 'A'; o[6] = 'M'; o[7] = 0; }
+/* daylight 0..32: dark at night, ramps through dawn (5-8) and dusk (17-20) */
+static inline int daylight(int min) { int h10 = min * 10 / 60; if (h10 >= 80 && h10 <= 170) return 32; if (h10 < 50 || h10 > 200) return 6; if (h10 < 80) return 6 + (h10 - 50) * 26 / 30; return 32 - (h10 - 170) * 26 / 30; }
+
+/* ---------------------------------------------------------------- the farm plots */
+#define MH_PW 8
+#define MH_PH 6
+enum { P_GRASS, P_TILLED, P_PLANTED };
+typedef struct { uint8_t state, crop, age, watered; } MhPlot;
+typedef struct { MhPlot p[MH_PW * MH_PH]; } MhFarm;
+static inline int farm_ok(int x, int y) { return x >= 0 && y >= 0 && x < MH_PW && y < MH_PH; }
+static inline int farm_till(MhFarm *f, int x, int y) { if (!farm_ok(x, y)) return 0; MhPlot *p = &f->p[y * MH_PW + x]; if (p->state != P_GRASS) return 0; p->state = P_TILLED; return 1; }
+static inline int farm_plant(MhFarm *f, int x, int y, int seed_item) { if (!farm_ok(x, y) || seed_item <= 0 || seed_item >= IT_NITEMS || MH_ITEMS[seed_item].kind != K_SEED) return 0; MhPlot *p = &f->p[y * MH_PW + x]; if (p->state != P_TILLED) return 0; p->state = P_PLANTED; p->crop = MH_ITEMS[seed_item].crop; p->age = 0; p->watered = 0; return 1; }
+static inline int farm_water(MhFarm *f, int x, int y) { if (!farm_ok(x, y)) return 0; MhPlot *p = &f->p[y * MH_PW + x]; if (p->state == P_GRASS || p->watered) return 0; p->watered = 1; return 1; }
+static inline int farm_ripe(const MhPlot *p) { return p->state == P_PLANTED && p->age >= MH_CROPS[p->crop].days; }
+static inline int farm_harvest(MhFarm *f, int x, int y, int *item, int *n) { if (!farm_ok(x, y)) return 0; MhPlot *p = &f->p[y * MH_PW + x]; if (!farm_ripe(p)) return 0; *item = MH_CROPS[p->crop].yield_item; *n = MH_CROPS[p->crop].yield_n; p->state = P_TILLED; p->crop = p->age = 0; p->watered = 0; return 1; }
+static inline void farm_newday(MhFarm *f) { for (int i = 0; i < MH_PW * MH_PH; i++) { MhPlot *p = &f->p[i]; if (p->state == P_PLANTED && p->watered && p->age < MH_CROPS[p->crop].days) p->age++; p->watered = 0; } }
+
+/* ---------------------------------------------------------------- the touch keyboard (naming yourself, the farm and the animals) */
+#define MH_NAME 12
+typedef struct { char s[MH_NAME + 1]; int len, shift; } MhText;
+static const char MH_KB_ROWS[4][11] = { "QWERTYUIOP", "ASDFGHJKL'", "ZXCVBNM.-!", "0123456789" };
+enum { KB_BACK = 1, KB_SHIFT, KB_SPACE, KB_OK };
+static inline int text_key(MhText *t, int key) {      /* key: ASCII letter, or KB_*; returns 1 when OK is pressed on a non-empty name */
+    if (key == KB_BACK) { if (t->len) t->s[--t->len] = 0; return 0; } if (key == KB_SHIFT) { t->shift ^= 1; return 0; } if (key == KB_OK) return t->len > 0;
+    if (key == KB_SPACE) key = ' '; if (t->len >= MH_NAME || key < 32 || key > 126) return 0;
+    if (key >= 'A' && key <= 'Z' && !(t->shift || t->len == 0 || t->s[t->len - 1] == ' ')) key += 32;     /* capitals at the start of a word, or with shift */
+    t->s[t->len++] = (char)key; t->s[t->len] = 0; if (t->shift) t->shift = 0; return 0; }
+
+/* ---------------------------------------------------------------- map pins (tap the aerial map to mark a spot, tap a pin to remove it) */
+#define MH_PINS 8
+typedef struct { int16_t x, y; uint8_t on, col; } MhPin;
+static inline int pin_toggle(MhPin *p, int x, int y, int radius) { for (int i = 0; i < MH_PINS; i++) if (p[i].on && (p[i].x - x) * (p[i].x - x) + (p[i].y - y) * (p[i].y - y) <= radius * radius) { p[i].on = 0; return -1; }
+    for (int i = 0; i < MH_PINS; i++) if (!p[i].on) { p[i].on = 1; p[i].x = (int16_t)x; p[i].y = (int16_t)y; p[i].col = (uint8_t)(i % 4); return i; } return -2; }
+
+/* ---------------------------------------------------------------- the whole save */
+typedef struct { char magic[4]; uint8_t ver, hr; uint16_t gold; char player[MH_NAME + 1], farm[MH_NAME + 1]; char pig[3][MH_NAME + 1]; MhClock clk; MhBox bag, chest, bin; MhFarm farm_plots; MhPin pins[MH_PINS]; int16_t px, pz; uint8_t tool; } MhSave;
+static inline void save_defaults(MhSave *s) {
+    memset(s, 0, sizeof *s); memcpy(s->magic, "MHDS", 4); s->ver = 1; s->gold = 250; clock_init(&s->clk);
+    box_add(&s->bag, IT_HOE, 1); box_add(&s->bag, IT_CAN, 1); box_add(&s->bag, IT_TURNIP_SEED, 12); box_add(&s->bag, IT_PUMPKIN_SEED, 4); box_add(&s->bag, IT_CARROT_SEED, 6);
+    box_add(&s->chest, IT_HAY, 10); box_add(&s->chest, IT_FLOWER, 3); }
+/* the shipping bin pays out when the day ends */
+static inline int bin_sell_all(MhBox *b) { int g = 0; for (int i = 0; i < MH_SLOTS; i++) if (b->s[i].id) { g += MH_ITEMS[b->s[i].id].sell * b->s[i].n; b->s[i].id = b->s[i].n = 0; } return g; }
+static inline int save_valid(const MhSave *s) { return !memcmp(s->magic, "MHDS", 4) && s->ver == 1 && s->clk.day >= 1 && s->clk.min >= MH_DAY_START && s->clk.min <= MH_DAY_END; }

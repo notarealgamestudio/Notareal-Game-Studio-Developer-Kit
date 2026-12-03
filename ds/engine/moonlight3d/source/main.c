@@ -1,0 +1,336 @@
+// NOTAREAL Game Studio - MOONLIGHT HOLLER DS.  A Stardew-style farm in a real 3D world.
+// Top screen: the 3D farm (libnds GL, flat-shaded boxes in 1/256 m integers).  Bottom screen: the stylus screen - aerial map with pins,
+// bag + chest + shipping bin with drag-and-drop and a trash can, and the touch keyboard used to name yourself, the farm and the guinea pigs.
+// All game rules live in mh_core.h (plain C, host-tested by tests/test_moonlight_core.c).
+#include <nds.h>
+#include <math.h>
+#include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <fat.h>
+#include "font_bin.h"
+#include "splash_bin.h"
+#include "mh_core.h"
+
+void snd_psg_ch(int ch, int duty, int hz, int vol, int pan);
+void snd_noise_ch(int ch, int hz, int vol, int pan);
+void snd_stop(int ch);
+void snd_master(int vol);
+void snd_input(void);
+// Capability stamp, same idea as the other DS engines: the kit reads it out of the ROM.  0x01 touch keyboard, 0x02 bag/chest/bin drag-drop, 0x04 map pins, 0x08 save file
+__attribute__((used)) static const unsigned char NR_CAPS[9] = { 'N', 'R', 'C', 'A', 'P', 'S', '1', 0x0F, 3 };
+
+// ---------------------------------------------------------------- the 2D stylus screen
+static u16 botb[256 * 192], *botv;
+#define COL(r, g, b) RGB15(r, g, b) | BIT(15)
+static void px2(int x, int y, u16 c) { if ((unsigned)x < 256 && (unsigned)y < 192) botb[y * 256 + x] = c; }
+static void rect(int x, int y, int w, int h, u16 c) { for (int j = y; j < y + h; j++) for (int i = x; i < x + w; i++) px2(i, j, c); }
+static void frame(int x, int y, int w, int h, u16 c) { rect(x, y, w, 1, c); rect(x, y + h - 1, w, 1, c); rect(x, y, 1, h, c); rect(x + w - 1, y, 1, h, c); }
+static void text(int x, int y, const char *s, u16 c) { for (; *s; s++, x += 8) { int ch = *s; if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch <= 32 || ch > 127) continue; const u8 *g = font_bin + (ch - 32) * 64; for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) px2(x + i, y + j, c); } }
+static void textc(int cx, int y, const char *s, u16 c) { text(cx - (int)strlen(s) * 4, y, s, c); }
+static void disc(int cx, int cy, int r, u16 c) { for (int j = -r; j <= r; j++) for (int i = -r; i <= r; i++) if (i * i + j * j <= r * r) px2(cx + i, cy + j, c); }
+static int hit(int x, int y, int rx, int ry, int rw, int rh) { return x >= rx && y >= ry && x < rx + rw && y < ry + rh; }
+
+// ---------------------------------------------------------------- world: static solids and scenery (metres; stored as ints in 1/256 m for the GPU)
+typedef struct { float x0, y0, z0, x1, y1, z1; u16 col; u8 solid; } Bx;
+#define MAXBX 160
+static Bx bx[MAXBX]; static int nbx;
+static void add_box(float x0, float y0, float z0, float x1, float y1, float z1, u16 col, int solid) { if (nbx < MAXBX) { Bx b = { x0, y0, z0, x1, y1, z1, col, (u8)solid }; bx[nbx++] = b; } }
+static const float CHEST_X = -8.0f, CHEST_Z = 1.5f, BIN_X = -11.5f, BIN_Z = 1.0f, DOOR_X = -15.0f, DOOR_Z = -3.6f, POND_X = 20.0f, POND_Z = 10.0f, POND_R = 5.0f;
+static const float PEN_X0 = 9.0f, PEN_X1 = 17.0f, PEN_Z0 = 0.0f, PEN_Z1 = 6.0f;
+static const int TREES[][2] = { { -26, -16 }, { -23, -3 }, { -26, 6 }, { -24, 15 }, { -19, 18 }, { -4, 19 }, { 8, 19 }, { 23, 18 }, { 26, 3 }, { 25, -6 }, { 26, -17 }, { 6, -18 }, { -8, -19 }, { -22, -19 }, { 19, -17 }, { -10, 11 }, { 11, 12 }, { 24, -2 }, { -14, 14 } };
+static void build_world(void)
+{
+    nbx = 0;
+    add_box(-20, 0, -12, -10, 4.2f, -4, COL(24, 20, 13), 1);          // farmhouse walls
+    add_box(-20.6f, 4.2f, -12.6f, -9.4f, 5.4f, -3.4f, COL(18, 7, 6), 0);   // roof slab
+    add_box(-16.5f, 5.4f, -9.5f, -13.5f, 6.4f, -6.5f, COL(18, 7, 6), 0);
+    add_box(-15.6f, 0, -4.05f, -14.4f, 2.6f, -3.95f, COL(10, 6, 3), 0);    // door
+    add_box(-19, 1.6f, -4.05f, -17.5f, 3, -3.95f, COL(20, 26, 30), 0); add_box(-12.5f, 1.6f, -4.05f, -11, 3, -3.95f, COL(20, 26, 30), 0);   // windows
+    add_box(12, 0, -14, 22, 5, -5, COL(22, 6, 5), 1); add_box(11.6f, 5, -14.4f, 22.4f, 6.2f, -4.6f, COL(14, 5, 5), 0); add_box(15, 0, -5.05f, 19, 3.6f, -4.95f, COL(26, 24, 20), 0);   // barn
+    add_box(-1.5f, 0, -19, 1.5f, 7, -16, COL(26, 23, 18), 1); add_box(-2, 7, -19.5f, 2, 8, -15.5f, COL(14, 8, 6), 0);       // windmill tower
+    add_box(CHEST_X - 0.7f, 0, CHEST_Z - 0.5f, CHEST_X + 0.7f, 0.9f, CHEST_Z + 0.5f, COL(18, 11, 4), 1); add_box(CHEST_X - 0.75f, 0.9f, CHEST_Z - 0.55f, CHEST_X + 0.75f, 1.1f, CHEST_Z + 0.55f, COL(26, 20, 6), 0);
+    add_box(BIN_X - 0.9f, 0, BIN_Z - 0.7f, BIN_X + 0.9f, 1.0f, BIN_Z + 0.7f, COL(12, 14, 18), 1);                         // shipping bin
+    add_box(-30, -0.02f, -3.6f, 30, 0.02f, -1.4f, COL(15, 14, 12), 0);                                                       // road
+    for (int i = 0; i < (int)(sizeof TREES / sizeof TREES[0]); i++) { float x = (float)TREES[i][0], z = (float)TREES[i][1]; add_box(x - 0.4f, 0, z - 0.4f, x + 0.4f, 2.2f, z + 0.4f, COL(12, 7, 3), 1); add_box(x - 1.6f, 2.2f, z - 1.6f, x + 1.6f, 5, z + 1.6f, COL(4 + (i % 3), 15 + (i % 4), 5), 0); }
+    // pen: four rails of fence, gate gap on the road side
+    add_box(PEN_X0, 0, PEN_Z1 - 0.1f, PEN_X1, 0.9f, PEN_Z1, COL(20, 15, 8), 1); add_box(PEN_X0, 0, PEN_Z0, PEN_X0 + 0.1f, 0.9f, PEN_Z1, COL(20, 15, 8), 1); add_box(PEN_X1 - 0.1f, 0, PEN_Z0, PEN_X1, 0.9f, PEN_Z1, COL(20, 15, 8), 1);
+    add_box(PEN_X0, 0, PEN_Z0, 12, 0.9f, PEN_Z0 + 0.1f, COL(20, 15, 8), 1); add_box(14, 0, PEN_Z0, PEN_X1, 0.9f, PEN_Z0 + 0.1f, COL(20, 15, 8), 1);
+    add_box(PEN_X0 + 0.5f, 0, 4.2f, PEN_X0 + 2.2f, 0.7f, 5.4f, COL(26, 24, 8), 0);                                            // hay
+}
+static int solid_at(float x, float z, float r)
+{
+    if (x < -28 + r || x > 28 - r || z < -20 + r || z > 20 - r) return 1;
+    for (int i = 0; i < nbx; i++) if (bx[i].solid && x + r > bx[i].x0 && x - r < bx[i].x1 && z + r > bx[i].z0 && z - r < bx[i].z1) return 1;
+    float dx = x - POND_X, dz = z - POND_Z; if (dx * dx + dz * dz < (POND_R + r) * (POND_R + r)) return 1;
+    return 0;
+}
+
+// ---------------------------------------------------------------- state
+typedef enum { SC_TITLE, SC_NAME, SC_PLAY, SC_FADE } Scene;
+enum { TAB_MAP, TAB_BAG };
+static MhSave sv; static Scene scene = SC_TITLE; static int tab = TAB_BAG, act = 0, frames = 0, nameStage = 0, haveSave = 0;
+static float px = 0.0f, pz = 4.2f, hd = 0, cam = 0.0f, vx, vz, camOrbit; static int walkAnim;
+static MhText nameBuf; static const char *namePrompt = ""; static int renamePig = -1;
+static enum { VIEW_NONE, VIEW_CHEST, VIEW_BIN } view = VIEW_NONE;
+static struct { float x, z, tx, tz, hd; int wait; } pig[3];
+static char msg[40]; static int msgT;
+static int dragFrom = -1, dragBox = 0, dragX, dragY, dragOn;         // dragBox 0 = bag, 1 = chest/bin
+static char savePath[256]; static int saveOk;
+static int fadeT, fadeDir, fadeNext, passedOut;
+static void say(const char *s) { strncpy(msg, s, sizeof msg - 1); msg[sizeof msg - 1] = 0; msgT = 140; }
+static void blip(int hz, int len) { snd_psg_ch(0, 3, hz, 60, 64); (void)len; }
+static void blip_off(void) { snd_stop(0); }
+static int blipT; static void sfx(int hz, int fr) { blip(hz, fr); blipT = fr; }
+
+// ---------------------------------------------------------------- save
+static int save_write(void) { if (!saveOk || !savePath[0]) return 0; FILE *f = fopen(savePath, "wb"); if (!f) return 0; sv.px = (int16_t)(px * 8); sv.pz = (int16_t)(pz * 8); int ok = fwrite(&sv, sizeof sv, 1, f) == 1; fclose(f); return ok; }
+static int save_read(void) { if (!saveOk || !savePath[0]) return 0; FILE *f = fopen(savePath, "rb"); if (!f) return 0; static MhSave t; int ok = fread(&t, sizeof t, 1, f) == 1; fclose(f); if (!ok || !save_valid(&t)) return 0; sv = t; px = sv.px / 8.0f; pz = sv.pz / 8.0f; return 1; }
+static void save_path(int argc, char **argv) { savePath[0] = 0; if (argc < 1 || !argv[0] || strlen(argv[0]) < 4 || strlen(argv[0]) > 250) return; strcpy(savePath, argv[0]); char *dot = strrchr(savePath, '.'); if (dot) strcpy(dot, ".sav"); else strcat(savePath, ".sav"); }
+
+// ---------------------------------------------------------------- guinea pigs
+static void pigs_init(void) { for (int i = 0; i < 3; i++) { pig[i].x = PEN_X0 + 2.0f + i * 2.2f; pig[i].z = PEN_Z0 + 2.5f + (i % 2) * 1.5f; pig[i].tx = pig[i].x; pig[i].tz = pig[i].z; pig[i].wait = 30 + i * 40; pig[i].hd = i; } }
+static void pigs_step(void)
+{
+    for (int i = 0; i < 3; i++) {
+        if (pig[i].wait > 0) { pig[i].wait--; if (!pig[i].wait) { pig[i].tx = PEN_X0 + 0.6f + (rand() % 100) * 0.068f; pig[i].tz = PEN_Z0 + 0.6f + (rand() % 100) * 0.048f; } continue; }
+        float dx = pig[i].tx - pig[i].x, dz = pig[i].tz - pig[i].z, d = sqrtf(dx * dx + dz * dz);
+        if (d < 0.1f) { pig[i].wait = 50 + rand() % 140; continue; }
+        pig[i].hd = atan2f(dx, dz); pig[i].x += dx / d * 0.04f; pig[i].z += dz / d * 0.04f;
+    }
+}
+
+// ---------------------------------------------------------------- actions
+static int plot_at(float x, float z, int *ix, int *iz) { int i = (int)floorf((x + 8.0f) / 2.0f), j = (int)floorf((z - 5.0f) / 2.0f); if (!farm_ok(i, j)) return 0; *ix = i; *iz = j; return 1; }
+static float dist2(float ax, float az, float bx_, float bz) { return (ax - bx_) * (ax - bx_) + (az - bz) * (az - bz); }
+static void open_view(int v) { view = v; tab = TAB_BAG; dragOn = 0; sfx(700, 4); }
+static void new_day(int fromPassOut)
+{
+    int gold = bin_sell_all(&sv.bin); sv.gold += gold; farm_newday(&sv.farm_plots); sv.clk.day++; sv.clk.min = MH_DAY_START; sv.clk.sub = 0; passedOut = fromPassOut;
+    char b[40]; if (gold) snprintf(b, sizeof b, "SHIPPED %dG", gold); else snprintf(b, sizeof b, fromPassOut ? "YOU PASSED OUT" : "A NEW DAY"); say(b); save_write();
+}
+static void do_action(void)
+{
+    float fx = sinf(hd), fz = cosf(hd), tx = px + fx * 1.3f, tz = pz + fz * 1.3f; int ix, iz; MhSlot *s = &sv.bag.s[act];
+    for (int i = 0; i < 3; i++) if (dist2(px, pz, pig[i].x, pig[i].z) < 2.2f * 2.2f) { renamePig = i; scene = SC_NAME; nameStage = 10 + i; memset(&nameBuf, 0, sizeof nameBuf); strcpy(nameBuf.s, sv.pig[i]); nameBuf.len = (int)strlen(sv.pig[i]); namePrompt = "RENAME YOUR GUINEA PIG"; sfx(1200, 5); return; }
+    if (dist2(px, pz, CHEST_X, CHEST_Z) < 2.6f * 2.6f) { open_view(VIEW_CHEST); return; }
+    if (dist2(px, pz, BIN_X, BIN_Z) < 2.6f * 2.6f) { open_view(VIEW_BIN); return; }
+    if (dist2(px, pz, DOOR_X, DOOR_Z - 1.5f) < 2.6f * 2.6f) { fadeDir = 1; fadeT = 0; fadeNext = 1; scene = SC_FADE; return; }
+    if (plot_at(tx, tz, &ix, &iz)) {
+        MhPlot *p = &sv.farm_plots.p[iz * MH_PW + ix]; int it, n;
+        if (farm_harvest(&sv.farm_plots, ix, iz, &it, &n)) { if (box_add(&sv.bag, it, n) == 0) { char b[40]; snprintf(b, sizeof b, "GOT %d %s", n, MH_ITEMS[it].name); say(b); sfx(1500, 5); } else { say("BAG FULL"); p->state = P_PLANTED; p->crop = (u8)(it == IT_TURNIP ? 1 : it == IT_PUMPKIN ? 2 : 3); p->age = MH_CROPS[p->crop].days; sfx(200, 6); } return; }
+        if (s->id == IT_HOE) { if (farm_till(&sv.farm_plots, ix, iz)) sfx(300, 5); else say("ALREADY TILLED"); return; }
+        if (s->id == IT_CAN) { if (farm_water(&sv.farm_plots, ix, iz)) sfx(900, 5); else say("NOTHING TO WATER"); return; }
+        if (s->id && MH_ITEMS[s->id].kind == K_SEED) { if (farm_plant(&sv.farm_plots, ix, iz, s->id)) { box_take1(&sv.bag, act); sfx(1100, 5); } else say("TILL THE SOIL FIRST"); return; }
+        say("PICK A TOOL IN THE BAG"); return;
+    }
+}
+
+// ---------------------------------------------------------------- 3D drawing: every vertex is an integer in 1/256 m (the DS vertex range is +-8 after the 1/16 scale)
+static int lightf = 32;
+static u16 shade(u16 c, int f) { int r = (c & 31) * f >> 5, g = ((c >> 5) & 31) * f >> 5, b = ((c >> 10) & 31) * f >> 5; return RGB15(r, g, b) | BIT(15); }
+static int M(float m) { return (int)(m * 256.0f); }
+static const u8 LVL[6] = { 32, 27, 22, 29, 24, 14 };
+static const u8 FCE[6][4][3] = { { { 0, 1, 0 }, { 0, 1, 1 }, { 1, 1, 1 }, { 1, 1, 0 } }, { { 0, 0, 1 }, { 1, 0, 1 }, { 1, 1, 1 }, { 0, 1, 1 } }, { { 1, 0, 0 }, { 0, 0, 0 }, { 0, 1, 0 }, { 1, 1, 0 } },
+    { { 1, 0, 1 }, { 1, 0, 0 }, { 1, 1, 0 }, { 1, 1, 1 } }, { { 0, 0, 0 }, { 0, 0, 1 }, { 0, 1, 1 }, { 0, 1, 0 } }, { { 0, 0, 0 }, { 1, 0, 0 }, { 1, 0, 1 }, { 0, 0, 1 } } };
+static void ibox(int x0, int y0, int z0, int x1, int y1, int z1, u16 col)
+{
+    int X[2] = { x0, x1 }, Y[2] = { y0, y1 }, Z[2] = { z0, z1 };
+    for (int f = 0; f < 6; f++) { glColor(shade(col, LVL[f] * lightf / 32)); for (int v = 0; v < 4; v++) glVertex3v16(X[FCE[f][v][0]], Y[FCE[f][v][1]], Z[FCE[f][v][2]]); }
+}
+static void fbox(float x0, float y0, float z0, float x1, float y1, float z1, u16 col) { ibox(M(x0), M(y0), M(z0), M(x1), M(y1), M(z1), col); }
+static void ground_quad(float x0, float z0, float x1, float z1, float y, u16 col) { glColor(shade(col, lightf)); glVertex3v16(M(x0), M(y), M(z0)); glVertex3v16(M(x0), M(y), M(z1)); glVertex3v16(M(x1), M(y), M(z1)); glVertex3v16(M(x1), M(y), M(z0)); }
+static void sky_color(int *r, int *g, int *b)
+{
+    int d = lightf; *r = 2 + (12 * d >> 5); *g = 3 + (20 * d >> 5); *b = 8 + (23 * d >> 5);
+    int m = sv.clk.min; if ((m > 17 * 60 && m < 20 * 60) || (m > 5 * 60 && m < 8 * 60)) { *r += 9; *g += 2; }   // golden hour
+}
+static void draw_person(float x, float z, float ang, int anim, u16 shirt, u16 pants, int tool)
+{
+    glPushMatrix(); glTranslate3f32(M(x), 0, M(z)); glRotateYi((int)(ang * 32768.0f / 6.2831853f));
+    float sw = sinf(anim * 0.35f) * 0.25f;
+    fbox(-0.30f, 0.0f, -0.12f + sw, -0.06f, 0.75f, 0.12f + sw, pants); fbox(0.06f, 0.0f, -0.12f - sw, 0.30f, 0.75f, 0.12f - sw, pants);
+    fbox(-0.34f, 0.75f, -0.18f, 0.34f, 1.40f, 0.18f, shirt); fbox(-0.50f, 0.80f, -0.12f - sw * 0.5f, -0.34f, 1.35f, 0.12f - sw * 0.5f, shirt); fbox(0.34f, 0.80f, -0.12f + sw * 0.5f, 0.50f, 1.35f, 0.12f + sw * 0.5f, shirt);
+    fbox(-0.26f, 1.40f, -0.24f, 0.26f, 1.90f, 0.24f, COL(27, 21, 16)); fbox(-0.28f, 1.78f, -0.26f, 0.28f, 2.0f, 0.26f, COL(6, 6, 10)); fbox(-0.20f, 1.56f, 0.24f, -0.08f, 1.68f, 0.26f, COL(1, 1, 2)); fbox(0.08f, 1.56f, 0.24f, 0.20f, 1.68f, 0.26f, COL(1, 1, 2));
+    if (tool) fbox(0.42f, 0.9f, 0.18f, 0.5f, 1.5f, 0.9f, MH_ITEMS[tool].col);
+    glPopMatrix(1);
+}
+static void draw_pig(int i)
+{
+    static const u16 FUR[3] = { RGB5(28, 20, 10), RGB5(14, 9, 5), RGB5(30, 28, 26) };
+    glPushMatrix(); glTranslate3f32(M(pig[i].x), 0, M(pig[i].z)); glRotateYi((int)(pig[i].hd * 32768.0f / 6.2831853f));
+    float hop = pig[i].wait ? 0.0f : fabsf(sinf(frames * 0.5f + i)) * 0.08f;
+    fbox(-0.22f, hop, -0.32f, 0.22f, 0.36f + hop, 0.28f, FUR[i]); fbox(-0.18f, hop + 0.04f, 0.28f, 0.18f, 0.32f + hop, 0.48f, FUR[i]); fbox(-0.07f, hop + 0.14f, 0.48f, 0.07f, 0.22f + hop, 0.52f, COL(2, 1, 1));
+    fbox(-0.19f, 0.30f + hop, 0.30f, -0.12f, 0.38f + hop, 0.36f, COL(2, 2, 2)); fbox(0.12f, 0.30f + hop, 0.30f, 0.19f, 0.38f + hop, 0.36f, COL(2, 2, 2));
+    glPopMatrix(1);
+}
+static void draw_world(float ex, float ey, float ez, float tx, float ty, float tz)
+{
+    int sr, sg, sb; sky_color(&sr, &sg, &sb); glClearColor(sr > 31 ? 31 : sr, sg > 31 ? 31 : sg, sb > 31 ? 31 : sb, 31); glClearPolyID(63); glClearDepth(0x7FFF);
+    glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(62, 256.0f / 192.0f, 0.02f, 12.0f);
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity(); gluLookAt(ex / 16, ey / 16, ez / 16, tx / 16, ty / 16, tz / 16, 0, 1, 0);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
+    glBegin(GL_QUADS);
+    ground_quad(-34, -26, 34, 26, -0.05f, COL(8, 18, 6));
+    ground_quad(-8.3f, 4.7f, 8.3f, 17.3f, -0.03f, COL(10, 7, 4));                       // the field's border of dirt
+    for (int j = 0; j < MH_PH; j++) for (int i = 0; i < MH_PW; i++) {
+        const MhPlot *p = &sv.farm_plots.p[j * MH_PW + i]; float cx = -7.0f + i * 2.0f, cz = 6.0f + j * 2.0f; u16 c = p->state == P_GRASS ? COL(9, 20, 6) : (p->watered ? COL(6, 4, 2) : COL(13, 9, 5));
+        ground_quad(cx - 0.9f, cz - 0.9f, cx + 0.9f, cz + 0.9f, 0.0f, c);
+    }
+    {   float pdx[16], pdz[16]; for (int k = 0; k < 16; k++) { pdx[k] = POND_X + cosf(k * 0.3927f) * POND_R; pdz[k] = POND_Z + sinf(k * 0.3927f) * POND_R; }       // pond: 8 quads fanned from the centre
+        glColor(shade(COL(5, 14, 27), lightf)); for (int k = 0; k < 16; k += 2) { glVertex3v16(M(POND_X), M(0.02f), M(POND_Z)); glVertex3v16(M(pdx[k]), M(0.02f), M(pdz[k])); glVertex3v16(M(pdx[k + 1]), M(0.02f), M(pdz[k + 1])); glVertex3v16(M(pdx[(k + 2) & 15]), M(0.02f), M(pdz[(k + 2) & 15])); } }
+    for (int i = 0; i < nbx; i++) fbox(bx[i].x0, bx[i].y0, bx[i].z0, bx[i].x1, bx[i].y1, bx[i].z1, bx[i].col);
+    for (int j = 0; j < MH_PH; j++) for (int i = 0; i < MH_PW; i++) {        // crops grow as boxes
+        const MhPlot *p = &sv.farm_plots.p[j * MH_PW + i]; if (p->state != P_PLANTED) continue; float cx = -7.0f + i * 2.0f, cz = 6.0f + j * 2.0f; int dd = MH_CROPS[p->crop].days; float g = 0.15f + 0.85f * p->age / (dd ? dd : 1);
+        u16 c = p->age >= dd ? MH_CROPS[p->crop].col : COL(6, 20, 5); fbox(cx - 0.45f * g, 0.0f, cz - 0.45f * g, cx + 0.45f * g, 0.2f + 0.7f * g, cz + 0.45f * g, c);
+    }
+    {   float a = frames * 0.03f, cs = cosf(a), sn = sinf(a), bz = -15.4f;        // windmill blades: four crossed slats turning on the front of the tower
+        for (int k = 0; k < 4; k++) { float aa = a + k * 1.5708f, dx = cosf(aa), dy = sinf(aa); float x1 = dx * 5.5f, y1 = 7.5f + dy * 5.5f, wx = -dy * 0.5f, wy = dx * 0.5f;
+            glColor(shade(COL(27, 25, 20), lightf)); glVertex3v16(M(wx), M(7.5f + wy), M(bz)); glVertex3v16(M(x1 + wx), M(y1 + wy), M(bz)); glVertex3v16(M(x1 - wx), M(y1 - wy), M(bz)); glVertex3v16(M(-wx), M(7.5f - wy), M(bz)); } (void)cs; (void)sn; }
+    glEnd();
+    glBegin(GL_QUADS);
+    for (int i = 0; i < 3; i++) draw_pig(i);
+    draw_person(px, pz, hd, walkAnim, COL(8, 14, 26), COL(5, 6, 12), sv.bag.s[act].id && MH_ITEMS[sv.bag.s[act].id].kind == K_TOOL ? sv.bag.s[act].id : 0);
+    glEnd(); glFlush(0);
+}
+
+// ---------------------------------------------------------------- stylus screen
+static const int GX = 4, GY = 30, SW_ = 28, SH_ = 24;
+static void slot_xy(int box, int i, int *x, int *y) { *x = GX + (i % 8) * SW_; *y = (box == 0 ? GY : 116) + (i / 8) * SH_; }
+static void draw_item(int x, int y, const MhSlot *s)
+{
+    if (!s->id) return; const MhItem *it = &MH_ITEMS[s->id]; rect(x + 4, y + 3, 18, 14, it->col | BIT(15)); frame(x + 4, y + 3, 18, 14, COL(2, 2, 3)); text(x + 5, y + 6, it->code, COL(31, 31, 31));
+    if (s->n > 1) { char b[4]; snprintf(b, sizeof b, "%d", s->n); text(x + (s->n > 9 ? 12 : 18), y + 15, b, COL(31, 31, 8)); }
+}
+static void draw_box(int box, MhBox *b, int selected)
+{
+    for (int i = 0; i < MH_SLOTS; i++) { int x, y; slot_xy(box, i, &x, &y); rect(x, y, SW_ - 1, SH_ - 1, COL(5, 6, 9)); frame(x, y, SW_ - 1, SH_ - 1, i == selected ? COL(31, 28, 6) : COL(10, 11, 15)); if (!(dragOn && dragFrom == i && dragBox == box)) draw_item(x, y, &b->s[i]); }
+}
+static MhBox *view_box(void) { return view == VIEW_CHEST ? &sv.chest : view == VIEW_BIN ? &sv.bin : 0; }
+static const char *WORLD_NAMES[] = { "", "", "" };
+static void map_xy(float x, float z, int *sx, int *sy) { *sx = 128 + (int)(x * 4.0f); *sy = 110 + (int)(z * 4.0f); }
+static void draw_map(void)
+{
+    rect(0, 30, 256, 162, COL(8, 18, 6)); int x0, y0, x1, y1;
+    map_xy(-30, -3.6f, &x0, &y0); map_xy(30, -1.4f, &x1, &y1); rect(0, y0, 256, y1 - y0, COL(16, 15, 12));
+    map_xy(POND_X, POND_Z, &x0, &y0); disc(x0, y0, (int)(POND_R * 4), COL(5, 14, 27));
+    for (int i = 0; i < nbx; i++) { if (bx[i].y1 < 0.1f || (bx[i].y1 > 2.1f && bx[i].y1 < 5.2f && bx[i].y0 > 0.1f)) continue; int sx0, sy0, sx1, sy1; map_xy(bx[i].x0, bx[i].z0, &sx0, &sy0); map_xy(bx[i].x1, bx[i].z1, &sx1, &sy1);
+        if (bx[i].y0 > 1.0f && bx[i].y1 > 2.0f && bx[i].y0 > 2.0f) continue; u16 c = bx[i].col; if (sx1 - sx0 < 1) sx1 = sx0 + 1; if (sy1 - sy0 < 1) sy1 = sy0 + 1; rect(sx0, sy0, sx1 - sx0, sy1 - sy0, c); }
+    for (int j = 0; j < MH_PH; j++) for (int i = 0; i < MH_PW; i++) { const MhPlot *p = &sv.farm_plots.p[j * MH_PW + i]; int sx, sy; map_xy(-8.0f + i * 2.0f, 5.0f + j * 2.0f, &sx, &sy);
+        u16 c = p->state == P_GRASS ? COL(9, 20, 6) : p->watered ? COL(6, 4, 2) : COL(13, 9, 5); rect(sx + 1, sy + 1, 6, 6, c); if (p->state == P_PLANTED) rect(sx + 2, sy + 2, 4, 4, farm_ripe(p) ? MH_CROPS[p->crop].col : COL(6, 20, 5)); }
+    for (int i = 0; i < 3; i++) { int sx, sy; map_xy(pig[i].x, pig[i].z, &sx, &sy); disc(sx, sy, 2, COL(28, 22, 12)); }
+    { int sx, sy; map_xy(CHEST_X, CHEST_Z, &sx, &sy); rect(sx - 2, sy - 2, 5, 5, COL(31, 24, 6)); text(sx - 4, sy + 4, "CH", COL(31, 31, 31)); map_xy(BIN_X, BIN_Z, &sx, &sy); text(sx - 4, sy + 4, "BIN", COL(24, 28, 31)); }
+    for (int i = 0; i < MH_PINS; i++) if (sv.pins[i].on) { static const u16 PC[4] = { RGB5(31, 4, 4), RGB5(31, 28, 4), RGB5(4, 28, 31), RGB5(30, 6, 28) }; int sx = sv.pins[i].x, sy = sv.pins[i].y; rect(sx, sy - 7, 1, 8, COL(31, 31, 31)); rect(sx + 1, sy - 7, 5, 4, PC[sv.pins[i].col] | BIT(15)); }
+    { int sx, sy; map_xy(px, pz, &sx, &sy); if ((frames >> 3) & 1) disc(sx, sy, 3, COL(31, 31, 31)); disc(sx, sy, 2, COL(31, 4, 4)); int hx = sx + (int)(sinf(hd) * 7), hy = sy + (int)(cosf(hd) * 7); rect(hx, hy, 2, 2, COL(31, 31, 31)); }
+    text(4, 34, "AERIAL MAP", COL(31, 31, 31)); text(4, 182, "TAP: PIN / REMOVE PIN", COL(28, 28, 31)); (void)WORLD_NAMES;
+}
+static void draw_bag(void)
+{
+    rect(0, 30, 256, 162, COL(3, 4, 7)); draw_box(0, &sv.bag, act);
+    rect(232, GY, 22, 36, COL(14, 4, 4)); frame(232, GY, 22, 36, COL(26, 8, 8)); text(235, GY + 6, "BIN", COL(31, 28, 28)); text(237, GY + 20, "X", COL(31, 8, 8));       // trash
+    MhBox *vb = view_box(); int showS = 0;
+    if (vb) { draw_box(1, vb, -1); text(4, 104, view == VIEW_CHEST ? "CHEST" : "SHIPPING BIN: PAID AT BED", COL(31, 28, 8)); rect(232, 116, 22, 22, COL(4, 12, 6)); frame(232, 116, 22, 22, COL(8, 26, 12)); text(237, 123, "OK", COL(20, 31, 20)); showS = 1; }
+    else { text(4, 108, "TAP A SLOT TO PICK IT.", COL(24, 24, 28)); text(4, 120, "DRAG TO MOVE OR TRASH IT.", COL(24, 24, 28)); text(4, 132, "A: USE TOOL / OPEN CHEST", COL(24, 24, 28)); text(4, 144, "B: NEXT ITEM  X: MAP", COL(24, 24, 28)); text(4, 156, "L R: TURN CAMERA  Y: RUN", COL(24, 24, 28)); text(4, 168, "START: SAVE", COL(24, 24, 28)); }
+    const MhSlot *s = &sv.bag.s[act]; char b[64]; if (s->id) snprintf(b, sizeof b, "%s X%d  %dG", MH_ITEMS[s->id].name, s->n, MH_ITEMS[s->id].sell); else snprintf(b, sizeof b, "EMPTY HANDS"); text(4, 90, b, COL(31, 31, 31)); (void)showS;
+    if (dragOn) { const MhSlot *d = dragBox == 0 ? &sv.bag.s[dragFrom] : (view_box() ? &view_box()->s[dragFrom] : 0); if (d) draw_item(dragX - 14, dragY - 12, d); }
+}
+static void draw_header(void)
+{
+    rect(0, 0, 256, 30, COL(5, 6, 12)); char t[12]; clock_str(&sv.clk, t); char b[64]; snprintf(b, sizeof b, "%s  DAY %d  %s", sv.player[0] ? sv.player : "FARMER", sv.clk.day, t); text(4, 3, b, COL(31, 31, 31));
+    snprintf(b, sizeof b, "%dG", sv.gold); text(256 - 8 * (int)strlen(b) - 4, 3, b, COL(31, 28, 6));
+    rect(4, 14, 60, 13, tab == TAB_MAP ? COL(8, 20, 10) : COL(6, 8, 14)); frame(4, 14, 60, 13, COL(14, 18, 24)); text(18, 17, "MAP", COL(31, 31, 31));
+    rect(68, 14, 60, 13, tab == TAB_BAG ? COL(8, 20, 10) : COL(6, 8, 14)); frame(68, 14, 60, 13, COL(14, 18, 24)); text(84, 17, "BAG", COL(31, 31, 31));
+    if (msgT > 0) { rect(132, 14, 120, 13, COL(10, 4, 4)); textc(192, 17, msg, COL(31, 28, 20)); }
+}
+static void draw_keyboard(void)
+{
+    rect(0, 0, 256, 192, COL(4, 5, 10)); textc(128, 8, namePrompt, COL(31, 31, 31));
+    rect(24, 24, 208, 22, COL(1, 1, 3)); frame(24, 24, 208, 22, COL(24, 24, 28)); text(30, 31, nameBuf.s, COL(31, 31, 20)); if ((frames >> 4) & 1) rect(30 + nameBuf.len * 8, 42, 8, 2, COL(31, 31, 20));
+    for (int r = 0; r < 4; r++) for (int c = 0; MH_KB_ROWS[r][c]; c++) { int x = 8 + c * 24, y = 54 + r * 24; char ch = MH_KB_ROWS[r][c]; char s[2] = { (char)((ch >= 'A' && ch <= 'Z' && !(nameBuf.shift || nameBuf.len == 0 || nameBuf.s[nameBuf.len - 1] == ' ')) ? ch + 32 : ch), 0 };
+        rect(x, y, 22, 22, COL(8, 10, 16)); frame(x, y, 22, 22, COL(16, 18, 26)); text(x + 7, y + 7, s, COL(31, 31, 31)); }
+    rect(8, 150, 54, 22, nameBuf.shift ? COL(18, 18, 6) : COL(8, 10, 16)); frame(8, 150, 54, 22, COL(16, 18, 26)); text(15, 157, "SHIFT", COL(31, 31, 31));
+    rect(66, 150, 100, 22, COL(8, 10, 16)); frame(66, 150, 100, 22, COL(16, 18, 26)); textc(116, 157, "SPACE", COL(31, 31, 31));
+    rect(170, 150, 38, 22, COL(14, 6, 6)); frame(170, 150, 38, 22, COL(26, 12, 12)); text(176, 157, "DEL", COL(31, 28, 28));
+    rect(212, 150, 36, 22, COL(4, 14, 6)); frame(212, 150, 36, 22, COL(10, 28, 14)); text(222, 157, "OK", COL(20, 31, 20));
+}
+static int keyboard_touch(int x, int y)       // -> KB_* / ASCII / 0
+{
+    for (int r = 0; r < 4; r++) for (int c = 0; MH_KB_ROWS[r][c]; c++) if (hit(x, y, 8 + c * 24, 54 + r * 24, 22, 22)) return MH_KB_ROWS[r][c];
+    if (hit(x, y, 8, 150, 54, 22)) return KB_SHIFT; if (hit(x, y, 66, 150, 100, 22)) return KB_SPACE; if (hit(x, y, 170, 150, 38, 22)) return KB_BACK; if (hit(x, y, 212, 150, 36, 22)) return KB_OK; return 0;
+}
+
+// ---------------------------------------------------------------- scenes
+static const char *const STAGE_PROMPT[] = { "WHAT IS YOUR NAME?", "NAME YOUR FARM", "NAME YOUR FIRST GUINEA PIG", "NAME YOUR SECOND GUINEA PIG", "NAME YOUR THIRD GUINEA PIG" };
+static void start_naming(void) { scene = SC_NAME; nameStage = 0; memset(&nameBuf, 0, sizeof nameBuf); namePrompt = STAGE_PROMPT[0]; }
+static void start_play(void) { scene = SC_PLAY; tab = TAB_BAG; view = VIEW_NONE; cam = 0.0f; hd = 0; save_write(); }
+static void name_done(void)
+{
+    if (nameStage >= 10) { strcpy(sv.pig[renamePig], nameBuf.s); scene = SC_PLAY; sfx(1400, 5); save_write(); return; }
+    if (nameStage == 0) strcpy(sv.player, nameBuf.s); else if (nameStage == 1) strcpy(sv.farm, nameBuf.s); else strcpy(sv.pig[nameStage - 2], nameBuf.s);
+    nameStage++; memset(&nameBuf, 0, sizeof nameBuf); sfx(1300, 5);
+    if (nameStage >= 5) { start_play(); return; } namePrompt = STAGE_PROMPT[nameStage];
+}
+static float orbit;
+static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDown, int touchUp)
+{
+    if (msgT > 0) msgT--; if (blipT > 0 && --blipT == 0) blip_off();
+    if (scene == SC_TITLE) {
+        orbit += 0.004f; draw_world(sinf(orbit) * 22, 9, cosf(orbit) * 22 + 6, 0, 1, 4);
+        rect(0, 0, 256, 192, COL(5, 8, 16)); textc(128, 20, "MOONLIGHT HOLLER", COL(31, 28, 10)); textc(128, 34, "DS", COL(31, 31, 31)); textc(128, 52, "A NOTAREAL GAME", COL(18, 22, 31));
+        rect(48, 84, 160, 30, haveSave ? COL(8, 20, 10) : COL(6, 8, 12)); frame(48, 84, 160, 30, COL(18, 24, 18)); textc(128, 95, "CONTINUE", haveSave ? COL(31, 31, 31) : COL(12, 12, 14));
+        rect(48, 124, 160, 30, COL(8, 14, 24)); frame(48, 124, 160, 30, COL(18, 22, 30)); textc(128, 135, "NEW GAME", COL(31, 31, 31));
+        if (touchDown && hit(tx, ty, 48, 84, 160, 30) && haveSave) { start_play(); sfx(1100, 5); }
+        if (touchDown && hit(tx, ty, 48, 124, 160, 30)) { save_defaults(&sv); px = 0; pz = 4.2f; start_naming(); sfx(1100, 5); }
+        if (kd & KEY_START) { if (haveSave) start_play(); else { save_defaults(&sv); start_naming(); } }
+        return; }
+    if (scene == SC_NAME) {
+        orbit += 0.003f; draw_world(sinf(orbit) * 24, 11, cosf(orbit) * 24 + 4, 0, 1, 4); draw_keyboard();
+        if (touchDown) { int k = keyboard_touch(tx, ty); if (k) { sfx(900 + (k & 7) * 40, 2); if (text_key(&nameBuf, k)) name_done(); } }
+        return; }
+    if (scene == SC_FADE) {
+        fadeT += fadeDir; setBrightness(1, -(fadeT > 16 ? 16 : fadeT)); if (fadeT == 24) { if (fadeNext) new_day(0); fadeDir = -1; }
+        if (fadeDir < 0 && fadeT <= 0) { setBrightness(1, 0); scene = SC_PLAY; }
+        draw_world(px - sinf(cam) * 7, 5.0f, pz - cosf(cam) * 7, px, 1.2f, pz); rect(0, 0, 256, 192, COL(2, 2, 4)); return; }
+    // ---- play
+    float dx = 0, dz = 0; float fx = sinf(cam), fz = cosf(cam), rx = -fz, rz = fx;
+    if (kh & KEY_UP) { dx += fx; dz += fz; } if (kh & KEY_DOWN) { dx -= fx; dz -= fz; } if (kh & KEY_RIGHT) { dx += rx; dz += rz; } if (kh & KEY_LEFT) { dx -= rx; dz -= rz; }
+    if (kh & KEY_R) cam += 0.045f; if (kh & KEY_L) cam -= 0.045f;
+    if (dx || dz) { float l = sqrtf(dx * dx + dz * dz), sp = (kh & KEY_Y) ? 0.2f : 0.11f; dx = dx / l * sp; dz = dz / l * sp; float ta = atan2f(dx, dz), da = ta - hd; while (da > 3.14159f) da -= 6.28318f; while (da < -3.14159f) da += 6.28318f; hd += da * 0.35f;
+        if (!solid_at(px + dx, pz, 0.35f)) px += dx; if (!solid_at(px, pz + dz, 0.35f)) pz += dz; walkAnim++; } else walkAnim = 0;
+    if (kd & KEY_A) do_action();
+    if (kd & KEY_B) { for (int k = 1; k <= MH_SLOTS; k++) { int i = (act + k) % MH_SLOTS; if (sv.bag.s[i].id) { act = i; break; } } sfx(800, 3); }
+    if (kd & KEY_X) { tab = tab == TAB_MAP ? TAB_BAG : TAB_MAP; sfx(700, 3); }
+    if (kd & KEY_START) { save_write(); say("SAVED"); }
+    pigs_step(); frames++; if (clock_tick(&sv.clk)) { fadeDir = 1; fadeT = 0; fadeNext = 0; scene = SC_FADE; passedOut = 1; new_day(1); }
+    lightf = 6 + daylight(sv.clk.min) * 26 / 32; if (lightf > 32) lightf = 32;
+    float ex = px - sinf(cam) * 7.0f, ez = pz - cosf(cam) * 7.0f; draw_world(ex, 5.2f, ez, px, 1.2f, pz);
+    // ---- stylus screen
+    if (touchDown) {
+        if (hit(tx, ty, 4, 14, 60, 13)) { tab = TAB_MAP; view = VIEW_NONE; dragOn = 0; sfx(700, 3); } else if (hit(tx, ty, 68, 14, 60, 13)) { tab = TAB_BAG; sfx(700, 3); }
+        else if (tab == TAB_MAP && ty >= 30) { int r = pin_toggle(sv.pins, tx, ty, 7); (void)r; sfx(r >= 0 ? 1200 : 600, 3); }
+        else if (tab == TAB_BAG) {
+            if (view && hit(tx, ty, 232, 116, 22, 22)) { view = VIEW_NONE; sfx(600, 3); }
+            else for (int bo = 0; bo < 2; bo++) { MhBox *bb = bo == 0 ? &sv.bag : view_box(); if (!bb) continue; for (int i = 0; i < MH_SLOTS; i++) { int sx, sy; slot_xy(bo, i, &sx, &sy); if (hit(tx, ty, sx, sy, SW_ - 1, SH_ - 1) && bb->s[i].id) { dragOn = 1; dragFrom = i; dragBox = bo; dragX = tx; dragY = ty; if (bo == 0) act = i; sfx(1000, 2); } } }
+        }
+    }
+    if (touched && dragOn) { dragX = tx; dragY = ty; }
+    if (touchUp && dragOn) {
+        MhBox *src = dragBox == 0 ? &sv.bag : view_box(); dragOn = 0; if (src) {
+            if (hit(dragX, dragY, 232, GY, 22, 36)) { box_trash(src, dragFrom); sfx(250, 6); say("TRASHED"); }
+            else for (int bo = 0; bo < 2; bo++) { MhBox *bb = bo == 0 ? &sv.bag : view_box(); if (!bb) continue; for (int i = 0; i < MH_SLOTS; i++) { int sx, sy; slot_xy(bo, i, &sx, &sy); if (hit(dragX, dragY, sx, sy, SW_, SH_)) { if (box_drop(src, dragFrom, bb, i)) sfx(1300, 3); if (bo == 0 && src == &sv.bag) act = i; i = MH_SLOTS; bo = 2; } } } } }
+    draw_header(); if (tab == TAB_MAP) draw_map(); else draw_bag(); draw_header();
+}
+
+int main(int argc, char **argv)
+{
+    defaultExceptionHandler(); powerOn(POWER_ALL_2D | POWER_3D_CORE); lcdMainOnTop(); videoSetMode(MODE_0_3D); videoSetModeSub(MODE_5_2D); vramSetBankC(VRAM_C_SUB_BG);
+    int bg = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0); botv = bgGetGfxPtr(bg); glInit(); glEnable(GL_ANTIALIAS); glDisable(GL_TEXTURE_2D); glEnable(GL_BLEND); glViewport(0, 0, 255, 191);
+    dmaCopy(splash_bin, botv, 256 * 192 * 2); for (int i = 0; i < 150; i++) { swiWaitForVBlank(); snd_input(); }          // the NOTAREAL logo comes first
+    save_path(argc, argv); saveOk = savePath[0] && fatInitDefault(); build_world(); pigs_init(); save_defaults(&sv); haveSave = save_read(); snd_master(110);
+    for (;;)
+    {
+        snd_input(); scanKeys(); u32 kd = keysDown(), kh = keysHeld(); touchPosition t; touchRead(&t); static int was; int now = (kh & KEY_TOUCH) != 0;
+        step_scene(kd, kh, t.px, t.py, now, now && !was, !now && was); was = now;
+        swiWaitForVBlank(); dmaCopy(botb, botv, sizeof botb);
+    }
+}

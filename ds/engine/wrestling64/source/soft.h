@@ -24,7 +24,8 @@ static u16 shade(u16 c, int f) {
 typedef struct { float x, y, z; } V3;
 /* depth buffer (1/z, bigger = nearer) used only while the wrestlers are drawn, so limbs and torsos overlap correctly without a painter's sort */
 static uint32_t zbuf[SW * SH]; static int zmode;
-static void zclear(void) { memset(zbuf, 0, sizeof zbuf); }
+static int zy0 = SH, zy1 = -1;   /* rows the depth buffer has been written on since the last clear */
+static void zclear(void) { if (zy1 >= zy0) memset(zbuf + zy0 * SW, 0, (size_t)(zy1 - zy0 + 1) * SW * sizeof zbuf[0]); zy0 = SH; zy1 = -1; }
 static float camx, camy, camz, cyaw, cpit;
 static float Rx, Ry, Rz, Ux, Uy, Uz, Fx, Fy, Fz;
 static void camera_basis(void) {
@@ -103,6 +104,7 @@ static void fill_poly_tex_raw(const V3 *p, const float (*uv)[2], const int *lit,
     }
     float fy0 = 1e9f, fy1 = -1e9f; for (int i = 0; i < m; i++) { if (sy[i] < fy0) fy0 = sy[i]; if (sy[i] > fy1) fy1 = sy[i]; }
     int miny = (int)ceilf(fy0), maxy = (int)floorf(fy1); if (maxy < 0 || miny >= SH) return; if (miny < 0) miny = 0; if (maxy >= SH) maxy = SH - 1;
+    if (zmode) { if (miny < zy0) zy0 = miny; if (maxy > zy1) zy1 = maxy; }
     for (int y = miny; y <= maxy; y++) {
         float yc = y + 0.5f, xl = 1e9f, xr = -1e9f, al[4] = { 0, 0, 0, 0 }, ar[4] = { 0, 0, 0, 0 };
         for (int i = 0; i < m; i++) {
@@ -170,6 +172,7 @@ static void fill_poly_gouraud_raw(const V3 *p, const int *lit, int n, u16 col) {
     }
     float fy0 = 1e9f, fy1 = -1e9f; for (int i = 0; i < m; i++) { if (sy[i] < fy0) fy0 = sy[i]; if (sy[i] > fy1) fy1 = sy[i]; }
     int miny = (int)ceilf(fy0), maxy = (int)floorf(fy1); if (maxy < 0 || miny >= SH) return; if (miny < 0) miny = 0; if (maxy >= SH) maxy = SH - 1;
+    if (zmode) { if (miny < zy0) zy0 = miny; if (maxy > zy1) zy1 = maxy; }
     for (int y = miny; y <= maxy; y++) {
         float yc = y + 0.5f, xl = 1e9f, xr = -1e9f, ll = 0, lr = 0, zl = 0, zr = 0;
         for (int i = 0; i < m; i++) { int j = (i + 1) % m; float y0 = sy[i], y1 = sy[j];

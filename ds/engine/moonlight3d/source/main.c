@@ -41,7 +41,7 @@ typedef struct { float x0, y0, z0, x1, y1, z1; u16 col; u8 solid; } Bx;
 #define MAXBX 160
 static Bx bx[MAXBX]; static int nbx;
 static void add_box(float x0, float y0, float z0, float x1, float y1, float z1, u16 col, int solid) { if (nbx < MAXBX) { Bx b = { x0, y0, z0, x1, y1, z1, col, (u8)solid }; bx[nbx++] = b; } }
-static const float CHEST_X = -8.0f, CHEST_Z = 1.5f, BIN_X = -11.5f, BIN_Z = 1.0f, DOOR_X = -15.0f, DOOR_Z = -3.6f, POND_X = 20.0f, POND_Z = 10.0f, POND_R = 5.0f, SHOP_X = -4.5f, SHOP_Z = -6.4f;
+static const float CHEST_X = -8.0f, CHEST_Z = 1.5f, BIN_X = -11.5f, BIN_Z = 1.0f, DOOR_X = -15.0f, DOOR_Z = -3.6f, POND_X = 20.0f, POND_Z = 10.0f, POND_R = 5.0f, SHOP_X = -4.5f, SHOP_Z = -6.4f, BANK_X = 3.0f, BANK_Z = -4.6f;
 static const float PEN_X0 = 9.0f, PEN_X1 = 17.0f, PEN_Z0 = 0.0f, PEN_Z1 = 6.0f;
 static const int TREES[][2] = { { -26, -16 }, { -23, -3 }, { -26, 6 }, { -24, 15 }, { -19, 18 }, { -4, 19 }, { 8, 19 }, { 23, 18 }, { 26, 3 }, { 25, -6 }, { 26, -17 }, { 6, -18 }, { -8, -19 }, { -22, -19 }, { 19, -17 }, { -10, 11 }, { 11, 12 }, { 24, -2 }, { -14, 14 } };
 static void build_world(void)
@@ -59,6 +59,7 @@ static void build_world(void)
     add_box(-7, 0, -11, -2, 3.4f, -10.2f, COL(22, 18, 14), 1); add_box(-7, 0, -11, -6.8f, 3.4f, -6.5f, COL(22, 18, 14), 1); add_box(-2.2f, 0, -11, -2, 3.4f, -6.5f, COL(22, 18, 14), 1);   // holler general store: back + side walls
     add_box(-6.8f, 0, -7.0f, -2.2f, 1.0f, -6.4f, COL(24, 16, 8), 1); add_box(-7.2f, 3.4f, -11.2f, -1.8f, 3.7f, -10.0f, COL(26, 6, 6), 0); add_box(-5.7f, 3.7f, -10.45f, -3.3f, 4.7f, -10.25f, COL(28, 26, 8), 0);   // counter, red cap along the back wall (no roof: the camera looks down into the shop), sign board
     add_box(-6.2f, 1.0f, -6.9f, -5.6f, 1.5f, -6.5f, COL(20, 6, 6), 0); add_box(-3.8f, 1.0f, -6.9f, -3.2f, 1.6f, -6.5f, COL(26, 22, 6), 0); add_box(-5.0f, 1.0f, -6.9f, -4.4f, 1.4f, -6.5f, COL(26, 14, 4), 0);   // goods on the counter
+    add_box(2.4f, 0, -5.4f, 3.6f, 1.3f, -4.6f, COL(8, 12, 24), 1); add_box(2.3f, 1.3f, -5.5f, 3.7f, 1.5f, -4.5f, COL(28, 24, 6), 0); add_box(2.9f, 1.5f, -5.1f, 3.1f, 2.6f, -4.9f, COL(20, 16, 8), 0); add_box(2.2f, 2.6f, -5.15f, 3.8f, 3.2f, -4.85f, COL(10, 22, 10), 0);   // the bank post: payments for the loan
     add_box(-30, -0.02f, -3.6f, 30, 0.02f, -1.4f, COL(15, 14, 12), 0);                                                       // road
     for (int i = 0; i < (int)(sizeof TREES / sizeof TREES[0]); i++) { float x = (float)TREES[i][0], z = (float)TREES[i][1]; add_box(x - 0.4f, 0, z - 0.4f, x + 0.4f, 2.2f, z + 0.4f, COL(12, 7, 3), 1); add_box(x - 1.6f, 2.2f, z - 1.6f, x + 1.6f, 5, z + 1.6f, COL(4 + (i % 3), 15 + (i % 4), 5), 0); }
     // pen: four rails of fence, gate gap on the road side
@@ -76,12 +77,12 @@ static int solid_at(float x, float z, float r)
 }
 
 // ---------------------------------------------------------------- state
-typedef enum { SC_TITLE, SC_NAME, SC_PLAY, SC_FADE } Scene;
+typedef enum { SC_TITLE, SC_NAME, SC_PLAY, SC_FADE, SC_END } Scene;
 enum { TAB_MAP, TAB_BAG };
 static MhSave sv; static Scene scene = SC_TITLE; static int tab = TAB_BAG, act = 0, frames = 0, nameStage = 0, haveSave = 0;
 static float px = 0.0f, pz = 4.2f, hd = 0, cam = 0.0f, vx, vz, camOrbit; static int walkAnim;
 static MhText nameBuf; static const char *namePrompt = ""; static int renamePig = -1;
-static enum { VIEW_NONE, VIEW_CHEST, VIEW_BIN, VIEW_SHOP } view = VIEW_NONE;
+static enum { VIEW_NONE, VIEW_CHEST, VIEW_BIN, VIEW_SHOP, VIEW_BANK } view = VIEW_NONE;
 static struct { float x, z, tx, tz, hd; int wait; } pig[3];
 static char msg[40]; static int msgT; static char talkName[13], talkLine[MH_LINE + 1], talkReq[40]; static int talkT;
 static int npcLine[MH_NNPC];
@@ -116,8 +117,8 @@ static float dist2(float ax, float az, float bx_, float bz) { return (ax - bx_) 
 static void open_view(int v) { view = v; tab = TAB_BAG; dragOn = 0; sfx(700, 4); }
 static void new_day(int fromPassOut)
 {
-    int gold = bin_sell_all(&sv.bin); sv.gold += gold; int gifts = pets_newday(&sv); farm_newday(&sv.farm_plots); sv.clk.day++; sv.clk.min = MH_DAY_START; sv.clk.sub = 0; passedOut = fromPassOut;
-    char b[40]; if (gold) snprintf(b, sizeof b, "SHIPPED %dG", gold); else snprintf(b, sizeof b, fromPassOut ? "YOU PASSED OUT" : "A NEW DAY"); if (gifts) snprintf(b, sizeof b, "%s +%d FLOWER IN CHEST", gold ? "SHIPPED" : "PIGS DUG UP", gifts); say(b); save_write();
+    int gold = bin_sell_all(&sv.bin); sv.gold += gold; int gifts = pets_newday(&sv); farm_newday(&sv.farm_plots); sv.clk.day++; int bk = bank_dayend(&sv); sv.clk.min = MH_DAY_START; sv.clk.sub = 0; passedOut = fromPassOut;
+    char b[40]; if (gold) snprintf(b, sizeof b, "SHIPPED %dG", gold); else snprintf(b, sizeof b, fromPassOut ? "YOU PASSED OUT" : "A NEW DAY"); if (gifts) snprintf(b, sizeof b, "%s +%d FLOWER IN CHEST", gold ? "SHIPPED" : "PIGS DUG UP", gifts); if (bk == 1) snprintf(b, sizeof b, "BANK EXTENDS 14 DAYS, +10%%"); say(b); save_write();
 }
 static void do_action(void)
 {
@@ -132,6 +133,7 @@ static void do_action(void)
         talkT = 260; sfx(800, 3); return; }
     if (dist2(px, pz, CHEST_X, CHEST_Z) < 2.6f * 2.6f) { open_view(VIEW_CHEST); return; }
     if (dist2(px, pz, BIN_X, BIN_Z) < 2.6f * 2.6f) { open_view(VIEW_BIN); return; }
+    if (dist2(px, pz, BANK_X, BANK_Z) < 2.6f * 2.6f) { open_view(VIEW_BANK); tab = TAB_BAG; return; }
     if (dist2(px, pz, SHOP_X, SHOP_Z) < 3.0f * 3.0f) { open_view(VIEW_SHOP); tab = TAB_BAG; say("WELCOME TO THE STORE"); return; }
     if (dist2(px, pz, DOOR_X, DOOR_Z - 1.5f) < 2.6f * 2.6f) { fadeDir = 1; fadeT = 0; fadeNext = 1; scene = SC_FADE; return; }
     if (plot_at(tx, tz, &ix, &iz)) {
@@ -240,10 +242,10 @@ static void draw_map(void)
     for (int j = 0; j < MH_PH; j++) for (int i = 0; i < MH_PW; i++) { const MhPlot *p = &sv.farm_plots.p[j * MH_PW + i]; int sx, sy; map_xy(-8.0f + i * 2.0f, 5.0f + j * 2.0f, &sx, &sy);
         u16 c = p->state == P_GRASS ? COL(9, 20, 6) : p->watered ? COL(6, 4, 2) : COL(13, 9, 5); rect(sx + 1, sy + 1, 6, 6, c); if (p->state == P_PLANTED) rect(sx + 2, sy + 2, 4, 4, farm_ripe(p) ? MH_CROPS[p->crop].col : COL(6, 20, 5)); }
     for (int i = 0; i < 3; i++) { int sx, sy; map_xy(pig[i].x, pig[i].z, &sx, &sy); disc(sx, sy, 2, COL(28, 22, 12)); }
-    { int sx, sy; map_xy(CHEST_X, CHEST_Z, &sx, &sy); rect(sx - 2, sy - 2, 5, 5, COL(31, 24, 6)); text(sx - 4, sy + 4, "CH", COL(31, 31, 31)); map_xy(BIN_X, BIN_Z, &sx, &sy); text(sx - 4, sy + 4, "BIN", COL(24, 28, 31)); map_xy(SHOP_X, SHOP_Z, &sx, &sy); text(sx - 8, sy - 12, "SHOP", COL(31, 26, 8)); }
+    { int sx, sy; map_xy(CHEST_X, CHEST_Z, &sx, &sy); rect(sx - 2, sy - 2, 5, 5, COL(31, 24, 6)); text(sx - 4, sy + 4, "CH", COL(31, 31, 31)); map_xy(BIN_X, BIN_Z, &sx, &sy); text(sx - 4, sy + 4, "BIN", COL(24, 28, 31)); map_xy(SHOP_X, SHOP_Z, &sx, &sy); text(sx - 8, sy - 12, "SHOP", COL(31, 26, 8)); map_xy(BANK_X, BANK_Z, &sx, &sy); text(sx - 8, sy - 12, "BANK", COL(24, 28, 31)); }
     for (int i = 0; i < MH_PINS; i++) if (sv.pins[i].on) { static const u16 PC[4] = { RGB5(31, 4, 4), RGB5(31, 28, 4), RGB5(4, 28, 31), RGB5(30, 6, 28) }; int sx = sv.pins[i].x, sy = sv.pins[i].y; rect(sx, sy - 7, 1, 8, COL(31, 31, 31)); rect(sx + 1, sy - 7, 5, 4, PC[sv.pins[i].col] | BIT(15)); }
     { int sx, sy; map_xy(px, pz, &sx, &sy); if ((frames >> 3) & 1) disc(sx, sy, 3, COL(31, 31, 31)); disc(sx, sy, 2, COL(31, 4, 4)); int hx = sx + (int)(sinf(hd) * 7), hy = sy + (int)(cosf(hd) * 7); rect(hx, hy, 2, 2, COL(31, 31, 31)); }
-    text(4, 34, "AERIAL MAP", COL(31, 31, 31)); text(4, 182, "TAP: PIN / REMOVE PIN", COL(28, 28, 31)); (void)WORLD_NAMES;
+    text(4, 34, "AERIAL MAP", COL(31, 31, 31)); if (mh_debt0) { char lb[40]; if (sv.debt) snprintf(lb, sizeof lb, "LOAN %dG  DUE DAY %d", sv.debt, bank_deadline(&sv)); else snprintf(lb, sizeof lb, "LOAN PAID"); text(4, 46, lb, sv.debt ? COL(31, 22, 8) : COL(10, 31, 12)); } text(4, 182, "TAP: PIN / REMOVE PIN", COL(28, 28, 31)); (void)WORLD_NAMES;
 }
 static void draw_bag(void)
 {
@@ -251,6 +253,15 @@ static void draw_bag(void)
     rect(232, GY, 22, 36, COL(14, 4, 4)); frame(232, GY, 22, 36, COL(26, 8, 8)); text(235, GY + 6, "BIN", COL(31, 28, 28)); text(237, GY + 20, "X", COL(31, 8, 8));       // trash
     MhBox *vb = view_box(); int showS = 0;
     if (vb) { draw_box(1, vb, -1); text(4, 104, view == VIEW_CHEST ? "CHEST" : "SHIPPING BIN: PAID AT BED", COL(31, 28, 8)); rect(232, 116, 22, 22, COL(4, 12, 6)); frame(232, 116, 22, 22, COL(8, 26, 12)); text(237, 123, "OK", COL(20, 31, 20)); showS = 1; }
+    else if (view == VIEW_BANK) {
+        char b[48]; text(4, 104, "HOLLER SAVINGS BANK", COL(31, 28, 8)); rect(232, 116, 22, 22, COL(4, 12, 6)); frame(232, 116, 22, 22, COL(8, 26, 12)); text(237, 123, "OK", COL(20, 31, 20));
+        if (!mh_debt0) text(4, 120, "NO LOAN. FARM IN PEACE.", COL(24, 28, 24));
+        else if (!sv.debt) { text(4, 120, "LOAN PAID IN FULL.", COL(10, 31, 12)); text(4, 134, "THE LAND IS YOURS.", COL(10, 31, 12)); }
+        else { snprintf(b, sizeof b, "YOU OWE %dG", sv.debt); text(4, 118, b, COL(31, 24, 8)); snprintf(b, sizeof b, "DUE DAY %d  TODAY DAY %d", bank_deadline(&sv), sv.clk.day); text(4, 130, b, COL(31, 31, 31));
+            if (sv.ext) text(4, 176, "LAST EXTENSION: NO MORE AFTER THIS", COL(31, 12, 8)); else text(4, 176, "MISS IT: +10% AND 14 MORE DAYS", COL(24, 24, 28));
+            static const char *const LBL[4] = { "PAY 50", "PAY 100", "PAY 500", "PAY ALL" };
+            for (int i = 0; i < 4; i++) { int x = 4 + i * 62; rect(x, 148, 58, 24, sv.gold ? COL(6, 14, 9) : COL(8, 6, 6)); frame(x, 148, 58, 24, COL(12, 22, 14)); textc(x + 29, 156, LBL[i], COL(31, 31, 31)); } }
+    }
     else if (view == VIEW_SHOP) {
         text(4, 104, "GENERAL STORE: TAP TO BUY", COL(31, 28, 8)); rect(232, 116, 22, 22, COL(4, 12, 6)); frame(232, 116, 22, 22, COL(8, 26, 12)); text(237, 123, "OK", COL(20, 31, 20));
         for (int r = 0; r < 4; r++) { int it = MH_SHOP[r]; int y = 118 + r * 17; rect(4, y, 224, 15, sv.gold >= MH_ITEMS[it].buy ? COL(6, 12, 8) : COL(8, 6, 6)); frame(4, y, 224, 15, COL(12, 18, 14));
@@ -269,10 +280,10 @@ static void draw_header(void)
     rect(68, 14, 60, 13, tab == TAB_BAG ? COL(8, 20, 10) : COL(6, 8, 14)); frame(68, 14, 60, 13, COL(14, 18, 24)); text(84, 17, "BAG", COL(31, 31, 31));
     if (msgT > 0) { int w = (int)strlen(msg) * 8 + 8; if (w < 120) w = 120; if (w > 248) w = 248; rect(252 - w, 14, w, 13, COL(10, 4, 4)); textc(252 - w / 2, 17, msg, COL(31, 28, 20)); }
     if (talkT > 0) {   // a speech box over the bottom of the stylus screen: speaker, then the line wrapped at 28 characters
-        rect(4, 142, 248, 46, COL(4, 6, 12)); frame(4, 142, 248, 46, COL(28, 24, 8)); text(10, 146, talkName, COL(31, 26, 6));
+        int by = (view == VIEW_BANK) ? 32 : 142; rect(4, by, 248, 46, COL(4, 6, 12)); frame(4, by, 248, 46, COL(28, 24, 8)); text(10, by + 4, talkName, COL(31, 26, 6));
         int len = (int)strlen(talkLine), cut = len; if (len > 28) { cut = 28; while (cut > 12 && talkLine[cut] != ' ') cut--; }
         char a[37], b[37]; memcpy(a, talkLine, cut); a[cut] = 0; strcpy(b, talkLine + cut + (talkLine[cut] == ' ' ? 1 : 0));
-        text(10, 158, a, COL(31, 31, 31)); text(10, 168, b, COL(31, 31, 31)); if (talkReq[0]) text(10, 178, talkReq, COL(8, 31, 12)); }
+        text(10, by + 16, a, COL(31, 31, 31)); text(10, by + 26, b, COL(31, 31, 31)); if (talkReq[0]) text(10, by + 36, talkReq, COL(8, 31, 12)); }
 }
 static void draw_keyboard(void)
 {
@@ -294,7 +305,7 @@ static int keyboard_touch(int x, int y)       // -> KB_* / ASCII / 0
 // ---------------------------------------------------------------- scenes
 static const char *const STAGE_PROMPT[] = { "WHAT IS YOUR NAME?", "NAME YOUR FARM", "NAME YOUR FIRST GUINEA PIG", "NAME YOUR SECOND GUINEA PIG", "NAME YOUR THIRD GUINEA PIG" };
 static void start_naming(void) { scene = SC_NAME; nameStage = 0; memset(&nameBuf, 0, sizeof nameBuf); namePrompt = STAGE_PROMPT[0]; }
-static void start_play(void) { scene = SC_PLAY; tab = TAB_BAG; view = VIEW_NONE; cam = 0.0f; hd = 0; save_write(); }
+static void start_play(void) { scene = sv.ending == 2 ? SC_END : SC_PLAY; tab = TAB_BAG; view = VIEW_NONE; cam = 0.0f; hd = 0; save_write(); }
 static void name_done(void)
 {
     if (nameStage >= 10) { strcpy(sv.pig[renamePig], nameBuf.s); scene = SC_PLAY; sfx(1400, 5); save_write(); return; }
@@ -321,8 +332,17 @@ static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDow
         return; }
     if (scene == SC_FADE) {
         fadeT += fadeDir; setBrightness(1, -(fadeT > 16 ? 16 : fadeT)); if (fadeT == 24) { if (fadeNext) new_day(0); fadeDir = -1; }
-        if (fadeDir < 0 && fadeT <= 0) { setBrightness(1, 0); scene = SC_PLAY; }
+        if (fadeDir < 0 && fadeT <= 0) { setBrightness(1, 0); scene = sv.ending == 2 ? SC_END : SC_PLAY; }
         draw_world(px - sinf(cam) * 7, 5.0f, pz - cosf(cam) * 7, px, 1.2f, pz); rect(0, 0, 256, 192, COL(2, 2, 4)); return; }
+    if (scene == SC_END) {
+        orbit += 0.004f; draw_world(sinf(orbit) * 22, 9, cosf(orbit) * 22 + 6, 0, 1, 4); rect(0, 0, 256, 192, COL(5, 8, 16)); char b[48];
+        if (sv.ending == 1) { textc(128, 18, sv.farm[0] ? sv.farm : "MOONLIGHT HOLLER", COL(31, 28, 10)); textc(128, 34, "IS YOURS", COL(31, 31, 31)); snprintf(b, sizeof b, "THE LOAN WAS PAID OFF ON DAY %d", sv.clk.day); textc(128, 62, b, COL(20, 28, 20));
+            textc(128, 78, "THE LAND CAN'T BE TAKEN NOW.", COL(24, 26, 31)); textc(128, 94, "THANKS FOR PLAYING.", COL(24, 26, 31)); textc(128, 130, "TAP TO KEEP FARMING", (frames >> 4) & 1 ? COL(31, 31, 31) : COL(16, 16, 20)); frames++;
+            if (touchDown || (kd & (KEY_A | KEY_START))) { scene = SC_PLAY; tab = TAB_BAG; view = VIEW_NONE; save_write(); sfx(1100, 5); } }
+        else { textc(128, 18, "THE BANK TOOK THE LAND", COL(31, 14, 10)); snprintf(b, sizeof b, "NOT PAID BY DAY %d", bank_deadline(&sv)); textc(128, 46, b, COL(24, 24, 28)); textc(128, 62, "YOU HAVE TO START OVER.", COL(24, 24, 28)); textc(128, 130, "TAP TO TRY AGAIN", (frames >> 4) & 1 ? COL(31, 31, 31) : COL(16, 16, 20)); frames++;
+            if (touchDown || (kd & (KEY_A | KEY_START))) { char pl[MH_NAME + 1], fm[MH_NAME + 1], pg[3][MH_NAME + 1]; strcpy(pl, sv.player); strcpy(fm, sv.farm); for (int i = 0; i < 3; i++) strcpy(pg[i], sv.pig[i]);
+                save_defaults(&sv); strcpy(sv.player, pl); strcpy(sv.farm, fm); for (int i = 0; i < 3; i++) strcpy(sv.pig[i], pg[i]); px = 0; pz = 4.2f; scene = SC_PLAY; tab = TAB_BAG; view = VIEW_NONE; save_write(); sfx(1100, 5); } }
+        return; }
     // ---- play
     float dx = 0, dz = 0; float fx = sinf(cam), fz = cosf(cam), rx = -fz, rz = fx;
     if (kh & KEY_UP) { dx += fx; dz += fz; } if (kh & KEY_DOWN) { dx -= fx; dz -= fz; } if (kh & KEY_RIGHT) { dx += rx; dz += rz; } if (kh & KEY_LEFT) { dx -= rx; dz -= rz; }
@@ -342,6 +362,11 @@ static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDow
         else if (tab == TAB_MAP && ty >= 30) { int r = pin_toggle(sv.pins, tx, ty, 7); (void)r; sfx(r >= 0 ? 1200 : 600, 3); }
         else if (tab == TAB_BAG) {
             if (view && hit(tx, ty, 232, 116, 22, 22)) { view = VIEW_NONE; sfx(600, 3); }
+            else if (view == VIEW_BANK && sv.debt && mh_debt0 && ty >= 148 && ty < 172 && tx >= 4 && ((tx - 4) % 62) < 58 && (tx - 4) / 62 < 4) {
+                static const int AMT[4] = { 50, 100, 500, 65535 }; int bi = -1, p = bank_pay(&sv, AMT[(tx - 4) / 62], &bi); char b[40];
+                if (p) { snprintf(b, sizeof b, "PAID %dG, OWE %dG", p, sv.debt); sfx(1500, 6); save_write(); } else snprintf(b, sizeof b, "NOT ENOUGH GOLD"); say(b);
+                if (bi >= 0) { int w = mh_beat[bi].who; strcpy(talkName, w < MH_NNPC && mh_npc[w].name[0] ? mh_npc[w].name : "THE BANKER"); strcpy(talkLine, mh_beat[bi].line); talkReq[0] = 0; if (bi == MH_NBEAT - 1) strcpy(talkReq, "LOAN PAID OFF!"); talkT = 320; }
+                if (sv.ending == 1) { view = VIEW_NONE; scene = SC_END; save_write(); } }
             else if (view == VIEW_SHOP && ty >= 118 && ty < 118 + 17 * 4 - 2 && tx < 228 && ((ty - 118) % 17) < 15) { int it = MH_SHOP[(ty - 118) / 17], r = shop_buy(&sv, it); char b[40];
                 if (r == BUY_OK) { snprintf(b, sizeof b, "BOUGHT %s", MH_ITEMS[it].name); sfx(1400, 4); } else if (r == BUY_POOR) { snprintf(b, sizeof b, "NOT ENOUGH GOLD"); sfx(200, 6); } else if (r == BUY_FULL) { snprintf(b, sizeof b, "BAG FULL"); sfx(200, 6); } else snprintf(b, sizeof b, "NOT FOR SALE"); say(b); }
             else for (int bo = 0; bo < 2; bo++) { MhBox *bb = bo == 0 ? &sv.bag : view_box(); if (!bb) continue; for (int i = 0; i < MH_SLOTS; i++) { int sx, sy; slot_xy(bo, i, &sx, &sy); if (hit(tx, ty, sx, sy, SW_ - 1, SH_ - 1) && bb->s[i].id) { dragOn = 1; dragFrom = i; dragBox = bo; dragX = tx; dragY = ty; if (bo == 0) act = i; sfx(1000, 2); } } }

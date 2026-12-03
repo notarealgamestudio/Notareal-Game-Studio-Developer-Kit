@@ -7,7 +7,7 @@
     const rgb = (r, g, b) => (r & 31) | ((g & 31) << 5) | ((b & 31) << 10);
     M.rgb = rgb; M.BASE = 320; M.QBASE = 832; M.BYTES = 1152; M.NNPC = 4; M.NQUEST = 4; M.LINE = 36; M.KINDS = ['', 'Tool', 'Seed', 'Crop', 'Goods'];
     M.DEFAULT = {
-        title: 'Moonlight Holler DS', gold: 250, minutes: 42,
+        title: 'Moonlight Holler DS', gold: 250, minutes: 42, debt: 2000, deadline: 28,
         items: [
             { name: 'HOE', sell: 0, stack: 1, col: rgb(20, 14, 6), buy: 0 }, { name: 'WATER CAN', sell: 0, stack: 1, col: rgb(6, 14, 28), buy: 0 },
             { name: 'TURNIP SEED', sell: 10, stack: 99, col: rgb(26, 26, 26), buy: 20 }, { name: 'PUMPKIN SEED', sell: 25, stack: 99, col: rgb(28, 20, 4), buy: 50 }, { name: 'CARROT SEED', sell: 15, stack: 99, col: rgb(28, 14, 4), buy: 30 },
@@ -35,7 +35,7 @@
     M.clone = () => JSON.parse(JSON.stringify(M.DEFAULT));
     M.fix = d => {
         const o = M.clone(); if (!d) return o;
-        o.gold = Math.max(0, Math.min(65535, Math.round(+d.gold >= 0 ? +d.gold : o.gold))); o.minutes = Math.max(8, Math.min(255, Math.round(+d.minutes || o.minutes)));
+        o.gold = Math.max(0, Math.min(65535, Math.round(+d.gold >= 0 ? +d.gold : o.gold))); o.minutes = Math.max(8, Math.min(255, Math.round(+d.minutes || o.minutes))); o.debt = Math.max(0, Math.min(65535, Math.round(+d.debt >= 0 ? +d.debt : o.debt))); o.deadline = Math.max(7, Math.min(255, Math.round(+d.deadline || o.deadline)));
         o.items = o.items.map((it, i) => { const s = (d.items || [])[i] || {}; return { name: up(s.name || it.name, 12) || it.name, sell: Math.max(0, Math.min(65535, Math.round(+s.sell >= 0 ? +s.sell : it.sell))), stack: Math.max(1, Math.min(99, Math.round(+s.stack || it.stack))), buy: Math.max(0, Math.min(65535, Math.round(+s.buy >= 0 ? +s.buy : it.buy))), col: s.col == null ? it.col : s.col & 0x7fff }; });
         o.crops = o.crops.map((c, i) => { const s = (d.crops || [])[i] || {}; return { name: up(s.name || c.name, 9) || c.name, days: Math.max(1, Math.min(30, Math.round(+s.days || c.days))), yield: Math.max(1, Math.min(9, Math.round(+s.yield || c.yield))), col: s.col == null ? c.col : s.col & 0x7fff }; });
         o.start = o.start.map((r, i) => { const s = (d.start || [])[i] || r, id = Math.max(0, Math.min(M.NITEMS, Math.round(+s[0] || 0))); return [id, id ? Math.max(1, Math.min(99, Math.round(+s[1] || 1))) : 0]; });
@@ -45,7 +45,7 @@
     };
     M.build = P => {
         const d = M.fix(P && P.moonlight), b = new Uint8Array(M.BYTES), dv = new DataView(b.buffer);
-        b[0] = 1; b[1] = M.NITEMS; b[2] = 3; b[3] = d.minutes; dv.setUint16(4, d.gold, true);
+        b[0] = 1; b[1] = M.NITEMS; b[2] = 3; b[3] = d.minutes; dv.setUint16(4, d.gold, true); dv.setUint16(6, d.debt, true); b[8] = d.deadline; b[9] = 1;
         d.items.forEach((it, i) => { const o = 16 + i * 20; for (let k = 0; k < it.name.length; k++) b[o + k] = it.name.charCodeAt(k); dv.setUint16(o + 12, it.sell, true); b[o + 14] = it.stack; dv.setUint16(o + 16, it.col, true); dv.setUint16(o + 18, it.buy, true); });
         d.crops.forEach((c, i) => { const o = 16 + 240 + i * 16; for (let k = 0; k < c.name.length; k++) b[o + k] = c.name.charCodeAt(k); b[o + 10] = c.days; b[o + 11] = c.yield; dv.setUint16(o + 12, c.col, true); });
         d.start.forEach((r, i) => { b[16 + 240 + 48 + i * 2] = r[0]; b[16 + 240 + 48 + i * 2 + 1] = r[1]; });
@@ -61,7 +61,7 @@
     M.parse = blk => {
         const v = new DataView(blk.buffer, blk.byteOffset, blk.byteLength); if (String.fromCharCode(...blk.subarray(0, 8)) !== 'NRGDATA1') return null;
         const off = v.getUint32(24, true), size = v.getUint32(28, true), b = blk.subarray(off, off + Math.min(M.BYTES, size)), dv = new DataView(b.buffer, b.byteOffset, b.byteLength), txt = (o, n) => { let s = ''; for (let k = 0; k < n && b[o + k]; k++) s += String.fromCharCode(b[o + k]); return s; };
-        const d = M.clone(); d.minutes = b[3]; d.gold = dv.getUint16(4, true);
+        const d = M.clone(); d.minutes = b[3]; d.gold = dv.getUint16(4, true); if (b[9] === 1) { d.debt = dv.getUint16(6, true); d.deadline = b[8]; }
         d.items = d.items.map((it, i) => { const o = 16 + i * 20; return { name: txt(o, 12), sell: dv.getUint16(o + 12, true), stack: b[o + 14], col: dv.getUint16(o + 16, true) & 0x7fff, buy: dv.getUint16(o + 18, true) }; });
         d.crops = d.crops.map((c, i) => { const o = 16 + 240 + i * 16; return { name: txt(o, 10), days: b[o + 10], yield: b[o + 11], col: dv.getUint16(o + 12, true) & 0x7fff }; });
         d.start = d.start.map((r, i) => [b[16 + 240 + 48 + i * 2], b[16 + 240 + 48 + i * 2 + 1]]);

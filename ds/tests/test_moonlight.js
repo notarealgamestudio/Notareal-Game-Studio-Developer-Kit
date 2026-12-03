@@ -23,4 +23,7 @@ const PB = { moonlight: { items: [{}, {}, { buy: 99 }, {}, {}, {}, {}, {}, {}, {
 const rb = M.parse(M.build(PB).block).items;
 ok(rb[2].buy === 99 && rb[9].buy === 0 && rb[3].buy === 50 && rb[4].buy === 30, 'shop prices round-trip; 0 means not sold; defaults hold');
 ok(M.fix({ items: [{ buy: -4 }] }).items[0].buy === 0 && M.fix({ items: [{ buy: 99999 }] }).items[0].buy === 65535, 'shop price is clamped');
+const PL = M.parse(M.build({ moonlight: { debt: 3000, deadline: 14 } }).block);
+ok(PL.debt === 3000 && PL.deadline === 14 && M.parse(M.build({}).block).debt === 2000 && M.parse(M.build({}).block).deadline === 28, 'the loan and its due day round-trip; defaults 2000 / day 28');
+ok(M.fix({ debt: -3 }).debt === 2000 && M.fix({ deadline: 1 }).deadline === 7 && M.parse(M.build({ moonlight: { debt: 0 } }).block).debt === 0, 'loan limits: a bad value keeps the default, 0 is allowed (no loan), due day at least 7');
 console.log('moonlight: ' + n + ' checks, 0 failed');

@@ -55,10 +55,21 @@ int main(void) {
       q.gold = 500; for (int i = 0; i < MH_SLOTS; i++) if (!q.bag.s[i].id) { q.bag.s[i].id = IT_EGG; q.bag.s[i].n = 1; } CHECK(shop_buy(&q, IT_CARROT_SEED) == BUY_OK, "a seed stack with room still works");
       for (int i = 0; i < MH_SLOTS; i++) if (q.bag.s[i].id == IT_CARROT_SEED) q.bag.s[i].n = 99; CHECK(shop_buy(&q, IT_CARROT_SEED) == BUY_FULL && q.gold == 500 - 30, "a full bag refuses and keeps the gold");
       for (int i = 0; i < 4; i++) CHECK(MH_ITEMS[MH_SHOP[i]].buy > 0, "shelf %d has a price", i); }
-    { uint8_t d[MHDT_BYTES_QUEST]; memset(d, 0, sizeof d); d[0] = 1; d[1] = IT_NITEMS - 1; d[2] = 3; d[3] = 42; d[4] = 250;
+    { MhSave q; save_defaults(&q); int bi = 0;   /* the bank loan: story beats, extension, foreclosure, win */
+      CHECK(q.debt == 2000 && q.ending == 0 && bank_deadline(&q) == 28, "a new game owes 2000 due day 28");
+      q.gold = 100; CHECK(bank_pay(&q, 50, &bi) == 50 && q.debt == 1950 && q.gold == 50 && bi == -1, "paying 50 lowers the debt, no beat yet");
+      CHECK(bank_pay(&q, 500, &bi) == 50 && q.gold == 0, "you can only pay what you have"); CHECK(bank_pay(&q, 50, &bi) == 0, "nothing to pay with, nothing paid");
+      q.gold = 400; CHECK(bank_pay(&q, 400, &bi) == 400 && bi == 0 && q.beat == 1 && bank_pct(&q) == 25, "a quarter paid fires the first story beat (%d)", bank_pct(&q));
+      q.gold = 500; CHECK(bank_pay(&q, 500, &bi) == 500 && bi == 1 && q.beat == 2 && bank_pct(&q) == 50, "half paid fires the second");
+      q.gold = 1000; CHECK(bank_pay(&q, 99999, &bi) == 1000 && bi == 3 && q.debt == 0 && q.ending == 1 && q.beat == MH_NBEAT, "paying it all off ends the story happily");
+      CHECK(bank_pay(&q, 10, &bi) == 0 && bank_dayend(&q) == 0, "a paid loan stays paid");
+      MhSave l; save_defaults(&l); l.clk.day = 28; CHECK(bank_dayend(&l) == 0, "the due day itself is fine"); l.clk.day = 29; CHECK(bank_dayend(&l) == 1 && l.ext == 1 && l.debt == 2200 && bank_deadline(&l) == 42, "missing it adds 10%% and 14 days (%d)", l.debt);
+      l.clk.day = 42; CHECK(bank_dayend(&l) == 0, "the extension day is fine"); l.clk.day = 43; CHECK(bank_dayend(&l) == 2 && l.ending == 2, "missing the extension loses the land");
+      MhSave n; save_defaults(&n); n.clk.day = 99; mh_debt0 = 0; n.debt = 0; CHECK(bank_dayend(&n) == 0 && bank_pay(&n, 5, &bi) == 0, "no loan means no bank"); mh_debt0 = 2000; }
+    { uint8_t d[MHDT_BYTES_QUEST]; memset(d, 0, sizeof d); d[0] = 1; d[1] = IT_NITEMS - 1; d[2] = 3; d[3] = 42; d[4] = 250; d[6] = 0xB8; d[7] = 0x0B; d[8] = 14; d[9] = 1;
       uint8_t *p = d + MHDT_QUEST_BASE + 80; p[0] = 2; p[1] = IT_EGG; p[2] = 4; p[4] = 44; p[5] = 1; memcpy(p + 8, "FOUR EGGS?", 10);
       d[MHDT_NPC_BASE] = 'Z';
       CHECK(mh_apply(d, sizeof d) && mh_quest[1].giver == 2 && mh_quest[1].item == IT_EGG && mh_quest[1].count == 4 && mh_quest[1].reward == 300 && !strcmp(mh_quest[1].ask, "FOUR EGGS?") && mh_npc[0].name[0] == 'Z', "mh_apply reads people and errands from the block");
-      CHECK(!mh_apply(d, 100), "a short block is refused"); }
+      CHECK(mh_debt0 == 3000 && mh_deadline == 14, "the studio can set the loan and its due day (%d, %d)", mh_debt0, mh_deadline); CHECK(!mh_apply(d, 100), "a short block is refused"); }
     printf("moonlight core: %d checks, %d failed\n", checks, fails); return fails != 0;
 }

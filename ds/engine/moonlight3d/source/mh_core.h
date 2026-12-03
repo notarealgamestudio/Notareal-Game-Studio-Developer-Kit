@@ -93,10 +93,10 @@ static inline int pin_toggle(MhPin *p, int x, int y, int radius) { for (int i = 
 
 /* ---------------------------------------------------------------- the whole save */
 typedef struct { uint8_t fed, love; } MhPet;      /* fed today (0/1), how much the guinea pig likes the farmer (0..255) */
-typedef struct { char magic[4]; uint8_t ver, hr; uint16_t gold; char player[MH_NAME + 1], farm[MH_NAME + 1]; char pig[3][MH_NAME + 1]; MhClock clk; MhBox bag, chest, bin; MhFarm farm_plots; MhPin pins[MH_PINS]; int16_t px, pz; uint8_t tool; uint8_t quest[4]; MhPet pet[3]; } MhSave;
-static int mh_gold0 = 250; static uint8_t mh_start[8][2] = { { IT_HOE, 1 }, { IT_CAN, 1 }, { IT_TURNIP_SEED, 12 }, { IT_PUMPKIN_SEED, 4 }, { IT_CARROT_SEED, 6 }, { 0, 0 }, { 0, 0 }, { 0, 0 } };
+typedef struct { char magic[4]; uint8_t ver, hr; uint16_t gold; char player[MH_NAME + 1], farm[MH_NAME + 1]; char pig[3][MH_NAME + 1]; MhClock clk; MhBox bag, chest, bin; MhFarm farm_plots; MhPin pins[MH_PINS]; int16_t px, pz; uint8_t tool; uint8_t quest[4]; MhPet pet[3]; uint16_t debt; uint8_t beat, ext, ending; } MhSave;   /* debt: gold still owed to the bank; beat: next story beat; ext: extension used; ending: 0 playing, 1 paid off, 2 foreclosed */
+static int mh_gold0 = 250; static uint16_t mh_debt0 = 2000; static uint8_t mh_deadline = 28;   /* the loan: owed at the start (0 = no loan) and the day it is due */ static uint8_t mh_start[8][2] = { { IT_HOE, 1 }, { IT_CAN, 1 }, { IT_TURNIP_SEED, 12 }, { IT_PUMPKIN_SEED, 4 }, { IT_CARROT_SEED, 6 }, { 0, 0 }, { 0, 0 }, { 0, 0 } };
 static inline void save_defaults(MhSave *s) {
-    memset(s, 0, sizeof *s); memcpy(s->magic, "MHDS", 4); s->ver = 2; s->gold = (uint16_t)mh_gold0; clock_init(&s->clk);
+    memset(s, 0, sizeof *s); memcpy(s->magic, "MHDS", 4); s->ver = 3; s->gold = (uint16_t)mh_gold0; s->debt = mh_debt0; clock_init(&s->clk);
     for (int i = 0; i < 8; i++) if (mh_start[i][0]) box_add(&s->bag, mh_start[i][0], mh_start[i][1]);
     box_add(&s->chest, IT_HAY, 10); box_add(&s->chest, IT_FLOWER, 3); }
 /* ---------------------------------------------------------------- the MHDT game-data block the studio patches into the ROM (layout: kit/nrmoonlight.js)
@@ -127,7 +127,7 @@ static MhQuest mh_quest[MH_NQUEST] = {
     MH_QDEF(255, 0, 0, 0, "", "") };
 static inline int mh_apply(const uint8_t *d, unsigned n) {
     if (!d || n < MHDT_BYTES || d[0] != 1 || d[1] != IT_NITEMS - 1 || d[2] != 3) return 0;
-    if (d[3] >= 8) mh_minf = d[3]; mh_gold0 = d[4] | d[5] << 8;
+    if (d[3] >= 8) mh_minf = d[3]; mh_gold0 = d[4] | d[5] << 8; if (d[9] == 1) { mh_debt0 = (uint16_t)(d[6] | d[7] << 8); mh_deadline = d[8] >= 7 ? d[8] : 7; }   /* d[9] = 1: this block carries the loan (older blocks keep the built-in loan) */
     for (int i = 1; i < IT_NITEMS; i++) { const uint8_t *p = d + 16 + (i - 1) * 20; memcpy(MH_ITEMS[i].name, p, 12); MH_ITEMS[i].name[12] = 0; MH_ITEMS[i].sell = (uint16_t)(p[12] | p[13] << 8); if (p[14] >= 1 && p[14] <= 99) MH_ITEMS[i].stack = p[14]; MH_ITEMS[i].col = (uint16_t)((p[16] | p[17] << 8) | 0x8000); MH_ITEMS[i].buy = (uint16_t)(p[18] | p[19] << 8); }
     for (int i = 1; i < 4; i++) { const uint8_t *p = d + 16 + 240 + (i - 1) * 16; memcpy(MH_CROPS[i].name, p, 9); MH_CROPS[i].name[9] = 0; if (p[10] >= 1) MH_CROPS[i].days = p[10]; if (p[11] >= 1) MH_CROPS[i].yield_n = p[11]; MH_CROPS[i].col = (uint16_t)((p[12] | p[13] << 8) | 0x8000); }
     for (int i = 0; i < 8; i++) { uint8_t id = d[16 + 240 + 48 + i * 2], c = d[16 + 240 + 48 + i * 2 + 1]; mh_start[i][0] = id < IT_NITEMS ? id : 0; mh_start[i][1] = c; }
@@ -169,4 +169,22 @@ static inline int shop_buy(MhSave *s, int item) {
     if (item <= 0 || item >= IT_NITEMS || !MH_ITEMS[item].buy) return BUY_NOT_SOLD;
     if (s->gold < MH_ITEMS[item].buy) return BUY_POOR; if (box_add(&s->bag, item, 1)) return BUY_FULL;
     s->gold = (uint16_t)(s->gold - MH_ITEMS[item].buy); return BUY_OK; }
-static inline int save_valid(const MhSave *s) { return !memcmp(s->magic, "MHDS", 4) && s->ver == 2 && s->clk.day >= 1 && s->clk.min >= MH_DAY_START && s->clk.min <= MH_DAY_END; }
+/* ---------------------------------------------------------------- the story: the bank loan on the land
+ * Steve and Rebecca owe the Holler Savings Bank mh_debt0 gold by day mh_deadline.  Payments are made at the bank post by the road.  Each quarter paid triggers a story beat
+ * (a person says a line); paying it all off ends the story happily and play continues.  Miss the due day and the bank adds 10% and gives 14 more days, once; miss that and the land is lost. */
+#define MH_NBEAT 4
+typedef struct { uint8_t pct, who; char line[MH_LINE + 1]; } MhBeat;
+static MhBeat mh_beat[MH_NBEAT] = { { 25, 0, "WE PAID A QUARTER! I KNEW WE COULD." }, { 50, 1, "HALFWAY THERE. THE BANK IS SWEATING." }, { 75, 2, "ALMOST FREE. KEEP SELLING PUMPKINS." }, { 100, 0, "THE LAND IS OURS, STEVE. FOR GOOD." } };
+static inline int bank_deadline(const MhSave *s) { return mh_deadline + s->ext * 14; }
+static inline int bank_pct(const MhSave *s) { if (!mh_debt0) return 100; int d = s->debt > mh_debt0 ? mh_debt0 : s->debt; return (int)((mh_debt0 - d) * 100 / mh_debt0); }
+static inline int bank_pay(MhSave *s, int amount, int *beat) {   /* gold paid; *beat = a story beat just reached (-1 none) */
+    if (beat) *beat = -1; if (!mh_debt0 || s->debt == 0 || amount <= 0) return 0;
+    int p = amount; if (p > s->gold) p = s->gold; if (p > s->debt) p = s->debt; if (p <= 0) return 0;
+    s->gold = (uint16_t)(s->gold - p); s->debt = (uint16_t)(s->debt - p);
+    int pc = bank_pct(s); while (s->beat < MH_NBEAT && pc >= mh_beat[s->beat].pct) { if (beat) *beat = s->beat; s->beat++; }
+    if (s->debt == 0) s->ending = 1; return p; }
+static inline int bank_dayend(MhSave *s) {   /* call after the day counter went up: 0 nothing, 1 extension, 2 foreclosure */
+    if (!mh_debt0 || s->debt == 0 || s->ending || s->clk.day <= bank_deadline(s)) return 0;
+    if (s->ext == 0) { s->ext = 1; s->debt = (uint16_t)(s->debt + s->debt / 10); return 1; }
+    s->ending = 2; return 2; }
+static inline int save_valid(const MhSave *s) { return !memcmp(s->magic, "MHDS", 4) && s->ver == 3 && s->clk.day >= 1 && s->clk.min >= MH_DAY_START && s->clk.min <= MH_DAY_END; }

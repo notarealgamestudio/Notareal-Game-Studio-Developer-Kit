@@ -30,7 +30,7 @@ a project is exported over it. A bare engine must never be handed over as the ga
 * **Export refused on DS (engine built, no exporter yet):** sidescroller_3d, rail_shooter, baseball, job_sim. Their engines now exist and build (`engine/side3d`, `engine/railshooter`, `engine/baseball`, `engine/jobsim`), but no template can reach them until a starter and exporter are written, so the templates still refuse. Basketball is no longer on this list: `engine/basketball/nr_basketball.nds` is built (see A), but the studio still has no basketball exporter, so its template keeps exporting the arcade shell.
 
 ## C. Evolution game (Cosmos Cell then Creature / Tribe / Civilization / Space)
-Cosmos Keeper/Cell clicker: engine and data exist. Stages II-V: `kit/nrspore.js` data and rules plus an editor panel only; no ROM.
+Cosmos Keeper **Stage I (CELL) is a finished 6-level campaign ROM** (`artifacts/cosmos_keeper_stage1/`, 2026-12-02; see `docs/COSMOS_KEEPER_STAGE1.md`): story cards, hazards, Leviathan boss, ending, saves (SD only). Emulator-tested to the ending; not tested on hardware. Stages II-V: `kit/nrspore.js` data and rules plus an editor panel only; no ROM.
 
 ## D. Work order (each item ends with: patched ROM, data length > 0, booted, screen read, knowledge entry)
 1. Route templates to the right engine (monster_rpg -> monrpg, bmx/snowboarding/trick_sports -> skate engine variants, rpg/farm -> a real world engine) and stop the generic shell standing in for a named genre.

@@ -3,6 +3,7 @@
  */
 #include <stdio.h>
 #include <string.h>
+#include "cellcamp.h"
 #include "cell.h"
 
 static int pass, fail;
@@ -109,6 +110,35 @@ int main(void) {
     { uint8_t bad[CELL_SAVE_SIZE]; memcpy(bad, save, CELL_SAVE_SIZE); bad[0] = 9; ck("an old save version is refused", cell_load_record(bad, &b2, &cfg2.goal) == 0); }
     { CellBuild inv = b; inv.name[0] = 0; ck("an invalid build is not saved", cell_save_record(save, &inv, 0) == 0); }
     { CellBuild x = b, y = b; x.color = 3; ck("the checksum changes when the build changes", cell_checksum(&x) != cell_checksum(&y)); }
+
+
+    /* ---- the campaign: position rides in the save record's mutation field (level << 12 | dna), data sanity of cellcamp.h ---- */
+    {   uint8_t r[CELL_SAVE_SIZE]; CellBuild lb; uint16_t code = (uint16_t)((4 << 12) | 1234), got = 0;
+        cell_build_default(&lb);
+        ck("a campaign position saves and loads", cell_save_record(r, &lb, code) == 1 && cell_load_record(r, &lb, &got) == 1 && (got >> 12) == 4 && (got & 4095) == 1234);
+        code = (uint16_t)((NLEV << 12) | 4095);
+        ck("a finished campaign (level 6, max dna) round-trips", cell_save_record(r, &lb, code) == 1 && cell_load_record(r, &lb, &got) == 1 && (got >> 12) == NLEV && (got & 4095) == 4095); }
+    {   int i, k, longest = 0, boss = 0, bad_text = 0, bad_cnt = 0, bad_pos = 0;
+        for (i = 0; i < NLEV; i++)
+        {
+            const CellLevel *L = &CELL_LEVELS[i];
+            for (k = 0; L->intro[k]; k++) { int n = (int)strlen(L->intro[k]); if (n > longest) longest = n; if (n > 30) bad_text++; }
+            for (k = 0; L->outro[k]; k++) { int n = (int)strlen(L->outro[k]); if (n > longest) longest = n; if (n > 30) bad_text++; }
+            if (L->plants > 24 || L->prey > 8 || L->preds > 7 || L->nvent > 4 || L->nkelp > 4) bad_cnt++;
+            for (k = 0; k < L->nvent; k++) if (L->vx[k] < 16 || L->vx[k] > 240 || L->vy[k] < 48 || L->vy[k] > 160) bad_pos++;
+            for (k = 0; k < L->nkelp; k++) if (L->kx[k] < 20 || L->kx[k] > 236 || L->ky[k] < 60 || L->ky[k] > 140) bad_pos++;
+            if (L->boss) { boss++; if (i != NLEV - 1 || L->gm != 0) bad_cnt++; } else if (L->gm <= 0) bad_cnt++;
+        }
+        ck("every story line fits the 32-character screen (max 30)", bad_text == 0 && longest <= 30);
+        ck("level counts fit the engine arrays", bad_cnt == 0);
+        ck("vents and kelp sit inside the playfield", bad_pos == 0);
+        ck("exactly one boss and it is the last level", boss == 1);
+        for (k = 0; CELL_PROLOGUE[k]; k++) if (strlen(CELL_PROLOGUE[k]) > 30) bad_text++;
+        for (k = 0; CELL_ENDING[k]; k++) if (strlen(CELL_ENDING[k]) > 30) bad_text++;
+        cellcamp_init(); ck("the runtime table starts as the static table", !strcmp(CELL_RT[3].name, "OPEN SEA") && CELL_RT[5].boss == 1 && cellcamp_unpack((const uint8_t *)"x", 1) == -1);
+        ck("prologue and ending lines fit the screen", bad_text == 0);
+        ck("parts unlock in order and a weapon exists before the boss", CELL_UNLOCK[cell_part_index("toxin")] <= NLEV - 2 && CELL_UNLOCK[cell_part_index("shock")] <= NLEV - 2 && CELL_UNLOCK[cell_part_index("flagellum")] == 0 && CELL_UNLOCK[cell_part_index("filter")] == 0);
+    }
 
     printf("%d passed, %d failed\n", pass, fail);
     return fail ? 1 : 0;

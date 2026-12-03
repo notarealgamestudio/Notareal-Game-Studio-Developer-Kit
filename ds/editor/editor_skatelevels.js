@@ -5,11 +5,12 @@
 function sklHex(c) { return '#' + (c || [0, 0, 0]).map(v => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0')).join(''); }
 function sklRead(h) { return [1, 3, 5].map(i => parseInt(String(h || '#000000').slice(i, i + 2), 16) || 0); }
 function sklDraw(cv, L) {
-    const g = cv.getContext('2d'), W = cv.width, S = W / 40, X = x => (x + 20) * S, Y = z => (z + 20) * S, rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+    const g = cv.getContext('2d'), W = cv.width, AR = L.arena || { ax: 18.2, az: 16.2 }, HV = Math.ceil(Math.max(AR.ax, AR.az, 18) / 5) * 5 + 2, S = W / (2 * HV), X = x => (x + HV) * S, Y = z => (z + HV) * S, rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
     g.fillStyle = rgb(L.c.slab); g.fillRect(0, 0, W, W);
     g.strokeStyle = 'rgba(0,0,0,.14)'; g.lineWidth = 1;
-    for (let m = -20; m <= 20; m += 5) { g.beginPath(); g.moveTo(X(m), 0); g.lineTo(X(m), W); g.moveTo(0, Y(m)); g.lineTo(W, Y(m)); g.stroke(); }
-    if (L.qh > 0) { g.strokeStyle = 'rgba(255,255,255,.7)'; g.setLineDash([6, 4]); g.strokeRect(X(-16), Y(-16), 32 * S, 32 * S); g.setLineDash([]); }
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.setLineDash([6, 4]); g.strokeRect(X(-AR.ax), Y(-AR.az), 2 * AR.ax * S, 2 * AR.az * S); g.setLineDash([]); g.strokeStyle = 'rgba(0,0,0,.14)';   /* the arena walls */
+    for (let m = -HV; m <= HV; m += 5) { g.beginPath(); g.moveTo(X(m), 0); g.lineTo(X(m), W); g.moveTo(0, Y(m)); g.lineTo(W, Y(m)); g.stroke(); }
+    if (L.qh > 0) { g.strokeStyle = 'rgba(255,255,255,.7)'; g.setLineDash([6, 4]); g.strokeRect(X(-AR.ax), Y(-(AR.az - 2.2)), 2 * AR.ax * S, 2 * (AR.az - 2.2) * S); g.setLineDash([]); }
     g.fillStyle = rgb(L.c.deck); L.ramps.forEach(r => { g.fillRect(X(r.x - r.hw), Y(r.z - r.hd), r.hw * 2 * S, r.hd * 2 * S); });
     g.fillStyle = rgb(L.c.walls); L.obs.forEach(o => { g.fillRect(X(o.x0), Y(o.z0), (o.x1 - o.x0) * S, (o.z1 - o.z0) * S); });
     L.rails.forEach(r => { g.strokeStyle = ['#e05252', '#4ab0e0', '#f0a020'][r.kind] || '#e05252'; g.lineWidth = 4; g.beginPath(); g.moveTo(X(r.x0), Y(r.z0)); g.lineTo(X(r.x1), Y(r.z1)); g.stroke(); g.lineWidth = 1; });
@@ -59,7 +60,7 @@ function skateLevelCard(L, i) {
     det.append(el('div', { class: 'row wrap' }, el('label', {}, 'Title ', el('input', { value: L.title || '', style: 'width:170px', maxlength: 23, onchange: e => { L.title = e.target.value.toUpperCase().slice(0, 23); L.name = L.title; dirty = true; renderAll(); } })),
         num(L, 'seconds', 10, 600, 5, 'Clock (seconds)'), num(L, 'goal', 0, 65535, 500, 'Score goal'),
         el('button', { class: 'alt mini', title: 'Put this level back to the one the game ships with', onclick: () => { NRKit.skateLevelReset(P, i); dirty = true; renderAll(); } }, 'Reset level')));
-    det.append(el('div', { class: 'row wrap' }, el('b', {}, 'Spawn: '), num(L.spawn, 'x', -20, 20, .5, 'x'), num(L.spawn, 'z', -20, 20, .5, 'z'), num(L, 'yaw', 0, 359, 15, 'facing°'),
+    det.append(el('div', { class: 'row wrap' }, el('b', {}, 'Arena half size m: '), num(L.arena, 'ax', 18.2, 38, .2, 'across'), num(L.arena, 'az', 16.2, 34, .2, 'deep'), el('b', {}, ' Spawn: '), num(L.spawn, 'x', -30, 30, .5, 'x'), num(L.spawn, 'z', -30, 30, .5, 'z'), num(L, 'yaw', 0, 359, 15, 'facing°'),
         el('b', {}, ' Park from: '), ...NRKit.SKATE_PARKS.map((p, k) => el('button', { class: 'alt mini', title: 'Copy ' + p.name + "'s rails, ramps, blocks, letters and colours", onclick: () => { const s = NRKit.SKATE_NEW(k); ['rails', 'ramps', 'obs', 'letters'].forEach(f => L[f] = JSON.parse(JSON.stringify(s[f]))); L.qh = s.qh; L.c = JSON.parse(JSON.stringify(s.c)); dirty = true; renderAll(); } }, p.name))));
     const M = L.landmark;
     det.append(el('div', { class: 'row wrap' }, el('b', {}, '🏠 Landmark: '),
@@ -68,14 +69,14 @@ function skateLevelCard(L, i) {
     det.append(el('div', { class: 'row wrap' },
         ...[['wall', 'Walls'], ['roof', 'Roof'], ['door', 'Door']].map(([k, n]) => el('label', {}, n + ' ', el('input', { type: 'color', value: sklHex(M[k]), onchange: e => { M[k] = sklRead(e.target.value); touch(); } }))),
         num(M, 'width', 4, 14, .5, 'frontage m'), num(M, 'height', 3, 8, .2, 'height m'),
-        num(M, 'ahead', -6, 12, .5, 'ahead of spawn m'), num(M, 'side', -12, 12, .5, 'left of spawn m')));
+        num(M, 'ahead', -6, 90, .5, 'ahead of spawn m'), num(M, 'side', -40, 40, .5, 'left of spawn m')));
     const cols = [['sky0', 'Sky top'], ['sky1', 'Sky bottom'], ['slab', 'Floor'], ['walls', 'Walls'], ['deck', 'Ramps']];
     det.append(el('div', { class: 'row wrap' }, ...cols.map(([k, n]) => el('label', {}, n + ' ', el('input', { type: 'color', value: sklHex(L.c[k]), onchange: e => { L.c[k] = sklRead(e.target.value); touch(); } }))), num(L, 'qh', 0, 5, .2, 'Quarter-pipe walls m')));
     det.append(el('div', { class: 'row wrap', style: 'align-items:flex-start;gap:16px' }, cv, el('div', { style: 'flex:1;min-width:280px' },
-        sklList(L, 'rails', { x0: -4, z0: 0, x1: 4, z1: 0, h: .7, kind: 0 }, 8, [['x0', -20, 20, .5], ['z0', -20, 20, .5], ['x1', -20, 20, .5], ['z1', -20, 20, .5], ['h', .1, 5, .1], ['kind', 0, 2, 1, [[0, 'Rail'], [1, 'Ledge'], [2, 'Coping']], 'kind']], touch),
-        sklList(L, 'ramps', { x: 0, z: 0, hw: 2, hd: 1.4, h: .7, kind: 0 }, 4, [['x', -20, 20, .5], ['z', -20, 20, .5], ['hw', .4, 8, .2], ['hd', .4, 8, .2], ['h', .1, 5, .1], ['kind', 0, 1, 1, [[0, 'Kicker'], [1, 'Funbox']], 'kind']], touch),
-        sklList(L, 'obs', { x0: -2, z0: 0, x1: 2, z1: 2, h: 1 }, 2, [['x0', -20, 20, .5], ['z0', -20, 20, .5], ['x1', -20, 20, .5], ['z1', -20, 20, .5], ['h', .2, 5, .1]], touch),
-        sklList(L, 'letters', { x: 0, y: 2, z: 0 }, 7, [['x', -20, 20, .5], ['z', -20, 20, .5], ['y', 0, 12, .2]], touch))));
+        sklList(L, 'rails', { x0: -4, z0: 0, x1: 4, z1: 0, h: .7, kind: 0 }, 8, [['x0', -40, 40, .5], ['z0', -40, 40, .5], ['x1', -40, 40, .5], ['z1', -40, 40, .5], ['h', .1, 5, .1], ['kind', 0, 2, 1, [[0, 'Rail'], [1, 'Ledge'], [2, 'Coping']], 'kind']], touch),
+        sklList(L, 'ramps', { x: 0, z: 0, hw: 2, hd: 1.4, h: .7, kind: 0 }, 4, [['x', -40, 40, .5], ['z', -40, 40, .5], ['hw', .4, 8, .2], ['hd', .4, 8, .2], ['h', .1, 5, .1], ['kind', 0, 1, 1, [[0, 'Kicker'], [1, 'Funbox']], 'kind']], touch),
+        sklList(L, 'obs', { x0: -2, z0: 0, x1: 2, z1: 2, h: 1 }, 2, [['x0', -40, 40, .5], ['z0', -40, 40, .5], ['x1', -40, 40, .5], ['z1', -40, 40, .5], ['h', .2, 5, .1]], touch),
+        sklList(L, 'letters', { x: 0, y: 2, z: 0 }, 7, [['x', -40, 40, .5], ['z', -40, 40, .5], ['y', 0, 12, .2]], touch))));
     det.append(el('b', {}, 'Goals (three, in the order the HUD shows them)'));
     det.append(el('div', { class: 'row wrap' }, ...(L.goals || []).map((g, k) => el('span', { class: 'row wrap', style: 'margin:2px 10px 2px 0' }, el('b', {}, (k + 1) + '.'),
         sklSel(g, 'type', NRKit.SKATE_GOAL_TYPES.map(t => [t.id, t.label]), touch, 'type'),

@@ -52,7 +52,7 @@ t('a skate park, campaign and coach patch into the N64 ROM and still verify', ()
     const lm = data('SKLM'), lmdv = new DataView(lm.buffer, lm.byteOffset, lm.byteLength);
     eq(lm[0], 4, 'SKLM carries four landmarks');
     eq(Buffer.from(lm.slice(4, 20)).toString('latin1').replace(/\0.*$/, ''), 'NORTH CALDWELL');
-    eq(lmdv.getInt16(29, true), 40, 'first landmark stands 4 m ahead of the spawn');
+    eq(lmdv.getInt16(29, true), 570, 'first landmark stands 57 m ahead of the spawn, as the far-end backdrop of the big level');
     Kit.skateLevels(P)[0].landmark.wall = [9, 8, 7];
     const re = Kit.patchROM(rom(), Kit.buildDSSkate(P, { campaign: true }).block).rom;
     const rr = V.rom(re, { platform: 'n64', name: 'recolour.z64', file: 'recolour.z64' });

@@ -67,11 +67,12 @@ static float nr_fmod(float x, float y) { return y ? x - y * (float)(int)(x / y) 
 #define fmodf nr_fmod
 
 /* ---- park data (the same shapes engine/skate3d reads out of SKCF / SKPK) */
+static float AX = 18.2f, AZ = 16.2f;                     /* arena half extents: the slab runs +-AX by +-AZ metres */
 typedef struct { float x0, z0, x1, z1, h; int kind; } Rail;       // kind 0 rail, 1 ledge, 2 coping
 typedef struct { float x, z, hw, hd, h; int kind; } Ramp;         // kind 0 spine / kicker, 1 funbox
 typedef struct { float x0, z0, x1, z1, h; } Obst;                 // solid block to jump over
 typedef struct { int type, val; const char *text; } Goal;         // 0 score, 1 letters, 2 obstacle, 3 combo, 4 grind, 5 manual, 6 spin
-typedef struct { const char *name; u8 sky0[3], sky1[3], slab[3], walls[3], deck[3]; float qh; int nrail; Rail rail[8]; int nramp; Ramp ramp[4]; int nobs; Obst obs[2]; float let[7][3]; float sx, sz, yaw; Goal goal[3]; } Park;
+typedef struct { const char *name; u8 sky0[3], sky1[3], slab[3], walls[3], deck[3]; float qh; int nrail; Rail rail[8]; int nramp; Ramp ramp[4]; int nobs; Obst obs[2]; float let[7][3]; float sx, sz, yaw; Goal goal[3]; float ax, az; } Park;
 static const Park PARKS[3] = {
     { "PLAZA", { 150, 196, 240 }, { 60, 110, 210 }, { 150, 150, 154 }, { 150, 150, 160 }, { 110, 90, 60 }, 2.2f,
       5, { { -12, -6, -2, -6, 0.7f, 0 }, { 4, 6, 14, 6, 0.7f, 0 }, { -15, 2, -15, 10, 0.9f, 0 }, { -7, 7.85f, -5, 7.85f, 0.5f, 1 }, { 5, 7.85f, 7, 7.85f, 0.5f, 1 } },
@@ -105,6 +106,7 @@ static void park_from_blob(Park *dst, const unsigned char *p, int base)
     dst->nramp = nm; for (int k = 0; k < nm; k++) { int o = 120 + k * 10; dst->ramp[k] = (Ramp){ S16(o) / 10.0f, S16(o + 2) / 10.0f, p[o + 4] / 10.0f, p[o + 5] / 10.0f, p[o + 6] / 10.0f, p[o + 7] }; }
     dst->nobs = no; for (int k = 0; k < no; k++) { int o = 160 + k * 10; dst->obs[k] = (Obst){ S16(o) / 10.0f, S16(o + 2) / 10.0f, S16(o + 4) / 10.0f, S16(o + 6) / 10.0f, p[o + 8] / 10.0f }; }
     for (int k = 0; k < 7; k++) { int o = 180 + k * 6; dst->let[k][0] = S16(o) / 10.0f; dst->let[k][1] = S16(o + 2) / 10.0f; dst->let[k][2] = S16(o + 4) / 10.0f; }
+    dst->ax = p[222] * 0.5f; dst->az = p[223] * 0.5f;     /* arena half extents, m x2; 0 keeps the old 36 x 32 m slab */
     #undef S16
 }
 static unsigned rd32(const u8 *p) { return p[0] | p[1] << 8 | p[2] << 16 | (unsigned)p[3] << 24; }
@@ -243,7 +245,7 @@ static void pwall(float x, float zs, float dz, float qh, u16 col)
 /* a real curved transition: 10 slices along the quarter circle, plywood panel bands, brighter toward the lip, end walls following the curve */
 static void qpipe(float zs, float dz, float qh, const u8 *deck)
 {
-    const int N = 10; float xa = -18.2f, xb = 18.2f;
+    const int N = 10; float xa = -AX, xb = AX;
     for (int k = 0; k < N; k++) {
         float t0 = k * 1.5708f / N, t1 = (k + 1) * 1.5708f / N, ya = qh * (1 - cosf(t0)), yb = qh * (1 - cosf(t1)), za = zs + dz * sinf(t0), zb = zs + dz * sinf(t1);
         int tone = 150 + k * 9 + ((k & 1) ? 12 : -6);
@@ -382,31 +384,32 @@ static void landmarks(int which)
 static void build_park(void)
 {
     nprim = 0; const Park *K = PK;
+    float kf = AX / 18.2f, qz0 = AZ - 4.2f, qz1 = AZ - 2.2f;          /* kf: how much bigger than the old 36 m slab this level is */
     for (int i = 0; i < 18; i++) {                                   // skyline beyond the walls
-        float x0 = -54 + i * 6.0f, h = 7 + ((i * 37) % 11) * 1.4f; int g = 44 + (i * 23) % 24;
-        pbox(x0, 0, -58, x0 + 5.2f, h, -54, uc(g, g + 6, g + 22));
-        pbox(x0, 0, 54, x0 + 5.2f, h * 0.8f, 58, uc(g - 8, g, g + 18));
+        float x0 = (-54 + i * 6.0f) * kf, h = 7 + ((i * 37) % 11) * 1.4f; int g = 44 + (i * 23) % 24;
+        pbox(x0, 0, -AZ - 42, x0 + 5.2f * kf, h, -AZ - 38, uc(g, g + 6, g + 22));
+        pbox(x0, 0, AZ + 38, x0 + 5.2f * kf, h * 0.8f, AZ + 42, uc(g - 8, g, g + 18));
     }
-    pbox(-60, -0.08f, -60, 60, -0.03f, -16.2f, uc(58, 92, 54));      // grass beyond the walls
-    pbox(-60, -0.08f, 16.2f, 60, -0.03f, 60, uc(58, 92, 54));
-    pbox(-18.2f, -0.05f, -16.2f, 18.2f, 0, 16.2f, uc(K->slab[0], K->slab[1], K->slab[2]));
-    pbox(-18.6f, 0, -16.2f, -18.2f, 3.0f, 16.2f, uc(K->walls[0], K->walls[1], K->walls[2]));
-    pbox(18.2f, 0, -16.2f, 18.6f, 3.0f, 16.2f, uc(K->walls[0], K->walls[1], K->walls[2]));
-    pbox(-18.6f, 0, -16.6f, 18.6f, 3.4f, -16.2f, uc(K->walls[0], K->walls[1], K->walls[2]));
+    pbox(-AX - 44, -0.08f, -AZ - 44, AX + 44, -0.03f, -AZ, uc(58, 92, 54));      // grass beyond the walls
+    pbox(-AX - 44, -0.08f, AZ, AX + 44, -0.03f, AZ + 44, uc(58, 92, 54));
+    pbox(-AX, -0.05f, -AZ, AX, 0, AZ, uc(K->slab[0], K->slab[1], K->slab[2]));
+    pbox(-AX - 0.4f, 0, -AZ, -AX, 3.0f, AZ, uc(K->walls[0], K->walls[1], K->walls[2]));
+    pbox(AX, 0, -AZ, AX + 0.4f, 3.0f, AZ, uc(K->walls[0], K->walls[1], K->walls[2]));
+    pbox(-AX - 0.4f, 0, -AZ - 0.4f, AX + 0.4f, 3.4f, -AZ, uc(K->walls[0], K->walls[1], K->walls[2]));
     for (int i = 0; i < 6; i++) {                                     // painted murals
-        float z0 = -13 + i * 4.3f;
-        pbox(-18.19f, 0.4f, z0, -18.16f, 2.5f, z0 + 3.2f, uc(70 + i * 26, 40 + (i % 3) * 60, 200 - i * 22));
-        pbox(18.16f, 0.6f, z0 + 0.6f, 18.19f, 2.2f, z0 + 3.0f, uc(220 - i * 22, 90 + (i % 2) * 80, 60 + i * 24));
+        float z0 = (-13 + i * 4.3f) * (AZ / 16.2f), zl = 3.2f * (AZ / 16.2f);
+        pbox(-AX + 0.01f, 0.4f, z0, -AX + 0.04f, 2.5f, z0 + zl, uc(70 + i * 26, 40 + (i % 3) * 60, 200 - i * 22));
+        pbox(AX - 0.04f, 0.6f, z0 + 0.6f, AX - 0.01f, 2.2f, z0 + zl - 0.2f, uc(220 - i * 22, 90 + (i % 2) * 80, 60 + i * 24));
     }
-    pbox(-18.6f, 3.4f, -16.7f, 18.6f, 6.2f, -16.3f, uc(70, 108, 188));   // billboard over the back wall
-    pbox(-6.0f, 3.9f, -16.3f, 6.0f, 5.7f, -16.25f, uc(230, 60, 120));
+    pbox(-AX - 0.4f, 3.4f, -AZ - 0.5f, AX + 0.4f, 6.2f, -AZ - 0.1f, uc(70, 108, 188));   // billboard over the back wall
+    pbox(-6.0f, 3.9f, -AZ - 0.1f, 6.0f, 5.7f, -AZ - 0.05f, uc(230, 60, 120));
     if (K->qh > 0) {                                                  // curved quarter pipes (drawn as steep wedges) + deck
-        qpipe(11.6f, 2.4f, K->qh, K->deck);
-        qpipe(-11.6f, -2.4f, K->qh, K->deck);
-        pbox(-18.2f, K->qh - 0.12f, 14.0f, 18.2f, K->qh, 16.2f, uc(K->deck[0] + 30, K->deck[1] + 20, K->deck[2] + 10));
-        pbox(-18.2f, K->qh - 0.12f, -16.2f, 18.2f, K->qh, -14.0f, uc(K->deck[0] + 30, K->deck[1] + 20, K->deck[2] + 10));
-        pbox(-18.2f, K->qh, 13.88f, 18.2f, K->qh + 0.1f, 14.02f, uc(206, 212, 226));
-        pbox(-18.2f, K->qh, -14.02f, 18.2f, K->qh + 0.1f, -13.88f, uc(206, 212, 226));
+        qpipe(qz0 - 0.4f, 2.4f, K->qh, K->deck);
+        qpipe(-qz0 + 0.4f, -2.4f, K->qh, K->deck);
+        pbox(-AX, K->qh - 0.12f, qz1, AX, K->qh, AZ, uc(K->deck[0] + 30, K->deck[1] + 20, K->deck[2] + 10));
+        pbox(-AX, K->qh - 0.12f, -AZ, AX, K->qh, -qz1, uc(K->deck[0] + 30, K->deck[1] + 20, K->deck[2] + 10));
+        pbox(-AX, K->qh, qz1 - 0.12f, AX, K->qh + 0.1f, qz1 + 0.02f, uc(206, 212, 226));
+        pbox(-AX, K->qh, -qz1 - 0.02f, AX, K->qh + 0.1f, -qz1 + 0.12f, uc(206, 212, 226));
     }
     for (int i = 0; i < K->nramp; i++) {                               // kickers, spines and funboxes
         const Ramp *r = &K->ramp[i]; float x0 = r->x - r->hw, x1 = r->x + r->hw;
@@ -437,13 +440,13 @@ static void build_park(void)
         }
     }
     for (int i = 0; i < 4; i++) {                                      // lamp posts
-        float x = -15 + i * 9.0f;
-        pbox(x, 0, -10.2f, x + 0.16f, 4, -10.04f, uc(58, 60, 70));
-        pbox(x - 0.5f, 4, -10.4f, x + 0.6f, 4.12f, -9.9f, uc(58, 60, 70));
-        pbox(x - 0.4f, 3.92f, -10.32f, x + 0.5f, 4.0f, -9.98f, uc(255, 244, 190));
+        float x = (-15 + i * 9.0f) * kf, lz = -AZ * 0.63f;
+        pbox(x, 0, lz, x + 0.16f, 4, lz + 0.16f, uc(58, 60, 70));
+        pbox(x - 0.5f, 4, lz - 0.2f, x + 0.6f, 4.12f, lz + 0.3f, uc(58, 60, 70));
+        pbox(x - 0.4f, 3.92f, lz - 0.12f, x + 0.5f, 4.0f, lz + 0.22f, uc(255, 244, 190));
     }
     for (int i = 0; i < 3; i++) {                                      // planters with trees
-        float x = -12 + i * 12.0f, z = 9.5f;
+        float x = (-12 + i * 12.0f) * kf, z = AZ * 0.59f;
         pbox(x - 0.8f, 0, z - 0.8f, x + 0.8f, 0.5f, z + 0.8f, uc(130, 130, 140));
         pbox(x - 0.7f, 0.5f, z - 0.7f, x + 0.7f, 0.54f, z + 0.7f, uc(90, 70, 40));
         pbox(x - 0.1f, 0.5f, z - 0.1f, x + 0.1f, 2.2f, z + 0.1f, uc(100, 70, 40));
@@ -451,16 +454,17 @@ static void build_park(void)
         pbox(x - 0.6f, 2.9f, z - 0.6f, x + 0.6f, 3.5f, z + 0.6f, uc(70, 170, 80));
     }
     for (int i = 0; i < 2; i++) {                                      // benches
-        float x = -6 + i * 12.0f;
-        pbox(x - 1, 0.42f, 7.6f, x + 1, 0.5f, 8.1f, uc(150, 100, 60));
-        pbox(x - 0.9f, 0, 7.7f, x - 0.8f, 0.42f, 8.0f, uc(60, 60, 66));
-        pbox(x + 0.8f, 0, 7.7f, x + 0.9f, 0.42f, 8.0f, uc(60, 60, 66));
+        float x = (-6 + i * 12.0f) * kf, bz = AZ * 0.47f;
+        pbox(x - 1, 0.42f, bz, x + 1, 0.5f, bz + 0.5f, uc(150, 100, 60));
+        pbox(x - 0.9f, 0, bz + 0.1f, x - 0.8f, 0.42f, bz + 0.4f, uc(60, 60, 66));
+        pbox(x + 0.8f, 0, bz + 0.1f, x + 0.9f, 0.42f, bz + 0.4f, uc(60, 60, 66));
     }
     load_landmarks();
     landmarks(CAMP_N ? (CAMP_I & 3) : 0);
 }
 
 /* ---------------------------------------------------------------- world state */
+static float lastrise;
 static float sx, sz, sy, vy, yaw, yawvis, spd, camyaw, spin, gbal, gvel, gpos, mbal, mvel, bs;
 static int air, grind = -1, gtype, gdir, bail_t, manual, special, score, combo_pts, combo_n, timer, letters, did_gap, msg_t, best_combo, best_grind, best_manual, gframes, mframes, crouch, grab, over_obs, air_t, finished;
 static char combo_str[64], msg[40];
@@ -470,8 +474,8 @@ static float surf(float x, float z, float *gx, float *gz)          // ground hei
 {
     float az = fabsf(z), sgn = z < 0 ? -1.0f : 1.0f, qh = PK->qh; *gx = 0; *gz = 0;
     if (qh > 0) {
-        if (az >= 12 && az < 14) { float u = (az - 12) * 0.5f; if (u > 0.985f) u = 0.985f; float r = sqrtf(1 - u * u); *gz = sgn * (qh * 0.5f) * u / r; return qh * (1 - r); }
-        if (az >= 14) return qh;
+        if (az >= AZ - 4.2f && az < AZ - 2.2f) { float u = (az - (AZ - 4.2f)) * 0.5f; if (u > 0.985f) u = 0.985f; float r = sqrtf(1 - u * u); *gz = sgn * (qh * 0.5f) * u / r; return qh * (1 - r); }
+        if (az >= AZ - 2.2f) return qh;
     }
     float best = 0;
     for (int i = 0; i < PK->nramp; i++) {
@@ -551,8 +555,9 @@ static void reset_run(void)
     if (CAMP_N) select_level(CAMP_I); else load_custom_park(CF.park);
     PK = (CAMP_N || have_custom) ? &CUSTOM : &PARKS[CF.park];
     nrl = 0; for (int i = 0; i < PK->nrail && nrl < 8; i++) rl[nrl++] = PK->rail[i];
-    if (PK->qh > 0) { rl[nrl++] = (Rail){ -18, -14, 18, -14, PK->qh + 0.05f, 2 }; rl[nrl++] = (Rail){ -18, 14, 18, 14, PK->qh + 0.05f, 2 }; }
-    sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
+    if (PK->qh > 0) { rl[nrl++] = (Rail){ -AX + 0.2f, -(AZ - 2.2f), AX - 0.2f, -(AZ - 2.2f), PK->qh + 0.05f, 2 }; rl[nrl++] = (Rail){ -AX + 0.2f, AZ - 2.2f, AX - 0.2f, AZ - 2.2f, PK->qh + 0.05f, 2 }; }
+    AX = PK->ax > 0 ? PK->ax : 18.2f; AZ = PK->az > 0 ? PK->az : 16.2f;
+    lastrise = 0; sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
     score = combo_pts = combo_n = special = letters = did_gap = 0; combo_str[0] = 0; msg_t = 0; timer = CF.seconds * 60;
     best_combo = best_grind = best_manual = gframes = mframes = 0; spin = gbal = gvel = gpos = mbal = mvel = bs = 0; finished = 0; crouch = 0;
     build_park(); say("GO SKATE!");
@@ -590,7 +595,7 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
         sy = gy;
         if (!manual) yaw -= dirx * 3.2f;
         yawvis += (yaw - yawvis) * 0.5f;
-        int onramp = PK->qh > 0 && fabsf(sz) >= 12;
+        int onramp = PK->qh > 0 && fabsf(sz) >= AZ - 4.2f;
         if (kh & KEY_L) {                                       // manual: C-down + up/down, balance with left/right
             if (!manual && diry && spd > 0.04f && !onramp) { manual = diry; mbal = 0; mvel = 0; mframes = 0; add_trick(diry > 0 ? "MANUAL" : "NOSE MANUAL", 60); }
             if (manual) {
@@ -614,15 +619,20 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
                 else { bs = 360; add_trick("KICKFLIP", 100); }
             }
             if (kd & KEY_X) try_grind(kh, dirx);
-            for (int ri = 0; ri < PK->nramp; ri++) {            // kicker lip launch
-                const Ramp *rp = &PK->ramp[ri]; float dx = sx - rp->x, dz = sz - rp->z;
-                if (fabsf(dx) < rp->hw && fabsf(dz) < rp->hd && spd > 0.08f && rp->kind == 0 && fabsf(dz) < 0.55f) {
-                    air = 1; air_t = 0; vy = 0.2f + spd * 0.5f; spin = 0;
+            {   /* ramp launch: while rolling up a ramp the ground rises each frame; when the surface then stops rising
+                 * (the lip or the apex of a spine) that rise rate carries into the air with a little pop on top, so a
+                 * kicker throws the skater up and forward in proportion to speed and slope, whichever way it is hit */
+                float ax_ = sinf(yaw / DEG), az_ = cosf(yaw / DEG), g0x, g0z;
+                float g0 = surf(sx, sz, &g0x, &g0z), g1 = surf(sx + ax_ * spd, sz + az_ * spd, &g0x, &g0z), rise = g1 - g0;
+                if (spd > 0.07f && g0 > 0.15f && rise < 0.002f && lastrise > 0.012f) {
+                    air = 1; air_t = 0; vy = 0.05f + lastrise * 2.0f + spd * 0.25f + ((kh & KEY_A) ? 0.03f : 0); spin = 0; crouch = 0;
+                    h_shot(0); add_trick("AIR", 25);
                 }
+                lastrise = rise > 0 ? rise : 0;
             }
         }
     } else {
-        air_t++;
+        air_t++; lastrise = 0;
         if (!grab) yaw -= dirx * 7;
         spin += dirx * 7;
         vy -= CF.grav; sy += vy;
@@ -653,11 +663,11 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
         if (inside && air && sy > o->h - 0.25f) over_obs = oi + 1;
         else if (inside && sy < o->h - 0.1f) { if (spd > 0.1f) { bail(); return; } spd = 0; nx = sx; nz = sz; }
     }
-    if (nx < -17.4f || nx > 17.4f) { yaw = -yaw; spin = -spin; nx = sx; spd *= 0.6f; }
-    if (PK->qh <= 0 && fabsf(nz) >= 13.8f) { yaw = 180 - yaw; spin = -spin; nz = sz; spd *= 0.6f; }
-    if (PK->qh > 0 && fabsf(nz) >= 13.8f) {
+    if (nx < -(AX - 0.8f) || nx > AX - 0.8f) { yaw = -yaw; spin = -spin; nx = sx; spd *= 0.6f; }
+    if (PK->qh <= 0 && fabsf(nz) >= AZ - 2.4f) { yaw = 180 - yaw; spin = -spin; nz = sz; spd *= 0.6f; }
+    if (PK->qh > 0 && fabsf(nz) >= AZ - 2.4f) {
         if (air) { nz = sz; yaw = 180 - yaw; spin = -spin; }
-        else { air = 1; air_t = 0; vy = 0.1f + spd * 0.8f; spin = 0; sy = PK->qh; yaw = 180 - yaw; nz = nz > 0 ? 13.7f : -13.7f; spd *= 0.8f; }
+        else { air = 1; air_t = 0; vy = 0.1f + spd * 0.8f; spin = 0; sy = PK->qh; yaw = 180 - yaw; nz = nz > 0 ? AZ - 2.5f : -(AZ - 2.5f); spd *= 0.8f; }
     }
     sx = nx; sz = nz;
     for (int i = 0; i < 7; i++) if (!((letters >> i) & 1)) {
@@ -720,7 +730,7 @@ static void render(void)
     float d = yaw - camyaw; while (d > 180) d -= 360; while (d < -180) d += 360;
     if (!air) camyaw += d * 0.06f;
     float a = camyaw / DEG, ca = cosf(a), sa = sinf(a);
-    camx = sx - sa * 5.4f; camz = sz - ca * 5.4f; camy = sy * 0.55f + 2.9f;
+    float cd = AX > 20 ? 6.6f : 5.4f; camx = sx - sa * cd; camz = sz - ca * cd; camy = sy * 0.55f + (AX > 20 ? 3.5f : 2.9f);
     float tx = sx - camx, ty = sy + 1.0f - camy, tz = sz - camz;
     float dl = sqrtf(tx * tx + ty * ty + tz * tz); if (dl < 0.2f) dl = 0.2f;
     Fx = tx / dl; Fy = ty / dl; Fz = tz / dl;

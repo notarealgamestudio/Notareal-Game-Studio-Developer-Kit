@@ -199,6 +199,7 @@ jobs:
           node tests/test_gradius.js
           node tests/test_campaign_ds.js
           node tests/test_cell.js
+          node tests/test_cell_campaign.js
           node tests/test_sigil.js
           exec 1>&3 2>&3
           cat /tmp/ci-step.log

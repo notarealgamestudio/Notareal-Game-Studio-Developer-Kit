@@ -1,5 +1,21 @@
 # CONVENIENCE STORE 64
 
+> **Current build (engine/store64, N64):** the finished game is `engine/store64`, not the older w3soft store mode described
+> further down. It is a complete 13-chapter campaign (31 story beats, three endings) in the explorable Lakewood, WA map:
+> 80x64 cells, day/night clock, Mount Rainier and clouds, radar, pedestrians with ambient lines about the other games,
+> driveable traffic, a wanted-star police chase with busted/wasted respawns, shop interiors (Quick Mart register, change-making
+> and shoplifter tackling; Sharma Spice, mandir, clinic, PD, hospital, Dr. Vane, Towne Center, Fuel Stop, Holo Hits, Mom's and
+> the estate), plus virtual interiors for Rhett's loft, the Atlanta hotel and the Set. Atlanta is abstracted into Lakewood
+> stand-ins (the bus stop is SeaTac). Sources: `source/store_core.h` (world, sky, drawing), `source/store_game.h` (dialogue,
+> people, cars, police, interiors, story engine, HUD), `source/store_story.h` (generated from `tools/gen_story.py`),
+> `source/store_data.h` (world data), `n64/` (libdragon HAL). It uses the CPU software rasteriser because the old libdragon
+> GL build drew garbled on the stock handheld core (Joy entry `cs64-gl-garbled-stock-core`).
+> Controls: stick walk/steer, C-left/right camera, L run, A talk/enter/gas, B punch/tackle/brake, Z handbrake,
+> R enter or leave a car, START pause (shows controls).
+> Test: `gcc -O1 host.c -o sthost -lm` in `source/`, then `ST_BOT=1 ST_PICK=0 ./sthost 6000` completes every beat;
+> build the ROM with `N64_INST=/opt/libdragon make -B` in `n64/`. Not verified on real hardware.
+
+
 **Console: Nintendo 64** (plus a PlayStation build from the same C core). It is not a DS game — the `ds/` folder is
 the program's root directory, named from the studio's DS-first days, not the console a game targets; the DS 3D engine
 has no store mode (`kit/nrworld3d.js`).

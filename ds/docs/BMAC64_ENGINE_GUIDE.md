@@ -1,0 +1,112 @@
+# Bmac Goes to War (N64): build, engine, tunable data, and every fix
+
+Reference for the kit's internal AI (Joy) and for anyone reusing this engine for a third-person 3D shooter / brawler on N64 (and, because the core is libm-free and console-neutral, PSX later).
+It is a complete game, not a demo: title, prologue, four briefed missions, a boss, ending, pause, game over/retry, mission select, controls screen.
+
+Status in one line: builds with libdragon, boots and plays in the N64 emulator (walk, punch, kick, kill, score, pause/resume) at about 21 fps there. **Not measured on real hardware. Not yet wired into the kit's visual editor (data is edited in `source/bm_data.h` and rebuilt). No save data. No PSX build (no PSn00bSDK in the workspace).**
+
+## 1. What is in the repo
+
+| Path | Purpose |
+| --- | --- |
+| `engine/bmac64/n64/nr_bmac64.z64` | Built ROM (2 MB, libdragon). Release build (no debug overlay). |
+| `engine/bmac64/source/bmac.c` | The whole game: level generation, player, enemies, squad AI, weapons, melee, drawing, UI, state machine. Platform-neutral. |
+| `engine/bmac64/source/bm_data.h` | **Every tunable number and all story text.** This is the "editable options" file (section 4). |
+| `engine/bmac64/source/bm_gfx.h` | Software 3D renderer (integer rasteriser), camera, fog/light, 2D HUD and text. |
+| `engine/bmac64/source/host.c` | PC harness: same game code, a bot that plays it, scripted keys, PPM screenshots. Used to test without an emulator. |
+| `engine/bmac64/n64/hal_n64.c` | N64 platform layer (display, joypad, audio, timing). Includes `bmac.c`. |
+| `engine/bmac64/n64/Makefile` | libdragon build; ROM title BMAC GOES TO WAR; `BM_DEFS=` passes extra defines. |
+
+Pattern: `bmac.c` never touches the console. It calls a small HAL: `h_frame()` (320x240 buffer), `h_present()`, `h_steps()` (60 Hz ticks since last call, clamped 1..3), `h_keys()`, `h_stick()`, `h_blip()`, `h_shot()`. A new console only needs those seven functions.
+
+## 2. Build and test
+
+```
+# N64 ROM
+cd engine/bmac64/n64
+export N64_INST=/opt/libdragon PATH=/opt/libdragon/bin:$PATH
+make                          # release
+make BM_DEFS="-DBM_SHOWFPS"   # adds the FPS / per-phase timing overlay
+# do NOT override N64_CFLAGS on the make command line: it drops libdragon's own flags. Use BM_DEFS.
+
+# PC host (fast checks, no emulator)
+gcc -O1 -Wall -Wno-unused-function -Wno-unused-variable -Wno-misleading-indentation -o /tmp/bmhost engine/bmac64/source/host.c -lm
+BM_START=3 BM_GOD=1 BM_BOT=1 /tmp/bmhost 4000 100 300      # mission 4 (index 3), bot plays; screenshots of frames 100 and 300 -> /tmp/bm_<frame>.ppm
+```
+Host env: `BM_START=n` mission, `BM_GOD=1`, `BM_BOT=1` autoplay, `BM_STOPCLEAR`/`BM_STOPOVER` exit on clear/fail, `BM_KEYS="a-b:KEY+KEY;..."`, `BM_GUN=n`, `BM_V=1` verbose.
+
+Emulator: `python3 tools/n64run.py rom.z64 /tmp/prefix FRAMES --shots a,b --keys "380-405:START,450-475:START,520-545:START,590-615:START,640-780:UP"`. Exactly four START pulses reach gameplay (title, prologue, briefing, confirm); a fifth pauses the game. The emulator core is the local parallel_n64 build; its CPU timing is **not** calibrated to hardware.
+
+## 3. Engine design (what Joy should copy)
+
+- **Fixed 60 Hz logic ticks**, rendering at whatever rate it manages; game speed does not depend on fps.
+- **World at 160x120, doubled to 320x240.** The 3D world draws into `wb` (16-bit colour) + `zb` (16-bit 1/z). `upscale()` doubles it into the real framebuffer, then HUD/text draw at full size. This quarters the pixel cost of everything 3D.
+- **Integer rasteriser** (`poly2`): 1/z is a plane over the screen, so one gradient is computed per polygon and stepped with integer adds; edges are stepped in 16.16 fixed point. `poly_cam` clips to the near plane in camera space and projects. `cuboid()` draws only the faces that face the camera, transforms only vertices it needs, and takes a fast path for axis-aligned boxes (`abox`).
+- **Characters are boxes** (`draw_person`): legs, arms, torso, head, hair, gun, with limb and body pitch, yaw, walk cycle, melee poses, knock-down fall. Far people drop boots/hands/hair (LOD), very far ones are skipped.
+- **Levels are generated** from a mission definition: grid up to 26x26, cell 3.0 units. Layouts: 0 scatter (crates/sandbags), 1 hangar ring, 2 office rooms, 3 trenches. A BFS fill guarantees the start and exit connect; spawn is cell (2,2), exit (N-3,N-3). A distance map (`dmap`) and a flow field to the player (`pmap`, rebuilt every 12 ticks) drive enemy and squad pathing (`nav_dir`).
+- **Enemies**: grunt, heavy, sniper (laser telegraph before the shot), Colonel Kane (grenades, faster below 50% HP). States: idle, alert, down, dead, airborne.
+- **Squad** (Sgt. Ruiz, Doyle): follow, shoot, revive the player by standing close.
+- **Melee chain**: Z jab/cross/uppercut, A hook kick/sweep/knee launch, Z+A throw, stick back + Z low kick, combo bonus, kick works while holding a gun.
+- **Weapons (9)** with magazine/reserve/reload, spread, pellets, range, auto-aim cone; the squad shouts "COVER ME, I'M RELOADING!" every third reload. Grenades, sprint (L), shield regen, pickups (weapon, ammo, health, grenade, intel).
+- **Extraction**: when the objective is done an exit pad opens and a helicopter arrives.
+- **States**: TITLE, PROLOGUE, BRIEF, PLAY, PAUSE, CLEAR, OVER, ENDING, SELECT, CONTROLS. Menus use a live 3D backdrop (`stage()`).
+
+N64 controls: stick walk/turn, C-left/C-right strafe, Z fire/punch, A kick, B reload, R grenade, L sprint, C-up swap weapon, Start pause/confirm.
+
+## 4. What to edit (turning the engine into other games)
+
+All in `source/bm_data.h`; rebuild after editing:
+
+- World/player: `CELL`, `WALL_H`, `P_SPEED`, `P_HP`, `P_SHIELD`, camera (`CAM_DIST`, `CAM_H`, `CAM_SIDE`), `AUTOAIM`.
+- `WEAPONS[]` (name, damage, rate, magazine, reserve, spread, pellets, range, autofire, reload time) - add a weapon = add a row and a pickup.
+- `MELEE[]` moves (damage, frames, reach, knock), `COMBO_WINDOW`, `COMBO_BONUS`.
+- `ETYPES[]` enemy types (hp, speed, damage, fire rate, scale, colours), `CAST[]` named characters (body/pants/skin/hair colours).
+- `THEMES[]` per-mission look: sky gradient, fog colour and strength, floor and wall colours, sun position.
+- `MISSIONS[]`: layout, size, counts of each enemy, objective, intel, boss, theme.
+- All story text: `STORY_PROLOGUE`, `STORY_BRIEF`, `STORY_CLEAR`, `STORY_ENDING`, `RADIO`. **Each line must be at most 38 characters** or it overflows the 320x240 screen.
+
+To repurpose: change `CAST`/`ETYPES`/`THEMES`/text for a different setting; change `MISSIONS` for different goals; swap `draw_person` proportions for other body types; swap the HAL for another console.
+
+## 5. Problems hit and how they were fixed (Joy: read this before building a similar ROM)
+
+Build / environment
+1. Emulator core missing (download blocked by the proxy, 403): copy a local `parallel_n64_libretro.so` into `ds/.emu-libs/cores/`. Do not commit that folder.
+2. Overriding `N64_CFLAGS` on the make command line removed libdragon's flags and the build broke: add `N64_CFLAGS += $(BM_DEFS)` in the Makefile and pass `BM_DEFS=` instead.
+3. `u64` was not defined in the shared header: add `typedef uint64_t u64;` before using 64-bit stores.
+4. Disk full (100%) made `git fetch` fail with "failed to run repack / promisor objects". Delete your own temp build outputs, then retry; check remote with `gh api repos/.../commits` meanwhile.
+
+Code bugs
+5. Duplicate struct member `b` in the trench struct: renamed `p0`/`p1`.
+6. `RGB15(COL3(...))` macro misuse (macro expands to three values): pass components explicitly.
+7. Stray label left in `start_mission`: removed.
+8. Game started at TITLE on the host harness even with `BM_START`: `bm_run` only goes to the title when not already playing.
+9. The camera pushed inside the border wall at the spawn corner: moved the start to cell (2,2) and the exit to (N-3,N-3), cleared larger zones, and let the camera rise when its boom is shortened.
+10. HUD text overlapped/overflowed: message box moved to bottom centre; menu items and every story line shortened to <= 38 characters; panel margins added.
+11. `PHASE()` timing macro expanded to a non-statement: use `{}`.
+12. Pausing mid-test: a fifth START pulse pauses. Use exactly four to reach play.
+13. A wall-run merge bug: when a run is flushed because it hit the length cap, the current cell is already inside it, so the next run must start empty (not at the current cell).
+
+Performance (all numbers are emulator timings; real hardware not measured)
+Start: about 6 fps. Now: about 21 fps at the spawn view. What mattered, in order:
+- **The N64 FPU is slow.** Per-pixel and per-row float math was the first killer: rewrote the rasteriser to integer (planar 1/z gradient, 16.16 edge stepping). Large gain.
+- **Render the world at half size** (160x120) and upscale; HUD at full size.
+- **Render straight into the display buffer** (5551 colour, `BM_N64_5551`); `dimrect` darkens two pixels per 32-bit operation.
+- **Count before you optimise.** The `BM_SHOWFPS` overlay prints, per phase, time in microseconds plus polygons, pixels and rows (Z clear, sky, ground, walls/props, characters, upscale, HUD, logic, present). That showed walls at 31 ms with 389 polygons but only ~7000 pixels, i.e. **per-polygon setup and culling cost, not fill**. A `-DBM_BENCH` micro-benchmark times shade, quad, full-screen quad, cuboid, sin/cos, sqrt, person (`get_ticks` runs at 46.875 ticks per microsecond).
+- Wall faces: transform only the two base points and offset by the camera-space up vector (camera space is linear); one flat quad beyond 26 units; merge coplanar faces into runs of up to 4 cells.
+- Culling: the frustum test was far wider than the camera's field of view (slope 1.05 vs 0.64 real). Tightened to 0.74, added an early "entirely off-screen sideways" reject in `poly2`, and a bounding-sphere reject at the top of `cuboid` before any vertex work.
+- Visibility is computed once per frame into a byte map, and only the columns inside the view cone are tested (per-row interval from two linear inequalities).
+- Ground tiles skip the depth test (`g_noz`): they are drawn first and nothing exists below them. Ground cost 8.9 ms to 3.9 ms.
+- Skyline mountains from a 1024-entry table instead of three sines per column (about 2 ms saved).
+- Distance LOD: crate lids/stacks and sandbag second layers only within 15 units, props beyond 44 units not drawn, boots/hands only when close.
+- `upscale()` reads two pixels per load and writes 64 bits (big-endian N64 path only); no visible gain in the emulator, kept because it is cheaper on hardware.
+- Remaining cost (emulator ms, spawn view): characters ~12, walls/props ~10, upscale ~6.6, HUD ~5.9, ground ~3.9, sky ~2, rest small. Ideas not done: adaptive quality from smoothed frame time (as cruise64 does), cheaper character model, RDP upscale (risky).
+
+## 6. Honest gaps (not done or not verified)
+
+- Not run on real hardware; the emulator's timing is not calibrated.
+- Emulator play-through was: boot, splash, title, prologue/brief, walking, punching, kicking, kill, score, grenade key, pause, resume. Missions 2-4, Kane and the ending were verified only on the PC host with the bot (it clears all four, with and without god mode), not in the emulator.
+- Difficulty looks too easy: the bot cleared mission 1 without taking damage.
+- Sound is two square voices plus noise, minimal.
+- No save/progress persistence.
+- Not in the kit's visual editor; editing means changing `bm_data.h` and rebuilding.
+- No PSX build.

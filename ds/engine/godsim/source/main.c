@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include "nrg.h"
 #include "cell.h"
+#include "cellcamp.h"
 #include <fat.h>
 #include "font_bin.h"
 #include "splash_bin.h"
@@ -30,15 +31,15 @@ extern const unsigned char nr_gamedata[];
 #define C_GRN RGB(8, 28, 12)
 static u16 topb[256 * 192], botb[256 * 192]; static u16 *topv, *botv, *fb;
 static inline void px(int x, int y, u16 c) { if ((unsigned)x < 256 && (unsigned)y < 192) fb[y * 256 + x] = c; }
-static void rect(int x, int y, int w, int h, u16 c) { if (w < 0) { x += w; w = -w; } if (h < 0) { y += h; h = -h; } for (int j = y; j < y + h; j++) for (int i = x; i < x + w; i++) px(i, j, c); }
+static void rect(int x, int y, int w, int h, u16 c) { if (w < 0) { x += w; w = -w; } if (h < 0) { y += h; h = -h; } if (x < 0) { w += x; x = 0; } if (y < 0) { h += y; y = 0; } if (x + w > 256) w = 256 - x; if (y + h > 192) h = 192 - y; for (int j = y; j < y + h; j++) { u16 *d = &fb[j * 256 + x]; for (int i = 0; i < w; i++) d[i] = c; } }   // clipped once, then straight row writes
 static void frame(int x, int y, int w, int h, u16 c) { for (int i = x; i < x + w; i++) { px(i, y, c); px(i, y + h - 1, c); } for (int j = y; j < y + h; j++) { px(x, j, c); px(x + w - 1, j, c); } }
-static void glyph(int x, int y, int ch, u16 c) { if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch <= 32 || ch > 127) return; const u8 *g = font_bin + (ch - 32) * 64; for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) px(x + i, y + j, c); }
+static void glyph(int x, int y, int ch, u16 c) { if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch <= 32 || ch > 127) return; const u8 *g = font_bin + (ch - 32) * 64; if (x >= 0 && x <= 248 && y >= 0 && y <= 184) { u16 *d = &fb[y * 256 + x]; for (int j = 0; j < 8; j++, d += 256) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) d[i] = c; return; } for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) px(x + i, y + j, c); }
 static void text(int x, int y, const char *s, u16 c) { for (; *s; s++, x += 8) glyph(x, y, *s, c); }
 static void textc(int cx, int y, const char *s, u16 c) { text(cx - (int)strlen(s) * 4, y, s, c); }
 static void disc(int cx, int cy, int r, u16 c) { for (int j = -r; j <= r; j++) for (int i = -r; i <= r; i++) if (i * i + j * j <= r * r + r / 2) px(cx + i, cy + j, c); }
 static void ring(int cx, int cy, int r, u16 c) { for (int a = 0; a < 64; a++) px(cx + ((cosLerp(a * 512) * r) >> 12), cy + ((sinLerp(a * 512) * r) >> 12), c); }
 static u16 mix(u16 a, u16 b, int t, int n) { int r = ((a & 31) * (n - t) + (b & 31) * t) / n, g = (((a >> 5) & 31) * (n - t) + ((b >> 5) & 31) * t) / n, bl = (((a >> 10) & 31) * (n - t) + ((b >> 10) & 31) * t) / n; return RGB(r, g, bl); }
-static void grad(int y0, int y1, u16 ca, u16 cb) { for (int y = y0; y < y1; y++) { u16 c = mix(ca, cb, y - y0, y1 - y0); for (int x = 0; x < 256; x++) fb[y * 256 + x] = c; } }
+static void grad(int y0, int y1, u16 ca, u16 cb) { for (int y = y0; y < y1; y++) { u16 c = mix(ca, cb, y - y0, y1 - y0); u32 w = (u32)c | ((u32)c << 16); u32 *row = (u32 *)&fb[y * 256]; for (int x = 0; x < 128; x++) row[x] = w; } }   // 32-bit stores: half the writes of the old per-pixel loop
 
 // ---------------------------------------------------------------- data (GSDT)
 static const u8 *D; static int nst, nup, ntr, npe; static char gtitle[33];
@@ -64,7 +65,7 @@ static CellConfig ccfg;
 static int load_data(void)
 {
     const NrgHeader *h = (const NrgHeader *)nr_gamedata; int gs = 0, cell = 0;
-    strcpy(gtitle, "COSMOS KEEPER");
+    strcpy(gtitle, "COSMOS KEEPER"); cellcamp_init();
     if (!h->used) return 0;
     for (unsigned i = 0; i < h->count; i++)
     {
@@ -74,6 +75,7 @@ static int load_data(void)
             memcpy(gtitle, D + 8, 32); gtitle[32] = 0;
             gs = nst == 12 && nup == 6 && ntr == 9 && npe == 12;
         }
+        if (!memcmp(h->sec[i].id, "CLVL", 4)) { cellcamp_unpack(nr_gamedata + h->sec[i].off, (int)h->sec[i].size); }
         if (!memcmp(h->sec[i].id, "CELL", 4))
             cell = cell_unpack(&ccfg, nr_gamedata + h->sec[i].off, (int)h->sec[i].size) == CELL_OK;
     }
@@ -127,250 +129,9 @@ static int button(int x, int y, int w, int h, const char *lab, int on, int repea
 }
 
 
-// ---------------------------------------------------------------- Stage I: CELL (source only)
-// The rules live in cell.c and are host-tested (ds/tests/test_cell_c.c). This half is the pool, the stylus,
-// the workshop overlay and the <rom>.sav file. It has never been compiled: there is no BlocksDS toolchain on
-// this machine, exactly like the world3d inventory and the arcade campaign ports.
-static int cmode, cresult;                 // cmode: 0 pool, 1 workshop, 2 result
-static CellStats cst;
-static int cpx, cpy, cvx, cvy, chp, cen, cgr, cmut, ct, ccd, cmsgt, cdir, cpending;
-static char cmsg[32];
-typedef struct { int x, y, vx, vy, r, hp, cd, on; } CObj;
-static CObj cplant[24], cprey[8], cpred[6];
-static int cnplant, cnprey, cnpred;
-static char csave[128]; static int csaveok;
-static const u16 CELLPAL[8] = {
-    CRGB(26, 29, 27), CRGB(18, 30, 13), CRGB(27, 29, 11), CRGB(18, 12, 26),
-    CRGB(26, 16, 9), CRGB(12, 27, 28), CRGB(3, 3, 5), CRGB(25, 9, 10)
-};
-
-static int crnd(void) { static unsigned s = 20260101u; s = s * 1664525u + 1013904223u; return (int)((s >> 8) & 0xffff); }
-static void csay(const char *m) { strncpy(cmsg, m, 31); cmsg[31] = 0; cmsgt = 120; }
-static int cradius(void) { int r = cell_radius_x10(cgr) / 10; return r < 4 ? 4 : r; }
-static void cspot(CObj *o, int pad) { o->x = pad + crnd() % (256 - pad * 2); o->y = 32 + crnd() % (140 - pad); o->vx = o->vy = 0; o->on = 1; o->cd = 0; o->hp = 1; }
-static void cell_apply(void) { cell_stats(&ccfg.build, &cst); }
-
-static void cell_save(void)
-{
-    uint8_t r[CELL_SAVE_SIZE];
-    if (!csaveok || !csave[0]) return;
-    if (!cell_save_record(r, &ccfg.build, (uint16_t)cmut)) return;
-    FILE *f = fopen(csave, "wb"); if (!f) return;
-    fwrite(r, 1, CELL_SAVE_SIZE, f); fclose(f);
-}
-static void cell_load(void)
-{
-    uint8_t r[CELL_SAVE_SIZE]; CellBuild b; uint16_t m = 0; int got;
-    FILE *f;
-    if (!csaveok || !csave[0]) return;
-    f = fopen(csave, "rb"); if (!f) return;
-    got = (int)fread(r, 1, CELL_SAVE_SIZE, f); fclose(f);
-    if (got == CELL_SAVE_SIZE && cell_load_record(r, &b, &m)) { ccfg.build = b; cell_apply(); cmut = m; }
-}
-static void cell_path(int argc, char **argv)
-{
-    char *dot;
-    csave[0] = 0;
-    if (argc < 1 || !argv[0] || strlen(argv[0]) < 4 || strlen(argv[0]) > 120) return;
-    strcpy(csave, argv[0]); dot = strrchr(csave, '.');
-    if (dot) strcpy(dot, ".sav"); else strcat(csave, ".sav");
-}
-
-static void cell_new(void)
-{
-    cmode = 0; cresult = 0; ct = 0; ccd = 0; cmsgt = 0; cdir = 1; cpending = 0;
-    cpx = 128; cpy = 100; cvx = cvy = 0; chp = 100; cen = 10000; cgr = 0; cmut = 0;
-    cell_apply();
-    cnplant = cnprey = cnpred = 0;
-    for (int i = 0; i < ccfg.plants && i < 24; i++) { cspot(&cplant[i], 14); cplant[i].r = 2 + crnd() % 2; cnplant++; }
-    for (int i = 0; i < ccfg.prey && i < 8; i++) { cspot(&cprey[i], 20); cprey[i].r = 4; cprey[i].hp = 2; cnprey++; }
-    for (int i = 0; i < ccfg.predators && i < 6; i++) { cspot(&cpred[i], 30); cpred[i].r = 8; cpred[i].hp = 3; cpred[i].cd = 60; cnpred++; }
-    csay("TOUCH TO SWIM, B TO STING");
-}
-
-static void cell_tick(int tx, int ty, int down, int b)
-{
-    int reach;
-    b = b || cpending; cpending = 0;
-    if (cmode == 2) { if (b) cell_new(); return; }
-    if (cmode == 1) return;
-    ct++; if (cmsgt) cmsgt--; if (ccd) ccd--;
-    if (down)
-    {
-        int dx = tx - cpx, dy = ty - cpy, d = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
-        if (d > 1) { dx = dx * 2 / d; dy = dy * 2 / d; }
-        cvx += dx * (2 + cst.turn / 25); cvy += dy * (2 + cst.turn / 25);
-    }
-    cvx = cvx * 12 / 13; cvy = cvy * 12 / 13;
-    {   int cap = cst.speed / 60;
-        if (cap < 1) cap = 1;
-        if (cap > 5) cap = 5;
-        if (cvx > cap) cvx = cap; else if (cvx < -cap) cvx = -cap;
-        if (cvy > cap) cvy = cap; else if (cvy < -cap) cvy = -cap; }
-    cpx += cvx; cpy += cvy; if (cvx) cdir = cvx < 0 ? -1 : 1;
-    if (cpx < 10) cpx = 10; else if (cpx > 246) cpx = 246;
-    if (cpy < 34) cpy = 34; else if (cpy > 166) cpy = 166;
-    reach = cradius() + cst.reach / 2;
-
-    for (int i = 0; i < cnplant; i++) if (cplant[i].on)
-    {
-        int d = (cplant[i].x > cpx ? cplant[i].x - cpx : cpx - cplant[i].x) + (cplant[i].y > cpy ? cplant[i].y - cpy : cpy - cplant[i].y);
-        if (d < reach + cplant[i].r)
-        {
-            cplant[i].on = 0; cen += 12 * cst.plant / 100 + 400; if (cen > 10000) cen = 10000;
-            cgr += 1; cmut += cell_mutation_gain(CELL_GAIN_PLANT); csay("ATE ALGAE"); beep(1200, 1600);
-        }
-    }
-    for (int i = 0; i < cnprey; i++) if (cprey[i].on)
-    {
-        int ddx = cpx - cprey[i].x, ddy = cpy - cprey[i].y;
-        int d = (ddx < 0 ? -ddx : ddx) + (ddy < 0 ? -ddy : ddy);
-        if (d < 48) { cprey[i].vx -= ddx * (cst.meat + 20) / 400; cprey[i].vy -= ddy * (cst.meat + 20) / 400; }
-        if (b && cst.bite && d < reach + cprey[i].r)
-        {
-            cprey[i].hp -= 1 + cst.bite;
-            if (cprey[i].hp <= 0)
-            {
-                cprey[i].on = 0; cen += 16 * cst.meat / 100 + 600; if (cen > 10000) cen = 10000;
-                cgr += 2; cmut += cell_mutation_gain(CELL_GAIN_PREY); csay("HUNTED"); beep(1400, 800);
-            }
-        }
-        cprey[i].vx = cprey[i].vx * 9 / 10; cprey[i].vy = cprey[i].vy * 9 / 10;
-        cprey[i].x += cprey[i].vx; cprey[i].y += cprey[i].vy;
-        if (cprey[i].x < 10) cprey[i].x = 10; else if (cprey[i].x > 246) cprey[i].x = 246;
-        if (cprey[i].y < 32) cprey[i].y = 32; else if (cprey[i].y > 170) cprey[i].y = 170;
-    }
-    if (b && ccd == 0 && cell_fire_cooldown(&cst))
-    {
-        int best = -1, bd = cst.toxin ? 36 : 54;
-        ccd = cell_fire_cooldown(&cst);
-        for (int i = 0; i < cnpred; i++) if (cpred[i].on)
-        {
-            int ddx = cpx - cpred[i].x, ddy = cpy - cpred[i].y;
-            int d = (ddx < 0 ? -ddx : ddx) + (ddy < 0 ? -ddy : ddy);
-            if (d < bd) { bd = d; best = i; }
-        }
-        if (best >= 0)
-        {
-            cpred[best].hp -= cst.shock ? 3 : 2;
-            if (cpred[best].hp <= 0) { cpred[best].on = 0; cmut += cell_mutation_gain(CELL_GAIN_PREDATOR); csay(cst.shock ? "SHOCKED ONE" : "POISONED ONE"); }
-            else { cpred[best].cd = 45; csay("HIT IT"); }
-            beep(700, 400);
-        }
-    }
-    for (int i = 0; i < cnpred; i++) if (cpred[i].on)
-    {
-        int ddx = cpx - cpred[i].x, ddy = cpy - cpred[i].y;
-        int d = (ddx < 0 ? -ddx : ddx) + (ddy < 0 ? -ddy : ddy);
-        if (d < 130) { cpred[i].x += ddx > 0 ? 1 : ddx < 0 ? -1 : 0; cpred[i].y += ddy > 0 ? 1 : ddy < 0 ? -1 : 0; }
-        if (cpred[i].cd) cpred[i].cd--;
-        if (d < cpred[i].r + cradius() && cpred[i].cd == 0)
-        {
-            cpred[i].cd = 45; chp -= cell_damage(&cst, 16);
-            if (cst.thorns) { cpred[i].hp -= 1; if (cpred[i].hp <= 0) { cpred[i].on = 0; cmut += 3; csay("SPIKED ONE"); } }
-            else csay("BITTEN");
-            thud();
-        }
-    }
-    cen -= ccfg.drain + (cvx || cvy ? 1 : 0);
-    if (cen <= 0) { cen = 0; if ((ct % 3) == 0 && chp > 0) chp--; }
-    if (chp <= 0) { chp = 0; cmode = 2; cresult = 0; csay("CONSUMED"); cell_save(); }
-    else if (cmut >= ccfg.goal) { cmode = 2; cresult = 1; csay("THE FIRST SPARK"); cell_save(); }
-}
-
-static void cell_draw_top(void)
-{
-    int r, col;
-    grad(0, 192, RGB(2, 8, 16), RGB(1, 4, 10));
-    for (int i = 0; i < 7; i++)
-        for (int x = 0; x < 256; x += 2)
-            if (((x + i * 40 + ct / 6) / 10) % 3 == 0) px(x, 44 + i * 16 + ((sinLerp(x * 60 + i * 900 + ct * 20) * 2) >> 12), RGB(2, 10 + i, 14));
-    for (int i = 0; i < cnplant; i++) if (cplant[i].on) disc(cplant[i].x, cplant[i].y, cplant[i].r, RGB(6, 20, 8));
-    for (int i = 0; i < cnprey; i++) if (cprey[i].on) { disc(cprey[i].x, cprey[i].y, cprey[i].r, RGB(14, 20, 26)); px(cprey[i].x - 1, cprey[i].y - 1, C_WHITE); }
-    for (int i = 0; i < cnpred; i++) if (cpred[i].on) { disc(cpred[i].x, cpred[i].y, cpred[i].r, RGB(20, 5, 8)); ring(cpred[i].x, cpred[i].y, cpred[i].r + 1, RGB(28, 8, 10)); }
-    r = cradius(); col = CELLPAL[ccfg.build.color & 7];
-    for (int i = 0; i < ccfg.build.n; i++)
-    {
-        const CellPartDef *p = &CELL_PARTS[ccfg.build.id[i]];
-        switch (p->slot)
-        {
-        case CELL_SLOT_MOVE: for (int k = 0; k < 3; k++) rect(cpx - cdir * (r + 2 + k * 3), cpy - 2 + k * 2, 3, 2, col); break;
-        case CELL_SLOT_MOUTH: rect(cpx + cdir * (r / 2), cpy - 1, cdir * (r / 2 + 2), 3, C_WHITE); break;
-        case CELL_SLOT_ARMOR: ring(cpx, cpy, r + 1, mix(col, C_WHITE, 1, 3)); break;
-        case CELL_SLOT_SENSE: px(cpx + cdir * 2, cpy - 2, C_WHITE); px(cpx + cdir * 3, cpy - 2, C_WHITE); break;
-        case CELL_SLOT_WEAPON: disc(cpx - cdir * (r / 2), cpy + 1, 1, C_GOLD); break;
-        default: for (int k = 0; k < 3; k++) px(cpx - 2 + k * 2, cpy - r - 1 - (k == 1), col); break;
-        }
-    }
-    disc(cpx, cpy, r, col);
-    if (ccfg.build.pattern == 1) { px(cpx - 2, cpy - 1, C_BG); px(cpx + 2, cpy + 2, C_BG); }
-    else if (ccfg.build.pattern == 2) rect(cpx - r / 2, cpy, r, 1, C_BG);
-    else if (ccfg.build.pattern == 3) ring(cpx, cpy, r / 2, C_BG);
-    if (chp < 30 && (ct % 20) < 10) ring(cpx, cpy, r + 2, C_RED);
-    rect(0, 0, 256, 30, RGB(1, 3, 6));
-    text(4, 2, "STAGE I: CELL", C_GOLD); text(4, 12, ccfg.build.name, C_WHITE);
-    {   char a[32];
-        sprintf(a, "MUT %d/%d", cmut, ccfg.goal); text(248 - (int)strlen(a) * 8, 2, a, C_GRN);
-        sprintf(a, "HP %d", chp); text(248 - (int)strlen(a) * 8, 12, a, chp > 35 ? C_WHITE : C_RED); }
-    rect(0, 22, 256, 4, RGB(1, 3, 6));
-    rect(0, 22, 256 * (cmut > ccfg.goal ? ccfg.goal : cmut) / (ccfg.goal ? ccfg.goal : 1), 4, C_GRN);
-    if (cmsgt) textc(128, 170, cmsg, C_GOLD);
-    rect(0, 176, 256, 16, RGB(1, 3, 6));
-    { int d = cell_diet(&cst); text(4, 182, d == CELL_DIET_PLANT ? "PLANT EATER" : d == CELL_DIET_MEAT ? "MEAT EATER" : "MIXED DIET", C_ACC); }
-    {   char e[16]; sprintf(e, "FOOD %d", cen / 100); text(248 - (int)strlen(e) * 8, 182, e, C_GREY); }
-}
-
-static void cell_bottom(void)
-{
-    grad(0, 192, RGB(2, 3, 8), RGB(5, 4, 12));
-    textc(128, 4, "STAGE I: CELL", C_GOLD);
-    if (cmode == 1)
-    {
-        textc(128, 18, "CELL WORKSHOP", C_WHITE);
-        for (int i = 0; i < CELL_PART_COUNT; i++)
-        {
-            int x = 2 + (i % 2) * 126, y = 30 + (i / 2) * 22, on = cell_build_has(&ccfg.build, i);
-            if (button(x, y, 124, 20, CELL_PARTS[i].id, on, 0))
-            {
-                if (on) { cell_build_remove(&ccfg.build, i); beep(600, 0); }
-                else if (!cell_build_add(&ccfg.build, i)) { thud(); csay("EIGHT PARTS IS THE LIMIT"); }
-                else beep(1500, 0);
-            }
-        }
-        {   char a[48]; sprintf(a, "PARTS %d/8  SPEED %d  ARMOUR %d", ccfg.build.n, cst.speed, cst.armor); text(4, 162, a, C_ACC); }
-        if (button(2, 172, 58, 18, "DONE", 0, 0))
-        {
-            if (cell_build_valid(&ccfg.build) == CELL_OK) { cell_apply(); cmode = 0; cell_save(); beep(1200, 1600); }
-            else { thud(); csay("A CELL NEEDS A NAME AND A PART"); }
-        }
-        if (button(64, 172, 60, 18, "COLOUR", 0, 0)) { ccfg.build.color = (uint8_t)((ccfg.build.color + 1) % CELL_PALETTE); beep(900, 0); }
-        if (button(128, 172, 60, 18, "PATTERN", 0, 0)) { ccfg.build.pattern = (uint8_t)((ccfg.build.pattern + 1) % CELL_PATTERNS); beep(1000, 0); }
-        if (button(192, 172, 58, 18, "RESET", 0, 0)) { cell_build_default(&ccfg.build); cell_apply(); thud(); }
-        if (cmsgt) textc(128, 150, cmsg, C_RED);
-        return;
-    }
-    if (cmode == 2)
-    {
-        textc(128, 56, cresult ? "STAGE I CLEAR" : "THE POOL WINS", cresult ? C_GOLD : C_RED);
-        {   char a[32]; sprintf(a, "MUTATIONS %d", cmut); textc(128, 78, a, C_WHITE);
-            sprintf(a, "SIZE %d%%", cell_radius_x10(cgr)); textc(128, 92, a, C_ACC); }
-        if (button(56, 120, 144, 26, "SWIM AGAIN", 0, 0)) cell_new();
-        return;
-    }
-    text(4, 20, ccfg.build.name, C_WHITE);
-    {   char a[48];
-        sprintf(a, "PARTS %d  SPEED %d  ARMOUR %d  BITE %d", cst.parts, cst.speed, cst.armor, cst.bite); text(4, 32, a, C_ACC);
-        sprintf(a, "MUTATIONS %d / %d", cmut, ccfg.goal); text(4, 44, a, C_GRN); }
-    rect(4, 56, 248, 6, C_BTN); rect(4, 56, 248 * (cmut > ccfg.goal ? ccfg.goal : cmut) / (ccfg.goal ? ccfg.goal : 1), 6, C_GRN);
-    text(4, 68, "FOOD", C_GREY); rect(46, 68, 206, 6, C_BTN); rect(46, 68, 206 * (cen > 10000 ? 10000 : cen) / 10000, 6, C_ACC);
-    text(4, 80, "HEALTH", C_GREY); rect(62, 80, 190, 6, C_BTN); rect(62, 80, 190 * chp / 100, 6, chp > 35 ? C_GRN : C_RED);
-    if (button(4, 96, 120, 26, "STING", 0, 0)) cpending = 1;
-    if (button(132, 96, 120, 26, "WORKSHOP", 0, 0)) { cmode = 1; cell_apply(); beep(800, 1200); }
-    textc(128, 132, "TOUCH THE TOP SCREEN TO SWIM", C_GREY);
-    textc(128, 144, "B OR STING: TOXIN AND SHOCK", C_GREY);
-    textc(128, 156, "SPIKES HURT WHAT BITES YOU", C_GREY);
-    textc(128, 172, cmsg, cmsgt ? C_GOLD : C_ACC);
-}
+// ---------------------------------------------------------------- Stage I: CELL campaign (cellgame.h, data in cellcamp.h)
+#include "cellgame.h"
+volatile int cdbg_loops;     // main-loop counter, read by the emulator test bot to measure the real frame rate
 
 // ---------------------------------------------------------------- top screen art
 static void art(int s, int t)
@@ -467,9 +228,16 @@ static void bottom_play(void)
 static void bottom_title(void)
 {
     grad(0, 192, C_BG, C_BG); textc(128, 50, gtitle, C_GOLD);
-    if (cell_on) { textc(128, 72, "FIVE STAGES BESIDE THE AGES", C_ACC); textc(128, 86, "STAGE I: CELL", C_WHITE); textc(128, 100, "A CELL WORKSHOP CAMPAIGN", C_GREY); }
+    if (cell_on) { textc(128, 72, "FIVE STAGES BESIDE THE AGES", C_ACC); textc(128, 86, "STAGE I: CELL", C_WHITE); textc(128, 100, "SIX LEVELS. ONE LEVIATHAN.", C_GREY); }
     else { textc(128, 70, "KEEP THE UNIVERSE", C_WHITE); textc(128, 82, "FROM THE BIG BANG", C_WHITE); textc(128, 94, "TO THE SINGULARITY", C_WHITE); }
-    if (button(56, 120, 144, 30, cell_on ? "BEGIN STAGE I" : "BEGIN", 0, 0)) { if (cell_on) cell_new(); else new_game(); scr = S_PLAY; }
+    if (cell_on)
+    {
+        int cont = chavesave && clevel < NLEV;
+        if (cont && button(56, 112, 144, 28, "CONTINUE", 0, 0)) { cell_campaign_continue(); scr = S_PLAY; }
+        if (button(56, cont ? 146 : 120, 144, cont ? 24 : 30, "NEW GAME", 0, 0)) { cell_campaign_new(); scr = S_PLAY; }
+        return;
+    }
+    if (button(56, 120, 144, 30, "BEGIN", 0, 0)) { new_game(); scr = S_PLAY; }
 }
 static void bottom_end(void)
 {
@@ -494,16 +262,32 @@ int main(int argc, char **argv)
     for (int i = 0; i < 60; i++) { swiWaitForVBlank(); snd_input(); } snd_master(110);
     cell_path(argc, argv); csaveok = csave[0] && fatInitDefault();    // <rom>.sav next to the ROM
     if (!load_data()) scr = S_NODATA;
-    if (cell_on) { cell_new(); cell_load(); }
+    if (cell_on) { cell_build_default(&ccfg.build); cell_load(); cell_apply(); }
     for (;;)
     {
         snd_input(); scanKeys(); int kh = keysHeld(), kd = keysDown(); touchPosition t; touchRead(&t);
         int was = pheld; pheld = (kh & KEY_TOUCH) ? 1 : 0; pdown = pheld && !was; prel = !pheld && was; if (pheld) { tx_ = t.px; ty_ = t.py; holdf = pdown ? 0 : holdf + 1; lastx = tx_; lasty = ty_; } else if (!prel) { tx_ = -50; ty_ = -50; } else { tx_ = lastx; ty_ = lasty; }
-        if (scr == S_TITLE && (kd & (KEY_A | KEY_START))) { new_game(); scr = S_PLAY; }
-        if (scr == S_PLAY) { if (cell_on) cell_tick(tx_, ty_, pheld, (kh & KEY_B) ? 1 : 0); else tick(); }
+        ckd = kd; ckh = kh; cdbg_loops++;
+        if (scr == S_TITLE && (kd & (KEY_A | KEY_START)))
+        {
+            if (cell_on) { if (chavesave && clevel < NLEV) cell_campaign_continue(); else cell_campaign_new(); }
+            else new_game();
+            scr = S_PLAY; kd = 0; ckd = 0;
+        }
+        if (scr == S_PLAY) { if (cell_on) cell_tick(tx_, ty_, pheld, (kh & (KEY_B | KEY_Y)) ? 1 : 0); else tick(); }
         draw_top(); fb = botb;
-        switch (scr) { case S_TITLE: bottom_title(); break; case S_PLAY: bottom_play(); break; case S_END: bottom_end(); break; default: bottom_nodata(); }
+        // The bottom screen of the pool is mostly bars and text: repaint it only when a number or the message changed (and on every touch edge so a
+        // button press is never missed) and skip its 98 KB copy otherwise. That is what gets the pool from 30 to 60 fps.
+        int redraw = 1;
+        if (cell_on && scr == S_PLAY && cmode == CM_POOL)
+        {
+            static int lastsig = -1; static char lastmsg[32];
+            int sig = cmut * 7 + chp * 131 + (cen / 250) * 977 + (cmsgt > 0) * 5 + (ccd > 0) * 3 + clevel * 17 + cst.parts;
+            redraw = pdown || prel || sig != lastsig || strcmp(lastmsg, cmsg) != 0 || lastsig < 0;
+            lastsig = sig; strcpy(lastmsg, cmsg);
+        }
+        if (redraw) switch (scr) { case S_TITLE: bottom_title(); break; case S_PLAY: bottom_play(); break; case S_END: bottom_end(); break; default: bottom_nodata(); }
         if (msgt) msgt--;
-        swiWaitForVBlank(); dmaCopy(topb, topv, sizeof topb); dmaCopy(botb, botv, sizeof botb);
+        swiWaitForVBlank(); DC_FlushRange(topb, sizeof topb); dmaCopy(topb, topv, sizeof topb); if (redraw) { DC_FlushRange(botb, sizeof botb); dmaCopy(botb, botv, sizeof botb); }
     }
 }

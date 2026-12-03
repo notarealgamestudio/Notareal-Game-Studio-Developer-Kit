@@ -22,8 +22,10 @@ void snd_input(void);
 #define soundKill(ch) snd_kill(ch)
 #include <math.h>
 
-// World units are metres; DS vertices top out near +/-8, so geometry is scaled by 1/4.
-#define SC 0.25f
+// World units are metres; DS vertices top out near +/-8, so geometry is scaled: SC = 0.2 reaches +/-39.9 m (it was 0.25, +/-32 m, which
+// capped every level at 36 x 32 m). Nothing may be built beyond SC_MAX metres from the origin or the 16-bit vertex wraps.
+#define SC 0.2f
+#define SC_MAX 39.5f
 #define MAT_Y 1.2f
 #define HALF 3.0f
 // Display-list recorder: while g_rec is set, the draw helpers append packed GPU commands instead of

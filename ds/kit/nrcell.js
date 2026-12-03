@@ -438,6 +438,50 @@
         out[35] = Math.max(0, C.MODE_IDS.indexOf(C.mode(cfg.mode)));
         return out;
     };
+
+    /* ---- Stage I campaign data (the CLVL section; engine/godsim/source/cellcamp.h is the same table) ----
+     * Six levels: goal as a percent of the CELL goal, counts, hazards, colours, positions and story lines. Level 1 takes its plant and
+     * prey counts from the CELL section, the last level is always the boss. The DS engine clamps whatever it reads. */
+    C.CAMPAIGN = [{"name":"TIDE POOL","gm":200,"plants":14,"prey":5,"preds":1,"phpt":2,"cur":0,"nvent":0,"nkelp":0,"boss":0,"bgA":[2,8,16],"bgB":[1,4,10],"vx":[0,0,0,0],"vy":[0,0,0,0],"kx":[0,0,0,0],"ky":[0,0,0,0],"intro":["LEVEL 1  THE TIDE POOL","","A WARM POOL ON A YOUNG EARTH.","EAT ALGAE. HUNT THE DRIFTERS.","TOUCH TO SWIM. B TO STING.","START OPENS THE WORKSHOP."],"outro":["THE POOL HOLDS YOUR KIND NOW.","BUT THE TIDE IS RISING AND","SOMETHING HUNGRY CAME WITH IT.","","NEW PARTS: SHELL, EYESPOT"]},{"name":"REEF SHALLOWS","gm":260,"plants":14,"prey":6,"preds":2,"phpt":3,"cur":1,"nvent":0,"nkelp":0,"boss":0,"bgA":[2,12,17],"bgB":[1,6,12],"vx":[0,0,0,0],"vy":[0,0,0,0],"kx":[0,0,0,0],"ky":[0,0,0,0],"intro":["LEVEL 2  REEF SHALLOWS","","THE TIDE CARRIED YOU OUT TO","THE REEF. CURRENTS PUSH YOU","SIDEWAYS AND HUNTERS PATROL.","A SHELL BLUNTS THEIR BITE."],"outro":["YOU OUTLASTED THE PATROLS.","BEYOND THE REEF THE KELP","GROWS TALL AND DARK.","","NEW PARTS: ANTENNA, SPIKES"]},{"name":"KELP FOREST","gm":320,"plants":16,"prey":7,"preds":3,"phpt":3,"cur":1,"nvent":0,"nkelp":4,"boss":0,"bgA":[3,13,9],"bgB":[1,7,6],"vx":[0,0,0,0],"vy":[0,0,0,0],"kx":[50,120,190,215],"ky":[80,140,60,120],"intro":["LEVEL 3  KELP FOREST","","HIDE IN THE KELP AND HUNTERS","LOSE YOUR SCENT. WAIT FOR","THEM TO DRIFT AWAY, THEN","STRIKE FIRST."],"outro":["THE KELP KEEPS YOUR SECRET.","NOW THE FLOOR DROPS AWAY","INTO THE OPEN SEA.","","NEW PART: TOXIN"]},{"name":"OPEN SEA","gm":380,"plants":12,"prey":6,"preds":4,"phpt":4,"cur":2,"nvent":0,"nkelp":0,"boss":0,"bgA":[1,6,18],"bgB":[0,2,9],"vx":[0,0,0,0],"vy":[0,0,0,0],"kx":[0,0,0,0],"ky":[0,0,0,0],"intro":["LEVEL 4  THE OPEN SEA","","NOWHERE TO HIDE. STRONG","CURRENTS AND FOUR HUNTERS.","TOXIN LETS YOU FIGHT BACK","FROM A DISTANCE."],"outro":["YOU RULE THE OPEN WATER.","BUT HEAT SHIMMERS FAR BELOW.","SOMETHING BURNS IN THE DARK.","","NEW PART: SHOCK"]},{"name":"DEEP VENTS","gm":440,"plants":12,"prey":5,"preds":3,"phpt":4,"cur":0,"nvent":4,"nkelp":0,"boss":0,"bgA":[6,2,3],"bgB":[3,1,2],"vx":[40,120,200,120],"vy":[70,120,80,150],"kx":[0,0,0,0],"ky":[0,0,0,0],"intro":["LEVEL 5  DEEP VENTS","","HOT TOXIC PLUMES POUR FROM","THE SEABED. THEY BURN, BUT","ALGAE GROWS THICK AROUND","THEM. STAY OUT OF THE RED."],"outro":["YOU LIVE WHERE NOTHING SHOULD.","FROM THE ABYSS COMES A","HUGE SHADOW. THE LEVIATHAN","HAS WOKEN.","","BUILD A WEAPON FIRST."]},{"name":"THE ABYSS","gm":0,"plants":10,"prey":4,"preds":2,"phpt":3,"cur":0,"nvent":2,"nkelp":0,"boss":1,"bgA":[1,1,6],"bgB":[0,0,2],"vx":[70,190,0,0],"vy":[80,140,0,0],"kx":[0,0,0,0],"ky":[0,0,0,0],"intro":["LEVEL 6  THE ABYSS","","THE LEVIATHAN CELL, OLD GIANT","OF THE DEEP. IT HUNTS ALL.","STAY FAR. STING. RETREAT.","TOXIN OR SHOCK IS A MUST."],"outro":[]}];
+    C.CAMPAIGN_SECTION = { id: 'CLVL', size: 3076, version: 1, levels: 6, record: 512, lineMax: 30, linesMax: 7 };
+    C.campaignValidate = lv => {
+        const p = [];
+        if (!Array.isArray(lv) || lv.length !== 6) return { ok: false, problems: ['The campaign needs exactly six levels.'] };
+        lv.forEach((L, i) => {
+            const n = i + 1;
+            if (!L || typeof L !== 'object') { p.push('Level ' + n + ' is missing.'); return; }
+            if (!String(L.name || '').trim()) p.push('Level ' + n + ' needs a name.');
+            if (String(L.name || '').length > 16) p.push('Level ' + n + ' name is longer than 16 characters.');
+            for (const k of ['intro', 'outro']) {
+                const ls = L[k] || [];
+                if (!Array.isArray(ls) || ls.length > 7) p.push('Level ' + n + ' ' + k + ' has more than 7 lines.');
+                else ls.forEach(t => { if (String(t).length > 30) p.push('Level ' + n + ' ' + k + ' line "' + String(t).slice(0, 12) + '..." is longer than 30 characters.'); });
+            }
+            if (i < 5 && !(L.gm > 0)) p.push('Level ' + n + ' needs a goal percent above 0.');
+            if ((L.plants | 0) > 24 || (L.prey | 0) > 8 || (L.preds | 0) > 6 || (L.nvent | 0) > 4 || (L.nkelp | 0) > 4) p.push('Level ' + n + ' has more creatures or hazards than the engine can hold (24 algae, 8 prey, 6 hunters, 4 vents, 4 kelp).');
+        });
+        return { ok: p.length === 0, problems: p };
+    };
+    C.packCampaign = lv => {
+        lv = lv || C.CAMPAIGN;
+        const v = C.campaignValidate(lv);
+        if (!v.ok) throw new Error(v.problems[0]);
+        const out = new Uint8Array(C.CAMPAIGN_SECTION.size); out[0] = 1; out[1] = 6;
+        const cl = (x, a, b) => Math.max(a, Math.min(b, x | 0));
+        lv.forEach((L, i) => {
+            const r = 4 + i * 512, gm = i === 5 ? 0 : cl(L.gm, 1, 2000);
+            out[r] = gm & 255; out[r + 1] = gm >> 8; out[r + 2] = cl(L.plants, 0, 24); out[r + 3] = cl(L.prey, 0, 8); out[r + 4] = cl(L.preds, 0, 6);
+            out[r + 5] = cl(L.phpt, 1, 20); out[r + 6] = cl(L.cur, 0, 2); out[r + 7] = cl(L.nvent, 0, 4); out[r + 8] = cl(L.nkelp, 0, 4); out[r + 9] = i === 5 ? 1 : 0;
+            for (let k = 0; k < 3; k++) { out[r + 10 + k] = cl((L.bgA || [])[k], 0, 28); out[r + 13 + k] = cl((L.bgB || [])[k], 0, 28); }
+            for (let k = 0; k < 4; k++) { out[r + 16 + k] = cl((L.vx || [])[k], 0, 255); out[r + 20 + k] = cl((L.vy || [])[k], 0, 191); out[r + 24 + k] = cl((L.kx || [])[k], 0, 255); out[r + 28 + k] = cl((L.ky || [])[k], 0, 191); }
+            const nm = String(L.name || '').toUpperCase(); for (let k = 0; k < 16; k++) out[r + 32 + k] = k < nm.length ? nm.charCodeAt(k) & 127 : 0;
+            const put = (lines, slot0) => lines.forEach((t, j) => { const s = String(t).toUpperCase(); for (let q = 0; q < s.length && q < 30; q++) out[r + 50 + (slot0 + j) * 31 + q] = s.charCodeAt(q) & 127; });
+            const intro = L.intro || [], outro = i === 5 ? [] : (L.outro || []);
+            out[r + 48] = intro.length; out[r + 49] = outro.length; put(intro, 0); put(outro, 7);
+        });
+        return out;
+    };
+
     /* the DS campaign block: one CELL section in an NRGDATA1 block, the same shape nrgodsim GSDT uses */
     C.build = P => {
         const cfg = Object.assign({}, C.DEFAULTS, (P && P.cell) || {});
@@ -446,13 +490,15 @@
         const st = C.workshop.stats(cfg.build || C.defaultBuild(cfg.mode));
         if (st.complexity > 8) warn.push('A complexity of ' + st.complexity + ' is a lot for one cell; the first pool is meant to be simple.');
         if (st.diet === 'mixed') warn.push('A mixed diet is the hardest build to feed; it is allowed, just slower.');
-        const hdr = 20 + 12, off = (hdr + 15) & ~15, total = (off + sec.length + 15) & ~15;
+        const camp = (P && P.cell && P.cell.campaign) ? C.packCampaign(P.cell.campaign) : null, nsec = camp ? 2 : 1;
+        const hdr = 20 + 12 * nsec, off = (hdr + 15) & ~15, off2 = (off + sec.length + 15) & ~15, total = ((camp ? off2 + camp.length : off + sec.length) + 15) & ~15;
         const blk = new Uint8Array(total), v = new DataView(blk.buffer);
         blk.set([...'NRGDATA1'].map(c => c.charCodeAt(0)), 0);
-        v.setUint32(12, blk.length, true); v.setUint32(16, 1, true);
+        v.setUint32(12, blk.length, true); v.setUint32(16, nsec, true);
         blk.set([...'CELL'].map(c => c.charCodeAt(0)), 20);
         v.setUint32(24, off, true); v.setUint32(28, sec.length, true);
         blk.set(sec, off);
+        if (camp) { blk.set([...'CLVL'].map(c => c.charCodeAt(0)), 32); v.setUint32(36, off2, true); v.setUint32(40, camp.length, true); blk.set(camp, off2); }
         return { block: blk, warnings: warn, stats: { stage: 'I', name: C.MODES[C.mode(cfg.mode)].name, mode: C.mode(cfg.mode), parts: st.parts, complexity: st.complexity, diet: st.diet, goal: cfg.goal, bytes: sec.length } };
     };
 

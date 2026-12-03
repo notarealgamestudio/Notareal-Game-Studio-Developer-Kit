@@ -377,33 +377,33 @@ NR.SKATE_PARKS = [
 /* The four Glorified Crew levels as DS parks. Each one uses the same 224-byte SKPK layout, so the campaign
    is data-only on the ROM: one SKLV section, four level records, no compiler for the levels themselves. */
 NR.SKATE_LEVELS = [
-  { name: 'NORTH CALDWELL', title: 'NORTH CALDWELL', seconds: 150, goal: 1800, qh: 0,
-    c: { sky0: [92,156,228], sky1: [238,228,198], slab: [86,118,72], walls: [210,202,184], deck: [116,92,58] }, spawn: { x: 0, z: -10 }, yaw: 0,
-    landmark: { name: 'NORTH CALDWELL', wall: [198, 190, 172], roof: [124, 62, 54], door: [120, 86, 52], ahead: 4, side: 7, width: 9, height: 5.6, decor: 'house' },
-    rails: [[-8,-4,8,-4,.8,0],[-12,6,-12,12,.6,0],[4,6,10,6,.5,1]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
-    ramps: [{ x: 0, z: 0, hw: 2, hd: 1.4, h: .7, kind: 0 }], obs: [{ x0: -9, z0: 8, x1: -6, z1: 11, h: .5 }],
-    letters: [[-6,1.6,-8],[0,2.6,0],[8,1.6,6],[-14,2,10],[12,2.4,-6],[0,2.6,13],[0,2.6,-13]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
+  { name: 'NORTH CALDWELL', title: 'NORTH CALDWELL', seconds: 150, goal: 1800, qh: 0, arena: { ax: 38, az: 34 },
+    c: { sky0: [92,156,228], sky1: [238,228,198], slab: [86,118,72], walls: [210,202,184], deck: [116,92,58] }, spawn: { x: 0, z: -26 }, yaw: 0,
+    landmark: { name: 'NORTH CALDWELL', wall: [198, 190, 172], roof: [124, 62, 54], door: [120, 86, 52], ahead: 57, side: 8, width: 22, height: 9, decor: 'house' },
+    rails: [[-26,-16,-12,-16,0.9,0],[12,-18,28,-18,0.9,0],[-31,2,-31,18,0.8,0],[10,8,24,8,0.5,1],[-24,16,-10,16,0.5,1],[14,22,30,22,0.9,0]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
+    ramps: [{ x: 0, z: -10, hw: 3.4, hd: 4.2, h: 1.6, kind: 0 }, { x: -18, z: 0, hw: 4.5, hd: 5, h: 1.3, kind: 1 }, { x: 20, z: 2, hw: 3.6, hd: 4.8, h: 2.0, kind: 0 }, { x: 0, z: 16, hw: 2.6, hd: 3.4, h: 1.2, kind: 0 }], obs: [{ x0: 8, z0: -6, x1: 12, z1: -3, h: 1.2 }, { x0: -12, z0: 10, x1: -8, z1: 13, h: 1.0 }],
+    letters: [[0,3.0,-6.5],[-18,2.3,0],[20,4.2,6.5],[-19,1.9,-16],[20,1.9,-18],[-31,1.8,10],[0,3.6,20]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
     goals: [{ type: 'score', text: 'SCORE 1,800' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'grind', n: 60, text: 'GRIND 1 SECOND' }] },
-  { name: "SATRIALE'S", title: "SATRIALE'S", seconds: 150, goal: 3000, qh: 0,
-    c: { sky0: [120,162,202], sky1: [242,214,178], slab: [126,120,108], walls: [176,74,58], deck: [120,74,52] }, spawn: { x: -3, z: -8 }, yaw: 0,
-    landmark: { name: "SATRIALE'S", wall: [152, 96, 78], roof: [236, 226, 200], door: [154, 122, 82], ahead: 4, side: 7, width: 9, height: 5.6, decor: 'deli' },
-    rails: [[-12,-6,-2,-6,.7,0],[2,5,12,5,.8,0],[-14,3,-14,10,.6,0],[0,10,6,10,.5,1]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
-    ramps: [{ x: 0, z: 2, hw: 2.6, hd: 1.6, h: .8, kind: 0 }], obs: [{ x0: -10, z0: -1, x1: -7, z1: 2, h: 1.2 }],
-    letters: [[-8,1.6,-6],[0,2.2,0],[8,1.6,6],[-14,2,10],[13,2.4,-4],[0,2.6,13],[0,2.6,-12]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
+  { name: "SATRIALE'S", title: "SATRIALE'S", seconds: 150, goal: 3000, qh: 0, arena: { ax: 38, az: 34 },
+    c: { sky0: [120,162,202], sky1: [242,214,178], slab: [126,120,108], walls: [176,74,58], deck: [120,74,52] }, spawn: { x: -4, z: -26 }, yaw: 0,
+    landmark: { name: "SATRIALE'S", wall: [152, 96, 78], roof: [236, 226, 200], door: [154, 122, 82], ahead: 57, side: 6, width: 22, height: 9, decor: 'deli' },
+    rails: [[-30,-14,-14,-14,0.8,0],[8,-12,26,-12,0.8,0],[-28,4,-28,20,0.7,0],[-8,18,12,18,0.9,0],[16,10,30,10,0.5,1],[-24,26,-12,26,0.5,1]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
+    ramps: [{ x: 0, z: -6, hw: 3.2, hd: 4.2, h: 1.5, kind: 0 }, { x: -16, z: 6, hw: 4, hd: 4.5, h: 1.2, kind: 1 }, { x: 18, z: 0, hw: 3.6, hd: 4.8, h: 2.0, kind: 0 }, { x: 8, z: 22, hw: 2.8, hd: 3.6, h: 1.3, kind: 0 }], obs: [{ x0: -2, z0: 4, x1: 3, z1: 8, h: 1.4 }, { x0: -26, z0: -6, x1: -22, z1: -2, h: 1.2 }],
+    letters: [[0,3.0,-2.5],[-16,2.2,6],[18,4.2,6],[-22,1.8,-14],[17,1.8,-12],[-28,1.7,12],[8,3.4,25.5]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
     goals: [{ type: 'score', text: 'SCORE 3,000' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'combo', n: 5, text: '5-TRICK COMBO' }] },
-  { name: 'BADA BING', title: 'BADA BING', seconds: 180, goal: 4500, qh: 2.2,
-    c: { sky0: [24,12,36], sky1: [112,36,72], slab: [76,64,84], walls: [58,24,48], deck: [62,30,46] }, spawn: { x: -3.5, z: 8 }, yaw: 180,
-    landmark: { name: 'BADA BING', wall: [62, 56, 78], roof: [220, 66, 210], door: [252, 206, 120], ahead: 4, side: 7, width: 9, height: 5.6, decor: 'club' },
-    rails: [[-10,-5,-2,-5,.8,0],[3,5,11,5,.8,0],[-14,0,-14,8,.7,0],[6,-8,12,-8,.5,1]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
-    ramps: [{ x: 0, z: 0, hw: 3, hd: 2.4, h: 1, kind: 1 }], obs: [{ x0: 7, z0: 2, x1: 10, z1: 5, h: 1.1 }],
-    letters: [[-9,1.6,5],[0,2.2,0],[9,1.6,-5],[-14,2.4,0],[14,2.4,0],[0,2.6,13],[0,2.6,-13]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
+  { name: 'BADA BING', title: 'BADA BING', seconds: 180, goal: 4500, qh: 3.0, arena: { ax: 38, az: 34 },
+    c: { sky0: [24,12,36], sky1: [112,36,72], slab: [76,64,84], walls: [58,24,48], deck: [62,30,46] }, spawn: { x: -6, z: 24 }, yaw: 180,
+    landmark: { name: 'BADA BING', wall: [62, 56, 78], roof: [220, 66, 210], door: [252, 206, 120], ahead: 64, side: -8, width: 22, height: 12, decor: 'club' },
+    rails: [[-24,-18,-8,-18,0.9,0],[8,-14,26,-14,0.9,0],[-30,-4,-30,12,0.8,0],[12,10,28,10,0.9,0],[-20,18,-6,18,0.5,1],[14,-24,28,-24,0.5,1]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
+    ramps: [{ x: 0, z: 0, hw: 4.5, hd: 5.2, h: 1.6, kind: 1 }, { x: -20, z: 4, hw: 3.4, hd: 4.2, h: 1.6, kind: 0 }, { x: 22, z: -4, hw: 3.4, hd: 4.4, h: 1.8, kind: 0 }, { x: 0, z: -20, hw: 3, hd: 4, h: 1.4, kind: 0 }], obs: [{ x0: 8, z0: 2, x1: 13, z1: 6, h: 1.2 }, { x0: -28, z0: -14, x1: -24, z1: -10, h: 1.1 }],
+    letters: [[0,2.6,0],[-20,3.4,4],[22,3.6,-4],[0,3.2,-20],[-17,1.9,-18],[0,5.0,28.5],[0,5.0,-28.5]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
     goals: [{ type: 'score', text: 'SCORE 4,500' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'spin', n: 4, text: 'LAND A 720' }] },
-  { name: 'WASTE MANAGEMENT', title: 'WASTE MANAGEMENT', seconds: 180, goal: 7000, qh: 0,
-    c: { sky0: [74,74,108], sky1: [232,154,104], slab: [112,86,62], walls: [148,116,64], deck: [86,66,46] }, spawn: { x: 0, z: -9 }, yaw: 0,
-    landmark: { name: 'WASTE MANAGEMENT', wall: [96, 118, 104], roof: [226, 196, 70], door: [92, 92, 98], ahead: 4, side: 7, width: 9, height: 5.6, decor: 'depot' },
-    rails: [[-12,-5,-4,-5,.7,0],[3,5,12,5,.7,0],[-14,8,-4,8,.8,0],[5,-9,11,-9,.5,1]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
-    ramps: [{ x: 0, z: -1, hw: 2.4, hd: 1.8, h: .9, kind: 0 }], obs: [{ x0: -9, z0: 2, x1: -6, z1: 5, h: 1.4 }, { x0: 7, z0: 9, x1: 9, z1: 12, h: 1.2 }],
-    letters: [[-8,1.6,-6],[0,2.4,0],[8,1.6,6],[-14,2.2,11],[13,2.4,-4],[0,2.6,13],[0,2.6,-12]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
+  { name: 'WASTE MANAGEMENT', title: 'WASTE MANAGEMENT', seconds: 180, goal: 7000, qh: 0, arena: { ax: 38, az: 34 },
+    c: { sky0: [74,74,108], sky1: [232,154,104], slab: [112,86,62], walls: [148,116,64], deck: [86,66,46] }, spawn: { x: 0, z: -27 }, yaw: 0,
+    landmark: { name: 'WASTE MANAGEMENT', wall: [96, 118, 104], roof: [226, 196, 70], door: [92, 92, 98], ahead: 58, side: -6, width: 24, height: 9, decor: 'depot' },
+    rails: [[-30,-14,-14,-14,0.7,0],[10,-14,28,-14,0.7,0],[-32,4,-18,4,0.8,0],[12,6,30,6,0.8,0],[-12,18,-2,18,0.8,0],[18,22,30,22,0.5,1]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
+    ramps: [{ x: 0, z: -5, hw: 3.4, hd: 4.4, h: 1.7, kind: 0 }, { x: -22, z: -2, hw: 4.4, hd: 4.8, h: 1.4, kind: 1 }, { x: 24, z: -4, hw: 3.8, hd: 5, h: 2.2, kind: 0 }, { x: -6, z: 12, hw: 3, hd: 3.8, h: 1.4, kind: 0 }], obs: [{ x0: -14, z0: -1, x1: -9, z1: 3, h: 1.4 }, { x0: 8, z0: 12, x1: 12, z1: 16, h: 1.2 }],
+    letters: [[0,3.2,-1],[-22,2.4,-2],[24,4.4,0],[-22,1.7,-14],[19,1.7,-14],[-25,1.8,4],[-6,3.4,15.5]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
     goals: [{ type: 'score', text: 'SCORE 7,000' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'manual', n: 180, text: 'MANUAL 3 SECONDS' }] }
 ];
 /* The fifth level, the mall: two storeys, escalators, a fountain jump. The park blob carries colours, spawn, letters, rails and the planters; the
@@ -428,7 +428,7 @@ NR.skateLevelNew = (i = 0) => JSON.parse(JSON.stringify(NR.SKATE_LEVELS[Math.max
 const sklInt = (v, lo, hi, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
 const sklNum = (v, lo, hi, d) => { v = +v; return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
 const sklCol = (c, d) => [0, 1, 2].map(k => sklInt(Array.isArray(c) ? c[k] : 0, 0, 255, d[k]));
-const sklVec = (v, keys, d) => { const o = {}; keys.forEach((k, i) => { o[k] = sklNum(v && v[k], -40, 40, d[i]); }); return o; };
+const sklVec = (v, keys, d) => { const o = {}; keys.forEach((k, i) => { o[k] = sklNum(v && v[k], -60, 60, d[i]); }); return o; };
 /* normalise one level in place, so old or hand-edited project files still build a valid SKLV record */
 NR.skateLevelFix = (L, i = 0) => {
     const d = NR.SKATE_LEVELS[i] || NR.SKATE_LEVELS[0];
@@ -438,17 +438,18 @@ NR.skateLevelFix = (L, i = 0) => {
     L.goal = sklInt(L.goal == null ? d.goal : L.goal, 0, 65535, d.goal);
     L.qh = sklNum(L.qh == null ? d.qh : L.qh, 0, 5, d.qh);
     L.c = L.c || {}; for (const k of ['sky0', 'sky1', 'slab', 'walls', 'deck']) L.c[k] = sklCol(L.c[k], d.c[k]);
-    L.spawn = L.spawn || {}; L.spawn = { x: sklNum(L.spawn.x, -20, 20, d.spawn.x), z: sklNum(L.spawn.z, -20, 20, d.spawn.z) };
+    L.spawn = L.spawn || {}; L.spawn = { x: sklNum(L.spawn.x, -30, 30, d.spawn.x), z: sklNum(L.spawn.z, -30, 30, d.spawn.z) };
+    const da = d.arena || { ax: 18.2, az: 16.2 }; L.arena = { ax: sklNum(L.arena && L.arena.ax, 18.2, 38, da.ax), az: sklNum(L.arena && L.arena.az, 16.2, 34, da.az) };
     L.yaw = sklInt(L.yaw == null ? d.yaw : L.yaw, 0, 359, d.yaw || 0);
     const ld = d.landmark || NR.SKATE_LEVELS[0].landmark;
     if (!L.landmark || typeof L.landmark !== 'object') L.landmark = {};
     const MM = L.landmark;
     MM.name = String(MM.name || ld.name || L.title || 'LANDMARK').slice(0, 15).toUpperCase();
     MM.wall = sklCol(MM.wall == null ? ld.wall : MM.wall, ld.wall); MM.roof = sklCol(MM.roof == null ? ld.roof : MM.roof, ld.roof); MM.door = sklCol(MM.door == null ? ld.door : MM.door, ld.door);
-    MM.ahead = sklNum(MM.ahead == null ? ld.ahead : MM.ahead, -6, 12, ld.ahead);
-    MM.side = sklNum(MM.side == null ? ld.side : MM.side, -12, 12, ld.side);
-    MM.width = sklNum(MM.width == null ? ld.width : MM.width, 4, 14, ld.width);
-    MM.height = sklNum(MM.height == null ? ld.height : MM.height, 3, 8, ld.height);
+    MM.ahead = sklNum(MM.ahead == null ? ld.ahead : MM.ahead, -6, 90, ld.ahead);
+    MM.side = sklNum(MM.side == null ? ld.side : MM.side, -40, 40, ld.side);
+    MM.width = sklNum(MM.width == null ? ld.width : MM.width, 4, 25, ld.width);
+    MM.height = sklNum(MM.height == null ? ld.height : MM.height, 3, 14, ld.height);
     MM.decor = NR.SKATE_LANDMARK_KEYS.indexOf(MM.decor) >= 0 ? MM.decor : (ld.decor || 'house');
     L.rails = (Array.isArray(L.rails) ? L.rails : d.rails).slice(0, 8).map((r, k) => Object.assign({ x0: 0, z0: 0, x1: 0, z1: 0, h: .7, kind: 0 }, sklVec(r, ['x0', 'z0', 'x1', 'z1'], [0, 0, 0, 0]), { h: sklNum(r && r.h, .1, 5, .7), kind: sklInt(r && r.kind, 0, 2, 0) }));
     L.ramps = (Array.isArray(L.ramps) ? L.ramps : d.ramps).slice(0, 4).map(r => Object.assign({ x: 0, z: 0 }, sklVec(r, ['x', 'z'], [0, 0]), { hw: sklNum(r && r.hw, .4, 8, 2), hd: sklNum(r && r.hd, .4, 8, 1.4), h: sklNum(r && r.h, .1, 5, .7), kind: sklInt(r && r.kind, 0, 1, 0) }));
@@ -467,6 +468,7 @@ NR.skateLevelFix = (L, i = 0) => {
 /* the project's four levels, made from the defaults the first time and normalised on every read */
 NR.skateLevels = P => {
     if (!P || typeof P !== 'object') return NR.SKATE_LEVELS.map((d, i) => NR.skateLevelFix(JSON.parse(JSON.stringify(d)), i));
+    if (Array.isArray(P.dsLevels) && P.dsLevels.length && P.dsLevels.slice(0, 4).every(L => L && L.rails && !L.arena)) P.dsLevels = null;   /* layouts saved before the big-level rework were too small: take the new ones */
     if (!Array.isArray(P.dsLevels) || !P.dsLevels.length) P.dsLevels = NR.SKATE_LEVELS.map((d, i) => NR.skateLevelFix(JSON.parse(JSON.stringify(d)), i));
     if (P.dsLevels.length < 4) for (let i = P.dsLevels.length; i < 4; i++) P.dsLevels.push(NR.skateLevelFix(JSON.parse(JSON.stringify(NR.SKATE_LEVELS[i] || NR.SKATE_LEVELS[0])), i));
     P.dsLevels.length = Math.min(4, P.dsLevels.length);
@@ -485,6 +487,7 @@ NR.skatePark = sp => {
     rm.forEach((r, k) => { const o = 120 + k * 10; s16(o, r.x); s16(o + 2, r.z); u8(o + 4, r.hw * 10); u8(o + 5, r.hd * 10); u8(o + 6, r.h * 10); u8(o + 7, r.kind); });
     ob.forEach((r, k) => { const o = 160 + k * 10; s16(o, r.x0); s16(o + 2, r.z0); s16(o + 4, r.x1); s16(o + 6, r.z1); u8(o + 8, r.h * 10); });
     for (let k = 0; k < 7; k++) { const l = (sp.letters || [])[k] || { x: 0, y: 2, z: 0 }, o = 180 + k * 6; s16(o, l.x); s16(o + 2, l.y); s16(o + 4, l.z); }
+    if (sp.arena) { b[222] = Math.max(0, Math.min(255, Math.round(sp.arena.ax * 2))); b[223] = Math.max(0, Math.min(255, Math.round(sp.arena.az * 2))); }   /* arena half extents, m x2 (0 = the old 36 x 32 m slab) */
     return b;
 };
 /* DS campaign ('SKLV'): header (count, version, 0, 0) + up to five 336-byte levels. A level is title[24],

@@ -293,8 +293,52 @@ function cellStage() {
             el('button', { onclick: () => { ptr.b = 6; } }, '🦷 Bite'), el('button', { class: 'alt', onclick: restart }, '↻ Restart')));
     sync();
     const row = el('div', { class: 'split' }, el('div', {}, cv, el('p', { class: 'hint' }, 'Top screen: tap food or the water to swim. In the creature stage the top screen is the 3D world.'), mapCv, el('p', { class: 'hint' }, 'Bottom screen: the 2D map appears in the creature stage — tap anywhere to walk there. Playing here uses the same rules as kit/nrcell.js.')), panel);
-    box.append(el('h2', {}, '🦠 Stage I — Life'), row);
+    box.append(el('h2', {}, '🦠 Stage I — Life'), row, campaignCard(cfg));
     setTimeout(() => { if (cv.isConnected && !CELL_RAF) CELL_RAF = requestAnimationFrame(tick); }, 30);
+    return box;
+}
+
+/* ---- Stage I campaign: the six levels the DS ROM plays (kit/nrcell.js C.CAMPAIGN -> CLVL section -> engine cellcamp_unpack).
+ * Everything the player meets in a level is a field here: name, goal, creatures, hazards, colours, vent and kelp positions, story lines. */
+function campaignCard(cfg) {
+    const box = el('div', { class: 'card' }), status = el('p', { class: 'hint' });
+    const camp = () => (cfg.campaign = cfg.campaign || JSON.parse(JSON.stringify(NRCell.CAMPAIGN)));
+    let cur = 0;
+    const body = el('div', {});
+    const num = (L, key, label, lo, hi, idx) => { const get = () => idx == null ? L[key] : L[key][idx]; const set = v => { if (idx == null) L[key] = v; else L[key][idx] = v; };
+        return el('label', { class: 'mini' }, label + ' ', el('input', { type: 'number', min: lo, max: hi, value: get(), style: 'width:4.5em', oninput: e => { set(Math.max(lo, Math.min(hi, +e.target.value || 0))); touch(); } })); };
+    const lines = (L, key, label) => el('label', {}, el('b', {}, label + ' (max 7 lines, 30 characters each)'), el('textarea', { rows: 7, class: 'wide', oninput: e => { L[key] = e.target.value.split('\n').slice(0, 7).map(t => t.toUpperCase().slice(0, 30)); touch(); } }, (L[key] || []).join('\n')));
+    function touch() { dirty = true; const v = NRCell.campaignValidate(camp()); status.textContent = v.ok ? 'Campaign is valid. It is written into the ROM when you export.' : '⚠ ' + v.problems[0]; status.style.color = v.ok ? '' : '#f66'; preview(); }
+    const cv = el('canvas', { width: 256, height: 192, style: 'width:256px;border:1px solid #345;image-rendering:pixelated' });
+    function preview() {
+        const L = camp()[cur], g = cv.getContext('2d'), c = a => 'rgb(' + a.map(v => Math.min(255, v * 8)).join(',') + ')';
+        const gr = g.createLinearGradient(0, 0, 0, 192); gr.addColorStop(0, c(L.bgA)); gr.addColorStop(1, c(L.bgB)); g.fillStyle = gr; g.fillRect(0, 0, 256, 192);
+        for (let i = 0; i < (L.nvent | 0); i++) { g.fillStyle = '#c42'; g.beginPath(); g.arc(L.vx[i], L.vy[i], 14, 0, 7); g.fill(); g.fillStyle = '#fc6'; g.beginPath(); g.arc(L.vx[i], L.vy[i], 6, 0, 7); g.fill(); }
+        for (let i = 0; i < (L.nkelp | 0); i++) { g.fillStyle = 'rgba(10,70,30,.8)'; g.fillRect(L.kx[i] - 14, L.ky[i] - 26, 28, 52); }
+        g.fillStyle = '#fff'; g.font = '8px monospace'; g.fillText('LV' + (cur + 1) + ' ' + String(L.name || '').toUpperCase(), 4, 10);
+        g.fillStyle = '#7f7'; g.fillText((L.boss ? 'BOSS' : 'GOAL ' + Math.round((cfg.goal || 24) * L.gm / 100)) + '  HUNTERS ' + (L.preds | 0), 4, 186);
+    }
+    function render() {
+        const C = camp(), L = C[cur], last = cur === 5; body.textContent = '';
+        const tabs = el('div', { class: 'row wrap' }, ...C.map((x, i) => el('button', { class: i === cur ? 'go mini' : 'mini alt', onclick: () => { cur = i; render(); } }, (i + 1) + ' ' + String(x.name || '').slice(0, 10))));
+        const fields = el('div', { class: 'row wrap' },
+            el('label', { class: 'mini' }, 'Name ', el('input', { value: L.name, maxlength: 16, oninput: e => { L.name = e.target.value.toUpperCase().slice(0, 16); touch(); } })),
+            last ? el('small', {}, 'Boss level: ends when the Leviathan falls.') : num(L, 'gm', 'Goal % of CELL goal', 1, 2000),
+            num(L, 'plants', 'Algae', 0, 24), num(L, 'prey', 'Prey', 0, 8), num(L, 'preds', 'Hunters', 0, 6), num(L, 'phpt', 'Hunter HP', 1, 20),
+            num(L, 'cur', 'Current 0-2', 0, 2), num(L, 'nvent', 'Vents', 0, 4), num(L, 'nkelp', 'Kelp', 0, 4));
+        const colours = el('div', { class: 'row wrap' }, el('small', {}, 'Water top r,g,b (0-28)'), ...[0, 1, 2].map(k => num(L, 'bgA', 'RGB'[k], 0, 28, k)), el('small', {}, 'bottom'), ...[0, 1, 2].map(k => num(L, 'bgB', 'RGB'[k], 0, 28, k)));
+        const pos = el('div', {}, ...[['vx', 'vy', 'Vent', 'nvent'], ['kx', 'ky', 'Kelp', 'nkelp']].map(([a, b, nm, cnt]) => el('div', { class: 'row wrap' }, ...[0, 1, 2, 3].map(i => el('span', {}, el('small', {}, nm + (i + 1) + ' x,y '), num(L, a, '', 0, 255, i), num(L, b, '', 0, 191, i))))));
+        body.append(tabs, fields, colours, el('small', {}, 'Positions (used up to the count above):'), pos, el('div', { class: 'split' }, el('div', {}, lines(L, 'intro', 'Story card going in')), last ? el('small', {}, 'The ending card is fixed text in cellcamp.h.') : el('div', {}, lines(L, 'outro', 'Story card coming out'))), cv);
+        touch();
+    }
+    const reset = el('button', { class: 'alt', onclick: () => { delete cfg.campaign; cur = 0; render(); dirty = true; notify('Campaign reset to the six built-in levels.'); } }, 'Reset all six levels');
+    const exp = el('button', { onclick: async () => {
+        try { const v = NRCell.campaignValidate(camp()); if (!v.ok) throw new Error(v.problems[0]);
+            cfg.campaign = camp(); P.cell = Object.assign({}, cfg); const res = NRCell.build(P), out = NRKit.patchROM(await gunzipB64(ROMS.ds_godsim), res.block), nm = 'cosmos_keeper_stage1';
+            await download(nm + '.nds', await withBanner(out.rom), 'application/octet-stream'); notify('Exported ' + nm + '.nds (Stage I campaign with your levels).'); }
+        catch (e) { notify('Could not build the Stage I ROM: ' + e.message); } } }, '⬇ Export Stage I ROM (.nds)');
+    box.append(el('h3', {}, 'Campaign: the six levels'), el('p', { class: 'hint' }, 'Edit any level, then export. Level 1 takes its algae and prey counts from the Pool settings above; the goal percent scales the Pool goal. Nothing here needs code.'), body, status, el('div', { class: 'row' }, exp, reset));
+    render();
     return box;
 }
 

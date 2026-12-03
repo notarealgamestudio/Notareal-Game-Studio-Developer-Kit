@@ -77,7 +77,7 @@ t('landmark placement and size are clamped to the record', (() => {
     const p = P(), l = NR.skateLevels(p)[1];
     l.landmark = { ahead: 99, side: -99, width: 99, height: 0.1, decor: 'nope' };
     NR.skateLevelFix(l, 1);
-    return l.landmark.ahead === 12 && l.landmark.side === -12 && l.landmark.width === 14 && l.landmark.height === 3 && l.landmark.decor === 'deli';
+    return l.landmark.ahead === 90 && l.landmark.side === -40 && l.landmark.width === 25 && l.landmark.height === 3 && l.landmark.decor === 'deli';
 })());
 LL[2].landmark = { name: 'THE BING', wall: [10, 20, 30], roof: [40, 50, 60], door: [70, 80, 90], ahead: -2.5, side: 11, width: 12.5, height: 7, decor: 'depot' };
 const outLM = NR.buildDSSkate(pLM), secLM = sections(outLM.block).secs.SKLM;

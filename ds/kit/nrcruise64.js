@@ -71,6 +71,11 @@ C.STAGES = [
       outro: 'You crossed the line first. Calloway hands over the keys, and the Black Comet is yours. Coast to Coast champion.',
       pieces: [[36,0,0,0,sc(1,1)],[22,18,0,0,sc(1,4)],[18,-20,4,0,sc(4,1)],[34,0,6,K,sc(1,1)],[10,0,0,R,sc(1,1)],[8,0,0,G,sc(0,0)],[30,0,-4,0,sc(1,6)],[16,36,0,0,sc(4,4)],[16,-36,0,0,sc(4,4)],[28,0,0,K,sc(1,1)],[22,0,8,0,sc(2,2)],[10,0,0,R,sc(1,1)],[8,0,0,G,sc(0,0)],[30,0,-6,0,sc(1,1)],[16,-30,0,K,sc(4,1)],[16,40,0,0,sc(1,4)],[34,0,0,0,sc(1,1)],[10,0,0,R,sc(1,1)],[9,0,0,G,sc(0,0)],[26,0,0,K,sc(1,1)],[18,-18,4,0,sc(1,2)],[50,0,0,0,sc(6,6)]] }
 ];
+/* per-stage rules (stage head bytes 68..73): song 0 = auto by theme else 1..6; solid; wreck/stall/music/sfx percentages (100 = standard, byte 0 = default) */
+C.SONGS = ['Auto (by theme)', 'Open Road', 'Dust Devil', 'Switchback', 'Neon Dusk', 'Garage Lounge', 'Photo Finish'];
+C.RULE_DEFAULTS = { song: 0, solid: 1, wreckPct: 100, stallPct: 100, musVol: 100, sfxVol: 100 };
+const pctByte = v => (v == null || v === 100) ? 0 : Math.max(0, Math.min(200, Math.round(+v))) + 1;
+const pctOf = b => b === 0 ? 100 : Math.min(200, b - 1);
 C.DEFAULT = { title: 'GET AWAY DRIVERS', difficulty: 1, units: 0, cars: C.CARS, stages: C.STAGES };
 
 const wstr = (dst, off, s, n) => { const t = String(s == null ? '' : s).slice(0, n - 1); for (let i = 0; i < t.length; i++) dst[off + i] = t.charCodeAt(i) & 127; };
@@ -100,6 +105,7 @@ C.encode = G => {
         wstr(out, o, s.name, 24); wstr(out, o + 24, s.tag, 32);
         out[o + 56] = clamp(s.theme, 0, 7); out[o + 57] = clamp(s.tod, 0, 3); out[o + 58] = clamp(s.weather, 0, 4); out[o + 59] = clamp(s.traffic, 0, 9);
         out[o + 60] = clamp(s.rival, 0, cars.length - 1); out[o + 61] = clamp(s.rivalSpeed, 30, 120); out[o + 62] = clamp(s.time0, 20, 250); out[o + 63] = clamp(s.timeCheck, 10, 120);
+        out[o + 68] = clamp(s.song || 0, 0, 6); out[o + 69] = s.solid === 0 || s.solid === false ? 1 : 0; out[o + 70] = pctByte(s.wreckPct); out[o + 71] = pctByte(s.stallPct); out[o + 72] = pctByte(s.musVol); out[o + 73] = pctByte(s.sfxVol);
         out[o + 64] = clamp(s.width, 6, 20); out[o + 65] = n; dv.setUint16(o + 66, (s.seed || 1) & 0xffff, true);
         let p = o + C.STAGE_HEAD;
         for (let i = 0; i < n; i++) { const q = s.pieces[i]; out[p] = clamp(q[0], 2, 255); out[p + 1] = clamp(q[1], -127, 127) & 255; out[p + 2] = clamp(q[2], -127, 127) & 255; out[p + 3] = q[3] & 255; out[p + 4] = q[4] & 255; p += C.PIECE_BYTES; }
@@ -118,7 +124,7 @@ C.parse = b => {
     const G = { version: b[4], difficulty: b[7], units: b[8], title: rstr(b, 9, 23), cars: [], stages: [] }; let o = C.HEAD_BYTES;
     for (let i = 0; i < b[5]; i++) { G.cars.push({ name: rstr(b, o, 16), style: b[o + 16], top: b[o + 17], accel: b[o + 18], grip: b[o + 19], weight: b[o + 20], nitro: b[o + 21], unlock: b[o + 22], colors: [0, 1, 2, 3].map(k => dv.getUint16(o + 24 + k * 2, true)) }); o += C.CAR_BYTES; }
     for (let i = 0; i < b[6]; i++) {
-        const s = { name: rstr(b, o, 24), tag: rstr(b, o + 24, 32), theme: b[o + 56], tod: b[o + 57], weather: b[o + 58], traffic: b[o + 59], rival: b[o + 60], rivalSpeed: b[o + 61], time0: b[o + 62], timeCheck: b[o + 63], width: b[o + 64], seed: dv.getUint16(o + 66, true), pieces: [] };
+        const s = { name: rstr(b, o, 24), tag: rstr(b, o + 24, 32), theme: b[o + 56], tod: b[o + 57], weather: b[o + 58], traffic: b[o + 59], rival: b[o + 60], rivalSpeed: b[o + 61], time0: b[o + 62], timeCheck: b[o + 63], width: b[o + 64], seed: dv.getUint16(o + 66, true), song: b[o + 68] > 6 ? 0 : b[o + 68], solid: b[o + 69] ? 0 : 1, wreckPct: pctOf(b[o + 70]), stallPct: pctOf(b[o + 71]), musVol: pctOf(b[o + 72]), sfxVol: pctOf(b[o + 73]), pieces: [] };
         let p = o + C.STAGE_HEAD; for (let k = 0; k < b[o + 65]; k++) { s.pieces.push([b[p], (b[p + 1] << 24) >> 24, (b[p + 2] << 24) >> 24, b[p + 3], b[p + 4]]); p += C.PIECE_BYTES; }
         G.stages.push(s); o = p;
     }

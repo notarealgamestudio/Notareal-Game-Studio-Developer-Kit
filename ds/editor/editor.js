@@ -125,14 +125,27 @@ function navGroups() {
     const top = nav.querySelector('.navtop'), sub = nav.querySelector('.navsub'), btns = nav._btns, cur = NAV_GROUPS.find(g => g[1].includes(tab)); if (cur && !navLock) navGrp = cur[0];
     $$('.grpbtn').forEach(b => { b.classList.toggle('on', b.dataset.grp === navGrp); if (b.dataset.grp === 'Advanced') b.style.display = advOn() ? '' : 'none'; }); { const t = document.getElementById('advtoggle'); if (t) t.classList.toggle('on', advOn()); } const tabs = (NAV_GROUPS.find(g => g[0] === navGrp) || NAV_GROUPS[0])[1];
     const shown = navTabs(tabs); if (P && tab === 'touch' && P.console !== 'ds') { tab = 'timeline'; }
-    sub.innerHTML = ''; shown.forEach(t => { if (btns[t]) { btns[t].classList.toggle('on', t === tab); sub.append(btns[t]); } });
+    sub.innerHTML = ''; shown.forEach(t => { if (btns[t]) { if (NAV_LABELS[t]) btns[t].textContent = tabLabel(t, NAV_LABELS[t]); btns[t].classList.toggle('on', t === tab); sub.append(btns[t]); } });
 }
 let navGrp = 'Game', navLock = false;
-function navTabs(tabs) { return tabs.filter(t => t !== 'touch' || !P || P.console === 'ds'); }   /* the bottom-screen editor only exists for Nintendo DS games */
+const GENRE3D = /platformer_3d|open_world|sidescroller_3d|sandbox|shooter_tps|military|warfare|crafting|life3d|survival_rpg/;
+/* a project's own game type is named for what it is (a 3D platformer is "3D Platformer", not "Minigames"), and a 3D project never opens the 2D tile editor */
+function projectIs3D() { return !!(P && (P.level3d || GENRE3D.test(String(P.genre || ''))) && !(P.levels && P.levels.length && !P.level3d)); }
+function tabLabel(t, base) {
+    if (!P) return base; const g = String(P.genre || '');
+    if (t === 'arcade' && /platformer_3d/.test(g)) return '🧊 3D Platformer';
+    if (t === 'arcade' && /sidescroller_3d/.test(g)) return '🧊 3D Side-scroller';
+    if (t === 'arcade' && /open_world|sandbox/.test(g)) return '🌆 3D Open world';
+    if (t === 'arcade' && /shooter_tps|military|warfare/.test(g)) return '🔫 3D Shooter';
+    if (t === 'arcade' && /crafting|life3d/.test(g)) return '🏡 3D Life sim';
+    if (t === 'level' && projectIs3D()) return '🏃 Platformer (2D)';
+    return base; }
+function navTabs(tabs) { return tabs.filter(t => (t !== 'touch' || !P || P.console === 'ds') && !(t === 'level' && projectIs3D() && tab !== 'level')).concat(projectIs3D() && tabs.includes('arcade') && !tabs.includes('level3d') ? ['level3d', 'chars', 'sprite3d'].filter(x => !tabs.includes(x)) : []); }   /* the bottom-screen editor only exists for Nintendo DS games */
 window.NR_TABS_OK = id => ['kit','identity','assets','paint','sprite3d','level3d','level','chars','art','music','sigil','bracelet','godsim','evolution','berea','frontier','build','engines','mon','mhgb','sound','touch','world','gfx','fight','wrestling','cruise','puzzle','arcade','templates','builder','fit','story','scenes','emu','timeline','color','recipes','presets','about','advanced','settings','tech','fix','lab'].indexOf(id) >= 0;
 /* tabs that are lists, research or tools rather than a game with options: no live example on those */
 const PV_NO_PREVIEW = { about: 1, tech: 1, lab: 1, advanced: 1, templates: 1, builder: 1, fix: 1, recipes: 1, build: 1, engines: 1, kit: 1, fit: 1, sprite3d: 1, evolution: 1 };
 function renderAll() {
+    if (P && tab === 'level' && projectIs3D()) tab = 'arcade';   /* a 3D project has no 2D tile level: open its own 3D game tab */
     navGroups();
     $('#title').textContent = P ? P.meta.title : 'Notareal Game Studio';
     $$('.tabbtn').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));

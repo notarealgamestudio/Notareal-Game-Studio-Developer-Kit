@@ -29,6 +29,7 @@ typedef struct { u8 len; s8 curve, hill; u8 flags, scen; } CrPiece;
 typedef struct {
     char name[25], tag[33];
     u8 theme, tod, weather, traffic, rival, rivalSpeed, time0, timeCheck, width, npieces; u16 seed;
+    u8 song, solid; u8 wreckPct, stallPct, musVol, sfxVol;   /* editor rules: song 0 = auto by theme; solid 0/1; percentages (100 = standard) */
     CrPiece pieces[CR_MAX_PIECES];
 } CrStage;
 typedef struct {
@@ -72,6 +73,8 @@ static int crz_parse(CrGame *G, const u8 *b, unsigned size, const u8 *story, uns
         s->theme = b[o + 56] & 7; s->tod = b[o + 57] & 3; s->weather = b[o + 58] > 4 ? 0 : b[o + 58]; s->traffic = b[o + 59] > 9 ? 9 : b[o + 59];
         s->rival = b[o + 60] >= nc ? 0 : b[o + 60]; s->rivalSpeed = b[o + 61]; s->time0 = b[o + 62]; s->timeCheck = b[o + 63]; s->width = b[o + 64];
         s->npieces = b[o + 65] > CR_MAX_PIECES ? CR_MAX_PIECES : b[o + 65]; s->seed = (u16)(b[o + 66] | (b[o + 67] << 8));
+        s->song = b[o + 68] > 6 ? 0 : b[o + 68]; s->solid = b[o + 69] ? 0 : 1;
+        { u8 *pc[4] = { &s->wreckPct, &s->stallPct, &s->musVol, &s->sfxVol }; for (int k = 0; k < 4; k++) { unsigned v = b[o + 70 + k]; *pc[k] = (u8)(v == 0 ? 100 : v - 1 > 200 ? 200 : v - 1); } }
         if (s->width < 6) s->width = 6; if (s->width > 20) s->width = 20; if (s->npieces < 1) return 0;
         unsigned p = o + 96; if (p + (unsigned)s->npieces * 5 > size) return 0;
         for (int k = 0; k < s->npieces; k++, p += 5) { CrPiece *q = &s->pieces[k]; q->len = b[p] < 2 ? 2 : b[p]; q->curve = (s8)b[p + 1]; q->hill = (s8)b[p + 2]; q->flags = b[p + 3]; q->scen = b[p + 4]; }

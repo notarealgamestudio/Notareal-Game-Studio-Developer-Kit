@@ -74,6 +74,29 @@ int main(void) {
         CHECK(objs, "found a solid roadside object to test");
         printf("solid roadside: %d cliff runs, %d water-edge runs, wrecks %d, recovered %d\n", cliffs, edges, wrecks, recovered);
     }
+    /* ---- editor rules: solid off, wreck sensitivity 0, stall length, defaults ---- */
+    {   int done = 0; CHECK(G.stages[0].solid == 1 && G.stages[0].wreckPct == 100 && G.stages[0].stallPct == 100 && G.stages[0].musVol == 100, "rules default to standard");
+        for (int st = 0; st < G.nstages && !done; st++) {
+            race_init(&R, &G, &T, st, 2, 0, 1, 99 + st);
+            for (int i = CR_LEADIN + 4; i < T.n - 40 && !done; i += 7) {
+                const TrSample *q = &T.p[i]; if (q->flags & (F_TUNNEL | F_BRIDGE | F_GAP | F_WALLS | F_RAMP)) continue;
+                for (int sd = -1; sd <= 1 && !done; sd += 2) {
+                    int sc = sd < 0 ? (q->scen & 15) : (q->scen >> 4); if (sc != 4) continue;
+                    int ok = 1; for (int k = 0; k < 14; k++) { const TrSample *z = &T.p[i + k]; if ((z->flags & (F_TUNNEL | F_BRIDGE | F_GAP | F_WALLS | F_RAMP)) || (sd < 0 ? (z->scen & 15) : (z->scen >> 4)) != sc) ok = 0; } if (!ok) continue;
+                    float half = T.p[i].w * 0.5f; CrStage *cs = &G.stages[st];
+                    for (int variant = 0; variant < 4; variant++) {
+                        cs->solid = variant == 1 ? 0 : 1; cs->wreckPct = variant == 2 ? 0 : 100; cs->stallPct = variant == 3 ? 200 : 100;
+                        race_init(&R, &G, &T, st, 2, 0, 1, 99 + st); R.state = RS_RACE; int hp = race_human(&R); Racer *r = &R.r[hp]; r->s = i * CR_DS; r->d = 0; r->v = 38; r->inv_t = 0; r->th = 0; r->yaw = 0;
+                        Drive d; memset(&d, 0, sizeof d); d.accel = 1; float maxd = 0, stallmax = 0; int wrecked = 0;
+                        for (float t = 0; t < 10.0f; t += 1 / 60.0f) { d.steer = (t < 1.6f) ? sd * 0.75f : 0.0f; race_step(&R, &d, 1 / 60.0f); if (R.events & EV_WRECK) wrecked = 1; if (sd * r->d > maxd) maxd = sd * r->d; if (r->stall > stallmax) stallmax = r->stall; }
+                        if (variant == 0) { CHECK(wrecked, "standard rules: the cliff wrecks the car"); CHECK(stallmax > 0.9f && stallmax < 3.0f, "standard stall %.2f s", stallmax); }
+                        if (variant == 1) CHECK(!wrecked && maxd > half + 3.0f, "solid off: drive through the mountain (d %.1f, half %.1f, wrecked %d)", maxd, half, wrecked);
+                        if (variant == 2) CHECK(!wrecked && maxd <= half + 1.3f, "wreck sensitivity 0: bounce off, never wreck (d %.1f)", maxd);
+                        if (variant == 3) CHECK(wrecked && stallmax > 1.8f, "stall 200%%: engine dead twice as long (%.2f s)", stallmax);
+                    }
+                    cs->solid = 1; cs->wreckPct = 100; cs->stallPct = 100; done = 1;
+                } } }
+        CHECK(done, "rules test found a cliff stretch"); printf("editor rules: solid off / wreck 0 / stall 200%% verified\n"); }
     /* a human who never presses anything must run out the clock, not finish */
     race_init(&R, &G, &T, 0, 0, 0, 1, 7); float t = 0; Drive none; memset(&none, 0, sizeof none);
     while (R.state != RS_TIMEUP && t < 300) { race_step(&R, &none, 1 / 60.0f); t += 1 / 60.0f; }

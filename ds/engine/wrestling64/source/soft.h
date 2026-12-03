@@ -26,6 +26,9 @@ typedef struct { float x, y, z; } V3;
 static uint32_t zbuf[SW * SH]; static int zmode;
 static int zy0 = SH, zy1 = -1;   /* rows the depth buffer has been written on since the last clear */
 static void zclear(void) { if (zy1 >= zy0) memset(zbuf + zy0 * SW, 0, (size_t)(zy1 - zy0 + 1) * SW * sizeof zbuf[0]); zy0 = SH; zy1 = -1; }
+/* floorf/ceilf are library calls (~80 cycles each on the VR4300); these are a convert and a compare */
+static inline int ifloor(float x) { int i = (int)x; return i - (x < (float)i); }
+static inline int iceil(float x) { int i = (int)x; return i + (x > (float)i); }
 static float camx, camy, camz, cyaw, cpit;
 static float Rx, Ry, Rz, Ux, Uy, Uz, Fx, Fy, Fz;
 static void camera_basis(void) {
@@ -103,7 +106,7 @@ static void fill_poly_tex_raw(const V3 *p, const float (*uv)[2], const int *lit,
         sx[i] = SW / 2 + x * FOC / z; sy[i] = SH / 2 - y * FOC / z; iz[i] = 1.0f / z; uz[i] = q[i][3] * iz[i]; vz[i] = q[i][4] * iz[i]; lz[i] = q[i][5];
     }
     float fy0 = 1e9f, fy1 = -1e9f; for (int i = 0; i < m; i++) { if (sy[i] < fy0) fy0 = sy[i]; if (sy[i] > fy1) fy1 = sy[i]; }
-    int miny = (int)ceilf(fy0), maxy = (int)floorf(fy1); if (maxy < 0 || miny >= SH) return; if (miny < 0) miny = 0; if (maxy >= SH) maxy = SH - 1;
+    int miny = iceil(fy0), maxy = ifloor(fy1); if (maxy < 0 || miny >= SH) return; if (miny < 0) miny = 0; if (maxy >= SH) maxy = SH - 1;
     if (zmode) { if (miny < zy0) zy0 = miny; if (maxy > zy1) zy1 = maxy; }
     for (int y = miny; y <= maxy; y++) {
         float yc = y + 0.5f, xl = 1e9f, xr = -1e9f, al[4] = { 0, 0, 0, 0 }, ar[4] = { 0, 0, 0, 0 };
@@ -113,7 +116,7 @@ static void fill_poly_tex_raw(const V3 *p, const float (*uv)[2], const int *lit,
                 if (xx < xl) { xl = xx; al[0] = a0; al[1] = a1; al[2] = a2; al[3] = a3; } if (xx > xr) { xr = xx; ar[0] = a0; ar[1] = a1; ar[2] = a2; ar[3] = a3; }
             }
         }
-        if (xr < xl) continue; int xa = (int)ceilf(xl - 0.5f), xb = (int)floorf(xr - 0.5f); if (xa < 0) xa = 0; if (xb >= SW) xb = SW - 1;
+        if (xr < xl) continue; int xa = iceil(xl - 0.5f), xb = ifloor(xr - 0.5f); if (xa < 0) xa = 0; if (xb >= SW) xb = SW - 1;
         float span = xr - xl; if (span < 0.001f) span = 0.001f; u16 *row = fb + y * SW;
         {   /* perspective-correct every 8 pixels (2 divides), then pure integer stepping: no per-pixel divide, float->int or modulo */
             float dt = 1.0f / span, t0 = (xa + 0.5f - xl) * dt;
@@ -171,14 +174,14 @@ static void fill_poly_gouraud_raw(const V3 *p, const int *lit, int n, u16 col) {
         sx[i] = SW / 2 + x * FOC / z; sy[i] = SH / 2 - y * FOC / z; sl[i] = q[i][3]; siz[i] = 1.0f / z;
     }
     float fy0 = 1e9f, fy1 = -1e9f; for (int i = 0; i < m; i++) { if (sy[i] < fy0) fy0 = sy[i]; if (sy[i] > fy1) fy1 = sy[i]; }
-    int miny = (int)ceilf(fy0), maxy = (int)floorf(fy1); if (maxy < 0 || miny >= SH) return; if (miny < 0) miny = 0; if (maxy >= SH) maxy = SH - 1;
+    int miny = iceil(fy0), maxy = ifloor(fy1); if (maxy < 0 || miny >= SH) return; if (miny < 0) miny = 0; if (maxy >= SH) maxy = SH - 1;
     if (zmode) { if (miny < zy0) zy0 = miny; if (maxy > zy1) zy1 = maxy; }
     for (int y = miny; y <= maxy; y++) {
         float yc = y + 0.5f, xl = 1e9f, xr = -1e9f, ll = 0, lr = 0, zl = 0, zr = 0;
         for (int i = 0; i < m; i++) { int j = (i + 1) % m; float y0 = sy[i], y1 = sy[j];
             if ((y0 <= yc && y1 > yc) || (y1 <= yc && y0 > yc)) { float t = (yc - y0) / (y1 - y0), xx = sx[i] + (sx[j] - sx[i]) * t, l = sl[i] + (sl[j] - sl[i]) * t, iz = siz[i] + (siz[j] - siz[i]) * t;
                 if (xx < xl) { xl = xx; ll = l; zl = iz; } if (xx > xr) { xr = xx; lr = l; zr = iz; } } }
-        if (xr < xl) continue; int xa = (int)ceilf(xl - 0.5f), xb = (int)floorf(xr - 0.5f); if (xa < 0) xa = 0; if (xb >= SW) xb = SW - 1;
+        if (xr < xl) continue; int xa = iceil(xl - 0.5f), xb = ifloor(xr - 0.5f); if (xa < 0) xa = 0; if (xb >= SW) xb = SW - 1;
         float span = xr - xl; if (span < 0.001f) span = 0.001f; u16 *row = fb + y * SW;
         { float dt = 1.0f / span, t = (xa + 0.5f - xl) * dt; int lf = (int)((ll + (lr - ll) * t) * 256.0f), dlf = (int)((lr - ll) * dt * 256.0f);
           const float ZS = 16777216.0f * 16.0f; uint32_t zf = (uint32_t)((zl + (zr - zl) * t) * ZS); int dzf = (int)((zr - zl) * dt * ZS);

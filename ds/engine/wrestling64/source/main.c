@@ -490,11 +490,11 @@ static void draw_props(void) {
 /* The arena stands, stage and ring never change while the camera holds still, so they are drawn once into two layers
  * (A: everything behind the fans, R: barricade + ring, 0 = transparent) and replayed with a copy each frame; only the
  * bobbing fans, props and wrestlers are drawn live. The camera snaps to a 1/8 m grid so it holds still between steps. */
-static u16 cacheA[SW * SH], cacheR[SW * SH]; static float ck[3]; static int ck_lamp = -1;
+static u16 cacheA[SW * SH], cacheR[SW * SH], cacheF[SW * SH]; static float ck[3]; static int ck_lamp = -1, cf_phase = -1;
 static void scene_cache_rebuild(void) {
     memset(fb, 0, sizeof fb); draw_barricade(); draw_ring(); memcpy(cacheR, fb, sizeof fb);
     draw_arena_static(); memcpy(cacheA, fb, sizeof fb);
-    ck[0] = camx; ck[1] = camy; ck[2] = camz; ck_lamp = (G.frame >> 5) & 3; ck_valid = 1;
+    ck[0] = camx; ck[1] = camy; ck[2] = camz; ck_lamp = (G.frame >> 5) & 3; ck_valid = 1; cf_phase = -1;
 }
 static void draw_match_scene(void) {
     WrMatch *m = &G.m;
@@ -515,8 +515,11 @@ static void draw_match_scene(void) {
         camx = floorf(camx * 8.0f + 0.5f) * 0.125f; camy = floorf(camy * 8.0f + 0.5f) * 0.125f; camz = floorf(camz * 8.0f + 0.5f) * 0.125f;
         camera_basis();
         if (!ck_valid || ck[0] != camx || ck[1] != camy || ck[2] != camz || ck_lamp != ((G.frame >> 5) & 3)) scene_cache_rebuild();
-        memcpy(fb, cacheA, sizeof fb); draw_fans();
-        for (int i = 0; i < SW * SH; i++) if (cacheR[i]) fb[i] = cacheR[i];
+        if (cf_phase != (G.frame >> 2)) {     /* the crowd bobs gently, so the finished backdrop (stands + fans + ring) is rebuilt every 4th frame and copied in between */
+            memcpy(fb, cacheA, sizeof fb); draw_fans();
+            for (int i = 0; i < SW * SH; i++) if (cacheR[i]) fb[i] = cacheR[i];
+            memcpy(cacheF, fb, sizeof fb); cf_phase = G.frame >> 2;
+        } else memcpy(fb, cacheF, sizeof fb);
     } else {
         camera_basis();
         draw_arena();
@@ -819,7 +822,7 @@ static void beep(int hz, int ch) { bf[ch & 1] = hz; bl[ch & 1] = 7; }
 static void hitfx(void) { nz = 8; }
 
 static void present(void) {
-    nr_present32_bgr555(fb); snd_fill();   /* 32-bit display, see nr_present32.h */
+    nr_present32_bgr555_lut(fb); snd_fill();   /* 32-bit display, see nr_present32.h */
 }
 
 /* ---------------------------------------------------------------- main loop */

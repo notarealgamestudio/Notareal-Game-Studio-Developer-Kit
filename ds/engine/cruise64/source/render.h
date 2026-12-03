@@ -160,6 +160,7 @@ static void wpos(const Track *T, float s, float d, float *x, float *y, float *z)
 }
 static TV tvw(const Track *T, float s, float d, float up, float u, float v) { TV t; wpos(T, s, d, &t.x, &t.y, &t.z); t.y += up; t.u = u; t.v = v; return t; }
 
+#include "glow.h"
 /* ---------- sky ---------- */
 #ifndef CR_RDP
 static void draw_sky(float yaw, int hor) {
@@ -169,9 +170,9 @@ static void draw_sky(float yaw, int hor) {
     float ang0 = yaw * (SKYW / 6.2831853f);
     if (ENV.stars && ENV.weather != WX_STORM) for (int i = 0; i < 140; i++) { float a = (float)(hs2(i, 1) % SKYW); float dx = a - fmodf(ang0 + SKYW * 4, SKYW); if (dx > SKYW / 2) dx -= SKYW; if (dx < -SKYW / 2) dx += SKYW; int x = 160 + (int)(dx * 1.565f); int y = hor - 6 - (int)(hs2(i, 2) % (unsigned)(hor > 12 ? hor - 10 : 10)); if (ENV.weather == WX_RAIN) continue; if (x >= 0 && x < SW && y >= 0 && y < hor) put(x, y, (hs2(i, 3) & 3) ? art_rgb(18, 18, 22) : art_rgb(30, 30, 31)); }
     /* sun / moon with glow */
-    { float dx = (float)ENV.sunx - fmodf(ang0 + SKYW * 4, SKYW); if (dx > SKYW / 2) dx -= SKYW; if (dx < -SKYW / 2) dx += SKYW; int sx = 160 + (int)(dx * 1.565f), sy = hor - ENV.sunh * 2 - 8; int rad = ENV.night ? 9 : 10;
-      if (ENV.weather != WX_STORM && ENV.weather != WX_SNOW && ENV.weather != WX_FOG && sx > -60 && sx < SW + 60) for (int y = -40; y <= 40; y++) for (int x = -40; x <= 40; x++) { int px2 = sx + x, py2 = sy + y; if (px2 < 0 || px2 >= SW || py2 < 0 || py2 >= hor) continue; int d2 = x * x + y * y; u16 c = fb[py2 * SW + px2];
-          if (d2 <= rad * rad) fb[py2 * SW + px2] = ENV.night ? art_rgb(29, 29, 27) : ENV.sunc; else if (d2 < 1600) { int g = (1600 - d2) * (ENV.night ? 5 : 11) / 1600; fb[py2 * SW + px2] = art_mix(c, ENV.night ? art_rgb(14, 15, 24) : ENV.sunc, g); } } }
+    { float dx = (float)ENV.sunx - fmodf(ang0 + SKYW * 4, SKYW); if (dx > SKYW / 2) dx -= SKYW; if (dx < -SKYW / 2) dx += SKYW; int sx = 160 + (int)(dx * 1.565f), sy = hor - ENV.sunh * 2 - 8; int rad = ENV.night ? 10 : ENV.tod == TOD_SUNSET ? 19 : 12; SUN_X = sx; SUN_Y = sy; SUN_VIS = sx > -80 && sx < SW + 80 && ENV.weather != WX_STORM && ENV.weather != WX_SNOW && ENV.weather != WX_FOG;
+      if (ENV.weather != WX_STORM && ENV.weather != WX_SNOW && ENV.weather != WX_FOG && sx > -60 && sx < SW + 60) for (int y = -64; y <= 64; y++) for (int x = -64; x <= 64; x++) { int px2 = sx + x, py2 = sy + y; if (px2 < 0 || px2 >= SW || py2 < 0 || py2 >= hor) continue; int d2 = x * x + y * y; u16 c = fb[py2 * SW + px2];
+          if (d2 <= rad * rad) { if (ENV.tod == TOD_SUNSET && y > rad / 8 && ((y + rad) % 5) < (y * 3 / rad + 1) && y * 3 > rad) { /* retro slits cut into the lower half of the sunset disc */ fb[py2 * SW + px2] = art_mix(c, ENV.sunc, 6); } else fb[py2 * SW + px2] = ENV.night ? art_rgb(29, 29, 27) : ENV.sunc; } else if (d2 < 4096) { int g = (4096 - d2) * (ENV.night ? 5 : 13) / 4096; g = g * g / (ENV.night ? 5 : 13); fb[py2 * SW + px2] = art_mix(c, ENV.night ? art_rgb(14, 15, 24) : ENV.sunc, g); } } }
     /* clouds and the two skyline layers, scrolled by heading */
     for (int layer = 0; layer < 3; layer++) {
         const u16 *s = layer == 0 ? ART_CLOUD : layer == 1 ? ART_SKY_FAR : ART_SKY_NEAR; int h = layer == 0 ? 24 : 64; int base = layer == 0 ? hor - 70 : hor + 1; float mul = layer == 0 ? 0.6f : layer == 1 ? 0.97f : 1.0f;
@@ -268,6 +269,7 @@ static void car_wheels(const CarDim *d, int fog, float steer, int nearpass, floa
 static void draw_car_model(int style, u16 paint, int braking, int nitro, int lod, int fog, float steer) {
     const CarDim *d = &CARDIM[style]; Ring r0[8], r[15]; build_rings(style, r0); V3 C = car_xf(0, d->Hb * 0.6f, 0); const int sm = lod == 0; if (sm) smooth_rings(r0, r); else memcpy(r, r0, sizeof r0);
     u16 glass = art_rgb(3, 6, 10), trim = art_rgb(4, 4, 5);
+    if (lod < 2) glow_under(car_xf(0, 0.05f, 0), d->W * 0.55f, paint, nitro);
     float lat = (camx - car_px) * car_cy + (camz - car_pz) * car_sy; if (lod == 0) car_wheels(d, fog, steer, 0, lat);
     /* the loft */
     static const int SEG2[3][2] = { { 0, 2 }, { 2, 4 }, { 4, 7 } };   /* far away: three loft segments instead of seven */
@@ -301,6 +303,10 @@ static void draw_car_model(int style, u16 paint, int braking, int nitro, int lod
     if (lod == 0 && d->wing > 0) { float zz = -d->L * 0.46f, yy = d->Hb + d->wing * 0.34f, w = d->W * 0.46f; for (int s = -1; s <= 1; s += 2) cq(car_xf(s * w * 0.8f, d->Hb * 0.9f, zz), car_xf(s * w * 0.8f + s * 0.03f, yy, zz), car_xf(s * w * 0.8f + s * 0.03f, yy, zz + 0.2f), car_xf(s * w * 0.8f, d->Hb * 0.9f, zz + 0.2f), C, trim, 0, fog);
         cq(car_xf(-w, yy, zz - 0.2f), car_xf(w, yy, zz - 0.2f), car_xf(w, yy + 0.04f, zz + 0.25f), car_xf(-w, yy + 0.04f, zz + 0.25f), C, paint, 1, fog); }
     if (nitro) { float zz = -d->L * 0.5f - 0.05f; for (int s = -1; s <= 1; s += 2) { float fl = 1.4f + (float)(FRAMEN & 3) * 0.4f; V3 pp[3] = { car_xf(s * 0.45f - 0.14f, 0.38f, zz), car_xf(s * 0.45f + 0.14f, 0.38f, zz), car_xf(s * 0.45f, 0.38f, zz - fl) }; flat_poly(pp, 3, (FRAMEN & 1) ? art_rgb(31, 20, 4) : art_rgb(10, 18, 31), 0, 0); V3 p2[3] = { car_xf(s * 0.45f - 0.07f, 0.38f, zz), car_xf(s * 0.45f + 0.07f, 0.38f, zz), car_xf(s * 0.45f, 0.38f, zz - fl * 0.6f) }; flat_poly(p2, 3, art_rgb(31, 30, 24), 0, 0); } }
+    if (lod < 2) { /* light bloom: tail lights glow red (hotter when braking), headlights white at night or in tunnels */
+        Ring *bb = &r[sm ? 14 : 7], *ff = &r[0]; float ty = bb->yb + (bb->yt - bb->yb) * 0.64f, hy = ff->yb + (ff->yt - ff->yb) * 0.65f;
+        for (int s = -1; s <= 1; s += 2) { glow_world(car_xf(s * bb->wb * 0.7f, ty, bb->z - 0.05f), braking ? 1.5f : 0.7f, art_rgb(31, 5, 3), braking ? 30 : 11, 1.0f);
+            if (ENV.night) glow_world(car_xf(s * ff->wb * 0.7f, hy, ff->z + 0.05f), 1.3f, art_rgb(31, 30, 22), 20, 1.0f); } }
 }
 /* the semi-truck for traffic: cab and long trailer */
 static void draw_truck(u16 paint, int fog) {
@@ -403,7 +409,7 @@ static void cam_update(const Race *R, int mode, float dt) {
     float cs = p->s - cd; if (cs < 0) cs = 0; float cx, cy, cz, tx, ty, tz;
     if (mode == 2) { wpos(T, p->s + 1.6f, p->d, &cx, &cy, &cz); cy += 1.05f + p->y; wpos(T, p->s + 24.0f, p->d * 0.95f, &tx, &ty, &tz); ty += 0.9f; }
     else { wpos(T, cs, p->d * 0.78f, &cx, &cy, &cz); cy += ch + p->y * 0.5f; wpos(T, p->s + 18.0f + speed * 0.12f, p->d * 0.9f, &tx, &ty, &tz); ty += 1.0f + p->y * 0.3f; }
-    float dx = tx - cx, dz = tz - cz, dy = ty - cy; float yaw = atan2f(dx, -dz), pit = atan2f(dy, sqrtf(dx * dx + dz * dz)); if (pit > 0.5f) pit = 0.5f; if (pit < -0.5f) pit = -0.5f;
+    float dx = tx - cx, dz = tz - cz, dy = ty - cy; float yaw = atan2f(dx, -dz) + (mode == 2 ? 0.0f : p->yaw * 0.30f), pit = atan2f(dy, sqrtf(dx * dx + dz * dz)); if (pit > 0.5f) pit = 0.5f; if (pit < -0.5f) pit = -0.5f;
     if (!CAM_INIT) { CAMS.x = cx; CAMS.y = cy; CAMS.z = cz; CAMS.yaw = yaw; CAMS.pitch = pit; CAM_INIT = 1; }
     float k = fminf(1.0f, dt * 12.0f); float dyaw = yaw - CAMS.yaw; while (dyaw > 3.14159f) dyaw -= 6.28318f; while (dyaw < -3.14159f) dyaw += 6.28318f;
     CAMS.x += (cx - CAMS.x) * fminf(1.0f, dt * 18.0f); CAMS.y += (cy - CAMS.y) * k; CAMS.z += (cz - CAMS.z) * fminf(1.0f, dt * 18.0f); CAMS.yaw += dyaw * fminf(1.0f, dt * 9.0f); CAMS.pitch += (pit - CAMS.pitch) * k; CAMS.mode = mode;
@@ -412,6 +418,16 @@ static void cam_update(const Race *R, int mode, float dt) {
     camx = CAMS.x + jx; camy = CAMS.y + jy; camz = CAMS.z; cyaw = CAMS.yaw; cpit = CAMS.pitch; camera_basis();
 }
 
+#ifndef CR_RDP
+/* sparks when the player's car grinds along a wall: a short fan of hot specks thrown back from the wall side of the car */
+static void spark_fx(const Race *R) {
+    const Racer *p = &R->r[race_human(R)]; if (p->scrape <= 0 || p->v < 8) return;
+    float x, y, z; wpos(R->T, p->s, p->d, &x, &y, &z); int sx, sy; float zz; if (!project(v3(x, y + 0.6f, z), &sx, &sy, &zz)) return;
+    int side = p->d > 0 ? 1 : -1; int n = 10 + (int)(p->v / 8);
+    for (int i = 0; i < n; i++) { unsigned h = hs2(i, FRAMEN * 5 + 9); int life = (int)(h & 7); int px = sx + side * (6 + life * 3 + (int)((h >> 3) & 7)), py = sy - 2 - (int)((h >> 6) & 7) + life * life / 3;
+        if (px >= 0 && px < SW && py >= 0 && py < SH) { fb[py * SW + px] = life < 4 ? art_rgb(31, 30, 18) : art_rgb(31, 20, 4); if (px + 1 < SW) fb[py * SW + px + 1] = art_rgb(31, 24, 8); } }
+}
+#endif
 #ifndef CR_RDP
 static void weather_fx(const Race *R) {
     int w = R->st->weather; float sp = R->r[race_human(R)].v;
@@ -443,14 +459,14 @@ static void render_frame(const Race *R, int cammode, float dt) {
         while (di < nd && dl[di].s >= i * CR_DS) {
             const Drawable *q = &dl[di++];
             if (q->kind == 0) { const Racer *r = &R->r[q->idx]; const CrCar *C = &R->G->cars[r->car]; if (r->inv_t > 0 && ((FRAMEN >> 1) & 1) && r->human) continue;
-                draw_vehicle(T, r->s, r->d, r->y, r->yaw * 0.9f, r->pitch, r->roll, C->style, C->colors[r->color & 3], r->brake_light, r->nitro_on, 0, r->skid > 0.4f, r->steer_vis); }
+                draw_vehicle(T, r->s, r->d, r->y, r->yaw, r->pitch, r->roll, C->style, C->colors[r->color & 3], r->brake_light, r->nitro_on, 0, r->skid > 0.4f, r->steer_vis); }
             else { const Traffic *t = &R->tr[q->idx]; static const u16 pal[8] = { 0x8000 | 20 | (3 << 5) | (3 << 10), 0x8000 | 3 | (5 << 5) | (18 << 10), 0x8000 | 25 | (24 << 5) | (3 << 10), 0x8000 | 24 | (24 << 5) | (24 << 10), 0x8000 | 4 | (14 << 5) | (6 << 10), 0x8000 | 7 | (7 << 5) | (9 << 10), 0x8000 | 18 | (6 << 5) | (22 << 10), 0x8000 | 28 | (14 << 5) | (2 << 10) };
                 int styles[4] = { ST_COUPE, ST_WAGON, ST_COUPE, ST_OFFROAD }; draw_vehicle(T, t->s, t->d, 0, 0, 0, 0, styles[t->kind & 3], pal[t->color & 7], 0, 0, t->kind == 2, 0, 0); }
         } PROF_END(3); }
         gi = g0 - 1;
     }
-    while (di < nd) { /* anything nearer than the last segment drawn */ const Drawable *q = &dl[di++]; if (q->kind == 0) { const Racer *r = &R->r[q->idx]; const CrCar *C = &R->G->cars[r->car]; draw_vehicle(T, r->s, r->d, r->y, r->yaw * 0.9f, r->pitch, r->roll, C->style, C->colors[r->color & 3], r->brake_light, r->nitro_on, 0, r->skid > 0.4f, r->steer_vis); } }
-    PROF_BEGIN(); weather_fx(R); PROF_END(4);
+    while (di < nd) { /* anything nearer than the last segment drawn */ const Drawable *q = &dl[di++]; if (q->kind == 0) { const Racer *r = &R->r[q->idx]; const CrCar *C = &R->G->cars[r->car]; draw_vehicle(T, r->s, r->d, r->y, r->yaw, r->pitch, r->roll, C->style, C->colors[r->color & 3], r->brake_light, r->nitro_on, 0, r->skid > 0.4f, r->steer_vis); } }
+    PROF_BEGIN(); sun_post(R); weather_fx(R); spark_fx(R); PROF_END(4);
 }
 
 /* ---------- HUD (Cruis'n World layout) ---------- */
@@ -487,6 +503,8 @@ static void hud(const Race *R, int units, int cammode) {
       for (int i = 0; i < CR_RACERS; i++) { int y = y0 + h - (int)(fclampf(R->r[i].s / len, 0, 1) * h); if (!R->r[i].human) box(x0, y - 1, 4, 3, art_rgb(24, 6, 5)); }
       { int y = y0 + h - (int)(fclampf(p->s / len, 0, 1) * h); box(x0 - 2, y - 2, 8, 5, YL); box(x0 - 1, y - 1, 6, 3, BK); } }
     /* message / stage card */
+    { /* wrong way: the nose points back along the road, or the car is travelling against the race direction */
+        const Racer *pw = &R->r[race_human(R)]; if (R->state == RS_RACE && !pw->air && (fabsf(pw->yaw) > 1.45f || fabsf(pw->th) > 1.45f) && pw->v > 4.0f && ((FRAMEN >> 3) & 1)) txt_it(160 - txt_w("WRONG WAY", 2) / 2, 84, "WRONG WAY", art_rgb(31, 6, 4), BK, 2); }
     if (R->msg_t > 0 && R->state != RS_COUNT) txt_it(160 - txt_w(R->msg, 2) / 2, 62, R->msg, YL, BK, 2);
     /* start gantry: four lights + SET banner */
     if (R->state == RS_COUNT) { int n = (int)ceilf(R->t_state); int lit = n >= 3 ? 1 : n == 2 ? 2 : n == 1 ? 3 : 4; const char *w = n >= 3 ? "READY" : n == 2 ? "SET" : "GO";

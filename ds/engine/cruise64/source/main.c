@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../../../../n64/notareal_splash.h"
+#include "../../../../n64/nr_present32.h"
 #include "render.h"
 #include "crz_default.h"
 
@@ -84,13 +85,7 @@ static void present(void) { rdpq_detach_show(); snd_fill(); }
 #define GFX_INIT() rdpq_init()
 #else           /* CPU mode (default): software rasteriser into fb, copied to the screen; runs on every emulator and plugin, no RSP code */
 static void frame_begin(void) { memset(fb, 0, sizeof fb); }
-static void present(void) {
-    surface_t *d = display_get(); u16 *dst = (u16 *)d->buffer; int stride = d->stride / 2;
-    for (int y = 0; y < SH; y++) { u16 *row = dst + y * stride; const u16 *s = fb + y * SW;
-        for (int x = 0; x < SW; x++) { u16 c = s[x]; row[x] = (u16)(((c & 31) << 11) | (((c >> 5) & 31) << 6) | (((c >> 10) & 31) << 1) | 1); } }
-    data_cache_hit_writeback(d->buffer, d->stride * d->height);
-    display_show(d); snd_fill();
-}
+static void present(void) { nr_present32_bgr555(fb); snd_fill(); }   /* 32-bit display: the handheld core mis-decodes 16-bit framebuffers (nr_present32.h) */
 #define GFX_INIT() ((void)0)
 static void grad(int y0, int y1, u16 top, u16 bot) {   /* vertical gradient for menu backdrops (the hardware path has its own) */
     if (y0 < 0) y0 = 0; if (y1 > SH) y1 = SH; if (y1 <= y0) return;
@@ -206,7 +201,7 @@ static void after_race(void) {
 }
 int main(void) {
     debug_init_isviewer(); debug_init_usblog(); dfs_init(DFS_DEFAULT_LOCATION);
-    display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_DISABLED); GFX_INIT(); joypad_init(); audio_init(32000, 4); notareal_splash_cpu();
+    display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_DISABLED); GFX_INIT(); joypad_init(); audio_init(32000, 4); notareal_splash_cpu();
     notes_init(); load_game(); save_load(); S.seed = 12345; S.car = 2 % G.ncars;
     S.stage = 0; art_build(&G.stages[0]); start_race(); S.mode = M_TITLE; S.t = 0; static int last_ms; last_ms = (int)get_ticks_ms();
     for (;;) {
@@ -235,7 +230,7 @@ int main(void) {
                 if (!S.card_outro) begin_race_from_menu(); else { if (S.stage + 1 >= G.nstages) { S.mode = M_ENDING; S.t = 0; } else { S.stage++; enter_card(0); } } }
             if (PR(B_B) && !S.card_outro) S.mode = M_MENU; break;
         case M_RACE: {
-            Drive in; memset(&in, 0, sizeof in); float sx = (float)stick_x; if (fabsf(sx) < 6) sx = 0; in.steer = fclampf(sx / 62.0f, -1, 1); if (BTN(B_LEFT) && stick_x > -40) in.steer = -1; if (BTN(B_RIGHT) && stick_x < 40) in.steer = 1;
+            Drive in; memset(&in, 0, sizeof in); float sx = (float)stick_x; if (fabsf(sx) < 6) sx = 0; in.steer = fclampf(sx / 62.0f, -1, 1); { /* d-pad steering ramps in like a stick so a tap is a lane change, not a spin; it centres quickly on release */ static float dig; float tg = (BTN(B_LEFT) && stick_x > -40) ? -1.0f : (BTN(B_RIGHT) && stick_x < 40) ? 1.0f : 0.0f; float rate = (tg == 0.0f || tg * dig < 0.0f) ? 0.45f : 0.12f; if (dig < tg) { dig += rate; if (dig > tg) dig = tg; } else if (dig > tg) { dig -= rate; if (dig < tg) dig = tg; } if (tg != 0.0f || fabsf(in.steer) < 0.05f) in.steer = (fabsf(dig) > fabsf(in.steer) || tg != 0.0f) ? dig : in.steer; }
             in.accel = BTN(B_A) ? 1.0f : 0.0f; in.brake = BTN(B_B) ? 1.0f : 0.0f; in.nitro = BTN(B_Z) ? 1.0f : 0.0f; in.drift = BTN(B_R) ? 1.0f : 0.0f;
             if (R.r[race_human(&R)].air) { in.flip_r = in.steer; in.flip_p = BTN(B_DOWN) ? 1.0f : BTN(B_UP) ? -1.0f : 0.0f; if (BTN(B_L)) in.flip_r = -1; }
             if (PR(B_CU)) { S.cam = (S.cam + 1) % 3; SV.camera = (u8)S.cam; }

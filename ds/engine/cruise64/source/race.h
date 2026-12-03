@@ -10,6 +10,7 @@ enum { RS_COUNT, RS_RACE, RS_DONE, RS_TIMEUP };
 
 typedef struct {
     float s, d, v, vd, y, vy, yaw, pitch, roll, flip_p, flip_r, nitro, crash_t, inv_t, skid, steer_vis, lap_dist;
+    float th, slip, vd_last, scrape;                   /* th: direction of travel relative to the road (rad); yaw: where the nose points; slip = yaw - th */
     u8 car, color, human, air, finished, crashed, brake_light, nitro_on; int finish_order; float finish_time;
     float gy_prev;                      /* previous road vertical speed, for crest launches */
     int flips;
@@ -76,7 +77,7 @@ static void racer_step(Race *R, Racer *r, const Drive *in, float dt) {
         r->roll += 7.0f * dt * (r->steer_vis >= 0 ? 1.0f : -1.0f); r->pitch += 4.0f * dt;
         r->s += r->v * dt; r->d += r->vd * dt; r->y = fmaxf(0.0f, 0.9f * sinf(fclampf(r->crash_t, 0, 2.0f) * 3.14f * 0.5f));
         if (r->crash_t <= 0) {      /* respawn on the road */
-            r->crashed = 0; r->inv_t = 1.8f; r->v = 6.0f; r->vd = 0; r->roll = r->pitch = r->flip_p = r->flip_r = 0; r->y = 0; r->vy = 0; r->air = 0;
+            r->crashed = 0; r->inv_t = 1.8f; r->v = 6.0f; r->vd = 0; r->roll = r->pitch = r->flip_p = r->flip_r = 0; r->y = 0; r->vy = 0; r->air = 0; r->yaw = r->th = r->slip = 0;
             float best = 0, bd = 1e9f; for (int l = 0; l < 4; l++) { float ld = lane_x(R, l), m = 0; for (int i = 0; i < R->ntr; i++) if (fabsf(R->tr[i].s - r->s) < 14 && fabsf(R->tr[i].d - ld) < 2.5f) m = 1; if (!m && fabsf(ld - r->d) < bd) { bd = fabsf(ld - r->d); best = ld; } }
             r->d = best; r->s = r->s + 3.0f;
         }
@@ -98,26 +99,43 @@ static void racer_step(Race *R, Racer *r, const Drive *in, float dt) {
     if (off && !r->air) { float lim = vtop * 0.42f; if (r->v > lim) a -= 20.0f; }
     if (r->v > topn) a -= 12.0f;
     r->v += a * dt; if (r->v < 0) r->v = 0;
-    /* ---- lateral ---- */
-    float grip = 9.0f + C->grip * 0.15f; if (C->weight > 70) grip *= 0.94f;
+    /* ---- lateral: a heading model, not a sideways slider ----------------------------------------------------------------------
+     * yaw = where the nose points relative to the road, th = where the car is actually travelling relative to the road.
+     * Steering sets the yaw rate (full lock turns fast when slow and gently when fast, capped by the tyres' lateral grip amax);
+     * the road itself rotates under the car at curve*v; the tyres drag the travel direction toward the nose (grip kg), and when the
+     * grip demand tops amax the car understeers/slides (th lags yaw, speed bleeds). Drift lowers kg and lets the nose swing round.
+     * Sideways speed is v*sin(th), so turning is a real rotation at every speed. */
     float wet = (R->st->weather == WX_RAIN || R->st->weather == WX_STORM) ? 0.82f : (R->st->weather == WX_SNOW ? 0.72f : 1.0f);
-    float cent = curve * r->v * r->v * 0.26f;
-    float damp = (2.2f + C->grip * 0.045f) * wet; float auth = grip * wet;
     int drifting = in->drift > 0.5f && r->v > 18.0f && !r->air;
-    if (drifting) { damp *= 0.28f; auth *= 1.35f; r->skid = fminf(1.0f, r->skid + dt * 3.0f); } else r->skid = fmaxf(0.0f, r->skid - dt * 2.5f);
-    if (off) damp *= 1.5f;
-    float lat = in->steer * auth * fclampf(r->v / 14.0f, 0.0f, 1.0f) - cent;
-    if (r->air) { lat = 0; damp = 0.15f; }
-    r->vd += lat * dt; r->vd -= r->vd * fminf(1.0f, damp * dt);
-    float scrub = fabsf(r->vd) * 0.55f; if (drifting) scrub *= 0.5f; if (!r->air) { r->v -= scrub * dt * (r->v > 5 ? 1.0f : 0.0f); if (r->v < 0) r->v = 0; }
-    r->s += r->v * dt * 1.0f; r->d += r->vd * dt;
-    r->steer_vis = r->steer_vis + (in->steer - r->steer_vis) * fminf(1.0f, dt * 9.0f);
-    float yawt = atan2f(r->vd, fmaxf(r->v, 6.0f)) + in->steer * 0.07f * fclampf(r->v / 30.0f, 0, 1); if (drifting) yawt *= 1.5f;
-    r->yaw += (yawt - r->yaw) * fminf(1.0f, dt * 10.0f);
+    int offroad = off && !r->air;
+    float amax = (20.0f + C->grip * 0.16f) * wet * (C->weight > 70 ? 0.95f : 1.0f); if (drifting) amax *= 1.30f; if (offroad) amax *= 0.7f;
+    float kg = (drifting ? 1.7f : offroad ? 3.2f : 7.5f) * (wet > 0.9f ? 1.0f : 0.8f);
+    float vv = fmaxf(r->v, 3.0f);
+    r->steer_vis = r->steer_vis + (in->steer - r->steer_vis) * fminf(1.0f, dt * (drifting ? 7.0f : 10.0f));
+    if (r->air) { r->th += (0.0f - r->th) * fminf(1.0f, dt * 0.2f); r->yaw += (0.0f - r->yaw) * fminf(1.0f, dt * 0.6f); r->vd = r->v * sinf(r->th); }
+    else {
+        if (fabsf(r->vd - r->vd_last) > 0.01f) r->th = atan2f(r->vd, fmaxf(r->v, 1.0f));    /* a collision or respawn edited vd: take it back as an angle */
+        float wmax = fminf(1.7f, amax * 0.9f / vv) * (drifting ? 1.25f : 1.0f);
+        float omega = r->steer_vis * wmax * fclampf(r->v / 6.0f, 0.0f, 1.0f);
+        float align = (1.0f - fabsf(r->steer_vis)) * (drifting ? 0.5f : 1.4f);                 /* the nose settles back toward the road */
+        r->yaw += (omega - curve * r->v - align * r->yaw) * dt;
+        r->yaw = fclampf(r->yaw, -1.0f, 1.0f);
+        float lat = kg * (r->yaw - r->th) * vv; lat = fclampf(lat, -amax, amax);               /* tyre force, capped by grip */
+        r->th += (lat / vv - curve * r->v) * dt;
+        r->th = fclampf(r->th, -1.2f, 1.2f);
+        r->slip = r->yaw - r->th;
+        r->vd = r->v * sinf(r->th);
+        float skidamt = fabsf(r->slip);
+        r->skid = (drifting || skidamt > 0.22f) ? fminf(1.0f, r->skid + dt * 3.0f) : fmaxf(0.0f, r->skid - dt * 2.5f);
+        if (r->v > 5) { r->v -= fabsf(sinf(r->slip)) * r->v * (drifting ? 0.5f : 1.6f) * dt; if (r->v < 0) r->v = 0; }   /* sliding bleeds speed */
+    }
+    r->s += r->v * dt * cosf(r->th); r->d += r->vd * dt;
+    r->vd = r->v * sinf(r->th); r->vd_last = r->vd;
+    if (r->scrape > 0) r->scrape -= dt;
     /* ---- walls and edges ---- */
     float wall = (flags & (F_WALLS | F_TUNNEL)) ? half + 0.4f : (flags & F_BRIDGE) ? half + 0.3f : half + 15.0f;
-    if (r->d > wall) { r->d = wall; if (r->vd > 0) { r->vd = -r->vd * 0.35f; } r->v *= (1.0f - 0.9f * dt * 6.0f); R->events |= r->human ? EV_SCRAPE : 0; }
-    if (r->d < -wall) { r->d = -wall; if (r->vd < 0) { r->vd = -r->vd * 0.35f; } r->v *= (1.0f - 0.9f * dt * 6.0f); R->events |= r->human ? EV_SCRAPE : 0; }
+    if (r->d > wall) { r->d = wall; if (r->vd > 0) { r->vd = -r->vd * 0.35f; r->yaw *= 0.5f; r->th = -r->th * 0.35f; } r->v *= (1.0f - 0.9f * dt * 6.0f); r->scrape = 0.3f; R->events |= r->human ? EV_SCRAPE : 0; }
+    if (r->d < -wall) { r->d = -wall; if (r->vd < 0) { r->vd = -r->vd * 0.35f; r->yaw *= 0.5f; r->th = -r->th * 0.35f; } r->v *= (1.0f - 0.9f * dt * 6.0f); r->scrape = 0.3f; R->events |= r->human ? EV_SCRAPE : 0; }
     /* ---- vertical: crests and ramps launch the car, flips score ---- */
     float gy = track_y(T, r->s), gyv = slope * r->v;
     int gap = (flags & F_GAP) != 0;
@@ -162,7 +180,7 @@ static void ai_drive(Race *R, int i, Drive *out, float dt) {
     float vt = vtop * (skill + rub);
     /* look ahead for corners */
     float curve, w; track_at(T, r->s + r->v * 0.8f, 0, 0, 0, 0, &curve, 0, &w, 0, 0);
-    float corner = fabsf(curve) * 0.26f; float vc = corner > 0.0005f ? sqrtf(18.0f / corner) : 999.0f; if (vt > vc) vt = vc;
+    float corner = fabsf(curve); float vc = corner > 0.0004f ? sqrtf((20.0f + C->grip * 0.16f) * 0.78f / corner) : 999.0f; if (vt > vc) vt = vc;
     /* pick a lane away from slow cars ahead */
     float target = lane_x(R, (i * 3 + st->seed) & 3); float best = 1e9f;
     for (int l = 0; l < 4; l++) {
@@ -171,8 +189,12 @@ static void ai_drive(Race *R, int i, Drive *out, float dt) {
         for (int k = 0; k < CR_RACERS; k++) if (k != i) { float ds = R->r[k].s - r->s; if (ds > -6 && ds < 30 && fabsf(R->r[k].d - ld) < 2.4f) pen += 40.0f - ds; }
         if (pen < best) { best = pen; target = ld; }
     }
-    float cff = curve * r->v * r->v * 0.26f; float auth = (9.0f + C->grip * 0.15f) * fclampf(r->v / 14.0f, 0.1f, 1);
-    float steer = (cff + (target - r->d) * 2.2f - r->vd * 2.4f) / auth;
+    /* heading controller: aim the travel direction at the lane, hold the nose against the road's turn, keep the tyres inside grip */
+    float amaxa = (20.0f + C->grip * 0.16f) * (C->weight > 70 ? 0.95f : 1.0f) * ((st->weather == WX_RAIN || st->weather == WX_STORM) ? 0.82f : (st->weather == WX_SNOW ? 0.72f : 1.0f));
+    float vva = fmaxf(r->v, 3.0f), wmaxa = fminf(1.7f, amaxa * 0.9f / vva) * fclampf(r->v / 6.0f, 0.15f, 1.0f);
+    float cnow; track_at(T, r->s, 0, 0, 0, 0, &cnow, 0, 0, 0, 0);
+    float th_des = fclampf((target - r->d) * 1.1f / vva, -0.35f, 0.35f);
+    float steer = (cnow * r->v + 1.4f * r->yaw + 5.0f * (th_des - r->yaw) - 1.2f * (r->th - th_des)) / wmaxa;
     out->steer = fclampf(steer, -1, 1); out->drift = 0; out->flip_p = out->flip_r = 0;
     out->accel = r->v < vt ? 1.0f : 0.0f; out->brake = r->v > vt * 1.12f ? 0.6f : 0.0f;
     out->nitro = (r->nitro > 0.2f && r->v > vtop * 0.8f && (race_rnd(R) & 255) < 3) ? 1.0f : 0.0f;

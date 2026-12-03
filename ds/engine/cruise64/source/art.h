@@ -48,9 +48,9 @@ static void env_setup(const CrStage *st) {
     Env *e = &ENV; memset(e, 0, sizeof *e); e->theme = st->theme; e->tod = st->tod; e->weather = st->weather; art_seed = st->seed * 7u + 3u;
     switch (st->tod) {
     case TOD_DAY: e->skyTop = art_rgb(5, 12, 27); e->skyMid = art_rgb(10, 19, 30); e->skyHor = art_rgb(21, 27, 31); e->haze = art_rgb(20, 25, 30); e->sunc = art_rgb(31, 31, 26); e->ambR = e->ambG = e->ambB = 32; e->sunx = 640; e->sunh = 40; break;
-    case TOD_SUNSET: e->skyTop = art_rgb(4, 5, 15); e->skyMid = art_rgb(18, 8, 14); e->skyHor = art_rgb(31, 17, 5); e->haze = art_rgb(27, 15, 10); e->sunc = art_rgb(31, 24, 9); e->ambR = 32; e->ambG = 25; e->ambB = 19; e->sunx = 300; e->sunh = 6; break;
+    case TOD_SUNSET: e->skyTop = art_rgb(4, 5, 15); e->skyMid = art_rgb(18, 8, 14); e->skyHor = art_rgb(31, 17, 5); e->haze = art_rgb(27, 15, 10); e->sunc = art_rgb(31, 24, 9); e->ambR = 32; e->ambG = 25; e->ambB = 19; e->sunx = 300; e->sunh = 15; break;
     case TOD_NIGHT: e->skyTop = art_rgb(1, 1, 6); e->skyMid = art_rgb(2, 3, 10); e->skyHor = art_rgb(7, 7, 15); e->haze = art_rgb(5, 5, 12); e->sunc = art_rgb(27, 28, 31); e->ambR = 14; e->ambG = 16; e->ambB = 26; e->night = 1; e->stars = 1; e->sunx = 760; e->sunh = 34; break;
-    default: e->skyTop = art_rgb(6, 8, 20); e->skyMid = art_rgb(18, 14, 22); e->skyHor = art_rgb(30, 21, 16); e->haze = art_rgb(25, 19, 18); e->sunc = art_rgb(31, 27, 14); e->ambR = 29; e->ambG = 26; e->ambB = 26; e->sunx = 420; e->sunh = 8; break;
+    default: e->skyTop = art_rgb(6, 8, 20); e->skyMid = art_rgb(18, 14, 22); e->skyHor = art_rgb(30, 21, 16); e->haze = art_rgb(25, 19, 18); e->sunc = art_rgb(31, 27, 14); e->ambR = 29; e->ambG = 26; e->ambB = 26; e->sunx = 420; e->sunh = 12; break;
     }
     e->fogseg = 62;
     if (st->weather == WX_RAIN || st->weather == WX_STORM) { u16 g = e->night ? art_rgb(4, 5, 8) : art_rgb(12, 13, 16); e->skyTop = art_mix(e->skyTop, g, 22); e->skyMid = art_mix(e->skyMid, g, 22); e->skyHor = art_mix(e->skyHor, g, 20); e->haze = art_mix(e->haze, g, 20); e->ambR = e->ambR * 24 / 32; e->ambG = e->ambG * 25 / 32; e->ambB = e->ambB * 27 / 32; e->fogseg = 52; if (st->weather == WX_STORM) { e->skyTop = art_mix(e->skyTop, art_rgb(2, 2, 4), 12); e->fogseg = 44; } }
@@ -71,11 +71,11 @@ static void art_textures(const CrStage *st) {
     /* road: asphalt with edge lines and dashed lane lines; u across (four lanes), v along 8 m */
     Tex *t = &ART_TEX[TX_ROAD];
     for (int y = 0; y < TEXN; y++) for (int x = 0; x < TEXN; x++) {
-        float n = tnoise(x, y, TEXN, 6) - 0.5f; float n2 = tnoise(x * 3, y * 2, TEXN, 3) - 0.5f; int sp = (int)(hs2(x, y) & 7) - 3; int base = th == TH_SAHARA ? 16 : 14; int d = (int)(n * 5 + n2 * 3) + (wet ? 0 : (sp >> 1));
+        float n = tnoise(x, y, TEXN, 12) - 0.5f; float n2 = tnoise(x * 3, y * 2, TEXN, 6) - 0.5f; int sp = (int)(hs2(x, y) & 7) - 3; int base = th == TH_SAHARA ? 16 : 14; int d = (int)(n * 5 + n2 * 3) + (wet ? 0 : sp / 4);
         int lane = (x * 4 / TEXN); int lx = x - lane * 16; float tire = (lx > 3 && lx < 7) || (lx > 9 && lx < 12) ? 1.0f : 0.0f;
         int patch = tnoise(x, y, TEXN, 2) > 0.74f ? 1 : 0;                       /* repaired asphalt patches */
         int crack = ((hs2(x >> 1, y >> 2) & 63) == 0) && !tire;                  /* hairline cracks */
-        int rr = base + d - (int)(tire * 2.0f) + patch * 2, gg = rr, bb = base + 1 + d - (int)(tire * 2.0f) + patch;
+        int rr = base + d - (int)(tire * 2.0f) + patch * 2, gg = rr, bb = base + (th == TH_SAHARA || th == TH_DESERT ? 1 : 3) + d - (int)(tire * 2.0f) + patch;   /* cool bluish asphalt under warm light: the Neon Dusk grade */
         if (crack) { rr -= 5; gg -= 5; bb -= 4; }
         if (wet) { float sh = tnoise(x * 2, y, TEXN, 3); int s2 = (int)(sh * 9); rr = 7 + d / 2 + s2 / 2; gg = 7 + d / 2 + s2 / 2; bb = 9 + d / 2 + s2; }
         u16 c = lit(rr, gg, bb);
@@ -89,8 +89,8 @@ static void art_textures(const CrStage *st) {
     }
     /* ground types */
     int gr[8][3] = { { 11, 18, 6 }, { 24, 17, 9 }, { 26, 27, 29 }, { 9, 17, 5 }, { 14, 14, 15 }, { 8, 17, 6 }, { 6, 6, 8 }, { 27, 21, 11 } }, g2[8][3] = { { 22, 20, 12 }, { 17, 11, 6 }, { 12, 12, 13 }, { 20, 18, 7 }, { 9, 9, 10 }, { 22, 24, 26 }, { 5, 5, 7 }, { 21, 15, 8 } };
-    tx_fill(&ART_TEX[TX_GROUND], gr[th][0], gr[th][1], gr[th][2], 7, 5, 5);
-    tx_fill(&ART_TEX[TX_GROUND2], g2[th][0], g2[th][1], g2[th][2], 8, 7, 4);
+    tx_fill(&ART_TEX[TX_GROUND], gr[th][0], gr[th][1], gr[th][2], 6, 5, 2);
+    tx_fill(&ART_TEX[TX_GROUND2], g2[th][0], g2[th][1], g2[th][2], 7, 7, 2);
     if (th == TH_DESERT || th == TH_SAHARA) { for (int y = 0; y < TEXN; y++) for (int x = 0; x < TEXN; x++) { float w = sinf((x + tnoise(x, y, TEXN, 3) * 14) * 0.45f + y * 0.22f); int d = (int)(w * 2); Tex *g = &ART_TEX[TX_GROUND]; u16 c = g->px[y * TEXN + x]; g->px[y * TEXN + x] = art_rgb(cr_(c) + d, cg_(c) + d, cb_(c) + d); } }
     if (th == TH_PLAINS) { t = &ART_TEX[TX_GROUND]; for (int y = 0; y < TEXN; y++) for (int x = 0; x < TEXN; x++) if ((x >> 2) & 1) { u16 c = t->px[y * TEXN + x]; t->px[y * TEXN + x] = art_mix(c, lit(24, 21, 5), 12); } }
     if (th == TH_COAST || th == TH_DESERT || th == TH_SAHARA) { t = &ART_TEX[TX_GROUND2]; for (int i = 0; i < 90; i++) { int x = hs2(i, 1) & 63, y = hs2(i, 2) & 63; t->px[y * TEXN + x] = lit(th == TH_COAST ? 24 : 29, th == TH_COAST ? 22 : 24, th == TH_COAST ? 14 : 16); } }
@@ -100,7 +100,7 @@ static void art_textures(const CrStage *st) {
         float n = tnoise(x, y, TEXN, 4) - 0.5f; float st2 = tnoise(x / 2, y * 2, TEXN, 2) - 0.5f; int d = (int)(n * 14 + st2 * 9);
         int cr = th == TH_DESERT || th == TH_SAHARA ? 22 : th == TH_COAST ? 18 : 13, cg2 = th == TH_DESERT || th == TH_SAHARA ? 13 : th == TH_COAST ? 13 : 13, cb2 = th == TH_DESERT || th == TH_SAHARA ? 8 : th == TH_COAST ? 9 : 14;
         if (th == TH_MOUNTAIN || th == TH_ALPS) { if (y < 22 + (int)(n * 14)) { cr = 27; cg2 = 28; cb2 = 30; } }
-        t->px[y * TEXN + x] = lit(cr + d, cg2 + d, cb2 + d);
+        { int band = (int)(sinf(y * 0.55f + tnoise(x, y, TEXN, 3) * 5.0f) * 3.0f); /* painted strata: warm ochre bands against cooler shadow bands */ t->px[y * TEXN + x] = lit(cr + d + band, cg2 + d + band / 2, cb2 + d - band / 2); }
     }
     /* water with ripples (u scrolls in the renderer) */
     t = &ART_TEX[TX_WATER];

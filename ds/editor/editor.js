@@ -125,6 +125,7 @@ function navGroups() {
         Object.entries(btns).forEach(([k, b]) => { if (NAV_LABELS[k]) b.textContent = NAV_LABELS[k]; }); nav._btns = btns; sub._btns = btns; }
     const top = nav.querySelector('.navtop'), sub = nav.querySelector('.navsub'), btns = nav._btns, cur = NAV_GROUPS.find(g => g[1].includes(tab)); if (cur && !navLock) navGrp = cur[0];
     $$('.grpbtn').forEach(b => { b.classList.toggle('on', b.dataset.grp === navGrp); if (b.dataset.grp === 'Advanced') b.style.display = advOn() ? '' : 'none'; }); { const t = document.getElementById('advtoggle'); if (t) t.classList.toggle('on', advOn()); } const tabs = (NAV_GROUPS.find(g => g[0] === navGrp) || NAV_GROUPS[0])[1];
+    NAV_GROUPS.forEach(([n, ts]) => { const b = top.querySelector('[data-grp="' + n + '"]'); if (b && n !== 'Advanced') b.style.display = (!P || navTabs(ts).length) ? '' : 'none'; });   /* a group with nothing for this engine (Assets on a farm game) disappears */
     const shown = navTabs(tabs); if (P && tab === 'touch' && P.console !== 'ds') { tab = 'timeline'; }
     sub.innerHTML = ''; shown.forEach(t => { if (btns[t]) { if (NAV_LABELS[t]) btns[t].textContent = tabLabel(t, NAV_LABELS[t]); btns[t].classList.toggle('on', t === tab); sub.append(btns[t]); } });
 }
@@ -140,8 +141,9 @@ function tabLabel(t, base) {
     if (t === 'arcade' && /shooter_tps|military|warfare/.test(g)) return '🔫 3D Shooter';
     if (t === 'arcade' && /crafting|life3d/.test(g)) return '🏡 3D Life sim';
     if (t === 'level' && projectIs3D()) return '🏃 Platformer (2D)';
+    if (t === 'level' && typeof NRScope !== 'undefined' && NRScope.levelLabel(P)) return NRScope.levelLabel(P);
     return base; }
-function navTabs(tabs) { return tabs.filter(t => (t !== 'touch' || !P || P.console === 'ds') && !(t === 'level' && projectIs3D() && tab !== 'level')).concat(projectIs3D() && tabs.includes('arcade') && !tabs.includes('level3d') ? ['level3d', 'chars', 'sprite3d'].filter(x => !tabs.includes(x)) : []); }   /* the bottom-screen editor only exists for Nintendo DS games */
+function navTabs(tabs) { return tabs.filter(t => (t !== 'touch' || !P || P.console === 'ds') && !(t === 'level' && projectIs3D() && tab !== 'level') && (t === tab || advOn() || !P || NRScope.show(P, t))).concat(projectIs3D() && tabs.includes('arcade') && !tabs.includes('level3d') ? ['level3d', 'chars', 'sprite3d'].filter(x => !tabs.includes(x) && (!P || NRScope.show(P, x) || advOn())) : []); }   /* the bottom-screen editor only exists for Nintendo DS games */
 window.NR_TABS_OK = id => ['kit','identity','assets','paint','sprite3d','level3d','level','chars','art','music','sigil','bracelet','godsim','evolution','berea','frontier','build','engines','mon','mhgb','sound','touch','world','gfx','fight','wrestling','cruise','moonlight','puzzle','arcade','templates','builder','fit','story','scenes','emu','timeline','color','recipes','presets','about','advanced','settings','tech','fix','lab'].indexOf(id) >= 0;
 /* tabs that are lists, research or tools rather than a game with options: no live example on those */
 const PV_NO_PREVIEW = { moonlight: 1, about: 1, tech: 1, lab: 1, advanced: 1, templates: 1, builder: 1, fix: 1, recipes: 1, build: 1, engines: 1, kit: 1, fit: 1, sprite3d: 1, evolution: 1 };

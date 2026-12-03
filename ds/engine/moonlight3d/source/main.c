@@ -67,6 +67,7 @@ static int solid_at(float x, float z, float r)
 {
     if (x < -28 + r || x > 28 - r || z < -20 + r || z > 20 - r) return 1;
     for (int i = 0; i < nbx; i++) if (bx[i].solid && x + r > bx[i].x0 && x - r < bx[i].x1 && z + r > bx[i].z0 && z - r < bx[i].z1) return 1;
+    for (int i = 0; i < MH_NNPC; i++) if (mh_npc[i].name[0]) { float ex = x - mh_npc[i].x, ez = z - mh_npc[i].z; if (ex * ex + ez * ez < (0.45f + r) * (0.45f + r)) return 1; }
     float dx = x - POND_X, dz = z - POND_Z; if (dx * dx + dz * dz < (POND_R + r) * (POND_R + r)) return 1;
     return 0;
 }
@@ -79,7 +80,8 @@ static float px = 0.0f, pz = 4.2f, hd = 0, cam = 0.0f, vx, vz, camOrbit; static 
 static MhText nameBuf; static const char *namePrompt = ""; static int renamePig = -1;
 static enum { VIEW_NONE, VIEW_CHEST, VIEW_BIN } view = VIEW_NONE;
 static struct { float x, z, tx, tz, hd; int wait; } pig[3];
-static char msg[40]; static int msgT;
+static char msg[40]; static int msgT; static char talkName[13], talkLine[MH_LINE + 1]; static int talkT;
+static int npcLine[MH_NNPC];
 static int dragFrom = -1, dragBox = 0, dragX, dragY, dragOn;         // dragBox 0 = bag, 1 = chest/bin
 static char savePath[256]; static int saveOk;
 static int fadeT, fadeDir, fadeNext, passedOut;
@@ -118,6 +120,7 @@ static void do_action(void)
 {
     float fx = sinf(hd), fz = cosf(hd), tx = px + fx * 1.3f, tz = pz + fz * 1.3f; int ix, iz; MhSlot *s = &sv.bag.s[act];
     for (int i = 0; i < 3; i++) if (dist2(px, pz, pig[i].x, pig[i].z) < 2.2f * 2.2f) { renamePig = i; scene = SC_NAME; nameStage = 10 + i; memset(&nameBuf, 0, sizeof nameBuf); strcpy(nameBuf.s, sv.pig[i]); nameBuf.len = (int)strlen(sv.pig[i]); namePrompt = "RENAME YOUR GUINEA PIG"; sfx(1200, 5); return; }
+    for (int i = 0; i < MH_NNPC; i++) if (mh_npc[i].name[0] && dist2(px, pz, mh_npc[i].x, mh_npc[i].z) < 2.4f * 2.4f) { int k = npcLine[i]++ % 3; if (!mh_npc[i].line[k][0]) k = npcLine[i] = 0; strcpy(talkName, mh_npc[i].name); strcpy(talkLine, mh_npc[i].line[k]); talkT = 260; sfx(800, 3); return; }
     if (dist2(px, pz, CHEST_X, CHEST_Z) < 2.6f * 2.6f) { open_view(VIEW_CHEST); return; }
     if (dist2(px, pz, BIN_X, BIN_Z) < 2.6f * 2.6f) { open_view(VIEW_BIN); return; }
     if (dist2(px, pz, DOOR_X, DOOR_Z - 1.5f) < 2.6f * 2.6f) { fadeDir = 1; fadeT = 0; fadeNext = 1; scene = SC_FADE; return; }
@@ -195,6 +198,7 @@ static void draw_world(float ex, float ey, float ez, float tx, float ty, float t
     glEnd();
     glBegin(GL_QUADS);
     for (int i = 0; i < 3; i++) draw_pig(i);
+    for (int i = 0; i < MH_NNPC; i++) if (mh_npc[i].name[0]) draw_person(mh_npc[i].x, mh_npc[i].z, atan2f(px - mh_npc[i].x, pz - mh_npc[i].z), 0, mh_npc[i].shirt & 0x7fff, mh_npc[i].pants & 0x7fff, 0);
     draw_person(px, pz, hd, walkAnim, COL(8, 14, 26), COL(5, 6, 12), sv.bag.s[act].id && MH_ITEMS[sv.bag.s[act].id].kind == K_TOOL ? sv.bag.s[act].id : 0);
     glEnd(); glFlush(0);
 }
@@ -246,6 +250,11 @@ static void draw_header(void)
     rect(4, 14, 60, 13, tab == TAB_MAP ? COL(8, 20, 10) : COL(6, 8, 14)); frame(4, 14, 60, 13, COL(14, 18, 24)); text(18, 17, "MAP", COL(31, 31, 31));
     rect(68, 14, 60, 13, tab == TAB_BAG ? COL(8, 20, 10) : COL(6, 8, 14)); frame(68, 14, 60, 13, COL(14, 18, 24)); text(84, 17, "BAG", COL(31, 31, 31));
     if (msgT > 0) { rect(132, 14, 120, 13, COL(10, 4, 4)); textc(192, 17, msg, COL(31, 28, 20)); }
+    if (talkT > 0) {   // a speech box over the bottom of the stylus screen: speaker, then the line wrapped at 28 characters
+        rect(4, 142, 248, 46, COL(4, 6, 12)); frame(4, 142, 248, 46, COL(28, 24, 8)); text(10, 146, talkName, COL(31, 26, 6));
+        int len = (int)strlen(talkLine), cut = len; if (len > 28) { cut = 28; while (cut > 12 && talkLine[cut] != ' ') cut--; }
+        char a[37], b[37]; memcpy(a, talkLine, cut); a[cut] = 0; strcpy(b, talkLine + cut + (talkLine[cut] == ' ' ? 1 : 0));
+        text(10, 160, a, COL(31, 31, 31)); text(10, 172, b, COL(31, 31, 31)); }
 }
 static void draw_keyboard(void)
 {
@@ -278,7 +287,7 @@ static void name_done(void)
 static float orbit;
 static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDown, int touchUp)
 {
-    if (msgT > 0) msgT--; if (blipT > 0 && --blipT == 0) blip_off();
+    if (msgT > 0) msgT--; if (talkT > 0) talkT--; if (blipT > 0 && --blipT == 0) blip_off();
     if (scene == SC_TITLE) {
         orbit += 0.004f; draw_world(sinf(orbit) * 22, 9, cosf(orbit) * 22 + 6, 0, 1, 4);
         rect(0, 0, 256, 192, COL(5, 8, 16)); textc(128, 20, "MOONLIGHT HOLLER", COL(31, 28, 10)); textc(128, 34, "DS", COL(31, 31, 31)); textc(128, 52, "A NOTAREAL GAME", COL(18, 22, 31));

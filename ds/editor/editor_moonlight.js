@@ -19,7 +19,10 @@ function moonlightTab(main) {
     D.start.forEach((r, i) => { const o = { id: r[0], n: r[1] }; start.append(el('label', { style: 'margin-right:14px' }, 'Slot ' + (i + 1) + ' ',
         el('input', { type: 'number', min: 0, max: M.NITEMS, value: o.id, style: 'width:50px', onchange: e => { r[0] = Math.max(0, Math.min(M.NITEMS, Math.round(+e.target.value || 0))); if (r[0] && !r[1]) r[1] = 1; touch(); } }), ' × ',
         el('input', { type: 'number', min: 0, max: 99, value: o.n, style: 'width:50px', onchange: e => { r[1] = Math.max(0, Math.min(99, Math.round(+e.target.value || 0))); touch(); } }))); });
-    box.append(items, crops, start, el('p', { class: 'hint' }, 'World, dialogue, characters and story are the next milestones of this engine; today the farm layout, guinea pigs and controls are the engine\'s own.'));
+    const people = el('div', { class: 'gfxpanel', style: 'margin:10px 0' }, el('h3', {}, 'People (stand in the hollow; walk up and press A to hear each line in turn; leave the name empty to remove one)'));
+    D.npcs.forEach((n, i) => { people.append(el('div', { class: 'row wrap' }, el('b', { style: 'width:22px' }, String(i + 1)), txt(n, 'name', 12, 110), el('label', {}, 'Shirt ', el('input', { type: 'color', value: moonHex(n.shirt), onchange: e => { n.shirt = moonPack(e.target.value); touch(); } })), el('label', {}, ' Pants ', el('input', { type: 'color', value: moonHex(n.pants), onchange: e => { n.pants = moonPack(e.target.value); touch(); } })), num('East/west', n, 'x', -26, 26, 'metres from the middle of the farm', 56), num('North/south', n, 'z', -18, 18, 'metres; the farmer starts at 4', 56)));
+        people.append(el('div', { class: 'row wrap', style: 'margin-left:26px' }, ...n.lines.map((ln, k) => el('input', { value: ln, maxlength: 36, placeholder: 'line ' + (k + 1), style: 'width:260px', oninput: e => { n.lines[k] = e.target.value.toUpperCase().slice(0, 36); touch(); } })))); });
+    box.append(items, crops, start, people, el('p', { class: 'hint' }, 'World layout, music, minigames and the story are the next milestones of this engine; today the farm layout, guinea pigs and controls are the engine\'s own.'));
     main.append(box);
 }
 async function exportMoonlightRom() {

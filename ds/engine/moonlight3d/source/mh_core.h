@@ -101,12 +101,26 @@ static inline void save_defaults(MhSave *s) {
 /* ---------------------------------------------------------------- the MHDT game-data block the studio patches into the ROM (layout: kit/nrmoonlight.js)
  * 0 ver(1) 1 items(12) 2 crops(3) 3 frames-per-minute 4..5 start gold 6..15 pad | items 12 x 20: name[12] sell u16 stack u8 pad col u16 pad2 | crops 3 x 16: name[10] days yield col u16 pad2 | start bag 8 x (id,n) */
 #define MHDT_BYTES 320
+/* the people of the hollow: optional second part of the MHDT block (bytes 320..831), 4 x 128: name[12] shirt u16 pants u16 x i8 z i8 pad2 lines 3 x 36 */
+#define MHDT_NPC_BASE 320
+#define MHDT_BYTES_FULL 832
+#define MH_NNPC 4
+#define MH_LINE 36
+typedef struct { char name[13]; uint16_t shirt, pants; int8_t x, z; char line[3][MH_LINE + 1]; } MhNpc;
+static MhNpc mh_npc[MH_NNPC] = {
+    { "REBECCA", 0x7c1f & 0x7fff, 0x4a52, -4, 9, { "HI STEVE. THE TURNIPS LOOK GOOD.", "WATER EVERY DAY OR THEY WILL NOT GROW.", "I WILL BRING LUNCH OUT LATER." } },
+    { "AUSTIN", 0x2a60, 0x4210, 6, 10, { "NICE FARM. THE PIGS LOVE IT HERE.", "SELL THE PUMPKINS, THEY PAY THE MOST.", "COME BY THE ROAD ANY TIME." } },
+    { "JOE", 0x5294, 0x2d6b, 14, -6, { "HEY NEIGHBOR. QUIET MORNING.", "THE BIN PAYS OUT WHEN THE DAY ENDS.", "DON'T STAY UP TOO LATE." } },
+    { "", 0, 0, 0, 0, { "", "", "" } } };
 static inline int mh_apply(const uint8_t *d, unsigned n) {
     if (!d || n < MHDT_BYTES || d[0] != 1 || d[1] != IT_NITEMS - 1 || d[2] != 3) return 0;
     if (d[3] >= 8) mh_minf = d[3]; mh_gold0 = d[4] | d[5] << 8;
     for (int i = 1; i < IT_NITEMS; i++) { const uint8_t *p = d + 16 + (i - 1) * 20; memcpy(MH_ITEMS[i].name, p, 11); MH_ITEMS[i].name[11] = 0; MH_ITEMS[i].sell = (uint16_t)(p[12] | p[13] << 8); if (p[14] >= 1 && p[14] <= 99) MH_ITEMS[i].stack = p[14]; MH_ITEMS[i].col = (uint16_t)((p[16] | p[17] << 8) | 0x8000); }
     for (int i = 1; i < 4; i++) { const uint8_t *p = d + 16 + 240 + (i - 1) * 16; memcpy(MH_CROPS[i].name, p, 9); MH_CROPS[i].name[9] = 0; if (p[10] >= 1) MH_CROPS[i].days = p[10]; if (p[11] >= 1) MH_CROPS[i].yield_n = p[11]; MH_CROPS[i].col = (uint16_t)((p[12] | p[13] << 8) | 0x8000); }
     for (int i = 0; i < 8; i++) { uint8_t id = d[16 + 240 + 48 + i * 2], c = d[16 + 240 + 48 + i * 2 + 1]; mh_start[i][0] = id < IT_NITEMS ? id : 0; mh_start[i][1] = c; }
+    if (n >= MHDT_BYTES_FULL) for (int i = 0; i < MH_NNPC; i++) { const uint8_t *p = d + MHDT_NPC_BASE + i * 128; MhNpc *q = &mh_npc[i];
+        memcpy(q->name, p, 12); q->name[12] = 0; q->shirt = (uint16_t)(p[12] | p[13] << 8); q->pants = (uint16_t)(p[14] | p[15] << 8); q->x = (int8_t)p[16]; q->z = (int8_t)p[17];
+        for (int k = 0; k < 3; k++) { memcpy(q->line[k], p + 20 + k * MH_LINE, MH_LINE); q->line[k][MH_LINE] = 0; } }
     return 1; }
 /* the shipping bin pays out when the day ends */
 static inline int bin_sell_all(MhBox *b) { int g = 0; for (int i = 0; i < MH_SLOTS; i++) if (b->s[i].id) { g += MH_ITEMS[b->s[i].id].sell * b->s[i].n; b->s[i].id = b->s[i].n = 0; } return g; }

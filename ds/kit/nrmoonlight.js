@@ -5,7 +5,7 @@
     'use strict';
     const node = typeof module !== 'undefined' && typeof require !== 'undefined', M = {};
     const rgb = (r, g, b) => (r & 31) | ((g & 31) << 5) | ((b & 31) << 10);
-    M.rgb = rgb; M.BYTES = 320; M.KINDS = ['', 'Tool', 'Seed', 'Crop', 'Goods'];
+    M.rgb = rgb; M.BASE = 320; M.BYTES = 832; M.NNPC = 4; M.LINE = 36; M.KINDS = ['', 'Tool', 'Seed', 'Crop', 'Goods'];
     M.DEFAULT = {
         title: 'Moonlight Holler DS', gold: 250, minutes: 42,
         items: [
@@ -15,7 +15,13 @@
             { name: 'EGG', sell: 20, stack: 99, col: rgb(30, 29, 24) }, { name: 'HAY', sell: 5, stack: 99, col: rgb(26, 24, 8) }, { name: 'WILDFLOWER', sell: 12, stack: 99, col: rgb(28, 10, 24) }
         ].concat([]),
         crops: [{ name: 'TURNIP', days: 4, yield: 1, col: rgb(24, 20, 26) }, { name: 'PUMPKIN', days: 8, yield: 1, col: rgb(30, 16, 2) }, { name: 'CARROT', days: 5, yield: 2, col: rgb(30, 12, 2) }],
-        start: [[1, 1], [2, 1], [3, 12], [4, 4], [5, 6], [0, 0], [0, 0], [0, 0]]
+        start: [[1, 1], [2, 1], [3, 12], [4, 4], [5, 6], [0, 0], [0, 0], [0, 0]],
+        npcs: [
+            { name: 'REBECCA', shirt: 0x7c1f, pants: 0x4a52, x: -4, z: 9, lines: ['HI STEVE. THE TURNIPS LOOK GOOD.', 'WATER EVERY DAY OR THEY WILL NOT GROW.', 'I WILL BRING LUNCH OUT LATER.'] },
+            { name: 'AUSTIN', shirt: 0x2a60, pants: 0x4210, x: 6, z: 10, lines: ['NICE FARM. THE PIGS LOVE IT HERE.', 'SELL THE PUMPKINS, THEY PAY THE MOST.', 'COME BY THE ROAD ANY TIME.'] },
+            { name: 'JOE', shirt: 0x5294, pants: 0x2d6b, x: 14, z: -6, lines: ['HEY NEIGHBOR. QUIET MORNING.', 'THE BIN PAYS OUT WHEN THE DAY ENDS.', "DON'T STAY UP TOO LATE."] },
+            { name: '', shirt: 0, pants: 0, x: 0, z: 0, lines: ['', '', ''] }
+        ]
     };
     /* the engine has 11 real items (ids 1..11); the block carries 12 rows like the C table's size, the last one unused */
     M.NITEMS = 11;
@@ -27,6 +33,7 @@
         o.items = o.items.map((it, i) => { const s = (d.items || [])[i] || {}; return { name: up(s.name || it.name, 11) || it.name, sell: Math.max(0, Math.min(65535, Math.round(+s.sell >= 0 ? +s.sell : it.sell))), stack: Math.max(1, Math.min(99, Math.round(+s.stack || it.stack))), col: s.col == null ? it.col : s.col & 0x7fff }; });
         o.crops = o.crops.map((c, i) => { const s = (d.crops || [])[i] || {}; return { name: up(s.name || c.name, 9) || c.name, days: Math.max(1, Math.min(30, Math.round(+s.days || c.days))), yield: Math.max(1, Math.min(9, Math.round(+s.yield || c.yield))), col: s.col == null ? c.col : s.col & 0x7fff }; });
         o.start = o.start.map((r, i) => { const s = (d.start || [])[i] || r, id = Math.max(0, Math.min(M.NITEMS, Math.round(+s[0] || 0))); return [id, id ? Math.max(1, Math.min(99, Math.round(+s[1] || 1))) : 0]; });
+        o.npcs = o.npcs.map((n, i) => { const s = (d.npcs || [])[i] || n, ls = s.lines || n.lines; return { name: up(s.name == null ? n.name : s.name, 12), shirt: (+s.shirt || 0) & 0x7fff, pants: (+s.pants || 0) & 0x7fff, x: Math.max(-26, Math.min(26, Math.round(+s.x || 0))), z: Math.max(-18, Math.min(18, Math.round(+s.z || 0))), lines: [0, 1, 2].map(k => up(ls[k] == null ? n.lines[k] : ls[k], 36)) }; });
         o.title = d.title || o.title; return o;
     };
     M.build = P => {
@@ -35,6 +42,8 @@
         d.items.forEach((it, i) => { const o = 16 + i * 20; for (let k = 0; k < it.name.length; k++) b[o + k] = it.name.charCodeAt(k); dv.setUint16(o + 12, it.sell, true); b[o + 14] = it.stack; dv.setUint16(o + 16, it.col, true); });
         d.crops.forEach((c, i) => { const o = 16 + 240 + i * 16; for (let k = 0; k < c.name.length; k++) b[o + k] = c.name.charCodeAt(k); b[o + 10] = c.days; b[o + 11] = c.yield; dv.setUint16(o + 12, c.col, true); });
         d.start.forEach((r, i) => { b[16 + 240 + 48 + i * 2] = r[0]; b[16 + 240 + 48 + i * 2 + 1] = r[1]; });
+        d.npcs.forEach((n, i) => { const o = M.BASE + i * 128; for (let k = 0; k < n.name.length; k++) b[o + k] = n.name.charCodeAt(k); dv.setUint16(o + 12, n.shirt, true); dv.setUint16(o + 14, n.pants, true); dv.setInt8(o + 16, n.x); dv.setInt8(o + 17, n.z);
+            n.lines.forEach((ln, k) => { for (let j = 0; j < ln.length; j++) b[o + 20 + k * 36 + j] = ln.charCodeAt(j); }); });
         const off = 48, blk = new Uint8Array((off + M.BYTES + 15) & ~15), v = new DataView(blk.buffer);
         blk.set([...'NRGDATA1'].map(c => c.charCodeAt(0)), 0); v.setUint32(12, blk.length, true); v.setUint32(16, 1, true);
         blk.set([...'MHDT'].map(c => c.charCodeAt(0)), 20); v.setUint32(24, off, true); v.setUint32(28, M.BYTES, true); blk.set(b, off);
@@ -42,11 +51,13 @@
     };
     M.parse = blk => {
         const v = new DataView(blk.buffer, blk.byteOffset, blk.byteLength); if (String.fromCharCode(...blk.subarray(0, 8)) !== 'NRGDATA1') return null;
-        const off = v.getUint32(24, true), b = blk.subarray(off, off + M.BYTES), dv = new DataView(b.buffer, b.byteOffset, b.byteLength), txt = (o, n) => { let s = ''; for (let k = 0; k < n && b[o + k]; k++) s += String.fromCharCode(b[o + k]); return s; };
+        const off = v.getUint32(24, true), size = v.getUint32(28, true), b = blk.subarray(off, off + Math.min(M.BYTES, size)), dv = new DataView(b.buffer, b.byteOffset, b.byteLength), txt = (o, n) => { let s = ''; for (let k = 0; k < n && b[o + k]; k++) s += String.fromCharCode(b[o + k]); return s; };
         const d = M.clone(); d.minutes = b[3]; d.gold = dv.getUint16(4, true);
         d.items = d.items.map((it, i) => { const o = 16 + i * 20; return { name: txt(o, 12), sell: dv.getUint16(o + 12, true), stack: b[o + 14], col: dv.getUint16(o + 16, true) & 0x7fff }; });
         d.crops = d.crops.map((c, i) => { const o = 16 + 240 + i * 16; return { name: txt(o, 10), days: b[o + 10], yield: b[o + 11], col: dv.getUint16(o + 12, true) & 0x7fff }; });
-        d.start = d.start.map((r, i) => [b[16 + 240 + 48 + i * 2], b[16 + 240 + 48 + i * 2 + 1]]); return d;
+        d.start = d.start.map((r, i) => [b[16 + 240 + 48 + i * 2], b[16 + 240 + 48 + i * 2 + 1]]);
+        if (b.length >= M.BYTES) d.npcs = d.npcs.map((n, i) => { const o = M.BASE + i * 128; return { name: txt(o, 12), shirt: dv.getUint16(o + 12, true) & 0x7fff, pants: dv.getUint16(o + 14, true) & 0x7fff, x: dv.getInt8(o + 16), z: dv.getInt8(o + 17), lines: [0, 1, 2].map(k => txt(o + 20 + k * 36, 36)) }; });
+        return d;
     };
     if (node) module.exports = M; else root.NRMoonlight = M;
 })(typeof window !== 'undefined' ? window : globalThis);

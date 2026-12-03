@@ -11,4 +11,8 @@ const t = T.apply('farm_sim', { meta: {}, sprites: [], tileset: [], songs: [{}],
 ok(t.engine === 'moonlight' && t.tab === 'moonlight' && t.project.moonlight, 'farm_sim on DS opens the Moonlight tab');
 const rom = fs.readFileSync(__dirname + '/../engine/moonlight3d/nr_moonlight3d.nds'), out = K.patchROM(new Uint8Array(rom), M.build(P).block).rom;
 ok(out.length === rom.length && Buffer.from(out).includes(Buffer.from('MHDT')), 'patched ROM carries the MHDT section');
+const PN = { moonlight: { npcs: [{ name: 'dee', shirt: 0x1234, pants: 0x0555, x: 3, z: -4, lines: ['hello there', 'second line', ''] }] } };
+const rn = M.parse(M.build(PN).block).npcs;
+ok(rn[0].name === 'DEE' && rn[0].shirt === 0x1234 && rn[0].x === 3 && rn[0].z === -4 && rn[0].lines[0] === 'HELLO THERE' && rn[0].lines[1] === 'SECOND LINE' && rn[0].lines[2] === '', 'a person round-trips');
+ok(rn[1].name === 'AUSTIN' && M.parse(M.build({}).block).npcs[3].name === '', 'other people keep their defaults; the fourth slot is empty');
 console.log('moonlight: ' + n + ' checks, 0 failed');

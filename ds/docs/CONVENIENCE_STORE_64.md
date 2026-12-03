@@ -131,3 +131,35 @@ at build time, so it has to be regenerated there for the desktop app to carry th
 2. Midtown street block: traffic crash testing and pedestrians (driveable cars exist) on the existing street data.
 3. Mission 2 "Your Next Appointment": drive to Dr. Vane's office, a dialogue scene, a tail to shake.
 4. Combat and police, then the stealth missions.
+
+## Graphics engine v2 (painted textures, prerendered sprites, RDP present)
+
+The flat-colour 160x120 box renderer was replaced by a textured, prerendered engine. Everything below is editable and regenerated from source.
+
+**Files**
+- `source/st_gfx.h` - renderer core: floor caster, textured wall columns, textured polygons (roofs), sprite drawing, sky ring cache, glow, lit-palette cache, present.
+- `source/st_scene.h` - scene assembly: item list sorted far to near, buildings, houses, trees, props, people, cars, lamps, shadows, glow pass, beacon.
+- `source/store_art.h` - generated art (about 4.7 MB of tables). Never edit by hand.
+- `tools/gen_store_art.py` (about 50 s) - exporter. Art modules: `art_ground.py` (22 ground tiles: grass, sidewalk, roads with kerbs and lane paint, parking, water, sand, rail, dirt), `art_facade.py` (12 storefront designs with doors, windows, awnings, signs and night window masks), `art_houses.py`, `art_props.py` (fir/oak/maple, bush, lamp, bench, market stand, barrier, dumpster, fence), `art_people.py` + `art_cars.py` (SDF sphere-traced prerenders: 8-direction people with a walk cycle, 9-view cars with recolour regions), `art_sky.py` (clouds, tree lines, Mount Rainier), `sdfr.py` (the SDF renderer), `artlib.py` (helpers).
+- Colour format everywhere is the N64 native RGBA5551 (`r<<11 | g<<6 | b<<1 | 1`). Use `HC/CR/CG/CB` (and `PM/PSPREAD/PGATHER` for packed maths) - never raw shifts.
+
+**Pipeline per frame** (all numbers are the stock ParaLLEl core, `BM_SHOWFPS` overlay)
+1. sky: copied from a 512-column ring, only new columns painted (1-3 ms)
+2. floor: mode-7 caster, half resolution both ways, mip-mapped, bilinear near the feet with a packed lerp (about 31 ms, biggest cost)
+3. items far to near: building walls, signs, houses, trees, props, people, cars (about 30 ms)
+4. glow (lamps, headlights, sun) on the CPU; vignette drawn by the RDP as alpha strips
+5. present: `h_world_blit` - the RDP scales the 256x192 world to 320x240 with bilinear filtering; the CPU then draws the HUD
+
+**Tuning**: `VW`/`VH` in `st_gfx.h` (world resolution; 256x192 is the speed/sharpness compromise, 288x216 and 320x240 are sharper but slower), `FOG_START/END`, `FACE_MUL`, `CS` (cell size). Add or change a building design in `art_facade.py` DESIGNS and re-run `tools/gen_store_art.py`.
+
+**Measured on the stock N64 core**: first build of this renderer ran at about 2 fps in play; now about 12 fps standing in front of the store (host PC: about 2000 fps). **Real hardware (RG DS Plus) is not measured.** Interiors still use the old blocky room renderer. Walking-with-traffic scenes were not re-timed.
+
+**Problems hit and fixed (for Joy)**
+- 3 fps because converting the world to the 32-bit display cost 57 ms on the CPU -> RDP blit, see `n64-cpu-fb-convert-rdp`.
+- The display buffer pointer is the uncached alias (0xA0...) -> see `n64-display-buffer-uncached`.
+- Sky redrawn every frame (24 ms) -> ring cache, `n64-sky-ring-cache`; art stored column-major.
+- Per-pixel lighting lookups -> lit-palette cache, `n64-lit-palette-cache`.
+- My own `WW/WH` names collided with the old renderer's `WW/WH` (160x120) and silently rendered at 160x120; renamed to `VW/VH`.
+- Profile samples taken during the chapter card were mistaken for gameplay; start sampling after about frame 700.
+- RAM: whole-texture 16-bit tables were 3.2 MB; textures are 8-bit palettised (ELF now about 2.4 MB of 4 MB).
+- Make did not rebuild after editing a header: `touch n64/hal_n64.c` first.

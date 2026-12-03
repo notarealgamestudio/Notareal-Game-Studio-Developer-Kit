@@ -27,7 +27,7 @@ static unsigned bot_keys(void)
 }
 static void tp_hook(void)
 {
-    const char *e = getenv("ST_TP"); int f; float x, z; if (e && sscanf(e, "%d,%f,%f", &f, &x, &z) == 3 && frame == f) { p_x = x * CS; p_z = z * CS; if (getenv("ST_WANT")) { wanted = (float)atof(getenv("ST_WANT")); crime_clock = 0; } if (getenv("ST_MINTP")) game_min = (float)atof(getenv("ST_MINTP")); if (getenv("ST_CASH")) cash = atoi(getenv("ST_CASH")); }
+    const char *e = getenv("ST_TP"); int f; float x, z; if (e && sscanf(e, "%d,%f,%f", &f, &x, &z) == 3 && frame == f) { p_x = x * CS; p_z = z * CS; if (getenv("ST_WANT")) { wanted = (float)atof(getenv("ST_WANT")); crime_clock = 0; } if (getenv("ST_YAW")) { p_yaw = cam_yaw = (float)atof(getenv("ST_YAW")); } if (getenv("ST_MINTP")) game_min = (float)atof(getenv("ST_MINTP")); if (getenv("ST_CASH")) cash = atoi(getenv("ST_CASH")); }
 }
 unsigned h_keys(void) { unsigned k = 0; tp_hook(); if (bot_on) return bot_keys(); for (int i = 0; i < nk; i++) if (frame >= ka[i] && frame <= kb[i]) k |= km[i]; return k; }
 void h_present(const pix_t *buf)

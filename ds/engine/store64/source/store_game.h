@@ -469,26 +469,7 @@ static void sky_extras(void)
         for (int row = -2; row <= 2; row++) { int ww = w - row * row * 2; for (int x = cx - ww; x <= cx + ww; x++) if (x >= 0 && x < WW && cy + row >= 0 && cy + row < WH) { int cr = row < 1 ? 29 : 22, cg = row < 1 ? 29 : 23, cb = row < 1 ? 30 : 27; wb[(cy + row) * WW + x] = shade_col(cr, cg, cb, k, 0.0f); } }
     }
 }
-static void render_world2(void)
-{
-    memset(zb, 0, sizeof zb); draw_sky(); sky_extras();
-    float cb = CAM_BACK + (in_car >= 0 ? 2.0f : 0); while (cb > 1.5f && blocked(p_x - f_sin(cam_yaw) * cb, p_z - f_cos(cam_yaw) * cb, 0.5f)) cb -= 0.5f; hide_player = cb < 2.6f && in_car < 0;
-    float lx = p_x - f_sin(cam_yaw) * cb, lz = p_z - f_cos(cam_yaw) * cb; cam_set(lx, CAM_UP * (0.55f + 0.45f * cb / CAM_BACK) + (in_car >= 0 ? 0.6f : 0), lz, cam_yaw, -0.24f);
-    int pcx = (int)floori(lx / CS), pcy = (int)floori(lz / CS), x0 = pcx - VIEW_CELLS, x1 = pcx + VIEW_CELLS, y0 = pcy - VIEW_CELLS, y1 = pcy + VIEW_CELLS; if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 >= WORLD_W) x1 = WORLD_W - 1; if (y1 >= WORLD_H) y1 = WORLD_H - 1;
-    float vr2 = (VIEW_CELLS * CS) * (VIEW_CELLS * CS);
-    for (int cy = y0; cy <= y1; cy++) for (int cx = x0; cx <= x1; cx++) { float dx = (cx + 0.5f) * CS - lx, dz = (cy + 0.5f) * CS - lz; if (dx * Fx + dz * Fz < -CS * 1.5f || dx * dx + dz * dz > vr2) continue; ground_cell(cx, cy); }
-    if (in_car < 0) shadow_at(p_x, p_z, 0.5f, 0.35f, p_yaw);
-    for (int i = 0; i < MAX_PEDS; i++) if (peds[i].active) shadow_at(peds[i].x, peds[i].z, 0.5f, 0.35f, PI_H / 2 - peds[i].a);
-    for (int cy = y0; cy <= y1; cy++) for (int cx = x0; cx <= x1; cx++) { int k = world_grid[cy][cx]; if (k < T_TREE || k == T_BUILDING || k == T_HOUSE) continue; float dx = (cx + 0.5f) * CS - lx, dz = (cy + 0.5f) * CS - lz; if (dx * Fx + dz * Fz < -CS || dx * dx + dz * dz > vr2) continue; prop_at(k, cx, cy); }
-    for (int i = 0; i < HOUSE_N; i++) { float cx = houses[i][0] * CS + CS, cz = houses[i][1] * CS + CS, dx = cx - lx, dz = cz - lz; if (dx * dx + dz * dz > 110.0f * 110.0f) continue; house_at(houses[i][0], houses[i][1]); }
-    for (int i = 0; i < BLD_N; i++) building_at(i);
-    for (int i = 0; i < MAX_CARS; i++) if (cars[i].active) car_draw(&cars[i]);
-    for (int i = 0; i < MAX_PEDS; i++) if (peds[i].active) draw_person(peds[i].x, peds[i].z, PI_H / 2 - peds[i].a, peds[i].anim, peds[i].speed, &peds[i].look, peds[i].down);
-    { float sx = (SPOT_STEVE_X + 0.5f) * CS, sz = (SPOT_STEVE_Y + 0.5f) * CS; draw_person(sx, sz, PI_H / 2, 0, 0, named_look("STEVE"), 0); }
-    { float sx = (SPOT_MH_STAND_X + 0.5f) * CS, sz = (SPOT_MH_STAND_Y + 1.6f) * CS; draw_person(sx, sz, -PI_H / 2 + PI_H, 0, 0, named_look("REBECCA"), 0); }
-    if (in_car < 0 && !title_mode && !hide_player) draw_person(p_x, p_z, p_yaw, p_walk, p_speed, &L_AUSTIN, 0);
-    world_marker(); upscale(); draw_labels();
-}
+static void render_world2(void) { scene_render(); }
 
 /* ================= HUD ================= */
 static void clock_str(char *o) { int h = (int)(game_min / 60), m = (int)game_min % 60, ap = h >= 12; int hh = h % 12; if (!hh) hh = 12; char t[8]; itoa_(hh, t); strcpy(o, t); o += strlen(t); *o++ = ':'; *o++ = '0' + m / 10; *o++ = '0' + m % 10; strcpy(o, ap ? " PM" : " AM"); }

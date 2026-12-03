@@ -8,6 +8,9 @@
 #include <stdio.h>
 
 /* ---- platform layer (same as Bmac) ---- */
+#ifdef BM_RDPBLIT
+void h_world_blit(const void *px, int w, int h);
+#endif
 pix_t *h_frame(void);
 void h_present(const pix_t *buf);
 int h_steps(void);

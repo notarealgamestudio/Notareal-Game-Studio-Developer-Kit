@@ -130,7 +130,7 @@ function tlInspector(s, steps, redraw) {
     }
     if (s.type === 'level' || s.type === 'race' || s.type === 'fps') box.append(el('label', {}, 'Level ', tlSel((P.levels || []).map((L, k) => [k, L.name || 'Level ' + (k + 1)]), s.level | 0, v => set('level', +v))));
     if (s.type === 'world' && P.world) box.append(el('label', {}, 'Map ', tlSel((P.world.maps || []).map(m => [m.id, m.name]), s.map, v => set('map', v))));
-    if (['rpg', 'puzzle', 'fight', 'sigil', 'bracelet', 'godsim'].includes(s.type)) box.append(el('p', { class: 'hint' }, 'Settings: ' + ({ puzzle: 'Puzzle tab', fight: 'Fighting tab', world: 'World tab', sigil: 'Rhythm & music tab', bracelet: 'Bracelet tab', godsim: 'God sim tab' }[s.type] || 'World tab') + '.'));
+    if (['rpg', 'puzzle', 'fight', 'sigil', 'bracelet', 'godsim', 'moonlight'].includes(s.type)) box.append(el('p', { class: 'hint' }, 'Settings: ' + ({ moonlight: 'Moonlight tab', puzzle: 'Puzzle tab', fight: 'Fighting tab', world: 'World tab', sigil: 'Rhythm & music tab', bracelet: 'Bracelet tab', godsim: 'God sim tab' }[s.type] || 'World tab') + '.'));
     /* how the section starts, sounds and ends */
     box.append(el('h3', {}, 'Music, transition and what happens next'),
         el('div', { class: 'row wrap' }, el('label', {}, '♪ Music ', tlSel([['', '↪ keep what is playing'], ['-1', '🔇 silence'], ...(P.songs || []).map((sg, k) => [String(k), '♪ ' + (sg.name || sg.style || 'Song ' + (k + 1))])], s.music == null ? '' : String(s.music), v => { s.music = v === '' ? null : +v; redraw(); })),

@@ -47,7 +47,7 @@ for (const kit of K.KITS) {
     ok(P.meta.title.length > 0 && P.meta.title.length <= 30, kit.id + ' has a title');
     ok(P.console === kit.console, kit.id + ' keeps its console (' + P.console + ')');
     /* something to play: levels, a world, a mode, or engine data */
-    const playable = (P.levels || []).length > 0 || (P.world && (P.world.maps || []).length) || (P.arcade && P.arcade.cfg) || P.sigil || P.bracelet || P.godsim || (P.puzzle) || P.fight || (P.mon && (P.mon.monsters || []).length);
+    const playable = (P.levels || []).length > 0 || (P.world && (P.world.maps || []).length) || (P.arcade && P.arcade.cfg) || P.sigil || P.bracelet || P.godsim || P.moonlight || (P.puzzle) || P.fight || (P.mon && (P.mon.monsters || []).length);
     ok(!!playable, kit.id + ' has a game in it');
     /* the four things the request names */
     ok(K.texts(P).length > 0, kit.id + ' has editable text');

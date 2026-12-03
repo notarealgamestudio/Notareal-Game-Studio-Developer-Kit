@@ -27,6 +27,7 @@ T.TYPES = {
     fight: { label: 'Fight / wrestling match', family: 'fight', group: 'Fighting & wrestling', icon: '🤼', about: 'A match from the Fight tab (PC / DS).' },
     sigil: { label: 'Rhythm / music maker', family: 'music', group: 'Music & rhythm', icon: '🎚', about: 'The Sigil music workstation: the player performs a song set (Rhythm tab). PC / Xbox and the Memphis Sigil DS ROM.' },
     bracelet: { label: 'Bracelet shop', family: 'bracelet', group: 'Open world & adventure', icon: '📿', about: 'The bracelet shop / bead arranging game (Bracelet tab). PC / Xbox and the DS bracelet ROM.' },
+    moonlight: { label: 'Moonlight Holler DS (3D farm)', family: 'moonlight', group: 'Open world & adventure', icon: '🌙', about: 'The 3D farm with a stylus screen (Moonlight tab). Nintendo DS ROM.' },
     godsim: { label: 'Cosmos Keeper (god sim)', family: 'godsim', group: 'Open world & adventure', icon: '🌌', about: 'The god sim: 12 stages from the Big Bang to the Singularity (God sim tab). PC / Xbox and the Cosmos Keeper DS ROM.' }
 };
 T.TRANSITIONS = { cut: 'Cut', fade: 'Fade', wipe: 'Wipe', door: 'Door', vehicle: 'Vehicle (speed lines)', portal: 'Portal (iris)' };
@@ -47,7 +48,7 @@ T.PALETTE = [
     { id: 'room', type: 'arcade', mode: 'room', label: 'Arcade room (walk-in, machines)', icon: '🕹', group: 'Minigames & arcade' }, { id: 'claw', type: 'arcade', mode: 'claw', label: 'Claw machine', icon: '🧸', group: 'Minigames & arcade' },
     { id: 'puzzle', type: 'puzzle', label: 'Match-3 / bracelet arrange' }, { id: 'money', type: 'arcade', mode: 'money', label: 'Money Stackaz (falling blocks)', icon: '🟪', group: 'Minigames & arcade' }, { id: 'falling', type: 'arcade', mode: 'falling', label: 'Falling blocks', icon: '🟪', group: 'Minigames & arcade' }, { id: 'memory', type: 'arcade', mode: 'memory', label: 'Memory pairs', icon: '🃏', group: 'Minigames & arcade' },
     { id: 'breakout', type: 'arcade', mode: 'breakout', label: 'Breakout', icon: '🧱', group: 'Minigames & arcade' }, { id: 'coloring', type: 'arcade', mode: 'coloring', label: 'Coloring book', icon: '🖍', group: 'Minigames & arcade' },
-    { id: 'sigil', type: 'sigil' }, { id: 'bracelet', type: 'bracelet' }, { id: 'cosmos', type: 'godsim', label: 'Cosmos Keeper (god sim)' }
+    { id: 'sigil', type: 'sigil' }, { id: 'bracelet', type: 'bracelet' }, { id: 'cosmos', type: 'godsim', label: 'Cosmos Keeper (god sim)' }, { id: 'moonlight', type: 'moonlight', label: 'Moonlight Holler DS (3D farm)' }
 ].map(p => { const t = T.TYPES[p.type]; return Object.assign({ label: t.label, icon: t.icon, group: t.group }, p); });
 /* palette entries that can actually be built right now (an engine that is not loaded is hidden) */
 T.palette = () => T.PALETTE.filter(p => p.type !== 'arcade' || (Arcade && Arcade.MODES && Arcade.MODES[p.mode]));
@@ -56,8 +57,8 @@ T.fromPalette = id => { const p = T.PALETTE.find(x => x.id === id); if (!p) retu
 T.DS_ARCADE = ['shmup', 'gradius', 'breakout', 'race', 'fps', 'brawler', 'falling', 'money', 'memory', 'sim', 'paint', 'hoops', 'music', 'coloring', 'maze'];   /* gradius / money are aliases the router maps to shmup / falling */
 /* which step families a console can hold in ONE game: a small-console ROM is a single engine; DS holds one engine ROM; PC / Xbox mix everything */
 T.CAN = {
-    pc: ['story', 'platformer', 'race', 'rpg', 'fps3d', 'arcade', 'world', 'puzzle', 'fight', 'music', 'bracelet', 'godsim'], xbox: ['story', 'platformer', 'race', 'rpg', 'fps3d', 'arcade', 'world', 'puzzle', 'fight', 'music', 'bracelet', 'godsim'],
-    ds: ['story', 'platformer', 'world', 'puzzle', 'fight', 'arcade', 'music', 'bracelet', 'godsim'], snes: ['story', 'platformer', 'race', 'arcade'], gb: ['story', 'platformer', 'race', 'rpg', 'world'], gbc: ['story', 'platformer', 'race', 'rpg', 'world'], nes: ['story', 'platformer', 'race', 'rpg', 'world'],
+    pc: ['story', 'platformer', 'race', 'rpg', 'fps3d', 'arcade', 'world', 'puzzle', 'fight', 'music', 'bracelet', 'godsim', 'moonlight'], xbox: ['story', 'platformer', 'race', 'rpg', 'fps3d', 'arcade', 'world', 'puzzle', 'fight', 'music', 'bracelet', 'godsim', 'moonlight'],
+    ds: ['story', 'platformer', 'world', 'puzzle', 'fight', 'arcade', 'music', 'bracelet', 'godsim', 'moonlight'], snes: ['story', 'platformer', 'race', 'arcade'], gb: ['story', 'platformer', 'race', 'rpg', 'world'], gbc: ['story', 'platformer', 'race', 'rpg', 'world'], nes: ['story', 'platformer', 'race', 'rpg', 'world'],
     gba: ['story', 'platformer', 'race', 'rpg', 'world'], n64: ['story', 'platformer', 'race', 'rpg', 'world', 'fps3d', 'arcade', 'fight'], psx: ['story', 'platformer', 'race', 'rpg', 'world', 'fps3d', 'arcade']
 };
 let uid = 1; T.newId = () => 's' + (uid++) + Math.floor(Math.random() * 1e4).toString(36);
@@ -74,7 +75,7 @@ T.forProject = (P, engine) => {
     const ttl = (arc && arc.cfg && arc.cfg.title) || (P.meta && P.meta.title) || P.title || P.name || 'My Game';
     const cs = when => (P.cutscenes || []).filter(c => c.when === when);
     const add = (t, o) => out.push(T.step(t, o));
-    if (!engine) engine = P.mon ? 'mon' : P.sigil ? 'music' : P.bracelet ? 'bracelet' : P.godsim ? 'godsim' : P.fight ? 'fight' : P.puzzle ? 'puzzle' : arc ? 'arcade' : lv.length ? (P.miniMode === 'race' ? 'race' : 'side2d') : (P.world && (P.world.maps || []).length) ? 'world' : null;
+    if (!engine) engine = P.mon ? 'mon' : P.sigil ? 'music' : P.bracelet ? 'bracelet' : P.godsim ? 'godsim' : P.moonlight ? 'moonlight' : P.fight ? 'fight' : P.puzzle ? 'puzzle' : arc ? 'arcade' : lv.length ? (P.miniMode === 'race' ? 'race' : 'side2d') : (P.world && (P.world.maps || []).length) ? 'world' : null;
     const lvSteps = type => lv.forEach((L, i) => {
         cs('level').filter(c => (c.level | 0) === i).forEach(c => add('cutscene', { title: 'Before ' + (L.name || i + 1), text: c.text, speaker: c.speaker }));
         add(type, { title: L.name || (type === 'race' ? 'Track ' : 'Level ') + (i + 1), level: i });
@@ -90,6 +91,7 @@ T.forProject = (P, engine) => {
     else if (engine === 'music' || (P.sigil && engine !== 'arcade')) add('sigil', { title: ttl });
     else if (engine === 'bracelet' || P.bracelet) add('bracelet', { title: ttl });
     else if (engine === 'godsim' || P.godsim) add('godsim', { title: ttl });
+    else if (engine === 'moonlight' || P.moonlight) add('moonlight', { title: ttl });
     else if (engine === 'fight' || P.fight) add('fight', { title: (P.fight && P.fight.title) || ttl });
     else if (engine === 'puzzle' || P.puzzle) add('puzzle', { title: ttl, mode: (P.puzzle && P.puzzle.mode) || 'match3' });
     else if (engine === 'fps3d' && lv.length) lvSteps('fps');

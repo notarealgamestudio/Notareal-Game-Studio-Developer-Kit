@@ -41,7 +41,7 @@ static void m_step_events(void)
             int d = e->note - 69, oct = d >= 0 ? d / 12 : -((11 - d) / 12), sm = d - oct * 12; float hz = 440.0f * SEMI[sm]; while (oct > 0) { hz *= 2; oct--; } while (oct < 0) { hz *= 0.5f; oct++; }
             ratio = hz / mi->root_hz; if (ratio > 4.7f) ratio = 4.7f; }
         v->d = m_pcm[e->inst]; v->len = m_len[e->inst]; v->pos = 0; v->inc = (unsigned)(ratio * 16000.0f / MUS_RATE * 65536.0f); v->loop = mi->loop;
-        v->tl = (int)(vol * (1.0f - mi->pan * 0.5f)); v->tr = (int)(vol * (1.0f + mi->pan * 0.5f));
+        { float lg = 2.0f * (1.0f - mi->pan), rg = 2.0f * mi->pan; if (lg > 1.4f) lg = 1.4f; if (rg > 1.4f) rg = 1.4f; v->tl = (int)(vol * lg); v->tr = (int)(vol * rg); }   /* equal power at pan 0.5 */
         if (mi->loop) { v->vl = v->vr = 0; } else { v->vl = v->tl; v->vr = v->tr; }
         v->on = 1; }
     m_step++; if (m_step >= sd->steps) { m_step = 0; m_ev = 0; }

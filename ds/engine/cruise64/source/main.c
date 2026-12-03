@@ -50,33 +50,36 @@ static void poll_input(void) {
 #define BTN(n) (held & (n))
 #define PR(n) (pressed & (n))
 
-/* ---------------- sound: engine, skid, crash, beeps and a radio ---------------- */
-static float eng_ph[2], noise_lvl; static int beepf[2], beepl[2], crashn; static uint32_t lfsr = 1, bph[2]; static float eng_rpm, eng_thr; static int skidsnd;
-static float NOTE[72]; static int mus_on, mus_step, mus_tick, mus_theme; static float mus_ph[2]; static unsigned mus_rng;
-static void notes_init(void) { for (int i = 0; i < 72; i++) NOTE[i] = 55.0f * powf(2.0f, i / 12.0f); }
-static const int SC_MIN[7] = { 0, 2, 3, 5, 7, 8, 10 }, SC_MAJ[7] = { 0, 2, 4, 5, 7, 9, 11 };
-static void mus_start(int theme, int tod) { mus_on = 1; mus_step = 0; mus_tick = 0; mus_theme = theme * 4 + tod; mus_rng = 7 + theme * 31 + tod * 13; }
-static void snd_fill(void) {
-    if (!audio_can_write()) return; short *b = audio_write_begin(); int n = audio_get_buffer_length();
-    float ef = 38.0f + eng_rpm * 150.0f; int tempo = 140 + (mus_theme & 7) * 4; int steplen = 32000 * 60 / (tempo * 4);
-    for (int i = 0; i < n; i++) {
-        float s = 0;
-        eng_ph[0] += ef / 32000.0f; if (eng_ph[0] >= 1) eng_ph[0] -= 1; eng_ph[1] += ef * 2.01f / 32000.0f; if (eng_ph[1] >= 1) eng_ph[1] -= 1;
-        s += ((eng_ph[0] * 2 - 1) * 520 + ((eng_ph[1] < 0.5f) ? 190 : -190)) * (0.35f + eng_thr * 0.65f);
-        if (noise_lvl > 0.01f || crashn > 0) { lfsr = (lfsr >> 1) ^ (-(lfsr & 1u) & 0xB400u); s += (lfsr & 1 ? 1 : -1) * (noise_lvl * 700.0f + (crashn > 0 ? crashn * 4.0f : 0)); }
-        for (int v = 0; v < 2; v++) if (beepl[v] > 0) { bph[v] += (uint32_t)beepf[v] * 65536u / 32000u; s += ((bph[v] & 0xFFFF) < 32768 ? 1 : -1) * 1100; }
-        if (mus_on) { /* bass + lead from a seeded pattern */
-            if (mus_tick++ >= steplen) { mus_tick = 0; mus_step++; if ((mus_step & 15) == 0) mus_rng = mus_rng * 1103515245u + 12345u; }
-            int minor = ((mus_theme >> 2) & 1) || (mus_theme & 3) == 2; const int *sc = minor ? SC_MIN : SC_MAJ; int bar = (mus_step >> 4) & 3; static const int prog[4] = { 0, 5, 2, 6 }; int root = sc[prog[bar] % 7];
-            float bf = NOTE[(root + 12) % 36 + 4]; int on = (mus_step & 3) != 3; unsigned hh = (mus_rng + (unsigned)(mus_step & 15) * 2654435761u) >> 16; int deg = hh % 7; float lf = NOTE[12 + sc[deg] + ((hh >> 4) & 1) * 12 + root % 12 / 2 + 12]; int lon = (hh & 3) != 0 && ((mus_step & 1) == 0 || (hh & 8));
-            mus_ph[0] += bf / 32000.0f; if (mus_ph[0] >= 1) mus_ph[0] -= 1; mus_ph[1] += lf / 32000.0f; if (mus_ph[1] >= 1) mus_ph[1] -= 1;
-            s += on ? (mus_ph[0] < 0.5f ? 360 : -360) : 0; s += lon ? (mus_ph[1] < 0.25f ? 240 : -240) * (1.0f - (float)mus_tick / steplen) : 0;
-        }
-        if (s > 30000) s = 30000; if (s < -30000) s = -30000; b[i * 2] = b[i * 2 + 1] = (short)s;
-    }
-    audio_write_end(); for (int v = 0; v < 2; v++) if (beepl[v] > 0) beepl[v]--; if (crashn > 0) crashn -= 6; noise_lvl *= 0.9f;
-}
-static void beep(int hz, int ch, int len) { beepf[ch & 1] = hz; beepl[ch & 1] = len; }
+/* ---------------- sound: CPU software mixer (n64/nr_softmix.h, no RSP) - songs + car sounds from tools/gen_cruise_music.py ---------------- */
+#include "cruise_songs.h"
+#include "../../../../n64/nr_softmix.h"
+static float eng_rpm, eng_thr, snd_skid, snd_dirt;
+static void mus_start(int theme, int tod) {
+    int s = SONG_OPEN; (void)tod;
+    if (theme == TH_DESERT || theme == TH_SAHARA) s = SONG_DUST; else if (theme == TH_MOUNTAIN || theme == TH_ALPS) s = SONG_SWITCH; else if (theme == TH_CITY || theme == TH_NEON) s = SONG_NEON;
+    nrm_song(s); }
+static void beep(int hz, int ch, int len) { (void)ch; (void)len; nrm_sfx(INS_blip, hz / 880.0f, 150); }
+static void snd_update(int racing) {   /* once a frame: engine pitch follows rpm, skid/dirt loops follow the tyres, music ducks under the action */
+    if (racing) {
+        nrm_loop(0, INS_engine, 0.45f + eng_rpm * 1.35f, 70 + (int)(eng_thr * 60) + (int)(eng_rpm * 40));
+        nrm_loop(1, INS_whine, 0.5f + eng_rpm * 2.2f, eng_rpm > 0.3f ? (int)(eng_rpm * 34) : 0);
+        nrm_loop(2, INS_skid, 1.0f + eng_rpm * 0.15f, (int)(snd_skid * 150));
+        nrm_loop(3, INS_dirt, 0.8f + eng_rpm * 0.8f, (int)(snd_dirt * 130));
+        nrm_musvol(185); }
+    else { for (int c = 0; c < NRM_LOOPS; c++) nrm_loop(c, INS_engine, 1.0f, 0); nrm_musvol(256); } }
+static void snd_events(unsigned ev) {
+    if (ev & EV_WRECK) { nrm_sfx(INS_crash_big, 1.0f, 300); nrm_sfx(INS_thud, 0.7f, 260); }
+    else if (ev & EV_CRASH) { nrm_sfx(INS_crash_big, 1.15f, 230); }
+    if (ev & EV_BUMP) nrm_sfx(INS_thud, 1.0f, 200);
+    if (ev & EV_SCRAPE) nrm_sfx(INS_scrape, 1.0f, 150);
+    if (ev & EV_LAND) nrm_sfx(INS_thud, 0.85f, 170);
+    if (ev & EV_NITRO) nrm_sfx(INS_nitro, 1.0f, 190);
+    if (ev & EV_CHECK) nrm_sfx(INS_bell, 1.0f, 190);
+    if (ev & EV_PERFECT) { nrm_sfx(INS_bell, 1.5f, 200); nrm_sfx(INS_bell, 2.0f, 130); }
+    if (ev & EV_TICK) nrm_sfx(INS_blip, 0.75f, 190);
+    if (ev & EV_GO) nrm_sfx(INS_blip, 1.5f, 220);
+    if (ev & EV_FINISH) { nrm_sfx(INS_bell, 1.0f, 200); nrm_sfx(INS_bell, 1.5f, 200); } }
+#define snd_fill() nrm_fill()
 
 /* ---------------- display ---------------- */
 #ifdef CR_RDP   /* hardware mode: RSP + RDP (needs an accurate RSP/RDP plugin, or the real console) */
@@ -201,14 +204,14 @@ static void after_race(void) {
 }
 int main(void) {
     debug_init_isviewer(); debug_init_usblog(); dfs_init(DFS_DEFAULT_LOCATION);
-    display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_DISABLED); GFX_INIT(); joypad_init(); audio_init(32000, 4); notareal_splash_cpu();
-    notes_init(); load_game(); save_load(); S.seed = 12345; S.car = 2 % G.ncars;
-    S.stage = 0; art_build(&G.stages[0]); start_race(); S.mode = M_TITLE; S.t = 0; static int last_ms; last_ms = (int)get_ticks_ms();
+    display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_DISABLED); GFX_INIT(); joypad_init(); nrm_init(); notareal_splash_cpu();
+    load_game(); save_load(); S.seed = 12345; S.car = 2 % G.ncars;
+    S.stage = 0; art_build(&G.stages[0]); start_race(); nrm_song(SONG_LOUNGE); S.mode = M_TITLE; S.t = 0; static int last_ms; last_ms = (int)get_ticks_ms();
     for (;;) {
         poll_input(); S.t++; S.spin++; int now = (int)get_ticks_ms(); float dt = (now - last_ms) / 1000.0f; last_ms = now; if (dt < 1 / 60.0f) dt = 1 / 60.0f; if (dt > 0.1f) dt = 0.1f;
-        eng_rpm *= 0.9f; eng_thr = 0; frame_begin();
+        snd_update(S.mode == M_RACE); eng_rpm *= 0.9f; eng_thr = 0; snd_skid = snd_dirt = 0; frame_begin();
         switch (S.mode) {
-        case M_TITLE: draw_title(); eng_rpm = 0.1f; if (PR(B_START) || PR(B_A)) { S.mode = M_MENU; S.menu = S.sel = 0; beep(660, 0, 6); mus_start(0, 1); } break;
+        case M_TITLE: draw_title(); eng_rpm = 0.1f; if (PR(B_START) || PR(B_A)) { S.mode = M_MENU; S.menu = S.sel = 0; beep(660, 0, 6); nrm_song(SONG_LOUNGE); } break;
         case M_MENU: draw_menu();
             if (PR(B_UP)) S.menu = (S.menu + 3) % 4; if (PR(B_DOWN)) S.menu = (S.menu + 1) % 4; if (PR(B_B)) { S.mode = M_TITLE; S.t = 0; }
             if (PR(B_A) || PR(B_START)) { beep(880, 0, 6);
@@ -236,8 +239,8 @@ int main(void) {
             if (PR(B_CU)) { S.cam = (S.cam + 1) % 3; SV.camera = (u8)S.cam; }
             if (PR(B_START)) { S.mode = M_PAUSE; S.sel = 0; break; }
             int t0 = (int)get_ticks_ms(); float h = dt; int sub = (int)(h * 60.0f + 0.9f); if (sub < 1) sub = 1; if (sub > 6) sub = 6; unsigned evacc = 0; for (int k = 0; k < sub; k++) { race_step(&R, &in, h / sub); evacc |= R.events; } R.events = evacc;
-            unsigned ev = R.events; const Racer *pl = &R.r[race_human(&R)]; eng_rpm = fclampf(pl->v / (car_vtop(&G.cars[pl->car]) * 1.1f), 0, 1.2f); eng_thr = in.accel; noise_lvl = (pl->skid > 0.4f || (fabsf(pl->d) > R.st->width * 0.5f && pl->v > 10) ? 0.4f : 0.0f);
-            if (ev & EV_CRASH) { crashn = 3000; beep(110, 0, 12); } if (ev & EV_CHECK) { beep(1320, 0, 8); beep(1760, 1, 12); } if (ev & EV_PERFECT) { beep(1568, 0, 10); beep(2093, 1, 14); } if (ev & EV_TICK) beep(660, 0, 8); if (ev & EV_GO) beep(1320, 0, 14); if (ev & EV_BUMP) crashn = 800; if (ev & EV_LAND) crashn = 900; if (ev & EV_FINISH) { beep(1046, 0, 14); beep(1568, 1, 20); }
+            unsigned ev = R.events; const Racer *pl = &R.r[race_human(&R)]; eng_rpm = fclampf(pl->v / (car_vtop(&G.cars[pl->car]) * 1.1f), 0, 1.2f); eng_thr = in.accel; snd_skid = pl->skid > 0.4f && !pl->air ? fclampf(pl->skid, 0, 1) : 0.0f; snd_dirt = (fabsf(pl->d) > R.st->width * 0.5f && pl->v > 10 && !pl->air) ? 1.0f : 0.0f;
+            snd_events(ev);
             { unsigned a = get_ticks(); render_frame(&R, S.cam, dt); 
 #ifdef CR_PROF
  PROFV[6] += get_ticks() - a; a = get_ticks();
@@ -248,14 +251,14 @@ int main(void) {
 #endif
  }
             if (R.state == RS_DONE) txt_c(160, 90, "FINISH!", art_rgb(31, 30, 6), 3); if (R.state == RS_TIMEUP) txt_c(160, 90, "TIME UP", art_rgb(31, 8, 5), 3);
-            if (R.state == RS_DONE || R.state == RS_TIMEUP) { if (R.t_state > 2.6f) { after_race(); S.mode = M_RESULT; S.t = 0; mus_on = 0; } }
+            if (R.state == RS_DONE || R.state == RS_TIMEUP) { if (R.t_state > 2.6f) { after_race(); S.mode = M_RESULT; S.t = 0; nrm_song(SONG_FINISH); } }
             /* adapt the draw distance to the frame time */
             { static int avg = 33; int ms = (int)get_ticks_ms() - t0; avg = (avg * 3 + ms) / 4;
               if (avg > 42) { if (DRAWSEG > 40) DRAWSEG -= 3; else if (QLOD < 3) QLOD++; } else if (avg < 28) { if (QLOD > 0) QLOD--; else if (DRAWSEG < 64) DRAWSEG++; } }
             break; }
         case M_PAUSE: render_frame(&R, S.cam, 0); hud(&R, SV.units, S.cam); dim_box(80, 70, 160, 80); { static const char *PI[] = { "RESUME", "RESTART", "QUIT" }; txt_c(160, 78, "PAUSED", art_rgb(31, 30, 6), 2); for (int i = 0; i < 3; i++) txt_c(160, 104 + i * 14, PI[i], i == S.sel ? art_rgb(31, 30, 6) : art_rgb(24, 26, 30), 1); }
             if (PR(B_UP)) S.sel = (S.sel + 2) % 3; if (PR(B_DOWN)) S.sel = (S.sel + 1) % 3; if (PR(B_START) || (PR(B_A) && S.sel == 0)) S.mode = M_RACE;
-            else if (PR(B_A) && S.sel == 1) begin_race_from_menu(); else if (PR(B_A) && S.sel == 2) { S.mode = M_MENU; mus_on = 0; }
+            else if (PR(B_A) && S.sel == 1) begin_race_from_menu(); else if (PR(B_A) && S.sel == 2) { S.mode = M_MENU; nrm_song(SONG_LOUNGE); }
             break;
         case M_RESULT: draw_result();
             if (PR(B_B)) { begin_race_from_menu(); }

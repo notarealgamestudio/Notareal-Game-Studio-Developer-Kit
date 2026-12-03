@@ -13,7 +13,12 @@ N64_CFLAGS += -Wno-misleading-indentation -Wno-unused-variable -Wno-unused-funct
 NOTAREAL_KIT ?= $(abspath ../../../n64)
 all: nr_cruise64.z64
 include $(NOTAREAL_KIT)/notareal.mk
-$(BUILD_DIR)/nr_cruise64.dfs: filesystem/nr_logo.sprite
+MUS_WAVS := $(wildcard assets/mus_*.wav)
+MUS_COPY := $(patsubst assets/%.wav,filesystem/%.wav,$(MUS_WAVS))
+filesystem/mus_%.wav: assets/mus_%.wav
+	@mkdir -p $(dir $@)
+	cp $< $@
+$(BUILD_DIR)/nr_cruise64.dfs: filesystem/nr_logo.sprite $(MUS_COPY)
 $(BUILD_DIR)/nr_cruise64.elf: $(BUILD_DIR)/source/main.o $(BUILD_DIR)/source/nrg_data.o $(NOTAREAL_OBJS)
 nr_cruise64.z64: N64_ROM_TITLE="NOTAREAL CRUISE 64"
 nr_cruise64.z64: $(BUILD_DIR)/nr_cruise64.dfs

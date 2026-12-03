@@ -7,6 +7,7 @@
 #include <stdint.h>
 #ifndef WR64_H
 typedef uint16_t u16;
+typedef uint32_t u32;
 #endif
 #define SW 320
 #define SH 240
@@ -22,7 +23,7 @@ static u16 shade(u16 c, int f) {
 }
 typedef struct { float x, y, z; } V3;
 /* depth buffer (1/z, bigger = nearer) used only while the wrestlers are drawn, so limbs and torsos overlap correctly without a painter's sort */
-static float zbuf[SW * SH]; static int zmode;
+static uint32_t zbuf[SW * SH]; static int zmode;
 static void zclear(void) { memset(zbuf, 0, sizeof zbuf); }
 static float camx, camy, camz, cyaw, cpit;
 static float Rx, Ry, Rz, Ux, Uy, Uz, Fx, Fy, Fz;
@@ -42,7 +43,7 @@ static int project(V3 p, int *sx, int *sy, float *z) {
     *sy = SH / 2 - (int)(y * FOC / zz);
     *z = zz; return 1;
 }
-static void fill_poly(V3 *p, int n, u16 col) {
+static void fill_poly_raw(V3 *p, int n, u16 col) {
     V3 q[26]; int m = 0;
     for (int i = 0; i < n; i++) {
         V3 a = p[i], b = p[(i + 1) % n];
@@ -76,13 +77,14 @@ static void fill_poly(V3 *p, int n, u16 col) {
     }
     for (int y = miny; y <= maxy; y++) {
         int a = lo[y], b = hi[y]; if (a > b) continue; if (a < 0) a = 0; if (b >= SW) b = SW - 1;
-        u16 *row = fb + y * SW; for (int x = a; x <= b; x++) row[x] = col;
+        u16 *row = fb + y * SW;
+        for (int x = a; x <= b; x++) row[x] = col;
     }
 }
 /* A textured convex polygon: p[i] world positions with uv[i] = {u, v} (u wraps) into a tw x th RGB555 texture (0 = clear),
  * lit[i] (0..31) the light at each vertex.  Clipped to the near plane carrying u/v/lit, then filled with perspective-correct
  * interpolation (u/z, v/z, 1/z) and Gouraud light. */
-static void fill_poly_tex(const V3 *p, const float (*uv)[2], const int *lit, int n, const u16 *tex, int tw, int th) {
+static void fill_poly_tex_raw(const V3 *p, const float (*uv)[2], const int *lit, int n, const u16 *tex, int tw, int th) {
     float q[26][6]; int m = 0;
     for (int i = 0; i < n; i++) {
         int j = (i + 1) % n; V3 a = p[i], b = p[j];
@@ -111,15 +113,46 @@ static void fill_poly_tex(const V3 *p, const float (*uv)[2], const int *lit, int
         }
         if (xr < xl) continue; int xa = (int)ceilf(xl - 0.5f), xb = (int)floorf(xr - 0.5f); if (xa < 0) xa = 0; if (xb >= SW) xb = SW - 1;
         float span = xr - xl; if (span < 0.001f) span = 0.001f; u16 *row = fb + y * SW;
-        for (int x = xa; x <= xb; x++) {
-            float t = (x + 0.5f - xl) / span, i0 = al[0] + (ar[0] - al[0]) * t, u = (al[1] + (ar[1] - al[1]) * t) / i0, v = (al[2] + (ar[2] - al[2]) * t) / i0; int lt = (int)(al[3] + (ar[3] - al[3]) * t);
-            int tx = (int)floorf(u * tw) % tw, ty = (int)floorf(v * th); if (tx < 0) tx += tw; if (ty < 0) ty = 0; if (ty >= th) ty = th - 1;
-            u16 c = tex[ty * tw + tx]; if (c) { if (zmode) { int zi = y * SW + x; if (i0 < zbuf[zi] * 0.997f) continue; zbuf[zi] = i0; } if (lt < 0) lt = 0; if (lt > 31) lt = 31; row[x] = shade(c, lt); }
+        {   /* perspective-correct every 8 pixels (2 divides), then pure integer stepping: no per-pixel divide, float->int or modulo */
+            float dt = 1.0f / span, t0 = (xa + 0.5f - xl) * dt;
+            float i0a = al[0] + (ar[0] - al[0]) * t0, ua = al[1] + (ar[1] - al[1]) * t0, va = al[2] + (ar[2] - al[2]) * t0;
+            float di = (ar[0] - al[0]) * dt, du = (ar[1] - al[1]) * dt, dv = (ar[2] - al[2]) * dt;
+            int lf = (int)((al[3] + (ar[3] - al[3]) * t0) * 256.0f), dlf = (int)((ar[3] - al[3]) * dt * 256.0f);
+            const int TWF = tw << 16; const float TW16 = (float)tw * 65536.0f, TH16 = (float)th * 65536.0f;
+            float rz = 1.0f / i0a, uA = ua * rz, vA = va * rz;
+            const float ZS = 16777216.0f * 16.0f; int dzf = (int)(di * ZS);
+            for (int x = xa; x <= xb; ) {
+                int xe = x + 8; if (xe > xb + 1) xe = xb + 1; int cnt = xe - x;
+                float ie = i0a + di * cnt, ue = ua + du * cnt, ve = va + dv * cnt, rze = 1.0f / ie, uB = ue * rze, vB = ve * rze, icnt = 1.0f / (float)cnt;
+                float uw = uA - (float)(int)uA; if (uw < 0) uw += 1.0f;
+                int fu = (int)(uw * TW16), fv = (int)(vA * TH16), sfu = (int)((uB - uA) * icnt * TW16), sfv = (int)((vB - vA) * icnt * TH16);
+                uint32_t zf = (uint32_t)(i0a * ZS);
+                if (fu >= TWF) fu -= TWF; if (fu < 0) fu += TWF;
+                if (zmode) {
+                    for (; x < xe; x++, fu += sfu, fv += sfv, lf += dlf, zf += dzf) {
+                        if (fu >= TWF) fu -= TWF; else if (fu < 0) fu += TWF;
+                        int ty = fv >> 16; if (ty < 0) ty = 0; else if (ty >= th) ty = th - 1;
+                        u16 c = tex[ty * tw + (fu >> 16)]; if (!c) continue;
+                        uint32_t *zp = zbuf + y * SW + x; uint32_t zo = *zp; if (zf < zo - (zo >> 8)) continue; *zp = zf;
+                        int lt = lf >> 8; if (lt < 0) lt = 0; else if (lt > 31) lt = 31;
+                        u32 rb = ((c & 0x7C1Fu) * lt >> 5) & 0x7C1Fu, g = ((c & 0x03E0u) * lt >> 5) & 0x03E0u; row[x] = (u16)(0x8000u | rb | g);
+                    }
+                } else {
+                    for (; x < xe; x++, fu += sfu, fv += sfv, lf += dlf) {
+                        if (fu >= TWF) fu -= TWF; else if (fu < 0) fu += TWF;
+                        int ty = fv >> 16; if (ty < 0) ty = 0; else if (ty >= th) ty = th - 1;
+                        u16 c = tex[ty * tw + (fu >> 16)]; if (!c) continue;
+                        int lt = lf >> 8; if (lt < 0) lt = 0; else if (lt > 31) lt = 31;
+                        u32 rb = ((c & 0x7C1Fu) * lt >> 5) & 0x7C1Fu, g = ((c & 0x03E0u) * lt >> 5) & 0x03E0u; row[x] = (u16)(0x8000u | rb | g);
+                    }
+                }
+                i0a = ie; ua = ue; va = ve; uA = uB; vA = vB;
+            }
         }
     }
 }
 /* A smooth-shaded convex polygon: lit[i] (0..31) at each vertex is interpolated across it, so rounded limbs shade smoothly instead of in flat facets. */
-static void fill_poly_gouraud(const V3 *p, const int *lit, int n, u16 col) {
+static void fill_poly_gouraud_raw(const V3 *p, const int *lit, int n, u16 col) {
     float q[26][4]; int m = 0;
     for (int i = 0; i < n; i++) {
         int j = (i + 1) % n; V3 a = p[i], b = p[j];
@@ -144,11 +177,18 @@ static void fill_poly_gouraud(const V3 *p, const int *lit, int n, u16 col) {
                 if (xx < xl) { xl = xx; ll = l; zl = iz; } if (xx > xr) { xr = xx; lr = l; zr = iz; } } }
         if (xr < xl) continue; int xa = (int)ceilf(xl - 0.5f), xb = (int)floorf(xr - 0.5f); if (xa < 0) xa = 0; if (xb >= SW) xb = SW - 1;
         float span = xr - xl; if (span < 0.001f) span = 0.001f; u16 *row = fb + y * SW;
-        for (int x = xa; x <= xb; x++) { float t = (x + 0.5f - xl) / span; int l = (int)(ll + (lr - ll) * t); if (l < 0) l = 0; if (l > 32) l = 32;
-            if (zmode) { int zi = y * SW + x; float iz = zl + (zr - zl) * t; if (iz < zbuf[zi] * 0.997f) continue; zbuf[zi] = iz; }
-            row[x] = shade(col, l); }
+        { float dt = 1.0f / span, t = (xa + 0.5f - xl) * dt; int lf = (int)((ll + (lr - ll) * t) * 256.0f), dlf = (int)((lr - ll) * dt * 256.0f);
+          const float ZS = 16777216.0f * 16.0f; uint32_t zf = (uint32_t)((zl + (zr - zl) * t) * ZS); int dzf = (int)((zr - zl) * dt * ZS);
+          uint32_t *zr0 = zbuf + y * SW;
+          for (int x = xa; x <= xb; x++, lf += dlf, zf += dzf) {
+            if (zmode) { uint32_t zo = zr0[x]; if (zf < zo - (zo >> 8)) continue; zr0[x] = zf; }
+            int li = lf >> 8; if (li < 0) li = 0; else if (li > 32) li = 32;
+            u32 rb = ((col & 0x7C1Fu) * li >> 5) & 0x7C1Fu, g = ((col & 0x03E0u) * li >> 5) & 0x03E0u; row[x] = (u16)(0x8000u | rb | g); } }
     }
 }
+static void fill_poly(V3 *p, int n, u16 col) { fill_poly_raw(p, n, col); }
+static void fill_poly_tex(const V3 *p, const float (*uv)[2], const int *lit, int n, const u16 *tex, int tw, int th) { fill_poly_tex_raw(p, uv, lit, n, tex, tw, th); }
+static void fill_poly_gouraud(const V3 *p, const int *lit, int n, u16 col) { fill_poly_gouraud_raw(p, lit, n, col); }
 static void obox(float cx, float cy, float cz, float hx, float hy, float hz, float yaw, float tilt, u16 col) {
     V3 v[8]; float cyw = cosf(yaw), syw = sinf(yaw), ct = cosf(tilt), st = sinf(tilt);
     for (int i = 0; i < 8; i++) {
@@ -159,8 +199,16 @@ static void obox(float cx, float cy, float cz, float hx, float hy, float hz, flo
     }
     static const int F[6][4] = { { 4, 5, 7, 6 }, { 0, 2, 3, 1 }, { 1, 3, 7, 5 }, { 0, 4, 6, 2 }, { 2, 6, 7, 3 }, { 0, 1, 5, 4 } };
     static const int L[6] = { 30, 18, 26, 22, 16, 28 };
+    float mx = cx - camx, my = cy - camy, mz = cz - camz;   /* box centre relative to the eye */
     for (int f = 0; f < 6; f++) {
         V3 q[4]; for (int k = 0; k < 4; k++) q[k] = v[F[f][k]];
+        /* back-face cull: a face of a convex box that points away from the eye is always hidden behind the near faces */
+        float e1x = q[1].x - q[0].x, e1y = q[1].y - q[0].y, e1z = q[1].z - q[0].z, e2x = q[3].x - q[0].x, e2y = q[3].y - q[0].y, e2z = q[3].z - q[0].z;
+        float nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+        float fcx = (q[0].x + q[2].x) * .5f - cx, fcy = (q[0].y + q[2].y) * .5f - cy, fcz = (q[0].z + q[2].z) * .5f - cz;   /* outward direction */
+        if (nx * fcx + ny * fcy + nz * fcz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+        /* eye relative to the face centre: (cam - face) = -(mx..) - fc */
+        if (nx * (-mx - fcx) + ny * (-my - fcy) + nz * (-mz - fcz) <= 0) continue;
         fill_poly(q, 4, shade(col, L[f]));
     }
 }

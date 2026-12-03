@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "nrg.h"
+#include "../../../shared/nr_panel.h"
 
 extern const unsigned char nr_gamedata[];
 void snd_input(void);
@@ -391,6 +392,7 @@ static void draw(void)
     }
 }
 
+static const char *const NRP_LINES[] = { "LEFT RIGHT: RUN", "A: JUMP", "COLLECT 3 KEYS TO OPEN THE DOOR" };
 int main(void)
 {
     defaultExceptionHandler();
@@ -398,9 +400,9 @@ int main(void)
     videoSetMode(MODE_5_2D); vramSetBankA(VRAM_A_MAIN_BG);
     int bg = bgInit(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     fb = (u16 *)bgGetGfxPtr(bg);
-    videoSetModeSub(MODE_0_2D); setBackdropColorSub(RGB15(2, 3, 8));
+    nrp_init();
     soundEnable();
-    load(); new_game();
+    load(); nrp_panel(title, NRP_LINES, 3, "START: NEW GAME WHEN OVER"); new_game();
     for (;;) {
         draw();
         present();

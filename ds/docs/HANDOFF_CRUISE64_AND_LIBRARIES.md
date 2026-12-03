@@ -23,7 +23,7 @@ Steve (Traplord Skybaby) is building the **Notareal Game Studio Developer Kit**:
 
 ## 4. Not tested / open
 - Real hardware (RG DS Plus) speed and behaviour; power-cycle save persistence; the "erase save" option; sound by ear.
-- Convenience Store 64: the red band at the bottom of the screen is still unreproduced (needs a photo or description from the user). DS games reported with no floor tiles (not worked on in this stretch).
+- Convenience Store 64: the red band at the bottom was fixed on 2 Dec 2026 by switching to the 32-bit display (`engine/fbtest` mode 6; `n64/nr_present32.h`; the store build can blit with the RDP; Joy: `n64-16bit-display-misdecode`; not re-observed in the emulator). DS games reported with no floor tiles (not worked on in this stretch).
 - Cruise 64: no editor tab in the kit yet, car models are boxy, adaptive quality thresholds are untuned on hardware.
 - The user is testing the Cruise 64 ROM on the device now; wait for his report before changing performance settings. If slow: lower the `DRAWSEG` start in `start_race` (`main.c`) or traffic count.
 - Next planned: make each working engine into a full designed game (the user names a style/reference per engine); PSX Mr. Domino level; improve skate engines (DS and N64 Tony Soprano games).

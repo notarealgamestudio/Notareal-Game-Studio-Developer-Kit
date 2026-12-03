@@ -124,4 +124,4 @@ Stick or D-pad steer, A accelerate, B brake, Z nitro, R drift, C-up change camer
 
 ## 11. Honest status
 
-Tested in the emulator: boot, title, menus, car select, story card, countdown, race on stages 0, 2, 3, 5, 7 with fog/weather/sprites, HUD, pause, result, options changes, ending screen, patched data. Host: 8-stage bot races and 17 data checks. NOT tested: real hardware speed, power-cycle save persistence, erase save, sound by ear, the red band in Convenience Store 64.
+Tested in the emulator: boot, title, menus, car select, story card, countdown, race on stages 0, 2, 3, 5, 7 with fog/weather/sprites, HUD, pause, result, options changes, ending screen, patched data. Host: 8-stage bot races and 17 data checks. NOT tested: real hardware speed, power-cycle save persistence, erase save, sound by ear (the Convenience Store 64 red band was fixed 2 Dec 2026 by the 32-bit display, see `n64-16bit-display-misdecode`).

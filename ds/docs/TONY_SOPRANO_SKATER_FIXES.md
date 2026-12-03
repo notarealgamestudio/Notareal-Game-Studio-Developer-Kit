@@ -21,7 +21,7 @@ Intro: Tony grinds the rim of the Soprano pool while ducks fly off, cut to him c
 
 ## How it was checked, and what was not
 Checked: `make -C engine/skate3d`, `build_soprano.js` verify (sections incl. MUSC, 34,864/65,536 B), DeSmuME screenshots of the pool shot, club shot, press-start, menu and level 1, and the ARM7 mailbox (wr advances, rd catches up, backlog 0 over 600 frames).
-Not checked: audio by ear (headless emulator), levels 2-4 far-wall dressing and tints in-game, real hardware. Moveset still lacks revert, wallride and lip tricks. The N64 skate build has none of this and still has the red band at the bottom of the screen.
+Not checked: audio by ear (headless emulator), levels 2-4 far-wall dressing and tints in-game, real hardware. Moveset still lacks revert, wallride and lip tricks. The N64 skate build has none of this; its bottom red band was the same 16-bit framebuffer mis-decode on the stock core and is fixed by the shared 32-bit display (`n64/nr_present32.h`, 2 Dec 2026) — not re-checked on the device.
 
 ## Reusable lessons
 - If a DS 3D object appears tiny, mirrored or in the wrong place, look for coordinates over 32 m (x0.25).

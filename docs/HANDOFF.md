@@ -365,8 +365,11 @@ Other things that are not verified, in the owner's own terms:
 - No real hardware: RG DS Plus speed and behaviour, power-cycle save persistence, the "erase save" option, and
   sound by ear are all unmeasured. Cruise 64 is roughly 12 fps **in the emulator** after the RDP rewrite
   (about 4 fps before); no hardware number exists.
-- Convenience Store 64: the red band at the bottom of the screen is still unreproduced; needs a photo or
-  description from the owner.
+- ~~Convenience Store 64 red band at the bottom of the screen~~ — fixed 2 Dec 2026 by switching to the
+  32-bit display: `engine/fbtest` mode 6 (32BPP) displayed correctly while the 16-bit modes did not, so each
+  game converts its own 16-bit colour buffer to a 32-bit surface (`n64/nr_present32.h`; the store build can
+  blit it with the RDP). Joy: `n64-16bit-display-misdecode`, `n64-cpu-framebuffer-flush`. Not re-observed in
+  the emulator: the WebAssembly cores decode 16-bit correctly.
 - DS games reported with no floor tiles (separate from the audit fix in `6740df00`).
 - Cruise 64 has no editor tab in the kit yet, the car models are boxy, and the adaptive-quality thresholds are
   untuned on hardware.
@@ -423,7 +426,7 @@ CI (`.github/workflows/devkit.yml`) runs the kit suites plus the DS build, DeSmu
 3. **Customisation, engine by engine** (the always-on workstream): a Cruise 64 editor tab (cars, stages,
    track pieces, weather, rivals, story — the data already exists in `nrcruise64.js`), then the same treatment
    for wrestling 64 and the skate engines.
-4. **DS floor tiles bug**, then Convenience Store 64's red band when the owner can describe it.
+4. **DS floor tiles bug** (the Convenience Store 64 red band is done — see §5).
 5. **Then** the bigger plan already recorded in `docs/FOUR_GAME_HANDOFFS.md` (Berea maps, Overwatch campaign,
    DS 3D town for Bracelets).
 

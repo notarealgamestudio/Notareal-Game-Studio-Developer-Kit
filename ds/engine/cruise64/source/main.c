@@ -55,7 +55,9 @@ static void poll_input(void) {
 #include "../../../../n64/nr_softmix.h"
 static float eng_rpm, eng_thr, snd_skid, snd_dirt;
 static void mus_start(int theme, int tod) {
-    int s = SONG_OPEN; (void)tod;
+    int s = SONG_OPEN; (void)tod; const CrStage *cs = &G.stages[S.stage];
+    nrm_sfxvol(cs->sfxVol * 256 / 100);
+    if (cs->song >= 1 && cs->song <= NSONGS) { nrm_song(cs->song - 1); return; }
     if (theme == TH_DESERT || theme == TH_SAHARA) s = SONG_DUST; else if (theme == TH_MOUNTAIN || theme == TH_ALPS) s = SONG_SWITCH; else if (theme == TH_CITY || theme == TH_NEON) s = SONG_NEON;
     nrm_song(s); }
 static void beep(int hz, int ch, int len) { (void)ch; (void)len; nrm_sfx(INS_blip, hz / 880.0f, 150); }
@@ -65,7 +67,7 @@ static void snd_update(int racing) {   /* once a frame: engine pitch follows rpm
         nrm_loop(1, INS_whine, 0.5f + eng_rpm * 2.2f, eng_rpm > 0.3f ? (int)(eng_rpm * 34) : 0);
         nrm_loop(2, INS_skid, 1.0f + eng_rpm * 0.15f, (int)(snd_skid * 150));
         nrm_loop(3, INS_dirt, 0.8f + eng_rpm * 0.8f, (int)(snd_dirt * 130));
-        nrm_musvol(185); }
+        nrm_musvol(185 * G.stages[S.stage].musVol / 100); }
     else { for (int c = 0; c < NRM_LOOPS; c++) nrm_loop(c, INS_engine, 1.0f, 0); nrm_musvol(256); } }
 static void snd_events(unsigned ev) {
     if (ev & EV_WRECK) { nrm_sfx(INS_crash_big, 1.0f, 300); nrm_sfx(INS_thud, 0.7f, 260); }

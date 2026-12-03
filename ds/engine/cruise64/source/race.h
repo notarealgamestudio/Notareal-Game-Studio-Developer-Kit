@@ -92,7 +92,7 @@ static void racer_step(Race *R, Racer *r, const Drive *in, float dt) {
             r->s += r->v * dt; r->d += r->vd * dt; r->y = fmaxf(0.0f, 0.5f * sinf(fclampf(r->crash_t, 0, 1.0f) * 3.14f)) * fminf(1.0f, r->impact / 20.0f);
             if (R->st && (R->T->p[(int)(r->s / CR_DS) < 0 ? 0 : (int)(r->s / CR_DS)].flags & (F_WALLS | F_TUNNEL | F_BRIDGE))) { float hw = w * 0.5f + 0.4f; if (r->d > hw) { r->d = hw; r->vd = 0; } if (r->d < -hw) { r->d = -hw; r->vd = 0; } }
             if (r->crash_t <= 0) {              /* stopped: nose points off to one side, engine stalled, no control until it restarts */
-                r->crashed = 0; r->wreck = 0; r->inv_t = 0.9f; r->stall = 0.9f + r->impact * 0.015f; r->v *= 0.3f; r->vd = 0; r->roll = r->pitch = r->flip_p = r->flip_r = 0; r->y = 0; r->vy = 0; r->air = 0; r->th = 0; r->slip = 0; r->vd_last = 0;
+                r->crashed = 0; r->wreck = 0; r->inv_t = 0.9f; r->stall = (0.9f + r->impact * 0.015f) * R->st->stallPct * 0.01f; r->v *= 0.3f; r->vd = 0; r->roll = r->pitch = r->flip_p = r->flip_r = 0; r->y = 0; r->vy = 0; r->air = 0; r->th = 0; r->slip = 0; r->vd_last = 0;
                 float a = fmodf(r->yaw, 6.2832f); if (a > 3.1416f) a -= 6.2832f; if (a < -3.1416f) a += 6.2832f; r->yaw = r->wdir * fclampf(fabsf(a), 0.45f, 0.95f);       /* the nose points toward the clear side: steer and drive off */
                 if (r->human) race_msg(R, "RECOVER - HOLD A", 2.2f);
             }
@@ -162,22 +162,22 @@ static void racer_step(Race *R, Racer *r, const Drive *in, float dt) {
      * hard edges (barriers, tunnel and bridge walls, rock faces) wreck the player when hit steeply or fast; shallow hits scrape along them.
      * The edge of a cliff-over-water stretch drops the car into the water (put back on the road).  Trees, rocks, lamps, signs and buildings
      * come from the same generator the renderer draws (scen.h), so everything you can see at the roadside is really there. */
-    {   int ip = (int)(r->s / CR_DS); if (ip < 0) ip = 0; if (ip > T->n - 2) ip = T->n - 2; const TrSample *sm = &T->p[ip];
+    {   int ip = (int)(r->s / CR_DS); if (ip < 0) ip = 0; if (ip > T->n - 2) ip = T->n - 2; const TrSample *sm = &T->p[ip]; float wp = R->st->wreckPct * 0.01f;
         int hardw = (flags & (F_WALLS | F_TUNNEL | F_BRIDGE)) != 0;
         for (int sd = -1; sd <= 1; sd += 2) {
             int sc = sd < 0 ? (sm->scen & 15) : (sm->scen >> 4); float wl = half + 15.0f; int hard = 0, fall = 0;
             if (hardw) { wl = half + ((flags & F_BRIDGE) ? 0.3f : 0.4f); hard = 1; }
-            else if (sc == 4) { wl = half + 1.1f; hard = 1; }          /* rock face starts one metre past the road edge */
+            else if (sc == 4 && R->st->solid) { wl = half + 1.1f; hard = 1; }          /* rock face starts one metre past the road edge */
             else if (sc == 5) { wl = half + 2.8f; fall = 1; }          /* shoulder, then the drop to the water */
             float beyond = sd * r->d;
             if (beyond <= wl) continue;
             if (fall) { if (r->human && !r->air) { racer_crash(R, r); if (r->crashed) race_msg(R, "OFF THE EDGE!", 1.6f); } else r->d = sd * wl; continue; }
             float closing = sd * r->vd; r->d = sd * wl;
-            if (hard && r->human && (closing > 9.5f || (r->v > 24.0f && closing > 7.0f))) { racer_wreck(R, r, fmaxf(closing * 1.4f, closing + r->v * 0.12f), -(float)sd, 0); continue; }
+            if (hard && r->human && R->st->wreckPct && (closing * wp > 9.5f || (r->v > 24.0f && closing * wp > 7.0f))) { racer_wreck(R, r, fmaxf(closing * 1.4f, closing + r->v * 0.12f), -(float)sd, 0); continue; }
             if (closing > 0) { r->vd = -r->vd * 0.35f; r->yaw *= 0.5f; r->th = -r->th * 0.35f; }
             r->v *= (1.0f - 0.9f * dt * 6.0f); r->scrape = 0.3f; R->events |= r->human ? EV_SCRAPE : 0;
         }
-        if (r->human && !r->air && r->v > 0.5f) {
+        if (r->human && R->st->solid && !r->air && r->v > 0.5f) {
             unsigned seed = R->st->seed * 7u + 3u;
             for (int i = ip - 1; i <= ip + 2; i++) { if (i < 0 || i >= T->n) continue;
                 for (int sd = -1; sd <= 1; sd += 2) { ScObj ob[6]; int no = scen_objs(&T->p[i], i, sd, R->st->theme, seed, ob);
@@ -186,7 +186,7 @@ static void racer_step(Race *R, Racer *r, const Drive *in, float dt) {
                         float ds = r->s - ob[k].s, dd = r->d - ob[k].d, px = rad + 2.0f - fabsf(ds), py = rad + 0.95f - fabsf(dd);
                         if (px <= 0 || py <= 0) continue;
                         float closing = px < py ? r->v * cosf(r->th) : fabsf(r->vd);      /* speed into the face you actually hit: head-on = forward speed, side-swipe = sideways speed */
-                        if (closing > 9.0f) racer_wreck(R, r, closing, dd >= 0 ? 1.0f : -1.0f, px < py);
+                        if (R->st->wreckPct && closing * wp > 9.0f) racer_wreck(R, r, closing, dd >= 0 ? 1.0f : -1.0f, px < py);
                         else { r->v *= 0.5f; R->events |= r->human ? EV_BUMP : 0; }
                         if (px < py) { r->s += ds >= 0 ? px + 0.05f : -(px + 0.05f); } else { r->d += dd >= 0 ? py + 0.05f : -(py + 0.05f); r->vd = dd >= 0 ? fabsf(r->vd) * 0.3f : -fabsf(r->vd) * 0.3f; }
                     } } }

@@ -48,7 +48,7 @@ function cruiseTab(main) {
             el('button', { class: 'mini alt', onclick: () => { if (D.cars.length < 2) return notify('Keep at least two cars.'); D.cars.splice(ci, 1); cruiseSel.car = Math.max(0, ci - 1); touch(); } }, 'Remove this car'))));
 
     /* ---- stages ---- */
-    const st = D.stages[si] || D.stages[0];
+    const st = D.stages[si] || D.stages[0]; Object.keys(C.RULE_DEFAULTS).forEach(k => { if (st[k] == null) st[k] = C.RULE_DEFAULTS[k]; });
     const pieceRow = (p, k) => el('div', { class: 'row wrap' }, el('b', { style: 'min-width:52px' }, '#' + k),
         ...['length', 'curve', 'hill', 'flags', 'scenery'].map((lab, j) => el('label', { title: j === 3 ? 'ramp 1, gap 2, tunnel 4, bridge 8, walls 16, checkpoint 32, narrow 64' : (j === 4 ? 'left + right × 16, one of ' + C.SCENERY.length + ' kinds each' : '') }, lab + ' ',
             el('input', { type: 'number', value: p[j], style: 'width:64px', onchange: e => { p[j] = Math.round(+e.target.value || 0); touch(); } }))),
@@ -61,6 +61,11 @@ function cruiseTab(main) {
             num('Traffic', st, 'traffic', 0, 9), num('Rival car', st, 'rival', 0, Math.max(0, D.cars.length - 1), 'number of the car the rival drives'),
             num('Rival speed', st, 'rivalSpeed', 30, 120), num('Start time', st, 'time0', 20, 250, 'seconds on the clock at the start'),
             num('Checkpoint adds', st, 'timeCheck', 10, 120, 'seconds a checkpoint adds'), num('Road width', st, 'width', 6, 20)),
+        el('div', { class: 'row wrap' }, el('b', { style: 'min-width:90px' }, 'Rules + sound'),
+            pick('Song', st, 'song', C.SONGS), pick('Solid roadside', st, 'solid', ['Off: drive through scenery', 'On: cliffs and objects are solid'], true),
+            num('Wreck sensitivity %', st, 'wreckPct', 0, 200, '100 = standard, higher wrecks on lighter hits, 0 = never wreck (bounce only)'),
+            num('Stall after wreck %', st, 'stallPct', 0, 200, 'how long the engine stays dead after a wreck, 100 = standard'),
+            num('Music volume %', st, 'musVol', 0, 200), num('Sound volume %', st, 'sfxVol', 0, 200)),
         para('Intro (shows before the race)', st, 'intro', C.STORY_INTRO - 1), para('Outro (shows after it)', st, 'outro', C.STORY_OUTRO - 1),
         el('div', { class: 'row wrap' }, el('b', {}, 'Road: ' + st.pieces.length + ' of ' + C.MAX_PIECES + ' pieces, ' + Math.round(C.stageLength(st) / 1000) + ' km'),
             ...[['+ straight', [20, 0, 0, 0, 0]], ['+ curve', [20, 24, 0, 0, 0]], ['+ hill', [16, 0, 12, 0, 0]], ['+ ramp', [8, 0, 0, C.FLAGS.RAMP, 0]], ['+ gap jump', [7, 0, 0, C.FLAGS.GAP, 0]], ['+ checkpoint', [20, 0, 0, C.FLAGS.CHECK, 0]]]

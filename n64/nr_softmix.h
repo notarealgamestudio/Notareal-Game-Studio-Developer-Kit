@@ -24,6 +24,8 @@ typedef struct { const short *d; unsigned len, pos, inc; int v, tv; short inst; 
 static NrmVoice nrm_vc[MUS_NCH]; static NrmSfx nrm_sx[NRM_SFX]; static NrmLoop nrm_lp[NRM_LOOPS];
 static short *nrm_pcm[NINST]; static unsigned nrm_plen[NINST];
 static volatile int nrm_want = -1; static int nrm_cur = -1, nrm_ev, nrm_step, nrm_acc, nrm_left, nrm_mv = 256, nrm_ok; static unsigned nrm_clock;
+static int nrm_sv = 256;
+static void nrm_sfxvol(int v) { nrm_sv = v < 0 ? 0 : v > 512 ? 512 : v; }   /* sfx + engine master (256 = 100%) */
 static void nrm_musvol(int v) { nrm_mv = v < 0 ? 0 : v > 256 ? 256 : v; }
 static void nrm_song(int id) { nrm_want = id; }
 static float nrm_hz(int note) {
@@ -52,11 +54,11 @@ static void nrm_sfx(int inst, float ratio, int vol) {
     if (!nrm_ok || inst < 0 || inst >= NINST || !nrm_pcm[inst]) return;
     int k = 0; unsigned best = 0; for (int i = 0; i < NRM_SFX; i++) { if (!nrm_sx[i].on) { k = i; best = ~0u; break; } unsigned a = nrm_clock - nrm_sx[i].age; if (a >= best) { best = a; k = i; } }
     NrmSfx *s = &nrm_sx[k]; if (ratio > 4.7f) ratio = 4.7f; if (ratio < 0.2f) ratio = 0.2f;
-    s->d = nrm_pcm[inst]; s->len = nrm_plen[inst]; s->pos = 0; s->inc = (unsigned)(ratio * 16000.0f / MUS_RATE * 65536.0f); s->v = vol; s->age = nrm_clock++; s->on = 1; }
+    s->d = nrm_pcm[inst]; s->len = nrm_plen[inst]; s->pos = 0; s->inc = (unsigned)(ratio * 16000.0f / MUS_RATE * 65536.0f); s->v = vol * nrm_sv >> 8; s->age = nrm_clock++; s->on = 1; }
 static void nrm_loop(int ch, int inst, float ratio, int vol) {
     if (!nrm_ok || ch < 0 || ch >= NRM_LOOPS || inst < 0 || inst >= NINST || !nrm_pcm[inst]) return;
     NrmLoop *l = &nrm_lp[ch]; if (l->inst != inst + 1 && vol > 0) { l->inst = (short)(inst + 1); l->d = nrm_pcm[inst]; l->len = nrm_plen[inst]; l->pos = 0; l->v = 0; }
-    if (ratio > 4.7f) ratio = 4.7f; if (ratio < 0.2f) ratio = 0.2f; l->inc = (unsigned)(ratio * 16000.0f / MUS_RATE * 65536.0f); l->tv = vol < 0 ? 0 : vol; }
+    if (ratio > 4.7f) ratio = 4.7f; if (ratio < 0.2f) ratio = 0.2f; l->inc = (unsigned)(ratio * 16000.0f / MUS_RATE * 65536.0f); l->tv = vol < 0 ? 0 : vol * nrm_sv >> 8; }
 static void nrm_blocks(short *out, size_t n) {
     size_t done = 0;
     while (done < n) {

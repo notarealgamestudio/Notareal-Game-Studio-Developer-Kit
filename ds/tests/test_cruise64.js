@@ -20,6 +20,10 @@ ok(G.cars.length === 10 && G.stages.length === 8, 'parse counts');
 ok(G.cars[0].name === C.CARS[0].name && G.cars[0].top === C.CARS[0].top, 'car round trip');
 ok(G.cars[8].unlock === 1 && G.cars[9].unlock === 2, 'unlock rules round trip');
 ok(JSON.stringify(G.stages[3].pieces) === JSON.stringify(C.STAGES[3].pieces), 'track pieces round trip');
+ok(G.stages[0].song === 0 && G.stages[0].solid === 1 && G.stages[0].wreckPct === 100 && G.stages[0].musVol === 100, 'rules default to standard when unset');
+{ const H = JSON.parse(JSON.stringify(C.DEFAULT)); Object.assign(H.stages[1], { song: 3, solid: 0, wreckPct: 0, stallPct: 150, musVol: 40, sfxVol: 0 });
+  const b2 = C.parse(C.encode(H)); const r = b2.stages[1];
+  ok(r.song === 3 && r.solid === 0 && r.wreckPct === 0 && r.stallPct === 150 && r.musVol === 40 && r.sfxVol === 0, 'song / solid / wreck / stall / volume rules round trip (incl. 0%)'); }
 ok(G.stages[7].name === C.STAGES[7].name && G.stages[2].weather === C.STAGES[2].weather, 'stage settings round trip');
 /* editing: a changed car and a longer track survive */
 const E = JSON.parse(JSON.stringify(C.DEFAULT)); E.title = 'Test Race'; E.cars[1].name = 'Edited'; E.cars[1].top = 77; E.stages[0].pieces.push([6, 20, 0, 0, 0x22]); E.stages[0].intro = 'Hello road.';

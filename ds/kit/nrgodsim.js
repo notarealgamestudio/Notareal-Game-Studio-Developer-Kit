@@ -25,22 +25,35 @@
     const COST = [.02, .05, .1, .18, .3, .5], RATE = [1, 2, 4, 7, 12, 20];
     G.goal = s => { const g = 100 * Math.pow(4.2, s), p = Math.pow(10, Math.floor(Math.log10(g)) - 1); return Math.round(g / p) * p; };
     G.stageData = (s, cfg = {}) => { const goal = G.goal(s), pace = Math.max(1, Math.min(1000, Math.round(+(cfg.pace == null ? 25 : cfg.pace) || 25))), R = goal / pace, sum = RATE.reduce((a, b) => a + b, 0); return { goal, click: Math.max(1, Math.round(goal / 500)), ups: COST.map((c, k) => ({ cost: Math.max(5, Math.round(goal * c)), auto: Math.max(1, Math.round(R * RATE[k] / sum)) })) }; };
+    /* the whole game as editable data: the built-in tables with the project's overrides (P.godsim.data, sparse) laid over them. Everything the ROM shows or paces comes out of here. */
+    G.resolve = P => {
+        const cfg = (P && P.godsim && P.godsim.cfg) || {}, ov = (P && P.godsim && P.godsim.data) || {}, S = G.STAGES, num = (v, d, lo, hi) => (v == null || v === '' || isNaN(+v)) ? d : Math.max(lo, Math.min(hi, Math.round(+v)));
+        const col = (v, d) => Array.isArray(v) && v.length === 3 ? v.map(c => Math.max(0, Math.min(255, Math.round(+c || 0)))) : d;
+        const stages = S.map((st, i) => { const o = (ov.stages || [])[i] || {}, d = G.stageData(i, cfg), ud = o.ups || [], td = o.traits || [], fd = o.facts || [], sl = o.slots || [];
+            return { name: up(o.name != null ? o.name : st[0], 19), era: up(o.era != null ? o.era : st[1], 14), resource: up(o.resource != null ? o.resource : st[2], 12), env: o.env == null ? st[3] : (+o.env === 255 ? N : num(o.env, st[3], 0, 3)),
+                skyA: col(o.skyA, st[4]), skyB: col(o.skyB, st[5]), accent: col(o.accent, st[6]), slots: st[7].map((n, k) => up(sl[k] != null ? sl[k] : n, 10)),
+                goal: num(o.goal, d.goal, 10, 2000000000), click: num(o.click, d.click, 1, 100000000),
+                ups: st[8].map((n, k) => { const u = ud[k] || {}; return { name: up(u.name != null ? u.name : n, 16), cost: num(u.cost, d.ups[k].cost, 1, 2000000000), auto: num(u.auto, d.ups[k].auto, 1, 100000000) }; }),
+                traits: st[9].map((t, k) => { const u = td[k] || {}; return { name: up(u.name != null ? u.name : t[0], 12), env: u.env == null ? t[1] : (+u.env === 255 ? N : num(u.env, t[1], 0, 3)) }; }),
+                facts: st[10].map((f, k) => String(fd[k] != null ? fd[k] : f).slice(0, 39)) }; });
+        const base = LD.build(cfg.seed || 7).npcs.map(n => up(String(n.n).split(' ')[0], 13)).filter((n, i, a) => n && a.indexOf(n) === i).slice(0, 12); while (base.length < 12) base.push('FRIEND ' + base.length);
+        return { title: up(cfg.title || 'Cosmos Keeper', 31), stages, people: base.map((n, i) => up((ov.people || [])[i] != null ? ov.people[i] : n, 13)), endings: G.ENDINGS.map((n, i) => up((ov.endings || [])[i] != null ? ov.endings[i] : n, 23)) };
+    };
     G.build = P => {
-        const cfg = (P && P.godsim && P.godsim.cfg) || {}, S = G.STAGES, people = LD.build(cfg.seed || 7).npcs.map(n => up(String(n.n).split(' ')[0], 13)).filter((n, i, a) => n && a.indexOf(n) === i).slice(0, 12);
-        while (people.length < 12) people.push('FRIEND ' + people.length);
+        const R = G.resolve(P), S = R.stages, people = R.people;
         const size = 48 + S.length * 92 + S.length * 6 * 24 + S.length * 9 * 16 + S.length * 2 * 40 + 12 * 14 + 4 * 24, b = new Uint8Array(size), dv = new DataView(b.buffer); let o = 0;
         const u8 = v => { b[o++] = v & 255; }, u16 = v => { dv.setUint16(o, v & 0xffff, true); o += 2; }, u32 = v => { dv.setUint32(o, v >>> 0, true); o += 4; }, str = (s, n) => { for (let i = 0; i < n; i++) u8(i < s.length ? s.charCodeAt(i) : 0); };
-        u8(S.length); u8(6); u8(9); u8(12); u8(2); u8(3); u8(0); u8(0); str(up(cfg.title || 'Cosmos Keeper', 31), 32); while (o < 48) u8(0);
-        S.forEach((s, i) => { const d = G.stageData(i, cfg); str(up(s[0], 19), 20); str(s[1], 14); str(s[2], 12); for (const n of s[7]) str(n, 10); u32(d.goal); u32(d.click); u16(rgb15(s[4])); u16(rgb15(s[5])); u16(rgb15(s[6])); u8(s[3]); u8(i); });
-        S.forEach((s, i) => { const d = G.stageData(i, cfg); s[8].forEach((n, k) => { str(n, 16); u32(d.ups[k].cost); u32(d.ups[k].auto); }); });
-        S.forEach(s => s[9].forEach(t => { str(t[0], 12); u8(10); u8(t[1]); u16(0); }));
-        S.forEach(s => s[10].forEach(f => str(f, 40))); for (const n of people) str(n, 14); for (const e of G.ENDINGS) str(e, 24);
+        u8(S.length); u8(6); u8(9); u8(12); u8(2); u8(3); u8(0); u8(0); str(R.title, 32); while (o < 48) u8(0);
+        S.forEach((s, i) => { str(s.name, 20); str(s.era, 14); str(s.resource, 12); for (const n of s.slots) str(n, 10); u32(s.goal); u32(s.click); u16(rgb15(s.skyA)); u16(rgb15(s.skyB)); u16(rgb15(s.accent)); u8(s.env); u8(i); });
+        S.forEach(s => s.ups.forEach(u => { str(u.name, 16); u32(u.cost); u32(u.auto); }));
+        S.forEach(s => s.traits.forEach(t => { str(t.name, 12); u8(10); u8(t.env); u16(0); }));
+        S.forEach(s => s.facts.forEach(f => str(f, 40))); for (const n of people) str(n, 14); for (const e of R.endings) str(e, 24);
         if (o !== size) throw new Error('size ' + o + ' vs ' + size);
         const hdr = 20 + 12, off = (hdr + 15) & ~15, blk = new Uint8Array((off + size + 15) & ~15), v = new DataView(blk.buffer);
         blk.set([...'NRGDATA1'].map(c => c.charCodeAt(0)), 0); v.setUint32(12, blk.length, true); v.setUint32(16, 1, true); blk.set([...'GSDT'].map(c => c.charCodeAt(0)), 20); v.setUint32(24, off, true); v.setUint32(28, size, true); blk.set(b, off);
         return { block: blk, warnings: [], stats: { stages: S.length, upgrades: S.length * 6, traits: S.length * 9, people: 12, bytes: size } };
     };
     /* pacing check: a player who taps twice a second and always buys the cheapest affordable upgrade; returns seconds per stage */
-    G.simulate = (cfg = {}) => { const out = []; for (let s = 0; s < G.STAGES.length; s++) { const d = G.stageData(s, cfg), n = d.ups.map(() => 0), free = Math.round(d.goal / 2000); let res = 0, t = 0; while (res < d.goal && t < 5000) { t++; const rate = free + d.ups.reduce((a, u, k) => a + u.auto * n[k], 0), mult = 1.35; res += (rate + 2 * d.click) * mult; for (let k = 0; k < 6; k++) { const c = d.ups[k].cost * Math.pow(1.18, n[k]); if (res >= c && c < d.goal * .9) { res -= c; n[k]++; } } } out.push(t); } return out; };
+    G.simulate = (cfg = {}, P) => { const out = [], RS = P ? G.resolve(P).stages : null; for (let s = 0; s < G.STAGES.length; s++) { const d0 = G.stageData(s, cfg), d = RS ? { goal: RS[s].goal, click: RS[s].click, ups: RS[s].ups } : d0, n = d.ups.map(() => 0), free = Math.round(d.goal / 2000); let res = 0, t = 0; while (res < d.goal && t < 5000) { t++; const rate = free + d.ups.reduce((a, u, k) => a + u.auto * n[k], 0), mult = 1.35; res += (rate + 2 * d.click) * mult; for (let k = 0; k < 6; k++) { const c = d.ups[k].cost * Math.pow(1.18, n[k]); if (res >= c && c < d.goal * .9) { res -= c; n[k]++; } } } out.push(t); } return out; };
     if (node) module.exports = G; else root.NRGodSim = G;
 })(typeof window !== 'undefined' ? window : globalThis);

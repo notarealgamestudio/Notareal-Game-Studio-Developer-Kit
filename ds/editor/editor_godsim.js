@@ -1,13 +1,14 @@
 /* ------------------------------------------------------------------ Cosmos: the Cosmos Keeper DS ROM (god sim, evolution, household and incremental progression). Data from kit/nrgodsim.js. */
 function godProj() { if (!P.godsim) P.godsim = { cfg: { title: 'Cosmos Keeper', seed: 7, pace: 25 } }; return P.godsim.cfg; }
 function godsimTab(main) {
-    const C = godProj(), box = el('div', { class: 'pane' }), r = NRGodSim.build(P), sim = NRGodSim.simulate(C);
+    const C = godProj(), box = el('div', { class: 'pane' }), r = NRGodSim.build(P), sim = NRGodSim.simulate(C, P);
     const num = (label, key, mn, mx) => el('label', {}, label + ' ', el('input', { type: 'number', min: mn, max: mx, value: C[key], style: 'width:70px', onchange: e => { C[key] = Math.max(mn, Math.min(mx, +e.target.value || mn)); dirty = true; renderAll(); } }));
     box.append(el('h2', {}, '🌌 God sim (12 stages)'), el('p', { class: 'hint' }, 'A god sim for the Nintendo DS in 12 stages, Big Bang to Singularity. Tap and buy upgrades that grow on their own, choose the traits of what lives in each stage, and keep the people of the late stages fed, happy and social. Real history, from 13.8 billion years ago to 2100.'),
         el('div', { class: 'row wrap' }, el('label', {}, 'Title ', el('input', { value: C.title || '', maxlength: 31, onchange: e => { C.title = e.target.value.slice(0, 31); dirty = true; } })), num('Seed', 'seed', 1, 9999), num('Pace (lower = faster)', 'pace', 8, 120)));
     box.append(el('p', {}, `${r.stats.stages} stages, ${r.stats.upgrades} upgrades, ${r.stats.traits} traits, ${r.stats.people} people (${r.stats.bytes} bytes). Estimated minutes per stage for a player who taps and buys: ` + sim.map(s => (s / 60).toFixed(1)).join(', ')));
     box.append(el('div', { class: 'row wrap' }, ...NRGodSim.STAGES.map((s, i) => el('span', { class: 'chip', title: s[1] }, (i + 1) + '. ' + s[0]))), el('div', { class: 'row wrap' }, el('button', { class: 'go', onclick: exportGodsimRom }, '⬇ Export DS ROM (.nds)')),
         el('p', { class: 'hint' }, 'On the DS: TAP the big button, BUILD upgrades, EVOLVE picks 3 traits (a trait that suits the world counts double), PEOPLE from the City stage, TIME lists the history. Reach the goal and ADVANCE. No save file: one run is one sitting.'));
+    box.append(godStagePanel());
     box.append(cellStage());
     main.append(box);
 }
@@ -345,4 +346,33 @@ function campaignCard(cfg) {
 async function exportGodsimRom() {
     try { godProj(); const res = NRGodSim.build(P), out = NRKit.patchROM(await gunzipB64(ROMS.ds_godsim), res.block), nm = (godProj().title || 'cosmos').replace(/\W+/g, '_'); await download(nm + '.nds', await withBanner(out.rom), 'application/octet-stream'); notify('Saved ' + nm + '.nds: copy it to roms/NDS on your RG DS Plus and open in DraStic.'); }
     catch (e) { notify('Could not build the DS ROM: ' + e.message); }
+}
+
+/* every stage of the god sim as editable data: names, colours, goals, the six upgrades, nine traits and the facts, plus the people and the four endings. Overrides live in P.godsim.data and ride in the GSDT block. */
+const godSel = { stage: 0 };
+function godStagePanel() {
+    godProj(); const G = NRGodSim, R = G.resolve(P), d = P.godsim.data = P.godsim.data || { stages: [], people: [], endings: [] };
+    d.stages = d.stages || []; d.people = d.people || []; d.endings = d.endings || [];
+    const si = Math.max(0, Math.min(godSel.stage, R.stages.length - 1)), st = R.stages[si], so = () => (d.stages[si] = d.stages[si] || {}), touch = () => { dirty = true; };
+    const hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''), unhex = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+    const txt = (label, val, max, set, w) => el('label', { style: 'margin-right:10px' }, label + ' ', el('input', { value: val, maxlength: max, style: 'width:' + (w || 130) + 'px', oninput: e => { set(e.target.value.toUpperCase().slice(0, max)); touch(); } }));
+    const num = (label, val, lo, hi, set) => el('label', { style: 'margin-right:10px' }, label + ' ', el('input', { type: 'number', min: lo, max: hi, value: val, style: 'width:100px', onchange: e => { set(Math.max(lo, Math.min(hi, Math.round(+e.target.value || lo)))); touch(); renderAll(); } }));
+    const envSel = (val, set) => el('select', { onchange: e => { set(+e.target.value); touch(); } }, ...[['Any', 255], ...G.ENV.map((n, i) => [n, i])].map(([n, v]) => { const o = el('option', { value: v }, n); if (v === val) o.selected = true; return o; }));
+    const colr = (label, c, key) => el('label', { style: 'margin-right:10px' }, label + ' ', el('input', { type: 'color', value: hex(c), onchange: e => { so()[key] = unhex(e.target.value); touch(); } }));
+    const ups = el('div', {}), traits = el('div', {}), facts = el('div', {});
+    st.ups.forEach((u, k) => ups.append(el('div', { class: 'row wrap' }, el('b', { style: 'width:20px' }, String(k + 1)), txt('Name', u.name, 16, v => { (so().ups = so().ups || [])[k] = Object.assign((so().ups[k] || {}), { name: v }); }, 150),
+        num('Cost', u.cost, 1, 2000000000, v => { (so().ups = so().ups || [])[k] = Object.assign((so().ups[k] || {}), { cost: v }); }), num('Per second', u.auto, 1, 100000000, v => { (so().ups = so().ups || [])[k] = Object.assign((so().ups[k] || {}), { auto: v }); }))));
+    st.traits.forEach((t, k) => traits.append(el('span', { style: 'display:inline-block;margin:2px 10px 2px 0' }, txt((k + 1) + '', t.name, 12, v => { (so().traits = so().traits || [])[k] = Object.assign((so().traits[k] || {}), { name: v }); }, 100), envSel(t.env, v => { (so().traits = so().traits || [])[k] = Object.assign((so().traits[k] || {}), { env: v }); }))));
+    st.facts.forEach((f, k) => facts.append(el('label', { style: 'display:block;margin:3px 0' }, 'History line ' + (k + 1) + ' ', el('input', { value: f, maxlength: 39, style: 'width:360px', oninput: e => { (so().facts = so().facts || [])[k] = e.target.value.slice(0, 39); touch(); } }))));
+    return el('div', { class: 'gfxpanel', style: 'margin:12px 0' },
+        el('h3', {}, 'Every stage, upgrade, trait and ending (all editable)'), el('p', { class: 'hint' }, 'Pick a stage and change anything the game shows or paces: its name, era, resource, colours, goal, tap power, the six upgrades (name, cost, income), the nine traits and which world each suits, and the history lines. Reset puts the stage back to the built-in Cosmos Keeper.'),
+        el('div', { class: 'row wrap' }, ...R.stages.map((x, i) => el('button', { class: 'mini' + (i === si ? ' on' : ''), onclick: () => { godSel.stage = i; renderAll(); } }, (i + 1) + '. ' + x.name))),
+        el('div', { class: 'row wrap' }, txt('Stage name', st.name, 19, v => { so().name = v; }, 170), txt('Era', st.era, 14, v => { so().era = v; }), txt('Resource', st.resource, 12, v => { so().resource = v; }), el('label', {}, 'World ', envSel(st.env, v => { so().env = v; }))),
+        el('div', { class: 'row wrap' }, ...st.slots.map((n, k) => txt('Slot ' + (k + 1), n, 10, v => { (so().slots = so().slots || [])[k] = v; }, 90))),
+        el('div', { class: 'row wrap' }, colr('Sky top', st.skyA, 'skyA'), colr('Sky bottom', st.skyB, 'skyB'), colr('Accent', st.accent, 'accent'), num('Goal', st.goal, 10, 2000000000, v => { so().goal = v; }), num('Per tap', st.click, 1, 100000000, v => { so().click = v; }),
+            el('button', { class: 'alt mini', onclick: () => { d.stages[si] = {}; touch(); renderAll(); } }, 'Reset this stage')),
+        el('h4', {}, 'Upgrades'), ups, el('h4', {}, 'Traits (name, world it suits)'), traits, el('h4', {}, 'History'), facts,
+        el('h4', {}, 'People of the later stages (12)'), el('div', { class: 'row wrap' }, ...R.people.map((n, i) => txt((i + 1) + '', n, 13, v => { d.people[i] = v; }, 90))),
+        el('h4', {}, 'Four endings'), el('div', { class: 'row wrap' }, ...R.endings.map((n, i) => txt((i + 1) + '', n, 23, v => { d.endings[i] = v; }, 160))),
+        el('button', { class: 'alt mini', onclick: () => { P.godsim.data = { stages: [], people: [], endings: [] }; touch(); renderAll(); } }, 'Reset everything to Cosmos Keeper'));
 }

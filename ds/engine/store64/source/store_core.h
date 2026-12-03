@@ -17,6 +17,7 @@ int h_steps(void);
 unsigned h_keys(void);
 void h_stick(int *sx, int *sy);
 void h_blip(int hz, int ch);
+void h_mus_song(int id);               /* 0 title 1 couch static (day) 2 sharma spice (shops) 3 night shift 4 chrome hounds (chase) */
 void h_start(void);                    /* called once after the start position is set (the PC host overrides it for tests) */
 #define K_UP 1
 #define K_DOWN 2

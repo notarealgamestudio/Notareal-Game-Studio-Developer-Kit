@@ -163,3 +163,21 @@ The flat-colour 160x120 box renderer was replaced by a textured, prerendered eng
 - Profile samples taken during the chapter card were mistaken for gameplay; start sampling after about frame 700.
 - RAM: whole-texture 16-bit tables were 3.2 MB; textures are 8-bit palettised (ELF now about 2.4 MB of 4 MB).
 - Make did not rebuild after editing a header: `touch n64/hal_n64.c` first.
+
+
+## Music (5 original songs, 24 instruments)
+Everything is generated, nothing sampled: `tools/music_inst.py` synthesises 24 instruments with numpy (sitar, tanpura, six tabla bols, bansuri flute, rhodes, clean guitar, pad, sub bass, lofi and hard drums, hats, rim, chip square/triangle, palm-muted metal guitar, crash). `tools/gen_store_music.py` holds the songs as Python note lists (16th-note steps), allocates 12 voices, writes `n64/assets/mus_*.wav` (the Makefile converts them to wav64 with `audioconv64 --wav-mono --wav-compress 0`, looped ones with `--wav-loop true`) and `source/store_songs.h`, and renders previews to `/tmp/store_music/*.wav` with level readout.
+
+| id | song | when | style |
+|---|---|---|---|
+| 0 | QUICK MART OVERTURE | title, ending | tanpura + sitar (Bhairavi-flavoured), soft lofi drums, chip arp |
+| 1 | COUCH STATIC | outdoors by day, ordinary interiors | bedroom pop, 88 bpm, Am9 Fmaj7 Cmaj7 G6, rhodes, sub bass, flute lead |
+| 2 | SHARMA SPICE | Sharma Spice and the mandir | raga Yaman, teental 16 beats with tabla theka, sitar, tihai |
+| 3 | NIGHT SHIFT | night | 72 bpm lofi + sitar over Dm9 Bbmaj7 Gm9 A7sus4, faint tanpura |
+| 4 | CHROME HOUNDS | any wanted level | 172 bpm lofi-chiptune heavy metal, palm-muted guitar, double kick, chip lead |
+
+`mus_pick()` in `store_game.h` chooses the song every frame; the HAL switches at the next step boundary. To add a song: write a `song_xxx()` function in `gen_store_music.py`, add it to `SONG_DEFS`, add its id to the `enum` line in the generator, call `h_mus_song(id)` from `mus_pick`.
+
+**Engine**: libdragon mixer on the RSP, 22.05 kHz, 6 AI buffers, sequencer = `mixer_add_event` callback (sample accurate). Audio is topped up once per video frame (`snd_fill`), costs about 2 ms of a frame; fps stayed 12. Verified in the emulator by sample count (emu_fe `audio N samples (M nonzero)`) and by logging song switches on the PC host (`ST_MUSLOG=1`, all five songs trigger). **Not verified by ear and not on real hardware.**
+
+**Problems hit and fixed (for Joy)**: the stock mixer crashes the CPU emulator with a reserved opcode (profile hooks) -> `n64-mixer-profile-opcode-crash`; the pull callback never starts and streamed samples stall the CPU -> `n64-audio-pull-kick-and-preload`.

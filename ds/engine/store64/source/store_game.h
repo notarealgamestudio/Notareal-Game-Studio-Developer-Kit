@@ -541,10 +541,20 @@ static void draw_pause(void)
     for (unsigned i = 0; i < sizeof CT / sizeof CT[0]; i++) { txt(60, y, CT[i], RGB15(26, 26, 30), 1); y += 11; }
 }
 
+/* ================= music ================= */
+static void mus_pick(void)
+{
+    int song = 1;
+    if (gs_state == GS_TITLE || gs_state == GS_END) song = 0;
+    else if (wanted > 0) song = 4;
+    else if (room == 2 || room == 3) song = 2;
+    else if (night_f > 0.5f) song = 3;
+    h_mus_song(song);
+}
 /* ================= main loop ================= */
 static void update(unsigned kd, unsigned kh, int sx, int sy)
 {
-    frames++; if (msg_t > 0) msg_t--; if (banner_t > 0) banner_t--;
+    frames++; if (msg_t > 0) msg_t--; if (banner_t > 0) banner_t--; mus_pick();
     if (gs_state == GS_TITLE) { if (kd & K_START) { gs_state = GS_PLAY; game_min = 9 * 60 + 4; p_x = (SPOT_START_X + 0.5f) * CS; p_z = (SPOT_START_Y + 0.5f) * CS; p_yaw = 3.14159f; cam_yaw = 3.14159f; start_script(SC_intro); } return; }
     if (gs_state == GS_CARD) { card_t++; if (card_t > 300 || (card_t > 30 && (kd & (K_KICK | K_START)))) { gs_state = GS_PLAY; card_t = 0; } return; }
     if (gs_state == GS_END) { end_t++; if (end_t > 240 && (kd & K_START)) { gs_state = GS_PLAY; cur_beat = NBEATS; } return; }

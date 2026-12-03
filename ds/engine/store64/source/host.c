@@ -7,6 +7,7 @@ static u16 host_fb[SW * SH];
 pix_t *h_frame(void) { return host_fb; }
 int h_steps(void) { return 1; }
 void h_blip(int hz, int ch) { (void)hz; (void)ch; }
+int host_song = -1; void h_mus_song(int id) { if (id != host_song) { host_song = id; if (getenv("ST_MUSLOG")) fprintf(stderr, "song %d\n", id); } }
 void h_stick(int *sx, int *sy) { *sx = 0; *sy = 0; }
 void h_start(void) { const char *e = getenv("ST_AT"); if (e) { float x, z, y = 0; if (sscanf(e, "%f,%f,%f", &x, &z, &y) >= 2) { p_x = x * CS; p_z = z * CS; p_yaw = cam_yaw = y; } } }
 static int bot_on, bot_t, bot_last = -1, bot_pick;

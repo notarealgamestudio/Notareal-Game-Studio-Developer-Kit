@@ -8,7 +8,7 @@
 #include <stdio.h>
 
 /* ---- platform layer (same as Bmac) ---- */
-#ifdef BM_RDPBLIT
+#if defined(BM_RDPBLIT) || defined(BM_HALBLIT)
 void h_world_blit(const void *px, int w, int h);
 #endif
 pix_t *h_frame(void);

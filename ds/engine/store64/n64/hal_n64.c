@@ -2,7 +2,7 @@
  * The frame is rendered in the console's native 5551 format (BM_N64_5551) and copied to the display with no conversion. */
 #define BM_N64_5551 1
 #define BM_FB32 1
-#define BM_RDPBLIT 1
+#define BM_HALBLIT 1
 #include <libdragon.h>
 #include <string.h>
 #include <stdlib.h>
@@ -12,9 +12,9 @@
 static int bm_fps;
 #endif
 #include "../source/store.c"
-/* ---- audio: libdragon mixer (RSP) + sample-accurate song sequencer.  Instruments are wav64 files built from tools/music_inst.py;
- * songs are event tables (source/store_songs.h, built by tools/gen_store_music.py).  The AI buffer is refilled from an audio callback
- * (mixer_poll), NOT once per video frame, so music keeps playing at 12 fps.  h_blip/h_shot are small synth effects added on top. */
+/* ---- audio: software mixer on the CPU + sample-accurate song sequencer (no RSP, see h_world_blit).  Instruments are the 16 kHz mono WAVs built by
+ * tools/music_inst.py (copied into the ROM filesystem), songs are event tables (source/store_songs.h, tools/gen_store_music.py).  The AI buffers are topped up
+ * once per video frame; 6 buffers deep so a 12 fps frame never runs dry.  h_blip/h_shot are small synth effects added on top. */
 #include "../source/store_songs.h"
 #ifndef MUS_RATE
 #define MUS_RATE 22050
@@ -22,62 +22,82 @@ static int bm_fps;
 #ifdef BM_SHOWFPS
 unsigned bm_snd_t, bm_seq_t, bm_polls;
 #endif
-static wav64_t *m_wav[NINST]; static int m_stop[MUS_NCH]; static volatile int m_want = -1; static int m_cur = -1, m_ev, m_step; static int m_acc;
-static void m_hush(void) { for (int c = 0; c < MUS_NCH; c++) mixer_ch_stop(c); }
-static int m_seq(void *ctx)
+typedef struct { const short *d; unsigned len, pos, inc; int vl, vr, tl, tr; unsigned char loop, on; } Voice;
+static Voice vc[MUS_NCH]; static short *m_pcm[NINST]; static unsigned m_len[NINST]; static int m_ok;
+static volatile int m_want = -1; static int m_cur = -1, m_ev, m_step, m_acc, m_left;
+static void m_hush(void) { for (int c = 0; c < MUS_NCH; c++) vc[c].on = 0; }
+static void m_step_events(void)
 {
-#ifdef BM_SHOWFPS
-    unsigned q0_ = get_ticks();
-#endif
-    (void)ctx;
     if (m_want != m_cur) { m_hush(); m_cur = m_want; m_ev = 0; m_step = 0; }
-    for (int c = 0; c < MUS_NCH; c++) if (m_stop[c]) { mixer_ch_stop(c); m_stop[c] = 0; }
-    if (m_cur < 0) return 800;
+    if (m_cur < 0) { m_left = 800; return; }
     const SongDef *sd = &SONGS[m_cur];
     while (m_ev < sd->n && sd->ev[m_ev].step <= m_step)
-    {   const MEv *e = &sd->ev[m_ev++]; int c = e->ch;
-        if (e->inst == 255) { mixer_ch_set_vol_ramp(c, 0.0f, 0.0f, 900); m_stop[c] = 1; continue; }
-        const MInst *mi = &MINST[e->inst]; float vol = (e->vel / 127.0f) * mi->gain * 0.5f, ratio = 1.0f;
-        if (mi->root_hz > 1.0f) { static const float SEMI[12] = { 1.0f, 1.059463f, 1.122462f, 1.189207f, 1.259921f, 1.334840f, 1.414214f, 1.498307f, 1.587401f, 1.681793f, 1.781797f, 1.887749f };
-            int d = e->note - 69, oct = d >= 0 ? d / 12 : -((11 - d) / 12), sm = d - oct * 12; float hz = 440.0f * SEMI[sm]; while (oct > 0) { hz *= 2; oct--; } while (oct < 0) { hz *= 0.5f; oct++; } ratio = hz / mi->root_hz; if (ratio > 4.7f) ratio = 4.7f; }
-        wav64_play(m_wav[e->inst], c); mixer_ch_set_freq(c, 16000.0f * ratio);
-        if (mi->loop) { mixer_ch_set_vol_pan(c, 0.0f, mi->pan); mixer_ch_set_vol_ramp(c, vol * (1.0f - mi->pan * 0.5f), vol * (1.0f + mi->pan * 0.5f), 1200); }
-        else mixer_ch_set_vol_pan(c, vol, mi->pan);
-    }
+    {   const MEv *e = &sd->ev[m_ev++]; Voice *v = &vc[e->ch];
+        if (e->inst == 255) { v->tl = v->tr = 0; continue; }                         /* fade out; the voice is released when silent */
+        const MInst *mi = &MINST[e->inst]; if (!m_pcm[e->inst]) continue;
+        float vol = (e->vel / 127.0f) * mi->gain * 0.5f * 0.55f * 256.0f * 0.75f, ratio = 1.0f;
+        if (mi->root_hz > 1.0f)
+        {   static const float SEMI[12] = { 1.0f, 1.059463f, 1.122462f, 1.189207f, 1.259921f, 1.334840f, 1.414214f, 1.498307f, 1.587401f, 1.681793f, 1.781797f, 1.887749f };
+            int d = e->note - 69, oct = d >= 0 ? d / 12 : -((11 - d) / 12), sm = d - oct * 12; float hz = 440.0f * SEMI[sm]; while (oct > 0) { hz *= 2; oct--; } while (oct < 0) { hz *= 0.5f; oct++; }
+            ratio = hz / mi->root_hz; if (ratio > 4.7f) ratio = 4.7f; }
+        v->d = m_pcm[e->inst]; v->len = m_len[e->inst]; v->pos = 0; v->inc = (unsigned)(ratio * 16000.0f / MUS_RATE * 65536.0f); v->loop = mi->loop;
+        v->tl = (int)(vol * (1.0f - mi->pan * 0.5f)); v->tr = (int)(vol * (1.0f + mi->pan * 0.5f));
+        if (mi->loop) { v->vl = v->vr = 0; } else { v->vl = v->tl; v->vr = v->tr; }
+        v->on = 1; }
     m_step++; if (m_step >= sd->steps) { m_step = 0; m_ev = 0; }
     m_acc += MUS_RATE * 15 % sd->bpm; int n = MUS_RATE * 15 / sd->bpm; if (m_acc >= sd->bpm) { m_acc -= sd->bpm; n++; }
-#ifdef BM_SHOWFPS
-    bm_seq_t += get_ticks() - q0_;
-#endif
-    return n;
+    m_left = n;
 }
-void h_mus_song(int id) { m_want = id; }
 static int bf[2], bl[2], nz; static uint32_t bph[2], lfsr = 1; static uint32_t last_tick;
 void h_blip(int hz, int ch) { bf[ch & 1] = hz; bl[ch & 1] = 2000; }
 void h_shot(int big) { nz = big ? 4000 : 2000; }
-static int fx_left[2];
-static void snd_blocks(short *b, size_t n)
+void h_mus_song(int id) { m_want = id; }
+/* mixes n stereo frames; chunks of up to 64 samples share one envelope update */
+static void snd_blocks(short *out, size_t n)
 {
-    mixer_poll(b, (int)n);                                          /* interleaved stereo */
-    for (size_t i = 0; i < n; i++)
-    {   int s = 0;
-        for (int v = 0; v < 2; v++) if (bl[v] > 0) { bph[v] += (uint32_t)bf[v] * 65536u / MUS_RATE; s += ((bph[v] & 0xFFFF) < 32768 ? 1 : -1) * 1500; bl[v]--; }
-        if (nz > 0) { lfsr = (lfsr >> 1) ^ (-(lfsr & 1u) & 0xB400u); s += (lfsr & 1 ? 1 : -1) * (nz > 255 ? 255 : nz) * 6; nz--; }
-        if (s) { int l = b[i * 2] + s, r = b[i * 2 + 1] + s; b[i * 2] = l > 32767 ? 32767 : l < -32768 ? -32768 : l; b[i * 2 + 1] = r > 32767 ? 32767 : r < -32768 ? -32768 : r; }
+    size_t done = 0;
+    while (done < n)
+    {   if (m_left <= 0) m_step_events();
+        int cn = (int)(n - done); if (cn > m_left) cn = m_left; if (cn > 64) cn = 64;
+        for (int c = 0; c < MUS_NCH; c++)
+        {   Voice *v = &vc[c]; if (!v->on) continue;
+            v->vl += (v->tl - v->vl) >> 2; v->vr += (v->tr - v->vr) >> 2;                    /* ~1 ms attack/release steps */
+            if (v->tl == 0 && v->tr == 0 && v->vl < 2 && v->vr < 2) { v->on = 0; continue; }
+        }
+        for (int i = 0; i < cn; i++)
+        {   int l = 0, r = 0;
+            for (int c = 0; c < MUS_NCH; c++)
+            {   Voice *v = &vc[c]; if (!v->on) continue;
+                unsigned ix = v->pos >> 16;
+                if (ix >= v->len) { if (v->loop) { v->pos -= v->len << 16; ix = v->pos >> 16; if (ix >= v->len) { v->on = 0; continue; } } else { v->on = 0; continue; } }
+                int smp = v->d[ix]; l += smp * v->vl; r += smp * v->vr; v->pos += v->inc; }
+            l >>= 8; r >>= 8;
+            for (int q = 0; q < 2; q++) if (bl[q] > 0) { bph[q] += (uint32_t)bf[q] * 65536u / MUS_RATE; int s = ((bph[q] & 0xFFFF) < 32768 ? 1 : -1) * 1500; l += s; r += s; bl[q]--; }
+            if (nz > 0) { lfsr = (lfsr >> 1) ^ (-(lfsr & 1u) & 0xB400u); int s = (lfsr & 1 ? 1 : -1) * (nz > 255 ? 255 : nz) * 6; l += s; r += s; nz--; }
+            if (l > 32767) l = 32767; else if (l < -32768) l = -32768; if (r > 32767) r = 32767; else if (r < -32768) r = -32768;
+            out[(done + i) * 2] = (short)l; out[(done + i) * 2 + 1] = (short)r; }
+        done += (size_t)cn; m_left -= cn;
     }
+}
+static void m_load(int i)
+{
+    char path[96]; const char *f = MINST[i].file; const char *base = strrchr(f, '/'); snprintf(path, sizeof path, "rom:/%s", base ? base + 1 : f); { char *dot = strrchr(path, '.'); if (dot) strcpy(dot, ".wav"); }      /* the table names the old .wav64 files */
+    FILE *fp = fopen(path, "rb"); if (!fp) return;
+    fseek(fp, 0, SEEK_END); long sz = ftell(fp); fseek(fp, 44, SEEK_SET);                       /* plain 44-byte-header PCM16 mono WAV */
+    long bytes = sz - 44; if (bytes <= 0) { fclose(fp); return; }
+    short *p = (short *)malloc((size_t)bytes); if (!p) { fclose(fp); return; }
+    if (fread(p, 1, (size_t)bytes, fp) != (size_t)bytes) { free(p); fclose(fp); return; }
+    fclose(fp);
+    for (long k = 0; k < bytes / 2; k++) { unsigned char *b = (unsigned char *)&p[k]; p[k] = (short)(b[0] | (b[1] << 8)); }   /* WAV is little-endian */
+    m_pcm[i] = p; m_len[i] = (unsigned)(bytes / 2);
 }
 static void snd_init(void)
 {
-    audio_init(MUS_RATE, 6); mixer_init(MUS_NCH); mixer_set_vol(0.55f);
-    for (int c = 0; c < MUS_NCH; c++) mixer_ch_set_limits(c, 16, 76000.0f, 0);
-    for (int i = 0; i < NINST; i++) { { wav64_loadparms_t lp = { 0 }; lp.streaming_mode = WAV64_STREAMING_NONE; m_wav[i] = wav64_load(MINST[i].file, &lp); }     /* preloaded into RAM: streaming from the cart would stall the CPU on PI DMA every mix */
-        wav64_set_loop(m_wav[i], MINST[i].loop != 0); }
-#ifndef NOSEQ
-    mixer_add_event(1000, m_seq, 0);
-#endif
+    audio_init(MUS_RATE, 6);
+    for (int i = 0; i < NINST; i++) m_load(i);
+    m_ok = 1;
 }
-/* Called once per video frame (and by the splash): tops up every free AI buffer.  The pool is 6 buffers (~240 ms) so a slow 12 fps frame never runs it dry;
- * the sequencer runs inside mixer_poll in sample time, so tempo does not depend on the frame rate. */
+/* Called once per video frame: tops up every free AI buffer (the sequencer runs in sample time, so tempo does not depend on the frame rate). */
 static void snd_fill(void)
 {
     int guard = 8;
@@ -124,27 +144,26 @@ unsigned bm_prof[10]; unsigned bm_ticks(void) { return get_ticks(); }
 static unsigned bm_shown[10]; static int bm_pn;
 #endif
 static surface_t *cur_surf;
-/* Draw the CPU-rendered world (N64 RGBA5551) into the display with the RDP: no per-pixel CPU conversion. The CPU only touches the buffer again
- * after rdpq_detach_wait(), when it draws the HUD and text through the uncached alias. */
+/* CPU present: NO RSP/RDP.  libdragon's rspq/rdpq and the mixer need an LLE RSP; the handheld's stock ParaLLEl-N64 setup freezes before the first frame when they
+ * start (seen on the RG DS Plus), so everything here is plain CPU code.  The 256x192 RGBA5551 world is expanded to the 32-bit display with a 32K-entry lookup table
+ * and stretched 4:5 in both directions (nearest); every 4th source row is written twice by copying the finished row.  Written through the CACHED alias, then
+ * flushed once, because stores through the uncached display pointer cost ~60 cycles each. */
+static U32 lut32[32768];
 void h_world_blit(const void *px, int w, int h)
 {
-    data_cache_hit_writeback((void *)px, w * h * 2);
-    surface_t src = surface_make((void *)px, FMT_RGBA16, w, h, w * 2);
-    rdpq_attach(cur_surf, NULL);
-    rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER_TEX); rdpq_mode_filter(FILTER_BILINEAR);
-    rdpq_tex_blit(&src, 0, 0, &(rdpq_blitparms_t){ .scale_x = 320.0f / w, .scale_y = 240.0f / h });
-    /* vignette: black gradient strips with alpha, blended by the RDP (replaces the CPU pass: ~8 ms, and no banding) */
-    rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER_SHADE); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY);
-    { const float a = 0.42f, wdt = 58.0f, ay = 0.30f, hy = 26.0f;
-      float p0[6] = { 0, 0, 0, 0, 0, a }, p1[6] = { wdt, 0, 0, 0, 0, 0 }, p2[6] = { wdt, 240, 0, 0, 0, 0 }, p3[6] = { 0, 240, 0, 0, 0, a };
-      rdpq_triangle(&TRIFMT_SHADE, p0, p1, p2); rdpq_triangle(&TRIFMT_SHADE, p0, p2, p3);
-      float q0[6] = { 320, 0, 0, 0, 0, a }, q1[6] = { 320 - wdt, 0, 0, 0, 0, 0 }, q2[6] = { 320 - wdt, 240, 0, 0, 0, 0 }, q3[6] = { 320, 240, 0, 0, 0, a };
-      rdpq_triangle(&TRIFMT_SHADE, q0, q1, q2); rdpq_triangle(&TRIFMT_SHADE, q0, q2, q3);
-      float t0[6] = { 0, 0, 0, 0, 0, ay }, t1[6] = { 320, 0, 0, 0, 0, ay }, t2[6] = { 320, hy, 0, 0, 0, 0 }, t3[6] = { 0, hy, 0, 0, 0, 0 };
-      rdpq_triangle(&TRIFMT_SHADE, t0, t1, t2); rdpq_triangle(&TRIFMT_SHADE, t0, t2, t3);
-      float b0[6] = { 0, 240, 0, 0, 0, ay }, b1[6] = { 320, 240, 0, 0, 0, ay }, b2[6] = { 320, 240 - hy, 0, 0, 0, 0 }, b3[6] = { 0, 240 - hy, 0, 0, 0, 0 };
-      rdpq_triangle(&TRIFMT_SHADE, b0, b1, b2); rdpq_triangle(&TRIFMT_SHADE, b0, b2, b3); }
-    rdpq_detach_wait();
+    static int init; if (!init) { for (int i = 0; i < 32768; i++) lut32[i] = TOPIX(RGB15((i >> 10) & 31, (i >> 5) & 31, i & 31)); init = 1; }
+    U32 *dst = (U32 *)(((unsigned)cur_surf->buffer & 0x1FFFFFFFu) | 0x80000000u);
+    int prev = -1;
+    for (int y = 0; y < 240; y++)
+    {   int sy = y * 4 / 5; U32 *d = dst + y * 320;
+        if (sy == prev) { const unsigned long long *q = (const unsigned long long *)(d - 320); unsigned long long *o = (unsigned long long *)d; for (int i = 0; i < 160; i++) o[i] = q[i]; continue; }
+        prev = sy; const U32 *s32 = (const U32 *)((const U16 *)px + sy * w);
+        for (int g = 0; g < 64; g++)
+        {   U32 a = s32[2 * g], b = s32[2 * g + 1];
+            U32 p0 = lut32[(a >> 17) & 0x7FFF], p1 = lut32[(a >> 1) & 0x7FFF], p2 = lut32[(b >> 17) & 0x7FFF], p3 = lut32[(b >> 1) & 0x7FFF];
+            d[0] = p0; d[1] = p0; d[2] = p1; d[3] = p2; d[4] = p3; d += 5; }
+    }
+    data_cache_hit_writeback_invalidate(dst, 320 * 240 * 4);
 }
 pix_t *h_frame(void)
 {
@@ -175,7 +194,7 @@ int main(void)
     debug_init_isviewer(); debug_init_usblog();
     dfs_init(DFS_DEFAULT_LOCATION);
     display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_DISABLED);
-    rdpq_init(); joypad_init(); snd_init();
+    joypad_init(); snd_init();
     notareal_splash_cpu();          /* every Notareal ROM opens on the logo */
     last_tick = get_ticks();
     store_run();

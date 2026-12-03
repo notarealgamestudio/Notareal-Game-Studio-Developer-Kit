@@ -147,15 +147,15 @@ The flat-colour 160x120 box renderer was replaced by a textured, prerendered eng
 1. sky: copied from a 512-column ring, only new columns painted (1-3 ms)
 2. floor: mode-7 caster, half resolution both ways, mip-mapped, bilinear near the feet with a packed lerp (about 31 ms, biggest cost)
 3. items far to near: building walls, signs, houses, trees, props, people, cars (about 30 ms)
-4. glow (lamps, headlights, sun) on the CPU; vignette drawn by the RDP as alpha strips
-5. present: `h_world_blit` - the RDP scales the 256x192 world to 320x240 with bilinear filtering; the CPU then draws the HUD
+4. glow (lamps, headlights, sun) and the vignette on the CPU
+5. present: `h_world_blit` - CPU: a 32K-entry lookup table expands RGBA5551 to the 32-bit display and the 256x192 world is stretched 4:5 (nearest); the HUD is drawn afterwards
 
 **Tuning**: `VW`/`VH` in `st_gfx.h` (world resolution; 256x192 is the speed/sharpness compromise, 288x216 and 320x240 are sharper but slower), `FOG_START/END`, `FACE_MUL`, `CS` (cell size). Add or change a building design in `art_facade.py` DESIGNS and re-run `tools/gen_store_art.py`.
 
 **Measured on the stock N64 core**: first build of this renderer ran at about 2 fps in play; now about 12 fps standing in front of the store (host PC: about 2000 fps). **Real hardware (RG DS Plus) is not measured.** Interiors still use the old blocky room renderer. Walking-with-traffic scenes were not re-timed.
 
 **Problems hit and fixed (for Joy)**
-- 3 fps because converting the world to the 32-bit display cost 57 ms on the CPU -> RDP blit, see `n64-cpu-fb-convert-rdp`.
+- 3 fps because converting the world to the 32-bit display cost 57 ms on the CPU -> first an RDP blit (froze on the handheld, see `n64-no-rsp-on-handheld`), now a lookup-table expand with 4:5 stretch.
 - The display buffer pointer is the uncached alias (0xA0...) -> see `n64-display-buffer-uncached`.
 - Sky redrawn every frame (24 ms) -> ring cache, `n64-sky-ring-cache`; art stored column-major.
 - Per-pixel lighting lookups -> lit-palette cache, `n64-lit-palette-cache`.
@@ -178,6 +178,6 @@ Everything is generated, nothing sampled: `tools/music_inst.py` synthesises 24 i
 
 `mus_pick()` in `store_game.h` chooses the song every frame; the HAL switches at the next step boundary. To add a song: write a `song_xxx()` function in `gen_store_music.py`, add it to `SONG_DEFS`, add its id to the `enum` line in the generator, call `h_mus_song(id)` from `mus_pick`.
 
-**Engine**: libdragon mixer on the RSP, 22.05 kHz, 6 AI buffers, sequencer = `mixer_add_event` callback (sample accurate). Audio is topped up once per video frame (`snd_fill`), costs about 2 ms of a frame; fps stayed 12. Verified in the emulator by sample count (emu_fe `audio N samples (M nonzero)`) and by logging song switches on the PC host (`ST_MUSLOG=1`, all five songs trigger). **Not verified by ear and not on real hardware.**
+**Engine**: a software mixer on the CPU (12 voices, 22.05 kHz, 6 AI buffers topped up once per video frame, sequencer counts samples so tempo is frame-rate independent, about 4 ms per frame). Instruments are plain WAVs copied into the ROM filesystem. Verified in the emulator by sample count (emu_fe `audio N samples (M nonzero)`), and by logging song switches on the PC host (`ST_MUSLOG=1`, all five songs trigger). **Not verified by ear and not on real hardware.**
 
-**Problems hit and fixed (for Joy)**: the stock mixer crashes the CPU emulator with a reserved opcode (profile hooks) -> `n64-mixer-profile-opcode-crash`; the pull callback never starts and streamed samples stall the CPU -> `n64-audio-pull-kick-and-preload`.
+**No RSP/RDP (important)**: the first music build used libdragon's rdpq present and the RSP mixer. It ran in the kit emulator but froze on the user's RG DS Plus before the NOTAREAL logo. The ROM is now CPU-only (`nm` shows no rspq_init / rdpq_init / mixer_init). Measured in the emulator: about 9 fps with music. Entries: `n64-no-rsp-on-handheld`, `n64-cpu-software-mixer`.

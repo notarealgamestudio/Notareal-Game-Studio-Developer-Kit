@@ -407,7 +407,7 @@ static void vignette(int amt)
 /* ---------------- present: W2 (host 15-bit) -> the display buffer ---------------- */
 static void world_to_fb(void)
 {
-#ifdef BM_RDPBLIT
+#if defined(BM_RDPBLIT) || defined(BM_HALBLIT)
     h_world_blit(W2, VW, VH);     /* the RDP converts RGBA5551 -> the 32-bit display (and could scale it): ~0 CPU cycles */
 #elif defined(BM_FB32)
     static U32 LR32[32], LG32[32], LB32[32]; static int li; if (!li) { for (int v = 0; v < 32; v++) { LR32[v] = TOPIX(RGB15(v, 0, 0)); LG32[v] = TOPIX(RGB15(0, v, 0)); LB32[v] = TOPIX(RGB15(0, 0, v)); } li = 1; }

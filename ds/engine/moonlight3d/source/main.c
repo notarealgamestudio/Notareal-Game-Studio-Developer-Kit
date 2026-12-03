@@ -11,6 +11,11 @@
 #include "font_bin.h"
 #include "splash_bin.h"
 #include "mh_core.h"
+extern const unsigned char nr_gamedata[];
+static const unsigned char *mh_section(unsigned *n) {
+    const unsigned char *g = nr_gamedata; if (memcmp(g, "NRGDATA1", 8)) return 0; unsigned used = g[12] | g[13] << 8 | g[14] << 16 | g[15] << 24, cnt = g[16] | g[17] << 8 | g[18] << 16 | g[19] << 24; if (!used) return 0;
+    for (unsigned i = 0; i < cnt && i < 64; i++) { const unsigned char *s = g + 20 + i * 12; if (memcmp(s, "MHDT", 4)) continue; unsigned off = s[4] | s[5] << 8 | s[6] << 16 | s[7] << 24, sz = s[8] | s[9] << 8 | s[10] << 16 | s[11] << 24; if (off < 20 || off + sz > 65536) return 0; *n = sz; return g + off; }
+    return 0; }
 
 void snd_psg_ch(int ch, int duty, int hz, int vol, int pan);
 void snd_noise_ch(int ch, int hz, int vol, int pan);
@@ -326,7 +331,7 @@ int main(int argc, char **argv)
     defaultExceptionHandler(); powerOn(POWER_ALL_2D | POWER_3D_CORE); lcdMainOnTop(); videoSetMode(MODE_0_3D); videoSetModeSub(MODE_5_2D); vramSetBankC(VRAM_C_SUB_BG);
     int bg = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0); botv = bgGetGfxPtr(bg); glInit(); glEnable(GL_ANTIALIAS); glDisable(GL_TEXTURE_2D); glEnable(GL_BLEND); glViewport(0, 0, 255, 191);
     dmaCopy(splash_bin, botv, 256 * 192 * 2); for (int i = 0; i < 150; i++) { swiWaitForVBlank(); snd_input(); }          // the NOTAREAL logo comes first
-    save_path(argc, argv); saveOk = savePath[0] && fatInitDefault(); build_world(); pigs_init(); save_defaults(&sv); haveSave = save_read(); snd_master(110);
+    save_path(argc, argv); saveOk = savePath[0] && fatInitDefault(); { unsigned dn = 0; const unsigned char *dd = mh_section(&dn); if (dd) mh_apply(dd, dn); } build_world(); pigs_init(); save_defaults(&sv); haveSave = save_read(); snd_master(110);
     for (;;)
     {
         snd_input(); scanKeys(); u32 kd = keysDown(), kh = keysHeld(); touchPosition t; touchRead(&t); static int was; int now = (kh & KEY_TOUCH) != 0;

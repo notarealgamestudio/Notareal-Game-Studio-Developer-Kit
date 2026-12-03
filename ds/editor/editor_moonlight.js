@@ -1,0 +1,32 @@
+/* ------------------------------------------------------------------ Moonlight Holler DS tab: items, crops, prices, day length and the starting bag. Data from kit/nrmoonlight.js. */
+function moonCfg() { P.moonlight = NRMoonlight.fix(P.moonlight); return P.moonlight; }
+const moonHex = v => '#' + [v & 31, (v >> 5) & 31, (v >> 10) & 31].map(c => Math.round(c * 255 / 31).toString(16).padStart(2, '0')).join('');
+const moonPack = hex => { const n = parseInt(String(hex).slice(1), 16); return NRMoonlight.rgb((n >> 16 & 255) >> 3, (n >> 8 & 255) >> 3, (n & 255) >> 3); };
+function moonlightTab(main) {
+    const M = NRMoonlight, D = moonCfg(), box = el('div', { class: 'pane' }), touch = () => { dirty = true; };
+    const num = (label, obj, key, lo, hi, title, w) => el('label', { title: title || '', style: 'margin-right:10px' }, label + ' ', el('input', { type: 'number', min: lo, max: hi, value: obj[key], style: 'width:' + (w || 64) + 'px', onchange: e => { obj[key] = Math.max(lo, Math.min(hi, Math.round(+e.target.value || 0))); touch(); } }));
+    const txt = (obj, key, max, w) => el('input', { value: obj[key] || '', maxlength: max, style: 'width:' + (w || 120) + 'px', oninput: e => { obj[key] = e.target.value.toUpperCase().slice(0, max); touch(); } });
+    const col = (obj) => el('input', { type: 'color', value: moonHex(obj.col), onchange: e => { obj.col = moonPack(e.target.value); touch(); } });
+    box.append(el('h2', {}, 'Moonlight Holler DS'),
+        el('p', { class: 'hint' }, 'A Stardew-style farm in a real 3D world: the farm is on the top screen and the bottom screen is the stylus screen (aerial map with pins, bag, chest and shipping bin with drag and drop, and the touch keyboard for naming yourself, the farm and the guinea pigs). Everything below is packed into the game and the export patches it into the studio\'s Nintendo DS Moonlight Holler ROM.'),
+        el('div', { class: 'row wrap' }, num('Starting gold', D, 'gold', 0, 65535, 'gold the farmer starts with', 80), num('Frames per game minute', D, 'minutes', 8, 255, '42 = a day lasts about 14 real minutes (60 frames a second); lower is faster', 70),
+            el('button', { class: 'go', onclick: exportMoonlightRom }, '⬇ Export Nintendo DS Moonlight Holler ROM (.nds)')));
+    const items = el('div', { class: 'gfxpanel', style: 'margin:10px 0' }, el('h3', {}, 'Items (name, shipping price in gold, stack size, colour)'));
+    D.items.forEach((it, i) => items.append(el('div', { class: 'row wrap' }, el('b', { style: 'width:22px' }, String(i + 1)), txt(it, 'name', 11, 130), num('Sells for', it, 'sell', 0, 65535), num('Stack', it, 'stack', 1, 99), col(it))));
+    const crops = el('div', { class: 'gfxpanel', style: 'margin:10px 0' }, el('h3', {}, 'Crops (each seed grows into one of these when watered every day)'));
+    D.crops.forEach(c => crops.append(el('div', { class: 'row wrap' }, txt(c, 'name', 9, 110), num('Days to grow', c, 'days', 1, 30), num('Harvest count', c, 'yield', 1, 9), col(c))));
+    const start = el('div', { class: 'gfxpanel', style: 'margin:10px 0' }, el('h3', {}, 'Starting bag (8 slots: item number from the list above, 0 = empty, and how many)'));
+    D.start.forEach((r, i) => { const o = { id: r[0], n: r[1] }; start.append(el('label', { style: 'margin-right:14px' }, 'Slot ' + (i + 1) + ' ',
+        el('input', { type: 'number', min: 0, max: M.NITEMS, value: o.id, style: 'width:50px', onchange: e => { r[0] = Math.max(0, Math.min(M.NITEMS, Math.round(+e.target.value || 0))); if (r[0] && !r[1]) r[1] = 1; touch(); } }), ' × ',
+        el('input', { type: 'number', min: 0, max: 99, value: o.n, style: 'width:50px', onchange: e => { r[1] = Math.max(0, Math.min(99, Math.round(+e.target.value || 0))); touch(); } }))); });
+    box.append(items, crops, start, el('p', { class: 'hint' }, 'World, dialogue, characters and story are the next milestones of this engine; today the farm layout, guinea pigs and controls are the engine\'s own.'));
+    main.append(box);
+}
+async function exportMoonlightRom() {
+    try {
+        moonCfg(); const res = NRMoonlight.build(P), out = NRKit.patchROM(await gunzipB64(ROMS.ds_moonlight), res.block), vchk = NRVerify.rom(out.rom, { file: 'moonlight.nds' });
+        const nm = ((P.meta && P.meta.title) || P.moonlight.title || 'moonlight').replace(/\W+/g, '_');
+        await download(nm + '.nds', out.rom, 'application/octet-stream');
+        notify('Saved ' + nm + '.nds (' + res.stats.items + ' items, 3 crops). ' + NRVerify.brief(vchk) + (vchk.ok ? '' : ' ' + vchk.errors.join(' ')) + ' Open it in DeSmuME, melonDS or on a DS flash cart.');
+    } catch (e) { notify('Could not build the Moonlight Holler DS ROM: ' + e.message); }
+}

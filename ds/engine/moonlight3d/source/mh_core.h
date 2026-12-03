@@ -10,7 +10,7 @@ enum { IT_NONE, IT_HOE, IT_CAN, IT_TURNIP_SEED, IT_PUMPKIN_SEED, IT_CARROT_SEED,
 enum { K_NONE, K_TOOL, K_SEED, K_CROP, K_GOODS };
 typedef struct { char name[12]; uint8_t kind, stack; uint16_t sell; uint8_t crop; char code[3]; uint16_t col; } MhItem;   /* crop: which crop a seed grows / a crop item is */
 #define RGB5(r, g, b) ((uint16_t)((r) | ((g) << 5) | ((b) << 10) | 0x8000))
-static const MhItem MH_ITEMS[IT_NITEMS] = {
+static MhItem MH_ITEMS[IT_NITEMS] = {
     { "", K_NONE, 0, 0, 0, "", 0 },
     { "HOE", K_TOOL, 1, 0, 0, "HO", RGB5(20, 14, 6) },
     { "WATER CAN", K_TOOL, 1, 0, 0, "WC", RGB5(6, 14, 28) },
@@ -26,7 +26,7 @@ static const MhItem MH_ITEMS[IT_NITEMS] = {
 };
 /* crops: days to grow when watered each day, the item it gives, and how many */
 typedef struct { char name[10]; uint8_t days, yield_item, yield_n; uint16_t col; } MhCrop;
-static const MhCrop MH_CROPS[4] = { { "", 0, 0, 0, 0 }, { "TURNIP", 4, IT_TURNIP, 1, RGB5(24, 20, 26) }, { "PUMPKIN", 8, IT_PUMPKIN, 1, RGB5(30, 16, 2) }, { "CARROT", 5, IT_CARROT, 2, RGB5(30, 12, 2) } };
+static MhCrop MH_CROPS[4] = { { "", 0, 0, 0, 0 }, { "TURNIP", 4, IT_TURNIP, 1, RGB5(24, 20, 26) }, { "PUMPKIN", 8, IT_PUMPKIN, 1, RGB5(30, 16, 2) }, { "CARROT", 5, IT_CARROT, 2, RGB5(30, 12, 2) } };
 
 /* ---------------------------------------------------------------- containers: bag and chests share this */
 #define MH_SLOTS 24
@@ -51,7 +51,8 @@ static inline int box_sell(MhBox *b, int i, int *gold) { if (i < 0 || i >= MH_SL
 /* ---------------------------------------------------------------- clock: 6:00 to 26:00 (2 am); passing out costs the day's tidy-up */
 #define MH_DAY_START 360
 #define MH_DAY_END (26 * 60)
-#define MH_MIN_FRAMES 42            /* video frames per game minute (60 fps: a day is about 14 real minutes) */
+static int mh_minf = 42;           /* video frames per game minute (60 fps: 42 makes a day about 14 real minutes); the MHDT block can change it */
+#define MH_MIN_FRAMES mh_minf
 typedef struct { int day, min, sub; } MhClock;
 static inline void clock_init(MhClock *c) { c->day = 1; c->min = MH_DAY_START; c->sub = 0; }
 static inline int clock_tick(MhClock *c) { if (++c->sub >= MH_MIN_FRAMES) { c->sub = 0; if (c->min < MH_DAY_END) c->min++; } return c->min >= MH_DAY_END; }   /* 1 = past bedtime */
@@ -92,10 +93,21 @@ static inline int pin_toggle(MhPin *p, int x, int y, int radius) { for (int i = 
 
 /* ---------------------------------------------------------------- the whole save */
 typedef struct { char magic[4]; uint8_t ver, hr; uint16_t gold; char player[MH_NAME + 1], farm[MH_NAME + 1]; char pig[3][MH_NAME + 1]; MhClock clk; MhBox bag, chest, bin; MhFarm farm_plots; MhPin pins[MH_PINS]; int16_t px, pz; uint8_t tool; } MhSave;
+static int mh_gold0 = 250; static uint8_t mh_start[8][2] = { { IT_HOE, 1 }, { IT_CAN, 1 }, { IT_TURNIP_SEED, 12 }, { IT_PUMPKIN_SEED, 4 }, { IT_CARROT_SEED, 6 }, { 0, 0 }, { 0, 0 }, { 0, 0 } };
 static inline void save_defaults(MhSave *s) {
-    memset(s, 0, sizeof *s); memcpy(s->magic, "MHDS", 4); s->ver = 1; s->gold = 250; clock_init(&s->clk);
-    box_add(&s->bag, IT_HOE, 1); box_add(&s->bag, IT_CAN, 1); box_add(&s->bag, IT_TURNIP_SEED, 12); box_add(&s->bag, IT_PUMPKIN_SEED, 4); box_add(&s->bag, IT_CARROT_SEED, 6);
+    memset(s, 0, sizeof *s); memcpy(s->magic, "MHDS", 4); s->ver = 1; s->gold = (uint16_t)mh_gold0; clock_init(&s->clk);
+    for (int i = 0; i < 8; i++) if (mh_start[i][0]) box_add(&s->bag, mh_start[i][0], mh_start[i][1]);
     box_add(&s->chest, IT_HAY, 10); box_add(&s->chest, IT_FLOWER, 3); }
+/* ---------------------------------------------------------------- the MHDT game-data block the studio patches into the ROM (layout: kit/nrmoonlight.js)
+ * 0 ver(1) 1 items(12) 2 crops(3) 3 frames-per-minute 4..5 start gold 6..15 pad | items 12 x 20: name[12] sell u16 stack u8 pad col u16 pad2 | crops 3 x 16: name[10] days yield col u16 pad2 | start bag 8 x (id,n) */
+#define MHDT_BYTES 320
+static inline int mh_apply(const uint8_t *d, unsigned n) {
+    if (!d || n < MHDT_BYTES || d[0] != 1 || d[1] != IT_NITEMS - 1 || d[2] != 3) return 0;
+    if (d[3] >= 8) mh_minf = d[3]; mh_gold0 = d[4] | d[5] << 8;
+    for (int i = 1; i < IT_NITEMS; i++) { const uint8_t *p = d + 16 + (i - 1) * 20; memcpy(MH_ITEMS[i].name, p, 11); MH_ITEMS[i].name[11] = 0; MH_ITEMS[i].sell = (uint16_t)(p[12] | p[13] << 8); if (p[14] >= 1 && p[14] <= 99) MH_ITEMS[i].stack = p[14]; MH_ITEMS[i].col = (uint16_t)((p[16] | p[17] << 8) | 0x8000); }
+    for (int i = 1; i < 4; i++) { const uint8_t *p = d + 16 + 240 + (i - 1) * 16; memcpy(MH_CROPS[i].name, p, 9); MH_CROPS[i].name[9] = 0; if (p[10] >= 1) MH_CROPS[i].days = p[10]; if (p[11] >= 1) MH_CROPS[i].yield_n = p[11]; MH_CROPS[i].col = (uint16_t)((p[12] | p[13] << 8) | 0x8000); }
+    for (int i = 0; i < 8; i++) { uint8_t id = d[16 + 240 + 48 + i * 2], c = d[16 + 240 + 48 + i * 2 + 1]; mh_start[i][0] = id < IT_NITEMS ? id : 0; mh_start[i][1] = c; }
+    return 1; }
 /* the shipping bin pays out when the day ends */
 static inline int bin_sell_all(MhBox *b) { int g = 0; for (int i = 0; i < MH_SLOTS; i++) if (b->s[i].id) { g += MH_ITEMS[b->s[i].id].sell * b->s[i].n; b->s[i].id = b->s[i].n = 0; } return g; }
 static inline int save_valid(const MhSave *s) { return !memcmp(s->magic, "MHDS", 4) && s->ver == 1 && s->clk.day >= 1 && s->clk.min >= MH_DAY_START && s->clk.min <= MH_DAY_END; }

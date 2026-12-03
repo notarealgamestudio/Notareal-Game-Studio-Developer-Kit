@@ -92,13 +92,17 @@ commit normally from a checkout that actually contains the work.
 
 - The current generator is `newProject()` in `ds/editor/editor_plus.js` (~line 64) and it writes
   `format: 'notareal-project', version: 2`.
-- `ds/examples/lakewood_run.json` and `ds/tools/make_example.js` still write **`version: 1`**. They are the old
-  shape: no `genre`, no `style`, no `tileset.names`, no `songs`/`sfx`/`touch` block. Opening one gives a
-  project that is missing anything added since.
-- `openFile()` in `ds/editor/editor.js` (~line 803) only checks `p.format !== 'notareal-project'`. It does not
-  look at `version` and there is no migration step. So an old file opens silently, and saving it again writes
-  the old shape straight back. `NRTemplates.repair()` does not migrate versions either — it only fixes the old
-  small-console skate fallback.
+- **Fixed 3 December 2026.** `ds/examples/lakewood_run.json` and `ds/tools/make_example.js` used to write
+  **`version: 1`** — the old shape, with no `genre`, `style`, `tileset.names` or `songs`/`sfx`/`touch` block. Both
+  are version 2 now, and the example was regenerated in that shape.
+- `openFile()` used to only check `p.format !== 'notareal-project'`: it never looked at `version` and there was no
+  migration step, so an old file opened silently and saving wrote the old shape straight back. **There is a
+  migration now** — `NRTemplates.migrate(P, lib)` in `ds/kit/nrtemplates.js` fills only what is missing (genre
+  from the engine the file was made on, art style, tile names from the library sheet, the DS bottom-screen layout,
+  movement numbers, songs, sounds), keeps every value already set, and returns what it filled so the studio can
+  say so. It runs from `setProject()` (open, import, template) and again before export, so an old file opens as a
+  current game and Save keeps the upgrade. `NRTemplates.repair()` still only fixes the old small-console skate
+  fallback. Test: `ds/tests/test_project_migration.js`.
 
 Rules that follow from this:
 
@@ -146,6 +150,13 @@ cd launcher && TOOLS=/tmp/ntools ELEC=/tmp/elec EVER=45.4.1 bash build_desktop.s
 cd .. && split -b 73400320 -d -a 1 dist/NotarealStudio_Desktop_Windows.zip \
     ../downloads/NotarealStudio_Desktop_Windows.zip.part
 ```
+
+**3 December 2026:** the page and the desktop program were refreshed from a 21:58 build with the recipe above
+(18,148,906-byte page, 22,400,017-byte program, `test_build_stamp` 11/0 — it had been 9/2). The page had been
+17,584,643 bytes and had shipped without Joy's opt-in web research and the Research Lab card. The Windows zip was
+not rebuilt in that session (no Electron on the machine), so `downloads/*.part*` still holds the older page.
+Naming the esbuild step on its own is enough to refresh the program: it inlines `studio.html` through the
+`--loader:.html=text` flag, so copying the page without it leaves the shipped program behind.
 
 `build_desktop.sh` needs esbuild, `resedit` and `pe-library` in `$TOOLS`, and the Electron 45.4.1 win32-x64 zip
 in `$ELEC`. Commit the rebuilt copies with the source change that made them necessary, not separately.

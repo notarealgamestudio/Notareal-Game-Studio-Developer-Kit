@@ -182,6 +182,50 @@
         }
         return r;
     };
+    /* Bring an old project file up to the current format, in place, and say what it filled ([] for a file that is
+       already current). Files written before format version 2 have no `genre`, `style`, `tileset.names`, `touch`,
+       `songs` or `sfx` block, so the studio used to open them as a game missing everything added since - and saving
+       wrote the old shape straight back. `lib` is the studio's LIB when called from the page; without it tile names
+       are generic instead of the library's. Every value already in the file is kept. */
+    const THEME = { classic: 'pocket', blocky: 'blocky', cute: 'cute', realistic: 'sleek' },
+        PRESET_GENRE = { side2d: 'platformer', world: 'action_adventure', puzzle: 'puzzle_falling', fight: 'fighting', race: 'racing', fps: 'shooter_fps', skate: 'trick_sports', music: 'music_maker', arcade: 'shmup' };
+    T.migrate = (P, lib) => {
+        const done = [], add = k => { if (!done.includes(k)) done.push(k); };
+        if (!P || typeof P !== 'object' || P.format !== 'notareal-project') return done;
+        const Kit = node ? require('./nrkit.js') : root.NRKit, Music = node ? require('./nrmusic.js') : root.NRMusic,
+            libj = lib || (node ? require('../library/library.json') : null);
+        P.meta = P.meta && typeof P.meta === 'object' ? P.meta : {};
+        if (!P.genre) { P.genre = PRESET_GENRE[P.preset] || 'platformer'; add('genre'); }
+        if (!P.style) { P.style = 'classic'; add('art style'); }
+        const G = catalog().find(g => g.id === P.genre) || {};
+        if (!P.meta.title) { P.meta.title = 'My Game'; add('title'); }
+        if (P.meta.author === undefined) P.meta.author = '';
+        if (P.meta.tagline === undefined) P.meta.tagline = '';
+        if (P.meta.lives === undefined) P.meta.lives = 5;
+        if (!P.meta.physics) {
+            const phys = G.preset_physics || 'classic';
+            P.meta.physics = Object.assign({ preset: phys }, (Kit && Kit.PHYSICS && Kit.PHYSICS[phys]) || {});
+            add('movement numbers');
+        }
+        if (!P.tileset || typeof P.tileset !== 'object') { P.tileset = {}; add('tile set'); }
+        if (!Array.isArray(P.tileset.cols) || !P.tileset.cols.length) { P.tileset.cols = [0]; add('tile set'); }
+        if (!Array.isArray(P.tileset.names) || P.tileset.names.length !== P.tileset.cols.length) {
+            const want = String(P.tileset.image || '').replace(/^lib:/, ''), ts = libj && (libj.tilesets || []).find(t => t.png === want);
+            P.tileset.names = ts && ts.tiles.length === P.tileset.cols.length ? ts.tiles.map(t => t.name) : P.tileset.cols.map((c, i) => 'Tile ' + (i + 1));
+            add('tile names');
+        }
+        if (!P.touch || typeof P.touch !== 'object') { P.touch = {}; add('DS bottom screen'); }
+        if (!P.touch.layout) { P.touch.layout = G.touch_layout || 'stats'; add('DS bottom screen'); }
+        if (!P.touch.theme) { P.touch.theme = THEME[P.style] || 'pocket'; add('DS bottom screen'); }
+        if (!Array.isArray(P.songs) || !P.songs.length) {
+            const m = G.music || 'chip_adventure';
+            P.songs = Music && Music.compose ? [Music.compose(m, 11), Music.compose('chip_adventure', 12), Music.compose('chip_adventure', 13), Music.compose('chip_adventure', 14)] : [];
+            if (P.songs.length) add('songs');
+        }
+        if (!P.sfx || typeof P.sfx !== 'object') { P.sfx = {}; add('sounds'); }
+        if ((Number(P.version) || 1) < 2) { P.version = 2; add('format version'); }
+        return done;
+    };
     /* Repair a project made by the old small-console skate fallback: it was saved as a platformer with
        genre 'skate' and no arcade game, so Play and Build opened a 2D platformer. The real skate engine
        is the same on every console in the studio; the console only changes what can be exported. */

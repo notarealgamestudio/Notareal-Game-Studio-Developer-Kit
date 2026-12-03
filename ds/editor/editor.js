@@ -90,7 +90,14 @@ function blankLevel(name, w) {
     for (let x = 0; x < w; x++) { map[13 * w + x] = 1; map[14 * w + x] = 2; map[15 * w + x] = 2; }
     return { name, w, h: H, song: 0, map, objects: [{ type: 'start', x: 2, y: 11 }, { type: 'goal', x: w - 3, y: 12 }] };
 }
-function setProject(p) { P = p; curLevel = 0; dirty = false; if (typeof NRTemplates !== 'undefined' && NRTemplates.repair && NRTemplates.repair(P)) dirty = true; if (P && P.wrestle && /wrestling/i.test(String(P.genre || ''))) tab = 'wrestling'; imgCache.clear(); renderAll(); }
+function setProject(p) {
+    P = p; curLevel = 0; dirty = false;
+    /* an old file (format version 1) is upgraded on the way in, so what the studio shows and saves is the current shape */
+    if (typeof NRTemplates !== 'undefined' && NRTemplates.migrate) {
+        const up = NRTemplates.migrate(P, typeof LIB !== 'undefined' ? LIB : null);
+        if (up.length) { dirty = true; notify('This project file was from an older version of the studio, so it was brought up to the current format: ' + up.join(', ') + '. Your game is kept as it was. Press Save to keep the upgraded file.'); }
+    }
+    if (typeof NRTemplates !== 'undefined' && NRTemplates.repair && NRTemplates.repair(P)) dirty = true; if (P && P.wrestle && /wrestling/i.test(String(P.genre || ''))) tab = 'wrestling'; imgCache.clear(); renderAll(); }
 
 /* ------------------------------------------------------------------ shell */
 /* ---- grouped navigation (Master Plan panels): Project / World / Assets / Studio (only the tools of this game type) / Test / Research */
@@ -829,6 +836,7 @@ function saveFile() { if (!P) return; download((P.meta.title || 'game').replace(
 async function exportRom() {
     if (!P) return;
     if (P.mon && typeof exportMonRom === 'function' && ['gbc', 'gba', 'ds', 'n64', 'psx'].includes(P.console)) return exportMonRom(P.console);
+    if (typeof NRTemplates !== 'undefined' && NRTemplates.migrate && NRTemplates.migrate(P, typeof LIB !== 'undefined' ? LIB : null).length) dirty = true;
     if (typeof NRTemplates !== 'undefined' && NRTemplates.repair && NRTemplates.repair(P)) dirty = true;
     if (P.sigil && String(P.genre) === 'music_maker') return P.console === 'pc' ? download((P.sigil.name || 'song').replace(/\W+/g, '_') + '.wav', NRSigil.renderWav(P.sigil, { bars: P.sigil.songmode ? P.sigil.chainlen : 4 }).wav, 'audio/wav') : exportSigilRom();
     /* a bracelet project that is also the 3D town exports the town from Build; the bench ROM has its own button */

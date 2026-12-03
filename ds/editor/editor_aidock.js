@@ -45,6 +45,40 @@ function researchPanel() {
     drawNotes(); webRefresh().then(on => { const b = box.querySelector('#aidWebLab'); if (b) { b.textContent = on ? '🌐 Research: ON (press to turn off)' : '🌐 Research: off (press to turn on)'; b.className = on ? 'go' : 'alt'; } });
     return box;
 }
+/* Joy's capability / needs checklist (NRCapabilities.joyNeeds): one card for every kind of work Joy can do, with the
+   desktop program, local AI, web switch or permission level it needs and what is missing on this computer. The same
+   rows are the joy_needs tool, so Joy can read the list out instead of failing. */
+async function joyNeedsEnv() {
+    const env = { desktop: !!(typeof DESK !== 'undefined' && DESK.ok), model: false, web: false };
+    if (env.desktop) { try { const s = await deskCall('/api/ai/status'); env.model = !!(s && s.ready); } catch (e) { } }
+    try { const w = await NRWeb.status(); env.web = !!(w && w.ok !== false && w.enabled); } catch (e) { }
+    return env;
+}
+function joyNeedsPanel() {
+    const box = el('div', { class: 'gfxpanel', id: 'joyNeedsPanel' });
+    if (typeof NRCapabilities === 'undefined' || !NRCapabilities.joyNeeds) { box.append(el('p', { class: 'hint' }, 'The capability checklist is not in this build.')); return box; }
+    const st = el('p', { class: 'hint' }, 'Checking what Joy has here…'), out = el('div', { class: 'labdb' });
+    const draw = async () => {
+        st.textContent = 'Checking what Joy has here…'; out.innerHTML = '';
+        const env = await joyNeedsEnv(), r = NRCapabilities.joyNeeds(env);
+        st.textContent = 'Joy on this computer: ' + (r.env.desktop ? 'desktop program' : 'a browser tab only') + ', ' + (r.env.model ? 'local AI installed' : 'no local AI (keyword mode)') + ', web research ' + (r.env.web ? 'ON' : 'off') + '. ' + r.ready.length + ' of ' + r.rows.length + ' kinds of work are ready now; ' + r.blocked.length + ' need something first. Ask Joy "what do you need" and it reads this same list.';
+        for (const x of r.rows) {
+            const row = el('div', { style: 'margin:6px 0;padding:6px;border-left:3px solid ' + (x.ready ? '#3f8f4f' : '#8f4f3f') },
+                el('div', {}, el('b', {}, (x.ready ? '✔ ' : '✘ ') + x.label), el('span', { class: 'hint' }, ' — ' + x.permissionLabel)),
+                el('div', { class: 'hint' }, x.what));
+            x.blocked.forEach(n => row.append(el('div', { class: 'hint' }, '• Needs ' + n.label + ': ' + n.why + ' To get it: ' + n.fix)));
+            if (x.asks) row.append(el('div', { class: 'hint' }, '• Asks first: ' + x.asks + '.'));
+            if (x.also) row.append(el('div', { class: 'hint' }, '• Also needs ' + x.also + '.'));
+            x.degraded.forEach(n => row.append(el('div', { class: 'hint' }, '⚠ ' + n.label + ': it still works, in keyword mode. For better plans: ' + n.fix)));
+            out.append(row);
+        }
+    };
+    box.append(el('h3', {}, '🧭 What Joy needs'),
+        el('p', { class: 'hint' }, 'Every kind of work Joy can do, with the program, model, switch or permission level it needs. Anything marked ✘ is not broken: it needs something first, and this says what and how to get it.'),
+        el('div', { class: 'row' }, el('button', { class: 'big', onclick: draw }, 'Check again')), st, out);
+    draw();
+    return box;
+}
 async function aiDockStatus() {
     const chip = document.getElementById('aidChip'); if (!chip) return;
     if (!DESK.ok) { chip.textContent = TPL.ai.kind === 'none' ? '⚠ Joy (keyword mode: the built-in AI is in the desktop program)' : '🧠 Joy (local AI)'; chip.className = 'aidchip warn'; return; }

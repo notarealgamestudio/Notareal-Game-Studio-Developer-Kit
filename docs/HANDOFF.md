@@ -161,6 +161,26 @@ Naming the esbuild step on its own is enough to refresh the program: it inlines 
 `build_desktop.sh` needs esbuild, `resedit` and `pe-library` in `$TOOLS`, and the Electron 45.4.1 win32-x64 zip
 in `$ELEC`. Commit the rebuilt copies with the source change that made them necessary, not separately.
 
+**3 December 2026 (later, Joy's capability/needs checklist):** refreshed again with the same recipe: page
+18,151,022 bytes, `launcher.cjs` 22,416,297 bytes, `test_build_stamp` 11/0. The Windows zip still holds the
+older page.
+
+### 1e. Joy's capability / needs checklist
+
+Joy can only do work whose requirements are met: the desktop program, the opt-in web switch, the local AI for
+written plans, and a permission level that may ask the user first. `NRCapabilities.JOY` in
+`ds/kit/nrcapabilities.js` is the single list: one row per kind of work, naming the real tools it uses. The
+permission level is **read from the tool registry** (`nrtools.js`), so it is never typed twice.
+`NRCapabilities.joyNeeds(env)` turns it into ready / missing rows with a plain-words reason and a fix for
+`{desktop, model, web}`; `joyNeedsText(env)` is what Joy reads out; the `joy_needs` tool and the "🧭 What Joy
+needs" card in the Research Lab show the same rows. In `env`, `true` means there, `false` means known to be
+missing, and `null` means not checked here — never turn an unknown into a guess.
+
+When a new tool needs the desktop, the web switch or a permission level, add it to the row it belongs to (or
+add a row). `ds/tests/test_joy_needs.js` fails when a row names a tool that does not exist, and when any
+`network`, `release` or `destructive` tool is not on the checklist. A new kind of need goes in
+`NRCapabilities.JOY_NEEDS` first, with its label, why and fix.
+
 ---
 
 ## 2. Formats you must match

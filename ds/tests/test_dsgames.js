@@ -9,4 +9,8 @@ for (const id of D.IDS) {
     ok(e[num.key] <= num.hi && e[str.key] === 'MY GAME', id + ' clamps and edits text');
     const rp = ROMS[id] && __dirname + '/../engine/' + ROMS[id]; if (rp && fs.existsSync(rp)) { const out = K.patchROM(new Uint8Array(fs.readFileSync(rp)), D.build({ dsgame: { game: id, v } }).block).rom; ok(Buffer.from(out).includes(Buffer.from(g.section)) && Buffer.from(out).includes(Buffer.from('MY GAME')), id + ' patched ROM carries the edit'); }
 }
+{   // a bitmap layer on the touch screen only shows if BG3 is switched on in the sub display control register (the rail shooter's playfield was invisible without it)
+    const src = fs.readFileSync(__dirname + '/../engine/railshooter/source/main.c', 'utf8');
+    ok(/videoSetModeSub\(MODE_5_2D \| DISPLAY_BG3_ACTIVE\)/.test(src) && /REG_BG3CNT_SUB/.test(src), 'rail shooter switches its touch-screen playfield layer on');
+}
 console.log('dsgames: ' + n + ' checks, 0 failed');

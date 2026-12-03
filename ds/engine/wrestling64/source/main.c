@@ -209,6 +209,7 @@ static struct {
     int cr, cr_cur; WrWrestler cw;                      /* create-a-wrestler cursor, name cursor, work copy */
 } G;
 
+static int ck_valid;   /* the cached arena layers (see draw_match_scene) are stale once a new match starts */
 static void start_match(void) {
     WrHeader h = H;
     h.match_type = G.type; h.difficulty = G.difficulty; h.time_minutes = G.minutes; h.arena = G.arena;
@@ -221,7 +222,7 @@ static void start_match(void) {
         while (at < n) picks[at++] = G.p1;
     }
     wr_begin(&G.m, &h, ROSTER, NROSTER, picks, n);
-    G.mode = M_MATCH; G.frame = 0; G.shake = 0;
+    G.mode = M_MATCH; G.frame = 0; G.shake = 0; ck_valid = 0;
 }
 static void to_title(void) { G.mode = M_MENU; G.sel = 0; G.opt = 0; G.story = 0; }
 static int first_ok(int p2) { for (int i = 0; i < NROSTER; i++) { if (G.story && ROSTER[i].sex != (G.story == 2)) continue; if (locked(i) || (p2 && i == G.p1)) continue; return i; } return 0; }
@@ -271,7 +272,7 @@ static void billboard(float x, float y, float z, float wm, float hm, const u16 *
     int ya = y0 < 0 ? 0 : y0, yb = y0 + dh > SH ? SH : y0 + dh, xa = x0 < 0 ? 0 : x0, xb = x0 + dw > SW ? SW : x0 + dw;
     for (int yy = ya; yy < yb; yy++) { const u16 *tr = tex + ((yy - y0) * th / dh) * tw; u16 *row = fb + yy * SW; for (int xx = xa; xx < xb; xx++) { u16 c = tr[(xx - x0) * tw / dw]; if (c) row[xx] = shade(c, lit); } }
 }
-static void draw_arena(void) {
+static void draw_arena_static(void) {
     if (!arena_ready) arena_compose();
     for (int y = 0; y < SH; y++) { u16 c = rgb(2 + y / 60, 2 + y / 70, 5 + y / 40); for (int x = 0; x < SW; x++) fb[y * SW + x] = c; }
     int fr = G.frame;
@@ -299,6 +300,9 @@ static void draw_arena(void) {
             tquad((V3){ sd * 2.4f, h, zb }, (V3){ sd * 9.2f, h, zb }, (V3){ sd * 9.2f, h - 0.95f, zb }, (V3){ sd * 2.4f, h - 0.95f, zb }, WR_CROWD, WR_CROWD_W, WR_CROWD_H, 0, 0, 1.4f, 1, lit);
         }
     }
+}
+static void draw_fans(void) {
+    int fr = G.frame;
     /* fans in front of the risers (bobbing; harder when someone is hurt) */
     int hype = 0; for (int i = 0; i < G.m.n; i++) if (G.m.f[i].state == FS_DOWN) hype = 1;
     for (int row = 0; row < 3; row++) for (int i = 0; i < 12; i++) {
@@ -311,10 +315,14 @@ static void draw_arena(void) {
         billboard(-3.4f - i * 1.0f, h + bob, zb + 0.4f, 0.62f, 0.9f, WR_FANS + v * (WR_FAN_W * WR_FAN_H), WR_FAN_W, WR_FAN_H, 24 - row * 2);
         billboard(3.4f + i * 1.0f, h + bob, zb + 0.4f, 0.62f, 0.9f, WR_FANS + ((v + 7) % WR_NFAN) * (WR_FAN_W * WR_FAN_H), WR_FAN_W, WR_FAN_H, 24 - row * 2);
     }
+}
+static void draw_barricade(void) {
     /* the barricade around the ringside */
     for (int sd = -1; sd <= 1; sd += 2) { obox(sd * 8.2f, 0.45f, -2, 0.12f, 0.45f, 9.5f, 0, 0, rgb(10, 10, 13)); obox(sd * 8.2f, 0.93f, -2, 0.16f, 0.04f, 9.5f, 0, 0, rgb(20, 18, 10)); }
     for (int sd = -1; sd <= 1; sd += 2) obox(sd * 4.9f, 0.45f, -8.6f, 3.2f, 0.45f, 0.12f, 0, 0, rgb(10, 10, 13));
 }
+
+static void draw_arena(void) { draw_arena_static(); draw_fans(); draw_barricade(); }
 
 static void draw_ring(void) {
     u16 ringc = rgb(H.ring_r ? H.ring_r : 24, H.ring_g ? H.ring_g : 8, H.ring_b ? H.ring_b : 10);
@@ -479,6 +487,15 @@ static void draw_props(void) {
     }
 }
 
+/* The arena stands, stage and ring never change while the camera holds still, so they are drawn once into two layers
+ * (A: everything behind the fans, R: barricade + ring, 0 = transparent) and replayed with a copy each frame; only the
+ * bobbing fans, props and wrestlers are drawn live. The camera snaps to a 1/8 m grid so it holds still between steps. */
+static u16 cacheA[SW * SH], cacheR[SW * SH]; static float ck[3]; static int ck_lamp = -1;
+static void scene_cache_rebuild(void) {
+    memset(fb, 0, sizeof fb); draw_barricade(); draw_ring(); memcpy(cacheR, fb, sizeof fb);
+    draw_arena_static(); memcpy(cacheA, fb, sizeof fb);
+    ck[0] = camx; ck[1] = camy; ck[2] = camz; ck_lamp = (G.frame >> 5) & 3; ck_valid = 1;
+}
 static void draw_match_scene(void) {
     WrMatch *m = &G.m;
     float tx = 0; int alive = 0;
@@ -494,9 +511,17 @@ static void draw_match_scene(void) {
     if (m->boom_fire == 40 || m->hit_stop == 9) G.shake = m->boom_fire ? 26 : 12;
     if (G.shake > 0) { camx += (wr_rand() % 100 - 50) * 0.0015f; camy += (wr_rand() % 100 - 50) * 0.001f; G.shake--; }
     cyaw = 0; cpit = -0.27f;
-    camera_basis();
-    draw_arena();
-    draw_ring();
+    if (G.shake <= 0 && m->type != WR_BARB) {          /* steady camera: replay the cached world */
+        camx = floorf(camx * 8.0f + 0.5f) * 0.125f; camy = floorf(camy * 8.0f + 0.5f) * 0.125f; camz = floorf(camz * 8.0f + 0.5f) * 0.125f;
+        camera_basis();
+        if (!ck_valid || ck[0] != camx || ck[1] != camy || ck[2] != camz || ck_lamp != ((G.frame >> 5) & 3)) scene_cache_rebuild();
+        memcpy(fb, cacheA, sizeof fb); draw_fans();
+        for (int i = 0; i < SW * SH; i++) if (cacheR[i]) fb[i] = cacheR[i];
+    } else {
+        camera_basis();
+        draw_arena();
+        draw_ring();
+    }
     if (m->type == WR_TLC) draw_props();
     draw_wrestlers();
     /* near ropes over the wrestlers so the ring reads as 3D */

@@ -43,6 +43,14 @@ Menu is now START GAME / LEVEL / SKATER / FREE SKATE / STATS + RECORDS / CREDITS
 Finding (Joy entry `ds-fatinit-freezes-input`): calling `fatInitDefault()` at boot froze all button input with the kit's own FIFO-less ARM7 (menu stuck, game then started itself). Bisected by building the previous commit (menu moved fine), then removing that one call. Progress therefore lives in RAM only until the ARM7 gets a save path; the save code (`sv_load`/`sv_save`, file `<rom>.sav`) is in place but off.
 Harness note: in DeSmuME the menu loop runs well below one pass per emulated frame, so key taps shorter than ~7 frames are missed and a stray A can start the game; hold keys 7+ frames and wait 10+ between presses.
 
+## Studio 3D skate engine (kit/nrarcade.js Sk3): vert ramps, gaps and the run length (2026-12-04)
+The studio's playable 3D skategame is Sk3, not the DS ROM, and it had three faults that made an "expanded" park unplayable:
+1. **No vert ramp.** The ramps under the quarter-pipe pieces only raised the skater; at the lip the ground dropped 2.2 m and the old code snapped him back to 0 in one frame, so there was no air off a ramp and no trick in it. Now the step follows a transition, remembers the speed carried into it, and leaves the lip with `vy = .032 + speed * .017` (0.05-0.13 m/frame), shows VERT AIR and resets the trick chain - a kickflip in that air scores and lands. A transition face higher than a step is a wall from the side, so you cannot ride through it sideways.
+2. **The run was a flat 220 m for every park.** The pieces of the four campaign levels end at 74-120 m, so the letters, the gabagool, the finish and the expanded ground past the last piece could never be reached. `course()` now returns the length it actually built (`z + 6`), and the letters/city/lamps/finish all sit on it.
+3. **Gaps were the whole piece minus 4 m** (10 m for a 'gap 90') against an ollie that covers under 3 m, so every gap blocked the rest of the course. A gap is now a 2 m pit inside a full-speed ollie, with run-out either side, and a test proves every gap on every park is clearable.
+Also: the park honours `courseWidth` (9-21 m, new "Park width" control in the Arcade tab), the transition pieces sit inside that width, the lip rail is a short coping at the top edge instead of 10 m of rail in mid-air, and the skater is clamped to the real width.
+Tests: `ds/tests/test_skate_pro.js` 18/18 (new: vert launch + trick, gap clearance on every park, width/transitions inside the park).
+
 ## ICW cabinets (2026-12-02)
 - Viper Bros: 8 hand-scripted levels whose layout rules come from parsing Super Mario World (long ground with terraces, enemy groups on high ground, block rows with coin arcs, ~20 screens); the hero is a man, not a block. Only SMW was actually parsed; the Joe & Mac 2 and Kirby's Dream Land 3 ROMs were not analysed.
 - Racer: Get Away Drivers handling ported (track-space physics, drift, nitro, rival rubber-banding, traffic).

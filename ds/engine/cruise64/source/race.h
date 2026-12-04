@@ -161,19 +161,27 @@ static void racer_step(Race *R, Racer *r, const Drive *in, float dt) {
     /* ---- walls, cliff faces, water edges and solid scenery ----
      * hard edges (barriers, tunnel and bridge walls, rock faces) wreck the player when hit steeply or fast; shallow hits scrape along them.
      * The edge of a cliff-over-water stretch drops the car into the water (put back on the road).  Trees, rocks, lamps, signs and buildings
-     * come from the same generator the renderer draws (scen.h), so everything you can see at the roadside is really there. */
+     * come from the same generator the renderer draws (scen.h), so everything you can see at the roadside is really there.
+     * Every other roadside (sparse trees, billboards, buildings, lamps) is an edge too when solid scenery is on: a two metre grass
+     * shoulder, then a bank the car cannot drive through. Before this the car could leave the road by 15 m on those stretches and
+     * drive through the hills and the sea with no crash and no way back, because only rock faces and water had a boundary. */
     {   int ip = (int)(r->s / CR_DS); if (ip < 0) ip = 0; if (ip > T->n - 2) ip = T->n - 2; const TrSample *sm = &T->p[ip]; float wp = R->st->wreckPct * 0.01f;
         int hardw = (flags & (F_WALLS | F_TUNNEL | F_BRIDGE)) != 0;
         for (int sd = -1; sd <= 1; sd += 2) {
-            int sc = sd < 0 ? (sm->scen & 15) : (sm->scen >> 4); float wl = half + 15.0f; int hard = 0, fall = 0;
+            int sc = sd < 0 ? (sm->scen & 15) : (sm->scen >> 4); float wl = half + 15.0f; int hard = 0, fall = 0, verge = 0;
             if (hardw) { wl = half + ((flags & F_BRIDGE) ? 0.3f : 0.4f); hard = 1; }
             else if (sc == 4 && R->st->solid) { wl = half + 1.1f; hard = 1; }          /* rock face starts one metre past the road edge */
             else if (sc == 5) { wl = half + 2.8f; fall = 1; }          /* shoulder, then the drop to the water */
+            else if (R->st->solid) { wl = half + 2.0f; hard = 1; verge = 1; }          /* any other roadside: grass shoulder, then a bank */
             float beyond = sd * r->d;
             if (beyond <= wl) continue;
             if (fall) { if (r->human && !r->air) { racer_crash(R, r); if (r->crashed) race_msg(R, "OFF THE EDGE!", 1.6f); } else r->d = sd * wl; continue; }
             float closing = sd * r->vd; r->d = sd * wl;
-            if (hard && r->human && R->st->wreckPct && (closing * wp > 9.5f || (r->v > 24.0f && closing * wp > 7.0f))) { racer_wreck(R, r, fmaxf(closing * 1.4f, closing + r->v * 0.12f), -(float)sd, 0); continue; }
+            if (hard && r->human && R->st->wreckPct && (closing * wp > 9.5f || (r->v > 24.0f && closing * wp > 7.0f))) {
+                racer_wreck(R, r, fmaxf(closing * 1.4f, closing + r->v * 0.12f), -(float)sd, 0);
+                if (verge && r->crashed) race_msg(R, "OFF THE TRACK!", 1.6f);       /* nothing but grass out there: wreck, then recover on the road */
+                continue;
+            }
             if (closing > 0) { r->vd = -r->vd * 0.35f; r->yaw *= 0.5f; r->th = -r->th * 0.35f; }
             r->v *= (1.0f - 0.9f * dt * 6.0f); r->scrape = 0.3f; R->events |= r->human ? EV_SCRAPE : 0;
         }

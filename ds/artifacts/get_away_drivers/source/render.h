@@ -345,17 +345,8 @@ static void place_sprite(const Track *T, int idx, float d, int sp, float scale) 
     float s = idx * CR_DS + (hs2(idx, (unsigned)(d * 3)) % 40) * 0.1f; float x, y, z; wpos(T, s, d, &x, &y, &z); draw_sprite(sp, x, y, z, scale, hs2(idx, 7) & 1);
 }
 static void scenery(const Track *T, int i, int side) {
-    const TrSample *p = &T->p[i]; int sc = side < 0 ? (p->scen & 15) : (p->scen >> 4); if (!sc || (p->flags & (F_TUNNEL | F_GAP))) return; if (i < CR_LEADIN - 2) return;
-    int th = ENV.theme; float half = p->w * 0.5f; unsigned h = hs2(i, side + 5); float sg = (float)side;
-    switch (sc) {
-    case 1: if (h % 3) return; { int sp = th == TH_COAST ? SP_PALM : th == TH_DESERT || th == TH_SAHARA ? ((h >> 4) & 1 ? SP_CACTUS : SP_ROCK) : th == TH_MOUNTAIN ? SP_SNOWPINE : th == TH_PLAINS ? SP_OAK : th == TH_ALPS ? SP_PINE : th == TH_NEON ? SP_LAMP : SP_OAK; if (th == TH_SAHARA && !((h >> 4) & 3)) sp = SP_PALM; place_sprite(T, i, sg * (half + 3.5f + (h >> 8) % 9), sp, 1.0f); } break;
-    case 2: { int sp = th == TH_COAST ? SP_PALM : th == TH_DESERT || th == TH_SAHARA ? SP_ROCK : th == TH_MOUNTAIN ? SP_SNOWPINE : th == TH_PLAINS ? SP_CORN : th == TH_ALPS ? SP_PINE : SP_OAK; int per = th == TH_PLAINS ? 3 : 2; for (int k = 0; k < per; k++) { unsigned hh = hs2(i, side * 17 + k); if (th == TH_SAHARA && (hh & 3)) continue; place_sprite(T, i, sg * (half + 3.0f + (hh % 22)), sp, th == TH_PLAINS ? 1.4f : 0.9f + (hh >> 8 & 3) * 0.1f); } if (th == TH_COAST || th == TH_ALPS) place_sprite(T, i, sg * (half + 2.5f + (h >> 6) % 5), SP_BUSH, 1.0f); } break;
-    case 3: if (h % 2) return; { int v = (h >> 3) % 3; float dist = half + 9.0f + (h >> 9) % 10; place_sprite(T, i, sg * dist, th == TH_COAST ? SP_SHOP : (h & 8 ? SP_TOWER_A + v : SP_SHOP), 1.0f + (h >> 5 & 3) * 0.12f); if (!(h & 6) && th == TH_NEON) place_sprite(T, i, sg * (half + 4.5f), SP_NEON, 1.0f); } break;
-    case 4: if (h % 5 == 0) place_sprite(T, i, sg * (half + 4.0f + (h >> 7) % 5), SP_ROCK, 1.6f); break;
-    case 6: if (h % 5 == 0) place_sprite(T, i, sg * (half + 6.0f), SP_BILLBOARD, 1.0f); else if (h % 4 == 1) place_sprite(T, i, sg * (half + 4.0f + (h >> 8) % 8), th == TH_COAST ? SP_PALM : th == TH_PLAINS ? SP_SILO : SP_OAK, 1.0f); break;
-    case 7: if (i % 2 == 0) place_sprite(T, i, sg * (half + 1.6f), SP_LAMP, 1.0f); if (h % 3 == 0) place_sprite(T, i, sg * (half + 12.0f + (h >> 8) % 12), SP_TOWER_A + (h >> 4) % 3, 1.2f); break;
-    default: break;
-    }
+    ScObj o[6]; int n = scen_objs(&T->p[i], i, side, ENV.theme, art_seed, o);
+    for (int k = 0; k < n; k++) { float x, y, z; wpos(T, o[k].s, o[k].d, &x, &y, &z); draw_sprite(o[k].sp, x, y, z, o[k].scale, hs2((unsigned)i, 7) & 1); }
 }
 
 /* ---------- the road, one segment at a time ---------- */
@@ -409,11 +400,11 @@ static void cam_update(const Race *R, int mode, float dt) {
     float cs = p->s - cd; if (cs < 0) cs = 0; float cx, cy, cz, tx, ty, tz;
     if (mode == 2) { wpos(T, p->s + 1.6f, p->d, &cx, &cy, &cz); cy += 1.05f + p->y; wpos(T, p->s + 24.0f, p->d * 0.95f, &tx, &ty, &tz); ty += 0.9f; }
     else { wpos(T, cs, p->d * 0.78f, &cx, &cy, &cz); cy += ch + p->y * 0.5f; wpos(T, p->s + 18.0f + speed * 0.12f, p->d * 0.9f, &tx, &ty, &tz); ty += 1.0f + p->y * 0.3f; }
-    float dx = tx - cx, dz = tz - cz, dy = ty - cy; float yaw = atan2f(dx, -dz) + (mode == 2 ? 0.0f : p->yaw * 0.30f), pit = atan2f(dy, sqrtf(dx * dx + dz * dz)); if (pit > 0.5f) pit = 0.5f; if (pit < -0.5f) pit = -0.5f;
+    float dx = tx - cx, dz = tz - cz, dy = ty - cy; float yaw = atan2f(dx, -dz) + (mode == 2 || p->crashed ? 0.0f : p->yaw * 0.30f), pit = atan2f(dy, sqrtf(dx * dx + dz * dz)); if (pit > 0.5f) pit = 0.5f; if (pit < -0.5f) pit = -0.5f;
     if (!CAM_INIT) { CAMS.x = cx; CAMS.y = cy; CAMS.z = cz; CAMS.yaw = yaw; CAMS.pitch = pit; CAM_INIT = 1; }
     float k = fminf(1.0f, dt * 12.0f); float dyaw = yaw - CAMS.yaw; while (dyaw > 3.14159f) dyaw -= 6.28318f; while (dyaw < -3.14159f) dyaw += 6.28318f;
     CAMS.x += (cx - CAMS.x) * fminf(1.0f, dt * 18.0f); CAMS.y += (cy - CAMS.y) * k; CAMS.z += (cz - CAMS.z) * fminf(1.0f, dt * 18.0f); CAMS.yaw += dyaw * fminf(1.0f, dt * 9.0f); CAMS.pitch += (pit - CAMS.pitch) * k; CAMS.mode = mode;
-    float sh = 0; if (fabsf(p->d) > R->st->width * 0.5f && p->v > 10) sh = 0.05f; if (p->crashed) sh = 0.12f;
+    float sh = 0; if (fabsf(p->d) > R->st->width * 0.5f && p->v > 10) sh = 0.05f; if (p->crashed) sh = p->wreck ? 0.22f : 0.12f;
     float jx = sh ? ((int)(hs2(FRAMEN, 1) & 15) - 7) * sh * 0.05f : 0, jy = sh ? ((int)(hs2(FRAMEN, 2) & 15) - 7) * sh * 0.05f : 0;
     camx = CAMS.x + jx; camy = CAMS.y + jy; camz = CAMS.z; cyaw = CAMS.yaw; cpit = CAMS.pitch; camera_basis();
 }
@@ -504,7 +495,7 @@ static void hud(const Race *R, int units, int cammode) {
       { int y = y0 + h - (int)(fclampf(p->s / len, 0, 1) * h); box(x0 - 2, y - 2, 8, 5, YL); box(x0 - 1, y - 1, 6, 3, BK); } }
     /* message / stage card */
     { /* wrong way: the nose points back along the road, or the car is travelling against the race direction */
-        const Racer *pw = &R->r[race_human(R)]; if (R->state == RS_RACE && !pw->air && (fabsf(pw->yaw) > 1.45f || fabsf(pw->th) > 1.45f) && pw->v > 4.0f && ((FRAMEN >> 3) & 1)) txt_it(160 - txt_w("WRONG WAY", 2) / 2, 84, "WRONG WAY", art_rgb(31, 6, 4), BK, 2); }
+        const Racer *pw = &R->r[race_human(R)]; if (R->state == RS_RACE && !pw->air && !pw->crashed && pw->stall <= 0 && (fabsf(pw->yaw) > 1.45f || fabsf(pw->th) > 1.45f) && pw->v > 4.0f && ((FRAMEN >> 3) & 1)) txt_it(160 - txt_w("WRONG WAY", 2) / 2, 84, "WRONG WAY", art_rgb(31, 6, 4), BK, 2); }
     if (R->msg_t > 0 && R->state != RS_COUNT) txt_it(160 - txt_w(R->msg, 2) / 2, 62, R->msg, YL, BK, 2);
     /* start gantry: four lights + SET banner */
     if (R->state == RS_COUNT) { int n = (int)ceilf(R->t_state); int lit = n >= 3 ? 1 : n == 2 ? 2 : n == 1 ? 3 : 4; const char *w = n >= 3 ? "READY" : n == 2 ? "SET" : "GO";

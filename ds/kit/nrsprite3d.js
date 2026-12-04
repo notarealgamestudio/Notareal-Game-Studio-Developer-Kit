@@ -243,8 +243,10 @@
        An object is the same model data as a character with one base joint and no movement chains: place it at a spot
        in a 3D world and it stands there. The block builder, the palette, the live preview and the JSON export all
        work unchanged, so a crate, a tree or a lamp is made with the same tool as a character. The 3D level builder
-       places an object by model id (P.level3d.objs: {t:'model', model, x, z, yaw, scale}) and the browser 3D engines
-       draw it. Prebuilt console ROMs do not carry custom block objects, so they skip them. */
+       places an object by model id (P.level3d.objs: {t:'model', model, x, z, yaw, scale}) and the 3D platformer and
+       side-scroller draw it. The warfare, RPG and store engines build a world of their own and never draw the map, so
+       a model placed there would not appear in them; they do wear a built character as the hero (and, except the
+       store, as enemies). Prebuilt console ROMs do not carry custom block objects, so they skip them. */
     const OC = {
         wood: [168, 120, 64], darkWood: [116, 82, 44], stone: [126, 128, 134], paleStone: [172, 172, 178],
         leaf: [64, 142, 74], leafDark: [46, 118, 58], metal: [150, 156, 168], gold: [226, 182, 62],
@@ -379,11 +381,34 @@
         if (!P.sprite3d.models.some(x => x.id === m.id)) P.sprite3d.models.push(m);
         return P.sprite3d.models;
     };
-    /* put a model (character or object) into the 3D map, next to the spawn when no spot is given */
+
+    /* Which game types draw the shared 3D map (P.level3d) and what a built model does in each: the platformer and the
+       side-scroller build their world from the map (NRSandbox.fromLevel), so anything placed in it is drawn in the game.
+       The warfare, RPG and store engines generate a world of their own and never draw the map, so a placed object would
+       never appear in them; each does wear a built character as the hero or as the enemies it draws from an actor. */
+    S.LEVEL3D_MODES = ['sandbox3d', 'side3d'];
+    S.MODE_INFO = {
+        sandbox3d: { about: 'the 3D platformer', objects: true, enemies: true, chars: 'the main character and the enemies' },
+        side3d: { about: 'the 3D side-scroller', objects: true, enemies: true, chars: 'the main character and the enemies' },
+        warfare3d: { about: 'the warfare 3D shooter', objects: false, enemies: true, chars: 'the main character and the enemies' },
+        rpg3d: { about: 'the open-world 3D RPG', objects: false, enemies: true, chars: 'the main character and the enemies' },
+        store3d: { about: 'the convenience store job sim', objects: false, enemies: false, chars: 'the worker you play (the customers and thieves keep their own look)' }
+    };
+    S.gameMode = P => String((P && P.arcade && P.arcade.mode) || '');
+    S.modeInfo = P => {
+        const mode = S.gameMode(P), hit = S.MODE_INFO[mode];
+        return hit ? Object.assign({ mode: mode }, hit) : { mode: mode, about: mode ? ('the “' + mode + '” game') : 'a 3D game', objects: !mode, enemies: true, chars: '' };
+    };
+    S.drawsLevel = P => S.modeInfo(P).objects;
+
+    /* put a model (character or object) into the 3D map, next to the spawn when no spot is given. Only a project whose
+       game actually draws the map can take one: anywhere else the promise of a placed object would be empty. */
     S.placeInLevel = (P, m, o) => {
         if (!P) return { ok: false, why: 'Open a project first.' };
         if (!m || !m.id) return { ok: false, why: 'Build a model first.' };
         o = o || {};
+        const info = S.modeInfo(P);
+        if (!info.objects) return { ok: false, why: 'This project plays ' + info.about + ', which builds a world of its own and never draws the 3D map, so a placed object would not appear in the game.' + (info.chars ? ' A built character still works there as ' + info.chars + '.' : '') + ' Objects are drawn by the 3D platformer (sandbox3d) and the 3D side-scroller (side3d): choose one of those game types on the Minigames tab, then place the model.' };
         S.ensureLibrary(P, m);
         const L = P.level3d = P.level3d || { half: 40, spawn: { x: 0, z: -30 }, yaw: 180, objs: [] };
         L.objs = Array.isArray(L.objs) ? L.objs : [];
@@ -741,7 +766,7 @@
     };
     S.assign = (P, m, target) => {
         if (!P) return { ok: false, why: 'Open a project first.' };
-        if (S.isObject(m) && target !== 'world') return { ok: false, why: 'That model is an object, not a character. Place it in the 3D world instead: the “Place in the 3D world” button here, or the level builder’s Built model tool.' };
+        if (S.isObject(m) && target !== 'world') return { ok: false, why: 'That model is an object, not a character. Place it in a 3D map instead (the 3D platformer or side-scroller: “Place in the 3D world” in the builder, or the level builder’s Built model tool), or build a character for this game type.' };
         if (target === 'world') { const r = S.placeInLevel(P, m); return r.ok ? { ok: true, where: 'the 3D world' } : r; }
         if (!P.arcade) return { ok: false, why: 'This project has no 3D game to put the model in. Open a 3D game type first.' };
         P.arcade.cfg = P.arcade.cfg || {};

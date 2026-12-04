@@ -44,7 +44,7 @@ function sprite3dTab(main) {
     const box = el('div', { class: 'pane' });
     main.append(box);
     if (!m.joints.length) { const d = NRSprite3D.defaultModel('biped', m.name || 'Hero', m.id); Object.assign(m, d); }
-    const isObj = NRSprite3D.isObject(m);
+    const isObj = NRSprite3D.isObject(m), wi = NRSprite3D.modeInfo(P), canPlace = wi.objects;
     let selectedId = SPR3D.sel && NRSprite3D.joint(m, SPR3D.sel) ? SPR3D.sel : (m.joints[0] || {}).id;
     let selectedBlock = m.blocks.some(b => b.id === SPR3D.block) ? SPR3D.block : '';
 
@@ -56,18 +56,22 @@ function sprite3dTab(main) {
     const templateSel = isObj ? null : el('select', {}, ...NRSprite3D.TEMPLATE_IDS.map(id => { const T = NRSprite3D.template(id), op = el('option', { value: id }, T.name); if (m.template === id) op.selected = true; return op; }));
     const objectSel = isObj ? el('select', { title: 'The block shape this object was started from' }, ...NRSprite3D.OBJECT_IDS.map(id => { const T = NRSprite3D.objectInfo(id), op = el('option', { value: id }, T.name); if ((m.object || m.template) === id) op.selected = true; return op; })) : null;
     const newObjKind = el('select', { title: 'The shape a new object starts from' }, ...NRSprite3D.OBJECT_IDS.map(id => { const T = NRSprite3D.objectInfo(id), op = el('option', { value: id }, T.name); return op; }));
-    const newObjBtn = el('button', { class: 'alt mini', title: 'Make a new world object (crate, tree, lamp, sign...) out of blocks: place it in any 3D world', onclick: () => {
+    const newObjBtn = el('button', { class: 'alt mini', title: 'Make a new world object (crate, tree, lamp, sign...) out of blocks: place it in a 3D platformer or side-scroller map', onclick: () => {
         const nm = NRSprite3D.defaultObject(newObjKind.value, NRSprite3D.objectInfo(newObjKind.value).name, spr3dNewId());
         D.models.push(nm); D.active = nm.id; SPR3D.sel = null; SPR3D.block = ''; dirty = true; renderAll();
     } }, '＋ Object');
+    /* only the targets this game type really draws from a model: the store wears a hero but its customers and thieves
+       keep their own look, so it is not offered an enemy model it would ignore */
+    const targetList = [['hero', 'Main character (hero)']];
+    if (wi.enemies) targetList.push(['both', 'Hero and all enemies'], ['enemy', 'All enemies']);
     const targetSel = el('select', { onchange: e => { m.target = e.target.value; dirty = true; } },
-        ...[['hero', 'Main character (hero)'], ['both', 'Hero and all enemies'], ['enemy', 'All enemies']].map(([v, n]) => { const op = el('option', { value: v }, n); if (m.target === v) op.selected = true; return op; }),
-        ...spr3dEnemyIds().map(id => { const op = el('option', { value: 'enemy:' + id }, 'Only ' + id + ' enemies'); if (m.target === 'enemy:' + id) op.selected = true; return op; }));
+        ...targetList.map(([v, n]) => { const op = el('option', { value: v }, n); if (m.target === v) op.selected = true; return op; }),
+        ...(wi.enemies ? spr3dEnemyIds().map(id => { const op = el('option', { value: 'enemy:' + id }, 'Only ' + id + ' enemies'); if (m.target === 'enemy:' + id) op.selected = true; return op; }) : []));
     if (![...targetSel.options].some(o => o.value === m.target)) targetSel.value = 'hero';
-    const useBtn = el('button', { class: 'go', onclick: () => { if (spr3dApplyNow(m)) renderAll(); } }, '➜ Use in this 3D game');
+    const useBtn = el('button', { class: 'go', onclick: () => { m.target = targetSel.value; if (spr3dApplyNow(m)) renderAll(); } }, '➜ Use in this 3D game');
     const placeYaw = el('input', { type: 'number', min: 0, max: 359, step: 15, value: 0, style: 'width:58px', title: 'Which way it faces in the 3D world (degrees)' });
     const placeScale = el('input', { type: 'number', min: .2, max: 4, step: .1, value: 1, style: 'width:58px', title: 'How big it is in the 3D world' });
-    const placeBtn = el('button', { class: 'go', title: 'Put this character or object into the 3D map next to the spawn', onclick: () => {
+    const placeBtn = canPlace ? el('button', { class: 'go', title: 'Put this character or object into the 3D map next to the spawn', onclick: () => {
         if (!P) return;
         const threeD = !!P.level3d || !!(P.arcade && /3d/i.test(String(P.arcade.mode || '')));
         if (!threeD) return notify('This project has no 3D world yet. Pick a 3D game type on the Minigames tab first, then place the model.');
@@ -75,7 +79,14 @@ function sprite3dTab(main) {
         if (!r.ok) return notify(r.why);
         dirty = true;
         notify('Placed “' + m.name + '” in the 3D world at ' + r.object.x + ', ' + r.object.z + '. Open the Level / content builder to move, turn or resize it, or press ▶ Test the 3D world to walk around it.');
-    } }, '➕ Place in the 3D world');
+    } }, '➕ Place in the 3D world') : null;
+    /* this game type builds a world of its own, so the button would promise something that never appears: say what a
+       built model really does here, and where objects are drawn instead */
+    const placeNote = canPlace ? null : el('p', { class: 'hint' },
+        (isObj ? 'This object can’t be placed: this project plays ' : 'Objects can’t be placed: this project plays ')
+        + wi.about + ', which builds a world of its own and never draws the 3D map, so a placed object would not appear in the game.'
+        + (wi.chars ? ' A built character still works here as ' + wi.chars + '.' : '')
+        + ' Objects are drawn in the 3D platformer and the 3D side-scroller: switch to one of those game types on the Minigames tab to place them here, or use the Built model tool in the Level / content builder of such a project.');
     const exportBtn = el('button', { class: 'alt', onclick: () => download((m.name || 'sprite3d').replace(/\W+/g, '_') + '.sprite3d.json', NRSprite3D.serialize(m, true), 'application/json') }, '⬇ Export model JSON');
     const importBtn = el('button', { class: 'alt', onclick: async () => {
         const f = await pickFile('.json,application/json'); if (!f) return;
@@ -88,7 +99,7 @@ function sprite3dTab(main) {
     } }, '⬆ Import model JSON');
 
     box.append(el('h2', {}, '🧱 3D sprite builder'),
-        el('p', { class: 'hint' }, 'Build the characters and the objects a 3D world is made of. A character is a skeleton you draw with your mouse: choose Front or Side, drag any joint, give each chain a limb movement, then add blocks straight onto a bone. An object is the same block model on one base joint — pick a crate, barrel, chest, tree, rock, street lamp, sign board, fence panel or torch and reshape it. The right-hand preview is the actual 3D engine renderer, not a picture. A character can be the main character or the enemies of any 3D game, and any model (character or object) can be placed in the 3D map; it saves in the project and exports as JSON.'),
+        el('p', { class: 'hint' }, 'Build the characters and the objects a 3D world is made of. A character is a skeleton you draw with your mouse: choose Front or Side, drag any joint, give each chain a limb movement, then add blocks straight onto a bone. An object is the same block model on one base joint — pick a crate, barrel, chest, tree, rock, street lamp, sign board, fence panel or torch and reshape it. The right-hand preview is the actual 3D engine renderer, not a picture. A character can be the main character or the enemies of the 3D game types that draw characters from a model. A model (character or object) can be placed in a 3D map, and that map is drawn by the 3D platformer and the 3D side-scroller; the warfare, RPG and store engines build a world of their own. Everything saves in the project and exports as JSON.'),
         el('div', { class: 'row wrap', style: 'align-items:center;gap:8px;border-bottom:1px solid #3a3a46;padding-bottom:8px;margin-bottom:10px' },
             el('b', {}, 'Model '), modelSel, el('button', { class: 'alt mini', title: 'Make a new character from the selected skeleton', onclick: () => { const nm = NRSprite3D.defaultModel('biped', 'New character', spr3dNewId()); D.models.push(nm); D.active = nm.id; dirty = true; renderAll(); } }, '＋ Character'),
             el('button', { class: 'alt mini', title: 'Copy this model, including its blocks and movements', onclick: () => { const nm = NRSprite3D.clone(m); nm.id = spr3dNewId(); nm.name = (m.name || 'Model') + ' copy'; D.models.push(nm); D.active = nm.id; dirty = true; renderAll(); } }, '⧉ Clone'),
@@ -97,9 +108,10 @@ function sprite3dTab(main) {
             isObj ? el('span', {}, el('span', { class: 'hint' }, 'Object shape '), objectSel) : el('span', {}, el('span', { class: 'hint' }, 'Skeleton '), templateSel),
             el('span', { class: 'hint' }, 'Make an object '), newObjKind, newObjBtn),
         el('div', { class: 'row wrap', style: 'align-items:center;gap:8px' },
-            isObj ? el('span', { class: 'hint' }, 'Place it: facing ') : el('span', { class: 'hint' }, 'Use as '), isObj ? '' : targetSel, isObj ? '' : useBtn,
-            isObj ? placeYaw : '', isObj ? el('span', { class: 'hint' }, 'size ') : '', isObj ? placeScale : '', placeBtn, exportBtn, importBtn,
-            typeof playWorld3D === 'function' ? el('button', { class: 'alt', onclick: () => playWorld3D() }, '▶ Test the 3D world') : ''));
+            isObj ? (canPlace ? el('span', { class: 'hint' }, 'Place it: facing ') : '') : el('span', { class: 'hint' }, 'Use as '), isObj ? '' : targetSel, isObj ? '' : useBtn,
+            isObj && canPlace ? placeYaw : '', isObj && canPlace ? el('span', { class: 'hint' }, 'size ') : '', isObj && canPlace ? placeScale : '', placeBtn || '', exportBtn, importBtn,
+            typeof playWorld3D === 'function' ? el('button', { class: 'alt', onclick: () => playWorld3D() }, '▶ Test the 3D world') : ''),
+        placeNote || '');
 
     /* ---------------------------------------------------------------- skeleton and 3D preview */
     const skel = el('canvas', { width: 460, height: 460, style: 'width:100%;max-width:460px;display:block;background:#151821;border:1px solid #3a3a46;border-radius:8px;cursor:grab;touch-action:none' });

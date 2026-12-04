@@ -222,5 +222,34 @@ t('level: a person can wear a built character, and a missing model is skipped', 
     eq(lv.npcs.length, 1); ok(lv.npcs[0].model && lv.npcs[0].model.id === m.id, 'npc carries the model');
     eq(lv.models.length, 0, 'a model id that is not in the project is skipped, not a crash');
 });
+t('objects: placement is only offered where the game draws the 3D map', () => {
+    const m = S.defaultObject('crate', 'Crate');
+    ok(S.drawsLevel({ arcade: { mode: 'sandbox3d', cfg: {} } }), 'sandbox3d draws the map');
+    ok(S.drawsLevel({ arcade: { mode: 'side3d', cfg: {} } }), 'side3d draws the map');
+    ok(S.drawsLevel({}), 'a map-only project plays through the platformer');
+    for (const mode of ['warfare3d', 'rpg3d', 'store3d']) {
+        const P = { arcade: { mode: mode, cfg: {} } };
+        ok(!S.drawsLevel(P), mode + ' never draws the map');
+        const r = S.placeInLevel(P, m);
+        ok(!r.ok, mode + ' refuses placement');
+        ok(/never draws the 3D map/.test(r.why), r.why);
+        ok(/3D platformer/.test(r.why), 'says where objects are drawn: ' + r.why);
+        ok(!P.level3d || !(P.level3d.objs || []).length, 'nothing is added to an unplayed map');
+    }
+});
+t('objects: the game type says what a built model can be here', () => {
+    eq(S.modeInfo({ arcade: { mode: 'sandbox3d' } }).objects, true);
+    eq(S.modeInfo({ arcade: { mode: 'warfare3d' } }).enemies, true);
+    eq(S.modeInfo({ arcade: { mode: 'store3d' } }).enemies, false, 'the store draws no enemy models');
+    eq(S.modeInfo({ arcade: { mode: 'warfare3d' } }).about, 'the warfare 3D shooter');
+    eq(S.modeInfo({}).objects, true);
+    ok(/worker/.test(S.modeInfo({ arcade: { mode: 'store3d' } }).chars), 'the store explains the hero only');
+});
+t('objects: assigning a model to the world respects the game type', () => {
+    const P = { arcade: { mode: 'rpg3d', cfg: {} } }, m = S.defaultObject('lamp', 'Lamp');
+    const r = S.assign(P, m, 'world');
+    ok(!r.ok); ok(/never draws the 3D map/.test(r.why), r.why);
+    eq(P.sprite3d, undefined, 'the library is not touched on a refusal');
+});
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

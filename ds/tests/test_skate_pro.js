@@ -236,5 +236,28 @@ t('the whole park width is rideable and the transitions sit inside it', () => {
     ok(Math.abs(s.x) > P.width / 2 - .6 && Math.abs(s.x) < P.width / 2, 'rode to the outer edge (x ' + s.x.toFixed(2) + ' of ' + P.width + ')');
 });
 
+t('a player can ride every park from the start line to the finish', () => {
+    /* the far end of a park used to be scenery: the run was 220 m whatever was built, so the last pieces, the letters and
+       the finish sat past the end of the ground. This skates each park from the start the way a player does - hold Up,
+       ollie the gaps - and insists it reaches the finish line without falling through the course. */
+    const parks = [0, 1, 2].map(s => ({ spot: s })).concat([0, 1, 2, 3].map(l => ({ campaign: 'glorified', level: l })));
+    for (const cfg of parks) {
+        /* story cards hold play until they are read (their own test covers that), so start past the card */
+        const g = game(Object.assign({ storyOn: false }, cfg, { seconds: 600 })), P = g.P, s = g.s;
+        let bails = 0;
+        for (let f = 0; f < 9000 && s.status === 'play'; f++) {
+            const k = { ArrowUp: true };
+            const gap = P.gaps.find(q => s.x > q.x0 && s.x < q.x1 && q.z0 - s.z > .4 && q.z0 - s.z < 1.1);
+            if (gap && s.ground) k.z = true;
+            g.step(k);
+            if (s.state === 'bail') bails++;
+        }
+        const name = cfg.campaign ? 'level ' + cfg.level : 'spot ' + cfg.spot;
+        ok(s.status !== 'play', name + ' reached the finish line (status ' + s.status + ' at z ' + s.z.toFixed(1) + ' of ' + P.len.toFixed(1) + ')');
+        ok(s.z > P.len, name + ' skated past the last piece (' + s.z.toFixed(1) + ' of ' + P.len.toFixed(1) + ' m)');
+        eq(bails, 0, name + ' never fell through the course');
+    }
+});
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

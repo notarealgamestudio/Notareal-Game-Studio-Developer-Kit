@@ -72,3 +72,19 @@ Both `engine/skate3d/source/skate3d.c` and the ICW skate in `house.c` got the sa
 Bugs hit: (1) the manual-ollie line left manual=0 and fell through into the normal ollie line, so one press scored both - the ollie line now also requires !air. (2) Tony clamps sx to AX-1.2 before the wall test, so a wall test at AX-0.7 never fired and the skater just stuck to the wall; the wall is now tested at AX-1.15. (3) ICW has no AX variable (its wall is 17.5), so house.c defines AX 18.2.
 Not done: spine transfer, fakie/switch stance. The N64 skate build (engine/skate64) still has the older moveset (no vert, revert, lip tricks or any of the above). Handplant and lip stalls were traced in ICW's park only; Tony's SK_QUICK test park has no quarter pipe, so in Tony they rely on the pre-existing lip code.
 Test recipe: build with `make DEFINES="-DSK_QUICK"` (Tony) or HOUSE_TEST plus a skate_run(me) loop (ICW), run a DeSmuME script that presses the keys and reads `combo_str`/`wr_t` from RAM with `nm` addresses; a moving skater turns about 1.4-2 degrees per frame, so lead wall approaches by ~65 frames of turn.
+
+## Why the vert ramp and the end of the course still looked broken (2026-12-04, later the same day)
+
+The owner played the studio after the entry above and reported both faults again. The source was fixed and its tests passed, because the tests load `kit/nrarcade.js`; the program does not. `ds/launcher/studio.html` is build output copied from `ds/dist/notareal_studio.html`, which is gitignored, so the only staleness guard (`tests/test_build_stamp.js` comparing the page to a fresh build) has always been skipped in CI. The page the owner opened was the 2026-12-03 23:35 build: no `onRamp`, no `rampSpeed`, no `VERT AIR`, i.e. the pre-fix Sk3.
+
+Reproduced in the running page (Cloud browser, `ds/launcher/studio.html` served over HTTP): `String(NRArcade.NRSkate.create)` had no `VERT AIR`/`onRamp`/`rampSpeed`/`courseWidth`, and a skater driven at the quarter pipe on the Skate Park spot reported 0 air frames, 0 m peak, 0 tricks - the old engine did not even lift him onto the face. After the rebuild the same drive reaches the lip in 285 frames, shows VERT AIR, peaks at 4.0 m over a 2.2 m lip, scores a FS Pop Shove-it in the air, lands with PERFECT LANDING and banks +150.
+
+Reachable courses in the rebuilt page: an autopilot (hold Up, ollie the gaps) rides all three stock parks and all four Glorified Crew levels from the start line to `z > P.len` - 247/243 m, 272/268 m, 323/319 m, 119/115 m, 116/112 m, 116/112 m, 130/126 m - with no bails and no fall-through, so the expanded end of every park is skateable.
+
+What changed:
+- `editor/build_editor.py` writes `const NR_SRC_HASH` (sha256 prefix over every `kit/**.js` except the four node-only modules, plus every `editor/*.js`) next to `NR_BUILD`.
+- `tests/test_build_stamp.js` recomputes that hash from the checkout (14 checks, was 11) and fails when a shipped page was built from other sources. This is the check that would have caught both stale-page incidents.
+- `launcher/studio.html` and `launcher/desktop/launcher.cjs` rebuilt from these sources at 2026-12-04 21:52 UTC. The esbuild line is the one in `launcher/build_desktop.sh` with `--external:'*/vendor/facefinder'` (the plain `--external:../kit/vendor/facefinder` no longer matches the dynamic require, and esbuild then tries to bundle the binary cascade and fails).
+- `tests/test_skate_pro.js` gains "a player can ride every park from the start line to the finish" (19 checks, was 18).
+
+Not verified: the Windows package (`downloads/*.part*`) was not rebuilt (no Electron here); the desktop program itself could not be launched in this headless VM (it exits trying to open a browser with xdg-open), so the rebuilt `launcher.cjs` was checked with `node --check` and its `NR_BUILD`/`NR_SRC_HASH` only.

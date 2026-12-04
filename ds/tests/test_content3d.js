@@ -157,5 +157,23 @@ t('the whole map draws with people, cars, tools and power-ups', () => {
     ok(calls.n > 8, 'the frame drew, ' + calls.n + ' calls');
 });
 
+t('a placed object and a person wearing a built character draw in the 3D game', () => {
+    const S = require('../kit/nrsprite3d.js');
+    const lamp = S.defaultObject('lamp', 'Lamp'), heroModel = S.defaultModel('biped', 'Hero', 'm_hero');
+    const lv = level([{ t: 'model', model: lamp.id, x: 3, z: 2, yaw: .4, scale: 1 }, { t: 'npc', x: 1, z: 4, look: 'man_blue', model: heroModel.id }]);
+    lv.models = {}; lv.models[lamp.id] = lamp; lv.models[heroModel.id] = heroModel;
+    const g = A.create('sandbox3d', { hero: 'austin', enemies: 0, level3d: lv }, { seed: 9 });
+    g.step({});
+    ok(g.s.modelList.length === 1 && g.s.modelList[0].model.name === 'Lamp', 'the map hands the placed model to the engine');
+    ok(g.s.npcs.length === 1 && g.s.npcs[0].act.style.model && g.s.npcs[0].act.style.model.id === heroModel.id, 'the person wears the built character');
+    const calls = { n: 0 };
+    const ctx = new Proxy({ canvas: { width: 320, height: 240 } }, {
+        get(o, k) { if (k in o) return o[k]; if (k === 'measureText') return () => ({ width: 6 }); if (/^create/.test(String(k))) return () => ({ addColorStop() { } }); if (k === 'getImageData') return () => ({ data: new Uint8ClampedArray(4) }); return () => { calls.n++; }; },
+        set(o, k, v) { o[k] = v; return true; }
+    });
+    g.draw(ctx);
+    ok(calls.n > 8, 'the frame drew with the built models, ' + calls.n + ' calls');
+});
+
 console.log('\n' + pass + ' pass, ' + fail + ' fail');
 process.exit(fail ? 1 : 0);

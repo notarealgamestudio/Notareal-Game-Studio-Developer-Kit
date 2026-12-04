@@ -139,8 +139,11 @@ function navGroups() {
 }
 let navGrp = 'Game', navLock = false;
 const GENRE3D = /platformer_3d|open_world|sidescroller_3d|sandbox|shooter_tps|military|warfare|crafting|life3d|survival_rpg/;
+/* the browser 3D engines that wear a built character model (a level world, the war game, the wasteland RPG and the
+   store sim) each get the 3D sprite builder, the Built model tool and the level builder in their navigation */
+const MODE3D = /^(sandbox3d|side3d|warfare3d|rpg3d|store3d)$/;
 /* a project's own game type is named for what it is (a 3D platformer is "3D Platformer", not "Minigames"), and a 3D project never opens the 2D tile editor */
-function projectIs3D() { return !!(P && (P.level3d || GENRE3D.test(String(P.genre || ''))) && !(P.levels && P.levels.length && !P.level3d)); }
+function projectIs3D() { return !!(P && (P.level3d || GENRE3D.test(String(P.genre || '')) || MODE3D.test(String((P.arcade && P.arcade.mode) || ''))) && !(P.levels && P.levels.length && !P.level3d)); }
 function tabLabel(t, base) {
     if (!P) return base; const g = String(P.genre || '');
     if (t === 'arcade' && /platformer_3d/.test(g)) return '🧊 3D Platformer';

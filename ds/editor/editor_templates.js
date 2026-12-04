@@ -38,7 +38,12 @@ function arcadeTab(main) {
         main.append(box); return; }
     const A = P.arcade, def = NRArcade.DEFAULTS[A.mode], fields = el('div', { class: 'row wrap' });
     box.append(el('div', { class: 'row wrap' }, el('label', {}, 'Game ', el('select', { onchange: e => { const old = A.cfg; A.mode = e.target.value; A.cfg = Object.assign({}, NRArcade.DEFAULTS[A.mode], { title: old.title, color: old.color, color2: old.color2 }); dirty = true; renderAll(); } }, ...Object.entries(NRArcade.MODES).map(([k, m]) => el('option', Object.assign({ value: k }, A.mode === k ? { selected: '' } : {}), m.name)))), el('small', {}, NRArcade.MODES[A.mode].controls)));
-    { const e3 = { warfare3d: 'warfare', sandbox3d: 'sandbox', side3d: 'sandbox', store3d: 'store', rpg3d: 'rpg', skate: 'skate', frontier3d: 'frontier' }[A.mode]; if (e3) box.append(packPicker3d(e3)); }
+    { const e3 = { warfare3d: 'warfare', sandbox3d: 'sandbox', side3d: 'sandbox', store3d: 'store', rpg3d: 'rpg', skate: 'skate', frontier3d: 'frontier' }[A.mode]; if (e3) box.append(packPicker3d(e3));
+        /* every 3D engine that draws characters gets the character/object builder and the map one click away */
+        if (/^(sandbox3d|side3d|warfare3d|rpg3d|store3d)$/.test(A.mode)) box.append(el('div', { class: 'row wrap' },
+            el('button', { class: 'go', onclick: () => { tab = 'sprite3d'; navGrp = 'Assets'; renderAll(); } }, '🧱 Build a character / object'),
+            el('button', { class: 'alt', onclick: () => { tab = 'level3d'; navGrp = 'Assets'; renderAll(); } }, '🏙 3D level builder'),
+            el('span', { class: 'hint' }, 'Build a character on a skeleton you draw, or a world object (crate, barrel, chest, tree, rock, street lamp, sign, fence, torch) out of blocks, then place it in the map. A character can also be the hero or the enemies from the builder.'))); }
     if (A.mode === 'alife' && NRArcade.CELESTIAL) {
         const CEL = NRArcade.CELESTIAL, cel = A.cfg.celestial = Object.assign({ preset: 'choir' }, A.cfg.celestial || {}), eff = CEL.resolve(A.cfg);
         const setCel = (k, v) => { cel[k] = v; dirty = true; renderAll(); };

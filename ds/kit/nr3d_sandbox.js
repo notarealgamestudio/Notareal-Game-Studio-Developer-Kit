@@ -174,7 +174,10 @@
      * them; anything else is drawn with its procedural facade. */
     SB.PROP3D = { tree: [[2.2, 5, [110, 74, 40], 0, 'tree']], pine: [[2, 4.6, [100, 70, 40], 0, 'tree']], bush: [[1.4, .9, [60, 140, 70]]], rock: [[1.3, 1.1, [130, 130, 138]]], crate: [[1, 1, [170, 120, 60]]], barrel: [[.8, 1, [150, 90, 50]]], bench: [[1.6, .6, [160, 110, 60]]], lamp: [[.22, 3.4, [70, 70, 76]]], sign: [[.2, 2.2, [90, 70, 50]]], car: [[2.2, 1.2, [200, 50, 50]]], fence: [[3, 1, [190, 170, 130]]], cone: [[.5, .7, [250, 120, 30]]], hydrant: [[.4, .8, [210, 40, 40]]], trash_can: [[.6, .9, [100, 106, 116]]], rail: [[3, .9, [180, 184, 196]]], chest: [[.9, .7, [150, 100, 50]]], torch: [[.2, 1.8, [110, 74, 40]]] };
     SB.fromLevel = (L, cfg) => {
-        const S = [], coins = [], reds = [], goombas = [], stars = [], npcs = [], cars = [], tools = [], pads = [], powers = [], hazards = [];
+        const S = [], coins = [], reds = [], goombas = [], stars = [], npcs = [], cars = [], tools = [], pads = [], powers = [], hazards = [], modelList = [];
+        /* models the level refers to by id: characters and objects built in the 3D sprite builder. The editor puts
+           them in the level payload, so a placed model travels with the map into the browser preview and the PC build. */
+        const modelMap = (L && L.models) || (cfg && cfg.models) || {};
         const half = Math.max(20, Math.min(120, L.half || 45)), ch = v => Math.max(-half, Math.min(half, +v || 0)), sp0 = L.spawn || { x: 0, z: 0 };
         let si = 0;
         for (let oi = 0; oi < (L.objs || []).length; oi++) {
@@ -195,15 +198,19 @@
             else if (o.t === 'health') coins.push([x, 1, z, oi]);
             else if (o.t === 'ammo') for (let i = 0; i < 5; i++) coins.push([x + (i - 2) * .55, 1, z, oi]);
             else if (o.t === 'enemy') goombas.push([x, z, SB.enemyInfo(o.kind).id, oi]);
-            else if (o.t === 'npc') npcs.push({ x, z, look: o.look, sex: o.sex, name: o.name, role: o.role, line: o.line, body: o.body, outfit: o.outfit, clothKey: o.clothKey, faceKey: o.faceKey, src: oi });
+            else if (o.t === 'npc') npcs.push({ x, z, look: o.look, sex: o.sex, name: o.name, role: o.role, line: o.line, body: o.body, outfit: o.outfit, clothKey: o.clothKey, faceKey: o.faceKey, model: o.model ? modelMap[o.model] : null, src: oi });
             else if (o.t === 'car') cars.push({ x, z, style: o.style, col: o.col, yaw: o.yaw || 0, src: oi });
             else if (o.t === 'tool') { const T = SB.toolInfo(o.tool); if (T.kind === 'bounce') pads.push({ x, z, power: T.power, r: 1.6, src: oi }); else tools.push({ x, z, tool: T.id, src: oi }); }
             else if (o.t === 'powerup') powers.push({ x, z, power: SB.powerInfo(o.power).id, src: oi });
             else if (o.t === 'hazard') hazards.push({ x, z, w: Math.max(2, o.w || 6), d: Math.max(2, o.d || 6), kind: o.kind === 'water' ? 'water' : 'lava', src: oi });
+            else if (o.t === 'model') {
+                const md = modelMap[o.model];
+                if (md) modelList.push({ model: md, x, z, yaw: +o.yaw || 0, scale: Math.max(.2, Math.min(4, o.scale == null ? 1 : +o.scale)), src: oi });
+            }
         }
         if (!stars.length) stars.push({ id: 'star0', name: 'Find the goal', x: ch(half - 8), y: 1.1, z: 0 });
         const sp = L.spawn || { x: 0, z: 0 };
-        return { world: { S, half, groundFn: () => 0 }, coins, reds, goombas, stars, npcs, cars, tools, pads, powers, hazards, king: null, start: [ch(sp.x), ch(sp.z)], minX: -half, length: half * 2 };
+        return { world: { S, half, groundFn: () => 0 }, coins, reds, goombas, stars, npcs, cars, tools, pads, powers, hazards, models: modelList, king: null, start: [ch(sp.x), ch(sp.z)], minX: -half, length: half * 2 };
     };
 
     A.sandbox3d = (cfg, o) => {
@@ -228,9 +235,14 @@
             const cTex = C.cloth && C.cloth[n.clothKey], fTex = C.faces && C.faces[n.faceKey];
             const st = Cl && (n.body || n.outfit || cTex || fTex) ? Cl.style(base, { body: n.body, outfit: n.outfit, clothTex: cTex, faceTex: fTex }) : base;
             const a = An.actor(st, (o.seed || 1) + 11 + i);
+            /* a person can wear a block-built character instead of the preset look: the same walking, talking and
+               roles, drawn by the 3D sprite renderer */
+            if (n.model) a.style = Object.assign({}, a.style || {}, { model: n.model });
             return { x: n.x, z: n.z, hx: n.x, hz: n.z, gx: n.x, gz: n.z, y: 0, yaw: r() * 6, act: a, name: n.name || c.name, role: SB.roleInfo(n.role || c.role).id, line: n.line || c.line, sex: n.sex || c.sex, look: c.id, body: n.body, outfit: n.outfit, t: r() * 2, said: -99, spd: 0, id: i, src: n.src };
         });
         s.cars = ((LV && LV.cars) || []).slice(0, 12).map((c, i) => { const st = SB.carInfo(c.style); return { x: c.x, z: c.z, y: 0, yaw: c.yaw || 0, v: 0, st: st, col: c.col || st.body, id: i, src: c.src }; });
+        /* characters and objects built in the 3D sprite builder and placed in the map */
+        s.modelList = ((LV && LV.models) || []).slice(0, 80);
         s.toolList = ((LV && LV.tools) || []).map((q, i) => ({ x: q.x, y: 0, z: q.z, tool: q.tool, got: false, id: i, src: q.src }));
         s.padList = ((LV && LV.pads) || []).map((q, i) => ({ x: q.x, y: 0, z: q.z, r: q.r || 1.6, power: q.power || 17, id: i, src: q.src }));
         s.powerList = ((LV && LV.powers) || []).map((q, i) => ({ x: q.x, y: 0, z: q.z, power: q.power, got: false, id: i, src: q.src }));
@@ -622,6 +634,11 @@
                 const cols = [b.col, b.col, N3.shade(b.col, .85), N3.shade(b.col, .85), b.top || b.col, b.col]; R.box(cx, b.y0, cz, b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0, b.col, 0, cols);
                 if (b.crate) { R.box(cx, b.y0, cz, b.x1 - b.x0 + .02, .12, b.z1 - b.z0 + .02, [120, 80, 40]); R.box(cx, b.y1 - .12, cz, b.x1 - b.x0 + .02, .12, b.z1 - b.z0 + .02, [120, 80, 40]); }
             }
+            for (const q of s.modelList) {
+                if (Math.hypot(q.x - cam.x, q.z - cam.z) > lim) continue;
+                if (!(Sp && Sp.draw)) continue;
+                Sp.draw(R, { x: q.x, y: 0, z: q.z, yaw: q.yaw || 0, speed: 0, grounded: true, t: s.t, style: { model: q.model } }, { scale: q.scale || 1 });
+            }
             for (const c of s.coinList) if (!c.got) { const a = spin + c.id; R.quad([c.x - Math.cos(a) * .3, c.y - .3, c.z - Math.sin(a) * .3], [c.x + Math.cos(a) * .3, c.y - .3, c.z + Math.sin(a) * .3], [c.x + Math.cos(a) * .3, c.y + .3, c.z + Math.sin(a) * .3], [c.x - Math.cos(a) * .3, c.y + .3, c.z - Math.sin(a) * .3], [250, 210, 50]); }
             for (const c of s.redList) if (!c.got) { const a = spin * 1.3 + c.id; R.quad([c.x - Math.cos(a) * .38, c.y - .38, c.z - Math.sin(a) * .38], [c.x + Math.cos(a) * .38, c.y - .38, c.z + Math.sin(a) * .38], [c.x + Math.cos(a) * .38, c.y + .38, c.z + Math.sin(a) * .38], [c.x - Math.cos(a) * .38, c.y + .38, c.z - Math.sin(a) * .38], [235, 50, 50]); }
             for (const e of s.en) { if (e.dead && e.sq <= 0) continue; if (Math.hypot(e.x - cam.x, e.z - cam.z) > 60) continue; R.shadow(e.x, e.y, e.z, (e.type === 'charger' ? .8 : .6) * (e.info.scale || 1), .35); drawEnemy(e, e.info.scale || 1); }
@@ -717,6 +734,7 @@
                 add(n.src, 'npc', 'Person', p0[0] - w, Math.min(p0[1], p1[1]) - 4, p0[0] + w, Math.max(p0[1], p1[1]) + 4, Math.min(p0[2], p1[2]));
             }
             for (const q of s.cars) { const p = R.project(q.x, (q.y || 0) + .75, q.z); if (p) add(q.src, 'car', 'Car', p[0] - 18, p[1] - 14, p[0] + 18, p[1] + 14, p[2]); }
+            for (const q of s.modelList) { const md = q.model, hh = Math.max(.6, Math.min(4, (md && md.height) || 1)) * (q.scale || 1); const p = R.project(q.x, hh * .5, q.z); if (p) add(q.src, 'model', (md && md.name) || 'Built model', p[0] - 15, p[1] - hh * 6, p[0] + 15, p[1] + hh * 6, p[2]); }
             for (const q of s.toolList) if (!q.got) { const p = R.project(q.x, q.y + .5, q.z); if (p) add(q.src, 'tool', 'Tool', p[0] - 11, p[1] - 11, p[0] + 11, p[1] + 11, p[2]); }
             for (const q of s.powerList) if (!q.got) { const p = R.project(q.x, q.y + .9, q.z); if (p) add(q.src, 'powerup', 'Power-up', p[0] - 11, p[1] - 11, p[0] + 11, p[1] + 11, p[2]); }
             for (const q of s.starList) if (q.show && !q.got) { const p = R.project(q.x, q.y, q.z); if (p) add(q.src, 'star', 'Star', p[0] - 12, p[1] - 12, p[0] + 12, p[1] + 12, p[2]); }

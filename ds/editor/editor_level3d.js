@@ -417,6 +417,8 @@ function level3dTab(main) {
     box.append(bar, opts, undoBar);
     box.append(el('div', { class: 'row wrap' }, el('button', { class: 'go', onclick: () => { if (PV && PV.cv && PV.cv.scrollIntoView) PV.cv.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, '🎨 Edit a wall / person in the picture'), el('button', { class: 'alt', onclick: l3PvChars }, '🧍 Character editor'), builderBtn('🧱 3D sprite / object builder')));
     const hl = heroLook(); if (hl) box.append(hl);
+    /* the ICW / Tony Soprano face tools, on this world's own tab: the hero and every person placed here */
+    if (typeof faceStudioLevel === 'function' && P.level3d) { const fl = faceStudioLevel(); if (fl) box.append(fl); }
     const dl = driveLook(); if (dl) box.append(dl);
     box.append(selbox, cv, el('div', { class: 'row wrap' }, el('label', {}, 'Map half-size m ', el('input', { type: 'number', min: 20, max: 120, value: L.half, style: 'width:60px', onchange: e => { L.half = Math.max(20, Math.min(120, +e.target.value)); dirty = true; renderAll(); } })),
         el('button', { class: 'alt', onclick: async () => { await level3dSample(); renderAll(); } }, 'Start from a sample town'), el('button', { class: 'alt', onclick: () => { L.objs = []; dirty = true; renderAll(); } }, 'Clear map'),

@@ -54,6 +54,9 @@ function wrestle64Panel(box) {
         w64CustomMatchFields(C),
         w64FeelFields(C),
         wrestle64Scene(C, R),
+        typeof faceStudioCast === 'function' ? faceStudioCast('wrestling', { title: '😀 Face tools — the wrestlers in this match',
+            targetOpts: { sync: (c, look) => { c.hair = ((look.hairStyle | 0) % 8 + 8) % 8; c.beard = Math.max(0, Math.min(3, look.beard | 0)); c.eyes = Math.max(0, Math.min(3, look.eyes | 0)); c.paint = Math.max(0, Math.min(2, look.paint | 0)); c.heel = look.heel ? 1 : 0; } },
+            hint: 'The same face as the ICW games: the controls draw a create-a-wrestler face, a photo becomes one, and the N64 / PlayStation build paints it on the head. Hair, beard, eyes and role also change the body the engine draws.' }) : '',
         wrestleStoryPanel(),
         R.length < 4 ? el('p', { class: 'hint' }, 'The game menu shows four wrestlers. Add ' + (4 - R.length) + ' more in Assets > Characters to fill a Fatal 4-Way.') : '',
         ...R.map((w, i) => { const card = el('details', { class: 'gfxpanel', id: 'w64card-' + i }, el('summary', {}, el('b', {}, (w.name || ('Wrestler ' + (i + 1))) + ' - look, body and move lab'), el('span', { class: 'hint' }, '  ' + (WM.MOVES[WM.finisherIndex(w)] || {}).name)),
@@ -144,6 +147,9 @@ function wrestlePanel(box) {
             el('div', { class: 'row wrap' }, sel(w, 'preset', 'Entrance theme', ['Rock', 'Dark', 'Punk']), num(w, 'key', 'Key 0-11', 0, 11), num(w, 'tempo', 'Tempo', 60, 200, 4)))),
         el('div', { class: 'row' }, R.length < 8 ? el('button', { class: 'alt', onclick: () => { const c = NRKit.CAST_NEW(P.cast.length); c.name = 'Wrestler ' + (R.length + 1); c.games.skate = false; P.cast.push(c); dirty = true; renderAll(); } }, '+ Add wrestler') : '',
             el('button', { class: 'go', title: 'Real Nintendo DS ROM: plays in DraStic on the RG DS Plus', onclick: exportWrestleRom }, '⬇ Export 3D wrestling DS ROM')),
+        typeof faceStudioCast === 'function' ? faceStudioCast('wrestling', { title: '😀 Face tools — the DS wrestlers',
+            targetOpts: { sync: (c, look) => { c.hair = ((look.hairStyle | 0) % 8 + 8) % 8; c.beard = Math.max(0, Math.min(3, look.beard | 0)); c.eyes = Math.max(0, Math.min(3, look.eyes | 0)); c.paint = Math.max(0, Math.min(2, look.paint | 0)); c.heel = look.heel ? 1 : 0; } },
+            hint: 'Exactly the ICW face tools: a generated face or a photo, saved as the 64x64 wrap the DS match engine paints on the head (kit/nrkit.js writes it as the FACE section of the ROM). Hair, beard and eyes also change the generated body.' }) : '',
         el('p', { class: 'hint' }, 'The 3D match preview at the top of the Wrestling tab uses this same roster, ring and cast. Export the ROM to play the full DS match.')));
 }
 async function exportWrestleRom() {

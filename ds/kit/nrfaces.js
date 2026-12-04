@@ -1,0 +1,143 @@
+/* NOTAREAL Dev Kit: the face tools, for every 3D game.
+ *
+ * The studio has made create-a-wrestler faces since the ICW and Tony Soprano games: a photo becomes a square face wrap
+ * with the eyes where a head texture expects them, and a character's own numbers draw a generated face. Those tools used
+ * to live in the Characters / Cast tabs, so only the games whose cast they fed could reach them. This module is the same
+ * face, described once, for every 3D engine: the look a face is drawn from, the picture in the project's own console
+ * technique, the photo wrap reduced to a console's face size, and an adapter that lets each game's tab edit the faces of
+ * its own people.
+ *
+ *   NRFaces.look(data, art)            -> the look a face is drawn from (indices or colours, whichever the game stores)
+ *   NRFaces.portrait(data, art, con)   -> { src, w, h, im, look }  a generated face in that console's technique
+ *   NRFaces.fromWrap(wrap, con)        -> { src, w, h, im }        a photo wrap at that console's face size
+ *   NRFaces.rgb555B64(im, size)        -> base64 of a 64x64 RGB555 wrap (the wrestling FACE section)
+ *   NRFaces.presets()                  -> named looks a non-coder can start from
+ *   NRFaces.levelTargets(P)            -> the hero and every person of P.level3d, as editable faces
+ *   NRFaces.castTargets(P, game, o)    -> the shared cast (wrestlers, the skater), as editable faces
+ */
+(function (root) {
+'use strict';
+const F = {};
+const ART = () => (typeof root.NRArtStyle !== 'undefined' ? root.NRArtStyle : (typeof require === 'function' ? require('./nrartstyle.js') : null));
+const KIT = () => (typeof root.NRKit !== 'undefined' ? root.NRKit : (typeof require === 'function' ? require('./nrkit.js') : null));
+const idx = v => (typeof v === 'number' && isFinite(v)) ? (v | 0) : undefined;
+const rgb = c => Array.isArray(c) && c.length >= 3 ? [c[0] | 0, c[1] | 0, c[2] | 0] : undefined;
+
+/* The look a face is drawn from. A game stores whatever it has: the wrestling games store 0-7 indices, the store and
+ * the skater store colours, and the editor's own controls store an `art` override next to the character. All three end
+ * here as the one look object kit/nrartstyle.js draws. */
+F.look = (data, art) => {
+    const A = ART(); data = data || {};
+    art = Object.assign({}, data.art || {}, art || {});
+    const c = A.characterLook('pc', {
+        name: data.name || data.n || '', sex: data.sex,
+        skin: Array.isArray(data.skin) ? undefined : idx(data.skin),
+        hairc: idx(data.hairc),
+        hair: idx(typeof data.hair === 'number' ? data.hair : data.hairStyle),
+        beard: idx(data.beard), eyes: idx(data.eyes), paint: idx(data.paint), heel: data.heel,
+        skinColor: rgb(data.skin) || rgb(data.skinColor),
+        hairColor: rgb(data.hair) || rgb(data.hairColor),
+        eyeColor: rgb(data.eye) || rgb(data.eyeColor),
+        cloth: rgb(data.shirt) || rgb(data.cloth), accent: rgb(data.accent), boot: rgb(data.shoes) || rgb(data.boot)
+    });
+    if (typeof data.hairStyle === 'string') c.hairStyle = Math.max(0, A.hairStyles().indexOf(data.hairStyle));
+    if (art.hairStyle != null) c.hairStyle = typeof art.hairStyle === 'string' ? Math.max(0, A.hairStyles().indexOf(art.hairStyle)) : (art.hairStyle | 0);
+    ['beard', 'eyes', 'paint', 'heel', 'scar'].forEach(k => { if (art[k] != null) c[k] = art[k]; });
+    ['skin', 'hair', 'eye', 'accent', 'cloth', 'boot'].forEach(k => { if (rgb(art[k])) c[k] = rgb(art[k]); });
+    return c;
+};
+
+/* the generated face, drawn in the console the project exports to (or another one, to look at it) */
+F.portrait = (data, art, con) => {
+    const A = ART(), look = F.look(data, art), im = A.faceWrap(con || 'ds', look);
+    return { src: A.dataURL(im), w: im.w, h: im.h, im: im, look: look, con: con || 'ds' };
+};
+
+/* a photo wrap (NRFace.makeWrap output) at the console's face size, as a picture the project can keep */
+F.fromWrap = (wrap, con) => {
+    const A = ART(), sz = A.spec(con || 'ds').character.face, im = KIT().resize(wrap, sz[0], sz[1]);
+    return { src: A.dataURL(im), w: sz[0], h: sz[1], im: im };
+};
+
+/* a 64x64 RGB555 wrap, base64: exactly what kit/nrkit.js writes into the wrestling FACE section and the N64 faces read */
+F.rgb555B64 = (im, size) => {
+    const s = size || 64, r = KIT().resize(im, s, s), u = new Uint8Array(s * s * 2);
+    for (let q = 0; q < s * s; q++) {
+        const i = q * 4, v = ((r.data[i] >> 3) & 31) | (((r.data[i + 1] >> 3) & 31) << 5) | (((r.data[i + 2] >> 3) & 31) << 10) | 0x8000;
+        u[q * 2] = v & 255; u[q * 2 + 1] = (v >> 8) & 255;
+    }
+    if (typeof Buffer !== 'undefined') return Buffer.from(u).toString('base64');
+    let s2 = ''; for (let q = 0; q < u.length; q++) s2 += String.fromCharCode(u[q]);
+    return (root.btoa || btoa)(s2);
+};
+
+/* named faces for the picker: a whole look in one click, then the controls refine it */
+F.presets = () => ([
+    { id: 'everyman', name: 'The everyman', art: { hairStyle: 0, beard: 0, eyes: 0, paint: 0, scar: false, heel: false } },
+    { id: 'veteran', name: 'Ring veteran', art: { hairStyle: 7, beard: 1, eyes: 2, paint: 0, scar: true, heel: false } },
+    { id: 'heel', name: 'The heel', art: { hairStyle: 1, beard: 2, eyes: 2, paint: 0, scar: false, heel: true } },
+    { id: 'warrior', name: 'Warrior paint', art: { hairStyle: 5, beard: 3, eyes: 2, paint: 1, scar: false, heel: false, accent: [200, 40, 40] } },
+    { id: 'slick', name: 'Slick', art: { hairStyle: 1, beard: 0, eyes: 1, paint: 0, scar: false, heel: false } },
+    { id: 'kid', name: 'Youngster', art: { hairStyle: 3, beard: 0, eyes: 1, paint: 0, scar: false, heel: false } },
+    { id: 'oldtimer', name: 'Old timer', art: { hairStyle: 4, beard: 2, eyes: 3, paint: 0, scar: false, heel: false, hair: [190, 190, 190] } },
+    { id: 'masked', name: 'Painted mask', art: { hairStyle: 4, beard: 0, eyes: 1, paint: 2, scar: false, heel: false, accent: [40, 90, 200] } }
+]);
+
+/* A person (or the hero) of a 3D level: the face picture lives in level.faces and the person points at it with faceKey,
+ * which is exactly what kit/nrcloth.js and the in-editor 3D game already draw. */
+F.levelTarget = (L, data, id, name) => ({
+    id: id, name: name, kind: 'level', data: data, textures: true,
+    art: () => (data.art = data.art || {}),
+    face: () => { const f = data.faceKey && L.faces && L.faces[data.faceKey]; return f ? f.src : null; },
+    faceOff: () => !!data.faceOff,
+    setFace: rec => {
+        L.faces = L.faces || {};
+        const key = 'face_' + String(id).replace(/[^a-z0-9_]/gi, '_');
+        L.faces[key] = { name: name || key, src: rec.src, w: rec.w, h: rec.h };
+        data.faceKey = key; delete data.faceOff;
+        return key;
+    },
+    clearFace: () => { delete data.faceKey; data.faceOff = true; }
+});
+
+F.levelTargets = P => {
+    const L = P && P.level3d, out = [];
+    if (!L) return out;
+    if (P.arcade) {
+        const cfg = P.arcade.cfg = P.arcade.cfg || {}, hero = cfg.heroLook = cfg.heroLook || { body: 'average', outfit: 'tshirt' };
+        out.push(F.levelTarget(L, hero, 'hero', 'Hero (you)'));
+    }
+    (L.objs || []).forEach((o, i) => { if (o && o.t === 'npc') out.push(F.levelTarget(L, o, 'npc' + (i + 1), o.name || ('Person ' + (i + 1)))); });
+    return out;
+};
+
+/* A shared cast character: the wrestling roster and the skater. The wrestling games paint the 64x64 wrap on the head
+ * (kit/nrkit.js FACE section, N64 look.faceTex), so the target keeps both the picture and the numbers. */
+F.castTargets = (P, game, o) => {
+    o = o || {};
+    const list = (typeof root.NRKit !== 'undefined' ? root.NRKit : (typeof require === 'function' ? require('./nrkit.js') : null)).castFor(P || {}, game);
+    return list.map((c, i) => F.castTarget(c, { id: 'cast' + i, textures: o.textures, sync: o.sync }));
+};
+
+F.castTarget = (c, o) => {
+    o = o || {};
+    const t = {
+        id: o.id || ('cast:' + (c.name || 'x')), name: c.name || 'Wrestler', kind: 'cast', data: c,
+        textures: o.textures !== false,
+        art: () => (c.art = c.art || {}),
+        face: () => c.faceSrc || null,
+        faceOff: () => !!c.faceOff,
+        setFace: rec => {
+            c.faceSrc = rec.src;
+            if (rec.im) { try { c.faceWrap = { b64: F.rgb555B64(rec.im, 64), w: 64 }; } catch (e) { } }
+            delete c.faceOff;
+            if (o.sync) o.sync(c, rec.look || F.look(c, c.art), rec);
+            return c.faceSrc;
+        },
+        clearFace: () => { delete c.faceWrap; delete c.faceSrc; c.faceOff = true; }
+    };
+    return t;
+};
+
+if (typeof module !== 'undefined') module.exports = F; else root.NRFaces = F;
+})(typeof self !== 'undefined' ? self : this);

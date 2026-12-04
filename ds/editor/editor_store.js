@@ -72,6 +72,28 @@ function sbStyleFields(style, commit) {
 function sbNum(obj, k, label, min, max, step, commit) {
     return el('label', {}, label + ' ', el('input', { type: 'number', min: min, max: max, step: step || 1, value: obj[k], style: 'width:66px', onchange: e => { obj[k] = Math.max(min, Math.min(max, +e.target.value || min)); commit(); } }));
 }
+/* the store engine paints faces from colours and a hair style, so its face targets write those numbers back */
+function storeFaceTargets() {
+    const A = P.arcade && P.arcade.cfg; if (!A) return [];
+    const PPL = A.people || {}, CST = A.customerStyles || {}, TY = A.types || {}, out = [];
+    const mk = (st, id, name) => {
+        if (!st) return;
+        st.art = st.art || {};
+        out.push({ id: id, name: name, kind: 'style', data: st, textures: false,
+            art: () => st.art,
+            face: () => null, faceOff: () => true, clearFace: () => { }, setFace: () => { },
+            sync: (d, look) => {
+                d.skin = look.skin; d.hair = look.hair; d.eye = look.eye;
+                if (typeof look.hairStyle === 'number' && typeof NRArtStyle !== 'undefined') d.hairStyle = NRArtStyle.hairStyles()[((look.hairStyle % 8) + 8) % 8];
+                d.stubble = (look.beard | 0) >= 1; d.mustache = (look.beard | 0) >= 2;
+            } });
+    };
+    mk(A.heroStyle || (typeof NRAnim !== 'undefined' ? NRAnim.STYLES[A.hero] : null), 'clerk', 'Your clerk');
+    mk(PPL.hobo, 'gus', "Ol' Gus");
+    mk(PPL.dealer, 'mack', 'Mack');
+    Object.keys(CST).forEach(k => mk(CST[k], 'cust_' + k, (TY[k] && TY[k].label) || k));
+    return out;
+}
 function storeVisualPanel(s, box) {
     const A = P.arcade, C = A.cfg, look = s.look = NRStore.LOOK(s), commit = sbChanged;
     const colors = [['wall', 'Walls'], ['trim', 'Trim / awning'], ['floor', 'Shop floor'], ['floorLine', 'Floor tiles'], ['shelf', 'Shelves'], ['shelfX', 'Wall shelves'], ['counter', 'Counter'], ['counterTop', 'Counter top'], ['sign', 'Sign'], ['awning', 'Red band'], ['street', 'Street'], ['lot', 'Car park'], ['sidewalk', 'Pavement'], ['backRoom', 'Back room']];
@@ -91,6 +113,9 @@ function storeVisualPanel(s, box) {
     const h = C.heroStyle = Object.assign({}, NRAnim.STYLES[C.hero] || NRAnim.STYLES.austin, C.heroStyle || {});
     box.append(el('details', { class: 'gfxpanel' }, el('summary', {}, '🧍 Your clerk — face, body and clothes'),
         el('p', { class: 'hint' }, 'This is the person you play. The same style is used by the 3D store engine and the live picture.'), ...sbStyleFields(h, commit)));
+    if (typeof faceStudio === 'function') box.append(faceStudio({ targets: storeFaceTargets, title: '😀 Face tools — the clerk, the street and every customer',
+        hint: 'The store engine paints each face from these numbers, so the portrait here is the face it will draw and the controls write straight into the clerk, the street characters and every customer type. A photo sets the skin tone; the hair style, beard and colours come from the controls.',
+        numberNote: 'The same face is used by the live 3D picture and the store game.' }));
     /* the two street characters */
     const PPL = C.people = C.people || {}, hb = PPL.hobo = Object.assign({}, NRAnim.STYLES.hobo, PPL.hobo || {}), dl = PPL.dealer = Object.assign({}, NRAnim.STYLES.dealer, PPL.dealer || {});
     box.append(el('details', { class: 'gfxpanel' }, el('summary', {}, '🧢 Ol’ Gus and Mack — names, faces and clothes'),

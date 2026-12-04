@@ -114,6 +114,10 @@ function arcadeTab(main) {
             el('div', { class: 'row wrap' }, el('b', {}, 'Board and skater: '), col('color', 'Deck'), col('color2', 'Trim'), num('skin', 'Skin 0-7', 1, 0, 7), num('hair', 'Hair 0-7', 1, 0, 7), num('hairc', 'Hair colour 0-7', 1, 0, 7), num('top', 'Top 0-9', 1, 0, 9), num('pants', 'Pants', 1, 0, 9), num('boots', 'Boots', 1, 0, 9), num('skaterHeight', 'Height', .05, .5, 1.5), num('skaterBuild', 'Build', .05, .5, 1.5)),
             el('p', { class: 'hint' }, 'Controls: Up pushes, Left/Right steer, Down brakes, hold Z then release for an ollie. In the air: Left/Right spin, X flips (chain X for another flip before landing), Z+X advanced flip, C grabs (Z+C advanced), C near a rail grinds, V uses a full special meter. The 3D park, skater body, particles and HUD are all drawn from these settings and saved with the project.'), trickBook, coachBook, storyBook,
             el('details', {}, el('summary', {}, '🏁 Campaign levels — the four parks, their goals, clocks, spawns and titles'), skateLevelsPanel(true))));
+        const skFace = (typeof faceStudioCast === 'function') ? faceStudioCast('skate', { title: '😀 Face tools — the skaters',
+            targetOpts: { textures: false, sync: (c, look) => { c.hair = ((look.hairStyle | 0) % 8 + 8) % 8; c.beard = Math.max(0, Math.min(3, look.beard | 0)); c.eyes = Math.max(0, Math.min(3, look.eyes | 0)); } },
+            hint: 'The skater\u2019s face: hair style, beard, eyes and the portrait are the face the DS / N64 skate engine draws, and the numbers go into the skater record the ROM reads (SKCF). The skater\u2019s skin and hair colours are the eight-tone table controls above; a photo sets a skin tone.' }) : '';
+        if (skFace) box.lastChild.append(skFace);
     }
     if (A.mode === 'sandbox3d' || A.mode === 'side3d') {
         const cur = (Array.isArray(A.cfg.enemyTypes) ? A.cfg.enemyTypes : String(A.cfg.enemyTypes || '').split(',')).map(s => s.trim()), checks = {};

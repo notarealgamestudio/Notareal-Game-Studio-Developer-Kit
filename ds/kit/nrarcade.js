@@ -329,7 +329,9 @@
     A.MODES.basketball = { name: 'Basketball (2-on-2 street game)', controls: 'Arrows move, Z shoot / dunk / block, X pass / steal, C turbo. At the buzzer, type your initials and press Enter', genres: ['basketball'] };
     A.basketball = (cfg, o) => {
         const C = Object.assign({}, A.DEFAULTS.basketball, cfg), r = rng(o.seed || 1);
-        const COURT = { x0: 12, x1: W - 12, y0: 74, y1: H - 14 }, HX = [COURT.x0 + 28, COURT.x1 - 28], HY = COURT.y0 + 14;
+        /* the court is seen from above, end to end: the hoops stand on the baselines, half-way down the court,
+         * so the whole floor is used instead of only the top corners. */
+        const COURT = { x0: 12, x1: W - 12, y0: 74, y1: H - 14 }, HX = [COURT.x0 + 28, COURT.x1 - 28], HY = (COURT.y0 + COURT.y1) / 2;
         const BD = C.design && C.design.home && C.design.away ? C.design : null, DEF = A.BASKETBALL_DESIGN();
         const TEAM = [BD ? BD.home : DEF.home, BD ? BD.away : DEF.away];
         const TC = [TEAM[0].color || C.color, TEAM[1].color || C.color2], COURTC = (BD && BD.court) || '#c8905a';
@@ -374,12 +376,12 @@
         const sc = (t, n, how, scorer) => {
             s.score[t] += n; if (t === 0) s.stats.points += n; say(how + (n === 3 ? ' THREE!' : '!'), 90); s.ball.h = null; s.ball.shot = null;
             const p = scorer || s.P[t ? 2 : 0]; p.celebT = 110; p.celebKind = how === 'SLAM DUNK' ? 'dunk' : 'shot';
-            s.P[0].x = 70; s.P[1].x = 110; s.P[2].x = 230; s.P[3].x = 200; s.P.forEach((q, i) => { q.y = 110 + (i % 2) * 40; q.z = 0; q.vz = 0; q.st = 0; });
+            s.P[0].x = 70; s.P[1].x = 110; s.P[2].x = 230; s.P[3].x = 200; s.P.forEach((q, i) => { q.y = HY + (i % 2 ? 30 : -30); q.z = 0; q.vz = 0; q.st = 0; });
             s.ball.h = t ? 0 : 2; s.shotClock = 24 * 60; s.poss = t ? 0 : 1; s.combo = 0;
             if ((s.score[t] >= C.goal && Math.abs(s.score[0] - s.score[1]) >= 2) || s.score[t] >= +C.goal + 10) { checkUnlocks(); s.status = 'entry'; s.entry = ''; }
         };
         const shootOdds = p => {
-            const d = dist(p.x, p.y, tgt(p.team), HY + 30), three = d > 120;
+            const d = dist(p.x, p.y, tgt(p.team), HY), three = d > 96;
             const dq = s.P.filter(q => q.team !== p.team).sort((a, b) => dist(p.x, p.y, a.x, a.y) - dist(p.x, p.y, b.x, b.y))[0];
             const def = dq ? dist(p.x, p.y, dq.x, dq.y) : 99;
             const base = 0.88 - d / 330 - (def < 26 ? .3 * dq.r.def * (1 - def / 26) : 0);
@@ -388,7 +390,7 @@
         const doShot = (p, dunk) => {
             const b = s.ball, t = tgt(p.team); b.h = null;
             if (dunk) { p.vz = 4.6; p.st = 3; s.hang = 22; if (p.team === 0) s.stats.dunks++; b.shot = { p, dunk: true, odds: .98, f: 0, tx: t }; return; }
-            p.vz = 3.2; const od = shootOdds(p), three = dist(p.x, p.y, t, HY + 30) > 120;
+            p.vz = 3.2; const od = shootOdds(p), three = dist(p.x, p.y, t, HY) > 96;
             b.shot = { p, dunk: false, odds: od, f: 0, tx: t, three, good: r() < od, sx: b.x, sy: b.y };
         };
         const nearest = (t, x, y, ex) => s.P.filter(q => q.team === t && q !== ex).sort((a, b) => dist(a.x, a.y, x, y) - dist(b.x, b.y, x, y))[0];
@@ -403,7 +405,7 @@
             const b = s.ball, h = holder(), mine = h && h.team === p.team, t = tgt(p.team);
             if (p.z > 0 || p.cool > 0) { p.cool--; return; }
             if (h === p) {
-                move(p, t - p.x, 140 - p.y, 1.5); const d = dist(p.x, p.y, t, HY + 30);
+                move(p, t - p.x, HY - p.y, 1.5); const d = dist(p.x, p.y, t, HY);
                 if (d < 38 && p.turbo > 20 && r() < .06 * p.r.dunk) doShot(p, true);
                 else if ((d < 96 && r() < .02 * C.skill) || s.shotClock < 70 || (d < 130 && r() < .006)) doShot(p, false);
                 else if (r() < .008) { const m = nearest(p.team, p.x, p.y, p); if (m) startPass(p, m); }
@@ -492,17 +494,19 @@
             for (let x = COURT.x0; x < COURT.x1; x += 26) { g.fillStyle = 'rgba(255,255,255,.045)'; g.fillRect(x, COURT.y0, 13, COURT.y1 - COURT.y0); }
             g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.5; g.strokeRect(COURT.x0, COURT.y0, COURT.x1 - COURT.x0, COURT.y1 - COURT.y0);
             g.beginPath(); g.moveTo(W / 2, COURT.y0); g.lineTo(W / 2, COURT.y1); g.stroke();
-            g.beginPath(); g.arc(W / 2, (COURT.y0 + COURT.y1) / 2, 22, 0, 7); g.stroke();
+            g.beginPath(); g.arc(W / 2, HY, 22, 0, 7); g.stroke();
             for (let t = 0; t < 2; t++) {
-                const x = HX[t];
-                g.strokeRect(x - 26, COURT.y0 + 2, 52, 44);
-                g.beginPath(); g.arc(x, HY + 2, 86, 0, Math.PI); g.stroke();
-                g.fillStyle = '#eeeeee'; g.fillRect(x - 13, HY - 13, 26, 3);
-                g.strokeStyle = TC[t] || '#e84a2a'; g.lineWidth = 2; g.beginPath(); g.arc(x, HY, 5, 0, 7); g.stroke();
-                g.strokeStyle = 'rgba(255,255,255,.65)'; g.lineWidth = 1;
-                for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(x + i * 4, HY + 1); g.lineTo(x + i * 3, HY + 7); g.stroke(); }
+                const x = HX[t], dir = t ? -1 : 1, base = t ? COURT.x1 : COURT.x0;
                 g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.5;
+                g.strokeRect(dir > 0 ? base + 4 : base - 56, HY - 27, 52, 54);              /* the key, on the end line */
+                g.beginPath(); g.arc(base + dir * 56, HY, 17, 0, 7); g.stroke();            /* free-throw circle */
+                g.beginPath(); g.arc(x, HY, 78, dir > 0 ? -Math.PI / 2 : Math.PI / 2, dir > 0 ? Math.PI / 2 : Math.PI * 1.5); g.stroke();
+                g.fillStyle = '#eeeeee'; g.fillRect(x - dir * 14, HY - 14, 3, 28);          /* backboard on the baseline */
+                g.strokeStyle = TC[t] || '#e84a2a'; g.lineWidth = 2; g.beginPath(); g.arc(x, HY, 6, 0, 7); g.stroke();   /* rim */
+                g.strokeStyle = 'rgba(255,255,255,.65)'; g.lineWidth = 1;
+                for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(x + i * 5, HY - 2); g.lineTo(x + i * 2, HY + dir * 6); g.stroke(); }
             }
+            g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.5;
         };
         const drawEntry = g => {
             g.fillStyle = 'rgba(0,0,0,.78)'; g.fillRect(0, 62, W, H - 62);
@@ -555,7 +559,7 @@
             me.turbo = clamp(me.turbo + (tb && (mx || my) ? -1.1 * C.turbo / Math.max(.5, me.r.stamina) : .35 * me.r.stamina), 0, 100);
             if (mx || my) move(me, mx, my, 1.7);
             if (edge(k, 'z') && me.z === 0) {
-                if (h0 === me) { const d = dist(me.x, me.y, tgt(0), HY + 30); doShot(me, d < 38 && tb && me.r.dunk > .3); }
+                if (h0 === me) { const d = dist(me.x, me.y, tgt(0), HY); doShot(me, d < 38 && tb && me.r.dunk > .3); }
                 else if (h0 && h0.team === 1) { me.vz = 3.4 * (0.8 + me.r.block * .25); me.st = 2; }
             }
             if (edge(k, 'x')) {
@@ -577,7 +581,7 @@
                 }
             } else if (b.shot) {
                 const sh = b.shot, p = sh.p; sh.f++; const u = sh.f / 50;
-                b.x = sh.sx + (sh.tx - sh.sx) * u; b.y = sh.sy + (HY + 30 - sh.sy) * u; b.z = 12 + Math.sin(u * Math.PI) * 54 + (HY - 12) * u * .5;
+                b.x = sh.sx + (sh.tx - sh.sx) * u; b.y = sh.sy + (HY - sh.sy) * u; b.z = 12 + Math.sin(u * Math.PI) * 54;
                 const blk = s.P.find(q => q.team !== p.team && q.z > 10 && dist(q.x, q.y, p.x, p.y) < 20 && sh.f < 10);
                 if (blk && r() < clamp(.12 + blk.r.block * .3 + blk.r.def * .08 - p.r.shoot * .05, .05, .75)) { if (blk.team === 0) s.stats.blocks++; say('REJECTED!'); b.shot = null; b.h = null; b.vx = (r() - .5) * 3; b.vy = (r() - .5) * 2; b.vz = 2; }
                 else if (sh.f >= 50) {

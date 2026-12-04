@@ -70,8 +70,11 @@ static void text(int x, int y, const char *s, u16 c)
 static void ctext(int y, const char *s, u16 c) { text((W - (int)strlen(s) * 4) / 2, y, s, c); }
 
 /* ---- state ---- */
-#define FLOOR_H 150
-#define TOP 30
+/* The court is a real top-down court: the lines are painted on the floor the players stand on, the two
+ * hoops sit on the baselines in the middle of each end line, and the whole painted area is playable.
+ * TOP leaves room for the HUD and for the players' heads when they are up against the near sideline. */
+#define FLOOR_H 140
+#define TOP 40
 #define HOOP_Y (TOP + FLOOR_H / 2)
 #define HOOP_R 18
 #define HOOP_L 238
@@ -227,29 +230,62 @@ static void update(void)
         else { phase = 1; winner = score[0] > score[1]; }
     }
 }
-static const u16 RIMC = 0xFC00;
-static void draw_hoop(int x)
+static const u16 RIMC = RGB15(30, 11, 2) | BIT(15), SKINC = RGB15(26, 20, 14) | BIT(15), HAIRC = RGB15(9, 7, 6) | BIT(15);
+/* a hoop is a backboard on the baseline and a rim circle just inside it, centred on the end line (y = HOOP_Y) */
+static void draw_hoop(int x, int dir)
 {
-    rect(x - 1, 36, 3, HOOP_Y - 36 + 30, RGB15(14, 14, 16) | BIT(15));
-    rect(x + (x < 128 ? -9 : 7), HOOP_Y - 26, 4, 22, RGB15(22, 22, 24) | BIT(15));   /* backboard */
-    rect(x - 7, HOOP_Y - 2, 14, 2, RIMC | BIT(15));
+    int bx = x + dir * 11;                       /* the backboard, a short bar on the baseline */
+    rect(bx - 1, HOOP_Y - 15, 3, 30, RGB15(22, 22, 24) | BIT(15));
+    rect(bx - 1, HOOP_Y - 5, 3, 10, RGB15(31, 31, 31) | BIT(15));       /* the square on the glass */
+    disc(x, HOOP_Y, 7, RIMC | BIT(15));
+    disc(x, HOOP_Y, 5, courtc);
+}
+/* a ring drawn on the floor: the outer disc in the line colour, the inside back in the floor colour */
+static void ring(int cx, int cy, int r, u16 c)
+{
+    disc(cx, cy, r, c);
+    disc(cx, cy, r - 1, courtc);
 }
 static void draw(void)
 {
+    rect(0, 0, W, HGT, RGB15(6, 4, 3) | BIT(15));                                   /* the hall around the court */
     rect(0, TOP, W, FLOOR_H, courtc);
-    for (int i = 1; i < 6; i++) rect(0, TOP + i * FLOOR_H / 6, W, 1, RGB15(10, 7, 5) | BIT(15));
-    rect(127, TOP, 2, FLOOR_H, linec);
-    disc(128, HOOP_Y, 26, RGB15(22, 15, 9) | BIT(15));
-    rect(0, TOP, W, 1, linec); rect(0, TOP + FLOOR_H - 3, W, 3, RGB15(6, 4, 3) | BIT(15));
-    rect(96, HOOP_Y - 2, 64, 4, RGB15(20, 14, 8) | BIT(15));                        /* the charge paint */
-    draw_hoop(20); draw_hoop(236);
+    /* the court lines are painted on this floor: two sidelines, two baselines, the half-court line */
+    rect(1, TOP + 1, W - 2, 1, linec); rect(1, TOP + FLOOR_H - 2, W - 2, 1, linec);
+    rect(1, TOP + 1, 1, FLOOR_H - 3, linec); rect(W - 2, TOP + 1, 1, FLOOR_H - 3, linec);
+    rect(W / 2 - 1, TOP + 2, 2, FLOOR_H - 4, linec);
+    ring(W / 2, HOOP_Y, 18, linec);                                                  /* centre circle */
+    for (int e = 0; e < 2; e++) {
+        /* the key at each end, its free-throw circle, and the three-point arc around the hoop */
+        int kx0 = e ? W - 48 : 2, kx1 = e ? W - 2 : 48;
+        rect(kx0, HOOP_Y - 27, kx1 - kx0, 1, linec); rect(kx0, HOOP_Y + 27, kx1 - kx0, 1, linec);
+        rect(e ? kx1 : kx0, HOOP_Y - 27, 1, 55, linec);
+        ring(e ? kx0 : kx1, HOOP_Y, 17, linec);
+        int prev = -1;
+        for (int y = TOP + 3; y < TOP + FLOOR_H - 3; y++) {
+            int dy = y - HOOP_Y, dx = 0;
+            while (dx * dx + dy * dy < 64 * 64) dx++;
+            int ax = e ? HOOP_L - dx : HOOP_R + dx;
+            int lo = prev >= 0 && prev < ax ? prev : ax, hi = prev >= 0 && prev < ax ? ax : prev;
+            for (int xx = lo; xx <= hi; xx++) if (xx > 2 && xx < W - 3) px(xx, y, linec);
+            prev = ax;
+        }
+    }
+    draw_hoop(HOOP_R, -1); draw_hoop(HOOP_L, 1);                                     /* both hoops on the baselines, centred */
     for (int i = 0; i < 4; i++) {
-        Pl *p = &pl[i]; u16 c = pl[i].team ? colB : colA;
-        int y = (int)p->y - (p->jump ? 4 + (p->jump >> 1) : 0);
-        rect((int)p->x - 4, y - 12, 8, 12, c);                                       /* body */
-        rect((int)p->x - 3, y - 18, 6, 6, RGB15(26, 20, 14) | BIT(15));               /* head */
-        if (ball.holder == i) rect((int)p->x - 1, y - 9, 2, 4, RGB15(31, 31, 31) | BIT(15));
-        if (i == 0) rect((int)p->x - 5, y + 1, 10, 1, RGB15(31, 31, 31) | BIT(15));     /* your marker */
+        Pl *p = &pl[i]; u16 c = p->team ? colB : colA;
+        int x = (int)p->x, y = (int)p->y - (p->jump ? 3 + (p->jump >> 1) : 0);
+        if (y - 22 < TOP + 2) y = TOP + 24;            /* keep the whole player on the floor, never in the air */
+        disc(x, y + 1, 5, RGB15(6, 5, 4) | BIT(15));                                 /* shadow on the floor */
+        rect(x - 3, y - 7, 3, 6, c); rect(x + 1, y - 7, 3, 6, c);                    /* shorts */
+        rect(x - 3, y - 2, 3, 2, RGB15(30, 30, 34) | BIT(15));                        /* shoes */
+        rect(x + 1, y - 2, 3, 2, RGB15(30, 30, 34) | BIT(15));
+        rect(x - 4, y - 15, 9, 8, c);                                                /* jersey */
+        rect(x - 6, y - 14, 2, 6, SKINC); rect(x + 5, y - 14, 2, 6, SKINC);           /* arms */
+        rect(x - 3, y - 21, 7, 6, SKINC);                                            /* head */
+        rect(x - 3, y - 22, 7, 2, HAIRC);                                            /* hair */
+        if (ball.holder == i) rect(x - 1, y - 12, 2, 5, RGB15(31, 31, 31) | BIT(15));   /* the ball at his hip */
+        if (i == 0) rect(x - 5, y + 2, 11, 1, RGB15(31, 31, 31) | BIT(15));            /* your marker */
     }
     if (ball.holder >= 0 || ball.flight) disc((int)ball.x, (int)ball.y - (int)ball.z / 3, ball.flight ? 3 : 2, RGB15(31, 18, 4) | BIT(15));
     /* HUD */

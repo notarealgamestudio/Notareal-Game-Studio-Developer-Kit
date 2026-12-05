@@ -46,7 +46,10 @@ typedef struct { char name[RICH_TEXT]; int x0, y0, x1, y1, kind, hmin, hmax; int
 typedef struct { char name[RICH_TEXT]; float vtop, accel, brake, grip, amax, steer, mass; int body[3], roof[3], trim[3]; } CarDef;
 typedef struct { char name[RICH_TEXT]; float dmg; int rate, mag, reserve; float spread; int pellets; float range; int autofire, reload; } WeaponDef;
 typedef struct { char name[RICH_TEXT]; int hp; float speed, range; int rate, dmg, pellets; float acc, scale; int gun; int body[3], pants[3], skin[3], hair[3]; } EType;
-typedef struct { char name[RICH_TEXT]; int px, pz, dx, dz, enemies, seconds; } JobDef;
+/* kind: JOB_GETAWAY (collect the crew, then the drop) or JOB_SHAKEDOWN (start hot, cool the heat to win) */
+typedef struct { char name[RICH_TEXT]; int px, pz, dx, dz, enemies, seconds, kind; } JobDef;
+enum { JOB_GETAWAY, JOB_SHAKEDOWN };
+typedef struct { int body[3], stripe[3], light[3]; } PoliceDef;
 typedef struct {
     int sky0[3], sky1[3], fog[3], road[3], walkA[3], walkB[3], grass[3], water[3], lane[3];
     float fogk;
@@ -59,6 +62,7 @@ static WeaponDef WEAPONS[MAX_WEAPONS]; static int WEAPON_COUNT;
 static EType ETYPES[MAX_TYPES]; static int CREW_COUNT;
 static JobDef JOBS[MAX_JOBS]; static int JOB_COUNT;
 static LookDef LOOK;
+static PoliceDef POLICE;
 static char STREET_EW[MAX_STREETS][RICH_TEXT], STREET_NS[MAX_STREETS][RICH_TEXT]; static int STREET_COUNT;
 static char RICH_TITLE[RICH_TEXT + 8];
 
@@ -102,6 +106,19 @@ static float RUL[64];
 #define R_MARKER        RUL[30]
 #define R_TRAFFIC_HP    RUL[31]
 #define R_AMMO_DROP     RUL[32]
+/* the police: heat is 0..100 and rises while you speed or drop crews */
+#define R_HEAT_SPEED    RUL[33]
+#define R_HEAT_RATE     RUL[34]
+#define R_HEAT_KILL     RUL[35]
+#define R_HEAT_COOL     RUL[36]
+#define R_COP_N         RUL[37]
+#define R_COP_SPEED     RUL[38]
+#define R_COP_ACCEL     RUL[39]
+#define R_COP_HP        RUL[40]
+#define R_COP_RAM       RUL[41]
+#define R_BUST_TIME     RUL[42]
+#define R_BUST_DIST     RUL[43]
+#define R_HEAT_START    RUL[44]
 
 /* the names the game code was written against, now read from the loaded tables */
 #define NDISTRICTS  DIST_COUNT
@@ -142,6 +159,7 @@ static float RUL[64];
 
 /* ---- you on foot: the engine's own body, not a rule ---- */
 #define P_RADIUS 0.42f
+#define COPS_MAX 6             /* patrol-car slots allocated; how many drive is R_COP_N */
 #define SPRINT_TICKS 120
 #define SPRINT_COOL 180
 #define CAM_LOOK 1.3f

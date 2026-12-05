@@ -15,7 +15,7 @@ C.MAX_TYPES = 6;
 C.MAX_JOBS = 10;
 C.MAX_STREETS = 10;
 C.DIST_BYTES = 32; C.WEAPON_BYTES = 24; C.TYPE_BYTES = 32; C.JOB_BYTES = 20; C.LOOK_BYTES = 48;
-C.HEAD_BYTES = 40; C.STREET_BYTES = 16; C.RULE_BYTES = 8;
+C.HEAD_BYTES = 40; C.STREET_BYTES = 16; C.RULE_BYTES = 8; C.POLICE_BYTES = 8;
 C.LINE = 40;                /* story line record (39 characters + terminator) */
 C.BRIEF = 68;               /* job briefing record */
 C.MAX_PROLOGUE = 12; C.MAX_RADIO = 8; C.MAX_ENDING = 10;
@@ -28,6 +28,8 @@ C.pack = hex => { const n = parseInt(String(hex).slice(1), 16), s = c => Math.ro
 
 /* district kind: 0 = city blocks, 1 = open grass, 2 = water, 3 = low blocks */
 C.KINDS = ['City blocks', 'Open grass / park', 'Water (the river)', 'Low houses'];
+/* run type: 0 = collect the crew and get them to the drop, 1 = shakedown (cops start on you, cool the heat to win) */
+C.JOB_KINDS = ['Getaway (pickup, then drop)', 'Shakedown (lose the heat)'];
 C.STREET_EW = ['MAIN ST', 'WATER ST', 'IRVINE ST', 'LANCASTER AVE', '2ND ST', '3RD ST', '4TH ST', 'KEENELAND DR', 'BOGGS LN', 'BARNES MILL RD'];
 C.STREET_NS = ['1ST ST', '2ND ST', '3RD ST', 'ESTILL AVE', 'COLLINS ST', 'MAPLE AVE', 'CHESTNUT ST', 'UNIVERSITY DR', 'GIBSON BAY RD', 'TATES CREEK RD'];
 
@@ -55,16 +57,20 @@ C.TYPES = [
     { name: 'SHARPSHOT', hp: 4, speed: 2.6, range: 46, rate: 110, dmg: 16, pellets: 1, acc: 0.80, scale: 1.00, gun: 2, body: rgb(6, 12, 8), pants: rgb(5, 9, 6), skin: rgb(22, 17, 13), hair: rgb(20, 14, 6) }
 ];
 
-/* pickup corner (cell), drop corner (cell), enemies, seconds on the clock */
+/* pickup corner (cell), drop corner (cell), enemies, seconds on the clock, type (0 getaway, 1 shakedown) */
 C.JOBS = [
-    { name: 'FIRST RUN', px: 45, pz: 45, dx: 30, dz: 75, enemies: 5, seconds: 210, brief: "CREW'S AT MAIN AND 2ND. GET THEM TO THE SOUTH END." },
-    { name: 'EAST BOUND', px: 30, pz: 75, dx: 85, dz: 80, enemies: 7, seconds: 210, brief: 'THEY MADE THE SOUTH END. RUN THEM TO BYBEE POTTERY.' },
-    { name: 'CAMPUS RUN', px: 85, pz: 80, dx: 25, dz: 20, enemies: 8, seconds: 240, brief: 'DROP AT EKU. THEN PICK UP THE BRIEFCASE ON COLLINS.' },
-    { name: 'RIVER ROAD', px: 25, pz: 20, dx: 45, dz: 55, enemies: 9, seconds: 240, brief: 'BRIEFCASE IS HOT. GET IT OUT OF DOWNTOWN, WEST SIDE.' },
-    { name: 'LAST LIGHT', px: 45, pz: 55, dx: 55, dz: 30, enemies: 12, seconds: 270, brief: 'THE BUYERS ARE AT MAIN AND WATER. END THIS.' }
+    { name: 'FIRST RUN', px: 45, pz: 45, dx: 30, dz: 75, enemies: 5, seconds: 210, type: 0, brief: "CREW'S AT MAIN AND 2ND. GET THEM TO THE SOUTH END." },
+    { name: 'EAST BOUND', px: 30, pz: 75, dx: 85, dz: 80, enemies: 7, seconds: 210, type: 0, brief: 'THEY MADE THE SOUTH END. RUN THEM TO BYBEE POTTERY.' },
+    { name: 'CAMPUS RUN', px: 85, pz: 80, dx: 25, dz: 20, enemies: 8, seconds: 240, type: 0, brief: 'DROP AT EKU. THEN PICK UP THE BRIEFCASE ON COLLINS.' },
+    { name: 'RIVER ROAD', px: 25, pz: 20, dx: 45, dz: 55, enemies: 9, seconds: 240, type: 0, brief: 'BRIEFCASE IS HOT. GET IT OUT OF DOWNTOWN, WEST SIDE.' },
+    { name: 'LAST LIGHT', px: 45, pz: 55, dx: 55, dz: 30, enemies: 12, seconds: 270, type: 0, brief: 'THE BUYERS ARE AT MAIN AND WATER. END THIS.' },
+    { name: 'SHAKEDOWN', px: 55, pz: 30, dx: 55, dz: 30, enemies: 10, seconds: 210, type: 1, brief: 'THEY HAVE THE PLATE. LOSE THE COPS BEFORE THE BRIDGE.' }
 ];
 
 C.CAR = { name: 'MUSTANG GT', vtop: 44, accel: 10.5, brake: 24, grip: 1.00, amax: 26, steer: 1.85, mass: 1.00, body: rgb(26, 6, 4), roof: rgb(9, 9, 10), trim: rgb(31, 27, 8) };
+
+/* patrol cars: white body, navy stripe, red/blue light bar (the engine swaps the light's red and blue for the flash) */
+C.POLICE = { body: rgb(29, 29, 31), stripe: rgb(3, 5, 18), light: rgb(28, 4, 4) };
 
 C.LOOK = {
     name: 'NEON DUSK', sky0: rgb(5, 7, 19), sky1: rgb(31, 15, 8), fog: rgb(24, 14, 9), road: rgb(9, 9, 11),
@@ -105,7 +111,21 @@ C.RULES = [
     { id: 29, key: 'max_enemies', name: 'Crews at once', def: 14, min: 1, max: 20, step: 1 },
     { id: 30, key: 'marker_size', name: 'Objective marker size', def: 2.6, min: 0.5, max: 10, step: 0.2, mul: 100, int: true },
     { id: 31, key: 'traffic_hp', name: 'Traffic car health', def: 40, min: 1, max: 400, step: 10 },
-    { id: 32, key: 'ammo_drop', name: 'Ammo per dropped mag', def: 18, min: 0, max: 120, step: 2 }
+    { id: 32, key: 'ammo_drop', name: 'Ammo per dropped mag', def: 18, min: 0, max: 120, step: 2 },
+    /* police: heat is 0..100. Speeding and dropping crews raise it, breaking line of sight cools it, and a hot
+     * enough city puts patrol cars on your bumper. */
+    { id: 33, key: 'heat_speed', name: 'Police: speed that draws heat (m/s)', def: 20, min: 2, max: 60, step: 0.5, mul: 100, int: true },
+    { id: 34, key: 'heat_rate', name: 'Police: heat per second speeding', def: 9, min: 0, max: 60, step: 1 },
+    { id: 35, key: 'heat_kill', name: 'Police: heat per crew dropped', def: 25, min: 0, max: 100, step: 5 },
+    { id: 36, key: 'heat_cool', name: 'Police: heat lost per second unseen', def: 5, min: 0, max: 60, step: 1 },
+    { id: 37, key: 'cop_n', name: 'Police: patrol cars', def: 3, min: 0, max: 6, step: 1 },
+    { id: 38, key: 'cop_speed', name: 'Police: top speed (m/s)', def: 40, min: 5, max: 90, step: 1, mul: 100, int: true },
+    { id: 39, key: 'cop_accel', name: 'Police: acceleration (m/s²)', def: 12, min: 1, max: 40, step: 0.5, mul: 100, int: true },
+    { id: 40, key: 'cop_hp', name: 'Police: car health', def: 90, min: 1, max: 500, step: 10 },
+    { id: 41, key: 'cop_ram', name: 'Police: ram damage', def: 5, min: 0, max: 60, step: 1 },
+    { id: 42, key: 'bust_time', name: 'Police: seconds stopped to be busted', def: 2.5, min: 0.2, max: 12, step: 0.5, mul: 100, int: true },
+    { id: 43, key: 'bust_dist', name: 'Police: bust distance (m)', def: 7, min: 2, max: 20, step: 0.5, mul: 100, int: true },
+    { id: 44, key: 'heat_start', name: 'Shakedown: starting heat', def: 55, min: 5, max: 100, step: 5 }
 ];
 
 C.STORY = {
@@ -125,7 +145,9 @@ C.STORY = {
         'CREW: I\'M HIT! KEEP MOVING!',
         'CREW: THE CAR\'S SMOKING, WATCH IT!',
         'CREW: DROP\'S CLEAR. GO GO GO!',
-        'CREW: THEY BROUGHT HEAVIES. MOVE!'
+        'CREW: THEY BROUGHT HEAVIES. MOVE!',
+        'CREW: COPS! KILL THE LIGHTS AND GO!',
+        'CREW: HEAT\'S OFF. NICE DRIVING.'
     ],
     ending: [
         'THE BUYERS NEVER MADE MAIN STREET.',
@@ -138,7 +160,7 @@ C.STORY = {
     ]
 };
 
-C.DEFAULT = { title: 'RICHMOND 64', districts: C.DISTRICTS, weapons: C.WEAPONS, types: C.TYPES, jobs: C.JOBS, car: C.CAR, look: C.LOOK,
+C.DEFAULT = { title: 'RICHMOND 64', districts: C.DISTRICTS, weapons: C.WEAPONS, types: C.TYPES, jobs: C.JOBS, car: C.CAR, look: C.LOOK, police: C.POLICE,
     streetEW: C.STREET_EW, streetNS: C.STREET_NS, rules: {}, story: C.STORY };
 /* the rules as a plain { key: value } map so a project can override just one number */
 C.ruleDefaults = () => { const o = {}; C.RULES.forEach(r => o[r.key] = r.def); return o; };
@@ -160,7 +182,7 @@ C.encode = G => {
     const rules = C.RULES.filter(r => (G.rules && G.rules[r.key] != null) || true);
     const ns_ = Math.min(ew.length, ns.length);
     const size = C.HEAD_BYTES + D.length * C.DIST_BYTES + W.length * C.WEAPON_BYTES + T.length * C.TYPE_BYTES + J.length * C.JOB_BYTES +
-        C.LOOK_BYTES + ns_ * C.STREET_BYTES * 2 + rules.length * C.RULE_BYTES;
+        C.LOOK_BYTES + ns_ * C.STREET_BYTES * 2 + rules.length * C.RULE_BYTES + C.POLICE_BYTES;
     const out = new Uint8Array(size), dv = new DataView(out.buffer);
     out.set([82, 71, 54, 52], 0);            /* 'RG64' */
     out[4] = C.VERSION; out[5] = D.length; out[6] = W.length; out[7] = T.length; out[8] = J.length; out[9] = ns_;
@@ -193,7 +215,7 @@ C.encode = G => {
     J.forEach(j => {
         wstr(out, o, j.name, 10); out[o + 10] = clamp(j.px, 0, 255); out[o + 11] = clamp(j.pz, 0, 255);
         out[o + 12] = clamp(j.dx, 0, 255); out[o + 13] = clamp(j.dz, 0, 255); out[o + 14] = clamp(j.enemies, 1, 40);
-        dv.setUint16(o + 16, u16(j.seconds), true);
+        dv.setUint16(o + 16, u16(j.seconds), true); out[o + 18] = clamp(j.type | 0, 0, 1);
         o += C.JOB_BYTES;
     });
     {
@@ -217,6 +239,11 @@ C.encode = G => {
         dv.setFloat32(o + 4, v, true);
         o += C.RULE_BYTES;
     });
+    {
+        const pol = G.police || C.POLICE;
+        dv.setUint16(o, u16(pol.body), true); dv.setUint16(o + 2, u16(pol.stripe), true); dv.setUint16(o + 4, u16(pol.light), true);
+        o += C.POLICE_BYTES;
+    }
     return out.subarray(0, o);
 };
 
@@ -258,7 +285,7 @@ C.parse = b => {
         o += C.TYPE_BYTES;
     }
     for (let i = 0; i < b[8]; i++) {
-        G.jobs.push({ name: rstr(b, o, 10), px: b[o + 10], pz: b[o + 11], dx: b[o + 12], dz: b[o + 13], enemies: b[o + 14], seconds: dv.getUint16(o + 16, true) });
+        G.jobs.push({ name: rstr(b, o, 10), px: b[o + 10], pz: b[o + 11], dx: b[o + 12], dz: b[o + 13], enemies: b[o + 14], seconds: dv.getUint16(o + 16, true), type: b[o + 18] });
         o += C.JOB_BYTES;
     }
     {
@@ -277,6 +304,10 @@ C.parse = b => {
         if (key) G.rules[key] = dv.getFloat32(o + 4, true);
         o += C.RULE_BYTES;
     }
+    /* the patrol-car colours sit after the rules; an older block without them keeps the default paint */
+    if (o + C.POLICE_BYTES <= b.length) {
+        G.police = { body: dv.getUint16(o, true), stripe: dv.getUint16(o + 2, true), light: dv.getUint16(o + 4, true) };
+    } else G.police = Object.assign({}, C.POLICE);
     return G;
 };
 

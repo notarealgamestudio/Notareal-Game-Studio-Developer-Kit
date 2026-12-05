@@ -120,8 +120,8 @@ int main(int argc, char **argv)
         frame_one();
         if (shot_every && host_frame_no % shot_every == 0) { char p[64]; snprintf(p, sizeof p, "/tmp/rich_%05d.ppm", host_frame_no); write_ppm(p, host_fb); }
         if (host_verbose && host_frame_no % 60 == 0)
-            fprintf(stderr, "f%4d mode %d job %d phase %d car %.1f,%.1f v %.1f hp %d p %.1f,%.1f hp %d dist %.0f score %d\n",
-                host_frame_no, G_mode, G_job, G_phase, CAR.x, CAR.z, CAR.v, CAR.hp, P.x, P.z, P.hp, G_target_dist, G_score);
+            fprintf(stderr, "f%4d mode %d job %d phase %d car %.1f,%.1f v %.1f hp %d p %.1f,%.1f hp %d dist %.0f score %d heat %.0f cops %d\n",
+                host_frame_no, G_mode, G_job, G_phase, CAR.x, CAR.z, CAR.v, CAR.hp, P.x, P.z, P.hp, G_target_dist, G_score, (double)G_heat, cops_live());
     }
     if (host_bot) printf("%s %s\n", G_mode == M_WIN ? "WIN" : G_mode == M_CLEAR ? "RUN-CLEAR" : G_mode == M_OVER ? "OVER" : "PLAYING", "");
     return 0;

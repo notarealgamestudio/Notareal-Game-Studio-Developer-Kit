@@ -3,20 +3,22 @@
 A standalone N64 game that fuses the two engines this kit already had: **Get Away Drivers'** car handling and
 **Bmac Goes to War's** gunplay, in a 1 km x 1 km low-poly Richmond, Kentucky.
 
-Five runs, one car, a street grid from Main Street out to the Bybee Pottery works and back, crews who shoot at you
-every time you stop. Pick the crew up on a corner, get them across town before the clock runs out, and use the car
-when the run is long and the gun when it is not.
+Six runs, one car, a street grid from Main Street out to the Bybee Pottery works and back, crews who shoot at you
+every time you stop, and a police force that starts caring the moment you speed or leave a body in the road. Pick the
+crew up on a corner, get them across town before the clock runs out, use the car when the run is long and the gun
+when it is not, and in a **shakedown** run lose the heat instead of reaching a corner.
 
 **Everything in it is editable on screen** (editor tab 🚗 Richmond 64): the city's districts, all street names, the
-car, every gun, every crew type, every run, the whole palette, thirty-two handling/health/scoring numbers and all of
-the story text. The tab exports a patched `.z64`; no compiler and no code.
+car, every gun, every crew type, every run (and its type), the patrol paint, the whole palette, forty-four
+handling/health/police/scoring numbers and all of the story text. The tab exports a patched `.z64`; no compiler and
+no code.
 
 ## 1. What is in the repo
 
 | Path | Purpose |
 | --- | --- |
 | `engine/richmond64/n64/nr_richmond64.z64` | Built ROM (2 MB, libdragon, Notareal IPL3 + splash, 64 KB data slot). |
-| `engine/richmond64/source/richmond.c` | The whole game plus the data-block loader: player, car, crews, traffic, jobs, rendering, HUD, minimap, screens. |
+| `engine/richmond64/source/richmond.c` | The whole game plus the data-block loader: player, car, crews, traffic, police, jobs, rendering, HUD, minimap, screens. |
 | `engine/richmond64/source/rich_data.h` | The record types, the `MAX_*` limits, the live tables and the `RUL[]` rules the loader fills in. |
 | `engine/richmond64/source/rich_default.h` | Generated: the default game as RG64/RGST bytes (never edit). |
 | `engine/richmond64/source/city.h` | The city as one generator: cell kinds, block heights/colours, collision, line of sight, street names. |
@@ -26,7 +28,7 @@ the story text. The tab exports a patched `.z64`; no compiler and no code.
 | `kit/nrrichmond64.js` | **The source of truth for the default game** and the RG64/RGST encoder, parser and NRGDATA1 wrapper. |
 | `tools/gen_richmond64_defaults.js` | Writes `rich_default.h` from the kit module. |
 | `editor/editor_richmond.js` | The studio tab: map preview, every table, the rules, the story, the ROM export. |
-| `tests/test_richmond64.js` | Node test of the data writer (28 checks: round trip, editing, rules, story, junk). |
+| `tests/test_richmond64.js` | Node test of the data writer (34 checks: round trip, editing, run types, patrol paint, rules, story, junk). |
 | `tests/test_editor_richmond.js` | Headless smoke test that drives every input in the tab. |
 | `tests/test_richmond64.c` | Host test of the shipped game code, including the data-block loader. |
 
@@ -42,11 +44,14 @@ Open the studio, tab **🚗 Richmond 64**:
 - **Car** — top speed, acceleration, braking, tyre grip, lateral grip, steering rate, weight, three colours.
 - **Guns** — damage, fire rate, magazine, reserve, spread, pellets, range, automatic, reload time.
 - **Crews** — health, speed, shoot range, fire rate, damage, pellets, accuracy, size, which gun they carry, colours.
-- **Runs** — pickup and drop corners, how many crews, the clock, the briefing line.
+- **Runs** — type (getaway or shakedown), pickup and drop corners, how many crews, the clock, the briefing line.
+- **Police** — patrol paint and the twelve pursuit numbers: how fast draws heat, heat per second, heat per crew,
+  how fast it cools, how many patrol cars, their top speed, acceleration and health, ram damage, bust distance and
+  time, and how hot a shakedown starts. Set patrol cars to 0 for a city with no police at all.
 - **Look** — sky, fog, asphalt, sidewalk, grass, water, lane paint and fog density.
-- **Rules** — 32 numbers: car health, smoke threshold, size, traffic count and speed, grip and slide bleed, wreck
-  impact, stall time, walk/sprint speed, health and vest, vest refill, auto-aim cone, camera distance/height, job
-  bonus, score per kill, drop time, crews at once, marker size, traffic health, ammo per drop.
+- **Rules** — the other 32 numbers: car health, smoke threshold, size, traffic count and speed, grip and slide bleed,
+  wreck impact, stall time, walk/sprint speed, health and vest, vest refill, auto-aim cone, camera distance/height,
+  job bonus, score per kill, drop time, crews at once, marker size, traffic health, ammo per drop.
 - **Story** — prologue, radio barks, ending.
 - **⬇ Export Richmond 64 ROM** — patches your game into the studio's copy of the ROM and downloads a `.z64`.
 
@@ -58,12 +63,13 @@ The same numbers can still be edited in `kit/nrrichmond64.js` for a new *default
 ```
 NRGDATA1 header (20 bytes)  magic, capacity 65536, used, section count
 section table (12 bytes each) id, offset, length
-  RG64  the game: title, districts, streets, car, guns, crews, runs, look, rules
+  RG64  the game: title, districts, streets, car, guns, crews, runs, look, rules, patrol paint
   RGST  the text: prologue lines, radio barks, ending lines, one briefing per run
 ```
 
 `kit/nrrichmond64.js` `encode()` documents every byte (little-endian; strings are nul-terminated fixed records;
-rules are `{u8 id, u8 pad, u16 pad, f32 value}`). The engine loads `rich_default.h` first and then, if the ROM's
+a run's type is one byte in its 20-byte record; rules are `{u8 id, u8 pad, u16 pad, f32 value}`; the three patrol
+colours are eight bytes after the last rule, and a block that ends before them keeps the default paint). The engine loads `rich_default.h` first and then, if the ROM's
 64 KB slot starts with `NRGDATA1` and its section table is sane, loads that over the top — the same parser for both,
 so a built-in game and an exported game cannot drift. A junk, truncated or oversized block falls back to the
 defaults; nothing in the loader trusts a count or an offset.
@@ -107,6 +113,11 @@ frame runs two or three 60 Hz logic ticks, which is why the menu edge is latched
 | **C-left / C-right** | camera | camera |
 | **START** | pause | pause |
 
+The police are not on a button: heat rises while you hold the throttle above the heat speed (about 45 mph) and every
+time a crew member drops, and it falls away when you are off the throttle, fastest when no patrol car can see you.
+The heat bar is under the street name; patrol cars show blue on the minimap. Stopped inside a patrol car's bust
+distance for the bust time ends the run ("BUSTED").
+
 ## 6. Design notes (what to copy for another game)
 
 - **Fixed 60 Hz logic**, rendering at whatever the machine manages; speed does not depend on fps.
@@ -123,6 +134,16 @@ frame runs two or three 60 Hz logic ticks, which is why the menu edge is latched
   and a car at speed that runs them over.
 - **The minimap** is a 72 px north-up window 200 m across, one sample per 2x2 pixels, reading `city_cell` directly:
   the same data that builds the streets draws them, so it can never disagree with the world.
+- **The pursuit is heat plus a greedy street driver.** Heat (0..100) is raised by speed and bodies and cooled by
+  keeping off the throttle out of sight; the heat decides how many patrol cars exist. Each car picks, of the four
+  clear ways round the grid, the one pointing most at you, eases off when your car has stopped so it can box you in,
+  rams when you are moving, and is a shootable target on the same hitscan line as a crew member. No roadblocks, no
+  wanted stars, no scripting: the pursuit comes out of those numbers.
+
+![Two patrol cars closing on the getaway car](richmond64_police.png)
+
+*Two patrol cars in a pursuit: white body, navy stripe, red/blue roof lamps, and the heat bar under the street
+name. (PC harness frame, 320x240 as the N64 draws it.)*
 
 ## 7. Problems hit and how they were fixed
 
@@ -146,8 +167,11 @@ frame runs two or three 60 Hz logic ticks, which is why the menu edge is latched
 
 - Not run on real hardware; emulator timing is not calibrated (about 19 fps at street level in ParaLLEl).
 - The minimap is north-up only (no rotating map, no zoom).
-- Traffic drives the grid and can be knocked out of its lane, but there are no lights, no police and no pursuit AI.
-- One car, five runs by default (the editor can add more), three crew kinds, no save data (no EEPROM progress).
+- Traffic drives the grid and can be knocked out of its lane, but there are no lights, no roadblocks and no
+  helicopter; the patrol cars steer a greedy four-way street seek (they can scrape a corner) and they do not obey
+  traffic or each other.
+- One car, six runs by default across two run types (the editor can add more of either), three crew kinds, no save
+  data (no EEPROM progress).
 - The city follows the shape of a Kentucky town — Main Street grid, EKU campus north, Miller Park, the river west,
   the pottery works east — not a survey of the real Richmond.
 - Sound is a square-wave engine, a noise gunshot and blips: no music.

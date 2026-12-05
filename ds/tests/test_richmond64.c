@@ -62,8 +62,11 @@ int main(void)
 
     /* ---------------- the game data block ---------------- */
     {
-        CK(NDISTRICTS == 6 && W_COUNT == 4 && E_TYPES == 3 && NJOBS == 5,
+        CK(NDISTRICTS == 6 && W_COUNT == 4 && E_TYPES == 3 && NJOBS == 6,
             "defaults: %d districts, %d guns, %d crews, %d jobs", NDISTRICTS, W_COUNT, E_TYPES, NJOBS);
+        CK((int)R_COP_N == 3 && R_COP_SPEED > 39.0f && R_COP_SPEED < 41.0f && (int)R_HEAT_START == 55,
+            "police rules loaded (%d cars at %.0f m/s, shakedown starts at %.0f heat)", (int)R_COP_N, (double)R_COP_SPEED, (double)R_HEAT_START);
+        CK(JOBS[5].kind == JOB_SHAKEDOWN && JOBS[0].kind == JOB_GETAWAY, "the run types loaded (run 6 is a shakedown)");
         CK(CARS[0].vtop > 43.0f && CARS[0].vtop < 45.0f, "the default car tops out at %.1f m/s", (double)CARS[0].vtop);
         CK(WEAPONS[3].pellets == 7, "the shotgun fires %d pellets", WEAPONS[3].pellets);
         CK(PROLOGUE_COUNT > 0 && STORY_PROLOGUE[0][0], "prologue text loaded (%d lines)", PROLOGUE_COUNT);
@@ -252,7 +255,87 @@ int main(void)
         no_nan("run over");
     }
 
-    /* ---------------- the five jobs, start to finish ---------------- */
+    /* ---------------- the police ---------------- */
+    {
+        game_init(); G_mode = M_PLAY; start_job(1); G_driving = 1;
+        CAR.x = 425.0f; CAR.z = 60.0f; CAR.hdg = CAR.tr = 0.0f; CAR.v = 0.0f;
+        memset(COPS, 0, sizeof COPS); G_heat = 0; G_cop_msg = 0;
+        host_stick_x = host_stick_y = 0; hold(0);
+        step(90);
+        CK(G_heat < 5.0f, "sitting still does not heat you up (heat %.1f)", (double)G_heat);
+        hold(K_FIRE); step(300);                        /* flat out for five seconds */
+        printf("police: heat after speeding %.0f at %.0f m/s, %d patrol cars\n", (double)G_heat, (double)CAR.v, cops_live());
+        CK(G_heat > 8.0f, "speeding raises the heat (%.1f)", (double)G_heat);
+        /* a body brings them running faster than a speeding ticket */
+        G_heat = 0; nen = 0;
+        enemy_spawn(E_THUG, CAR.x, CAR.z + 2.0f); EN[0].st = ES_ALERT;
+        enemy_hurt(&EN[0], 999.0f, 0.0f, 1.0f);
+        CK(G_heat >= R_HEAT_KILL - 0.1f, "running a crew member over brings the police (heat %.1f)", (double)G_heat);
+        /* high heat puts patrol cars on the street and they come at you */
+        game_init(); G_mode = M_PLAY; start_job(1); G_driving = 1;
+        CAR.x = 425.0f; CAR.z = 200.0f; CAR.hdg = CAR.tr = 0.0f; CAR.v = 0.0f;
+        memset(COPS, 0, sizeof COPS); G_heat = 92.0f; G_cop_t = 0; host_stick_x = host_stick_y = 0; hold(0);
+        for (int i = 0; i < 120 && !cops_live(); i++) { tick(); G_pressed = 0; }
+        CK(cops_live() > 0, "high heat puts %d patrol car(s) on the street", cops_live());
+        {
+            int ci = -1;
+            for (int i = 0; i < COPS_MAX; i++) if (COPS[i].on) { ci = i; break; }
+            CK(ci >= 0, "the patrol car has a slot");
+            if (ci >= 0) {
+                float d0 = f_sqrt((COPS[ci].x - CAR.x) * (COPS[ci].x - CAR.x) + (COPS[ci].z - CAR.z) * (COPS[ci].z - CAR.z));
+                float hp0 = (float)CAR.hp;
+                G_heat = 92.0f;
+                for (int i = 0; i < 100; i++) { tick(); G_pressed = 0; }
+                float d1 = f_sqrt((COPS[ci].x - CAR.x) * (COPS[ci].x - CAR.x) + (COPS[ci].z - CAR.z) * (COPS[ci].z - CAR.z));
+                printf("police: closed from %.0f m to %.0f m, car health %.0f -> %d\n", (double)d0, (double)d1, (double)hp0, CAR.hp);
+                CK(d1 < d0 || d0 < 8.0f, "the patrol car closes on you (%.0f m -> %.0f m)", (double)d0, (double)d1);
+                (void)hp0;
+            }
+        }
+        /* the ram, on a moving car */
+        {
+            game_init(); G_mode = M_PLAY; start_job(1); G_driving = 1;
+            CAR.x = 425.0f; CAR.z = 300.0f; CAR.hdg = CAR.tr = 0.0f; CAR.v = 25.0f;
+            memset(COPS, 0, sizeof COPS); G_heat = 90.0f;
+            COPS[0].on = 1; COPS[0].hp = (int)R_COP_HP; COPS[0].x = CAR.x; COPS[0].z = CAR.z + 2.0f;
+            COPS[0].hdg = 3.1415927f; COPS[0].v = 20.0f;
+            CAR.hp = CAR_HP;
+            int hp0 = CAR.hp;
+            for (int i = 0; i < 20; i++) { tick(); G_pressed = 0; }
+            printf("police: ram took the car from %d to %d health\n", hp0, CAR.hp);
+            CK(CAR.hp < hp0, "a patrol car rams your car (%d -> %d health)", hp0, CAR.hp);
+        }
+        /* stopped with one on top of you: busted */
+        game_init(); G_mode = M_PLAY; start_job(1); G_driving = 1;
+        CAR.x = 425.0f; CAR.z = 200.0f; CAR.v = 0.0f;
+        memset(COPS, 0, sizeof COPS); G_heat = 60.0f; hold(0);
+        COPS[0].on = 1; COPS[0].hp = (int)R_COP_HP; COPS[0].x = CAR.x + 3.0f; COPS[0].z = CAR.z; COPS[0].hdg = 3.0f;
+        { int guard = 0; while (G_mode == M_PLAY && guard++ < 500) { tick(); G_pressed = 0; } }
+        printf("police: busted after standing still, mode %d\n", G_mode);
+        CK(G_mode == M_OVER && G_busted, "a patrol car on a stopped car busts the run (mode %d)", G_mode);
+        /* shooting one makes it break off */
+        game_init(); G_mode = M_PLAY; start_job(1); G_driving = 0;
+        P.x = 425.0f; P.z = 200.0f; P.hdg = 0.0f; P.wep = W_RIFLE; P.mag[W_RIFLE] = 30; P.res[W_RIFLE] = 99; P.firecd = 0; P.reload = 0;
+        memset(COPS, 0, sizeof COPS); G_heat = 90.0f;
+        COPS[0].on = 1; COPS[0].hp = 4; COPS[0].x = P.x; COPS[0].z = P.z + 9.0f;
+        for (int i = 0; i < 40 && COPS[0].on; i++) { press(K_FIRE); tick(); }
+        CK(!COPS[0].on, "a patrol car takes gunfire and breaks off (hp %d)", COPS[0].hp);
+        no_nan("police");
+    }
+
+    /* ---------------- a shakedown run ---------------- */
+    {
+        game_init(); G_mode = M_PLAY; start_job(5);
+        printf("shakedown: phase %d, heat %.0f, cops %d\n", G_phase, (double)G_heat, cops_live());
+        CK(G_phase == PH_SHAKE && G_heat >= R_HEAT_START - 0.1f, "a shakedown starts hot (heat %.0f)", (double)G_heat);
+        CK(cops_live() > 0, "a shakedown starts with the police on you");
+        hold(0); G_keys = 0; G_pressed = 0;
+        for (int i = 0; i < 400 && G_mode == M_PLAY; i++) { G_heat = 0.0f; tick(); G_pressed = 0; }
+        CK(G_mode == M_CLEAR, "cooling the heat clears a shakedown (mode %d)", G_mode);
+        CK(G_score > 0, "a shakedown pays (score %d)", G_score);
+    }
+
+    /* ---------------- the runs, start to finish ---------------- */
     {
         game_init(); G_mode = M_PLAY; start_run();
         int clears = 0, guard = 0;
@@ -263,8 +346,10 @@ int main(void)
                 continue;
             }
             if (G_mode != M_PLAY) break;
-            /* teleport onto the marker: this checks the goal logic, not the driving (that was checked above) */
-            if (G_driving) { CAR.x = MARK_X; CAR.z = MARK_Z; CAR.v = 0; }
+            /* teleport onto the marker: this checks the goal logic, not the driving (that was checked above).
+             * A shakedown has no marker, so its goal (heat at zero) is the thing to satisfy. */
+            if (G_phase == PH_SHAKE) G_heat = 0.0f;
+            else if (G_driving) { CAR.x = MARK_X; CAR.z = MARK_Z; CAR.v = 0; }
             else { P.x = MARK_X; P.z = MARK_Z; }
             G_keys = 0; G_pressed = 0;
             tick();

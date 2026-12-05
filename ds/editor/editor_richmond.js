@@ -20,6 +20,8 @@ function richmondCfg() {
     D.weapons = (D.weapons || []).slice(0, C.MAX_WEAPONS);
     D.types = (D.types || []).slice(0, C.MAX_TYPES);
     D.jobs = (D.jobs || []).slice(0, C.MAX_JOBS);
+    D.jobs.forEach(j => { if (j.type == null) j.type = 0; });
+    if (!D.police) D.police = JSON.parse(JSON.stringify(C.POLICE));
     D.streetEW = (D.streetEW || C.STREET_EW).slice(0, C.MAX_STREETS);
     D.streetNS = (D.streetNS || C.STREET_NS).slice(0, C.MAX_STREETS);
     if (!D.car) D.car = JSON.parse(JSON.stringify(C.CAR));
@@ -79,16 +81,20 @@ function richmondTab(main) {
         g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 1;
         for (let i = 0; i <= CELLS; i += 6) { g.beginPath(); g.moveTo(i * s, 0); g.lineTo(i * s, rmap.height); g.stroke(); g.beginPath(); g.moveTo(0, i * s); g.lineTo(rmap.width, i * s); g.stroke(); }
         D.jobs.forEach((j, k) => {
-            g.strokeStyle = 'rgba(255,255,255,0.45)'; g.setLineDash([3, 3]); g.beginPath();
-            g.moveTo((j.px + .5) * s, (j.pz + .5) * s); g.lineTo((j.dx + .5) * s, (j.dz + .5) * s); g.stroke(); g.setLineDash([]);
-            g.fillStyle = '#41d16a'; g.beginPath(); g.arc((j.px + .5) * s, (j.pz + .5) * s, 4, 0, 6.3); g.fill();
-            g.fillStyle = '#ffd24a'; g.beginPath(); g.arc((j.dx + .5) * s, (j.dz + .5) * s, 4, 0, 6.3); g.fill();
-            g.fillStyle = '#fff'; g.font = '10px sans-serif'; g.fillText(String(k + 1), (j.px + .5) * s + 5, (j.pz + .5) * s - 4);
+            const shake = (j.type | 0) === 1;
+            if (!shake) {
+                g.strokeStyle = 'rgba(255,255,255,0.45)'; g.setLineDash([3, 3]); g.beginPath();
+                g.moveTo((j.px + .5) * s, (j.pz + .5) * s); g.lineTo((j.dx + .5) * s, (j.dz + .5) * s); g.stroke(); g.setLineDash([]);
+            }
+            /* a shakedown has no drop: one red ring where the police pick up the chase */
+            g.fillStyle = shake ? '#3d7dff' : '#41d16a'; g.beginPath(); g.arc((j.px + .5) * s, (j.pz + .5) * s, shake ? 6 : 4, 0, 6.3); g.fill();
+            if (!shake) { g.fillStyle = '#ffd24a'; g.beginPath(); g.arc((j.dx + .5) * s, (j.dz + .5) * s, 4, 0, 6.3); g.fill(); }
+            g.fillStyle = '#fff'; g.font = '10px sans-serif'; g.fillText(String(k + 1), (j.px + .5) * s + 7, (j.pz + .5) * s - 4);
         });
     }
 
     box.append(el('h2', {}, 'Richmond 64'),
-        el('p', { class: 'hint' }, 'A true-3D N64 getaway game: 1 km of Richmond, Kentucky, one car, five timed runs, five guns and crews that shoot back. ' +
+        el('p', { class: 'hint' }, 'A true-3D N64 getaway game: 1 km of Richmond, Kentucky, one car, ' + D.jobs.length + ' timed runs, five guns, crews that shoot back and a police force that reacts to speeding and bodies. ' +
             'Everything on this tab is stored in your project and packed into the game and the export patches it into the studio\'s Richmond 64 ROM. ' +
             'The map below is the city the engine builds: districts paint the ground in table order, the grid is a street every 6 cells (~60 m), green is where a run starts and gold is where it ends.'));
 
@@ -162,15 +168,34 @@ function richmondTab(main) {
 
     /* ---- jobs ---- */
     const jobPanel = el('div', { class: 'gfxpanel', style: 'margin:10px 0' }, el('h3', {}, 'Runs (' + D.jobs.length + ' of ' + C.MAX_JOBS + ')'),
-        el('p', { class: 'hint' }, 'Each run: reach the pickup corner, then get to the drop before the clock runs out. Corners are map cells (0–99) and the clock is seconds.'));
+        el('p', { class: 'hint' }, 'A getaway run: reach the pickup corner, then get to the drop before the clock runs out. A shakedown run starts with the police on you and is won by cooling the heat to ' +
+            'zero (break line of sight and keep it) before the clock runs out. Corners are map cells (0–99) and the clock is seconds.'));
     D.jobs.forEach((j, i) => jobPanel.append(el('div', { style: 'border-top:1px solid #2226;padding:6px 0' },
         el('div', { class: 'row wrap', style: 'align-items:center' }, el('b', { style: 'min-width:20px' }, '#' + (i + 1)),
-            text('Name', j, 'name', 9), num('Pickup x', j, 'px', 0, 99), num('Pickup z', j, 'pz', 0, 99),
+            text('Name', j, 'name', 9), pick('Type', j, 'type', C.JOB_KINDS), num('Pickup x', j, 'px', 0, 99), num('Pickup z', j, 'pz', 0, 99),
             num('Drop x', j, 'dx', 0, 99), num('Drop z', j, 'dz', 0, 99), num('Crew', j, 'enemies', 1, 40, 1, 'how many come after you on this run'),
             num('Seconds', j, 'seconds', 20, 600, 10), delBtn(D.jobs, i, 1, null)),
         para('Briefing (shows on the story screen)', j, 'brief', C.BRIEF - 1))));
     jobPanel.append(addBtn(D.jobs, C.MAX_JOBS, D.jobs[D.jobs.length - 1] || C.JOBS[0], null));
     box.append(jobPanel);
+
+    /* ---- police ---- */
+    const POLICE_KEYS = C.RULES.filter(r => /^(cop_|heat_|bust_)/.test(r.key)).map(r => r.key);
+    const pr = key => {
+        const r = C.RULES.find(x => x.key === key);
+        return el('div', { class: 'row wrap', style: 'align-items:center' }, el('span', { style: 'min-width:230px' }, r.name),
+            num('', D.rules, r.key, r.min, r.max, r.step, r.key));
+    };
+    box.append(el('div', { class: 'gfxpanel', style: 'margin:10px 0' }, el('h3', {}, 'The police'),
+        el('p', { class: 'hint' }, 'Heat is the whole pursuit: speeding and every crew member you drop raise it, breaking line of sight cools it, ' +
+            'and the heat puts patrol cars on the street (none at all at 0, one per third of the bar, up to the car count). They chase along the grid, ' +
+            'ram the car, and if one has you stopped inside the bust distance for the bust time, the run is over. Set patrol cars to 0 for a city with no police.'),
+        el('div', { class: 'row wrap', style: 'align-items:center;margin-bottom:6px' }, el('b', {}, 'Patrol paint: '),
+            colour('body', D.police, 'body'), colour('stripe', D.police, 'stripe'), colour('light', D.police, 'light'),
+            el('span', { class: 'hint' }, ' the light bar swaps this colour with its red and blue reversed, so pick one warning colour.')),
+        pr('cop_n'), pr('cop_speed'), pr('cop_accel'), pr('cop_hp'), pr('cop_ram'),
+        pr('heat_speed'), pr('heat_rate'), pr('heat_kill'), pr('heat_cool'),
+        pr('bust_time'), pr('bust_dist'), pr('heat_start')));
 
     /* ---- look ---- */
     const L = D.look;
@@ -183,8 +208,8 @@ function richmondTab(main) {
 
     /* ---- rules ---- */
     const rulePanel = el('div', { class: 'gfxpanel', style: 'margin:10px 0' }, el('h3', {}, 'Rules and numbers'),
-        el('p', { class: 'hint' }, 'The handling, health, camera and scoring numbers that are not part of a table. Every one is live in the ROM.'));
-    C.RULES.forEach(r => rulePanel.append(el('div', { class: 'row wrap', style: 'align-items:center' },
+        el('p', { class: 'hint' }, 'The handling, health, camera and scoring numbers that are not part of a table. Every one is live in the ROM. The police numbers live in the panel above.'));
+    C.RULES.filter(r => POLICE_KEYS.indexOf(r.key) < 0).forEach(r => rulePanel.append(el('div', { class: 'row wrap', style: 'align-items:center' },
         el('span', { style: 'min-width:210px' }, r.name), num('', D.rules, r.key, r.min, r.max, r.step, r.key))));
     box.append(rulePanel);
 

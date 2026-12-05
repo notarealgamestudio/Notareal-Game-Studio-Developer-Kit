@@ -46,7 +46,9 @@ const main = fakeEl('main');
 api.richmondTab(main);
 const D = P.richmond64;
 const ok = (v, m) => { if (!v) { console.error('FAIL: ' + m); process.exitCode = 1; } else console.log('ok - ' + m); };
-ok(D && D.districts.length === 6 && D.jobs.length === 5, 'tab builds a default project (' + (D && D.districts.length) + ' districts)');
+ok(D && D.districts.length === 6 && D.jobs.length === 6, 'tab builds a default project (' + (D && D.districts.length) + ' districts, ' + (D && D.jobs.length) + ' runs)');
+ok(D.police && D.rules.cop_n === 3 && D.rules.bust_time === 2.5, 'the police have paint and rules in the project');
+ok(D.jobs.some(j => j.type === 1) && D.jobs.some(j => j.type === 0), 'the project carries both run types');
 ok(created > 150, 'tab created ' + created + ' elements');
 
 /* walk every control: inputs with handlers, buttons, selects */
@@ -62,6 +64,7 @@ const walk = (n, depth) => {
 walk(main, 0);
 ok(inputs > 60, 'drove ' + inputs + ' inputs');
 ok(D.districts[0].name === 'X' || D.car.name === 'X', 'an edit reached the stored project');
+ok(D.jobs[0].type === 1 && D.police.light >= 0, 'the run-type and patrol-paint controls reach the project');
 
 /* the map canvas was drawn (fillRect called at least for the districts + grid) */
 let canvasEl = null;

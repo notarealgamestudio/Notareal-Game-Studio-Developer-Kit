@@ -5,7 +5,9 @@ const assert = require('assert');
 let n = 0;
 const ok = (v, msg) => { assert.ok(v, msg); n++; };
 
-ok(C.DISTRICTS.length === 6 && C.WEAPONS.length === 4 && C.TYPES.length === 3 && C.JOBS.length === 5, 'default counts');
+ok(C.DISTRICTS.length === 6 && C.WEAPONS.length === 4 && C.TYPES.length === 3 && C.JOBS.length === 6, 'default counts');
+ok(C.JOBS.filter(j => j.type === 1).length === 1 && C.JOB_KINDS.length === 2, 'one shakedown run in the defaults');
+ok(C.RULES.some(r => r.key === 'cop_n') && C.RULES.some(r => r.key === 'heat_start'), 'police rules are editable options');
 ok(C.DISTRICTS.every(d => d.name.length <= 15 && d.wall >= 0 && d.wall <= 0x7fff), 'district rows fit');
 ok(C.RULES.length >= 25 && new Set(C.RULES.map(r => r.id)).size === C.RULES.length, 'rule ids are unique');
 ok(C.RULES.every(r => r.def >= r.min && r.def <= r.max), 'rule defaults are inside their ranges');
@@ -14,7 +16,7 @@ ok(C.RULES.every(r => r.def >= r.min && r.def <= r.max), 'rule defaults are insi
   ok(C.hex(C.pack('#000000')) === '#000000' && C.hex(C.pack('#ffffff')) === '#ffffff', 'black and white round trip'); }
 
 const built = C.build({});
-ok(built.districts === 6 && built.jobs === 5, 'build counts');
+ok(built.districts === 6 && built.jobs === 6, 'build counts');
 ok(built.block.length < 65536, 'fits the 64 KB NRG slot');
 ok(String.fromCharCode.apply(null, built.block.slice(0, 8)) === 'NRGDATA1', 'NRGDATA1 magic');
 const dv = new DataView(built.block.buffer);
@@ -26,6 +28,8 @@ ok(G.districts.length === 6 && JSON.stringify(G.districts) === JSON.stringify(C.
 ok(G.weapons.length === 4 && G.weapons[3].pellets === 7 && G.weapons[3].spread === 0.17, 'shotgun round trip');
 ok(G.types[1].hp === 12 && G.types[1].scale === 1.2 && G.types[1].speed === 3.2, 'crew type round trip');
 ok(G.jobs[4].seconds === 270 && G.jobs[4].enemies === 12, 'last job round trip');
+ok(G.jobs[5].type === 1 && G.jobs[0].type === 0 && G.jobs[5].name === 'SHAKEDOWN', 'run type round trip');
+ok(G.police.body === C.POLICE.body && G.police.stripe === C.POLICE.stripe && G.police.light === C.POLICE.light, 'patrol paint round trip');
 ok(G.car.vtop === 44 && G.car.grip === 1 && G.look.fogk === 0.0135, 'car and look round trip');
 ok(G.streetEW[9] === 'BARNES MILL RD' && G.streetNS[7] === 'UNIVERSITY DR', 'street names round trip');
 ok(C.RULES.every(r => Math.abs(G.rules[r.key] - r.def) < 1e-6), 'every rule round trips at its default');
@@ -35,14 +39,17 @@ const E = JSON.parse(JSON.stringify({ districts: C.DISTRICTS, weapons: C.WEAPONS
     streetEW: C.STREET_EW, streetNS: C.STREET_NS, rules: C.ruleDefaults(), story: C.STORY, title: 'Test Town' }));
 E.districts.push({ name: 'THE FARM', kind: 1, x0: 10, y0: 30, x1: 20, y1: 40, hmin: 0, hmax: 0, wall: C.rgb(1, 2, 3), roof: C.rgb(1, 2, 3), trim: C.rgb(4, 5, 6) });
 E.car.vtop = 61.5; E.car.steer = 2.4; E.rules.car_hp = 900; E.rules.autoaim = 0.35; E.weapons[0].reserve = 0;
-E.jobs[0].seconds = 99; E.jobs[0].name = 'TEST RUN';
+E.jobs[0].seconds = 99; E.jobs[0].name = 'TEST RUN'; E.jobs[0].type = 1;
+E.rules.cop_n = 0; E.rules.heat_start = 88; E.police = { body: C.rgb(1, 2, 3), stripe: C.rgb(4, 5, 6), light: C.rgb(7, 8, 9) };
 const b2 = C.build(E), d2 = new DataView(b2.block.buffer), o2 = d2.getUint32(24, true), s2 = d2.getUint32(28, true), G2 = C.parse(b2.block.slice(o2, o2 + s2));
 ok(G2.title === 'Test Town' && G2.districts.length === 7 && G2.districts[6].name === 'THE FARM', 'added district');
 ok(G2.car.vtop === 61.5 && G2.car.steer === 2.4, 'retuned car');
 const near = (a, b) => Math.abs(a - b) < 1e-4;   /* rules are float32 in the ROM */
 ok(near(G2.rules.car_hp, 900) && near(G2.rules.autoaim, 0.35) && near(G2.rules.kill_score, C.ruleDefaults().kill_score), 'edited + untouched rules');
 ok(G2.weapons[0].reserve === 0, 'zero is kept, not read as "default"');
-ok(G2.jobs[0].seconds === 99 && G2.jobs[0].name === 'TEST RUN', 'edited job');
+ok(G2.jobs[0].seconds === 99 && G2.jobs[0].name === 'TEST RUN' && G2.jobs[0].type === 1, 'edited job');
+ok(near(G2.rules.cop_n, 0) && near(G2.rules.heat_start, 88), 'edited police rules (0 patrol cars is kept)');
+ok(G2.police.body === C.rgb(1, 2, 3) && G2.police.light === C.rgb(7, 8, 9), 'edited patrol paint');
 
 /* story text */
 const st = C.parseStory(b2.block.slice(d2.getUint32(36, true), d2.getUint32(36, true) + d2.getUint32(40, true)));

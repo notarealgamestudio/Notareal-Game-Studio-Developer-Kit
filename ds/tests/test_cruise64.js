@@ -33,4 +33,11 @@ ok(G2.stages[0].pieces.length === E.stages[0].pieces.length && G2.stages[0].piec
 const so = d2.getUint32(36, true); const txt = Buffer.from(b2.block.slice(so, so + 40)).toString().replace(/\0.*$/, '');
 ok(txt === 'Hello road.', 'story text written');
 let threw = false; try { C.parse(new Uint8Array(64)); } catch (e) { threw = true; } ok(threw, 'junk is rejected');
+/* named pieces: the editor shows flags and scenery by name, the ROM keeps the byte */
+const P = [8, 0, 0, C.FLAGS.RAMP | C.FLAGS.CHECK, 4 | (5 << 4)];
+ok(C.pieceFlags(P).join(',') === 'Ramp,Checkpoint', 'flags decode by name');
+ok(C.pieceScenery(P).left === 'Cliff / rock' && C.pieceScenery(P).right === 'Water / void', 'scenery decodes to left/right names');
+ok(/^8 units, straight, level/.test(C.pieceText(P)) && /Ramp/.test(C.pieceText(P)), 'a piece reads as plain text');
+{ const E3 = JSON.parse(JSON.stringify(C.DEFAULT)); E3.stages[0].pieces = [[12, 24, 0, C.FLAGS.BRIDGE, 2 | (6 << 4)]]; const G3 = C.parse(C.encode(E3));
+  ok(G3.stages[0].pieces[0][3] === C.FLAGS.BRIDGE && C.pieceScenery(G3.stages[0].pieces[0]).left === 'Dense' && C.pieceScenery(G3.stages[0].pieces[0]).right === 'Billboards', 'named flags and scenery survive a pack and parse'); }
 console.log('cruise64 data writer ok: ' + n + ' checks');

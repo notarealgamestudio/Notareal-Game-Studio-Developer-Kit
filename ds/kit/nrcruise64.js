@@ -16,6 +16,14 @@ C.TOD = ['Day', 'Sunset', 'Night', 'Dawn'];
 C.WEATHER = ['Clear', 'Rain', 'Snow', 'Fog', 'Storm'];
 C.FLAGS = { RAMP: 1, GAP: 2, TUNNEL: 4, BRIDGE: 8, WALLS: 16, CHECK: 32, NARROW: 64 };
 C.SCENERY = ['None', 'Sparse', 'Dense', 'Buildings', 'Cliff / rock', 'Water / void', 'Billboards', 'Lamps + towers'];
+/* named flags and scenery for the editor (boxes and left/right pickers); the engine reads only the packed byte */
+C.FLAG_LIST = [['Ramp', C.FLAGS.RAMP], ['Gap jump', C.FLAGS.GAP], ['Tunnel', C.FLAGS.TUNNEL], ['Bridge', C.FLAGS.BRIDGE], ['Walls', C.FLAGS.WALLS], ['Checkpoint', C.FLAGS.CHECK], ['Narrow', C.FLAGS.NARROW]];
+C.pieceFlags = p => C.FLAG_LIST.filter(([, b]) => ((p[3] | 0) & b)).map(([n]) => n);
+C.pieceScenery = p => ({ left: C.SCENERY[(p[4] | 0) & 15] || 'None', right: C.SCENERY[((p[4] | 0) >> 4) & 15] || 'None' });
+C.pieceText = p => {
+    const sc = C.pieceScenery(p), fl = C.pieceFlags(p), curve = p[1] ? (p[1] > 0 ? p[1] + ' right' : (-p[1]) + ' left') : 'straight', hill = p[2] ? (p[2] > 0 ? p[2] + ' up' : (-p[2]) + ' down') : 'level';
+    return p[0] + ' units, ' + curve + ', ' + hill + (fl.length ? ' · ' + fl.join(', ') : '') + ' · scenery ' + sc.left + ' / ' + sc.right;
+};
 const rgb = (r, g, b) => (r & 31) | ((g & 31) << 5) | ((b & 31) << 10);
 C.rgb = rgb;
 

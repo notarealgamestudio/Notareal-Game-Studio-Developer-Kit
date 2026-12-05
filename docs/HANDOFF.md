@@ -423,9 +423,10 @@ CI (`.github/workflows/devkit.yml`) runs the kit suites plus the DS build, DeSmu
    the handoff and v1.85 commits (§1a). Push your own work to `main` when the owner asks, so the next agent starts
    level — and if someone else pushed first, rebase and rebuild the bundles rather than force anything. The four next steps
    for the Bmac shooter are in §4b — treat them as part of the always-on customisation workstream.
-3. **Customisation, engine by engine** (the always-on workstream): a Cruise 64 editor tab (cars, stages,
-   track pieces, weather, rivals, story — the data already exists in `nrcruise64.js`), then the same treatment
-   for wrestling 64 and the skate engines.
+3. **Customisation, engine by engine** (the always-on workstream): the Cruise 64 tab edits cars, stages (with
+   per-stage rules) and **named track pieces** — length/curve/hill, the seven flags as boxes, left/right scenery
+   pickers and a plain-language piece line — plus weather, rivals picked by car name, and story. Still to do here:
+   the same treatment for wrestling 64 and the skate engines.
 4. **DS floor tiles bug** (the Convenience Store 64 red band is done — see §5).
 5. **Then** the bigger plan already recorded in `docs/FOUR_GAME_HANDOFFS.md` (Berea maps, Overwatch campaign,
    DS 3D town for Bracelets).

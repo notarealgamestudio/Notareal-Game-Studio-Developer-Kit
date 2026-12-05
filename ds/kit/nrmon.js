@@ -104,7 +104,7 @@
             arts.add(JSON.stringify(s.art));
         }
         return Object.assign({
-            title: d.title, author: d.author, player: d.player, startTown: d.startTown, dexGoal: d.dexGoal,
+            title: d.title, author: d.author, player: d.player, gender: d.gender || 'f', startTown: d.startTown, dexGoal: d.dexGoal,
             money: d.money, rival: d.rival, villain: d.villain, intro: d.intro, blurb: d.blurb,
             monsters: sp,
             moves: D.MOVES.map((r, i) => ({
@@ -116,7 +116,15 @@
             routes: D.ROUTES.map(r => ({ id: r[0], name: r[1], from: r[2], to: r[3], theme: r[4], gate: r[5], enc: r[6].map(e => ({ species: e[0], lv: e[1], maxLv: e[2] })), trainers: r[7].slice(), w: 26, h: 18, weather: null })),
             hidden: D.HIDDEN.map(r => ({ id: r[0], name: r[1], theme: r[2], gate: r[3], enc: r[4].map(e => ({ species: e[0], lv: e[1], maxLv: e[2] })), guardian: r[5], lore: r[6], w: 20, h: 14, weather: null })),
             gates: D.GATES.map(r => ({ id: r[0], name: r[1], crest: r[2], flag: r[3], msg: r[4] })),
-            trainers: D.TRAINERS.map(r => ({ id: r[0], name: r[1], cls: r[2], team: r[3].map(t => ({ species: t[0], lv: t[1] })), ai: r[4], reward: r[5], before: r[6], after: r[7], bio: r[8] || '' })),
+            trainers: D.TRAINERS.map(r => {
+                const pl = D.PARTNER_LINES.find(x => x[0] === r[0]) || [];
+                return {
+                    id: r[0], name: r[1], cls: r[2], team: r[3].map(t => ({ species: t[0], lv: t[1] })), ai: r[4], reward: r[5],
+                    before: r[6], after: r[7], bio: r[8] || '',
+                    /* who they are for the romance layer: their gender, and what they say once you are together */
+                    gender: r[9] || '', dating: pl[1] || '', tip: pl[2] || '', cheer: pl[3] || ''
+                };
+            }),
             items: D.ITEMS.map(r => ({ id: r[0], name: r[1], kind: r[2], price: r[3], effect: r[4], amount: r[5] })),
             story: D.STORY.map(s => Object.assign({}, s)),
             /* the care layer (training, parts, sparking, combining, tournaments) is studio data: the
@@ -130,6 +138,8 @@
             weather: M.weatherDefaults(),
             /* the machines that teach moves, and where each one comes from */
             tms: M.tmDefaults(),
+            /* romance: when the meter opens, how fast it fills and what a partner says afterwards */
+            romance: M.romanceDefaults(),
             /* the history of the world: the golden era, the war, Link Co. and Team Warhead */
             lore: M.loreDefaults(),
             flags: { crests: 0, badges: 0, seen: {}, caught: {} }
@@ -148,9 +158,17 @@
         if (m.care.rules == null || typeof m.care.rules !== 'object') m.care.rules = base.care.rules;
         if (m.care.style == null) m.care.style = base.care.style;
         if (m.care.fallbackSpecies == null) m.care.fallbackSpecies = base.care.fallbackSpecies;
+        if (m.gender == null) m.gender = base.gender;
+        if (!m.romance || typeof m.romance !== 'object') m.romance = base.romance;
+        else for (const k of Object.keys(base.romance)) if (m.romance[k] == null) m.romance[k] = base.romance[k];
         if (!Array.isArray(m.tms) || !m.tms.length) m.tms = base.tms;
         if (!Array.isArray(m.lore) || !m.lore.length) m.lore = base.lore;
-        for (const t of m.trainers) if (t.bio == null) t.bio = '';
+        for (const t of m.trainers) {
+            if (t.bio == null) t.bio = '';
+            const dflt = base.trainers.find(x => x.id === t.id) || {};
+            if (t.gender == null) t.gender = dflt.gender || '';
+            for (const k of ['dating', 'tip', 'cheer']) if (t[k] == null) t[k] = dflt[k] || '';
+        }
         for (const pt of ((m.care && m.care.parts) || [])) {
             if (pt.ability == null) pt.ability = 0;
             if (!pt.look || typeof pt.look !== 'object') pt.look = { eyes: -1, horns: -1, wings: -1, aura: -1, pattern: -1, tint: -1 };
@@ -259,6 +277,10 @@
     M.pcDefaults = function () {
         const p = D.PC;
         return { boxes: p.boxes, slots: p.slots, autoSort: p.autoSort, names: p.names.slice() };
+    };
+    /* a fresh copy of the romance rules (unlock, meter size, gains, gift price) */
+    M.romanceDefaults = function () {
+        return Object.assign({}, D.ROMANCE);
     };
     /* a fresh copy of the TM table: which machine teaches which move, and where it is handed out */
     M.tmDefaults = function () {

@@ -78,6 +78,17 @@ function monBattlePanel() {
             notify('Won ' + got.map(g => g.tm.name + ' (' + g.mv.name + ')').join(', ') + ' \u2014 teach it on the Ranch bench.');
         }
     }
+    if (st.over && st.winner === 'own' && st.kind === 'trainer' && !st.loveDone && typeof NRMonRomance !== 'undefined') {
+        st.loveDone = true;
+        const rec = NRMonRomance.recordWin(P, run, st.trainer);
+        if (rec.ok && rec.newly) st.log.push('Behind you, people have started to notice you. Nobody says why.');
+        const pid = NRMonRomance.partnerId(run);
+        if (pid) {
+            NRMonRomance.add(P, run, pid, NRMonRomance.cfg(P).battleGain, 'battle');
+            const cheer = NRMonRomance.cheer(P, run);
+            if (cheer) st.log.push(NRMonRomance.partner(P, run).name + ': ' + cheer);
+        }
+    }
     if (st.over) {
         const msg = st.winner === 'own' ? 'You won.' : st.winner === 'caught' ? 'Caught!' : st.winner === 'run' ? 'Got away safely.' : 'You lost.';
         wrap.append(el('div', { class: 'row wrap' }, el('b', {}, msg), el('span', { class: 'hint' }, st.turn + ' turns' + (st.money ? ' \u00b7 ' + st.money + ' gold' : '')),
@@ -235,13 +246,13 @@ async function monArtSheet() {
 }
 function monTab(main) {
     const m = monData(), box = el('div', { class: 'pane' });
-    const tabs = [['mon', 'Monsters'], ['town', 'Towns'], ['route', 'Routes'], ['hide', 'Hidden areas'], ['gate', 'Gates'], ['tr', 'Trainers'], ['story', 'Story'], ['care', 'Care & training'], ['ranch', 'Ranch bench'], ['pc', 'PC boxes'], ['battle', 'Battle rules'], ['world', 'World'], ['export', 'Export & check']];
+    const tabs = [['mon', 'Monsters'], ['town', 'Towns'], ['route', 'Routes'], ['hide', 'Hidden areas'], ['gate', 'Gates'], ['tr', 'Trainers'], ['story', 'Story'], ['love', 'Romance'], ['care', 'Care & training'], ['ranch', 'Ranch bench'], ['pc', 'PC boxes'], ['battle', 'Battle rules'], ['world', 'World'], ['export', 'Export & check']];
     box.append(el('h2', {}, '👾 Monsters: the collection RPG'),
         el('p', { class: 'hint' }, 'Hollow Chorus is one game on five consoles: Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 64 and PlayStation. 151 species, eight towns, sixteen roads, four places nobody maps, gates that hold you back until a crest or a key item, and a story in twelve beats. Change anything below and every console build follows.'),
         el('p', { class: 'hint' }, 'Care & training is the raising layer the genre grew on: Monster Rancher \u2019s weekly drills, fatigue, stress, lifespan, loyalty and combining; Robopon \u2019s parts, software slots and battery sparking; Pokémon \u2019s own damage, catch and evolution maths. Cartridges carry the collection and battle game; the ranch bench plays the raising game with the same numbers.'),
         el('div', { class: 'row wrap' }, ...tabs.map(([id, name]) => el('button', { class: 'mini ' + (MON_UI.tab === id ? '' : 'alt'), onclick: () => { MON_UI.tab = id; renderAll(); } }, name))),
         el('div', { class: 'row wrap' }, monField('Title', m.title, v => { m.title = v; P.meta = P.meta || {}; P.meta.title = v; }), monField('Author', m.author, v => m.author = v),
-            monField('Player', m.player, v => { m.player = v; }), monField('Dex goal', m.dexGoal, v => m.dexGoal = v, 'number'), monField('Start money', m.money, v => m.money = v, 'number'),
+            monField('Player', m.player, v => { m.player = v; }), monSelect('Player is a', m.gender || 'f', [['f', 'Girl'], ['m', 'Boy']], v => m.gender = v), monField('Dex goal', m.dexGoal, v => m.dexGoal = v, 'number'), monField('Start money', m.money, v => m.money = v, 'number'),
             el('button', { class: 'alt', onclick: () => monArtSheet() }, '\ud83d\uddbc Art sheet'),
             monSelect('Start town', m.startTown, m.towns.map(t => [t.id, t.name]), v => m.startTown = +v)));
     const body = el('div');
@@ -352,6 +363,63 @@ function monTab(main) {
             monField('Flag', s.flag, v => s.flag = v, 'number'),
             monSelect('Kind', s.kind, Object.keys(NRMon.KIND).filter(k => k !== 'none'), v => s.kind = v),
             el('label', { style: 'flex:1' }, el('input', { value: s.text || '', style: 'width:100%', onchange: e => { s.text = e.target.value; monTouch(); } }))));
+    }
+    if (MON_UI.tab === 'love') {
+        body.append(el('p', { class: 'hint' }, 'Nobody in the game mentions this. Once you have beaten the number of gyms below, every NPC of the opposite gender quietly gets a relationship meter: talking, gifts and battles fill it, and at the top you can ask them to be your girlfriend or boyfriend. After that they talk about their own life, give you tips and cheer you on. All of it is data here - the player\u2019s gender, each NPC\u2019s gender, the words they say and every number.'));
+        if (typeof NRMonRomance === 'undefined') body.append(el('p', { class: 'hint' }, 'The romance module is not in this build of the studio.'));
+        else {
+            const run = monCareRun(), c = m.romance, v = NRMonRomance.verify(P);
+            const gyms = NRMonRomance.gyms(P, run), need = Math.max(0, c.unlockGyms | 0), open = gyms >= need;
+            const max = Math.max(1, c.max | 0), askAt = c.askAt | 0;
+            body.append(el('div', {}, ...v.checks.map(ch => el('div', { class: 'row', style: 'padding:1px 0' },
+                el('span', { style: 'width:18px' }, { pass: '\u2705', warn: '\u26a0\ufe0f', fail: '\u274c' }[ch.status] || '\u2022'),
+                el('b', { style: 'margin-right:8px' }, ch.label), el('span', { class: 'hint' }, ch.detail)))));
+            body.append(el('h3', {}, 'Rules'),
+                el('div', { class: 'row wrap' },
+                    monField('Gyms before it opens', c.unlockGyms, x => c.unlockGyms = x, 'number'),
+                    monField('Meter full at', c.max, x => c.max = x, 'number'),
+                    monField('Can ask at', c.askAt, x => c.askAt = x, 'number'),
+                    monField('Talk adds', c.talkGain, x => c.talkGain = x, 'number'),
+                    monField('Battle adds', c.battleGain, x => c.battleGain = x, 'number'),
+                    monField('Gift adds', c.giftGain, x => c.giftGain = x, 'number'),
+                    monField('Gift costs', c.giftCost, x => c.giftCost = x, 'number'),
+                    monSelect('Player is a', m.gender || 'f', [['f', 'Girl'], ['m', 'Boy']], x => m.gender = x),
+                    el('label', {}, el('input', { type: 'checkbox', checked: c.onlyOpposite ? '' : null, onchange: e => { c.onlyOpposite = e.target.checked; monTouch(); renderAll(); } }), ' only the opposite gender')));
+            body.append(el('h3', {}, open ? 'Open: ' + gyms + ' gyms beaten' : 'Locked: ' + gyms + ' of ' + need + ' gyms'),
+                el('p', { class: 'hint' }, open
+                    ? 'Every ' + (m.gender === 'm' ? 'girl' : 'boy') + ' below has a meter now. Fill it to ' + askAt + ' and ask.'
+                    : 'Win ' + Math.max(0, need - gyms) + ' more gym battle' + (Math.max(0, need - gyms) === 1 ? '' : 's') + ' and the meters appear on their own, with no announcement.'),
+                el('div', { class: 'row wrap' }, ...m.trainers.filter(t => /^(Leader|Champion)\b/i.test(t.name)).map(t => el('button', { class: 'alt', onclick: () => monBattleStart('trainer', t.id) }, '\u2694 ' + t.name))));
+            const partner = NRMonRomance.partner(P, run);
+            if (partner) body.append(el('div', { style: 'border:1px solid #5a3d5a;border-radius:8px;padding:8px;margin-top:8px;background:#181018' },
+                el('b', {}, 'You and ' + partner.name + ' (' + NRMonRomance.romanceWord(P, partner) + ')'),
+                el('p', { class: 'hint' }, partner.dating),
+                el('p', {}, 'Tip: ' + partner.tip),
+                el('p', { style: 'font-style:italic' }, '\u201c' + partner.cheer + '\u201d'),
+                el('p', { class: 'hint' }, 'The tip shows on the Ranch bench; the encouragement shows after a won battle.')));
+            else body.append(el('p', { class: 'hint' }, 'Not seeing anyone yet.'));
+            body.append(el('h3', {}, 'People you can get to know'));
+            for (const tr of m.trainers) {
+                const can = NRMonRomance.eligible(P, tr), meter = NRMonRomance.meter(P, run, tr.id);
+                const pct = Math.round(meter / max * 100);
+                const bar = el('div', { style: 'background:#161622;border:1px solid #333;border-radius:4px;width:120px;height:9px;overflow:hidden;align-self:center' },
+                    el('div', { style: 'width:' + pct + '%;height:100%;background:#d67bd6' }));
+                body.append(el('details', { style: 'border-bottom:1px solid #26262e;padding:4px 0' },
+                    el('summary', {}, tr.id + '. ' + tr.name + ' \u00b7 ' + (tr.gender === 'm' ? 'boy' : tr.gender === 'f' ? 'girl' : 'no gender') + (can ? ' \u00b7 meter ' + meter + '/' + max : ' \u00b7 not available')),
+                    el('div', { class: 'row wrap' },
+                        monSelect('Gender', tr.gender || '', [['', '(none)'], ['f', 'Girl'], ['m', 'Boy']], x => tr.gender = x),
+                        can ? bar : el('span', { class: 'hint' }, 'Not of the opposite gender.'),
+                        can && open && !partner ? el('button', { class: 'alt', onclick: () => { const r2 = NRMonRomance.talk(P, run, tr.id); notify(r2.ok ? tr.name + ': ' + r2.meter + '/' + max : r2.reason); monTouch(); renderAll(); } }, c.talkLabel + ' +' + c.talkGain) : '',
+                        can && open && !partner ? el('button', { class: 'alt', onclick: () => { const r2 = NRMonRomance.gift(P, run, tr.id); notify(r2.ok ? 'Gift given: ' + r2.meter + '/' + max + ' (-' + r2.price + ' gold)' : r2.reason); monTouch(); renderAll(); } }, c.giftLabel + ' (' + c.giftCost + 'g)') : '',
+                        can && open && !partner ? el('button', { class: 'go', onclick: () => { const r2 = NRMonRomance.ask(P, run, tr.id); notify(r2.ok ? 'You ask ' + tr.name + ' to be your ' + NRMonRomance.romanceWord(P, tr) + '. They say yes.' : r2.reason); monTouch(); renderAll(); } }, 'Ask to be your ' + (tr.gender === 'f' ? 'girlfriend' : 'boyfriend')) : '',
+                        partner && partner.id === tr.id ? el('span', { class: 'hint' }, 'With you.') : ''),
+                    el('div', { class: 'row wrap' },
+                        el('label', { style: 'flex:1' }, 'About their life ', el('input', { value: tr.dating || '', style: 'width:100%', onchange: e => { tr.dating = e.target.value; monTouch(); } })),
+                        el('label', { style: 'flex:1' }, 'Tip ', el('input', { value: tr.tip || '', style: 'width:100%', onchange: e => { tr.tip = e.target.value; monTouch(); } }))),
+                    el('label', { style: 'display:block;width:100%' }, 'Encouragement ', el('input', { value: tr.cheer || '', style: 'width:100%', onchange: e => { tr.cheer = e.target.value; monTouch(); } }))));
+            }
+            body.append(el('p', { class: 'hint' }, 'The meter and the relationship belong to the live run on the Ranch bench, not to the project: a new run starts before any of it. The genders, lines and numbers are saved with the project.'));
+        }
     }
     if (MON_UI.tab === 'care') {
         const c = m.care, R = c.rules, statOpts = (typeof NRMonCare !== 'undefined' ? NRMonCare.STATS : ['hp', 'atk', 'def', 'spd']).map(k => [k, ({ hp: 'HP', atk: 'Attack', def: 'Defence', spd: 'Speed' })[k]]);
@@ -483,6 +551,10 @@ function monTab(main) {
                     } }, x.name + ' \u2192 ' + x.mv.name)) : [el('span', { class: 'hint' }, 'No TMs yet: beat a leader, walk a road, or buy one.')])));
             }
             body.append(el('p', { class: 'hint' }, 'The PC holds ' + ((typeof NRMonPC === 'undefined') ? run.box.length : NRMonPC.count(P, run).used) + ' monsters' + (typeof NRMonWeather === 'undefined' ? '' : ' \u00b7 the first road runs under ' + NRMonWeather.name(P, (m.routes[0] || {}).weather)) + '. The PC boxes tab is the box screen.'));
+            if (typeof NRMonRomance !== 'undefined') {
+                const pt = NRMonRomance.partner(P, run);
+                if (pt) body.append(el('p', { class: 'hint' }, '\ud83d\udcac ' + pt.name + ' says: \u201c' + NRMonRomance.tip(P, run) + '\u201d'));
+            }
             body.append(el('p', { class: 'hint' }, 'Week ' + run.week + ' \u00b7 ' + run.money + ' gold \u00b7 rank ' + (run.rank + 1) + ' of ' + m.care.ranks.length + ' \u00b7 ' + run.wins + ' wins, ' + run.losses + ' losses \u00b7 ' + Object.keys(run.dex.caught).length + ' caught, ' + Object.keys(run.dex.seen).length + ' seen \u00b7 ' + run.box.length + ' in the box, ' + run.retired.length + ' retired'));
             body.append(el('pre', { style: 'max-height:260px;overflow:auto;font-size:12px;line-height:1.45;white-space:pre-wrap' }, run.log.slice(-16).join('\n')));
         }

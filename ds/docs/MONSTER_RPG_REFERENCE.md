@@ -1,7 +1,7 @@
 # Monster RPG reference: what the three series actually do
 
 The collection RPG in this repository (`ds/kit/nrmon.js`, `ds/kit/nrmon_care.js`, `ds/kit/nrmon_battle.js`,
-`ds/kit/nrmon_art.js`, `ds/kit/nrmon_tm.js`, `ds/engine/monrpg`)
+`ds/kit/nrmon_art.js`, `ds/kit/nrmon_tm.js`, `ds/kit/nrmon_romance.js`, `ds/engine/monrpg`)
 is built from three series that each solved a different half of the genre. This page records the
 mechanics we took, the numbers we use, and exactly where each one is edited in the studio.
 
@@ -325,6 +325,32 @@ twelve — while the gyms, shops, council and roads are run by women. The war is
 Warhead's Link Co. factory builds the robots that took the mills and the ports, and the crest circuit is what
 is left of the golden era. `tests/test_monlore.js` enforces the demographic rule on the shipped cast, checks
 that every leader's story is about the war or the factory, and checks the history and the twelve beats.
+
+## Romance: a partner after two gyms
+
+This one has no gym-leader announcement, by design: it simply happens. `P.mon.romance` holds the rules and
+`kit/nrmon_romance.js` holds the behaviour.
+
+- **The unlock.** `unlockGyms` is 2. The battle screen calls `recordWin` for every trainer win; only names
+  matching `Leader ...` or `Champion ...` count. When the second gym falls, `run.love.met` flips and a single
+  quiet line goes into the log. Nothing else is said.
+- **The meter.** From then on every NPC of the opposite gender has a relationship meter (`run.love.meters[id]`,
+  0 to `max`). Talking adds `talkGain` (6), a gift adds `giftGain` (15) and costs `giftCost` (200 gold), and a
+  won battle with them in your life adds `battleGain` (8). The meter is clamped; it cannot overflow.
+- **Asking.** At `askAt` (the top of the meter) `ask` sets `run.love.partner` and writes the line into the log.
+  One partner at a time: a second ask is refused with the reason. The words follow the NPC's gender — a girl
+  NPC becomes your girlfriend, a boy NPC your boyfriend — so a girl player meets boys and a boy player meets
+  girls by default. `onlyOpposite` can be turned off to let any NPC fill a meter.
+- **Afterwards.** Each trainer carries `dating` (a line about their own life), `tip` (advice tied to their gym
+  or trade) and `cheer` (encouragement). The tip is shown on the Ranch bench every time it renders, the cheer
+  is pushed into the battle log when you win, and the Romance tab shows all three under "You and ...".
+
+The player picks their gender in the Monsters header, every NPC's gender is a select in the Romance tab, and
+all the numbers and every line are edited there too. `tests/test_monromance.js` checks the unlock, the gender
+rule in both directions, the meter cap, the cost of a gift, asking once, and that all 32 NPCs have lines.
+
+Like the rest of the recent layers this is studio data. `run.love` belongs to the live bench run, not to the
+project, and `P.mon.romance` is not packed into `NRGDATA1`; the cartridge has no romance and no ROM was rebuilt.
 
 ## Sources
 

@@ -569,6 +569,32 @@ libnds toolchain this machine does not have. Only the first species type is used
 is poison only, and `lifeStart` is 150 weeks rather than the real games' 250+. The new tabs and the bench have
 not been clicked in a browser here (no browser session); the bundle was rebuilt and its syntax checked.
 
+## v1.91 - a partner, after two gyms, with nobody announcing it
+
+Done: the romance layer. New `kit/nrmon_romance.js`, a Romance tab, and a gender and three lines for every
+NPC.
+
+**It opens on its own.** The battle screen records every gym win; the second one quietly flips the switch and
+puts one understated line in the log. No leader mentions it, which is exactly the request.
+
+**Every opposite-gender NPC gets a meter.** Talking (+6), a gift (+15 for 200 gold) and won battles (+8) fill
+it, and it stops at 100. At the top the player can ask them to be their girlfriend or boyfriend; only one
+partner at a time. The player's gender is a control in the Monsters header, each NPC's gender is a control in
+the Romance tab, and turning off "only the opposite gender" opens every NPC to every player.
+
+**A partner adds depth and help.** All 32 NPCs have a line about their own life, a tip tied to their gym or
+trade, and a line of encouragement. The tip shows on the Ranch bench, the encouragement goes into the battle
+log after a win, and the Romance tab shows all three under "You and ...".
+
+`tests/test_monromance.js` (8) covers the unlock, both gender directions, the meter cap, gift cost, asking
+once, the partner lines, the fresh run and the studio controls. `test_moncare` (17), `test_monbattle` (21),
+`test_montm` (9), `test_monlore` (9), `test_monrpg` (8), `test_fixes` (25) and `test_kit` (49) still pass.
+
+Honest limits: studio layer again. The relationship lives in the live bench run (`run.love`), not in the
+project file, and `P.mon.romance`, the genders and the lines are not packed into `NRGDATA1`, so no cartridge
+carries a romance and no ROM was rebuilt. The new tab and its buttons were not clicked in a browser here (no
+browser session); the behaviour is proven by the node tests and a rebuilt, syntax-checked bundle.
+
 ## v1.90 - a dense type chart, TMs, parts that change a monster, and the world after the war
 
 Done: the four things that make Hollow Chorus feel like a Pokemon game and not a lookalike.

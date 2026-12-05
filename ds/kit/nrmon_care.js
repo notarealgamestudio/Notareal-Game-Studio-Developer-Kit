@@ -126,6 +126,8 @@
         const run = {
             seed: (seed >>> 0) || 7, week: 1, money: num(mon.money, 500), rank: 0, wins: 0, losses: 0,
             party: [], box: [], retired: [], battery: {}, parts: {}, items: {}, software: [], tms: {},
+            /* who the player has got to know, and who they are with (the romance layer) */
+            love: { gyms: {}, meters: {}, partner: 0, asked: {}, met: false },
             log: [], over: false, dex: { seen: {}, caught: {} }
         };
         for (const b of cfg.batteries) run.battery[b.id] = 2;

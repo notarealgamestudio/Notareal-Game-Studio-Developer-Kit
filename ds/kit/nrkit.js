@@ -377,14 +377,14 @@ NR.SKATE_PARKS = [
 /* The four Glorified Crew levels as DS parks. Each one uses the same 224-byte SKPK layout, so the campaign
    is data-only on the ROM: one SKLV section, four level records, no compiler for the levels themselves. */
 NR.SKATE_LEVELS = [
-  { name: 'NORTH CALDWELL', title: 'NORTH CALDWELL', seconds: 150, goal: 1800, qh: 0, arena: { ax: 38, az: 34 },
+  { name: 'NORTH CALDWELL', title: 'NORTH CALDWELL', seconds: 150, goal: 1800, qh: 2.2, arena: { ax: 38, az: 34 },
     c: { sky0: [92,156,228], sky1: [238,228,198], slab: [86,118,72], walls: [210,202,184], deck: [116,92,58] }, spawn: { x: 0, z: -26 }, yaw: 0,
     landmark: { name: 'NORTH CALDWELL', wall: [198, 190, 172], roof: [124, 62, 54], door: [120, 86, 52], ahead: 57, side: 8, width: 22, height: 9, decor: 'house' },
     rails: [[-26,-16,-12,-16,0.9,0],[12,-18,28,-18,0.9,0],[-31,2,-31,18,0.8,0],[10,8,24,8,0.5,1],[-24,16,-10,16,0.5,1],[14,22,30,22,0.9,0]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
     ramps: [{ x: 0, z: -10, hw: 3.4, hd: 4.2, h: 1.6, kind: 0 }, { x: -18, z: 0, hw: 4.5, hd: 5, h: 1.3, kind: 1 }, { x: 20, z: 2, hw: 3.6, hd: 4.8, h: 2.0, kind: 0 }, { x: 0, z: 16, hw: 2.6, hd: 3.4, h: 1.2, kind: 0 }], obs: [{ x0: 8, z0: -6, x1: 12, z1: -3, h: 1.2 }, { x0: -12, z0: 10, x1: -8, z1: 13, h: 1.0 }],
     letters: [[0,3.0,-6.5],[-18,2.3,0],[20,4.2,6.5],[-19,1.9,-16],[20,1.9,-18],[-31,1.8,10],[0,3.6,20]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
     goals: [{ type: 'score', text: 'SCORE 1,800' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'grind', n: 60, text: 'GRIND 1 SECOND' }] },
-  { name: "SATRIALE'S", title: "SATRIALE'S", seconds: 150, goal: 3000, qh: 0, arena: { ax: 38, az: 34 },
+  { name: "SATRIALE'S", title: "SATRIALE'S", seconds: 150, goal: 3000, qh: 2.2, arena: { ax: 38, az: 34 },
     c: { sky0: [120,162,202], sky1: [242,214,178], slab: [126,120,108], walls: [176,74,58], deck: [120,74,52] }, spawn: { x: -4, z: -26 }, yaw: 0,
     landmark: { name: "SATRIALE'S", wall: [152, 96, 78], roof: [236, 226, 200], door: [154, 122, 82], ahead: 57, side: 6, width: 22, height: 9, decor: 'deli' },
     rails: [[-30,-14,-14,-14,0.8,0],[8,-12,26,-12,0.8,0],[-28,4,-28,20,0.7,0],[-8,18,12,18,0.9,0],[16,10,30,10,0.5,1],[-24,26,-12,26,0.5,1]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
@@ -398,7 +398,7 @@ NR.SKATE_LEVELS = [
     ramps: [{ x: 0, z: 0, hw: 4.5, hd: 5.2, h: 1.6, kind: 1 }, { x: -20, z: 4, hw: 3.4, hd: 4.2, h: 1.6, kind: 0 }, { x: 22, z: -4, hw: 3.4, hd: 4.4, h: 1.8, kind: 0 }, { x: 0, z: -20, hw: 3, hd: 4, h: 1.4, kind: 0 }], obs: [{ x0: 8, z0: 2, x1: 13, z1: 6, h: 1.2 }, { x0: -28, z0: -14, x1: -24, z1: -10, h: 1.1 }],
     letters: [[0,2.6,0],[-20,3.4,4],[22,3.6,-4],[0,3.2,-20],[-17,1.9,-18],[0,5.0,28.5],[0,5.0,-28.5]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
     goals: [{ type: 'score', text: 'SCORE 4,500' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'spin', n: 4, text: 'LAND A 720' }] },
-  { name: 'WASTE MANAGEMENT', title: 'WASTE MANAGEMENT', seconds: 180, goal: 7000, qh: 0, arena: { ax: 38, az: 34 },
+  { name: 'WASTE MANAGEMENT', title: 'WASTE MANAGEMENT', seconds: 180, goal: 7000, qh: 2.2, arena: { ax: 38, az: 34 },
     c: { sky0: [74,74,108], sky1: [232,154,104], slab: [112,86,62], walls: [148,116,64], deck: [86,66,46] }, spawn: { x: 0, z: -27 }, yaw: 0,
     landmark: { name: 'WASTE MANAGEMENT', wall: [96, 118, 104], roof: [226, 196, 70], door: [92, 92, 98], ahead: 58, side: -6, width: 24, height: 9, decor: 'depot' },
     rails: [[-30,-14,-14,-14,0.7,0],[10,-14,28,-14,0.7,0],[-32,4,-18,4,0.8,0],[12,6,30,6,0.8,0],[-12,18,-2,18,0.8,0],[18,22,30,22,0.5,1]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),

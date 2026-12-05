@@ -121,3 +121,23 @@ The gaps left on the moveset list were the ones the DS engine had and the studio
 Checked headlessly in `tests/test_skate_pro.js` (24/24): a vert air opens the revert window and R scores REVERT with the combo still alive; R at the wall sticks, holds x and y, slides, then drops off; R on the ramp reaches the lip, stalls, and Z drops into a vert air with LIP STALL + DROP IN in the combo. The whole earlier skate suite still passes.
 
 Not checked: no browser here, so the lip balance bar and the wall pose were not looked at, and nothing was heard. The DS ROM is unchanged and cannot be rebuilt on this machine (no BlocksDS/ARM toolchain); its `engine/skate3d` already had revert, wallride and lip stalls in C.
+
+## Follow-up 5 (2026-12-05): quarter pipes in the DS/N64 campaign
+
+The neighbourhoods had air off the kickers but no wall at the ends to launch from, so a vert line was not possible. Each level record carries a `qh` (quarter-pipe height in metres, byte 1 of its 224-byte park record) and both ROM engines build the transition and the deck from it, so this is data only:
+
+| level | before | after |
+| --- | --- | --- |
+| North Caldwell | `qh: 0` | `qh: 2.2` |
+| Satriale's | `qh: 0` | `qh: 2.2` |
+| Waste Management | `qh: 0` | `qh: 2.2` |
+| Bada Bing | `qh: 3.0` | unchanged |
+| The Mall | `qh: 0` | unchanged (it is a building, not a bowl) |
+
+Riding up the `±z` walls now launches, the coping can be ground, grabs/flips/spins work in the air, and the deck behind the lip can be rolled on. Nothing else in a level sits in the ramp band (`|z|` 29.8-31.8 m): the furthest rail is at 26 m and the furthest letter at 28.5 m, so no rail or letter is buried under the new deck.
+
+**The DS clamp that had to change with it.** The DS engine held the skater inside `sz ∈ ±15 m` with a literal, left over from the old 32 m slab, while a campaign level is 68 m deep (`arena.az 34` → `AZ = 34`). On a level with `qh` that put the whole ramp out of reach - Bada Bing's existing quarter pipe and two of its letters were unreachable, and every campaign spawn was being snapped back to `z = ±15` on the first frame. `skate3d.c` now clamps `sz` to `AZ - 1.2 m` like it already did for `sx`; the old default park is unchanged because its `AZ` is 16.2. The N64 engine never had that clamp, so it needed no change.
+
+Checked: `test_skate_levels` (the three levels carry `qh: 2.2`, the value reaches the park record as 22, and the DS clamp follows `AZ`), plus `test_skate64`, `test_skate_pro`, `test_fixes`, `test_kit`, `test_capabilities`, `test_build_stamp` and `test_tools`. Both campaign ROMs were rebuilt with `tools/build_soprano.js` and verified by `NRVerify`.
+
+Not checked: no DS emulator or N64 emulator here, so nobody has actually skated the new quarter pipes - the build is verified as a ROM, not as played gameplay. The rebuilt `.nds` is patched from the **prebuilt** engine, which still contains the old ±15 m clamp: the quarter pipes are drawn in it but only reachable once `engine/skate3d` is rebuilt with the one-line fix above (needs the BlocksDS/ARM toolchain). The `.z64` picks up the new data and its engine has no clamp, so the N64 campaign is the one to try.

@@ -101,6 +101,22 @@ t('no campaign, no SKLV', (() => {
     return !sections(NR.buildDSSkate(p).block).secs.SKLV;
 })());
 
+/* every neighbourhood but the mall has a quarter pipe: the level's `qh` is the wall ramp both ROM engines build
+   at |z| = AZ - 2.2 m, and the DS skater has to be able to reach that far back. */
+t('three of the four neighbourhoods have a quarter pipe', (() => {
+    const L = NR.skateLevels(P());
+    return L.map(l => l.qh).join(',') === '2.2,2.2,3,2.2';
+})());
+t('the quarter pipe height is written into the park record', (() => {
+    const p = P(), L = NR.skateLevels(p); L[0].qh = 2.2;
+    const out = NR.buildDSSkate(p), { secs } = sections(out.block), o = secs.SKLV.at;
+    return out.block[o + 4 + 28 + 1] === 22;
+})());
+t('the DS skater can reach a campaign level\'s quarter pipes', (() => {
+    const c = require('fs').readFileSync(require('path').join(__dirname, '..', 'engine', 'skate3d', 'source', 'skate3d.c'), 'utf8');
+    return /if \(sz < -\(AZ - 1\.2f\)\) sz = -\(AZ - 1\.2f\); if \(sz > AZ - 1\.2f\) sz = AZ - 1\.2f;/.test(c);
+})());
+
 console.log('skate campaign levels: ' + ok + ' passed, ' + bad + ' failed so far');
 
 /* the editor side: the panel exists, is built into the page, and is mounted in both places a person looks */

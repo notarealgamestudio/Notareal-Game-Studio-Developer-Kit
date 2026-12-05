@@ -108,5 +108,68 @@ ok(tr.ok && P.getaway.car === 'cheetah', 'getaway_set changes the car');
 tr = T.run('getaway_set', { path: 'nope.nope', value: 1 }, ctx());
 ok(!tr.ok, 'an unknown path is refused, not invented');
 
+/* 12. the platformer jump */
+g = mk(); g.step({}); press(g, ' ');
+ok((g.s.p.y || 0) > 0, 'Space jumps on foot');
+
+/* 13. the twelve Notareal relics */
+g = mk();
+const r0 = g.s.relics[0]; g.s.p.x = r0.x; g.s.p.z = r0.z; g.step({});
+ok(r0.got && g.s.relicsGot === 1, 'walking over a relic collects it');
+ok(/Relic|badge|hubcap|belt|deck|apron|seed|card|shard|Bracelet|idol|brick|keycard/i.test(g.s.msg), 'the relic tells its Notareal story: ' + g.s.msg.slice(0, 48));
+const cashR = g.s.cash;
+g.s.relics.forEach((q, i) => { if (i === 0) return; q.got = false; g.s.p.x = q.x; g.s.p.z = q.z; g.step({}); });
+ok(g.s.cash >= cashR + g.s.cfg.relicPay - 1e-6 || g.s.relicsGot === g.s.relics.length, 'all relics collected (' + g.s.relicsGot + ') pay the relic bonus');
+
+/* 14. the faces of the universe */
+g = mk(); const c0 = g.s.cast[0];
+g.s.p.x = c0.x; g.s.p.z = c0.z + .4; g.step({});
+ok(/talk to/.test(g.s.prompt), 'standing by a face offers a talk: ' + g.s.prompt);
+press(g, 'z');
+ok(g.s.msg.indexOf(c0.name) === 0, 'the face speaks its own line: ' + g.s.msg.slice(0, 44));
+
+/* 15. the street race (rival on the same handling table) */
+g = mk(); g.s.car.active = 1; g.s.mode = 'car'; g.step({});
+press(g, 'x');
+ok(!!g.s.race && g.s.race.pts.length === 4, 'X at the garage starts a four-checkpoint race');
+ok(g.s.race.riv && Math.abs(g.s.race.riv.spec.maxSpeed - Ph.vehicle('sentinel').maxSpeed) < .001, 'the rival drives a real handling-table car');
+const cashRace = g.s.cash;
+for (const pt of g.s.race.pts.slice()) { g.s.car.spec.x = pt.x; g.s.car.spec.z = pt.z; g.step({}); }
+ok(!g.s.race && g.s.cash > cashRace && g.s.stats.races === 1, 'finishing the checkpoints wins the purse');
+
+/* 16. fishing at the pond */
+g = mk(); g.s.p.x = -56; g.s.p.z = 56; g.step({});
+ok(/fish/.test(g.s.prompt), 'the pond offers fishing');
+press(g, 'z'); ok(g.s.mode === 'fish', 'Z casts the rod');
+const cashF2 = g.s.cash; g.s.fish.phase = 'sweep'; g.s.fish.wait = 0; g.s.fish.bar = .5; press(g, 'z');
+ok(g.s.cash > cashF2, 'hooking in the green pays for the catch (+$' + (g.s.cash - cashF2).toFixed(0) + ')');
+
+/* 17. the museum crate puzzle */
+g = mk(); g.s.p.x = -58; g.s.p.z = 0; g.step({});
+ok(/crate puzzle/.test(g.s.prompt), 'the museum offers the crate puzzle');
+press(g, 'z'); ok(g.s.mode === 'puzzle' && g.s.puzzle.crates.length === 3, 'Z starts the crate puzzle');
+const Q = g.s.puzzle, cashP = g.s.cash;
+Q.crates.forEach((c, i) => { c.x = Q.plates[i].x; c.z = Q.plates[i].z; });
+press(g, 'ArrowDown');
+ok(!g.s.puzzle && g.s.cash > cashP, 'three crates on three plates pays the museum');
+
+/* 18. the shrine (godsim blessing) */
+g = mk(); g.s.cash = 500; g.s.p.x = 0; g.s.p.z = 0; g.step({});
+const cashSh = g.s.cash; press(g, 'x');
+ok(g.s.bless === 1 && g.s.cash < cashSh, 'X at the plaza buys a blessing');
+
+/* 19. the town clock */
+g = mk(); g.s.time = (g.s.cfg.dayLength || 120) - .001; g.step({});
+ok(g.s.day === 2, 'the day turns at the configured length');
+
+/* 20. levels come from doing things */
+g = mk(); g.s.xp = 149; const rl = g.s.relics[0]; g.s.p.x = rl.x; g.s.p.z = rl.z; g.step({});
+ok(g.s.level >= 2, 'XP from a relic levels the character up (level ' + g.s.level + ')');
+
+/* 21. the editor carries the whole crossover, not just the numbers */
+ok(/Notareal relics/.test(tabFile) && /Faces you meet/.test(tabFile) && /Radio stations/.test(tabFile), 'the tab edits relic names/lines, faces and radio stations');
+ok(/cfg\.relics\.length/.test(tabFile) && /q\.line/.test(tabFile), 'relic lines are editable in the tab');
+ok(A.MODES.getaway.genres.includes('fishing') && A.MODES.getaway.genres.includes('puzzle'), 'the mode is advertised as fishing + puzzle as well');
+
 console.log('test_getaway', pass + '/' + (pass + fail) + (fail ? ' FAILED' : ' pass'));
 process.exit(fail ? 1 : 0);

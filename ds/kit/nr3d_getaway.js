@@ -57,6 +57,35 @@
         wrestle: { name: 'Rook', hp: 46, pay: 55, cool: 1.1 },
         skate: { bank: 30, multiplier: 1 },
         getaway: { pay: 120, seconds: 45 },
+        /* the wider Notareal crossover: levelling, a street race, fishing, a crate puzzle, a shrine, relics and faces */
+        xp: 0, level: 1, dayLength: 120, relicPay: 300,
+        race: { pay: 240, seconds: 75, rivals: 1 },
+        fish: { pay: 16, tries: 3, window: .16 },
+        puzzle: { pay: 90 },
+        shrine: { cost: 60, speed: .1 },
+        radio: { station: 0, stations: ['KVLY 101.5 Valley Radio', 'Moonlight AM 660', 'ICW Metro 88.1', 'Wrestling 64 Live', 'Cruise FM'] },
+        relics: [
+            { name: 'Richmond PD badge', line: 'Dented, still warm. The Richmond night shift never clocked off.' },
+            { name: 'Cruise hubcap', line: 'Chrome off the cruiser that started the whole getaway business.' },
+            { name: 'Wrestling 64 belt', line: 'The house strap. Rook keeps it behind the ring and wants it back.' },
+            { name: 'Nightmare deck', line: 'A skate deck with a 480-point trick scratched into the grip tape.' },
+            { name: 'Blue Plate apron', line: 'From the diner shift. Smells of coffee and three-strike warnings.' },
+            { name: 'Moonlight seed packet', line: 'Holler turnip seeds. Somebody carried them out of the valley and into town.' },
+            { name: 'ICW metro card', line: 'Unlimited rides on a line that does not appear on any map in this town.' },
+            { name: 'Sigil shard', line: 'Hums a note when you hold it. The song engine is in there somewhere.' },
+            { name: 'Bracelet of Notareal', line: 'A studio keepsake. The clasp is a tiny joystick.' },
+            { name: 'Godsim idol', line: 'A palm-sized idol. Put a coin in its hand and it blesses the investor.' },
+            { name: 'Block Avenue brick', line: 'Stamped NR-01. The first street this studio ever built, by hand.' },
+            { name: 'Corridor Patrol keycard', line: 'Red level. Opens a door in a corridor that is not in this town.' }
+        ],
+        cast: [
+            { name: 'Steve', line: 'Steve from Moonlight Holler. "Turnips grow on day four. Water them and they pay."' },
+            { name: 'Rebecca', line: 'Rebecca, the diner manager. "Green window. Hit it or the customer walks."' },
+            { name: 'Austin', line: 'Austin, at the gym. "Jab to build spirit, slam at 50, stunner at 100. Same as the ring."' },
+            { name: 'Joe', line: 'Joe, who drives. "Sentinel grips. Cheetah runs. Stallion is the one you want in a chase."' },
+            { name: 'Ol\' Gus', line: 'Ol\' Gus, by the pond. "Old Gus has been fishing here since the ICW bus still ran."' },
+            { name: 'Mack', line: 'Mack from Block Avenue. "Every brick in this town is a level somebody drew first."' }
+        ],
         colours: { road: '#4a4a52', walk: '#8a8478', build: '#5a4a6a', roof: '#3a3048', grass: '#4a7a3a', mark: '#f5c542', sky: [120, 170, 230] },
         crops: (Mo && Mo.DEFAULT.crops ? Mo.DEFAULT.crops.map(c => ({ name: c.name, days: c.days, yield: c.yield, sell: (Mo.DEFAULT.items.find(i => i.name === c.name) || {}).sell || 20 })) : [
             { name: 'TURNIP', days: 4, yield: 1, sell: 35 }, { name: 'PUMPKIN', days: 8, yield: 1, sell: 90 }, { name: 'CARROT', days: 5, yield: 2, sell: 50 }
@@ -84,6 +113,20 @@
         cfg.getaway = Object.assign({}, d.getaway, cfg.getaway || {});
         cfg.getaway.pay = clamp(Math.round(+cfg.getaway.pay || d.getaway.pay), 1, 9999);
         cfg.getaway.seconds = clamp(Math.round(+cfg.getaway.seconds || d.getaway.seconds), 10, 300);
+        for (const k of ['xp', 'level', 'dayLength', 'relicPay']) cfg[k] = clamp(Math.round(+cfg[k] == null ? d[k] : +cfg[k]), k === 'level' ? 1 : 0, k === 'dayLength' ? 30 : 99999);
+        for (const k of ['race', 'fish', 'puzzle', 'shrine', 'radio']) cfg[k] = Object.assign({}, d[k], cfg[k] || {});
+        cfg.race.pay = clamp(Math.round(+cfg.race.pay || d.race.pay), 10, 9999);
+        cfg.race.seconds = clamp(Math.round(+cfg.race.seconds || d.race.seconds), 20, 300);
+        cfg.fish.pay = clamp(Math.round(+cfg.fish.pay || d.fish.pay), 1, 999);
+        cfg.fish.tries = clamp(Math.round(+cfg.fish.tries || d.fish.tries), 1, 9);
+        cfg.fish.window = clamp(+cfg.fish.window || d.fish.window, .05, .4);
+        cfg.puzzle.pay = clamp(Math.round(+cfg.puzzle.pay || d.puzzle.pay), 1, 999);
+        cfg.shrine.cost = clamp(Math.round(+cfg.shrine.cost || d.shrine.cost), 1, 999);
+        cfg.shrine.speed = clamp(+cfg.shrine.speed || d.shrine.speed, 0, .5);
+        cfg.radio.station = clamp(Math.round(+cfg.radio.station || 0), 0, 9);
+        cfg.radio.stations = (Array.isArray(cfg.radio.stations) && cfg.radio.stations.length ? cfg.radio.stations : d.radio.stations).slice(0, 9).map(x => String(x).slice(0, 24));
+        cfg.relics = (Array.isArray(cfg.relics) && cfg.relics.length ? cfg.relics : d.relics).slice(0, 16).map((q, i) => ({ name: String(q.name || 'Relic ' + (i + 1)).slice(0, 24), line: String(q.line || '').slice(0, 120) }));
+        cfg.cast = (Array.isArray(cfg.cast) && cfg.cast.length ? cfg.cast : d.cast).slice(0, 8).map((q, i) => ({ name: String(q.name || 'Face ' + (i + 1)).slice(0, 14), line: String(q.line || '').slice(0, 140) }));
         cfg.colours = Object.assign({}, d.colours, cfg.colours || {});
         cfg.crops = (Array.isArray(cfg.crops) && cfg.crops.length ? cfg.crops : d.crops).slice(0, 6).map((c, i) => ({
             name: String(c.name || 'CROP ' + (i + 1)).toUpperCase().slice(0, 10),
@@ -125,6 +168,9 @@
         put('park', span - 8, span - 8, 18, 16, .3, '#6a6a78');
         put('gym', span - 8, -span + 8, 12, 10, 4.2, '#3a4a7a');
         put('plaza', 0, 0, 12, 12, .02, walkCol);
+        /* the crossover corners: a museum (crate puzzle) and a duck pond (fishing), so the town has an eighth and ninth place */
+        put('museum', -span + 8, 0, 11, 9, 4.4, '#5a4a3a');
+        put('pond', -span + 10, span - 10, 14, 12, .02, '#2a4a6a');
         /* rails for the skater: three low boxes on the park's edge */
         for (let i = 0; i < 3; i++) box(span - 16 + i * 4, .2, span - 14, 3.2, .5, .5, '#c8d2e8', 'rail');
         /* the getaway drop-off is moved each job */
@@ -151,13 +197,103 @@
         const s = {
             status: 'play', t: 0, time: 0, day: cfg.day, cash: cfg.cash, heat: 0, prompt: '', msg: '', msgT: 0, log: [],
             mode: 'foot', job: null, farm: null, fight: null, skate: { pts: 0, best: 0, trick: '', comboT: 0 }, mission: null,
-            places: Object.keys(places), hint: '', stats: { jobs: 0, fights: 0, crops: 0, getaways: 0, tricks: 0 }, _last: {}, p, car, cop, anim: hero, cfg
+            places: Object.keys(places), hint: '', stats: { jobs: 0, fights: 0, crops: 0, getaways: 0, tricks: 0, races: 0, fish: 0, puzzles: 0 }, _last: {}, p, car, cop, anim: hero, cfg,
+            xp: cfg.xp, level: cfg.level, race: null, fish: null, puzzle: null, bless: 0, relics: [], relicsGot: 0, radio: cfg.radio.station, cast: [], talk: null
         };
         hero.x = p.x; hero.z = p.z; hero.yaw = p.yaw;
         const say = (m, t) => { s.msg = m; s.msgT = t || 150; s.log.push(m); if (s.log.length > 40) s.log.shift(); };
         const near = (id, rad) => { const q = places[id]; return q && Math.hypot(q.x - p.x, q.z - p.z) < (rad || Math.max(q.w, q.d) / 2 + 2.2); };
         const edge = (k, n) => { const v = !!k[n], was = !!s._last[n]; s._last[n] = v; return v && !was; };
         const money = n => { s.cash = Math.round((s.cash + n) * 100) / 100; if (s.cash >= cfg.goalCash && s.status === 'play') { s.status = 'win'; say('You made $' + cfg.goalCash + '. The valley is yours.', 999); } };
+        const addXp = n => { s.xp += n; const lv = 1 + Math.floor(s.xp / 150); if (lv > s.level) { s.level = lv; say('Level ' + lv + '! You run faster and sprint longer.', 220); } };
+
+        /* ---------------------------------------------------------------- the Notareal relics: one keepsake from each engine, hidden on the road grid */
+        const relicSpots = () => {
+            const R = rng(cfg.seed * 31 + 7), xs = [-44, -22, 0, 22, 44], spots = [];
+            for (const x of xs) for (const z of xs) if (!(x === 0 && z === 0)) spots.push({ x: x + (R() - .5) * 3, z: z + (R() - .5) * 3 });
+            for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = spots[i]; spots[i] = spots[j]; spots[j] = t; }
+            return spots.slice(0, cfg.relics.length).map((q, i) => ({ id: i, x: q.x, z: q.z, got: false, name: cfg.relics[i].name, line: cfg.relics[i].line }));
+        };
+        s.relics = relicSpots();
+        const relicStep = () => {
+            for (const q of s.relics) if (!q.got && Math.hypot(q.x - p.x, q.z - p.z) < 2.2) {
+                q.got = true; s.relicsGot++; addXp(20); say(q.name + ': ' + q.line, 320);
+                if (s.relicsGot >= s.relics.length) { money(cfg.relicPay); say('All ' + s.relics.length + ' Notareal relics found. +$' + cfg.relicPay, 320); }
+            }
+        };
+        /* ---------------------------------------------------------------- the faces of the universe, standing around town */
+        const castPos = [
+            { x: 11, z: 11 }, { x: -11, z: 11 }, { x: 11, z: -11 }, { x: -11, z: -11 },
+            { x: places.park.x - 3, z: places.park.z + 8 }, { x: places.pond.x + 6, z: places.pond.z - 8 }
+        ];
+        s.cast = cfg.cast.slice(0, castPos.length).map((q, i) => ({ name: q.name, line: q.line, x: castPos[i].x, z: castPos[i].z, yaw: i * 1.1, bob: i }));
+        const nearCast = () => { let best = null, bd = 2.6; for (const c of s.cast) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; best = c; } } return best; };
+        /* ---------------------------------------------------------------- street race (kart/rival engine) */
+        const raceSpots = () => [{ x: -22, z: 0 }, { x: 0, z: -44 }, { x: 44, z: 22 }, { x: 0, z: 44 }];
+        const startRace = () => {
+            const c = car.spec; s.race = { i: 0, left: cfg.race.seconds, pts: raceSpots(), riv: Ph.car('sentinel', { x: c.x + 4, z: c.z + 3, yaw: c.yaw }), rivI: 0, lost: false };
+            say('Street race: ' + s.race.pts.length + ' checkpoints, $' + cfg.race.pay + ' to the winner. Go!', 220);
+        };
+        const raceStep = dt => {
+            const Rc = s.race; Rc.left -= dt;
+            const next = Rc.pts[Rc.i], d = Math.hypot(next.x - car.spec.x, next.z - car.spec.z);
+            if (d < 5.5) { Rc.i++; if (Rc.i >= Rc.pts.length) { money(cfg.race.pay); s.stats.races++; addXp(60); s.race = null; say('Race won. +$' + cfg.race.pay, 240); return; } say('Checkpoint ' + Rc.i + '/' + Rc.pts.length, 120); }
+            /* the rival drives the same handling table to the same checkpoints */
+            const q = Rc.pts[Math.min(Rc.i, Rc.pts.length - 1)], rv = Rc.riv;
+            const dx = q.x - rv.x, dz = q.z - rv.z, ang = Math.atan2(dx, dz);
+            rv.step(dt, { throttle: Math.hypot(dx, dz) > 6 ? 1 : .3, steer: clamp(angDiff(rv.yaw, ang) * 1.8, -1, 1) });
+            if (Math.hypot(q.x - rv.x, q.z - rv.z) < 6) Rc.rivI++;
+            if (Rc.left <= 0) { s.race = null; say('The race timed out. The rival took it.', 240); }
+        };
+        /* ---------------------------------------------------------------- fishing at the pond (Berea-style rod) */
+        const startFish = () => { s.fish = { tries: cfg.fish.tries, caught: 0, bar: 0, dir: 1, wait: .8 + r() * 1.4, phase: 'wait' }; s.mode = 'fish'; say('Cast: wait for the float to dip, then Z.', 200); };
+        const fishStep = (dt, k) => {
+            const F = s.fish; if (!F) return;
+            if (F.phase === 'wait') { F.wait -= dt; edge(k, 'z'); if (F.wait <= 0) { F.phase = 'sweep'; F.bar = 0; F.dir = 1; } return; }   /* track the key so a held cast does not eat the first bite */
+            F.bar += F.dir * dt * 1.4; if (F.bar > 1) { F.bar = 1; F.dir = -1; } if (F.bar < 0) { F.bar = 0; F.dir = 1; }
+            if (edge(k, 'z')) {
+                if (Math.abs(F.bar - .5) < cfg.fish.window) { F.caught++; money(cfg.fish.pay); s.stats.fish++; addXp(8); say('Caught one! +$' + cfg.fish.pay, 140); }
+                else { say('It got away.', 120); }
+                F.tries--; if (F.tries <= 0) { s.mode = 'foot'; s.fish = null; say('That is enough fishing for today (' + F.caught + ' caught).', 200); return; }
+                F.phase = 'wait'; F.wait = .8 + r() * 1.4;
+            }
+        };
+        /* ---------------------------------------------------------------- the museum crate puzzle (the box-pushing engine) */
+        const PUZ = { n: 7, wall: 0 };
+        const puzzleReset = () => {
+            s.puzzle = {
+                px: 1, pz: 1, moves: 0,
+                crates: [{ x: 2, z: 2 }, { x: 3, z: 4 }, { x: 4, z: 1 }],
+                plates: [{ x: 5, z: 5 }, { x: 1, z: 5 }, { x: 5, z: 1 }]
+            };
+            s.mode = 'puzzle';
+        };
+        const startPuzzle = () => { puzzleReset(); say('Push every crate onto a plate. Arrows move, Z resets.', 240); };
+        const puzStep = (dt, k) => {
+            const Q = s.puzzle; if (!Q) return;
+            if (edge(k, 'z')) { puzzleReset(); return; }
+            const mv = edge(k, 'ArrowUp') ? [0, -1] : edge(k, 'ArrowDown') ? [0, 1] : edge(k, 'ArrowLeft') ? [-1, 0] : edge(k, 'ArrowRight') ? [1, 0] : null;
+            if (!mv) return;
+            const nx = Q.px + mv[0], nz = Q.pz + mv[1];
+            if (nx < 1 || nz < 1 || nx >= PUZ.n - 1 || nz >= PUZ.n - 1) return;
+            const crate = Q.crates.find(c => c.x === nx && c.z === nz);
+            if (crate) {
+                const tx = nx + mv[0], tz = nz + mv[1];
+                if (tx < 1 || tz < 1 || tx >= PUZ.n - 1 || tz >= PUZ.n - 1) return;
+                if (Q.crates.some(c => c !== crate && c.x === tx && c.z === tz)) return;
+                crate.x = tx; crate.z = tz;
+            }
+            Q.px = nx; Q.pz = nz; Q.moves++;
+            if (Q.plates.every(pl => Q.crates.some(c => c.x === pl.x && c.z === pl.z))) {
+                money(cfg.puzzle.pay); s.stats.puzzles++; addXp(30); s.puzzle = null; s.mode = 'foot';
+                say('The museum pays $' + cfg.puzzle.pay + ' for the display.', 240);
+            }
+        };
+        /* ---------------------------------------------------------------- the shrine (godsim blessing) */
+        const shrineAct = () => {
+            if (s.cash < cfg.shrine.cost) { say('The shrine wants $' + cfg.shrine.cost + '. Come back with more.', 160); return; }
+            money(-cfg.shrine.cost); s.bless++; say('Blessed. The valley lets you run a little faster (' + Math.round(cfg.shrine.speed * 100 * s.bless) + '% so far).', 240);
+        };
 
         /* ---------------------------------------------------------------- farming (Moonlight Holler crops) */
         const farmPlots = () => {
@@ -172,7 +308,7 @@
             else {
                 const def = cfg.crops.find(c => c.name === q.crop) || crop;
                 if (q.grown < def.days) { say(q.crop + ' is still growing (' + q.grown + '/' + def.days + ' days).'); return; }
-                const gain = def.sell * def.yield; money(gain); s.stats.crops++;
+                const gain = def.sell * def.yield; money(gain); s.stats.crops++; addXp(10);
                 say('Harvested ' + q.crop + ' +$' + gain); q.crop = null; q.grown = 0; q.watered = false;
             }
         };
@@ -183,7 +319,7 @@
         };
         const jobStep = (dt, k) => {
             const J = s.job; if (!J) return;
-            if (J.wait > 0) { J.wait -= dt; if (J.wait <= 0) { if (J.left <= 0) { const pay = J.hits * cfg.job.pay; money(pay); s.stats.jobs++; s.mode = 'foot'; s.job = null; say('Shift over: ' + J.hits + ' served, +$' + pay); } } return; }
+            if (J.wait > 0) { J.wait -= dt; if (J.wait <= 0) { if (J.left <= 0) { const pay = J.hits * cfg.job.pay; money(pay); s.stats.jobs++; addXp(25); s.mode = 'foot'; s.job = null; say('Shift over: ' + J.hits + ' served, +$' + pay); } } return; }
             J.bar += J.dir * dt * (1.5 + J.hits * .08); if (J.bar > 1) { J.bar = 1; J.dir = -1; } if (J.bar < 0) { J.bar = 0; J.dir = 1; }
             if (edge(k, 'z')) {
                 if (Math.abs(J.bar - .5) < cfg.job.window) { J.hits++; J.left--; J.wait = .45; say('Served! (' + J.hits + ')'); }
@@ -212,7 +348,7 @@
                 const dmg = 3 + Math.floor(r() * 6); F.hp = Math.max(0, F.hp - dmg); F.log.push(cfg.wrestle.name + ' hits you (' + dmg + ').');
                 s.mode = 'fight';
             }
-            if (F.foeHp <= 0) { money(cfg.wrestle.pay); s.stats.fights++; s.mode = 'foot'; s.fight = null; say('You win the bout. +$' + cfg.wrestle.pay); }
+            if (F.foeHp <= 0) { money(cfg.wrestle.pay); s.stats.fights++; addXp(40); s.mode = 'foot'; s.fight = null; say('You win the bout. +$' + cfg.wrestle.pay); }
             else if (F.hp <= 0) { s.cash = Math.max(0, s.cash - 20); s.mode = 'foot'; s.fight = null; say('You are knocked out. -$20'); }
         };
         /* ---------------------------------------------------------------- the getaway job */
@@ -224,7 +360,7 @@
             say('Getaway job: reach the marker in ' + cfg.getaway.seconds + 's. It pays $' + cfg.getaway.pay + '.', 220);
         };
         const finishMission = () => {
-            money(cfg.getaway.pay); s.stats.getaways++; s.heat = Math.min(cfg.heatMax, s.heat + 35);
+            money(cfg.getaway.pay); s.stats.getaways++; addXp(35); s.heat = Math.min(cfg.heatMax, s.heat + 35);
             s.mission = null; Wd.drop.hide = true;
             if (cfg.police) { cop.active = 1; cop.spec.x = p.x + 26; cop.spec.z = p.z + 26; cop.spec.yaw = 0; say('Paid. Now lose the police!', 220); }
             else say('Paid +$' + cfg.getaway.pay);
@@ -233,7 +369,8 @@
         const stepFoot = (dt, k) => {
             const up = !!k.ArrowUp, dn = !!k.ArrowDown, tr = (k.ArrowRight ? 1 : 0) - (k.ArrowLeft ? 1 : 0);
             const sprint = !!k.c && p.stamina > .02;
-            const spd = (p.board ? 7.6 : (sprint ? PACK.sprint : PACK.run)) * (p.board ? 1 : (.75 + .25 * p.stamina));
+            const lvl = 1 + .03 * (s.level - 1) + cfg.shrine.speed * s.bless;   /* levels and shrine blessings are real speed */
+            const spd = (p.board ? 7.6 : (sprint ? PACK.sprint : PACK.run)) * (p.board ? 1 : (.75 + .25 * p.stamina)) * lvl;
             p.yaw += tr * PACK.turn * dt * (p.board ? .8 : 1);
             const target = up ? spd : dn ? -spd * .5 : 0;
             p.speed += (target - p.speed) * Math.min(1, 10 * dt);
@@ -246,7 +383,7 @@
                 if (edge(k, 'z') && p.air <= 0) { p.vy = 5.2; p.air = .78; p.trick = null; hero.play('jump', { replace: true }); }
                 if (p.air > 0 || (p.y || 0) > 0) {
                     p.air = Math.max(0, p.air - dt); p.vy -= 9.4 * dt; p.y = (p.y || 0) + p.vy * dt;
-                    if (p.y <= 0) { p.air = 0; p.y = 0; p.vy = 0; hero.play('land', { replace: true }); if (p.trick) { s.skate.pts += p.trick.pts; s.skate.trick = p.trick.name; s.stats.tricks++; p.trick = null; } }
+                    if (p.y <= 0) { p.air = 0; p.y = 0; p.vy = 0; hero.play('land', { replace: true }); if (p.trick) { s.skate.pts += p.trick.pts; s.skate.trick = p.trick.name; s.stats.tricks++; addXp(5); p.trick = null; } }
                     else if (edge(k, 'x') && !p.trick) { const t = TRICKS.flip[Math.floor(r() * TRICKS.flip.length)]; p.trick = t; p.chain = 1; }
                 } else {
                     for (const b of grid.near(p.x, p.z, 1.4)) if (b.kind === 'rail' && Math.abs(p.x - (b.x0 + b.x1) / 2) < 2 && Math.abs(p.z - (b.z0 + b.z1) / 2) < 1) {
@@ -254,7 +391,15 @@
                     }
                 }
             }
-            hero.x = p.x; hero.z = p.z; hero.yaw = p.yaw;
+            /* a plain jump on foot (the platformer engine), so kerbs, rails and the pond bank are all reachable */
+            if (!p.board) {
+                if ((edge(k, ' ') || edge(k, 'Space') || edge(k, 'Spacebar')) && (p.y || 0) <= 0) { p.vy = 4.8; hero.play('jump', { replace: true }); }
+                if ((p.y || 0) > 0 || (p.vy || 0) > 0) {
+                    p.vy -= 12 * dt; p.y = (p.y || 0) + p.vy * dt;
+                    if (p.y <= 0) { p.y = 0; p.vy = 0; hero.play('land', { replace: true }); }
+                }
+            }
+            hero.x = p.x; hero.z = p.z; hero.y = p.y || 0; hero.yaw = p.yaw;
             hero.update(dt, { speed: Math.abs(p.speed), grounded: (p.y || 0) <= 0, yaw: p.yaw });
             s.mode = p.board ? 'skate' : 'foot';
         };
@@ -268,6 +413,7 @@
             c.x = clamp(c.x, -Wd.span - 10, Wd.span + 10); c.z = clamp(c.z, -Wd.span - 10, Wd.span + 10);
             p.x = c.x; p.z = c.z; p.yaw = c.yaw; p.speed = c.speed;
             if (edge(k, 'z') && Math.abs(c.speed) < 2.2) { car.active = 0; s.mode = 'foot'; p.yaw = c.yaw; p.x = c.x + Math.cos(c.yaw) * 2.4; p.z = c.z - Math.sin(c.yaw) * 2.4; say('Out of the car.'); }
+            if (edge(k, 'r')) { s.radio = (s.radio + 1) % cfg.radio.stations.length; say('Radio: ' + cfg.radio.stations[s.radio] + ' (no speaker on this screen, the station name is the detail)', 200); }
         };
         const stepPolice = (dt) => {
             if (!cop.active) return;
@@ -283,12 +429,17 @@
             const k = keys || {};
             if (s.status !== 'play') return;
             const dt = 1 / 60; s.t += dt; s.time += dt; s.msgT = Math.max(0, s.msgT - 1); s.prompt = '';
-            if (s.time > 120) { s.time = 0; s.day++; farmPlots().plots.forEach(q => { if (q.crop && q.watered) q.grown++; }); say('Day ' + s.day + '. Crops that were watered grew.'); }
+            if (s.time > (cfg.dayLength || 120)) { s.time = 0; s.day++; farmPlots().plots.forEach(q => { if (q.crop && q.watered) q.grown++; }); say('Day ' + s.day + '. Crops that were watered grew.'); }
             /* day-to-day screen modes first */
             if (s.mode === 'job') { jobStep(dt, k); return; }
             if (s.mode === 'fight') { fightStep(dt, k); return; }
+            if (s.mode === 'fish') { fishStep(dt, k); return; }
+            if (s.mode === 'puzzle') { puzStep(dt, k); return; }
             if (car.active) {
-                stepCar(dt, k); if (edge(k, 'v')) { car.active = 0; s.mode = 'foot'; }
+                stepCar(dt, k); if (edge(k, 'v')) { car.active = 0; s.mode = 'foot'; if (s.race) { s.race = null; say('Race abandoned.'); } }
+                if (s.race) raceStep(dt);
+                else if (edge(k, 'x') && near('garage', 13)) startRace();
+                else if (!s.race && near('garage', 13)) s.prompt = 'X street race ($' + cfg.race.pay + ')  ·  R radio  ·  Z out';
             } else {
                 if (edge(k, 'v')) {
                     const nearCar = Math.hypot(car.spec.x - p.x, car.spec.z - p.z) < 3.4;
@@ -297,17 +448,22 @@
                     else { p.board = 1; s.mode = 'skate'; say('On the board: Z ollie, X flip, grind the rails.'); }
                 }
                 stepFoot(dt, k);
+                relicStep();
             }
             stepPolice(dt);
             /* context prompt + Z action on foot */
             if (!car.active && s.mode !== 'job' && s.mode !== 'fight') {
-                if (near('garage', 7)) { s.prompt = 'Z get in the car  ·  V board'; if (edge(k, 'z')) { car.active = 1; s.mode = 'car'; } }
+                const who = nearCast();
+                if (who) { s.prompt = 'Z talk to ' + who.name; if (edge(k, 'z')) say(who.name + ': ' + who.line, 320); }
+                else if (near('garage', 7)) { s.prompt = 'Z get in the car  ·  V board  ·  X street race (in the car)'; if (edge(k, 'z')) { car.active = 1; s.mode = 'car'; } }
                 else if (near('diner', 6)) { s.prompt = 'Z clock in for a shift ($' + cfg.job.pay + ' a customer)'; if (edge(k, 'z')) startShift(); }
                 else if (near('gym', 7)) { s.prompt = 'Z fight ' + cfg.wrestle.name + ' ($' + cfg.wrestle.pay + ')'; if (edge(k, 'z')) startFight(); }
                 else if (near('farm', 11)) { s.prompt = 'Z plant / water / harvest  ·  plots ' + cfg.farm.plots; if (edge(k, 'z')) farmAct(); }
                 else if (near('park', 9)) { s.prompt = (p.board ? 'X' : 'Z') + ' bank ' + s.skate.pts + ' trick points ($' + Math.round(s.skate.pts / 10) + ')'; if ((edge(k, 'z') || edge(k, 'x')) && s.skate.pts > 0) { const pay = Math.round(s.skate.pts / 10); money(pay); say('Park paid $' + pay + ' for ' + s.skate.pts + ' points.'); s.skate.pts = 0; } }
                 else if (s.mission) { const d = Math.hypot(s.mission.x - p.x, s.mission.z - p.z); s.prompt = 'Getaway: ' + d.toFixed(0) + 'm  ·  ' + Math.ceil(s.mission.left) + 's'; if (d < 3) finishMission(); }
-                else if (near('plaza', 8)) { s.prompt = 'Z take a getaway job ($' + cfg.getaway.pay + ')'; if (edge(k, 'z')) newMission(); }
+                else if (near('museum', 9)) { s.prompt = 'Z the crate puzzle ($' + cfg.puzzle.pay + ')'; if (edge(k, 'z')) startPuzzle(); }
+                else if (near('pond', 9)) { s.prompt = 'Z fish (Z when the float dips, $' + cfg.fish.pay + ' a catch)'; if (edge(k, 'z')) startFish(); }
+                else if (near('plaza', 8)) { s.prompt = 'Z getaway job ($' + cfg.getaway.pay + ')  ·  X bless at the shrine ($' + cfg.shrine.cost + ')'; if (edge(k, 'z')) newMission(); else if (edge(k, 'x')) shrineAct(); }
             }
             if (s.mission) {
                 s.mission.left -= dt;
@@ -320,9 +476,15 @@
 
         /* ---------------------------------------------------------------- drawing */
         const drawWorld = () => {
-            const C = cfg.colours, eyeH = car.active ? 2.6 : 2.2, back = car.active ? 8.2 : 6.4;
+            const C = cfg.colours, eyeH = car.active ? 2.6 : 2.2 + (p.y || 0), back = car.active ? 8.2 : 6.4;
             const cx = p.x - Math.sin(p.yaw) * back, cz = p.z - Math.cos(p.yaw) * back;
-            R.begin({ x: cx, y: eyeH, z: cz, yaw: p.yaw, pitch: -.16, fov: 1.2 }, { top: [C.sky[0], C.sky[1], C.sky[2]], bottom: [C.sky[0] * .7, C.sky[1] * .7, C.sky[2] * .72], fog: [C.sky[0] * .85, C.sky[1] * .85, C.sky[2] * .9], fogNear: 30, fogFar: 120 });
+            /* the town clock: the sky dims at night and the fog closes in, so the day goal has a look */
+            const tod = (s.time % (cfg.dayLength || 120)) / (cfg.dayLength || 120), light = .4 + .6 * Math.max(0, Math.sin(tod * Math.PI));
+            R.begin({ x: cx, y: eyeH, z: cz, yaw: p.yaw, pitch: -.16, fov: 1.2 }, {
+                top: [C.sky[0] * light, C.sky[1] * light, C.sky[2] * light],
+                bottom: [C.sky[0] * .7 * light, C.sky[1] * .7 * light, C.sky[2] * .72 * light],
+                fog: [C.sky[0] * .85 * light, C.sky[1] * .85 * light, C.sky[2] * .9 * light], fogNear: 30 * light, fogFar: 120
+            });
             R.fx = false;
             for (const b of Wd.S) {
                 if (b.hide) continue;
@@ -342,6 +504,17 @@
             An.draw(R, rook, { lod: 1 });
             const F = s.farm;
             if (F) F.plots.forEach((q, i) => { if (!q.crop) return; const pp = plotPos(i), def = cfg.crops.find(c => c.name === q.crop) || cfg.crops[0], h = .3 + .8 * Math.min(1, q.grown / def.days); R.box(pp.x, .1, pp.z, .7, h, .7, q.watered ? [70, 160, 80] : [110, 120, 70]); });
+            /* the Notareal relics, floating and turning until someone picks them up */
+            for (const q of s.relics) if (!q.got) R.box(q.x, .7 + Math.sin(s.t * 2 + q.id) * .18, q.z, .5, .7, .5, [80, 230, 255], s.t + q.id);
+            /* the faces of the universe, each a different colour so they read at a distance */
+            const FACE = [[230, 180, 120], [180, 120, 230], [120, 200, 230], [230, 120, 150], [150, 220, 150], [240, 210, 110]];
+            s.cast.forEach((c, i) => { R.box(c.x, .9 + Math.sin(s.t + i) * .02, c.z, .55, 1.7, .55, FACE[i % FACE.length]); R.box(c.x, 1.9, c.z, .42, .42, .42, [240, 226, 210]); });
+            /* the race: the next checkpoint as a beam, and the rival on the same handling table */
+            if (s.race) {
+                const q = s.race.pts[s.race.i];
+                if (q) R.box(q.x, 1.6 + Math.sin(s.t * 3) * .4, q.z, 1.2, 3.2, 1.2, [80, 230, 255]);
+                R.box(s.race.riv.x, .35, s.race.riv.z, 2, .8, 4.2, [235, 90, 60], s.race.riv.yaw);
+            }
             R.end(null);
         };
         const draw = ctx => {
@@ -364,9 +537,11 @@
             g.fillStyle = 'rgba(6,5,14,.74)'; g.fillRect(0, 0, W, 18);
             g.fillStyle = '#f5c542'; g.font = 'bold 10px monospace'; g.textBaseline = 'top';
             g.fillText('$' + Math.round(s.cash), 4, 4);
-            g.fillStyle = '#efe9ff'; g.fillText('DAY ' + s.day, 66, 4);
-            g.fillStyle = s.heat > 40 ? '#ff6a6a' : '#b9aee0'; g.fillText('HEAT ' + Math.round(s.heat), 120, 4);
-            g.fillStyle = '#b9aee0'; g.fillText('BEST ' + Math.max(s.skate.best, s.skate.pts), 196, 4);
+            g.fillStyle = '#9df0b0'; g.fillText('LV ' + s.level, 64, 4);
+            g.fillStyle = '#4ae8ff'; g.fillText('\u2605' + s.relicsGot + '/' + s.relics.length, 106, 4);
+            g.fillStyle = s.heat > 40 ? '#ff6a6a' : '#b9aee0'; g.fillText('HEAT ' + Math.round(s.heat), 162, 4);
+            g.fillStyle = '#2a2038'; g.fillRect(64, 16, 36, 2); g.fillStyle = '#9df0b0'; g.fillRect(64, 16, 36 * ((s.xp % 150) / 150), 2);
+            if (car.active) { g.fillStyle = '#f5c542'; g.fillText('R ' + cfg.radio.stations[s.radio].slice(0, 18), 4, 25); }
             if (s.prompt) { g.fillStyle = 'rgba(6,5,14,.82)'; g.fillRect(0, G.H - 22, G.W, 22); g.fillStyle = '#efe9ff'; g.font = '10px monospace'; g.fillText(s.prompt, 5, G.H - 17); }
             if (s.msgT > 0 && s.msg && !s.prompt) { g.fillStyle = 'rgba(6,5,14,.72)'; g.fillRect(0, G.H - 22, G.W, 22); g.fillStyle = '#f5c542'; g.font = '10px monospace'; g.fillText(s.msg, 5, G.H - 17); }
             /* the bottom strip: the six places, so the map is readable on the DS screen */
@@ -375,11 +550,43 @@
             g.font = '8px monospace'; g.fillStyle = '#9d92b8';
             g.fillText('PLACES', 4, by);
             s.places.forEach((id, i) => {
-                const px = 48 + i * 34;
-                g.fillStyle = id === 'garage' ? '#6a5a3a' : id === 'diner' ? '#b04a4a' : id === 'farm' ? '#5a8a3a' : id === 'park' ? '#8a8a9a' : id === 'gym' ? '#4a5a9a' : '#7a6a4a';
-                g.fillRect(px, by - 1, 8, 8);
-                g.fillStyle = '#cfc6ea'; g.fillText(id.slice(0, 5).toUpperCase(), px + 10, by);
+                const px = 44 + i * 23;
+                g.fillStyle = id === 'garage' ? '#6a5a3a' : id === 'diner' ? '#b04a4a' : id === 'farm' ? '#5a8a3a' : id === 'park' ? '#8a8a9a' : id === 'gym' ? '#4a5a9a' : id === 'museum' ? '#8a6a4a' : id === 'pond' ? '#3a6a9a' : '#7a6a4a';
+                g.fillRect(px, by - 1, 7, 7);
+                g.fillStyle = '#cfc6ea'; g.fillText(id.slice(0, 4).toUpperCase(), px + 8, by);
             });
+            /* a real minimap of the town, so relics and places are findable without guessing */
+            const mm = 22, mx = 228, my = by - 4, sc = q => mx + mm / 2 + (q / (Wd.span + 10)) * (mm / 2 - 2);
+            g.fillStyle = '#151222'; g.fillRect(mx, my, mm, mm);
+            Object.keys(places).forEach(id => { const q = places[id]; g.fillStyle = id === 'plaza' ? '#f5c542' : '#7d739a'; g.fillRect(sc(q.x) - 1, sc(q.z) - 1, 3, 3); });
+            s.relics.forEach(q => { if (q.got) return; g.fillStyle = '#4ae8ff'; g.fillRect(sc(q.x), sc(q.z), 2, 2); });
+            g.fillStyle = '#ffffff'; g.fillRect(sc(p.x) - 1, sc(p.z) - 1, 3, 3);
+            if (s.race) { g.fillStyle = '#80e6ff'; g.fillText('RACE ' + s.race.i + '/' + s.race.pts.length + '  ' + Math.ceil(s.race.left) + 's', 4, by + 10); }
+            if (s.mode === 'fish' && s.fish) {
+                const Fs = s.fish;
+                g.fillStyle = 'rgba(6,5,14,.86)'; g.fillRect(16, 34, W - 32, 46);
+                g.fillStyle = '#efe9ff'; g.font = 'bold 10px monospace'; g.fillText('FISHING  caught ' + Fs.caught + '  casts left ' + Fs.tries, 24, 40);
+                if (Fs.phase === 'wait') { g.fillStyle = '#b9aee0'; g.fillText('wait for the float...', 24, 56); }
+                else {
+                    g.fillStyle = '#2a2038'; g.fillRect(24, 54, W - 48, 10);
+                    g.fillStyle = '#22c55e'; g.fillRect(24 + (W - 48) * (.5 - cfg.fish.window), 54, (W - 48) * cfg.fish.window * 2, 10);
+                    g.fillStyle = '#f5c542'; g.fillRect(24 + (W - 48) * Fs.bar - 1, 52, 3, 14);
+                    g.fillStyle = '#b9aee0'; g.fillText('Z in the green', 24, 66);
+                }
+            }
+            if (s.mode === 'puzzle' && s.puzzle) {
+                const Q = s.puzzle, S2 = 13, ox = Math.floor((W - 98) / 2), oy = 40;
+                g.fillStyle = 'rgba(6,5,14,.9)'; g.fillRect(0, 18, W, H - 40);
+                for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) {
+                    const wall = x === 0 || y === 0 || x === 6 || y === 6;
+                    g.fillStyle = wall ? '#332a44' : ((x + y) % 2 ? '#1c1830' : '#221d36');
+                    g.fillRect(ox + x * S2, oy + y * S2, S2 - 1, S2 - 1);
+                }
+                s.puzzle.plates.forEach(pl => { g.fillStyle = '#f5c542'; g.fillRect(ox + pl.x * S2 + 3, oy + pl.z * S2 + 3, S2 - 7, S2 - 7); });
+                s.puzzle.crates.forEach(c => { g.fillStyle = '#a9743a'; g.fillRect(ox + c.x * S2 + 1, oy + c.z * S2 + 1, S2 - 3, S2 - 3); });
+                g.fillStyle = '#4ae8ff'; g.fillRect(ox + s.puzzle.px * S2 + 2, oy + s.puzzle.pz * S2 + 2, S2 - 5, S2 - 5);
+                g.fillStyle = '#b9aee0'; g.font = '9px monospace'; g.fillText('CRATE PUZZLE - arrows push, Z resets', 20, 132);
+            }
             if (s.mode === 'job' && s.job) {
                 const J = s.job;
                 g.fillStyle = 'rgba(6,5,14,.86)'; g.fillRect(20, 40, W - 40, 54);
@@ -404,7 +611,7 @@
         return { s, cfg, step: s.step, draw: draw };
     };
     A.getaway = (cfg, o) => G.create(cfg, o);
-    A.MODES.getaway = { name: 'Getaway Valley (open world: cars, wrestling, skate, jobs, farm)', controls: 'Up/Down walk or drive, Left/Right turn, C sprint or handbrake, Z act (enter car, clock in, fight, plant, ollie), X wrestle slam / skate flip, V board or get out', genres: ['open_world_3d', 'racing', 'vehicle_combat', 'trick_sports', 'job_sim', 'farm_sim', 'wrestling'] };
+    A.MODES.getaway = { name: 'Getaway Valley (open world: cars, race, wrestling, skate, jobs, farm, fishing, puzzle, relics)', controls: 'Up/Down walk or drive, Left/Right turn, C sprint or handbrake, Z act (talk, car, shift, fight, plant, fish, puzzle, ollie), X wrestle slam / skate flip / shrine / race at the garage, V board or get out, Space jump, R radio in the car', genres: ['open_world_3d', 'racing', 'vehicle_combat', 'trick_sports', 'job_sim', 'farm_sim', 'wrestling', 'fishing', 'puzzle'] };
     A.SIGNATURE = A.SIGNATURE || {};
     A.SIGNATURE.getaway = { tint: [255, 200, 140], amt: .04, sat: 1.08, con: 1.05, scan: .06, grain: .012 };
 

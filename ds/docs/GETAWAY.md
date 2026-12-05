@@ -1,46 +1,59 @@
-# Getaway Valley — one game out of six engines
+# Getaway Valley — one game out of the whole studio
 
-Getaway Valley is a single open-world town that borrows one working system from six of the studio's engines. It is
-not six demos in a menu: every loop pays into one cash goal, and the town is one walkable 3D place.
+Getaway Valley is a single open-world town that borrows working systems from the studio's engines. It is not a menu of
+demos: every loop pays into one cash goal, one XP track and one town.
 
 | Borrowed from | Where it lives | What it does in the valley |
 | --- | --- | --- |
-| **Cruise / Richmond car physics** | `kit/nrphys.js` (`Ph.car`, the handling table) | The car you steal jobs in. Mass, top speed, accel, grip, slide and gears all come from the real table, so choosing another car in the Getaway tab really changes how it drives. |
-| **Wrestling 64** | `kit/nrwrestling64.js` (`W.MOVES`) | The gym bout: Z jab, X body slam, C stunner with a spirit meter. Damage, startup and range are the wrestling move table's, not new numbers. |
-| **Skateboarding** | `kit/nrarcade.js` (`Sk.TRICKS` values) | The park: Z ollie, X flip in the air (Kickflip 150, 360 Flip 300, Impossible 260…), grind the rails, then bank the points for cash. |
-| **3D job simulator (Convenience Store)** | `kit/nr3d_store.js` shift loop | The diner shift: a sweeping bar, press Z in the green, three mistakes and you are done for the day. |
-| **ICW open world** | `kit/nr3d.js` (grid, collision, first-person town) | The town itself: nine blocks of streets, six places (garage, diner, farm, park, gym, plaza) generated from one seed. |
-| **Moonlight Holler DS** | `kit/nrmoonlight.js` (`M.DEFAULT.crops`) | The farm plot: Moonlight's turnips, pumpkins and carrots with their days-to-grow and sell prices; water them and they grow when the day turns. |
+| **Cruise / Richmond car physics** | `kit/nrphys.js` (`Ph.car`, the handling table) | The car, the police car and the race rival all drive the real handling table (mass, top speed, accel, grip, slide, gears). |
+| **Racing / kart rivals** | same table plus checkpoints | The street race: four checkpoints, a timer, a rival car on the same physics, a purse. |
+| **Wrestling 64** | `kit/nrwrestling64.js` (`W.MOVES`) | The gym bout: Z jab, X body slam, C stunner with a spirit meter; table damage and startup. |
+| **Skateboarding** | `kit/nrarcade.js` (`Sk.TRICKS` values) | The park: Z ollie, X flip, grind the rails, bank the points. |
+| **3D job sim (Convenience Store)** | shift loop | The diner shift: sweeping bar, Z in the green, three mistakes and you are done. |
+| **Puzzle engine** | box-pushing | The museum: three crates, three plates, arrows push, Z resets. |
+| **God sim** | shrine | The plaza shrine: pay for a permanent speed blessing (stacks). |
+| **Platformer** | jump | Space hops on foot, with gravity and a landing clip. |
+| **RPG / XP** | levelling | Jobs, bouts, crops, tricks, fish, puzzles, races and relics give XP; each level is +3% foot speed. |
+| **ICW open world** | `kit/nr3d.js` | Nine blocks of streets, nine places, a minimap, a day/night clock. |
+| **Moonlight Holler DS** | `kit/nrmoonlight.js` | The farm plot: Moonlight's turnips, pumpkins and carrots, days and sell prices. |
+| **Every other game** | relics, faces, radio | Twelve relics (one per engine) with a line of canon each, six named faces with spoken lines, five radio station names. |
 
 ## How to play (studio or desktop window)
 
-You start outside the garage. **Z** gets in the car, **Up/Down** drive, **C** handbrake. On foot **Z** acts (enter
-the car, clock in, fight, plant/water/harvest), **X** is the second action (slam in a fight, flip on the board), **V**
-gets on or off the board, **C** sprints.
+Start outside the garage.
 
-- **Plaza (centre of town):** take a timed getaway job. Reach the marker before the timer for the pay; finishing it
-  raises heat and a police car comes after you. Lose it by distance; get caught on foot and you drop 20% of your cash.
-- **Diner:** clock in for a shift.
-- **Gym:** fight the house wrestler for a purse.
-- **Park:** skate, then bank the trick points.
-- **Farm:** plant, water, harvest; watered crops grow at each day turn (every two minutes).
+- **On foot:** Up/Down walk, Left/Right turn, C sprint, **Space jump**, Z act, X second action, V board.
+- **In the car:** Up gas, Down brake, C handbrake, Z out, **X street race** (near the garage), **R radio**.
+- **Z acts** at: garage (get in), diner (clock in), gym (fight), farm (plant/water/harvest), museum (crate puzzle),
+  pond (fish), plaza (getaway job), and beside a face (talk).
+- **X acts** at: plaza (shrine blessing), park while on the board (bank points), in a fight (body slam), in the air on
+  the board (flip), at the garage in the car (race).
+- **Getaway jobs:** reach the marker before the timer, then lose the police; get caught on foot and you drop 20%.
+- **Relics:** twelve, on road intersections, marked cyan on the minimap; all twelve pay the relic bonus.
+- **The clock:** the sky dims and the fog closes in at night; the day turns at the configured length, and watered
+  crops grow a day each turn.
 - Reach the cash goal to clear the valley.
 
 ## Where it is editable
 
-Everything is data in the **Getaway** tab (`editor/editor_getaway.js`): title, cash goal, start cash, seed, day,
-police on/off, which car (with the live handling numbers beside it), job pay and timer, diner pay/customers/window,
-opponent name/HP/purse/pace, skate bank rate, crop days/yield/sell, and the six town colours. The tab previews the
-real engine, and the Assistant can read and change the same data with `getaway_data` / `getaway_set`.
+Everything is data in the **Getaway** tab (`editor/editor_getaway.js`) and in `project.getaway`:
+title, cash goal, start cash, seed, day, police, day length, all-relic bonus, which car (with the live handling
+numbers), job pay/customers/window, diner, opponent name/HP/purse/pace, skate bank, crop days/yield/sell, the race
+purse/timer, fish price/casts/window, puzzle prize, shrine cost/speed, the **twelve relic names and lines**, the
+**six faces' names and lines**, the **five radio stations**, and the nine town colours. The tab previews the real
+engine.
 
-Template: **Getaway Valley** in the Templates list (`nrtemplates.js`, id `getaway_valley`) starts a whole project on
-the Getaway tab with the mode already linked (`project.arcade = { mode: 'getaway', cfg: project.getaway }`).
+Assistant tools: `getaway_data` (read it) and `getaway_set` (change any path, e.g. `race.pay`, `relics.0.name`,
+`cast.2.line`, `fish.window`, `goalCash`).
+
+Template: **Getaway Valley** (`nrtemplates.js`, id `getaway_valley`) starts a whole project on the Getaway tab with
+`project.arcade = { mode: 'getaway', cfg: project.getaway }`.
 
 ## Honest limits
 
-- This is a **studio / desktop-window** game (PC/Xbox package runs the same page). There is **no DS ROM** for it:
-  that would mean writing this open-world engine in C, and this computer has no BlocksDS/ARM toolchain, so no
-  cartridge is built or booted here.
-- Each borrowed system is deliberately one working verb, not a deep port of that engine.
-- The engine is verified headlessly (`tests/test_getaway.js`: car handling, job, shift, bout, farm, skate, template,
-  tab wiring, tools). It has not been played in a browser on this machine.
+- This is a **studio / desktop-window** game (PC/Xbox package runs the same page). There is **no DS ROM**: that needs
+  this open-world engine in C, and this machine has no BlocksDS/ARM toolchain.
+- Each borrowed system is one working verb, not a deep port: no kart items, no real audio (radio is station names), no
+  shoplifters in the diner queue, no dungeon under the museum.
+- Verified headlessly by `tests/test_getaway.js` (56 checks: car handling, job, shift, bout, farm, skate, race, fish,
+  puzzle, shrine, relics, faces, jump, levels, clock, template, tab wiring, tools). Not played in a browser here.

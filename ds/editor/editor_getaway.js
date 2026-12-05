@@ -7,10 +7,11 @@
  */
 function getawayData() {
     if (typeof NRGetaway === 'undefined') return null;
-    P.getaway = NRGetaway.normalise(P.getaway || {});
+    /* normalise once, then keep the same object, so every input in the tab edits the live project data */
+    if (!P.getaway || !Array.isArray(P.getaway.crops) || !Array.isArray(P.getaway.relics) || !P.getaway.colours) P.getaway = NRGetaway.normalise(P.getaway || {});
     P.arcade = P.arcade || { mode: 'getaway', cfg: P.getaway };
     P.arcade.mode = 'getaway'; P.arcade.cfg = P.getaway;
-    if (!P.genre) P.genre = 'open_world_3d';
+    if (!P.genre) P.genre = 'getaway';
     return P.getaway;
 }
 function getawayPreview(cfg, seed) {
@@ -34,7 +35,7 @@ function getawayTab(main) {
     }));
 
     box.append(el('h2', {}, '🌆 Getaway Valley'),
-        el('p', { class: 'hint' }, 'One open-world town assembled from the engines already in the studio: the car handling of Cruise / Richmond (kit/nrphys.js), the Wrestling 64 move table, the skate engine\'s trick values, the Convenience Store shift loop, ICW\'s walkable town and Moonlight Holler\'s crops. Everything below is the game; press Play and the same engine runs.'),
+        el('p', { class: 'hint' }, 'One open-world town assembled from the engines already in the studio: the car handling of Cruise / Richmond (kit/nrphys.js), the Wrestling 64 move table, the skate engine\'s trick values, the Convenience Store shift loop, ICW\'s walkable town and Moonlight Holler\'s crops, plus a street race, fishing, a crate puzzle, a shrine, twelve relics and named faces from the other games. Everything below is the game; press Play and the same engine runs.'),
         el('div', { class: 'row wrap' }, txt('Title', 'title', 30), num('Cash goal', 'goalCash', 50, 99999), num('Start cash', 'cash', 0, 9999), num('Seed', 'seed', 1, 99999), num('Day', 'day', 1, 99),
             el('label', {}, 'Police ', el('input', { type: 'checkbox', checked: cfg.police, onchange: e => { cfg.police = e.target.checked; dirty = true; getawayData(); } }))));
 
@@ -69,6 +70,40 @@ function getawayTab(main) {
         ])),
         el('p', { class: 'hint' }, 'Z on the plot plants, Z again waters, Z when it is grown harvests. Watered crops grow when the day turns (every two minutes).')));
 
+    /* the wider Notareal crossover: levels, race, fishing, puzzle, shrine and the town clock */
+    box.append(el('div', { class: 'builder' }, el('h3', {}, 'The rest of the universe'),
+        el('div', { class: 'row wrap' }, num('Day length (s)', 'dayLength', 30, 900), num('All relics bonus $', 'relicPay', 0, 9999),
+            el('span', { class: 'hint' }, 'Levels come from doing things (jobs, bouts, crops, relics); each level is +3% foot speed.')),
+        el('div', { class: 'row wrap' }, num('Race purse $', 'pay', 10, 9999, 1, cfg.race), num('Race timer (s)', 'seconds', 20, 300, 1, cfg.race)),
+        el('div', { class: 'row wrap' }, num('Fish price $', 'pay', 1, 999, 1, cfg.fish), num('Casts', 'tries', 1, 9, 1, cfg.fish), num('Bite window', 'window', .05, .4, .01, cfg.fish)),
+        el('div', { class: 'row wrap' }, num('Puzzle prize $', 'pay', 1, 999, 1, cfg.puzzle), num('Shrine cost $', 'cost', 1, 999, 1, cfg.shrine), num('Blessing speed', 'speed', 0, .5, .01, cfg.shrine)),
+        el('p', { class: 'hint' }, 'Race: at the garage in the car, X starts four checkpoints against a rival on the same handling table. Fishing: at the pond, Z when the float dips. Puzzle: at the museum, push three crates onto the plates. Shrine: X at the plaza sells a permanent speed blessing.')));
+
+    /* the relics and the faces: the names and lines that carry the other games into this town */
+    const textTable = (title, list, note) => {
+        const wrap = el('div', { class: 'builder' }, el('h3', {}, title), el('p', { class: 'hint' }, note));
+        list.forEach((q, i) => {
+            wrap.append(el('div', { class: 'row wrap' },
+                el('label', {}, '#' + (i + 1) + ' ', el('input', {
+                    value: q.name, maxlength: 24, style: 'width:150px',
+                    onchange: e => { q.name = e.target.value.slice(0, 24); dirty = true; getawayData(); }
+                })),
+                el('label', {}, 'line ', el('input', {
+                    value: q.line, maxlength: 120, style: 'width:min(100%,420px)',
+                    onchange: e => { q.line = e.target.value.slice(0, 120); dirty = true; getawayData(); }
+                }))));
+        });
+        return wrap;
+    };
+    box.append(textTable('The ' + cfg.relics.length + ' Notareal relics', cfg.relics, 'Each one is a keepsake from another engine, hidden on a road intersection. Picking one up pays XP and tells its line; all of them pay the relic bonus.'));
+    box.append(textTable('Faces you meet (' + cfg.cast.length + ')', cfg.cast, 'Each face stands somewhere in town; Z next to them speaks the line. Rename them and rewrite the lines freely.'));
+    box.append(el('div', { class: 'builder' }, el('h3', {}, 'Radio stations'),
+        el('div', { class: 'row wrap' }, ...cfg.radio.stations.map((sname, i) => el('label', {}, (i + 1) + ' ', el('input', {
+            value: sname, maxlength: 24, style: 'width:150px',
+            onchange: e => { cfg.radio.stations[i] = e.target.value.slice(0, 24); dirty = true; getawayData(); }
+        })))),
+        el('p', { class: 'hint' }, 'R in the car cycles these. No speaker on this screen, so the station name is the detail.')));
+
     /* colours */
     box.append(el('div', { class: 'builder' }, el('h3', {}, 'The town\'s look'),
         el('div', { class: 'row wrap' }, colour('Road', 'road'), colour('Pavement', 'walk'), colour('Buildings', 'build'), colour('Roofs', 'roof'), colour('Grass', 'grass'), colour('Marker', 'mark'))));
@@ -101,7 +136,7 @@ function getawayTab(main) {
     };
     raf = requestAnimationFrame(loop);
     preview.append(el('h3', {}, 'Play the whole valley here'), pc, pad,
-        el('p', { class: 'hint' }, 'Start outside the garage. Z gets in the car; drive to the plaza (centre of town) for a getaway job, the diner for a shift, the gym to fight, the park to skate, the farm to plant. The strip under the picture shows the six places so you can navigate.'));
+        el('p', { class: 'hint' }, 'Start outside the garage. Z gets in the car; X at the garage races a rival, R changes station. On foot: the plaza for a getaway job (X blesses at the shrine), the diner for a shift, the gym to fight, the park to skate, the farm to plant, the museum for the crate puzzle, the pond to fish. Space jumps, and the map in the strip shows the nine places and every relic still out there.'));
 
     box.append(preview, el('p', { class: 'hint' }, 'Honest limit: this is a studio / desktop-window game. A DS cartridge needs this open-world engine written in C, and this computer has no ARM toolchain, so no ROM is built here. The data is the game either way.'));
     main.append(box);

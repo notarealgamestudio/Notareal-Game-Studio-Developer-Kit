@@ -60,6 +60,12 @@ Still stand-ins: shooter_tps on PC / DS (first person; the frontier shooter is t
   exporting a file it cannot build.
 - Battle presentation: flat 2D on GBC/GBA, and a perspective arena (horizon, converging floor, monsters at
   depth) on DS/N64/PSX via `-DHAL_3D_BATTLE`.
+- Care layer (studio): `kit/nrmon_care.js` adds Monster Rancher's weekly drills, fatigue/stress, lifespan,
+  loyalty, training styles, combining and ranked tournaments, and Robopon's parts, software slots, battery
+  sparking and duds. Every number is editable in the Monsters tab's Care & training screen and played on the
+  Ranch bench; see `docs/MONSTER_RPG_REFERENCE.md`. It is project data (`P.mon.care`) and is **not** packed into
+  `NRGDATA1`: the cartridge keeps the collection and battle game, and the console ports have no training screens
+  yet, so a training game cannot be exported to a ROM.
 
 ## Arcade racer (N64): Cruise 64
 

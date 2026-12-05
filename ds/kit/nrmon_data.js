@@ -188,6 +188,72 @@
         ['Starborn', 9, 12, 100, 100, 100, 100, 10, 0, 0, 8, 9]
     ];
     D.SPECIES = D.SPECIES.concat(D.SPECIES2);
+    /* ------------------------------------------------------------------ care layer
+     * Trainer-side systems the collection RPG genre grew around, kept as ordinary data so every
+     * number is editable in the studio's Care tab:
+     *   - Monster Rancher: weekly drills that raise one stat, fatigue and stress that shorten a
+     *     monster's life, loyalty, training style (gentle = long life, spartan = fast gains), and
+     *     combining two monsters into a child that inherits part of the better parent.
+     *   - Robopon: one part per monster (flat stats plus RAM slots), software installed into those
+     *     slots as extra moves, and two batteries sparked together to create a new species.
+     * The battle maths (types, damage, catch odds, experience) stay identical to the cartridge
+     * engines in engine/monrpg/source/mon.c; this layer runs in the studio and is the specification
+     * the console ports follow.
+     */
+    const sid = n => { const i = D.SPECIES.findIndex(r => r[0] === n); return i < 0 ? 1 : i + 1; };
+    D.BATTERIES = [[1, 'Sun'], [2, 'Moon'], [3, 'Ion'], [4, 'Volt'], [5, 'Ember'], [6, 'Tide'], [7, 'Bloom'], [8, 'Frost'], [9, 'Gloom'], [10, 'Gleam']];
+    /* [id, name, stat, gain, energy cost, fatigue, stress, stat lost, amount lost] - the four light
+       drills (Monster Rancher) and four heavy ones that cost a second stat. */
+    D.DRILLS = [
+        [1, 'Sprint', 'spd', 3, 12, 8, 3, '', 0], [2, 'Sparring', 'atk', 3, 12, 8, 3, '', 0],
+        [3, 'Guard', 'def', 3, 12, 8, 3, '', 0], [4, 'Obstacle', 'hp', 4, 12, 8, 3, '', 0],
+        [5, 'Hill Run', 'spd', 6, 24, 18, 8, 'hp', 1], [6, 'Power Lift', 'atk', 6, 24, 18, 8, 'spd', 1],
+        [7, 'Stone Wall', 'def', 6, 24, 18, 8, 'atk', 1], [8, 'Endurance', 'hp', 7, 24, 18, 8, 'def', 1]
+    ];
+    /* [id, name, atk, def, spd, software slots, price] - a part is worn, not consumed (Robopon) */
+    D.PARTS = [
+        [1, 'Punch', 3, 0, 0, 1, 120], [2, 'Armgun', 5, 0, 1, 2, 320], [3, 'Shotgun', 7, -1, 0, 2, 560],
+        [4, 'Boots', 0, 1, 5, 1, 280], [5, 'Shell', 0, 6, -1, 1, 460], [6, 'Core', 2, 2, 2, 3, 900]
+    ];
+    /* [batteryA, batteryB, species] - sparking two batteries makes a Robopon (order does not matter) */
+    D.SPARKS = [
+        [1, 1, sid('Glimmoth')], [2, 2, sid('Gloomcap')], [1, 2, sid('Dawnhorn')],
+        [3, 3, sid('Zaptail')], [3, 4, sid('Voltail')], [4, 4, sid('Sparkit')],
+        [5, 5, sid('Cindlet')], [5, 6, sid('Steamlet')], [7, 7, sid('Spriggle')],
+        [8, 8, sid('Shiverlet')], [9, 9, sid('Wispuff')], [10, 10, sid('Sunbloom')],
+        [6, 6, sid('Dripling')], [2, 3, sid('Glowmite')], [5, 1, sid('Ashling')], [8, 6, sid('Mistral')]
+    ];
+    /* [speciesA, speciesB, child] - combining two monsters; an unlisted pair keeps speciesA's line */
+    D.COMBINES = [
+        [sid('Spriggle'), sid('Dripling'), sid('Puddlehop')],
+        [sid('Cindlet'), sid('Spriggle'), sid('Ashling')],
+        [sid('Dripling'), sid('Cindlet'), sid('Steamlet')],
+        [sid('Puffbat'), sid('Nibbit'), sid('Breezel')],
+        [sid('Thornlet'), sid('Emberpup'), sid('Snapvine')],
+        [sid('Frostnip'), sid('Cindlet'), sid('Ashling')],
+        [sid('Gloomcap'), sid('Wispuff'), sid('Mournbell')],
+        [sid('Zaptail'), sid('Breezel'), sid('Stormherd')]
+    ];
+    /* [id, name, foe level, entry fee, prize, three species] - the rank ladder of tournaments */
+    D.RANKS = [
+        [1, 'Rookie Cup', 10, 20, 400, [sid('Nibbit'), sid('Puffbat'), sid('Chirpet')]],
+        [2, 'Bronze Cup', 18, 60, 900, [sid('Thornlet'), sid('Pebblin'), sid('Mossling')]],
+        [3, 'Silver Cup', 28, 150, 2200, [sid('Riptide'), sid('Waxwretch'), sid('Widoweb')]],
+        [4, 'Champion Cup', 40, 300, 5000, [sid('Gloamking'), sid('The Hush'), sid('Starborn')]]
+    ];
+    /* every number the care layer reads, in one editable block */
+    D.CARE = {
+        style: 3,
+        styles: ['Doting', 'Fond', 'Soft', 'Even', 'Strict', 'Harsh', 'Spartan'],
+        fallbackSpecies: sid('Puffbat'),
+        rules: {
+            fatigueMax: 100, stressMax: 100, lifeStart: 150, lifeLossAt: 70, lifeLossPer: 35, stressWeight: 2,
+            weekFatigue: 5, weekStress: 2, restFatigue: 35, restStress: 18, feedStress: 12,
+            loyaltyStart: 50, loyaltyWin: 3, loyaltyLose: 2, combineInherit: 0.55, combineKeep: 0.75,
+            sparkLevel: 5, tournamentFee: 30
+        },
+        drills: D.DRILLS, parts: D.PARTS, sparks: D.SPARKS, combines: D.COMBINES, ranks: D.RANKS, batteries: D.BATTERIES
+    };
     /* Moves: [name (<=7), type, power, accuracy, pp, effect, amount]
      * effect 0 damage, 1 lower foe atk, 2 lower foe def, 3 heal self, 4 drain half, 5 hits twice,
      * 6 high crit, 7 poison, 8 raise own def, 9 raise own atk, 10 raise own spd, 11 lower foe spd */

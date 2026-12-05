@@ -545,3 +545,26 @@ Not verified / limits: Cruise 64 (libdragon rdpq) stays blank because the bundle
 
 ## ROM status audit (2026-12-01)
 Every shipped ROM and every DS template export was booted and read. Result and work order: `docs/ROM_STATUS.md`. Bare engines (data length 0) show NO GAME DATA/blank; Sigil ships as the old workstation, not the 3D Hollow; many templates are starters or boot the wrong engine; Evolution stages II-V have data/editor but no ROM. New: `tests/template_rom_build.py`, `tests/template_rom_boot.py`; knowledge entries bare-engine-no-game-data, rom-audit-method, template-routing-starters, repo-collab-pitfalls, evolution-game-status, n64-cpu-framebuffer-flush, n64-title-start-freeze, cruise64-cpu-mode. NOT done: any of the work-order items.
+
+## v1.86 - monster RPG care layer (Monster Rancher + Robopon systems, Pokémon maths)
+
+Done: new `kit/nrmon_care.js` with the raising half of the collection RPG, from the three series' own rules.
+Monster Rancher: a week per action, eight drills (four light, four heavy that cost a second stat), the seven
+training styles, fatigue/stress with a Lifespan Index (`fatigue + stress x 2`, safe line 70, extra weeks lost
+past it), loyalty-driven slacking, condition words, combining two monsters into a recipe child that inherits
+level and trained stats, and a four-rank tournament ladder with entry fees and prizes. Robopon: one part per
+monster carrying flat stats and software slots, software installed into those slots as extra moves, ten
+batteries, sixteen spark recipes and a dud species for incompatible pairs. Pokémon: battles, catching,
+experience and evolution reuse the cartridge engine's own arithmetic (same damage formula, type wheel, catch
+odds and per-level cost). All of it is `P.mon.care` project data with defaults in `kit/nrmon_data.js`; the
+Monsters tab gained Care & training (rules, drills, parts, sparking, combining, tournaments, a preflight) and
+Ranch bench (a live run: train, rest, feed, equip, install, fight route encounters with balls, spark, combine,
+heal, enter tournaments, ledger). `docs/MONSTER_RPG_REFERENCE.md` records the mechanics, the numbers and the
+sources. `tests/test_moncare.js` is 17 checks; `test_monrpg` still passes; care data is deliberately not packed,
+so cartridge builds are the same size (a test asserts it).
+
+Honest limits: the care layer is studio-only - the console engines have no training, parts, sparking, combining
+or tournament screens, so none of it can be exported to a ROM yet; that needs C work and an ARM/BlocksDS/
+libnds toolchain this machine does not have. Only the first species type is used in damage (as in mon.c), status
+is poison only, and `lifeStart` is 150 weeks rather than the real games' 250+. The new tabs and the bench have
+not been clicked in a browser here (no browser session); the bundle was rebuilt and its syntax checked.

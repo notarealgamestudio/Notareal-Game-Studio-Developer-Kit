@@ -80,6 +80,9 @@
             trainers: D.TRAINERS.map(r => ({ id: r[0], name: r[1], cls: r[2], team: r[3].map(t => ({ species: t[0], lv: t[1] })), ai: r[4], reward: r[5], before: r[6], after: r[7] })),
             items: D.ITEMS.map(r => ({ id: r[0], name: r[1], kind: r[2], price: r[3], effect: r[4], amount: r[5] })),
             story: D.STORY.map(s => Object.assign({}, s)),
+            /* the care layer (training, parts, sparking, combining, tournaments) is studio data: the
+               cartridge engines carry the collection and battle game, the studio plays the raising game */
+            care: M.careDefaults(),
             flags: { crests: 0, badges: 0, seen: {}, caught: {} }
         }, over || {});
     };
@@ -91,10 +94,29 @@
         const m = P.mon;
         for (const k of ['monsters', 'moves', 'towns', 'routes', 'hidden', 'gates', 'trainers', 'items', 'story']) if (!Array.isArray(m[k])) m[k] = base[k];
         for (const k of ['title', 'author', 'player', 'intro', 'blurb', 'rival', 'villain']) if (m[k] == null) m[k] = base[k];
+        if (!m.care || typeof m.care !== 'object') m.care = base.care;
+        else for (const k of ['drills', 'parts', 'sparks', 'combines', 'ranks', 'batteries', 'styles']) if (!Array.isArray(m.care[k])) m.care[k] = base.care[k];
+        if (m.care.rules == null || typeof m.care.rules !== 'object') m.care.rules = base.care.rules;
+        if (m.care.style == null) m.care.style = base.care.style;
+        if (m.care.fallbackSpecies == null) m.care.fallbackSpecies = base.care.fallbackSpecies;
         if (m.startTown == null) m.startTown = base.startTown;
         if (m.dexGoal == null) m.dexGoal = 151;
         if (m.money == null) m.money = 500;
         return m;
+    };
+    /* a fresh, independent copy of the care layer's numbers (training, parts, sparking, tournaments) */
+    M.careDefaults = function () {
+        const c = D.CARE;
+        return {
+            style: c.style, styles: c.styles.slice(), fallbackSpecies: c.fallbackSpecies,
+            rules: Object.assign({}, c.rules),
+            drills: c.drills.map(r => ({ id: r[0], name: r[1], stat: r[2], gain: r[3], cost: r[4], fatigue: r[5], stress: r[6], drop: r[7], dropAmt: r[8] })),
+            parts: c.parts.map(r => ({ id: r[0], name: r[1], atk: r[2], def: r[3], spd: r[4], slots: r[5], price: r[6] })),
+            sparks: c.sparks.map(r => ({ a: r[0], b: r[1], species: r[2] })),
+            combines: c.combines.map(r => ({ a: r[0], b: r[1], species: r[2] })),
+            ranks: c.ranks.map(r => ({ id: r[0], name: r[1], level: r[2], fee: r[3], prize: r[4], species: r[5].slice() })),
+            batteries: c.batteries.map(r => ({ id: r[0], name: r[1] }))
+        };
     };
     /* three moves per species, chosen from the move table by type when the user has not picked any */
     M.movesFor = function (sp, moves) {

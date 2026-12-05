@@ -6,7 +6,13 @@
  * the trainers' teams and dialogue, and the story beats. Every change is stored in P.mon and packed by
  * NRMon into the same block the GBC, GBA, DS, N64 and PlayStation engines read.
  */
-const MON_UI = { tab: 'mon', sel: 0, town: 0, route: 0, hide: 0, gate: 0, tr: 0, story: 0 };
+const MON_UI = { tab: 'mon', sel: 0, town: 0, route: 0, hide: 0, gate: 0, tr: 0, story: 0, party: 0 };
+/* the ranch bench keeps a live run between renders, so a drill, a spark and a tournament are one story */
+let MON_RUN = null;
+function monCareRun() {
+    if (!MON_RUN || MON_RUN.project !== P) MON_RUN = { project: P, run: NRMonCare.newRun(P, 7) };
+    return MON_RUN.run;
+}
 function monData() { return NRMon.normalize(P); }
 function monTouch() { dirty = true; }
 function monField(label, value, onchange, type) {
@@ -47,9 +53,10 @@ function monPreviewCanvas(canvas, m) {
 }
 function monTab(main) {
     const m = monData(), box = el('div', { class: 'pane' });
-    const tabs = [['mon', 'Monsters'], ['town', 'Towns'], ['route', 'Routes'], ['hide', 'Hidden areas'], ['gate', 'Gates'], ['tr', 'Trainers'], ['story', 'Story'], ['export', 'Export & check']];
+    const tabs = [['mon', 'Monsters'], ['town', 'Towns'], ['route', 'Routes'], ['hide', 'Hidden areas'], ['gate', 'Gates'], ['tr', 'Trainers'], ['story', 'Story'], ['care', 'Care & training'], ['ranch', 'Ranch bench'], ['export', 'Export & check']];
     box.append(el('h2', {}, '👾 Monsters: the collection RPG'),
         el('p', { class: 'hint' }, 'Hollow Chorus is one game on five consoles: Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 64 and PlayStation. 151 species, eight towns, sixteen roads, four places nobody maps, gates that hold you back until a crest or a key item, and a story in twelve beats. Change anything below and every console build follows.'),
+        el('p', { class: 'hint' }, 'Care & training is the raising layer the genre grew on: Monster Rancher \u2019s weekly drills, fatigue, stress, lifespan, loyalty and combining; Robopon \u2019s parts, software slots and battery sparking; Pokémon \u2019s own damage, catch and evolution maths. Cartridges carry the collection and battle game; the ranch bench plays the raising game with the same numbers.'),
         el('div', { class: 'row wrap' }, ...tabs.map(([id, name]) => el('button', { class: 'mini ' + (MON_UI.tab === id ? '' : 'alt'), onclick: () => { MON_UI.tab = id; renderAll(); } }, name))),
         el('div', { class: 'row wrap' }, monField('Title', m.title, v => { m.title = v; P.meta = P.meta || {}; P.meta.title = v; }), monField('Author', m.author, v => m.author = v),
             monField('Player', m.player, v => { m.player = v; }), monField('Dex goal', m.dexGoal, v => m.dexGoal = v, 'number'), monField('Start money', m.money, v => m.money = v, 'number'),
@@ -133,6 +140,105 @@ function monTab(main) {
             monField('Flag', s.flag, v => s.flag = v, 'number'),
             monSelect('Kind', s.kind, Object.keys(NRMon.KIND).filter(k => k !== 'none'), v => s.kind = v),
             el('label', { style: 'flex:1' }, el('input', { value: s.text || '', style: 'width:100%', onchange: e => { s.text = e.target.value; monTouch(); } }))));
+    }
+    if (MON_UI.tab === 'care') {
+        const c = m.care, R = c.rules, statOpts = (typeof NRMonCare !== 'undefined' ? NRMonCare.STATS : ['hp', 'atk', 'def', 'spd']).map(k => [k, ({ hp: 'HP', atk: 'Attack', def: 'Defence', spd: 'Speed' })[k]]);
+        body.append(el('p', { class: 'hint' }, 'Everything here is played on the Ranch bench and stored with the project. Drills, parts, batteries, recipes and prizes are all data: add, rename, renumber or remove a row and the bench follows.'));
+        if (typeof NRMonCare === 'undefined') body.append(el('p', { class: 'hint' }, 'The care module is not in this build of the studio.'));
+        else {
+            const v = NRMonCare.verify(P);
+            body.append(el('div', {}, ...v.checks.map(ch => el('div', { class: 'row', style: 'padding:1px 0' },
+                el('span', { style: 'width:18px' }, { pass: '✅', warn: '⚠️', fail: '❌' }[ch.status] || '•'),
+                el('b', { style: 'margin-right:8px' }, ch.label), el('span', { class: 'hint' }, ch.detail)))));
+        }
+        body.append(el('h3', {}, 'Rules'),
+            el('div', { class: 'row wrap' },
+                monSelect('Training style', c.style, c.styles.map((n, i) => [i, n]), x => c.style = +x),
+                monField('Life (weeks)', R.lifeStart, x => R.lifeStart = x, 'number'),
+                monField('Safe stress line', R.lifeLossAt, x => R.lifeLossAt = x, 'number'),
+                monField('Extra weeks per', R.lifeLossPer, x => R.lifeLossPer = x, 'number'),
+                monField('Stress weight', R.stressWeight, x => R.stressWeight = x, 'number'),
+                monField('Rest fatigue', R.restFatigue, x => R.restFatigue = x, 'number'),
+                monField('Rest stress', R.restStress, x => R.restStress = x, 'number'),
+                monField('Combining inherits %', Math.round(R.combineInherit * 100), x => R.combineInherit = x / 100, 'number'),
+                monField('Combining keeps level %', Math.round(R.combineKeep * 100), x => R.combineKeep = x / 100, 'number'),
+                monField('Spark level', R.sparkLevel, x => R.sparkLevel = x, 'number'),
+                monField('Tournament fee', R.tournamentFee, x => R.tournamentFee = x, 'number'),
+                monSelect('Dud species', c.fallbackSpecies, monSpeciesList(), x => c.fallbackSpecies = +x)));
+        body.append(el('h3', {}, 'Drills'), el('p', { class: 'hint' }, 'Light drills raise one stat. A drill with a stat in \u201cCosts\u201d is a heavy drill: it takes that much back. Fatigue and stress are what shorten a life.'),
+            el('div', { style: 'max-height:280px;overflow:auto' }, ...c.drills.map(d => el('div', { class: 'row wrap', style: 'border-bottom:1px solid #26262e;padding:4px 0' },
+                monField('Name', d.name, x => d.name = x.slice(0, 10)), monSelect('Trains', d.stat, statOpts, x => d.stat = x),
+                monField('Gain', d.gain, x => d.gain = x, 'number'), monField('Fatigue', d.fatigue, x => d.fatigue = x, 'number'),
+                monField('Stress', d.stress, x => d.stress = x, 'number'),
+                monSelect('Costs', d.drop || '', [['', '(nothing)'], ...statOpts], x => d.drop = x),
+                monField('By', d.dropAmt, x => d.dropAmt = x, 'number'),
+                el('button', { class: 'alt', onclick: () => { c.drills.splice(c.drills.indexOf(d), 1); monTouch(); renderAll(); } }, 'Remove')))),
+            el('button', { class: 'alt', onclick: () => { c.drills.push({ id: Math.max(0, ...c.drills.map(x => x.id)) + 1, name: 'Drill', stat: 'hp', gain: 3, cost: 12, fatigue: 8, stress: 3, drop: '', dropAmt: 0 }); monTouch(); renderAll(); } }, '+ Drill'));
+        body.append(el('h3', {}, 'Parts and software'), el('p', { class: 'hint' }, 'A part is worn: it adds stats and holds that many extra moves (software) from the move table and the species\u2019 own pool.'),
+            el('div', { style: 'max-height:220px;overflow:auto' }, ...c.parts.map(p => el('div', { class: 'row wrap', style: 'border-bottom:1px solid #26262e;padding:4px 0' },
+                monField('Name', p.name, x => p.name = x.slice(0, 10)), monField('Atk', p.atk, x => p.atk = x, 'number'),
+                monField('Def', p.def, x => p.def = x, 'number'), monField('Spd', p.spd, x => p.spd = x, 'number'),
+                monField('Software slots', p.slots, x => p.slots = x, 'number'), monField('Price', p.price, x => p.price = x, 'number'),
+                el('button', { class: 'alt', onclick: () => { c.parts.splice(c.parts.indexOf(p), 1); monTouch(); renderAll(); } }, 'Remove')))),
+            el('button', { class: 'alt', onclick: () => { c.parts.push({ id: Math.max(0, ...c.parts.map(x => x.id)) + 1, name: 'Part', atk: 2, def: 0, spd: 0, slots: 1, price: 200 }); monTouch(); renderAll(); } }, '+ Part'));
+        body.append(el('h3', {}, 'Sparking'), el('p', { class: 'hint' }, 'Two batteries make a monster (Robopon 2). An unlisted pair wakes the dud species.'),
+            el('div', { style: 'max-height:200px;overflow:auto' }, ...c.sparks.map(s => el('div', { class: 'row wrap', style: 'border-bottom:1px solid #26262e;padding:4px 0' },
+                monSelect('Battery', s.a, c.batteries.map(b => [b.id, b.name]), x => s.a = +x),
+                monSelect('+', s.b, c.batteries.map(b => [b.id, b.name]), x => s.b = +x),
+                monSelect('=' , s.species, monSpeciesList(), x => s.species = +x),
+                el('button', { class: 'alt', onclick: () => { c.sparks.splice(c.sparks.indexOf(s), 1); monTouch(); renderAll(); } }, 'Remove')))),
+            el('button', { class: 'alt', onclick: () => { c.sparks.push({ a: c.batteries[0].id, b: c.batteries[0].id, species: 1 }); monTouch(); renderAll(); } }, '+ Recipe'));
+        body.append(el('h3', {}, 'Combining'), el('p', { class: 'hint' }, 'Two monsters combine into a child (Monster Rancher). An unlisted pair keeps the first parent\u2019s line.'),
+            el('div', { style: 'max-height:200px;overflow:auto' }, ...c.combines.map(s => el('div', { class: 'row wrap', style: 'border-bottom:1px solid #26262e;padding:4px 0' },
+                monSelect('Parent', s.a, monSpeciesList(), x => s.a = +x),
+                monSelect('+', s.b, monSpeciesList(), x => s.b = +x),
+                monSelect('= child', s.species, monSpeciesList(), x => s.species = +x),
+                el('button', { class: 'alt', onclick: () => { c.combines.splice(c.combines.indexOf(s), 1); monTouch(); renderAll(); } }, 'Remove')))),
+            el('button', { class: 'alt', onclick: () => { c.combines.push({ a: 1, b: 1, species: 1 }); monTouch(); renderAll(); } }, '+ Recipe'));
+        body.append(el('h3', {}, 'Tournaments'), el('p', { class: 'hint' }, 'Each rank is three fights at that level. Winning pays the prize and opens the next rank.'),
+            el('div', { style: 'max-height:240px;overflow:auto' }, ...c.ranks.map(r => el('div', { class: 'row wrap', style: 'border-bottom:1px solid #26262e;padding:4px 0' },
+                monField('Name', r.name, x => r.name = x.slice(0, 14)), monField('Foe level', r.level, x => r.level = x, 'number'),
+                monField('Fee', r.fee, x => r.fee = x, 'number'), monField('Prize', r.prize, x => r.prize = x, 'number'),
+                ...(r.species || []).slice(0, 3).map((sp, i) => monSelect('Foe ' + (i + 1), sp, monSpeciesList(), x => r.species[i] = +x)),
+                el('button', { class: 'alt', onclick: () => { c.ranks.splice(c.ranks.indexOf(r), 1); monTouch(); renderAll(); } }, 'Remove')))),
+            el('button', { class: 'alt', onclick: () => { c.ranks.push({ id: Math.max(0, ...c.ranks.map(x => x.id)) + 1, name: 'Cup', level: 20, fee: 80, prize: 1200, species: [1, 2, 3] }); monTouch(); renderAll(); } }, '+ Rank'));
+    }
+    if (MON_UI.tab === 'ranch') {
+        if (typeof NRMonCare === 'undefined') { body.append(el('p', { class: 'hint' }, 'The care module is not in this build of the studio.')); }
+        else {
+            const run = monCareRun(), rules = m.care.rules;
+            const idx = Math.min(MON_UI.party | 0, Math.max(0, run.party.length - 1)); MON_UI.party = idx;
+            const mon = run.party[idx];
+            body.append(el('p', { class: 'hint' }, 'A week at a time, like a ranch game: train, rest, feed, equip, spark, combine, fight and enter tournaments. Lifespan only moves forward, so a monster trained hard has fewer weeks left. This bench uses the project\u2019s own species, moves, items and numbers.'));
+            body.append(el('div', { class: 'row wrap' }, ...run.party.map((p, i) => el('button', { class: 'mini ' + (i === idx ? '' : 'alt'), onclick: () => { MON_UI.party = i; renderAll(); } }, 'Party ' + (i + 1) + ': ' + NRMonCare.name(P, p.species) + ' lv' + p.level)),
+                el('button', { class: 'alt', onclick: () => { MON_RUN = null; renderAll(); } }, 'New run')));
+            if (mon) {
+                const part = NRMonCare.part(P, mon.part);
+                body.append(el('div', { class: 'row wrap', style: 'gap:10px' },
+                    el('b', {}, NRMonCare.name(P, mon.species) + ' lv' + mon.level),
+                    el('span', {}, 'HP ' + mon.hp + '/' + mon.maxhp), el('span', {}, 'ATK ' + mon.atk), el('span', {}, 'DEF ' + mon.def), el('span', {}, 'SPD ' + mon.spd),
+                    el('span', { class: 'hint' }, 'EXP ' + mon.exp + '/' + (mon.level * 24) + ' \u00b7 part ' + (part ? part.name : 'none') + ' \u00b7 software ' + (mon.software || []).length + '/' + (part ? part.slots : 0))));
+                body.append(el('div', { class: 'row wrap' },
+                    el('b', {}, 'Fatigue ' + mon.fatigue + ' \u00b7 Stress ' + mon.stress + ' \u00b7 Life ' + mon.life + ' weeks \u00b7 Loyalty ' + mon.loyalty),
+                    el('span', { class: 'hint' }, NRMonCare.condition(P, mon) + ' (life index ' + NRMonCare.lifeIndex(P, mon) + '; the safe line is ' + rules.lifeLossAt + ')' )));
+                body.append(el('div', { class: 'row wrap' },
+                    ...m.care.drills.map(d => el('button', { class: 'alt', onclick: () => { NRMonCare.train(P, run, idx, d.id); renderAll(); } },
+                        d.name + ' +' + d.gain + ' ' + ({ hp: 'HP', atk: 'ATK', def: 'DEF', spd: 'SPD' })[d.stat] + (d.drop ? ' \u2212' + d.dropAmt : '') + ' (' + d.fatigue + 'f)')),
+                    el('button', { onclick: () => { NRMonCare.rest(P, run, idx); renderAll(); } }, 'Rest a week'),
+                    el('button', { class: 'alt', onclick: () => { const it = (m.items || []).find(i => i.kind === 1); if (it) NRMonCare.feed(P, run, idx, it.id); renderAll(); } }, 'Feed'),
+                    el('button', { class: 'alt', onclick: () => { const p = m.care.parts.find(x => (run.parts[x.id] || 0) > 0); if (p) NRMonCare.equip(P, run, idx, p.id); renderAll(); } }, 'Equip a part'),
+                    el('button', { class: 'alt', onclick: () => { const mv = (m.moves || [])[0]; if (mv) NRMonCare.install(P, run, idx, mv.id); renderAll(); } }, 'Install software'),
+                    el('button', { class: 'alt', onclick: () => { const enc = (m.routes[0] && m.routes[0].enc) || []; const e = enc[0] || { species: 1, lv: 5 }; const ball = (m.items || []).find(i => i.kind === 0); NRMonCare.encounter(P, run, idx, { species: e.species, level: e.lv || 5 }, { ballId: ball && ball.id, catchBelow: .4 }); renderAll(); } }, 'Battle a wild monster'),
+                    el('button', { onclick: () => { NRMonCare.tournament(P, run, idx); renderAll(); } }, 'Enter the ' + (((m.care.ranks[run.rank] || {}).name) || 'tournament'))));
+            }
+            body.append(el('div', { class: 'row wrap' }, ...m.care.batteries.map(b => el('span', { class: 'hint' }, b.name + ' \u00d7' + (run.battery[b.id] || 0)))),
+                el('div', { class: 'row wrap' },
+                    el('button', { class: 'alt', onclick: () => { const bs = m.care.batteries.filter(b => (run.battery[b.id] || 0) > 0); if (bs.length) NRMonCare.spark(P, run, bs[0].id, bs[1] ? bs[1].id : bs[0].id); renderAll(); } }, 'Spark two batteries'),
+                    el('button', { class: 'alt', onclick: () => { if (run.party.length >= 2) NRMonCare.combine(P, run, 0, 1); renderAll(); } }, 'Combine party 1 + 2'),
+                    el('button', { class: 'alt', onclick: () => { NRMonCare.healAll(P, run); renderAll(); } }, 'Heal the party')));
+            body.append(el('p', { class: 'hint' }, 'Week ' + run.week + ' \u00b7 ' + run.money + ' gold \u00b7 rank ' + (run.rank + 1) + ' of ' + m.care.ranks.length + ' \u00b7 ' + run.wins + ' wins, ' + run.losses + ' losses \u00b7 ' + Object.keys(run.dex.caught).length + ' caught, ' + Object.keys(run.dex.seen).length + ' seen \u00b7 ' + run.box.length + ' in the box, ' + run.retired.length + ' retired'));
+            body.append(el('pre', { style: 'max-height:260px;overflow:auto;font-size:12px;line-height:1.45;white-space:pre-wrap' }, run.log.slice(-16).join('\n')));
+        }
     }
     if (MON_UI.tab === 'export') {
         const v = NRMon.verify(P);

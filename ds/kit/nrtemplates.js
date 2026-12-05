@@ -35,6 +35,7 @@
     };
     STEPS.fps = STEPS.arcade;     STEPS.skate = ['Press Play and skate in 3D: Up pushes, Left/Right steer, Down brakes, hold Z then release to ollie, X flips (chain X), C grabs or grinds, Left/Right spins in the air.', 'Make it yours in the Arcade tab: pushing cadence, air control, spin speed, landing window, 3D park look, skater body, goals and the full trick book (names, points, new moves).', 'Export the DS ROM (real 3D park) or the PC / Xbox page. Other consoles play it in the studio but have no native skate ROM yet.'];
     STEPS.race = ['Open Levels: the track is already built (road, kerbs, checkpoints). Paint your own road, move the start, rivals and checkpoints.', 'Pick your console on the top bar: the PlayStation and Nintendo 64 versions drive in 3D, the others from above.', 'Export a ROM (or the PC / Xbox package with the 3D road).'];
+    STEPS.getaway = ['Press Play: you start outside the garage. Z gets in the car, Up/Down drive, C handbrake.', 'Take a getaway job on the plaza: reach the marker before the timer, then lose the police that follow.', 'Between jobs: clock in at the diner (Z in the green), fight the gym wrestler (jab, slam, stunner), or skate the park (Z ollie, X flip, grind the rails, Z at the park to bank the points).', 'Plant and water crops on the farm plot; watered crops grow when the day turns. Reach the cash goal to clear the valley.'];
     /* the studio's own named games: they sit in front of the catalogue in the Templates tab and build a whole
      * project (title screen, campaign levels, enemies, weapons, cast, timeline) in one click. */
     const EXTRA = [{
@@ -54,6 +55,13 @@
         about: 'A modern military war campaign: a title screen, four story missions (clear the compound, wipe out the hangar garrison, recover the black file, take the command post) and a zombie finale, with a briefing before each one. Each mission runs through four named areas (beach landing, compound gate, courtyard, extraction...) and Bmac starts it with his fists: jab, cross, uppercut, hook kick, low sweep, low kick, knee launcher and throw, with a juggle bonus on a launched enemy, until he walks over the pistol, magnum, SMG, rifle, AK, DMR, LMG, shotgun or sniper lying in the area. He carries one armour ability (sprint, active camo, jet pack, armour lock, drop shield, hologram or evade, fired with Q) and climbs a killstreak ladder (UAV, care package, sentry gun, napalm strike, chopper gunner, attack dogs, spent with R) and three perk slots chosen before each mission (lightweight, scavenger, hardline, flak jacket, second chance, marathon), with regenerating shields, strafing, jumping and crouching; Sgt. Ruiz and Doyle fight beside you and Colonel Kane commands the enemy at the command post. The four are edited in Characters; the ability, the perks, the ladder and every strike are edited in the Arcade tab.',
         note: 'Runs in the Arcade tab and exports as a DS ROM or PC page. Change the title, health, mission, rounds and colours in the Arcade tab; the cast is in Characters.',
         runs: RUNS.fps, tab: TABS.fps, steps: STEPS.fps, learnsFrom: ['squad campaigns', 'shielded movement', 'named mission areas'], controls: 'Up/Down move, Left/Right turn (Shift strafes), Space jump, Ctrl crouch, Z fire / jab, X reload / kick (Up+Z uppercut, Down+X sweep, Z+X throw), V melee, C swap weapon / block, Up+Down grenade, walk over a weapon to pick it up'
+    }, {
+        id: 'getaway_valley', name: 'Getaway Valley', family: 'Open world', engine: 'arcade', kind: 'getaway',
+        about: 'One open-world town built out of six engines the studio already had. You start outside a garage with a car whose handling comes from the city-driving table (kit/nrphys.js), take timed getaway jobs across town and lose the police that follow; clock in at the diner for a shift (the Convenience Store loop); fight the gym\'s wrestler with three moves taken from the Wrestling 64 move table (jab, body slam, stunner and a spirit meter); skate the park on a board that pays out the skate engine\'s trick values; and grow Moonlight Holler\'s turnips, pumpkins and carrots on a plot at the edge of town. Cash is the goal; the town, the six places, the crops, the car and every number are data in the Getaway tab.',
+        note: 'Plays in the studio and the desktop window now: the town is walkable on foot, drivable by car, skatable, and all six loops pay cash toward the goal. The DS cartridge needs this open-world engine ported to C; that is not built here (no ARM toolchain on this computer). Every number, colour, car and crop is edited in the Getaway tab.',
+        runs: ['Studio / desktop window (plays now)', 'PC / Xbox package (same page)', 'DS ROM (needs the open-world engine ported - not built on this computer)'],
+        tab: 'getaway', steps: STEPS.getaway, learnsFrom: ['open city streets', 'getaway driving', 'wrestling moves', 'skate trick scoring', 'job shifts', 'farm crops'],
+        controls: 'Up/Down walk or drive, Left/Right turn, C sprint or handbrake, Z act (enter car, clock in, fight, plant, ollie), X wrestle slam or skate flip, V board or get out'
     }];
     T.all = () => EXTRA.concat(catalog().map(g => { const m = MAP[g.id] || ['arcade', 'shmup']; return { id: g.id, name: g.name, family: g.family, about: g.about, engine: m[0], kind: m[1], note: m[2] || '', runs: m[1] === 'combat' ? ['DS ROM (3D road)', 'Nintendo 64 (3D road)', 'PlayStation (3D road)', 'PC / Xbox package', 'Desktop window'] : m[1] === 'basketball' ? ['PC / Xbox package', 'Desktop window', 'Super Nintendo (SNES ROM)'] : m[1] === 'baseball' ? ['PC / Xbox package', 'Desktop window'] : m[1] === 'store3d' ? ['PC / Xbox package (3D)', 'Desktop window', 'Nintendo 64 (3D)', 'PlayStation (3D)'] : RUNS[m[0]], tab: TABS[m[0]], steps: STEPS[m[0]], learnsFrom: (g.systems || []).slice(0, 6), controls: g.controls || '' }; }));
     T.ids = () => catalog().map(g => g.id); T.get = id => T.all().find(t => t.id === id) || T.all()[0];
@@ -134,6 +142,13 @@
             if (H) { const C = H.defaults(); P.level3d = H.level(C); P.arcade = { mode: 'sandbox3d', cfg: { title: 'The Hollow', theme: 'space', camera: 'third' } }; P.genre = 'platformer_3d'; }
             return { engine: 'music', tab: 'sigil', template: t, project: P };
         }
+        if (t.kind === 'getaway') {
+            const D = node ? require('./nr3d_getaway.js') : root.NRGetaway, Pg = cl(base);
+            Pg.meta.title = title; Pg.genre = 'open_world_3d'; Pg.theme = theme; Pg.levels = [];
+            Pg.getaway = D.normalise(Object.assign({}, D.DEFAULT(), { title, seed: o.seed || 7 }));
+            Pg.arcade = { mode: 'getaway', cfg: Pg.getaway }; if (o.console) Pg.console = o.console;
+            return { engine: 'arcade', tab: 'getaway', template: t, project: Pg, note: 'Getaway Valley: an open-world town where the car handling, the wrestling moves, the skate tricks, the job shift and the farm all pay into one cash goal. Play it in the studio; the Getaway tab edits every number, the car, the crops and the colours.' };
+        }
         P.arcade = { mode: t.kind, cfg: Object.assign({}, Arcade.DEFAULTS[t.kind], { title, color: col[0], color2: col[1] }, id === 'snowboarding' ? { sport: 'snow' } : id === 'bmx' ? { sport: 'bmx' } : {}) }; if (o.console) P.console = o.console; return { engine: t.engine, tab: 'arcade', template: t, project: P };
     };
     /* Every applied template carries its timeline. The studio's template screen used to add it after the fact, which left
@@ -142,12 +157,12 @@
     /* A template starts from the current project so it keeps its art and music, but it must not keep the previous
      * project's engine data. Otherwise a fighting or puzzle game applied over a platformer still has levels and Play
      * falls back to the 2D engine. Keep only the fields the new engine actually owns. */
-    const ENGINE_FIELDS = ['levels', 'kit', 'miniMode', 'arcade', 'world', 'worldTilesets', 'fight', 'wrestle', 'puzzle', 'race', 'sigil', 'bracelet', 'godsim', 'moonlight', 'dsgame', 'coloring', 'level3d', 'cast', 'berea', 'money', 'pzStaple', 'rpg'];
+    const ENGINE_FIELDS = ['levels', 'kit', 'miniMode', 'arcade', 'world', 'worldTilesets', 'fight', 'wrestle', 'puzzle', 'race', 'sigil', 'bracelet', 'godsim', 'moonlight', 'dsgame', 'coloring', 'level3d', 'cast', 'berea', 'money', 'pzStaple', 'rpg', 'getaway'];
     const KEEP = {
         side2d: ['levels', 'kit'], race: ['levels', 'race', 'arcade', 'miniMode'], fps: ['arcade', 'miniMode'], fps3d: ['levels', 'miniMode'],
         rpgmini: ['levels', 'world', 'worldTilesets', 'miniMode', 'rpg'], world: ['world', 'worldTilesets'],
         fight: ['fight', 'wrestle'], puzzle: ['puzzle'],
-        arcade: ['arcade', 'level3d', 'cast', 'berea', 'money', 'pzStaple', 'bracelet'],
+        arcade: ['arcade', 'level3d', 'cast', 'berea', 'money', 'pzStaple', 'bracelet', 'getaway'],
         skate: ['arcade'], music: ['sigil', 'level3d', 'arcade'], bracelet: ['bracelet', 'level3d', 'arcade'],
         godsim: ['godsim', 'level3d', 'arcade'], moonlight: ['moonlight'], dsgame: ['dsgame'], cruise64: ['race'], coloring: ['coloring', 'arcade']
     };

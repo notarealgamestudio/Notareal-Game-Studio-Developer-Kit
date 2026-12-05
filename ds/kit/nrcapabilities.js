@@ -52,6 +52,7 @@
         { id: 'berea', label: 'Berea wasteland RPG: campaign, settlement, quests', tab: 'berea', fn: 'bereaTab', ai: ['berea_validate', 'berea_simulate', 'berea_apply_real', 'berea_build', 'berea_quest_check'] },
         { id: 'frontier', label: 'Frontier western shooter', tab: 'frontier', fn: 'frontierTab', ai: ['project_set'] },
         { id: 'mhgb', label: 'Moonlight Holler dialogue', tab: 'mhgb', fn: 'mhgbTab', ai: ['kit_texts', 'kit_set_text'] },
+        { id: 'getaway', label: 'Getaway Valley: the open-world town where the car, wrestling, skate, job and farm loops pay into one goal', tab: 'getaway', fn: 'getawayTab', ai: ['getaway_data', 'getaway_set'] },
         { id: 'chars', label: 'The shared cast (characters)', tab: 'chars', fn: 'charsTab', ai: ['project_set', 'kit_set_sprite', 'character_list', 'character_set'] },
         { id: 'art', label: 'Art: image converter, sprite sheets, and the per-console art doctrine (textures, ground/wall/building tiles, pre-rendered art)', tab: 'art', fn: 'artTab', ai: ['kit_set_sprite', 'asset_convert', 'art_knowledge', 'art_prompt', 'art_bake'] },
         { id: 'gfx', label: 'Graphics: upgrade art, make 3D textures', tab: 'gfx', fn: 'gfxTab', ai: ['recipe_apply', 'asset_convert'] },

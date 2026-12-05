@@ -281,6 +281,67 @@ const near = (pal, hex) => {
 W.nearestTrunks = hex => near(W.TRUNKS, hex);
 W.nearestBoots = hex => near(W.BOOTS, hex);
 
+/* ------------------------------------------------------------------ the wardrobe, by name
+ * One art table per thing in the cartridge: 16 shirt designs (0 = bare chest; a woman always wears the crop top),
+ * 12 trunk styles, 12 painted faces plus Auto, four body builds and three weight classes. The editor picks by these
+ * names and writes the byte the engine reads, so the card, the preview and the ROM run out the same drawer. */
+W.SHIRTS = ['Bare chest', 'Plain tee', 'Logo tee', 'Chest stripe', '69 tee', 'Tank top', 'Gold stars', 'Flame hem',
+    'Star print', 'Crop top', 'Bikini top', 'X straps', 'Polka dots', 'Skull tee', 'Tricolour', 'Half-and-half'];
+W.TRUNK_STYLES = ['Plain', 'Side stripes', 'Zigzag', 'Star', 'Checkerboard', 'Bottom trim', 'Badge', 'Half black',
+    'Diagonal stripes', 'Gold trim', '69', 'Dots'];
+W.FACES = ['Auto', 'Clean', 'Stubble', 'Beard', 'Goatee', 'Scar', 'Mask', 'War paint', 'Skull', 'Woman', 'Glam',
+    'Eye patch', 'Shades'];
+W.BUILDS = ['Normal', 'Lean', 'Muscle', 'Massive'];
+W.WEIGHTS = ['Light', 'Medium', 'Heavy'];
+W.HAIR_STYLES = ['Short', 'Long', 'Bun', 'Curly', 'Bald', 'Mohawk', 'Ponytail', 'Crew cut'];
+W.EYE_COLOURS = ['Brown', 'Blue', 'Green', 'Dark'];
+const wrap = (v, n, d) => { v = Math.round(+v); return Number.isFinite(v) ? ((v % n) + n) % n : d; };
+
+/* The look the cartridge reads, resolved from the project's wrestler. `trunks` is the trunk colour and `pants` the
+ * trunk style in the ROM, which is the opposite of what the first studio editor assumed, so every reader goes through
+ * here and falls back on the older fields rather than packing a colour as a style. */
+W.lookOf = (w, i) => {
+    w = w || {}; const d = i | 0;
+    return {
+        sex: int(w.sex, 0, 1, 0), skin: wrap(w.skin, 8, d % 8), hair: wrap(w.hair, 8, d % 8), hairColor: wrap(w.hairc, 8, d % 8),
+        eyes: int(w.eyes, 0, 3, 1), face: int(w.beard, 0, 12, 0), shirt: int(w.top, 0, 15, 0),
+        trunkStyle: int(w.pants, 0, 11, 0),
+        trunkColor: w.trunks != null ? wrap(w.trunks, 32, (d + 1) % 32) : wrap(w.n64trunks, 32, (d + 1) % 32),
+        bootColor: w.n64boots != null ? wrap(w.n64boots, 32, 3) : wrap(w.boots, 32, 3),
+        accent: wrap(w.accent, 32, 5), build: int(w.n64build, 0, 3, 0), weight: int(w.weight, 0, 2, 1)
+    };
+};
+/* the field and range behind each named control */
+W.LOOK_FIELD = {
+    sex: 'sex', skin: 'skin', hair: 'hair', hairColor: 'hairc', eyes: 'eyes', face: 'beard', shirt: 'top',
+    trunkStyle: 'pants', trunkColor: 'trunks', bootColor: 'n64boots', accent: 'accent', build: 'n64build', weight: 'weight'
+};
+W.LOOK_RANGE = {
+    sex: [0, 1], skin: [0, 7], hair: [0, 7], hairColor: [0, 7], eyes: [0, 3], face: [0, 12], shirt: [0, 15],
+    trunkStyle: [0, 11], trunkColor: [0, 31], bootColor: [0, 31], accent: [0, 31], build: [0, 3], weight: [0, 2]
+};
+W.setLook = (w, k, v) => {
+    const f = W.LOOK_FIELD[k], r = W.LOOK_RANGE[k];
+    if (!f) throw new Error('no look field ' + k);
+    const n = Math.max(r[0], Math.min(r[1], Math.round(+v || 0)));
+    w[f] = n;
+    if (k === 'bootColor') w.boots = n;   /* the studio engine's boot field follows the ROM one */
+    return n;
+};
+/* a plain sentence for the card, the way a track piece reads its flags */
+W.lookText = (w, i) => {
+    const L = W.lookOf(w, i);
+    return W.WEIGHTS[L.weight] + ' ' + (L.sex ? 'woman' : 'man') + ' · ' + W.BUILDS[L.build].toLowerCase() + ' build · '
+        + W.SHIRTS[L.shirt] + ' · ' + W.TRUNK_STYLES[L.trunkStyle] + ' trunks · face ' + W.FACES[L.face].toLowerCase();
+};
+/* the match as the cartridge will play it: type, clock and the four rule bits it reads from the header */
+W.matchText = cfg => {
+    cfg = cfg || {};
+    const m = W.MATCHES[cfg.matchType | 0] || W.MATCHES[0], r = cfg.rules || {};
+    const on = [r.ropeBreak && 'rope breaks', r.countOut && 'count out', r.reversals && 'reversals', r.limbDamage && 'limb damage'].filter(Boolean);
+    return m.name + ' · ' + (cfg.minutes ? cfg.minutes + ' min' : 'no time limit') + ' · ' + (on.length ? on.join(', ') : 'no extra rules');
+};
+
 /* 5-bit colours: the WR64 header stores the palette the way the N64 hardware wants it (0..31 a channel). Anything
  * given in 0..255 is quantised on the way in, so what the editor shows is what the ROM draws. */
 W.col5 = v => { v = Math.round(+v || 0); return v > 31 ? Math.round(v * 31 / 255) : Math.max(0, v); };
@@ -654,20 +715,20 @@ W.encode = (P) => {
     ['ring', 'mat', 'rope', 'apron'].forEach((k, i) => { const c = col[k] || [0, 0, 0]; hdr[44 + i * 3] = c[0]; hdr[45 + i * 3] = c[1]; hdr[46 + i * 3] = c[2]; });
     hdr[56] = cfg.crowd ? 1 : 0; hdr[57] = cfg.lights ? 1 : 0; hdr[58] = cfg.logo ? 1 : 0;
     list.forEach((w, i) => {
-        const o = i * 52, mv = W.romSlots(w);
+        const o = i * 52, mv = W.romSlots(w), L = W.lookOf(w, i);
         wstr(hr, o, w.name || ('WRESTLER ' + (i + 1)), 16);
-        hr[o + 16] = int(w.sex, 0, 1, 0); hr[o + 17] = int(w.skin, 0, 7, i % 8); hr[o + 18] = int(w.hair, 0, 7, i % 8);
-        hr[o + 19] = int(w.hairc, 0, 7, i % 8); hr[o + 20] = int(w.eyes, 0, 3, 1); hr[o + 21] = int(w.beard, 0, 12, 0);   /* face style: 0 auto, 1..12 = the prerendered faces (clean, stubble, beard, goatee, scar, luchador, warpaint, skull, woman, glam, eyepatch, shades) */
-        hr[o + 22] = int(w.top, 0, 15, 0); hr[o + 23] = int(w.pants, 0, 11, 0);   /* shirt design 0 bare, 1..15 / trunk style 0..11 */ hr[o + 24] = int(w.boots, 0, 255, 0);
+        hr[o + 16] = L.sex; hr[o + 17] = L.skin; hr[o + 18] = L.hair; hr[o + 19] = L.hairColor;
+        hr[o + 20] = L.eyes; hr[o + 21] = L.face;   /* face style: 0 auto, 1..12 = the prerendered faces (clean, stubble, beard, goatee, scar, luchador, warpaint, skull, woman, glam, eyepatch, shades) */
+        hr[o + 22] = L.shirt; hr[o + 23] = L.trunkStyle; hr[o + 24] = L.bootColor;   /* shirt design 0 bare, 1..15 / trunk style 0..11 / boot colour (the engine draws from the colour byte) */
         hr[o + 25] = W.romFinisher(W.finisherIndex(w)); hr[o + 26] = w.heel ? 1 : 0;
         hr[o + 27] = int(w.power, 0, 100, 70) * 100 / 100; hr[o + 28] = int(w.speed, 0, 100, 70);
         hr[o + 29] = int(w.tough, 0, 100, 70); hr[o + 30] = int(w.tech, 0, 100, 70);
-        hr[o + 31] = int(w.gain, 0, 100, 70); hr[o + 32] = int(w.weight, 0, 2, 1);
+        hr[o + 31] = int(w.gain, 0, 100, 70); hr[o + 32] = L.weight;
         hr[o + 33] = int(w.ai, 0, 4, 0); hr[o + 34] = int(w.n64taunt, 0, 255, 0);
         for (let k = 0; k < 12; k++) hr[o + 35 + k] = W.MOVES[mv[k]] ? mv[k] : 0;
-        hr[o + 47] = int(w.trunks, 0, 255, i + 1); hr[o + 48] = int(w.n64boots, 0, 255, 3); hr[o + 49] = int(w.accent, 0, 255, 5);
+        hr[o + 47] = L.trunkColor; hr[o + 48] = L.bootColor; hr[o + 49] = L.accent;
         hr[o + 50] = int(w.unlock, 0, 2, 0);   /* low nibble: 0 open; 1 opens when the women's story is cleared; 2 when the men's is.  High nibble: built-in face image 1-7 (0 = none, or the studio face wrap) */
-        hr[o + 51] = int(w.n64build, 0, 3, 0);   /* body build */
+        hr[o + 51] = L.build;   /* body build */
     });
     const payload = new Uint8Array(64 + hr.length); payload.set(hdr, 0); payload.set(hr, 64);
     /* the music bank: the menu tune plus one entrance theme per wrestler, so a pick switches the song in the ROM */
@@ -716,7 +777,11 @@ W.parse = block => {
         const roster = [];
         for (let k = 0; k < n; k++) {
             const o = off + 64 + k * 52, name = String.fromCharCode(...b.slice(o, o + 16)).replace(/\0.*$/, '');
-            roster.push({ name, finisher: b[o + 25], moves: [...b.slice(o + 35, o + 47)], strength: b[o + 27], speed: b[o + 28], endurance: b[o + 29] });
+            roster.push({ name, finisher: b[o + 25], moves: [...b.slice(o + 35, o + 47)], strength: b[o + 27], speed: b[o + 28], endurance: b[o + 29],
+                technique: b[o + 30], gain: b[o + 31], heel: b[o + 26], ai: b[o + 33], taunt: b[o + 34], unlock: b[o + 50] & 15,
+                look: { sex: b[o + 16], skin: b[o + 17], hair: b[o + 18], hairColor: b[o + 19], eyes: b[o + 20], face: b[o + 21],
+                    shirt: b[o + 22], trunkStyle: b[o + 23], trunkColor: b[o + 47], bootColor: b[o + 48], accent: b[o + 49],
+                    build: b[o + 51], weight: b[o + 32] } });
         }
         const colors = {}; ['ring', 'mat', 'rope', 'apron'].forEach((k, i) => { colors[k] = [hdr[44 + i * 3], hdr[45 + i * 3], hdr[46 + i * 3]]; });
         return { title: String.fromCharCode(...hdr.slice(12, 44)).replace(/\0.*$/, ''), matchType: hdr[6], arena: hdr[7], difficulty: hdr[8], minutes: hdr[9], rules: hdr[10], colors, crowd: hdr[56], lights: hdr[57], logo: hdr[58], size, roster };

@@ -461,8 +461,13 @@ CI (`.github/workflows/devkit.yml`) runs the kit suites plus the DS build, DeSmu
    for the Bmac shooter are in §4b — treat them as part of the always-on customisation workstream.
 3. **Customisation, engine by engine** (the always-on workstream): the Cruise 64 tab edits cars, stages (with
    per-stage rules) and **named track pieces** — length/curve/hill, the seven flags as boxes, left/right scenery
-   pickers and a plain-language piece line — plus weather, rivals picked by car name, and story. Still to do here:
-   the same treatment for wrestling 64 and the skate engines.
+   pickers and a plain-language piece line — plus weather, rivals picked by car name, and story. The Wrestling 64
+   tab now does the same for its wrestlers: shirt, trunk style, face, build and weight class picked by the name of
+   the cartridge's own art, both colour bands snapping to its 32-colour tables, every one of the fifteen roster
+   slots editable in the tab (add / take out), and the match type, arena, clock and four rule bits packed into the
+   ROM header beside them. The story and Create-a-Match editors stay studio / Windows-only: the .z64's story text
+   and stipulation names are compiled into its C source, which this machine cannot rebuild. Still to do here: the
+   skate engines.
 4. **DS floor tiles bug** (the Convenience Store 64 red band is done — see §5).
 5. **Then** the bigger plan already recorded in `docs/FOUR_GAME_HANDOFFS.md` (Berea maps, Overwatch campaign,
    DS 3D town for Bracelets).

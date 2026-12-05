@@ -1,0 +1,250 @@
+/* Host regression test for RICHMOND 64 (ds/engine/richmond64). No console needed: the same richmond.c the ROM uses runs here
+ * with a fake platform layer. Build and run:
+ *   cc -std=gnu99 -O1 -w -I ds/engine/richmond64/source ds/tests/test_richmond64.c -o /tmp/t_richmond && /tmp/t_richmond
+ * It checks the 1 km city, the car's engine/steering/wreck model, the guns, the crews, and that the five jobs can be finished. */
+#define RICH_TEST 1
+#include "../engine/richmond64/source/host.c"
+#include <assert.h>
+
+static int fails;
+#define CK(c, ...) do { if (!(c)) { printf("FAIL line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)
+
+static void hold(unsigned keys) { G_keys = keys; G_pressed = 0; }
+static void press(unsigned keys) { G_keys = keys; G_pressed = keys; }
+static void step(int n) { for (int i = 0; i < n; i++) { tick(); G_pressed = 0; } }
+static void no_nan(const char *where)
+{
+    CK(CAR.x == CAR.x && CAR.z == CAR.z && CAR.v == CAR.v && CAR.hdg == CAR.hdg && CAR.tr == CAR.tr, "%s: car values are numbers", where);
+    CK(P.x == P.x && P.z == P.z && P.hp >= 0, "%s: player values are numbers (%d hp)", where, P.hp);
+    CK(CAR.x > -50 && CAR.x < CITY_SPAN + 50 && CAR.z > -50 && CAR.z < CITY_SPAN + 50, "%s: car stays in the city", where);
+}
+/* point the car at the marker and hold the throttle: the harness bot, in one call */
+static void drive(int n)
+{
+    for (int i = 0; i < n; i++) {
+        float dx = MARK_X - CAR.x, dz = MARK_Z - CAR.z;
+        float err = f_wrap(f_atan2(dx, dz) - CAR.hdg);
+        host_stick_x = (int)f_clamp(-err * 110.0f, -100.0f, 100.0f);
+        host_stick_y = 100;
+        G_keys = K_FIRE;
+        if (f_abs(err) > 1.1f && f_abs(CAR.v) > 12.0f) G_keys |= K_KICK;
+        G_pressed = 0;
+        tick();
+    }
+}
+
+int main(void)
+{
+    setbuf(stdout, NULL);
+
+    /* ---------------- the city ---------------- */
+    CK(CITY_SPAN == 1000.0f, "the city is one kilometre across (%.0f)", CITY_SPAN);
+    CK(city_cell(12, 12) == CT_ROAD && city_cell(18, 24) == CT_ROAD, "streets on the grid");
+    CK(city_cell(13, 13) == CT_WALK && city_cell(19, 25) == CT_WALK, "sidewalks beside the streets");
+    {
+        int road = 0, bldg = 0, grass = 0, water = 0, park = 0;
+        for (int j = 0; j < CH; j++) for (int i = 0; i < CW; i++) {
+            int t = city_cell(i, j);
+            if (t == CT_ROAD) road++; else if (t == CT_BLOCK) bldg++; else if (t == CT_GRASS) grass++;
+            else if (t == CT_WATER) water++; else if (t == CT_PARK) park++;
+        }
+        printf("city: %d road, %d building, %d park, %d grass, %d water cells\n", road, bldg, park, grass, water);
+        CK(road > 2500, "a street grid (%d road cells)", road);
+        CK(bldg > 1200, "a city of buildings (%d blocks)", bldg);
+        CK(park > 100, "parks in the blocks (%d)", park);
+        CK(water > 300, "the river (%d water cells)", water);
+        CK(grass > 300, "grass at the campus and the edges (%d)", grass);
+    }
+    {
+        /* downtown is tall, EKU is not, and the river is in the west */
+        int tall = 0, low = 0;
+        for (int j = 40; j < 60; j++) for (int i = 40; i < 60; i++) if (city_height(i, j) > 26.0f) tall++;
+        for (int j = 6; j < 24; j++) for (int i = 12; i < 56; i++) if (city_height(i, j) > 0.0f && city_height(i, j) <= 18.0f) low++;
+        CK(tall > 20, "downtown has a skyline (%d tall cells)", tall);
+        CK(low > 40, "the campus stays low (%d low cells)", low);
+        CK(city_cell(4, 50) == CT_WATER, "the Kentucky River is on the west edge");
+        float sx, sz;
+        city_spot(45, 45, &sx, &sz);
+        CK(city_cell(cell_i(sx), cell_j(sz)) == CT_ROAD, "job corners land on street intersections");
+        const char *ew, *ns;
+        city_street_name(sx, sz, &ew, &ns);
+        CK(ew && ns && ew[0] && ns[0], "streets have names (%s & %s)", ew ? ew : "?", ns ? ns : "?");
+    }
+
+    /* ---------------- the car: engine, top speed, steering ---------------- */
+    game_init();
+    G_mode = M_PLAY;
+    start_job(0);
+    G_driving = 1;
+    CAR.x = 425.0f; CAR.z = 60.0f; CAR.hdg = CAR.tr = 0.0f; CAR.v = 0.0f;
+    host_stick_x = host_stick_y = 0;
+    hold(K_FIRE);
+    step(360);                                   /* six seconds flat out */
+    printf("car: after 6 s, speed %.1f m/s (%.0f mph)\n", CAR.v, CAR.v * 2.2369f);
+    CK(CAR.v > 24.0f, "the car accelerates (%.1f m/s)", CAR.v);
+    CK(CAR.v <= CARS[0].vtop + 0.5f, "it does not exceed its top speed (%.1f)", CAR.v);
+    no_nan("acceleration");
+    {
+        float straight = CAR.hdg;
+        host_stick_x = -62;
+        hold(K_FIRE);
+        step(40);
+        CK(f_abs(f_wrap(CAR.hdg - straight)) > 0.10f, "steering turns the nose (%.2f rad)", f_wrap(CAR.hdg - straight));
+        CK(f_abs(CAR.slip) > 0.001f, "the travel line lags the nose in a turn (slip %.3f)", CAR.slip);
+        no_nan("steering");
+        host_stick_x = 0;
+        hold(0);
+        step(120);
+        CK(f_abs(CAR.slip) < 0.25f, "the car straightens up on its own (slip %.3f)", CAR.slip);
+    }
+    /* the handbrake lets the back step out */
+    {
+        CAR.x = 425.0f; CAR.z = 200.0f; CAR.hdg = CAR.tr = 0.0f; CAR.v = 16.0f; CAR.crash = 0;
+        host_stick_x = -62;
+        hold(K_FIRE | K_ACT);
+        step(45);
+        CK(CAR.skid > 0.2f, "the handbrake slides the tyres (skid %.2f)", CAR.skid);
+        host_stick_x = 0; hold(0);
+        no_nan("handbrake");
+    }
+    /* a head-on hit wrecks the car, and the engine comes back after the stall */
+    {
+        /* line the car up eight metres west of a real building and put your foot down */
+        int bi = -1, bj = -1;
+        for (int j = 20; j < CH - 4 && bi < 0; j++)
+            for (int i = 20; i < CW - 4; i++)
+                if (city_cell(i, j) == CT_BLOCK && !city_solid(i - 1, j) && !city_hit(i * CELL - 8.0f, (j + 0.5f) * CELL, CAR_RADIUS)) { bi = i; bj = j; break; }
+        CK(bi > 0, "found a building to crash into at %d,%d", bi, bj);
+        host_stick_x = 0; host_stick_y = 0;
+        CAR.x = bi * CELL - 8.0f; CAR.z = (bj + 0.5f) * CELL; CAR.hdg = CAR.tr = 1.5707963f; CAR.v = 34.0f;
+        CAR.crash = 0; CAR.stall = 0; CAR.hp = CAR_HP;
+        int wrecked = 0;
+        host_stick_x = 0; host_stick_y = 0; hold(K_FIRE);
+        for (int i = 0; i < 240; i++) { tick(); if (CAR.crash) { wrecked = 1; break; } }
+        CK(wrecked, "driving into a building at 34 m/s wrecks the car (v %.1f)", CAR.v);
+        hold(0); step(200);
+        CK(!CAR.crash, "the tumble ends");
+        CK(CAR.v < 8.0f, "the wreck costs the car its speed (%.1f m/s)", CAR.v);
+        CK(CAR.stall <= 0, "the stall runs out (%.0f ticks left)", (float)CAR.stall);
+        hold(K_KICK); step(70);
+        CK(CAR.v < -1.0f, "the car backs away from the wall (%.1f m/s)", CAR.v);
+        hold(K_FIRE); step(70);
+        CK(CAR.v > 1.0f, "and drives forward again (%.1f m/s)", CAR.v);
+        no_nan("wreck");
+    }
+
+    /* ---------------- the guns ---------------- */
+    game_init();
+    G_mode = M_PLAY;
+    G_driving = 0;
+    start_job(2);                                 /* the rifle run */
+    P.x = 425.0f; P.z = 200.0f; P.hdg = 0.0f; P.hp = P_HP; P.sh = P_SHIELD;
+    P.wep = W_RIFLE; P.mag[W_RIFLE] = WEAPONS[W_RIFLE].mag; P.res[W_RIFLE] = 99; P.firecd = 0; P.reload = 0;
+    nen = 0;
+    enemy_spawn(E_THUG, 425.0f, 216.0f);
+    EN[0].st = ES_ALERT;
+    {
+        float hp0 = EN[0].hp;
+        for (int i = 0; i < 90; i++) { press(K_FIRE); tick(); }
+        printf("guns: crew hp %.0f -> %.0f, shots fired %d, hits %d\n", hp0, EN[0].hp, G_shots, G_hits);
+        CK(EN[0].hp < hp0 || EN[0].st == ES_DEAD, "firing hits a crew member in front of you (%.0f -> %.0f)", hp0, EN[0].hp);
+        CK(G_shots > 0, "shots register");
+        CK(P.mag[W_RIFLE] < WEAPONS[W_RIFLE].mag, "the magazine goes down (%d)", P.mag[W_RIFLE]);
+    }
+    /* a wall between you and the crew stops the bullets and the aim assist */
+    {
+        nen = 0; P.reload = 0; P.firecd = 0; P.mag[W_RIFLE] = 30;
+        enemy_spawn(E_THUG, 405.0f, 200.0f);      /* in the street, to your left */
+        float hp0 = EN[0].hp;
+        P.hdg = 0.0f;
+        for (int i = 0; i < 30; i++) { press(K_FIRE); tick(); }
+        CK(EN[0].hp >= hp0, "a target beside you is not hit by shots down the street (%.0f -> %.0f)", hp0, EN[0].hp);
+    }
+    /* reload takes ammo out of the reserve */
+    {
+        P.wep = W_RIFLE; P.mag[W_RIFLE] = 0; P.res[W_RIFLE] = 60; P.reload = 0;
+        press(K_RELOAD); tick();
+        CK(P.reload > 0, "reload starts");
+        step(WEAPONS[W_RIFLE].reload + 4);
+        CK(P.mag[W_RIFLE] == WEAPONS[W_RIFLE].mag && P.res[W_RIFLE] < 60, "the magazine fills from the reserve (%d/%d)", P.mag[W_RIFLE], P.res[W_RIFLE]);
+    }
+    /* the crews shoot back */
+    {
+        nen = 0; P.hp = P_HP; P.sh = P_SHIELD; P.shdelay = 0;
+        enemy_spawn(E_THUG, 425.0f, 214.0f);
+        EN[0].cd = 0; EN[0].st = ES_ALERT;
+        int before = P.hp + P.sh, hit = 0;
+        for (int i = 0; i < 240; i++) { tick(); G_pressed = 0; if (P.hurt > 0) hit = 1; }
+        CK(hit, "a crew member in the open shoots you (%d hp before)", before);
+        CK(P.hp > 0, "one crew member does not delete your health bar");
+    }
+
+    /* ---------------- a car is a weapon ---------------- */
+    {
+        game_init(); G_mode = M_PLAY; start_job(0); G_driving = 1;
+        CAR.x = 425.0f; CAR.z = 200.0f; CAR.hdg = CAR.tr = 0.0f; CAR.v = 20.0f; CAR.crash = 0;
+        nen = 0; enemy_spawn(E_THUG, 425.0f, 206.0f);
+        float hp0 = EN[0].hp;
+        host_stick_x = 0; hold(K_FIRE); step(30);
+        CK(EN[0].hp < hp0 || EN[0].st == ES_DEAD, "the car runs crew members over (%.0f -> %.0f)", hp0, EN[0].hp);
+        no_nan("run over");
+    }
+
+    /* ---------------- the five jobs, start to finish ---------------- */
+    {
+        game_init(); G_mode = M_PLAY; start_run();
+        int clears = 0, guard = 0;
+        while (G_mode != M_WIN && guard++ < 40000) {
+            if (G_mode == M_CLEAR) {
+                clears++;
+                G_keys = K_FIRE; G_pressed = K_FIRE; mode_keys(); G_keys = 0; G_pressed = 0;
+                continue;
+            }
+            if (G_mode != M_PLAY) break;
+            /* teleport onto the marker: this checks the goal logic, not the driving (that was checked above) */
+            if (G_driving) { CAR.x = MARK_X; CAR.z = MARK_Z; CAR.v = 0; }
+            else { P.x = MARK_X; P.z = MARK_Z; }
+            G_keys = 0; G_pressed = 0;
+            tick();
+        }
+        printf("jobs: %d of %d cleared, score %d, mode %d\n", clears, NJOBS, G_score, G_mode);
+        CK(clears == NJOBS, "every job can be cleared (%d/%d)", clears, NJOBS);
+        CK(G_mode == M_WIN, "the last job ends the game (mode %d)", G_mode);
+        CK(G_score > 0, "clearing jobs scores");
+    }
+
+    /* ---------------- the clock and death ---------------- */
+    {
+        game_init(); G_mode = M_PLAY; start_job(0);
+        G_clock = 0.05f; hold(0); step(10);
+        CK(G_mode == M_OVER, "running out of time ends the run (mode %d)", G_mode);
+        game_init(); G_mode = M_PLAY; start_job(0);
+        P.hp = 0; P.dead = 1; hold(0); step(2);
+        CK(G_mode == M_OVER, "going down ends the run (mode %d)", G_mode);
+    }
+
+    /* ---------------- the city survives a long random soak ---------------- */
+    {
+        game_init(); G_mode = M_PLAY; start_job(0);
+        rng_s = 99u;
+        for (int i = 0; i < 9000; i++) {
+            if ((i % 90) == 0) { G_driving = !G_driving; if (G_driving) { CAR.x = P.x; CAR.z = P.z; CAR.hdg = CAR.tr = P.hdg; } else { P.x = CAR.x + 3.0f; P.z = CAR.z; P.hdg = CAR.hdg; } }
+            host_stick_x = (int)(rnd() % 201) - 100;
+            host_stick_y = 100;
+            G_keys = (rnd() & 1) ? K_FIRE : 0; if (rnd() & 1) G_keys |= K_KICK; if ((rnd() & 3) == 0) G_keys |= K_ACT;
+            G_pressed = (i % 37) == 0 ? K_WEAP : 0;
+            tick();
+            if (CAR.x != CAR.x || CAR.z != CAR.z) {
+                printf("soak: first bad values at tick %d: car %.2f,%.2f v %.2f hdg %.2f tr %.2f drive %d slip %.3f\n",
+                       i, CAR.x, CAR.z, CAR.v, CAR.hdg, CAR.tr, G_driving, CAR.slip);
+                break;
+            }
+            if (i % 500 == 0) no_nan("soak");
+        }
+        no_nan("soak end");
+        printf("soak: 9000 ticks, car at %.0f,%.0f v %.1f, player %d hp, %d crews\n", CAR.x, CAR.z, CAR.v, P.hp, enemy_alive());
+    }
+
+    printf(fails ? "test_richmond64: %d FAILURES\n" : "test_richmond64: OK\n", fails);
+    return fails ? 1 : 0;
+}

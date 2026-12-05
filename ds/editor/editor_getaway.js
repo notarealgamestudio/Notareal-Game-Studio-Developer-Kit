@@ -35,7 +35,7 @@ function getawayTab(main) {
     }));
 
     box.append(el('h2', {}, '🌆 Getaway Valley'),
-        el('p', { class: 'hint' }, 'One open-world town assembled from the engines already in the studio: the car handling of Cruise / Richmond (kit/nrphys.js), the Wrestling 64 move table, the skate engine\'s trick values, the Convenience Store shift loop, ICW\'s walkable town and Moonlight Holler\'s crops, plus a street race, fishing, a crate puzzle, a shrine, twelve relics and named faces from the other games. Everything below is the game; press Play and the same engine runs.'),
+        el('p', { class: 'hint' }, 'One open-world town assembled from the engines already in the studio: the car handling of Cruise / Richmond (kit/nrphys.js), the Wrestling 64 move table, the skate engine\'s trick values, the Convenience Store shift loop, ICW\'s walkable town and Moonlight Holler\'s crops, plus a street race, fishing, a crate puzzle, a shrine, twelve relics and named faces from the other games, and — for the violent half — three guns, crew shootouts with waves that shoot back, drive-bys, and an armed police pursuit whose cruiser shoots at your car and PITs you at speed. Everything below is the game; press Play and the same engine runs.'),
         el('div', { class: 'row wrap' }, txt('Title', 'title', 30), num('Cash goal', 'goalCash', 50, 99999), num('Start cash', 'cash', 0, 9999), num('Seed', 'seed', 1, 99999), num('Day', 'day', 1, 99),
             el('label', {}, 'Police ', el('input', { type: 'checkbox', checked: cfg.police, onchange: e => { cfg.police = e.target.checked; dirty = true; getawayData(); } }))));
 
@@ -52,9 +52,26 @@ function getawayTab(main) {
     box.append(el('div', { class: 'builder' }, el('h3', {}, 'Getaway jobs (Cruise / Richmond chase)'),
         el('div', { class: 'row wrap' }, num('Pay $', 'pay', 10, 9999, 1, cfg.getaway), num('Timer (s)', 'seconds', 10, 300, 1, cfg.getaway)),
         el('p', { class: 'hint' }, 'Take a job on the plaza, reach the marker before the timer; finishing it raises heat and sends a police car after you. Lose them by distance, or get busted on foot and lose 20% of your cash.')));
-    box.append(el('div', { class: 'builder' }, el('h3', {}, 'Diner shift (Convenience Store loop)'),
-        el('div', { class: 'row wrap' }, num('Pay per customer $', 'pay', 1, 999, 1, cfg.job), num('Customers', 'customers', 1, 12, 1, cfg.job), num('Green window', 'window', .05, .45, .01, cfg.job)),
-        el('p', { class: 'hint' }, 'Clock in at the diner: a bar sweeps left and right, press Z while it is in the green. Three mistakes and you are let go for the day.')));
+    /* the pursuit: the cruiser's gun and its PIT, every number the chase reads */
+    box.append(el('div', { class: 'builder' }, el('h3', {}, 'The police chase (armed pursuit)'),
+        el('div', { class: 'row wrap' }, num('Shot damage ', 'gunDmg', 1, 99, 1, cfg.pursuit), num('Shot rate (s) ', 'gunRate', .2, 5, .1, cfg.pursuit), num('Shot range ', 'gunRange', 5, 80, 1, cfg.pursuit), num('Shot spread ', 'spread', .01, .5, .01, cfg.pursuit)),
+        el('div', { class: 'row wrap' }, num('PIT above speed ', 'pitSpeed', 0, 40, 1, cfg.pursuit), num('PIT spin (rad) ', 'pitKick', 0, 1.5, .05, cfg.pursuit), num('PIT cooldown (s) ', 'pitRate', 1, 20, .5, cfg.pursuit), num('PIT damage ', 'pitDmg', 0, 99, 1, cfg.pursuit)),
+        el('p', { class: 'hint' }, 'Raise heat (a job, a cleared shootout) and the cruiser comes. It opens fire at your car as well as at you on foot, and when it is alongside above the PIT speed it turns your rear quarter and half-spins you out for the PIT damage. Set PIT spin to 0 for guns only. Bullets that hit the car cost half health; being busted on foot still costs 20% of your cash.')));
+    /* shifts: the same loop at different workplaces, each with its own numbers */
+    box.append(el('div', { class: 'builder' }, el('h3', {}, 'Shifts at different places (Convenience Store loop)'),
+        el('p', { class: 'hint' }, 'Clock in with Z at each workplace: a bar sweeps left and right, press Z while it is in the green, and three mistakes get you let go for the day. Each row is one workplace, matched to a building by its place id.'),
+        ...cfg.jobs.map((j, i) => el('div', { class: 'row wrap' },
+            el('b', { style: 'min-width:74px' }, (i + 1) + '. ' + j.place),
+            txt('Name', 'name', 24, j), num('Pay $', 'pay', 1, 999, 1, j), num('Customers', 'customers', 1, 12, 1, j),
+            num('Green window', 'window', .05, .45, .01, j), num('Bar speed', 'speed', .4, 5, .1, j)))));
+
+    /* guns and the crew: the numbers behind every shootout */
+    box.append(el('div', { class: 'builder' }, el('h3', {}, 'Guns and violent action (the shooter loop)'),
+        el('div', { class: 'row wrap' }, num('Your health ', 'hp', 10, 999, 1, cfg.combat), num('Waves ', 'waves', 1, 9, 1, cfg.combat), num('Crew per wave ', 'perWave', 1, 9, 1, cfg.combat), num('Crew health ', 'thugHp', 5, 999, 1, cfg.combat), num('Crew damage ', 'thugDmg', 1, 99, 1, cfg.combat), num('Crew rate (s) ', 'thugRate', .2, 5, .1, cfg.combat), num('Purse $ ', 'pay', 10, 9999, 1, cfg.combat), num('Bounty each $ ', 'bounty', 0, 999, 1, cfg.combat), num('Heat after ', 'heat', 0, 100, 1, cfg.combat)),
+        ...cfg.weapons.map((w, i) => el('div', { class: 'row wrap' },
+            el('b', { style: 'min-width:74px' }, 'W' + (i + 1)),
+            txt('Name', 'name', 12, w), num('Damage ', 'dmg', 1, 999, 1, w), num('Rate (s) ', 'rate', .05, 3, .05, w), num('Magazine ', 'mag', 1, 99, 1, w), num('Spread ', 'spread', .01, .5, .01, w), num('Range ', 'range', 5, 80, 1, w))),
+        el('p', { class: 'hint' }, 'At the warehouse Z starts a crew shootout: waves of crew close in and shoot, X fires at the nearest one, R swaps weapon on foot, Z punches anyone in reach. Every kill pays the bounty; clearing every wave pays the purse and raises heat. X is a drive-by in the car, and the police chase below is armed: the cruiser shoots at you on foot or driving, and PITs you.')));
     box.append(el('div', { class: 'builder' }, el('h3', {}, 'Wrestling bout (Wrestling 64 moves)'),
         el('div', { class: 'row wrap' }, txt('Opponent', 'name', 12, cfg.wrestle), num('Opponent HP', 'hp', 5, 999, 1, cfg.wrestle), num('Purse $', 'pay', 1, 999, 1, cfg.wrestle), num('Their pace (s)', 'cool', .3, 4, .1, cfg.wrestle)),
         el('p', { class: 'hint' }, 'The three moves and their damage come from kit/nrwrestling64.js: ' + NRGetaway.MOVES.map(m => m.name + ' ' + m.dmg).join(' · ') + '. Z jab builds spirit, X body slam, C stunner at 100 spirit.')));
@@ -118,7 +135,9 @@ function getawayTab(main) {
         el('button', { class: 'mini', onclick: () => tap('ArrowLeft') }, '◀ turn'),
         el('button', { class: 'mini', onclick: () => tap('ArrowRight') }, 'turn ▶'),
         el('button', { class: 'mini', onclick: () => tap('z') }, 'Z act'),
-        el('button', { class: 'mini', onclick: () => tap('x') }, 'X special'),
+        el('button', { class: 'mini', onclick: () => tap('x') }, 'X shoot / special'),
+        el('button', { class: 'mini', onclick: () => tap('c') }, 'C sprint / punch'),
+        el('button', { class: 'mini', onclick: () => tap('r') }, 'R weapon / radio'),
         el('button', { class: 'mini', onclick: () => tap('v') }, 'V board / car'),
         el('button', { class: 'alt mini', onclick: () => { game = getawayPreview(cfg); } }, '↻ Restart'),
         el('span', { class: 'hint' }, 'Or click the picture and use the keyboard.'));
@@ -136,7 +155,7 @@ function getawayTab(main) {
     };
     raf = requestAnimationFrame(loop);
     preview.append(el('h3', {}, 'Play the whole valley here'), pc, pad,
-        el('p', { class: 'hint' }, 'Start outside the garage. Z gets in the car; X at the garage races a rival, R changes station. On foot: the plaza for a getaway job (X blesses at the shrine), the diner for a shift, the gym to fight, the park to skate, the farm to plant, the museum for the crate puzzle, the pond to fish. Space jumps, and the map in the strip shows the nine places and every relic still out there.'));
+        el('p', { class: 'hint' }, 'Start outside the garage. Z gets in the car; X at the garage races a rival, R changes station. On foot: the plaza for a getaway job (X blesses at the shrine), the diner and the store for a shift, the gym to fight, the park to skate, the farm to plant, the museum for the crate puzzle, the pond to fish, and the warehouse for a crew shootout you can walk into with X, R and Z. Space jumps, and the map in the strip shows the ten places and every relic still out there.'));
 
     box.append(preview, el('p', { class: 'hint' }, 'Honest limit: this is a studio / desktop-window game. A DS cartridge needs this open-world engine written in C, and this computer has no ARM toolchain, so no ROM is built here. The data is the game either way.'));
     main.append(box);

@@ -63,16 +63,46 @@
 
     /* ------------------------------------------------------------------ project shape */
     M.defaultProject = function (over) {
-        const d = D.DEFAULT, sp = D.SPECIES.map((r, i) => ({
-            id: i + 1, name: r[0], t1: r[1], t2: r[2], hp: r[3], atk: r[4], def: r[5], spd: r[6],
-            catch: r[7], evoTo: r[8], evoLv: r[9], shape: r[10], tint: r[11],
-            /* the Pokemon split: special attack and special defence start as a reading of the base stats and
-               are ordinary editable numbers from the studio's Monsters tab */
-            spa: Math.min(255, Math.max(5, Math.round(r[4] * 0.8 + r[5] * 0.4))),
-            sdef: Math.min(255, Math.max(5, Math.round(r[5] * 0.8 + r[4] * 0.4))),
-            ability: D.ABILITY_BY_TYPE[r[1]] || 0, learn: [], evoMethod: 'level', evoItem: 0, evoFriend: 100,
-            lore: D.LORE[r[0]] || '', moves: []
-        }));
+        const d = D.DEFAULT, sp = D.SPECIES.map((r, i) => {
+            const s = {
+                id: i + 1, name: r[0], t1: r[1], t2: r[2], hp: r[3], atk: r[4], def: r[5], spd: r[6],
+                catch: r[7], evoTo: r[8], evoLv: r[9], shape: r[10], tint: r[11],
+                /* the Pokemon split: special attack and special defence start as a reading of the base stats and
+                   are ordinary editable numbers from the studio's Monsters tab */
+                spa: Math.min(255, Math.max(5, Math.round(r[4] * 0.8 + r[5] * 0.4))),
+                sdef: Math.min(255, Math.max(5, Math.round(r[5] * 0.8 + r[4] * 0.4))),
+                ability: D.ABILITY_BY_TYPE[r[1]] || 0, learn: [], evoMethod: 'level', evoItem: 0, evoFriend: 100,
+                lore: D.LORE[r[0]] || '', moves: [], art: null
+            };
+            s.art = M.artDefaults(s);
+            return s;
+        });
+        /* the cartridge engines draw a monster from its body plan and palette only, so no two species keep the
+           same pair while the 10 x 16 space lasts: the closest free palette keeps the authored colour family. */
+        const pairs = new Set();
+        for (const s of sp) {
+            const key = s.shape + '/' + s.tint;
+            if (!pairs.has(key)) { pairs.add(key); continue; }
+            let best = -1, bestD = 99;
+            for (let t = 0; t < 16; t++) {
+                if (pairs.has(s.shape + '/' + t)) continue;
+                const dist = Math.min(Math.abs(t - s.tint), 16 - Math.abs(t - s.tint));
+                if (dist < bestD) { bestD = dist; best = t; }
+            }
+            if (best >= 0) { s.tint = best; pairs.add(s.shape + '/' + best); }
+        }
+        /* the feature sets are derived, so two species can land on the same one: nudge the tail and pattern
+           of the later one until every monster has a look of its own. */
+        const arts = new Set();
+        for (const s of sp) {
+            let guard = 0;
+            while (arts.has(JSON.stringify(s.art)) && guard < 40) {
+                s.art.tail = (s.art.tail + 1) % M.ART_FEATURES.tail.length;
+                if (guard % 5 === 4) s.art.pattern = (s.art.pattern + 1) % M.ART_FEATURES.pattern.length;
+                guard++;
+            }
+            arts.add(JSON.stringify(s.art));
+        }
         return Object.assign({
             title: d.title, author: d.author, player: d.player, startTown: d.startTown, dexGoal: d.dexGoal,
             money: d.money, rival: d.rival, villain: d.villain, intro: d.intro, blurb: d.blurb,
@@ -118,6 +148,8 @@
         }
         /* older projects predate the Pokemon split: fill the new per-species fields in place */
         for (const s of m.monsters) {
+            if (!s.art || typeof s.art !== 'object') s.art = M.artDefaults(s);
+            else { const dflt = M.artDefaults(s); for (const k of Object.keys(dflt)) if (s.art[k] == null) s.art[k] = dflt[k]; }
             if (s.spa == null) s.spa = Math.min(255, Math.max(5, Math.round(s.atk * 0.8 + s.def * 0.4)));
             if (s.sdef == null) s.sdef = Math.min(255, Math.max(5, Math.round(s.def * 0.8 + s.atk * 0.4)));
             if (s.ability == null) s.ability = D.ABILITY_BY_TYPE[s.t1] || 0;
@@ -149,6 +181,47 @@
             batteries: c.batteries.map(r => ({ id: r[0], name: r[1] }))
         };
     };
+    /* ------------------------------------------------------------------ monster art
+     * What a species looks like beyond its two cartridge bytes: the features the studio and the stronger
+     * ports draw. The defaults are derived from the species itself, so all 151 arrive with their own look
+     * and every one of them is editable afterwards in the Monsters tab.
+     */
+    M.ART_FEATURES = {
+        eyes: ['Dots', 'Big', 'Narrow', 'Many', 'Single', 'Glowing'],
+        horns: ['None', 'Two', 'Crown', 'Single', 'Antlers'],
+        wings: ['None', 'Small', 'Feathered', 'Bat', 'Shards'],
+        tail: ['None', 'Thin', 'Fluffy', 'Spiked', 'Forked'],
+        limbs: ['None', 'Two arms', 'Four legs', 'Six legs', 'Tendrils'],
+        pattern: ['None', 'Stripes', 'Spots', 'Belly', 'Cracks', 'Runes'],
+        mouth: ['Hidden', 'Small', 'Wide', 'Fangs'],
+        aura: ['None', 'Glow', 'Embers', 'Mist', 'Sparks'],
+        size: ['Small', 'Normal', 'Large'],
+        bulk: ['Slim', 'Normal', 'Round']
+    };
+    M.ART_KEYS = ['eyes', 'horns', 'wings', 'tail', 'limbs', 'pattern', 'mouth', 'aura', 'size', 'bulk'];
+    M.artDefaults = function (sp) {
+        let x = 2166136261 >>> 0;
+        const mix = v => { x ^= (((v | 0) + 0x9e3779b9 + (x << 6) + (x >>> 2)) >>> 0); x >>>= 0; };
+        for (const k of ['id', 't1', 't2', 'shape', 'hp', 'atk', 'def', 'spd', 'catch', 'tint']) mix(sp && sp[k]);
+        const pick = (shift, arr) => arr[(x >>> shift) % arr.length];
+        const shape = sp && sp.shape | 0, rare = num0(sp && sp.catch, 100);
+        /* the tone runs from cute to terrifying: body plan first, then rarity and catch rate */
+        let tone = shape <= 2 ? 0 : shape <= 6 ? 1 : shape === 7 || shape === 8 ? 2 : 3;
+        if (rare <= 30) tone = 3; else if (rare <= 90 && tone < 2) tone = 2;
+        return {
+            eyes: tone === 0 ? pick(3, [1, 1, 0]) : tone === 1 ? pick(3, [0, 1, 2]) : tone === 2 ? pick(3, [2, 2, 3, 5]) : pick(3, [3, 4, 5, 5]),
+            mouth: tone <= 1 ? pick(5, [1, 0, 1]) : tone === 2 ? pick(5, [2, 1, 2, 3]) : pick(5, [3, 3, 2, 3]),
+            horns: tone === 0 ? pick(7, [0, 0, 1]) : tone === 1 ? pick(7, [0, 1, 2]) : tone === 2 ? pick(7, [1, 2, 3, 4]) : pick(7, [2, 3, 4]),
+            wings: shape === 2 ? pick(9, [2, 3]) : shape === 3 ? pick(9, [1, 4]) : shape === 6 || shape === 7 ? pick(9, [1, 2, 3, 4]) : pick(9, [0, 0, 1, 4]),
+            tail: shape === 4 ? 0 : pick(11, [0, 1, 2, 3, 4]),
+            limbs: shape === 1 ? 2 : shape === 3 ? 3 : shape === 5 || shape === 7 || shape === 9 ? 1 : shape === 8 ? 0 : pick(13, [0, 1]),
+            pattern: tone === 0 ? pick(15, [0, 1, 2]) : tone === 1 ? pick(15, [0, 1, 2, 3]) : tone === 2 ? pick(15, [1, 2, 3, 4]) : pick(15, [3, 4, 5]),
+            aura: tone === 3 ? pick(17, [1, 2, 3, 4]) : rare <= 60 ? pick(17, [0, 1]) : pick(17, [0, 0, 2]),
+            size: pick(19, [0, 1, 1, 2]),
+            bulk: shape === 7 ? 2 : shape === 2 ? 0 : pick(21, [0, 1, 1, 2])
+        };
+    };
+    const num0 = (v, d) => { const n = +v; return Number.isFinite(n) ? n : d; };
     /* a fresh, independent copy of the Pokemon battle rules (matrix, natures, abilities, held items) */
     M.battleDefaults = function () {
         return {

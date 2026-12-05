@@ -72,6 +72,13 @@ Still stand-ins: shooter_tps on PC / DS (first person; the frontier shooter is t
   trainer teams that send out the whole team, prize money, balls and the box, and evolution by level, item or
   friendship. It is edited in the Monsters tab's Battle rules screen and played on the Ranch bench; like the care
   layer it is project data (`P.mon.battle`) and is not packed into the cartridge block.
+- Monster art (studio): `kit/nrmon_art.js` draws each species from ten data features at six console detail
+  levels (GBC 4 colours, GBA/DS 15+1, N64/PSX/PC 16), and the project now gives every species its own
+  body-plan/palette pair for the cartridge renderer - 132 distinct of the 160 possible, up from 65, with no
+  two species sharing a shape and palette while the space lasts. The Monsters tab shows the drawing, a
+  per-console strip, the feature controls and an art-sheet export; the art is project data (`sp.art`) and is
+  not packed into `NRGDATA1`. `sf_creature()` itself is unchanged and still draws one of ten shapes in one of
+  sixteen palettes: improving the ROMs' own art needs C and an ARM toolchain this machine does not have.
 
 ## Arcade racer (N64): Cruise 64
 

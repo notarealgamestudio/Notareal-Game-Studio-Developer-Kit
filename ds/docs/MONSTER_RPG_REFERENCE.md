@@ -150,6 +150,43 @@ It is studio-only: `P.mon.battle` is not packed into `NRGDATA1`, so cartridge bu
 (a test asserts it). Porting it to the ROMs means extending `mon.c` and rebuilding with an
 ARM/BlocksDS/libnds toolchain, which this machine does not have.
 
+## Monster art: one look each, six console tiers
+
+The cartridge engines draw a monster from two bytes: a body plan (0-9) and a palette (0-15), through
+`sf_creature()` in `engine/monrpg/source/softfb.h`. Before this release the 151 species shared only 65 of
+those 160 pairs, so 39 groups of monsters looked identical on every console. The project now gives every
+species its own pair where the space allows - **132 distinct pairs**, the most that 10 plans and 16
+palettes can hold with this species mix - by keeping each authored colour family and moving the clashing
+monster to the nearest free palette. That is the whole of what the shipped ROMs can show for looks, and it
+is a data change: no C was touched and no ROM was rebuilt.
+
+The studio draws the real artwork in `kit/nrmon_art.js`, a procedural renderer fed entirely by data on the
+species (`sp.art`, ten features: eyes, horns, wings, tail, limbs, pattern, mouth, aura, size and build).
+All 151 arrive with their own feature set, derived from the species itself by `NRMon.artDefaults` - body
+plan first, then rarity and catch rate, so the early dex is round-eyed and soft and the late dex grows
+fangs, single glowing eyes and auras. Every feature is then editable in Monsters tab -> species, where
+**Cuter**, **Scarier** and **Surprise me** reroll it. The renderer draws the same creature at six console
+detail levels:
+
+| Tier | Machine | Pixels | Palette | What it adds |
+| --- | --- | --- | --- | --- |
+| `gbc` | Game Boy Color | 40 | 4 colours | flat silhouette, dot eyes, no pattern |
+| `gba` | Game Boy Advance | 56 | 15 + 1 | shading band, patterns, tail and wings |
+| `nds` | Nintendo DS | 64 | 15 + 1 | belly light, second highlight |
+| `n64` | Nintendo 64 | 80 | 15 + 1 | sparkles, two-tone horns |
+| `psx` | PlayStation | 88 | 16 | texture stipple, drop shadow |
+| `pc` | desktop | 128 | 16 | gloss, rim light, full sparkle |
+
+Every tier draws strictly more parts than the one below it for all 151 species, while the creature itself -
+the body ellipse - keeps the same geometry on every tier, so a monster stays recognisable across the whole
+family. The Monsters tab shows the PC drawing, a strip of the same monster at all six levels under it, the
+ten feature controls and an **Art sheet** button that exports all 151 at Game Boy Advance colour; the battle
+screen draws its two portraits at DS level.
+
+Art is studio data: it adds nothing to `NRGDATA1` and cartridge builds are the same size (a test asserts
+it). Improving the ROMs' own monster drawing means extending `sf_creature()` and rebuilding with the
+ARM/BlocksDS/libnds/PSn00bSDK toolchains, which this machine does not have.
+
 ## Sources
 
 - Monster Rancher 2 web manual, Training Hints (loyalty, seven training styles, stress):

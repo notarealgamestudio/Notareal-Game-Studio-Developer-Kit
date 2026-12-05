@@ -42,14 +42,22 @@ function monBattlePanel() {
         return wrap;
     }
     const st = MON_BATTLE, own = st.own, foe = st.foe, foesp = NRMonBattle.speciesOf(P, foe.species);
+    const foeCv = el('canvas', { width: 84, height: 84, style: 'background:#0d0d14;border-radius:6px;display:block' });
+    const ownCv = el('canvas', { width: 84, height: 84, style: 'background:#0d0d14;border-radius:6px;display:block' });
+    if (typeof NRMonArt !== 'undefined') setTimeout(() => {
+        NRMonArt.draw(foeCv.getContext('2d'), P, foesp, { tier: 'nds', size: 82 });
+        NRMonArt.draw(ownCv.getContext('2d'), P, NRMonBattle.speciesOf(P, own.species), { tier: 'nds', size: 82 });
+    }, 0);
     wrap.append(el('div', { class: 'row wrap', style: 'justify-content:space-between;align-items:flex-start;gap:10px' },
         el('div', {},
+            foeCv,
             el('b', {}, (st.kind === 'trainer' ? st.trainerName + '\u2019s ' : 'Wild ') + foesp.name + ' \u00b7 lv' + foe.level),
             el('div', { class: 'hint' }, foe.status ? NRMonBattle.statusName(foe.status) : 'healthy'),
             monBattleBar(foe, '#d95757'),
             el('div', { class: 'hint' }, foe.hp + ' / ' + NRMonBattle.stats(P, foe).maxhp + ' HP'),
             st.foeTeam.length > 1 ? el('div', { class: 'hint' }, 'team ' + (st.foeIndex + 1) + ' of ' + st.foeTeam.length) : ''),
         el('div', {},
+            ownCv,
             el('b', {}, NRMonBattle.nameOf(P, own) + ' \u00b7 lv' + own.level),
             el('div', { class: 'hint' }, (own.status ? NRMonBattle.statusName(own.status) : 'healthy') + ' \u00b7 ' + (own.exp | 0) + ' exp'),
             monBattleBar(own, '#57c077'),
@@ -98,28 +106,57 @@ function monSpeciesList() { return monData().monsters.map(m => [m.id, m.id + '. 
 /* a live preview of the selected species, drawn from the same shape and tint the consoles use */
 function monPreviewCanvas(canvas, m) {
     const g = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
-    const body = ['#c8a878', '#c04a4a', '#4a90c0', '#4a90c0', '#5fbf5f', '#8fd6e8', '#8a6ab0', '#5fbf5f', '#2a2a3e', '#e8c85a', '#c8a878', '#c8a878', '#c8a878', '#e8c85a', '#8fd6e8', '#c8a878'][m.tint & 15];
-    const accent = ['#ffffff', '#e8c85a', '#5fbf5f', '#8fd6e8', '#4a90c0', '#ffffff', '#ffffff', '#8fd6e8', '#8a6ab0', '#ffffff', '#8a6ab0', '#5fbf5f', '#c04a4a', '#c04a4a', '#ffffff', '#8fd6e8'][m.tint & 15];
     g.fillStyle = '#101018'; g.fillRect(0, 0, W, H);
     g.fillStyle = '#1d2a1d'; g.fillRect(0, H * .78, W, H * .22);
-    const cx = W / 2, bw = W * .52, bh = H * .5, by = H * .74;
-    g.fillStyle = body;
-    if (m.shape === 4) { for (let i = 0; i < 3; i++) g.fillRect(cx - bw / 2 + i * 6, by - bh + i * bh / 4, bw - 8, bh / 4 + 6); }
-    else if (m.shape === 8) { g.beginPath(); g.moveTo(cx, by - bh); g.lineTo(cx + bw / 2, by - bh / 2); g.lineTo(cx, by); g.lineTo(cx - bw / 2, by - bh / 2); g.closePath(); g.fill(); }
-    else {
-        g.beginPath(); g.ellipse(cx, by - bh / 2, bw / 2, bh / 2, 0, 0, Math.PI * 2); g.fill();
-        g.beginPath(); g.ellipse(cx, by - bh * .82, bw / 4, bh / 4, 0, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#fff'; g.fillRect(cx - bw / 8, by - bh * .88, 5, 5); g.fillRect(cx + bw / 12, by - bh * .88, 5, 5);
-        g.fillStyle = '#000'; g.fillRect(cx - bw / 8 + 1, by - bh * .88 + 1, 2, 2); g.fillRect(cx + bw / 12 + 1, by - bh * .88 + 1, 2, 2);
-        g.fillStyle = accent;
-        if (m.shape === 2) { g.fillRect(cx - bw * .7, by - bh * .7, bw * .2, bh * .5); g.fillRect(cx + bw * .5, by - bh * .7, bw * .2, bh * .5); }
-        if (m.shape === 3) for (let i = 0; i < 3; i++) g.fillRect(cx - bw / 2 + i * bw / 3, by - 4, 6, 8);
-        if (m.shape === 5 || m.shape === 9) g.fillRect(cx - bw / 2.5, by - 10, bw / 1.25, 10);
-        if (m.shape === 7) { g.fillRect(cx - bw * .75, by - bh * .6, 10, bh * .35); g.fillRect(cx + bw * .6, by - bh * .6, 10, bh * .35); }
-        if (m.shape === 9) { g.fillStyle = '#111'; g.fillRect(cx - bw / 4, by - bh * .72, bw / 2, bh / 4); g.fillStyle = '#e04040'; g.fillRect(cx - 8, by - bh * .66, 4, 4); g.fillRect(cx + 4, by - bh * .66, 4, 4); }
+    if (typeof NRMonArt !== 'undefined') {
+        const size = Math.min(H - 6, W - 8);
+        NRMonArt.draw(g, P, m, { tier: 'pc', size: size, x: (W - size) / 2, y: (H - size) / 2 - 2 });
     }
     g.fillStyle = '#fff'; g.font = '10px sans-serif'; g.fillText(m.name, 8, 14);
     g.fillStyle = NRMonData.TYPES[m.t1].color; g.fillText(NRMonData.TYPES[m.t1].name + (m.t2 ? ' / ' + NRMonData.TYPES[m.t2].name : ''), 8, 27);
+}
+/* the same monster at each console's own detail level (kit/nrmon_art.js) */
+function monConsoleStrip(sp) {
+    const row = el('div', { class: 'row wrap', style: 'gap:6px;align-items:flex-end;margin-top:6px' });
+    if (typeof NRMonArt === 'undefined') return row;
+    for (const t of NRMonArt.TIERS) {
+        const c = el('canvas', { width: t.px, height: t.px + 12, style: 'background:#101018;border:1px solid #2a2a38;border-radius:4px' });
+        setTimeout(() => {
+            const g = c.getContext('2d');
+            g.fillStyle = '#101018'; g.fillRect(0, 0, c.width, c.height);
+            NRMonArt.draw(g, P, sp, { tier: t.id, size: t.px });
+            g.fillStyle = '#8a8fa3'; g.font = '9px sans-serif'; g.fillText(t.name.slice(0, 15), 3, c.height - 3);
+        }, 0);
+        row.append(c);
+    }
+    return row;
+}
+/* every look is data on the species: the selects edit P.mon.monsters[i].art */
+function monArtFields(sp) {
+    if (typeof NRMon === 'undefined') return [];
+    if (!sp.art || typeof sp.art !== 'object') sp.art = NRMon.artDefaults(sp);
+    const a = sp.art, F = NRMon.ART_FEATURES, out = [];
+    for (const k of ['eyes', 'horns', 'wings', 'tail', 'limbs', 'pattern', 'mouth', 'aura']) out.push(monSelect(k.charAt(0).toUpperCase() + k.slice(1), a[k], F[k].map((n, i) => [i, n]), v => a[k] = +v));
+    out.push(monSelect('Size', a.size, F.size.map((n, i) => [i, n]), v => a.size = +v));
+    out.push(monSelect('Build', a.bulk, F.bulk.map((n, i) => [i, n]), v => a.bulk = +v));
+    out.push(el('button', { class: 'alt', onclick: () => { Object.assign(a, { eyes: 1, mouth: 1, horns: 0, aura: 0, pattern: 1, size: 0 }); monTouch(); renderAll(); } }, '\\ud83e\\udd70 Cuter'));
+    out.push(el('button', { class: 'alt', onclick: () => { Object.assign(a, { eyes: 3, mouth: 3, horns: 2, aura: 3, pattern: 4 }); monTouch(); renderAll(); } }, '\\ud83d\\ude08 Scarier'));
+    out.push(el('button', { class: 'alt', onclick: () => { sp.art = NRMon.artDefaults(Object.assign({}, sp, { id: (sp.id * 31 + (Date.now() % 89)) })); monTouch(); renderAll(); } }, '\\ud83c\\udfb2 Surprise me'));
+    return out;
+}
+async function monArtSheet() {
+    if (typeof NRMonArt === 'undefined') return notify('The art module is not in this build of the studio.');
+    const m = monData(), cols = 10, cell = 80, rows = Math.ceil(m.monsters.length / cols);
+    const c = document.createElement('canvas'); c.width = cols * cell; c.height = rows * cell;
+    const g = c.getContext('2d');
+    m.monsters.forEach((s, i) => {
+        const x = (i % cols) * cell, y = Math.floor(i / cols) * cell;
+        g.fillStyle = (i % 2) ? '#15151f' : '#101018'; g.fillRect(x, y, cell, cell);
+        NRMonArt.draw(g, P, s, { tier: 'gba', size: cell - 16, x: x + 6, y: y + 3 });
+        g.fillStyle = '#8a8fa3'; g.font = '8px sans-serif'; g.fillText(s.id + ' ' + s.name, x + 3, y + cell - 3);
+    });
+    await download('hollow_chorus_monsters.png', bytesFromDataUrl(c.toDataURL('image/png')), 'image/png');
+    notify('Saved a sheet of all ' + m.monsters.length + ' monsters at Game Boy Advance colour.');
 }
 function monTab(main) {
     const m = monData(), box = el('div', { class: 'pane' });
@@ -130,6 +167,7 @@ function monTab(main) {
         el('div', { class: 'row wrap' }, ...tabs.map(([id, name]) => el('button', { class: 'mini ' + (MON_UI.tab === id ? '' : 'alt'), onclick: () => { MON_UI.tab = id; renderAll(); } }, name))),
         el('div', { class: 'row wrap' }, monField('Title', m.title, v => { m.title = v; P.meta = P.meta || {}; P.meta.title = v; }), monField('Author', m.author, v => m.author = v),
             monField('Player', m.player, v => { m.player = v; }), monField('Dex goal', m.dexGoal, v => m.dexGoal = v, 'number'), monField('Start money', m.money, v => m.money = v, 'number'),
+            el('button', { class: 'alt', onclick: () => monArtSheet() }, '\ud83d\uddbc Art sheet'),
             monSelect('Start town', m.startTown, m.towns.map(t => [t.id, t.name]), v => m.startTown = +v)));
     const body = el('div');
     box.append(body);
@@ -156,8 +194,9 @@ function monTab(main) {
                 monSelect('Evolves by', sp.evoMethod || 'level', [['level', 'Level'], ['item', 'Item'], ['friend', 'Friendship']], v => sp.evoMethod = v),
                 monField('Friendship needed', sp.evoFriend, v => sp.evoFriend = v, 'number'),
                 monSelect('Evolution item', sp.evoItem, [[0, '(none)'], ...m.items.map(i => [i.id, i.name])], v => sp.evoItem = +v),
+                ...monArtFields(sp),
                 el('label', { style: 'display:block;width:100%' }, 'Dex lore ', el('textarea', { rows: 2, style: 'width:100%', oninput: e => { sp.lore = e.target.value; monTouch(); } }, sp.lore || ''))),
-            el('div', {}, cv, el('p', { class: 'hint' }, 'The picture is the same body plan and palette the engines draw, so a new species already has a look on every console.'))));
+            el('div', {}, cv, monConsoleStrip(sp), el('p', { class: 'hint' }, 'The big picture is the full studio drawing; the row under it is the same monster at each console\u2019s own detail level, from the Game Boy Color\u2019s flat 4-colour silhouette up to the PC.'))));
         body.append(el('details', { style: 'margin-top:8px' }, el('summary', { class: 'hint' }, 'Species table (' + m.monsters.length + ')'),
             el('div', { style: 'max-height:220px;overflow:auto' }, el('table', { class: 'tbl' }, el('tr', {}, ...['#', 'Name', 'Type', 'HP', 'Atk', 'Def', 'Spd', 'Evolves'].map(h => el('th', {}, h))),
                 ...m.monsters.map((s, i) => el('tr', { onclick: () => { MON_UI.sel = i; renderAll(); }, style: 'cursor:pointer' }, el('td', {}, String(s.id)), el('td', {}, s.name), el('td', {}, NRMonData.TYPES[s.t1].name + (s.t2 ? '/' + NRMonData.TYPES[s.t2].name : '')), el('td', {}, String(s.hp)), el('td', {}, String(s.atk)), el('td', {}, String(s.def)), el('td', {}, String(s.spd)), el('td', {}, s.evoTo ? 'lv' + s.evoLv : '—')))))));

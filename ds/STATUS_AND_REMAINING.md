@@ -569,6 +569,31 @@ libnds toolchain this machine does not have. Only the first species type is used
 is poison only, and `lifeStart` is 150 weeks rather than the real games' 250+. The new tabs and the bench have
 not been clicked in a browser here (no browser session); the bundle was rebuilt and its syntax checked.
 
+## v1.88 - every monster gets its own look, and each console draws it as well as it can
+
+Done: new `kit/nrmon_art.js`, the look pass over the whole collection. Every one of the 151 species now
+carries ten art features (`sp.art`: eyes, horns, wings, tail, limbs, pattern, mouth, aura, size, build),
+derived per species by `NRMon.artDefaults` from its body plan, rarity and catch rate - the early dex is
+round-eyed and soft, the late dex grows fangs, single glowing eyes and auras - and editable afterwards in
+Monsters tab -> species, with Cuter, Scarier and Surprise me buttons. The renderer draws the same creature at
+six console levels (`gbc` 40 px/4 colours, `gba` 56, `nds` 64, `n64` 80, `psx` 88, `pc` 128 and 16), each
+adding what that machine could carry: patterns and limbs at GBA, belly light at DS, sparkles and two-tone
+horns at N64, texture stipple and a drop shadow at PSX, gloss and rim light at PC. All 151 are distinct at
+every tier and each tier draws strictly more parts than the one below it while the body keeps its geometry.
+The Monsters tab shows the PC drawing, a strip of the same monster at all six levels, the ten feature
+controls and an Art sheet export of all 151 at GBA colour; the battle screen draws foe and party portraits at
+DS level. For the ROMs, the project now assigns each species its own body-plan/palette pair for
+`sf_creature()` - 132 distinct pairs, the most 10 plans x 16 palettes can hold here, up from 65 - by moving
+the clashing monsters to the nearest free palette. `tests/test_monart.js` is 15 checks; `test_monbattle`
+(21), `test_moncare` (17), `test_monrpg` (8) and `test_ai_games` (125) still pass.
+
+Honest limits: the art is studio-only. `P.mon.art` adds nothing to `NRGDATA1`, so cartridge builds keep their
+size (a test asserts it), and the ROMs' own drawing is unchanged beyond the new palette assignments -
+improving it means extending `sf_creature()` in `engine/monrpg/source/softfb.h` and rebuilding, which needs
+an ARM/BlocksDS/libnds and PSn00bSDK toolchain this machine does not have. No ROM was rebuilt. The preview,
+the console strip, the feature controls and the art sheet were not clicked in a browser here (none in this
+session): the bundle was rebuilt and its syntax checked, and the drawing itself is proven by the parts tests.
+
 ## v1.87 - Pokemon battle core (party, four moves, real type matrix, status, natures, abilities)
 
 Done: new `kit/nrmon_battle.js`, the Pokemon half of the collection RPG, played in Monsters tab -> Ranch bench

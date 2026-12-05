@@ -1622,7 +1622,7 @@ S3.create = (cfg, o = {}) => {
         status: 'play', t: (C.seconds || spot.seconds) * 60, score: 0, x: 0, z: 12, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, speed: 0, face: 1,
         state: 'roll', ground: true, air: 0, charge: 0, crouch: 0, rot: 0, spin: 0, spinAbs: 0, spinScored: 0, trick: null, trickT: 0, trickChain: 0,
         grab: null, grabT: 0, grind: null, grindT: 0, gk: null, bal: 0, manual: 0, mkind: 0, specialMove: null,
-        onRamp: null, rampSpeed: 0, vertT: 0, vert: 0,
+        onRamp: null, rampSpeed: 0, vertT: 0, vert: 0, revertT: 0, wall: null, lipT: 0, lipY: 0,
         combo: [], comboPts: 0, comboT: 0, special: 0, specialOn: false, bail: 0, msg: '', msgT: 0, best: 0,
         letters: 0, gaps: 0, grinds: 0, maxCombo: 0, tricks: 0, last: {}, upT: 99, dnT: 99, cam: 0, camY: 0,
         gab: 0, hoors: 0, shooterT: 0, shooterOn: false, shot: 0, card: null, coachI: 0,
@@ -1652,7 +1652,7 @@ S3.create = (cfg, o = {}) => {
         if (s.state === 'bail') return;
         s.state = 'bail'; s.bail = C.bailTime; s.speed *= .3; s.vy = 2.2; s.ground = false;
         s.combo = []; s.comboPts = 0; s.comboT = 0; s.grind = null; s.trick = null; s.grab = null; s.manual = 0;
-        s.specialOn = false; s.special = Math.max(0, s.special - 300); s.specialMove = null; s.vert = 0;
+        s.specialOn = false; s.special = Math.max(0, s.special - 300); s.specialMove = null; s.vert = 0; s.wall = null;
         for (let i = 0; i < 8; i++) s.dust.push({ x: s.x, y: s.y + .3, z: s.z, vx: (i % 2 ? 1 : -1) * (.02 + i * .004), vy: .02 + i * .003, vz: (i % 3 - 1) * .02, life: 22, max: 22, r: .05 + (i % 3) * .02, col: '#ff9a68' });
         say('BAIL! ' + (why || ''), 75);
     };
@@ -1681,6 +1681,7 @@ S3.create = (cfg, o = {}) => {
         return true;
     };
     const land = () => {
+        const wasVert = s.vert;                                /* R right after a vert landing is a revert: it keeps the combo alive */
         const tr = s.trick, fin = tr ? s.trickT / Math.max(1, tr.f) : 1;
         const boardOk = !tr || fin >= Math.max(.55, .9 - .18 * (C.landWindow || 1));
         const spinOff = ((s.spin % 180) + 180) % 180, bad = Math.min(spinOff, 180 - spinOff) > (30 + 18 * (C.landWindow || 1));
@@ -1690,7 +1691,7 @@ S3.create = (cfg, o = {}) => {
         if (deg >= 180 && deg > s.spinScored) { const sp = T.spin.filter(x => x.deg <= deg).pop(); if (sp) addMove(sp.name + (s.spin < 0 ? ' BS' : ' FS'), sp.pts); s.spinScored = deg; }
         const clean = Math.min(spinOff, 180 - spinOff) < 11, perfect = Math.min(spinOff, 180 - spinOff) < 4;
         s.state = 'roll'; s.spin = 0; s.spinAbs = 0; s.spinScored = 0; s.trick = null; s.trickT = 0; s.grab = null; s.specialMove = null; s.trickChain = 0;
-        s.vert = 0;
+        s.vert = 0; s.wall = null; s.revertT = wasVert ? 24 : 0;
         s.lastGround = 0; s.rampSpeed = 0;
         s.onRamp = rampAt(P, s.x, s.z) ? rampAt(P, s.x, s.z).ramp : null;   /* landed on a transition: keep following it */
         if (perfect && s.combo.length) { s.comboPts = Math.round(s.comboPts * 1.15); say('PERFECT LANDING  +15%', 55); }
@@ -1705,7 +1706,7 @@ S3.create = (cfg, o = {}) => {
         s.t--; if (s.t <= 0) { finish(s.goals.every(g => g.done) ? 'win' : 'lose'); return; }
         if (s.msgT > 0) s.msgT--; if (s.flipFlash > 0) s.flipFlash--; if (s.specialFlash > 0) s.specialFlash--;
         if (s.comboT > 0 && s.state !== 'air' && s.state !== 'grind' && s.state !== 'manual' && --s.comboT <= 0) cash();
-        const pZ = edge(k, 'z'), pX = edge(k, 'x'), pC = edge(k, 'c'), pV = edge(k, 'v');
+        const pZ = edge(k, 'z'), pX = edge(k, 'x'), pC = edge(k, 'c'), pV = edge(k, 'v'), pR = edge(k, 'r');
         const push = !!(k.ArrowUp || k.w || k.W), brake = !!(k.ArrowDown || k.s || k.S);
         const steer = (k.ArrowRight || k.d || k.D ? 1 : 0) - (k.ArrowLeft || k.a || k.A ? 1 : 0);
         const fwd = { x: Math.sin(s.yaw), z: Math.cos(s.yaw) };
@@ -1735,14 +1736,22 @@ S3.create = (cfg, o = {}) => {
             const atLip = !!s.onRamp && s.speed > .8 && (s.y > g2 + .35 || s.z >= lipAt);
             if (g2 < -900) { s.ground = false; s.state = 'air'; s.vy = Math.min(s.vy, -.02); s.cleared = P.gaps.find(g => s.x > g.x0 && s.x < g.x1 && s.z > g.z0 && s.z < g.z1) || null; }
             else if (atLip) {
-                /* leave the lip with the speed carried up the transition: a vert ramp gives real hang time */
                 const sp = Math.max(s.speed, s.rampSpeed || 0), kind = (s.onRamp && s.onRamp.kind) || '';
-                s.state = 'air'; s.ground = false; s.air = 0; s.vy = clamp(.032 + sp * .017, .05, .13);
-                s.vert = /qp|bowl/.test(kind) ? 1 : 0; s.vertT = 1;
-                s.trick = null; s.trickT = 0; s.trickChain = 0; s.grab = null; s.grind = null; s.specialMove = null;
-                s.spin = 0; s.spinAbs = 0; s.spinScored = 0; s.cleared = null;
-                s.onRamp = null; s.rampSpeed = 0; s.special = Math.min(T.special.fill, s.special + 40);
-                say(s.vert ? 'VERT AIR' : 'AIR', 60);
+                if (k.r && /qp|bowl/.test(kind)) {
+                    /* THPS lip trick: R on the way up stalls on the coping instead of flying off it */
+                    s.state = 'lip'; s.ground = false; s.lipT = 0; s.bal = 0; s.vert = 0; s.vy = 0;
+                    s.y = ((s.onRamp && s.onRamp.h1) || s.y); s.lipY = s.y;
+                    s.trick = null; s.trickT = 0; s.grab = null; s.onRamp = null; s.rampSpeed = 0; s.speed = Math.max(.5, sp * .35);
+                    addMove('LIP STALL', 150); say('LIP STALL', 45);
+                } else {
+                    /* leave the lip with the speed carried up the transition: a vert ramp gives real hang time */
+                    s.state = 'air'; s.ground = false; s.air = 0; s.vy = clamp(.032 + sp * .017, .05, .13);
+                    s.vert = /qp|bowl/.test(kind) ? 1 : 0; s.vertT = 1;
+                    s.trick = null; s.trickT = 0; s.trickChain = 0; s.grab = null; s.grind = null; s.specialMove = null;
+                    s.spin = 0; s.spinAbs = 0; s.spinScored = 0; s.cleared = null;
+                    s.onRamp = null; s.rampSpeed = 0; s.special = Math.min(T.special.fill, s.special + 40);
+                    say(s.vert ? 'VERT AIR' : 'AIR', 60);
+                }
             } else if (rp && rp.y > s.y + .001 && s.speed > .15) {
                 /* riding a transition: follow it exactly, remember the speed carried in, and let the climb cost a little */
                 const rise = rp.y - s.y;
@@ -1756,6 +1765,10 @@ S3.create = (cfg, o = {}) => {
             if (k.z) s.charge = Math.min(14, s.charge + 1.15); else if (s.charge > 0) pop();
             if (s.charge >= 14 && s.ground) pop();
             if (s.state === 'roll') takeGab();
+            if (s.revertT > 0) {
+                s.revertT--;
+                if (pR && s.state === 'roll') { s.revertT = 0; addMove('REVERT', 120); s.comboT = 150; s.speed = Math.min(C.maxSpeed, Math.abs(s.speed) + .35); say('REVERT', 40); }
+            }
             if (s.state === 'roll' && pX) { s.state = 'manual'; s.manual = 1; s.mkind = 0; s.bal = 0; s.manualT = 0; addMove('Manual', 0); }
             if (s.state === 'manual') {
                 s.manualT = (s.manualT || 0) + 1;
@@ -1768,6 +1781,19 @@ S3.create = (cfg, o = {}) => {
         } else if (s.state === 'air') {
             /* a vert air hangs longer than a street ollie - THPS time to fit a whole line of tricks in one pop - and
                keeps its drift over the transition it came from instead of sailing off across the flat */
+            if (s.wall) {
+                /* wall ride: R in the air at the side of the park sticks you to the wall and slides you along it */
+                const w = s.wall; w.t--;
+                s.x = w.x; s.y = w.y; s.vy = 0; s.yaw = w.yaw;
+                s.z += Math.max(.04, s.speed / 60); s.air++;
+                s.comboPts += 2.5; s.comboT = 150;
+                if (pZ || pR || w.t <= 0) { s.wall = null; s.x = w.x - w.side * .5; s.vy = .07; s.speed = Math.max(.9, s.speed); }
+            } else {
+            if (pR && Math.abs(s.x) > P.width / 2 - 1.3 && s.y > .8 && s.speed > 1.1 && s.air > 2) {
+                const side = s.x < 0 ? -1 : 1;
+                s.wall = { side, x: side * (P.width / 2 - .45), y: s.y, t: 34, yaw: s.yaw };
+                addMove('WALL RIDE', 200);
+            }
             s.air++; s.vy -= C.gravity * .012 * (s.vert ? .92 : 1); s.y += s.vy;
             const drift = s.vert ? .85 : 1;
             s.x += fwd.x * s.speed / 60 * drift; s.z += fwd.z * s.speed / 60 * drift; s.x = clamp(s.x, -P.width / 2 + .5, P.width / 2 - .5);
@@ -1787,6 +1813,18 @@ S3.create = (cfg, o = {}) => {
             const gy2 = groundAt(P, s.x, s.z);
             if (gy2 < -900) { if (s.y < -2.5) { bail('fell in the gap'); s.y = 0; s.z = Math.max(0, s.z - 2); s.speed = 0; } }
             else if (s.y <= gy2 && s.vy <= 0) land();
+            }
+        } else if (s.state === 'lip') {
+            /* a lip stall: balance on the coping, then drop back into the transition with Z */
+            s.lipT++; s.y = s.lipY; s.comboT = 150; s.comboPts += 2.2;
+            s.bal += (Math.sin(s.t / 13) * .02 + (s.bal >= 0 ? .006 : -.006)) * (C.balance || 1);
+            if (steer) s.bal += steer * .026;
+            if (Math.abs(s.bal) > 1) bail('lost the lip');
+            else if (pZ || s.lipT > 110) {
+                s.state = 'air'; s.ground = false; s.vert = 1; s.air = 0; s.vy = .055;
+                s.speed = Math.max(.75, Math.abs(s.speed)); s.trick = null; s.trickT = 0; s.grab = null;
+                s.spin = 0; s.spinAbs = 0; s.spinScored = 0; s.lipT = 0; addMove('DROP IN', 100);
+            }
         } else if (s.state === 'grind') {
             const r = s.grind; if (!r) { s.state = 'air'; s.ground = false; }
             else {
@@ -1903,7 +1941,7 @@ S3.create = (cfg, o = {}) => {
         g.textAlign = 'right'; g.fillText((spot.name + '  ' + Math.max(0, Math.ceil(s.t / 60)) + 's').toUpperCase(), W - 5, 11);
         g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(5, 20, 92, 4); g.fillStyle = s.specialOn ? '#ff6aff' : look.accent; g.fillRect(5, 20, 92 * Math.min(1, s.special / T.special.fill), 4);
         g.font = '6px monospace'; g.textAlign = 'left'; g.fillStyle = s.specialOn ? '#ff9aff' : 'rgba(255,255,255,.7)'; g.fillText(s.specialOn ? 'SPECIAL READY  V' : 'SPECIAL', 101, 24);
-        if (s.state === 'grind' || s.state === 'manual') { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(W / 2 - 43, 27, 86, 8); g.fillStyle = Math.abs(s.bal) > .7 ? '#ff5a5a' : '#4ae87a'; g.fillRect(W / 2 + clamp(s.bal, -1, 1) * 39 - 2, 27, 4, 8); g.fillStyle = '#fff'; g.font = '6px monospace'; g.textAlign = 'center'; g.fillText(s.state === 'grind' ? 'GRIND BALANCE' : (s.mkind ? 'NOSE MANUAL' : 'MANUAL'), W / 2, 43); }
+        if (s.state === 'grind' || s.state === 'manual' || s.state === 'lip') { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(W / 2 - 43, 27, 86, 8); g.fillStyle = Math.abs(s.bal) > .7 ? '#ff5a5a' : '#4ae87a'; g.fillRect(W / 2 + clamp(s.bal, -1, 1) * 39 - 2, 27, 4, 8); g.fillStyle = '#fff'; g.font = '6px monospace'; g.textAlign = 'center'; g.fillText(s.state === 'grind' ? 'GRIND BALANCE' : s.state === 'lip' ? 'LIP STALL' : (s.mkind ? 'NOSE MANUAL' : 'MANUAL'), W / 2, 43); }
         if (s.combo.length) { const ccx = C.coachOn ? W / 2 - 34 : W / 2; g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 14px monospace'; g.fillText(s.comboPts + '  x' + s.combo.length, ccx, 58); g.font = '7px monospace'; g.fillStyle = '#ffe9a0'; g.fillText(s.combo.slice(-5).join(' + '), ccx, 68); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(ccx - 55, 72, 110, 2); g.fillStyle = '#72f0ff'; g.fillRect(ccx - 55, 72, 110 * Math.min(1, s.comboT / 150), 2); }
         if (s.msgT > 0 && s.msg) { g.textAlign = 'center'; g.font = 'bold 12px monospace'; g.fillStyle = s.state === 'bail' ? '#ff6a6a' : (s.msg === 'PERFECT LANDING  +15%' ? '#ffe45a' : '#fff3a8'); g.fillText(s.msg, C.coachOn ? W / 2 - 44 : W / 2, 92); }
         g.font = '7px monospace'; g.textAlign = 'left'; g.fillStyle = '#fff'; for (let i = 0; i < 5; i++) { const l = P.letters[i]; g.fillStyle = l.got ? look.accent : 'rgba(255,255,255,.25)'; g.beginPath(); g.arc(9 + i * 14, H - 12, 4.5, 0, 7); g.fill(); g.fillStyle = l.got ? '#1b1b20' : '#fff'; g.textAlign = 'center'; g.font = 'bold 6px monospace'; g.fillText('SKATE'[i], 9 + i * 14, H - 9.8); }
@@ -1930,7 +1968,7 @@ S3.create = (cfg, o = {}) => {
 
     A.NRSkate = Sk3;
     A.DEFAULTS.skate = Sk3.DEFAULTS;
-    A.MODES.skate = { name: 'Skateboarding (3D park / THPS-style)', controls: 'Up/W push, Left/Right steer, Down brake, hold Z then release to ollie. Air: Left/Right spin, X flip (chain X for another flip), Z+X advanced flip, C grab or rail grind (Z+C advanced), V full-meter special', genres: ['skateboarding', 'trick_sports'] };
+    A.MODES.skate = { name: 'Skateboarding (3D park / THPS-style)', controls: 'Up/W push, Left/Right steer, Down brake, hold Z then release to ollie. Air: Left/Right spin, X flip (chain X for another flip), Z+X advanced flip, C grab or rail grind (Z+C advanced), V full-meter special, R at a wall for a wall ride. Vert: R right after a vert landing reverts and keeps the combo alive, R on the way up a vert ramp stalls on the lip (Z drops back in)', genres: ['skateboarding', 'trick_sports'] };
     A.skate = (cfg, o) => Sk3.create(cfg, o);
 
     /* ---------------------------------------------------------------- rail shooter (light-gun style, on a fixed path). Built from the three big names of the genre:

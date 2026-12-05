@@ -298,5 +298,59 @@ t('a vert air takes a full THPS line: two flips, a grab and a spin, then lands b
     ok(land && land.onRamp, 'landed back on the transition, not the flat');
 });
 
+t('R reverts right after a vert landing and keeps the combo alive', () => {
+    const g = A.create('skate', { campaign: 'glorified', level: 0, storyOn: false, seconds: 600 }, { seed: 2 }), s = g.s;
+    const qp = g.P.ramps.find(r => r.kind === 'qp' || r.kind === 'bowl');
+    s.x = 0; s.z = qp.z0 - 3; s.y = 0; s.yaw = 0; s.speed = 4.2; s.ground = true; s.state = 'roll';
+    let air = 0, landedAt = -1, revert = null;
+    for (let f = 0; f < 320; f++) {
+        const k = { ArrowUp: true };
+        if (landedAt >= 0 && f === landedAt + 3) k.r = true;
+        g.step(k);
+        if (s.state === 'air') air++;
+        if (air && s.state === 'roll' && landedAt < 0) { landedAt = f; revert = s.revertT; }
+    }
+    ok(air >= 60, 'a vert air first (' + air + ' frames)');
+    ok(revert > 0, 'the landing opened a revert window (' + revert + ')');
+    ok(s.combo.includes('REVERT'), 'the revert scored (' + s.combo.join(' + ') + ')');
+    ok(s.comboT > 0, 'the combo is still alive after the revert');
+});
+
+t('R in the air at the side of the park rides the wall, then drops off it', () => {
+    const g = game(), s = g.s;
+    s.state = 'air'; s.ground = false; s.y = 1.7; s.vy = .02; s.air = 8; s.speed = 3; s.x = g.P.width / 2 - .6; s.z = 30;
+    g.step({ r: true });
+    ok(s.wall, 'stuck to the wall');
+    ok(s.combo.includes('WALL RIDE'), 'the wall ride scored');
+    const x0 = s.x, z0 = s.z;
+    for (let i = 0; i < 6; i++) g.step({});
+    ok(s.wall && Math.abs(s.x - x0) < .5, 'held the wall in x (' + s.x.toFixed(2) + ' vs ' + x0.toFixed(2) + ')');
+    ok(s.z > z0 + .1, 'slid along it (' + (s.z - z0).toFixed(2) + ' m)');
+    ok(Math.abs(s.y - 1.7) < .5, 'stayed up on it (' + s.y.toFixed(2) + ' m)');
+    for (let i = 0; i < 45; i++) g.step({});
+    ok(!s.wall, 'dropped off when the ride ran out');
+});
+
+t('R at the vert lip stalls on the coping and Z drops back in', () => {
+    const g = A.create('skate', { campaign: 'glorified', level: 0, storyOn: false, seconds: 600 }, { seed: 2 }), s = g.s;
+    const qp = g.P.ramps.find(r => r.kind === 'qp' || r.kind === 'bowl');
+    s.x = 0; s.z = qp.z0 - 3; s.y = 0; s.yaw = 0; s.speed = 4.2; s.ground = true; s.state = 'roll';
+    let lipAt = -1, dropAt = -1;
+    for (let f = 0; f < 320 && dropAt < 0; f++) {
+        const k = { ArrowUp: true }, rp = s.onRamp;
+        if (s.state === 'roll' && rp && rp.h1 > rp.h0 && s.z > rp.z1 - 1.4) k.r = true;
+        if (s.state === 'lip' && lipAt < 0) lipAt = f;
+        if (lipAt >= 0 && f === lipAt + 25) k.z = true;
+        g.step(k);
+        if (s.state === 'air' && lipAt >= 0) dropAt = f;
+    }
+    ok(lipAt >= 0, 'stalled on the lip');
+    ok(s.combo.includes('LIP STALL'), 'the lip stall scored (' + s.combo.join(' + ') + ')');
+    ok(dropAt > lipAt, 'dropped back in with Z');
+    ok(s.combo.includes('DROP IN'), 'the drop-in scored');
+    ok(s.vert === 1, 'and it drops into a vert air');
+    eq(s.state, 'air');
+});
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

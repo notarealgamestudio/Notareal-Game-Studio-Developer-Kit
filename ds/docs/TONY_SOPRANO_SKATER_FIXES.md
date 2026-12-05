@@ -109,3 +109,15 @@ The fix:
 Checked headlessly (`ds/tests/test_skate_pro.js`, 21/21): riding each level's vert ramp launches a vert air of about 89 frames, peaks about 2 m over a 2.2 m lip, takes two flips + a held grab + a 180 in one air, banks ~2,000 and lands back on the transition without a bail. The older "vert ramp launches the skater" test, the gap tests and "a player can ride every park from the start line to the finish" still pass.
 
 Not checked: no browser or emulator here, so the ramp was not looked at on screen and no sound was heard; this is the PC/HTML Sk3 engine, not the DS ROM (`engine/skate3d` had its own vert air, hang time and air tricks before this and this machine cannot rebuild a ROM). The studio page and the desktop program were rebuilt from source so the packaged copies carry the new engine (`test_build_stamp` 14/14).
+
+## Follow-up 4 (2026-12-05): revert, wall ride and lip tricks
+
+The gaps left on the moveset list were the ones the DS engine had and the studio page's Sk3 engine did not: revert, wallride and lip tricks. R was an unused key in the browser engine, so all three are on it - it is the transition button, and what it does depends on where the skater is:
+
+- **Revert (R on the ground, within 24 frames of a vert landing).** `land()` now remembers the air was a vert air and opens a revert window. Pressing R in it scores `REVERT` (120), resets the combo timer to 150 frames so the combo survives the landing, and gives back a little speed - the THPS way of chaining a vert air into a manual or another trick.
+- **Wall ride (R in the air at the side of the park).** Sticks the skater to the wall at x = +/- (width/2 - 0.45), holds height, slides along it at the carried speed and scores while it lasts (34 frames, or until Z/R). It drops off with a small pop.
+- **Lip stall (hold R on the way up a vert ramp).** Instead of launching, the skater stalls on the coping with a balance meter (arrows correct it, the HUD shows `LIP STALL`). Z drops back into a vert air, scoring `DROP IN` (100), so a stall starts a full vert line; drifting past the balance point bails with "lost the lip".
+
+Checked headlessly in `tests/test_skate_pro.js` (24/24): a vert air opens the revert window and R scores REVERT with the combo still alive; R at the wall sticks, holds x and y, slides, then drops off; R on the ramp reaches the lip, stalls, and Z drops into a vert air with LIP STALL + DROP IN in the combo. The whole earlier skate suite still passes.
+
+Not checked: no browser here, so the lip balance bar and the wall pose were not looked at, and nothing was heard. The DS ROM is unchanged and cannot be rebuilt on this machine (no BlocksDS/ARM toolchain); its `engine/skate3d` already had revert, wallride and lip stalls in C.

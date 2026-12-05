@@ -9,6 +9,76 @@
 const MON_UI = { tab: 'mon', sel: 0, town: 0, route: 0, hide: 0, gate: 0, tr: 0, story: 0, party: 0 };
 /* the ranch bench keeps a live run between renders, so a drill, a spark and a tournament are one story */
 let MON_RUN = null;
+/* a live Pokemon-style battle, kept between renders so the log and the HP bars are one fight */
+let MON_BATTLE = null;
+function monBattleStart(kind, arg) {
+    if (typeof NRMonBattle === 'undefined') return notify('The battle module is not in this build of the studio.');
+    const run = monCareRun(), m = monData(), seed = (Date.now() & 0xffff) | 1;
+    if (!run.party.length) return notify('The ranch has no monsters left: spark a battery pair, combine two, or start a new run.');
+    if (kind === 'trainer') MON_BATTLE = NRMonBattle.begin(P, run, { trainer: arg || 1, seed: seed });
+    else {
+        const enc = ((m.routes[0] || {}).enc || [])[0] || { species: 1, lv: 5 };
+        MON_BATTLE = NRMonBattle.begin(P, run, { species: enc.species, level: enc.lv || 5, seed: seed });
+    }
+    renderAll();
+}
+function monBattleBar(mon, color) {
+    const max = Math.max(1, NRMonBattle.stats(P, mon).maxhp), pct = Math.max(0, Math.min(100, Math.round(mon.hp / max * 100)));
+    return el('div', { style: 'background:#161622;border:1px solid #333;border-radius:4px;width:190px;height:10px;overflow:hidden' },
+        el('div', { style: 'width:' + pct + '%;height:100%;background:' + color }));
+}
+/* the battle screen: four moves with PP, switching, balls, items and a log, played on the ranch run */
+function monBattlePanel() {
+    const wrap = el('div', { style: 'border:1px solid #333;border-radius:8px;padding:8px;margin-top:10px;background:#101018' });
+    wrap.append(el('h3', { style: 'margin:2px 0' }, '⚔ Battle'));
+    if (typeof NRMonBattle === 'undefined') { wrap.append(el('p', { class: 'hint' }, 'The battle module is not in this build of the studio.')); return wrap; }
+    const m = monData(), run = monCareRun();
+    if (!MON_BATTLE) {
+        wrap.append(el('p', { class: 'hint' }, 'The Pokemon half of the game: four moves with PP, both of a defender\u2019s types in the chart, status conditions, switching, a party of six, balls and prize money. It reads this project\u2019s own species, moves, items and battle rules.'),
+            el('div', { class: 'row wrap' },
+                el('button', { class: 'go', onclick: () => monBattleStart('wild') }, '⚔ Battle a wild monster'),
+                ...m.trainers.slice(0, 2).map(t => el('button', { class: 'alt', onclick: () => monBattleStart('trainer', t.id) }, '⚔ ' + t.name)),
+                el('button', { class: 'alt', onclick: () => monBattleStart('trainer', m.trainers[m.trainers.length - 1].id) }, '⚔ ' + m.trainers[m.trainers.length - 1].name)));
+        return wrap;
+    }
+    const st = MON_BATTLE, own = st.own, foe = st.foe, foesp = NRMonBattle.speciesOf(P, foe.species);
+    wrap.append(el('div', { class: 'row wrap', style: 'justify-content:space-between;align-items:flex-start;gap:10px' },
+        el('div', {},
+            el('b', {}, (st.kind === 'trainer' ? st.trainerName + '\u2019s ' : 'Wild ') + foesp.name + ' \u00b7 lv' + foe.level),
+            el('div', { class: 'hint' }, foe.status ? NRMonBattle.statusName(foe.status) : 'healthy'),
+            monBattleBar(foe, '#d95757'),
+            el('div', { class: 'hint' }, foe.hp + ' / ' + NRMonBattle.stats(P, foe).maxhp + ' HP'),
+            st.foeTeam.length > 1 ? el('div', { class: 'hint' }, 'team ' + (st.foeIndex + 1) + ' of ' + st.foeTeam.length) : ''),
+        el('div', {},
+            el('b', {}, NRMonBattle.nameOf(P, own) + ' \u00b7 lv' + own.level),
+            el('div', { class: 'hint' }, (own.status ? NRMonBattle.statusName(own.status) : 'healthy') + ' \u00b7 ' + (own.exp | 0) + ' exp'),
+            monBattleBar(own, '#57c077'),
+            el('div', { class: 'hint' }, own.hp + ' / ' + NRMonBattle.stats(P, own).maxhp + ' HP'))));
+    wrap.append(el('pre', { style: 'max-height:150px;overflow:auto;font-size:12px;line-height:1.4;white-space:pre-wrap;margin:6px 0' }, st.log.slice(-8).join('\n')));
+    if (st.over) {
+        const msg = st.winner === 'own' ? 'You won.' : st.winner === 'caught' ? 'Caught!' : st.winner === 'run' ? 'Got away safely.' : 'You lost.';
+        wrap.append(el('div', { class: 'row wrap' }, el('b', {}, msg), el('span', { class: 'hint' }, st.turn + ' turns' + (st.money ? ' \u00b7 ' + st.money + ' gold' : '')),
+            el('button', { onclick: () => { MON_BATTLE = null; renderAll(); } }, 'New battle')));
+        return wrap;
+    }
+    if (st.needSwitch) {
+        wrap.append(el('p', { class: 'hint' }, 'Choose a monster that can still fight.'),
+            el('div', { class: 'row wrap' }, ...run.party.map((p, i) => el('button', { class: 'alt', 'data-hp': String(p.hp), onclick: () => { if (p.hp <= 0) return; NRMonBattle.action(P, MON_BATTLE, { kind: 'switch', i }); renderAll(); } }, NRMonBattle.nameOf(P, p) + ' lv' + p.level + ' (' + p.hp + ' HP)' + (p.hp <= 0 ? ' \u2014 fainted' : '')))));
+        return wrap;
+    }
+    const moveRow = el('div', { class: 'row wrap' });
+    (own.moves || []).forEach((id, i) => {
+        if (!id) return;
+        const mv = NRMonBattle.moveOf(P, id), eff = NRMonBattle.eff(P, mv.type, foesp);
+        moveRow.append(el('button', { title: 'Power ' + mv.power + ' \u00b7 accuracy ' + mv.acc + ' \u00b7 ' + (eff > 1 ? 'super effective' : eff === 0 ? 'no effect' : eff < 1 ? 'not very effective' : 'normal'), onclick: () => { NRMonBattle.action(P, MON_BATTLE, { kind: 'move', i: i }); renderAll(); } },
+            mv.name + ' ' + (own.pp[id] | 0) + '/' + mv.pp + (eff > 1 ? ' \u2191' : eff === 0 ? ' \u2715' : eff < 1 ? ' \u2193' : '')));
+    });
+    wrap.append(moveRow, el('div', { class: 'row wrap' },
+        ...run.party.map((p, i) => i === st.ownIndex || p.hp <= 0 ? '' : el('button', { class: 'alt', onclick: () => { NRMonBattle.action(P, MON_BATTLE, { kind: 'switch', i: i }); renderAll(); } }, 'Switch to ' + NRMonBattle.nameOf(P, p))),
+        ...(m.items || []).filter(it => (it.kind === 0 || it.kind === 1) && (run.items[it.id] || 0) > 0).map(it => el('button', { class: 'alt', onclick: () => { NRMonBattle.action(P, MON_BATTLE, it.kind === 0 ? { kind: 'ball', id: it.id } : { kind: 'item', id: it.id }); renderAll(); } }, (it.kind === 0 ? 'Throw ' : 'Use ') + it.name + ' \u00d7' + run.items[it.id])),
+        el('button', { class: 'alt', onclick: () => { NRMonBattle.action(P, MON_BATTLE, { kind: 'run' }); renderAll(); } }, 'Run')));
+    return wrap;
+}
 function monCareRun() {
     if (!MON_RUN || MON_RUN.project !== P) MON_RUN = { project: P, run: NRMonCare.newRun(P, 7) };
     return MON_RUN.run;
@@ -53,7 +123,7 @@ function monPreviewCanvas(canvas, m) {
 }
 function monTab(main) {
     const m = monData(), box = el('div', { class: 'pane' });
-    const tabs = [['mon', 'Monsters'], ['town', 'Towns'], ['route', 'Routes'], ['hide', 'Hidden areas'], ['gate', 'Gates'], ['tr', 'Trainers'], ['story', 'Story'], ['care', 'Care & training'], ['ranch', 'Ranch bench'], ['export', 'Export & check']];
+    const tabs = [['mon', 'Monsters'], ['town', 'Towns'], ['route', 'Routes'], ['hide', 'Hidden areas'], ['gate', 'Gates'], ['tr', 'Trainers'], ['story', 'Story'], ['care', 'Care & training'], ['ranch', 'Ranch bench'], ['battle', 'Battle rules'], ['export', 'Export & check']];
     box.append(el('h2', {}, '👾 Monsters: the collection RPG'),
         el('p', { class: 'hint' }, 'Hollow Chorus is one game on five consoles: Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 64 and PlayStation. 151 species, eight towns, sixteen roads, four places nobody maps, gates that hold you back until a crest or a key item, and a story in twelve beats. Change anything below and every console build follows.'),
         el('p', { class: 'hint' }, 'Care & training is the raising layer the genre grew on: Monster Rancher \u2019s weekly drills, fatigue, stress, lifespan, loyalty and combining; Robopon \u2019s parts, software slots and battery sparking; Pokémon \u2019s own damage, catch and evolution maths. Cartridges carry the collection and battle game; the ranch bench plays the raising game with the same numbers.'),
@@ -81,11 +151,27 @@ function monTab(main) {
                 monSelect('Evolves into', sp.evoTo, [[0, '(never)'], ...monSpeciesList()], v => sp.evoTo = +v), monField('at level', sp.evoLv, v => sp.evoLv = v, 'number'),
                 monSelect('Body plan', sp.shape, [[0, 'Blob (cute)'], [1, 'Quadruped'], [2, 'Bird'], [3, 'Insect'], [4, 'Serpent'], [5, 'Humanoid'], [6, 'Floating'], [7, 'Hulking'], [8, 'Crystal'], [9, 'Masked (creepy)']], v => sp.shape = +v),
                 monSelect('Colour', sp.tint, Array.from({ length: 16 }, (_, i) => [i, 'Palette ' + (i + 1)]), v => sp.tint = +v),
+                monField('Sp. Atk', sp.spa, v => sp.spa = v, 'number'), monField('Sp. Def', sp.sdef, v => sp.sdef = v, 'number'),
+                monSelect('Ability', sp.ability, m.battle.abilities.map(a => [a.id, a.name]), v => sp.ability = +v),
+                monSelect('Evolves by', sp.evoMethod || 'level', [['level', 'Level'], ['item', 'Item'], ['friend', 'Friendship']], v => sp.evoMethod = v),
+                monField('Friendship needed', sp.evoFriend, v => sp.evoFriend = v, 'number'),
+                monSelect('Evolution item', sp.evoItem, [[0, '(none)'], ...m.items.map(i => [i.id, i.name])], v => sp.evoItem = +v),
                 el('label', { style: 'display:block;width:100%' }, 'Dex lore ', el('textarea', { rows: 2, style: 'width:100%', oninput: e => { sp.lore = e.target.value; monTouch(); } }, sp.lore || ''))),
             el('div', {}, cv, el('p', { class: 'hint' }, 'The picture is the same body plan and palette the engines draw, so a new species already has a look on every console.'))));
         body.append(el('details', { style: 'margin-top:8px' }, el('summary', { class: 'hint' }, 'Species table (' + m.monsters.length + ')'),
             el('div', { style: 'max-height:220px;overflow:auto' }, el('table', { class: 'tbl' }, el('tr', {}, ...['#', 'Name', 'Type', 'HP', 'Atk', 'Def', 'Spd', 'Evolves'].map(h => el('th', {}, h))),
                 ...m.monsters.map((s, i) => el('tr', { onclick: () => { MON_UI.sel = i; renderAll(); }, style: 'cursor:pointer' }, el('td', {}, String(s.id)), el('td', {}, s.name), el('td', {}, NRMonData.TYPES[s.t1].name + (s.t2 ? '/' + NRMonData.TYPES[s.t2].name : '')), el('td', {}, String(s.hp)), el('td', {}, String(s.atk)), el('td', {}, String(s.def)), el('td', {}, String(s.spd)), el('td', {}, s.evoTo ? 'lv' + s.evoLv : '—')))))));
+        if (typeof NRMonBattle !== 'undefined') {
+            if (!Array.isArray(sp.learn) || !sp.learn.length) sp.learn = NRMonBattle.learnset(P, sp).map(e => ({ lv: e.lv, move: e.move }));
+            body.append(el('details', { style: 'margin-top:8px' },
+                el('summary', { class: 'hint' }, 'Learnset: when ' + sp.name + ' learns which move (' + sp.learn.length + ')'),
+                ...sp.learn.map((e, i) => el('div', { class: 'row wrap' },
+                    monField('Level', e.lv, v => e.lv = v, 'number'),
+                    monSelect('Move', e.move, m.moves.map(mv => [mv.id, mv.name]), v => e.move = +v),
+                    el('button', { class: 'alt', onclick: () => { sp.learn.splice(i, 1); monTouch(); renderAll(); } }, 'Remove'))),
+                el('button', { class: 'alt', onclick: () => { sp.learn.push({ lv: Math.min(100, (sp.learn.length ? sp.learn[sp.learn.length - 1].lv : 0) + 8), move: m.moves[0].id }); monTouch(); renderAll(); } }, '+ Learn level'),
+                el('p', { class: 'hint' }, 'A monster keeps four moves. When all four slots are full a new move replaces the weakest one.')));
+        }
     }
 
     if (MON_UI.tab === 'town') {
@@ -236,9 +322,76 @@ function monTab(main) {
                     el('button', { class: 'alt', onclick: () => { const bs = m.care.batteries.filter(b => (run.battery[b.id] || 0) > 0); if (bs.length) NRMonCare.spark(P, run, bs[0].id, bs[1] ? bs[1].id : bs[0].id); renderAll(); } }, 'Spark two batteries'),
                     el('button', { class: 'alt', onclick: () => { if (run.party.length >= 2) NRMonCare.combine(P, run, 0, 1); renderAll(); } }, 'Combine party 1 + 2'),
                     el('button', { class: 'alt', onclick: () => { NRMonCare.healAll(P, run); renderAll(); } }, 'Heal the party')));
+            body.append(monBattlePanel());
             body.append(el('p', { class: 'hint' }, 'Week ' + run.week + ' \u00b7 ' + run.money + ' gold \u00b7 rank ' + (run.rank + 1) + ' of ' + m.care.ranks.length + ' \u00b7 ' + run.wins + ' wins, ' + run.losses + ' losses \u00b7 ' + Object.keys(run.dex.caught).length + ' caught, ' + Object.keys(run.dex.seen).length + ' seen \u00b7 ' + run.box.length + ' in the box, ' + run.retired.length + ' retired'));
             body.append(el('pre', { style: 'max-height:260px;overflow:auto;font-size:12px;line-height:1.45;white-space:pre-wrap' }, run.log.slice(-16).join('\n')));
         }
+    }
+    if (MON_UI.tab === 'battle') {
+        const b = m.battle, R = b.rules;
+        body.append(el('p', { class: 'hint' }, 'The Pokemon half of the rules, all editable: the type chart is a real matrix (a move against both of a defender\u2019s types), a move is physical, special or status, and status conditions, stat stages, natures, abilities and held items all work in the Ranch battle screen.'));
+        if (typeof NRMonBattle === 'undefined') body.append(el('p', { class: 'hint' }, 'The battle module is not in this build of the studio.'));
+        else body.append(el('div', {}, ...NRMonBattle.verify(P).checks.map(c => el('div', { class: 'row', style: 'padding:1px 0' },
+            el('span', { style: 'width:18px' }, { pass: '\u2705', warn: '\u26a0\ufe0f', fail: '\u274c' }[c.status] || '\u2022'),
+            el('b', { style: 'margin-right:8px' }, c.label), el('span', { class: 'hint' }, c.detail)))));
+        body.append(el('h3', {}, 'Damage and status numbers'),
+            el('div', { class: 'row wrap' },
+                monField('Critical %', Math.round((+R.crit || 0) * 1000) / 10, v => R.crit = v / 100, 'number'),
+                monField('Critical damage %', Math.round((+R.critMul || 1.5) * 100), v => R.critMul = v / 100, 'number'),
+                monField('Same-type bonus %', Math.round((+R.stab || 1.5) * 100), v => R.stab = v / 100, 'number'),
+                monField('Damage roll low %', Math.round((+R.rollLow || .85) * 100), v => R.rollLow = v / 100, 'number'),
+                monField('Damage roll high %', Math.round((+R.rollHigh || 1) * 100), v => R.rollHigh = v / 100, 'number'),
+                monField('Burn halves physical to %', Math.round((+R.burnMul || .5) * 100), v => R.burnMul = v / 100, 'number'),
+                monField('Paralysis speed %', Math.round((+R.paraSpeed || .5) * 100), v => R.paraSpeed = v / 100, 'number'),
+                monField('Paralysis full-stop %', Math.round((+R.paraSkip || .25) * 100), v => R.paraSkip = v / 100, 'number'),
+                monField('Sleep turns low', R.sleepMin, v => R.sleepMin = v, 'number'),
+                monField('Sleep turns high', R.sleepMax, v => R.sleepMax = v, 'number'),
+                monField('Freeze thaw %', Math.round((+R.freezeThaw || .2) * 100), v => R.freezeThaw = v / 100, 'number'),
+                monField('Poison damage % a turn', Math.round((+R.poisonTurn || .125) * 100), v => R.poisonTurn = v / 100, 'number'),
+                monField('Burn damage % a turn', Math.round((+R.burnTurn || .0625) * 100), v => R.burnTurn = v / 100, 'number'),
+                monField('Moves per monster', R.maxMoves, v => R.maxMoves = v, 'number'),
+                monField('Exp per foe level', R.expBase, v => R.expBase = v, 'number'),
+                monField('Trainer exp bonus', R.expTrainer, v => R.expTrainer = v, 'number'),
+                monField('Exp to level x level', R.levelCost, v => R.levelCost = v, 'number'),
+                monField('Nature up %', Math.round((+R.natureUp || 1.1) * 100), v => R.natureUp = v / 100, 'number'),
+                monField('Nature down %', Math.round((+R.natureDown || .9) * 100), v => R.natureDown = v / 100, 'number'),
+                monField('Berry eaten under % HP', Math.round((+R.berryAt || .25) * 100), v => R.berryAt = v / 100, 'number')));
+        const grid = el('table', { class: 'tbl' });
+        grid.append(el('tr', {}, el('th', {}, 'move \u2193 vs \u2192'), ...NRMonData.TYPES.slice(1).map(t => el('th', { title: t.name }, t.name.slice(0, 4)))));
+        for (let a = 1; a <= 12; a++) {
+            const row = el('tr', {}, el('th', { title: NRMonData.TYPES[a].name }, NRMonData.TYPES[a].name.slice(0, 6)));
+            for (let d = 1; d <= 12; d++) row.append(el('td', {}, el('select', { onchange: e => { b.chart[a][d] = +e.target.value; monTouch(); } },
+                ...[['0', '0'], ['0.5', '\u00bd'], ['1', '1'], ['2', '2']].map(([v, n]) => el('option', Object.assign({ value: v }, String(b.chart[a][d]) === String(v) ? { selected: '' } : {}), n)))));
+            grid.append(row);
+        }
+        body.append(el('h3', {}, 'Type chart'), el('p', { class: 'hint' }, 'Rows are the move\u2019s type, columns are the defender\u2019s. A dual-typed defender multiplies both columns, so 2 and \u00bd cancel out. 0 means immune.'), el('div', { style: 'overflow:auto;max-height:420px' }, grid));
+        body.append(el('h3', {}, 'Moves'), el('p', { class: 'hint' }, 'Category decides the stats: Physical reads Attack and Defence, Special reads Sp.Atk and Sp.Def, Status does not damage. Effect numbers are the list in kit/nrmon_battle.js.'),
+            el('div', { style: 'max-height:320px;overflow:auto' }, ...m.moves.map(mv => el('div', { class: 'row wrap', style: 'border-bottom:1px solid #26262e;padding:3px 0' },
+                monField('Name', mv.name, v => mv.name = v.slice(0, 7)),
+                monSelect('Type', mv.type, monTypes(), v => mv.type = +v),
+                monSelect('Category', mv.cls == null ? 0 : mv.cls, [[0, 'Physical'], [1, 'Special'], [2, 'Status']], v => mv.cls = +v),
+                monField('Power', mv.power, v => mv.power = v, 'number'), monField('Acc', mv.acc, v => mv.acc = v, 'number'), monField('PP', mv.pp, v => mv.pp = v, 'number'),
+                monSelect('Effect', mv.effect, NRMonBattle.EFFECTS, v => mv.effect = +v), monField('Amount', mv.amount, v => mv.amount = v, 'number'),
+                monField('Priority', mv.priority || 0, v => mv.priority = v, 'number')))),
+            el('button', { class: 'alt', onclick: () => { m.moves.push({ id: Math.max(0, ...m.moves.map(x => x.id)) + 1, name: 'Newmove', type: 0, power: 40, acc: 100, pp: 20, effect: 0, amount: 0, cls: 0, priority: 0 }); monTouch(); renderAll(); } }, '+ Move'));
+        body.append(el('h3', {}, 'Natures'), el('div', { style: 'max-height:220px;overflow:auto' }, ...b.natures.map(n => el('div', { class: 'row wrap', style: 'border-bottom:1px solid #26262e;padding:3px 0' },
+            monField('Name', n.name, v => n.name = v.slice(0, 12)),
+            monSelect('Raises', n.up || '', [['', '(nothing)'], ...NRMonBattle.STATS.filter(k => k !== 'hp').map(k => [k, NRMonBattle.STAT_NAMES[k]])], v => n.up = v),
+            monSelect('Lowers', n.down || '', [['', '(nothing)'], ...NRMonBattle.STATS.filter(k => k !== 'hp').map(k => [k, NRMonBattle.STAT_NAMES[k]])], v => n.down = v),
+            el('button', { class: 'alt', onclick: () => { b.natures.splice(b.natures.indexOf(n), 1); monTouch(); renderAll(); } }, 'Remove')))),
+            el('button', { class: 'alt', onclick: () => { b.natures.push({ id: Math.max(0, ...b.natures.map(x => x.id)) + 1, name: 'Nature', up: 'atk', down: 'def' }); monTouch(); renderAll(); } }, '+ Nature'));
+        body.append(el('h3', {}, 'Abilities'), el('div', { style: 'max-height:220px;overflow:auto' }, ...b.abilities.map(a => el('div', { class: 'row wrap', style: 'border-bottom:1px solid #26262e;padding:3px 0' },
+            monField('Name', a.name, v => a.name = v.slice(0, 14)),
+            monSelect('Does', a.kind, NRMonBattle.ABILITY_KINDS, v => a.kind = v),
+            monField('Amount', a.amount, v => a.amount = v, 'number'),
+            el('button', { class: 'alt', onclick: () => { b.abilities.splice(b.abilities.indexOf(a), 1); monTouch(); renderAll(); } }, 'Remove')))),
+            el('button', { class: 'alt', onclick: () => { b.abilities.push({ id: Math.max(0, ...b.abilities.map(x => x.id)) + 1, name: 'Ability', kind: 'thick', amount: 10 }); monTouch(); renderAll(); } }, '+ Ability'));
+        body.append(el('h3', {}, 'Held items'), el('div', { style: 'max-height:200px;overflow:auto' }, ...b.held.map(h => el('div', { class: 'row wrap', style: 'border-bottom:1px solid #26262e;padding:3px 0' },
+            monField('Name', h.name, v => h.name = v.slice(0, 12)),
+            monSelect('Does', h.kind, NRMonBattle.HELD_KINDS, v => h.kind = v),
+            monField('Amount', h.amount, v => h.amount = v, 'number'),
+            el('button', { class: 'alt', onclick: () => { b.held.splice(b.held.indexOf(h), 1); monTouch(); renderAll(); } }, 'Remove')))),
+            el('button', { class: 'alt', onclick: () => { b.held.push({ id: Math.max(0, ...b.held.map(x => x.id)) + 1, name: 'Item', kind: 'leftovers', amount: 6 }); monTouch(); renderAll(); } }, '+ Held item'));
     }
     if (MON_UI.tab === 'export') {
         const v = NRMon.verify(P);

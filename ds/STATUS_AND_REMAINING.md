@@ -568,3 +568,27 @@ or tournament screens, so none of it can be exported to a ROM yet; that needs C 
 libnds toolchain this machine does not have. Only the first species type is used in damage (as in mon.c), status
 is poison only, and `lifeStart` is 150 weeks rather than the real games' 250+. The new tabs and the bench have
 not been clicked in a browser here (no browser session); the bundle was rebuilt and its syntax checked.
+
+## v1.87 - Pokemon battle core (party, four moves, real type matrix, status, natures, abilities)
+
+Done: new `kit/nrmon_battle.js`, the Pokemon half of the collection RPG, played in Monsters tab -> Ranch bench
+-> Battle and edited in the new Monsters tab -> Battle rules. It adds a party of six with switching, fainting and
+blackout; four move slots with PP, per-species learnsets that hand out moves at levels, and Struggle when empty;
+a 13x13 type matrix read against BOTH of a defender's types (three immunities shipped) with a 1.5x same-type
+bonus; physical/special/status categories (so Sp.Atk and Sp.Def matter); poison, burn, paralysis, sleep and freeze
+with every number editable; stat stages -6..+6 including accuracy and evasion; turn order from priority then
+speed; 12 natures, 8 ability kinds and 5 held items; trainer battles that send out the whole team and pay prize
+money; experience, level moves and evolution by level, item or friendship; balls that fill the party and then the
+box, with the dex recording seen and caught. The Battle rules tab edits the 19 damage/status numbers, the matrix,
+every move (name, type, category, power, accuracy, PP, effect, amount, priority), natures, abilities and held
+items, with a preflight; the Monsters tab gained ability, special stats, evolution method, evolution item,
+friendship threshold, four move slots and a learnset editor per species. `tests/test_monbattle.js` is 21 checks
+(21 pass), `test_monrpg` 8/8 and `test_moncare` 17/17 still pass, and a test asserts the battle data does not grow
+the packed cartridge block.
+
+Honest limits: the battle core is studio-only - `P.mon.battle` is not packed, so no ROM gained a screen; porting it
+means extending `mon.c` and rebuilding with an ARM/BlocksDS/libnds toolchain this machine does not have. Still
+missing against a modern Pokemon game: TMs and move tutors, day/night and weather, double battles, trading and
+link play, EV/IV training, the overworld's field moves and NPC scripting, and a PC box screen inside the studio
+(the box exists in the run data but is not browsable). The new tab and the battle screen have not been clicked in a
+browser here (no browser session); the bundle was rebuilt and every edited file syntax-checked.

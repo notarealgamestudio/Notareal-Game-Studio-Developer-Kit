@@ -415,6 +415,59 @@
         'Hushpaw': 'It walks without sound on purpose. The quiet is a courtesy, not a threat.',
         'Elderbark': 'Villagers leave letters in its hollows. Sometimes it answers.'
     };
+    /* ------------------------------------------------------------------ battle layer (Pokemon rules)
+     * The collection genre's other half. Everything here is ordinary data and every number is editable in
+     * the studio's Battle rules tab: the type chart is a real matrix (attacker row x defender type), so a
+     * dual-typed defender reads two rows, and a move's category decides whether it uses Attack/Defence or
+     * Sp.Atk/Sp.Def. The studio plays these rules; the cartridge engines keep their own simpler wheel until
+     * mon.c is extended (see docs/MONSTER_RPG_REFERENCE.md).
+     */
+    D.BATTLE = {
+        crit: 0.0625, critMul: 1.5, stab: 1.5, rollLow: 0.85, rollHigh: 1,
+        burnMul: 0.5, paraSpeed: 0.5, paraSkip: 0.25, sleepMin: 1, sleepMax: 3, freezeThaw: 0.2,
+        poisonTurn: 0.125, burnTurn: 0.0625, maxMoves: 4, expBase: 7, expTrainer: 12, levelCost: 24,
+        natureUp: 1.1, natureDown: 0.9, escapeBase: 0.35, wildLevelVar: 2, berryAt: 0.25
+    };
+    /* 13 x 13: row = the move's type, column = one of the defender's types. 2 = weak to it, 0.5 = resists,
+       0 = immune, 1 = normal. A dual-typed defender multiplies its two columns (so 2 x 0.5 = 1). */
+    D.TYPECHART = [
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        [1, 0.5, 1, 2, 1, 0.5, 1, 1, 1, 1, 1, 1, 1],
+        [1, 2, 0.5, 1, 0.5, 1, 1, 1, 1, 1, 1, 1, 1],
+        [1, 1, 2, 0.5, 1, 1, 0.5, 1, 1, 1, 1, 1, 1],
+        [1, 1, 0.5, 1, 0.5, 1, 2, 1, 1, 1, 1, 1, 1],
+        [1, 1, 1, 0.5, 2, 0.5, 1, 0, 1, 1, 1, 1, 1],
+        [1, 1, 1, 2, 1, 0, 0.5, 1, 1, 1, 1, 1, 1],
+        [1, 2, 1, 1, 1, 1, 0.5, 0.5, 1, 1, 1, 1, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 0.5, 0.5, 2, 1, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 2, 0.5, 0.5, 1, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 0.5, 1, 0.5, 2, 0],
+        [1, 2, 1, 1, 1, 0.5, 1, 1, 1, 1, 1, 0.5, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 0.5, 2, 1, 1, 0.5]
+    ];
+    /* [id, name, raised stat, lowered stat] - a nature lifts one stat 10% and drops another */
+    D.NATURES = [
+        [1, 'Hardy', '', ''], [2, 'Lonely', 'atk', 'def'], [3, 'Brave', 'atk', 'spe'],
+        [4, 'Bold', 'def', 'atk'], [5, 'Relaxed', 'def', 'spe'], [6, 'Modest', 'spa', 'atk'],
+        [7, 'Mild', 'spa', 'def'], [8, 'Calm', 'sdef', 'atk'], [9, 'Gentle', 'sdef', 'def'],
+        [10, 'Timid', 'spe', 'atk'], [11, 'Hasty', 'spe', 'def'], [12, 'Naive', 'spe', 'sdef']
+    ];
+    /* [id, name, kind, amount] - a kind the engine understands; amount is the size of the effect */
+    D.ABILITIES = [
+        [0, 'None', 'none', 0],
+        [1, 'Thick Hide', 'thick', 10], [2, 'Overgrow', 'overgrow', 50], [3, 'Blaze', 'blaze', 50],
+        [4, 'Torrent', 'torrent', 50], [5, 'Sturdy', 'sturdy', 1], [6, 'Swift', 'swift', 20],
+        [7, 'Poison Touch', 'poison', 20], [8, 'Regenerator', 'regen', 12]
+    ];
+    /* [id, name, kind, amount] - held items */
+    D.HELD = [
+        [0, 'Nothing', 'none', 0], [1, 'Leftovers', 'leftovers', 6], [2, 'Oran Berry', 'berry', 33],
+        [3, 'Power Band', 'band', 10], [4, 'Speed Scarf', 'scarf', 10], [5, 'Amulet Coin', 'amulet', 100]
+    ];
+    /* the ability a species starts with, picked by its first type (all editable per species) */
+    D.ABILITY_BY_TYPE = [0, 2, 3, 4, 1, 5, 6, 6, 7, 1, 0, 7, 8];
+    /* the types that read as special attacks; the rest are physical */
+    D.SPECIAL_TYPES = [1, 2, 3, 4, 6, 8, 9, 12];
     root.NRMonData = D;
     if (typeof module !== 'undefined' && module.exports) module.exports = D;
 })(typeof window !== 'undefined' ? window : globalThis);

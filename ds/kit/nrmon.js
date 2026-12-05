@@ -66,13 +66,22 @@
         const d = D.DEFAULT, sp = D.SPECIES.map((r, i) => ({
             id: i + 1, name: r[0], t1: r[1], t2: r[2], hp: r[3], atk: r[4], def: r[5], spd: r[6],
             catch: r[7], evoTo: r[8], evoLv: r[9], shape: r[10], tint: r[11],
+            /* the Pokemon split: special attack and special defence start as a reading of the base stats and
+               are ordinary editable numbers from the studio's Monsters tab */
+            spa: Math.min(255, Math.max(5, Math.round(r[4] * 0.8 + r[5] * 0.4))),
+            sdef: Math.min(255, Math.max(5, Math.round(r[5] * 0.8 + r[4] * 0.4))),
+            ability: D.ABILITY_BY_TYPE[r[1]] || 0, learn: [], evoMethod: 'level', evoItem: 0, evoFriend: 100,
             lore: D.LORE[r[0]] || '', moves: []
         }));
         return Object.assign({
             title: d.title, author: d.author, player: d.player, startTown: d.startTown, dexGoal: d.dexGoal,
             money: d.money, rival: d.rival, villain: d.villain, intro: d.intro, blurb: d.blurb,
             monsters: sp,
-            moves: D.MOVES.map((r, i) => ({ id: i + 1, name: r[0], type: r[1], power: r[2], acc: r[3], pp: r[4], effect: r[5], amount: r[6] })),
+            moves: D.MOVES.map((r, i) => ({
+                id: i + 1, name: r[0], type: r[1], power: r[2], acc: r[3], pp: r[4], effect: r[5], amount: r[6],
+                /* 0 physical, 1 special, 2 status: the category decides which pair of stats the move reads */
+                cls: r[2] ? (D.SPECIAL_TYPES.indexOf(r[1]) >= 0 ? 1 : 0) : 2, priority: 0
+            })),
             towns: D.TOWNS.map(r => ({ id: r[0], name: r[1], theme: r[2], x: r[3], y: r[4], gymType: r[5], leader: r[6], shop: r[7], crest: r[8], warps: [] })),
             routes: D.ROUTES.map(r => ({ id: r[0], name: r[1], from: r[2], to: r[3], theme: r[4], gate: r[5], enc: r[6].map(e => ({ species: e[0], lv: e[1], maxLv: e[2] })), trainers: r[7].slice() })),
             hidden: D.HIDDEN.map(r => ({ id: r[0], name: r[1], theme: r[2], gate: r[3], enc: r[4].map(e => ({ species: e[0], lv: e[1], maxLv: e[2] })), guardian: r[5], lore: r[6] })),
@@ -83,6 +92,8 @@
             /* the care layer (training, parts, sparking, combining, tournaments) is studio data: the
                cartridge engines carry the collection and battle game, the studio plays the raising game */
             care: M.careDefaults(),
+            /* the Pokemon-style battle rules: type matrix, natures, abilities, held items */
+            battle: M.battleDefaults(),
             flags: { crests: 0, badges: 0, seen: {}, caught: {} }
         }, over || {});
     };
@@ -99,6 +110,26 @@
         if (m.care.rules == null || typeof m.care.rules !== 'object') m.care.rules = base.care.rules;
         if (m.care.style == null) m.care.style = base.care.style;
         if (m.care.fallbackSpecies == null) m.care.fallbackSpecies = base.care.fallbackSpecies;
+        if (!m.battle || typeof m.battle !== 'object') m.battle = base.battle;
+        else {
+            if (!m.battle.rules || typeof m.battle.rules !== 'object') m.battle.rules = base.battle.rules;
+            else for (const k of Object.keys(base.battle.rules)) if (m.battle.rules[k] == null) m.battle.rules[k] = base.battle.rules[k];
+            for (const k of ['chart', 'natures', 'abilities', 'held']) if (!Array.isArray(m.battle[k]) || !m.battle[k].length) m.battle[k] = base.battle[k];
+        }
+        /* older projects predate the Pokemon split: fill the new per-species fields in place */
+        for (const s of m.monsters) {
+            if (s.spa == null) s.spa = Math.min(255, Math.max(5, Math.round(s.atk * 0.8 + s.def * 0.4)));
+            if (s.sdef == null) s.sdef = Math.min(255, Math.max(5, Math.round(s.def * 0.8 + s.atk * 0.4)));
+            if (s.ability == null) s.ability = D.ABILITY_BY_TYPE[s.t1] || 0;
+            if (!Array.isArray(s.learn)) s.learn = [];
+            if (s.evoMethod == null) s.evoMethod = 'level';
+            if (s.evoItem == null) s.evoItem = 0;
+            if (s.evoFriend == null) s.evoFriend = 100;
+        }
+        for (const mv of m.moves) {
+            if (mv.cls == null) mv.cls = mv.power ? (D.SPECIAL_TYPES.indexOf(mv.type) >= 0 ? 1 : 0) : 2;
+            if (mv.priority == null) mv.priority = 0;
+        }
         if (m.startTown == null) m.startTown = base.startTown;
         if (m.dexGoal == null) m.dexGoal = 151;
         if (m.money == null) m.money = 500;
@@ -116,6 +147,16 @@
             combines: c.combines.map(r => ({ a: r[0], b: r[1], species: r[2] })),
             ranks: c.ranks.map(r => ({ id: r[0], name: r[1], level: r[2], fee: r[3], prize: r[4], species: r[5].slice() })),
             batteries: c.batteries.map(r => ({ id: r[0], name: r[1] }))
+        };
+    };
+    /* a fresh, independent copy of the Pokemon battle rules (matrix, natures, abilities, held items) */
+    M.battleDefaults = function () {
+        return {
+            rules: Object.assign({}, D.BATTLE),
+            chart: D.TYPECHART.map(r => r.slice()),
+            natures: D.NATURES.map(r => ({ id: r[0], name: r[1], up: r[2], down: r[3] })),
+            abilities: D.ABILITIES.map(r => ({ id: r[0], name: r[1], kind: r[2], amount: r[3] })),
+            held: D.HELD.map(r => ({ id: r[0], name: r[1], kind: r[2], amount: r[3] }))
         };
     };
     /* three moves per species, chosen from the move table by type when the user has not picked any */

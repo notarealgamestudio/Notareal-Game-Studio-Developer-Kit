@@ -66,6 +66,12 @@ Still stand-ins: shooter_tps on PC / DS (first person; the frontier shooter is t
   Ranch bench; see `docs/MONSTER_RPG_REFERENCE.md`. It is project data (`P.mon.care`) and is **not** packed into
   `NRGDATA1`: the cartridge keeps the collection and battle game, and the console ports have no training screens
   yet, so a training game cannot be exported to a ROM.
+- Battle core (studio): `kit/nrmon_battle.js` is the Pokemon battle loop - a party of six with switching, four
+  moves with PP and per-species learnsets, a 13x13 type matrix read against both of a defender's types,
+  physical/special/status categories, five status conditions, stat stages, natures, ability kinds, held items,
+  trainer teams that send out the whole team, prize money, balls and the box, and evolution by level, item or
+  friendship. It is edited in the Monsters tab's Battle rules screen and played on the Ranch bench; like the care
+  layer it is project data (`P.mon.battle`) and is not packed into the cartridge block.
 
 ## Arcade racer (N64): Cruise 64
 

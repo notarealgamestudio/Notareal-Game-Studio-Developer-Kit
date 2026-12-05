@@ -1,6 +1,6 @@
 # Monster RPG reference: what the three series actually do
 
-The collection RPG in this repository (`ds/kit/nrmon.js`, `ds/kit/nrmon_care.js`, `ds/engine/monrpg`)
+The collection RPG in this repository (`ds/kit/nrmon.js`, `ds/kit/nrmon_care.js`, `ds/kit/nrmon_battle.js`, `ds/engine/monrpg`)
 is built from three series that each solved a different half of the genre. This page records the
 mechanics we took, the numbers we use, and exactly where each one is edited in the studio.
 
@@ -8,7 +8,7 @@ mechanics we took, the numbers we use, and exactly where each one is edited in t
 
 | Series | What it contributes | Where it lives here |
 |---|---|---|
-| **Pokémon** (Red/Blue → Gold/Silver → Ruby/Sapphire) | A small type wheel, one damage formula, catch odds from missing HP and a species catch rate, experience with a per-level cost, evolution at a level | `engine/monrpg/source/mon.c` (battle, catch, exp, evolution) and `kit/nrmon.js` (species/moves data) |
+| **Pokémon** (Red/Blue → Gold/Silver → Ruby/Sapphire) | A small type wheel, one damage formula, catch odds from missing HP and a species catch rate, experience with a per-level cost, evolution at a level | `engine/monrpg/source/mon.c` (the cartridge battle, catch, exp, evolution), `kit/nrmon.js` (species/moves data) and `kit/nrmon_battle.js` (the full battle loop, studio) |
 | **Monster Rancher** (1 and 2) | A week at a time: drills, fatigue, stress, lifespan, loyalty, training style, combining two monsters, ranked tournaments | `kit/nrmon_care.js` + `P.mon.care` (studio Care tab and Ranch bench) |
 | **Robopon** (Sun/Star/Moon, Robopon 2) | One part per monster with RAM for software, elemental software that turns into attacks, and two batteries sparked into a new monster | `kit/nrmon_care.js` + `P.mon.care.parts / sparks / batteries` |
 
@@ -110,6 +110,45 @@ run** starts over.
 All of it is stored in the project (`P.mon.care`) and travels in `.nrproj.json` saves. It is *not*
 packed into `NRGDATA1`, so cartridge builds are byte-for-byte the size they were (a test checks
 that).
+
+## Pokémon: the full battle half (studio)
+
+The cartridge engine above is a small Pokémon. `kit/nrmon_battle.js` is the rest of it, and it plays
+in Monsters tab → **Ranch bench → ⚔ Battle**:
+
+- **A party of six**, with switching (a switch spends the turn), fainting that asks for another
+  monster, and a blackout that heals the party when the last one goes down.
+- **Four moves per monster with PP.** Learnsets are data (`sp.learn`, generated from the species'
+  own types when empty) and are editable per species; a move learned at a level fills an empty slot
+  or replaces the weakest move. With every slot out of PP the monster uses Struggle.
+- **A real type matrix** — 13 rows (the move's type) by 13 columns (a defender's type). A dual-typed
+  defender multiplies both columns, so 2 and ½ cancel. Three immunities ship: Spark↔Stone,
+  Stone↔Gale, Beast↔Spirit. Same-type attack bonus is ×1.5.
+- **Physical and special.** A move is Physical (Attack vs Defence), Special (Sp.Atk vs Sp.Def) or
+  Status. `spa`/`sdef` start as a reading of the base stats and are editable numbers.
+- **Status conditions** — poison (1/8 a turn), burn (1/16 and half physical damage), paralysis (half
+  speed, 25% full stop), sleep (1–3 turns), freeze (20% thaw). Every number is a field.
+- **Stat stages** from −6 to +6 for Attack, Defence, Sp.Atk, Sp.Def, Speed, accuracy and evasion
+  (×¼ … ×4), reset when a monster switches in.
+- **Natures** (12, one neutral: +10% one stat, −10% another), **abilities** (eight kinds: damage
+  reduction, the three low-HP type boosts, Sturdy, Swift, Poison Touch, Regenerator) and **held items**
+  (Leftovers, a berry, a power band, a speed scarf, an amulet coin).
+- **Trainer battles** with the whole team sent out one at a time, prize money, and experience that
+  levels the winner, hands out level moves and evolves it by **level, item or friendship**.
+- **Balls** fill the party of six and then the box, and the dex records seen and caught.
+- Turn order is priority, then speed (with paralysis), then a coin toss on a tie.
+
+Everything is `P.mon.battle` (rules, matrix, natures, abilities, held items) plus the species and move
+records, and it is edited in Monsters tab → **Battle rules**: 19 damage/status numbers, the 12×12
+matrix, every move (name, type, category, power, accuracy, PP, effect, amount, priority), natures,
+abilities, held items, and per-species ability, special stats, evolution method and learnset. The
+engine's preflight flags a matrix cell that is not 0/½/1/2, a nature that raises a stat that does not
+exist, an ability or item kind the engine does not know, a learnset pointing at a missing move, and a
+damage setting that cannot be played.
+
+It is studio-only: `P.mon.battle` is not packed into `NRGDATA1`, so cartridge builds keep their size
+(a test asserts it). Porting it to the ROMs means extending `mon.c` and rebuilding with an
+ARM/BlocksDS/libnds toolchain, which this machine does not have.
 
 ## Sources
 

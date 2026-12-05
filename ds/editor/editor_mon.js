@@ -6,7 +6,7 @@
  * the trainers' teams and dialogue, and the story beats. Every change is stored in P.mon and packed by
  * NRMon into the same block the GBC, GBA, DS, N64 and PlayStation engines read.
  */
-const MON_UI = { tab: 'mon', sel: 0, town: 0, route: 0, hide: 0, gate: 0, tr: 0, story: 0, party: 0 };
+const MON_UI = { tab: 'mon', sel: 0, town: 0, route: 0, hide: 0, gate: 0, tr: 0, story: 0, party: 0, box: 0, slot: -1, world: 'gba', find: '' };
 /* the ranch bench keeps a live run between renders, so a drill, a spark and a tournament are one story */
 let MON_RUN = null;
 /* a live Pokemon-style battle, kept between renders so the log and the HP bars are one fight */
@@ -18,7 +18,7 @@ function monBattleStart(kind, arg) {
     if (kind === 'trainer') MON_BATTLE = NRMonBattle.begin(P, run, { trainer: arg || 1, seed: seed });
     else {
         const enc = ((m.routes[0] || {}).enc || [])[0] || { species: 1, lv: 5 };
-        MON_BATTLE = NRMonBattle.begin(P, run, { species: enc.species, level: enc.lv || 5, seed: seed });
+        MON_BATTLE = NRMonBattle.begin(P, run, { species: enc.species, level: enc.lv || 5, seed: seed, route: 1 });
     }
     renderAll();
 }
@@ -62,6 +62,13 @@ function monBattlePanel() {
             el('div', { class: 'hint' }, (own.status ? NRMonBattle.statusName(own.status) : 'healthy') + ' \u00b7 ' + (own.exp | 0) + ' exp'),
             monBattleBar(own, '#57c077'),
             el('div', { class: 'hint' }, own.hp + ' / ' + NRMonBattle.stats(P, own).maxhp + ' HP'))));
+    if (typeof NRMonWeather !== 'undefined') {
+        wrap.append(el('div', { class: 'row wrap', style: 'margin:4px 0' },
+            el('span', { style: 'display:inline-block;width:12px;height:12px;border-radius:3px;background:' + NRMonWeather.colour(P, st.weather) }),
+            el('b', {}, NRMonWeather.name(P, st.weather)),
+            el('span', { class: 'hint' }, st.weatherTurns ? st.weatherTurns + ' turns left \u00b7 ' + NRMonWeather.note(P, st.weather) : 'no spell'),
+            ...NRMonWeather.kinds(P).map(k => el('button', { class: 'mini alt', onclick: () => { NRMonWeather.begin(P, MON_BATTLE, k.id); renderAll(); } }, k.name))));
+    }
     wrap.append(el('pre', { style: 'max-height:150px;overflow:auto;font-size:12px;line-height:1.4;white-space:pre-wrap;margin:6px 0' }, st.log.slice(-8).join('\n')));
     if (st.over) {
         const msg = st.winner === 'own' ? 'You won.' : st.winner === 'caught' ? 'Caught!' : st.winner === 'run' ? 'Got away safely.' : 'You lost.';
@@ -102,6 +109,66 @@ function monSelect(label, value, options, onchange) {
         ...options.map(o => { const v = Array.isArray(o) ? o[0] : o, n = Array.isArray(o) ? o[1] : o; return el('option', Object.assign({ value: v }, String(value) === String(v) ? { selected: '' } : {}), n); })));
 }
 function monTypes() { return NRMonData.TYPES.map(t => [t.id, t.name]); }
+function monWeatherOptions() { return (typeof NRMonWeather === 'undefined' ? [[0, 'Clear']] : NRMonWeather.kinds(P).map(k => [k.id, k.name])); }
+function monWeatherOptionsAll() { return [[0, '(none)'], ...monWeatherOptions().filter(o => o[0] !== 0)]; }
+/* a small drawing of a species, for the box grid and the party strip */
+function monThumb(sp, size) {
+    const c = el('canvas', { width: size, height: size, style: 'background:#0d0d14;border-radius:4px;display:block;margin:0 auto' });
+    if (typeof NRMonArt !== 'undefined' && sp) setTimeout(() => {
+        const g = c.getContext('2d');
+        g.fillStyle = '#0d0d14'; g.fillRect(0, 0, size, size);
+        NRMonArt.draw(g, P, sp, { tier: 'gba', size: size - 6, x: 3, y: 3 });
+    }, 0);
+    return c;
+}
+function monSpeciesOf(id) { return monData().monsters.find(x => x.id === id) || monData().monsters[0]; }
+/* one cell of the box grid: draws the monster, selects it, and moves a selection into an empty slot */
+function monPcSlotView(run, b, s) {
+    const mon = run.pc.boxes[b].slots[s] || null;
+    const sp = mon ? monSpeciesOf(mon.species) : null;
+    const on = MON_UI.box === b && MON_UI.slot === s;
+    return el('div', {
+        style: 'border:1px solid ' + (on ? '#5cc8cc' : '#26262e') + ';border-radius:6px;padding:4px;cursor:pointer;background:' + (mon ? '#15151f' : '#0f0f16'),
+        onclick: () => {
+            if (MON_UI.slot >= 0 && !mon) {
+                const from = { box: MON_UI.box, slot: MON_UI.slot };
+                if (!(from.box === b && from.slot === s)) NRMonPC.swap(P, run, from, { box: b, slot: s });
+                MON_UI.slot = -1;
+            } else { MON_UI.box = b; MON_UI.slot = mon ? s : -1; }
+            monTouch(); renderAll();
+        }
+    }, s === 0 ? el('div', { class: 'hint', style: 'font-size:9px' }, '1') : '',
+        mon ? monThumb(sp, 42) : el('div', { style: 'height:42px;line-height:42px;color:#33333f;text-align:center' }, '\u00b7'),
+        el('div', { class: 'hint', style: 'font-size:11px;text-align:center' }, mon ? sp.name : 'empty'),
+        el('div', { class: 'hint', style: 'font-size:10px;text-align:center' }, mon ? ('lv' + mon.level + ' \u00b7 ' + (mon.hp | 0) + ' HP') : ''));
+}
+/* the world drawn at the chosen console's scale: a town is a square of its own map size */
+function monWorldCanvas(con) {
+    const c = el('canvas', { width: 640, height: 340, style: 'border:1px solid #333;border-radius:6px;max-width:100%;margin-top:8px' });
+    setTimeout(() => {
+        const g = c.getContext('2d'), m = monData(), areas = NRMonWorld.areas(P);
+        g.fillStyle = '#0f0f16'; g.fillRect(0, 0, c.width, c.height);
+        const towns = m.towns, xs = towns.map(t => t.x), ys = towns.map(t => t.y);
+        const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+        const sx = (c.width - 80) / Math.max(1, maxX - minX), sy = (c.height - 90) / Math.max(1, maxY - minY), k = Math.min(sx, sy);
+        const at = t => ({ x: 40 + (t.x - minX) * k, y: 30 + (t.y - minY) * k });
+        for (const r of m.routes) {
+            const a = towns.find(t => t.id === r.from), b = towns.find(t => t.id === r.to);
+            if (!a || !b) continue;
+            const pa = at(a), pb = at(b);
+            g.strokeStyle = '#42523f'; g.lineWidth = Math.max(2, Math.min(16, (r.w || 26) / 6));
+            g.beginPath(); g.moveTo(pa.x, pa.y); g.lineTo(pb.x, pb.y); g.stroke();
+        }
+        for (const t of towns) {
+            const p = at(t), w = Math.max(10, Math.min(56, (t.w || 24) * k / 18));
+            g.fillStyle = '#c9b489'; g.fillRect(p.x - w / 2, p.y - w / 2, w, w);
+            g.fillStyle = '#14141c'; g.font = '9px sans-serif'; g.fillText(t.name.slice(0, 11), p.x - w / 2 + 2, p.y + 2);
+        }
+        g.fillStyle = '#8a8fa3'; g.font = '10px sans-serif';
+        g.fillText(con.name + ': ' + con.route[0] + ' x ' + con.route[1] + ' tiles a road \u00b7 ' + areas.length + ' areas \u00b7 ' + NRMonWorld.measure(P).tiles.toLocaleString() + ' tiles of world', 10, c.height - 10);
+    }, 0);
+    return c;
+}
 function monSpeciesList() { return monData().monsters.map(m => [m.id, m.id + '. ' + m.name]); }
 /* a live preview of the selected species, drawn from the same shape and tint the consoles use */
 function monPreviewCanvas(canvas, m) {
@@ -160,7 +227,7 @@ async function monArtSheet() {
 }
 function monTab(main) {
     const m = monData(), box = el('div', { class: 'pane' });
-    const tabs = [['mon', 'Monsters'], ['town', 'Towns'], ['route', 'Routes'], ['hide', 'Hidden areas'], ['gate', 'Gates'], ['tr', 'Trainers'], ['story', 'Story'], ['care', 'Care & training'], ['ranch', 'Ranch bench'], ['battle', 'Battle rules'], ['export', 'Export & check']];
+    const tabs = [['mon', 'Monsters'], ['town', 'Towns'], ['route', 'Routes'], ['hide', 'Hidden areas'], ['gate', 'Gates'], ['tr', 'Trainers'], ['story', 'Story'], ['care', 'Care & training'], ['ranch', 'Ranch bench'], ['pc', 'PC boxes'], ['battle', 'Battle rules'], ['world', 'World'], ['export', 'Export & check']];
     box.append(el('h2', {}, '👾 Monsters: the collection RPG'),
         el('p', { class: 'hint' }, 'Hollow Chorus is one game on five consoles: Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 64 and PlayStation. 151 species, eight towns, sixteen roads, four places nobody maps, gates that hold you back until a crest or a key item, and a story in twelve beats. Change anything below and every console build follows.'),
         el('p', { class: 'hint' }, 'Care & training is the raising layer the genre grew on: Monster Rancher \u2019s weekly drills, fatigue, stress, lifespan, loyalty and combining; Robopon \u2019s parts, software slots and battery sparking; Pokémon \u2019s own damage, catch and evolution maths. Cartridges carry the collection and battle game; the ranch bench plays the raising game with the same numbers.'),
@@ -226,7 +293,8 @@ function monTab(main) {
         body.append(el('p', { class: 'hint' }, 'Sixteen roads. "From" and "To" are town ids; the gate is the record that can block the road. Encounter rows are species id, lowest level and highest level.'));
         for (const r of m.routes) body.append(el('details', { style: 'border-bottom:1px solid #26262e;padding:4px 0' }, el('summary', {}, r.id + '. ' + r.name + ' · gate ' + (r.gate || '—')),
             el('div', { class: 'row wrap' }, monField('Name', r.name, v => r.name = v.slice(0, 13)), monField('From', r.from, v => r.from = v, 'number'), monField('To', r.to, v => r.to = v, 'number'), monField('Gate', r.gate, v => r.gate = v, 'number'),
-                monSelect('Theme', r.theme, NRMon.THEME_NAMES || [[8, 'Meadow']], v => r.theme = +v)),
+                monSelect('Theme', r.theme, NRMon.THEME_NAMES || [[8, 'Meadow']], v => r.theme = +v),
+                monSelect('Weather', r.weather == null ? '' : r.weather, [['', '(region default)'], ...monWeatherOptions().filter(o => o[0] !== 0)], v => r.weather = v === '' ? null : +v)),
             ...(r.enc || []).map((e, i) => el('div', { class: 'row wrap' }, monSelect('Species', e.species, monSpeciesList(), v => e.species = +v), monField('min lv', e.lv, v => e.lv = v, 'number'), monField('max lv', e.maxLv, v => e.maxLv = v, 'number'),
                 el('button', { class: 'alt', onclick: () => { r.enc.splice(i, 1); monTouch(); renderAll(); } }, 'Remove'))),
             el('button', { class: 'alt', onclick: () => { r.enc = r.enc || []; r.enc.push({ species: 1, lv: 5, maxLv: 7 }); monTouch(); renderAll(); } }, '+ Encounter'),
@@ -362,6 +430,7 @@ function monTab(main) {
                     el('button', { class: 'alt', onclick: () => { if (run.party.length >= 2) NRMonCare.combine(P, run, 0, 1); renderAll(); } }, 'Combine party 1 + 2'),
                     el('button', { class: 'alt', onclick: () => { NRMonCare.healAll(P, run); renderAll(); } }, 'Heal the party')));
             body.append(monBattlePanel());
+            body.append(el('p', { class: 'hint' }, 'The PC holds ' + ((typeof NRMonPC === 'undefined') ? run.box.length : NRMonPC.count(P, run).used) + ' monsters' + (typeof NRMonWeather === 'undefined' ? '' : ' \u00b7 the first road runs under ' + NRMonWeather.name(P, (m.routes[0] || {}).weather)) + '. The PC boxes tab is the box screen.'));
             body.append(el('p', { class: 'hint' }, 'Week ' + run.week + ' \u00b7 ' + run.money + ' gold \u00b7 rank ' + (run.rank + 1) + ' of ' + m.care.ranks.length + ' \u00b7 ' + run.wins + ' wins, ' + run.losses + ' losses \u00b7 ' + Object.keys(run.dex.caught).length + ' caught, ' + Object.keys(run.dex.seen).length + ' seen \u00b7 ' + run.box.length + ' in the box, ' + run.retired.length + ' retired'));
             body.append(el('pre', { style: 'max-height:260px;overflow:auto;font-size:12px;line-height:1.45;white-space:pre-wrap' }, run.log.slice(-16).join('\n')));
         }
@@ -431,6 +500,113 @@ function monTab(main) {
             monField('Amount', h.amount, v => h.amount = v, 'number'),
             el('button', { class: 'alt', onclick: () => { b.held.splice(b.held.indexOf(h), 1); monTouch(); renderAll(); } }, 'Remove')))),
             el('button', { class: 'alt', onclick: () => { b.held.push({ id: Math.max(0, ...b.held.map(x => x.id)) + 1, name: 'Item', kind: 'leftovers', amount: 6 }); monTouch(); renderAll(); } }, '+ Held item'));
+        const wx = m.weather;
+        body.append(el('h3', {}, 'Weather'),
+            el('p', { class: 'hint' }, 'Weather is a row of data, not a hard-coded effect: each kind names the types it strengthens and weakens, how hard it chips a turn, and how it touches accuracy, catching and the wild encounter rate. A road picks one in the Routes tab, and a battle on that road runs under it for the number of turns below.'));
+        if (typeof NRMonWeather === 'undefined') body.append(el('p', { class: 'hint' }, 'The weather module is not in this build of the studio.'));
+        else {
+            body.append(el('div', {}, ...NRMonWeather.verify(P).checks.map(c => el('div', { class: 'row', style: 'padding:1px 0' },
+                el('span', { style: 'width:18px' }, { pass: '\u2705', warn: '\u26a0\ufe0f', fail: '\u274c' }[c.status] || '\u2022'),
+                el('b', { style: 'margin-right:8px' }, c.label), el('span', { class: 'hint' }, c.detail)))));
+            body.append(el('div', { class: 'row wrap' },
+                monSelect('Default weather', wx.default, monWeatherOptions(), v => wx.default = +v),
+                monField('Turns a spell lasts', wx.turns, v => wx.turns = v, 'number')));
+            body.append(el('div', { style: 'max-height:420px;overflow:auto' }, ...wx.kinds.map(k => {
+                const typeOpts = monTypes();
+                const set2 = (arr, i, v) => { const out = (arr || []).slice(); while (out.length < 2) out.push(0); out[i] = v | 0; k[arr === k.boosts ? 'boosts' : 'weakens'] = out.filter(x => x > 0); };
+                return el('details', { style: 'border-bottom:1px solid #26262e;padding:4px 0' },
+                    el('summary', {}, el('span', { style: 'display:inline-block;width:12px;height:12px;border-radius:3px;background:' + (k.colour || '#888') + ';margin-right:6px' }), k.id + '. ' + k.name + ' \u00b7 ' + (k.boosts || []).map(t => (NRMonData.TYPES[t] || {}).name).join('/') + (k.chip ? ' \u00b7 chips ' + Math.round(k.chip * 100) + '%' : '')),
+                    el('div', { class: 'row wrap' },
+                        monField('Name', k.name, v => k.name = v.slice(0, 14)),
+                        el('label', {}, 'Colour ', el('input', { type: 'color', value: k.colour || '#888888', onchange: e => { k.colour = e.target.value; monTouch(); renderAll(); } })),
+                        monSelect('Boosts', (k.boosts || [0])[0] || 0, [[0, '(none)'], ...typeOpts.slice(1)], v => set2(k.boosts, 0, +v)),
+                        monSelect('and', (k.boosts || [])[1] || 0, [[0, '(none)'], ...typeOpts.slice(1)], v => set2(k.boosts, 1, +v)),
+                        monField('Boost %', Math.round((k.boostMul == null ? 1.5 : k.boostMul) * 100), v => k.boostMul = v / 100, 'number'),
+                        monSelect('Weakens', (k.weakens || [0])[0] || 0, [[0, '(none)'], ...typeOpts.slice(1)], v => { k.weakens = (v | 0) ? [+v] : []; }),
+                        monField('Weaken %', Math.round((k.weakenMul == null ? 0.67 : k.weakenMul) * 100), v => k.weakenMul = v / 100, 'number'),
+                        monField('Chip % a turn', Math.round((k.chip || 0) * 1000) / 10, v => k.chip = v / 100, 'number'),
+                        monField('Accuracy %', Math.round((k.accMul == null ? 1 : k.accMul) * 100), v => k.accMul = v / 100, 'number'),
+                        monField('Catch rate %', Math.round((k.catchMul == null ? 1 : k.catchMul) * 100), v => k.catchMul = v / 100, 'number'),
+                        monField('Encounters %', Math.round((k.encMul == null ? 1 : k.encMul) * 100), v => k.encMul = v / 100, 'number'),
+                        el('label', { style: 'width:100%' }, 'Note ', el('input', { value: k.note || '', style: 'width:80%', onchange: e => { k.note = e.target.value; monTouch(); } }))));
+            })),
+            el('button', { class: 'alt', onclick: () => { wx.kinds.push({ id: Math.max(...wx.kinds.map(k => k.id)) + 1, key: 'new', name: 'New weather', colour: '#88aacc', boosts: [], weakens: [], boostMul: 1.5, weakenMul: 0.67, chip: 0, chipSafe: [], accMul: 1, catchMul: 1, encMul: 1, note: '' }); monTouch(); renderAll(); } }, '+ Weather kind'));
+        }
+    }
+    if (MON_UI.tab === 'pc') {
+        if (typeof NRMonPC === 'undefined' || typeof NRMonCare === 'undefined') body.append(el('p', { class: 'hint' }, 'The PC module is not in this build of the studio.'));
+        else {
+            const run = monCareRun(), pc = NRMonPC.ensure(P, run), cfg = NRMonPC.cfg(P);
+            const box = Math.max(0, Math.min(MON_UI.box | 0, pc.boxes.length - 1)); MON_UI.box = box;
+            const count = NRMonPC.count(P, run), vp = NRMonPC.verify(P);
+            body.append(el('p', { class: 'hint' }, 'The PC in the ranch office: six monsters walk with you and everything else waits in the boxes. Click a stored monster, then click an empty slot to move it; use the buttons under the grid to send one back to the party or release it. A catch goes here on its own when the party is full.'));
+            body.append(el('div', {}, ...vp.checks.map(c => el('div', { class: 'row', style: 'padding:1px 0' },
+                el('span', { style: 'width:18px' }, { pass: '\u2705', warn: '\u26a0\ufe0f', fail: '\u274c' }[c.status] || '\u2022'),
+                el('b', { style: 'margin-right:8px' }, c.label), el('span', { class: 'hint' }, c.detail)))));
+            body.append(el('div', { class: 'row wrap' }, el('b', {}, count.used + ' / ' + count.total + ' slots used'),
+                el('span', { class: 'hint' }, count.boxes + ' boxes of ' + count.slots + ' \u00b7 ' + count.party + ' in the party'),
+                el('label', {}, 'Find ', el('input', { value: MON_UI.find || '', placeholder: 'name, type or lv', style: 'width:150px', onchange: e => { MON_UI.find = e.target.value; monTouch(); renderAll(); } }))));
+            const hits = MON_UI.find ? NRMonPC.search(P, run, MON_UI.find) : [];
+            if (MON_UI.find) body.append(el('div', { class: 'row wrap' }, ...(hits.length ? hits.slice(0, 10).map(h => el('button', { class: 'alt', onclick: () => { MON_UI.box = h.box; MON_UI.slot = h.slot; renderAll(); } }, h.name + ' lv' + h.level + ' \u00b7 ' + pc.boxes[h.box].name + ' ' + (h.slot + 1))) : [el('span', { class: 'hint' }, 'Nothing in the boxes matches \u201c' + MON_UI.find + '\u201d.')])));
+            body.append(el('h3', { style: 'margin:8px 0 2px' }, 'In the party'),
+                el('div', { class: 'row wrap' }, ...run.party.map((mon, i) => {
+                    const sp = monSpeciesOf(mon.species);
+                    return el('div', { style: 'width:118px;border:1px solid #2f4a3a;border-radius:6px;padding:4px;background:#131a16' },
+                        monThumb(sp, 42), el('div', { class: 'hint', style: 'font-size:11px;text-align:center' }, sp.name + ' lv' + mon.level),
+                        el('button', { class: 'alt', style: 'width:100%;font-size:11px', onclick: () => { const r2 = NRMonPC.toBox(P, run, i); if (!r2.ok) notify(r2.reason); MON_UI.slot = -1; monTouch(); renderAll(); } }, 'Store'));
+                })));
+            body.append(el('h3', { style: 'margin:10px 0 2px' }, 'Boxes'),
+                el('div', { class: 'row wrap', style: 'max-height:120px;overflow:auto' }, ...pc.boxes.map((bx, i) => el('button', { class: 'mini ' + (i === box ? '' : 'alt'), onclick: () => { MON_UI.box = i; MON_UI.slot = -1; renderAll(); } }, bx.name))));
+            body.append(el('div', { class: 'row wrap' }, monField('Box name', pc.boxes[box].name, v2 => NRMonPC.rename(P, run, box, v2))));
+            const grid = el('div', { style: 'display:grid;grid-template-columns:repeat(6, minmax(0, 1fr));gap:6px;max-width:820px' });
+            for (let sl = 0; sl < cfg.slots; sl++) grid.append(monPcSlotView(run, box, sl));
+            body.append(grid);
+            const sel = MON_UI.slot >= 0 ? pc.boxes[box].slots[MON_UI.slot] : null;
+            body.append(el('div', { class: 'row wrap', style: 'margin-top:8px' },
+                sel ? el('b', {}, NRMonPC.name(P, sel) + ' lv' + (sel.level | 0)) : el('span', { class: 'hint' }, 'Click a monster to select it.'),
+                sel ? el('button', { class: 'go', onclick: () => { const r2 = NRMonPC.withdraw(P, run, box, MON_UI.slot); if (!r2.ok) notify(r2.reason); MON_UI.slot = -1; monTouch(); renderAll(); } }, 'Send to the party') : '',
+                sel ? el('button', { class: 'alt', onclick: () => { if (!confirm('Release ' + NRMonPC.name(P, sel) + '? This cannot be undone.')) return; NRMonPC.release(P, run, box, MON_UI.slot); MON_UI.slot = -1; monTouch(); renderAll(); } }, 'Release') : '',
+                el('button', { class: 'alt', onclick: () => { NRMonPC.sort(P, run, box, cfg.autoSort); monTouch(); renderAll(); } }, 'Sort this box'),
+                el('button', { class: 'alt', onclick: () => { NRMonPC.sortAll(P, run, cfg.autoSort); monTouch(); renderAll(); } }, 'Sort every box')));
+            body.append(el('details', { style: 'margin-top:8px' }, el('summary', { class: 'hint' }, 'PC rules and box names'),
+                el('div', { class: 'row wrap' },
+                    monField('Boxes', m.pc.boxes, v2 => m.pc.boxes = v2, 'number'),
+                    monField('Slots a box', m.pc.slots, v2 => m.pc.slots = v2, 'number'),
+                    monSelect('Sort order', m.pc.autoSort, [['dex', 'Dex number'], ['level', 'Level'], ['name', 'Name'], ['type', 'Type']], v2 => m.pc.autoSort = v2)),
+                el('p', { class: 'hint' }, 'Contents are the live run, not the project: a new run starts with an empty PC. The sizes and names are saved with the project, so every run of this game gets the same PC.'),
+                el('div', { class: 'row wrap' }, ...pc.boxes.map((bx, i) => el('label', { style: 'width:190px' }, (i + 1) + '. ',
+                    el('input', { value: bx.name, style: 'width:130px', onchange: e => { NRMonPC.rename(P, run, i, e.target.value); monTouch(); } }))))));
+        }
+    }
+    if (MON_UI.tab === 'world') {
+        if (typeof NRMonWorld === 'undefined') body.append(el('p', { class: 'hint' }, 'The world module is not in this build of the studio.'));
+        else {
+            const con = NRMonWorld.console(MON_UI.world), cmp = NRMonWorld.compare(P, con.id), mz = NRMonWorld.measure(P), vw = NRMonWorld.verify(P);
+            body.append(el('p', { class: 'hint' }, 'A Pokemon region is dozens of town and road maps laid edge to edge. This tab measures this world the same way - areas, tiles of walking, screens - and compares it with the published size of each console generation. Size the areas to match, then add roads until the count lines up.'));
+            body.append(el('div', {}, ...vw.checks.map(c => el('div', { class: 'row', style: 'padding:1px 0' },
+                el('span', { style: 'width:18px' }, { pass: '\u2705', warn: '\u26a0\ufe0f', fail: '\u274c' }[c.status] || '\u2022'),
+                el('b', { style: 'margin-right:8px' }, c.label), el('span', { class: 'hint' }, c.detail)))));
+            body.append(el('div', { class: 'row wrap' }, ...NRMonWorld.CONSOLES().map(c => el('button', { class: 'mini ' + (c.id === con.id ? '' : 'alt'), onclick: () => { MON_UI.world = c.id; renderAll(); } }, c.name))));
+            body.append(el('div', { class: 'row wrap', style: 'gap:16px;margin-top:6px' },
+                el('div', { style: 'max-width:320px' }, el('b', {}, con.name + ' \u00b7 ' + con.gen), el('div', { class: 'hint' }, con.note)),
+                el('div', {}, el('b', {}, mz.areas + ' areas, ' + mz.tiles.toLocaleString() + ' tiles of world'),
+                    el('div', { class: 'hint' }, cmp.areaRatio + '% of its ' + cmp.refAreas + ' areas \u00b7 ' + cmp.ratio + '% of its ' + cmp.refTiles.toLocaleString() + ' tiles \u00b7 ' + cmp.screens + ' screens of walking (' + cmp.grid[0] + ' \u00d7 ' + cmp.grid[1] + ' tiles a screen)'),
+                    el('div', { class: 'hint' }, 'A town here is ' + con.town[0] + ' \u00d7 ' + con.town[1] + ', a road ' + con.route[0] + ' \u00d7 ' + con.route[1] + ', a hidden place ' + con.hidden[0] + ' \u00d7 ' + con.hidden[1] + '.'))));
+            body.append(el('div', { class: 'row wrap' },
+                el('button', { class: 'go', onclick: () => { const r = NRMonWorld.resize(P, con.id); monTouch(); renderAll(); notify('Sized every area like ' + con.name + ': ' + r.town + ' towns, ' + r.routes + ' roads, ' + r.hidden + ' hidden areas, ' + r.tiles.toLocaleString() + ' tiles of world.'); } }, 'Size every area like ' + con.name),
+                el('button', { class: 'alt', onclick: () => { const r = NRMonWorld.grow(P, con.id); monTouch(); renderAll(); notify('Added ' + r.routes + ' roads and ' + r.hidden + ' hidden areas.' + (r.stopped ? ' ' + r.stopped : '')); } }, 'Add roads toward ' + (con.refRoutes + con.refTowns) + ' areas'),
+                el('button', { class: 'alt', onclick: () => { const mm = monData(); for (const t of mm.towns) { t.w = 24; t.h = 18; } for (const r of mm.routes) { r.w = 26; r.h = 18; } for (const h of mm.hidden) { h.w = 20; h.h = 14; } monTouch(); renderAll(); } }, 'Back to the engine sizes')));
+            body.append(monWorldCanvas(con));
+            body.append(el('h3', {}, 'Every area'), el('p', { class: 'hint' }, 'Width and height are in tiles. A map larger than 26 \u00d7 20 shows in the studio and in the project file; the cartridge draws its own fixed map until mon.c is rebuilt with a bigger buffer.'),
+                el('div', { style: 'max-height:320px;overflow:auto' }, el('table', { class: 'tbl' },
+                    el('tr', {}, ...['Area', 'Kind', 'Width', 'Height', 'Tiles', 'Weather'].map(h => el('th', {}, h))),
+                    ...NRMonWorld.areas(P).map(a => el('tr', {},
+                        el('td', {}, a.name), el('td', {}, NRMonWorld.kindName[a.kind]),
+                        el('td', {}, el('input', { type: 'number', value: a.w, style: 'width:64px', onchange: e => { NRMonWorld.resizeArea(P, a.kind, a.id, +e.target.value, a.h); monTouch(); renderAll(); } })),
+                        el('td', {}, el('input', { type: 'number', value: a.h, style: 'width:64px', onchange: e => { NRMonWorld.resizeArea(P, a.kind, a.id, a.w, +e.target.value); monTouch(); renderAll(); } })),
+                        el('td', {}, String(a.tiles)),
+                        el('td', {}, a.kind === 'town' ? '\u2014' : (typeof NRMonWeather === 'undefined' ? '' : NRMonWeather.name(P, a.weather == null ? m.weather.default : a.weather))))))));
+        }
     }
     if (MON_UI.tab === 'export') {
         const v = NRMon.verify(P);

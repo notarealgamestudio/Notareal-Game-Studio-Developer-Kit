@@ -569,6 +569,31 @@ libnds toolchain this machine does not have. Only the first species type is used
 is poison only, and `lifeStart` is 150 weeks rather than the real games' 250+. The new tabs and the bench have
 not been clicked in a browser here (no browser session); the bundle was rebuilt and its syntax checked.
 
+## v1.89 - the PC box screen, weather, and a world measured against Pokemon's own
+
+Done: three new studio layers on the collection RPG. **PC boxes** (`kit/nrmon_pc.js`, Monsters tab -> PC
+boxes): 14 boxes of 30 by default with named boxes, a grid of drawn thumbnails, deposit, withdraw, swap,
+release, four sort orders, a search, editable box rules and a preflight; a catch goes to the first free box
+when the party is full, and an old `run.box` is moved in. **Weather** (`kit/nrmon_weather.js`, Battle rules
+tab plus a picker on every road): nine data-driven kinds with boosted and weakened types, per-turn chip with
+safe types, accuracy, catch and encounter multipliers, a spell length, and the battle screen showing the
+current weather and its turns; it is applied to damage, accuracy, catching and end-of-turn chip. **World**
+(`kit/nrmon_world.js`, new World tab): the project is measured the way a Pokemon region is - areas, tiles,
+screens - compared with the published size of each generation's region (Crystal about 75,000 tiles over 54
+routes and 23 towns; FireRed about 111,000; DS 32 x 32 tile maps with four loaded at once), sized per console
+with one button, grown with another up to the engine's 24 roads and 8 hidden areas, previewed on a map at the
+console's scale, and checked for unreachable areas. Tests: `test_monpc` (14), `test_monweather` (11),
+`test_monworld` (10); `test_monbattle` (21, its ball test now reads the PC), `test_moncare` (17), `test_monrpg`
+(8), `test_monart` (15) and `test_ai_games` (125) still pass.
+
+Honest limits: all three are studio layers. `P.mon.pc` and `P.mon.weather` are not packed into `NRGDATA1`, and
+the map sizes are project data the engine's C does not read yet - `mon.c` builds a 26 x 20 tile buffer, 24 x 18
+towns and 26 x 18 roads - so a bigger world or a bigger map shows in the studio and the project file, not in a
+ROM. Making the cartridges hold them needs C work and an ARM/BlocksDS toolchain this machine does not have,
+and no ROM was rebuilt. The new tabs, the box grid and the battle weather buttons were not clicked in a
+browser here (no browser session): the bundle is rebuilt and syntax checked, and the behaviour is proven by
+the node tests.
+
 ## v1.88 - every monster gets its own look, and each console draws it as well as it can
 
 Done: new `kit/nrmon_art.js`, the look pass over the whole collection. Every one of the 151 species now

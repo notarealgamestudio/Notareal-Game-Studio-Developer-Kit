@@ -112,9 +112,9 @@
                 /* 0 physical, 1 special, 2 status: the category decides which pair of stats the move reads */
                 cls: r[2] ? (D.SPECIAL_TYPES.indexOf(r[1]) >= 0 ? 1 : 0) : 2, priority: 0
             })),
-            towns: D.TOWNS.map(r => ({ id: r[0], name: r[1], theme: r[2], x: r[3], y: r[4], gymType: r[5], leader: r[6], shop: r[7], crest: r[8], warps: [] })),
-            routes: D.ROUTES.map(r => ({ id: r[0], name: r[1], from: r[2], to: r[3], theme: r[4], gate: r[5], enc: r[6].map(e => ({ species: e[0], lv: e[1], maxLv: e[2] })), trainers: r[7].slice() })),
-            hidden: D.HIDDEN.map(r => ({ id: r[0], name: r[1], theme: r[2], gate: r[3], enc: r[4].map(e => ({ species: e[0], lv: e[1], maxLv: e[2] })), guardian: r[5], lore: r[6] })),
+            towns: D.TOWNS.map(r => ({ id: r[0], name: r[1], theme: r[2], x: r[3], y: r[4], gymType: r[5], leader: r[6], shop: r[7], crest: r[8], warps: [], w: 24, h: 18 })),
+            routes: D.ROUTES.map(r => ({ id: r[0], name: r[1], from: r[2], to: r[3], theme: r[4], gate: r[5], enc: r[6].map(e => ({ species: e[0], lv: e[1], maxLv: e[2] })), trainers: r[7].slice(), w: 26, h: 18, weather: null })),
+            hidden: D.HIDDEN.map(r => ({ id: r[0], name: r[1], theme: r[2], gate: r[3], enc: r[4].map(e => ({ species: e[0], lv: e[1], maxLv: e[2] })), guardian: r[5], lore: r[6], w: 20, h: 14, weather: null })),
             gates: D.GATES.map(r => ({ id: r[0], name: r[1], crest: r[2], flag: r[3], msg: r[4] })),
             trainers: D.TRAINERS.map(r => ({ id: r[0], name: r[1], cls: r[2], team: r[3].map(t => ({ species: t[0], lv: t[1] })), ai: r[4], reward: r[5], before: r[6], after: r[7] })),
             items: D.ITEMS.map(r => ({ id: r[0], name: r[1], kind: r[2], price: r[3], effect: r[4], amount: r[5] })),
@@ -124,6 +124,10 @@
             care: M.careDefaults(),
             /* the Pokemon-style battle rules: type matrix, natures, abilities, held items */
             battle: M.battleDefaults(),
+            /* the PC in the ranch office: how many boxes, how many slots, what the boxes are called */
+            pc: M.pcDefaults(),
+            /* weather kinds and how long a spell lasts on the road */
+            weather: M.weatherDefaults(),
             flags: { crests: 0, badges: 0, seen: {}, caught: {} }
         }, over || {});
     };
@@ -140,6 +144,17 @@
         if (m.care.rules == null || typeof m.care.rules !== 'object') m.care.rules = base.care.rules;
         if (m.care.style == null) m.care.style = base.care.style;
         if (m.care.fallbackSpecies == null) m.care.fallbackSpecies = base.care.fallbackSpecies;
+        if (!m.pc || typeof m.pc !== 'object') m.pc = base.pc;
+        else { for (const k of ['boxes', 'slots']) if (m.pc[k] == null) m.pc[k] = base.pc[k]; if (!Array.isArray(m.pc.names) || !m.pc.names.length) m.pc.names = base.pc.names; if (m.pc.autoSort == null) m.pc.autoSort = base.pc.autoSort; }
+        if (!m.weather || typeof m.weather !== 'object') m.weather = base.weather;
+        else {
+            if (m.weather.default == null) m.weather.default = base.weather.default;
+            if (m.weather.turns == null) m.weather.turns = base.weather.turns;
+            if (!Array.isArray(m.weather.kinds) || !m.weather.kinds.length) m.weather.kinds = base.weather.kinds;
+        }
+        for (const t of m.towns) { if (t.w == null) t.w = 24; if (t.h == null) t.h = 18; }
+        for (const r of m.routes) { if (r.w == null) r.w = 26; if (r.h == null) r.h = 18; if (r.weather === undefined) r.weather = null; }
+        for (const h of m.hidden) { if (h.w == null) h.w = 20; if (h.h == null) h.h = 14; if (h.weather === undefined) h.weather = null; }
         if (!m.battle || typeof m.battle !== 'object') m.battle = base.battle;
         else {
             if (!m.battle.rules || typeof m.battle.rules !== 'object') m.battle.rules = base.battle.rules;
@@ -222,6 +237,25 @@
         };
     };
     const num0 = (v, d) => { const n = +v; return Number.isFinite(n) ? n : d; };
+    /* a fresh copy of the PC storage rules and the box names */
+    M.pcDefaults = function () {
+        const p = D.PC;
+        return { boxes: p.boxes, slots: p.slots, autoSort: p.autoSort, names: p.names.slice() };
+    };
+    /* the size of a Pokemon region on each console, so the studio can measure this world against it */
+    M.worldConsoles = function () {
+        return D.WORLD.map(c => Object.assign({}, c, {
+            screen: c.screen.slice(), town: c.town.slice(), route: c.route.slice(),
+            hidden: c.hidden.slice(), area: c.area.slice()
+        }));
+    };
+    /* a fresh copy of the weather table (one row per kind, all numbers editable) */
+    M.weatherDefaults = function () {
+        return {
+            default: 0, turns: 5,
+            kinds: D.WEATHER.map(r => Object.assign({}, r, { boosts: r.boosts.slice(), weakens: r.weakens.slice(), chipSafe: r.chipSafe.slice() }))
+        };
+    };
     /* a fresh, independent copy of the Pokemon battle rules (matrix, natures, abilities, held items) */
     M.battleDefaults = function () {
         return {

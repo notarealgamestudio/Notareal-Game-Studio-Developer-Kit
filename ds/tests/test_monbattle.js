@@ -3,7 +3,7 @@
 // experience, evolution methods, natures, abilities and held items.
 // node tests/test_monbattle.js
 const fs = require('fs'), path = require('path');
-const M = require('../kit/nrmon.js'), D = require('../kit/nrmon_data.js'), C = require('../kit/nrmon_care.js'), B = require('../kit/nrmon_battle.js');
+const M = require('../kit/nrmon.js'), D = require('../kit/nrmon_data.js'), C = require('../kit/nrmon_care.js'), B = require('../kit/nrmon_battle.js'), PC = require('../kit/nrmon_pc.js');
 let pass = 0, fail = 0;
 const t = (n, fn) => { try { fn(); pass++; console.log('PASS ' + n); } catch (e) { fail++; console.log('FAIL ' + n + ': ' + e.message); } };
 const ok = (v, m) => { if (!v) throw new Error(m || 'not true'); };
@@ -168,13 +168,13 @@ t('a ball fills the party and then the box', () => {
     while (run.party.length < 6) run.party.push(C.newMon(p, 10, 5));
     const ball = p.mon.items.find(i => i.kind === 0);
     run.items[ball.id] = 5;
-    const box0 = run.box.length;
+    const box0 = PC.count(p, run).used;
     const st = B.begin(p, run, { species: 10, level: 5, seed: 12 });
     st.foe.hp = 1;
     const r = B.throwBall(p, st, ball.id);
     ok(r.ok && r.caught, 'a nearly-dead monster is caught');
     eq(run.party.length, 6, 'the party stays at six');
-    eq(run.box.length, box0 + 1, 'the box takes the catch');
+    eq(PC.count(p, run).used, box0 + 1, 'the PC box takes the catch');
     eq(st.winner, 'caught', 'the battle ends as a catch');
     eq(run.dex.caught[st.foe.species], 1, 'the dex records it');
 });

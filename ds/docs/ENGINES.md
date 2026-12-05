@@ -79,6 +79,18 @@ Still stand-ins: shooter_tps on PC / DS (first person; the frontier shooter is t
   per-console strip, the feature controls and an art-sheet export; the art is project data (`sp.art`) and is
   not packed into `NRGDATA1`. `sf_creature()` itself is unchanged and still draws one of ten shapes in one of
   sixteen palettes: improving the ROMs' own art needs C and an ARM toolchain this machine does not have.
+- Collection storage (studio): `kit/nrmon_pc.js` is the PC - 14 boxes of 30 by default, every box named, a
+  grid screen with drawn thumbnails, deposit, withdraw, swap, release, four sort orders and a search. The box
+  rules are project data (`P.mon.pc`); the contents are the live run, and a catch goes to the first free box
+  once the party is full.
+- Weather (studio): `kit/nrmon_weather.js` holds nine weather kinds as data - the types each strengthens and
+  weakens, per-turn chip, accuracy, catch rate and encounter rate - and every road picks one. A battle on that
+  road runs under it, counts the spell down and shows it; the battler's own `mon.c` keeps its simpler weather
+  until it is extended.
+- World scale (studio): `kit/nrmon_world.js` measures the project as a Pokemon region is measured (areas,
+  tiles, screens) against the published size of each console generation, sizes every area for a console and
+  grows the area count to the table limits. The cartridge's map size is a C constant (26 x 20 buffer), so a
+  larger world is project data and the studio preview, not a bigger ROM map.
 
 ## Arcade racer (N64): Cruise 64
 

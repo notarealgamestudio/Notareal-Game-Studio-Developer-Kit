@@ -468,6 +468,55 @@
     D.ABILITY_BY_TYPE = [0, 2, 3, 4, 1, 5, 6, 6, 7, 1, 0, 7, 8];
     /* the types that read as special attacks; the rest are physical */
     D.SPECIAL_TYPES = [1, 2, 3, 4, 6, 8, 9, 12];
+    /* ------------------------------------------------------------------ PC storage (the box screen)
+     * The collection lives in boxes once the party is full. Sizes and names are data, so a user can run a
+     * 14 x 30 modern PC or a single small box without touching code. Contents are run state (run.pc).
+     */
+    D.PC = {
+        boxes: 14, slots: 30, autoSort: 'dex',
+        names: ['Hollow Shelf', 'Wet Stones', 'Dry Season', 'Chorus Row', 'Ledger Hall', 'Glass Case',
+            'Old Barn', 'Tide Rack', 'Ash Drawer', 'Moth Box', 'Crest Vault', 'Long Room',
+            'Quiet Shelf', 'The Hush']
+    };
+    /* ------------------------------------------------------------------ weather
+     * Weather is a data row: which types it strengthens and weakens, how much it chips per turn, how it
+     * touches accuracy, catching and the wild encounter rate. A route picks one (Routes tab) and a battle
+     * started on that route runs under it for P.mon.weather.turns turns.
+     */
+    D.WEATHER = [
+        { id: 0, key: 'clear', name: 'Clear', colour: '#7fc9ff', boosts: [], weakens: [], boostMul: 1.5, weakenMul: 0.67, chip: 0, chipSafe: [], accMul: 1, catchMul: 1, encMul: 1, note: 'A good day to walk.' },
+        { id: 1, key: 'rain', name: 'Rain', colour: '#4f8fd8', boosts: [3], weakens: [2], boostMul: 1.5, weakenMul: 0.67, chip: 0, chipSafe: [], accMul: 0.95, catchMul: 1, encMul: 1.15, note: 'Tide moves hit harder and Ember moves fizzle.' },
+        { id: 2, key: 'sun', name: 'Harsh sun', colour: '#f0a23a', boosts: [2], weakens: [3], boostMul: 1.5, weakenMul: 0.67, chip: 0, chipSafe: [], accMul: 1, catchMul: 1, encMul: 0.9, note: 'Ember moves blaze and Tide moves dry up.' },
+        { id: 3, key: 'sand', name: 'Sandstorm', colour: '#c9a86a', boosts: [], weakens: [], boostMul: 1.5, weakenMul: 0.67, chip: 0.0625, chipSafe: [4, 5, 10], accMul: 0.9, catchMul: 1, encMul: 1.1, note: 'Grit chips everything that is not stone, frost or beast.' },
+        { id: 4, key: 'snow', name: 'Snow', colour: '#cfe8f2', boosts: [4], weakens: [], boostMul: 1.5, weakenMul: 0.67, chip: 0, chipSafe: [], accMul: 1, catchMul: 1.05, encMul: 1.15, note: 'Frost moves sharpen and tracks show in the snow.' },
+        { id: 5, key: 'storm', name: 'Storm', colour: '#8f7bff', boosts: [6], weakens: [], boostMul: 1.5, weakenMul: 0.67, chip: 0, chipSafe: [], accMul: 0.85, catchMul: 0.9, encMul: 1.3, note: 'Spark moves arc between everything; aiming is hard.' },
+        { id: 6, key: 'fog', name: 'Fog', colour: '#a8b0bb', boosts: [], weakens: [], boostMul: 1.5, weakenMul: 0.67, chip: 0, chipSafe: [], accMul: 0.8, catchMul: 1.1, encMul: 0.85, note: 'Nobody can aim, and things walk past you unseen.' },
+        { id: 7, key: 'ash', name: 'Ashfall', colour: '#9a9a9a', boosts: [2], weakens: [], boostMul: 1.25, weakenMul: 0.67, chip: 0.04, chipSafe: [2, 5], accMul: 1, catchMul: 1, encMul: 0.9, note: 'Fine ash settles on everything and embers find fuel in it.' },
+        { id: 8, key: 'hush', name: 'Hushmirk', colour: '#6a5a86', boosts: [8, 12], weakens: [9], boostMul: 1.5, weakenMul: 0.67, chip: 0.03, chipSafe: [8, 9, 12], accMul: 0.95, catchMul: 1.15, encMul: 1.35, note: 'The Hush weather: quiet, cold, and very good for things that like the dark.' }
+    ];
+    /* ------------------------------------------------------------------ world scale per console
+     * How large a Pokémon world is on each machine, in its own units, so the studio can size this project
+     * against it. `refTiles` comes from a published count of route and town map cells; where no such count
+     * exists it is derived from the area size times the number of areas. The cartridge engines draw a fixed
+     * small map (26 x 20 tiles is the C buffer) until mon.c is rebuilt, which the World tab says plainly.
+     */
+    D.WORLD = [
+        { id: 'gbc', name: 'Game Boy Color', gen: 'Gold / Silver / Crystal', tilePx: 8, screen: [160, 144],
+          town: [30, 26], route: [30, 30], hidden: [24, 20], area: [30, 30], refRoutes: 54, refTowns: 23, refTiles: 75260,
+          note: 'Crystal: 54 route maps and 23 town maps of roughly 30 x 30 tiles, about 75,000 tiles of world.' },
+        { id: 'gba', name: 'Game Boy Advance', gen: 'Ruby / Sapphire / Emerald / FireRed', tilePx: 8, screen: [240, 160],
+          town: [36, 30], route: [40, 32], hidden: [30, 24], area: [40, 40], refRoutes: 41, refTowns: 16, refTiles: 111487,
+          note: 'Emerald land routes average about 46 x 46 tiles; FireRed with the Sevii Islands is 57 routes and 19 towns, about 111,000 tiles.' },
+        { id: 'nds', name: 'Nintendo DS', gen: 'Diamond / Pearl / Platinum / Black / White', tilePx: 16, screen: [256, 192],
+          town: [32, 32], route: [32, 32], hidden: [32, 32], area: [32, 32], loaded: 4, refRoutes: 40, refTowns: 18,
+          note: 'Gen 4 and 5 maps are 32 x 32 tile models and four can be loaded at once, so one screen of world is a 64 x 64 block.' },
+        { id: 'n64', name: 'Nintendo 64', gen: 'Pokemon Stadium / Snap', tilePx: 16, screen: [320, 240],
+          town: [48, 40], route: [56, 48], hidden: [40, 32], area: [64, 64], refRoutes: 30, refTowns: 12,
+          note: 'A 3D world, not a tile grid: the areas are the arenas and routes, and the 64 x 64 target is a courtyard you could walk in.' },
+        { id: 'psx', name: 'PlayStation', gen: 'ports and the 3D era', tilePx: 16, screen: [320, 240],
+          town: [48, 40], route: [56, 48], hidden: [40, 32], area: [64, 64], refRoutes: 30, refTowns: 12,
+          note: '3D like the N64: the same 64 x 64 courtyard in a 320 x 240 view.' }
+    ];
     root.NRMonData = D;
     if (typeof module !== 'undefined' && module.exports) module.exports = D;
 })(typeof window !== 'undefined' ? window : globalThis);

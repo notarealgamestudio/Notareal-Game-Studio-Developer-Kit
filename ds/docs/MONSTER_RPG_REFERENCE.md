@@ -187,7 +187,80 @@ Art is studio data: it adds nothing to `NRGDATA1` and cartridge builds are the s
 it). Improving the ROMs' own monster drawing means extending `sf_creature()` and rebuilding with the
 ARM/BlocksDS/libnds/PSn00bSDK toolchains, which this machine does not have.
 
+## The PC box screen
+
+Six monsters travel with you; everything else waits in the boxes, exactly as in the games this one borrows
+from. `kit/nrmon_pc.js` is the storage system and the Monsters tab's **PC boxes** screen is its front end:
+box tabs, a 6-wide grid of the box's slots with a drawn thumbnail per monster, the party strip with a
+**Store** button on each monster, a name search, and **Send to the party**, **Release**, **Sort this box**
+and **Sort every box**. Clicking a stored monster and then an empty slot moves it; clicking a second occupied
+slot swaps the two.
+
+The rules are project data (`P.mon.pc`): how many boxes, how many slots a box, the default sort (dex, level,
+name or type) and the name of every box. The default is the modern 14 boxes of 30 - 420 places, more than the
+151 species - and every box is named. The contents are run state (`run.pc`), so a new run starts with an empty
+PC while the sizes and names stay with the project. A catch goes into the first free box when the party is
+full, an old run that parked spares in `run.box` has them moved in on first use, and a box made smaller moves
+its stragglers to free slots instead of losing them. Depositing is refused when the party would be emptied.
+
+## Weather
+
+Weather is a table of data (`P.mon.weather.kinds`, nine kinds shipped) rather than a hard-coded effect. Each
+row names the types it strengthens and weakens, its multipliers, how much HP it chips a turn and which types
+are safe from that chip, and what it does to accuracy, catch rate and the wild encounter rate:
+
+| Weather | Strengthens | Weakens | A turn | Accuracy | Catches | Encounters |
+| --- | --- | --- | --- | --- | --- | --- |
+| Clear | - | - | - | 100% | 100% | 100% |
+| Rain | Tide x1.5 | Ember x0.67 | - | 95% | 100% | 115% |
+| Harsh sun | Ember x1.5 | Tide x0.67 | - | 100% | 100% | 90% |
+| Sandstorm | - | - | 1/16 HP (stone, frost and beast are safe) | 90% | 100% | 110% |
+| Snow | Frost x1.5 | - | - | 100% | 105% | 115% |
+| Storm | Spark x1.5 | - | - | 85% | 90% | 130% |
+| Fog | - | - | - | 80% | 110% | 85% |
+| Ashfall | Ember x1.25 | - | 1/25 HP (ember and stone are safe) | 100% | 100% | 90% |
+| Hushmirk | Gloom and Spirit x1.5 | Gleam x0.67 | 3% (gloom, gleam and spirit are safe) | 95% | 115% | 135% |
+
+A road stores which kind it runs under in the Routes tab, or **(region default)** to follow the project's
+default kind; a battle started on that road begins under it and counts the spell down a turn at a time. The
+battle screen shows the current weather, its turns left and a button per kind, so it can be changed mid-fight
+to see what it does. Weather is studio data: it is not packed into `NRGDATA1` (a test asserts the block size
+is unchanged), so the console engines keep their own simpler weather until `mon.c` is extended.
+
+## World size: how large each console's region was
+
+A Pokemon region is dozens of town and road maps laid edge to edge, not one map. `kit/nrmon_world.js` measures
+this project the same way - areas, tiles of walking, screens - and compares it with the published size of each
+generation's region. Every town, road and hidden area carries its own width and height in tiles, so the World
+tab's **Size every area like ...** button sets them to that console's map size and **Add roads toward ...**
+grows the area count up to the engine's table limits (24 roads, 8 hidden areas). The tab shows the result as
+a percentage of the region, the number of screens of walking, a map preview drawn at that console's scale and
+a table of every area with its width, height, tiles and weather.
+
+| Console | Reference region | Map sizes used | Published size |
+| --- | --- | --- | --- |
+| Game Boy Color | Crystal: 54 routes + 23 towns | 30 x 30 tile maps | about 75,000 tiles of route and town |
+| Game Boy Advance | FireRed with the Sevii Islands: 57 routes + 19 towns | 40 x 32 roads, 36 x 30 towns | about 111,000 tiles |
+| Nintendo DS | Diamond / Pearl / Black / White | 32 x 32 maps, four loaded at once | 32 x 32 tile models, 64 x 64 of world on screen |
+| Nintendo 64 / PlayStation | the 3D era | 64 x 64 courtyards | a 3D world rather than a tile grid |
+
+What this does and does not do: the project's world, its sizes and its area count are real data that the
+studio draws, measures and compares. The cartridge engines build their maps in C - a 26 x 20 tile buffer,
+24 x 18 towns and 26 x 18 roads - so a larger map shows in the studio, the World tab and the project file, and
+in a ROM only after `mon.c` is rebuilt with a bigger buffer and a map spawner that reads these sizes. That
+needs an ARM/BlocksDS toolchain this machine does not have, and no ROM was rebuilt.
+
 ## Sources
+
+- Pokemon map dimensions, DS generations: 32 x 32 tile maps with four loaded at once,
+  <https://ds-pokemon-hacking.github.io/docs/generation-v/resources/bw_b2w2-maps/> and
+  <https://ds-pokemon-hacking.github.io/docs/generation-iv/guides/mapping>
+- Game Boy Advance map headers (FireRed's Pallet Town is 24 x 20 tiles),
+  <https://datacrystal.tcrf.net/wiki/Pok%C3%A9mon_3rd_Generation>
+- Route and town map cells per region (Crystal 54 routes / 23 towns, about 75,000 cells; Emerald 41 / 16,
+  about 111,000; FireRed with the Sevii Islands 57 / 19, about 124,000),
+  <https://blakecrosley.com/blog/pixel-art-world-beyond-the-plaza>
+- Route counts and region structure, <https://bulbapedia.bulbagarden.net/wiki/List_of_routes>
 
 - Monster Rancher 2 web manual, Training Hints (loyalty, seven training styles, stress):
   <https://www.koeitecmoamerica.com/manual/mrdx/mr2/en/2400.html>

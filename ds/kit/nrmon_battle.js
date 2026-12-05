@@ -25,6 +25,8 @@
     const isNode = typeof module !== 'undefined' && typeof require === 'function';
     const M = isNode ? require('./nrmon.js') : root.NRMon;
     const CARE = isNode ? require('./nrmon_care.js') : root.NRMonCare;
+    const WX = isNode ? require('./nrmon_weather.js') : root.NRMonWeather;
+    const PC = isNode ? require('./nrmon_pc.js') : root.NRMonPC;
     const B = {};
     B.STATS = ['hp', 'atk', 'def', 'spa', 'sdef', 'spe'];
     B.STAT_NAMES = { hp: 'HP', atk: 'Attack', def: 'Defence', spa: 'Sp.Atk', sdef: 'Sp.Def', spe: 'Speed' };
@@ -174,7 +176,7 @@
         B.prepare(P, run);
         const st = {
             seed: (o.seed == null ? (run.seed || 7) : o.seed) >>> 0, run: run, log: [], turn: 0,
-            over: false, winner: '', needSwitch: false, kind: o.trainer ? 'trainer' : 'wild',
+            over: false, winner: '', needSwitch: false, kind: o.trainer ? 'trainer' : 'wild', weather: 0, weatherTurns: 0,
             trainer: o.trainer || 0, trainerName: '', foeTeam: [], foeIndex: 0, ownIndex: 0,
             stagesA: B.freshStages(), stagesB: B.freshStages(), money: 0, escaped: false
         };
@@ -194,6 +196,7 @@
         st.foe = st.foeTeam[0];
         const dex = st.run.dex || (st.run.dex = { seen: {}, caught: {} });
         dex.seen[st.foe.species] = 1;
+        if (WX) WX.begin(P, st, o.weather, o.route);
         say(st, 'Go, ' + B.nameOf(P, st.own) + '!');
         return st;
     };
@@ -212,6 +215,7 @@
         if (mv.type === asp.t1 || (asp.t2 && mv.type === asp.t2)) base *= num(rules.stab, 1.5);
         base *= eff;
         if (crit) base *= num(rules.critMul, 1.5);
+        if (WX) base *= WX.damage(P, st.weather, mv.type);
         const abA = B.abilityOf(P, A), abD = B.abilityOf(P, Dm);
         if (abA && ['overgrow', 'blaze', 'torrent'].indexOf(abA.kind) >= 0) {
             const type = abA.kind === 'overgrow' ? 1 : abA.kind === 'blaze' ? 2 : 3;
@@ -254,7 +258,7 @@
         say(st, tag + ' used ' + mv.name + '!');
         /* accuracy, adjusted by both sides' accuracy and evasion stages */
         const acc = num(mv.acc, 100);
-        if (rnd(st) * 100 >= acc * (B.stageMul(sa.acc) / B.stageMul(sd.eva))) return say(st, 'It missed!');
+        if (rnd(st) * 100 >= acc * (WX ? WX.accMul(P, st.weather) : 1) * (B.stageMul(sa.acc) / B.stageMul(sd.eva))) return say(st, 'It missed!');
         if (mv.effect === 3) {
             const heal = Math.floor(B.stats(P, A).maxhp * (num(mv.amount, 50) / 100));
             A.hp = Math.min(B.stats(P, A).maxhp, A.hp + heal);
@@ -451,6 +455,7 @@
         let chance = num(item.effect, 100) * num(sp.catch, 45) / 100;
         chance = chance * (3 * foe.maxhp - 2 * foe.hp) / (3 * foe.maxhp);
         if (st.kind === 'trainer') chance = chance / 3;
+        if (WX) chance = chance * WX.catchMul(P, st.weather);
         return clamp(Math.round(chance), 0, 255);
     };
     B.throwBall = function (P, st, itemId) {
@@ -463,9 +468,15 @@
         const foe = st.foe;
         st.over = true; st.winner = 'caught'; st.caught = foe;
         const run = st.run, party = run.party || (run.party = []);
-        if (party.length < 6) party.push(foe); else (run.box || (run.box = [])).push(foe);
+        let where = 'the party';
+        if (party.length < 6) party.push(foe);
+        else {
+            const put = PC ? PC.deposit(P, run, foe) : null;
+            if (put && put.ok) where = 'box ' + (put.box + 1);
+            else { (run.box || (run.box = [])).push(foe); where = 'the box'; }
+        }
         if (run.dex) { run.dex.seen[foe.species] = 1; run.dex.caught[foe.species] = 1; }
-        say(st, 'Gotcha! ' + B.nameOf(P, foe) + ' was caught.' + (party.indexOf(foe) >= 0 ? ' It joins the party.' : ' The box takes it.'));
+        say(st, 'Gotcha! ' + B.nameOf(P, foe) + ' was caught.' + (where === 'the party' ? ' It joins the party.' : ' It goes to ' + where + '.'));
         return { ok: true, caught: true };
     };
     B.pickFoeMove = function (P, st) {
@@ -506,6 +517,11 @@
             }
             if (mon.hp <= 0 && !st.over) B.afterFaint(P, st, side);
             if (st.over) return;
+        }
+        if (WX && !st.over && !st.needSwitch) {
+            const w = WX.tick(P, st);
+            for (const line of w.msgs) say(st, line);
+            for (const side of w.fainted) if (!st.over) B.afterFaint(P, st, side);
         }
     };
 

@@ -8,12 +8,15 @@
  *   the 3D job simulator    kit/nr3d_store.js     the shift loop: clock in, serve customers, get paid, one mistake costs.
  *   the ICW open world      ds/icw_source        a walkable town of blocks, roads and named places, on foot or by car.
  *   Moonlight Holler        kit/nrmoonlight.js    its crops, grow days and sell prices, planted on a plot at the edge of town.
+ *   guns, health, shootouts kit/nr3d_war.js       the weapon / health / projectile loop: three guns, crew waves that shoot
+ *                                                back, bounties, a warehouse shootout, drive-bys and armed police.
  *
  * Everything is data in P.getaway (the Getaway tab writes it), drawn with kit/nr3d.js at the DS's 256x192, and the
  * whole run is a plain state machine: g = A.create('getaway', cfg, {seed}); g.step(keys); g.draw(ctx); g.s = state.
  *
- * Controls: Up/Down walk or drive, Left/Right turn, C sprint / handbrake, Z context action (enter car, serve, plant,
- * strike, ollie), X second action (wrestling grapple, skate flip), V get on/off the board.
+ * Controls: Up/Down walk or drive, Left/Right turn, C sprint / handbrake, Z context action (enter car, shift, plant,
+ * fight, punch, ollie), X fire the gun (or wrestle slam / skate flip / shrine / race), R swap weapon on foot or radio in
+ * the car, V board or get out, Space jump.
  */
 (function (root) {
     'use strict';
@@ -52,7 +55,20 @@
         title: G.TITLE, seed: 7, cash: 40, goalCash: 600, day: 1,
         car: 'stallion', cars: ['stallion', 'sentinel', 'cheetah'],
         heatMax: 100, police: true,
-        job: { name: 'The Blue Plate', pay: 18, customers: 5, window: .18 },
+        job: { name: 'The Blue Plate', pay: 18, customers: 5, window: .18, speed: 1.5 },
+        /* a shift at more than one workplace: the same store-sim loop, its own numbers */
+        jobs: [
+            { place: 'diner', name: 'The Blue Plate', pay: 18, customers: 5, window: .18, speed: 1.5 },
+            { place: 'store', name: 'Valley 24/7', pay: 26, customers: 4, window: .14, speed: 2.2 },
+            { place: 'museum', name: 'Night Museum', pay: 34, customers: 3, window: .12, speed: 1.8 }
+        ],
+        /* guns and violent action: your health, the crew that comes for you, and the weapons you carry */
+        combat: { hp: 100, waves: 3, perWave: 3, thugHp: 26, thugDmg: 7, thugRate: 1.5, pay: 220, bounty: 18, heat: 45 },
+        weapons: [
+            { name: 'Pistol', dmg: 9, rate: .3, mag: 12, spread: .05, range: 30 },
+            { name: 'Shotgun', dmg: 20, rate: .85, mag: 6, spread: .16, range: 16 },
+            { name: 'SMG', dmg: 6, rate: .12, mag: 30, spread: .09, range: 22 }
+        ],
         farm: { plots: 4, crop: 'TURNIP' },
         wrestle: { name: 'Rook', hp: 46, pay: 55, cool: 1.1 },
         skate: { bank: 30, multiplier: 1 },
@@ -98,10 +114,44 @@
         for (const k of ['cash', 'goalCash', 'day', 'heatMax']) cfg[k] = clamp(Math.round(+cfg[k] == null ? d[k] : +cfg[k]), k === 'goalCash' ? 10 : 0, 99999);
         cfg.car = String(cfg.car || d.car); cfg.cars = (Array.isArray(cfg.cars) && cfg.cars.length ? cfg.cars : d.cars).slice(0, 8).map(String);
         cfg.police = cfg.police !== false;
-        cfg.job = Object.assign({}, d.job, cfg.job || {});
-        cfg.job.pay = clamp(Math.round(+cfg.job.pay || d.job.pay), 1, 999);
-        cfg.job.customers = clamp(Math.round(+cfg.job.customers || d.job.customers), 1, 12);
-        cfg.job.window = clamp(+cfg.job.window || d.job.window, .05, .45);
+        /* the shifts: jobs[] is the list, job stays the first one so old projects, tools and tabs keep working */
+        const wasJob = cfg.job || null, dj = d.jobs[0];
+        cfg.jobs = (Array.isArray(cfg.jobs) && cfg.jobs.length ? cfg.jobs : [wasJob || dj]).slice(0, 4).map((j, i) => {
+            const f = d.jobs[i] || dj, q = j || {};
+            return {
+                place: String(q.place || f.place).slice(0, 10),
+                name: String(q.name || f.name).slice(0, 24),
+                pay: clamp(Math.round(+q.pay || f.pay), 1, 999),
+                customers: clamp(Math.round(+q.customers || f.customers), 1, 12),
+                window: clamp(+q.window || f.window, .05, .45),
+                speed: clamp(+q.speed || f.speed, .4, 5)
+            };
+        });
+        /* a project written before jobs[] existed only has job: fold it into the diner shift */
+        if (wasJob && cfg.jobs[0] && cfg.jobs[0] !== wasJob) {
+            const j0 = cfg.jobs[0];
+            if (wasJob.name) j0.name = String(wasJob.name).slice(0, 24);
+            if (wasJob.pay != null) j0.pay = clamp(Math.round(+wasJob.pay || j0.pay), 1, 999);
+            if (wasJob.customers != null) j0.customers = clamp(Math.round(+wasJob.customers || j0.customers), 1, 12);
+            if (wasJob.window != null) j0.window = clamp(+wasJob.window || j0.window, .05, .45);
+        }
+        cfg.job = cfg.jobs[0];
+        /* combat: the same numbers the war engine uses, so a shootout is tunable without touching code */
+        const dc = d.combat;
+        cfg.combat = Object.assign({}, dc, cfg.combat || {});
+        for (const k of ['hp', 'waves', 'perWave', 'thugHp', 'thugDmg', 'pay', 'bounty', 'heat']) cfg.combat[k] = clamp(Math.round(+cfg.combat[k] == null ? dc[k] : +cfg.combat[k]), k === 'hp' ? 10 : k === 'thugHp' ? 5 : 0, k === 'pay' ? 9999 : 999);
+        cfg.combat.thugRate = clamp(+cfg.combat.thugRate || dc.thugRate, .2, 5);
+        cfg.weapons = (Array.isArray(cfg.weapons) && cfg.weapons.length ? cfg.weapons : d.weapons).slice(0, 5).map((w, i) => {
+            w = w || {};
+            return {
+                name: String(w.name || ('Gun ' + (i + 1))).slice(0, 12),
+                dmg: clamp(Math.round(+w.dmg || 5), 1, 999),
+                rate: clamp(+w.rate || .4, .05, 3),
+                mag: clamp(Math.round(+w.mag || 8), 1, 99),
+                spread: clamp(+w.spread == null ? .06 : +w.spread, .01, .5),
+                range: clamp(Math.round(+w.range || 20), 5, 80)
+            };
+        });
         cfg.farm = Object.assign({}, d.farm, cfg.farm || {});
         cfg.farm.plots = clamp(Math.round(+cfg.farm.plots || d.farm.plots), 1, 8);
         cfg.wrestle = Object.assign({}, d.wrestle, cfg.wrestle || {});
@@ -171,6 +221,9 @@
         /* the crossover corners: a museum (crate puzzle) and a duck pond (fishing), so the town has an eighth and ninth place */
         put('museum', -span + 8, 0, 11, 9, 4.4, '#5a4a3a');
         put('pond', -span + 10, span - 10, 14, 12, .02, '#2a4a6a');
+        /* two more workplaces: a convenience store (a second shift) and a crew warehouse (the shootout) */
+        put('store', span - 12, 34, 10, 9, 3.4, '#3a7a6a');
+        put('warehouse', span - 12, -34, 12, 10, 3.6, '#4a3a3a');
         /* rails for the skater: three low boxes on the park's edge */
         for (let i = 0; i < 3; i++) box(span - 16 + i * 4, .2, span - 14, 3.2, .5, .5, '#c8d2e8', 'rail');
         /* the getaway drop-off is moved each job */
@@ -197,8 +250,10 @@
         const s = {
             status: 'play', t: 0, time: 0, day: cfg.day, cash: cfg.cash, heat: 0, prompt: '', msg: '', msgT: 0, log: [],
             mode: 'foot', job: null, farm: null, fight: null, skate: { pts: 0, best: 0, trick: '', comboT: 0 }, mission: null,
-            places: Object.keys(places), hint: '', stats: { jobs: 0, fights: 0, crops: 0, getaways: 0, tricks: 0, races: 0, fish: 0, puzzles: 0 }, _last: {}, p, car, cop, anim: hero, cfg,
-            xp: cfg.xp, level: cfg.level, race: null, fish: null, puzzle: null, bless: 0, relics: [], relicsGot: 0, radio: cfg.radio.station, cast: [], talk: null
+            places: Object.keys(places), hint: '', stats: { jobs: 0, fights: 0, crops: 0, getaways: 0, tricks: 0, races: 0, fish: 0, puzzles: 0, kills: 0, shootouts: 0, downs: 0 }, _last: {}, p, car, cop, anim: hero, cfg,
+            xp: cfg.xp, level: cfg.level, race: null, fish: null, puzzle: null, bless: 0, relics: [], relicsGot: 0, radio: cfg.radio.station, cast: [], talk: null,
+            hp: cfg.combat.hp, maxHp: cfg.combat.hp, weapon: 0, mag: cfg.weapons.map(w => w.mag), cd: 0, reload: 0,
+            bullets: [], thugs: [], bodies: [], shootout: null, shake: 0, blood: 0
         };
         hero.x = p.x; hero.z = p.z; hero.yaw = p.yaw;
         const say = (m, t) => { s.msg = m; s.msgT = t || 150; s.log.push(m); if (s.log.length > 40) s.log.shift(); };
@@ -313,16 +368,18 @@
             }
         };
         /* ---------------------------------------------------------------- the job shift (store sim loop) */
-        const startShift = () => {
-            s.job = { left: cfg.job.customers, hits: 0, misses: 0, bar: .5, dir: 1, wait: 0, over: false };
-            s.mode = 'job'; say('Shift started: Z when the bar is in the green.', 180);
+        const jobAt = id => cfg.jobs.find(j => j.place === id) || cfg.jobs[0];
+        const startShift = id => {
+            const J = jobAt(id);
+            s.job = { name: J.name, pay: J.pay, window: J.window, speed: J.speed, left: J.customers, hits: 0, misses: 0, bar: .5, dir: 1, wait: 0 };
+            s.mode = 'job'; say('Clocked in at ' + J.name + ': Z when the bar is in the green.', 200);
         };
         const jobStep = (dt, k) => {
             const J = s.job; if (!J) return;
-            if (J.wait > 0) { J.wait -= dt; if (J.wait <= 0) { if (J.left <= 0) { const pay = J.hits * cfg.job.pay; money(pay); s.stats.jobs++; addXp(25); s.mode = 'foot'; s.job = null; say('Shift over: ' + J.hits + ' served, +$' + pay); } } return; }
-            J.bar += J.dir * dt * (1.5 + J.hits * .08); if (J.bar > 1) { J.bar = 1; J.dir = -1; } if (J.bar < 0) { J.bar = 0; J.dir = 1; }
+            if (J.wait > 0) { J.wait -= dt; if (J.wait <= 0 && J.left <= 0) { const pay = J.hits * J.pay; money(pay); s.stats.jobs++; addXp(25); s.mode = 'foot'; s.job = null; say('Shift at ' + J.name + ' over: ' + J.hits + ' served, +$' + pay); } return; }
+            J.bar += J.dir * dt * (J.speed + J.hits * .08); if (J.bar > 1) { J.bar = 1; J.dir = -1; } if (J.bar < 0) { J.bar = 0; J.dir = 1; }
             if (edge(k, 'z')) {
-                if (Math.abs(J.bar - .5) < cfg.job.window) { J.hits++; J.left--; J.wait = .45; say('Served! (' + J.hits + ')'); }
+                if (Math.abs(J.bar - .5) < J.window) { J.hits++; J.left--; J.wait = .45; say('Served! (' + J.hits + ')'); }
                 else { J.misses++; s.cash = Math.max(0, s.cash - 4); J.wait = .5; say('Wrong moment: the customer walked. -$4'); }
                 if (J.misses >= 3) { s.job = null; s.mode = 'foot'; say('You were let go for the day.'); }
             }
@@ -350,6 +407,110 @@
             }
             if (F.foeHp <= 0) { money(cfg.wrestle.pay); s.stats.fights++; addXp(40); s.mode = 'foot'; s.fight = null; say('You win the bout. +$' + cfg.wrestle.pay); }
             else if (F.hp <= 0) { s.cash = Math.max(0, s.cash - 20); s.mode = 'foot'; s.fight = null; say('You are knocked out. -$20'); }
+        };
+        /* ---------------------------------------------------------------- guns, health and violent action (the war engine's loop) */
+        const WPN = () => cfg.weapons[s.weapon] || cfg.weapons[0];
+        const thugAt = rad => { let best = null, bd = rad == null ? 1e9 : rad; for (const t of s.thugs) { const d = Math.hypot(t.x - p.x, t.z - p.z); if (d < bd) { bd = d; best = t; } } return best; };
+        const spawnThug = (ang, dist) => {
+            const a = ang == null ? r() * Math.PI * 2 : ang, dd = dist == null ? 13 + r() * 8 : dist;
+            const t = { x: clamp(p.x + Math.sin(a) * dd, -Wd.span, Wd.span), z: clamp(p.z + Math.cos(a) * dd, -Wd.span, Wd.span), hp: cfg.combat.thugHp, maxHp: cfg.combat.thugHp, cd: .8 + r(), yaw: a, hit: 0 };
+            s.thugs.push(t); return t;
+        };
+        const killThug = t => {
+            const i = s.thugs.indexOf(t); if (i >= 0) s.thugs.splice(i, 1);
+            s.bodies.push({ x: t.x, z: t.z, t: 5, yaw: r() * 6 });
+            s.stats.kills++; addXp(12); money(cfg.combat.bounty); s.blood = Math.min(.6, s.blood + .08);
+            say('Crew member down (+$' + cfg.combat.bounty + ')', 110);
+        };
+        const hitPlayer = dmg => {
+            if (car.active) { s.heat = Math.min(cfg.heatMax, s.heat + dmg * .6); return; }
+            s.hp = Math.max(0, s.hp - dmg); s.blood = Math.min(1, s.blood + .34); s.shake = Math.min(.5, s.shake + .18);
+            if (s.hp <= 0) down();
+        };
+        const down = () => {
+            const bill = Math.round(s.cash * .15);
+            s.cash = Math.max(0, s.cash - bill); s.heat = 0; s.hp = s.maxHp; s.stats.downs++;
+            s.thugs.length = 0; s.bullets.length = 0; s.shootout = null; cop.active = 0; s.mission = null; Wd.drop.hide = true;
+            p.x = Wd.start.x; p.z = Wd.start.z; p.yaw = Wd.start.yaw; p.speed = 0; p.y = 0; p.vx = p.vz = p.vy = 0;
+            say('You went down. The clinic patched you up for $' + bill + ' and dumped you outside the garage.', 320);
+        };
+        const startShootout = () => {
+            s.shootout = { wave: 1, t: 0 };
+            s.thugs.length = 0; s.hp = s.maxHp;
+            for (let i = 0; i < cfg.combat.perWave; i++) spawnThug(-Math.PI / 2 + (i - (cfg.combat.perWave - 1) / 2) * .5, 12 + i * 2);
+            say('Crew shootout, wave 1/' + cfg.combat.waves + '. X shoots, R swaps weapon, Z punches. $' + cfg.combat.pay + ' for the whole crew.', 260);
+        };
+        const shoot = () => {
+            if (s.cd > 0 || s.reload > 0) return false;
+            const w = WPN();
+            if ((s.mag[s.weapon] || 0) <= 0) { s.reload = .9; return false; }
+            s.mag[s.weapon]--; s.cd = w.rate;
+            const aim = thugAt(w.range);                 /* auto-aim: a DS-sized screen needs a fighting chance */
+            const base = aim ? Math.atan2(aim.x - p.x, aim.z - p.z) : p.yaw;
+            const a = base + (r() - .5) * w.spread * 2;
+            s.bullets.push({ x: p.x + Math.sin(base) * .6, z: p.z + Math.cos(base) * .6, vx: Math.sin(a) * 70, vz: Math.cos(a) * 70, dmg: w.dmg, life: w.range / 70, foe: 0 });
+            s.shake = Math.min(.35, s.shake + (w.dmg > 15 ? .15 : .06));
+            hero.play('punch', { replace: true }); hero.x = p.x; hero.z = p.z; hero.yaw = p.yaw;
+            if ((s.mag[s.weapon] || 0) <= 0) s.reload = .9;
+            return true;
+        };
+        const brawl = () => {
+            const t = thugAt(2.6); if (!t || s.cd > 0) return false;
+            const m = MOVES[0]; s.cd = .35; t.hp -= m.dmg * 2; t.hit = .2; s.shake = Math.min(.3, s.shake + .08);
+            hero.play('punch', { replace: true }); hero.x = p.x; hero.z = p.z; hero.yaw = p.yaw;
+            if (t.hp <= 0) killThug(t);
+            return true;
+        };
+        const bulletStep = dt => {
+            for (let i = s.bullets.length - 1; i >= 0; i--) {
+                const b = s.bullets[i]; b.life -= dt;
+                const body = { x: b.x, y: 0, z: b.z, r: .15, h: 1.6, vx: b.vx * dt, vy: 0, vz: b.vz * dt };
+                N3.collide(grid.near(b.x, b.z, 2), body, .1); b.x = body.x; b.z = body.z;
+                let hit = !!body.wall || b.life <= 0;
+                if (!hit && b.foe) { if (Math.hypot(b.x - p.x, b.z - p.z) < 1.1) { hitPlayer(b.dmg); hit = true; } }
+                if (!hit && !b.foe) for (const t of s.thugs) if (Math.hypot(b.x - t.x, b.z - t.z) < .95) {
+                    t.hp -= b.dmg; t.hit = .18; s.blood = Math.min(.6, s.blood + .03); hit = true;
+                    if (t.hp <= 0) killThug(t);
+                    break;
+                }
+                if (hit) s.bullets.splice(i, 1);
+            }
+        };
+        const thugStep = dt => {
+            for (let i = s.thugs.length - 1; i >= 0; i--) if (s.thugs[i].hp <= 0) killThug(s.thugs[i]);
+            for (const t of s.thugs) {
+                t.hit = Math.max(0, t.hit - dt); t.cd -= dt;
+                const dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz) || 1, want = Math.atan2(dx, dz);
+                t.yaw = want;
+                if (d > 9) {
+                    const nx = t.x + Math.sin(want) * 3.2 * dt, nz = t.z + Math.cos(want) * 3.2 * dt;
+                    const body = { x: t.x, y: 0, z: t.z, r: .34, h: 1.7, vx: nx - t.x, vy: 0, vz: nz - t.z };
+                    N3.collide(grid.near(nx, nz, 2.4), body, .25);
+                    t.x = clamp(body.x, -Wd.span, Wd.span); t.z = clamp(body.z, -Wd.span, Wd.span);
+                } else if (d < 4.5) { t.x -= Math.sin(want) * 2.2 * dt; t.z -= Math.cos(want) * 2.2 * dt; }
+                if (d < 26 && t.cd <= 0) {
+                    t.cd = cfg.combat.thugRate + r() * .7;
+                    const a = want + (r() - .5) * .14;
+                    s.bullets.push({ x: t.x, z: t.z, vx: Math.sin(a) * 60, vz: Math.cos(a) * 60, dmg: cfg.combat.thugDmg, life: .5, foe: 1 });
+                }
+            }
+            /* the waves keep coming until the crew is gone; then the purse pays and the police hear the noise */
+            const So = s.shootout;
+            if (So && !s.thugs.length) {
+                So.t += dt;
+                if (So.t > 1.6) {
+                    So.t = 0; So.wave++;
+                    if (So.wave > cfg.combat.waves) {
+                        money(cfg.combat.pay); s.stats.shootouts++; addXp(70); s.heat = Math.min(cfg.heatMax, s.heat + cfg.combat.heat);
+                        if (cfg.police) { cop.active = 1; cop.spec.x = p.x + 22; cop.spec.z = p.z + 22; cop.spec.yaw = 0; }
+                        s.shootout = null; say('The crew is wiped out. +$' + cfg.combat.pay + '. The police heard the noise.', 300);
+                    } else {
+                        for (let i = 0; i < cfg.combat.perWave; i++) spawnThug(null, 12 + i * 3);
+                        say('Wave ' + So.wave + ' of ' + cfg.combat.waves + '.', 160);
+                    }
+                }
+            }
+            for (let i = s.bodies.length - 1; i >= 0; i--) { s.bodies[i].t -= dt; if (s.bodies[i].t <= 0) s.bodies.splice(i, 1); }
         };
         /* ---------------------------------------------------------------- the getaway job */
         const newMission = () => {
@@ -419,6 +580,13 @@
             if (!cop.active) return;
             const c = cop.spec, dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz);
             c.step(dt, { throttle: d > 6 ? 1 : 0, brake: d < 4 ? 1 : 0, steer: clamp(angDiff(c.yaw, Math.atan2(dx, dz)) * 1.6, -1, 1) });
+            /* the police shoot back once you are on foot and close (the armed half of the chase) */
+            cop.cd = Math.max(0, (cop.cd || 0) - dt);
+            if (!car.active && d < 24 && d > 3.5 && cop.cd <= 0) {
+                cop.cd = 1.7;
+                const a = Math.atan2(dx, dz) + (r() - .5) * .18;
+                s.bullets.push({ x: c.x, z: c.z, vx: Math.sin(a) * 55, vz: Math.cos(a) * 55, dmg: 6, life: .5, foe: 1 });
+            }
             if (d < 3.2) {
                 if (car.active) { s.heat = Math.min(cfg.heatMax, s.heat + 8 * dt * 4); s.cash = Math.max(0, s.cash - 12 * dt); }
                 else { s.cash = Math.max(0, Math.round(s.cash * .8)); s.heat = 0; cop.active = 0; s.mission = null; Wd.drop.hide = true; say('Busted. The police took 20% of your cash.', 240); }
@@ -438,9 +606,15 @@
             if (car.active) {
                 stepCar(dt, k); if (edge(k, 'v')) { car.active = 0; s.mode = 'foot'; if (s.race) { s.race = null; say('Race abandoned.'); } }
                 if (s.race) raceStep(dt);
+                else if (thugAt(34) && edge(k, 'x')) shoot();                 /* drive-by */
                 else if (edge(k, 'x') && near('garage', 13)) startRace();
+                else if (thugAt(34)) s.prompt = 'X drive-by  ·  R radio  ·  Z out';
                 else if (!s.race && near('garage', 13)) s.prompt = 'X street race ($' + cfg.race.pay + ')  ·  R radio  ·  Z out';
             } else {
+                /* guns live in the world: X fires at the nearest crew member, Z brawls at arm's length, R swaps weapon */
+                if (!p.board && (thugAt(30) || s.shootout) && edge(k, 'x')) shoot();
+                if (!p.board && thugAt(2.6) && edge(k, 'z')) brawl();
+                if (edge(k, 'r')) { s.weapon = (s.weapon + 1) % cfg.weapons.length; say('Weapon: ' + WPN().name + ' (' + (s.mag[s.weapon] || 0) + '/' + WPN().mag + ')', 140); }
                 if (edge(k, 'v')) {
                     const nearCar = Math.hypot(car.spec.x - p.x, car.spec.z - p.z) < 3.4;
                     if (p.board) { p.board = 0; p.grind = null; say('Off the board.'); }
@@ -451,17 +625,23 @@
                 relicStep();
             }
             stepPolice(dt);
+            thugStep(dt); bulletStep(dt);
+            s.cd = Math.max(0, s.cd - dt);
+            if (s.reload > 0) { s.reload -= dt; if (s.reload <= 0) { s.reload = 0; s.mag[s.weapon] = WPN().mag; say(WPN().name + ' reloaded.', 90); } }
+            s.shake = Math.max(0, s.shake - dt * 1.4); s.blood = Math.max(0, s.blood - dt * .8);
             /* context prompt + Z action on foot */
             if (!car.active && s.mode !== 'job' && s.mode !== 'fight') {
                 const who = nearCast();
                 if (who) { s.prompt = 'Z talk to ' + who.name; if (edge(k, 'z')) say(who.name + ': ' + who.line, 320); }
                 else if (near('garage', 7)) { s.prompt = 'Z get in the car  ·  V board  ·  X street race (in the car)'; if (edge(k, 'z')) { car.active = 1; s.mode = 'car'; } }
-                else if (near('diner', 6)) { s.prompt = 'Z clock in for a shift ($' + cfg.job.pay + ' a customer)'; if (edge(k, 'z')) startShift(); }
+                else if (near('diner', 6)) { const J = jobAt('diner'); s.prompt = 'Z clock in at ' + J.name + ' ($' + J.pay + ' a customer)'; if (edge(k, 'z')) startShift('diner'); }
+                else if (near('store', 7)) { const J = jobAt('store'); s.prompt = 'Z clock in at ' + J.name + ' ($' + J.pay + ' a customer)'; if (edge(k, 'z')) startShift('store'); }
+                else if (near('warehouse', 9)) { s.prompt = 'Z crew shootout, ' + cfg.combat.waves + ' waves ($' + cfg.combat.pay + ')  ·  X shoots'; if (edge(k, 'z')) startShootout(); }
                 else if (near('gym', 7)) { s.prompt = 'Z fight ' + cfg.wrestle.name + ' ($' + cfg.wrestle.pay + ')'; if (edge(k, 'z')) startFight(); }
                 else if (near('farm', 11)) { s.prompt = 'Z plant / water / harvest  ·  plots ' + cfg.farm.plots; if (edge(k, 'z')) farmAct(); }
                 else if (near('park', 9)) { s.prompt = (p.board ? 'X' : 'Z') + ' bank ' + s.skate.pts + ' trick points ($' + Math.round(s.skate.pts / 10) + ')'; if ((edge(k, 'z') || edge(k, 'x')) && s.skate.pts > 0) { const pay = Math.round(s.skate.pts / 10); money(pay); say('Park paid $' + pay + ' for ' + s.skate.pts + ' points.'); s.skate.pts = 0; } }
                 else if (s.mission) { const d = Math.hypot(s.mission.x - p.x, s.mission.z - p.z); s.prompt = 'Getaway: ' + d.toFixed(0) + 'm  ·  ' + Math.ceil(s.mission.left) + 's'; if (d < 3) finishMission(); }
-                else if (near('museum', 9)) { s.prompt = 'Z the crate puzzle ($' + cfg.puzzle.pay + ')'; if (edge(k, 'z')) startPuzzle(); }
+                else if (near('museum', 9)) { const MJ = jobAt('museum'); s.prompt = 'Z the crate puzzle ($' + cfg.puzzle.pay + ')  ·  X clock in at ' + MJ.name + ' ($' + MJ.pay + ')'; if (edge(k, 'z')) startPuzzle(); else if (edge(k, 'x')) startShift('museum'); }
                 else if (near('pond', 9)) { s.prompt = 'Z fish (Z when the float dips, $' + cfg.fish.pay + ' a catch)'; if (edge(k, 'z')) startFish(); }
                 else if (near('plaza', 8)) { s.prompt = 'Z getaway job ($' + cfg.getaway.pay + ')  ·  X bless at the shrine ($' + cfg.shrine.cost + ')'; if (edge(k, 'z')) newMission(); else if (edge(k, 'x')) shrineAct(); }
             }
@@ -480,7 +660,8 @@
             const cx = p.x - Math.sin(p.yaw) * back, cz = p.z - Math.cos(p.yaw) * back;
             /* the town clock: the sky dims at night and the fog closes in, so the day goal has a look */
             const tod = (s.time % (cfg.dayLength || 120)) / (cfg.dayLength || 120), light = .4 + .6 * Math.max(0, Math.sin(tod * Math.PI));
-            R.begin({ x: cx, y: eyeH, z: cz, yaw: p.yaw, pitch: -.16, fov: 1.2 }, {
+            const shk = s.shake;
+            R.begin({ x: cx + Math.sin(s.t * 91) * shk * 3, y: eyeH + Math.cos(s.t * 71) * shk * 2, z: cz, yaw: p.yaw, pitch: -.16, fov: 1.2 }, {
                 top: [C.sky[0] * light, C.sky[1] * light, C.sky[2] * light],
                 bottom: [C.sky[0] * .7 * light, C.sky[1] * .7 * light, C.sky[2] * .72 * light],
                 fog: [C.sky[0] * .85 * light, C.sky[1] * .85 * light, C.sky[2] * .9 * light], fogNear: 30 * light, fogFar: 120
@@ -515,6 +696,15 @@
                 if (q) R.box(q.x, 1.6 + Math.sin(s.t * 3) * .4, q.z, 1.2, 3.2, 1.2, [80, 230, 255]);
                 R.box(s.race.riv.x, .35, s.race.riv.z, 2, .8, 4.2, [235, 90, 60], s.race.riv.yaw);
             }
+            /* the crew: bodies that read as hostile at a distance, and their fire in the air */
+            for (const t of s.thugs) {
+                R.box(t.x, .9, t.z, .62, 1.8, .62, t.hit > 0 ? [255, 70, 70] : [140, 40, 52]);
+                R.box(t.x, 1.95, t.z, .42, .42, .42, [236, 206, 186]);
+                if (t.cd > cfg.combat.thugRate - .09) R.box(t.x + Math.sin(t.yaw) * .5, 1.35, t.z + Math.cos(t.yaw) * .5, .3, .3, .3, [255, 240, 160]);
+            }
+            for (const b of s.bullets) R.box(b.x, 1.25, b.z, .18, .18, .18, b.foe ? [255, 130, 60] : [255, 244, 160]);
+            /* what is left on the street */
+            for (const b of s.bodies) { R.box(b.x, .06, b.z, 1.3, .08, 2, [96, 12, 20]); R.box(b.x, .1, b.z, .7, .12, .7, [120, 60, 60], b.yaw); }
             R.end(null);
         };
         const draw = ctx => {
@@ -526,6 +716,7 @@
                 if (img && img.data && img.data.set) { img.data.set(R.buf); g.putImageData(img, 0, 0); }
             }
             hud(g);
+            if (s.blood > .02) { g.fillStyle = 'rgba(150,10,20,' + (s.blood * .45).toFixed(3) + ')'; g.fillRect(0, 0, W, H); }
             if (s.status === 'win') panel(g, 'GETAWAY VALLEY CLEARED', '$' + Math.round(s.cash) + ' banked. Z to play again.', '#f5c542');
         };
         const panel = (g, title, sub, col) => {
@@ -541,19 +732,24 @@
             g.fillStyle = '#4ae8ff'; g.fillText('\u2605' + s.relicsGot + '/' + s.relics.length, 106, 4);
             g.fillStyle = s.heat > 40 ? '#ff6a6a' : '#b9aee0'; g.fillText('HEAT ' + Math.round(s.heat), 162, 4);
             g.fillStyle = '#2a2038'; g.fillRect(64, 16, 36, 2); g.fillStyle = '#9df0b0'; g.fillRect(64, 16, 36 * ((s.xp % 150) / 150), 2);
+            /* health and the gun in hand, so a shootout reads at a glance */
+            g.fillStyle = '#2a2038'; g.fillRect(4, 22, 46, 4);
+            g.fillStyle = s.hp > s.maxHp * .35 ? '#5ee06a' : '#ff5a5a'; g.fillRect(4, 22, 46 * clamp(s.hp / s.maxHp, 0, 1), 4);
+            g.fillStyle = '#efe9ff'; g.font = '8px monospace'; g.fillText(WPN().name.toUpperCase() + ' ' + (s.mag[s.weapon] || 0), 56, 20);
+            if (s.shootout) { g.fillStyle = '#ff8a5a'; g.fillText('CREW ' + Math.min(s.shootout.wave, cfg.combat.waves) + '/' + cfg.combat.waves + '  ' + s.thugs.length + ' left', 110, 20); }
             if (car.active) { g.fillStyle = '#f5c542'; g.fillText('R ' + cfg.radio.stations[s.radio].slice(0, 18), 4, 25); }
             if (s.prompt) { g.fillStyle = 'rgba(6,5,14,.82)'; g.fillRect(0, G.H - 22, G.W, 22); g.fillStyle = '#efe9ff'; g.font = '10px monospace'; g.fillText(s.prompt, 5, G.H - 17); }
             if (s.msgT > 0 && s.msg && !s.prompt) { g.fillStyle = 'rgba(6,5,14,.72)'; g.fillRect(0, G.H - 22, G.W, 22); g.fillStyle = '#f5c542'; g.font = '10px monospace'; g.fillText(s.msg, 5, G.H - 17); }
             /* the bottom strip: the six places, so the map is readable on the DS screen */
             const by = G.H + 4, bh = H - G.H - 8;
             g.fillStyle = '#0d0b16'; g.fillRect(0, G.H, W, H - G.H);
-            g.font = '8px monospace'; g.fillStyle = '#9d92b8';
-            g.fillText('PLACES', 4, by);
+            g.font = '7px monospace'; g.fillStyle = '#9d92b8';
+            g.fillText('PLACES', 2, by);
             s.places.forEach((id, i) => {
-                const px = 44 + i * 23;
-                g.fillStyle = id === 'garage' ? '#6a5a3a' : id === 'diner' ? '#b04a4a' : id === 'farm' ? '#5a8a3a' : id === 'park' ? '#8a8a9a' : id === 'gym' ? '#4a5a9a' : id === 'museum' ? '#8a6a4a' : id === 'pond' ? '#3a6a9a' : '#7a6a4a';
-                g.fillRect(px, by - 1, 7, 7);
-                g.fillStyle = '#cfc6ea'; g.fillText(id.slice(0, 4).toUpperCase(), px + 8, by);
+                const px = 32 + i * 19;
+                g.fillStyle = id === 'garage' ? '#6a5a3a' : id === 'diner' ? '#b04a4a' : id === 'farm' ? '#5a8a3a' : id === 'park' ? '#8a8a9a' : id === 'gym' ? '#4a5a9a' : id === 'museum' ? '#8a6a4a' : id === 'pond' ? '#3a6a9a' : id === 'store' ? '#3a8a78' : id === 'warehouse' ? '#8a3a3a' : '#7a6a4a';
+                g.fillRect(px, by - 1, 6, 6);
+                g.fillStyle = '#cfc6ea'; g.fillText(id.slice(0, 3).toUpperCase(), px + 7, by);
             });
             /* a real minimap of the town, so relics and places are findable without guessing */
             const mm = 22, mx = 228, my = by - 4, sc = q => mx + mm / 2 + (q / (Wd.span + 10)) * (mm / 2 - 2);
@@ -590,9 +786,9 @@
             if (s.mode === 'job' && s.job) {
                 const J = s.job;
                 g.fillStyle = 'rgba(6,5,14,.86)'; g.fillRect(20, 40, W - 40, 54);
-                g.fillStyle = '#efe9ff'; g.font = 'bold 10px monospace'; g.fillText('SHIFT  served ' + J.hits + '  misses ' + J.misses, 28, 46);
+                g.fillStyle = '#efe9ff'; g.font = 'bold 10px monospace'; g.fillText(J.name + '  served ' + J.hits + '  misses ' + J.misses, 28, 46);
                 g.fillStyle = '#2a2038'; g.fillRect(28, 62, W - 56, 10);
-                g.fillStyle = '#22c55e'; g.fillRect(28 + (W - 56) * (0.5 - cfg.job.window), 62, (W - 56) * cfg.job.window * 2, 10);
+                g.fillStyle = '#22c55e'; g.fillRect(28 + (W - 56) * (0.5 - J.window), 62, (W - 56) * J.window * 2, 10);
                 g.fillStyle = '#f5c542'; g.fillRect(28 + (W - 56) * J.bar - 1, 60, 3, 14);
                 g.fillStyle = '#b9aee0'; g.fillText('Z in the green', 28, 78);
             }
@@ -611,7 +807,7 @@
         return { s, cfg, step: s.step, draw: draw };
     };
     A.getaway = (cfg, o) => G.create(cfg, o);
-    A.MODES.getaway = { name: 'Getaway Valley (open world: cars, race, wrestling, skate, jobs, farm, fishing, puzzle, relics)', controls: 'Up/Down walk or drive, Left/Right turn, C sprint or handbrake, Z act (talk, car, shift, fight, plant, fish, puzzle, ollie), X wrestle slam / skate flip / shrine / race at the garage, V board or get out, Space jump, R radio in the car', genres: ['open_world_3d', 'racing', 'vehicle_combat', 'trick_sports', 'job_sim', 'farm_sim', 'wrestling', 'fishing', 'puzzle'] };
+    A.MODES.getaway = { name: 'Getaway Valley (open world: cars, race, wrestling, skate, jobs, shooting, farm, fishing, puzzle, relics)', controls: 'Up/Down walk or drive, Left/Right turn, C sprint or handbrake, Z act (talk, car, shift, fight, punch, plant, fish, puzzle, ollie) or clock in, X shoot / wrestle slam / skate flip / shrine / race, R swap weapon on foot or radio in the car, V board or get out, Space jump', genres: ['open_world_3d', 'racing', 'vehicle_combat', 'shooter', 'brawler', 'trick_sports', 'job_sim', 'farm_sim', 'wrestling', 'fishing', 'puzzle'] };
     A.SIGNATURE = A.SIGNATURE || {};
     A.SIGNATURE.getaway = { tint: [255, 200, 140], amt: .04, sat: 1.08, con: 1.05, scan: .06, grain: .012 };
 

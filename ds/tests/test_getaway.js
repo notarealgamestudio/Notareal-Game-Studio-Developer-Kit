@@ -171,5 +171,62 @@ ok(/Notareal relics/.test(tabFile) && /Faces you meet/.test(tabFile) && /Radio s
 ok(/cfg\.relics\.length/.test(tabFile) && /q\.line/.test(tabFile), 'relic lines are editable in the tab');
 ok(A.MODES.getaway.genres.includes('fishing') && A.MODES.getaway.genres.includes('puzzle'), 'the mode is advertised as fishing + puzzle as well');
 
+/* 22. guns: a shot wounds a crew member, they go down, and the bounty pays */
+g = mk(); g.step({});
+const t0 = { x: g.s.p.x + 3, z: g.s.p.z, hp: 26, maxHp: 26, cd: 99, yaw: 0, hit: 0 };
+g.s.thugs.push(t0);
+const cashT = g.s.cash;
+press(g, 'x');
+ok(g.s.bullets.length > 0 || t0.hp < 26, 'X fires the gun at a crew member');
+for (let i = 0; i < 8; i++) g.step({});
+ok(t0.hp < 26, 'the bullet wounds the crew member (' + t0.hp + ' hp left)');
+for (let i = 0; i < 300 && g.s.thugs.includes(t0); i++) { if (i % 14 === 0) press(g, 'x'); else g.step({}); }
+ok(!g.s.thugs.includes(t0) && g.s.cash > cashT && g.s.stats.kills === 1, 'a crew member goes down and pays the bounty ($' + g.s.cash + ')');
+ok(g.s.bodies.length > 0, 'the body is left on the street');
+
+/* 23. the crew shoots back */
+g = mk(); g.step({});
+const t1 = { x: g.s.p.x + 16, z: g.s.p.z, hp: 500, maxHp: 500, cd: 0, yaw: 0, hit: 0 };
+g.s.thugs.push(t1);
+const hp0 = g.s.hp;
+for (let i = 0; i < 400 && g.s.hp === hp0; i++) g.step({});
+ok(g.s.hp < hp0, 'a crew member shoots back and your health drops (' + g.s.hp + '/' + g.s.maxHp + ')');
+
+/* 24. the warehouse shootout: wave one, the purse, then the police */
+const cs = Object.assign({}, G.DEFAULT().combat, { waves: 1, perWave: 1 });
+g = mk(Object.assign(G.DEFAULT(), { combat: cs }));
+g.s.p.x = 54; g.s.p.z = -28.5; g.step({});
+ok(/shootout/.test(g.s.prompt), 'the warehouse offers a crew shootout: ' + g.s.prompt);
+press(g, 'z');
+ok(!!g.s.shootout && g.s.thugs.length === 1, 'Z starts wave one of the crew shootout');
+const cashS2 = g.s.cash;
+g.s.thugs[0].hp = 0;
+for (let i = 0; i < 160; i++) g.step({});
+ok(!g.s.shootout && g.s.stats.shootouts === 1 && g.s.cash > cashS2 + 200, 'clearing the crew pays the purse ($' + (g.s.cash - cashS2) + ')');
+ok(g.s.cop.active === 1 && g.s.heat > 0, 'the police come for the shooter');
+try { g.draw(ctxStub()); ok(true, 'the shootout draws (health bar, crew, bullets, blood)'); } catch (e) { ok(false, 'shootout draw crashed: ' + e.message); }
+
+/* 25. a punch at arm\'s length, a weapon swap, and a second workplace */
+g = mk(); g.step({});
+const t2 = { x: g.s.p.x + 1.5, z: g.s.p.z, hp: 26, maxHp: 26, cd: 99, yaw: 0, hit: 0 };
+g.s.thugs.push(t2);
+press(g, 'z');
+ok(t2.hp < 26 && g.s.car.active === 0, 'Z punches a crew member in reach instead of getting in the car');
+g = mk(); g.step({}); press(g, 'r');
+ok(g.s.weapon === 1 && g.s.cfg.weapons[1].name === 'Shotgun', 'R swaps to the shotgun on foot');
+g = mk(); g.s.p.x = 54; g.s.p.z = 39.5; g.step({});
+ok(/clock in/.test(g.s.prompt), 'the store offers its own shift: ' + g.s.prompt);
+press(g, 'z');
+ok(g.s.mode === 'job' && g.s.job.name === 'Valley 24/7' && g.s.job.pay === 26, 'the store shift uses its own job data ($' + g.s.job.pay + ')');
+g = mk(); g.s.p.x = -58; g.s.p.z = -7.5; g.step({});
+ok(/clock in/.test(g.s.prompt), 'the museum desk offers a night shift: ' + g.s.prompt);
+press(g, 'x');
+ok(g.s.mode === 'job' && g.s.job.pay === 34, 'X at the museum clocks in for the night shift ($' + g.s.job.pay + ')');
+
+/* 26. the tab carries the guns and every workplace */
+ok(/Guns and violent action/.test(tabFile) && /cfg\.weapons/.test(tabFile), 'the tab edits the weapons, health and shootout numbers');
+ok(/Shifts at different places/.test(tabFile) && /cfg\.jobs/.test(tabFile), 'the tab edits every workplace shift');
+ok(A.MODES.getaway.genres.includes('shooter') && A.MODES.getaway.genres.includes('brawler'), 'the mode is advertised as a shooter and a brawler');
+
 console.log('test_getaway', pass + '/' + (pass + fail) + (fail ? ' FAILED' : ' pass'));
 process.exit(fail ? 1 : 0);

@@ -1471,7 +1471,7 @@ S3.DEFAULTS = Object.assign({}, Sk.DEFAULTS, { camera: 'third', courseWidth: 13,
 S3.GLORIFIED = [
     { id: 'home', name: 'NORTH CALDWELL', subtitle: 'The house, the pool, the backyard', seconds: 150,
       look: { sky0: '#68a4e2', sky1: '#ece0be', ground: '#5e7e4a', rail: '#d8d2c2', accent: '#ffd24a' },
-      pieces: ['flat 200', 'rail 140', 'ledge 140', 'gap 90', 'box 110', 'rail 130', 'down 80'],
+      pieces: ['flat 200', 'rail 140', 'ledge 140', 'gap 90', 'box 110', 'qp 140', 'rail 130', 'down 80'],
       props: [{ kind: 'house', x: 9, z: 24, col: '#d9c8a6' }, { kind: 'pool', x: -6, z: 43, col: '#3f8fbf' }, { kind: 'grill', x: 12, z: 58, col: '#8f2e2e' }, { kind: 'fence', x: -9, z: 70, col: '#ddd6c2' }],
       gab: [{ x: 2.2, z: 19, y: 1.1 }, { x: -2.6, z: 31, y: 1.4 }, { x: -4, z: 43, y: 1.2 }, { x: 4.5, z: 56, y: 1.2 }, { x: 0, z: 72, y: 1.1 }, { x: 3, z: 84, y: 1.3 }],
       npcs: [{ x: -3, z: 13, who: 'CHRISTOPHER', col: '#d9a441' }],
@@ -1482,7 +1482,7 @@ S3.GLORIFIED = [
       } },
     { id: 'pork', name: "SATRIALE'S", subtitle: 'Pork store, sidewalk, loading dock', seconds: 150,
       look: { sky0: '#78a2ca', sky1: '#f2d6b2', ground: '#847e70', rail: '#ded6c6', accent: '#ff8a4a' },
-      pieces: ['flat 170', 'box 100', 'rail 140', 'gap 90', 'ledge 120', 'funbox 100', 'gap 80'],
+      pieces: ['flat 170', 'box 100', 'rail 140', 'gap 90', 'ledge 120', 'qp 140', 'funbox 100', 'gap 80'],
       props: [{ kind: 'shop', x: 9, z: 24, col: '#b04a3a' }, { kind: 'truck', x: -7, z: 43, col: '#d8d8d0' }, { kind: 'counter', x: 4, z: 52, col: '#c8c8c0' }, { kind: 'dumpster', x: -8, z: 66, col: '#3f6a4a' }],
       gab: [{ x: 0, z: 18, y: 1.2 }, { x: 3, z: 30, y: 1.2 }, { x: -3.5, z: 44, y: 1.6 }, { x: 2.5, z: 57, y: 2.1 }, { x: -2, z: 71, y: 1.2 }, { x: 4, z: 86, y: 1.3 }],
       npcs: [{ x: 3.4, z: 15, who: 'PAULIE', col: '#c9b27a' }, { x: -3.8, z: 34, who: 'VITO', col: '#8fb3d9' }],
@@ -1551,12 +1551,13 @@ function course(spot, seed, width) {
         else if (t === 'ledge') { boxes.push({ x0: -3.4, x1: 3.4, z0, z1, y: .48, kind: 'ledge' }); rails.push({ x: 3.4, z0: z0 + 2, z1: z1 - 2, y: .48, kind: 'ledge' }); }
         else if (t === 'box' || t === 'funbox') { const top = t === 'funbox' ? 1.25 : .75; boxes.push({ x0: -3.8, x1: 3.8, z0, z1, y: top, kind: t }); rails.push({ x: 3.8, z0: z0 + 3, z1: z1 - 3, y: top, kind: 'ledge' }); }
         else if (t === 'qp' || t === 'bowl') {
-            /* a real transition at the sides of the lane: ride in at speed, the wall climbs to the lip, and the lip
-               launches you (see the step code). The lip rail is short and sits at the top edge, not 14 m of air. */
-            const h = t === 'bowl' ? 1.7 : 2.2;
-            ramps.push({ x0: -edge, x1: -inner, z0, z1, h0: 0, h1: h, kind: t });
-            ramps.push({ x0: inner, x1: edge, z0, z1, h0: 0, h1: h, kind: t });
-            rails.push({ x: -inner, z0: z1 - 1.6, z1, y: h, kind: 'coping' }, { x: inner, z0: z1 - 1.6, z1, y: h, kind: 'coping' });
+            /* a THPS vert ramp across the lane: ride straight at it and the transition carries you up to the lip,
+               you launch, trick in the air, and come back down the matching transition behind it. This used to be
+               two narrow strips at the sides of the lane that rose along the run, so holding Up never reached one
+               and the only air was a fly-off the end of a strip onto the flat. */
+            const h = t === 'bowl' ? 1.7 : 2.2, mid = (z0 + z1) / 2;
+            ramps.push({ x0: -edge, x1: edge, z0, z1: mid, h0: 0, h1: h, kind: t });   /* up the transition to the lip */
+            ramps.push({ x0: -edge, x1: edge, z0: mid, z1, h0: h, h1: 0, kind: t });   /* the transition you land back on */
         }
         else if (t === 'down') { ramps.push({ x0: -edge, x1: edge, z0, z1, h0: 2.6, h1: 0, kind: 'down' }); }
         /* a gap you can actually clear: 2.2 m of pit, well inside a full-speed ollie, with run-out either side.
@@ -1621,7 +1622,7 @@ S3.create = (cfg, o = {}) => {
         status: 'play', t: (C.seconds || spot.seconds) * 60, score: 0, x: 0, z: 12, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, speed: 0, face: 1,
         state: 'roll', ground: true, air: 0, charge: 0, crouch: 0, rot: 0, spin: 0, spinAbs: 0, spinScored: 0, trick: null, trickT: 0, trickChain: 0,
         grab: null, grabT: 0, grind: null, grindT: 0, gk: null, bal: 0, manual: 0, mkind: 0, specialMove: null,
-        onRamp: null, rampSpeed: 0, vertT: 0,
+        onRamp: null, rampSpeed: 0, vertT: 0, vert: 0,
         combo: [], comboPts: 0, comboT: 0, special: 0, specialOn: false, bail: 0, msg: '', msgT: 0, best: 0,
         letters: 0, gaps: 0, grinds: 0, maxCombo: 0, tricks: 0, last: {}, upT: 99, dnT: 99, cam: 0, camY: 0,
         gab: 0, hoors: 0, shooterT: 0, shooterOn: false, shot: 0, card: null, coachI: 0,
@@ -1651,7 +1652,7 @@ S3.create = (cfg, o = {}) => {
         if (s.state === 'bail') return;
         s.state = 'bail'; s.bail = C.bailTime; s.speed *= .3; s.vy = 2.2; s.ground = false;
         s.combo = []; s.comboPts = 0; s.comboT = 0; s.grind = null; s.trick = null; s.grab = null; s.manual = 0;
-        s.specialOn = false; s.special = Math.max(0, s.special - 300); s.specialMove = null;
+        s.specialOn = false; s.special = Math.max(0, s.special - 300); s.specialMove = null; s.vert = 0;
         for (let i = 0; i < 8; i++) s.dust.push({ x: s.x, y: s.y + .3, z: s.z, vx: (i % 2 ? 1 : -1) * (.02 + i * .004), vy: .02 + i * .003, vz: (i % 3 - 1) * .02, life: 22, max: 22, r: .05 + (i % 3) * .02, col: '#ff9a68' });
         say('BAIL! ' + (why || ''), 75);
     };
@@ -1675,7 +1676,7 @@ S3.create = (cfg, o = {}) => {
         const ch = clamp(s.charge, 0, 14);
         s.vy = C.ollie * (.72 + ch / 14 * .5) / 60; s.ground = false; s.state = 'air'; s.air = 0; s.charge = 0;
         s.trick = null; s.trickT = 0; s.trickChain = 0; s.grab = null; s.grind = null; s.specialMove = null; s.spin = 0; s.spinAbs = 0; s.spinScored = 0;
-        s.onRamp = null; s.rampSpeed = 0;
+        s.onRamp = null; s.rampSpeed = 0; s.vert = 0;
         s.y += .02; for (let i = 0; i < 4; i++) s.dust.push({ x: s.x + (i - 1.5) * .1, y: .04, z: s.z, vx: 0, vy: .02 + i * .008, vz: 0, life: 14, max: 14, r: .04, col: C.ground || '#c9c0ae' });
         return true;
     };
@@ -1689,6 +1690,7 @@ S3.create = (cfg, o = {}) => {
         if (deg >= 180 && deg > s.spinScored) { const sp = T.spin.filter(x => x.deg <= deg).pop(); if (sp) addMove(sp.name + (s.spin < 0 ? ' BS' : ' FS'), sp.pts); s.spinScored = deg; }
         const clean = Math.min(spinOff, 180 - spinOff) < 11, perfect = Math.min(spinOff, 180 - spinOff) < 4;
         s.state = 'roll'; s.spin = 0; s.spinAbs = 0; s.spinScored = 0; s.trick = null; s.trickT = 0; s.grab = null; s.specialMove = null; s.trickChain = 0;
+        s.vert = 0;
         s.lastGround = 0; s.rampSpeed = 0;
         s.onRamp = rampAt(P, s.x, s.z) ? rampAt(P, s.x, s.z).ramp : null;   /* landed on a transition: keep following it */
         if (perfect && s.combo.length) { s.comboPts = Math.round(s.comboPts * 1.15); say('PERFECT LANDING  +15%', 55); }
@@ -1726,20 +1728,26 @@ S3.create = (cfg, o = {}) => {
             /* a transition face higher than a step is a wall from the side: you cannot ride through it sideways */
             if (rampAt(P, s.x, s.z) && rampAt(P, s.x, s.z).y > s.y + .45) { s.x = px0; s.speed *= .8; }
             const g2 = groundAt(P, s.x, s.z), rp = rampAt(P, s.x, s.z);
+            /* the lip, by position: the top end of a transition that climbs (a vert ramp's lip, or the apex of a spine).
+               Waiting for the surface to stop rising missed the apex frame, so the skater rolled over the spine and
+               never got the air. */
+            const lipAt = s.onRamp && s.onRamp.h1 > s.onRamp.h0 ? s.onRamp.z1 - .45 : Infinity;
+            const atLip = !!s.onRamp && s.speed > .8 && (s.y > g2 + .35 || s.z >= lipAt);
             if (g2 < -900) { s.ground = false; s.state = 'air'; s.vy = Math.min(s.vy, -.02); s.cleared = P.gaps.find(g => s.x > g.x0 && s.x < g.x1 && s.z > g.z0 && s.z < g.z1) || null; }
-            else if (rp && rp.y > s.y + .001 && s.speed > .15) {
+            else if (atLip) {
+                /* leave the lip with the speed carried up the transition: a vert ramp gives real hang time */
+                const sp = Math.max(s.speed, s.rampSpeed || 0), kind = (s.onRamp && s.onRamp.kind) || '';
+                s.state = 'air'; s.ground = false; s.air = 0; s.vy = clamp(.032 + sp * .017, .05, .13);
+                s.vert = /qp|bowl/.test(kind) ? 1 : 0; s.vertT = 1;
+                s.trick = null; s.trickT = 0; s.trickChain = 0; s.grab = null; s.grind = null; s.specialMove = null;
+                s.spin = 0; s.spinAbs = 0; s.spinScored = 0; s.cleared = null;
+                s.onRamp = null; s.rampSpeed = 0; s.special = Math.min(T.special.fill, s.special + 40);
+                say(s.vert ? 'VERT AIR' : 'AIR', 60);
+            } else if (rp && rp.y > s.y + .001 && s.speed > .15) {
                 /* riding a transition: follow it exactly, remember the speed carried in, and let the climb cost a little */
                 const rise = rp.y - s.y;
                 s.y = rp.y; s.onRamp = rp.ramp; s.rampSpeed = Math.max(s.rampSpeed || 0, s.speed);
                 s.speed = Math.max(.6, s.speed - rise * .35);
-            } else if (s.onRamp && s.speed > .8 && s.y > g2 + .35) {
-                /* the lip: leave it with the speed carried up the transition, so a vert ramp gives real hang time */
-                const sp = Math.max(s.speed, s.rampSpeed || 0);
-                s.state = 'air'; s.ground = false; s.air = 0; s.vy = clamp(.032 + sp * .017, .05, .13);
-                s.trick = null; s.trickT = 0; s.trickChain = 0; s.grab = null; s.grind = null; s.specialMove = null;
-                s.spin = 0; s.spinAbs = 0; s.spinScored = 0; s.cleared = null;
-                s.onRamp = null; s.rampSpeed = 0; s.vertT = 1; s.special = Math.min(T.special.fill, s.special + 40);
-                say('VERT AIR', 60);
             } else {
                 s.y = Math.max(0, g2);
                 s.onRamp = rp ? rp.ramp : null;
@@ -1758,19 +1766,22 @@ S3.create = (cfg, o = {}) => {
             }
             if (s.state === 'roll' && !s.combo.length) s.comboPts = 0;
         } else if (s.state === 'air') {
-            s.air++; s.vy -= C.gravity * .012; s.y += s.vy;
-            s.x += fwd.x * s.speed / 60; s.z += fwd.z * s.speed / 60; s.x = clamp(s.x, -P.width / 2 + .5, P.width / 2 - .5);
-            if (steer) { s.spin += steer * 5.6 * (C.spinSpeed || 1); s.spinAbs += 5.6 * (C.spinSpeed || 1); s.yaw += steer * .015; }
-            const canFlip = !s.trick || s.trickT >= s.trick.f * .9;
+            /* a vert air hangs longer than a street ollie - THPS time to fit a whole line of tricks in one pop - and
+               keeps its drift over the transition it came from instead of sailing off across the flat */
+            s.air++; s.vy -= C.gravity * .012 * (s.vert ? .92 : 1); s.y += s.vy;
+            const drift = s.vert ? .85 : 1;
+            s.x += fwd.x * s.speed / 60 * drift; s.z += fwd.z * s.speed / 60 * drift; s.x = clamp(s.x, -P.width / 2 + .5, P.width / 2 - .5);
+            if (steer) { const sr = 5.6 * (s.vert ? 1.2 : 1) * (C.spinSpeed || 1); s.spin += steer * sr; s.spinAbs += sr; s.yaw += steer * .015; }
+            const canFlip = !s.trick || s.trickT >= s.trick.f * (s.vert ? .55 : .9);
             if (pX && canFlip && s.air > 2 && !s.specialMove) { const flips = k.z ? [13, 8, 9, 10, 11, 12, 13, 14, 15] : [0, 0, 1, 2, 3, 4, 5, 6, 7, 8]; const idx = flips[clamp(steer + 4, 0, 8)] || 0, t = T.flip[idx % T.flip.length]; s.trick = t; s.trickT = 0; s.trickChain++; addMove(t.name, t.pts); }
             if (pV && s.specialOn && !s.specialMove) { const moves = T.specialMoves || Sk.TRICKS.specialMoves, sm = moves[(steer ? 1 : 0) % moves.length]; s.specialMove = sm; s.trick = sm; s.trickT = 0; s.specialFlash = 28; addMove(sm.name, sm.pts); s.special = 0; s.specialOn = false; }
             if (s.trick && s.trickT < s.trick.f) s.trickT += 1.8 * (C.trickSpeed || 1);
             if (pC && !s.specialMove) {
                 const rl = nearRail();
-                if (rl) { const gl = k.z ? [8, 8, 9, 10, 11, 12, 13, 9, 10] : [0, 0, 1, 2, 3, 4, 5, 6, 7, 8], gd = T.grind[(gl[clamp(steer + 4, 0, 8)] || 0) % T.grind.length]; s.state = 'grind'; s.grind = rl; s.gk = gd; s.bal = 0; s.y = rl.y; s.vy = 0; s.x = rl.x; s.trick = null; s.trickT = 0; s.spin = 0; s.grab = null; s.grindT = 0; addMove(gd.name, gd.pts); s.grinds++; }
+                if (rl) { const gl = k.z ? [8, 8, 9, 10, 11, 12, 13, 9, 10] : [0, 0, 1, 2, 3, 4, 5, 6, 7, 8], gd = T.grind[(gl[clamp(steer + 4, 0, 8)] || 0) % T.grind.length]; s.state = 'grind'; s.grind = rl; s.gk = gd; s.bal = 0; s.y = rl.y; s.vy = 0; s.x = rl.x; s.trick = null; s.trickT = 0; s.spin = 0; s.grab = null; s.grindT = 0; s.vert = 0; addMove(gd.name, gd.pts); s.grinds++; }
                 else if (!s.grab) { const gl = k.z ? [9, 9, 10, 11, 12, 13, 9, 10, 11] : [0, 1, 2, 3, 4, 5, 6, 7, 8], g = T.grab[(gl[clamp(steer + 4, 0, 8)] || 0) % T.grab.length]; s.grab = g; s.grabT = 0; addMove(g.name, g.pts); }
             }
-            if (s.grab) { s.grabT++; if (s.grabT > s.grab.f + 10 && !k.c) s.grab = null; }
+            if (s.grab) { s.grabT++; s.comboPts += s.vert ? 3 : 2; s.comboT = 150; if (s.grabT > s.grab.f + 10 && !k.c) s.grab = null; }
             take(); takeGab();
             P.hoors.forEach(h => { if (!h.got && Math.abs(s.x - h.x) < 2.0 && Math.abs(s.z - h.z) < 2.3 && s.y > 1.15 && s.trick) { h.got = true; s.hoors++; addMove('KICKFLIP OVER ' + h.name, 500); } });
             const gy2 = groundAt(P, s.x, s.z);

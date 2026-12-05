@@ -259,5 +259,44 @@ t('a player can ride every park from the start line to the finish', () => {
     }
 });
 
+t('every Tony Soprano level has a vert ramp you can ride straight into', () => {
+    for (let level = 0; level < 4; level++) {
+        const g = A.create('skate', { campaign: 'glorified', level, storyOn: false, seconds: 600 }, { seed: 2 }), P = g.P, s = g.s;
+        const qp = P.ramps.find(r => r.kind === 'qp' || r.kind === 'bowl');
+        ok(qp, 'level ' + level + ' has a transition');
+        ok(qp.x0 <= -P.width / 2 + .5 && qp.x1 >= P.width / 2 - .5, 'level ' + level + ' vert ramp spans the lane, so holding Up reaches it');
+        ok(qp.h1 > 1.5, 'level ' + level + ' lip is ' + qp.h1 + ' m');
+        ok(P.ramps.some(r => r.z0 >= qp.z0 && r.h0 === qp.h1 && r.h1 === 0), 'level ' + level + ' has the landing transition behind the lip');
+    }
+});
+
+t('a vert air takes a full THPS line: two flips, a grab and a spin, then lands back on the transition', () => {
+    const g = A.create('skate', { campaign: 'glorified', level: 0, storyOn: false, seconds: 600 }, { seed: 2 }), P = g.P, s = g.s;
+    const qp = P.ramps.find(r => r.kind === 'qp' || r.kind === 'bowl');
+    s.x = 0; s.z = qp.z0 - 3; s.y = 0; s.yaw = 0; s.speed = 4.2; s.ground = true; s.state = 'roll';
+    let air = 0, peak = 0, vert = 0, land = null;
+    for (let f = 0; f < 300; f++) {
+        const k = { ArrowUp: true };
+        if (s.state === 'air') {
+            if (s.air === 4 || s.air === 16) k.x = true;                 /* X twice: the second flip chains */
+            if (s.air > 6 && s.air < 40) k.c = true;                     /* C held: the grab scores while it is held */
+            if (s.air > 24 && s.air < 46) k.ArrowRight = true;           /* arrows: the spin */
+        }
+        g.step(k);
+        if (s.state === 'air') { air++; peak = Math.max(peak, s.y); vert = Math.max(vert, s.vert); }
+        else if (air && !land) land = { y: s.y, onRamp: !!s.onRamp, state: s.state };
+    }
+    ok(air >= 60, 'hang time for a line (' + air + ' frames)');
+    ok(peak > qp.h1 + 1.1, 'got above the lip (peak ' + peak.toFixed(2) + ' m over a ' + qp.h1 + ' m lip)');
+    eq(vert, 1, 'the air is a vert air');
+    ok(s.tricks >= 4, 'four moves in one air (' + s.tricks + ': ' + s.combo.join(' + ') + ')');
+    ok(s.combo.filter(n => /Kickflip|Heelflip|Shove|Varial|Tre|Hardflip|Impossible|Laser|Dolphin|Nightmare/i.test(n)).length >= 2, 'two flips chained');
+    ok(s.combo.some(n => /Indy|Melon|Nose|Tail|Stalefish|Mute|Method|Japan|Truck|Seatbelt|Christ|Grab/i.test(n)), 'a grab');
+    ok(/180|360|540|720/.test(s.lastMove || ''), 'the spin scored at the landing (' + s.lastMove + ')');
+    ok(s.comboPts >= 400, 'the line is worth points (' + s.comboPts + ')');
+    ok(land && land.state === 'roll', 'landed it (' + (land && land.state) + ')');
+    ok(land && land.onRamp, 'landed back on the transition, not the flat');
+});
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

@@ -88,3 +88,24 @@ What changed:
 - `tests/test_skate_pro.js` gains "a player can ride every park from the start line to the finish" (19 checks, was 18).
 
 Not verified: the Windows package (`downloads/*.part*`) was not rebuilt (no Electron here); the desktop program itself could not be launched in this headless VM (it exits trying to open a browser with xdg-open), so the rebuilt `launcher.cjs` was checked with `node --check` and its `NR_BUILD`/`NR_SRC_HASH` only.
+
+## Follow-up 3 (2026-12-05): mid-air tricks on vert ramps (the studio page's Sk3 engine)
+
+Reported: "you still can't do tricks midair on vert ramps, it's supposed to have the same controls and moves as the Tony Hawk games."
+
+What was actually wrong, in the engine the studio page plays (`kit/nrarcade.js`, `NRArcade.NRSkate`):
+
+1. **There was no vert ramp to ride.** A `qp`/`bowl` piece was two narrow strips at the sides of the lane that rose *along* the run, not across it. Riding down the middle (holding Up, the way anyone plays) you never entered one, and there was no transition behind the lip, so the only air was a fly-off the end of a strip onto the flat.
+2. **The vert air had no behaviour of its own.** The launch set `s.vertT = 1` and nothing ever read it. The skater flew across the course at full speed and landed on whatever was next, which left room for about one trick. `land()` had no vert case either.
+
+The fix:
+
+- A `qp`/`bowl` piece is now a **full-width vert ramp**: an up transition across the lane to the lip, then the matching down transition behind it. You hit it by holding Up.
+- The launch fires **by position at the lip** (the last 0.45 m of a rising transition), not by waiting for the surface to stop rising - that check missed the apex frame and the skater rolled over the spine instead.
+- A **vert air** hangs longer (gravity x0.92, starting from the speed carried up the transition) and keeps its drift over the transition instead of sailing across the flat, so you come down on the far transition.
+- In it, the THPS moves all work and chain: **X flips** (a second flip unlocks at 55% of the previous one instead of 90%), **Z+X advanced flips**, **V specials**, **C grabs** (which now score while held), and **arrow spins** at 1.2x rate. Landing still needs the board down and the spin within the landing window.
+- **North Caldwell and Satriale's had no vert ramp at all**; each gained a `qp 140` piece, so all four Glorified Crew levels have one.
+
+Checked headlessly (`ds/tests/test_skate_pro.js`, 21/21): riding each level's vert ramp launches a vert air of about 89 frames, peaks about 2 m over a 2.2 m lip, takes two flips + a held grab + a 180 in one air, banks ~2,000 and lands back on the transition without a bail. The older "vert ramp launches the skater" test, the gap tests and "a player can ride every park from the start line to the finish" still pass.
+
+Not checked: no browser or emulator here, so the ramp was not looked at on screen and no sound was heard; this is the PC/HTML Sk3 engine, not the DS ROM (`engine/skate3d` had its own vert air, hang time and air tricks before this and this machine cannot rebuild a ROM). The studio page and the desktop program were rebuilt from source so the packaged copies carry the new engine (`test_build_stamp` 14/14).

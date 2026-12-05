@@ -12,6 +12,28 @@ static int fails;
 static void hold(unsigned keys) { G_keys = keys; G_pressed = 0; }
 static void press(unsigned keys) { G_keys = keys; G_pressed = keys; }
 static void step(int n) { for (int i = 0; i < n; i++) { tick(); G_pressed = 0; } }
+/* ---- the data block: build one into RICH_SLOT exactly the way kit/nrrichmond64.js wrap() does ---- */
+static void put32(unsigned char *p, int o, unsigned v) { p[o] = v & 255; p[o + 1] = (v >> 8) & 255; p[o + 2] = (v >> 16) & 255; p[o + 3] = (v >> 24) & 255; }
+static void build_block(const unsigned char *s1, int n1, const unsigned char *s2, int n2)
+{
+    memset(RICH_SLOT, 0, sizeof RICH_SLOT);
+    memcpy(RICH_SLOT, "NRGDATA1", 8);
+    put32(RICH_SLOT, 8, 65536);
+    int off = (20 + 24 + 15) & ~15, off1 = off;
+    off = (off + n1 + 15) & ~15;
+    int off2 = off, total = off + n2;
+    put32(RICH_SLOT, 12, (unsigned)total); put32(RICH_SLOT, 16, 2);
+    memcpy(RICH_SLOT + 20, "RG64", 4); put32(RICH_SLOT, 24, (unsigned)off1); put32(RICH_SLOT, 28, (unsigned)n1);
+    memcpy(RICH_SLOT + 32, "RGST", 4); put32(RICH_SLOT, 36, (unsigned)off2); put32(RICH_SLOT, 40, (unsigned)n2);
+    memcpy(RICH_SLOT + off1, s1, (size_t)n1);
+    memcpy(RICH_SLOT + off2, s2, (size_t)n2);
+}
+static void stock_slot(void)
+{
+    memset(RICH_SLOT, 0, sizeof RICH_SLOT);
+    memcpy(RICH_SLOT, "NRGDATA1", 8);
+    put32(RICH_SLOT, 8, 65536);
+}
 static void no_nan(const char *where)
 {
     CK(CAR.x == CAR.x && CAR.z == CAR.z && CAR.v == CAR.v && CAR.hdg == CAR.hdg && CAR.tr == CAR.tr, "%s: car values are numbers", where);
@@ -36,6 +58,46 @@ static void drive(int n)
 int main(void)
 {
     setbuf(stdout, NULL);
+    game_init();                       /* loads the built-in game data, which the city checks below need */
+
+    /* ---------------- the game data block ---------------- */
+    {
+        CK(NDISTRICTS == 6 && W_COUNT == 4 && E_TYPES == 3 && NJOBS == 5,
+            "defaults: %d districts, %d guns, %d crews, %d jobs", NDISTRICTS, W_COUNT, E_TYPES, NJOBS);
+        CK(CARS[0].vtop > 43.0f && CARS[0].vtop < 45.0f, "the default car tops out at %.1f m/s", (double)CARS[0].vtop);
+        CK(WEAPONS[3].pellets == 7, "the shotgun fires %d pellets", WEAPONS[3].pellets);
+        CK(PROLOGUE_COUNT > 0 && STORY_PROLOGUE[0][0], "prologue text loaded (%d lines)", PROLOGUE_COUNT);
+        CK(strcmp(STREET_EW[0], "MAIN ST") == 0 && NSTREETS == 10, "street names loaded (%s, %d)", STREET_EW[0], NSTREETS);
+        CK(CAR_HP == 260 && WRECK_IMPACT > 7.0f && WRECK_IMPACT < 8.0f, "rules loaded (car hp %d, wreck impact %.1f)", CAR_HP, (double)WRECK_IMPACT);
+        CK(RICH_TITLE[0] && JOBS[0].seconds == 210, "title and job clocks loaded (%s, %d s)", RICH_TITLE, JOBS[0].seconds);
+    }
+    {
+        /* a project's block changes a rule, a district name and a job clock, and the game picks all three up */
+        static unsigned char p1[8192], p2[8192];
+        int n1 = (int)sizeof RICH_DEF_RG64, n2 = (int)sizeof RICH_DEF_RGST;
+        memcpy(p1, RICH_DEF_RG64, (size_t)n1); memcpy(p2, RICH_DEF_RGST, (size_t)n2);
+        int o = 40 + p1[5] * 32 + p1[6] * 24 + p1[7] * 32 + p1[8] * 20 + 48 + p1[9] * 32;
+        for (int i = 0; i < p1[10]; i++, o += 8) if (p1[o] == 1) { float v = 777.0f; memcpy(p1 + o + 4, &v, 4); break; }
+        memcpy(p1 + 40, "TESTTOWN", 8); p1[48] = 0;
+        { int jo = 40 + p1[5] * 32 + p1[6] * 24 + p1[7] * 32; p1[jo + 16] = 7; p1[jo + 17] = 1; }   /* 263 seconds */
+        build_block(p1, n1, p2, n2);
+        game_init();
+        CK((int)R_CAR_HP == 777, "a patched block overrides a rule (car hp %d)", (int)R_CAR_HP);
+        CK(strcmp(DISTRICTS[0].name, "TESTTOWN") == 0, "a patched block overrides a district name (%s)", DISTRICTS[0].name);
+        CK(JOBS[0].seconds == 263, "a patched block overrides a job clock (%d s)", JOBS[0].seconds);
+        CK(PROLOGUE_COUNT == 8, "the story section still loads (%d lines)", PROLOGUE_COUNT);
+        /* junk must fall back to the built-in game, not read out of bounds */
+        memcpy(RICH_SLOT, "NRGDATA2", 8); game_init();
+        CK(NDISTRICTS == 6 && (int)R_CAR_HP == 260, "a bad magic falls back to the built-in game");
+        memcpy(RICH_SLOT, "NRGDATA1", 8); put32(RICH_SLOT, 8, 65536); put32(RICH_SLOT, 12, 64); put32(RICH_SLOT, 16, 999);
+        game_init();
+        CK(NDISTRICTS == 6 && W_COUNT == 4, "an insane section count falls back to the built-in game");
+        put32(RICH_SLOT, 16, 1); put32(RICH_SLOT, 20, 0); put32(RICH_SLOT, 24, 60000); put32(RICH_SLOT, 28, 60000);
+        game_init();
+        CK(NDISTRICTS == 6, "a section past the end of the slot falls back to the built-in game");
+        stock_slot(); game_init();
+        CK((int)R_CAR_HP == 260 && NDISTRICTS == 6, "the shipped template (empty slot) plays the built-in game");
+    }
 
     /* ---------------- the city ---------------- */
     CK(CITY_SPAN == 1000.0f, "the city is one kilometre across (%.0f)", CITY_SPAN);

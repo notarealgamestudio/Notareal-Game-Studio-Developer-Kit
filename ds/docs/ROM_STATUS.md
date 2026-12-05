@@ -8,7 +8,7 @@ Re-run both before changing any status here.
 ## A. Shipped ROMs in the studio bundle (28)
 | State | ROMs |
 |---|---|
-| Playable game | ds_skate3d (Tony Soprano Pro Skater), n64_skate3d, ds_wrestling, n64_wrestling64, psx_wrestling64, n64_cruise64 (CPU mode), snes_basket, ds_basketball (2-on-2 street hoops), snes_kart, gb_moonlight, mon_gba, ds_puzzle (match-3 grid) |
+| Playable game | ds_skate3d (Tony Soprano Pro Skater), n64_skate3d, ds_wrestling, n64_wrestling64, psx_wrestling64, n64_cruise64 (CPU mode), n64_richmond64 (Richmond 64: getaway driving + guns in a 1 km town, editor tab 🚗), snes_basket, ds_basketball (2-on-2 street hoops), snes_kart, gb_moonlight, mon_gba, ds_puzzle (match-3 grid) |
 | Built here, header-valid, **not booted** (no DS emulator on this machine) | ds_kart (Wreck Road), ds_baseball (Sandlot Sluggers), ds_jobsim (Odd Jobs), ds_rail (Corridor Patrol), ds_side3d (Block Avenue), ds_life3d (Tiny Town), ds_godsim rebuilt with the Cell stage |
 | Generic demo, not a designed game | ds_world3d / n64_world3d / psx_world3d (3D sandbox: stars, score, lives), ds_arcade (shell), ds_fight (two health bars and a platform) |
 | **Bare engine: NO GAME DATA, text or blank** | ds_bracelet, ds_godsim, ds_side2d (instructions text), snes_side2d, mon_nds (blank), mon_n64, mini_gb (cyan), mini_gba (white), mini_nes (grey), mini_n64 / mini_psx (black), mini_race_*, mini_rpg_* |

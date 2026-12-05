@@ -116,7 +116,7 @@
             routes: D.ROUTES.map(r => ({ id: r[0], name: r[1], from: r[2], to: r[3], theme: r[4], gate: r[5], enc: r[6].map(e => ({ species: e[0], lv: e[1], maxLv: e[2] })), trainers: r[7].slice(), w: 26, h: 18, weather: null })),
             hidden: D.HIDDEN.map(r => ({ id: r[0], name: r[1], theme: r[2], gate: r[3], enc: r[4].map(e => ({ species: e[0], lv: e[1], maxLv: e[2] })), guardian: r[5], lore: r[6], w: 20, h: 14, weather: null })),
             gates: D.GATES.map(r => ({ id: r[0], name: r[1], crest: r[2], flag: r[3], msg: r[4] })),
-            trainers: D.TRAINERS.map(r => ({ id: r[0], name: r[1], cls: r[2], team: r[3].map(t => ({ species: t[0], lv: t[1] })), ai: r[4], reward: r[5], before: r[6], after: r[7] })),
+            trainers: D.TRAINERS.map(r => ({ id: r[0], name: r[1], cls: r[2], team: r[3].map(t => ({ species: t[0], lv: t[1] })), ai: r[4], reward: r[5], before: r[6], after: r[7], bio: r[8] || '' })),
             items: D.ITEMS.map(r => ({ id: r[0], name: r[1], kind: r[2], price: r[3], effect: r[4], amount: r[5] })),
             story: D.STORY.map(s => Object.assign({}, s)),
             /* the care layer (training, parts, sparking, combining, tournaments) is studio data: the
@@ -128,6 +128,10 @@
             pc: M.pcDefaults(),
             /* weather kinds and how long a spell lasts on the road */
             weather: M.weatherDefaults(),
+            /* the machines that teach moves, and where each one comes from */
+            tms: M.tmDefaults(),
+            /* the history of the world: the golden era, the war, Link Co. and Team Warhead */
+            lore: M.loreDefaults(),
             flags: { crests: 0, badges: 0, seen: {}, caught: {} }
         }, over || {});
     };
@@ -144,6 +148,15 @@
         if (m.care.rules == null || typeof m.care.rules !== 'object') m.care.rules = base.care.rules;
         if (m.care.style == null) m.care.style = base.care.style;
         if (m.care.fallbackSpecies == null) m.care.fallbackSpecies = base.care.fallbackSpecies;
+        if (!Array.isArray(m.tms) || !m.tms.length) m.tms = base.tms;
+        if (!Array.isArray(m.lore) || !m.lore.length) m.lore = base.lore;
+        for (const t of m.trainers) if (t.bio == null) t.bio = '';
+        for (const pt of ((m.care && m.care.parts) || [])) {
+            if (pt.ability == null) pt.ability = 0;
+            if (!pt.look || typeof pt.look !== 'object') pt.look = { eyes: -1, horns: -1, wings: -1, aura: -1, pattern: -1, tint: -1 };
+            else for (const k of ['eyes', 'horns', 'wings', 'aura', 'pattern', 'tint']) if (pt.look[k] == null) pt.look[k] = -1;
+            if (pt.mark == null) pt.mark = '';
+        }
         if (!m.pc || typeof m.pc !== 'object') m.pc = base.pc;
         else { for (const k of ['boxes', 'slots']) if (m.pc[k] == null) m.pc[k] = base.pc[k]; if (!Array.isArray(m.pc.names) || !m.pc.names.length) m.pc.names = base.pc.names; if (m.pc.autoSort == null) m.pc.autoSort = base.pc.autoSort; }
         if (!m.weather || typeof m.weather !== 'object') m.weather = base.weather;
@@ -189,7 +202,12 @@
             style: c.style, styles: c.styles.slice(), fallbackSpecies: c.fallbackSpecies,
             rules: Object.assign({}, c.rules),
             drills: c.drills.map(r => ({ id: r[0], name: r[1], stat: r[2], gain: r[3], cost: r[4], fatigue: r[5], stress: r[6], drop: r[7], dropAmt: r[8] })),
-            parts: c.parts.map(r => ({ id: r[0], name: r[1], atk: r[2], def: r[3], spd: r[4], slots: r[5], price: r[6] })),
+            parts: c.parts.map(r => ({
+                id: r[0], name: r[1], atk: r[2], def: r[3], spd: r[4], slots: r[5], price: r[6],
+                /* the part's own battle ability, and the look it puts on the monster wearing it */
+                ability: r[7] | 0, mark: r[14] || '',
+                look: { eyes: r[8] == null ? -1 : r[8], horns: r[9] == null ? -1 : r[9], wings: r[10] == null ? -1 : r[10], aura: r[11] == null ? -1 : r[11], pattern: r[12] == null ? -1 : r[12], tint: r[13] == null ? -1 : r[13] }
+            })),
             sparks: c.sparks.map(r => ({ a: r[0], b: r[1], species: r[2] })),
             combines: c.combines.map(r => ({ a: r[0], b: r[1], species: r[2] })),
             ranks: c.ranks.map(r => ({ id: r[0], name: r[1], level: r[2], fee: r[3], prize: r[4], species: r[5].slice() })),
@@ -241,6 +259,14 @@
     M.pcDefaults = function () {
         const p = D.PC;
         return { boxes: p.boxes, slots: p.slots, autoSort: p.autoSort, names: p.names.slice() };
+    };
+    /* a fresh copy of the TM table: which machine teaches which move, and where it is handed out */
+    M.tmDefaults = function () {
+        return D.TMS.map(r => ({ id: r[0], name: r[1], move: r[2], source: r[3], where: r[4], price: r[5], reusable: !!r[6] }));
+    };
+    /* the world's history: an editable block of title and text */
+    M.loreDefaults = function () {
+        return D.WORLD_LORE.map(r => ({ id: r.id, title: r.title, text: r.text }));
     };
     /* the size of a Pokemon region on each console, so the studio can measure this world against it */
     M.worldConsoles = function () {

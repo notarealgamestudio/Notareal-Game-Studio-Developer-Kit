@@ -45,8 +45,8 @@ function monBattlePanel() {
     const foeCv = el('canvas', { width: 84, height: 84, style: 'background:#0d0d14;border-radius:6px;display:block' });
     const ownCv = el('canvas', { width: 84, height: 84, style: 'background:#0d0d14;border-radius:6px;display:block' });
     if (typeof NRMonArt !== 'undefined') setTimeout(() => {
-        NRMonArt.draw(foeCv.getContext('2d'), P, foesp, { tier: 'nds', size: 82 });
-        NRMonArt.draw(ownCv.getContext('2d'), P, NRMonBattle.speciesOf(P, own.species), { tier: 'nds', size: 82 });
+        NRMonArt.draw(foeCv.getContext('2d'), P, NRMonArt.look(P, foe) || foesp, { tier: 'nds', size: 82 });
+        NRMonArt.draw(ownCv.getContext('2d'), P, NRMonArt.look(P, own) || NRMonBattle.speciesOf(P, own.species), { tier: 'nds', size: 82 });
     }, 0);
     wrap.append(el('div', { class: 'row wrap', style: 'justify-content:space-between;align-items:flex-start;gap:10px' },
         el('div', {},
@@ -70,6 +70,14 @@ function monBattlePanel() {
             ...NRMonWeather.kinds(P).map(k => el('button', { class: 'mini alt', onclick: () => { NRMonWeather.begin(P, MON_BATTLE, k.id); renderAll(); } }, k.name))));
     }
     wrap.append(el('pre', { style: 'max-height:150px;overflow:auto;font-size:12px;line-height:1.4;white-space:pre-wrap;margin:6px 0' }, st.log.slice(-8).join('\n')));
+    if (st.over && !st.tmAward && st.kind === 'trainer' && st.winner === 'own' && typeof NRMonTM !== 'undefined') {
+        st.tmAward = true;
+        const got = NRMonTM.award(P, run, st.trainer);
+        if (got.length) {
+            st.log.push(`${st.trainerName} hands you ${got.map(g => g.tm.name).join(', ')}.`);
+            notify('Won ' + got.map(g => g.tm.name + ' (' + g.mv.name + ')').join(', ') + ' \u2014 teach it on the Ranch bench.');
+        }
+    }
     if (st.over) {
         const msg = st.winner === 'own' ? 'You won.' : st.winner === 'caught' ? 'Caught!' : st.winner === 'run' ? 'Got away safely.' : 'You lost.';
         wrap.append(el('div', { class: 'row wrap' }, el('b', {}, msg), el('span', { class: 'hint' }, st.turn + ' turns' + (st.money ? ' \u00b7 ' + st.money + ' gold' : '')),
@@ -112,12 +120,12 @@ function monTypes() { return NRMonData.TYPES.map(t => [t.id, t.name]); }
 function monWeatherOptions() { return (typeof NRMonWeather === 'undefined' ? [[0, 'Clear']] : NRMonWeather.kinds(P).map(k => [k.id, k.name])); }
 function monWeatherOptionsAll() { return [[0, '(none)'], ...monWeatherOptions().filter(o => o[0] !== 0)]; }
 /* a small drawing of a species, for the box grid and the party strip */
-function monThumb(sp, size) {
+function monThumb(sp, size, mon) {
     const c = el('canvas', { width: size, height: size, style: 'background:#0d0d14;border-radius:4px;display:block;margin:0 auto' });
     if (typeof NRMonArt !== 'undefined' && sp) setTimeout(() => {
         const g = c.getContext('2d');
         g.fillStyle = '#0d0d14'; g.fillRect(0, 0, size, size);
-        NRMonArt.draw(g, P, sp, { tier: 'gba', size: size - 6, x: 3, y: 3 });
+        NRMonArt.draw(g, P, (mon && NRMonArt.look(P, mon)) || sp, { tier: 'gba', size: size - 6, x: 3, y: 3 });
     }, 0);
     return c;
 }
@@ -138,7 +146,7 @@ function monPcSlotView(run, b, s) {
             monTouch(); renderAll();
         }
     }, s === 0 ? el('div', { class: 'hint', style: 'font-size:9px' }, '1') : '',
-        mon ? monThumb(sp, 42) : el('div', { style: 'height:42px;line-height:42px;color:#33333f;text-align:center' }, '\u00b7'),
+        mon ? monThumb(sp, 42, mon) : el('div', { style: 'height:42px;line-height:42px;color:#33333f;text-align:center' }, '\u00b7'),
         el('div', { class: 'hint', style: 'font-size:11px;text-align:center' }, mon ? sp.name : 'empty'),
         el('div', { class: 'hint', style: 'font-size:10px;text-align:center' }, mon ? ('lv' + mon.level + ' \u00b7 ' + (mon.hp | 0) + ' HP') : ''));
 }
@@ -287,7 +295,8 @@ function monTab(main) {
             monField('Name', t.name, v => t.name = v.slice(0, 13)),
             monSelect('Theme', t.theme, NRMon.THEME_NAMES || [[1, 'Town'], [2, 'Port'], [3, 'Mine'], [4, 'Cliff'], [5, 'Snow'], [6, 'Swamp'], [7, 'League']], v => t.theme = +v),
             monField('Leader id', t.leader, v => t.leader = v, 'number'), monField('Shop tier', t.shop, v => t.shop = v, 'number'),
-            monSelect('Gym type', t.gymType, monTypes().slice(1), v => t.gymType = +v), monField('Crest', t.crest, v => t.crest = v)));
+            monSelect('Gym type', t.gymType, monTypes().slice(1), v => t.gymType = +v), monField('Crest', t.crest, v => t.crest = v),
+            (() => { const tr = m.trainers.find(x => x.id === t.leader); return el('div', { class: 'hint', style: 'width:100%' }, tr ? tr.name + ': ' + (tr.bio || 'no story yet') : 'No leader set for this town.'); })()));
     }
     if (MON_UI.tab === 'route') {
         body.append(el('p', { class: 'hint' }, 'Sixteen roads. "From" and "To" are town ids; the gate is the record that can block the road. Encounter rows are species id, lowest level and highest level.'));
@@ -298,7 +307,8 @@ function monTab(main) {
             ...(r.enc || []).map((e, i) => el('div', { class: 'row wrap' }, monSelect('Species', e.species, monSpeciesList(), v => e.species = +v), monField('min lv', e.lv, v => e.lv = v, 'number'), monField('max lv', e.maxLv, v => e.maxLv = v, 'number'),
                 el('button', { class: 'alt', onclick: () => { r.enc.splice(i, 1); monTouch(); renderAll(); } }, 'Remove'))),
             el('button', { class: 'alt', onclick: () => { r.enc = r.enc || []; r.enc.push({ species: 1, lv: 5, maxLv: 7 }); monTouch(); renderAll(); } }, '+ Encounter'),
-            el('p', { class: 'hint' }, 'Trainer ids: ' + (r.trainers || []).join(', '))));
+            el('p', { class: 'hint' }, 'Trainer ids: ' + (r.trainers || []).join(', ')),
+            typeof NRMonTM === 'undefined' ? '' : el('p', { class: 'hint' }, 'TM on this road: ' + (NRMonTM.forRoute(P, r.id).map(t => t.name + ' (' + (NRMonTM.moveOf(P, t) || {}).name + ')').join(', ') || 'none'))));
     }
     if (MON_UI.tab === 'hide') {
         body.append(el('p', { class: 'hint' }, 'Four places nobody maps. Each hides behind a gate and ends with a guardian species.'));
@@ -324,10 +334,19 @@ function monTab(main) {
                 el('button', { class: 'alt', onclick: () => { t.team.splice(i, 1); monTouch(); renderAll(); } }, 'Remove'))),
             el('button', { class: 'alt', onclick: () => { t.team = t.team || []; t.team.push({ species: 1, lv: 5 }); monTouch(); renderAll(); } }, '+ Monster'),
             el('div', { class: 'row wrap' }, el('label', { style: 'flex:1' }, 'Before ', el('input', { value: t.before || '', style: 'width:90%', onchange: e => { t.before = e.target.value; monTouch(); } })),
-                el('label', { style: 'flex:1' }, 'After ', el('input', { value: t.after || '', style: 'width:90%', onchange: e => { t.after = e.target.value; monTouch(); } })))));
+                el('label', { style: 'flex:1' }, 'After ', el('input', { value: t.after || '', style: 'width:90%', onchange: e => { t.after = e.target.value; monTouch(); } }))),
+            el('label', { style: 'display:block;width:100%', class: 'hint' }, 'Background story ', el('textarea', { rows: 2, style: 'width:100%', onchange: e => { t.bio = e.target.value; monTouch(); renderAll(); } }, t.bio || ''))));
     }
     if (MON_UI.tab === 'story') {
         body.append(el('p', { class: 'hint' }, 'Twelve beats. The flag number is the progression bit the engines set; "kind" picks where it shows (intro, crest, rival, villain, league, clear, postgame).'));
+        body.append(el('h3', {}, 'The world before the game'), el('p', { class: 'hint' }, 'The history the game is set after: the golden era, the decade-long resource war, the men it took, and the Link Co. factory whose robots took the work. These blocks are read by the story and by the dex\u2019s lore panel.'),
+            ...(m.lore || []).map((b, i) => el('div', { class: 'row wrap', style: 'border-bottom:1px solid #26262e;padding:6px 0' },
+                el('b', { style: 'min-width:32px' }, String(b.id)),
+                monField('Title', b.title, v => b.title = v.slice(0, 24)),
+                el('label', { style: 'flex:1' }, el('input', { value: b.text || '', style: 'width:100%', onchange: e => { b.text = e.target.value; monTouch(); } })),
+                el('button', { class: 'alt', onclick: () => { m.lore.splice(i, 1); monTouch(); renderAll(); } }, 'Remove'))),
+            el('button', { class: 'alt', onclick: () => { m.lore.push({ id: Math.max(0, ...m.lore.map(x => x.id)) + 1, title: 'New chapter', text: '' }); monTouch(); renderAll(); } }, '+ History block'),
+            el('h3', { style: 'margin-top:10px' }, 'Story beats'));
         for (const s of m.story) body.append(el('div', { class: 'row wrap', style: 'border-bottom:1px solid #26262e;padding:6px 0' },
             el('b', { style: 'min-width:32px' }, String(s.id)),
             monField('Flag', s.flag, v => s.flag = v, 'number'),
@@ -368,12 +387,28 @@ function monTab(main) {
                 el('button', { class: 'alt', onclick: () => { c.drills.splice(c.drills.indexOf(d), 1); monTouch(); renderAll(); } }, 'Remove')))),
             el('button', { class: 'alt', onclick: () => { c.drills.push({ id: Math.max(0, ...c.drills.map(x => x.id)) + 1, name: 'Drill', stat: 'hp', gain: 3, cost: 12, fatigue: 8, stress: 3, drop: '', dropAmt: 0 }); monTouch(); renderAll(); } }, '+ Drill'));
         body.append(el('h3', {}, 'Parts and software'), el('p', { class: 'hint' }, 'A part is worn: it adds stats and holds that many extra moves (software) from the move table and the species\u2019 own pool.'),
-            el('div', { style: 'max-height:220px;overflow:auto' }, ...c.parts.map(p => el('div', { class: 'row wrap', style: 'border-bottom:1px solid #26262e;padding:4px 0' },
-                monField('Name', p.name, x => p.name = x.slice(0, 10)), monField('Atk', p.atk, x => p.atk = x, 'number'),
-                monField('Def', p.def, x => p.def = x, 'number'), monField('Spd', p.spd, x => p.spd = x, 'number'),
-                monField('Software slots', p.slots, x => p.slots = x, 'number'), monField('Price', p.price, x => p.price = x, 'number'),
-                el('button', { class: 'alt', onclick: () => { c.parts.splice(c.parts.indexOf(p), 1); monTouch(); renderAll(); } }, 'Remove')))),
-            el('button', { class: 'alt', onclick: () => { c.parts.push({ id: Math.max(0, ...c.parts.map(x => x.id)) + 1, name: 'Part', atk: 2, def: 0, spd: 0, slots: 1, price: 200 }); monTouch(); renderAll(); } }, '+ Part'));
+            el('p', { class: 'hint' }, 'A fitted part also changes how the monster looks: its eyes, horns, wings, aura, pattern and palette, plus an accessory. Leave a look field on \u201c(keep)\u201d to use the species\u2019 own. Its ability only works while the part is worn.'),
+            el('div', { style: 'max-height:420px;overflow:auto' }, ...c.parts.map(p => {
+                const lookOpts = k => [[-1, '(keep)'], ...((NRMon.ART_FEATURES || {})[k] || ['none']).map((n, i) => [i, n])];
+                return el('details', { style: 'border-bottom:1px solid #26262e;padding:4px 0' },
+                    el('summary', {}, p.id + '. ' + p.name + ' \u00b7 atk+' + p.atk + ' def+' + p.def + ' spd+' + p.spd + ' \u00b7 ' + p.slots + ' software' + (p.ability ? ' \u00b7 ' + ((m.battle.abilities.find(a => a.id === p.ability) || {}).name || 'ability') : '')),
+                    el('div', { class: 'row wrap' },
+                        monField('Name', p.name, x => p.name = x.slice(0, 10)), monField('Atk', p.atk, x => p.atk = x, 'number'),
+                        monField('Def', p.def, x => p.def = x, 'number'), monField('Spd', p.spd, x => p.spd = x, 'number'),
+                        monField('Software slots', p.slots, x => p.slots = x, 'number'), monField('Price', p.price, x => p.price = x, 'number'),
+                        monSelect('Ability while worn', p.ability || 0, [[0, '(none: use the species\u2019 ability)'], ...m.battle.abilities.map(a => [a.id, a.name])], x => p.ability = +x),
+                        monSelect('Accessory', p.mark || '', [['', '(none)'], ['plate', 'Shoulder plates'], ['ring', 'Ring'], ['visor', 'Visor'], ['crown', 'Crown']], x => p.mark = x)),
+                    el('div', { class: 'row wrap' },
+                        monSelect('Eyes', p.look.eyes, lookOpts('eyes'), x => p.look.eyes = +x),
+                        monSelect('Horns', p.look.horns, lookOpts('horns'), x => p.look.horns = +x),
+                        monSelect('Wings', p.look.wings, lookOpts('wings'), x => p.look.wings = +x),
+                        monSelect('Aura', p.look.aura, lookOpts('aura'), x => p.look.aura = +x),
+                        monSelect('Pattern', p.look.pattern, lookOpts('pattern'), x => p.look.pattern = +x),
+                        monSelect('Palette', p.look.tint, [[-1, '(keep)'], ...Array.from({ length: 16 }, (_, i) => [i, 'Palette ' + (i + 1)])], x => p.look.tint = +x)),
+                    el('div', { class: 'row wrap' },
+                        el('button', { class: 'alt', onclick: () => { c.parts.splice(c.parts.indexOf(p), 1); monTouch(); renderAll(); } }, 'Remove part')));
+            })),
+            el('button', { class: 'alt', onclick: () => { c.parts.push({ id: Math.max(0, ...c.parts.map(x => x.id)) + 1, name: 'Part', atk: 2, def: 0, spd: 0, slots: 1, price: 200, ability: 0, mark: '', look: { eyes: -1, horns: -1, wings: -1, aura: -1, pattern: -1, tint: -1 } }); monTouch(); renderAll(); } }, '+ Part'));
         body.append(el('h3', {}, 'Sparking'), el('p', { class: 'hint' }, 'Two batteries make a monster (Robopon 2). An unlisted pair wakes the dud species.'),
             el('div', { style: 'max-height:200px;overflow:auto' }, ...c.sparks.map(s => el('div', { class: 'row wrap', style: 'border-bottom:1px solid #26262e;padding:4px 0' },
                 monSelect('Battery', s.a, c.batteries.map(b => [b.id, b.name]), x => s.a = +x),
@@ -430,6 +465,23 @@ function monTab(main) {
                     el('button', { class: 'alt', onclick: () => { if (run.party.length >= 2) NRMonCare.combine(P, run, 0, 1); renderAll(); } }, 'Combine party 1 + 2'),
                     el('button', { class: 'alt', onclick: () => { NRMonCare.healAll(P, run); renderAll(); } }, 'Heal the party')));
             body.append(monBattlePanel());
+            if (typeof NRMonTM !== 'undefined') {
+                const bag = NRMonTM.bag(P, run), tv = NRMonTM.verify(P);
+                body.append(el('h3', { style: 'margin:10px 0 2px' }, 'Technical machines'),
+                    el('div', {}, ...tv.checks.map(ch => el('div', { class: 'row', style: 'padding:1px 0' },
+                        el('span', { style: 'width:18px' }, { pass: '\u2705', warn: '\u26a0\ufe0f', fail: '\u274c' }[ch.status] || '\u2022'),
+                        el('b', { style: 'margin-right:8px' }, ch.label), el('span', { class: 'hint' }, ch.detail)))),
+                    el('p', { class: 'hint' }, 'TMs are obtained the way Pokemon hands them out: a gym leader gives you one for winning, one lies on a road, and a shop sells one. A machine teaches its move to a party monster; when all four move slots are full it replaces the weakest move.'),
+                    el('div', { class: 'row wrap' },
+                        el('button', { class: 'alt', onclick: () => { const g = NRMonTM.pickupAll(P, run); notify(g.length ? 'Picked up ' + g.map(x => x.tm.name).join(', ') + ' on the roads.' : 'Every road TM is already yours.'); monTouch(); renderAll(); } }, 'Walk the roads for TMs'),
+                        el('button', { class: 'alt', onclick: () => { let n = 0; for (const t of NRMonTM.cfg(P).filter(x => x.source === 'shop')) if (NRMonTM.buy(P, run, t.id).ok) n++; notify(n ? 'Bought ' + n + ' machine' + (n === 1 ? '' : 's') + '.' : 'Nothing on the shelves you can afford or do not already own.'); monTouch(); renderAll(); } }, 'Buy what the shops have')),
+                    el('div', { class: 'row wrap' }, ...(bag.length ? bag.map(x => el('button', { class: 'alt', title: NRMonTM.sourceText(P, x), onclick: () => {
+                        if (!mon) return;
+                        const r2 = NRMonTM.teach(P, run, idx, x.id, { replace: true });
+                        notify(r2.ok ? r2.mv.name + ' taught to ' + NRMonCare.name(P, mon.species) + (r2.forgotten ? ' (' + r2.forgotten.name + ' forgotten)' : '') : r2.reason);
+                        monTouch(); renderAll();
+                    } }, x.name + ' \u2192 ' + x.mv.name)) : [el('span', { class: 'hint' }, 'No TMs yet: beat a leader, walk a road, or buy one.')])));
+            }
             body.append(el('p', { class: 'hint' }, 'The PC holds ' + ((typeof NRMonPC === 'undefined') ? run.box.length : NRMonPC.count(P, run).used) + ' monsters' + (typeof NRMonWeather === 'undefined' ? '' : ' \u00b7 the first road runs under ' + NRMonWeather.name(P, (m.routes[0] || {}).weather)) + '. The PC boxes tab is the box screen.'));
             body.append(el('p', { class: 'hint' }, 'Week ' + run.week + ' \u00b7 ' + run.money + ' gold \u00b7 rank ' + (run.rank + 1) + ' of ' + m.care.ranks.length + ' \u00b7 ' + run.wins + ' wins, ' + run.losses + ' losses \u00b7 ' + Object.keys(run.dex.caught).length + ' caught, ' + Object.keys(run.dex.seen).length + ' seen \u00b7 ' + run.box.length + ' in the box, ' + run.retired.length + ' retired'));
             body.append(el('pre', { style: 'max-height:260px;overflow:auto;font-size:12px;line-height:1.45;white-space:pre-wrap' }, run.log.slice(-16).join('\n')));
@@ -500,6 +552,25 @@ function monTab(main) {
             monField('Amount', h.amount, v => h.amount = v, 'number'),
             el('button', { class: 'alt', onclick: () => { b.held.splice(b.held.indexOf(h), 1); monTouch(); renderAll(); } }, 'Remove')))),
             el('button', { class: 'alt', onclick: () => { b.held.push({ id: Math.max(0, ...b.held.map(x => x.id)) + 1, name: 'Item', kind: 'leftovers', amount: 6 }); monTouch(); renderAll(); } }, '+ Held item'));
+        body.append(el('h3', {}, 'Technical machines'), el('p', { class: 'hint' }, 'A TM teaches one move. Gym TMs are handed over by a leader when you win, road TMs lie on a route, and shop TMs are sold in a town. Untick reusable and the machine is used up when it teaches.'),
+            typeof NRMonTM === 'undefined' ? el('p', { class: 'hint' }, 'The TM module is not in this build of the studio.') : el('div', {},
+                ...NRMonTM.verify(P).checks.map(c => el('div', { class: 'row', style: 'padding:1px 0' },
+                    el('span', { style: 'width:18px' }, { pass: '\u2705', warn: '\u26a0\ufe0f', fail: '\u274c' }[c.status] || '\u2022'),
+                    el('b', { style: 'margin-right:8px' }, c.label), el('span', { class: 'hint' }, c.detail))),
+                el('div', { style: 'max-height:280px;overflow:auto' }, ...m.tms.map(t => {
+                    const whereOpts = t.source === 'gym' ? m.trainers.map(x => [x.id, x.name])
+                        : t.source === 'route' ? m.routes.map(x => [x.id, x.name])
+                        : m.towns.map(x => [x.id, x.name]);
+                    return el('div', { class: 'row wrap', style: 'border-bottom:1px solid #26262e;padding:3px 0' },
+                        monField('Name', t.name, v => t.name = v.slice(0, 12)),
+                        monSelect('Teaches', t.move, m.moves.map(mv => [mv.id, mv.name]), v => t.move = +v),
+                        monSelect('From', t.source, [['gym', 'A gym leader'], ['route', 'A road'], ['shop', 'A shop']], v => { t.source = v; t.where = (v === 'gym' ? m.trainers[0].id : v === 'route' ? m.routes[0].id : m.towns[0].id); monTouch(); }),
+                        monSelect(t.source === 'gym' ? 'Leader' : t.source === 'route' ? 'Road' : 'Town', t.where, whereOpts, v => t.where = +v),
+                        t.source === 'shop' ? monField('Price', t.price, v => t.price = v, 'number') : '',
+                        el('label', {}, el('input', { type: 'checkbox', checked: t.reusable ? '' : null, onchange: e => { t.reusable = e.target.checked; monTouch(); } }), ' reusable'),
+                        el('button', { class: 'alt', onclick: () => { m.tms.splice(m.tms.indexOf(t), 1); monTouch(); renderAll(); } }, 'Remove'));
+                })),
+                el('button', { class: 'alt', onclick: () => { m.tms.push({ id: Math.max(0, ...m.tms.map(x => x.id)) + 1, name: 'TM New', move: m.moves[0].id, source: 'gym', where: m.trainers[0].id, price: 0, reusable: true }); monTouch(); renderAll(); } }, '+ TM')));
         const wx = m.weather;
         body.append(el('h3', {}, 'Weather'),
             el('p', { class: 'hint' }, 'Weather is a row of data, not a hard-coded effect: each kind names the types it strengthens and weakens, how hard it chips a turn, and how it touches accuracy, catching and the wild encounter rate. A road picks one in the Routes tab, and a battle on that road runs under it for the number of turns below.'));
@@ -552,7 +623,7 @@ function monTab(main) {
                 el('div', { class: 'row wrap' }, ...run.party.map((mon, i) => {
                     const sp = monSpeciesOf(mon.species);
                     return el('div', { style: 'width:118px;border:1px solid #2f4a3a;border-radius:6px;padding:4px;background:#131a16' },
-                        monThumb(sp, 42), el('div', { class: 'hint', style: 'font-size:11px;text-align:center' }, sp.name + ' lv' + mon.level),
+                        monThumb(sp, 42, mon), el('div', { class: 'hint', style: 'font-size:11px;text-align:center' }, sp.name + ' lv' + mon.level + (mon.part ? ' \u00b7 part' : '')),
                         el('button', { class: 'alt', style: 'width:100%;font-size:11px', onclick: () => { const r2 = NRMonPC.toBox(P, run, i); if (!r2.ok) notify(r2.reason); MON_UI.slot = -1; monTouch(); renderAll(); } }, 'Store'));
                 })));
             body.append(el('h3', { style: 'margin:10px 0 2px' }, 'Boxes'),

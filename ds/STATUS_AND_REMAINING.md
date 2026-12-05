@@ -569,6 +569,53 @@ libnds toolchain this machine does not have. Only the first species type is used
 is poison only, and `lifeStart` is 150 weeks rather than the real games' 250+. The new tabs and the bench have
 not been clicked in a browser here (no browser session); the bundle was rebuilt and its syntax checked.
 
+## v1.90 - a dense type chart, TMs, parts that change a monster, and the world after the war
+
+Done: the four things that make Hollow Chorus feel like a Pokemon game and not a lookalike.
+
+**The type chart is a real matrix.** `P.mon.battle.chart` is now 13 x 13 - twelve types plus the typeless
+slot - and every cell is 0, 1/2, 1 or 2. It was generated and checked for Pokemon-style density: every
+attacking type is strong against at least two defenders and resisted by at least two, every defending type
+has a weakness, and five matchups are total immunities (Stone into Gale, Spark into Stone, Gleam and Beast
+into Gloom, Toxic into Stone). Dual-typed defenders multiply both columns. The Battle rules tab draws the
+whole matrix as selects, so a fan can rebuild it entirely.
+
+**TMs, obtained the way Pokemon hands them out.** New `kit/nrmon_tm.js` and a data table `P.mon.tms` of 14
+machines: each gym leader and the Champion gives the TM of their own type when beaten, four lie on roads and
+are picked up by walking them, and two are sold in town shops. A machine teaches its move; when all four
+slots are full it forgets the weakest one. `reusable` decides whether it is consumed. The Battle rules tab
+edits the table (name, move, source, leader/road/town, price, reusable) and the Ranch bench has the bag,
+"walk the roads for TMs", "buy what the shops have" and a teach button per machine. Beating a leader in the
+battle screen awards the TM on the spot.
+
+**Parts change how a monster looks and lend it an ability.** `P.mon.care.parts` gained seven columns: an
+ability id and six look overrides (eyes, horns, wings, aura, pattern, palette) plus an accessory mark
+(plate, ring, visor, crown). `NRMonArt.look(P, mon)` merges the part into the species art, every portrait
+draws through it (party strip, PC boxes, battle screen), the accessory is drawn by the art module, and
+`B.abilityOf` returns the part's ability while it is worn and the species' one when it comes off. All of it
+is edited per part in the Care tab and fitted on the Ranch bench.
+
+**Gym leader backstories and a post-war world.** All 32 trainers now have a written background (`bio`),
+editable in the Trainers tab and shown beside each town in the Towns tab. The setting is data as well:
+`P.mon.lore` has six history blocks (the golden era, the decade-long resource wars, who is left, Link Co.,
+Team Warhead, the Hush), the twelve story beats were rewritten around them, and the blurb and villain were
+updated. The war took every man of fighting age, twice, so every male character in the game is a grandfather
+or a boy - Flint at ninety-one, Gaffer Gus at eighty-two, Nils at twelve - while the gyms, the shops, the
+council and the roads are run by women; Team Warhead's Link Co. factory and its robots took the work the
+war left. `tests/test_monlore.js` enforces that demographic rule on the shipped cast.
+
+Tests: new `test_montm` (9) and `test_monlore` (9). `test_monbattle` (21, two of its checks now read the new
+chart), `test_moncare` (17), `test_monart` (15), `test_monpc` (14), `test_monweather` (11), `test_monworld`
+(10), `test_monrpg` (8), `test_fixes` (25) and `test_kit` still pass.
+
+Honest limits: this is a studio layer again. `P.mon.tms` and `P.mon.lore` are not packed into `NRGDATA1`, the
+parts' look and ability columns are not read by the console engines, and the C in `mon.c` still reads its
+one-beat/one-fade wheel rather than the new matrix. Carrying any of it into a ROM needs C work and an
+ARM/BlocksDS toolchain this machine does not have, so no ROM was rebuilt. The new controls (TM table, part
+look selects, trainer stories, history editor, the bench's TM row) were not clicked in a browser here - there
+is no browser session in this environment - so they are proven by the node tests and a syntax-checked bundle,
+not by hand. Only the first species type is used in the cartridge's damage.
+
 ## v1.89 - the PC box screen, weather, and a world measured against Pokemon's own
 
 Done: three new studio layers on the collection RPG. **PC boxes** (`kit/nrmon_pc.js`, Monsters tab -> PC

@@ -1,6 +1,7 @@
 # Monster RPG reference: what the three series actually do
 
-The collection RPG in this repository (`ds/kit/nrmon.js`, `ds/kit/nrmon_care.js`, `ds/kit/nrmon_battle.js`, `ds/engine/monrpg`)
+The collection RPG in this repository (`ds/kit/nrmon.js`, `ds/kit/nrmon_care.js`, `ds/kit/nrmon_battle.js`,
+`ds/kit/nrmon_art.js`, `ds/kit/nrmon_tm.js`, `ds/engine/monrpg`)
 is built from three series that each solved a different half of the genre. This page records the
 mechanics we took, the numbers we use, and exactly where each one is edited in the studio.
 
@@ -26,9 +27,10 @@ plays out like the ROM.
 - **Damage** — `floor((floor(2 * lv / 5) + 2) * power * atk / def / 50 + 2)`, multiplied by the type
   wheel (`x1.6` beaten, `x0.7` faded, `x0.6` same type), then a critical (`8%`, +50%) and a
   85–100% roll. One type is read (the defender's first type), exactly as `typeMul()` does.
-- **The wheel** — twelve types, each beating one and fading against one: Bloom→Stone, Ember→Bloom,
-  Tide→Ember, Frost→Spark, Stone→Frost, Spark→Tide, Gale→Bloom, Gloom→Beast, Gleam→Gloom,
-  Beast→Toxic, Toxic→Bloom, Spirit→Gleam. This is deliberately smaller than Pokémon's 17-type chart.
+- **The wheel in the cartridge** — twelve types, each beating one and fading against one: Bloom→Stone,
+  Ember→Bloom, Tide→Ember, Frost→Spark, Stone→Frost, Spark→Tide, Gale→Bloom, Gloom→Beast, Gleam→Gloom,
+  Beast→Toxic, Toxic→Bloom, Spirit→Gleam. The studio's battle uses the dense 12 x 12 matrix below instead;
+  the C in `mon.c` still reads the one-beat/one-fade wheel.
 - **Catch odds** — `chance = ballEffect * speciesCatch / 100`, then scaled by
   `(3 * maxHp - 2 * hp) / (3 * maxHp)`; a roll under 255 catches. Trainer battles divide by 3.
   Ball effects in the shipped data: Ball 100, Great Ball 160, Hush Ball 230, Crest Ball 320.
@@ -38,9 +40,10 @@ plays out like the ROM.
   three. Effects are numbered (0 damage, 1/2 lower foe atk/def, 3 heal, 4 drain, 5 double hit,
   6 high crit, 7 poison, 8/9/10 raise own def/atk/spd, 11 lower foe spd).
 
-What we did **not** take from Pokémon: the 17-type chart, status conditions beyond poison, held
-items, natures and abilities, egg groups, dual-type damage (the engine reads the first type only),
-and PP is stored but not spent.
+What the studio battle **did** take from Pokémon (and the cartridge has not): the whole 12 x 12 chart
+with five immunities, dual-type damage, status conditions, stat stages, natures, abilities and held items,
+and PP that is spent. What neither takes: egg groups, breeding, 17 types and the Gen-4 physical/special
+split by move rather than type.
 
 ## Monster Rancher: the raising half
 
@@ -249,6 +252,79 @@ studio draws, measures and compares. The cartridge engines build their maps in C
 24 x 18 towns and 26 x 18 roads - so a larger map shows in the studio, the World tab and the project file, and
 in a ROM only after `mon.c` is rebuilt with a bigger buffer and a map spawner that reads these sizes. That
 needs an ARM/BlocksDS toolchain this machine does not have, and no ROM was rebuilt.
+
+## The type chart: twelve types, dense like the real one
+
+`P.mon.battle.chart` is 13 rows by 13 columns (row 0 and column 0 are the typeless slot) and every cell is
+`0`, `0.5`, `1` or `2`. A move's type is the row; each of the defender's one or two types is a column, and the
+two cells multiply. The chart is designed the way Pokémon's is: every attacking type is strong against at
+least two defenders and resisted by at least two, every defending type has at least one weakness, and five
+matchups are total immunities.
+
+| Move type | Strong against | Resisted by | Immune against |
+|---|---|---|---|
+| Bloom | Tide, Stone | Bloom, Ember, Gale, Toxic | — |
+| Ember | Bloom, Frost | Tide, Stone, Spirit | — |
+| Tide | Ember, Stone | Bloom, Tide | — |
+| Frost | Bloom, Frost, Gale | Ember, Tide | — |
+| Stone | Ember, Spark | Bloom, Frost, Gale, Beast, Toxic | Gale |
+| Spark | Tide, Gale | Ember, Spark, Stone | Stone |
+| Gale | Bloom, Beast, Toxic | Frost, Stone, Spark | — |
+| Gloom | Gleam, Spirit | Spark, Beast, Toxic | Gleam, Beast |
+| Gleam | Gloom, Beast | Spirit | Gloom |
+| Beast | Frost, Stone | Gale, Beast, Toxic | Gloom |
+| Toxic | Bloom, Gloom | Stone, Beast | Stone |
+| Spirit | Gloom, Beast | Ember, Toxic | — |
+
+Every cell is edited in Monsters -> Battle rules -> Type chart, so a fan can rebuild it as any chart they
+like. `B.eff` in `kit/nrmon_battle.js` reads it, and `tests/test_monlore.js` checks the shape, the density,
+the weakness-per-type rule and the dual-type maths. The cartridge is unchanged (see the wheel above).
+
+## Technical machines
+
+A TM is a row of data (`P.mon.tms`): id, name, the move it teaches, where it comes from, a price and whether
+it is reusable. There are three sources, the same three Pokémon uses:
+
+- **gym** — the leader (or the Champion) hands it over the first time you beat them. Each of the eight gyms
+  gives the TM of its own type.
+- **route** — the machine lies on a road; walking that road picks it up.
+- **shop** — a town sells it for gold.
+
+`kit/nrmon_tm.js` holds the rules: `award` (a gym win), `pickup` / `pickupAll` (roads), `buy` and `shop`
+(towns), `bag`, `sourceText`, `teach` and `verify`. Teaching puts the move in a free slot; when all four
+slots are full it forgets the weakest move instead (the studio says which). A `reusable` machine stays in the
+bag, a single-use one is consumed. Every part of it is on screen: Battle rules -> Technical machines edits
+the table, and the Ranch bench has the bag, the road pickup and the shop buttons plus a teach button for the
+selected party monster. The battle screen awards the gym TM the moment a leader is beaten.
+
+## Parts that change a monster
+
+`P.mon.care.parts` rows carry seven new columns beyond stats, software slots and price:
+
+- **ability** — an ability id from the battle rules. While the part is fitted, `B.abilityOf` returns the
+  part's ability instead of the species' one, so the power exists only while the part is worn.
+- **look** — six overrides: eyes, horns, wings, aura, pattern and palette. `-1` means "keep the species'
+  own". `NRMonArt.look(P, mon)` merges them, and every portrait — party strip, PC boxes, battle screen,
+  save thumbnails — draws through it.
+- **mark** — an accessory drawn on top: `plate` (shoulder plates), `ring` (a ring around the body), `visor`
+  (a bar across the eyes) or `crown` (three spikes).
+
+The Care tab edits all of it per part, and the Ranch bench equips parts. `tests/test_montm.js` proves a part
+changes the drawing, adds drawn parts, lends its ability only while worn, and gives it back when removed.
+
+## The world after the golden era
+
+The setting is data, not code: `P.mon.lore` is a list of history blocks (before the war, the resource wars,
+who is left, Link Co., Team Warhead, the Hush) and `P.mon.story` is the twelve-beat plot. Both are edited in
+Monsters -> Story, and `P.mon.trainers[i].bio` is each character's background, edited in the Trainers tab and
+shown beside the town in the Towns tab.
+
+The rule the content follows: the decade-long resource war drafted every man of fighting age, twice, so every
+male character in the game is a grandfather or a boy — Flint at ninety-one, Gaffer Gus at eighty-two, Nils at
+twelve — while the gyms, shops, council and roads are run by women. The war is over; the work is not. Team
+Warhead's Link Co. factory builds the robots that took the mills and the ports, and the crest circuit is what
+is left of the golden era. `tests/test_monlore.js` enforces the demographic rule on the shipped cast, checks
+that every leader's story is about the war or the factory, and checks the history and the twelve beats.
 
 ## Sources
 

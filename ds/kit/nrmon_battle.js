@@ -71,7 +71,17 @@
     };
     B.itemOf = function (P, id) { return (M.normalize(P).items || []).find(i => i.id === id) || null; };
     B.trainerOf = function (P, id) { return (M.normalize(P).trainers || []).find(t => t.id === id) || null; };
-    B.abilityOf = function (P, mon) { const a = B.cfg(P).abilities.find(x => x.id === (mon && mon.ability)); return a || null; };
+    /* A part can carry an ability of its own; while it is fitted that ability wins over the species one,
+       so the power is only available while the part is worn. */
+    B.abilityOf = function (P, mon) {
+        const cfg = B.cfg(P);
+        const part = mon && mon.part && CARE && CARE.part ? CARE.part(P, mon.part) : null;
+        if (part && part.ability) {
+            const own = cfg.abilities.find(x => x.id === (part.ability | 0));
+            if (own && own.kind !== 'none') return own;
+        }
+        return cfg.abilities.find(x => x.id === (mon && mon.ability)) || null;
+    };
     B.heldOf = function (P, mon) { const h = B.cfg(P).held.find(x => x.id === (mon && mon.held)); return h && h.kind !== 'none' ? h : null; };
     B.natureOf = function (P, mon) { return B.cfg(P).natures.find(n => n.id === (mon && mon.nature)) || null; };
     B.stageMul = n => STAGE[clamp((n | 0) + 6, 0, 12)];

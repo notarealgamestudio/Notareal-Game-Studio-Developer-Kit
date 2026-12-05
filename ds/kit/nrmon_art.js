@@ -255,9 +255,43 @@
         if (tier.sparkle >= 1) for (let i = 0; i < 3; i++) add(E(24 + i * 26, 20 + (i % 2) * 10, 1.8, 1.8, C.glow, { alpha: 0.8 }));
         if (tier.sparkle >= 2) for (let i = 0; i < 4; i++) add(E(18 + i * 22, 84 - (i % 2) * 6, 1.4, 1.4, C.light, { alpha: 0.7 }));
         if (tier.texture) for (let i = 0; i < 8; i++) add(E(28 + ((i * 37) % 44), 40 + ((i * 53) % 40), 1.1, 1.1, C.ink, { alpha: 0.18 }));
+        /* ---- the accessory that comes with a fitted part */
+        if (sp.partMark) partMark(add, tier, S, B, C, hx, hy, hrx, hry, sp.partMark);
         return out;
     };
 
+    /* What a monster looks like right now: its species art, overridden by whatever part it is wearing.
+       A part can change the eyes, horns, wings, aura, pattern and even the palette, and it draws a mark. */
+    A.look = function (P, mon) {
+        if (!mon) return null;
+        const m = M.normalize(P), sp = (m.monsters || []).find(x => x.id === mon.species) || (m.monsters || [])[0];
+        if (!sp) return null;
+        const out = Object.assign({}, sp, { art: Object.assign({}, sp.art || M.artDefaults(sp)) });
+        const part = mon.part ? (((m.care || {}).parts) || []).find(p => p.id === mon.part) : null;
+        if (!part) return out;
+        const look = part.look || {};
+        for (const k of ['eyes', 'horns', 'wings', 'aura', 'pattern']) if (look[k] != null && look[k] >= 0) out.art[k] = look[k] | 0;
+        if (look.tint != null && look.tint >= 0) out.tint = look.tint | 0;
+        out.partMark = part.mark || '';
+        out.partName = part.name || '';
+        out.partId = part.id | 0;
+        return out;
+    };
+    /* the accessory a part draws: a plate on the shoulder, a ring, a crown, a visor */
+    function partMark(add, tier, S, B, C, hx, hy, hrx, hry) {
+        const mk = arguments[9];
+        if (!mk) return;
+        if (mk === 'ring') {
+            add(E(50, 58, 33 * S, 27 * S, null, { stroke: C.accent, lw: 2.2 * S, alpha: 0.55 }));
+        } else if (mk === 'plate') {
+            add(E(hx - 16 * S, hy + 26 * S, 9 * S * B, 7 * S, C.light, { alpha: 0.92 }));
+            add(E(hx + 16 * S, hy + 26 * S, 9 * S * B, 7 * S, C.light, { alpha: 0.92 }));
+        } else if (mk === 'crown') {
+            for (let i = -1; i <= 1; i++) add(POLY([[hx + i * 7 * S - 3, hy - hry], [hx + i * 7 * S, hy - hry - 9 * S - (i === 0 ? 4 : 0)], [hx + i * 7 * S + 3, hy - hry]], C.accent));
+        } else if (mk === 'visor') {
+            add(R(hx - hrx * 0.85, hy - 3.5 * S, hrx * 1.7, 4 * S, C.glow, { alpha: 0.8 }));
+        }
+    }
     /* ------------------------------------------------------------------ drawing */
     A.draw = function (ctx, P, sp, opts) {
         const o = opts || {}, tier = A.tier(o.tier), box = o.size || tier.px;

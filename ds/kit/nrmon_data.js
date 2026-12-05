@@ -210,10 +210,19 @@
         [5, 'Hill Run', 'spd', 6, 24, 18, 8, 'hp', 1], [6, 'Power Lift', 'atk', 6, 24, 18, 8, 'spd', 1],
         [7, 'Stone Wall', 'def', 6, 24, 18, 8, 'atk', 1], [8, 'Endurance', 'hp', 7, 24, 18, 8, 'def', 1]
     ];
-    /* [id, name, atk, def, spd, software slots, price] - a part is worn, not consumed (Robopon) */
+    /* [id, name, atk, def, spd, software slots, price, ability, eyes, horns, wings, aura, pattern, tint, mark]
+     * A part is worn, not consumed (Robopon), and it changes the monster: the six look columns override the
+     * species' own art while it is fitted (-1 leaves that feature alone), `tint` recolours it, `mark` draws an
+     * accessory, and `ability` is a battle ability only available with the part on. */
     D.PARTS = [
-        [1, 'Punch', 3, 0, 0, 1, 120], [2, 'Armgun', 5, 0, 1, 2, 320], [3, 'Shotgun', 7, -1, 0, 2, 560],
-        [4, 'Boots', 0, 1, 5, 1, 280], [5, 'Shell', 0, 6, -1, 1, 460], [6, 'Core', 2, 2, 2, 3, 900]
+        [1, 'Punch', 3, 0, 0, 1, 120, 0, 3, -1, -1, 4, 3, -1, 'plate'],
+        [2, 'Armgun', 5, 0, 1, 2, 320, 6, 2, -1, 4, 1, -1, -1, 'ring'],
+        [3, 'Shotgun', 7, -1, 0, 2, 560, 0, 5, 2, -1, 4, 5, -1, 'visor'],
+        [4, 'Boots', 0, 1, 5, 1, 280, 6, 1, -1, 1, -1, -1, -1, 'ring'],
+        [5, 'Shell', 0, 6, -1, 1, 460, 5, 1, 1, 0, -1, 2, 3, 'plate'],
+        [6, 'Core', 2, 2, 2, 3, 900, 8, 0, 2, 2, 1, 0, -1, 'crown'],
+        [7, 'Tide Coil', 1, 2, 3, 2, 640, 4, 4, -1, -1, 3, 2, 3, 'ring'],
+        [8, 'Warhead Chip', 4, 0, 2, 2, 1100, 7, 3, 2, -1, 4, 4, 5, 'crown']
     ];
     /* [batteryA, batteryB, species] - sparking two batteries makes a Robopon (order does not matter) */
     D.SPARKS = [
@@ -333,40 +342,140 @@
         [14, 'The Hush Mouth', 8, 16, 'Eight crests and the Hush Key. The opening breathes out cold air that smells of old paper.'],
         [15, 'Hollow Choir Camp', 0, 0, 'The Choir has camped here since the first town went quiet.' ]
     ];
-    /* Trainers: [id, name (<=11), class, team[[species, level]...], ai, reward, before, after] */
+    /* Trainers: [id, name (<=11), class, team[[species, level]...], ai, reward, before, after, bio]
+     * The resource wars took every man of fighting age, twice, so every male character in the game is a
+     * grandfather or a boy, and most of the roads are walked by women. The bios are editable in the Trainers
+     * tab and are what the Towns tab shows beside each leader.
+     */
     D.TRAINERS = [
-        [1, 'Leader Fern', 'bloom', [[2, 14], [44, 15]], 0, 700, 'The hedge remembers everyone who walks past. Show me what it remembers about you.', 'The hedge likes you. That is rarer than it sounds.'],
-        [2, 'Leader Cinder', 'ember', [[5, 17], [32, 18]], 0, 900, 'Cold hands, cold heart, cold food. None of that here.', 'Warm enough. Take the Cinder Crest.'],
-        [3, 'Leader Marin', 'tide', [[8, 20], [56, 21]], 1, 1200, 'The tide does not hurry and it always arrives.', 'You arrived. That is the whole trick.'],
-        [4, 'Leader Flint', 'stone', [[15, 24], [48, 25]], 0, 1600, 'Everything down here is older than your family name.', 'Solid. The Stone Crest is yours.'],
-        [5, 'Leader Wren', 'gale', [[79, 28], [112, 29]], 1, 2000, 'Hold your hat. Or do not. I am not your mother.', 'You kept your feet. Impressive.'],
-        [6, 'Leader Boreal', 'frost', [[39, 32], [73, 33]], 0, 2400, 'The snow is honest. It only kills people who lie to it.', 'You did not lie to it.'],
-        [7, 'Leader Mire', 'toxic', [[118, 36], [45, 37]], 1, 2800, 'Everything in the bog is patient. Be patient back.', 'Patience. Good. Take the Mire Crest.'],
-        [8, 'Champion Lumen', 'gleam', [[147, 44], [144, 45], [146, 46]], 2, 5000, 'Eight crests and a quiet town behind you. Let us see which one you are.', 'Then the Spire is yours, and the Hush is not.'],
-        [9, 'Rival Kestrel', 'rival', [[5, 6], [18, 7]], 0, 300, 'You took the one I wanted. Fine. I will take everything else.', 'Lucky. That is all that was.'],
-        [10, 'Rival Kestrel', 'rival', [[6, 18], [18, 19]], 1, 900, 'Still walking? I have been training. Actually training.', 'You are not bad. Do not let it go to your head.'],
-        [11, 'Rival Kestrel', 'rival', [[6, 34], [30, 35]], 1, 2600, 'The Choir asked me to join. I said I had better enemies.', 'Go on then. Finish it.'],
-        [12, 'Hiker Bram', 'hiker', [[14, 6], [23, 6]], 0, 220, 'These rocks are older than the sea. Do not tell the sea.', 'Good walk. Good fight.'],
-        [13, 'Bug Kid Pip', 'bugcatcher', [[20, 7], [21, 8]], 0, 240, 'I found a bug. It found me back.', 'My bug says you are okay.'],
-        [14, 'Angler Sol', 'angler', [[42, 9], [55, 10]], 0, 320, 'The fish here have opinions about bait.', 'They have opinions about you now too.'],
-        [15, 'Sailor Rook', 'sailor', [[28, 10], [57, 11]], 0, 360, 'Been at sea thirty years. The sea has been at me longer.', 'Ha! Good scrap.'],
-        [16, 'Scout Vale', 'scout', [[111, 19], [60, 20]], 1, 700, 'I watch the pass. Nothing gets by. Except you, apparently.', 'I will write that down.'],
-        [17, 'Miner Gus', 'miner', [[47, 20], [109, 21]], 0, 760, 'Mind the ceiling. Mind the floor. Mind the middle, too.', 'You mind well.'],
-        [18, 'Spelunker Ada', 'spelunker', [[38, 23], [72, 24]], 1, 980, 'I have been deeper than anyone. It is quiet down there.', 'Not as quiet as you fight.'],
-        [19, 'Skier Nils', 'skier', [[74, 31], [90, 32]], 0, 1500, 'Downhill is easy. It is the stopping that gets people.', 'You stop well.'],
-        [20, 'Warden Ines', 'warden', [[139, 33], [75, 34]], 1, 1700, 'The snowmelt toll is six crests. You have them. Fight me anyway.', 'Paid in full.'],
-        [21, 'Climber Theo', 'climber', [[49, 20], [112, 21]], 0, 800, 'Every cliff is a staircase with an attitude.', 'Nice footwork.'],
-        [22, 'Tunnel Rat Mo', 'rat', [[43, 29], [117, 30]], 0, 1200, 'Down here, everyone is a rat eventually.', 'Squeak. Good one.'],
-        [23, 'Veteran Rosa', 'veteran', [[131, 40], [80, 41]], 1, 2400, 'Victory Road is a lie. Nobody wins it. They just survive it.', 'Survived. Well done.'],
-        [24, 'Veteran Cass', 'veteran', [[123, 41], [126, 42]], 1, 2500, 'I have been on this road since before you were born.', 'And you still got past. Huh.'],
-        [25, 'Pearl Diver Juno', 'diver', [[130, 26], [103, 27]], 0, 1400, 'The sea keeps everything. It only lends.', 'It lent you a win.'],
-        [26, 'Smuggler Wix', 'smuggler', [[59, 12], [66, 13]], 0, 500, 'You did not see me. I am not here. Fight me anyway.', 'You saw me.'],
-        [27, 'Choir Acolyte', 'choir', [[68, 14], [67, 15]], 1, 700, 'The Hush is not cruel. It is only thorough.', 'It will be thorough with you too.'],
-        [28, 'Choir Cantor', 'choir', [[65, 30], [64, 31]], 1, 2200, 'We do not take. We simply stop returning things.', 'You will return. They always do.'],
-        [29, 'Choir Precentor', 'choir', [[96, 40], [135, 41]], 2, 3000, 'Listen. Can you hear the space where a town used to be?', 'You heard it. Good.'],
-        [30, 'Hush Warden', 'choir', [[150, 48]], 2, 4000, 'You brought eight crests and a key. You forgot to bring a reason.', 'Then go. Learn one.'],
-        [31, 'Townsfolk', 'civilian', [[25, 4]], 0, 100, 'My monster is shy. It will still fight you.', 'It says sorry.'],
-        [32, 'Rival Kestrel', 'rival', [[6, 46], [30, 47], [123, 48]], 2, 6000, 'Last time. If you win, I stop following you. If I win, you stop being interesting.', 'Fine. You are interesting. Go finish it.']
+        [1, 'Leader Fern', 'bloom', [[2, 14], [44, 15]], 0, 700,
+            'The hedge remembers everyone who walks past. Show me what it remembers about you.',
+            'The hedge likes you. That is rarer than it sounds.',
+            'Seventy-one. She was the Chorus understudy the year the golden era ended and has pruned Arbor Hollow hedge every morning since, including the mornings the post brought a folded flag.'],
+        [2, 'Leader Cinder', 'ember', [[5, 17], [32, 18]], 0, 900,
+            'Cold hands, cold heart, cold food. None of that here.',
+            'Warm enough. Take the Cinder Crest.',
+            'A smith daughter who kept the foundry lit after the last apprentice was drafted. She runs the gym out of the old works and refuses to smelt anything a Link Co. robot could stamp instead.'],
+        [3, 'Leader Marin', 'tide', [[8, 20], [56, 21]], 1, 1200,
+            'The tide does not hurry and it always arrives.',
+            'You arrived. That is the whole trick.',
+            'Harbourmaster at nineteen, the year every captain was called up. She taught herself the tide tables from a water-stained book and has not lost a boat since.'],
+        [4, 'Leader Flint', 'stone', [[15, 24], [48, 25]], 0, 1600,
+            'Everything down here is older than your family name.',
+            'Solid. The Stone Crest is yours.',
+            'Ninety-one, the oldest leader alive. He was down Deepvein when the war began and came up three days later to a town that had stopped keeping his seat warm.'],
+        [5, 'Leader Wren', 'gale', [[79, 28], [112, 29]], 1, 2000,
+            'Hold your hat. Or do not. I am not your mother.',
+            'You kept your feet. Impressive.',
+            'A courier who carried the crest circuit letters through the last two years of the war. She knows which passes are open because she is the one who opened them.'],
+        [6, 'Leader Boreal', 'frost', [[39, 32], [73, 33]], 0, 2400,
+            'The snow is honest. It only kills people who lie to it.',
+            'You did not lie to it.',
+            'The snowmelt warden widow. Her husband went up the pass in the second draft and did not come back; she took the gym because there was nobody left in Frostmere with the patience for it.'],
+        [7, 'Leader Mire', 'toxic', [[118, 36], [45, 37]], 1, 2800,
+            'Everything in the bog is patient. Be patient back.',
+            'Patience. Good. Take the Mire Crest.',
+            'A bog chemist who stayed when Link Co. bought the peat rights. She can name every plant that grew back after the dredging stopped, and does, at length.'],
+        [8, 'Champion Lumen', 'gleam', [[147, 44], [144, 45], [146, 46]], 2, 5000,
+            'Eight crests and a quiet town behind you. Let us see which one you are.',
+            'Then the Spire is yours, and the Hush is not.',
+            'Fourteen years old, champion for two of them. Born the year the last draft ended; he has never met a man his father age who was not somebody grandfather.'],
+        [9, 'Rival Kestrel', 'rival', [[5, 6], [18, 7]], 0, 300,
+            'You took the one I wanted. Fine. I will take everything else.',
+            'Lucky. That is all that was.',
+            'Thirteen and one town ahead of you all year. His father never came back from the second draft. He says Team Warhead is the only outfit still hiring.'],
+        [10, 'Rival Kestrel', 'rival', [[6, 18], [18, 19]], 1, 900,
+            'Still walking? I have been training. Actually training.',
+            'You are not bad. Do not let it go to your head.',
+            'Thirteen, and still one town ahead. He has started wearing a Warhead pin and pretending it is a joke.'],
+        [11, 'Rival Kestrel', 'rival', [[6, 34], [30, 35]], 1, 2600,
+            'Warhead asked me to join. I said I had better enemies.',
+            'Go on then. Finish it.',
+            'Thirteen. He has stopped pretending the pin is a joke, and has not taken it off.'],
+        [12, 'Old Bram', 'hiker', [[14, 6], [23, 6]], 0, 220,
+            'These rocks are older than the sea. Do not tell the sea.',
+            'Good walk. Good fight.',
+            'Eighty-four, walks the pass with a stick and remembers when the road had carts on it.'],
+        [13, 'Bug Kid Pip', 'bugcatcher', [[20, 7], [21, 8]], 0, 240,
+            'I found a bug. It found me back.',
+            'My bug says you are okay.',
+            'Nine, and the best net in the valley. Knows which hedges survived the ash.'],
+        [14, 'Angler Sol', 'angler', [[42, 9], [55, 10]], 0, 320,
+            'The fish here have opinions about bait.',
+            'They have opinions about you now too.',
+            'Runs the tide pools her mother fished before the dredgers came. Will not sell a catch to anyone wearing a Link Co. badge.'],
+        [15, 'Old Rook', 'sailor', [[28, 10], [57, 11]], 0, 360,
+            'Been at sea thirty years. The sea has been at me longer.',
+            'Ha! Good scrap.',
+            'Ninety. The last hand on the last boat that still leaves harbour without a robot crew.'],
+        [16, 'Scout Vale', 'scout', [[111, 19], [60, 20]], 1, 700,
+            'I watch the pass. Nothing gets by. Except you, apparently.',
+            'I will write that down.',
+            'Watches Ashen Pass for the town council, which is to say she watches it for herself. Keeps a list of every wagon Warhead has taken through.'],
+        [17, 'Gaffer Gus', 'miner', [[47, 20], [109, 21]], 0, 760,
+            'Mind the ceiling. Mind the floor. Mind the middle, too.',
+            'You mind well.',
+            'Eighty-two, the last man who knows Deepvein lower shafts by heart, and the only one who will still go down them.'],
+        [18, 'Spelunker Ada', 'spelunker', [[38, 23], [72, 24]], 1, 980,
+            'I have been deeper than anyone. It is quiet down there.',
+            'Not as quiet as you fight.',
+            'Mapping caves nobody has bothered to map since the survey office closed. Finds a lot of old machinery.'],
+        [19, 'Skier Nils', 'skier', [[74, 31], [90, 32]], 0, 1500,
+            'Downhill is easy. It is the stopping that gets people.',
+            'You stop well.',
+            'Twelve. Fastest thing on the mountain and not allowed past the ropes.'],
+        [20, 'Warden Ines', 'warden', [[139, 33], [75, 34]], 1, 1700,
+            'The snowmelt toll is six crests. You have them. Fight me anyway.',
+            'Paid in full.',
+            'Keeps the toll and the list of everyone who did not come back down. The list is longer than the toll book.'],
+        [21, 'Climber Theo', 'climber', [[49, 20], [112, 21]], 0, 800,
+            'Every cliff is a staircase with an attitude.',
+            'Nice footwork.',
+            'Eleven. Climbs everything, has been rescued twice, insists both rescues were misunderstandings.'],
+        [22, 'Tunnel Rat Mo', 'rat', [[43, 29], [117, 30]], 0, 1200,
+            'Down here, everyone is a rat eventually.',
+            'Squeak. Good one.',
+            'Fourteen, lives under the city and trades in lost things, some of which were not lost.'],
+        [23, 'Veteran Rosa', 'veteran', [[131, 40], [80, 41]], 1, 2400,
+            'Victory Road is a lie. Nobody wins it. They just survive it.',
+            'Survived. Well done.',
+            'Fought in the last year of the war and does not talk about it. Walks Victory Road every week to make sure it is still only a road.'],
+        [24, 'Granny Cass', 'veteran', [[123, 41], [126, 42]], 1, 2500,
+            'I have been on this road since before you were born.',
+            'And you still got past. Huh.',
+            'Eighty-eight, and has been on this road since before you were born. Says it the way other people say good morning.'],
+        [25, 'Pearl Diver Juno', 'diver', [[130, 26], [103, 27]], 0, 1400,
+            'The sea keeps everything. It only lends.',
+            'It lent you a win.',
+            'Dives the flooded mill. Brings up brass fittings, wedding rings and, once, a robot that was still trying to work.'],
+        [26, 'Smuggler Wix', 'smuggler', [[59, 12], [66, 13]], 0, 500,
+            'You did not see me. I am not here. Fight me anyway.',
+            'You saw me.',
+            'Fifteen, moves medicine past the Warhead checkpoints in a bag lined with monster feed.'],
+        [27, 'Warhead Acolyte', 'warhead', [[68, 14], [67, 15]], 1, 700,
+            'The Hush is not cruel. It is only thorough.',
+            'It will be thorough with you too.',
+            'Sixteen, recruited off a poster that promised a wage and a future. Still believes both are coming.'],
+        [28, 'Warhead Cantor', 'warhead', [[65, 30], [64, 31]], 1, 2200,
+            'We do not take. We simply stop returning things.',
+            'You will return. They always do.',
+            'Runs the recruitment office. Never raises her voice, never lies to a child, and has not yet had to.'],
+        [29, 'Warhead Precentor', 'warhead', [[96, 40], [135, 41]], 2, 3000,
+            'Listen. Can you hear the space where a town used to be?',
+            'You heard it. Good.',
+            'Seventy-nine, one of the engineers who built the first Link Co. line, and the only one still willing to say so out loud.'],
+        [30, 'Hush Warden', 'warhead', [[150, 48]], 2, 4000,
+            'You brought eight crests and a key. You forgot to bring a reason.',
+            'Then go. Learn one.',
+            'Seventy-nine. The factory night watchman for forty years, and the only man still on the Link Co. payroll book. Has not been paid since the war ended and keeps the lights on anyway, out of habit.'],
+        [31, 'Townsfolk', 'civilian', [[25, 4]], 0, 100,
+            'My monster is shy. It will still fight you.',
+            'It says sorry.',
+            'A child with a shy monster and strong opinions about robots.'],
+        [32, 'Rival Kestrel', 'rival', [[6, 46], [30, 47], [123, 48]], 2, 6000,
+            'Last time. If you win, I stop following you. If I win, you stop being interesting.',
+            'Fine. You are interesting. Go finish it.',
+            'Thirteen, one last time. He wants the factory to be someone fault, and has not yet decided whether that is easier or harder than it being nobody.'],
     ];
     /* Items: [id, name (<=7), kind, price, effect, amount]
      * kind 0 ball, 1 heal, 2 key, 3 revive, 4 repel. effect: ball = catch bonus %, heal = HP, revive = HP fraction */
@@ -380,26 +489,56 @@
         [19, 'Fern Tea', 1, 150, 12, 0], [20, 'Salt Loaf', 1, 200, 15, 0], [21, 'Moth Dust', 4, 500, 0, 150],
         [22, 'Cinder Pin', 2, 0, 0, 0], [23, 'Tide Chime', 2, 0, 0, 0], [24, 'Rime Feather', 2, 0, 0, 0]
     ];
+    /* ------------------------------------------------------------------ TMs
+     * [id, name, moveId, source, where, price, reusable]
+     * source 'gym' means the leader whose id is in `where` hands it over when you win; 'route' is a machine
+     * lying on that road; 'shop' is sold in the town whose id is in `where`. Moves are ids into D.MOVES.
+     */
+    D.TMS = [
+        [1, 'TM Bloom', 9, 'gym', 1, 0, 1],
+        [2, 'TM Ember', 15, 'gym', 2, 0, 1],
+        [3, 'TM Tide', 19, 'gym', 3, 0, 1],
+        [4, 'TM Stone', 32, 'gym', 4, 0, 1],
+        [5, 'TM Gale', 36, 'gym', 5, 0, 1],
+        [6, 'TM Frost', 28, 'gym', 6, 0, 1],
+        [7, 'TM Toxic', 47, 'gym', 7, 0, 1],
+        [8, 'TM Gleam', 44, 'gym', 8, 0, 1],
+        [9, 'TM Thunder', 24, 'route', 9, 0, 1],
+        [10, 'TM Shadow', 40, 'route', 10, 0, 1],
+        [11, 'TM Spirit', 50, 'route', 13, 0, 1],
+        [12, 'TM Beast', 6, 'route', 2, 0, 1],
+        [13, 'TM Mind', 57, 'shop', 8, 2600, 1],
+        [14, 'TM Body', 53, 'shop', 2, 1400, 1]
+    ];
+    /* the world the story happens in: a golden age, the war that ended it, and who is left */
+    D.WORLD_LORE = [
+        { id: 1, title: 'Before the war', text: 'The Hollow Chorus toured eight towns and every hedge along the way. There was work in the mines and the ports, mills on the rivers, and a train that ran on time. People call it the golden era. Nobody who remembers it agrees on when it ended.' },
+        { id: 2, title: 'The resource wars', text: 'A decade of it. First the ore ran thin, then the rivers, then the patience. The draft took every man between seventeen and forty-five, twice. The towns kept their names and lost their sons. The crest circuit was invented so the children would have something to walk.' },
+        { id: 3, title: 'Who is left', text: 'The only men in the towns are grandfathers and boys. Women run the shops, the gyms, the council and the roads. Nobody says this out loud. Every child old enough to carry a ball has been told, once, on which stretch of the road their father is buried.' },
+        { id: 4, title: 'Link Co.', text: 'Team Warhead built a factory the size of a town and filled it with machines that could mine, smelt, haul and fight. The machines were cheap. The machines were very good. Within six years the mills were empty and the ports were quiet, and the only thing the towns manufactured was grief.' },
+        { id: 5, title: 'Team Warhead', text: 'They do not rob anyone. They collect: old machines, old permits, old people who still remember how to run a mill. Their recruiters are polite and their robots are everywhere. Everyone agrees they are the reason the work is gone. Nobody can prove the war was theirs, and that is not the same as saying it was not.' },
+        { id: 6, title: 'The Hush', text: 'When a town stops answering, the quiet it leaves behind does not blow away. The old people call that quiet the Hush and will not say more. It has been growing under the Link Co. factory since the last year of the war, and it has started to look like something.' },
+    ];
     /* the shape of a new project: everything the editor edits lives under P.mon */
     D.STORY = [
-        { id: 1, flag: 0, kind: 'intro', text: 'Arbor Hollow. You are fourteen and late. The hedge at the edge of town has been humming all morning.' },
-        { id: 2, flag: 1, kind: 'start', text: 'The Warden hands you a Spriggle, a Crest Case and the worst map anybody has ever drawn. Eight crests. Eight towns. Go.' },
-        { id: 3, flag: 2, kind: 'crest', text: 'The Ashfall road is choked with rock and ash. Somewhere past it, an old charm is still warm.' },
-        { id: 4, flag: 3, kind: 'crest', text: 'The tide pulls back farther than it should. There is a door in the wet stone, and a bell under the water.' },
-        { id: 5, flag: 4, kind: 'villain', text: 'The Hollow Choir keep a camp on every road. They do not rob anyone. They only ask what you are carrying, and then you cannot remember.' },
-        { id: 6, flag: 5, kind: 'crest', text: 'Deepvein is closed. The Choir opened it and did not close it again.' },
-        { id: 7, flag: 6, kind: 'rival', text: 'Kestrel has been one town ahead of you all year. He says he joined the Choir. He says it is a joke.' },
-        { id: 8, flag: 7, kind: 'villain', text: 'The Hush is not a monster. It is the quiet left behind when a whole town stopped answering, and it has been growing a body ever since.' },
-        { id: 9, flag: 8, kind: 'league', text: 'Eight crests. The Spire opens its doors and the Champion is already standing in the hall.' },
-        { id: 10, flag: 9, kind: 'clear', text: 'The Hush goes quiet for the first time in a hundred years. Somewhere behind you, a town starts answering again.' },
-        { id: 11, flag: 10, kind: 'postgame', text: 'Post-game: the grotto, the shaft, the lakebed and the Hush itself stay open. They are darker now. Something with one eye is waiting in the lake.' },
-        { id: 12, flag: 11, kind: 'legend', text: 'It fell a long way to be here. It has not decided what to become. It looks at you as if you might know.' }
+        { id: 1, flag: 0, kind: 'intro', text: 'Arbor Hollow. You are fourteen and late. The hedge has been humming all morning, the way your grandmother says it hummed before the war.' },
+        { id: 2, flag: 1, kind: 'start', text: 'The Warden is eighty and hands you a Spriggle, a Crest Case and the worst map anyone has drawn. Eight towns. Eight crests. Everyone your father age is a name on the memorial and every road needs walking.' },
+        { id: 3, flag: 2, kind: 'crest', text: 'The Ashfall road is choked with rock and ash. Past it, Leader Cinder has kept a foundry burning for nine years with no apprentices left to teach.' },
+        { id: 4, flag: 3, kind: 'crest', text: 'The tide pulls back farther than it should. There is a door in the wet stone, and under the water a bell the drowned mill used to ring at shift change.' },
+        { id: 5, flag: 4, kind: 'villain', text: 'Team Warhead does not rob anyone. Their trucks take the old machines out of the towns, and their recruiters hand children a wage slip and a promise, and the towns get quieter either way.' },
+        { id: 6, flag: 5, kind: 'crest', text: 'Deepvein is closed. Warhead opened it and did not close it again. Gaffer Gus, eighty-two, is the only man left who knows the lower shafts and he will not go down alone.' },
+        { id: 7, flag: 6, kind: 'rival', text: 'Kestrel has been one town ahead of you all year, and now he wears a Warhead pin. His father never came back from the second draft. He says it is the only outfit still hiring.' },
+        { id: 8, flag: 7, kind: 'villain', text: 'The Hush is not a monster. It is the quiet left behind when a whole town stopped answering, and it has been growing a body in the shadow of the Link Co. factory ever since the war ended.' },
+        { id: 9, flag: 8, kind: 'league', text: 'Eight crests. The Spire opens its doors and the Champion is fourteen, and has never met a man his father age who was not somebody grandfather.' },
+        { id: 10, flag: 9, kind: 'clear', text: 'The Hush goes quiet for the first time in nine years, and the Link Co. line stops. In the morning, three towns open their mills for the first time since the war, badly and by hand.' },
+        { id: 11, flag: 10, kind: 'postgame', text: 'Post-game: the grotto, the shaft, the lakebed and the Hush stay open. Warhead salvage crews are stripping the factory. Somewhere in the lake, something with one eye is waiting to be asked.' },
+        { id: 12, flag: 11, kind: 'legend', text: 'It fell a long way to be here. It has not decided what to become. It looks at you as if you might know, and you are fourteen, and you do not.' }
     ];
     D.DEFAULT = {
         title: 'Hollow Chorus', author: 'Notareal', player: 'Wren', startTown: 1, dexGoal: 151,
-        money: 500, rival: 'Kestrel', villain: 'The Hollow Choir',
-        intro: 'Arbor Hollow. You are fourteen and late. The hedge at the edge of town has been humming all morning.',
-        blurb: 'A monster-collection RPG: eight towns, sixteen roads, four places nobody maps, and 151 things that live in them.'
+        money: 500, rival: 'Kestrel', villain: 'Team Warhead',
+        intro: 'Arbor Hollow. You are fourteen and late. The hedge has been humming all morning, the way your grandmother says it hummed before the war.',
+        blurb: 'A monster-collection RPG in the years after the resource wars: eight towns, sixteen roads, four places nobody maps, and 151 things that live in them. The only men left are grandfathers and boys. The work went to Link Co. robots. The crest circuit is what is left of the golden era.'
     };
     D.LORE = {
         'Spriggle': 'It hums when it is happy; the hum makes weeds grow between paving stones.',
@@ -432,18 +571,18 @@
        0 = immune, 1 = normal. A dual-typed defender multiplies its two columns (so 2 x 0.5 = 1). */
     D.TYPECHART = [
         [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-        [1, 0.5, 1, 2, 1, 0.5, 1, 1, 1, 1, 1, 1, 1],
-        [1, 2, 0.5, 1, 0.5, 1, 1, 1, 1, 1, 1, 1, 1],
-        [1, 1, 2, 0.5, 1, 1, 0.5, 1, 1, 1, 1, 1, 1],
-        [1, 1, 0.5, 1, 0.5, 1, 2, 1, 1, 1, 1, 1, 1],
-        [1, 1, 1, 0.5, 2, 0.5, 1, 0, 1, 1, 1, 1, 1],
-        [1, 1, 1, 2, 1, 0, 0.5, 1, 1, 1, 1, 1, 1],
-        [1, 2, 1, 1, 1, 1, 0.5, 0.5, 1, 1, 1, 1, 1],
-        [1, 1, 1, 1, 1, 1, 1, 1, 0.5, 0.5, 2, 1, 1],
-        [1, 1, 1, 1, 1, 1, 1, 1, 2, 0.5, 0.5, 1, 1],
-        [1, 1, 1, 1, 1, 1, 1, 1, 0.5, 1, 0.5, 2, 0],
-        [1, 2, 1, 1, 1, 0.5, 1, 1, 1, 1, 1, 0.5, 1],
-        [1, 1, 1, 1, 1, 1, 1, 1, 0.5, 2, 1, 1, 0.5]
+        [1, 1, 0.5, 2, 1, 2, 1, 0.5, 1, 1, 1, 0.5, 1],
+        [1, 2, 1, 0.5, 2, 0.5, 1, 1, 1, 1, 1, 1, 0.5],
+        [1, 0.5, 2, 0.5, 1, 2, 1, 1, 1, 1, 1, 1, 1],
+        [1, 2, 0.5, 0.5, 0.5, 2, 1, 2, 1, 1, 1, 1, 1],
+        [1, 0.5, 2, 1, 1, 1, 2, 0, 1, 1, 0.5, 0.5, 1],
+        [1, 0.5, 1, 2, 1, 0, 0.5, 2, 1, 1, 1, 1, 1],
+        [1, 2, 1, 1, 0.5, 0.5, 0.5, 1, 1, 1, 2, 2, 1],
+        [1, 1, 1, 1, 1, 1, 0.5, 1, 1, 2, 0.5, 0.5, 2],
+        [1, 1, 1, 1, 1, 1, 1, 1, 0, 0.5, 2, 2, 0.5],
+        [1, 1, 1, 1, 2, 2, 1, 0.5, 0, 1, 1, 0.5, 1],
+        [1, 2, 1, 1, 1, 0, 1, 1, 0.5, 2, 1, 0.5, 0.5],
+        [1, 1, 0.5, 1, 1, 1, 1, 1, 2, 0.5, 2, 1, 0.5]
     ];
     /* [id, name, raised stat, lowered stat] - a nature lifts one stat 10% and drops another */
     D.NATURES = [

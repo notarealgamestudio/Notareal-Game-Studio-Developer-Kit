@@ -35,10 +35,10 @@ t('the battle layer ships complete: matrix, natures, abilities, held items and r
 });
 
 t('battle defaults are copied per project, not shared', () => {
-    const a = P(), b = P();
+    const a = P(), b = P(), base = b.mon.battle.chart[1][2];
     a.mon.battle.chart[1][2] = 2;
     a.mon.battle.rules.crit = 0.5;
-    eq(b.mon.battle.chart[1][2], 1, 'matrix is independent');
+    eq(b.mon.battle.chart[1][2], base, 'matrix is independent');
     near(b.mon.battle.rules.crit, 0.0625, 1e-9, 'rules are independent');
 });
 
@@ -59,7 +59,7 @@ t('immunities are real and the engine reports them', () => {
     const p = P();
     eq(B.eff(p, 6, { t1: 5, t2: 0 }), 0, 'spark cannot touch a stone monster');
     eq(B.eff(p, 5, { t1: 7, t2: 0 }), 0, 'stone cannot touch a gale monster');
-    eq(B.eff(p, 10, { t1: 12, t2: 0 }), 0, 'beast cannot touch a spirit monster');
+    eq(B.eff(p, 10, { t1: 8, t2: 0 }), 0, 'beast cannot touch a gloom monster');
 });
 
 t('same-type bonus and the damage roll apply to the formula', () => {

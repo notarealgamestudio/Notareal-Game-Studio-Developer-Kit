@@ -51,8 +51,9 @@ t('it has a title screen, four missions and the zombie finale', () => {
 t('enemies, weapons and the areas they are in', () => {
     ok(A.MISSIONS.length >= 4, 'the engine has at least four missions');
     ok(A.MISSIONS.every(m => m.enemies > 0 && m.brief && m.areas.length === 4 && m.find.length >= 1), 'every mission has enemies, a briefing, four named areas and weapons to find');
-    ok(A.WEAPONS.length === 9, 'nine weapons, got ' + A.WEAPONS.length);
+    ok(A.WEAPONS.length === 10, 'ten weapons, got ' + A.WEAPONS.length);
     ok(A.WEAPONS.every(w => w.name && w.dmg > 0 && w.mag > 0), 'every weapon has damage and a magazine');
+    ok(A.WEAPONS.filter(w => /MA5B|BR55|M6D|M90|SRS99|M41|M7/.test(w.name)).length === 7, 'the UNSC arsenal is in the table');
     const g = A.military({ mode: 'campaign', mission: 0, health: 100 }, { seed: 4 });
     ok(g.s.en.length > 0, 'soldiers are on the map');
     ok(g.s.en.some(e => e.type === 'guard'), 'batons wait at the insertion point');
@@ -389,6 +390,134 @@ t('perks: three passive slots, and each one changes the fight (Black Ops style)'
     ok(r3.s.perks.length === 3 && r3.s.perks.indexOf('nonsense') < 0, 'only three real perks make the loadout, got ' + r3.s.perks.join());
     const none = fresh({ ability: 'none', perks: [] });
     ok(none.s.perks.length === 0, 'an empty loadout is allowed');
+});
+
+/* ------------------------------------------------------------------ the Halo arsenal */
+const armedWith = (cfg, id, frames, keys) => {
+    const r2 = fresh(Object.assign({ ability: 'none', killstreaks: 0 }, cfg || {}));
+    const w = A.WEAPONS.find(q => q.id === id);
+    r2.s.guns = [{ id: id, mag: w.mag, reserve: w.reserve }]; r2.s.w = 0; r2.s.reload = 0; r2.s.cool = 0;
+    let e = null;
+    if (frames) { for (let i = 0; i < frames; i++) r2.g.step(keys ? keys(i) : {}); }
+    return r2;
+};
+
+t('the arsenal is Halo, with real behaviours not just numbers', () => {
+    ok(A.WEAPONS.map(w => w.id).join() === 'pistol,smg,rifle,br,shotgun,sniper,rocket,needler,plasma,sword', 'the ten weapons are ' + A.WEAPONS.map(w => w.id).join());
+    const rifle = A.weapon('rifle'), br = A.weapon('br'), spnkr = A.weapon('rocket'), need = A.weapon('needler'), plasma = A.weapon('plasma'), sword = A.weapon('sword');
+    ok(rifle.name === 'MA5B Assault Rifle' && rifle.mag === 60, 'the MA5B has its 60-round magazine');
+    ok(br.burst === 3, 'the BR55 fires a three-round burst');
+    ok(spnkr.projectile === 1 && spnkr.splash > 0, 'the SPNKR fires a rocket that explodes');
+    ok(need.homing > 0 && need.supercombine > 1, 'the needler homes and supercombines');
+    ok(plasma.overheat > 0 && plasma.projectile === 1, 'the plasma rifle overheats instead of reloading');
+    ok(sword.melee === 1 && sword.dmg > 10, 'the energy sword is a melee weapon with a big number');
+    ok(A.WEAPONS.every(w => w.kind === 'unsc' || w.kind === 'covenant'), 'every weapon has its faction');
+});
+
+t('every arsenal number is a project override the panel writes', () => {
+    const r2 = fresh({ ability: 'none', killstreaks: 0, weapons: { pistol: { dmg: 99 } } });
+    r2.s.guns = [{ id: 'pistol', mag: 12, reserve: 72 }]; r2.s.w = 0;
+    r2.s.en = [Object.assign(ahead(r2.g, 2.0), { hp: 999, type: 'soldier', cd: 1e9, stun: 999 })];
+    const before = r2.s.en[0].hp;
+    r2.g.step({ z: true });
+    ok(Math.abs((before - r2.s.en[0].hp) - 99) < .01, 'a project that sets the magnum to 99 damage gets 99, got ' + (before - r2.s.en[0].hp).toFixed(2));
+});
+
+t('the battle rifle spends three rounds on one trigger pull', () => {
+    const r2 = armedWith({}, 'br', 0), w = A.weapon('br');
+    r2.s.en = [Object.assign(ahead(r2.g, 2.0), { hp: 999, type: 'soldier', cd: 1e9, stun: 999 })];
+    const hp0 = r2.s.en[0].hp;
+    r2.g.step({ z: true });
+    ok(r2.s.guns[0].mag === w.mag - 3, 'the magazine drops by three at once, ' + r2.s.guns[0].mag + '/' + w.mag);
+    for (let i = 0; i < 8; i++) r2.g.step({});
+    ok(r2.s.guns[0].mag === w.mag - 3, 'and the burst does not eat more than three');
+    ok(r2.s.en[0].hp < hp0, 'all the burst rounds hit the target in front of it');
+});
+
+t('the rocket flies and its blast catches more than one soldier', () => {
+    const r2 = armedWith({}, 'rocket', 0);
+    r2.s.cool = 0;
+    r2.s.en = [Object.assign(ahead(r2.g, 3.0), { hp: 999, type: 'soldier', cd: 1e9, stun: 999 }), Object.assign(ahead(r2.g, 4.0), { hp: 999, type: 'soldier', cd: 1e9, stun: 999 })];
+    const before = r2.s.en.map(e => e.hp);
+    r2.g.step({ z: true });
+    ok(r2.s.bolts.length === 1, 'the trigger puts a rocket in the air');
+    for (let i = 0; i < 40; i++) r2.g.step({});
+    ok(r2.s.en[0].hp < before[0], 'the rocket hit the first soldier');
+    ok(r2.s.en[1].hp < before[1], 'the blast caught the one behind him');
+    ok(r2.s.bolts.length === 0, 'and the rocket is gone');
+});
+
+t('the needler sticks needles in and supercombines', () => {
+    const r2 = armedWith({}, 'needler', 0);
+    const e = Object.assign(ahead(r2.g, 2.2), { hp: 999, type: 'soldier', cd: 1e9, stun: 999 });
+    r2.s.en = [e];
+    const before = e.hp;
+    for (let i = 0; i < 100; i++) r2.g.step({ z: true });
+    ok(before - e.hp > A.weapon('needler').dmg * 7, 'seven needles plus the supercombine did more than seven hits worth, ' + (before - e.hp).toFixed(1));
+    ok(!e.needles || e.needles < A.weapon('needler').supercombine, 'the needle count was spent on the detonation');
+});
+
+t('the plasma rifle overheats and locks until it vents', () => {
+    const r2 = armedWith({}, 'plasma', 0);
+    r2.s.en = [Object.assign(ahead(r2.g, 4.0), { hp: 9999, type: 'soldier', cd: 1e9, stun: 9999 })];
+    let f = 0; while (r2.s.overheat <= 0 && f++ < 400) r2.g.step({ z: true });
+    ok(r2.s.overheat > 0, 'holding the trigger overheats the coil');
+    const mag = r2.s.guns[0].mag;
+    for (let i = 0; i < 6; i++) r2.g.step({ z: true });
+    ok(r2.s.guns[0].mag === mag, 'while it is overheated the trigger does nothing');
+});
+
+t('the energy sword is a melee weapon with a lunge', () => {
+    const r2 = armedWith({}, 'sword', 0);
+    const e = Object.assign(ahead(r2.g, 2.2), { hp: 999, type: 'soldier', cd: 1e9, stun: 999 });
+    r2.s.en = [e];
+    const before = e.hp, x0 = r2.s.x, y0 = r2.s.y;
+    r2.g.step({ z: true });
+    ok(before - e.hp >= A.weapon('sword').dmg, 'the blade does its big damage, ' + (before - e.hp).toFixed(1));
+    ok(Math.hypot(r2.s.x - x0, r2.s.y - y0) > .2, 'and it lunges Bmac forward');
+    ok(r2.s.bolts.length === 0, 'no bullets come out of a sword');
+});
+
+/* ------------------------------------------------------------------ Tekken-style strings and juggles */
+t('the ten-hit string chains off repeated Z presses', () => {
+    const r2 = fresh({ ability: 'none', killstreaks: 0 });
+    r2.s.en = [Object.assign(ahead(r2.g, 1.4), { hp: 9999, type: 'soldier', cd: 1e9, stun: 9999 })];
+    const seen = [];
+    for (let hit = 0; hit < 12; hit++) {
+        let guard = 0; while (r2.s.strike > 0 && guard++ < 40) r2.g.step({});
+        r2.g.step({ z: true });
+        seen.push(r2.s.strikeId);
+    }
+    ok(seen.slice(0, 10).join() === A.MELEE_STRING.join(), 'the string runs ' + A.MELEE_STRING.join(',') + '; got ' + seen.slice(0, 10).join());
+    ok(seen.indexOf('finisher') >= 0, 'the ten-hit finisher is in there');
+    ok(r2.s.combo >= 10, 'the combo counter went to ten, got ' + r2.s.combo);
+});
+
+t('launchers set up a juggle and the ring holds its own moves', () => {
+    ok(A.MELEE_STRING.length === 10 && A.MELEE_STRING[0] === 'jab' && A.MELEE_STRING[9] === 'finisher', 'ten moves in the string');
+    ok(['launcher', 'launcherx', 'upper', 'knee'].every(id => !A.MELEE[id] || A.MELEE[id].launch), 'launchers carry a launch value');
+    const r2 = fresh({ ability: 'none', killstreaks: 0 });
+    const e = Object.assign(ahead(r2.g, 1.4), { hp: 9999, type: 'soldier', cd: 1e9, stun: 9999 });
+    r2.s.en = [e];
+    r2.g.step({ ArrowUp: true, z: true });
+    ok(r2.s.strikeId === 'upper' && e.air > 0, 'Up+Z launches, air ' + e.air);
+    const hp0 = e.hp;
+    let guard = 0; while (r2.s.strike > 0 && guard++ < 60) r2.g.step({});
+    r2.g.step({ z: true });
+    ok(r2.s.strikeId === 'juggle', 'the next Z is the air combo, got ' + r2.s.strikeId);
+    const jugDmg = hp0 - e.hp;
+    ok(jugDmg > 0, 'the juggle hits for ' + jugDmg.toFixed(1));
+});
+
+t('parry, sweep, low kick and suplex are real moves', () => {
+    const r2 = fresh({ ability: 'none', killstreaks: 0 });
+    r2.s.en = [Object.assign(ahead(r2.g, 1.4), { hp: 9999, type: 'soldier', cd: 1e9, stun: 0 })];
+    r2.g.step({ c: true, z: true });
+    ok(r2.s.strikeId === 'parry', 'blocking and pressing Z is a parry, got ' + r2.s.strikeId);
+    ok(r2.s.en[0].stun > 0, 'and it stuns the target');
+    let guard = 0; while (r2.s.strike > 0 && guard++ < 40) r2.g.step({});
+    r2.g.step({ ArrowDown: true, x: true });
+    ok(r2.s.strikeId === 'sweep' && r2.s.en[0].air > 0, 'Down+X is the leg sweep, knockdown/air ' + r2.s.en[0].air);
 });
 
 console.log('\n' + pass + ' pass, ' + fail + ' fail');

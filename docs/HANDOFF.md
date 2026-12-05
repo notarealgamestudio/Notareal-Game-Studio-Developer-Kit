@@ -375,6 +375,56 @@ layout on screen.
 
 ---
 
+## 4c. Bmac Goes to War: operators, Halo arsenal, Tekken melee (5 December 2026)
+
+The owner's complaint, verbatim: *"all the characters look like Minecraft people ... visually it's supposed to look like
+Call of Duty, it's supposed to have the weapons similar to Halo, and it's supposed to have the fighting moves of Tekken
+in hand-to-hand combat when you don't have a weapon equipped."* It was fixed on both sides of the project.
+
+**The studio game** (what the page and desktop window actually run) — `ds/kit/nrarcade.js`:
+
+- Soldiers are no longer flat rectangles. `drawFigure()` builds a jointed, tapered operator in the 3D path: hips and
+  belt, V-shaped chest under a plate carrier with pouches and sling, rounded pauldrons, upper arm/elbow/forearm/glove,
+  thigh/knee-pad/shin/boot, neck, shaped jaw and cheekbones, helmet with brim, rails, ear pads and a goggle strip, a
+  pack, contact shadow, walk/aim/crouch/down poses and a per-weapon model in the hands. Rifleman, heavy, hooded
+  marksman, guard, boss (beret + long coat) and zombie all have distinct silhouettes; distance LOD past 15 m.
+- The look is modern-warfare: hazy sky, warm dust fog, dry olive ground, low sun, muzzle flash with a light pool,
+  tracers, brass, impact dust and blood, and a CoD HUD (compass with objective marker and UAV blips, objective/area
+  top-left, score and kill feed top-right, segmented health/shield bottom-left, ammo block with reload or heat bar
+  bottom-right, hit marker, scope overlay, vignette, red damage edges).
+- Arsenal is Halo-style with real behaviour, not labels: MA5B (60-round mag), BR55 (3-round burst), M6D, M90
+  (8 pellets), SRS99 (scope), M41 SPNKR (flying rocket + splash), M7 SMG, Needler (homing needles, supercombine),
+  Plasma Rifle (blue bolts, splash, overheat lockout), Energy Sword (melee only, lunge). Each has its own first-person
+  view model and third-person model.
+- Melee is a Tekken-style book: fourteen moves, a ten-hit string, two launchers, air juggles with damage scaling,
+  suplex, leg sweep, low kick, parry, a live "N HIT COMBO" + move name and a move list overlay (hold **H**).
+- All of it is editable on screen in `ds/editor/editor_templates.js` → `militaryTools()`: the arsenal table (damage,
+  rate, mag, reserve, spread, pellets, burst, splash, homing, overheat, supercombine, cost + reset), the move table
+  (arc, stun, launch), combo rules, scoring and resets. The bmac preset in `ds/kit/nrtemplates.js` carries the new cfgs
+  and now ships its cast in olive/coyote/black operator kit instead of colour-coded greens, purples and blue jeans.
+
+**The N64 game** — `ds/engine/bmac64/source/`: same three fixes in C (`tbox()` and `tprism()` tapered primitives in
+`bm_gfx.h`, `draw_person()` operator, `draw_gun()` per-weapon models, projectile/burst/heat/scope code in `bmac.c`, the
+Halo arsenal and Tekken move table in `bm_data.h`, CoD HUD and palettes). Verified on the PC host: compiles with no new
+warnings and the bot clears all four missions (frame 1446 / 3022 / 1958 / 7758, 2810 / 2990 / 3340 / 5000 points).
+**The committed `nr_bmac64.z64` was not rebuilt** — there is no libdragon or ARM toolchain here — so none of that is in
+a playable ROM yet. Rebuild it on a machine with libdragon before judging it in the emulator.
+
+**How to verify now:**
+
+```bash
+cd ds/tools && node ../tests/test_bmac.js    # 29 pass, 0 fail (9 new: burst, splash, homing/supercombine, overheat,
+                                             # sword lunge, ten-hit string, launcher -> juggle, parry/sweep, panel data)
+cd ds/tools && node ../tests/test_kit.js     # 49 passed
+gcc -O1 -Wall -Wno-unused-function -Wno-unused-variable -Wno-misleading-indentation -o /tmp/bmhost \
+  ds/engine/bmac64/source/host.c -lm && for m in 0 1 2 3; do BM_START=$m BM_GOD=1 BM_BOT=1 BM_STOPCLEAR=1 /tmp/bmhost 9000 | tail -1; done
+```
+
+The packaged page and desktop bundle were refreshed the §4b way and both carry the same `NR_BUILD` as
+`ds/dist/notareal_studio.html`; `esbuild` was installed to `~/ntools` for that build (it is not a repo dependency).
+
+---
+
 ## 5. Red or unverified right now — do not assume green
 
 Checks run on this tree on 1 Dec 2026, from `ds/tools` after `npm ci`:

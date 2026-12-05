@@ -25,7 +25,8 @@ static unsigned bot(void)
     if (gs != GS_PLAY) return 0;
     const MissionDef *m = &MISSIONS[mi_cur]; float tx = p_x, tz = p_z; int have = 0, fight = -1; float bd = 1e9f;
     for (int i = 0; i < nen; i++) if (en[i].st != ES_DEAD) { float dx = en[i].x - p_x, dz = en[i].z - p_z, d = dx * dx + dz * dz; if (d < bd) { bd = d; fight = i; } }
-    if (p_wep == W_FISTS) { float b2 = 1e9f; for (int i = 0; i < npk; i++) if (pk[i].on && pk[i].kind == PK_WEAPON) { float dx = pk[i].x - p_x, dz = pk[i].z - p_z, d = dx * dx + dz * dz; if (d < b2) { b2 = d; tx = pk[i].x; tz = pk[i].z; have = 1; } } }
+    int melee_wep = (p_wep == W_FISTS || p_wep == W_SWORD);
+    if (melee_wep) { float b2 = 1e9f; for (int i = 0; i < npk; i++) if (pk[i].on && pk[i].kind == PK_WEAPON) { float dx = pk[i].x - p_x, dz = pk[i].z - p_z, d = dx * dx + dz * dz; if (d < b2) { b2 = d; tx = pk[i].x; tz = pk[i].z; have = 1; } } }
     if (!have && p_hp < 45) { float b2 = 1e9f; for (int i = 0; i < npk; i++) if (pk[i].on && pk[i].kind == PK_HEALTH) { float dx = pk[i].x - p_x, dz = pk[i].z - p_z, d = dx * dx + dz * dz; if (d < b2 && d < 400) { b2 = d; tx = pk[i].x; tz = pk[i].z; have = 1; } } }
     int engaged = 0; float ex = 0, ez = 0, ed = 0;
     if (!have && fight >= 0 && (m->need_kill || (fight >= 0 && bd < 20 * 20))) { ex = en[fight].x; ez = en[fight].z; ed = f_sqrt(bd); tx = ex; tz = ez; have = 1; engaged = 1; }
@@ -38,15 +39,15 @@ static unsigned bot(void)
     int facing = f_abs(diff) < 0.2f;
     if (engaged && vis)
     {
-        if (p_wep == W_FISTS) { if (ed > 1.8f) { if (facing) k |= K_UP; } else { bot_toggle++; if (facing || ed < 1.2f) k |= ((bot_toggle / 5) & 1) ? K_FIRE : K_KICK; } }
+        if (melee_wep) { if (ed > 2.2f) { if (facing) k |= K_UP; } else { bot_toggle++; if (facing || ed < 1.6f) k |= ((bot_toggle / 5) & 1) ? K_FIRE : K_KICK; } }
         else { float stand = ETYPES[en[fight].type].range < 20 ? 7.0f : 12.0f; if (ed > stand && facing) k |= K_UP; if (facing || ed < 4) { bot_toggle++; if (!(WEAPONS[p_wep].autofire == 0 && (bot_toggle & 1))) k |= K_FIRE; } if (ed < 3.0f) k |= K_DOWN; }
-        if (ed < 2.5f && p_wep != W_FISTS) { bot_toggle++; if ((bot_toggle / 5) & 1) k |= K_KICK; }
+        if (ed < 2.5f && !melee_wep) { bot_toggle++; if ((bot_toggle / 5) & 1) k |= K_KICK; }
     }
     else if (facing || f_abs(diff) < 0.6f) k |= K_UP;
     if (!engaged && (g_ticks & 63) < 40 && p_sprintcd == 0) k |= K_ABIL;
     if (p_gren > 0 && engaged && vis && ed > 6 && ed < 12 && (g_ticks % 120) == 0) k |= K_GREN;
     if (p_wep != W_FISTS && p_mag[p_wep] < 2 && p_res[p_wep] > 0) k |= K_RELOAD;
-    if (p_wep == W_FISTS && (p_own & ~1)) k |= K_WEAP;
+    if (p_wep == W_FISTS && (p_own & ~1) && !melee_wep) k |= K_WEAP;
     return k & ~((g_ticks & 1) ? 0 : 0);
 }
 unsigned h_keys(void)
@@ -57,6 +58,7 @@ void h_present(const pix_t *buf)
 {
     for (int i = 0; i < nshots; i++) if (shots[i] == frame) { char n[64]; sprintf(n, "/tmp/bm_%d.ppm", frame); FILE *f = fopen(n, "wb"); fprintf(f, "P6 320 240 255\n"); for (int p = 0; p < SW * SH; p++) { u16 c = buf[p]; fputc((c & 31) << 3, f); fputc(((c >> 5) & 31) << 3, f); fputc(((c >> 10) & 31) << 3, f); } fclose(f); }
     if (frame % 600 == 0 || (frame % 60 == 0 && getenv("BM_V"))) fprintf(stderr, "f%d gs %d m%d hp %d sh %d wep %d mag %d/%d kills %d alive %d intel %d done %d ticks %d pos %.1f,%.1f polys %d\n", frame, gs, mi_cur, p_hp, p_sh, p_wep, p_mag[p_wep], p_res[p_wep], p_kills, count_alive(), p_intel, g_done, g_ticks, p_x, p_z, poly_count);
+    if (getenv("BM_DUMP") && (gs == GS_ENDING || frame == total - 1)) { for (int i = 0; i < nen; i++) if (en[i].st != ES_DEAD) { int ci = (int)(en[i].x / CELL), cj = (int)(en[i].z / CELL); fprintf(stderr, "  en %d type %d st %d hp %.1f pos %.1f,%.1f cell %d,%d dmap %d pkts %d\n", i, en[i].type, en[i].st, en[i].hp, en[i].x, en[i].z, ci, cj, dmap[cj][ci], npk); } }
     if (gs == GS_ENDING || (getenv("BM_STOPCLEAR") && gs == GS_CLEAR)) { fprintf(stderr, "END state %d at frame %d mission %d kills %d score %d ticks %d\n", gs, frame, mi_cur, p_kills, p_score, g_ticks); exit(0); }
     if (gs == GS_OVER && getenv("BM_STOPOVER")) { fprintf(stderr, "FAILED mission %d at frame %d kills %d alive %d\n", mi_cur, frame, p_kills, count_alive()); exit(2); }
     if (++frame >= total) exit(0);

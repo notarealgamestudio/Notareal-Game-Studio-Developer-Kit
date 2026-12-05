@@ -21,7 +21,7 @@
         memory: { title: 'Pair Up', pairs: 8, cols: 4, tries: 20, color: '#4ae87a', color2: '#f58a42' },
         sim: { title: 'Little Town', w: 16, h: 12, cash: 600, goalPop: 120, color: '#4ae87a', color2: '#f5c542' },
         paint: { title: 'Color Me', picture: 'house', color: '#ff7aa8', color2: '#4ae8ff' },
-        military: { title: 'Task Force', mode: 'campaign', mission: 0, rounds: 10, health: 100, shield: 60, ability: 'sprint', abilityPower: 100, killstreaks: 1, streakEase: 100, perks: [], color: '#8ab070', color2: '#e8c84a' },
+        military: { title: 'Task Force', mode: 'campaign', mission: 0, rounds: 10, health: 100, shield: 60, ability: 'sprint', abilityPower: 100, killstreaks: 1, streakEase: 100, perks: [], comboWindow: 26, comboScale: .2, juggleBonus: 1.6, swordLunge: 1, hitScore: 10, killScore: 100, comboScore: 15, color: '#7d8a5e', color2: '#d8b25a' },
         craft: { title: 'Friendship Bracelets', threads: 5, rows: 6, perDay: 4, days: 14, cash: 40, rent: 30, goalCash: 1200, color: '#e84a8a', color2: '#f5c542' },
         hoops: { title: 'Hoop Shot', seconds: 60, goal: 12, meterSpeed: 2.2, color: '#f58a42', color2: '#ffffff' },
         combat: { title: 'Scrap Run', laps: 2, rivals: 5, hp: 100, rivalHp: 30, missiles: 3, mines: 2, gunDamage: 4, missileDamage: 18, mineDamage: 22, maxSpeed: 150, curves: 2, timeLimit: 150, difficulty: 1, color: '#4ae8ff', color2: '#ff5a5a' },
@@ -41,7 +41,7 @@
         memory: { name: 'Memory pairs', controls: 'D-pad move, A flip', genres: ['memory_puzzle', 'minigames'] },
         sim: { name: 'Town / city builder', controls: 'D-pad cursor, A build, B change building', genres: ['city_builder', 'god_sim'] },
         paint: { name: 'Coloring book', controls: 'D-pad cursor, A paint, B next colour', genres: ['coloring_book'] },
-        military: { name: 'Military shooter (campaign + zombie mode)', controls: 'Up/Down move, Left/Right turn, hold Shift to strafe, Space jump, Ctrl crouch, Z fire / jab, X reload / kick, Up+Z uppercut, Down+X sweep, Z+X throw, Up+X knee launcher, Down+Z low kick, V melee, C swap weapon (or block when unarmed), Up+Down grenade, Q armour ability, R killstreak reward, walk over a weapon to pick it up', genres: ['military_shooter', 'shooter_fps', 'shooter_tps'] },
+        military: { name: 'Military shooter (campaign + zombie mode)', controls: 'Up/Down move, Left/Right turn, hold Shift to strafe, Space jump, Ctrl crouch, hold F to aim/scope, Z fire (or jab), X reload / roundhouse, tap Z again to walk the ten-hit string, Up+Z uppercut, Down+Z low kick, Up+X knee launcher, Down+X leg sweep, Z+X suplex, C swap weapon (or block/parry unarmed), V rifle butt, hold H for the move list, Up+Down grenade, Q armour ability, R killstreak reward, walk over a weapon to pick it up', genres: ['military_shooter', 'shooter_fps', 'shooter_tps'] },
         craft: { name: 'Bracelet shop (jewelry life sim)', controls: 'Z take order / tie knot, X turn away / back, C thread shop, D-pad pick threads', genres: ['crafting_sim'] },
         hoops: { name: 'Basketball shooting', controls: 'A to stop the meter, Left/Right aim', genres: ['basketball'] },
         combat: { name: 'Vehicle combat (armed vehicle combat / arcade kart racing items)', controls: 'Up gas, Down brake, Left/Right steer, hold Z machine gun, X homing missile, C drop a mine', genres: ['vehicle_combat'] },
@@ -650,36 +650,66 @@
     A.withCast = (cfg, cast) => Object.assign({}, cfg || {}, { cast: Array.isArray(cast) ? cast : [] });
 
     /* ---------------------------------------------------------------- military shooter (modern military shooter / shielded style): campaign missions and zombie mode */
+    /* ---- the arsenal: UNSC firearms and Covenant energy weapons (Halo-style). Every row is editable in the Arcade tab.
+     * Beyond the old numbers each row carries its behaviour:
+     *   burst        shots per trigger pull (the battle rifle fires three before it can fire again)
+     *   projectile   the shot flies (rocket, needler, plasma) instead of hitting instantly
+     *   splash       blast radius in metres for a projectile, on top of its direct damage
+     *   homing       how hard needles bend toward the target (0 = straight line)
+     *   supercombine needles it takes in one target before they all detonate
+     *   overheat     heat added per shot; at 100 the plasma rifle locks until it cools
+     *   scope        zoom the sniper gets while aiming
+     *   melee        the energy sword: no bullets, a lunge and a wide arc instead
+     * A project may override any field per weapon (cfg.weapons[id]); the engine merges them. */
     A.WEAPONS = [
-        { id: 'pistol', name: 'M9 Pistol', dmg: 2, rate: 16, mag: 12, spread: .02, pellets: 1, cost: 0, reserve: 60 },
-        { id: 'smg', name: 'MP5 SMG', dmg: 1.4, rate: 5, mag: 30, spread: .06, pellets: 1, cost: 500, reserve: 150 },
-        { id: 'rifle', name: 'M4 Rifle', dmg: 2.4, rate: 7, mag: 30, spread: .03, pellets: 1, cost: 900, reserve: 120 },
-        { id: 'shotgun', name: 'Shotgun', dmg: 1.6, rate: 34, mag: 6, spread: .16, pellets: 6, cost: 1200, reserve: 36 },
-        { id: 'sniper', name: 'Sniper', dmg: 9, rate: 50, mag: 5, spread: .004, pellets: 1, cost: 1800, reserve: 25 },
-        { id: 'ak', name: 'AK-47', dmg: 2.8, rate: 8, mag: 30, spread: .045, pellets: 1, cost: 1100, reserve: 120 },
-        { id: 'dmr', name: 'M14 DMR', dmg: 4.2, rate: 14, mag: 20, spread: .012, pellets: 1, cost: 1400, reserve: 80 },
-        { id: 'lmg', name: 'M60 LMG', dmg: 2.2, rate: 4, mag: 100, spread: .07, pellets: 1, cost: 1500, reserve: 300 },
-        { id: 'magnum', name: 'Python', dmg: 5.5, rate: 28, mag: 6, spread: .03, pellets: 1, cost: 600, reserve: 42 }
+        { id: 'pistol', name: 'M6D Magnum', short: 'M6D', kind: 'unsc', dmg: 4.2, rate: 18, mag: 12, reserve: 72, spread: .012, pellets: 1, cost: 0, about: 'UNSC sidearm: hard-hitting, precise, rewards a steady hand.', color: '#9aa3ad' },
+        { id: 'smg', name: 'M7 SMG', short: 'M7', kind: 'unsc', dmg: 1.1, rate: 3, mag: 60, reserve: 240, spread: .075, pellets: 1, cost: 500, about: 'A 60-round hose of lead: close quarters only.', color: '#8d949c' },
+        { id: 'rifle', name: 'MA5B Assault Rifle', short: 'MA5B', kind: 'unsc', dmg: 1.7, rate: 4, mag: 60, reserve: 240, spread: .05, pellets: 1, cost: 900, about: 'The UNSC workhorse: 60 rounds, an ammo counter, and enough spread to forgive a bad day.', color: '#98a08c' },
+        { id: 'br', name: 'BR55 Battle Rifle', short: 'BR55', kind: 'unsc', dmg: 3.2, rate: 15, mag: 36, reserve: 144, spread: .01, pellets: 1, burst: 3, cost: 1400, about: 'Three-round burst, aimed fire: the precision rifle of the UNSC.', color: '#8a948a' },
+        { id: 'shotgun', name: 'M90 Shotgun', short: 'M90', kind: 'unsc', dmg: 1.8, rate: 36, mag: 6, reserve: 36, spread: .17, pellets: 8, cost: 1200, about: 'Eight pellets a shell: the room-clearer.', color: '#8d7a5c' },
+        { id: 'sniper', name: 'SRS99 Sniper', short: 'SRS99', kind: 'unsc', dmg: 12, rate: 55, mag: 4, reserve: 20, spread: .002, pellets: 1, scope: 2.2, cost: 1800, about: 'Four rounds, a scope and a very long reach.', color: '#6f7a72' },
+        { id: 'rocket', name: 'M41 SPNKR', short: 'SPNKR', kind: 'unsc', dmg: 16, rate: 72, mag: 2, reserve: 8, spread: .01, pellets: 1, projectile: 1, splash: 4.2, cost: 2400, about: 'Two rockets in the tube: a direct hit or a very bad afternoon.', color: '#5d6b52' },
+        { id: 'needler', name: 'Needler', short: 'NEDL', kind: 'covenant', dmg: 1.8, rate: 5, mag: 24, reserve: 96, spread: .03, pellets: 1, projectile: 1, homing: .55, supercombine: 7, superDmg: 16, cost: 1600, about: 'Covenant crystal shards that home; seven in one target detonate in a supercombine.', color: '#b46bff' },
+        { id: 'plasma', name: 'Plasma Rifle', short: 'PLSM', kind: 'covenant', dmg: 2.0, rate: 5, mag: 100, reserve: 0, spread: .04, pellets: 1, projectile: 1, splash: 1.6, overheat: 4.5, cost: 1100, about: 'Blue plasma bolts: no reload, but the coil overheats if you hold the trigger.', color: '#5fd0ff' },
+        { id: 'sword', name: 'Energy Sword', short: 'SWORD', kind: 'covenant', dmg: 14, rate: 26, mag: 100, reserve: 0, spread: 0, pellets: 1, melee: 1, reach: 3.2, lunge: 1, cost: 3000, about: 'A blade of plasma: no shots, a lunge, and a wide arc that ends a fight.', color: '#8ff4ff' }
     ];
+    A.weapon = (id, over) => Object.assign({}, A.WEAPONS.filter(w => w.id === id)[0] || A.WEAPONS[0], over || {});
     A.MISSIONS = [
         { name: 'Insertion', brief: 'Clear the compound and reach the extraction point.', goal: 'extract', size: 18, enemies: 7, intel: 0, guards: 3, find: ['pistol', 'rifle'], areas: ['Beach landing', 'Compound gate', 'Courtyard', 'Extraction'] },
         { name: 'Dark Hangar', brief: 'Eliminate the garrison. No survivors.', goal: 'kill', size: 20, enemies: 11, intel: 0, guards: 2, find: ['smg', 'shotgun'], areas: ['Truck yard', 'Hangar door', 'Flight deck', 'Rear exit'] },
-        { name: 'Black File', brief: 'Recover the intel briefcase, then extract.', goal: 'intel', size: 22, enemies: 13, intel: 1, guards: 2, find: ['rifle', 'smg'], areas: ['Perimeter fence', 'Office block', 'Records room', 'Rooftop'] },
-        { name: 'Last Light', brief: 'Fight through to the command post. Extract alive.', goal: 'extract', size: 24, enemies: 15, intel: 0, guards: 2, find: ['sniper', 'shotgun'], areas: ['Trenches', 'Motor pool', 'Command post', 'Helipad'] }
+        { name: 'Black File', brief: 'Recover the intel briefcase, then extract.', goal: 'intel', size: 22, enemies: 13, intel: 1, guards: 2, find: ['rifle', 'br'], areas: ['Perimeter fence', 'Office block', 'Records room', 'Rooftop'] },
+        { name: 'Last Light', brief: 'Fight through to the command post. Extract alive.', goal: 'extract', size: 24, enemies: 15, intel: 0, guards: 2, find: ['sniper', 'rocket'], areas: ['Trenches', 'Motor pool', 'Command post', 'Helipad'] }
     ];
-    /* Bmac's hand-to-hand list, in the spirit of 3D fighting: a limb per key, directions change the blow, a throw, and a combo
-     * that gets stronger while it keeps landing. Z = left hand, X = right leg. Up+Z uppercut (launches), Down+X low sweep
-     * (knocks down), Z+X throw. Used automatically while Bmac has no weapon - the campaign starts with his fists. */
+    /* Bmac's hand-to-hand list, built like a 3D fighting game's move book (Tekken-style): a limb per key, a direction that
+     * changes the blow, launchers that put a body in the air, a juggle that keeps hitting it there, a throw, a parry and a
+     * ten-hit string that chains off repeated Z presses. Every row is editable in the Arcade tab.
+     *   dmg      damage of the blow (before the combo scale)
+     *   reach    metres the blow covers        arc   radians either side of the facing
+     *   frames   how long the strike animation lasts
+     *   stun     ticks the target cannot act    launch  ticks the target spends in the air
+     *   low      the blow goes under a guard    knockdown  ends a block / drops the target
+     *   air      1 = this blow is meant for an airborne target (juggle)
+     * The ten-hit string runs jab -> straight -> hook -> elbow -> knee -> roundhouse -> low kick -> leg sweep -> uppercut ->
+     * 10-hit finisher while the Z presses keep landing inside cfg.comboWindow. */
     A.MELEE = {
-        jab: { name: 'Jab', key: 'Z', dmg: 2.6, reach: 2.2, arc: .55, frames: 9, stun: 0 },
-        cross: { name: 'Cross', key: 'Z again', dmg: 3.4, reach: 2.2, arc: .5, frames: 12, stun: 0 },
-        upper: { name: 'Uppercut', key: 'Up+Z', dmg: 5.4, reach: 2.1, arc: .6, frames: 18, stun: 45 },
-        kick: { name: 'Hook kick', key: 'X', dmg: 4.2, reach: 2.7, arc: .5, frames: 16, stun: 20 },
-        sweep: { name: 'Low sweep', key: 'Down+X', dmg: 3.4, reach: 2.7, arc: .7, frames: 18, stun: 55 },
-        throw: { name: 'Throw', key: 'Z+X', dmg: 9, reach: 1.6, arc: .9, frames: 26, stun: 70 },
-        launcher: { name: 'Knee launcher', key: 'Up+X', dmg: 3.2, reach: 2.4, arc: .5, frames: 20, stun: 0, launch: 46 },
-        low: { name: 'Low kick', key: 'Down+Z', dmg: 2.4, reach: 2.5, arc: .65, frames: 12, stun: 0, low: 1 }
+        jab: { name: 'Jab', key: 'Z', dmg: 2.2, reach: 2.2, arc: .55, frames: 9, stun: 0, about: 'Quick left hand: starts the string and keeps the target honest.' },
+        cross: { name: 'Straight', key: 'Z, Z', dmg: 2.9, reach: 2.3, arc: .5, frames: 11, stun: 0, about: 'A straight right behind the jab: the second hit of the ten-hit string.' },
+        hook: { name: 'Hook', key: 'Z, Z, Z', dmg: 3.4, reach: 2.1, arc: .52, frames: 13, stun: 10, about: 'A wide left hook that turns the target a little.' },
+        elbow: { name: 'Elbow Smash', key: 'Z x4', dmg: 3.8, reach: 1.9, arc: .46, frames: 15, stun: 24, about: 'Short, brutal elbow: stuns long enough to keep the string alive.' },
+        knee: { name: 'Knee Strike', key: 'Z x5', dmg: 3.1, reach: 2.0, arc: .48, frames: 14, stun: 0, launch: 34, about: 'Drives the knee up: lifts the target for a juggle.' },
+        kick: { name: 'Roundhouse', key: 'X', dmg: 4.2, reach: 2.8, arc: .5, frames: 16, stun: 20, about: 'Right leg, full turn: the big single hit.' },
+        low: { name: 'Low Kick', key: 'Down+Z', dmg: 2.4, reach: 2.5, arc: .65, frames: 12, stun: 0, low: 1, about: 'Goes under a guard and slows the target down.' },
+        sweep: { name: 'Leg Sweep', key: 'Down+X', dmg: 3.6, reach: 2.8, arc: .7, frames: 18, stun: 55, knockdown: 1, about: 'Takes the legs out: knocks the target down.' },
+        upper: { name: 'Uppercut', key: 'Up+Z', dmg: 5.4, reach: 2.1, arc: .6, frames: 18, stun: 45, launch: 46, about: 'Loads the body up and sends it airborne: a launcher.' },
+        launcher: { name: 'Knee Launcher', key: 'Up+X', dmg: 3.2, reach: 2.4, arc: .5, frames: 20, stun: 0, launch: 46, about: 'A jumping knee: the other launcher, straight into the juggle.' },
+        throw: { name: 'Suplex', key: 'Z+X', dmg: 9, reach: 1.7, arc: .9, frames: 26, stun: 70, knockdown: 1, about: 'Grab and suplex: the biggest single number in the move book.' },
+        parry: { name: 'Parry', key: 'C', dmg: 0, reach: 2.4, arc: .8, frames: 10, stun: 0, parry: 1, about: 'Catch the blow and open the target up; no damage on its own.' },
+        juggle: { name: 'Air Combo', key: 'Z on an airborne target', dmg: 2.2, reach: 2.2, arc: .62, frames: 8, stun: 0, air: 1, juggle: 1, about: 'The follow-up that keeps hitting a launched target where it hangs.' },
+        finisher: { name: '10-Hit Finisher', key: 'Z x10', dmg: 8, reach: 2.3, arc: .7, frames: 24, stun: 60, launch: 58, knockdown: 1, about: 'The last blow of the ten-hit string: a thunderous launch that ends the combo.' }
     };
+    /* the ten-hit string, in order: repeated Z presses walk down this list while the combo window is open */
+    A.MELEE_STRING = ['jab', 'cross', 'hook', 'elbow', 'knee', 'kick', 'low', 'sweep', 'upper', 'finisher'];
+    A.move = (id, over) => Object.assign({}, A.MELEE[id] || A.MELEE.jab, over || {});
     /* ---------------------------------------------------------------- armour abilities (Halo: Reach style) */
     /* One power per soldier, fired with Q and recharging on a timer. Every number here is the default; the Arcade tab
      * edits the chosen ability and the cooldown scale, and a project can ship its own list. */
@@ -800,6 +830,13 @@
         /* the strike list the game actually uses: A.MELEE with whatever the project changed in the Arcade tab */
         const MOVES = {};
         for (const id of Object.keys(A.MELEE)) MOVES[id] = Object.assign({}, A.MELEE[id], (C.melee && C.melee[id]) || {});
+        /* the arsenal the game actually uses: the engine table with whatever the project changed per weapon */
+        const WMERGED = {};
+        for (const w of A.WEAPONS) WMERGED[w.id] = Object.assign({}, w, (C.weapons && C.weapons[w.id]) || {});
+        const wep = id => WMERGED[id] || A.WEAPONS[0];
+        const comboWindow = () => Math.max(0, C.comboWindow == null ? 26 : +C.comboWindow || 0);
+        const comboScale = () => C.comboScale == null ? .2 : +C.comboScale || 0;
+        const juggleBonus = () => C.juggleBonus == null ? 1.6 : +C.juggleBonus || 1;
         /* the three perk slots this mission runs with (at most three, and only ids the engine knows) */
         const PERKS = (Array.isArray(C.perks) ? C.perks : []).filter(id => A.perk(id)).slice(0, 3);
         const hasPerk = id => PERKS.indexOf(id) >= 0;
@@ -852,7 +889,8 @@
                 en: [], eb: [], cool: 0, flash: 0, reload: 0, hurt: 0, grenades: 2, nade: null, round: 0, spawnLeft: 0, between: 120,
                 intel: false, hasIntel: !m.intel, lastC: false, lastX: false, lastV: false, msg: Z ? '' : m.brief, msgT: 200, pts: 0, brief: Z ? 0 : 150,
                 buyPad: { x: N / 2 + 2.5, y: N / 2 + .5 }, exit: { x: N - 2.5, y: N - 2.5 }, item: m.intel ? { x: N - 3.5, y: 2.5 } : null,
-                pickups: [], area: -1, height: 0, vz: 0, crouch: 0, block: 0, strike: 0, strikeId: '', butt: 0, combo: 0, comboT: 0, lastStrike: '', shake: 0, t: 0, tracers: [] };
+                pickups: [], area: -1, height: 0, vz: 0, crouch: 0, block: 0, strike: 0, strikeId: '', butt: 0, combo: 0, comboT: 0, chain: 0, lastStrike: '', lastMove: '', shake: 0, t: 0, tracers: [],
+                bolts: [], fx: [], heat: 0, overheat: 0, burstLeft: 0, burstGap: 0, scope: 0, lastScope: false, feed: [], hitMarker: 0 };
             s.shield = s.shieldMax;
             /* the armour ability and the killstreak ladder: fresh every mission, like the map */
             s.ability = A.ability(C.ability); s.abCd = 0; s.abT = 0; s.lastQ = false; s.lastR = false;
@@ -863,22 +901,24 @@
             s.hero = CA.hero ? CA.hero.name : ''; s.look = CA.hero;
             s.friends = [];
             CA.allies.forEach((look, i) => { const dx = 1.8 + i * 1.0, x = s.x + dx, y = s.y + .8, at = free(x, y) ? [x, y] : spawnPoint(2); s.friends.push({ x: at[0], y: at[1], hp: 100, max: 100, down: 0, cd: 26 + i * 14, hit: 0, name: look.name, look: look }); });
-            if (!Z) for (let i = 0; i < m.enemies; i++) { const [x, y] = spawnPoint(7); s.en.push({ x, y, hp: 3 + (mi > 1 ? 1 : 0), cd: 30 + Math.floor(r() * 60), type: 'soldier' }); }
+            /* soldiers come in three silhouettes: rifleman, heavy with bulkier armour, marksman with a hood and a long rifle */
+            if (!Z) for (let i = 0; i < m.enemies; i++) { const [x, y] = spawnPoint(7), st = ['grunt', 'heavy', 'marksman'][i % 3]; s.en.push({ x, y, hp: 3 + (mi > 1 ? 1 : 0), cd: 30 + Math.floor(r() * 60), type: 'soldier', style: st, gunId: st === 'marksman' ? 'sniper' : st === 'heavy' ? 'shotgun' : 'rifle' }); }
             /* guards wait at the insertion point with batons: the first area has to be won with Bmac's fists */
             if (!Z) for (let i = 0; i < (m.guards || 0); i++) { const [x, y] = nearStart(2.1 + i * .8); s.en.push({ x, y, hp: 4 + mi, cd: 20 + i * 12, type: 'guard' }); }
             if (!Z) s.total = m.enemies + (m.guards || 0);
             /* the first weapon is right there in the opening area; the rest are further into the mission */
-            if (!Z) (m.find || []).forEach((id, i) => { const W2 = A.WEAPONS.find(w => w.id === id); if (!W2) return; const [x, y] = i === 0 ? nearStart(1.6) : nearStart(3.4 + i * 1.4); s.pickups.push({ id: id, x: x, y: y, name: W2.name }); });
+            if (!Z) (m.find || []).forEach((id, i) => { const W2 = WMERGED[id]; if (!W2) return; const [x, y] = i === 0 ? nearStart(1.6) : nearStart(3.4 + i * 1.4); s.pickups.push({ id: id, x: x, y: y, name: W2.name }); });
             if (!Z && mi === A.MISSIONS.length - 1 && CA.boss) { let bx = s.exit.x - 1, by = s.exit.y - 1; if (!free(bx, by)) { const q = spawnPoint(4); bx = q[0]; by = q[1]; } s.en.push({ x: bx, y: by, hp: 26, max: 26, cd: 30, type: 'boss', name: CA.boss.name, look: CA.boss }); }
             W3 = null;
         };
         build();
         const armed = () => s.guns.length > 0;
-        const gun = () => armed() ? A.WEAPONS.find(w => w.id === s.guns[s.w].id) : A.FISTS;
+        const gun = () => armed() ? (WMERGED[s.guns[s.w].id] || A.FISTS) : A.FISTS;
         const say = (m, n) => { s.msg = m; s.msgT = n || 100; };
         const downed = e => {
-            if (hasPerk('scavenger') && !Z) for (const gg of s.guns) { const w4 = A.WEAPONS.filter(x => x.id === gg.id)[0] || A.FISTS; gg.reserve += w4.mag; }
-            award(); if (e.type === 'boss') { s.score += 1500; say((e.name || 'THE COMMANDER').toUpperCase() + ' IS DOWN', 160); return; } s.score += Z ? 60 : 100; };
+            if (hasPerk('scavenger') && !Z) for (const gg of s.guns) { const w4 = wep(gg.id) || A.FISTS; gg.reserve += w4.mag; }
+            award(); s.feed.push({ text: (armed() ? (gun().short || gun().name) : 'MELEE') + '   ' + (e.type === 'boss' ? (e.name || 'THE COMMANDER').toUpperCase() : e.type === 'zombie' ? 'INFECTED DOWN' : 'HOSTILE DOWN'), t: 300 }); if (s.feed.length > 4) s.feed.shift();
+            if (e.type === 'boss') { s.score += 1500; say((e.name || 'THE COMMANDER').toUpperCase() + ' IS DOWN', 160); return; } s.score += Z ? 60 : (C.killScore == null ? 100 : +C.killScore || 0); };
         const hurtFriend = (f, n) => { if (!f || f.down > 0) return; f.hp -= n; f.hit = 8; if (f.hp <= 0) { f.hp = 0; f.down = 900; say(f.name.toUpperCase() + ' IS DOWN', 90); } };
         /* shielded shooter style shields: they soak the hit first and recharge when you break contact */
         const hurt = (n, boom) => {
@@ -890,33 +930,98 @@
         };
         const addEnemy = (hp) => { const [x, y] = spawnPoint(8); s.en.push({ x, y, hp, cd: 0, type: 'zombie', sp: .018 + Math.min(.02, s.round * .0012) }); };
         const reloadNow = () => { if (!armed()) return; const g = s.guns[s.w], w = gun(); if (s.reload || g.mag >= w.mag || g.reserve <= 0) return; s.reload = 60; };
-        const fire = () => {
-            if (!armed()) return; const g = s.guns[s.w], w = gun(); if (s.cool > 0 || s.reload) return; if (g.mag <= 0) { reloadNow(); return; }
-            g.mag--; s.cool = w.rate; s.flash = 4;
-            for (let p = 0; p < w.pellets; p++) {
-                const a = s.a + (r() - .5) * w.spread * 2; let best = null;
-                for (const e of s.en) { if (e.hp <= 0) continue; const ang = Math.atan2(e.y - s.y, e.x - s.x), da = Math.abs(((ang - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI), d = dist(e.x, e.y, s.x, s.y); if (da < .11 / Math.max(.7, d / 4) + .03 && d < cast(ang) + .2 && (!best || d < best.d)) best = { e: e, d: d }; }
-                if (best) { best.e.hp -= w.dmg; s.pts += 10; s.score += 10; best.e.hit = 5; if (best.e.hp <= 0) { s.kills++; downed(best.e); if (!Z) s.guns.forEach(gg => { gg.reserve += Math.ceil((A.WEAPONS.find(w2 => w2.id === gg.id) || A.FISTS).mag / 2); }); } }
-            }
-            const tx = Math.cos(s.a), tz = Math.sin(s.a), hit = s.en.find(e => e.hp > 0 && Math.hypot(e.x - s.x, e.y - s.y) < cast(s.a) + .2 && Math.abs(((Math.atan2(e.y - s.y, e.x - s.x) - s.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < .075);
-            const len = hit ? Math.hypot(hit.x - s.x, hit.y - s.y) : Math.min(7, cast(s.a));
+        /* ---- damage, splash, projectiles: one place, so every weapon behaves the same way ---- */
+        const damageEnemy = (e, n) => {
+            if (!e || e.hp <= 0) return;
+            const pts = C.hitScore == null ? 10 : +C.hitScore || 0; e.hp -= n; s.pts += pts; s.score += pts; e.hit = 5; s.hitMarker = 9;
+            if (e.hp <= 0) { s.kills++; downed(e); if (!Z) s.guns.forEach(gg => { gg.reserve += Math.ceil((wep(gg.id) || A.FISTS).mag / 2); }); }
+        };
+        /* a blast: everything inside the radius takes less the further out it stands, and so does Bmac */
+        const blast = (x, y, rad, dmg, color) => {
+            for (const e of s.en) { if (e.hp <= 0) continue; const d = dist(e.x, e.y, x, y); if (d < rad) damageEnemy(e, dmg * (1 - .35 * d / rad)); }
+            if (dist(s.x, s.y, x, y) < rad * .8) hurt(dmg * .25, true);
+            for (let i = 0; i < 10; i++) { const a2 = i / 10 * Math.PI * 2, sp = .04 + r() * .05; s.fx.push({ x: x, y: y, z: .25 + r() * .6, vx: Math.cos(a2) * sp, vy: Math.sin(a2) * sp, vz: .03 + r() * .04, t: 22 + (r() * 12 | 0), c: color || '#ffb35a' }); }
+            s.flash = 7; s.shake = Math.max(s.shake, 8);
+        };
+        /* a hitscan bullet (or a shotgun pellet): traces along the aim and hits the first body inside the cone */
+        const hitscan = (w, spread) => {
+            const a = s.a + (r() - .5) * spread * 2; let best = null;
+            for (const e of s.en) { if (e.hp <= 0) continue; const ang = Math.atan2(e.y - s.y, e.x - s.x), da = Math.abs(((ang - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI), d = dist(e.x, e.y, s.x, s.y); if (da < .11 / Math.max(.7, d / 4) + .03 && d < cast(ang) + .2 && (!best || d < best.d)) best = { e: e, d: d }; }
+            if (best) damageEnemy(best.e, w.dmg);
+            const tx = Math.cos(a), tz = Math.sin(a), len = best ? best.d : Math.min(7, cast(a));
             s.tracers.push({ x0: s.x + tx * .45, y0: 1.18, z0: s.y + tz * .45, x1: s.x + tx * len, y1: 1.18, z1: s.y + tz * len, t: 3 });
+            return best;
+        };
+        /* the energy sword: a lunge and a wide arc, no bullets */
+        const swordSlash = w => {
+            const lunge = (C.swordLunge == null ? 1 : +C.swordLunge || 0) * (w.lunge || 0);
+            if (lunge > 0) { const lx = s.x + Math.cos(s.a) * .75 * lunge, ly = s.y + Math.sin(s.a) * .75 * lunge; if (free(lx, ly, PLAYER_R)) { s.x = lx; s.y = ly; } }
+            let hit = false;
+            for (const e of s.en) { if (e.hp <= 0) continue; const d = dist(e.x, e.y, s.x, s.y); if (d > (w.reach || 3.2)) continue; const ang = Math.atan2(e.y - s.y, e.x - s.x), da = Math.abs(((ang - s.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (da > .95) continue;
+                damageEnemy(e, w.dmg); e.stun = Math.max(e.stun || 0, 30); hit = true; }
+            s.flash = 4; s.shake = Math.max(s.shake, hit ? 9 : 3);
+            for (let i = 0; i < 6; i++) s.fx.push({ x: s.x + Math.cos(s.a) * (1 + r()), y: s.y + Math.sin(s.a) * (1 + r()), z: .9 + r() * .5, vx: 0, vy: 0, vz: .01, t: 12, c: '#9ff6ff' });
+            if (hit) say('ENERGY SWORD', 40);
+        };
+        /* one shot, whatever the weapon does: pellets, a flying rocket, homing needles, a plasma bolt, or the blade */
+        const fireOne = w => {
+            if (w.melee) { swordSlash(w); return; }
+            if (w.projectile) {
+                const sp = w.kind === 'covenant' ? .34 : (w.id === 'rocket' ? .46 : .5);
+                s.bolts.push({ x: s.x + Math.cos(s.a) * .55, y: s.y + Math.sin(s.a) * .55, vx: Math.cos(s.a) * sp, vy: Math.sin(s.a) * sp, life: 110, dmg: w.dmg, splash: w.splash || 0, homing: w.homing || 0, supercombine: w.supercombine || 0, superDmg: w.superDmg || 0, needle: w.supercombine ? 1 : 0, color: w.color || (w.kind === 'covenant' ? '#8fd8ff' : '#ffc46a'), splashColor: w.kind === 'covenant' ? '#8fdcff' : '#ffb35a' });
+                s.flash = 3; return;
+            }
+            for (let p = 0; p < (w.pellets || 1); p++) hitscan(w, w.spread || 0);
+            s.flash = 4;
+            /* brass out of the ejection port, so the gun feels like it is firing */
+            if (!w.melee) s.fx.push({ x: s.x + Math.cos(s.a) * .5 - Math.sin(s.a) * .25, y: s.y + Math.sin(s.a) * .5 + Math.cos(s.a) * .25, z: 1.25, vx: -Math.sin(s.a) * .03, vy: Math.cos(s.a) * .03, vz: .02, t: 18, c: '#d8b25a' });
+        };
+        const fire = () => {
+            if (!armed()) return; const g = s.guns[s.w], w = gun();
+            if (s.reload || s.overheat > 0) return;
+            if (w.melee) { if (s.cool > 0) return; g.mag = Math.max(0, g.mag - 1); s.cool = w.rate; fireOne(w); return; }
+            if (s.cool > 0 || s.burstLeft > 0) return; if (g.mag <= 0) { reloadNow(); return; }
+            const shots = Math.max(1, Math.min(g.mag, w.burst || 1));
+            g.mag -= shots; s.cool = w.rate; s.burstLeft = Math.max(0, shots - 1); s.burstGap = 3;
+            fireOne(w);
+            if (w.overheat) { s.heat = (s.heat || 0) + w.overheat; if (s.heat >= 100) { s.heat = 100; s.overheat = 90; s.burstLeft = 0; say('PLASMA COIL OVERHEATED', 60); } }
         };
         /* a landed strike: limbs from A.MELEE, a combo multiplier while the chain keeps landing, a throw at close range */
         const meleeHit = id => {
-            const Mv = MOVES[id]; let hit = false;
+            const Mv = MOVES[id] || MOVES.jab; let hit = false; const prior = s.comboT > 0;
             for (const e of s.en) { if (e.hp <= 0) continue; const d = dist(e.x, e.y, s.x, s.y); if (d > Mv.reach) continue; const ang = Math.atan2(e.y - s.y, e.x - s.x), da = Math.abs(((ang - s.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (da > Mv.arc) continue;
-                const jug = (e.air || 0) > 0 ? 1.6 : 1;   /* a target still in the air takes the juggle bonus */
-                e.hp -= Mv.dmg * (1 + Math.min(4, s.combo) * .2) * jug; e.hit = 8; e.stun = Math.max(e.stun || 0, Mv.stun);
-                if (Mv.launch) e.air = Mv.launch; hit = true; s.shake = 6; if (e.hp <= 0) { s.kills++; downed(e); } }
-            if (hit) { s.combo++; s.comboT = 48; s.score += 15 * s.combo; if (s.combo >= 3) say(s.combo + ' HIT COMBO', 60); }
+                if (Mv.parry) { e.stun = Math.max(e.stun || 0, 40); hit = true; continue; }        /* a parry opens the target up; it does no damage itself */
+                const jug = (e.air || 0) > 0 ? juggleBonus() : 1;   /* a target still in the air takes the juggle bonus */
+                let n = Mv.dmg * (1 + Math.min(4, s.combo) * comboScale()) * jug;
+                if (Mv.air && (e.air || 0) <= 0) n *= .5;           /* the air combo is a juggle tool, so it is weak on a standing target */
+                e.hp -= n; e.hit = 8; e.stun = Math.max(e.stun || 0, Mv.stun || 0);
+                if (Mv.launch) e.air = Mv.launch;
+                if (Mv.knockdown) e.air = Math.max(e.air || 0, 10);
+                hit = true; s.shake = Math.max(s.shake, Mv.launch ? 9 : 6);
+                if (e.hp <= 0) { s.kills++; downed(e); } }
+            if (hit) {
+                s.combo++; s.comboT = comboWindow(); s.score += (C.comboScore == null ? 15 : +C.comboScore || 0) * s.combo; s.lastMove = Mv.name;
+                /* walk down the ten-hit string: the landed move decides the next one, and the finisher loops back to the jab */
+                const at = A.MELEE_STRING.indexOf(id);
+                s.chain = (at >= 0 && (s.stringing || id === 'jab')) ? (at + 1) % A.MELEE_STRING.length : 0;
+                if (s.combo >= 3) say(s.combo + ' HIT COMBO', 60);
+            } else s.chain = 0;
         };
         const strike = k => {
             if (s.strike > 0) return;
             const up = !!k.ArrowUp, down = !!k.ArrowDown, both = !!k.z && !!k.x;
-            let id = both ? 'throw' : k.z ? (up ? 'upper' : down ? 'low' : (s.lastStrike === 'jab' && s.comboT > 0 ? 'cross' : 'jab')) : (up ? 'launcher' : down ? 'sweep' : 'kick');
+            const airborne = s.en.some(e => e.hp > 0 && (e.air || 0) > 0 && dist(e.x, e.y, s.x, s.y) < 2.4);
+            let id, stringing = 0;
+            if (both) id = 'throw';
+            else if (k.z) {
+                if (up) id = 'upper'; else if (down) id = 'low';
+                else if (s.block) id = 'parry';
+                else if (s.comboT > 0 && (s.chain || 0) > 0) { id = A.MELEE_STRING[Math.min(s.chain, A.MELEE_STRING.length - 1)]; stringing = 1; }
+                else if (airborne) id = 'juggle';       /* a launched body gets juggled, not strung */
+                else id = 'jab';
+            } else { if (up) id = 'launcher'; else if (down) id = 'sweep'; else id = airborne ? 'juggle' : 'kick'; }
             if (id === 'throw' && !s.en.some(e => e.hp > 0 && dist(e.x, e.y, s.x, s.y) < 1.7)) id = 'jab';
-            s.strike = (MOVES[id] || MOVES.jab).frames; s.strikeId = id; meleeHit(id); s.lastStrike = id;
+            s.stringing = stringing; s.strike = (MOVES[id] || MOVES.jab).frames; s.strikeId = id; meleeHit(id); s.lastStrike = id;
         };
         /* shielded shooter melee: a rifle butt when you have a gun, heavy and short, knocking the target out of the fight for a moment */
         const butt = () => { if (s.butt > 0) return; s.butt = 26; let hit = false; for (const e of s.en) { if (e.hp <= 0) continue; const d = dist(e.x, e.y, s.x, s.y), ang = Math.atan2(e.y - s.y, e.x - s.x), da = Math.abs(((ang - s.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (d < 2.1 && da < .6) { e.hp -= 7; e.hit = 8; e.stun = Math.max(e.stun || 0, 30); hit = true; s.shake = 8; if (e.hp <= 0) { s.kills++; downed(e); } } } if (hit) { s.score += 25; say('MELEE', 40); } };
@@ -944,7 +1049,7 @@
             else if (id === 'dogs') { for (let d3 = 0; d3 < 3; d3++) { const [ex, ey] = spawnPoint(3); s.friends.push({ x: ex, y: ey, hp: 60, max: 60, down: 0, cd: 10 + d3 * 6, hit: 0, name: 'DOG ' + (d3 + 1), dog: 1, look: { top: '#6a4a2a', skin: '#8a6a3a', hair: '#3a2a1a', pants: '#4a3a22' } }); } }
             else if (id === 'care') {
                 s.grenades = Math.min(4, s.grenades + 1);
-                const w2 = A.WEAPONS[Math.min(A.WEAPONS.length - 1, 1 + Math.floor(r() * (A.WEAPONS.length - 1)))];
+                const w2 = A.WEAPONS[Math.min(A.WEAPONS.length - 1, 1 + Math.floor(r() * (A.WEAPONS.length - 1)))];   /* the care package drops a random gun, never the sword */
                 s.guns.push({ id: w2.id, mag: w2.mag, reserve: w2.reserve }); s.w = s.guns.length - 1;
                 say('CARE PACKAGE: ' + w2.name.toUpperCase(), 120); return;
             }
@@ -979,6 +1084,73 @@
                 for (const e of s.en) if (e.hp > 0) { const ang2 = Math.atan2(e.y - s.y, e.x - s.x), da2 = ((ang2 - s.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI; if (Math.abs(da2) < 1.3) g.fillRect(W / 2 + da2 * 96, 22, 2, 2); }
             }
         };
+        /* ---- the modern-warfare HUD: compass with an objective marker, objective text, kill feed, ammo block, segmented
+         * health and shield, a hit marker, a scope, a light vignette. One function for the 3D frame and the 2D fallback. */
+        const codHud = g => {
+            const gn = armed() ? s.guns[s.w] : null, wp = gun();
+            const diff = a2 => ((a2 - s.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+            /* vignette + the red edges of taking fire */
+            if (g.createRadialGradient) { try { const rg = g.createRadialGradient(W / 2, H / 2, H * .32, W / 2, H / 2, H * .82); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(6,8,6,.46)'); g.fillStyle = rg; g.fillRect(0, 0, W, H); } catch (e) {} }
+            if (s.hurt > 0 || s.hp < 30) { const a2 = Math.max(s.hurt / 26, s.hp < 30 ? .28 : 0); g.fillStyle = 'rgba(120,10,8,' + Math.min(.45, a2) + ')'; g.fillRect(0, 0, W, 7); g.fillRect(0, H - 7, W, 7); g.fillRect(0, 0, 6, H); g.fillRect(W - 6, 0, 6, H); }
+            /* scope: the sniper's tunnel with range lines */
+            if (s.scope) {
+                g.fillStyle = 'rgba(0,0,0,.85)'; g.fillRect(0, 0, W, H / 2 - 44); g.fillRect(0, H / 2 + 44, W, H / 2 - 44); g.fillRect(0, H / 2 - 44, W / 2 - 66, 88); g.fillRect(W / 2 + 66, H / 2 - 44, W / 2 - 66, 88);
+                g.strokeStyle = 'rgba(198,214,196,.4)'; g.lineWidth = 1; g.beginPath(); g.moveTo(W / 2 - 66, H / 2); g.lineTo(W / 2 + 66, H / 2); g.moveTo(W / 2, H / 2 - 44); g.lineTo(W / 2, H / 2 + 44); g.stroke();
+                for (let i = 1; i < 4; i++) { g.fillStyle = 'rgba(198,214,196,.35)'; g.fillRect(W / 2 - 40 + i * 20, H / 2 - 2, 1, 4); }
+            } else {
+                g.strokeStyle = s.hitMarker > 0 ? '#ffd9c2' : 'rgba(232,240,230,.85)'; g.lineWidth = 1; g.beginPath();
+                g.moveTo(W / 2 - 8, H / 2); g.lineTo(W / 2 - 3, H / 2); g.moveTo(W / 2 + 3, H / 2); g.lineTo(W / 2 + 8, H / 2); g.moveTo(W / 2, H / 2 - 8); g.lineTo(W / 2, H / 2 - 3); g.moveTo(W / 2, H / 2 + 3); g.lineTo(W / 2, H / 2 + 8); g.stroke();
+            }
+            /* the hit marker: four ticks that flash when a shot lands */
+            if (s.hitMarker > 0) { g.strokeStyle = '#ffe6d0'; g.lineWidth = 2; g.beginPath(); g.moveTo(W / 2 - 7, H / 2 - 7); g.lineTo(W / 2 - 3, H / 2 - 3); g.moveTo(W / 2 + 7, H / 2 - 7); g.lineTo(W / 2 + 3, H / 2 - 3); g.moveTo(W / 2 - 7, H / 2 + 7); g.lineTo(W / 2 - 3, H / 2 + 3); g.moveTo(W / 2 + 7, H / 2 + 7); g.lineTo(W / 2 + 3, H / 2 + 3); g.stroke(); }
+            /* compass strip with the objective marker and, with a UAV, the enemy blips */
+            const cw = 168, head = ((s.a * 180 / Math.PI) % 360 + 360) % 360;
+            g.fillStyle = 'rgba(12,14,10,.62)'; g.fillRect(W / 2 - cw / 2, 0, cw, 10);
+            g.fillStyle = 'rgba(206,190,150,.4)'; g.fillRect(W / 2 - cw / 2, 10, cw, 1);
+            for (let d = -75; d <= 75; d += 15) { const tick = ((Math.round(head + d) % 90) + 90) % 90 < 8, x = W / 2 + d * (cw / 168); g.fillStyle = tick ? '#e6dcc0' : 'rgba(198,188,158,.4)'; g.fillRect(x, tick ? 1 : 3, 1, tick ? 8 : 4); }
+            for (const [lbl, ang] of [['N', 0], ['E', 90], ['S', 180], ['W', 270]]) { const dd = ((ang - head + 540) % 360) - 180; if (Math.abs(dd) < 74) fillText(g, lbl, W / 2 + dd * (cw / 168), 9, '#e6dcc0', 7, 'center'); }
+            const goal = Z ? null : (!s.hasIntel && s.item ? s.item : s.exit);
+            if (goal) { const dd = diff(Math.atan2(goal.y - s.y, goal.x - s.x)) * 180 / Math.PI; if (Math.abs(dd) < 74) { const x = W / 2 + dd * (cw / 168); g.fillStyle = '#ffd24a'; g.beginPath(); g.moveTo(x, 11); g.lineTo(x - 3, 15); g.lineTo(x + 3, 15); g.fill(); } }
+            if (s.uav > 0) { g.fillStyle = '#7f8'; for (const e of s.en) if (e.hp > 0) { const dd = diff(Math.atan2(e.y - s.y, e.x - s.x)) * 180 / Math.PI; if (Math.abs(dd) < 74) g.fillRect(W / 2 + dd * (cw / 168) - 1, 12, 2, 2); } }
+            /* objective (top left) and score + kill feed (top right) */
+            fillText(g, Z ? 'SURVIVE  ROUND ' + s.round + '/' + C.rounds : 'M' + (mi + 1) + '  ' + A.MISSIONS[mi].name.toUpperCase(), 4, 10, '#e8e0c4', 8);
+            const areaNm = Z ? '' : ((A.MISSIONS[mi].areas || [])[s.area] || '').toUpperCase();
+            if (areaNm) fillText(g, areaNm, 4, 20, 'rgba(214,204,170,.8)', 7);
+            fillText(g, 'SCORE ' + s.score, W - 4, 12, '#e8e0c4', 8, 'right');
+            s.feed.slice(-3).forEach((f, i) => fillText(g, f.text, W - 4, 26 + i * 9, 'rgba(232,224,196,' + Math.min(1, f.t / 90).toFixed(2) + ')', 7, 'right'));
+            /* health and shield, segmented, bottom left */
+            g.fillStyle = 'rgba(10,12,10,.5)'; g.fillRect(4, H - 33, 112, 29);
+            for (let i = 0; i < 10; i++) { const on = s.hp > i * 10; g.fillStyle = on ? (s.hp < 30 ? '#cf5a38' : '#d2c9a6') : 'rgba(70,72,62,.6)'; g.fillRect(8 + i * 8.6, H - 28, 6.6, 7); }
+            g.fillStyle = '#2c302c'; g.fillRect(8, H - 17, 72, 3); g.fillStyle = '#86c8dc'; g.fillRect(8, H - 17, 72 * clamp(s.shield / s.shieldMax, 0, 1), 3);
+            fillText(g, 'HP ' + Math.max(0, Math.round(s.hp)) + (armed() ? '' : '  FISTS'), 8, H - 22, '#e8e0c4', 7);
+            /* ammo block, bottom right */
+            if (gn) {
+                g.fillStyle = 'rgba(10,12,10,.5)'; g.fillRect(W - 118, H - 33, 114, 29);
+                fillText(g, (wp.short || wp.name).toUpperCase(), W - 114, H - 24, '#b9b298', 7);
+                fillText(g, String(gn.mag), W - 56, H - 7, gn.mag <= Math.max(1, wp.mag * .25) ? '#ff7d58' : '#f2ecd4', 18, 'right');
+                fillText(g, '/ ' + (wp.reserve ? gn.reserve : '--'), W - 8, H - 7, '#a8a490', 8, 'right');
+                if (s.reload) { g.fillStyle = '#3a3c34'; g.fillRect(W - 114, H - 19, 44, 3); g.fillStyle = '#d8c89a'; g.fillRect(W - 114, H - 19, 44 * clamp(1 - s.reload / 60, 0, 1), 3); }
+                if (wp.overheat) { g.fillStyle = '#2a2a30'; g.fillRect(W - 114, H - 19, 44, 3); g.fillStyle = s.overheat > 0 ? '#ff6a3a' : '#5fd0ff'; g.fillRect(W - 114, H - 19, 44 * clamp((s.heat || 0) / 100, 0, 1), 3); }
+                if (gn.mag <= 0 && gn.reserve <= 0) fillText(g, 'NO AMMO  X RELOAD', W - 60, H - 39, '#ff7d58', 7, 'center');
+            } else fillText(g, 'Z JAB  X KICK  C BLOCK  Z+X SUPLEX', W - 8, H - 22, 'rgba(224,214,184,.9)', 7, 'right');
+            milHud(g);
+            if (s.friends.length) fillText(g, s.friends.map(f => f.name.toUpperCase() + (f.down > 0 ? ':DOWN' : ':' + Math.max(0, Math.round(f.hp)))).join('  '), 4, 32, '#9fe', 7);
+            if (s.combo >= 2 && s.comboT > 0) { fillText(g, s.combo + ' HIT COMBO', W - 6, 62, '#ffd24a', 10, 'right'); if (s.lastMove) fillText(g, s.lastMove.toUpperCase(), W - 6, 72, 'rgba(232,214,160,.8)', 7, 'right'); }
+            if (s.msgT > 0 && s.msg) fillText(g, s.msg, W / 2, 54, '#ffe14a', 9, 'center');
+            const boss = s.en.find(e => e.type === 'boss' && e.hp > 0); if (boss) { g.fillStyle = '#300'; g.fillRect(W / 2 - 50, 34, 100, 4); g.fillStyle = '#e04a3a'; g.fillRect(W / 2 - 50, 34, 100 * clamp(boss.hp / (boss.max || 26), 0, 1), 4); }
+            if (s.brief > 0) { g.fillStyle = 'rgba(0,0,0,.78)'; g.fillRect(20, 60, W - 40, 90); fillText(g, 'MISSION ' + (mi + 1) + ': ' + A.MISSIONS[mi].name.toUpperCase(), W / 2, 84, '#e8d9a8', 11, 'center'); fillText(g, A.MISSIONS[mi].brief, W / 2, 106, '#fff', 8, 'center'); fillText(g, 'PRESS FIRE', W / 2, 136, '#9aa', 8, 'center'); }
+            /* the move book (hold H), so a player can read the whole hand-to-hand list in game */
+            if (s.showMoves) {
+                g.fillStyle = 'rgba(8,10,8,.86)'; g.fillRect(26, 34, W - 52, H - 84);
+                fillText(g, 'MOVE LIST', W / 2, 48, '#e8d9a8', 11, 'center');
+                let yy = 62;
+                for (const id of Object.keys(MOVES)) {
+                    const Mv = MOVES[id]; fillText(g, Mv.name.toUpperCase(), 36, yy, '#f0e8cc', 8); fillText(g, Mv.key, W - 36, yy, 'rgba(214,204,170,.8)', 8, 'right'); yy += 10;
+                    if (yy > H - 66) break;
+                }
+                fillText(g, 'JAB -> STRAIGHT -> HOOK -> ELBOW -> KNEE -> ROUNDHOUSE -> LOW -> SWEEP -> UPPERCUT -> FINISHER', W / 2, H - 56, '#ffd24a', 7, 'center');
+            }
+        };
         /* ---- 3D renderer: the same map, cast and rules, drawn as a textured first-person world ----
          * The browser and PC builds have NR3D; the headless tests keep the old flat draw as a stub-safe fallback. */
         const TEX = {};
@@ -1009,25 +1181,209 @@
             return { N, list: out, sky };
         };
         const C3 = (c, fb) => Array.isArray(c) ? c : (typeof c === 'string' && root.NR3D && root.NR3D.hex ? root.NR3D.hex(c) : (fb || [150, 150, 150]));
+        /* ---- one soldier, built like a soldier and not like a stack of crates ----------------------------------
+         * Round tapered limbs with elbows and knees, a V-shaped chest under a plate carrier, a shaped head under a helmet
+         * with a brim and rails, gloves, boots, knee pads, a pack and a sling. ~7.5 heads tall, ~0.28 as wide as it is high.
+         * kind changes the silhouette: grunt / heavy / marksman / guard / boss / zombie. */
+        const MILPAL = { gear: [52, 52, 48], gear2: [38, 40, 38], boot: [32, 29, 25], glove: [46, 43, 38], visor: [22, 28, 32], rail: [30, 32, 34], pouch: [64, 60, 48], blood: [122, 26, 24] };
+        const drawGunModel = (px, py, pz, ny, id, sc) => {
+            const fx = Math.sin(ny), fz = Math.cos(ny), rx = Math.cos(ny), rz = -Math.sin(ny), S = sc || 1;
+            const at = (s2, u, f) => [px + rx * s2 * S + fx * f * S, py + u * S, pz + rz * s2 * S + fz * f * S];
+            const w = id ? (WMERGED[id] || A.WEAPONS[0]) : null, kind = w ? w.kind : 'unsc';
+            const darkG = kind === 'covenant' ? [58, 50, 78] : [40, 42, 44], trim = kind === 'covenant' ? [120, 92, 176] : [30, 31, 33];
+            if (!w) return;
+            if (w.melee) {
+                /* the energy sword: a glowing two-pronged blade */
+                R3.limb(at(0, .02, .12), at(0, .07, .62), .022, .012, [90, 210, 235], 4);
+                R3.limb(at(-.06, .05, .5), at(-.035, .1, 1.0), .014, .006, [175, 246, 255], 3);
+                R3.limb(at(.06, .05, .5), at(.035, .1, 1.0), .014, .006, [175, 246, 255], 3);
+                R3.box(at(0, -.02, .02)[0], at(0, -.02, .02)[1], at(0, -.02, .02)[2], .05 * S, .07 * S, .07 * S, [56, 60, 64], ny);
+                return;
+            }
+            if (id === 'rocket') {
+                R3.limb(at(0, .03, -.12), at(0, .05, .9), .075, .075, [70, 78, 60], 6);
+                R3.limb(at(.05, .12, .12), at(.05, .12, .30), .045, .045, [38, 42, 38], 5);
+                R3.limb(at(-.05, .12, .12), at(-.05, .12, .30), .045, .045, [38, 42, 38], 5);
+                R3.box(at(0, .1, .95)[0], at(0, .1, .95)[1], at(0, .1, .95)[2], .07 * S, .07 * S, .07 * S, [52, 56, 48], ny);
+                return;
+            }
+            if (id === 'sniper') {
+                R3.limb(at(0, .02, -.05), at(0, .035, .78), .028, .022, [46, 52, 48], 5);
+                R3.limb(at(0, .08, .12), at(0, .08, .5), .034, .034, [26, 28, 28], 5);
+                R3.box(at(0, .13, .18)[0], at(0, .13, .18)[1], at(0, .13, .18)[2], .05 * S, .05 * S, .16 * S, [30, 34, 30], ny);
+                R3.box(at(0, -.03, .12)[0], at(0, -.03, .12)[1], at(0, -.03, .12)[2], .045 * S, .1 * S, .06 * S, [34, 36, 34], ny);
+                return;
+            }
+            if (id === 'shotgun') {
+                R3.limb(at(0, .02, 0), at(0, .03, .62), .034, .03, [52, 46, 36], 5);
+                R3.limb(at(0, -.02, .12), at(0, -.02, .45), .036, .032, [44, 40, 32], 5);
+                R3.box(at(0, .01, -.12)[0], at(0, .01, -.12)[1], at(0, .01, -.12)[2], .05 * S, .075 * S, .2 * S, [64, 54, 40], ny);
+                return;
+            }
+            /* rifles, SMGs, pistols and the Covenant guns share a body with their own proportions and colour */
+            const len = id === 'pistol' ? .28 : id === 'smg' ? .5 : id === 'br' ? .74 : id === 'needler' ? .46 : id === 'plasma' ? .5 : .66;
+            const rad = id === 'pistol' ? .026 : id === 'smg' ? .027 : .03;
+            const glow = kind === 'covenant' ? (id === 'needler' ? [198, 120, 255] : [96, 208, 255]) : null;
+            R3.limb(at(0, .02, 0), at(0, .03, len), rad, rad * .8, glow || darkG, 6);
+            R3.box(at(0, -.055, len * .45)[0], at(0, -.055, len * .45)[1], at(0, -.055, len * .45)[2], rad * 2 * S, .11 * S, .07 * S, trim, ny);   /* magazine */
+            R3.box(at(0, -.03, -.06)[0], at(0, -.03, -.06)[1], at(0, -.03, -.06)[2], rad * 2.2 * S, .075 * S, .16 * S, glow || trim, ny);          /* receiver / stock */
+            if (id === 'br' || id === 'sniper') R3.box(at(0, .085, len * .35)[0], at(0, .085, len * .35)[1], at(0, .085, len * .35)[2], .045 * S, .05 * S, .16 * S, [22, 24, 24], ny); /* optic */
+            if (glow) R3.sphere(at(0, .03, len * .55)[0], at(0, .03, len * .55)[1], at(0, .03, len * .55)[2], .05 * S, glow, 2, 5);
+        };
         const drawFigure = (e, L, o) => {
             o = o || {}; const x = e.x, z = e.y, sc = o.scale || 1, dead = !!o.dead, look = L || {};
             const face = o.face == null ? Math.atan2(s.y - z, s.x - x) : o.face, ny = Math.PI / 2 - face;
             const fx = Math.sin(ny), fz = Math.cos(ny), rx = Math.cos(ny), rz = -Math.sin(ny);
-            const skin = C3(look.skin, [210, 170, 128]), top = C3(look.top, [100, 112, 88]), pants = C3(look.pants, [55, 62, 72]), hair = C3(look.hair, [45, 35, 26]);
-            const hit = o.hit > 0, body = hit ? [245, 238, 220] : top;
-            if (dead) { R3.shadow(x, .02, z, .6 * sc, .3); R3.box(x, .08, z, .54 * sc, .2 * sc, 1.2 * sc, pants, ny); R3.sphere(x + fx * .48 * sc, .18, z + fz * .48 * sc, .18 * sc, skin, 3, 6, .18 * sc, .16 * sc); return; }
-            R3.shadow(x, .02, z, .42 * sc, .32);
-            const walk = (o.moving === false ? 0 : Math.sin((s.t || 0) * .25 + x * 7) * .2);
-            for (const sg of [-1, 1]) { const hx = x + rx * .13 * sc * sg, hz = z + rz * .13 * sc * sg; R3.limb([hx, .86 * sc, hz], [hx + fx * walk * sg, .07, hz + fz * walk * sg], .09 * sc, .07 * sc, pants, 4); }
-            R3.box(x, .55 * sc, z, .5 * sc, .56 * sc, .3 * sc, body, ny);
-            R3.box(x, .64 * sc, z, .54 * sc, .28 * sc, .34 * sc, hit ? body : root.NR3D.shade(top, .78), ny);
-            R3.sphere(x, 1.37 * sc, z, .19 * sc, skin, 3, 6, .21 * sc, .2 * sc);
-            R3.sphere(x, 1.45 * sc, z, .19 * sc, hair, 3, 6, .1 * sc, .19 * sc);
-            if (o.helmet !== false) R3.sphere(x, 1.46 * sc, z, .205 * sc, C3(o.helmet, [64, 70, 64]), 3, 6, .11 * sc, .2 * sc);
-            for (const sg of [-1, 1]) { const sx = x + rx * .27 * sc * sg, sz = z + rz * .27 * sc * sg, hx = x + rx * .23 * sc * sg + fx * .34 * sc, hz = z + rz * .23 * sc * sg + fz * .34 * sc; R3.limb([sx, 1.12 * sc, sz], [hx, (o.aim ? 1.0 : .82) * sc, hz], .065 * sc, .055 * sc, body, 4); R3.sphere(hx, (o.aim ? 1.0 : .82) * sc, hz, .07 * sc, skin, 2, 4); }
-            if (o.gun) { const hx = x + rx * .23 * sc + fx * .38 * sc, hz = z + rz * .23 * sc + fz * .38 * sc; R3.limb([hx, 1.0 * sc, hz], [hx + fx * .64 * sc, 1.0 * sc, hz + fz * .64 * sc], .035 * sc, .028 * sc, [38, 40, 43], 4); R3.box(hx + fx * .34 * sc, .93 * sc, hz + fz * .34 * sc, .06 * sc, .16 * sc, .15 * sc, [28, 29, 32], ny); }
-            if (o.baton) { const hx = x + rx * .24 * sc + fx * .35 * sc, hz = z + rz * .24 * sc + fz * .35 * sc; R3.limb([hx, 1.0 * sc, hz], [hx + fx * .8 * sc, 1.0 * sc, hz + fz * .8 * sc], .035 * sc, .025 * sc, [28, 28, 30], 4); }
-            if (o.boss) { R3.box(x, 1.2 * sc, z, .56 * sc, .08 * sc, .36 * sc, [145, 42, 42], ny); }
+            const skin = C3(look.skin, [206, 168, 128]), top = C3(look.top, [104, 112, 88]), pants = C3(look.pants, [58, 62, 70]);
+            const hit = o.hit > 0, body = hit ? [238, 232, 216] : top, gear = hit ? body : MILPAL.gear, gear2 = hit ? body : MILPAL.gear2;
+            const kind = o.kind || 'grunt', heavy = kind === 'heavy' || kind === 'boss', marksman = kind === 'sniper', guard = kind === 'guard', zom = kind === 'zombie', boss = kind === 'boss';
+            const bulk = (heavy ? 1.14 : marksman ? .95 : 1) * (zom ? .92 : 1);
+            const P = (side, y, fwd) => [x + rx * side * sc + fx * fwd * sc, y * sc, z + rz * side * sc + fz * fwd * sc];
+            const t = s.t || 0, ph = t * .2 + (x + z) * 3.1;
+            const moving = o.moving !== false && !o.aim && !dead, amt = moving ? .30 : 0;
+            const sw = Math.sin(ph) * amt, sw2 = Math.sin(ph + Math.PI) * amt;
+            const crouch = o.crouch ? .3 : 0, bob = moving ? Math.abs(Math.sin(ph)) * .02 : 0;
+            const hipY = .92 - crouch + bob, chestY = 1.40 - crouch + bob, shoulderY = 1.47 - crouch + bob, headY = 1.645 - crouch + bob;
+            if (dead) {
+                R3.shadow(x, .02, z, .62 * sc, .32);
+                R3.limb(P(0, .17, -.35), P(0, .19, .55), .17 * sc, .14 * sc, body, 6);
+                R3.limb(P(0, .15, .5), P(0, .16, .82), .1 * sc, .09 * sc, skin, 5);
+                R3.limb(P(.15, .12, .35), P(.5, .1, .6), .08 * sc, .06 * sc, pants, 5);
+                R3.limb(P(-.15, .12, .3), P(-.42, .1, .7), .08 * sc, .06 * sc, pants, 5);
+                R3.box(P(-.3, .02, -.1)[0], P(-.3, .02, -.1)[1], P(-.3, .02, -.1)[2], .1 * sc, .1 * sc, .16 * sc, MILPAL.boot, ny);
+                if (!zom) R3.sphere(P(0, .22, .62)[0], P(0, .22, .62)[1], P(0, .22, .62)[2], .11 * sc, C3(o.helmet, [58, 62, 52]), 3, 6);
+                return;
+            }
+            /* distance LOD: past 15 m the small gear is dropped and the figure is drawn from a few tapered pieces */
+            const far = Math.hypot(x - s.x, z - s.y) > 15;
+            if (far) {
+                R3.shadow(x, .02, z, .4 * sc * bulk, .3);
+                for (const sg of [-1, 1]) R3.limb(P(sg * .11 * bulk, hipY, 0), P(sg * .12 * bulk, .08, 0), .085 * sc * bulk, .06 * sc * bulk, pants, 5);
+                R3.limb(P(0, hipY + .04, 0), P(0, chestY, 0), .15 * sc * bulk, .2 * sc * bulk, body, 5);
+                R3.sphere(P(0, headY, .005)[0], P(0, headY, .005)[1], P(0, headY, .005)[2], .09 * sc, skin, 3, 5);
+                R3.sphere(P(0, headY + .03 * sc, 0)[0], P(0, headY + .03 * sc, 0)[1], P(0, headY + .03 * sc, 0)[2], .1 * sc, C3(o.helmet, [58, 62, 52]), 3, 5, .08 * sc, .1 * sc);
+                for (const sg of [-1, 1]) R3.limb(P(sg * .2 * sc * bulk, shoulderY, 0), o.aim ? P(sg * .12 * sc, chestY - .18 * sc, .4 * sc) : P(sg * .24 * sc * bulk, hipY + .02, 0), .06 * sc * bulk, .045 * sc * bulk, body, 4);
+                if (o.gun) R3.limb(P(.05 * sc, chestY - .12 * sc, .3 * sc), P(.05 * sc, chestY - .1 * sc, .95 * sc), .03 * sc, .022 * sc, [42, 45, 48], 4);
+                return;
+            }
+            R3.shadow(x, .02, z, .44 * sc * bulk, .34);
+            /* legs: thigh, shin and boot with a knee pad; the walk swings them from the hip */
+            for (const sg of [-1, 1]) {
+                const swing = sg < 0 ? sw : sw2, hip = P(sg * .11 * bulk, hipY, 0), knee = P(sg * .12 * bulk, .52 - crouch * .55 + bob, swing * .5), ankle = P(sg * .12 * bulk, .12, swing), foot = P(sg * .12 * bulk, .06, swing + .08);
+                R3.limb(hip, knee, .095 * sc * bulk, .075 * sc * bulk, pants, 6);
+                R3.limb(knee, ankle, .072 * sc * bulk, .055 * sc * bulk, pants, 6);
+                R3.box(knee[0], knee[1] - .06 * sc, knee[2], .09 * sc, .1 * sc, .07 * sc, gear2, ny);            /* knee pad */
+                R3.limb(ankle, foot, .075 * sc * bulk, .055 * sc * bulk, MILPAL.boot, 5);
+                R3.box(foot[0] + fx * .05 * sc, foot[1] - .055 * sc, foot[2] + fz * .05 * sc, .085 * sc, .055 * sc, .17 * sc, MILPAL.boot, ny);
+            }
+            /* hips + belt */
+            R3.limb(P(0, hipY + .06, 0), P(0, hipY - .04, 0), .135 * sc * bulk, .14 * sc * bulk, pants, 6);
+            R3.box(P(0, hipY - .04, 0)[0], P(0, hipY - .04, 0)[1], P(0, hipY - .04, 0)[2], .29 * sc * bulk, .06 * sc, .2 * sc, gear2, ny);
+            /* torso: a tapered chest, wider at the shoulders */
+            R3.limb(P(0, hipY + .04, 0), P(0, chestY, 0), .15 * sc * bulk, .205 * sc * bulk, body, 6);
+            /* plate carrier, pouches and the sling across it */
+            R3.box(P(0, chestY - .3 * sc, .02 * sc)[0], P(0, chestY - .3 * sc, .02 * sc)[1], P(0, chestY - .3 * sc, .02 * sc)[2], .3 * sc * bulk, .26 * sc, .21 * sc, gear, ny);
+            for (const sg of [-1, 1]) R3.box(P(sg * .095 * sc, chestY - .28 * sc, .1 * sc)[0], P(sg * .095 * sc, chestY - .28 * sc, .1 * sc)[1], P(sg * .095 * sc, chestY - .28 * sc, .1 * sc)[2], .08 * sc, .1 * sc, .07 * sc, MILPAL.pouch, ny);
+            for (const sg of [-1, 1]) R3.box(P(sg * .085 * sc, chestY - .3 * sc, .1 * sc)[0], P(sg * .085 * sc, chestY - .3 * sc, .1 * sc)[1], P(sg * .085 * sc, chestY - .3 * sc, .1 * sc)[2], .05 * sc, .24 * sc, .02 * sc, [58, 50, 36], ny);
+            /* shoulders: rounded pauldrons, heavier on a heavy */
+            for (const sg of [-1, 1]) R3.sphere(P(sg * .2 * sc * bulk, shoulderY, 0)[0], P(sg * .2 * sc * bulk, shoulderY, 0)[1], P(sg * .2 * sc * bulk, shoulderY, 0)[2], (heavy ? .115 : .085) * sc, heavy ? gear2 : body, 3, 6, (heavy ? .11 : .085) * sc, (heavy ? .115 : .095) * sc);
+            /* arms: upper, elbow, forearm, glove. An aiming soldier tucks both elbows in and points the hands forward */
+            const aim = !!o.aim;
+            for (const sg of [-1, 1]) {
+                const shoulder = P(sg * .2 * sc * bulk, shoulderY - .02 * sc, 0);
+                const swing2 = aim ? 0 : (sg < 0 ? sw2 : sw) * .55;
+                const elbow = aim ? P(sg * .21 * sc * bulk, chestY - .26 * sc, .08 * sc) : P(sg * .23 * sc * bulk, chestY - .3 * sc, swing2 * .3);
+                const hand = aim ? P(sg * .12 * sc, chestY - .18 * sc, (sg > 0 ? .46 : .34) * sc) : P(sg * .245 * sc * bulk, hipY + .02 * sc, swing2);
+                R3.limb(shoulder, elbow, .062 * sc * bulk, .052 * sc * bulk, body, 6);
+                R3.limb(elbow, hand, .052 * sc * bulk, .042 * sc * bulk, body, 6);
+                R3.sphere(hand[0], hand[1], hand[2], .05 * sc, MILPAL.glove, 2, 5);
+            }
+            /* neck and head: a jaw, cheekbones, a helmet with a brim, rails and a goggle strip */
+            R3.limb(P(0, chestY + .03 * sc, 0), P(0, headY - .075 * sc, 0), .04 * sc, .036 * sc, root.NR3D.shade(skin, .8), 5);
+            R3.limb(P(0, chestY + .02 * sc, 0), P(0, chestY + .09 * sc, 0), .105 * sc, .075 * sc, body, 5);   /* collar */
+            R3.sphere(P(0, headY, .005 * sc)[0], P(0, headY, .005 * sc)[1], P(0, headY, .005 * sc)[2], .084 * sc, skin, 4, 7, .097 * sc, .09 * sc);
+            R3.box(P(0, headY - .1 * sc, .025 * sc)[0], P(0, headY - .1 * sc, .025 * sc)[1], P(0, headY - .1 * sc, .025 * sc)[2], .105 * sc, .05 * sc, .095 * sc, root.NR3D.shade(skin, .86), ny);  /* jaw */
+            if (!zom) {
+                const helm = C3(o.helmet, marksman ? [66, 62, 48] : [58, 62, 52]);
+                R3.sphere(P(0, headY + .022 * sc, 0)[0], P(0, headY + .022 * sc, 0)[1], P(0, headY + .022 * sc, 0)[2], .099 * sc, helm, 4, 7, .086 * sc, .103 * sc);
+                R3.box(P(0, headY + .042 * sc, .05 * sc)[0], P(0, headY + .042 * sc, .05 * sc)[1], P(0, headY + .042 * sc, .05 * sc)[2], .195 * sc, .028 * sc, .085 * sc, helm, ny);   /* brim */
+                R3.box(P(0, headY - .002 * sc, .076 * sc)[0], P(0, headY - .002 * sc, .076 * sc)[1], P(0, headY - .002 * sc, .076 * sc)[2], .145 * sc, .036 * sc, .025 * sc, MILPAL.visor, ny);   /* goggles */
+                for (const sg of [-1, 1]) R3.sphere(P(sg * .088 * sc, headY - .012 * sc, 0)[0], P(sg * .088 * sc, headY - .012 * sc, 0)[1], P(sg * .088 * sc, headY - .012 * sc, 0)[2], .026 * sc, helm, 2, 4);   /* ear pads */
+                R3.box(P(-.085 * sc, headY + .05 * sc, 0)[0], P(-.085 * sc, headY + .05 * sc, 0)[1], P(-.085 * sc, headY + .05 * sc, 0)[2], .018 * sc, .02 * sc, .13 * sc, MILPAL.rail, ny);
+            } else { R3.sphere(P(0, headY + .02 * sc, 0)[0], P(0, headY + .02 * sc, 0)[1], P(0, headY + .02 * sc, 0)[2], .09 * sc, C3(look.hair, [42, 40, 30]), 3, 5, .06 * sc, .09 * sc); }
+            /* a marksman wears a hood and ghillie strands; a boss a long coat and a beret; a guard a visor and a shield */
+            if (marksman) {
+                R3.sphere(P(0, headY + .02 * sc, -.01 * sc)[0], P(0, headY + .02 * sc, -.01 * sc)[1], P(0, headY + .02 * sc, -.01 * sc)[2], .15 * sc, [64, 60, 44], 3, 6, .14 * sc, .17 * sc);
+                for (let i = 0; i < 7; i++) { const a2 = i / 7 * Math.PI * 2; R3.limb(P(Math.cos(a2) * .13 * sc, chestY - .1 * sc, Math.sin(a2) * .1 * sc), P(Math.cos(a2) * .2 * sc, hipY + .1 * sc, Math.sin(a2) * .16 * sc), .012 * sc, .008 * sc, [74, 74, 48], 3); }
+            }
+            if (boss) {
+                R3.limb(P(0, chestY - .02 * sc, 0), P(0, hipY - .25 * sc, 0), .19 * sc, .24 * sc, [96, 34, 32], 6);
+                R3.box(P(0, headY + .09 * sc, .02 * sc)[0], P(0, headY + .09 * sc, .02 * sc)[1], P(0, headY + .09 * sc, .02 * sc)[2], .19 * sc, .045 * sc, .2 * sc, [120, 24, 22], ny);
+            }
+            if (guard) {
+                R3.box(P(0, chestY - .18 * sc, .12 * sc)[0], P(0, chestY - .18 * sc, .12 * sc)[1], P(0, chestY - .18 * sc, .12 * sc)[2], .26 * sc, .2 * sc, .04 * sc, [46, 52, 58], ny);
+            }
+            /* pack on the back and the strap over the shoulder */
+            R3.box(P(0, chestY - .34 * sc, -.14 * sc)[0], P(0, chestY - .34 * sc, -.14 * sc)[1], P(0, chestY - .34 * sc, -.14 * sc)[2], .26 * sc * bulk, .3 * sc, .16 * sc, gear2, ny);
+            /* what is in the hands */
+            const gunId = o.gun ? (o.gunId || 'rifle') : null;
+            if (gunId) drawGunModel(P(.06 * sc, chestY - .12 * sc, .34 * sc)[0], P(.06 * sc, chestY - .12 * sc, .34 * sc)[1], P(.06 * sc, chestY - .12 * sc, .34 * sc)[2], ny + (aim ? .38 : .2), gunId, sc);
+            if (o.baton) { const h0 = P(.22 * sc, chestY - .22 * sc, .1 * sc), h1 = P(.26 * sc, chestY - .1 * sc, .5 * sc); R3.limb(h0, h1, .028 * sc, .02 * sc, [28, 28, 30], 4); }
+        };
+        /* ---- the first-person view model: one silhouette per weapon, so a rifle, a shotgun, a rocket tube, a purple
+         * needler, a glowing plasma coil and the sword all read differently at 320x240. Gloved hands hold it. */
+        const drawViewModel = g => {
+            const w = gun(), id = w.id, cov = w.kind === 'covenant';
+            const skin = C3(s.look && s.look.skin, [201, 154, 114]);
+            const metal = cov ? '#4e4468' : '#3a3e42', metal2 = cov ? '#6f60a0' : '#24282c', trim = cov ? '#a98cff' : '#5c5d50', glove = '#4a463a';
+            /* an angled basis leaning up-left out of the bottom-right corner, the way a held weapon sits on screen */
+            const ux = -.36, uy = -1, ln = Math.hypot(ux, uy), ax = ux / ln, ay = uy / ln, bx = -ay, by = ax;
+            /* high enough above the ammo block that the weapon reads, the way a first-person gun sits in a modern shooter */
+            const OX = W * .62, OY = H * .90, VS = .92;
+            const P = (a, b) => [OX + (ax * a + bx * b) * VS, OY + (ay * a + by * b) * VS];
+            const poly = (pts, c) => { g.fillStyle = c; g.beginPath(); const q0 = P(pts[0][0], pts[0][1]); g.moveTo(q0[0], q0[1]); for (let i = 1; i < pts.length; i++) { const q = P(pts[i][0], pts[i][1]); g.lineTo(q[0], q[1]); } g.closePath(); g.fill(); };
+            const box = (a0, a1, b0, b1, c) => poly([[a0, b0], [a1, b0], [a1, b1], [a0, b1]], c);
+            /* a gloved fist on the grip: dark leather with a knuckle highlight, never a bare skin patch */
+            const hand = (a, b) => { box(a - 9, a + 7, b - 14, b + 2, glove); box(a - 6, a + 2, b - 11, b - 4, '#5a5648'); box(a - 8, a + 6, b - 2, b + 2, '#2e2b24'); };
+            /* forearms come in from the corners */
+            box(-14, 22, 16, 34, glove); box(10, 30, -30, -18, glove);
+            let muzzle = 120;
+            if (id === 'pistol') {
+                /* a chunky magnum: slide, frame, trigger guard and a flared muzzle, with a highlight along the top */
+                box(6, 46, 0, 13, metal); box(24, 58, 1, 10, metal2); box(8, 34, 13, 30, '#23262a'); box(30, 38, 3, 11, '#141719');
+                box(8, 46, -1, 2, '#7d838a'); box(46, 58, 3, 8, '#0f1113'); box(20, 28, 12, 16, '#15181a');
+                hand(18, 20); muzzle = 60;
+            } else if (id === 'shotgun') {
+                box(48, 118, 2, 10, metal2); box(40, 62, -2, 16, trim); box(8, 34, -8, 14, '#6a4f30'); box(50, 70, 10, 22, '#2a2622');
+                hand(56, 20); hand(20, 14); muzzle = 120;
+            } else if (id === 'sniper') {
+                box(56, 168, 3, 8, '#23282a'); box(20, 60, -2, 12, metal); box(52, 88, -12, 0, '#15181a'); box(10, 30, 12, 24, trim); box(86, 92, -13, -1, '#3a4144');
+                hand(62, 16); hand(30, 14); muzzle = 170;
+            } else if (id === 'rocket') {
+                box(18, 128, -6, 14, '#4c5a40'); box(18, 36, -10, 18, '#3c4834'); box(108, 126, -2, 10, '#6a7a58'); box(6, 22, 12, 24, '#2a3024');
+                hand(30, 22); hand(70, 20); muzzle = 130;
+            } else if (id === 'needler') {
+                box(26, 96, 2, 14, '#5a4472'); poly([[40, 2], [30, -14], [52, 2]], '#c07aff'); poly([[58, 2], [50, -18], [70, 2]], '#d9a0ff'); poly([[74, 2], [72, -12], [88, 2]], '#b06aff');
+                box(26, 48, 14, 24, '#42305a'); hand(34, 22); hand(64, 18); muzzle = 98;
+            } else if (id === 'plasma') {
+                box(26, 98, 0, 16, '#4a5a78'); box(38, 78, 4, 12, s.overheat > 0 ? '#ff7a4a' : '#5fd0ff'); box(84, 100, 2, 12, '#6f88a8');
+                hand(34, 24); hand(66, 20); muzzle = 100;
+            } else if (id === 'sword') {
+                box(2, 22, -8, 14, '#3a4048'); box(18, 34, -4, 6, '#4a525a');
+                box(34, 136, -3, 1, '#9ff4ff'); box(34, 136, 5, 9, '#9ff4ff'); box(34, 120, 1, 5, '#e0ffff');
+                hand(8, 10); muzzle = 136;
+            } else {
+                /* MA5B / BR55 / SMG: bullpup body, optic, magazine and a long barrel */
+                box(52, 132, 3, 9, metal2);
+                box(14, 58, -2, 15, metal);
+                box(46, 78, 16, 26, metal2);
+                box(2, 22, -8, 12, '#2a2418');
+                box(48, 72, -12, -2, '#1c1e20');
+                box(56, 66, -8, -4, id === 'rifle' ? '#7fc8a0' : '#3f4448');
+                box(20, 34, 15, 27, trim);
+                hand(56, 22); hand(24, 18); muzzle = 134;
+            }
+            if (s.flash > 0 && !w.melee) { poly([[muzzle - 4, 0], [muzzle + 12, 6], [muzzle - 4, 12]], '#ffe08a'); poly([[muzzle, 3], [muzzle + 8, 6], [muzzle, 9]], '#ff9a3a'); }
         };
         const tags = [];
         const addTag = (x, y, z, text, color, bar) => { const q = R3.project(x, y, z); if (q && q[2] < 36) tags.push({ x: q[0], y: q[1], text, color, bar }); };
@@ -1038,9 +1394,10 @@
             tags.length = 0;
             const shake = s.shake > 0 ? Math.sin((s.t || 0) * 2.6) * s.shake * .004 : 0, eye = 1.62 + s.height * .7 + (s.crouch ? -.34 : 0);
             const yaw = Math.PI / 2 - s.a, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-            R3.begin({ x: s.x + shake, y: eye + Math.abs(shake) * .3, z: s.y, yaw, pitch: 0, fov: 1.14 }, { top: [42, 63, 96], bottom: [150, 162, 172], fog: [148, 160, 170], fogNear: 13, fogFar: 34, ambient: .62 });
-            for (const m of W3.sky) R3.prism(m.x, -2, m.z, m.w, m.h, 4, [82, 92, 108], .25);
-            R3.floor(0, 0, N, N, 0, [88, 104, 72], [82, 98, 66], 2);
+            /* modern-warfare grade: a hazy sky, dust in the air, dry ground and low sun */
+            R3.begin({ x: s.x + shake, y: eye + Math.abs(shake) * .3, z: s.y, yaw, pitch: 0, fov: s.scope ? Math.max(.5, 1.14 / s.scope) : 1.14 }, { top: [92, 104, 116], bottom: [186, 174, 146], fog: [182, 170, 144], fogNear: 10, fogFar: 30, ambient: .62 });
+            for (const m of W3.sky) R3.prism(m.x, -2, m.z, m.w, m.h, 4, [104, 102, 92], .25);
+            R3.floor(0, 0, N, N, 0, [102, 98, 68], [92, 88, 60], 2);
             for (let i = 0; i < 14; i++) { const t = i / 14, x = 1.5 + (N - 4) * t, z = 1.5 + (N - 4) * t; R3.quad([x - .55, .012, z - .55], [x + .55, .012, z - .55], [x + .55, .012, z + .55], [x - .55, .012, z + .55], [104, 92, 72]); }
             for (const b of W3.list) { const h = b.style === 'concrete' ? 2.55 : b.style === 'crate' ? 1.55 : 1.4, top = b.style === 'concrete' ? [125, 122, 112] : b.style === 'crate' ? [115, 84, 52] : [112, 102, 72]; R3.texBox(b.x, 0, b.z, b.w, h, b.h, tex3(b.style), { uMetres: 1.3, vMetres: 1.3, top }); if (b.style === 'concrete') R3.box(b.x, h - .08, b.z, b.w + .04, .08, b.h + .04, [88, 88, 84]); }
             for (const [x, z] of [[N - 3.5, 3.5], [3.5, N - 3.5], [N - 5.5, N - 4.5]]) if (free(x, z)) { R3.box(x, .3, z, .58, .6, .58, [126, 92, 54], .3); R3.box(x, .56, z, .64, .08, .64, [78, 58, 38], .3); }
@@ -1050,55 +1407,23 @@
             if (s.nade) R3.sphere(s.nade.x, .14, s.nade.y, .1, [70, 100, 62], 2, 5);
             for (const e of s.en) {
                 const zom = e.type === 'zombie', guard = e.type === 'guard', boss = e.type === 'boss';
-                const L = e.look || (zom ? { top: '#6a8a4a', skin: '#8aaa6a', hair: '#3a4a2a', pants: '#3a4a2a' } : guard ? { top: '#4a5a6a', skin: '#d8b28a', hair: '#2d2924', pants: '#2d3542' } : boss ? { top: '#6a3434', skin: '#c99a72', hair: '#2a2020', pants: '#332a2a' } : { top: '#7a6a4a', skin: '#d8b28a', hair: '#3a3028', pants: '#46505a' });
-                drawFigure(e, L, { scale: boss ? 1.18 : zom ? .96 : 1, dead: e.hp <= 0, hit: e.hit, aim: !zom, gun: !guard && !zom, baton: guard, boss, helmet: guard ? [54, 62, 70] : boss ? [70, 30, 30] : [60, 68, 58], face: Math.atan2(s.y - e.y, s.x - e.x) });
+                /* modern-warfare uniforms: olive-drab and coyote kit, never jeans blue */
+                const L = e.look || (zom ? { top: '#6a8a4a', skin: '#8aaa6a', hair: '#3a4a2a', pants: '#3a4a2a' } : guard ? { top: '#4b5340', skin: '#d8b28a', hair: '#2d2924', pants: '#3a3d30' } : boss ? { top: '#5e3430', skin: '#c99a72', hair: '#2a2020', pants: '#3c3428' } : { top: '#5c6247', skin: '#d8b28a', hair: '#2c2a22', pants: '#4a4433' });
+                drawFigure(e, L, { scale: boss ? 1.2 : zom ? .96 : 1, dead: e.hp <= 0, hit: e.hit, aim: !zom, gun: !guard && !zom, gunId: e.gunId || (e.type === 'boss' ? 'shotgun' : 'rifle'), baton: guard, boss, kind: boss ? 'boss' : zom ? 'zombie' : guard ? 'guard' : (e.style || 'grunt'), crouch: !!e.crouch, moving: !e.aiming, helmet: guard ? [54, 62, 70] : boss ? [70, 30, 30] : e.style === 'marksman' ? [62, 60, 44] : e.style === 'heavy' ? [52, 56, 50] : [60, 68, 58], face: Math.atan2(s.y - e.y, s.x - e.x) });
                 if (e.name && e.hp > 0) addTag(e.x, 2.05 * (boss ? 1.18 : 1), e.y, e.name.toUpperCase(), boss ? '#ff8b8b' : '#ffd36a');
             }
-            for (const f of s.friends) { const down = f.down > 0; drawFigure(f, f.look, { scale: 1, dead: down, hit: f.hit, aim: true, gun: !down, face: Math.atan2(s.y - f.y, s.x - f.x) }); if (!down) addTag(f.x, 2.02, f.y, f.name.toUpperCase(), '#9fe', f.hp / f.max); }
+            for (const f of s.friends) { const down = f.down > 0; drawFigure(f, f.look, { scale: f.dog ? .62 : 1, dead: down, hit: f.hit, aim: !f.dog, gun: !down && !f.dog, gunId: 'rifle', kind: f.dog ? 'grunt' : 'grunt', face: Math.atan2(s.y - f.y, s.x - f.x) }); if (!down) addTag(f.x, f.dog ? 1.35 : 2.06, f.y, f.name.toUpperCase(), '#9fe', f.hp / f.max); }
             for (const t of (s.tracers || [])) R3.limb([t.x0, t.y0, t.z0], [t.x1, t.y1, t.z1], .012, .012, [255, 226, 140], 3, false);
-            const HL = s.look || { top: '#3a4a60', skin: '#c99a72', pants: '#2a3140' };
-            const base = (side, up, fwd) => [s.x + fx * fwd + rx * side, eye + up, s.y + fz * fwd + rz * side];
-            if (armed()) {
-                const A0 = base(.16, -.25, .38), A1 = base(.11, -.13, .72), A2 = base(.08, -.055, 1.02), A3 = base(.075, -.025, 1.28);
-                R3.limb(A0, A1, .04, .032, C3(HL.top, [80, 90, 78]), 5); R3.limb(A1, A2, .032, .026, [42, 44, 48], 5); R3.limb(A2, A3, .025, .018, [55, 58, 62], 5);
-                R3.limb(base(.08, -.13, .82), base(.08, -.09, 1.02), .04, .035, C3(HL.skin, [200, 160, 120]), 4);
-                if (s.flash > 0) R3.sphere(A3[0] + fx * .05, A3[1] + .02, A3[2] + fz * .05, .08, [255, 226, 120], 2, 5);
-            }
+            /* flying shots and the little particles of a firefight */
+            for (const b of (s.bolts || [])) { R3.sphere(b.x, .95, b.y, .07, C3(b.color, [255, 190, 110]), 2, 5); R3.limb([b.x - b.vx * .06, .95, b.y - b.vy * .06], [b.x, .95, b.y], .03, .015, C3(b.color, [255, 190, 110]), 3); }
+            for (const p of (s.fx || [])) R3.sphere(p.x, Math.max(.05, p.z), p.y, p.t > 14 ? .035 : .05, C3(p.c, [210, 190, 160]), 2, 4);
+            /* the muzzle flash lights the ground for a frame or two */
+            if (s.flash > 2 && armed()) R3.quad([s.x + fx * .8 - .7, .02, s.y + fz * .8 - .7], [s.x + fx * .8 + .7, .02, s.y + fz * .8 - .7], [s.x + fx * .8 + .7, .02, s.y + fz * .8 + .7], [s.x + fx * .8 - .7, .02, s.y + fz * .8 + .7], [126, 112, 78]);
             R3.end(g);
             /* first-person weapon: shaded polygons over the 3D frame, so the gun reads at 320x240 */
-            if (armed()) {
-                const id = gun().id, shot = id === 'shotgun', pist = id === 'pistol';
-                const metal = pist ? '#3b3e44' : shot ? '#3b342c' : '#2e333a', wood = shot ? '#6a4b2e' : '#4a3928', glove = '#3d4738', skin = '#c99a72';
-                g.save(); g.translate(W / 2 + (pist ? 34 : 22), H - 2);
-                const poly = (pts, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.closePath(); g.fill(); };
-                if (!pist) poly([[-5, -96], [-9, -150], [-2, -150], [2, -96]], metal);
-                poly([[-2, -92], [20, -74], [24, -52], [2, -64]], wood);
-                poly([[0, -75], [30, -55], [35, -28], [12, -34]], metal);
-                poly([[27, -48], [58, -30], [63, -6], [34, -24]], wood);
-                poly([[11, -30], [26, -22], [21, 3], [7, -6]], '#25272b');
-                poly([[5, -49], [19, -42], [15, -12], [2, -17]], '#1b1d20');
-                poly([[2, -73], [21, -86], [26, -81], [9, -68]], '#15171a');
-                poly([[22, -84], [24, -89], [31, -87], [30, -81]], metal);
-                poly([[20, -74], [32, -67], [30, -60], [18, -67]], glove);
-                poly([[38, -38], [53, -29], [56, -20], [41, -29]], glove);
-                poly([[43, -33], [50, -30], [52, -24], [45, -27]], skin);
-                if (s.flash > 0) { poly([[-13, -150], [-5, -162], [2, -150]], '#ffd25a'); poly([[-9, -151], [4, -158], [10, -150]], '#ff8a3a'); }
-                g.restore();
-            }
+            if (armed()) drawViewModel(g);
             for (const t of tags) { fillText(g, t.text, t.x, t.y, t.color, 7, 'center'); if (t.bar != null) { g.fillStyle = '#263'; g.fillRect(t.x - 12, t.y + 3, 24, 3); g.fillStyle = '#5e8'; g.fillRect(t.x - 12, t.y + 3, 24 * clamp(t.bar, 0, 1), 3); } }
-            if (s.hurt > 0) { g.fillStyle = 'rgba(200,0,0,' + (s.hurt / 24) + ')'; g.fillRect(0, 0, W, H); }
-            g.strokeStyle = s.hit > 0 ? '#ff5050' : '#d8f4ff'; g.lineWidth = 1; g.beginPath(); g.moveTo(W / 2 - 8, H / 2); g.lineTo(W / 2 - 3, H / 2); g.moveTo(W / 2 + 3, H / 2); g.lineTo(W / 2 + 8, H / 2); g.moveTo(W / 2, H / 2 - 8); g.lineTo(W / 2, H / 2 - 3); g.moveTo(W / 2, H / 2 + 3); g.lineTo(W / 2, H / 2 + 8); g.stroke();
-            const gn = armed() ? s.guns[s.w] : null, wp = gun(), wpTxt = armed() ? wp.name.toUpperCase() + ' ' + gn.mag + '/' + gn.reserve + (s.reload ? ' RELOAD' : '') : 'FISTS  Z JAB  X KICK  Z+X THROW  C BLOCK';
-            fillText(g, (s.hero ? s.hero.toUpperCase() + '   ' : '') + 'HP ' + Math.max(0, Math.round(s.hp)) + '  ' + wpTxt + '  GREN ' + s.grenades, 4, H - 4, '#fff', 8);
-            g.fillStyle = '#123'; g.fillRect(4, H - 17, 90, 5); g.fillStyle = '#6cf'; g.fillRect(4, H - 17, 90 * Math.max(0, s.shield) / s.shieldMax, 5);
-            const areaNm = Z ? '' : ((A.MISSIONS[mi].areas || [])[s.area] || '').toUpperCase();
-            fillText(g, Z ? 'ROUND ' + s.round + '/' + C.rounds + '  POINTS ' + s.pts : 'M' + (mi + 1) + ' ' + A.MISSIONS[mi].name.toUpperCase() + '  ' + areaNm + '  KILLS ' + s.kills, 4, 10, '#fff', 9); fillText(g, 'SCORE ' + s.score, W - 4, 10, '#fff', 8, 'right');
-            milHud(g);
-            if (s.friends.length) fillText(g, s.friends.map(f => f.name.toUpperCase() + (f.down > 0 ? ':DOWN' : ':' + Math.max(0, Math.round(f.hp)))).join('  '), 4, 20, '#9fe', 7);
-            if (s.combo >= 2 && s.comboT > 0) fillText(g, s.combo + ' HIT COMBO', W - 6, 34, '#ffd24a', 10, 'right');
-            if (s.msgT > 0 && s.msg) fillText(g, s.msg, W / 2, 40, '#ffe14a', 10, 'center');
-            const boss = s.en.find(e => e.type === 'boss' && e.hp > 0); if (boss) { g.fillStyle = '#300'; g.fillRect(W / 2 - 50, 24, 100, 4); g.fillStyle = '#f44'; g.fillRect(W / 2 - 50, 24, 100 * clamp(boss.hp / (boss.max || 26), 0, 1), 4); }
-            if (s.brief > 0) { g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(20, 60, W - 40, 90); fillText(g, 'MISSION ' + (mi + 1) + ': ' + A.MISSIONS[mi].name.toUpperCase(), W / 2, 84, '#4ae8ff', 11, 'center'); fillText(g, A.MISSIONS[mi].brief, W / 2, 106, '#fff', 8, 'center'); fillText(g, 'PRESS FIRE', W / 2, 136, '#9aa', 8, 'center'); }
+            codHud(g);
             end(g, s);
             return true;
         };
@@ -1107,11 +1432,40 @@
             s.t = (s.t || 0) + 1;
             if (s.brief > 0) { s.brief--; if (!k.z) return; s.brief = 0; }
             s.cool--; s.flash--; if (s.hurt > 0) s.hurt--; if (s.msgT > 0) s.msgT--; if (s.shake > 0) s.shake--; if (s.butt > 0) s.butt--; if (s.strike > 0) s.strike--;
-            if (s.comboT > 0) s.comboT--; else s.combo = 0;
+            if (s.comboT > 0) s.comboT--; else { s.combo = 0; s.chain = 0; }
+            if (s.hitMarker > 0) s.hitMarker--;
+            if (s.feed.length) s.feed = s.feed.filter(f => --f.t > 0);
+            /* a burst rifle keeps firing after the trigger press, one round at a time */
+            if (s.burstLeft > 0 && !s.reload && s.status === 'play') { if (--s.burstGap <= 0) { s.burstGap = 3; s.burstLeft--; fireOne(gun()); } }
+            /* the plasma coil cools down, and a lockout clears once it has had time to vent */
+            if (s.overheat > 0) s.overheat--; else if (s.heat > 0) s.heat = Math.max(0, s.heat - .25);
+            /* flying shots: rockets, needles and plasma bolts, with homing, splash and the needler's supercombine */
+            for (const b of s.bolts) {
+                b.life--;
+                if (b.homing) { const near2 = s.en.filter(e => e.hp > 0 && dist(e.x, e.y, b.x, b.y) < 11).sort((q, w2) => dist(q.x, q.y, b.x, b.y) - dist(w2.x, w2.y, b.x, b.y))[0];
+                    if (near2) { const ax2 = Math.atan2(near2.y - b.y, near2.x - b.x), sp = Math.hypot(b.vx, b.vy), ca = Math.atan2(b.vy, b.vx), da2 = ((ax2 - ca + Math.PI * 3) % (Math.PI * 2)) - Math.PI; const na = ca + clamp(da2, -b.homing, b.homing); b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp; } }
+                /* swept along the flight path: a fast rocket cannot tunnel through a body between two frames */
+                const ox = b.x, oy = b.y; b.x += b.vx; b.y += b.vy;
+                const n = Math.max(1, Math.ceil(Math.hypot(b.x - ox, b.y - oy) / .14)); let hit = null, hx = b.x, hy = b.y, walled = false;
+                for (let k2 = 1; k2 <= n && !hit; k2++) { const px = ox + (b.x - ox) * k2 / n, py = oy + (b.y - oy) * k2 / n; if (wallAt(px, py)) { walled = true; hx = px; hy = py; break; } const q = s.en.filter(e => e.hp > 0 && dist(e.x, e.y, px, py) < .5)[0]; if (q) { hit = q; hx = px; hy = py; } }
+                if (walled) { if (b.splash) blast(hx, hy, b.splash, b.dmg * .8, b.splashColor); b.life = 0; continue; }
+                if (!hit) continue;
+                if (b.needle) hit.needles = (hit.needles || 0) + 1;
+                damageEnemy(hit, b.dmg);
+                if (b.splash) blast(hx, hy, b.splash, b.dmg * .9, b.splashColor);
+                if (b.needle && b.supercombine && (hit.needles || 0) >= b.supercombine) { hit.needles = 0; say('SUPERCOMBINE', 60); blast(hx, hy, 2.4, b.superDmg, '#d8a0ff'); }
+                b.life = 0;
+            }
+            s.bolts = s.bolts.filter(b => b.life > 0);
+            /* dust, blood, brass and sparks: the little stuff that makes a firefight read */
+            if (s.fx.length) { for (const p of s.fx) { p.x += p.vx; p.y += p.vy; p.z += p.vz; p.vz -= .012; p.t--; } s.fx = s.fx.filter(p => p.t > 0); }
             if (s.regen > 0) s.regen--; else if (s.shield < s.shieldMax) s.shield = Math.min(s.shieldMax, s.shield + .5);
             /* shielded shooter movement: turn or strafe (hold Shift), crouch (Ctrl), jump (Space) */
             const strafing = !!(k.Shift || k.strafe), crouching = !!(k.Control || k.crouch);
             s.crouch = crouching ? 1 : 0; s.block = (!armed() && !!k.c) ? 1 : 0;
+            s.showMoves = !!k.h;   /* hold H for the move book, like a fighting game's move list */
+            /* aim: the sniper scopes in while F (or the aim button) is held */
+            s.scope = ((k.aim || k.f) && armed() && gun().scope) ? gun().scope : 0;
             if (!strafing) s.a += ax(k) * .05;
             const boost = s.lock > 0 ? 0 : (s.sprint > 0 ? (s.ability.spd || 1.7) : 1) * (s.dash > 0 ? (s.ability.spd || 2.6) : 1) * (hasPerk('lightweight') ? 1.25 : 1);
             const spd = .06 * boost * (crouching ? .55 : 1), side = strafing ? ax(k) * .05 * boost * (crouching ? .55 : 1) : 0, mv = -ay(k) * spd;
@@ -1122,13 +1476,13 @@
             /* the named areas of the mission, announced as you push into them (modern military shooter style set pieces) */
             if (!Z) { const ai = areaOf(s.x, s.y); if (ai !== s.area) { s.area = ai; const nm = (A.MISSIONS[mi].areas || [])[ai]; if (nm) say('AREA ' + (ai + 1) + ': ' + nm.toUpperCase(), 110); } }
             /* walk over a fallen weapon to pick it up */
-            for (let i = s.pickups.length - 1; i >= 0; i--) { const pk = s.pickups[i]; if (dist(s.x, s.y, pk.x, pk.y) < .75) { const W2 = A.WEAPONS.find(w => w.id === pk.id); s.guns.push({ id: pk.id, mag: W2.mag, reserve: W2.reserve }); s.w = s.guns.length - 1; s.pickups.splice(i, 1); s.score += 50; say('PICKED UP ' + W2.name.toUpperCase() + '  (C SWAP)', 140); } }
+            for (let i = s.pickups.length - 1; i >= 0; i--) { const pk = s.pickups[i]; if (dist(s.x, s.y, pk.x, pk.y) < .75) { const W2 = wep(pk.id); s.guns.push({ id: pk.id, mag: W2.mag, reserve: W2.reserve }); s.w = s.guns.length - 1; s.pickups.splice(i, 1); s.score += 50; say('PICKED UP ' + W2.name.toUpperCase() + '  (C SWAP)', 140); } }
             if (s.reload) { if (--s.reload === 0) { const g = s.guns[s.w], w = gun(), need = w.mag - g.mag, take = Math.min(need, g.reserve); g.mag += take; g.reserve -= take; } }
             const kx = !!k.x, kc = !!k.c, kv = !!(k.v || k.f || k.melee);
             if (kx && !s.lastX && armed()) reloadNow();
             if (kc && !s.lastC && armed()) {
                 const nearPad = Z && dist(s.x, s.y, s.buyPad.x, s.buyPad.y) < 1.4;
-                if (nearPad) { const have = new Set(s.guns.map(g => g.id)), next = A.WEAPONS.find(w => !have.has(w.id));
+                if (nearPad) { const have = new Set(s.guns.map(g => g.id)), next = A.WEAPONS.filter(w => !w.melee || s.guns.length > 2).find(w => !have.has(w.id));
                     if (next && s.pts >= next.cost) { s.pts -= next.cost; s.guns.push({ id: next.id, mag: next.mag, reserve: next.reserve }); s.w = s.guns.length - 1; say('BOUGHT ' + next.name, 80); }
                     else if (s.pts >= 200) { s.pts -= 200; const g = s.guns[s.w], w = gun(); g.reserve = w.reserve; g.mag = w.mag; say('AMMO REFILLED', 80); }
                     else say('NEED ' + (next ? next.cost : 200) + ' POINTS', 80); }
@@ -1238,12 +1592,55 @@
             g.fillStyle = Z ? '#1a1020' : '#2a3140'; g.fillRect(0, 0, W, hz); g.fillStyle = Z ? '#2a2018' : '#3a3a34'; g.fillRect(0, hz, W, H - hz);
             const depth = []; for (let col = 0; col < W; col += 2) { const a = s.a + (col / W - .5) * 1.05, d = cast(a) * Math.cos(a - s.a), h = Math.min(H * 1.6, 130 / Math.max(.2, d)); depth[col] = d; const sh = Math.max(.15, 1 - d / 14); g.fillStyle = Z ? `rgb(${90 * sh | 0},${70 * sh | 0},${70 * sh | 0})` : `rgb(${110 * sh | 0},${125 * sh | 0},${95 * sh | 0})`; g.fillRect(col + shakeX, hz - h / 2, 2, h); }
             const place = (x, y) => { const ang = Math.atan2(y - s.y, x - s.x), da = ((ang - s.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI, d = dist(x, y, s.x, s.y); if (Math.abs(da) > .7 || d < .3) return null; const sx = (da / 1.05 + .5) * W, sz = Math.min(190, 100 / Math.max(.3, d)); if (depth[Math.max(0, Math.min(W - 2, Math.round(sx / 2) * 2))] < d - .2) return null; return { sx: sx + shakeX, base: hz + sz * .35, sz: sz }; };
-            /* one person: uniform, head, hair and legs in that character's own cast colours */
-            const figure = (p, L, opts) => { const sz = p.sz * (opts.big ? 1.2 : 1); g.save(); g.translate(p.sx, p.base); if (opts.down) g.rotate(Math.min(1.5, (opts.deadT || 0) / 12)); g.fillStyle = opts.hit > 0 ? '#fff' : L.top; g.fillRect(-sz * .16, -sz * .95, sz * .32, sz * .55); g.fillStyle = L.skin; g.fillRect(-sz * .1, -sz * 1.15, sz * .2, sz * .22); g.fillStyle = L.hair; g.fillRect(-sz * .11, -sz * 1.2, sz * .22, sz * .07); g.fillStyle = L.pants; g.fillRect(-sz * .14, -sz * .4, sz * .12, sz * .4); g.fillRect(sz * .02, -sz * .4, sz * .12, sz * .4); g.fillStyle = '#c33'; g.fillRect(-sz * .08, -sz * 1.08, sz * .05, sz * .04); g.fillRect(sz * .03, -sz * 1.08, sz * .05, sz * .04); g.restore(); };
+            /* one soldier, drawn as jointed, tapered pieces rather than rectangles: hips, chest under a plate carrier,
+             * pauldrons, upper arm / forearm / glove, thigh / shin / knee pad / boot, a shaped head under a helmet with a
+             * brim and a goggle strip, and a weapon in the hands. kind changes the silhouette. */
+            const figure = (p, L, opts) => {
+                const sz = p.sz * (opts.big ? 1.2 : 1), kind = opts.kind || 'grunt', down = !!opts.down, U = sz;
+                const hit = opts.hit > 0, top = hit ? '#efe9d6' : L.top, pants = L.pants, skin = L.skin;
+                const helm = kind === 'heavy' ? '#34382f' : kind === 'marksman' ? '#4a4630' : kind === 'boss' ? '#4a2422' : '#3c4238';
+                g.save(); g.translate(p.sx, p.base); if (down) g.rotate(Math.min(1.5, (opts.deadT || 0) / 12));
+                const poly = (pts, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(pts[0][0] * U, pts[0][1] * U); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0] * U, pts[i][1] * U); g.closePath(); g.fill(); };
+                const swing = opts.moving === false ? 0 : Math.sin((s.t || 0) * .22 + p.sx * .3) * .12;
+                if (g.ellipse) { g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(0, -1, U * .26, U * .06, 0, 0, 6.3); g.fill(); }
+                for (const sg of [-1, 1]) {
+                    const hip = sg * .1, knee = sg * .11 + swing * sg, ankle = sg * .12;
+                    poly([[hip - .055, -.9], [hip + .055, -.9], [knee + .05, -.52], [knee - .045, -.52]], pants);
+                    poly([[knee - .045, -.52], [knee + .05, -.52], [ankle + .042, -.1], [ankle - .042, -.1]], pants);
+                    poly([[knee - .06, -.55], [knee + .06, -.55], [knee + .06, -.47], [knee - .06, -.47]], '#41453c');
+                    poly([[ankle - .048, -.11], [ankle + .052, -.11], [ankle + .07, -.02], [ankle - .06, -.02]], '#2a2722');
+                }
+                poly([[-.15, -.92], [.15, -.92], [.21, -1.38], [-.21, -1.38]], top);
+                poly([[-.14, -1.02], [.14, -1.02], [.16, -1.3], [-.16, -1.3]], kind === 'heavy' ? '#363a31' : '#48483e');
+                poly([[-.05, -1.07], [.05, -1.07], [.05, -1.22], [-.05, -1.22]], '#56523c');
+                poly([[-.21, -1.38], [-.13, -1.45], [-.11, -1.32], [-.2, -1.28]], top);
+                poly([[.21, -1.38], [.13, -1.45], [.11, -1.32], [.2, -1.28]], top);
+                for (const sg of [-1, 1]) {
+                    const sh = [sg * .19, -1.34], el = opts.aim ? [sg * .15, -1.16] : [sg * .23, -1.08], hd = opts.aim ? [sg * .1, -1.05] : [sg * .24, -.84];
+                    poly([[sh[0] - .042, sh[1]], [sh[0] + .042, sh[1]], [el[0] + .038, el[1]], [el[0] - .038, el[1]]], top);
+                    poly([[el[0] - .038, el[1]], [el[0] + .038, el[1]], [hd[0] + .033, hd[1]], [hd[0] - .033, hd[1]]], top);
+                    poly([[hd[0] - .038, hd[1] - .02], [hd[0] + .038, hd[1] - .02], [hd[0] + .038, hd[1] + .055], [hd[0] - .038, hd[1] + .055]], '#3f3c33');
+                }
+                poly([[-.05, -1.38], [.05, -1.38], [.05, -1.46], [-.05, -1.46]], skin);
+                poly([[-.09, -1.46], [.09, -1.46], [.085, -1.6], [.05, -1.66], [-.05, -1.66], [-.085, -1.6]], skin);
+                poly([[-.1, -1.62], [.1, -1.62], [.11, -1.7], [-.11, -1.7]], helm);
+                poly([[-.125, -1.625], [.125, -1.625], [.125, -1.585], [-.125, -1.585]], helm);
+                poly([[-.075, -1.578], [.075, -1.578], [.07, -1.548], [-.07, -1.548]], '#161d20');
+                if (kind === 'marksman') poly([[-.15, -1.5], [.15, -1.5], [.11, -1.68], [-.11, -1.68]], '#4a4a30');
+                if (kind === 'zombie') { poly([[-.09, -1.6], [-.02, -1.62], [.02, -1.55], [-.06, -1.52]], '#4a5a36'); poly([[.06, -1.55], [.12, -1.5], [.13, -1.4], [.07, -1.45]], '#3a4a2a'); }
+                if (kind === 'boss') { poly([[-.21, -1.4], [.21, -1.4], [.28, -.95], [-.28, -.95]], '#6a2a26'); poly([[-.12, -1.7], [.12, -1.68], [.1, -1.62], [-.1, -1.62]], '#8a1e1a'); }
+                if (kind === 'guard') poly([[-.13, -1.3], [.13, -1.3], [.12, -1.12], [-.12, -1.12]], '#3a4248');
+                if (opts.gun) {
+                    const gid = opts.gunId || 'rifle', long = gid === 'sniper' ? .52 : gid === 'pistol' ? .16 : gid === 'shotgun' ? .34 : gid === 'rocket' ? .42 : gid === 'sword' ? .3 : .38;
+                    poly([[.02, -1.06], [.06, -1.08], [.06 + long, -1.12], [.06 + long - .012, -1.16], [.04, -1.1]], gid === 'needler' ? '#5a4472' : gid === 'plasma' ? '#4a5a78' : gid === 'sword' ? '#9ff4ff' : '#33362e');
+                    poly([[.05, -1.04], [.1, -1.04], [.1, -1.14], [.05, -1.14]], '#22251f');
+                } else if (opts.baton) poly([[.2, -1.04], [.24, -1.04], [.26, -.6], [.23, -.6]], '#1e1e20');
+                g.restore();
+            };
             const things = s.en.map(e => ({ x: e.x, y: e.y, e: e })).concat(s.pickups.map(pk => ({ x: pk.x, y: pk.y, pick: pk })), [{ x: s.exit.x, y: s.exit.y, ex: 1 }], s.item && !s.hasIntel ? [{ x: s.item.x, y: s.item.y, it: 1 }] : [], Z ? [{ x: s.buyPad.x, y: s.buyPad.y, pad: 1 }] : [], s.nade ? [{ x: s.nade.x, y: s.nade.y, nade: 1 }] : []).sort((a, b) => dist(b.x, b.y, s.x, s.y) - dist(a.x, a.y, s.x, s.y));
             for (const t of things) { const p = place(t.x, t.y); if (!p) continue;
-                if (t.e) { const e = t.e, z = e.type === 'zombie', L = e.look || { top: z ? '#6a8a4a' : e.type === 'guard' ? '#4a5a6a' : '#7a6a4a', skin: z ? '#8aaa6a' : '#e8c8a0', hair: z ? '#3a4a2a' : '#3a4a2a', pants: z ? '#3a4a2a' : '#3a4a60' };
-                    figure(p, L, { hit: e.hit, down: e.hp <= 0, deadT: e.dead || 0, big: e.type === 'boss' });
+                if (t.e) { const e = t.e, z = e.type === 'zombie', L = e.look || { top: z ? '#6a8a4a' : e.type === 'guard' ? '#4b5340' : '#5c6247', skin: z ? '#8aaa6a' : '#e8c8a0', hair: z ? '#3a4a2a' : '#2c2a22', pants: z ? '#3a4a2a' : '#4a4433' };
+                    figure(p, L, { hit: e.hit, down: e.hp <= 0, deadT: e.dead || 0, big: e.type === 'boss', kind: z ? 'zombie' : e.type === 'guard' ? 'guard' : e.type === 'boss' ? 'boss' : (e.style || 'grunt'), gun: !z && e.type !== 'guard', gunId: e.gunId || 'rifle', aim: !z, moving: !e.aiming });
                     if (e.type === 'guard' && e.hp > 0) { g.fillStyle = '#222'; g.fillRect(p.sx + p.sz * .12, p.base - p.sz * .8, 4, p.sz * .5); g.fillStyle = '#8a6a3a'; g.fillRect(p.sx + p.sz * .1, p.base - p.sz * .86, 8, 6); }
                     if (e.type === 'boss' && e.hp > 0) { g.fillStyle = '#300'; g.fillRect(p.sx - p.sz * .3, p.base - p.sz * 1.32, p.sz * .6, 4); g.fillStyle = '#f44'; g.fillRect(p.sx - p.sz * .3, p.base - p.sz * 1.32, p.sz * .6 * Math.max(0, e.hp) / (e.max || 26), 4); }
                     if (e.name) fillText(g, e.name.toUpperCase(), p.sx, p.base - p.sz * 1.42, '#f88', 8, 'center'); }
@@ -1254,7 +1651,7 @@
                 else if (t.nade) { g.fillStyle = '#6a6'; g.fillRect(p.sx - 3, p.base - 6, 6, 6); } }
             /* the squad is drawn as itself: name tag over each head, a health bar while it stands, DOWN when it falls */
             for (const f of s.friends) { const p = place(f.x, f.y); if (!p) continue; const down = f.down > 0, L = f.look || { top: '#4a5a3a', skin: '#e8c8a0', hair: '#2a2a2a', pants: '#2a3140' };
-                figure(p, L, { hit: f.hit, down: down, deadT: 12 });
+                figure(p, L, { hit: f.hit, down: down, deadT: 12, kind: 'grunt', gun: !down && !f.dog, gunId: 'rifle', aim: !f.dog });
                 fillText(g, f.name.toUpperCase() + (down ? ' DOWN' : ''), p.sx, p.base - p.sz * 1.42, down ? '#f88' : '#9fe', 8, 'center');
                 if (!down) { g.fillStyle = '#263'; g.fillRect(p.sx - p.sz * .22, p.base - p.sz * 1.3, p.sz * .44, 3); g.fillStyle = '#5e8'; g.fillRect(p.sx - p.sz * .22, p.base - p.sz * 1.3, p.sz * .44 * Math.max(0, f.hp) / f.max, 3); } }
             if (s.hurt > 0) { g.fillStyle = `rgba(200,0,0,${s.hurt / 24})`; g.fillRect(0, 0, W, H); }
@@ -1262,11 +1659,7 @@
             /* Bmac on screen: his weapon, or his fists and boots when he has not found one yet */
             const HL = s.look || { top: '#3a4a60', skin: '#e8c8a0', pants: '#2a3140' };
             const hand = (x, y, r) => { g.fillStyle = HL.skin; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = HL.top; g.fillRect(x - r, y + r - 3, r * 2, 8); };
-            if (armed()) {
-                g.fillStyle = HL.top; g.fillRect(W / 2 - 17, H - 42, 12, 42); g.fillRect(W / 2 + 5, H - 42, 12, 42);
-                g.fillStyle = HL.skin; g.fillRect(W / 2 - 16, H - 24, 10, 13); g.fillRect(W / 2 + 6, H - 24, 10, 13);
-                g.fillStyle = '#333'; g.fillRect(W / 2 - 5, H - 56, 10, 40); g.fillStyle = '#555'; g.fillRect(W / 2 - 3, H - 70, 6, 20);
-            } else {
+            if (armed()) { drawViewModel(g); } else {
                 const Mv = MOVES[s.strikeId] || MOVES.jab, ph = s.strike > 0 ? 1 - s.strike / Mv.frames : 0, pn = Math.sin(ph * Math.PI), id = s.strikeId;
                 if (s.block) { hand(W / 2 - 20, H - 66, 9); hand(W / 2 + 20, H - 66, 9); }
                 else if (id === 'kick' || id === 'sweep') { g.fillStyle = HL.pants; g.fillRect(W / 2 + 8, H - 46 - pn * 26, 18, 40); g.fillStyle = '#222'; g.fillRect(W / 2 + 5, H - 54 - pn * 40, 24, 12); hand(W / 2 - 22, H - 46, 9); }
@@ -1275,18 +1668,7 @@
                 else if (id === 'cross' || id === 'jab') { hand(W / 2 + 14 + pn * 46, H - 62 - pn * 8, 10); hand(W / 2 - 24, H - 46, 8); }
                 else { hand(W / 2 - 24, H - 46, 9); hand(W / 2 + 24, H - 46, 9); }
             }
-            g.fillStyle = '#ccc'; g.fillRect(W / 2 - 1, hz - 7, 2, 14); g.fillRect(W / 2 - 7, hz - 1, 14, 2);
-            const gn = armed() ? s.guns[s.w] : null, wp = gun();
-            const wpTxt = armed() ? wp.name.toUpperCase() + ' ' + gn.mag + '/' + gn.reserve + (s.reload ? ' RELOAD' : '') : 'FISTS  Z JAB  X KICK  Z+X THROW  C BLOCK';
-            fillText(g, (s.hero ? s.hero.toUpperCase() + '   ' : '') + 'HP ' + Math.max(0, Math.round(s.hp)) + '  ' + wpTxt + '  GREN ' + s.grenades, 4, H - 4, '#fff', 8);
-            g.fillStyle = '#123'; g.fillRect(4, H - 17, 90, 5); g.fillStyle = '#6cf'; g.fillRect(4, H - 17, 90 * Math.max(0, s.shield) / s.shieldMax, 5);
-            const areaNm = Z ? '' : ((A.MISSIONS[mi].areas || [])[s.area] || '').toUpperCase();
-            fillText(g, Z ? 'ROUND ' + s.round + '/' + C.rounds + '  POINTS ' + s.pts : 'M' + (mi + 1) + ' ' + A.MISSIONS[mi].name.toUpperCase() + '  ' + areaNm + '  KILLS ' + s.kills, 4, 10, '#fff', 9); fillText(g, 'SCORE ' + s.score, W - 4, 10, '#fff', 8, 'right');
-            milHud(g);
-            if (s.friends.length) fillText(g, s.friends.map(f => f.name.toUpperCase() + (f.down > 0 ? ':DOWN' : ':' + Math.max(0, Math.round(f.hp)))).join('  '), 4, 20, '#9fe', 7);
-            if (s.combo >= 2 && s.comboT > 0) fillText(g, s.combo + ' HIT COMBO', W - 6, 34, '#ffd24a', 10, 'right');
-            if (s.msgT > 0 && s.msg) fillText(g, s.msg, W / 2, 40, '#ffe14a', 10, 'center');
-            if (s.brief > 0) { g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(20, 60, W - 40, 90); fillText(g, 'MISSION ' + (mi + 1) + ': ' + A.MISSIONS[mi].name.toUpperCase(), W / 2, 84, '#4ae8ff', 11, 'center'); fillText(g, A.MISSIONS[mi].brief, W / 2, 106, '#fff', 8, 'center'); fillText(g, 'PRESS FIRE', W / 2, 136, '#9aa', 8, 'center'); }
+            codHud(g);
             end(g, s); } };
     };
 

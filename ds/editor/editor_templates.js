@@ -263,24 +263,42 @@ function militaryTools(A) {
             el('td', { class: 'hint' }, s.about)));
     }
     box.append(el('p', { class: 'hint' }, 'Killstreak rewards: kills climb the ladder and the next reward waits until R spends it.'), rows);
-    const mv = el('table', { class: 'tbl' }, el('tr', {}, el('th', {}, 'Strike'), el('th', {}, 'Key'), el('th', {}, 'Damage'), el('th', {}, 'Reach'), el('th', {}, 'Frames'), el('th', {}, '')));
+    const mv = el('table', { class: 'tbl' }, el('tr', {}, el('th', {}, 'Strike'), el('th', {}, 'Key'), el('th', {}, 'Damage'), el('th', {}, 'Reach'), el('th', {}, 'Arc'), el('th', {}, 'Frames'), el('th', {}, 'Stun'), el('th', {}, 'Launch'), el('th', {}, '')));
     const B = book();
     for (const id of Object.keys(Arc.MELEE)) {
         const d = Arc.MELEE[id], cur = Object.assign({}, d, B[id] || {});
-        const num = (k, min, max, step) => el('input', { type: 'number', min: min, max: max, step: step || 1, value: cur[k] == null ? d[k] : cur[k], style: 'width:64px', onchange: e => {
+        const num = (k, min, max, step, fb) => el('input', { type: 'number', min: min, max: max, step: step || 1, value: cur[k] == null ? (fb == null ? d[k] : fb) : cur[k], style: 'width:60px', onchange: e => {
             const v = +e.target.value;
             B[id] = Object.assign({}, d, B[id] || {});
             B[id][k] = isFinite(v) ? Math.max(min, Math.min(max, v)) : d[k];
             dirty = true;
         } });
         mv.append(el('tr', {}, el('td', {}, d.name), el('td', { class: 'hint' }, d.key),
-            el('td', {}, num('dmg', 0, 30, .1)), el('td', {}, num('reach', .4, 8, .1)), el('td', {}, num('frames', 4, 60, 1)),
+            el('td', {}, num('dmg', 0, 30, .1)), el('td', {}, num('reach', .4, 8, .1)), el('td', {}, num('arc', .1, 3, .05)), el('td', {}, num('frames', 4, 60, 1)),
+            el('td', {}, num('stun', 0, 200, 5, 0)), el('td', {}, num('launch', 0, 120, 2, 0)),
             el('td', {}, el('button', { class: 'mini alt', onclick: () => { delete C.melee[id]; dirty = true; renderAll(); } }, '↺'))));
     }
-    box.append(el('p', { class: 'hint' }, 'The move list: the campaign starts with Bmac unarmed, so these strikes are the first weapon you have. Up+X is the launcher (it puts an enemy in the air, where the next strike lands harder), Down+Z the low kick, Z+X the throw.'), mv,
+    const cnum = (k, label, min, max, step) => el('label', {}, label + ' ', el('input', { type: 'number', min: min, max: max, step: step || 1, value: C[k] == null ? Arc.DEFAULTS.military[k] : C[k], style: 'width:70px', onchange: e => { const v = +e.target.value; C[k] = isFinite(v) ? Math.max(min, Math.min(max, v)) : Arc.DEFAULTS.military[k]; dirty = true; } }));
+    box.append(el('p', { class: 'hint' }, 'The move list: the campaign starts with Bmac unarmed, so these strikes are the first weapon you have. Z walks the ten-hit string while the presses land (jab, straight, hook, elbow, knee, roundhouse, low kick, leg sweep, uppercut, 10-hit finisher), Up+X is a launcher (it puts an enemy in the air, where the next strike lands harder), Down+Z the low kick, Down+X the leg sweep, Z+X the suplex and C a parry.'), mv,
+        el('div', { class: 'row wrap' }, el('b', {}, 'Combo rules: '), cnum('comboWindow', 'Combo window (frames)', 4, 120, 1), cnum('comboScale', 'Damage per combo hit', 0, 1, .05), cnum('juggleBonus', 'Juggle multiplier', 1, 4, .1), cnum('swordLunge', 'Sword lunge', 0, 3, .1)),
+        el('div', { class: 'row wrap' }, el('b', {}, 'Scoring: '), cnum('hitScore', 'Points per hit', 0, 1000, 5), cnum('killScore', 'Points per kill', 0, 5000, 25), cnum('comboScore', 'Points per combo step', 0, 1000, 5)));
+    /* ---- the arsenal: Halo-style UNSC and Covenant weapons, every behaviour number editable ---- */
+    const wbook = () => { if (!C.weapons || typeof C.weapons !== 'object') C.weapons = {}; return C.weapons; };
+    const wt = el('table', { class: 'tbl' }, el('tr', {}, ...['Weapon', 'Damage', 'Rate', 'Mag', 'Reserve', 'Spread', 'Pellets', 'Burst', 'Splash', 'Homing', 'Overheat', 'Supercombine', 'Cost', ''].map(h => el('th', {}, h))));
+    for (const w of Arc.WEAPONS) {
+        const WB = wbook(), cur = Object.assign({}, w, WB[w.id] || {});
+        const wn = (k, min, max, step) => el('input', { type: 'number', min: min, max: max, step: step || 1, value: cur[k] == null ? (w[k] || 0) : cur[k], style: 'width:56px', onchange: e => {
+            const v = +e.target.value; WB[w.id] = Object.assign({}, w, WB[w.id] || {});
+            WB[w.id][k] = isFinite(v) ? Math.max(min, Math.min(max, v)) : (w[k] || 0); dirty = true;
+        } });
+        wt.append(el('tr', { title: w.about }, el('td', {}, w.name + (w.kind === 'covenant' ? '  ⚡' : '')), el('td', {}, wn('dmg', 0, 40, .1)), el('td', {}, wn('rate', 1, 120, 1)), el('td', {}, wn('mag', 0, 200, 1)), el('td', {}, wn('reserve', 0, 600, 5)), el('td', {}, wn('spread', 0, .4, .005)), el('td', {}, wn('pellets', 1, 12, 1)), el('td', {}, wn('burst', 1, 6, 1)), el('td', {}, wn('splash', 0, 8, .2)), el('td', {}, wn('homing', 0, 1.5, .05)), el('td', {}, wn('overheat', 0, 20, .5)), el('td', {}, wn('supercombine', 0, 30, 1)), el('td', {}, wn('cost', 0, 9999, 50)),
+            el('td', {}, el('button', { class: 'mini alt', onclick: () => { delete C.weapons[w.id]; dirty = true; renderAll(); } }, '↺'))));
+    }
+    box.append(el('p', { class: 'hint' }, 'The arsenal: UNSC firearms (MA5B assault rifle with its 60-round mag, BR55 three-round burst, M6D magnum, M90 shotgun, SRS99 sniper with a scope, M41 rocket launcher, M7 SMG) and Covenant energy weapons (homing needler with a supercombine, overheat plasma rifle, energy sword). Burst, splash, homing, overheat and supercombine are real behaviours, not labels; every number here is saved with the game and used by Play and the PC export.'), wt,
         el('div', { class: 'row wrap' },
             el('button', { class: 'alt', onclick: () => { C.streakList = Arc.STREAKS.map(s => ({ id: s.id, at: s.at, on: true })); dirty = true; renderAll(); } }, 'Reset the killstreak ladder'),
-            el('button', { class: 'alt', onclick: () => { C.melee = {}; dirty = true; renderAll(); } }, 'Reset the move list'),
+            el('button', { class: 'alt', onclick: () => { C.melee = {}; C.comboWindow = Arc.DEFAULTS.military.comboWindow; C.comboScale = Arc.DEFAULTS.military.comboScale; C.juggleBonus = Arc.DEFAULTS.military.juggleBonus; C.swordLunge = Arc.DEFAULTS.military.swordLunge; dirty = true; renderAll(); } }, 'Reset the move list and combo rules'),
+            el('button', { class: 'alt', onclick: () => { C.weapons = {}; dirty = true; renderAll(); } }, 'Reset the arsenal'),
             el('button', { class: 'alt', onclick: () => { C.perks = []; dirty = true; renderAll(); } }, 'Clear the loadout'),
             el('button', { class: 'alt', onclick: () => { C.ability = Arc.DEFAULTS.military.ability; C.abilityPower = 100; C.killstreaks = 1; C.streakEase = 100; C.perks = []; dirty = true; renderAll(); } }, 'Reset the ability, the loadout and the ladder speed')));
     return box;

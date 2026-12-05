@@ -5,6 +5,8 @@ It is a complete game, not a demo: title, prologue, four briefed missions, a bos
 
 Status in one line: builds with libdragon, boots and plays in the N64 emulator (walk, punch, kick, kill, score, pause/resume) at about 21 fps there. **Not measured on real hardware. Not yet wired into the kit's visual editor (data is edited in `source/bm_data.h` and rebuilt). No save data. No PSX build (no PSn00bSDK in the workspace).**
 
+The 5 December 2026 pass rebuilt the soldiers as jointed, tapered operators (helmet, goggles, plate carrier, gloves, boots, per-weapon models), gave the game a modern-warfare HUD (compass, segmented health, ammo/heat block, kill feed, hit markers, combo counter, vignette, scope overlay) and replaced the present-day gun table with a Halo-style UNSC/Covenant arsenal and the fist/kick list with a Tekken-style move book (strings, launchers, sweeps, suplex, parry, air juggles). **The committed `.z64` was NOT rebuilt for that pass**: it needs libdragon on a machine that has it. See §7.
+
 ## 1. What is in the repo
 
 | Path | Purpose |
@@ -58,8 +60,9 @@ N64 controls: stick walk/turn, C-left/C-right strafe, Z fire/punch, A kick, B re
 All in `source/bm_data.h`; rebuild after editing:
 
 - World/player: `CELL`, `WALL_H`, `P_SPEED`, `P_HP`, `P_SHIELD`, camera (`CAM_DIST`, `CAM_H`, `CAM_SIDE`), `AUTOAIM`.
-- `WEAPONS[]` (name, damage, rate, magazine, reserve, spread, pellets, range, autofire, reload time) - add a weapon = add a row and a pickup.
-- `MELEE[]` moves (damage, frames, reach, knock), `COMBO_WINDOW`, `COMBO_BONUS`.
+- `WEAPONS[]` (name, damage, rate, magazine, reserve, spread, pellets, range, autofire, reload time, plus the behaviour fields `kind` (hitscan / projectile / melee), `burst`, `zoom`, `heat`, `splash`) - add a weapon = add a row, a `draw_gun()` model case and a pickup. The shipping table is the Halo-style set: MA5B assault rifle, BR55 battle rifle (3-round burst), M6D magnum, M90 shotgun, SRS99 sniper (scope), M41 SPNKR (flying rocket + splash), M7 SMG, Needler (homing needles, supercombine), Plasma Rifle (heat/vent instead of reload) and the Energy Sword (melee only, lunge).
+- `MELEE[]` moves (name, damage, reach, arc, frames, stun, launch, lunge, `next` for the chain), `JUGGLE_SCALE`, `COMBO_WINDOW`, `COMBO_BONUS`. The list is a Tekken-style book: jab/straight/hook/elbow string, knee and uppercut launchers, roundhouse, low kick, leg sweep, suplex/throw, guard/parry and air juggles.
+- `draw_person()` proportions and kit: the tapered primitives are `tbox()` (frustum) and `tprism()` (6-sided tapered limb) in `bm_gfx.h`; the operator's helmet/vest/pouches/gloves/boots are assembled from those in `draw_person()`, and each weapon's model is `draw_gun()`.
 - `ETYPES[]` enemy types (hp, speed, damage, fire rate, scale, colours), `CAST[]` named characters (body/pants/skin/hair colours).
 - `THEMES[]` per-mission look: sky gradient, fog colour and strength, floor and wall colours, sun position.
 - `MISSIONS[]`: layout, size, counts of each enemy, objective, intel, boss, theme.
@@ -110,3 +113,5 @@ Start: about 6 fps. Now: about 21 fps at the spawn view. What mattered, in order
 - No save/progress persistence.
 - Not in the kit's visual editor; editing means changing `bm_data.h` and rebuilding.
 - No PSX build.
+- **The `.z64` in this repo predates the 5 December 2026 model/HUD/arsenal/melee rewrite.** That pass was verified on the PC host only (all four missions cleared by the bot, screenshots inspected), because this machine has no libdragon or ARM toolchain. Rebuild with `make -B N64_INST=/opt/libdragon` in `engine/bmac64/n64` on a machine that has it before anyone plays it on the emulator or hardware.
+- Character cost went up with the detail (spawn view ~185 polygons before, ~363 with three close characters). Frame rate in the emulator was not measured for the new models.

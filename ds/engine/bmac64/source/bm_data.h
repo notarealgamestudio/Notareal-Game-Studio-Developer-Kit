@@ -36,38 +36,56 @@
 #define CAM_H 3.3f
 #define CAM_SIDE 0.7f
 
-/* ---- weapons: id, name, dmg per bullet, rate (ticks between shots), magazine, reserve, spread (rad), pellets, range, auto ---- */
-enum { W_FISTS = 0, W_PISTOL, W_SMG, W_RIFLE, W_SHOTGUN, W_SNIPER, W_AK, W_DMR, W_LMG, W_MAGNUM, W_COUNT };
-typedef struct { const char *name; float dmg; int rate, mag, reserve; float spread; int pellets; float range; int autofire; int reload; } WeaponDef;
+/* ---- weapons: a UNSC / Covenant arsenal. Every field is read by the game, not decoration.
+ * kind: WK_BULLET hitscan, WK_ROCKET a slow rocket with a blast, WK_NEEDLE a needler shard that homes a little
+ *       (7 shards on one target supercombine), WK_PLASMA a blue bolt with a small blast.
+ * burst: shots per trigger pull (0 or 1 = single). zoom: C-down shows a scope overlay and tightens the group.
+ * heat: overheat added per shot (0 = the gun uses magazines, >0 = the gun vents instead of reloading).
+ * splash / splashr: blast damage and radius on a hit (rockets, needles, plasma, the sword's shockwave). ---- */
+enum { W_FISTS = 0, W_MA5B, W_BR55, W_M6D, W_M90, W_SRS99, W_M41, W_M7, W_NEEDLER, W_PLASMA, W_SWORD, W_COUNT };
+enum { WK_BULLET, WK_ROCKET, WK_NEEDLE, WK_PLASMA };
+typedef struct { const char *name; float dmg; int rate, mag, reserve; float spread; int pellets; float range; int autofire, reload; int burst, kind, zoom, heat; float splash, splashr; } WeaponDef;
 static const WeaponDef WEAPONS[W_COUNT] = {
-    { "FISTS",     0.0f,  0,   0,   0, 0.000f, 1,  0.0f, 0,  0 },
-    { "M9 PISTOL", 2.0f, 16,  12,  60, 0.020f, 1, 30.0f, 0, 55 },
-    { "MP5 SMG",   1.4f,  5,  30, 150, 0.060f, 1, 24.0f, 1, 70 },
-    { "M4 RIFLE",  2.4f,  7,  30, 120, 0.030f, 1, 40.0f, 1, 75 },
-    { "SHOTGUN",   1.6f, 34,   6,  36, 0.160f, 6, 14.0f, 0, 95 },
-    { "SNIPER",    9.0f, 50,   5,  25, 0.004f, 1, 70.0f, 0, 90 },
-    { "AK-47",     2.8f,  8,  30, 120, 0.045f, 1, 38.0f, 1, 80 },
-    { "M14 DMR",   4.2f, 14,  20,  80, 0.012f, 1, 55.0f, 0, 70 },
-    { "M60 LMG",   2.2f,  4, 100, 300, 0.070f, 1, 36.0f, 1, 130 },
-    { "PYTHON",    5.5f, 28,   6,  42, 0.030f, 1, 32.0f, 0, 80 },
+    { "FISTS",       0.0f,  0,   0,   0, 0.000f, 1,  0.0f, 0,   0, 0, WK_BULLET, 0, 0,  0.0f, 0.0f },
+    { "MA5B AR",     1.8f,  4,  60, 240, 0.045f, 1, 40.0f, 1,  95, 0, WK_BULLET, 0, 0,  0.0f, 0.0f },
+    { "BR55 BATTLE", 3.2f,  7,  36, 144, 0.010f, 1, 55.0f, 0,  85, 3, WK_BULLET, 1, 0,  0.0f, 0.0f },
+    { "M6D MAGNUM",  6.5f, 22,  12,  72, 0.012f, 1, 45.0f, 0,  65, 0, WK_BULLET, 1, 0,  0.0f, 0.0f },
+    { "M90 SHOTGUN", 1.5f, 40,   8,  40, 0.170f, 8, 16.0f, 0, 110, 0, WK_BULLET, 0, 0,  0.0f, 0.0f },
+    { "SRS99 SNIPER",21.0f,70,   4,  28, 0.001f, 1, 90.0f, 0, 120, 0, WK_BULLET, 1, 0,  0.0f, 0.0f },
+    { "M41 SPNKR",  24.0f, 60,   2,   8, 0.010f, 1, 70.0f, 0, 150, 0, WK_ROCKET, 0, 0, 26.0f, 5.2f },
+    { "M7 SMG",      1.1f,  3,  60, 240, 0.090f, 1, 22.0f, 1,  80, 0, WK_BULLET, 0, 0,  0.0f, 0.0f },
+    { "NEEDLER",     1.6f,  7,  24,  96, 0.050f, 1, 32.0f, 1, 100, 0, WK_NEEDLE, 0, 0,  9.0f, 3.0f },
+    { "PLASMA RIFLE",2.2f,  8, 100,   0, 0.030f, 1, 30.0f, 1,   0, 0, WK_PLASMA, 0, 7,  3.5f, 1.8f },
+    { "ENERGY SWORD",0.0f,  0,   0,   0, 0.000f, 1,  0.0f, 0,   0, 0, WK_BULLET, 0, 0,  0.0f, 0.0f },
 };
+#define NEEDLE_FUSE 7        /* shards on one target before the needler supercombines */
+#define HEAT_MAX 100         /* plasma rifle heat before it vents */
+#define OVERHEAT_TICKS 110
 
-/* ---- melee (used with fists; the kick also works with a gun in hand) ----
- * dmg, reach, arc (radians either side of facing), frames the blow lasts, stun ticks, launch (knock into the air), lunge speed */
-enum { M_JAB, M_CROSS, M_UPPER, M_KICK, M_SWEEP, M_THROW, M_KNEE, M_LOW, M_COUNT };
-typedef struct { const char *name; float dmg, reach, arc; int frames, stun, launch; float lunge; } MeleeDef;
+/* ---- melee: a martial-arts move list (Tekken-flavoured), not one punch. Each move names the move that follows it
+ * when the button is pressed again inside COMBO_WINDOW, so repeated presses build a long string. Fists and the
+ * energy sword use it; the kick (A) still works with a gun in hand.
+ * dmg, reach, arc (radians either side of facing), frames the blow lasts, stun ticks, launch (knock into the air), lunge. */
+enum { M_JAB, M_STRAIGHT, M_HOOK, M_UPPER, M_ELBOW, M_KNEE, M_ROUND, M_LOW, M_SWEEP, M_THROW, M_COUNT };
+typedef struct { const char *name; float dmg, reach, arc; int frames, stun, launch; float lunge; int next; } MeleeDef;
 static const MeleeDef MELEE[M_COUNT] = {
-    { "JAB",          2.6f, 2.2f, 0.55f,  9,  0,  0, 0.05f },
-    { "CROSS",        3.4f, 2.2f, 0.50f, 12,  0,  0, 0.07f },
-    { "UPPERCUT",     5.4f, 2.1f, 0.60f, 18, 45,  0, 0.04f },
-    { "HOOK KICK",    4.2f, 2.7f, 0.50f, 16, 20,  0, 0.06f },
-    { "LOW SWEEP",    3.4f, 2.7f, 0.70f, 18, 55,  0, 0.03f },
-    { "THROW",        9.0f, 1.6f, 0.90f, 26, 70,  0, 0.00f },
-    { "KNEE LAUNCH",  3.2f, 2.4f, 0.50f, 20,  0, 46, 0.05f },
-    { "LOW KICK",     2.4f, 2.5f, 0.65f, 12,  0,  0, 0.04f },
+    { "JAB",        2.2f, 2.3f, 0.55f,  9,  0,  0, 0.05f, M_STRAIGHT },
+    { "STRAIGHT",   3.0f, 2.4f, 0.50f, 11,  0,  0, 0.07f, M_HOOK },
+    { "HOOK",       3.6f, 2.3f, 0.55f, 13, 10,  0, 0.07f, M_UPPER },
+    { "UPPERCUT",   5.2f, 2.1f, 0.60f, 18, 30, 52, 0.05f, M_ELBOW },
+    { "ELBOW",      4.0f, 1.9f, 0.70f, 14, 18,  0, 0.04f, M_KNEE },
+    { "KNEE LIFT",  3.4f, 2.2f, 0.55f, 18,  0, 46, 0.06f, M_ROUND },
+    { "ROUNDHOUSE", 4.4f, 2.7f, 0.50f, 17, 20,  0, 0.06f, M_SWEEP },
+    { "LOW KICK",   2.4f, 2.5f, 0.65f, 12,  0,  0, 0.05f, M_SWEEP },
+    { "SWEEP",      3.6f, 2.8f, 0.75f, 19, 60,  0, 0.03f, M_UPPER },
+    { "SUPLEX",     9.5f, 1.6f, 0.90f, 28, 70, 40, 0.00f, M_JAB },
 };
-#define COMBO_WINDOW 22      /* ticks after a blow in which the next Z press chains into the next hit */
-#define COMBO_BONUS 0.25f    /* extra damage per hit already landed in the chain */
+#define COMBO_WINDOW 24      /* ticks after a blow in which the next Z press chains into the next hit */
+#define COMBO_BONUS 0.20f    /* extra damage per hit already landed in the chain */
+#define JUGGLE_SCALE 0.78f   /* each extra air hit does less: the Tekken juggle rule */
+#define SWORD_MULT 2.6f      /* energy sword hits this much harder than fists */
+#define SWORD_REACH 1.4f     /* ... and lunges this much further */
+#define BLOCK_CUT 3          /* damage divider while C-down guards */
 
 /* ---- enemies: name, hp, speed, shoot range, fire rate (ticks), bullet damage, bullets per shot, accuracy 0..1, height scale, colours ---- */
 enum { E_GRUNT, E_HEAVY, E_SNIPER, E_KANE, E_TYPES };
@@ -79,32 +97,33 @@ static const EType ETYPES[E_TYPES] = {
     { "COL. KANE", 44, 0.034f, 20.0f, 22, 7, 1, 0.60f, 1.12f, { 20, 4, 4 },  { 8, 3, 3 },   { 24, 19, 15 } },
 };
 
-/* ---- cast: body, trousers, skin, hair/cap colours ---- */
+/* ---- cast: body, trousers, skin, hair/helmet colours (muted combat fatigues, not pixels) ---- */
 enum { C_BMAC, C_RUIZ, C_DOYLE, C_KANE, C_COUNT };
 typedef struct { const char *name; int body[3], pants[3], skin[3], hair[3]; } CastDef;
 static const CastDef CAST[C_COUNT] = {
-    { "BMAC",      { 6, 22, 8 },   { 9, 11, 6 },  { 25, 19, 14 }, { 4, 3, 2 } },
-    { "SGT. RUIZ", { 10, 14, 7 },  { 8, 10, 6 },  { 21, 15, 11 }, { 3, 3, 3 } },
-    { "DOYLE",     { 12, 12, 16 }, { 8, 8, 12 },  { 27, 21, 17 }, { 22, 16, 6 } },
-    { "COL. KANE", { 20, 4, 4 },   { 8, 3, 3 },   { 24, 19, 15 }, { 24, 24, 24 } },
+    { "BMAC",      { 12, 17, 9 },  { 10, 11, 7 }, { 21, 15, 11 }, { 9, 10, 8 } },
+    { "SGT. RUIZ", { 15, 14, 8 },  { 11, 11, 7 }, { 20, 14, 10 }, { 8, 9, 6 } },
+    { "DOYLE",     { 12, 13, 14 }, { 9, 10, 11 }, { 24, 18, 14 }, { 7, 8, 6 } },
+    { "COL. KANE", { 17, 6, 5 },   { 9, 5, 5 },   { 22, 16, 12 }, { 4, 4, 4 } },
 };
 
-/* ---- themes (one per mission) ---- */
+/* ---- themes (one per mission): modern-warfare grade, i.e. desaturated dirt, olive, dust and haze, a hot sun.
+ * Nothing here is a cartoon primary colour; the fog is matched to the sky so distance reads as dust, not paint. ---- */
 typedef struct { const char *name; int sky0[3], sky1[3], fog[3], floorA[3], floorB[3], wall[3], wallLow[3], crate[3], bag[3], accent[3], sun[3]; int sunx, suny; float fogk; } ThemeDef;
 static const ThemeDef THEMES[4] = {
-    { "BEACH COMPOUND", { 4, 9, 22 },  { 30, 21, 11 }, { 24, 19, 13 }, { 24, 20, 12 }, { 22, 18, 11 }, { 21, 20, 17 }, { 14, 13, 11 }, { 14, 11, 6 },  { 20, 17, 10 }, { 30, 8, 4 },   { 31, 28, 16 }, 215, 92, 0.0115f },
-    { "DARK HANGAR",    { 2, 3, 7 },   { 9, 10, 15 },  { 6, 7, 10 },   { 11, 11, 12 }, { 9, 9, 10 },   { 14, 15, 17 }, { 18, 16, 4 },  { 10, 12, 8 },  { 13, 12, 10 }, { 28, 24, 4 },  { 20, 22, 28 }, 70, 50, 0.0150f },
-    { "BLACK FILE",     { 3, 5, 13 },  { 10, 12, 19 }, { 8, 10, 16 },  { 8, 10, 16 },  { 7, 9, 14 },   { 22, 21, 18 }, { 12, 12, 14 }, { 12, 9, 6 },   { 18, 16, 12 }, { 6, 14, 28 },  { 26, 28, 31 }, 240, 40, 0.0135f },
-    { "LAST LIGHT",     { 9, 3, 7 },   { 31, 14, 8 },  { 20, 10, 8 },  { 11, 8, 5 },   { 10, 7, 4 },   { 14, 10, 7 },  { 9, 6, 4 },    { 12, 9, 5 },   { 19, 16, 10 }, { 31, 20, 4 },  { 31, 22, 10 }, 160, 112, 0.0130f },
+    { "BEACH COMPOUND", { 6, 10, 19 }, { 24, 20, 14 }, { 19, 17, 13 }, { 18, 16, 11 }, { 16, 14, 10 }, { 15, 15, 13 }, { 10, 10, 9 },  { 12, 10, 6 },  { 16, 14, 9 },  { 24, 9, 5 },   { 30, 26, 18 }, 215, 92, 0.0135f },
+    { "DARK HANGAR",    { 3, 4, 6 },   { 10, 11, 12 }, { 7, 8, 9 },    { 9, 9, 9 },    { 7, 8, 8 },    { 11, 12, 12 }, { 14, 13, 7 },  { 8, 9, 7 },    { 11, 11, 9 },  { 18, 16, 7 },  { 17, 18, 20 }, 70, 50, 0.0165f },
+    { "BLACK FILE",     { 5, 6, 10 },  { 13, 14, 16 }, { 10, 11, 13 }, { 10, 10, 11 }, { 9, 9, 10 },   { 16, 16, 15 }, { 11, 11, 11 }, { 10, 8, 6 },   { 14, 13, 10 }, { 9, 12, 17 },  { 21, 22, 23 }, 240, 40, 0.0145f },
+    { "LAST LIGHT",     { 8, 6, 12 },  { 25, 15, 11 }, { 18, 12, 10 }, { 12, 9, 6 },   { 11, 8, 5 },   { 13, 11, 8 },  { 8, 7, 5 },    { 11, 9, 6 },   { 15, 13, 9 },  { 26, 13, 5 },  { 30, 21, 12 }, 160, 112, 0.0140f },
 };
 
 /* ---- missions: layout style (0 scatter, 1 hangar ring, 2 office rooms, 3 trenches), size in cells, enemy counts, goal flags, guns near the start ---- */
 typedef struct { const char *name, *brief; int layout, size, soldiers, heavies, snipers, boss, need_kill, need_intel, need_exit; int find[2]; const char *areas[4]; unsigned seed; } MissionDef;
 static const MissionDef MISSIONS[4] = {
-    { "INSERTION",   "CLEAR THE COMPOUND. EXTRACT.", 0, 32, 10, 0, 0, 0, 1, 0, 1, { W_PISTOL, W_RIFLE },   { "BEACH LANDING", "COMPOUND GATE", "COURTYARD", "EXTRACTION" }, 1111u },
-    { "DARK HANGAR", "ELIMINATE THE GARRISON. NO SURVIVORS.",           1, 34, 11, 3, 0, 0, 1, 0, 0, { W_SMG, W_SHOTGUN },    { "TRUCK YARD", "HANGAR DOOR", "FLIGHT DECK", "REAR EXIT" },   2222u },
-    { "BLACK FILE",  "RECOVER THE INTEL, THEN EXTRACT.",      2, 36, 11, 3, 2, 0, 0, 1, 1, { W_RIFLE, W_SMG },      { "PERIMETER FENCE", "OFFICE BLOCK", "RECORDS ROOM", "ROOFTOP" }, 3333u },
-    { "LAST LIGHT",  "REACH THE COMMAND POST. KILL KANE.",      3, 38, 12, 4, 2, 1, 1, 0, 1, { W_SNIPER, W_SHOTGUN }, { "TRENCHES", "MOTOR POOL", "COMMAND POST", "HELIPAD" },    4444u },
+    { "INSERTION",   "CLEAR THE COMPOUND. EXTRACT.", 0, 32, 10, 0, 0, 0, 1, 0, 1, { W_M6D, W_MA5B },   { "BEACH LANDING", "COMPOUND GATE", "COURTYARD", "EXTRACTION" }, 1111u },
+    { "DARK HANGAR", "ELIMINATE THE GARRISON. NO SURVIVORS.",           1, 34, 11, 3, 0, 0, 1, 0, 0, { W_M7, W_M90 },    { "TRUCK YARD", "HANGAR DOOR", "FLIGHT DECK", "REAR EXIT" },   2222u },
+    { "BLACK FILE",  "RECOVER THE INTEL, THEN EXTRACT.",      2, 36, 11, 3, 2, 0, 0, 1, 1, { W_MA5B, W_BR55 },      { "PERIMETER FENCE", "OFFICE BLOCK", "RECORDS ROOM", "ROOFTOP" }, 3333u },
+    { "LAST LIGHT",  "REACH THE COMMAND POST. KILL KANE.",      3, 38, 12, 4, 2, 1, 1, 0, 1, { W_SRS99, W_M41 }, { "TRENCHES", "MOTOR POOL", "COMMAND POST", "HELIPAD" },    4444u },
 };
 
 /* ---- story text: max 38 characters per line ---- */

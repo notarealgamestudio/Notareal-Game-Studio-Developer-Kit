@@ -10,8 +10,8 @@ demos: every loop pays into one cash goal, one XP track and one town.
 | **Wrestling 64** | `kit/nrwrestling64.js` (`W.MOVES`) | The gym bout: Z jab, X body slam, C stunner with a spirit meter; table damage and startup. |
 | **Skateboarding** | `kit/nrarcade.js` (`Sk.TRICKS` values) | The park: Z ollie, X flip, grind the rails, bank the points. |
 | **3D job sim (Convenience Store)** | shift loop | Shifts at three workplaces — the diner, the store and the museum night desk — each with its own name, pay, customers, green window and bar speed; three mistakes and you are done. |
-| **Third-person shooter / war game** | `kit/nr3d_war.js` (weapon, health, projectile loop) | Crew shootouts at the warehouse: waves of crew close in and shoot, three guns with their own damage, rate, magazine, spread and range, bounties, bodies left on the street, and armed police in a chase. |
-| **Vehicle combat** | the same shooting loop from the car | The drive-by: X fires out of the car at the nearest crew member; hits taken in the car raise heat instead of costing health. |
+| **Third-person shooter / war game** | `kit/nr3d_war.js` (weapon, health, projectile loop) | Crew shootouts at the warehouse: waves of crew close in and shoot, three guns with their own damage, rate, magazine, spread and range, bounties, bodies left on the street, and an armed police pursuit that shoots at your car and PITs you at speed. |
+| **Vehicle combat** | the same shooting loop from the car | The drive-by: X fires out of the car at the nearest crew member; hits taken in the car cost half health and raise heat. In a chase the police cruiser fires at your car and, alongside above the PIT speed, turns your rear quarter and half-spins you out. |
 | **Puzzle engine** | box-pushing | The museum: three crates, three plates, arrows push, Z resets. |
 | **God sim** | shrine | The plaza shrine: pay for a permanent speed blessing (stacks). |
 | **Platformer** | jump | Space hops on foot, with gravity and a landing clip. |
@@ -37,6 +37,8 @@ Start outside the garage.
   shot auto-aims at the nearest crew member in range, empties reload automatically, and hits redden the screen and shake
   the camera. Going down costs 15% of your cash and puts you back outside the garage.
 - **Getaway jobs:** reach the marker before the timer, then lose the police; get caught on foot and you drop 20%.
+- **The police chase:** the cruiser opens fire at range whether you are on foot or driving, and at speed alongside it
+  PITs your car (a yaw kick, a speed loss and chase damage). Outrun it by distance, or get busted on foot.
 - **Relics:** twelve, on road intersections, marked cyan on the minimap; all twelve pay the relic bonus.
 - **The clock:** the sky dims and the fog closes in at night; the day turns at the configured length, and watered
   crops grow a day each turn.
@@ -47,7 +49,8 @@ Start outside the garage.
 Everything is data in the **Getaway** tab (`editor/editor_getaway.js`) and in `project.getaway`:
 title, cash goal, start cash, seed, day, police, day length, all-relic bonus, which car (with the live handling
 numbers), every **workplace shift** (place, name, pay, customers, green window, bar speed), your health, the crew's
-health/damage/rate, the shootout waves, purse, bounty and heat, **every weapon's name, damage, rate, magazine, spread and
+health/damage/rate, the shootout waves, purse, bounty and heat, **the police chase** (shot damage, rate, range and spread;
+PIT speed, spin, cooldown and damage), **every weapon's name, damage, rate, magazine, spread and
 range**, opponent name/HP/purse/pace, skate bank, crop days/yield/sell, the race purse/timer, fish price/casts/window,
 puzzle prize, shrine cost/speed, the **twelve relic names and lines**, the **six faces' names and lines**, the **five
 radio stations**, and the town colours. The tab previews the real engine.
@@ -64,7 +67,9 @@ Template: **Getaway Valley** (`nrtemplates.js`, id `getaway_valley`) starts a wh
   this open-world engine in C, and this machine has no BlocksDS/ARM toolchain.
 - Each borrowed system is one working verb, not a deep port: no kart items, no real audio (radio is station names), no
   shoplifters in the diner queue, no dungeon under the museum, and the crew shootout is a street fight in an open town
-  rather than cover-based firefights. The police car itself is unarmed (it rams, and the officer shoots on foot).
-- Verified headlessly by `tests/test_getaway.js` (78 checks: car handling, job, shifts at two workplaces, bout, farm,
+  rather than cover-based firefights. The chase is one cruiser rather than escalating wanted levels, and the PIT is a
+  scripted spin-out (yaw kick plus speed loss), not a physics-accurate hook.
+- Verified headlessly by `tests/test_getaway.js` (84 checks: car handling, job, shifts at two workplaces, bout, farm,
   skate, race, fish, puzzle, shrine, relics, faces, jump, levels, clock, guns, crew shooting back, punch, weapon swap,
-  the warehouse shootout and its police, template, tab wiring, tools). Not played in a browser here.
+  the warehouse shootout and its police, the armed pursuit and its PIT, template, tab wiring, tools). Not played in a
+  browser here.

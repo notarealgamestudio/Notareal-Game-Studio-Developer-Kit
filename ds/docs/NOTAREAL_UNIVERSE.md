@@ -29,10 +29,10 @@ ten places are all data in the Getaway tab.
 | Wrestling | Grapples, reversals, roster | **the gym bout**: Jab, Slam, Stunner at `W.MOVES` damage and spirit |
 | Beat-em-up | Walk right, fight waves | partial: Z brawls a crew member at arm's length, and the shootout comes in waves — but there is no scrolling stage |
 | First-person shooter | First-person missions | not yet in the valley |
-| Third-person shooter / war game | Squads, cover, battlefield | **the crew shootout** at the warehouse: health, three guns, waves that shoot back, bounties; armed police in a chase |
+| Third-person shooter / war game | Squads, cover, battlefield | **the crew shootout** at the warehouse: health, three guns, waves that shoot back, bounties; an armed police pursuit that shoots and PITs |
 | 3D rail shooter | Corridor Patrol: waves, boss | the *Corridor Patrol keycard* relic |
 | Shoot-em-up (2D) | Ship, bullets, bosses | not yet in the valley |
-| Vehicle combat | Armed cars, last one driving | **the drive-by**: X fires from the car at the nearest crew member |
+| Vehicle combat | Armed cars, last one driving | **the drive-by**: X fires from the car at the nearest crew member, and the police cruiser shoots back at your car and PITs you in a pursuit |
 | Racing | Laps, rivals, finish line | **the street race**: four checkpoints, timer, purse |
 | Kart racing | Karts, items, shortcuts | the race rival drives the same handling table; no items |
 | Skate / BMX / snowboard tricks | Parks, combos, grinds | **the skate park**: ollie, flip, grind, bank points |

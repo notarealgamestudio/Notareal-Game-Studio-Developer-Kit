@@ -2,7 +2,8 @@
  *
  * The six things it borrows, and where each one comes from:
  *   cars + getaway driving  kit/nrphys.js        Ph.car() handling straight from the city-driving table (grip, slide,
- *                                                gears, brake); a timed getaway delivery, heat and a police chase.
+ *                                                gears, brake); a timed getaway delivery, heat and an armed police
+ *                                                pursuit that shoots at your car and PITs you at speed.
  *   wrestling               kit/nrwrestling64.js W.MOVES dmg / startup / range for the three-move street set.
  *   skateboarding           kit/nrarcade.js      the trick values from the skate move book (flip / grab / grind points).
  *   the 3D job simulator    kit/nr3d_store.js     the shift loop: clock in, serve customers, get paid, one mistake costs.
@@ -55,6 +56,8 @@
         title: G.TITLE, seed: 7, cash: 40, goalCash: 600, day: 1,
         car: 'stallion', cars: ['stallion', 'sentinel', 'cheetah'],
         heatMax: 100, police: true,
+        /* the pursuit: the cruiser shoots during a chase and turns you with a PIT when it gets alongside at speed */
+        pursuit: { gunDmg: 6, gunRate: 1.6, gunRange: 26, spread: .12, pitSpeed: 7, pitKick: .55, pitRate: 5, pitDmg: 12 },
         job: { name: 'The Blue Plate', pay: 18, customers: 5, window: .18, speed: 1.5 },
         /* a shift at more than one workplace: the same store-sim loop, its own numbers */
         jobs: [
@@ -114,6 +117,15 @@
         for (const k of ['cash', 'goalCash', 'day', 'heatMax']) cfg[k] = clamp(Math.round(+cfg[k] == null ? d[k] : +cfg[k]), k === 'goalCash' ? 10 : 0, 99999);
         cfg.car = String(cfg.car || d.car); cfg.cars = (Array.isArray(cfg.cars) && cfg.cars.length ? cfg.cars : d.cars).slice(0, 8).map(String);
         cfg.police = cfg.police !== false;
+        /* the chase numbers: one set for the cruiser's gun and its PIT, so a pursuit is tunable without code */
+        const dp = d.pursuit;
+        cfg.pursuit = Object.assign({}, dp, cfg.pursuit || {});
+        for (const k of ['gunDmg', 'gunRange', 'pitSpeed', 'pitDmg']) cfg.pursuit[k] = clamp(Math.round(+cfg.pursuit[k] == null ? dp[k] : +cfg.pursuit[k]), k === 'gunDmg' ? 1 : 0, k === 'gunRange' ? 80 : 99);
+        cfg.pursuit.gunRate = clamp(+cfg.pursuit.gunRate || dp.gunRate, .2, 5);
+        cfg.pursuit.spread = clamp(+cfg.pursuit.spread == null ? dp.spread : +cfg.pursuit.spread, .01, .5);
+        cfg.pursuit.pitSpeed = clamp(+cfg.pursuit.pitSpeed || 0, 0, 40);
+        cfg.pursuit.pitKick = clamp(+cfg.pursuit.pitKick == null ? dp.pitKick : +cfg.pursuit.pitKick, 0, 1.5);
+        cfg.pursuit.pitRate = clamp(+cfg.pursuit.pitRate || dp.pitRate, 1, 20);
         /* the shifts: jobs[] is the list, job stays the first one so old projects, tools and tabs keep working */
         const wasJob = cfg.job || null, dj = d.jobs[0];
         cfg.jobs = (Array.isArray(cfg.jobs) && cfg.jobs.length ? cfg.jobs : [wasJob || dj]).slice(0, 4).map((j, i) => {
@@ -246,7 +258,7 @@
         rook.x = places.gym.x + 4; rook.z = places.gym.z + 2; rook.yaw = -Math.PI / 2;
         const p = { x: Wd.start.x, z: Wd.start.z, yaw: Wd.start.yaw, vx: 0, vz: 0, speed: 0, stamina: 1, board: 0, air: 0, vy: 0, trick: null, trickT: 0, chain: 0 };
         const car = { spec: Ph.car(cfg.car, { x: Wd.start.x + 2.5, z: Wd.start.z, yaw: Wd.start.yaw }), name: cfg.car, active: 0, slide: 0 };
-        const cop = { spec: Ph.car('police', { x: 60, z: 60, yaw: 0 }), active: 0 };
+        const cop = { spec: Ph.car('police', { x: 60, z: 60, yaw: 0 }), active: 0, gunCd: 0, pitCd: 0, flash: 0, side: 1 };
         const s = {
             status: 'play', t: 0, time: 0, day: cfg.day, cash: cfg.cash, heat: 0, prompt: '', msg: '', msgT: 0, log: [],
             mode: 'foot', job: null, farm: null, fight: null, skate: { pts: 0, best: 0, trick: '', comboT: 0 }, mission: null,
@@ -423,7 +435,14 @@
             say('Crew member down (+$' + cfg.combat.bounty + ')', 110);
         };
         const hitPlayer = dmg => {
-            if (car.active) { s.heat = Math.min(cfg.heatMax, s.heat + dmg * .6); return; }
+            if (car.active) {
+                /* rounds punch through the car: half the damage, and the chase gets hotter */
+                s.hp = Math.max(0, s.hp - Math.max(1, Math.round(dmg * .5)));
+                s.heat = Math.min(cfg.heatMax, s.heat + dmg * .6);
+                s.blood = Math.min(1, s.blood + .12); s.shake = Math.min(.5, s.shake + .1);
+                if (s.hp <= 0) down();
+                return;
+            }
             s.hp = Math.max(0, s.hp - dmg); s.blood = Math.min(1, s.blood + .34); s.shake = Math.min(.5, s.shake + .18);
             if (s.hp <= 0) down();
         };
@@ -431,6 +450,7 @@
             const bill = Math.round(s.cash * .15);
             s.cash = Math.max(0, s.cash - bill); s.heat = 0; s.hp = s.maxHp; s.stats.downs++;
             s.thugs.length = 0; s.bullets.length = 0; s.shootout = null; cop.active = 0; s.mission = null; Wd.drop.hide = true;
+            car.active = 0; s.mode = 'foot'; p.board = 0; p.grind = null;
             p.x = Wd.start.x; p.z = Wd.start.z; p.yaw = Wd.start.yaw; p.speed = 0; p.y = 0; p.vx = p.vz = p.vy = 0;
             say('You went down. The clinic patched you up for $' + bill + ' and dumped you outside the garage.', 320);
         };
@@ -578,17 +598,37 @@
         };
         const stepPolice = (dt) => {
             if (!cop.active) return;
-            const c = cop.spec, dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz);
-            c.step(dt, { throttle: d > 6 ? 1 : 0, brake: d < 4 ? 1 : 0, steer: clamp(angDiff(c.yaw, Math.atan2(dx, dz)) * 1.6, -1, 1) });
-            /* the police shoot back once you are on foot and close (the armed half of the chase) */
-            cop.cd = Math.max(0, (cop.cd || 0) - dt);
-            if (!car.active && d < 24 && d > 3.5 && cop.cd <= 0) {
-                cop.cd = 1.7;
-                const a = Math.atan2(dx, dz) + (r() - .5) * .18;
-                s.bullets.push({ x: c.x, z: c.z, vx: Math.sin(a) * 55, vz: Math.cos(a) * 55, dmg: 6, life: .5, foe: 1 });
+            const c = cop.spec, Q = cfg.pursuit;
+            const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz);
+            /* in a car chase the cruiser aims at your rear quarter panel, so the contact is a PIT and not a head-on shove */
+            const side = cop.side || 1;
+            let ax = p.x, az = p.z;
+            if (car.active) { ax = p.x - Math.sin(p.yaw) * 1.6 + Math.cos(p.yaw) * 1.4 * side; az = p.z - Math.cos(p.yaw) * 1.6 - Math.sin(p.yaw) * 1.4 * side; }
+            const ad = Math.hypot(ax - c.x, az - c.z) || 1;
+            c.step(dt, { throttle: ad > 3 ? 1 : 0, brake: ad < 2 ? 1 : 0, steer: clamp(angDiff(c.yaw, Math.atan2(ax - c.x, az - c.z)) * 1.6, -1, 1) });
+            cop.gunCd = Math.max(0, cop.gunCd - dt); cop.pitCd = Math.max(0, cop.pitCd - dt); cop.flash = Math.max(0, cop.flash - dt);
+            /* the pursuit is armed: the cruiser shoots back whether you are on foot or behind the wheel */
+            if (d < Q.gunRange && d > 2.5 && cop.gunCd <= 0) {
+                cop.gunCd = Q.gunRate; cop.flash = .12;
+                const a = Math.atan2(dx, dz) + (r() - .5) * Q.spread * 2;
+                s.bullets.push({ x: c.x + Math.sin(a) * 2.8, z: c.z + Math.cos(a) * 2.8, vx: Math.sin(a) * 70, vz: Math.cos(a) * 70, dmg: Q.gunDmg, life: Q.gunRange / 70, foe: 1 });
+                s.shake = Math.min(.3, s.shake + .05);
+            }
+            /* the PIT: alongside at speed, it turns your car and half-spins you out */
+            if (car.active && d < 6.4 && cop.pitCd <= 0 && Math.abs(c.speed) >= Q.pitSpeed && Q.pitKick > 0) {
+                cop.pitCd = Q.pitRate; cop.side = -side;
+                const cf = car.spec, ofx = Math.sin(cf.yaw), ofz = Math.cos(cf.yaw);
+                const vf = cf.vx * ofx + cf.vz * ofz;
+                cf.yaw += Q.pitKick * side;
+                const nfx = Math.sin(cf.yaw), nfz = Math.cos(cf.yaw), sp = Math.max(0, vf) * .45;
+                cf.vx = nfx * sp + nfz * 6 * side; cf.vz = nfz * sp - nfx * 6 * side; cf.speed = sp; cf.slip = 6;
+                s.hp = Math.max(0, s.hp - Q.pitDmg); s.blood = Math.min(1, s.blood + .2); s.shake = .55;
+                s.heat = Math.min(cfg.heatMax, s.heat + 6);
+                say('PIT! The cruiser turns you into the kerb. (' + s.hp + '/' + s.maxHp + ' hp)', 150);
+                if (s.hp <= 0) down();
             }
             if (d < 3.2) {
-                if (car.active) { s.heat = Math.min(cfg.heatMax, s.heat + 8 * dt * 4); s.cash = Math.max(0, s.cash - 12 * dt); }
+                if (car.active) { s.heat = Math.min(cfg.heatMax, s.heat + 8 * dt * 4); s.cash = Math.max(0, s.cash - 12 * dt); s.shake = Math.max(s.shake, .12); }
                 else { s.cash = Math.max(0, Math.round(s.cash * .8)); s.heat = 0; cop.active = 0; s.mission = null; Wd.drop.hide = true; say('Busted. The police took 20% of your cash.', 240); }
             }
             if (d > 62) { cop.active = 0; s.heat = Math.max(0, s.heat - 40); say('You lost the police.'); }
@@ -679,7 +719,11 @@
             /* the car */
             if (!car.active) { const c = car.spec; R.box(c.x, .35, c.z, 2, .8, 4.2, N3.hex(cfg.colours.mark), c.yaw); }
             else { R.box(car.spec.x, .35, car.spec.z, 2, .8, 4.2, [200, 60, 60], car.spec.yaw); }
-            if (cop.active) R.box(cop.spec.x, .35, cop.spec.z, 2.1, .9, 4.4, [40, 70, 190], cop.spec.yaw);
+            if (cop.active) {
+                R.box(cop.spec.x, .35, cop.spec.z, 2.1, .9, 4.4, [40, 70, 190], cop.spec.yaw);
+                R.box(cop.spec.x, 1.22, cop.spec.z, 1.3, .18, .5, s.t % .4 < .2 ? [235, 40, 55] : [60, 110, 255], cop.spec.yaw);   /* the light bar */
+                if (cop.flash > 0) R.box(cop.spec.x + Math.sin(cop.spec.yaw) * 2.7, 1.2, cop.spec.z + Math.cos(cop.spec.yaw) * 2.7, .42, .42, .42, [255, 240, 150]);
+            }
             /* the delver, the wrestler, the crops */
             if (!car.active) An.draw(R, hero, { lod: 0 });
             An.draw(R, rook, { lod: 1 });

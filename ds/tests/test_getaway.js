@@ -225,8 +225,29 @@ ok(g.s.mode === 'job' && g.s.job.pay === 34, 'X at the museum clocks in for the 
 
 /* 26. the tab carries the guns and every workplace */
 ok(/Guns and violent action/.test(tabFile) && /cfg\.weapons/.test(tabFile), 'the tab edits the weapons, health and shootout numbers');
+ok(/The police chase/.test(tabFile) && /cfg\.pursuit/.test(tabFile), 'the tab edits the police chase gun and PIT numbers');
 ok(/Shifts at different places/.test(tabFile) && /cfg\.jobs/.test(tabFile), 'the tab edits every workplace shift');
 ok(A.MODES.getaway.genres.includes('shooter') && A.MODES.getaway.genres.includes('brawler'), 'the mode is advertised as a shooter and a brawler');
+
+/* 27. the police chase is a real fight: the cruiser shoots at the car, and PITs it at speed */
+g = mk(); g.s.car.active = 1; g.s.mode = 'car';
+g.s.cop.active = 1; g.s.cop.gunCd = 0; g.s.cop.pitCd = 99;
+g.s.cop.spec.x = g.s.car.spec.x + 10; g.s.cop.spec.z = g.s.car.spec.z; g.s.cop.spec.yaw = -Math.PI / 2;
+g.step({});
+const policeShot = g.s.bullets.find(b => b.foe);
+ok(!!policeShot && policeShot.dmg === g.s.cfg.pursuit.gunDmg, 'the cruiser shoots at the car in a chase');
+g = mk(); g.s.car.active = 1; g.s.mode = 'car';
+g.s.cop.active = 1; g.s.cop.gunCd = 99; g.s.cop.pitCd = 0;
+const pc2 = g.s.car.spec, cc2 = g.s.cop.spec, yaw0 = pc2.yaw, hpChase = g.s.hp;
+cc2.x = pc2.x - 3; cc2.z = pc2.z - 3; cc2.yaw = Math.atan2(pc2.x - cc2.x, pc2.z - cc2.z);
+cc2.vx = Math.sin(cc2.yaw) * 11; cc2.vz = Math.cos(cc2.yaw) * 11; cc2.speed = 11;
+g.step({});
+ok(Math.abs(pc2.yaw - yaw0) > .1 && g.s.cop.pitCd > 0, 'the cruiser PITs the car at speed');
+ok(g.s.hp === hpChase - g.s.cfg.pursuit.pitDmg, 'the PIT costs health (' + g.s.hp + '/' + g.s.maxHp + ')');
+const pq = G.normalise({ pursuit: { gunDmg: -4, pitKick: 9, pitRate: 0 } }).pursuit;
+ok(pq.gunDmg === 1 && pq.pitKick === 1.5 && pq.pitRate >= 1, 'the chase numbers are clamped in normalise');
+tr = T.run('getaway_set', { path: 'pursuit.pitKick', value: .9 }, ctx());
+ok(tr.ok && P.getaway.pursuit.pitKick === .9, 'getaway_set changes the PIT number');
 
 console.log('test_getaway', pass + '/' + (pass + fail) + (fail ? ' FAILED' : ' pass'));
 process.exit(fail ? 1 : 0);

@@ -87,11 +87,12 @@ function g3HeroLook() {
         } })));
         return row;
     };
-    return el('details', {}, el('summary', {}, '🧍 Player look: body, clothing and pictures (the hero)'),
+    const heroPanel = el('details', {}, el('summary', {}, '🧍 Player look: body, clothing and pictures (the hero)'),
         el('div', { class: 'row wrap' }, el('label', {}, 'Body ', el('select', { onchange: e => set('body', e.target.value) }, ...NRCloth.BODIES.map(b => { const o = el('option', { value: b.id }, b.name); if (look.body === b.id) o.selected = true; return o; }))),
             el('label', {}, 'Wearing ', el('select', { onchange: e => set('outfit', e.target.value) }, ...NRCloth.KINDS.map(k => { const o = el('option', { value: k.id }, k.name); if (look.outfit === k.id) o.selected = true; return o; }))),
             pic('Clothing picture', 'cloth', look.clothKey, k => set('clothKey', k || undefined)), pic('Face picture', 'faces', look.faceKey, k => set('faceKey', k || undefined))),
         el('p', { class: 'hint' }, 'The hero wears the outfit over the body preset; an uploaded clothing picture sets the chest colours and a face picture replaces the generated face. This is the same Player look the 3D level builder edits, and the same one the browser preview and PC build draw.'));
+    return el('div', {}, heroPanel, typeof faceStudioLevel === 'function' ? faceStudioLevel({ title: '😀 Face tools — the hero and every person in this world' }) : '');
 }
 
 

@@ -38,6 +38,17 @@ static inline void nr_present32_bgr555(const uint16_t *src)
     for (int y = 0; y < 240; y++) { const uint16_t *s = src + y * 320; uint32_t *r = o + y * pitch; for (int x = 0; x < 320; x++) { uint32_t c = s[x], q = ((c & 31) << 11) | (((c >> 5) & 31) << 6) | (((c >> 10) & 31) << 1); r[x] = nr_thi[q >> 8] | nr_tlo[q & 255]; } }
     data_cache_hit_writeback(d->buffer, d->stride * d->height); display_show(d);
 }
+/* BGR555 with one 32768-entry table (128 KB): a load, a lookup and a store per pixel instead of about fourteen operations.
+ * Opt-in because the table costs RAM and a one-off build; the CPU-drawn games with heavy per-frame work use it. */
+static uint32_t nr_lut15[32768]; static int nr_lut15_ok;
+static inline void nr_present32_bgr555_lut(const uint16_t *src)
+{
+    if (!nr_tinit) nr_present32_tables();
+    if (!nr_lut15_ok) { for (uint32_t c = 0; c < 32768; c++) { uint32_t q = ((c & 31) << 11) | (((c >> 5) & 31) << 6) | (((c >> 10) & 31) << 1); nr_lut15[c] = nr_thi[q >> 8] | nr_tlo[q & 255]; } nr_lut15_ok = 1; }
+    surface_t *d = display_get(); uint32_t *o = (uint32_t *)d->buffer; int pitch = d->stride / 4;
+    for (int y = 0; y < 240; y++) { const uint16_t *s = src + y * 320; uint32_t *r = o + y * pitch; for (int x = 0; x < 320; x += 4) { r[x] = nr_lut15[s[x] & 0x7fff]; r[x + 1] = nr_lut15[s[x + 1] & 0x7fff]; r[x + 2] = nr_lut15[s[x + 2] & 0x7fff]; r[x + 3] = nr_lut15[s[x + 3] & 0x7fff]; } }
+    data_cache_hit_writeback(d->buffer, d->stride * d->height); display_show(d);
+}
 /* one pixel (5551) -> 32-bit, for callers that fill the surface themselves */
 static inline uint32_t nr_px32(uint16_t c) { if (!nr_tinit) nr_present32_tables(); return nr_thi[c >> 8] | nr_tlo[c & 255]; }
 #endif

@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "nrg.h"
+#include "../../../shared/nr_panel.h"
 
 extern const unsigned char nr_gamedata[];
 void snd_input(void);
@@ -35,7 +36,7 @@ static u16 buf[W * HGT];
 static u32 kd, kh;
 static touchPosition tp;
 static void input(void) { snd_input(); scanKeys(); kd = keysDown(); kh = keysHeld(); touchRead(&tp); }
-static void wait_frame(void) { swiWaitForVBlank(); dmaCopy(buf, fb, W * HGT * 2); input(); }
+static void wait_frame(void) { swiWaitForVBlank(); dmaCopy(buf, fb, W * HGT * 2); nrp_mirror(buf); input(); }
 static void pset(int x, int y, u16 c) { if ((unsigned)x < W && (unsigned)y < HGT) buf[y * W + x] = c; }
 static void rect(int x, int y, int w, int h, u16 c)
 {
@@ -577,7 +578,7 @@ int main(void)
     vramSetBankA(VRAM_A_MAIN_BG);
     int bg = bgInit(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     fb = (u16 *)bgGetGfxPtr(bg);
-    videoSetModeSub(MODE_0_2D);
+    nrp_init();
     setBackdropColorSub(RGB15(2, 3, 8));
     soundEnable();
     load();

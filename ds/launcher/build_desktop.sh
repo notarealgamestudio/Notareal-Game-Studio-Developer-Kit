@@ -8,7 +8,7 @@ $TOOLS/node_modules/.bin/esbuild server.js --bundle --platform=node --target=nod
 pack() { # $1=platform zip, $2=exe name, $3=out dir
   rm -rf "$3"; mkdir -p "$3"; unzip -q "$ELEC/electron-v$VER-$1.zip" -d "$3"
   mv "$3/$2" "$3/$4"; rm -f "$3/resources/default_app.asar" "$3/LICENSES.chromium.html"
-  mkdir -p "$3/resources/app"; cp desktop/main.js desktop/package.json desktop/launcher.cjs desktop/icon.png "$3/resources/app/"
+  mkdir -p "$3/resources/app"; cp desktop/main.js desktop/webbrowser.js desktop/package.json desktop/launcher.cjs desktop/icon.png "$3/resources/app/"
   cp HOW_TO_USE_DESKTOP.txt "$3/HOW_TO_USE.txt"
   cp -r emu "$3/resources/emu"   # built-in emulator (EmulatorJS + WebAssembly cores), served at /emu/
 }

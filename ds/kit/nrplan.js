@@ -42,7 +42,7 @@
 
     /* ------------------------------------------------------------------ checks */
     const CHECKS = {
-        playable: P => ((P.levels || []).length || (P.world && (P.world.maps || []).length) || (P.arcade && P.arcade.cfg) || P.sigil || P.bracelet || P.godsim || P.puzzle || P.fight || (P.mon && (P.mon.monsters || []).length)) ? 'done' : 'missing',
+        playable: P => ((P.levels || []).length || (P.world && (P.world.maps || []).length) || (P.arcade && P.arcade.cfg) || P.sigil || P.bracelet || P.godsim || P.moonlight || P.dsgame || P.puzzle || P.fight || (P.mon && (P.mon.monsters || []).length)) ? 'done' : 'missing',
         title: P => has(P, 'title') ? 'done' : 'missing',
         gameplay: P => tl(P).some(s => s.type !== 'title' && s.type !== 'credits' && s.type !== 'cutscene' && s.type !== 'transition' && s.type !== 'loading') ? 'done' : 'missing',
         ending: P => (has(P, 'credits') || (P.timeline || []).slice(-1).some(s => s.type === 'cutscene')) ? 'done' : 'missing',
@@ -109,6 +109,7 @@
         ds_skate3d: [{ id: 'park', label: 'Skate park built in the park builder (SKPK)', check: P => P.skatepark && P.skatepark.on ? 'done' : 'partial', note: 'Starter uses one of the three built-in parks; the park builder writes a custom SKPK section.' }],
         n64_skate3d: [{ id: 'park', label: 'Skate park built in the park builder (SKPK)', check: P => P.skatepark && P.skatepark.on ? 'done' : 'partial', note: 'The N64 engine reads the same SKPK park as the DS one; the park builder writes it.' }],
         ds_sigil: [{ id: 'patterns', label: 'Patterns, kit and song chain', check: P => P.sigil && P.sigil.pat && (P.sigil.npat > 0) ? 'done' : 'missing' }],
+        ds_moonlight: [{ id: 'farm', label: 'Items, crops, prices and starting bag', check: P => P.moonlight && P.moonlight.items ? 'done' : 'missing' }],
         ds_godsim: [{ id: 'stages', label: '12 stages, upgrades and traits', check: P => P.godsim && P.godsim.cfg ? 'done' : 'missing' }],
         ds_bracelet: [{ id: 'shop', label: 'Beads, orders, money and 28 days', check: P => P.bracelet && P.bracelet.cfg && P.bracelet.cfg.days ? 'done' : 'missing' }],
         ds_world3d: [{ id: 'world', label: '3D world content and shared art', check: P => P.arcade && P.arcade.cfg && (P.assets && P.assets.sky) ? 'done' : 'missing' }],

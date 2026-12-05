@@ -35,6 +35,7 @@
     };
     STEPS.fps = STEPS.arcade;     STEPS.skate = ['Press Play and skate in 3D: Up pushes, Left/Right steer, Down brakes, hold Z then release to ollie, X flips (chain X), C grabs or grinds, Left/Right spins in the air.', 'Make it yours in the Arcade tab: pushing cadence, air control, spin speed, landing window, 3D park look, skater body, goals and the full trick book (names, points, new moves).', 'Export the DS ROM (real 3D park) or the PC / Xbox page. Other consoles play it in the studio but have no native skate ROM yet.'];
     STEPS.race = ['Open Levels: the track is already built (road, kerbs, checkpoints). Paint your own road, move the start, rivals and checkpoints.', 'Pick your console on the top bar: the PlayStation and Nintendo 64 versions drive in 3D, the others from above.', 'Export a ROM (or the PC / Xbox package with the 3D road).'];
+    STEPS.getaway = ['Press Play: you start outside the garage. Z gets in the car, Up/Down drive, C handbrake, X starts a street race, R changes radio station.', 'Take a getaway job on the plaza: reach the marker before the timer, then lose the police that follow. X at the plaza buys a shrine blessing.', 'Between jobs: clock in at the diner (Z in the green), fight the gym wrestler (jab, slam, stunner), skate the park (Z ollie, X flip, grind, X at the park to bank), or push the museum crates onto the plates.', 'Plant and water crops on the farm; watered crops grow when the day turns. Fish the pond and collect the twelve relics around town.', 'Talk to the faces from the other games (Z beside them) and reach the cash goal to clear the valley.'];
     /* the studio's own named games: they sit in front of the catalogue in the Templates tab and build a whole
      * project (title screen, campaign levels, enemies, weapons, cast, timeline) in one click. */
     const EXTRA = [{
@@ -54,6 +55,13 @@
         about: 'A modern military war campaign: a title screen, four story missions (clear the compound, wipe out the hangar garrison, recover the black file, take the command post) and a zombie finale, with a briefing before each one. Each mission runs through four named areas (beach landing, compound gate, courtyard, extraction...) and Bmac starts it with his fists: jab, cross, uppercut, hook kick, low sweep, low kick, knee launcher and throw, with a juggle bonus on a launched enemy, until he walks over the pistol, magnum, SMG, rifle, AK, DMR, LMG, shotgun or sniper lying in the area. He carries one armour ability (sprint, active camo, jet pack, armour lock, drop shield, hologram or evade, fired with Q) and climbs a killstreak ladder (UAV, care package, sentry gun, napalm strike, chopper gunner, attack dogs, spent with R) and three perk slots chosen before each mission (lightweight, scavenger, hardline, flak jacket, second chance, marathon), with regenerating shields, strafing, jumping and crouching; Sgt. Ruiz and Doyle fight beside you and Colonel Kane commands the enemy at the command post. The four are edited in Characters; the ability, the perks, the ladder and every strike are edited in the Arcade tab.',
         note: 'Runs in the Arcade tab and exports as a DS ROM or PC page. Change the title, health, mission, rounds and colours in the Arcade tab; the cast is in Characters.',
         runs: RUNS.fps, tab: TABS.fps, steps: STEPS.fps, learnsFrom: ['squad campaigns', 'shielded movement', 'named mission areas'], controls: 'Up/Down move, Left/Right turn (Shift strafes), Space jump, Ctrl crouch, Z fire / jab, X reload / kick (Up+Z uppercut, Down+X sweep, Z+X throw), V melee, C swap weapon / block, Up+Down grenade, walk over a weapon to pick it up'
+    }, {
+        id: 'getaway_valley', name: 'Getaway Valley', family: 'Open world', engine: 'arcade', kind: 'getaway',
+        about: 'One open-world town built out of the engines the studio already had. You start outside a garage with a car whose handling comes from the city-driving table (kit/nrphys.js), take timed getaway jobs across town and lose the police that follow; clock in at the diner for a shift (the Convenience Store loop); fight the gym\'s wrestler with three moves taken from the Wrestling 64 move table; skate the park on the skate engine\'s trick values; grow Moonlight Holler\'s crops at the edge of town; race a rival for a purse; fish the pond; push the museum\'s crates onto their plates; buy a shrine blessing; find twelve Notareal relics and talk to the faces from the other games. Cash is the goal; the town, its nine places, the car, the crops, the relics and every number are data in the Getaway tab.',
+        note: 'Plays in the studio and the desktop window now: the town is walkable on foot, drivable by car, skatable, and all six loops pay cash toward the goal. The DS cartridge needs this open-world engine ported to C; that is not built here (no ARM toolchain on this computer). Every number, colour, car and crop is edited in the Getaway tab.',
+        runs: ['Studio / desktop window (plays now)', 'PC / Xbox package (same page)', 'DS ROM (needs the open-world engine ported - not built on this computer)'],
+        tab: 'getaway', steps: STEPS.getaway, learnsFrom: ['open city streets', 'getaway driving', 'wrestling moves', 'skate trick scoring', 'job shifts', 'farm crops'],
+        controls: 'Up/Down walk or drive, Left/Right turn, C sprint or handbrake, Z act (talk, enter car, clock in, fight, plant, fish, puzzle, ollie), X wrestle slam / skate flip / shrine / race at the garage, V board or get out, Space jump, R radio in the car'
     }];
     T.all = () => EXTRA.concat(catalog().map(g => { const m = MAP[g.id] || ['arcade', 'shmup']; return { id: g.id, name: g.name, family: g.family, about: g.about, engine: m[0], kind: m[1], note: m[2] || '', runs: m[1] === 'combat' ? ['DS ROM (3D road)', 'Nintendo 64 (3D road)', 'PlayStation (3D road)', 'PC / Xbox package', 'Desktop window'] : m[1] === 'basketball' ? ['PC / Xbox package', 'Desktop window', 'Super Nintendo (SNES ROM)'] : m[1] === 'baseball' ? ['PC / Xbox package', 'Desktop window'] : m[1] === 'store3d' ? ['PC / Xbox package (3D)', 'Desktop window', 'Nintendo 64 (3D)', 'PlayStation (3D)'] : RUNS[m[0]], tab: TABS[m[0]], steps: STEPS[m[0]], learnsFrom: (g.systems || []).slice(0, 6), controls: g.controls || '' }; }));
     T.ids = () => catalog().map(g => g.id); T.get = id => T.all().find(t => t.id === id) || T.all()[0];
@@ -113,6 +121,9 @@
         }
         if (id === 'crafting_sim' && o.console === 'ds') { const Pb = cl(base), LE = node ? require('./nrlifeedit.js') : root.NRLifeEdit; Pb.meta.title = title; Pb.genre = id; Pb.theme = theme; Pb.bracelet = { cfg: { title, seed: o.seed || 7, startMoney: 60, days: 28 } }; if (LE) { Pb.bracelet.life = LE.seed(o.seed || 7); Pb.level3d = LE.level(Pb.bracelet.life, Pb); Pb.arcade = { mode: 'sandbox3d', cfg: { title: title || 'Friendship Town', theme: 'city', camera: 'third' } }; Pb.genre = 'platformer_3d'; } return { engine: 'bracelet', tab: 'bracelet', template: t, project: Pb, note: 'Friendship Bracelets (DS): a walkable 3D town (8 districts, 52 people, shops) with the bead-shop workbench; the 3D town and the bead ROM both export from the Bracelet tab.' }; }
         if (id === 'god_sim' && o.console === 'ds') { const Pg = cl(base); Pg.meta.title = title; Pg.genre = id; Pg.theme = theme; Pg.godsim = { cfg: { title, seed: o.seed || 7, pace: 25 } }; return { engine: 'godsim', tab: 'godsim', template: t, project: Pg, note: 'Cosmos Keeper (DS): 12-stage god sim from the Big Bang to the Singularity (evolution, household and incremental progression).' }; }
+        if ((id === 'racing' || id === 'kart_racing') && o.console === 'n64') { const CR = node ? require('./nrcruise64.js') : root.NRCruise64, Pr = cl(base); Pr.meta.title = title; Pr.genre = id; Pr.theme = theme; Pr.levels = []; Pr.race = { n64: JSON.parse(JSON.stringify(CR.DEFAULT)) }; Pr.race.n64.title = String(title).slice(0, 22); return { engine: 'cruise64', tab: 'cruise', template: t, project: Pr, note: 'Nintendo 64 racing is Get Away Drivers: a true-3D cross-country racer. The Cruise 64 tab edits cars, stages, road pieces, weather, rival, story and each stage\'s rules and music.' }; }
+        if (o.console === 'ds' && { vehicle_combat: 'kart', baseball: 'baseball', basketball: 'basketball', job_sim: 'jobsim', rail_shooter: 'rail', sidescroller_3d: 'side3d', life_sim: 'life3d' }[id]) { const DG = node ? require('./nrdsgames.js') : root.NRDsGames, gid = { vehicle_combat: 'kart', baseball: 'baseball', basketball: 'basketball', job_sim: 'jobsim', rail_shooter: 'rail', sidescroller_3d: 'side3d', life_sim: 'life3d' }[id], Pd = cl(base); Pd.meta.title = title; Pd.genre = id; Pd.theme = theme; Pd.levels = []; Pd.dsgame = DG.start(gid, title); return { engine: 'dsgame', tab: 'dsgame', template: t, project: Pd, note: DG.GAMES[gid].name + ' (DS): ' + DG.GAMES[gid].blurb + ' The DS game settings tab edits every number, name and colour the ROM reads.' }; }
+        if (id === 'farm_sim' && o.console === 'ds') { const MLn = node ? require('./nrmoonlight.js') : root.NRMoonlight, Pm = cl(base); Pm.meta.title = title; Pm.genre = id; Pm.theme = theme; Pm.moonlight = MLn.fix({ title }); return { engine: 'moonlight', tab: 'moonlight', template: t, project: Pm, note: 'Moonlight Holler DS: a 3D farm on the top screen with a stylus screen below (aerial map, bag, chest, shipping bin, touch keyboard). The Moonlight tab edits items, crops, prices, day length and the starting bag.' }; }
         if (id === 'shooter_tps' && (o.console === 'n64' || o.console === 'psx')) { const Pf = cl(base); Pf.meta.title = title; Pf.genre = id; Pf.theme = theme; Pf.arcade = { mode: 'frontier3d', cfg: { title, seed: o.seed || 7, difficulty: 1, startMoney: 20, health: 100, questsToWin: 3 } }; return { engine: 'arcade', tab: 'frontier', template: t, project: Pf, note: 'Frontier (N64 / PlayStation): third-person western shooter with a horse, factions and reputation, dialogue choices, quests, duels, a bounty and Dead Eye slow-motion aim.' }; }
         if (id === 'kart_racing' && (o.console === 'pc' || o.console === 'xbox')) { const Pk = cl(base); Pk.meta.title = title; Pk.genre = id; Pk.theme = theme; Pk.arcade = { mode: 'kartparty', cfg: Object.assign({}, Arcade.DEFAULTS.kartparty, { title, color: col[0], color2: col[1], seed: o.seed || 7 }) }; return { engine: 'arcade', tab: 'arcade', template: t, project: Pk, note: 'Kart Party (PC / Xbox / desktop): 1-4 players on one screen (P2 joins with F or a gamepad button, P3 with H, P4 with 0), up to 3 CPU rivals of different skill (Rookie, Racer, Ace), 7 weapons: turbo, homing shell, mine, shield, oil slick, triple shell, shock. Change players, rivals, laps and speed class in the Arcade tab.' }; }
         if (ARC3D[id] && (o.console === 'pc' || o.console === 'xbox' || ((o.console === 'ds' || o.console === 'n64' || o.console === 'psx') && ['sandbox3d', 'warfare3d', 'rpg3d'].includes(ARC3D[id])) || ((o.console === 'n64' || o.console === 'psx') && ARC3D[id] === 'store3d'))) { const P3 = cl(base); P3.meta.title = title; P3.genre = id; P3.theme = theme; P3.console = o.console || P3.console; const m3 = ARC3D[id]; if (id === 'survival_rpg') P3.berea = (node ? require('./nrberea.js') : root.NRBerea).defaults(o.seed || 7); if (id === 'crafting_sim') { const LE = node ? require('./nrlifeedit.js') : root.NRLifeEdit; if (LE) { P3.bracelet = { life: LE.seed(o.seed || 7) }; } } P3.arcade = { mode: m3, cfg: Object.assign({}, Arcade.DEFAULTS[m3], { title, color: col[0], color2: col[1] }, id === 'shooter_tps' ? { camera: 'third' } : {}, id === 'survival_rpg' ? { berea: P3.berea } : {}, id === 'crafting_sim' && P3.bracelet ? { life: P3.bracelet.life } : {}) }; return { engine: 'arcade', tab: 'arcade', template: t, project: P3, note: m3 === 'store3d' ? 'Convenience Store 64 on the ' + (o.console === 'n64' ? 'Nintendo 64' : 'PlayStation') + ' (software 3D): Mission 1 The Night Shift (title, brief, three thieves, the fourth thief and the accident, Dr. Vane) plus the open shift sandbox. Up / down walk, left / right turn, R run, A do / talk / stock / mop / ring up, B tackle or use weapon, Select swaps weapon, Y third / first person. At the register: up/down = $1, left/right = 5c (hold R = 25c), A gives the change. up / down walk, left / right turn, R run, A (cross) do / talk / stock / mop / ring up, B (square) tackle or use weapon, Select swaps weapon, Y third / first person. At the register: up/down = $1, left/right = 5c (hold R = 25c), A gives the change.' : o.console === 'n64' || o.console === 'psx' ? 'Software-rendered 3D on the ' + (o.console === 'n64' ? 'Nintendo 64' : 'PlayStation') + ': the same world as the DS and PC versions (boxes, ramps, enemies, weapons), flat shaded, with a HUD and minimap. D-pad / stick moves, L/R turn, A (cross) jump, B / Z (square) fire, C-down (circle) reload, C-up (triangle) third person, Start (Select) switches weapon.' : o.console === 'ds' ? 'Real 3D on the Nintendo DS: the same world as the PC version (boxes, ramps, enemies, weapons) in one ROM. D-pad moves, L/R turn, stylus looks, A jump, B fire. Bottom screen: map and status.' : m3 === 'rpg3d' ? 'Open-world wasteland RPG on PC / Xbox (first or third person): SPECIAL stats, perks, VATS-style targeting, Pip-Boy menu, quests, dialogue checks, barter, a companion dog and radiation zones.' : m3 === 'life3d' ? 'Friendship Bracelets life sim on PC / Xbox: 3D town with 52 people, relationships, touch-style jewelry designer (300+ parts, 150+ patterns), commissions, events, and a business that grows from a bedroom to a luxury brand.' : m3 === 'side3d' ? '3D side-scroller (2.5D) on PC / Xbox: Left / Right run, Z jump (chain three for a triple), X punch / dive, C crouch / ground pound, jump at a wall to wall-kick. The course is generated and its gaps widen as you go.' : m3 === 'sandbox3d' ? '3D open world on PC / Xbox: open-world-style movement (jump chains, wall kicks, ground pound), coins, red coins and stars.' : '3D shielded shooter on PC / Xbox: regenerating shield, grenades, melee, motion tracker, large maps with cover and ambushes.' }; }
@@ -131,6 +142,13 @@
             if (H) { const C = H.defaults(); P.level3d = H.level(C); P.arcade = { mode: 'sandbox3d', cfg: { title: 'The Hollow', theme: 'space', camera: 'third' } }; P.genre = 'platformer_3d'; }
             return { engine: 'music', tab: 'sigil', template: t, project: P };
         }
+        if (t.kind === 'getaway') {
+            const D = node ? require('./nr3d_getaway.js') : root.NRGetaway, Pg = cl(base);
+            Pg.meta.title = title; Pg.genre = 'open_world_3d'; Pg.theme = theme; Pg.levels = [];
+            Pg.getaway = D.normalise(Object.assign({}, D.DEFAULT(), { title, seed: o.seed || 7 }));
+            Pg.arcade = { mode: 'getaway', cfg: Pg.getaway }; if (o.console) Pg.console = o.console;
+            return { engine: 'arcade', tab: 'getaway', template: t, project: Pg, note: 'Getaway Valley: an open-world town where the car handling, the wrestling moves, the skate tricks, the job shift and the farm all pay into one cash goal. Play it in the studio; the Getaway tab edits every number, the car, the crops and the colours.' };
+        }
         P.arcade = { mode: t.kind, cfg: Object.assign({}, Arcade.DEFAULTS[t.kind], { title, color: col[0], color2: col[1] }, id === 'snowboarding' ? { sport: 'snow' } : id === 'bmx' ? { sport: 'bmx' } : {}) }; if (o.console) P.console = o.console; return { engine: t.engine, tab: 'arcade', template: t, project: P };
     };
     /* Every applied template carries its timeline. The studio's template screen used to add it after the fact, which left
@@ -139,14 +157,14 @@
     /* A template starts from the current project so it keeps its art and music, but it must not keep the previous
      * project's engine data. Otherwise a fighting or puzzle game applied over a platformer still has levels and Play
      * falls back to the 2D engine. Keep only the fields the new engine actually owns. */
-    const ENGINE_FIELDS = ['levels', 'kit', 'miniMode', 'arcade', 'world', 'worldTilesets', 'fight', 'wrestle', 'puzzle', 'race', 'sigil', 'bracelet', 'godsim', 'coloring', 'level3d', 'cast', 'berea', 'money', 'pzStaple', 'rpg'];
+    const ENGINE_FIELDS = ['levels', 'kit', 'miniMode', 'arcade', 'world', 'worldTilesets', 'fight', 'wrestle', 'puzzle', 'race', 'sigil', 'bracelet', 'godsim', 'moonlight', 'dsgame', 'coloring', 'level3d', 'cast', 'berea', 'money', 'pzStaple', 'rpg', 'getaway'];
     const KEEP = {
         side2d: ['levels', 'kit'], race: ['levels', 'race', 'arcade', 'miniMode'], fps: ['arcade', 'miniMode'], fps3d: ['levels', 'miniMode'],
         rpgmini: ['levels', 'world', 'worldTilesets', 'miniMode', 'rpg'], world: ['world', 'worldTilesets'],
         fight: ['fight', 'wrestle'], puzzle: ['puzzle'],
-        arcade: ['arcade', 'level3d', 'cast', 'berea', 'money', 'pzStaple', 'bracelet'],
+        arcade: ['arcade', 'level3d', 'cast', 'berea', 'money', 'pzStaple', 'bracelet', 'getaway'],
         skate: ['arcade'], music: ['sigil', 'level3d', 'arcade'], bracelet: ['bracelet', 'level3d', 'arcade'],
-        godsim: ['godsim', 'level3d', 'arcade'], coloring: ['coloring', 'arcade']
+        godsim: ['godsim', 'level3d', 'arcade'], moonlight: ['moonlight'], dsgame: ['dsgame'], cruise64: ['race'], coloring: ['coloring', 'arcade']
     };
     const tidy = (Q, engine) => {
         if (!Q) return Q;
@@ -178,6 +196,50 @@
             try { const Sh = node ? require('./nrshell.js') : root.NRShell; if (Sh && Sh.complete) Sh.complete(Q, r.engine); } catch (e) { /* the shell is data; a failure is reported by tests/test_shell */ }
         }
         return r;
+    };
+    /* Bring an old project file up to the current format, in place, and say what it filled ([] for a file that is
+       already current). Files written before format version 2 have no `genre`, `style`, `tileset.names`, `touch`,
+       `songs` or `sfx` block, so the studio used to open them as a game missing everything added since - and saving
+       wrote the old shape straight back. `lib` is the studio's LIB when called from the page; without it tile names
+       are generic instead of the library's. Every value already in the file is kept. */
+    const THEME = { classic: 'pocket', blocky: 'blocky', cute: 'cute', realistic: 'sleek' },
+        PRESET_GENRE = { side2d: 'platformer', world: 'action_adventure', puzzle: 'puzzle_falling', fight: 'fighting', race: 'racing', fps: 'shooter_fps', skate: 'trick_sports', music: 'music_maker', arcade: 'shmup' };
+    T.migrate = (P, lib) => {
+        const done = [], add = k => { if (!done.includes(k)) done.push(k); };
+        if (!P || typeof P !== 'object' || P.format !== 'notareal-project') return done;
+        const Kit = node ? require('./nrkit.js') : root.NRKit, Music = node ? require('./nrmusic.js') : root.NRMusic,
+            libj = lib || (node ? require('../library/library.json') : null);
+        P.meta = P.meta && typeof P.meta === 'object' ? P.meta : {};
+        if (!P.genre) { P.genre = PRESET_GENRE[P.preset] || 'platformer'; add('genre'); }
+        if (!P.style) { P.style = 'classic'; add('art style'); }
+        const G = catalog().find(g => g.id === P.genre) || {};
+        if (!P.meta.title) { P.meta.title = 'My Game'; add('title'); }
+        if (P.meta.author === undefined) P.meta.author = '';
+        if (P.meta.tagline === undefined) P.meta.tagline = '';
+        if (P.meta.lives === undefined) P.meta.lives = 5;
+        if (!P.meta.physics) {
+            const phys = G.preset_physics || 'classic';
+            P.meta.physics = Object.assign({ preset: phys }, (Kit && Kit.PHYSICS && Kit.PHYSICS[phys]) || {});
+            add('movement numbers');
+        }
+        if (!P.tileset || typeof P.tileset !== 'object') { P.tileset = {}; add('tile set'); }
+        if (!Array.isArray(P.tileset.cols) || !P.tileset.cols.length) { P.tileset.cols = [0]; add('tile set'); }
+        if (!Array.isArray(P.tileset.names) || P.tileset.names.length !== P.tileset.cols.length) {
+            const want = String(P.tileset.image || '').replace(/^lib:/, ''), ts = libj && (libj.tilesets || []).find(t => t.png === want);
+            P.tileset.names = ts && ts.tiles.length === P.tileset.cols.length ? ts.tiles.map(t => t.name) : P.tileset.cols.map((c, i) => 'Tile ' + (i + 1));
+            add('tile names');
+        }
+        if (!P.touch || typeof P.touch !== 'object') { P.touch = {}; add('DS bottom screen'); }
+        if (!P.touch.layout) { P.touch.layout = G.touch_layout || 'stats'; add('DS bottom screen'); }
+        if (!P.touch.theme) { P.touch.theme = THEME[P.style] || 'pocket'; add('DS bottom screen'); }
+        if (!Array.isArray(P.songs) || !P.songs.length) {
+            const m = G.music || 'chip_adventure';
+            P.songs = Music && Music.compose ? [Music.compose(m, 11), Music.compose('chip_adventure', 12), Music.compose('chip_adventure', 13), Music.compose('chip_adventure', 14)] : [];
+            if (P.songs.length) add('songs');
+        }
+        if (!P.sfx || typeof P.sfx !== 'object') { P.sfx = {}; add('sounds'); }
+        if ((Number(P.version) || 1) < 2) { P.version = 2; add('format version'); }
+        return done;
     };
     /* Repair a project made by the old small-console skate fallback: it was saved as a platformer with
        genre 'skate' and no arcade game, so Play and Build opened a 2D platformer. The real skate engine

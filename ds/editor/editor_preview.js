@@ -360,7 +360,7 @@ function previewCard(tabId) {
                     ? 'Click anywhere in the picture to open the live world controls — hero health, walk speed, attack and the map name are the values this map is drawn from.'
                 : 'Click anywhere in the picture to open the editor for this game type — ' + (target || 'this game') + '. The preview and the editor use the same project data.';
     const box = el('div', { class: 'gfxpanel' },
-        el('div', { class: 'row wrap' }, el('b', {}, editable ? '🎨 Click the picture to edit it' : '👁 See it in the game'), playBtn, jumpChars, el('button', { class: 'alt mini', onclick: () => { PV.frame = null; PV.sig = ''; pvTick(); } }, '↻ Restart the example')),
+        el('div', { class: 'row wrap' }, el('b', {}, editable ? '🎨 Click the picture to edit it' : '👁 See it in the game'), playBtn, (typeof NRScope === 'undefined' || NRScope.hasCharacters(P)) ? jumpChars : '', el('button', { class: 'alt mini', onclick: () => { PV.frame = null; PV.sig = ''; pvTick(); } }, '↻ Restart the example')),
         cv, editable ? el('p', { class: 'hint' }, hint) : '',
         cap, ed, quick, pvQuickEditor(kind), el('p', { class: 'hint' }, pvAbout(tabId) + ' An example drawn from this project, not a ROM: a console build has its own screen size and colour depth.'));
     PV.cv = cv; PV.cap = cap; PV.sig = ''; PV.ed = ed;

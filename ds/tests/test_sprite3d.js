@@ -2,6 +2,7 @@
 const S = require('../kit/nrsprite3d.js');
 const N3 = require('../kit/nr3d.js');
 const An = require('../kit/nranim.js');
+const SB = require('../kit/nr3d_sandbox.js');
 let pass = 0, fail = 0;
 function t(name, fn) { try { fn(); pass++; console.log('PASS ' + name); } catch (e) { fail++; console.log('FAIL ' + name + ': ' + e.message); } }
 const ok = (v, m) => { if (!v) throw new Error(m || 'not true'); };
@@ -163,6 +164,92 @@ t('engine: assignment without a 3D project is refused clearly', () => {
 t('model scale changes the skeleton size in world space', () => {
     const m = S.defaultModel('biped', 'Hero'), a = S.poseMatrices(m, {}), b = S.poseMatrices(Object.assign({}, m, { scale: 2 }), {});
     ok(Math.abs(b.pos.head[1] - a.pos.head[1] * 2) < .01, 'scaled head');
+});
+
+/* ---- objects: the same tool builds world scenery ---- */
+t('objects: every object shape is a valid single-joint model', () => {
+    ok(S.OBJECT_IDS.length >= 8, 'shapes ' + S.OBJECT_IDS.length);
+    for (const id of S.OBJECT_IDS) {
+        const m = S.defaultObject(id, id);
+        ok(S.isObject(m), id + ' is an object');
+        eq(m.type, 'sprite3d'); eq(m.joints.length, 1); eq(m.joints[0].id, 'root'); eq(m.chains.length, 0);
+        const v = S.validate(m); ok(v.ok, id + ': ' + v.issues.join(' | '));
+        ok(m.blocks.length >= 4, id + ' blocks ' + m.blocks.length);
+        ok(m.blocks.every(b => b.bone === 'root'), id + ' blocks hang on the base');
+    }
+});
+t('objects: a crate is about a metre tall and sits on the ground', () => {
+    const m = S.defaultObject('crate', 'Crate'), b = S.bounds(m);
+    ok(b.height > .9 && b.height < 1.2, 'height ' + b.height);
+    ok(Math.abs(b.min[1]) < .01, 'bottom at y=0');
+    ok(!S.isObject(S.defaultModel('biped', 'Hero')), 'a character is not an object');
+});
+t('objects: serialise / parse keeps the shape and the object flag', () => {
+    const m = S.defaultObject('tree', 'Oak'), p = S.parse(S.serialize(m));
+    ok(S.isObject(p)); eq(p.object, 'tree'); eq(p.blocks.length, m.blocks.length); eq(p.joints.length, 1);
+});
+t('objects: draw submits quads and a shadow like a character', () => {
+    const m = S.defaultObject('tree', 'Tree'); let quads = 0, shadows = 0;
+    ok(S.draw({ quad: () => quads++, shadow: () => shadows++ }, S.actor(m, { x: 2, z: 3, yaw: .5 }), { model: m }));
+    ok(quads > 20, 'quads ' + quads); eq(shadows, 1);
+    const p = S.poseMatrices(m, { speed: 4, phase: 2, t: 1 });
+    for (const j of m.joints) ok(p.pos[j.id].every(Number.isFinite), 'finite joint');
+});
+t('objects: a world object cannot be put on the hero or the enemies', () => {
+    const r = S.assign({ arcade: { mode: 'sandbox3d', cfg: {} } }, S.defaultObject('barrel', 'Barrel'), 'hero');
+    ok(!r.ok); ok(/object/.test(r.why), r.why);
+});
+t('objects: placeInLevel adds the model to the map and to the project library', () => {
+    const P = { arcade: { mode: 'sandbox3d', cfg: {} } }, m = S.defaultObject('crate', 'Crate');
+    const r = S.placeInLevel(P, m, { yaw: Math.PI / 2, scale: 1.5 });
+    ok(r.ok, r.why); eq(P.level3d.objs.length, 1); eq(P.level3d.objs[0].t, 'model'); eq(P.level3d.objs[0].model, m.id);
+    near(P.level3d.objs[0].scale, 1.5); near(P.level3d.objs[0].yaw, Math.PI / 2);
+    ok(P.sprite3d.models.some(x => x.id === m.id), 'registered in the project');
+    eq(S.modelsMap(P)[m.id].name, 'Crate');
+    const a = S.assign(P, m, 'world'); ok(a.ok, a.why); eq(P.level3d.objs.length, 2);
+    eq(S.placeInLevel(P, m, { scale: 99 }).object.scale, 4, 'scale is clamped');
+});
+t('level: a placed model reaches the 3D engine with its position, facing and size', () => {
+    const m = S.defaultObject('lamp', 'Lamp'), L = { half: 40, spawn: { x: 0, z: 0 }, objs: [{ t: 'model', model: m.id, x: 3, z: -2, yaw: 1, scale: 1.5 }], models: {} };
+    L.models[m.id] = m;
+    const lv = SB.fromLevel(L, {});
+    eq(lv.models.length, 1); eq(lv.models[0].model.name, 'Lamp'); near(lv.models[0].x, 3); near(lv.models[0].z, -2); near(lv.models[0].yaw, 1); near(lv.models[0].scale, 1.5);
+});
+t('level: a person can wear a built character, and a missing model is skipped', () => {
+    const m = S.defaultObject('crate', 'Crate'), L = { half: 40, spawn: { x: 0, z: 0 }, objs: [{ t: 'npc', x: 1, z: 1, look: 'man_blue', model: m.id }, { t: 'model', model: 'gone', x: 2, z: 2 }], models: {} };
+    L.models[m.id] = m;
+    const lv = SB.fromLevel(L, {});
+    eq(lv.npcs.length, 1); ok(lv.npcs[0].model && lv.npcs[0].model.id === m.id, 'npc carries the model');
+    eq(lv.models.length, 0, 'a model id that is not in the project is skipped, not a crash');
+});
+t('objects: placement is only offered where the game draws the 3D map', () => {
+    const m = S.defaultObject('crate', 'Crate');
+    ok(S.drawsLevel({ arcade: { mode: 'sandbox3d', cfg: {} } }), 'sandbox3d draws the map');
+    ok(S.drawsLevel({ arcade: { mode: 'side3d', cfg: {} } }), 'side3d draws the map');
+    ok(S.drawsLevel({}), 'a map-only project plays through the platformer');
+    for (const mode of ['warfare3d', 'rpg3d', 'store3d']) {
+        const P = { arcade: { mode: mode, cfg: {} } };
+        ok(!S.drawsLevel(P), mode + ' never draws the map');
+        const r = S.placeInLevel(P, m);
+        ok(!r.ok, mode + ' refuses placement');
+        ok(/never draws the 3D map/.test(r.why), r.why);
+        ok(/3D platformer/.test(r.why), 'says where objects are drawn: ' + r.why);
+        ok(!P.level3d || !(P.level3d.objs || []).length, 'nothing is added to an unplayed map');
+    }
+});
+t('objects: the game type says what a built model can be here', () => {
+    eq(S.modeInfo({ arcade: { mode: 'sandbox3d' } }).objects, true);
+    eq(S.modeInfo({ arcade: { mode: 'warfare3d' } }).enemies, true);
+    eq(S.modeInfo({ arcade: { mode: 'store3d' } }).enemies, false, 'the store draws no enemy models');
+    eq(S.modeInfo({ arcade: { mode: 'warfare3d' } }).about, 'the warfare 3D shooter');
+    eq(S.modeInfo({}).objects, true);
+    ok(/worker/.test(S.modeInfo({ arcade: { mode: 'store3d' } }).chars), 'the store explains the hero only');
+});
+t('objects: assigning a model to the world respects the game type', () => {
+    const P = { arcade: { mode: 'rpg3d', cfg: {} } }, m = S.defaultObject('lamp', 'Lamp');
+    const r = S.assign(P, m, 'world');
+    ok(!r.ok); ok(/never draws the 3D map/.test(r.why), r.why);
+    eq(P.sprite3d, undefined, 'the library is not touched on a refusal');
 });
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "nrg.h"
+#include "../../../shared/nr_panel.h"
 
 extern const unsigned char nr_gamedata[];
 
@@ -32,7 +33,8 @@ static u16 buf[KC_W * KC_H];
 static u32 kd, kh;
 
 static void input(void) { scanKeys(); kd = keysDown(); kh = keysHeld(); }
-static void wait_frame(void) { swiWaitForVBlank(); dmaCopy(buf, fb, KC_W * KC_H * 2); input(); }
+/* Bmp16 pixels need bit 15 set or they are transparent (the whole screen came up black): the engine's colours are plain RGB15, so set it on the way out */
+static void wait_frame(void) { swiWaitForVBlank(); { const u32 *s = (const u32 *)buf; u32 *d = (u32 *)fb; for (int i = 0; i < KC_W * KC_H / 2; i++) d[i] = s[i] | 0x80008000u; } input(); }
 
 #define KC_RGB(r, g, b) RGB15((r) >> 3, (g) >> 3, (b) >> 3)
 static void rect(int x, int y, int w, int h, u16 c)
@@ -130,6 +132,7 @@ static unsigned keys(void)
     return k;
 }
 
+static const char *const NRP_LINES[] = { "UP OR Y: GAS    DOWN: BRAKE", "LEFT RIGHT: STEER", "A OR L: GUN", "X: MISSILE    B: MINE" };
 int main(void)
 {
     defaultExceptionHandler();
@@ -138,10 +141,10 @@ int main(void)
     vramSetBankA(VRAM_A_MAIN_BG);
     int bg = bgInit(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     fb = (u16 *)bgGetGfxPtr(bg);
-    videoSetModeSub(MODE_0_2D);
+    nrp_init();
     setBackdropColorSub(RGB15(3, 2, 6));
     soundEnable();
-    load();
+    load(); nrp_panel(title, NRP_LINES, 4, "START: RESTART THE RACE");
     cfg.color = colA; cfg.color2 = colB;
     kc_init(&cfg, (u32)(REG_VCOUNT & 15) + 1);
     for (;;) {

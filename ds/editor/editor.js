@@ -90,22 +90,33 @@ function blankLevel(name, w) {
     for (let x = 0; x < w; x++) { map[13 * w + x] = 1; map[14 * w + x] = 2; map[15 * w + x] = 2; }
     return { name, w, h: H, song: 0, map, objects: [{ type: 'start', x: 2, y: 11 }, { type: 'goal', x: w - 3, y: 12 }] };
 }
-function setProject(p) { P = p; curLevel = 0; dirty = false; if (typeof NRTemplates !== 'undefined' && NRTemplates.repair && NRTemplates.repair(P)) dirty = true; if (P && P.wrestle && /wrestling/i.test(String(P.genre || ''))) tab = 'wrestling'; imgCache.clear(); renderAll(); }
+function setProject(p) {
+    P = p; curLevel = 0; dirty = false;
+    /* an old file (format version 1) is upgraded on the way in, so what the studio shows and saves is the current shape */
+    if (typeof NRTemplates !== 'undefined' && NRTemplates.migrate) {
+        const up = NRTemplates.migrate(P, typeof LIB !== 'undefined' ? LIB : null);
+        if (up.length) { dirty = true; notify('This project file was from an older version of the studio, so it was brought up to the current format: ' + up.join(', ') + '. Your game is kept as it was. Press Save to keep the upgraded file.'); }
+    }
+    if (typeof NRTemplates !== 'undefined' && NRTemplates.repair && NRTemplates.repair(P)) dirty = true; if (P && P.wrestle && /wrestling/i.test(String(P.genre || ''))) tab = 'wrestling'; imgCache.clear(); renderAll(); }
 
 /* ------------------------------------------------------------------ shell */
 /* ---- grouped navigation (Master Plan panels): Project / World / Assets / Studio (only the tools of this game type) / Test / Research */
 const NAV_GROUPS = [['Game', ['templates', 'builder', 'kit', 'identity', 'settings', 'recipes', 'presets', 'fit', 'build', 'engines']], ['Timeline', ['timeline', 'scenes', 'story', 'touch']],
-    ['Game types', ['level', 'world', 'fight', 'wrestling', 'cruise', 'arcade', 'color', 'puzzle', 'bracelet', 'sigil', 'godsim', 'evolution', 'frontier', 'berea', 'mhgb']], ['Assets', ['assets', 'paint', 'sprite3d', 'level3d', 'chars', 'art', 'gfx', 'music', 'sound']], ['Test', ['emu', 'fix']], ['Research', ['tech', 'lab']], ['Advanced', ['advanced']], ['About', ['about']]];
+    ['Game types', ['level', 'world', 'fight', 'wrestling', 'cruise', 'richmond', 'moonlight', 'getaway', 'dsgame', 'arcade', 'color', 'puzzle', 'bracelet', 'sigil', 'godsim', 'evolution', 'frontier', 'berea', 'mhgb']], ['Assets', ['assets', 'paint', 'sprite3d', 'level3d', 'chars', 'art', 'gfx', 'music', 'sound']], ['Test', ['emu', 'fix']], ['Research', ['tech', 'lab']], ['Advanced', ['advanced']], ['About', ['about']]];
 /* the names players use, not the names of the games we built them for */
 const NAV_LABELS = { identity: '🪪 Identity', color: '🖍 Coloring book', recipes: '🧪 Recipes', presets: '🎨 Style lab', about: 'ℹ About', advanced: '🛠 Advanced', templates: '📦 Templates', builder: '✨ Make me a game', settings: '⚙ Game settings', fit: '🎯 Console fit', build: '🔨 Build & export', engines: '⚙ Engines', kit: '🧰 Engine kits', timeline: '🧭 Timeline', scenes: '🎬 Cutscene builder', story: '🎬 Cutscenes & banner', touch: '📱 DS bottom screen',
-    level: '🏃 Platformer', world: '🌍 RPG & open world', fight: '👊 Fighting (2D)', wrestling: '🤼 Wrestling (3D)', cruise: '🏎 Cruise 64 (3D racer)', arcade: '🕹 Minigames (shooters, racing, sports & sims)', puzzle: '🧩 Puzzle & match-3', bracelet: '📿 Arrange (bracelets)', sigil: '🎚 Rhythm & music maker', godsim: '🌌 God sim', evolution: '🧬 Evolution stages', mhgb: '🌙 Farm & life sim (GBC)', berea: '☢ Wasteland RPG tools', frontier: '🤠 Western shooter',
+    level: '🏃 Platformer', world: '🌍 RPG & open world', fight: '👊 Fighting (2D)', wrestling: '🤼 Wrestling (3D)', cruise: '🏎 Cruise 64 (3D racer)', richmond: '🚗 Richmond 64 (3D getaway)',     moonlight: '🌙 Moonlight Holler DS (3D farm)', getaway: '🌆 Getaway Valley (open world)', dsgame: '🎮 DS game settings', arcade: '🕹 Minigames (shooters, racing, sports & sims)', puzzle: '🧩 Puzzle & match-3', bracelet: '📿 Arrange (bracelets)', sigil: '🎚 Rhythm & music maker', godsim: '🌌 God sim', evolution: '🧬 Evolution stages', mhgb: '🌙 Farm & life sim (GBC)', berea: '☢ Wasteland RPG tools', frontier: '🤠 Western shooter',
     assets: '🧰 Asset library', paint: '🖌 Paint studio', sprite3d: '🧱 3D sprite builder', level3d: '🏙 Level / content builder', chars: '🧍 Characters', art: '🎨 Art', gfx: '🖼 Graphics', music: '🎵 Music', sound: '🔊 Sounds', fix: '🩺 Fix it', emu: '🕹 Console bench', tech: '📚 Technique library', lab: '🔬 Research lab' };
 function studioTabs() {
     if (!P) return ['arcade', 'puzzle', 'fight', 'sigil']; const g = String(P.genre || ''), out = [];
     if (P.arcade || /craft|life|sim|shooter|warfare|sandbox|open_world|platformer_3d|racing|breakout|falling|memory|skate|shmup/.test(g)) out.push('arcade');
     if (P.puzzle || /puzzle|match|minigame/.test(g)) out.push('puzzle');
     if (P.wrestle || /wrestling/.test(g)) out.push('wrestling');
+    if (P.moonlight) out.push('moonlight');
+    if (P.getaway) out.push('getaway');
+    if (P.dsgame) out.push('dsgame');
     if (P.race && P.race.n64) out.push('cruise');
+    if (P.richmond64) out.push('richmond');
     else if (P.fight || /fight|brawl|versus/.test(g)) out.push('fight');
     if (P.sigil || /music_maker|music/.test(g)) out.push('sigil');
     if (P.bracelet) out.push('bracelet');
@@ -124,13 +135,17 @@ function navGroups() {
         Object.entries(btns).forEach(([k, b]) => { if (NAV_LABELS[k]) b.textContent = NAV_LABELS[k]; }); nav._btns = btns; sub._btns = btns; }
     const top = nav.querySelector('.navtop'), sub = nav.querySelector('.navsub'), btns = nav._btns, cur = NAV_GROUPS.find(g => g[1].includes(tab)); if (cur && !navLock) navGrp = cur[0];
     $$('.grpbtn').forEach(b => { b.classList.toggle('on', b.dataset.grp === navGrp); if (b.dataset.grp === 'Advanced') b.style.display = advOn() ? '' : 'none'; }); { const t = document.getElementById('advtoggle'); if (t) t.classList.toggle('on', advOn()); } const tabs = (NAV_GROUPS.find(g => g[0] === navGrp) || NAV_GROUPS[0])[1];
+    NAV_GROUPS.forEach(([n, ts]) => { const b = top.querySelector('[data-grp="' + n + '"]'); if (b && n !== 'Advanced') b.style.display = (!P || navTabs(ts).length) ? '' : 'none'; });   /* a group with nothing for this engine (Assets on a farm game) disappears */
     const shown = navTabs(tabs); if (P && tab === 'touch' && P.console !== 'ds') { tab = 'timeline'; }
     sub.innerHTML = ''; shown.forEach(t => { if (btns[t]) { if (NAV_LABELS[t]) btns[t].textContent = tabLabel(t, NAV_LABELS[t]); btns[t].classList.toggle('on', t === tab); sub.append(btns[t]); } });
 }
 let navGrp = 'Game', navLock = false;
 const GENRE3D = /platformer_3d|open_world|sidescroller_3d|sandbox|shooter_tps|military|warfare|crafting|life3d|survival_rpg/;
+/* the browser 3D engines that wear a built character model (a level world, the war game, the wasteland RPG and the
+   store sim) each get the 3D sprite builder, the Built model tool and the level builder in their navigation */
+const MODE3D = /^(sandbox3d|side3d|warfare3d|rpg3d|store3d)$/;
 /* a project's own game type is named for what it is (a 3D platformer is "3D Platformer", not "Minigames"), and a 3D project never opens the 2D tile editor */
-function projectIs3D() { return !!(P && (P.level3d || GENRE3D.test(String(P.genre || ''))) && !(P.levels && P.levels.length && !P.level3d)); }
+function projectIs3D() { return !!(P && (P.level3d || GENRE3D.test(String(P.genre || '')) || MODE3D.test(String((P.arcade && P.arcade.mode) || ''))) && !(P.levels && P.levels.length && !P.level3d)); }
 function tabLabel(t, base) {
     if (!P) return base; const g = String(P.genre || '');
     if (t === 'arcade' && /platformer_3d/.test(g)) return '🧊 3D Platformer';
@@ -139,11 +154,12 @@ function tabLabel(t, base) {
     if (t === 'arcade' && /shooter_tps|military|warfare/.test(g)) return '🔫 3D Shooter';
     if (t === 'arcade' && /crafting|life3d/.test(g)) return '🏡 3D Life sim';
     if (t === 'level' && projectIs3D()) return '🏃 Platformer (2D)';
+    if (t === 'level' && typeof NRScope !== 'undefined' && NRScope.levelLabel(P)) return NRScope.levelLabel(P);
     return base; }
-function navTabs(tabs) { return tabs.filter(t => (t !== 'touch' || !P || P.console === 'ds') && !(t === 'level' && projectIs3D() && tab !== 'level')).concat(projectIs3D() && tabs.includes('arcade') && !tabs.includes('level3d') ? ['level3d', 'chars', 'sprite3d'].filter(x => !tabs.includes(x)) : []); }   /* the bottom-screen editor only exists for Nintendo DS games */
-window.NR_TABS_OK = id => ['kit','identity','assets','paint','sprite3d','level3d','level','chars','art','music','sigil','bracelet','godsim','evolution','berea','frontier','build','engines','mon','mhgb','sound','touch','world','gfx','fight','wrestling','cruise','puzzle','arcade','templates','builder','fit','story','scenes','emu','timeline','color','recipes','presets','about','advanced','settings','tech','fix','lab'].indexOf(id) >= 0;
+function navTabs(tabs) { return tabs.filter(t => (t !== 'touch' || !P || P.console === 'ds') && !(t === 'level' && projectIs3D() && tab !== 'level') && (t === tab || advOn() || !P || NRScope.show(P, t))).concat(projectIs3D() && tabs.includes('arcade') && !tabs.includes('level3d') ? ['level3d', 'chars', 'sprite3d'].filter(x => !tabs.includes(x) && (!P || NRScope.show(P, x) || advOn())) : []); }   /* the bottom-screen editor only exists for Nintendo DS games */
+window.NR_TABS_OK = id => ['kit','identity','assets','paint','sprite3d','level3d','level','chars','art','music','sigil','bracelet','godsim','evolution','berea','frontier','build','engines','mon','mhgb','sound','touch','world','gfx','fight','wrestling','cruise','richmond','moonlight','getaway','dsgame','puzzle','arcade','templates','builder','fit','story','scenes','emu','timeline','color','recipes','presets','about','advanced','settings','tech','fix','lab'].indexOf(id) >= 0;
 /* tabs that are lists, research or tools rather than a game with options: no live example on those */
-const PV_NO_PREVIEW = { about: 1, tech: 1, lab: 1, advanced: 1, templates: 1, builder: 1, fix: 1, recipes: 1, build: 1, engines: 1, kit: 1, fit: 1, sprite3d: 1, evolution: 1 };
+const PV_NO_PREVIEW = { richmond: 1, moonlight: 1, dsgame: 1, about: 1, tech: 1, lab: 1, advanced: 1, templates: 1, builder: 1, fix: 1, recipes: 1, build: 1, engines: 1, kit: 1, fit: 1, sprite3d: 1, evolution: 1 };
 function renderAll() {
     if (P && tab === 'level' && projectIs3D()) tab = 'arcade';   /* a 3D project has no 2D tile level: open its own 3D game tab */
     navGroups();
@@ -151,7 +167,7 @@ function renderAll() {
     $$('.tabbtn').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     const main = $('#main'); main.innerHTML = '';
     if (!P) { main.append(welcome()); return; }
-    const TABS = { kit: kitTab, mon: monTab, identity: identityTab, mhgb: mhgbTab, assets: assetsTab, paint: paintTab, sprite3d: sprite3dTab, level3d: level3dTab, level: levelTab, chars: charsTab, art: artTab, music: musicTab, sigil: sigilTab, bracelet: braceletTab, godsim: godsimTab, evolution: evolutionTab, berea: bereaTab, frontier: frontierTab, build: buildPanel, engines: enginesTab, sound: soundTab, touch: touchTab, world: worldTab, gfx: gfxTab, fight: fightTab, wrestling: wrestlingTab, cruise: cruiseTab, puzzle: puzzleTab, arcade: arcadeTab, presets: presetsTab, templates: templatesTab, builder: builderTab, fit: fitTab, story: storyTab, scenes: scenesTab, emu: emuTab, timeline: timelineTab, color: colorTab, recipes: recipesTab, about: aboutTab, advanced: advancedTab, settings: settingsTab, tech: techTab, fix: fixTab, lab: labTab };
+    const TABS = { kit: kitTab, mon: monTab, identity: identityTab, mhgb: mhgbTab, assets: assetsTab, paint: paintTab, sprite3d: sprite3dTab, level3d: level3dTab, level: levelTab, chars: charsTab, art: artTab, music: musicTab, sigil: sigilTab, bracelet: braceletTab, godsim: godsimTab, evolution: evolutionTab, berea: bereaTab, frontier: frontierTab, build: buildPanel, engines: enginesTab, sound: soundTab, touch: touchTab, world: worldTab, gfx: gfxTab, fight: fightTab, wrestling: wrestlingTab, cruise: cruiseTab, richmond: richmondTab, moonlight: moonlightTab, getaway: getawayTab, dsgame: dsgameTab, puzzle: puzzleTab, arcade: arcadeTab, presets: presetsTab, templates: templatesTab, builder: builderTab, fit: fitTab, story: storyTab, scenes: scenesTab, emu: emuTab, timeline: timelineTab, color: colorTab, recipes: recipesTab, about: aboutTab, advanced: advancedTab, settings: settingsTab, tech: techTab, fix: fixTab, lab: labTab };
     if (typeof TABS[tab] !== 'function') tab = 'level3d';
     TABS[tab](main);
     /* every customisation tab opens with a live example of the game, so a setting is seen instead of guessed */
@@ -334,7 +350,7 @@ function charsTab(main) {
     const cur = el('div', { class: 'row' }); thumb(cur, P.sprites.hero.image, P.sprites.hero.w, P.sprites.hero.h, 0, 4).then(() => {}); box.append(cur);
     box.append(el('h3', {}, 'Pick a premade hero'));
     box.append(el('div', { class: 'row' }, ...byStyle(LIB.sprites.filter(s => s.role === 'hero')).map(s => { const b = el('div', { class: 'pick', onclick: () => { P.sprites.hero = spriteRef(s); dirty = true; renderAll(); } }); thumb(b, 'lib:' + s.png, s.w, s.h, 0, s.h > 32 ? 2 : 3); b.append(el('small', {}, s.name)); return b; })));
-    box.append(el('div', { class: 'row' }, el('button', { class: 'big alt', onclick: faceWrapMaker }, '📸 Face wrap maker (use your own face)')), el('p', { class: 'hint' }, 'For the 3D characters: the 3D level builder (Person tool) sets each person’s body, clothes and face picture, and its “🧍 Player look” panel does the same for the hero — including uploaded T-shirt, shirt, top, dress and full body suit pictures.'), builderUI());
+    box.append(el('div', { class: 'row' }, el('button', { class: 'big alt', onclick: faceWrapMaker }, '📸 Face wrap maker (use your own face)')), el('p', { class: 'hint' }, 'For the 3D characters: every 3D game’s own tab has the same face tools (a generated create-a-wrestler face, a photo, or your own picture), so the hero, the people in the world, the wrestlers, the skater and the store’s crowd are all editable there. The 3D level builder (Person tool) sets each person’s body, clothes and face picture, and its “🧍 Player look” panel does the same for the hero — including uploaded T-shirt, shirt, top, dress and full body suit pictures.'), builderUI());
     box.append(el('h3', {}, 'Enemies and items'));
     const roles = ['walker', 'hopper', 'flyer', 'coin', 'goal', 'spring', 'heart', 'check'];
     for (const r of roles) {
@@ -825,6 +841,7 @@ function saveFile() { if (!P) return; download((P.meta.title || 'game').replace(
 async function exportRom() {
     if (!P) return;
     if (P.mon && typeof exportMonRom === 'function' && ['gbc', 'gba', 'ds', 'n64', 'psx'].includes(P.console)) return exportMonRom(P.console);
+    if (typeof NRTemplates !== 'undefined' && NRTemplates.migrate && NRTemplates.migrate(P, typeof LIB !== 'undefined' ? LIB : null).length) dirty = true;
     if (typeof NRTemplates !== 'undefined' && NRTemplates.repair && NRTemplates.repair(P)) dirty = true;
     if (P.sigil && String(P.genre) === 'music_maker') return P.console === 'pc' ? download((P.sigil.name || 'song').replace(/\W+/g, '_') + '.wav', NRSigil.renderWav(P.sigil, { bars: P.sigil.songmode ? P.sigil.chainlen : 4 }).wav, 'audio/wav') : exportSigilRom();
     /* a bracelet project that is also the 3D town exports the town from Build; the bench ROM has its own button */

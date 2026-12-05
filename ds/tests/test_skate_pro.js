@@ -133,7 +133,9 @@ t('the Glorified Crew campaign has four real 3D levels', () => {
     for (let i = 0; i < 4; i++) {
         const g = A.create('skate', { campaign: 'glorified', level: i, storyOn: false, coachOn: true, seconds: 600 }, { seed: 2 });
         names.push(g.spot.name);
-        ok(g.P.len > 150 && g.P.gab.length >= 5, g.spot.name + ' course and gabagool');
+        /* the run is exactly as long as the pieces built for it; every ghost pick-up has to be on it */
+        ok(g.P.len > 60 && g.P.gab.length >= 5, g.spot.name + ' course and gabagool');
+        ok(g.P.letters.every(l => l.z > 10 && l.z < g.P.len) && g.P.gab.every(q => q.z > 0 && q.z < g.P.len), g.spot.name + ' letters and gabagool are on the course');
         ok(g.s.goals.some(q => q.k === 'gab'), g.spot.name + ' gabagool goal');
         ok(g.P.npcs.length >= 1, g.spot.name + ' NPCs');
         ok(g.coach.length === 7 && g.coach[0].name === 'Ollie', 'coach cards');
@@ -184,6 +186,77 @@ t('the DS SKLV section carries four campaign levels', () => {
     const titles = []; for (let i = 0; i < 4; i++) { const o = off + 4 + i * 336; let s = ''; for (let k = 0; k < 24 && block[o + k]; k++) s += String.fromCharCode(block[o + k]); titles.push(s); }
     eq(titles.join('|'), "NORTH CALDWELL|SATRIALE'S|BADA BING|WASTE MANAGEMENT", 'level titles');
     eq(block.slice(off + 4 + 28, off + 4 + 29)[0], 1, 'first park blob is present');
+});
+
+t('a vert ramp launches the skater into real air off the lip, and tricks score in it', () => {
+    const g = game({ spot: 1 }), P = g.P, s = g.s;
+    const qp = P.ramps.find(r => r.kind === 'qp' && r.x1 > 0);
+    ok(qp, 'a quarter pipe on the course');
+    s.x = (qp.x0 + qp.x1) / 2; s.z = qp.z0 - 2; s.yaw = 0; s.speed = 4.2; s.ground = true; s.state = 'roll'; s.y = 0;
+    let air = 0, maxY = 0, launch = null, flipAt = 0;
+    for (let f = 0; f < 360; f++) {
+        const k = { ArrowUp: true };
+        if (launch && !flipAt && f === launch + 6) { k.x = true; flipAt = f; }
+        g.step(k);
+        if (s.state === 'air') { air++; maxY = Math.max(maxY, s.y); if (launch == null && s.z > qp.z1 - .2) launch = f; }
+    }
+    ok(launch != null && air > 40, 'left the lip into the air (air ' + air + ' frames)');
+    ok(maxY > qp.h1 + .6, 'got above the lip (peak ' + maxY.toFixed(2) + ' m over a ' + qp.h1 + ' m lip)');
+    ok(s.tricks > 0 && /Kickflip|Heelflip|Shove|Varial|Tre|Hardflip|Impossible|Laser|Dolphin|Nightmare/i.test((s.lastMove || '') + ' ' + s.combo.join(' ')), 'a flip scored in the vert air (' + s.lastMove + ')');
+});
+
+t('every gap on every park can be cleared at speed, so the course past it is reachable', () => {
+    const spots = [0, 1, 2];
+    spots.forEach(spot => {
+        const probe = game({ spot: spot, seconds: 600 });
+        probe.P.gaps.forEach((gap, gi) => {
+            ok(gap.z1 - gap.z0 <= 2.4, 'spot ' + spot + ' gap ' + gi + ' is ollie-sized (' + (gap.z1 - gap.z0).toFixed(1) + ' m)');
+            const g = game({ spot: spot, seconds: 600 }), s = g.s;
+            s.x = 0; s.z = gap.z0 - 4; s.y = 0; s.yaw = 0; s.speed = 4.2; s.ground = true; s.state = 'roll';
+            let cleared = false, popped = false;
+            for (let f = 0; f < 300 && !cleared; f++) {
+                const k = { ArrowUp: true };
+                if (!popped && s.z > gap.z0 - .7) k.z = true;
+                if (k.z && s.z > gap.z0 - .1) popped = true;
+                g.step(k);
+                ok(s.state !== 'bail', 'spot ' + spot + ' gap ' + gi + ': bailed at z ' + s.z.toFixed(1));
+                if (s.z > gap.z1 + 1.2) cleared = true;
+            }
+            ok(cleared, 'spot ' + spot + ' gap ' + gi + ' cleared');
+        });
+    });
+});
+
+t('the whole park width is rideable and the transitions sit inside it', () => {
+    const g = game({ courseWidth: 18 }), P = g.P, s = g.s;
+    eq(P.width, 18, 'the park is as wide as the project asked');
+    ok(P.ramps.every(r => r.x0 >= -P.width / 2 && r.x1 <= P.width / 2), 'every ramp is inside the park');
+    s.x = 0; s.z = 4; s.yaw = Math.PI / 2; s.speed = 4.2; s.ground = true; s.state = 'roll';
+    for (let f = 0; f < 260; f++) g.step({ ArrowUp: true });
+    ok(Math.abs(s.x) > P.width / 2 - .6 && Math.abs(s.x) < P.width / 2, 'rode to the outer edge (x ' + s.x.toFixed(2) + ' of ' + P.width + ')');
+});
+
+t('a player can ride every park from the start line to the finish', () => {
+    /* the far end of a park used to be scenery: the run was 220 m whatever was built, so the last pieces, the letters and
+       the finish sat past the end of the ground. This skates each park from the start the way a player does - hold Up,
+       ollie the gaps - and insists it reaches the finish line without falling through the course. */
+    const parks = [0, 1, 2].map(s => ({ spot: s })).concat([0, 1, 2, 3].map(l => ({ campaign: 'glorified', level: l })));
+    for (const cfg of parks) {
+        /* story cards hold play until they are read (their own test covers that), so start past the card */
+        const g = game(Object.assign({ storyOn: false }, cfg, { seconds: 600 })), P = g.P, s = g.s;
+        let bails = 0;
+        for (let f = 0; f < 9000 && s.status === 'play'; f++) {
+            const k = { ArrowUp: true };
+            const gap = P.gaps.find(q => s.x > q.x0 && s.x < q.x1 && q.z0 - s.z > .4 && q.z0 - s.z < 1.1);
+            if (gap && s.ground) k.z = true;
+            g.step(k);
+            if (s.state === 'bail') bails++;
+        }
+        const name = cfg.campaign ? 'level ' + cfg.level : 'spot ' + cfg.spot;
+        ok(s.status !== 'play', name + ' reached the finish line (status ' + s.status + ' at z ' + s.z.toFixed(1) + ' of ' + P.len.toFixed(1) + ')');
+        ok(s.z > P.len, name + ' skated past the last piece (' + s.z.toFixed(1) + ' of ' + P.len.toFixed(1) + ' m)');
+        eq(bails, 0, name + ' never fell through the course');
+    }
 });
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

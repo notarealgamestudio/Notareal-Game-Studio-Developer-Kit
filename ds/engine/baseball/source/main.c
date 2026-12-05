@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "nrg.h"
+#include "../../../shared/nr_panel.h"
 
 extern const unsigned char nr_gamedata[];
 
@@ -396,6 +397,7 @@ static void draw(void)
     }
 }
 
+static const char *const NRP_LINES[] = { "PITCHING: LEFT RIGHT AIM", "HOLD A, RELEASE TO THROW", "B: PICK OFF A RUNNER ON FIRST", "BATTING: A SWINGS", "UP DOWN: MOVE THE BAT" };
 int main(void)
 {
     defaultExceptionHandler();
@@ -403,8 +405,8 @@ int main(void)
     videoSetMode(MODE_5_2D); vramSetBankA(VRAM_A_MAIN_BG);
     int bg = bgInit(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     fb = (u16 *)bgGetGfxPtr(bg);
-    videoSetModeSub(MODE_0_2D); setBackdropColorSub(RGB15(2, 3, 8));
-    load(); reset(); rs += (u32)(REG_VCOUNT & 15);
+    nrp_init();
+    load(); nrp_panel(title, NRP_LINES, 5, "START: NEW GAME WHEN OVER"); reset(); rs += (u32)(REG_VCOUNT & 15);
     for (;;) {
         wait_frame();
         update(); draw();

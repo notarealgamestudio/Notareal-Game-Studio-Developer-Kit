@@ -35,8 +35,9 @@ function level(name, w, theme, seed, song) {
     return { name, w, h: H, song, map, objects: objs };
 }
 const libj = JSON.parse(fs.readFileSync(__dirname + '/../library/library.json'));
+const NR = require('../kit/nrkit.js'), T = require('../kit/nrtemplates.js');
 const proj = {
-    format: 'notareal-project', version: 1, console: 'ds', preset: 'side2d',
+    format: 'notareal-project', version: 2, console: 'ds', preset: 'side2d', genre: 'platformer',
     meta: { title: 'Lakewood Run', author: 'Notareal Game Studio', tagline: 'Get to the Quick Mart before close!', lives: 5,
             physics: Object.assign({ preset: 'classic' }, require('../kit/nrkit.js').PHYSICS.classic), titleSong: 0, clearSong: 3 },
     tileset: { image: lib + 'tiles/grass.png', cols: libj.tilesets[0].tiles.map(t => t.col) },
@@ -50,8 +51,11 @@ const proj = {
     songs: libj.songs.map(s => JSON.parse(fs.readFileSync(__dirname + '/../library/' + s.json))),
     sfx: Object.fromEntries(libj.sfx.map(s => [s.id, lib + s.wav])),
 };
+/* the example is written in the current file format: the art style, tile names, DS bottom screen and sounds it does
+   not spell out are filled by the same migration an old project file goes through (kit/nrtemplates.js). */
+const filled = T.migrate(proj, libj);
+console.log('format', proj.version, filled.length ? 'filled: ' + filled.join(', ') : 'already complete');
 /* every kit-made level must pass the playability checker (no buried springs, no jump that only works pixel-perfect) */
-const NR = require('../kit/nrkit.js');
 proj.levels.forEach((L, i) => { const f = NR.autofixLevel(proj, i); console.log(L.name, f.ok ? 'OK' : 'NOT FIXED'); f.log.forEach(l => console.log('  -', l)); if (!f.ok) process.exit(1); });
 fs.writeFileSync(__dirname + '/../examples/lakewood_run.json', JSON.stringify(proj));
 console.log('example written', proj.levels.map(l => l.objects.length));

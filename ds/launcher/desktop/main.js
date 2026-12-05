@@ -5,6 +5,7 @@ const path = require('path');
 process.env.NR_NO_BROWSER = '1';
 process.env.NR_HOME = process.env.PORTABLE_EXECUTABLE_DIR || path.dirname(process.execPath);
 const launcher = require('./launcher.cjs');
+const makeBrowserLoader = require('./webbrowser.js');
 if (!app.requestSingleInstanceLock()) app.quit();
 let win;
 function open(port) {
@@ -17,6 +18,9 @@ function open(port) {
     win.loadURL('http://127.0.0.1:' + port + '/');
 }
 app.whenReady().then(() => {
+    /* Joy's research uses this app's own browser (hidden window) so pages built by JavaScript still read; if that fails
+       the launcher falls back to its plain fetcher. */
+    try { launcher.setWebBrowser(makeBrowserLoader(BrowserWindow)); } catch (e) { /* research stays on the plain fetcher */ }
     const srv = launcher.start(0);
     const go = () => open(srv.address().port);
     if (srv.listening) go(); else srv.on('listening', go);

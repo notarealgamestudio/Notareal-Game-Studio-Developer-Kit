@@ -71,7 +71,7 @@ function cruiseTab(main) {
             num('Rival speed', st, 'rivalSpeed', 30, 120), num('Start time', st, 'time0', 20, 250, 'seconds on the clock at the start'),
             num('Checkpoint adds', st, 'timeCheck', 10, 120, 'seconds a checkpoint adds'), num('Road width', st, 'width', 6, 20)),
         el('div', { class: 'row wrap' }, el('b', { style: 'min-width:90px' }, 'Rules + sound'),
-            pick('Song', st, 'song', C.SONGS), pick('Solid roadside', st, 'solid', ['Off: drive through scenery', 'On: cliffs and objects are solid'], true),
+            pick('Song', st, 'song', C.SONGS), pick('Solid roadside props', st, 'solid', ['Off: props can be driven through', 'On: props are solid too'], true),
             num('Wreck sensitivity %', st, 'wreckPct', 0, 200, '100 = standard, higher wrecks on lighter hits, 0 = never wreck (bounce only)'),
             num('Stall after wreck %', st, 'stallPct', 0, 200, 'how long the engine stays dead after a wreck, 100 = standard'),
             num('Music volume %', st, 'musVol', 0, 200), num('Sound volume %', st, 'sfxVol', 0, 200)),

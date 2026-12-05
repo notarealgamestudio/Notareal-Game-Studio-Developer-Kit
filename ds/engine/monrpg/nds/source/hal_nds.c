@@ -16,7 +16,7 @@ void hal_init(void) {
     bgMain = bgInit(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     bgSetPriority(bgMain, 3);
 #ifdef HAL_BOTTOM
-    videoSetModeSub(MODE_5_2D);
+    videoSetModeSub(MODE_5_2D | DISPLAY_BG3_ACTIVE);   /* the bottom-screen BG3 bitmap layer has to be switched on (same bug as the rail shooter, b6901f8) */
     vramSetBankC(VRAM_C_SUB_BG);
     REG_BG3CNT_SUB = BG_BMP16_256x256 | BG_BMP_BASE(0) | BG_PRIORITY(3);
     REG_BG3PA_SUB = 1 << 8; REG_BG3PB_SUB = 0; REG_BG3PC_SUB = 0; REG_BG3PD_SUB = 1 << 8;

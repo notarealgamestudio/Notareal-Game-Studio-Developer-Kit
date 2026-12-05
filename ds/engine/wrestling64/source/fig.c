@@ -500,25 +500,28 @@ void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx
         FV c0 = { 0, 0, 0 }, c1 = { 0, 0, 0 };
         for (int j = 0; j < n; j++) { c0 = v_add(c0, p->v[0][j]); c1 = v_add(c1, p->v[1][j]); }
         c0 = v_mul(c0, 1.0f / n); c1 = v_mul(c1, 1.0f / n); FV mid = v_mul(v_add(c0, c1), 0.5f);
+        int smooth = n >= 8 && (fig_tex_hook != 0 || fig_gou_hook != 0); int ltv[2][12];
+        if (smooth) for (int e = 0; e < 2; e++) { FV cc = e ? c1 : c0; for (int j = 0; j < n; j++) {   /* one radial-normal light value per ring vertex, shared by its neighbouring faces */
+            FV nv = v_norm(v_sub(p->v[e][j], cc)); float lm = v_dot(nv, L); if (lm < 0) lm = 0; int sh = 11 + (int)(21 * lm); ltv[e][j] = sh > 31 ? 31 : sh; } }
         for (int j = 0; j < n; j++) {
             int k = (j + 1) % n; FV q[4] = { p->v[0][j], p->v[0][k], p->v[1][k], p->v[1][j] };
             FV fc = v_mul(v_add(v_add(q[0], q[1]), v_add(q[2], q[3])), 0.25f);
-            FV nrm = v_norm(v_cross(v_sub(q[1], q[0]), v_sub(q[3], q[0])));
+            FV nrm = v_cross(v_sub(q[1], q[0]), v_sub(q[3], q[0]));      /* not normalised: only its sign matters for the cull */
             if (v_dot(nrm, v_sub(fc, mid)) < 0) nrm = v_mul(nrm, -1);
             if (v_dot(nrm, (FV){ cam[0] - fc.x, cam[1] - fc.y, cam[2] - fc.z }) <= 0) continue;
             if (p->tex && fig_tex_hook && n >= 8) {      /* textured part (trunks): u runs round the part with the front at u = 0.5, v runs down it */
                 FV ve[4] = { p->v[0][j], p->v[0][k], p->v[1][k], p->v[1][j] }, ce[4] = { c0, c0, c1, c1 }; int lt[4]; float uv4[4][2];
                 float ua = (float)j / n + 0.25f, ub = (float)(j + 1) / n + 0.25f; static const int ring[4] = { 0, 0, 1, 1 };
                 float uu[4] = { ua, ub, ub, ua };
-                for (int z = 0; z < 4; z++) { FV nv = v_norm(v_sub(ve[z], ce[z])); float lm = v_dot(nv, L); if (lm < 0) lm = 0; int sh = 11 + (int)(21 * lm); lt[z] = sh > 31 ? 31 : sh; uv4[z][0] = uu[z]; uv4[z][1] = ring[z] ? 0.0f : 1.0f; }
+                lt[0] = ltv[0][j]; lt[1] = ltv[0][k]; lt[2] = ltv[1][k]; lt[3] = ltv[1][j]; for (int z = 0; z < 4; z++) { uv4[z][0] = uu[z]; uv4[z][1] = ring[z] ? 0.0f : 1.0f; }
                 fig_tex_hook(q, (const float (*)[2])uv4, lt, 4, p->tex, p->tw, p->th, ud); continue;
             }
             if (fig_gou_hook && n >= 8) {                /* rounded limb: shade each vertex by its own radial normal so the form reads smooth */
                 int lt[4]; FV ve[4] = { p->v[0][j], p->v[0][k], p->v[1][k], p->v[1][j] }; FV ce[4] = { c0, c0, c1, c1 };
-                for (int z = 0; z < 4; z++) { FV nv = v_norm(v_sub(ve[z], ce[z])); float lm = v_dot(nv, L); if (lm < 0) lm = 0; int sh = 11 + (int)(21 * lm); lt[z] = sh > 31 ? 31 : sh; }
+                lt[0] = ltv[0][j]; lt[1] = ltv[0][k]; lt[2] = ltv[1][k]; lt[3] = ltv[1][j]; (void)ve; (void)ce;
                 fig_gou_hook(q, lt, 4, p->col, ud); continue;
             }
-            float lam = v_dot(nrm, L); if (lam < 0) lam = 0;
+            nrm = v_norm(nrm); float lam = v_dot(nrm, L); if (lam < 0) lam = 0;
             int shd = 13 + (int)(17 * lam); if (shd > 31) shd = 31;
             int r = ((p->col & 31) * shd) >> 5, g = (((p->col >> 5) & 31) * shd) >> 5, b = (((p->col >> 10) & 31) * shd) >> 5;
             emit(q, 4, (unsigned short)(r | (g << 5) | (b << 10) | 0x8000), ud);

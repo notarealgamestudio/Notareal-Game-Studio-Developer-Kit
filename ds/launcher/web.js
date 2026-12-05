@@ -14,8 +14,12 @@ module.exports = function createWeb(dataDir, log, opts) {
     opts = opts || {};
     const file = path.join(dataDir, 'web_enabled.json'), doFetch = opts.fetch || globalThis.fetch, lookup = opts.lookup || (h => dns.lookup(h, { all: true }));
     const L = typeof log === 'function' ? log : () => {};
+    /* the desktop program's own browser (launcher/desktop/webbrowser.js) reads pages that need JavaScript; without it
+       (a server-only run) every page goes through the plain fetcher below */
+    let browser = typeof opts.browser === 'function' ? opts.browser : null;
+    const setBrowser = fn => { browser = typeof fn === 'function' ? fn : null; return !!browser; };
     let enabled = false; try { enabled = !!JSON.parse(fs.readFileSync(file, 'utf8')).on; } catch (e) { enabled = false; }
-    const status = () => ({ ok: true, enabled, note: enabled ? 'Online research is on. Only search words and page addresses are sent.' : 'Online research is off.' });
+    const status = () => ({ ok: true, enabled, browser: !!browser, note: enabled ? 'Online research is on. Only search words and page addresses are sent.' : 'Online research is off.' });
     const setEnabled = on => { enabled = !!on; try { fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(file, JSON.stringify({ on: enabled, at: new Date().toISOString() })); } catch (e) { /* keep in memory */ } L('web research ' + (enabled ? 'ON' : 'OFF')); return status(); };
     const off = () => ({ ok: false, msg: 'Online research is switched off. Turn it on in the Research Lab tab (or the 🌐 button by the assistant box) first.' });
 
@@ -32,6 +36,17 @@ module.exports = function createWeb(dataDir, log, opts) {
         let cur = url;
         for (let hop = 0; hop <= HOPS; hop++) {
             cur = await checkHost(cur);
+            /* an HTML page is read in the app's browser first, so JavaScript-built text arrives; JSON/API reads skip it */
+            if (browser && accept == null) {
+                try {
+                    const r = await browser(cur, { timeout: TIMEOUT });
+                    if (r && r.status >= 200 && r.status < 300 && r.body) {
+                        const final = await checkHost(r.url || cur), body = String(r.body).slice(0, MAX_BYTES);
+                        L('web page read in the app browser: ' + final + ' (' + body.length + ' chars)');
+                        return { url: final, type: 'text/html', body };
+                    }
+                } catch (e) { L('app browser could not read ' + cur + ': ' + e.message + ' (using the plain fetcher)'); }
+            }
             const res = await doFetch(cur, { redirect: 'manual', headers: { 'user-agent': UA, accept: accept || 'text/html,text/plain,application/json;q=0.9,*/*;q=0.1', 'accept-language': 'en' }, signal: AbortSignal.timeout(TIMEOUT) });
             if (res.status >= 300 && res.status < 400 && res.headers.get('location')) { cur = new URL(res.headers.get('location'), cur).toString(); continue; }
             if (!res.ok) throw new Error('The site answered ' + res.status + '.');
@@ -60,5 +75,5 @@ module.exports = function createWeb(dataDir, log, opts) {
             return { ok: true, url: r.url, title: t.title, text: t.text }; }
         catch (e) { return { ok: false, msg: e.message }; }
     }
-    return { status, setEnabled, search, read };
+    return { status, setEnabled, search, read, setBrowser };
 };

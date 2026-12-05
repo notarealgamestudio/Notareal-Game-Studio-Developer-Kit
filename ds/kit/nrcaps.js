@@ -41,6 +41,7 @@
         if (!P) return 'none';
         if (P.bracelet) return 'bracelet';
         if (P.godsim) return 'godsim';
+        if (P.moonlight) return 'moonlight';
         if (P.sigil) return 'music';
         if (P.fight) return 'fight';
         if (P.puzzle) return 'puzzle';
@@ -159,6 +160,13 @@
             num('godsim.cfg.pace', 'Pace (lower = longer stages)', 'gameplay', cfg.pace, 25, L.pace),
             num('godsim.cfg.seed', 'World seed', 'gameplay', cfg.seed, 7, null)];
     };
+    const moonlight = P => {
+        const L = Lim().MOONLIGHT; if (!P.moonlight) return [];
+        const m = P.moonlight, out = [num('moonlight.gold', 'Starting gold', 'gameplay', m.gold, 250, L.gold), num('moonlight.minutes', 'Frames per game minute (lower = shorter day)', 'gameplay', m.minutes, 42, L.minutes)];
+        (m.items || []).forEach((it, i) => { out.push(str('moonlight.items.' + i + '.name', 'Item ' + (i + 1) + ' name', 'gameplay', it.name, '', 11), num('moonlight.items.' + i + '.sell', 'Item ' + (i + 1) + ' shipping price', 'gameplay', it.sell, 0, L.sell), num('moonlight.items.' + i + '.stack', 'Item ' + (i + 1) + ' stack size', 'gameplay', it.stack, 99, L.stack)); });
+        (m.crops || []).forEach((c, i) => out.push(num('moonlight.crops.' + i + '.days', 'Crop ' + (i + 1) + ' days to grow', 'gameplay', c.days, 4, L.days), num('moonlight.crops.' + i + '.yield', 'Crop ' + (i + 1) + ' harvest count', 'gameplay', c.yield, 1, L.yield)));
+        return out;
+    };
     const sigil = P => {
         const S = P.sigil, L = Lim().SIGIL; if (!S) return [];
         const out = [str('sigil.name', 'Song name', 'music', S.name, 'NEW SONG', L.nameLen),
@@ -182,7 +190,7 @@
         (P.levels || []).forEach((L, i) => out.push(knob('levels.' + i + '.song', 'Level ' + (i + 1) + ' (' + (L.name || 'untitled') + ') track', 'music', L.song, 0, sd ? { min: sd[0], max: sd[1] } : null)));
         return out;
     };
-    C.list = P => !P ? [] : identity(P).concat(story(P), gameplay(P), puzzle(P), fight(P), bracelet(P), godsim(P), sigil(P), music(P));
+    C.list = P => !P ? [] : identity(P).concat(story(P), gameplay(P), puzzle(P), fight(P), bracelet(P), godsim(P), moonlight(P), sigil(P), music(P));
     C.groups = P => { const g = {}; C.list(P).forEach(k => (g[k.group] = g[k.group] || []).push(k)); return g; };
     C.find = (P, key) => C.list(P).find(k => k.key === key) || null;
 

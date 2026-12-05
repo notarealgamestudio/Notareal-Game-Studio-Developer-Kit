@@ -1,0 +1,123 @@
+/* The face tools (kit/nrfaces.js): one face model for every 3D game.
+ *   node ds/tests/test_faces.js
+ */
+const fs = require('fs'), path = require('path');
+const F = require('../kit/nrfaces.js'), A = require('../kit/nrartstyle.js'), K = require('../kit/nrkit.js');
+let pass = 0, fail = 0;
+const t = (n, c, m) => { if (c) { pass++; console.log('PASS ' + n); } else { fail++; console.log('FAIL ' + n + (m ? ': ' + m : '')); } };
+const digest = im => { let h = 0; for (let i = 0; i < im.data.length; i += 4) h = (h * 31 + im.data[i] + im.data[i + 1] * 3 + im.data[i + 2] * 7) >>> 0; return h; };
+const inData = src => /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(src || '');
+const ROOT = path.join(__dirname, '..');
+
+/* ---- the look: whichever numbers or colours a game stores ---- */
+t('indices become a look (wrestling / skater records)', (() => {
+    const l = F.look({ name: 'Rival', skin: 4, hairc: 3, hair: 5, beard: 2, eyes: 1, paint: 1 });
+    return Array.isArray(l.skin) && l.skin.length === 3 && l.hairStyle === 5 && l.beard === 2 && l.eyes === 1 && l.paint === 1;
+})());
+t('colours are kept exactly (the store\'s actor styles)', (() => {
+    const l = F.look({ name: 'Clerk', skin: [201, 160, 130], hair: [30, 20, 12], eye: [40, 90, 160], hairStyle: 'mohawk' });
+    return l.skin[0] === 201 && l.hair[1] === 20 && l.eye[2] === 160 && l.hairStyle === 5;
+})());
+t('a face preset overrides the character\'s own look', (() => {
+    const d = { name: 'X', skin: 2, hair: 1, beard: 0, eyes: 0 };
+    const plain = F.look(d), preset = F.look(d, { hairStyle: 4, beard: 3, skin: [10, 20, 30], accent: [200, 40, 40] });
+    return plain.beard === 0 && preset.beard === 3 && preset.hairStyle === 4 && preset.skin[0] === 10 && preset.accent[0] === 200;
+})());
+t('two characters never share a mask', (() => F.look({ name: 'A', skin: 0 }, {}).seed !== F.look({ name: 'B', skin: 0 }, {}).seed));
+
+/* ---- the portrait: the console's own technique and face size ---- */
+t('a portrait is a PNG in the console\'s face size', (() => {
+    const p = F.portrait({ name: 'Hero', skin: 1, hair: 2 }, {}, 'ds');
+    return inData(p.src) && p.w === A.spec('ds').character.face[0] && p.h === A.spec('ds').character.face[1] && p.im.data.length === p.w * p.h * 4;
+})());
+t('each console draws the same face in its own size', (() => {
+    const con = A.consoles().filter(c => c !== 'pc');
+    return con.every(c => { const p = F.portrait({ name: 'Hero' }, {}, c); return p.w === A.spec(c).character.face[0] && inData(p.src); });
+})());
+t('a Game Boy face is four shades, not a photo', (() => {
+    const p = F.portrait({ name: 'Hero' }, {}, 'gb'), s = new Set();
+    for (let i = 0; i < p.im.data.length; i += 4) s.add(p.im.data[i] + ',' + p.im.data[i + 1] + ',' + p.im.data[i + 2]);
+    return s.size <= 4;
+})());
+t('different looks are different faces', (() => {
+    const a = F.portrait({ name: 'Hero' }, { beard: 0, hairStyle: 4 }, 'ds'), b = F.portrait({ name: 'Hero' }, { beard: 3, hairStyle: 1 }, 'ds');
+    return digest(a.im) !== digest(b.im);
+})());
+t('every preset is a different face', (() => {
+    const P = F.presets(), seen = new Set(P.map(p => digest(F.portrait({ name: 'Hero', skin: 2 }, p.art, 'snes').im)));
+    return P.length >= 8 && new Set(P.map(p => p.id)).size === P.length && seen.size >= 6;
+})());
+
+/* ---- the photo wrap and the 64x64 RGB555 wrap the wrestling ROMs read ---- */
+t('a photo wrap is reduced to the console face size', (() => {
+    const img = { w: 16, h: 16, data: new Uint8ClampedArray(16 * 16 * 4) };
+    for (let i = 0; i < img.data.length; i += 4) { img.data[i] = 190; img.data[i + 1] = 140; img.data[i + 2] = 110; img.data[i + 3] = 255; }
+    const wrap = { w: 256, h: 256, data: new Uint8ClampedArray(256 * 256 * 4) };
+    for (let i = 0; i < wrap.data.length; i += 4) { wrap.data[i] = 190; wrap.data[i + 1] = 140; wrap.data[i + 2] = 110; wrap.data[i + 3] = 255; }
+    const r = F.fromWrap(wrap, 'n64');
+    return inData(r.src) && r.w === A.spec('n64').character.face[0] && r.im.data[0] === 190;
+})());
+t('the RGB555 wrap is 64x64 with the alpha bit set', (() => {
+    const p = F.portrait({ name: 'Hero' }, {}, 'ds'), b = Buffer.from(F.rgb555B64(p.im, 64), 'base64');
+    return b.length === 8192 && (b[0] | (b[1] << 8)) & 0x8000 && b.readUInt16LE(0) !== 0;
+})());
+
+/* ---- a 3D level: the hero and every person are editable faces ---- */
+const P = {
+    console: 'ds', arcade: { mode: 'sandbox3d', cfg: { heroLook: { body: 'average', outfit: 'tshirt' } } },
+    level3d: { half: 30, spawn: { x: 0, z: 0 }, faces: {}, objs: [
+        { t: 'npc', x: 2, z: 2, name: 'Shopkeeper', look: 'man_blue', sex: 'm' },
+        { t: 'building', x: 8, z: 0, w: 6, d: 6, h: 6 },
+        { t: 'npc', x: -3, z: 4, sex: 'f' }
+    ] }
+};
+const targets = F.levelTargets(P);
+t('a level offers the hero and its people, not the buildings', targets.length === 3 && targets[0].id === 'hero' && targets[1].name === 'Shopkeeper' && targets[2].name === 'Person 3');
+t('setting a face stores the picture in the level and points the person at it', (() => {
+    const rec = F.portrait(targets[1].data, {}, 'ds');
+    targets[1].setFace(rec);
+    const key = P.level3d.objs[0].faceKey;
+    return key && P.level3d.faces[key] && P.level3d.faces[key].src === rec.src && targets[1].face() === rec.src;
+})());
+t('removing the picture leaves the game drawing its own face', (() => {
+    targets[1].clearFace();
+    return targets[1].face() === null && targets[1].faceOff() === true && !P.level3d.objs[0].faceKey;
+})());
+t('a project without a 3D level has no face targets', F.levelTargets({ arcade: { mode: 'sandbox3d', cfg: {} } }).length === 0);
+
+/* ---- the shared cast: wrestlers and the skater ---- */
+const P2 = { console: 'ds', cast: [
+    { name: 'Tony', skin: 3, hair: 0, hairc: 1, eyes: 1, beard: 0, games: { wrestling: true, skate: true } },
+    { name: 'Rival', skin: 5, hair: 2, hairc: 0, eyes: 2, beard: 2, games: { wrestling: true, skate: false } },
+    { name: 'Skater', skin: 1, hair: 1, hairc: 2, eyes: 0, beard: 0, games: { wrestling: false, skate: true } }
+] };
+t('the cast of a game is exactly the characters ticked for it', (() => {
+    const w = F.castTargets(P2, 'wrestling'), s = F.castTargets(P2, 'skate');
+    return w.length === 2 && w[0].name === 'Tony' && s.length === 2 && s[1].name === 'Skater';
+})());
+t('a cast face is the 64x64 wrap the wrestling ROM paints', (() => {
+    const w = F.castTargets(P2, 'wrestling')[0], rec = F.portrait(w.data, { beard: 2 }, 'ds');
+    w.setFace(rec);
+    const raw = Buffer.from(P2.cast[0].faceWrap.b64, 'base64');
+    return raw.length === 8192 && P2.cast[0].faceSrc === rec.src && w.face() === rec.src;
+})());
+t('the face controls also write the numbers the engines draw the body from', (() => {
+    const w = F.castTargets(P2, 'wrestling', { sync: (c, look) => { c.hair = look.hairStyle; c.beard = look.beard; } })[1];
+    w.setFace(F.portrait(w.data, { hairStyle: 6, beard: 3 }, 'ds'));
+    return P2.cast[1].hair === 6 && P2.cast[1].beard === 3;
+})());
+t('removing a cast face brings back the generated one', (() => { const w = F.castTargets(P2, 'wrestling')[0]; w.clearFace(); return !P2.cast[0].faceWrap && w.faceOff(); }));
+
+/* ---- every 3D game's tab carries the tools, and the page carries the modules ---- */
+const ed = f => fs.readFileSync(path.join(ROOT, 'editor', f), 'utf8');
+t('the 3D level / world tab has the face tools', /faceStudioLevel\(\)/.test(ed('editor_level3d.js')));
+t('the Hollow and Friendship Town panels have them', /faceStudioLevel\(/.test(ed('editor_games3d.js')));
+t('the store builder has them for its crowd', /targets: storeFaceTargets/.test(ed('editor_store.js')));
+t('both wrestling tabs have them', (ed('editor_fight.js').match(/faceStudioCast\('wrestling'/g) || []).length === 2);
+t('the skate tab has them', /faceStudioCast\('skate'/.test(ed('editor_templates.js')));
+t('the face maker can put a photo straight on a game', /onUse\(body\._wrap, det\)/.test(ed('editor_plus.js')));
+const be = fs.readFileSync(path.join(ROOT, 'editor', 'build_editor.py'), 'utf8');
+t('the page bundles the kit module and the panel', /'nrfaces\.js'/.test(be) && /editor_faces\.js/.test(be));
+
+console.log('\nfaces tests', pass, 'pass', fail, 'fail');
+process.exit(fail ? 1 : 0);

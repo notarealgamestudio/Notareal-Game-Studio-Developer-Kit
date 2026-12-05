@@ -15,6 +15,8 @@
     /* NRBracelet.build: u16 cents and a u8 day count */
     L.BRACELET = { money: [0, 655.35], days: [1, 255], titleLen: 31 };
     /* NRGodSim.stageData divides the stage goal by pace, so it must stay positive */
+    /* NRMoonlight.fix clamps to these when it packs the MHDT block */
+    L.MOONLIGHT = { gold: [0, 65535], minutes: [8, 255], sell: [0, 65535], stack: [1, 99], days: [1, 30], yield: [1, 9] };
     L.GODSIM = { pace: [1, 1000], titleLen: 31 };
     /* NRSigil.pack / unpack: 40..240 bpm, <=5 patterns, <=16 chained patterns, 4 kits, octave 2..5, 0..127 levels */
     L.SIGIL = { bpm: [40, 240], swing: [0, 100], master: [0, 127], npat: [1, 5], chainlen: [1, 16], kit: [0, 3], meloct: [2, 5], vol: [0, 127], pitch: [-24, 24], note: [0, 127], nameLen: 15 };

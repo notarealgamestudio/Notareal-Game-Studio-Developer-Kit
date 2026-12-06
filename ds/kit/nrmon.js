@@ -67,6 +67,8 @@
             const s = {
                 id: i + 1, name: r[0], t1: r[1], t2: r[2], hp: r[3], atk: r[4], def: r[5], spd: r[6],
                 catch: r[7], evoTo: r[8], evoLv: r[9], shape: r[10], tint: r[11],
+                /* the creature this one is drawn from: a cryptid for the roster, editable per species */
+                cryptid: r[12] || '',
                 /* the Pokemon split: special attack and special defence start as a reading of the base stats and
                    are ordinary editable numbers from the studio's Monsters tab */
                 spa: Math.min(255, Math.max(5, Math.round(r[4] * 0.8 + r[5] * 0.4))),
@@ -203,6 +205,7 @@
             if (s.evoMethod == null) s.evoMethod = 'level';
             if (s.evoItem == null) s.evoItem = 0;
             if (s.evoFriend == null) s.evoFriend = 100;
+            if (s.cryptid == null) s.cryptid = (base.monsters.find(x => x.id === s.id) || {}).cryptid || '';
         }
         for (const mv of m.moves) {
             if (mv.cls == null) mv.cls = mv.power ? (D.SPECIAL_TYPES.indexOf(mv.type) >= 0 ? 1 : 0) : 2;

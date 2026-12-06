@@ -715,3 +715,40 @@ missing against a modern Pokemon game: TMs and move tutors, day/night and weathe
 link play, EV/IV training, the overworld's field moves and NPC scripting, and a PC box screen inside the studio
 (the box exists in the run data but is not browsable). The new tab and the battle screen have not been clicked in a
 browser here (no browser session); the bundle was rebuilt and every edited file syntax-checked.
+
+## v1.92 - a cryptid bestiary in the genre's clothes
+
+Done: the roster. All 151 species are now built on creatures people already report seeing, with a dex entry
+written for each one.
+
+**Every monster has a cryptid.** Each species row ends with the creature it comes from - Mothman, the Hodag,
+the Jackalope, the Jersey Devil, the Chupacabra, the Mongolian Death Worm, the Fresno Nightcrawler,
+Sasquatch, Ogopogo, the Thunderbird, Black Shuck, the Skunk Ape, the Tatzelwurm - 88 different creatures
+across the 151 species, drawn from North American, British, Japanese, Himalayan, African and Australian
+folklore. Names were rewritten to fit the genre's conventions (short, readable, one syllable of the cryptid in
+it): Spriggle/Thornlet/Verdantir became Budhare/Jackalop/Thornlope, Cindlet/Emberpup/Pyrohound became the fire
+salamander line Emberit/Salamox/Pyrander, Dripling/Riptide/Maelstrom became the lake-serpent line
+Nesslet/Ogopogo/Leviath, and 151 new field notes replace the twelve old ones.
+
+**Nothing else moved.** Stats, types, body plans, palettes, catch rates and every evolution link are exactly as
+they were, so the dex balance and the starting teams are unchanged. The sparks and combines still point at the
+same species, and the story's opening beat now hands over a Budhare.
+
+**It is all editable.** `cryptid` is a new column on the species row (`P.mon.monsters[i].cryptid`), shown in
+the Monsters tab as "Inspired by", listed as its own column in the species table, and backfilled for projects
+made before this version. The dex lore textarea beside it edits the entry. Both are ordinary text fields, so a
+user can point the whole roster at their own bestiary.
+
+`tests/test_mondex.js` (9) checks the 151 entries and inspirations, that no name repeats or overflows the
+console's ten-byte field, that the famous cryptids are present, that no stat, type or evolution changed, that
+the DS/N64 block and the 16 KB Game Boy Color block both still fit, that studio edits and old-project upgrades
+stick, that sparks and combines resolve, and that the story names the shipped starter. `test_moncare` (17),
+`test_monbattle` (21), `test_montm` (9), `test_monlore` (9), `test_monromance` (8), `test_monrpg` (8),
+`test_fixes` (25), `test_kit` (49), `test_ai_games` (125) and `test_build_stamp` (14) still pass.
+
+Honest limits: content and studio data only, no engine change. The cryptid label is not packed into `NRGDATA1`
+(the `MONS` record has no room without breaking the prebuilt ROMs' layout); the dex entries are, as before,
+packed for the builds that have text room, while the Game Boy Color build drops them. No ROM was rebuilt (no
+ARM/BlocksDS toolchain here), and the new field was not clicked in a browser, only exercised through the node
+tests and the rebuilt, syntax-checked bundle.
+

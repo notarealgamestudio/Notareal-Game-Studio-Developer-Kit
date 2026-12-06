@@ -312,6 +312,29 @@ selected party monster. The battle screen awards the gym TM the moment a leader 
 The Care tab edits all of it per part, and the Ranch bench equips parts. `tests/test_montm.js` proves a part
 changes the drawing, adds drawn parts, lends its ability only while worn, and gives it back when removed.
 
+## The roster: a cryptid bestiary
+
+The 151 species are not invented animals. Each row of `D.SPECIES` ends with the creature it is built on —
+Mothman, the Hodag, the Jackalope, the Jersey Devil, the Chupacabra, the Mongolian Death Worm, the Fresno
+Nightcrawler, Sasquatch, Ogopogo, the Thunderbird, 88 different creatures in all — and its dex entry is
+written as a field note about that creature living in this world. The pattern is the genre's own: the
+monsters are animals with one idea added, except the animal is something people already claim to have seen.
+
+- **Where the inspiration lives.** `P.mon.monsters[i].cryptid` (species row column 13). It is shown in the
+  Monsters tab beside the lore, in the species table, and it is an ordinary text field, so a user can turn
+  every monster into something else — or write "based on a heron" where the shipped dex says Mothman.
+- **The dex entries.** `P.mon.monsters[i].lore`, 151 of them, edited in the same tab. They carry the tone the
+  genre uses: one concrete detail, one consequence, and no explanation that would make the creature ordinary.
+  They are packed into the `MONS` record's lore text and shown by any build with room for text; the Game Boy
+  Color build has no room and drops them (`small` trims `TEXT`, the packer warns if it overflows).
+- **Evolution lines keep their structure.** Only the names and the lore changed; stats, types, body plans,
+  palettes, catch rates and the `evolveTo`/`evoLv` links are untouched, so the balance of the dex and the
+  starting teams are what they were.
+
+`tests/test_mondex.js` checks all 151 have a cryptid and an entry, that no two species share a name, that a
+name fits the console's ten-byte field, that the well-known cryptids are all represented, that the packer still
+fits both the DS/N64 block and the 16 KB Game Boy Color block, and that the studio edits stick.
+
 ## The world after the golden era
 
 The setting is data, not code: `P.mon.lore` is a list of history blocks (before the war, the resource wars,

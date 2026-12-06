@@ -20,6 +20,7 @@ function monBattleStart(kind, arg) {
         const enc = ((m.routes[0] || {}).enc || [])[0] || { species: 1, lv: 5 };
         MON_BATTLE = NRMonBattle.begin(P, run, { species: enc.species, level: enc.lv || 5, seed: seed, route: 1 });
     }
+    monTouch();
     renderAll();
 }
 function monBattleBar(mon, color) {
@@ -98,20 +99,20 @@ function monBattlePanel() {
     }
     if (st.needSwitch) {
         wrap.append(el('p', { class: 'hint' }, 'Choose a monster that can still fight.'),
-            el('div', { class: 'row wrap' }, ...run.party.map((p, i) => el('button', { class: 'alt', 'data-hp': String(p.hp), onclick: () => { if (p.hp <= 0) return; NRMonBattle.action(P, MON_BATTLE, { kind: 'switch', i }); renderAll(); } }, NRMonBattle.nameOf(P, p) + ' lv' + p.level + ' (' + p.hp + ' HP)' + (p.hp <= 0 ? ' \u2014 fainted' : '')))));
+            el('div', { class: 'row wrap' }, ...run.party.map((p, i) => el('button', { class: 'alt', 'data-hp': String(p.hp), onclick: () => { if (p.hp <= 0) return; NRMonBattle.action(P, MON_BATTLE, { kind: 'switch', i }); monTouch(); renderAll(); } }, NRMonBattle.nameOf(P, p) + ' lv' + p.level + ' (' + p.hp + ' HP)' + (p.hp <= 0 ? ' \u2014 fainted' : '')))));
         return wrap;
     }
     const moveRow = el('div', { class: 'row wrap' });
     (own.moves || []).forEach((id, i) => {
         if (!id) return;
         const mv = NRMonBattle.moveOf(P, id), eff = NRMonBattle.eff(P, mv.type, foesp);
-        moveRow.append(el('button', { title: 'Power ' + mv.power + ' \u00b7 accuracy ' + mv.acc + ' \u00b7 ' + (eff > 1 ? 'super effective' : eff === 0 ? 'no effect' : eff < 1 ? 'not very effective' : 'normal'), onclick: () => { NRMonBattle.action(P, MON_BATTLE, { kind: 'move', i: i }); renderAll(); } },
+        moveRow.append(el('button', { title: 'Power ' + mv.power + ' \u00b7 accuracy ' + mv.acc + ' \u00b7 ' + (eff > 1 ? 'super effective' : eff === 0 ? 'no effect' : eff < 1 ? 'not very effective' : 'normal'), onclick: () => { NRMonBattle.action(P, MON_BATTLE, { kind: 'move', i: i }); monTouch(); renderAll(); } },
             mv.name + ' ' + (own.pp[id] | 0) + '/' + mv.pp + (eff > 1 ? ' \u2191' : eff === 0 ? ' \u2715' : eff < 1 ? ' \u2193' : '')));
     });
     wrap.append(moveRow, el('div', { class: 'row wrap' },
         ...run.party.map((p, i) => i === st.ownIndex || p.hp <= 0 ? '' : el('button', { class: 'alt', onclick: () => { NRMonBattle.action(P, MON_BATTLE, { kind: 'switch', i: i }); renderAll(); } }, 'Switch to ' + NRMonBattle.nameOf(P, p))),
-        ...(m.items || []).filter(it => (it.kind === 0 || it.kind === 1) && (run.items[it.id] || 0) > 0).map(it => el('button', { class: 'alt', onclick: () => { NRMonBattle.action(P, MON_BATTLE, it.kind === 0 ? { kind: 'ball', id: it.id } : { kind: 'item', id: it.id }); renderAll(); } }, (it.kind === 0 ? 'Throw ' : 'Use ') + it.name + ' \u00d7' + run.items[it.id])),
-        el('button', { class: 'alt', onclick: () => { NRMonBattle.action(P, MON_BATTLE, { kind: 'run' }); renderAll(); } }, 'Run')));
+        ...(m.items || []).filter(it => (it.kind === 0 || it.kind === 1) && (run.items[it.id] || 0) > 0).map(it => el('button', { class: 'alt', onclick: () => { NRMonBattle.action(P, MON_BATTLE, it.kind === 0 ? { kind: 'ball', id: it.id } : { kind: 'item', id: it.id }); monTouch(); renderAll(); } }, (it.kind === 0 ? 'Throw ' : 'Use ') + it.name + ' \u00d7' + run.items[it.id])),
+        el('button', { class: 'alt', onclick: () => { NRMonBattle.action(P, MON_BATTLE, { kind: 'run' }); monTouch(); renderAll(); } }, 'Run')));
     return wrap;
 }
 /* one card of the bestiary: the monster, its number, its cryptid, its field note and this run's mark */
@@ -132,7 +133,10 @@ function monDexPanel() {
     const wrap = el('div');
     if (typeof NRMonDex === 'undefined') { wrap.append(el('p', { class: 'hint' }, 'The dex module is not in this build of the studio.')); return wrap; }
     const run = monCareRun(), m = monData();
+    /* owning a monster is a sighting and a catch; if that changed the notebook, the project has unsaved work */
+    const was = JSON.stringify(NRMonDex.progress(P, run));
     NRMonDex.sync(P, run);
+    if (JSON.stringify(NRMonDex.progress(P, run)) !== was) monTouch();
     const pr = NRMonDex.progress(P, run), filter = MON_UI.dexFilter || 'all';
     const labels = { all: 'Every species', caught: 'Caught', seen: 'Seen or caught', unknown: 'Never seen' };
     wrap.append(el('h3', { style: 'margin:2px 0' }, '\ud83d\udcd6 The bestiary'),
@@ -154,7 +158,7 @@ function monDexPanel() {
         for (const e of list) grid.append(monDexCard(e));
         wrap.append(grid);
     } else wrap.append(el('p', { class: 'hint' }, 'Nothing in the dex matches that. Clear the search or pick another filter.'));
-    wrap.append(el('p', { class: 'hint', style: 'margin-top:8px' }, 'The marks are this ranch run\u2019s notebook, like the party and the PC: a new run starts with only the monster you are handed. The roster, the cryptids and the entries themselves are saved in the project.'));
+    wrap.append(el('p', { class: 'hint', style: 'margin-top:8px' }, 'The marks are saved with the project (P.mon.dex), so a new run and a reload of the file keep them: only \u201cSave project\u201d is needed. The roster, the cryptids and the entries themselves are saved in the project too.'));
     return wrap;
 }
 function monCareRun() {
@@ -566,19 +570,19 @@ function monTab(main) {
                     el('b', {}, 'Fatigue ' + mon.fatigue + ' \u00b7 Stress ' + mon.stress + ' \u00b7 Life ' + mon.life + ' weeks \u00b7 Loyalty ' + mon.loyalty),
                     el('span', { class: 'hint' }, NRMonCare.condition(P, mon) + ' (life index ' + NRMonCare.lifeIndex(P, mon) + '; the safe line is ' + rules.lifeLossAt + ')' )));
                 body.append(el('div', { class: 'row wrap' },
-                    ...m.care.drills.map(d => el('button', { class: 'alt', onclick: () => { NRMonCare.train(P, run, idx, d.id); renderAll(); } },
+                    ...m.care.drills.map(d => el('button', { class: 'alt', onclick: () => { NRMonCare.train(P, run, idx, d.id); monTouch(); renderAll(); } },
                         d.name + ' +' + d.gain + ' ' + ({ hp: 'HP', atk: 'ATK', def: 'DEF', spd: 'SPD' })[d.stat] + (d.drop ? ' \u2212' + d.dropAmt : '') + ' (' + d.fatigue + 'f)')),
                     el('button', { onclick: () => { NRMonCare.rest(P, run, idx); renderAll(); } }, 'Rest a week'),
                     el('button', { class: 'alt', onclick: () => { const it = (m.items || []).find(i => i.kind === 1); if (it) NRMonCare.feed(P, run, idx, it.id); renderAll(); } }, 'Feed'),
                     el('button', { class: 'alt', onclick: () => { const p = m.care.parts.find(x => (run.parts[x.id] || 0) > 0); if (p) NRMonCare.equip(P, run, idx, p.id); renderAll(); } }, 'Equip a part'),
                     el('button', { class: 'alt', onclick: () => { const mv = (m.moves || [])[0]; if (mv) NRMonCare.install(P, run, idx, mv.id); renderAll(); } }, 'Install software'),
-                    el('button', { class: 'alt', onclick: () => { const enc = (m.routes[0] && m.routes[0].enc) || []; const e = enc[0] || { species: 1, lv: 5 }; const ball = (m.items || []).find(i => i.kind === 0); NRMonCare.encounter(P, run, idx, { species: e.species, level: e.lv || 5 }, { ballId: ball && ball.id, catchBelow: .4 }); renderAll(); } }, 'Battle a wild monster'),
-                    el('button', { onclick: () => { NRMonCare.tournament(P, run, idx); renderAll(); } }, 'Enter the ' + (((m.care.ranks[run.rank] || {}).name) || 'tournament'))));
+                    el('button', { class: 'alt', onclick: () => { const enc = (m.routes[0] && m.routes[0].enc) || []; const e = enc[0] || { species: 1, lv: 5 }; const ball = (m.items || []).find(i => i.kind === 0); NRMonCare.encounter(P, run, idx, { species: e.species, level: e.lv || 5 }, { ballId: ball && ball.id, catchBelow: .4 }); monTouch(); renderAll(); } }, 'Battle a wild monster'),
+                    el('button', { onclick: () => { NRMonCare.tournament(P, run, idx); monTouch(); renderAll(); } }, 'Enter the ' + (((m.care.ranks[run.rank] || {}).name) || 'tournament'))));
             }
             body.append(el('div', { class: 'row wrap' }, ...m.care.batteries.map(b => el('span', { class: 'hint' }, b.name + ' \u00d7' + (run.battery[b.id] || 0)))),
                 el('div', { class: 'row wrap' },
-                    el('button', { class: 'alt', onclick: () => { const bs = m.care.batteries.filter(b => (run.battery[b.id] || 0) > 0); if (bs.length) NRMonCare.spark(P, run, bs[0].id, bs[1] ? bs[1].id : bs[0].id); renderAll(); } }, 'Spark two batteries'),
-                    el('button', { class: 'alt', onclick: () => { if (run.party.length >= 2) NRMonCare.combine(P, run, 0, 1); renderAll(); } }, 'Combine party 1 + 2'),
+                    el('button', { class: 'alt', onclick: () => { const bs = m.care.batteries.filter(b => (run.battery[b.id] || 0) > 0); if (bs.length) NRMonCare.spark(P, run, bs[0].id, bs[1] ? bs[1].id : bs[0].id); monTouch(); renderAll(); } }, 'Spark two batteries'),
+                    el('button', { class: 'alt', onclick: () => { if (run.party.length >= 2) NRMonCare.combine(P, run, 0, 1); monTouch(); renderAll(); } }, 'Combine party 1 + 2'),
                     el('button', { class: 'alt', onclick: () => { NRMonCare.healAll(P, run); renderAll(); } }, 'Heal the party')));
             body.append(monBattlePanel());
             if (typeof NRMonTM !== 'undefined') {
@@ -603,7 +607,7 @@ function monTab(main) {
                 const pt = NRMonRomance.partner(P, run);
                 if (pt) body.append(el('p', { class: 'hint' }, '\ud83d\udcac ' + pt.name + ' says: \u201c' + NRMonRomance.tip(P, run) + '\u201d'));
             }
-            body.append(el('p', { class: 'hint' }, 'Week ' + run.week + ' \u00b7 ' + run.money + ' gold \u00b7 rank ' + (run.rank + 1) + ' of ' + m.care.ranks.length + ' \u00b7 ' + run.wins + ' wins, ' + run.losses + ' losses \u00b7 ' + Object.keys(run.dex.caught).length + ' caught, ' + Object.keys(run.dex.seen).length + ' seen \u00b7 ' + run.box.length + ' in the box, ' + run.retired.length + ' retired'));
+            body.append(el('p', { class: 'hint' }, 'Week ' + run.week + ' \u00b7 ' + run.money + ' gold \u00b7 rank ' + (run.rank + 1) + ' of ' + m.care.ranks.length + ' \u00b7 ' + run.wins + ' wins, ' + run.losses + ' losses \u00b7 ' + (NRMonDex.progress(P, run).caught) + ' caught, ' + NRMonDex.progress(P, run).seen + ' seen \u00b7 ' + run.box.length + ' in the box, ' + run.retired.length + ' retired'));
             body.append(el('pre', { style: 'max-height:260px;overflow:auto;font-size:12px;line-height:1.45;white-space:pre-wrap' }, run.log.slice(-16).join('\n')));
         }
     }

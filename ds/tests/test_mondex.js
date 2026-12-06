@@ -127,6 +127,34 @@ t('meeting a monster marks it seen, catching it marks it caught', () => {
     eq(res.caught, true, 'caught');
     eq(X.status(P, run, 12), 'caught', 'the catch is in the dex');
     eq(X.progress(P, run).caught, 2, 'starter plus the catch');
+    eq(P.mon.dex.caught[12], 1, 'the catch is written into the project, not only the run');
+});
+
+t('the marks are saved with the project, so a new run and a reload keep them', () => {
+    const P = proj(), run = C.newRun(P, 7);
+    ok(run.dex === P.mon.dex, 'the run writes the project notebook');
+    X.sync(P, run);
+    X.mark(P, run, 12, 'seen');
+    X.mark(P, run, 40, 'caught');
+    const reloaded = JSON.parse(JSON.stringify(P));            // the file saved and opened again
+    eq(X.status(reloaded, C.newRun(reloaded, 9), 12), 'seen', 'a sighting survives the save file');
+    eq(X.status(reloaded, C.newRun(reloaded, 9), 40), 'caught', 'a catch survives the save file');
+    eq(X.status(P, C.newRun(P, 9), 40), 'caught', 'New run keeps the bestiary');
+    eq(X.progress(P, C.newRun(P, 9)).caught, X.progress(P, run).caught, 'the caught count does not reset');
+    eq(X.status(P, null, 40), 'caught', 'the dex reads without any run at all');
+});
+
+t('an older project or live run is folded into the project notebook', () => {
+    const old = proj();
+    old.mon.dex = { seen: [5], caught: [6] };
+    const r1 = C.newRun(old, 7);
+    eq(X.status(old, r1, 5), 'seen', 'an array-shaped project dex still reads');
+    eq(X.status(old, r1, 6), 'caught', 'and its catches too');
+    const legacy = proj(), r2 = C.newRun(legacy, 7);
+    r2.dex = { seen: { 8: 1 }, caught: {} };
+    eq(X.status(legacy, r2, 8), 'seen', 'marks held only by an old live run are folded in');
+    eq(legacy.mon.dex.seen[8], 1, 'into the project');
+    ok(r2.dex === legacy.mon.dex, 'and the run follows the notebook from then on');
 });
 
 t('a marked dex upgrades an old run and refuses a species that is not there', () => {
@@ -178,6 +206,8 @@ t('the studio carries the in-game dex screen and its buttons', () => {
     ok(/NRMonDex\.list/.test(ed) && /NRMonDex\.sync/.test(ed), 'the screen reads the module');
     ok(/cryptid/.test(ed) && /lore/.test(ed), 'the cards show the cryptid and the entry');
     ok(/Its dex entry/.test(ed), 'the battle screen links to the entry');
+    ok(/P\.mon\.dex/.test(ed), 'the screen says the marks are saved with the project');
+    ok(/NRMonDex\.progress\(P, run\)/.test(ed), 'the bench counts the same saved notebook');
 });
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

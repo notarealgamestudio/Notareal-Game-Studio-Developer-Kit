@@ -134,15 +134,17 @@ t('unarmed Bmac fights hand to hand like 3D fighting', () => {
     ok(e.hp < hp && s.strikeId === 'jab', 'Z is the jab');
     for (let i = 0; i < 14; i++) g.step({});
     e = place(); hp = e.hp;
-    g.step({ z: true, ArrowUp: true });
-    ok(e.hp < hp && s.strikeId === 'upper', 'Up+Z is the uppercut');
+    g.step({ x: true, ArrowUp: true });
+    ok(e.hp < hp && s.strikeId === 'upper', 'f+2 (Up+X) is the uppercut');
     ok(s.combo >= 2, 'and the combo builds, got ' + s.combo);
     for (let i = 0; i < 24; i++) g.step({});
     e = place(); g.step({ z: true, x: true });
-    ok(s.strikeId === 'throw', 'Z+X throws at close range');
+    ok(s.strikeId === 'throw', '1+2 (Z+X) throws at close range');
     for (let i = 0; i < 30; i++) g.step({});
-    g.step({ c: true });
-    ok(s.block === 1, 'C blocks while unarmed');
+    g.step({ ArrowDown: true });
+    ok(s.block === 1, 'holding back (Down) guards while unarmed');
+    g.step({}); g.step({ v: true });
+    ok(s.strikeId === 'kick', '4 (V) is the roundhouse');
     ok(s.pickups.length > 0, 'the weapon is still waiting to be found');
 });
 
@@ -308,8 +310,8 @@ t('the move list is editable and a launcher sets up a juggle (3D fighting style)
     ok(airborne > grounded * 1.4, 'a target still in the air takes the juggle bonus: ' + airborne.toFixed(2) + ' vs ' + grounded.toFixed(2));
     const L = fresh({ ability: 'none' });
     L.s.en = [Object.assign(ahead(L.g, 1.2), { hp: 999, type: 'soldier', cd: 1e9 })];
-    L.g.step({ ArrowUp: true, x: true });
-    ok(L.s.en[0].air > 0, 'Up+X is the knee launcher and it puts the target in the air, ' + L.s.en[0].air);
+    L.g.step({ ArrowUp: true, c: true });
+    ok(L.s.en[0].air > 0, 'f+3 (Up+C) is the knee launcher and it puts the target in the air, ' + L.s.en[0].air);
     for (let i = 0; i < 60; i++) L.g.step({});
     ok(L.s.en[0].air === 0, 'and it comes back down');
 });
@@ -479,18 +481,50 @@ t('the energy sword is a melee weapon with a lunge', () => {
 });
 
 /* ------------------------------------------------------------------ Tekken-style strings and juggles */
-t('the ten-hit string chains off repeated Z presses', () => {
-    const r2 = fresh({ ability: 'none', killstreaks: 0 });
+t('the ten-hit string chains off its limb buttons, like a fighting game string', () => {
+    const r2 = fresh({ ability: 'none', killstreaks: 0, comboWindow: 120 });
     r2.s.en = [Object.assign(ahead(r2.g, 1.4), { hp: 9999, type: 'soldier', cd: 1e9, stun: 9999 })];
+    const KEY = { '1': 'z', '2': 'x', '3': 'c', '4': 'v' };
+    const press = limb => limb === '1+2' ? { z: true, x: true } : { [KEY[limb]]: true };
     const seen = [];
     for (let hit = 0; hit < 12; hit++) {
-        let guard = 0; while (r2.s.strike > 0 && guard++ < 40) r2.g.step({});
-        r2.g.step({ z: true });
+        let guard = 0; while ((r2.s.strike > 0 || r2.s.hitStop > 0) && guard++ < 90) r2.g.step({});
+        const want = A.MELEE_STRING[Math.min(hit, A.MELEE_STRING.length - 1)];
+        r2.g.step(press(A.MELEE[want].limb));
         seen.push(r2.s.strikeId);
     }
     ok(seen.slice(0, 10).join() === A.MELEE_STRING.join(), 'the string runs ' + A.MELEE_STRING.join(',') + '; got ' + seen.slice(0, 10).join());
     ok(seen.indexOf('finisher') >= 0, 'the ten-hit finisher is in there');
     ok(r2.s.combo >= 10, 'the combo counter went to ten, got ' + r2.s.combo);
+});
+
+t('the move book is laid out like a fighting game, with four limbs and a start menu', () => {
+    const rows = Object.keys(A.MELEE).map(id => Object.assign({ id }, A.MELEE[id])).filter(m => !m.stringOnly && !m.air);
+    const cmds = rows.map(m => m.cmd);
+    ok(rows.length >= 10, 'the book has rows, got ' + rows.length);
+    ok(new Set(cmds).size === cmds.length, 'every standalone command is unique: ' + cmds.join(' '));
+    ok(cmds.every(c => /^([fdb]\+)?[1-4](\+[1-4])*$/.test(c)), 'commands are limb notation: ' + cmds.join(' '));
+    ok(['jab', 'cross', 'front', 'kick'].every(id => /^[1-4]$/.test(A.MELEE[id].cmd)), '1 2 3 4 are the four limbs');
+    ok(A.MELEE.low.low && A.MELEE.sweep.knockdown && A.MELEE.upper.launch, 'the low, sweep and launcher rows keep their properties');
+    ok(A.MELEE_STRING.map(id => A.MELEE[id].limb).join(',') === '1,2,1,2,3,4,3,4,2,1+2', 'the string reads 1,2,1,2,3,4,3,4,2,1+2');
+    /* the engine reads the same commands the book prints */
+    const r2 = fresh({ ability: 'none', killstreaks: 0 });
+    r2.s.en = [Object.assign(ahead(r2.g, 1.4), { hp: 9999, type: 'soldier', cd: 1e9, stun: 9999 })];
+    r2.g.step({ c: true });
+    ok(r2.s.strikeId === 'front', '3 is the left kick, got ' + r2.s.strikeId);
+    let guard = 0; while ((r2.s.strike > 0 || r2.s.hitStop > 0) && guard++ < 80) r2.g.step({});
+    r2.g.step({ Control: true, x: true });
+    ok(r2.s.strikeId === 'elbow', 'd+2 is the elbow, got ' + r2.s.strikeId);
+    guard = 0; while ((r2.s.strike > 0 || r2.s.hitStop > 0) && guard++ < 80) r2.g.step({});
+    /* Enter is the start button: the menu holds the controls and the move book, not the HUD */
+    r2.g.step({ Enter: true });
+    ok(r2.s.menu === 1, 'Enter opens the start menu');
+    r2.g.step({}); r2.g.step({ ArrowRight: true });
+    ok(r2.s.tab === 1, 'the arrows switch tabs, tab ' + r2.s.tab);
+    r2.g.step({}); r2.g.step({ ArrowRight: true });
+    ok(r2.s.tab === 2, 'the move list is its own tab, tab ' + r2.s.tab);
+    r2.g.step({}); r2.g.step({ Enter: true });
+    ok(r2.s.menu === 0, 'Enter closes it again');
 });
 
 t('launchers set up a juggle and the ring holds its own moves', () => {
@@ -499,8 +533,8 @@ t('launchers set up a juggle and the ring holds its own moves', () => {
     const r2 = fresh({ ability: 'none', killstreaks: 0 });
     const e = Object.assign(ahead(r2.g, 1.4), { hp: 9999, type: 'soldier', cd: 1e9, stun: 9999 });
     r2.s.en = [e];
-    r2.g.step({ ArrowUp: true, z: true });
-    ok(r2.s.strikeId === 'upper' && e.air > 0, 'Up+Z launches, air ' + e.air);
+    r2.g.step({ ArrowUp: true, x: true });
+    ok(r2.s.strikeId === 'upper' && e.air > 0, 'f+2 launches, air ' + e.air);
     const hp0 = e.hp;
     let guard = 0; while (r2.s.strike > 0 && guard++ < 60) r2.g.step({});
     r2.g.step({ z: true });
@@ -512,12 +546,12 @@ t('launchers set up a juggle and the ring holds its own moves', () => {
 t('parry, sweep, low kick and suplex are real moves', () => {
     const r2 = fresh({ ability: 'none', killstreaks: 0 });
     r2.s.en = [Object.assign(ahead(r2.g, 1.4), { hp: 9999, type: 'soldier', cd: 1e9, stun: 0 })];
-    r2.g.step({ c: true, z: true });
-    ok(r2.s.strikeId === 'parry', 'blocking and pressing Z is a parry, got ' + r2.s.strikeId);
+    r2.g.step({ ArrowDown: true, c: true, z: true });
+    ok(r2.s.strikeId === 'parry', 'b+1+3 (guarding then Z+C) is a parry, got ' + r2.s.strikeId);
     ok(r2.s.en[0].stun > 0, 'and it stuns the target');
     let guard = 0; while (r2.s.strike > 0 && guard++ < 40) r2.g.step({});
-    r2.g.step({ ArrowDown: true, x: true });
-    ok(r2.s.strikeId === 'sweep' && r2.s.en[0].air > 0, 'Down+X is the leg sweep, knockdown/air ' + r2.s.en[0].air);
+    r2.g.step({ Control: true, v: true });
+    ok(r2.s.strikeId === 'sweep' && r2.s.en[0].air > 0, 'd+4 (Ctrl+V) is the leg sweep, knockdown/air ' + r2.s.en[0].air);
 });
 
 t('a hit has weight: impact stop, damage numbers and airborne bodies (game feel)', () => {
@@ -530,8 +564,8 @@ t('a hit has weight: impact stop, damage numbers and airborne bodies (game feel)
     r2.g.step({});
     ok(r2.s.float.length && r2.s.float[0].z > z0, 'and it keeps rising while the fight goes on');
     let guard = 0; while (r2.s.strike > 0 && guard++ < 60) r2.g.step({});
-    r2.g.step({ ArrowUp: true, z: true });
-    ok(r2.s.strikeId === 'upper', 'Up+Z is the uppercut launcher, got ' + r2.s.strikeId);
+    r2.g.step({ ArrowUp: true, x: true });
+    ok(r2.s.strikeId === 'upper', 'f+2 is the uppercut launcher, got ' + r2.s.strikeId);
     ok(r2.s.en[0].air > 0 && r2.s.en[0].airMax > 0, 'the target is airborne with a known arc height');
     ok(r2.s.comboDmg > 0, 'the HUD has the combo damage to show, got ' + r2.s.comboDmg);
     ok(r2.s.recoil === 0, 'a punch does not kick the gun view model');

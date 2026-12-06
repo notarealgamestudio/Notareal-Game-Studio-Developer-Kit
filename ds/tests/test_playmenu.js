@@ -117,6 +117,20 @@ t('a custom menu row gets an information page instead of breaking', () => {
     ok(s.scene === 'menu', 'the information page returns');
 });
 
+t('the start menu wears the cream handheld window unless the project asks for the studio one', () => {
+    ok(Menu.create(project()).state.look === 'pokemon', 'the default window is the handheld one');
+    ok(Menu.create(project({ menu: { look: 'studio', items: [{ label: 'Start', action: 'play' }] } })).state.look === 'studio', 'a project can keep the studio window');
+    ok(Menu.create(project({ menu: { look: 'nonsense', items: [{ label: 'Start', action: 'play' }] } })).state.look === 'pokemon', 'an unknown look falls back to the handheld window');
+    for (const look of ['pokemon', 'studio']) {
+        const s = Menu.create(project({ menu: { look, items: [{ label: 'Start', action: 'play' }, { label: 'Story', action: 'story' }] } }));
+        const { ctx, calls } = stubCtx();
+        press(s, 'Enter'); s.draw(ctx);
+        ok(calls.by.fill > 0, look + ' menu drew its window');
+        s.begin(); s.pause(); const before = calls.n; s.draw(ctx);
+        ok(calls.n > before, look + ' pause menu drew');
+    }
+});
+
 t('every screen draws at 320x240, 384x216 and 256x192 without throwing', () => {
     for (const [w, h] of [[320, 240], [384, 216], [256, 192]]) {
         const s = Menu.create(project(), { w, h });

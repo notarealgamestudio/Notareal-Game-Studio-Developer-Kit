@@ -181,3 +181,56 @@ after rebuilding the studio page.
 Not checked: no DS or N64 emulator here, so nobody has ridden the new ramp; the launch figures above are the engine's
 own arithmetic applied to the shipped numbers, not gameplay. The DS ROM still cannot show a true quarter pipe until
 `engine/skate3d` is rebuilt with the clamp fix (BlocksDS/ARM, absent here).
+
+## Follow-up 7 (2026-12-06): the DS engine itself rebuilt - real quarter pipes and the vert flag
+
+Follow-ups 5 and 6 were data-only: the walls were in the park records, but the shipping `.nds` was a template compiled
+before the quarter-pipe code, so on the DS the player only ever saw a kicker. This one is an **engine-C change**. The
+BlocksDS/ARM toolchain is installed in this container and `ds/engine/skate3d` is rebuilt from source, so the shipped ROM
+now carries the real thing.
+
+Toolchain (Wonderful Toolchain + BlocksDS):
+- Bootstrap + `blocksds-toolchain` 2.0.1 from `wonderful.asie.pl` / `blocksds.skylyrac.net`: ~169 MB downloaded, **732 MB on
+  disk**. It lives at `/tmp/wonderful`, not `/opt/wonderful`: this container has no working `sudo` ("no new privileges"),
+  so `BLOCKSDS` / `BLOCKSDSEXT` are pointed at `/tmp/wonderful/thirdparty/blocksds/{core,external}` explicitly.
+- Compiler: `arm-none-eabi-gcc (Wonderful toolchain) 16.2.0`, picolibc, libnds, ndstool 2.0.1.
+- `/tmp` is outside the checkpointed workspace, so after a restore the toolchain has to be installed again
+  (`wf-installer.sh` into `/tmp/wonderful`, then `wf-config repo enable blocksds` and `wf-pacman -S blocksds-toolchain`).
+
+No C source changed - it did not need to. `source/skate3d.c` already held the whole feature and had only ever been
+compiled for the studio page; the DS template predated it. What the rebuilt ROM now does:
+
+| element | in the engine now |
+| --- | --- |
+| transition | true quarter circle, 16 slices, `y = qh * (1 - cos(t * pi/2))`, both walls, deck behind the lip |
+| coping | a `kind 2` rail along each lip at `qh + 0.05`, so grinds and lip stalls read as vert, not as a wall |
+| reach | the movement clamp follows the park: `|z| <= AZ - 1.2` (was a fixed 15 m that stopped short of `AZ - 2.2`) |
+| vert flag | crossing `AZ - 2.2` at the lip sets `air`, `vert` and `sy = qh`; drop-in at `AZ - 1.3` |
+| tricks | `X` lip stall on the coping, `REVERT` after a vert landing, `VERT AIR` over 22 units and `BIG AIR` over 44 |
+| skyline | coping boxes, the deck plane and the vert-height gaps in the far wall |
+
+Build and data, all from this turn:
+
+- `make` in `ds/engine/skate3d`: exit 0. `build/nr_skate3d.elf` 1,566,804 bytes, `nr_skate3d.nds` **545,148 bytes**.
+  The template that shipped until now was 542,076 bytes (built at `34c3256c`), i.e. this is a different engine binary.
+- `node tools/build_soprano.js`: `glorified_crew.nds` 545,148 bytes and `glorified_crew.z64` 2,101,248 bytes, both
+  `verify: ok` with sections `SKCF SKPK SKLV SKCH SKLM ASET` / `SKCF SKPK SKLV SKCH SKLM`.
+- Read back out of the finished `.nds` (5 SKLV records, record = title[24], seconds, goal, 224-byte park blob):
+
+| level | quarter pipe | arena `az` | ramps |
+| --- | --- | --- | --- |
+| North Caldwell | `qh 2.2` | 34 m | `(0,-10) h1.6 spine`, `(-18,0) h1.3 kicker`, `(20,2) h2.0 spine`, `(0,12) h2.8 spine` |
+| Satriale's | `qh 2.2` | 34 m | `(0,-6) h1.5`, `(-16,6) h1.2 kicker`, `(18,0) h2.0`, `(8,12) h2.8` |
+| Bada Bing | `qh 3.0` | 34 m | `(0,0) h1.6 kicker`, `(-20,4) h1.6`, `(22,-4) h1.8`, `(0,-12) h2.8` |
+| Waste Management | `qh 2.2` | 34 m | `(0,-5) h1.7`, `(-22,-2) h1.4 kicker`, `(24,-4) h2.2`, `(-6,12) h2.8` |
+| The Mall | `qh 0` | 0 m | `(12.5,-1) h0.7` (flat, as designed) |
+
+The `qh 2.8` launch spines from Follow-up 6 stay, so a level has both a wall it can now reach and a kicker in the middle.
+
+Checked: `make` exit 0; `test_skate_levels` 42/42, `test_skate64` 6, `test_skate_pro` 24, `test_bmac` 29, `test_fixes` 25,
+`test_build_stamp` 14, `test_kit` 49, `test_capabilities` 27, `test_tools` 54, `test_verify` 39, `test_assets` 9,
+`test_romid` 14, and the ten `test_mon*` suites, all exit 0.
+
+Not checked: there is no DS or N64 emulator in this container, so nobody has ridden the rebuilt ROM - the quarter pipes,
+the vert flag, the lip stalls and the drop-ins are built and present in the binary, not observed. `test_monpc` still
+fails upstream (unchanged since `4c32f970`). The rebuilt engine has not been tried on hardware.

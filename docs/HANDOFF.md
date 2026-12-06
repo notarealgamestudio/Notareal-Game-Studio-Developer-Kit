@@ -578,3 +578,27 @@ Checks: `test_bmac` 31 pass / 0 fail, `test_kit` 49/0, `test_skate_pro` 24/0; st
 rebuilt from the same sources; frames rendered in the cloud browser and inspected (unarmed guard, jab, airborne
 uppercut, MA5B firing, sword). The N64 `.z64` was **not** rebuilt here (no libdragon/ARM toolchain); the C host
 build clears all four missions with the bot.
+
+### 4e. Bmac Goes to War — no HUD button legend, a start menu, and a real fighting-game move book (6 Dec 2026)
+
+The owner asked for two things: no list of what the buttons do on the play screen unless it is a tab on the start
+menu, and hand-to-hand laid out like Tekken. In `ds/kit/nrarcade.js`:
+
+- the unarmed legend (`Z JAB  X KICK  C BLOCK  Z+X SUPLEX`) and the hold-H overlay are **gone** from the HUD;
+- **start menu** with tabs — MISSION / CONTROLS / MOVE LIST — shown on the mission card before the fight and
+  reopened with Enter (or Esc) during it; arrows switch tabs, Z (or Enter) starts, Enter resumes;
+- **four limbs, Tekken style**: `1` left punch (Z), `2` right punch (X), `3` left kick (C), `4` right kick (V),
+  with `f` (forward, Up), `d` (crouch, Ctrl) and `b` (back/guard, Down) prefixes; guard by holding back;
+  `1+2` suplex, `b+1+3` parry; air combo on any plain button against a launched man;
+- every row of `A.MELEE` carries the `cmd` the engine reads and the `limb` the string expects, so the move list
+  the player reads is the input map itself (edit a row's Command in the Arcade tab and the strike moves);
+- the move list tab prints CMD / MOVE / DMG / LV in two panels, the ten-hit string as `1,2,1,2,3,4,3,4,2,1+2`, and
+  a hit-level key (h/m/l/t);
+- the campaign bot walks the string with the limb its next blow asks for, so the unarmed opening still plays itself
+  to a win in the tests.
+
+Checks: `test_bmac` 32 pass / 0 fail (the string test presses limbs, a new test proves the command book is unique
+and the start menu opens and switches tabs), `test_kit` 49/0, `test_skate_pro` 24/0; studio page and desktop bundle
+rebuilt; frames rendered in the cloud browser and inspected (HUD without the legend, all three menu tabs). The N64 C
+engine was **not** changed: its pad has two attack buttons, so it keeps its own two-button book and pause-screen
+controls, and its `.z64` still cannot be rebuilt here.

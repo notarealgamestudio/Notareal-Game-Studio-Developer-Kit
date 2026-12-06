@@ -41,7 +41,7 @@
         memory: { name: 'Memory pairs', controls: 'D-pad move, A flip', genres: ['memory_puzzle', 'minigames'] },
         sim: { name: 'Town / city builder', controls: 'D-pad cursor, A build, B change building', genres: ['city_builder', 'god_sim'] },
         paint: { name: 'Coloring book', controls: 'D-pad cursor, A paint, B next colour', genres: ['coloring_book'] },
-        military: { name: 'Military shooter (campaign + zombie mode)', controls: 'Up/Down move, Left/Right turn, hold Shift to strafe, Space jump, Ctrl crouch, hold F to aim/scope, Z fire (or jab), X reload / roundhouse, tap Z again to walk the ten-hit string, Up+Z uppercut, Down+Z low kick, Up+X knee launcher, Down+X leg sweep, Z+X suplex, C swap weapon (or block/parry unarmed), V rifle butt, hold H for the move list, Up+Down grenade, Q armour ability, R killstreak reward, walk over a weapon to pick it up', genres: ['military_shooter', 'shooter_fps', 'shooter_tps'] },
+        military: { name: 'Military shooter (campaign + zombie mode)', controls: 'Up/Down move, Left/Right turn, hold Shift to strafe, Space jump, Ctrl crouch, hold F to aim/scope, Z fire, X reload, C swap weapon, V rifle butt, Up+Down grenade, Q armour ability, R killstreak reward; unarmed is a 3D fighting game: 1 Z left punch, 2 X right punch, 3 C left kick, 4 V right kick, f (Up) and d (Ctrl) in front of a button, hold Down (back) to guard, 1+2 suplex, b+1+3 parry. Enter opens the start menu, which holds the controls tab and the move list', genres: ['military_shooter', 'shooter_fps', 'shooter_tps'] },
         craft: { name: 'Bracelet shop (jewelry life sim)', controls: 'Z take order / tie knot, X turn away / back, C thread shop, D-pad pick threads', genres: ['crafting_sim'] },
         hoops: { name: 'Basketball shooting', controls: 'A to stop the meter, Left/Right aim', genres: ['basketball'] },
         combat: { name: 'Vehicle combat (armed vehicle combat / arcade kart racing items)', controls: 'Up gas, Down brake, Left/Right steer, hold Z machine gun, X homing missile, C drop a mine', genres: ['vehicle_combat'] },
@@ -682,32 +682,37 @@
     ];
     /* Bmac's hand-to-hand list, built like a 3D fighting game's move book (Tekken-style): a limb per key, a direction that
      * changes the blow, launchers that put a body in the air, a juggle that keeps hitting it there, a throw, a parry and a
-     * ten-hit string that chains off repeated Z presses. Every row is editable in the Arcade tab.
+     * ten-hit string that walks down its limb buttons (1,2,1,2,3,4,3,4,2,1+2) while the combo window stays open. Every
+     * row is editable in the Arcade tab, and the start menu prints the same table a fighting game does.
      *   dmg      damage of the blow (before the combo scale)
      *   reach    metres the blow covers        arc   radians either side of the facing
      *   frames   how long the strike animation lasts
      *   stun     ticks the target cannot act    launch  ticks the target spends in the air
      *   low      the blow goes under a guard    knockdown  ends a block / drops the target
      *   air      1 = this blow is meant for an airborne target (juggle)
+     *   cmd      the command that throws it, in the fighting-game notation the move list shows: 1 2 3 4 are the four
+     *            limbs, f/d/b prefix forward, crouch and back, and a pair (1+2) is pressed together
+     *   limb     the button the ten-hit string expects on this row; hits is the hit level the list prints (h/m/l/t)
      * The ten-hit string runs jab -> straight -> hook -> elbow -> knee -> roundhouse -> low kick -> leg sweep -> uppercut ->
-     * 10-hit finisher while the Z presses keep landing inside cfg.comboWindow. */
+     * 10-hit finisher while the buttons land inside cfg.comboWindow: 1,2,1,2,3,4,3,4,2,1+2. */
     A.MELEE = {
-        jab: { name: 'Jab', key: 'Z', dmg: 2.2, reach: 2.2, arc: .55, frames: 9, stun: 0, about: 'Quick left hand: starts the string and keeps the target honest.' },
-        cross: { name: 'Straight', key: 'Z, Z', dmg: 2.9, reach: 2.3, arc: .5, frames: 11, stun: 0, about: 'A straight right behind the jab: the second hit of the ten-hit string.' },
-        hook: { name: 'Hook', key: 'Z, Z, Z', dmg: 3.4, reach: 2.1, arc: .52, frames: 13, stun: 10, about: 'A wide left hook that turns the target a little.' },
-        elbow: { name: 'Elbow Smash', key: 'Z x4', dmg: 3.8, reach: 1.9, arc: .46, frames: 15, stun: 24, about: 'Short, brutal elbow: stuns long enough to keep the string alive.' },
-        knee: { name: 'Knee Strike', key: 'Z x5', dmg: 3.1, reach: 2.0, arc: .48, frames: 14, stun: 0, launch: 34, about: 'Drives the knee up: lifts the target for a juggle.' },
-        kick: { name: 'Roundhouse', key: 'X', dmg: 4.2, reach: 2.8, arc: .5, frames: 16, stun: 20, about: 'Right leg, full turn: the big single hit.' },
-        low: { name: 'Low Kick', key: 'Down+Z', dmg: 2.4, reach: 2.5, arc: .65, frames: 12, stun: 0, low: 1, about: 'Goes under a guard and slows the target down.' },
-        sweep: { name: 'Leg Sweep', key: 'Down+X', dmg: 3.6, reach: 2.8, arc: .7, frames: 18, stun: 55, knockdown: 1, about: 'Takes the legs out: knocks the target down.' },
-        upper: { name: 'Uppercut', key: 'Up+Z', dmg: 5.4, reach: 2.1, arc: .6, frames: 18, stun: 45, launch: 46, about: 'Loads the body up and sends it airborne: a launcher.' },
-        launcher: { name: 'Knee Launcher', key: 'Up+X', dmg: 3.2, reach: 2.4, arc: .5, frames: 20, stun: 0, launch: 46, about: 'A jumping knee: the other launcher, straight into the juggle.' },
-        throw: { name: 'Suplex', key: 'Z+X', dmg: 9, reach: 1.7, arc: .9, frames: 26, stun: 70, knockdown: 1, about: 'Grab and suplex: the biggest single number in the move book.' },
-        parry: { name: 'Parry', key: 'C', dmg: 0, reach: 2.4, arc: .8, frames: 10, stun: 0, parry: 1, about: 'Catch the blow and open the target up; no damage on its own.' },
-        juggle: { name: 'Air Combo', key: 'Z on an airborne target', dmg: 2.2, reach: 2.2, arc: .62, frames: 8, stun: 0, air: 1, juggle: 1, about: 'The follow-up that keeps hitting a launched target where it hangs.' },
-        finisher: { name: '10-Hit Finisher', key: 'Z x10', dmg: 8, reach: 2.3, arc: .7, frames: 24, stun: 60, launch: 58, knockdown: 1, about: 'The last blow of the ten-hit string: a thunderous launch that ends the combo.' }
+        jab: { name: 'Jab', cmd: '1', limb: '1', dmg: 2.2, reach: 2.2, arc: .55, frames: 9, stun: 0, hits: 'h', about: 'Left hand, straight out: the 1 that starts the ten-hit string.' },
+        cross: { name: 'Straight', cmd: '2', limb: '2', dmg: 2.9, reach: 2.3, arc: .5, frames: 11, stun: 0, hits: 'h', about: 'Straight right behind the jab: the 2 of the string.' },
+        hook: { name: 'Hook', cmd: 'f+1', limb: '1', dmg: 3.4, reach: 2.1, arc: .52, frames: 13, stun: 10, hits: 'h', about: 'Step in and swing the left hand wide (f+1): turns the target a little.' },
+        upper: { name: 'Uppercut', cmd: 'f+2', limb: '2', dmg: 5.4, reach: 2.1, arc: .6, frames: 18, stun: 45, launch: 46, hits: 'm', about: 'Forward and up with the right hand (f+2): a launcher.' },
+        elbow: { name: 'Elbow Smash', cmd: 'd+2', limb: '2', dmg: 3.8, reach: 1.9, arc: .46, frames: 15, stun: 24, hits: 'm', about: 'Duck in and drive the right elbow (d+2): stuns long enough to keep the string alive.' },
+        front: { name: 'Left Kick', cmd: '3', limb: '3', dmg: 3.4, reach: 2.6, arc: .5, frames: 14, stun: 14, hits: 'm', about: 'The 3: a fast left kick to the body.' },
+        knee: { name: 'Knee Strike', cmd: 'f+3', limb: '3', stringOnly: 1, dmg: 3.1, reach: 2.0, arc: .48, frames: 14, stun: 0, launch: 34, hits: 'm', about: 'The left knee of the ten-hit string: lifts the target for the juggle.' },
+        launcher: { name: 'Knee Launcher', cmd: 'f+3', limb: '3', dmg: 3.2, reach: 2.0, arc: .48, frames: 20, stun: 0, launch: 46, hits: 'm', about: 'Step in and drive the left knee (f+3): a launcher into the juggle.' },
+        low: { name: 'Low Kick', cmd: 'd+3', limb: '3', dmg: 2.4, reach: 2.5, arc: .65, frames: 12, stun: 0, low: 1, hits: 'l', about: 'Crouch and kick low (d+3): goes under a guard.' },
+        kick: { name: 'Roundhouse', cmd: '4', limb: '4', dmg: 4.2, reach: 2.8, arc: .5, frames: 16, stun: 20, hits: 'm', about: 'The 4: right leg, full turn. The big single hit.' },
+        sweep: { name: 'Leg Sweep', cmd: 'd+4', limb: '4', dmg: 3.6, reach: 2.8, arc: .7, frames: 18, stun: 55, knockdown: 1, low: 1, hits: 'l', about: 'Crouch and take the legs out (d+4): knocks the target down.' },
+        throw: { name: 'Suplex', cmd: '1+2', limb: '1+2', dmg: 9, reach: 1.7, arc: .9, frames: 26, stun: 70, knockdown: 1, hits: 't', about: 'Grab and suplex (1+2 at close range): the biggest single number in the book.' },
+        parry: { name: 'Parry', cmd: 'b+1+3', limb: '1+3', dmg: 0, reach: 2.4, arc: .8, frames: 10, stun: 0, parry: 1, hits: '-', about: 'Hold back and press 1+3: catch the blow and open the target up, no damage on its own.' },
+        juggle: { name: 'Air Combo', cmd: 'any button', dmg: 2.2, reach: 2.2, arc: .62, frames: 8, stun: 0, air: 1, juggle: 1, hits: 'm', about: 'Any button on an airborne target: keeps hitting a launched man where he hangs.' },
+        finisher: { name: '10-Hit Finisher', cmd: '1+2', limb: '1+2', stringOnly: 1, dmg: 8, reach: 2.3, arc: .7, frames: 24, stun: 60, launch: 58, knockdown: 1, hits: 'm', about: 'The last blow of the ten-hit string: a thunderous launch that ends the combo.' }
     };
-    /* the ten-hit string, in order: repeated Z presses walk down this list while the combo window is open */
+    /* the ten-hit string, in order: its rows' limbs are the buttons that walk down it while the combo window is open */
     A.MELEE_STRING = ['jab', 'cross', 'hook', 'elbow', 'knee', 'kick', 'low', 'sweep', 'upper', 'finisher'];
     A.move = (id, over) => Object.assign({}, A.MELEE[id] || A.MELEE.jab, over || {});
     /* ---------------------------------------------------------------- armour abilities (Halo: Reach style) */
@@ -807,7 +812,14 @@
         if (Math.abs(da) > .03) { if (da > 0) k.ArrowRight = true; else k.ArrowLeft = true; }
         if (see) {
             if (s.guns.length) { if (clearShot && dGoal < 18) k.z = true; if (dGoal > 2.4 && clearShot) k.ArrowUp = true; }
-            else { if (dGoal > 1.3) k.ArrowUp = true; else k.z = true; }
+            else {
+                /* unarmed, the bot walks the ten-hit string with the limb its next blow asks for (1/2/3/4) */
+                if (dGoal > 1.3) k.ArrowUp = true;
+                else {
+                    const nx = (s.comboT > 0 && (s.chain || 0) > 0) ? A.MELEE_STRING[s.chain] : 'jab', lb = String((A.MELEE[nx] || A.MELEE.jab).limb || '1');
+                    if (lb === '1+2') { k.z = true; k.x = true; } else if (lb === '2') k.x = true; else if (lb === '3') k.c = true; else if (lb === '4') k.v = true; else k.z = true;
+                }
+            }
         } else if (Math.abs(da) < .1) k.ArrowUp = true;
         if (L.ready && pdist(s, cc) < .1) { L.n = 0; }
         /* no progress: slide along the wall, then go by way of the cell centre, then route around that cell */
@@ -830,6 +842,10 @@
         /* the strike list the game actually uses: A.MELEE with whatever the project changed in the Arcade tab */
         const MOVES = {};
         for (const id of Object.keys(A.MELEE)) MOVES[id] = Object.assign({}, A.MELEE[id], (C.melee && C.melee[id]) || {});
+        /* the command book: every strike answers to the fighting-game notation its row carries (1, f+2, d+4, 1+2, b+1+3),
+         * so the move list the player reads and the input the engine reads are the same table */
+        const CMD = {};
+        for (const id of Object.keys(MOVES)) { const mv = MOVES[id]; if (mv.cmd && !mv.stringOnly && !mv.air) CMD[mv.cmd] = id; }
         /* the arsenal the game actually uses: the engine table with whatever the project changed per weapon */
         const WMERGED = {};
         for (const w of A.WEAPONS) WMERGED[w.id] = Object.assign({}, w, (C.weapons && C.weapons[w.id]) || {});
@@ -892,7 +908,8 @@
                 buyPad: { x: N / 2 + 2.5, y: N / 2 + .5 }, exit: { x: N - 2.5, y: N - 2.5 }, item: m.intel ? { x: N - 3.5, y: 2.5 } : null,
                 pickups: [], area: -1, height: 0, vz: 0, crouch: 0, block: 0, strike: 0, strikeId: '', butt: 0, combo: 0, comboT: 0, chain: 0, lastStrike: '', lastMove: '', shake: 0, t: 0, tracers: [],
                 bolts: [], fx: [], heat: 0, overheat: 0, burstLeft: 0, burstGap: 0, scope: 0, lastScope: false, feed: [], hitMarker: 0,
-                recoil: 0, hitStop: 0, float: [], comboDmg: 0, shieldHit: 0, landKick: 0 };
+                recoil: 0, hitStop: 0, float: [], comboDmg: 0, shieldHit: 0, landKick: 0,
+                menu: 0, tab: 0, lastMenu: false, lastTabL: false, lastTabR: false };
             s.shield = s.shieldMax;
             /* the armour ability and the killstreak ladder: fresh every mission, like the map */
             s.ability = A.ability(C.ability); s.abCd = 0; s.abT = 0; s.lastQ = false; s.lastR = false;
@@ -1022,20 +1039,25 @@
                 if (s.combo >= 3) say(s.combo + ' HIT COMBO', 60);
             } else s.chain = 0;
         };
+        /* Tekken-style input: 1 = left punch, 2 = right punch, 3 = left kick, 4 = right kick; f (forward, Up) and
+         * d (crouch, Ctrl) in front of a button, 1+2 for the throw, b+1+3 for the parry while guarded. The commands
+         * come from the move book itself, so a designer who changes a row's command changes the input with it. */
         const strike = k => {
             if (s.strike > 0) return;
-            const up = !!k.ArrowUp, down = !!k.ArrowDown, both = !!k.z && !!k.x;
+            const p1 = !!k.z, p2 = !!k.x, p3 = !!k.c, p4 = !!(k.v || k.melee);
+            if (!p1 && !p2 && !p3 && !p4) return;
+            const fwd = !!k.ArrowUp, duck = !!(k.Control || k.crouch), back = !!k.ArrowDown;
+            const btn = [p1 ? '1' : '', p2 ? '2' : '', p3 ? '3' : '', p4 ? '4' : ''].filter(Boolean).join('+');
+            const pre = back ? 'b+' : fwd ? 'f+' : duck ? 'd+' : '';
             const airborne = s.en.some(e => e.hp > 0 && (e.air || 0) > 0 && dist(e.x, e.y, s.x, s.y) < 2.4);
-            let id, stringing = 0;
-            if (both) id = 'throw';
-            else if (k.z) {
-                if (up) id = 'upper'; else if (down) id = 'low';
-                else if (s.block) id = 'parry';
-                else if (s.comboT > 0 && (s.chain || 0) > 0) { id = A.MELEE_STRING[Math.min(s.chain, A.MELEE_STRING.length - 1)]; stringing = 1; }
-                else if (airborne) id = 'juggle';       /* a launched body gets juggled, not strung */
-                else id = 'jab';
-            } else { if (up) id = 'launcher'; else if (down) id = 'sweep'; else id = airborne ? 'juggle' : 'kick'; }
+            let id = '', stringing = 0;
+            /* the next blow of the ten-hit string owns its own button while the window is open */
+            const nxt = (s.comboT > 0 && (s.chain || 0) > 0) ? A.MELEE_STRING[s.chain] : '';
+            if (nxt && !pre && MOVES[nxt] && String(MOVES[nxt].limb) === btn) { id = nxt; stringing = 1; }
+            if (!id && !pre && airborne && btn.length === 1) id = 'juggle';   /* a launched body gets juggled, not strung */
+            if (!id) id = CMD[pre + btn] || CMD[btn] || '';
             if (id === 'throw' && !s.en.some(e => e.hp > 0 && dist(e.x, e.y, s.x, s.y) < 1.7)) id = 'jab';
+            if (!id) return;
             s.stringing = stringing; s.strike = (MOVES[id] || MOVES.jab).frames; s.strikeId = id; meleeHit(id); s.lastStrike = id;
         };
         /* shielded shooter melee: a rifle butt when you have a gun, heavy and short, knocking the target out of the fight for a moment */
@@ -1101,6 +1123,69 @@
         };
         /* ---- the modern-warfare HUD: compass with an objective marker, objective text, kill feed, ammo block, segmented
          * health and shield, a hit marker, a scope, a light vignette. One function for the 3D frame and the 2D fallback. */
+        /* ---- the start menu: the one place the game spells the buttons out, and the move book in the layout a 3D
+         * fighting game uses (command, name, damage, hit level), not a legend sprayed across the HUD. It opens on the
+         * mission card before the fight and comes back on Enter during it. ---- */
+        const menuTabs = ['MISSION', 'CONTROLS', 'MOVE LIST'];
+        const menuWrap = (g, txt, x, y, w, size, col) => {
+            const words = String(txt || '').split(' '); let line = '', yy = y;
+            for (const word of words) { const test = (line + ' ' + word).trim(); if (line && test.length * size * .62 > w) { fillText(g, line, x, yy, col, size); line = word; yy += size + 4; } else line = test; }
+            if (line) fillText(g, line, x, yy, col, size);
+            return yy;
+        };
+        const menuRow = (g, Mv, x, y) => {
+            fillText(g, Mv.cmd, x, y, '#ffd24a', 7);
+            fillText(g, Mv.name.toUpperCase(), x + 40, y, '#f0e8cc', 7);
+            fillText(g, Mv.dmg ? (Math.round(Mv.dmg * 10) / 10).toFixed(1) : '-', x + 116, y, 'rgba(226,214,178,.9)', 7, 'right');
+            fillText(g, Mv.hits || '', x + 128, y, '#9fb0c8', 6, 'center');
+        };
+        const menuScreen = g => {
+            g.fillStyle = '#070907'; g.fillRect(0, 0, W, H);
+            g.fillStyle = 'rgba(255,255,255,.028)'; g.fillRect(10, 42, W - 20, 172);
+            fillText(g, 'BMAC GOES TO WAR', W / 2, 15, '#e8d9a8', 11, 'center');
+            let tx = W / 2 - 90;
+            for (let i = 0; i < menuTabs.length; i++) {
+                const on = s.tab === i, tw = 58;
+                g.fillStyle = on ? 'rgba(255,210,74,.18)' : 'rgba(255,255,255,.03)'; g.fillRect(tx, 22, tw, 12);
+                if (on) { g.fillStyle = '#ffd24a'; g.fillRect(tx, 33, tw, 1); }
+                fillText(g, menuTabs[i], tx + tw / 2, 31, on ? '#ffe9a8' : 'rgba(200,196,178,.66)', 7, 'center');
+                tx += tw + 4;
+            }
+            g.fillStyle = 'rgba(220,208,180,.16)'; g.fillRect(10, 38, W - 20, 1);
+            if (s.tab === 0) {
+                /* the mission card: what this run is, and how it stands */
+                const m = A.MISSIONS[mi];
+                fillText(g, 'MISSION ' + (mi + 1) + ': ' + m.name.toUpperCase(), W / 2, 57, '#e8d9a8', 9, 'center');
+                const ly = menuWrap(g, m.brief, 30, 76, W - 60, 8, '#fff');
+                const goal = m.goal === 'kill' ? 'ELIMINATE THE GARRISON' : m.goal === 'intel' ? 'RECOVER THE INTEL, THEN EXTRACT' : 'REACH THE EXTRACTION POINT';
+                fillText(g, 'OBJECTIVE: ' + goal, W / 2, ly + 24, '#ffd24a', 7, 'center');
+                if ((m.areas || []).length) fillText(g, 'AREA: ' + String((m.areas || [])[s.area] || '').toUpperCase(), W / 2, ly + 38, 'rgba(214,204,170,.8)', 7, 'center');
+                fillText(g, 'HP ' + Math.max(0, Math.round(s.hp)) + '    SCORE ' + s.score + '    ' + (armed() ? (gun().short || gun().name).toUpperCase() : 'UNARMED') + '    ' + (s.ability ? s.ability.name.toUpperCase() : 'NO ABILITY'), W / 2, ly + 60, '#cfe0e8', 7, 'center');
+                fillText(g, 'Unarmed: 1 2 3 4 are the limbs. The CONTROLS and MOVE LIST tabs have the whole book.', W / 2, ly + 96, 'rgba(200,196,178,.72)', 6, 'center');
+            } else if (s.tab === 1) {
+                /* the controls tab: everything the keys do, including the fighting-game limb buttons */
+                const kit = [['MOVE', 'UP / DOWN'], ['TURN', 'LEFT / RIGHT'], ['STRAFE', 'SHIFT'], ['CROUCH', 'CTRL'], ['JUMP', 'SPACE'], ['FIRE', 'Z'], ['AIM / SCOPE', 'F'], ['RELOAD', 'X'], ['SWAP WEAPON', 'C'], ['RIFLE BUTT', 'V'], ['GRENADE', 'UP + DOWN'], ['ARMOUR ABILITY', 'Q'], ['KILLSTREAK', 'R'], ['START MENU', 'ENTER / ESC']];
+                const fists = [['1', 'LEFT PUNCH', 'Z'], ['2', 'RIGHT PUNCH', 'X'], ['3', 'LEFT KICK', 'C'], ['4', 'RIGHT KICK', 'V'], ['f', 'FORWARD', 'UP'], ['d', 'CROUCH', 'CTRL'], ['b', 'BACK / GUARD', 'DOWN'], ['1+2', 'THROW', 'Z + X'], ['b+1+3', 'PARRY', 'DOWN+Z+C'], ['any', 'AIR COMBO', 'ANY']];
+                fillText(g, 'SOLDIER', 20, 52, '#e8d9a8', 8);
+                kit.forEach((r, i) => { fillText(g, r[0], 20, 66 + i * 10, 'rgba(214,204,170,.86)', 7); fillText(g, r[1], 150, 66 + i * 10, '#fff', 7, 'right'); });
+                fillText(g, 'FISTS (UNARMED)', 186, 52, '#e8d9a8', 8);
+                fists.forEach((r, i) => { fillText(g, r[0], 186, 66 + i * 10, '#ffd24a', 7); fillText(g, r[1], 212, 66 + i * 10, 'rgba(214,204,170,.86)', 7); fillText(g, r[2], W - 12, 66 + i * 10, '#fff', 7, 'right'); });
+                fillText(g, 'With a weapon: Z fires, X reloads, C swaps, V butts.', W / 2, H - 26, 'rgba(200,196,178,.72)', 6, 'center');
+            } else {
+                /* the move list: two panels, commands on the left, exactly the notation the engine reads */
+                for (const [head, ids, x] of [['PUNCHES', ['jab', 'hook', 'cross', 'upper', 'elbow', 'throw'], 16], ['KICKS', ['front', 'launcher', 'low', 'kick', 'sweep', 'parry'], 160]]) {
+                    fillText(g, head, x, 52, '#e8d9a8', 8);
+                    fillText(g, 'CMD', x, 62, 'rgba(180,176,160,.7)', 6); fillText(g, 'MOVE', x + 40, 62, 'rgba(180,176,160,.7)', 6); fillText(g, 'DMG', x + 116, 62, 'rgba(180,176,160,.7)', 6, 'right'); fillText(g, 'LV', x + 128, 62, 'rgba(180,176,160,.7)', 6, 'center');
+                    ids.forEach((id, i) => menuRow(g, MOVES[id], x, 74 + i * 14));
+                }
+                g.fillStyle = 'rgba(220,208,180,.14)'; g.fillRect(16, 160, W - 32, 1);
+                fillText(g, '10-HIT STRING', 16, 172, '#e8d9a8', 8);
+                fillText(g, A.MELEE_STRING.map(id => (MOVES[id] || {}).limb || '?').join(','), W - 16, 172, '#ffd24a', 8, 'right');
+                fillText(g, 'any button on an airborne target is the air combo', 16, 186, 'rgba(214,204,170,.8)', 7);
+                fillText(g, 'h high    m mid    l low    t throw', W / 2, 200, 'rgba(160,176,196,.8)', 6, 'center');
+            }
+            fillText(g, (s.brief > 0 ? 'Z  START MISSION' : 'ENTER  RESUME') + '      LEFT / RIGHT  SWITCH TAB', W / 2, H - 9, 'rgba(206,198,172,.85)', 7, 'center');
+        };
         const codHud = g => {
             const gn = armed() ? s.guns[s.w] : null, wp = gun();
             const diff = a2 => ((a2 - s.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
@@ -1149,25 +1234,14 @@
                 if (s.reload) { g.fillStyle = '#3a3c34'; g.fillRect(W - 114, H - 19, 44, 3); g.fillStyle = '#d8c89a'; g.fillRect(W - 114, H - 19, 44 * clamp(1 - s.reload / 60, 0, 1), 3); }
                 if (wp.overheat) { g.fillStyle = '#2a2a30'; g.fillRect(W - 114, H - 19, 44, 3); g.fillStyle = s.overheat > 0 ? '#ff6a3a' : '#5fd0ff'; g.fillRect(W - 114, H - 19, 44 * clamp((s.heat || 0) / 100, 0, 1), 3); }
                 if (gn.mag <= 0 && gn.reserve <= 0) fillText(g, 'NO AMMO  X RELOAD', W - 60, H - 39, '#ff7d58', 7, 'center');
-            } else fillText(g, 'Z JAB  X KICK  C BLOCK  Z+X SUPLEX', W - 8, H - 22, 'rgba(224,214,184,.9)', 7, 'right');
+            }   /* no button legend on the HUD: the controls and the move book live in the start menu tabs */
             if (s.reload) fillText(g, 'RELOADING', W / 2, H - 42, '#e8d9a8', 8, 'center');
             milHud(g);
             if (s.friends.length) fillText(g, s.friends.map(f => f.name.toUpperCase() + (f.down > 0 ? ':DOWN' : ':' + Math.max(0, Math.round(f.hp)))).join('  '), 4, 32, '#9fe', 7);
             if (s.combo >= 2 && s.comboT > 0) { fillText(g, s.combo + ' HIT COMBO', W - 6, 62, '#ffd24a', 10, 'right'); if (s.lastMove) fillText(g, s.lastMove.toUpperCase(), W - 6, 72, 'rgba(232,214,160,.8)', 7, 'right'); if (s.comboDmg > 0) fillText(g, Math.round(s.comboDmg) + ' DMG', W - 6, 82, 'rgba(255,210,74,.72)', 7, 'right'); }
             if (s.msgT > 0 && s.msg) fillText(g, s.msg, W / 2, 54, '#ffe14a', 9, 'center');
             const boss = s.en.find(e => e.type === 'boss' && e.hp > 0); if (boss) { g.fillStyle = '#300'; g.fillRect(W / 2 - 50, 34, 100, 4); g.fillStyle = '#e04a3a'; g.fillRect(W / 2 - 50, 34, 100 * clamp(boss.hp / (boss.max || 26), 0, 1), 4); }
-            if (s.brief > 0) { g.fillStyle = 'rgba(0,0,0,.78)'; g.fillRect(20, 60, W - 40, 90); fillText(g, 'MISSION ' + (mi + 1) + ': ' + A.MISSIONS[mi].name.toUpperCase(), W / 2, 84, '#e8d9a8', 11, 'center'); fillText(g, A.MISSIONS[mi].brief, W / 2, 106, '#fff', 8, 'center'); fillText(g, 'PRESS FIRE', W / 2, 136, '#9aa', 8, 'center'); }
-            /* the move book (hold H), so a player can read the whole hand-to-hand list in game */
-            if (s.showMoves) {
-                g.fillStyle = 'rgba(8,10,8,.86)'; g.fillRect(26, 34, W - 52, H - 84);
-                fillText(g, 'MOVE LIST', W / 2, 48, '#e8d9a8', 11, 'center');
-                let yy = 62;
-                for (const id of Object.keys(MOVES)) {
-                    const Mv = MOVES[id]; fillText(g, Mv.name.toUpperCase(), 36, yy, '#f0e8cc', 8); fillText(g, Mv.key, W - 36, yy, 'rgba(214,204,170,.8)', 8, 'right'); yy += 10;
-                    if (yy > H - 66) break;
-                }
-                fillText(g, 'JAB -> STRAIGHT -> HOOK -> ELBOW -> KNEE -> ROUNDHOUSE -> LOW -> SWEEP -> UPPERCUT -> FINISHER', W / 2, H - 56, '#ffd24a', 7, 'center');
-            }
+
         };
         /* ---- 3D renderer: the same map, cast and rules, drawn as a textured first-person world ----
          * The browser and PC builds have NR3D; the headless tests keep the old flat draw as a stub-safe fallback. */
@@ -1564,13 +1638,30 @@
             for (const f of s.float) { const q = R3.project(f.x, f.z, f.y); if (q && q[2] < 26) { g.globalAlpha = clamp(f.t / 16, 0, 1); fillText(g, String(f.v), q[0], q[1], f.c || '#ffd9a0', 7, 'center'); g.globalAlpha = 1; } }
             for (const t of tags) { fillText(g, t.text, t.x, t.y, t.color, 7, 'center'); if (t.bar != null) { g.fillStyle = '#263'; g.fillRect(t.x - 12, t.y + 3, 24, 3); g.fillStyle = '#5e8'; g.fillRect(t.x - 12, t.y + 3, 24 * clamp(t.bar, 0, 1), 3); } }
             codHud(g);
+            if (s.brief > 0 || s.menu) menuScreen(g);
             end(g, s);
             return true;
         };
                 return { s, C, M, A_missions: A.MISSIONS, step(k) {
             if (s.status !== 'play') return;
             s.t = (s.t || 0) + 1;
-            if (s.brief > 0) { s.brief--; if (!k.z) return; s.brief = 0; }
+            /* the start menu: the mission card before the fight (tabs readable, fire starts it) and Enter during it */
+            if (s.brief > 0) {
+                s.brief--;
+                if (k.ArrowLeft && !s.lastTabL) s.tab = (s.tab + 2) % 3;
+                if (k.ArrowRight && !s.lastTabR) s.tab = (s.tab + 1) % 3;
+                s.lastTabL = !!k.ArrowLeft; s.lastTabR = !!k.ArrowRight;
+                if (!k.z) return; s.brief = 0;
+            }
+            const menuKey = !!(k.Enter || k.Escape || k.start);
+            if (menuKey && !s.lastMenu) s.menu = s.menu ? 0 : 1;
+            s.lastMenu = menuKey;
+            if (s.menu) {
+                if (k.ArrowLeft && !s.lastTabL) s.tab = (s.tab + 2) % 3;
+                if (k.ArrowRight && !s.lastTabR) s.tab = (s.tab + 1) % 3;
+                s.lastTabL = !!k.ArrowLeft; s.lastTabR = !!k.ArrowRight;
+                return;
+            }
             /* impact stop: freeze the world for a few frames on a connecting blow, inputs and all */
             if (s.hitStop > 0) { s.hitStop--; s.flash--; if (s.shake > 0) s.shake--; if (s.hurt > 0) s.hurt--; if (s.hitMarker > 0) s.hitMarker--; s.recoil = Math.max(0, s.recoil - .12); for (const p of s.fx) p.t--; s.fx = s.fx.filter(p => p.t > 0); if (k.r && !s.lastR) useStreak(); s.lastR = !!k.r; return; }
             s.cool--; s.flash--; if (s.hurt > 0) s.hurt--;
@@ -1609,8 +1700,8 @@
             if (s.regen > 0) s.regen--; else if (s.shield < s.shieldMax) s.shield = Math.min(s.shieldMax, s.shield + .5);
             /* shielded shooter movement: turn or strafe (hold Shift), crouch (Ctrl), jump (Space) */
             const strafing = !!(k.Shift || k.strafe), crouching = !!(k.Control || k.crouch);
-            s.crouch = crouching ? 1 : 0; s.block = (!armed() && !!k.c) ? 1 : 0;
-            s.showMoves = !!k.h;   /* hold H for the move book, like a fighting game's move list */
+            s.crouch = crouching ? 1 : 0;
+            s.block = (!armed() && !!k.ArrowDown) ? 1 : 0;   /* Tekken guards by holding back: back is the Down arrow */
             /* aim: the sniper scopes in while F (or the aim button) is held */
             s.scope = ((k.aim || k.f) && armed() && gun().scope) ? gun().scope : 0;
             if (!strafing) s.a += ax(k) * .05;
@@ -1637,8 +1728,9 @@
             }
             if (kv && !s.lastV && armed()) butt();
             s.lastX = kx; s.lastC = kc; s.lastV = kv;
-            /* fire a gun, or use Bmac's own limbs when he has none */
-            if (k.z || k.x) { if (armed()) fire(); else strike(k); }
+            /* fire a gun, or use Bmac's own limbs when he has none: 1 2 3 4 are Z X C V */
+            if (armed()) { if (k.z || k.x) fire(); }
+            else if (k.z || k.x || k.c || k.v || k.melee) strike(k);
             else if (armed() && s.guns[s.w].mag <= 0) reloadNow();
             if (armed() && s.guns[s.w].mag <= 0 && s.guns[s.w].reserve <= 0) { const o2 = s.guns.findIndex(gg => gg.mag > 0 || gg.reserve > 0); if (o2 >= 0) { s.w = o2; say('SWITCHED WEAPON', 50); } }
             if (k.ArrowDown && k.ArrowUp && !s.nade && s.grenades > 0) { s.grenades--; s.nade = { x: s.x, y: s.y, dx: Math.cos(s.a) * .18, dy: Math.sin(s.a) * .18, t: 50 }; }
@@ -1819,6 +1911,7 @@
                 else { hand(W / 2 - 24, H - 46, 9); hand(W / 2 + 24, H - 46, 9); }
             }
             codHud(g);
+            if (s.brief > 0 || s.menu) menuScreen(g);
             end(g, s); } };
     };
 

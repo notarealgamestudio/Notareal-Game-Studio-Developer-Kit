@@ -263,7 +263,7 @@ function militaryTools(A) {
             el('td', { class: 'hint' }, s.about)));
     }
     box.append(el('p', { class: 'hint' }, 'Killstreak rewards: kills climb the ladder and the next reward waits until R spends it.'), rows);
-    const mv = el('table', { class: 'tbl' }, el('tr', {}, el('th', {}, 'Strike'), el('th', {}, 'Key'), el('th', {}, 'Damage'), el('th', {}, 'Reach'), el('th', {}, 'Arc'), el('th', {}, 'Frames'), el('th', {}, 'Stun'), el('th', {}, 'Launch'), el('th', {}, '')));
+    const mv = el('table', { class: 'tbl' }, el('tr', {}, el('th', {}, 'Strike'), el('th', {}, 'Command'), el('th', {}, 'Limb'), el('th', {}, 'Damage'), el('th', {}, 'Reach'), el('th', {}, 'Arc'), el('th', {}, 'Frames'), el('th', {}, 'Stun'), el('th', {}, 'Launch'), el('th', {}, '')));
     const B = book();
     for (const id of Object.keys(Arc.MELEE)) {
         const d = Arc.MELEE[id], cur = Object.assign({}, d, B[id] || {});
@@ -273,13 +273,13 @@ function militaryTools(A) {
             B[id][k] = isFinite(v) ? Math.max(min, Math.min(max, v)) : d[k];
             dirty = true;
         } });
-        mv.append(el('tr', {}, el('td', {}, d.name), el('td', { class: 'hint' }, d.key),
+        mv.append(el('tr', {}, el('td', {}, d.name), el('td', { class: 'hint' }, d.cmd || ''), el('td', { class: 'hint' }, d.limb || '-'),
             el('td', {}, num('dmg', 0, 30, .1)), el('td', {}, num('reach', .4, 8, .1)), el('td', {}, num('arc', .1, 3, .05)), el('td', {}, num('frames', 4, 60, 1)),
             el('td', {}, num('stun', 0, 200, 5, 0)), el('td', {}, num('launch', 0, 120, 2, 0)),
             el('td', {}, el('button', { class: 'mini alt', onclick: () => { delete C.melee[id]; dirty = true; renderAll(); } }, '↺'))));
     }
     const cnum = (k, label, min, max, step) => el('label', {}, label + ' ', el('input', { type: 'number', min: min, max: max, step: step || 1, value: C[k] == null ? Arc.DEFAULTS.military[k] : C[k], style: 'width:70px', onchange: e => { const v = +e.target.value; C[k] = isFinite(v) ? Math.max(min, Math.min(max, v)) : Arc.DEFAULTS.military[k]; dirty = true; } }));
-    box.append(el('p', { class: 'hint' }, 'The move list: the campaign starts with Bmac unarmed, so these strikes are the first weapon you have. Z walks the ten-hit string while the presses land (jab, straight, hook, elbow, knee, roundhouse, low kick, leg sweep, uppercut, 10-hit finisher), Up+X is a launcher (it puts an enemy in the air, where the next strike lands harder), Down+Z the low kick, Down+X the leg sweep, Z+X the suplex and C a parry.'), mv,
+    box.append(el('p', { class: 'hint' }, 'The move list: the campaign starts with Bmac unarmed, so these strikes are the first weapon you have. Hand to hand plays like a 3D fighting game: 1 (Z) left punch, 2 (X) right punch, 3 (C) left kick, 4 (V) right kick, with f (Up) and d (Ctrl) in front of a button (f+2 the uppercut launcher, f+3 the knee launcher, d+3 the low kick, d+4 the leg sweep), 1+2 the suplex, and guard by holding back (Down) then 1+3 to parry. The ten-hit string is a fixed sequence of limbs (1,2,1,2,3,4,3,4,2,1+2) while the presses land inside the combo window. The Command column is the input the engine reads, so editing a row moves that strike to a new command; the Limb column is the button the string expects there.'), mv,
         el('div', { class: 'row wrap' }, el('b', {}, 'Combo rules: '), cnum('comboWindow', 'Combo window (frames)', 4, 120, 1), cnum('comboScale', 'Damage per combo hit', 0, 1, .05), cnum('juggleBonus', 'Juggle multiplier', 1, 4, .1), cnum('swordLunge', 'Sword lunge', 0, 3, .1)),
         el('div', { class: 'row wrap' }, el('b', {}, 'Scoring: '), cnum('hitScore', 'Points per hit', 0, 1000, 5), cnum('killScore', 'Points per kill', 0, 5000, 25), cnum('comboScore', 'Points per combo step', 0, 1000, 5)),
         el('div', { class: 'row wrap' }, el('b', {}, 'Game feel: '), cnum('animSpeed', 'Animation speed', .2, 3, .1), cnum('viewRecoil', 'View recoil', 0, 3, .1), cnum('hitStop', 'Impact stop (frames)', 0, 4, .1),

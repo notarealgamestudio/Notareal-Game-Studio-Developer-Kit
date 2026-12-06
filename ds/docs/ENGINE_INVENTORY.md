@@ -41,14 +41,14 @@ session. Hardware checks are called out separately.
 | `ds_bracelet` — Bead-shop sim | DS | Bracelets tab | `.nds` | node + data checks | No save file and no 3D town on DS. |
 | `ds_world3d` — 3D world | DS | 3D world preview | `.nds` | earlier DeSmuME runs | Box geometry only; no store, dialogue or music; store/frontier are N64/PSX. |
 | `n64_world3d` — 3D world | N64 | 3D world preview | `.z64` | host + N64 emulator | Flat-shaded software renderer; reduced store/frontier scope; no hardware run here. |
-| `psx_world3d` — 3D world | PSX | 3D world preview | `.exe` | host + PCSX | Software-rendered PS-EXE; reduced store/frontier scope; slow on hardware. |
+| `psx_world3d` — 3D world | PSX | 3D world preview | `.bin` + `.cue` | host + PCSX | Software-rendered PS-EXE, saved by the studio as a `.bin` + `.cue` disc image (open the `.cue` in an emulator); reduced store/frontier scope; slow on hardware. |
 | `gb_moonlight` — Moonlight Holler | GBC | Moonlight Holler tab | `.gbc` | PyBoy + host data checks | Farm map tiles/collision, dialogue, signs, tiles, palettes and item names/values are editable; other area maps are fixed. |
 | `mini_gb` — Mini engine | GB | 2D canvas | `.gb` | PyBoy | Base ROM is the platformer; race/RPG are separate GB builds. |
 | `mini_gbc` — Mini engine | GBC | 2D canvas | `.gbc` | mGBA | Uses the same GB engine with the GBC flag/palette; no separate GBC-only build. |
 | `mini_nes` — Mini engine | NES | 2D canvas | `.nes` | Mesen (audio not measured) | Base ROM is the platformer; race/RPG are separate NES builds. |
 | `mini_gba` — Mini engine | GBA | 2D canvas | `.gba` | mGBA (audio channels only) | Only the platformer ROM is built; no GBA race/RPG builds. |
 | `mini_n64` — Mini engine | N64 | 2D canvas | `.z64` | N64 emulator (audio not measured) | Only the platformer ROM; no race/RPG; no hardware run. |
-| `mini_psx` — Mini engine | PSX | 2D canvas | `.exe` | PCSX (audio not measured) | Only the platformer ROM; no race/RPG; PS-EXE is not a disc image. |
+| `mini_psx` — Mini engine | PSX | 2D canvas | `.bin` + `.cue` | PCSX (audio not measured) | Only the platformer ROM; no race/RPG; the studio wraps the PS-EXE in a `.bin` + `.cue` disc image. |
 
 ### PC / HTML starter
 

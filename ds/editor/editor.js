@@ -821,6 +821,29 @@ async function download(name, data, type) {
     if (dlCap) { try { await dlCap.save({ filename: name, data: new Blob([data], { type }) }); return; } catch (e) { try { await dlCap.save({ filename: name, data: typeof data === 'string' ? data : new Uint8Array(data) }); return; } catch (e2) { notify('The download was cancelled.'); return; } } }
     const a = el('a', { href: URL.createObjectURL(new Blob([data], { type })), download: name }); document.body.append(a); a.click(); a.remove();
 }
+/* A PlayStation program (PS-EXE) is not a Windows program: double-clicking one gets "This app can't run on your
+ * PC". A PlayStation boots from a disc, so every PSX export is saved as the .bin + .cue pair an emulator or a
+ * burned CD-R opens. The cue is written after the build renames the file, so the two names always match. */
+function psxDiscName(name) {
+    try { if (typeof NRBuild !== 'undefined' && NRBuild.active && NRBuild.active.nameFor) return NRBuild.active.nameFor(name) || name; } catch (e) { }
+    return name;
+}
+async function downloadPsxDisc(exe, title) {
+    const base = String(title || 'game').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'game';
+    const binName = psxDiscName(base + '.bin'), cueName = psxDiscName(base + '.cue');
+    const d = NRDisc.psx(exe, { title: base, binName, cueName });
+    await download(binName, d.bin, 'application/octet-stream');
+    await download(cueName, d.cue, 'application/x-cue');
+    return d;
+}
+async function downloadEngineRom(kit) {
+    const rom = await NREngines.rom(NRBuild.romId(kit.id));
+    if (kit.console === 'psx') {
+        const d = await downloadPsxDisc(rom, kit.id);
+        return notify('Saved ' + d.binName + ' + ' + d.cueName + ' (' + Math.round(d.bytes / 1024) + ' KB disc). Open the .cue in DuckStation, ePSXe or RetroArch (Beetle PSX), or burn the pair to a CD-R. A PlayStation program is not a Windows .exe, so the .cue is the file to open.');
+    }
+    await download(kit.id + '.' + (kit.ext || 'rom'), rom, 'application/octet-stream');
+}
 function notify(msg) {
     if (typeof NRBuild !== 'undefined' && NRBuild.active && NRBuild.active.note) { NRBuild.active.note(String(msg)); return; }
     modal('Notareal Game Studio', el('p', {}, msg), [['OK', () => true, 'go']]);
@@ -1081,6 +1104,12 @@ async function exportMini(imgs) {
     const c = P.console, tpl = ROMS['mini_' + (P.miniMode ? P.miniMode + '_' : '') + (c === 'gbc' ? 'gb' : c)], ext = { gb: 'gb', gbc: 'gbc', nes: 'nes', gba: 'gba', n64: 'z64', psx: 'exe' }[c];
     const logoUrl = document.querySelector('header img').src, logo = await imageData(logoUrl);
     const res = NRMini.build(P, { img: r => imgs.get(r) }, c, logo), rom = NRMini.patch(await gunzipB64(tpl), res, c);
-    download((P.meta.title || 'game').replace(/\W+/g, '_') + '.' + ext, rom, 'application/octet-stream');
+    const nm = (P.meta.title || 'game').replace(/\W+/g, '_');
+    if (c === 'psx') {
+        /* a PlayStation program is not a Windows program: save the disc an emulator boots */
+        const d = await downloadPsxDisc(rom, nm);
+        return buildMsg(`Done! <b>${d.binName}</b> + <b>${d.cueName}</b> downloaded (${Math.round(res.stats.bytes / 1024)} KB of ${Math.round(res.stats.capacity / 1024)} KB game data, ${res.stats.levels} levels).<br>Open the .cue in DuckStation, ePSXe or RetroArch (Beetle PSX), or burn both files to a CD-R for a PS1.${res.warnings.length ? '<br><br>⚠️ ' + res.warnings.join('<br>⚠️ ') : ''}`, 'Built ' + d.binName + ' (' + res.stats.levels + ' levels).');
+    }
+    download(nm + '.' + ext, rom, 'application/octet-stream');
     buildMsg(`Done! <b>${P.meta.title || 'game'}.${ext}</b> downloaded (${Math.round(res.stats.bytes / 1024)} KB of ${Math.round(res.stats.capacity / 1024)} KB game data, ${res.stats.levels} levels).<br>Plays in any ${NRMini.CON[c === 'gbc' ? 'gb' : c].name} emulator or on a flash cart.` + (c === 'psx' ? '<br>PlayStation: this is a PS-EXE (load it in DuckStation / PCSX or a PS1 loader; burning a disc needs the SDK image tool).' : '') + (res.warnings.length ? '<br><br>⚠️ ' + res.warnings.join('<br>⚠️ ') : ''), 'Built ' + (P.meta.title || 'game') + '.' + ext + ' (' + res.stats.levels + ' levels).');
 }

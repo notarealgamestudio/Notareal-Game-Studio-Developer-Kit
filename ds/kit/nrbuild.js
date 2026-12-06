@@ -27,14 +27,14 @@
     const Kit = () => {
         try { return root.NREngineKit || (isNode ? require('./nrenginekit.js') : null); } catch (e) { return null; }
     };
-    const EXT = { ds: 'nds', snes: 'sfc', gb: 'gb', gbc: 'gbc', nes: 'nes', gba: 'gba', n64: 'z64', psx: 'exe', pc: 'html' };
+    const EXT = { ds: 'nds', snes: 'sfc', gb: 'gb', gbc: 'gbc', nes: 'nes', gba: 'gba', n64: 'z64', psx: 'bin', pc: 'html' };
     const CONSOLE_NAME = { ds: 'Nintendo DS', snes: 'Super Nintendo', gb: 'Game Boy', gbc: 'Game Boy Color', nes: 'NES', gba: 'Game Boy Advance', n64: 'Nintendo 64', psx: 'PlayStation', pc: 'PC / Xbox' };
     B.EXT = EXT;
     B.CONSOLE_NAME = CONSOLE_NAME;
     B.VERSION = 1;
     /* engines the ROM table carries that the starter list does not name */
     B.EXTRA_KITS = [
-        { id: 'psx_wrestling64', name: 'Wrestling (PlayStation)', console: 'psx', genre: 'wrestling', engine: 'fight', makes: 'PS-EXE wrestling', screen: [320, 240], ext: 'exe', note: 'The N64 match core as a PlayStation program.' }
+        { id: 'psx_wrestling64', name: 'Wrestling (PlayStation)', console: 'psx', genre: 'wrestling', engine: 'fight', makes: 'wrestling disc (.bin + .cue)', screen: [320, 240], ext: 'bin', note: 'The N64 match core as a PlayStation disc image.' }
     ];
     const slug = s => String(s == null ? '' : s).replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase() || 'game';
     const clone = o => JSON.parse(JSON.stringify(o));

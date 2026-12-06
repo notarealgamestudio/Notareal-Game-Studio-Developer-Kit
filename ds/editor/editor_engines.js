@@ -30,7 +30,7 @@ const ENGINE_INFO = {
     psx_wrestling64: ['Wrestling engine (PlayStation)', 'psx', 'WR64', 'The same AKI-style 3D match core as a PS-EXE: spirit meter, reversals, limb damage, pins, 8 match types'],
     psx_world3d: ['3D worlds + store engine (software renderer)', 'psx', 'W3DW', 'Same worlds as the DS plus the convenience-store job sim']
 };
-const ENGINE_MARKERS = ['NRGDATA1', 'NRGSNES1', 'NRMNDATA'], ENGINE_EXT = { ds: 'nds', snes: 'sfc', gb: 'gb', gbc: 'gbc', nes: 'nes', gba: 'gba', n64: 'z64', psx: 'exe' };
+const ENGINE_MARKERS = ['NRGDATA1', 'NRGSNES1', 'NRMNDATA'], ENGINE_EXT = { ds: 'nds', snes: 'sfc', gb: 'gb', gbc: 'gbc', nes: 'nes', gba: 'gba', n64: 'z64', psx: 'bin' };
 const NREngines = (() => {
     const E = {}, OV = {}, META = {}, origGunzip = gunzipB64, KEYOF = new Map(Object.entries(ROMS).map(([k, v]) => [v, k])); let UPD = { installed: false }, ready = null;
     const desk = () => !!window.NR_DESKTOP, hasMagic = (b, m) => { const c = [...m].map(x => x.charCodeAt(0)); outer: for (let i = 0; i < b.length - 8; i++) { for (let j = 0; j < 8; j++) if (b[i + j] !== c[j]) continue outer; return true; } return false; };
@@ -87,7 +87,7 @@ function enginesTab(main) {
     for (const e of NREngines.list()) {
         const ext = ENGINE_EXT[e.console] || 'rom', act = el('td', { style: 'padding:3px 6px;white-space:nowrap' },
             el('button', { class: 'go', title: 'Open this engine\'s build preset: title, mode, output, preflight and build log', onclick: () => buildWithEngine(e.id) }, 'Build…'),
-            el('button', { class: 'alt', onclick: async () => { try { await download(e.id + '.' + ext, await NREngines.rom(e.id), 'application/octet-stream'); } catch (x) { notify(x.message); } } }, 'Export engine ROM'),
+            el('button', { class: 'alt', onclick: async () => { try { await downloadEngineRom(e); } catch (x) { notify(x.message); } } }, 'Export engine ROM'),
             el('button', { class: 'alt', title: 'Use a newer build of this engine', onclick: async () => { const f = await pickFile('.' + ext + ',.rom,.bin,.z64,.exe,.nds'); if (!f) return; try { await NREngines.install(e.id, new Uint8Array(await f.arrayBuffer()), e.name); notify('Engine "' + e.id + '" replaced. Games you export from now on use it.'); refresh(); } catch (x) { notify(x.message); } } }, 'Replace…'));
         if (e.override) act.append(el('button', { class: 'alt', onclick: async () => { await NREngines.remove(e.id); notify(e.builtin ? 'Back to the built-in ' + e.id + ' engine.' : 'Engine "' + e.id + '" removed.'); refresh(); } }, e.builtin ? 'Use built-in' : 'Remove'));
         const src = e.override ? (e.builtin ? 'Updated ' : 'Added ') + e.date.slice(0, 10) : 'Built in', st = statusOf(e.id);

@@ -70,6 +70,7 @@ async function openGameShell(cfg) {
         }
         keys[e.key] = true;
         keys[e.key.toLowerCase()] = true;
+        if (window.NRArcade) NRArcade.device = 'kbd';   /* prompts follow the last device touched */
         if (e.key.indexOf('Arrow') === 0 || e.key === ' ') e.preventDefault();
     }
     function ku(e) { keys[e.key] = false; keys[e.key.toLowerCase()] = false; }

@@ -211,8 +211,9 @@ const bootPage = (P, opts) => {
 ${mods}${OPEN}${esc(opts.menuSource || '')}${CLOSE}${OPEN}
 const SHELL=${shellJSON};const keys={};let started=false;
 const cv=document.getElementById('c'),menu=document.getElementById('m');
-addEventListener('keydown',e=>{keys[e.key]=true;if(e.key.startsWith('Arrow')||e.key===' ')e.preventDefault()});addEventListener('keyup',e=>{keys[e.key]=false});
-setInterval(()=>{const p=[...(navigator.getGamepads?navigator.getGamepads():[])].find(x=>x&&x.connected);if(!p)return;const b=i=>!!(p.buttons[i]&&p.buttons[i].pressed);keys.ArrowLeft=p.axes[0]<-0.45||b(14);keys.ArrowRight=p.axes[0]>0.45||b(15);keys.ArrowUp=p.axes[1]<-0.45||b(12);keys.ArrowDown=p.axes[1]>0.45||b(13);keys.z=b(0);keys.x=b(1);keys.c=b(2);keys.v=b(3);keys.q=b(4);keys.e=b(5);keys.Shift=b(7);keys.Start=b(9)},16);
+addEventListener('keydown',e=>{keys[e.key]=true;if(window.NRArcade)NRArcade.device='kbd';if(e.key.startsWith('Arrow')||e.key===' ')e.preventDefault()});addEventListener('keyup',e=>{keys[e.key]=false});
+/* the pad fills the same keys the keyboard does, from the engine's one PlayStation mapping (Square 1, Triangle 2, Cross 3, Circle 4) */
+setInterval(()=>{try{if(window.NRArcade&&NRArcade.pollPad)NRArcade.pollPad(keys)}catch(e){}},16);
 ${esc(opts.startBody || '')}
 const controls=${JSON.stringify(opts.controls || [])};
 function launch(){if(started)return;started=true;menu.style.display='none';start()}

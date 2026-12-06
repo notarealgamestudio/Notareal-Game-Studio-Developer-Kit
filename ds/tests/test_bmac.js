@@ -527,6 +527,27 @@ t('the move book is laid out like a fighting game, with four limbs and a start m
     ok(r2.s.menu === 0, 'Enter closes it again');
 });
 
+t('a PlayStation pad drives the same keys and the prompts follow it', () => {
+    const k = {};
+    const pad = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    const press = (...idx) => { pad.buttons = pad.buttons.map((btn, n) => ({ pressed: idx.indexOf(n) >= 0, value: idx.indexOf(n) >= 0 ? 1 : 0 })); };
+    press(2); A.padMap(pad, k);
+    ok(k.z && A.device === 'pad', 'Square is 1 (left punch / fire)');
+    press(3); A.padMap(pad, k);
+    ok(k.x && !k.z, 'Triangle is 2, and Square releasing lets go of 1');
+    press(0); A.padMap(pad, k); ok(k.c, 'Cross is 3 (left kick / swap)');
+    press(1); A.padMap(pad, k); ok(k.v, 'Circle is 4 (right kick / butt)');
+    press(9); A.padMap(pad, k); ok(k.Enter && k.Start, 'Options opens the start menu');
+    press(5); A.padMap(pad, k); ok(k.Control, 'R1 is crouch, the d modifier');
+    press(4); A.padMap(pad, k); ok(k.Shift, 'L1 is strafe');
+    press(7); A.padMap(pad, k); ok(k.z, 'R2 fires');
+    pad.axes = [0, -1, 0, 0]; press(); A.padMap(pad, k);
+    ok(k.ArrowUp, 'the left stick walks forward');
+    pad.axes = [0, 0, 0, 0]; A.padMap(pad, k);
+    ok(!k.ArrowUp && !k.z, 'and everything releases when the pad is untouched');
+    A.device = 'kbd';
+});
+
 t('launchers set up a juggle and the ring holds its own moves', () => {
     ok(A.MELEE_STRING.length === 10 && A.MELEE_STRING[0] === 'jab' && A.MELEE_STRING[9] === 'finisher', 'ten moves in the string');
     ok(['launcher', 'launcherx', 'upper', 'knee'].every(id => !A.MELEE[id] || A.MELEE[id].launch), 'launchers carry a launch value');

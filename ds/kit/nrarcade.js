@@ -41,7 +41,7 @@
         memory: { name: 'Memory pairs', controls: 'D-pad move, A flip', genres: ['memory_puzzle', 'minigames'] },
         sim: { name: 'Town / city builder', controls: 'D-pad cursor, A build, B change building', genres: ['city_builder', 'god_sim'] },
         paint: { name: 'Coloring book', controls: 'D-pad cursor, A paint, B next colour', genres: ['coloring_book'] },
-        military: { name: 'Military shooter (campaign + zombie mode)', controls: 'Up/Down move, Left/Right turn, hold Shift to strafe, Space jump, Ctrl crouch, hold F to aim/scope, Z fire, X reload, C swap weapon, V rifle butt, Up+Down grenade, Q armour ability, R killstreak reward; unarmed is a 3D fighting game: 1 Z left punch, 2 X right punch, 3 C left kick, 4 V right kick, f (Up) and d (Ctrl) in front of a button, hold Down (back) to guard, 1+2 suplex, b+1+3 parry. Enter opens the start menu, which holds the controls tab and the move list', genres: ['military_shooter', 'shooter_fps', 'shooter_tps'] },
+        military: { name: 'Military shooter (campaign + zombie mode)', controls: 'Up/Down move, Left/Right turn, hold Shift to strafe, Space jump, Ctrl crouch, hold F to aim/scope, Z fire, X reload, C swap weapon, V rifle butt, Up+Down grenade, Q armour ability, R killstreak reward; unarmed is a 3D fighting game: 1 Z left punch, 2 X right punch, 3 C left kick, 4 V right kick, f (Up) and d (Ctrl) in front of a button, hold Down (back) to guard, 1+2 suplex, b+1+3 parry. Enter opens the start menu, which holds the controls tab and the move list. A standard pad is the same game: Square 1, Triangle 2, Cross 3, Circle 4, L1 strafe, R1 crouch, L2 aim, R2 fire, L3 jump, R3 armour ability, Create killstreak, Options start menu, and the prompts switch to those names when the pad is used', genres: ['military_shooter', 'shooter_fps', 'shooter_tps'] },
         craft: { name: 'Bracelet shop (jewelry life sim)', controls: 'Z take order / tie knot, X turn away / back, C thread shop, D-pad pick threads', genres: ['crafting_sim'] },
         hoops: { name: 'Basketball shooting', controls: 'A to stop the meter, Left/Right aim', genres: ['basketball'] },
         combat: { name: 'Vehicle combat (armed vehicle combat / arcade kart racing items)', controls: 'Up gas, Down brake, Left/Right steer, hold Z machine gun, X homing missile, C drop a mine', genres: ['vehicle_combat'] },
@@ -851,6 +851,7 @@
         for (const w of A.WEAPONS) WMERGED[w.id] = Object.assign({}, w, (C.weapons && C.weapons[w.id]) || {});
         const wep = id => WMERGED[id] || A.WEAPONS[0];
         const AN = () => C.animSpeed == null ? 1 : Math.max(.2, +C.animSpeed || 1);   /* animation speed only: never the rules */
+        const PAD = () => A.device === 'pad';   /* was the last input a pad? the prompts follow it */
         const comboWindow = () => Math.max(0, C.comboWindow == null ? 26 : +C.comboWindow || 0);
         const comboScale = () => C.comboScale == null ? .2 : +C.comboScale || 0;
         const juggleBonus = () => C.juggleBonus == null ? 1.6 : +C.juggleBonus || 1;
@@ -1161,16 +1162,22 @@
                 fillText(g, 'OBJECTIVE: ' + goal, W / 2, ly + 24, '#ffd24a', 7, 'center');
                 if ((m.areas || []).length) fillText(g, 'AREA: ' + String((m.areas || [])[s.area] || '').toUpperCase(), W / 2, ly + 38, 'rgba(214,204,170,.8)', 7, 'center');
                 fillText(g, 'HP ' + Math.max(0, Math.round(s.hp)) + '    SCORE ' + s.score + '    ' + (armed() ? (gun().short || gun().name).toUpperCase() : 'UNARMED') + '    ' + (s.ability ? s.ability.name.toUpperCase() : 'NO ABILITY'), W / 2, ly + 60, '#cfe0e8', 7, 'center');
-                fillText(g, 'Unarmed: 1 2 3 4 are the limbs. The CONTROLS and MOVE LIST tabs have the whole book.', W / 2, ly + 96, 'rgba(200,196,178,.72)', 6, 'center');
+                fillText(g, 'Unarmed: 1 2 3 4 are the limbs - the MOVE LIST tab has the book.', W / 2, ly + 94, 'rgba(200,196,178,.72)', 6, 'center');
             } else if (s.tab === 1) {
                 /* the controls tab: everything the keys do, including the fighting-game limb buttons */
-                const kit = [['MOVE', 'UP / DOWN'], ['TURN', 'LEFT / RIGHT'], ['STRAFE', 'SHIFT'], ['CROUCH', 'CTRL'], ['JUMP', 'SPACE'], ['FIRE', 'Z'], ['AIM / SCOPE', 'F'], ['RELOAD', 'X'], ['SWAP WEAPON', 'C'], ['RIFLE BUTT', 'V'], ['GRENADE', 'UP + DOWN'], ['ARMOUR ABILITY', 'Q'], ['KILLSTREAK', 'R'], ['START MENU', 'ENTER / ESC']];
-                const fists = [['1', 'LEFT PUNCH', 'Z'], ['2', 'RIGHT PUNCH', 'X'], ['3', 'LEFT KICK', 'C'], ['4', 'RIGHT KICK', 'V'], ['f', 'FORWARD', 'UP'], ['d', 'CROUCH', 'CTRL'], ['b', 'BACK / GUARD', 'DOWN'], ['1+2', 'THROW', 'Z + X'], ['b+1+3', 'PARRY', 'DOWN+Z+C'], ['any', 'AIR COMBO', 'ANY']];
+                const pad = PAD();
+                /* the prompts are whatever the player last touched: a DualShock has no Z, X or Ctrl on it */
+                const kit = pad
+                    ? [['MOVE', 'D-PAD'], ['TURN', 'D-PAD'], ['STRAFE', 'L1'], ['CROUCH', 'R1'], ['JUMP', 'L3'], ['FIRE', 'R2'], ['AIM / SCOPE', 'L2'], ['RELOAD', 'TRIANGLE'], ['SWAP WEAPON', 'CROSS'], ['RIFLE BUTT', 'CIRCLE'], ['GRENADE', 'UP + DOWN'], ['ARMOUR ABILITY', 'R3'], ['KILLSTREAK', 'CREATE'], ['START MENU', 'OPTIONS']]
+                    : [['MOVE', 'UP / DOWN'], ['TURN', 'LEFT / RIGHT'], ['STRAFE', 'SHIFT'], ['CROUCH', 'CTRL'], ['JUMP', 'SPACE'], ['FIRE', 'Z'], ['AIM / SCOPE', 'F'], ['RELOAD', 'X'], ['SWAP WEAPON', 'C'], ['RIFLE BUTT', 'V'], ['GRENADE', 'UP + DOWN'], ['ARMOUR ABILITY', 'Q'], ['KILLSTREAK', 'R'], ['START MENU', 'ENTER / ESC']];
+                const fists = pad
+                    ? [['1', 'LEFT PUNCH', 'SQUARE'], ['2', 'RIGHT PUNCH', 'TRIANGLE'], ['3', 'LEFT KICK', 'CROSS'], ['4', 'RIGHT KICK', 'CIRCLE'], ['f', 'FORWARD', 'D-PAD UP'], ['d', 'CROUCH', 'R1'], ['b', 'GUARD', 'D-PAD DOWN'], ['1+2', 'THROW', 'SQUARE+TRIANGLE'], ['b+1+3', 'PARRY', 'DOWN+SQ+CROSS'], ['any', 'AIR COMBO', 'ANY']]
+                    : [['1', 'LEFT PUNCH', 'Z'], ['2', 'RIGHT PUNCH', 'X'], ['3', 'LEFT KICK', 'C'], ['4', 'RIGHT KICK', 'V'], ['f', 'FORWARD', 'UP'], ['d', 'CROUCH', 'CTRL'], ['b', 'BACK / GUARD', 'DOWN'], ['1+2', 'THROW', 'Z + X'], ['b+1+3', 'PARRY', 'DOWN+Z+C'], ['any', 'AIR COMBO', 'ANY']];
+                fillText(g, pad ? 'PLAYSTATION PAD' : 'KEYBOARD', W - 16, 52, '#9fb0c8', 6, 'right');
                 fillText(g, 'SOLDIER', 20, 52, '#e8d9a8', 8);
                 kit.forEach((r, i) => { fillText(g, r[0], 20, 66 + i * 10, 'rgba(214,204,170,.86)', 7); fillText(g, r[1], 150, 66 + i * 10, '#fff', 7, 'right'); });
-                fillText(g, 'FISTS (UNARMED)', 186, 52, '#e8d9a8', 8);
+                fillText(g, 'FISTS', 186, 52, '#e8d9a8', 8);
                 fists.forEach((r, i) => { fillText(g, r[0], 186, 66 + i * 10, '#ffd24a', 7); fillText(g, r[1], 212, 66 + i * 10, 'rgba(214,204,170,.86)', 7); fillText(g, r[2], W - 12, 66 + i * 10, '#fff', 7, 'right'); });
-                fillText(g, 'With a weapon: Z fires, X reloads, C swaps, V butts.', W / 2, H - 26, 'rgba(200,196,178,.72)', 6, 'center');
             } else {
                 /* the move list: two panels, commands on the left, exactly the notation the engine reads */
                 for (const [head, ids, x] of [['PUNCHES', ['jab', 'hook', 'cross', 'upper', 'elbow', 'throw'], 16], ['KICKS', ['front', 'launcher', 'low', 'kick', 'sweep', 'parry'], 160]]) {
@@ -1184,7 +1191,7 @@
                 fillText(g, 'any button on an airborne target is the air combo', 16, 186, 'rgba(214,204,170,.8)', 7);
                 fillText(g, 'h high    m mid    l low    t throw', W / 2, 200, 'rgba(160,176,196,.8)', 6, 'center');
             }
-            fillText(g, (s.brief > 0 ? 'Z  START MISSION' : 'ENTER  RESUME') + '      LEFT / RIGHT  SWITCH TAB', W / 2, H - 9, 'rgba(206,198,172,.85)', 7, 'center');
+            fillText(g, (s.brief > 0 ? (PAD() ? 'SQUARE / R2  START MISSION' : 'Z  START MISSION') : (PAD() ? 'OPTIONS  RESUME' : 'ENTER  RESUME')) + (PAD() ? '      D-PAD  SWITCH TAB' : '      LEFT / RIGHT  SWITCH TAB'), W / 2, H - 9, 'rgba(206,198,172,.85)', 7, 'center');
         };
         const codHud = g => {
             const gn = armed() ? s.guns[s.w] : null, wp = gun();
@@ -1233,7 +1240,7 @@
                 fillText(g, '/ ' + (wp.reserve ? gn.reserve : '--'), W - 8, H - 7, '#a8a490', 8, 'right');
                 if (s.reload) { g.fillStyle = '#3a3c34'; g.fillRect(W - 114, H - 19, 44, 3); g.fillStyle = '#d8c89a'; g.fillRect(W - 114, H - 19, 44 * clamp(1 - s.reload / 60, 0, 1), 3); }
                 if (wp.overheat) { g.fillStyle = '#2a2a30'; g.fillRect(W - 114, H - 19, 44, 3); g.fillStyle = s.overheat > 0 ? '#ff6a3a' : '#5fd0ff'; g.fillRect(W - 114, H - 19, 44 * clamp((s.heat || 0) / 100, 0, 1), 3); }
-                if (gn.mag <= 0 && gn.reserve <= 0) fillText(g, 'NO AMMO  X RELOAD', W - 60, H - 39, '#ff7d58', 7, 'center');
+                if (gn.mag <= 0 && gn.reserve <= 0) fillText(g, PAD() ? 'NO AMMO  TRIANGLE RELOAD' : 'NO AMMO  X RELOAD', W - 60, H - 39, '#ff7d58', 7, 'center');
             }   /* no button legend on the HUD: the controls and the move book live in the start menu tabs */
             if (s.reload) fillText(g, 'RELOADING', W / 2, H - 42, '#e8d9a8', 8, 'center');
             milHud(g);
@@ -1645,15 +1652,18 @@
                 return { s, C, M, A_missions: A.MISSIONS, step(k) {
             if (s.status !== 'play') return;
             s.t = (s.t || 0) + 1;
-            /* the start menu: the mission card before the fight (tabs readable, fire starts it) and Enter during it */
+            /* a pad fills the same keys a keyboard does, so the console layout works in every build */
+            if (typeof navigator !== 'undefined' && navigator.getGamepads) A.pollPad(k);
+            /* the start menu: the mission card before the fight (tabs readable, fire starts it) and Enter/Options during it */
+            const menuKey = !!(k.Enter || k.Escape || k.start);
             if (s.brief > 0) {
                 s.brief--;
                 if (k.ArrowLeft && !s.lastTabL) s.tab = (s.tab + 2) % 3;
                 if (k.ArrowRight && !s.lastTabR) s.tab = (s.tab + 1) % 3;
                 s.lastTabL = !!k.ArrowLeft; s.lastTabR = !!k.ArrowRight;
-                if (!k.z) return; s.brief = 0;
+                if (!k.z && !k.start) return;
+                s.brief = 0; s.lastMenu = menuKey;
             }
-            const menuKey = !!(k.Enter || k.Escape || k.start);
             if (menuKey && !s.lastMenu) s.menu = s.menu ? 0 : 1;
             s.lastMenu = menuKey;
             if (s.menu) {
@@ -1714,7 +1724,7 @@
             /* the named areas of the mission, announced as you push into them (modern military shooter style set pieces) */
             if (!Z) { const ai = areaOf(s.x, s.y); if (ai !== s.area) { s.area = ai; const nm = (A.MISSIONS[mi].areas || [])[ai]; if (nm) say('AREA ' + (ai + 1) + ': ' + nm.toUpperCase(), 110); } }
             /* walk over a fallen weapon to pick it up */
-            for (let i = s.pickups.length - 1; i >= 0; i--) { const pk = s.pickups[i]; if (dist(s.x, s.y, pk.x, pk.y) < .75) { const W2 = wep(pk.id); s.guns.push({ id: pk.id, mag: W2.mag, reserve: W2.reserve }); s.w = s.guns.length - 1; s.pickups.splice(i, 1); s.score += 50; say('PICKED UP ' + W2.name.toUpperCase() + '  (C SWAP)', 140); } }
+            for (let i = s.pickups.length - 1; i >= 0; i--) { const pk = s.pickups[i]; if (dist(s.x, s.y, pk.x, pk.y) < .75) { const W2 = wep(pk.id); s.guns.push({ id: pk.id, mag: W2.mag, reserve: W2.reserve }); s.w = s.guns.length - 1; s.pickups.splice(i, 1); s.score += 50; say('PICKED UP ' + W2.name.toUpperCase() + (PAD() ? '  (CROSS SWAP)' : '  (C SWAP)'), 140); } }
             if (s.reload) { if (--s.reload === 0) { const g = s.guns[s.w], w = gun(), need = w.mag - g.mag, take = Math.min(need, g.reserve); g.mag += take; g.reserve -= take; } }
             const kx = !!k.x, kc = !!k.c, kv = !!(k.v || k.f || k.melee);
             if (kx && !s.lastX && armed()) reloadNow();
@@ -2850,10 +2860,41 @@ S3.create = (cfg, o = {}) => {
         try { ctx.putImageData(img, 0, 0); } catch (e) { return false; }
         return true;
     };
+    /* ---- a standard PlayStation / Xbox pad, read as the same keys a keyboard fills ----
+     * The engine only ever sees one `keys` object, so the studio preview, the exported page and the desktop build all get a
+     * pad from this one place. PlayStation layout, the Tekken default: Square 1 left punch, Triangle 2 right punch, Cross 3
+     * left kick, Circle 4 right kick, L1 strafe, R1 crouch (the d modifier), L2 aim, R2 fire, L3 jump, R3 armour ability,
+     * Create killstreak, Options the start menu, D-pad the directions. A.device remembers the last device used, so the
+     * start menu can print SQUARE and OPTIONS instead of Z and ENTER. */
+    A.device = 'kbd';
+    A.padMap = (p, k) => {
+        const b = i => !!(p && p.buttons && p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > .5));
+        const a = i => (p && p.axes && +p.axes[i]) || 0;
+        const m = {}; const set = (n, on) => { if (on) m[n] = true; };
+        set('ArrowLeft', a(0) < -.45 || b(14)); set('ArrowRight', a(0) > .45 || b(15));
+        set('ArrowUp', a(1) < -.45 || b(12)); set('ArrowDown', a(1) > .45 || b(13));
+        set('z', b(2) || b(7)); set('x', b(3)); set('c', b(0)); set('v', b(1));
+        set('Shift', b(4)); set('Control', b(5)); set('f', b(6));
+        set('Space', b(10)); set('q', b(11)); set('r', b(8));
+        set('Enter', b(9)); set('Start', b(9));
+        const prev = k.__pad;
+        if (prev) for (const n of Object.keys(prev)) if (!m[n]) k[n] = false;
+        for (const n of Object.keys(m)) k[n] = true;
+        k.__pad = m;
+        if (Object.keys(m).length) A.device = 'pad';
+        return m;
+    };
+    A.pollPad = k => {
+        try {
+            if (typeof navigator === 'undefined' || !navigator.getGamepads) return null;
+            const p = [...navigator.getGamepads()].filter(q => q && q.connected)[0];
+            return p ? A.padMap(p, k) : null;
+        } catch (e) { return null; }
+    };
     /* browser loop: A.play(canvas, mode, cfg, {keys}) */
     A.play = (canvas, mode, cfg, o = {}) => {
         canvas.width = W; canvas.height = H; const g = canvas.getContext('2d'), keys = o.keys || {}; let G = A.create(mode, cfg, { seed: o.seed }), acc = 0, last = performance.now(), raf = 0, stopped = false, zWas = false;
-        const pollPads = () => { try { const ps = (typeof navigator !== 'undefined' && navigator.getGamepads) ? [...navigator.getGamepads()].filter(p => p && p.connected) : []; if (!ps.length) { keys.gp = []; return; } const b = (p, i) => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > .5)); keys.gp = ps.slice(0, 4).map(p => ({ ax: Math.abs(p.axes[0]) > .25 ? p.axes[0] : (b(p, 15) ? 1 : b(p, 14) ? -1 : 0), gas: b(p, 0) || b(p, 7), brake: b(p, 1) || b(p, 6), item: b(p, 2) || b(p, 3) || b(p, 5), any: p.buttons.some(x => x.pressed) })); if (keys.gp[0] && keys.gp[0].any) { keys.z = keys.z || keys.gp[0].gas; } } catch (e) {} };
+        const pollPads = () => { try { const ps = (typeof navigator !== 'undefined' && navigator.getGamepads) ? [...navigator.getGamepads()].filter(p => p && p.connected) : []; if (!ps.length) { keys.gp = []; return; } const b = (p, i) => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > .5)); keys.gp = ps.slice(0, 4).map(p => ({ ax: Math.abs(p.axes[0]) > .25 ? p.axes[0] : (b(p, 15) ? 1 : b(p, 14) ? -1 : 0), gas: b(p, 0) || b(p, 7), brake: b(p, 1) || b(p, 6), item: b(p, 2) || b(p, 3) || b(p, 5), any: p.buttons.some(x => x.pressed) })); if (ps[0]) A.padMap(ps[0], keys); } catch (e) {} };
         /* one cached cinematic vignette over every arcade mode: cheap, and it keeps the play field focused */
         const overlay = (() => { try {
             if (typeof document === 'undefined') return null; const oc = document.createElement('canvas'); oc.width = W; oc.height = H; const og = oc.getContext('2d'); if (!og) return null;

@@ -602,3 +602,12 @@ and the start menu opens and switches tabs), `test_kit` 49/0, `test_skate_pro` 2
 rebuilt; frames rendered in the cloud browser and inspected (HUD without the legend, all three menu tabs). The N64 C
 engine was **not** changed: its pad has two attack buttons, so it keeps its own two-button book and pause-screen
 controls, and its `.z64` still cannot be rebuilt here.
+
+**Pad prompts (same day).** The owner pointed out that a PlayStation pad has no Z, X or Ctrl keys, so the controls tab
+was showing labels that do not exist on the device. `A.padMap(pad, keys)` in `ds/kit/nrarcade.js` turns a standard pad
+into the *same keys object* a keyboard fills — Square 1, Triangle 2, Cross 3, Circle 4 (the Tekken default), L1 strafe,
+R1 crouch (the d modifier), L2 aim, R2 fire, L3 jump, R3 armour ability, Create killstreak, Options the start menu,
+D-pad/left stick the directions — so the studio preview, `A.play`, the exported PC page (`nrpc.js`) and the desktop
+build all get the controller from one place (`A.pollPad` is called at the top of the military `step`). `A.device`
+remembers the last device used and the start menu, its footer and the ammo/pickup prompts print SQUARE / TRIANGLE /
+CROSS / CIRCLE / OPTIONS / D-PAD when a pad was the last thing touched (keyboard labels come back on a key press).

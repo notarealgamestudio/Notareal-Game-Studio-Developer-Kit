@@ -108,7 +108,8 @@ Monsters tab → **Ranch bench** plays it: pick a party slot, run drills, rest, 
 software, battle from Route 1's encounter table with the engine's odds, spark batteries, combine the
 first two party monsters, heal, and enter the current rank's tournament. The ledger shows week,
 gold, rank, wins, dex counts and retired monsters. The bench persists while the tab is open; **New
-run** starts over.
+run** starts over — except for the bestiary: the seen and caught marks are saved with the project, so a
+new run keeps every monster you have met and caught.
 
 All of it is stored in the project (`P.mon.care`) and travels in `.nrproj.json` saves. It is *not*
 packed into `NRGDATA1`, so cartridge builds are byte-for-byte the size they were (a test checks
@@ -354,10 +355,16 @@ Where the marks come from:
 
 The screen is model + view: `kit/nrmon_dex.js` holds `list`, `progress`, `status`, `mark`, `sync`, `find`,
 `entry` and a `verify` preflight; `editor/editor_mon.js` draws the cards. The roster it lists is
-`P.mon.monsters`, so an edit to a name, cryptid or entry is in the Dex tab on the next render. Only the marks
-are run state — like the party and the PC, a new run starts blank, while the bestiary itself is saved with the
-project and untouched by a new run. No cartridge gained this screen: the C engines carry the collection and
-battle game, and this one is the studio's playable bestiary.
+`P.mon.monsters`, so an edit to a name, cryptid or entry is in the Dex tab on the next render.
+
+The marks are player progress saved with the project in `P.mon.dex` (`{ seen: { species: 1 }, caught: {…} }`).
+A run is handed that same object by `NRMonCare.newRun`, so the battle, the ball, a spark, a combine and the
+PC all write into what the file saves: **New run** keeps the bestiary, and reopening a saved `.nrproj` (or the
+desktop program's project) restores it. An older file whose `P.mon.dex` is array-shaped, or an old live run
+that still holds marks of its own, is folded into the project notebook the first time it is read rather than
+lost. `NRMonDex.verify` reports how many marks are saved and warns if one points at a species that no longer
+exists. No cartridge gained this screen: the C engines carry the collection and battle game, and this one is
+the studio's playable bestiary.
 
 ## The world after the golden era
 

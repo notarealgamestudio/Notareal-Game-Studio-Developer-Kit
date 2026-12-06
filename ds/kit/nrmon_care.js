@@ -128,7 +128,9 @@
             party: [], box: [], retired: [], battery: {}, parts: {}, items: {}, software: [], tms: {},
             /* who the player has got to know, and who they are with (the romance layer) */
             love: { gyms: {}, meters: {}, partner: 0, asked: {}, met: false },
-            log: [], over: false, dex: { seen: {}, caught: {} }
+            log: [], over: false,
+            /* the bestiary notebook is saved with the project, not with this run: a new run keeps every mark */
+            dex: M.dexStore(P)
         };
         for (const b of cfg.batteries) run.battery[b.id] = 2;
         for (const p of cfg.parts.slice(0, 2)) run.parts[p.id] = 1;

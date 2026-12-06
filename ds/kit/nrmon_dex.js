@@ -5,9 +5,10 @@
  * module is what a player opens while playing: all 151 entries in one place, each with its number,
  * types, cryptid and field note, plus whether this run has seen it and whether it has caught it.
  *
- * The roster is project data (P.mon.monsters) and the marks are run state (run.dex), the same object
- * the battle and the ranch already write into. Nothing here is packed into the cartridge block: the
- * consoles read the species records themselves, and this is the studio's playable bestiary.
+ * The roster is project data (P.mon.monsters) and the marks are project data too (P.mon.dex): the same
+ * notebook every run writes into, so a sighting or a catch is saved with the file and survives a New
+ * run and a reload. Nothing here is packed into the cartridge block: the consoles read the species
+ * records themselves, and this is the studio's playable bestiary.
  *
  *   const run = NRMonCare.newRun(P, 7);
  *   NRMonDex.sync(P, run);                       // owning a monster marks it seen and caught
@@ -30,23 +31,11 @@
     const num = v => { const n = +v; return Number.isFinite(n) ? n : 0; };
     const typeName = t => ((D.TYPES[t] || {}).name || '');
 
-    /* the second face of the dex: seen / caught for this run, made safe for an old or odd run */
-    X.dex = function (run) {
-        if (!run || typeof run !== 'object') return { seen: {}, caught: {} };
-        let d = run.dex;
-        if (!d || typeof d !== 'object' || Array.isArray(d)) d = run.dex = { seen: {}, caught: {} };
-        for (const k of ['seen', 'caught']) {
-            const v = d[k];
-            if (Array.isArray(v)) {
-                const o = {};
-                for (const id of v) if (num(id) > 0) o[num(id)] = 1;
-                d[k] = o;
-            } else if (!v || typeof v !== 'object') d[k] = {};
-        }
-        return d;
-    };
+    /* the second face of the dex: seen / caught saved with the project, made safe for an old file.
+       A run shares this object, so the battle and the ranch write into what the project saves. */
+    X.dex = function (P, run) { return M.dexStore(P, run); };
     X.status = function (P, run, id) {
-        const d = X.dex(run), k = num(id);
+        const d = X.dex(P, run), k = num(id);
         return d.caught[k] ? 'caught' : d.seen[k] ? 'seen' : 'unknown';
     };
     /* record a sighting or a catch; a catch always counts as seen */
@@ -54,7 +43,7 @@
         const k = num(id), m = M.normalize(P);
         if (!k || !m.monsters.some(s => s.id === k)) return { ok: false, reason: 'There is no species ' + id + ' in this dex.' };
         if (how !== 'seen' && how !== 'caught') return { ok: false, reason: 'A dex mark is either seen or caught.' };
-        const d = X.dex(run), before = X.status(P, run, k);
+        const d = X.dex(P, run), before = X.status(P, run, k);
         d.seen[k] = 1;
         if (how === 'caught') d.caught[k] = 1;
         return { ok: true, status: how, was: before };
@@ -62,7 +51,7 @@
     /* owning a monster means it is in the dex: the starter, a ball catch, a spark, a combine, a withdrawal */
     X.sync = function (P, run) {
         if (!run || typeof run !== 'object') return { newly: 0, owned: 0 };
-        const d = X.dex(run), before = Object.keys(d.caught).length, owned = new Set();
+        const d = X.dex(P, run), before = Object.keys(d.caught).length, owned = new Set();
         const add = mon => { if (mon && num(mon.species) > 0) owned.add(num(mon.species)); };
         for (const mon of (run.party || [])) add(mon);
         for (const mon of (run.box || [])) add(mon);
@@ -71,7 +60,7 @@
         return { newly: Object.keys(d.caught).length - before, owned: owned.size };
     };
     X.progress = function (P, run) {
-        const d = X.dex(run), m = M.normalize(P), total = m.monsters.length;
+        const d = X.dex(P, run), m = M.normalize(P), total = m.monsters.length;
         let seen = 0, caught = 0;
         for (const s of m.monsters) {
             if (d.seen[s.id]) seen++;
@@ -82,7 +71,7 @@
     /* every entry, or the ones a filter and a search leave; the entry carries the species itself so a
        screen can draw the same monster the rest of the studio draws */
     X.list = function (P, run, opts) {
-        const o = opts || {}, m = M.normalize(P), d = X.dex(run);
+        const o = opts || {}, m = M.normalize(P), d = X.dex(P, run);
         const filter = X.FILTERS.indexOf(o.filter) >= 0 ? o.filter : 'all';
         const words = String(o.q || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
         const out = [];
@@ -125,6 +114,13 @@
         const names = m.monsters.map(s => s.name);
         const dupes = names.filter((n, i) => names.indexOf(n) !== i);
         add('names', 'Dex names are unique', dupes.length ? 'fail' : 'pass', dupes.length ? 'Repeated: ' + dupes.join(', ') : 'No two entries share a name.');
+        /* the marks are player progress in P.mon.dex, so a saved file carries the bestiary */
+        const d = M.dexStore(P), seen = Object.keys(d.seen).length, caught = Object.keys(d.caught).length;
+        const stale = Object.keys(d.seen).concat(Object.keys(d.caught)).map(Number).filter(n => !m.monsters.some(s => s.id === n));
+        add('saved', 'Seen and caught are saved with the project', 'pass',
+            seen + ' seen and ' + caught + ' caught in P.mon.dex, so a New run and a reload of the file keep them.');
+        add('marks', 'Every saved mark is a species in this dex', stale.length ? 'warn' : 'pass',
+            stale.length ? 'Marks with no species: ' + stale.join(', ') : 'All ' + seen + ' marks point at a numbered entry.');
         return { ok: !out.some(c => c.status === 'fail'), checks: out };
     };
 

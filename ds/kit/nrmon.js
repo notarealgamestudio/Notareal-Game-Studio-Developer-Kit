@@ -144,8 +144,39 @@
             romance: M.romanceDefaults(),
             /* the history of the world: the golden era, the war, Link Co. and Team Warhead */
             lore: M.loreDefaults(),
+            /* the bestiary notebook: who the player has met and caught. This is player progress saved with
+               the project, not with a run, so the Dex survives a New run and a reload of the file. */
+            dex: M.dexDefaults(),
             flags: { crests: 0, badges: 0, seen: {}, caught: {} }
         }, over || {});
+    };
+    /* the dex notebook is project data (P.mon.dex): { seen: {species: 1}, caught: {species: 1} } */
+    M.dexDefaults = function () { return { seen: {}, caught: {} }; };
+    /* the one notebook every run and every screen reads. A run is handed the same object, so a battle, a
+       catch, a spark or a combine writes straight into what the project saves. Marks held only by an old
+       live run (from before they moved into the project) are folded in instead of lost. */
+    M.dexStore = function (P, run) {
+        const m = M.normalize(P);
+        let d = m.dex;
+        if (!d || typeof d !== 'object' || Array.isArray(d)) d = m.dex = M.dexDefaults();
+        for (const k of ['seen', 'caught']) {
+            const v = d[k];
+            if (Array.isArray(v)) {
+                const o = {};
+                for (const id of v) { const n = +id; if (n > 0) o[n] = 1; }
+                d[k] = o;
+            } else if (!v || typeof v !== 'object') d[k] = {};
+        }
+        if (run && run.dex && run.dex !== d) {
+            for (const k of ['seen', 'caught']) {
+                const from = run.dex[k];
+                if (!from) continue;
+                const ids = Array.isArray(from) ? from : Object.keys(from);
+                for (const id of ids) { const n = +id; if (n > 0 && (Array.isArray(from) || from[id])) d[k][n] = 1; }
+            }
+        }
+        if (run && typeof run === 'object') run.dex = d;
+        return d;
     };
     /* P.mon may be missing or older than the data file: fill in what is absent without overwriting edits */
     M.normalize = function (P) {

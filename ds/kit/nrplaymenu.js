@@ -15,6 +15,9 @@
  *   screen.back() / toTitle()             -> leave a page / return to the title
  *   screen.scene                          -> 'title' | 'menu' | 'story' | 'help' | 'credits' | 'info' | 'pause' | 'loading' | 'game'
  *
+ * P.menu.look picks the window: 'pokemon' (the default cream handheld window with a ▶ cursor, as the
+ * monster games draw their start menu) or 'studio' (the dark gold window this shell used before).
+ *
  * opts: { w, h, controls, hint, onPlay, onRestart, onQuit }
  *   onPlay may be async: the screen shows LOADING until screen.begin() is called.
  */
@@ -99,13 +102,44 @@
         g.strokeRect(Math.round(x) + .5, Math.round(y) + .5, Math.round(w) - 1, Math.round(h) - 1);
         g.fillStyle = GOLD; g.fillRect(x, y, 2, h);
     }
+    /* The handheld menu window: a cream box with a dark rounded frame and a bevelled inner line, the way the
+       monster games draw their start menu. Rows are dark ink, and the chosen row wears a ▶ cursor. */
+    function windowPath(g, x, y, w, h, r) {
+        r = Math.max(0, Math.min(r, w / 2, h / 2));
+        g.beginPath();
+        g.moveTo(x + r, y);
+        g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+        g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+        g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y);
+        g.closePath();
+    }
+    function pocket(g, x, y, w, h) {
+        x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+        const r = Math.max(2, Math.min(5, Math.round(w * .03)));
+        g.save();
+        g.fillStyle = 'rgba(3,5,14,.45)'; windowPath(g, x + 3, y + 4, w, h, r); g.fill();
+        g.fillStyle = '#20222c'; windowPath(g, x, y, w, h, r); g.fill();
+        g.fillStyle = '#f7f6e6'; windowPath(g, x + 3, y + 3, w - 6, h - 6, Math.max(1, r - 1)); g.fill();
+        g.strokeStyle = '#d3cfae'; g.lineWidth = 1;
+        windowPath(g, x + 6.5, y + 6.5, w - 13, h - 13, Math.max(1, r - 2)); g.stroke();
+        g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(x + 10, y + 4, Math.max(0, w - 20), 1);
+        g.restore();
+    }
+    function arrow(g, x, y, size, color) {
+        g.fillStyle = color || '#2b2c36';
+        g.beginPath();
+        g.moveTo(x, y - size * .62); g.lineTo(x + size, y); g.lineTo(x, y + size * .62);
+        g.closePath(); g.fill();
+    }
 
     S.create = (P, opts) => {
         opts = opts || {};
         const W = opts.w || 320, H = opts.h || 240;
         const M = lib();
+        const look = (P && P.menu && P.menu.look === 'studio') ? 'studio' : 'pokemon';
         const st = {
-            scene: 'title', sel: 0, t: 0, prev: {}, item: null, returnTo: '', message: '', mouse: -1, optSel: 0, page: 0,
+            scene: 'title', sel: 0, t: 0, prev: {}, item: null, returnTo: '', message: '', mouse: -1, optSel: 0, page: 0, look,
             items: S.items(P), title: (opts.title || (P && P.meta && P.meta.title) || 'Untitled game'),
             tagline: (P && P.meta && P.meta.tagline) || '',
             options: M ? M.options(P) : { difficulty: 'normal' },
@@ -255,11 +289,17 @@
         function drawMenu(g) {
             backdrop(g, true);
             text(g, fit(g, st.title, W - 40), W / 2, 28, 13, GOLD, 'center');
-            const r = menuRect(); panel(g, r.x, r.y, r.w, r.h);
+            const r = menuRect();
+            if (st.look === 'pokemon') pocket(g, r.x, r.y, r.w, r.h); else panel(g, r.x, r.y, r.w, r.h);
             st.items.forEach((it, i) => {
                 const y = r.y + 27 + i * 17, on = i === (st.mouse >= 0 ? st.mouse : st.sel);
-                if (on) { g.fillStyle = 'rgba(240,207,114,.13)'; g.fillRect(r.x + 7, y - 11, r.w - 14, 15); text(g, '▶', r.x + 11, y, 10, GOLD); }
-                text(g, fit(g, it.label, r.w - 40), r.x + 25, y, 10, on ? INK : DIM);
+                if (st.look === 'pokemon') {
+                    if (on) { g.fillStyle = '#e6e3c6'; g.fillRect(r.x + 8, y - 12, r.w - 16, 17); arrow(g, r.x + 13, y - 4, 7, '#2b2c36'); }
+                    text(g, fit(g, it.label, r.w - 52), r.x + 26, y, 10, on ? '#1e1f28' : '#55565f');
+                } else {
+                    if (on) { g.fillStyle = 'rgba(240,207,114,.13)'; g.fillRect(r.x + 7, y - 11, r.w - 14, 15); text(g, '▶', r.x + 11, y, 10, GOLD); }
+                    text(g, fit(g, it.label, r.w - 40), r.x + 25, y, 10, on ? INK : DIM);
+                }
             });
             text(g, '↑ ↓  CHOOSE      ENTER  SELECT      ESC  BACK', W / 2, H - 22, 8, DIM, 'center');
             if (st.message) text(g, fit(g, st.message, W - 20), W / 2, H - 8, 8, RED, 'center');
@@ -307,12 +347,17 @@
             g.fillStyle = 'rgba(2,4,12,.74)'; g.fillRect(0, 0, W, H);
             const list = pauseItems(), w = Math.min(W - 50, 190), h = list.length * 17 + 44;
             const r = { x: (W - w) / 2, y: (H - h) / 2, w, h };
-            panel(g, r.x, r.y, r.w, r.h);
-            text(g, 'PAUSED', W / 2, r.y + 20, 12, GOLD, 'center');
+            if (st.look === 'pokemon') pocket(g, r.x, r.y, r.w, r.h); else panel(g, r.x, r.y, r.w, r.h);
+            text(g, 'PAUSED', W / 2, r.y + 20, 12, st.look === 'pokemon' ? '#3a3b46' : GOLD, 'center');
             list.forEach((it, i) => {
                 const y = r.y + 40 + i * 17, on = i === (st.mouse >= 0 ? st.mouse : st.sel);
-                if (on) { g.fillStyle = 'rgba(240,207,114,.13)'; g.fillRect(r.x + 7, y - 11, r.w - 14, 15); text(g, '▶', r.x + 11, y, 10, GOLD); }
-                text(g, it.label, r.x + 25, y, 10, on ? INK : DIM);
+                if (st.look === 'pokemon') {
+                    if (on) { g.fillStyle = '#e6e3c6'; g.fillRect(r.x + 8, y - 12, r.w - 16, 17); arrow(g, r.x + 13, y - 4, 7, '#2b2c36'); }
+                    text(g, fit(g, it.label, r.w - 52), r.x + 26, y, 10, on ? '#1e1f28' : '#55565f');
+                } else {
+                    if (on) { g.fillStyle = 'rgba(240,207,114,.13)'; g.fillRect(r.x + 7, y - 11, r.w - 14, 15); text(g, '▶', r.x + 11, y, 10, GOLD); }
+                    text(g, it.label, r.x + 25, y, 10, on ? INK : DIM);
+                }
             });
             text(g, 'ESC  RESUME      ENTER  SELECT', W / 2, H - 10, 8, DIM, 'center');
         }

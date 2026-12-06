@@ -115,3 +115,38 @@ Start: about 6 fps. Now: about 21 fps at the spawn view. What mattered, in order
 - No PSX build.
 - **The `.z64` in this repo predates the 5 December 2026 model/HUD/arsenal/melee rewrite.** That pass was verified on the PC host only (all four missions cleared by the bot, screenshots inspected), because this machine has no libdragon or ARM toolchain. Rebuild with `make -B N64_INST=/opt/libdragon` in `engine/bmac64/n64` on a machine that has it before anyone plays it on the emulator or hardware.
 - Character cost went up with the detail (spawn view ~185 polygons before, ~363 with three close characters). Frame rate in the emulator was not measured for the new models.
+
+## 7. Detail pass: hands, weapon feel and battlefield dressing (6 December 2026)
+
+The owner asked for the graphics and movement to be as true to Call of Duty, Halo and Tekken as the engine can
+manage. This pass touched the studio engine (`ds/kit/nrarcade.js`, the playable PC/browser build) and mirrored it
+here in C. Both are source changes; see the gap about the ROM at the end.
+
+- **Unarmed is now a real first-person fight.** When Bmac has no weapon the studio view draws two gloved fists on
+  tapered sleeves with an elbow, wrist wrap and knuckle band, in his own uniform colours. Each strike in
+  `A.MELEE` has a target pose: the jab and straight shoot the lead fist across the screen, the hook swings it wide,
+  the elbow drives it in, the uppercut and finisher rise through the middle, the suplex pulls both hands in, and
+  the roundhouse / sweep / knee / knee-launcher bring a boot up from the bottom of the frame. A swing arc and a
+  small impact star show the blow landing. The N64 build draws the same overlay above its bottom HUD.
+- **Hits have weight.** A landed strike freezes the world for a few frames (`hitStop`), spawns impact sparks at the
+  body, adds a rising damage number and accumulates combo damage for the HUD. Launched enemies now have a real
+  arc: `air` / `airMax` set the height, the figure rises and hangs, tucks its legs and flails its arms, and its
+  ground shadow shrinks under it. Flinch lean, stun stagger and a guard's baton swing are per-entity animations,
+  and each soldier's gait phase advances only while it is actually walking.
+- **Weapon feel.** The view model kicks back on every shot (`viewRecoil`), the magazine drops out and back in
+  during a reload, muzzle smoke puffs and brass fly, the 3D soldiers' rifles kick and smoke when they fire, and the
+  silhouettes are distinct: MA5B with its on-gun teal ammo counter, BR55 with an optic, needler crystals, a plasma
+  coil that glows hotter as it heats, rocket tubes, and the energy sword's two prongs.
+- **Battlefield dressing.** Craters, sandbag lines, fuel drums, ammo crates, rubble and a blinking antenna are
+  placed deterministically in open cells; smoke columns sit on the horizon and a transport orbits overhead. The
+  sky is the graded CoD one (low sun, haze, dust) already used by the studio page.
+- **Editable on screen.** Arcade → Modern military shooter now exposes a *Game feel* row: animation speed, view
+  recoil and impact stop, with *Arcade punch* and *Heavy simulation* presets. The strike table, arsenal table and
+  combo rules were already editable there; every new number is saved with the project.
+
+Cost: props and dressing are one-off static geometry (~600-700 triangles worst case), the extra per-hit particles
+are capped, and the hand overlay is 2D over the frame, so the N64 polygon budget is essentially unchanged.
+`host.c` still clears all four missions with the bot (same frames and scores as before the pass).
+
+**Still a source change only.** The checked-in `.z64` predates this pass; this machine has no libdragon / ARM
+toolchain, so the ROM was not rebuilt. Rebuild with `make -B N64_INST=/opt/libdragon` in `engine/bmac64/n64`.

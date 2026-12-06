@@ -298,4 +298,29 @@ static void line2(int x0, int y0, int x1, int y1, u16 c)
     int dx = x1 > x0 ? x1 - x0 : x0 - x1, dy = y1 > y0 ? y1 - y0 : y0 - y1, sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx - dy;
     for (int n = 0; n < 400; n++) { put(x0, y0, c); if (x0 == x1 && y0 == y1) break; int e2 = 2 * e; if (e2 > -dy) { e -= dy; x0 += sx; } if (e2 < dx) { e += dx; y0 += sy; } }
 }
+/* filled polygon in screen pixels (the HUD hands: gloves, sleeves and boots are octagons and tapered quads).
+ * Convex shapes only, scanline from the top of the shape to the bottom, so it costs a few adds a row. */
+static void fillpoly2(const int *xs, const int *ys, int n, u16 c0)
+{
+    pix_t c = TOPIX(c0);
+    int y0 = ys[0], y1 = ys[0];
+    for (int i = 1; i < n; i++) { if (ys[i] < y0) y0 = ys[i]; if (ys[i] > y1) y1 = ys[i]; }
+    if (y0 < 0) y0 = 0; if (y1 >= SH) y1 = SH - 1;
+    for (int y = y0; y <= y1; y++)
+    {
+        int lo = 0x7FFF, hi = -0x7FFF;
+        for (int i = 0; i < n; i++)
+        {
+            int j = i + 1 == n ? 0 : i + 1, ya = ys[i], yb = ys[j];
+            if (ya == yb) continue;
+            if (y < (ya < yb ? ya : yb) || y > (ya > yb ? ya : yb)) continue;
+            int x = xs[i] + (int)(((long)(xs[j] - xs[i]) * (y - ya)) / (yb - ya));
+            if (x < lo) lo = x; if (x > hi) hi = x;
+        }
+        if (hi < lo) continue;
+        if (lo < 0) lo = 0; if (hi >= SW) hi = SW - 1;
+        pix_t *d = fb + y * SW;
+        for (int x = lo; x <= hi; x++) d[x] = c;
+    }
+}
 #endif

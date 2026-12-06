@@ -558,3 +558,23 @@ in a list; do not build it.
 - [ ] Any `NRGDATA1` patch used the 65536-capacity copy (§2.2).
 - [ ] New browser-safe `ds/kit/` modules are in `build_editor.py` (§3) and `test_kit.js` passes.
 - [ ] You can name every check you ran, and every check you did not. Do not upgrade "it compiled" to "it works".
+
+### 4d. Bmac Goes to War — hands, weapon feel and battlefield detail (6 Dec 2026)
+
+Follow-up to §4c, after the owner asked for a true Call of Duty / Halo / Tekken fusion. In `ds/kit/nrarcade.js`
+(and mirrored in `ds/engine/bmac64/source`):
+
+- first-person **gloved fists** for the unarmed game, one pose per strike in `A.MELEE` (jab, straight, hook, elbow,
+  uppercut, suplex, low kick, roundhouse/sweep boot, juggle, finisher), plus a guard stance;
+- **impact stop**, sparks, rising damage numbers and combo damage on a landed blow; launched bodies now rise on a
+  real arc and flail instead of standing on the ground;
+- **weapon feel**: view-model recoil, reload dip with a falling magazine, muzzle smoke, on-gun MA5B ammo counter,
+  distinct BR55 / needler / plasma / sword silhouettes; enemies' rifles kick and smoke too;
+- **battlefield dressing**: craters, sandbags, drums, crates, rubble, a blinking antenna, horizon smoke and a
+  patrolling transport;
+- new editable knobs `animSpeed`, `viewRecoil`, `hitStop` in Arcade → military → *Game feel* (presets too).
+
+Checks: `test_bmac` 31 pass / 0 fail, `test_kit` 49/0, `test_skate_pro` 24/0; studio page and desktop bundle
+rebuilt from the same sources; frames rendered in the cloud browser and inspected (unarmed guard, jab, airborne
+uppercut, MA5B firing, sword). The N64 `.z64` was **not** rebuilt here (no libdragon/ARM toolchain); the C host
+build clears all four missions with the bot.

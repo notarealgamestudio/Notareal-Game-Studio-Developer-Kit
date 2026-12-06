@@ -117,6 +117,31 @@ t('the DS skater can reach a campaign level\'s quarter pipes', (() => {
     return /if \(sz < -\(AZ - 1\.2f\)\) sz = -\(AZ - 1\.2f\); if \(sz > AZ - 1\.2f\) sz = AZ - 1\.2f;/.test(c);
 })());
 
+/* The shipping .nds is patched into the prebuilt DS engine template (engine/skate3d/nr_skate3d.nds, built at
+   34c3256c), and that binary's movement code still clamps the skater to |z| <= 15 m - the AZ - 1.2f clamp above is
+   only in the C source, which this machine cannot assemble into a ROM. A wall ramp at AZ - 2.2 m = 31.8 m is
+   therefore decoration on a DS, so every neighbourhood also carries one tall steep spine inside the band: ride up
+   it, the ground stops rising at the top, and the engine's ramp launch throws the skater. */
+const BAND = 14.6;                                        /* 15 m clamp, less the run-up so the top is comfortably reachable */
+t('every neighbourhood has a launch ramp the DS can reach', (() => {
+    const L = NR.skateLevels(P());
+    return L.every(l => (l.ramps || []).some(r => r.h >= 2.5 && Math.abs(r.z) <= BAND));
+})());
+t('the launch ramp is steep enough for the ramp launch', (() => {
+    const L = NR.skateLevels(P());
+    return L.every(l => (l.ramps || []).some(r => r.h >= 2.5 && r.h / r.hd >= 0.6));
+})());
+t('the launch ramp is written into the campaign record', (() => {
+    const p = P(), L = NR.skateLevels(p)[0], i = L.ramps.findIndex(r => r.h >= 2.5), r0 = 120 + i * 10;
+    const out = NR.buildDSSkate(p), { secs } = sections(out.block), o = secs.SKLV.at + 4 + 28, b = out.block;
+    return i >= 0 && b[o + r0 + 4] === Math.round(L.ramps[i].hw * 10) && b[o + r0 + 5] === Math.round(L.ramps[i].hd * 10)
+        && b[o + r0 + 6] === Math.round(L.ramps[i].h * 10) && b[o + r0 + 7] === L.ramps[i].kind;
+})());
+t('the launch ramp is a spine, the shape the DS launch code expects', (() => {
+    const L = NR.skateLevels(P());
+    return L.every(l => (l.ramps || []).some(r => r.h >= 2.5 && r.kind === 0));
+})());
+
 console.log('skate campaign levels: ' + ok + ' passed, ' + bad + ' failed so far');
 
 /* the editor side: the panel exists, is built into the page, and is mounted in both places a person looks */

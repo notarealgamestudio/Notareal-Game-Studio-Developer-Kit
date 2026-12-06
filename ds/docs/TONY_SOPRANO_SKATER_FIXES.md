@@ -141,3 +141,43 @@ Riding up the `±z` walls now launches, the coping can be ground, grabs/flips/sp
 Checked: `test_skate_levels` (the three levels carry `qh: 2.2`, the value reaches the park record as 22, and the DS clamp follows `AZ`), plus `test_skate64`, `test_skate_pro`, `test_fixes`, `test_kit`, `test_capabilities`, `test_build_stamp` and `test_tools`. Both campaign ROMs were rebuilt with `tools/build_soprano.js` and verified by `NRVerify`.
 
 Not checked: no DS emulator or N64 emulator here, so nobody has actually skated the new quarter pipes - the build is verified as a ROM, not as played gameplay. The rebuilt `.nds` is patched from the **prebuilt** engine, which still contains the old ±15 m clamp: the quarter pipes are drawn in it but only reachable once `engine/skate3d` is rebuilt with the one-line fix above (needs the BlocksDS/ARM toolchain). The `.z64` picks up the new data and its engine has no clamp, so the N64 campaign is the one to try.
+
+## Follow-up 6 (2026-12-05): a launch ramp the shipping DS ROM can actually reach
+
+Follow-up 5 was honest about its limit and the limit bit: the `.nds` is patched into the **prebuilt** DS engine
+(`engine/skate3d/nr_skate3d.nds`, built at `34c3256c`), and that binary still has the literal `sz ∈ ±15 m` clamp. The
+`AZ - 1.2 m` clamp is only in the C source, which cannot be assembled here, so on the shipping DS ROM the quarter
+pipes were drawn at `±31.8 m` and unreachable - a player saw a transition at the far end and hit an invisible wall
+15 m from the middle.
+
+The fix is data only, and works on both ROMs because it does not touch the quarter pipes or the arena:
+
+| level | ramp added (replacing its out-of-reach kicker) | where |
+| --- | --- | --- |
+| North Caldwell | `h 2.8`, `hd 3.6`, `hw 6`, kind 0 (spine) | `z 12` |
+| Satriale's | `h 2.8`, `hd 3.6`, `hw 5.5` | `z 12` |
+| Bada Bing | `h 2.8`, `hd 3.6`, `hw 6` | `z -12` |
+| Waste Management | `h 2.8`, `hd 3.6`, `hw 5.5` | `z 12` |
+
+Each neighbourhood already had four ramps and the park record holds four, so the tall one replaces the kicker that sat
+furthest out (North Caldwell `z 16`, Satriale's `z 22`, Bada Bing `z -20`) or was raised in place (Waste Management
+`z 12`, `h 1.4` → `2.8`). A kind 0 ramp is `h * (1 - |dz| / hd)` - a spine you ride up from either side - and the
+engine's ramp launch fires when the ground stops rising at the top: `vy = 0.05 + lastrise * 2 + spd * 0.25`. At the
+top speed (0.17 m/frame) the 0.78 slope gives `lastrise 0.13` and `vy 0.36`, about 65 frames of air peaking 5.8 m
+above the 2.8 m top; at half speed it is still 48 frames and 3.2 m up. `|z| + the run-up` stays inside the 15 m band,
+so nothing about it depends on the C clamp fix.
+
+The quarter pipes stay exactly as they were (`qh 2.2 / 2.2 / 3.0 / 2.2`, arena `az 34`), so the N64 keeps its wall
+ramps and gains the launch ramp; the DS gains a vert-height launch it can reach today. On the DS the spine is a
+kicker, not a wall: it does not set the engine's `vert` flag, so there are no vert-air bonuses or lip stalls on it -
+those still need the rebuilt engine.
+
+Checked: `test_skate_levels` (42/42; four new tests: every level has a ramp at least 2.5 m tall inside the 15 m band,
+its slope is at least 0.6, it is kind 0, and its bytes reach the campaign record), the built `.nds` and `.z64` read
+back with the ramp at `[0,12 hw6 hd3.6 h2.8 k0]` and the same `qh` values as before, plus `test_skate64`,
+`test_skate_pro`, `test_bmac`, `test_fixes`, `test_kit`, `test_capabilities`, `test_tools` and `test_build_stamp`
+after rebuilding the studio page.
+
+Not checked: no DS or N64 emulator here, so nobody has ridden the new ramp; the launch figures above are the engine's
+own arithmetic applied to the shipped numbers, not gameplay. The DS ROM still cannot show a true quarter pipe until
+`engine/skate3d` is rebuilt with the clamp fix (BlocksDS/ARM, absent here).

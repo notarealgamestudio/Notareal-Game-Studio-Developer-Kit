@@ -1448,8 +1448,8 @@ static void screen_draw(void)
     if (gs == GS_TITLE)
     {
         stage(0, 7, (float)st_t, 1); txt_c(SW / 2, 10, "BMAC", C_YEL, 6); txt_c(SW / 2, 62, "GOES TO WAR", C_WHITE, 3);
-        static const char *items[4] = { "NEW GAME", "MISSIONS", "MOVE LIST", "CONTROLS" }; panel(70, 120, 180, 84);
-        for (int i = 0; i < 4; i++) { snprintf(b, sizeof b, "%s %s", i == menu_sel ? ">" : " ", items[i]); txt(92, 129 + i * 18, b, i == menu_sel ? C_YEL : C_GRAY, 2); }
+        static const char *items[4] = { "NEW GAME", "MISSIONS", "MOVE LIST", "CONTROLS" }; panel(50, 110, 220, 110);
+        for (int i = 0; i < 4; i++) { snprintf(b, sizeof b, "%s %s", i == menu_sel ? ">" : " ", items[i]); txt(66, 120 + i * 25, b, i == menu_sel ? C_YEL : C_GRAY, 2); }
         txt_c(SW / 2, 214, "A NOTAREAL GAME STUDIO GAME", C_GRAY, 1); if (blink) txt_c(SW / 2, 226, "PRESS START", C_WHITE, 1);
     }
     else if (gs == GS_PROLOGUE) { stage(0, 7, (float)st_t, 0); panel(4, 98, 312, 138); draw_lines(STORY_PROLOGUE, STORY_PROLOGUE_N, 8, 103, 9, C_WHITE); if (blink) txt(260, 226, "START", C_YEL, 1); }
@@ -1478,10 +1478,10 @@ static void screen_draw(void)
         txt_c(SW / 2, 176, MISSIONS[menu_sel].brief, C_CYAN, 1);
     }
     else if (gs == GS_CONTROLS) { stage(0, 3, (float)st_t, 0); panel(10, 14, 300, 196); txt_c(SW / 2, 18, "CONTROLS", C_YEL, 2); draw_lines(CONTROLS, 19, 24, 40, 9, C_WHITE); }
-    else if (gs == GS_MOVEBOOK) { stage(0, 3, (float)st_t, 0); panel(4, 26, 312, 194); txt_c(SW / 2, 30, "MOVE LIST", C_YEL, 2); draw_movebook(48); }
+    else if (gs == GS_MOVEBOOK) { stage(0, 3, (float)st_t, 0); panel(4, 24, 312, 208); txt_c(SW / 2, 28, "MOVE LIST", C_YEL, 2); draw_movebook(50); }
     else if (gs == GS_PAUSE)
     {
-        panel(4, 20, 312, 200); txt_c(SW / 2, 24, "START MENU", C_YEL, 1); draw_tabs(40);
+        rect(4, 14, 312, 222, RGB15(3, 3, 7)); txt_c(SW / 2, 18, "START MENU", C_YEL, 1); draw_tabs(36);
         if (menu_tab == 0)
         {
             const MissionDef *m = &MISSIONS[mi_cur];
@@ -1494,8 +1494,8 @@ static void screen_draw(void)
             snprintf(b, sizeof b, "HP %d   SCORE %d   HOSTILES %d", p_hp, p_score, count_alive()); txt(14, 140, b, C_WHITE, 1);
         }
         else if (menu_tab == 1) draw_lines(CONTROLS, 19, 12, 54, 9, C_WHITE);
-        else draw_movebook(58);
-        txt_c(SW / 2, 224, "START RESUME   D-PAD SWITCH TAB   A QUIT", C_CYAN, 1);
+        else draw_movebook(48);
+        txt_c(SW / 2, 226, "START RESUME   D-PAD SWITCH TAB   A QUIT", C_CYAN, 1);
     }
 }
 static void begin_mission(void) { start_mission(mi_cur); apply_theme(mi_cur); play_camera(1); goto_state(GS_PLAY); g_donewait = 0; g_overwait = 0; say(MISSIONS[mi_cur].brief, 0); }

@@ -520,5 +520,33 @@ t('parry, sweep, low kick and suplex are real moves', () => {
     ok(r2.s.strikeId === 'sweep' && r2.s.en[0].air > 0, 'Down+X is the leg sweep, knockdown/air ' + r2.s.en[0].air);
 });
 
+t('a hit has weight: impact stop, damage numbers and airborne bodies (game feel)', () => {
+    const r2 = fresh({ ability: 'none', killstreaks: 0, melee: { jab: { dmg: 1.2 } } });
+    r2.s.en = [Object.assign(ahead(r2.g, 1.4), { hp: 9999, type: 'soldier', cd: 1e9, air: 0, airMax: 0 })];
+    r2.g.step({ z: true });
+    ok(r2.s.hitStop > 0, 'the blow freezes the world for a few frames, got ' + r2.s.hitStop);
+    ok(r2.s.float.length > 0 && r2.s.float[0].v > 0, 'a damage number rises off the target');
+    const z0 = r2.s.float[0].z; let n = 0; while (r2.s.hitStop > 0 && n++ < 12) r2.g.step({});
+    r2.g.step({});
+    ok(r2.s.float.length && r2.s.float[0].z > z0, 'and it keeps rising while the fight goes on');
+    let guard = 0; while (r2.s.strike > 0 && guard++ < 60) r2.g.step({});
+    r2.g.step({ ArrowUp: true, z: true });
+    ok(r2.s.strikeId === 'upper', 'Up+Z is the uppercut launcher, got ' + r2.s.strikeId);
+    ok(r2.s.en[0].air > 0 && r2.s.en[0].airMax > 0, 'the target is airborne with a known arc height');
+    ok(r2.s.comboDmg > 0, 'the HUD has the combo damage to show, got ' + r2.s.comboDmg);
+    ok(r2.s.recoil === 0, 'a punch does not kick the gun view model');
+});
+
+t('weapon feel knobs are real settings, not labels', () => {
+    const r2 = fresh({ ability: 'none', killstreaks: 0, animSpeed: 1.6, viewRecoil: 2, hitStop: 2 });
+    r2.s.guns = [{ id: 'rifle', mag: 60, reserve: 240 }]; r2.s.w = 0;
+    r2.g.step({ z: true });
+    ok(r2.s.recoil > 0, 'firing kicks the view model, got ' + r2.s.recoil);
+    const up = fresh({ ability: 'none', killstreaks: 0, animSpeed: 1.6, hitStop: 2 });
+    up.s.en = [Object.assign(ahead(up.g, 1.4), { hp: 9999, type: 'soldier', cd: 1e9 })];
+    up.g.step({ z: true });
+    ok(up.s.hitStop >= 5, 'a 2x impact stop freezes the blow for longer, got ' + up.s.hitStop);
+});
+
 console.log('\n' + pass + ' pass, ' + fail + ' fail');
 process.exit(fail ? 1 : 0);

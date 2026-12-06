@@ -135,6 +135,7 @@ static Prj pj[MAXPRJ];
 static float p_x, p_z, p_yaw, p_ph, p_walk, p_cyaw, p_kick; static int p_hp, p_sh, p_shdelay; static float p_shf;
 static int p_wep, p_own, p_mag[W_COUNT], p_res[W_COUNT], p_reload, p_firecd, p_flash, p_gren, p_sprint, p_sprintcd, p_intel, p_kills, p_score, p_hurt, p_dryload;
 static int p_mt, p_mk, p_mhit, p_cw, p_combo, p_pose, p_throwwin, p_dead;
+static int p_recoil;                 /* ticks the in-hand weapon is still kicking after a shot */
 static int p_burst, p_burstcd, p_heat, p_over, p_zoom, p_block, p_reload_anim;
 static int g_hitmark, g_comboT, g_combohits, g_blockT; static char g_feed[2][30]; static int g_feedT[2]; static int g_feedn;
 static int g_ticks, g_area, g_msgt, g_done, g_doneT, g_firstkill, g_lowhp, g_boss_intro, g_ruizdown, g_shots, g_hits; static const char *g_msg = ""; static int g_msgcol; static int g_bannerT; static char g_banner[48];
@@ -142,6 +143,11 @@ static int g_god, g_allkilled, mi_cur;
 static float exit_x, exit_z; static int obj_active;
 static void say(const char *s, int col) { g_msg = s; g_msgt = 200; g_msgcol = col; }
 static void snd_hit(void) { h_blip(260, 0); }
+/* a separate generator for smoke, brass and dust: cosmetics must never shift the gameplay RNG, or a
+ * deterministic replay (and the bot's mission runs) would come out differently after a visual change */
+static unsigned fx_s = 9871u;
+static float fx_rnd(void) { fx_s = fx_s * 1664525u + 1013904223u; return (float)((fx_s >> 8) & 0xFFFF) / 65536.0f; }
+static int fx_rndi(int n) { fx_s = fx_s * 1664525u + 1013904223u; return n <= 0 ? 0 : (int)((fx_s >> 16) % (unsigned)n); }
 
 static void add_pt(float x, float y, float z, float vx, float vy, float vz, int t, int r, int g, int b, float s)
 { if (ptn >= 80) ptn = 0; pt[ptn].x = x; pt[ptn].y = y; pt[ptn].z = z; pt[ptn].vx = vx; pt[ptn].vy = vy; pt[ptn].vz = vz; pt[ptn].t = t; pt[ptn].r = (unsigned char)r; pt[ptn].g = (unsigned char)g; pt[ptn].b = (unsigned char)b; pt[ptn].s = s; ptn++; }
@@ -231,7 +237,7 @@ static void hit_enemy(En *e, float dmg, int stun, int launch, float kx, float kz
     if (e->hp <= 0) { kill_enemy(e); e->kx = kx * 2.0f; e->kz = kz * 2.0f; return; }
     e->kx += kx; e->kz += kz;
     if (e->type == E_KANE) stun = stun / 3;
-    if (launch) { e->st = ES_AIR; e->vy = 0.13f; e->t = 0; }
+    if (launch) { e->st = ES_AIR; e->vy = 0.13f; e->t = 0; }        /* a launcher puts him up where a juggle can reach him */
     else if (stun) { e->st = ES_DOWN; e->t = stun; }
 }
 static void noise_alert(float x, float z, float r)
@@ -269,6 +275,7 @@ static void enemy_fire(En *e, float tx, float tz, int tgt)
 {
     const EType *T = &ETYPES[e->type]; float dx = tx - e->x, dz = tz - e->z, d = f_sqrt(dx * dx + dz * dz); if (d < 0.1f) return;
     V3 mz = v3(e->x + f_sin(e->yaw) * 0.7f, 1.3f * T->scale, e->z + f_cos(e->yaw) * 0.7f); e->pose = 4; h_shot(0);
+    for (int i = 0; i < 2; i++) add_pt(mz.x + (fx_rnd() - 0.5f) * 0.1f, mz.y, mz.z + (fx_rnd() - 0.5f) * 0.1f, 0, 0.012f, 0, 10 + fx_rndi(6), 18, 17, 15, 0.03f);   /* his muzzle smoke */
     for (int p = 0; p < T->pellets; p++)
     {
         float chance = T->acc * (1.0f - 0.45f * d / T->range) * (tgt == 0 && p_sprint > 0 ? 0.55f : 1.0f); int hit = rndf() < chance;
@@ -282,7 +289,7 @@ static void enemy_update(En *e, int idx)
     if (e->flash > 0) e->flash--; if (e->cd > 0) e->cd--; if (e->pose > 0) e->pose--;
     if (e->kx != 0 || e->kz != 0) { move_circle(&e->x, &e->z, e->kx, e->kz, 0.4f); e->kx *= 0.84f; e->kz *= 0.84f; if (f_abs(e->kx) < 0.002f) e->kx = 0; if (f_abs(e->kz) < 0.002f) e->kz = 0; }
     if (e->st == ES_DEAD) { e->t++; e->fall = f_min(1.45f, e->fall + 0.12f); return; }
-    if (e->st == ES_AIR) { e->y += e->vy; e->vy -= 0.008f; e->fall = f_min(1.2f, e->fall + 0.08f); if (e->y <= 0) { e->y = 0; e->st = ES_DOWN; e->t = 50; } return; }
+    if (e->st == ES_AIR) { e->y += e->vy; e->vy -= 0.008f; e->fall = f_min(1.2f, e->fall + 0.08f); if (e->y <= 0) { e->y = 0; e->st = ES_DOWN; e->t = 50; } return; }   /* he hangs where the juggle can reach him */
     if (e->st == ES_DOWN) { e->fall = f_min(1.45f, e->fall + 0.14f); if (--e->t <= 0) e->st = ES_ALERT; return; }
     e->fall = f_max(0, e->fall - 0.12f); e->walk = f_max(0, e->walk - 0.06f);
     /* choose a target: the player or a squad mate that is in sight */
@@ -365,9 +372,11 @@ static void spawn_proj(int kind, float speed, const WeaponDef *w)
 static void player_fire(void)
 {
     const WeaponDef *w = &WEAPONS[p_wep]; p_firecd = w->rate; p_mag[p_wep]--; p_flash = 3; g_shots++; h_shot(w->dmg > 3 ? 1 : 0);
-    p_kick += w->dmg > 4 ? 0.25f : 0.07f;
+    p_kick += w->dmg > 4 ? 0.25f : 0.07f; p_recoil = RECOIL_TICKS;
     float mx = p_x + f_sin(p_yaw) * 0.7f, mz = p_z + f_cos(p_yaw) * 0.7f;
     add_casing(mx, 1.28f, mz, p_yaw);
+    /* muzzle smoke and unburnt powder: the little grey puffs that make a shot read in the air */
+    for (int i = 0; i < 3; i++) add_pt(mx + (fx_rnd() - 0.5f) * 0.14f, 1.42f, mz + (fx_rnd() - 0.5f) * 0.14f, (fx_rnd() - 0.5f) * 0.02f, 0.012f + fx_rnd() * 0.014f, (fx_rnd() - 0.5f) * 0.02f, 12 + fx_rndi(8), 19, 18, 16, 0.03f + fx_rnd() * 0.025f);
     if (w->heat) { p_heat += w->heat; if (p_heat >= HEAT_MAX) { p_heat = HEAT_MAX; p_over = OVERHEAT_TICKS; say("PLASMA VENTING!", 1); } }
     if (w->kind != WK_BULLET)
     {
@@ -422,6 +431,8 @@ static void player_melee_hits(void)
 static void player_reload(void)
 {
     const WeaponDef *w = &WEAPONS[p_wep]; if (p_wep == W_FISTS || p_reload > 0 || p_mag[p_wep] >= w->mag || p_res[p_wep] <= 0) return; p_reload = w->reload;
+    /* the old magazine falls out of the gun and tumbles to the floor while the new one goes in */
+    add_pt(p_x + f_sin(p_yaw) * 0.55f, 1.05f, p_z + f_cos(p_yaw) * 0.55f, f_sin(p_yaw) * 0.012f, -0.022f, f_cos(p_yaw) * 0.012f, 42, 10, 10, 12, 0.05f);
     if (++p_dryload % 3 == 0) say(RADIO[6], 0);
 }
 static void pickup_update(void)
@@ -454,6 +465,7 @@ static void player_update(unsigned kd, unsigned kh, int sx, int sy)
     move_circle(&p_x, &p_z, vx, vz, P_RADIUS);
     float mv = f_sqrt((p_x - ox) * (p_x - ox) + (p_z - oz) * (p_z - oz)); p_ph += mv * 5.0f; p_walk = mv > 0.005f ? f_min(1.0f, p_walk + 0.15f) : f_max(0, p_walk - 0.1f);
     if (p_firecd > 0) p_firecd--; if (p_flash > 0) p_flash--; if (p_hurt > 0) p_hurt--; if (p_kick > 0) p_kick = f_max(0, p_kick - 0.04f);
+    if (p_recoil > 0) p_recoil--;                                        /* the gun settles back down */
     if (g_hitmark > 0) g_hitmark--; if (g_comboT > 0 && --g_comboT == 0) { g_combohits = 0; }
     if (p_shdelay > 0) p_shdelay--; else if (p_sh < P_SHIELD) { p_shf += SHIELD_RATE; while (p_shf >= 1.0f) { p_shf -= 1.0f; if (p_sh < P_SHIELD) p_sh++; } }
     /* plasma heats up and vents; energy recharges when the rifle is cool */
@@ -723,9 +735,10 @@ static void shadow(float x, float z, float r)
 }
 /* an operator, not a stack of cubes: tapered limbs, plate carrier with pouches, helmet with goggles, boots and
  * gloves, plus a distinct model for whatever gun is in his hands. mode: 0 hands free, 1 gun low ready, 2 aimed.
- * pose: MELEE kind + 1 (0 none) with progress prog 0..1. gun: a W_ id (0 = fists/nothing). */
+ * pose: MELEE kind + 1 (0 none) with progress prog 0..1. gun: a W_ id (0 = fists/nothing).
+ * kick 0..1 recoils the in-hand gun after a shot, dip 0..1 drops it for a reload, flinch 0..6 leans a hit body back. */
 static void draw_gun(float x, float y, float z, float yaw, float bp, float hx, float hy, float hz, float gp, int gun, int detail);
-static void draw_person(float x, float y, float z, float yaw, const int *body, const int *pants, const int *skin, const int *hair, float s, float ph, float walk, int mode, int pose, float prog, float fall, int flash, int detail, int cap, int gun)
+static void draw_person(float x, float y, float z, float yaw, const int *body, const int *pants, const int *skin, const int *hair, float s, float ph, float walk, int mode, int pose, float prog, float fall, int flash, int detail, int cap, int gun, float kick, float dip, int flinch)
 {
     float dist = dist3(x, y + 1.0f, z); if (dist > 62.0f) return;
     int lod = dist > 15.0f;                       /* PERF: far = tapered torso, head and four limbs only */
@@ -749,6 +762,10 @@ static void draw_person(float x, float y, float z, float yaw, const int *body, c
         else if (k == M_SWEEP) { lR = -1.1f * pr; lL = 0.3f; bp += 0.45f * pr; }
         else if (k == M_THROW) { aL = aR = -1.7f * pr; bp -= 0.25f * pr; }
     }
+    /* a hit shoves him back off his feet for a few frames: the flinch that makes a blow land */
+    if (flinch > 0) bp -= 0.022f * (float)(flinch > 6 ? 6 : flinch);
+    /* launched or knocked down: the limbs go loose and the body hangs at an angle */
+    if (mode == 0 && fall > 0.05f && fall < 1.3f) { aL = -2.1f; aR = 1.8f; lL = 0.8f; lR = -0.55f; }
     int br = body[0], bg = body[1], bb = body[2]; if (flash) { br += 12; bg += 12; bb += 12; if (br > 31) br = 31; if (bg > 31) bg = 31; if (bb > 31) bb = 31; }
     int vr = br * 7 / 10, vg = bg * 7 / 10, vb = bb * 7 / 10;                 /* plate carrier / webbing */
     int dr = 6, dg = 6, db = 7;                                              /* straps, boots, gloves, pads */
@@ -819,7 +836,9 @@ static void draw_person(float x, float y, float z, float yaw, const int *body, c
     {
         float gp = mode == 2 ? -1.44f : -0.62f;
         if (pose) gp = -0.95f;
-        draw_gun(x, oy, z, yaw, bp, 0.20f * s, 1.30f * s, 0.17f * s, gp, gun, fine);
+        gp += kick * RECOIL_RISE * 3.0f;                 /* the muzzle climbs, then settles back down */
+        gp -= dip * RELOAD_DIP;                          /* the gun drops toward the belt while reloading */
+        draw_gun(x, oy - dip * 0.07f * s, z, yaw, bp, 0.20f * s, 1.30f * s - dip * 0.18f * s, 0.17f * s, gp, gun, fine);
     }
     if (!fall) shadow(x, z, 0.62f * s);
 }
@@ -838,12 +857,16 @@ static void draw_gun(float x, float y, float z, float yaw, float bp, float hx, f
         GPART(0, -0.08f, 0.105f, 0.030f, 0.075f, 0.07f, 6, 7, 6);
         GPART(0, 0.05f, 0.012f, 0.038f, 0.055f, 0.05f, 11, 12, 10);
         if (detail) GPART(0, -0.21f, -0.082f, 0.024f, 0.032f, 0.008f, 6, 26, 28);   /* ammo counter */
+        if (detail) { GPART(0, -0.10f, -0.012f, 0.034f, 0.075f, 0.012f, 5, 6, 5);      /* carry handle */
+            for (int i = 0; i < 3; i++) GPART(0, -0.12f - i * 0.045f, 0.050f, 0.016f, 0.010f, 0.006f, 3, 4, 3);   /* vent slots */ }
         break;
     case W_BR55:
         GPART(0, -0.28f, 0, 0.036f, 0.24f, 0.04f, 8, 9, 8);
         GPART(0, -0.55f, 0, 0.014f, 0.14f, 0.014f, 6, 6, 6);
         GPART(0, -0.20f, -0.075f, 0.022f, 0.07f, 0.022f, 4, 5, 5);                  /* scope */
         GPART(0, -0.13f, -0.075f, 0.012f, 0.012f, 0.012f, 6, 24, 26);               /* lens */
+        GPART(0, -0.52f, 0.0f, 0.022f, 0.09f, 0.026f, 7, 8, 7);                     /* burst shroud */
+        if (detail) for (int i = 0; i < 3; i++) GPART(0, -0.46f - i * 0.05f, 0.030f, 0.008f, 0.012f, 0.006f, 3, 4, 3);
         GPART(0, -0.08f, 0.09f, 0.026f, 0.055f, 0.055f, 5, 6, 5);
         GPART(0, 0.06f, 0.008f, 0.032f, 0.06f, 0.045f, 10, 11, 9);
         break;
@@ -887,7 +910,7 @@ static void draw_gun(float x, float y, float z, float yaw, float bp, float hx, f
         GPART(0, -0.16f, 0, 0.036f, 0.14f, 0.044f, 14, 6, 18);                      /* covenant purple */
         GPART(0, -0.30f, 0, 0.026f, 0.06f, 0.03f, 18, 9, 22);
         GPART(0, -0.02f, 0.07f, 0.022f, 0.05f, 0.05f, 11, 5, 15);
-        for (int i = 0; i < 3; i++) GPART(0.02f, -0.20f - i * 0.05f, -0.055f + i * 0.012f, 0.010f, 0.028f, 0.010f, 26, 14, 30);  /* crystal shards */
+        for (int i = 0; i < 5; i++) GPART(0.02f - (i & 1) * 0.03f, -0.18f - i * 0.038f, -0.055f + i * 0.010f, 0.009f, 0.022f, 0.009f, 24 + (i & 1) * 4, 12, 28 + i);  /* crystal shards */
         break;
     case W_PLASMA:
         GPART(0, -0.18f, 0, 0.040f, 0.15f, 0.048f, 6, 12, 26);                      /* plasma blue */
@@ -897,9 +920,10 @@ static void draw_gun(float x, float y, float z, float yaw, float bp, float hx, f
         break;
     case W_SWORD:
         GPART(0, -0.04f, 0.02f, 0.026f, 0.07f, 0.026f, 6, 7, 8);                    /* hilt */
-        GPART(0, -0.30f, -0.02f, 0.008f, 0.22f, 0.036f, 8, 30, 31);                 /* the blade */
-        GPART(0.012f, -0.30f, -0.02f, 0.004f, 0.21f, 0.042f, 14, 31, 31);
-        GPART(-0.012f, -0.30f, -0.02f, 0.004f, 0.21f, 0.042f, 14, 31, 31);
+        GPART(0, -0.34f, -0.02f, 0.008f, 0.26f, 0.036f, 8, 30, 31);                 /* the blade */
+        GPART(0.014f, -0.34f, -0.02f, 0.004f, 0.25f, 0.042f, 14, 31, 31);
+        GPART(-0.014f, -0.34f, -0.02f, 0.004f, 0.25f, 0.042f, 14, 31, 31);
+        if (detail) GPART(0, -0.09f, -0.02f, 0.036f, 0.010f, 0.056f, 10, 26, 30);   /* plasma guard */
         break;
     default:
         GPART(0, -0.18f, 0, 0.030f, 0.14f, 0.036f, 8, 8, 8);
@@ -959,21 +983,90 @@ static int in_view(float x, float z, float r)
     float dx = x - camx, dz = z - camz, hl = f_sqrt(Fx * Fx + Fz * Fz) + 0.001f, fw = (dx * Fx + dz * Fz) / hl; if (fw < -r) return 0; if (dx * dx + dz * dz > 62.0f * 62.0f) return 0;
     return f_abs(dx * Rx + dz * Rz) <= fw * 0.85f + r + 0.5f;
 }
+/* ---- battlefield dressing: a handful of props in open cells, two smoke columns and a patrolling transport.
+ * Every position is a cell hash, so a mission always looks the same; each prop is one or two boxes and is only
+ * drawn when the camera can see it, which keeps the software renderer's triangle budget where it was. ---- */
+static void draw_props(void)
+{
+    int made = 0;
+    for (int j = 2; j < N - 2 && made < 8; j++)
+        for (int i = 2; i < N - 2 && made < 8; i++)
+        {
+            if (map[j][i] != T_FLOOR) continue;
+            int h = (i * 17 + j * 29) % 61;
+            if (h != 4 && h != 17 && h != 33 && h != 50) continue;
+            float x = (i + 0.5f) * CELL, z = (j + 0.5f) * CELL;
+            if (f_abs(x - p_x) + f_abs(z - p_z) < 4.5f) continue;      /* leave the insertion point clear */
+            if (!in_view(x, z, 2.2f)) continue;
+            if (dist3(x, 0.6f, z) > 34.0f) continue;
+            if (h == 4)
+            {   /* a sandbag nest, the same bags the map cells draw, stacked with a gap */
+                abox(x, 0.22f, z, 1.15f, 0.22f, 0.45f, COL3(TH->bag));
+                abox(x + 0.15f, 0.62f, z, 0.9f, 0.18f, 0.4f, TH->bag[0] * 9 / 10, TH->bag[1] * 9 / 10, TH->bag[2] * 9 / 10);
+            }
+            else if (h == 17)
+            {   /* a fuel drum, dented and rusting */
+                abox(x, 0.42f, z, 0.30f, 0.42f, 0.30f, 12, 9, 5);
+                abox(x, 0.86f, z, 0.26f, 0.05f, 0.26f, 16, 12, 6);
+                abox(x + 0.26f, 0.30f, z + 0.12f, 0.06f, 0.28f, 0.06f, 8, 6, 4);
+            }
+            else if (h == 33)
+            {   /* an ammo crate with a stencilled lid */
+                abox(x, 0.26f, z, 0.42f, 0.26f, 0.30f, COL3(TH->crate));
+                abox(x, 0.55f, z, 0.44f, 0.04f, 0.32f, TH->crate[0] / 2 + 1, TH->crate[1] / 2 + 1, TH->crate[2] / 2);
+            }
+            else
+            {   /* broken wall rubble */
+                abox(x, 0.12f, z, 0.35f, 0.12f, 0.30f, TH->wall[0] / 2, TH->wall[1] / 2, TH->wall[2] / 2);
+                abox(x + 0.30f, 0.08f, z - 0.20f, 0.16f, 0.08f, 0.14f, TH->wallLow[0] / 2, TH->wallLow[1] / 2, TH->wallLow[2] / 2);
+            }
+            made++;
+        }
+    /* two columns of smoke: the mission has been burning since before Bmac got here */
+    for (int k = 0; k < 2; k++)
+    {
+        float fx2 = (0.20f + k * 0.60f) * (float)N * CELL, fz = (0.78f - k * 0.56f) * (float)N * CELL;
+        if (dist3(fx2, 6.0f, fz) > 60.0f) continue;
+        for (int t2 = 0; t2 < 2; t2++)
+        {
+            float sway = f_sin(g_ticks * 0.012f + k + t2) * 0.5f;
+            int g2 = 9 + t2 * 3;
+            abox(fx2 + sway, 5.0f + t2 * 2.2f, fz, 0.75f + t2 * 0.5f, 0.95f, 0.75f + t2 * 0.5f, g2, g2, g2 + 1);
+        }
+    }
+    /* a transport chopper on a slow circuit, high enough to read against the sky */
+    {
+        float ha = g_ticks * 0.0035f, hr = (float)N * CELL * 0.34f;
+        float hx = (float)N * CELL * 0.5f + f_cos(ha) * hr, hz = (float)N * CELL * 0.5f + f_sin(ha) * hr, hy = 8.5f;
+        if (dist3(hx, hy, hz) < 80.0f)
+        {
+            abox(hx, hy, hz, 1.15f, 0.5f, 0.55f, 8, 9, 8);              /* cabin */
+            abox(hx - 1.7f, hy + 0.1f, hz, 1.0f, 0.11f, 0.11f, 7, 8, 7); /* tail boom */
+            abox(hx - 2.6f, hy + 0.45f, hz, 0.05f, 0.35f, 0.12f, 7, 8, 7);
+            float ra = g_ticks * 1.7f;                                   /* rotor blur, two crossed blades */
+            cuboid(hx, hy + 0.58f, hz, ra, 0, 0, 0, 0, 0, 0, 0, 0, 2.6f, 0.025f, 0.10f, 4, 5, 4);
+            cuboid(hx, hy + 0.58f, hz, ra + 1.5707963f, 0, 0, 0, 0, 0, 0, 0, 0, 2.6f, 0.025f, 0.10f, 4, 5, 4);
+        }
+    }
+}
 static void draw_chars(void)
 {
     for (int i = 0; i < nen; i++) { En *e = &en[i]; const EType *T = &ETYPES[e->type]; if (e->st == ES_DEAD && e->t > 900) continue; if (!in_view(e->x, e->z, 1.5f)) continue;
         int mode = e->st == ES_DEAD ? 0 : (e->pose > 0 || e->tele > 0 || e->st == ES_ALERT) ? 2 : 1; if (e->st == ES_DOWN || e->st == ES_AIR || e->st == ES_DEAD) mode = 0;
         int gun = e->type == E_SNIPER ? W_SRS99 : e->type == E_HEAVY ? W_M90 : e->type == E_KANE ? W_PLASMA : W_MA5B;
-        draw_person(e->x, e->y, e->z, e->yaw, T->body, T->pants, T->head, T->body, T->scale, e->ph, e->walk, mode, 0, 0, e->fall, e->flash > 0, e->type == E_KANE, e->type == E_KANE, gun); }
+        draw_person(e->x, e->y, e->z, e->yaw, T->body, T->pants, T->head, T->body, T->scale, e->ph, e->walk, mode, 0, 0, e->fall, e->flash > 0, e->type == E_KANE, e->type == E_KANE, gun, e->pose > 0 ? 0.35f : 0.0f, 0.0f, e->flash); }
     for (int k = 0; k < 2; k++) { Al *a = &al[k]; const CastDef *c = &CAST[a->who]; if (!in_view(a->x, a->z, 1.5f)) continue;
 #ifdef BM_NOALLY
         continue;
 #endif
-        draw_person(a->x, 0, a->z, a->yaw, c->body, c->pants, c->skin, c->hair, 1.0f, a->ph, a->walk, a->st == 2 ? 0 : (a->pose > 0 ? 2 : 1), 0, 0, a->st == 2 ? 1.35f : 0, 0, 1, k == 1, W_MA5B); }
+        draw_person(a->x, 0, a->z, a->yaw, c->body, c->pants, c->skin, c->hair, 1.0f, a->ph, a->walk, a->st == 2 ? 0 : (a->pose > 0 ? 2 : 1), 0, 0, a->st == 2 ? 1.35f : 0, 0, 1, k == 1, W_MA5B, 0.0f, 0.0f, 0); }
     const CastDef *c = &CAST[C_BMAC]; float prog = p_mt > 0 ? 1.0f - (float)p_mt / MELEE[p_mk].frames : 0;
+    /* a reload dips the gun and swaps the magazine in plain sight; a shot kicks the muzzle up */
+    float dip = (p_reload > 0 && WEAPONS[p_wep].reload > 0) ? f_sin(PI_F * (1.0f - (float)p_reload / WEAPONS[p_wep].reload)) : 0.0f;
+    float kick = p_wep == W_FISTS ? 0.0f : p_recoil * 0.06f;
     int bare = (p_wep == W_FISTS || p_wep == W_SWORD);
     int mode = bare ? 0 : (p_flash > 0 || p_firecd > WEAPONS[p_wep].rate - 8) ? 2 : 1; if (p_dead) mode = 0;
-    draw_person(p_x, 0, p_z, p_yaw, c->body, c->pants, c->skin, c->hair, 1.05f, p_ph, p_walk, mode, p_mt > 0 ? p_mk + 1 : 0, prog, p_dead ? 1.4f : 0, p_hurt > 12, 1, 1, p_wep);
+    draw_person(p_x, 0, p_z, p_yaw, c->body, c->pants, c->skin, c->hair, 1.05f, p_ph, p_walk, mode, p_mt > 0 ? p_mk + 1 : 0, prog, p_dead ? 1.4f : 0, p_hurt > 12, 1, 1, p_wep, kick, dip, p_hurt > 0 ? (p_hurt >> 2) : 0);
     if (p_flash > 0 && !bare) abox(p_x + f_sin(p_yaw) * 1.25f, 1.42f, p_z + f_cos(p_yaw) * 1.25f, 0.13f, 0.13f, 0.13f, 31, 28, 8);
     for (int i = 0; i < nen; i++) if (en[i].pose > 3 && en[i].st != ES_DEAD) abox(en[i].x + f_sin(en[i].yaw) * 1.0f, 1.38f, en[i].z + f_cos(en[i].yaw) * 1.0f, 0.1f, 0.1f, 0.1f, 31, 27, 8);
 }
@@ -989,7 +1082,7 @@ static void world_pass(float yaw, float pitch)
 #ifdef BM_SHOWFPS
     PH_t = bm_ticks(); px_count = 0; row_count = 0; ph_p0 = 0; ph_x0 = 0; ph_r0 = 0;
 #endif
-    poly_count = 0; memset(zb, 0, sizeof zb); PHASE(0) draw_sky(yaw, pitch); PHASE(1) draw_ground(); PHASE(2) draw_cells(); PHASE(3) draw_exit(); draw_pickups(); PHASE(4) draw_chars(); PHASE(5) draw_fx(); PHASE(6)
+    poly_count = 0; memset(zb, 0, sizeof zb); PHASE(0) draw_sky(yaw, pitch); PHASE(1) draw_ground(); PHASE(2) draw_cells(); draw_props(); PHASE(3) draw_exit(); draw_pickups(); PHASE(4) draw_chars(); PHASE(5) draw_fx(); PHASE(6)
 }
 
 /* ================= camera, HUD, screens ================= */
@@ -1079,6 +1172,110 @@ static void scope(void)
     rect(cx - 1, cy - 1, 2, 2, C_RED);
     if (p_over > 0) txt_c(SW / 2, cy + 24, "VENTING", C_RED, 1);
 }
+/* ---- Bmac's own hands over the world frame when he has no gun in them ------------------------------
+ * Gloved fists, wrapped knuckles and sleeves in his uniform colour at the bottom of the screen, posed per
+ * move: a jab throws the left hand out, a hook comes across, an uppercut rises, a low kick or a sweep
+ * brings a boot up from the floor. This is the readable hand-to-hand view the unarmed game was missing. */
+static void octo(int x, int y, int rx, int ry, u16 c)
+{
+    int xs[8], ys[8];
+    for (int i = 0; i < 8; i++) { float a = 0.7853982f * (float)i + 0.3926991f; xs[i] = x + (int)(f_cos(a) * (float)rx); ys[i] = y + (int)(f_sin(a) * (float)ry); }
+    fillpoly2(xs, ys, 8, c);
+}
+static void draw_hand(int hx, int hy, int r, int fromx, u16 sleeve, u16 sleeve2, u16 glove, u16 glove2, u16 wrap)
+{
+    /* forearm: a sleeve that widens away from the wrist, so it reads as an arm and not a plank */
+    int fx[4] = { hx - r / 2 - 1, hx + r / 2 + 1, fromx + r * 3 / 2, fromx - r * 3 / 2 };
+    int fy[4] = { hy + r / 2 - 2, hy + r / 2 - 2, SH + 20, SH + 20 };
+    fillpoly2(fx, fy, 4, sleeve);
+    int gx[4] = { hx + r / 4, hx + r / 2 + 1, fromx + r * 3 / 2, fromx + r / 2 };
+    int gy[4] = { hy + r / 2 - 2, hy + r / 2 - 2, SH + 20, SH + 20 };
+    fillpoly2(gx, gy, 4, sleeve2);
+    /* cuff and wrist wrap */
+    octo(hx, hy + r / 2 + 1, r / 2 + 2, 3, sleeve2);
+    octo(hx, hy + r / 2 - 2, r / 2 + 1, 2, wrap);
+    /* the fist: dark glove, knuckle band, finger seams and a thumb */
+    octo(hx, hy, r, r - 1, glove);
+    octo(hx, hy - r / 3, r - 2, r / 3, glove2);
+    octo(hx, hy + r / 3, r - 2, 2, wrap);
+    for (int i = -1; i <= 1; i++) line2(hx + i * r / 3, hy - r / 2 + 2, hx + i * r / 3, hy + r / 3, glove2);
+    octo(hx + (fromx > hx ? -r : r), hy + r / 4, r / 3, r / 4, glove);
+}
+static void draw_boot(int x, int y, int rise, int wide, u16 pants, u16 boot, u16 sole)
+{
+    int lx[4] = { x - wide / 2, x + wide / 2, x + wide / 2 + rise / 3, x - wide / 2 + rise / 3 };
+    int ly[4] = { y, y, SH + 30, SH + 30 };
+    fillpoly2(lx, ly, 4, pants);
+    int bx[4] = { x - wide / 2 - 2, x + wide / 2 + 2, x + wide / 2 + 6, x - wide / 2 - 6 };
+    int by[4] = { y - 12, y - 12, y + 2, y + 2 };
+    fillpoly2(bx, by, 4, boot);
+    int sx[4] = { x - wide / 2 - 6, x + wide / 2 + 6, x + wide / 2 + 6, x - wide / 2 - 6 };
+    int sy[4] = { y - 2, y - 2, y + 2, y + 2 };
+    fillpoly2(sx, sy, 4, sole);
+}
+static void draw_hands(void)
+{
+    const CastDef *c = &CAST[C_BMAC];
+    int br = c->body[0] + 5, bg = c->body[1] + 5, bb = c->body[2] + 4;
+    if (br > 31) br = 31; if (bg > 31) bg = 31; if (bb > 31) bb = 31;
+    u16 sleeve = RGB15(br, bg, bb), sleeve2 = RGB15(c->body[0] * 6 / 10, c->body[1] * 6 / 10, c->body[2] * 6 / 10);
+    u16 glove = RGB15(6, 6, 7), glove2 = RGB15(10, 10, 9), wrap = RGB15(16, 14, 9);
+    u16 pants = RGB15(c->pants[0], c->pants[1], c->pants[2]), boot = RGB15(6, 6, 7), sole = RGB15(4, 4, 5);
+    float k = p_mt > 0 ? f_sin(PI_F * (1.0f - (float)p_mt / MELEE[p_mk].frames)) : 0.0f;
+    int lx = HAND_REST_L, ly = HAND_REST_Y, rx = HAND_REST_R, ry = HAND_REST_Y, lr = 12, rr = 12, leg = 0, swing = 0;
+    if (p_block) { lx = 138; ly = 164; rx = 182; ry = 164; lr = 13; rr = 13; }
+    if (p_mt > 0)
+    {
+        switch (p_mk)
+        {
+        case M_JAB: lx += (int)(k * HAND_REACH); ly -= (int)(k * 40); lr += (int)(k * 3); swing = 1; break;
+        case M_STRAIGHT: rx -= (int)(k * HAND_REACH); ry -= (int)(k * 40); rr += (int)(k * 3); swing = 2; break;
+        case M_HOOK: rx -= (int)(k * 40); ry -= (int)(k * 30); rr += (int)(k * 2); swing = 3; break;
+        case M_ELBOW: lx += (int)(k * 22); ly -= (int)(k * 36); swing = 1; break;
+        case M_UPPER: rx -= (int)(k * 30); ry -= (int)(k * 66); rr += (int)(k * 3); swing = 4; break;
+        case M_KNEE: leg = 1; break;
+        case M_ROUND: leg = 2; break;
+        case M_LOW: leg = 3; break;
+        case M_SWEEP: leg = 4; break;
+        case M_THROW: lx += (int)(k * 12); ly -= (int)(k * 46); rx -= (int)(k * 12); ry -= (int)(k * 46); break;
+        }
+    }
+    /* the speed arc behind the striking hand */
+    if (swing)
+    {
+        int cx2 = (swing == 2 || swing == 3) ? rx : lx, cy2 = (swing == 2 || swing == 3) ? ry : ly;
+        for (int i = 0; i < 14; i++)
+        {
+            float a = -0.20f + (float)i * 0.055f, rr2 = (float)(swing == 4 ? 30 : 54) * (1.0f - (float)i * 0.04f);
+            int x0 = cx2 - (int)(f_cos(a) * rr2), y0 = cy2 - (int)(f_sin(a) * rr2);
+            int x1 = cx2 - (int)(f_cos(a + 0.05f) * rr2), y1 = cy2 - (int)(f_sin(a + 0.05f) * rr2);
+            line2(x0, y0, x1, y1, i < 8 ? C_YEL : RGB15(14, 12, 8));
+        }
+    }
+    if (leg) draw_boot(leg == 4 ? 168 : 196, leg == 3 ? 206 : 190, leg == 2 ? 26 : 16, leg == 4 ? 26 : 20, pants, boot, sole);
+    if (p_wep == W_SWORD)
+    {
+        /* the energy sword in hand: two prongs of plasma with a hot core, Halo style */
+        int bx = 206, by = 214;
+        int a[4] = { bx - 7, bx + 5, bx - 26, bx - 36 }, b[4] = { by, by, by - 78, by - 78 };
+        fillpoly2(a, b, 4, RGB15(9, 30, 31));
+        int c2[4] = { bx + 1, bx + 5, bx - 14, bx - 18 }, d2[4] = { by, by, by - 82, by - 82 };
+        fillpoly2(c2, d2, 4, RGB15(14, 31, 31));
+        line2(bx - 20, by - 4, bx - 30, by - 74, RGB15(20, 31, 31));
+        draw_hand(bx, by - 4, 10, 268, sleeve, sleeve2, glove, glove2, wrap);
+    }
+    else
+    {
+        draw_hand(rx, ry, rr, 224, sleeve, sleeve2, glove, glove2, wrap);
+        draw_hand(lx, ly, lr, 96, sleeve, sleeve2, glove, glove2, wrap);
+    }
+    /* impact star on the last frames of a landed blow */
+    if (p_mt > 0 && g_hitmark > 7)
+    {
+        int cx2 = (p_mk == M_JAB || p_mk == M_ELBOW) ? lx : rx, cy2 = (p_mk == M_JAB || p_mk == M_ELBOW) ? ly : ry;
+        for (int i = 0; i < 8; i++) { float a = (float)i * 0.7853982f; line2(cx2 + (int)(f_cos(a) * 8), cy2 + (int)(f_sin(a) * 8), cx2 + (int)(f_cos(a) * 18), cy2 + (int)(f_sin(a) * 18), (i & 1) ? C_WHITE : C_YEL); }
+    }
+}
 static void hud(void)
 {
     char b[64], n[16]; const MissionDef *m = &MISSIONS[mi_cur];
@@ -1142,10 +1339,10 @@ static void stage(int theme, int who, float t, int close)
     for (int k = -3; k <= 3; k++) if (k) { abox(k * 3.2f, 0.6f, 7.0f + (k & 1) * 1.5f, 0.9f, 0.6f, 0.9f, COL3(TH->crate)); }
     abox(-6, 1.4f, 9, 1.6f, 1.4f, 1.0f, COL3(TH->wall)); abox(6, 1.1f, 10, 1.6f, 1.1f, 1.0f, COL3(TH->wallLow));
     const CastDef *c = &CAST[C_BMAC]; float ph = t * 0.05f;
-    draw_person(0, 0, 0, 3.14159f + (close ? 0.3f : 0), c->body, c->pants, c->skin, c->hair, 1.05f, ph, 0, 0, 0, 0, 0, 0, 1, 1, W_MA5B);
-    if (who & 1) { c = &CAST[C_RUIZ]; draw_person(-1.8f, 0, 0.8f, 3.14159f - 0.2f, c->body, c->pants, c->skin, c->hair, 1.0f, ph, 0, 1, 0, 0, 0, 0, 1, 0, W_MA5B); }
-    if (who & 2) { c = &CAST[C_DOYLE]; draw_person(1.8f, 0, 0.8f, 3.14159f + 0.2f, c->body, c->pants, c->skin, c->hair, 1.0f, ph, 0, 1, 0, 0, 0, 0, 1, 1, W_MA5B); }
-    if (who & 4) { c = &CAST[C_KANE]; draw_person(0, 0, 5.0f, 3.14159f, c->body, c->pants, c->skin, c->hair, 1.12f, ph, 0, 1, 0, 0, 0, 0, 1, 1, W_PLASMA); }
+    draw_person(0, 0, 0, 3.14159f + (close ? 0.3f : 0), c->body, c->pants, c->skin, c->hair, 1.05f, ph, 0, 0, 0, 0, 0, 0, 1, 1, W_MA5B, 0.0f, 0.0f, 0);
+    if (who & 1) { c = &CAST[C_RUIZ]; draw_person(-1.8f, 0, 0.8f, 3.14159f - 0.2f, c->body, c->pants, c->skin, c->hair, 1.0f, ph, 0, 1, 0, 0, 0, 0, 1, 0, W_MA5B, 0.0f, 0.0f, 0); }
+    if (who & 2) { c = &CAST[C_DOYLE]; draw_person(1.8f, 0, 0.8f, 3.14159f + 0.2f, c->body, c->pants, c->skin, c->hair, 1.0f, ph, 0, 1, 0, 0, 0, 0, 1, 1, W_MA5B, 0.0f, 0.0f, 0); }
+    if (who & 4) { c = &CAST[C_KANE]; draw_person(0, 0, 5.0f, 3.14159f, c->body, c->pants, c->skin, c->hair, 1.12f, ph, 0, 1, 0, 0, 0, 0, 1, 1, W_PLASMA, 0.0f, 0.0f, 0); }
     draw_fx(); upscale();
 }
 static void draw_lines(const char **lines, int n, int x, int y, int step, u16 col)
@@ -1225,7 +1422,7 @@ static void bm_update(unsigned kd, unsigned kh, int sx, int sy)
 }
 static void bm_render(void)
 {
-    if (gs == GS_PLAY || gs == GS_PAUSE || gs == GS_OVER) { apply_theme(mi_cur); world_pass(cam_ys, cam_p); upscale(); PHASE(7) hud(); PHASE(8) }
+    if (gs == GS_PLAY || gs == GS_PAUSE || gs == GS_OVER) { apply_theme(mi_cur); world_pass(cam_ys, cam_p); upscale(); if (gs == GS_PLAY && !p_dead && (p_wep == W_FISTS || p_wep == W_SWORD)) draw_hands(); PHASE(7) hud(); PHASE(8) }
     screen_draw();
 }
 #ifdef BM_BENCH
@@ -1239,7 +1436,7 @@ static void bm_bench(void)
     t0 = bm_ticks(); for (int i = 0; i < 100; i++) cuboid(0, 0, 6 + i * 0.01f, 0.3f, 0, 0, 0, 0, 0.4f, 0, 1, 0, 0.2f, 0.4f, 0.2f, 10, 10, 10); r[3] = (bm_ticks() - t0) / 100;
     t0 = bm_ticks(); for (int i = 0; i < 200; i++) sink += f_sin(i * 0.1f) + f_cos(i * 0.1f); r[4] = (bm_ticks() - t0) / 200;
     t0 = bm_ticks(); for (int i = 0; i < 200; i++) sink += f_sqrt(i + 1.0f); r[5] = (bm_ticks() - t0) / 200;
-    memset(zb, 0, sizeof zb); t0 = bm_ticks();     draw_person(0, 0, 5, 3.14f, CAST[0].body, CAST[0].pants, CAST[0].skin, CAST[0].hair, 1.0f, 0.5f, 1, 0, 0, 0, 0, 0, 1, 1, W_MA5B); r[6] = bm_ticks() - t0;
+    memset(zb, 0, sizeof zb); t0 = bm_ticks();     draw_person(0, 0, 5, 3.14f, CAST[0].body, CAST[0].pants, CAST[0].skin, CAST[0].hair, 1.0f, 0.5f, 1, 0, 0, 0, 0, 0, 1, 1, W_MA5B, 0.0f, 0.0f, 0); r[6] = bm_ticks() - t0;
     memset(zb, 0, sizeof zb); t0 = bm_ticks(); for (int i = 0; i < 20; i++) abox(0, 1, 4, 1, 1, 1, 10, 10, 10); r[7] = (bm_ticks() - t0) / 20;
     for (;;) { fb = h_frame(); upscale(); snprintf(b, sizeof b, "SHADE %u QUAD %u BIGQ %u", r[0], r[1], r[2]); txt(8, 20, b, 0xFFFF, 1); snprintf(b, sizeof b, "CUBOID %u SINCOS %u SQRT %u", r[3], r[4], r[5]); txt(8, 32, b, 0xFFFF, 1); snprintf(b, sizeof b, "PERSON %u BIGBOX %u (TICKS)", r[6], r[7]); txt(8, 44, b, 0xFFFF, 1); h_present(fb); }
 }

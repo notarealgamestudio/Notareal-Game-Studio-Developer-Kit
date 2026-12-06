@@ -32,6 +32,15 @@
 #define GRENADE_RADIUS 4.2f
 #define AUTOAIM 0.16f        /* radians either side of the facing the shots may bend to reach an enemy */
 #define SQUAD_REVIVE 70      /* ticks Bmac stands next to a downed squad mate to bring them back */
+
+/* ---- weapon feel and the unarmed view model (all read by the renderer) ---- */
+#define RECOIL_TICKS 6       /* frames the in-hand weapon kicks for after a shot */
+#define RECOIL_RISE 0.20f    /* how far the muzzle climbs at the peak of the kick */
+#define RELOAD_DIP 0.55f     /* how far the weapon drops while reloading */
+#define HAND_REST_Y 196      /* HUD height of the resting fists when unarmed */
+#define HAND_REST_L 108      /* HUD x of the left fist at rest */
+#define HAND_REST_R 212      /* HUD x of the right fist at rest */
+#define HAND_REACH 52        /* how far a punch throws the fist across the screen */
 #define CAM_DIST 5.2f        /* third-person camera: distance behind, height, shoulder offset */
 #define CAM_H 3.3f
 #define CAM_SIDE 0.7f

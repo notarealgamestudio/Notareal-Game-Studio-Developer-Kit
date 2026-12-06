@@ -6,7 +6,7 @@
  * the trainers' teams and dialogue, and the story beats. Every change is stored in P.mon and packed by
  * NRMon into the same block the GBC, GBA, DS, N64 and PlayStation engines read.
  */
-const MON_UI = { tab: 'mon', sel: 0, town: 0, route: 0, hide: 0, gate: 0, tr: 0, story: 0, party: 0, box: 0, slot: -1, world: 'gba', find: '' };
+const MON_UI = { tab: 'mon', sel: 0, town: 0, route: 0, hide: 0, gate: 0, tr: 0, story: 0, party: 0, box: 0, slot: -1, world: 'gba', find: '', dexFind: '', dexFilter: 'all' };
 /* the ranch bench keeps a live run between renders, so a drill, a spark and a tournament are one story */
 let MON_RUN = null;
 /* a live Pokemon-style battle, kept between renders so the log and the HP bars are one fight */
@@ -55,7 +55,8 @@ function monBattlePanel() {
             el('div', { class: 'hint' }, foe.status ? NRMonBattle.statusName(foe.status) : 'healthy'),
             monBattleBar(foe, '#d95757'),
             el('div', { class: 'hint' }, foe.hp + ' / ' + NRMonBattle.stats(P, foe).maxhp + ' HP'),
-            st.foeTeam.length > 1 ? el('div', { class: 'hint' }, 'team ' + (st.foeIndex + 1) + ' of ' + st.foeTeam.length) : ''),
+            st.foeTeam.length > 1 ? el('div', { class: 'hint' }, 'team ' + (st.foeIndex + 1) + ' of ' + st.foeTeam.length) : '',
+            typeof NRMonDex !== 'undefined' ? el('button', { class: 'mini alt', onclick: () => { MON_UI.tab = 'dex'; MON_UI.dexFind = foesp.name; MON_UI.dexFilter = 'all'; renderAll(); } }, '\ud83d\udcd6 Its dex entry') : ''),
         el('div', {},
             ownCv,
             el('b', {}, NRMonBattle.nameOf(P, own) + ' \u00b7 lv' + own.level),
@@ -111,6 +112,49 @@ function monBattlePanel() {
         ...run.party.map((p, i) => i === st.ownIndex || p.hp <= 0 ? '' : el('button', { class: 'alt', onclick: () => { NRMonBattle.action(P, MON_BATTLE, { kind: 'switch', i: i }); renderAll(); } }, 'Switch to ' + NRMonBattle.nameOf(P, p))),
         ...(m.items || []).filter(it => (it.kind === 0 || it.kind === 1) && (run.items[it.id] || 0) > 0).map(it => el('button', { class: 'alt', onclick: () => { NRMonBattle.action(P, MON_BATTLE, it.kind === 0 ? { kind: 'ball', id: it.id } : { kind: 'item', id: it.id }); renderAll(); } }, (it.kind === 0 ? 'Throw ' : 'Use ') + it.name + ' \u00d7' + run.items[it.id])),
         el('button', { class: 'alt', onclick: () => { NRMonBattle.action(P, MON_BATTLE, { kind: 'run' }); renderAll(); } }, 'Run')));
+    return wrap;
+}
+/* one card of the bestiary: the monster, its number, its cryptid, its field note and this run's mark */
+function monDexCard(e) {
+    const sp = e.sp, evo = e.evoTo ? monSpeciesOf(e.evoTo) : null;
+    const badge = e.status === 'caught' ? '\u2713 Caught' : e.status === 'seen' ? '\u25c9 Seen' : '\u00b7 Not met yet';
+    const col = e.status === 'caught' ? '#57c077' : e.status === 'seen' ? '#e8c15a' : '#3a3a48';
+    return el('div', { style: 'border:1px solid ' + col + ';border-radius:8px;padding:8px;background:#101018;display:flex;gap:8px;align-items:flex-start' },
+        monThumb(sp, 56),
+        el('div', { style: 'flex:1;min-width:0' },
+            el('div', {}, el('b', {}, '#' + String(e.no).padStart(3, '0') + ' ' + e.name), el('span', { class: 'hint' }, ' \u00b7 ' + e.types)),
+            el('div', { class: 'hint', style: 'font-size:11px' }, 'Inspired by ' + (e.cryptid || 'nothing recorded') + (evo ? ' \u00b7 grows into ' + evo.name + ' at lv' + e.evoLv : '')),
+            el('div', { style: 'font-size:11px;color:' + col }, badge),
+            el('p', { style: 'margin:4px 0 0;font-size:12px;line-height:1.4' }, e.lore || 'No dex entry yet: write one on the Monsters tab.')));
+}
+/* the in-game dex screen: every species, its cryptid and its entry, with this run's seen/caught marks */
+function monDexPanel() {
+    const wrap = el('div');
+    if (typeof NRMonDex === 'undefined') { wrap.append(el('p', { class: 'hint' }, 'The dex module is not in this build of the studio.')); return wrap; }
+    const run = monCareRun(), m = monData();
+    NRMonDex.sync(P, run);
+    const pr = NRMonDex.progress(P, run), filter = MON_UI.dexFilter || 'all';
+    const labels = { all: 'Every species', caught: 'Caught', seen: 'Seen or caught', unknown: 'Never seen' };
+    wrap.append(el('h3', { style: 'margin:2px 0' }, '\ud83d\udcd6 The bestiary'),
+        el('p', { class: 'hint' }, 'The whole roster as folklore: every species with the creature it is drawn from and its own field note. Meeting a wild monster in a battle marks it seen; catching one \u2014 or owning it from the start, a spark or a combine \u2014 marks it caught. The entries and the cryptids are edited on the Monsters tab, so the bestiary is always this project\u2019s own.'),
+        el('div', { class: 'row wrap', style: 'align-items:center;gap:10px' },
+            el('b', {}, pr.caught + ' / ' + pr.total + ' caught'),
+            el('span', { class: 'hint' }, pr.seen + ' seen \u00b7 ' + pr.unknown + ' not met yet \u00b7 ' + pr.pct + '% complete'),
+            el('div', { style: 'background:#161622;border:1px solid #333;border-radius:4px;width:220px;height:9px;overflow:hidden' },
+                el('div', { style: 'width:' + pr.pct + '%;height:100%;background:#57c077' }))),
+        el('div', { class: 'row wrap' },
+            ...NRMonDex.FILTERS.map(id => el('button', { class: 'mini ' + (filter === id ? '' : 'alt'), onclick: () => { MON_UI.dexFilter = id; renderAll(); } },
+                labels[id] + ' ' + NRMonDex.list(P, run, { filter: id }).length)),
+            el('label', {}, 'Find ', el('input', { value: MON_UI.dexFind || '', placeholder: 'name, cryptid or a word from the note', style: 'width:220px', onchange: e => { MON_UI.dexFind = e.target.value; renderAll(); } })),
+            el('button', { class: 'alt', onclick: () => { MON_UI.dexFind = ''; MON_UI.dexFilter = 'all'; renderAll(); } }, 'Clear')));
+    const list = NRMonDex.list(P, run, { q: MON_UI.dexFind, filter: filter });
+    wrap.append(el('p', { class: 'hint' }, list.length + ' of ' + m.monsters.length + ' species' + (MON_UI.dexFind ? ' matching \u201c' + MON_UI.dexFind + '\u201d' : '') + (filter !== 'all' ? ' \u00b7 ' + labels[filter].toLowerCase() : '') + '.'));
+    if (list.length) {
+        const grid = el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px' });
+        for (const e of list) grid.append(monDexCard(e));
+        wrap.append(grid);
+    } else wrap.append(el('p', { class: 'hint' }, 'Nothing in the dex matches that. Clear the search or pick another filter.'));
+    wrap.append(el('p', { class: 'hint', style: 'margin-top:8px' }, 'The marks are this ranch run\u2019s notebook, like the party and the PC: a new run starts with only the monster you are handed. The roster, the cryptids and the entries themselves are saved in the project.'));
     return wrap;
 }
 function monCareRun() {
@@ -246,7 +290,7 @@ async function monArtSheet() {
 }
 function monTab(main) {
     const m = monData(), box = el('div', { class: 'pane' });
-    const tabs = [['mon', 'Monsters'], ['town', 'Towns'], ['route', 'Routes'], ['hide', 'Hidden areas'], ['gate', 'Gates'], ['tr', 'Trainers'], ['story', 'Story'], ['love', 'Romance'], ['care', 'Care & training'], ['ranch', 'Ranch bench'], ['pc', 'PC boxes'], ['battle', 'Battle rules'], ['world', 'World'], ['export', 'Export & check']];
+    const tabs = [['mon', 'Monsters'], ['town', 'Towns'], ['route', 'Routes'], ['hide', 'Hidden areas'], ['gate', 'Gates'], ['tr', 'Trainers'], ['story', 'Story'], ['love', 'Romance'], ['care', 'Care & training'], ['ranch', 'Ranch bench'], ['dex', 'Dex'], ['pc', 'PC boxes'], ['battle', 'Battle rules'], ['world', 'World'], ['export', 'Export & check']];
     box.append(el('h2', {}, '👾 Monsters: the collection RPG'),
         el('p', { class: 'hint' }, 'Hollow Chorus is one game on five consoles: Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 64 and PlayStation. 151 species, eight towns, sixteen roads, four places nobody maps, gates that hold you back until a crest or a key item, and a story in twelve beats. Change anything below and every console build follows.'),
         el('p', { class: 'hint' }, 'The roster is a cryptid bestiary in the genre\u2019s clothes: every species is built on a creature people already report seeing \u2014 Mothman, the Hodag, the Jackalope, the Jersey Devil, the Fresno Nightcrawler, the Mongolian Death Worm \u2014 with its own dex entry and an \u201cInspired by\u201d line you can change.'),
@@ -510,7 +554,8 @@ function monTab(main) {
             const mon = run.party[idx];
             body.append(el('p', { class: 'hint' }, 'A week at a time, like a ranch game: train, rest, feed, equip, spark, combine, fight and enter tournaments. Lifespan only moves forward, so a monster trained hard has fewer weeks left. This bench uses the project\u2019s own species, moves, items and numbers.'));
             body.append(el('div', { class: 'row wrap' }, ...run.party.map((p, i) => el('button', { class: 'mini ' + (i === idx ? '' : 'alt'), onclick: () => { MON_UI.party = i; renderAll(); } }, 'Party ' + (i + 1) + ': ' + NRMonCare.name(P, p.species) + ' lv' + p.level)),
-                el('button', { class: 'alt', onclick: () => { MON_RUN = null; renderAll(); } }, 'New run')));
+                el('button', { class: 'alt', onclick: () => { MON_RUN = null; renderAll(); } }, 'New run'),
+                el('button', { class: 'alt', onclick: () => { MON_UI.tab = 'dex'; MON_UI.dexFind = ''; MON_UI.dexFilter = 'all'; renderAll(); } }, '\ud83d\udcd6 Open the dex')));
             if (mon) {
                 const part = NRMonCare.part(P, mon.part);
                 body.append(el('div', { class: 'row wrap', style: 'gap:10px' },
@@ -679,6 +724,7 @@ function monTab(main) {
             el('button', { class: 'alt', onclick: () => { wx.kinds.push({ id: Math.max(...wx.kinds.map(k => k.id)) + 1, key: 'new', name: 'New weather', colour: '#88aacc', boosts: [], weakens: [], boostMul: 1.5, weakenMul: 0.67, chip: 0, chipSafe: [], accMul: 1, catchMul: 1, encMul: 1, note: '' }); monTouch(); renderAll(); } }, '+ Weather kind'));
         }
     }
+    if (MON_UI.tab === 'dex') body.append(monDexPanel());
     if (MON_UI.tab === 'pc') {
         if (typeof NRMonPC === 'undefined' || typeof NRMonCare === 'undefined') body.append(el('p', { class: 'hint' }, 'The PC module is not in this build of the studio.'));
         else {

@@ -1,7 +1,11 @@
 // The roster is a cryptid bestiary: every species is built on a creature people report seeing, has a
-// dex entry about it, and can be re-pointed at another creature from the studio.
+// dex entry about it, can be re-pointed at another creature from the studio, and is browsable in the
+// in-game dex screen with this run's seen and caught marks.
 // node tests/test_mondex.js
-const M = require('../kit/nrmon.js'), D = require('../kit/nrmon_data.js');
+const fs = require('fs'), path = require('path');
+const M = require('../kit/nrmon.js'), D = require('../kit/nrmon_data.js'), X = require('../kit/nrmon_dex.js');
+const C = require('../kit/nrmon_care.js'), B = require('../kit/nrmon_battle.js');
+const txt = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 let pass = 0, fail = 0;
 const t = (n, fn) => { try { fn(); pass++; console.log('PASS ' + n); } catch (e) { fail++; console.log('FAIL ' + n + ': ' + e.message); } };
 const ok = (v, m) => { if (!v) throw new Error(m || 'not true'); };
@@ -97,6 +101,83 @@ t('the sparks and combines still point at real species', () => {
 t('the story names the starter that the dex actually ships', () => {
     const P = proj(), beat = P.mon.story.find(s => s.kind === 'start');
     ok(beat && beat.text.indexOf(P.mon.monsters[0].name) >= 0, 'the opening beat hands over ' + P.mon.monsters[0].name);
+});
+
+t('the in-game dex lists every species with its cryptid, entry and seen/caught state', () => {
+    const P = proj(), run = C.newRun(P, 7);
+    X.sync(P, run);
+    const list = X.list(P, run);
+    eq(list.length, 151, 'entries');
+    eq(list.filter(e => !e.cryptid || !e.lore).length, 0, 'every card has an inspiration and an entry');
+    eq(X.status(P, run, 1), 'caught', 'the starter is in the dex because you own it');
+    eq(X.status(P, run, 150), 'unknown', 'one you have never met');
+    const pr = X.progress(P, run);
+    eq(pr.total, 151, 'total'); eq(pr.caught, 1, 'caught'); ok(pr.seen >= 1, 'seen includes caught');
+    eq(pr.unknown, pr.total - pr.seen, 'the rest are unknown');
+});
+
+t('meeting a monster marks it seen, catching it marks it caught', () => {
+    const P = proj(), run = C.newRun(P, 7);
+    X.sync(P, run);
+    const st = B.begin(P, run, { species: 12, level: 5, seed: 3 });
+    eq(X.status(P, run, 12), 'seen', 'a wild battle is a sighting');
+    P.mon.items.push({ id: 99, name: 'Sure Ball', kind: 0, price: 0, effect: 255, amount: 0 });
+    run.items[99] = 1;
+    const res = B.throwBall(P, st, 99);
+    eq(res.caught, true, 'caught');
+    eq(X.status(P, run, 12), 'caught', 'the catch is in the dex');
+    eq(X.progress(P, run).caught, 2, 'starter plus the catch');
+});
+
+t('a marked dex upgrades an old run and refuses a species that is not there', () => {
+    const P = proj(), run = C.newRun(P, 7);
+    run.dex = { seen: [5], caught: [] };
+    eq(X.status(P, run, 5), 'seen', 'an array-shaped old dex still reads');
+    eq(X.mark(P, run, 5, 'caught').ok, true, 'marked');
+    eq(X.status(P, run, 5), 'caught', 'now caught');
+    eq(X.mark(P, run, 9999, 'seen').ok, false, 'no such species');
+    eq(X.mark(P, run, 6, 'hatched').ok, false, 'only seen or caught');
+});
+
+t('the dex searches names, cryptids, entries and types, and the filters split the roster', () => {
+    const P = proj(), run = C.newRun(P, 7);
+    X.sync(P, run);
+    const byCryptid = X.find(P, run, 'jackalope');
+    ok(byCryptid.length >= 1, 'the jackalope line is findable');
+    ok(byCryptid.every(e => /jackalope/i.test(e.cryptid)), 'every hit names it');
+    const first = P.mon.monsters[0];
+    eq(X.find(P, run, first.name.toLowerCase())[0].id, first.id, 'by name');
+    const word = first.lore.split(' ').find(w => w.length > 5);
+    ok(X.find(P, run, word).some(e => e.id === first.id), 'by a word from the entry');
+    eq(X.find(P, run, first.name + ' zzzz').length, 0, 'no false hits');
+    X.mark(P, run, 12, 'seen');
+    const pr = X.progress(P, run);
+    eq(X.list(P, run, { filter: 'caught' }).length, pr.caught, 'caught filter');
+    eq(X.list(P, run, { filter: 'seen' }).length, pr.seen, 'seen filter includes the caught');
+    eq(X.list(P, run, { filter: 'unknown' }).length, pr.unknown, 'unknown filter');
+    eq(X.list(P, run, { filter: 'caught' }).length + X.list(P, run, { filter: 'unknown' }).length + (X.list(P, run, { filter: 'seen' }).length - pr.caught), 151, 'the three filters cover the roster once');
+});
+
+t('the dex preflight says when an entry is bare', () => {
+    const P = proj();
+    ok(X.verify(P).ok, 'the shipped dex passes');
+    const keep = P.mon.monsters[0].cryptid, keepLore = P.mon.monsters[0].lore;
+    P.mon.monsters[0].cryptid = ' ';
+    eq(X.verify(P).checks.find(c => c.id === 'cryptid').status, 'warn', 'missing inspiration');
+    P.mon.monsters[0].cryptid = keep; P.mon.monsters[0].lore = 'short';
+    eq(X.verify(P).checks.find(c => c.id === 'lore').status, 'warn', 'missing entry');
+    P.mon.monsters[0].lore = keepLore;
+    ok(X.verify(P).ok, 'restoring them passes again');
+});
+
+t('the studio carries the in-game dex screen and its buttons', () => {
+    ok(/nrmon_dex\.js/.test(txt('editor/build_editor.py')), 'the module is in the bundle');
+    const ed = txt('editor/editor_mon.js');
+    ok(/\['dex', 'Dex'\]/.test(ed), 'the tab exists');
+    ok(/monDexPanel/.test(ed), 'the screen is drawn');
+    ok(/NRMonDex\.list/.test(ed) && /NRMonDex\.sync/.test(ed), 'the screen reads the module');
+    ok(/cryptid/.test(ed) && /lore/.test(ed), 'the cards show the cryptid and the entry');
+    ok(/Its dex entry/.test(ed), 'the battle screen links to the entry');
 });
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

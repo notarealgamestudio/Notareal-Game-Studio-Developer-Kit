@@ -752,3 +752,39 @@ packed for the builds that have text room, while the Game Boy Color build drops 
 ARM/BlocksDS toolchain here), and the new field was not clicked in a browser, only exercised through the node
 tests and the rebuilt, syntax-checked bundle.
 
+## v1.93 - the bestiary is playable
+
+Done: the in-game dex. The cryptid bestiary used to exist only inside the Monsters editor tab; a player can now
+open it while playing.
+
+**A Dex tab in the game.** Monsters -> Dex shows every species as a card: its number and name, its types, the
+cryptid it is drawn from ("Inspired by the Jackalope"), its dex entry, its evolution, a drawing of the monster,
+and a mark saying Caught, Seen or Not met yet. A progress line counts caught / seen / not met and draws a caught
+percentage bar, and four filters (Every species, Caught, Seen or caught, Never seen) plus a search over names,
+cryptids, entry text and types narrow the list. The empty-room search is not a dead end: it says so plainly.
+
+**The marks come from playing.** `run.dex` is the same object the battle already writes into. A wild battle
+marks the foe seen (`NRMonBattle.begin`), a ball marks it caught, and the Ranch bench's own encounters do the
+same. `NRMonDex.sync` treats anything you own - the starter, a catch, a spark, a combine, a withdrawal from the
+PC - as seen and caught, so the dex never claims you have not met your own party. The Dex tab is one button away
+from the Ranch bench, and every foe in the battle screen has an "Its dex entry" button that opens the dex on
+that monster.
+
+**It is the project's own bestiary.** `kit/nrmon_dex.js` reads `P.mon.monsters` (name, cryptid, lore, types,
+evolution), so renaming a species or rewriting its entry on the Monsters tab changes the Dex tab immediately. A
+missing inspiration or a blank entry is flagged by `NRMonDex.verify` and shown as such on the card. The marks
+are run state, like the party and the PC: a new run starts with only the monster you are handed, while the
+roster, the cryptids and the entries stay saved in the project.
+
+`tests/test_mondex.js` grew from 9 to 15 checks: the 151 cards carry a cryptid and an entry, the starter is
+caught by ownership, a wild battle marks seen and a ball marks caught, an array-shaped old `run.dex` still
+reads, a missing species or mark is refused, search covers names/cryptids/entries/types, the three filters
+partition the roster exactly once, the preflight flags a bare entry, and the studio bundle still carries the
+screen and its battle link. `test_moncare` (17), `test_monbattle` (21), `test_montm` (9), `test_monlore` (9),
+`test_monromance` (8), `test_monrpg` (8), `test_fixes` (25), `test_kit` (49), `test_ai_games` (125) and
+`test_build_stamp` (14) still pass.
+
+Honest limits: the dex screen is studio-only, like the rest of the playable ranch game. No cartridge screen
+changed and no ROM was rebuilt (no ARM/BlocksDS toolchain here). The screen was exercised through the node
+tests and the rebuilt, syntax-checked bundle; it was not clicked in a browser in this session.
+

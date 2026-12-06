@@ -1,7 +1,7 @@
 # Monster RPG reference: what the three series actually do
 
 The collection RPG in this repository (`ds/kit/nrmon.js`, `ds/kit/nrmon_care.js`, `ds/kit/nrmon_battle.js`,
-`ds/kit/nrmon_art.js`, `ds/kit/nrmon_tm.js`, `ds/kit/nrmon_romance.js`, `ds/engine/monrpg`)
+`ds/kit/nrmon_art.js`, `ds/kit/nrmon_tm.js`, `ds/kit/nrmon_romance.js`, `ds/kit/nrmon_dex.js`, `ds/engine/monrpg`)
 is built from three series that each solved a different half of the genre. This page records the
 mechanics we took, the numbers we use, and exactly where each one is edited in the studio.
 
@@ -334,6 +334,30 @@ monsters are animals with one idea added, except the animal is something people 
 `tests/test_mondex.js` checks all 151 have a cryptid and an entry, that no two species share a name, that a
 name fits the console's ten-byte field, that the well-known cryptids are all represented, that the packer still
 fits both the DS/N64 block and the 16 KB Game Boy Color block, and that the studio edits stick.
+
+### The in-game dex screen
+
+The bestiary is not only an editor table. Monsters -> Dex is the playable half: every species gets a card with
+its number, name, types, a drawing, its cryptid, its entry, its evolution, and one of three marks — **Caught**,
+**Seen**, **Not met yet**. A progress line counts caught and seen against the roster, and four filters (every
+species, caught, seen or caught, never seen) plus a search that reads names, cryptids, entry text and type names
+narrow the list. The card's drawing is the same `NRMonArt` render the party, the box and the battle use.
+
+Where the marks come from:
+
+- **Seen** — walking into a wild battle marks the foe (`NRMonBattle.begin`), and the Ranch bench's own
+  `NRMonCare.encounter` does the same. A species you have caught is also seen.
+- **Caught** — a successful ball (`NRMonBattle.throwBall`, the balls on the battle screen) or any monster you
+  own: the starter, a spark, a combine, a PC withdrawal. `NRMonDex.sync(P, run)` reads the party, the boxes and
+  the PC and marks them, so the dex never disagrees with the party screen.
+- **Everything else** is "Not met yet" until one of those happens.
+
+The screen is model + view: `kit/nrmon_dex.js` holds `list`, `progress`, `status`, `mark`, `sync`, `find`,
+`entry` and a `verify` preflight; `editor/editor_mon.js` draws the cards. The roster it lists is
+`P.mon.monsters`, so an edit to a name, cryptid or entry is in the Dex tab on the next render. Only the marks
+are run state — like the party and the PC, a new run starts blank, while the bestiary itself is saved with the
+project and untouched by a new run. No cartridge gained this screen: the C engines carry the collection and
+battle game, and this one is the studio's playable bestiary.
 
 ## The world after the golden era
 

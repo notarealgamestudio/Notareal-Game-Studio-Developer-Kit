@@ -39,7 +39,13 @@ static unsigned bot(void)
     int facing = f_abs(diff) < 0.2f;
     if (engaged && vis)
     {
-        if (melee_wep) { if (ed > 2.2f) { if (facing) k |= K_UP; } else { bot_toggle++; if (facing || ed < 1.6f) k |= ((bot_toggle / 5) & 1) ? K_FIRE : K_KICK; } }
+        if (melee_wep) { if (ed > 2.2f) { if (facing) k |= K_UP; }
+            else if (facing || ed < 1.6f) {
+                /* unarmed: walk the ten-hit string with the limb the next blow asks for, like a person reading the move list */
+                int nxt = (p_cw > 0 && p_combo > 0) ? MELEE[p_mk].next : M_JAB;
+                const char *lb = MELEE[nxt].limb;
+                if (!strcmp(lb, "1")) k |= K_FIRE; else if (!strcmp(lb, "2")) k |= K_KICK; else if (!strcmp(lb, "3")) k |= K_SL; else if (!strcmp(lb, "4")) k |= K_SR; else { k |= K_FIRE; k |= K_KICK; }
+            } }
         else { float stand = ETYPES[en[fight].type].range < 20 ? 7.0f : 12.0f; if (ed > stand && facing) k |= K_UP; if (facing || ed < 4) { bot_toggle++; if (!(WEAPONS[p_wep].autofire == 0 && (bot_toggle & 1))) k |= K_FIRE; } if (ed < 3.0f) k |= K_DOWN; }
         if (ed < 2.5f && !melee_wep) { bot_toggle++; if ((bot_toggle / 5) & 1) k |= K_KICK; }
     }

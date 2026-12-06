@@ -134,7 +134,7 @@ static Prj pj[MAXPRJ];
 /* player */
 static float p_x, p_z, p_yaw, p_ph, p_walk, p_cyaw, p_kick; static int p_hp, p_sh, p_shdelay; static float p_shf;
 static int p_wep, p_own, p_mag[W_COUNT], p_res[W_COUNT], p_reload, p_firecd, p_flash, p_gren, p_sprint, p_sprintcd, p_intel, p_kills, p_score, p_hurt, p_dryload;
-static int p_mt, p_mk, p_mhit, p_cw, p_combo, p_pose, p_throwwin, p_dead;
+static int p_mt, p_mk, p_mhit, p_cw, p_combo, p_pose, p_dead;
 static int p_recoil;                 /* ticks the in-hand weapon is still kicking after a shot */
 static int p_burst, p_burstcd, p_heat, p_over, p_zoom, p_block, p_reload_anim;
 static int g_hitmark, g_comboT, g_combohits, g_blockT; static char g_feed[2][30]; static int g_feedT[2]; static int g_feedn;
@@ -419,6 +419,7 @@ static void player_melee_hits(void)
             continue;
         }
         landed++;
+        if (m->parry) { hit_enemy(e, 0.0f, 40, 0, 0, 0); h_shot(0); continue; }   /* the parry opens him up, no damage */
         hit_enemy(e, m->dmg * bonus * mult, m->stun, m->launch, nx * (p_mk == M_THROW ? 0.28f : 0.1f), nz * (p_mk == M_THROW ? 0.28f : 0.1f));
         if (p_mk == M_THROW) { e->st = ES_AIR; e->vy = 0.1f; }
         if (e->st == ES_AIR) e->jug = 0;
@@ -446,6 +447,17 @@ static void pickup_update(void)
     }
 }
 static int g_prevk;
+/* the move a command string means, read straight from the table (string-only and air rows are not bindable) */
+static int cmd_move(const char *cmd)
+{
+    for (int i = 0; i < M_COUNT; i++) if (MELEE[i].cmd && !MELEE[i].stringOnly && !MELEE[i].air && !strcmp(MELEE[i].cmd, cmd)) return i;
+    return -1;
+}
+static int near_enemy(float reach)
+{
+    for (int i = 0; i < nen; i++) { En *e = &en[i]; if (e->st == ES_DEAD) continue; float dx = e->x - p_x, dz = e->z - p_z; if (dx * dx + dz * dz < reach * reach) return 1; }
+    return 0;
+}
 static void player_update(unsigned kd, unsigned kh, int sx, int sy)
 {
     const WeaponDef *w = &WEAPONS[p_wep];
@@ -454,8 +466,10 @@ static void player_update(unsigned kd, unsigned kh, int sx, int sy)
     float side = (kh & K_SR ? 1.0f : 0) - (kh & K_SL ? 1.0f : 0);
     if (p_sprintcd > 0) p_sprintcd--; if (p_sprint > 0) { if (--p_sprint == 0) p_sprintcd = SPRINT_COOL; }
     if ((kd & K_ABIL) && p_sprint == 0 && p_sprintcd == 0) { p_sprint = SPRINT_TICKS; h_blip(500, 1); }
-    /* C-down: guard with bare hands, scope with a scoped gun */
-    p_block = (kh & K_USE) != 0; p_zoom = (kh & K_USE) != 0 && w->zoom && p_wep != W_FISTS;
+    int bare = (p_wep == W_FISTS || p_wep == W_SWORD);
+    /* guard the Tekken way with the fists out: hold back (stick down). A gun guards and scopes with C-down. */
+    p_block = bare ? ((kh & K_DOWN) != 0) : ((kh & K_USE) != 0);
+    p_zoom = !bare && ((kh & K_USE) != 0) && w->zoom;
     if (p_block) { g_blockT = 8; if (p_block && !p_zoom) { fwd *= 0.4f; turn *= 0.5f; } } else if (g_blockT > 0) g_blockT--;
     float sm = (p_sprint > 0 ? SPRINT_MUL : 1.0f) * (p_mt > 0 ? 0.4f : 1.0f) * (p_reload > 0 ? 0.9f : 1.0f) * (p_zoom ? 0.45f : 1.0f);
     p_yaw += turn * P_TURN * (p_mt > 0 ? 0.7f : 1.0f);
@@ -485,20 +499,32 @@ static void player_update(unsigned kd, unsigned kh, int sx, int sy)
     /* melee blow in progress */
     if (p_mt > 0) { p_mt--; if (p_mt == MELEE[p_mk].frames / 2 && !p_mhit) { p_mhit = 1; player_melee_hits(); } if (p_mt == 0) p_cw = COMBO_WINDOW; }
     else if (p_cw > 0 && --p_cw == 0) p_combo = 0;
-    if (p_throwwin > 0) p_throwwin--;
+    /* ---- hand-to-hand: the same four-limb book the studio engine plays ----
+     * 1 = Z (left punch), 2 = A (right punch), 3 = C-left (left kick), 4 = C-right (right kick);
+     * f = C-up and d = C-down while the fists are out; back (stick down) guards. A plain limb inside the combo
+     * window takes the next blow of the ten-hit string when the string asks for that limb, 1+2 is the suplex at
+     * close range and b+1+3 the parry. The commands come from the move table, so editing a row's cmd moves it. */
     int canstart = p_mt == 0 || p_mt <= 3;
-    if (kd & (K_FIRE | K_KICK)) p_throwwin = 3;
-    int wantthrow = ((kd & K_FIRE) && (kh & K_KICK)) || ((kd & K_KICK) && (kh & K_FIRE));
-    int bare = (p_wep == W_FISTS || p_wep == W_SWORD);
+    int p1 = (kd & K_FIRE) != 0, p2 = (kd & K_KICK) != 0, p3 = (kd & K_SL) != 0, p4 = (kd & K_SR) != 0;
+    int pre_f = bare && ((kh & K_WEAP) != 0);       /* C-up steps in */
+    int pre_d = bare && ((kh & K_USE) != 0);        /* C-down ducks */
+    int pre_b = bare && ((kh & K_DOWN) != 0);       /* back, which is also the guard */
     int kind = -1;
-    if (canstart && wantthrow && bare) kind = M_THROW;
-    else if (canstart && (kd & K_KICK)) kind = (kh & K_UP) ? M_KNEE : (p_combo == 0 ? M_ROUND : p_combo == 1 ? M_SWEEP : M_KNEE);
-    else if (canstart && bare && (kd & K_FIRE))
+    if (canstart && bare && (p1 || p2 || p3 || p4))
     {
-        if (kh & K_DOWN) kind = M_LOW;
-        else if (kh & K_UP) kind = M_UPPER;
-        else kind = (p_combo > 0 && p_cw > 0) ? MELEE[p_mk].next : M_JAB;
+        char btn[8], cmd[12]; int n = 0;
+        if (p1) btn[n++] = '1';
+        if (p2) { if (n) btn[n++] = '+'; btn[n++] = '2'; }
+        if (p3) { if (n) btn[n++] = '+'; btn[n++] = '3'; }
+        if (p4) { if (n) btn[n++] = '+'; btn[n++] = '4'; }
+        btn[n] = 0;
+        const char *pre = pre_b ? "b+" : pre_f ? "f+" : pre_d ? "d+" : "";
+        if (!pre[0] && p_cw > 0 && p_combo > 0 && !strcmp(btn, MELEE[MELEE[p_mk].next].limb)) kind = MELEE[p_mk].next;
+        if (kind < 0) { snprintf(cmd, sizeof cmd, "%s%s", pre, btn); kind = cmd_move(cmd); }
+        if (kind < 0) kind = cmd_move(btn);
+        if (kind == M_THROW && !near_enemy(1.7f)) kind = M_JAB;   /* the suplex needs someone to grab */
     }
+    else if (canstart && !bare && (kd & K_KICK)) kind = (kh & K_UP) ? M_KNEE : M_ROUND;   /* rifle butt / kick with a gun in hand */
     if (kind >= 0)
     {
         p_mk = kind; p_mt = MELEE[kind].frames; p_mhit = 0;
@@ -761,6 +787,10 @@ static void draw_person(float x, float y, float z, float yaw, const int *body, c
         else if (k == M_LOW) { lR = -0.85f * pr; }
         else if (k == M_SWEEP) { lR = -1.1f * pr; lL = 0.3f; bp += 0.45f * pr; }
         else if (k == M_THROW) { aL = aR = -1.7f * pr; bp -= 0.25f * pr; }
+        else if (k == M_FRONT) { lL = -1.55f * pr; lR = 0.2f; }
+        else if (k == M_LAUNCH) { lR = -1.85f * pr; lL = 0.25f; aL = -0.85f; aR = -0.85f; }
+        else if (k == M_PARRY) { aL = -1.5f * pr; aR = -1.45f * pr; }
+        else if (k == M_FINISH) { aL = aR = -1.9f * pr; lR = -1.2f * pr; bp -= 0.18f * pr; }
     }
     /* a hit shoves him back off his feet for a few frames: the flinch that makes a blow land */
     if (flinch > 0) bp -= 0.022f * (float)(flinch > 6 ? 6 : flinch);
@@ -1238,6 +1268,10 @@ static void draw_hands(void)
         case M_LOW: leg = 3; break;
         case M_SWEEP: leg = 4; break;
         case M_THROW: lx += (int)(k * 12); ly -= (int)(k * 46); rx -= (int)(k * 12); ry -= (int)(k * 46); break;
+        case M_FRONT: leg = 1; break;
+        case M_LAUNCH: leg = 2; break;
+        case M_PARRY: lx = 138; ly = 164; rx = 182; ry = 164; break;
+        case M_FINISH: lx += (int)(k * 18); ly -= (int)(k * 52); rx -= (int)(k * 18); ry -= (int)(k * 52); swing = 5; break;
         }
     }
     /* the speed arc behind the striking hand */
@@ -1347,21 +1381,78 @@ static void stage(int theme, int who, float t, int close)
 }
 static void draw_lines(const char **lines, int n, int x, int y, int step, u16 col)
 { for (int i = 0; i < n; i++) if (lines[i] && lines[i][0]) txt(x, y + i * step, lines[i], col, 1); }
-enum { GS_TITLE, GS_PROLOGUE, GS_BRIEF, GS_PLAY, GS_PAUSE, GS_CLEAR, GS_OVER, GS_ENDING, GS_SELECT, GS_CONTROLS };
-static int gs, st_t, menu_sel, g_donewait, g_overwait;
-static void goto_state(int s) { gs = s; st_t = 0; menu_sel = 0; }
-static const char *CONTROLS[] = { "STICK    MOVE AND TURN", "C-L/C-R  STRAFE", "Z        FIRE / PUNCH", "A        KICK", "C-DOWN   GUARD OR SCOPE", "B        RELOAD", "R        GRENADE", "L        SPRINT", "C-UP     SWAP WEAPON", "START    PAUSE", "", "Z Z Z    JAB STRAIGHT HOOK", "KEEP Z   TEN-HIT STRING", "UP+Z     UPPERCUT LAUNCHER", "UP+X     KNEE LAUNCHER", "Z+X      SUPLEX THROW", "A A A    ROUNDHOUSE SWEEP KNEE", "AIR HITS JUGGLE A LAUNCHED MAN", "STAND BY A DOWNED MATE TO REVIVE", 0 };
+enum { GS_TITLE, GS_PROLOGUE, GS_BRIEF, GS_PLAY, GS_PAUSE, GS_CLEAR, GS_OVER, GS_ENDING, GS_SELECT, GS_CONTROLS, GS_MOVEBOOK };
+static int gs, st_t, menu_sel, menu_tab, g_donewait, g_overwait;
+static void goto_state(int s) { gs = s; st_t = 0; menu_sel = 0; menu_tab = 0; }
+static const char *CONTROLS[] = {
+    "STICK    MOVE AND TURN",
+    "Z        1 LEFT PUNCH / FIRE",
+    "A        2 RIGHT PUNCH / RIFLE BUTT",
+    "C-LEFT   3 LEFT KICK / STRAFE",
+    "C-RIGHT  4 RIGHT KICK / STRAFE",
+    "C-UP     f STEP IN / SWAP GUN",
+    "C-DOWN   d CROUCH / GUARD OR SCOPE",
+    "BACK     GUARD (FISTS OUT)",
+    "B        RELOAD",
+    "R        GRENADE",
+    "L        SPRINT",
+    "START    START MENU",
+    "",
+    "1+2 SUPLEX   b+1+3 PARRY",
+    "f+2 UPPERCUT (LAUNCHER)",
+    "f+3 KNEE LIFT   d+3 LOW KICK",
+    "d+4 LEG SWEEP   d+2 ELBOW",
+    "ANY LIMB ON A LAUNCHED MAN JUGGLES",
+    "THE START MENU HAS THE MOVE LIST",
+    0 };
+/* the start menu's tabs: the one place the game spells the pad out, plus the move book. Nothing is printed on the HUD. */
+static void draw_tabs(int y)
+{
+    static const char *tab[3] = { "MISSION", "CONTROLS", "MOVE LIST" };
+    for (int i = 0; i < 3; i++)
+    {
+        int x = 16 + i * 104;
+        if (i == menu_tab) { rect(x - 3, y - 8, 94, 11, RGB15(14, 11, 4)); txt(x, y, tab[i], C_YEL, 1); }
+        else txt(x, y, tab[i], C_GRAY, 1);
+    }
+}
+/* the move book, printed the way a 3D fighting game lists it: command, move, damage, hit level, then the string */
+static void draw_movebook(int y)
+{
+    char b[16];
+    txt(14, y, "CMD", C_GRAY, 1); txt(60, y, "MOVE", C_GRAY, 1); txt(232, y, "DMG", C_GRAY, 1); txt(272, y, "LV", C_GRAY, 1);
+    for (int i = 0; i < M_COUNT; i++)
+    {
+        const MeleeDef *m = &MELEE[i]; int yy = y + 10 + i * 9;
+        txt(14, yy, m->cmd, C_YEL, 1); txt(60, yy, m->name, C_WHITE, 1);
+        if (m->dmg > 0.0f) { snprintf(b, sizeof b, "%d", (int)(m->dmg + 0.5f)); txt(232, yy, b, C_GRAY, 1); } else txt(232, yy, "-", C_GRAY, 1);
+        txt(272, yy, m->hits, C_CYAN, 1);
+    }
+    {
+        char s2[80]; int n = 0;
+        for (int i = M_JAB, k = 0; k < 10; k++)
+        {
+            for (const char *lb = MELEE[i].limb; *lb && n < 76; lb++) s2[n++] = *lb;
+            if (k < 9 && n < 76) s2[n++] = ',';
+            i = MELEE[i].next;
+        }
+        s2[n] = 0;
+        txt(14, y + 142, "10-HIT STRING", C_YEL, 1); txt(130, y + 142, s2, C_CYAN, 1);
+    }
+    txt(14, y + 154, "h HIGH  m MID  l LOW  t THROW  - NONE", C_GRAY, 1);
+    txt(14, y + 166, "ANY LIMB ON A LAUNCHED MAN JUGGLES HIM", C_GRAY, 1);
+}
 static void screen_draw(void)
 {
     int blink = (st_t / 25) & 1; char b[64], n[16];
     if (gs == GS_TITLE)
     {
         stage(0, 7, (float)st_t, 1); txt_c(SW / 2, 10, "BMAC", C_YEL, 6); txt_c(SW / 2, 62, "GOES TO WAR", C_WHITE, 3);
-        static const char *items[3] = { "NEW GAME", "MISSIONS", "CONTROLS" }; panel(70, 128, 180, 72);
-        for (int i = 0; i < 3; i++) { snprintf(b, sizeof b, "%s %s", i == menu_sel ? ">" : " ", items[i]); txt(92, 138 + i * 20, b, i == menu_sel ? C_YEL : C_GRAY, 2); }
+        static const char *items[4] = { "NEW GAME", "MISSIONS", "MOVE LIST", "CONTROLS" }; panel(70, 120, 180, 84);
+        for (int i = 0; i < 4; i++) { snprintf(b, sizeof b, "%s %s", i == menu_sel ? ">" : " ", items[i]); txt(92, 129 + i * 18, b, i == menu_sel ? C_YEL : C_GRAY, 2); }
         txt_c(SW / 2, 214, "A NOTAREAL GAME STUDIO GAME", C_GRAY, 1); if (blink) txt_c(SW / 2, 226, "PRESS START", C_WHITE, 1);
     }
-    else if (gs == GS_PROLOGUE) { stage(0, 7, (float)st_t, 0); panel(4, 100, 312, 134); draw_lines(STORY_PROLOGUE, 12, 8, 106, 10, C_WHITE); if (blink) txt(260, 224, "START", C_YEL, 1); }
+    else if (gs == GS_PROLOGUE) { stage(0, 7, (float)st_t, 0); panel(4, 98, 312, 138); draw_lines(STORY_PROLOGUE, STORY_PROLOGUE_N, 8, 103, 9, C_WHITE); if (blink) txt(260, 226, "START", C_YEL, 1); }
     else if (gs == GS_BRIEF)
     {
         stage(mi_cur, 3 | (mi_cur >= 2 ? 4 : 0), (float)st_t, 0); const MissionDef *m = &MISSIONS[mi_cur]; panel(4, 100, 312, 134);
@@ -1387,7 +1478,25 @@ static void screen_draw(void)
         txt_c(SW / 2, 176, MISSIONS[menu_sel].brief, C_CYAN, 1);
     }
     else if (gs == GS_CONTROLS) { stage(0, 3, (float)st_t, 0); panel(10, 14, 300, 196); txt_c(SW / 2, 18, "CONTROLS", C_YEL, 2); draw_lines(CONTROLS, 19, 24, 40, 9, C_WHITE); }
-    else if (gs == GS_PAUSE) { panel(30, 50, 260, 150); txt_c(SW / 2, 56, "PAUSED", C_YEL, 2); draw_lines(CONTROLS, 10, 56, 80, 11, C_WHITE); txt_c(SW / 2, 190, "START RESUME  A QUIT", C_CYAN, 1); }
+    else if (gs == GS_MOVEBOOK) { stage(0, 3, (float)st_t, 0); panel(4, 26, 312, 194); txt_c(SW / 2, 30, "MOVE LIST", C_YEL, 2); draw_movebook(48); }
+    else if (gs == GS_PAUSE)
+    {
+        panel(4, 20, 312, 200); txt_c(SW / 2, 24, "START MENU", C_YEL, 1); draw_tabs(40);
+        if (menu_tab == 0)
+        {
+            const MissionDef *m = &MISSIONS[mi_cur];
+            snprintf(b, sizeof b, "MISSION %d  %s", mi_cur + 1, m->name); txt(14, 58, b, C_YEL, 1);
+            txt(14, 70, m->brief, C_WHITE, 1);
+            txt(14, 84, "CONTRACT: PRIVATE SECURITY.", C_GRAY, 1);
+            txt(14, 96, "KANE SOLD THE COMPANY'S ROUTES.", C_GRAY, 1);
+            txt(14, 112, "UNARMED: 1 Z  2 A  3 C-L  4 C-R", C_CYAN, 1);
+            txt(14, 124, "f C-UP   d C-DOWN   BACK GUARDS", C_CYAN, 1);
+            snprintf(b, sizeof b, "HP %d   SCORE %d   HOSTILES %d", p_hp, p_score, count_alive()); txt(14, 140, b, C_WHITE, 1);
+        }
+        else if (menu_tab == 1) draw_lines(CONTROLS, 19, 12, 54, 9, C_WHITE);
+        else draw_movebook(58);
+        txt_c(SW / 2, 224, "START RESUME   D-PAD SWITCH TAB   A QUIT", C_CYAN, 1);
+    }
 }
 static void begin_mission(void) { start_mission(mi_cur); apply_theme(mi_cur); play_camera(1); goto_state(GS_PLAY); g_donewait = 0; g_overwait = 0; say(MISSIONS[mi_cur].brief, 0); }
 static void bm_update(unsigned kd, unsigned kh, int sx, int sy)
@@ -1396,14 +1505,15 @@ static void bm_update(unsigned kd, unsigned kh, int sx, int sy)
     switch (gs)
     {
     case GS_TITLE:
-        if (kd & K_UP) { menu_sel = (menu_sel + 2) % 3; h_blip(600, 0); } if (kd & K_DOWN) { menu_sel = (menu_sel + 1) % 3; h_blip(600, 0); }
-        if (ok) { if (menu_sel == 0) { mi_cur = 0; p_score = 0; goto_state(GS_PROLOGUE); } else if (menu_sel == 1) goto_state(GS_SELECT); else goto_state(GS_CONTROLS); }
+        if (kd & K_UP) { menu_sel = (menu_sel + 3) % 4; h_blip(600, 0); } if (kd & K_DOWN) { menu_sel = (menu_sel + 1) % 4; h_blip(600, 0); }
+        if (ok) { if (menu_sel == 0) { mi_cur = 0; p_score = 0; goto_state(GS_PROLOGUE); } else if (menu_sel == 1) goto_state(GS_SELECT); else if (menu_sel == 2) goto_state(GS_MOVEBOOK); else goto_state(GS_CONTROLS); }
         break;
     case GS_SELECT:
         if (kd & K_UP) menu_sel = (menu_sel + 3) % 4; if (kd & K_DOWN) menu_sel = (menu_sel + 1) % 4;
         if (ok) { mi_cur = menu_sel; p_score = 0; goto_state(GS_BRIEF); } if (st_t > 20 && (kd & K_KICK)) goto_state(GS_TITLE);
         break;
     case GS_CONTROLS: if (ok || (kd & K_KICK)) goto_state(GS_TITLE); break;
+    case GS_MOVEBOOK: if (ok || (kd & K_KICK)) goto_state(GS_TITLE); break;
     case GS_PROLOGUE: if (ok) goto_state(GS_BRIEF); break;
     case GS_BRIEF: if (ok) begin_mission(); break;
     case GS_PLAY:
@@ -1412,7 +1522,11 @@ static void bm_update(unsigned kd, unsigned kh, int sx, int sy)
         if (p_dead && ++g_overwait > 100) goto_state(GS_OVER);
         if (g_done && ++g_donewait > 70) { p_score += 500 + (g_ticks < 3600 * 3 ? (3600 * 3 - g_ticks) / 60 * 10 : 0); goto_state(GS_CLEAR); }
         break;
-    case GS_PAUSE: if ((kd & K_START) && st_t > 10) { gs = GS_PLAY; st_t = 20; } if ((kd & K_KICK) && st_t > 10) goto_state(GS_TITLE); break;
+    case GS_PAUSE:
+        if (kd & (K_LEFT | K_RIGHT)) { menu_tab = (menu_tab + ((kd & K_RIGHT) ? 1 : 2)) % 3; h_blip(600, 0); }
+        if ((kd & K_START) && st_t > 10) { gs = GS_PLAY; st_t = 20; }
+        if ((kd & K_KICK) && st_t > 10) goto_state(GS_TITLE);
+        break;
     case GS_CLEAR: if (ok) { if (mi_cur < 3) { mi_cur++; goto_state(GS_BRIEF); } else goto_state(GS_ENDING); } break;
     case GS_OVER:
         if (kd & (K_UP | K_DOWN)) menu_sel ^= 1; if (ok) { if (menu_sel == 0) begin_mission(); else goto_state(GS_TITLE); }

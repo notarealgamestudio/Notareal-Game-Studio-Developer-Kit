@@ -53,7 +53,12 @@ Emulator: `python3 tools/n64run.py rom.z64 /tmp/prefix FRAMES --shots a,b --keys
 - **Extraction**: when the objective is done an exit pad opens and a helicopter arrives.
 - **States**: TITLE, PROLOGUE, BRIEF, PLAY, PAUSE, CLEAR, OVER, ENDING, SELECT, CONTROLS. Menus use a live 3D backdrop (`stage()`).
 
-N64 controls: stick walk/turn, C-left/C-right strafe, Z fire/punch, A kick, B reload, R grenade, L sprint, C-up swap weapon, Start pause/confirm.
+N64 controls, unarmed (the Tekken book): stick walk/turn, **Z = 1 left punch**, **A = 2 right punch**, **C-left = 3 left kick**,
+**C-right = 4 right kick**, **C-up = f** (step in), **C-down = d** (crouch), **hold back = guard**, **Z+A = 1+2 suplex**,
+**back + Z + C-left = b+1+3 parry**, any limb on a launched man juggles him, L sprint, R grenade, Start start menu.
+With a gun in hand the same pad is the shooter: Z fire, A rifle butt, C-left/C-right strafe, C-down guard/scope,
+C-up swap weapon, B reload, R grenade, L sprint. Start opens a start menu with MISSION / CONTROLS / MOVE LIST tabs
+(the only place the pad is spelled out - nothing on the HUD).
 
 ## 4. What to edit (turning the engine into other games)
 
@@ -61,7 +66,7 @@ All in `source/bm_data.h`; rebuild after editing:
 
 - World/player: `CELL`, `WALL_H`, `P_SPEED`, `P_HP`, `P_SHIELD`, camera (`CAM_DIST`, `CAM_H`, `CAM_SIDE`), `AUTOAIM`.
 - `WEAPONS[]` (name, damage, rate, magazine, reserve, spread, pellets, range, autofire, reload time, plus the behaviour fields `kind` (hitscan / projectile / melee), `burst`, `zoom`, `heat`, `splash`) - add a weapon = add a row, a `draw_gun()` model case and a pickup. The shipping table is the Halo-style set: MA5B assault rifle, BR55 battle rifle (3-round burst), M6D magnum, M90 shotgun, SRS99 sniper (scope), M41 SPNKR (flying rocket + splash), M7 SMG, Needler (homing needles, supercombine), Plasma Rifle (heat/vent instead of reload) and the Energy Sword (melee only, lunge).
-- `MELEE[]` moves (name, damage, reach, arc, frames, stun, launch, lunge, `next` for the chain), `JUGGLE_SCALE`, `COMBO_WINDOW`, `COMBO_BONUS`. The list is a Tekken-style book: jab/straight/hook/elbow string, knee and uppercut launchers, roundhouse, low kick, leg sweep, suplex/throw, guard/parry and air juggles.
+- `MELEE[]` moves (name, `cmd`, `limb`, hit level, damage, reach, arc, frames, stun, launch, lunge, low/knockdown/parry flags, `next` for the chain), `JUGGLE_SCALE`, `COMBO_WINDOW`, `COMBO_BONUS`. The list is the **same book the studio engine ships** (`kit/nrarcade.js` `A.MELEE`): 1/2/3/4 limbs, f/d/b prefixes, 1+2 suplex, b+1+3 parry, jab/straight/hook/elbow/knee string, two launchers, roundhouse, low kick, leg sweep, ten-hit finisher and air juggles. `tests/test_bmac.js` checks the two tables row for row (command, limb, hit level) and the ten-hit string's order, so the two versions cannot drift.
 - `draw_person()` proportions and kit: the tapered primitives are `tbox()` (frustum) and `tprism()` (6-sided tapered limb) in `bm_gfx.h`; the operator's helmet/vest/pouches/gloves/boots are assembled from those in `draw_person()`, and each weapon's model is `draw_gun()`.
 - `ETYPES[]` enemy types (hp, speed, damage, fire rate, scale, colours), `CAST[]` named characters (body/pants/skin/hair colours).
 - `THEMES[]` per-mission look: sky gradient, fog colour and strength, floor and wall colours, sun position.
@@ -150,3 +155,37 @@ are capped, and the hand overlay is 2D over the frame, so the N64 polygon budget
 
 **Still a source change only.** The checked-in `.z64` predates this pass; this machine has no libdragon / ARM
 toolchain, so the ROM was not rebuilt. Rebuild with `make -B N64_INST=/opt/libdragon` in `engine/bmac64/n64`.
+
+## 8. Both versions on the same book, and the security-company story (6 December 2026)
+
+The owner asked that **both versions** (the studio engine in the browser / desktop window, and this N64 engine) play
+the same Call of Duty / Halo / Tekken mixture, with the original security-company story. The studio side already had
+the four-limb book; this pass brought the C engine onto it.
+
+- **The same move book in C.** `MELEE[]` now carries the studio rows - command, limb button and hit level - with
+  jab / straight / hook / uppercut / elbow / left kick / knee / knee launcher / low kick / roundhouse / leg sweep /
+  suplex / parry / 10-hit finisher. A blow is picked by the command string the table holds (`cmd_move()`), so
+  editing a row's `cmd` in `bm_data.h` moves the input, exactly as editing it in the Arcade tab does in the studio.
+- **Four limbs on the N64 pad.** Z = 1, A = 2, C-left = 3, C-right = 4; C-up = f, C-down = d while unarmed;
+  holding back (stick down) guards, which is also the Tekken guard; Z+A is the suplex, back + Z + C-left the parry.
+  The ten-hit string walks its own limbs (1,2,1,2,3,4,3,4,2,1+2); any limb on an airborne enemy juggles with
+  `JUGGLE_SCALE` on each hit. With a gun in hand the pad is unchanged (Z fire, A butt, C-left/right strafe,
+  C-down guard/scope, C-up swap, B reload).
+- **A start menu with tabs, and no button list on the HUD.** Start now opens MISSION / CONTROLS / MOVE LIST tabs over
+  the frozen fight (D-pad or stick left/right switches, Start resumes, A quits to the title). The title screen gained
+  a MOVE LIST entry. The move list prints CMD / MOVE / DMG / LV, the ten-hit string and the hit-level key, and the
+  controls tab is the only place the pad is spelled out - there was never a legend on the play HUD, and the pause
+  screen's old duplicate key list is gone.
+- **The story.** The prologue now opens on Bmac's real job - convoy for a private security company - before the
+  transport goes down, and Kane is selling **the company's** routes rather than a unit's. The studio start menu's
+  MISSION tab prints the same three lines (`A.STORY`), so both versions tell one story.
+
+**Verified on the PC host only.** `gcc -O1 -Wall` compiles with no new warnings; a scripted harness presses
+1,2,1,2,3,4,3,4,2,1+2 on the C engine and gets JAB, STRAIGHT, HOOK, ELBOW, KNEE, ROUNDHOUSE, LOW KICK, LEG SWEEP,
+UPPERCUT, 10-HIT FINISHER, and f+2 / d+4 / b+1+3 give UPPERCUT / LEG SWEEP / PARRY; the bot clears all four missions
+(frames 1446 / 3022 / 1958 / 7766, scores 2810 / 2990 / 3340 / 5000). `test_bmac` 34 pass / 0 fail includes the new
+row-by-row parity check against `bm_data.h`.
+
+**The ROM was not rebuilt and the N64 menu was not seen on screen.** There is no libdragon toolchain here, so the
+checked-in `.z64` still holds the old two-button game; the start menu, tabs and the new pad map exist only in this
+source. Rebuild with `make -B N64_INST=/opt/libdragon` in `engine/bmac64/n64` before judging it in an emulator.

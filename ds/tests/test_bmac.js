@@ -603,5 +603,29 @@ t('weapon feel knobs are real settings, not labels', () => {
     ok(up.s.hitStop >= 5, 'a 2x impact stop freezes the blow for longer, got ' + up.s.hitStop);
 });
 
+/* ------------------------------------------------------------------ both versions of the game */
+t('the N64 engine plays the same move book and tells the same story', () => {
+    const fs = require('fs');
+    const c = fs.readFileSync(path.join(process.cwd(), '..', 'engine', 'bmac64', 'source', 'bm_data.h'), 'utf8');
+    /* the C MELEE rows: name, cmd, limb, hit level, dmg, reach, arc, lunge, frames, stun, launch, next */
+    const rows = [...c.matchAll(/\{\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)",[^,]+,[^,]+,[^,]+,[^,]+,[^,]+,[^,]+,[^,]+,\s*(M_[A-Z_]+)/g)]
+        .map(m => ({ name: m[1], cmd: m[2], limb: m[3], hits: m[4], next: m[5] }));
+    ok(rows.length === Object.keys(A.MELEE).filter(id => !A.MELEE[id].air).length, 'the C table has a row per book move, got ' + rows.length + ': ' + rows.map(r => r.name).join(','));
+    for (const [id, m] of Object.entries(A.MELEE)) {
+        if (!m.cmd || m.air) continue;
+        ok(rows.some(r => r.cmd === m.cmd && r.limb === String(m.limb)), 'N64: ' + m.cmd + ' (' + id + ') is on limb ' + m.limb + ', C has ' + rows.filter(r => r.cmd === m.cmd).map(r => r.limb).join('/'));
+    }
+    /* the ten-hit string walks the same limbs in both engines, through the C table's own next fields */
+    const enumBody = (c.match(/enum\s*\{\s*(M_[A-Z_,\s]+?)\s*\}/) || [])[1] || '';
+    const at = {}; enumBody.split(',').forEach((nm, k) => { at[nm.trim()] = k; });
+    let i = at.M_JAB; const chain = [];
+    for (let k = 0; k < 10; k++) { chain.push(rows[i].limb); i = at[rows[i].next]; }
+    ok(chain.join(',') === A.MELEE_STRING.map(id => String(A.MELEE[id].limb)).join(','), 'the N64 string is ' + chain.join(',') + ', studio ' + A.MELEE_STRING.map(id => String(A.MELEE[id].limb)).join(','));
+    /* the story both versions tell: Bmac is a private security contractor, not a soldier, and Kane sold the company out */
+    ok(/SECURITY COMPANY/.test(c), 'the N64 prologue is the security-company story');
+    ok(/COMPANY'S CONVOY ROUTES/.test(c), 'Kane sold the company routes, not a unit');
+    ok((A.STORY || []).join(' ').indexOf('SECURITY COMPANY') >= 0, 'the studio start menu tells the same premise');
+});
+
 console.log('\n' + pass + ' pass, ' + fail + ' fail');
 process.exit(fail ? 1 : 0);

@@ -71,25 +71,37 @@ static const WeaponDef WEAPONS[W_COUNT] = {
 #define HEAT_MAX 100         /* plasma rifle heat before it vents */
 #define OVERHEAT_TICKS 110
 
-/* ---- melee: a martial-arts move list (Tekken-flavoured), not one punch. Each move names the move that follows it
- * when the button is pressed again inside COMBO_WINDOW, so repeated presses build a long string. Fists and the
- * energy sword use it; the kick (A) still works with a gun in hand.
- * dmg, reach, arc (radians either side of facing), frames the blow lasts, stun ticks, launch (knock into the air), lunge. */
-enum { M_JAB, M_STRAIGHT, M_HOOK, M_UPPER, M_ELBOW, M_KNEE, M_ROUND, M_LOW, M_SWEEP, M_THROW, M_COUNT };
-typedef struct { const char *name; float dmg, reach, arc; int frames, stun, launch; float lunge; int next; } MeleeDef;
+/* ---- melee: the same move book the studio engine ships (kit/nrarcade.js A.MELEE), so the N64 version and the
+ * browser/desktop version play the same hand-to-hand game. Four limbs, Tekken style: 1 = Z left punch,
+ * 2 = A right punch, 3 = C-left left kick, 4 = C-right right kick; f (C-up) and d (C-down) go in front of a
+ * button, holding back (stick down) guards, 1+2 is the suplex and b+1+3 is the parry. Each row names the move
+ * that follows it in the ten-hit string when the matching limb lands inside COMBO_WINDOW.
+ *   cmd      the fighting-game notation the start menu prints (1 2 3 4 limbs, f/d/b prefixes, 1+2 together)
+ *   limb     the button the ten-hit string expects on this row
+ *   hits     the hit level the move list prints: h high, m mid, l low, t throw, - none
+ *   dmg, reach, arc (radians either side of facing), frames the blow lasts, stun ticks, launch (knock into the air),
+ *   lunge (step-in per tick), low (goes under a guard), knockdown, parry (catches a blow), air (juggle tool),
+ *   stringOnly (only reachable through the string, not by its command). */
+enum { M_JAB, M_STRAIGHT, M_HOOK, M_UPPER, M_ELBOW, M_FRONT, M_KNEE, M_LAUNCH, M_LOW, M_ROUND, M_SWEEP, M_THROW, M_PARRY, M_FINISH, M_COUNT };
+typedef struct { const char *name, *cmd, *limb, *hits; float dmg, reach, arc, lunge; int frames, stun, launch, next, low, knockdown, parry, air, stringOnly; } MeleeDef;
 static const MeleeDef MELEE[M_COUNT] = {
-    { "JAB",        2.2f, 2.3f, 0.55f,  9,  0,  0, 0.05f, M_STRAIGHT },
-    { "STRAIGHT",   3.0f, 2.4f, 0.50f, 11,  0,  0, 0.07f, M_HOOK },
-    { "HOOK",       3.6f, 2.3f, 0.55f, 13, 10,  0, 0.07f, M_UPPER },
-    { "UPPERCUT",   5.2f, 2.1f, 0.60f, 18, 30, 52, 0.05f, M_ELBOW },
-    { "ELBOW",      4.0f, 1.9f, 0.70f, 14, 18,  0, 0.04f, M_KNEE },
-    { "KNEE LIFT",  3.4f, 2.2f, 0.55f, 18,  0, 46, 0.06f, M_ROUND },
-    { "ROUNDHOUSE", 4.4f, 2.7f, 0.50f, 17, 20,  0, 0.06f, M_SWEEP },
-    { "LOW KICK",   2.4f, 2.5f, 0.65f, 12,  0,  0, 0.05f, M_SWEEP },
-    { "SWEEP",      3.6f, 2.8f, 0.75f, 19, 60,  0, 0.03f, M_UPPER },
-    { "SUPLEX",     9.5f, 1.6f, 0.90f, 28, 70, 40, 0.00f, M_JAB },
+    { "JAB",           "1",     "1",   "h", 2.2f, 2.2f, 0.55f, 0.05f,  9,  0,  0, M_STRAIGHT, 0, 0, 0, 0, 0 },
+    { "STRAIGHT",      "2",     "2",   "h", 2.9f, 2.3f, 0.50f, 0.07f, 11,  0,  0, M_HOOK,     0, 0, 0, 0, 0 },
+    { "HOOK",          "f+1",   "1",   "h", 3.4f, 2.1f, 0.52f, 0.07f, 13, 10,  0, M_ELBOW,    0, 0, 0, 0, 0 },
+    { "UPPERCUT",      "f+2",   "2",   "m", 5.4f, 2.1f, 0.60f, 0.05f, 18, 45, 46, M_FINISH,   0, 0, 0, 0, 0 },
+    { "ELBOW",         "d+2",   "2",   "m", 3.8f, 1.9f, 0.46f, 0.04f, 15, 24,  0, M_KNEE,     0, 0, 0, 0, 0 },
+    { "LEFT KICK",     "3",     "3",   "m", 3.4f, 2.6f, 0.50f, 0.06f, 14, 14,  0, M_KNEE,     0, 0, 0, 0, 0 },
+    { "KNEE",          "f+3",   "3",   "m", 3.1f, 2.0f, 0.48f, 0.06f, 14,  0, 34, M_ROUND,    0, 0, 0, 0, 1 },
+    { "KNEE LAUNCHER", "f+3",   "3",   "m", 3.2f, 2.0f, 0.48f, 0.06f, 20,  0, 46, M_LOW,      0, 0, 0, 0, 0 },
+    { "LOW KICK",      "d+3",   "3",   "l", 2.4f, 2.5f, 0.65f, 0.05f, 12,  0,  0, M_SWEEP,    1, 0, 0, 0, 0 },
+    { "ROUNDHOUSE",    "4",     "4",   "m", 4.2f, 2.8f, 0.50f, 0.06f, 16, 20,  0, M_LOW,      0, 0, 0, 0, 0 },
+    { "LEG SWEEP",     "d+4",   "4",   "l", 3.6f, 2.8f, 0.70f, 0.03f, 18, 55,  0, M_UPPER,    1, 1, 0, 0, 0 },
+    { "SUPLEX",        "1+2",   "1+2", "t", 9.0f, 1.7f, 0.90f, 0.00f, 26, 70, 40, M_JAB,      0, 1, 0, 0, 0 },
+    { "PARRY",         "b+1+3", "1+3", "-", 0.0f, 2.4f, 0.80f, 0.00f, 10,  0,  0, M_JAB,      0, 0, 1, 0, 0 },
+    { "10-HIT FINISHER", "1+2", "1+2", "m", 8.0f, 2.3f, 0.70f, 0.03f, 24, 60, 58, M_JAB,      0, 1, 0, 0, 1 },
 };
-#define COMBO_WINDOW 24      /* ticks after a blow in which the next Z press chains into the next hit */
+/* the ten-hit string, in order: the `next` fields above walk it, and the move list prints its limb buttons */
+#define COMBO_WINDOW 24      /* ticks after a blow in which the next limb press chains into the next hit */
 #define COMBO_BONUS 0.20f    /* extra damage per hit already landed in the chain */
 #define JUGGLE_SCALE 0.78f   /* each extra air hit does less: the Tekken juggle rule */
 #define SWORD_MULT 2.6f      /* energy sword hits this much harder than fists */
@@ -137,6 +149,10 @@ static const MissionDef MISSIONS[4] = {
 
 /* ---- story text: max 38 characters per line ---- */
 static const char *STORY_PROLOGUE[] = {
+    "BMAC RODE CONVOY FOR A PRIVATE",
+    "SECURITY COMPANY. GOOD PAY, NO",
+    "QUESTIONS, AND A BAD NIGHT COMING.",
+    "",
     "THE TRANSPORT WENT DOWN OFF THE COAST.",
     "BMAC WOKE UP ON THE SAND. NO GUN. NO",
     "RADIO. NO IDEA HOW HE GOT HERE.",
@@ -144,12 +160,13 @@ static const char *STORY_PROLOGUE[] = {
     "SGT. RUIZ AND DOYLE DRAGGED HIM OUT OF",
     "THE SURF. THE ISLAND BELONGS TO",
     "COLONEL KANE NOW, AND KANE SOLD THE",
-    "UNIT'S CONVOY ROUTES TO THE HIGHEST",
+    "COMPANY'S CONVOY ROUTES TO THE HIGHEST",
     "BIDDER.",
     "",
     "BMAC IS NO SOLDIER. BUT HE HAS FISTS,",
     "A BIG MOUTH, AND NOWHERE ELSE TO GO.",
     0 };
+#define STORY_PROLOGUE_N 16  /* lines drawn: the prologue screen has room for every one */
 static const char *STORY_BRIEF[4][5] = {
     { "RUIZ: STAY LOW. THE COMPOUND IS BEHIND", "THE DUNES. TAKE A GUARD'S GUN IF YOU", "CAN'T FIND ONE.", "DOYLE: OR JUST HIT THEM. YOU'RE", "GOOD AT THAT." },
     { "DOYLE: RADIO CHATTER SAYS KANE KEEPS", "HIS TROOPS IN A HANGAR NORTH OF HERE.", "RUIZ: WE TAKE IT BACK. EVERY LAST ONE.", "NO PRISONERS, NO ALARMS.", "" },

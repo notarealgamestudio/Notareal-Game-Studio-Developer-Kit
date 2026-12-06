@@ -611,3 +611,42 @@ D-pad/left stick the directions — so the studio preview, `A.play`, the exporte
 build all get the controller from one place (`A.pollPad` is called at the top of the military `step`). `A.device`
 remembers the last device used and the start menu, its footer and the ammo/pickup prompts print SQUARE / TRIANGLE /
 CROSS / CIRCLE / OPTIONS / D-PAD when a pad was the last thing touched (keyboard labels come back on a key press).
+
+### 4f. Bmac Goes to War — both versions on the same move book, and the security-company story (6 Dec 2026)
+
+The owner asked that **both versions** play like the Call of Duty / Halo / Tekken mixture with the original
+security-company storyline. The studio engine (`ds/kit/nrarcade.js`, the browser and desktop build) already played
+that way, so this pass brought the N64 C engine (`ds/engine/bmac64/source/`) onto the same book and put the story in
+both.
+
+**N64 engine (`bm_data.h`, `bmac.c`, `host.c`).**
+
+- `MELEE[]` is now the studio's move book row for row: `cmd`, `limb` and hit level on every row, with the jab /
+  straight / hook / uppercut / elbow / left kick / knee / knee launcher / low kick / roundhouse / leg sweep / suplex /
+  parry / 10-hit finisher list. The strike is chosen by the command string the table carries (`cmd_move()`), so a
+  data edit moves the input, the same way editing the row in the Arcade tab does in the studio.
+- **Four limbs on the pad:** Z = 1, A = 2, C-left = 3, C-right = 4; C-up = f, C-down = d while unarmed; holding back
+  (stick down) guards (the Tekken guard); Z+A is the suplex, back + Z + C-left the parry; any limb on an airborne
+  enemy juggles. Armed, the pad is the shooter it was (Z fire, A butt, C-left/right strafe, C-down guard/scope,
+  C-up swap, B reload, R grenade, L sprint).
+- **Start menu with tabs:** Start opens MISSION / CONTROLS / MOVE LIST over the frozen fight (D-pad or stick
+  left/right switches tabs, Start resumes, A quits). The title screen gained a MOVE LIST entry, and the pause screen's
+  old duplicate key list is gone — the controls live in the start-menu tab, never on the HUD.
+- **Story:** the prologue opens on Bmac's job — convoy for a private security company — and Kane sells **the
+  company's** routes. The studio start menu's MISSION tab prints the same three lines from `A.STORY`, so both versions
+  tell one story.
+
+**Studio engine (`nrarcade.js`, `tests/test_bmac.js`).** `A.STORY` added and drawn on the enter-menu MISSION tab under
+the mission brief; the test file gained a parity test that parses `bm_data.h` and checks every command/limb pair, the
+ten-hit string order through the C table's own `next` fields, and both story strings. A coordinate capture of the
+menu frame put every line inside 320x240 (story at y 150-169, footer hint 184); the frame was not viewed.
+
+Checks: `test_bmac` 34/0, `test_kit` 49/0, `test_skate_pro` 24/0, `test_playmenu` 10/0; `gcc -O1 -Wall` on the host
+build with no new warnings; a scripted C harness presses `1,2,1,2,3,4,3,4,2,1+2` and gets JAB, STRAIGHT, HOOK, ELBOW,
+KNEE, ROUNDHOUSE, LOW KICK, LEG SWEEP, UPPERCUT, 10-HIT FINISHER (and f+2/d+4/b+1+3 give UPPERCUT/LEG SWEEP/PARRY);
+the host bot clears all four missions (frames 1446 / 3022 / 1958 / 7766). Studio page and desktop bundle rebuilt from
+the same sources.
+
+**Not done:** the N64 `.z64` was **not** rebuilt (no libdragon/ARM toolchain here), so the checked-in ROM still runs the
+old two-button game; the new pad map and start menu exist in source only until `make -B N64_INST=/opt/libdragon` runs
+on a machine with libdragon. The N64 screens were not seen on an emulator.

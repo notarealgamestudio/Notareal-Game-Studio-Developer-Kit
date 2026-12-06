@@ -680,6 +680,13 @@
         { name: 'Black File', brief: 'Recover the intel briefcase, then extract.', goal: 'intel', size: 22, enemies: 13, intel: 1, guards: 2, find: ['rifle', 'br'], areas: ['Perimeter fence', 'Office block', 'Records room', 'Rooftop'] },
         { name: 'Last Light', brief: 'Fight through to the command post. Extract alive.', goal: 'extract', size: 24, enemies: 15, intel: 0, guards: 2, find: ['sniper', 'rocket'], areas: ['Trenches', 'Motor pool', 'Command post', 'Helipad'] }
     ];
+    /* the story both versions tell: Bmac rode convoy for a private security company, not an army, and Colonel Kane
+     * sold the company's routes. The N64 engine prints the same premise from bm_data.h STORY_PROLOGUE. */
+    A.STORY = [
+        'BMAC RODE CONVOY FOR A PRIVATE SECURITY COMPANY.',
+        'THE CONVOY WENT DOWN OFF THE COAST. KANE SOLD IT.',
+        'NO GUN. NO RADIO. FISTS WILL DO.'
+    ];
     /* Bmac's hand-to-hand list, built like a 3D fighting game's move book (Tekken-style): a limb per key, a direction that
      * changes the blow, launchers that put a body in the air, a juggle that keeps hitting it there, a throw, a parry and a
      * ten-hit string that walks down its limb buttons (1,2,1,2,3,4,3,4,2,1+2) while the combo window stays open. Every
@@ -1162,7 +1169,9 @@
                 fillText(g, 'OBJECTIVE: ' + goal, W / 2, ly + 24, '#ffd24a', 7, 'center');
                 if ((m.areas || []).length) fillText(g, 'AREA: ' + String((m.areas || [])[s.area] || '').toUpperCase(), W / 2, ly + 38, 'rgba(214,204,170,.8)', 7, 'center');
                 fillText(g, 'HP ' + Math.max(0, Math.round(s.hp)) + '    SCORE ' + s.score + '    ' + (armed() ? (gun().short || gun().name).toUpperCase() : 'UNARMED') + '    ' + (s.ability ? s.ability.name.toUpperCase() : 'NO ABILITY'), W / 2, ly + 60, '#cfe0e8', 7, 'center');
-                fillText(g, 'Unarmed: 1 2 3 4 are the limbs - the MOVE LIST tab has the book.', W / 2, ly + 94, 'rgba(200,196,178,.72)', 6, 'center');
+                /* the premise: the same private-security-company story the N64 prologue tells */
+                (A.STORY || []).forEach((line, i) => fillText(g, line, W / 2, ly + 74 + i * 9, 'rgba(214,204,170,.66)', 6, 'center'));
+                fillText(g, 'Unarmed: 1 2 3 4 are the limbs - the MOVE LIST tab has the book.', W / 2, ly + 108, 'rgba(200,196,178,.72)', 6, 'center');
             } else if (s.tab === 1) {
                 /* the controls tab: everything the keys do, including the fighting-game limb buttons */
                 const pad = PAD();

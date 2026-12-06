@@ -545,3 +545,246 @@ Not verified / limits: Cruise 64 (libdragon rdpq) stays blank because the bundle
 
 ## ROM status audit (2026-12-01)
 Every shipped ROM and every DS template export was booted and read. Result and work order: `docs/ROM_STATUS.md`. Bare engines (data length 0) show NO GAME DATA/blank; Sigil ships as the old workstation, not the 3D Hollow; many templates are starters or boot the wrong engine; Evolution stages II-V have data/editor but no ROM. New: `tests/template_rom_build.py`, `tests/template_rom_boot.py`; knowledge entries bare-engine-no-game-data, rom-audit-method, template-routing-starters, repo-collab-pitfalls, evolution-game-status, n64-cpu-framebuffer-flush, n64-title-start-freeze, cruise64-cpu-mode. NOT done: any of the work-order items.
+
+## v1.86 - monster RPG care layer (Monster Rancher + Robopon systems, Pokémon maths)
+
+Done: new `kit/nrmon_care.js` with the raising half of the collection RPG, from the three series' own rules.
+Monster Rancher: a week per action, eight drills (four light, four heavy that cost a second stat), the seven
+training styles, fatigue/stress with a Lifespan Index (`fatigue + stress x 2`, safe line 70, extra weeks lost
+past it), loyalty-driven slacking, condition words, combining two monsters into a recipe child that inherits
+level and trained stats, and a four-rank tournament ladder with entry fees and prizes. Robopon: one part per
+monster carrying flat stats and software slots, software installed into those slots as extra moves, ten
+batteries, sixteen spark recipes and a dud species for incompatible pairs. Pokémon: battles, catching,
+experience and evolution reuse the cartridge engine's own arithmetic (same damage formula, type wheel, catch
+odds and per-level cost). All of it is `P.mon.care` project data with defaults in `kit/nrmon_data.js`; the
+Monsters tab gained Care & training (rules, drills, parts, sparking, combining, tournaments, a preflight) and
+Ranch bench (a live run: train, rest, feed, equip, install, fight route encounters with balls, spark, combine,
+heal, enter tournaments, ledger). `docs/MONSTER_RPG_REFERENCE.md` records the mechanics, the numbers and the
+sources. `tests/test_moncare.js` is 17 checks; `test_monrpg` still passes; care data is deliberately not packed,
+so cartridge builds are the same size (a test asserts it).
+
+Honest limits: the care layer is studio-only - the console engines have no training, parts, sparking, combining
+or tournament screens, so none of it can be exported to a ROM yet; that needs C work and an ARM/BlocksDS/
+libnds toolchain this machine does not have. Only the first species type is used in damage (as in mon.c), status
+is poison only, and `lifeStart` is 150 weeks rather than the real games' 250+. The new tabs and the bench have
+not been clicked in a browser here (no browser session); the bundle was rebuilt and its syntax checked.
+
+## v1.91 - a partner, after two gyms, with nobody announcing it
+
+Done: the romance layer. New `kit/nrmon_romance.js`, a Romance tab, and a gender and three lines for every
+NPC.
+
+**It opens on its own.** The battle screen records every gym win; the second one quietly flips the switch and
+puts one understated line in the log. No leader mentions it, which is exactly the request.
+
+**Every opposite-gender NPC gets a meter.** Talking (+6), a gift (+15 for 200 gold) and won battles (+8) fill
+it, and it stops at 100. At the top the player can ask them to be their girlfriend or boyfriend; only one
+partner at a time. The player's gender is a control in the Monsters header, each NPC's gender is a control in
+the Romance tab, and turning off "only the opposite gender" opens every NPC to every player.
+
+**A partner adds depth and help.** All 32 NPCs have a line about their own life, a tip tied to their gym or
+trade, and a line of encouragement. The tip shows on the Ranch bench, the encouragement goes into the battle
+log after a win, and the Romance tab shows all three under "You and ...".
+
+`tests/test_monromance.js` (8) covers the unlock, both gender directions, the meter cap, gift cost, asking
+once, the partner lines, the fresh run and the studio controls. `test_moncare` (17), `test_monbattle` (21),
+`test_montm` (9), `test_monlore` (9), `test_monrpg` (8), `test_fixes` (25) and `test_kit` (49) still pass.
+
+Honest limits: studio layer again. The relationship lives in the live bench run (`run.love`), not in the
+project file, and `P.mon.romance`, the genders and the lines are not packed into `NRGDATA1`, so no cartridge
+carries a romance and no ROM was rebuilt. The new tab and its buttons were not clicked in a browser here (no
+browser session); the behaviour is proven by the node tests and a rebuilt, syntax-checked bundle.
+
+## v1.90 - a dense type chart, TMs, parts that change a monster, and the world after the war
+
+Done: the four things that make Hollow Chorus feel like a Pokemon game and not a lookalike.
+
+**The type chart is a real matrix.** `P.mon.battle.chart` is now 13 x 13 - twelve types plus the typeless
+slot - and every cell is 0, 1/2, 1 or 2. It was generated and checked for Pokemon-style density: every
+attacking type is strong against at least two defenders and resisted by at least two, every defending type
+has a weakness, and five matchups are total immunities (Stone into Gale, Spark into Stone, Gleam and Beast
+into Gloom, Toxic into Stone). Dual-typed defenders multiply both columns. The Battle rules tab draws the
+whole matrix as selects, so a fan can rebuild it entirely.
+
+**TMs, obtained the way Pokemon hands them out.** New `kit/nrmon_tm.js` and a data table `P.mon.tms` of 14
+machines: each gym leader and the Champion gives the TM of their own type when beaten, four lie on roads and
+are picked up by walking them, and two are sold in town shops. A machine teaches its move; when all four
+slots are full it forgets the weakest one. `reusable` decides whether it is consumed. The Battle rules tab
+edits the table (name, move, source, leader/road/town, price, reusable) and the Ranch bench has the bag,
+"walk the roads for TMs", "buy what the shops have" and a teach button per machine. Beating a leader in the
+battle screen awards the TM on the spot.
+
+**Parts change how a monster looks and lend it an ability.** `P.mon.care.parts` gained seven columns: an
+ability id and six look overrides (eyes, horns, wings, aura, pattern, palette) plus an accessory mark
+(plate, ring, visor, crown). `NRMonArt.look(P, mon)` merges the part into the species art, every portrait
+draws through it (party strip, PC boxes, battle screen), the accessory is drawn by the art module, and
+`B.abilityOf` returns the part's ability while it is worn and the species' one when it comes off. All of it
+is edited per part in the Care tab and fitted on the Ranch bench.
+
+**Gym leader backstories and a post-war world.** All 32 trainers now have a written background (`bio`),
+editable in the Trainers tab and shown beside each town in the Towns tab. The setting is data as well:
+`P.mon.lore` has six history blocks (the golden era, the decade-long resource wars, who is left, Link Co.,
+Team Warhead, the Hush), the twelve story beats were rewritten around them, and the blurb and villain were
+updated. The war took every man of fighting age, twice, so every male character in the game is a grandfather
+or a boy - Flint at ninety-one, Gaffer Gus at eighty-two, Nils at twelve - while the gyms, the shops, the
+council and the roads are run by women; Team Warhead's Link Co. factory and its robots took the work the
+war left. `tests/test_monlore.js` enforces that demographic rule on the shipped cast.
+
+Tests: new `test_montm` (9) and `test_monlore` (9). `test_monbattle` (21, two of its checks now read the new
+chart), `test_moncare` (17), `test_monart` (15), `test_monpc` (14), `test_monweather` (11), `test_monworld`
+(10), `test_monrpg` (8), `test_fixes` (25) and `test_kit` still pass.
+
+Honest limits: this is a studio layer again. `P.mon.tms` and `P.mon.lore` are not packed into `NRGDATA1`, the
+parts' look and ability columns are not read by the console engines, and the C in `mon.c` still reads its
+one-beat/one-fade wheel rather than the new matrix. Carrying any of it into a ROM needs C work and an
+ARM/BlocksDS toolchain this machine does not have, so no ROM was rebuilt. The new controls (TM table, part
+look selects, trainer stories, history editor, the bench's TM row) were not clicked in a browser here - there
+is no browser session in this environment - so they are proven by the node tests and a syntax-checked bundle,
+not by hand. Only the first species type is used in the cartridge's damage.
+
+## v1.89 - the PC box screen, weather, and a world measured against Pokemon's own
+
+Done: three new studio layers on the collection RPG. **PC boxes** (`kit/nrmon_pc.js`, Monsters tab -> PC
+boxes): 14 boxes of 30 by default with named boxes, a grid of drawn thumbnails, deposit, withdraw, swap,
+release, four sort orders, a search, editable box rules and a preflight; a catch goes to the first free box
+when the party is full, and an old `run.box` is moved in. **Weather** (`kit/nrmon_weather.js`, Battle rules
+tab plus a picker on every road): nine data-driven kinds with boosted and weakened types, per-turn chip with
+safe types, accuracy, catch and encounter multipliers, a spell length, and the battle screen showing the
+current weather and its turns; it is applied to damage, accuracy, catching and end-of-turn chip. **World**
+(`kit/nrmon_world.js`, new World tab): the project is measured the way a Pokemon region is - areas, tiles,
+screens - compared with the published size of each generation's region (Crystal about 75,000 tiles over 54
+routes and 23 towns; FireRed about 111,000; DS 32 x 32 tile maps with four loaded at once), sized per console
+with one button, grown with another up to the engine's 24 roads and 8 hidden areas, previewed on a map at the
+console's scale, and checked for unreachable areas. Tests: `test_monpc` (14), `test_monweather` (11),
+`test_monworld` (10); `test_monbattle` (21, its ball test now reads the PC), `test_moncare` (17), `test_monrpg`
+(8), `test_monart` (15) and `test_ai_games` (125) still pass.
+
+Honest limits: all three are studio layers. `P.mon.pc` and `P.mon.weather` are not packed into `NRGDATA1`, and
+the map sizes are project data the engine's C does not read yet - `mon.c` builds a 26 x 20 tile buffer, 24 x 18
+towns and 26 x 18 roads - so a bigger world or a bigger map shows in the studio and the project file, not in a
+ROM. Making the cartridges hold them needs C work and an ARM/BlocksDS toolchain this machine does not have,
+and no ROM was rebuilt. The new tabs, the box grid and the battle weather buttons were not clicked in a
+browser here (no browser session): the bundle is rebuilt and syntax checked, and the behaviour is proven by
+the node tests.
+
+## v1.88 - every monster gets its own look, and each console draws it as well as it can
+
+Done: new `kit/nrmon_art.js`, the look pass over the whole collection. Every one of the 151 species now
+carries ten art features (`sp.art`: eyes, horns, wings, tail, limbs, pattern, mouth, aura, size, build),
+derived per species by `NRMon.artDefaults` from its body plan, rarity and catch rate - the early dex is
+round-eyed and soft, the late dex grows fangs, single glowing eyes and auras - and editable afterwards in
+Monsters tab -> species, with Cuter, Scarier and Surprise me buttons. The renderer draws the same creature at
+six console levels (`gbc` 40 px/4 colours, `gba` 56, `nds` 64, `n64` 80, `psx` 88, `pc` 128 and 16), each
+adding what that machine could carry: patterns and limbs at GBA, belly light at DS, sparkles and two-tone
+horns at N64, texture stipple and a drop shadow at PSX, gloss and rim light at PC. All 151 are distinct at
+every tier and each tier draws strictly more parts than the one below it while the body keeps its geometry.
+The Monsters tab shows the PC drawing, a strip of the same monster at all six levels, the ten feature
+controls and an Art sheet export of all 151 at GBA colour; the battle screen draws foe and party portraits at
+DS level. For the ROMs, the project now assigns each species its own body-plan/palette pair for
+`sf_creature()` - 132 distinct pairs, the most 10 plans x 16 palettes can hold here, up from 65 - by moving
+the clashing monsters to the nearest free palette. `tests/test_monart.js` is 15 checks; `test_monbattle`
+(21), `test_moncare` (17), `test_monrpg` (8) and `test_ai_games` (125) still pass.
+
+Honest limits: the art is studio-only. `P.mon.art` adds nothing to `NRGDATA1`, so cartridge builds keep their
+size (a test asserts it), and the ROMs' own drawing is unchanged beyond the new palette assignments -
+improving it means extending `sf_creature()` in `engine/monrpg/source/softfb.h` and rebuilding, which needs
+an ARM/BlocksDS/libnds and PSn00bSDK toolchain this machine does not have. No ROM was rebuilt. The preview,
+the console strip, the feature controls and the art sheet were not clicked in a browser here (none in this
+session): the bundle was rebuilt and its syntax checked, and the drawing itself is proven by the parts tests.
+
+## v1.87 - Pokemon battle core (party, four moves, real type matrix, status, natures, abilities)
+
+Done: new `kit/nrmon_battle.js`, the Pokemon half of the collection RPG, played in Monsters tab -> Ranch bench
+-> Battle and edited in the new Monsters tab -> Battle rules. It adds a party of six with switching, fainting and
+blackout; four move slots with PP, per-species learnsets that hand out moves at levels, and Struggle when empty;
+a 13x13 type matrix read against BOTH of a defender's types (three immunities shipped) with a 1.5x same-type
+bonus; physical/special/status categories (so Sp.Atk and Sp.Def matter); poison, burn, paralysis, sleep and freeze
+with every number editable; stat stages -6..+6 including accuracy and evasion; turn order from priority then
+speed; 12 natures, 8 ability kinds and 5 held items; trainer battles that send out the whole team and pay prize
+money; experience, level moves and evolution by level, item or friendship; balls that fill the party and then the
+box, with the dex recording seen and caught. The Battle rules tab edits the 19 damage/status numbers, the matrix,
+every move (name, type, category, power, accuracy, PP, effect, amount, priority), natures, abilities and held
+items, with a preflight; the Monsters tab gained ability, special stats, evolution method, evolution item,
+friendship threshold, four move slots and a learnset editor per species. `tests/test_monbattle.js` is 21 checks
+(21 pass), `test_monrpg` 8/8 and `test_moncare` 17/17 still pass, and a test asserts the battle data does not grow
+the packed cartridge block.
+
+Honest limits: the battle core is studio-only - `P.mon.battle` is not packed, so no ROM gained a screen; porting it
+means extending `mon.c` and rebuilding with an ARM/BlocksDS/libnds toolchain this machine does not have. Still
+missing against a modern Pokemon game: TMs and move tutors, day/night and weather, double battles, trading and
+link play, EV/IV training, the overworld's field moves and NPC scripting, and a PC box screen inside the studio
+(the box exists in the run data but is not browsable). The new tab and the battle screen have not been clicked in a
+browser here (no browser session); the bundle was rebuilt and every edited file syntax-checked.
+
+## v1.92 - a cryptid bestiary in the genre's clothes
+
+Done: the roster. All 151 species are now built on creatures people already report seeing, with a dex entry
+written for each one.
+
+**Every monster has a cryptid.** Each species row ends with the creature it comes from - Mothman, the Hodag,
+the Jackalope, the Jersey Devil, the Chupacabra, the Mongolian Death Worm, the Fresno Nightcrawler,
+Sasquatch, Ogopogo, the Thunderbird, Black Shuck, the Skunk Ape, the Tatzelwurm - 88 different creatures
+across the 151 species, drawn from North American, British, Japanese, Himalayan, African and Australian
+folklore. Names were rewritten to fit the genre's conventions (short, readable, one syllable of the cryptid in
+it): Spriggle/Thornlet/Verdantir became Budhare/Jackalop/Thornlope, Cindlet/Emberpup/Pyrohound became the fire
+salamander line Emberit/Salamox/Pyrander, Dripling/Riptide/Maelstrom became the lake-serpent line
+Nesslet/Ogopogo/Leviath, and 151 new field notes replace the twelve old ones.
+
+**Nothing else moved.** Stats, types, body plans, palettes, catch rates and every evolution link are exactly as
+they were, so the dex balance and the starting teams are unchanged. The sparks and combines still point at the
+same species, and the story's opening beat now hands over a Budhare.
+
+**It is all editable.** `cryptid` is a new column on the species row (`P.mon.monsters[i].cryptid`), shown in
+the Monsters tab as "Inspired by", listed as its own column in the species table, and backfilled for projects
+made before this version. The dex lore textarea beside it edits the entry. Both are ordinary text fields, so a
+user can point the whole roster at their own bestiary.
+
+`tests/test_mondex.js` (9) checks the 151 entries and inspirations, that no name repeats or overflows the
+console's ten-byte field, that the famous cryptids are present, that no stat, type or evolution changed, that
+the DS/N64 block and the 16 KB Game Boy Color block both still fit, that studio edits and old-project upgrades
+stick, that sparks and combines resolve, and that the story names the shipped starter. `test_moncare` (17),
+`test_monbattle` (21), `test_montm` (9), `test_monlore` (9), `test_monromance` (8), `test_monrpg` (8),
+`test_fixes` (25), `test_kit` (49), `test_ai_games` (125) and `test_build_stamp` (14) still pass.
+
+Honest limits: content and studio data only, no engine change. The cryptid label is not packed into `NRGDATA1`
+(the `MONS` record has no room without breaking the prebuilt ROMs' layout); the dex entries are, as before,
+packed for the builds that have text room, while the Game Boy Color build drops them. No ROM was rebuilt (no
+ARM/BlocksDS toolchain here), and the new field was not clicked in a browser, only exercised through the node
+tests and the rebuilt, syntax-checked bundle.
+
+## v1.93 - the bestiary is playable
+
+Done: the in-game dex. The cryptid bestiary used to exist only inside the Monsters editor tab; a player can now
+open it while playing.
+
+**A Dex tab in the game.** Monsters -> Dex shows every species as a card: its number and name, its types, the
+cryptid it is drawn from ("Inspired by the Jackalope"), its dex entry, its evolution, a drawing of the monster,
+and a mark saying Caught, Seen or Not met yet. A progress line counts caught / seen / not met and draws a caught
+percentage bar, and four filters (Every species, Caught, Seen or caught, Never seen) plus a search over names,
+cryptids, entry text and types narrow the list. The empty-room search is not a dead end: it says so plainly.
+
+**The marks come from playing.** `run.dex` is the same object the battle already writes into. A wild battle
+marks the foe seen (`NRMonBattle.begin`), a ball marks it caught, and the Ranch bench's own encounters do the
+same. `NRMonDex.sync` treats anything you own - the starter, a catch, a spark, a combine, a withdrawal from the
+PC - as seen and caught, so the dex never claims you have not met your own party. The Dex tab is one button away
+from the Ranch bench, and every foe in the battle screen has an "Its dex entry" button that opens the dex on
+that monster.
+
+**It is the project's own bestiary.** `kit/nrmon_dex.js` reads `P.mon.monsters` (name, cryptid, lore, types,
+evolution), so renaming a species or rewriting its entry on the Monsters tab changes the Dex tab immediately. A
+missing inspiration or a blank entry is flagged by `NRMonDex.verify` and shown as such on the card. The marks
+are run state, like the party and the PC: a new run starts with only the monster you are handed, while the
+roster, the cryptids and the entries stay saved in the project.
+
+`tests/test_mondex.js` grew from 9 to 15 checks: the 151 cards carry a cryptid and an entry, the starter is
+caught by ownership, a wild battle marks seen and a ball marks caught, an array-shaped old `run.dex` still
+reads, a missing species or mark is refused, search covers names/cryptids/entries/types, the three filters
+partition the roster exactly once, the preflight flags a bare entry, and the studio bundle still carries the
+screen and its battle link. `test_moncare` (17), `test_monbattle` (21), `test_montm` (9), `test_monlore` (9),
+`test_monromance` (8), `test_monrpg` (8), `test_fixes` (25), `test_kit` (49), `test_ai_games` (125) and
+`test_build_stamp` (14) still pass.
+
+Honest limits: the dex screen is studio-only, like the rest of the playable ranch game. No cartridge screen
+changed and no ROM was rebuilt (no ARM/BlocksDS toolchain here). The screen was exercised through the node
+tests and the rebuilt, syntax-checked bundle; it was not clicked in a browser in this session.
+

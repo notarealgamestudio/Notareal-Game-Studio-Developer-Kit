@@ -121,3 +121,63 @@ The gaps left on the moveset list were the ones the DS engine had and the studio
 Checked headlessly in `tests/test_skate_pro.js` (24/24): a vert air opens the revert window and R scores REVERT with the combo still alive; R at the wall sticks, holds x and y, slides, then drops off; R on the ramp reaches the lip, stalls, and Z drops into a vert air with LIP STALL + DROP IN in the combo. The whole earlier skate suite still passes.
 
 Not checked: no browser here, so the lip balance bar and the wall pose were not looked at, and nothing was heard. The DS ROM is unchanged and cannot be rebuilt on this machine (no BlocksDS/ARM toolchain); its `engine/skate3d` already had revert, wallride and lip stalls in C.
+
+## Follow-up 5 (2026-12-05): quarter pipes in the DS/N64 campaign
+
+The neighbourhoods had air off the kickers but no wall at the ends to launch from, so a vert line was not possible. Each level record carries a `qh` (quarter-pipe height in metres, byte 1 of its 224-byte park record) and both ROM engines build the transition and the deck from it, so this is data only:
+
+| level | before | after |
+| --- | --- | --- |
+| North Caldwell | `qh: 0` | `qh: 2.2` |
+| Satriale's | `qh: 0` | `qh: 2.2` |
+| Waste Management | `qh: 0` | `qh: 2.2` |
+| Bada Bing | `qh: 3.0` | unchanged |
+| The Mall | `qh: 0` | unchanged (it is a building, not a bowl) |
+
+Riding up the `±z` walls now launches, the coping can be ground, grabs/flips/spins work in the air, and the deck behind the lip can be rolled on. Nothing else in a level sits in the ramp band (`|z|` 29.8-31.8 m): the furthest rail is at 26 m and the furthest letter at 28.5 m, so no rail or letter is buried under the new deck.
+
+**The DS clamp that had to change with it.** The DS engine held the skater inside `sz ∈ ±15 m` with a literal, left over from the old 32 m slab, while a campaign level is 68 m deep (`arena.az 34` → `AZ = 34`). On a level with `qh` that put the whole ramp out of reach - Bada Bing's existing quarter pipe and two of its letters were unreachable, and every campaign spawn was being snapped back to `z = ±15` on the first frame. `skate3d.c` now clamps `sz` to `AZ - 1.2 m` like it already did for `sx`; the old default park is unchanged because its `AZ` is 16.2. The N64 engine never had that clamp, so it needed no change.
+
+Checked: `test_skate_levels` (the three levels carry `qh: 2.2`, the value reaches the park record as 22, and the DS clamp follows `AZ`), plus `test_skate64`, `test_skate_pro`, `test_fixes`, `test_kit`, `test_capabilities`, `test_build_stamp` and `test_tools`. Both campaign ROMs were rebuilt with `tools/build_soprano.js` and verified by `NRVerify`.
+
+Not checked: no DS emulator or N64 emulator here, so nobody has actually skated the new quarter pipes - the build is verified as a ROM, not as played gameplay. The rebuilt `.nds` is patched from the **prebuilt** engine, which still contains the old ±15 m clamp: the quarter pipes are drawn in it but only reachable once `engine/skate3d` is rebuilt with the one-line fix above (needs the BlocksDS/ARM toolchain). The `.z64` picks up the new data and its engine has no clamp, so the N64 campaign is the one to try.
+
+## Follow-up 6 (2026-12-05): a launch ramp the shipping DS ROM can actually reach
+
+Follow-up 5 was honest about its limit and the limit bit: the `.nds` is patched into the **prebuilt** DS engine
+(`engine/skate3d/nr_skate3d.nds`, built at `34c3256c`), and that binary still has the literal `sz ∈ ±15 m` clamp. The
+`AZ - 1.2 m` clamp is only in the C source, which cannot be assembled here, so on the shipping DS ROM the quarter
+pipes were drawn at `±31.8 m` and unreachable - a player saw a transition at the far end and hit an invisible wall
+15 m from the middle.
+
+The fix is data only, and works on both ROMs because it does not touch the quarter pipes or the arena:
+
+| level | ramp added (replacing its out-of-reach kicker) | where |
+| --- | --- | --- |
+| North Caldwell | `h 2.8`, `hd 3.6`, `hw 6`, kind 0 (spine) | `z 12` |
+| Satriale's | `h 2.8`, `hd 3.6`, `hw 5.5` | `z 12` |
+| Bada Bing | `h 2.8`, `hd 3.6`, `hw 6` | `z -12` |
+| Waste Management | `h 2.8`, `hd 3.6`, `hw 5.5` | `z 12` |
+
+Each neighbourhood already had four ramps and the park record holds four, so the tall one replaces the kicker that sat
+furthest out (North Caldwell `z 16`, Satriale's `z 22`, Bada Bing `z -20`) or was raised in place (Waste Management
+`z 12`, `h 1.4` → `2.8`). A kind 0 ramp is `h * (1 - |dz| / hd)` - a spine you ride up from either side - and the
+engine's ramp launch fires when the ground stops rising at the top: `vy = 0.05 + lastrise * 2 + spd * 0.25`. At the
+top speed (0.17 m/frame) the 0.78 slope gives `lastrise 0.13` and `vy 0.36`, about 65 frames of air peaking 5.8 m
+above the 2.8 m top; at half speed it is still 48 frames and 3.2 m up. `|z| + the run-up` stays inside the 15 m band,
+so nothing about it depends on the C clamp fix.
+
+The quarter pipes stay exactly as they were (`qh 2.2 / 2.2 / 3.0 / 2.2`, arena `az 34`), so the N64 keeps its wall
+ramps and gains the launch ramp; the DS gains a vert-height launch it can reach today. On the DS the spine is a
+kicker, not a wall: it does not set the engine's `vert` flag, so there are no vert-air bonuses or lip stalls on it -
+those still need the rebuilt engine.
+
+Checked: `test_skate_levels` (42/42; four new tests: every level has a ramp at least 2.5 m tall inside the 15 m band,
+its slope is at least 0.6, it is kind 0, and its bytes reach the campaign record), the built `.nds` and `.z64` read
+back with the ramp at `[0,12 hw6 hd3.6 h2.8 k0]` and the same `qh` values as before, plus `test_skate64`,
+`test_skate_pro`, `test_bmac`, `test_fixes`, `test_kit`, `test_capabilities`, `test_tools` and `test_build_stamp`
+after rebuilding the studio page.
+
+Not checked: no DS or N64 emulator here, so nobody has ridden the new ramp; the launch figures above are the engine's
+own arithmetic applied to the shipped numbers, not gameplay. The DS ROM still cannot show a true quarter pipe until
+`engine/skate3d` is rebuilt with the clamp fix (BlocksDS/ARM, absent here).

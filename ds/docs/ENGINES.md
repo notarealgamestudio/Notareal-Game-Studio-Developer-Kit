@@ -60,6 +60,37 @@ Still stand-ins: shooter_tps on PC / DS (first person; the frontier shooter is t
   exporting a file it cannot build.
 - Battle presentation: flat 2D on GBC/GBA, and a perspective arena (horizon, converging floor, monsters at
   depth) on DS/N64/PSX via `-DHAL_3D_BATTLE`.
+- Care layer (studio): `kit/nrmon_care.js` adds Monster Rancher's weekly drills, fatigue/stress, lifespan,
+  loyalty, training styles, combining and ranked tournaments, and Robopon's parts, software slots, battery
+  sparking and duds. Every number is editable in the Monsters tab's Care & training screen and played on the
+  Ranch bench; see `docs/MONSTER_RPG_REFERENCE.md`. It is project data (`P.mon.care`) and is **not** packed into
+  `NRGDATA1`: the cartridge keeps the collection and battle game, and the console ports have no training screens
+  yet, so a training game cannot be exported to a ROM.
+- Battle core (studio): `kit/nrmon_battle.js` is the Pokemon battle loop - a party of six with switching, four
+  moves with PP and per-species learnsets, a 13x13 type matrix read against both of a defender's types,
+  physical/special/status categories, five status conditions, stat stages, natures, ability kinds, held items,
+  trainer teams that send out the whole team, prize money, balls and the box, and evolution by level, item or
+  friendship. It is edited in the Monsters tab's Battle rules screen and played on the Ranch bench; like the care
+  layer it is project data (`P.mon.battle`) and is not packed into the cartridge block.
+- Monster art (studio): `kit/nrmon_art.js` draws each species from ten data features at six console detail
+  levels (GBC 4 colours, GBA/DS 15+1, N64/PSX/PC 16), and the project now gives every species its own
+  body-plan/palette pair for the cartridge renderer - 132 distinct of the 160 possible, up from 65, with no
+  two species sharing a shape and palette while the space lasts. The Monsters tab shows the drawing, a
+  per-console strip, the feature controls and an art-sheet export; the art is project data (`sp.art`) and is
+  not packed into `NRGDATA1`. `sf_creature()` itself is unchanged and still draws one of ten shapes in one of
+  sixteen palettes: improving the ROMs' own art needs C and an ARM toolchain this machine does not have.
+- Collection storage (studio): `kit/nrmon_pc.js` is the PC - 14 boxes of 30 by default, every box named, a
+  grid screen with drawn thumbnails, deposit, withdraw, swap, release, four sort orders and a search. The box
+  rules are project data (`P.mon.pc`); the contents are the live run, and a catch goes to the first free box
+  once the party is full.
+- Weather (studio): `kit/nrmon_weather.js` holds nine weather kinds as data - the types each strengthens and
+  weakens, per-turn chip, accuracy, catch rate and encounter rate - and every road picks one. A battle on that
+  road runs under it, counts the spell down and shows it; the battler's own `mon.c` keeps its simpler weather
+  until it is extended.
+- World scale (studio): `kit/nrmon_world.js` measures the project as a Pokemon region is measured (areas,
+  tiles, screens) against the published size of each console generation, sizes every area for a console and
+  grows the area count to the table limits. The cartridge's map size is a C constant (26 x 20 buffer), so a
+  larger world is project data and the studio preview, not a bigger ROM map.
 
 ## Arcade racer (N64): Cruise 64
 

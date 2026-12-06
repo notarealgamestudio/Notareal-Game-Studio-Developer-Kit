@@ -63,23 +63,87 @@
 
     /* ------------------------------------------------------------------ project shape */
     M.defaultProject = function (over) {
-        const d = D.DEFAULT, sp = D.SPECIES.map((r, i) => ({
-            id: i + 1, name: r[0], t1: r[1], t2: r[2], hp: r[3], atk: r[4], def: r[5], spd: r[6],
-            catch: r[7], evoTo: r[8], evoLv: r[9], shape: r[10], tint: r[11],
-            lore: D.LORE[r[0]] || '', moves: []
-        }));
+        const d = D.DEFAULT, sp = D.SPECIES.map((r, i) => {
+            const s = {
+                id: i + 1, name: r[0], t1: r[1], t2: r[2], hp: r[3], atk: r[4], def: r[5], spd: r[6],
+                catch: r[7], evoTo: r[8], evoLv: r[9], shape: r[10], tint: r[11],
+                /* the creature this one is drawn from: a cryptid for the roster, editable per species */
+                cryptid: r[12] || '',
+                /* the Pokemon split: special attack and special defence start as a reading of the base stats and
+                   are ordinary editable numbers from the studio's Monsters tab */
+                spa: Math.min(255, Math.max(5, Math.round(r[4] * 0.8 + r[5] * 0.4))),
+                sdef: Math.min(255, Math.max(5, Math.round(r[5] * 0.8 + r[4] * 0.4))),
+                ability: D.ABILITY_BY_TYPE[r[1]] || 0, learn: [], evoMethod: 'level', evoItem: 0, evoFriend: 100,
+                lore: D.LORE[r[0]] || '', moves: [], art: null
+            };
+            s.art = M.artDefaults(s);
+            return s;
+        });
+        /* the cartridge engines draw a monster from its body plan and palette only, so no two species keep the
+           same pair while the 10 x 16 space lasts: the closest free palette keeps the authored colour family. */
+        const pairs = new Set();
+        for (const s of sp) {
+            const key = s.shape + '/' + s.tint;
+            if (!pairs.has(key)) { pairs.add(key); continue; }
+            let best = -1, bestD = 99;
+            for (let t = 0; t < 16; t++) {
+                if (pairs.has(s.shape + '/' + t)) continue;
+                const dist = Math.min(Math.abs(t - s.tint), 16 - Math.abs(t - s.tint));
+                if (dist < bestD) { bestD = dist; best = t; }
+            }
+            if (best >= 0) { s.tint = best; pairs.add(s.shape + '/' + best); }
+        }
+        /* the feature sets are derived, so two species can land on the same one: nudge the tail and pattern
+           of the later one until every monster has a look of its own. */
+        const arts = new Set();
+        for (const s of sp) {
+            let guard = 0;
+            while (arts.has(JSON.stringify(s.art)) && guard < 40) {
+                s.art.tail = (s.art.tail + 1) % M.ART_FEATURES.tail.length;
+                if (guard % 5 === 4) s.art.pattern = (s.art.pattern + 1) % M.ART_FEATURES.pattern.length;
+                guard++;
+            }
+            arts.add(JSON.stringify(s.art));
+        }
         return Object.assign({
-            title: d.title, author: d.author, player: d.player, startTown: d.startTown, dexGoal: d.dexGoal,
+            title: d.title, author: d.author, player: d.player, gender: d.gender || 'f', startTown: d.startTown, dexGoal: d.dexGoal,
             money: d.money, rival: d.rival, villain: d.villain, intro: d.intro, blurb: d.blurb,
             monsters: sp,
-            moves: D.MOVES.map((r, i) => ({ id: i + 1, name: r[0], type: r[1], power: r[2], acc: r[3], pp: r[4], effect: r[5], amount: r[6] })),
-            towns: D.TOWNS.map(r => ({ id: r[0], name: r[1], theme: r[2], x: r[3], y: r[4], gymType: r[5], leader: r[6], shop: r[7], crest: r[8], warps: [] })),
-            routes: D.ROUTES.map(r => ({ id: r[0], name: r[1], from: r[2], to: r[3], theme: r[4], gate: r[5], enc: r[6].map(e => ({ species: e[0], lv: e[1], maxLv: e[2] })), trainers: r[7].slice() })),
-            hidden: D.HIDDEN.map(r => ({ id: r[0], name: r[1], theme: r[2], gate: r[3], enc: r[4].map(e => ({ species: e[0], lv: e[1], maxLv: e[2] })), guardian: r[5], lore: r[6] })),
+            moves: D.MOVES.map((r, i) => ({
+                id: i + 1, name: r[0], type: r[1], power: r[2], acc: r[3], pp: r[4], effect: r[5], amount: r[6],
+                /* 0 physical, 1 special, 2 status: the category decides which pair of stats the move reads */
+                cls: r[2] ? (D.SPECIAL_TYPES.indexOf(r[1]) >= 0 ? 1 : 0) : 2, priority: 0
+            })),
+            towns: D.TOWNS.map(r => ({ id: r[0], name: r[1], theme: r[2], x: r[3], y: r[4], gymType: r[5], leader: r[6], shop: r[7], crest: r[8], warps: [], w: 24, h: 18 })),
+            routes: D.ROUTES.map(r => ({ id: r[0], name: r[1], from: r[2], to: r[3], theme: r[4], gate: r[5], enc: r[6].map(e => ({ species: e[0], lv: e[1], maxLv: e[2] })), trainers: r[7].slice(), w: 26, h: 18, weather: null })),
+            hidden: D.HIDDEN.map(r => ({ id: r[0], name: r[1], theme: r[2], gate: r[3], enc: r[4].map(e => ({ species: e[0], lv: e[1], maxLv: e[2] })), guardian: r[5], lore: r[6], w: 20, h: 14, weather: null })),
             gates: D.GATES.map(r => ({ id: r[0], name: r[1], crest: r[2], flag: r[3], msg: r[4] })),
-            trainers: D.TRAINERS.map(r => ({ id: r[0], name: r[1], cls: r[2], team: r[3].map(t => ({ species: t[0], lv: t[1] })), ai: r[4], reward: r[5], before: r[6], after: r[7] })),
+            trainers: D.TRAINERS.map(r => {
+                const pl = D.PARTNER_LINES.find(x => x[0] === r[0]) || [];
+                return {
+                    id: r[0], name: r[1], cls: r[2], team: r[3].map(t => ({ species: t[0], lv: t[1] })), ai: r[4], reward: r[5],
+                    before: r[6], after: r[7], bio: r[8] || '',
+                    /* who they are for the romance layer: their gender, and what they say once you are together */
+                    gender: r[9] || '', dating: pl[1] || '', tip: pl[2] || '', cheer: pl[3] || ''
+                };
+            }),
             items: D.ITEMS.map(r => ({ id: r[0], name: r[1], kind: r[2], price: r[3], effect: r[4], amount: r[5] })),
             story: D.STORY.map(s => Object.assign({}, s)),
+            /* the care layer (training, parts, sparking, combining, tournaments) is studio data: the
+               cartridge engines carry the collection and battle game, the studio plays the raising game */
+            care: M.careDefaults(),
+            /* the Pokemon-style battle rules: type matrix, natures, abilities, held items */
+            battle: M.battleDefaults(),
+            /* the PC in the ranch office: how many boxes, how many slots, what the boxes are called */
+            pc: M.pcDefaults(),
+            /* weather kinds and how long a spell lasts on the road */
+            weather: M.weatherDefaults(),
+            /* the machines that teach moves, and where each one comes from */
+            tms: M.tmDefaults(),
+            /* romance: when the meter opens, how fast it fills and what a partner says afterwards */
+            romance: M.romanceDefaults(),
+            /* the history of the world: the golden era, the war, Link Co. and Team Warhead */
+            lore: M.loreDefaults(),
             flags: { crests: 0, badges: 0, seen: {}, caught: {} }
         }, over || {});
     };
@@ -91,10 +155,167 @@
         const m = P.mon;
         for (const k of ['monsters', 'moves', 'towns', 'routes', 'hidden', 'gates', 'trainers', 'items', 'story']) if (!Array.isArray(m[k])) m[k] = base[k];
         for (const k of ['title', 'author', 'player', 'intro', 'blurb', 'rival', 'villain']) if (m[k] == null) m[k] = base[k];
+        if (!m.care || typeof m.care !== 'object') m.care = base.care;
+        else for (const k of ['drills', 'parts', 'sparks', 'combines', 'ranks', 'batteries', 'styles']) if (!Array.isArray(m.care[k])) m.care[k] = base.care[k];
+        if (m.care.rules == null || typeof m.care.rules !== 'object') m.care.rules = base.care.rules;
+        if (m.care.style == null) m.care.style = base.care.style;
+        if (m.care.fallbackSpecies == null) m.care.fallbackSpecies = base.care.fallbackSpecies;
+        if (m.gender == null) m.gender = base.gender;
+        if (!m.romance || typeof m.romance !== 'object') m.romance = base.romance;
+        else for (const k of Object.keys(base.romance)) if (m.romance[k] == null) m.romance[k] = base.romance[k];
+        if (!Array.isArray(m.tms) || !m.tms.length) m.tms = base.tms;
+        if (!Array.isArray(m.lore) || !m.lore.length) m.lore = base.lore;
+        for (const t of m.trainers) {
+            if (t.bio == null) t.bio = '';
+            const dflt = base.trainers.find(x => x.id === t.id) || {};
+            if (t.gender == null) t.gender = dflt.gender || '';
+            for (const k of ['dating', 'tip', 'cheer']) if (t[k] == null) t[k] = dflt[k] || '';
+        }
+        for (const pt of ((m.care && m.care.parts) || [])) {
+            if (pt.ability == null) pt.ability = 0;
+            if (!pt.look || typeof pt.look !== 'object') pt.look = { eyes: -1, horns: -1, wings: -1, aura: -1, pattern: -1, tint: -1 };
+            else for (const k of ['eyes', 'horns', 'wings', 'aura', 'pattern', 'tint']) if (pt.look[k] == null) pt.look[k] = -1;
+            if (pt.mark == null) pt.mark = '';
+        }
+        if (!m.pc || typeof m.pc !== 'object') m.pc = base.pc;
+        else { for (const k of ['boxes', 'slots']) if (m.pc[k] == null) m.pc[k] = base.pc[k]; if (!Array.isArray(m.pc.names) || !m.pc.names.length) m.pc.names = base.pc.names; if (m.pc.autoSort == null) m.pc.autoSort = base.pc.autoSort; }
+        if (!m.weather || typeof m.weather !== 'object') m.weather = base.weather;
+        else {
+            if (m.weather.default == null) m.weather.default = base.weather.default;
+            if (m.weather.turns == null) m.weather.turns = base.weather.turns;
+            if (!Array.isArray(m.weather.kinds) || !m.weather.kinds.length) m.weather.kinds = base.weather.kinds;
+        }
+        for (const t of m.towns) { if (t.w == null) t.w = 24; if (t.h == null) t.h = 18; }
+        for (const r of m.routes) { if (r.w == null) r.w = 26; if (r.h == null) r.h = 18; if (r.weather === undefined) r.weather = null; }
+        for (const h of m.hidden) { if (h.w == null) h.w = 20; if (h.h == null) h.h = 14; if (h.weather === undefined) h.weather = null; }
+        if (!m.battle || typeof m.battle !== 'object') m.battle = base.battle;
+        else {
+            if (!m.battle.rules || typeof m.battle.rules !== 'object') m.battle.rules = base.battle.rules;
+            else for (const k of Object.keys(base.battle.rules)) if (m.battle.rules[k] == null) m.battle.rules[k] = base.battle.rules[k];
+            for (const k of ['chart', 'natures', 'abilities', 'held']) if (!Array.isArray(m.battle[k]) || !m.battle[k].length) m.battle[k] = base.battle[k];
+        }
+        /* older projects predate the Pokemon split: fill the new per-species fields in place */
+        for (const s of m.monsters) {
+            if (!s.art || typeof s.art !== 'object') s.art = M.artDefaults(s);
+            else { const dflt = M.artDefaults(s); for (const k of Object.keys(dflt)) if (s.art[k] == null) s.art[k] = dflt[k]; }
+            if (s.spa == null) s.spa = Math.min(255, Math.max(5, Math.round(s.atk * 0.8 + s.def * 0.4)));
+            if (s.sdef == null) s.sdef = Math.min(255, Math.max(5, Math.round(s.def * 0.8 + s.atk * 0.4)));
+            if (s.ability == null) s.ability = D.ABILITY_BY_TYPE[s.t1] || 0;
+            if (!Array.isArray(s.learn)) s.learn = [];
+            if (s.evoMethod == null) s.evoMethod = 'level';
+            if (s.evoItem == null) s.evoItem = 0;
+            if (s.evoFriend == null) s.evoFriend = 100;
+            if (s.cryptid == null) s.cryptid = (base.monsters.find(x => x.id === s.id) || {}).cryptid || '';
+        }
+        for (const mv of m.moves) {
+            if (mv.cls == null) mv.cls = mv.power ? (D.SPECIAL_TYPES.indexOf(mv.type) >= 0 ? 1 : 0) : 2;
+            if (mv.priority == null) mv.priority = 0;
+        }
         if (m.startTown == null) m.startTown = base.startTown;
         if (m.dexGoal == null) m.dexGoal = 151;
         if (m.money == null) m.money = 500;
         return m;
+    };
+    /* a fresh, independent copy of the care layer's numbers (training, parts, sparking, tournaments) */
+    M.careDefaults = function () {
+        const c = D.CARE;
+        return {
+            style: c.style, styles: c.styles.slice(), fallbackSpecies: c.fallbackSpecies,
+            rules: Object.assign({}, c.rules),
+            drills: c.drills.map(r => ({ id: r[0], name: r[1], stat: r[2], gain: r[3], cost: r[4], fatigue: r[5], stress: r[6], drop: r[7], dropAmt: r[8] })),
+            parts: c.parts.map(r => ({
+                id: r[0], name: r[1], atk: r[2], def: r[3], spd: r[4], slots: r[5], price: r[6],
+                /* the part's own battle ability, and the look it puts on the monster wearing it */
+                ability: r[7] | 0, mark: r[14] || '',
+                look: { eyes: r[8] == null ? -1 : r[8], horns: r[9] == null ? -1 : r[9], wings: r[10] == null ? -1 : r[10], aura: r[11] == null ? -1 : r[11], pattern: r[12] == null ? -1 : r[12], tint: r[13] == null ? -1 : r[13] }
+            })),
+            sparks: c.sparks.map(r => ({ a: r[0], b: r[1], species: r[2] })),
+            combines: c.combines.map(r => ({ a: r[0], b: r[1], species: r[2] })),
+            ranks: c.ranks.map(r => ({ id: r[0], name: r[1], level: r[2], fee: r[3], prize: r[4], species: r[5].slice() })),
+            batteries: c.batteries.map(r => ({ id: r[0], name: r[1] }))
+        };
+    };
+    /* ------------------------------------------------------------------ monster art
+     * What a species looks like beyond its two cartridge bytes: the features the studio and the stronger
+     * ports draw. The defaults are derived from the species itself, so all 151 arrive with their own look
+     * and every one of them is editable afterwards in the Monsters tab.
+     */
+    M.ART_FEATURES = {
+        eyes: ['Dots', 'Big', 'Narrow', 'Many', 'Single', 'Glowing'],
+        horns: ['None', 'Two', 'Crown', 'Single', 'Antlers'],
+        wings: ['None', 'Small', 'Feathered', 'Bat', 'Shards'],
+        tail: ['None', 'Thin', 'Fluffy', 'Spiked', 'Forked'],
+        limbs: ['None', 'Two arms', 'Four legs', 'Six legs', 'Tendrils'],
+        pattern: ['None', 'Stripes', 'Spots', 'Belly', 'Cracks', 'Runes'],
+        mouth: ['Hidden', 'Small', 'Wide', 'Fangs'],
+        aura: ['None', 'Glow', 'Embers', 'Mist', 'Sparks'],
+        size: ['Small', 'Normal', 'Large'],
+        bulk: ['Slim', 'Normal', 'Round']
+    };
+    M.ART_KEYS = ['eyes', 'horns', 'wings', 'tail', 'limbs', 'pattern', 'mouth', 'aura', 'size', 'bulk'];
+    M.artDefaults = function (sp) {
+        let x = 2166136261 >>> 0;
+        const mix = v => { x ^= (((v | 0) + 0x9e3779b9 + (x << 6) + (x >>> 2)) >>> 0); x >>>= 0; };
+        for (const k of ['id', 't1', 't2', 'shape', 'hp', 'atk', 'def', 'spd', 'catch', 'tint']) mix(sp && sp[k]);
+        const pick = (shift, arr) => arr[(x >>> shift) % arr.length];
+        const shape = sp && sp.shape | 0, rare = num0(sp && sp.catch, 100);
+        /* the tone runs from cute to terrifying: body plan first, then rarity and catch rate */
+        let tone = shape <= 2 ? 0 : shape <= 6 ? 1 : shape === 7 || shape === 8 ? 2 : 3;
+        if (rare <= 30) tone = 3; else if (rare <= 90 && tone < 2) tone = 2;
+        return {
+            eyes: tone === 0 ? pick(3, [1, 1, 0]) : tone === 1 ? pick(3, [0, 1, 2]) : tone === 2 ? pick(3, [2, 2, 3, 5]) : pick(3, [3, 4, 5, 5]),
+            mouth: tone <= 1 ? pick(5, [1, 0, 1]) : tone === 2 ? pick(5, [2, 1, 2, 3]) : pick(5, [3, 3, 2, 3]),
+            horns: tone === 0 ? pick(7, [0, 0, 1]) : tone === 1 ? pick(7, [0, 1, 2]) : tone === 2 ? pick(7, [1, 2, 3, 4]) : pick(7, [2, 3, 4]),
+            wings: shape === 2 ? pick(9, [2, 3]) : shape === 3 ? pick(9, [1, 4]) : shape === 6 || shape === 7 ? pick(9, [1, 2, 3, 4]) : pick(9, [0, 0, 1, 4]),
+            tail: shape === 4 ? 0 : pick(11, [0, 1, 2, 3, 4]),
+            limbs: shape === 1 ? 2 : shape === 3 ? 3 : shape === 5 || shape === 7 || shape === 9 ? 1 : shape === 8 ? 0 : pick(13, [0, 1]),
+            pattern: tone === 0 ? pick(15, [0, 1, 2]) : tone === 1 ? pick(15, [0, 1, 2, 3]) : tone === 2 ? pick(15, [1, 2, 3, 4]) : pick(15, [3, 4, 5]),
+            aura: tone === 3 ? pick(17, [1, 2, 3, 4]) : rare <= 60 ? pick(17, [0, 1]) : pick(17, [0, 0, 2]),
+            size: pick(19, [0, 1, 1, 2]),
+            bulk: shape === 7 ? 2 : shape === 2 ? 0 : pick(21, [0, 1, 1, 2])
+        };
+    };
+    const num0 = (v, d) => { const n = +v; return Number.isFinite(n) ? n : d; };
+    /* a fresh copy of the PC storage rules and the box names */
+    M.pcDefaults = function () {
+        const p = D.PC;
+        return { boxes: p.boxes, slots: p.slots, autoSort: p.autoSort, names: p.names.slice() };
+    };
+    /* a fresh copy of the romance rules (unlock, meter size, gains, gift price) */
+    M.romanceDefaults = function () {
+        return Object.assign({}, D.ROMANCE);
+    };
+    /* a fresh copy of the TM table: which machine teaches which move, and where it is handed out */
+    M.tmDefaults = function () {
+        return D.TMS.map(r => ({ id: r[0], name: r[1], move: r[2], source: r[3], where: r[4], price: r[5], reusable: !!r[6] }));
+    };
+    /* the world's history: an editable block of title and text */
+    M.loreDefaults = function () {
+        return D.WORLD_LORE.map(r => ({ id: r.id, title: r.title, text: r.text }));
+    };
+    /* the size of a Pokemon region on each console, so the studio can measure this world against it */
+    M.worldConsoles = function () {
+        return D.WORLD.map(c => Object.assign({}, c, {
+            screen: c.screen.slice(), town: c.town.slice(), route: c.route.slice(),
+            hidden: c.hidden.slice(), area: c.area.slice()
+        }));
+    };
+    /* a fresh copy of the weather table (one row per kind, all numbers editable) */
+    M.weatherDefaults = function () {
+        return {
+            default: 0, turns: 5,
+            kinds: D.WEATHER.map(r => Object.assign({}, r, { boosts: r.boosts.slice(), weakens: r.weakens.slice(), chipSafe: r.chipSafe.slice() }))
+        };
+    };
+    /* a fresh, independent copy of the Pokemon battle rules (matrix, natures, abilities, held items) */
+    M.battleDefaults = function () {
+        return {
+            rules: Object.assign({}, D.BATTLE),
+            chart: D.TYPECHART.map(r => r.slice()),
+            natures: D.NATURES.map(r => ({ id: r[0], name: r[1], up: r[2], down: r[3] })),
+            abilities: D.ABILITIES.map(r => ({ id: r[0], name: r[1], kind: r[2], amount: r[3] })),
+            held: D.HELD.map(r => ({ id: r[0], name: r[1], kind: r[2], amount: r[3] }))
+        };
     };
     /* three moves per species, chosen from the move table by type when the user has not picked any */
     M.movesFor = function (sp, moves) {

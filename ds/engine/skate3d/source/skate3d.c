@@ -1544,7 +1544,7 @@ static int skate_game(void)
                 sx = nx; sz = nz;
                 if (!air && !bail_t && grind < 0 && in_pit(sx, sz)) { bail(); say("FELL IN THE GAP!"); }
                 if (sx < -(AX - 1.2f)) sx = -(AX - 1.2f); if (sx > AX - 1.2f) sx = AX - 1.2f;
-                if (sz < -15.0f) sz = -15.0f; if (sz > 15.0f) sz = 15.0f;
+                if (sz < -(AZ - 1.2f)) sz = -(AZ - 1.2f); if (sz > AZ - 1.2f) sz = AZ - 1.2f;   /* follow the arena, not the old 32 m slab: a campaign level is 68 m deep and its quarter pipes sit at AZ - 2.2 m, so a fixed +-15 m clamp made them unreachable */
                 if (vert && !air) vert = 0;
                 if (air && vert && sy > 0 && fabsf(sz) < 12) vert = 0;
             }

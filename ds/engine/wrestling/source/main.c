@@ -87,9 +87,11 @@ static void camera(int mode)
 
 
 // WRCF: u8 count, u8 matchType (0-4, 5 = ask), u8 pad[2], then count records of 40 bytes: name[16], sex, skin, hair, hairc, eyes, beard, top, pants, boots, height(x100), build(x100), fin, heel, theme preset, key, tempo
-// Twelve roster slots (the select screen lays them out 6 x 2). The first eight keep the order they always had, so a
-// project's picture for slot 2 still lands on the same head; SQUID, DR. VANE, THE THIEF and MONTE fill 8-11.
-static const int SLOT[12] = { C_STEVE, C_AUSTIN, C_PYTHON, C_JOE, C_MICHELLE, C_DANNY, C_REBECCA, C_CLIFF, C_SQUID, C_VANE, C_THIEF, C_MONTE };
+// Twelve roster slots (the select screen lays them out 6 x 2), twelve of the reference roster's identities. The first
+// seven keep the order they always had, so a project's picture for slot 2 still lands on the same head; MONTE, SQUID,
+// DR. VANE and THE THIEF fill 7-10, and slot 11 is ROOKIE, who has no art of his own (blank head, blank tile) until the
+// dev kit's art pack gives him a face and a menu picture.
+static const int SLOT[12] = { C_STEVE, C_AUSTIN, C_PYTHON, C_JOE, C_MICHELLE, C_DANNY, C_REBECCA, C_MONTE, C_SQUID, C_VANE, C_THIEF, C_ROOKIE };
 static int roster[12], nroster, fixed_type = 5;
 extern int limb_on;   // match.c: body-part damage switch
 // FACE: u8 count, 3 pad, then count records: u8 roster slot, 3 pad, 64x64 RGB555 (8192 bytes) - the face wrap that replaces the generated face

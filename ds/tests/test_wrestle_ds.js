@@ -24,4 +24,9 @@ ck(K.patchROM(new Uint8Array(rom), rb.block).rom.length === rom.length, 'the ful
 const esrc = fs.readFileSync(__dirname + '/../engine/wrestling/source/main.c', 'utf8'), csrc = fs.readFileSync(__dirname + '/../engine/wrestling/source/cast.c', 'utf8'), hsrc = fs.readFileSync(__dirname + '/../engine/wrestling/source/nrg.h', 'utf8');
 ck(/SLOT\[12\]/.test(esrc) && /roster\[12\]/.test(esrc) && /face_ov\[12\]/.test(esrc) && /c > 12/.test(esrc), 'the engine source holds twelve roster slots');
 ck(/#define POR_N 12/.test(csrc) && /256 \* 1024/.test(hsrc), 'the engine keeps twelve menu pictures in a 256 KB block');
+const icsrc = fs.readFileSync(__dirname + '/../engine/wrestling/source/icw.h', 'utf8');
+ck(/C_ROOKIE, C_COUNT/.test(icsrc) && /C_THIEF, C_ROOKIE \}/.test(esrc), 'the twelfth slot is a Rookie with its own cast id');
+ck(/blank_head\[64 \* 64\], blank_por\[46 \* 46\]/.test(csrc) && /make_blank\(\)/.test(csrc), 'the placeholder head and tile are real art, not a null texture');
+ck(/if \(id == C_THIEF\) l->faceTex/.test(csrc) && /else l->faceTex = load_tex_pal\(blank_head/.test(csrc), 'a wrestler with no picture gets a blank head, never the Thief\'s');
+ck(/id == C_ROOKIE && !face/.test(csrc), 'the Rookie slot stays blank until the art pack fills it');
 process.exit(f ? 1 : 0);

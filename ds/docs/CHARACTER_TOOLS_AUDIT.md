@@ -101,7 +101,7 @@ on the DS select screen instead of the last four being dropped.
 
 - **Engine** (C, rebuilt): `engine/wrestling/source/main.c` `SLOT[12]` maps twelve roster slots onto twelve of the baked
   cast - the first eight are the ids the eight-slot screen used, so an existing project's picture for slot 2 still lands
-  on the same head; slots 8-11 add SQUID, DR. VANE, THE THIEF and MONTE. `roster[12]`, `face_ov[12]`, the FACE and PORT
+  on the same head; slots 8-11 add SQUID, DR. VANE, THE THIEF and MONTE (the last of those moved when slot 11 became the Rookie placeholder - see below). `roster[12]`, `face_ov[12]`, the FACE and PORT
   readers take slot bytes 0-11 (`& 15`, records beyond twelve ignored), the empty-template cast fills twelve, and
   `cast.c` keeps `POR_N 12` menu pictures. `pick_cast` already drew six columns above ten entries, so the select screen
   lays twelve out 6 x 2 with no layout change.
@@ -118,3 +118,31 @@ pictures inside the block and patching the ROM, engine sources holding `SLOT[12]
 `test_cast`, `test_facewrap`, `test_faces` 42, `test_kit` 49, `test_devtools` 49, `test_verify`, `test_build_stamp` 14 -
 all 0 failures. Not checked: no DS emulator here, so the 6 x 2 select screen with twelve portraits has not been seen on
 a screen; that is the first thing to look at on the RG DS Plus.
+
+## The twelfth slot is a placeholder, not somebody else (2026-12-07)
+
+The reference roster's twelfth character, Rookie, has no art in the engine, so slot 11 was showing Monte's face and
+portrait. Worse, `cast_look` gave *any* wrestler without a face texture the Thief's head. Both are the one thing the
+reference is emphatic about: never show the wrong person's face.
+
+- **A slot of his own**: `icw.h` has `C_ROOKIE`, and `main.c` `SLOT[12]` ends with it: STEVE, AUSTIN, PYTHON, JOE,
+  MICHELLE, DANNY, REBECCA, MONTE, SQUID, DR. VANE, THE THIEF, ROOKIE. That is the reference's twelve; CLIFF, who is not
+  in the reference, is no longer on the roster, and slot 7 is now MONTE (the first seven slots still map to the ids they
+  always did).
+- **Placeholder art, generated in the engine** (`cast.c` `make_blank()`): a flat grey 64x64 head and a 46x46 tile that is
+  a dark panel with a grey head-and-shoulders silhouette - the usual "no picture" avatar. No asset files, no art pack
+  needed for the placeholder itself.
+- **A gap shows as a gap**: `cast_look` uses `face_thief_bin` only for `C_THIEF` now; every other wrestler without a
+  face texture gets the flat head. `cast_define` keeps `C_ROOKIE` on the blank head and blank tile when the data block
+  brings no face picture for him, so a missing art-pack file is visible rather than silently borrowing someone. As soon
+  as the pack sends a face or a menu picture for slot 11, the normal FACE / PORT path replaces it.
+
+Checked: the ROM was rebuilt with BlocksDS (`make -j4`, exit 0, no new warnings) and the page and desktop launcher were
+regenerated from it; `test_wrestle_ds` gained four checks (the new cast id and slot, the placeholder arrays,
+`C_THIEF`-only Thief fallback, the Rookie blank path) and passes, as do `test_cast`, `test_facewrap`, `test_faces` 42,
+`test_kit` 49, `test_devtools` 49, `test_verify` and `test_build_stamp` 14. Both tiles were also drawn offline from the
+same maths and looked at: the portrait reads as a "no picture" avatar, the head is a plain grey - the first version
+shaded the head with a soft diamond and was changed to a flat tone after looking at it.
+
+Not checked: no DS emulator here, so the blank head on the model and the placeholder tile in the 6 x 2 select screen
+have not been seen on a screen; that is the thing to look at on the RG DS Plus.

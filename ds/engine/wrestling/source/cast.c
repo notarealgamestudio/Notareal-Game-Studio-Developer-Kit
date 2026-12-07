@@ -52,10 +52,30 @@ static int th_ready;
 
 const char *FIN_NAME[4] = { "BARN BURNER!", "GRAVEYARD SHIFT!", "SNAKE BITE!", "FOREHEAD TAP!" };
 
+// ---- the placeholder: a wrestler whose pictures have not arrived. The twelfth roster slot is the reference roster's
+// "Rookie", who has no art of his own, so a missing art-pack file shows a blank grey head and a "no picture" tile
+// instead of borrowing somebody else's face.
+static u16 blank_head[64 * 64], blank_por[46 * 46];
+static void make_blank(void)
+{
+    static int done; if (done) return;
+    done = 1;
+    // One flat tone: any shading here lands on the head as bands and diamonds, which reads as a broken texture rather
+    // than as "no picture yet". A plain grey head says placeholder on its own.
+    for (int i = 0; i < 64 * 64; i++) blank_head[i] = RGB15(17, 17, 19);
+    for (int y = 0; y < 46; y++) for (int x = 0; x < 46; x++) {
+        int hx = x - 23, hy = y - 17, head = hx * hx * 4 + hy * hy * 5 < 260;
+        int neck = y >= 24 && y <= 30 && hx > -3 && hx < 3;
+        int body = y > 29 && hx * hx < (y - 28) * 4 + 24;
+        blank_por[y * 46 + x] = head || neck ? RGB15(15, 15, 17) : body ? RGB15(12, 12, 14) : RGB15(3, 3, 6);
+    }
+}
+
 static void defs(void)
 {
     if (defs_ready) return;
     defs_ready = 1;
+    make_blank();
     //                 name        face          portrait       skin          hair      fem  build  height hair              hair2             top               pants             boots            accent
     D[C_STEVE]    = (Def){ "STEVE", fc_steve_bin, por_steve_bin, SKIN_STEVE, HAIR_MULLET, 0, 1.05f, 1.00f, R8(52, 36, 28), R8(120, 70, 44), R8(34, 44, 86), R8(60, 96, 150), R8(96, 62, 36), R8(210, 180, 90), .overalls = 1, .fin = 0 };
     D[C_AUSTIN]   = (Def){ "AUSTIN", fc_austin_bin, por_austin_bin, SKIN_AUSTIN, HAIR_BUN, 0, 0.92f, 1.00f, R8(16, 14, 14), R8(16, 14, 14), R8(200, 40, 44), R8(46, 46, 60), R8(24, 24, 28), R8(40, 80, 160), .fin = 1 };
@@ -72,6 +92,7 @@ static void defs(void)
     D[C_MONTE]    = (Def){ "MONTE", fc_monte_bin, por_monte_bin, SKIN_MONTE, HAIR_BALD, 0, 1.22f, 1.00f, 0, 0, R8(236, 236, 230), R8(26, 26, 30), R8(20, 20, 22), R8(40, 90, 200), .vest = 1, .fin = 3 };
     D[C_HEATHER]  = (Def){ "HEATHER", fc_heather_bin, por_heather_bin, SKIN_HEATHER, HAIR_LONG, 1, 0.88f, 0.90f, R8(72, 136, 240), R8(72, 136, 240), R8(40, 80, 180), R8(28, 28, 32), R8(28, 28, 32), R8(240, 130, 180), .lodonly = 1 };
     D[C_DEX]      = (Def){ "DEX", fc_dex_bin, por_dex_bin, SKIN_DEX, HAIR_BUN, 0, 1.15f, 1.02f, R8(16, 14, 14), R8(16, 14, 14), R8(120, 60, 160), R8(28, 28, 32), R8(28, 28, 32), R8(255, 220, 90), .lodonly = 1 };
+    D[C_ROOKIE]   = (Def){ "ROOKIE", 0, blank_por, R8(150, 150, 156), HAIR_SHORT, 0, 1.00f, 1.00f, R8(126, 126, 132), R8(126, 126, 132), R8(96, 96, 104), R8(70, 70, 78), R8(60, 60, 66), R8(150, 150, 156) };
     D[C_CAW]      = (Def){ "", 0, caw_portrait };
     static u16 thief_por[46 * 46];
     face_to_portrait((const u16 *)face_thief_bin, thief_por);
@@ -93,6 +114,9 @@ void cast_define(int id, const unsigned char *r, const u16 *face)
     D[id].name = ov_name[id]; D[id].por = ov_por[id]; D[id].fin = r[27] & 3; D[id].heel = r[28] & 1;
     npc_face_override = face;
     npc_look_p(&L[id], r[16] & 1, r[17] & 7, r[18] & 7, r[19] & 7, r[20] & 3, r[21] & 3, r[22] % 10, r[23] % 10, r[24] % 10, (r[25] ? r[25] : 100) / 100.0f, (r[26] ? r[26] : 100) / 100.0f, ov_por[id]);
+    // The twelfth slot is the placeholder: with no face picture from the dev kit it stays blank, and its portrait is the
+    // "no picture" tile, so a missing art-pack file is visible as a gap instead of a face nobody asked for.
+    if (id == C_ROOKIE && !face) { L[id].faceTex = load_tex_pal(blank_head, 64, 64, 1); D[id].por = blank_por; }
     built[id] = 1; cast_stat(id); cast_moves(id); for (int k = 0; k < 4; k++) ov_mv[id][k + 1] = r[36 + k] ? (r[36 + k] - 1) % 5 : k + 1; for (int k = 0; k < 4; k++) ov_stat[id][k] = r[32 + k] ? (r[32 + k] < 40 ? 40 : r[32 + k] > 200 ? 200 : r[32 + k]) : 100;
     theme_preset(&TH[id], r[29] % 3); TH[id].key = r[30] % 12; TH[id].tempo = r[31] ? r[31] : 120; TH[id].used = 1;
 }
@@ -142,7 +166,8 @@ const Look *cast_look(int id)
             .build = d->build, .height = d->height, .hairstyle = d->hs, .fem = d->fem, .overalls = d->overalls, .stripes = d->stripes,
             .vest = d->vest, .sleeveless = d->sleeveless };
         if (d->face) { l->faceTex = load_face(d->face); l->face2x = 1; }
-        else l->faceTex = load_tex_pal((const u16 *)face_thief_bin, 64, 64, 1);
+        else if (id == C_THIEF) l->faceTex = load_tex_pal((const u16 *)face_thief_bin, 64, 64, 1);
+        else l->faceTex = load_tex_pal(blank_head, 64, 64, 1);   // no picture yet: blank, never another wrestler's face
         build_look2(l, d->lodonly);
     }
     return &L[id];

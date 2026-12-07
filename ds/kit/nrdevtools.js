@@ -134,7 +134,7 @@
     });
 
     /* ---------------- build ---------------- */
-    def('build_project', 'Build the project with its platform toolchain (Nintendo DS: make with devkitARM + libnds), then validate the ROM it produced. Returns the compiler log and the errors.', { dir: 'project folder', timeoutMs: 'limit (default 240000)', jobs: 'parallel jobs' }, '{ok, code, rom, romInfo, log, errors[], problems[]}', 'command', (a, c) => {
+    def('build_project', 'Build the project with its platform toolchain (Nintendo DS: make with devkitARM + libnds), then validate the ROM it produced. Returns the compiler log and the errors.', { dir: 'project folder', timeoutMs: 'limit (default 240000)', jobs: 'parallel jobs', force: 'yes to rebuild everything (make -B)' }, '{ok, code, rom, romInfo, log, errors[], problems[]}', 'command', (a, c) => {
         const ws = get(c, a); if (!ws) return no('No project folder.');
         const r = P().ds.build(ws, { timeoutMs: +a.timeoutMs || 240000, jobs: +a.jobs || 4 });
         ws.log({ kind: 'build-tool', ok: r.ok, code: r.code });
@@ -486,12 +486,55 @@
         else if (/BLOCKSDS|rom_arm9/.test(mk) || (m && m.build_system === 'BlocksDS')) { if (!find('BLOCKSDS', ['/opt/blocksds/core'], 'sys')) return no('This engine builds with BlocksDS (Nintendo DS). Install it and set BLOCKSDS to its core folder (usually /opt/blocksds/core). Not found on this computer.'); }
         const a7 = mk.match(/^\s*ARM7ELF\s*:?=\s*(\S+)/m);   /* DS engines link a prebuilt ARM7 core: build it first when it is not there yet */
         if (a7) { const elf = path.resolve(cand, a7[1]); if (!fs.existsSync(elf)) { const r7 = cp.spawnSync('make', [], { cwd: path.dirname(elf), env, encoding: 'utf8', timeout: 300000, maxBuffer: 8 << 20 }); if (r7.status !== 0 || !fs.existsSync(elf)) return no('The ARM7 core ' + a7[1] + ' did not build: ' + (r7.error ? r7.error.message : String((r7.stdout || '') + (r7.stderr || '')).trim()).split('\n').slice(-3).join(' | ')); tc.push('arm7 core built'); } }
-        const t0 = Date.now(), r = cp.spawnSync('make', [String(a.target || 'all'), '-j' + (+a.jobs || 4)], { cwd: cand, env, encoding: 'utf8', timeout: +a.timeoutMs || 600000, maxBuffer: 32 << 20 });
+        const t0 = Date.now(), r = cp.spawnSync('make', [String(a.target || 'all'), '-j' + (+a.jobs || 4)].concat(String(a.force) === 'yes' ? ['-B'] : []), { cwd: cand, env, encoding: 'utf8', timeout: +a.timeoutMs || 600000, maxBuffer: 32 << 20 });
         const log = String((r.stdout || '') + (r.stderr || '')), errors = log.split('\n').filter(l => /error[: ]|ERROR:|Couldn't|undefined reference|No rule to make|No such file/i.test(l)).slice(0, 12);
         const roms = []; const rec = (d, depth) => { let l = []; try { l = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return; } for (const e of l) { const f = path.join(d, e.name); if (e.isDirectory()) { if (depth < 2 && !/^(\.git|node_modules)$/.test(e.name)) rec(f, depth + 1); } else if (/\.(nds|sfc|gb|gbc|gba|z64|exe)$/i.test(e.name)) { const st = fs.statSync(f); if (st.mtimeMs >= t0 - 2000) roms.push({ file: f, size: st.size }); } } };
         rec(cand, 0); roms.sort((x, y) => y.size - x.size);
         const ok2 = r.status === 0 && roms.length > 0 && !errors.some(e => /ERROR:|Couldn't|fatal error/.test(e));
         return { ok: ok2, msg: ok2 ? 'Built ' + path.relative(R, roms[0].file) + ' (' + roms[0].size + ' bytes) with ' + tc.join(' ') + '.' : r.status === 0 ? 'make finished but wrote no new ROM; check the target.' : 'The build failed (exit ' + r.status + '): ' + (errors[0] || log.trim().split('\n').pop() || 'no output'), data: { rom: roms[0] && roms[0].file, size: roms[0] && roms[0].size, toolchain: tc, errors, log: log.slice(-6000) } };
+    });
+    /* engine_patch / engine_ship / save_version / play_recipes: the end-to-end fix loop Claude and Freebuff use, as tools.
+       Edits stay inside ds/engine/<id>/ and every edit keeps a .bak of the first original. */
+    def('engine_patch', 'Replace exact text in one source file inside ds/engine/<engine>/ (C, headers, Makefile, data). old must occur exactly once. The first original is saved as <file>.nrbak. Then use engine_ship to rebuild and place the ROM.', { engine: 'engine folder name, e.g. skate64', file: 'path inside that engine folder, e.g. source/skate64.c', old: 'exact text to replace (must be unique)', new: 'replacement text' }, '{ok, file, backup}', 'command', a => {
+        const fs = node('fs'), path = node('path'), E = path.resolve(__dirname, '..', 'engine'), dir = path.resolve(E, String(a.engine || ''));
+        if (!a.engine || path.dirname(dir) !== E || !fs.existsSync(dir)) return no('Give engine as a folder name inside ds/engine (see engine_list).');
+        const f = path.resolve(dir, String(a.file || ''));
+        if (!f.startsWith(dir + path.sep) || /\.(nds|z64|gba|sfc|bin|elf)$/i.test(f)) return no('The file must be a source file inside ds/engine/' + a.engine + '.');
+        if (!fs.existsSync(f)) return no('No such file: ' + a.file);
+        const txt = fs.readFileSync(f, 'utf8'), old = String(a.old == null ? '' : a.old);
+        if (!old) return no('old is empty.');
+        const n = txt.split(old).length - 1;
+        if (n !== 1) return no(n ? 'old appears ' + n + ' times; add surrounding text so it is unique.' : 'old text not found. Read the file first and copy the exact text.');
+        if (!fs.existsSync(f + '.nrbak')) fs.writeFileSync(f + '.nrbak', txt);
+        fs.writeFileSync(f, txt.replace(old, () => String(a.new == null ? '' : a.new)));
+        return ok('Patched ' + path.relative(E, f) + ' (original kept as .nrbak). Rebuild with engine_ship.', { file: path.relative(E, f), backup: path.relative(E, f) + '.nrbak' });
+    });
+    def('engine_ship', 'Rebuild an engine (engine_build) and put the new ROM where the studio exporter reads its template: if the engine folder holds a ROM of the same name one level up (skate64: n64/nr_skate64_n64.z64 and nr_skate64_n64.z64), that copy is replaced. Then runs rom_freshness for the engine.', { engine: 'engine id from engine_list, or an engine folder name such as skate64 or store64', timeoutMs: 'build limit' }, '{ok, built, copied[], freshness}', 'command', a => {
+        const fs = node('fs'), path = node('path'), folder = path.join(__dirname, '..', 'engine', String(a.engine || '').replace(/^.*\//, ''));
+        const b = TOOLS.find(t => t.id === 'engine_build').fn(ENG().get(String(a.engine || '')) || !a.engine || !fs.existsSync(folder) ? { engine: a.engine, timeoutMs: a.timeoutMs, force: 'yes' } : { dir: folder, timeoutMs: a.timeoutMs, force: 'yes' });
+        if (!b.ok) return b;
+        const R = path.resolve(__dirname, '..', '..'), m = (b.msg.match(/Built (\S+)/) || [])[1];
+        if (!m) return b;
+        const built = path.join(R, m), up = path.join(path.dirname(path.dirname(built)), path.basename(built)), copied = [];
+        if (path.basename(path.dirname(built)) !== 'engine' && fs.existsSync(up) && up !== built) { fs.copyFileSync(built, up); copied.push(path.relative(R, up)); }
+        const fr = TOOLS.find(t => t.id === 'rom_freshness').fn({ engine: path.basename(String(a.engine || '').replace(/^.*\//, '')) });
+        return ok(b.msg + (copied.length ? ' Copied to template ' + copied.join(', ') + '.' : '') + ' ' + fr.msg, { built: m, copied, freshness: fr.data });
+    });
+    def('save_version', 'Save a local git commit of the work so far (git add -A in the kit folder, then commit with your message). Pushing to the shared GitHub repo is not done here: tell the owner it is saved locally.', { message: 'commit message, one clear line' }, '{ok, commit}', 'command', a => {
+        const cp = node('child_process'), path = node('path'), cwd = path.resolve(__dirname, '..'), msg = String(a.message || '').trim();
+        if (!msg) return no('Give a commit message.');
+        const r = x => cp.spawnSync('git', x, { cwd, encoding: 'utf8', timeout: 120000 });
+        if (r(['rev-parse', '--git-dir']).status !== 0) return no('This folder is not a git repository, so there is nothing to save a version into.');
+        r(['add', '-A', '--sparse', '.']);
+        const c = r(['commit', '-m', msg]);
+        if (c.status !== 0) return no(/nothing to commit/i.test(c.stdout + c.stderr) ? 'Nothing has changed since the last saved version.' : 'Commit failed: ' + String(c.stderr || c.stdout).trim().split('\n')[0]);
+        const h = r(['rev-parse', '--short', 'HEAD']).stdout.trim();
+        return ok('Saved version ' + h + ' locally. It has not been pushed to GitHub.', { commit: h });
+    });
+    def('play_recipes', 'Button scripts that reach real screens in each game (title, menu, race, mission), for emulator_run. Give a game id to get one; none lists all.', { game: 'optional recipe id, e.g. get_away_drivers' }, '{ok, recipes}', 'read', a => {
+        const fs = node('fs'), path = node('path'); let J; try { J = JSON.parse(fs.readFileSync(path.join(__dirname, 'playrecipes.json'), 'utf8')); } catch (e) { return no('Recipe file missing.'); }
+        if (a.game) { const r = J.recipes[String(a.game)]; return r ? ok(a.game + ': ' + r.keys + ' for ' + r.frames + ' frames reaches ' + r.reaches + '.', r) : no('No recipe "' + a.game + '". Known: ' + Object.keys(J.recipes).join(', ')); }
+        return ok(Object.keys(J.recipes).length + ' recipes: ' + Object.keys(J.recipes).join(', '), J.recipes);
     });
     def('engine_manifest', 'Show one engine manifest (capabilities, sources, ROM, licence, tests).', { id: 'engine id, e.g. ds/arcade' }, '{ok, manifest}', 'read', a => { const m = ENG().get(a.id); return m ? ok(m.engine_id + ': ' + m.name, m) : no('No engine "' + a.id + '". Known: ' + ENG().list().map(x => x.engine_id).join(', ')); });
     def('engine_search', 'Find engines by capability, platform or name.', { query: 'words, e.g. "3d", "music", "nds"' }, '{ok, engines[]}', 'read', a => { const l = ENG().search(a.query); return ok(l.length + ' engine(s) match "' + a.query + '"', l.map(m => ({ id: m.engine_id, name: m.name, caps: m.capabilities }))); });

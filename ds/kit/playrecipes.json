@@ -1,0 +1,9 @@
+{
+  "note": "Button scripts that reach real screens in tools/emurun.py (N64, 60 fps, hold START at least 25 frames). Format: frames-frames:BUTTON, comma separated. Verified in the headless emulator, not on hardware.",
+  "recipes": {
+    "tony_soprano_pro_skater": { "rom": "artifacts/tony_soprano_pro_skater/glorified_crew.z64", "console": "n64", "frames": 1000, "keys": "250-280:START,330-360:START,720-750:START,800-815:A", "reaches": "title, menu, into a run" },
+    "get_away_drivers": { "rom": "engine/cruise64/nr_cruise64.z64", "console": "n64", "frames": 1700, "keys": "100-130:START,300-315:A,500-515:A,700-715:A,900-915:A,1100-1115:A,1500-1700:A", "reaches": "car select, race start, driving" },
+    "convenience_store_64": { "rom": "engine/store64/n64/nr_store64.z64", "console": "n64", "frames": 700, "keys": "150-180:START,300-330:START,450-480:A,550-580:START", "reaches": "title, shift, pause page" },
+    "bmac_goes_to_war": { "rom": "engine/bmac64/n64/nr_bmac64.z64", "console": "n64", "frames": 800, "keys": "100-140:START,260-290:START,400-415:A", "reaches": "title, mission start" }
+  }
+}

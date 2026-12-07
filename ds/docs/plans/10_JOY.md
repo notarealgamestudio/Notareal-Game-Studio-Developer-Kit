@@ -66,3 +66,7 @@ program to study and make notes on how to make better games.
   `Notareal_Data/joy_study_notes.json` (desktop) or localStorage (page); the chat prompt and the guide make Joy use them.
 - Tests: `tests/test_joy_persona.js` (27), in CI. Not verified: a real local model's replies (none installed here); a real
   `rom_study` run through the desktop program (the harness path is the same as `emulator_run`).
+
+
+## Status 2026-12-07 (execution)
+Done: gap 1 (`engine_patch`, `engine_ship`; engine_build gained `force`), gap 3 (`play_recipes` + `kit/playrecipes.json`: Tony Soprano, Get Away Drivers, Convenience Store 64, Bmac), gap 9 (`save_version`, local commit only). Tests in tests/test_devtools.js. Not done: gap 2 emu_state RAM probes, 4 plans as knowledge, 5 eval set, 6 model in zip, 7 persistent task list, 8 asset generator tools.

@@ -91,6 +91,24 @@ t('the journal recorded the work', log.some(l => l.kind === 'project') && log.so
 const doc = Dev.run('dev_doctor', {}, {}).data;
 t('doctor reports every dependency', !!doc.capabilities && !!doc.detect && Array.isArray(doc.emulators) && doc.emulators.length >= 1);
 
+{ /* engine_patch / save_version / play_recipes */
+  const fs = require('fs'), path = require('path'), E = path.join(__dirname, '..', 'engine'), tmp = path.join(E, 'zz_patchtest'); fs.mkdirSync(tmp, { recursive: true });
+  try {
+    const f = path.join(tmp, 'a.c'); fs.writeFileSync(f, 'int x = 1;\nint y = 1;\n');
+    let r = Dev.run('engine_patch', { engine: 'zz_patchtest', file: 'a.c', old: 'int x = 1;', new: 'int x = 2;' }, {});
+    t('engine_patch replaces one exact match and keeps a backup', r.ok && /int x = 2;/.test(fs.readFileSync(f, 'utf8')) && /int x = 1;/.test(fs.readFileSync(f + '.nrbak', 'utf8')));
+    r = Dev.run('engine_patch', { engine: 'zz_patchtest', file: 'a.c', old: ' = ', new: '=' }, {}); t('engine_patch refuses a text that is not unique', !r.ok && /times/.test(r.msg));
+    r = Dev.run('engine_patch', { engine: 'zz_patchtest', file: 'a.c', old: 'nothere', new: '' }, {}); t('engine_patch says when the text is not found', !r.ok && /not found/.test(r.msg));
+    r = Dev.run('engine_patch', { engine: 'zz_patchtest', file: '../../kit/nrtools.js', old: 'a', new: 'b' }, {}); t('engine_patch cannot leave the engine folder', !r.ok);
+    r = Dev.run('engine_patch', { engine: '../kit', file: 'x', old: 'a', new: 'b' }, {}); t('engine_patch rejects an engine name that is a path', !r.ok);
+    fs.writeFileSync(path.join(tmp, 'r.z64'), 'x'); r = Dev.run('engine_patch', { engine: 'zz_patchtest', file: 'r.z64', old: 'x', new: 'y' }, {}); t('engine_patch will not edit a ROM binary', !r.ok);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  let r = Dev.run('play_recipes', {}, {}); t('play_recipes lists the shipped recipes', r.ok && Object.keys(r.data).length >= 4);
+  r = Dev.run('play_recipes', { game: 'get_away_drivers' }, {}); t('play_recipes gives the Get Away Drivers keys', r.ok && /A/.test(r.data.keys) && fs.existsSync(path.join(__dirname, '..', r.data.rom)));
+  r = Dev.run('play_recipes', { game: 'nope' }, {}); t('play_recipes names the known games when asked for a wrong one', !r.ok && /get_away_drivers/.test(r.msg));
+  r = Dev.run('save_version', { message: '' }, {}); t('save_version needs a message', !r.ok);
+  r = Dev.run('engine_ship', { engine: 'nope/none' }, {}); t('engine_ship passes the build refusal through', !r.ok);
+}
 { /* engine_build: unknown engine and missing Makefile say so; a real engine reports its toolchain */
   const os = require('os'), path = require('path'), fs = require('fs'); let r = Dev.run('engine_build', { engine: 'nope/none' }, {});
   t('engine_build rejects an unknown engine', !r.ok && /engine_list/.test(r.msg));

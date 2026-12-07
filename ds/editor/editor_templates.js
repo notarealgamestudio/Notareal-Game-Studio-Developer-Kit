@@ -315,5 +315,21 @@ function militaryTools(A) {
             el('button', { class: 'alt', onclick: () => { C.weapons = {}; dirty = true; renderAll(); } }, 'Reset the arsenal'),
             el('button', { class: 'alt', onclick: () => { C.perks = []; dirty = true; renderAll(); } }, 'Clear the loadout'),
             el('button', { class: 'alt', onclick: () => { C.ability = Arc.DEFAULTS.military.ability; C.abilityPower = 100; C.killstreaks = 1; C.streakEase = 100; C.perks = []; dirty = true; renderAll(); } }, 'Reset the ability, the loadout and the ladder speed')));
+    /* ---- the story-mode landscape: what is left of Northern California, and who holds it ---- */
+    const land = () => { if (!C.landscape || typeof C.landscape !== 'object') C.landscape = {}; return C.landscape; };
+    const val = () => Arc.landscape(C.landscape);
+    const lnum = (k, label, min, max) => el('label', {}, label + ' ', el('input', { type: 'number', min: min, max: max, value: val()[k], style: 'width:60px', onchange: e => { const n = Math.round(+e.target.value); if (isFinite(n)) land()[k] = Math.max(min, Math.min(max, n)); else delete land()[k]; dirty = true; renderAll(); } }));
+    const ltxt = (k, label, max) => el('label', {}, label + ' ', el('input', { value: val()[k] || '', maxlength: max, style: 'width:140px', onchange: e => { land()[k] = e.target.value.slice(0, max); dirty = true; } }));
+    const lfac = (which, label) => { const F = val()[which]; return el('div', { class: 'row wrap' }, el('b', {}, label + ' '),
+        el('input', { value: F.name || '', maxlength: 24, style: 'width:150px', onchange: e => { const f = land()[which] || (land()[which] = {}); f.name = e.target.value.slice(0, 24); dirty = true; } }),
+        el('input', { type: 'color', value: F.color || '#888888', onchange: e => { const f = land()[which] || (land()[which] = {}); f.color = e.target.value; dirty = true; } })); };
+    box.append(el('details', {}, el('summary', {}, '🏚 Story-mode landscape — post-apocalyptic Northern California'),
+        el('p', { class: 'hint' }, 'The campaign runs through the burnt suburb, the gutted data centre, and the stores the two factions walled into forts. Every mission map is built from these settings: the biggest wall block becomes the data centre, the next become the forts (the west half of the valley is the west faction, the east half the east faction), and the small blocks are the houses the fire took. Saved with the project and used by Play and the PC export; the N64 cartridge has its own fixed maps.'),
+        el('div', { class: 'row wrap' }, ltxt('region', 'Region', 24), lnum('houses', 'Burnt houses', 0, 8), lnum('dataCenters', 'Data centres', 0, 4), lnum('fortresses', 'Fortresses', 0, 4), lnum('pines', 'Redwoods', 0, 40), lnum('smoke', 'Smoke columns', 0, 6), lnum('fires', 'Fires burning', 0, 6)),
+        el('div', { class: 'row wrap' }, lfac('factionA', 'West faction'), lfac('factionB', 'East faction')),
+        el('div', { class: 'row wrap' },
+            el('button', { class: 'alt', onclick: () => { C.landscape = { region: 'Northern California', factionA: { name: 'Convoy survivors', color: '#4a8ac8' }, factionB: { name: 'Kane militia', color: '#c8503a' } }; dirty = true; renderAll(); } }, 'NorCal apocalypse'),
+            el('button', { class: 'alt', onclick: () => { delete C.landscape; dirty = true; renderAll(); } }, 'Reset the landscape')),
+        el('p', { class: 'hint' }, 'How it is drawn: the data centre is one long building with rack walls, cooling units on the roof and a collapsed corner; each fort wears its faction\u2019s flag on a watchtower and paints a barricade at the street; the houses are charred walls with no roof, roof beams down in the ash and fires still burning; redwoods line the ridge, the highway runs broken through the valley and the haze carries smoke.')));
     return box;
 }

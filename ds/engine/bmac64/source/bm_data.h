@@ -130,21 +130,29 @@ static const CastDef CAST[C_COUNT] = {
 
 /* ---- themes (one per mission): modern-warfare grade, i.e. desaturated dirt, olive, dust and haze, a hot sun.
  * Nothing here is a cartoon primary colour; the fog is matched to the sky so distance reads as dust, not paint. ---- */
-typedef struct { const char *name; int sky0[3], sky1[3], fog[3], floorA[3], floorB[3], wall[3], wallLow[3], crate[3], bag[3], accent[3], sun[3]; int sunx, suny; float fogk; } ThemeDef;
+/* burnt: charred house walls; fortA / fortB: the two factions' barricades; rack: data-centre server cabinets;
+ * ember: the fire still burning in the rubble. All five are read by the wall and prop drawing in bmac.c. */
+typedef struct { const char *name; int sky0[3], sky1[3], fog[3], floorA[3], floorB[3], wall[3], wallLow[3], crate[3], bag[3], accent[3], sun[3]; int burnt[3], fortA[3], fortB[3], rack[3], ember[3]; int sunx, suny; float fogk; } ThemeDef;
 static const ThemeDef THEMES[4] = {
-    { "BEACH COMPOUND", { 6, 10, 19 }, { 24, 20, 14 }, { 19, 17, 13 }, { 18, 16, 11 }, { 16, 14, 10 }, { 15, 15, 13 }, { 10, 10, 9 },  { 12, 10, 6 },  { 16, 14, 9 },  { 24, 9, 5 },   { 30, 26, 18 }, 215, 92, 0.0135f },
-    { "DARK HANGAR",    { 3, 4, 6 },   { 10, 11, 12 }, { 7, 8, 9 },    { 9, 9, 9 },    { 7, 8, 8 },    { 11, 12, 12 }, { 14, 13, 7 },  { 8, 9, 7 },    { 11, 11, 9 },  { 18, 16, 7 },  { 17, 18, 20 }, 70, 50, 0.0165f },
-    { "BLACK FILE",     { 5, 6, 10 },  { 13, 14, 16 }, { 10, 11, 13 }, { 10, 10, 11 }, { 9, 9, 10 },   { 16, 16, 15 }, { 11, 11, 11 }, { 10, 8, 6 },   { 14, 13, 10 }, { 9, 12, 17 },  { 21, 22, 23 }, 240, 40, 0.0145f },
-    { "LAST LIGHT",     { 8, 6, 12 },  { 25, 15, 11 }, { 18, 12, 10 }, { 12, 9, 6 },   { 11, 8, 5 },   { 13, 11, 8 },  { 8, 7, 5 },    { 11, 9, 6 },   { 15, 13, 9 },  { 26, 13, 5 },  { 30, 21, 12 }, 160, 112, 0.0140f },
+    /* Cinder Row: a wildfire suburb. Dry gold grass, a smoke-orange sky, black house walls. */
+    { "CINDER ROW",  { 9, 8, 15 },  { 29, 20, 13 }, { 21, 17, 12 }, { 20, 17, 9 },  { 17, 14, 8 },  { 12, 10, 8 },  { 8, 7, 6 },    { 12, 10, 6 },  { 16, 14, 9 },  { 24, 9, 5 },   { 31, 25, 16 }, { 9, 7, 5 }, { 7, 11, 15 }, { 16, 7, 5 },  { 9, 10, 11 }, { 30, 14, 4 }, 215, 92, 0.0135f },
+    /* Dark Site: the gutted data centre under smoke. */
+    { "DARK SITE",   { 5, 6, 8 },   { 15, 14, 12 }, { 11, 11, 10 }, { 18, 16, 9 },  { 15, 13, 8 },  { 10, 11, 11 }, { 7, 8, 8 },    { 10, 8, 6 },   { 14, 13, 10 }, { 9, 13, 18 },  { 22, 22, 20 }, { 8, 8, 8 }, { 7, 11, 15 }, { 16, 7, 5 },  { 8, 10, 12 }, { 27, 12, 4 }, 70, 50, 0.0160f },
+    /* Company Store: dusk over the fortified market, both factions' colours on the barricades. */
+    { "COMPANY STORE", { 7, 6, 11 }, { 21, 15, 12 }, { 16, 13, 10 }, { 19, 16, 8 },  { 16, 13, 7 },  { 12, 11, 9 },  { 8, 8, 6 },    { 11, 9, 6 },   { 15, 13, 9 },  { 10, 11, 16 }, { 27, 18, 11 }, { 9, 7, 5 }, { 6, 10, 15 }, { 17, 7, 4 },  { 9, 10, 11 }, { 29, 13, 4 }, 240, 40, 0.0145f },
+    /* Fort Kane: sunset at the freeway fort, Kane's red barricades against the gold hills. */
+    { "FORT KANE",   { 8, 6, 12 },  { 30, 17, 10 }, { 19, 13, 9 },  { 20, 17, 8 },  { 17, 14, 7 },  { 11, 10, 7 },  { 7, 7, 5 },    { 11, 9, 5 },   { 15, 13, 8 },  { 26, 12, 4 },  { 31, 22, 12 }, { 9, 7, 5 }, { 6, 10, 15 }, { 18, 7, 4 },  { 9, 10, 11 }, { 31, 15, 4 }, 160, 112, 0.0140f },
 };
 
-/* ---- missions: layout style (0 scatter, 1 hangar ring, 2 office rooms, 3 trenches), size in cells, enemy counts, goal flags, guns near the start ---- */
+/* ---- missions: layout style (0 burnt suburb, 1 data centre, 2 fortified businesses, 3 freeway fort), size in
+ * cells, enemy counts, goal flags, guns near the start. Same counts and goals as the old campaign: this is the
+ * landscape of post-apocalyptic Northern California, not a new balance pass. ---- */
 typedef struct { const char *name, *brief; int layout, size, soldiers, heavies, snipers, boss, need_kill, need_intel, need_exit; int find[2]; const char *areas[4]; unsigned seed; } MissionDef;
 static const MissionDef MISSIONS[4] = {
-    { "INSERTION",   "CLEAR THE COMPOUND. EXTRACT.", 0, 32, 10, 0, 0, 0, 1, 0, 1, { W_M6D, W_MA5B },   { "BEACH LANDING", "COMPOUND GATE", "COURTYARD", "EXTRACTION" }, 1111u },
-    { "DARK HANGAR", "ELIMINATE THE GARRISON. NO SURVIVORS.",           1, 34, 11, 3, 0, 0, 1, 0, 0, { W_M7, W_M90 },    { "TRUCK YARD", "HANGAR DOOR", "FLIGHT DECK", "REAR EXIT" },   2222u },
-    { "BLACK FILE",  "RECOVER THE INTEL, THEN EXTRACT.",      2, 36, 11, 3, 2, 0, 0, 1, 1, { W_MA5B, W_BR55 },      { "PERIMETER FENCE", "OFFICE BLOCK", "RECORDS ROOM", "ROOFTOP" }, 3333u },
-    { "LAST LIGHT",  "REACH THE COMMAND POST. KILL KANE.",      3, 38, 12, 4, 2, 1, 1, 0, 1, { W_SRS99, W_M41 }, { "TRENCHES", "MOTOR POOL", "COMMAND POST", "HELIPAD" },    4444u },
+    { "CINDER ROW",    "CLEAR THE BURNT SUBURB. EXTRACT.",        0, 32, 10, 0, 0, 0, 1, 0, 1, { W_M6D, W_MA5B },   { "BURNT HOUSES", "ASH STREET", "WRECKED CONVOY", "EXTRACTION" }, 1111u },
+    { "DARK SITE",     "KILL THE GARRISON IN THE DATA CENTRE.",   1, 34, 11, 3, 0, 0, 1, 0, 0, { W_M7, W_M90 },    { "SERVER YARD", "COOLING ROW", "RACK HALL", "REAR EXIT" },   2222u },
+    { "COMPANY STORE", "RECOVER THE BLACK FILE FROM THE FORT.",    2, 36, 11, 3, 2, 0, 0, 1, 1, { W_MA5B, W_BR55 },  { "BOARDED STORES", "MILITIA LINE", "FORTIFIED MARKET", "ROOFTOP" }, 3333u },
+    { "FORT KANE",     "TAKE THE FREEWAY FORT. KILL KANE.",        3, 38, 12, 4, 2, 1, 1, 0, 1, { W_SRS99, W_M41 },  { "BURNT OVERPASS", "FORT KANE", "MOTOR YARD", "HELIPAD" },    4444u },
 };
 
 /* ---- story text: max 38 characters per line ---- */
@@ -168,15 +176,15 @@ static const char *STORY_PROLOGUE[] = {
     0 };
 #define STORY_PROLOGUE_N 16  /* lines drawn: the prologue screen has room for every one */
 static const char *STORY_BRIEF[4][5] = {
-    { "RUIZ: STAY LOW. THE COMPOUND IS BEHIND", "THE DUNES. TAKE A GUARD'S GUN IF YOU", "CAN'T FIND ONE.", "DOYLE: OR JUST HIT THEM. YOU'RE", "GOOD AT THAT." },
-    { "DOYLE: RADIO CHATTER SAYS KANE KEEPS", "HIS TROOPS IN A HANGAR NORTH OF HERE.", "RUIZ: WE TAKE IT BACK. EVERY LAST ONE.", "NO PRISONERS, NO ALARMS.", "" },
-    { "RUIZ: THE HANGAR HAD A MAP. KANE'S", "BLACK FILE IS IN AN OFFICE BLOCK.", "DOYLE: BRIEFCASE, FIRST FLOOR,", "GUARDS ON EVERY DOOR.", "RUIZ: GRAB IT AND GET TO THE ROOF." },
-    { "RUIZ: THE FILE NAMES KANE'S BUYERS.", "THIS IS IT. HE'S AT THE COMMAND POST.", "DOYLE: THERE'S A HELIPAD BEHIND IT.", "RUIZ: KANE DOESN'T LEAVE THIS ISLAND.", "BMAC: THAT'S MY LINE." },
+    { "RUIZ: THE SUBURB IS STILL BURNING.", "KANE'S MEN HOLD THE STREET BEYOND", "THE HOUSES. GRAB A GUN.", "DOYLE: OR USE THE FISTS. YOU'RE", "GOOD AT THAT." },
+    { "DOYLE: KANE'S RADIO POST IS IN THE", "GUTTED DATA CENTRE. RUIZ: THEN WE", "CUT IT. EVERY RACK, EVERY MAN.", "DOYLE: MIND THE COOLING ROW.", "" },
+    { "RUIZ: THE MARKET IS A FORT NOW.", "KANE'S BLACK FILE IS INSIDE IT.", "DOYLE: BOARDED WINDOWS, SANDBAGS,", "AND A MAN ON THE ROOF.", "RUIZ: GRAB IT AND GET OUT." },
+    { "RUIZ: THE FILE NAMES KANE'S BUYERS.", "HE'S AT THE FREEWAY FORT, PAST THE", "BURNT OVERPASS. DOYLE: THERE'S A", "HELIPAD BEHIND IT.", "BMAC: THAT'S MY LINE." },
 };
 static const char *STORY_CLEAR[4][4] = {
-    { "COMPOUND CLEARED.", "DOYLE: NOT BAD FOR A GUY WHO", "STARTED WITH HIS FISTS.", "" },
-    { "HANGAR SECURED.", "RUIZ: KANE'S BUYERS ARE ON A MAP", "IN THAT OFFICE BLOCK. WE MOVE NOW.", "" },
-    { "BRIEFCASE RECOVERED.", "RUIZ: THE FILE HAS EVERY NAME. KANE'S", "BEEN SELLING OUR OWN CONVOYS.", "DOYLE: LET'S GO END HIM." },
+    { "SUBURB CLEARED.", "DOYLE: NOT BAD FOR A GUY WHO", "STARTED WITH HIS FISTS.", "" },
+    { "DATA CENTRE SECURED.", "RUIZ: KANE'S BUYERS ARE ON A MAP", "IN THE FORTIFIED MARKET. WE MOVE NOW.", "" },
+    { "BRIEFCASE RECOVERED.", "RUIZ: THE FILE HAS EVERY NAME.", "DOYLE: HE'S AT THE FREEWAY FORT.", "LET'S END HIM." },
     { "COLONEL KANE IS DOWN.", "", "", "" },
 };
 static const char *STORY_ENDING[] = {

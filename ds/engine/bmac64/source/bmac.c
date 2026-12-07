@@ -30,8 +30,18 @@ void h_shot(int big);
 
 /* ---- world ---- */
 #define MAXN 40
-enum { T_FLOOR, T_WALL, T_CRATE, T_BAG };
+/* Story-mode tiles: the campaign runs through what is left of Northern California. T_BURNT is a charred house
+ * wall, T_FORT_A / T_FORT_B are the two factions' barricades, T_RACK a server cabinet, T_COOL a rooftop cooling
+ * unit and T_DEBRIS a collapsed roof. They are solid like walls; the draw pass renders them as cell boxes so each
+ * can carry its own height and colour without touching the merged wall-face passes. */
+enum { T_FLOOR, T_WALL, T_CRATE, T_BAG, T_BURNT, T_FORT_A, T_FORT_B, T_RACK, T_COOL, T_DEBRIS };
 static unsigned char map[MAXN][MAXN]; static int N; static short dmap[MAXN][MAXN], pmap[MAXN][MAXN];
+static int wall_tile(int t) { return t == T_WALL || t == T_BURNT || t == T_FORT_A || t == T_FORT_B; }
+static float wall_h_of(int t) { return t == T_BURNT ? 2.35f : WALL_H; }
+static void setf(int i, int j, int t) { if (i > 0 && j > 0 && i < N - 1 && j < N - 1 && map[j][i] == T_FLOOR) map[j][i] = (unsigned char)t; }
+static void clrf(int i, int j) { if (i > 0 && j > 0 && i < N - 1 && j < N - 1) map[j][i] = T_FLOOR; }
+/* where the set pieces ended up: a flag over each fort, cooling units on the data-centre roof, a fire in the rubble */
+static float g_fortAx = -1, g_fortAz = -1, g_fortBx = -1, g_fortBz = -1, g_dataX = -1, g_dataZ = -1, g_burnX = -1, g_burnZ = -1;
 static int cell_at(int i, int j) { return (i < 0 || j < 0 || i >= N || j >= N) ? T_WALL : map[j][i]; }
 static int solid_cell(int i, int j) { return cell_at(i, j) != T_FLOOR; }
 static int hit_walls(float x, float z, float r)
@@ -50,7 +60,7 @@ static int move_circle(float *x, float *z, float dx, float dz, float r)
 }
 static float ray_wall(float x, float z, float dx, float dz, float maxd)   /* distance to the first wall (type 1) along a unit direction */
 {
-    for (float d = 0.3f; d < maxd; d += 0.3f) if (cell_at((int)((x + dx * d) / CELL), (int)((z + dz * d) / CELL)) == T_WALL || x + dx * d < 0 || z + dz * d < 0) return d;
+    for (float d = 0.3f; d < maxd; d += 0.3f) if (wall_tile(cell_at((int)((x + dx * d) / CELL), (int)((z + dz * d) / CELL))) || x + dx * d < 0 || z + dz * d < 0) return d;
     return maxd;
 }
 static int los(float x0, float z0, float x1, float z1)
@@ -73,29 +83,78 @@ static void gen_level(int mi)
     const MissionDef *m = &MISSIONS[mi]; N = m->size; rng_s = m->seed;
     memset(map, 0, sizeof map);
     for (int i = 0; i < N; i++) map[0][i] = map[N - 1][i] = map[i][0] = map[i][N - 1] = T_WALL;
-    if (m->layout == 0)            /* beach compound: scattered walls, crates, sandbag lines */
+    g_fortAx = g_fortAz = g_fortBx = g_fortBz = g_dataX = g_dataZ = g_burnX = g_burnZ = -1.0f;
+    if (m->layout == 0)            /* burnt suburb: roofless houses on a street grid, ash, rubble, a fire still going */
     {
-        for (int k = 0; k < N * N / 5; k++) { int w = 1 + rndi(3), h = 1 + rndi(3), x = 2 + rndi(N - 4 - w), z = 2 + rndi(N - 4 - h), r = rndi(10);
-            if (x < 8 && z < 8) continue; if (x + w > N - 8 && z + h > N - 8) continue; if (!roomy(x, z, w, h, 3)) continue; fillr(x, z, w, h, r < 4 ? T_WALL : r < 7 ? T_CRATE : T_BAG); }
+        for (int gz = 3; gz + 6 < N - 2; gz += 6)
+            for (int gx = 3; gx + 6 < N - 2; gx += 6)
+            {
+                int w = 4 + rndi(2), h = 4 + rndi(2);
+                if (gx < 8 && gz < 8) continue;                    /* the insertion street stays open */
+                if (gx + w > N - 8 && gz + h > N - 8) continue;     /* keep the extraction clear */
+                if (!roomy(gx, gz, w, h, 1)) continue;
+                for (int i = gx; i < gx + w; i++) { map[gz][i] = T_BURNT; map[gz + h - 1][i] = T_BURNT; }
+                for (int j = gz; j < gz + h; j++) { map[j][gx] = T_BURNT; map[j][gx + w - 1] = T_BURNT; }
+                clrf(gx + 1 + rndi(w - 2), gz + h - 1);            /* a doorway */
+                if (rndi(2)) clrf(gx + w - 1, gz);                 /* walls the fire took down */
+                if (rndi(2)) clrf(gx, gz + 1 + rndi(h - 2));
+                setf(gx + 1, gz + 1, rndi(4) ? T_DEBRIS : T_CRATE); /* the roof, fallen into the front room */
+                if (g_burnX < 0) { g_burnX = (gx + w * 0.5f) * CELL; g_burnZ = (gz + h * 0.5f) * CELL; }
+            }
+        for (int k = 0; k < N * N / 6; k++) { int x = 2 + rndi(N - 4), z = 2 + rndi(N - 4);
+            if (x < 7 && z < 7) continue; if (!roomy(x, z, 1, 1, 1)) continue; setf(x, z, rndi(3) ? T_DEBRIS : T_BAG); }
     }
-    else if (m->layout == 1)       /* hangar: a big building with a door in each side, crates inside and out */
+    else if (m->layout == 1)       /* data centre: a long hall of rack rows with one wall blown open */
     {
-        int a = 8, b = N - 9; fillr(a, a, b - a + 1, 1, T_WALL); fillr(a, b, b - a + 1, 1, T_WALL); fillr(a, a, 1, b - a + 1, T_WALL); fillr(b, a, 1, b - a + 1, T_WALL);
-        int mid = (a + b) / 2; fillr(mid - 2, a, 5, 1, T_FLOOR); fillr(mid - 2, b, 5, 1, T_FLOOR); fillr(a, mid - 2, 1, 5, T_FLOOR); fillr(b, mid - 2, 1, 5, T_FLOOR);
-        for (int k = 0; k < N * N / 4; k++) { int w = 1 + rndi(2), h = 1 + rndi(2), x = 2 + rndi(N - 4 - w), z = 2 + rndi(N - 4 - h);
-            if (x < 8 && z < 8) continue; if (x + w > N - 8 && z + h > N - 8) continue; if (!roomy(x, z, w, h, 3)) continue; int inside = x > a && x < b && z > a && z < b; fillr(x, z, w, h, inside ? (rndi(3) ? T_CRATE : T_BAG) : (rndi(2) ? T_CRATE : T_WALL)); }
+        int a = 7, b = N - 8, mid = (a + b) / 2;
+        for (int i = a; i <= b; i++) { setf(i, a, T_WALL); setf(i, b, T_WALL); }
+        for (int j = a; j <= b; j++) { setf(a, j, T_WALL); setf(b, j, T_WALL); }
+        for (int i = mid - 2; i <= mid + 2; i++) { clrf(i, a); clrf(i, b); }        /* doors */
+        for (int j = mid - 2; j <= mid + 2; j++) { clrf(a, j); clrf(b, j); }
+        for (int j = a + 2; j < a + 6; j++) clrf(a, j);                              /* the blast hole in the west wall */
+        for (int j = a + 1; j < a + 6; j++) for (int i = a + 1; i < a + 6; i++) if (map[j][i] == T_FLOOR && rndi(2)) map[j][i] = T_DEBRIS;
+        for (int z2 = a + 2; z2 < b - 2; z2 += 3)                                     /* rack rows, one aisle between */
+            for (int x2 = a + 1; x2 < b - 1; x2++)
+                if (map[z2][x2] == T_FLOOR && (x2 % 3) != 0 && rndi(9) != 0) map[z2][x2] = T_RACK;
+        for (int k = 0; k < 4; k++) { int px = (k & 1) ? b + 3 : a - 3, pz = (k & 2) ? b + 3 : a - 3; setf(px, pz, T_COOL); }
+        g_dataX = (a + b) * 0.5f * CELL; g_dataZ = (a + b) * 0.5f * CELL;
     }
-    else if (m->layout == 2)       /* office block: walls with doors splitting it into rooms */
+    else if (m->layout == 2)       /* the market: what were shops are the two factions' forts now */
     {
-        for (int x = 9; x < N - 6; x += 9) { fillr(x, 1, 1, N - 2, T_WALL); int d = 3 + rndi(N - 8); fillr(x, d, 1, 4, T_FLOOR); int d2 = 3 + rndi(N - 8); fillr(x, d2, 1, 4, T_FLOOR); }
-        for (int x = 1; x < N - 1; x += 9) for (int z = 10; z < N - 3; z += 11) { fillr(x + 1, z, 7, 1, T_WALL); fillr(x + 2 + rndi(3), z, 3, 1, T_FLOOR); }
-        for (int k = 0; k < N * N / 8; k++) { int x = 2 + rndi(N - 4), z = 2 + rndi(N - 4); if (x < 8 && z < 8) continue; if (x > N - 9 && z > N - 9) continue; if (map[z][x] == T_FLOOR && roomy(x, z, 1, 1, 2)) map[z][x] = T_CRATE; }
+        int mid = N / 2, z0 = 7, z1 = N - 9;
+        for (int s2 = 0; s2 < 2; s2++)
+        {
+            int x0 = s2 ? mid + 5 : 7, x1 = s2 ? N - 8 : mid - 5, t = s2 ? T_FORT_B : T_FORT_A;
+            for (int i = x0; i <= x1; i++) { setf(i, z0, t); setf(i, z1, t); }
+            for (int j = z0; j <= z1; j++) { setf(x0, j, t); setf(x1, j, t); }
+            int gz = (z0 + z1) / 2, gate = s2 ? x0 : x1, out = s2 ? -2 : 2;             /* the gates face the centre street */
+            for (int j = gz - 1; j <= gz + 1; j++) clrf(gate, j);
+            int sx = x0 + 2, sz = z0 + 3, sw = 4, sh = 5;                                /* the shop that became the barracks */
+            for (int i = sx; i < sx + sw; i++) { setf(i, sz, T_WALL); setf(i, sz + sh - 1, T_WALL); }
+            for (int j = sz; j < sz + sh; j++) { setf(sx, j, T_WALL); setf(sx + sw - 1, j, T_WALL); }
+            clrf(sx + 2, sz + sh - 1);                                                   /* shop door */
+            for (int i = sx + 1; i < sx + sw - 1; i++) if (rndi(3) == 0) setf(i, sz + 2, T_RACK);
+            for (int j = gz - 2; j <= gz + 2; j++) setf(gate + out, j, T_BAG);           /* sandbag line outside the gate */
+            if (s2) { g_fortBx = (gate + 0.5f) * CELL; g_fortBz = (gz + 0.5f) * CELL; }
+            else { g_fortAx = (gate + 0.5f) * CELL; g_fortAz = (gz + 0.5f) * CELL; }
+        }
     }
-    else                           /* trenches: long walls with a gap at alternating ends, sandbags along them */
+    else                           /* Fort Kane: the burnt overpass, and the freeway fort at the far end */
     {
-        int row = 0; for (int z = 8; z < N - 5; z += 7, row++) { fillr(1, z, N - 2, 1, T_WALL); if (row & 1) fillr(1, z, 6, 1, T_FLOOR); else fillr(N - 7, z, 6, 1, T_FLOOR);
-            for (int k = 0; k < 3; k++) { int x = 3 + rndi(N - 6); if (map[z + 1][x] == T_FLOOR) map[z + 1][x] = T_BAG; } }
-        for (int k = 0; k < N; k++) { int x = 2 + rndi(N - 4), z = 2 + rndi(N - 4); if (x < 8 && z < 8) continue; if (x > N - 9 && z > N - 9) continue; if (map[z][x] == T_FLOOR && roomy(x, z, 1, 1, 2)) map[z][x] = T_CRATE; }
+        int zc = N / 3;
+        for (int i = 3; i < N - 3; i++) { if (i > N / 2 - 3 && i < N / 2 + 3) continue; setf(i, zc, T_BURNT); setf(i, zc + 5, T_BURNT); }
+        for (int i = N / 2 - 3; i < N / 2 + 3; i++) { clrf(i, zc); clrf(i, zc + 5); }    /* the span that fell */
+        for (int k = 0; k < N / 2; k++) setf(3 + rndi(N - 6), zc + 2 + rndi(2), T_DEBRIS);
+        int x0 = N / 2 - 6, x1 = N - 9, z0 = N - 16, z1 = N - 8;
+        for (int i = x0; i <= x1; i++) { setf(i, z0, T_FORT_B); setf(i, z1, T_FORT_B); }
+        for (int j = z0; j <= z1; j++) { setf(x0, j, T_FORT_B); setf(x1, j, T_FORT_B); }
+        int gx2 = (x0 + x1) / 2;
+        for (int i = gx2 - 1; i <= gx2 + 1; i++) clrf(i, z0);                              /* the gate */
+        for (int i = x0 + 1; i <= x1 - 1; i++) if (rndi(3) == 0) setf(i, z0 - 2, T_BAG);    /* sandbags outside */
+        for (int k = 0; k < 4; k++) setf(x0 + 2 + k * 3, z0 + 2, T_RACK);                   /* ammo racks */
+        setf(x0 + 1, z0 + 1, T_COOL);
+        g_fortAx = (N * 0.25f) * CELL; g_fortAz = (zc + 2.5f) * CELL;
+        g_fortBx = (x0 + x1) * 0.5f * CELL; g_fortBz = (z0 + 0.5f) * CELL;
     }
     fillr(1, 1, 6, 6, T_FLOOR); fillr(N - 7, N - 7, 6, 6, T_FLOOR);
     bfs(dmap, 2, 2);
@@ -700,7 +759,10 @@ static void draw_cells(void)
         float dz = (j + 0.5f) * CELL - camz, M = CELL * 1.7f, lo = -1e9f, hi = 1e9f, a, b;
         a = fz - 0.74f * fx; b = M + dz * (fx + 0.74f * fz);  if (a > 1e-4f) { if (b / a < hi) hi = b / a; } else if (a < -1e-4f) { if (b / a > lo) lo = b / a; } else if (b < 0) { hi = -1e9f; }
         a = -fz - 0.74f * fx; b = M + dz * (0.74f * fz - fx); if (a > 1e-4f) { if (b / a < hi) hi = b / a; } else if (a < -1e-4f) { if (b / a > lo) lo = b / a; } else if (b < 0) { hi = -1e9f; }
-        a = fx; b = CELL * 1.6f - dz * fz;                    if (a > 1e-4f) { if (-b / a > lo) lo = -b / a; } else if (a < -1e-4f) { if (-b / a < hi) hi = -b / a; } else if (b < 0) { hi = -1e9f; }
+        /* near plane: fw >= -1.6 CELL, i.e. a*dx >= -b with b = 1.6 CELL + dz*fz. This used to subtract dz*fz, which
+         * culled every cell left of the camera more than ~5 m ahead as soon as the view was near an axis (walls
+         * vanished when facing almost straight north). */
+        a = fx; b = CELL * 1.6f + dz * fz;                    if (a > 1e-4f) { if (-b / a > lo) lo = -b / a; } else if (a < -1e-4f) { if (-b / a < hi) hi = -b / a; } else if (b < 0) { hi = -1e9f; }
         int ia = (int)((lo + camx) / CELL) - 1, ib = (int)((hi + camx) / CELL) + 1; if (lo < -1e8f) ia = il; if (hi > 1e8f) ib = ih; if (ia < il) ia = il; if (ib > ih) ib = ih; if (ia < 0) ia = 0; if (ib >= N) ib = N - 1;
         rlo[j - jl] = ia; rhi[j - jl] = ib;
         for (int i = ia; i <= ib; i++) if (map[j][i]) vis[j - jl][i - il] = (unsigned char)cell_vis(i, j, fx, fz);
@@ -751,7 +813,42 @@ static void draw_cells(void)
         else if (t == T_CRATE) { int hsh = (i * 7 + j * 13) & 3; abox(cx, CRATE_H / 2, cz, 1.12f, CRATE_H / 2, 1.12f, COL3(TH->crate));
             if (dist < 15.0f) { abox(cx, CRATE_H + 0.02f, cz, 1.0f, 0.03f, 1.0f, TH->crate[0] / 2 + 1, TH->crate[1] / 2 + 1, TH->crate[2] / 2);
                 if (hsh == 0) abox(cx, CRATE_H + 0.45f, cz, 0.65f, 0.45f, 0.65f, TH->crate[0] * 4 / 5, TH->crate[1] * 4 / 5, TH->crate[2] * 4 / 5); } }
-        else { int alongx = (i + j) & 1; float hx = alongx ? 1.35f : 0.7f, hz = alongx ? 0.7f : 1.35f; abox(cx, 0.34f, cz, hx, 0.34f, hz, COL3(TH->bag)); if (dist < 15.0f) abox(cx, 0.72f, cz, hx * 0.8f, 0.14f, hz * 0.8f, TH->bag[0] * 9 / 10, TH->bag[1] * 9 / 10, TH->bag[2] * 9 / 10); }
+        else if (t == T_BURNT)          /* a charred house wall: blackened base, sooty upper wall, black broken top and the
+                                           odd ember, so a roofless house reads as a burnt building, not a slab */
+        {
+            abox(cx, 0.70f, cz, CELL * 0.5f, 0.70f, CELL * 0.5f, COL3(TH->burnt));                                       /* blackened base */
+            abox(cx, 1.84f, cz, CELL * 0.48f, 0.44f, CELL * 0.48f, TH->wall[0] + 2, TH->wall[1] + 2, TH->wall[2] + 2);     /* sooty stucco, a shade over the base */
+            if (dist < 26.0f)
+            {
+                abox(cx, 2.30f, cz, CELL * 0.5f, 0.05f, CELL * 0.5f, 3, 3, 3);                                            /* black top */
+                if (((i * 5 + j * 3) & 3) == 0) abox(cx, 0.20f, cz, CELL * 0.44f, 0.14f, CELL * 0.44f, TH->ember[0] / 2, TH->ember[1] / 2, TH->ember[2] / 2);
+            }
+        }
+        else if (t == T_FORT_A || t == T_FORT_B)   /* a faction barricade: concrete blocks under a sandbag course */
+        {
+            const int *fc = t == T_FORT_A ? TH->fortA : TH->fortB;
+            abox(cx, 1.50f, cz, CELL * 0.5f, 1.50f, CELL * 0.5f, COL3(fc));
+            abox(cx, 3.22f, cz, CELL * 0.46f, 0.28f, CELL * 0.46f, COL3(TH->bag));
+            if (dist < 20.0f) abox(cx, 3.02f, cz, CELL * 0.5f, 0.05f, CELL * 0.5f, fc[0] * 9 / 10, fc[1] * 9 / 10, fc[2] * 9 / 10);
+        }
+        else if (t == T_RACK)           /* a server cabinet, vents and status lights still on */
+        {
+            abox(cx, 0.62f, cz, 0.95f, 0.62f, 0.62f, COL3(TH->rack));
+            if (dist < 18.0f) { abox(cx, 1.28f, cz, 0.96f, 0.04f, 0.64f, TH->rack[0] + 2, TH->rack[1] + 2, TH->rack[2] + 2);
+                for (int k = 0; k < 3; k++) abox(cx, 0.98f - k * 0.20f, cz + 0.63f, 0.70f, 0.03f, 0.01f, k == 1 ? 2 : 3, k == 1 ? 10 : 12, k == 1 ? 6 : 4); }
+        }
+        else if (t == T_COOL)           /* a rooftop cooling unit, left running */
+        {
+            abox(cx, 0.55f, cz, 1.05f, 0.55f, 0.95f, 11, 12, 12);
+            abox(cx, 1.14f, cz, 0.82f, 0.06f, 0.72f, 8, 9, 9);
+            if (dist < 18.0f) abox(cx, 1.22f, cz, 0.54f, 0.05f, 0.46f, 6, 7, 7);
+        }
+        else if (t == T_DEBRIS)         /* a collapsed roof / rubble heap */
+        {
+            abox(cx, 0.16f, cz, 0.92f, 0.16f, 0.84f, TH->burnt[0], TH->burnt[1], TH->burnt[2]);
+            if (dist < 18.0f) abox(cx + 0.48f, 0.10f, cz - 0.36f, 0.34f, 0.10f, 0.28f, TH->wall[0] / 2, TH->wall[1] / 2, TH->wall[2] / 2);
+        }
+        else if (t == T_BAG) { int alongx = (i + j) & 1; float hx = alongx ? 1.35f : 0.7f, hz = alongx ? 0.7f : 1.35f; abox(cx, 0.34f, cz, hx, 0.34f, hz, COL3(TH->bag)); if (dist < 15.0f) abox(cx, 0.72f, cz, hx * 0.8f, 0.14f, hz * 0.8f, TH->bag[0] * 9 / 10, TH->bag[1] * 9 / 10, TH->bag[2] * 9 / 10); }
     }
 }
 static void shadow(float x, float z, float r)
@@ -1060,9 +1157,38 @@ static void draw_props(void)
         for (int t2 = 0; t2 < 2; t2++)
         {
             float sway = f_sin(g_ticks * 0.012f + k + t2) * 0.5f;
-            int g2 = 9 + t2 * 3;
+            int g2 = 16 + t2 * 3;
             abox(fx2 + sway, 5.0f + t2 * 2.2f, fz, 0.75f + t2 * 0.5f, 0.95f, 0.75f + t2 * 0.5f, g2, g2, g2 + 1);
         }
+    }
+    /* the story-mode set pieces, so the ruins read as places and not geometry: a fire still burning in the rubble, the
+       coolant units bolted to the data-centre roof, and a faction flag over each fort */
+    if (N > 0 && g_burnX >= 0 && dist3(g_burnX, 0.6f, g_burnZ) < 40.0f)
+    {
+        abox(g_burnX, 0.42f, g_burnZ, 0.30f, 0.42f, 0.30f, 8, 7, 6);                      /* a drum in the ash */
+        float fl = 0.85f + 0.15f * f_sin(g_ticks * 0.22f);
+        abox(g_burnX, 0.94f + 0.05f * fl, g_burnZ, 0.20f * fl, 0.16f, 0.20f * fl, COL3(TH->ember));
+    }
+    if (N > 0 && g_dataX >= 0 && dist3(g_dataX, WALL_H, g_dataZ) < 60.0f)
+    {
+        /* a third smoke column over the burning data centre, so the hall is a place on the horizon from far off */
+        for (int t2 = 0; t2 < 2; t2++)
+        {
+            float sway = f_sin(g_ticks * 0.012f + 1.5f + t2) * 0.5f;
+            int g2 = 17 + t2 * 3;
+            abox(g_dataX + sway, 5.4f + t2 * 2.2f, g_dataZ, 0.80f + t2 * 0.5f, 0.95f, 0.80f + t2 * 0.5f, g2, g2, g2 + 1);
+        }
+    }
+    if (N > 0) for (int s2 = 0; s2 < 2; s2++)
+    {
+        float fx2 = s2 ? g_fortBx : g_fortAx, fz2 = s2 ? g_fortBz : g_fortAz;
+        if (fx2 < 0 || dist3(fx2, 2.0f, fz2) > 52.0f) continue;
+        const int *fc = s2 ? TH->fortB : TH->fortA;
+        int fr = fc[0] + 10, fg = fc[1] + 10, fb = fc[2] + 10;
+        if (fr > 31) fr = 31; if (fg > 31) fg = 31; if (fb > 31) fb = 31;
+        abox(fx2, 1.70f, fz2, 0.06f, 1.70f, 0.06f, 7, 7, 7);
+        float wv = 0.55f + 0.14f * f_sin(g_ticks * 0.08f + s2);
+        abox(fx2 + (s2 ? -0.48f : 0.48f), 3.02f, fz2, 0.44f, 0.30f, 0.03f + 0.03f * wv, fr, fg, fb);
     }
     /* a transport chopper on a slow circuit, high enough to read against the sky */
     {

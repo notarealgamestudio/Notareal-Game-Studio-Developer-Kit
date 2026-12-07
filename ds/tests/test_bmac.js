@@ -627,5 +627,30 @@ t('the N64 engine plays the same move book and tells the same story', () => {
     ok((A.STORY || []).join(' ').indexOf('SECURITY COMPANY') >= 0, 'the studio start menu tells the same premise');
 });
 
+/* ------------------------------------------------------------------ the story-mode landscape */
+t('the story runs through post-apocalyptic Northern California', () => {
+    ok(/Northern California/i.test(A.LANDSCAPE.region), 'the region is Northern California, got ' + A.LANDSCAPE.region);
+    ok(A.LANDSCAPE.factionA.name && A.LANDSCAPE.factionB.name, 'two factions hold the valley');
+    ok(/^#/.test(A.LANDSCAPE.factionA.color) && A.LANDSCAPE.factionA.color !== A.LANDSCAPE.factionB.color, 'each faction has its own colour');
+    ok(A.MISSIONS.map(m => m.name).join(',') === 'Cinder Row,Dark Site,Company Store,Fort Kane', 'the missions are named after the places, got ' + A.MISSIONS.map(m => m.name).join(','));
+    const words = A.MISSIONS.map(m => m.areas.join(' ')).join(' ');
+    ok(/burnt/i.test(words) && /server|rack/i.test(words) && /fortified|militia/i.test(words), 'the areas name the burnt houses, the data centre and the fortified stores: ' + words);
+});
+
+t('the landscape is built from the map: houses, a data centre and a fort per faction', () => {
+    const rects = [{ x: 5, z: 5, w: 4, h: 4 }, { x: 15, z: 5, w: 3, h: 3 }, { x: 4, z: 14, w: 2, h: 2 }, { x: 17, z: 15, w: 5, h: 3 }, { x: 10, z: 9, w: 1, h: 2 }];
+    const marks = A.landmarks(rects, { houses: 2, dataCenters: 1, fortresses: 2 }), kinds = marks.map(m => m.kind);
+    ok(kinds.filter(k => k === 'datacenter').length === 1, 'one gutted data centre, got ' + kinds.join(','));
+    ok(kinds.filter(k => k === 'fortress').length === 2, 'two forts, got ' + kinds.join(','));
+    ok(kinds.filter(k => k === 'house').length >= 1, 'burnt houses, got ' + kinds.join(','));
+    const forts = marks.filter(m => m.kind === 'fortress');
+    ok(new Set(forts.map(f => f.faction)).size === 2, 'the two warring factions each hold a fort, got ' + forts.map(f => f.faction).join(','));
+    ok(forts.slice().sort((a, b) => a.x - b.x)[0].faction === 'A', 'the western fort belongs to the western faction');
+    /* the running game carries the landscape, and a project may restyle it */
+    const g = A.military({ mode: 'campaign', mission: 2, landscape: { houses: 2, factionB: { name: 'Rust Belt', color: '#884422' } } }, { seed: 7 });
+    ok(g.s.land && g.s.land.factionB.name === 'Rust Belt', 'the project landscape reaches the game state');
+    ok(g.s.land.houses === 2 && g.s.land.factionA.name === A.LANDSCAPE.factionA.name, 'a project overrides only what it sets');
+});
+
 console.log('\n' + pass + ' pass, ' + fail + ' fail');
 process.exit(fail ? 1 : 0);

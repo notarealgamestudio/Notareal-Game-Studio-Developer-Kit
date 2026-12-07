@@ -674,12 +674,56 @@
         { id: 'sword', name: 'Energy Sword', short: 'SWORD', kind: 'covenant', dmg: 14, rate: 26, mag: 100, reserve: 0, spread: 0, pellets: 1, melee: 1, reach: 3.2, lunge: 1, cost: 3000, about: 'A blade of plasma: no shots, a lunge, and a wide arc that ends a fight.', color: '#8ff4ff' }
     ];
     A.weapon = (id, over) => Object.assign({}, A.WEAPONS.filter(w => w.id === id)[0] || A.WEAPONS[0], over || {});
+    /* The campaign runs through what is left of Northern California after the convoy war: the burnt suburb, the
+     * gutted data centre, the store the militia walled into a fort and Kane's freeway yard. `land` tells the landscape
+     * builder which set piece that mission leans on. */
     A.MISSIONS = [
-        { name: 'Insertion', brief: 'Clear the compound and reach the extraction point.', goal: 'extract', size: 18, enemies: 7, intel: 0, guards: 3, find: ['pistol', 'rifle'], areas: ['Beach landing', 'Compound gate', 'Courtyard', 'Extraction'] },
-        { name: 'Dark Hangar', brief: 'Eliminate the garrison. No survivors.', goal: 'kill', size: 20, enemies: 11, intel: 0, guards: 2, find: ['smg', 'shotgun'], areas: ['Truck yard', 'Hangar door', 'Flight deck', 'Rear exit'] },
-        { name: 'Black File', brief: 'Recover the intel briefcase, then extract.', goal: 'intel', size: 22, enemies: 13, intel: 1, guards: 2, find: ['rifle', 'br'], areas: ['Perimeter fence', 'Office block', 'Records room', 'Rooftop'] },
-        { name: 'Last Light', brief: 'Fight through to the command post. Extract alive.', goal: 'extract', size: 24, enemies: 15, intel: 0, guards: 2, find: ['sniper', 'rocket'], areas: ['Trenches', 'Motor pool', 'Command post', 'Helipad'] }
+        { name: 'Cinder Row', brief: 'Clear the burning suburb. Reach the extraction point.', goal: 'extract', size: 18, enemies: 7, intel: 0, guards: 3, find: ['pistol', 'rifle'], areas: ['Burnt houses', 'Ash street', 'Wrecked convoy', 'Extraction'], land: 'houses' },
+        { name: 'Dark Site', brief: 'Kill the garrison holding the gutted data centre.', goal: 'kill', size: 20, enemies: 11, intel: 0, guards: 2, find: ['smg', 'shotgun'], areas: ['Server yard', 'Cooling row', 'Rack hall', 'Rear exit'], land: 'datacenter' },
+        { name: 'Company Store', brief: 'Recover the black file from the fortified market.', goal: 'intel', size: 22, enemies: 13, intel: 1, guards: 2, find: ['rifle', 'br'], areas: ['Boarded storefronts', 'Militia line', 'Fortified market', 'Rooftop'], land: 'fortress' },
+        { name: 'Fort Kane', brief: 'Take the freeway fort. Kill Kane.', goal: 'extract', size: 24, enemies: 15, intel: 0, guards: 2, find: ['sniper', 'rocket'], areas: ['Burnt overpass', 'Fort Kane', 'Motor yard', 'Helipad'], land: 'mixed' }
     ];
+    /* ---------------------------------------------------------------- the story-mode landscape */
+    /* Post-apocalyptic Northern California: dry gold hills under a smoke haze, redwoods on the ridgeline, houses the
+     * fire took the roofs off, a data centre with its racks open to the weather, and the stores the two warring
+     * factions have walled into forts - the security company's survivors hold the west half of the valley, Kane's
+     * militia the east. Every number and colour here is a project setting the Arcade tab can change. */
+    A.LANDSCAPE = {
+        region: 'Northern California',
+        factionA: { name: 'Convoy survivors', color: '#4a8ac8' },
+        factionB: { name: 'Kane militia', color: '#c8503a' },
+        houses: 4, dataCenters: 1, fortresses: 2, pines: 26, smoke: 3, fires: 3,
+        ground: [116, 104, 66], ground2: [100, 88, 56], road: [72, 70, 66],
+        skyTop: [92, 100, 112], skyBottom: [198, 180, 146], fog: [178, 162, 136]
+    };
+    A.landscape = over => Object.assign({}, A.LANDSCAPE, over || {}, {
+        factionA: Object.assign({}, A.LANDSCAPE.factionA, (over && over.factionA) || {}),
+        factionB: Object.assign({}, A.LANDSCAPE.factionB, (over && over.factionB) || {})
+    });
+    /* Which set piece a wall rectangle is: the biggest becomes the gutted data centre, the next the fortresses (one
+     * per faction, split by which side of the valley it stands on), the small ones burnt houses. Pure, so the tests
+     * can prove the region has the places the story names. */
+    A.landmarks = (rects, quota) => {
+        const q = Object.assign({ houses: A.LANDSCAPE.houses, dataCenters: A.LANDSCAPE.dataCenters, fortresses: A.LANDSCAPE.fortresses }, quota || {});
+        const out = (rects || []).slice().sort((a, b) => (b.w * b.h) - (a.w * a.h)).map(b => Object.assign({}, b));
+        const mid = out.length ? Math.max.apply(null, out.map(b => b.x)) / 2 : 0;
+        let houses = q.houses | 0, data = q.dataCenters | 0, forts = q.fortresses | 0;
+        for (const b of out) {
+            const area = b.w * b.h;
+            if (data > 0 && area >= 9) { b.kind = 'datacenter'; data--; }
+            else if (forts > 0 && area >= 6) { b.kind = 'fortress'; forts--; }
+            else if (houses > 0 && area >= 2) { b.kind = 'house'; houses--; }
+            else b.kind = '';
+        }
+        /* a quota the map was too small for still gets its place, and both factions always hold something */
+        const spare = out.filter(b => !b.kind);
+        const promote = (kind, n) => { for (let i = 0; i < n && spare.length; i++) { const b = spare.shift(); b.kind = kind; if (kind === 'fortress') b.faction = i ? 'B' : 'A'; } };
+        promote('datacenter', data); promote('fortress', forts); promote('house', houses);
+        /* the west of the valley is the convoy's, the east is Kane's: read off the map so it is always both factions */
+        const placed = out.filter(b => b.kind === 'fortress').sort((a, b) => a.x - b.x);
+        placed.forEach((b, i) => { b.faction = placed.length > 1 ? (i < placed.length / 2 ? 'A' : 'B') : (b.x < mid ? 'A' : 'B'); });
+        return out;
+    };
     /* the story both versions tell: Bmac rode convoy for a private security company, not an army, and Colonel Kane
      * sold the company's routes. The N64 engine prints the same premise from bm_data.h STORY_PROLOGUE. */
     A.STORY = [
@@ -866,6 +910,7 @@
         const PERKS = (Array.isArray(C.perks) ? C.perks : []).filter(id => A.perk(id)).slice(0, 3);
         const hasPerk = id => PERKS.indexOf(id) >= 0;
         const CA = A.militaryCast(C);   /* Bmac, the squad and the enemy commander from the Characters tab */
+        const L = A.landscape(C.landscape || {});   /* what is left of Northern California, styled in the Arcade tab */
         let mi = Math.min(C.mission || 0, A.MISSIONS.length - 1), N, M, s;
         const wallAt = (x, y) => { const row = M[Math.floor(y)]; return !row || row[Math.floor(x)] !== 0; };
         const cast = a => { let d = 0, dx = Math.cos(a), dy = Math.sin(a); while (d < 26) { d += .05; if (wallAt(s.x + dx * d, s.y + dy * d)) return d; } return 26; };
@@ -908,7 +953,7 @@
             const blocks = Z ? 18 : N; for (let i = 0; i < blocks; i++) { const x = 3 + Math.floor(r() * (N - 6)), y = 3 + Math.floor(r() * (N - 6)), w = 1 + Math.floor(r() * 3), h = 1 + Math.floor(r() * 3); if (Math.abs(x - N / 2) < 3 && Math.abs(y - N / 2) < 3 && Z) continue; if (x < 4 && y < 4) continue; for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) if (xx < N - 2 && yy < N - 2) M[yy][xx] = 1; }
             { const sx0 = Z ? Math.floor(N / 2) : 1, sy0 = sx0; M[sy0][sx0] = 0; reach = flood(sx0, sy0); const need = Z ? [] : [[N - 3, N - 3]].concat(m.intel ? [[N - 4, 2]] : []); need.forEach(([x, y]) => { M[y][x] = 0; M[y - 1][x] = 0; M[y][x - 1] = 0; }); reach = flood(sx0, sy0); for (const [x, y] of need) { let cx = x, cy = y, guard = 0; while (!reach.has(cx + ',' + cy) && guard++ < 80) { if (cx > sx0) cx--; else if (cx < sx0) cx++; else if (cy > sy0) cy--; else cy++; M[cy][cx] = 0; } } reach = flood(sx0, sy0); }
             const keep = s ? { score: s.score, hp: s.hp, w: s.w, guns: s.guns, kills: s.kills, shieldMax: s.shieldMax } : null;
-            s = { status: 'play', mission: mi, score: keep ? keep.score : 0, kills: keep ? keep.kills : 0, x: Z ? N / 2 + .5 : 1.5, y: Z ? N / 2 + .5 : 1.5, a: Z ? 0 : .8,
+            s = { status: 'play', mission: mi, land: L, score: keep ? keep.score : 0, kills: keep ? keep.kills : 0, x: Z ? N / 2 + .5 : 1.5, y: Z ? N / 2 + .5 : 1.5, a: Z ? 0 : .8,
                 hp: keep ? Math.min(100, keep.hp + 30) : C.health, shieldMax: keep ? keep.shieldMax : (C.shield == null ? 60 : C.shield), shield: 0, regen: 0,
                 w: keep ? keep.w : 0, guns: keep ? keep.guns : (Z ? [{ id: 'pistol', mag: 12, reserve: 60 }] : []),
                 en: [], eb: [], cool: 0, flash: 0, reload: 0, hurt: 0, grenades: 2, nade: null, round: 0, spawnLeft: 0, between: 120,
@@ -1270,22 +1315,38 @@
                 let r, g, b;
                 if (kind === 'concrete') { const by = Math.floor(y / 8), off = by % 2 ? 4 : 0, mortar = y % 8 < 1 || (x + off) % 12 < 1, n = (nr() - .5) * 16; r = (mortar ? 78 : 122) + n; g = (mortar ? 78 : 118) + n; b = (mortar ? 74 : 108) + n; }
                 else if (kind === 'crate') { const band = y % 8 < 1 || (y > 5 && y < 9) || (y > 23 && y < 27), grain = x % 8 === 0 ? -20 : (nr() - .5) * 18; r = (band ? 78 : 128) + grain; g = (band ? 58 : 92) + grain; b = (band ? 38 : 52) + grain; }
+                else if (kind === 'burnt') { const plank = (x + Math.floor(y / 6) * 5) % 16 < 1, ember = !plank && y > 6 && y < 27 && nr() > .94, n = (nr() - .5) * 14; r = (plank ? 30 : 58) + n; g = (plank ? 25 : 47) + n; b = (plank ? 22 : 39) + n; if (ember) { r = 206 + n; g = 94 + n; b = 32 + n; } }
+                else if (kind === 'server') { const led = x % 4 === 1 && y % 5 === 1, vent = y % 5 > 2, n = (nr() - .5) * 8; r = 34 + n; g = 38 + n; b = 44 + n; if (vent) { r += 8; g += 8; b += 10; } if (led) { r = 96; g = 226; b = 148; } }
+                else if (kind === 'shop') { const off = Math.floor(y / 5) % 2 ? 3 : 0, mortar = y % 5 < 1 || (x + off) % 11 < 1, band = y > 1 && y < 7, n = (nr() - .5) * 12; r = (mortar ? 68 : band ? 156 : 114) + n; g = (mortar ? 62 : band ? 132 : 100) + n; b = (mortar ? 56 : band ? 108 : 84) + n; }
                 else { const row = y % 7, seam = row < 1 || row > 5, n = (nr() - .5) * 18; r = (seam ? 70 : 116) + n; g = (seam ? 64 : 104) + n; b = (seam ? 46 : 70) + n; }
                 const i = (y * SZ + x) * 4; data[i] = clamp(r, 0, 255); data[i + 1] = clamp(g, 0, 255); data[i + 2] = clamp(b, 0, 255); data[i + 3] = 255;
             }
             return TEX[kind] = { w: SZ, h: SZ, data };
         };
-        const wallRects = () => {
+        /* The landscape is built from the map itself: wall cells merge into rectangles, and A.landmarks decides which
+         * of them became the gutted data centre, which the stores the factions walled into forts, and which the houses
+         * whose roofs the fire took. A different mission or seed therefore gives a different ruined town, never a
+         * hand-placed set. */
+        const wallRects = (L, land) => {
             const used = Array.from({ length: N }, () => Array(N).fill(false)), out = [];
             for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
                 if (!M[y][x] || used[y][x]) continue;
                 let w = 1; while (x + w < N && M[y][x + w] && !used[y][x + w]) w++;
                 let h = 1; while (y + h < N) { let ok = true; for (let i = 0; i < w; i++) if (!M[y + h][x + i] || used[y + h][x + i]) { ok = false; break; } if (!ok) break; h++; }
                 for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) used[y + yy][x + xx] = true;
-                const style = w * h >= 12 ? 'concrete' : (w <= 2 && h <= 2 ? 'crate' : 'sand');
-                out.push({ x: x + w / 2, z: y + h / 2, w, h, style });
+                out.push({ x: x + w / 2, z: y + h / 2, w, h });
             }
+            /* the mission leans on one set piece (a suburb, a data centre, the fort) and the rest still appears */
+            const Q = { houses: [L.houses + 3, 0, 1], datacenter: [1, 2, 2], fortress: [2, 0, 3], mixed: [L.houses, L.dataCenters, L.fortresses] }[land] || [L.houses, L.dataCenters, L.fortresses];
+            const list = A.landmarks(out, { houses: Q[0], dataCenters: Q[1], fortresses: Q[2] });
+            for (const b of list) if (!b.kind) b.kind = b.w * b.h >= 12 ? 'block' : 'low';
             const sky = []; for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, rr = N * 1.55 + (i % 3) * 5; sky.push({ x: N / 2 + Math.sin(a) * rr, z: N / 2 + Math.cos(a) * rr, h: 7 + (i * 7 % 13), w: 5 + (i % 4) * 2 }); }
+            /* redwoods on the ridge line: tall, thin and dark, the silhouette Northern California actually has */
+            const pines = []; for (let i = 0; i < (L.pines | 0); i++) { const a = i / Math.max(1, L.pines | 0) * Math.PI * 2 + (i % 4) * .12, rr = N * (.9 + (i % 5) * .04); pines.push({ x: N / 2 + Math.cos(a) * rr, z: N / 2 + Math.sin(a) * rr, w: 1 + (i % 3) * .34, h: 9 + (i * 7 % 8) }); }
+            /* the highway that ran through town, broken into spans */
+            const road = []; for (let i = 0; i < 10; i++) if (i % 3 !== 2) { const t = (i + .5) / 10, x = 2 + (N - 4) * t, z = 2 + (N - 4) * (1 - t * .9); if (free(x, z)) road.push({ x, z }); }
+            /* fires still burning in the ruins: one per house up to the setting, never inside the insertion area */
+            const fires = []; list.filter(b => b.kind === 'house' && b.x > 4 && b.z > 4).slice(0, L.fires | 0).forEach((b, i) => fires.push({ x: b.x + (i % 2 ? .7 : -.7), z: b.z + (i % 2 ? -.6 : .6), t: i }));
             /* battlefield dressing, placed by a stable hash so it never moves between frames or seeds */
             const props = [], hsh = (x, y) => ((x * 7349 + y * 9151 + x * y * 37) >>> 0) % 997;
             for (let y = 3; y < N - 3 && props.length < 9; y++) for (let x = 3; x < N - 3 && props.length < 9; x++) {
@@ -1297,7 +1358,7 @@
                 else if (h % 41 === 0) props.push({ x: nx, z: nz, kind: 'rubble' });
                 else if (h % 53 === 0) props.push({ x: nx, z: nz, kind: 'antenna' });
             }
-            return { N, list: out, sky, props };
+            return { N, list, sky, pines, road, fires, props, L, land };
         };
         const C3 = (c, fb) => Array.isArray(c) ? c : (typeof c === 'string' && root.NR3D && root.NR3D.hex ? root.NR3D.hex(c) : (fb || [150, 150, 150]));
         /* ---- one soldier, built like a soldier and not like a stack of crates ----------------------------------
@@ -1599,26 +1660,66 @@
         const addTag = (x, y, z, text, color, bar) => { const q = R3.project(x, y, z); if (q && q[2] < 36) tags.push({ x: q[0], y: q[1], text, color, bar }); };
         const draw3D = g => {
             const N3 = root.NR3D; if (!N3 || !N3.create || !g || !g.putImageData) return false;
-            if (!W3 || W3.N !== N) W3 = wallRects();
+            const L = s.land || A.LANDSCAPE, land = (A.MISSIONS[mi] || {}).land || 'mixed';
+            if (!W3 || W3.N !== N || W3.land !== land || W3.L !== L) W3 = wallRects(L, land);
             if (!R3) { R3 = N3.create(W, H); R3.fx = true; R3.sun = true; }
             tags.length = 0;
             const shake = s.shake > 0 ? Math.sin((s.t || 0) * 2.6) * s.shake * .004 : 0, eye = 1.62 + s.height * .7 + (s.crouch ? -.34 : 0);
             const yaw = Math.PI / 2 - s.a, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-            /* modern-warfare grade: a hazy sky, dust in the air, dry ground and low sun */
-            R3.begin({ x: s.x + shake, y: eye + Math.abs(shake) * .3, z: s.y, yaw, pitch: 0, fov: s.scope ? Math.max(.5, 1.14 / s.scope) : 1.14 }, { top: [92, 104, 116], bottom: [186, 174, 146], fog: [182, 170, 144], fogNear: 10, fogFar: 30, ambient: .62 });
-            for (const m of W3.sky) R3.prism(m.x, -2, m.z, m.w, m.h, 4, [104, 102, 92], .25);
-            /* three smoke columns on the horizon and a transport orbiting overhead: the sky reads as a war zone */
-            for (let i = 0; i < 3; i++) { const a = 1.2 + i * 2.1, rr = N * 1.2, sx2 = N / 2 + Math.cos(a) * rr, sz2 = N / 2 + Math.sin(a) * rr; for (let k = 0; k < 4; k++) R3.prism(sx2 + k * .6, 2 + k * 2.4, sz2, 1.7 - k * .32, 2.2, 6, [78 + k * 7, 74 + k * 7, 70 + k * 6]); }
+            /* post-apocalyptic NorCal: dry gold hills under a smoke haze, redwoods on the ridge, no clean air */
+            R3.begin({ x: s.x + shake, y: eye + Math.abs(shake) * .3, z: s.y, yaw, pitch: 0, fov: s.scope ? Math.max(.5, 1.14 / s.scope) : 1.14 }, { top: L.skyTop, bottom: L.skyBottom, fog: L.fog, fogNear: 9, fogFar: 32, ambient: .6 });
+            for (const m of W3.sky) R3.prism(m.x, -2, m.z, m.w, m.h, 4, [96, 86, 72], .3);
+            /* the redwood belt: two tiers so the trees read as spires and not as a wall */
+            for (const p of (W3.pines || [])) { R3.prism(p.x, 0, p.z, p.w, p.h, 4, [38, 54, 38], .72); R3.prism(p.x, p.h * .42, p.z, p.w * .7, p.h * .7, 4, [46, 66, 44], .84); }
+            /* smoke columns off the burning suburbs, plus one over the gutted data centre */
+            for (let i = 0; i < (L.smoke | 0) + 1; i++) { const a = 1.1 + i * 1.9, rr = N * 1.15, sx2 = N / 2 + Math.cos(a) * rr, sz2 = N / 2 + Math.sin(a) * rr; for (let k = 0; k < 4; k++) R3.prism(sx2 + k * .7, 2 + k * 2.4, sz2, 1.8 - k * .34, 2.4, 6, [70 + k * 8, 66 + k * 8, 62 + k * 7]); }
             { const ha = (s.t || 0) * .004, hx2 = N / 2 + Math.cos(ha) * (N * .5), hz2 = N / 2 + Math.sin(ha) * (N * .5), hy = 7.4, yawH = ha + Math.PI / 2;
                 R3.box(hx2, hy, hz2, 1.4, .7, .8, [58, 62, 54], yawH);
                 R3.box(hx2 - Math.cos(yawH) * 1.35, hy + .28, hz2 + Math.sin(yawH) * 1.35, .7, .18, .18, [48, 52, 46], yawH);
                 R3.limb([hx2 - 1.6, hy + 1.05, hz2], [hx2 + 1.6, hy + 1.05, hz2], .035, .035, [40, 40, 40], 3, false);
                 R3.limb([hx2, hy + 1.05, hz2 - 1.5], [hx2, hy + 1.05, hz2 + 1.5], .03, .03, [62, 62, 58], 3, false); }
-            R3.floor(0, 0, N, N, 0, [102, 98, 68], [92, 88, 60], 2);
+            R3.floor(0, 0, N, N, 0, L.ground, L.ground2, 2);
+            /* the highway: broken spans of cracked asphalt running through the valley */
+            for (const q of (W3.road || [])) R3.quad([q.x - 1.15, .012, q.z - 1.15], [q.x + 1.15, .012, q.z - 1.15], [q.x + 1.15, .012, q.z + 1.15], [q.x - 1.15, .012, q.z + 1.15], L.road);
             for (let i = 0; i < 14; i++) { const t = i / 14, x = 1.5 + (N - 4) * t, z = 1.5 + (N - 4) * t; R3.quad([x - .55, .012, z - .55], [x + .55, .012, z - .55], [x + .55, .012, z + .55], [x - .55, .012, z + .55], [104, 92, 72]); }
             /* craters and scorch marks so the ground is fought over, not a clean grid */
             for (let i = 0; i < 6; i++) { const cx = 2.5 + (i * 5) % (N - 4), cz = 2.5 + (i * 7) % (N - 4); if (free(cx, cz)) { R3.shadow(cx, .015, cz, .34 + (i % 3) * .14, .18); R3.shadow(cx, .014, cz, .2 + (i % 2) * .1, .16); } }
-            for (const b of W3.list) { const h = b.style === 'concrete' ? 2.55 : b.style === 'crate' ? 1.55 : 1.4, top = b.style === 'concrete' ? [125, 122, 112] : b.style === 'crate' ? [115, 84, 52] : [112, 102, 72]; R3.texBox(b.x, 0, b.z, b.w, h, b.h, tex3(b.style), { uMetres: 1.3, vMetres: 1.3, top }); if (b.style === 'concrete') R3.box(b.x, h - .08, b.z, b.w + .04, .08, b.h + .04, [88, 88, 84]); }
+            for (const b of W3.list) {
+                if (b.kind === 'house') {
+                    /* a house the fire took: charred walls at uneven height, the roof gone, beams down in the ash */
+                    const h = 1.45 + ((b.w * 7 + b.h * 11) % 5) * .13;
+                    R3.texBox(b.x, 0, b.z, b.w, h, b.h, tex3('burnt'), { uMetres: 1.2, vMetres: 1.2, top: [28, 24, 22] });
+                    R3.box(b.x + b.w * .18, h + .06, b.z, b.w * .52, .1, .12, [22, 19, 17]);              /* beam across the top */
+                    R3.box(b.x - b.w * .24, .06, b.z + b.h * .2, b.w * .44, .1, .16, [26, 22, 19], .6); /* beam in the ash */
+                    for (let i = -1; i <= 1; i++) R3.shadow(b.x + i * .62, .016, b.z + .55, .34, .2);   /* soot and fallen roof */
+                } else if (b.kind === 'datacenter') {
+                    /* the gutted data centre: dark rack walls, cooling units on the roof, one corner collapsed */
+                    R3.texBox(b.x, 0, b.z, b.w, 3.3, b.h, tex3('server'), { uMetres: 1.1, vMetres: 1.1, top: [42, 46, 52] });
+                    R3.box(b.x, 3.32, b.z, b.w + .05, .1, b.h + .05, [56, 60, 66]);
+                    for (const sx of [-1, 1]) R3.box(b.x + sx * b.w * .28, 3.68, b.z + b.h * .22, .9, .66, .9, [86, 90, 94]);   /* cooling units */
+                    R3.box(b.x, 3.44, b.z - b.h * .3, b.w * .88, .08, .16, [64, 70, 78]);                                    /* cable tray */
+                    R3.box(b.x + b.w * .32, 0, b.z + b.h * .3, b.w * .3, 1.15, b.h * .3, [44, 42, 40]);                       /* collapsed corner */
+                    R3.box(b.x - b.w * .34, 0, b.z - b.h * .36, .7, 1.7, .5, [58, 62, 68], .3);                               /* a rack dragged outside */
+                } else if (b.kind === 'fortress') {
+                    /* a store walled into a fort: painted brick, a watchtower, sandbags and the faction's flag */
+                    const F = b.faction === 'A' ? L.factionA : L.factionB, fc = C3(F.color, [150, 110, 90]);
+                    R3.texBox(b.x, 0, b.z, b.w, 2.6, b.h, tex3('shop'), { uMetres: 1.2, vMetres: 1.2, top: [96, 84, 70] });
+                    R3.box(b.x, 2.6, b.z, b.w + .06, .12, b.h + .06, [70, 60, 48]);
+                    const tx = b.x + b.w * .34, tz = b.z - b.h * .34;
+                    R3.box(tx, 1.6, tz, .8, 3.2, .8, [74, 68, 58]);                                                            /* watchtower */
+                    R3.box(tx, 3.3, tz, 1.05, .12, 1.05, [56, 50, 44]);
+                    R3.limb([tx, 3.34, tz], [tx, 4.9, tz], .04, .04, [112, 106, 96], 3, false);                                 /* flag pole */
+                    R3.quad([tx, 4.86, tz], [tx + .95, 4.6, tz], [tx + .95, 4.12, tz], [tx, 4.4, tz], fc);                     /* the flag */
+                    for (let i = -1; i <= 1; i++) R3.box(b.x + i * .56, .13, b.z + b.h * .5 + .26, .62, .28, .38, i % 2 ? [104, 96, 74] : [92, 86, 66], i * .4);
+                    R3.box(b.x - b.w * .3, .3, b.z + b.h * .52, .9, .6, .3, fc);                                               /* painted barricade */
+                } else {
+                    const h = b.kind === 'block' ? 2.55 : 1.4, top = b.kind === 'block' ? [125, 122, 112] : [112, 102, 72];
+                    R3.texBox(b.x, 0, b.z, b.w, h, b.h, tex3(b.kind === 'block' ? 'concrete' : 'sand'), { uMetres: 1.3, vMetres: 1.3, top });
+                    if (b.kind === 'block') R3.box(b.x, h - .08, b.z, b.w + .04, .08, b.h + .04, [88, 88, 84]);
+                }
+            }
+            /* fires still burning in the ruins: a flicker, a core and a low glow on the ground */
+            for (const f of (W3.fires || [])) { const fl = .8 + Math.sin((s.t || 0) * .2 + f.t) * .2; R3.sphere(f.x, .34 + fl * .22, f.z, .3 + fl * .1, [230, 112, 36], 3, 6); R3.sphere(f.x, .72 + fl * .3, f.z, .17, [255, 196, 92], 2, 5); R3.shadow(f.x, .015, f.z, .5, .3); }
             /* sandbag nests, fuel drums, ammo crates, rubble and a blinking antenna */
             for (const p of (W3.props || [])) {
                 if (p.kind === 'sandbag') { const c = Math.cos(p.rot), s2 = Math.sin(p.rot); for (let i = -1; i <= 1; i++) R3.box(p.x + i * .4 * c, .02, p.z + i * .4 * s2, .62, .26, .36, i % 2 ? [110, 102, 76] : [96, 90, 66], p.rot); R3.box(p.x, .26, p.z, .92, .24, .32, [114, 106, 80], p.rot); }

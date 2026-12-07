@@ -80,3 +80,4 @@ Joy entries listed below, headless runs 2026-12-04/07.
 
 ## Status 2026-12-07 (execution)
 Done: checkpoint flash now reads `CHECKPOINT +N SEC` (engine/cruise64/source/race.h; engine ROM rebuilt, host sim test passes, boots and races in the emulator; the separate artifacts/get_away_drivers copy was NOT rebuilt because its Makefile needs headers outside that folder). Start gantry with READY/SET/GO and the respawn onto the nearest clear lane already existed. Play recipe corrected (race starts ~frame 2850). Not done: car meshes, roadside art, kit editor tab, device check.
+Correction: gap 5 (no Cruise tab in the kit) is out of date: `editor/editor_cruise.js` and `editor/editor_getaway.js` exist and the studio page embeds the engine ROM `engine/cruise64/nr_cruise64.z64` (rebuilt today with the checkpoint seconds change). Whether those tabs cover every item of plan F (track-piece editor with live preview, story text) was not re-checked.

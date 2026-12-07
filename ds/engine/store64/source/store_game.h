@@ -91,10 +91,10 @@ static void shadow_at(float x, float z, float rx, float rz, float yaw)
 
 /* ================= peds, cars, police ================= */
 typedef struct { float x, z, a, speed, anim; Look look; int kind, timer, down, flee, active, talk; } Ped;       /* kind 0 pedestrian, 1 cop */
-typedef struct { float x, z, a, speed; int color, driver, active, parked, cop, dir, stuck, locked, kindc; } Car;     /* driver -1 none 0 player 1 npc; kindc 0 sedan 1 pickup */
+typedef struct { float x, z, a, speed; int color, driver, active, parked, cop, dir, stuck, locked, kindc, dmg; } Car;     /* driver -1 none 0 player 1 npc; kindc 0 sedan 1 pickup */
 #define MAX_PEDS 12
 #define MAX_CARS 10
-static Ped peds[MAX_PEDS]; static Car cars[MAX_CARS];
+static Ped peds[MAX_PEDS]; static Car cars[MAX_CARS]; static int car_crashes;   /* hard hits taken by the car the player drives */
 static const unsigned char CARCOL[8][3] = { { 6, 10, 24 }, { 24, 4, 4 }, { 26, 26, 25 }, { 4, 4, 5 }, { 24, 22, 4 }, { 6, 18, 8 }, { 18, 18, 20 }, { 22, 10, 4 } };
 static int lane_dir(int k) { switch (k) { case T_ROAD_HS: return 0; case T_ROAD_HN: return 1; case T_ROAD_VW: return 2; case T_ROAD_VE: return 3; } return -1; }
 static const int DXI[4] = { 1, -1, 0, 0 }, DZI[4] = { 0, 0, 1, -1 }, RIGHTI[4] = { 2, 3, 1, 0 }, LEFTI[4] = { 3, 2, 0, 1 };
@@ -144,10 +144,15 @@ static void car_physics(Car *c, float gas, float brake, float steer, int hand)
 {
     const float dt = 1.0f / 60.0f; if (gas > 0) c->speed += (c->speed < 0 ? 22 : 11) * gas * dt; if (brake > 0) c->speed -= (c->speed > 0 ? 24 : 8) * brake * dt;
     if (gas == 0 && brake == 0) c->speed -= c->speed * 0.8f * dt; if (hand) c->speed -= c->speed * 2.2f * dt;
-    float top = c->cop ? 26 : 30; if (c->speed > top) c->speed = top; if (c->speed < -8) c->speed = -8;
+    float top = (c->cop ? 26 : 30) * (1.0f - c->dmg / 200.0f); if (c->speed > top) c->speed = top; if (c->speed < -8) c->speed = -8;
     float grip = f_min(1.0f, f_abs(c->speed) / 6.0f) * (c->speed < 0 ? -1 : 1); c->a += steer * 1.9f * grip * dt * (hand ? 1.7f : 1.0f);
     float nx = c->x + f_cos(c->a) * c->speed * dt, nz = c->z + f_sin(c->a) * c->speed * dt; int hit = blocked(nx, nz, 1.3f);
     for (int i = 0; i < MAX_CARS && !hit; i++) { Car *o = &cars[i]; if (o == c || !o->active) continue; if (d2(o->x, o->z, nx, nz) < 3.6f * 3.6f) { hit = 1; o->speed += c->speed * 0.3f; } }
+    if (hit && in_car >= 0 && c == &cars[in_car] && f_abs(c->speed) > 9)
+    {   /* a hard hit: the driver is hurt, the car loses top speed (up to a third) until a new car is taken */
+        float hv = f_abs(c->speed) - 9; health -= (int)(hv * 0.9f + 2); c->dmg += (int)(hv * 1.5f + 4); if (c->dmg > 66) c->dmg = 66; car_crashes++; h_blip(120, 1);
+        if (health < 1) health = 1;   /* a crash alone never wastes you: the cops and the street do that */
+    }
     if (hit) { c->speed = -c->speed * 0.3f; c->stuck++; } else { c->x = nx; c->z = nz; c->stuck = 0; }
 }
 static void traffic_update(Car *c)

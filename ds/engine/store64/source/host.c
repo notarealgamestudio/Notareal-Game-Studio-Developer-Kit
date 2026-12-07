@@ -30,6 +30,13 @@ static unsigned bot_keys(void)
 }
 static void tp_hook(void)
 {
+    if (getenv("ST_CRASH") && frame == atoi(getenv("ST_CRASH")) && gs_state != GS_TITLE)
+    {   /* ram a wall: find a free cell with a blocked cell to its east, put car 0 two metres short at speed */
+        for (int cz = 4; cz < 60; cz++) for (int cx = 4; cx < 76; cx++) if (!blocked((cx + 0.5f) * CS, (cz + 0.5f) * CS, 1.3f) && !blocked((cx + 1.5f) * CS, (cz + 0.5f) * CS, 1.3f) && !blocked((cx + 2.5f) * CS, (cz + 0.5f) * CS, 1.3f) && blocked((cx + 3.5f) * CS, (cz + 0.5f) * CS, 1.3f) && !blocked((cx - 0.5f) * CS, (cz + 0.5f) * CS, 1.3f))\
+        {   cars[0].active = 1; cars[0].driver = 0; cars[0].parked = 0; cars[0].dmg = 0; in_car = 0; cars[0].x = (cx + 1.0f) * CS; cars[0].z = (cz + 0.5f) * CS; cars[0].a = 0; cars[0].speed = 26; health = 100; car_crashes = 0; fprintf(stderr, "CRASHSET %d,%d\n", cx, cz); goto done; }
+        done:;
+    }
+    if (getenv("ST_CRASH") && frame == atoi(getenv("ST_CRASH")) + 90) fprintf(stderr, "CRASHRESULT crashes %d health %d dmg %d speed %.1f\n", car_crashes, health, cars[0].dmg, cars[0].speed);
     const char *e = getenv("ST_TP"); int f; float x, z; if (e && sscanf(e, "%d,%f,%f", &f, &x, &z) == 3 && frame == f) { p_x = x * CS; p_z = z * CS; if (getenv("ST_WANT")) { wanted = (float)atof(getenv("ST_WANT")); crime_clock = 0; } if (getenv("ST_YAW")) { p_yaw = cam_yaw = (float)atof(getenv("ST_YAW")); } if (getenv("ST_MINTP")) game_min = (float)atof(getenv("ST_MINTP")); if (getenv("ST_CASH")) cash = atoi(getenv("ST_CASH")); }
 }
 unsigned h_keys(void) { unsigned k = 0; tp_hook(); if (bot_on) return bot_keys(); for (int i = 0; i < nk; i++) if (frame >= ka[i] && frame <= kb[i]) k |= km[i]; return k; }

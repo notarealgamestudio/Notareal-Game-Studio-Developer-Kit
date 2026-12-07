@@ -15,6 +15,10 @@ if (b.status === 0) {
   t('Continue resumes the saved chapter, not chapter 1', c.length > 0 && c[0].n >= last.n && c[0].n > 5);
   t('Continue restores the saved cash', c[0].cash === last.cash || c[0].n > last.n);
   fs.writeFileSync(sv, Buffer.alloc(16)); const f = beats(run(120)); t('an empty save starts a new game', f.length > 0 && f[0].n <= 1);
+  const cr = cp.spawnSync(exe, ['600'], { encoding: 'utf8', env: Object.assign({}, process.env, { ST_KEYS: '20-40:START;60-80:KICK;100-120:KICK', ST_CRASH: '400' }), timeout: 60000 });
+  const m = String(cr.stderr).match(/CRASHRESULT crashes (\d+) health (\d+) dmg (\d+) speed (-?[\d.]+)/);
+  t('a hard wall hit is counted, hurts the driver and damages the car', !!m && +m[1] >= 1 && +m[2] < 100 && +m[2] >= 1 && +m[3] > 0);
+  t('the crashed car bounces back instead of passing through', !!m && +m[4] < 5);
   const src = fs.readFileSync(path.join(dir, 'store_game.h'), 'utf8'); t('the title offers CONTINUE and NEW GAME', /START: CONTINUE/.test(src) && /B: NEW GAME/.test(src));
   t('the N64 build has an EEPROM save type', /N64_ROM_SAVETYPE = eeprom4k/.test(fs.readFileSync(path.join(dir, '..', 'n64', 'Makefile'), 'utf8')) && /eeprom_write_bytes/.test(fs.readFileSync(path.join(dir, '..', 'n64', 'hal_n64.c'), 'utf8')));
 }

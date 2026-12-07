@@ -60,26 +60,26 @@ static void default_data(void) {
     H.ring_r = 24; H.ring_g = 8; H.ring_b = 10; H.mat_r = 8; H.mat_g = 18; H.mat_b = 30;
     H.rope_r = 30; H.rope_g = 24; H.rope_b = 8; H.apron_r = 12; H.apron_g = 12; H.apron_b = 16;
     H.crowd = 1; H.lights = 1; H.logo = 1;
-    NROSTER = 14;
-    H.wrestler_count = 14;
-    /* the Notareal cast: 7 men and 7 women; PYTHON opens when the women's story is cleared, STARDUST when the men's is (pad[0]) */
-    static const struct { const char *n; u8 sex, skin, hair, hairc, wc, ai, pw, sp, en, te, fin, heel, tr, bt, ac, unl, fs, sh, tk; } D[14] = {
-        { "IRON MAXWELL", 0, 2, 0, 0, 1, 2, 78, 52, 74, 62, 18, 0, 1, 3, 5, 0, 5, 0, 1 },
+    NROSTER = 13;
+    H.wrestler_count = 13;
+    /* the Notareal cast (owner, 2026-12-07): his own characters only, 9 men and 4 women (he has no more women yet, so 50/50 waits);
+       PYTHON opens when the women's story is cleared, HEATHER when the men's is (pad[0]) */
+    static const struct { const char *n; u8 sex, skin, hair, hairc, wc, ai, pw, sp, en, te, fin, heel, tr, bt, ac, unl, fs, sh, tk; } D[13] = {
         { "STEVE", 0, 2, 1, 0, 1, 2, 70, 64, 72, 66, 19, 0, 8, 12, 7, 0, 2, 0, 4 },
         { "JOE", 0, 0, 2, 0, 0, 3, 48, 80, 50, 74, 19, 1, 16, 9, 20, 0, 4, 3, 2 },
         { "SQUID", 0, 0, 7, 4, 2, 1, 76, 34, 86, 50, 18, 0, 20, 4, 14, 0, 1, 2, 7 },
-        { "DR VANE", 0, 6, 5, 6, 1, 1, 66, 60, 68, 82, 20, 1, 28, 25, 26, 0, 12, 4, 9 },
         { "AUSTIN", 0, 4, 4, 0, 0, 3, 58, 76, 60, 70, 19, 0, 12, 5, 11, 0, 2, 1, 3 },
+        { "MONTE", 0, 0, 1, 1, 2, 2, 78, 52, 74, 62, 18, 0, 1, 3, 5, 0, 1, 0, 1 },
+        { "DANNY", 0, 0, 0, 5, 2, 1, 84, 40, 82, 52, 18, 0, 4, 2, 24, 0, 3, 2, 6 },
+        { "THE THIEF", 0, 0, 1, 0, 0, 4, 60, 78, 58, 76, 19, 1, 28, 25, 26, 0, 4, 4, 9 },
+        { "ROOKIE", 0, 1, 1, 0, 0, 3, 56, 72, 62, 58, 19, 0, 8, 5, 7, 0, 0, 1, 4 },
         { "PYTHON", 0, 5, 6, 0, 2, 4, 88, 44, 84, 56, 20, 1, 4, 2, 24, 1, 7, 0, 6 },
         { "REBECCA", 1, 0, 2, 1, 1, 3, 56, 70, 60, 66, 19, 0, 17, 17, 21, 0, 9, 1, 5 },
-        { "LADY ONYX", 1, 6, 1, 1, 1, 2, 70, 62, 76, 72, 20, 1, 24, 24, 17, 0, 10, 0, 8 },
+        { "DR VANE", 1, 0, 5, 4, 1, 1, 66, 60, 68, 82, 20, 1, 28, 25, 26, 0, 12, 4, 9 },
         { "MICHELLE", 1, 1, 4, 2, 0, 1, 52, 70, 56, 90, 20, 1, 12, 5, 11, 0, 9, 0, 10 },
-        { "ROXY BLAZE", 1, 1, 4, 5, 0, 3, 56, 84, 58, 66, 19, 0, 17, 17, 21, 0, 10, 0, 11 },
-        { "KAI STORM", 1, 4, 6, 4, 1, 4, 74, 66, 72, 60, 18, 0, 4, 2, 24, 0, 9, 0, 0 },
-        { "HEATHER", 1, 1, 3, 6, 0, 2, 50, 76, 56, 62, 19, 0, 23, 21, 28, 0, 9, 3, 2 },
-        { "STARDUST", 1, 2, 4, 6, 0, 3, 76, 88, 64, 82, 19, 0, 23, 21, 28, 2, 10, 0, 4 },
+        { "HEATHER", 1, 1, 3, 6, 0, 2, 50, 76, 56, 62, 19, 0, 23, 21, 28, 2, 9, 3, 2 },
     };
-    for (int i = 0; i < 14; i++) {
+    for (int i = 0; i < 13; i++) {
         WrWrestler *w = &ROSTER[i]; memset(w, 0, sizeof *w); strncpy(w->name, D[i].n, 15);
         w->sex = D[i].sex; w->skin = D[i].skin; w->hair = D[i].hair; w->hairc = D[i].hairc; w->eyes = 1; w->beard = D[i].fs;
         w->top = D[i].sh; w->pants = D[i].tk; w->boots = 4; w->finisher = D[i].fin; w->heel = D[i].heel;

@@ -47,7 +47,7 @@ cd ds/tests && node test_wrestling64.js        # 39 checks
 python3 tools/emurun.py ds/engine/wrestling64/nr_wrestling64.z64 /tmp/w 3200 --shots 3100 \
   --keys "100-130:START,1050-1075:DOWN,900-925:A,1300-1325:A,1700-1725:A,2100-2125:A,2500-2525:A,2900-2925:A"
 ```
-Emulator input lags badly: hold buttons >= 25 frames and space presses out. N64 pad A maps to libretro B. Expected shot at frame 3100: ring match, "GET READY", IRON MAXWELL vs STEVE.
+Emulator input lags badly: hold buttons >= 25 frames and space presses out. N64 pad A maps to libretro B. Expected shot at frame 3100: ring match, "GET READY", STEVE vs JOE (roster changed 2026-12-07).
 
 ## Profiling inside the ROM
 Build with `-DWR_PROF`, read `TICKS_READ()` around each draw stage, print with the on-screen text. ticks/47000 is the emulator-scale "ms". Use ratios, not absolutes.

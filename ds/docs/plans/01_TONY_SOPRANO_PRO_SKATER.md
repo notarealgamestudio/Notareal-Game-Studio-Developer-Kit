@@ -1,0 +1,121 @@
+# Tony Soprano Pro Skater - Glorified Crew: polish plan
+
+Sources distilled: owner's stated wishes (30 Nov, 2 Dec 2026), `docs/TONY_SOPRANO_SKATER_FIXES.md` (full log),
+`docs/SKATE_UPDATE.md`, `docs/THPS_STUDY.md`, `docs/ICW_FIXES.md`, `AUDIT_CHECKLIST.md`, `kit/nrknowledge.js`
+(`skate-big-levels`, `skate-arena-clamp-vert-n64`, `ds-3d-*`, `ds-midi-*`, `ds-music-drowned-by-sfx`, `ds-stuck-on-solids`,
+`ds-fatinit-freezes-input`, `ds-greyscale-flashback`, `ds-harness-keys-held`), headless runs on 2026-12-07.
+
+## 1. What the owner asked for (every detail)
+- A Tony Hawk clone built on a Sopranos meme. **Only for him**, for a social-media video of himself playing it; it must
+  **look like a real game** (that is the video's appeal). Only he will have it.
+- Title: **TONY SOPRANO PRO SKATER**, subtitle **GLORIFIED CREW**. Title footer reads **NOTAREAL GAME STUDIO 2026**, not a
+  fan-parody label; his own logo art on the title screen.
+- Tony Hawk moveset. Skate movement data (ramps, grinds, tricks) from the **DS Tony Hawk games** (not GBC/GBA); feel
+  reference **Tony Hawk's American Sk8land (DS)**: wide streets, buildings well back, ramps/rails far apart with real
+  run-ups, skater large on screen (camera ~4.8 m back, 2.7 m up).
+- Music: Sopranos theme MIDI on intro and press-start; Goldfinger "Superman" MIDI on the menu; Dre and Primus during
+  levels (now a 7-song set: `intro_sopranos_theme`, `menu_goldfinger_superman`, `level1_dre_whats_the_difference`,
+  `level2_primus_jerry`, `level3_creed_one_last_breath`, `level4_nickelback_rockstar`, `level5_drake_knife_talk`; level n
+  plays its own song, wrapping). MIDIs are copyrighted, live in git-ignored `ds/examples/tony_music/`, never committed.
+- Intro storyboard: Tony grinds the rim of the Soprano pool while ducks fly off; cut to him crashing through the Bada Bing
+  doors and kickflipping onto the stage with two women dancing; title = Tony eating a sandwich in front of Satriale's pork
+  store with his board against the building.
+- Four levels that look like the show; functionally and graphically improved skate engines (compared against the
+  ICW-based skate engine). Both consoles (DS and N64).
+
+## 2. What exists now
+### DS (`engine/skate3d/source/skate3d.c`, `wrestler.c`, `icw.h`, `theme.c`; ROM `artifacts/tony_soprano_pro_skater/glorified_crew.nds`)
+- Boot: NOTAREAL logo → intro (pool rim grind, ducks by distance; club doors as two rotating leaves + splinters, kickflip arc
+  `sy = 0.5f + 1.35 sin(pi f)` onto the 0.5 m stage lip; title scene with sandwich in raised arm, board on its nose rotated 75°)
+  → PRESS START over the sandwich scene → menu.
+- Menu: START GAME / LEVEL / SKATER / FREE SKATE / STATS + RECORDS / CREDITS. Waterfront/Bada Bing menu backdrop, owner's logo
+  art, footer NOTAREAL GAME STUDIO 2026. Skaters: Tony, Junior, Paulie, Chris, Vito (`set_sk_look`), user-supplied cartoon
+  face art as head textures.
+- Campaign (SKLV, 5 records: title[24], seconds, goal, 224-byte park blob): North Caldwell (qh 2.2), Satriale's (qh 2.2),
+  Bada Bing (qh 3.0), Waste Management (qh 2.2), The Mall (qh 0, DS only, `NR.SKATE_MALL`). Arena 76 x 68 m (ax 38, az 34;
+  SKPK bytes 222/223 in 0.5 m units). Ramps per level (from Follow-up 7): NC `(0,-10) h1.6 spine, (-18,0) h1.3 kicker,
+  (20,2) h2.0 spine, (0,12) h2.8 spine`; Satriale's `(0,-6) h1.5, (-16,6) h1.2 kicker, (18,0) h2.0, (8,12) h2.8`; Bada Bing
+  `(0,0) h1.6 kicker, (-20,4) h1.6, (22,-4) h1.8, (0,-12) h2.8`; Waste Mgmt `(0,-5) h1.7, (-22,-2) h1.4 kicker, (24,-4) h2.2,
+  (-6,12) h2.8`; Mall `(12.5,-1) h0.7`. Landmark buildings as backdrops at the far wall (ahead 57-64 m, width 22, height 9-12),
+  solid. Level dressing per level (`level_dress`: Soprano hedge/trees/pool; Satriale's brick row; Bada Bing dark brick +
+  neon; Barone yard + truck), facade signs (`txt_lm`).
+- Extras (`xtras_setup`): XBox decks/blocks, XWedge kickers/escalators, XGap pits: DRIVEWAY GAP 600, DELI ALLEY GAP 700,
+  STAGE DOOR GAP 800, TRUCK YARD GAP 800, VERT GAP 2000 (Bada Bing, Waste Mgmt), FOUNTAIN JUMP 1500; falling short bails
+  ("FELL IN THE GAP!"). Mall: two storeys (deck height 3.2), pillars, fountain with live spray, up/down escalators, shop fronts.
+- Bada Bing: bikini dancers at the door, three girls walking in/out; touching one bails ("WATCH THE LADIES!").
+- Vert (engine C): quarter circle transition 16 slices `y = qh(1-cos(t pi/2))`, coping rail kind 2 at qh+0.05, transition
+  gravity (climb sheds speed, down gains, crouch pumps), lip launch `vy = 0.075 + spd*0.9` cap 0.2, vert gravity 0.0075
+  (0.0045 near apex), apex turn, `vz_air` drift back onto the wall, flat rollable deck, VERT AIR (>22 frames) / BIG AIR (>44).
+  2026-12-07 fixes: z clamp `AZ-1.2` (was literal ±15 m, which walled off the expanded areas and every vert lip); drop-in at
+  `AZ-2.3` (was 13.9); vert flag clears below `AZ-4.2` (was 12). Verified headless on Bada Bing: reached z −31, launched 3.6 m,
+  KICKFLIP + INDY + KICKFLIP in one air (307 x 3).
+- Moveset: ollie, nollie, kickflip, heelflip, impossible, pop shove-it, varial heelflip, hardflip, treflip, 360 shove-it,
+  double kickflip, grabs (6, incl. vert grab), grinds/slides, manual/nose manual (forgiving balance), manual ollie, revert (R
+  within 22 frames of a vert/wall landing, +150), wallie (+120), wall ride (X at side wall, +250), wall plant (A, +150), lip
+  tricks AXLE STALL / ROCK TO FAKIE / DISASTER, handplant (Y during stall, +300), drop in, JABRONI DRIVER special. Spins counted
+  per 180 on landing; delayed combo bank (`bank_t`).
+- Collectables: S-K-A-T-E-R-S letters (+250, all 7 +5000), up to 18 gabagool slices (+150, all +3000), 3 goals per level.
+- Bottom screen: overhead map (letters yellow, gabagool pink, red cross + heading dot), TRICKS list (pauses), LEVEL SELECT
+  (two taps).
+- Career: best score per level, goals ever, clean levels; one stat point per first-time goal and per clean level → SPEED / AIR
+  / BALANCE / SPIN (0-5). Free skate: no timer, keeps nothing. **Progress is RAM-only**: `fatInitDefault()` froze all input
+  with the kit's FIFO-less ARM7; `sv_load`/`sv_save` (`<rom>.sav`) exist but are off.
+- Ending (levels 1-4 each with all letters + all gabagool at the end of a run): street, car, slow-motion bullet through the
+  juice carton, shoulder hit, black-and-white flashback (`g_bw`), 3 s black, THE END, back to menu. Plays once.
+- Audio: `nrmidi.js` MIDI→MUSC (drums→kick/snare/hat/clap; bass/pad/lead; 60 Hz clock; ≤13,000 B and ≤180 s per song);
+  music louder, effects at 40%, one-shot cut-off timers (ringing fixed), 60 Hz timer-based song clock. Dre/Goldfinger MIDIs
+  are sparse and will sound thin.
+- Polygon budget 2048 polys / 6144 verts; world scale SC 0.2 → nothing beyond ±39.5 m (DS 4.12 fixed vertices).
+
+### N64 (`engine/skate64/source/skate64.c`, `n64/hal_n64.c`; ROM `glorified_crew.z64`)
+- 4 levels (no Mall). Title: TONY SOPRANO / PRO SKATER / GLORIFIED CREW, START GAME / LEVEL / CREDITS; footer still
+  **"UNOFFICIAL FAN PARODY - NOT HBO"**, credits still "AN UNOFFICIAL FAN PARODY / NOT AFFILIATED WITH HBO".
+- HUD prints control hints ("HOLD A, RELEASE", "B IN THE AIR").
+- Moveset: ollie, kickflip/heelflip/impossible/pop shove-it, INDY grab, grind (5 types), manual, spins, letters, JABRONI DRIVER.
+- 2026-12-07: real vert ported (lip launch, hang, apex turn, drop back, VERT AIR/BIG AIR); verified headless on Bada Bing:
+  rose ~5 m, kickflip, landed for points (250 → 630). Camera hugs the wall during the air. Template now refreshed.
+
+## 3. Defects and gaps (all known)
+1. N64 footer/credits say "UNOFFICIAL FAN PARODY - NOT HBO" against the owner's footer request (DS credits also keep the
+   parody lines: decide with the owner whether credits keep them; footer must not).
+2. N64 HUD control hints (owner dislikes on-screen hints).
+3. N64 lacks: revert, wall ride/plant, wallie, lip stalls/handplant, coping grind from the lip, nollie, flip variants, grab set,
+   gabagool, goals parity, skater select (Tony only), career/stats, free skate, Mall, intro/storyboard, ending, music set
+   (check what N64 audio plays), bottom-screen equivalents (pause-menu map/trick list).
+4. N64 camera in vert (inside/against the wall); N64 skater is a blocky figure.
+5. DS saves off (RAM-only progress) because `fatInitDefault()` froze input.
+6. Unverified everywhere: real hardware (DraStic, ParaLLEl), audio by ear, levels 2-4 dressing/tints in-game, stair blocks,
+   revert/grab-hold in vert, Bowl layout, spine transfer and fakie/switch not done.
+7. Goals come from the base park for custom parks (`ds_skate3d` starter limitation).
+8. Studio Sk3 engine (`kit/nrarcade.js`) is a separate HTML engine; parity with the ROM is by hand.
+
+## 4. Polish plan
+### Phase A - presentation the video will show (DS first, then N64)
+- N64: footer NOTAREAL GAME STUDIO 2026 + owner logo art on title; remove HUD hints and put controls in a pause-menu page.
+- Camera: American Sk8land framing on both consoles; vert camera pulls back and up (N64: keep camera out of the wall by
+  clamping its z to `AZ-2.6` and raising it while the skater is above the lip).
+- Skater model: smoother tapered limbs (use `tprism`/`tbox` approach from Bmac), real head textures on N64 too, board with
+  trucks/wheels, shadow.
+- Trick presentation: trick name + points popup in the THPS style, combo multiplier meter, special meter that glows full,
+  landing grades (PERFECT / SLOPPY), bail ragdoll and board tumble.
+- Level art: textures for ground (asphalt cracks, driveway, deli tiles, club carpet/stage, junkyard dirt), per-level skybox,
+  more show-accurate props (Satriale's awning + pig sign, Bada Bing neon + pole, Soprano house pool/ducks in level 1, Barone
+  trucks/dumpsters), lamp glow at Bada Bing.
+- Readable HUD font on both consoles.
+### Phase B - feel (from the DS Tony Hawk data)
+- Tune with the ROM library: speed cap, pop, gravity, spin rates, landing window vs THPS/American Sk8land frame data.
+- Add spine transfer, fakie/switch stance, caveman, boneless, stall grinds on ledges, grind balance meter, manual meter.
+- Make every area reachable test: an automated headless drive per level to each corner, each letter and each gabagool on the
+  shipped ROM (fail on any unreachable target).
+### Phase C - N64 parity
+- Port DS moves/collectables/goals/career/free skate/skater select/intro/ending (shared data from SKLV/SKCH), Mall as level 5
+  if the poly budget allows, MIDI music via the CPU mixer (no RSP, see index conflict).
+### Phase D - progression and saves
+- DS: find why `fatInitDefault()` freezes input with the FIFO-less ARM7 (DLDI needs FIFO), or save through a small
+  ARM7 mailbox command; N64: EEPROM 4k career. Test: save, power-cycle in emulator, Continue.
+### Phase E - kit (no-code test)
+- Studio tab edits every level (pieces, gaps, goals per level, letters, gabagool), skaters (look + face image), trick list
+  points, music assignment per level, story/ending text; goals of a custom park become its own (not the base park's).
+### Acceptance (per phase, on the artifact ROMs)
+Headless screenshots of: title footer, a vert air with trick text, each level's four corners reached, a full combo with
+revert into manual, ending trigger; N64 the same; then the owner's RG DS Plus check.

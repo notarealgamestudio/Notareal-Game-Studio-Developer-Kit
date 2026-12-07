@@ -179,6 +179,17 @@
     T.apply = (id, base, o = {}) => {
         const r = applyPlain(id, base, o), Q = r && r.project;
         if (Q) tidy(Q, r.engine);
+        /* the bottom screen follows the engine that will actually run this project: a TPAD engine (2D side-scroller) gets
+           the layout recommended for the game type, and an engine that draws its own second screen keeps no dead TPAD
+           section its ROM ignores. The starter inherits the base project's touch block, so it has to be settled here. */
+        if (Q) {
+            const NT = node ? require('./nrtouch.js') : root.NRTouch;
+            if (NT) {
+                const sc = NT.engineScreen(Q);
+                if (sc.control !== 'tpad') delete Q.touch;
+                else { const rec = NT.recommend(Q.genre || id, Q.arcade && Q.arcade.mode); Q.touch = Object.assign({ theme: 'cute' }, Q.touch || {}, { layout: rec.id }); }
+            }
+        }
         /* the starter data carries Lakewood's tagline; do not put a platformer tagline on a racing or fighting menu */
         if (Q && Q.meta && base && base.meta && r.engine !== 'side2d' && Q.meta.tagline === base.meta.tagline && Q.genre) Q.meta.tagline = 'An original ' + String(Q.genre).replace(/_/g, ' ')
             .replace(/\bplatformer 3d\b/g, '3D platformer').replace(/\bopen world 3d\b/g, '3D open world')
@@ -232,7 +243,11 @@
             add('tile names');
         }
         if (!P.touch || typeof P.touch !== 'object') { P.touch = {}; add('DS bottom screen'); }
-        if (!P.touch.layout) { P.touch.layout = G.touch_layout || 'stats'; add('DS bottom screen'); }
+        if (!P.touch.layout) {
+            const NT = node ? require('./nrtouch.js') : root.NRTouch;
+            P.touch.layout = (NT && NT.recommend ? NT.recommend(P.genre, P.arcade && P.arcade.mode).id : null) || G.touch_layout || 'stats';
+            add('DS bottom screen');
+        }
         if (!P.touch.theme) { P.touch.theme = THEME[P.style] || 'pocket'; add('DS bottom screen'); }
         if (!Array.isArray(P.songs) || !P.songs.length) {
             const m = G.music || 'chip_adventure';

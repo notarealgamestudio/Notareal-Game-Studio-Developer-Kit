@@ -293,7 +293,7 @@
 
 
 ## v1.33 - 3D wrestling engine for the DS (replaces the rectangle fighter for wrestling)
-- engine/wrestling = the ICW match engine (3D ring, referee, pins, ropes, finishers, move hints, 5 match types) without ICW's story/world. The Fight tab edits 2-8 wrestlers (generated face and body, finisher, heel/face, entrance theme) + match type; the data goes in a WRCF section (kit/nrkit.js buildDSWrestling). Export ROM on a DS wrestling project builds this ROM. Test: tests/test_wrestle_ds.js; emulator-checked with the default and a 3-wrestler custom roster.
+- engine/wrestling = the ICW match engine (3D ring, referee, pins, ropes, finishers, move hints, 5 match types) without ICW's story/world. The Fight tab edits 2-12 wrestlers (generated face and body, finisher, heel/face, entrance theme) + match type; the data goes in a WRCF section (kit/nrkit.js buildDSWrestling, NR.WRESTLE_MAX = 12), the engine holds twelve roster slots (main.c SLOT[12], select screen 6 x 2) and a 256 KB data block so all twelve can carry both a face wrap and a menu picture. Export ROM on a DS wrestling project builds this ROM. Test: tests/test_wrestle_ds.js; emulator-checked with the default and a 3-wrestler custom roster.
 - Ring/apron/titantron art is neutral (NOTAREAL / PRO), not ICW's.
 - Still open: moves and stats are not editable yet (engine move list is fixed); faces are the generated blocky ones; HUD footer still says THROWDOWN; a stray sign texture on the apron; no in-editor preview of the 3D match; wrestling is DS-only.
 - Face painter: lit faces (key light, eye sockets, nose, jaw, skin grain, hair strands, cheek colour via a precomputed table) in the wrestling and skate engines and in ICW. Hair outlines are still blocky.

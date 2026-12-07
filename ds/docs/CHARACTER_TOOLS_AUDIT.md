@@ -93,3 +93,28 @@ pairing inside a pack, the 128x160 centre crop, and the panel wiring), `test_kit
 `launcher/studio.html` and `launcher/desktop/launcher.cjs`. Not checked: no pack was picked in a browser here and no DS
 or N64 emulator exists in this container, so the folder picker and the pictures on the roster/select screen are proven
 by the maths and the code, not by eye.
+
+## Twelve wrestlers, not eight (2026-12-07)
+
+The corrected Ice Wrestling reference has twelve characters, so the roster grew to match: every slot is a real wrestler
+on the DS select screen instead of the last four being dropped.
+
+- **Engine** (C, rebuilt): `engine/wrestling/source/main.c` `SLOT[12]` maps twelve roster slots onto twelve of the baked
+  cast - the first eight are the ids the eight-slot screen used, so an existing project's picture for slot 2 still lands
+  on the same head; slots 8-11 add SQUID, DR. VANE, THE THIEF and MONTE. `roster[12]`, `face_ov[12]`, the FACE and PORT
+  readers take slot bytes 0-11 (`& 15`, records beyond twelve ignored), the empty-template cast fills twelve, and
+  `cast.c` keeps `POR_N 12` menu pictures. `pick_cast` already drew six columns above ten entries, so the select screen
+  lays twelve out 6 x 2 with no layout change.
+- **Capacity**: twelve face wraps (8196 B) and twelve menu pictures (4236 B) is ~150 KB, so `nrg.h` `NRG_CAPACITY` went
+  from 128 KB to 256 KB. `NR.patchROM` already accepts blocks up to 4 MB, and the rebuilt `nr_wrestling.nds` is
+  1,475,452 bytes.
+- **Studio**: `kit/nrkit.js` exports `NR.WRESTLE_MAX = 12` and `buildDSWrestling` slices to it; the Fight tab's
+  **+ Add wrestler** button stops at twelve and its hint says so. The cast tab already allowed twelve characters.
+
+Checked: the ROM was rebuilt with BlocksDS (`make -j4`, exit 0; the only warnings are the pre-existing ones in
+`motion.c`, `snd.c`, `theme.c`, `caw.c`) and the page and desktop launcher were regenerated from it.
+`test_wrestle_ds` (now 16 checks: twelve records written, a longer cast cut at twelve, twelve faces + twelve menu
+pictures inside the block and patching the ROM, engine sources holding `SLOT[12]` / `POR_N 12` / 256 KB),
+`test_cast`, `test_facewrap`, `test_faces` 42, `test_kit` 49, `test_devtools` 49, `test_verify`, `test_build_stamp` 14 -
+all 0 failures. Not checked: no DS emulator here, so the 6 x 2 select screen with twelve portraits has not been seen on
+a screen; that is the first thing to look at on the RG DS Plus.

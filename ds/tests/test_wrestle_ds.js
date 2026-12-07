@@ -10,4 +10,18 @@ ck(b[rec + 25] === 95 && b[rec + 26] === 90, 'height and build x100');
 ck(b[off + 4 + 32] === 100 && b[off + 4 + 40 + 33] === 110, 'stat bytes (power/toughness)');
 let threw = false; try { K.buildDSWrestling({ wrestle: { roster: [W.roster[0]] } }); } catch (e) { threw = true; } ck(threw, 'one wrestler is refused');
 const fs = require('fs'), rom = fs.readFileSync(__dirname + '/../engine/wrestling/nr_wrestling.nds'); const p = K.patchROM(new Uint8Array(rom), b); ck(p.rom.length === rom.length, 'patches the wrestling ROM');
+
+/* twelve wrestlers: the roster the DS select screen lays out 6 x 2 */
+const mk = n => Array.from({ length: n }, (_, i) => Object.assign({}, W.roster[0], { name: 'W' + (i + 1) }));
+const r12 = K.buildDSWrestling({ wrestle: { roster: mk(12) } }).block, o12 = new DataView(r12.buffer, r12.byteOffset).getUint32(24, true);
+ck(K.WRESTLE_MAX === 12 && r12[o12] === 12, 'twelve wrestlers fit the roster (engine SLOT[12])');
+ck(String.fromCharCode(...r12.slice(o12 + 4 + 11 * 40, o12 + 4 + 11 * 40 + 3)) === 'W12', 'the twelfth record is written');
+ck(K.buildDSWrestling({ wrestle: { roster: mk(14) } }).block[o12] === 12, 'a longer cast is cut at twelve, not thirteen');
+const both = mk(12).map(w => Object.assign({}, w, { faceWrap: { b64: Buffer.from(new Uint8Array(8192)).toString('base64') }, portraitWrap: { b64: Buffer.from(new Uint8Array(4232)).toString('base64') } }));
+const rb = K.buildDSWrestling({ wrestle: { roster: both } });
+ck(new DataView(rb.block.buffer).getUint32(16, true) === 3 && rb.block.length < 256 * 1024, 'twelve faces and twelve menu pictures fit the 256 KB block');
+ck(K.patchROM(new Uint8Array(rom), rb.block).rom.length === rom.length, 'the full twelve-wrestler block patches the ROM');
+const esrc = fs.readFileSync(__dirname + '/../engine/wrestling/source/main.c', 'utf8'), csrc = fs.readFileSync(__dirname + '/../engine/wrestling/source/cast.c', 'utf8'), hsrc = fs.readFileSync(__dirname + '/../engine/wrestling/source/nrg.h', 'utf8');
+ck(/SLOT\[12\]/.test(esrc) && /roster\[12\]/.test(esrc) && /face_ov\[12\]/.test(esrc) && /c > 12/.test(esrc), 'the engine source holds twelve roster slots');
+ck(/#define POR_N 12/.test(csrc) && /256 \* 1024/.test(hsrc), 'the engine keeps twelve menu pictures in a 256 KB block');
 process.exit(f ? 1 : 0);

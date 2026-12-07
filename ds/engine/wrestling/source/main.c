@@ -87,17 +87,19 @@ static void camera(int mode)
 
 
 // WRCF: u8 count, u8 matchType (0-4, 5 = ask), u8 pad[2], then count records of 40 bytes: name[16], sex, skin, hair, hairc, eyes, beard, top, pants, boots, height(x100), build(x100), fin, heel, theme preset, key, tempo
-static const int SLOT[8] = { C_STEVE, C_AUSTIN, C_PYTHON, C_JOE, C_MICHELLE, C_DANNY, C_REBECCA, C_CLIFF };
-static int roster[8], nroster, fixed_type = 5;
+// Twelve roster slots (the select screen lays them out 6 x 2). The first eight keep the order they always had, so a
+// project's picture for slot 2 still lands on the same head; SQUID, DR. VANE, THE THIEF and MONTE fill 8-11.
+static const int SLOT[12] = { C_STEVE, C_AUSTIN, C_PYTHON, C_JOE, C_MICHELLE, C_DANNY, C_REBECCA, C_CLIFF, C_SQUID, C_VANE, C_THIEF, C_MONTE };
+static int roster[12], nroster, fixed_type = 5;
 extern int limb_on;   // match.c: body-part damage switch
 // FACE: u8 count, 3 pad, then count records: u8 roster slot, 3 pad, 64x64 RGB555 (8192 bytes) - the face wrap that replaces the generated face
-static u16 face_ov[8][64 * 64]; static int face_has[8];
+static u16 face_ov[12][64 * 64]; static int face_has[12];
 static void load_faces(void)
 {
     const NrgHeader *H = (const NrgHeader *)nr_gamedata;
     if (H->used) for (unsigned i = 0; i < H->count; i++) if (!memcmp(H->sec[i].id, "FACE", 4)) {
-        const unsigned char *p = nr_gamedata + H->sec[i].off; unsigned n = H->sec[i].size; int c = p[0];
-        for (int k = 0; k < c && 4 + (k + 1) * 8196 <= (int)n; k++) { const unsigned char *r = p + 4 + k * 8196; int s = r[0] & 7; memcpy(face_ov[s], r + 4, 8192); face_has[s] = 1; }
+        const unsigned char *p = nr_gamedata + H->sec[i].off; unsigned n = H->sec[i].size; int c = p[0]; if (c > 12) c = 12;
+        for (int k = 0; k < c && 4 + (k + 1) * 8196 <= (int)n; k++) { const unsigned char *r = p + 4 + k * 8196; int s = r[0] & 15; if (s >= 12) continue; memcpy(face_ov[s], r + 4, 8192); face_has[s] = 1; }
     }
 }
 // PORT: u8 count, 3 pad, then count records: u8 roster slot, 3 pad, 46x46 RGB555 (4232 bytes) - the menu picture, for
@@ -107,9 +109,9 @@ static void load_portraits(void)
     const NrgHeader *H = (const NrgHeader *)nr_gamedata;
     if (!H->used) return;
     for (unsigned i = 0; i < H->count; i++) if (!memcmp(H->sec[i].id, "PORT", 4)) {
-        const unsigned char *p = nr_gamedata + H->sec[i].off; unsigned n = H->sec[i].size; int c = p[0]; if (c > 8) c = 8;
+        const unsigned char *p = nr_gamedata + H->sec[i].off; unsigned n = H->sec[i].size; int c = p[0]; if (c > 12) c = 12;
         for (int k = 0; k < c && 4 + (k + 1) * 4236 <= (int)n; k++) {
-            const unsigned char *r = p + 4 + k * 4236; int s = r[0] & 7;
+            const unsigned char *r = p + 4 + k * 4236; int s = r[0] & 15; if (s >= 12) continue;
             static u16 px[46 * 46];
             for (int q = 0; q < 46 * 46; q++) px[q] = r[4 + q * 2] | (r[5 + q * 2] << 8);
             cast_set_portrait(SLOT[s], px);
@@ -122,11 +124,11 @@ static void load_roster(void)
     const NrgHeader *H = (const NrgHeader *)nr_gamedata;
     if (H->used) for (unsigned i = 0; i < H->count; i++) if (!memcmp(H->sec[i].id, "WRCF", 4)) {
         const unsigned char *p = nr_gamedata + H->sec[i].off; unsigned n = H->sec[i].size;
-        int c = p[0]; if (c > 8) c = 8; fixed_type = p[1];
+        int c = p[0]; if (c > 12) c = 12; fixed_type = p[1];
         limb_on = (n > 2 && (p[2] & 1)) ? 1 : 0;   // rules byte: bit 0 = body-part damage
         for (int k = 0; k < c && 4 + (k + 1) * 40 <= (int)n; k++) { cast_define(SLOT[k], p + 4 + k * 40, face_has[k] ? face_ov[k] : 0); roster[nroster++] = SLOT[k]; }
     }
-    if (nroster < 2) { nroster = 0; for (int k = 0; k < 8; k++) roster[nroster++] = SLOT[k]; }   // empty template: the stock cast
+    if (nroster < 2) { nroster = 0; for (int k = 0; k < 12; k++) roster[nroster++] = SLOT[k]; }   // empty template: the stock cast
     load_portraits();
 }
 static void start_match(void)

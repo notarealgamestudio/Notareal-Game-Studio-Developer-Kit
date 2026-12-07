@@ -103,7 +103,7 @@ const void *cast_portrait(int id) { defs(); return D[id].por; }
 // The roster grid, the select screen and the match HUD crop their picture out of the head texture, so the man on the
 // menu and the face on the model were always the same image. The dev kit can send a separate 46x46 picture per roster
 // slot (PORT section); the menu uses it and the head keeps its own face.
-#define POR_N 8
+#define POR_N 12
 static u16 por_menu[POR_N][46 * 46];
 static int por_menu_n;
 void cast_set_portrait(int id, const u16 *img)

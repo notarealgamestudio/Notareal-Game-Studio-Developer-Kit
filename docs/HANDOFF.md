@@ -672,13 +672,21 @@ Both builds now have a career: saved progress, a mission select with unlocks, an
   MEDAL/BEST/next-unlock. `n64/Makefile` declares `eeprom4k`, so the header's version byte is `0x10` and the ELF links
   the libdragon EEPROM routines.
 - **Rebuild.** `ds/engine/bmac64/n64/nr_bmac64.z64`, 2,101,248 bytes, sha256
-  `54ee9859a213e55e5c2c5faa81c6bc2b90b5576df9ec2c4a961a899ca1dd7268`. Copy it to `roms/N64` on the RG DS Plus and open
+  `739ede669c43f0aeb4798440d82bb0b6b8c040d1db41892682b024ea6b99399e`. Copy it to `roms/N64` on the RG DS Plus and open
   it with the ParaLLEl N64 core.
 
 Checks: `test_bmac` 41/0, `test_console` 17/0, `test_story_view` 6/0, `test_build` 10/0, `test_build_stamp` 14/0,
 `test_kit` 49/0, `test_enginekit` 390/0, `test_disc` 10/0. `test_arcade` has one failure ("military zombies: a simple
-bot clears the rounds") that the untouched HEAD tree reproduces exactly. The host bot clears mission 1 and records the
-career; it still stalls in Fort Kane on mission 4 (also on HEAD).
+bot clears the rounds") that the untouched HEAD tree reproduces exactly. The host bot clears the whole campaign,
+including Fort Kane and the ending, after the sight fix below.
+
+**Fort Kane stall fixed (same pass).** The bot used to wedge at 77.5,45.4 in mission 4 with 15 hostiles left. The level
+was sound: every one of the 19 spawns is on reachable floor (Kane's `dmap` is 62), the fort gate is a three-cell
+opening and the objective is kill-all. The defect was `los()`: it counted only the four wall types, so solid rubble,
+crates, sandbags and racks did not block sight. The nearest hostile stood behind a debris field, the bot saw it and
+walked into the debris forever. `los()` now treats every solid tile as cover, so the bot goes round. Full campaign:
+`END state 7, frame 11805, 19 kills, score 14440`; direct mission 4: `END state 5, frame 5308, 19 kills`.
+Not verified: the rebuilt ROM was still not run in an emulator or on the RG DS Plus.
 
 Not verified: the ROM was not run in an emulator or on hardware, so EEPROM persistence, the locked mission rows and the
 medal card have not been seen; the studio career UI was not viewed in a browser either.

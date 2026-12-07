@@ -122,9 +122,9 @@ Start: about 6 fps. Now: about 21 fps at the spawn view. What mattered, in order
 - ~~No save/progress persistence.~~ The career added on 7 December 2026 saves medals, best scores and mission unlocks in EEPROM; see §9. Whether a save survives a core restart on the RG DS Plus is still unverified.
 - Not in the kit's visual editor; editing means changing `bm_data.h` and rebuilding.
 - No PSX build.
-- **The `.z64` is rebuilt as of 7 December 2026** (2,101,248 bytes, sha256 `54ee9859a213e55e5c2c5faa81c6bc2b90b5576df9ec2c4a961a899ca1dd7268`), so it now carries the model/HUD/arsenal/melee, situational-finish and career passes. It still has not been run in an emulator or on hardware here.
+- **The `.z64` is rebuilt as of 7 December 2026** (2,101,248 bytes, sha256 `739ede669c43f0aeb4798440d82bb0b6b8c040d1db41892682b024ea6b99399e`), so it now carries the model/HUD/arsenal/melee, situational-finish, career and sight-fix passes. It still has not been run in an emulator or on hardware here.
 - Character cost went up with the detail (spawn view ~185 polygons before, ~363 with three close characters). Frame rate in the emulator was not measured for the new models.
-- The PC host bot clears missions 1-3 but gets stuck in Fort Kane (mission 4) on a fixed freeway-fort cell: it stands at 77.5,45.4 with 15 hostiles left for as long as it is run. The untouched HEAD tree does the same, so this predates the career pass. Mission 4's ending was therefore not re-verified by the bot in this pass.
+- **The Fort Kane bot stall is fixed; see §10.** It was solid props being transparent to line of sight, not an unreachable spawn or a closed gate. The PC host bot now clears the whole campaign, including mission 4 and the ending.
 
 ## 7. Detail pass: hands, weapon feel and battlefield dressing (6 December 2026)
 
@@ -219,10 +219,32 @@ Both versions now keep a career, so the four levels are one campaign rather than
 
 **Verified:** `test_bmac` 41/0 covers the medal maths, recording and re-loading a career, the boot select, a refused
 lock and the N64 parity regexes. The PC host bot cleared mission 1, the career recorded it without a save chip and the
-state reached `GS_CLEAR` (`END state 5, score 2720`); missions 1-3 are cleared by the bot, but mission 4 stalls on a
-fixed cell (pre-existing, see §6). The `.z64` was rebuilt with libdragon on this machine: 2,101,248 bytes, sha256
-`54ee9859a213e55e5c2c5faa81c6bc2b90b5576df9ec2c4a961a899ca1dd7268`; the ELF links `eeprom_present/read/write`.
+state reached `GS_CLEAR` (`END state 5, score 2720`). Since the sight fix in §10 the bot also clears Fort Kane and
+the ending, so every mission in the career is proven finishable. The `.z64` was rebuilt with libdragon on this machine:
+2,101,248 bytes, sha256 `739ede669c43f0aeb4798440d82bb0b6b8c040d1db41892682b024ea6b99399e`; the ELF links
+`eeprom_present/read/write`.
 
 **Not verified:** the ROM was not run in an emulator or on the RG DS Plus, so the save surviving a core restart, the
 locked rows, the medal card and the career tab have not been seen. ParaLLEl N64 has to keep its EEPROM save
 (`.srm`/`.eep`) next to the ROM; if the core ignores cartridge saves, the career lasts only the session.
+
+## 10. Fort Kane stall: solid props now block sight (7 December 2026)
+
+The PC host bot used to stop dead in mission 4 at `77.5,45.4` with 15 hostiles left, and stayed there indefinitely.
+It was not a broken level. Every enemy and Kane spawn on a floor cell the start can reach (the `dmap` dump gives
+17-62), the fort's north wall has a three-cell gate, the extraction courtyard is connected, and the objective is
+kill-all with no exit, so a person could walk around the rubble and finish. The run still exposed a real defect:
+`los()` tested only `wall_tile` (the four wall types), so rubble, crates, sandbags, server racks and cooling units -
+all solid to movement - did not block sight. The nearest hostile stood at cell 32,14 behind a debris field; the bot
+saw it (`vis=1`), pressed forward into the debris and never re-pathed. Enemies and the squad could also see and
+engage through solid cover.
+
+`los()` now samples every solid tile as cover, so the debris at `77.5,45.4` blocks sight as well as movement and the
+bot routes around it. With that one change the unmodified PC host bot clears the whole campaign in one run: mission 4
+falls with 19 kills and the game reaches the ending (`END state 7, frame 11805, score 14440`), and a direct mission 4
+start still clears (`END state 5, frame 5308, 19 kills, score 5030`). Checked: `test_bmac` 41/0, `test_console` 17/0,
+`test_story_view` 6/0, `test_build` 10/0, `test_build_stamp` 14/0, `test_kit` 49/0, `test_enginekit` 390/0,
+`test_disc` 10/0; `test_arcade`'s one zombie-bot failure is the pre-existing failure on HEAD.
+
+Not checked: the rebuilt ROM still has not been run in an emulator or on the RG DS Plus, so the sight change is
+verified only through the host build and the bot's run.

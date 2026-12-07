@@ -119,7 +119,12 @@ static float ray_wall(float x, float z, float dx, float dz, float maxd)   /* dis
 static int los(float x0, float z0, float x1, float z1)
 {
     float dx = x1 - x0, dz = z1 - z0, d = f_sqrt(dx * dx + dz * dz); if (d < 0.5f) return 1;
-    return ray_wall(x0, z0, dx / d, dz / d, d) >= d - 0.2f;
+    /* every solid tile is cover, not only the four wall types: rubble, crates, sandbags and racks stop sight too.
+     * Testing only wall_tile here let men see (and the bot walk) straight through solid props; that is what wedged
+     * the Fort Kane run against the debris field north of the fort. */
+    for (float t = 0.3f; t < d - 0.25f; t += 0.3f)
+        if (solid_cell((int)((x0 + dx / d * t) / CELL), (int)((z0 + dz / d * t) / CELL))) return 0;
+    return 1;
 }
 static int roomy(int x, int z, int w, int h, int pad) { for (int j = z - pad; j < z + h + pad; j++) for (int i = x - pad; i < x + w + pad; i++) if (i > 0 && j > 0 && i < N - 1 && j < N - 1 && map[j][i]) return 0; return 1; }
 static void fillr(int x0, int z0, int w, int h, int t) { for (int j = z0; j < z0 + h; j++) for (int i = x0; i < x0 + w; i++) if (i > 0 && j > 0 && i < N - 1 && j < N - 1) map[j][i] = (unsigned char)t; }

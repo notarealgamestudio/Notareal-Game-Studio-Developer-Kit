@@ -816,7 +816,7 @@ function monTab(main) {
                 el('button', { class: 'go', onclick: () => exportMonRom('nds') }, '⬇ Nintendo DS (.nds)'),
                 el('button', { class: 'go', onclick: () => exportMonRom('n64') }, '⬇ Nintendo 64 (.z64)'),
                 el('button', { class: 'alt', onclick: () => exportMonRom('gbc'), title: 'Needs the Game Boy Color engine ROM; the packer trims lore text to fit 16 KB' }, '⬇ Game Boy Color (.gbc)'),
-                el('button', { class: 'alt', onclick: () => exportMonRom('psx'), title: 'PlayStation engine source ships; the PS-EXE template needs PSn00bSDK to build' }, '⬇ PlayStation (.exe)'),
+                el('button', { class: 'alt', onclick: () => exportMonRom('psx'), title: 'PlayStation engine source ships; the disc template needs PSn00bSDK to build' }, '⬇ PlayStation (.bin + .cue)'),
                 el('button', { class: 'alt', onclick: () => { download('hollow_chorus.nrproj.json', JSON.stringify(P), 'application/json'); } }, '💾 Save project')),
             el('p', { class: 'hint' }, 'Copy the ROM to your flash card or emulator. Every Notareal ROM opens on the logo. GBA keeps a real SRAM save; the other ports currently start fresh each boot.'));
     }
@@ -824,13 +824,18 @@ function monTab(main) {
 }
 async function exportMonRom(con) {
     try {
-        const m = monData(), small = con === 'gbc', ext = { gbc: 'gbc', gba: 'gba', nds: 'nds', n64: 'z64', psx: 'exe' }[con] || 'bin';
+        const m = monData(), small = con === 'gbc', ext = { gbc: 'gbc', gba: 'gba', nds: 'nds', n64: 'z64' }[con] || 'bin';
         const key = 'mon_' + con;
         if (!ROMS[key]) throw new Error('The ' + con.toUpperCase() + ' engine ROM is not carried in this build of the studio. Rebuild the editor after adding it to build_editor.py.');
         const res = NRMon.build(P, { small });
         const rom = await gunzipB64(ROMS[key]);
         const out = NRMon.patch(rom, res.block, con);
         const nm = String(m.title || 'hollow_chorus').replace(/[^a-z0-9]+/gi, '_').toLowerCase();
+        if (con === 'psx') {
+            /* a PlayStation program is not a Windows program: save the disc the handheld boots */
+            const d = await downloadPsxDisc(out.rom, nm);
+            return notify('Saved ' + d.binName + ' + ' + d.cueName + ' — ' + res.counts.monsters + ' species, ' + res.counts.towns + ' towns, ' + res.counts.routes + ' routes, ' + res.counts.hidden + ' hidden areas. Copy both files to roms/PSX on the RG DS Plus and open the .cue in RetroArch (PCSX ReARMed).' + (res.warnings.length ? ' ' + res.warnings.join(' ') : ''));
+        }
         await download(nm + '.' + ext, out.rom, 'application/octet-stream');
         notify('Saved ' + nm + '.' + ext + ' — ' + res.counts.monsters + ' species, ' + res.counts.towns + ' towns, ' + res.counts.routes + ' routes, ' + res.counts.hidden + ' hidden areas.' + (res.warnings.length ? ' ' + res.warnings.join(' ') : ''));
     } catch (e) { notify('Could not build the ' + con.toUpperCase() + ' ROM: ' + e.message); }

@@ -157,7 +157,7 @@ async function g3ExportDS(level, title, consoleName) {
             if (con === 'psx') {
                 /* a PlayStation program is not a Windows program: save the disc an emulator boots */
                 const d = await downloadPsxDisc(out.rom, nm);
-                return notify('Saved ' + d.binName + ' + ' + d.cueName + ' - the same 3D world on PlayStation. Open the .cue in DuckStation or ePSXe, or burn both files to a CD-R.' + (res.warnings.length ? ' ' + res.warnings[0] : ''));
+                return notify('Saved ' + d.binName + ' + ' + d.cueName + ' - the same 3D world on PlayStation. Copy both files to roms/PSX on the RG DS Plus and open the .cue in RetroArch (PCSX ReARMed); on a PC use DuckStation. The pair also burns to a CD-R.' + (res.warnings.length ? ' ' + res.warnings[0] : ''));
             }
             await download(nm + '.' + ext, out.rom, 'application/octet-stream');
             return notify('Saved ' + nm + '.' + ext + ' - the same 3D world on Nintendo 64.' + (res.warnings.length ? ' ' + res.warnings[0] : ''));

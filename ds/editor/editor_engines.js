@@ -27,7 +27,7 @@ const ENGINE_INFO = {
     ds_world3d: ['3D worlds engine (sandbox / warfare / wasteland)', 'ds', 'W3DW', '3D platformer, open world, shooters, survival RPG'],
     n64_world3d: ['3D worlds + store engine (software renderer)', 'n64', 'W3DW', 'Same worlds as the DS plus the convenience-store job sim'],
     n64_wrestling64: ['Wrestling engine (N64)', 'n64', 'WR64', 'Wrestling: spirit meter, reversals, limb damage, pins, 8 match types'],
-    psx_wrestling64: ['Wrestling engine (PlayStation)', 'psx', 'WR64', 'The same AKI-style 3D match core as a PS-EXE: spirit meter, reversals, limb damage, pins, 8 match types'],
+    psx_wrestling64: ['Wrestling engine (PlayStation)', 'psx', 'WR64', 'The same AKI-style 3D match core, saved as a .bin + .cue disc: spirit meter, reversals, limb damage, pins, 8 match types'],
     psx_world3d: ['3D worlds + store engine (software renderer)', 'psx', 'W3DW', 'Same worlds as the DS plus the convenience-store job sim']
 };
 const ENGINE_MARKERS = ['NRGDATA1', 'NRGSNES1', 'NRMNDATA'], ENGINE_EXT = { ds: 'nds', snes: 'sfc', gb: 'gb', gbc: 'gbc', nes: 'nes', gba: 'gba', n64: 'z64', psx: 'bin' };

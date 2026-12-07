@@ -135,7 +135,7 @@ function arcadeTab(main) {
     if (gt) box.append(el('details', {}, el('summary', {}, '📚 Systems behind this game type'), el('p', { class: 'hint' }, `${gt.name} uses: ${(gt.systems || []).join(' · ') || '-'}.` + (ms ? ` Measured across ${ms.games} scanned games (${(ms.platforms || []).join(', ')}): median ${ms.medianMB} MB, ${ms.medianRoutines} routines, hardware use ${Object.entries(ms.hardwareShare || {}).map(([k, v]) => k + ' ' + v + '%').join(', ')}.` : '') + ' The Technique Library tab lists the numbers pulled from each ROM.')));
     if (A.mode === 'gradius' || A.mode === 'shmup' || A.mode === 'money' || A.mode === 'falling') box.append(el('div', { class: 'gfxpanel' }, el('h3', {}, A.mode === 'money' || A.mode === 'falling' ? '💰 Money Stackaz on a console' : '🚀 Nova Run on a console'), el('p', { class: 'hint' }, A.mode === 'money' || A.mode === 'falling' ? 'The falling-block board is playable on every console bench at that machine’s real screen size. DS is the native ROM export; NES, SNES and GBA have no native falling-block ROM in the studio yet.' : 'The four-stage campaign is playable on every console bench at that machine’s real screen size. DS is the native ROM export; NES, SNES and GBA have no native Nova Run ROM in the studio yet.'), stapleConsoles(P)));
     if (A.mode === 'military') box.append(militaryTools(A));
-    box.append(fields, el('div', { class: 'row' }, el('button', { class: 'go', onclick: playArcade }, '▶ Play'), el('button', { class: 'go', onclick: exportArcade }, '⬇ Export PC game page (.html)'), el('button', { class: 'go', onclick: exportArcadeDS }, '⬇ Export Nintendo DS ROM (.nds)'), A.mode === 'basketball' ? el('button', { class: 'go', onclick: exportBasketSnes }, '⬇ Export SNES ROM (.sfc)') : '', A.mode === 'combat' ? el('button', { class: 'go', onclick: () => exportArcadeSoft('n64') }, '⬇ Export Nintendo 64 ROM (.z64)') : '', A.mode === 'combat' ? el('button', { class: 'go', onclick: () => exportArcadeSoft('psx') }, '⬇ Export PlayStation (.exe)') : '', el('button', { class: 'alt', onclick: () => { P.arcade = null; dirty = true; renderAll(); } }, 'Pick another game')),
+    box.append(fields, el('div', { class: 'row' }, el('button', { class: 'go', onclick: playArcade }, '▶ Play'), el('button', { class: 'go', onclick: exportArcade }, '⬇ Export PC game page (.html)'), el('button', { class: 'go', onclick: exportArcadeDS }, '⬇ Export Nintendo DS ROM (.nds)'), A.mode === 'basketball' ? el('button', { class: 'go', onclick: exportBasketSnes }, '⬇ Export SNES ROM (.sfc)') : '', A.mode === 'combat' ? el('button', { class: 'go', onclick: () => exportArcadeSoft('n64') }, '⬇ Export Nintendo 64 ROM (.z64)') : '', A.mode === 'combat' ? el('button', { class: 'go', onclick: () => exportArcadeSoft('psx') }, '⬇ Export PlayStation (.bin + .cue)') : '', el('button', { class: 'alt', onclick: () => { P.arcade = null; dirty = true; renderAll(); } }, 'Pick another game')),
         el('p', { class: 'hint' }, 'The page works offline, with keyboard or an Xbox controller. The DS ROM has the game on the top screen and a touch panel on the bottom (score, minimap, controls). Copy it to roms/NDS on your RG DS Plus.'));
     main.append(box);
 }
@@ -169,7 +169,18 @@ async function exportSkate64Rom() {
 }
 async function exportArcadeSoft(conArg) {
     const con = typeof conArg === 'string' ? conArg : P.console;
-    try { if (NRWorld3D.MODES[P.arcade.mode] !== undefined && typeof l3EnsureFacadeColours === 'function') await l3EnsureFacadeColours(); const res = NRWorld3D.build(P); res.block = await withAssets(res.block); const out = NRKit.patchROM(await gunzipB64(con === 'n64' ? ROMS.n64_world3d : ROMS.psx_world3d), res.block), nm = ((P.arcade.cfg.title || 'arcade').replace(/\W+/g, '_')), ext = con === 'n64' ? 'z64' : 'exe'; await download(nm + '.' + ext, out.rom, 'application/octet-stream'); notify('Saved ' + nm + '.' + ext + ' (software-rendered 3D, same world as the DS and PC versions). It opens on the NOTAREAL logo.' + (res.warnings.length ? ' ' + res.warnings.join(' ') : '')); } catch (e) { notify('Could not build the ' + (con === 'n64' ? 'N64' : 'PlayStation') + ' ROM: ' + e.message); }
+    try {
+        if (NRWorld3D.MODES[P.arcade.mode] !== undefined && typeof l3EnsureFacadeColours === 'function') await l3EnsureFacadeColours();
+        const res = NRWorld3D.build(P); res.block = await withAssets(res.block);
+        const out = NRKit.patchROM(await gunzipB64(con === 'n64' ? ROMS.n64_world3d : ROMS.psx_world3d), res.block), nm = ((P.arcade.cfg.title || 'arcade').replace(/\W+/g, '_'));
+        if (con !== 'n64') {
+            /* a PlayStation program is not a Windows program: save the disc the handheld boots */
+            const d = await downloadPsxDisc(out.rom, nm);
+            return notify('Saved ' + d.binName + ' + ' + d.cueName + ' (software-rendered 3D, same world as the DS and PC versions). Copy both files to roms/PSX on the RG DS Plus and open the .cue in RetroArch (PCSX ReARMed); on a PC use DuckStation. It opens on the NOTAREAL logo.' + (res.warnings.length ? ' ' + res.warnings.join(' ') : ''));
+        }
+        await download(nm + '.z64', out.rom, 'application/octet-stream');
+        notify('Saved ' + nm + '.z64 (software-rendered 3D, same world as the DS and PC versions). Copy it to roms/N64 on the RG DS Plus. It opens on the NOTAREAL logo.' + (res.warnings.length ? ' ' + res.warnings.join(' ') : ''));
+    } catch (e) { notify('Could not build the ' + (con === 'n64' ? 'N64' : 'PlayStation') + ' ROM: ' + e.message); }
 }
 async function exportArcade(why) {
     why = typeof why === 'string' ? why : '';

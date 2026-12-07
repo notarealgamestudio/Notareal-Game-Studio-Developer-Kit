@@ -14,6 +14,11 @@ This file exists because the program used to point at it and because "every cons
 3. The launcher picks an emulator for that console from the ones installed, starts it with the ROM, and tells you which
    one it used. With none installed it shows the list below.
 
+**On the owner's Anbernic RG DS Plus** (RK3568, Linux, RetroArch + DraStic) there is nothing to install: copy the build to
+the matching folder on the games card — `roms/N64` (`.z64`), `roms/PSX` (`.bin` + `.cue`, open the `.cue`), `roms/SFC`,
+`roms/NDS` (open in DraStic), `roms/GB`, `roms/GBA` — and open it in RetroArch. The handheld has no DuckStation, ePSXe or
+Windows, so a bare PlayStation `.exe` opens neither there nor on a PC.
+
 The assistant has the same path: the developer tool `emulator_play` takes a ROM path, works out the console from the
 extension and opens it. `emulator_list` reports what is installed; `emulator_run` (DS only) plays scripted frames and
 saves screenshots.
@@ -29,7 +34,7 @@ saves screenshots.
 | gb | mGBA, SameBoy, Mednafen, RetroArch (libretro cores) | Install mGBA (Ubuntu/Debian: sudo apt install mgba-sdl, or the official mGBA build). |
 | nes | Mesen, FCEUX, Mednafen, RetroArch (libretro cores) | Install Mesen (or FCEUX). |
 | n64 | Mupen64Plus, RetroArch (libretro cores) | Install Mupen64Plus (Ubuntu/Debian: sudo apt install mupen64plus-ui-console). |
-| psx | Mednafen, DuckStation, RetroArch (libretro cores) | Install Mednafen (Ubuntu/Debian: sudo apt install mednafen). |
+| psx | RetroArch (PCSX ReARMed, Beetle PSX), DuckStation, Mednafen | Install Mednafen (Ubuntu/Debian: sudo apt install mednafen) or DuckStation. A PlayStation game is a `.bin` + `.cue` pair: open the `.cue`. |
 | pc | PC export (browser, not an emulator) | No emulator needed: the PC target is one HTML file. A browser is the player. |
 
 ## What the bridge does not do

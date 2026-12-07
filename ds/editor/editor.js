@@ -15,7 +15,7 @@ const OBJ = [
 const CONSOLES = [
     { id: 'ds', name: 'Nintendo DS', ready: true, note: 'Plays on the RG DS Plus (DraStic) and DS flash carts' },
     { id: 'snes', name: 'Super Nintendo', ready: true, note: 'SNES side-scroller engine: SPC700 music, 4bpp art in 8 palettes; plays in Snes9x / on a flash cart' },
-    { id: 'psx', name: 'PlayStation', ready: true, note: 'Platformer (2D engine) with sound, exported as a PS-EXE: runs on emulators (DuckStation, PCSX) and PS1 loaders. 3D engine: Domino Run' },
+    { id: 'psx', name: 'PlayStation', ready: true, note: 'Platformer (2D engine) with sound, exported as a .bin + .cue disc: open the .cue in RetroArch (RG DS Plus: roms/PSX), in DuckStation on a PC, or on a real PS1. 3D engine: Domino Run' },
     { id: 'gbc', name: 'Game Boy Color', ready: true, note: 'Platformer ROM: colour art, levels, enemies, coins. No sound yet. Also plays on a plain Game Boy' },
     { id: 'gb', name: 'Game Boy', ready: true, note: 'Platformer ROM in 4 shades of green/grey. No sound yet' },
     { id: 'gba', name: 'Game Boy Advance', ready: true, note: 'Platformer ROM with 16-colour art, sound, cutscenes' }, { id: 'n64', name: 'Nintendo 64', ready: true, note: 'Platformer, 3D worlds and the AKI-inspired Wrestling 64 engine: .z64 ROMs for emulators and flash carts' },
@@ -840,7 +840,7 @@ async function downloadEngineRom(kit) {
     const rom = await NREngines.rom(NRBuild.romId(kit.id));
     if (kit.console === 'psx') {
         const d = await downloadPsxDisc(rom, kit.id);
-        return notify('Saved ' + d.binName + ' + ' + d.cueName + ' (' + Math.round(d.bytes / 1024) + ' KB disc). Open the .cue in DuckStation, ePSXe or RetroArch (Beetle PSX), or burn the pair to a CD-R. A PlayStation program is not a Windows .exe, so the .cue is the file to open.');
+        return notify('Saved ' + d.binName + ' + ' + d.cueName + ' (' + Math.round(d.bytes / 1024) + ' KB disc). On the RG DS Plus copy both files to roms/PSX and open the .cue in RetroArch (PCSX ReARMed or Beetle PSX); on a PC use DuckStation; the pair also burns to a CD-R for a real PS1. A PlayStation program is not a Windows .exe, so the .cue is the file to open.');
     }
     await download(kit.id + '.' + (kit.ext || 'rom'), rom, 'application/octet-stream');
 }
@@ -1108,7 +1108,7 @@ async function exportMini(imgs) {
     if (c === 'psx') {
         /* a PlayStation program is not a Windows program: save the disc an emulator boots */
         const d = await downloadPsxDisc(rom, nm);
-        return buildMsg(`Done! <b>${d.binName}</b> + <b>${d.cueName}</b> downloaded (${Math.round(res.stats.bytes / 1024)} KB of ${Math.round(res.stats.capacity / 1024)} KB game data, ${res.stats.levels} levels).<br>Open the .cue in DuckStation, ePSXe or RetroArch (Beetle PSX), or burn both files to a CD-R for a PS1.${res.warnings.length ? '<br><br>⚠️ ' + res.warnings.join('<br>⚠️ ') : ''}`, 'Built ' + d.binName + ' (' + res.stats.levels + ' levels).');
+        return buildMsg(`Done! <b>${d.binName}</b> + <b>${d.cueName}</b> downloaded (${Math.round(res.stats.bytes / 1024)} KB of ${Math.round(res.stats.capacity / 1024)} KB game data, ${res.stats.levels} levels).<br>Copy both files to roms/PSX on the RG DS Plus and open the .cue in RetroArch (PCSX ReARMed or Beetle PSX), or open the .cue in DuckStation on a PC; both files also burn to a CD-R for a real PS1.${res.warnings.length ? '<br><br>⚠️ ' + res.warnings.join('<br>⚠️ ') : ''}`, 'Built ' + d.binName + ' (' + res.stats.levels + ' levels).');
     }
     download(nm + '.' + ext, rom, 'application/octet-stream');
     buildMsg(`Done! <b>${P.meta.title || 'game'}.${ext}</b> downloaded (${Math.round(res.stats.bytes / 1024)} KB of ${Math.round(res.stats.capacity / 1024)} KB game data, ${res.stats.levels} levels).<br>Plays in any ${NRMini.CON[c === 'gbc' ? 'gb' : c].name} emulator or on a flash cart.` + (c === 'psx' ? '<br>PlayStation: this is a PS-EXE (load it in DuckStation / PCSX or a PS1 loader; burning a disc needs the SDK image tool).' : '') + (res.warnings.length ? '<br><br>⚠️ ' + res.warnings.join('<br>⚠️ ') : ''), 'Built ' + (P.meta.title || 'game') + '.' + ext + ' (' + res.stats.levels + ' levels).');

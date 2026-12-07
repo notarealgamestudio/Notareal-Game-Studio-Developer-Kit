@@ -8,6 +8,7 @@
 #include "nrg.h"
 #include "cell.h"
 #include "cellcamp.h"
+#include "spore.h"
 #include <fat.h>
 #include "font_bin.h"
 #include "splash_bin.h"
@@ -61,10 +62,12 @@ static int rd16(const u8 *p) { return p[0] | p[1] << 8; } static u32 rd32(const 
 #define PERSON(i) ((const char *)(D + 48 + nst * 92 + nst * 6 * 24 + nst * 9 * 16 + nst * 2 * 40 + (i) * 14))
 #define ENDING(i) ((const char *)(D + 48 + nst * 92 + nst * 6 * 24 + nst * 9 * 16 + nst * 2 * 40 + 12 * 14 + (i) * 24))
 static int cell_on;    // set by load_data when the block carries Stage I instead of the 12 eras
+static int spore_on;   // set when the block carries the evolution stages (SPOR) instead
 static CellConfig ccfg;
+static SporeWorld sworld;
 static int load_data(void)
 {
-    const NrgHeader *h = (const NrgHeader *)nr_gamedata; int gs = 0, cell = 0;
+    const NrgHeader *h = (const NrgHeader *)nr_gamedata; int gs = 0, cell = 0, sp = 0;
     strcpy(gtitle, "COSMOS KEEPER"); cellcamp_init();
     if (!h->used) return 0;
     for (unsigned i = 0; i < h->count; i++)
@@ -78,11 +81,15 @@ static int load_data(void)
         if (!memcmp(h->sec[i].id, "CLVL", 4)) { cellcamp_unpack(nr_gamedata + h->sec[i].off, (int)h->sec[i].size); }
         if (!memcmp(h->sec[i].id, "CELL", 4))
             cell = cell_unpack(&ccfg, nr_gamedata + h->sec[i].off, (int)h->sec[i].size) == CELL_OK;
+        if (!memcmp(h->sec[i].id, "SPOR", 4))
+            sp = spore_unpack(&sworld, nr_gamedata + h->sec[i].off, (int)h->sec[i].size) == SPORE_OK;
     }
     // Stage I is its own campaign build: a block with CELL and no GSDT boots into the tide pool. A ROM that
     // still carries the 12 eras keeps them untouched (the campaign is added beside the old mode, never over it).
     cell_on = cell && !gs;
-    return gs || cell_on;
+    // Stages II-V are their own build too: a block with SPOR and no GSDT/CELL opens on the creature map.
+    spore_on = sp && !gs && !cell_on;
+    return gs || cell_on || spore_on;
 }
 
 // ---------------------------------------------------------------- state
@@ -131,6 +138,8 @@ static int button(int x, int y, int w, int h, const char *lab, int on, int repea
 
 // ---------------------------------------------------------------- Stage I: CELL campaign (cellgame.h, data in cellcamp.h)
 #include "cellgame.h"
+// ---------------------------------------------------------------- Stages II-V: the evolution campaign (sporegame.h, rules in spore.c)
+#include "sporegame.h"
 volatile int cdbg_loops;     // main-loop counter, read by the emulator test bot to measure the real frame rate
 
 // ---------------------------------------------------------------- top screen art
@@ -166,6 +175,7 @@ static void draw_top(void)
     fb = topb; if (scr == S_TITLE) { memcpy(topb, splash_bin, sizeof topb); return; }
     if (scr == S_NODATA) { grad(0, 192, C_BG, C_BG); return; }
     if (cell_on && scr == S_PLAY) { cell_draw_top(); return; }
+    if (spore_on && scr == S_PLAY) { spore_draw_top(); return; }
     if (scr == S_END) { grad(0, 192, RGB(2, 0, 8), RGB(14, 6, 20)); for (int i = 0; i < 50; i++) px((i * 97) % 256, (i * 61 + frames / 5) % 192, C_WHITE); textc(128, 40, "THE UNIVERSE ENDS", C_GOLD); textc(128, 70, "YOU WERE", C_WHITE); textc(128, 86, ENDING(endtier), C_ACC); return; }
     grad(0, 192, SKYA(st), SKYB(st)); for (int i = 0; i < 40; i++) px((i * 71 + st * 13) % 256, (i * 47) % 100, mix(SKYB(st), C_WHITE, 1 + (i + (int)(frames >> 4)) % 3, 4));
     art(st, (int)frames);
@@ -221,6 +231,7 @@ static void bottom_time(void)
 static void bottom_play(void)
 {
     grad(0, 192, C_BG, RGB(4, 3, 10));
+    if (spore_on) { spore_bottom(); return; }
     if (cell_on) { cell_bottom(); return; }
     tabs();
     switch (tab) { case T_TAP: bottom_tap(); break; case T_UP: bottom_up(); break; case T_EVO: bottom_evo(); break; case T_PPL: bottom_ppl(); break; default: bottom_time(); }
@@ -228,6 +239,15 @@ static void bottom_play(void)
 static void bottom_title(void)
 {
     grad(0, 192, C_BG, C_BG); textc(128, 50, gtitle, C_GOLD);
+    if (spore_on)
+    {
+        textc(128, 72, "FIVE STAGES, ONE LIFELINE", C_ACC);
+        textc(128, 86, "CREATURE TO SPACE", C_WHITE);
+        textc(128, 100, "TALK, TRUST, TRAVEL", C_GREY);
+        if (spore_havesave && button(56, 112, 144, 28, "CONTINUE", 0, 0)) scr = S_PLAY;
+        if (button(56, spore_havesave ? 146 : 120, 144, spore_havesave ? 24 : 30, "NEW GAME", 0, 0)) { spore_new(); scr = S_PLAY; }
+        return;
+    }
     if (cell_on) { textc(128, 72, "FIVE STAGES BESIDE THE AGES", C_ACC); textc(128, 86, "STAGE I: CELL", C_WHITE); textc(128, 100, "SIX LEVELS. ONE LEVIATHAN.", C_GREY); }
     else { textc(128, 70, "KEEP THE UNIVERSE", C_WHITE); textc(128, 82, "FROM THE BIG BANG", C_WHITE); textc(128, 94, "TO THE SINGULARITY", C_WHITE); }
     if (cell_on)
@@ -263,6 +283,7 @@ int main(int argc, char **argv)
     cell_path(argc, argv); csaveok = csave[0] && fatInitDefault();    // <rom>.sav next to the ROM
     if (!load_data()) scr = S_NODATA;
     if (cell_on) { cell_build_default(&ccfg.build); cell_load(); cell_apply(); }
+    if (spore_on) spore_load();
     for (;;)
     {
         snd_input(); scanKeys(); int kh = keysHeld(), kd = keysDown(); touchPosition t; touchRead(&t);
@@ -270,11 +291,13 @@ int main(int argc, char **argv)
         ckd = kd; ckh = kh; cdbg_loops++;
         if (scr == S_TITLE && (kd & (KEY_A | KEY_START)))
         {
-            if (cell_on) { if (chavesave && clevel < NLEV) cell_campaign_continue(); else cell_campaign_new(); }
+            if (spore_on) { if (!spore_havesave) spore_new(); }
+            else if (cell_on) { if (chavesave && clevel < NLEV) cell_campaign_continue(); else cell_campaign_new(); }
             else new_game();
             scr = S_PLAY; kd = 0; ckd = 0;
         }
-        if (scr == S_PLAY) { if (cell_on) cell_tick(tx_, ty_, pheld, (kh & (KEY_B | KEY_Y)) ? 1 : 0); else tick(); }
+        if (spore_on && scr == S_PLAY && (kd & KEY_START)) { spore_save(); scr = S_TITLE; }
+        if (scr == S_PLAY) { if (spore_on) spore_tick(tx_, ty_, pdown); else if (cell_on) cell_tick(tx_, ty_, pheld, (kh & (KEY_B | KEY_Y)) ? 1 : 0); else tick(); }
         draw_top(); fb = botb;
         // The bottom screen of the pool is mostly bars and text: repaint it only when a number or the message changed (and on every touch edge so a
         // button press is never missed) and skip its 98 KB copy otherwise. That is what gets the pool from 30 to 60 fps.

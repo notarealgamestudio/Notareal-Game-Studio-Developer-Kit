@@ -307,10 +307,29 @@ host-tested): the same table, caps, diet threshold, damage, cooldowns, mutation 
 48-byte save record. `main.c` reads `CELL`, and only when the block has no `GSDT` - so the twelve-era ROM is
 never interpreted as a campaign.
 
+### Stages II-V: the evolution campaign (`engine/godsim/source/spore.c`, `kit/nrspore.js`)
+Stages II-V are one `SPOR` section carrying all four stages, read by the same god-sim ROM that plays Stage I.
+A stage is a map of up to 16 places joined by two-way roads, up to 16 contacts (at most one per place) and up
+to 8 replies each. Reply labels are capped at 28 characters and replies and greetings at 96, because that is
+what the 256 px DS screens fit. Every string is a fixed NUL-padded ASCII field, so the DS points into the
+section and never allocates.
+
+The rules are the kit's rules: travel follows a road and refuses a locked place until a reply unlocks it; a
+reply moves trust by its amount, clamped to -50..100; an ally reply recruits only at or above the contact's
+`allyAt`; enough allies clear the stage, and `ADVANCE` moves to the next one (the fourth reports the campaign
+complete). The 256-byte save record keeps the current stage, and every stage's place, visited/unlocked bits,
+trust and allies, with an FNV-1a checksum; a save from another build is refused.
+
+Caps and record sizes live in `spore.h` and are asserted from both sides: `test_spore_rom.js` compiles
+`spore_dump.c` against `spore.c`, packs the default and an edited project with `kit/nrspore.js`, and compares
+every field (42 checks); `test_spore_c.c` proves the rules, the refusals and the save record (54 checks). The
+section is 16 bytes plus four stage blobs; the default project is about 18 KB, well inside the 64 KB block.
+
 ### Not built
-No evolution between stages, no stages II-V, no campaign map, no attach-point dragging on the DS, no renaming
-on the DS, no editor tab, no per-stage handicaps. The DS drawing, touch and `.sav` path are source only until
-a BlocksDS build runs; see `docs/COSMOS_KEEPER_M1.md`.
+No evolution between stages beyond the `ADVANCE` hand-off, no attach-point dragging on the DS, no renaming on
+the DS, no per-stage handicaps, no editor tab for the 3D creature models, and no rebuilt ROM:
+`engine/godsim/nr_godsim.nds` predates `spore.c`, so the DS drawing, touch and `.sav` path are source only
+until a BlocksDS build and an emulator run. See `docs/COSMOS_KEEPER_M1.md`.
 
 ## Memphis Sigil: the music studio (`ds/engine/sigil`, `kit/nrsigil.js`)
 

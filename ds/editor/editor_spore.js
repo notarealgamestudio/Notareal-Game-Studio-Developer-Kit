@@ -304,6 +304,9 @@ function evolutionTab(main) {
     }, st.number + '. ' + st.name)));
     const valid = NRSpore.validate(cfg);
     const stat = el('p', { class: 'hint' }, valid.ok ? `${cfg.nodes.length} places · ${cfg.npcs.length} conversations · ${cfg.goal} ${NRSpore.goalName(cfg.stage, cfg.goal)} to clear · every road is two-way.` : '⚠ ' + valid.problems.join(' '));
+    /* Text lengths and counts are what the DS data format holds, so the warning appears while editing, not at build time. */
+    const dsLim = NRSpore.dsProblems(S);
+    const dsNote = el('p', { class: 'hint' }, dsLim.length ? '⚠ DS build: ' + dsLim.slice(0, 2).join(' ') : 'DS build: all four stages fit (' + NRSpore.LIMITS.places + ' places, ' + NRSpore.LIMITS.contacts + ' conversations, ' + NRSpore.LIMITS.options + ' replies each, ' + NRSpore.LIMITS.greeting + '-character greetings and replies).');
     const stageSettings = el('div', { class: 'gfxpanel' }, el('b', {}, 'Stage settings'),
         el('div', { class: 'row wrap' },
             el('label', {}, 'Name ', el('input', { value: cfg.name, maxlength: 31, onchange: e => { cfg.name = e.target.value.slice(0, 31); dirty = true; } })),
@@ -405,7 +408,7 @@ function evolutionTab(main) {
     }
     drawNpcEditor();
 
-    panel.append(el('h3', {}, '🧬 Evolution stages'), stat, stageBtns, stageSettings,
+    panel.append(el('h3', {}, '🧬 Evolution stages'), stat, dsNote, stageBtns, stageSettings,
         el('div', { class: 'gfxpanel' }, el('b', {}, 'World map'), nodeBody),
         el('div', { class: 'gfxpanel' }, el('b', {}, 'Creature conversations'), npcBody),
         el('div', { class: 'row wrap' }, el('button', { class: 'go', onclick: restart }, '↻ Restart preview'), el('button', { class: 'go', onclick: advance }, '➡ Advance stage'), el('button', { class: 'alt', onclick: () => {

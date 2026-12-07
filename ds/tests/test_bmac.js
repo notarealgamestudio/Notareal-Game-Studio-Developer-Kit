@@ -652,5 +652,31 @@ t('the landscape is built from the map: houses, a data centre and a fort per fac
     ok(g.s.land.houses === 2 && g.s.land.factionA.name === A.LANDSCAPE.factionA.name, 'a project overrides only what it sets');
 });
 
+/* ------------------------------------------------------------------ the signature finish */
+t('the execution is a real move: 1+2 over a staggered man cuts to the camera and finishes him', () => {
+    ok(A.DEFAULTS.military.executions === 1, 'executions are on by default');
+    ok(A.DEFAULTS.military.execScore >= 100 && A.DEFAULTS.military.execTicks >= 40, 'the bonus and the camera length are settings');
+    const g = A.military({ mode: 'campaign', mission: 0 }, { seed: 4 }), s = g.s, e = s.en.find(q => q.type !== 'boss');
+    e.x = s.x + .8; e.y = s.y; e.hp = 6; e.stun = 40;
+    const before = s.score;
+    g.step({ z: true, x: true });
+    ok(s.exec && s.exec.e === e, '1+2 over a staggered man starts the execution, got ' + JSON.stringify(s.exec && !!s.exec.e));
+    g.draw(ctx());   /* the cinematic camera must draw without throwing */
+    for (let i = 0; i < 100; i++) g.step({});
+    ok(e.hp <= 0, 'the execution kills the target, hp ' + e.hp);
+    ok(s.score >= before + A.DEFAULTS.military.execScore, 'it pays the execution bonus, got +' + (s.score - before));
+    ok(!s.exec, 'and the fight resumes');
+    /* a man who is not reeling is not executable: 1+2 stays the suplex */
+    const h = A.military({ mode: 'campaign', mission: 0 }, { seed: 5 }), q = h.s.en[0];
+    q.x = h.s.x + .8; q.y = h.s.y; q.hp = 20; q.stun = 0; q.flinch = 0; q.air = 0;
+    h.step({ z: true, x: true });
+    ok(!h.s.exec, 'an unstaggered man is not executable');
+    /* the switch in the Arcade tab really switches it off */
+    const off = A.military({ mode: 'campaign', mission: 0, executions: 0 }, { seed: 4 }), s2 = off.s, e2 = s2.en.find(x => x.type !== 'boss');
+    e2.x = s2.x + .8; e2.y = s2.y; e2.hp = 6; e2.stun = 40;
+    off.step({ z: true, x: true });
+    ok(!s2.exec, 'executions: 0 turns the finisher off');
+});
+
 console.log('\n' + pass + ' pass, ' + fail + ' fail');
 process.exit(fail ? 1 : 0);

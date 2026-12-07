@@ -196,6 +196,8 @@ static int p_wep, p_own, p_mag[W_COUNT], p_res[W_COUNT], p_reload, p_firecd, p_f
 static int p_mt, p_mk, p_mhit, p_cw, p_combo, p_pose, p_dead;
 static int p_recoil;                 /* ticks the in-hand weapon is still kicking after a shot */
 static int p_burst, p_burstcd, p_heat, p_over, p_zoom, p_block, p_reload_anim;
+/* ---- the execution: a short cinematic finish (see EXEC_* in bm_data.h) ---- */
+static int p_exec, p_execT, p_execI; static float p_execYaw;
 static int g_hitmark, g_comboT, g_combohits, g_blockT; static char g_feed[2][30]; static int g_feedT[2]; static int g_feedn;
 static int g_ticks, g_area, g_msgt, g_done, g_doneT, g_firstkill, g_lowhp, g_boss_intro, g_ruizdown, g_shots, g_hits; static const char *g_msg = ""; static int g_msgcol; static int g_bannerT; static char g_banner[48];
 static int g_god, g_allkilled, mi_cur;
@@ -216,6 +218,32 @@ static void add_tracer(V3 a, V3 b, int r, int g, int bl, int t) { static int n; 
 static void add_pk(float x, float z, int kind, int arg) { if (npk >= MAXPK) return; pk[npk].x = x; pk[npk].z = z; pk[npk].kind = kind; pk[npk].arg = arg; pk[npk].on = 1; npk++; }
 static void cell_center(int i, int j, float *x, float *z) { *x = (i + 0.5f) * CELL; *z = (j + 0.5f) * CELL; }
 
+/* ---- drifting ash: its own tiny pool and its own RNG, so weather can never shift the gameplay RNG (and therefore
+ * never a deterministic bot run). Some of the flakes are live embers still glowing from the fires. ---- */
+#define ASH_N 40
+static struct { float x, y, z, vy, drift, ph, s; unsigned char r, g, b; } ash[ASH_N];
+static void ash_reset(int i, int anywhere)
+{
+    float a = fx_rnd() * 6.2831853f, d = 2.0f + fx_rnd() * 12.0f;
+    ash[i].x = camx + f_sin(a) * d; ash[i].z = camz + f_cos(a) * d;
+    ash[i].y = anywhere ? 0.3f + fx_rnd() * 5.5f : 5.0f + fx_rnd() * 1.8f;
+    ash[i].vy = 0.008f + fx_rnd() * 0.012f; ash[i].drift = (fx_rnd() - 0.5f) * 0.012f; ash[i].ph = fx_rnd() * 6.28f;
+    ash[i].r = (unsigned char)(13 + fx_rndi(8)); ash[i].g = (unsigned char)(12 + fx_rndi(7)); ash[i].b = (unsigned char)(11 + fx_rndi(6));
+    if (fx_rnd() < 0.22f) { ash[i].r = (unsigned char)(26 + fx_rndi(5)); ash[i].g = (unsigned char)(12 + fx_rndi(4)); ash[i].b = 4; }   /* a live ember */
+    ash[i].s = 0.018f + fx_rnd() * 0.022f;
+}
+static void ash_update(void)
+{
+    for (int i = 0; i < ASH_N; i++)
+    {
+        if (ash[i].y <= 0.05f) { ash_reset(i, 0); continue; }
+        ash[i].y -= ash[i].vy;
+        ash[i].x += ash[i].drift + f_sin(g_ticks * 0.02f + ash[i].ph) * 0.004f;
+        ash[i].z += ash[i].drift * 0.6f;
+        float dx = ash[i].x - camx, dz = ash[i].z - camz; if (dx * dx + dz * dz > 15.0f * 15.0f) ash_reset(i, 0);
+    }
+}
+
 static void spawn_enemy(int type, int ci, int cj)
 {
     if (nen >= MAXE) return; En *e = &en[nen++]; memset(e, 0, sizeof *e); float cx, cz; cell_center(ci, cj, &cx, &cz);
@@ -229,6 +257,8 @@ static void start_mission(int mi)
     p_burst = 0; p_burstcd = 0; p_heat = 0; p_over = 0; p_zoom = 0; p_block = 0; g_hitmark = 0; g_comboT = 0; g_combohits = 0; g_blockT = 0; g_feedn = 0; memset(pj, 0, sizeof pj); memset(g_feed, 0, sizeof g_feed); g_feedT[0] = g_feedT[1] = 0;
     memset(p_mag, 0, sizeof p_mag); memset(p_res, 0, sizeof p_res); p_reload = 0; p_firecd = 0; p_sprint = 0; p_sprintcd = 0; p_intel = 0; p_kills = 0; p_mt = 0; p_cw = 0; p_combo = 0; p_hurt = 0; p_flash = 0; p_dead = 0; p_dryload = 0;
     g_ticks = 0; g_area = -1; g_msgt = 0; g_done = 0; g_doneT = 0; g_firstkill = 0; g_lowhp = 0; g_boss_intro = 0; g_ruizdown = 0; g_shots = 0; g_hits = 0; g_allkilled = 0; obj_active = 0; g_bannerT = 0;
+    p_exec = 0; p_execT = 0; p_execI = -1; p_execYaw = 0;
+    for (int a2 = 0; a2 < ASH_N; a2++) ash_reset(a2, 1);
     exit_x = (N - 2.5f) * CELL; exit_z = (N - 2.5f) * CELL;
     for (int k = 0; k < 2; k++) { al[k].x = p_x - 1.2f - k * 1.0f; al[k].z = p_z + 0.6f - k * 1.4f; al[k].yaw = 0.78f; al[k].hp = 60; al[k].st = 0; al[k].t = 0; al[k].cd = 10 + k * 5; al[k].rev = 0; al[k].who = C_RUIZ + k; al[k].ph = 0; al[k].walk = 0; al[k].pose = 0; }
     for (int k = 0; k < 2; k++) { int ci, cj; for (int tries = 0; tries < 80; tries++) if (pick_cell(2, 14, &ci, &cj) && ((cj < 9 && ci < 10))) { float x, z; cell_center(ci, cj, &x, &z); add_pk(x, z, PK_WEAPON, m->find[k]); break; } }
@@ -517,6 +547,55 @@ static int near_enemy(float reach)
     for (int i = 0; i < nen; i++) { En *e = &en[i]; if (e->st == ES_DEAD) continue; float dx = e->x - p_x, dz = e->z - p_z; if (dx * dx + dz * dz < reach * reach) return 1; }
     return 0;
 }
+/* ---- the execution ---------------------------------------------------------------------------------------
+ * Halo lets you drop a man silently from behind, Call of Duty cuts to a short brutal execution, and Tekken owns the
+ * camera. This is all three in one move: the suplex command (1+2) over a man whose back is turned, or over one who
+ * is already down, becomes a cinematic finish instead of the suplex. The boss is never executable. */
+static int exec_target(void)
+{
+    int best = -1; float bd = EXEC_RANGE;
+    for (int i = 0; i < nen; i++)
+    {
+        En *e = &en[i]; if (e->st == ES_DEAD || e->type == E_KANE) continue;
+        float dx = e->x - p_x, dz = e->z - p_z, d = f_sqrt(dx * dx + dz * dz); if (d > bd) continue;
+        float toP = f_atan2(-dx, -dz);                       /* the direction from him to Bmac */
+        int behind = f_abs(f_wrap(toP - e->yaw)) > EXEC_BEHIND;
+        int down = e->st == ES_DOWN || e->st == ES_AIR;
+        if (!behind && !down) continue;
+        best = i; bd = d;
+    }
+    return best;
+}
+static void start_exec(int i)
+{
+    En *e = &en[i];
+    p_exec = EXEC_TICKS; p_execT = 0; p_execI = i; p_execYaw = e->yaw;
+    p_mt = 0; p_mhit = 0; p_combo = 0; p_cw = 0;
+    e->st = ES_DOWN; e->t = EXEC_TICKS + 30; e->tele = 0;
+    /* Bmac steps in behind him, so the camera finds the two of them already locked together */
+    float bx = e->x - f_sin(e->yaw) * 1.05f, bz = e->z - f_cos(e->yaw) * 1.05f;
+    if (!hit_walls(bx, bz, P_RADIUS)) { p_x = bx; p_z = bz; }
+    p_yaw = e->yaw; p_walk = 0;
+    snprintf(g_banner, sizeof g_banner, "EXECUTION"); g_bannerT = EXEC_TICKS + 40;
+    h_blip(150, 1); noise_alert(p_x, p_z, 10.0f);
+}
+static void exec_update(void)
+{
+    if (p_execT >= EXEC_TICKS || p_execI < 0 || p_execI >= nen) { p_exec = 0; p_execT = 0; return; }
+    En *e = &en[p_execI]; p_execT++;
+    if (e->st != ES_DEAD)
+    {
+        p_yaw = f_wrap(p_yaw + f_wrap(e->yaw - p_yaw) * 0.25f);
+        if (p_execT == EXEC_TICKS / 2)
+        {
+            /* the blow lands: sword or fists, it is a finish either way */
+            float mult = p_wep == W_SWORD ? SWORD_MULT : 1.0f;
+            sparks(e->x, 1.15f, e->z, 10, 26, 4, 4);
+            if (p_wep == W_SWORD) sparks(e->x, 1.3f, e->z, 5, 10, 30, 31);
+            hit_enemy(e, 999.0f * mult, 0, 0, 0, 0); p_score += EXEC_SCORE; g_hitmark = 14; h_shot(1);
+        }
+    }
+}
 static void player_update(unsigned kd, unsigned kh, int sx, int sy)
 {
     const WeaponDef *w = &WEAPONS[p_wep];
@@ -581,7 +660,12 @@ static void player_update(unsigned kd, unsigned kh, int sx, int sy)
         if (!pre[0] && p_cw > 0 && p_combo > 0 && !strcmp(btn, MELEE[MELEE[p_mk].next].limb)) kind = MELEE[p_mk].next;
         if (kind < 0) { snprintf(cmd, sizeof cmd, "%s%s", pre, btn); kind = cmd_move(cmd); }
         if (kind < 0) kind = cmd_move(btn);
-        if (kind == M_THROW && !near_enemy(1.7f)) kind = M_JAB;   /* the suplex needs someone to grab */
+        if (kind == M_THROW)
+        {
+            int et = exec_target();                              /* behind a man, or over one who is down: finish him */
+            if (et >= 0) { start_exec(et); return; }
+            if (!near_enemy(1.7f)) kind = M_JAB;                 /* the suplex needs someone to grab */
+        }
     }
     else if (canstart && !bare && (kd & K_KICK)) kind = (kh & K_UP) ? M_KNEE : M_ROUND;   /* rifle butt / kick with a gun in hand */
     if (kind >= 0)
@@ -644,6 +728,10 @@ static void proj_update(void)
 }
 static void effects_update(void)
 {
+    ash_update();
+    /* embers off the fire in the rubble (fx RNG only: cosmetics never move the gameplay RNG) */
+    if (g_burnX >= 0 && (g_ticks % 8) == 0)
+        add_pt(g_burnX + (fx_rnd() - 0.5f) * 0.5f, 0.95f, g_burnZ + (fx_rnd() - 0.5f) * 0.5f, (fx_rnd() - 0.5f) * 0.006f, 0.012f + fx_rnd() * 0.01f, (fx_rnd() - 0.5f) * 0.006f, 46, 31, 14 + fx_rndi(9), 3, 0.016f + fx_rnd() * 0.012f);
     for (int i = 0; i < 80; i++) if (pt[i].t > 0) { pt[i].x += pt[i].vx; pt[i].y += pt[i].vy; pt[i].z += pt[i].vz; pt[i].vy -= 0.006f; if (pt[i].y < 0.04f) { pt[i].y = 0.04f; pt[i].vy = 0; pt[i].vx *= 0.8f; pt[i].vz *= 0.8f; } pt[i].t--; }
     for (int i = 0; i < 12; i++) if (tr[i].t > 0) tr[i].t--;
     for (int i = 0; i < 8; i++) if (gr[i].t > 0)
@@ -661,6 +749,8 @@ static void game_tick(unsigned kd, unsigned kh, int sx, int sy)
     g_ticks++; if (g_msgt > 0) g_msgt--; if (g_bannerT > 0) g_bannerT--;
     if (g_feedT[0] > 0) g_feedT[0]--; if (g_feedT[1] > 0) g_feedT[1]--;
     if ((g_ticks % 7) == 0) { float a = rndf() * 6.2831853f, d = 4.0f + rndf() * 14.0f; add_pt(camx + f_sin(a) * d, 0.4f + rndf() * 2.2f, camz + f_cos(a) * d, (rndf() - 0.5f) * 0.01f, 0.004f, (rndf() - 0.5f) * 0.01f, 90, 17, 15, 11, 0.02f + rndf() * 0.015f); }   /* dust motes drifting in the light */
+    /* the finish owns the world for its 76 ticks: the camera, the two bodies and the weather, nothing else */
+    if (p_exec) { exec_update(); effects_update(); return; }
     if ((g_ticks % 12) == 0) bfs(pmap, (int)(p_x / CELL), (int)(p_z / CELL));
     if (!g_done) player_update(kd, kh, sx, sy);
     for (int i = 0; i < nen; i++) enemy_update(&en[i], i);
@@ -718,8 +808,17 @@ static void draw_ground(void)
     {
         float cx = (ti + 0.5f) * TS, cz = (tj + 0.5f) * TS, dx = cx - camx, dz = cz - camz, fw = dx * fx + dz * fz; if (fw < -TS) continue; float d2 = dx * dx + dz * dz; if (d2 > 34 * 34) continue;
         if (f_abs(dx * fz - dz * fx) > fw * 1.0f + TS * 1.6f) continue;
+        int hsh = (ti * 31 + tj * 17) & 31;
         const int *c = ((ti + tj) & 1) ? TH->floorB : TH->floorA; u16 col = shade_col(COL3(c), 1.0f, f_sqrt(d2));
+        if (hsh == 7) col = shade_col(TH->wallLow[0] / 3, TH->wallLow[1] / 3, TH->wallLow[2] / 3, 1.0f, f_sqrt(d2));   /* a cracked asphalt patch */
         quad3(v3(cx - TS / 2, 0, cz - TS / 2), v3(cx + TS / 2, 0, cz - TS / 2), v3(cx + TS / 2, 0, cz + TS / 2), v3(cx - TS / 2, 0, cz + TS / 2), col);
+        /* cheap ground detail, near tiles only: dry scrub tufts, rubble specks and a broken road plate */
+        if (d2 < 23.0f * 23.0f)
+        {
+            if (hsh == 3) { abox(cx + 0.9f, 0.16f, cz - 0.8f, 0.24f, 0.16f, 0.20f, 12, 13, 6); abox(cx - 0.8f, 0.10f, cz + 0.9f, 0.16f, 0.10f, 0.30f, 10, 12, 5); }
+            else if (hsh == 12) abox(cx + 1.2f, 0.05f, cz + 1.3f, 0.30f, 0.04f, 0.22f, TH->wall[0] / 3, TH->wall[1] / 3, TH->wall[2] / 3);
+            else if (hsh == 21) { g_noz = 1; quad3(v3(cx - 1.5f, 0.02f, cz - 1.3f), v3(cx + 1.7f, 0.03f, cz - 0.9f), v3(cx + 1.3f, 0.02f, cz + 1.6f), v3(cx - 1.7f, 0.03f, cz + 1.2f), RGB15(TH->wallLow[0] / 4, TH->wallLow[1] / 4, TH->wallLow[2] / 4)); g_noz = 0; }
+        }
     }
     g_noz = 0;
 }
@@ -822,6 +921,16 @@ static void draw_cells(void)
             {
                 abox(cx, 2.30f, cz, CELL * 0.5f, 0.05f, CELL * 0.5f, 3, 3, 3);                                            /* black top */
                 if (((i * 5 + j * 3) & 3) == 0) abox(cx, 0.20f, cz, CELL * 0.44f, 0.14f, CELL * 0.44f, TH->ember[0] / 2, TH->ember[1] / 2, TH->ember[2] / 2);
+                /* a blown-out window: a dark hole on the face turned to the camera, one burnt cell in eight */
+                if (dist < 17.0f && ((i * 7 + j * 5) & 7) == 0)
+                {
+                    float ox = 0, oz = 0, sw = CELL * 0.44f, sd = CELL * 0.44f;
+                    if (camx < i * CELL) { ox = -CELL * 0.5f - 0.012f; sw = 0.024f; }
+                    else if (camx > (i + 1) * CELL) { ox = CELL * 0.5f + 0.012f; sw = 0.024f; }
+                    else if (camz < j * CELL) { oz = -CELL * 0.5f - 0.012f; sd = 0.024f; }
+                    else { oz = CELL * 0.5f + 0.012f; sd = 0.024f; }
+                    abox(cx + ox, 1.45f, cz + oz, sw, 0.30f, sd, 4, 4, 5);
+                }
             }
         }
         else if (t == T_FORT_A || t == T_FORT_B)   /* a faction barricade: concrete blocks under a sandbag course */
@@ -1082,6 +1191,8 @@ static void draw_exit(void)
 }
 static void draw_fx(void)
 {
+    /* drifting ash in the air, some of it still glowing: the weather of a burnt valley */
+    for (int i = 0; i < ASH_N; i++) if (ash[i].y > 0.04f) abox(ash[i].x, ash[i].y, ash[i].z, ash[i].s, ash[i].s, ash[i].s, ash[i].r, ash[i].g, ash[i].b);
     for (int i = 0; i < 80; i++) if (pt[i].t > 0) abox(pt[i].x, pt[i].y, pt[i].z, pt[i].s, pt[i].s, pt[i].s, pt[i].r, pt[i].g, pt[i].b);
     for (int i = 0; i < 12; i++) if (tr[i].t > 0)
     {
@@ -1149,6 +1260,34 @@ static void draw_props(void)
             }
             made++;
         }
+    /* ---- showpiece set dressing: a burnt-out car on the street and the telephone pole whose wires came down. Placed
+       by the same cell hash as the crates, never at the insertion point, distance- and view-culled. ---- */
+    for (int j = 3; j < N - 3; j++)
+        for (int i = 3; i < N - 3; i++)
+        {
+            if (map[j][i] != T_FLOOR) continue;
+            int h = (i * 53 + j * 71) % 97; if (h != 5 && h != 26) continue;
+            float x = (i + 0.5f) * CELL, z = (j + 0.5f) * CELL;
+            if (f_abs(x - p_x) + f_abs(z - p_z) < 5.0f) continue;
+            if (!in_view(x, z, 2.6f) || dist3(x, 0.6f, z) > 30.0f) continue;
+            if (h == 5)
+            {   /* a car that burned where it stopped: hull, cabin, a door hanging open, four flat tyres */
+                float ya = ((i + j) & 1) ? 0.35f : -0.4f;
+                abox(x, 0.32f, z, 1.05f, 0.22f, 0.52f, 19, 17, 13);
+                abox(x - 0.1f, 0.55f, z, 0.62f, 0.18f, 0.46f, 15, 13, 10);
+                abox(x - 0.1f, 0.63f, z, 0.5f, 0.12f, 0.4f, 9, 9, 10);
+                for (int k = -1; k <= 1; k += 2) for (int m = -1; m <= 1; m += 2) abox(x + k * 0.62f, 0.16f, z + m * 0.44f, 0.16f, 0.16f, 0.12f, 7, 7, 8);
+                abox(x - 0.1f + ya * 0.4f, 0.42f, z + 0.46f, 0.4f, 0.24f, 0.03f, 17, 15, 12);
+            }
+            else
+            {   /* a leaning pole with the crossbar on and the wires hanging loose */
+                abox(x, 1.9f, z, 0.09f, 1.9f, 0.09f, 12, 10, 8);
+                abox(x, 3.42f, z, 0.55f, 0.05f, 0.05f, 12, 10, 8);
+                abox(x + 0.4f, 3.2f, z, 0.8f, 0.02f, 0.02f, 6, 6, 7);
+                abox(x + 0.82f, 2.6f, z + 0.1f, 0.05f, 1.2f, 0.02f, 6, 6, 7);
+            }
+            made++;
+        }
     /* two columns of smoke: the mission has been burning since before Bmac got here */
     for (int k = 0; k < 2; k++)
     {
@@ -1178,6 +1317,10 @@ static void draw_props(void)
             int g2 = 17 + t2 * 3;
             abox(g_dataX + sway, 5.4f + t2 * 2.2f, g_dataZ, 0.80f + t2 * 0.5f, 0.95f, 0.80f + t2 * 0.5f, g2, g2, g2 + 1);
         }
+        /* the roof hardware: a dish tipped at the sky and the AC box next to it */
+        abox(g_dataX - 3.0f, 3.55f, g_dataZ + 2.4f, 0.5f, 0.2f, 0.5f, 8, 9, 10);
+        abox(g_dataX - 3.0f, 3.68f, g_dataZ + 2.4f, 0.1f, 0.16f, 0.1f, 11, 12, 13);
+        abox(g_dataX + 3.4f, 3.55f, g_dataZ - 2.6f, 0.85f, 0.22f, 0.55f, 9, 10, 11);
     }
     if (N > 0) for (int s2 = 0; s2 < 2; s2++)
     {
@@ -1189,6 +1332,11 @@ static void draw_props(void)
         abox(fx2, 1.70f, fz2, 0.06f, 1.70f, 0.06f, 7, 7, 7);
         float wv = 0.55f + 0.14f * f_sin(g_ticks * 0.08f + s2);
         abox(fx2 + (s2 ? -0.48f : 0.48f), 3.02f, fz2, 0.44f, 0.30f, 0.03f + 0.03f * wv, fr, fg, fb);
+        /* the fence and painted sign thrown across the gate: what turns a shop into a fort */
+        for (int k = -1; k <= 1; k += 2) abox(fx2 + k * 1.7f, 0.8f, fz2, 0.07f, 0.8f, 0.07f, 9, 9, 10);
+        abox(fx2, 1.6f, fz2, 3.4f, 0.03f, 0.03f, 9, 9, 10);
+        abox(fx2 - 0.6f, 2.45f, fz2 + 0.12f, 1.1f, 0.34f, 0.05f, 24, 12, 6);
+        abox(fx2 + 0.9f, 2.6f, fz2 + 0.12f, 0.35f, 0.03f, 0.03f, 8, 8, 9);
     }
     /* a transport chopper on a slow circuit, high enough to read against the sky */
     {
@@ -1245,6 +1393,17 @@ static void world_pass(float yaw, float pitch)
 static float cam_ys, cam_p;
 static void play_camera(int snap)
 {
+    if (p_exec && p_execI >= 0 && p_execI < nen)
+    {
+        /* the Tekken camera: a side angle on the two of them, drifting in as the blow lands */
+        En *e = &en[p_execI];
+        float mx = (p_x + e->x) * 0.5f, mz = (p_z + e->z) * 0.5f, a = (float)p_execT / (float)EXEC_TICKS;
+        float side = 1.15f + a * 0.85f, up = 1.70f + a * 0.30f;
+        float px2 = mx + f_cos(p_execYaw) * side, pz2 = mz - f_sin(p_execYaw) * side;
+        float dx = mx - px2, dz = mz - pz2, d = f_sqrt(dx * dx + dz * dz) + 0.001f;
+        float yaw2 = f_atan2(dx, dz), pitch2 = -f_atan2(0.25f, d);
+        cam_p = pitch2; cam_set(px2, up, pz2, yaw2, pitch2); return;
+    }
     if (snap) cam_ys = p_yaw; cam_ys += f_wrap(p_yaw - cam_ys) * 0.3f;
     float fx = f_sin(cam_ys), fz = f_cos(cam_ys), rx = f_cos(cam_ys), rz = -f_sin(cam_ys);
     float tx = p_x - fx * CAM_DIST + rx * CAM_SIDE, tz = p_z - fz * CAM_DIST + rz * CAM_SIDE, dx = tx - p_x, dz = tz - p_z, d = f_sqrt(dx * dx + dz * dz);
@@ -1441,6 +1600,15 @@ static void hud(void)
     char b[64], n[16]; const MissionDef *m = &MISSIONS[mi_cur];
     const WeaponDef *w = &WEAPONS[p_wep];
     int bare = (p_wep == W_FISTS || p_wep == W_SWORD);
+    /* the finish plays widescreen: bars, the word, and nothing else on screen */
+    if (p_exec)
+    {
+        int bar = 26; rect(0, 0, SW, bar, RGB15(0, 0, 0)); rect(0, SH - bar, SW, bar, RGB15(0, 0, 0));
+        txt_c(SW / 2, 8, "EXECUTION", C_RED, 1);
+        txt_c(SW / 2, SH - 19, p_wep == W_SWORD ? "ENERGY SWORD" : "FISTS", C_GRAY, 1);
+        if (p_execI >= 0 && p_execI < nen) txt_c(SW / 2, SH - 11, ETYPES[en[p_execI].type].name, C_GRAY, 1);
+        return;
+    }
     vignette(); compass();
     /* top left: mission and objective */
     snprintf(b, sizeof b, "M%d  %s", mi_cur + 1, m->name); txt(6, 22, b, C_GRAY, 1);
@@ -1567,6 +1735,7 @@ static void draw_movebook(int y)
     }
     txt(14, y + 154, "h HIGH  m MID  l LOW  t THROW  - NONE", C_GRAY, 1);
     txt(14, y + 166, "ANY LIMB ON A LAUNCHED MAN JUGGLES HIM", C_GRAY, 1);
+    txt(14, y + 178, "1+2 BEHIND OR OVER A DOWNED MAN: EXECUTION", C_YEL, 1);
 }
 static void screen_draw(void)
 {
@@ -1662,7 +1831,7 @@ static void bm_update(unsigned kd, unsigned kh, int sx, int sy)
 }
 static void bm_render(void)
 {
-    if (gs == GS_PLAY || gs == GS_PAUSE || gs == GS_OVER) { apply_theme(mi_cur); world_pass(cam_ys, cam_p); upscale(); if (gs == GS_PLAY && !p_dead && (p_wep == W_FISTS || p_wep == W_SWORD)) draw_hands(); PHASE(7) hud(); PHASE(8) }
+    if (gs == GS_PLAY || gs == GS_PAUSE || gs == GS_OVER) { apply_theme(mi_cur); world_pass(cam_ys, cam_p); upscale(); if (gs == GS_PLAY && !p_dead && !p_exec && (p_wep == W_FISTS || p_wep == W_SWORD)) draw_hands(); PHASE(7) hud(); PHASE(8) }
     screen_draw();
 }
 #ifdef BM_BENCH

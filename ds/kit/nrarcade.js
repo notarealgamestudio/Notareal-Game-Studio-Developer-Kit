@@ -21,7 +21,7 @@
         memory: { title: 'Pair Up', pairs: 8, cols: 4, tries: 20, color: '#4ae87a', color2: '#f58a42' },
         sim: { title: 'Little Town', w: 16, h: 12, cash: 600, goalPop: 120, color: '#4ae87a', color2: '#f5c542' },
         paint: { title: 'Color Me', picture: 'house', color: '#ff7aa8', color2: '#4ae8ff' },
-        military: { title: 'Task Force', mode: 'campaign', mission: 0, rounds: 10, health: 100, shield: 60, ability: 'sprint', abilityPower: 100, killstreaks: 1, streakEase: 100, perks: [], comboWindow: 26, comboScale: .2, juggleBonus: 1.6, swordLunge: 1, hitScore: 10, killScore: 100, comboScore: 15, animSpeed: 1, viewRecoil: 1, hitStop: 1, color: '#7d8a5e', color2: '#d8b25a' },
+        military: { title: 'Task Force', mode: 'campaign', mission: 0, rounds: 10, health: 100, shield: 60, ability: 'sprint', abilityPower: 100, killstreaks: 1, streakEase: 100, perks: [], comboWindow: 26, comboScale: .2, juggleBonus: 1.6, swordLunge: 1, hitScore: 10, killScore: 100, comboScore: 15, animSpeed: 1, viewRecoil: 1, hitStop: 1, executions: 1, execScore: 250, execTicks: 76, ash: 1, color: '#7d8a5e', color2: '#d8b25a' },
         craft: { title: 'Friendship Bracelets', threads: 5, rows: 6, perDay: 4, days: 14, cash: 40, rent: 30, goalCash: 1200, color: '#e84a8a', color2: '#f5c542' },
         hoops: { title: 'Hoop Shot', seconds: 60, goal: 12, meterSpeed: 2.2, color: '#f58a42', color2: '#ffffff' },
         combat: { title: 'Scrap Run', laps: 2, rivals: 5, hp: 100, rivalHp: 30, missiles: 3, mines: 2, gunDamage: 4, missileDamage: 18, mineDamage: 22, maxSpeed: 150, curves: 2, timeLimit: 150, difficulty: 1, color: '#4ae8ff', color2: '#ff5a5a' },
@@ -41,7 +41,7 @@
         memory: { name: 'Memory pairs', controls: 'D-pad move, A flip', genres: ['memory_puzzle', 'minigames'] },
         sim: { name: 'Town / city builder', controls: 'D-pad cursor, A build, B change building', genres: ['city_builder', 'god_sim'] },
         paint: { name: 'Coloring book', controls: 'D-pad cursor, A paint, B next colour', genres: ['coloring_book'] },
-        military: { name: 'Military shooter (campaign + zombie mode)', controls: 'Up/Down move, Left/Right turn, hold Shift to strafe, Space jump, Ctrl crouch, hold F to aim/scope, Z fire, X reload, C swap weapon, V rifle butt, Up+Down grenade, Q armour ability, R killstreak reward; unarmed is a 3D fighting game: 1 Z left punch, 2 X right punch, 3 C left kick, 4 V right kick, f (Up) and d (Ctrl) in front of a button, hold Down (back) to guard, 1+2 suplex, b+1+3 parry. Enter opens the start menu, which holds the controls tab and the move list. A standard pad is the same game: Square 1, Triangle 2, Cross 3, Circle 4, L1 strafe, R1 crouch, L2 aim, R2 fire, L3 jump, R3 armour ability, Create killstreak, Options start menu, and the prompts switch to those names when the pad is used', genres: ['military_shooter', 'shooter_fps', 'shooter_tps'] },
+        military: { name: 'Military shooter (campaign + zombie mode)', controls: 'Up/Down move, Left/Right turn, hold Shift to strafe, Space jump, Ctrl crouch, hold F to aim/scope, Z fire, X reload, C swap weapon, V rifle butt, Up+Down grenade, Q armour ability, R killstreak reward; unarmed is a 3D fighting game: 1 Z left punch, 2 X right punch, 3 C left kick, 4 V right kick, f (Up) and d (Ctrl) in front of a button, hold Down (back) to guard, 1+2 suplex (over a man still reeling from a combo, 1+2 is the cinematic execution), b+1+3 parry. Enter opens the start menu, which holds the controls tab and the move list. A standard pad is the same game: Square 1, Triangle 2, Cross 3, Circle 4, L1 strafe, R1 crouch, L2 aim, R2 fire, L3 jump, R3 armour ability, Create killstreak, Options start menu, and the prompts switch to those names when the pad is used', genres: ['military_shooter', 'shooter_fps', 'shooter_tps'] },
         craft: { name: 'Bracelet shop (jewelry life sim)', controls: 'Z take order / tie knot, X turn away / back, C thread shop, D-pad pick threads', genres: ['crafting_sim'] },
         hoops: { name: 'Basketball shooting', controls: 'A to stop the meter, Left/Right aim', genres: ['basketball'] },
         combat: { name: 'Vehicle combat (armed vehicle combat / arcade kart racing items)', controls: 'Up gas, Down brake, Left/Right steer, hold Z machine gun, X homing missile, C drop a mine', genres: ['vehicle_combat'] },
@@ -1092,6 +1092,17 @@
                 if (s.combo >= 3) say(s.combo + ' HIT COMBO', 60);
             } else s.chain = 0;
         };
+        /* ---- the signature finish: Halo's assassination, Call of Duty's execution and Tekken's camera in one move.
+         * 1+2 over a man still reeling from a combo (stunned, launched or flinching) stops the fight, swings the camera
+         * to a side angle with letterbox and grain, and kills him - the shot the game is meant to be remembered by. */
+        const startExec = e => {
+            const dur = Math.max(40, (C.execTicks == null ? 76 : +C.execTicks) | 0);
+            s.exec = { t: 0, dur, e, hit: 0 };
+            s.strike = 26; s.strikeId = 'throw'; s.lastStrike = 'throw'; s.hitStop = 0; s.msgT = 0; s.shake = 5;
+        };
+        const execTarget = () => s.en.filter(e => e.hp > 0 && e.type !== 'boss' && dist(e.x, e.y, s.x, s.y) < 2.2)
+            .map(e => { const ang = Math.atan2(e.y - s.y, e.x - s.x), da = Math.abs(((ang - s.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); return { e, ok: da < 1.05 && ((e.stun || 0) > 0 || (e.air || 0) > 0 || (e.flinch || 0) > 0) }; })
+            .filter(x => x.ok).sort((a, b) => dist(a.e.x, a.e.y, s.x, s.y) - dist(b.e.x, b.e.y, s.x, s.y))[0];
         /* Tekken-style input: 1 = left punch, 2 = right punch, 3 = left kick, 4 = right kick; f (forward, Up) and
          * d (crouch, Ctrl) in front of a button, 1+2 for the throw, b+1+3 for the parry while guarded. The commands
          * come from the move book itself, so a designer who changes a row's command changes the input with it. */
@@ -1102,6 +1113,10 @@
             const fwd = !!k.ArrowUp, duck = !!(k.Control || k.crouch), back = !!k.ArrowDown;
             const btn = [p1 ? '1' : '', p2 ? '2' : '', p3 ? '3' : '', p4 ? '4' : ''].filter(Boolean).join('+');
             const pre = back ? 'b+' : fwd ? 'f+' : duck ? 'd+' : '';
+            /* the execution owns 1+2 whenever a staggered man is in reach; the ten-hit string's own last blow keeps its
+             * button, and otherwise 1+2 is still the suplex */
+            const nextString = (s.comboT > 0 && (s.chain || 0) > 0) ? A.MELEE_STRING[s.chain] : '';
+            if (!armed() && !pre && btn === '1+2' && C.executions !== 0 && nextString !== 'finisher') { const T2 = execTarget(); if (T2) { startExec(T2.e); return; } }
             const airborne = s.en.some(e => e.hp > 0 && (e.air || 0) > 0 && dist(e.x, e.y, s.x, s.y) < 2.4);
             let id = '', stringing = 0;
             /* the next blow of the ten-hit string owns its own button while the window is open */
@@ -1243,7 +1258,9 @@
                 fillText(g, '10-HIT STRING', 16, 172, '#e8d9a8', 8);
                 fillText(g, A.MELEE_STRING.map(id => (MOVES[id] || {}).limb || '?').join(','), W - 16, 172, '#ffd24a', 8, 'right');
                 fillText(g, 'any button on an airborne target is the air combo', 16, 186, 'rgba(214,204,170,.8)', 7);
-                fillText(g, 'h high    m mid    l low    t throw', W / 2, 200, 'rgba(160,176,196,.8)', 6, 'center');
+                fillText(g, 'h high    m mid    l low    t throw', W / 2, 192, 'rgba(160,176,196,.8)', 6, 'center');
+                fillText(g, '1+2 ON A STAGGERED MAN: EXECUTION', W / 2, 201, 'rgba(255,214,120,.9)', 6, 'center');
+                fillText(g, '1+2 ON A STAGGERED MAN: EXECUTION', W / 2, 201, 'rgba(255,214,120,.9)', 6, 'center');
             }
             fillText(g, (s.brief > 0 ? (PAD() ? 'SQUARE / R2  START MISSION' : 'Z  START MISSION') : (PAD() ? 'OPTIONS  RESUME' : 'ENTER  RESUME')) + (PAD() ? '      D-PAD  SWITCH TAB' : '      LEFT / RIGHT  SWITCH TAB'), W / 2, H - 9, 'rgba(206,198,172,.85)', 7, 'center');
         };
@@ -1666,8 +1683,24 @@
             tags.length = 0;
             const shake = s.shake > 0 ? Math.sin((s.t || 0) * 2.6) * s.shake * .004 : 0, eye = 1.62 + s.height * .7 + (s.crouch ? -.34 : 0);
             const yaw = Math.PI / 2 - s.a, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+            /* the execution camera: a side angle on the pair, drifting in, the way a fighting game cuts to the finish */
+            let camx = s.x + shake, camy = eye + Math.abs(shake) * .3, camz = s.y, yawC = yaw, pitchC = 0;
+            /* the establishing shot: before the mission card appears, a slow crane pass over the valley, the way a
+             * console game opens a level. It runs while the briefing clock counts down its first second and a half. */
+            const cine = s.brief > 60 && !s.menu;
+            if (cine) {
+                const a0 = s.t * .012, ccx = N / 2, ccz = N / 2, rr = N * .62;
+                camx = ccx + Math.cos(a0) * rr; camz = ccz + Math.sin(a0) * rr; camy = 8 + Math.sin(a0 * 1.7) * 1.6;
+                yawC = Math.atan2(ccx - camx, ccz - camz); pitchC = -.16;
+            } else if (s.exec) {
+                const X = s.exec, t = clamp(X.t / X.dur, 0, 1), e = X.e, mx = (s.x + e.x) / 2, mz = (s.y + e.y) / 2,
+                    aT = Math.atan2(e.y - s.y, e.x - s.x), side = Math.cos(aT) >= 0 ? 1 : -1, off = 3.2 - Math.sin(t * Math.PI) * 1.05;
+                camx = mx - Math.sin(aT) * off * side; camz = mz + Math.cos(aT) * off * side;
+                camy = 1.45 + Math.sin(t * Math.PI) * .35;
+                yawC = Math.atan2(mx - camx, mz - camz); pitchC = -.05;
+            }
             /* post-apocalyptic NorCal: dry gold hills under a smoke haze, redwoods on the ridge, no clean air */
-            R3.begin({ x: s.x + shake, y: eye + Math.abs(shake) * .3, z: s.y, yaw, pitch: 0, fov: s.scope ? Math.max(.5, 1.14 / s.scope) : 1.14 }, { top: L.skyTop, bottom: L.skyBottom, fog: L.fog, fogNear: 9, fogFar: 32, ambient: .6 });
+            R3.begin({ x: camx, y: camy, z: camz, yaw: yawC, pitch: pitchC, fov: s.scope ? Math.max(.5, 1.14 / s.scope) : 1.14 }, { top: L.skyTop, bottom: L.skyBottom, fog: L.fog, fogNear: s.exec ? 6 : 9, fogFar: 32, ambient: .6 });
             for (const m of W3.sky) R3.prism(m.x, -2, m.z, m.w, m.h, 4, [96, 86, 72], .3);
             /* the redwood belt: two tiers so the trees read as spires and not as a wall */
             for (const p of (W3.pines || [])) { R3.prism(p.x, 0, p.z, p.w, p.h, 4, [38, 54, 38], .72); R3.prism(p.x, p.h * .42, p.z, p.w * .7, p.h * .7, 4, [46, 66, 44], .84); }
@@ -1749,19 +1782,54 @@
             /* the muzzle flash lights the ground for a frame or two */
             if (s.flash > 2 && armed()) R3.quad([s.x + fx * .8 - .7, .02, s.y + fz * .8 - .7], [s.x + fx * .8 + .7, .02, s.y + fz * .8 - .7], [s.x + fx * .8 + .7, .02, s.y + fz * .8 + .7], [s.x + fx * .8 - .7, .02, s.y + fz * .8 + .7], [126, 112, 78]);
             R3.end(g);
+            /* the execution is the shot the game is meant to be remembered by: letterbox, grain and a caption */
+            if (s.exec) {
+                const t = clamp(s.exec.t / s.exec.dur, 0, 1), bar = Math.round(H * .13 * Math.min(1, t * 4));
+                g.fillStyle = '#000'; g.fillRect(0, 0, W, bar); g.fillRect(0, H - bar, W, bar);
+                g.globalAlpha = .12; g.fillStyle = '#e8dcc0';
+                for (let i = 0; i < 46; i++) g.fillRect((i * 73 + (s.t * 17 | 0)) % W, (i * 151 + (s.t * 29 | 0)) % H, 1, 1);
+                g.globalAlpha = 1;
+                fillText(g, 'EXECUTION', W / 2, bar + 15, '#ffe38a', 11, 'center');
+            } else if (cine) {
+                const bar = Math.round(H * .1);
+                g.fillStyle = '#000'; g.fillRect(0, 0, W, bar); g.fillRect(0, H - bar, W, bar);
+                g.globalAlpha = .5; g.fillStyle = '#d8ccb4';
+                for (let i = 0; i < 34; i++) { const sp = .5 + (i % 4) * .35, x2 = (i * 97 + s.t * sp * 2.4) % W, y2 = (i * 61 + s.t * (.9 + (i % 5) * .4)) % H; g.fillRect(x2 | 0, y2 | 0, i % 11 === 0 ? 2 : 1, i % 11 === 0 ? 2 : 1); }
+                g.globalAlpha = 1;
+                fillText(g, (A.MISSIONS[mi].name || '').toUpperCase(), W / 2, H - bar - 16, '#ffe38a', 14, 'center');
+                fillText(g, (L.region || '').toUpperCase(), W / 2, H - bar - 4, 'rgba(214,204,170,.75)', 7, 'center');
+            } else if (C.ash !== 0) {
+                /* ash falling through the smoke haze: screen-space flakes, cheap and always moving */
+                g.globalAlpha = .5; g.fillStyle = '#d8ccb4';
+                for (let i = 0; i < 34; i++) { const sp = .5 + (i % 4) * .35, x2 = (i * 97 + s.t * sp * 2.4) % W, y2 = (i * 61 + s.t * (.9 + (i % 5) * .4)) % H; g.fillRect(x2 | 0, y2 | 0, i % 11 === 0 ? 2 : 1, i % 11 === 0 ? 2 : 1); }
+                g.globalAlpha = 1;
+            }
             /* first-person weapon, or Bmac's own hands when he is fighting unarmed */
-            if (armed()) drawViewModel(g); else drawFists(g);
+            if (!s.exec) { if (armed()) drawViewModel(g); else drawFists(g); }
             /* damage numbers rise off the body they hit */
             for (const f of s.float) { const q = R3.project(f.x, f.z, f.y); if (q && q[2] < 26) { g.globalAlpha = clamp(f.t / 16, 0, 1); fillText(g, String(f.v), q[0], q[1], f.c || '#ffd9a0', 7, 'center'); g.globalAlpha = 1; } }
             for (const t of tags) { fillText(g, t.text, t.x, t.y, t.color, 7, 'center'); if (t.bar != null) { g.fillStyle = '#263'; g.fillRect(t.x - 12, t.y + 3, 24, 3); g.fillStyle = '#5e8'; g.fillRect(t.x - 12, t.y + 3, 24 * clamp(t.bar, 0, 1), 3); } }
-            codHud(g);
-            if (s.brief > 0 || s.menu) menuScreen(g);
+            if (!s.exec && !cine) codHud(g);
+            if ((s.brief > 0 && !cine) || s.menu) menuScreen(g);
             end(g, s);
             return true;
         };
                 return { s, C, M, A_missions: A.MISSIONS, step(k) {
             if (s.status !== 'play') return;
             s.t = (s.t || 0) + 1;
+            /* the execution freezes the world: no AI, no input, just the camera and the blow */
+            if (s.exec) {
+                const X = s.exec; X.t++;
+                if (!X.hit && X.t >= X.dur * .45) {
+                    X.hit = 1; const e = X.e; e.hp = 0; e.hit = 10; e.flinch = 12; e.stun = 60; s.kills++;
+                    s.score += (C.execScore == null ? 250 : +C.execScore || 0);
+                    s.feed.push({ text: 'EXECUTION', t: 300 }); if (s.feed.length > 4) s.feed.shift();
+                    for (let i = 0; i < 14; i++) s.fx.push({ x: e.x, y: e.y, z: .7 + r() * .9, vx: (r() - .5) * .07, vy: (r() - .5) * .07, vz: .03 + r() * .05, t: 16 + (r() * 10 | 0), c: i % 3 ? '#c8402e' : '#ffd88a' });
+                    s.shake = 11; s.hitMarker = 10;
+                }
+                if (X.t >= X.dur) s.exec = null;
+                return;
+            }
             /* a pad fills the same keys a keyboard does, so the console layout works in every build */
             if (typeof navigator !== 'undefined' && navigator.getGamepads) A.pollPad(k);
             /* the start menu: the mission card before the fight (tabs readable, fire starts it) and Enter/Options during it */
@@ -2030,7 +2098,8 @@
                 else if (id === 'cross' || id === 'jab') { hand(W / 2 + 14 + pn * 46, H - 62 - pn * 8, 10); hand(W / 2 - 24, H - 46, 8); }
                 else { hand(W / 2 - 24, H - 46, 9); hand(W / 2 + 24, H - 46, 9); }
             }
-            codHud(g);
+            /* the flat fallback draws no establishing shot: it keeps the mission card where it always was */
+            if (!s.exec) codHud(g);
             if (s.brief > 0 || s.menu) menuScreen(g);
             end(g, s); } };
     };

@@ -33,6 +33,15 @@
 #define AUTOAIM 0.16f        /* radians either side of the facing the shots may bend to reach an enemy */
 #define SQUAD_REVIVE 70      /* ticks Bmac stands next to a downed squad mate to bring them back */
 
+/* ---- execution: Halo's assassination, Call of Duty's execution and Tekken's camera in one move.
+ * Trigger: the suplex command (1+2) while standing behind an unaware man, or over one who is already down.
+ * Bmac steps in behind him, the camera swings to a side angle, letterbox bars come in and the man is finished.
+ * Works with fists and with the energy sword; the boss is never executable. ---- */
+#define EXEC_TICKS 76        /* how long the cinematic runs, in 60 Hz ticks */
+#define EXEC_RANGE 1.95f     /* how close the man has to be, in world units */
+#define EXEC_SCORE 400       /* bonus for a finish, on top of the kill */
+#define EXEC_BEHIND 1.85f    /* radians his back has to be turned for a silent finish */
+
 /* ---- weapon feel and the unarmed view model (all read by the renderer) ---- */
 #define RECOIL_TICKS 6       /* frames the in-hand weapon kicks for after a shot */
 #define RECOIL_RISE 0.20f    /* how far the muzzle climbs at the peak of the kick */
@@ -135,9 +144,9 @@ static const CastDef CAST[C_COUNT] = {
 typedef struct { const char *name; int sky0[3], sky1[3], fog[3], floorA[3], floorB[3], wall[3], wallLow[3], crate[3], bag[3], accent[3], sun[3]; int burnt[3], fortA[3], fortB[3], rack[3], ember[3]; int sunx, suny; float fogk; } ThemeDef;
 static const ThemeDef THEMES[4] = {
     /* Cinder Row: a wildfire suburb. Dry gold grass, a smoke-orange sky, black house walls. */
-    { "CINDER ROW",  { 9, 8, 15 },  { 29, 20, 13 }, { 21, 17, 12 }, { 20, 17, 9 },  { 17, 14, 8 },  { 12, 10, 8 },  { 8, 7, 6 },    { 12, 10, 6 },  { 16, 14, 9 },  { 24, 9, 5 },   { 31, 25, 16 }, { 9, 7, 5 }, { 7, 11, 15 }, { 16, 7, 5 },  { 9, 10, 11 }, { 30, 14, 4 }, 215, 92, 0.0135f },
+    { "CINDER ROW",  { 9, 8, 15 },  { 31, 21, 11 }, { 23, 18, 12 }, { 20, 17, 9 },  { 17, 14, 8 },  { 12, 10, 8 },  { 8, 7, 6 },    { 12, 10, 6 },  { 16, 14, 9 },  { 24, 9, 5 },   { 31, 25, 16 }, { 9, 7, 5 }, { 7, 11, 15 }, { 16, 7, 5 },  { 9, 10, 11 }, { 30, 14, 4 }, 215, 92, 0.0135f },
     /* Dark Site: the gutted data centre under smoke. */
-    { "DARK SITE",   { 5, 6, 8 },   { 15, 14, 12 }, { 11, 11, 10 }, { 18, 16, 9 },  { 15, 13, 8 },  { 10, 11, 11 }, { 7, 8, 8 },    { 10, 8, 6 },   { 14, 13, 10 }, { 9, 13, 18 },  { 22, 22, 20 }, { 8, 8, 8 }, { 7, 11, 15 }, { 16, 7, 5 },  { 8, 10, 12 }, { 27, 12, 4 }, 70, 50, 0.0160f },
+    { "DARK SITE",   { 4, 6, 10 },  { 15, 15, 14 }, { 10, 12, 14 }, { 18, 16, 9 },  { 15, 13, 8 },  { 10, 11, 11 }, { 7, 8, 8 },    { 10, 8, 6 },   { 14, 13, 10 }, { 9, 13, 18 },  { 22, 22, 20 }, { 8, 8, 8 }, { 7, 11, 15 }, { 16, 7, 5 },  { 8, 10, 12 }, { 27, 12, 4 }, 70, 50, 0.0160f },
     /* Company Store: dusk over the fortified market, both factions' colours on the barricades. */
     { "COMPANY STORE", { 7, 6, 11 }, { 21, 15, 12 }, { 16, 13, 10 }, { 19, 16, 8 },  { 16, 13, 7 },  { 12, 11, 9 },  { 8, 8, 6 },    { 11, 9, 6 },   { 15, 13, 9 },  { 10, 11, 16 }, { 27, 18, 11 }, { 9, 7, 5 }, { 6, 10, 15 }, { 17, 7, 4 },  { 9, 10, 11 }, { 29, 13, 4 }, 240, 40, 0.0145f },
     /* Fort Kane: sunset at the freeway fort, Kane's red barricades against the gold hills. */

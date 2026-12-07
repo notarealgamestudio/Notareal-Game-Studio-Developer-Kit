@@ -198,7 +198,7 @@ static int p_recoil;                 /* ticks the in-hand weapon is still kickin
 static int p_burst, p_burstcd, p_heat, p_over, p_zoom, p_block, p_reload_anim;
 /* ---- the execution: a short cinematic finish (see EXEC_* in bm_data.h) ---- */
 enum { EXEC_STAND, EXEC_WALL, EXEC_GROUND, EXEC_AIR };
-static int p_exec, p_execT, p_execI, p_execK; static float p_execYaw;
+static int p_exec, p_execT, p_execI, p_execK, p_execHold, g_slowmo; static float p_execYaw;
 static int g_hitmark, g_comboT, g_combohits, g_blockT; static char g_feed[2][30]; static int g_feedT[2]; static int g_feedn;
 static int g_ticks, g_area, g_msgt, g_done, g_doneT, g_firstkill, g_lowhp, g_boss_intro, g_ruizdown, g_shots, g_hits; static const char *g_msg = ""; static int g_msgcol; static int g_bannerT; static char g_banner[48];
 static int g_god, g_allkilled, mi_cur;
@@ -258,7 +258,7 @@ static void start_mission(int mi)
     p_burst = 0; p_burstcd = 0; p_heat = 0; p_over = 0; p_zoom = 0; p_block = 0; g_hitmark = 0; g_comboT = 0; g_combohits = 0; g_blockT = 0; g_feedn = 0; memset(pj, 0, sizeof pj); memset(g_feed, 0, sizeof g_feed); g_feedT[0] = g_feedT[1] = 0;
     memset(p_mag, 0, sizeof p_mag); memset(p_res, 0, sizeof p_res); p_reload = 0; p_firecd = 0; p_sprint = 0; p_sprintcd = 0; p_intel = 0; p_kills = 0; p_mt = 0; p_cw = 0; p_combo = 0; p_hurt = 0; p_flash = 0; p_dead = 0; p_dryload = 0;
     g_ticks = 0; g_area = -1; g_msgt = 0; g_done = 0; g_doneT = 0; g_firstkill = 0; g_lowhp = 0; g_boss_intro = 0; g_ruizdown = 0; g_shots = 0; g_hits = 0; g_allkilled = 0; obj_active = 0; g_bannerT = 0;
-    p_exec = 0; p_execT = 0; p_execI = -1; p_execK = EXEC_STAND; p_execYaw = 0;
+    p_exec = 0; p_execT = 0; p_execI = -1; p_execK = EXEC_STAND; p_execYaw = 0; p_execHold = 0; g_slowmo = 0;
     for (int a2 = 0; a2 < ASH_N; a2++) ash_reset(a2, 1);
     exit_x = (N - 2.5f) * CELL; exit_z = (N - 2.5f) * CELL;
     for (int k = 0; k < 2; k++) { al[k].x = p_x - 1.2f - k * 1.0f; al[k].z = p_z + 0.6f - k * 1.4f; al[k].yaw = 0.78f; al[k].hp = 60; al[k].st = 0; al[k].t = 0; al[k].cd = 10 + k * 5; al[k].rev = 0; al[k].who = C_RUIZ + k; al[k].ph = 0; al[k].walk = 0; al[k].pose = 0; }
@@ -575,6 +575,15 @@ static int exec_bonus(int k)
 {
     return k == EXEC_AIR ? EXEC_SCORE_AIR : k == EXEC_GROUND ? EXEC_SCORE_GROUND : k == EXEC_WALL ? EXEC_SCORE_WALL : EXEC_SCORE;
 }
+/* one impact sound per setup, built from the two square voices and the noise voice: the thud of a body into
+ * concrete and the rubble after it, a knee and a stomp into the floor, the long drop into a slam, a sharp snap. */
+static void exec_sound(int k)
+{
+    if (k == EXEC_WALL) { h_shot(1); h_blip(80, 0); h_blip(30, 1); }
+    else if (k == EXEC_GROUND) { h_shot(1); h_blip(55, 0); }
+    else if (k == EXEC_AIR) { h_shot(1); h_blip(150, 0); h_blip(45, 1); }
+    else { h_blip(1000, 0); h_shot(0); }
+}
 /* which finish this man has earned: airborne first, then already down, then a wall in front of him */
 static int exec_kind(int i)
 {
@@ -607,7 +616,10 @@ static void start_exec(int i)
 static void exec_update(void)
 {
     if (p_execT >= EXEC_TICKS || p_execI < 0 || p_execI >= nen) { p_exec = 0; p_execT = 0; return; }
-    En *e = &en[p_execI]; p_execT++;
+    En *e = &en[p_execI];
+    /* the slow-motion beat: the picture holds on the impact frame while the sparks crawl, then the shot resumes */
+    if (p_execHold > 0) { p_execHold--; return; }
+    p_execT++;
     if (e->st != ES_DEAD)
     {
         /* each setup runs its own little piece of business before the blow */
@@ -623,7 +635,8 @@ static void exec_update(void)
             else if (p_execK == EXEC_GROUND) sparks(e->x, 0.35f, e->z, 12, 18, 5, 5);
             sparks(e->x, 1.15f, e->z, 10, 26, 4, 4);
             if (p_wep == W_SWORD) sparks(e->x, 1.3f, e->z, 5, 10, 30, 31);
-            hit_enemy(e, 999.0f * mult, 0, 0, 0, 0); p_score += exec_bonus(p_execK); g_hitmark = 14; h_shot(1);
+            hit_enemy(e, 999.0f * mult, 0, 0, 0, 0); p_score += exec_bonus(p_execK); g_hitmark = 14;
+            exec_sound(p_execK); p_execHold = EXEC_SLOW; g_slowmo = EXEC_SLOW;
         }
     }
 }
@@ -763,7 +776,9 @@ static void effects_update(void)
     /* embers off the fire in the rubble (fx RNG only: cosmetics never move the gameplay RNG) */
     if (g_burnX >= 0 && (g_ticks % 8) == 0)
         add_pt(g_burnX + (fx_rnd() - 0.5f) * 0.5f, 0.95f, g_burnZ + (fx_rnd() - 0.5f) * 0.5f, (fx_rnd() - 0.5f) * 0.006f, 0.012f + fx_rnd() * 0.01f, (fx_rnd() - 0.5f) * 0.006f, 46, 31, 14 + fx_rndi(9), 3, 0.016f + fx_rnd() * 0.012f);
-    for (int i = 0; i < 80; i++) if (pt[i].t > 0) { pt[i].x += pt[i].vx; pt[i].y += pt[i].vy; pt[i].z += pt[i].vz; pt[i].vy -= 0.006f; if (pt[i].y < 0.04f) { pt[i].y = 0.04f; pt[i].vy = 0; pt[i].vx *= 0.8f; pt[i].vz *= 0.8f; } pt[i].t--; }
+            /* during the slow-motion beat the sparks move at a third of their speed instead of freezing */
+        int slow = g_slowmo > 0; if (slow) g_slowmo--;
+        if (!slow || (g_ticks % 3) == 0) for (int i = 0; i < 80; i++) if (pt[i].t > 0) { pt[i].x += pt[i].vx; pt[i].y += pt[i].vy; pt[i].z += pt[i].vz; pt[i].vy -= 0.006f; if (pt[i].y < 0.04f) { pt[i].y = 0.04f; pt[i].vy = 0; pt[i].vx *= 0.8f; pt[i].vz *= 0.8f; } pt[i].t--; }
     for (int i = 0; i < 12; i++) if (tr[i].t > 0) tr[i].t--;
     for (int i = 0; i < 8; i++) if (gr[i].t > 0)
     {

@@ -21,7 +21,7 @@
         memory: { title: 'Pair Up', pairs: 8, cols: 4, tries: 20, color: '#4ae87a', color2: '#f58a42' },
         sim: { title: 'Little Town', w: 16, h: 12, cash: 600, goalPop: 120, color: '#4ae87a', color2: '#f5c542' },
         paint: { title: 'Color Me', picture: 'house', color: '#ff7aa8', color2: '#4ae8ff' },
-        military: { title: 'Task Force', mode: 'campaign', mission: 0, rounds: 10, health: 100, shield: 60, ability: 'sprint', abilityPower: 100, killstreaks: 1, streakEase: 100, perks: [], comboWindow: 26, comboScale: .2, juggleBonus: 1.6, swordLunge: 1, hitScore: 10, killScore: 100, comboScore: 15, animSpeed: 1, viewRecoil: 1, hitStop: 1, executions: 1, execScore: 250, execScoreWall: 350, execScoreGround: 300, execScoreAir: 400, execTicks: 76, execWall: 1, execGround: 1, execAir: 1, ash: 1, color: '#7d8a5e', color2: '#d8b25a' },
+        military: { title: 'Task Force', mode: 'campaign', mission: 0, rounds: 10, health: 100, shield: 60, ability: 'sprint', abilityPower: 100, killstreaks: 1, streakEase: 100, perks: [], comboWindow: 26, comboScale: .2, juggleBonus: 1.6, swordLunge: 1, hitScore: 10, killScore: 100, comboScore: 15, animSpeed: 1, viewRecoil: 1, hitStop: 1, executions: 1, execScore: 250, execScoreWall: 350, execScoreGround: 300, execScoreAir: 400, execTicks: 76, execSlow: 16, execWall: 1, execGround: 1, execAir: 1, ash: 1, color: '#7d8a5e', color2: '#d8b25a' },
         craft: { title: 'Friendship Bracelets', threads: 5, rows: 6, perDay: 4, days: 14, cash: 40, rent: 30, goalCash: 1200, color: '#e84a8a', color2: '#f5c542' },
         hoops: { title: 'Hoop Shot', seconds: 60, goal: 12, meterSpeed: 2.2, color: '#f58a42', color2: '#ffffff' },
         combat: { title: 'Scrap Run', laps: 2, rivals: 5, hp: 100, rivalHp: 30, missiles: 3, mines: 2, gunDamage: 4, missileDamage: 18, mineDamage: 22, maxSpeed: 150, curves: 2, timeLimit: 150, difficulty: 1, color: '#4ae8ff', color2: '#ff5a5a' },
@@ -1095,6 +1095,23 @@
         /* ---- the signature finish: Halo's assassination, Call of Duty's execution and Tekken's camera in one move.
          * 1+2 over a man still reeling from a combo (stunned, launched or flinching) stops the fight, swings the camera
          * to a side angle with letterbox and grain, and kills him - the shot the game is meant to be remembered by. */
+        /* ---- the impact beat: the blow lands in slow motion, with its own hit sound per setup ------------------
+         * Four short sounds synthesised in the browser (silent in node and in the tests, no sample bank needed). */
+        const AU = (() => {
+            const AC = (typeof AudioContext !== 'undefined' && AudioContext) || (typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext)) || null;
+            let ac = null;
+            const ctx = () => { if (!AC) return null; try { if (!ac) ac = new AC(); if (ac.state === 'suspended') ac.resume(); } catch (e) { return null; } return ac; };
+            const burst = (dur, cut, vol) => { const a = ctx(); if (!a) return; const n = Math.max(1, (a.sampleRate * dur) | 0), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); let y = 0; for (let i = 0; i < n; i++) { y += (Math.random() * 2 - 1 - y) * cut; const e = 1 - i / n; d[i] = y * e * e * vol; } const s2 = a.createBufferSource(), g2 = a.createGain(); s2.buffer = b; s2.connect(g2); g2.connect(a.destination); s2.start(); };
+            const tone = (h0, h1, dur, vol) => { const a = ctx(); if (!a) return; const o2 = a.createOscillator(), g2 = a.createGain(), t0 = a.currentTime; o2.type = 'square'; o2.frequency.setValueAtTime(h0, t0); o2.frequency.exponentialRampToValueAtTime(Math.max(20, h1), t0 + dur); g2.gain.setValueAtTime(vol, t0); g2.gain.exponentialRampToValueAtTime(.0001, t0 + dur); o2.connect(g2); g2.connect(a.destination); o2.start(t0); o2.stop(t0 + dur + .02); };
+            return { burst, tone };
+        })();
+        const execImpact = kind => {
+            if (kind === 'wall') { AU.burst(.3, .12, .8); AU.tone(95, 42, .22, .18); AU.burst(.16, .5, .3); }       /* body into concrete, rubble after */
+            else if (kind === 'ground') { AU.burst(.22, .09, .7); AU.tone(70, 36, .26, .2); }                       /* a knee and a stomp into the floor */
+            else if (kind === 'air') { AU.burst(.34, .16, .9); AU.tone(190, 40, .3, .18); }                         /* the long fall into the slam */
+            else { AU.tone(1200, 700, .06, .14); AU.burst(.1, .7, .45); }                                          /* a sharp snap in the quiet */
+            return kind;
+        };
         /* the finish reads off how the man was put there: caught in the air, already on the floor, shoved into a wall,
          * or dropped quietly from behind. Each variant has its own camera, pose, caption and bonus. */
         const execKind = e => {
@@ -1843,11 +1860,20 @@
             s.t = (s.t || 0) + 1;
             /* the execution freezes the world: no AI, no input, just the camera and the blow */
             if (s.exec) {
-                const X = s.exec; X.t++;
+                const X = s.exec;
+                /* slow motion: time holds on the impact frame while the sparks crawl, then the beat releases */
+                if (X.hold > 0) {
+                    X.hold--;
+                    if (X.hold % 3 === 0) { for (const p of s.fx) { p.x += p.vx * .3; p.y += p.vy * .3; p.z += p.vz * .3; p.vz -= .0036; p.t--; } s.fx = s.fx.filter(p => p.t > 0); }
+                    return;
+                }
+                X.t++;
                 if (!X.hit && X.t >= X.dur * .45) {
                     X.hit = 1; const e = X.e; e.hp = 0; e.hit = 10; e.flinch = 12; e.stun = 60; s.kills++;
                     if (X.kind === 'air') { e.air = 0; e.crouch = 0; }   /* driven out of the air and into the floor */
                     s.score += X.score;
+                    X.hold = Math.max(0, (C.execSlow == null ? 16 : +C.execSlow | 0));
+                    X.sound = execImpact(X.kind);
                     s.feed.push({ text: X.name, t: 300 }); if (s.feed.length > 4) s.feed.shift();
                     const ec = X.kind === 'wall' ? '#c8b48a' : X.kind === 'ground' ? '#b8a882' : X.kind === 'air' ? '#ffd88a' : '#c8402e';
                     const ez = X.kind === 'ground' ? .3 : X.kind === 'air' ? .25 : .7;

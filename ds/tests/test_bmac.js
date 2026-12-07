@@ -689,18 +689,25 @@ t('the finish changes with how the man went down: air catch, ground finish, wall
         const before = s.score; g.step({ z: true, x: true });
         const picked = s.exec && s.exec.kind;
         g.draw(ctx());
-        for (let i = 0; i < 100; i++) g.step({});
-        return { picked, dead: e.hp <= 0, paid: s.score - before, name: s.exec ? s.exec.name : (g.s.feed || []).map(f => f.text).join() };
+        /* hold the picture at the blow: the slow-motion beat and the sound cue it fired */
+        let hold = 0, sound = null, frozen = false;
+        for (let i = 0; i < 80 && s.exec && !s.exec.hit; i++) g.step({});
+        if (s.exec) { hold = s.exec.hold; sound = s.exec.sound; const t0 = s.exec.t; g.step({}); g.step({}); frozen = !s.exec || s.exec.t === t0; }
+        for (let i = 0; i < 140; i++) g.step({});
+        return { picked, dead: e.hp <= 0, paid: s.score - before, hold, sound, frozen, name: s.exec ? s.exec.name : (g.s.feed || []).map(f => f.text).join() };
     };
     const air = run('air', e => { e.air = 30; e.airMax = 30; e.stun = 0; e.flinch = 0; }, 11);
     ok(air.picked === 'air', 'a man still in the air gets the air catch, got ' + air.picked);
     ok(air.dead && air.paid >= A.DEFAULTS.military.execScoreAir, 'the air catch kills and pays its bonus, got +' + air.paid);
+    ok(air.hold > 0 && air.frozen, 'the blow holds the picture in slow motion, hold ' + air.hold);
+    ok(air.sound === 'air', 'the air catch fires its own impact sound, got ' + air.sound);
     const ground = run('ground', e => { e.air = 0; e.stun = 45; e.down = 34; e.crouch = 0; }, 12);
     ok(ground.picked === 'ground', 'a man on the floor gets the ground finish, got ' + ground.picked);
+    ok(ground.sound === 'ground' && ground.hold > 0 && ground.frozen, 'the ground finish has its own impact sound and slow-motion beat');
     ok(ground.dead && ground.paid >= A.DEFAULTS.military.execScoreGround, 'the ground finish kills and pays its bonus, got +' + ground.paid);
     /* a wall one step in front of him: find a free spot with a blocked cell to its east, stand west of the man */
     const w = A.military({ mode: 'campaign', mission: 0 }, { seed: 13 }), ws = w.s;
-    let spot = null;
+    let spot = null, wallSound = null;
     for (let x = 2; x < 70 && !spot; x++) for (let y = 2; y < 70 && !spot; y++)
         if (!w.wall(x + .5, y + .5) && w.wall(x + 1.8, y + .5)) spot = [x + .5, y + .5];
     ok(!!spot, 'the map has a wall to slam a man into');
@@ -710,7 +717,19 @@ t('the finish changes with how the man went down: air catch, ground finish, wall
         w.step({ z: true, x: true });
         ok(ws.exec && ws.exec.kind === 'wall', 'a wall in front of him gives the wall slam, got ' + (ws.exec && ws.exec.kind));
         w.draw(ctx());
+        for (let i = 0; i < 80 && ws.exec && !ws.exec.hit; i++) w.step({});
+        wallSound = ws.exec && ws.exec.sound;
+        ok(ws.exec && wallSound === 'wall' && ws.exec.hold > 0, 'the wall slam has its own impact sound and beat, got ' + wallSound);
     }
+    const stand = run('stand', e => { e.air = 0; e.stun = 20; e.down = 0; e.flinch = 8; }, 15);
+    ok(stand.picked === 'stand' && stand.sound === 'stand', 'a man reeling in the open gets the plain drop and its snap, got ' + stand.picked + '/' + stand.sound);
+    ok(new Set([air.sound, ground.sound, stand.sound, wallSound]).size === 4, 'each setup fires a different impact sound: ' + [air.sound, ground.sound, wallSound, stand.sound].join(','));
+    /* the slow-mo beat is a setting: 0 plays the blow at full speed */
+    const fast = A.military({ mode: 'campaign', mission: 0, execSlow: 0 }, { seed: 16 }), fs = fast.s, fe = fs.en.find(q => q.type !== 'boss');
+    fe.x = fs.x + .8; fe.y = fs.y; fe.hp = 6; fe.stun = 40; fe.air = 0;
+    fast.step({ z: true, x: true });
+    for (let i = 0; i < 60 && fs.exec && !fs.exec.hit; i++) fast.step({});
+    ok(!fs.exec || fs.exec.hold === 0, 'execSlow: 0 skips the beat, got ' + (fs.exec && fs.exec.hold));
     /* switching a variant off in the Arcade tab falls back to the silent drop, it does not refuse the finish */
     const off = A.military({ mode: 'campaign', mission: 0, execAir: 0 }, { seed: 14 }), os = off.s, oe = os.en.find(q => q.type !== 'boss');
     oe.x = os.x + .8; oe.y = os.y; oe.hp = 6; oe.air = 30; oe.airMax = 30;

@@ -50,6 +50,7 @@
 #define EXEC_SCORE_AIR 700
 #define EXEC_SCORE_GROUND 500
 #define EXEC_SCORE_WALL 550
+#define EXEC_SLOW 18         /* ticks the picture holds on the impact, the slow-motion beat on the blow */
 #define EXEC_ALLOW_AIR 1
 #define EXEC_ALLOW_GROUND 1
 #define EXEC_ALLOW_WALL 1

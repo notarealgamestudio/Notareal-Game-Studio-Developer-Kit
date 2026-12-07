@@ -397,7 +397,7 @@ int main(void)
                 CK(q->st == PED_CROSS, "with the street clear they cross (state %d)", q->st);
             }
         }
-        /* a corner turns them onto the other side of the block */
+        /* a corner turns them onto the other side of the block - once per arrival, then they walk away */
         {
             lone_ped(700.0f, 615.0f);
             R_PED_TURN = 100;
@@ -405,11 +405,26 @@ int main(void)
                 Ped *q = &PED[0];
                 memset(q, 0, sizeof *q);
                 q->x = 675.0f; q->z = 615.0f; q->axis = 0; q->dir = 1; q->lane = 61;
-                q->st = PED_WALK; q->walk = 1.0f;
+                q->st = PED_WALK; q->walk = 1.0f; q->cci = -9999; q->ccj = -9999;
                 tick(); G_pressed = 0;
                 printf("street: corner turn -> axis %d lane %d dir %d\n", q->axis, q->lane, q->dir);
                 CK(q->axis == 1 && q->lane == 67 && q->dir == 1,
                     "a corner turns the crowd onto the other side of the block (axis %d, lane %d, dir %d)", q->axis, q->lane, q->dir);
+                /* the rule is 100%: if the roll repeated every tick inside the corner cell they would flip back and
+                 * forth in place. They must hold the heading until they have walked out of that cell. */
+                {
+                    int ax = q->axis, ln = q->lane, dr = q->dir, flips = 0, ticks = 0;
+                    float z0 = q->z;
+                    while (cell_i(q->x) == 67 && cell_j(q->z) == 61 && ticks < 600) {
+                        tick(); G_pressed = 0; ticks++;
+                        if (q->axis != ax || q->lane != ln || q->dir != dr) flips++;
+                    }
+                    printf("street: left the corner after %d ticks, %d flips, now at %.1f,%.1f axis %d dir %d\n",
+                           ticks, flips, (double)q->x, (double)q->z, q->axis, q->dir);
+                    CK(flips == 0, "leaving a corner they keep walking instead of turning again (%d flips)", flips);
+                    CK(cell_i(q->x) == 67 && cell_j(q->z) == 62 && q->z > z0 + 4.0f,
+                        "and do walk out of the corner cell (z %.1f -> %.1f, cell %d)", (double)z0, (double)q->z, cell_j(q->z));
+                }
             }
         }
         /* a car at speed runs someone over, and the city counts it */

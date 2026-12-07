@@ -68,7 +68,9 @@ Open the studio, tab **🚗 Richmond 64**:
   while you drive).
 - **Rules** — the crowd: how many people walk, their speed, and the heat a person is worth; plus **Heat per wanted
   star**, which sets how hot the five stars get. The last three street numbers are how the crowd uses the road:
-  **Crowd corner turns (%)** (how often someone turns onto the other side of the block instead of walking on),
+  **Crowd corner turns (%)** (the chance, rolled once per corner arrival, that someone turns onto the other side
+  of the block instead of walking on — a pedestrian that has made its decision for a corner cell keeps walking
+  until it has left that cell, so the number is a probability per corner, not per tick),
   **Crossing: gap in traffic (m)** (how far down the cross street they look before stepping off the kerb) and
   **Crossing: kerb patience (s)** (how long they will wait before crossing anyway).
 - **⬇ Export Richmond 64 ROM** — patches your game into the studio's copy of the ROM and downloads a `.z64`.

@@ -355,7 +355,7 @@ typedef struct { float x, z, hdg, tr, v, steer, y, pitch, roll, slip, skid, spd;
 typedef struct { float x, z, hdg, v; int axis, lane, dir, body, on, hp, dead_t; float imp; } Traffic;
 typedef struct { float x, z, hdg, v; int on, hp, flash, stuck, ramcd, dead_t; } Cop;
 typedef struct { float x, z, y, hdg, ph, walk, hp, kx, kz, fall; int type, st, t, cd, flash, tele, pose; } Enemy;
-typedef struct { float x, z, hdg, ph, walk, tx, tz; int axis, dir, lane, cast, st, t, cd; } Ped;
+typedef struct { float x, z, hdg, ph, walk, tx, tz; int axis, dir, lane, cast, st, t, cci, ccj; } Ped;
 enum { PED_NONE, PED_WALK, PED_WAIT, PED_CROSS, PED_FLEE, PED_DOWN };   /* WAIT: at the kerb, CROSS: in the road */
 enum { ES_IDLE, ES_ALERT, ES_DOWN, ES_DEAD };
 typedef struct { float x, y, z, vx, vy, vz; int t; unsigned char r, g, b; float s; } Pt;
@@ -864,7 +864,8 @@ static void ped_place(Ped *p, int near)
         p->x = ox; p->z = oz; p->axis = axis; p->dir = dir; p->lane = lane;
         p->hdg = axis == 0 ? (dir > 0 ? 1.5707963f : -1.5707963f) : (dir > 0 ? 0.0f : 3.1415927f);
         p->ph = rndf2() * 6.0f; p->walk = 1.0f; p->cast = cast_crowd(); p->st = PED_WALK; p->t = 0;
-        p->cd = 0; p->tx = p->x; p->tz = p->z;
+        p->tx = p->x; p->tz = p->z;
+        p->cci = -9999; p->ccj = -9999;            /* no corner decision owed for this arrival yet */
         return;
     }
     p->st = PED_NONE;
@@ -940,7 +941,6 @@ static void ped_tick(void)
             if (--p->t <= 0) ped_place(p, 0);
             continue;
         }
-        if (p->cd > 0) p->cd--;
         int ci = cell_i(p->x), cj = cell_j(p->z);
 
         /* at the kerb: look down the cross street for a gap in the traffic, then walk over */
@@ -960,7 +960,7 @@ static void ped_tick(void)
         if (p->st == PED_CROSS) {
             float cx = p->tx - p->x, cz = p->tz - p->z;
             float cd = f_sqrt(cx * cx + cz * cz);
-            if (cd < 0.5f) { p->x = p->tx; p->z = p->tz; p->st = PED_WALK; p->cd = 45; p->walk = 1.0f; }
+            if (cd < 0.5f) { p->x = p->tx; p->z = p->tz; p->st = PED_WALK; p->walk = 1.0f; }
             else {
                 float cs = spd * (ped_traffic(p->x, p->z, p->axis, p->dir, gap) ? 1.9f : 1.2f);
                 city_move(&p->x, &p->z, cx / cd * cs * dt, cz / cd * cs * dt, 0.34f);
@@ -970,16 +970,21 @@ static void ped_tick(void)
             continue;
         }
 
-        /* on the sidewalk: a corner is a chance to turn onto the other side of the block */
+        /* on the sidewalk: a corner is a chance to turn onto the other side of the block. The corner cell is ten
+         * metres across, so the roll is made once per arrival - `cci`/`ccj` remember the corner already decided -
+         * not every tick it takes to walk through it, or a pedestrian would flip back and forth in place. */
         {
             int mi = ped_mod(ci), mj = ped_mod(cj);
             int corner = (mi == 1 || mi == BLOCK_PERIOD - 1) && (mj == 1 || mj == BLOCK_PERIOD - 1);
-            if (corner && p->cd <= 0 && rndi(100) < turn_pct) {
-                float away = ped_away(p->axis, p->lane);   /* into the block, away from the street just left */
-                p->axis = 1 - p->axis;
-                p->lane = p->axis == 0 ? cj : ci;
-                p->dir = away > 0.0f ? 1 : -1;
-                p->cd = 70 + rndi(70);
+            if (!corner) { p->cci = -9999; p->ccj = -9999; }        /* out of it: the next arrival is a new decision */
+            else if (p->cci != ci || p->ccj != cj) {
+                p->cci = ci; p->ccj = cj;
+                if (rndi(100) < turn_pct) {
+                    float away = ped_away(p->axis, p->lane);   /* into the block, away from the street just left */
+                    p->axis = 1 - p->axis;
+                    p->lane = p->axis == 0 ? cj : ci;
+                    p->dir = away > 0.0f ? 1 : -1;
+                }
             }
         }
 

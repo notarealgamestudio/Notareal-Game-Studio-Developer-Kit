@@ -1403,7 +1403,7 @@ static int skate_game(void)
             if (gtype >= 5) {                                           /* lip trick: hold the balance; A, or the time running out, drops in */
                 if ((kd & KEY_Y) && !hp_done) { hp_done = 1; add_trick("HANDPLANT", 300); }
                 if (fabsf(gbal) > 1) bail();
-                else if ((kd & KEY_A) || stall_t >= 120) { grind = -1; air = 1; vert = 1; vturn_done = 1; air_t = 0; vy = 0.03f; spin = 0; spd = 0.09f; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; sz = sz > 0 ? 13.9f : -13.9f; vz_air = sz > 0 ? -0.02f : 0.02f; add_trick("DROP IN", 120); }
+                else if ((kd & KEY_A) || stall_t >= 120) { grind = -1; air = 1; vert = 1; vturn_done = 1; air_t = 0; vy = 0.03f; spin = 0; spd = 0.09f; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; sz = sz > 0 ? AZ - 2.3f : -(AZ - 2.3f); vz_air = sz > 0 ? -0.02f : 0.02f; add_trick("DROP IN", 120); }
             }
             else if (fabsf(gbal) > 1) bail();
             else if (t < 0 || t > 1 || (kd & KEY_A)) {
@@ -1544,9 +1544,9 @@ static int skate_game(void)
                 sx = nx; sz = nz;
                 if (!air && !bail_t && grind < 0 && in_pit(sx, sz)) { bail(); say("FELL IN THE GAP!"); }
                 if (sx < -(AX - 1.2f)) sx = -(AX - 1.2f); if (sx > AX - 1.2f) sx = AX - 1.2f;
-                if (sz < -15.0f) sz = -15.0f; if (sz > 15.0f) sz = 15.0f;
+                { float zl = AZ - 1.2f; if (sz < -zl) sz = -zl; if (sz > zl) sz = zl; }   /* the arena's own edge: a fixed +-15 m walled off everything past it on the enlarged levels (and the vert lip) */
                 if (vert && !air) vert = 0;
-                if (air && vert && sy > 0 && fabsf(sz) < 12) vert = 0;
+                if (air && vert && sy > 0 && fabsf(sz) < (PK->qh > 0 ? AZ - 4.2f : 12.0f)) vert = 0;
             }
         }
         for (int i = 0; i < 7; i++) if (!((letters >> i) & 1)) {

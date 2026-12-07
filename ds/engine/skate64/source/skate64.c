@@ -467,6 +467,7 @@ static void build_park(void)
 static float lastrise;
 static float sx, sz, sy, vy, yaw, yawvis, spd, camyaw, spin, gbal, gvel, gpos, mbal, mvel, bs;
 static int air, grind = -1, gtype, gdir, bail_t, manual, special, score, combo_pts, combo_n, timer, letters, did_gap, msg_t, best_combo, best_grind, best_manual, gframes, mframes, crouch, grab, over_obs, air_t, finished;
+static int vert, vturn_done; static float vz_air;      /* vert: a real quarter-pipe air - out over the lip, hang, turn at the apex, drop back in */
 static char combo_str[64], msg[40];
 static const char *LWORD = "SKATERS";
 
@@ -510,15 +511,17 @@ static void bank(void)
 static void bail(void)
 {
     h_shot(1); h_blip(110, 0);
-    bail_t = 60; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; manual = 0; grab = 0; air = 0; vy = 0; special = special * 2 / 3; gframes = mframes = 0; say("BAIL!");
+    bail_t = 60; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; manual = 0; grab = 0; air = 0; vert = 0; vy = 0; special = special * 2 / 3; gframes = mframes = 0; say("BAIL!");
 }
 static void land(void)
 {
+    int fromvert = vert, ah = air_t; vert = 0;
     air = 0; vy = 0; h_shot(0);
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
     if (sp > 55) { bail(); return; }
     int half = (int)((fabsf(spin) + 55) / 180);
     if (half) { char b[16]; sprintf(b, "%d SPIN", half * 180); add_trick(b, half * 150); }
+    if (fromvert && ah > 22) add_trick(ah > 44 ? "BIG AIR" : "VERT AIR", ah * 4);
     spin = 0; bank();
 }
 static const char *GRIND_N[5] = { "50-50", "NOSEGRIND", "5-0 GRIND", "BOARDSLIDE", "NOSESLIDE" };
@@ -533,7 +536,7 @@ static int try_grind(unsigned kh, int dirx)                    // snap to the ne
         if (t < 0 || t > 1) continue;
         float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz;
         if (px * px + pz * pz < 1.8f && sy > r->h - 0.9f && sy < r->h + 1.6f) {
-            grind = i; gpos = t * len; gbal = 0; gvel = 0; grab = 0; air = 0; manual = 0; gframes = 0;
+            grind = i; gpos = t * len; gbal = 0; gvel = 0; grab = 0; air = 0; vert = 0; manual = 0; gframes = 0;
             gdir = (sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) >= 0 ? 1 : -1;
             yaw = atan2f(rx * gdir, rz * gdir) * DEG; yawvis = yaw;
             gtype = (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? 2 : dirx ? 3 : 0;
@@ -557,7 +560,7 @@ static void reset_run(void)
     nrl = 0; for (int i = 0; i < PK->nrail && nrl < 8; i++) rl[nrl++] = PK->rail[i];
     if (PK->qh > 0) { rl[nrl++] = (Rail){ -AX + 0.2f, -(AZ - 2.2f), AX - 0.2f, -(AZ - 2.2f), PK->qh + 0.05f, 2 }; rl[nrl++] = (Rail){ -AX + 0.2f, AZ - 2.2f, AX - 0.2f, AZ - 2.2f, PK->qh + 0.05f, 2 }; }
     AX = PK->ax > 0 ? PK->ax : 18.2f; AZ = PK->az > 0 ? PK->az : 16.2f;
-    lastrise = 0; sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
+    lastrise = 0; sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
     score = combo_pts = combo_n = special = letters = did_gap = 0; combo_str[0] = 0; msg_t = 0; timer = CF.seconds * 60;
     best_combo = best_grind = best_manual = gframes = mframes = 0; spin = gbal = gvel = gpos = mbal = mvel = bs = 0; finished = 0; crouch = 0;
     build_park(); say("GO SKATE!");
@@ -608,7 +611,13 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
             if (kh & KEY_DOWN) spd -= 0.006f; else if (spd < CF.cap && !onramp) spd += 0.0045f;
             if (spd < 0) spd = 0;
             crouch = (kh & KEY_A) != 0;
-            if (onramp) spd -= 0.0025f;
+            if (onramp) {                                       /* gravity on the transition: climbing sheds speed, rolling down gains it, crouching pumps it */
+                float up = cosf(yaw / DEG) * (sz < 0 ? -1.0f : 1.0f), sl = fabsf(gz); if (sl > 1.2f) sl = 1.2f;
+                float fu = fabsf(up) + 0.3f; if (fu > 1) fu = 1;
+                spd += (up > 0 ? -1.0f : 1.0f) * (0.0012f + 0.0034f * sl) * fu;
+                if (crouch && up < 0) spd += 0.0025f;
+                if (spd > 0.22f) spd = 0.22f;
+            }
             if (onramp && spd < 0.012f) { yaw = sz > 0 ? 180 : 0; yawvis = yaw; spd = 0.05f; }
             if (ku & KEY_A) { h_shot(0); air = 1; air_t = 0; vy = CF.pop + spd * 0.09f; spin = 0; crouch = 0; add_trick("OLLIE", 10); }
             if ((kd & KEY_B) && spd > 0.04f) {                  // flat-ground flip: pop and flip together
@@ -635,7 +644,10 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
         air_t++; lastrise = 0;
         if (!grab) yaw -= dirx * 7;
         spin += dirx * 7;
-        vy -= CF.grav; sy += vy;
+        { float gr = CF.grav; if (vert) { gr = 0.0075f; if (fabsf(vy) < 0.04f) gr = 0.0045f; } vy -= gr; }   /* vert airs hang longer so there is time for a trick */
+        sy += vy;
+        if (vert && !vturn_done && vy <= 0) { float h0 = yaw - spin; yaw = 180 - h0 + spin; vturn_done = 1; if (spd < 0.07f) spd = 0.07f; }   /* apex: turn round, come back down into the ramp */
+        if (vert && vturn_done && spd < 0.13f) spd += 0.0015f;
         if (kd & KEY_B) {
             if ((kh & KEY_Y) && special >= 100) { add_trick("JABRONI DRIVER", 1000); special = 0; bs = 1080; }
             else if (fabsf(bs) < 1) {
@@ -656,6 +668,7 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
     float fx = sinf(yaw / DEG), fz = cosf(yaw / DEG);
     if (air) { fx = sinf((yaw - spin) / DEG); fz = cosf((yaw - spin) / DEG); }
     float nx = sx + fx * spd, nz = sz + fz * spd;
+    if (air && vert) { nx = sx + fx * spd * 0.4f; nz = sz + vz_air; vz_air -= (sz < 0 ? -1.0f : 1.0f) * 0.0009f; }   /* out over the lip, then back down into the transition */
     over_obs = 0;
     for (int oi = 0; oi < PK->nobs; oi++) {
         const Obst *o = &PK->obs[oi];
@@ -665,11 +678,18 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
     }
     if (nx < -(AX - 0.8f) || nx > AX - 0.8f) { yaw = -yaw; spin = -spin; nx = sx; spd *= 0.6f; }
     if (PK->qh <= 0 && fabsf(nz) >= AZ - 2.4f) { yaw = 180 - yaw; spin = -spin; nz = sz; spd *= 0.6f; }
-    if (PK->qh > 0 && fabsf(nz) >= AZ - 2.4f) {
-        if (air) { nz = sz; yaw = 180 - yaw; spin = -spin; }
-        else { air = 1; air_t = 0; vy = 0.1f + spd * 0.8f; spin = 0; sy = PK->qh; yaw = 180 - yaw; nz = nz > 0 ? AZ - 2.5f : -(AZ - 2.5f); spd *= 0.8f; }
+    if (PK->qh > 0) {   /* the lip: roll up and over it to launch; flying into the wall below it turns you round */
+        float az = fabsf(nz), sg = nz < 0 ? -1.0f : 1.0f;
+        if (az >= AZ - 1.3f) { nz = sg * (AZ - 1.3f); if (!air) spd *= 0.5f; }
+        if (!air && fabsf(sz) < AZ - 2.2f && az >= AZ - 2.2f) {
+            air = 1; air_t = 0; vert = 1; vturn_done = 0; sy = PK->qh; spin = 0; yawvis = yaw; nz = sg * (AZ - 2.22f);
+            vy = 0.075f + spd * 0.9f; if (vy > 0.2f) vy = 0.2f;
+            vz_air = sg * (0.012f + spd * 0.1f);
+        } else if (air && !vert && az >= AZ - 2.2f && sy < PK->qh - 0.2f) { nz = sg * (AZ - 2.25f); yaw = 180 - yaw; spin = -spin; spd *= 0.7f; }
     }
     sx = nx; sz = nz;
+    { float zl = AZ - 1.2f; if (sz < -zl) sz = -zl; if (sz > zl) sz = zl; }
+    if (air && vert && sy > 0 && fabsf(sz) < (PK->qh > 0 ? AZ - 4.2f : 12.0f)) vert = 0;
     for (int i = 0; i < 7; i++) if (!((letters >> i) & 1)) {
         float dx = PK->let[i][0] - sx, dz = PK->let[i][2] - sz, dy = PK->let[i][1] - (sy + 1.0f);
         if (dx * dx + dz * dz + dy * dy < 1.3f) { letters |= 1 << i; score += 500; h_blip(1500, 0); say("SKATER LETTER!"); }

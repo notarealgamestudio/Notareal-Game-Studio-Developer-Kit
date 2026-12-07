@@ -113,5 +113,9 @@ t('the panel places and recolours the landmark', (() => { const s = src('editor_
 t('the level plan draws the landmark', /the landmark, placed the way both engines place it/.test(src('editor_skatelevels.js')));
 t('the new editor file is in the bundle list', /editor_skatelevels\.js/.test(fs.readFileSync(path.join(__dirname, '..', 'editor', 'build_editor.py'), 'utf8')));
 t('the skate picker reads the project levels', /NRKit\.skateLevels\(P\)/.test(src('editor_templates.js')));
+/* regression: the enlarged levels (ax 38, az 34) were walled off by a fixed +-15 m clamp, and the N64 build had no real vert */
+t('DS skate clamps z to the arena, not a fixed 15 m', (() => { const c = fs.readFileSync(path.join(__dirname, '..', 'engine/skate3d/source/skate3d.c'), 'utf8'); return !/sz < -15\.0f/.test(c) && /AZ - 1\.2f/.test(c); })());
+t('N64 skate has vert (lip launch, apex turn, hang time)', (() => { const c = fs.readFileSync(path.join(__dirname, '..', 'engine/skate64/source/skate64.c'), 'utf8'); return /vturn_done/.test(c) && /vz_air/.test(c) && /0\.0075f/.test(c); })());
+t('the N64 template ROM is not older than its source', (() => { const d = path.join(__dirname, '..', 'engine/skate64'); return fs.statSync(path.join(d, 'nr_skate64_n64.z64')).mtimeMs >= fs.statSync(path.join(d, 'source/skate64.c')).mtimeMs - 5000; })());
 console.log('skate campaign levels: ' + ok + ' passed, ' + bad + ' failed');
 process.exit(bad ? 1 : 0);

@@ -797,18 +797,12 @@ static void hud(void)
     if (combo_n) { char cb[96]; snprintf(cb, sizeof cb, "%d x %d  %s", combo_pts, combo_n, combo_str); text(4, 208, cb, uc(120, 240, 130)); }
     else if (msg_t) text(4, 208, msg, wh);
     else if (grind >= 0 || manual) { int bb = 150 + (int)((grind >= 0 ? gbal : mbal) * 50); sprintf(b, "%s - BALANCE", grind >= 0 ? GRIND_N[gtype] : "MANUAL"); text(4, 208, b, wh); rect_(150, 209, 110, 5, uc(22, 24, 32)); rect_(bb - 2, 207, 4, 9, fabsf(grind >= 0 ? gbal : mbal) > 0.7f ? uc(250, 70, 70) : uc(80, 230, 120)); }
-    else text(4, 208, "A OLLIE  B TRICK  Z GRIND  C-DOWN MANUAL  C-UP GRAB  L BRAKE", dim);
     for (int i = 0; i < 3; i++) {
         const Goal *g = &PK->goal[i]; int ok = goal_ok(i);
         if (g->type == 0) sprintf(b, "%s SCORE %d", ok ? "DONE:" : "GOAL:", CF.goal ? CF.goal : g->val);
         else sprintf(b, "%s %s", ok ? "DONE:" : "GOAL:", g->text);
         b[39] = 0;
         text(4, 216 + i * 8, b, ok ? uc(110, 235, 130) : (i == 0 ? wh : gr));
-    }
-    {   /* the combo coach from the SKCH cards: the hint for the move this moment allows */
-        int active = special >= 100 ? 6 : air ? (grab ? 2 : 1) : grind >= 0 ? 3 : manual ? 4 : 0;
-        rect_(0, 177, 320, 12, uc(10, 12, 20));
-        text(4, 179, COACH[active].hint, dim);
     }
     if (finished) { rect_(60, 96, 200, 34, uc(10, 12, 22)); text(74, 102, "TIME UP", gold); sprintf(b, "SCORE %d - A SKATES AGAIN", score); text(70, 114, b, wh); }
     /* letter slots, drawn over the scene */
@@ -876,7 +870,28 @@ static void n64_title(void)
         }
         text(160 - tlen("UP/DOWN CHOOSE   A SELECT   START SKATE") * 4, 160, "UP/DOWN CHOOSE   A SELECT   START SKATE", uc(160, 160, 170));
         text(160 - tlen("LETTERS - COMBOS - GOALS") * 4, 172, "LETTERS - COMBOS - GOALS", uc(110, 112, 124));
-        text(160 - tlen("UNOFFICIAL FAN PARODY - NOT HBO") * 4, 194, "UNOFFICIAL FAN PARODY - NOT HBO", uc(120, 80, 80));
+        text(160 - tlen("NOTAREAL GAME STUDIO 2026") * 4, 194, "NOTAREAL GAME STUDIO 2026", uc(170, 150, 90));
+        h_present(outb);
+    }
+}
+
+/* the pause page: the pad layout and the coach's seven move cards (SKCH), so nothing about the controls is printed on the play screen.
+ * START or A resumes, B quits to the title. Returns 1 to quit to the title. */
+static int n64_pause(void)
+{
+    static const char *PAD[] = { "A OLLIE (HOLD, RELEASE)", "B TRICK IN THE AIR", "Z GRIND BY A RAIL", "C-DOWN MANUAL", "C-UP GRAB IN THE AIR", "L BRAKE", "STICK STEER / SPIN", "B + C WHEN SPECIAL IS FULL" };
+    unsigned prev = h_keys(); int page = 0;
+    for (;;) {
+        unsigned kh = h_keys(), kd = kh & ~prev; prev = kh;
+        if (kd & (KEY_START | KEY_A)) return 0;
+        if (kd & KEY_B) return 1;
+        if (kd & (KEY_L | KEY_R)) page ^= 1;
+        compose();
+        rect_(20, 14, 280, 196, uc(10, 12, 22)); rect_(20, 14, 280, 3, uc(255, 216, 60));
+        text(160 - tlen("PAUSED") * 4, 22, "PAUSED", uc(255, 216, 60));
+        if (page == 0) { for (int i = 0; i < 8; i++) text(36, 46 + i * 14, PAD[i], uc(225, 228, 238)); }
+        else { for (int i = 0; i < 7; i++) { char b[64]; snprintf(b, sizeof b, "%s: %s", COACH[i].name, COACH[i].combo); text(36, 46 + i * 16, b, uc(225, 228, 238)); } }
+        text(160 - tlen("L/R PAGE   START RESUME   B QUIT") * 4, 196, "L/R PAGE   START RESUME   B QUIT", uc(150, 152, 166));
         h_present(outb);
     }
 }
@@ -892,7 +907,7 @@ void sk_run(void)
         unsigned prevk = h_keys();   /* START that chose "Start game" is still held: it must not count as a new press */
         for (;;) {
             unsigned kh = h_keys(), kd = kh & ~prevk, ku = prevk & ~kh; prevk = kh;
-            if (kd & KEY_START) break;
+            if (kd & KEY_START) { if (n64_pause()) break; prevk = h_keys(); continue; }   /* START pauses; the controls and the move cards live there, not on the HUD */
             step(kh, kd, ku);
             render();
             compose();

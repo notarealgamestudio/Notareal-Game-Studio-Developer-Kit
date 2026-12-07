@@ -204,6 +204,10 @@ t('the face panel takes a whole art pack in one pick', (() => {
     const s = ed('editor_faces.js');
     return /NRFaces\.artPack\(/.test(s) && /Use an art pack folder/.test(s) && /webkitdirectory/.test(s) && /menuPicture\(im, \{ whole: true \}\)/.test(s);
 })());
+t('the face panel stays open when a button in it redraws the tab', (() => {
+    const s = ed('editor_faces.js');
+    return /FACE_OPEN/.test(s) && /addEventListener\('toggle'/.test(s) && /panel\.open = title in FACE_OPEN/.test(s);
+})());
 t('the face panel shows the picture on the head, with a nudge that must be saved', (() => {
     const s = ed('editor_faces.js');
     return /NRFaces\.headImage\(/.test(s) && /NRFaces\.alignWrap\(/.test(s) && /Save this alignment/.test(s) && /type: 'range'/.test(s) && /on the head/.test(s);

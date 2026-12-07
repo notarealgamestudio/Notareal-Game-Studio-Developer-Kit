@@ -3,6 +3,7 @@
 // 3D-looking world on the top screen and the touch map / conversation on the bottom one.
 // Stage data is the SPOR section of the data block (kit/nrspore.js), never compiled-in text.
 #include "spore.h"
+#include "evolve.h"
 
 static SporeGame sgame;
 static int spore_havesave, spore_msg_t, spore_shake;
@@ -35,26 +36,59 @@ static void sline(int x0, int y0, int x1, int y1, u16 c)
 static int sagoal(void) { const SporeStage *st = sst(); return st ? st->goal : 0; }
 static int saillies(void) { return spore_progress(&sworld, &sgame); }
 
+/* Stage II has its own slot beside Stage I's .sav: the two records have different sizes and a cleared cell
+   must not be lost when Stage I writes its 48-byte record. */
+static void spore_slot(char *out, int cap)
+{
+    int n;
+    char *dot;
+    if (!out || cap < 6) return;
+    out[0] = 0;
+    for (n = 0; csave[n] && n < cap - 1; n++) out[n] = csave[n];
+    out[n] = 0;
+    dot = strrchr(out, '.');
+    if (dot && dot != out) { dot[1] = 's'; dot[2] = 'p'; dot[3] = '2'; dot[4] = 0; }
+    else if (n + 4 < cap) strcat(out, ".sp2");
+}
 static void spore_save(void)
 {
     uint8_t r[SPORE_SAVE_SIZE];
+    char slot[128];
     FILE *f;
     if (!csaveok || !csave[0]) return;
     if (!spore_save_record(r, &sworld, &sgame)) return;
-    f = fopen(csave, "wb"); if (!f) return;
+    spore_slot(slot, sizeof slot); if (!slot[0]) return;
+    f = fopen(slot, "wb"); if (!f) return;
     fwrite(r, 1, SPORE_SAVE_SIZE, f); fclose(f);
 }
 static void spore_load(void)
 {
     uint8_t r[SPORE_SAVE_SIZE];
+    char slot[128];
     FILE *f;
     int got;
     spore_reset(&sworld, &sgame, 0); spore_havesave = 0; spore_msg_t = 0;
     if (!csaveok || !csave[0]) return;
-    f = fopen(csave, "rb"); if (!f) return;
+    spore_slot(slot, sizeof slot); if (!slot[0]) return;
+    f = fopen(slot, "rb"); if (!f) return;
     got = (int)fread(r, 1, SPORE_SAVE_SIZE, f); fclose(f);
     if (got == SPORE_SAVE_SIZE && spore_load_record(r, &sworld, &sgame)) spore_havesave = 1;
 }
+
+/* Called by the Stage I ending: the cell you cleared becomes the creature you play. */
+static void spore_begin_from_cell(void)
+{
+    SporeLook look;
+    evolve_from_cell(&ccfg.build, &look);
+    if (!spore_havesave) spore_reset(&sworld, &sgame, 0);   /* a Stage II run already in progress keeps its progress */
+    spore_carry_look(&sgame, &look);
+    spore_havesave = 1;
+    spore_on = 1; cell_on = 0; scr = S_PLAY;
+    ssay("STAGE II  CREATURE");
+    spore_save();
+    beep(900, 1300);
+}
+static void spore_resume(void) { spore_on = 1; cell_on = 0; scr = S_PLAY; }
 static void spore_new(void)
 {
     spore_reset(&sworld, &sgame, 0);
@@ -149,15 +183,16 @@ static void spore_draw_top(void)
     }
     else
     {
-        u16 pc = sp_col(st->color);
-        spore_body(104, 130, st->body, pc, 0);
+        u16 pc = sp_col(sgame.look.color);
+        spore_body(104, 130, sgame.look.body, pc, 0);
         if (spore_contact_here(&sworld, &sgame)) { const SporeContact *c = spore_contact_here(&sworld, &sgame); spore_body(170, 132, c->body, sp_col(c->color), 1); }
     }
     /* HUD */
     rect(0, 0, 256, 20, RGB(1, 3, 6));
     text(4, 2, st->name, C_GOLD);
-    text(4, 11, here ? here->name : "", C_WHITE);
+    text(4, 11, sgame.look.name, C_WHITE);
     { char a[24]; sprintf(a, "%d/%d %s", saillies(), sagoal(), SPORE_GOAL_WORD[sgame.stage]); text(248 - (int)strlen(a) * 8, 2, a, C_GOLD); }
+    { char a[24]; sprintf(a, "AT %.10s", here ? here->name : ""); text(248 - (int)strlen(a) * 8, 11, a, C_ACC); }
     if (sgame.mode == SPORE_MODE_TALK)
     {
         const SporeContact *c = stalkat();

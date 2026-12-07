@@ -13,7 +13,6 @@ static char cmsg[32];
 typedef struct { int x, y, vx, vy, r, hp, mhp, cd, on, rt, flash; } CObj;
 static CObj cplant[24], cprey[8], cpred[8];
 static int cnplant, cnprey, cnpred;
-static char csave[128]; static int csaveok, chavesave;
 static const u16 CELLPAL[8] = {
     CRGB(26, 29, 27), CRGB(18, 30, 13), CRGB(27, 29, 11), CRGB(18, 12, 26),
     CRGB(26, 16, 9), CRGB(12, 27, 28), CRGB(3, 3, 5), CRGB(25, 9, 10)
@@ -364,9 +363,19 @@ static void cell_bottom(void)
         sprintf(a, "DNA %d   TIME %d MIN", cdna, cframes / 3600); textc(128, 52, a, C_ACC);
         sprintf(a, "LOSSES %d", cdeaths); textc(128, 66, a, C_GREY);
         sprintf(a, "RANK  %s", rank_name()); textc(128, 82, a, C_GOLD);
-        textc(128, 104, "STAGE II  CREATURE AWAITS", C_GRN);
-        if (button(40, 130, 176, 28, "PLAY AGAIN", 0, 0)) { cell_campaign_new(); }
-        if (button(40, 162, 176, 22, "WORKSHOP", 0, 0)) { cworkfirst = 0; cmode = CM_WORK; }
+        textc(128, 104, spore_ready ? "YOU ARE READY TO EVOLVE" : "STAGE II  CREATURE AWAITS", C_GRN);
+        if (spore_ready)
+        {
+            // The cleared cell becomes the creature: its name, palette colour and a body plan from its parts.
+            if (button(40, 116, 176, 26, "CONTINUE: STAGE II", 0, 0)) { spore_begin_from_cell(); return; }
+            if (button(40, 146, 176, 20, "PLAY AGAIN", 0, 0)) { cell_campaign_new(); }
+            if (button(40, 170, 176, 18, "WORKSHOP", 0, 0)) { cworkfirst = 0; cmode = CM_WORK; }
+        }
+        else
+        {
+            if (button(40, 130, 176, 28, "PLAY AGAIN", 0, 0)) { cell_campaign_new(); }
+            if (button(40, 162, 176, 22, "WORKSHOP", 0, 0)) { cworkfirst = 0; cmode = CM_WORK; }
+        }
         return;
     }
     if (cmode == CM_WORK)

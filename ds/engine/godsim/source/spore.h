@@ -24,7 +24,8 @@
 #define SPORE_GREETING 96
 #define SPORE_RESPONSE 96
 #define SPORE_MAX_LINKS 4
-#define SPORE_STAGE_HEADER 40
+#define SPORE_PLAYER_NAME 16
+#define SPORE_STAGE_HEADER 56
 #define SPORE_CONTACT_HEADER 136
 #define SPORE_SECTION_HEADER 16
 #define SPORE_NO_PLACE 255
@@ -52,9 +53,16 @@ typedef struct {
     uint8_t x, y, kind, locked, nlinks, links[SPORE_MAX_LINKS];
 } SporePlace;
 
+/* The creature you play: carried out of a cleared Stage I cell (evolve.h) or taken from the stage data. */
 typedef struct {
-    const char *name;
+    char name[SPORE_PLAYER_NAME];
+    uint8_t color[3], body;
+} SporeLook;
+
+typedef struct {
+    const char *name, *player;   /* stage name, and the starting creature's name */
     uint8_t number, theme, body, goal, start, nplaces, ncontacts, color[3];
+    uint8_t player_color[3], player_body;   /* the creature carried in from Stage I (0/0 = none) */
     SporePlace place[SPORE_MAX_PLACES];
     SporeContact contact[SPORE_MAX_CONTACTS];
 } SporeStage;
@@ -73,12 +81,17 @@ typedef struct {
     uint8_t unlocked[SPORE_STAGES][SPORE_MAX_PLACES];
     uint8_t ally[SPORE_STAGES][SPORE_MAX_CONTACTS];
     int8_t trust[SPORE_STAGES][SPORE_MAX_CONTACTS];
+    SporeLook look;                                       /* the player creature (see spore_default_look) */
 } SporeGame;
 
 /* SPOR section -> the four stages. Returns SPORE_OK, or SPORE_ERR_* and leaves the world unloaded. */
 int spore_unpack(SporeWorld *w, const uint8_t *sec, int len);
 /* A fresh run of all four stages (so advancing has every stage ready). stage is 0..3. */
 void spore_reset(SporeWorld *w, SporeGame *g, int stage);
+
+/* The look a stage starts with (its player name/colour/body), and one carried in from Stage I. */
+void spore_default_look(const SporeStage *st, SporeLook *out);
+int  spore_carry_look(SporeGame *g, const SporeLook *look);   /* 1 = accepted, 0 = a body plan the engine cannot draw */
 
 const SporeStage *spore_stage_at(const SporeWorld *w, const SporeGame *g);
 const SporePlace *spore_here(const SporeWorld *w, const SporeGame *g);

@@ -23,7 +23,7 @@ ck('the engine accepts the default section', r.rc === 0, 'rc ' + r.rc);
 ck('the engine reads all four stages', r.stages.length === 4 && r.stages.every((st, i) => st.number === i + 2));
 for (let i = 0; i < 4; i++) {
     const id = S.STAGE_IDS[i], J = project.stages[id], C = r.stages[i], def = S.stageDef(id);
-    ck(id + ': stage name, theme, body, goal and start reach the engine', C.name === J.name && C.theme === S.THEME_IDS.indexOf(J.theme) && C.body === S.BODIES.indexOf(J.playerBody) && C.goal === J.goal && C.start === J.nodes.findIndex(n => n.id === J.start) && same(C.color, hex(J.playerColor)));
+    ck(id + ': stage name, starting creature, theme, body, goal and start reach the engine', C.name === J.name && C.player === J.playerName && C.theme === S.THEME_IDS.indexOf(J.theme) && C.body === S.BODIES.indexOf(J.playerBody) && C.goal === J.goal && C.start === J.nodes.findIndex(n => n.id === J.start) && same(C.color, hex(J.playerColor)));
     ck(id + ': every place reaches the engine with its position, kind, lock and roads',
         C.places.length === J.nodes.length && C.places.every((P, k) => {
             const N = J.nodes[k], idx = id2i => J.nodes.findIndex(n => n.id === id2i);

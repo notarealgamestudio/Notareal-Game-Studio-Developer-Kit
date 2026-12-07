@@ -44,6 +44,8 @@ typedef struct {
 
 extern const CellPartDef CELL_PARTS[];
 extern const int CELL_PART_COUNT;
+/* The eight palette colours, RGB888, in kit/nrcell.js order (used when the cell walks out as a creature). */
+extern const uint8_t CELL_COLORS[CELL_PALETTE][3];
 
 void cell_build_default(CellBuild *b);
 int  cell_part_index(const char *id);                 /* -1 when there is no such part */

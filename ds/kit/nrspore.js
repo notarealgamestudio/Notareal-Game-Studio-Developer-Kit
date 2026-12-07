@@ -360,10 +360,27 @@
     C.LIMITS = {
         places: 16, contacts: 16, options: 8,
         placeName: 16, name: 16, species: 12, greeting: 96, label: 28, response: 96,
-        stageName: 20, section: 60000, block: 65536
+        stageName: 20, playerName: 16, section: 60000, block: 65536
     };
     C.SECTION = { id: 'SPOR', version: 1, header: 16, stages: 4, size: 'variable' };
-    C.RECORD = { stage: 40, place: 28, contact: 136, option: 132 };
+    C.RECORD = { stage: 56, place: 28, contact: 136, option: 132 };
+    /* The creature that walks out of Stage I uses the cleared cell's own look: its name, its palette colour
+       and a body plan read from the parts it grew. Both sides run this mapping, and test_evolution_handoff
+       compiles the C one and compares it with this one. */
+    C.CELL_BODIES = { brute: ['jaw', 'toxin', 'shock', 'shell', 'spikes'], bird: ['antenna', 'eyespot'] };
+    let CELL_PALETTE = null;
+    try { if (typeof require === 'function') CELL_PALETTE = require('./nrcell.js').PALETTE; } catch (e) { /* the page has NRCell instead */ }
+    C.fromCell = (build, palette) => {
+        const b = build || {};
+        const parts = (Array.isArray(b.parts) ? b.parts : []).map(p => typeof p === 'string' ? p : p && p.id).filter(Boolean);
+        const pal = palette || CELL_PALETTE || (root.NRCell && root.NRCell.PALETTE) || [];
+        const rgb = ((pal[+b.color] || pal[0] || { rgb: [214, 232, 220] }).rgb || [214, 232, 220]);
+        const hex = '#' + rgb.map(v => Math.max(0, Math.min(255, +v | 0)).toString(16).padStart(2, '0')).join('');
+        const has = id => parts.includes(id);
+        const body = C.CELL_BODIES.brute.some(has) ? 'brute' : C.CELL_BODIES.bird.some(has) ? 'bird' : 'quadruped';
+        const name = String(b.name || 'YOU').slice(0, C.LIMITS.playerName - 1);
+        return { name, color: hex, body, parts, signature: [name, +b.color || 0, +b.pattern || 0, parts.join('+')].join('|') };
+    };
 
     function dstr(v, n) {
         const src = String(v == null ? '' : v).slice(0, Math.max(0, n - 1)), out = new Uint8Array(n);
@@ -381,6 +398,7 @@
             if (c.nodes.length > L.places) out.push(nm + ': ' + c.nodes.length + ' places; the DS map holds ' + L.places + '.');
             if (c.npcs.length > L.contacts) out.push(nm + ': ' + c.npcs.length + ' contacts; the DS holds ' + L.contacts + '.');
             if (c.name.length > L.stageName) out.push(nm + ': the stage name is longer than ' + L.stageName + ' characters.');
+            if (c.playerName.length > L.playerName) out.push(nm + ': the starting creature name is longer than ' + L.playerName + ' characters.');
             for (const n of c.nodes) if (n.name.length > L.placeName) out.push(nm + ': place name "' + n.name + '" is longer than ' + L.placeName + ' characters.');
             for (const q of c.npcs) {
                 if (q.name.length > L.name) out.push(nm + ': "' + q.name + '" is a name longer than ' + L.name + ' characters.');
@@ -413,6 +431,13 @@
         out[8] = pi[c.start] == null ? 0 : pi[c.start];
         const pc = dhex(c.playerColor); out[9] = pc[0]; out[10] = pc[1]; out[11] = pc[2];
         out.set(dstr(c.name, L.stageName), 16);
+        out.set(dstr(c.playerName || 'You', L.playerName), 36);
+        // the starting creature's colour and body plan, in the header's spare bytes, so a Stage II build
+        // starts as the cell it evolved from even before the first save
+        out[52] = parseInt(String(c.playerColor || '#8fd878').slice(1, 3), 16) || 0;
+        out[53] = parseInt(String(c.playerColor || '#8fd878').slice(3, 5), 16) || 0;
+        out[54] = parseInt(String(c.playerColor || '#8fd878').slice(5, 7), 16) || 0;
+        out[55] = Math.max(0, C.BODIES.indexOf(c.playerBody));
         let at = R.stage;
         places.forEach(n => {
             out.set(dstr(n.name, L.placeName), at);
@@ -479,6 +504,28 @@
                 bytes: sec.length
             }
         };
+    };
+
+    /* Put a cleared Stage I cell into the CREATURE stage's starting player. It writes only the three fields
+       the player is drawn from (name, colour, body) and records what was carried, so a later edit of the
+       cell can be carried again without touching the map, contacts or replies. */
+    C.carryCell = (project, cell) => {
+        const build = cell && cell.build ? cell.build : cell;
+        const look = C.fromCell(build, cell && cell.palette);
+        const p = C.project(project), st = p.stages.creature;
+        st.playerName = look.name; st.playerColor = look.color; st.playerBody = look.body;
+        st.carriedFrom = look.signature;
+        st.carried = { name: look.name, color: look.color, body: look.body };
+        return look;
+    };
+    /* What the editor and the engine do on a cleared Stage I. Nothing happens unless the run was cleared. */
+    C.carryFromProject = P => {
+        const cell = P && P.cell;
+        if (!cell || !cell.cleared || !cell.build) return null;
+        const look = C.fromCell(cell.build, cell.palette), prev = P.spore && P.spore.stages && P.spore.stages.creature;
+        if (prev && prev.carriedFrom === look.signature) return look;
+        C.carryCell(P.spore = C.project(P.spore), cell);
+        return look;
     };
 
     C.describe = () => ({

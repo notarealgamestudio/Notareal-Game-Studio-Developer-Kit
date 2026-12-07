@@ -29,7 +29,9 @@ int main(int argc, char **argv)
     {
         const SporeStage *st = &w.stage[s];
         printf("%s{\"number\":%d,\"name\":", s ? "," : "", st->number); js(st->name);
-        printf(",\"theme\":%d,\"body\":%d,\"goal\":%d,\"start\":%d,\"color\":", st->theme, st->body, st->goal, st->start);
+        printf(",\"player\":"); js(st->player);
+        printf(",\"theme\":%d,\"body\":%d,\"goal\":%d,\"start\":%d,\"playerColor\":[%d,%d,%d],\"playerBody\":%d,\"color\":", st->theme, st->body, st->goal, st->start,
+               st->player_color[0], st->player_color[1], st->player_color[2], st->player_body);
         arr(st->color, 3);
         printf(",\"places\":[");
         for (p = 0; p < st->nplaces; p++)

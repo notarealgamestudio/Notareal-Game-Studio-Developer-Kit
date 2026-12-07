@@ -32,8 +32,12 @@ int spore_unpack(SporeWorld *w, const uint8_t *sec, int len)
         if (at + SPORE_STAGE_HEADER > len) return SPORE_ERR_SHORT;
         size = sec[at] | sec[at + 1] << 8;
         if (size < SPORE_STAGE_HEADER || at + size > len) return SPORE_ERR_SHORT;
-        if (!zstr(sec + at + 16, SPORE_STAGE_NAME)) return SPORE_ERR_TEXT;
+        if (!zstr(sec + at + 16, SPORE_STAGE_NAME) || !zstr(sec + at + 36, SPORE_PLAYER_NAME)) return SPORE_ERR_TEXT;
         st->name = (const char *)(sec + at + 16);
+        st->player = (const char *)(sec + at + 36);
+        st->player_color[0] = sec[at + 52]; st->player_color[1] = sec[at + 53]; st->player_color[2] = sec[at + 54];
+        if (sec[at + 55] >= 4) return SPORE_ERR_TEXT;
+        st->player_body = sec[at + 55];
         st->number = sec[at + 2]; st->theme = sec[at + 3]; st->body = sec[at + 4];
         st->goal = sec[at + 5]; st->nplaces = sec[at + 6]; st->ncontacts = sec[at + 7];
         st->start = sec[at + 8];
@@ -118,6 +122,38 @@ void spore_reset(SporeWorld *w, SporeGame *g, int stage)
         g->visited[s][st->start] = 1;
         for (c = 0; c < st->ncontacts && c < SPORE_MAX_CONTACTS; c++) g->trust[s][c] = (int8_t)st->contact[c].trust;
     }
+    spore_default_look(&w->stage[0], &g->look);
+}
+
+void spore_default_look(const SporeStage *st, SporeLook *out)
+{
+    int i;
+    if (!out) return;
+    memset(out, 0, sizeof *out);
+    if (st && st->player && st->player[0])
+    {
+        for (i = 0; i < SPORE_PLAYER_NAME - 1 && st->player[i]; i++) out->name[i] = st->player[i];
+    }
+    else strcpy(out->name, "YOU");
+    if (st && (st->player_color[0] || st->player_color[1] || st->player_color[2] || st->player_body))
+    {
+        out->color[0] = st->player_color[0]; out->color[1] = st->player_color[1]; out->color[2] = st->player_color[2];
+        out->body = st->player_body < 4 ? st->player_body : 0;
+    }
+    else if (st)
+    {
+        out->color[0] = st->color[0]; out->color[1] = st->color[1]; out->color[2] = st->color[2];
+        out->body = st->body < 4 ? st->body : 0;
+    }
+}
+
+int spore_carry_look(SporeGame *g, const SporeLook *look)
+{
+    if (!g || !look || look->body >= 4) return 0;
+    g->look = *look;
+    g->look.name[SPORE_PLAYER_NAME - 1] = 0;
+    if (!g->look.name[0]) strcpy(g->look.name, "YOU");
+    return 1;
 }
 
 const SporeStage *spore_stage_at(const SporeWorld *w, const SporeGame *g) { return stage_of(w, g); }
@@ -259,6 +295,9 @@ int spore_save_record(uint8_t out[SPORE_SAVE_SIZE], const SporeWorld *w, const S
             out[at + 24 + i] = g->ally[s][i] ? 1 : 0;
         }
     }
+    /* the player creature rides in the last 20 bytes before the checksum, so a hand-off survives a reboot */
+    for (i = 0; i < SPORE_PLAYER_NAME; i++) out[232 + i] = (uint8_t)g->look.name[i];
+    out[248] = g->look.color[0]; out[249] = g->look.color[1]; out[250] = g->look.color[2]; out[251] = g->look.body;
     sum = spore_checksum(out, SPORE_SAVE_SIZE - 4);
     out[SPORE_SAVE_SIZE - 4] = (uint8_t)(sum & 255);
     out[SPORE_SAVE_SIZE - 3] = (uint8_t)((sum >> 8) & 255);
@@ -274,6 +313,7 @@ int spore_load_record(const uint8_t in[SPORE_SAVE_SIZE], const SporeWorld *w, Sp
     int s, i, at;
     if (!in || !w || !g || !w->loaded) return 0;
     if (in[0] != SPORE_VERSION || in[1] != SPORE_STAGES || in[2] >= SPORE_STAGES) return 0;
+    if (!zstr(in + 232, SPORE_PLAYER_NAME) || in[251] >= 4) return 0;
     want = (uint32_t)in[252] | (uint32_t)in[253] << 8 | (uint32_t)in[254] << 16 | (uint32_t)in[255] << 24;
     sum = spore_checksum(in, SPORE_SAVE_SIZE - 4);
     if (sum != want) return 0;                       /* a save from another build, or a damaged one */
@@ -304,6 +344,10 @@ int spore_load_record(const uint8_t in[SPORE_SAVE_SIZE], const SporeWorld *w, Sp
         t.unlocked[s][st->start] = 1;                    /* never leave a run unable to move */
         t.visited[s][t.node[s]] = 1;
     }
+    memcpy(t.look.name, in + 232, SPORE_PLAYER_NAME);
+    t.look.name[SPORE_PLAYER_NAME - 1] = 0;
+    t.look.color[0] = in[248]; t.look.color[1] = in[249]; t.look.color[2] = in[250]; t.look.body = in[251];
+    if (!t.look.name[0]) spore_default_look(&w->stage[0], &t.look);   /* a save from before the hand-off existed */
     *g = t;
     return 1;
 }

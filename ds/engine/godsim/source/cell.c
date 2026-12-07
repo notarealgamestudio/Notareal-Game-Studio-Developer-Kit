@@ -19,6 +19,12 @@ const CellPartDef CELL_PARTS[] = {
 };
 const int CELL_PART_COUNT = sizeof(CELL_PARTS) / sizeof(CELL_PARTS[0]);
 
+/* kit/nrcell.js PALETTE, same order: PALE, ACID, TOXIC, BRUISE, RUST, CYAN, INK, BLOOD. */
+const uint8_t CELL_COLORS[CELL_PALETTE][3] = {
+    { 214, 232, 220 }, { 150, 240, 110 }, { 222, 236, 90 }, { 150, 96, 210 },
+    { 214, 128, 78 }, { 96, 216, 226 }, { 28, 30, 44 }, { 206, 72, 84 }
+};
+
 int cell_part_index(const char *id) {
     int i;
     if (!id) return -1;

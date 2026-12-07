@@ -34,6 +34,8 @@ static int build_section(uint8_t *out, int cap)
         out[at + 5] = 1; out[at + 6] = 3; out[at + 7] = 2; out[at + 8] = 0;
         out[at + 9] = 143; out[at + 10] = 216; out[at + 11] = 120;
         putstr(out + at + 16, 16, "STAGE");
+        putstr(out + at + 36, 16, "LANTERN");
+        out[at + 52] = 11; out[at + 53] = 22; out[at + 54] = 33; out[at + 55] = 1;
         n = at + SPORE_STAGE_HEADER;
         /* home: no road lock, roads to 1
            grove: roads to 0 and 2
@@ -78,6 +80,7 @@ int main(void)
     ck("a valid section loads", rc == SPORE_OK && w.loaded == 1);
     ck("four stages with their numbers", w.stage[0].number == 2 && w.stage[3].number == 5);
     ck("places, roads and locks arrive", w.stage[0].nplaces == 3 && w.stage[0].place[0].nlinks == 1 && w.stage[0].place[2].locked == 1);
+    ck("the stage's starting creature name arrives", w.stage[0].player && !strcmp(w.stage[0].player, "LANTERN"));
     ck("contacts arrive with a greeting, trust and replies", w.stage[0].ncontacts == 2 && w.stage[0].contact[0].trust == 30 && w.stage[0].contact[0].nopts == 3 && !strcmp(w.stage[0].contact[0].opt[0].label, "SING") && !strcmp(w.stage[0].contact[0].greeting, "GOOD TO SEE YOU."));
     ck("a reply's unlock is a place index", w.stage[0].contact[1].opt[0].unlock == 2);
     ck("an ally reply is marked", w.stage[0].contact[0].opt[2].ally == 1 && w.stage[0].contact[0].opt[0].ally == 0);
@@ -98,6 +101,16 @@ int main(void)
     ck("open places are unlocked and the locked one is not", g.unlocked[0][0] && g.unlocked[0][1] && !g.unlocked[0][2]);
     ck("trust starts where the contact says", g.trust[0][0] == 30 && g.trust[0][1] == 10);
     ck("an out-of-range start stage is clamped", (spore_reset(&w, &g2, 99), g2.stage == 3));
+    ck("a fresh run wears the creature packed for the stage", !strcmp(g.look.name, "LANTERN") && g.look.body == 1 && g.look.color[0] == 11 && g.look.color[1] == 22);
+    {   SporeLook look; memset(&look, 0, sizeof look); strcpy(look.name, "REEF");
+        look.color[0] = 1; look.color[1] = 2; look.color[2] = 3; look.body = 1;
+        ck("a creature carried from Stage I replaces the look", spore_carry_look(&g, &look) == 1 && !strcmp(g.look.name, "REEF") && g.look.body == 1);
+        look.body = 9; ck("a body plan the engine cannot draw is refused", spore_carry_look(&g, &look) == 0 && g.look.body == 1);
+        look.body = 1; look.name[0] = 0;
+        ck("a nameless carried creature still gets a name", spore_carry_look(&g, &look) == 1 && !strcmp(g.look.name, "YOU")); }
+    ck("a stage with no player name falls back instead of showing an empty label", (w.stage[0].player = "", spore_default_look(&w.stage[0], &g.look), !strcmp(g.look.name, "YOU") && g.look.body == 1));
+    w.stage[0].player = "LANTERN";
+    spore_reset(&w, &g, 0);
 
     /* ---- travel ---- */
     spore_reset(&w, &g, 0);
@@ -145,12 +158,21 @@ int main(void)
     /* ---- the save record ---- */
     spore_reset(&w, &g, 0);
     spore_travel(&w, &g, 1); spore_talk(&w, &g); spore_choose(&w, &g, 0); spore_choose(&w, &g, 0); spore_choose(&w, &g, 1); spore_leave(&g);
+    { SporeLook look; memset(&look, 0, sizeof look); strcpy(look.name, "REEF"); look.color[0] = 1; look.color[1] = 2; look.color[2] = 3; look.body = 2;
+      ck("the carried creature is set before saving", spore_carry_look(&g, &look) == 1); }
     ck("a run saves", spore_save_record(save, &w, &g) == 1);
     ck("the record starts with the version, the stage count and the stage", save[0] == 1 && save[1] == 4 && save[2] == 0);
     ck("the record loads back", spore_load_record(save, &w, &g2) == 1);
     ck("the loaded run is on the same place, mode and stage", g2.stage == 0 && g2.node[0] == 1 && g2.mode == SPORE_MODE_MAP && g2.talk == 0);
     ck("the loaded run keeps trust, the opened road and allies", g2.trust[0][1] == 56 && g2.unlocked[0][2] && g2.ally[0][1] == 1 && g2.allies[0] == 1);
+    ck("the loaded run keeps the creature carried from Stage I", !strcmp(g2.look.name, "REEF") && g2.look.body == 2 && g2.look.color[0] == 1 && g2.look.color[1] == 2);
     ck("a save is deterministic", (spore_save_record(bad, &w, &g2), !memcmp(save, bad, SPORE_SAVE_SIZE)));
+    { uint32_t sum; memcpy(bad, save, SPORE_SAVE_SIZE); memset(bad + 232, 0, 20);
+      sum = spore_checksum(bad, SPORE_SAVE_SIZE - 4); bad[252] = (uint8_t)(sum & 255); bad[253] = (uint8_t)((sum >> 8) & 255); bad[254] = (uint8_t)((sum >> 16) & 255); bad[255] = (uint8_t)((sum >> 24) & 255);
+      ck("a save from before the hand-off still loads and falls back to the stage's creature", spore_load_record(bad, &w, &g2) == 1 && !strcmp(g2.look.name, "LANTERN") && g2.look.color[0] == 11); }
+    { uint32_t sum; memcpy(bad, save, SPORE_SAVE_SIZE); bad[251] = 4;
+      sum = spore_checksum(bad, SPORE_SAVE_SIZE - 4); bad[252] = (uint8_t)(sum & 255); bad[253] = (uint8_t)((sum >> 8) & 255); bad[254] = (uint8_t)((sum >> 16) & 255); bad[255] = (uint8_t)((sum >> 24) & 255);
+      ck("a save naming a body plan the engine cannot draw is refused", spore_load_record(bad, &w, &g2) == 0); }
     { memcpy(bad, save, SPORE_SAVE_SIZE); bad[100] ^= 0xFF; ck("a damaged save is refused", spore_load_record(bad, &w, &g2) == 0); }
     { memcpy(bad, save, SPORE_SAVE_SIZE); bad[0] = 9; ck("an old save version is refused", spore_load_record(bad, &w, &g2) == 0); }
     { memcpy(bad, save, SPORE_SAVE_SIZE); bad[2] = 4; bad[252] = 0; ck("a save naming a stage that does not exist is refused", spore_load_record(bad, &w, &g2) == 0); }

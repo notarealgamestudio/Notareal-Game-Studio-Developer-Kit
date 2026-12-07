@@ -211,6 +211,9 @@ function cellStage() {
     const tick = () => {
         if (!cv.isConnected) { CELL_RAF = 0; return; }
         CELLSIM.step({ tx: ptr.tx, ty: ptr.ty, down: ptr.down, b: ptr.b > 0 });
+        /* A cleared Stage I is what walks into Stage II: the Evolution tab carries this build's name, colour
+           and body plan into the CREATURE start, once, and again if the cell is later rebuilt. */
+        if (CELLSIM.s.status === 'clear' && !cfg.cleared) { cfg.cleared = true; dirty = true; notify('Stage I cleared: ' + (cfg.build.name || 'your cell') + ' will lead Stage II.'); }
         if (ptr.b > 0) ptr.b--;
         draw(); drawMap();
         CELL_RAF = requestAnimationFrame(tick);

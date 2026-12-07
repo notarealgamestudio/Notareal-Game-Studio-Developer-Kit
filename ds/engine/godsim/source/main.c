@@ -62,9 +62,12 @@ static int rd16(const u8 *p) { return p[0] | p[1] << 8; } static u32 rd32(const 
 #define PERSON(i) ((const char *)(D + 48 + nst * 92 + nst * 6 * 24 + nst * 9 * 16 + nst * 2 * 40 + (i) * 14))
 #define ENDING(i) ((const char *)(D + 48 + nst * 92 + nst * 6 * 24 + nst * 9 * 16 + nst * 2 * 40 + 12 * 14 + (i) * 24))
 static int cell_on;    // set by load_data when the block carries Stage I instead of the 12 eras
+static int cell_avail; // the block carries a CELL section at all (Stage I exists to return to)
 static int spore_on;   // set when the block carries the evolution stages (SPOR) instead
+static int spore_ready; // SPOR is present too, so a cleared Stage I can evolve into it
 static CellConfig ccfg;
 static SporeWorld sworld;
+static char csave[128]; static int csaveok, chavesave;   // shared by Stage I (.sav) and Stages II-V (.sp2)
 static int load_data(void)
 {
     const NrgHeader *h = (const NrgHeader *)nr_gamedata; int gs = 0, cell = 0, sp = 0;
@@ -86,9 +89,12 @@ static int load_data(void)
     }
     // Stage I is its own campaign build: a block with CELL and no GSDT boots into the tide pool. A ROM that
     // still carries the 12 eras keeps them untouched (the campaign is added beside the old mode, never over it).
-    cell_on = cell && !gs;
+    cell_avail = cell && !gs;
+    cell_on = cell_avail;
     // Stages II-V are their own build too: a block with SPOR and no GSDT/CELL opens on the creature map.
-    spore_on = sp && !gs && !cell_on;
+    // A block with CELL and SPOR plays Stage I first, then hands the cleared cell to Stage II.
+    spore_ready = sp && !gs;
+    spore_on = spore_ready && !cell_on;
     return gs || cell_on || spore_on;
 }
 
@@ -136,10 +142,10 @@ static int button(int x, int y, int w, int h, const char *lab, int on, int repea
 }
 
 
-// ---------------------------------------------------------------- Stage I: CELL campaign (cellgame.h, data in cellcamp.h)
-#include "cellgame.h"
 // ---------------------------------------------------------------- Stages II-V: the evolution campaign (sporegame.h, rules in spore.c)
 #include "sporegame.h"
+// ---------------------------------------------------------------- Stage I: CELL campaign (cellgame.h, data in cellcamp.h)
+#include "cellgame.h"
 volatile int cdbg_loops;     // main-loop counter, read by the emulator test bot to measure the real frame rate
 
 // ---------------------------------------------------------------- top screen art
@@ -246,6 +252,7 @@ static void bottom_title(void)
         textc(128, 100, "TALK, TRUST, TRAVEL", C_GREY);
         if (spore_havesave && button(56, 112, 144, 28, "CONTINUE", 0, 0)) scr = S_PLAY;
         if (button(56, spore_havesave ? 146 : 120, 144, spore_havesave ? 24 : 30, "NEW GAME", 0, 0)) { spore_new(); scr = S_PLAY; }
+        if (cell_avail && spore_havesave && button(56, 174, 144, 16, "BACK TO STAGE I", 0, 0)) { spore_on = 0; cell_on = 1; scr = S_TITLE; }
         return;
     }
     if (cell_on) { textc(128, 72, "FIVE STAGES BESIDE THE AGES", C_ACC); textc(128, 86, "STAGE I: CELL", C_WHITE); textc(128, 100, "SIX LEVELS. ONE LEVIATHAN.", C_GREY); }
@@ -255,6 +262,8 @@ static void bottom_title(void)
         int cont = chavesave && clevel < NLEV;
         if (cont && button(56, 112, 144, 28, "CONTINUE", 0, 0)) { cell_campaign_continue(); scr = S_PLAY; }
         if (button(56, cont ? 146 : 120, 144, cont ? 24 : 30, "NEW GAME", 0, 0)) { cell_campaign_new(); scr = S_PLAY; }
+        // A finished cell keeps its creature: offer the stage it evolved into after a reboot.
+        if (spore_ready && spore_havesave && button(56, 168, 144, 18, "STAGE II: EVOLUTION", 0, 0)) spore_resume();
         return;
     }
     if (button(56, 120, 144, 30, "BEGIN", 0, 0)) { new_game(); scr = S_PLAY; }
@@ -283,7 +292,7 @@ int main(int argc, char **argv)
     cell_path(argc, argv); csaveok = csave[0] && fatInitDefault();    // <rom>.sav next to the ROM
     if (!load_data()) scr = S_NODATA;
     if (cell_on) { cell_build_default(&ccfg.build); cell_load(); cell_apply(); }
-    if (spore_on) spore_load();
+    if (spore_ready) spore_load();
     for (;;)
     {
         snd_input(); scanKeys(); int kh = keysHeld(), kd = keysDown(); touchPosition t; touchRead(&t);

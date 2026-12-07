@@ -6,7 +6,9 @@ const SPORE_MODELS = new Map();
 let SPORE_RAF = 0, SPORE_HITS = [], SPORE_UI = { node: '', npc: '', option: '' };
 let SPORE_R = null;
 
-function sporeProject() { P.spore = NRSpore.project(P.spore); return P.spore; }
+/* A cleared Stage I cell walks into CREATURE: NRSpore.carryFromProject applies its name, palette colour and
+   a body plan from its parts, and only when the cell's build has changed since the last carry. */
+function sporeProject() { P.spore = NRSpore.project(P.spore); NRSpore.carryFromProject(P); return P.spore; }
 function sporeCfg() { const S = sporeProject(); return S.stages[S.stage] || S.stages.creature; }
 function sporeHex(h) { return /^#[0-9a-f]{6}$/i.test(h || '') ? h : '#8fd878'; }
 function sporeRgb(h) { return NR3D.hex(sporeHex(h)); }
@@ -307,6 +309,10 @@ function evolutionTab(main) {
     /* Text lengths and counts are what the DS data format holds, so the warning appears while editing, not at build time. */
     const dsLim = NRSpore.dsProblems(S);
     const dsNote = el('p', { class: 'hint' }, dsLim.length ? '⚠ DS build: ' + dsLim.slice(0, 2).join(' ') : 'DS build: all four stages fit (' + NRSpore.LIMITS.places + ' places, ' + NRSpore.LIMITS.contacts + ' conversations, ' + NRSpore.LIMITS.options + ' replies each, ' + NRSpore.LIMITS.greeting + '-character greetings and replies).');
+    const carried = S.stages.creature.carried;
+    const carryNote = el('p', { class: 'hint' }, carried
+        ? '🧬 From your cleared cell: ' + carried.name + ' · ' + carried.body + ' · ' + carried.color
+        : P.cell && P.cell.cleared ? 'Stage I is clear: your cell will lead Stage II.' : 'Clear Stage I in the Life tab to carry its name, colour and shape into CREATURE.');
     const stageSettings = el('div', { class: 'gfxpanel' }, el('b', {}, 'Stage settings'),
         el('div', { class: 'row wrap' },
             el('label', {}, 'Name ', el('input', { value: cfg.name, maxlength: 31, onchange: e => { cfg.name = e.target.value.slice(0, 31); dirty = true; } })),
@@ -408,7 +414,7 @@ function evolutionTab(main) {
     }
     drawNpcEditor();
 
-    panel.append(el('h3', {}, '🧬 Evolution stages'), stat, dsNote, stageBtns, stageSettings,
+    panel.append(el('h3', {}, '🧬 Evolution stages'), stat, dsNote, carryNote, stageBtns, stageSettings,
         el('div', { class: 'gfxpanel' }, el('b', {}, 'World map'), nodeBody),
         el('div', { class: 'gfxpanel' }, el('b', {}, 'Creature conversations'), npcBody),
         el('div', { class: 'row wrap' }, el('button', { class: 'go', onclick: restart }, '↻ Restart preview'), el('button', { class: 'go', onclick: advance }, '➡ Advance stage'), el('button', { class: 'alt', onclick: () => {

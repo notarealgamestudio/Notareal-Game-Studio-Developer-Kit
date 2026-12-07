@@ -322,14 +322,35 @@ trust and allies, with an FNV-1a checksum; a save from another build is refused.
 
 Caps and record sizes live in `spore.h` and are asserted from both sides: `test_spore_rom.js` compiles
 `spore_dump.c` against `spore.c`, packs the default and an edited project with `kit/nrspore.js`, and compares
-every field (42 checks); `test_spore_c.c` proves the rules, the refusals and the save record (54 checks). The
+every field (42 checks); `test_spore_c.c` proves the rules, the refusals and the save record (64 checks). The
 section is 16 bytes plus four stage blobs; the default project is about 18 KB, well inside the 64 KB block.
 
+### Stage I -> Stage II: the cleared cell becomes the creature (`engine/godsim/source/evolve.c`)
+The creature you start with is the cell you cleared, not a stock sprite. `evolve_from_cell()` in `evolve.c`
+reads a `CellBuild` and fills a `SporeLook`: the cell's name (up to 15 characters), its palette colour from
+`CELL_COLORS` (the same eight RGB values as `kit/nrcell.js` `PALETTE`), and a body plan from its parts - jaw,
+toxin, electric organ, shell or spikes make a **brute**; antenna or eyespot without a weapon make a **bird**;
+everything else stays a **quadruped**. The same mapping exists once in `kit/nrspore.js`
+(`NRSpore.fromCell`), so the editor preview and the DS cannot disagree.
+
+The five-byte stage header carries the starting creature: a 16-byte player name at offset 36 and the carried
+colour and body at 52..55 (the header is 56 bytes; places start at 56). `spore_reset` derives the look from
+stage data, `spore_carry_look` replaces it, and the 256-byte save keeps it at 232..251, so a handed-off run
+survives a reboot. In a block with both `CELL` and `SPOR`, the Stage I ending offers **CONTINUE: STAGE II**:
+`spore_begin_from_cell()` derives the look from `ccfg.build`, resets CREATURE, saves to the separate `.sp2`
+slot and switches screens; the title also offers Stage II again after a reboot. Stage II saves live in `.sp2`
+so Stage I's 48-byte `.sav` record is never overwritten.
+
+`test_evolution_handoff.js` (58 checks) compiles `evolve.c` with `evolve_dump.c` and compares it with
+`NRSpore.fromCell` on real `CELL` bytes for eight builds, proves the carry is idempotent and only re-applies
+when the cell's build changes, and unpacks a carried `SPOR` section with the C reader to check the name,
+colour and body reached the engine. `test_evolve_c.c` adds 22 host checks of the mapping alone.
+
 ### Not built
-No evolution between stages beyond the `ADVANCE` hand-off, no attach-point dragging on the DS, no renaming on
-the DS, no per-stage handicaps, no editor tab for the 3D creature models, and no rebuilt ROM:
-`engine/godsim/nr_godsim.nds` predates `spore.c`, so the DS drawing, touch and `.sav` path are source only
-until a BlocksDS build and an emulator run. See `docs/COSMOS_KEEPER_M1.md`.
+No mutation between Stages II-V beyond the `ADVANCE` hand-off, no attach-point dragging on the DS, no renaming
+on the DS, no per-stage handicaps, no editor tab for the 3D creature models, and no rebuilt ROM:
+`engine/godsim/nr_godsim.nds` predates `spore.c`/`evolve.c`, so the DS drawing, touch, hand-off screen and
+save path are source only until a BlocksDS build and an emulator run. See `docs/COSMOS_KEEPER_M1.md`.
 
 ## Memphis Sigil: the music studio (`ds/engine/sigil`, `kit/nrsigil.js`)
 

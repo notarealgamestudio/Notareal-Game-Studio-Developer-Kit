@@ -4,6 +4,10 @@ Sources distilled: `docs/BMAC64_ENGINE_GUIDE.md` (full log, §1-§10), owner's w
 with story mode, unlockable missions and a zombie mode; Halo-style large-map warfare; Tekken melee as reported in the guide).
 
 ## 1. What the owner asked for
+- **2026-12-07 (exact): "Bmac Goes to War is supposed to feel like a mashup of Halo 2, Call of Duty Advanced Warfare, and
+  Tekken 6 ... make it feel like a real game rather than something cobbled together."** These three are the references from
+  now on; earlier docs said "Call of Duty, Halo and Tekken" without versions, and the studio build borrowed Halo: Reach
+  armour abilities and Black Ops perks/killstreaks — those are the wrong games and are re-themed below.
 - Graphics and movement as true to **Call of Duty, Halo and Tekken** as the engine can manage; both versions (studio and N64)
   playing the same mix, with the original security-company story. Earlier idea (memory): a CoD/Halo-style **DS** combat game with
   story mode, unlockable missions and a **zombie mode**. Story set in post-apocalyptic Northern California.
@@ -35,7 +39,40 @@ with story mode, unlockable missions and a zombie mode; Halo-style large-map war
 4. No PSX build; no zombie mode on N64; no DS version.
 5. Save survival on a ParaLLEl core restart unverified (needs `.srm/.eep`).
 
-## 4. Polish plan
+## 4. Where it is versus the three named games (gap analysis)
+| Reference | What defines it | What Bmac has | Gap to close |
+|---|---|---|---|
+| **Halo 2** | Recharging shield with a delay, pop and flare; health under it; dual wielding (SMG + plasma rifle/needler); melee lunge and the sword lunge; frag + plasma (sticky) grenades; vehicles (Warthog, Ghost) and boarding; enemy factions with personalities (Grunts panic and flee when their Elite dies, Jackals with shields, Elites dodge and roar, Brutes go berserk); plasma pistol overcharge; checkpoints; difficulty Easy → Legendary; skulls; the Arbiter's active camo; big set pieces | Halo arsenal names (MA5B, BR55, M6D, M90, SRS99, SPNKR, M7, Needler, Plasma Rifle, Energy Sword), shield regen, sword lunge, needler supercombine, plasma heat | dual wielding, sticky plasma grenade, overcharge, shield pop/flare/recharge sound, enemy factions with Halo 2-style behaviour (current enemies are grunt/heavy/sniper soldiers only), vehicles, difficulty tiers + skulls, mid-mission checkpoints, set-piece moments |
+| **CoD: Advanced Warfare** | Exo suit movement: boost jump (double jump), boost dodge, slide, exo slam, wall/edge climb; exo abilities (cloak, overdrive, shield, hover, sonic/stim); aim-down-sights, recoil patterns, hit markers, kill feed; threat grenade, smart grenade, drone; Pick-13 loadouts and scorestreaks; cinematic campaign briefings, mission variety (stealth, chase, defend); weapon attachments; futuristic HUD | modern HUD (compass, segmented health, ammo/heat, kill feed, hit markers, combo counter, scope), operator models, sprint (L), mission briefings, career medals; studio build: Reach abilities, Black Ops streaks/perks | exo movement set (boost jump, dodge, slide, slam), exo abilities in place of the Reach list, AW-style scorestreaks (drone, orbital strike) and Pick-13 loadout screen, mission variety beyond kill-all/extract, threat-grenade style intel, attachment/ADS feel on N64 |
+| **Tekken 6** | 1/2/3/4 limbs, strings, launchers, juggles; **bound** (screw) to extend juggles; **rage** at low health (damage up, aura); wall splats and wall combos; throw breaks (1 or 2); sidestep; low parry; counter-hit; ground game (tech roll, get-up attacks); Scenario Campaign (beat-em-up mode); character-specific move lists; customisation | four-limb book on both builds, f/d/b, 1+2 suplex, b+1+3 parry, two launchers, juggles with `JUGGLE_SCALE`, ten-hit string, WALL SLAM finisher, AIR CATCH/GROUND finishes, hit-stop, damage numbers | bound move, rage, wall splat (not only the finisher), throw break window, sidestep (C-up+direction), low parry, counter-hit bonus, tech roll/get-up, enemies that block/counter (melee enemies), a training mode / move list practice |
+
+**"Cobbled together" causes, from reading both builds:** two different control layouts glued by a weapon-in-hand switch;
+borrowed systems from other games (Reach abilities, Black Ops streaks) named for those games; enemies that do not react to
+melee as fighters; level layouts generated (feel samey); sound minimal (two squares + noise); no cinematic links between
+missions beyond text cards. A real game has one identity: name the exo suit, factions and abilities inside Bmac's own story.
+
+## 5. Polish plan
+- **A. Verify** the rebuilt ROM in the emulator (four START pulses reach play): menus, every mission, finishes; fix breaks.
+- **B. One identity**: a security-company **exo rig** for Bmac (AW-style) is the reason he can boost, slide and slam; the
+  enemy is two factions (Kane's mercs = CoD-style soldiers; the "Covenant-tech" crews using the plasma weapons = Halo 2-style
+  behaviour classes: small panicking grunts, shield carriers, agile elites, berserk brutes). Rename borrowed lists inside the
+  story (abilities become exo modules, streaks become company support calls) — names chosen with the owner.
+- **C. Movement (AW)**: boost jump, boost dodge (replaces Reach "Evade"), slide into melee, exo slam from the air; N64 pad
+  mapping in the start-menu controls tab only (no HUD hints).
+- **D. Gunplay (Halo 2 + AW)**: dual wield one-handers (M6D, M7, plasma rifle, needler); sticky plasma grenade; overcharge;
+  shield flare/pop/recharge delay with sound; ADS/scope feel; recoil per weapon.
+- **E. Melee (Tekken 6)**: rage under 20% health, bound move to extend juggles, wall splat for any heavy hit near a wall,
+  throw break (press 1 or 2 inside a window), sidestep, low parry, counter-hit bonus; melee enemies that block and punish.
+- **F. Missions**: difficulty Easy/Normal/Heroic/Legendary (+ skulls as cheats); checkpoints; set pieces (convoy defence,
+  vehicle chase if a Warthog-like vehicle fits the poly budget, stealth infiltration of Dark Site, boss phases for Kane);
+  zombie/survival mode (owner's earlier request).
+- **G. Presentation**: mission intro crane shots on N64 too, briefings with portraits, music (CPU mixer, original tracks),
+  weapon sounds per gun, announcer-free medals ("DOUBLE KILL" style text is fine).
+- **H. Kit (no-code)**: N64 data section so the Arcade tab edits the cartridge (weapons, moves, enemies, missions, story)
+  without a rebuild; studio and N64 tables stay row-for-row (`test_bmac`).
+- **Acceptance**: emulator run start → ending at each difficulty; every new move traced in `combo_str`/RAM; owner device check.
+
+## 6. Earlier polish list (kept)
 - **A.** Emulator pass of the rebuilt ROM now (four START pulses reach play): menus, every mission, finishes; fix what breaks.
 - **B.** Difficulty tiers; enemy accuracy/aggression; cover use by enemies.
 - **C.** Audio: CPU mixer music + gun samples (store/cruise mixer), per-weapon sounds.

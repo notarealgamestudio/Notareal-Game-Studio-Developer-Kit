@@ -172,6 +172,55 @@
         const images = r.ok ? shotImages(r.screenshots, Math.max(1, Math.min(8, +a.maxImages || 4))) : [];
         return { ok: r.ok, msg: r.msg + (images.length ? ' ' + images.length + ' frame(s) returned inline.' : ''), data: Object.assign({}, r, { console: plat, adapter: ready[0].id, images }) };
     });
+    /* screen_read: a text-only model cannot look at a PNG, so this turns a screenshot into words it can reason about:
+       the text on it (tesseract OCR when installed), brightness, colour count, how much is near-black, and, given a
+       second shot, how much of the picture changed. This is how Claude/Freebuff checked "logo shows", "OFF THE EDGE!"
+       appears, "the menu moved" - Joy can now make the same checks on emulator_run screenshots. */
+    const pngStats = f => {
+        const { PNG } = require(node('path').join(__dirname, '..', 'tools', 'node_modules', 'pngjs'));
+        const p = PNG.sync.read(node('fs').readFileSync(f)), set = new Map();
+        let n = 0, sum = 0, dark = 0;
+        for (let i = 0; i < p.data.length; i += 8) { const r = p.data[i], g = p.data[i + 1], b = p.data[i + 2], k = (r >> 4) + ',' + (g >> 4) + ',' + (b >> 4); set.set(k, (set.get(k) || 0) + 1); const v = (r + g + b) / 3; sum += v; if (v < 24) dark++; n++; }
+        const top = [...set.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, c]) => ({ rgb: k.split(',').map(x => +x * 16 + 8), share: +(c / n).toFixed(3) }));
+        return { png: p, width: p.width, height: p.height, colours: set.size, brightness: Math.round(n ? sum / n : 0), darkShare: +(n ? dark / n : 0).toFixed(3), top };
+    };
+    const ocr = f => {
+        const cp = node('child_process'), w = cp.spawnSync('which', ['tesseract']);
+        if (w.status !== 0) return { text: null, note: 'tesseract is not installed, so no text was read' };
+        const r = cp.spawnSync('tesseract', [f, 'stdout', '--psm', '6'], { encoding: 'utf8', timeout: 30000 });
+        return { text: String(r.stdout || '').replace(/[^\x20-\x7e\n]/g, '').split('\n').map(x => x.trim()).filter(x => x.length > 1).join(' | ').slice(0, 1200) };
+    };
+    def('screen_read', 'Describe a screenshot in words so it can be checked without eyes: the text on it (OCR), brightness, how much is black, the main colours, and (with compare) how much changed from another shot. Use it after emulator_run to confirm a screen really shows what you expect (a logo, a menu, a message such as OFF THE EDGE!, a moving race) before telling the user it works. Give expect to test for words.', { file: 'PNG path', compare: 'optional second PNG to diff against', expect: 'optional words that should be on screen (comma separated)' }, '{ok, text, brightness, darkShare, colours, top[], changed?, found[], missing[]}', 'read', a => {
+        const fs = node('fs'), f = String(a.file || ''); if (!f || !fs.existsSync(f)) return no('Give file: the path of a PNG (emulator_run returns them).');
+        let st; try { st = pngStats(f); } catch (e) { return no('Could not read that PNG: ' + e.message); }
+        const o = ocr(f), data = { file: f, width: st.width, height: st.height, brightness: st.brightness, darkShare: st.darkShare, colours: st.colours, top: st.top, text: o.text, ocrNote: o.note || null };
+        if (a.compare) {
+            try { const b = pngStats(String(a.compare)); if (b.width !== st.width || b.height !== st.height) data.changed = null; else { let d = 0, n = 0; for (let i = 0; i < st.png.data.length; i += 16) { if (Math.abs(st.png.data[i] - b.png.data[i]) + Math.abs(st.png.data[i + 1] - b.png.data[i + 1]) + Math.abs(st.png.data[i + 2] - b.png.data[i + 2]) > 48) d++; n++; } data.changed = +(d / n).toFixed(3); } }
+            catch (e) { data.changed = null; }
+        }
+        const want = String(a.expect || '').split(',').map(x => x.trim()).filter(Boolean), txt = String(o.text || '').toUpperCase().replace(/\s+/g, ' ');
+        data.found = want.filter(w => txt.includes(w.toUpperCase())); data.missing = want.filter(w => !txt.includes(w.toUpperCase()));
+        const words = [st.width + 'x' + st.height, st.darkShare > 0.9 ? 'almost all black (nothing drawn?)' : st.brightness + ' brightness', st.colours + ' colour groups'];
+        if (data.changed != null) words.push(Math.round(data.changed * 100) + '% of the picture changed');
+        if (o.text) words.push('text: ' + o.text.slice(0, 200)); else if (o.note) words.push(o.note);
+        if (want.length) words.push(data.missing.length ? 'MISSING: ' + data.missing.join(', ') : 'all expected words found');
+        return { ok: !want.length || (!data.missing.length && o.text != null), msg: words.join('; ') + '.', data };
+    });
+    /* rom_freshness: the shipped template ROM an exporter patches must be newer than the engine source it was built from.
+       Stale templates shipped skate fixes that were never in the ROM (2026-12-07); this catches that before anyone says "fixed". */
+    def('rom_freshness', 'Check every engine (or one) for a stale template ROM: lists engines whose built .nds/.z64 is older than their C sources, so a fix in the source is not in the ROM the studio exports. Run it before saying a source fix reached the game; rebuild with engine_build and copy the new ROM over the template.', { engine: 'optional engine folder name (e.g. skate64)' }, '{ok, stale[{engine, rom, romTime, newestSource, sourceTime}], fresh[]}', 'read', a => {
+        const fs = node('fs'), path = node('path'), E = path.join(__dirname, '..', 'engine');
+        const walk = (d, ext, out) => { let l = []; try { l = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return out; } for (const x of l) { if (x.name === 'build' || x.name.startsWith('.')) continue; const p = path.join(d, x.name); if (x.isDirectory()) walk(p, ext, out); else if (ext.test(x.name)) out.push(p); } return out; };
+        const names = fs.readdirSync(E).filter(n => (!a.engine || n === String(a.engine)) && fs.statSync(path.join(E, n)).isDirectory());
+        const stale = [], fresh = [];
+        for (const n of names) {
+            const dir = path.join(E, n), roms = walk(dir, /\.(nds|z64)$/i, []), src = walk(dir, /\.(c|h|S|s)$/, []).filter(f => !/_default\.h$|store_art\.h$|_songs\.h$/.test(f));
+            if (!roms.length || !src.length) continue;
+            const newest = src.map(f => ({ f, t: fs.statSync(f).mtimeMs })).sort((x, y) => y.t - x.t)[0];
+            for (const r of roms) { const t = fs.statSync(r).mtimeMs, row = { engine: n, rom: path.relative(E, r), romTime: new Date(t).toISOString(), newestSource: path.relative(E, newest.f), sourceTime: new Date(newest.t).toISOString() }; (t + 5000 < newest.t ? stale : fresh).push(row); }
+        }
+        return ok(stale.length ? stale.length + ' stale ROM(s): ' + stale.map(s => s.rom + ' (older than ' + s.newestSource + ')').join('; ') + '. File times can lie after a fresh clone: if unsure, rebuild with engine_build.' : 'No template ROM is older than its source (' + fresh.length + ' checked).', { stale, fresh });
+    });
     def('emulator_check', 'Which console has a working emulator on this computer right now, with the harness and the launch-only players found for each, and what is missing.', {}, '{ok, consoles[{console, ready[], harness[], launch[]}], missing[], steps[]}', 'read', () => {
         const E = EMU(), m = E.matrix().filter(x => x.platform !== 'pc');
         const consoles = m.map(x => ({ console: x.platform, ready: x.ready, harness: x.adapters.filter(a => a.batch).map(a => a.id), launch: x.adapters.filter(a => !a.batch && a.available).map(a => a.id) }));

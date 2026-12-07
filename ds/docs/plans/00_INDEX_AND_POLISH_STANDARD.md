@@ -85,3 +85,13 @@ Friendship Bracelets (became a minigame instead of the DS 3D life sim from its h
 - **Action**: ask the owner whether Get Away Drivers boots and runs on the RG DS Plus (stock OS and GammaOS). If yes,
   rdpq drawing works there and the store's freeze was the RSP mixer/rdpq present combination; if no, the wrestling RDP
   plan must change before anyone builds it. Record the answer in Joy.
+
+## Joy (the built-in assistant) can follow this standard
+Added 2026-12-07 so Joy can do what Claude and Freebuff do on these games: `screen_read` (turns a screenshot into words:
+OCR text via tesseract, brightness, black share, main colours, % changed against a second shot, expected words found/missing;
+game fonts in big stylised lettering often do not OCR, so use compare/colours too) and `rom_freshness` (lists template ROMs
+older than their engine source). Joy's guide (`T.GUIDE` in `kit/nrtools.js`) now carries the work method: read the plan,
+reproduce on the shipped ROM, change, rebuild, `rom_freshness`, replay + `screen_read`, report what was not checked,
+`fix_record`. Knowledge entries `process-template-rom-stale`, `process-verify-on-shipped-rom`, `process-rdp-on-rg-ds-plus`.
+On first run `rom_freshness` listed 9 stale ROMs (basketball, cruise64, godsim, monrpg x5, store64) - file times can lie after
+a clone, so each needs a rebuild check. Remaining Joy gaps: `docs/plans/10_JOY.md`.

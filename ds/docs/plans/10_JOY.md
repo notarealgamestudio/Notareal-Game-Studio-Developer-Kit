@@ -1,0 +1,52 @@
+# Joy: what she needs to do everything Claude and Freebuff did (plan, 2026-12-07)
+
+Owner's words (2026-12-07): make sure Joy has all the tools, reason and logic to be a fully functional AI assistant and do
+everything that has been done by Claude and Freebuff to make these games, and become the ultimate game creation tool.
+Earlier (memory): the offline AI bundled inside the kit is the crux of the Dev Kit; model and engine inside the zip, no separate
+download; access to all scanner data; internal emulators to test ROMs; every ROM's source available; every problem documented;
+the AI builds engines itself instead of Claude hand-building them; research online (Joy has opt-in web research).
+
+## What Joy has today (from `kit/nrcapabilities.js` `C.JOY`, `kit/nrtools.js`, `kit/nrdevtools.js`, `kit/nrfixes.js`)
+| Kind of work | Tools | Needs |
+|---|---|---|
+| Read/change the open game | project_summary/get/set/add/remove, set_design, set_race, set_arcade, caps_set, kit_set_text, kit_set_sprite | - |
+| Plan a game, write words | make_game | local model |
+| Answer a console problem | fix_list, fix_about, game_knowledge, caps_brief (+ fix_record to add) | - |
+| Web research | web_status, web_search, web_read, research_save/list/delete | desktop + web switch |
+| Project folders | project_create, file_list/read/write/patch, workspace_backup | desktop |
+| Rebuild an engine | engine_build (BlocksDS / libdragon / PVSnesLib / PSn00bSDK), build_project, **rom_freshness (new)** | desktop + toolchain |
+| Check a ROM's bytes | rom_verify, rom_validate, rom_inspect | - |
+| Studio player | emu_play/press/hold/wait/screenshot/control/test, **screen_read (new)** | desktop |
+| Real emulator harness | emulator_run (scripted keys, screenshots inline), emulator_check/setup/play_file/list, gameplay_test | desktop |
+| ROM source libraries | romlib_status/search/list/read | desktop + library zips |
+| Learn from a ROM | learn_scan, scan_apply, scan_summary, how_to_scan, scan_search/table/set | desktop |
+| Export / delete | export_rom, build_project / file_delete, workspace_restore (asks first) | - |
+Guide now includes the finish-a-game work method; 126+ knowledge entries plus the three process entries added today.
+
+## What Claude and Freebuff do that Joy still cannot (gaps, most important first)
+1. **Edit engine C safely across the tree.** File tools are scoped to a project workspace; engine forks exist via dev_tools, but
+   there is no "patch engine source → rebuild → copy template → re-export" single tool. Add `engine_patch` (exact-text replace inside
+   `ds/engine/<id>/` with automatic backup) and `engine_ship` (build, copy to the template path the exporter reads, re-run
+   `rom_freshness`).
+2. **See the screen.** A text-only local model cannot read images; `screen_read` gives OCR + stats, but stylised game fonts OCR
+   poorly. Add: per-engine RAM probes (read game state from symbols, like Claude used `nm` + memory reads: mode, position, score)
+   exposed as `emu_state` for DS (py-desmume memory) and N64 (libretro memory) so Joy can check positions/flags, not pixels.
+3. **Scripted play recipes per game.** Claude keeps button scripts (e.g. Tony Soprano: START@250/330/720, A@800; Get Away
+   Drivers: START@100, A at 300/500/700/900/1100, hold A from 1500). Store them as data per game (`playtest` recipes) so Joy can
+   reach a level without trial and error.
+4. **Plans and owner's words as retrievable knowledge.** `game_knowledge` should read `docs/plans/*.md` and the per-game docs,
+   chunked, so Joy retrieves the exact facts (distilled, not summarised) for the game she is working on.
+5. **Evaluate Joy herself.** No offline eval exists. Add 50 scripted requests → expected tool sequences (from real sessions:
+   "the vert ramp does not launch", "car drives through the sea", "make the title footer say X") and score the local model.
+6. **Model inside the zip.** Owner wants the model and engine bundled; check the current desktop package and the ~2 GB download
+   path; choose a model size that runs on his PC; document.
+7. **Bigger plans than 8 steps.** The tool loop is 8 steps; a game polish task needs a task list that persists across turns (like
+   Claude's task list) and resumes. Add a `joy_tasks` store in the project with status per step.
+8. **Asset generation**: Claude generates textures/sprites/music with Python scripts (`gen_store_art.py`, `gen_cruise_music.py`,
+   `music_inst.py`). Wrap them as tools (`art_generate`, `music_generate`) with their parameters, so Joy can make art/music offline.
+9. **Git**: commit and push to the shared repo after each chunk (owner rule for Claude/Freebuff); Joy could offer a `save_version`
+   tool (local git commit; pushing stays an approval-level action).
+
+## Order
+1 → 3 → 2 → 4 (each makes Joy able to finish one real fix end to end), then 7, 8, 5, 6, 9. Each lands with tests in
+`tests/test_devtools.js` / `tests/test_tools.js` and a capability row so the user sees it on screen (no orphan tools).

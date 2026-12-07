@@ -90,6 +90,8 @@ static const WeaponDef WEAPONS[W_COUNT] = {
     { "PLASMA RIFLE",2.2f,  8, 100,   0, 0.030f, 1, 30.0f, 1,   0, 0, WK_PLASMA, 0, 7,  3.5f, 1.8f },
     { "ENERGY SWORD",0.0f,  0,   0,   0, 0.000f, 1,  0.0f, 0,   0, 0, WK_BULLET, 0, 0,  0.0f, 0.0f },
 };
+/* one-handed guns can be dual wielded: pick up a second one while holding one and A fires the off hand */
+static const unsigned char ONEHAND[W_COUNT] = { 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 0 };
 #define NEEDLE_FUSE 7        /* shards on one target before the needler supercombines */
 #define HEAT_MAX 100         /* plasma rifle heat before it vents */
 #define OVERHEAT_TICKS 110
@@ -131,14 +133,78 @@ static const MeleeDef MELEE[M_COUNT] = {
 #define SWORD_REACH 1.4f     /* ... and lunges this much further */
 #define BLOCK_CUT 3          /* damage divider while C-down guards */
 
+/* ---- difficulty: Halo's Easy / Normal / Heroic / Legendary, chosen on the title screen and saved with the career.
+ * edmg scales every enemy bullet, eacc their accuracy, ehp their health (and shield), score what a kill pays,
+ * shdelay is how long Bmac's shield waits before it refills. ---- */
+enum { D_EASY, D_NORMAL, D_HEROIC, D_LEGENDARY, D_COUNT };
+typedef struct { const char *name; float edmg, eacc, ehp, score; int shdelay; } DiffDef;
+static const DiffDef DIFFS[D_COUNT] = {
+    { "EASY",      0.60f, 0.75f, 0.80f, 0.80f, 120 },
+    { "NORMAL",    1.00f, 1.00f, 1.00f, 1.00f, 150 },
+    { "HEROIC",    1.40f, 1.15f, 1.25f, 1.50f, 190 },
+    { "LEGENDARY", 2.00f, 1.30f, 1.60f, 2.50f, 240 },
+};
+#define DIFF_DEFAULT D_NORMAL
+
+/* ---- the exo rig: Bmac's company-issue security suit (Advanced Warfare movement). Every move spends exo charge,
+ * which refills while he is on his feet. L sprints; sprinting then L boosts a jump; holding C-left/C-right and
+ * tapping L is a boost dodge (invulnerable for a moment); C-down while sprinting slides (knocks men down);
+ * C-down in the air slams (a blast where he lands). ---- */
+#define EXO_MAX 100
+#define EXO_REGEN 0.45f      /* charge per tick on the ground */
+#define EXO_JUMP_COST 30
+#define EXO_JUMP_VY 0.19f    /* launch speed; with EXO_GRAV the apex is about 2.4 units, enough to clear crates and sandbags */
+#define EXO_AIR_MUL 1.35f    /* forward thrust of the boost jump: speed multiplier while airborne */
+#define EXO_GRAV 0.0075f
+#define EXO_DODGE_COST 22
+#define EXO_DODGE_TICKS 11
+#define EXO_DODGE_SPEED 0.30f
+#define EXO_DODGE_INV 16     /* ticks of invulnerability from the start of a dodge */
+#define EXO_SLIDE_COST 18
+#define EXO_SLIDE_TICKS 32
+#define EXO_SLIDE_SPEED 0.17f
+#define EXO_SLAM_COST 12
+#define EXO_SLAM_DMG 10.0f
+#define EXO_SLAM_RADIUS 3.4f
+
+/* ---- Tekken 6 extras layered on the four-limb book ---- */
+#define RAGE_PCT 25          /* rage starts at or below this percent of health: melee x RAGE_MULT, a little faster, red aura */
+#define RAGE_MULT 1.5f
+#define BOUND_AT 3           /* air hits taken before a 2-limb blow binds him: slams him to the floor and bounces him up again */
+#define BOUND_VY 0.14f
+#define BOUND_MULT 1.4f
+#define SPLAT_DIST 1.3f      /* a heavy blow with a wall this close behind the man is a wall splat */
+#define SPLAT_DMG 3.5f
+#define SPLAT_STUN 70
+#define COUNTER_MULT 1.5f    /* hitting a man in the middle of his own swing or shot */
+#define GRAB_TICKS 40        /* a Berserker's grab: telegraph, then the throw break window, then it lands */
+#define BREAK_OPEN 8         /* the window opens this many ticks after the grab starts */
+#define BREAK_CLOSE 4        /* ... and shuts this many ticks before it lands; press 1 or 2 inside it */
+#define GRAB_DMG 16
+
+/* ---- Halo 2 extras ---- */
+#define SHIELD_POP_TICKS 40  /* the flare when the shield goes down */
+#define PLASMA_FUSE 70       /* ticks a sticky plasma grenade burns after it sticks */
+#define PLASMA_GR_DMG 24.0f
+#define PLASMA_GR_RADIUS 3.6f
+#define START_PLASMA 1
+
 /* ---- enemies: name, hp, speed, shoot range, fire rate (ticks), bullet damage, bullets per shot, accuracy 0..1, height scale, colours ---- */
-enum { E_GRUNT, E_HEAVY, E_SNIPER, E_KANE, E_TYPES };
-typedef struct { const char *name; int hp; float speed, range; int rate, dmg, pellets; float acc, scale; int body[3], pants[3], head[3]; } EType;
+/* Kane's mercenaries are SOLDIER / HEAVY / SNIPER / COL. KANE. The salvage crews fight with scavenged energy weapons and
+ * behave like Halo 2's factions: SCAVENGERS are small and panic (they run when a leader falls), VANGUARDS carry an
+ * energy shield and dodge, BERSERKERS charge, block and grab (Tekken's throw break). The three names are placeholders
+ * the owner can rename: they are plain strings in this table. shield = energy shield points, block = chance to guard a
+ * frontal blow, panic = flees, melee = charges and grabs instead of shooting. */
+enum { E_GRUNT, E_HEAVY, E_SNIPER, E_KANE, E_SCAV, E_VANG, E_BERSERK, E_TYPES };
+typedef struct { const char *name; int hp; float speed, range; int rate, dmg, pellets; float acc, scale; int body[3], pants[3], head[3]; int shield; float block; int panic, melee; } EType;
 static const EType ETYPES[E_TYPES] = {
     { "SOLDIER", 4,  0.040f, 16.0f, 30,  5, 1, 0.55f, 1.00f, { 12, 14, 8 },  { 9, 10, 6 },  { 22, 17, 13 } },
     { "HEAVY",   9,  0.026f, 11.0f, 52,  4, 3, 0.45f, 1.18f, { 8, 8, 10 },   { 6, 6, 8 },   { 20, 15, 11 } },
     { "SNIPER",  3,  0.020f, 34.0f, 105, 22, 1, 0.80f, 1.00f, { 6, 10, 6 },  { 5, 8, 5 },   { 22, 17, 13 } },
     { "COL. KANE", 44, 0.034f, 20.0f, 22, 7, 1, 0.60f, 1.12f, { 20, 4, 4 },  { 8, 3, 3 },   { 24, 19, 15 } },
+    { "SCAVENGER", 3,  0.052f, 14.0f, 38,  3, 1, 0.50f, 0.82f, { 22, 12, 5 }, { 12, 7, 4 },  { 20, 15, 11 }, 0,  0.00f, 1, 0 },
+    { "VANGUARD", 12,  0.044f, 18.0f, 34,  6, 1, 0.60f, 1.22f, { 8, 10, 22 }, { 6, 7, 16 },  { 19, 14, 11 }, 14, 0.30f, 0, 0 },
+    { "BERSERKER", 16, 0.060f, 3.0f,  60,  0, 1, 0.00f, 1.28f, { 18, 5, 5 },  { 9, 4, 4 },   { 21, 15, 11 }, 0,  0.40f, 0, 1 },
 };
 
 /* ---- cast: body, trousers, skin, hair/helmet colours (muted combat fatigues, not pixels) ---- */
@@ -168,14 +234,15 @@ static const ThemeDef THEMES[4] = {
 };
 
 /* ---- missions: layout style (0 burnt suburb, 1 data centre, 2 fortified businesses, 3 freeway fort), size in
- * cells, enemy counts, goal flags, guns near the start. Same counts and goals as the old campaign: this is the
- * landscape of post-apocalyptic Northern California, not a new balance pass. ---- */
-typedef struct { const char *name, *brief; int layout, size, soldiers, heavies, snipers, boss, need_kill, need_intel, need_exit; int find[2]; const char *areas[4]; unsigned seed; } MissionDef;
+ * cells, enemy counts, goal flags, guns near the start. The last three numbers are the salvage crews (scavengers,
+ * vanguards, berserkers) fighting beside Kane's soldiers; the goals are the original campaign's. ---- */
+#define SURV_MISSION 2       /* survival ("HOLDOUT") plays on the fortified-market map of this mission */
+typedef struct { const char *name, *brief; int layout, size, soldiers, heavies, snipers, boss, need_kill, need_intel, need_exit; int find[2]; const char *areas[4]; unsigned seed; int scavs, vangs, bersks; } MissionDef;
 static const MissionDef MISSIONS[4] = {
-    { "CINDER ROW",    "CLEAR THE BURNT SUBURB. EXTRACT.",        0, 32, 10, 0, 0, 0, 1, 0, 1, { W_M6D, W_MA5B },   { "BURNT HOUSES", "ASH STREET", "WRECKED CONVOY", "EXTRACTION" }, 1111u },
-    { "DARK SITE",     "KILL THE GARRISON IN THE DATA CENTRE.",   1, 34, 11, 3, 0, 0, 1, 0, 0, { W_M7, W_M90 },    { "SERVER YARD", "COOLING ROW", "RACK HALL", "REAR EXIT" },   2222u },
-    { "COMPANY STORE", "RECOVER THE BLACK FILE FROM THE FORT.",    2, 36, 11, 3, 2, 0, 0, 1, 1, { W_MA5B, W_BR55 },  { "BOARDED STORES", "MILITIA LINE", "FORTIFIED MARKET", "ROOFTOP" }, 3333u },
-    { "FORT KANE",     "TAKE THE FREEWAY FORT. KILL KANE.",        3, 38, 12, 4, 2, 1, 1, 0, 1, { W_SRS99, W_M41 },  { "BURNT OVERPASS", "FORT KANE", "MOTOR YARD", "HELIPAD" },    4444u },
+    { "CINDER ROW",    "CLEAR THE BURNT SUBURB. EXTRACT.",        0, 32, 10, 0, 0, 0, 1, 0, 1, { W_M6D, W_MA5B },   { "BURNT HOUSES", "ASH STREET", "WRECKED CONVOY", "EXTRACTION" }, 1111u, 2, 0, 0 },
+    { "DARK SITE",     "KILL THE GARRISON IN THE DATA CENTRE.",   1, 34, 11, 3, 0, 0, 1, 0, 0, { W_M7, W_M90 },    { "SERVER YARD", "COOLING ROW", "RACK HALL", "REAR EXIT" },   2222u, 3, 1, 0 },
+    { "COMPANY STORE", "RECOVER THE BLACK FILE FROM THE FORT.",    2, 36, 11, 3, 2, 0, 0, 1, 1, { W_MA5B, W_BR55 },  { "BOARDED STORES", "MILITIA LINE", "FORTIFIED MARKET", "ROOFTOP" }, 3333u, 3, 2, 1 },
+    { "FORT KANE",     "TAKE THE FREEWAY FORT. KILL KANE.",        3, 38, 12, 4, 2, 1, 1, 0, 1, { W_SRS99, W_M41 },  { "BURNT OVERPASS", "FORT KANE", "MOTOR YARD", "HELIPAD" },    4444u, 3, 3, 2 },
 };
 
 /* ---- career: saved progress and a medal per mission. Clearing a mission is bronze; clearing it above the silver

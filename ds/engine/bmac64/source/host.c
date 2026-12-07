@@ -29,7 +29,7 @@ static unsigned bot(void)
     if (melee_wep) { float b2 = 1e9f; for (int i = 0; i < npk; i++) if (pk[i].on && pk[i].kind == PK_WEAPON) { float dx = pk[i].x - p_x, dz = pk[i].z - p_z, d = dx * dx + dz * dz; if (d < b2) { b2 = d; tx = pk[i].x; tz = pk[i].z; have = 1; } } }
     if (!have && p_hp < 45) { float b2 = 1e9f; for (int i = 0; i < npk; i++) if (pk[i].on && pk[i].kind == PK_HEALTH) { float dx = pk[i].x - p_x, dz = pk[i].z - p_z, d = dx * dx + dz * dz; if (d < b2 && d < 400) { b2 = d; tx = pk[i].x; tz = pk[i].z; have = 1; } } }
     int engaged = 0; float ex = 0, ez = 0, ed = 0;
-    if (!have && fight >= 0 && (m->need_kill || (fight >= 0 && bd < 20 * 20))) { ex = en[fight].x; ez = en[fight].z; ed = f_sqrt(bd); tx = ex; tz = ez; have = 1; engaged = 1; }
+    if (!have && fight >= 0 && (m->need_kill || g_surv || (fight >= 0 && bd < 20 * 20))) { ex = en[fight].x; ez = en[fight].z; ed = f_sqrt(bd); tx = ex; tz = ez; have = 1; engaged = 1; }
     if (!have && m->need_intel && !p_intel) for (int i = 0; i < npk; i++) if (pk[i].on && pk[i].kind == PK_INTEL) { tx = pk[i].x; tz = pk[i].z; have = 1; }
     if (!have) { tx = exit_x; tz = exit_z; }
     float wx = tx, wz = tz; int vis = engaged && los(p_x, p_z, ex, ez); if (!vis) path_dir(tx, tz, &wx, &wz);
@@ -75,7 +75,11 @@ int main(int argc, char **argv)
     total = argc > 1 ? atoi(argv[1]) : 600; for (int i = 2; i < argc; i++) shots[nshots++] = atoi(argv[i]);
     const char *e = getenv("BM_KEYS"); if (e) { char buf[512]; strncpy(buf, e, 511); buf[511] = 0; char *sv1; for (char *s = strtok_r(buf, ";", &sv1); s; s = strtok_r(0, ";", &sv1)) { int a, b; char names[128]; if (sscanf(s, "%d-%d:%s", &a, &b, names) < 3) continue; unsigned m = 0; char *sv2; for (char *t = strtok_r(names, "+", &sv2); t; t = strtok_r(0, "+", &sv2)) m |= keyname(t); ka[nk] = a; kb[nk] = b; km[nk++] = m; } }
     g_god = getenv("BM_GOD") != 0; bot_on = getenv("BM_BOT") != 0;
+    if (getenv("BM_DIFF")) g_diff = atoi(getenv("BM_DIFF")) % D_COUNT;
+    if (getenv("BM_SURV")) { g_surv = 1; mi_cur = SURV_MISSION; rng_s = 777u; begin_mission(); }
     if (getenv("BM_START")) { mi_cur = atoi(getenv("BM_START")); rng_s = 777u; begin_mission(); if (getenv("BM_FISTS") == 0 && getenv("BM_GUN")) { int w = atoi(getenv("BM_GUN")); p_own |= 1 << w; p_wep = w; p_mag[w] = WEAPONS[w].mag; p_res[w] = WEAPONS[w].reserve; } }
+    /* BM_SPAWN="4,5,6" clears the mission's men and stands one of each listed type in front of Bmac, holding fire, so a screenshot can show them */
+    if (getenv("BM_SPAWN")) { char buf[64]; strncpy(buf, getenv("BM_SPAWN"), 63); buf[63] = 0; nen = 0; int k = 0; for (char *t = strtok(buf, ","); t; t = strtok(0, ",")) { spawn_enemy(atoi(t), 1, 1); En *q = &en[nen - 1]; float d = 2.6f + k * 1.9f, lat = (k % 2 ? 1.0f : -1.0f) * 0.9f; q->x = p_x + f_sin(p_yaw) * d + f_cos(p_yaw) * lat; q->z = p_z + f_cos(p_yaw) * d - f_sin(p_yaw) * lat; q->yaw = p_yaw + 3.14159f; q->st = ES_ALERT; q->cd = ETYPES[q->type].melee ? 0 : 9999; k++; } }
     /* BM_FINISH=air|ground|wall|stand stages one enemy in that state and presses 1+2, so the four finishes can be looked at */
     const char *fin = getenv("BM_FINISH");
     if (fin)

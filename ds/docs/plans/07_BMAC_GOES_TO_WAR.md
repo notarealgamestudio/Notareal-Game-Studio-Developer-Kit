@@ -80,3 +80,32 @@ missions beyond text cards. A real game has one identity: name the exo suit, fac
 - **E.** Kit: N64 data section (like RG64) so the Arcade tab edits the cartridge without a rebuild.
 - **F.** Performance: adaptive quality like cruise64.
 - **Acceptance**: emulator run start → ending; medal saved and shown after reset; owner device check.
+
+
+## 7. STATUS - executed 2026-12-07 (N64 build, `engine/bmac64`)
+Done, tested by `tests/test_bmac_n64.js` (compiles `engine/bmac64/source/feature_test.c`: 40 checks against the real `game_tick()`;
+also plays the whole campaign with the bot on Normal) and by an emulator pass of the rebuilt ROM (title, prologue, briefing, play, sprint,
+boost jump, pause menu tabs):
+- **A. Verified**: rebuilt ROM boots and plays in the emulator.
+- **C. Exo movement (AW)**: boost jump (sprint then L; lands ON crates/sandbags/rubble or clears them), boost dodge (hold C-left/C-right,
+  tap L; 16 ticks invulnerable; also beats a Berserker's grab), slide (sprint then C-down; knocks men down), exo slam (C-down in the
+  air; blast where he lands). Exo charge bar on the HUD. All numbers are `EXO_*` in `bm_data.h`.
+- **D. Gunplay (Halo 2)**: shield pop with flare + "SHIELD DOWN", recharge start/finish tones, low-health beep; dual wield (a second
+  one-handed gun is wielded in the other hand: A fires it, C-up swaps; not drawn in the off hand yet); sticky plasma grenade (R + C-up);
+  enemy classes below. NOT done: plasma overcharge, vehicles, per-weapon recoil tuning.
+- **E. Melee (Tekken 6)**: rage under 25% health, bound (2-limb blow deep in a juggle), wall splat, counter hit, throw break (1 or 2
+  inside a window), blocking enemies (Berserker 40%, Vanguard 30%; a low kick goes under a guard). NOT done: low parry, tech roll,
+  training mode. The boost dodge stands in for Tekken's sidestep.
+- **B. Factions**: the "salvage crews" fight beside Kane's soldiers: SCAVENGER (small, panics when a leader dies or at half health),
+  VANGUARD (energy shield, dodges), BERSERKER (charges, blocks, grabs). The three names are placeholders in `ETYPES` for the owner to rename.
+  The borrowed Reach/Black Ops lists are in the STUDIO build only and are not renamed yet.
+- **F. Missions**: difficulty Easy/Normal/Heroic/Legendary (title screen, saved with the career; scales enemy damage, accuracy, health,
+  score, shield delay); area checkpoints (retry resumes the fight); HOLDOUT survival mode (waves on the market map, resupply, best wave
+  saved). Bot result: Normal clears the campaign, Legendary fails mission 4, Holdout reaches 150+ kills. NOT done: skulls, vehicles,
+  stealth/chase/defend missions, boss phases.
+- **G. Presentation**: pop-up call-outs (BOUND, WALL SPLAT, COUNTER HIT, THROW BREAK, GRAB, SLIDE TACKLE, EXO SLAM, DUAL WIELD,
+  CHECKPOINT, WAVE n), EXO controls page, pause-menu EXO tab. NOT done: music/per-gun audio (still two square voices + noise),
+  mission intro crane shots, briefing portraits.
+- **H. Kit**: not done: the N64 build still edits through `bm_data.h` + rebuild. The STUDIO (browser/desktop) build has none of the
+  new moves yet, so the two builds no longer play identically (`test_bmac` still checks the shared move book and story only).
+- **Hardware**: not run on the RG DS Plus. Audio not heard. Emulator frame rate is not hardware frame rate.

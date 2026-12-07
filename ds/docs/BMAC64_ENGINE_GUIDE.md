@@ -248,3 +248,12 @@ start still clears (`END state 5, frame 5308, 19 kills, score 5030`). Checked: `
 
 Not checked: the rebuilt ROM still has not been run in an emulator or on the RG DS Plus, so the sight change is
 verified only through the host build and the bot's run.
+
+
+## 11. 2026-12-07 additions (see plans/07 section 7 for the full status)
+Controls (also in the in-game EXO page): L sprint; sprint + L boost jump; C-left/C-right held + L boost dodge; sprint + C-down slide;
+C-down in the air slam; R + C-up sticky plasma grenade; a second one-handed gun is fired with A, C-up swaps hands; 1 or 2 breaks a grab.
+Data: `DIFFS`, `EXO_*`, `RAGE_*`, `BOUND_*`, `SPLAT_*`, `COUNTER_MULT`, `GRAB_*`/`BREAK_*`, `PLASMA_*`, `ONEHAND[]`, `ETYPES` (+ shield, block,
+panic, melee), `MISSIONS` (+ scavs, vangs, bersks), `SURV_MISSION`. Save (EEPROM): difficulty and best holdout wave live in the career struct,
+so saves from older builds read as new (magic/crc mismatch). Testing: `gcc -O1 -w feature_test.c -o /tmp/bmft -lm && /tmp/bmft` and
+`BM_BOT=1 BM_DIFF=3 BM_STOPOVER=1 ./bmhost 80000`, `BM_SURV=1 BM_BOT=1 ./bmhost 20000`, `BM_SPAWN="4,5,6"` to stage enemy types for a screenshot.

@@ -12,7 +12,7 @@
 /* ---- career save: medals, best scores and which missions are cleared, in EEPROM block 0-1 on the cartridge.
  * 16 bytes, packed, with a checksum. With no save chip behind the ROM (the PC host, or an emulator that does not
  * map the EEPROM) the game plays on and keeps the career in RAM until the power goes off. ---- */
-typedef struct __attribute__((packed)) { unsigned magic; unsigned short best[4]; unsigned char cleared, medals, pad, crc; } Career;
+typedef struct __attribute__((packed)) { unsigned magic; unsigned short best[4]; unsigned char cleared, medals, diff, bestwave, crc; } Career;
 static Career SV; static int sv_ok;
 static unsigned char sv_crc(void)
 {
@@ -22,13 +22,13 @@ static unsigned char sv_crc(void)
 }
 static void sv_load(void)
 {
-    memset(&SV, 0, sizeof SV); sv_ok = 0;
+    memset(&SV, 0, sizeof SV); SV.diff = DIFF_DEFAULT; sv_ok = 0;
 #ifdef BM_EEPROM
     eeprom_type_t et = eeprom_present();
     if (et != EEPROM_NONE)
     {
         eeprom_read_bytes((unsigned char *)&SV, 0, sizeof SV); sv_ok = 1;
-        if (SV.magic != CAREER_MAGIC || SV.crc != sv_crc()) memset(&SV, 0, sizeof SV);   /* a new or corrupt save */
+        if (SV.magic != CAREER_MAGIC || SV.crc != sv_crc()) { memset(&SV, 0, sizeof SV); SV.diff = DIFF_DEFAULT; }   /* a new or corrupt save */
     }
 #endif
 }
@@ -41,6 +41,7 @@ static void sv_save(void)
 #endif
 }
 static const char *medal_name(int m) { return m == MEDAL_GOLD ? "GOLD" : m == MEDAL_SILVER ? "SILVER" : m == MEDAL_BRONZE ? "BRONZE" : "NONE"; }
+static void sv_save(void);
 static int career_cleared(void) { int n = 0; for (int i = 0; i < 4; i++) n += (SV.cleared >> i) & 1; return n; }
 static int career_unlocked(int i) { return i == 0 || ((SV.cleared >> (i - 1)) & 1); }
 static int career_medal(int i, int score)
@@ -96,7 +97,10 @@ static void clrf(int i, int j) { if (i > 0 && j > 0 && i < N - 1 && j < N - 1) m
 /* where the set pieces ended up: a flag over each fort, cooling units on the data-centre roof, a fire in the rubble */
 static float g_fortAx = -1, g_fortAz = -1, g_fortBx = -1, g_fortBz = -1, g_dataX = -1, g_dataZ = -1, g_burnX = -1, g_burnZ = -1;
 static int cell_at(int i, int j) { return (i < 0 || j < 0 || i >= N || j >= N) ? T_WALL : map[j][i]; }
-static int solid_cell(int i, int j) { return cell_at(i, j) != T_FLOOR; }
+static float g_hover;   /* the exo jump: while Bmac is high enough, crates, sandbags and rubble do not block him */
+static float cell_h(int t) { return t == T_CRATE ? CRATE_H : t == T_BAG ? BAG_H : t == T_DEBRIS ? 1.0f : 99.0f; }
+static int solid_cell(int i, int j) { int t = cell_at(i, j); return t != T_FLOOR && !(g_hover > cell_h(t)); }
+static float floor_h(float x, float z) { int t = cell_at((int)(x / CELL), (int)(z / CELL)); float h = cell_h(t); return (t != T_FLOOR && h < 90.0f) ? h : 0.0f; }   /* the top of the crate, sandbag or rubble under a point */
 static int hit_walls(float x, float z, float r)
 {
     int i0 = (int)((x - r) / CELL), i1 = (int)((x + r) / CELL), j0 = (int)((z - r) / CELL), j1 = (int)((z + r) / CELL);
@@ -228,7 +232,7 @@ static int pick_cell(int mind, int maxd, int *ci, int *cj)    /* random reachabl
 
 /* ---- entities ---- */
 enum { ES_IDLE, ES_ALERT, ES_DOWN, ES_DEAD, ES_AIR };
-typedef struct { float x, z, yaw, y, vy, ph, walk, fall, kx, kz, sx, sz, hp; int type, tgt, st, t, cd, tele, flash, pose, avoid, seen, strafe, need, jug; } En;
+typedef struct { float x, z, yaw, y, vy, ph, walk, fall, kx, kz, sx, sz, hp; int type, tgt, st, t, cd, tele, flash, pose, avoid, seen, strafe, need, jug; float sh; int bound, grab, flee, dodgecd, shrec, enr; } En;
 #define MAXE 32
 static En en[MAXE]; static int nen;
 typedef struct { float x, z, yaw, ph, walk; int hp, st, t, cd, rev, who, pose; } Al;
@@ -237,7 +241,7 @@ enum { PK_WEAPON, PK_AMMO, PK_HEALTH, PK_GREN, PK_INTEL };
 typedef struct { float x, z; int kind, arg, on; } Pk;
 #define MAXPK 40
 static Pk pk[MAXPK]; static int npk;
-typedef struct { float x, y, z, vx, vy, vz; int t, own; } Gr;
+typedef struct { float x, y, z, vx, vy, vz; int t, own, kind, stuck; } Gr;
 static Gr gr[8];
 typedef struct { float x, y, z, vx, vy, vz; int t; unsigned char r, g, b; float s; } Pt;
 static Pt pt[80]; static int ptn;
@@ -260,6 +264,14 @@ static int p_exec, p_execT, p_execI, p_execK, p_execHold, g_slowmo; static float
 static int g_hitmark, g_comboT, g_combohits, g_blockT; static char g_feed[2][30]; static int g_feedT[2]; static int g_feedn;
 static int g_ticks, g_area, g_msgt, g_done, g_doneT, g_firstkill, g_lowhp, g_boss_intro, g_ruizdown, g_shots, g_hits; static const char *g_msg = ""; static int g_msgcol; static int g_bannerT; static char g_banner[48];
 static int g_god, g_allkilled, mi_cur;
+static int g_diff = DIFF_DEFAULT, g_surv, g_wave, g_waveT;
+static float p_fl; static float p_y, p_vy, p_exo = EXO_MAX, p_dodx, p_dodz, p_slx, p_slz, p_gx, p_gz;
+static int p_slide, p_dodge, p_inv, p_slam, p_shpop, p_plas, p_off, p_firecd2, p_rage; static unsigned p_slhit;
+static const char *g_pop = ""; static int g_popT, g_popcol;
+static void pop(const char *s, int col) { g_pop = s; g_popT = 70; g_popcol = col; }
+/* a checkpoint is the whole fight as it stood when Bmac entered a new area: retry resumes from it */
+typedef struct { int valid; float x, z, yaw, exo; int hp, sh, own, wep, off, gren, plas, intel, kills, score, area, mag[W_COUNT], res[W_COUNT], nen, npk; En en[MAXE]; Pk pk[MAXPK]; Al al[2]; } CP;
+static CP cp; static int g_cpa;
 static float exit_x, exit_z; static int obj_active;
 static void say(const char *s, int col) { g_msg = s; g_msgt = 200; g_msgcol = col; }
 static void snd_hit(void) { h_blip(260, 0); }
@@ -306,13 +318,13 @@ static void ash_update(void)
 static void spawn_enemy(int type, int ci, int cj)
 {
     if (nen >= MAXE) return; En *e = &en[nen++]; memset(e, 0, sizeof *e); float cx, cz; cell_center(ci, cj, &cx, &cz);
-    e->x = cx; e->z = cz; e->yaw = rndf() * 6.28f; e->type = type; e->hp = (float)ETYPES[type].hp; e->tgt = -1; e->st = ES_IDLE; e->cd = 30 + rndi(60); e->ph = rndf() * 6;
+    e->x = cx; e->z = cz; e->yaw = rndf() * 6.28f; e->type = type; e->hp = (float)ETYPES[type].hp * DIFFS[g_diff].ehp; e->sh = (float)ETYPES[type].shield * DIFFS[g_diff].ehp; e->tgt = -1; e->st = ES_IDLE; e->cd = 30 + rndi(60); e->ph = rndf() * 6;
 }
 static void start_mission(int mi)
 {
     const MissionDef *m = &MISSIONS[mi]; gen_level(mi);
     nen = 0; npk = 0; ptn = 0; memset(pt, 0, sizeof pt); memset(tr, 0, sizeof tr); memset(gr, 0, sizeof gr);
-    p_x = 2.5f * CELL; p_z = 2.5f * CELL; p_yaw = 0.78f; p_cyaw = p_yaw; p_hp = P_HP; p_sh = P_SHIELD; p_shdelay = 0; p_shf = 0; p_wep = W_FISTS; p_own = 1; p_gren = START_GRENADES;
+    p_x = 2.5f * CELL; p_z = 2.5f * CELL; p_yaw = 0.78f; p_cyaw = p_yaw; p_hp = P_HP; p_sh = P_SHIELD; p_shdelay = 0; p_shf = 0; p_y = 0; p_vy = 0; p_exo = EXO_MAX; p_slide = 0; p_dodge = 0; p_inv = 0; p_slam = 0; p_shpop = 0; p_plas = START_PLASMA; p_off = 0; p_firecd2 = 0; p_rage = 0; g_popT = 0; cp.valid = 0; g_cpa = 0; g_hover = 0; p_gx = 2.5f * CELL; p_gz = 2.5f * CELL; g_wave = 0; g_waveT = 0; p_wep = W_FISTS; p_own = 1; p_gren = START_GRENADES;
     p_burst = 0; p_burstcd = 0; p_heat = 0; p_over = 0; p_zoom = 0; p_block = 0; g_hitmark = 0; g_comboT = 0; g_combohits = 0; g_blockT = 0; g_feedn = 0; memset(pj, 0, sizeof pj); memset(g_feed, 0, sizeof g_feed); g_feedT[0] = g_feedT[1] = 0;
     memset(p_mag, 0, sizeof p_mag); memset(p_res, 0, sizeof p_res); p_reload = 0; p_firecd = 0; p_sprint = 0; p_sprintcd = 0; p_intel = 0; p_kills = 0; p_mt = 0; p_cw = 0; p_combo = 0; p_hurt = 0; p_flash = 0; p_dead = 0; p_dryload = 0;
     g_ticks = 0; g_area = -1; g_msgt = 0; g_done = 0; g_doneT = 0; g_firstkill = 0; g_lowhp = 0; g_boss_intro = 0; g_ruizdown = 0; g_shots = 0; g_hits = 0; g_allkilled = 0; obj_active = 0; g_bannerT = 0;
@@ -323,8 +335,11 @@ static void start_mission(int mi)
     for (int k = 0; k < 2; k++) { int ci, cj; for (int tries = 0; tries < 80; tries++) if (pick_cell(2, 14, &ci, &cj) && ((cj < 9 && ci < 10))) { float x, z; cell_center(ci, cj, &x, &z); add_pk(x, z, PK_WEAPON, m->find[k]); break; } }
     if (m->boss || m->layout == 3) { int ci, cj; if (pick_cell(3, 12, &ci, &cj)) { float x, z; cell_center(ci, cj, &x, &z); add_pk(x, z, PK_WEAPON, W_SWORD); } }   /* the energy sword waits in the last mission */
     int maxd = 0; for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) if (dmap[j][i] > maxd) maxd = dmap[j][i];
-    int total = m->soldiers + m->heavies + m->snipers, placed = 0, ci, cj;
-    int kinds[40], nk = 0; for (int k = 0; k < m->soldiers; k++) kinds[nk++] = E_GRUNT; for (int k = 0; k < m->heavies; k++) kinds[nk++] = E_HEAVY; for (int k = 0; k < m->snipers; k++) kinds[nk++] = E_SNIPER;
+    int ns = g_surv ? 0 : m->soldiers, nh = g_surv ? 0 : m->heavies, nsn = g_surv ? 0 : m->snipers, nsc = g_surv ? 0 : m->scavs, nv = g_surv ? 0 : m->vangs, nb = g_surv ? 0 : m->bersks;
+    int total = ns + nh + nsn + nsc + nv + nb, placed = 0, ci, cj;
+    int kinds[40], nk = 0; for (int k = 0; k < ns; k++) kinds[nk++] = E_GRUNT; for (int k = 0; k < nh; k++) kinds[nk++] = E_HEAVY; for (int k = 0; k < nsn; k++) kinds[nk++] = E_SNIPER;
+    for (int k = 0; k < nsc; k++) kinds[nk++] = E_SCAV; for (int k = 0; k < nv; k++) kinds[nk++] = E_VANG; for (int k = 0; k < nb; k++) kinds[nk++] = E_BERSERK;
+    for (int k = nk - 1; k > 0; k--) { int j = rndi(k + 1); int t = kinds[k]; kinds[k] = kinds[j]; kinds[j] = t; }   /* the crews are mixed in among Kane's men, not herded at the back */
     for (int k = 0; k < nk && placed < total; k++)
     {
         int okc = 0; for (int tries = 0; tries < 60; tries++)
@@ -335,8 +350,8 @@ static void start_mission(int mi)
         }
         if (okc) { spawn_enemy(kinds[k], ci, cj); placed++; }
     }
-    if (m->boss) { fillr(N - 6, N - 6, 5, 5, T_FLOOR); spawn_enemy(E_KANE, N - 5, N - 5); en[nen - 1].st = ES_IDLE; }
-    if (m->need_intel)
+    if (m->boss && !g_surv) { fillr(N - 6, N - 6, 5, 5, T_FLOOR); spawn_enemy(E_KANE, N - 5, N - 5); en[nen - 1].st = ES_IDLE; }
+    if (m->need_intel && !g_surv)
     {
         /* the briefcase must always land on a reachable floor cell, or the mission is unwinnable (it used to fall back
          * to the map centre, which can be inside a wall) */
@@ -352,10 +367,10 @@ static void start_mission(int mi)
 static int count_alive(void) { int n = 0; for (int i = 0; i < nen; i++) if (en[i].st != ES_DEAD) n++; return n; }
 static void hurt_player(int dmg)
 {
-    if (g_god || p_dead || dmg <= 0) return;
+    if (g_god || p_dead || dmg <= 0 || p_inv > 0) return;
     if (p_block) { dmg /= BLOCK_CUT; if (dmg < 1) dmg = 1; }        /* C-down guards: Tekken-style chip damage */
-    p_shdelay = SHIELD_DELAY; p_hurt = 16; h_blip(150, 1);
-    if (p_sh > 0) { int a = dmg < p_sh ? dmg : p_sh; p_sh -= a; dmg -= a; }
+    p_shdelay = DIFFS[g_diff].shdelay; p_hurt = 16; h_blip(150, 1);
+    if (p_sh > 0) { int a = dmg < p_sh ? dmg : p_sh; p_sh -= a; dmg -= a; if (p_sh == 0) { p_shpop = SHIELD_POP_TICKS; sparks(p_x, 1.3f, p_z, 12, 6, 22, 31); h_blip(80, 1); pop("SHIELD DOWN", 1); } }
     p_hp -= dmg; if (p_hp <= 0) { p_hp = 0; p_dead = 1; }
     else if (p_hp < 35 && !g_lowhp) { g_lowhp = 1; say(RADIO[3], 1); }
 }
@@ -368,19 +383,37 @@ static void drop_loot(En *e)
 {
     int r = rndi(100);
     if (e->type == E_KANE) return;
+    if ((e->type == E_SCAV || e->type == E_VANG) && r < 30) { add_pk(e->x, e->z, PK_GREN, 1); return; }   /* the crews carry plasma grenades */
     if (r < 28) add_pk(e->x, e->z, PK_AMMO, 0); else if (r < 46) add_pk(e->x, e->z, PK_HEALTH, 0); else if (r < 54) add_pk(e->x, e->z, PK_GREN, 0);
 }
 static void kill_enemy(En *e)
 {
-    e->hp = 0; e->st = ES_DEAD; e->t = 0; e->tele = 0; p_kills++; p_score += e->type == E_KANE ? 2000 : e->type == E_HEAVY ? 200 : e->type == E_SNIPER ? 250 : 100;
+    e->hp = 0; e->st = ES_DEAD; e->t = 0; e->tele = 0; p_kills++; p_score += (int)((e->type == E_KANE ? 2000 : e->type == E_BERSERK ? 300 : e->type == E_VANG ? 250 : e->type == E_HEAVY ? 200 : e->type == E_SNIPER ? 250 : e->type == E_SCAV ? 80 : 100) * DIFFS[g_diff].score);
     sparks(e->x, 1.0f, e->z, 8, 20, 2, 2); drop_loot(e); h_blip(120, 1);
     /* the kill feed, top right, like every modern shooter */
     g_feedn = (g_feedn + 1) & 1; snprintf(g_feed[g_feedn], sizeof g_feed[g_feedn], "YOU  %s", ETYPES[e->type].name); g_feedT[g_feedn] = 220;
     if (!g_firstkill) { g_firstkill = 1; say(RADIO[0], 2); }
+    /* Halo 2: when a leader falls the small ones lose their nerve and run */
+    if (e->type == E_VANG || e->type == E_BERSERK || e->type == E_KANE)
+        for (int i = 0; i < nen; i++) { En *o = &en[i]; if (o->st == ES_DEAD || !ETYPES[o->type].panic) continue; float dx = o->x - e->x, dz = o->z - e->z; if (dx * dx + dz * dz < 16.0f * 16.0f) { o->flee = 260; if (o->st == ES_IDLE) o->st = ES_ALERT; } }
 }
 static void hit_enemy(En *e, float dmg, int stun, int launch, float kx, float kz)
 {
-    if (e->st == ES_DEAD) return; e->hp -= dmg; e->flash = 6; snd_hit(); sparks(e->x, 1.2f, e->z, 3, 24, 4, 4);
+    if (e->st == ES_DEAD) return; const EType *ET = &ETYPES[e->type]; e->shrec = 150;
+    if (e->sh > 0.0f)
+    {
+        /* an energy shield soaks the blow first: it flares blue, and only when it pops can he be staggered */
+        float a = dmg < e->sh ? dmg : e->sh; e->sh -= a; dmg -= a; e->flash = 4; snd_hit(); sparks(e->x, 1.4f, e->z, 2, 6, 20, 31);
+        if (e->sh <= 0.0f) { e->sh = 0; sparks(e->x, 1.4f, e->z, 9, 8, 24, 31); h_blip(90, 1); }
+        if (e->st == ES_IDLE) e->st = ES_ALERT;
+        if (e->dodgecd == 0 && e->st == ES_ALERT && (rnd() & 3) == 0)   /* he rolls out of the line of fire */
+        { float dx = p_x - e->x, dz = p_z - e->z, d = f_sqrt(dx * dx + dz * dz) + 0.01f, sd = (rnd() & 1) ? 1.0f : -1.0f; e->kx += -dz / d * 0.17f * sd; e->kz += dx / d * 0.17f * sd; e->dodgecd = 80; }
+        if (dmg <= 0.0f) return;
+        stun = 0; launch = 0;
+    }
+    e->hp -= dmg; e->flash = 6; snd_hit(); sparks(e->x, 1.2f, e->z, 3, 24, 4, 4);
+    if (ET->panic && e->flee == 0 && e->hp > 0 && e->hp <= ET->hp * DIFFS[g_diff].ehp * 0.5f) e->flee = 200;
+    if (ET->melee && e->hp < ET->hp * DIFFS[g_diff].ehp * 0.4f) e->enr = 1;
     if (e->st == ES_IDLE) e->st = ES_ALERT;
     if (e->hp <= 0) { kill_enemy(e); e->kx = kx * 2.0f; e->kz = kz * 2.0f; return; }
     e->kx += kx; e->kz += kz;
@@ -402,9 +435,9 @@ static void blast(float x, float z, int own, float dmg, float radius)
     for (int k = 0; k < 2; k++) { dx = al[k].x - x; dz = al[k].z - z; d = f_sqrt(dx * dx + dz * dz); if (d < radius) hurt_ally(&al[k], (int)(dmg * (1.0f - d / radius))); }
 }
 static void explode(float x, float z, int own) { blast(x, z, own, GRENADE_DMG, GRENADE_RADIUS); }
-static void throw_grenade(float x, float z, float yaw, float power, int own, float vyy)
+static void throw_grenade(float x, float z, float yaw, float power, int own, float vyy, int kind)
 {
-    for (int i = 0; i < 8; i++) if (gr[i].t <= 0) { gr[i].x = x; gr[i].y = 1.5f; gr[i].z = z; gr[i].vx = f_sin(yaw) * power; gr[i].vz = f_cos(yaw) * power; gr[i].vy = vyy; gr[i].t = 80; gr[i].own = own; return; }
+    for (int i = 0; i < 8; i++) if (gr[i].t <= 0) { gr[i].x = x; gr[i].y = 1.5f; gr[i].z = z; gr[i].vx = f_sin(yaw) * power; gr[i].vz = f_cos(yaw) * power; gr[i].vy = vyy; gr[i].t = kind ? 150 : 80; gr[i].own = own; gr[i].kind = kind; gr[i].stuck = -1; return; }
 }
 static void nav_dir(float x, float z, float *dx, float *dz)    /* walk along the flow field that leads to the player */
 {
@@ -426,15 +459,17 @@ static void enemy_fire(En *e, float tx, float tz, int tgt)
     for (int i = 0; i < 2; i++) add_pt(mz.x + (fx_rnd() - 0.5f) * 0.1f, mz.y, mz.z + (fx_rnd() - 0.5f) * 0.1f, 0, 0.012f, 0, 10 + fx_rndi(6), 18, 17, 15, 0.03f);   /* his muzzle smoke */
     for (int p = 0; p < T->pellets; p++)
     {
-        float chance = T->acc * (1.0f - 0.45f * d / T->range) * (tgt == 0 && p_sprint > 0 ? 0.55f : 1.0f); int hit = rndf() < chance;
-        if (hit) { add_tracer(mz, v3(tx, 1.2f, tz), 31, 26, 8, 3); if (tgt == 0) hurt_player(T->dmg); else if (tgt > 0) hurt_ally(&al[tgt - 1], T->dmg); sparks(tx, 1.2f, tz, 2, 28, 24, 8); }
+        float chance = T->acc * DIFFS[g_diff].eacc * (1.0f - 0.45f * d / T->range) * (tgt == 0 && (p_slide > 0 || p_y > 0.3f) ? 0.4f : tgt == 0 && p_sprint > 0 ? 0.55f : 1.0f); int hit = rndf() < chance;
+        int pl = T->panic || T->shield, dm = (int)(T->dmg * DIFFS[g_diff].edmg + 0.5f); if (dm < 1) dm = 1;
+        if (hit) { add_tracer(mz, v3(tx, 1.2f, tz), pl ? 8 : 31, pl ? 22 : 26, pl ? 31 : 8, 3); if (tgt == 0) hurt_player(dm); else if (tgt > 0) hurt_ally(&al[tgt - 1], dm); sparks(tx, 1.2f, tz, 2, 28, 24, 8); }
         else add_tracer(mz, v3(tx + (rndf() - 0.5f) * 3, 0.8f + rndf(), tz + (rndf() - 0.5f) * 3), 31, 26, 8, 3);
     }
 }
 static void enemy_update(En *e, int idx)
 {
     const EType *T = &ETYPES[e->type];
-    if (e->flash > 0) e->flash--; if (e->cd > 0) e->cd--; if (e->pose > 0) e->pose--;
+    if (e->flash > 0) e->flash--; if (e->cd > 0) e->cd--; if (e->pose > 0) e->pose--; if (e->dodgecd > 0) e->dodgecd--;
+    if (T->shield && e->st != ES_DEAD && e->sh < T->shield * DIFFS[g_diff].ehp) { if (e->shrec > 0) e->shrec--; else e->sh += 0.12f; }   /* the shield refills when he is left alone */
     if (e->kx != 0 || e->kz != 0) { move_circle(&e->x, &e->z, e->kx, e->kz, 0.4f); e->kx *= 0.84f; e->kz *= 0.84f; if (f_abs(e->kx) < 0.002f) e->kx = 0; if (f_abs(e->kz) < 0.002f) e->kz = 0; }
     if (e->st == ES_DEAD) { e->t++; e->fall = f_min(1.45f, e->fall + 0.12f); return; }
     if (e->st == ES_AIR) { e->y += e->vy; e->vy -= 0.008f; e->fall = f_min(1.2f, e->fall + 0.08f); if (e->y <= 0) { e->y = 0; e->st = ES_DOWN; e->t = 50; } return; }   /* he hangs where the juggle can reach him */
@@ -452,12 +487,30 @@ static void enemy_update(En *e, int idx)
     if (e->tgt >= 0 && e->st == ES_IDLE) { e->st = ES_ALERT; e->seen = 0; if (e->type == E_KANE && !g_boss_intro) { g_boss_intro = 1; say(RADIO[2], 3); } }
     if (e->st == ES_IDLE) { e->yaw += 0.01f * (((idx * 7 + g_ticks / 90) & 1) ? 1 : -1); return; }
     float tx = p_x, tz = p_z; if (e->tgt == 1 || e->tgt == 2) { tx = al[e->tgt - 1].x; tz = al[e->tgt - 1].z; }
-    float spd = T->speed * (e->type == E_KANE && e->hp < T->hp * 0.5f ? 1.5f : 1.0f);
+    float spd = T->speed * (e->type == E_KANE && e->hp < T->hp * 0.5f ? 1.5f : 1.0f) * (e->enr ? 1.4f : 1.0f);
+    if (e->flee > 0)   /* a scavenger who lost his nerve runs from the player and does not shoot */
+    { e->flee--; float fx_ = e->x - p_x, fz_ = e->z - p_z; walk_to(&e->x, &e->z, fx_, fz_, spd * 1.3f, &e->yaw, &e->ph, &e->walk); if (e->flee == 0) e->st = ES_ALERT; return; }
     if (e->tgt >= 0)
     {
         e->seen = 0; float dx = tx - e->x, dz = tz - e->z, d = f_sqrt(dx * dx + dz * dz); float ta = f_atan2(dx, dz); e->yaw += f_clamp(f_wrap(ta - e->yaw), -0.1f, 0.1f);
         int facing = f_abs(f_wrap(ta - e->yaw)) < 0.3f;
-        if (e->type == E_SNIPER)
+        if (T->melee)
+        {
+            /* Berserker: runs straight at the target, then grabs. The grab is telegraphed; a dodge or a throw break beats it */
+            if (e->grab > 0)
+            {
+                e->grab--; e->yaw = ta;
+                if (e->grab == 0)
+                {
+                    if (e->tgt == 0) { if (p_inv > 0 || d > 2.4f) { pop("DODGED", 2); } else { hurt_player((int)(GRAB_DMG * DIFFS[g_diff].edmg + 0.5f)); p_kick += 0.6f; float nx_ = dx / (d + 0.01f), nz_ = dz / (d + 0.01f); move_circle(&p_x, &p_z, nx_ * 1.4f, nz_ * 1.4f, P_RADIUS); } }
+                    else if (e->tgt > 0) hurt_ally(&al[e->tgt - 1], GRAB_DMG);
+                    e->cd = 80;
+                }
+            }
+            else if (d > 1.5f) walk_to(&e->x, &e->z, dx, dz, spd, &e->yaw, &e->ph, &e->walk);
+            else if (e->cd <= 0 && facing) { e->grab = GRAB_TICKS; e->pose = GRAB_TICKS; if (e->tgt == 0) pop("GRAB! PRESS 1 OR 2", 3); }
+        }
+        else if (e->type == E_SNIPER)
         {
             if (e->tele > 0) { e->tele--; add_tracer(v3(e->x, 1.3f, e->z), v3(tx, 1.2f, tz), 31, 2, 2, 1); if (e->tele == 0) { e->cd = T->rate; enemy_fire(e, tx, tz, e->tgt); } }
             else if (e->cd <= 0 && facing && d < T->range) e->tele = 45;
@@ -468,7 +521,7 @@ static void enemy_update(En *e, int idx)
             else if (d < 4.5f) walk_to(&e->x, &e->z, -dx, -dz, spd * 0.7f, &e->yaw, &e->ph, &e->walk);
             else { if (--e->strafe < -80 || e->strafe > 80) e->strafe = (rnd() & 1) ? 1 : -1; float sd = e->strafe > 0 ? 1.0f : -1.0f; if (e->strafe == 0) e->strafe = 1; walk_to(&e->x, &e->z, -dz * sd, dx * sd, spd * 0.6f, &e->yaw, &e->ph, &e->walk); e->yaw = ta; }
             if (e->cd <= 0 && facing && d < T->range) { enemy_fire(e, tx, tz, e->tgt); e->cd = T->rate + rndi(10); }
-            if (e->type == E_KANE && d > 5.0f && d < 18.0f && (g_ticks % 330) == (idx * 13 % 330)) { throw_grenade(e->x, e->z, ta, f_min(0.2f, d * 0.014f), 1, 0.12f); say("KANE: CATCH THIS, BOY!", 3); }
+            if (e->type == E_KANE && d > 5.0f && d < 18.0f && (g_ticks % 330) == (idx * 13 % 330)) { throw_grenade(e->x, e->z, ta, f_min(0.2f, d * 0.014f), 1, 0.12f, 0); say("KANE: CATCH THIS, BOY!", 3); }
         }
     }
     else
@@ -549,7 +602,7 @@ static void player_melee_hits(void)
 {
     const MeleeDef *m = &MELEE[p_mk];
     float bonus = 1.0f + COMBO_BONUS * (p_combo > 0 ? p_combo - 1 : 0);
-    float mult = p_wep == W_SWORD ? SWORD_MULT : 1.0f;
+    float mult = (p_wep == W_SWORD ? SWORD_MULT : 1.0f) * (p_rage ? RAGE_MULT : 1.0f);
     float reach = m->reach + (p_wep == W_SWORD ? SWORD_REACH : 0.0f);
     int landed = 0;
     for (int i = 0; i < nen; i++)
@@ -561,16 +614,24 @@ static void player_melee_hits(void)
         {
             /* Tekken juggle: each air hit does less damage and keeps them floating */
             float sc = 1.0f; for (int j = 0; j < e->jug; j++) sc *= JUGGLE_SCALE;
-            e->jug++; hit_enemy(e, m->dmg * bonus * mult * sc, 0, 0, nx * 0.10f, nz * 0.10f);
-            if (e->st != ES_DEAD) { e->st = ES_AIR; e->vy = 0.115f; e->y += 0.05f; }
+            /* Tekken 6 bound: a 2-limb blow deep into a juggle slams him to the floor and bounces him up again, so the string goes on */
+            int bound = !e->bound && e->jug >= BOUND_AT && (p_mk == M_STRAIGHT || p_mk == M_UPPER || p_mk == M_ELBOW);
+            e->jug++; hit_enemy(e, m->dmg * bonus * mult * sc * (bound ? BOUND_MULT : 1.0f), 0, 0, nx * 0.10f, nz * 0.10f);
+            if (e->st != ES_DEAD) { e->st = ES_AIR; e->vy = 0.115f; e->y += 0.05f; if (bound) { e->bound = 1; e->y = 0.1f; e->vy = BOUND_VY; pop("BOUND!", 1); sparks(e->x, 0.3f, e->z, 8, 28, 24, 10); h_shot(1); } }
             landed++; h_shot(0); p_kick += 0.1f;
             continue;
         }
         landed++;
         if (m->parry) { hit_enemy(e, 0.0f, 40, 0, 0, 0); h_shot(0); continue; }   /* the parry opens him up, no damage */
-        hit_enemy(e, m->dmg * bonus * mult, m->stun, m->launch, nx * (p_mk == M_THROW ? 0.28f : 0.1f), nz * (p_mk == M_THROW ? 0.28f : 0.1f));
-        if (p_mk == M_THROW) { e->st = ES_AIR; e->vy = 0.1f; }
-        if (e->st == ES_AIR) e->jug = 0;
+        float dm = m->dmg * bonus * mult; int stn = m->stun, lch = m->launch; const EType *ET = &ETYPES[e->type];
+        if (e->pose > 0 || e->grab > 0 || e->tele > 0) { dm *= COUNTER_MULT; pop("COUNTER HIT", 3); }          /* hit in the middle of his own swing */
+        if (ET->block > 0.0f && e->st == ES_ALERT && !m->low && f_abs(f_wrap(e->yaw - p_yaw)) > 2.0f && rndf() < ET->block)
+        { dm *= 0.25f; stn = 0; lch = 0; pop("BLOCKED", 0); sparks(e->x, 1.2f, e->z, 4, 24, 24, 26); }   /* he guards a frontal blow; a low kick goes under it */
+        else if ((lch || stn >= 40 || m->dmg >= 4.5f) && p_mk != M_THROW && ray_wall(e->x, e->z, nx, nz, SPLAT_DIST) < SPLAT_DIST)
+        { dm += SPLAT_DMG; stn = SPLAT_STUN; lch = 0; pop("WALL SPLAT", 1); sparks(e->x + nx * 0.6f, 1.3f, e->z + nz * 0.6f, 9, 26, 22, 12); h_shot(1); }
+        hit_enemy(e, dm, stn, lch, nx * (p_mk == M_THROW ? 0.28f : 0.1f), nz * (p_mk == M_THROW ? 0.28f : 0.1f));
+        if (p_mk == M_THROW && e->sh <= 0.0f) { e->st = ES_AIR; e->vy = 0.1f; }
+        if (e->st == ES_AIR) { e->jug = 0; e->bound = 0; }
         h_shot(0); p_kick += 0.12f;
     }
     if (p_wep == W_SWORD) sparks(p_x + f_sin(p_yaw) * 1.3f, 1.3f, p_z + f_cos(p_yaw) * 1.3f, 4, 10, 30, 31);
@@ -587,10 +648,10 @@ static void player_reload(void)
 static void pickup_update(void)
 {
     for (int i = 0; i < npk; i++) { Pk *q = &pk[i]; if (!q->on) continue; float dx = q->x - p_x, dz = q->z - p_z; if (dx * dx + dz * dz > 1.3f) continue;
-        if (q->kind == PK_WEAPON) { int w = q->arg; if (!(p_own & (1 << w))) { p_own |= 1 << w; p_mag[w] = WEAPONS[w].mag; p_res[w] = WEAPONS[w].reserve; if (p_wep == W_FISTS) { p_wep = w; say(RADIO[8], 0); } } else p_res[w] += WEAPONS[w].mag; h_blip(900, 0); q->on = 0; }
+        if (q->kind == PK_WEAPON) { int w = q->arg; if (!(p_own & (1 << w))) { p_own |= 1 << w; p_mag[w] = WEAPONS[w].mag; p_res[w] = WEAPONS[w].reserve; if (p_wep == W_FISTS) { p_wep = w; say(RADIO[8], 0); } else if (ONEHAND[w] && ONEHAND[p_wep] && !p_off) { p_off = w; pop("DUAL WIELD", 1); } } else p_res[w] += WEAPONS[w].mag; h_blip(900, 0); q->on = 0; }
         else if (q->kind == PK_AMMO) { int w = p_wep == W_FISTS ? 0 : p_wep; for (int k = 1; k < W_COUNT; k++) if (p_own & (1 << k)) p_res[k] += WEAPONS[k].mag; (void)w; h_blip(800, 0); q->on = 0; }
         else if (q->kind == PK_HEALTH) { if (p_hp < P_HP) { p_hp = (int)f_min(P_HP, p_hp + 40); h_blip(700, 0); q->on = 0; g_lowhp = 0; } }
-        else if (q->kind == PK_GREN) { if (p_gren < 6) { p_gren++; h_blip(850, 0); q->on = 0; } }
+        else if (q->kind == PK_GREN) { if (q->arg == 1) { if (p_plas < 4) { p_plas++; h_blip(850, 0); q->on = 0; } } else if (p_gren < 6) { p_gren++; h_blip(850, 0); q->on = 0; } }
         else if (q->kind == PK_INTEL) { p_intel = 1; q->on = 0; say(RADIO[1], 2); h_blip(1200, 0); p_score += 500; }
     }
 }
@@ -705,30 +766,81 @@ static void player_update(unsigned kd, unsigned kh, int sx, int sy)
     if (sx || sy) { fwd = sy / 80.0f; turn = sx / 80.0f; fwd = f_clamp(fwd, -1, 1); turn = f_clamp(turn, -1, 1); if (f_abs(fwd) < 0.1f) fwd = 0; if (f_abs(turn) < 0.1f) turn = 0; }
     float side = (kh & K_SR ? 1.0f : 0) - (kh & K_SL ? 1.0f : 0);
     if (p_sprintcd > 0) p_sprintcd--; if (p_sprint > 0) { if (--p_sprint == 0) p_sprintcd = SPRINT_COOL; }
-    if ((kd & K_ABIL) && p_sprint == 0 && p_sprintcd == 0) { p_sprint = SPRINT_TICKS; h_blip(500, 1); }
+    /* ---- the exo rig: dodge, boost jump, slide, slam (Advanced Warfare movement), rage (Tekken 6), warning beeps (Halo) ---- */
+    p_rage = (p_hp > 0 && p_hp * 100 <= RAGE_PCT * P_HP); p_fl = floor_h(p_x, p_z);
+#define ONGND (p_y <= p_fl + 0.02f)
+    if (p_inv > 0) p_inv--; if (p_shpop > 0) p_shpop--; if (g_popT > 0) g_popT--;
+    if (ONGND && p_slide == 0 && p_dodge == 0 && p_exo < EXO_MAX) p_exo = f_min((float)EXO_MAX, p_exo + EXO_REGEN);
+    if (p_rage && (g_ticks & 3) == 0) add_pt(p_x + (fx_rnd() - 0.5f) * 0.8f, 0.2f + p_y, p_z + (fx_rnd() - 0.5f) * 0.8f, 0, 0.02f, 0, 18, 31, 5, 3, 0.05f);
+    if (p_hp > 0 && p_hp < 30 && (g_ticks % 50) == 0) h_blip(260, 0);
+    if (kd & K_ABIL)
+    {
+        if (!ONGND) { /* nothing more to spend in the air */ }
+        else if (side != 0 && p_exo >= EXO_DODGE_COST && p_dodge == 0 && p_slide == 0)
+        { p_exo -= EXO_DODGE_COST; p_dodge = EXO_DODGE_TICKS; p_inv = EXO_DODGE_INV; p_dodx = f_cos(p_yaw) * side; p_dodz = -f_sin(p_yaw) * side; h_blip(700, 1); for (int k = 0; k < 6; k++) add_pt(p_x, 0.3f + k * 0.25f, p_z, 0, 0.004f, 0, 14, 8, 26, 31, 0.07f); }
+        else if (p_sprint > 0 && p_exo >= EXO_JUMP_COST && p_slide == 0 && p_dodge == 0)
+        { p_exo -= EXO_JUMP_COST; p_vy = EXO_JUMP_VY; p_y = 0.01f; h_blip(420, 1); for (int k = 0; k < 6; k++) add_pt(p_x, 0.1f, p_z, (fx_rnd() - 0.5f) * 0.05f, 0.02f, (fx_rnd() - 0.5f) * 0.05f, 16, 8, 24, 31, 0.06f); }
+        else if (p_sprint == 0 && p_sprintcd == 0) { p_sprint = SPRINT_TICKS; h_blip(500, 1); }
+    }
+    if ((kd & K_USE) && p_sprint > 0 && ONGND && p_slide == 0 && p_dodge == 0 && p_exo >= EXO_SLIDE_COST)
+    { p_exo -= EXO_SLIDE_COST; p_slide = EXO_SLIDE_TICKS; p_slx = f_sin(p_yaw); p_slz = f_cos(p_yaw); p_slhit = 0; h_blip(300, 1); }
+    if ((kd & K_USE) && p_y > p_fl + 0.25f && !p_slam && p_exo >= EXO_SLAM_COST) { p_exo -= EXO_SLAM_COST; p_slam = 1; p_vy = -0.30f; h_blip(200, 1); }
+    /* a Berserker's grab can be broken with 1 or 2 inside its window */
+    if (kd & (K_FIRE | K_KICK))
+        for (int i = 0; i < nen; i++) { En *g = &en[i]; if (g->st == ES_DEAD || g->grab <= BREAK_CLOSE || g->grab > GRAB_TICKS - BREAK_OPEN) continue;
+            g->grab = 0; g->st = ES_DOWN; g->t = 55; g->cd = 80; g->pose = 0; g->kx += f_sin(p_yaw) * 0.12f; g->kz += f_cos(p_yaw) * 0.12f; pop("THROW BREAK", 2); p_score += 50; sparks(g->x, 1.4f, g->z, 8, 28, 28, 28); h_shot(0); break; }
     int bare = (p_wep == W_FISTS || p_wep == W_SWORD);
     /* guard the Tekken way with the fists out: hold back (stick down). A gun guards and scopes with C-down. */
     p_block = bare ? ((kh & K_DOWN) != 0) : ((kh & K_USE) != 0);
     p_zoom = !bare && ((kh & K_USE) != 0) && w->zoom;
+    if (p_slide > 0 || !ONGND) { p_block = 0; p_zoom = 0; }
     if (p_block) { g_blockT = 8; if (p_block && !p_zoom) { fwd *= 0.4f; turn *= 0.5f; } } else if (g_blockT > 0) g_blockT--;
-    float sm = (p_sprint > 0 ? SPRINT_MUL : 1.0f) * (p_mt > 0 ? 0.4f : 1.0f) * (p_reload > 0 ? 0.9f : 1.0f) * (p_zoom ? 0.45f : 1.0f);
+    float sm = (p_sprint > 0 ? SPRINT_MUL : 1.0f) * (p_mt > 0 ? 0.4f : 1.0f) * (p_reload > 0 ? 0.9f : 1.0f) * (p_zoom ? 0.45f : 1.0f) * (p_rage ? 1.08f : 1.0f) * (!ONGND ? EXO_AIR_MUL : 1.0f);
     p_yaw += turn * P_TURN * (p_mt > 0 ? 0.7f : 1.0f);
     float spd = P_SPEED * sm, fx = f_sin(p_yaw), fz = f_cos(p_yaw), rx = f_cos(p_yaw), rz = -f_sin(p_yaw), mvf = fwd >= 0 ? fwd : fwd * P_BACK;
     float vx = fx * mvf * spd + rx * side * spd * 0.8f, vz = fz * mvf * spd + rz * side * spd * 0.8f, ox = p_x, oz = p_z;
     if (p_mt > 0) { float lg = MELEE[p_mk].lunge * (p_wep == W_SWORD ? 2.2f : 1.0f); vx += fx * lg; vz += fz * lg; }
+    if (p_slide > 0)
+    {
+        float k = (float)p_slide / EXO_SLIDE_TICKS; vx = p_slx * EXO_SLIDE_SPEED * (0.35f + 0.65f * k); vz = p_slz * EXO_SLIDE_SPEED * (0.35f + 0.65f * k); p_slide--;
+        if ((g_ticks & 3) == 0) add_pt(p_x, 0.08f, p_z, (fx_rnd() - 0.5f) * 0.02f, 0.012f, (fx_rnd() - 0.5f) * 0.02f, 14, 20, 17, 12, 0.07f);
+        for (int i = 0; i < nen; i++) { En *e = &en[i]; if (e->st == ES_DEAD || (p_slhit & (1u << i))) continue; float dx = e->x - p_x, dz = e->z - p_z; if (dx * dx + dz * dz < 1.25f * 1.25f) { p_slhit |= 1u << i; hit_enemy(e, 2.5f, 60, 0, p_slx * 0.12f, p_slz * 0.12f); pop("SLIDE TACKLE", 1); h_shot(0); } }
+    }
+    else if (p_dodge > 0) { vx = p_dodx * EXO_DODGE_SPEED; vz = p_dodz * EXO_DODGE_SPEED; p_dodge--; if ((p_dodge & 1) == 0) add_pt(p_x, 1.0f, p_z, 0, 0, 0, 10, 8, 22, 31, 0.1f); }
+    g_hover = p_y > 0.05f ? p_y + 0.2f : 0.0f;
     move_circle(&p_x, &p_z, vx, vz, P_RADIUS);
+    g_hover = 0.0f;
+    p_fl = floor_h(p_x, p_z);
+    if (p_y > p_fl + 0.001f || p_vy > 0.0f || p_fl > 0.0f)
+    {
+        p_y += p_vy; if (!p_slam) p_vy -= EXO_GRAV;
+        if (p_y <= p_fl && p_vy <= 0.0f)         /* lands on the floor, or on top of the crate, sandbag or rubble he came down on */
+        {
+            p_y = p_fl; p_vy = 0.0f;
+            if (p_fl == 0.0f && hit_walls(p_x, p_z, P_RADIUS)) { p_x = p_gx; p_z = p_gz; }          /* squeezed into a wall corner: back to the last floor he stood on */
+            if (p_slam)
+            {
+                p_slam = 0; pop("EXO SLAM", 1); h_shot(1); p_kick += 0.7f; noise_alert(p_x, p_z, 22.0f);
+                for (int k = 0; k < 14; k++) { float a = k * 0.4488f; add_pt(p_x + f_sin(a) * 0.5f, 0.1f, p_z + f_cos(a) * 0.5f, f_sin(a) * 0.09f, 0.03f, f_cos(a) * 0.09f, 20, 22, 19, 14, 0.09f); }
+                for (int i = 0; i < nen; i++) { En *e = &en[i]; if (e->st == ES_DEAD) continue; float dx = e->x - p_x, dz = e->z - p_z, d = f_sqrt(dx * dx + dz * dz);
+                    if (d < EXO_SLAM_RADIUS) { float k = 1.0f - d / EXO_SLAM_RADIUS; hit_enemy(e, EXO_SLAM_DMG * (0.4f + 0.6f * k), 40, k > 0.3f, d > 0.01f ? dx / d * 0.12f : 0, d > 0.01f ? dz / d * 0.12f : 0); } }
+            }
+        }
+    }
+    else if (!hit_walls(p_x, p_z, P_RADIUS)) { p_gx = p_x; p_gz = p_z; }
     float mv = f_sqrt((p_x - ox) * (p_x - ox) + (p_z - oz) * (p_z - oz)); p_ph += mv * 5.0f; p_walk = mv > 0.005f ? f_min(1.0f, p_walk + 0.15f) : f_max(0, p_walk - 0.1f);
     if (p_firecd > 0) p_firecd--; if (p_flash > 0) p_flash--; if (p_hurt > 0) p_hurt--; if (p_kick > 0) p_kick = f_max(0, p_kick - 0.04f);
     if (p_recoil > 0) p_recoil--;                                        /* the gun settles back down */
     if (g_hitmark > 0) g_hitmark--; if (g_comboT > 0 && --g_comboT == 0) { g_combohits = 0; }
-    if (p_shdelay > 0) p_shdelay--; else if (p_sh < P_SHIELD) { p_shf += SHIELD_RATE; while (p_shf >= 1.0f) { p_shf -= 1.0f; if (p_sh < P_SHIELD) p_sh++; } }
+    if (p_shdelay > 0) { if (--p_shdelay == 0 && p_sh < P_SHIELD) h_blip(500, 1); }   /* the recharge starts with a tone, and ends with a higher one */
+    else if (p_sh < P_SHIELD) { p_shf += SHIELD_RATE; while (p_shf >= 1.0f) { p_shf -= 1.0f; if (p_sh < P_SHIELD) p_sh++; } if (p_sh >= P_SHIELD) h_blip(900, 1); }
     /* plasma heats up and vents; energy recharges when the rifle is cool */
     if (p_over > 0) { if (--p_over == 0) p_heat = HEAT_MAX / 3; }
     else if (p_heat > 0 && p_firecd == 0) p_heat -= 2;
     if (p_heat < 0) p_heat = 0;
     if (p_wep == W_PLASMA && p_over == 0 && p_mag[p_wep] < WEAPONS[p_wep].mag && (g_ticks % 3) == 0) p_mag[p_wep]++;
     /* weapon switch */
-    if (kd & K_WEAP) { for (int k = 1; k <= W_COUNT; k++) { int n = (p_wep + k) % W_COUNT; if (n == W_FISTS || (p_own & (1 << n))) { p_wep = n; break; } } p_reload = 0; p_firecd = 10; p_burst = 0; h_blip(600, 0); w = &WEAPONS[p_wep]; }
+    if ((kd & K_WEAP) && !(kh & K_GREN)) { if (p_off) { int sw = p_wep; p_wep = p_off; p_off = sw; } else for (int k = 1; k <= W_COUNT; k++) { int n = (p_wep + k) % W_COUNT; if (n == W_FISTS || (p_own & (1 << n))) { p_wep = n; break; } } p_reload = 0; p_firecd = 10; p_burst = 0; h_blip(600, 0); w = &WEAPONS[p_wep]; }
     /* a dry gun (rockets and sniper rounds run out) drops to fists or the next gun that still has ammo */
     if (p_wep != W_FISTS && p_wep != W_SWORD && p_mag[p_wep] == 0 && p_res[p_wep] == 0 && p_reload == 0)
     {
@@ -736,6 +848,7 @@ static void player_update(unsigned kd, unsigned kh, int sx, int sy)
         for (int k = 1; k < W_COUNT; k++) { int n2 = (p_wep + k) % W_COUNT; if (n2 && (p_own & (1 << n2)) && (p_mag[n2] > 0 || p_res[n2] > 0)) { next = n2; break; } }
         p_wep = next; p_firecd = 12; p_burst = 0; w = &WEAPONS[p_wep]; if (next == W_FISTS) say("OUT OF AMMO. USE YOUR FISTS.", 1);
     }
+    if (p_off && (p_off == p_wep || !ONEHAND[p_wep] || (p_mag[p_off] == 0 && p_res[p_off] == 0))) p_off = 0;
     /* melee blow in progress */
     if (p_mt > 0) { p_mt--; if (p_mt == MELEE[p_mk].frames / 2 && !p_mhit) { p_mhit = 1; player_melee_hits(); } if (p_mt == 0) p_cw = COMBO_WINDOW; }
     else if (p_cw > 0 && --p_cw == 0) p_combo = 0;
@@ -744,7 +857,7 @@ static void player_update(unsigned kd, unsigned kh, int sx, int sy)
      * f = C-up and d = C-down while the fists are out; back (stick down) guards. A plain limb inside the combo
      * window takes the next blow of the ten-hit string when the string asks for that limb, 1+2 is the suplex at
      * close range and b+1+3 the parry. The commands come from the move table, so editing a row's cmd moves it. */
-    int canstart = p_mt == 0 || p_mt <= 3;
+    int canstart = (p_mt == 0 || p_mt <= 3) && p_y <= p_fl + 0.1f && p_slide == 0 && p_dodge == 0;
     int p1 = (kd & K_FIRE) != 0, p2 = (kd & K_KICK) != 0, p3 = (kd & K_SL) != 0, p4 = (kd & K_SR) != 0;
     int pre_f = bare && ((kh & K_WEAP) != 0);       /* C-up steps in */
     int pre_d = bare && ((kh & K_USE) != 0);        /* C-down ducks */
@@ -769,7 +882,7 @@ static void player_update(unsigned kd, unsigned kh, int sx, int sy)
             if (!near_enemy(1.7f)) kind = M_JAB;                 /* the suplex needs someone to grab */
         }
     }
-    else if (canstart && !bare && (kd & K_KICK)) kind = (kh & K_UP) ? M_KNEE : M_ROUND;   /* rifle butt / kick with a gun in hand */
+    else if (canstart && !bare && !p_off && (kd & K_KICK)) kind = (kh & K_UP) ? M_KNEE : M_ROUND;   /* rifle butt / kick with a gun in hand */
     if (kind >= 0)
     {
         p_mk = kind; p_mt = MELEE[kind].frames; p_mhit = 0;
@@ -779,7 +892,7 @@ static void player_update(unsigned kd, unsigned kh, int sx, int sy)
     /* trigger */
     if (p_wep != W_FISTS && p_wep != W_SWORD)
     {
-        if (p_reload > 0) { if (--p_reload == 0) { int need = w->mag - p_mag[p_wep], take = need < p_res[p_wep] ? need : p_res[p_wep]; p_mag[p_wep] += take; p_res[p_wep] -= take; } }
+        if (p_reload > 0) { if (--p_reload == 0) { int need = w->mag - p_mag[p_wep], take = need < p_res[p_wep] ? need : p_res[p_wep]; p_mag[p_wep] += take; p_res[p_wep] -= take; if (p_off) { int n2 = WEAPONS[p_off].mag - p_mag[p_off], t2 = n2 < p_res[p_off] ? n2 : p_res[p_off]; p_mag[p_off] += t2; p_res[p_off] -= t2; } } }
         else if (p_over == 0)
         {
             if (kd & K_RELOAD) player_reload();
@@ -793,7 +906,20 @@ static void player_update(unsigned kd, unsigned kh, int sx, int sy)
         }
     }
     else if (kd & K_RELOAD) { /* nothing to reload on fists or a sword */ }
-    if ((kd & K_GREN) && p_gren > 0) { p_gren--; throw_grenade(p_x + f_sin(p_yaw) * 0.6f, p_z + f_cos(p_yaw) * 0.6f, p_yaw, 0.2f, 0, 0.11f); h_blip(400, 1); }
+    /* dual wield: the second one-handed gun fires from A (hold for an automatic one) */
+    if (p_off && p_reload == 0 && p_over == 0 && p_mt == 0)
+    {
+        if (p_firecd2 > 0) p_firecd2--;
+        const WeaponDef *w2 = &WEAPONS[p_off]; int t2 = w2->autofire ? (kh & K_KICK) : (kd & K_KICK);
+        if (t2 && p_firecd2 == 0 && p_mag[p_off] > 0)
+        { int main_w = p_wep, main_cd = p_firecd; p_wep = p_off; player_fire(); p_firecd2 = p_firecd; p_wep = main_w; p_firecd = main_cd; }
+        else if (t2 && p_firecd2 == 0 && p_res[p_off] > 0 && p_reload == 0) player_reload();
+    }
+    if (kd & K_GREN)
+    {
+        if ((kh & K_WEAP) && p_plas > 0) { p_plas--; throw_grenade(p_x + f_sin(p_yaw) * 0.6f, p_z + f_cos(p_yaw) * 0.6f, p_yaw, 0.26f, 0, 0.09f, 1); h_blip(520, 1); }
+        else if (p_gren > 0) { p_gren--; throw_grenade(p_x + f_sin(p_yaw) * 0.6f, p_z + f_cos(p_yaw) * 0.6f, p_yaw, 0.2f, 0, 0.11f, 0); h_blip(400, 1); }
+    }
     pickup_update();
 }
 /* projectiles: rockets fly straight and blast, needler shards home and supercombine, plasma bolts splash */
@@ -840,14 +966,56 @@ static void effects_update(void)
     for (int i = 0; i < 12; i++) if (tr[i].t > 0) tr[i].t--;
     for (int i = 0; i < 8; i++) if (gr[i].t > 0)
     {
-        Gr *g = &gr[i]; float nx = g->x + g->vx, nz = g->z + g->vz;
+        Gr *g = &gr[i];
+        if (g->kind == 1 && g->stuck >= 0)        /* stuck to a man: rides with him and burns */
+        { if (en[g->stuck].st != ES_DEAD) { g->x = en[g->stuck].x; g->z = en[g->stuck].z; g->y = 1.2f + en[g->stuck].y; } if ((g->t & 3) == 0) add_pt(g->x, g->y, g->z, 0, 0.01f, 0, 10, 6, 22, 31, 0.04f);
+          if (--g->t <= 0) { blast(g->x, g->z, g->own, PLASMA_GR_DMG, PLASMA_GR_RADIUS); for (int k = 0; k < 14; k++) add_pt(g->x, 0.6f, g->z, (rndf() - 0.5f) * 0.2f, rndf() * 0.15f, (rndf() - 0.5f) * 0.2f, 24, 6, 18, 31, 0.1f); } continue; }
+        if (g->kind == 1 && !g->own) for (int k = 0; k < nen; k++) if (en[k].st != ES_DEAD) { float dx = en[k].x - g->x, dz = en[k].z - g->z; if (dx * dx + dz * dz < 0.7f * 0.7f) { g->stuck = k; g->t = PLASMA_FUSE; break; } }
+        if (g->kind == 1 && g->stuck >= 0) continue;
+        float nx = g->x + g->vx, nz = g->z + g->vz;
         if (hit_walls(nx, g->z, 0.15f)) g->vx = -g->vx * 0.5f; if (hit_walls(g->x, nz, 0.15f)) g->vz = -g->vz * 0.5f;
         g->x += g->vx; g->z += g->vz; g->y += g->vy; g->vy -= 0.006f; if (g->y < 0.12f) { g->y = 0.12f; g->vy = -g->vy * 0.4f; g->vx *= 0.72f; g->vz *= 0.72f; }
-        if (--g->t <= 0) explode(g->x, g->z, g->own);
+        if (--g->t <= 0) { if (g->kind == 1) blast(g->x, g->z, g->own, PLASMA_GR_DMG, PLASMA_GR_RADIUS); else explode(g->x, g->z, g->own); }
     }
     proj_update();
 }
 
+/* ---- checkpoints: entering a new area saves the fight; a retry resumes from it instead of the mission start ---- */
+static void cp_save(void)
+{
+    cp.valid = 1; cp.x = p_x; cp.z = p_z; cp.yaw = p_yaw; cp.exo = p_exo; cp.hp = p_hp; cp.sh = p_sh; cp.own = p_own; cp.wep = p_wep; cp.off = p_off; cp.gren = p_gren; cp.plas = p_plas;
+    cp.intel = p_intel; cp.kills = p_kills; cp.score = p_score; cp.area = g_area; memcpy(cp.mag, p_mag, sizeof cp.mag); memcpy(cp.res, p_res, sizeof cp.res);
+    cp.nen = nen; memcpy(cp.en, en, sizeof en); cp.npk = npk; memcpy(cp.pk, pk, sizeof pk); memcpy(cp.al, al, sizeof al);
+}
+static void cp_load(void)
+{
+    p_x = cp.x; p_z = cp.z; p_yaw = cp.yaw; p_cyaw = p_yaw; p_exo = EXO_MAX; p_hp = cp.hp < 60 ? 60 : cp.hp; p_sh = P_SHIELD; p_own = cp.own; p_wep = cp.wep; p_off = cp.off; p_gren = cp.gren; p_plas = cp.plas;
+    p_intel = cp.intel; p_kills = cp.kills; p_score = cp.score; memcpy(p_mag, cp.mag, sizeof p_mag); memcpy(p_res, cp.res, sizeof p_res);
+    nen = cp.nen; memcpy(en, cp.en, sizeof en); npk = cp.npk; memcpy(pk, cp.pk, sizeof pk); memcpy(al, cp.al, sizeof al);
+    for (int k = 0; k < 2; k++) if (al[k].st == 2) { al[k].st = 0; al[k].hp = 40; al[k].rev = 0; }
+    p_dead = 0; p_mt = 0; p_cw = 0; p_combo = 0; p_reload = 0; p_firecd = 0; p_firecd2 = 0; p_burst = 0; p_over = 0; p_heat = 0; p_hurt = 0; p_exec = 0; p_slide = 0; p_dodge = 0; p_inv = 90; p_y = 0; p_vy = 0; p_slam = 0; p_shdelay = 0; p_gx = p_x; p_gz = p_z; g_hover = 0;
+    memset(pj, 0, sizeof pj); memset(gr, 0, sizeof gr); memset(tr, 0, sizeof tr); g_slowmo = 0; g_done = 0; g_doneT = 0; g_area = cp.area; g_cpa = cp.area;
+    for (int i = 0; i < nen; i++) if (en[i].st != ES_DEAD && en[i].st != ES_IDLE) en[i].st = ES_ALERT;
+}
+/* ---- survival ("HOLDOUT"): wave after wave on the market map, resupply between waves, best wave saved ---- */
+static void wave_spawn(void)
+{
+    g_wave++; nen = 0; { int k2 = 0; for (int i = 0; i < npk; i++) if (pk[i].on) pk[k2++] = pk[i]; npk = k2; }   /* bodies out, spent pickups out */
+    int n = 5 + g_wave * 2; if (n > 22) n = 22;
+    for (int k = 0; k < n; k++)
+    {
+        int t = E_GRUNT, r = rndi(100);
+        if (g_wave >= 2 && r < 22) t = E_SCAV; else if (g_wave >= 3 && r < 36) t = E_VANG; else if (g_wave >= 4 && r < 46) t = E_HEAVY; else if (g_wave >= 5 && r < 56) t = E_BERSERK; else if (g_wave >= 6 && r < 62) t = E_SNIPER;
+        for (int tries = 0; tries < 80; tries++)
+        {
+            int ci = 1 + rndi(N - 2), cj = 1 + rndi(N - 2); float x, z; if (map[cj][ci] != T_FLOOR || dmap[cj][ci] < 0) continue; cell_center(ci, cj, &x, &z);
+            if ((x - p_x) * (x - p_x) + (z - p_z) * (z - p_z) < 14.0f * 14.0f) continue;
+            spawn_enemy(t, ci, cj); en[nen - 1].st = ES_ALERT; break;
+        }
+    }
+    for (int k = 0; k < 4; k++) { int ci, cj; float x, z; if (pick_cell(3, 99, &ci, &cj)) { cell_center(ci, cj, &x, &z); add_pk(x, z, k == 0 ? PK_HEALTH : k == 1 ? PK_AMMO : k == 2 ? PK_GREN : PK_WEAPON, k == 3 ? (W_MA5B + rndi(8)) : 0); } }
+    g_waveT = 0; snprintf(g_banner, sizeof g_banner, "WAVE %d", g_wave); g_bannerT = 150; pop(g_banner, 3);
+}
 static void game_tick(unsigned kd, unsigned kh, int sx, int sy)
 {
     g_ticks++; if (g_msgt > 0) g_msgt--; if (g_bannerT > 0) g_bannerT--;
@@ -860,8 +1028,16 @@ static void game_tick(unsigned kd, unsigned kh, int sx, int sy)
     for (int i = 0; i < nen; i++) enemy_update(&en[i], i);
     for (int k = 0; k < 2; k++) ally_update(&al[k], k);
     effects_update();
+    if (g_surv)
+    {
+        int alive = count_alive();
+        if (g_wave == 0) { if (++g_waveT > 60) wave_spawn(); }
+        else if (alive == 0 && !p_dead) { if (g_waveT == 0) { p_score += (int)(150 * g_wave * DIFFS[g_diff].score); say("WAVE CLEARED. RESUPPLY ON THE MAP.", 2); } if (++g_waveT > 240) wave_spawn(); }
+        return;
+    }
     float t = ((p_x / CELL - 1) + (p_z / CELL - 1)) / (2.0f * (N - 3)); int ar = (int)(t * 4); if (ar > 3) ar = 3; if (ar < 0) ar = 0;
-    if (ar != g_area) { g_area = ar; snprintf(g_banner, sizeof g_banner, "AREA %d: %s", ar + 1, MISSIONS[mi_cur].areas[ar]); g_bannerT = 150; }
+    if (ar != g_area) { g_area = ar; snprintf(g_banner, sizeof g_banner, "AREA %d: %s", ar + 1, MISSIONS[mi_cur].areas[ar]); g_bannerT = 150;
+        if (ar > g_cpa && !p_dead) { g_cpa = ar; cp_save(); pop("CHECKPOINT", 2); } }
     const MissionDef *m = &MISSIONS[mi_cur]; int alive = count_alive();
     int obj = (!m->need_kill || alive == 0) && (!m->need_intel || p_intel);
     if (obj && m->need_kill && !g_allkilled) { g_allkilled = 1; say(RADIO[7], 2); }
@@ -1279,7 +1455,7 @@ static void draw_pickups(void)
             abox(q->x, bob, q->z, 0.45f, 0.14f, 0.2f, wr, wg, wb); abox(q->x, bob + 0.17f, q->z, 0.4f, 0.04f, 0.07f, 9, 9, 10); abox(q->x, bob + 0.17f, q->z + 0.06f, 0.07f, 0.04f, 0.14f, 9, 9, 10); abox(q->x, bob + 1.0f, q->z, 0.03f, 0.7f, 0.03f, wr + 6, wg + 10, wb + 4); }
         else if (q->kind == PK_AMMO) { abox(q->x, bob, q->z, 0.3f, 0.16f, 0.2f, 26, 22, 4); abox(q->x, bob + 0.17f, q->z, 0.2f, 0.02f, 0.12f, 30, 26, 8); abox(q->x, bob + 0.9f, q->z, 0.03f, 0.6f, 0.03f, 31, 28, 6); }
         else if (q->kind == PK_HEALTH) { abox(q->x, bob, q->z, 0.3f, 0.2f, 0.3f, 29, 29, 29); abox(q->x, bob + 0.21f, q->z, 0.2f, 0.02f, 0.06f, 28, 2, 2); abox(q->x, bob + 0.21f, q->z, 0.06f, 0.02f, 0.2f, 28, 2, 2); abox(q->x, bob + 0.9f, q->z, 0.03f, 0.6f, 0.03f, 31, 6, 6); }
-        else if (q->kind == PK_GREN) { abox(q->x, bob, q->z, 0.15f, 0.2f, 0.15f, 7, 12, 5); abox(q->x, bob + 0.24f, q->z, 0.05f, 0.05f, 0.05f, 20, 20, 20); abox(q->x, bob + 0.9f, q->z, 0.03f, 0.6f, 0.03f, 20, 31, 6); }
+        else if (q->kind == PK_GREN) { abox(q->x, bob, q->z, 0.15f, 0.2f, 0.15f, q->arg ? 6 : 7, q->arg ? 16 : 12, q->arg ? 30 : 5); abox(q->x, bob + 0.24f, q->z, 0.05f, 0.05f, 0.05f, 20, 20, 20); abox(q->x, bob + 0.9f, q->z, 0.03f, 0.6f, 0.03f, 20, 31, 6); }
         else { abox(q->x, bob, q->z, 0.38f, 0.22f, 0.26f, 14, 9, 4); abox(q->x, bob + 0.23f, q->z, 0.08f, 0.02f, 0.05f, 31, 26, 6); abox(q->x, bob + 1.4f, q->z, 0.05f, 1.2f, 0.05f, 31, 27, 4); }
     }
 }
@@ -1304,7 +1480,7 @@ static void draw_fx(void)
         float hz = f_sqrt(dx * dx + dz * dz); float yw = f_atan2(dx, dz), pt_ = -f_atan2(dy, hz);
         cuboid(a.x, a.y, a.z, yw, 0, 0, 0, 0, pt_, 0, 0, len * 0.5f, 0.025f, 0.025f, len * 0.5f, tr[i].r, tr[i].g, tr[i].b);
     }
-    for (int i = 0; i < 8; i++) if (gr[i].t > 0) { abox(gr[i].x, gr[i].y, gr[i].z, 0.1f, 0.12f, 0.1f, (gr[i].t / 6) & 1 ? 28 : 6, 8, 4); }
+    for (int i = 0; i < 8; i++) if (gr[i].t > 0) { if (gr[i].kind == 1) { abox(gr[i].x, gr[i].y, gr[i].z, 0.13f, 0.13f, 0.13f, 6, 18, 31); abox(gr[i].x, gr[i].y, gr[i].z, 0.08f, 0.08f, 0.08f, (gr[i].t / 4) & 1 ? 31 : 12, 28, 31); } else abox(gr[i].x, gr[i].y, gr[i].z, 0.1f, 0.12f, 0.1f, (gr[i].t / 6) & 1 ? 28 : 6, 8, 4); }
     /* projectiles: a rocket with a flame, a glowing plasma bolt, a purple needler shard */
     for (int i = 0; i < MAXPRJ; i++) if (pj[i].t > 0)
     {
@@ -1461,8 +1637,9 @@ static void draw_chars(void)
 {
     for (int i = 0; i < nen; i++) { En *e = &en[i]; const EType *T = &ETYPES[e->type]; if (e->st == ES_DEAD && e->t > 900) continue; if (!in_view(e->x, e->z, 1.5f)) continue;
         int mode = e->st == ES_DEAD ? 0 : (e->pose > 0 || e->tele > 0 || e->st == ES_ALERT) ? 2 : 1; if (e->st == ES_DOWN || e->st == ES_AIR || e->st == ES_DEAD) mode = 0;
-        int gun = e->type == E_SNIPER ? W_SRS99 : e->type == E_HEAVY ? W_M90 : e->type == E_KANE ? W_PLASMA : W_MA5B;
+        int gun = e->type == E_SNIPER ? W_SRS99 : e->type == E_HEAVY ? W_M90 : e->type == E_KANE ? W_PLASMA : e->type == E_SCAV ? W_PLASMA : e->type == E_VANG ? W_NEEDLER : e->type == E_BERSERK ? W_FISTS : W_MA5B;
         draw_person(e->x, e->y, e->z, e->yaw, T->body, T->pants, T->head, T->body, T->scale, e->ph, e->walk, mode, 0, 0, e->fall, e->flash > 0, e->type == E_KANE, e->type == E_KANE, gun, e->pose > 0 ? 0.35f : 0.0f, 0.0f, e->flash); }
+    for (int i = 0; i < nen; i++) { En *e = &en[i]; if (e->sh > 0.5f && e->st != ES_DEAD && in_view(e->x, e->z, 1.5f) && ((g_ticks + i) & 7) < 5) { float R = 0.9f; g_noz = 1; quad3(v3(e->x - R, 0.05f, e->z - R), v3(e->x + R, 0.05f, e->z - R), v3(e->x + R, 0.05f, e->z + R), v3(e->x - R, 0.05f, e->z + R), RGB15(3, 12, 26)); g_noz = 0; } }
     for (int k = 0; k < 2; k++) { Al *a = &al[k]; const CastDef *c = &CAST[a->who]; if (!in_view(a->x, a->z, 1.5f)) continue;
 #ifdef BM_NOALLY
         continue;
@@ -1474,9 +1651,9 @@ static void draw_chars(void)
     float kick = p_wep == W_FISTS ? 0.0f : p_recoil * 0.06f;
     int bare = (p_wep == W_FISTS || p_wep == W_SWORD);
     int mode = bare ? 0 : (p_flash > 0 || p_firecd > WEAPONS[p_wep].rate - 8) ? 2 : 1; if (p_dead) mode = 0;
-    draw_person(p_x, 0, p_z, p_yaw, c->body, c->pants, c->skin, c->hair, 1.05f, p_ph, p_walk, mode, p_mt > 0 ? p_mk + 1 : 0, prog, p_dead ? 1.4f : 0, p_hurt > 12, 1, 1, p_wep, kick, dip, p_hurt > 0 ? (p_hurt >> 2) : 0);
+    draw_person(p_x, p_y, p_z, p_yaw, c->body, c->pants, c->skin, c->hair, 1.05f, p_ph, p_walk, mode, p_mt > 0 ? p_mk + 1 : 0, prog, p_dead ? 1.4f : 0, p_hurt > 12, 1, 1, p_wep, kick, dip, p_hurt > 0 ? (p_hurt >> 2) : 0);
     if (p_flash > 0 && !bare) abox(p_x + f_sin(p_yaw) * 1.25f, 1.42f, p_z + f_cos(p_yaw) * 1.25f, 0.13f, 0.13f, 0.13f, 31, 28, 8);
-    for (int i = 0; i < nen; i++) if (en[i].pose > 3 && en[i].st != ES_DEAD) abox(en[i].x + f_sin(en[i].yaw) * 1.0f, 1.38f, en[i].z + f_cos(en[i].yaw) * 1.0f, 0.1f, 0.1f, 0.1f, 31, 27, 8);
+    for (int i = 0; i < nen; i++) if (en[i].pose > 3 && en[i].st != ES_DEAD && !ETYPES[en[i].type].melee) abox(en[i].x + f_sin(en[i].yaw) * 1.0f, 1.38f, en[i].z + f_cos(en[i].yaw) * 1.0f, 0.1f, 0.1f, 0.1f, 31, 27, 8);
 }
 #ifdef BM_SHOWFPS
 static unsigned bm_ticks(void);
@@ -1517,7 +1694,7 @@ static void play_camera(int snap)
     float fx = f_sin(cam_ys), fz = f_cos(cam_ys), rx = f_cos(cam_ys), rz = -f_sin(cam_ys);
     float tx = p_x - fx * CAM_DIST + rx * CAM_SIDE, tz = p_z - fz * CAM_DIST + rz * CAM_SIDE, dx = tx - p_x, dz = tz - p_z, d = f_sqrt(dx * dx + dz * dz);
     float w = ray_wall(p_x, p_z, dx / d, dz / d, d + 0.5f); if (w < d + 0.5f) { float k = f_clamp((w - 0.5f) / d, 0.1f, 1.0f); tx = p_x + dx * k; tz = p_z + dz * k; d *= k; }
-    float cy = CAM_H + (1.0f - d / CAM_DIST) * 1.5f + p_kick * 0.25f, pitch = -f_atan2(cy - 1.5f, d + 4.5f);
+    float cy = CAM_H + (1.0f - d / CAM_DIST) * 1.5f + p_kick * 0.25f + p_y * 0.7f - (p_slide > 0 ? 0.5f : 0.0f), pitch = -f_atan2(cy - 1.5f, d + 4.5f);
     cam_p = pitch; cam_set(tx, cy, tz, cam_ys, pitch);
 }
 static void bar(int x, int y, int w, int h, int v, int vmax, u16 col)
@@ -1720,9 +1897,10 @@ static void hud(void)
     }
     vignette(); compass();
     /* top left: mission and objective */
-    snprintf(b, sizeof b, "M%d  %s", mi_cur + 1, m->name); txt(6, 22, b, C_GRAY, 1);
+    if (g_surv) snprintf(b, sizeof b, "HOLDOUT  WAVE %d", g_wave); else snprintf(b, sizeof b, "M%d  %s", mi_cur + 1, m->name); txt(6, 22, b, C_GRAY, 1);
     const char *ob = "";
-    if (m->need_kill && count_alive() > 0) ob = m->boss ? "KILL COL. KANE" : "ELIMINATE ALL HOSTILES";
+    if (g_surv) ob = count_alive() > 0 ? "SURVIVE" : "NEXT WAVE INCOMING";
+    else if (m->need_kill && count_alive() > 0) ob = m->boss ? "KILL COL. KANE" : "ELIMINATE ALL HOSTILES";
     else if (m->need_intel && !p_intel) ob = "FIND THE INTEL";
     else if (m->need_exit) ob = "REACH EXTRACTION";
     if (ob[0]) { rect(6, 32, 3, 7, C_YEL); txt(12, 32, ob, C_YEL, 1); }
@@ -1738,6 +1916,11 @@ static void hud(void)
     for (int i = 0; i < 10; i++) { int v = p_sh * 10 / P_SHIELD; rect(8 + i * 9, SH - 15, 7, 3, i < v ? C_CYAN : RGB15(6, 7, 8)); }
     txt(102, SH - 23, itoa_(p_hp, n), C_WHITE, 1);
     snprintf(b, sizeof b, "%d", p_gren); txt(150, SH - 23, b, C_GRAY, 1); txt(132, SH - 23, "GR", C_GRAY, 1);
+    /* exo charge under the grenade count; the rage and the shield-down warnings */
+    bar(130, SH - 6, 70, 3, (int)p_exo, EXO_MAX, p_exo < EXO_DODGE_COST ? C_GRAY : C_CYAN); snprintf(b, sizeof b, "PL %d", p_plas); txt(168, SH - 23, b, C_CYAN, 1);
+    if (p_rage) txt(200, SH - 14, (g_ticks / 6) & 1 ? "RAGE" : "", C_RED, 1);
+    if (p_sh == 0 && p_hp > 0 && (g_ticks / 15) & 1) { for (int i = 0; i < 10; i++) rect(8 + i * 9, SH - 15, 7, 3, C_RED); }
+    if (p_shpop > 0) { u16 fc = RGB15(8, 22, 31); for (int k = 0; k < 2 + p_shpop / 10; k++) { for (int x = 0; x < SW; x++) { put(x, k, fc); put(x, SH - 1 - k, fc); } for (int y = 0; y < SH; y++) { put(k, y, fc); put(SW - 1 - k, y, fc); } } }
     if (p_sprint > 0) { txt(130, SH - 14, "SPRINT", C_CYAN, 1); bar(178, SH - 13, 22, 4, p_sprint, SPRINT_TICKS, C_CYAN); }
     else if (p_sprintcd > 0) { txt(130, SH - 14, "SPRINT", C_GRAY, 1); bar(178, SH - 13, 22, 4, SPRINT_COOL - p_sprintcd, SPRINT_COOL, C_GRAY); }
     else txt(130, SH - 14, "SPRINT", C_GRAY, 1);
@@ -1757,9 +1940,12 @@ static void hud(void)
         if (p_mt > 0 || g_comboT > 0) txt(SW - 8 - (int)strlen(MELEE[p_mk].name) * 8, SH - 16, MELEE[p_mk].name, C_YEL, 1);
     }
     /* combo counter: the Tekken string reads back to the player */
+    if (p_off) { snprintf(b, sizeof b, "%s  %d", WEAPONS[p_off].name, p_mag[p_off]); txt(SW - 8 - (int)strlen(b) * 8, SH - 41, b, C_YEL, 1); }
+    if (g_popT > 0) { int pw = (int)strlen(g_pop) * 16 + 10; panel(SW / 2 - pw / 2, 100, pw, 22); }
+    if (g_popT > 0) txt_c(SW / 2, 104, g_pop, g_popcol == 3 ? C_RED : g_popcol == 2 ? C_GRN : g_popcol == 1 ? C_CYAN : C_WHITE, 2);
     if (g_comboT > 0 && g_combohits > 1) { snprintf(b, sizeof b, "%d HIT COMBO", g_combohits); txt(SW - 150, SH - 70, b, C_YEL, 1); }
     /* boss bar */
-    for (int i = 0; i < nen; i++) if (en[i].type == E_KANE && en[i].st != ES_DEAD && en[i].st != ES_IDLE) { txt_c(SW / 2, 34, "COL. KANE", C_RED, 1); bar(SW / 2 - 60, 44, 120, 5, (int)en[i].hp, ETYPES[E_KANE].hp, C_RED); }
+    for (int i = 0; i < nen; i++) if (en[i].type == E_KANE && en[i].st != ES_DEAD && en[i].st != ES_IDLE) { txt_c(SW / 2, 34, "COL. KANE", C_RED, 1); bar(SW / 2 - 60, 44, 120, 5, (int)en[i].hp, (int)(ETYPES[E_KANE].hp * DIFFS[g_diff].ehp), C_RED); }
     if (g_msgt > 0) { int wd = (int)strlen(g_msg) * 8 + 10; if (wd > 310) wd = 310; panel(SW / 2 - wd / 2, SH - 62, wd, 12); txt_c(SW / 2, SH - 60, g_msg, g_msgcol == 3 ? C_RED : g_msgcol == 2 ? C_GRN : g_msgcol == 1 ? C_YEL : C_WHITE, 1); }
     if (g_bannerT > 0) { int bw = (int)strlen(g_banner) * 8 + 12; panel(SW / 2 - bw / 2, 62, bw, 12); txt_c(SW / 2, 64, g_banner, C_WHITE, 1); }
     /* damage and low health flashes */
@@ -1807,15 +1993,35 @@ static const char *CONTROLS[] = {
     "d+4 LEG SWEEP   d+2 ELBOW",
     "ANY LIMB ON A LAUNCHED MAN JUGGLES",
     "THE START MENU HAS THE MOVE LIST",
+    "LEFT/RIGHT: NEXT PAGE (EXO RIG)",
+    0 };
+static const char *CONTROLS2[] = {
+    "EXO RIG - BMAC'S SECURITY SUIT",
+    "L          SPRINT",
+    "SPRINT + L           BOOST JUMP",
+    "C-LEFT/C-RIGHT HELD + L  BOOST DODGE",
+    "SPRINT + C-DOWN      SLIDE",
+    "IN THE AIR: C-DOWN   EXO SLAM",
+    "",
+    "R + C-UP   STICKY PLASMA GRENADE",
+    "TWO ONE-HAND GUNS: A FIRES THE 2ND",
+    "C-UP WITH TWO GUNS SWAPS HANDS",
+    "",
+    "RAGE UNDER 25% HEALTH: HIT HARDER",
+    "BOUND: 2-LIMB BLOW DEEP IN A JUGGLE",
+    "WALL SPLAT: HEAVY BLOW NEAR A WALL",
+    "COUNTER HIT: HIT HIM MID-SWING",
+    "BERSERKER GRAB: PRESS 1 OR 2 TO BREAK",
+    "A BOOST DODGE ALSO ESCAPES A GRAB",
     0 };
 /* the start menu's tabs: the one place the game spells the pad out, plus the move book. Nothing is printed on the HUD. */
 static void draw_tabs(int y)
 {
-    static const char *tab[3] = { "MISSION", "CONTROLS", "MOVE LIST" };
-    for (int i = 0; i < 3; i++)
+    static const char *tab[4] = { "MISSION", "CONTROLS", "EXO", "MOVE LIST" };
+    for (int i = 0; i < 4; i++)
     {
-        int x = 16 + i * 104;
-        if (i == menu_tab) { rect(x - 3, y - 8, 94, 11, RGB15(14, 11, 4)); txt(x, y, tab[i], C_YEL, 1); }
+        int x = 10 + i * 74;
+        if (i == menu_tab) { rect(x - 3, y - 8, 70, 11, RGB15(14, 11, 4)); txt(x, y, tab[i], C_YEL, 1); }
         else txt(x, y, tab[i], C_GRAY, 1);
     }
 }
@@ -1853,10 +2059,15 @@ static void screen_draw(void)
     if (gs == GS_TITLE)
     {
         stage(0, 7, (float)st_t, 1); txt_c(SW / 2, 10, "BMAC", C_YEL, 6); txt_c(SW / 2, 62, "GOES TO WAR", C_WHITE, 3);
-        static const char *items[4] = { "NEW GAME", "MISSIONS", "MOVE LIST", "CONTROLS" }; panel(50, 110, 220, 110);
-        for (int i = 0; i < 4; i++) { snprintf(b, sizeof b, "%s %s", i == menu_sel ? ">" : " ", items[i]); txt(66, 120 + i * 25, b, i == menu_sel ? C_YEL : C_GRAY, 2); }
-        snprintf(b, sizeof b, "CAMPAIGN  %d / 4 CLEARED", career_cleared()); txt_c(SW / 2, 98, b, C_CYAN, 1);
-        txt_c(SW / 2, 214, "A NOTAREAL GAME STUDIO GAME", C_GRAY, 1); if (blink) txt_c(SW / 2, 226, "PRESS START", C_WHITE, 1);
+        static const char *items[6] = { "NEW GAME", "MISSIONS", "HOLDOUT", "", "MOVE LIST", "CONTROLS" }; panel(34, 100, 252, 124);
+        for (int i = 0; i < 6; i++)
+        {
+            if (i == 3) { snprintf(b, sizeof b, "%s< %s >", i == menu_sel ? ">" : " ", DIFFS[g_diff].name); txt(54, 106 + i * 19, b, i == menu_sel ? C_YEL : C_GRAY, 2); continue; }
+            snprintf(b, sizeof b, "%s %s", i == menu_sel ? ">" : " ", items[i]); txt(54, 106 + i * 19, b, i == menu_sel ? C_YEL : C_GRAY, 2);
+        }
+        snprintf(b, sizeof b, "BEST WAVE %d", SV.bestwave); txt(186, 144, b, C_GRAY, 1); if (menu_sel == 3) txt_c(SW / 2, 214, "LEFT / RIGHT: DIFFICULTY", C_CYAN, 1);
+        snprintf(b, sizeof b, "CAMPAIGN  %d / 4 CLEARED", career_cleared()); txt_c(SW / 2, 90, b, C_CYAN, 1);
+        if (blink) txt_c(SW / 2, 226, "PRESS START", C_WHITE, 1); txt_c(SW / 2, 233, "A NOTAREAL GAME STUDIO GAME", C_GRAY, 1);
     }
     else if (gs == GS_PROLOGUE) { stage(0, 7, (float)st_t, 0); panel(4, 98, 312, 138); draw_lines(STORY_PROLOGUE, STORY_PROLOGUE_N, 8, 103, 9, C_WHITE); if (blink) txt(260, 226, "START", C_YEL, 1); }
     else if (gs == GS_BRIEF)
@@ -1876,8 +2087,10 @@ static void screen_draw(void)
     }
     else if (gs == GS_OVER)
     {
-        panel(60, 70, 200, 100); txt_c(SW / 2, 80, "MISSION FAILED", C_RED, 2); static const char *it[2] = { "RETRY MISSION", "QUIT TO TITLE" };
-        for (int i = 0; i < 2; i++) { snprintf(b, sizeof b, "%s %s", i == menu_sel ? ">" : " ", it[i]); txt(86, 112 + i * 20, b, i == menu_sel ? C_YEL : C_GRAY, 2); }
+        int hascp = cp.valid && !g_surv, n = hascp ? 3 : 2; static const char *it[3] = { "CHECKPOINT", "RESTART", "QUIT" };
+        panel(50, 62, 220, 120); txt_c(SW / 2, 70, g_surv ? "HOLDOUT OVER" : "MISSION FAILED", C_RED, 2);
+        if (g_surv) { snprintf(b, sizeof b, "REACHED WAVE %d   BEST %d", g_wave, SV.bestwave); txt_c(SW / 2, 92, b, C_YEL, 1); }
+        for (int i = 0; i < n; i++) { snprintf(b, sizeof b, "%s %s", i == menu_sel ? ">" : " ", it[i + (hascp ? 0 : 1)]); txt(86, 108 + i * 20, b, i == menu_sel ? C_YEL : C_GRAY, 2); }
     }
     else if (gs == GS_ENDING) { stage(3, 7, (float)st_t, 0); panel(4, 96, 312, 138); draw_lines(STORY_ENDING, 9, 8, 102, 12, C_WHITE); txt_c(SW / 2, 214, "THANKS FOR PLAYING", C_YEL, 1); snprintf(b, sizeof b, "FINAL SCORE %s", itoa_(p_score, n)); txt_c(SW / 2, 224, b, C_WHITE, 1); }
     else if (gs == GS_SELECT)
@@ -1895,7 +2108,7 @@ static void screen_draw(void)
         else { snprintf(b, sizeof b, "CLEAR MISSION %d TO UNLOCK THIS ONE", menu_sel); txt_c(SW / 2, 182, b, C_RED, 1); }
         txt_c(SW / 2, 198, "START SELECT   B BACK", C_GRAY, 1);
     }
-    else if (gs == GS_CONTROLS) { stage(0, 3, (float)st_t, 0); panel(10, 14, 300, 196); txt_c(SW / 2, 18, "CONTROLS", C_YEL, 2); draw_lines(CONTROLS, 19, 24, 40, 9, C_WHITE); }
+    else if (gs == GS_CONTROLS) { stage(0, 3, (float)st_t, 0); panel(10, 14, 300, 196); txt_c(SW / 2, 18, "CONTROLS", C_YEL, 2); if (menu_tab & 1) draw_lines(CONTROLS2, 17, 24, 40, 9, C_WHITE); else draw_lines(CONTROLS, 20, 24, 40, 9, C_WHITE); }
     else if (gs == GS_MOVEBOOK) { stage(0, 3, (float)st_t, 0); panel(4, 24, 312, 208); txt_c(SW / 2, 28, "MOVE LIST", C_YEL, 2); draw_movebook(50); }
     else if (gs == GS_PAUSE)
     {
@@ -1910,12 +2123,15 @@ static void screen_draw(void)
             txt(14, 112, "UNARMED: 1 Z  2 A  3 C-L  4 C-R", C_CYAN, 1);
             txt(14, 124, "f C-UP   d C-DOWN   BACK GUARDS", C_CYAN, 1);
             snprintf(b, sizeof b, "HP %d   SCORE %d   HOSTILES %d", p_hp, p_score, count_alive()); txt(14, 140, b, C_WHITE, 1);
+            snprintf(b, sizeof b, "DIFFICULTY %s", DIFFS[g_diff].name); txt(14, 154, b, C_CYAN, 1);
         }
         else if (menu_tab == 1) draw_lines(CONTROLS, 19, 12, 54, 9, C_WHITE);
+        else if (menu_tab == 2) draw_lines(CONTROLS2, 17, 12, 54, 9, C_WHITE);
         else draw_movebook(48);
-        txt_c(SW / 2, 226, "START RESUME   D-PAD SWITCH TAB   A QUIT", C_CYAN, 1);
+        txt_c(SW / 2, 226, "START RESUME   < > TAB   A QUIT", C_CYAN, 1);
     }
 }
+static void begin_mission(void);
 static void begin_mission(void) { start_mission(mi_cur); apply_theme(mi_cur); play_camera(1); goto_state(GS_PLAY); g_donewait = 0; g_overwait = 0; say(MISSIONS[mi_cur].brief, 0); }
 static void bm_update(unsigned kd, unsigned kh, int sx, int sy)
 {
@@ -1923,33 +2139,40 @@ static void bm_update(unsigned kd, unsigned kh, int sx, int sy)
     switch (gs)
     {
     case GS_TITLE:
-        if (kd & K_UP) { menu_sel = (menu_sel + 3) % 4; h_blip(600, 0); } if (kd & K_DOWN) { menu_sel = (menu_sel + 1) % 4; h_blip(600, 0); }
-        if (ok) { if (menu_sel == 0) { mi_cur = 0; p_score = 0; goto_state(GS_PROLOGUE); } else if (menu_sel == 1) goto_state(GS_SELECT); else if (menu_sel == 2) goto_state(GS_MOVEBOOK); else goto_state(GS_CONTROLS); }
+        if (kd & K_UP) { menu_sel = (menu_sel + 5) % 6; h_blip(600, 0); } if (kd & K_DOWN) { menu_sel = (menu_sel + 1) % 6; h_blip(600, 0); }
+        if (menu_sel == 3 && (kd & (K_LEFT | K_RIGHT | K_FIRE | K_START)) && st_t > 6) { g_diff = (g_diff + ((kd & K_LEFT) ? D_COUNT - 1 : 1)) % D_COUNT; SV.diff = (unsigned char)g_diff; sv_save(); h_blip(700, 0); break; }
+        if (ok) { if (menu_sel == 0) { g_surv = 0; mi_cur = 0; p_score = 0; goto_state(GS_PROLOGUE); } else if (menu_sel == 1) goto_state(GS_SELECT);
+                  else if (menu_sel == 2) { g_surv = 1; mi_cur = SURV_MISSION; p_score = 0; begin_mission(); }
+                  else if (menu_sel == 4) goto_state(GS_MOVEBOOK); else if (menu_sel == 5) goto_state(GS_CONTROLS); }
         break;
     case GS_SELECT:
         if (kd & K_UP) { menu_sel = (menu_sel + 3) % 4; h_blip(600, 0); } if (kd & K_DOWN) { menu_sel = (menu_sel + 1) % 4; h_blip(600, 0); }
-        if (ok) { if (career_unlocked(menu_sel)) { mi_cur = menu_sel; p_score = 0; goto_state(GS_BRIEF); } else h_blip(180, 0); }
+        if (ok) { if (career_unlocked(menu_sel)) { g_surv = 0; mi_cur = menu_sel; p_score = 0; goto_state(GS_BRIEF); } else h_blip(180, 0); }
         if (st_t > 20 && (kd & K_KICK)) goto_state(GS_TITLE);
         break;
-    case GS_CONTROLS: if (ok || (kd & K_KICK)) goto_state(GS_TITLE); break;
+    case GS_CONTROLS: if (kd & (K_LEFT | K_RIGHT)) { menu_tab ^= 1; h_blip(600, 0); } if (ok || (kd & K_KICK)) goto_state(GS_TITLE); break;
     case GS_MOVEBOOK: if (ok || (kd & K_KICK)) goto_state(GS_TITLE); break;
     case GS_PROLOGUE: if (ok) goto_state(GS_BRIEF); break;
     case GS_BRIEF: if (ok) begin_mission(); break;
     case GS_PLAY:
         if ((kd & K_START) && st_t > 15 && !p_dead && !g_done) { goto_state(GS_PAUSE); break; }
         game_tick(kd, kh, sx, sy); play_camera(0);
-        if (p_dead && ++g_overwait > 100) goto_state(GS_OVER);
-        if (g_done && ++g_donewait > 70) { p_score += 500 + (g_ticks < 3600 * 3 ? (3600 * 3 - g_ticks) / 60 * 10 : 0); last_medal = career_record(mi_cur, p_score); goto_state(GS_CLEAR); }
+        if (p_dead && ++g_overwait > 100) { if (g_surv && g_wave > SV.bestwave) { SV.bestwave = (unsigned char)(g_wave > 255 ? 255 : g_wave); sv_save(); } goto_state(GS_OVER); }
+        if (!g_surv && g_done && ++g_donewait > 70) { p_score += 500 + (g_ticks < 3600 * 3 ? (3600 * 3 - g_ticks) / 60 * 10 : 0); last_medal = career_record(mi_cur, p_score); goto_state(GS_CLEAR); }
         break;
     case GS_PAUSE:
-        if (kd & (K_LEFT | K_RIGHT)) { menu_tab = (menu_tab + ((kd & K_RIGHT) ? 1 : 2)) % 3; h_blip(600, 0); }
+        if (kd & (K_LEFT | K_RIGHT)) { menu_tab = (menu_tab + ((kd & K_RIGHT) ? 1 : 3)) % 4; h_blip(600, 0); }
         if ((kd & K_START) && st_t > 10) { gs = GS_PLAY; st_t = 20; }
         if ((kd & K_KICK) && st_t > 10) goto_state(GS_TITLE);
         break;
     case GS_CLEAR: if (ok) { if (mi_cur < 3) { mi_cur++; goto_state(GS_BRIEF); } else goto_state(GS_ENDING); } break;
     case GS_OVER:
-        if (kd & (K_UP | K_DOWN)) menu_sel ^= 1; if (ok) { if (menu_sel == 0) begin_mission(); else goto_state(GS_TITLE); }
+    {
+        int hascp = cp.valid && !g_surv, n = hascp ? 3 : 2;
+        if (kd & K_UP) menu_sel = (menu_sel + n - 1) % n; if (kd & K_DOWN) menu_sel = (menu_sel + 1) % n;
+        if (ok) { int sel = menu_sel + (hascp ? 0 : 1); if (sel == 0) { cp_load(); apply_theme(mi_cur); play_camera(1); goto_state(GS_PLAY); g_overwait = 0; g_donewait = 0; say("BACK AT THE CHECKPOINT.", 2); } else if (sel == 1) begin_mission(); else goto_state(GS_TITLE); }
         break;
+    }
     case GS_ENDING: if (ok) goto_state(GS_TITLE); break;
     }
 }

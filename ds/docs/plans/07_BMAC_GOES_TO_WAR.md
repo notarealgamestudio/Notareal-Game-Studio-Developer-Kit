@@ -91,7 +91,7 @@ boost jump, pause menu tabs):
   tap L; 16 ticks invulnerable; also beats a Berserker's grab), slide (sprint then C-down; knocks men down), exo slam (C-down in the
   air; blast where he lands). Exo charge bar on the HUD. All numbers are `EXO_*` in `bm_data.h`.
 - **D. Gunplay (Halo 2)**: shield pop with flare + "SHIELD DOWN", recharge start/finish tones, low-health beep; dual wield (a second
-  one-handed gun is wielded in the other hand: A fires it, C-up swaps; not drawn in the off hand yet); sticky plasma grenade (R + C-up);
+  one-handed gun is wielded in the other hand: A fires it, C-up swaps; now drawn in the left hand (2026-12-07, `g_offgun` in bmac.c; compiled, the ROM boots, but a dual-wield frame was not seen in the emulator)); sticky plasma grenade (R + C-up);
   enemy classes below. NOT done: plasma overcharge, vehicles, per-weapon recoil tuning.
 - **E. Melee (Tekken 6)**: rage under 25% health, bound (2-limb blow deep in a juggle), wall splat, counter hit, throw break (1 or 2
   inside a window), blocking enemies (Berserker 40%, Vanguard 30%; a low kick goes under a guard). NOT done: low parry, tech roll,

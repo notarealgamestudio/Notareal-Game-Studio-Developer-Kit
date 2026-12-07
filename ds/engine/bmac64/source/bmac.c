@@ -1250,6 +1250,7 @@ static void shadow(float x, float z, float r)
  * pose: MELEE kind + 1 (0 none) with progress prog 0..1. gun: a W_ id (0 = fists/nothing).
  * kick 0..1 recoils the in-hand gun after a shot, dip 0..1 drops it for a reload, flinch 0..6 leans a hit body back. */
 static void draw_gun(float x, float y, float z, float yaw, float bp, float hx, float hy, float hz, float gp, int gun, int detail);
+static int g_offgun;   /* dual wield: the gun held in the left hand, drawn beside the right-hand one (0 = none) */
 static void draw_person(float x, float y, float z, float yaw, const int *body, const int *pants, const int *skin, const int *hair, float s, float ph, float walk, int mode, int pose, float prog, float fall, int flash, int detail, int cap, int gun, float kick, float dip, int flinch)
 {
     float dist = dist3(x, y + 1.0f, z); if (dist > 62.0f) return;
@@ -1355,6 +1356,7 @@ static void draw_person(float x, float y, float z, float yaw, const int *body, c
         gp += kick * RECOIL_RISE * 3.0f;                 /* the muzzle climbs, then settles back down */
         gp -= dip * RELOAD_DIP;                          /* the gun drops toward the belt while reloading */
         draw_gun(x, oy - dip * 0.07f * s, z, yaw, bp, 0.20f * s, 1.30f * s - dip * 0.18f * s, 0.17f * s, gp, gun, fine);
+        if (g_offgun) draw_gun(x, oy - dip * 0.07f * s, z, yaw, bp, -0.20f * s, 1.30f * s - dip * 0.18f * s, 0.17f * s, gp, g_offgun, fine);
     }
     if (!fall) shadow(x, z, 0.62f * s);
 }
@@ -1651,7 +1653,9 @@ static void draw_chars(void)
     float kick = p_wep == W_FISTS ? 0.0f : p_recoil * 0.06f;
     int bare = (p_wep == W_FISTS || p_wep == W_SWORD);
     int mode = bare ? 0 : (p_flash > 0 || p_firecd > WEAPONS[p_wep].rate - 8) ? 2 : 1; if (p_dead) mode = 0;
+    g_offgun = (p_off && p_wep != W_FISTS) ? p_off : 0;
     draw_person(p_x, p_y, p_z, p_yaw, c->body, c->pants, c->skin, c->hair, 1.05f, p_ph, p_walk, mode, p_mt > 0 ? p_mk + 1 : 0, prog, p_dead ? 1.4f : 0, p_hurt > 12, 1, 1, p_wep, kick, dip, p_hurt > 0 ? (p_hurt >> 2) : 0);
+    g_offgun = 0;
     if (p_flash > 0 && !bare) abox(p_x + f_sin(p_yaw) * 1.25f, 1.42f, p_z + f_cos(p_yaw) * 1.25f, 0.13f, 0.13f, 0.13f, 31, 28, 8);
     for (int i = 0; i < nen; i++) if (en[i].pose > 3 && en[i].st != ES_DEAD && !ETYPES[en[i].type].melee) abox(en[i].x + f_sin(en[i].yaw) * 1.0f, 1.38f, en[i].z + f_cos(en[i].yaw) * 1.0f, 0.1f, 0.1f, 0.1f, 31, 27, 8);
 }

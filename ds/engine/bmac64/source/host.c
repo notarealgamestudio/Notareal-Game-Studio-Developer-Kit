@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include "bmac.c"
 static int frame, total, nshots, shots[32], nk, ka[64], kb[64]; static unsigned km[64];
-static int bot_on; static unsigned bot_keys; static int bot_toggle;
+static int bot_on; static unsigned bot_keys; static int bot_toggle, host_fin_i = -1;
 static u16 host_fb[SW * SH];
 pix_t *h_frame(void) { return host_fb; }
 int h_steps(void) { return 2; }
@@ -25,7 +25,8 @@ static unsigned bot(void)
     if (gs != GS_PLAY) return 0;
     const MissionDef *m = &MISSIONS[mi_cur]; float tx = p_x, tz = p_z; int have = 0, fight = -1; float bd = 1e9f;
     for (int i = 0; i < nen; i++) if (en[i].st != ES_DEAD) { float dx = en[i].x - p_x, dz = en[i].z - p_z, d = dx * dx + dz * dz; if (d < bd) { bd = d; fight = i; } }
-    if (p_wep == W_FISTS) { float b2 = 1e9f; for (int i = 0; i < npk; i++) if (pk[i].on && pk[i].kind == PK_WEAPON) { float dx = pk[i].x - p_x, dz = pk[i].z - p_z, d = dx * dx + dz * dz; if (d < b2) { b2 = d; tx = pk[i].x; tz = pk[i].z; have = 1; } } }
+    int melee_wep = (p_wep == W_FISTS || p_wep == W_SWORD);
+    if (melee_wep) { float b2 = 1e9f; for (int i = 0; i < npk; i++) if (pk[i].on && pk[i].kind == PK_WEAPON) { float dx = pk[i].x - p_x, dz = pk[i].z - p_z, d = dx * dx + dz * dz; if (d < b2) { b2 = d; tx = pk[i].x; tz = pk[i].z; have = 1; } } }
     if (!have && p_hp < 45) { float b2 = 1e9f; for (int i = 0; i < npk; i++) if (pk[i].on && pk[i].kind == PK_HEALTH) { float dx = pk[i].x - p_x, dz = pk[i].z - p_z, d = dx * dx + dz * dz; if (d < b2 && d < 400) { b2 = d; tx = pk[i].x; tz = pk[i].z; have = 1; } } }
     int engaged = 0; float ex = 0, ez = 0, ed = 0;
     if (!have && fight >= 0 && (m->need_kill || (fight >= 0 && bd < 20 * 20))) { ex = en[fight].x; ez = en[fight].z; ed = f_sqrt(bd); tx = ex; tz = ez; have = 1; engaged = 1; }
@@ -38,15 +39,21 @@ static unsigned bot(void)
     int facing = f_abs(diff) < 0.2f;
     if (engaged && vis)
     {
-        if (p_wep == W_FISTS) { if (ed > 1.8f) { if (facing) k |= K_UP; } else { bot_toggle++; if (facing || ed < 1.2f) k |= ((bot_toggle / 5) & 1) ? K_FIRE : K_KICK; } }
+        if (melee_wep) { if (ed > 2.2f) { if (facing) k |= K_UP; }
+            else if (facing || ed < 1.6f) {
+                /* unarmed: walk the ten-hit string with the limb the next blow asks for, like a person reading the move list */
+                int nxt = (p_cw > 0 && p_combo > 0) ? MELEE[p_mk].next : M_JAB;
+                const char *lb = MELEE[nxt].limb;
+                if (!strcmp(lb, "1")) k |= K_FIRE; else if (!strcmp(lb, "2")) k |= K_KICK; else if (!strcmp(lb, "3")) k |= K_SL; else if (!strcmp(lb, "4")) k |= K_SR; else { k |= K_FIRE; k |= K_KICK; }
+            } }
         else { float stand = ETYPES[en[fight].type].range < 20 ? 7.0f : 12.0f; if (ed > stand && facing) k |= K_UP; if (facing || ed < 4) { bot_toggle++; if (!(WEAPONS[p_wep].autofire == 0 && (bot_toggle & 1))) k |= K_FIRE; } if (ed < 3.0f) k |= K_DOWN; }
-        if (ed < 2.5f && p_wep != W_FISTS) { bot_toggle++; if ((bot_toggle / 5) & 1) k |= K_KICK; }
+        if (ed < 2.5f && !melee_wep) { bot_toggle++; if ((bot_toggle / 5) & 1) k |= K_KICK; }
     }
     else if (facing || f_abs(diff) < 0.6f) k |= K_UP;
     if (!engaged && (g_ticks & 63) < 40 && p_sprintcd == 0) k |= K_ABIL;
     if (p_gren > 0 && engaged && vis && ed > 6 && ed < 12 && (g_ticks % 120) == 0) k |= K_GREN;
     if (p_wep != W_FISTS && p_mag[p_wep] < 2 && p_res[p_wep] > 0) k |= K_RELOAD;
-    if (p_wep == W_FISTS && (p_own & ~1)) k |= K_WEAP;
+    if (p_wep == W_FISTS && (p_own & ~1) && !melee_wep) k |= K_WEAP;
     return k & ~((g_ticks & 1) ? 0 : 0);
 }
 unsigned h_keys(void)
@@ -56,7 +63,8 @@ unsigned h_keys(void)
 void h_present(const pix_t *buf)
 {
     for (int i = 0; i < nshots; i++) if (shots[i] == frame) { char n[64]; sprintf(n, "/tmp/bm_%d.ppm", frame); FILE *f = fopen(n, "wb"); fprintf(f, "P6 320 240 255\n"); for (int p = 0; p < SW * SH; p++) { u16 c = buf[p]; fputc((c & 31) << 3, f); fputc(((c >> 5) & 31) << 3, f); fputc(((c >> 10) & 31) << 3, f); } fclose(f); }
-    if (frame % 600 == 0 || (frame % 60 == 0 && getenv("BM_V"))) fprintf(stderr, "f%d gs %d m%d hp %d sh %d wep %d mag %d/%d kills %d alive %d intel %d done %d ticks %d pos %.1f,%.1f polys %d\n", frame, gs, mi_cur, p_hp, p_sh, p_wep, p_mag[p_wep], p_res[p_wep], p_kills, count_alive(), p_intel, g_done, g_ticks, p_x, p_z, poly_count);
+    if (frame % 600 == 0 || (frame % 60 == 0 && getenv("BM_V"))) fprintf(stderr, "f%d gs %d m%d hp %d sh %d wep %d mag %d/%d kills %d alive %d intel %d done %d ticks %d exec %d/%d pos %.1f,%.1f polys %d\n", frame, gs, mi_cur, p_hp, p_sh, p_wep, p_mag[p_wep], p_res[p_wep], p_kills, count_alive(), p_intel, g_done, g_ticks, p_exec, p_execT, p_x, p_z, poly_count);
+    if (getenv("BM_DUMP") && (gs == GS_ENDING || frame == total - 1)) { for (int i = 0; i < nen; i++) if (en[i].st != ES_DEAD) { int ci = (int)(en[i].x / CELL), cj = (int)(en[i].z / CELL); fprintf(stderr, "  en %d type %d st %d hp %.1f pos %.1f,%.1f cell %d,%d dmap %d pkts %d\n", i, en[i].type, en[i].st, en[i].hp, en[i].x, en[i].z, ci, cj, dmap[cj][ci], npk); } }
     if (gs == GS_ENDING || (getenv("BM_STOPCLEAR") && gs == GS_CLEAR)) { fprintf(stderr, "END state %d at frame %d mission %d kills %d score %d ticks %d\n", gs, frame, mi_cur, p_kills, p_score, g_ticks); exit(0); }
     if (gs == GS_OVER && getenv("BM_STOPOVER")) { fprintf(stderr, "FAILED mission %d at frame %d kills %d alive %d\n", mi_cur, frame, p_kills, count_alive()); exit(2); }
     if (++frame >= total) exit(0);
@@ -68,5 +76,27 @@ int main(int argc, char **argv)
     const char *e = getenv("BM_KEYS"); if (e) { char buf[512]; strncpy(buf, e, 511); buf[511] = 0; char *sv1; for (char *s = strtok_r(buf, ";", &sv1); s; s = strtok_r(0, ";", &sv1)) { int a, b; char names[128]; if (sscanf(s, "%d-%d:%s", &a, &b, names) < 3) continue; unsigned m = 0; char *sv2; for (char *t = strtok_r(names, "+", &sv2); t; t = strtok_r(0, "+", &sv2)) m |= keyname(t); ka[nk] = a; kb[nk] = b; km[nk++] = m; } }
     g_god = getenv("BM_GOD") != 0; bot_on = getenv("BM_BOT") != 0;
     if (getenv("BM_START")) { mi_cur = atoi(getenv("BM_START")); rng_s = 777u; begin_mission(); if (getenv("BM_FISTS") == 0 && getenv("BM_GUN")) { int w = atoi(getenv("BM_GUN")); p_own |= 1 << w; p_wep = w; p_mag[w] = WEAPONS[w].mag; p_res[w] = WEAPONS[w].reserve; } }
+    /* BM_FINISH=air|ground|wall|stand stages one enemy in that state and presses 1+2, so the four finishes can be looked at */
+    const char *fin = getenv("BM_FINISH");
+    if (fin)
+    {
+        p_wep = W_FISTS; p_own |= 1;              /* the finish is an unarmed move */
+        for (int i = 0; i < nen; i++)
+        {
+            En *q = &en[i]; if (q->st == ES_DEAD || q->type == E_KANE || i == 0) continue;   /* 0 is the scripted demo kill */
+            host_fin_i = i;
+            q->st = ES_ALERT; q->x = p_x + f_sin(p_yaw) * 0.8f; q->z = p_z + f_cos(p_yaw) * 0.8f; q->yaw = p_yaw;   /* facing away: his back to Bmac */
+            if (!strcmp(fin, "air")) { q->st = ES_AIR; q->y = 1.0f; q->vy = 0; q->t = 0; }
+            else if (!strcmp(fin, "ground")) { q->st = ES_DOWN; q->t = 400; q->fall = 1.45f; }
+            else if (!strcmp(fin, "wall"))
+            {
+                int done = 0;
+                for (int ci = 2; ci < N - 2 && !done; ci++) for (int cj = 2; cj < N - 2 && !done; cj++)
+                    if (!solid_cell(ci, cj) && solid_cell(ci + 1, cj)) { cell_center(ci, cj, &q->x, &q->z); p_x = q->x - 0.9f; p_z = q->z; p_yaw = 1.5708f; q->yaw = 1.5708f; done = 1; }
+            }
+            break;
+        }
+        ka[nk] = 1; kb[nk] = 8; km[nk++] = K_FIRE | K_KICK;
+    }
     bm_run(); return 0;
 }

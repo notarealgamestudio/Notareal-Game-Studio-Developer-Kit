@@ -30,6 +30,14 @@ function templatesTab(main) {
     box.append(grid); main.append(box);
 }
 /* ------------------------------------------------------------------ Arcade tab */
+/* the shared Cast feeds the 3D warfare game: every character travels with the project as plain look numbers */
+function syncWarfareCast(A) {
+    if (!A || A.mode !== 'warfare3d') return;
+    A.cfg = A.cfg || {};
+    const C = (P.cast || []).filter(c => !c.games || c.games.warfare !== false);   /* read-only: rendering the tab must not create or dirty the project's cast */
+    A.cfg.cast = C.map(c => ({ name: c.name, sex: c.sex, skin: c.skin, hair: c.hair, hairc: c.hairc, eyes: c.eyes, beard: c.beard, top: c.top, pants: c.pants, boots: c.boots, height: c.height, build: c.build }));
+    if (!C.length) { A.cfg.player = -1; } else if (A.cfg.player == null || A.cfg.player >= C.length) A.cfg.player = 0;
+}
 function arcadeTab(main) {
     if (P && NRTemplates && NRTemplates.repair && NRTemplates.repair(P)) dirty = true;
     const box = el('div', { class: 'pane' });     box.append(el('h2', {}, '🕹 Arcade games'), el('p', { class: 'hint' }, Object.keys(NRArcade.MODES).length + ' playable games: Nova Run (the four-stage Gradius-style campaign) and endless shoot-em-ups, Money Stackaz falling blocks, breakout, racing, first-person shooter, beat-em-up, memory, town builder, hoops, baseball, rail shooter, arcade room, claw machine, air hockey and a colouring book. Change the numbers and colours, press Play, then export a page that plays offline with an Xbox controller.'));
@@ -37,8 +45,14 @@ function arcadeTab(main) {
     if (!P.arcade) { box.append(el('div', { class: 'cards' }, ...Object.entries(NRArcade.MODES).map(([k, m]) => el('div', { class: 'card' }, el('b', {}, m.name), el('small', {}, m.controls), el('button', { class: 'go', onclick: () => { P.arcade = { mode: k, cfg: Object.assign({}, NRArcade.DEFAULTS[k]) }; dirty = true; renderAll(); } }, 'Start')))));
         main.append(box); return; }
     const A = P.arcade, def = NRArcade.DEFAULTS[A.mode], fields = el('div', { class: 'row wrap' });
+    syncWarfareCast(A);
     box.append(el('div', { class: 'row wrap' }, el('label', {}, 'Game ', el('select', { onchange: e => { const old = A.cfg; A.mode = e.target.value; A.cfg = Object.assign({}, NRArcade.DEFAULTS[A.mode], { title: old.title, color: old.color, color2: old.color2 }); dirty = true; renderAll(); } }, ...Object.entries(NRArcade.MODES).map(([k, m]) => el('option', Object.assign({ value: k }, A.mode === k ? { selected: '' } : {}), m.name)))), el('small', {}, NRArcade.MODES[A.mode].controls)));
-    { const e3 = { warfare3d: 'warfare', sandbox3d: 'sandbox', side3d: 'sandbox', store3d: 'store', rpg3d: 'rpg', skate: 'skate', frontier3d: 'frontier' }[A.mode]; if (e3) box.append(packPicker3d(e3)); }
+    { const e3 = { warfare3d: 'warfare', sandbox3d: 'sandbox', side3d: 'sandbox', store3d: 'store', rpg3d: 'rpg', skate: 'skate', frontier3d: 'frontier' }[A.mode]; if (e3) box.append(packPicker3d(e3));
+        /* every 3D engine that draws characters gets the character/object builder and the map one click away */
+        if (/^(sandbox3d|side3d|warfare3d|rpg3d|store3d)$/.test(A.mode)) box.append(el('div', { class: 'row wrap' },
+            el('button', { class: 'go', onclick: () => { tab = 'sprite3d'; navGrp = 'Assets'; renderAll(); } }, '🧱 Build a character / object'),
+            el('button', { class: 'alt', onclick: () => { tab = 'level3d'; navGrp = 'Assets'; renderAll(); } }, '🏙 3D level builder'),
+            el('span', { class: 'hint' }, 'Build a character on a skeleton you draw, or a world object (crate, barrel, chest, tree, rock, street lamp, sign, fence, torch) out of blocks, then place it in the map. A character can also be the hero or the enemies from the builder.'))); }
     if (A.mode === 'alife' && NRArcade.CELESTIAL) {
         const CEL = NRArcade.CELESTIAL, cel = A.cfg.celestial = Object.assign({ preset: 'choir' }, A.cfg.celestial || {}), eff = CEL.resolve(A.cfg);
         const setCel = (k, v) => { cel[k] = v; dirty = true; renderAll(); };
@@ -54,11 +68,59 @@ function arcadeTab(main) {
             el('div', { class: 'row wrap' }, col('wall', 'Wall'), col('floor', 'Floor'), col('trim', 'Gold trim'), col('accent', 'Glow'), col('accent2', 'Second glow'), col('halo', 'Halo'), col('wing', 'Wings'), col('aura', 'Aura')),
             el('p', { class: 'hint' }, 'Every number and colour here is a live scene setting: it is saved with the project, used by Play and by the PC / Xbox export. The DS / N64 / PlayStation life-sim ROMs are not built yet, so there is no cartridge art to redraw.')));
     }
-    for (const [k, v] of Object.entries(def)) { if (k === 'enemyTypes' || k === 'celestial' || k === 'perks') continue; const cur = A.cfg[k] == null ? v : A.cfg[k];
+    for (const [k, v] of Object.entries(def)) { if (k === 'enemyTypes' || k === 'celestial' || k === 'perks' || k === 'loadout' || k === 'rack') continue; const cur = A.cfg[k] == null ? v : A.cfg[k];
         fields.append(el('label', {}, k === 'color' ? 'Main colour ' : k === 'color2' ? 'Second colour ' : k.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase()) + ' ',
             k === 'ability' ? el('select', { onchange: e => { A.cfg.ability = e.target.value; dirty = true; renderAll(); } }, ...NRArcade.ABILITIES.map(a => { const o = el('option', { value: a.id }, a.name); if (String(A.cfg.ability || NRArcade.DEFAULTS.military.ability) === a.id) o.selected = true; return o; })) :
             k === 'killstreaks' ? el('input', { type: 'checkbox', checked: !!cur, onchange: e => { A.cfg.killstreaks = e.target.checked ? 1 : 0; dirty = true; } }) :
             k === 'sport' ? el('select', { onchange: e => { A.cfg.sport = e.target.value; dirty = true; renderAll(); } }, ...['skate', 'snow', 'bmx'].map(s => { const o = el('option', { value: s }, { skate: 'Skateboard', snow: 'Snowboard', bmx: 'BMX' }[s]); if ((A.cfg.sport || 'skate') === s) o.selected = true; return o; })) : typeof v === 'number' ? el('input', { type: 'number', value: cur, style: 'width:70px', onchange: e => { A.cfg[k] = +e.target.value; dirty = true; } }) : /^#/.test(v) ? el('input', { type: 'color', value: cur, onchange: e => { A.cfg[k] = e.target.value; dirty = true; } }) : el('input', { value: cur, onchange: e => { A.cfg[k] = e.target.value; dirty = true; } }))); }
+    if (A.mode === 'warfare3d' && NRArcade.WAR_WEAPONS) {   /* the pre-mission weapon rack: the two weapons a mission starts with */
+        const list = Object.keys(NRArcade.WAR_WEAPONS).map(id => ({ id, name: NRArcade.WAR_WEAPONS[id].name }));
+        const slots = NRArcade.WARFARE_SLOTS, picks = NRArcade.warfareLoadoutFor(A.cfg);
+        A.cfg.loadout = picks;
+        const panel = el('div', { class: 'gfxpanel' }, el('b', {}, '🔫 Weapon rack and loadout (3D warfare)'),
+            el('p', { class: 'hint' }, 'Choose the two weapons the 3D mission starts with (all four are in the rack). Dropped weapons and ammo pickups still work in the field; this one continuous battle has no between-mission unlocks.'),
+            el('label', {}, el('input', { type: 'checkbox', ...(A.cfg.rack !== false ? { checked: '' } : {}), onchange: e => { A.cfg.rack = !!e.target.checked; dirty = true; renderAll(); } }), ' Show the weapon rack before the mission'));
+        for (const w of list) {
+            const on = picks.includes(w.id);
+            panel.append(el('label', { style: 'display:block' }, el('input', { type: 'checkbox', ...(on ? { checked: '' } : {}), onchange: e => {
+                let ids = picks.slice();
+                if (e.target.checked) { if (ids.length >= slots) ids.shift(); ids.push(w.id); }
+                else ids = ids.filter(id => id !== w.id);
+                A.cfg.loadout = ids.length ? ids : [w.id];
+                dirty = true; renderAll();
+            } }), ' ' + w.name));
+        }
+        panel.append(el('p', { class: 'hint' }, 'Two slots; a weapon replaced in the field does not change this choice.'));
+        box.append(panel);
+    }
+    if (A.mode === 'warfare3d' && NRArcade.WAR_WEAPONS) {   /* characters, weapons, enemies and squads: the 3D game's own editable data */
+        const C = A.cfg.cast || [], W0 = NRArcade.WAR_WEAPONS, E0 = NRArcade.WAR_ENEMIES, SQ = NRArcade.WAR_SQUADS || [];
+        const panel = el('div', { class: 'gfxpanel' }, el('b', {}, '🎭 Characters and elements (3D warfare)'),
+            el('p', { class: 'hint' }, 'Choose who you play and how each enemy type looks from the shared Cast (face, hair, body and clothes are edited there; photo face wraps stay a wrestling-ROM feature, the 3D game draws the generated face). The weapon and enemy numbers and the squads below belong to this game; Reset puts the built-in game back. Main colour is the sky, second colour is the HUD accent.'),
+            el('div', { class: 'row wrap' }, el('label', {}, 'Player ', el('select', { onchange: e => { A.cfg.player = +e.target.value; dirty = true; renderAll(); } }, ...[['-1', 'Default soldier'], ...C.map((c, i) => [String(i), c.name || 'Character ' + (i + 1)])].map(([v, n]) => { const o = el('option', { value: v }, n); if ((A.cfg.player == null ? -1 : A.cfg.player) === +v) o.selected = true; return o; }))),
+                el('button', { class: 'alt', onclick: () => { tab = 'chars'; renderAll(); } }, '✏ Edit the cast…'), !C.length ? el('small', {}, 'No cast characters yet: add one in the Characters tab, or play the default soldier.') : ''));
+        const pick = (type, label) => { A.cfg.enemyLooks = A.cfg.enemyLooks || {}; const cur = A.cfg.enemyLooks[type] == null ? -1 : A.cfg.enemyLooks[type] | 0;
+            return el('label', {}, label + ' ', el('select', { onchange: e => { A.cfg.enemyLooks[type] = +e.target.value < 0 ? undefined : +e.target.value; dirty = true; renderAll(); } }, ...[['-1', 'Type look'], ...C.map((c, i) => [String(i), c.name || 'Character ' + (i + 1)])].map(([v, n]) => { const o = el('option', { value: v }, n); if (cur === +v) o.selected = true; return o; }))); };
+        panel.append(el('div', { class: 'row wrap' }, el('b', {}, 'Enemy looks: '), pick('grunt', 'Scrapper'), pick('warden', 'Warden'), pick('hawk', 'Hawk')));
+        A.cfg.weapons = A.cfg.weapons || {};
+        panel.append(el('b', {}, '🔫 Weapon table'), el('p', { class: 'hint' }, 'The rack, pickups and HUD read these numbers. Reset restores the built-in values.'));
+        for (const id of Object.keys(W0)) { const base = W0[id], ov = A.cfg.weapons[id] || {}, setW = (k, v) => { A.cfg.weapons[id] = Object.assign({}, A.cfg.weapons[id] || {}, { [k]: v }); dirty = true; };
+            panel.append(el('div', { class: 'row wrap' }, el('label', {}, el('input', { value: ov.name == null ? base.name : ov.name, style: 'width:112px', onchange: e => setW('name', e.target.value) })),
+                ...[['dmg', 'DMG'], ['mag', 'MAG'], ['reserve', 'RES'], ['rate', 'RATE'], ['reload', 'RELOAD'], ['spread', 'SPREAD'], ['pellets', 'PELLETS'], ['zoom', 'ZOOM']].map(([k, lab]) => el('label', {}, lab + ' ', el('input', { type: 'number', step: 'any', value: ov[k] == null ? base[k] : ov[k], style: 'width:58px', onchange: e => setW(k, +e.target.value) }))))); }
+        panel.append(el('button', { class: 'alt', onclick: () => { delete A.cfg.weapons; dirty = true; renderAll(); } }, 'Reset weapon table'));
+        A.cfg.enemies = A.cfg.enemies || {};
+        panel.append(el('b', {}, '🎯 Enemy table'), el('p', { class: 'hint' }, 'Every number the enemy brain uses: health, shields, speed, damage, score, burst length, accuracy, cooldown and size. Names show in this editor only; the tactics themselves stay built-in.'));
+        for (const id of Object.keys(E0)) { const base = E0[id], ov = A.cfg.enemies[id] || {}, setE = (k, v) => { A.cfg.enemies[id] = Object.assign({}, A.cfg.enemies[id] || {}, { [k]: v }); dirty = true; };
+            panel.append(el('div', { class: 'row wrap' }, el('label', {}, el('input', { value: ov.name == null ? base.name : ov.name, style: 'width:92px', onchange: e => setE('name', e.target.value) })),
+                ...[['hp', 'HP'], ['sh', 'SHIELD'], ['spd', 'SPEED'], ['dmg', 'DMG'], ['score', 'SCORE'], ['burst', 'BURST'], ['acc', 'ACC'], ['cd', 'COOLDOWN'], ['scale', 'SIZE']].map(([k, lab]) => el('label', {}, lab + ' ', el('input', { type: 'number', step: 'any', value: ov[k] == null ? base[k] : ov[k], style: 'width:58px', onchange: e => setE(k, +e.target.value) }))))); }
+        panel.append(el('button', { class: 'alt', onclick: () => { delete A.cfg.enemies; dirty = true; renderAll(); } }, 'Reset enemy table'));
+        A.cfg.squads = A.cfg.squads || {};
+        panel.append(el('b', {}, '🗺 Squads'), el('p', { class: 'hint' }, 'Untick a squad to leave it out of this project\'s battle; objectives count the units that are still there.'));
+        const sqWrap = el('div', { class: 'row wrap' });
+        for (const q of SQ) { const on = A.cfg.squads[q.name] !== false; sqWrap.append(el('label', {}, el('input', { type: 'checkbox', ...(on ? { checked: '' } : {}), onchange: e => { A.cfg.squads[q.name] = e.target.checked; dirty = true; } }), ' ' + q.name)); }
+        panel.append(sqWrap, el('button', { class: 'alt', onclick: () => { delete A.cfg.squads; dirty = true; renderAll(); } }, 'Reset squads'));
+        box.append(panel);
+    }
     const songSel = (key, label, dflt) => el('label', {}, label + ' ', el('select', { onchange: e => { A.cfg[key] = +e.target.value; dirty = true; } }, ...[['0', '(none)'], ...(P.songs || []).slice(0, 8).map((s, i) => [String(i + 1), s.name || 'Song ' + (i + 1)])].map(([v, n]) => { const o = el('option', { value: v }, n); if (String(A.cfg[key] == null ? dflt : A.cfg[key]) === v) o.selected = true; return o; })));
     if (A.mode === 'gradius') fields.append(el('label', {}, 'Campaign ', el('strong', {}, 'Nova Run: four stages, carrier power-ups, a boss at the end of each')));
     else if (A.mode === 'shmup') fields.append(el('label', {}, 'Campaign ', el('select', { onchange: e => { A.cfg.campaign = e.target.value; dirty = true; } }, ...[['', 'Endless waves'], ['gradius', 'four-stage campaign: 4 stages, carrier power-ups']].map(([v, n]) => { const o = el('option', { value: v }, n); if (String(A.cfg.campaign || '') === v) o.selected = true; return o; }))));
@@ -101,7 +163,7 @@ function arcadeTab(main) {
         const storyBook = el('details', {}, el('summary', {}, '📖 Story cards — intro and outro for each level'), ...camp.map((c, i) => { const st = storyOf(i), ti = el('textarea', { rows: 4, class: 'wide', oninput: e => { const S = A.cfg.storyLevels || (A.cfg.storyLevels = {}); S[i] = S[i] || defaultStory(i); S[i].intro = readStory(e.target.value); dirty = true; } }, storyText(st.intro)), to = el('textarea', { rows: 3, class: 'wide', oninput: e => { const S = A.cfg.storyLevels || (A.cfg.storyLevels = {}); S[i] = S[i] || defaultStory(i); S[i].outro = readStory(e.target.value); dirty = true; } }, storyText(st.outro));
             return el('div', { style: 'margin:6px 0;padding:6px;border-left:3px solid #6a5acd' }, el('b', {}, (i + 1) + '. ' + c.name), el('div', { class: 'row wrap' }, el('label', { style: 'flex:1' }, 'Intro (WHO: line)', ti), el('label', { style: 'flex:1' }, 'Outro', to))); }));
         box.append(el('div', { class: 'gfxpanel' }, el('b', {}, '🛹 Skate game — 3D X-Games / THPS-style engine'), campPicker,
-            el('div', { class: 'row wrap' }, el('label', {}, 'Park ', el('select', { onchange: e => { set('park', +e.target.value); A.cfg.campaign = ''; renderAll(); } }, ...['Plaza (rails, ledges, gaps)', 'Bowl (quarter-pipes and coping)', 'Street (long 3D run with gaps)'].map((n, i) => { const o = el('option', { value: i }, n); if ((A.cfg.park || 0) === i) o.selected = true; return o; }))), num('seconds', 'Session seconds', 1, 10, 300), num('goalScore', 'Score goal (0 = park default)', 500, 0, 65535)),
+            el('div', { class: 'row wrap' }, el('label', {}, 'Park ', el('select', { onchange: e => { set('park', +e.target.value); A.cfg.campaign = ''; renderAll(); } }, ...['Plaza (rails, ledges, gaps)', 'Bowl (quarter-pipes and coping)', 'Street (long 3D run with gaps)'].map((n, i) => { const o = el('option', { value: i }, n); if ((A.cfg.park || 0) === i) o.selected = true; return o; }))), num('seconds', 'Session seconds', 1, 10, 300), num('goalScore', 'Score goal (0 = park default)', 500, 0, 65535), num('courseWidth', 'Park width (m, 9-21)', 1, 9, 21)),
             el('div', { class: 'row wrap' }, num('maxSpeed', 'Top speed', .1, .1, 20), num('ollie', 'Ollie pop', .05, .1, 12), num('gravity', 'Gravity', .01, .02, 1), num('pushPower', 'Push power', .05, .2, 4), num('pushRate', 'Push cadence (frames)', 1, 6, 40)),
             el('div', { class: 'row wrap' }, num('spinSpeed', 'Spin speed', .05, .2, 3), num('airControl', 'Air control', .05, .1, 3), num('trickSpeed', 'Trick speed', .05, .5, 3), num('landWindow', 'Landing window', .05, .2, 3), num('balance', 'Balance difficulty', .05, .2, 3)),
             el('div', { class: 'row wrap' }, el('b', {}, 'Feel: '), feel('X Games (responsive)', { pushPower: 1.15, pushRate: 12, spinSpeed: 1.15, airControl: 1.1, trickSpeed: 1.1, landWindow: 1.15 }, 'Snappy pushing, fast spins, forgiving landings'), feel('THPS arcade', { pushPower: 1.1, pushRate: 13, spinSpeed: 1.05, airControl: 1, trickSpeed: 1.05, landWindow: 1 }, 'The baseline arcade feel'), feel('Simulation', { pushPower: .8, pushRate: 18, spinSpeed: .82, airControl: .8, trickSpeed: .9, landWindow: .65 }, 'Real cadence, slower spins, tight landings'), feel('Big air', { maxSpeed: 5.2, ollie: 5.4, gravity: .18, landWindow: 1.2 }, 'Huge air and long hang time')),
@@ -109,6 +171,10 @@ function arcadeTab(main) {
             el('div', { class: 'row wrap' }, el('b', {}, 'Board and skater: '), col('color', 'Deck'), col('color2', 'Trim'), num('skin', 'Skin 0-7', 1, 0, 7), num('hair', 'Hair 0-7', 1, 0, 7), num('hairc', 'Hair colour 0-7', 1, 0, 7), num('top', 'Top 0-9', 1, 0, 9), num('pants', 'Pants', 1, 0, 9), num('boots', 'Boots', 1, 0, 9), num('skaterHeight', 'Height', .05, .5, 1.5), num('skaterBuild', 'Build', .05, .5, 1.5)),
             el('p', { class: 'hint' }, 'Controls: Up pushes, Left/Right steer, Down brakes, hold Z then release for an ollie. In the air: Left/Right spin, X flips (chain X for another flip before landing), Z+X advanced flip, C grabs (Z+C advanced), C near a rail grinds, V uses a full special meter. The 3D park, skater body, particles and HUD are all drawn from these settings and saved with the project.'), trickBook, coachBook, storyBook,
             el('details', {}, el('summary', {}, '🏁 Campaign levels — the four parks, their goals, clocks, spawns and titles'), skateLevelsPanel(true))));
+        const skFace = (typeof faceStudioCast === 'function') ? faceStudioCast('skate', { title: '😀 Face tools — the skaters',
+            targetOpts: { textures: false, sync: (c, look) => { c.hair = ((look.hairStyle | 0) % 8 + 8) % 8; c.beard = Math.max(0, Math.min(3, look.beard | 0)); c.eyes = Math.max(0, Math.min(3, look.eyes | 0)); } },
+            hint: 'The skater\u2019s face: hair style, beard, eyes and the portrait are the face the DS / N64 skate engine draws, and the numbers go into the skater record the ROM reads (SKCF). The skater\u2019s skin and hair colours are the eight-tone table controls above; a photo sets a skin tone.' }) : '';
+        if (skFace) box.lastChild.append(skFace);
     }
     if (A.mode === 'sandbox3d' || A.mode === 'side3d') {
         const cur = (Array.isArray(A.cfg.enemyTypes) ? A.cfg.enemyTypes : String(A.cfg.enemyTypes || '').split(',')).map(s => s.trim()), checks = {};
@@ -126,11 +192,12 @@ function arcadeTab(main) {
     if (gt) box.append(el('details', {}, el('summary', {}, '📚 Systems behind this game type'), el('p', { class: 'hint' }, `${gt.name} uses: ${(gt.systems || []).join(' · ') || '-'}.` + (ms ? ` Measured across ${ms.games} scanned games (${(ms.platforms || []).join(', ')}): median ${ms.medianMB} MB, ${ms.medianRoutines} routines, hardware use ${Object.entries(ms.hardwareShare || {}).map(([k, v]) => k + ' ' + v + '%').join(', ')}.` : '') + ' The Technique Library tab lists the numbers pulled from each ROM.')));
     if (A.mode === 'gradius' || A.mode === 'shmup' || A.mode === 'money' || A.mode === 'falling') box.append(el('div', { class: 'gfxpanel' }, el('h3', {}, A.mode === 'money' || A.mode === 'falling' ? '💰 Money Stackaz on a console' : '🚀 Nova Run on a console'), el('p', { class: 'hint' }, A.mode === 'money' || A.mode === 'falling' ? 'The falling-block board is playable on every console bench at that machine’s real screen size. DS is the native ROM export; NES, SNES and GBA have no native falling-block ROM in the studio yet.' : 'The four-stage campaign is playable on every console bench at that machine’s real screen size. DS is the native ROM export; NES, SNES and GBA have no native Nova Run ROM in the studio yet.'), stapleConsoles(P)));
     if (A.mode === 'military') box.append(militaryTools(A));
-    box.append(fields, el('div', { class: 'row' }, el('button', { class: 'go', onclick: playArcade }, '▶ Play'), el('button', { class: 'go', onclick: exportArcade }, '⬇ Export PC game page (.html)'), el('button', { class: 'go', onclick: exportArcadeDS }, '⬇ Export Nintendo DS ROM (.nds)'), A.mode === 'basketball' ? el('button', { class: 'go', onclick: exportBasketSnes }, '⬇ Export SNES ROM (.sfc)') : '', A.mode === 'combat' ? el('button', { class: 'go', onclick: () => exportArcadeSoft('n64') }, '⬇ Export Nintendo 64 ROM (.z64)') : '', A.mode === 'combat' ? el('button', { class: 'go', onclick: () => exportArcadeSoft('psx') }, '⬇ Export PlayStation (.exe)') : '', el('button', { class: 'alt', onclick: () => { P.arcade = null; dirty = true; renderAll(); } }, 'Pick another game')),
+    box.append(fields, el('div', { class: 'row' }, el('button', { class: 'go', onclick: playArcade }, '▶ Play'), el('button', { class: 'go', onclick: exportArcade }, '⬇ Export PC game page (.html)'), el('button', { class: 'go', onclick: exportArcadeDS }, '⬇ Export Nintendo DS ROM (.nds)'), A.mode === 'basketball' ? el('button', { class: 'go', onclick: exportBasketSnes }, '⬇ Export SNES ROM (.sfc)') : '', A.mode === 'combat' ? el('button', { class: 'go', onclick: () => exportArcadeSoft('n64') }, '⬇ Export Nintendo 64 ROM (.z64)') : '', A.mode === 'combat' ? el('button', { class: 'go', onclick: () => exportArcadeSoft('psx') }, '⬇ Export PlayStation (.bin + .cue)') : '', el('button', { class: 'alt', onclick: () => { P.arcade = null; dirty = true; renderAll(); } }, 'Pick another game')),
         el('p', { class: 'hint' }, 'The page works offline, with keyboard or an Xbox controller. The DS ROM has the game on the top screen and a touch panel on the bottom (score, minimap, controls). Copy it to roms/NDS on your RG DS Plus.'));
     main.append(box);
 }
 async function playArcade() {
+    syncWarfareCast(P.arcade);
     return playArcadeGame();
 }
 async function exportBasketSnes() {
@@ -160,11 +227,22 @@ async function exportSkate64Rom() {
 }
 async function exportArcadeSoft(conArg) {
     const con = typeof conArg === 'string' ? conArg : P.console;
-    try { if (NRWorld3D.MODES[P.arcade.mode] !== undefined && typeof l3EnsureFacadeColours === 'function') await l3EnsureFacadeColours(); const res = NRWorld3D.build(P); res.block = await withAssets(res.block); const out = NRKit.patchROM(await gunzipB64(con === 'n64' ? ROMS.n64_world3d : ROMS.psx_world3d), res.block), nm = ((P.arcade.cfg.title || 'arcade').replace(/\W+/g, '_')), ext = con === 'n64' ? 'z64' : 'exe'; await download(nm + '.' + ext, out.rom, 'application/octet-stream'); notify('Saved ' + nm + '.' + ext + ' (software-rendered 3D, same world as the DS and PC versions). It opens on the NOTAREAL logo.' + (res.warnings.length ? ' ' + res.warnings.join(' ') : '')); } catch (e) { notify('Could not build the ' + (con === 'n64' ? 'N64' : 'PlayStation') + ' ROM: ' + e.message); }
+    try {
+        if (NRWorld3D.MODES[P.arcade.mode] !== undefined && typeof l3EnsureFacadeColours === 'function') await l3EnsureFacadeColours();
+        const res = NRWorld3D.build(P); res.block = await withAssets(res.block);
+        const out = NRKit.patchROM(await gunzipB64(con === 'n64' ? ROMS.n64_world3d : ROMS.psx_world3d), res.block), nm = ((P.arcade.cfg.title || 'arcade').replace(/\W+/g, '_'));
+        if (con !== 'n64') {
+            /* a PlayStation program is not a Windows program: save the disc the handheld boots */
+            const d = await downloadPsxDisc(out.rom, nm);
+            return notify('Saved ' + d.binName + ' + ' + d.cueName + ' (software-rendered 3D, same world as the DS and PC versions). Copy both files to roms/PSX on the RG DS Plus and open the .cue in RetroArch (PCSX ReARMed); on a PC use DuckStation. It opens on the NOTAREAL logo.' + (res.warnings.length ? ' ' + res.warnings.join(' ') : ''));
+        }
+        await download(nm + '.z64', out.rom, 'application/octet-stream');
+        notify('Saved ' + nm + '.z64 (software-rendered 3D, same world as the DS and PC versions). Copy it to roms/N64 on the RG DS Plus. It opens on the NOTAREAL logo.' + (res.warnings.length ? ' ' + res.warnings.join(' ') : ''));
+    } catch (e) { notify('Could not build the ' + (con === 'n64' ? 'N64' : 'PlayStation') + ' ROM: ' + e.message); }
 }
 async function exportArcade(why) {
     why = typeof why === 'string' ? why : '';
-    try { if (P.arcade && (P.arcade.mode === 'sandbox3d' || P.arcade.mode === 'side3d')) { const pl = await level3dPayload(); if (pl.level3d.objs.length) { P.arcade.cfg.level3d = pl.level3d; P.arcade.cfg.facades = pl.facades; P.arcade.cfg.cloth = pl.cloth; P.arcade.cfg.faces = pl.faces; P.arcade.cfg.posters = pl.posters; } P.arcade.cfg.heroStyle = pl.heroStyle || P.arcade.cfg.heroStyle; }
+    try { syncWarfareCast(P.arcade); if (P.arcade && (P.arcade.mode === 'sandbox3d' || P.arcade.mode === 'side3d')) { const pl = await level3dPayload(); if (pl.level3d.objs.length) { P.arcade.cfg.level3d = pl.level3d; P.arcade.cfg.facades = pl.facades; P.arcade.cfg.cloth = pl.cloth; P.arcade.cfg.faces = pl.faces; P.arcade.cfg.posters = pl.posters; } P.arcade.cfg.heroStyle = pl.heroStyle || P.arcade.cfg.heroStyle; }
         const html = NRPc.arcadeHTML(P, { sources: effectiveSources(), assets: assetsDataUrls() }); await download(((P.arcade.cfg.title || 'arcade').replace(/[^a-z0-9]+/gi, '_').toLowerCase()) + '.html', html, 'text/html'); notify('Saved. Double-click the file to play it offline in Edge or Chrome (Xbox controller works).' + (why ? ' ' + why : '')); } catch (e) { notify('Could not export: ' + e.message); }
 }
 /* ------------------------------------------------------------------ Make me a game */
@@ -254,25 +332,94 @@ function militaryTools(A) {
             el('td', { class: 'hint' }, s.about)));
     }
     box.append(el('p', { class: 'hint' }, 'Killstreak rewards: kills climb the ladder and the next reward waits until R spends it.'), rows);
-    const mv = el('table', { class: 'tbl' }, el('tr', {}, el('th', {}, 'Strike'), el('th', {}, 'Key'), el('th', {}, 'Damage'), el('th', {}, 'Reach'), el('th', {}, 'Frames'), el('th', {}, '')));
+    const mv = el('table', { class: 'tbl' }, el('tr', {}, el('th', {}, 'Strike'), el('th', {}, 'Command'), el('th', {}, 'Limb'), el('th', {}, 'Damage'), el('th', {}, 'Reach'), el('th', {}, 'Arc'), el('th', {}, 'Frames'), el('th', {}, 'Stun'), el('th', {}, 'Launch'), el('th', {}, '')));
     const B = book();
     for (const id of Object.keys(Arc.MELEE)) {
         const d = Arc.MELEE[id], cur = Object.assign({}, d, B[id] || {});
-        const num = (k, min, max, step) => el('input', { type: 'number', min: min, max: max, step: step || 1, value: cur[k] == null ? d[k] : cur[k], style: 'width:64px', onchange: e => {
+        const num = (k, min, max, step, fb) => el('input', { type: 'number', min: min, max: max, step: step || 1, value: cur[k] == null ? (fb == null ? d[k] : fb) : cur[k], style: 'width:60px', onchange: e => {
             const v = +e.target.value;
             B[id] = Object.assign({}, d, B[id] || {});
             B[id][k] = isFinite(v) ? Math.max(min, Math.min(max, v)) : d[k];
             dirty = true;
         } });
-        mv.append(el('tr', {}, el('td', {}, d.name), el('td', { class: 'hint' }, d.key),
-            el('td', {}, num('dmg', 0, 30, .1)), el('td', {}, num('reach', .4, 8, .1)), el('td', {}, num('frames', 4, 60, 1)),
+        mv.append(el('tr', {}, el('td', {}, d.name), el('td', { class: 'hint' }, d.cmd || ''), el('td', { class: 'hint' }, d.limb || '-'),
+            el('td', {}, num('dmg', 0, 30, .1)), el('td', {}, num('reach', .4, 8, .1)), el('td', {}, num('arc', .1, 3, .05)), el('td', {}, num('frames', 4, 60, 1)),
+            el('td', {}, num('stun', 0, 200, 5, 0)), el('td', {}, num('launch', 0, 120, 2, 0)),
             el('td', {}, el('button', { class: 'mini alt', onclick: () => { delete C.melee[id]; dirty = true; renderAll(); } }, '↺'))));
     }
-    box.append(el('p', { class: 'hint' }, 'The move list: the campaign starts with Bmac unarmed, so these strikes are the first weapon you have. Up+X is the launcher (it puts an enemy in the air, where the next strike lands harder), Down+Z the low kick, Z+X the throw.'), mv,
+    const cnum = (k, label, min, max, step) => el('label', {}, label + ' ', el('input', { type: 'number', min: min, max: max, step: step || 1, value: C[k] == null ? Arc.DEFAULTS.military[k] : C[k], style: 'width:70px', onchange: e => { const v = +e.target.value; C[k] = isFinite(v) ? Math.max(min, Math.min(max, v)) : Arc.DEFAULTS.military[k]; dirty = true; } }));
+    box.append(el('p', { class: 'hint' }, 'The move list: the campaign starts with Bmac unarmed, so these strikes are the first weapon you have. Hand to hand plays like a 3D fighting game: 1 (Z) left punch, 2 (X) right punch, 3 (C) left kick, 4 (V) right kick, with f (Up) and d (Ctrl) in front of a button (f+2 the uppercut launcher, f+3 the knee launcher, d+3 the low kick, d+4 the leg sweep), 1+2 the suplex, and guard by holding back (Down) then 1+3 to parry. The ten-hit string is a fixed sequence of limbs (1,2,1,2,3,4,3,4,2,1+2) while the presses land inside the combo window. The Command column is the input the engine reads, so editing a row moves that strike to a new command; the Limb column is the button the string expects there.'), mv,
+        el('div', { class: 'row wrap' }, el('b', {}, 'Combo rules: '), cnum('comboWindow', 'Combo window (frames)', 4, 120, 1), cnum('comboScale', 'Damage per combo hit', 0, 1, .05), cnum('juggleBonus', 'Juggle multiplier', 1, 4, .1), cnum('swordLunge', 'Sword lunge', 0, 3, .1)),
+        el('div', { class: 'row wrap' }, el('b', {}, 'Scoring: '), cnum('hitScore', 'Points per hit', 0, 1000, 5), cnum('killScore', 'Points per kill', 0, 5000, 25), cnum('comboScore', 'Points per combo step', 0, 1000, 5)),
+        el('div', { class: 'row wrap' }, el('b', {}, 'Game feel: '), cnum('animSpeed', 'Animation speed', .2, 3, .1), cnum('viewRecoil', 'View recoil', 0, 3, .1), cnum('hitStop', 'Impact stop (frames)', 0, 4, .1),
+            el('button', { class: 'alt', onclick: () => { C.animSpeed = 1.35; C.viewRecoil = 1.35; C.hitStop = 1.6; dirty = true; renderAll(); } }, 'Arcade punch'),
+            el('button', { class: 'alt', onclick: () => { C.animSpeed = .85; C.viewRecoil = .8; C.hitStop = .6; dirty = true; renderAll(); } }, 'Heavy simulation')));
+    /* ---- the arsenal: Halo-style UNSC and Covenant weapons, every behaviour number editable ---- */
+    const wbook = () => { if (!C.weapons || typeof C.weapons !== 'object') C.weapons = {}; return C.weapons; };
+    const wt = el('table', { class: 'tbl' }, el('tr', {}, ...['Weapon', 'Damage', 'Rate', 'Mag', 'Reserve', 'Spread', 'Pellets', 'Burst', 'Splash', 'Homing', 'Overheat', 'Supercombine', 'Cost', ''].map(h => el('th', {}, h))));
+    for (const w of Arc.WEAPONS) {
+        const WB = wbook(), cur = Object.assign({}, w, WB[w.id] || {});
+        const wn = (k, min, max, step) => el('input', { type: 'number', min: min, max: max, step: step || 1, value: cur[k] == null ? (w[k] || 0) : cur[k], style: 'width:56px', onchange: e => {
+            const v = +e.target.value; WB[w.id] = Object.assign({}, w, WB[w.id] || {});
+            WB[w.id][k] = isFinite(v) ? Math.max(min, Math.min(max, v)) : (w[k] || 0); dirty = true;
+        } });
+        wt.append(el('tr', { title: w.about }, el('td', {}, w.name + (w.kind === 'covenant' ? '  ⚡' : '')), el('td', {}, wn('dmg', 0, 40, .1)), el('td', {}, wn('rate', 1, 120, 1)), el('td', {}, wn('mag', 0, 200, 1)), el('td', {}, wn('reserve', 0, 600, 5)), el('td', {}, wn('spread', 0, .4, .005)), el('td', {}, wn('pellets', 1, 12, 1)), el('td', {}, wn('burst', 1, 6, 1)), el('td', {}, wn('splash', 0, 8, .2)), el('td', {}, wn('homing', 0, 1.5, .05)), el('td', {}, wn('overheat', 0, 20, .5)), el('td', {}, wn('supercombine', 0, 30, 1)), el('td', {}, wn('cost', 0, 9999, 50)),
+            el('td', {}, el('button', { class: 'mini alt', onclick: () => { delete C.weapons[w.id]; dirty = true; renderAll(); } }, '↺'))));
+    }
+    box.append(el('p', { class: 'hint' }, 'The arsenal: UNSC firearms (MA5B assault rifle with its 60-round mag, BR55 three-round burst, M6D magnum, M90 shotgun, SRS99 sniper with a scope, M41 rocket launcher, M7 SMG) and Covenant energy weapons (homing needler with a supercombine, overheat plasma rifle, energy sword). Burst, splash, homing, overheat and supercombine are real behaviours, not labels; every number here is saved with the game and used by Play and the PC export.'), wt,
         el('div', { class: 'row wrap' },
             el('button', { class: 'alt', onclick: () => { C.streakList = Arc.STREAKS.map(s => ({ id: s.id, at: s.at, on: true })); dirty = true; renderAll(); } }, 'Reset the killstreak ladder'),
-            el('button', { class: 'alt', onclick: () => { C.melee = {}; dirty = true; renderAll(); } }, 'Reset the move list'),
+            el('button', { class: 'alt', onclick: () => { C.melee = {}; C.comboWindow = Arc.DEFAULTS.military.comboWindow; C.comboScale = Arc.DEFAULTS.military.comboScale; C.juggleBonus = Arc.DEFAULTS.military.juggleBonus; C.swordLunge = Arc.DEFAULTS.military.swordLunge; dirty = true; renderAll(); } }, 'Reset the move list and combo rules'),
+            el('button', { class: 'alt', onclick: () => { C.weapons = {}; dirty = true; renderAll(); } }, 'Reset the arsenal'),
             el('button', { class: 'alt', onclick: () => { C.perks = []; dirty = true; renderAll(); } }, 'Clear the loadout'),
             el('button', { class: 'alt', onclick: () => { C.ability = Arc.DEFAULTS.military.ability; C.abilityPower = 100; C.killstreaks = 1; C.streakEase = 100; C.perks = []; dirty = true; renderAll(); } }, 'Reset the ability, the loadout and the ladder speed')));
+    /* ---- the story-mode landscape: what is left of Northern California, and who holds it ---- */
+    const land = () => { if (!C.landscape || typeof C.landscape !== 'object') C.landscape = {}; return C.landscape; };
+    const val = () => Arc.landscape(C.landscape);
+    const lnum = (k, label, min, max) => el('label', {}, label + ' ', el('input', { type: 'number', min: min, max: max, value: val()[k], style: 'width:60px', onchange: e => { const n = Math.round(+e.target.value); if (isFinite(n)) land()[k] = Math.max(min, Math.min(max, n)); else delete land()[k]; dirty = true; renderAll(); } }));
+    const ltxt = (k, label, max) => el('label', {}, label + ' ', el('input', { value: val()[k] || '', maxlength: max, style: 'width:140px', onchange: e => { land()[k] = e.target.value.slice(0, max); dirty = true; } }));
+    const lfac = (which, label) => { const F = val()[which]; return el('div', { class: 'row wrap' }, el('b', {}, label + ' '),
+        el('input', { value: F.name || '', maxlength: 24, style: 'width:150px', onchange: e => { const f = land()[which] || (land()[which] = {}); f.name = e.target.value.slice(0, 24); dirty = true; } }),
+        el('input', { type: 'color', value: F.color || '#888888', onchange: e => { const f = land()[which] || (land()[which] = {}); f.color = e.target.value; dirty = true; } })); };
+    /* the situational finishes: each one can be switched off (it falls back to the plain drop) and each pays its own bonus */
+    const evchk = (k, label) => el('label', {}, el('input', { type: 'checkbox', checked: C[k] !== 0, onchange: e => { C[k] = e.target.checked ? 1 : 0; dirty = true; } }), ' ' + label);
+    const evnum = (k, label) => el('label', {}, label + ' ', el('input', { type: 'number', min: 0, max: 2000, value: C[k] == null ? Arc.DEFAULTS.military[k] : C[k], style: 'width:58px', onchange: e => { C[k] = Math.max(0, Math.min(2000, Math.round(+e.target.value || 0))); dirty = true; } }));
+    box.append(el('details', {}, el('summary', {}, '🏚 Story-mode landscape — post-apocalyptic Northern California'),
+        el('p', { class: 'hint' }, 'The campaign runs through the burnt suburb, the gutted data centre, and the stores the two factions walled into forts. Every mission map is built from these settings: the biggest wall block becomes the data centre, the next become the forts (the west half of the valley is the west faction, the east half the east faction), and the small blocks are the houses the fire took. Saved with the project and used by Play and the PC export; the N64 cartridge has its own fixed maps.'),
+        el('div', { class: 'row wrap' }, ltxt('region', 'Region', 24), lnum('houses', 'Burnt houses', 0, 8), lnum('dataCenters', 'Data centres', 0, 4), lnum('fortresses', 'Fortresses', 0, 4), lnum('pines', 'Redwoods', 0, 40), lnum('smoke', 'Smoke columns', 0, 6), lnum('fires', 'Fires burning', 0, 6)),
+        el('div', { class: 'row wrap' }, lfac('factionA', 'West faction'), lfac('factionB', 'East faction')),
+        el('div', { class: 'row wrap' }, el('b', {}, 'Signature finish: '),
+            el('label', { title: '1+2 over a man still reeling from a combo cuts to a cinematic camera and finishes him' }, el('input', { type: 'checkbox', checked: C.executions !== 0, onchange: e => { C.executions = e.target.checked ? 1 : 0; dirty = true; } }), ' Executions'),
+            el('label', {}, 'Points ', el('input', { type: 'number', min: 0, max: 2000, value: C.execScore == null ? Arc.DEFAULTS.military.execScore : C.execScore, style: 'width:64px', onchange: e => { C.execScore = Math.max(0, Math.min(2000, Math.round(+e.target.value || 0))); dirty = true; } })),
+            el('label', {}, 'Length (frames) ', el('input', { type: 'number', min: 40, max: 160, value: C.execTicks == null ? Arc.DEFAULTS.military.execTicks : C.execTicks, style: 'width:64px', onchange: e => { C.execTicks = Math.max(40, Math.min(160, Math.round(+e.target.value || 76))); dirty = true; } })),
+            el('label', { title: 'How long the picture holds on the blow in slow motion, in frames' }, 'Slow-mo (frames) ', el('input', { type: 'number', min: 0, max: 60, value: C.execSlow == null ? Arc.DEFAULTS.military.execSlow : C.execSlow, style: 'width:56px', onchange: e => { C.execSlow = Math.max(0, Math.min(60, Math.round(+e.target.value || 0))); dirty = true; } })),
+            el('label', {}, el('input', { type: 'checkbox', checked: C.ash !== 0, onchange: e => { C.ash = e.target.checked ? 1 : 0; dirty = true; } }), ' Falling ash')),
+        el('div', { class: 'row wrap' }, el('b', {}, 'Situational finishes: '),
+            evchk('execAir', 'Air catch'), evnum('execScoreAir', 'pts'),
+            evchk('execGround', 'Ground finish'), evnum('execScoreGround', 'pts'),
+            evchk('execWall', 'Wall slam'), evnum('execScoreWall', 'pts')),
+        el('p', { class: 'hint' }, 'The finish changes with how the man went down: caught in the air (launcher or juggle), already on the floor from a heavy stagger, shoved into a wall when his back is to one, or the silent drop in the open. Each has its own camera, pose and caption, and its own bonus below. Switching one off falls back to the silent drop instead of refusing the finish.'),
+        el('div', { class: 'row wrap' },
+            el('button', { class: 'alt', onclick: () => { C.landscape = { region: 'Northern California', factionA: { name: 'Convoy survivors', color: '#4a8ac8' }, factionB: { name: 'Kane militia', color: '#c8503a' } }; dirty = true; renderAll(); } }, 'NorCal apocalypse'),
+            el('button', { class: 'alt', onclick: () => { delete C.landscape; dirty = true; renderAll(); } }, 'Reset the landscape')),
+        el('p', { class: 'hint' }, 'How it is drawn: the data centre is one long building with rack walls, cooling units on the roof and a collapsed corner; each fort wears its faction\u2019s flag on a watchtower and paints a barricade at the street; the houses are charred walls with no roof, roof beams down in the ash and fires still burning; redwoods line the ridge, the highway runs broken through the valley and the haze carries smoke.')));
+    /* ---- career: the progress a player carries between runs (medals, best scores and mission unlocks) ---- */
+    const carNow = () => Arc.careerLoad(C);
+    const carSave = c => { Arc.careerStore(C, c); dirty = true; renderAll(); };
+    const car0 = carNow();
+    const carRows = el('table', { class: 'tbl' }, el('tr', {}, el('th', {}, 'Mission'), el('th', {}, 'Medal'), el('th', {}, 'Best score'), el('th', {}, 'Open')));
+    Arc.MISSIONS.forEach((m, i) => carRows.append(el('tr', {},
+        el('td', {}, (i + 1) + '  ' + m.name), el('td', {}, Arc.CAREER_MEDALS[car0.medals[i]] || 'none'),
+        el('td', {}, String(car0.best[i] || 0)), el('td', {}, Arc.careerUnlocked(car0, i) ? 'yes' : 'no'))));
+    const carNum = (k, label) => el('label', {}, label + ' ', el('input', { type: 'number', min: 0, max: 9999, value: C[k] == null ? Arc.DEFAULTS.military[k] : C[k], style: 'width:70px', onchange: e => { const v = Math.round(+e.target.value); if (isFinite(v)) C[k] = Math.max(0, Math.min(9999, v)); else delete C[k]; dirty = true; renderAll(); } }));
+    box.append(el('details', {}, el('summary', {}, '🎖 Career — saved progress, mission unlocks and a medal per mission'),
+        el('p', { class: 'hint' }, 'Career mode opens the campaign on a mission select: mission 1 is always open, and each mission you clear unlocks the next. Every mission keeps its bronze, silver or gold medal and its best score in this browser (the studio and the desktop window share the save), so progress survives closing the game. Switching it off plays the configured mission straight away.'),
+        el('label', {}, el('input', { type: 'checkbox', checked: C.careerMode === 1, onchange: e => { C.careerMode = e.target.checked ? 1 : 0; dirty = true; renderAll(); } }), ' Career mode (mission select, unlocks and medals)'),
+        el('p', { class: 'hint' }, 'Medals: bronze for clearing the mission, silver and gold for clearing it above these scores. A locked mission is refused until the one before it has been cleared.'),
+        el('div', { class: 'row wrap' }, carNum('medalSilver', 'Silver at'), carNum('medalGold', 'Gold at')),
+        carRows,
+        el('div', { class: 'row wrap' },
+            el('button', { class: 'alt', onclick: () => { const c2 = Arc.careerBlank(); Arc.MISSIONS.forEach((m, i) => { c2.cleared[i] = 1; c2.medals[i] = 3; c2.best[i] = 9999; }); carSave(c2); } }, 'Unlock every mission (gold)'),
+            el('button', { class: 'alt', onclick: () => carSave(Arc.careerBlank()) }, 'Reset this career'))));
     return box;
 }

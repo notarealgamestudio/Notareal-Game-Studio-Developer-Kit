@@ -352,6 +352,184 @@
         };
     };
 
+    /* ---- the SPOR section the DS engine reads (engine/godsim/source/spore.c -> spore_unpack) ----
+     * One section carries all four stages: a 16-byte header, then one blob per stage that starts with its
+     * own length. Every string is a fixed, NUL-padded ASCII field, so the C side prints it with no allocator.
+     * The caps and the record sizes are shared with spore.h; tests/test_spore_rom.js compiles the C and
+     * compares the unpacked data with this packer, so the two layouts cannot drift apart. */
+    C.LIMITS = {
+        places: 16, contacts: 16, options: 8,
+        placeName: 16, name: 16, species: 12, greeting: 96, label: 28, response: 96,
+        stageName: 20, playerName: 16, section: 60000, block: 65536
+    };
+    C.SECTION = { id: 'SPOR', version: 1, header: 16, stages: 4, size: 'variable' };
+    C.RECORD = { stage: 56, place: 28, contact: 136, option: 132 };
+    /* The creature that walks out of Stage I uses the cleared cell's own look: its name, its palette colour
+       and a body plan read from the parts it grew. Both sides run this mapping, and test_evolution_handoff
+       compiles the C one and compares it with this one. */
+    C.CELL_BODIES = { brute: ['jaw', 'toxin', 'shock', 'shell', 'spikes'], bird: ['antenna', 'eyespot'] };
+    let CELL_PALETTE = null, CELL_MODES = null;
+    try { if (typeof require === 'function') { const cell = require('./nrcell.js'); CELL_PALETTE = cell.PALETTE; CELL_MODES = cell.MODE_IDS; } } catch (e) { /* the page has NRCell instead */ }
+    C.fromCell = (build, palette, mode) => {
+        const b = build || {};
+        const m = typeof mode === 'number' ? (CELL_MODES || ['cell', 'humanoid', 'nudibranch'])[mode] : mode;
+        const parts = (Array.isArray(b.parts) ? b.parts : []).map(p => typeof p === 'string' ? p : p && p.id).filter(Boolean);
+        const pal = palette || CELL_PALETTE || (root.NRCell && root.NRCell.PALETTE) || [];
+        const rgb = ((pal[+b.color] || pal[0] || { rgb: [214, 232, 220] }).rgb || [214, 232, 220]);
+        const hex = '#' + rgb.map(v => Math.max(0, Math.min(255, +v | 0)).toString(16).padStart(2, '0')).join('');
+        const has = id => parts.includes(id);
+        /* a Stage I HUMANOID run already grew a body: it walks out as a biped */
+        const body = m === 'humanoid' ? 'biped' : C.CELL_BODIES.brute.some(has) ? 'brute' : C.CELL_BODIES.bird.some(has) ? 'bird' : 'quadruped';
+        const name = String(b.name || 'YOU').slice(0, C.LIMITS.playerName - 1);
+        return { name, color: hex, body, parts, mode: m || 'cell', signature: [name, +b.color || 0, +b.pattern || 0, parts.join('+'), m || 'cell'].join('|') };
+    };
+
+    function dstr(v, n) {
+        const src = String(v == null ? '' : v).slice(0, Math.max(0, n - 1)), out = new Uint8Array(n);
+        for (let i = 0; i < src.length; i++) { const c = src.charCodeAt(i); out[i] = c >= 32 && c < 127 ? c : 63; }
+        return out;
+    }
+    function dhex(h) { const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(h || ''); return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [143, 216, 120]; }
+
+    /* Everything the DS build cannot hold is a reason, never a silent trim. */
+    C.dsProblems = project => {
+        const p = C.project(project), L = C.LIMITS, out = [];
+        for (const id of C.STAGE_IDS) {
+            const c = p.stages[id], nm = stageDef(id).name, v = C.validate(c);
+            if (!v.ok) { out.push(nm + ': ' + v.problems[0]); continue; }
+            if (c.nodes.length > L.places) out.push(nm + ': ' + c.nodes.length + ' places; the DS map holds ' + L.places + '.');
+            if (c.npcs.length > L.contacts) out.push(nm + ': ' + c.npcs.length + ' contacts; the DS holds ' + L.contacts + '.');
+            if (c.name.length > L.stageName) out.push(nm + ': the stage name is longer than ' + L.stageName + ' characters.');
+            if (c.playerName.length > L.playerName) out.push(nm + ': the starting creature name is longer than ' + L.playerName + ' characters.');
+            for (const n of c.nodes) if (n.name.length > L.placeName) out.push(nm + ': place name "' + n.name + '" is longer than ' + L.placeName + ' characters.');
+            for (const q of c.npcs) {
+                if (q.name.length > L.name) out.push(nm + ': "' + q.name + '" is a name longer than ' + L.name + ' characters.');
+                if (q.species.length > L.species) out.push(nm + ': "' + q.name + '" has a species longer than ' + L.species + ' characters.');
+                if (q.greeting.length > L.greeting) out.push(nm + ': "' + q.name + '" has a greeting longer than ' + L.greeting + ' characters.');
+                if (q.options.length > L.options) out.push(nm + ': "' + q.name + '" offers ' + q.options.length + ' replies; the DS shows ' + L.options + '.');
+                for (const o of q.options) {
+                    if (o.label.length > L.label) out.push(nm + ': the reply "' + o.label + '" is longer than ' + L.label + ' characters.');
+                    if (o.response.length > L.response) out.push(nm + ': a reply from "' + q.name + '" runs longer than ' + L.response + ' characters.');
+                }
+            }
+        }
+        return out;
+    };
+
+    /* One stage blob: 40-byte header, 28 bytes per place, then per contact a 136-byte record and 132 per option. */
+    C.packStage = (stage, project) => {
+        const raw = project ? C.project(project).stages[stage] : stage;
+        const c = C.normalise(raw), def = stageDef(c.stage), L = C.LIMITS, R = C.RECORD;
+        const places = c.nodes.slice(0, L.places), contacts = c.npcs.slice(0, L.contacts), pi = {};
+        places.forEach((n, i) => pi[n.id] = i);
+        let size = R.stage + places.length * R.place;
+        for (const q of contacts) size += R.contact + Math.min(q.options.length, L.options) * R.option;
+        if (size > 65535) throw new Error('The ' + def.name + ' stage needs ' + size + ' bytes; one stage holds 65535.');
+        const out = new Uint8Array(size), dv = new DataView(out.buffer);
+        dv.setUint16(0, size, true);
+        out[2] = def.number; out[3] = Math.max(0, C.THEME_IDS.indexOf(c.theme));
+        out[4] = Math.max(0, C.BODIES.indexOf(c.playerBody));
+        out[5] = c.goal; out[6] = places.length; out[7] = contacts.length;
+        out[8] = pi[c.start] == null ? 0 : pi[c.start];
+        const pc = dhex(c.playerColor); out[9] = pc[0]; out[10] = pc[1]; out[11] = pc[2];
+        out.set(dstr(c.name, L.stageName), 16);
+        out.set(dstr(c.playerName || 'You', L.playerName), 36);
+        // the starting creature's colour and body plan, in the header's spare bytes, so a Stage II build
+        // starts as the cell it evolved from even before the first save
+        out[52] = parseInt(String(c.playerColor || '#8fd878').slice(1, 3), 16) || 0;
+        out[53] = parseInt(String(c.playerColor || '#8fd878').slice(3, 5), 16) || 0;
+        out[54] = parseInt(String(c.playerColor || '#8fd878').slice(5, 7), 16) || 0;
+        out[55] = Math.max(0, C.BODIES.indexOf(c.playerBody));
+        let at = R.stage;
+        places.forEach(n => {
+            out.set(dstr(n.name, L.placeName), at);
+            out[at + 16] = n.x; out[at + 17] = n.y;
+            out[at + 18] = Math.max(0, C.KINDS[c.stage].findIndex(k => k[0] === n.kind));
+            out[at + 19] = n.locked ? 1 : 0;
+            const links = n.links.filter(id => pi[id] != null && pi[id] !== pi[n.id]).slice(0, 4);
+            out[at + 20] = links.length;
+            links.forEach((id, k) => { out[at + 21 + k] = pi[id]; });
+            at += R.place;
+        });
+        contacts.forEach(q => {
+            out.set(dstr(q.name, L.name), at);
+            out.set(dstr(q.species, L.species), at + 16);
+            out[at + 28] = Math.max(0, C.BODIES.indexOf(q.body));
+            out[at + 29] = pi[q.node] == null ? 0 : pi[q.node];
+            out[at + 30] = q.trust; out[at + 31] = q.allyAt;
+            const opts = q.options.slice(0, L.options);
+            out[at + 32] = opts.length;
+            const cc = dhex(q.color); out[at + 33] = cc[0]; out[at + 34] = cc[1]; out[at + 35] = cc[2];
+            out.set(dstr(q.greeting, L.greeting), at + 40);
+            at += R.contact;
+            opts.forEach(o => {
+                out.set(dstr(o.label, L.label), at);
+                out[at + 28] = (o.trust + 256) & 255;
+                out[at + 29] = (o.ally ? 1 : 0) | (o.end ? 2 : 0);
+                out[at + 30] = o.unlock && pi[o.unlock] != null ? pi[o.unlock] : 255;
+                out.set(dstr(o.response, L.response), at + 32);
+                at += R.option;
+            });
+        });
+        return out;
+    };
+
+    C.pack = project => {
+        const p = C.project(project), bad = C.dsProblems(p);
+        if (bad.length) throw new Error('The stage data does not fit the DS: ' + bad[0]);
+        const blobs = C.STAGE_IDS.map(id => C.packStage(p.stages[id])), total = C.SECTION.header + blobs.reduce((a, b) => a + b.length, 0);
+        if (total > C.LIMITS.section) throw new Error('The four stages need ' + total + ' bytes; the ROM data block holds ' + C.LIMITS.section + '. Shorten some text or use fewer contacts.');
+        const out = new Uint8Array(total);
+        out[0] = C.SECTION.version; out[1] = C.SECTION.stages;
+        out[2] = C.LIMITS.places; out[3] = C.LIMITS.contacts; out[4] = C.LIMITS.options;
+        out[5] = C.LIMITS.greeting; out[6] = C.LIMITS.response; out[7] = C.LIMITS.label;
+        let at = C.SECTION.header; blobs.forEach(b => { out.set(b, at); at += b.length; });
+        return out;
+    };
+
+    /* the DS build block: one SPOR section in an NRGDATA1 block, the same wrapper the CELL section uses */
+    C.build = P => {
+        const sec = C.pack(P && P.spore), hdr = 20 + 12, off = (hdr + 15) & ~15, total = (off + sec.length + 15) & ~15;
+        const blk = new Uint8Array(total), v = new DataView(blk.buffer);
+        blk.set([...'NRGDATA1'].map(c => c.charCodeAt(0)), 0);
+        v.setUint32(12, blk.length, true); v.setUint32(16, 1, true);
+        blk.set([...'SPOR'].map(c => c.charCodeAt(0)), 20);
+        v.setUint32(24, off, true); v.setUint32(28, sec.length, true);
+        blk.set(sec, off);
+        const p = C.project(P && P.spore);
+        return {
+            block: blk, section: sec, warnings: [],
+            stats: {
+                stages: C.STAGE_IDS.length,
+                places: C.STAGE_IDS.reduce((a, id) => a + p.stages[id].nodes.length, 0),
+                contacts: C.STAGE_IDS.reduce((a, id) => a + p.stages[id].npcs.length, 0),
+                bytes: sec.length
+            }
+        };
+    };
+
+    /* Put a cleared Stage I cell into the CREATURE stage's starting player. It writes only the three fields
+       the player is drawn from (name, colour, body) and records what was carried, so a later edit of the
+       cell can be carried again without touching the map, contacts or replies. */
+    C.carryCell = (project, cell) => {
+        const build = cell && cell.build ? cell.build : cell;
+        const look = C.fromCell(build, cell && cell.palette, cell && cell.mode);
+        const p = C.project(project), st = p.stages.creature;
+        st.playerName = look.name; st.playerColor = look.color; st.playerBody = look.body;
+        st.carriedFrom = look.signature;
+        st.carried = { name: look.name, color: look.color, body: look.body };
+        return look;
+    };
+    /* What the editor and the engine do on a cleared Stage I. Nothing happens unless the run was cleared. */
+    C.carryFromProject = P => {
+        const cell = P && P.cell;
+        if (!cell || !cell.cleared || !cell.build) return null;
+        const look = C.fromCell(cell.build, cell.palette, cell.mode), prev = P.spore && P.spore.stages && P.spore.stages.creature;
+        if (prev && prev.carriedFrom === look.signature) return look;
+        C.carryCell(P.spore = C.project(P.spore), cell);
+        return look;
+    };
+
     C.describe = () => ({
         stages: C.STAGES.map(s => ({ id: s.id, name: s.name, number: s.number, goalName: s.goalName })),
         themes: C.THEMES, bodies: C.BODIES

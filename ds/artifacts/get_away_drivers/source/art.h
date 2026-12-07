@@ -3,13 +3,13 @@
 #ifndef ART_H
 #define ART_H
 #include "crz.h"
+#include "scen.h"
 #include <stdlib.h>
 
 #define TEXN 64
 typedef struct { u16 px[TEXN * TEXN]; u16 avg_c; } Tex;
 enum { TX_ROAD, TX_GROUND, TX_GROUND2, TX_ROCK, TX_WATER, TX_WALL, TX_KERB, TX_SIDEWALK, TX_TUNNEL, TX_FACADE, TX_COUNT };
 typedef struct { u16 *px; int w, h; float world_h, aspect; } Spr;
-enum { SP_PALM, SP_CACTUS, SP_PINE, SP_SNOWPINE, SP_OAK, SP_BUSH, SP_ROCK, SP_LAMP, SP_BILLBOARD, SP_SILO, SP_CHALET, SP_NEON, SP_TOWER_A, SP_TOWER_B, SP_TOWER_C, SP_SHOP, SP_DUNE, SP_CORN, SP_PYRAMID, SP_WINDMILL, SP_COUNT };
 #define SKYW 1024
 typedef struct {
     u16 skyTop, skyMid, skyHor, haze, sunc, ground_far; int ambR, ambG, ambB; int night, stars, fogseg, sunx, sunh; float fogk;
@@ -30,7 +30,7 @@ static u16 art_mix(u16 a, u16 b, int f) { return art_rgb((cr_(a) * (32 - f) + cr
 /* lit colour: ambient (and tint) of the stage applied to 0..31 channels */
 static u16 lit(int r, int g, int b) { return art_rgb(r * ENV.ambR / 32, g * ENV.ambG / 32, b * ENV.ambB / 32); }
 static u16 litc(u16 c, int f) { return art_rgb(cr_(c) * ENV.ambR / 32 * f / 32, cg_(c) * ENV.ambG / 32 * f / 32, cb_(c) * ENV.ambB / 32 * f / 32); }
-static unsigned hs2(unsigned x, unsigned y) { unsigned h = x * 374761393u + y * 668265263u + art_seed * 2246822519u; h = (h ^ (h >> 13)) * 1274126177u; return h ^ (h >> 16); }
+static unsigned hs2(unsigned x, unsigned y) { return scen_hash(x, y, art_seed); }
 static float vnoise(float x, float y) {
     int xi = (int)floorf(x), yi = (int)floorf(y); float fx = x - xi, fy = y - yi; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
     float a = (hs2(xi, yi) & 1023) / 1023.0f, b = (hs2(xi + 1, yi) & 1023) / 1023.0f, c = (hs2(xi, yi + 1) & 1023) / 1023.0f, d = (hs2(xi + 1, yi + 1) & 1023) / 1023.0f;

@@ -199,6 +199,72 @@ static void cuboid(float ox, float oy, float oz, float yaw, float bpitch, float 
 /* axis aligned box, centre + half sizes (props, pickups, particles) */
 static void abox(float x, float y, float z, float hx, float hy, float hz, int r, int g, int b)
 { cuboid(x, y, z, 0, 0, 0, 0, 0, 0, 0, 0, 0, hx, hy, hz, r, g, b); }
+
+/* ---------- tapered shapes (people): a ring of points at each end ----------
+ * Same joint transform as cuboid (a limb rotates about the pivot in px/py/pz, then the body pitch, then yaw) but
+ * the two ends can have different radii and the cross-section can have 4, 6 or 8 sides. That is what turns a stack
+ * of cubes into an operator: rounded tapering limbs, a V-shaped chest, a domed helmet. Only camera-facing faces are
+ * drawn (outward normal vs the vector to the camera), so a 6-sided limb costs about what a box did. */
+#define BM_LX (-0.40f)     /* light direction (world space), used for flat shading of each facet */
+#define BM_LY 0.80f
+#define BM_LZ 0.45f
+typedef struct { float ox, oy, oz, yaw, bpitch, px, py, pz, lpitch, cx, cy, cz; } Xf;
+static void xf_set(Xf *X, float ox, float oy, float oz, float yaw, float bpitch)
+{ X->ox = ox; X->oy = oy; X->oz = oz; X->yaw = yaw; X->bpitch = bpitch; X->px = X->py = X->pz = 0; X->lpitch = 0; X->cx = X->cy = X->cz = 0; }
+static V3 xf_pt(const Xf *X, float lx, float ly, float lz, float ls, float lc, float bs, float bc, float ys, float yc)
+{
+    float x1 = X->cx + lx, y1 = X->cy + ly, z1 = X->cz + lz;
+    float y2 = y1 * lc - z1 * ls, z2 = y1 * ls + z1 * lc;
+    x1 += X->px; y2 += X->py; z2 += X->pz;
+    float y3 = y2 * bc - z2 * bs, z3 = y2 * bs + z2 * bc;
+    return v3(X->ox + x1 * yc + z3 * ys, X->oy + y3, X->oz - x1 * ys + z3 * yc);
+}
+/* one flat-shaded face: skip it when it faces away, light it from BM_L* */
+static void face_n(const V3 *p, int n, int r, int g, int b)
+{
+    float ux = p[1].x - p[0].x, uy = p[1].y - p[0].y, uz = p[1].z - p[0].z;
+    float vx = p[2].x - p[0].x, vy = p[2].y - p[0].y, vz = p[2].z - p[0].z;
+    float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    float cx_ = 0, cy_ = 0, cz_ = 0; for (int i = 0; i < n; i++) { cx_ += p[i].x; cy_ += p[i].y; cz_ += p[i].z; }
+    float iv = 1.0f / (float)n; cx_ *= iv; cy_ *= iv; cz_ *= iv;
+    if (nx * (cx_ - camx) + ny * (cy_ - camy) + nz * (cz_ - camz) >= 0) return;      /* back face */
+    float nl = f_sqrt(nx * nx + ny * ny + nz * nz); if (nl < 0.0001f) return;
+    float lit = (nx * BM_LX + ny * BM_LY + nz * BM_LZ) / nl;
+    float k = LIGHT_AMB + 0.12f + 0.5f * (lit > 0 ? lit : 0) - (ny < -0.4f ? 0.12f : 0);   /* people read a touch brighter than props */
+    CV q[10]; int m = n > 10 ? 10 : n;
+    for (int i = 0; i < m; i++) q[i] = to_cam(p[i]);
+    poly_cam(q, m, shade_col(r, g, b, k, dist3(cx_, cy_, cz_)));
+}
+static void shape(const Xf *X, int sides, float rot, int caps, float hy, float rx0, float rz0, float rx1, float rz1, int r, int g, int b)
+{
+    if (sides < 3) sides = 3; if (sides > 8) sides = 8;
+    float ys = f_sin(X->yaw), yc = f_cos(X->yaw), bs = f_sin(X->bpitch), bc = f_cos(X->bpitch), ls = f_sin(X->lpitch), lc = f_cos(X->lpitch);
+    V3 bot[8], top[8]; float st = 6.2831853f / (float)sides;
+    for (int i = 0; i < sides; i++)
+    {
+        float a = rot + i * st, ca = f_cos(a), sa = f_sin(a);
+        bot[i] = xf_pt(X, ca * rx0, -hy, sa * rz0, ls, lc, bs, bc, ys, yc);
+        top[i] = xf_pt(X, ca * rx1, hy, sa * rz1, ls, lc, bs, bc, ys, yc);
+    }
+    for (int i = 0; i < sides; i++)
+    {
+        int j = i + 1 == sides ? 0 : i + 1; V3 q[4] = { bot[i], bot[j], top[j], top[i] };
+        int jt = 9 + (i % 3);           /* slight facet variation so a round limb reads as round */
+        face_n(q, 4, r * jt / 10, g * jt / 10, b * jt / 10);
+    }
+    if (caps)   /* PERF: limb ends are usually hidden by the body, so prisms skip the two caps */
+    {
+        V3 cb[8]; for (int i = 0; i < sides; i++) cb[i] = bot[sides - 1 - i];
+        face_n(cb, sides, r, g, b);
+        face_n(top, sides, r, g, b);
+    }
+}
+/* tapered box (4 flat sides, different half-sizes at the two ends): torso, chest, helmet, boots, pouches */
+static void tbox(const Xf *X, float hy, float bx, float bz, float tx, float tz, int r, int g, int b)
+{ shape(X, 4, 0.7853982f, 1, hy, bx * 1.4142136f, bz * 1.4142136f, tx * 1.4142136f, tz * 1.4142136f, r, g, b); }
+/* 6-sided tapered prism: arms, thighs, shins, necks. Reads as a rounded limb instead of a Minecraft block */
+static void tprism(const Xf *X, float hy, float bx, float bz, float tx, float tz, int r, int g, int b)
+{ shape(X, 6, 0.5235988f, 0, hy, bx, bz, tx, tz, r, g, b); }
 /* ---------- 2D drawing into the framebuffer ---------- */
 #include "../../w3soft/source/font_data.h"
 static void put(int x, int y, u16 c) { if ((unsigned)x < SW && (unsigned)y < SH) fb[y * SW + x] = TOPIX(c); }
@@ -231,5 +297,30 @@ static void line2(int x0, int y0, int x1, int y1, u16 c)
 {
     int dx = x1 > x0 ? x1 - x0 : x0 - x1, dy = y1 > y0 ? y1 - y0 : y0 - y1, sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx - dy;
     for (int n = 0; n < 400; n++) { put(x0, y0, c); if (x0 == x1 && y0 == y1) break; int e2 = 2 * e; if (e2 > -dy) { e -= dy; x0 += sx; } if (e2 < dx) { e += dx; y0 += sy; } }
+}
+/* filled polygon in screen pixels (the HUD hands: gloves, sleeves and boots are octagons and tapered quads).
+ * Convex shapes only, scanline from the top of the shape to the bottom, so it costs a few adds a row. */
+static void fillpoly2(const int *xs, const int *ys, int n, u16 c0)
+{
+    pix_t c = TOPIX(c0);
+    int y0 = ys[0], y1 = ys[0];
+    for (int i = 1; i < n; i++) { if (ys[i] < y0) y0 = ys[i]; if (ys[i] > y1) y1 = ys[i]; }
+    if (y0 < 0) y0 = 0; if (y1 >= SH) y1 = SH - 1;
+    for (int y = y0; y <= y1; y++)
+    {
+        int lo = 0x7FFF, hi = -0x7FFF;
+        for (int i = 0; i < n; i++)
+        {
+            int j = i + 1 == n ? 0 : i + 1, ya = ys[i], yb = ys[j];
+            if (ya == yb) continue;
+            if (y < (ya < yb ? ya : yb) || y > (ya > yb ? ya : yb)) continue;
+            int x = xs[i] + (int)(((long)(xs[j] - xs[i]) * (y - ya)) / (yb - ya));
+            if (x < lo) lo = x; if (x > hi) hi = x;
+        }
+        if (hi < lo) continue;
+        if (lo < 0) lo = 0; if (hi >= SW) hi = SW - 1;
+        pix_t *d = fb + y * SW;
+        for (int x = lo; x <= hi; x++) d[x] = c;
+    }
 }
 #endif

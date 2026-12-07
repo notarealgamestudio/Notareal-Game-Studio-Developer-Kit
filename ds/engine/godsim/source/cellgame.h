@@ -1,6 +1,8 @@
 // cellgame.h - COSMOS KEEPER Stage I: CELL, the playable campaign (6 levels, story, workshop unlocks, boss, saves).
 // Included by main.c at the place the old one-pool prototype lived. Level data is in cellcamp.h; rules in cell.c.
-// Modes: CM_POOL swim/eat/fight, CM_WORK workshop, CM_RES result, CM_CARD story card, CM_END ending.
+// Screens: CM_POOL swim/eat/fight, CM_WORK workshop, CM_RES result, CM_CARD story card, CM_END ending.
+// Life modes (ccfg.mode, packed in the CELL section): CELL tide pool, NUDIBRANCH eat-bodies reef,
+// HUMANOID sperm -> womb -> creature (cellmodes.h).
 #include "cellcamp.h"   // (already included by main.c; the guard keeps this harmless)
 
 enum { CM_POOL, CM_WORK, CM_RES, CM_CARD, CM_END };
@@ -9,11 +11,13 @@ static int cmode, cresult;
 static CellStats cst;
 static int cpx, cpy, cvx, cvy, chp, cen, cgr, cmut, ct, ccd, cmsgt, cdir, cpending;
 static int clevel, cdna, cdeaths, cframes, ckind, cpage, chidden, cvent_t, cworkfirst, ckd, ckh, cgoal, cbossmax;
+static uint16_t cabil;                       // nudibranch abilities (CELL_AB_*), kept across the six levels
+static int cbodies;                          // bodies devoured this run
+static int chphase, chabs, chwomb, ceggx, ceggy, ccam, cworldw;   // humanoid phases (cellmodes.h)
 static char cmsg[32];
-typedef struct { int x, y, vx, vy, r, hp, mhp, cd, on, rt, flash; } CObj;
+typedef struct { int x, y, vx, vy, r, hp, mhp, cd, on, rt, flash, kind; } CObj;
 static CObj cplant[24], cprey[8], cpred[8];
 static int cnplant, cnprey, cnpred;
-static char csave[128]; static int csaveok, chavesave;
 static const u16 CELLPAL[8] = {
     CRGB(26, 29, 27), CRGB(18, 30, 13), CRGB(27, 29, 11), CRGB(18, 12, 26),
     CRGB(26, 16, 9), CRGB(12, 27, 28), CRGB(3, 3, 5), CRGB(25, 9, 10)
@@ -21,8 +25,14 @@ static const u16 CELLPAL[8] = {
 
 static int crnd(void) { static unsigned s = 20260101u; s = s * 1664525u + 1013904223u; return (int)((s >> 8) & 0xffff); }
 static void csay(const char *m) { strncpy(cmsg, m, 31); cmsg[31] = 0; cmsgt = 120; }
-static int cradius(void) { int r = cell_radius_x10(cgr) / 10; return r < 4 ? 4 : r; }
-static void cell_apply(void) { cell_stats(&ccfg.build, &cst); }
+static int cradius(void)
+{
+    int r;
+    if (ccfg.mode == CELL_MODE_HUMANOID) return chphase == CELL_HUMANOID_CREATURE ? 8 : 4;
+    r = cell_radius_mode_x10(cgr, ccfg.mode, cabil) / 10;
+    return r < 4 ? 4 : r;
+}
+static void cell_apply(void) { cell_stats(&ccfg.build, &cst); cell_abilities_apply(&cst, cabil); }
 static const CellLevel *clv(void) { return &CELL_RT[clevel < NLEV ? clevel : NLEV - 1]; }   /* runtime table: the static one, overlaid by a CLVL section */
 static int cell_has_weapon(void) { return cst.toxin || cst.shock; }
 static int cell_part_open(int i) { return i >= 0 && i < 11 && CELL_UNLOCK[i] <= clevel; }
@@ -99,10 +109,17 @@ static int in_vent(int x, int y, int extra)
     for (int i = 0; i < L->nvent; i++) { int dx = x - L->vx[i], dy = y - L->vy[i]; if (dx * dx + dy * dy < (14 + extra) * (14 + extra)) return 1; }
     return 0;
 }
+static u16 cbody_col(int kind)
+{
+    static const u16 t[CELL_BODY_COUNT] = { CRGB(28, 18, 8), CRGB(26, 10, 10), CRGB(28, 16, 22), CRGB(20, 22, 10), CRGB(14, 24, 28), CRGB(18, 10, 24) };
+    return kind >= 0 && kind < CELL_BODY_COUNT ? t[kind] : t[0];
+}
+#include "cellmodes.h"   // humanoid sperm/womb/creature screens (after the helpers they call)
 
 static void cell_level_start(int lv)
 {
     const CellLevel *L;
+    if (ccfg.mode == CELL_MODE_HUMANOID) { cell_humanoid_start(); return; }
     clevel = lv < NLEV ? lv : NLEV - 1; L = clv();
     cmode = CM_POOL; cresult = 0; ct = 0; ccd = 0; cmsgt = 0; cdir = 1; cpending = 0; cvent_t = 0;
     cpx = 128; cpy = 100; cvx = cvy = 0; chp = 100; cen = 10000; cgr = clevel * 4; cmut = 0; chidden = 0;
@@ -111,7 +128,7 @@ static void cell_level_start(int lv)
     cnplant = cnprey = cnpred = 0; cbossmax = 0;
     {   int np = clevel == 0 ? ccfg.plants : L->plants, ny = clevel == 0 ? ccfg.prey : L->prey;
         for (int i = 0; i < np && i < 24; i++) { cplace_plant(&cplant[i]); cnplant++; }
-        for (int i = 0; i < ny && i < 8; i++) { cspot(&cprey[i], 20); cprey[i].r = 4; cprey[i].hp = 2; cnprey++; }
+        for (int i = 0; i < ny && i < 8; i++) { cspot(&cprey[i], 20); cprey[i].r = 4; cprey[i].hp = 2; cprey[i].kind = i % CELL_BODY_COUNT; cnprey++; }
         for (int i = 0; i < L->preds && i < 7; i++) { cspot_far(&cpred[i], 30); cpred[i].r = 8; cpred[i].hp = cpred[i].mhp = L->phpt; cpred[i].cd = 60; cpred[i].flash = 0; cnpred++; }
         if (L->boss) { CObj *b = &cpred[cnpred]; cspot_far(b, 40); b->x = 128; b->y = 60; b->r = 18; b->hp = b->mhp = 14; b->cd = 90; b->flash = 0; cbossmax = 14; cnpred++; }
     }
@@ -119,9 +136,10 @@ static void cell_level_start(int lv)
 }
 // pool is ready for play only after the intro card; this builds the level and shows its card
 static void cell_show_intro(int lv) { cell_level_start(lv); cmode = CM_CARD; ckind = CK_INTRO; cpage = 0; }
-static void cell_campaign_new(void) { clevel = 0; cdna = 0; cdeaths = 0; cframes = 0; cworkfirst = 0; cmode = CM_CARD; ckind = CK_PROLOGUE; cpage = 0; cell_level_start(0); cmode = CM_CARD; }
+static void cell_campaign_new(void) { clevel = 0; cdna = 0; cdeaths = 0; cframes = 0; cworkfirst = 0; cabil = 0; cbodies = 0; cmode = CM_CARD; ckind = CK_PROLOGUE; cpage = 0; cell_level_start(0); cmode = CM_CARD; }
 static void cell_campaign_continue(void)
 {
+    if (ccfg.mode == CELL_MODE_HUMANOID) { if (clevel >= NLEV) cell_campaign_new(); else { cell_level_start(0); cmode = CM_POOL; } return; }
     if (clevel >= NLEV) { cell_campaign_new(); return; }
     cell_show_intro(clevel);
 }
@@ -134,6 +152,7 @@ static void cell_tick(int tx, int ty, int down, int b)
     int reach;
     b = b || cpending; cpending = 0;
     if (cmode != CM_POOL) return;
+    if (ccfg.mode == CELL_MODE_HUMANOID) { cell_humanoid_tick(tx, ty, down, b); return; }
     if (ckd & KEY_START) { cmode = CM_WORK; cell_apply(); beep(800, 1200); return; }
     ct++; cframes++; if (cmsgt) cmsgt--; if (ccd) ccd--;
     if (ckh & (KEY_LEFT | KEY_RIGHT | KEY_UP | KEY_DOWN))   // d-pad steering for consoles without a usable stylus
@@ -168,7 +187,10 @@ static void cell_tick(int tx, int ty, int down, int b)
         if (d < reach + cplant[i].r)
         {
             cplant[i].on = 0; cplant[i].rt = 600 + crnd() % 240; cen += 12 * cst.plant / 100 + 700; if (cen > 10000) cen = 10000;
-            cgr += 1; cell_gain(CELL_GAIN_PLANT); if (chp < 100) chp += 1; csay("ATE ALGAE"); beep(1200, 1600);
+            cgr += 1; cell_gain(CELL_GAIN_PLANT); if (chp < 100) chp += 1;
+            if (ccfg.mode == CELL_MODE_NUDIBRANCH) { cabil |= CELL_AB_PLANT; cell_apply(); csay("ATE ALGAE - PHOTOSYNTHESIS"); }
+            else csay("ATE ALGAE");
+            beep(1200, 1600);
         }
     }
     for (int i = 0; i < cnprey; i++)
@@ -182,7 +204,14 @@ static void cell_tick(int tx, int ty, int down, int b)
             if (cprey[i].hp <= 0)
             {
                 cprey[i].on = 0; cprey[i].rt = 600; cen += 16 * cst.meat / 100 + 1000; if (cen > 10000) cen = 10000;
-                cgr += 2; cell_gain(CELL_GAIN_PREY); chp += 10; if (chp > 100) chp = 100; csay("HUNTED"); beep(1400, 800);
+                cgr += 2; cell_gain(CELL_GAIN_PREY); chp += 10; if (chp > 100) chp = 100;
+                if (ccfg.mode == CELL_MODE_NUDIBRANCH)
+                {   // every meal is a body plan: keep its ability for the rest of the run
+                    cabil |= cell_body_ability(cprey[i].kind); cbodies++; cell_apply(); cgr += 2;
+                    csay(cell_body_name(cprey[i].kind));
+                }
+                else csay("HUNTED");
+                beep(1400, 800);
             }
         }
         cprey[i].vx = cprey[i].vx * 9 / 10; cprey[i].vy = cprey[i].vy * 9 / 10;
@@ -235,6 +264,11 @@ static void cell_tick(int tx, int ty, int down, int b)
             thud();
         }
     }
+    if (ccfg.mode == CELL_MODE_NUDIBRANCH)
+    {
+        cen += cell_photosynthesis(cabil); if (cen > 10000) cen = 10000;
+        if (cell_regeneration(cabil) && (ct % 14) == 0 && chp < 100) chp++;
+    }
     cen -= ccfg.drain + (cvx || cvy ? 1 : 0);
     if (cen <= 0) { cen = 0; if ((ct % 3) == 0 && chp > 0) chp--; }
     if (chp <= 0) { chp = 0; cmode = CM_RES; cresult = 0; cdeaths++; csay("CONSUMED"); thud(); }
@@ -250,7 +284,8 @@ static void cell_tick(int tx, int ty, int down, int b)
 static void cell_draw_card(void)
 {
     const CellLevel *L = clv();
-    const char *const *lines = ckind == CK_PROLOGUE ? CELL_PROLOGUE : ckind == CK_INTRO ? L->intro : L->boss ? CELL_ENDING : L->outro;
+    const char *const *lines = ccfg.mode == CELL_MODE_HUMANOID && ckind == CK_OUTRO ? CELL_HUMANOID_ENDING
+        : ckind == CK_PROLOGUE ? CELL_PROLOGUE : ckind == CK_INTRO ? L->intro : L->boss ? CELL_ENDING : L->outro;
     grad(0, 192, RGB(1, 3, 10), RGB(3, 8, 18));
     for (int i = 0; i < 40; i++) px((i * 83 + cframes / 9) % 256, (i * 57) % 192, mix(RGB(2, 6, 14), C_WHITE, 1 + i % 3, 6));
     int y = 22;
@@ -279,7 +314,7 @@ static void cell_draw_pool(void)
         for (int k = 0; k < 4; k++) px(vx - 6 + (k * 5 + ct / 3) % 12, vy - 14 - ((ct / 2 + k * 9) % 22), RGB(24, 14, 8));
     }
     for (int i = 0; i < cnplant; i++) if (cplant[i].on) disc(cplant[i].x, cplant[i].y, cplant[i].r, RGB(6, 20, 8));
-    for (int i = 0; i < cnprey; i++) if (cprey[i].on) { disc(cprey[i].x, cprey[i].y, cprey[i].r, RGB(14, 20, 26)); px(cprey[i].x - 1, cprey[i].y - 1, C_WHITE); }
+    for (int i = 0; i < cnprey; i++) if (cprey[i].on) { disc(cprey[i].x, cprey[i].y, cprey[i].r, ccfg.mode == CELL_MODE_NUDIBRANCH ? cbody_col(cprey[i].kind) : RGB(14, 20, 26)); px(cprey[i].x - 1, cprey[i].y - 1, C_WHITE); }
     for (int i = 0; i < cnpred; i++) if (cpred[i].on)
     {
         CObj *p = &cpred[i]; int boss = p->r >= 18;
@@ -327,12 +362,14 @@ static void cell_draw_pool(void)
     if (chidden) textc(128, 158, "HIDDEN IN THE KELP", C_ACC);
     if (cmsgt) textc(128, 170, cmsg, C_GOLD);
     rect(0, 176, 256, 16, RGB(1, 3, 6));
-    { int d = cell_diet(&cst); text(4, 182, d == CELL_DIET_PLANT ? "PLANT EATER" : d == CELL_DIET_MEAT ? "MEAT EATER" : "MIXED DIET", C_ACC); }
+    if (ccfg.mode == CELL_MODE_NUDIBRANCH) { char b[24]; sprintf(b, "BODIES %d", cbodies); text(4, 182, b, C_ACC); }
+    else { int d = cell_diet(&cst); text(4, 182, d == CELL_DIET_PLANT ? "PLANT EATER" : d == CELL_DIET_MEAT ? "MEAT EATER" : "MIXED DIET", C_ACC); }
     {   char e[16]; sprintf(e, "FOOD %d", cen / 100); text(248 - (int)strlen(e) * 8, 182, e, C_GREY); }
 }
 static void cell_draw_top(void)
 {
     if (cmode == CM_CARD || cmode == CM_END) { cell_draw_card(); return; }
+    if (ccfg.mode == CELL_MODE_HUMANOID) { cell_humanoid_draw(); return; }
     cell_draw_pool();
 }
 
@@ -340,16 +377,22 @@ static void cell_draw_top(void)
 static const char *rank_name(void) { return cdeaths == 0 ? "FLAWLESS ORIGIN" : cdeaths <= 2 ? "APEX CELL" : cdeaths <= 5 ? "HUNTER" : "SURVIVOR"; }
 static void cell_card_next(void)
 {
-    if (ckind == CK_PROLOGUE) { cell_show_intro(clevel); return; }
+    if (ckind == CK_PROLOGUE)
+    {
+        if (ccfg.mode == CELL_MODE_HUMANOID) { cell_level_start(0); cmode = CM_POOL; beep(900, 1300); }
+        else cell_show_intro(clevel);
+        return;
+    }
     if (ckind == CK_INTRO) { cmode = CM_POOL; ct = 0; beep(900, 1300); return; }
-    // outro of a cleared level
+    // outro of a cleared level; the humanoid run is one life, so it ends the campaign
+    if (ccfg.mode == CELL_MODE_HUMANOID) { clevel = NLEV; cell_save(); cmode = CM_END; return; }
     if (clv()->boss) { clevel = NLEV; cell_save(); cmode = CM_END; return; }
     clevel++; cell_save(); cworkfirst = 1; cell_level_start(clevel); cmode = CM_WORK; beep(800, 1200);
 }
 static void cell_bottom(void)
 {
     grad(0, 192, RGB(2, 3, 8), RGB(5, 4, 12));
-    textc(128, 4, "STAGE I: CELL", C_GOLD);
+    { char mt[32]; sprintf(mt, "STAGE I: %s", cell_mode_name(ccfg.mode)); textc(128, 4, mt, C_GOLD); }
     if (cmode == CM_CARD)
     {
         textc(128, 100, ckind == CK_OUTRO ? "LEVEL COMPLETE" : "", C_GOLD);
@@ -364,9 +407,19 @@ static void cell_bottom(void)
         sprintf(a, "DNA %d   TIME %d MIN", cdna, cframes / 3600); textc(128, 52, a, C_ACC);
         sprintf(a, "LOSSES %d", cdeaths); textc(128, 66, a, C_GREY);
         sprintf(a, "RANK  %s", rank_name()); textc(128, 82, a, C_GOLD);
-        textc(128, 104, "STAGE II  CREATURE AWAITS", C_GRN);
-        if (button(40, 130, 176, 28, "PLAY AGAIN", 0, 0)) { cell_campaign_new(); }
-        if (button(40, 162, 176, 22, "WORKSHOP", 0, 0)) { cworkfirst = 0; cmode = CM_WORK; }
+        textc(128, 104, spore_ready ? "YOU ARE READY TO EVOLVE" : "STAGE II  CREATURE AWAITS", C_GRN);
+        if (spore_ready)
+        {
+            // The cleared cell becomes the creature: its name, palette colour and a body plan from its parts.
+            if (button(40, 116, 176, 26, "CONTINUE: STAGE II", 0, 0)) { spore_begin_from_cell(); return; }
+            if (button(40, 146, 176, 20, "PLAY AGAIN", 0, 0)) { cell_campaign_new(); }
+            if (button(40, 170, 176, 18, "WORKSHOP", 0, 0)) { cworkfirst = 0; cmode = CM_WORK; }
+        }
+        else
+        {
+            if (button(40, 130, 176, 28, "PLAY AGAIN", 0, 0)) { cell_campaign_new(); }
+            if (button(40, 162, 176, 22, "WORKSHOP", 0, 0)) { cworkfirst = 0; cmode = CM_WORK; }
+        }
         return;
     }
     if (cmode == CM_WORK)
@@ -421,6 +474,18 @@ static void cell_bottom(void)
         }
         return;
     }
+    if (ccfg.mode == CELL_MODE_HUMANOID)
+    {
+        char a[40];
+        textc(128, 26, chphase == CH_SPERM ? "SPERM RACE" : chphase == CH_WOMB ? "THE WOMB" : "THE CREATURE STAGE", C_GOLD);
+        if (chphase == CH_SPERM) { sprintf(a, "RIVALS ABSORBED %d", chabs); textc(128, 46, a, C_WHITE); textc(128, 64, "REACH THE EGG", C_ACC); }
+        else if (chphase == CH_WOMB) { sprintf(a, "NUTRIENTS %d/%d", chwomb, CELL_WOMB_GOAL); textc(128, 46, a, C_WHITE); textc(128, 64, "GROW UNTIL YOU ARE BORN", C_ACC); }
+        else { sprintf(a, "FOOD %d/%d", cmut, cgoal); textc(128, 46, a, C_WHITE); textc(128, 64, "EAT TO GROW UP", C_ACC); }
+        textc(128, 96, "DRAG ANYWHERE TO MOVE", C_GREY);
+        textc(128, 110, chphase == CH_CREATURE ? "WALK INTO FOOD TO EAT" : "TOUCH A RIVAL TO ABSORB IT", C_GREY);
+        textc(128, 150, cmsg, cmsgt ? C_GOLD : C_ACC);
+        return;
+    }
     text(4, 20, ccfg.build.name, C_WHITE);
     {   char a[48];
         sprintf(a, "PARTS %d SPD %d ARM %d BITE %d", cst.parts, cst.speed, cst.armor, cst.bite); text(4, 32, a, C_ACC);
@@ -431,9 +496,9 @@ static void cell_bottom(void)
     text(4, 80, "HEALTH", C_GREY); rect(62, 80, 190, 6, C_BTN); rect(62, 80, 190 * chp / 100, 6, chp > 35 ? C_GRN : C_RED);
     textc(128, 100, "DRAG HERE TO SWIM TOWARD", C_GREY);
     textc(128, 112, "THE DIRECTION YOU TOUCH", C_GREY);
-    textc(128, 124, "D-PAD ALSO SWIMS. B = STING", C_GREY);
-    textc(128, 136, "SPIKES HURT WHAT BITES YOU", C_GREY);
+    textc(128, 124, ccfg.mode == CELL_MODE_NUDIBRANCH ? "D-PAD SWIMS. B = BITE" : "D-PAD ALSO SWIMS. B = STING", C_GREY);
+    textc(128, 136, ccfg.mode == CELL_MODE_NUDIBRANCH ? "EVERY MEAL IS A BODY PLAN" : "SPIKES HURT WHAT BITES YOU", C_GREY);
     textc(128, 150, cmsg, cmsgt ? C_GOLD : C_ACC);
-    if (button(4, 166, 120, 24, "STING", 0, 0)) cpending = 1;
+    if (button(4, 166, 120, 24, ccfg.mode == CELL_MODE_NUDIBRANCH ? "BITE" : "STING", 0, 0)) cpending = 1;
     if (button(132, 166, 120, 24, "WORKSHOP", 0, 0)) { cmode = CM_WORK; cworkfirst = 0; cell_apply(); beep(800, 1200); }
 }

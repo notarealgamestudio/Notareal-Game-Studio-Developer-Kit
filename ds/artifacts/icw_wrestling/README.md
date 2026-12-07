@@ -1,0 +1,103 @@
+# ICW wrestling on DS — the current build
+
+`engine/wrestling/nr_wrestling.nds` is the ICW match engine: a real 3D ring, referee, pins, ropes, finishers,
+five match types and body-part damage. The Fight tab (Wrestling) edits the roster and match, then patches the
+edited block into this ROM, so the same build is what the studio exports.
+
+The screenshots in `screens/` were taken from the ROM as committed (Nov 2026 build), running headless in
+DeSmuME through `tools/dsrun.py`'s harness (py-desmume + Pillow), scripted input: SINGLES match, wrestler
+STEVE, opponent AUSTIN.
+
+| Shot | What it shows |
+| --- | --- |
+| `01_match_type.png` | Title into the match-type list (Singles, No DQ, 2 out of 3 falls, Steel cage, Last man standing) |
+| `02_choose_wrestler.png` | The 6 x 2 select screen: twelve roster slots, generated faces, Rookie left blank until the art pack fills it |
+| `03_choose_opponent.png` | The same grid for the rival |
+| `04_in_ring.png` | Ring, crowd, apron, referee and both wrestlers; HEALTH and SPIRIT bars plus the four body-part bars |
+| `05_move_hints.png` | Contextual move hints (R+DIR+A clothesline, R+DIR+B dropkick) |
+
+Playing it: copy the `.nds` to `roms/NDS` on the RG DS Plus and open it in DraStic. Tap or D-pad + A to
+confirm, B to go back; in the match A strikes, B grapples, Y pins, X taunts.
+
+No ARM toolchain is installed in this workspace, so the engine binary here is the prebuilt one: data-only
+changes (roster, looks, faces, match type, rules byte) ship by re-exporting the ROM from the studio's Fight tab.
+
+## Importing an art pack (tools/wrestle_art_pack.js)
+
+One command puts a character art pack into the ROM and photographs the result. It is the command-line twin of
+the studio's **Face tools → 📦 Use an art pack folder…**, and it uses the same kit code for the pictures
+(`kit/nrfaces.js` `menuPicture` / `rgb555B64`) and the same writer for the data block (`kit/nrkit.js`
+`patchROM`), so the bytes are what the studio export would write.
+
+What to drop in — one picture per wrestler, named after them:
+
+```
+ICW/pack/
+  portraits/Steve.png      128x160 menu picture  (roster grid, select screen, match HUD)   -> PORT, 46x46
+  portraits/Austin.png
+  ...
+  face_skins/Steve.png     64x64 picture painted on the model's head                      -> FACE, 64x64
+  face_skins/Austin.png
+  ...
+```
+
+Names are matched loosely, the way the studio matches them: `Steve ring gear.png` reaches STEVE, `michelle.png`
+reaches MICHELLE. The twelve slots and their names come from the ROM itself — the engine stock cast
+(`main.c SLOT[12]` / `cast.c`) or, when the ROM carries one, its WRCF roster. A picture that matches no wrestler
+is reported and never assigned; a wrestler with no picture keeps what the engine already has. A folder called
+`portraits` / `menus` / `select` / `promo` / `shot` holds menu pictures, `faces` / `heads` / `skins` / `wrap`
+holds head skins, and a flat folder of pictures is read as head skins.
+
+```
+node tools/wrestle_art_pack.js <pack-dir> --out <rom.nds> --shots <dir>
+```
+
+| Option | |
+| --- | --- |
+| `--rom` | template to read (default `engine/wrestling/nr_wrestling.nds`) |
+| `--out` | patched ROM to write (default `artifacts/icw_wrestling/icw_wrestling.nds`) |
+| `--shots <dir>` | boot the patched ROM headless in DeSmuME and save the five screenshots there |
+| `--json <file>` | also save the packed pictures (base64) so the build can be repeated without the originals |
+| `--dry-run` | print which picture goes to which wrestler, write nothing |
+| `--python` / `--libdir` | interpreter with py-desmume / extra shared libraries (defaults: `ds/.emu-libs/venv/bin/python`, `ds/.emu-libs/lib`) |
+| `--standin <dir>` | write twelve labelled stand-in pictures (one pair per slot) and stop — the self-test below |
+
+The ROM's other sections are copied across byte for byte; only FACE and PORT are written. The tool refuses to
+write a ROM whose roster bytes changed, whose block is over the engine's 256 KB data capacity, or whose length
+moved, and it prints the section sizes and the block use it achieved.
+
+### One caveat this build cannot dodge
+
+This engine applies a FACE wrap only through a WRCF record: `main.c load_roster()` calls
+`cast_define(SLOT[k], record, face_has[k] ? face_ov[k] : 0)`, and the stock cast path never calls it. So:
+
+- on a ROM **with** a WRCF (every ROM exported from the studio's Wrestling tab) the head skins show, and the
+  menu pictures show;
+- on the empty template ROM (`used = 0`, no WRCF) the menu pictures show and the head skins are written but
+  stay inert. The tool says so on that ROM instead of claiming success.
+
+Fixing that needs one line in `engine/wrestling/source/main.c` (apply `face_ov[]` to the stock cast after the
+`nroster < 2` fallback), which is an engine-code change: it cannot be rebuilt into a `.nds` here — this machine
+has no BlocksDS / ARM toolchain. Until then, export the ROM from the studio (which always writes the roster) and
+run the tool against that export.
+
+### Self-test (stand-in art, run here with no real art present)
+
+```
+node tools/wrestle_art_pack.js --standin /tmp/icw_pack
+node tools/wrestle_art_pack.js /tmp/icw_pack --out /tmp/icw_art.nds --shots /tmp/icw_art_shots
+node tools/wrestle_art_pack.js /tmp/icw_pack --rom <a WRCF ROM> --out /tmp/icw_art_wrcf.nds --shots /tmp/shots2
+```
+
+`pipeline_test/` holds what those runs produced (stand-in pictures: a numbered coloured card per wrestler, so a
+mis-slotted picture would show the wrong number):
+
+| Shot | |
+| --- | --- |
+| `template_portraits.png` | template ROM: slots 1-12 wear stand-in 1-12 on the select screen, HUD included |
+| `studio_rom_portraits.png` | WRCF ROM: the same select screen, matched to the roster's own names |
+| `studio_rom_heads.png` | WRCF ROM, in the match: both wrestlers' heads are painted with the stand-in head skins |
+
+Checks made on those runs: twelve of twelve matched by name, `WRCF 484B` unchanged byte for byte, `FACE 98356B`
+and `PORT 50836B` written into a 1,475,452-byte ROM (block 149,776 of 262,144 B), five screenshots each run, a
+pack with an unmatched name reported and refused when nothing matches, and a flat folder read as head skins.

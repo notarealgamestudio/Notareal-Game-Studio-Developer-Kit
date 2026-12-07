@@ -75,6 +75,29 @@ P.cast[0].n64moves = [1, 3, 10, 9, 8, 7, 11, 14, 17, 18, 5, 22];
 const custom = W.parse(W.build(P).block);
 ok(custom.roster[0].moves[0] === 1 && custom.roster[0].moves[2] === 10, 'custom move slots preserved');
 
+/* ---------------------------------------------------------------- the wardrobe packs by name
+ * Shirts, trunk styles, faces, builds and weight classes are picked by the name of the cartridge's own art; the two
+ * colour bands are indices into its 32-colour tables. Each write must reach the byte the engine reads, and a project
+ * that only has the older fields must still export a colour (not its style) into the colour byte. */
+ok(W.SHIRTS.length === 16 && W.TRUNK_STYLES.length === 12, '16 shirt designs and 12 trunk styles');
+ok(W.FACES.length === 13 && W.FACES[0] === 'Auto' && W.FACES[12] === 'Shades', 'the twelve painted faces plus Auto');
+ok(W.BUILDS.length === 4 && W.WEIGHTS.length === 3, 'four builds and three weight classes');
+const dressed = { name: 'Dressed', pants: 2, trunks: 21, boots: 4, n64boots: 7, accent: 30, top: 9, beard: 6, n64build: 3, weight: 2, sex: 1 };
+const L = W.lookOf(dressed);
+ok(L.trunkStyle === 2 && L.trunkColor === 21, 'pants stays the trunk style and trunks the colour');
+ok(L.shirt === 9 && L.face === 6 && L.build === 3 && L.weight === 2, 'the look reads by name');
+ok(/Heavy woman/.test(W.lookText(dressed)) && /face mask/.test(W.lookText(dressed)) && /Crop top/.test(W.lookText(dressed)), 'a look reads as plain text');
+W.setLook(dressed, 'trunkColor', 40); ok(dressed.trunks === 31, 'a colour index clamps into the palette');
+W.setLook(dressed, 'trunkStyle', 99); ok(dressed.pants === 11, 'a trunk style clamps to the twelve');
+W.setLook(dressed, 'shirt', 15); ok(dressed.top === 15, 'a shirt write reaches the ROM field');
+W.setLook(dressed, 'bootColor', 6); ok(dressed.n64boots === 6 && dressed.boots === 6, 'the boot colour is written where the ROM reads it');
+const legacy = W.parse(W.build({ ...P, cast: [Object.assign({}, P.cast[0], { pants: 3 }), P.cast[1]] }).block).roster[0];
+ok(legacy.look.trunkStyle === 3 && legacy.look.trunkColor >= 1, 'an old wrestler keeps its pants as a style and still gets a colour');
+const packed = W.parse(W.build({ ...P, cast: [Object.assign({}, P.cast[0], { pants: 11, trunks: 21, n64boots: 7, accent: 30, top: 14, beard: 12, n64build: 3, weight: 2 }), P.cast[1]] }).block).roster[0];
+ok(packed.look.trunkStyle === 11 && packed.look.trunkColor === 21 && packed.look.bootColor === 7 && packed.look.accent === 30, 'trunks, boots and accent survive the pack');
+ok(packed.look.shirt === 14 && packed.look.face === 12 && packed.look.build === 3 && packed.look.weight === 2, 'shirt, face, build and weight survive the pack');
+ok(/Singles/.test(W.matchText({ matchType: 0, minutes: 10, rules: { ropeBreak: true, countOut: false, reversals: true, limbDamage: true } })) && /reversals/.test(W.matchText({ matchType: 0, minutes: 10, rules: { reversals: true } })), 'the match reads as plain text');
+
 /* Choosing Nintendo 64 must keep the project on N64 and give it N64 defaults. */
 const T = require('../kit/nrtemplates.js');
 const tpl = T.apply('wrestling', { meta: {}, sprites: { hero: {}, walker: {} } }, { console: 'n64', title: 'N64 Test' });

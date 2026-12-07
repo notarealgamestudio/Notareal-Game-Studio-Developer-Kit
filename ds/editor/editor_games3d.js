@@ -87,11 +87,12 @@ function g3HeroLook() {
         } })));
         return row;
     };
-    return el('details', {}, el('summary', {}, '🧍 Player look: body, clothing and pictures (the hero)'),
+    const heroPanel = el('details', {}, el('summary', {}, '🧍 Player look: body, clothing and pictures (the hero)'),
         el('div', { class: 'row wrap' }, el('label', {}, 'Body ', el('select', { onchange: e => set('body', e.target.value) }, ...NRCloth.BODIES.map(b => { const o = el('option', { value: b.id }, b.name); if (look.body === b.id) o.selected = true; return o; }))),
             el('label', {}, 'Wearing ', el('select', { onchange: e => set('outfit', e.target.value) }, ...NRCloth.KINDS.map(k => { const o = el('option', { value: k.id }, k.name); if (look.outfit === k.id) o.selected = true; return o; }))),
             pic('Clothing picture', 'cloth', look.clothKey, k => set('clothKey', k || undefined)), pic('Face picture', 'faces', look.faceKey, k => set('faceKey', k || undefined))),
         el('p', { class: 'hint' }, 'The hero wears the outfit over the body preset; an uploaded clothing picture sets the chest colours and a face picture replaces the generated face. This is the same Player look the 3D level builder edits, and the same one the browser preview and PC build draw.'));
+    return el('div', {}, heroPanel, typeof faceStudioLevel === 'function' ? faceStudioLevel({ title: '😀 Face tools — the hero and every person in this world' }) : '');
 }
 
 
@@ -152,9 +153,14 @@ async function g3ExportDS(level, title, consoleName) {
         const proj = { arcade: { mode: 'sandbox3d', cfg: { title } }, level3d: level, genre: 'platformer_3d' };
         const res = NRWorld3D.build(proj); res.block = await withAssets(res.block);
         if (consoleName === 'n64' || consoleName === 'psx') {
-            const con = consoleName, out = NRKit.patchROM(await gunzipB64(con === 'n64' ? ROMS.n64_world3d : ROMS.psx_world3d), res.block), nm = title.replace(/\W+/g, '_'), ext = con === 'n64' ? 'z64' : 'exe';
+            const con = consoleName, out = NRKit.patchROM(await gunzipB64(con === 'n64' ? ROMS.n64_world3d : ROMS.psx_world3d), res.block), nm = title.replace(/\W+/g, '_'), ext = con === 'n64' ? 'z64' : 'bin';
+            if (con === 'psx') {
+                /* a PlayStation program is not a Windows program: save the disc an emulator boots */
+                const d = await downloadPsxDisc(out.rom, nm);
+                return notify('Saved ' + d.binName + ' + ' + d.cueName + ' - the same 3D world on PlayStation. Copy both files to roms/PSX on the RG DS Plus and open the .cue in RetroArch (PCSX ReARMed); on a PC use DuckStation. The pair also burns to a CD-R.' + (res.warnings.length ? ' ' + res.warnings[0] : ''));
+            }
             await download(nm + '.' + ext, out.rom, 'application/octet-stream');
-            return notify('Saved ' + nm + '.' + ext + ' - the same 3D world on ' + (con === 'n64' ? 'Nintendo 64' : 'PlayStation') + '.' + (res.warnings.length ? ' ' + res.warnings[0] : ''));
+            return notify('Saved ' + nm + '.' + ext + ' - the same 3D world on Nintendo 64.' + (res.warnings.length ? ' ' + res.warnings[0] : ''));
         }
         const out = NRKit.patchROM(await gunzipB64(ROMS.ds_world3d), res.block), nm = title.replace(/\W+/g, '_');
         await download(nm + '.nds', await withBanner(out.rom), 'application/octet-stream');

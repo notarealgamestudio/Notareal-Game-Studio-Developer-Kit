@@ -3,7 +3,13 @@
    so the DS, PlayStation and N64 3D world engines play your map instead of the built-in one; the in-editor 3D platformer
    (sandbox3d / side3d) builds its world from the same map. Buildings pick a wall skin (windows, glass office, brick...) or
    a picture you upload, and the Enemy tool places any of the six enemy kinds. */
-const L3 = { tool: 'select', undo: [], redo: [], asset: null, w: 10, d: 10, h: 12, axis: 'z', sel: -1, skin: 'plain', eKind: 'walker', look: 'man_blue', carStyle: 'sedan', toolId: 'pistol', power: 'speed', poster: null, roof: null, trash: null, hazard: 'lava' };
+const L3 = { tool: 'select', undo: [], redo: [], asset: null, w: 10, d: 10, h: 12, axis: 'z', sel: -1, skin: 'plain', eKind: 'walker', look: 'man_blue', carStyle: 'sedan', toolId: 'pistol', power: 'speed', poster: null, roof: null, trash: null, hazard: 'lava', modelId: null, modelYaw: 0, modelScale: 1, npcModel: '' };
+/* models built in the 3D sprite builder (characters and objects) that this map can place, and the colour a model
+   gets as a marker on the top-down map */
+function l3Models() { return ((P && P.sprite3d && Array.isArray(P.sprite3d.models)) ? P.sprite3d.models : []).filter(m => m && m.id); }
+function l3ModelById(id) { return l3Models().find(m => m.id === id) || null; }
+function l3ModelColour(m) { if (typeof NRSprite3D !== 'undefined') return NRSprite3D.objectColour(m); const bs = (m && m.blocks) || []; return bs.length ? bs[0].color || [150, 140, 120] : [150, 140, 120]; }
+function l3ModelName(m) { if (!m) return 'missing model'; return m.name + (typeof NRSprite3D !== 'undefined' && NRSprite3D.isObject(m) ? '  ·  object' : '  ·  character'); }
 async function l3Facades() {
     const L = level3dInit(), out = {};
     for (const [k, f] of Object.entries(L.facades || {})) { if (!f || !f.src) continue; try { const tex = NRFacade.fromImage(await imageData(f.src), { size: 64 }); out[k] = tex; if (!Array.isArray(f.col) || f.col.length < 3) f.col = NRFacade.avg(tex); } catch (e) { } }
@@ -35,7 +41,10 @@ async function level3dHeroStyle(cloth, faces) {
 }
 async function level3dPayload() {
     const facades = await l3Facades(), cloth = await l3Cloth(), faces = await l3Faces(), heroStyle = await level3dHeroStyle(cloth, faces);
-    return { level3d: JSON.parse(JSON.stringify(level3dInit())), facades: facades, cloth: cloth, faces: faces, posters: await l3Posters(), heroStyle: heroStyle };
+    /* the map carries every built model by id, so what is placed in the world is drawn by whichever engine plays it */
+    const level = JSON.parse(JSON.stringify(level3dInit()));
+    level.models = typeof NRSprite3D !== 'undefined' ? NRSprite3D.modelsMap(P) : {};
+    return { level3d: level, facades: facades, cloth: cloth, faces: faces, posters: await l3Posters(), heroStyle: heroStyle };
 }
 function level3dInit() { P.level3d = P.level3d || { half: 40, spawn: { x: 0, z: -30 }, yaw: 180, objs: [] }; return P.level3d; }
 async function assetColor(ref, fallback) { try { const im = await imageData(ref); let r = 0, g = 0, b = 0, n = 0; for (let i = 0; i < im.data.length; i += 4) if (im.data[i + 3] > 128) { r += im.data[i]; g += im.data[i + 1]; b += im.data[i + 2]; n++; } return n ? [Math.round(r / n), Math.round(g / n), Math.round(b / n)] : fallback; } catch (e) { return fallback; } }
@@ -62,6 +71,7 @@ async function level3dDraw(cv) {
         if (o.t === 'building' || o.t === 'ramp') { g.fillStyle = col; g.fillRect(X(o.x - o.w / 2), Y(o.z - o.d / 2), o.w * S, o.d * S); g.strokeStyle = o.t === 'ramp' ? '#fff' : '#222'; g.strokeRect(X(o.x - o.w / 2), Y(o.z - o.d / 2), o.w * S, o.d * S); g.fillStyle = '#fff'; g.font = '10px sans-serif'; g.fillText(o.t === 'ramp' ? 'ramp ' + o.h : o.h + 'm', X(o.x - o.w / 2) + 3, Y(o.z - o.d / 2) + 11); }
         else if (o.t === 'prop') { g.fillStyle = col; g.beginPath(); g.arc(X(o.x), Y(o.z), 4, 0, 7); g.fill(); g.fillStyle = '#000'; g.font = '9px sans-serif'; g.fillText(o.id, X(o.x) + 5, Y(o.z) + 3); }
         else if (o.t === 'hazard') { const hw = (o.w || 6) * S, hd = (o.d || 6) * S; g.fillStyle = o.kind === 'water' ? '#2a6ed0' : '#e84218'; g.fillRect(X(o.x) - hw / 2, Y(o.z) - hd / 2, hw, hd); g.strokeStyle = o.kind === 'water' ? '#8fd0ff' : '#ffb040'; g.strokeRect(X(o.x) - hw / 2, Y(o.z) - hd / 2, hw, hd); g.fillStyle = '#fff'; g.font = 'bold 10px sans-serif'; g.fillText(o.kind === 'water' ? 'WATER' : 'LAVA', X(o.x) - 16, Y(o.z) + 4); }
+        else if (o.t === 'model') { const md = l3ModelById(o.model), mc = l3ModelColour(md), nm = md ? md.name : (o.model || 'model'); g.fillStyle = `rgb(${mc[0]},${mc[1]},${mc[2]})`; g.strokeStyle = '#111'; g.lineWidth = 2; g.beginPath(); g.arc(X(o.x), Y(o.z), 7 * Math.min(2, o.scale || 1), 0, 7); g.fill(); g.stroke(); g.lineWidth = 1; g.fillStyle = '#fff'; g.font = '9px sans-serif'; g.fillText(nm, X(o.x) + 8, Y(o.z) + 3); }
         else { const ic = { star: ['#ffd23c', '★'], health: ['#4be04b', '+'], ammo: ['#4b8cff', 'A'], enemy: ['#ff4b4b', 'E'], npc: ['#d4a', 'N'], car: ['#4aa8ff', 'C'], tool: ['#d8d8e0', 'T'], powerup: ['#b04ae8', 'P'] }[o.t]; g.fillStyle = ic[0]; g.beginPath(); g.arc(X(o.x), Y(o.z), 6, 0, 7); g.fill(); g.fillStyle = '#000'; g.font = 'bold 9px sans-serif'; g.fillText(ic[1], X(o.x) - 3, Y(o.z) + 3); }
         if (i === L3.sel) { g.strokeStyle = '#f0f'; g.lineWidth = 2; g.strokeRect(X(o.x) - 8, Y(o.z) - 8, 16, 16); g.lineWidth = 1; }
     });
@@ -192,7 +202,7 @@ function level3dTab(main) {
     if (P.arcade && P.arcade.mode === 'baseball') return baseballDesignTab(main);
     const L = level3dInit(), box = el('div', { class: 'pane' }), cv = el('canvas', { width: 640, height: 640, style: 'width:100%;max-width:640px;border:1px solid #444;border-radius:6px;cursor:crosshair;image-rendering:pixelated' });
     box.append(el('h2', {}, '🏙 3D level builder'), el('p', { class: 'hint' }, 'Build the map for the 3D game types (open world, war, RPG world) on any console that has a 3D engine: DS, PlayStation, N64, and the in-editor 3D platformer on PC. Pick a tool, click the map. Buildings take their colour from your Asset library and can wear any of 24 wall looks (16 building exteriors and 8 wallpapers) or a picture you upload, hang one of 8 posters (or your own poster picture) on the side facing the spawn, and wear one of 7 roof covers; the Enemy tool places any of six enemy kinds with different abilities. The Person tool places a man or a woman you can rename, change from male to female, give another look, job and line; the Car tool places one of eight cars you can drive; the Tool tool places guns and trampolines; and the Power-up tool places a pickup with the ability you choose.'));
-    const tools = [['select', '↖ Select / move'], ['building', '🏢 Building'], ['prop', '🌳 Prop'], ['ramp', '⛰ Ramp'], ['hazard', '🌋 Hazard'], ['star', '★ Star'], ['health', '+ Health'], ['ammo', 'Ammo'], ['enemy', 'Enemy'], ['npc', '🧑 Person'], ['car', '🚗 Car'], ['tool', '🔧 Tool'], ['powerup', '⚡ Power-up'], ['spawn', 'S Spawn'], ['erase', '🗑 Erase']];
+    const tools = [['select', '↖ Select / move'], ['building', '🏢 Building'], ['prop', '🌳 Prop'], ['model', '🧱 Built model'], ['ramp', '⛰ Ramp'], ['hazard', '🌋 Hazard'], ['star', '★ Star'], ['health', '+ Health'], ['ammo', 'Ammo'], ['enemy', 'Enemy'], ['npc', '🧑 Person'], ['car', '🚗 Car'], ['tool', '🔧 Tool'], ['powerup', '⚡ Power-up'], ['spawn', 'S Spawn'], ['erase', '🗑 Erase']];
     const bAssets = assetList('building'), pAssets = assetList('prop').filter(a => a.id.replace('prop_', '') in { tree: 1, pine: 1, bush: 1, rock: 1, crate: 1, barrel: 1, bench: 1, lamp: 1, sign: 1, car: 1, fence: 1, cone: 1, hydrant: 1, trash_can: 1, rail: 1, chest: 1, torch: 1 });
     if (!L3.asset) L3.asset = bAssets[0] ? bAssets[0].id : null;
     /* wall looks: the procedural skins from NRFacade plus every picture the user uploaded (stored as a data URL in P.level3d.facades) */
@@ -348,6 +358,21 @@ function level3dTab(main) {
         roofStrip(L3.roof, v => { L3.roof = v; renderAll(); }),
         el('p', { class: 'hint' }, 'Each picture in a strip is that look drawn by the same code the game uses: click one to wear it. Exterior walls, wallpaper, posters and roofs all show in the in-editor 3D platformer and the PC export; the DS / PlayStation / N64 ROMs are prebuilt without wall textures and paint the average colour of an uploaded picture instead. A poster hangs on the side of the building that faces the map\u2019s spawn.'));
     if (L3.tool === 'prop') opts.append(opt(pAssets, L3.asset));
+    /* the built-model tool: every character and object made in the 3D sprite builder can be placed in the map. The
+       object stands where it is clicked; the whole model list is one picker so a crate, a tree or a whole character
+       is placed the same way. */
+    const builtModels = l3Models();
+    if (!builtModels.some(m => m.id === L3.modelId)) L3.modelId = builtModels[0] ? builtModels[0].id : null;
+    const builderBtn = (label) => el('button', { class: 'alt', onclick: () => { tab = 'sprite3d'; navGrp = 'Assets'; renderAll(); } }, label || '🧱 Open the 3D sprite / object builder');
+    const modelPicker = (cur, onpick) => el('select', { onchange: e => onpick(e.target.value) }, ...builtModels.map(m => optOf(m.id, l3ModelName(m), cur || '')));
+    const yawInput = (cur, onpick) => el('label', {}, 'Faces ', el('input', { type: 'number', min: 0, max: 359, step: 15, value: Math.round((cur || 0) * 180 / Math.PI), style: 'width:60px', onchange: e => onpick((+e.target.value || 0) * Math.PI / 180) }));
+    const scaleInput = (cur, onpick) => el('label', {}, 'Size ', el('input', { type: 'number', min: .2, max: 4, step: .1, value: cur == null ? 1 : cur, style: 'width:58px', onchange: e => onpick(Math.max(.2, Math.min(4, +e.target.value || 1))) }));
+    if (L3.tool === 'model') {
+        if (!builtModels.length) opts.append(el('p', { class: 'hint' }, 'Nothing built yet. The 3D sprite / object builder makes a character on a skeleton you draw, or a world object (crate, barrel, chest, tree, rock, street lamp, sign, fence, torch) block by block; whatever you build appears in this list and can be placed here.'), builderBtn());
+        else opts.append(el('span', { class: 'hint' }, 'Model '), modelPicker(L3.modelId, v => { L3.modelId = v; renderAll(); }),
+            yawInput(L3.modelYaw, v => { L3.modelYaw = v; }), scaleInput(L3.modelScale, v => { L3.modelScale = v; }), builderBtn(),
+            el('p', { class: 'hint' }, 'Click the map to put the model there. It is drawn by the in-editor 3D platformer and the PC build; the prebuilt DS / PlayStation / N64 ROMs skip custom block models. Objects stand still; a built character stands where placed. Move, turn, resize or delete it with the Select tool; a Person can also wear a built character as its look.'));
+    }
     if (L3.tool === 'hazard') opts.append(el('label', {}, 'Kind ', el('select', { onchange: e => { L3.hazard = e.target.value; } }, ...['lava', 'water'].map(v => { const o = el('option', { value: v }, v === 'lava' ? 'Lava (2 damage)' : 'Water (1 damage)'); if (L3.hazard === v) o.selected = true; return o; }))), sz('w', 'Width m', 2, 40), sz('d', 'Depth m', 2, 40), el('p', { class: 'hint' }, 'Visible in the in-editor 3D game and the PC / Xbox build. Lava hurts; water is a visible hazard too. Place it on the ground so it can be seen; the editor and the engine draw it above the floor.'));
     if (L3.tool === 'enemy') opts.append(enemyPicker(L3.eKind, v => { L3.eKind = v; renderAll(); }), enemyAbout(L3.eKind));
     if (L3.tool === 'npc') opts.append(castPicker(L3.look, v => { L3.look = v; renderAll(); }), castAbout(L3.look), el('p', { class: 'hint' }, 'Every person can be renamed, changed from male to female, given another look or job, and given his or her own line: click one with the Select tool, or place it and select it.'));
@@ -371,6 +396,8 @@ function level3dTab(main) {
             el('label', {}, 'Name ', el('input', { type: 'text', maxlength: 18, value: o.name || '', placeholder: SBX.castInfo(o.look).name, style: 'width:120px', onchange: e => { l3snap(); o.name = e.target.value.slice(0, 18); dirty = true; } })),
             el('label', {}, 'Sex ', el('select', { onchange: e => { l3snap(); o.sex = e.target.value; dirty = true; renderAll(); } }, ...['m', 'f'].map(v => { const op = el('option', { value: v }, v === 'f' ? 'Female' : 'Male'); if ((o.sex || SBX.castInfo(o.look).sex) === v) op.selected = true; return op; }))),
             rolePicker(o.role || SBX.castInfo(o.look).role, v => { l3snap(); o.role = v; dirty = true; }),
+            el('label', { title: 'Draw this person with a character you built instead of the preset look' }, 'Built model ', el('select', { onchange: e => { l3snap(); o.model = e.target.value || undefined; dirty = true; renderAll(); } },
+                el('option', { value: '' }, '— the person’s own look —'), ...builtModels.filter(m => !(typeof NRSprite3D !== 'undefined' && NRSprite3D.isObject(m))).map(m => optOf(m.id, m.name, o.model || '')))),
             el('label', {}, 'Line ', el('input', { type: 'text', maxlength: 40, value: o.line || '', placeholder: SBX.castInfo(o.look).line, style: 'width:180px', onchange: e => { l3snap(); o.line = e.target.value.slice(0, 40); dirty = true; } })), castAbout(o.look),
             bodyPicker(o.body, v => { l3snap(); o.body = v; dirty = true; renderAll(); }), bodyAbout(o.body),
             clothPicker(o.outfit, v => { l3snap(); o.outfit = v; dirty = true; renderAll(); }), clothAbout(o.outfit),
@@ -378,6 +405,9 @@ function level3dTab(main) {
             charPic('Face picture', 'faces', o.faceKey, k => { l3snap(); o.faceKey = k || undefined; dirty = true; renderAll(); }));
         if (o.t === 'car') selbox.append(carPicker(o.style, v => { l3snap(); o.style = v; o.col = SBX.carInfo(v).body; dirty = true; renderAll(); }),
             el('label', {}, 'Faces ', el('input', { type: 'number', min: 0, max: 359, step: 15, value: Math.round(((o.yaw || 0) * 180 / Math.PI) % 360), style: 'width:60px', onchange: e => { l3snap(); o.yaw = (+e.target.value || 0) * Math.PI / 180; dirty = true; level3dDraw(cv); } })), carAbout(o.style));
+        if (o.t === 'model') selbox.append(el('span', { class: 'hint' }, 'Model '), builtModels.length ? modelPicker(o.model, v => { l3snap(); o.model = v; dirty = true; renderAll(); }) : builderBtn(),
+            yawInput(o.yaw, v => { l3snap(); o.yaw = v; dirty = true; level3dDraw(cv); }), scaleInput(o.scale, v => { l3snap(); o.scale = v; dirty = true; level3dDraw(cv); }),
+            el('span', { class: 'hint' }, 'Built in the 3D sprite builder; drawn by the in-editor 3D game and the PC build.'));
         if (o.t === 'tool') selbox.append(toolPicker(o.tool, v => { l3snap(); o.tool = v; dirty = true; renderAll(); }), toolAbout(o.tool));
         if (o.t === 'powerup') selbox.append(powerPicker(o.power, v => { l3snap(); o.power = v; dirty = true; renderAll(); }), powerAbout(o.power));
         selbox.append(el('button', { class: 'alt', onclick: () => { l3snap(); const c = JSON.parse(JSON.stringify(o)); c.x += 3; c.z += 3; L.objs.push(c); L3.sel = L.objs.length - 1; dirty = true; renderAll(); } }, 'Duplicate'), el('button', { class: 'alt', onclick: () => { l3snap(); L.objs.splice(L3.sel, 1); L3.sel = -1; dirty = true; renderAll(); } }, '🗑 Delete')); };
@@ -385,8 +415,10 @@ function level3dTab(main) {
     fillSel();
     L3.refresh = () => { fillSel(); level3dDraw(cv); };
     box.append(bar, opts, undoBar);
-    box.append(el('div', { class: 'row wrap' }, el('button', { class: 'go', onclick: () => { if (PV && PV.cv && PV.cv.scrollIntoView) PV.cv.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, '🎨 Edit a wall / person in the picture'), el('button', { class: 'alt', onclick: l3PvChars }, '🧍 Character editor')));
+    box.append(el('div', { class: 'row wrap' }, el('button', { class: 'go', onclick: () => { if (PV && PV.cv && PV.cv.scrollIntoView) PV.cv.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, '🎨 Edit a wall / person in the picture'), el('button', { class: 'alt', onclick: l3PvChars }, '🧍 Character editor'), builderBtn('🧱 3D sprite / object builder')));
     const hl = heroLook(); if (hl) box.append(hl);
+    /* the ICW / Tony Soprano face tools, on this world's own tab: the hero and every person placed here */
+    if (typeof faceStudioLevel === 'function' && P.level3d) { const fl = faceStudioLevel(); if (fl) box.append(fl); }
     const dl = driveLook(); if (dl) box.append(dl);
     box.append(selbox, cv, el('div', { class: 'row wrap' }, el('label', {}, 'Map half-size m ', el('input', { type: 'number', min: 20, max: 120, value: L.half, style: 'width:60px', onchange: e => { L.half = Math.max(20, Math.min(120, +e.target.value)); dirty = true; renderAll(); } })),
         el('button', { class: 'alt', onclick: async () => { await level3dSample(); renderAll(); } }, 'Start from a sample town'), el('button', { class: 'alt', onclick: () => { L.objs = []; dirty = true; renderAll(); } }, 'Clear map'),
@@ -399,6 +431,7 @@ function level3dTab(main) {
         else if (L3.tool === 'erase') { let bi = -1, bd = 1e9; L.objs.forEach((o, i) => { const d = Math.hypot(o.x - x, o.z - z) - (o.w || 1) / 2; if (d < bd) { bd = d; bi = i; } }); if (bi >= 0 && bd < 4) L.objs.splice(bi, 1); }
         else if (L3.tool === 'building') { const a = bAssets.find(q => q.id === L3.asset); L.objs.push({ t: 'building', id: L3.asset, x, z, w: L3.w, d: L3.d, h: L3.h, skin: L3.skin, poster: L3.poster || undefined, roof: L3.roof || undefined, col: a ? await assetColor(a.ref, [150, 120, 100]) : [150, 120, 100] }); }
         else if (L3.tool === 'prop') { const a = pAssets.find(q => q.id === L3.asset); L.objs.push({ t: 'prop', id: (L3.asset || 'prop_crate').replace('prop_', ''), x, z, col: a ? await assetColor(a.ref, [150, 120, 100]) : [150, 120, 100] }); }
+        else if (L3.tool === 'model') { if (!L3.modelId) { notify('Build a character or object in the 3D sprite builder first.'); } else L.objs.push({ t: 'model', model: L3.modelId, x, z, yaw: L3.modelYaw || 0, scale: L3.modelScale == null ? 1 : L3.modelScale }); }
         else if (L3.tool === 'ramp') L.objs.push({ t: 'ramp', x, z, w: L3.w, d: L3.d, h: L3.h, axis: L3.axis, col: [160, 120, 70] });
         else if (L3.tool === 'hazard') L.objs.push({ t: 'hazard', kind: L3.hazard, x, z, w: L3.w, d: L3.d });
         else if (L3.tool === 'enemy') L.objs.push({ t: 'enemy', x, z, kind: L3.eKind });

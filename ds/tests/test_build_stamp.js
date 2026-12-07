@@ -44,5 +44,19 @@ else {
         ok(pb === b, name + ' carries the same build stamp as ds/dist/notareal_studio.html (' + pb + ' vs ' + b + '): refresh the packaged copies from the fresh build, never by hand (docs/HANDOFF.md §4b)');
     });
 }
+/* The shipped page must have been built from the kit and editor sources that are in this checkout. build_editor.py
+ * writes NR_SRC_HASH (a sha256 prefix over every kit and editor .js it bundles, minus the four node-only modules) and
+ * this recomputes it the same way. ds/dist is gitignored, so the dist comparison above can never catch a stale page in
+ * CI: the page shipped a 16:46 build against 21:58 sources once, and again after the vert-ramp fix, with every test
+ * passing because the tests load the sources, not the page. */
+const crypto = require('crypto'), NODE_ONLY = new Set(['kit/nremu.js', 'kit/nrscan.js', 'kit/nrselflearn.js', 'kit/nrworkspace.js']);
+const abs = rel => path.join(root, rel), srcFiles = [];
+for (const d of ['kit', 'kit/vendor', 'editor']) for (const n of fs.readdirSync(abs(d))) if (/\.js$/.test(n)) srcFiles.push(d + '/' + n);
+const srcHash = (() => { const h = crypto.createHash('sha256'); for (const f of srcFiles.sort()) if (!NODE_ONLY.has(f)) h.update(fs.readFileSync(abs(f))); return h.digest('hex').slice(0, 16); })();
+for (const [name, src] of copies.concat(dist ? [['dist/notareal_studio.html', dist]] : [])) {
+    if (!src) continue;
+    const h = stamp(src, 'NR_SRC_HASH');
+    ok(h === srcHash, name + ' was built from these sources: NR_SRC_HASH ' + h + ' vs ' + srcHash + '. Rebuild with `python3 editor/build_editor.py`, copy the page to launcher/studio.html, and rebuild launcher/desktop/launcher.cjs');
+}
 console.log(`\nbuild stamp: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

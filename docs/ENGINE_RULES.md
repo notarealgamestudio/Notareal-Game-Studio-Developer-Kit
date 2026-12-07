@@ -301,16 +301,78 @@ a foreign kind, an old version, a damaged build and a checksum mismatch, each wi
 
 ### Where the bytes go
 `NRCell.build(project)` writes a `CELL` section (48 bytes: version, part count, colour, pattern, goal,
-canEvolveAt, algae/prey/predator counts, drain x100, 8 part ids, 15-byte name) into an `NRGDATA1` block.
+canEvolveAt, algae/prey/predator counts, drain x100, 8 part ids, 15-byte name, mode in byte 35) into an
+`NRGDATA1` block.
 `NRCell.pack` alone returns just the section. The C side is `engine/godsim/source/cell.c` (no DS headers,
 host-tested): the same table, caps, diet threshold, damage, cooldowns, mutation values, pack/unpack and the
 48-byte save record. `main.c` reads `CELL`, and only when the block has no `GSDT` - so the twelve-era ROM is
 never interpreted as a campaign.
 
+### Three life modes (`cell.c` modes, `cellmodes.h`)
+Stage I is not one game: the mode is chosen in the editor and packed in the CELL section's byte 35, and the DS
+engine now plays all three.
+
+- **CELL** (0): the tide pool above, six levels from the tide pool to the Leviathan.
+- **NUDIBRANCH** (2): same six levels, but every meal is a body plan. Algae grant photosynthesis (energy
+  regenerates), and devouring a fish, crab, starfish, urchin, jelly or giant keeps its ability for the rest of
+  the run: fast fin (+0.24 speed), crab shell (+0.18 armour), starfish regeneration (1 health every 14 frames),
+  urchin spines, jelly shock and giant size. Abilities persist across the six levels and through the workshop,
+  and the body can grow to 26 px, past the cell's cap. They are not in the 48-byte save, so a reboot restarts
+  the body collection; the campaign position is kept.
+- **HUMANOID** (1): one life instead of six levels. Sperm race (eight rivals swim to the egg; touch rivals to
+  absorb their ability), womb (five nutrients), then a 384x288 creature world where food is eaten to grow up.
+  Clearing it shows the ending card and goes straight to the Stage I ending, so the hand-off carries the
+  humanoid's body as a **biped** rather than reading its parts.
+
+The mode's numbers are portable C (`cell_mode_name`, `cell_body_ability`, `cell_abilities_apply`,
+`cell_radius_mode_x10`, `cell_photosynthesis`, `cell_regeneration`, `cell_humanoid_next`), so `test_cell_c.c`
+holds them without a DS. `cell_pack`/`cell_unpack` round-trip the mode, and an old section with a zero byte
+still loads as CELL. The humanoid screens and nudibranch drawing live in `cellmodes.h`/`cellgame.h`.
+
+### Stages II-V: the evolution campaign (`engine/godsim/source/spore.c`, `kit/nrspore.js`)
+Stages II-V are one `SPOR` section carrying all four stages, read by the same god-sim ROM that plays Stage I.
+A stage is a map of up to 16 places joined by two-way roads, up to 16 contacts (at most one per place) and up
+to 8 replies each. Reply labels are capped at 28 characters and replies and greetings at 96, because that is
+what the 256 px DS screens fit. Every string is a fixed NUL-padded ASCII field, so the DS points into the
+section and never allocates.
+
+The rules are the kit's rules: travel follows a road and refuses a locked place until a reply unlocks it; a
+reply moves trust by its amount, clamped to -50..100; an ally reply recruits only at or above the contact's
+`allyAt`; enough allies clear the stage, and `ADVANCE` moves to the next one (the fourth reports the campaign
+complete). The 256-byte save record keeps the current stage, and every stage's place, visited/unlocked bits,
+trust and allies, with an FNV-1a checksum; a save from another build is refused.
+
+Caps and record sizes live in `spore.h` and are asserted from both sides: `test_spore_rom.js` compiles
+`spore_dump.c` against `spore.c`, packs the default and an edited project with `kit/nrspore.js`, and compares
+every field (42 checks); `test_spore_c.c` proves the rules, the refusals and the save record (64 checks). The
+section is 16 bytes plus four stage blobs; the default project is about 18 KB, well inside the 64 KB block.
+
+### Stage I -> Stage II: the cleared cell becomes the creature (`engine/godsim/source/evolve.c`)
+The creature you start with is the cell you cleared, not a stock sprite. `evolve_from_cell()` in `evolve.c`
+reads a `CellBuild` and fills a `SporeLook`: the cell's name (up to 15 characters), its palette colour from
+`CELL_COLORS` (the same eight RGB values as `kit/nrcell.js` `PALETTE`), and a body plan from its parts - jaw,
+toxin, electric organ, shell or spikes make a **brute**; antenna or eyespot without a weapon make a **bird**;
+everything else stays a **quadruped**. The same mapping exists once in `kit/nrspore.js`
+(`NRSpore.fromCell`), so the editor preview and the DS cannot disagree.
+
+The five-byte stage header carries the starting creature: a 16-byte player name at offset 36 and the carried
+colour and body at 52..55 (the header is 56 bytes; places start at 56). `spore_reset` derives the look from
+stage data, `spore_carry_look` replaces it, and the 256-byte save keeps it at 232..251, so a handed-off run
+survives a reboot. In a block with both `CELL` and `SPOR`, the Stage I ending offers **CONTINUE: STAGE II**:
+`spore_begin_from_cell()` derives the look from `ccfg.build`, resets CREATURE, saves to the separate `.sp2`
+slot and switches screens; the title also offers Stage II again after a reboot. Stage II saves live in `.sp2`
+so Stage I's 48-byte `.sav` record is never overwritten.
+
+`test_evolution_handoff.js` (58 checks) compiles `evolve.c` with `evolve_dump.c` and compares it with
+`NRSpore.fromCell` on real `CELL` bytes for eight builds, proves the carry is idempotent and only re-applies
+when the cell's build changes, and unpacks a carried `SPOR` section with the C reader to check the name,
+colour and body reached the engine. `test_evolve_c.c` adds 22 host checks of the mapping alone.
+
 ### Not built
-No evolution between stages, no stages II-V, no campaign map, no attach-point dragging on the DS, no renaming
-on the DS, no editor tab, no per-stage handicaps. The DS drawing, touch and `.sav` path are source only until
-a BlocksDS build runs; see `docs/COSMOS_KEEPER_M1.md`.
+No mutation between Stages II-V beyond the `ADVANCE` hand-off, no attach-point dragging on the DS, no renaming
+on the DS, no per-stage handicaps, no editor tab for the 3D creature models, and no rebuilt ROM:
+`engine/godsim/nr_godsim.nds` predates `spore.c`/`evolve.c`, so the DS drawing, touch, hand-off screen and
+save path are source only until a BlocksDS build and an emulator run. See `docs/COSMOS_KEEPER_M1.md`.
 
 ## Memphis Sigil: the music studio (`ds/engine/sigil`, `kit/nrsigil.js`)
 

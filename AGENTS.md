@@ -34,6 +34,10 @@ These rules come from the owner and stay in force for every session.
 - Console engines are C and their ROMs are prebuilt. This machine has no BlocksDS / ARM toolchain, so engine-code changes
   cannot be rebuilt into working `.nds`/`.gb` files here; data-only changes (sections the engine already reads) can ship.
   Say which kind a change is instead of implying a ROM was rebuilt.
+- **The owner tests every build on an Anbernic RG DS Plus** (RK3568, Linux, RetroArch and DraStic). Write on-screen
+  hints for that device: which `roms/` folder (`roms/NDS`, `roms/N64`, `roms/SFC`, `roms/PSX`, `roms/GB`, `roms/GBA`) and
+  which core opens it. PlayStation builds are a `.bin` + `.cue` pair opened by the `.cue`; never ship or point at a bare
+  PS-EXE, and never tell the owner to install a program the handheld does not have (DuckStation, ePSXe, a Windows `.exe`).
 - Keep the editor bundle complete: every browser-safe module in `ds/kit/` must be listed in `ds/editor/build_editor.py`
   (`ds/tests/test_kit.js` guards this). Node-only modules stay out: `nremu.js`, `nrscan.js`, `nrselflearn.js`,
   `nrworkspace.js`.

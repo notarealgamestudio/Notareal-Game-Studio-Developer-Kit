@@ -15,7 +15,7 @@ const OBJ = [
 const CONSOLES = [
     { id: 'ds', name: 'Nintendo DS', ready: true, note: 'Plays on the RG DS Plus (DraStic) and DS flash carts' },
     { id: 'snes', name: 'Super Nintendo', ready: true, note: 'SNES side-scroller engine: SPC700 music, 4bpp art in 8 palettes; plays in Snes9x / on a flash cart' },
-    { id: 'psx', name: 'PlayStation', ready: true, note: 'Platformer (2D engine) with sound, exported as a PS-EXE: runs on emulators (DuckStation, PCSX) and PS1 loaders. 3D engine: Domino Run' },
+    { id: 'psx', name: 'PlayStation', ready: true, note: 'Platformer (2D engine) with sound, exported as a .bin + .cue disc: open the .cue in RetroArch (RG DS Plus: roms/PSX), in DuckStation on a PC, or on a real PS1. 3D engine: Domino Run' },
     { id: 'gbc', name: 'Game Boy Color', ready: true, note: 'Platformer ROM: colour art, levels, enemies, coins. No sound yet. Also plays on a plain Game Boy' },
     { id: 'gb', name: 'Game Boy', ready: true, note: 'Platformer ROM in 4 shades of green/grey. No sound yet' },
     { id: 'gba', name: 'Game Boy Advance', ready: true, note: 'Platformer ROM with 16-colour art, sound, cutscenes' }, { id: 'n64', name: 'Nintendo 64', ready: true, note: 'Platformer, 3D worlds and the AKI-inspired Wrestling 64 engine: .z64 ROMs for emulators and flash carts' },
@@ -102,10 +102,10 @@ function setProject(p) {
 /* ------------------------------------------------------------------ shell */
 /* ---- grouped navigation (Master Plan panels): Project / World / Assets / Studio (only the tools of this game type) / Test / Research */
 const NAV_GROUPS = [['Game', ['templates', 'builder', 'kit', 'identity', 'settings', 'recipes', 'presets', 'fit', 'build', 'engines']], ['Timeline', ['timeline', 'scenes', 'story', 'touch']],
-    ['Game types', ['level', 'world', 'fight', 'wrestling', 'cruise', 'moonlight', 'dsgame', 'arcade', 'color', 'puzzle', 'bracelet', 'sigil', 'godsim', 'evolution', 'frontier', 'berea', 'mhgb']], ['Assets', ['assets', 'paint', 'sprite3d', 'level3d', 'chars', 'art', 'gfx', 'music', 'sound']], ['Test', ['emu', 'fix']], ['Research', ['tech', 'lab']], ['Advanced', ['advanced']], ['About', ['about']]];
+    ['Game types', ['level', 'world', 'fight', 'wrestling', 'cruise', 'richmond', 'moonlight', 'getaway', 'dsgame', 'arcade', 'color', 'puzzle', 'bracelet', 'sigil', 'godsim', 'evolution', 'frontier', 'berea', 'mhgb']], ['Assets', ['assets', 'paint', 'sprite3d', 'level3d', 'chars', 'art', 'gfx', 'music', 'sound']], ['Test', ['emu', 'fix']], ['Research', ['tech', 'lab']], ['Advanced', ['advanced']], ['About', ['about']]];
 /* the names players use, not the names of the games we built them for */
 const NAV_LABELS = { identity: '🪪 Identity', color: '🖍 Coloring book', recipes: '🧪 Recipes', presets: '🎨 Style lab', about: 'ℹ About', advanced: '🛠 Advanced', templates: '📦 Templates', builder: '✨ Make me a game', settings: '⚙ Game settings', fit: '🎯 Console fit', build: '🔨 Build & export', engines: '⚙ Engines', kit: '🧰 Engine kits', timeline: '🧭 Timeline', scenes: '🎬 Cutscene builder', story: '🎬 Cutscenes & banner', touch: '📱 DS bottom screen',
-    level: '🏃 Platformer', world: '🌍 RPG & open world', fight: '👊 Fighting (2D)', wrestling: '🤼 Wrestling (3D)', cruise: '🏎 Cruise 64 (3D racer)', moonlight: '🌙 Moonlight Holler DS (3D farm)', dsgame: '🎮 DS game settings', arcade: '🕹 Minigames (shooters, racing, sports & sims)', puzzle: '🧩 Puzzle & match-3', bracelet: '📿 Arrange (bracelets)', sigil: '🎚 Rhythm & music maker', godsim: '🌌 God sim', evolution: '🧬 Evolution stages', mhgb: '🌙 Farm & life sim (GBC)', berea: '☢ Wasteland RPG tools', frontier: '🤠 Western shooter',
+    level: '🏃 Platformer', world: '🌍 RPG & open world', fight: '👊 Fighting (2D)', wrestling: '🤼 Wrestling (3D)', cruise: '🏎 Cruise 64 (3D racer)', richmond: '🚗 Richmond 64 (3D getaway)',     moonlight: '🌙 Moonlight Holler DS (3D farm)', getaway: '🌆 Getaway Valley (open world)', dsgame: '🎮 DS game settings', arcade: '🕹 Minigames (shooters, racing, sports & sims)', puzzle: '🧩 Puzzle & match-3', bracelet: '📿 Arrange (bracelets)', sigil: '🎚 Rhythm & music maker', godsim: '🌌 God sim', evolution: '🧬 Evolution stages', mhgb: '🌙 Farm & life sim (GBC)', berea: '☢ Wasteland RPG tools', frontier: '🤠 Western shooter',
     assets: '🧰 Asset library', paint: '🖌 Paint studio', sprite3d: '🧱 3D sprite builder', level3d: '🏙 Level / content builder', chars: '🧍 Characters', art: '🎨 Art', gfx: '🖼 Graphics', music: '🎵 Music', sound: '🔊 Sounds', fix: '🩺 Fix it', emu: '🕹 Console bench', tech: '📚 Technique library', lab: '🔬 Research lab' };
 function studioTabs() {
     if (!P) return ['arcade', 'puzzle', 'fight', 'sigil']; const g = String(P.genre || ''), out = [];
@@ -113,8 +113,10 @@ function studioTabs() {
     if (P.puzzle || /puzzle|match|minigame/.test(g)) out.push('puzzle');
     if (P.wrestle || /wrestling/.test(g)) out.push('wrestling');
     if (P.moonlight) out.push('moonlight');
+    if (P.getaway) out.push('getaway');
     if (P.dsgame) out.push('dsgame');
     if (P.race && P.race.n64) out.push('cruise');
+    if (P.richmond64) out.push('richmond');
     else if (P.fight || /fight|brawl|versus/.test(g)) out.push('fight');
     if (P.sigil || /music_maker|music/.test(g)) out.push('sigil');
     if (P.bracelet) out.push('bracelet');
@@ -139,8 +141,11 @@ function navGroups() {
 }
 let navGrp = 'Game', navLock = false;
 const GENRE3D = /platformer_3d|open_world|sidescroller_3d|sandbox|shooter_tps|military|warfare|crafting|life3d|survival_rpg/;
+/* the browser 3D engines that wear a built character model (a level world, the war game, the wasteland RPG and the
+   store sim) each get the 3D sprite builder, the Built model tool and the level builder in their navigation */
+const MODE3D = /^(sandbox3d|side3d|warfare3d|rpg3d|store3d)$/;
 /* a project's own game type is named for what it is (a 3D platformer is "3D Platformer", not "Minigames"), and a 3D project never opens the 2D tile editor */
-function projectIs3D() { return !!(P && (P.level3d || GENRE3D.test(String(P.genre || ''))) && !(P.levels && P.levels.length && !P.level3d)); }
+function projectIs3D() { return !!(P && (P.level3d || GENRE3D.test(String(P.genre || '')) || MODE3D.test(String((P.arcade && P.arcade.mode) || ''))) && !(P.levels && P.levels.length && !P.level3d)); }
 function tabLabel(t, base) {
     if (!P) return base; const g = String(P.genre || '');
     if (t === 'arcade' && /platformer_3d/.test(g)) return '🧊 3D Platformer';
@@ -152,9 +157,9 @@ function tabLabel(t, base) {
     if (t === 'level' && typeof NRScope !== 'undefined' && NRScope.levelLabel(P)) return NRScope.levelLabel(P);
     return base; }
 function navTabs(tabs) { return tabs.filter(t => (t !== 'touch' || !P || P.console === 'ds') && !(t === 'level' && projectIs3D() && tab !== 'level') && (t === tab || advOn() || !P || NRScope.show(P, t))).concat(projectIs3D() && tabs.includes('arcade') && !tabs.includes('level3d') ? ['level3d', 'chars', 'sprite3d'].filter(x => !tabs.includes(x) && (!P || NRScope.show(P, x) || advOn())) : []); }   /* the bottom-screen editor only exists for Nintendo DS games */
-window.NR_TABS_OK = id => ['kit','identity','assets','paint','sprite3d','level3d','level','chars','art','music','sigil','bracelet','godsim','evolution','berea','frontier','build','engines','mon','mhgb','sound','touch','world','gfx','fight','wrestling','cruise','moonlight','dsgame','puzzle','arcade','templates','builder','fit','story','scenes','emu','timeline','color','recipes','presets','about','advanced','settings','tech','fix','lab'].indexOf(id) >= 0;
+window.NR_TABS_OK = id => ['kit','identity','assets','paint','sprite3d','level3d','level','chars','art','music','sigil','bracelet','godsim','evolution','berea','frontier','build','engines','mon','mhgb','sound','touch','world','gfx','fight','wrestling','cruise','richmond','moonlight','getaway','dsgame','puzzle','arcade','templates','builder','fit','story','scenes','emu','timeline','color','recipes','presets','about','advanced','settings','tech','fix','lab'].indexOf(id) >= 0;
 /* tabs that are lists, research or tools rather than a game with options: no live example on those */
-const PV_NO_PREVIEW = { moonlight: 1, dsgame: 1, about: 1, tech: 1, lab: 1, advanced: 1, templates: 1, builder: 1, fix: 1, recipes: 1, build: 1, engines: 1, kit: 1, fit: 1, sprite3d: 1, evolution: 1 };
+const PV_NO_PREVIEW = { richmond: 1, moonlight: 1, dsgame: 1, about: 1, tech: 1, lab: 1, advanced: 1, templates: 1, builder: 1, fix: 1, recipes: 1, build: 1, engines: 1, kit: 1, fit: 1, sprite3d: 1, evolution: 1 };
 function renderAll() {
     if (P && tab === 'level' && projectIs3D()) tab = 'arcade';   /* a 3D project has no 2D tile level: open its own 3D game tab */
     navGroups();
@@ -162,7 +167,7 @@ function renderAll() {
     $$('.tabbtn').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     const main = $('#main'); main.innerHTML = '';
     if (!P) { main.append(welcome()); return; }
-    const TABS = { kit: kitTab, mon: monTab, identity: identityTab, mhgb: mhgbTab, assets: assetsTab, paint: paintTab, sprite3d: sprite3dTab, level3d: level3dTab, level: levelTab, chars: charsTab, art: artTab, music: musicTab, sigil: sigilTab, bracelet: braceletTab, godsim: godsimTab, evolution: evolutionTab, berea: bereaTab, frontier: frontierTab, build: buildPanel, engines: enginesTab, sound: soundTab, touch: touchTab, world: worldTab, gfx: gfxTab, fight: fightTab, wrestling: wrestlingTab, cruise: cruiseTab, moonlight: moonlightTab, dsgame: dsgameTab, puzzle: puzzleTab, arcade: arcadeTab, presets: presetsTab, templates: templatesTab, builder: builderTab, fit: fitTab, story: storyTab, scenes: scenesTab, emu: emuTab, timeline: timelineTab, color: colorTab, recipes: recipesTab, about: aboutTab, advanced: advancedTab, settings: settingsTab, tech: techTab, fix: fixTab, lab: labTab };
+    const TABS = { kit: kitTab, mon: monTab, identity: identityTab, mhgb: mhgbTab, assets: assetsTab, paint: paintTab, sprite3d: sprite3dTab, level3d: level3dTab, level: levelTab, chars: charsTab, art: artTab, music: musicTab, sigil: sigilTab, bracelet: braceletTab, godsim: godsimTab, evolution: evolutionTab, berea: bereaTab, frontier: frontierTab, build: buildPanel, engines: enginesTab, sound: soundTab, touch: touchTab, world: worldTab, gfx: gfxTab, fight: fightTab, wrestling: wrestlingTab, cruise: cruiseTab, richmond: richmondTab, moonlight: moonlightTab, getaway: getawayTab, dsgame: dsgameTab, puzzle: puzzleTab, arcade: arcadeTab, presets: presetsTab, templates: templatesTab, builder: builderTab, fit: fitTab, story: storyTab, scenes: scenesTab, emu: emuTab, timeline: timelineTab, color: colorTab, recipes: recipesTab, about: aboutTab, advanced: advancedTab, settings: settingsTab, tech: techTab, fix: fixTab, lab: labTab };
     if (typeof TABS[tab] !== 'function') tab = 'level3d';
     TABS[tab](main);
     /* every customisation tab opens with a live example of the game, so a setting is seen instead of guessed */
@@ -345,7 +350,7 @@ function charsTab(main) {
     const cur = el('div', { class: 'row' }); thumb(cur, P.sprites.hero.image, P.sprites.hero.w, P.sprites.hero.h, 0, 4).then(() => {}); box.append(cur);
     box.append(el('h3', {}, 'Pick a premade hero'));
     box.append(el('div', { class: 'row' }, ...byStyle(LIB.sprites.filter(s => s.role === 'hero')).map(s => { const b = el('div', { class: 'pick', onclick: () => { P.sprites.hero = spriteRef(s); dirty = true; renderAll(); } }); thumb(b, 'lib:' + s.png, s.w, s.h, 0, s.h > 32 ? 2 : 3); b.append(el('small', {}, s.name)); return b; })));
-    box.append(el('div', { class: 'row' }, el('button', { class: 'big alt', onclick: faceWrapMaker }, '📸 Face wrap maker (use your own face)')), el('p', { class: 'hint' }, 'For the 3D characters: the 3D level builder (Person tool) sets each person’s body, clothes and face picture, and its “🧍 Player look” panel does the same for the hero — including uploaded T-shirt, shirt, top, dress and full body suit pictures.'), builderUI());
+    box.append(el('div', { class: 'row' }, el('button', { class: 'big alt', onclick: faceWrapMaker }, '📸 Face wrap maker (use your own face)')), el('p', { class: 'hint' }, 'For the 3D characters: every 3D game’s own tab has the same face tools (a generated create-a-wrestler face, a photo, or your own picture), so the hero, the people in the world, the wrestlers, the skater and the store’s crowd are all editable there. The 3D level builder (Person tool) sets each person’s body, clothes and face picture, and its “🧍 Player look” panel does the same for the hero — including uploaded T-shirt, shirt, top, dress and full body suit pictures.'), builderUI());
     box.append(el('h3', {}, 'Enemies and items'));
     const roles = ['walker', 'hopper', 'flyer', 'coin', 'goal', 'spring', 'heart', 'check'];
     for (const r of roles) {
@@ -816,6 +821,29 @@ async function download(name, data, type) {
     if (dlCap) { try { await dlCap.save({ filename: name, data: new Blob([data], { type }) }); return; } catch (e) { try { await dlCap.save({ filename: name, data: typeof data === 'string' ? data : new Uint8Array(data) }); return; } catch (e2) { notify('The download was cancelled.'); return; } } }
     const a = el('a', { href: URL.createObjectURL(new Blob([data], { type })), download: name }); document.body.append(a); a.click(); a.remove();
 }
+/* A PlayStation program (PS-EXE) is not a Windows program: double-clicking one gets "This app can't run on your
+ * PC". A PlayStation boots from a disc, so every PSX export is saved as the .bin + .cue pair an emulator or a
+ * burned CD-R opens. The cue is written after the build renames the file, so the two names always match. */
+function psxDiscName(name) {
+    try { if (typeof NRBuild !== 'undefined' && NRBuild.active && NRBuild.active.nameFor) return NRBuild.active.nameFor(name) || name; } catch (e) { }
+    return name;
+}
+async function downloadPsxDisc(exe, title) {
+    const base = String(title || 'game').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'game';
+    const binName = psxDiscName(base + '.bin'), cueName = psxDiscName(base + '.cue');
+    const d = NRDisc.psx(exe, { title: base, binName, cueName });
+    await download(binName, d.bin, 'application/octet-stream');
+    await download(cueName, d.cue, 'application/x-cue');
+    return d;
+}
+async function downloadEngineRom(kit) {
+    const rom = await NREngines.rom(NRBuild.romId(kit.id));
+    if (kit.console === 'psx') {
+        const d = await downloadPsxDisc(rom, kit.id);
+        return notify('Saved ' + d.binName + ' + ' + d.cueName + ' (' + Math.round(d.bytes / 1024) + ' KB disc). On the RG DS Plus copy both files to roms/PSX and open the .cue in RetroArch (PCSX ReARMed or Beetle PSX); on a PC use DuckStation; the pair also burns to a CD-R for a real PS1. A PlayStation program is not a Windows .exe, so the .cue is the file to open.');
+    }
+    await download(kit.id + '.' + (kit.ext || 'rom'), rom, 'application/octet-stream');
+}
 function notify(msg) {
     if (typeof NRBuild !== 'undefined' && NRBuild.active && NRBuild.active.note) { NRBuild.active.note(String(msg)); return; }
     modal('Notareal Game Studio', el('p', {}, msg), [['OK', () => true, 'go']]);
@@ -1076,6 +1104,12 @@ async function exportMini(imgs) {
     const c = P.console, tpl = ROMS['mini_' + (P.miniMode ? P.miniMode + '_' : '') + (c === 'gbc' ? 'gb' : c)], ext = { gb: 'gb', gbc: 'gbc', nes: 'nes', gba: 'gba', n64: 'z64', psx: 'exe' }[c];
     const logoUrl = document.querySelector('header img').src, logo = await imageData(logoUrl);
     const res = NRMini.build(P, { img: r => imgs.get(r) }, c, logo), rom = NRMini.patch(await gunzipB64(tpl), res, c);
-    download((P.meta.title || 'game').replace(/\W+/g, '_') + '.' + ext, rom, 'application/octet-stream');
+    const nm = (P.meta.title || 'game').replace(/\W+/g, '_');
+    if (c === 'psx') {
+        /* a PlayStation program is not a Windows program: save the disc an emulator boots */
+        const d = await downloadPsxDisc(rom, nm);
+        return buildMsg(`Done! <b>${d.binName}</b> + <b>${d.cueName}</b> downloaded (${Math.round(res.stats.bytes / 1024)} KB of ${Math.round(res.stats.capacity / 1024)} KB game data, ${res.stats.levels} levels).<br>Copy both files to roms/PSX on the RG DS Plus and open the .cue in RetroArch (PCSX ReARMed or Beetle PSX), or open the .cue in DuckStation on a PC; both files also burn to a CD-R for a real PS1.${res.warnings.length ? '<br><br>⚠️ ' + res.warnings.join('<br>⚠️ ') : ''}`, 'Built ' + d.binName + ' (' + res.stats.levels + ' levels).');
+    }
+    download(nm + '.' + ext, rom, 'application/octet-stream');
     buildMsg(`Done! <b>${P.meta.title || 'game'}.${ext}</b> downloaded (${Math.round(res.stats.bytes / 1024)} KB of ${Math.round(res.stats.capacity / 1024)} KB game data, ${res.stats.levels} levels).<br>Plays in any ${NRMini.CON[c === 'gbc' ? 'gb' : c].name} emulator or on a flash cart.` + (c === 'psx' ? '<br>PlayStation: this is a PS-EXE (load it in DuckStation / PCSX or a PS1 loader; burning a disc needs the SDK image tool).' : '') + (res.warnings.length ? '<br><br>⚠️ ' + res.warnings.join('<br>⚠️ ') : ''), 'Built ' + (P.meta.title || 'game') + '.' + ext + ' (' + res.stats.levels + ' levels).');
 }

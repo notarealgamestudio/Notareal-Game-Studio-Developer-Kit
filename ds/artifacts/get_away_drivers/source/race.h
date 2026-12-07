@@ -3,8 +3,9 @@
 #ifndef RACE_H
 #define RACE_H
 #include "crz.h"
+#include "scen.h"
 
-enum { EV_CRASH = 1, EV_CHECK = 2, EV_FLIP = 4, EV_NITRO = 8, EV_BUMP = 16, EV_LAND = 32, EV_SCRAPE = 64, EV_PERFECT = 128, EV_GO = 256, EV_TICK = 512, EV_FINISH = 1024, EV_NEAR = 2048, EV_LAUNCH = 4096 };
+enum { EV_WRECK = 8192, EV_CRASH = 1, EV_CHECK = 2, EV_FLIP = 4, EV_NITRO = 8, EV_BUMP = 16, EV_LAND = 32, EV_SCRAPE = 64, EV_PERFECT = 128, EV_GO = 256, EV_TICK = 512, EV_FINISH = 1024, EV_NEAR = 2048, EV_LAUNCH = 4096 };
 enum { RS_COUNT, RS_RACE, RS_DONE, RS_TIMEUP };
 #define GRAV 24.0f
 
@@ -14,6 +15,7 @@ typedef struct {
     u8 car, color, human, air, finished, crashed, brake_light, nitro_on; int finish_order; float finish_time;
     float gy_prev;                      /* previous road vertical speed, for crest launches */
     int flips;
+    u8 wreck; float spin, stall, impact, wdir;   /* wreck: crashed into something solid (spin out, then recover on the spot); stall: seconds the engine is dead after a wreck */
 } Racer;
 typedef struct { float s, d, v; u8 kind, color; float len, wid; } Traffic;
 typedef struct { float steer, accel, brake, nitro, drift, flip_p, flip_r; } Drive;
@@ -61,10 +63,20 @@ static void race_init(Race *R, const CrGame *G, Track *T, int stage, int playerC
     }
 }
 
-static void racer_crash(Race *R, Racer *r) {
+static void racer_crash(Race *R, Racer *r) {          /* falls, bad landings, AI wrecks: the car is put back on the road afterwards */
     if (r->crashed || r->inv_t > 0) return;
-    r->crashed = 1; r->crash_t = 2.0f; r->nitro_on = 0;
+    r->crashed = 1; r->wreck = 0; r->crash_t = 2.0f; r->nitro_on = 0;
     if (r->human) { R->events |= EV_CRASH; race_msg(R, "WRECKED!", 1.6f); }
+}
+/* the player hit something solid (rock face, wall, tree, lamp, traffic) hard enough to wreck: the car spins and tumbles where it hit, loses
+ * most of its speed, then the engine is dead for a moment and you must steer and drive it back onto the road.  impact = closing speed (m/s). */
+static void racer_wreck(Race *R, Racer *r, float impact, float away, int head) {      /* away = +1/-1: the side of the road that is clear of what you hit */
+    if (r->crashed || r->inv_t > 0) return;
+    r->crashed = 1; r->wreck = 1; r->nitro_on = 0; r->impact = impact; r->crash_t = fclampf(0.9f + impact * 0.05f, 1.2f, 2.4f);
+    r->wdir = away >= 0 ? 1.0f : -1.0f; r->spin = r->wdir * fclampf(3.0f + impact * 0.18f, 3.5f, 8.0f);
+    r->vd = r->wdir * fminf(impact * 0.25f, 6.0f);                                                    /* thrown clear of the obstacle */
+    r->v *= head ? 0.08f : 0.45f; r->th = 0;                                                          /* head-on: the car stops dead against the obstacle */
+    if (r->human) { R->events |= EV_CRASH | EV_WRECK; race_msg(R, impact > 22.0f ? "TOTALED!" : "WRECKED!", 1.6f); }
 }
 
 /* one physics step for any racer; `in` is the human's input or the AI's decision */
@@ -73,7 +85,20 @@ static void racer_step(Race *R, Racer *r, const Drive *in, float dt) {
     float vtop = car_vtop(C), w, curve, slope; int flags, scen;
     track_at(T, r->s, 0, 0, 0, 0, &curve, &slope, &w, &flags, &scen);
     if (r->crashed) {
-        r->crash_t -= dt; r->v *= (1.0f - 1.9f * dt); r->vd *= (1.0f - 1.5f * dt);
+        r->crash_t -= dt;
+        if (r->wreck) {                        /* tumbling: keeps sliding, spinning and rolling, friction eats the speed */
+            r->v *= (1.0f - 1.6f * dt); r->vd *= (1.0f - 1.2f * dt); r->spin *= (1.0f - 0.9f * dt);
+            r->yaw += r->spin * dt; r->roll += r->spin * 0.9f * dt * (r->impact > 14.0f ? 1.0f : 0.0f); r->pitch += 2.2f * dt * (r->impact > 22.0f ? 1.0f : 0.0f);
+            r->s += r->v * dt; r->d += r->vd * dt; r->y = fmaxf(0.0f, 0.5f * sinf(fclampf(r->crash_t, 0, 1.0f) * 3.14f)) * fminf(1.0f, r->impact / 20.0f);
+            if (R->st && (R->T->p[(int)(r->s / CR_DS) < 0 ? 0 : (int)(r->s / CR_DS)].flags & (F_WALLS | F_TUNNEL | F_BRIDGE))) { float hw = w * 0.5f + 0.4f; if (r->d > hw) { r->d = hw; r->vd = 0; } if (r->d < -hw) { r->d = -hw; r->vd = 0; } }
+            if (r->crash_t <= 0) {              /* stopped: nose points off to one side, engine stalled, no control until it restarts */
+                r->crashed = 0; r->wreck = 0; r->inv_t = 0.9f; r->stall = (0.9f + r->impact * 0.015f) * R->st->stallPct * 0.01f; r->v *= 0.3f; r->vd = 0; r->roll = r->pitch = r->flip_p = r->flip_r = 0; r->y = 0; r->vy = 0; r->air = 0; r->th = 0; r->slip = 0; r->vd_last = 0;
+                float a = fmodf(r->yaw, 6.2832f); if (a > 3.1416f) a -= 6.2832f; if (a < -3.1416f) a += 6.2832f; r->yaw = r->wdir * fclampf(fabsf(a), 0.45f, 0.95f);       /* the nose points toward the clear side: steer and drive off */
+                if (r->human) race_msg(R, "RECOVER - HOLD A", 2.2f);
+            }
+            return;
+        }
+        r->v *= (1.0f - 1.9f * dt); r->vd *= (1.0f - 1.5f * dt);
         r->roll += 7.0f * dt * (r->steer_vis >= 0 ? 1.0f : -1.0f); r->pitch += 4.0f * dt;
         r->s += r->v * dt; r->d += r->vd * dt; r->y = fmaxf(0.0f, 0.9f * sinf(fclampf(r->crash_t, 0, 2.0f) * 3.14f * 0.5f));
         if (r->crash_t <= 0) {      /* respawn on the road */
@@ -84,13 +109,14 @@ static void racer_step(Race *R, Racer *r, const Drive *in, float dt) {
         return;
     }
     if (r->inv_t > 0) r->inv_t -= dt;
+    if (r->stall > 0) r->stall -= dt;
     float half = w * 0.5f;
     /* ---- longitudinal ---- */
     float acc = 5.0f + C->accel * 0.14f, topn = vtop;
     r->nitro_on = 0;
     if (in->nitro > 0.5f && r->nitro > 0.02f && !r->air) { r->nitro_on = 1; r->nitro -= 0.3f * dt; topn = vtop * 1.22f; acc *= 1.9f; if (r->human) R->events |= EV_NITRO; }
     float a = 0;
-    if (in->accel > 0.1f) a = acc * (1.0f - fclampf(r->v / topn, 0, 1.2f)) * in->accel;
+    if (in->accel > 0.1f && r->stall <= 0) a = acc * (1.0f - fclampf(r->v / topn, 0, 1.2f)) * in->accel;      /* a stalled engine gives nothing */
     r->brake_light = in->brake > 0.1f;
     if (in->brake > 0.1f) a -= (18.0f + C->grip * 0.12f) * in->brake;
     a -= 0.00005f * r->v * r->v * 2.0f;                                     /* aero drag */
@@ -132,10 +158,50 @@ static void racer_step(Race *R, Racer *r, const Drive *in, float dt) {
     r->s += r->v * dt * cosf(r->th); r->d += r->vd * dt;
     r->vd = r->v * sinf(r->th); r->vd_last = r->vd;
     if (r->scrape > 0) r->scrape -= dt;
-    /* ---- walls and edges ---- */
-    float wall = (flags & (F_WALLS | F_TUNNEL)) ? half + 0.4f : (flags & F_BRIDGE) ? half + 0.3f : half + 15.0f;
-    if (r->d > wall) { r->d = wall; if (r->vd > 0) { r->vd = -r->vd * 0.35f; r->yaw *= 0.5f; r->th = -r->th * 0.35f; } r->v *= (1.0f - 0.9f * dt * 6.0f); r->scrape = 0.3f; R->events |= r->human ? EV_SCRAPE : 0; }
-    if (r->d < -wall) { r->d = -wall; if (r->vd < 0) { r->vd = -r->vd * 0.35f; r->yaw *= 0.5f; r->th = -r->th * 0.35f; } r->v *= (1.0f - 0.9f * dt * 6.0f); r->scrape = 0.3f; R->events |= r->human ? EV_SCRAPE : 0; }
+    /* ---- walls, cliff faces, water edges and solid scenery ----
+     * hard edges (barriers, tunnel and bridge walls, rock faces) wreck the player when hit steeply or fast; shallow hits scrape along them.
+     * The edge of a cliff-over-water stretch drops the car into the water (put back on the road).  Trees, rocks, lamps, signs and buildings
+     * come from the same generator the renderer draws (scen.h), so everything you can see at the roadside is really there.
+     * Every other roadside (sparse trees, billboards, buildings, lamps) is an edge too: a two metre grass shoulder, then a bank the car
+     * cannot drive through. Before this the car could leave the road by 15 m on those stretches and drive through the hills and the sea
+     * with no crash and no way back, because only rock faces and water had a boundary.
+     * A rock face is geometry and the water edge is a hole in the world, so both bound the car on every stage: the stage's `solid` rule
+     * only decides whether the roadside PROPS collide. There is no roadside width left that the car can drive down. */
+    {   int ip = (int)(r->s / CR_DS); if (ip < 0) ip = 0; if (ip > T->n - 2) ip = T->n - 2; const TrSample *sm = &T->p[ip]; float wp = R->st->wreckPct * 0.01f;
+        int hardw = (flags & (F_WALLS | F_TUNNEL | F_BRIDGE)) != 0;
+        for (int sd = -1; sd <= 1; sd += 2) {
+            int sc = sd < 0 ? (sm->scen & 15) : (sm->scen >> 4); float wl = half + 2.0f; int hard = 0, fall = 0, verge = 0;
+            if (hardw) { wl = half + ((flags & F_BRIDGE) ? 0.3f : 0.4f); hard = 1; }
+            else if (sc == 4) { wl = half + 1.1f; hard = 1; }          /* a rock face is geometry, not a prop: solid whatever the stage's scenery rule says */
+            else if (sc == 5) { wl = half + 2.8f; fall = 1; }          /* shoulder, then the drop to the water: splash and respawn */
+            else { wl = half + 2.0f; hard = 1; verge = 1; }            /* any other roadside: grass shoulder, then a bank */
+            float beyond = sd * r->d;
+            if (beyond <= wl) continue;
+            if (fall) { if (r->human && !r->air) { racer_crash(R, r); if (r->crashed) race_msg(R, "SPLASH!", 1.6f); } else r->d = sd * wl; continue; }
+            float closing = sd * r->vd; r->d = sd * wl;
+            if (hard && r->human && R->st->wreckPct && (closing * wp > 9.5f || (r->v > 24.0f && closing * wp > 7.0f))) {
+                racer_wreck(R, r, fmaxf(closing * 1.4f, closing + r->v * 0.12f), -(float)sd, 0);
+                if (verge && r->crashed) race_msg(R, "OFF THE TRACK!", 1.6f);       /* nothing but grass out there: wreck, then recover on the road */
+                continue;
+            }
+            if (closing > 0) { r->vd = -r->vd * 0.35f; r->yaw *= 0.5f; r->th = -r->th * 0.35f; }
+            r->v *= (1.0f - 0.9f * dt * 6.0f); r->scrape = 0.3f; R->events |= r->human ? EV_SCRAPE : 0;
+        }
+        if (r->human && R->st->solid && !r->air && r->v > 0.5f) {
+            unsigned seed = R->st->seed * 7u + 3u;
+            for (int i = ip - 1; i <= ip + 2; i++) { if (i < 0 || i >= T->n) continue;
+                for (int sd = -1; sd <= 1; sd += 2) { ScObj ob[6]; int no = scen_objs(&T->p[i], i, sd, R->st->theme, seed, ob);
+                    for (int k = 0; k < no; k++) {
+                        float rad = sp_radius(ob[k].sp, ob[k].scale); if (rad <= 0.0f) continue;
+                        float ds = r->s - ob[k].s, dd = r->d - ob[k].d, px = rad + 2.0f - fabsf(ds), py = rad + 0.95f - fabsf(dd);
+                        if (px <= 0 || py <= 0) continue;
+                        float closing = px < py ? r->v * cosf(r->th) : fabsf(r->vd);      /* speed into the face you actually hit: head-on = forward speed, side-swipe = sideways speed */
+                        if (R->st->wreckPct && closing * wp > 9.0f) racer_wreck(R, r, closing, dd >= 0 ? 1.0f : -1.0f, px < py);
+                        else { r->v *= 0.5f; R->events |= r->human ? EV_BUMP : 0; }
+                        if (px < py) { r->s += ds >= 0 ? px + 0.05f : -(px + 0.05f); } else { r->d += dd >= 0 ? py + 0.05f : -(py + 0.05f); r->vd = dd >= 0 ? fabsf(r->vd) * 0.3f : -fabsf(r->vd) * 0.3f; }
+                    } } }
+        }
+    }
     /* ---- vertical: crests and ramps launch the car, flips score ---- */
     float gy = track_y(T, r->s), gyv = slope * r->v;
     int gap = (flags & F_GAP) != 0;
@@ -208,7 +274,7 @@ static void race_collide(Race *R) {
             Traffic *t = &R->tr[k]; float ds = t->s - a->s, dd = t->d - a->d;
             if (fabsf(ds) < (t->len + 4.4f) * 0.5f && fabsf(dd) < (t->wid + 1.9f) * 0.5f) {
                 float rv = a->v - t->v;
-                if (ds > 0 && rv > 9.0f) { racer_crash(R, a); t->v *= 1.15f; }
+                if (ds > 0 && rv > 9.0f) { if (a->human) racer_wreck(R, a, rv, dd > 0 ? -1.0f : 1.0f, 1); else racer_crash(R, a); t->v *= 1.15f; }
                 else { a->v = fminf(a->v, t->v * 0.95f); a->vd += (dd > 0 ? -2.5f : 2.5f); if (a->human) R->events |= EV_BUMP; }
             } else if (a->human && fabsf(ds) < 6.0f && fabsf(dd) < 2.6f && fabsf(dd) >= (t->wid + 1.9f) * 0.5f && a->v - t->v > 15.0f && ds < 2.0f && ds > -2.0f) { R->events |= EV_NEAR; a->nitro = fminf(1.0f, a->nitro + 0.004f); }
         }

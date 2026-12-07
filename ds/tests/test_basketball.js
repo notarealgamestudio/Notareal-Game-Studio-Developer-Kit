@@ -13,7 +13,17 @@ const D = A.BASKETBALL_DESIGN();
 t('every player has nine ratings and a look', D.home.players.every(p => ['speed', 'shooting', 'three', 'dunk', 'passing', 'blocking', 'stealing', 'defense', 'stamina'].every(k => typeof p[k] === 'number') && p.skin && p.hair), JSON.stringify(D.home.players[0]));
 D.hidden[0].unlock = 'score'; D.hidden[0].need = 1;
 const ug = A.create('basketball', { design: D, seconds: 20 }, { seed: 2 });
-t('baskets are in the top corners', ug.s.hoops.away[0] < 70 && ug.s.hoops.home[0] > 250 && ug.s.hoops.home[1] < 120, JSON.stringify(ug.s.hoops));
+// the court is seen from above: both hoops stand on the baselines, in the middle of each end line
+const MID = (74 + (A.H - 14)) / 2;
+t('hoops stand on the end lines, half-way down the court', ug.s.hoops.away[0] < 70 && ug.s.hoops.home[0] > A.H + 10 && Math.abs(ug.s.hoops.home[1] - MID) < 1 && Math.abs(ug.s.hoops.away[1] - MID) < 1, JSON.stringify(ug.s.hoops));
+// and the lines are painted on that floor: nothing is drawn above the court and both keys are centred on it
+const ops = [];
+const rec = new Proxy({}, { get: (o, k) => k === 'measureText' ? () => ({ width: 5 }) : (...a) => { if (k === 'strokeRect' || k === 'fillRect') ops.push([k, ...a]); }, set: () => true });
+ug.draw(rec);
+const above = ops.filter(o => o[0] === 'strokeRect' && o[2] < 73);
+t('no court line is drawn above the floor', above.length === 0, JSON.stringify(above.slice(0, 3)));
+const keys = ops.filter(o => o[0] === 'strokeRect' && o[3] === 52 && o[4] === 54);
+t('both keys are centred on the end lines', keys.length === 2 && keys.every(k => Math.abs(k[2] + 27 - MID) < 1), JSON.stringify(keys));
 ug.s.t = 0; ug.s.score[0] = 7; ug.s.score[1] = 3; ug.step({});
 t('secret unlocks at the buzzer', D.hidden[0].unlocked && ug.s.status === 'entry' && ug.s.newUnlocks.includes('Cosmo'), ug.s.status + ' ' + JSON.stringify(ug.s.newUnlocks));
 for (const ch of ['a', 'b', 'c']) { ug.step({ [ch]: true }); ug.step({}); }

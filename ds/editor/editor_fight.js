@@ -3,7 +3,7 @@ function fightCfg() { if (!P.fight) { const ks = Object.keys(P.sprites); P.fight
 
 function wrestleCfg() { if (!P.wrestle) P.wrestle = NRKit.WRESTLE_DEFAULT(); return P.wrestle; }
 function wrestle64Panel(box) {
-    const C = NRWrestling64.settings(P), R = (castInit(), NRKit.castFor(P, 'wrestling')).slice(0, 4);
+    const C = NRWrestling64.settings(P), R = (castInit(), NRKit.castFor(P, 'wrestling'));
     const WM = NRWrestling64;
     const setNum = (k, v) => { C[k] = v; dirty = true; };
     const selC = (k, label, opts, val) => el('label', {}, label + ' ', el('select', { onchange: e => setNum(k, +e.target.value) }, ...opts.map(([v, n]) => { const o = el('option', { value: v }, n); if ((+val()) === +v) o.selected = true; return o; })));
@@ -39,27 +39,33 @@ function wrestle64Panel(box) {
             return el('label', {}, label + ' ', el('select', { onchange: e => { w.n64moves = WM.slots(w); w.n64moves[k] = +e.target.value; dirty = true; } }, ...choices.map(m => { const o = el('option', { value: m.id }, m.name + (m.type === 'submit' ? ' (submission)' : '')); if (cur === m.id) o.selected = true; return o; })));
         }));
     box.append(el('div', { class: 'gfxpanel' }, el('b', {}, '🕹 N64 / PlayStation / Windows: AKI-inspired match engine'),
-        el('p', { class: 'hint' }, 'A real .z64 ROM built from the N64 engine in this kit. It follows the AKI wrestling model: a spirit meter, timed reversals, limb damage, rope breaks, weak/strong strikes, front and back grapples, running and top-rope moves, pins with a kick-out mash, and a finisher you can only hit when the spirit bar is full. The prebuilt cartridge has a fixed table of 24 moves; each wrestler\'s 12 cartridge slots are chosen below, and the Move Lab adds the 16-slot studio moveset (whip, corner, springboard, rebound, signature, submissions) that Test Play and the Windows / PSX exports use. Coders can edit the C source in ds/engine/wrestling64 and replace the ROM in Engines & updates.'),
+        el('p', { class: 'hint' }, 'A real .z64 ROM built from the N64 engine in this kit. It follows the AKI wrestling model: a spirit meter, timed reversals, limb damage, rope breaks, weak/strong strikes, front and back grapples, running and top-rope moves, pins with a kick-out mash, and a finisher you can only hit when the spirit bar is full. The prebuilt cartridge has a fixed table of 24 moves; each wrestler\'s 12 cartridge slots are chosen below, and the Move Lab adds the 16-slot studio moveset (whip, corner, springboard, rebound, signature, submissions) that Test Play and the Windows / PSX exports use. Every wrestler\'s look, stats, moves and finisher are written into the ROM header, picked by the name of the cartridge\'s own art: 16 shirts, 12 trunk styles, 12 painted faces, four builds and three weight classes. Coders can edit the C source in ds/engine/wrestling64 and replace the ROM in Engines & updates.'),
         el('div', { class: 'row wrap' }, el('label', {}, 'Title ', el('input', { value: title, onchange: e => { if (!P.meta) P.meta = {}; P.meta.title = e.target.value; C.title = e.target.value; dirty = true; } })),
             selC('matchType', 'Match type', WM.MATCHES.map(m => [m.id, m.name]), () => C.matchType),
-            selC('arena', 'Arena', [[0, 'Arena'], [1, 'Backyard'], [2, 'Cage / underground']], () => C.arena)),
+            selC('arena', 'Arena', WM.ARENAS.map(a => [a.id, a.name]), () => C.arena)),
         el('div', { class: 'row wrap' }, selC('difficulty', 'CPU', [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']], () => C.difficulty),
-            selC('minutes', 'Time', [[5, '5 min'], [10, '10 min'], [15, '15 min']], () => C.minutes),
+            el('label', {}, 'Time (min) ', el('input', { type: 'number', min: 1, max: 30, value: C.minutes, style: 'width:56px', onchange: e => { C.minutes = Math.max(1, Math.min(30, Math.round(+e.target.value || 5))); dirty = true; } })),
             el('label', {}, el('input', { type: 'checkbox', ...(rules.ropeBreak ? { checked: '' } : {}), onchange: e => { rules.ropeBreak = e.target.checked; dirty = true; } }), ' Rope breaks'),
             el('label', {}, el('input', { type: 'checkbox', ...(rules.limbDamage ? { checked: '' } : {}), onchange: e => { rules.limbDamage = e.target.checked; dirty = true; } }), ' Limb damage'),
             el('label', { title: 'stand outside the ropes for ten seconds and the referee counts you out; the ROM and the studio both read it' }, el('input', { type: 'checkbox', ...(rules.countOut !== false ? { checked: '' } : {}), onchange: e => { rules.countOut = e.target.checked; dirty = true; } }), ' Count out (10)'),
             el('label', {}, el('input', { type: 'checkbox', ...(rules.reversals ? { checked: '' } : {}), onchange: e => { rules.reversals = e.target.checked; dirty = true; } }), ' Reversals')),
-        el('p', { class: 'hint' }, WM.MATCHES[C.matchType] ? WM.MATCHES[C.matchType].hint : ''),
+        el('p', { class: 'hint' }, (WM.MATCHES[C.matchType] ? WM.MATCHES[C.matchType].hint : '') + '  ·  ' + WM.matchText(C)),
         w64ArenaFields(C),
         w64CustomMatchFields(C),
         w64FeelFields(C),
         wrestle64Scene(C, R),
+        typeof faceStudioCast === 'function' ? faceStudioCast('wrestling', { title: '😀 Face tools — the wrestlers in this match',
+            targetOpts: { sync: (c, look) => { c.hair = ((look.hairStyle | 0) % 8 + 8) % 8; c.beard = Math.max(0, Math.min(3, look.beard | 0)); c.eyes = Math.max(0, Math.min(3, look.eyes | 0)); c.paint = Math.max(0, Math.min(2, look.paint | 0)); c.heel = look.heel ? 1 : 0; } },
+            hint: 'The same face as the ICW games: the controls draw a create-a-wrestler face, a photo becomes one, and the N64 / PlayStation build paints it on the head. Hair, beard, eyes and role also change the body the engine draws.' }) : '',
         wrestleStoryPanel(),
-        R.length < 4 ? el('p', { class: 'hint' }, 'The game menu shows four wrestlers. Add ' + (4 - R.length) + ' more in Assets > Characters to fill a Fatal 4-Way.') : '',
-        ...R.map((w, i) => { const card = el('details', { class: 'gfxpanel', id: 'w64card-' + i }, el('summary', {}, el('b', {}, (w.name || ('Wrestler ' + (i + 1))) + ' - look, body and move lab'), el('span', { class: 'hint' }, '  ' + (WM.MOVES[WM.finisherIndex(w)] || {}).name)),
+        el('div', { class: 'row wrap' }, el('b', {}, 'Wrestlers (' + R.length + ' of 15)'),
+            R.length < 15 ? el('button', { class: 'alt mini', onclick: () => { if (!P.cast) P.cast = []; const c = NRKit.CAST_NEW(P.cast.length); c.name = 'Wrestler ' + (R.length + 1); c.games = c.games || {}; c.games.wrestling = true; P.cast.push(c); dirty = true; renderAll(); notify('Added ' + c.name + ' to the roster and the shared cast.'); } }, '+ Add a wrestler') : el('span', { class: 'hint' }, 'The cartridge carries fifteen wrestlers plus its own create-a-wrestler slot.'),
+            el('span', { class: 'hint' }, ' The first four fill the ring; every one is on the ROM\'s select screen.')),
+        ...R.map((w, i) => { const card = el('details', { class: 'gfxpanel', id: 'w64card-' + i }, el('summary', {}, el('b', {}, (w.name || ('Wrestler ' + (i + 1))) + ' - look, body and move lab'), el('span', { class: 'hint' }, '  ' + (WM.MOVES[WM.finisherIndex(w)] || {}).name + ' · ' + WM.lookText(w, i))),
             ...w64LookFields(w, i),
             el('div', { class: 'row wrap' }, el('b', {}, 'AKI preset: '), ...['balanced', 'striker', 'grappler', 'flyer', 'powerhouse'].map(id => el('button', { class: 'mini alt', onclick: () => preset(w, id) }, id)),
-                el('button', { class: 'mini alt', onclick: () => { R.forEach(x => { x.n64moves = WM.slots(w).slice(); x.moves64 = WM.pcSlots(w).slice(); }); dirty = true; renderAll(); } }, 'copy to all')),
+                el('button', { class: 'mini alt', onclick: () => { R.forEach(x => { x.n64moves = WM.slots(w).slice(); x.moves64 = WM.pcSlots(w).slice(); }); dirty = true; renderAll(); } }, 'copy to all'),
+                el('button', { class: 'mini alt', onclick: () => { if (R.length <= 2) return notify('A match needs two wrestlers.'); w.games = w.games || {}; w.games.wrestling = false; dirty = true; renderAll(); notify((w.name || 'This wrestler') + ' is out of the wrestling game (still in the shared cast).'); } }, 'Take out of this game')),
             el('div', { class: 'row wrap' }, el('label', {}, 'Finisher ', el('select', { onchange: e => { w.fin64 = +e.target.value; w.n64moves = WM.slots(w); dirty = true; renderAll(); } }, ...WM.MOVES.filter(m => m.type === 'finish').map(m => { const o = el('option', { value: m.id }, m.name); if (WM.finisherIndex(w) === m.id) o.selected = true; return o; }))),
                 el('label', {}, 'AI style ', el('select', { onchange: e => { w.ai = +e.target.value; dirty = true; } }, ...['Balanced', 'Striker', 'Grappler', 'High flyer', 'Powerhouse'].map((n, k) => { const o = el('option', { value: k }, n); if ((w.ai | 0) === k) o.selected = true; return o; })))),
             cartRow(w),
@@ -69,10 +75,10 @@ function wrestle64Panel(box) {
             el('button', { class: 'go', onclick: exportWrestle64Rom }, '⬇ Export Nintendo 64 wrestling ROM (.z64)'),
             el('button', { class: 'go', onclick: exportWrestlePCZip }, '⬇ Export Windows 3D wrestling (.zip)'),
             el('button', { class: 'alt', onclick: exportWrestlePC }, '💾 Export playable Windows page (.html)'),
-            el('button', { class: 'go', onclick: exportWrestlePSX }, '⬇ Export Sony PlayStation wrestling (.exe)'),
+            el('button', { class: 'go', onclick: exportWrestlePSX }, '⬇ Export Sony PlayStation wrestling (.bin + .cue)'),
             el('button', { class: 'alt', onclick: () => download('wrestling64_moves.json', JSON.stringify({ format: WM.FORMAT, moves: WM.MOVES, slots: WM.SLOTS, roster: R.map(w => ({ name: w.name, finisher: WM.finisherIndex(w), moves: WM.slots(w), moves64: WM.pcSlots(w) })) }, null, 2), 'application/json') }, 'Export move data (JSON)'),
             el('button', { class: 'alt', onclick: async () => { const f = await pickFile('.json'); if (!f) return; try { const j = JSON.parse(await f.text()); if (j.format !== WM.FORMAT || !Array.isArray(j.roster)) throw new Error('not a Wrestling 64 move file'); j.roster.forEach((x, i) => { if (R[i] && Array.isArray(x.moves)) { R[i].n64moves = x.moves.slice(0, 12); if (Array.isArray(x.moves64)) R[i].moves64 = x.moves64.slice(0, 16); if (x.finisher != null) R[i].fin64 = x.finisher; } }); dirty = true; renderAll(); notify('Imported movesets for ' + Math.min(R.length, j.roster.length) + ' wrestler(s).'); } catch (x) { notify('Could not import: ' + x.message); } } }, 'Import move data…')),
-        el('p', { class: 'hint' }, 'The N64 and PlayStation downloads open on the NOTAREAL logo, then Choose Wrestler > Choose Opponent > Match Type. They are exhibition-only: the prebuilt ROM / PS-EXE cannot be rebuilt here to add the JS story and create-a-wrestler screens. The studio Test Play and the Windows downloads run Story Mode and Create a Wrestler. N64: A strike, B grapple/strong, Z block or reverse, R run, C-down pin, C-up taunt, C-left climb, Start pause. PlayStation: Cross strike, Circle grapple, Square block/reverse, R1 run, L1 pin, Triangle taunt, L2 climb, Start pause.')));
+        el('p', { class: 'hint' }, 'The N64 and PlayStation downloads open on the NOTAREAL logo, then Choose Wrestler > Choose Opponent > Match Type. The PlayStation download is a .bin + .cue disc image: on the RG DS Plus copy both files to roms/PSX and open the .cue in RetroArch (PCSX ReARMed or Beetle PSX), on a PC open the .cue in DuckStation, or burn both files to a CD-R (a bare PlayStation .exe is not a Windows program). The .z64 goes in roms/N64. They are exhibition-only: the prebuilt ROM / PS-EXE cannot be rebuilt here to add the JS story and create-a-wrestler screens. The studio Test Play and the Windows downloads run Story Mode and Create a Wrestler. N64: A strike, B grapple/strong, Z block or reverse, R run, C-down pin, C-up taunt, C-left climb, Start pause. PlayStation: Cross strike, Circle grapple, Square block/reverse, R1 run, L1 pin, Triangle taunt, L2 climb, Start pause.')));
 }
 
 async function exportWrestle64Rom() {
@@ -133,7 +139,7 @@ function wrestlePanel(box) {
     const sel = (o, k, l, names) => el('label', {}, l + ' ', el('select', { onchange: e => { o[k] = +e.target.value; dirty = true; } }, ...names.map((n, i) => { const x = el('option', { value: i }, n); if ((o[k] | 0) === i) x.selected = true; return x; })));
     const MT = ['Singles', 'No disqualification', '2 out of 3 falls', 'Steel cage', 'Last man standing', 'Ask before each match'];
     box.append(el('div', { class: 'gfxpanel' }, el('b', {}, '🤼 3D wrestling game for the Nintendo DS (the ICW match engine)'),
-        el('p', { class: 'hint' }, 'Real 3D ring, referee, pins, ropes, finishers and move hints. Add 2 to 8 wrestlers: each gets a generated face and body, a finisher, a theme song and heel or face. The same game is what the DS ROM plays.'),
+        el('p', { class: 'hint' }, 'Real 3D ring, referee, pins, ropes, finishers and move hints. Add 2 to 12 wrestlers: each gets a generated face and body, a finisher, a theme song and heel or face. The same game is what the DS ROM plays, and the DS select screen lays twelve out 6 x 2.'),
         el('div', { class: 'row wrap' }, el('label', {}, 'Title ', el('input', { value: W.title || '', onchange: e => { W.title = e.target.value; dirty = true; } })), sel(W, 'matchType', 'Match type', MT)),
         el('label', { class: 'row wrap' }, el('input', { type: 'checkbox', ...(W.limbs === false ? {} : { checked: '' }), onchange: e => { W.limbs = e.target.checked; dirty = true; } }), ' Body-part damage: a worked-over arm hits softer, hurt legs slow a wrestler and make kick-outs harder, head damage keeps him down longer. The HUD shows HEAD / BODY / ARM / LEG damage under each spirit bar.'),
         ...R.map((w, i) => el('div', { class: 'gfxpanel' }, el('div', { class: 'row wrap' }, el('b', {}, w.name + ' '), el('small', {}, '(look and body: Assets > Characters) '),
@@ -142,8 +148,11 @@ function wrestlePanel(box) {
             el('div', { class: 'row wrap' }, el('b', {}, 'Stats (%): '), num(w, 'power', 'Power', 40, 200, 5), num(w, 'tough', 'Toughness', 40, 200, 5), num(w, 'speed', 'Speed', 40, 200, 5), num(w, 'gain', 'Momentum gain', 40, 200, 5), el('small', {}, 'Power = damage dealt. Toughness = damage taken is divided by it.')),
             el('div', { class: 'row wrap' }, el('b', {}, 'Grapple moves (B + direction): '), ...['Up', 'Down', 'Left', 'Right'].map((dn, k) => { w.moves = w.moves || [1, 2, 3, 4]; return el('label', {}, dn + ' ', el('select', { onchange: e => { w.moves[k] = +e.target.value; dirty = true; } }, ...['Suplex', 'Body slam', 'Belly suplex', 'Snap DDT', 'Neckbreaker'].map((n, i) => { const o = el('option', { value: i }, n); if (w.moves[k] === i) o.selected = true; return o; }))); })),
             el('div', { class: 'row wrap' }, sel(w, 'preset', 'Entrance theme', ['Rock', 'Dark', 'Punk']), num(w, 'key', 'Key 0-11', 0, 11), num(w, 'tempo', 'Tempo', 60, 200, 4)))),
-        el('div', { class: 'row' }, R.length < 8 ? el('button', { class: 'alt', onclick: () => { const c = NRKit.CAST_NEW(P.cast.length); c.name = 'Wrestler ' + (R.length + 1); c.games.skate = false; P.cast.push(c); dirty = true; renderAll(); } }, '+ Add wrestler') : '',
+        el('div', { class: 'row' }, R.length < (NRKit.WRESTLE_MAX || 12) ? el('button', { class: 'alt', onclick: () => { const c = NRKit.CAST_NEW(P.cast.length); c.name = 'Wrestler ' + (R.length + 1); c.games.skate = false; P.cast.push(c); dirty = true; renderAll(); } }, '+ Add wrestler') : '',
             el('button', { class: 'go', title: 'Real Nintendo DS ROM: plays in DraStic on the RG DS Plus', onclick: exportWrestleRom }, '⬇ Export 3D wrestling DS ROM')),
+        typeof faceStudioCast === 'function' ? faceStudioCast('wrestling', { title: '😀 Face tools — the DS wrestlers',
+            targetOpts: { sync: (c, look) => { c.hair = ((look.hairStyle | 0) % 8 + 8) % 8; c.beard = Math.max(0, Math.min(3, look.beard | 0)); c.eyes = Math.max(0, Math.min(3, look.eyes | 0)); c.paint = Math.max(0, Math.min(2, look.paint | 0)); c.heel = look.heel ? 1 : 0; } },
+            hint: 'Exactly the ICW face tools: a generated face or a photo, saved as the 64x64 wrap the DS match engine paints on the head (kit/nrkit.js writes it as the FACE section of the ROM). Hair, beard and eyes also change the generated body.' }) : '',
         el('p', { class: 'hint' }, 'The 3D match preview at the top of the Wrestling tab uses this same roster, ring and cast. Export the ROM to play the full DS match.')));
 }
 async function exportWrestleRom() {
@@ -336,19 +345,29 @@ function w64ArenaFields(C) {
         el('div', { class: 'row wrap' }, ...[['crowd', 'Crowd'], ['lights', 'Spotlights'], ['logo', 'Logo / tron']].map(([k, n]) => el('label', {}, el('input', { type: 'checkbox', ...(C[k] ? { checked: '' } : {}), onchange: e => { C[k] = e.target.checked; set(); } }), ' ' + n))));
 }
 function w64LookFields(w, i) {
-    /* the engine's own tables: 8 skin and 8 hair colours, 32 trunks and 32 boot colours reached by index, and `top`
-       is a yes/no singlet, not a colour. The controls show exactly those. */
-    const skin = NRWrestling64.SKIN, hair = NRWrestling64.HAIR;
+    /* Every control is one byte the cartridge reads, picked by the name of the art it draws: the 16 shirt designs,
+       the 12 trunk styles, the 12 painted faces plus Auto, the four body builds and the three weight classes. The
+       two colour bands snap to the 32 colours the engine's palette can draw. */
+    const WM = NRWrestling64, L = () => WM.lookOf(w, i);
+    const line = el('p', { class: 'hint' }, WM.lookText(w, i));
+    const touch = () => { dirty = true; line.textContent = WM.lookText(w, i); if (W64.refresh) W64.refresh(); };
+    const sel = (label, key, names, title) => el('label', { title: title || '' }, label + ' ',
+        el('select', { onchange: e => { WM.setLook(w, key, +e.target.value); touch(); } },
+            ...names.map((n, k) => { const o = el('option', { value: k }, n); if (L()[key] === k) o.selected = true; return o; })));
+    const colour = (label, key, pal, hint) => el('label', { title: hint || '' }, label + ' ',
+        el('input', { type: 'color', value: pal[L()[key] % pal.length], onchange: e => { WM.setLook(w, key, key === 'bootColor' ? WM.nearestBoots(e.target.value) : WM.nearestTrunks(e.target.value)); touch(); } }));
     return [
-        el('div', { class: 'row wrap' }, el('b', {}, 'Look: '), w64Sel(w, 'sex', 'Body', ['Male', 'Female']), w64Sel(w, 'skin', 'Skin', skin), w64Sel(w, 'hair', 'Hair', ['Short', 'Long', 'Bun', 'Curly', 'Bald', 'Mohawk', 'Ponytail', 'Crew cut']),
-            w64Sel(w, 'hairc', 'Hair colour', hair), w64Sel(w, 'eyes', 'Eyes', ['Brown', 'Blue', 'Green', 'Dark']), w64Sel(w, 'beard', 'Beard', ['None', 'Stubble', 'Goatee', 'Full'])),
-        el('div', { class: 'row wrap' }, el('b', {}, 'Outfit: '), w64Sel(w, 'top', 'Top', ['Bare chest', 'Singlet']),
-            w64Sel(w, 'pattern', 'Trunks pattern', ['Plain', 'Stripes', 'Flame hem', 'Sparks', 'Camo', 'Fade', 'Split']),
-            w64Sel(w, 'paint', 'Face paint', ['None', 'Eye stripe', 'War paint', 'Half mask']),
-            el('label', {}, 'Trunks ', el('input', { type: 'color', value: NRWrestling64.TRUNKS[(w.pants | 0) % 32], onchange: e => { w.pants = NRWrestling64.nearestTrunks(e.target.value); dirty = true; if (W64.refresh) W64.refresh(); } })),
-            el('label', {}, 'Boots ', el('input', { type: 'color', value: NRWrestling64.BOOTS[(w.boots | 0) % 32], onchange: e => { w.boots = NRWrestling64.nearestBoots(e.target.value); dirty = true; if (W64.refresh) W64.refresh(); } })),
-            w64Num(w, 'height', 'Height', .8, 1.3, .05), w64Num(w, 'build', 'Build', .7, 1.4, .05), w64Num(w, 'weight', 'Weight class', 0, 2, 1)),
-        el('p', { class: 'hint' }, 'Skin and hair are the engine\'s 8-colour tables; trunks and boots snap to the 32 colours its formulas can draw (a narrow band on purpose, like the tights in the AKI games). The singlet reuses the trunks colour, so pick dark trunks for a black singlet.'),
+        el('div', { class: 'row wrap' }, el('b', {}, 'Look: '), sel('Body', 'sex', ['Male', 'Female']),
+            sel('Skin', 'skin', WM.SKIN.map((_, k) => 'Tone ' + (k + 1))), sel('Hair', 'hair', WM.HAIR_STYLES),
+            sel('Hair colour', 'hairColor', WM.HAIR.map((_, k) => 'Colour ' + (k + 1))), sel('Eyes', 'eyes', WM.EYE_COLOURS),
+            sel('Face', 'face', WM.FACES, 'the cartridge\'s 12 painted faces; Auto lets the body decide')),
+        el('div', { class: 'row wrap' }, el('b', {}, 'Outfit: '), sel('Shirt', 'shirt', WM.SHIRTS),
+            sel('Trunks style', 'trunkStyle', WM.TRUNK_STYLES),
+            colour('Trunks colour', 'trunkColor', WM.TRUNKS), colour('Boots colour', 'bootColor', WM.BOOTS),
+            colour('Accent', 'accent', WM.TRUNKS, 'the singlet\'s main colour and the trim on trunks and boots'),
+            sel('Body build', 'build', WM.BUILDS), sel('Weight class', 'weight', WM.WEIGHTS, 'the cartridge draws the body size and bulk from Light / Medium / Heavy')),
+        line,
+        el('p', { class: 'hint' }, 'Skin, hair and the colour bands are the engine\'s own 32-colour tables, so a picker snaps to a colour the cartridge can actually draw (a narrow band on purpose, like the tights in the AKI games). The face list is the twelve prerendered faces the ROM paints on the head.'),
         el('div', { class: 'row wrap' }, el('label', {}, 'Name ', el('input', { value: w.name || '', style: 'width:140px', onchange: e => { w.name = e.target.value.slice(0, 15); dirty = true; } })),
             el('label', {}, 'Entrance theme ', el('select', { onchange: e => { w.preset = +e.target.value; dirty = true; if (W64.refresh) W64.refresh(); } }, ...['Rock', 'Dark', 'Punk'].map((n, k) => { const o = el('option', { value: k }, n); if ((w.preset | 0) === k) o.selected = true; return o; }))),
             w64Num(w, 'key', 'Theme key', 0, 11, 1), w64Num(w, 'tempo', 'Theme tempo', 60, 200, 4),
@@ -365,10 +384,11 @@ function w64Style(c) {
        trunks and boot bands, and a singlet in the trunks colour */
     const H = ['short', 'long', 'bun', 'curly', 'bald', 'mohawk', 'ponytail', 'crewcut'];
     const pick = (pal, i) => pal[((i | 0) % pal.length + pal.length) % pal.length];
-    const trunks = pick(NRWrestling64.TRUNKS, c.pants), boots = pick(NRWrestling64.BOOTS, c.boots);
-    return { skin: w64RGB(pick(NRWrestling64.SKIN, c.skin)), hair: w64RGB(pick(NRWrestling64.HAIR, c.hairc)), hairStyle: H[((c.hair | 0) % 8 + 8) % 8],
-        shirt: c.top ? w64RGB(trunks) : w64RGB(pick(NRWrestling64.SKIN, c.skin)), pants: w64RGB(trunks), shoes: w64RGB(boots),
-        height: c.height || 1, bulk: c.build || 1, eye: [60, 44, 30] };
+    const L = NRWrestling64.lookOf(c, 0);
+    const trunks = pick(NRWrestling64.TRUNKS, L.trunkColor), boots = pick(NRWrestling64.BOOTS, L.bootColor), accent = pick(NRWrestling64.TRUNKS, L.accent);
+    return { skin: w64RGB(pick(NRWrestling64.SKIN, L.skin)), hair: w64RGB(pick(NRWrestling64.HAIR, L.hairColor)), hairStyle: H[L.hair],
+        shirt: L.shirt ? w64RGB(accent) : w64RGB(pick(NRWrestling64.SKIN, L.skin)), pants: w64RGB(trunks), shoes: w64RGB(boots),
+        height: (L.sex ? .95 : 1) + L.weight * .02, bulk: (L.sex ? .92 : 1.08) + L.weight * .07, eye: [60, 44, 30] };
 }
 function wrestle64Scene(C, R) {
     const cv = el('canvas', { width: 320, height: 240, style: 'width:100%;max-width:440px;image-rendering:pixelated;border-radius:6px;background:#080a12;display:block;cursor:pointer' });
@@ -607,9 +627,9 @@ async function exportWrestlePSX() {
         const res = NRWrestling64.build(P);
         const out = NRKit.patchROM(await gunzipB64(ROMS.psx_wrestling64), res.block), vchk = NRVerify.rom(out.rom, { file: 'wrestling_psx.exe' });
         const nm = ((P.meta && P.meta.title) || (P.wrestle && P.wrestle.n64 && P.wrestle.n64.title) || 'wrestling').replace(/\W+/g, '_');
-        await download(nm + '_psx.exe', out.rom, 'application/octet-stream');
-        notify('Saved ' + nm + '_psx.exe (' + (out.rom.length / 1024).toFixed(0) + ' KB). ' + NRVerify.brief(vchk) + (vchk.ok ? '' : ' ' + vchk.errors.join(' ')) + ' It is a real PS-EXE built with PSn00bSDK: 3D ring, spirit meter, reversals, limb damage, rope breaks, pins, eight match types. Open it in DuckStation, ePSXe or on a PS1 with a flash cart. D-pad move, Cross strike, Circle grapple, Square block/reverse, R1 run, L1 pin, Triangle taunt, L2 climb, Start pause.');
-    } catch (e) { notify('Could not build the PlayStation wrestling EXE: ' + e.message); }
+        const d = await downloadPsxDisc(out.rom, nm + '_psx');
+        notify('Saved ' + d.binName + ' + ' + d.cueName + ' (' + Math.round(d.bytes / 1024) + ' KB disc). ' + NRVerify.brief(vchk) + (vchk.ok ? '' : ' ' + vchk.errors.join(' ')) + ' The PlayStation boots from a disc: on the RG DS Plus copy both files to roms/PSX and open the .cue in RetroArch (PCSX ReARMed or Beetle PSX), on a PC open it in DuckStation, or burn the pair to a CD-R for a real PS1. A PlayStation program on its own is a .exe Windows cannot run. It is the real PSn00bSDK match core: 3D ring, spirit meter, reversals, limb damage, rope breaks, pins, eight match types. D-pad move, Cross strike, Circle grapple, Square block/reverse, R1 run, L1 pin, Triangle taunt, L2 climb, Start pause.');
+    } catch (e) { notify('Could not build the PlayStation wrestling disc: ' + e.message); }
 }
 
 async function playWrestle64() {

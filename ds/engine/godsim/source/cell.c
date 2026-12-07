@@ -19,6 +19,12 @@ const CellPartDef CELL_PARTS[] = {
 };
 const int CELL_PART_COUNT = sizeof(CELL_PARTS) / sizeof(CELL_PARTS[0]);
 
+/* kit/nrcell.js PALETTE, same order: PALE, ACID, TOXIC, BRUISE, RUST, CYAN, INK, BLOOD. */
+const uint8_t CELL_COLORS[CELL_PALETTE][3] = {
+    { 214, 232, 220 }, { 150, 240, 110 }, { 222, 236, 90 }, { 150, 96, 210 },
+    { 214, 128, 78 }, { 96, 216, 226 }, { 28, 30, 44 }, { 206, 72, 84 }
+};
+
 int cell_part_index(const char *id) {
     int i;
     if (!id) return -1;
@@ -146,6 +152,73 @@ int cell_mutation_gain(int kind) {
     return 1;
 }
 
+/* ---- the three Stage I modes (kit/nrcell.js MODES, same names and numbers) ---- */
+const char *cell_mode_name(int mode) {
+    switch (mode) {
+    case CELL_MODE_HUMANOID: return "HUMANOID";
+    case CELL_MODE_NUDIBRANCH: return "NUDIBRANCH";
+    default: return "CELL";
+    }
+}
+int cell_mode_valid(int mode) { return mode >= 0 && mode < CELL_MODE_COUNT; }
+
+uint16_t cell_body_ability(int body) {
+    switch (body) {
+    case CELL_BODY_FISH: return CELL_AB_FAST;
+    case CELL_BODY_CRAB: return CELL_AB_ARMOUR;
+    case CELL_BODY_STARFISH: return CELL_AB_REGEN;
+    case CELL_BODY_URCHIN: return CELL_AB_THORNS;
+    case CELL_BODY_JELLY: return CELL_AB_SHOCK;
+    case CELL_BODY_GIANT: return CELL_AB_GIANT;
+    default: return 0;
+    }
+}
+const char *cell_body_name(int body) {
+    switch (body) {
+    case CELL_BODY_FISH: return "FISH";
+    case CELL_BODY_CRAB: return "CRAB";
+    case CELL_BODY_STARFISH: return "STARFISH";
+    case CELL_BODY_URCHIN: return "URCHIN";
+    case CELL_BODY_JELLY: return "JELLY";
+    case CELL_BODY_GIANT: return "GIANT";
+    default: return "BODY";
+    }
+}
+
+void cell_abilities_apply(CellStats *st, uint16_t abilities) {
+    if (!st) return;
+    if (abilities & CELL_AB_FAST) st->speed += 24;
+    if (abilities & CELL_AB_ARMOUR) st->armor += 18;
+    if (abilities & CELL_AB_THORNS) st->thorns = 1;
+    if (abilities & CELL_AB_SHOCK) st->shock = 1;
+    if (abilities & CELL_AB_SENSE) st->sense += 8;
+    if (st->speed > 260) st->speed = 260;
+    if (st->armor > 90) st->armor = 90;
+    if (st->sense > 120) st->sense = 120;
+}
+
+int cell_radius_mode_x10(int growth, int mode, uint16_t abilities) {
+    int r;
+    if (growth < 0) growth = 0;
+    if (mode == CELL_MODE_NUDIBRANCH) {
+        r = 40 + growth / 2;                       /* the reef's bodies grow far past a cell's cap */
+        if (abilities & CELL_AB_GIANT) r += r / 4;
+        return r > 260 ? 260 : r;
+    }
+    r = cell_radius_x10(growth);
+    if (abilities & CELL_AB_GIANT) r += r / 4;
+    return r > 140 ? 140 : r;
+}
+
+int cell_photosynthesis(uint16_t abilities) { return (abilities & CELL_AB_PLANT) ? 6 : 0; }
+int cell_regeneration(uint16_t abilities) { return (abilities & CELL_AB_REGEN) ? 1 : 0; }
+
+int cell_humanoid_next(int phase, int womb_eaten, int creature_eaten, int goal) {
+    if (phase == CELL_HUMANOID_WOMB && womb_eaten >= CELL_WOMB_GOAL) return CELL_HUMANOID_CREATURE;
+    if (phase == CELL_HUMANOID_CREATURE && goal > 0 && creature_eaten >= goal) return CELL_HUMANOID_DONE;
+    return -1;
+}
+
 uint32_t cell_checksum(const CellBuild *b) {
     uint32_t h = 2166136261u;
     int i;
@@ -171,6 +244,7 @@ int cell_pack(const CellConfig *cfg, uint8_t *out, int cap) {
     out[8] = cfg->plants; out[9] = cfg->prey; out[10] = cfg->predators; out[11] = cfg->drain;
     for (i = 0; i < cfg->build.n && i < CELL_MAX_PARTS; i++) out[12 + i] = cfg->build.id[i];
     for (i = 0; i < CELL_NAME - 1; i++) out[20 + i] = (uint8_t)cfg->build.name[i];
+    out[35] = cell_mode_valid(cfg->mode) ? cfg->mode : CELL_MODE_CELL;
     return CELL_SECTION_SIZE;
 }
 
@@ -180,6 +254,7 @@ int cell_unpack(CellConfig *cfg, const uint8_t *in, int len) {
     memset(cfg, 0, sizeof *cfg);
     cfg->build.n = in[1] > CELL_MAX_PARTS ? CELL_MAX_PARTS : in[1];
     cfg->build.color = in[2]; cfg->build.pattern = in[3];
+    cfg->mode = in[35] < CELL_MODE_COUNT ? in[35] : CELL_MODE_CELL;
     cfg->goal = (uint16_t)(in[4] | in[5] << 8);
     cfg->canEvolveAt = (uint16_t)(in[6] | in[7] << 8);
     cfg->plants = in[8]; cfg->prey = in[9]; cfg->predators = in[10]; cfg->drain = in[11];

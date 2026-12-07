@@ -133,7 +133,9 @@ t('the Glorified Crew campaign has four real 3D levels', () => {
     for (let i = 0; i < 4; i++) {
         const g = A.create('skate', { campaign: 'glorified', level: i, storyOn: false, coachOn: true, seconds: 600 }, { seed: 2 });
         names.push(g.spot.name);
-        ok(g.P.len > 150 && g.P.gab.length >= 5, g.spot.name + ' course and gabagool');
+        /* the run is exactly as long as the pieces built for it; every ghost pick-up has to be on it */
+        ok(g.P.len > 60 && g.P.gab.length >= 5, g.spot.name + ' course and gabagool');
+        ok(g.P.letters.every(l => l.z > 10 && l.z < g.P.len) && g.P.gab.every(q => q.z > 0 && q.z < g.P.len), g.spot.name + ' letters and gabagool are on the course');
         ok(g.s.goals.some(q => q.k === 'gab'), g.spot.name + ' gabagool goal');
         ok(g.P.npcs.length >= 1, g.spot.name + ' NPCs');
         ok(g.coach.length === 7 && g.coach[0].name === 'Ollie', 'coach cards');
@@ -184,6 +186,170 @@ t('the DS SKLV section carries four campaign levels', () => {
     const titles = []; for (let i = 0; i < 4; i++) { const o = off + 4 + i * 336; let s = ''; for (let k = 0; k < 24 && block[o + k]; k++) s += String.fromCharCode(block[o + k]); titles.push(s); }
     eq(titles.join('|'), "NORTH CALDWELL|SATRIALE'S|BADA BING|WASTE MANAGEMENT", 'level titles');
     eq(block.slice(off + 4 + 28, off + 4 + 29)[0], 1, 'first park blob is present');
+});
+
+t('a vert ramp launches the skater into real air off the lip, and tricks score in it', () => {
+    const g = game({ spot: 1 }), P = g.P, s = g.s;
+    const qp = P.ramps.find(r => r.kind === 'qp' && r.x1 > 0);
+    ok(qp, 'a quarter pipe on the course');
+    s.x = (qp.x0 + qp.x1) / 2; s.z = qp.z0 - 2; s.yaw = 0; s.speed = 4.2; s.ground = true; s.state = 'roll'; s.y = 0;
+    let air = 0, maxY = 0, launch = null, flipAt = 0;
+    for (let f = 0; f < 360; f++) {
+        const k = { ArrowUp: true };
+        if (launch && !flipAt && f === launch + 6) { k.x = true; flipAt = f; }
+        g.step(k);
+        if (s.state === 'air') { air++; maxY = Math.max(maxY, s.y); if (launch == null && s.z > qp.z1 - .2) launch = f; }
+    }
+    ok(launch != null && air > 40, 'left the lip into the air (air ' + air + ' frames)');
+    ok(maxY > qp.h1 + .6, 'got above the lip (peak ' + maxY.toFixed(2) + ' m over a ' + qp.h1 + ' m lip)');
+    ok(s.tricks > 0 && /Kickflip|Heelflip|Shove|Varial|Tre|Hardflip|Impossible|Laser|Dolphin|Nightmare/i.test((s.lastMove || '') + ' ' + s.combo.join(' ')), 'a flip scored in the vert air (' + s.lastMove + ')');
+});
+
+t('every gap on every park can be cleared at speed, so the course past it is reachable', () => {
+    const spots = [0, 1, 2];
+    spots.forEach(spot => {
+        const probe = game({ spot: spot, seconds: 600 });
+        probe.P.gaps.forEach((gap, gi) => {
+            ok(gap.z1 - gap.z0 <= 2.4, 'spot ' + spot + ' gap ' + gi + ' is ollie-sized (' + (gap.z1 - gap.z0).toFixed(1) + ' m)');
+            const g = game({ spot: spot, seconds: 600 }), s = g.s;
+            s.x = 0; s.z = gap.z0 - 4; s.y = 0; s.yaw = 0; s.speed = 4.2; s.ground = true; s.state = 'roll';
+            let cleared = false, popped = false;
+            for (let f = 0; f < 300 && !cleared; f++) {
+                const k = { ArrowUp: true };
+                if (!popped && s.z > gap.z0 - .7) k.z = true;
+                if (k.z && s.z > gap.z0 - .1) popped = true;
+                g.step(k);
+                ok(s.state !== 'bail', 'spot ' + spot + ' gap ' + gi + ': bailed at z ' + s.z.toFixed(1));
+                if (s.z > gap.z1 + 1.2) cleared = true;
+            }
+            ok(cleared, 'spot ' + spot + ' gap ' + gi + ' cleared');
+        });
+    });
+});
+
+t('the whole park width is rideable and the transitions sit inside it', () => {
+    const g = game({ courseWidth: 18 }), P = g.P, s = g.s;
+    eq(P.width, 18, 'the park is as wide as the project asked');
+    ok(P.ramps.every(r => r.x0 >= -P.width / 2 && r.x1 <= P.width / 2), 'every ramp is inside the park');
+    s.x = 0; s.z = 4; s.yaw = Math.PI / 2; s.speed = 4.2; s.ground = true; s.state = 'roll';
+    for (let f = 0; f < 260; f++) g.step({ ArrowUp: true });
+    ok(Math.abs(s.x) > P.width / 2 - .6 && Math.abs(s.x) < P.width / 2, 'rode to the outer edge (x ' + s.x.toFixed(2) + ' of ' + P.width + ')');
+});
+
+t('a player can ride every park from the start line to the finish', () => {
+    /* the far end of a park used to be scenery: the run was 220 m whatever was built, so the last pieces, the letters and
+       the finish sat past the end of the ground. This skates each park from the start the way a player does - hold Up,
+       ollie the gaps - and insists it reaches the finish line without falling through the course. */
+    const parks = [0, 1, 2].map(s => ({ spot: s })).concat([0, 1, 2, 3].map(l => ({ campaign: 'glorified', level: l })));
+    for (const cfg of parks) {
+        /* story cards hold play until they are read (their own test covers that), so start past the card */
+        const g = game(Object.assign({ storyOn: false }, cfg, { seconds: 600 })), P = g.P, s = g.s;
+        let bails = 0;
+        for (let f = 0; f < 9000 && s.status === 'play'; f++) {
+            const k = { ArrowUp: true };
+            const gap = P.gaps.find(q => s.x > q.x0 && s.x < q.x1 && q.z0 - s.z > .4 && q.z0 - s.z < 1.1);
+            if (gap && s.ground) k.z = true;
+            g.step(k);
+            if (s.state === 'bail') bails++;
+        }
+        const name = cfg.campaign ? 'level ' + cfg.level : 'spot ' + cfg.spot;
+        ok(s.status !== 'play', name + ' reached the finish line (status ' + s.status + ' at z ' + s.z.toFixed(1) + ' of ' + P.len.toFixed(1) + ')');
+        ok(s.z > P.len, name + ' skated past the last piece (' + s.z.toFixed(1) + ' of ' + P.len.toFixed(1) + ' m)');
+        eq(bails, 0, name + ' never fell through the course');
+    }
+});
+
+t('every Tony Soprano level has a vert ramp you can ride straight into', () => {
+    for (let level = 0; level < 4; level++) {
+        const g = A.create('skate', { campaign: 'glorified', level, storyOn: false, seconds: 600 }, { seed: 2 }), P = g.P, s = g.s;
+        const qp = P.ramps.find(r => r.kind === 'qp' || r.kind === 'bowl');
+        ok(qp, 'level ' + level + ' has a transition');
+        ok(qp.x0 <= -P.width / 2 + .5 && qp.x1 >= P.width / 2 - .5, 'level ' + level + ' vert ramp spans the lane, so holding Up reaches it');
+        ok(qp.h1 > 1.5, 'level ' + level + ' lip is ' + qp.h1 + ' m');
+        ok(P.ramps.some(r => r.z0 >= qp.z0 && r.h0 === qp.h1 && r.h1 === 0), 'level ' + level + ' has the landing transition behind the lip');
+    }
+});
+
+t('a vert air takes a full THPS line: two flips, a grab and a spin, then lands back on the transition', () => {
+    const g = A.create('skate', { campaign: 'glorified', level: 0, storyOn: false, seconds: 600 }, { seed: 2 }), P = g.P, s = g.s;
+    const qp = P.ramps.find(r => r.kind === 'qp' || r.kind === 'bowl');
+    s.x = 0; s.z = qp.z0 - 3; s.y = 0; s.yaw = 0; s.speed = 4.2; s.ground = true; s.state = 'roll';
+    let air = 0, peak = 0, vert = 0, land = null;
+    for (let f = 0; f < 300; f++) {
+        const k = { ArrowUp: true };
+        if (s.state === 'air') {
+            if (s.air === 4 || s.air === 16) k.x = true;                 /* X twice: the second flip chains */
+            if (s.air > 6 && s.air < 40) k.c = true;                     /* C held: the grab scores while it is held */
+            if (s.air > 24 && s.air < 46) k.ArrowRight = true;           /* arrows: the spin */
+        }
+        g.step(k);
+        if (s.state === 'air') { air++; peak = Math.max(peak, s.y); vert = Math.max(vert, s.vert); }
+        else if (air && !land) land = { y: s.y, onRamp: !!s.onRamp, state: s.state };
+    }
+    ok(air >= 60, 'hang time for a line (' + air + ' frames)');
+    ok(peak > qp.h1 + 1.1, 'got above the lip (peak ' + peak.toFixed(2) + ' m over a ' + qp.h1 + ' m lip)');
+    eq(vert, 1, 'the air is a vert air');
+    ok(s.tricks >= 4, 'four moves in one air (' + s.tricks + ': ' + s.combo.join(' + ') + ')');
+    ok(s.combo.filter(n => /Kickflip|Heelflip|Shove|Varial|Tre|Hardflip|Impossible|Laser|Dolphin|Nightmare/i.test(n)).length >= 2, 'two flips chained');
+    ok(s.combo.some(n => /Indy|Melon|Nose|Tail|Stalefish|Mute|Method|Japan|Truck|Seatbelt|Christ|Grab/i.test(n)), 'a grab');
+    ok(/180|360|540|720/.test(s.lastMove || ''), 'the spin scored at the landing (' + s.lastMove + ')');
+    ok(s.comboPts >= 400, 'the line is worth points (' + s.comboPts + ')');
+    ok(land && land.state === 'roll', 'landed it (' + (land && land.state) + ')');
+    ok(land && land.onRamp, 'landed back on the transition, not the flat');
+});
+
+t('R reverts right after a vert landing and keeps the combo alive', () => {
+    const g = A.create('skate', { campaign: 'glorified', level: 0, storyOn: false, seconds: 600 }, { seed: 2 }), s = g.s;
+    const qp = g.P.ramps.find(r => r.kind === 'qp' || r.kind === 'bowl');
+    s.x = 0; s.z = qp.z0 - 3; s.y = 0; s.yaw = 0; s.speed = 4.2; s.ground = true; s.state = 'roll';
+    let air = 0, landedAt = -1, revert = null;
+    for (let f = 0; f < 320; f++) {
+        const k = { ArrowUp: true };
+        if (landedAt >= 0 && f === landedAt + 3) k.r = true;
+        g.step(k);
+        if (s.state === 'air') air++;
+        if (air && s.state === 'roll' && landedAt < 0) { landedAt = f; revert = s.revertT; }
+    }
+    ok(air >= 60, 'a vert air first (' + air + ' frames)');
+    ok(revert > 0, 'the landing opened a revert window (' + revert + ')');
+    ok(s.combo.includes('REVERT'), 'the revert scored (' + s.combo.join(' + ') + ')');
+    ok(s.comboT > 0, 'the combo is still alive after the revert');
+});
+
+t('R in the air at the side of the park rides the wall, then drops off it', () => {
+    const g = game(), s = g.s;
+    s.state = 'air'; s.ground = false; s.y = 1.7; s.vy = .02; s.air = 8; s.speed = 3; s.x = g.P.width / 2 - .6; s.z = 30;
+    g.step({ r: true });
+    ok(s.wall, 'stuck to the wall');
+    ok(s.combo.includes('WALL RIDE'), 'the wall ride scored');
+    const x0 = s.x, z0 = s.z;
+    for (let i = 0; i < 6; i++) g.step({});
+    ok(s.wall && Math.abs(s.x - x0) < .5, 'held the wall in x (' + s.x.toFixed(2) + ' vs ' + x0.toFixed(2) + ')');
+    ok(s.z > z0 + .1, 'slid along it (' + (s.z - z0).toFixed(2) + ' m)');
+    ok(Math.abs(s.y - 1.7) < .5, 'stayed up on it (' + s.y.toFixed(2) + ' m)');
+    for (let i = 0; i < 45; i++) g.step({});
+    ok(!s.wall, 'dropped off when the ride ran out');
+});
+
+t('R at the vert lip stalls on the coping and Z drops back in', () => {
+    const g = A.create('skate', { campaign: 'glorified', level: 0, storyOn: false, seconds: 600 }, { seed: 2 }), s = g.s;
+    const qp = g.P.ramps.find(r => r.kind === 'qp' || r.kind === 'bowl');
+    s.x = 0; s.z = qp.z0 - 3; s.y = 0; s.yaw = 0; s.speed = 4.2; s.ground = true; s.state = 'roll';
+    let lipAt = -1, dropAt = -1;
+    for (let f = 0; f < 320 && dropAt < 0; f++) {
+        const k = { ArrowUp: true }, rp = s.onRamp;
+        if (s.state === 'roll' && rp && rp.h1 > rp.h0 && s.z > rp.z1 - 1.4) k.r = true;
+        if (s.state === 'lip' && lipAt < 0) lipAt = f;
+        if (lipAt >= 0 && f === lipAt + 25) k.z = true;
+        g.step(k);
+        if (s.state === 'air' && lipAt >= 0) dropAt = f;
+    }
+    ok(lipAt >= 0, 'stalled on the lip');
+    ok(s.combo.includes('LIP STALL'), 'the lip stall scored (' + s.combo.join(' + ') + ')');
+    ok(dropAt > lipAt, 'dropped back in with Z');
+    ok(s.combo.includes('DROP IN'), 'the drop-in scored');
+    ok(s.vert === 1, 'and it drops into a vert air');
+    eq(s.state, 'air');
 });
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

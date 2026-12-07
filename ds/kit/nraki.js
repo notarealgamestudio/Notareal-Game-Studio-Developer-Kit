@@ -780,20 +780,29 @@ const pickOf = (arr, i) => arr[((i | 0) % arr.length + arr.length) % arr.length]
    same skin / hair / trunks / pattern data that the ROM reads also paints the studio wrestler. */
 A.style = c => {
     const H = ['short', 'long', 'bun', 'curly', 'bald', 'mohawk', 'ponytail', 'crewcut'];
-    const skin = rgb(pickOf(SKIN, c.skin)), hairC = rgb(pickOf(HAIR, c.hairc)), trunks = rgb(pickOf(PANTS, c.pants)), boots = rgb(pickOf(BOOTS, c.boots));
-    const singlet = (c.top | 0) !== 0;
+    /* the cartridge's own record decides the look, so the studio, the PC build and the ROM wear the same trunks,
+       shirt and face; a project that only has the older fields still resolves through the same fallbacks */
+    const L = (W && W.lookOf) ? W.lookOf(c, 0) : null;
+    const idx = (v, n, d) => { v = Math.round(+v); return Number.isFinite(v) ? ((v % n) + n) % n : d; };
+    const skin = rgb(pickOf(SKIN, L ? L.skin : c.skin)), hairC = rgb(pickOf(HAIR, L ? L.hairColor : c.hairc)),
+        trunks = rgb(pickOf(PANTS, L ? L.trunkColor : c.pants)), boots = rgb(pickOf(BOOTS, L ? L.bootColor : c.boots));
+    const singlet = (c.top | 0) !== 0, face = L ? L.face : (c.beard | 0);
+    const sbeard = face === 2 ? 1 : (face >= 3 && face <= 5 ? 2 : 0);
+    const paint = L ? [0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 1, 1][face] : (c.paint | 0);
     const st = {
-        skin, hair: hairC, hairStyle: H[((c.hair | 0) % 8 + 8) % 8],
+        skin, hair: hairC, hairStyle: H[L ? L.hair : idx(c.hair, 8, 0)],
         shirt: singlet ? trunks : skin, pants: trunks, shoes: boots,
-        height: c.height || 1, bulk: c.build || 1, eye: EYE_COL[((c.eyes | 0) % 4 + 4) % 4],
-        outfit: 'top', sleeveNone: true, stubble: (c.beard | 0) === 1
+        height: L ? (L.sex ? .95 : 1) + L.weight * .02 : (c.height || 1),
+        bulk: L ? (L.sex ? .92 : 1.08) + L.weight * .07 : (c.build || 1),
+        eye: EYE_COL[L ? L.eyes : idx(c.eyes, 4, 0)],
+        outfit: 'top', sleeveNone: true, stubble: sbeard === 1
     };
-    if ((c.beard | 0) >= 2) st.beard = hairC;
+    if (sbeard >= 2) st.beard = hairC;
     if (TX) {
-        const key = [c.skin, c.hairc, c.eyes, c.beard, c.paint, c.heel, c.pants, c.top, c.pattern].join('.');
-        st.faceTex = TX.get('face', key, () => TX.face({ skin, hair: hairC, eye: st.eye, beard: c.beard | 0, paint: c.paint | 0, heel: c.heel | 0 }));
+        const key = [skin.join('.'), hairC.join('.'), face, paint, c.heel, trunks.join('.'), boots.join('.'), L ? L.shirt : (c.top | 0), L ? L.trunkStyle : (c.pattern | 0)].join('.');
+        st.faceTex = TX.get('face', key, () => TX.face({ skin, hair: hairC, eye: st.eye, beard: sbeard, paint, heel: c.heel | 0 }));
         st.tightsTex = TX.get('tights', key, () => TX.tights({ base: trunks, trim: TX.shade(trunks, .45), mark: String(c.name || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 3) }));
-        st.trunksTex = TX.get('trunks', key, () => TX.trunks({ base: trunks, trim: boots, pattern: c.pattern | 0, seed: (c.pants | 0) * 7 + (c.top | 0) }));   /* trunks cloth below */
+        st.trunksTex = TX.get('trunks', key, () => TX.trunks({ base: trunks, trim: boots, pattern: L ? L.trunkStyle : (c.pattern | 0), seed: (L ? L.trunkStyle : (c.pants | 0)) * 7 + (c.top | 0) }));   /* trunks cloth below */
         if (singlet) st.clothTex = st.tightsTex;   /* and the chest panel is the singlet */
     }
     return st;

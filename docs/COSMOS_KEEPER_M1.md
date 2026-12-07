@@ -118,7 +118,7 @@ both are in CI.
 
 ## What is deliberately not here yet
 
-- Evolution between stages, the other four stages (II-V), and the campaign map (Milestones 2-6).
+- A ROM build of the other four stages (II-V). Their engine source is now written (`engine/godsim/source/spore.c` and `sporegame.h`, fed by the `SPOR` section from `kit/nrspore.js`), and the rules and the data are host-tested, but `engine/godsim/nr_godsim.nds` predates that code, so no DS build of them exists yet.
 - An on-DS cell editor beyond the part grid: no renaming, no dragging parts to attach points (the data model
   carries `x`/`y` already), no palette editing beyond cycling the eight colours.
 - An editor tab for the workshop; today the stage is data (`NRCell.build`) and the PC sim, not a studio panel.

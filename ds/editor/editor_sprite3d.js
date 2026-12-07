@@ -44,19 +44,49 @@ function sprite3dTab(main) {
     const box = el('div', { class: 'pane' });
     main.append(box);
     if (!m.joints.length) { const d = NRSprite3D.defaultModel('biped', m.name || 'Hero', m.id); Object.assign(m, d); }
+    const isObj = NRSprite3D.isObject(m), wi = NRSprite3D.modeInfo(P), canPlace = wi.objects;
     let selectedId = SPR3D.sel && NRSprite3D.joint(m, SPR3D.sel) ? SPR3D.sel : (m.joints[0] || {}).id;
     let selectedBlock = m.blocks.some(b => b.id === SPR3D.block) ? SPR3D.block : '';
 
     /* ---------------------------------------------------------------- header and model picker */
+    const modelKindLabel = x => x.name + '  ·  ' + (NRSprite3D.isObject(x) ? ('object · ' + (x.object || x.template)) : x.template);
     const modelSel = el('select', { onchange: e => { D.active = e.target.value; SPR3D.sel = null; SPR3D.block = ''; dirty = true; renderAll(); } },
-        ...D.models.map(x => { const op = el('option', { value: x.id }, x.name + '  ·  ' + x.template); if (x.id === m.id) op.selected = true; return op; }));
-    const nameInput = el('input', { value: m.name || 'Model', maxlength: 28, style: 'width:150px', onchange: e => { m.name = e.target.value.slice(0, 28) || 'Model'; dirty = true; modelSel.options[modelSel.selectedIndex].textContent = m.name + '  ·  ' + m.template; updateStatus(); } });
-    const templateSel = el('select', {}, ...NRSprite3D.TEMPLATE_IDS.map(id => { const T = NRSprite3D.template(id), op = el('option', { value: id }, T.name); if (m.template === id) op.selected = true; return op; }));
+        ...D.models.map(x => { const op = el('option', { value: x.id }, modelKindLabel(x)); if (x.id === m.id) op.selected = true; return op; }));
+    const nameInput = el('input', { value: m.name || 'Model', maxlength: 28, style: 'width:150px', onchange: e => { m.name = e.target.value.slice(0, 28) || 'Model'; dirty = true; modelSel.options[modelSel.selectedIndex].textContent = modelKindLabel(m); updateStatus(); } });
+    const templateSel = isObj ? null : el('select', {}, ...NRSprite3D.TEMPLATE_IDS.map(id => { const T = NRSprite3D.template(id), op = el('option', { value: id }, T.name); if (m.template === id) op.selected = true; return op; }));
+    const objectSel = isObj ? el('select', { title: 'The block shape this object was started from' }, ...NRSprite3D.OBJECT_IDS.map(id => { const T = NRSprite3D.objectInfo(id), op = el('option', { value: id }, T.name); if ((m.object || m.template) === id) op.selected = true; return op; })) : null;
+    const newObjKind = el('select', { title: 'The shape a new object starts from' }, ...NRSprite3D.OBJECT_IDS.map(id => { const T = NRSprite3D.objectInfo(id), op = el('option', { value: id }, T.name); return op; }));
+    const newObjBtn = el('button', { class: 'alt mini', title: 'Make a new world object (crate, tree, lamp, sign...) out of blocks: place it in a 3D platformer or side-scroller map', onclick: () => {
+        const nm = NRSprite3D.defaultObject(newObjKind.value, NRSprite3D.objectInfo(newObjKind.value).name, spr3dNewId());
+        D.models.push(nm); D.active = nm.id; SPR3D.sel = null; SPR3D.block = ''; dirty = true; renderAll();
+    } }, '＋ Object');
+    /* only the targets this game type really draws from a model: the store wears a hero but its customers and thieves
+       keep their own look, so it is not offered an enemy model it would ignore */
+    const targetList = [['hero', 'Main character (hero)']];
+    if (wi.enemies) targetList.push(['both', 'Hero and all enemies'], ['enemy', 'All enemies']);
     const targetSel = el('select', { onchange: e => { m.target = e.target.value; dirty = true; } },
-        ...[['hero', 'Main character (hero)'], ['both', 'Hero and all enemies'], ['enemy', 'All enemies']].map(([v, n]) => { const op = el('option', { value: v }, n); if (m.target === v) op.selected = true; return op; }),
-        ...spr3dEnemyIds().map(id => { const op = el('option', { value: 'enemy:' + id }, 'Only ' + id + ' enemies'); if (m.target === 'enemy:' + id) op.selected = true; return op; }));
+        ...targetList.map(([v, n]) => { const op = el('option', { value: v }, n); if (m.target === v) op.selected = true; return op; }),
+        ...(wi.enemies ? spr3dEnemyIds().map(id => { const op = el('option', { value: 'enemy:' + id }, 'Only ' + id + ' enemies'); if (m.target === 'enemy:' + id) op.selected = true; return op; }) : []));
     if (![...targetSel.options].some(o => o.value === m.target)) targetSel.value = 'hero';
-    const useBtn = el('button', { class: 'go', onclick: () => { if (spr3dApplyNow(m)) renderAll(); } }, '➜ Use in this 3D game');
+    const useBtn = el('button', { class: 'go', onclick: () => { m.target = targetSel.value; if (spr3dApplyNow(m)) renderAll(); } }, '➜ Use in this 3D game');
+    const placeYaw = el('input', { type: 'number', min: 0, max: 359, step: 15, value: 0, style: 'width:58px', title: 'Which way it faces in the 3D world (degrees)' });
+    const placeScale = el('input', { type: 'number', min: .2, max: 4, step: .1, value: 1, style: 'width:58px', title: 'How big it is in the 3D world' });
+    const placeBtn = canPlace ? el('button', { class: 'go', title: 'Put this character or object into the 3D map next to the spawn', onclick: () => {
+        if (!P) return;
+        const threeD = !!P.level3d || !!(P.arcade && /3d/i.test(String(P.arcade.mode || '')));
+        if (!threeD) return notify('This project has no 3D world yet. Pick a 3D game type on the Minigames tab first, then place the model.');
+        const r = NRSprite3D.placeInLevel(P, m, { yaw: (+placeYaw.value || 0) * Math.PI / 180, scale: Math.max(.2, Math.min(4, +placeScale.value || 1)) });
+        if (!r.ok) return notify(r.why);
+        dirty = true;
+        notify('Placed “' + m.name + '” in the 3D world at ' + r.object.x + ', ' + r.object.z + '. Open the Level / content builder to move, turn or resize it, or press ▶ Test the 3D world to walk around it.');
+    } }, '➕ Place in the 3D world') : null;
+    /* this game type builds a world of its own, so the button would promise something that never appears: say what a
+       built model really does here, and where objects are drawn instead */
+    const placeNote = canPlace ? null : el('p', { class: 'hint' },
+        (isObj ? 'This object can’t be placed: this project plays ' : 'Objects can’t be placed: this project plays ')
+        + wi.about + ', which builds a world of its own and never draws the 3D map, so a placed object would not appear in the game.'
+        + (wi.chars ? ' A built character still works here as ' + wi.chars + '.' : '')
+        + ' Objects are drawn in the 3D platformer and the 3D side-scroller: switch to one of those game types on the Minigames tab to place them here, or use the Built model tool in the Level / content builder of such a project.');
     const exportBtn = el('button', { class: 'alt', onclick: () => download((m.name || 'sprite3d').replace(/\W+/g, '_') + '.sprite3d.json', NRSprite3D.serialize(m, true), 'application/json') }, '⬇ Export model JSON');
     const importBtn = el('button', { class: 'alt', onclick: async () => {
         const f = await pickFile('.json,application/json'); if (!f) return;
@@ -69,15 +99,19 @@ function sprite3dTab(main) {
     } }, '⬆ Import model JSON');
 
     box.append(el('h2', {}, '🧱 3D sprite builder'),
-        el('p', { class: 'hint' }, 'Draw the skeleton with your mouse: choose Front or Side, then drag any joint. Give each chain its own limb movement, then add blocks straight onto a bone. The right-hand preview is the actual 3D engine renderer, not a picture. A finished model can be assigned as the main character or as enemies in any 3D game on the PC / in this editor; it saves in the project and exports as JSON.'),
+        el('p', { class: 'hint' }, 'Build the characters and the objects a 3D world is made of. A character is a skeleton you draw with your mouse: choose Front or Side, drag any joint, give each chain a limb movement, then add blocks straight onto a bone. An object is the same block model on one base joint — pick a crate, barrel, chest, tree, rock, street lamp, sign board, fence panel or torch and reshape it. The right-hand preview is the actual 3D engine renderer, not a picture. A character can be the main character or the enemies of the 3D game types that draw characters from a model. A model (character or object) can be placed in a 3D map, and that map is drawn by the 3D platformer and the 3D side-scroller; the warfare, RPG and store engines build a world of their own. Everything saves in the project and exports as JSON.'),
         el('div', { class: 'row wrap', style: 'align-items:center;gap:8px;border-bottom:1px solid #3a3a46;padding-bottom:8px;margin-bottom:10px' },
-            el('b', {}, 'Model '), modelSel, el('button', { class: 'alt mini', title: 'Make a new model from the current template', onclick: () => { const nm = NRSprite3D.defaultModel('biped', 'New character', spr3dNewId()); D.models.push(nm); D.active = nm.id; dirty = true; renderAll(); } }, '＋ New'),
+            el('b', {}, 'Model '), modelSel, el('button', { class: 'alt mini', title: 'Make a new character from the selected skeleton', onclick: () => { const nm = NRSprite3D.defaultModel('biped', 'New character', spr3dNewId()); D.models.push(nm); D.active = nm.id; dirty = true; renderAll(); } }, '＋ Character'),
             el('button', { class: 'alt mini', title: 'Copy this model, including its blocks and movements', onclick: () => { const nm = NRSprite3D.clone(m); nm.id = spr3dNewId(); nm.name = (m.name || 'Model') + ' copy'; D.models.push(nm); D.active = nm.id; dirty = true; renderAll(); } }, '⧉ Clone'),
             el('button', { class: 'mini alt', title: 'Delete this model from the project', onclick: () => { if (D.models.length < 2) return notify('Keep at least one model in the project.'); if (!confirm('Delete "' + m.name + '" and its blocks?')) return; D.models = D.models.filter(x => x.id !== m.id); D.active = D.models[0].id; dirty = true; renderAll(); } }, '✕ Delete'),
-            el('span', { class: 'hint' }, 'Name '), nameInput, el('span', { class: 'hint' }, 'Skeleton '), templateSel),
+            el('span', { class: 'hint' }, 'Name '), nameInput,
+            isObj ? el('span', {}, el('span', { class: 'hint' }, 'Object shape '), objectSel) : el('span', {}, el('span', { class: 'hint' }, 'Skeleton '), templateSel),
+            el('span', { class: 'hint' }, 'Make an object '), newObjKind, newObjBtn),
         el('div', { class: 'row wrap', style: 'align-items:center;gap:8px' },
-            el('span', { class: 'hint' }, 'Use as '), targetSel, useBtn, exportBtn, importBtn,
-            typeof playWorld3D === 'function' ? el('button', { class: 'alt', onclick: () => playWorld3D() }, '▶ Test the 3D world') : ''));
+            isObj ? (canPlace ? el('span', { class: 'hint' }, 'Place it: facing ') : '') : el('span', { class: 'hint' }, 'Use as '), isObj ? '' : targetSel, isObj ? '' : useBtn,
+            isObj && canPlace ? placeYaw : '', isObj && canPlace ? el('span', { class: 'hint' }, 'size ') : '', isObj && canPlace ? placeScale : '', placeBtn || '', exportBtn, importBtn,
+            typeof playWorld3D === 'function' ? el('button', { class: 'alt', onclick: () => playWorld3D() }, '▶ Test the 3D world') : ''),
+        placeNote || '');
 
     /* ---------------------------------------------------------------- skeleton and 3D preview */
     const skel = el('canvas', { width: 460, height: 460, style: 'width:100%;max-width:460px;display:block;background:#151821;border:1px solid #3a3a46;border-radius:8px;cursor:grab;touch-action:none' });
@@ -102,14 +136,15 @@ function sprite3dTab(main) {
         NRSprite3D.removeJoint(m, selectedId);
         selectedId = (m.joints[0] || {}).id; SPR3D.sel = selectedId; SPR3D.block = ''; selectedBlock = ''; dirty = true; drawSkel(); refreshLimbs(); refreshBones(); refreshBlockList(); updateStatus();
     } }, '✕ Joint');
-    controls.append(frontBtn, sideBtn, drawBoneBtn, newKindSel, addJointBtn, delJointBtn,
+    if (isObj) controls.append(frontBtn, sideBtn, el('span', { class: 'hint' }, 'An object has one base joint and stands still: use the Front and Side views to check its shape, and the block buttons below to build it.'));
+    else controls.append(frontBtn, sideBtn, drawBoneBtn, newKindSel, addJointBtn, delJointBtn,
         el('span', { class: 'hint', style: 'margin-left:6px' }, 'Preview:'),
         ...['idle', 'walk', 'run', 'jump', 'attack', 'wave'].map(mode => el('button', { class: 'mini alt spr3d-demo', 'data-mode': mode, onclick: () => { SPR3D.demo = mode; [...controls.querySelectorAll('.spr3d-demo')].forEach(b => b.classList.toggle('on', b.dataset.mode === mode)); drawPreview(); } }, mode[0].toUpperCase() + mode.slice(1))));
     controls.querySelectorAll('.spr3d-demo').forEach(b => b.classList.toggle('on', b.dataset.mode === SPR3D.demo));
     const previewHint = el('p', { class: 'hint' }, 'Drag the 3D preview to orbit. The camera keeps the character on the ground; the grey line is the skeleton in the chosen view.');
     box.append(el('div', { class: 'row wrap', style: 'align-items:flex-start;gap:14px;margin-top:8px' },
-        el('div', { style: 'flex:1 1 420px;min-width:280px' }, el('h3', {}, '1 · Draw the skeleton'), controls, skel,
-            el('p', { class: 'hint' }, 'Front view drags left/right and up/down. Side view drags depth and up/down. Each joint is a hinge; moving one changes the rest of its bone, never the blocks you already added.')),
+        el('div', { style: 'flex:1 1 420px;min-width:280px' }, el('h3', {}, isObj ? '1 · Block out the object' : '1 · Draw the skeleton'), controls, skel,
+            el('p', { class: 'hint' }, isObj ? 'The boxes are this object’s blocks seen from the front or the side. Add, resize, recolour and delete them in step 3; every block stays editable and is saved with the project.' : 'Front view drags left/right and up/down. Side view drags depth and up/down. Each joint is a hinge; moving one changes the rest of its bone, never the blocks you already added.')),
         el('div', { style: 'flex:1 1 420px;min-width:280px' }, el('h3', {}, 'Live 3D preview'), preview, previewHint, status)));
 
     /* ---------------------------------------------------------------- movement panel */
@@ -128,7 +163,7 @@ function sprite3dTab(main) {
                 el('span', { class: 'hint' }, 'amount'), amp, el('span', { class: 'hint' }, 'speed'), spd));
         }
     }
-    box.append(el('h3', {}, '2 · Limb movement'), el('p', { class: 'hint' }, 'Each chain can move differently: one arm can wave while the other punches, the legs can walk, and the tail can swish. “Auto” uses idle when standing and a walk or run when the game moves the character.'), limbBox);
+    if (!isObj) box.append(el('h3', {}, '2 · Limb movement'), el('p', { class: 'hint' }, 'Each chain can move differently: one arm can wave while the other punches, the legs can walk, and the tail can swish. “Auto” uses idle when standing and a walk or run when the game moves the character.'), limbBox);
 
     /* ---------------------------------------------------------------- block builder */
     const boneSel = el('select', { onchange: e => { SPR3D.bone = e.target.value; selectedId = e.target.value; SPR3D.sel = e.target.value; fillBlockForm(); drawSkel(); } });
@@ -148,6 +183,11 @@ function sprite3dTab(main) {
         for (const b of NRSprite3D.bones(m)) {
             const op = el('option', { value: b.id }, b.name + '  ·  ' + NRSprite3D.boneName(m, b.a) + ' → ' + b.name);
             if (b.id === (SPR3D.bone || selectedId)) op.selected = true;
+            boneSel.append(op);
+        }
+        if (!NRSprite3D.bones(m).length && m.joints[0]) {
+            const root = m.joints[0], op = el('option', { value: root.id }, root.name + '  ·  base of the object');
+            if ((SPR3D.bone || root.id) === root.id) op.selected = true;
             boneSel.append(op);
         }
         if (!NRSprite3D.joint(m, SPR3D.bone) || !NRSprite3D.joint(m, SPR3D.bone).parent) {
@@ -183,7 +223,7 @@ function sprite3dTab(main) {
     }
     function statusUpdate() {
         const v = NRSprite3D.validate(m), b = NRSprite3D.bounds(m);
-        status.textContent = m.joints.length + ' joints · ' + m.chains.length + ' movement chains · ' + m.blocks.length + ' blocks · ' + (v.ok ? 'valid model' : '⚠ ' + v.issues[0]) + ' · height ' + b.height.toFixed(2) + ' m.';
+        status.textContent = isObj ? ('Object · ' + m.blocks.length + ' blocks · ' + (v.ok ? 'valid model' : '⚠ ' + v.issues[0]) + ' · ' + b.width.toFixed(2) + ' × ' + b.height.toFixed(2) + ' × ' + b.depth.toFixed(2) + ' m.') : (m.joints.length + ' joints · ' + m.chains.length + ' movement chains · ' + m.blocks.length + ' blocks · ' + (v.ok ? 'valid model' : '⚠ ' + v.issues[0]) + ' · height ' + b.height.toFixed(2) + ' m.');
     }
     const refreshBones = fillBoneSelect, updateStatus = statusUpdate;
 
@@ -327,17 +367,25 @@ function sprite3dTab(main) {
     frontBtn.onclick = () => { SPR3D.view = 'front'; frontBtn.classList.add('on'); sideBtn.classList.remove('on'); drawSkel(); };
     sideBtn.onclick = () => { SPR3D.view = 'side'; sideBtn.classList.add('on'); frontBtn.classList.remove('on'); drawSkel(); };
     if (SPR3D.view === 'side') { sideBtn.classList.add('on'); frontBtn.classList.remove('on'); } else { frontBtn.classList.add('on'); sideBtn.classList.remove('on'); }
-    templateSel.onchange = () => {
+    if (templateSel) templateSel.onchange = () => {
         if (!confirm('Replace this model’s skeleton, movement chains and blocks with the ' + NRSprite3D.template(templateSel.value).name + ' template?')) { templateSel.value = m.template; return; }
         const d = NRSprite3D.defaultModel(templateSel.value, m.name, m.id);
         Object.assign(m, d); SPR3D.sel = (m.joints[0] || {}).id; selectedId = SPR3D.sel; selectedBlock = ''; SPR3D.block = ''; dirty = true; renderAll();
+    };
+    if (objectSel) objectSel.onchange = () => {
+        const T = NRSprite3D.objectInfo(objectSel.value);
+        if (!confirm('Replace this object’s blocks with the ' + T.name + ' shape?')) { objectSel.value = m.object || m.template; return; }
+        const d = NRSprite3D.defaultObject(objectSel.value, m.name, m.id);
+        m.joints = d.joints; m.chains = []; m.limbs = {}; m.blocks = d.blocks; m.object = d.object; m.template = d.template;
+        m.kind = 'object'; m.role = 'object'; m.target = 'world'; m.height = d.height;
+        selectedId = 'root'; SPR3D.sel = 'root'; selectedBlock = ''; SPR3D.block = ''; dirty = true; renderAll();
     };
 
     /* ---------------------------------------------------------------- 4 · face and body wrap (every 3D engine)
        The create-a-wrestler layout, on every character in every 3D game: a face texture and a body atlas. The art
        doctrine (kit/nrartstyle.js) makes them in the project console's technique; a picture you upload replaces
        either one. The head block wears the face and the torso wears the body in the live preview. */
-    const wrapBox = el('div', { class: 'row wrap', style: 'align-items:flex-start;gap:14px;margin-top:6px' });
+    const wrapBox = isObj ? el('div', {}) : el('div', { class: 'row wrap', style: 'align-items:flex-start;gap:14px;margin-top:6px' });   /* objects have no face / body wrap */
     const wrapNote = el('p', { class: 'hint' }, '');
     const W = () => (typeof NRArtStyle === 'undefined' ? null : NRArtStyle);
     /* The style the wraps are drawn in: the character's own choice, else the project's art style, else the console
@@ -392,6 +440,7 @@ function sprite3dTab(main) {
         inp.click();
     }
     function wrapRefresh() {
+        if (isObj) return;
         wrapBox.innerHTML = '';
         [['face', 'Face wrap (head)', 96], ['body', 'Body wrap (torso, arms, legs)', 128]].forEach(([k, label, px]) => {
             const art = m[k];
@@ -403,10 +452,10 @@ function sprite3dTab(main) {
         if (A) wrapBox.append(el('div', { style: 'flex-basis:100%' }, el('b', {}, '😀 Character look'), artOpts(), artStyleRow()));
         wrapNote.textContent = spec ? 'Made for the ' + spec.name + ': ' + spec.character.face.join('×') + ' face, ' + spec.character.body.join('×') + ' body, ' + spec.character.colours + ' colours, laid out like the wrestling games (eyes at 31.5/64 of the height, 11/64 apart, plain skin all around so the head has no seam). Every 3D engine draws this model with them.' : 'The art doctrine is not loaded here.';
     }
-    box.append(el('h3', {}, '4 · Face and body wrap (every 3D engine)'),
+    if (!isObj) box.append(el('h3', {}, '4 · Face and body wrap (every 3D engine)'),
         el('p', { class: 'hint' }, 'Every 3D character carries the two textures the wrestling games use: a face for the head and a body atlas for the torso, arms and legs. The look controls below are what the face and body are drawn from — hair style, beard, eyes, paint, outfit, accent colour — and each is saved with the character. The console technique picker redraws the same character in another console’s art style; a ROM export remakes generated wraps in its own console’s technique, and an uploaded picture is never replaced. The live preview wears both.'),
         wrapBox, el('div', { class: 'row wrap' }, el('button', { class: 'alt', onclick: () => { const A = W(); if (!A) return; const r = A.ensureChars(P, wrapConsole()); dirty = true; wrapRefresh(); NRSprite3D.loadTextures(m, () => drawPreview()); notify(r.ok ? 'Face and body wraps made for ' + r.made.length + ' character(s).' : r.why); } }, '★ Make for every character'), el('button', { class: 'alt', onclick: () => { wrapRegen(); } }, '↻ Make for this character')), wrapNote);
-    try { if (W() && (!m.face || !m.body)) W().ensureChars(P, wrapConsole()); } catch (e) { }
+    try { if (!isObj && W() && (!m.face || !m.body)) W().ensureChars(P, wrapConsole()); } catch (e) { }
     wrapRefresh();
 
     /* ---------------------------------------------------------------- 3D preview loop */

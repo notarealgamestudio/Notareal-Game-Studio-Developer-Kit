@@ -151,6 +151,26 @@
     };
     const CUST_SKIN = [sk.tan, sk.brown, sk.pale, sk.fair, sk.dark], CUST_HAIR = [[24, 18, 14], [70, 44, 28], [150, 110, 60], [40, 40, 44], [190, 190, 195], [120, 50, 30]], CUST_SHIRT = [[200, 60, 60], [60, 130, 200], [80, 170, 90], [220, 180, 60], [150, 90, 180], [230, 230, 230], [60, 60, 70], [240, 130, 60]], CUST_PANTS = [[50, 70, 120], [60, 60, 66], [120, 100, 70], [30, 30, 36], [90, 110, 150]];
     Anim.randomStyle = seed => { const r = rngOf(seed * 7 + 3), pick = a => a[Math.floor(r() * a.length)]; return { skin: pick(CUST_SKIN), hair: pick(CUST_HAIR), hairStyle: pick(['short', 'short', 'long', 'bun', 'curly', 'bald', 'ponytail']), shirt: pick(CUST_SHIRT), pants: pick(CUST_PANTS), shoes: [40, 34, 30], glasses: r() < .2, stubble: r() < .2, height: .9 + r() * .2, bulk: .85 + r() * .4, eye: [60, 44, 30] }; };
+    /* the shared cast's numbers (skin 0-7, hair 0-7, hairc 0-7, eyes 0-3, beard 0-3, top/pants/boots 0-9, height, build)
+       turned into a look the animator draws. Every 3D game that uses the cast reads its characters through this. */
+    /* the Cast's six hair styles are the DS cast's (0 short, 1 mohawk, 2 long, 3 ponytail, 4 top bun, 5 bald); 6/7 are spare */
+    const LOOK_HAIR = ['short', 'mohawk', 'long', 'ponytail', 'bun', 'bald', 'short', 'bun'];
+    /* the same palettes the DS wrestling/skate cast draws (source/caw.c), so one character looks the same in every game */
+    const CAST_SKIN = [[250, 220, 200], [238, 196, 170], [226, 180, 150], [200, 150, 110], [164, 112, 80], [140, 96, 66], [110, 70, 48], [80, 52, 36]];
+    const CAST_HAIRC = [[18, 14, 14], [46, 32, 26], [100, 64, 40], [150, 70, 40], [220, 180, 110], [170, 140, 90], [150, 150, 150], [72, 136, 240]];
+    const CAST_GEAR = [[200, 36, 44], [40, 80, 180], [30, 40, 80], [40, 130, 60], [28, 28, 32], [236, 236, 236], [230, 190, 40], [120, 60, 160], [220, 110, 30], [120, 120, 130]];
+    const CAST_EYE = [[90, 60, 30], [40, 24, 16], [70, 110, 170], [70, 120, 70], [130, 100, 50]];
+    const pickIx = (a, v) => a[(((v | 0) % a.length) + a.length) % a.length];
+    Anim.lookFor = (c, base) => {
+        if (!c) return Object.assign({}, base || Anim.STYLES.soldier);
+        const hair = pickIx(CAST_HAIRC, c.hairc == null ? c.hair || 0 : c.hairc), st = {
+            skin: pickIx(CAST_SKIN, c.skin == null ? 2 : c.skin), hair, hairStyle: pickIx(LOOK_HAIR, c.hair == null ? 0 : c.hair),
+            shirt: pickIx(CAST_GEAR, c.top == null ? 0 : c.top), pants: pickIx(CAST_GEAR, c.pants == null ? 2 : c.pants), shoes: pickIx(CAST_GEAR, c.boots == null ? 4 : c.boots),
+            eye: pickIx(CAST_EYE, c.eyes == null ? 0 : c.eyes), height: clamp(c.height || 1, .8, 1.35), bulk: clamp(c.build || 1, .7, 1.5)
+        };
+        const beard = c.beard | 0; if (beard === 1) st.stubble = true; else if (beard === 2) { st.stubble = true; st.mustache = true; } else if (beard === 3) st.mustache = true; else if (beard >= 4) st.beard = hair;
+        return Object.assign({}, base || {}, st);
+    };
 
     /* ------------------------------------------------------------------ actor */
     Anim.actor = (style, seed) => {

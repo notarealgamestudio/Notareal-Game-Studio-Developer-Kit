@@ -211,6 +211,9 @@ function cellStage() {
     const tick = () => {
         if (!cv.isConnected) { CELL_RAF = 0; return; }
         CELLSIM.step({ tx: ptr.tx, ty: ptr.ty, down: ptr.down, b: ptr.b > 0 });
+        /* A cleared Stage I is what walks into Stage II: the Evolution tab carries this build's name, colour
+           and body plan into the CREATURE start, once, and again if the cell is later rebuilt. */
+        if (CELLSIM.s.status === 'clear' && !cfg.cleared) { cfg.cleared = true; dirty = true; notify('Stage I cleared: ' + (cfg.build.name || 'your cell') + ' will lead Stage II.'); }
         if (ptr.b > 0) ptr.b--;
         draw(); drawMap();
         CELL_RAF = requestAnimationFrame(tick);
@@ -272,7 +275,7 @@ function cellStage() {
         cfg.mode = e.target.value; cfg.build = NRCell.defaultBuild(cfg.mode); P.cell.mode = cfg.mode; P.cell.build = JSON.parse(JSON.stringify(cfg.build)); dirty = true; renderAll();
     } }, ...Object.values(NRCell.MODES).map(m => { const o = el('option', { value: m.id }, m.name + ' — ' + m.short); if (m.id === cfg.mode) o.selected = true; return o; }));
     const panel = el('div', { class: 'side' },
-        el('h3', {}, '🧬 Life workshop'), el('label', {}, 'Mode ', modeSel), el('p', { class: 'hint' }, 'Spend complexity on parts: speed costs armour, armour costs speed, weapons cost the senses you could have had. Humanoid runs sperm → womb → creature; Nudibranch eats bodies and keeps them.'),
+        el('h3', {}, '🧬 Life workshop'), el('label', {}, 'Mode ', modeSel), el('p', { class: 'hint' }, 'Spend complexity on parts: speed costs armour, armour costs speed, weapons cost the senses you could have had. The mode is written into the CELL section, so the ROM you export plays the one you pick: Cell is the tide pool; Humanoid runs sperm → womb → creature; Nudibranch eats bodies and keeps their abilities.'),
         el('label', {}, 'Name ', name), el('label', {}, 'Pattern ', patterns), el('div', {}, el('small', {}, 'Colour'), palette),
         el('div', { class: 'row wrap' }, el('button', { class: 'alt', onclick: randomise }, '🎲 Surprise me')),
         ...slotRows, stat,

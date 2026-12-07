@@ -78,13 +78,13 @@ int main(void) {
 
     /* ---- the CELL section ---- */
     cell_build_default(&cfg.build);
-    cfg.goal = 24; cfg.canEvolveAt = 12; cfg.plants = 14; cfg.prey = 5; cfg.predators = 3; cfg.drain = 6;
+    cfg.goal = 24; cfg.canEvolveAt = 12; cfg.plants = 14; cfg.prey = 5; cfg.predators = 3; cfg.drain = 6; cfg.mode = CELL_MODE_CELL;
     ck("packing writes the documented size", cell_pack(&cfg, sec, CELL_SECTION_SIZE) == CELL_SECTION_SIZE);
     ck("packing needs room", cell_pack(&cfg, sec, 16) == -1);
     ck("the section starts with version 1", sec[0] == 1);
     ck("unpacking returns the same config", cell_unpack(&cfg2, sec, CELL_SECTION_SIZE) == CELL_OK
         && cfg2.goal == 24 && cfg2.canEvolveAt == 12 && cfg2.plants == 14 && cfg2.build.n == 2
-        && !strcmp(cfg2.build.name, "FIRST SPARK") && cfg2.build.id[0] == cell_part_index("flagellum"));
+        && !strcmp(cfg2.build.name, "FIRST SPARK") && cfg2.build.id[0] == cell_part_index("flagellum") && cfg2.mode == CELL_MODE_CELL);
     ck("a short section is refused", cell_unpack(&cfg2, sec, 20) == -1);
     { uint8_t bad[CELL_SECTION_SIZE]; memcpy(bad, sec, CELL_SECTION_SIZE); bad[0] = 2; ck("a future section version is refused", cell_unpack(&cfg2, bad, CELL_SECTION_SIZE) == -1); }
     { uint8_t odd[CELL_SECTION_SIZE]; memcpy(odd, sec, CELL_SECTION_SIZE); odd[1] = 0; odd[8] = 0; odd[9] = 0; odd[10] = 0; odd[11] = 0; odd[4] = odd[5] = 0;
@@ -100,6 +100,38 @@ int main(void) {
         ck("the JS parts are flagellum then filter", cfg2.build.id[0] == cell_part_index("flagellum") && cfg2.build.id[1] == cell_part_index("filter"));
         {   uint8_t mine[CELL_SECTION_SIZE];
             ck("the DS packs the same 48 bytes as the kit", cell_pack(&cfg2, mine, CELL_SECTION_SIZE) == CELL_SECTION_SIZE && !memcmp(mine, JS_CELL, CELL_SECTION_SIZE)); } }
+
+    /* ---- the three Stage I modes ---- */
+    ck("the three modes are named and ordered", !strcmp(cell_mode_name(CELL_MODE_CELL), "CELL") && !strcmp(cell_mode_name(CELL_MODE_HUMANOID), "HUMANOID") && !strcmp(cell_mode_name(CELL_MODE_NUDIBRANCH), "NUDIBRANCH"));
+    ck("only modes 0..2 exist", cell_mode_valid(0) && cell_mode_valid(1) && cell_mode_valid(2) && !cell_mode_valid(3) && !cell_mode_valid(-1));
+    { uint8_t m[CELL_SECTION_SIZE]; CellConfig mc = cfg;
+      mc.mode = CELL_MODE_NUDIBRANCH;
+      ck("the mode rides in the CELL section", cell_pack(&mc, m, CELL_SECTION_SIZE) == CELL_SECTION_SIZE && m[35] == CELL_MODE_NUDIBRANCH);
+      ck("the mode comes back from the section", cell_unpack(&cfg2, m, CELL_SECTION_SIZE) == CELL_OK && cfg2.mode == CELL_MODE_NUDIBRANCH);
+      m[35] = 9; ck("an unknown mode falls back to the tide pool", cell_unpack(&cfg2, m, CELL_SECTION_SIZE) == CELL_OK && cfg2.mode == CELL_MODE_CELL); }
+
+    /* ---- nudibranch bodies ---- */
+    ck("every body has its ability", cell_body_ability(CELL_BODY_FISH) == CELL_AB_FAST && cell_body_ability(CELL_BODY_CRAB) == CELL_AB_ARMOUR
+        && cell_body_ability(CELL_BODY_STARFISH) == CELL_AB_REGEN && cell_body_ability(CELL_BODY_URCHIN) == CELL_AB_THORNS
+        && cell_body_ability(CELL_BODY_JELLY) == CELL_AB_SHOCK && cell_body_ability(CELL_BODY_GIANT) == CELL_AB_GIANT);
+    ck("an unknown body grants nothing", cell_body_ability(99) == 0);
+    ck("bodies are named", !strcmp(cell_body_name(CELL_BODY_CRAB), "CRAB") && !strcmp(cell_body_name(CELL_BODY_GIANT), "GIANT"));
+    b.n = 0; cell_stats(&b, &st);
+    { CellStats fast = st; cell_abilities_apply(&fast, CELL_AB_FAST); ck("a fish fin makes the nudibranch faster", fast.speed > st.speed); }
+    { CellStats arm = st; cell_abilities_apply(&arm, CELL_AB_ARMOUR); ck("crab shell lowers the damage it takes", cell_damage(&arm, 16) < cell_damage(&st, 16)); }
+    { CellStats th = st; cell_abilities_apply(&th, CELL_AB_THORNS | CELL_AB_SHOCK); ck("spines and a jelly sting are kept", th.thorns == 1 && th.shock == 1); }
+    { CellStats many = st; cell_abilities_apply(&many, 0xffff); ck("abilities stay inside the caps", many.speed <= 260 && many.armor <= 90 && many.sense <= 120); }
+    ck("photosynthesis and regeneration are only there when eaten", cell_photosynthesis(CELL_AB_PLANT) > 0 && cell_photosynthesis(0) == 0
+        && cell_regeneration(CELL_AB_REGEN) == 1 && cell_regeneration(CELL_AB_FAST) == 0);
+    ck("a nudibranch grows past a cell's radius cap", cell_radius_mode_x10(10000, CELL_MODE_NUDIBRANCH, 0) > cell_radius_x10(10000)
+        && cell_radius_mode_x10(10000, CELL_MODE_CELL, 0) <= 140);
+    ck("a giant body makes it larger still", cell_radius_mode_x10(60, CELL_MODE_NUDIBRANCH, CELL_AB_GIANT) > cell_radius_mode_x10(60, CELL_MODE_NUDIBRANCH, 0));
+
+    /* ---- humanoid phases ---- */
+    ck("the womb needs five nutrients", cell_humanoid_next(CELL_HUMANOID_WOMB, 4, 0, 6) == -1 && cell_humanoid_next(CELL_HUMANOID_WOMB, 5, 0, 6) == CELL_HUMANOID_CREATURE);
+    ck("the creature stage ends at its food goal", cell_humanoid_next(CELL_HUMANOID_CREATURE, 0, 5, 6) == -1 && cell_humanoid_next(CELL_HUMANOID_CREATURE, 0, 6, 6) == CELL_HUMANOID_DONE);
+    ck("a zero goal never completes", cell_humanoid_next(CELL_HUMANOID_CREATURE, 0, 99, 0) == -1);
+    ck("the sperm phase is moved by reaching the egg, not by a counter", cell_humanoid_next(CELL_HUMANOID_SPERM, 9, 9, 6) == -1);
 
     /* ---- the save record ---- */
     cell_build_default(&b);

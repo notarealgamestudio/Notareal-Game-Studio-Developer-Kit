@@ -375,6 +375,56 @@ layout on screen.
 
 ---
 
+## 4c. Bmac Goes to War: operators, Halo arsenal, Tekken melee (5 December 2026)
+
+The owner's complaint, verbatim: *"all the characters look like Minecraft people ... visually it's supposed to look like
+Call of Duty, it's supposed to have the weapons similar to Halo, and it's supposed to have the fighting moves of Tekken
+in hand-to-hand combat when you don't have a weapon equipped."* It was fixed on both sides of the project.
+
+**The studio game** (what the page and desktop window actually run) — `ds/kit/nrarcade.js`:
+
+- Soldiers are no longer flat rectangles. `drawFigure()` builds a jointed, tapered operator in the 3D path: hips and
+  belt, V-shaped chest under a plate carrier with pouches and sling, rounded pauldrons, upper arm/elbow/forearm/glove,
+  thigh/knee-pad/shin/boot, neck, shaped jaw and cheekbones, helmet with brim, rails, ear pads and a goggle strip, a
+  pack, contact shadow, walk/aim/crouch/down poses and a per-weapon model in the hands. Rifleman, heavy, hooded
+  marksman, guard, boss (beret + long coat) and zombie all have distinct silhouettes; distance LOD past 15 m.
+- The look is modern-warfare: hazy sky, warm dust fog, dry olive ground, low sun, muzzle flash with a light pool,
+  tracers, brass, impact dust and blood, and a CoD HUD (compass with objective marker and UAV blips, objective/area
+  top-left, score and kill feed top-right, segmented health/shield bottom-left, ammo block with reload or heat bar
+  bottom-right, hit marker, scope overlay, vignette, red damage edges).
+- Arsenal is Halo-style with real behaviour, not labels: MA5B (60-round mag), BR55 (3-round burst), M6D, M90
+  (8 pellets), SRS99 (scope), M41 SPNKR (flying rocket + splash), M7 SMG, Needler (homing needles, supercombine),
+  Plasma Rifle (blue bolts, splash, overheat lockout), Energy Sword (melee only, lunge). Each has its own first-person
+  view model and third-person model.
+- Melee is a Tekken-style book: fourteen moves, a ten-hit string, two launchers, air juggles with damage scaling,
+  suplex, leg sweep, low kick, parry, a live "N HIT COMBO" + move name and a move list overlay (hold **H**).
+- All of it is editable on screen in `ds/editor/editor_templates.js` → `militaryTools()`: the arsenal table (damage,
+  rate, mag, reserve, spread, pellets, burst, splash, homing, overheat, supercombine, cost + reset), the move table
+  (arc, stun, launch), combo rules, scoring and resets. The bmac preset in `ds/kit/nrtemplates.js` carries the new cfgs
+  and now ships its cast in olive/coyote/black operator kit instead of colour-coded greens, purples and blue jeans.
+
+**The N64 game** — `ds/engine/bmac64/source/`: same three fixes in C (`tbox()` and `tprism()` tapered primitives in
+`bm_gfx.h`, `draw_person()` operator, `draw_gun()` per-weapon models, projectile/burst/heat/scope code in `bmac.c`, the
+Halo arsenal and Tekken move table in `bm_data.h`, CoD HUD and palettes). Verified on the PC host: compiles with no new
+warnings and the bot clears all four missions (frame 1446 / 3022 / 1958 / 7758, 2810 / 2990 / 3340 / 5000 points).
+**The committed `nr_bmac64.z64` was not rebuilt** — there is no libdragon or ARM toolchain here — so none of that is in
+a playable ROM yet. Rebuild it on a machine with libdragon before judging it in the emulator.
+
+**How to verify now:**
+
+```bash
+cd ds/tools && node ../tests/test_bmac.js    # 29 pass, 0 fail (9 new: burst, splash, homing/supercombine, overheat,
+                                             # sword lunge, ten-hit string, launcher -> juggle, parry/sweep, panel data)
+cd ds/tools && node ../tests/test_kit.js     # 49 passed
+gcc -O1 -Wall -Wno-unused-function -Wno-unused-variable -Wno-misleading-indentation -o /tmp/bmhost \
+  ds/engine/bmac64/source/host.c -lm && for m in 0 1 2 3; do BM_START=$m BM_GOD=1 BM_BOT=1 BM_STOPCLEAR=1 /tmp/bmhost 9000 | tail -1; done
+```
+
+The packaged page and desktop bundle were refreshed the §4b way and both carry the same `NR_BUILD` as
+`ds/dist/notareal_studio.html`; `esbuild` was installed to `~/ntools` for that build (it is not a repo dependency).
+
+---
+
 ## 5. Red or unverified right now — do not assume green
 
 Checks run on this tree on 1 Dec 2026, from `ds/tools` after `npm ci`:
@@ -459,9 +509,15 @@ CI (`.github/workflows/devkit.yml`) runs the kit suites plus the DS build, DeSmu
    the handoff and v1.85 commits (§1a). Push your own work to `main` when the owner asks, so the next agent starts
    level — and if someone else pushed first, rebase and rebuild the bundles rather than force anything. The four next steps
    for the Bmac shooter are in §4b — treat them as part of the always-on customisation workstream.
-3. **Customisation, engine by engine** (the always-on workstream): a Cruise 64 editor tab (cars, stages,
-   track pieces, weather, rivals, story — the data already exists in `nrcruise64.js`), then the same treatment
-   for wrestling 64 and the skate engines.
+3. **Customisation, engine by engine** (the always-on workstream): the Cruise 64 tab edits cars, stages (with
+   per-stage rules) and **named track pieces** — length/curve/hill, the seven flags as boxes, left/right scenery
+   pickers and a plain-language piece line — plus weather, rivals picked by car name, and story. The Wrestling 64
+   tab now does the same for its wrestlers: shirt, trunk style, face, build and weight class picked by the name of
+   the cartridge's own art, both colour bands snapping to its 32-colour tables, every one of the fifteen roster
+   slots editable in the tab (add / take out), and the match type, arena, clock and four rule bits packed into the
+   ROM header beside them. The story and Create-a-Match editors stay studio / Windows-only: the .z64's story text
+   and stipulation names are compiled into its C source, which this machine cannot rebuild. Still to do here: the
+   skate engines.
 4. **DS floor tiles bug** (the Convenience Store 64 red band is done — see §5).
 5. **Then** the bigger plan already recorded in `docs/FOUR_GAME_HANDOFFS.md` (Berea maps, Overwatch campaign,
    DS 3D town for Bracelets).
@@ -502,3 +558,135 @@ in a list; do not build it.
 - [ ] Any `NRGDATA1` patch used the 65536-capacity copy (§2.2).
 - [ ] New browser-safe `ds/kit/` modules are in `build_editor.py` (§3) and `test_kit.js` passes.
 - [ ] You can name every check you ran, and every check you did not. Do not upgrade "it compiled" to "it works".
+
+### 4d. Bmac Goes to War — hands, weapon feel and battlefield detail (6 Dec 2026)
+
+Follow-up to §4c, after the owner asked for a true Call of Duty / Halo / Tekken fusion. In `ds/kit/nrarcade.js`
+(and mirrored in `ds/engine/bmac64/source`):
+
+- first-person **gloved fists** for the unarmed game, one pose per strike in `A.MELEE` (jab, straight, hook, elbow,
+  uppercut, suplex, low kick, roundhouse/sweep boot, juggle, finisher), plus a guard stance;
+- **impact stop**, sparks, rising damage numbers and combo damage on a landed blow; launched bodies now rise on a
+  real arc and flail instead of standing on the ground;
+- **weapon feel**: view-model recoil, reload dip with a falling magazine, muzzle smoke, on-gun MA5B ammo counter,
+  distinct BR55 / needler / plasma / sword silhouettes; enemies' rifles kick and smoke too;
+- **battlefield dressing**: craters, sandbags, drums, crates, rubble, a blinking antenna, horizon smoke and a
+  patrolling transport;
+- new editable knobs `animSpeed`, `viewRecoil`, `hitStop` in Arcade → military → *Game feel* (presets too).
+
+Checks: `test_bmac` 31 pass / 0 fail, `test_kit` 49/0, `test_skate_pro` 24/0; studio page and desktop bundle
+rebuilt from the same sources; frames rendered in the cloud browser and inspected (unarmed guard, jab, airborne
+uppercut, MA5B firing, sword). The N64 `.z64` was **not** rebuilt here (no libdragon/ARM toolchain); the C host
+build clears all four missions with the bot.
+
+### 4e. Bmac Goes to War — no HUD button legend, a start menu, and a real fighting-game move book (6 Dec 2026)
+
+The owner asked for two things: no list of what the buttons do on the play screen unless it is a tab on the start
+menu, and hand-to-hand laid out like Tekken. In `ds/kit/nrarcade.js`:
+
+- the unarmed legend (`Z JAB  X KICK  C BLOCK  Z+X SUPLEX`) and the hold-H overlay are **gone** from the HUD;
+- **start menu** with tabs — MISSION / CONTROLS / MOVE LIST — shown on the mission card before the fight and
+  reopened with Enter (or Esc) during it; arrows switch tabs, Z (or Enter) starts, Enter resumes;
+- **four limbs, Tekken style**: `1` left punch (Z), `2` right punch (X), `3` left kick (C), `4` right kick (V),
+  with `f` (forward, Up), `d` (crouch, Ctrl) and `b` (back/guard, Down) prefixes; guard by holding back;
+  `1+2` suplex, `b+1+3` parry; air combo on any plain button against a launched man;
+- every row of `A.MELEE` carries the `cmd` the engine reads and the `limb` the string expects, so the move list
+  the player reads is the input map itself (edit a row's Command in the Arcade tab and the strike moves);
+- the move list tab prints CMD / MOVE / DMG / LV in two panels, the ten-hit string as `1,2,1,2,3,4,3,4,2,1+2`, and
+  a hit-level key (h/m/l/t);
+- the campaign bot walks the string with the limb its next blow asks for, so the unarmed opening still plays itself
+  to a win in the tests.
+
+Checks: `test_bmac` 32 pass / 0 fail (the string test presses limbs, a new test proves the command book is unique
+and the start menu opens and switches tabs), `test_kit` 49/0, `test_skate_pro` 24/0; studio page and desktop bundle
+rebuilt; frames rendered in the cloud browser and inspected (HUD without the legend, all three menu tabs). The N64 C
+engine was **not** changed: its pad has two attack buttons, so it keeps its own two-button book and pause-screen
+controls, and its `.z64` still cannot be rebuilt here.
+
+**Pad prompts (same day).** The owner pointed out that a PlayStation pad has no Z, X or Ctrl keys, so the controls tab
+was showing labels that do not exist on the device. `A.padMap(pad, keys)` in `ds/kit/nrarcade.js` turns a standard pad
+into the *same keys object* a keyboard fills — Square 1, Triangle 2, Cross 3, Circle 4 (the Tekken default), L1 strafe,
+R1 crouch (the d modifier), L2 aim, R2 fire, L3 jump, R3 armour ability, Create killstreak, Options the start menu,
+D-pad/left stick the directions — so the studio preview, `A.play`, the exported PC page (`nrpc.js`) and the desktop
+build all get the controller from one place (`A.pollPad` is called at the top of the military `step`). `A.device`
+remembers the last device used and the start menu, its footer and the ammo/pickup prompts print SQUARE / TRIANGLE /
+CROSS / CIRCLE / OPTIONS / D-PAD when a pad was the last thing touched (keyboard labels come back on a key press).
+
+### 4f. Bmac Goes to War — both versions on the same move book, and the security-company story (6 Dec 2026)
+
+The owner asked that **both versions** play like the Call of Duty / Halo / Tekken mixture with the original
+security-company storyline. The studio engine (`ds/kit/nrarcade.js`, the browser and desktop build) already played
+that way, so this pass brought the N64 C engine (`ds/engine/bmac64/source/`) onto the same book and put the story in
+both.
+
+**N64 engine (`bm_data.h`, `bmac.c`, `host.c`).**
+
+- `MELEE[]` is now the studio's move book row for row: `cmd`, `limb` and hit level on every row, with the jab /
+  straight / hook / uppercut / elbow / left kick / knee / knee launcher / low kick / roundhouse / leg sweep / suplex /
+  parry / 10-hit finisher list. The strike is chosen by the command string the table carries (`cmd_move()`), so a
+  data edit moves the input, the same way editing the row in the Arcade tab does in the studio.
+- **Four limbs on the pad:** Z = 1, A = 2, C-left = 3, C-right = 4; C-up = f, C-down = d while unarmed; holding back
+  (stick down) guards (the Tekken guard); Z+A is the suplex, back + Z + C-left the parry; any limb on an airborne
+  enemy juggles. Armed, the pad is the shooter it was (Z fire, A butt, C-left/right strafe, C-down guard/scope,
+  C-up swap, B reload, R grenade, L sprint).
+- **Start menu with tabs:** Start opens MISSION / CONTROLS / MOVE LIST over the frozen fight (D-pad or stick
+  left/right switches tabs, Start resumes, A quits). The title screen gained a MOVE LIST entry, and the pause screen's
+  old duplicate key list is gone — the controls live in the start-menu tab, never on the HUD.
+- **Story:** the prologue opens on Bmac's job — convoy for a private security company — and Kane sells **the
+  company's** routes. The studio start menu's MISSION tab prints the same three lines from `A.STORY`, so both versions
+  tell one story.
+
+**Studio engine (`nrarcade.js`, `tests/test_bmac.js`).** `A.STORY` added and drawn on the enter-menu MISSION tab under
+the mission brief; the test file gained a parity test that parses `bm_data.h` and checks every command/limb pair, the
+ten-hit string order through the C table's own `next` fields, and both story strings. A coordinate capture of the
+menu frame put every line inside 320x240 (story at y 150-169, footer hint 184); the frame was not viewed.
+
+Checks: `test_bmac` 34/0, `test_kit` 49/0, `test_skate_pro` 24/0, `test_playmenu` 10/0; `gcc -O1 -Wall` on the host
+build with no new warnings; a scripted C harness presses `1,2,1,2,3,4,3,4,2,1+2` and gets JAB, STRAIGHT, HOOK, ELBOW,
+KNEE, ROUNDHOUSE, LOW KICK, LEG SWEEP, UPPERCUT, 10-HIT FINISHER (and f+2/d+4/b+1+3 give UPPERCUT/LEG SWEEP/PARRY);
+the host bot clears all four missions (frames 1446 / 3022 / 1958 / 7766). Studio page and desktop bundle rebuilt from
+the same sources.
+
+**Not done:** the N64 `.z64` was **not** rebuilt (no libdragon/ARM toolchain here), so the checked-in ROM still runs the
+old two-button game; the new pad map and start menu exist in source only until `make -B N64_INST=/opt/libdragon` runs
+on a machine with libdragon. The N64 screens were not seen on an emulator.
+
+---
+
+## Career for Bmac Goes to War (7 December 2026)
+
+Both builds now have a career: saved progress, a mission select with unlocks, and a medal per mission.
+
+- **Studio (`ds/kit/nrarcade.js`).** `A.careerBlank/Fix/Load/Store/Medal/Unlocked/Record/Start` keep cleared missions,
+  two-bit medals (bronze/silver/gold) and best scores in `localStorage` under `nrarcade.career.<careerKey or title>`
+  (memory when there is no storage, which keeps the headless tests and the PC build working). `careerMode` opens a
+  campaign run on a full-screen mission select before the briefing, with the cursor on the first uncleared mission;
+  a `single` mission goes straight in. The start menu gains a CAREER tab (up/down chooses, fire starts an unlocked
+  mission), and the clear overlay prints the medal and best. `medalSilver` / `medalGold` are the score bars.
+- **Editor (`ds/editor/editor_templates.js`).** The Arcade tab's Career panel lists each mission's medal, best and
+  open/locked state, exposes the silver/gold boxes, and has "Unlock every mission (gold)" and "Reset this career".
+- **Template (`ds/kit/nrtemplates.js`).** The Bmac preset turns career mode on with
+  `careerKey: 'bmac-goes-to-war'`; each timeline mission records to the same key without showing the select.
+- **N64 (`ds/engine/bmac64/source/`).** `bm_data.h` holds the medal ladder; `bmac.c` has the 16-byte EEPROM career
+  (magic `BMCS`, checksum, cleared bits, medals, best scores), locks GS_SELECT rows, records on the clear and shows
+  MEDAL/BEST/next-unlock. `n64/Makefile` declares `eeprom4k`, so the header's version byte is `0x10` and the ELF links
+  the libdragon EEPROM routines.
+- **Rebuild.** `ds/engine/bmac64/n64/nr_bmac64.z64`, 2,101,248 bytes, sha256
+  `739ede669c43f0aeb4798440d82bb0b6b8c040d1db41892682b024ea6b99399e`. Copy it to `roms/N64` on the RG DS Plus and open
+  it with the ParaLLEl N64 core.
+
+Checks: `test_bmac` 41/0, `test_console` 17/0, `test_story_view` 6/0, `test_build` 10/0, `test_build_stamp` 14/0,
+`test_kit` 49/0, `test_enginekit` 390/0, `test_disc` 10/0. `test_arcade` has one failure ("military zombies: a simple
+bot clears the rounds") that the untouched HEAD tree reproduces exactly. The host bot clears the whole campaign,
+including Fort Kane and the ending, after the sight fix below.
+
+**Fort Kane stall fixed (same pass).** The bot used to wedge at 77.5,45.4 in mission 4 with 15 hostiles left. The level
+was sound: every one of the 19 spawns is on reachable floor (Kane's `dmap` is 62), the fort gate is a three-cell
+opening and the objective is kill-all. The defect was `los()`: it counted only the four wall types, so solid rubble,
+crates, sandbags and racks did not block sight. The nearest hostile stood behind a debris field, the bot saw it and
+walked into the debris forever. `los()` now treats every solid tile as cover, so the bot goes round. Full campaign:
+`END state 7, frame 11805, 19 kills, score 14440`; direct mission 4: `END state 5, frame 5308, 19 kills`.
+Not verified: the rebuilt ROM was still not run in an emulator or on the RG DS Plus.
+
+Not verified: the ROM was not run in an emulator or on hardware, so EEPROM persistence, the locked mission rows and the
+medal card have not been seen; the studio career UI was not viewed in a browser either.

@@ -1,4 +1,4 @@
-NOTAREAL GAME STUDIO v1.85 - desktop program
+NOTAREAL GAME STUDIO v1.95 - desktop program
 
 1. Unzip this folder anywhere (keep all the files together).
 2. Double-click NotarealStudio.exe. The studio opens in its own window. No browser, no internet.

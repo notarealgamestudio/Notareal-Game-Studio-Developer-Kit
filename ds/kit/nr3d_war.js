@@ -1,4 +1,4 @@
-/* nr3d_war.js (v1.13) - large-map first-person sci-fi shooter ("Ring Ops"): the shielded style of fight rather than the corridor-shooter style.
+/* nr3d_war.js (v1.14) - large-map first-person sci-fi shooter ("Ring Ops"): the Halo style of fight rather than the corridor-shooter style.
  *   - a 130 x 130 m valley with a crash site, boulder fields, low walls, ridges and a walled outpost with a sniper tower; enemies hide in ambush
  *     behind cover until you come close, then pop up, peek, strafe, flank and throw grenades;
  *   - regenerating shield + health (shield recharges ~4.5 s after the last hit; health only from packs), headshots, frag grenades, melee,
@@ -7,7 +7,10 @@
  *     rules add or subtract, the LOWEST score wins, ties are random) so each enemy type feels different with almost no code;
  *   - damage has the catalog's random 217..255 / 255 spread (about 15%) and headshots count as criticals.
  * Keys: Up/Down move, Left/Right turn, hold C = strafe (Left/Right) or look up/down (Up/Down), Z fire, X reload (melee when close), Up+Down = grenade,
- *       Left+Right = swap weapon.  g = A.create('warfare3d', cfg, {seed}); g.step(keys); g.draw(ctx); g.s = state. */
+ *       Left+Right = swap weapon.  g = A.create('warfare3d', cfg, {seed}); g.step(keys); g.draw(ctx); g.s = state.
+ * Editable project data (all optional, everything defaults to the built-in game): cfg.cast + cfg.player / cfg.playerLook and
+ * cfg.enemyLooks pick characters from the shared cast; cfg.weapons and cfg.enemies override the tables; cfg.squads turns a
+ * named squad off; cfg.color/color2 set the sky and HUD accent. */
 (function (root) {
     'use strict';
     const isNode = typeof module !== 'undefined' && typeof require !== 'undefined';
@@ -15,20 +18,27 @@
     const W = A.W, H = A.H, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, rng = seed => { let s = (seed >>> 0) || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; };
     const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
     const WR = {};
+    WR.hexRGB = h => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '')); if (!m) return null; const n = parseInt(m[1], 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+    WR.mixRGB = (a, b, t) => [0, 1, 2].map(i => Math.round(a[i] + (b[i] - a[i]) * t));
+    WR.lookFor = (c, base) => An.lookFor(c, base);
     WR.WEAPONS = {
         ar: { name: 'Assault Rifle', dmg: 7, rate: 5, mag: 32, spread: .02, pellets: 1, auto: true, zoom: 1, reserve: 224, held: 'rifle', reload: 100 },
         pistol: { name: 'Magnum', dmg: 24, rate: 16, mag: 12, spread: .003, pellets: 1, zoom: 2, reserve: 60, held: 'pistol', reload: 80 },
         shotgun: { name: 'Shotgun', dmg: 8, rate: 44, mag: 6, spread: .075, pellets: 9, zoom: 1, reserve: 30, held: 'rifle', reload: 130 },
         sniper: { name: 'Sniper Rifle', dmg: 75, rate: 58, mag: 4, spread: .0008, pellets: 1, zoom: 5, reserve: 20, held: 'rifle', reload: 140 }
     };
+    WR.SLOTS = 2;
+    /* a project's starting pair: known weapon ids only, no duplicates, at most WR.SLOTS, never empty */
+    WR.loadoutFor = cfg => { const src = cfg && Array.isArray(cfg.loadout) ? cfg.loadout : ['ar', 'pistol'], out = []; for (const id of src) { if (WR.WEAPONS[id] && !out.includes(id) && out.length < WR.SLOTS) out.push(id); } return out.length ? out : ['ar', 'pistol']; };
     WR.ENEMIES = {
         grunt: { name: 'Scrapper', hp: 20, sh: 0, spd: 3.3, style: 'grunt', dmg: 6, cd: 55, burst: 3, bspd: 15, acc: .07, score: 100, scale: .78, panic: true, held: 'pistol' },
         warden: { name: 'Warden', hp: 45, sh: 70, spd: 4.3, style: 'elite', dmg: 11, cd: 44, burst: 4, bspd: 24, acc: .04, score: 300, scale: 1, charge: true, held: 'rifle' },
         hawk: { name: 'Hawk', hp: 30, sh: 30, spd: 3.4, style: 'soldier', dmg: 48, cd: 140, burst: 1, bspd: 0, acc: .0, score: 250, scale: 1, sniper: true, held: 'rifle' }
     };
-    const DEF = { title: 'Ring Ops', mode: 'campaign', camera: 'first', health: 100, shield: 100, lives: 3, difficulty: 1, color: '#5ab0ff', color2: '#ffd84a' };
+    const DEF = { title: 'Ring Ops', mode: 'campaign', camera: 'first', health: 100, shield: 100, lives: 3, difficulty: 1, rack: true, loadout: ['ar', 'pistol'], color: '#5ab0ff', color2: '#ffd84a' };
     A.DEFAULTS.warfare3d = DEF;
-    A.MODES.warfare3d = { name: 'Large-map 3D warfare (cover, flanking, shields)', controls: 'Up/Down move, Left/Right turn, hold C to strafe or look up/down, Z fire, X reload (melee up close), Up+Down grenade, Left+Right swap weapon', genres: ['military_shooter', 'shooter_fps', 'shooter_tps', 'open_world_3d'] };
+    A.WAR_WEAPONS = WR.WEAPONS; A.WAR_ENEMIES = WR.ENEMIES; A.WARFARE_SLOTS = WR.SLOTS; A.warfareLoadoutFor = WR.loadoutFor;
+    A.MODES.warfare3d = { name: 'Large-map 3D warfare (Halo style: cover, flanking, shields)', controls: 'Weapon rack: Left/Right slot, Up/Down weapon, Z deploy. In the field: Up/Down move, Left/Right turn, hold C to strafe or look up/down, Z fire, X reload (melee up close), Up+Down grenade, Left+Right swap weapon', genres: ['military_shooter', 'shooter_fps', 'shooter_tps', 'open_world_3d'] };
     const HALF = 100;
 
     /* ---------------------------------------------------------------- the map */
@@ -81,25 +91,42 @@
         { name: 'Radio station', zone: 1, units: [['hawk', 70, -14, 1, 'radio'], ['grunt', 62, -4], ['grunt', 66, -2, 1], ['warden', 74, -8]], patrol: [[62, -4], [76, -4], [76, 0], [62, 0]] },
         { name: 'Tower', zone: 2, units: [['hawk', 14, 52, 1, 'tower']], post: true }
     ];
+    A.WAR_SQUADS = WR.SQUADS;   /* published after the table exists: the editor lists these to turn squads on and off */
     WR.OBJECTIVES = [{ text: 'Secure the crash site', zone: 0 }, { text: 'Cross the valley - watch the cover', zone: 1 }, { text: 'Take the outpost', zone: 2 }, { text: 'Reach the extraction pad', zone: 3 }];
 
     A.warfare3d = (cfg, o) => {
-        const C = Object.assign({}, DEF, cfg), r = rng(o.seed || 1), Wd = WR.world(), grid = Wd.grid, nav = Wd.nav, WEAP = WR.WEAPONS, ET = WR.ENEMIES, diff = C.difficulty || 1;
-        const soldier = An.actor(C.heroStyle || An.STYLES.soldier, 99); soldier.noShadowHack = true;
+        const C = Object.assign({}, DEF, cfg), r = rng(o.seed || 1), Wd = WR.world(), grid = Wd.grid, nav = Wd.nav, diff = C.difficulty || 1;
+        /* the project's own tables: copied, so an edit here never changes the built-in game for the next project */
+        const WEAP = {}, ET = {}; for (const id of Object.keys(WR.WEAPONS)) WEAP[id] = Object.assign({}, WR.WEAPONS[id], (C.weapons && C.weapons[id]) || {});
+        for (const id of Object.keys(WR.ENEMIES)) ET[id] = Object.assign({}, WR.ENEMIES[id], (C.enemies && C.enemies[id]) || {});
+        const cast = Array.isArray(C.cast) ? C.cast : [], castIx = C.player == null ? (cast.length ? 0 : -1) : C.player | 0;
+        const castLook = i => Number.isInteger(i) && cast[i] ? An.lookFor(cast[i]) : null;
+        const playerLook = castLook(castIx) || (C.playerLook && typeof C.playerLook === 'object' ? An.lookFor(C.playerLook) : null);
+        const soldier = An.actor(playerLook || C.heroStyle || An.STYLES.soldier, 99); soldier.noShadowHack = true;
+        const playerName = String((cast[castIx] && cast[castIx].name) || C.playerName || '').slice(0, 15);
+        const sky = WR.hexRGB(C.color) || [64, 120, 205], accent = WR.hexRGB(C.color2) || [255, 216, 74], skyLo = WR.mixRGB(sky, [235, 240, 246], .82);
         const p = { x: Wd.spawn.x, y: 0, z: Wd.spawn.z, yaw: 0, pitch: 0, r: .42, h: 1.8, vx: 0, vy: 0, vz: 0, groundFn: () => 0, bob: 0 };
-        const s = { status: 'play', score: 0, t: 0, kills: 0, headshots: 0, lives: C.lives, health: C.health, shield: C.shield, shT: 0, hurtT: 0, dmgDir: [], flash: 0, hit: 0, p, en: [], bolts: [], gren: [], tracers: [], pick: [], msg: '', msgT: 0, obj: 0, zone: [0, 0, 0], zoneTotal: [0, 0, 0], cp: { x: p.x, z: p.z, yaw: 0 }, last: {}, wi: 0, grenades: [2, 0], world: Wd, log: [], noise: 0, zoom: 0, fireT: 0, rel: 0, melT: 0, deaths: 0, eid: 0 };
+        const s = { status: 'play', score: 0, t: 0, kills: 0, headshots: 0, lives: C.lives, health: C.health, shield: C.shield, shT: 0, hurtT: 0, dmgDir: [], flash: 0, hit: 0, p, en: [], bolts: [], gren: [], tracers: [], pick: [], msg: '', msgT: 0, obj: 0, zone: [0, 0, 0], zoneTotal: [0, 0, 0], cp: { x: p.x, z: p.z, yaw: 0 }, last: {}, wi: 0, grenades: [2, 0], world: Wd, log: [], noise: 0, zoom: 0, fireT: 0, rel: 0, melT: 0, deaths: 0, eid: 0, playerName, castIx };
         s.tp = C.camera === 'third'; s.veh = 0; s.jeep = { x: Wd.jeep.x, z: Wd.jeep.z, yaw: Wd.jeep.yaw, v: 0, rot: 0 };
-        s.weapons = [{ id: 'ar', mag: WEAPEAP('ar').mag, res: WEAP.ar.reserve }, { id: 'pistol', mag: WEAP.pistol.mag, res: WEAP.pistol.reserve }];
+        const startIds = WR.loadoutFor(C);
+        const mkGuns = ids => ids.map(id => ({ id, mag: WEAP[id].mag, res: WEAP[id].reserve }));
+        s.weapons = mkGuns(startIds); s.loadout = startIds.slice();
         function WEAPEAP(id) { return WEAP[id]; }
+        /* the pre-mission rack: the project's pair, padded to two slots from the arsenal */
+        const rackState = picks => { const p = (picks || startIds).slice(0, WR.SLOTS); for (const id of Object.keys(WEAP)) { if (p.length >= WR.SLOTS) break; if (!p.includes(id)) p.push(id); } return { open: true, slot: 0, picks: p, unlocked: Object.keys(WEAP), last: {} }; };
+        if (C.rack !== false) s.rack = rackState(s.loadout);
         const say = (m, t) => { s.msg = m; s.msgT = t || 150; s.log.push(m); };
         const edge = (k, n) => { const v = !!k[n], w = !!s.last[n]; s.last[n] = v; return v && !w; };
         const eyeY = e => e.y + (e.crouch ? .95 : 1.55) * e.scale;
         /* ---- spawn squads ---- */
         for (const q of WR.SQUADS) {
+            if (C.squads && C.squads[q.name] === false) continue;   /* a project can leave a squad out of its battle */
             const sq = { id: s.eid, q, alert: false, flankT: 0, alive: 0 };
             for (const u of q.units) {
                 const T = ET[u[0]], e = { id: s.eid++, type: u[0], T, scale: T.scale, x: u[1], z: u[2], y: u[4] === 'tower' ? 9.5 : u[4] === 'radio' ? 11.5 : u[4] === 'ridge' ? 5.5 : 0, yaw: r() * 6.28, hp: T.hp * (diff >= 1.5 ? 1.2 : 1), sh: T.sh, maxsh: T.sh, shT: 0, st: u[3] ? 'hide' : (q.patrol ? 'patrol' : 'idle'), hidden: !!u[3], zone: q.zone, squad: sq, patrol: q.patrol, pi: 0, path: null, pk: 0, t: r() * 2, fireT: 60 + r() * 60, burst: 0, bT: 0, seen: null, seeT: 0, node: null, crouch: false, dead: 0, hurtT: 0, post: !!q.post, postY: u[4] === 'tower' ? 9.5 : u[4] === 'ridge' ? 5.5 : 0, flee: 0, lastDecide: 0, gren: u[0] === 'warden' ? 1 : 0, laser: 0, tgt: null, speed: 0, aware: 0 };
-                e.actor = An.actor(An.STYLES[T.style], e.id + 3); e.actor.held = { kind: T.held }; e.actor.style.height = T.scale; e.actor.mood = 'onduty'; e.actor.ctx = 'onduty'; const emd = (C.enemyModels && C.enemyModels[e.type]) || C.enemyModel; if (emd) e.actor.style.model = emd;
+                const lookIx = C.enemyLooks && C.enemyLooks[u[0]] != null ? C.enemyLooks[u[0]] : null;
+                const enemyLook = typeof lookIx === 'number' ? castLook(lookIx) : (lookIx && typeof lookIx === 'object' ? An.lookFor(lookIx) : null);
+                e.actor = An.actor(enemyLook || An.STYLES[T.style], e.id + 3); e.actor.held = { kind: T.held }; e.actor.style.height = T.scale; e.actor.mood = 'onduty'; e.actor.ctx = 'onduty'; const emd = (C.enemyModels && C.enemyModels[e.type]) || C.enemyModel; if (emd) e.actor.style.model = emd;
                 e.optional = !!q.post; s.en.push(e); sq.alive++; if (!e.optional) s.zoneTotal[q.zone]++;
             }
         }
@@ -227,8 +254,16 @@
             else { /* hold in cover */ e.speed = 0; e.yaw += clamp(angDiff(e.yaw, e.seen ? Math.atan2(e.seen.x - e.x, e.seen.z - e.z) : toP), -4 * dt, 4 * dt); if (e.los && !e.crouch) shootAt(e, dt); if ((e.lost || 0) > 7 && !e.los) { e.st = 'search'; e.t = 0; } }
         };
         /* ---- player step ---- */
+        const stepRack = k => { const R = s.rack, press = (key, name) => { const v = !!k[key]; if (v && !R.last[name]) { R.last[name] = true; return true; } if (!v) R.last[name] = false; return false; };
+            if (press('ArrowRight', 'r')) R.slot = (R.slot + 1) % WR.SLOTS; else if (press('ArrowLeft', 'l')) R.slot = (R.slot + WR.SLOTS - 1) % WR.SLOTS;
+            const dir = press('ArrowDown', 'd') ? 1 : press('ArrowUp', 'u') ? -1 : 0;
+            if (dir) { const pool = R.unlocked.filter(id => !R.picks.some((p, i) => i !== R.slot && p === id)), i = Math.max(0, pool.indexOf(R.picks[R.slot])); R.picks[R.slot] = pool[(i + dir + pool.length) % pool.length]; }
+            if (k.z) { s.loadout = R.picks.slice(); s.weapons = mkGuns(s.loadout); s.wi = 0; s.rel = 0; s.fireT = 12; s.rack = null; say('LOADOUT READY', 80); }
+        };
         s.step = k => {
-            const dt = 1 / 60; if (s.status !== 'play') return; s.t += dt;
+            const dt = 1 / 60; if (s.status !== 'play') return;
+            if (s.rack) { stepRack(k); return; }
+            s.t += dt;
             const L = !!k.ArrowLeft, Rr = !!k.ArrowRight, U = !!k.ArrowUp, D = !!k.ArrowDown, c = !!k.c;
             if (edge(k, 'v') || edge(k, 'Select')) { s.tp = !s.tp; say(s.tp ? 'THIRD PERSON' : 'FIRST PERSON', 50); }
             if (edge(k, 'e') || edge(k, 'q')) { const J = s.jeep; if (s.veh) { s.veh = 0; p.x = J.x + Math.cos(J.yaw) * 2.4; p.z = J.z - Math.sin(J.yaw) * 2.4; if (!nav.free(p.x, p.z)) { p.x = J.x - Math.cos(J.yaw) * 2.4; p.z = J.z + Math.sin(J.yaw) * 2.4; } say('OUT OF JEEP', 50); } else if (Math.hypot(J.x - p.x, J.z - p.z) < 4.2) { s.veh = 1; s.tp = true; say('JEEP  E=exit  Z=fire', 100); } }
@@ -279,12 +314,28 @@
         /* ---- drawing ---- */
         const R = N3.create(W, H); R.fx = true; R.sun = true; const mountains = (() => { const m = []; const rr = rng(9); for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, d = 175 + rr() * 30; m.push({ x: Math.sin(a) * d, z: Math.cos(a) * d, h: 28 + rr() * 40, w: 36 + rr() * 30 }); } return m; })();
         const drawBox = b => { const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, w = b.x1 - b.x0, d = b.z1 - b.z0, h = b.y1 - b.y0, c = b.col; if (b.ramp) { N3.drawRamp(R, b, c); return; } if (b.kind === 'rock') { R.sphere(cx, b.y0 + b.ry * .75, cz, b.rx, c, 4, 7, b.ry, b.rz); return; } R.box(cx, b.y0, cz, w, h, d, c, 0, [c, c, N3.shade(c, .88), N3.shade(c, .88), N3.shade(c, 1.12), c]); if (b.kind === 'crate') R.box(cx, b.y1 - .08, cz, w + .03, .08, d + .03, [90, 74, 46]); };
+        const drawRack = g => { const R = s.rack;
+            g.fillStyle = '#0b1418'; g.fillRect(0, 0, W, H);
+            g.font = '10px monospace'; g.textAlign = 'center'; g.fillStyle = '#8ae8ff'; g.fillText('WEAPON RACK  ·  ' + String(C.title || 'RING OPS').toUpperCase(), W / 2, 18);
+            g.font = '7px monospace'; g.fillStyle = '#9aa'; g.fillText('Left/Right choose a slot   Up/Down change the weapon', W / 2, 33);
+            Object.keys(WEAP).forEach((id, i) => { const w = WEAP[id], y = 44 + i * 22, slot = R.picks.indexOf(id);
+                g.fillStyle = slot >= 0 ? (slot === R.slot ? '#1f4a5a' : '#173640') : '#141c20'; g.fillRect(12, y, 296, 18);
+                g.font = '8px monospace'; g.textAlign = 'left'; g.fillStyle = slot >= 0 ? '#eaf8ff' : '#9ab'; g.fillText(w.name, 18, y + 12);
+                g.font = '6px monospace'; g.fillStyle = '#8aa'; g.fillText('DMG ' + w.dmg + '  MAG ' + w.mag + (w.zoom > 1 ? '  ZOOM ' + w.zoom + 'x' : ''), 168, y + 12);
+                if (slot >= 0) { g.textAlign = 'right'; g.fillStyle = slot === R.slot ? '#8affd0' : '#4a9a8a'; g.fillText('SLOT ' + (slot + 1), 302, y + 12); } });
+            for (let i = 0; i < WR.SLOTS; i++) { const y = 138 + i * 24, w = WEAP[R.picks[i]];
+                g.fillStyle = i === R.slot ? '#173f33' : '#101a18'; g.fillRect(12, y, 296, 20); g.strokeStyle = i === R.slot ? '#4ae8c0' : '#2a3a36'; g.lineWidth = i === R.slot ? 2 : 1; g.strokeRect(12, y, 296, 20);
+                g.textAlign = 'left'; g.font = '8px monospace'; g.fillStyle = '#fff'; g.fillText('SLOT ' + (i + 1) + ':  ' + (w ? w.name.toUpperCase() : '-'), 20, y + 14); }
+            g.textAlign = 'center'; g.font = '10px monospace'; g.fillStyle = '#ffe14a'; g.fillText('FIRE TO DEPLOY', W / 2, 200);
+            g.font = '7px monospace'; g.fillStyle = '#7a9'; g.fillText('These two start the mission; dropped weapons and ammo still work.', W / 2, 220);
+        };
         s.draw = g => {
+            if (s.rack) { drawRack(g); return; }
             const sh = s.shake > 0 ? (Math.random() - .5) * .08 : 0, eye = p.y + 1.62 + Math.sin(p.bob) * .035 * Math.min(1, Math.hypot(p.vx, p.vz) / 5), fov = lerp(1.2, 1.2 / (WEAP[curW().id].zoom || 1), s.zoom);
             let cam = { x: p.x, y: eye + sh, z: p.z, yaw: p.yaw, pitch: p.pitch, fov };
             if (s.tp) { const back = s.veh ? 6.5 : 3.3, up = s.veh ? 2.6 : 1.0; let d = back; for (; d > .6; d -= .4) { const cx = p.x - Math.sin(p.yaw) * d, cz = p.z - Math.cos(p.yaw) * d, cy = eye + up; let bad = Math.abs(cx) > HALF + 1 || Math.abs(cz) > HALF + 1; if (!bad) for (const b of grid.near(cx, cz, 1)) if (!b.ghost && !b.ramp && cx > b.x0 - .2 && cx < b.x1 + .2 && cz > b.z0 - .2 && cz < b.z1 + .2 && cy > b.y0 && cy < b.y1 + .2) { bad = true; break; } if (!bad) break; } const shoulder = s.veh ? 0 : (C.camera === 'third' ? .75 : 0) * (1 - Math.min(1, s.zoom || 0) * .35), zin = (C.camera === 'third' && !s.veh) ? 1 - Math.min(1, s.zoom || 0) * .45 : 1; cam = { x: p.x - Math.sin(p.yaw) * d * zin + Math.cos(p.yaw) * shoulder, y: eye + sh + up * (d / back), z: p.z - Math.cos(p.yaw) * d * zin - Math.sin(p.yaw) * shoulder, yaw: p.yaw, pitch: p.pitch - .1, fov: 1.2 }; }
-            R.begin(cam, { top: [64, 120, 205], bottom: [210, 222, 235], fog: [200, 216, 232], fogNear: 70, fogFar: 175, ambient: .5 });
-            for (const m of mountains) R.prism(m.x, -2, m.z, m.w, m.h, 5, [118, 128, 150], .6);
+            R.begin(cam, { top: sky, bottom: skyLo, fog: skyLo, fogNear: 70, fogFar: 175, ambient: .5 });
+            for (const m of mountains) R.prism(m.x, -2, m.z, m.w, m.h, 5, WR.mixRGB([118, 128, 150], sky, .18), .6);
             R.floor(-HALF - 6, -HALF - 6, HALF + 6, HALF + 6, 0, [110, 138, 84], [102, 130, 78], 8);
             // dirt patches / crash scar
             for (const [x, z, rr] of [[-10, -26, 9], [0, 44, 16], [44, 56, 7], [0, 0, 12]]) { const pts = []; for (let i = 0; i < 10; i++) { const t = i / 10 * 6.283; pts.push([x + Math.cos(t) * rr, .03, z + Math.sin(t) * rr * .8]); } for (let i = 1; i < 9; i++) R.tri(pts[0], pts[i + 1], pts[i], [128, 108, 84]); }
@@ -312,8 +363,8 @@
             // shield + health (shielded style: segmented bar)
             const segs = 10; for (let i = 0; i < segs; i++) { const on = s.shield / C.shield * segs > i; g.fillStyle = on ? (s.shield < 30 && ((s.t * 6) | 0) % 2 ? '#ff6a4a' : '#6ae0ff') : 'rgba(0,0,0,.4)'; g.fillRect(70 + i * 18, 8, 15, 6); }
             for (let i = 0; i < 10; i++) { g.fillStyle = s.health / C.health * 10 > i ? '#e84a4a' : 'rgba(0,0,0,.4)'; g.fillRect(70 + i * 18, 17, 15, 3); }
-            g.font = '10px monospace'; g.fillStyle = '#fff'; g.textAlign = 'right'; const cw = curW(); g.fillText(WEAP[cw.id].name + '  ' + cw.mag + ' / ' + cw.res, W - 8, H - 22); g.fillText('GRENADES ' + s.grenades[0], W - 8, H - 10); g.textAlign = 'left'; g.fillText('KILLS ' + s.kills + '  SCORE ' + Math.round(s.score), 8, 14); g.fillText('LIVES ' + s.lives, 8, 26);
-            const ob = WR.OBJECTIVES[s.obj]; if (ob) { g.fillStyle = '#ffe14a'; g.fillText('> ' + ob.text + (ob.zone < 3 ? ' (' + Math.max(0, s.zoneLeft[ob.zone]) + ' left)' : ''), 8, H - 8); }
+            g.font = '10px monospace'; g.fillStyle = '#fff'; g.textAlign = 'right'; const cw = curW(); g.fillText(WEAP[cw.id].name + '  ' + cw.mag + ' / ' + cw.res, W - 8, H - 22); g.fillText('GRENADES ' + s.grenades[0], W - 8, H - 10); g.textAlign = 'left'; g.fillText('KILLS ' + s.kills + '  SCORE ' + Math.round(s.score), 8, 14); g.fillText('LIVES ' + s.lives, 8, 26); if (s.playerName) g.fillText(String(s.playerName).toUpperCase().slice(0, 15), 8, 38);
+            const ob = WR.OBJECTIVES[s.obj]; if (ob) { g.fillStyle = C.color2 || '#ffe14a'; g.fillText('> ' + ob.text + (ob.zone < 3 ? ' (' + Math.max(0, s.zoneLeft[ob.zone]) + ' left)' : ''), 8, H - 8); }
             // motion tracker
             const rcx = 38, rcy = H - 52, rr = 30; g.fillStyle = 'rgba(10,30,20,.65)'; g.beginPath(); g.arc(rcx, rcy, rr, 0, 6.3); g.fill(); g.strokeStyle = '#3f8'; g.beginPath(); g.arc(rcx, rcy, rr, 0, 6.3); g.stroke(); g.fillStyle = '#3f8'; g.fillRect(rcx - 1, rcy - 1, 3, 3);
             for (const e of s.en) { if (e.dead) continue; const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz); if (d > 38 || (!(e.speed > .5) && !(e.burst > 0) && !(e.laser > 0))) continue; const a = Math.atan2(dx, dz) - p.yaw, rd = d / 38 * rr; g.fillStyle = '#ff5030'; g.fillRect(rcx + Math.sin(a) * rd - 1.5, rcy - Math.cos(a) * rd - 1.5, 3, 3); }
@@ -322,7 +373,7 @@
             if (s.msgT > 0 && s.msg) { g.textAlign = 'center'; g.font = 'bold 11px monospace'; g.fillStyle = '#fff'; g.fillText(s.msg, W / 2, 48); }
             if (s.status !== 'play') { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, H / 2 - 30, W, 60); g.textAlign = 'center'; g.fillStyle = s.status === 'win' ? '#4ae87a' : '#ff5a5a'; g.font = '18px monospace'; g.fillText(s.status === 'win' ? 'MISSION COMPLETE' : 'MISSION FAILED', W / 2, H / 2 + 6); }
         };
-        return { s, C, step: s.step, draw: s.draw };
+        return { s, C, arsenal: WEAP, enemyTypes: ET, cast, avatar: soldier, palette: { sky, accent }, step: s.step, draw: s.draw };
     };
     A.NRWar = WR;
     if (isNode) module.exports = WR; else root.NRWar = WR;

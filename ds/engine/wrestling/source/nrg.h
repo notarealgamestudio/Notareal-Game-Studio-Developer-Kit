@@ -4,7 +4,8 @@
 #pragma once
 #include <stdint.h>
 
-#define NRG_CAPACITY (64 * 1024)
+// 12 wrestlers x (face 8196 + menu picture 4236) is ~150 KB, so the block is 256 KB: a full roster can carry both pictures
+#define NRG_CAPACITY (256 * 1024)
 
 typedef struct { char id[4]; uint32_t off, size; } NrgSection;
 typedef struct {

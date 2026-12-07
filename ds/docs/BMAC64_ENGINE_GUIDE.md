@@ -5,6 +5,12 @@ It is a complete game, not a demo: title, prologue, four briefed missions, a bos
 
 Status in one line: builds with libdragon, boots and plays in the N64 emulator (walk, punch, kick, kill, score, pause/resume) at about 21 fps there. **Not measured on real hardware. Not yet wired into the kit's visual editor (data is edited in `source/bm_data.h` and rebuilt). No save data. No PSX build (no PSn00bSDK in the workspace).**
 
+The 5 December 2026 pass rebuilt the soldiers as jointed, tapered operators (helmet, goggles, plate carrier, gloves, boots, per-weapon models), gave the game a modern-warfare HUD (compass, segmented health, ammo/heat block, kill feed, hit markers, combo counter, vignette, scope overlay) and replaced the present-day gun table with a Halo-style UNSC/Covenant arsenal and the fist/kick list with a Tekken-style move book (strings, launchers, sweeps, suplex, parry, air juggles). **The committed `.z64` was NOT rebuilt for that pass**: it needs libdragon on a machine that has it. See §7.
+
+The 7 December 2026 showpiece pass gave the game its signature shot. Both engines turn **1+2 over a man who is still reeling** (stunned, launched or flinching, never a boss) into an **EXECUTION**: the world freezes, the camera swings to a side angle, letterbox bars and grain close in, `EXECUTION` drops on the caption and the blow lands at the halfway frame for `EXEC_SCORE` (N64) or `cfg.execScore` (studio). `1+2` is still the suplex on anyone who is not reeling, and the ten-hit string's own finisher keeps its button. The N64 build also gained ash drifting through the air, embers off the burning drum, a warm grade for Cinder Row and a cold one for Dark Site, cracked ground, scrub, rubble, burnt cars, a leaning telephone pole with its wire, fort fencing and signage, rooftop AC units and a tipped dish. The studio build gained the falling ash overlay and an **establishing crane shot** over the valley for the first second and a half of every mission briefing, with the mission name and region on the bars. All of it is data-driven (`EXEC_*` in `bm_data.h`, `cfg.executions`/`execTicks`/`execScore`/`ash` in `A.DEFAULTS.military`, editable in the Arcade tab).
+
+That finish now has four situational versions, picked from how the man was put there: **AIR CATCH** (still off the floor from a launcher — Bmac catches him, holds him up, drives him into the ground), **GROUND FINISH** (already down from a knockdown or a heavy stagger — Bmac kneels over him), **WALL SLAM** (his back is to Bmac and a wall is right in front of him — a shove that puts him into it) and the silent **EXECUTION** in the open. Each has its own camera lens (steep and high over the ground, low and rising for the air catch, tight and level at the wall), its own Bmac pose (uppercut catch, knee/stomp, shove), its own caption and its own bonus: N64 `EXEC_SCORE_AIR 700` / `EXEC_SCORE_GROUND 500` / `EXEC_SCORE_WALL 550` / `EXEC_SCORE 400`, switchable with `EXEC_ALLOW_*` and detected with `EXEC_WALL_DIST 2.2` (one cell); studio `cfg.execScoreAir 400` / `execScoreGround 300` / `execScoreWall 350` / `execScore 250` with `cfg.execAir`/`execGround`/`execWall` switches. Switching one off falls back to the silent drop instead of refusing the finish. At the blow the picture takes a short **slow-motion beat**: the frame holds on the impact (N64 `EXEC_SLOW 18` ticks, studio `cfg.execSlow 16` frames, editable in the Arcade tab) while the sparks crawl at a third speed, then the shot resumes. Each setup also fires its own **impact sound**: N64 builds it from the two square voices and the noise voice (a low thud plus rubble for the wall, a knee/stomp for the ground, a 150 Hz drop into a 45 Hz slam for the air catch, a sharp 1 kHz snap for the silent drop); the studio build synthesises the four hits with WebAudio (a filtered noise burst plus a sliding square tone per setup), so no sample files ship and node/tests stay silent. The studio engine marks a knockdown with `e.down` (set by `knockdown` moves and on landing from a launch), so the ground finish needs a man who is actually on the floor. In the N64 host harness, `BM_FINISH=air|ground|wall|stand` stages one enemy in that state and presses 1+2, which is how the four cameras were checked.
+
 ## 1. What is in the repo
 
 | Path | Purpose |
@@ -43,7 +49,7 @@ Emulator: `python3 tools/n64run.py rom.z64 /tmp/prefix FRAMES --shots a,b --keys
 - **World at 160x120, doubled to 320x240.** The 3D world draws into `wb` (16-bit colour) + `zb` (16-bit 1/z). `upscale()` doubles it into the real framebuffer, then HUD/text draw at full size. This quarters the pixel cost of everything 3D.
 - **Integer rasteriser** (`poly2`): 1/z is a plane over the screen, so one gradient is computed per polygon and stepped with integer adds; edges are stepped in 16.16 fixed point. `poly_cam` clips to the near plane in camera space and projects. `cuboid()` draws only the faces that face the camera, transforms only vertices it needs, and takes a fast path for axis-aligned boxes (`abox`).
 - **Characters are boxes** (`draw_person`): legs, arms, torso, head, hair, gun, with limb and body pitch, yaw, walk cycle, melee poses, knock-down fall. Far people drop boots/hands/hair (LOD), very far ones are skipped.
-- **Levels are generated** from a mission definition: grid up to 26x26, cell 3.0 units. Layouts: 0 scatter (crates/sandbags), 1 hangar ring, 2 office rooms, 3 trenches. A BFS fill guarantees the start and exit connect; spawn is cell (2,2), exit (N-3,N-3). A distance map (`dmap`) and a flow field to the player (`pmap`, rebuilt every 12 ticks) drive enemy and squad pathing (`nav_dir`).
+- **Levels are generated** from a mission definition: grid up to 26x26, cell 3.0 units. Layouts: 0 burnt suburb (roofless house blocks, ash and fallen roof), 1 gutted data centre (rack rows, roof cooling units, a blast hole in one wall), 2 fortified market (one gate-and-wall fort per faction, the shops inside turned into barracks), 3 Fort Kane (burnt overpass and gated freeway yard). Beyond walls, crates and sandbags the tiles are `T_BURNT` (charred house wall, lower), `T_FORT_A` / `T_FORT_B` (each faction's barricade), `T_RACK` (server cabinet), `T_COOL` (cooling unit) and `T_DEBRIS` (collapsed roof); the story-mode set is post-apocalyptic Northern California. A BFS fill guarantees the start and exit connect; spawn is cell (2,2), exit (N-3,N-3). A distance map (`dmap`) and a flow field to the player (`pmap`, rebuilt every 12 ticks) drive enemy and squad pathing (`nav_dir`).
 - **Enemies**: grunt, heavy, sniper (laser telegraph before the shot), Colonel Kane (grenades, faster below 50% HP). States: idle, alert, down, dead, airborne.
 - **Squad** (Sgt. Ruiz, Doyle): follow, shoot, revive the player by standing close.
 - **Melee chain**: Z jab/cross/uppercut, A hook kick/sweep/knee launch, Z+A throw, stick back + Z low kick, combo bonus, kick works while holding a gun.
@@ -51,17 +57,23 @@ Emulator: `python3 tools/n64run.py rom.z64 /tmp/prefix FRAMES --shots a,b --keys
 - **Extraction**: when the objective is done an exit pad opens and a helicopter arrives.
 - **States**: TITLE, PROLOGUE, BRIEF, PLAY, PAUSE, CLEAR, OVER, ENDING, SELECT, CONTROLS. Menus use a live 3D backdrop (`stage()`).
 
-N64 controls: stick walk/turn, C-left/C-right strafe, Z fire/punch, A kick, B reload, R grenade, L sprint, C-up swap weapon, Start pause/confirm.
+N64 controls, unarmed (the Tekken book): stick walk/turn, **Z = 1 left punch**, **A = 2 right punch**, **C-left = 3 left kick**,
+**C-right = 4 right kick**, **C-up = f** (step in), **C-down = d** (crouch), **hold back = guard**, **Z+A = 1+2 suplex**,
+**back + Z + C-left = b+1+3 parry**, any limb on a launched man juggles him, L sprint, R grenade, Start start menu.
+With a gun in hand the same pad is the shooter: Z fire, A rifle butt, C-left/C-right strafe, C-down guard/scope,
+C-up swap weapon, B reload, R grenade, L sprint. Start opens a start menu with MISSION / CONTROLS / MOVE LIST tabs
+(the only place the pad is spelled out - nothing on the HUD).
 
 ## 4. What to edit (turning the engine into other games)
 
 All in `source/bm_data.h`; rebuild after editing:
 
 - World/player: `CELL`, `WALL_H`, `P_SPEED`, `P_HP`, `P_SHIELD`, camera (`CAM_DIST`, `CAM_H`, `CAM_SIDE`), `AUTOAIM`.
-- `WEAPONS[]` (name, damage, rate, magazine, reserve, spread, pellets, range, autofire, reload time) - add a weapon = add a row and a pickup.
-- `MELEE[]` moves (damage, frames, reach, knock), `COMBO_WINDOW`, `COMBO_BONUS`.
+- `WEAPONS[]` (name, damage, rate, magazine, reserve, spread, pellets, range, autofire, reload time, plus the behaviour fields `kind` (hitscan / projectile / melee), `burst`, `zoom`, `heat`, `splash`) - add a weapon = add a row, a `draw_gun()` model case and a pickup. The shipping table is the Halo-style set: MA5B assault rifle, BR55 battle rifle (3-round burst), M6D magnum, M90 shotgun, SRS99 sniper (scope), M41 SPNKR (flying rocket + splash), M7 SMG, Needler (homing needles, supercombine), Plasma Rifle (heat/vent instead of reload) and the Energy Sword (melee only, lunge).
+- `MELEE[]` moves (name, `cmd`, `limb`, hit level, damage, reach, arc, frames, stun, launch, lunge, low/knockdown/parry flags, `next` for the chain), `JUGGLE_SCALE`, `COMBO_WINDOW`, `COMBO_BONUS`. The list is the **same book the studio engine ships** (`kit/nrarcade.js` `A.MELEE`): 1/2/3/4 limbs, f/d/b prefixes, 1+2 suplex, b+1+3 parry, jab/straight/hook/elbow/knee string, two launchers, roundhouse, low kick, leg sweep, ten-hit finisher and air juggles. `tests/test_bmac.js` checks the two tables row for row (command, limb, hit level) and the ten-hit string's order, so the two versions cannot drift.
+- `draw_person()` proportions and kit: the tapered primitives are `tbox()` (frustum) and `tprism()` (6-sided tapered limb) in `bm_gfx.h`; the operator's helmet/vest/pouches/gloves/boots are assembled from those in `draw_person()`, and each weapon's model is `draw_gun()`.
 - `ETYPES[]` enemy types (hp, speed, damage, fire rate, scale, colours), `CAST[]` named characters (body/pants/skin/hair colours).
-- `THEMES[]` per-mission look: sky gradient, fog colour and strength, floor and wall colours, sun position.
+- `THEMES[]` per-mission look: sky gradient, fog colour and strength, floor and wall colours, sun position, plus `burnt`/`fortA`/`fortB`/`rack`/`ember` for the story-mode landscape.
 - `MISSIONS[]`: layout, size, counts of each enemy, objective, intel, boss, theme.
 - All story text: `STORY_PROLOGUE`, `STORY_BRIEF`, `STORY_CLEAR`, `STORY_ENDING`, `RADIO`. **Each line must be at most 38 characters** or it overflows the 320x240 screen.
 
@@ -107,6 +119,132 @@ Start: about 6 fps. Now: about 21 fps at the spawn view. What mattered, in order
 - Emulator play-through was: boot, splash, title, prologue/brief, walking, punching, kicking, kill, score, grenade key, pause, resume. Missions 2-4, Kane and the ending were verified only on the PC host with the bot (it clears all four, with and without god mode), not in the emulator.
 - Difficulty looks too easy: the bot cleared mission 1 without taking damage.
 - Sound is two square voices plus noise, minimal.
-- No save/progress persistence.
+- ~~No save/progress persistence.~~ The career added on 7 December 2026 saves medals, best scores and mission unlocks in EEPROM; see §9. Whether a save survives a core restart on the RG DS Plus is still unverified.
 - Not in the kit's visual editor; editing means changing `bm_data.h` and rebuilding.
 - No PSX build.
+- **The `.z64` is rebuilt as of 7 December 2026** (2,101,248 bytes, sha256 `739ede669c43f0aeb4798440d82bb0b6b8c040d1db41892682b024ea6b99399e`), so it now carries the model/HUD/arsenal/melee, situational-finish, career and sight-fix passes. It still has not been run in an emulator or on hardware here.
+- Character cost went up with the detail (spawn view ~185 polygons before, ~363 with three close characters). Frame rate in the emulator was not measured for the new models.
+- **The Fort Kane bot stall is fixed; see §10.** It was solid props being transparent to line of sight, not an unreachable spawn or a closed gate. The PC host bot now clears the whole campaign, including mission 4 and the ending.
+
+## 7. Detail pass: hands, weapon feel and battlefield dressing (6 December 2026)
+
+The owner asked for the graphics and movement to be as true to Call of Duty, Halo and Tekken as the engine can
+manage. This pass touched the studio engine (`ds/kit/nrarcade.js`, the playable PC/browser build) and mirrored it
+here in C. Both are source changes; see the gap about the ROM at the end.
+
+- **Unarmed is now a real first-person fight.** When Bmac has no weapon the studio view draws two gloved fists on
+  tapered sleeves with an elbow, wrist wrap and knuckle band, in his own uniform colours. Each strike in
+  `A.MELEE` has a target pose: the jab and straight shoot the lead fist across the screen, the hook swings it wide,
+  the elbow drives it in, the uppercut and finisher rise through the middle, the suplex pulls both hands in, and
+  the roundhouse / sweep / knee / knee-launcher bring a boot up from the bottom of the frame. A swing arc and a
+  small impact star show the blow landing. The N64 build draws the same overlay above its bottom HUD.
+- **Hits have weight.** A landed strike freezes the world for a few frames (`hitStop`), spawns impact sparks at the
+  body, adds a rising damage number and accumulates combo damage for the HUD. Launched enemies now have a real
+  arc: `air` / `airMax` set the height, the figure rises and hangs, tucks its legs and flails its arms, and its
+  ground shadow shrinks under it. Flinch lean, stun stagger and a guard's baton swing are per-entity animations,
+  and each soldier's gait phase advances only while it is actually walking.
+- **Weapon feel.** The view model kicks back on every shot (`viewRecoil`), the magazine drops out and back in
+  during a reload, muzzle smoke puffs and brass fly, the 3D soldiers' rifles kick and smoke when they fire, and the
+  silhouettes are distinct: MA5B with its on-gun teal ammo counter, BR55 with an optic, needler crystals, a plasma
+  coil that glows hotter as it heats, rocket tubes, and the energy sword's two prongs.
+- **Battlefield dressing.** Craters, sandbag lines, fuel drums, ammo crates, rubble and a blinking antenna are
+  placed deterministically in open cells; smoke columns sit on the horizon and a transport orbits overhead. The
+  sky is the graded CoD one (low sun, haze, dust) already used by the studio page.
+- **Editable on screen.** Arcade → Modern military shooter now exposes a *Game feel* row: animation speed, view
+  recoil and impact stop, with *Arcade punch* and *Heavy simulation* presets. The strike table, arsenal table and
+  combo rules were already editable there; every new number is saved with the project.
+
+Cost: props and dressing are one-off static geometry (~600-700 triangles worst case), the extra per-hit particles
+are capped, and the hand overlay is 2D over the frame, so the N64 polygon budget is essentially unchanged.
+`host.c` still clears all four missions with the bot (same frames and scores as before the pass).
+
+**Still a source change only.** The checked-in `.z64` predates this pass; this machine has no libdragon / ARM
+toolchain, so the ROM was not rebuilt. Rebuild with `make -B N64_INST=/opt/libdragon` in `engine/bmac64/n64`.
+
+## 8. Both versions on the same book, and the security-company story (6 December 2026)
+
+The owner asked that **both versions** (the studio engine in the browser / desktop window, and this N64 engine) play
+the same Call of Duty / Halo / Tekken mixture, with the original security-company story. The studio side already had
+the four-limb book; this pass brought the C engine onto it.
+
+- **The same move book in C.** `MELEE[]` now carries the studio rows - command, limb button and hit level - with
+  jab / straight / hook / uppercut / elbow / left kick / knee / knee launcher / low kick / roundhouse / leg sweep /
+  suplex / parry / 10-hit finisher. A blow is picked by the command string the table holds (`cmd_move()`), so
+  editing a row's `cmd` in `bm_data.h` moves the input, exactly as editing it in the Arcade tab does in the studio.
+- **Four limbs on the N64 pad.** Z = 1, A = 2, C-left = 3, C-right = 4; C-up = f, C-down = d while unarmed;
+  holding back (stick down) guards, which is also the Tekken guard; Z+A is the suplex, back + Z + C-left the parry.
+  The ten-hit string walks its own limbs (1,2,1,2,3,4,3,4,2,1+2); any limb on an airborne enemy juggles with
+  `JUGGLE_SCALE` on each hit. With a gun in hand the pad is unchanged (Z fire, A butt, C-left/right strafe,
+  C-down guard/scope, C-up swap, B reload).
+- **A start menu with tabs, and no button list on the HUD.** Start now opens MISSION / CONTROLS / MOVE LIST tabs over
+  the frozen fight (D-pad or stick left/right switches, Start resumes, A quits to the title). The title screen gained
+  a MOVE LIST entry. The move list prints CMD / MOVE / DMG / LV, the ten-hit string and the hit-level key, and the
+  controls tab is the only place the pad is spelled out - there was never a legend on the play HUD, and the pause
+  screen's old duplicate key list is gone.
+- **The story.** The prologue now opens on Bmac's real job - convoy for a private security company - before the
+  transport goes down, and Kane is selling **the company's** routes rather than a unit's. The studio start menu's
+  MISSION tab prints the same three lines (`A.STORY`), so both versions tell one story.
+
+**Verified on the PC host only.** `gcc -O1 -Wall` compiles with no new warnings; a scripted harness presses
+1,2,1,2,3,4,3,4,2,1+2 on the C engine and gets JAB, STRAIGHT, HOOK, ELBOW, KNEE, ROUNDHOUSE, LOW KICK, LEG SWEEP,
+UPPERCUT, 10-HIT FINISHER, and f+2 / d+4 / b+1+3 give UPPERCUT / LEG SWEEP / PARRY; the bot clears all four missions
+(frames 1446 / 3022 / 1958 / 7766, scores 2810 / 2990 / 3340 / 5000). `test_bmac` 34 pass / 0 fail includes the new
+row-by-row parity check against `bm_data.h`.
+
+**The ROM has since been rebuilt** (see §9), but the N64 menu was still not seen on screen; judge the tabs, the
+mission select and the medal card in an emulator or on the handheld.
+
+## 9. Career: saved progress, mission unlocks and a medal per mission (7 December 2026)
+
+Both versions now keep a career, so the four levels are one campaign rather than four separate runs.
+
+- **A medal per mission.** Bronze for clearing it, silver and gold for clearing above the score bars. The bars are
+  data: `MEDAL_SILVER_BASE 900`, `MEDAL_GOLD_BASE 1500` and `MEDAL_STEP 250` in `bm_data.h`, so Fort Kane asks for
+  1,650 / 2,250. The studio has the same two numbers as `medalSilver` / `medalGold` in the Arcade tab; both sides use
+  the same rule.
+- **Mission select with unlocks.** The N64 title screen's MISSIONS entry now lists all four missions with medal,
+  best score and LOCKED; mission 1 is always open and each clear opens the next. A locked mission is refused with a
+  low blip. The studio opens a full campaign run on the same list (`careerMode`), drawn before the first briefing;
+  a single configured mission (a timeline step) still goes straight in. The start menu's CAREER tab reopens the list
+  during play and starts the chosen mission from the top.
+- **Saving.** On the cartridge the career is 16 bytes in EEPROM block 0-1 (`Career` in `bmac.c`: magic `BMCS`, four
+  cleared bits, two medal bits per mission, four best scores, checksum). The ROM declares `eeprom4k` through
+  `N64_ROM_SAVETYPE` in `engine/bmac64/n64/Makefile` (the header's version byte reads `0x10`), and
+  `eeprom_present()` is probed at boot: with no save chip the game plays on with the career in RAM. The studio keeps
+  the same shape in `localStorage` under `nrarcade.career.<key>` (`careerKey`, else the project title), so the
+  studio and the desktop window share it.
+- **On screen, no code.** The Arcade tab's Career panel lists every mission's medal, best and open/locked state,
+  exposes the silver and gold score boxes, and can unlock every mission for testing or reset the career. Switching
+  career mode off plays the configured mission directly.
+
+**Verified:** `test_bmac` 41/0 covers the medal maths, recording and re-loading a career, the boot select, a refused
+lock and the N64 parity regexes. The PC host bot cleared mission 1, the career recorded it without a save chip and the
+state reached `GS_CLEAR` (`END state 5, score 2720`). Since the sight fix in §10 the bot also clears Fort Kane and
+the ending, so every mission in the career is proven finishable. The `.z64` was rebuilt with libdragon on this machine:
+2,101,248 bytes, sha256 `739ede669c43f0aeb4798440d82bb0b6b8c040d1db41892682b024ea6b99399e`; the ELF links
+`eeprom_present/read/write`.
+
+**Not verified:** the ROM was not run in an emulator or on the RG DS Plus, so the save surviving a core restart, the
+locked rows, the medal card and the career tab have not been seen. ParaLLEl N64 has to keep its EEPROM save
+(`.srm`/`.eep`) next to the ROM; if the core ignores cartridge saves, the career lasts only the session.
+
+## 10. Fort Kane stall: solid props now block sight (7 December 2026)
+
+The PC host bot used to stop dead in mission 4 at `77.5,45.4` with 15 hostiles left, and stayed there indefinitely.
+It was not a broken level. Every enemy and Kane spawn on a floor cell the start can reach (the `dmap` dump gives
+17-62), the fort's north wall has a three-cell gate, the extraction courtyard is connected, and the objective is
+kill-all with no exit, so a person could walk around the rubble and finish. The run still exposed a real defect:
+`los()` tested only `wall_tile` (the four wall types), so rubble, crates, sandbags, server racks and cooling units -
+all solid to movement - did not block sight. The nearest hostile stood at cell 32,14 behind a debris field; the bot
+saw it (`vis=1`), pressed forward into the debris and never re-pathed. Enemies and the squad could also see and
+engage through solid cover.
+
+`los()` now samples every solid tile as cover, so the debris at `77.5,45.4` blocks sight as well as movement and the
+bot routes around it. With that one change the unmodified PC host bot clears the whole campaign in one run: mission 4
+falls with 19 kills and the game reaches the ending (`END state 7, frame 11805, score 14440`), and a direct mission 4
+start still clears (`END state 5, frame 5308, 19 kills, score 5030`). Checked: `test_bmac` 41/0, `test_console` 17/0,
+`test_story_view` 6/0, `test_build` 10/0, `test_build_stamp` 14/0, `test_kit` 49/0, `test_enginekit` 390/0,
+`test_disc` 10/0; `test_arcade`'s one zombie-bot failure is the pre-existing failure on HEAD.
+
+Not checked: the rebuilt ROM still has not been run in an emulator or on the RG DS Plus, so the sight change is
+verified only through the host build and the bot's run.

@@ -43,7 +43,15 @@ function shellPanel(box) {
         el('p', { class: 'hint' }, 'Every game starts with a four-chapter arc written for its genre. Each chapter has a title, a speaker, a scene and a job for the player. Edit any line here and the game\u2019s Story page, cutscenes and timeline update together. Add, remove or reorder chapters whenever you like.'),
         chaptersPanel(),
         field('Credits', 'credits', P.credits, true),
-        el('h3', {}, 'Start menu'), menu));
+        el('h3', {}, 'Start menu'),
+        (() => {
+            const look = (P.menu && P.menu.look) === 'studio' ? 'studio' : 'pokemon';
+            const sel = el('select', { onchange: e => { P.menu = P.menu || {}; P.menu.look = e.target.value; dirty = true; notify(e.target.value === 'pokemon' ? 'The start and pause menus now use the cream handheld window with the ▶ cursor.' : 'The start and pause menus now use the studio’s dark gold window.'); } },
+                ...[['pokemon', 'Handheld window: cream, ▶ cursor'], ['studio', 'Studio window: dark, gold']].map(([v, t]) => { const o = el('option', { value: v }, t); if (v === look) o.selected = true; return o; }));
+            return el('div', { class: 'row wrap' }, el('b', {}, 'Window style'), sel,
+                el('span', { class: 'hint' }, 'Frames the start menu and the pause menu. Saved with the project.'));
+        })(),
+        menu));
     function chaptersPanel() {
         const wrap = el('div', {});
         const draw = () => {

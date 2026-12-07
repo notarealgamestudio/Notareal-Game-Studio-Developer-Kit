@@ -43,6 +43,14 @@ Menu is now START GAME / LEVEL / SKATER / FREE SKATE / STATS + RECORDS / CREDITS
 Finding (Joy entry `ds-fatinit-freezes-input`): calling `fatInitDefault()` at boot froze all button input with the kit's own FIFO-less ARM7 (menu stuck, game then started itself). Bisected by building the previous commit (menu moved fine), then removing that one call. Progress therefore lives in RAM only until the ARM7 gets a save path; the save code (`sv_load`/`sv_save`, file `<rom>.sav`) is in place but off.
 Harness note: in DeSmuME the menu loop runs well below one pass per emulated frame, so key taps shorter than ~7 frames are missed and a stray A can start the game; hold keys 7+ frames and wait 10+ between presses.
 
+## Studio 3D skate engine (kit/nrarcade.js Sk3): vert ramps, gaps and the run length (2026-12-04)
+The studio's playable 3D skategame is Sk3, not the DS ROM, and it had three faults that made an "expanded" park unplayable:
+1. **No vert ramp.** The ramps under the quarter-pipe pieces only raised the skater; at the lip the ground dropped 2.2 m and the old code snapped him back to 0 in one frame, so there was no air off a ramp and no trick in it. Now the step follows a transition, remembers the speed carried into it, and leaves the lip with `vy = .032 + speed * .017` (0.05-0.13 m/frame), shows VERT AIR and resets the trick chain - a kickflip in that air scores and lands. A transition face higher than a step is a wall from the side, so you cannot ride through it sideways.
+2. **The run was a flat 220 m for every park.** The pieces of the four campaign levels end at 74-120 m, so the letters, the gabagool, the finish and the expanded ground past the last piece could never be reached. `course()` now returns the length it actually built (`z + 6`), and the letters/city/lamps/finish all sit on it.
+3. **Gaps were the whole piece minus 4 m** (10 m for a 'gap 90') against an ollie that covers under 3 m, so every gap blocked the rest of the course. A gap is now a 2 m pit inside a full-speed ollie, with run-out either side, and a test proves every gap on every park is clearable.
+Also: the park honours `courseWidth` (9-21 m, new "Park width" control in the Arcade tab), the transition pieces sit inside that width, the lip rail is a short coping at the top edge instead of 10 m of rail in mid-air, and the skater is clamped to the real width.
+Tests: `ds/tests/test_skate_pro.js` 18/18 (new: vert launch + trick, gap clearance on every park, width/transitions inside the park).
+
 ## ICW cabinets (2026-12-02)
 - Viper Bros: 8 hand-scripted levels whose layout rules come from parsing Super Mario World (long ground with terraces, enemy groups on high ground, block rows with coin arcs, ~20 screens); the hero is a man, not a block. Only SMW was actually parsed; the Joe & Mac 2 and Kirby's Dream Land 3 ROMs were not analysed.
 - Racer: Get Away Drivers handling ported (track-space physics, drift, nitro, rival rubber-banding, traffic).
@@ -64,3 +72,165 @@ Both `engine/skate3d/source/skate3d.c` and the ICW skate in `house.c` got the sa
 Bugs hit: (1) the manual-ollie line left manual=0 and fell through into the normal ollie line, so one press scored both - the ollie line now also requires !air. (2) Tony clamps sx to AX-1.2 before the wall test, so a wall test at AX-0.7 never fired and the skater just stuck to the wall; the wall is now tested at AX-1.15. (3) ICW has no AX variable (its wall is 17.5), so house.c defines AX 18.2.
 Not done: spine transfer, fakie/switch stance. The N64 skate build (engine/skate64) still has the older moveset (no vert, revert, lip tricks or any of the above). Handplant and lip stalls were traced in ICW's park only; Tony's SK_QUICK test park has no quarter pipe, so in Tony they rely on the pre-existing lip code.
 Test recipe: build with `make DEFINES="-DSK_QUICK"` (Tony) or HOUSE_TEST plus a skate_run(me) loop (ICW), run a DeSmuME script that presses the keys and reads `combo_str`/`wr_t` from RAM with `nm` addresses; a moving skater turns about 1.4-2 degrees per frame, so lead wall approaches by ~65 frames of turn.
+
+## Why the vert ramp and the end of the course still looked broken (2026-12-04, later the same day)
+
+The owner played the studio after the entry above and reported both faults again. The source was fixed and its tests passed, because the tests load `kit/nrarcade.js`; the program does not. `ds/launcher/studio.html` is build output copied from `ds/dist/notareal_studio.html`, which is gitignored, so the only staleness guard (`tests/test_build_stamp.js` comparing the page to a fresh build) has always been skipped in CI. The page the owner opened was the 2026-12-03 23:35 build: no `onRamp`, no `rampSpeed`, no `VERT AIR`, i.e. the pre-fix Sk3.
+
+Reproduced in the running page (Cloud browser, `ds/launcher/studio.html` served over HTTP): `String(NRArcade.NRSkate.create)` had no `VERT AIR`/`onRamp`/`rampSpeed`/`courseWidth`, and a skater driven at the quarter pipe on the Skate Park spot reported 0 air frames, 0 m peak, 0 tricks - the old engine did not even lift him onto the face. After the rebuild the same drive reaches the lip in 285 frames, shows VERT AIR, peaks at 4.0 m over a 2.2 m lip, scores a FS Pop Shove-it in the air, lands with PERFECT LANDING and banks +150.
+
+Reachable courses in the rebuilt page: an autopilot (hold Up, ollie the gaps) rides all three stock parks and all four Glorified Crew levels from the start line to `z > P.len` - 247/243 m, 272/268 m, 323/319 m, 119/115 m, 116/112 m, 116/112 m, 130/126 m - with no bails and no fall-through, so the expanded end of every park is skateable.
+
+What changed:
+- `editor/build_editor.py` writes `const NR_SRC_HASH` (sha256 prefix over every `kit/**.js` except the four node-only modules, plus every `editor/*.js`) next to `NR_BUILD`.
+- `tests/test_build_stamp.js` recomputes that hash from the checkout (14 checks, was 11) and fails when a shipped page was built from other sources. This is the check that would have caught both stale-page incidents.
+- `launcher/studio.html` and `launcher/desktop/launcher.cjs` rebuilt from these sources at 2026-12-04 21:52 UTC. The esbuild line is the one in `launcher/build_desktop.sh` with `--external:'*/vendor/facefinder'` (the plain `--external:../kit/vendor/facefinder` no longer matches the dynamic require, and esbuild then tries to bundle the binary cascade and fails).
+- `tests/test_skate_pro.js` gains "a player can ride every park from the start line to the finish" (19 checks, was 18).
+
+Not verified: the Windows package (`downloads/*.part*`) was not rebuilt (no Electron here); the desktop program itself could not be launched in this headless VM (it exits trying to open a browser with xdg-open), so the rebuilt `launcher.cjs` was checked with `node --check` and its `NR_BUILD`/`NR_SRC_HASH` only.
+
+## Follow-up 3 (2026-12-05): mid-air tricks on vert ramps (the studio page's Sk3 engine)
+
+Reported: "you still can't do tricks midair on vert ramps, it's supposed to have the same controls and moves as the Tony Hawk games."
+
+What was actually wrong, in the engine the studio page plays (`kit/nrarcade.js`, `NRArcade.NRSkate`):
+
+1. **There was no vert ramp to ride.** A `qp`/`bowl` piece was two narrow strips at the sides of the lane that rose *along* the run, not across it. Riding down the middle (holding Up, the way anyone plays) you never entered one, and there was no transition behind the lip, so the only air was a fly-off the end of a strip onto the flat.
+2. **The vert air had no behaviour of its own.** The launch set `s.vertT = 1` and nothing ever read it. The skater flew across the course at full speed and landed on whatever was next, which left room for about one trick. `land()` had no vert case either.
+
+The fix:
+
+- A `qp`/`bowl` piece is now a **full-width vert ramp**: an up transition across the lane to the lip, then the matching down transition behind it. You hit it by holding Up.
+- The launch fires **by position at the lip** (the last 0.45 m of a rising transition), not by waiting for the surface to stop rising - that check missed the apex frame and the skater rolled over the spine instead.
+- A **vert air** hangs longer (gravity x0.92, starting from the speed carried up the transition) and keeps its drift over the transition instead of sailing across the flat, so you come down on the far transition.
+- In it, the THPS moves all work and chain: **X flips** (a second flip unlocks at 55% of the previous one instead of 90%), **Z+X advanced flips**, **V specials**, **C grabs** (which now score while held), and **arrow spins** at 1.2x rate. Landing still needs the board down and the spin within the landing window.
+- **North Caldwell and Satriale's had no vert ramp at all**; each gained a `qp 140` piece, so all four Glorified Crew levels have one.
+
+Checked headlessly (`ds/tests/test_skate_pro.js`, 21/21): riding each level's vert ramp launches a vert air of about 89 frames, peaks about 2 m over a 2.2 m lip, takes two flips + a held grab + a 180 in one air, banks ~2,000 and lands back on the transition without a bail. The older "vert ramp launches the skater" test, the gap tests and "a player can ride every park from the start line to the finish" still pass.
+
+Not checked: no browser or emulator here, so the ramp was not looked at on screen and no sound was heard; this is the PC/HTML Sk3 engine, not the DS ROM (`engine/skate3d` had its own vert air, hang time and air tricks before this and this machine cannot rebuild a ROM). The studio page and the desktop program were rebuilt from source so the packaged copies carry the new engine (`test_build_stamp` 14/14).
+
+## Follow-up 4 (2026-12-05): revert, wall ride and lip tricks
+
+The gaps left on the moveset list were the ones the DS engine had and the studio page's Sk3 engine did not: revert, wallride and lip tricks. R was an unused key in the browser engine, so all three are on it - it is the transition button, and what it does depends on where the skater is:
+
+- **Revert (R on the ground, within 24 frames of a vert landing).** `land()` now remembers the air was a vert air and opens a revert window. Pressing R in it scores `REVERT` (120), resets the combo timer to 150 frames so the combo survives the landing, and gives back a little speed - the THPS way of chaining a vert air into a manual or another trick.
+- **Wall ride (R in the air at the side of the park).** Sticks the skater to the wall at x = +/- (width/2 - 0.45), holds height, slides along it at the carried speed and scores while it lasts (34 frames, or until Z/R). It drops off with a small pop.
+- **Lip stall (hold R on the way up a vert ramp).** Instead of launching, the skater stalls on the coping with a balance meter (arrows correct it, the HUD shows `LIP STALL`). Z drops back into a vert air, scoring `DROP IN` (100), so a stall starts a full vert line; drifting past the balance point bails with "lost the lip".
+
+Checked headlessly in `tests/test_skate_pro.js` (24/24): a vert air opens the revert window and R scores REVERT with the combo still alive; R at the wall sticks, holds x and y, slides, then drops off; R on the ramp reaches the lip, stalls, and Z drops into a vert air with LIP STALL + DROP IN in the combo. The whole earlier skate suite still passes.
+
+Not checked: no browser here, so the lip balance bar and the wall pose were not looked at, and nothing was heard. The DS ROM is unchanged and cannot be rebuilt on this machine (no BlocksDS/ARM toolchain); its `engine/skate3d` already had revert, wallride and lip stalls in C.
+
+## Follow-up 5 (2026-12-05): quarter pipes in the DS/N64 campaign
+
+The neighbourhoods had air off the kickers but no wall at the ends to launch from, so a vert line was not possible. Each level record carries a `qh` (quarter-pipe height in metres, byte 1 of its 224-byte park record) and both ROM engines build the transition and the deck from it, so this is data only:
+
+| level | before | after |
+| --- | --- | --- |
+| North Caldwell | `qh: 0` | `qh: 2.2` |
+| Satriale's | `qh: 0` | `qh: 2.2` |
+| Waste Management | `qh: 0` | `qh: 2.2` |
+| Bada Bing | `qh: 3.0` | unchanged |
+| The Mall | `qh: 0` | unchanged (it is a building, not a bowl) |
+
+Riding up the `±z` walls now launches, the coping can be ground, grabs/flips/spins work in the air, and the deck behind the lip can be rolled on. Nothing else in a level sits in the ramp band (`|z|` 29.8-31.8 m): the furthest rail is at 26 m and the furthest letter at 28.5 m, so no rail or letter is buried under the new deck.
+
+**The DS clamp that had to change with it.** The DS engine held the skater inside `sz ∈ ±15 m` with a literal, left over from the old 32 m slab, while a campaign level is 68 m deep (`arena.az 34` → `AZ = 34`). On a level with `qh` that put the whole ramp out of reach - Bada Bing's existing quarter pipe and two of its letters were unreachable, and every campaign spawn was being snapped back to `z = ±15` on the first frame. `skate3d.c` now clamps `sz` to `AZ - 1.2 m` like it already did for `sx`; the old default park is unchanged because its `AZ` is 16.2. The N64 engine never had that clamp, so it needed no change.
+
+Checked: `test_skate_levels` (the three levels carry `qh: 2.2`, the value reaches the park record as 22, and the DS clamp follows `AZ`), plus `test_skate64`, `test_skate_pro`, `test_fixes`, `test_kit`, `test_capabilities`, `test_build_stamp` and `test_tools`. Both campaign ROMs were rebuilt with `tools/build_soprano.js` and verified by `NRVerify`.
+
+Not checked: no DS emulator or N64 emulator here, so nobody has actually skated the new quarter pipes - the build is verified as a ROM, not as played gameplay. The rebuilt `.nds` is patched from the **prebuilt** engine, which still contains the old ±15 m clamp: the quarter pipes are drawn in it but only reachable once `engine/skate3d` is rebuilt with the one-line fix above (needs the BlocksDS/ARM toolchain). The `.z64` picks up the new data and its engine has no clamp, so the N64 campaign is the one to try.
+
+## Follow-up 6 (2026-12-05): a launch ramp the shipping DS ROM can actually reach
+
+Follow-up 5 was honest about its limit and the limit bit: the `.nds` is patched into the **prebuilt** DS engine
+(`engine/skate3d/nr_skate3d.nds`, built at `34c3256c`), and that binary still has the literal `sz ∈ ±15 m` clamp. The
+`AZ - 1.2 m` clamp is only in the C source, which cannot be assembled here, so on the shipping DS ROM the quarter
+pipes were drawn at `±31.8 m` and unreachable - a player saw a transition at the far end and hit an invisible wall
+15 m from the middle.
+
+The fix is data only, and works on both ROMs because it does not touch the quarter pipes or the arena:
+
+| level | ramp added (replacing its out-of-reach kicker) | where |
+| --- | --- | --- |
+| North Caldwell | `h 2.8`, `hd 3.6`, `hw 6`, kind 0 (spine) | `z 12` |
+| Satriale's | `h 2.8`, `hd 3.6`, `hw 5.5` | `z 12` |
+| Bada Bing | `h 2.8`, `hd 3.6`, `hw 6` | `z -12` |
+| Waste Management | `h 2.8`, `hd 3.6`, `hw 5.5` | `z 12` |
+
+Each neighbourhood already had four ramps and the park record holds four, so the tall one replaces the kicker that sat
+furthest out (North Caldwell `z 16`, Satriale's `z 22`, Bada Bing `z -20`) or was raised in place (Waste Management
+`z 12`, `h 1.4` → `2.8`). A kind 0 ramp is `h * (1 - |dz| / hd)` - a spine you ride up from either side - and the
+engine's ramp launch fires when the ground stops rising at the top: `vy = 0.05 + lastrise * 2 + spd * 0.25`. At the
+top speed (0.17 m/frame) the 0.78 slope gives `lastrise 0.13` and `vy 0.36`, about 65 frames of air peaking 5.8 m
+above the 2.8 m top; at half speed it is still 48 frames and 3.2 m up. `|z| + the run-up` stays inside the 15 m band,
+so nothing about it depends on the C clamp fix.
+
+The quarter pipes stay exactly as they were (`qh 2.2 / 2.2 / 3.0 / 2.2`, arena `az 34`), so the N64 keeps its wall
+ramps and gains the launch ramp; the DS gains a vert-height launch it can reach today. On the DS the spine is a
+kicker, not a wall: it does not set the engine's `vert` flag, so there are no vert-air bonuses or lip stalls on it -
+those still need the rebuilt engine.
+
+Checked: `test_skate_levels` (42/42; four new tests: every level has a ramp at least 2.5 m tall inside the 15 m band,
+its slope is at least 0.6, it is kind 0, and its bytes reach the campaign record), the built `.nds` and `.z64` read
+back with the ramp at `[0,12 hw6 hd3.6 h2.8 k0]` and the same `qh` values as before, plus `test_skate64`,
+`test_skate_pro`, `test_bmac`, `test_fixes`, `test_kit`, `test_capabilities`, `test_tools` and `test_build_stamp`
+after rebuilding the studio page.
+
+Not checked: no DS or N64 emulator here, so nobody has ridden the new ramp; the launch figures above are the engine's
+own arithmetic applied to the shipped numbers, not gameplay. The DS ROM still cannot show a true quarter pipe until
+`engine/skate3d` is rebuilt with the clamp fix (BlocksDS/ARM, absent here).
+
+## Follow-up 7 (2026-12-06): the DS engine itself rebuilt - real quarter pipes and the vert flag
+
+Follow-ups 5 and 6 were data-only: the walls were in the park records, but the shipping `.nds` was a template compiled
+before the quarter-pipe code, so on the DS the player only ever saw a kicker. This one is an **engine-C change**. The
+BlocksDS/ARM toolchain is installed in this container and `ds/engine/skate3d` is rebuilt from source, so the shipped ROM
+now carries the real thing.
+
+Toolchain (Wonderful Toolchain + BlocksDS):
+- Bootstrap + `blocksds-toolchain` 2.0.1 from `wonderful.asie.pl` / `blocksds.skylyrac.net`: ~169 MB downloaded, **732 MB on
+  disk**. It lives at `/tmp/wonderful`, not `/opt/wonderful`: this container has no working `sudo` ("no new privileges"),
+  so `BLOCKSDS` / `BLOCKSDSEXT` are pointed at `/tmp/wonderful/thirdparty/blocksds/{core,external}` explicitly.
+- Compiler: `arm-none-eabi-gcc (Wonderful toolchain) 16.2.0`, picolibc, libnds, ndstool 2.0.1.
+- `/tmp` is outside the checkpointed workspace, so after a restore the toolchain has to be installed again
+  (`wf-installer.sh` into `/tmp/wonderful`, then `wf-config repo enable blocksds` and `wf-pacman -S blocksds-toolchain`).
+
+No C source changed - it did not need to. `source/skate3d.c` already held the whole feature and had only ever been
+compiled for the studio page; the DS template predated it. What the rebuilt ROM now does:
+
+| element | in the engine now |
+| --- | --- |
+| transition | true quarter circle, 16 slices, `y = qh * (1 - cos(t * pi/2))`, both walls, deck behind the lip |
+| coping | a `kind 2` rail along each lip at `qh + 0.05`, so grinds and lip stalls read as vert, not as a wall |
+| reach | the movement clamp follows the park: `|z| <= AZ - 1.2` (was a fixed 15 m that stopped short of `AZ - 2.2`) |
+| vert flag | crossing `AZ - 2.2` at the lip sets `air`, `vert` and `sy = qh`; drop-in at `AZ - 1.3` |
+| tricks | `X` lip stall on the coping, `REVERT` after a vert landing, `VERT AIR` over 22 units and `BIG AIR` over 44 |
+| skyline | coping boxes, the deck plane and the vert-height gaps in the far wall |
+
+Build and data, all from this turn:
+
+- `make` in `ds/engine/skate3d`: exit 0. `build/nr_skate3d.elf` 1,566,804 bytes, `nr_skate3d.nds` **545,148 bytes**.
+  The template that shipped until now was 542,076 bytes (built at `34c3256c`), i.e. this is a different engine binary.
+- `node tools/build_soprano.js`: `glorified_crew.nds` 545,148 bytes and `glorified_crew.z64` 2,101,248 bytes, both
+  `verify: ok` with sections `SKCF SKPK SKLV SKCH SKLM ASET` / `SKCF SKPK SKLV SKCH SKLM`.
+- Read back out of the finished `.nds` (5 SKLV records, record = title[24], seconds, goal, 224-byte park blob):
+
+| level | quarter pipe | arena `az` | ramps |
+| --- | --- | --- | --- |
+| North Caldwell | `qh 2.2` | 34 m | `(0,-10) h1.6 spine`, `(-18,0) h1.3 kicker`, `(20,2) h2.0 spine`, `(0,12) h2.8 spine` |
+| Satriale's | `qh 2.2` | 34 m | `(0,-6) h1.5`, `(-16,6) h1.2 kicker`, `(18,0) h2.0`, `(8,12) h2.8` |
+| Bada Bing | `qh 3.0` | 34 m | `(0,0) h1.6 kicker`, `(-20,4) h1.6`, `(22,-4) h1.8`, `(0,-12) h2.8` |
+| Waste Management | `qh 2.2` | 34 m | `(0,-5) h1.7`, `(-22,-2) h1.4 kicker`, `(24,-4) h2.2`, `(-6,12) h2.8` |
+| The Mall | `qh 0` | 0 m | `(12.5,-1) h0.7` (flat, as designed) |
+
+The `qh 2.8` launch spines from Follow-up 6 stay, so a level has both a wall it can now reach and a kicker in the middle.
+
+Checked: `make` exit 0; `test_skate_levels` 42/42, `test_skate64` 6, `test_skate_pro` 24, `test_bmac` 29, `test_fixes` 25,
+`test_build_stamp` 14, `test_kit` 49, `test_capabilities` 27, `test_tools` 54, `test_verify` 39, `test_assets` 9,
+`test_romid` 14, and the ten `test_mon*` suites, all exit 0.
+
+Not checked: there is no DS or N64 emulator in this container, so nobody has ridden the rebuilt ROM - the quarter pipes,
+the vert flag, the lip stalls and the drop-ins are built and present in the binary, not observed. `test_monpc` still
+fails upstream (unchanged since `4c32f970`). The rebuilt engine has not been tried on hardware.

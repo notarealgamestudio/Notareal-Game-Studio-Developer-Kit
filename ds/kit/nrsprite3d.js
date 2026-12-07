@@ -239,6 +239,187 @@
     S.template = id => S.TEMPLATES[id] || S.TEMPLATES.biped;
     S.templateInfo = id => { const t = S.template(id); return { id: t.id, name: t.name, about: t.about }; };
 
+    /* ------------------------------------------------------------------ objects: scenery built the same way
+       An object is the same model data as a character with one base joint and no movement chains: place it at a spot
+       in a 3D world and it stands there. The block builder, the palette, the live preview and the JSON export all
+       work unchanged, so a crate, a tree or a lamp is made with the same tool as a character. The 3D level builder
+       places an object by model id (P.level3d.objs: {t:'model', model, x, z, yaw, scale}) and the 3D platformer and
+       side-scroller draw it. The warfare, RPG and store engines build a world of their own and never draw the map, so
+       a model placed there would not appear in them; they do wear a built character as the hero (and, except the
+       store, as enemies). Prebuilt console ROMs do not carry custom block objects, so they skip them. */
+    const OC = {
+        wood: [168, 120, 64], darkWood: [116, 82, 44], stone: [126, 128, 134], paleStone: [172, 172, 178],
+        leaf: [64, 142, 74], leafDark: [46, 118, 58], metal: [150, 156, 168], gold: [226, 182, 62],
+        flame: [250, 168, 56], ember: [255, 232, 140]
+    };
+    const ob = (id, name, pos, size, colour) => ({ id, bone: 'root', pos, size, color: colour, name });
+    S.OBJECT_COLOURS = OC;
+    S.OBJECT_TEMPLATES = {
+        crate: {
+            id: 'crate', name: 'Crate', about: 'A wooden box to stack, hide behind or climb on.', colour: OC.wood,
+            blocks: () => [
+                ob('body', 'Crate body', [0, .5, 0], [1, 1, 1], OC.wood),
+                ob('rimLow', 'Bottom rim', [0, .06, 0], [1.04, .12, 1.04], OC.darkWood),
+                ob('rimHigh', 'Top rim', [0, .94, 0], [1.04, .12, 1.04], OC.darkWood),
+                ob('plankF', 'Front plank', [0, .5, .52], [1, .16, .04], OC.darkWood),
+                ob('plankB', 'Back plank', [0, .5, -.52], [1, .16, .04], OC.darkWood),
+                ob('plankL', 'Left plank', [-.52, .5, 0], [.04, .16, 1], OC.darkWood),
+                ob('plankR', 'Right plank', [.52, .5, 0], [.04, .16, 1], OC.darkWood)
+            ]
+        },
+        barrel: {
+            id: 'barrel', name: 'Barrel', about: 'A staved barrel with iron hoops; good for a bar, a dock or a store room.', colour: OC.wood,
+            blocks: () => [
+                ob('low', 'Lower staves', [0, .18, 0], [.8, .36, .8], OC.wood),
+                ob('mid', 'Middle staves', [0, .5, 0], [.86, .3, .86], OC.wood),
+                ob('high', 'Upper staves', [0, .82, 0], [.8, .36, .8], OC.wood),
+                ob('hoopLow', 'Lower hoop', [0, .28, 0], [.9, .06, .9], OC.metal),
+                ob('hoopHigh', 'Upper hoop', [0, .72, 0], [.9, .06, .9], OC.metal),
+                ob('top', 'Barrel top', [0, 1, 0], [.7, .04, .7], OC.darkWood)
+            ]
+        },
+        chest: {
+            id: 'chest', name: 'Chest', about: 'A treasure chest: a hinged-looking lid, iron straps and a gold lock.', colour: OC.wood,
+            blocks: () => [
+                ob('base', 'Chest body', [0, .28, 0], [.9, .56, .6], OC.wood),
+                ob('lid', 'Lid', [0, .62, -.02], [.92, .16, .62], OC.darkWood),
+                ob('lidTop', 'Lid top', [0, .72, -.02], [.84, .06, .56], OC.wood),
+                ob('strapL', 'Left strap', [-.28, .4, .31], [.08, .8, .03], OC.metal),
+                ob('strapR', 'Right strap', [.28, .4, .31], [.08, .8, .03], OC.metal),
+                ob('lock', 'Lock', [0, .52, .32], [.14, .16, .06], OC.gold),
+                ob('footL', 'Left foot', [-.36, .04, .22], [.12, .08, .1], OC.darkWood),
+                ob('footR', 'Right foot', [.36, .04, .22], [.12, .08, .1], OC.darkWood)
+            ]
+        },
+        tree: {
+            id: 'tree', name: 'Tree', about: 'A broad leafy tree with a trunk you can walk around.', colour: OC.leaf,
+            blocks: () => [
+                ob('trunk', 'Trunk', [0, .9, 0], [.28, 1.8, .28], OC.darkWood),
+                ob('crownLow', 'Lower leaves', [0, 2.2, 0], [1.9, 1.2, 1.9], OC.leaf),
+                ob('crownMid', 'Middle leaves', [.15, 2.9, -.1], [1.4, 1.1, 1.4], OC.leaf),
+                ob('crownTop', 'Top leaves', [-.1, 3.5, .1], [.9, .9, .9], OC.leafDark),
+                ob('branchL', 'Left bough', [-.55, 2.35, 0], [.9, .3, .4], OC.leafDark),
+                ob('branchR', 'Right bough', [.55, 2.5, 0], [.9, .3, .4], OC.leafDark)
+            ]
+        },
+        rock: {
+            id: 'rock', name: 'Rock', about: 'A grey boulder made of a few tilted boxes; a cheap landmark or a step.', colour: OC.stone,
+            blocks: () => [
+                ob('base', 'Boulder', [0, .35, 0], [1.3, .7, 1.05], OC.stone),
+                ob('upper', 'Upper rock', [.18, .78, -.05], [.85, .6, .75], OC.paleStone),
+                ob('side', 'Side rock', [-.5, .22, .22], [.6, .44, .6], OC.stone),
+                ob('chip', 'Chip', [.42, .18, .38], [.4, .3, .35], OC.paleStone)
+            ]
+        },
+        lamp: {
+            id: 'lamp', name: 'Street lamp', about: 'A tall post with a lit lamp head; reads as a street at night or dusk.', colour: OC.metal,
+            blocks: () => [
+                ob('base', 'Lamp base', [0, .08, 0], [.5, .16, .5], OC.metal),
+                ob('post', 'Post', [0, 1.45, 0], [.14, 2.9, .14], OC.metal),
+                ob('arm', 'Lamp arm', [0, 2.85, .18], [.12, .12, .42], OC.metal),
+                ob('head', 'Lamp glass', [0, 2.75, .36], [.3, .3, .3], OC.ember),
+                ob('shade', 'Lamp shade', [0, 2.92, .36], [.42, .1, .42], OC.metal)
+            ]
+        },
+        sign: {
+            id: 'sign', name: 'Sign board', about: 'A post with a board; the stripes read as lettering at a distance.', colour: OC.wood,
+            blocks: () => [
+                ob('post', 'Sign post', [0, 1.1, 0], [.14, 2.2, .14], OC.darkWood),
+                ob('board', 'Board', [0, 1.85, 0], [1.2, .7, .1], OC.wood),
+                ob('lineA', 'Top lettering', [0, 2, .06], [.95, .09, .02], OC.ember),
+                ob('lineB', 'Middle lettering', [0, 1.86, .06], [.75, .09, .02], OC.ember),
+                ob('lineC', 'Lower lettering', [0, 1.72, .06], [.85, .09, .02], OC.ember)
+            ]
+        },
+        fence: {
+            id: 'fence', name: 'Fence panel', about: 'Three posts and two rails, 2.5 m wide; repeat it along a path.', colour: OC.darkWood,
+            blocks: () => [
+                ob('postL', 'Left post', [-1.1, .6, 0], [.16, 1.2, .16], OC.darkWood),
+                ob('postM', 'Middle post', [0, .6, 0], [.16, 1.2, .16], OC.darkWood),
+                ob('postR', 'Right post', [1.1, .6, 0], [.16, 1.2, .16], OC.darkWood),
+                ob('railLow', 'Lower rail', [0, .5, 0], [2.4, .14, .1], OC.wood),
+                ob('railHigh', 'Upper rail', [0, .95, 0], [2.4, .14, .1], OC.wood)
+            ]
+        },
+        torch: {
+            id: 'torch', name: 'Torch', about: 'A post with a burning bowl: a warm light for a camp or a dungeon.', colour: OC.flame,
+            blocks: () => [
+                ob('post', 'Torch post', [0, .9, 0], [.14, 1.8, .14], OC.darkWood),
+                ob('bowl', 'Bowl', [0, 1.84, 0], [.3, .16, .3], OC.metal),
+                ob('flame', 'Flame', [0, 2.04, 0], [.22, .3, .22], OC.flame),
+                ob('tip', 'Flame tip', [0, 2.24, 0], [.12, .18, .12], OC.ember)
+            ]
+        }
+    };
+    S.OBJECT_IDS = Object.keys(S.OBJECT_TEMPLATES);
+    S.objectTemplate = id => S.OBJECT_TEMPLATES[id] || S.OBJECT_TEMPLATES.crate;
+    S.objectInfo = id => { const t = S.objectTemplate(id); return { id: t.id, name: t.name, about: t.about, colour: t.colour }; };
+    S.isObject = m => !!(m && (m.kind === 'object' || m.role === 'object' || m.object));
+    S.defaultObject = (kind, name, id) => {
+        const T = S.objectTemplate(kind), blocks = T.blocks();
+        const maxY = Math.max(1, ...blocks.map(b => b.pos[1] + b.size[1] / 2));
+        return {
+            v: 1, type: 'sprite3d', id: id || 'obj_' + Math.random().toString(36).slice(2, 8), name: name || T.name,
+            template: T.id, object: T.id, kind: 'object', joints: [{ id: 'root', name: 'Base', parent: null, x: 0, y: 0, z: 0, r: .06 }],
+            chains: [], limbs: {}, blocks, scale: 1, role: 'object', target: 'world', height: +maxY.toFixed(3), version: 1
+        };
+    };
+    S.newObject = S.defaultObject;
+    /* the average colour of a model's blocks: the marker colour in the level map */
+    S.objectColour = m => {
+        const bs = (m && m.blocks) || []; if (!bs.length) return OC.wood.slice();
+        const c = [0, 0, 0];
+        for (const b of bs) for (let i = 0; i < 3; i++) c[i] += ((b.color || [150, 140, 120])[i] || 0);
+        return c.map(v => Math.round(v / bs.length));
+    };
+    /* every model in a project, and the id -> model map the 3D engines are handed */
+    S.library = P => (P && P.sprite3d && Array.isArray(P.sprite3d.models)) ? P.sprite3d.models : [];
+    S.modelsMap = P => { const out = {}; for (const m of S.library(P)) if (m && m.id) out[m.id] = m; return out; };
+    S.ensureLibrary = (P, m) => {
+        P.sprite3d = P.sprite3d || {};
+        if (!Array.isArray(P.sprite3d.models)) P.sprite3d.models = [];
+        if (!P.sprite3d.models.some(x => x.id === m.id)) P.sprite3d.models.push(m);
+        return P.sprite3d.models;
+    };
+
+    /* Which game types draw the shared 3D map (P.level3d) and what a built model does in each: the platformer and the
+       side-scroller build their world from the map (NRSandbox.fromLevel), so anything placed in it is drawn in the game.
+       The warfare, RPG and store engines generate a world of their own and never draw the map, so a placed object would
+       never appear in them; each does wear a built character as the hero or as the enemies it draws from an actor. */
+    S.LEVEL3D_MODES = ['sandbox3d', 'side3d'];
+    S.MODE_INFO = {
+        sandbox3d: { about: 'the 3D platformer', objects: true, enemies: true, chars: 'the main character and the enemies' },
+        side3d: { about: 'the 3D side-scroller', objects: true, enemies: true, chars: 'the main character and the enemies' },
+        warfare3d: { about: 'the warfare 3D shooter', objects: false, enemies: true, chars: 'the main character and the enemies' },
+        rpg3d: { about: 'the open-world 3D RPG', objects: false, enemies: true, chars: 'the main character and the enemies' },
+        store3d: { about: 'the convenience store job sim', objects: false, enemies: false, chars: 'the worker you play (the customers and thieves keep their own look)' }
+    };
+    S.gameMode = P => String((P && P.arcade && P.arcade.mode) || '');
+    S.modeInfo = P => {
+        const mode = S.gameMode(P), hit = S.MODE_INFO[mode];
+        return hit ? Object.assign({ mode: mode }, hit) : { mode: mode, about: mode ? ('the “' + mode + '” game') : 'a 3D game', objects: !mode, enemies: true, chars: '' };
+    };
+    S.drawsLevel = P => S.modeInfo(P).objects;
+
+    /* put a model (character or object) into the 3D map, next to the spawn when no spot is given. Only a project whose
+       game actually draws the map can take one: anywhere else the promise of a placed object would be empty. */
+    S.placeInLevel = (P, m, o) => {
+        if (!P) return { ok: false, why: 'Open a project first.' };
+        if (!m || !m.id) return { ok: false, why: 'Build a model first.' };
+        o = o || {};
+        const info = S.modeInfo(P);
+        if (!info.objects) return { ok: false, why: 'This project plays ' + info.about + ', which builds a world of its own and never draws the 3D map, so a placed object would not appear in the game.' + (info.chars ? ' A built character still works there as ' + info.chars + '.' : '') + ' Objects are drawn by the 3D platformer (sandbox3d) and the 3D side-scroller (side3d): choose one of those game types on the Minigames tab, then place the model.' };
+        S.ensureLibrary(P, m);
+        const L = P.level3d = P.level3d || { half: 40, spawn: { x: 0, z: -30 }, yaw: 180, objs: [] };
+        L.objs = Array.isArray(L.objs) ? L.objs : [];
+        const sp = L.spawn || { x: 0, z: 0 }, n = L.objs.filter(q => q.t === 'model').length;
+        const x = o.x != null ? Math.round(+o.x) : Math.round(sp.x + 4 + (n % 4) * 3);
+        const z = o.z != null ? Math.round(+o.z) : Math.round(sp.z + 4 + Math.floor(n / 4) * 3);
+        const obj = { t: 'model', model: m.id, x, z, yaw: +(o.yaw || 0), scale: Math.max(.2, Math.min(4, o.scale == null ? 1 : +o.scale)) };
+        L.objs.push(obj);
+        return { ok: true, object: obj, placed: L.objs.length };
+    };
+
     function newId(prefix, list) {
         const used = new Set(list.map(x => x.id)); let i = 1;
         while (used.has(prefix + i)) i++;
@@ -585,6 +766,8 @@
     };
     S.assign = (P, m, target) => {
         if (!P) return { ok: false, why: 'Open a project first.' };
+        if (S.isObject(m) && target !== 'world') return { ok: false, why: 'That model is an object, not a character. Place it in a 3D map instead (the 3D platformer or side-scroller: “Place in the 3D world” in the builder, or the level builder’s Built model tool), or build a character for this game type.' };
+        if (target === 'world') { const r = S.placeInLevel(P, m); return r.ok ? { ok: true, where: 'the 3D world' } : r; }
         if (!P.arcade) return { ok: false, why: 'This project has no 3D game to put the model in. Open a 3D game type first.' };
         P.arcade.cfg = P.arcade.cfg || {};
         const cfg = P.arcade.cfg;

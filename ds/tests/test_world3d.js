@@ -17,10 +17,12 @@ t('spawn faces the enemies (yaw converted from the JS convention)', new DataView
 let threw = false; try { W.build({ arcade: { mode: 'shmup', cfg: {} } }); } catch (e) { threw = true; } t('non-3D games rejected', threw);
 const base = JSON.parse(fs.readFileSync(__dirname + '/../examples/lakewood_run.json'));
 for (const id of ['platformer_3d', 'open_world_3d', 'military_shooter', 'shooter_tps', 'survival_rpg']) { const a = T.apply(id, base, { console: 'ds' }); t(id + ' on DS opens the 3D engine', a.engine === 'arcade' && W.MODES[a.project.arcade.mode] !== undefined); const fc = F.check(a.project, 'ds'); t(id + ' fit check ok on DS', fc.status !== 'fail'); }
-t('store3d is not offered on DS yet', F.check(T.apply('job_sim', base, { console: 'pc' }).project, 'ds').status === 'fail');
+/* The DS packer carries the convenience store (jobsim) and nrfit reads DS support from the packer's own kind,
+   so the DS is an offered console for store3d. These two checks used to assert the opposite promise. */
+{ const fc = F.check(T.apply('job_sim', base, { console: 'pc' }).project, 'ds'); t('store3d is offered on the DS now that the packer carries it', fc.status !== 'fail' && fc.lines.join(' ').includes('Nintendo DS export exists')); }
 for (const con of ['n64', 'psx']) for (const id of ['platformer_3d', 'open_world_3d', 'military_shooter', 'shooter_tps', 'survival_rpg']) { const a = T.apply(id, base, { console: con }); t(id + ' on ' + con + ' opens the 3D engine', a.engine === 'arcade' && W.idx(a.project.arcade.mode) !== undefined); t(id + ' fit check ok on ' + con, F.check(a.project, con).status !== 'fail'); }
 for (const con of ['n64', 'psx']) { const a = T.apply('job_sim', base, { console: con }); t('job_sim on ' + con + ' opens the store engine', a.engine === 'arcade' && a.project.arcade.mode === 'store3d' && W.SOFT.store3d === 3); t('job_sim fit ok on ' + con, F.check(a.project, con).status !== 'fail'); }
-t('store3d is still not offered on the DS', F.check(T.apply('job_sim', base, { console: 'pc' }).project, 'ds').status === 'fail');
+t('the store starter lists the DS among its consoles', F.consolesFor('job_sim').includes('ds'));
 { const r = W.build({ arcade: { mode: 'store3d', cfg: { title: 'Quick Mart', shiftSeconds: 240, wallet: 40, goal: 30 } } }), b = r.block, dv = new DataView(b.buffer), o = dv.getUint32(24, true), h = b.slice(o, o + 80), hv = new DataView(h.buffer, h.byteOffset);
   t('store3d block: mode 3, boxes + entities, title', h[0] === 3 && r.stats.boxes > 30 && r.stats.entities >= 28 && String.fromCharCode(...h.slice(32, 42)) === 'QUICK MART');
   t('store3d config: shift seconds, goal, wallet, till, hours', hv.getUint16(22, true) === 240 && hv.getUint16(28, true) === 30 && hv.getUint16(72, true) === 40 && hv.getUint16(74, true) === 100 && (hv.getUint16(76, true) & 255) === 14 && hv.getUint16(76, true) >> 8 === 22);

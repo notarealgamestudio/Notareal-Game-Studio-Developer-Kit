@@ -224,7 +224,7 @@ function buildPanel(main) {
             let has = false; try { has = env.hasEngine(NRBuild.romId(kit.id)); } catch (e) { has = false; }
             if (kit.console !== 'pc') {
                 engRow.append(el('span', { class: 'hint', style: 'color:' + (has ? '#8fd18f' : '#f0b45a') }, has ? 'Engine ROM carried' : 'Engine ROM missing'),
-                    el('button', { class: 'alt', onclick: async () => { try { await download(kit.id + '.' + (kit.ext || 'rom'), await NREngines.rom(NRBuild.romId(kit.id)), 'application/octet-stream'); } catch (e) { notify(e.message); } } }, 'Export engine ROM'),
+                    el('button', { class: 'alt', onclick: async () => { try { await downloadEngineRom(kit); } catch (e) { notify(e.message); } } }, 'Export engine ROM'),
                     el('button', { class: 'alt', onclick: async () => {
                         const f = await pickFile('.' + (kit.ext || 'rom') + ',.rom,.bin,.z64,.exe,.nds,.sfc'); if (!f) return;
                         try { await NREngines.install(NRBuild.romId(kit.id), new Uint8Array(await f.arrayBuffer()), kit.name); notify('Engine “' + kit.id + '” replaced. New builds use it.'); renderAll(); }
@@ -247,7 +247,7 @@ function buildPanel(main) {
                 el('td', { style: 'padding:3px 6px;font-size:11px;color:' + (present ? '#8fd18f' : '#f0b45a') }, present ? 'Ready' : 'Engine ROM missing'),
                 el('td', { style: 'padding:3px 6px;white-space:nowrap' },
                     (() => { const btn = el('button', { class: 'go', onclick: () => buildWithEngine(k.id) }, 'Build…'); if (!present) btn.disabled = true; return btn; })(),
-                    k.console === 'pc' ? '' : el('button', { class: 'alt', onclick: async () => { try { await download(k.id + '.' + (k.ext || 'rom'), await NREngines.rom(NRBuild.romId(k.id)), 'application/octet-stream'); } catch (e) { notify(e.message); } } }, 'Engine ROM')));
+                    k.console === 'pc' ? '' : el('button', { class: 'alt', onclick: async () => { try { await downloadEngineRom(k); } catch (e) { notify(e.message); } } }, 'Engine ROM')));
         });
         body.append(el('h3', {}, '🎯 Every engine'), el('p', { class: 'hint' }, 'Every engine the studio carries has a build target. Pick one to create or open its preset; an engine whose ROM is missing says so instead of pretending to build.'),
             el('table', { class: 'tbl', style: 'width:100%;border-collapse:collapse' }, el('tr', {}, ...['Engine', 'Console', 'Status', 'Build'].map(x => el('th', { style: 'text-align:left;padding:3px 6px;border-bottom:1px solid #444' }, x))), ...rows));

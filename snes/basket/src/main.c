@@ -107,11 +107,11 @@ static u16 rnd(u16 n) { rs = rs * 25173u + 13849u; return (rs >> 4) % n; }
 /* ------------------------------------------------------------------ game state */
 #define CX0 12
 #define CX1 244
-#define CY0 116
-#define CY1 204
+#define CY0 104          /* the play area is the whole painted floor, not just its middle */
+#define CY1 208
 #define HX0 20
 #define HX1 236
-#define HFY 138          /* the floor spot under each hoop, used for distances */
+#define HFY 152          /* the floor spot under each hoop: the middle of the end line, used for distances */
 static s16 X[4], Y[4], Z[4], VZ[4];
 static u8 FACE[4], ST[4], MOVING[4];
 static s16 COOL[4];
@@ -316,7 +316,8 @@ static void piece(s16 x, s16 y, u16 frame, u16 pal, u16 flip) {
 static void draw(void) {
     u16 i, j, k, f, order[4]; u16 t;
     oid = 0;
-    piece(HX0 - 12, 70, 7, 0, 0); piece(HX1 - 4, 70, 7, 0, 1);
+    /* both hoops stand on the end lines, half-way down the court, not up in the air in a corner */
+    piece(HX0 - 12, HFY - 11, 7, 0, 0); piece(HX1 - 4, HFY - 11, 7, 0, 1);
     for (i = 0; i < 4; i++) order[i] = i;
     for (i = 0; i < 3; i++) for (j = 0; j < 3 - i; j++) if (Y[order[j]] < Y[order[j + 1]]) { t = order[j]; order[j] = order[j + 1]; order[j + 1] = t; }
     if (BZ > 6) piece(BX - 8, BY - 14, 6, 0, 0);

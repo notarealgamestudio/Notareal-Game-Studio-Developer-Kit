@@ -25,6 +25,8 @@ function cruiseTab(main) {
         ...list.map((n, i) => { const o = el('option', { value: i }, n); if (+obj[key] === i) o.selected = true; return o; })));
     const para = (label, obj, key, max) => el('label', { style: 'display:block;margin:4px 0' }, label, el('textarea', { rows: 2, style: 'width:100%', maxlength: max, oninput: e => { obj[key] = e.target.value.slice(0, max); dirty = true; } }, obj[key] || ''));
     const rowSel = (list, at, set) => el('div', { class: 'row wrap' }, ...list.map((it, i) => el('button', { class: 'mini' + (i === at ? ' on' : ''), onclick: () => set(i) }, it.name || ('row ' + i))));
+    /* the rival is a car by name, not a number: 0..cars-1 in the byte */
+    const rivalPick = (s) => { if ((s.rival | 0) >= D.cars.length || (s.rival | 0) < 0) s.rival = 0; return el('label', {}, 'Rival car ', el('select', { onchange: e => { s.rival = +e.target.value; touch(); } }, ...D.cars.map((c, i) => { const o = el('option', { value: i }, c.name); if ((s.rival | 0) === i) o.selected = true; return o; }))); };
 
     box.append(el('h2', {}, 'Get Away Drivers'),
         el('p', { class: 'hint' }, 'A true-3D N64 racer. Your cars, roads, weather and story are packed into the game and the export patches them into the studio\'s Cruise 64 ROM. A road piece is [length in 8 m units, curve (+ right), hill (+ up), flags, scenery]; flags add up: ramp 1, gap 2, tunnel 4, bridge 8, walls 16, checkpoint 32, narrow 64; scenery is a left and a right pick (the engine\'s ' + C.SCENERY.length + ' kinds) packed as left + right × 16.'));
@@ -49,20 +51,27 @@ function cruiseTab(main) {
 
     /* ---- stages ---- */
     const st = D.stages[si] || D.stages[0]; Object.keys(C.RULE_DEFAULTS).forEach(k => { if (st[k] == null) st[k] = C.RULE_DEFAULTS[k]; });
-    const pieceRow = (p, k) => el('div', { class: 'row wrap' }, el('b', { style: 'min-width:52px' }, '#' + k),
-        ...['length', 'curve', 'hill', 'flags', 'scenery'].map((lab, j) => el('label', { title: j === 3 ? 'ramp 1, gap 2, tunnel 4, bridge 8, walls 16, checkpoint 32, narrow 64' : (j === 4 ? 'left + right × 16, one of ' + C.SCENERY.length + ' kinds each' : '') }, lab + ' ',
-            el('input', { type: 'number', value: p[j], style: 'width:64px', onchange: e => { p[j] = Math.round(+e.target.value || 0); touch(); } }))),
-        el('button', { class: 'mini alt', onclick: () => { st.pieces.splice(k, 1); touch(); } }, '−'));
+    /* a piece is edited by name: length/curve/hill, the seven flags as boxes, the two scenery picks, and a plain line */
+    const pieceRow = (p, k) => {
+        const dim = (label, j, lo, hi) => el('label', { style: 'margin-right:8px' }, label + ' ', el('input', { type: 'number', value: p[j], style: 'width:64px', onchange: e => { p[j] = Math.max(lo, Math.min(hi, Math.round(+e.target.value || 0))); touch(); } }));
+        const flagBox = ([name, bit]) => { const c = el('input', { type: 'checkbox', onchange: () => { p[3] = (((p[3] | 0) & ~bit) | (c.checked ? bit : 0)) & 255; touch(); } }); c.checked = !!((p[3] | 0) & bit); return el('label', { style: 'margin-right:8px' }, c, ' ' + name); };
+        const scPick = (side, label) => { const cur = side ? (((p[4] | 0) >> 4) & 15) : ((p[4] | 0) & 15), s = el('select', { onchange: e => { const v = +e.target.value & 15; p[4] = side ? (((p[4] | 0) & 15) | (v << 4)) : (((p[4] | 0) & 0xf0) | v); touch(); } }, ...C.SCENERY.map((n, i) => { const o = el('option', { value: i }, n); if (i === cur) o.selected = true; return o; })); return el('label', { style: 'margin-right:8px' }, label + ' ', s); };
+        return el('div', { class: 'row wrap', style: 'margin:2px 0' }, el('b', { style: 'min-width:52px' }, '#' + k),
+            dim('Length (8 m)', 0, 2, 255), dim('Curve (+ right)', 1, -127, 127), dim('Hill (+ up)', 2, -127, 127),
+            ...C.FLAG_LIST.map(flagBox), scPick(0, 'Scenery left'), scPick(1, 'Scenery right'),
+            el('span', { class: 'hint', style: 'margin-right:8px' }, C.pieceText(p)),
+            el('button', { class: 'mini alt', onclick: () => { st.pieces.splice(k, 1); touch(); } }, '−'));
+    };
     box.append(el('div', { class: 'gfxpanel', style: 'margin:10px 0' },
         el('h3', {}, 'Stages (' + D.stages.length + ' of ' + C.MAX_STAGES + ')'),
         rowSel(D.stages, si, i => { cruiseSel.stage = i; renderAll(); }),
         el('div', { class: 'row wrap' }, text('Name', st, 'name', 23), text('Tag line', st, 'tag', 31, true),
             pick('Theme', st, 'theme', C.THEMES), pick('Time of day', st, 'tod', C.TOD), pick('Weather', st, 'weather', C.WEATHER),
-            num('Traffic', st, 'traffic', 0, 9), num('Rival car', st, 'rival', 0, Math.max(0, D.cars.length - 1), 'number of the car the rival drives'),
+            num('Traffic', st, 'traffic', 0, 9), rivalPick(st),
             num('Rival speed', st, 'rivalSpeed', 30, 120), num('Start time', st, 'time0', 20, 250, 'seconds on the clock at the start'),
             num('Checkpoint adds', st, 'timeCheck', 10, 120, 'seconds a checkpoint adds'), num('Road width', st, 'width', 6, 20)),
         el('div', { class: 'row wrap' }, el('b', { style: 'min-width:90px' }, 'Rules + sound'),
-            pick('Song', st, 'song', C.SONGS), pick('Solid roadside', st, 'solid', ['Off: drive through scenery', 'On: cliffs and objects are solid'], true),
+            pick('Song', st, 'song', C.SONGS), pick('Solid roadside props', st, 'solid', ['Off: props can be driven through', 'On: props are solid too'], true),
             num('Wreck sensitivity %', st, 'wreckPct', 0, 200, '100 = standard, higher wrecks on lighter hits, 0 = never wreck (bounce only)'),
             num('Stall after wreck %', st, 'stallPct', 0, 200, 'how long the engine stays dead after a wreck, 100 = standard'),
             num('Music volume %', st, 'musVol', 0, 200), num('Sound volume %', st, 'sfxVol', 0, 200)),

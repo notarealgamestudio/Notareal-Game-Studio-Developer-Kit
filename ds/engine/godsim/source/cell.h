@@ -18,6 +18,17 @@
 #define CELL_SECTION_SIZE 48
 #define CELL_SAVE_SIZE 48
 
+/* Stage I has three life modes, chosen in the editor and packed in the CELL section's byte 35. */
+enum { CELL_MODE_CELL, CELL_MODE_HUMANOID, CELL_MODE_NUDIBRANCH, CELL_MODE_COUNT };
+/* Humanoid phases, and the counters that move between them (see cell_humanoid_next). */
+enum { CELL_HUMANOID_SPERM, CELL_HUMANOID_WOMB, CELL_HUMANOID_CREATURE, CELL_HUMANOID_DONE };
+#define CELL_WOMB_GOAL 5
+/* Abilities kept from a meal: one bit each. */
+enum { CELL_AB_PLANT = 1, CELL_AB_FAST = 2, CELL_AB_ARMOUR = 4, CELL_AB_THORNS = 8,
+       CELL_AB_SHOCK = 16, CELL_AB_REGEN = 32, CELL_AB_GIANT = 64, CELL_AB_SENSE = 128 };
+/* The six bodies a nudibranch can eat (same kinds as kit/nrcell.js preyType). */
+enum { CELL_BODY_FISH, CELL_BODY_CRAB, CELL_BODY_STARFISH, CELL_BODY_URCHIN, CELL_BODY_JELLY, CELL_BODY_GIANT, CELL_BODY_COUNT };
+
 enum { CELL_SLOT_MOVE, CELL_SLOT_MOUTH, CELL_SLOT_ARMOR, CELL_SLOT_SENSE, CELL_SLOT_WEAPON, CELL_SLOT_DECOR };
 enum { CELL_DIET_PLANT, CELL_DIET_MEAT, CELL_DIET_MIXED };
 enum { CELL_GAIN_PLANT, CELL_GAIN_PREY, CELL_GAIN_PREDATOR };
@@ -40,10 +51,13 @@ typedef struct {
     uint16_t goal, canEvolveAt;
     uint8_t plants, prey, predators, drain;    /* drain is x100 per frame (6 = 0.06) */
     CellBuild build;
+    uint8_t mode;                              /* CELL_MODE_* */
 } CellConfig;
 
 extern const CellPartDef CELL_PARTS[];
 extern const int CELL_PART_COUNT;
+/* The eight palette colours, RGB888, in kit/nrcell.js order (used when the cell walks out as a creature). */
+extern const uint8_t CELL_COLORS[CELL_PALETTE][3];
 
 void cell_build_default(CellBuild *b);
 int  cell_part_index(const char *id);                 /* -1 when there is no such part */
@@ -55,6 +69,17 @@ int  cell_build_has(const CellBuild *b, int part);    /* 1 = one or more */
 void cell_stats(const CellBuild *b, CellStats *st);   /* aggregated and capped */
 int  cell_diet(const CellStats *st);                  /* CELL_DIET_* */
 int  cell_radius_x10(int growth);                     /* 40..100, the drawn/hit radius x10 */
+
+/* ---- the three Stage I modes ---- */
+const char *cell_mode_name(int mode);                 /* "CELL" / "HUMANOID" / "NUDIBRANCH" */
+int  cell_mode_valid(int mode);
+uint16_t cell_body_ability(int body);                 /* CELL_BODY_* -> CELL_AB_* bit (0 = unknown) */
+const char *cell_body_name(int body);                 /* "FISH", "CRAB", ... */
+void cell_abilities_apply(CellStats *st, uint16_t abilities);   /* nudibranch/sperm meals, re-capped */
+int  cell_radius_mode_x10(int growth, int mode, uint16_t abilities);
+int  cell_photosynthesis(uint16_t abilities);         /* energy x100 gained per frame */
+int  cell_regeneration(uint16_t abilities);           /* health gained every 14th frame */
+int  cell_humanoid_next(int phase, int womb_eaten, int creature_eaten, int goal);  /* -1 = no change */
 int  cell_damage(const CellStats *st, int incoming);  /* armour applied, never below 2 */
 int  cell_fire_cooldown(const CellStats *st);         /* 0 = no weapon, else 90 (toxin) / 150 (shock) */
 int  cell_mutation_gain(int kind);                    /* CELL_GAIN_* -> 1 / 6 / 4 */

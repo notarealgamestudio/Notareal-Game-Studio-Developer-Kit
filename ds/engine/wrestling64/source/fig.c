@@ -31,9 +31,11 @@ static const FigPose GUARD = { G };
 /* ---------------------------------------------------------------- the move families */
 enum { A_JAB, A_CHOP, A_BOOT, A_DROP, A_CLOTH, A_SPEAR, A_SUPLEX, A_SLAM, A_DDT, A_PBOMB, A_PILE, A_BSUP, A_NECK,
        A_ELBOW, A_LEGD, A_STOMP, A_SPLASH, A_MOON, A_STUN, A_SLEEP, A_WHIP, A_WIZ, A_COUNT };
-static const unsigned char ARCH_OF[WR_MOVE_COUNT] = { A_JAB, A_CHOP, A_BOOT, A_DROP, A_CLOTH, A_SPEAR, A_SUPLEX, A_SLAM, A_DDT, A_PBOMB,
-    A_PILE, A_BSUP, A_NECK, A_ELBOW, A_LEGD, A_STOMP, A_SPLASH, A_MOON, A_STUN, A_PILE, A_PBOMB, A_SLEEP, A_WHIP, A_WIZ };
-int fig_archetype(int mv) { return mv >= 0 && mv < WR_MOVE_COUNT ? ARCH_OF[mv] : 0; }
+static const unsigned char ARCH_OF[WR_MOVE_TOTAL] = { A_JAB, A_CHOP, A_BOOT, A_DROP, A_CLOTH, A_SPEAR, A_SUPLEX, A_SLAM, A_DDT, A_PBOMB,
+    A_PILE, A_BSUP, A_NECK, A_ELBOW, A_LEGD, A_STOMP, A_SPLASH, A_MOON, A_STUN, A_PILE, A_PBOMB, A_SLEEP, A_WHIP, A_WIZ,
+    /* engine-only weak grapples: headlock takedown, arm wrench, snap mare, hip toss, knee lift, headbutt, elbow smash, leg lock */
+    A_SLAM, A_WHIP, A_SLAM, A_SLAM, A_JAB, A_JAB, A_CHOP, A_SLEEP };
+int fig_archetype(int mv) { return mv >= 0 && mv < WR_MOVE_TOTAL ? ARCH_OF[mv] : 0; }
 int fig_archetype_count(void) { return A_COUNT; }
 
 typedef struct { FigPose a[3]; FigPose d[3]; FigRel r[3]; int pair; } Arch;
@@ -211,8 +213,8 @@ void fig_state(const WrMatch *m, int who, FigState *o) {
         p->lean += br * 1.5f; p->sh[0] += br * 2; p->sh[1] += br * 2; p->knee[0] += br * 2; p->twist = br * 2;
         if (f->state == FS_BLOCK) { p->sh[0] = p->sh[1] = 108; p->roll[0] = p->roll[1] = 8; p->el[0] = p->el[1] = 128; p->lean = 14; p->head = 14; }
         break;
-    case FS_WALK: case FS_RUN: {
-        int run = f->state == FS_RUN; float ph = fr * (run ? 0.42f : 0.26f), s = sinf(ph), c = cosf(ph), amp = run ? 52.0f : 26.0f;
+    case FS_WALK: case FS_RUN: case FS_WHIP: {
+        int run = f->state != FS_WALK; float ph = fr * (run ? 0.42f : 0.26f), s = sinf(ph), c = cosf(ph), amp = run ? 52.0f : 26.0f;
         p->lean = run ? 18 : 8; p->hip[0] = amp * s; p->hip[1] = -amp * s; p->knee[0] = 14 + (run ? 70 : 30) * (c > 0 ? c : 0); p->knee[1] = 14 + (run ? 70 : 30) * (c < 0 ? -c : 0);
         p->sh[0] = 38 - (run ? 40 : 14) * s; p->sh[1] = 38 + (run ? 40 : 14) * s; p->el[0] = p->el[1] = run ? 95 : 98; p->twist = 5 * s; p->spread = 8; break; }
     case FS_STRIKE: case FS_GRAPPLE: {
@@ -258,6 +260,20 @@ void fig_state(const WrMatch *m, int who, FigState *o) {
         }
         o->mouth = 1; break; }
     case FS_CLIMB: { float ph = fr * 0.2f, s = sinf(ph); p->sh[0] = 170 + 8 * s; p->sh[1] = 170 - 8 * s; p->roll[0] = p->roll[1] = 20; p->el[0] = 20; p->el[1] = 20; p->hip[0] = 50 * s; p->hip[1] = -50 * s; p->knee[0] = 70 * (s > 0 ? s : 0); p->knee[1] = 70 * (s < 0 ? -s : 0); p->lean = 8; o->oy = f->climb_t * 0.0075f; break; }
+    case FS_LOCK: case FS_LOCKED: {   /* AKI tie-up: collar-and-elbow, both leaning in; from behind, a waist lock */
+        float pull = sinf(fr * 0.35f + who) * 3.0f;
+        int back = f->state == FS_LOCK ? f->lock_back : 0;
+        for (int j = 0; j < m->n; j++) if (f->state == FS_LOCKED && m->f[j].state == FS_LOCK && m->f[j].target == who) back = m->f[j].lock_back;
+        if (back && f->state == FS_LOCKED) { p->lean = 12; p->sh[0] = p->sh[1] = 24; p->el[0] = p->el[1] = 40; p->head = 8; o->mouth = 1; break; }
+        if (back) { p->lean = 22; p->sh[0] = p->sh[1] = 50; p->roll[0] = p->roll[1] = 8; p->el[0] = p->el[1] = 36; p->head = 6; break; }
+        p->lean = 22 + pull; p->head = 10; p->sh[0] = 72; p->roll[0] = 10; p->el[0] = 30; p->sh[1] = 60; p->roll[1] = 18; p->el[1] = 56;
+        p->hip[0] = 26; p->hip[1] = -18; p->knee[0] = 24; p->knee[1] = 16; p->spread = 22; p->twist = pull;
+        if (f->state == FS_LOCKED) o->mouth = 1;
+        break; }
+    case FS_DAZED: {                  /* groggy: arms down, swaying on the spot */
+        float s1 = sinf(fr * 0.11f + who), s2 = sinf(fr * 0.07f + who * 2);
+        p->lean = 10 + 6 * s1; p->twist = 10 * s2; p->head = 26 + 6 * s1; p->sh[0] = 14; p->sh[1] = 18; p->el[0] = 24; p->el[1] = 18;
+        p->hip[0] = 8 * s2; p->hip[1] = -8 * s2; p->knee[0] = 26; p->knee[1] = 20; o->eyes_shut = (m->frames / 20 + who) % 3 == 0; break; }
     case FS_WIN: { float s = sinf(fr * 0.12f); p->sh[0] = p->sh[1] = 165; p->roll[0] = p->roll[1] = 34 + 6 * s; p->el[0] = p->el[1] = 14; p->lean = -6; p->head = -12; o->mouth = 1; break; }
     case FS_SUB: case FS_SUBHELD: {
         const WrFighter *at = f->state == FS_SUB ? f : (m->dom_a >= 0 ? &m->f[m->dom_a] : f);

@@ -12,7 +12,8 @@ typedef uint16_t u16;
 typedef uint32_t u32;
 
 #define WR_MAX_FIGHTERS 4
-#define WR_MOVE_COUNT 24
+#define WR_MOVE_COUNT 24          /* the moves a roster entry can name (the studio writes these ids) */
+#define WR_MOVE_TOTAL 32          /* plus 8 engine-only weak-grapple moves (24-31) the AKI lockup uses */
 
 /* ROM section "WR64". All fields are little-endian on disk; the N64 loader
  * byte-swaps the multi-byte fields once. */
@@ -85,11 +86,15 @@ enum {
     FS_IDLE = 0, FS_WALK, FS_RUN, FS_STRIKE, FS_GRAPPLE, FS_HELD,
     FS_HIT, FS_DOWN, FS_GETUP, FS_PIN, FS_PINNED, FS_BLOCK,
     FS_TAUNT, FS_CLIMB, FS_WIN, FS_LOSE,
-    FS_SUB, FS_SUBHELD          /* the submission struggle: holder / held */
+    FS_SUB, FS_SUBHELD,         /* the submission struggle: holder / held */
+    FS_LOCK, FS_LOCKED,         /* AKI tie-up: the wrestler who won the grapple / the one caught in it */
+    FS_WHIP,                    /* Irish-whipped: running to the ropes and back */
+    FS_DAZED                    /* groggy on the feet after a big move: a free grapple */
 };
 
 typedef struct {
     u8 a, b, z, z_edge, run, pin, taunt, climb, start;
+    u8 a_held, b_held;          /* AKI: tap = weak strike / weak grapple, hold = strong */
     int x, y;                   /* stick, -100..100; y is forward */
 } WrInput;
 
@@ -119,6 +124,13 @@ typedef struct {
     int prone, dn_blend, sweat;
     int chair;                  /* chair hits left in hand */
     int out_t;                  /* frames spent outside the ring (count-out) */
+    /* AKI engine state */
+    int ah, bh;                 /* frames A / B have been held (tap vs hold) */
+    int lock_t, lock_strong, lock_back;   /* tie-up: frames in, strong grapple, from behind */
+    int special_t;              /* SPECIAL! frames left (spirit maxed): finisher available */
+    int whip_t; float whip_dx, whip_dz; int whip_bounced, whip_by;
+    int rev_frame;              /* m->frames when R was last pressed (timed reversals) */
+    int ai_hold;                /* AI: frames left holding A for a strong grapple */
 } WrFighter;
 
 typedef struct {
@@ -143,7 +155,7 @@ typedef struct {
     int hit_stop;
     WrObj obj[WR_MAX_OBJ]; int belt;        /* TLC props; belt 1 = retrieved */
     int boom_t, boom_side, boom_fire;       /* barbed wire: frames to the next blast, which side (0 -x,1 +x,2 -z,3 +z), blast flash */
-    int dom_a, dom_d, dom_meter, dom_t;     /* submission struggle: holder, held, grip 0..100, frames */
+    int dom_a, dom_d, dom_meter, dom_t, dom_part;     /* submission struggle: holder, held, grip 0..100, frames, body part worked */
 } WrMatch;
 
 const WrMove *wr_move(int index);

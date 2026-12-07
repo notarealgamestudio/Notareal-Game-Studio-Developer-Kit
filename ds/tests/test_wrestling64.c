@@ -6,6 +6,8 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
+#include <stdlib.h>
 
 static WrHeader header(int type) {
     WrHeader h; memset(&h, 0, sizeof h);
@@ -46,7 +48,7 @@ int main(void) { setbuf(stdout, NULL);
     assert(sizeof(WrWrestler) == 52);
     assert(wr_move_count() == 24);
     assert(wr_move(0) && wr_move(23));
-    assert(!wr_move(24));
+    assert(wr_move(24) && wr_move(31) && !wr_move(WR_MOVE_TOTAL));   /* 24-31: the engine-only weak-grapple set */
     assert(strcmp(wr_match_name(WR_LMS), "LAST MAN STANDING") == 0);
 
     WrHeader h = header(WR_SINGLES);
@@ -62,16 +64,16 @@ int main(void) { setbuf(stdout, NULL);
     /* Close the gap, throw a weak strike and check damage plus spirit. */
     m.f[0].x = 0; m.f[0].z = 0; m.f[1].x = 0.7f; m.f[1].z = 0; m.f[1].frozen = 1;
     int hp0 = m.f[1].hp;
-    press(&m, 1, 0, 0, 0);
+    press(&m, 0, 1, 0, 0);                              /* AKI: B tap = weak strike */
     tick(&m, 20);
     assert(m.f[1].hp < hp0);
     assert(m.f[0].spirit > 12);
 
     /* Reversal consumes the reversal window and must not crash. */
-    m.f[1].reversing = 12; m.f[1].reversal_t = 100;
+    m.f[1].rev_frame = m.frames + 1;
     m.f[1].frozen = 1;
     m.f[0].x = 0; m.f[0].z = 0; m.f[1].x = 0.7f; m.f[1].z = 0;
-    press(&m, 1, 0, 0, 0);
+    press(&m, 0, 1, 0, 0);
     tick(&m, 20);
     assert(m.f[0].state != FS_STRIKE);
 
@@ -166,7 +168,7 @@ int main(void) { setbuf(stdout, NULL);
     tk.f[1].frozen = 1; tk.f[0].frozen = 1; tk.f[0].x = -0.3f; tk.f[0].z = 0; tk.f[1].x = 0.4f; tk.f[1].z = 0; tk.f[1].state = FS_CLIMB; tk.f[1].climb_t = 50;
     tk.f[0].target = 1; tk.f[0].chair = 2; tk.f[0].frozen = 0;
     int hpk = tk.f[1].hp;
-    press(&tk, 1, 0, 0, 0);
+    press(&tk, 0, 1, 0, 0);
     for (int i = 0; i < 60 && tk.f[1].state == FS_CLIMB; i++) { WrInput in; memset(&in, 0, sizeof in); wr_step(&tk, &in, 1); }
     assert(tk.f[1].state != FS_CLIMB && tk.f[1].hp < hpk);
     tk.obj[1].x = tk.f[1].x; tk.obj[1].z = tk.f[1].z;
@@ -181,7 +183,7 @@ int main(void) { setbuf(stdout, NULL);
     assert(fire && bb.f[0].hp < hp1 && bb.f[1].hp == bb.f[1].max_hp);
     WrMatch bw; assert(wr_begin(&bw, &bbh, r, 4, picks, 2)); intro(&bw);
     bw.f[1].x = 4.5f; bw.f[1].z = 0; bw.f[0].x = 3.9f; bw.f[0].z = 0; bw.f[0].target = 1; bw.f[1].frozen = 1;
-    int hp2 = bw.f[1].hp; press(&bw, 1, 0, 0, 0);
+    int hp2 = bw.f[1].hp; press(&bw, 0, 1, 0, 0);
     for (int i = 0; i < 40; i++) { WrInput in; memset(&in, 0, sizeof in); wr_step(&bw, &in, 1); }
     assert(bw.f[1].hp < hp2);
 
@@ -213,6 +215,53 @@ int main(void) { setbuf(stdout, NULL);
       co.f[0].x = 0; tick(&co, 100); assert(co.f[0].out_t < 300);
       co.f[0].x = 7.0f; tick(&co, 700); assert(co.over && co.winner == 1);
       WrMatch cg; WrHeader cgh = header(WR_CAGE); assert(wr_begin(&cg, &cgh, r, 4, picks, 2)); intro(&cg); cg.f[1].frozen = 1; cg.f[0].x = 7.0f; tick(&cg, 700); assert(!cg.over || cg.winner != 1); }
+    /* ---- the AKI engine: tie-ups, tap vs hold, grapple reversal, spirit and SPECIAL, Irish whip, ground grapples */
+    #define FRESH(M) WrMatch M; { WrHeader hh = header(WR_SINGLES); assert(wr_begin(&M, &hh, r, 4, picks, 2)); intro(&M); \
+        M.f[1].frozen = 1; M.f[0].x = 0; M.f[0].z = 0; M.f[1].x = 0.8f; M.f[1].z = 0; M.f[0].target = 1; }
+    { FRESH(g); press(&g, 1, 0, 0, 0);
+      assert(g.f[0].state == FS_LOCK && !g.f[0].lock_strong && g.f[1].state == FS_LOCKED);   /* A tap: weak tie-up */
+      tick(&g, 5); int hpg = g.f[1].hp; press(&g, 1, 0, 0, 0); tick(&g, 40);
+      assert(g.f[1].hp < hpg && g.f[0].move == 24);                                             /* neutral A in it: headlock takedown */
+      puts("ok  A tap is a weak tie-up; A in it is the weak-grapple move"); }
+    { FRESH(g); WrInput in; memset(&in, 0, sizeof in); in.a = 1; in.a_held = 1; wr_step(&g, &in, 1);
+      in.a = 0; for (int i = 0; i < 12 && g.f[0].state != FS_LOCK; i++) wr_step(&g, &in, 1);
+      assert(g.f[0].state == FS_LOCK && g.f[0].lock_strong);                                      /* A held: strong tie-up */
+      memset(&in, 0, sizeof in); tick(&g, 5); in.a = 1; in.y = 100; wr_step(&g, &in, 1);
+      assert(g.f[0].move == r[0].moves[3]);                                                       /* UP + A: the wrestler's own strong move */
+      puts("ok  A held is a strong tie-up; UP + A is his own strong move"); }
+    { FRESH(g); press(&g, 1, 0, 0, 0); tick(&g, 70); assert(g.f[0].state != FS_LOCK && g.f[1].state != FS_LOCKED); puts("ok  a tie-up left alone breaks"); }
+    { FRESH(g); g.f[1].frozen = 0; g.f[1].human = 1; g.f[0].human = 0; g.f[0].frozen = 1;
+      g.f[0].state = FS_LOCK; g.f[0].t = 0; g.f[0].lock_t = 5; g.f[0].lock_strong = 0; g.f[0].target = 1; g.f[1].state = FS_LOCKED; g.f[1].lock_t = 0;
+      g.f[1].special_t = 600; press(&g, 0, 0, 1, 0);
+      assert(g.f[1].state == FS_LOCK && g.f[0].state == FS_LOCKED);                               /* R early in the tie-up: reversed */
+      puts("ok  R early in a tie-up reverses it"); }
+    { FRESH(g); int sp = g.f[1].spirit; g.f[1].spirit = 40; press(&g, 0, 1, 0, 0); tick(&g, 25); assert(g.f[1].spirit < 40 && g.f[0].spirit > 12); (void)sp;
+      puts("ok  dealing a move raises spirit, taking one lowers it"); }
+    { FRESH(g); g.f[0].spirit = 98; press(&g, 0, 1, 0, 0); tick(&g, 25); assert(g.f[0].special_t > 0); puts("ok  a full meter turns into SPECIAL");
+      g.f[0].x = 0; g.f[0].z = 0; g.f[1].x = 0.8f; g.f[1].z = 0; g.f[1].state = FS_IDLE; g.f[0].state = FS_IDLE;
+      WrInput in; memset(&in, 0, sizeof in); in.a = 1; in.a_held = 1; wr_step(&g, &in, 1); in.a = 0; for (int i = 0; i < 12 && g.f[0].state != FS_LOCK; i++) wr_step(&g, &in, 1);
+      memset(&in, 0, sizeof in); tick(&g, 5); in.b = 1; wr_step(&g, &in, 1);
+      assert(g.f[0].move == r[0].finisher && g.f[0].special_t == 0);                              /* SPECIAL + strong tie-up + B: finisher */
+      puts("ok  SPECIAL + strong grapple + B is the finisher"); }
+    { FRESH(g); g.f[0].special_t = 2; tick(&g, 4); assert(g.f[0].special_t == 0 && g.f[0].spirit == 70); puts("ok  SPECIAL wears off to 70"); }
+    { FRESH(g); press(&g, 1, 0, 0, 0); tick(&g, 5); WrInput in; memset(&in, 0, sizeof in); in.run = 1; in.x = 100; wr_step(&g, &in, 1);
+      assert(g.f[1].state == FS_WHIP);
+      memset(&in, 0, sizeof in); for (int i = 0; i < 200 && !g.f[1].whip_bounced; i++) wr_step(&g, &in, 1);
+      assert(g.f[1].whip_bounced);
+      for (int i = 0; i < 200 && sqrtf((g.f[1].x - g.f[0].x) * (g.f[1].x - g.f[0].x) + (g.f[1].z - g.f[0].z) * (g.f[1].z - g.f[0].z)) > 2.0f && g.f[1].state == FS_WHIP; i++) wr_step(&g, &in, 1);
+      if (getenv("DBGW")) printf("whip st %d bounced %d pos %.2f,%.2f me %.2f,%.2f st0 %d\n", g.f[1].state, g.f[1].whip_bounced, g.f[1].x, g.f[1].z, g.f[0].x, g.f[0].z, g.f[0].state);
+      int hpw = g.f[1].hp; press(&g, 0, 1, 0, 0); if (getenv("DBGW")) printf("after st0 %d mv %d st1 %d\n", g.f[0].state, g.f[0].move, g.f[1].state); tick(&g, 40); assert(g.f[1].hp < hpw && g.f[0].move == r[0].moves[10]);
+      puts("ok  Z in a tie-up whips him into the ropes; B as he comes back is the counter"); }
+    { FRESH(g); g.f[1].state = FS_DOWN; g.f[1].getup_at = 9999; g.f[1].yaw = 0; g.f[1].x = 0; g.f[1].z = 0;
+      g.f[0].x = 0; g.f[0].z = 0.8f;                                                                   /* behind where he faced: his head */
+      press(&g, 1, 0, 0, 0); assert(g.f[0].state == FS_LOCK);                                          /* A at the head: pulled up into a tie-up */
+      FRESH(k); k.f[1].state = FS_DOWN; k.f[1].getup_at = 9999; k.f[1].yaw = 0; k.f[1].x = 0; k.f[1].z = 0; k.f[0].x = 0; k.f[0].z = -0.8f;
+      press(&k, 1, 0, 0, 0); tick(&k, 30); assert(k.dom_a == 0 && k.dom_part == WR_LEG);              /* A at the feet: leg lock */
+      puts("ok  A at a downed man's head pulls him up, at his feet it is a leg lock"); }
+    { int done = 0; for (int seed = 0; seed < 6; seed++) { WrMatch sm; WrHeader sh = header(WR_SINGLES); sh.wrestler_count = 9 + seed; assert(wr_begin(&sm, &sh, r, 4, picks, 2)); sm.f[0].human = 0;
+        int locks = 0; for (int i = 0; i < 40000 && !sm.over; i++) { WrInput in; memset(&in, 0, sizeof in); wr_step(&sm, &in, 0); if (sm.f[0].state == FS_LOCK || sm.f[1].state == FS_LOCK) locks++; }
+        if (sm.over && locks > 0) done++; }
+      printf("CPU vs CPU singles with tie-ups: %d/6 finished\n", done); assert(done >= 4); }
     puts("test_wrestling64: OK");
     return 0;
 }

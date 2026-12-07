@@ -8,13 +8,28 @@ used.
 
 ## What is in the match
 
-- **Spirit meter.** Strikes, taunts and moves build spirit. At 100, the next close grapple with B is the
-  wrestler's finisher; a finisher spends the whole bar and cannot be reversed.
-- **Weak and strong strikes.** A is the quick strike. B at range is the strong strike. Close up, B starts a
-  front grapple and the stick picks the direction (up / down / left / right). From behind it is the back
-  grapple.
-- **Timed reversals.** Z blocks. Pressing Z as the opponent starts a move opens a short reversal window;
-  the reversal chance uses technique and CPU difficulty. Finishers ignore reversals.
+- **Grapple first (the AKI tie-up).** A starts a grapple: a tap is a weak tie-up (collar-and-elbow), held for
+  about a sixth of a second it is a strong one. Locked up, the winner has about a second to pick the move: A or B
+  with the stick. From a weak tie-up every wrestler has the same weak set (headlock takedown, hip toss, snap mare,
+  arm wrench; knee lift, headbutt, elbow smash on B). From a strong tie-up A + stick is the wrestler's own four
+  front grapples and B is his spare slot. From behind it is his back grapple. Z in a weak tie-up is an Irish whip
+  toward the stick: he runs to the ropes and back, and B (his running move) or A (body slam) catches him on the
+  way back. Waiting too long lets him break free. A tie-up on the ropes steps back toward the middle.
+- **Weak and strong strikes.** B taps for the quick strike, held for the strong one. Running (Z) with A or B
+  is the running attack.
+- **Spirit and SPECIAL.** Moves you land and taunts raise spirit; moves you take lower it. When it peaks the
+  wrestler is SPECIAL! for ten seconds (more momentum stretches it): the finisher is available (strong tie-up,
+  then B), reversals come easier and he takes a little less damage. Then it falls back to 70. A finisher spends
+  it and cannot be reversed.
+- **Timed reversals.** R blocks when held. Tapping R in the last moment before a strike or move lands reverses
+  it; the move's own reversal rating, the defender's technique and spirit (and SPECIAL) set the odds. Caught in
+  a tie-up, one early R can turn it around so you hold him instead.
+- **No health bar.** As in the AKI games the HUD shows the spirit meter (flashing SPECIAL) and a damage
+  readout per body part (head, body, arms, legs), green to yellow to red. Kick-outs and taps depend on that
+  damage and on spirit.
+- **Downed opponents.** A at his head pulls him up into a tie-up (anywhere by the ropes, too); A at his feet is
+  a leg lock; B stomps (or the top-rope move from a corner); C-down pins. Away from the ropes the CPU pins, by
+  the ropes it drags him up.
 - **Limb damage.** Head, body, arm and leg damage accumulate. Damaged legs make movement slower and make
   kick-outs harder; head damage lengthens hit stun. The Rules toggle can turn limb damage off.
 - **Pins and rope breaks.** C-down starts a pin on a downed opponent. The defender mashes A/B to kick out;
@@ -33,11 +48,11 @@ used.
 
 | Input | Action |
 | --- | --- |
-| Stick / D-pad | Move; the stick direction picks a front-grapple direction |
-| A | Weak strike / get up / kick out |
-| B | Strong strike at range, grapple close, finisher at full spirit |
-| Z | Block; press as a move starts to reverse |
-| R | Run (changes the move slot while running) |
+| Stick / D-pad | Move; in a tie-up the stick picks the move |
+| A | Grapple: tap weak tie-up, hold strong tie-up; in a tie-up, the A move; get up / kick out |
+| B | Strike: tap weak, hold strong; in a tie-up, the B move (the finisher in a strong tie-up while SPECIAL) |
+| R | Block when held; tap in time to reverse a strike, a move or a tie-up |
+| Z | Run (A or B while running is the running attack); in a weak tie-up, Irish whip |
 | C-down | Pin a downed opponent |
 | C-up | Taunt (builds spirit) |
 | C-left | Climb the cage at a corner (Cage Escape); in TLC pick up a chair or climb the ladder |

@@ -63,6 +63,19 @@ int main(int argc, char **argv) {
         begin(); M.frames = 30; M.f[0].x = -0.7f; M.f[1].x = 0.7f; M.f[0].yaw = 0.5f; M.f[1].yaw = -0.5f;
         clear(0, 0, SW, SH); ground(); setcam(0, 2.6f, 5.2f, -0.25f); draw(0); draw(1); save(argv[1]); return 0;
     }
+    if (sheet == 97) {   /* the AKI states: tie-up face to face, waist lock from behind, groggy, whipped into the ropes */
+        static unsigned short scratch[SW * SH]; memcpy(scratch, fb, sizeof fb);
+        for (int k = 0; k < 4; k++) {
+            begin(); M.frames = 30 + k * 7;
+            if (k < 2) { M.f[0].x = -0.45f; M.f[1].x = 0.45f; M.f[0].yaw = PI_F / 2; M.f[1].yaw = k ? PI_F / 2 : -PI_F / 2;
+                M.f[0].state = FS_LOCK; M.f[0].target = 1; M.f[0].lock_back = k; M.f[1].state = FS_LOCKED; }
+            else if (k == 2) { M.f[0].state = FS_DAZED; M.f[0].x = 0; M.f[1].x = 9; }
+            else { M.f[0].state = FS_WHIP; M.f[0].x = 0; M.f[0].yaw = PI_F / 2; M.f[1].x = 9; }
+            clear(0, 0, SW, SH); ground(); setcam(0, 1.1f, 5.0f, 0.0f); draw(0); if (k < 2) draw(1);
+            for (int y = 0; y < SH; y++) for (int x = 0; x < 80; x++) scratch[y * SW + k * 80 + x] = fb[y * SW + SW / 2 - 40 + x];
+        }
+        memcpy(fb, scratch, sizeof fb); save(argv[1]); return 0;
+    }
     if (sheet == 0) {
         struct { int st, mv, t; int who; } C[10] = {
             { FS_IDLE, 0, 0, 0 }, { FS_WALK, 0, 0, 0 }, { FS_RUN, 0, 0, 0 }, { FS_STRIKE, 0, 6, 0 }, { FS_STRIKE, 2, 14, 0 },

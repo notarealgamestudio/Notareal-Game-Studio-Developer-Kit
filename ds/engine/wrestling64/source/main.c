@@ -542,12 +542,18 @@ static void hud(void) {
         rect(x, y, w, 1, rgb(26, 26, 28)); rect(x, y + 29, w, 1, rgb(3, 3, 5)); rect(x, y, 1, 30, rgb(22, 22, 24)); rect(x + w - 1, y, 1, 30, rgb(3, 3, 5));
         rect(left ? x : x + w - 5, y, 5, 30, left ? rgb(26, 6, 6) : rgb(6, 8, 26));
         text_fit(x + 9, y + 3, w - 18, m->roster[i].name, rgb(31, 31, 28));
-        bar(x + 8, y + 14, w - 16, m->f[i].hp, m->f[i].max_hp, m->f[i].hp > m->f[i].max_hp / 2 ? rgb(10, 26, 8) : m->f[i].hp > m->f[i].max_hp / 4 ? rgb(30, 22, 4) : rgb(30, 6, 4));
-        bar(x + 8, y + 23, w - 16, m->f[i].spirit, 100, rgb(31, 22, 3));
+        /* AKI: no health bar. The spirit meter (flashing SPECIAL when it peaks) and a damage readout per body part. */
+        { const WrFighter *f = &m->f[i]; int sp = f->special_t > 0;
+          bar(x + 8, y + 14, w - 16, sp ? 100 : f->spirit, 100, sp ? ((G.frame >> 3) & 1 ? rgb(31, 31, 10) : rgb(31, 12, 4)) : rgb(31, 22, 3));
+          if (sp) text(x + w / 2 - 21, y + 13, "SPECIAL", (G.frame >> 3) & 1 ? rgb(6, 4, 2) : rgb(31, 31, 28));
+          static const char *const LB[4] = { "H", "B", "A", "L" };
+          for (int k = 0; k < 4; k++) { int dmg = f->limb[k], bx = x + 9 + k * 30;
+              u16 c = dmg < 35 ? rgb(8, 24, 8) : dmg < 70 ? rgb(30, 24, 4) : rgb(30, 6, 4);
+              text(bx, y + 21, LB[k], rgb(20, 22, 26)); rect(bx + 8, y + 22, 18, 5, rgb(3, 3, 5)); rect(bx + 9, y + 23, 16, 3, c); } }
     }
     if (m->n > 2) for (int i = 2; i < m->n; i++) {
         text(8 + (i - 2) * 100, 6, m->roster[i].name, rgb(22, 24, 30));
-        bar(8 + (i - 2) * 100, 16, 82, m->f[i].hp, m->f[i].max_hp, rgb(20, 8, 20));
+        bar(8 + (i - 2) * 100, 16, 82, m->f[i].special_t > 0 ? 100 : m->f[i].spirit, 100, m->f[i].special_t > 0 ? rgb(31, 31, 10) : rgb(31, 22, 3));
     }
     int sec = m->timer / 60, mm = sec / 60, ss = sec % 60;
     char tb[16]; snprintf(tb, sizeof tb, "%d:%02d", mm, ss);
@@ -683,10 +689,13 @@ static void draw_options(void) {
 }
 static void draw_pause(void) {
     draw_match_scene(); hud();
-    rect(80, 82, 160, 72, rgb(5, 5, 8)); rect(82, 84, 156, 68, rgb(11, 12, 18));
-    text_c(SW / 2, 94, "PAUSED", rgb(31, 28, 18));
-    text_c(SW / 2, 114, "A RESUME", rgb(22, 24, 30));
-    text_c(SW / 2, 128, "B QUIT TO TITLE", rgb(22, 24, 30));
+    rect(40, 30, 240, 160, rgb(5, 5, 8)); rect(42, 32, 236, 156, rgb(11, 12, 18));
+    text_c(SW / 2, 40, "PAUSED", rgb(31, 28, 18));
+    static const char *const PAD[] = { "A GRAPPLE  TAP WEAK, HOLD STRONG", "B STRIKE   TAP WEAK, HOLD STRONG", "IN A TIE-UP: A OR B + STICK",
+        "R BLOCK, TAP IN TIME TO REVERSE", "Z RUN    Z IN A TIE-UP: WHIP", "C-DOWN PIN   C-UP TAUNT", "C-LEFT CLIMB / USE", "SPECIAL: STRONG GRAPPLE + B" };
+    for (int i = 0; i < 8; i++) text(52, 58 + i * 12, PAD[i], rgb(22, 24, 30));
+    text_c(SW / 2, 160, "A RESUME", rgb(31, 26, 10));
+    text_c(SW / 2, 172, "B QUIT TO TITLE", rgb(22, 24, 30));
 }
 static void draw_menu(void) {
     draw_title();
@@ -846,9 +855,10 @@ int main(void) {
             WrInput in; memset(&in, 0, sizeof in);
             in.x = (BTN(8) ? 100 : 0) - (BTN(4) ? 100 : 0);
             in.y = (BTN(1) ? 100 : 0) - (BTN(2) ? 100 : 0);
-            in.a = PR(16) != 0; in.b = PR(32) != 0;
-            in.z = BTN(64) != 0; in.z_edge = PR(64) != 0;
-            in.run = BTN(128) != 0; in.pin = PR(256) != 0; in.taunt = PR(512) != 0; in.climb = PR(1024) != 0;
+            /* the AKI pad: A grapple, B strike (tap weak, hold strong), R block / reverse, Z run, C-down pin, C-up taunt, C-left climb */
+            in.a = PR(16) != 0; in.b = PR(32) != 0; in.a_held = BTN(16) != 0; in.b_held = BTN(32) != 0;
+            in.z = BTN(128) != 0; in.z_edge = PR(128) != 0;
+            in.run = BTN(64) != 0; in.pin = PR(256) != 0; in.taunt = PR(512) != 0; in.climb = PR(1024) != 0;
             in.start = PR(2048) != 0;
             int before = G.m.over;
             wr_step(&G.m, &in, 1);

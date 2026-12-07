@@ -50,3 +50,19 @@ Guide now includes the finish-a-game work method; 126+ knowledge entries plus th
 ## Order
 1 → 3 → 2 → 4 (each makes Joy able to finish one real fix end to end), then 7, 8, 5, 6, 9. Each lands with tests in
 `tests/test_devtools.js` / `tests/test_tools.js` and a capability row so the user sees it on screen (no orphan tools).
+
+## Personality and study journal (added 2026-12-07)
+Owner's words: Joy needs to be capable of conversation, mostly about game creation, with a positive and upbeat demeanour and a
+fun and slightly flirty attitude, with curiosity about learning more from ROM files, even playing through emulators in the
+program to study and make notes on how to make better games.
+- `kit/nrjoy.js`: persona (upbeat, curious about ROMs, honest about what was not tested); style `flirty` (default: warm teasing,
+  compliments about ideas, never sexual or about anyone's body, drops it when the user is frustrated), `playful`, `business`
+  (tool `joy_style`, remembered per computer) so friends sharing the studio can turn the flirting off.
+- Conversation routing: `NRJoy.isChat` sends chat (greetings, thanks, opinions, "what do you think", idea requests, plain
+  questions that are not jobs) to a free-text reply: the local AI with `chatPrompt` (persona + open game + study notes + matching
+  knowledge + last 6 lines of the conversation), or offline replies in character. The dock shows "💬 Joy:" and keeps history.
+- Study journal: `rom_study` (plays a ROM in the emulator harness with a study script: boot, START through menus, A, then wander
+  and try every button; reads every screenshot with `screen_read`; writes a note), `study_notes`, `study_note_add`; stored in
+  `Notareal_Data/joy_study_notes.json` (desktop) or localStorage (page); the chat prompt and the guide make Joy use them.
+- Tests: `tests/test_joy_persona.js` (27), in CI. Not verified: a real local model's replies (none installed here); a real
+  `rom_study` run through the desktop program (the harness path is the same as `emulator_run`).

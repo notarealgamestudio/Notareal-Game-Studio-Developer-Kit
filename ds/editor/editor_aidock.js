@@ -94,7 +94,8 @@ async function aiDockRun(text) {
     text = String(text || '').trim(); if (!text || AID.busy) return; AID.busy = true; AID.open = true; AID.log.push({ k: 'me', t: '▶ You: ' + text }); aiDockDraw();
     try {
         const llm = typeof aiClient === 'function' ? aiClient() : null; if (!llm && TPL.ai.kind === 'bundled') AID.log.push({ k: 'dim', t: 'The AI is not installed yet, so the keyword assistant is answering. Press "Install the AI" once.' });
-        const r = await NRTools.agent(text, aiCtx(), llm, st => { AID.log.push({ k: st.ok ? 'ok' : 'bad', t: (st.ok ? '✔ ' : '✘ ') + st.msg }); aiDockDraw(); });
+        const r = await NRTools.agent(text, Object.assign(aiCtx(), { hist: AID.hist || [] }), llm, st => { AID.log.push({ k: st.ok ? 'ok' : 'bad', t: (st.ok ? '✔ ' : '✘ ') + st.msg }); aiDockDraw(); });
+        if (r.chat) { AID.log.push({ k: 'joy', t: '💬 Joy: ' + r.say }); AID.hist = (AID.hist || []).concat([{ me: 1, t: text }, { t: r.say }]).slice(-12); AID.busy = false; aiDockDraw(); aiDockStatus(); return; }
         if (r.source !== 'ai') r.steps.forEach(s => AID.log.push({ k: s.ok ? 'ok' : 'bad', t: (s.ok ? '✔ ' : '✘ ') + s.msg }));
         /* a refused step says what it needs, not only that it failed: the same line the joy_needs tool gives Joy */
         const failed = r.steps.filter(s => !s.ok);

@@ -32,7 +32,7 @@
         { id: 'world', label: 'Build the world, maps, people and doors', tab: 'world', fn: 'worldTab', ai: ['project_set', 'project_add'] },
         { id: 'level3d', label: '3D level / content builder (buildings, props, parks, stores)', tab: 'level3d', fn: 'level3dTab', ai: ['project_set', 'get_design', 'set_design', 'level3d_data', 'level3d_wall', 'level3d_rom_check'] },
         { id: 'scenes', label: 'Cutscene builder: world, characters, text and audio for every engine', tab: 'scenes', fn: 'scenesTab', ai: ['cutscene_list', 'cutscene_add', 'cutscene_set', 'cutscene_apply', 'cutscene_worlds'] },
-        { id: 'emu', label: 'Console bench: a built-in player for every console (pad, frame step, save states, screenshots, scripted runs, boot check) and a real emulator run of the built ROM on every console (screenshots on screen, harness setup)', tab: 'emu', fn: 'emuTab', ai: ['console_list', 'console_boot', 'console_run', 'console_state', 'console_playtest', 'console_handoff', 'emulator_run', 'emulator_check', 'emulator_setup', 'emulator_play_file', 'screen_read', 'rom_freshness'] },
+        { id: 'emu', label: 'Console bench: a built-in player for every console (pad, frame step, save states, screenshots, scripted runs, boot check) and a real emulator run of the built ROM on every console (screenshots on screen, harness setup)', tab: 'emu', fn: 'emuTab', ai: ['console_list', 'console_boot', 'console_run', 'console_state', 'console_playtest', 'console_handoff', 'emulator_run', 'emulator_check', 'emulator_setup', 'emulator_play_file', 'screen_read', 'rom_freshness', 'rom_study', 'joy_chat', 'study_notes', 'study_note_add', 'joy_style'] },
         { id: 'timeline', label: 'The timeline: order, branches, dialogue, music', tab: 'timeline', fn: 'timelineTab', ai: ['timeline_show', 'kit_timeline_rebuild', 'project_set'] },
         { id: 'story', label: 'Cutscenes and the DS banner', tab: 'story', fn: 'storyTab', ai: ['project_set', 'kit_plan_complete', 'game_shell', 'game_shell_set'] },
         { id: 'fight', label: 'Fighters, moves and the ring', tab: 'fight', fn: 'fightTab', ai: ['project_set', 'wrestling_knowledge'] },
@@ -171,6 +171,10 @@
             tools: ['learn_scan', 'scan_apply', 'scan_summary', 'how_to_scan'], needs: ['desktop'] },
         { id: 'export', label: 'Export the game', what: 'Write the ROM or the PC package, ready to play.',
             tools: ['export_rom', 'build_project'], needs: [] },
+        { id: 'talk', label: 'Talk about game ideas', what: 'Chat about design, feel, story, retro consoles and what Joy learned; change how she talks (flirty, playful, business).',
+            tools: ['joy_chat', 'joy_style'], needs: [], via: null },
+        { id: 'study', label: 'Study ROMs and keep notes', what: 'Play a ROM in the emulator with a study script, read every screen into words and keep notes on how to make better games.',
+            tools: ['rom_study', 'study_notes', 'study_note_add'], needs: ['desktop'] },
         { id: 'remove', label: 'Delete or overwrite files', what: 'Delete a file, restore a backup over the project.',
             tools: ['file_delete', 'workspace_restore'], needs: ['desktop'] }
     ];

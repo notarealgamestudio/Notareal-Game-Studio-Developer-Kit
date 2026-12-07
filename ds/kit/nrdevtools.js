@@ -221,6 +221,20 @@
         }
         return ok(stale.length ? stale.length + ' stale ROM(s): ' + stale.map(s => s.rom + ' (older than ' + s.newestSource + ')').join('; ') + '. File times can lie after a fresh clone: if unsure, rebuild with engine_build.' : 'No template ROM is older than its source (' + fresh.length + ' checked).', { stale, fresh });
     });
+    /* rom_study: Joy's curiosity, as a tool. Play a ROM in the harness with a study script (boot, menus, wander, every
+       button), read every screenshot into words, and keep what she saw as a note in her study journal (nrjoy.js). */
+    def('rom_study', 'Study a ROM like a curious player: play it in the emulator harness with a study script (boot, open menus, wander, try every button), read every screenshot into words (text, darkness, movement) and save what was seen as a note in Joy\'s study journal. Use it to learn how real games present menus, HUDs, cameras and feel, then compare with the user\'s game.', { rom: 'path to the ROM', console: 'optional console id', outDir: 'optional folder for the screenshots' }, '{ok, note, reads[], screenshots[]}', 'command', a => {
+        const rom = String(a.rom || ''); if (!rom) return no('Give the ROM to study (a path on this computer).');
+        const JY = require('./nrjoy.js'), E = EMU(), plat = String(a.console || '').trim() || E.platformFor(rom), sc = JY.studyScript(plat);
+        const outDir = a.outDir || node('path').join(node('os').tmpdir(), 'joy_study_' + Date.now());
+        const run = D.run('emulator_run', { rom, console: plat, frames: sc.frames, keys: sc.keys, shots: sc.shots.join(','), outDir, maxImages: 1 });
+        if (!run.ok) return no('I could not play it: ' + run.msg, run.data);
+        const files = (run.data && run.data.screenshots) || [], reads = [];
+        files.forEach((f, i) => { const r = D.run('screen_read', { file: f, compare: i ? files[i - 1] : undefined }); if (r.data) reads.push({ file: f, text: r.data.text, darkShare: r.data.darkShare, changed: r.data.changed, brightness: r.data.brightness }); });
+        const note = JY.studyNote({ rom, console: plat, frames: sc.frames, reads });
+        JY.addNote(note);
+        return ok(note.text, { note, reads, screenshots: files });
+    });
     def('emulator_check', 'Which console has a working emulator on this computer right now, with the harness and the launch-only players found for each, and what is missing.', {}, '{ok, consoles[{console, ready[], harness[], launch[]}], missing[], steps[]}', 'read', () => {
         const E = EMU(), m = E.matrix().filter(x => x.platform !== 'pc');
         const consoles = m.map(x => ({ console: x.platform, ready: x.ready, harness: x.adapters.filter(a => a.batch).map(a => a.id), launch: x.adapters.filter(a => !a.batch && a.available).map(a => a.id) }));

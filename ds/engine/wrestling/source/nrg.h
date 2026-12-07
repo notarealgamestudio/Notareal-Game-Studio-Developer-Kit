@@ -4,7 +4,7 @@
 #pragma once
 #include <stdint.h>
 
-#define NRG_CAPACITY (64 * 1024)
+#define NRG_CAPACITY (128 * 1024)
 
 typedef struct { char id[4]; uint32_t off, size; } NrgSection;
 typedef struct {

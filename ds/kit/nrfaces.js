@@ -10,6 +10,7 @@
  *   NRFaces.look(data, art)            -> the look a face is drawn from (indices or colours, whichever the game stores)
  *   NRFaces.portrait(data, art, con)   -> { src, w, h, im, look }  a generated face in that console's technique
  *   NRFaces.fromWrap(wrap, con)        -> { src, w, h, im }        a photo wrap at that console's face size
+ *   NRFaces.menuPicture(im)            -> { src, w, h, im }        the 46x46 menu picture: the engine's own crop of a face wrap
  *   NRFaces.rgb555B64(im, size)        -> base64 of a 64x64 RGB555 wrap (the wrestling FACE section)
  *   NRFaces.presets()                  -> named looks a non-coder can start from
  *   NRFaces.levelTargets(P)            -> the hero and every person of P.level3d, as editable faces
@@ -57,6 +58,21 @@ F.portrait = (data, art, con) => {
 F.fromWrap = (wrap, con) => {
     const A = ART(), sz = A.spec(con || 'ds').character.face, im = KIT().resize(wrap, sz[0], sz[1]);
     return { src: A.dataURL(im), w: sz[0], h: sz[1], im: im };
+};
+
+/* The menu picture: the roster grid, the select screen and the match HUD show one picture per wrestler. The DS engine
+ * crops it out of the 64x64 head texture (x 17..47 of 64, y 11..57, blown up to 46x46 - ui.c face_to_portrait), so that
+ * crop is the default. This makes the same crop as a picture of its own, so a project can keep, replace or redraw it
+ * without changing the face painted on the model (kit/nrkit.js writes it as the PORT section). */
+F.MENU = [46, 46];
+F.menuPicture = im => {
+    const K = KIT(), A = ART(), w = F.MENU[0], h = F.MENU[1], base = K.resize(im, 64, 64);
+    const out = { w: w, h: h, data: new Uint8ClampedArray(w * h * 4) };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const sx = 17 + Math.min(29, Math.floor(x * 30 / w)), sy = 11 + y, i = (sy * 64 + sx) * 4, o = (y * w + x) * 4;
+        out.data[o] = base.data[i]; out.data[o + 1] = base.data[i + 1]; out.data[o + 2] = base.data[i + 2]; out.data[o + 3] = 255;
+    }
+    return { src: A.dataURL(out), w: w, h: h, im: out };
 };
 
 /* a 64x64 RGB555 wrap, base64: exactly what kit/nrkit.js writes into the wrestling FACE section and the N64 faces read */
@@ -134,7 +150,18 @@ F.castTarget = (c, o) => {
             if (o.sync) o.sync(c, rec.look || F.look(c, c.art), rec);
             return c.faceSrc;
         },
-        clearFace: () => { delete c.faceWrap; delete c.faceSrc; c.faceOff = true; }
+        clearFace: () => { delete c.faceWrap; delete c.faceSrc; c.faceOff = true; },
+        /* the menu picture (roster grid, select screen, match HUD): its own image, not the face painted on the head */
+        menuPicture: true,
+        shot: () => c.portraitSrc || null,
+        shotOff: () => !!c.portraitOff,
+        setShot: rec => {
+            c.portraitSrc = rec.src;
+            if (rec.im) { try { c.portraitWrap = { b64: F.rgb555B64(rec.im, F.MENU[0]), w: F.MENU[0] }; } catch (e) { } }
+            delete c.portraitOff;
+            return c.portraitSrc;
+        },
+        clearShot: () => { delete c.portraitWrap; delete c.portraitSrc; c.portraitOff = true; }
     };
     return t;
 };

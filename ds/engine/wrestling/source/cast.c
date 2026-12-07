@@ -99,6 +99,20 @@ void cast_define(int id, const unsigned char *r, const u16 *face)
 
 const char *cast_name(int id) { defs(); return id == C_CAW ? caw_name : D[id].name; }
 const void *cast_portrait(int id) { defs(); return D[id].por; }
+// ---------------------------------------------------------------- menu pictures
+// The roster grid, the select screen and the match HUD crop their picture out of the head texture, so the man on the
+// menu and the face on the model were always the same image. The dev kit can send a separate 46x46 picture per roster
+// slot (PORT section); the menu uses it and the head keeps its own face.
+#define POR_N 8
+static u16 por_menu[POR_N][46 * 46];
+static int por_menu_n;
+void cast_set_portrait(int id, const u16 *img)
+{
+    defs();
+    if (id < 0 || id >= C_COUNT || !img || por_menu_n >= POR_N) return;
+    memcpy(por_menu[por_menu_n], img, sizeof por_menu[por_menu_n]);
+    D[id].por = por_menu[por_menu_n++];
+}
 int cast_fin(int id) { defs(); return id == C_CAW ? caw_fin : D[id].fin; }
 int cast_heel(int id) { defs(); return D[id].heel; }
 

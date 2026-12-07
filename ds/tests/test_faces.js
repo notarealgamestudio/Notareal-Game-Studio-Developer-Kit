@@ -108,6 +108,26 @@ t('the face controls also write the numbers the engines draw the body from', (()
 })());
 t('removing a cast face brings back the generated one', (() => { const w = F.castTargets(P2, 'wrestling')[0]; w.clearFace(); return !P2.cast[0].faceWrap && w.faceOff(); }));
 
+/* ---- the menu picture: its own image, not the face skin the model wears ---- */
+t('a menu picture is saved separately from the face skin', (() => {
+    const c = { name: 'Promo', skin: 2, hair: 1, games: { wrestling: true } }, w = F.castTarget(c, { id: 'cast:promo' });
+    w.setFace(F.portrait(c, {}, 'ds'));
+    w.setShot(F.menuPicture(F.portrait({ name: 'Older him', skin: 5, hair: 4 }, {}, 'ds').im));
+    const face = Buffer.from(c.faceWrap.b64, 'base64'), menu = Buffer.from(c.portraitWrap.b64, 'base64');
+    return w.face() === c.faceSrc && w.shot() === c.portraitSrc && face.length === 8192 && menu.length === 46 * 46 * 2 && Buffer.compare(face.subarray(0, 4096), menu.subarray(0, 4096)) !== 0;
+})());
+t('the default menu picture is the crop the engine makes', (() => {
+    const im = { w: 64, h: 64, data: new Uint8ClampedArray(64 * 64 * 4) };
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const i = (y * 64 + x) * 4; im.data[i] = x; im.data[i + 1] = y; im.data[i + 3] = 255; }
+    const p = F.menuPicture(im), px = (x, y) => Array.from(p.im.data.slice((y * 46 + x) * 4, (y * 46 + x) * 4 + 2));
+    return p.w === 46 && p.h === 46 && px(0, 0).join() === '17,11' && px(45, 45).join() === '46,56';
+})());
+t('removing the menu picture puts the face back on the menu', (() => {
+    const c = { name: 'Promo', games: { wrestling: true } }, w = F.castTarget(c, { id: 'cast:promo2' });
+    w.setFace(F.portrait(c, {}, 'ds')); w.setShot(F.menuPicture(F.portrait(c, {}, 'ds').im)); w.clearShot();
+    return !c.portraitWrap && w.shot() === null && w.shotOff() === true && !!c.faceWrap;
+})());
+
 /* ---- every 3D game's tab carries the tools, and the page carries the modules ---- */
 const ed = f => fs.readFileSync(path.join(ROOT, 'editor', f), 'utf8');
 t('the 3D level / world tab has the face tools', /faceStudioLevel\(\)/.test(ed('editor_level3d.js')));

@@ -100,6 +100,22 @@ static void load_faces(void)
         for (int k = 0; k < c && 4 + (k + 1) * 8196 <= (int)n; k++) { const unsigned char *r = p + 4 + k * 8196; int s = r[0] & 7; memcpy(face_ov[s], r + 4, 8192); face_has[s] = 1; }
     }
 }
+// PORT: u8 count, 3 pad, then count records: u8 roster slot, 3 pad, 46x46 RGB555 (4232 bytes) - the menu picture, for
+// a wrestler whose select screen / HUD picture is not the face painted on the head
+static void load_portraits(void)
+{
+    const NrgHeader *H = (const NrgHeader *)nr_gamedata;
+    if (!H->used) return;
+    for (unsigned i = 0; i < H->count; i++) if (!memcmp(H->sec[i].id, "PORT", 4)) {
+        const unsigned char *p = nr_gamedata + H->sec[i].off; unsigned n = H->sec[i].size; int c = p[0]; if (c > 8) c = 8;
+        for (int k = 0; k < c && 4 + (k + 1) * 4236 <= (int)n; k++) {
+            const unsigned char *r = p + 4 + k * 4236; int s = r[0] & 7;
+            static u16 px[46 * 46];
+            for (int q = 0; q < 46 * 46; q++) px[q] = r[4 + q * 2] | (r[5 + q * 2] << 8);
+            cast_set_portrait(SLOT[s], px);
+        }
+    }
+}
 static void load_roster(void)
 {
     load_faces();
@@ -111,6 +127,7 @@ static void load_roster(void)
         for (int k = 0; k < c && 4 + (k + 1) * 40 <= (int)n; k++) { cast_define(SLOT[k], p + 4 + k * 40, face_has[k] ? face_ov[k] : 0); roster[nroster++] = SLOT[k]; }
     }
     if (nroster < 2) { nroster = 0; for (int k = 0; k < 8; k++) roster[nroster++] = SLOT[k]; }   // empty template: the stock cast
+    load_portraits();
 }
 static void start_match(void)
 {

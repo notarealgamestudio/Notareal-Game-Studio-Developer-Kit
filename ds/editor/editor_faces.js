@@ -31,6 +31,7 @@ function faceStudio(opts) {
     const who = () => targets.find(t => t.id === FACED.who) || targets[0];
     const box = el('div', {});
     const cv = el('canvas', { width: 128, height: 128, style: 'width:128px;height:128px;image-rendering:pixelated;border:1px solid #3d3460;border-radius:6px;background:#111;display:block;flex:0 0 auto' });
+    const mcv = el('canvas', { width: 100, height: 100, style: 'width:100px;height:100px;image-rendering:pixelated;border:1px solid #3d3460;border-radius:6px;background:#111;display:block' });
     const msg = el('p', { class: 'hint' }, '');
     const controls = el('div', { style: 'flex:1;min-width:280px' });
 
@@ -39,6 +40,7 @@ function faceStudio(opts) {
         const t = who();
         if (t.face()) imageData(t.face()).then(im => paint({ im: im })).catch(() => paint(NRFaces.portrait(t.data, t.art(), faceConsoleId())));
         else paint(NRFaces.portrait(t.data, t.art(), faceConsoleId()));
+        menuPreview();
         note();
     }
     function note() {
@@ -49,12 +51,35 @@ function faceStudio(opts) {
                 ? 'Saved in the project as a ' + spec.name + ' face picture (' + spec.character.face.join('×') + ', ' + spec.character.colours + ' colours). The game draws it on the head instead of the generated face.'
                 : 'No face picture on ' + t.name + ' yet. Change a control or press “Use this face” and it is saved with the project.';
     }
+    /* the menu picture is its own image: the face below it stays whatever is painted on the model */
+    function menuPreview() {
+        const t = who();
+        if (!t.setShot) return;
+        const generated = () => NRFaces.menuPicture(NRFaces.portrait(t.data, t.art(), faceConsoleId()).im);
+        const show = rec => { if (rec && rec.im) facePaint(mcv, rec); };
+        if (t.shot()) imageData(t.shot()).then(im => show({ im: im })).catch(() => show(generated()));
+        else if (t.face()) imageData(t.face()).then(im => show(NRFaces.menuPicture(im))).catch(() => show(generated()));
+        else show(generated());
+    }
+    function menuNote() {
+        const t = who();
+        return t.shot()
+            ? 'The roster, the select screen and the match HUD draw this picture; the head keeps the face skin above.'
+            : 'The menu is showing the face above, cropped the way the engine does it. Give the wrestler a different menu picture (a promo shot, an older look, ring gear) and the head keeps its own face.';
+    }
+    function menuFrom(rec, what) {
+        const t = who();
+        if (!t.setShot || !rec || !rec.im) return;
+        t.setShot(NRFaces.menuPicture(rec.im));
+        dirty = true; menuPreview(); note(); renderAll();
+        notify('Menu picture set for ' + t.name + (what ? ' from ' + what : '') + '. The face on the model is unchanged.');
+    }
     function commit(rec) {
         const t = who();
         rec = rec || NRFaces.portrait(t.data, t.art(), faceConsoleId());
         if (t.textures === false) { if (t.sync) t.sync(t.data, rec.look, rec); }
         else t.setFace(rec);
-        paint(rec); dirty = true;
+        paint(rec); menuPreview(); dirty = true;
         if (opts.onChange) opts.onChange(t, rec);
         renderAll();
     }
@@ -103,6 +128,18 @@ function faceStudio(opts) {
             };
             inp.click();
         };
+        const menuPhoto = () => faceWrapMaker(null, wrap => menuFrom({ im: wrap }, 'a photo'));
+        const menuUpload = () => {
+            const inp = el('input', { type: 'file', accept: 'image/png,image/*' });
+            inp.onchange = async () => {
+                const f = inp.files && inp.files[0]; if (!f) return;
+                try {
+                    const url = await new Promise((res, rej) => { const rd = new FileReader(); rd.onload = () => res(rd.result); rd.onerror = rej; rd.readAsDataURL(f); });
+                    menuFrom({ im: await imageData(url) }, f.name);
+                } catch (e) { notify('Could not read that picture: ' + e.message); }
+            };
+            inp.click();
+        };
         controls.append(el('div', { class: 'row wrap', style: 'gap:8px;align-items:center' },
             el('label', {}, 'Who ', whoSel),
             el('label', {}, 'As drawn on ', conSel),
@@ -121,7 +158,16 @@ function faceStudio(opts) {
                 } }, '★ Faces for everyone')),
             msg,
             el('p', { class: 'hint' }, opts.hint || 'One face tool for every 3D game: the controls draw a create-a-wrestler face in the console\'s technique, a photo is cut into one, and “Faces for everyone” gives every person their own. Everything is saved in the project.'));
-        box.append(el('div', { class: 'row wrap', style: 'align-items:flex-start;gap:14px' }, cv, controls));
+        if (t.setShot) controls.append(
+            el('div', { class: 'row wrap', style: 'gap:8px;align-items:center;margin-top:8px' },
+                el('b', {}, '🎬 Menu picture'),
+                el('button', { class: 'alt', onclick: menuPhoto }, '📷 A different photo…'),
+                el('button', { class: 'alt', onclick: menuUpload }, '⬆ Upload a menu picture'),
+                t.shot() ? el('button', { class: 'alt', onclick: () => { t.clearShot(); dirty = true; menuPreview(); note(); renderAll(); notify('Menu picture removed: the roster and select screen show the face skin again.'); } }, '✕ Use the face again') : ''),
+            el('p', { class: 'hint' }, menuNote()));
+        const previews = [cv];
+        if (t.setShot) previews.push(el('div', { style: 'flex:0 0 auto;text-align:center' }, mcv, el('div', { class: 'hint', style: 'font-size:11px' }, 'menu')));
+        box.append(el('div', { class: 'row wrap', style: 'align-items:flex-start;gap:14px' }, ...previews, controls));
     }
 
     build(); preview();

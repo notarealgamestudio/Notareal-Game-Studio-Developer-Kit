@@ -592,6 +592,9 @@ NR.buildDSWrestling = P => {
     /* FACE section: the face wraps made in the Face wrap maker, one 64x64 RGB555 picture per wrestler that has one (c.faceWrap = { b64: base64 of 4096 little-endian u16 }); the engine paints it on the head instead of the generated face */
     const faces = []; R.forEach((w, i) => { if (w.faceWrap && w.faceWrap.b64) { const raw = typeof Buffer !== 'undefined' ? Uint8Array.from(Buffer.from(w.faceWrap.b64, 'base64')) : Uint8Array.from(atob(w.faceWrap.b64), ch => ch.charCodeAt(0)); if (raw.length === 8192) faces.push([i, raw]); } });
     const secs = [['WRCF', pl]]; if (faces.length) { const fb = new Uint8Array(4 + faces.length * 8196); fb[0] = faces.length; faces.forEach(([slot, raw], k) => { fb[4 + k * 8196] = slot; fb.set(raw, 4 + k * 8196 + 4); }); secs.push(['FACE', fb]); }
+    /* PORT section: a menu picture that is not the face skin (c.portraitWrap = { b64: 46x46 RGB555 }); the roster grid, the select screen and the match HUD draw it, the head keeps the FACE wrap. 4236-byte records */
+    const shots = []; R.forEach((w, i) => { if (w.portraitWrap && w.portraitWrap.b64) { const raw = typeof Buffer !== 'undefined' ? Uint8Array.from(Buffer.from(w.portraitWrap.b64, 'base64')) : Uint8Array.from(atob(w.portraitWrap.b64), ch => ch.charCodeAt(0)); if (raw.length === 46 * 46 * 2) shots.push([i, raw]); } });
+    if (shots.length) { const pb = new Uint8Array(4 + shots.length * 4236); pb[0] = shots.length; shots.forEach(([slot, raw], k) => { pb[4 + k * 4236] = slot; pb.set(raw, 4 + k * 4236 + 4); }); secs.push(['PORT', pb]); }
     const hdr = 20 + 12 * secs.length; let off = (hdr + 15) & ~15; const offs = secs.map(([, d]) => { const o = off; off = (off + d.length + 15) & ~15; return o; });
     const blk = new Uint8Array(off), v = new DataView(blk.buffer);
     blk.set([...'NRGDATA1'].map(ch => ch.charCodeAt(0)), 0); v.setUint32(12, blk.length, true); v.setUint32(16, secs.length, true);

@@ -121,6 +121,15 @@ void cast_define(int id, const unsigned char *r, const u16 *face)
     theme_preset(&TH[id], r[29] % 3); TH[id].key = r[30] % 12; TH[id].tempo = r[31] ? r[31] : 120; TH[id].used = 1;
 }
 
+// Face wrap from the art pack (FACE section, 64x64 RGB555) for a stock-cast wrestler that has no WRCF record.
+static u16 ov_face[C_COUNT][64 * 64]; static unsigned char ov_face_has[C_COUNT];
+void cast_set_face(int id, const u16 *face)
+{
+    defs();
+    if (id < 0 || id >= C_COUNT || !face) return;
+    memcpy(ov_face[id], face, sizeof ov_face[id]); ov_face_has[id] = 1; built[id] = 0;   // the next cast_look builds the head with this picture
+}
+
 const char *cast_name(int id) { defs(); return id == C_CAW ? caw_name : D[id].name; }
 const void *cast_portrait(int id) { defs(); return D[id].por; }
 // ---------------------------------------------------------------- menu pictures
@@ -165,7 +174,8 @@ const Look *cast_look(int id)
         *l = (Look){ .skin = d->skin, .hair = d->hair, .hair2 = d->hair2, .top = d->top, .pants = d->pants, .boots = d->boots, .accent = d->accent,
             .build = d->build, .height = d->height, .hairstyle = d->hs, .fem = d->fem, .overalls = d->overalls, .stripes = d->stripes,
             .vest = d->vest, .sleeveless = d->sleeveless };
-        if (d->face) { l->faceTex = load_face(d->face); l->face2x = 1; }
+        if (ov_face_has[id]) { DC_FlushRange(ov_face[id], sizeof ov_face[id]); l->faceTex = load_tex_pal(ov_face[id], 64, 64, 1); l->face2x = 0; }
+        else if (d->face) { l->faceTex = load_face(d->face); l->face2x = 1; }
         else if (id == C_THIEF) l->faceTex = load_tex_pal((const u16 *)face_thief_bin, 64, 64, 1);
         else l->faceTex = load_tex_pal(blank_head, 64, 64, 1);   // no picture yet: blank, never another wrestler's face
         build_look2(l, d->lodonly);

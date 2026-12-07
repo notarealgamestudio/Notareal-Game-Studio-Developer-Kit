@@ -130,7 +130,7 @@ static void load_roster(void)
         limb_on = (n > 2 && (p[2] & 1)) ? 1 : 0;   // rules byte: bit 0 = body-part damage
         for (int k = 0; k < c && 4 + (k + 1) * 40 <= (int)n; k++) { cast_define(SLOT[k], p + 4 + k * 40, face_has[k] ? face_ov[k] : 0); roster[nroster++] = SLOT[k]; }
     }
-    if (nroster < 2) { nroster = 0; for (int k = 0; k < 12; k++) roster[nroster++] = SLOT[k]; }   // empty template: the stock cast
+    if (nroster < 2) { nroster = 0; for (int k = 0; k < 12; k++) { roster[nroster++] = SLOT[k]; if (face_has[k]) cast_set_face(SLOT[k], face_ov[k]); } }   // empty template: the stock cast, with any art-pack face wraps
     load_portraits();
 }
 static void start_match(void)

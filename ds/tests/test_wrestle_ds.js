@@ -29,4 +29,5 @@ ck(/C_ROOKIE, C_COUNT/.test(icsrc) && /C_THIEF, C_ROOKIE \}/.test(esrc), 'the tw
 ck(/blank_head\[64 \* 64\], blank_por\[46 \* 46\]/.test(csrc) && /make_blank\(\)/.test(csrc), 'the placeholder head and tile are real art, not a null texture');
 ck(/if \(id == C_THIEF\) l->faceTex/.test(csrc) && /else l->faceTex = load_tex_pal\(blank_head/.test(csrc), 'a wrestler with no picture gets a blank head, never the Thief\'s');
 ck(/id == C_ROOKIE && !face/.test(csrc), 'the Rookie slot stays blank until the art pack fills it');
+ck(/cast_set_face\(SLOT\[k\], face_ov\[k\]\)/.test(esrc) && /ov_face_has\[id\]/.test(csrc) && /cast_set_face/.test(icsrc), 'an art-pack face wrap reaches the stock cast when the ROM has no WRCF record');
 process.exit(f ? 1 : 0);

@@ -52,3 +52,6 @@ Sources distilled: owner's wishes (memory: ICW is "what everything so far was le
   belts, unlocks, saves.
 - **E.** Kit: move editor in the Wrestling tab for the DS engine (move table as data), story editor.
 - **Acceptance**: headless match per type, art pack applied on template ROM, career week played, owner device check.
+
+## Status 2026-12-07 (execution)
+Owner's `Ice_Wrestling_Character_Art_Reference_CORRECTED.docx` (12 portraits 128x160 + 12 face skins 64x64: Steve, Rebecca, Austin, Joe, Squid, Monte, Michelle, Python, Danny, Dr. Vane, The Thief, Rookie) was extracted and packed with `tools/wrestle_art_pack.js` (kept outside the repo in the ICW refs folder; ICW stays off the repo). Identity rules from the doc: Austin Indo-Fijian medium-brown with long dark curly hair; Python is the Black man with a backwards cap, red shirt, salt-and-pepper beard, no sunglasses; Monte heavier-set with short brown hair and light facial hair; Dr. Vane is a woman; never swap faces. Done: plan item A face fix (`cast_set_face`, engine rebuilt), 12 of 12 menu portraits seen on the select screen and HUD in DeSmuME, Rookie slot filled. Not verified: faces on the 3D heads (too small to judge on the ring camera), hardware. The doc says these 2D faces may not match the model UV map; the engine paints them on its own head mesh.

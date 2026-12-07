@@ -166,6 +166,7 @@ const Look *cast_look(int id);
 enum { C_STEVE, C_AUSTIN, C_CAW, C_PYTHON, C_JOE, C_MICHELLE, C_DANNY, C_REBECCA, C_CLIFF, C_REF, C_SQUID, C_VANE, C_THIEF, C_MONTE, C_HEATHER, C_DEX, C_ROOKIE, C_COUNT };   // C_ROOKIE: the twelfth roster slot, which has no baked art (the dev kit's art pack supplies it)
 const char *cast_name(int id);
 const void *cast_portrait(int id);
+void cast_set_face(int id, const u16 *face);   // 64x64 RGB555 face wrap (FACE section) for a stock-cast wrestler; call before the first cast_look
 void cast_set_portrait(int id, const u16 *img);   // menu picture from the data block (PORT), instead of the face cropped out of the head texture
 int cast_fin(int id);
 int cast_heel(int id);

@@ -241,10 +241,7 @@ function main(argv) {
     say('roster  ' + names.length + ': ' + names.join(', '));
     say('names   from ' + (wrcf ? 'the ROM WRCF section' : 'the engine stock cast (main.c SLOT / cast.c) - this ROM has no WRCF'));
     if (stock.length !== 12) fail('the engine cast is ' + stock.length + ' wrestlers, not 12');
-    if (!wrcf) say('heads   note: this engine build applies a FACE wrap only through a WRCF record (main.c load_roster calls\n' +
-        '        cast_define with it), and this ROM has no WRCF - the menu pictures land now, the head skins are written\n' +
-        '        but only show on a ROM exported with a roster (point --rom at a studio export, or at one built with\n' +
-        '        kit/nrkit.js buildDSWrestling).');
+    if (!wrcf) say('heads   note: this ROM has no WRCF, so the stock cast is used; the engine applies each FACE wrap to the stock wrestler of that slot (main.c load_roster, cast_set_face). Heads are small on the DS ring camera: check them in a close-up shot.');
 
     if (o.standin) {
         const ins = standin(o.standin, names);

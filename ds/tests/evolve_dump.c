@@ -26,7 +26,7 @@ int main(int argc, char **argv)
     FILE *f = argc > 1 ? fopen(argv[1], "rb") : 0;
     if (f) { n = (int)fread(buf, 1, sizeof buf, f); fclose(f); }
     rc = cell_unpack(&cfg, buf, n);
-    evolve_from_cell(rc == CELL_OK ? &cfg.build : 0, &look);
+    evolve_from_cell(rc == CELL_OK ? &cfg.build : 0, rc == CELL_OK ? cfg.mode : 0, &look);
     (void)sec;
     printf("{\"rc\":%d,\"name\":", rc);
     js(look.name);

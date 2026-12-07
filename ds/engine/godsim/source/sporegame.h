@@ -79,7 +79,7 @@ static void spore_load(void)
 static void spore_begin_from_cell(void)
 {
     SporeLook look;
-    evolve_from_cell(&ccfg.build, &look);
+    evolve_from_cell(&ccfg.build, ccfg.mode, &look);
     if (!spore_havesave) spore_reset(&sworld, &sgame, 0);   /* a Stage II run already in progress keeps its progress */
     spore_carry_look(&sgame, &look);
     spore_havesave = 1;

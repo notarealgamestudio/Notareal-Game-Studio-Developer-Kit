@@ -301,11 +301,33 @@ a foreign kind, an old version, a damaged build and a checksum mismatch, each wi
 
 ### Where the bytes go
 `NRCell.build(project)` writes a `CELL` section (48 bytes: version, part count, colour, pattern, goal,
-canEvolveAt, algae/prey/predator counts, drain x100, 8 part ids, 15-byte name) into an `NRGDATA1` block.
+canEvolveAt, algae/prey/predator counts, drain x100, 8 part ids, 15-byte name, mode in byte 35) into an
+`NRGDATA1` block.
 `NRCell.pack` alone returns just the section. The C side is `engine/godsim/source/cell.c` (no DS headers,
 host-tested): the same table, caps, diet threshold, damage, cooldowns, mutation values, pack/unpack and the
 48-byte save record. `main.c` reads `CELL`, and only when the block has no `GSDT` - so the twelve-era ROM is
 never interpreted as a campaign.
+
+### Three life modes (`cell.c` modes, `cellmodes.h`)
+Stage I is not one game: the mode is chosen in the editor and packed in the CELL section's byte 35, and the DS
+engine now plays all three.
+
+- **CELL** (0): the tide pool above, six levels from the tide pool to the Leviathan.
+- **NUDIBRANCH** (2): same six levels, but every meal is a body plan. Algae grant photosynthesis (energy
+  regenerates), and devouring a fish, crab, starfish, urchin, jelly or giant keeps its ability for the rest of
+  the run: fast fin (+0.24 speed), crab shell (+0.18 armour), starfish regeneration (1 health every 14 frames),
+  urchin spines, jelly shock and giant size. Abilities persist across the six levels and through the workshop,
+  and the body can grow to 26 px, past the cell's cap. They are not in the 48-byte save, so a reboot restarts
+  the body collection; the campaign position is kept.
+- **HUMANOID** (1): one life instead of six levels. Sperm race (eight rivals swim to the egg; touch rivals to
+  absorb their ability), womb (five nutrients), then a 384x288 creature world where food is eaten to grow up.
+  Clearing it shows the ending card and goes straight to the Stage I ending, so the hand-off carries the
+  humanoid's body as a **biped** rather than reading its parts.
+
+The mode's numbers are portable C (`cell_mode_name`, `cell_body_ability`, `cell_abilities_apply`,
+`cell_radius_mode_x10`, `cell_photosynthesis`, `cell_regeneration`, `cell_humanoid_next`), so `test_cell_c.c`
+holds them without a DS. `cell_pack`/`cell_unpack` round-trip the mode, and an old section with a zero byte
+still loads as CELL. The humanoid screens and nudibranch drawing live in `cellmodes.h`/`cellgame.h`.
 
 ### Stages II-V: the evolution campaign (`engine/godsim/source/spore.c`, `kit/nrspore.js`)
 Stages II-V are one `SPOR` section carrying all four stages, read by the same god-sim ROM that plays Stage I.

@@ -368,18 +368,20 @@
        and a body plan read from the parts it grew. Both sides run this mapping, and test_evolution_handoff
        compiles the C one and compares it with this one. */
     C.CELL_BODIES = { brute: ['jaw', 'toxin', 'shock', 'shell', 'spikes'], bird: ['antenna', 'eyespot'] };
-    let CELL_PALETTE = null;
-    try { if (typeof require === 'function') CELL_PALETTE = require('./nrcell.js').PALETTE; } catch (e) { /* the page has NRCell instead */ }
-    C.fromCell = (build, palette) => {
+    let CELL_PALETTE = null, CELL_MODES = null;
+    try { if (typeof require === 'function') { const cell = require('./nrcell.js'); CELL_PALETTE = cell.PALETTE; CELL_MODES = cell.MODE_IDS; } } catch (e) { /* the page has NRCell instead */ }
+    C.fromCell = (build, palette, mode) => {
         const b = build || {};
+        const m = typeof mode === 'number' ? (CELL_MODES || ['cell', 'humanoid', 'nudibranch'])[mode] : mode;
         const parts = (Array.isArray(b.parts) ? b.parts : []).map(p => typeof p === 'string' ? p : p && p.id).filter(Boolean);
         const pal = palette || CELL_PALETTE || (root.NRCell && root.NRCell.PALETTE) || [];
         const rgb = ((pal[+b.color] || pal[0] || { rgb: [214, 232, 220] }).rgb || [214, 232, 220]);
         const hex = '#' + rgb.map(v => Math.max(0, Math.min(255, +v | 0)).toString(16).padStart(2, '0')).join('');
         const has = id => parts.includes(id);
-        const body = C.CELL_BODIES.brute.some(has) ? 'brute' : C.CELL_BODIES.bird.some(has) ? 'bird' : 'quadruped';
+        /* a Stage I HUMANOID run already grew a body: it walks out as a biped */
+        const body = m === 'humanoid' ? 'biped' : C.CELL_BODIES.brute.some(has) ? 'brute' : C.CELL_BODIES.bird.some(has) ? 'bird' : 'quadruped';
         const name = String(b.name || 'YOU').slice(0, C.LIMITS.playerName - 1);
-        return { name, color: hex, body, parts, signature: [name, +b.color || 0, +b.pattern || 0, parts.join('+')].join('|') };
+        return { name, color: hex, body, parts, mode: m || 'cell', signature: [name, +b.color || 0, +b.pattern || 0, parts.join('+'), m || 'cell'].join('|') };
     };
 
     function dstr(v, n) {
@@ -511,7 +513,7 @@
        cell can be carried again without touching the map, contacts or replies. */
     C.carryCell = (project, cell) => {
         const build = cell && cell.build ? cell.build : cell;
-        const look = C.fromCell(build, cell && cell.palette);
+        const look = C.fromCell(build, cell && cell.palette, cell && cell.mode);
         const p = C.project(project), st = p.stages.creature;
         st.playerName = look.name; st.playerColor = look.color; st.playerBody = look.body;
         st.carriedFrom = look.signature;
@@ -522,7 +524,7 @@
     C.carryFromProject = P => {
         const cell = P && P.cell;
         if (!cell || !cell.cleared || !cell.build) return null;
-        const look = C.fromCell(cell.build, cell.palette), prev = P.spore && P.spore.stages && P.spore.stages.creature;
+        const look = C.fromCell(cell.build, cell.palette, cell.mode), prev = P.spore && P.spore.stages && P.spore.stages.creature;
         if (prev && prev.carriedFrom === look.signature) return look;
         C.carryCell(P.spore = C.project(P.spore), cell);
         return look;

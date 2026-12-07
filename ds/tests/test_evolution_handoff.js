@@ -13,9 +13,9 @@ cp.execFileSync('cc', ['-std=c99', '-Wall', '-Wextra', '-Werror', '-I', src,
 cp.execFileSync('cc', ['-std=c99', '-Wall', '-Wextra', '-Werror', '-I', src,
     path.join(src, 'spore.c'), path.join(__dirname, 'spore_dump.c'), '-o', rom]);
 
-function engineLook(build) {
+function engineLook(build, mode) {
     const f = path.join(tmp, 'cell.bin');
-    fs.writeFileSync(f, Buffer.from(Cell.pack({}, build)));
+    fs.writeFileSync(f, Buffer.from(Cell.pack(mode ? { mode } : {}, build)));
     return JSON.parse(cp.execFileSync(exe, [f]).toString());
 }
 function unpackSpore(bytes) {
@@ -46,6 +46,15 @@ ck('a hunter cell becomes a brute', Spore.fromCell(cases[1].build, Cell.PALETTE)
 ck('a grazer with a shell becomes a brute', Spore.fromCell(cases[2].build, Cell.PALETTE).body === 'brute');
 ck('a sensing swimmer becomes a bird', Spore.fromCell(cases[4].build, Cell.PALETTE).body === 'bird');
 ck('a plain swimmer stays a quadruped', Spore.fromCell(cases[6].build, Cell.PALETTE).body === 'quadruped');
+
+/* the humanoid mode already grew a body, and the engine and editor agree on the biped */
+const humanBuild = Cell.defaultBuild('humanoid');
+const jsHuman = Spore.fromCell(humanBuild, Cell.PALETTE, 'humanoid'), engHuman = engineLook(humanBuild, 'humanoid');
+eq(jsHuman.body, 'biped', 'a humanoid clear walks out as a biped');
+eq(engHuman.body, 0, 'the engine unpacks the humanoid body plan');
+eq(engHuman.name, jsHuman.name, 'the humanoid creature name agrees');
+eq(Spore.fromCell(humanBuild, Cell.PALETTE, 1).body, 'biped', 'the numeric mode works too');
+ck('a humanoid is not a brute even with a jaw', Spore.fromCell({ name: 'X', color: 0, parts: [{ id: 'jaw' }] }, Cell.PALETTE, 'humanoid').body === 'biped');
 ck('the name is carried unchanged', Spore.fromCell(cases[2].build, Cell.PALETTE).name === 'STONE GRAZER');
 ck('the palette colour is carried', Spore.fromCell(cases[3].build, Cell.PALETTE).color === '#60d8e2');
 
@@ -75,6 +84,16 @@ eq(P.spore.stages.creature.playerName, 'REEF TOOTH II', 'a rebuilt cell is carri
 const repaired = Spore.project(P.spore).stages.creature;
 eq(repaired.playerName, 'REEF TOOTH II', 'the carried look survives a project repair');
 ck(repaired.carried && repaired.carriedFrom, 'the carry record survives a project repair');
+
+/* a humanoid run carries its biped body into Stage II */
+const H = { cell: { build: humanBuild, mode: 'humanoid', cleared: true } };
+Spore.carryFromProject(H);
+eq(H.spore.stages.creature.playerName, 'HUMAN SPERM', 'the humanoid name is carried');
+eq(H.spore.stages.creature.playerBody, 'biped', 'the humanoid biped is carried');
+fs.writeFileSync(path.join(tmp, 'h.bin'), Buffer.from(Spore.pack(H.spore)));
+const packedH = JSON.parse(cp.execFileSync(rom, [path.join(tmp, 'h.bin')]).toString());
+eq(packedH.stages[0].playerBody, 0, 'the packed humanoid creature starts as a biped');
+eq(packedH.stages[0].player, 'HUMAN SPERM', 'the packed humanoid creature keeps its name');
 
 /* not cleared: nothing moves */
 const Q = { cell: { build: cases[1].build, cleared: false } };

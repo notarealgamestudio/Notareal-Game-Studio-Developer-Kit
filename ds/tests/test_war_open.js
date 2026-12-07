@@ -4,6 +4,8 @@ let ok=0,bad=0;const t=(n,c)=>{c?ok++:(bad++,console.log('FAIL',n))};
 const stub=new Proxy({},{get:(o,k)=>k==='createImageData'?(w,h)=>({data:new Uint8ClampedArray(w*h*4),width:w,height:h}):()=>{}, set:()=>true});
 const g=A.create('warfare3d',{},{seed:3}),s=g.s;
 const tick=(k,n)=>{for(let i=0;i<n;i++)g.step(k)};
+// deploy the weapon rack the mission opens on (the default loadout)
+g.step({z:true});
 t('map is wide',s.en.length>=26&&g.s.jeep);
 tick({},5);g.draw(stub);
 tick({v:true},2);tick({},2);t('v toggles third person',s.tp===true);g.draw(stub);

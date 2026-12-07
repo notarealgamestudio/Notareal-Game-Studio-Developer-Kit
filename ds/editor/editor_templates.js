@@ -30,6 +30,14 @@ function templatesTab(main) {
     box.append(grid); main.append(box);
 }
 /* ------------------------------------------------------------------ Arcade tab */
+/* the shared Cast feeds the 3D warfare game: every character travels with the project as plain look numbers */
+function syncWarfareCast(A) {
+    if (!A || A.mode !== 'warfare3d') return;
+    A.cfg = A.cfg || {};
+    const C = (P.cast || []).filter(c => !c.games || c.games.warfare !== false);   /* read-only: rendering the tab must not create or dirty the project's cast */
+    A.cfg.cast = C.map(c => ({ name: c.name, sex: c.sex, skin: c.skin, hair: c.hair, hairc: c.hairc, eyes: c.eyes, beard: c.beard, top: c.top, pants: c.pants, boots: c.boots, height: c.height, build: c.build }));
+    if (!C.length) { A.cfg.player = -1; } else if (A.cfg.player == null || A.cfg.player >= C.length) A.cfg.player = 0;
+}
 function arcadeTab(main) {
     if (P && NRTemplates && NRTemplates.repair && NRTemplates.repair(P)) dirty = true;
     const box = el('div', { class: 'pane' });     box.append(el('h2', {}, '🕹 Arcade games'), el('p', { class: 'hint' }, Object.keys(NRArcade.MODES).length + ' playable games: Nova Run (the four-stage Gradius-style campaign) and endless shoot-em-ups, Money Stackaz falling blocks, breakout, racing, first-person shooter, beat-em-up, memory, town builder, hoops, baseball, rail shooter, arcade room, claw machine, air hockey and a colouring book. Change the numbers and colours, press Play, then export a page that plays offline with an Xbox controller.'));
@@ -37,6 +45,7 @@ function arcadeTab(main) {
     if (!P.arcade) { box.append(el('div', { class: 'cards' }, ...Object.entries(NRArcade.MODES).map(([k, m]) => el('div', { class: 'card' }, el('b', {}, m.name), el('small', {}, m.controls), el('button', { class: 'go', onclick: () => { P.arcade = { mode: k, cfg: Object.assign({}, NRArcade.DEFAULTS[k]) }; dirty = true; renderAll(); } }, 'Start')))));
         main.append(box); return; }
     const A = P.arcade, def = NRArcade.DEFAULTS[A.mode], fields = el('div', { class: 'row wrap' });
+    syncWarfareCast(A);
     box.append(el('div', { class: 'row wrap' }, el('label', {}, 'Game ', el('select', { onchange: e => { const old = A.cfg; A.mode = e.target.value; A.cfg = Object.assign({}, NRArcade.DEFAULTS[A.mode], { title: old.title, color: old.color, color2: old.color2 }); dirty = true; renderAll(); } }, ...Object.entries(NRArcade.MODES).map(([k, m]) => el('option', Object.assign({ value: k }, A.mode === k ? { selected: '' } : {}), m.name)))), el('small', {}, NRArcade.MODES[A.mode].controls)));
     { const e3 = { warfare3d: 'warfare', sandbox3d: 'sandbox', side3d: 'sandbox', store3d: 'store', rpg3d: 'rpg', skate: 'skate', frontier3d: 'frontier' }[A.mode]; if (e3) box.append(packPicker3d(e3));
         /* every 3D engine that draws characters gets the character/object builder and the map one click away */
@@ -59,11 +68,59 @@ function arcadeTab(main) {
             el('div', { class: 'row wrap' }, col('wall', 'Wall'), col('floor', 'Floor'), col('trim', 'Gold trim'), col('accent', 'Glow'), col('accent2', 'Second glow'), col('halo', 'Halo'), col('wing', 'Wings'), col('aura', 'Aura')),
             el('p', { class: 'hint' }, 'Every number and colour here is a live scene setting: it is saved with the project, used by Play and by the PC / Xbox export. The DS / N64 / PlayStation life-sim ROMs are not built yet, so there is no cartridge art to redraw.')));
     }
-    for (const [k, v] of Object.entries(def)) { if (k === 'enemyTypes' || k === 'celestial' || k === 'perks') continue; const cur = A.cfg[k] == null ? v : A.cfg[k];
+    for (const [k, v] of Object.entries(def)) { if (k === 'enemyTypes' || k === 'celestial' || k === 'perks' || k === 'loadout' || k === 'rack') continue; const cur = A.cfg[k] == null ? v : A.cfg[k];
         fields.append(el('label', {}, k === 'color' ? 'Main colour ' : k === 'color2' ? 'Second colour ' : k.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase()) + ' ',
             k === 'ability' ? el('select', { onchange: e => { A.cfg.ability = e.target.value; dirty = true; renderAll(); } }, ...NRArcade.ABILITIES.map(a => { const o = el('option', { value: a.id }, a.name); if (String(A.cfg.ability || NRArcade.DEFAULTS.military.ability) === a.id) o.selected = true; return o; })) :
             k === 'killstreaks' ? el('input', { type: 'checkbox', checked: !!cur, onchange: e => { A.cfg.killstreaks = e.target.checked ? 1 : 0; dirty = true; } }) :
             k === 'sport' ? el('select', { onchange: e => { A.cfg.sport = e.target.value; dirty = true; renderAll(); } }, ...['skate', 'snow', 'bmx'].map(s => { const o = el('option', { value: s }, { skate: 'Skateboard', snow: 'Snowboard', bmx: 'BMX' }[s]); if ((A.cfg.sport || 'skate') === s) o.selected = true; return o; })) : typeof v === 'number' ? el('input', { type: 'number', value: cur, style: 'width:70px', onchange: e => { A.cfg[k] = +e.target.value; dirty = true; } }) : /^#/.test(v) ? el('input', { type: 'color', value: cur, onchange: e => { A.cfg[k] = e.target.value; dirty = true; } }) : el('input', { value: cur, onchange: e => { A.cfg[k] = e.target.value; dirty = true; } }))); }
+    if (A.mode === 'warfare3d' && NRArcade.WAR_WEAPONS) {   /* the pre-mission weapon rack: the two weapons a mission starts with */
+        const list = Object.keys(NRArcade.WAR_WEAPONS).map(id => ({ id, name: NRArcade.WAR_WEAPONS[id].name }));
+        const slots = NRArcade.WARFARE_SLOTS, picks = NRArcade.warfareLoadoutFor(A.cfg);
+        A.cfg.loadout = picks;
+        const panel = el('div', { class: 'gfxpanel' }, el('b', {}, '🔫 Weapon rack and loadout (3D warfare)'),
+            el('p', { class: 'hint' }, 'Choose the two weapons the 3D mission starts with (all four are in the rack). Dropped weapons and ammo pickups still work in the field; this one continuous battle has no between-mission unlocks.'),
+            el('label', {}, el('input', { type: 'checkbox', ...(A.cfg.rack !== false ? { checked: '' } : {}), onchange: e => { A.cfg.rack = !!e.target.checked; dirty = true; renderAll(); } }), ' Show the weapon rack before the mission'));
+        for (const w of list) {
+            const on = picks.includes(w.id);
+            panel.append(el('label', { style: 'display:block' }, el('input', { type: 'checkbox', ...(on ? { checked: '' } : {}), onchange: e => {
+                let ids = picks.slice();
+                if (e.target.checked) { if (ids.length >= slots) ids.shift(); ids.push(w.id); }
+                else ids = ids.filter(id => id !== w.id);
+                A.cfg.loadout = ids.length ? ids : [w.id];
+                dirty = true; renderAll();
+            } }), ' ' + w.name));
+        }
+        panel.append(el('p', { class: 'hint' }, 'Two slots; a weapon replaced in the field does not change this choice.'));
+        box.append(panel);
+    }
+    if (A.mode === 'warfare3d' && NRArcade.WAR_WEAPONS) {   /* characters, weapons, enemies and squads: the 3D game's own editable data */
+        const C = A.cfg.cast || [], W0 = NRArcade.WAR_WEAPONS, E0 = NRArcade.WAR_ENEMIES, SQ = NRArcade.WAR_SQUADS || [];
+        const panel = el('div', { class: 'gfxpanel' }, el('b', {}, '🎭 Characters and elements (3D warfare)'),
+            el('p', { class: 'hint' }, 'Choose who you play and how each enemy type looks from the shared Cast (face, hair, body and clothes are edited there; photo face wraps stay a wrestling-ROM feature, the 3D game draws the generated face). The weapon and enemy numbers and the squads below belong to this game; Reset puts the built-in game back. Main colour is the sky, second colour is the HUD accent.'),
+            el('div', { class: 'row wrap' }, el('label', {}, 'Player ', el('select', { onchange: e => { A.cfg.player = +e.target.value; dirty = true; renderAll(); } }, ...[['-1', 'Default soldier'], ...C.map((c, i) => [String(i), c.name || 'Character ' + (i + 1)])].map(([v, n]) => { const o = el('option', { value: v }, n); if ((A.cfg.player == null ? -1 : A.cfg.player) === +v) o.selected = true; return o; }))),
+                el('button', { class: 'alt', onclick: () => { tab = 'chars'; renderAll(); } }, '✏ Edit the cast…'), !C.length ? el('small', {}, 'No cast characters yet: add one in the Characters tab, or play the default soldier.') : ''));
+        const pick = (type, label) => { A.cfg.enemyLooks = A.cfg.enemyLooks || {}; const cur = A.cfg.enemyLooks[type] == null ? -1 : A.cfg.enemyLooks[type] | 0;
+            return el('label', {}, label + ' ', el('select', { onchange: e => { A.cfg.enemyLooks[type] = +e.target.value < 0 ? undefined : +e.target.value; dirty = true; renderAll(); } }, ...[['-1', 'Type look'], ...C.map((c, i) => [String(i), c.name || 'Character ' + (i + 1)])].map(([v, n]) => { const o = el('option', { value: v }, n); if (cur === +v) o.selected = true; return o; }))); };
+        panel.append(el('div', { class: 'row wrap' }, el('b', {}, 'Enemy looks: '), pick('grunt', 'Scrapper'), pick('warden', 'Warden'), pick('hawk', 'Hawk')));
+        A.cfg.weapons = A.cfg.weapons || {};
+        panel.append(el('b', {}, '🔫 Weapon table'), el('p', { class: 'hint' }, 'The rack, pickups and HUD read these numbers. Reset restores the built-in values.'));
+        for (const id of Object.keys(W0)) { const base = W0[id], ov = A.cfg.weapons[id] || {}, setW = (k, v) => { A.cfg.weapons[id] = Object.assign({}, A.cfg.weapons[id] || {}, { [k]: v }); dirty = true; };
+            panel.append(el('div', { class: 'row wrap' }, el('label', {}, el('input', { value: ov.name == null ? base.name : ov.name, style: 'width:112px', onchange: e => setW('name', e.target.value) })),
+                ...[['dmg', 'DMG'], ['mag', 'MAG'], ['reserve', 'RES'], ['rate', 'RATE'], ['reload', 'RELOAD'], ['spread', 'SPREAD'], ['pellets', 'PELLETS'], ['zoom', 'ZOOM']].map(([k, lab]) => el('label', {}, lab + ' ', el('input', { type: 'number', step: 'any', value: ov[k] == null ? base[k] : ov[k], style: 'width:58px', onchange: e => setW(k, +e.target.value) }))))); }
+        panel.append(el('button', { class: 'alt', onclick: () => { delete A.cfg.weapons; dirty = true; renderAll(); } }, 'Reset weapon table'));
+        A.cfg.enemies = A.cfg.enemies || {};
+        panel.append(el('b', {}, '🎯 Enemy table'), el('p', { class: 'hint' }, 'Every number the enemy brain uses: health, shields, speed, damage, score, burst length, accuracy, cooldown and size. Names show in this editor only; the tactics themselves stay built-in.'));
+        for (const id of Object.keys(E0)) { const base = E0[id], ov = A.cfg.enemies[id] || {}, setE = (k, v) => { A.cfg.enemies[id] = Object.assign({}, A.cfg.enemies[id] || {}, { [k]: v }); dirty = true; };
+            panel.append(el('div', { class: 'row wrap' }, el('label', {}, el('input', { value: ov.name == null ? base.name : ov.name, style: 'width:92px', onchange: e => setE('name', e.target.value) })),
+                ...[['hp', 'HP'], ['sh', 'SHIELD'], ['spd', 'SPEED'], ['dmg', 'DMG'], ['score', 'SCORE'], ['burst', 'BURST'], ['acc', 'ACC'], ['cd', 'COOLDOWN'], ['scale', 'SIZE']].map(([k, lab]) => el('label', {}, lab + ' ', el('input', { type: 'number', step: 'any', value: ov[k] == null ? base[k] : ov[k], style: 'width:58px', onchange: e => setE(k, +e.target.value) }))))); }
+        panel.append(el('button', { class: 'alt', onclick: () => { delete A.cfg.enemies; dirty = true; renderAll(); } }, 'Reset enemy table'));
+        A.cfg.squads = A.cfg.squads || {};
+        panel.append(el('b', {}, '🗺 Squads'), el('p', { class: 'hint' }, 'Untick a squad to leave it out of this project\'s battle; objectives count the units that are still there.'));
+        const sqWrap = el('div', { class: 'row wrap' });
+        for (const q of SQ) { const on = A.cfg.squads[q.name] !== false; sqWrap.append(el('label', {}, el('input', { type: 'checkbox', ...(on ? { checked: '' } : {}), onchange: e => { A.cfg.squads[q.name] = e.target.checked; dirty = true; } }), ' ' + q.name)); }
+        panel.append(sqWrap, el('button', { class: 'alt', onclick: () => { delete A.cfg.squads; dirty = true; renderAll(); } }, 'Reset squads'));
+        box.append(panel);
+    }
     const songSel = (key, label, dflt) => el('label', {}, label + ' ', el('select', { onchange: e => { A.cfg[key] = +e.target.value; dirty = true; } }, ...[['0', '(none)'], ...(P.songs || []).slice(0, 8).map((s, i) => [String(i + 1), s.name || 'Song ' + (i + 1)])].map(([v, n]) => { const o = el('option', { value: v }, n); if (String(A.cfg[key] == null ? dflt : A.cfg[key]) === v) o.selected = true; return o; })));
     if (A.mode === 'gradius') fields.append(el('label', {}, 'Campaign ', el('strong', {}, 'Nova Run: four stages, carrier power-ups, a boss at the end of each')));
     else if (A.mode === 'shmup') fields.append(el('label', {}, 'Campaign ', el('select', { onchange: e => { A.cfg.campaign = e.target.value; dirty = true; } }, ...[['', 'Endless waves'], ['gradius', 'four-stage campaign: 4 stages, carrier power-ups']].map(([v, n]) => { const o = el('option', { value: v }, n); if (String(A.cfg.campaign || '') === v) o.selected = true; return o; }))));
@@ -140,6 +197,7 @@ function arcadeTab(main) {
     main.append(box);
 }
 async function playArcade() {
+    syncWarfareCast(P.arcade);
     return playArcadeGame();
 }
 async function exportBasketSnes() {
@@ -184,7 +242,7 @@ async function exportArcadeSoft(conArg) {
 }
 async function exportArcade(why) {
     why = typeof why === 'string' ? why : '';
-    try { if (P.arcade && (P.arcade.mode === 'sandbox3d' || P.arcade.mode === 'side3d')) { const pl = await level3dPayload(); if (pl.level3d.objs.length) { P.arcade.cfg.level3d = pl.level3d; P.arcade.cfg.facades = pl.facades; P.arcade.cfg.cloth = pl.cloth; P.arcade.cfg.faces = pl.faces; P.arcade.cfg.posters = pl.posters; } P.arcade.cfg.heroStyle = pl.heroStyle || P.arcade.cfg.heroStyle; }
+    try { syncWarfareCast(P.arcade); if (P.arcade && (P.arcade.mode === 'sandbox3d' || P.arcade.mode === 'side3d')) { const pl = await level3dPayload(); if (pl.level3d.objs.length) { P.arcade.cfg.level3d = pl.level3d; P.arcade.cfg.facades = pl.facades; P.arcade.cfg.cloth = pl.cloth; P.arcade.cfg.faces = pl.faces; P.arcade.cfg.posters = pl.posters; } P.arcade.cfg.heroStyle = pl.heroStyle || P.arcade.cfg.heroStyle; }
         const html = NRPc.arcadeHTML(P, { sources: effectiveSources(), assets: assetsDataUrls() }); await download(((P.arcade.cfg.title || 'arcade').replace(/[^a-z0-9]+/gi, '_').toLowerCase()) + '.html', html, 'text/html'); notify('Saved. Double-click the file to play it offline in Edge or Chrome (Xbox controller works).' + (why ? ' ' + why : '')); } catch (e) { notify('Could not export: ' + e.message); }
 }
 /* ------------------------------------------------------------------ Make me a game */

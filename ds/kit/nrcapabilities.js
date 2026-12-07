@@ -46,6 +46,8 @@
         { id: 'cruise', label: 'Cruise 64: cars, stages, the race story and the N64 ROM export', tab: 'cruise', fn: 'cruiseTab', ai: ['cruise_content', 'cruise_set', 'cruise_build'] },
         { id: 'snescircuit', label: 'SNES kart circuit designer (draw the real Mode 7 track)', tab: 'level3d', fn: 'snesCircuitPanel', ai: ['snes_circuit'] },
         { id: 'arcade', label: 'Minigames and their content designers', tab: 'arcade', fn: 'arcadeTab', ai: ['set_arcade', 'get_design', 'set_design', 'add_design_item', 'remove_design_item'] },
+        { id: 'war_loadout', label: '3D warfare: weapon rack and the two-weapon loadout', tab: 'arcade', fn: 'arcadeTab', ai: ['project_get', 'project_set'] },
+        { id: 'war_edit', label: '3D warfare: characters from the cast, weapons, enemies, squads and colours', tab: 'arcade', fn: 'arcadeTab', ai: ['project_get', 'project_set'] },
         { id: 'sigil', label: 'Sigil Studio + The Hollow 3D world: areas, rivals, sigils, rack', tab: 'sigil', fn: 'sigilTab', ai: ['project_set', 'hollow_content', 'hollow_set', 'hollow_world'] },
         { id: 'bracelet', label: 'Friendship Town 3D world + bead bench: districts, people, shops, events', tab: 'bracelet', fn: 'braceletTab', ai: ['project_set', 'bracelet_data', 'bracelet_set', 'town_content', 'town_set', 'town_world'] },
         { id: 'godsim', label: 'Cosmos Keeper: stages, upgrades, traits', tab: 'godsim', fn: 'godsimTab', ai: ['project_set'] },

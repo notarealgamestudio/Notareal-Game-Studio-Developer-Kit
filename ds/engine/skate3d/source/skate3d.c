@@ -1373,7 +1373,10 @@ static int skate_game(void)
     load_park();
     build_park();
     set_sk_look();
-    { int pool = mus_count() - 2; if (pool < 1) pool = 1; mus_play(2 + ((CAMP_N ? CAMP_I : CF.park) % pool)); }          /* each level has its own song; with fewer songs than levels they wrap */
+    {   /* THPS-style soundtrack: the level songs (MUSC 2..n) play one after another; each run starts on the next one, so every song gets heard */
+        static int next_song = -1; int pool = mus_count() - 2; if (pool < 1) pool = 1;
+        if (next_song < 0) next_song = (CAMP_N ? CAMP_I : CF.park) % pool;
+        mus_playlist(2, pool); mus_play(2 + next_song % pool); next_song = (next_song + 1) % pool; }          /* each level has its own song; with fewer songs than levels they wrap */
     sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
     score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = free_mode ? 99 * 3600 : CF.seconds * 60; best_combo = best_grind = best_manual = best_spin = gframes = mframes = 0; goal_done[0] = goal_done[1] = goal_done[2] = 0; special_on = 0;
     pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0; rev_t = bank_t = stall_t = vturn_done = 0;

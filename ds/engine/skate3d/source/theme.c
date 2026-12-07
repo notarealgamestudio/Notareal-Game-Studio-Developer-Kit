@@ -159,7 +159,7 @@ static void play_step(const Theme *t, int s)
 extern const unsigned char nr_gamedata[];
 static const u8 *mus_head, *mus_p;
 static u32 mus_left, mus_frames, mus_t, mus_next, mus_evn;
-static int mus_on, mus_song = -1;
+static int mus_on, mus_song = -1, mus_list0 = -1, mus_listn, mus_adv;   /* playlist: songs [list0, list0+listn) play one after another */
 static const u8 *mus_find(int song, u32 *evn, u32 *frames)
 {
     const u8 *g = nr_gamedata; u32 used = g[12] | g[13] << 8 | g[14] << 16 | g[15] << 24;
@@ -217,11 +217,13 @@ static u32 mus_clock(void)
     u32 lo = TIMER_DATA(0), hi = TIMER_DATA(1); if (TIMER_DATA(0) < lo) { lo = TIMER_DATA(0); hi = TIMER_DATA(1); }
     return (u32)(((unsigned long long)((hi << 16) | lo) * 60u) / 32728u);
 }
+void mus_playlist(int first, int count) { mus_list0 = count > 0 ? first : -1; mus_listn = count; }
 void mus_tick(void)
 {
     u32 now = mus_clock(), steps = now - mus_last; if (steps > 6) steps = 6; mus_last = now;
     if (!steps) return;
     for (u32 k = 0; k < steps; k++) mus_step();
+    if (mus_adv) { int s = mus_song; mus_adv = 0; mus_play(mus_list0 + ((s - mus_list0 + 1) % mus_listn)); }   /* the next song on the soundtrack */
 }
 static void mus_step(void)
 {
@@ -236,7 +238,10 @@ static void mus_step(void)
         else if (v >= 4 && v <= 6) mus_note(v, note, vel, dur);
         if (--mus_left) mus_next += mus_dt();
     }
-    if (++mus_t >= mus_frames) { mus_p = mus_head; mus_left = mus_evn; mus_t = 0; mus_next = mus_dt(); }   /* loop */
+    if (++mus_t >= mus_frames) {
+        if (mus_list0 >= 0 && mus_listn > 1 && mus_song >= mus_list0 && mus_song < mus_list0 + mus_listn) { mus_adv = 1; mus_on = 0; return; }
+        mus_p = mus_head; mus_left = mus_evn; mus_t = 0; mus_next = mus_dt();   /* loop */
+    }
 }
 
 void seq_start(const Theme *t) { cur = t; playing = 1; step = 15; acc = 899; bar = -1; prog = NULL; swing = 0; chord_root = 0; }

@@ -94,8 +94,17 @@
         const b = new Uint8Array(8 + out.length), dv = new DataView(b.buffer); dv.setUint32(0, s.ev.length, true); dv.setUint32(4, s.frames, true); b.set(out, 8); return b;
     };
     /* songs: array of Uint8Array (MIDI files); returns the MUSC section payload */
+    /* share `total` bytes between songs: short songs keep all they need, the rest is split evenly among the long ones */
+    M.fitBudgets = (files, total, maxSec) => {
+        const need = files.map(f => M.encodeSong(M.events(M.parse(f), { budget: 1 << 20, maxSec: maxSec || 120 })).length + 8);
+        const out = need.map(() => 0); let left = total, open = need.map((_, i) => i);
+        while (open.length) { const share = Math.floor(left / open.length), fit = open.filter(i => need[i] <= share);
+            if (!fit.length) { open.forEach(i => out[i] = share); break; }
+            fit.forEach(i => { out[i] = need[i]; left -= need[i]; }); open = open.filter(i => need[i] > share); }
+        return out;
+    };
     M.musc = (files, opt) => {
-        const per = (opt && opt.perSong) || Math.floor(((opt && opt.total) || 40000) / files.length), songs = files.map(f => M.encodeSong(M.events(M.parse(f), { budget: per, maxSec: (opt && opt.maxSec) || 120 })));
+        const per = (opt && opt.perSong) || Math.floor(((opt && opt.total) || 40000) / files.length), songs = files.map((f, i) => M.encodeSong(M.events(M.parse(f), { budget: (opt && opt.budgets && opt.budgets[i]) || per, maxSec: (opt && opt.maxSec) || 120 })));
         let off = 4 + files.length * 8, total = off; for (const s of songs) total += (s.length + 3) & ~3;
         const out = new Uint8Array(total), dv = new DataView(out.buffer); out[0] = files.length; let o = off;
         songs.forEach((s, i) => { dv.setUint32(4 + i * 8, o, true); dv.setUint32(8 + i * 8, s.length, true); out.set(s, o); o += (s.length + 3) & ~3; });

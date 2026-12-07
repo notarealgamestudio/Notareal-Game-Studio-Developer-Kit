@@ -138,6 +138,7 @@ void mus_play(int song);   // MIDI song from the game's MUSC section (no-op if t
 void mus_stop(void);
 void mus_tick(void);   // once per drawn frame
 int mus_count(void);
+void mus_playlist(int first, int count);   // songs first..first+count-1 follow each other instead of looping
 int seq_tick(void);
 int seq_step(void);
 int theme_used(const Theme *t);

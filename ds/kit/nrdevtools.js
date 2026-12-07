@@ -536,6 +536,27 @@
         if (a.game) { const r = J.recipes[String(a.game)]; return r ? ok(a.game + ': ' + r.keys + ' for ' + r.frames + ' frames reaches ' + r.reaches + '.', r) : no('No recipe "' + a.game + '". Known: ' + Object.keys(J.recipes).join(', ')); }
         return ok(Object.keys(J.recipes).length + ' recipes: ' + Object.keys(J.recipes).join(', '), J.recipes);
     });
+    /* plan_search: the per-game polish plans (docs/plans/*.md) as retrievable facts, chunked by heading. */
+    def('plan_search', 'Search the per-game plans and the owner\'s exact wishes (docs/plans/*.md and docs/PLAN_IMPROVEMENTS*.md), chunked by heading. Give words (a game, a defect, a feature) to get the matching sections; with no words it lists the plans. Use it before working on a game so you start from what the owner asked and what is known broken.', { query: 'words, e.g. "get away drivers respawn" or "roster"', plan: 'optional plan file prefix, e.g. 03 or 07_BMAC', limit: 'max sections (default 4)' }, '{ok, hits[{plan, heading, text}]}', 'read', a => {
+        const fs = node('fs'), path = node('path'), D = path.join(__dirname, '..', 'docs'), PD = path.join(D, 'plans');
+        let files = []; try { files = fs.readdirSync(PD).filter(f => /\.md$/.test(f)).map(f => path.join(PD, f)); } catch (e) { return no('docs/plans is missing.'); }
+        try { files = files.concat(fs.readdirSync(D).filter(f => /^PLAN_IMPROVEMENTS.*\.md$/.test(f)).map(f => path.join(D, f))); } catch (e) { /* none */ }
+        if (a.plan) files = files.filter(f => path.basename(f).toLowerCase().startsWith(String(a.plan).toLowerCase()));
+        const q = String(a.query || '').toLowerCase().split(/\W+/).filter(w => w.length > 2);
+        if (!q.length) return ok(files.length + ' plans: ' + files.map(f => path.basename(f)).join(', '), { plans: files.map(f => path.basename(f)) });
+        const hits = [];
+        for (const f of files) {
+            const parts = fs.readFileSync(f, 'utf8').split(/^(?=#{1,3} )/m);
+            for (const t of parts) {
+                const head = (t.match(/^#{1,3} (.*)/) || [, ''])[1], low = (path.basename(f) + ' ' + t).toLowerCase();
+                let sc = 0; for (const w of q) { if (low.includes(w)) sc += Math.min(4, low.split(w).length - 1) + (head.toLowerCase().includes(w) ? 2 : 0); }
+                if (sc) hits.push({ sc: sc / q.length, plan: path.basename(f), heading: head, text: t.trim().slice(0, 3500) });
+            }
+        }
+        hits.sort((x, y) => y.sc - x.sc);
+        const out = hits.slice(0, Math.max(1, Math.min(8, +a.limit || 4))).map(h => ({ plan: h.plan, heading: h.heading, text: h.text }));
+        return out.length ? ok(out.length + ' section(s): ' + out.map(h => h.plan + ' > ' + h.heading).join('; '), out) : no('No plan section mentions "' + a.query + '". Try other words or call with no query to list the plans.');
+    });
     def('engine_manifest', 'Show one engine manifest (capabilities, sources, ROM, licence, tests).', { id: 'engine id, e.g. ds/arcade' }, '{ok, manifest}', 'read', a => { const m = ENG().get(a.id); return m ? ok(m.engine_id + ': ' + m.name, m) : no('No engine "' + a.id + '". Known: ' + ENG().list().map(x => x.engine_id).join(', ')); });
     def('engine_search', 'Find engines by capability, platform or name.', { query: 'words, e.g. "3d", "music", "nds"' }, '{ok, engines[]}', 'read', a => { const l = ENG().search(a.query); return ok(l.length + ' engine(s) match "' + a.query + '"', l.map(m => ({ id: m.engine_id, name: m.name, caps: m.capabilities }))); });
     def('engine_fork', 'Copy an engine\'s sources into a new project folder (build output and ROMs are skipped) and write ENGINE.json.', { id: 'engine id', dest: 'empty destination folder' }, '{ok, dir, files}', 'workspace', a => { const r = ENG().fork(a.id, a.dest); return { ok: r.ok, msg: r.msg, data: r }; });

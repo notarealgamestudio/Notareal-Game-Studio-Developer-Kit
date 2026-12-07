@@ -106,6 +106,9 @@ t('doctor reports every dependency', !!doc.capabilities && !!doc.detect && Array
   let r = Dev.run('play_recipes', {}, {}); t('play_recipes lists the shipped recipes', r.ok && Object.keys(r.data).length >= 4);
   r = Dev.run('play_recipes', { game: 'get_away_drivers' }, {}); t('play_recipes gives the Get Away Drivers keys', r.ok && /A/.test(r.data.keys) && fs.existsSync(path.join(__dirname, '..', r.data.rom)));
   r = Dev.run('play_recipes', { game: 'nope' }, {}); t('play_recipes names the known games when asked for a wrong one', !r.ok && /get_away_drivers/.test(r.msg));
+  r = Dev.run('plan_search', {}, {}); t('plan_search lists the plans', r.ok && r.data.plans.length >= 10);
+  r = Dev.run('plan_search', { query: 'invented wrestler names roster' }, {}); t('plan_search finds the Squared Circle roster section', r.ok && /03_/.test(r.data[0].plan));
+  r = Dev.run('plan_search', { query: 'zzzqqq' }, {}); t('plan_search says when nothing matches', !r.ok);
   r = Dev.run('save_version', { message: '' }, {}); t('save_version needs a message', !r.ok);
   r = Dev.run('engine_ship', { engine: 'nope/none' }, {}); t('engine_ship passes the build refusal through', !r.ok);
 }

@@ -32,6 +32,10 @@ enum { CT_ROAD, CT_WALK, CT_BLOCK, CT_PARK, CT_LOT, CT_WATER, CT_GRASS };
 #define MAX_TYPES 6
 #define MAX_JOBS 10
 #define MAX_STREETS 10
+#define MAX_CAST 12            /* people records in the game data */
+#define CAST_LINE 27           /* one line of dialogue per person */
+#define MAX_TRACKS 6           /* car-radio tracks in the story section */
+#define PED_MAX 16             /* people slots allocated; how many walk is a rule */
 #define TRAFFIC_MAX 20         /* traffic slots allocated; how many drive is a rule */
 #define ENEMY_MAX 20           /* crew slots allocated; how many exist is a rule */
 #define RICH_LINE 40           /* story line record */
@@ -47,9 +51,12 @@ typedef struct { char name[RICH_TEXT]; float vtop, accel, brake, grip, amax, ste
 typedef struct { char name[RICH_TEXT]; float dmg; int rate, mag, reserve; float spread; int pellets; float range; int autofire, reload; } WeaponDef;
 typedef struct { char name[RICH_TEXT]; int hp; float speed, range; int rate, dmg, pellets; float acc, scale; int gun; int body[3], pants[3], skin[3], hair[3]; } EType;
 /* kind: JOB_GETAWAY (collect the crew, then the drop) or JOB_SHAKEDOWN (start hot, cool the heat to win) */
-typedef struct { char name[RICH_TEXT]; int px, pz, dx, dz, enemies, seconds, kind; } JobDef;
+typedef struct { char name[RICH_TEXT]; int px, pz, dx, dz, enemies, seconds, kind, contact; } JobDef;
 enum { JOB_GETAWAY, JOB_SHAKEDOWN };
 typedef struct { int body[3], stripe[3], light[3]; } PoliceDef;
+/* a person from the studio's own games: four colours, whether they walk the street, and the one line they say */
+typedef struct { char name[RICH_TEXT]; int body[3], pants[3], skin[3], hair[3]; int role; char line[CAST_LINE]; } CastDef;
+enum { CAST_CROWD, CAST_CREW };
 typedef struct {
     int sky0[3], sky1[3], fog[3], road[3], walkA[3], walkB[3], grass[3], water[3], lane[3];
     float fogk;
@@ -63,6 +70,10 @@ static EType ETYPES[MAX_TYPES]; static int CREW_COUNT;
 static JobDef JOBS[MAX_JOBS]; static int JOB_COUNT;
 static LookDef LOOK;
 static PoliceDef POLICE;
+static CastDef YOU;                          /* the driver you play */
+static CastDef CAST[MAX_CAST]; static int CAST_COUNT;
+static char RADIO_STATION[RICH_TEXT + 8];
+static char RADIO_TRACKS[MAX_TRACKS][RICH_LINE]; static int TRACK_COUNT;
 static char STREET_EW[MAX_STREETS][RICH_TEXT], STREET_NS[MAX_STREETS][RICH_TEXT]; static int STREET_COUNT;
 static char RICH_TITLE[RICH_TEXT + 8];
 
@@ -119,6 +130,16 @@ static float RUL[64];
 #define R_BUST_TIME     RUL[42]
 #define R_BUST_DIST     RUL[43]
 #define R_HEAT_START    RUL[44]
+/* the street: the crowd walking the sidewalks, and the wanted stars */
+#define R_PED_N         RUL[45]
+#define R_PED_SPEED     RUL[46]
+#define R_PED_HEAT      RUL[47]
+#define R_STAR_HEAT     RUL[48]
+/* corners and traffic: how often the crowd turns a corner, how far down the street they look for a gap, and how
+ * long they will stand at a kerb before crossing anyway */
+#define R_PED_TURN      RUL[49]
+#define R_PED_GAP       RUL[50]
+#define R_PED_WAIT      RUL[51]
 
 /* the names the game code was written against, now read from the loaded tables */
 #define NDISTRICTS  DIST_COUNT

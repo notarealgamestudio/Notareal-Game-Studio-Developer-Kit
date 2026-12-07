@@ -20,8 +20,14 @@ function richmondCfg() {
     D.weapons = (D.weapons || []).slice(0, C.MAX_WEAPONS);
     D.types = (D.types || []).slice(0, C.MAX_TYPES);
     D.jobs = (D.jobs || []).slice(0, C.MAX_JOBS);
-    D.jobs.forEach(j => { if (j.type == null) j.type = 0; });
+    D.jobs.forEach(j => { if (j.type == null) j.type = 0; if (j.contact == null) j.contact = 0; });
     if (!D.police) D.police = JSON.parse(JSON.stringify(C.POLICE));
+    if (!D.you) D.you = JSON.parse(JSON.stringify(C.YOU));
+    if (!Array.isArray(D.cast) || !D.cast.length) D.cast = JSON.parse(JSON.stringify(C.CAST));
+    D.cast = D.cast.slice(0, C.MAX_CAST);
+    D.cast.forEach(c => { if (c.role == null) c.role = 0; if (c.line == null) c.line = ''; });
+    if (!D.story.station) D.story.station = C.STORY.station;
+    if (!Array.isArray(D.story.tracks)) D.story.tracks = (C.STORY.tracks || []).slice();
     D.streetEW = (D.streetEW || C.STREET_EW).slice(0, C.MAX_STREETS);
     D.streetNS = (D.streetNS || C.STREET_NS).slice(0, C.MAX_STREETS);
     if (!D.car) D.car = JSON.parse(JSON.stringify(C.CAR));
@@ -94,7 +100,7 @@ function richmondTab(main) {
     }
 
     box.append(el('h2', {}, 'Richmond 64'),
-        el('p', { class: 'hint' }, 'A true-3D N64 getaway game: 1 km of Richmond, Kentucky, one car, ' + D.jobs.length + ' timed runs, five guns, crews that shoot back and a police force that reacts to speeding and bodies. ' +
+        el('p', { class: 'hint' }, 'A true-3D N64 getaway game: 1 km of Richmond, Kentucky, one car, ' + D.jobs.length + ' timed runs, five guns, crews that shoot back, a police force that reacts to speeding and bodies, and a street full of people from the studio\'s other games. ' +
             'Everything on this tab is stored in your project and packed into the game and the export patches it into the studio\'s Richmond 64 ROM. ' +
             'The map below is the city the engine builds: districts paint the ground in table order, the grid is a street every 6 cells (~60 m), green is where a run starts and gold is where it ends.'));
 
@@ -174,7 +180,8 @@ function richmondTab(main) {
         el('div', { class: 'row wrap', style: 'align-items:center' }, el('b', { style: 'min-width:20px' }, '#' + (i + 1)),
             text('Name', j, 'name', 9), pick('Type', j, 'type', C.JOB_KINDS), num('Pickup x', j, 'px', 0, 99), num('Pickup z', j, 'pz', 0, 99),
             num('Drop x', j, 'dx', 0, 99), num('Drop z', j, 'dz', 0, 99), num('Crew', j, 'enemies', 1, 40, 1, 'how many come after you on this run'),
-            num('Seconds', j, 'seconds', 20, 600, 10), delBtn(D.jobs, i, 1, null)),
+            num('Seconds', j, 'seconds', 20, 600, 10),
+            pick('Contact', j, 'contact', D.cast, (c, k) => (k + 1) + '. ' + (c.name || 'person')), delBtn(D.jobs, i, 1, null)),
         para('Briefing (shows on the story screen)', j, 'brief', C.BRIEF - 1))));
     jobPanel.append(addBtn(D.jobs, C.MAX_JOBS, D.jobs[D.jobs.length - 1] || C.JOBS[0], null));
     box.append(jobPanel);
@@ -197,6 +204,27 @@ function richmondTab(main) {
         pr('heat_speed'), pr('heat_rate'), pr('heat_kill'), pr('heat_cool'),
         pr('bust_time'), pr('bust_dist'), pr('heat_start')));
 
+    /* ---- you: the driver ---- */
+    box.append(el('div', { class: 'gfxpanel', style: 'margin:10px 0' }, el('h3', {}, 'Your driver'),
+        el('p', { class: 'hint' }, 'You are a person in this city, not a camera: the name shows on the title screen ("AS ...") and these four colours are the body you walk around in when you leave the car.'),
+        el('div', { class: 'row wrap' }, text('Name', D.you, 'name', 11),
+            colour('shirt', D.you, 'body'), colour('pants', D.you, 'pants'), colour('skin', D.you, 'skin'), colour('hair', D.you, 'hair'))));
+
+    /* ---- the people ---- */
+    const castPanel = el('div', { class: 'gfxpanel', style: 'margin:10px 0' }, el('h3', {}, 'The people (' + D.cast.length + ' of ' + C.MAX_CAST + ')'),
+        el('p', { class: 'hint' }, 'Characters from the studio\'s own games: the ICW roster, Bmac, the Moonlight Holler farm, the store. A Crowd person walks the sidewalks in the city and can be run over or shot (the city calls that heat); ' +
+            'Crew only keeps them off the street, for a face that briefs runs. The line is what they say on their briefing screen. Every run picks one of these as its contact in the Runs panel. ' +
+            'On the street they walk the sidewalks, turn the corner at some blocks instead of walking on, and stop at the kerb until the cross street is clear — the three crossing numbers are in Rules and numbers.'));
+    D.cast.forEach((c, i) => castPanel.append(el('div', { class: 'row wrap', style: 'align-items:center;border-top:1px solid #2226;padding:4px 0' },
+        el('b', { style: 'min-width:20px' }, '#' + (i + 1)), text('Name', c, 'name', 11),
+        pick('Role', c, 'role', ['Crowd (walks the street)', 'Crew only']),
+        colour('shirt', c, 'body'), colour('pants', c, 'pants'), colour('skin', c, 'skin'), colour('hair', c, 'hair'),
+        el('label', { style: 'margin-right:6px' }, 'line ',
+            el('input', { value: c.line || '', maxlength: C.CAST_LINE - 1, style: 'width:220px', oninput: e => { c.line = e.target.value.slice(0, C.CAST_LINE - 1); dirty = true; } })),
+        delBtn(D.cast, i, 1, null))));
+    castPanel.append(addBtn(D.cast, C.MAX_CAST, D.cast[D.cast.length - 1] || C.CAST[0], null));
+    box.append(castPanel);
+
     /* ---- look ---- */
     const L = D.look;
     box.append(el('div', { class: 'gfxpanel', style: 'margin:10px 0' }, el('h3', {}, 'Look: the Bluegrass at dusk'),
@@ -218,7 +246,9 @@ function richmondTab(main) {
         el('p', { class: 'hint' }, 'One line per row, 39 characters a line (the story screens show 38–39 in the narrow N64 text). A blank line is a gap.'),
         paraLines('Prologue (before the first run)', D.story, 'prologue', C.MAX_PROLOGUE, 39),
         paraLines('Radio barks (the crew talking during a run)', D.story, 'radio', C.MAX_RADIO, 39),
-        paraLines('Ending (after the last run)', D.story, 'ending', C.MAX_ENDING, 39)));
+        paraLines('Ending (after the last run)', D.story, 'ending', C.MAX_ENDING, 39),
+        el('div', { class: 'row wrap', style: 'margin-top:6px' }, text('Car radio station', D.story, 'station', 15, true)),
+        paraLines('Radio tracks (the HUD shows one while you drive)', D.story, 'tracks', C.MAX_TRACKS, 39)));
 
     box.append(el('p', { class: 'hint' }, 'The export writes a .z64 with your city, car, guns, crews, runs, look, rules and story patched into the studio\'s Richmond 64 ROM. ' +
         'Open it in ares, Mupen64Plus or on an N64 flash cart. Data only: this machine has no N64 toolchain, so the engine itself is the prebuilt one the studio carries.'));

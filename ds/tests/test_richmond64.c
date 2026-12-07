@@ -41,6 +41,19 @@ static void no_nan(const char *where)
     CK(CAR.x > -50 && CAR.x < CITY_SPAN + 50 && CAR.z > -50 && CAR.z < CITY_SPAN + 50, "%s: car stays in the city", where);
 }
 /* point the car at the marker and hold the throttle: the harness bot, in one call */
+/* one pedestrian on its own, the player parked well away from it and no traffic: the street tests pin the crowd down */
+static void lone_ped(float px, float pz)
+{
+    game_init();
+    R_PED_N = 1;
+    G_mode = M_PLAY; start_job(0);
+    G_driving = 0;
+    P.x = px; P.z = pz; P.hp = P_HP;
+    for (int i = 0; i < TRAFFIC_MAX; i++) TRAF[i].on = 0;
+    memset(COPS, 0, sizeof COPS);
+    G_heat = 0; G_shot_t = -1000;
+    for (int i = 1; i < PED_MAX; i++) PED[i].st = PED_NONE;
+}
 static void drive(int n)
 {
     for (int i = 0; i < n; i++) {
@@ -73,6 +86,14 @@ int main(void)
         CK(strcmp(STREET_EW[0], "MAIN ST") == 0 && NSTREETS == 10, "street names loaded (%s, %d)", STREET_EW[0], NSTREETS);
         CK(CAR_HP == 260 && WRECK_IMPACT > 7.0f && WRECK_IMPACT < 8.0f, "rules loaded (car hp %d, wreck impact %.1f)", CAR_HP, (double)WRECK_IMPACT);
         CK(RICH_TITLE[0] && JOBS[0].seconds == 210, "title and job clocks loaded (%s, %d s)", RICH_TITLE, JOBS[0].seconds);
+        CK(CAST_COUNT == 11 && strcmp(CAST[0].name, "AUSTIN") == 0 && CAST[0].line[0],
+            "the cast loaded (%d people, first is %s)", CAST_COUNT, CAST[0].name);
+        CK(strcmp(YOU.name, "STEVE") == 0 && YOU.body[0] > 0, "you are %s", YOU.name);
+        CK(JOBS[0].contact == 1 && JOBS[0].contact < CAST_COUNT, "the first run is briefed by %s", CAST[JOBS[0].contact].name);
+        CK(RADIO_STATION[0] && TRACK_COUNT == 6, "the car radio loaded (%s, %d tracks)", RADIO_STATION, TRACK_COUNT);
+        CK((int)R_PED_N == 10 && (int)R_STAR_HEAT == 20, "street rules loaded (%d people, %d heat a star)", (int)R_PED_N, (int)R_STAR_HEAT);
+        CK((int)R_PED_TURN == 45 && (int)R_PED_GAP == 18 && R_PED_WAIT > 2.9f && R_PED_WAIT < 3.1f,
+            "crossing rules loaded (%d%% turn corners, %d m gap, %.1f s at the kerb)", (int)R_PED_TURN, (int)R_PED_GAP, (double)R_PED_WAIT);
     }
     {
         /* a project's block changes a rule, a district name and a job clock, and the game picks all three up */
@@ -323,6 +344,136 @@ int main(void)
         no_nan("police");
     }
 
+    /* ---------------- the street ---------------- */
+    {
+        game_init(); G_mode = M_PLAY; start_job(0);
+        int walking = 0;
+        for (int i = 0; i < PED_MAX; i++) if (PED[i].st == PED_WALK) walking++;
+        printf("street: %d people walking, first at %.0f,%.0f cast %d\n", walking, (double)PED[0].x, (double)PED[0].z, PED[0].cast);
+        CK(walking >= 6, "the sidewalks have people on them (%d)", walking);
+        CK(city_cell(cell_i(PED[0].x), cell_j(PED[0].z)) == CT_WALK, "people start on the sidewalk");
+        {
+            float x0[PED_MAX], z0[PED_MAX];
+            int moved = 0;
+            for (int i = 0; i < PED_MAX; i++) { x0[i] = PED[i].x; z0[i] = PED[i].z; }
+            hold(0); step(120);
+            for (int i = 0; i < PED_MAX; i++) if (PED[i].st != PED_NONE && f_abs(PED[i].x - x0[i]) + f_abs(PED[i].z - z0[i]) > 0.4f) moved++;
+            CK(moved >= 4, "the crowd walks the block (%d of %d moved)", moved, ped_cap());
+        }
+        /* at a kerb they stop, look down the cross street, and cross to the far sidewalk */
+        {
+            lone_ped(700.0f, 615.0f);
+            R_PED_TURN = 0;
+            {
+                Ped *q = &PED[0];
+                memset(q, 0, sizeof *q);
+                q->x = 659.4f; q->z = 615.0f; q->axis = 0; q->dir = 1; q->lane = 61;
+                q->st = PED_WALK; q->cast = 0; q->walk = 1.0f;
+                tick(); G_pressed = 0;
+                printf("street: at the kerb, state %d\n", q->st);
+                CK(q->st == PED_WAIT, "a pedestrian stops at the kerb before the road (state %d)", q->st);
+                { int guard = 0; while (q->st != PED_WALK && guard++ < 1200) { tick(); G_pressed = 0; } }
+                printf("street: crossed to x %.1f (cell %d), state %d\n", (double)q->x, cell_i(q->x), q->st);
+                CK(q->st == PED_WALK && cell_i(q->x) == 67 && q->axis == 0 && q->lane == 61,
+                    "and crosses the street to the far sidewalk (x %.1f, cell %d)", (double)q->x, cell_i(q->x));
+            }
+        }
+        /* with a car coming up the cross street they wait for the gap instead of walking out */
+        {
+            lone_ped(700.0f, 615.0f);
+            R_PED_TURN = 0; R_PED_WAIT = 6.0f;
+            {
+                Ped *q = &PED[0];
+                memset(q, 0, sizeof *q);
+                q->x = 659.4f; q->z = 615.0f; q->axis = 0; q->dir = 1; q->lane = 61; q->st = PED_WALK; q->walk = 1.0f;
+                TRAF[0].on = 1; TRAF[0].axis = 1; TRAF[0].lane = 66; TRAF[0].dir = 1;
+                TRAF[0].x = 665.0f; TRAF[0].z = 603.0f; TRAF[0].v = 0.0f; TRAF[0].hp = 40;
+                tick(); G_pressed = 0;
+                tick(); G_pressed = 0;
+                printf("street: kerb with a car coming, state %d at x %.1f\n", q->st, (double)q->x);
+                CK(q->st == PED_WAIT && cell_i(q->x) == 65, "a car on the cross street keeps them on the kerb (state %d)", q->st);
+                TRAF[0].on = 0;
+                tick(); G_pressed = 0;
+                CK(q->st == PED_CROSS, "with the street clear they cross (state %d)", q->st);
+            }
+        }
+        /* a corner turns them onto the other side of the block - once per arrival, then they walk away */
+        {
+            lone_ped(700.0f, 615.0f);
+            R_PED_TURN = 100;
+            {
+                Ped *q = &PED[0];
+                memset(q, 0, sizeof *q);
+                q->x = 675.0f; q->z = 615.0f; q->axis = 0; q->dir = 1; q->lane = 61;
+                q->st = PED_WALK; q->walk = 1.0f; q->cci = -9999; q->ccj = -9999;
+                tick(); G_pressed = 0;
+                printf("street: corner turn -> axis %d lane %d dir %d\n", q->axis, q->lane, q->dir);
+                CK(q->axis == 1 && q->lane == 67 && q->dir == 1,
+                    "a corner turns the crowd onto the other side of the block (axis %d, lane %d, dir %d)", q->axis, q->lane, q->dir);
+                /* the rule is 100%: if the roll repeated every tick inside the corner cell they would flip back and
+                 * forth in place. They must hold the heading until they have walked out of that cell. */
+                {
+                    int ax = q->axis, ln = q->lane, dr = q->dir, flips = 0, ticks = 0;
+                    float z0 = q->z;
+                    while (cell_i(q->x) == 67 && cell_j(q->z) == 61 && ticks < 600) {
+                        tick(); G_pressed = 0; ticks++;
+                        if (q->axis != ax || q->lane != ln || q->dir != dr) flips++;
+                    }
+                    printf("street: left the corner after %d ticks, %d flips, now at %.1f,%.1f axis %d dir %d\n",
+                           ticks, flips, (double)q->x, (double)q->z, q->axis, q->dir);
+                    CK(flips == 0, "leaving a corner they keep walking instead of turning again (%d flips)", flips);
+                    CK(cell_i(q->x) == 67 && cell_j(q->z) == 62 && q->z > z0 + 4.0f,
+                        "and do walk out of the corner cell (z %.1f -> %.1f, cell %d)", (double)z0, (double)q->z, cell_j(q->z));
+                }
+            }
+        }
+        /* a car at speed runs someone over, and the city counts it */
+        {
+            Ped *q = &PED[0];
+            G_heat = 0; G_driving = 1;
+            CAR.x = q->x; CAR.z = q->z + 1.4f; CAR.hdg = CAR.tr = 3.1415927f; CAR.v = 20.0f; CAR.spd = 20.0f;
+            tick(); G_pressed = 0;
+            printf("street: running a person over took the heat to %.0f\n", (double)G_heat);
+            CK(q->st == PED_DOWN, "a car at speed puts a pedestrian down (state %d)", q->st);
+            CK(G_heat > R_PED_HEAT - 2.0f, "a body on the sidewalk raises the heat (%.0f)", (double)G_heat);
+        }
+        /* and a bullet does the same, from the same hitscan line as the crews */
+        {
+            game_init(); G_mode = M_PLAY; start_job(0);
+            Ped *q = &PED[0];
+            P.x = q->x; P.z = q->z - 4.0f; P.hdg = 0.0f; P.hp = P_HP;
+            P.wep = W_RIFLE; P.mag[W_RIFLE] = 30; P.res[W_RIFLE] = 99; P.firecd = 0; P.reload = 0;
+            G_heat = 0; G_driving = 0; nen = 0; memset(COPS, 0, sizeof COPS);
+            for (int i = 0; i < 30 && q->st != PED_DOWN; i++) { press(K_FIRE); tick(); }
+            CK(q->st == PED_DOWN, "a bullet puts a pedestrian down (state %d)", q->st);
+            CK(G_heat > R_PED_HEAT - 2.0f, "and the police hear about it (heat %.0f)", (double)G_heat);
+        }
+        /* the crowd runs from gunfire */
+        {
+            game_init(); G_mode = M_PLAY; start_job(0);
+            int fled = 0;
+            Ped *q = &PED[1];
+            P.x = q->x; P.z = q->z - 8.0f; P.hdg = 3.1415927f;
+            G_shot_t = G_ticks;
+            for (int i = 0; i < 120 && !fled; i++) { tick(); G_pressed = 0; if (q->st == PED_FLEE) fled = 1; }
+            CK(fled, "gunfire sends the street running (state %d)", q->st);
+        }
+    }
+
+    /* ---------------- the mission intro ---------------- */
+    {
+        game_init();
+        CK(G_mode == M_TITLE, "the game starts on the title");
+        G_pressed = K_START; mode_keys();
+        CK(G_mode == M_STORY, "title goes to the story (mode %d)", G_mode);
+        G_pressed = K_START; mode_keys();
+        CK(G_mode == M_BRIEF && G_brief_job == 0, "the story goes to the first briefing (mode %d, run %d)", G_mode, G_brief_job);
+        G_pressed = K_START; mode_keys();
+        CK(G_mode == M_PLAY && G_job == 0, "the briefing starts the run (mode %d, run %d)", G_mode, G_job);
+        G_mode = M_CLEAR; G_pressed = K_FIRE; mode_keys();
+        CK(G_mode == M_BRIEF && G_brief_job == 1, "clearing a run briefs the next one (mode %d, run %d)", G_mode, G_brief_job);
+    }
+
     /* ---------------- a shakedown run ---------------- */
     {
         game_init(); G_mode = M_PLAY; start_job(5);
@@ -342,6 +493,10 @@ int main(void)
         while (G_mode != M_WIN && guard++ < 40000) {
             if (G_mode == M_CLEAR) {
                 clears++;
+                G_keys = K_FIRE; G_pressed = K_FIRE; mode_keys(); G_keys = 0; G_pressed = 0;
+                continue;
+            }
+            if (G_mode == M_BRIEF) {
                 G_keys = K_FIRE; G_pressed = K_FIRE; mode_keys(); G_keys = 0; G_pressed = 0;
                 continue;
             }

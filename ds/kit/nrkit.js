@@ -574,7 +574,8 @@ NR.buildDSSkate = (P, o = {}) => {
     out = A2.attach(out, NR.skateLandmarks(o.levels || NR.skateLevels(P)), 'SKLM');   // the four landmarks, from the project's levels
     return { block: out, warnings: [] };
 };
-/* DS 3D wrestling ROM (engine/wrestling, the ICW match engine): WRCF section = up to 8 wrestlers (40-byte records, see engine/wrestling/source/main.c) + the match type */
+/* DS 3D wrestling ROM (engine/wrestling, the ICW match engine): WRCF section = up to 12 wrestlers (40-byte records, see engine/wrestling/source/main.c) + the match type */
+NR.WRESTLE_MAX = 12;   // roster slots the DS engine has (main.c SLOT[12]); the select screen draws them 6 x 2
 NR.WRESTLE_DEFAULT = () => ({ title: 'Pro Wrestling', matchType: 5, roster: [
     { name: 'Hero', sex: 0, skin: 2, hair: 1, hairc: 1, eyes: 1, beard: 0, top: 1, pants: 2, boots: 4, height: 1, build: 1, fin: 0, heel: 0, preset: 0, key: 5, tempo: 124, power: 100, tough: 100, speed: 100, gain: 100 },
     { name: 'Rival', sex: 0, skin: 4, hair: 0, hairc: 0, eyes: 2, beard: 1, top: 3, pants: 1, boots: 2, height: 1.05, build: 1.1, fin: 2, heel: 1, preset: 1, key: 3, tempo: 96, power: 110, tough: 110, speed: 90, gain: 100 }] });
@@ -582,7 +583,7 @@ NR.WRESTLE_DEFAULT = () => ({ title: 'Pro Wrestling', matchType: 5, roster: [
 NR.CAST_NEW = i => ({ name: 'Character ' + (i + 1), sex: 0, skin: i % 8, hair: i % 8, hairc: i % 8, eyes: 1, beard: 0, top: i % 10, pants: 2, boots: 4, height: 1, build: 1, fin: i % 4, heel: i % 2, preset: i % 3, key: i % 12, tempo: 110, power: 100, tough: 100, speed: 100, gain: 100, games: { wrestling: true, skate: i === 0 } });
 NR.castFor = (P, game) => (P.cast || []).filter(c => !c.games || c.games[game] !== false);
 NR.buildDSWrestling = P => {
-    const W = P.wrestle || NR.WRESTLE_DEFAULT(), cast = NR.castFor(P, 'wrestling'), R = (cast.length >= 2 ? cast : (W.roster || [])).slice(0, 8); if (R.length < 2) throw new Error('A wrestling game needs at least 2 wrestlers');
+    const W = P.wrestle || NR.WRESTLE_DEFAULT(), cast = NR.castFor(P, 'wrestling'), R = (cast.length >= 2 ? cast : (W.roster || [])).slice(0, NR.WRESTLE_MAX); if (R.length < 2) throw new Error('A wrestling game needs at least 2 wrestlers');
     const pl = new Uint8Array(4 + 40 * R.length); pl[0] = R.length; pl[1] = W.matchType == null ? 5 : Math.max(0, Math.min(5, W.matchType | 0));
     pl[2] = W.limbs === false ? 0 : 1;   // rules byte bit 0: body-part damage (worked legs slow you, a hurt arm hits softer, head damage keeps you down)
     R.forEach((w, i) => { const o = 4 + i * 40, nm = String(w.name || 'WRESTLER').slice(0, 15).toUpperCase(); for (let k = 0; k < nm.length; k++) pl[o + k] = nm.charCodeAt(k) & 127;
@@ -592,6 +593,9 @@ NR.buildDSWrestling = P => {
     /* FACE section: the face wraps made in the Face wrap maker, one 64x64 RGB555 picture per wrestler that has one (c.faceWrap = { b64: base64 of 4096 little-endian u16 }); the engine paints it on the head instead of the generated face */
     const faces = []; R.forEach((w, i) => { if (w.faceWrap && w.faceWrap.b64) { const raw = typeof Buffer !== 'undefined' ? Uint8Array.from(Buffer.from(w.faceWrap.b64, 'base64')) : Uint8Array.from(atob(w.faceWrap.b64), ch => ch.charCodeAt(0)); if (raw.length === 8192) faces.push([i, raw]); } });
     const secs = [['WRCF', pl]]; if (faces.length) { const fb = new Uint8Array(4 + faces.length * 8196); fb[0] = faces.length; faces.forEach(([slot, raw], k) => { fb[4 + k * 8196] = slot; fb.set(raw, 4 + k * 8196 + 4); }); secs.push(['FACE', fb]); }
+    /* PORT section: a menu picture that is not the face skin (c.portraitWrap = { b64: 46x46 RGB555 }); the roster grid, the select screen and the match HUD draw it, the head keeps the FACE wrap. 4236-byte records */
+    const shots = []; R.forEach((w, i) => { if (w.portraitWrap && w.portraitWrap.b64) { const raw = typeof Buffer !== 'undefined' ? Uint8Array.from(Buffer.from(w.portraitWrap.b64, 'base64')) : Uint8Array.from(atob(w.portraitWrap.b64), ch => ch.charCodeAt(0)); if (raw.length === 46 * 46 * 2) shots.push([i, raw]); } });
+    if (shots.length) { const pb = new Uint8Array(4 + shots.length * 4236); pb[0] = shots.length; shots.forEach(([slot, raw], k) => { pb[4 + k * 4236] = slot; pb.set(raw, 4 + k * 4236 + 4); }); secs.push(['PORT', pb]); }
     const hdr = 20 + 12 * secs.length; let off = (hdr + 15) & ~15; const offs = secs.map(([, d]) => { const o = off; off = (off + d.length + 15) & ~15; return o; });
     const blk = new Uint8Array(off), v = new DataView(blk.buffer);
     blk.set([...'NRGDATA1'].map(ch => ch.charCodeAt(0)), 0); v.setUint32(12, blk.length, true); v.setUint32(16, secs.length, true);

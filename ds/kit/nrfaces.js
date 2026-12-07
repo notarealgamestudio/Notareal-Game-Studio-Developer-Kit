@@ -10,6 +10,11 @@
  *   NRFaces.look(data, art)            -> the look a face is drawn from (indices or colours, whichever the game stores)
  *   NRFaces.portrait(data, art, con)   -> { src, w, h, im, look }  a generated face in that console's technique
  *   NRFaces.fromWrap(wrap, con)        -> { src, w, h, im }        a photo wrap at that console's face size
+ *   NRFaces.menuPicture(im, o)         -> { src, w, h, im }        the 46x46 menu picture: the engine's own crop of a face wrap
+ *   NRFaces.headImage(im, o)           -> { w, h, data }           the face picture wrapped round the DS head, as the engine maps it
+ *   NRFaces.alignWrap(im, o)           -> { w:64, h:64, data }     the same pan/zoom baked into the picture
+ *   NRFaces.photoPairs(names, files)   -> which photo goes to which person (a whole roster in one go)
+ *   NRFaces.artPack(files)             -> a pack's portraits and face skins, sorted by the folder they are in
  *   NRFaces.rgb555B64(im, size)        -> base64 of a 64x64 RGB555 wrap (the wrestling FACE section)
  *   NRFaces.presets()                  -> named looks a non-coder can start from
  *   NRFaces.levelTargets(P)            -> the hero and every person of P.level3d, as editable faces
@@ -55,8 +60,171 @@ F.portrait = (data, art, con) => {
 
 /* a photo wrap (NRFace.makeWrap output) at the console's face size, as a picture the project can keep */
 F.fromWrap = (wrap, con) => {
-    const A = ART(), sz = A.spec(con || 'ds').character.face, im = KIT().resize(wrap, sz[0], sz[1]);
+    const A = ART(), sz = A.spec(con || 'ds').character.face, im = KIT().resize(F.square(wrap), sz[0], sz[1]);
     return { src: A.dataURL(im), w: sz[0], h: sz[1], im: im };
+};
+
+/* the middle square of a picture: a 128x160 promo portrait becomes a 128x128 one instead of being stretched thin.
+ * A picture that is already square comes back untouched. */
+F.square = im => {
+    if (!im || im.w === im.h) return im;
+    const s = Math.min(im.w, im.h);
+    return KIT().crop(im, (im.w - s) >> 1, (im.h - s) >> 1, s, s);
+};
+
+/* The menu picture: the roster grid, the select screen and the match HUD show one picture per wrestler. The DS engine
+ * crops it out of the 64x64 head texture (x 17..47 of 64, y 11..57, blown up to 46x46 - ui.c face_to_portrait), so that
+ * crop is the default. This makes the same crop as a picture of its own, so a project can keep, replace or redraw it
+ * without changing the face painted on the model (kit/nrkit.js writes it as the PORT section). */
+F.MENU = [46, 46];
+F.menuPicture = (im, o) => {
+    o = o || {};
+    const K = KIT(), A = ART(), w = F.MENU[0], h = F.MENU[1];
+    /* a picture made as a menu picture (a promo shot framed head to chest) fills the square: the engine's head crop is
+       for a face skin, and would zoom a portrait in on its own nose */
+    if (o.whole) { const s = K.resize(F.square(im), w, h); return { src: A.dataURL(s), w: w, h: h, im: s }; }
+    const base = K.resize(im, 64, 64);
+    const out = { w: w, h: h, data: new Uint8ClampedArray(w * h * 4) };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const sx = 17 + Math.min(29, Math.floor(x * 30 / w)), sy = 11 + y, i = (sy * 64 + sx) * 4, o = (y * w + x) * 4;
+        out.data[o] = base.data[i]; out.data[o + 1] = base.data[i + 1]; out.data[o + 2] = base.data[i + 2]; out.data[o + 3] = 255;
+    }
+    return { src: A.dataURL(out), w: w, h: h, im: out };
+};
+
+/* A tile sampled the way the DS samples a face texture: wrap in both directions, nearest texel (the engine uploads these
+ * as paletted 64x64 textures with GL_TEXTURE_WRAP_S | GL_TEXTURE_WRAP_T). */
+const texel = (im, u, v) => {
+    const w = im.w, h = im.h;
+    const sx = (((Math.floor(u * w)) % w) + w) % w, sy = (((Math.floor(v * h)) % h) + h) % h;
+    return (sy * w + sx) * 4;
+};
+
+/* THE HEAD, the way engine/wrestling/source/wrestler.c draws it: an ellipsoid lathe (H 0.27, RX 0.094, RZ 0.106, the jaw
+ * narrowing below y 0.07) with the face picture wrapped round it cylindrically - u is the angle right round the head, v is
+ * the height, and the picture's top edge is the crown. The studio's Test Play draws a face as a flat decal on the front of
+ * the head, so a 64x64 tile from an art pack can look right there and still land its eyes in the wrong place on the DS:
+ * this is the mapping the cartridge actually uses, which is what "does it match the model's UV map" means.
+ *   NRFaces.headImage(im, { size, yaw, zoom, panX, panY, scale }) -> { w, h, data } RGBA
+ * zoom/panX/panY are the same nudge alignWrap() bakes in (fractions of the picture, wrapping). */
+F.headImage = (im, o) => {
+    o = o || {};
+    const S = Math.max(64, o.size || 160), H = 0.27, RX = 0.094, RZ = 0.106;
+    const SEG = 24, RING = 14, yaw = o.yaw == null ? 0.34 : o.yaw, zoom = o.zoom || 1, px = o.panX || 0, py = o.panY || 0;
+    const ps = (o.scale || S * 0.82) / H, cx = S / 2, cy = S / 2;
+    const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
+    const jaw = y => { let t = (y - 0.135) / 0.140, k = Math.sqrt(Math.max(0, 1 - t * t)); if (y < 0.07) k *= 0.78 + y * 3.1; return k; };
+    const out = { w: S, h: S, data: new Uint8ClampedArray(S * S * 4) };
+    const bg = o.bg || [16, 14, 22];
+    for (let q = 0; q < S * S; q++) { out.data[q * 4] = bg[0]; out.data[q * 4 + 1] = bg[1]; out.data[q * 4 + 2] = bg[2]; out.data[q * 4 + 3] = 255; }
+    const zb = new Float32Array(S * S).fill(-1e9), V = [];
+    for (let j = 0; j <= RING; j++) {
+        const y = H * j / RING, k = j === RING ? 0.18 : jaw(y), row = [];
+        for (let i = 0; i <= SEG; i++) {
+            const a = -Math.PI + 2 * Math.PI * i / SEG, sa = Math.sin(a), ca = Math.cos(a);
+            const x = sa * RX * k, z = ca * RZ * k;
+            const x2 = x * cyaw + z * syaw, z2 = z * cyaw - x * syaw;
+            let nx = sa / RX, ny = (y - 0.135) * 3, nz = ca / RZ; const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+            row.push({ x: cx + x2 * ps, y: cy - (y - H / 2) * ps, z: z2, u: i / SEG, v: 1 - y / H,
+                n: nx * cyaw + nz * syaw });
+        }
+        V.push(row);
+    }
+    const L = [0.34, 0.30, 0.89], ll = Math.hypot(L[0], L[1], L[2]);
+    const tri = (p, q, r, ny0) => {
+        const minx = Math.max(0, Math.floor(Math.min(p.x, q.x, r.x))), maxx = Math.min(S - 1, Math.ceil(Math.max(p.x, q.x, r.x)));
+        const miny = Math.max(0, Math.floor(Math.min(p.y, q.y, r.y))), maxy = Math.min(S - 1, Math.ceil(Math.max(p.y, q.y, r.y)));
+        const d = (q.y - r.y) * (p.x - r.x) + (r.x - q.x) * (p.y - r.y); if (Math.abs(d) < 1e-9) return;
+        for (let y = miny; y <= maxy; y++) for (let x = minx; x <= maxx; x++) {
+            const sx = x + 0.5, sy = y + 0.5;
+            const w0 = ((q.y - r.y) * (sx - r.x) + (r.x - q.x) * (sy - r.y)) / d;
+            const w1 = ((r.y - p.y) * (sx - r.x) + (p.x - r.x) * (sy - r.y)) / d, w2 = 1 - w0 - w1;
+            if (w0 < -1e-6 || w1 < -1e-6 || w2 < -1e-6) continue;
+            const z = p.z * w0 + q.z * w1 + r.z * w2, s = y * S + x;
+            if (z <= zb[s]) continue;
+            zb[s] = z;
+            const i = texel(im, (p.u * w0 + q.u * w1 + r.u * w2) * zoom + px, (p.v * w0 + q.v * w1 + r.v * w2) * zoom + py);
+            const dot = Math.max(0, (p.n * w0 + q.n * w1 + r.n * w2) * L[0] + ny0 * L[1] + L[2] * 0.35) / ll;
+            const sh = 0.58 + 0.42 * dot, o4 = s * 4;
+            out.data[o4] = im.data[i] * sh; out.data[o4 + 1] = im.data[i + 1] * sh; out.data[o4 + 2] = im.data[i + 2] * sh; out.data[o4 + 3] = 255;
+        }
+    };
+    for (let j = 0; j < RING; j++) for (let i = 0; i < SEG; i++) {
+        const p = V[j][i], q = V[j][i + 1], r = V[j + 1][i], t = V[j + 1][i + 1], ny = V[j][i].n;
+        tri(p, q, r, ny); tri(q, t, r, ny);
+    }
+    return out;
+};
+
+/* The nudge, baked: the same pan (fractions of the picture) and zoom, sampled with wrap, into a fresh 64x64 picture. The
+ * engine's head mapping is a plain function of u and v, so warping the picture is exactly what moving its UVs would do -
+ * the ROM and the FACE section keep the same 8196-byte record. */
+F.alignWrap = (im, o) => {
+    o = o || {};
+    const s = KIT().resize(im, 64, 64), w = 64, h = 64, zoom = o.zoom || 1, px = o.panX || 0, py = o.panY || 0;
+    const out = { w: w, h: h, data: new Uint8ClampedArray(w * h * 4) };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = texel(s, (x + 0.5) / w * zoom + px, (y + 0.5) / h * zoom + py), d = (y * w + x) * 4;
+        out.data[d] = s.data[i]; out.data[d + 1] = s.data[i + 1]; out.data[d + 2] = s.data[i + 2]; out.data[d + 3] = 255;
+    }
+    return out;
+};
+
+/* Pair a folder of photos with the people they belong to, so a whole roster can be given pictures in one go: a file
+ * whose name holds the person's name wins, and the photos nobody claimed fill whoever is left in roster order.
+ *   NRFaces.photoPairs(['Hero','Rival'], ['rival.png','hero face.jpg']) -> [{ i: 0, f: 1 }, { i: 1, f: 0 }]
+ * f is the photo's index in the list, or -1 when that person is left without one. */
+const nameKey = s => String(s == null ? '' : s).toLowerCase().replace(/\.[a-z0-9]{1,5}$/, '').replace(/[^a-z0-9]+/g, ' ').trim();
+F.photoPairs = (names, files) => {
+    const fl = (files || []).map(nameKey), used = new Array(fl.length).fill(false);
+    const out = (names || []).map((name, i) => {
+        const k = nameKey(name);
+        if (k.length < 2) return { i: i, f: -1 };
+        for (let j = 0; j < fl.length; j++) {
+            if (used[j] || fl[j].length < 2) continue;
+            if (fl[j].indexOf(k) >= 0 || k.indexOf(fl[j]) >= 0) { used[j] = true; return { i: i, f: j }; }
+        }
+        return { i: i, f: -1 };
+    });
+    let next = 0;
+    out.forEach(p => {
+        if (p.f >= 0) return;
+        while (next < fl.length && used[next]) next++;
+        if (next < fl.length) { used[next] = true; p.f = next; }
+    });
+    return out;
+};
+
+/* An art pack: the layout a character art pack comes in - one folder of menu pictures and one of face skins, one file
+ * each per character, named after them:
+ *     portraits/Steve.png      128x160, the player-menu picture (roster grid, select screen, match HUD)
+ *     face_skins/Steve.png     64x64, the picture painted on the model's head
+ * A folder called portraits / menus / select / promo / shot holds menu pictures; faces / heads / skins / wrap holds face
+ * skins. Files that sit in no such folder come back in `loose`; when the pack has neither folder (one flat folder of
+ * photos) it comes back `flat` and every photo is offered as a face skin.
+ *   NRFaces.packFolder('art/face_skins/Steve.png') -> 'face'
+ *   NRFaces.artPack(['portraits/Steve.png','face_skins/Steve.png']) -> { shots: [...], faces: [...], loose: [], flat: false }
+ * Each entry is { i, name, path }, where i is the file's index in the list the caller passed (its File list). */
+const SHOT_DIR = /(portrait|menu|select|promo|shot)/, FACE_DIR = /(face|head|skin|wrap)/;
+F.packFolder = path => {
+    const segs = String(path == null ? '' : path).replace(/\\/g, '/').split('/').filter(Boolean).slice(0, -1);
+    let kind = '';
+    segs.forEach(s => {
+        if (kind) return;
+        const k = nameKey(s);
+        if (SHOT_DIR.test(k)) kind = 'shot'; else if (FACE_DIR.test(k)) kind = 'face';
+    });
+    return kind;
+};
+F.artPack = files => {
+    const out = { shots: [], faces: [], loose: [], flat: false };
+    (files || []).forEach((p, i) => {
+        const name = String(p == null ? '' : p).replace(/\\/g, '/').split('/').pop(), kind = F.packFolder(p);
+        const e = { i: i, name: name, path: p };
+        if (kind === 'shot') out.shots.push(e); else if (kind === 'face') out.faces.push(e); else out.loose.push(e);
+    });
+    if (!out.shots.length && !out.faces.length) { out.flat = true; out.faces = out.loose.slice(); out.loose = []; }
+    return out;
 };
 
 /* a 64x64 RGB555 wrap, base64: exactly what kit/nrkit.js writes into the wrestling FACE section and the N64 faces read */
@@ -134,7 +302,18 @@ F.castTarget = (c, o) => {
             if (o.sync) o.sync(c, rec.look || F.look(c, c.art), rec);
             return c.faceSrc;
         },
-        clearFace: () => { delete c.faceWrap; delete c.faceSrc; c.faceOff = true; }
+        clearFace: () => { delete c.faceWrap; delete c.faceSrc; c.faceOff = true; },
+        /* the menu picture (roster grid, select screen, match HUD): its own image, not the face painted on the head */
+        menuPicture: true,
+        shot: () => c.portraitSrc || null,
+        shotOff: () => !!c.portraitOff,
+        setShot: rec => {
+            c.portraitSrc = rec.src;
+            if (rec.im) { try { c.portraitWrap = { b64: F.rgb555B64(rec.im, F.MENU[0]), w: F.MENU[0] }; } catch (e) { } }
+            delete c.portraitOff;
+            return c.portraitSrc;
+        },
+        clearShot: () => { delete c.portraitWrap; delete c.portraitSrc; c.portraitOff = true; }
     };
     return t;
 };

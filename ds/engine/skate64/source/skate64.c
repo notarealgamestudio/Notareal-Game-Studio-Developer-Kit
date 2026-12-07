@@ -467,7 +467,9 @@ static void build_park(void)
 static float lastrise;
 static float sx, sz, sy, vy, yaw, yawvis, spd, camyaw, spin, gbal, gvel, gpos, mbal, mvel, bs;
 static int air, grind = -1, gtype, gdir, bail_t, manual, special, score, combo_pts, combo_n, timer, letters, did_gap, msg_t, best_combo, best_grind, best_manual, gframes, mframes, crouch, grab, over_obs, air_t, finished;
-static int vert, vturn_done; static float vz_air;      /* vert: a real quarter-pipe air - out over the lip, hang, turn at the apex, drop back in */
+static int vert, vturn_done; static float vz_air;
+static int land_win, bank_t, rev_t, stall_t, hp_done, wr_t, wr_side, sp_drain; static float wr_yaw;   /* THPS rules: combo grace window, revert window, lip stall, wall ride */
+static unsigned rep_h[24]; static int rep_n[24], rep_c;   /* tricks already done in this combo: repeats score less */      /* vert: a real quarter-pipe air - out over the lip, hang, turn at the apex, drop back in */
 static char combo_str[64], msg[40];
 static const char *LWORD = "SKATERS";
 
@@ -494,6 +496,13 @@ static void say(const char *s) { strncpy(msg, s, 39); msg[39] = 0; msg_t = 120; 
 static void add_trick(const char *name, int pts)
 {
     h_blip(520 + combo_n * 70, 0);
+    {   /* THPS: the same trick again in one combo is worth 100%, 75%, 50%, then 25% */
+        unsigned h = 5381; for (const char *p = name; *p; p++) h = h * 33 + (unsigned char)*p;
+        int k = 0; while (k < rep_c && rep_h[k] != h) k++;
+        if (k == rep_c && rep_c < 24) { rep_h[rep_c] = h; rep_n[rep_c++] = 0; }
+        int r = k < 24 ? rep_n[k]++ : 3; if (r > 3) r = 3; pts = pts * (4 - r) / 4;
+    }
+    special += pts / 22 + 1; if (special > 100) special = 100;   /* the meter fills as tricks are done, not when they are banked */
     combo_pts += pts; combo_n++;
     if (strlen(combo_str) + strlen(name) + 4 < sizeof combo_str) { if (combo_str[0]) strcat(combo_str, " + "); strcat(combo_str, name); }
     else strcpy(combo_str, name);
@@ -502,32 +511,37 @@ static void bank(void)
 {
     if (!combo_n) return;
     int total = combo_pts * combo_n;
-    score += total; special += total / 40; if (special > 100) special = 100;
+    score += total;
     if (combo_n > best_combo) best_combo = combo_n;
     char b[48]; sprintf(b, "%d x %d = %d", combo_pts, combo_n, total); say(b);
     h_blip(880, 1); h_blip(1320, 0);
-    combo_pts = combo_n = 0; combo_str[0] = 0;
+    combo_pts = combo_n = 0; combo_str[0] = 0; rep_c = 0; bank_t = 0; land_win = 0;
 }
 static void bail(void)
 {
     h_shot(1); h_blip(110, 0);
-    bail_t = 60; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; manual = 0; grab = 0; air = 0; vert = 0; vy = 0; special = special * 2 / 3; gframes = mframes = 0; say("BAIL!");
+    bail_t = 60; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; manual = 0; grab = 0; air = 0; vert = 0; vy = 0; special = 0; gframes = mframes = 0; rep_c = 0; bank_t = rev_t = wr_t = 0; say("BAIL!");   /* THPS: a bail loses the combo and empties the special meter */
 }
 static void land(void)
 {
     int fromvert = vert, ah = air_t; vert = 0;
     air = 0; vy = 0; h_shot(0);
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
-    if (sp > 55) { bail(); return; }
+    if (sp > 55 || fabsf(bs) > 60) { bail(); return; }   /* landed sideways, or before the board came round */
+    wr_t = 0; grab = 0;
     int half = (int)((fabsf(spin) + 55) / 180);
     if (half) { char b[16]; sprintf(b, "%d SPIN", half * 180); add_trick(b, half * 150); }
     if (fromvert && ah > 22) add_trick(ah > 44 ? "BIG AIR" : "VERT AIR", ah * 4);
-    spin = 0; bank();
+    yaw += spin; spin = 0; yawvis = yaw;   /* the spin never changed where the skater was travelling (heading = yaw + spin), so a fakie landing rolls on the same way */
+    bank_t = 14; land_win = 1; rev_t = fromvert ? 22 : 0;   /* a short window to manual or revert and keep the combo; otherwise it banks */
 }
-static const char *GRIND_N[5] = { "50-50", "NOSEGRIND", "5-0 GRIND", "BOARDSLIDE", "NOSESLIDE" };
-static const int GRIND_P[5] = { 100, 140, 140, 180, 200 };
+static const char *GRIND_N[9] = { "50-50", "NOSEGRIND", "5-0 GRIND", "BOARDSLIDE", "NOSESLIDE", "AXLE STALL", "ROCK TO FAKIE", "DISASTER", "DARKSLIDE" };
+static const int GRIND_P[9] = { 100, 140, 140, 180, 200, 220, 280, 320, 900 };
+static const char *GRAB_N[6] = { "INDY", "NOSEGRAB", "TAILGRAB", "MELON", "STALEFISH", "METHOD" };
+static const int GRAB_P[6] = { 80, 90, 90, 100, 110, 150 };
 static int try_grind(unsigned kh, int dirx)                    // snap to the nearest rail / ledge / coping line
 {
+    int lip = vert;                                       /* in vert the coping is a lip: stall on it instead of grinding */
     for (int i = 0; i < nrl; i++) {
         const Rail *r = &rl[i];
         float rx = r->x1 - r->x0, rz = r->z1 - r->z0, len = sqrtf(rx * rx + rz * rz);
@@ -542,6 +556,9 @@ static int try_grind(unsigned kh, int dirx)                    // snap to the ne
             gtype = (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? 2 : dirx ? 3 : 0;
             if ((kh & KEY_UP) && dirx) gtype = 4;
             if (r->kind == 2 && gtype > 2) gtype = 0;
+            if (r->kind == 2 && lip) { gtype = (kh & KEY_UP) ? 6 : (kh & KEY_DOWN) ? 7 : 5; stall_t = 0; hp_done = 0; }
+            else if ((kh & KEY_Y) && special >= 100) { gtype = 8; special = 0; }   /* special grind: grab button held as you lock on, meter full */
+            bank_t = 0; wr_t = 0;
             add_trick(GRIND_N[gtype], GRIND_P[gtype]);
             return 1;
         }
@@ -572,7 +589,12 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
     if (msg_t) msg_t--;
     if (finished) { if (kd & KEY_A) { CAMP_I = 0; reset_run(); } return; }
     if (timer > 0) timer--;
-    if (timer == 0) { bank(); finished = 1; say("TIME UP - A TO SKATE AGAIN"); return; }
+    /* THPS: when the clock hits zero the run ends once the combo in progress lands (or bails), not in mid-air */
+    if (timer == 0 && !(air || grind >= 0 || manual || bail_t || (combo_n && bank_t))) { bank(); finished = 1; say("TIME UP - A TO SKATE AGAIN"); return; }
+    if (timer == 1) say("TIME UP - FINISH THE COMBO");
+    if (rev_t) rev_t--;
+    if (bank_t && !air && grind < 0 && !manual && !bail_t && --bank_t == 0) bank();
+    if (combo_n == 0 && special > 0 && special < 100 && ++sp_drain >= 20) { sp_drain = 0; special--; }   /* an idle meter drains slowly */
     int dirx = (kh & KEY_RIGHT) ? 1 : (kh & KEY_LEFT) ? -1 : 0;
     int diry = (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? -1 : 0;
     if (bail_t) { if (--bail_t == 0) { spd = 0; vy = 0; air = 0; } return; }
@@ -581,17 +603,24 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
         const Rail *r = &rl[grind];
         float len = sqrtf((r->x1 - r->x0) * (r->x1 - r->x0) + (r->z1 - r->z0) * (r->z1 - r->z0));
         if (len < 0.1f) len = 0.1f;
-        gpos += gdir * (spd < 0.1f ? 0.1f : spd);
+        if (gtype < 5) gpos += gdir * (spd < 0.1f ? 0.1f : spd); else { stall_t++; spd = 0; }
         gvel += (rnd() % 200 - 100) * 0.00002f + gbal * 0.0015f + dirx * 0.004f * (gdir < 0 ? -1 : 1);
         gbal += gvel;
-        combo_pts += 4; if (++gframes > best_grind) best_grind = gframes;
+        combo_pts += gtype >= 5 ? 7 : gtype == 8 ? 12 : 4; if (++gframes > best_grind) best_grind = gframes;
         float t = gpos / len;
         sx = r->x0 + (r->x1 - r->x0) * t; sz = r->z0 + (r->z1 - r->z0) * t; sy = r->h;
         if (fabsf(gbal) > 1) { gframes = 0; bail(); return; }
-        if (t < 0 || t > 1 || (kd & KEY_A)) {
-            grind = -1; air = 1; air_t = 0; gframes = 0; vy = (kd & KEY_A) ? 0.2f : 0.08f; spin = 0;
+        if (gtype >= 5 && gtype <= 7) {                 /* lip trick: hold the balance; A, or the time running out, drops back in */
+            sx = r->x0 + (r->x1 - r->x0) * (gpos / len);
+            if ((kd & KEY_B) && !hp_done) { hp_done = 1; add_trick("HANDPLANT", 300); }
+            if ((kd & KEY_A) || stall_t >= 120) {
+                grind = -1; air = 1; vert = 1; vturn_done = 1; air_t = 0; vy = 0.03f; spin = 0; spd = 0.09f; gframes = 0;
+                yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; sz = sz > 0 ? AZ - 2.3f : -(AZ - 2.3f); vz_air = sz > 0 ? -0.02f : 0.02f; add_trick("DROP IN", 120);
+            }
+        }
+        else if (t < 0 || t > 1 || (kd & KEY_A)) {      /* off the end or ollied out: the combo carries on into the air */
+            grind = -1; air = 1; air_t = 0; gframes = 0; vy = (kd & KEY_A) ? 0.2f : 0.08f; spin = 0; bs = 0;
             if (kd & KEY_A) add_trick("GRIND OLLIE OUT", 40);
-            bank();
         }
     } else if (!air) {
         float gx, gz; float gy = surf(sx, sz, &gx, &gz);
@@ -600,15 +629,17 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
         yawvis += (yaw - yawvis) * 0.5f;
         int onramp = PK->qh > 0 && fabsf(sz) >= AZ - 4.2f;
         if (kh & KEY_L) {                                       // manual: C-down + up/down, balance with left/right
-            if (!manual && diry && spd > 0.04f && !onramp) { manual = diry; mbal = 0; mvel = 0; mframes = 0; add_trick(diry > 0 ? "MANUAL" : "NOSE MANUAL", 60); }
+            if (!manual && diry && spd > 0.04f && !onramp) { manual = diry; mbal = 0; mvel = 0; mframes = 0; bank_t = 0; land_win = 0;
+                if ((kh & KEY_Y) && special >= 100) { special = 0; add_trick("CASPER", 700); } else add_trick(diry > 0 ? "MANUAL" : "NOSE MANUAL", 60); }
             if (manual) {
                 mvel += (rnd() % 200 - 100) * 0.00002f + mbal * 0.0012f - diry * 0.001f * manual + dirx * 0.0015f;
                 mbal += mvel; combo_pts += 2; if (++mframes > best_manual) best_manual = mframes;
                 if (fabsf(mbal) > 1) { mframes = 0; bail(); return; }
             }
-        } else if (manual) { manual = 0; bank(); }
+        } else if (manual) { manual = 0; bank_t = 14; }   /* off the manual: a moment to ollie or manual again before it banks */
         if (!manual) {
-            if (kh & KEY_DOWN) spd -= 0.006f; else if (spd < CF.cap && !onramp) spd += 0.0045f;
+            float cap = CF.cap * (special >= 100 ? 1.12f : 1.0f);   /* a full special meter: THPS's boosted stats */
+            if (kh & KEY_DOWN) spd -= 0.006f; else if (spd < cap && !onramp) spd += 0.0045f;
             if (spd < 0) spd = 0;
             crouch = (kh & KEY_A) != 0;
             if (onramp) {                                       /* gravity on the transition: climbing sheds speed, rolling down gains it, crouching pumps it */
@@ -619,10 +650,16 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
                 if (spd > 0.22f) spd = 0.22f;
             }
             if (onramp && spd < 0.012f) { yaw = sz > 0 ? 180 : 0; yawvis = yaw; spd = 0.05f; }
-            if (ku & KEY_A) { h_shot(0); air = 1; air_t = 0; vy = CF.pop + spd * 0.09f; spin = 0; crouch = 0; add_trick("OLLIE", 10); }
+            if ((kd & KEY_R) && rev_t > 0) { rev_t = 0; bank_t = 18; land_win = 0; add_trick("REVERT", 150); yaw += 180; yawvis = yaw - 180; if (spd < 0.1f) spd = 0.1f; h_shot(0); }   /* after a vert landing: revert, then manual, keeps the combo going */
+            if (ku & KEY_A) { if (bank_t && combo_n && land_win) bank();   /* landed plain: an ollie starts a new combo (out of a manual or revert it carries on) */
+                h_shot(0); air = 1; air_t = 0; vy = CF.pop + spd * 0.09f; spin = 0; bs = 0; crouch = 0; if (kh & KEY_UP) { vy *= 0.93f; add_trick("NOLLIE", 30); } else add_trick("OLLIE", 10);
+                if (fabsf(sx) > AX - 2.0f && sx * sinf(yaw / DEG) > 0 && spd > 0.06f) { yaw = -yaw; yawvis = yaw; add_trick("WALLIE", 120); } }
             if ((kd & KEY_B) && spd > 0.04f) {                  // flat-ground flip: pop and flip together
+                if (bank_t && combo_n && land_win) bank();
                 air = 1; air_t = 0; vy = 0.171f + spd * 0.09f; spin = 0; crouch = 0;
-                if (diry > 0) { bs = -360; add_trick("HEELFLIP", 100); }
+                if (diry > 0 && dirx) { bs = -360; add_trick("VARIAL HEELFLIP", 160); }
+                else if (diry < 0 && dirx) { bs = 360; add_trick("HARDFLIP", 220); }
+                else if (diry > 0) { bs = -360; add_trick("HEELFLIP", 100); }
                 else if (diry < 0) { bs = 360; add_trick("IMPOSSIBLE", 200); }
                 else if (dirx) { bs = 360 * dirx; add_trick("POP SHOVE-IT", 120); }
                 else { bs = 360; add_trick("KICKFLIP", 100); }
@@ -642,23 +679,31 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
         }
     } else {
         air_t++; lastrise = 0;
-        if (!grab) yaw -= dirx * 7;
+        if (wr_t > 0) {                                 /* wall ride: cling to the side wall and slide along it; A kicks off */
+            wr_t--; dirx = 0; vy = 0.0115f; if (spd < 0.09f) spd = 0.09f; combo_pts += 5; yaw = wr_yaw; yawvis = yaw; spin = 0;
+            if (wr_t == 0 || (kd & KEY_A)) { wr_t = 0; yaw = wr_side > 0 ? -90.0f : 90.0f; yawvis = yaw; vy = 0.13f; spd = 0.1f; }
+        }
+        yaw -= dirx * 7;
         spin += dirx * 7;
         { float gr = CF.grav; if (vert) { gr = 0.0075f; if (fabsf(vy) < 0.04f) gr = 0.0045f; } vy -= gr; }   /* vert airs hang longer so there is time for a trick */
         sy += vy;
-        if (vert && !vturn_done && vy <= 0) { float h0 = yaw - spin; yaw = 180 - h0 + spin; vturn_done = 1; if (spd < 0.07f) spd = 0.07f; }   /* apex: turn round, come back down into the ramp */
+        if (vert && !vturn_done && vy <= 0) { float h0 = yaw + spin; yaw = 180 - h0 - spin; vturn_done = 1; if (spd < 0.07f) spd = 0.07f; }   /* apex: turn round, come back down into the ramp */
         if (vert && vturn_done && spd < 0.13f) spd += 0.0015f;
         if (kd & KEY_B) {
             if ((kh & KEY_Y) && special >= 100) { add_trick("JABRONI DRIVER", 1000); special = 0; bs = 1080; }
             else if (fabsf(bs) < 1) {
-                if (diry > 0) { bs = -360; add_trick("HEELFLIP", 100); }
+                if (diry > 0 && dirx) { bs = -360; add_trick("VARIAL HEELFLIP", 160); }
+                else if (diry < 0 && dirx) { bs = 360; add_trick("HARDFLIP", 220); }
+                else if ((kh & KEY_L) && dirx) { bs = 720 * dirx; add_trick("360 SHOVE-IT", 160); }
+                else if (kh & KEY_L) { bs = 720; add_trick("DOUBLE KICKFLIP", 250); }
+                else if (diry > 0) { bs = -360; add_trick("HEELFLIP", 100); }
                 else if (diry < 0) { bs = 360; add_trick("IMPOSSIBLE", 200); }
-                else if (dirx) { bs = 360 * dirx; add_trick("POP SHOVE-IT", 120); }
+                else if (dirx) { bs = 360 * dirx; add_trick("TREFLIP", 180); }
                 else { bs = 360; add_trick("KICKFLIP", 100); }
                 if (over_obs && !did_gap) { did_gap = 1; add_trick("GAP BONUS", 500); }
             }
         }
-        if ((kh & KEY_Y) && !grab) { grab = 1; add_trick("INDY", 80); }
+        if ((kd & KEY_Y) && !grab) { int gi = diry > 0 ? 1 : diry < 0 ? 2 : dirx > 0 ? 3 : dirx < 0 ? 4 : vert ? 5 : 0; grab = gi + 1; add_trick(GRAB_N[gi], GRAB_P[gi]); }
         if (grab) { if (kh & KEY_Y) combo_pts += 3; else grab = 0; }
         if (kd & KEY_X) try_grind(kh, dirx);
         if (grind < 0) { float gx, gz; float gy = surf(sx, sz, &gx, &gz); if (sy <= gy && vy < 0) { sy = gy; land(); if (bail_t) return; } }
@@ -666,7 +711,7 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
     bs *= 0.9f;
 
     float fx = sinf(yaw / DEG), fz = cosf(yaw / DEG);
-    if (air) { fx = sinf((yaw - spin) / DEG); fz = cosf((yaw - spin) / DEG); }
+    if (air) { fx = sinf((yaw + spin) / DEG); fz = cosf((yaw + spin) / DEG); }
     float nx = sx + fx * spd, nz = sz + fz * spd;
     if (air && vert) { nx = sx + fx * spd * 0.4f; nz = sz + vz_air; vz_air -= (sz < 0 ? -1.0f : 1.0f) * 0.0009f; }   /* out over the lip, then back down into the transition */
     over_obs = 0;
@@ -676,7 +721,11 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
         if (inside && air && sy > o->h - 0.25f) over_obs = oi + 1;
         else if (inside && sy < o->h - 0.1f) { if (spd > 0.1f) { bail(); return; } spd = 0; nx = sx; nz = sz; }
     }
-    if (nx < -(AX - 0.8f) || nx > AX - 0.8f) { yaw = -yaw; spin = -spin; nx = sx; spd *= 0.6f; }
+    if (nx < -(AX - 0.8f) || nx > AX - 0.8f) {
+        if (air && !vert && sy > 0.35f && spd > 0.04f && wr_t == 0 && (kh & KEY_X)) { wr_t = 30; wr_side = nx > 0 ? 1 : -1; wr_yaw = cosf(yaw / DEG) >= 0 ? 0.0f : 180.0f; nx = sx; add_trick("WALL RIDE", 250); }
+        else if (air && !vert && sy > 0.35f && (kd & KEY_A)) { yaw = -yaw; spin = -spin; nx = sx; vy = 0.13f; spd *= 0.9f; yawvis = yaw; add_trick("WALL PLANT", 150); }
+        else { yaw = -yaw; spin = -spin; nx = sx; spd *= 0.6f; }
+    }
     if (PK->qh <= 0 && fabsf(nz) >= AZ - 2.4f) { yaw = 180 - yaw; spin = -spin; nz = sz; spd *= 0.6f; }
     if (PK->qh > 0) {   /* the lip: roll up and over it to launch; flying into the wall below it turns you round */
         float az = fabsf(nz), sg = nz < 0 ? -1.0f : 1.0f;
@@ -685,6 +734,7 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
             air = 1; air_t = 0; vert = 1; vturn_done = 0; sy = PK->qh; spin = 0; yawvis = yaw; nz = sg * (AZ - 2.22f);
             vy = 0.075f + spd * 0.9f; if (vy > 0.2f) vy = 0.2f;
             vz_air = sg * (0.012f + spd * 0.1f);
+            if (kh & KEY_X) { sx = nx; sz = nz; if (try_grind(kh, dirx)) return; }   /* hold Z at the lip: lip trick on the coping instead of flying off it */
         } else if (air && !vert && az >= AZ - 2.2f && sy < PK->qh - 0.2f) { nz = sg * (AZ - 2.25f); yaw = 180 - yaw; spin = -spin; spd *= 0.7f; }
     }
     sx = nx; sz = nz;
@@ -879,7 +929,7 @@ static void n64_title(void)
  * START or A resumes, B quits to the title. Returns 1 to quit to the title. */
 static int n64_pause(void)
 {
-    static const char *PAD[] = { "A OLLIE (HOLD, RELEASE)", "B TRICK IN THE AIR", "Z GRIND BY A RAIL", "C-DOWN MANUAL", "C-UP GRAB IN THE AIR", "L BRAKE", "STICK STEER / SPIN", "B + C WHEN SPECIAL IS FULL" };
+    static const char *PAD[] = { "A OLLIE (UP: NOLLIE)  B FLIP", "Z GRIND / LIP TRICK / WALL RIDE", "C-DOWN + UP/DOWN: MANUAL", "C-UP: GRAB (STICK PICKS IT)", "L OR R: REVERT (VERT LANDING)", "STICK: STEER, SPIN, DOWN BRAKES", "A AT A WALL IN THE AIR: PLANT", "FULL SPECIAL: C-UP + B/Z/C-DN" };
     unsigned prev = h_keys(); int page = 0;
     for (;;) {
         unsigned kh = h_keys(), kd = kh & ~prev; prev = kh;

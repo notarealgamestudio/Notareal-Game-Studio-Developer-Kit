@@ -570,6 +570,54 @@
         if (act !== 'list') return no('action must be add, start, done, skip, list, clear_done or clear.');
         const v = view(); return ok(T.tasks.length ? T.tasks.filter(x => x.status === 'done').length + ' of ' + T.tasks.length + ' done' + (v.next ? '; next: ' + v.next.id + ' ' + v.next.text : '; nothing left') : 'The task list is empty.', v);
     });
+    /* asset_generate: the Python generators Claude used to make art, music and faces, as one tool. Nothing here is hand-drawn:
+       each script paints or synthesises from code and writes the header/WAVs the engine build reads. */
+    const GENS = {
+        store_art: { script: 'engine/store64/tools/gen_store_art.py', about: 'every texture and sprite of Convenience Store 64 (ground, facades, houses, props, people, cars, sky) into engine/store64/source/store_art.h; about a minute', args: 0 },
+        store_music: { script: 'engine/store64/tools/gen_store_music.py', about: 'Convenience Store 64 songs and instrument WAVs (numpy synthesis)', args: 0 },
+        cruise_music: { script: 'engine/cruise64/tools/gen_cruise_music.py', about: 'Get Away Drivers songs, car sounds and instrument WAVs into engine/cruise64/assets and source/cruise_songs.h', args: 0 },
+        skate_faces: { script: 'tools/gen_skate_faces.py', about: 'skate engine head textures from five cartoon face PNGs: args = folder holding the five PNGs', args: 1 },
+        title_logo: { script: 'tools/gen_title_logo.py', about: 'crop and key a title logo PNG into an RGB15 header: args = logo.png then out.h', args: 2 }
+    };
+    def('asset_generate', 'Run one of the studio\'s own art / music / face generators (Python, offline) to remake game assets from code. No id lists them. Rebuild the engine with engine_ship afterwards. Some write into the engine folder: this changes tracked files, so follow with save_version.', { id: 'generator id (store_art, store_music, cruise_music, skate_faces, title_logo)', args: 'extra arguments, separated by | (see the generator\'s about line)', timeoutMs: 'limit (default 600000)' }, '{ok, id, log}', 'command', a => {
+        const fs = node('fs'), path = node('path'), cp = node('child_process'), R = path.resolve(__dirname, '..');
+        if (!a.id) return ok(Object.keys(GENS).length + ' generators: ' + Object.keys(GENS).map(k => k + ' (' + GENS[k].about + ')').join('; '), { generators: GENS });
+        const g = GENS[String(a.id)]; if (!g) return no('No generator "' + a.id + '". Known: ' + Object.keys(GENS).join(', '));
+        const args = String(a.args || '').split('|').map(x => x.trim()).filter(Boolean);
+        if (args.length < g.args) return no(a.id + ' needs ' + g.args + ' argument(s): ' + g.about);
+        const script = path.join(R, g.script); if (!fs.existsSync(script)) return no('The generator script is missing: ' + g.script);
+        const py = ['python3', 'python'].find(x => cp.spawnSync(x, ['-c', 'import numpy, PIL'], { encoding: 'utf8' }).status === 0);
+        if (!py) return no('Python with numpy and Pillow is needed (pip install numpy pillow).');
+        const r = cp.spawnSync(py, [script].concat(args.slice(0, Math.max(g.args, 0))), { cwd: path.dirname(script), encoding: 'utf8', timeout: +a.timeoutMs || 600000, maxBuffer: 32 << 20 });
+        const log = String((r.stdout || '') + (r.stderr || '')).trim().split('\n').slice(-12).join('\n');
+        return { ok: r.status === 0, msg: r.status === 0 ? a.id + ' finished. ' + (log.split('\n').pop() || '') : a.id + ' failed (exit ' + r.status + '): ' + (log.split('\n').pop() || ''), data: { id: a.id, log } };
+    });
+    /* emu_state: read game variables out of console RAM after a scripted run, by symbol name, so Joy checks the mode, position or
+       score instead of guessing from pixels. N64 only (the libretro harness dumps RDRAM; symbols come from the engine's ELF). */
+    def('emu_state', 'Play a Nintendo 64 ROM with scripted keys, then read game variables from RAM by symbol name (e.g. the engine\'s state struct S) so you can check game mode, stage, speed or position without reading pixels. Needs the ROM\'s build ELF (build/<name>.elf from engine_build) and libdragon\'s nm. Fields are 32-bit: int, uint or float, in struct order. DS ROMs are not supported yet: use emulator_run and screen_read.', { rom: 'path to the .z64', symbol: 'variable name in the ELF, e.g. S', fields: 'struct fields in order as name:type, e.g. mode:int,sel:int,car:int,color:int,stage:int', frames: 'frames to run (default 600)', keys: 'scripted holds, e.g. "100-130:START"', elf: 'optional path to the ELF if it is not next to the ROM in build/' }, '{ok, symbol, address, values{}}', 'command', a => {
+        const fs = node('fs'), path = node('path'), cp = node('child_process'), R = path.resolve(__dirname, '..');
+        const rom = path.resolve(String(a.rom || '')); if (!a.rom || !fs.existsSync(rom)) return no('Give rom: the path of a .z64 file.');
+        if (!/\.z64$/i.test(rom)) return no('emu_state reads Nintendo 64 RAM only; for other consoles use emulator_run and screen_read.');
+        const fields = String(a.fields || '').split(',').map(x => x.trim()).filter(Boolean).map(x => { const [n, t] = x.split(':'); return { n: n.trim(), t: (t || 'int').trim() }; });
+        if (!a.symbol || !fields.length) return no('Give symbol and fields (name:type, types int, uint or float).');
+        if (fields.some(f => !/^[A-Za-z_]\w*$/.test(f.n) || !['int', 'uint', 'float'].includes(f.t))) return no('Fields must be name:int, name:uint or name:float.');
+        const base = path.basename(rom).replace(/\.z64$/i, ''), dir = path.dirname(rom);
+        const elf = a.elf ? path.resolve(String(a.elf)) : [path.join(dir, 'build', base + '.elf'), path.join(dir, 'n64', 'build', base + '.elf'), path.join(dir, '..', 'build', base + '.elf')].find(f => fs.existsSync(f));
+        if (!elf || !fs.existsSync(elf)) return no('No build ELF found for ' + base + '. Build the engine with engine_build first (it leaves build/' + base + '.elf), or give elf.');
+        const nm = [process.env.N64_INST && path.join(process.env.N64_INST, 'bin', 'mips64-elf-nm'), '/opt/libdragon/bin/mips64-elf-nm'].filter(Boolean).find(f => fs.existsSync(f));
+        if (!nm) return no('libdragon\'s mips64-elf-nm was not found (set N64_INST).');
+        const sy = cp.spawnSync(nm, [elf], { encoding: 'utf8', maxBuffer: 32 << 20 }), line = String(sy.stdout || '').split('\n').map(l => l.trim().split(/\s+/)).find(p => p.length === 3 && p[2] === String(a.symbol));
+        if (!line) return no('Symbol "' + a.symbol + '" is not in ' + path.basename(elf) + ' (static variables can be optimised away).');
+        const addr = parseInt(line[0], 16), off = (addr - 0x80000000) >>> 0, tmp = path.join(require('os').tmpdir(), 'nr_ram_' + process.pid + '.bin');
+        const py = ['python3', 'python'].find(x => cp.spawnSync(x, ['-V']).status === 0), run = path.join(R, 'tools', 'emurun.py');
+        const r = cp.spawnSync(py, [run, rom, path.join(require('os').tmpdir(), 'nr_state_' + process.pid), String(+a.frames || 600), '--keys', String(a.keys || ''), '--ram', tmp], { encoding: 'utf8', timeout: 900000, maxBuffer: 16 << 20 });
+        if (r.status !== 0 || !fs.existsSync(tmp)) return no('The emulator run failed: ' + String(r.stderr || r.stdout).trim().split('\n').pop());
+        const ram = fs.readFileSync(tmp); fs.rmSync(tmp, { force: true });
+        for (const f of fs.readdirSync(require('os').tmpdir()).filter(x => x.startsWith('nr_state_' + process.pid))) fs.rmSync(path.join(require('os').tmpdir(), f), { force: true });
+        if (off + fields.length * 4 > ram.length) return no('That address is outside RDRAM.');
+        const values = {}; fields.forEach((f, i) => { const o = off + i * 4; values[f.n] = f.t === 'float' ? +ram.readFloatLE(o).toFixed(4) : f.t === 'uint' ? ram.readUInt32LE(o) : ram.readInt32LE(o); });
+        return ok(a.symbol + ' at 0x' + addr.toString(16) + ' after ' + (+a.frames || 600) + ' frames: ' + fields.map(f => f.n + '=' + values[f.n]).join(', ') + '.', { symbol: a.symbol, address: addr, values });
+    });
     def('engine_manifest', 'Show one engine manifest (capabilities, sources, ROM, licence, tests).', { id: 'engine id, e.g. ds/arcade' }, '{ok, manifest}', 'read', a => { const m = ENG().get(a.id); return m ? ok(m.engine_id + ': ' + m.name, m) : no('No engine "' + a.id + '". Known: ' + ENG().list().map(x => x.engine_id).join(', ')); });
     def('engine_search', 'Find engines by capability, platform or name.', { query: 'words, e.g. "3d", "music", "nds"' }, '{ok, engines[]}', 'read', a => { const l = ENG().search(a.query); return ok(l.length + ' engine(s) match "' + a.query + '"', l.map(m => ({ id: m.engine_id, name: m.name, caps: m.capabilities }))); });
     def('engine_fork', 'Copy an engine\'s sources into a new project folder (build output and ROMs are skipped) and write ENGINE.json.', { id: 'engine id', dest: 'empty destination folder' }, '{ok, dir, files}', 'workspace', a => { const r = ENG().fork(a.id, a.dest); return { ok: r.ok, msg: r.msg, data: r }; });

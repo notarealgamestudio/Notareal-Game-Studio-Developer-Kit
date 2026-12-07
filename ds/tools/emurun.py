@@ -77,7 +77,7 @@ def script_for(keys, plat):
     return ','.join(out)
 
 
-def run(rom, out, frames, shots, keys, plat):
+def run(rom, out, frames, shots, keys, plat, ram=''):
     if not os.path.exists(FE):
         fail(f'missing {FE}\n  run: python3 tools/emusetup.py')
     if not os.path.exists(core_path(plat)):
@@ -109,6 +109,8 @@ def run(rom, out, frames, shots, keys, plat):
     last = os.path.join(work, 'arm_frame.raw')
     if os.path.exists(last):
         sizes = convert(last, f'{out}_last.png')
+    if ram and os.path.exists(os.path.join(work, 'ram.bin')):
+        shutil.copyfile(os.path.join(work, 'ram.bin'), ram)
     shutil.rmtree(work, ignore_errors=True)
     if not sizes:
         fail('no frames were written')
@@ -124,10 +126,11 @@ def main():
     ap.add_argument('--shots', default='')
     ap.add_argument('--keys', default='', help='"f0-f1:BTN+BTN,..." with BTN in ' + ','.join(KEYS))
     ap.add_argument('--platform', default='')
+    ap.add_argument('--ram', default='', help='write the console RAM at the last frame to this file (for emu_state)')
     a = ap.parse_args()
     plat = platform_of(a.rom, a.platform)
     shots = sorted({int(s) for s in a.shots.split(',') if s.strip()})
-    return run(a.rom, a.out, a.frames, shots, a.keys, plat)
+    return run(a.rom, a.out, a.frames, shots, a.keys, plat, a.ram)
 
 
 if __name__ == '__main__':

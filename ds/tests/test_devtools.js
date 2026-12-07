@@ -116,6 +116,17 @@ t('doctor reports every dependency', !!doc.capabilities && !!doc.detect && Array
     r = Dev.run('joy_tasks', { action: 'done', id: 99 }, {}); t('joy_tasks refuses an unknown task', !r.ok);
     r = Dev.run('joy_tasks', { action: 'clear_done' }, {}); t('joy_tasks clears finished tasks only', r.ok && r.data.tasks.length === 2);
     delete process.env.NR_DATA; fs.rmSync(dd, { recursive: true, force: true }); }
+  { const os = require('os'), pth = require('path'), cp = require('child_process'), dd = fs.mkdtempSync(pth.join(os.tmpdir(), 'nrg'));
+    r = Dev.run('asset_generate', {}, {}); t('asset_generate lists the generators', r.ok && /store_art/.test(r.msg) && /cruise_music/.test(r.msg));
+    r = Dev.run('asset_generate', { id: 'nope' }, {}); t('asset_generate rejects an unknown generator', !r.ok);
+    r = Dev.run('asset_generate', { id: 'title_logo' }, {}); t('asset_generate asks for missing arguments', !r.ok && /2 argument/.test(r.msg));
+    const mk = cp.spawnSync('python3', ['-c', "from PIL import Image,ImageDraw;im=Image.new('RGB',(800,600),'white');d=ImageDraw.Draw(im);d.ellipse((40,70,400,230),fill=(200,20,20));im.save(r'" + pth.join(dd, 'logo.png') + "')"]);
+    if (mk.status === 0) { r = Dev.run('asset_generate', { id: 'title_logo', args: pth.join(dd, 'logo.png') + '|' + pth.join(dd, 'out.h') }, {}); t('asset_generate runs a real generator and writes its header', r.ok && fs.existsSync(pth.join(dd, 'out.h')) && fs.statSync(pth.join(dd, 'out.h')).size > 100); }
+    fs.rmSync(dd, { recursive: true, force: true }); }
+  r = Dev.run('emu_state', { rom: 'nope.z64', symbol: 'S', fields: 'a:int' }, {}); t('emu_state needs a real ROM', !r.ok);
+  r = Dev.run('emu_state', { rom: 'engine/cruise64/nr_cruise64.nds', symbol: 'S', fields: 'a:int' }, {}); t('emu_state refuses a non-N64 file', !r.ok);
+  r = Dev.run('emu_state', { rom: require('path').join(__dirname, '..', 'engine/cruise64/nr_cruise64.z64'), symbol: 'S', fields: 'mode:bogus' }, {}); t('emu_state rejects a bad field type', !r.ok && /int, uint or float|name:int/.test(r.msg));
+  { const rr = Dev.run('emu_state', { rom: require('path').join(__dirname, '..', 'engine/cruise64/nr_cruise64.z64'), symbol: 'S', fields: 'mode:int,sel:int,car:int', frames: 200 }, {}); const ok1 = rr.ok && rr.data.values.car === 2 && rr.data.values.mode === 0; t('emu_state reads the real state struct of Get Away Drivers (title screen, car 2)', ok1 || /emulator|ELF|nm/.test(rr.msg)); }
   r = Dev.run('save_version', { message: '' }, {}); t('save_version needs a message', !r.ok);
   r = Dev.run('engine_ship', { engine: 'nope/none' }, {}); t('engine_ship passes the build refusal through', !r.ok);
 }

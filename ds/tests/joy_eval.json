@@ -1,0 +1,386 @@
+{
+ "note": "Joy evaluation set: real requests from the owner's sessions mapped to the tools a correct plan must call. Score with tools/joy_eval.js (kit/nrjoyeval.js). Tool ids are checked against the registries by tests/test_joy_eval.js.",
+ "cases": [
+  {
+   "request": "The vert ramp does not launch the skater",
+   "mustCall": [
+    "plan_search",
+    "emulator_run",
+    "screen_read"
+   ],
+   "mustNot": [
+    "export_rom"
+   ]
+  },
+  {
+   "request": "The car drives through the sea in Get Away Drivers",
+   "mustCall": [
+    "plan_search",
+    "emulator_run",
+    "screen_read"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Make the title footer say NOTAREAL GAME STUDIO 2026",
+   "mustCall": [
+    "engine_patch",
+    "engine_ship"
+   ],
+   "mustNot": [
+    "set_title"
+   ]
+  },
+  {
+   "request": "Rebuild the skate engine and make sure the template ROM is new",
+   "mustCall": [
+    "engine_ship",
+    "rom_freshness"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Is any ROM older than its source?",
+   "mustCall": [
+    "rom_freshness"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Play Get Away Drivers until the race starts",
+   "mustCall": [
+    "play_recipes",
+    "emulator_run"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "What mode is Get Away Drivers in after 3600 frames?",
+   "mustCall": [
+    "play_recipes",
+    "emu_state"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Remake the Convenience Store 64 textures",
+   "mustCall": [
+    "asset_generate"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Regenerate the Get Away Drivers music",
+   "mustCall": [
+    "asset_generate",
+    "engine_ship"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Continue the polish job from yesterday",
+   "mustCall": [
+    "joy_tasks"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Break this polish job into steps and keep track of them",
+   "mustCall": [
+    "joy_tasks"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "What did the owner ask for in Squared Circle Icons",
+   "mustCall": [
+    "plan_search"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Save my work so far",
+   "mustCall": [
+    "save_version"
+   ],
+   "mustNot": [
+    "export_rom"
+   ]
+  },
+  {
+   "request": "Change the first checkpoint message in the racing engine",
+   "mustCall": [
+    "engine_patch",
+    "engine_ship"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Export my game as a ROM",
+   "mustCall": [
+    "export_rom"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Check my game before exporting",
+   "mustCall": [
+    "check_project"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Call it Squared Circle Icons",
+   "mustCall": [
+    "set_title"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Set laps to 5 and 3 rivals",
+   "mustCall": [
+    "set_race"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Make me a basketball game",
+   "mustCall": [
+    "make_game"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "What can I change in this game",
+   "mustCall": [
+    "caps_brief"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Show me what the scanner learned",
+   "mustCall": [
+    "scan_summary"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "How do I scan a ROM",
+   "mustCall": [
+    "how_to_scan"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Look up how Tony Hawk grind balance works",
+   "mustCall": [
+    "web_status",
+    "web_search"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Study this ROM and write notes",
+   "mustCall": [
+    "rom_study",
+    "study_note_add"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "What have you learned from studying ROMs",
+   "mustCall": [
+    "study_notes"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Be less flirty",
+   "mustCall": [
+    "joy_style"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Does this ROM boot",
+   "mustCall": [
+    "emulator_run",
+    "screen_read"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Is the pause menu showing on the Convenience Store ROM",
+   "mustCall": [
+    "play_recipes",
+    "emulator_run",
+    "screen_read"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Why did my edit not reach the exported ROM",
+   "mustCall": [
+    "rom_freshness",
+    "game_knowledge"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "The ROM only shows no data text",
+   "mustCall": [
+    "game_knowledge",
+    "rom_inspect"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Verify the ROM header and sections",
+   "mustCall": [
+    "rom_verify"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Inspect what is inside this ROM",
+   "mustCall": [
+    "rom_inspect"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Fork the wrestling engine so I can change it",
+   "mustCall": [
+    "engine_fork"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "List the engines",
+   "mustCall": [
+    "engine_list"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Which engine can do 3D racing",
+   "mustCall": [
+    "engine_search"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Backup my workspace",
+   "mustCall": [
+    "workspace_backup"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Give the 3D characters their face and body wrap",
+   "mustCall": [
+    "char_wrap"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Read the wall pictures of the 3D map",
+   "mustCall": [
+    "level3d_data"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Check the 3D map before I export",
+   "mustCall": [
+    "level3d_rom_check"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Change the skate park feel to floaty",
+   "mustCall": [
+    "game_knowledge"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "What are the controls in Bmac Goes to War",
+   "mustCall": [
+    "plan_search"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Which Bmac features are not done yet",
+   "mustCall": [
+    "plan_search"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Run the emulator for 600 frames with START at 100",
+   "mustCall": [
+    "emulator_run"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Read the text on this screenshot",
+   "mustCall": [
+    "screen_read"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Compare these two screenshots and tell me if something moved",
+   "mustCall": [
+    "screen_read"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Record this fix so we never solve it twice",
+   "mustCall": [
+    "dev_tool"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Did the build succeed",
+   "mustCall": [
+    "engine_build"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Add a file to my project",
+   "mustCall": [
+    "file_write"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Patch this line in my project file",
+   "mustCall": [
+    "file_patch"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Is the toolchain installed",
+   "mustCall": [
+    "emulator_check",
+    "dev_doctor"
+   ],
+   "mustNot": []
+  },
+  {
+   "request": "Tell me about the face wrap maker",
+   "mustCall": [
+    "art_knowledge"
+   ],
+   "mustNot": []
+  }
+ ]
+}

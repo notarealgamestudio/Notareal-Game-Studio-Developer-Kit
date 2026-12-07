@@ -158,7 +158,7 @@
         { id: 'files', label: 'Work on project folders', what: 'List, read, write, patch and back up files, and create a project on disk.',
             tools: ['project_create', 'file_list', 'file_read', 'file_write', 'file_patch', 'workspace_backup'], needs: ['desktop'] },
         { id: 'build', label: 'Rebuild an engine from source', what: 'Compile a DS, Nintendo 64 or SNES engine and report the log and the ROM.',
-            tools: ['engine_build', 'engine_patch', 'engine_ship', 'save_version', 'play_recipes', 'plan_search', 'joy_tasks', 'build_project', 'rom_freshness'], needs: ['desktop'], also: 'the console toolchain installed on that computer (BlocksDS, libdragon or PVSnesLib)' },
+            tools: ['engine_build', 'engine_patch', 'engine_ship', 'save_version', 'play_recipes', 'plan_search', 'joy_tasks', 'asset_generate', 'emu_state', 'build_project', 'rom_freshness'], needs: ['desktop'], also: 'the console toolchain installed on that computer (BlocksDS, libdragon or PVSnesLib)' },
         { id: 'romcheck', label: 'Check a ROM from its own bytes', what: 'Read the header, sections and checksums and say whether the build is valid; no emulator needed.',
             tools: ['rom_verify', 'rom_validate', 'rom_inspect'], needs: [] },
         { id: 'player', label: 'Play a built ROM here and look at it', what: 'Start the studio player, press buttons, wait, run a scripted test and take a screenshot.',

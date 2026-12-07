@@ -27,9 +27,9 @@ def flee_point(px, py, threats):
     FP[0], FP[1] = best, f_now[0]
     return best
 def objs(n, cnt):
-    raw = bytes(emu.memory.unsigned[sym[n]:sym[n]+44*cnt]); out = []
+    raw = bytes(emu.memory.unsigned[sym[n]:sym[n]+48*cnt]); out = []
     for i in range(cnt):
-        x, y, vx, vy, r, hp, mhp, cd, on, rt, fl = struct.unpack_from('<11i', raw, i*44); out.append(dict(x=x,y=y,r=r,hp=hp,on=on))
+        x, y, vx, vy, r, hp, mhp, cd, on, rt, fl, kind = struct.unpack_from('<12i', raw, i*48); out.append(dict(x=x,y=y,r=r,hp=hp,on=on))
     return out
 VENTS = {4: [(40,70),(120,120),(200,80),(120,150)], 5: [(70,80),(190,140)]}
 WANT = [3, 4, 8, 9, 6, 5]      # jaw shell toxin shock eyespot spikes

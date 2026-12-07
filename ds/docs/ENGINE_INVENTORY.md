@@ -90,7 +90,7 @@ fit matrix, so an engine cannot be packed here while the studio calls its game t
 |---|---|---|---|---|---|---|
 | Wreck Road (kart combat) | `engine/kart/nr_kart.nds` (163 KB) | `combat` | `vehicle_combat` | `KRTC` | 16 | 41 |
 | Sandlot Sluggers (baseball) | `engine/baseball/nr_baseball.nds` (132 KB) | `baseball` | `baseball` | `BLLG` | 10 | 48 |
-| Street Hoops (basketball) | `engine/basketball/nr_basketball.nds` (131 KB) | `basketball` | `basketball` | `BKST` | 10 | 60 |
+| Street Hoops (basketball) | `engine/basketball/nr_basketball.nds` (133 KB) | `basketball` | `basketball` | `BKST` | 10 | 60 |
 | Odd Jobs (job sim) | `engine/jobsim/nr_jobsim.nds` (167 KB) | `store3d` | `job_sim` | `JOBS` | 18 | 72 |
 | Corridor Patrol (rail shooter) | `engine/railshooter/nr_rail.nds` (133 KB) | `rail` | `rail_shooter` | `RAIL` | 13 | 40 |
 | Block Avenue (3D side-scroller) | `engine/side3d/nr_side3d.nds` (133 KB) | `side3d` | `sidescroller_3d` | `SDE3` | 10 | 37 |

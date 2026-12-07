@@ -130,6 +130,8 @@ void h_stick(int *sx, int *sy)
     *sx = x * 100 / 80; *sy = y * 100 / 80;
 }
 void h_start(void) {}
+int h_save_read(void *b, int n) { if (eeprom_present() == EEPROM_NONE) return 0; eeprom_read_bytes((uint8_t *)b, 0, n); return 1; }
+void h_save_write(const void *b, int n) { if (eeprom_present() != EEPROM_NONE) eeprom_write_bytes((const uint8_t *)b, 0, n); }
 int h_steps(void)
 {
     uint32_t now = get_ticks(), dt = now - last_tick; last_tick = now; int n = (int)((dt + TICKS_PER_SECOND / 120) / (TICKS_PER_SECOND / 60)); if (n < 1) n = 1; if (n > 3) n = 3; return n;

@@ -304,7 +304,14 @@ static int beat_target(float *x, float *z)
     if (b->kind == BK_SPOT || b->kind == BK_DRIVE) { *x = (SPOT_XY[b->where][0] + 0.5f) * CS; *z = (SPOT_XY[b->where][1] + 0.5f) * CS; return 1; }
     return 0;
 }
-static void next_beat(void) { cur_beat++; if (cur_beat < NBEATS) { char s[48]; strcpy(s, "NEW OBJECTIVE"); say(s); } }
+/* ---- save: one record in EEPROM, written when a chapter beat is completed; Continue on the title screen loads it ---- */
+typedef struct { unsigned magic; short beat, day; short min, cash, health, rep; } SaveRec;
+#define SAVE_MAGIC 0x43533634u
+static int have_save; static SaveRec save_rec;
+static void save_game(void) { SaveRec r; r.magic = SAVE_MAGIC; r.beat = (short)cur_beat; r.day = (short)game_day; r.min = (short)game_min; r.cash = (short)cash; r.health = (short)health; r.rep = (short)shop_rep; h_save_write(&r, sizeof r); save_rec = r; have_save = cur_beat > 0; }
+static void save_probe(void) { SaveRec r; have_save = 0; if (h_save_read(&r, sizeof r) && r.magic == SAVE_MAGIC && r.beat > 0 && r.beat < 1000) { save_rec = r; have_save = r.beat < NBEATS ? 1 : 0; } }
+static void save_erase(void) { SaveRec r; memset(&r, 0, sizeof r); h_save_write(&r, sizeof r); have_save = 0; }
+static void next_beat(void) { cur_beat++; if (cur_beat < NBEATS) { char s[48]; strcpy(s, "NEW OBJECTIVE"); say(s); } save_game(); }
 static void start_script(const SL *s) { sc_cur = s; sc_wait_choice = 0; sc_skip = 0; }
 static void card_begin(int n) { card_n = n; card_t = 0; gs_state = GS_CARD; dq_n = 0; }
 static int script_step(void)       /* returns 1 while a script is running */
@@ -533,7 +540,7 @@ static void draw_title(void)
     float a = frames * 0.004f; cam_yaw = 3.14159f + f_sin(a) * 0.35f; p_x = dx + 9 * f_sin(a); p_z = dz + 14.0f; game_min = 18 * 60 + 40; title_mode = 1; render_world2(); title_mode = 0;
     shd_c(SW / 2, 20, "CONVENIENCE", RGB15(31, 30, 24), 3); shd_c(SW / 2, 48, "STORE 64", RGB15(31, 30, 24), 3); shd_c(SW / 2, 78, "THE SHOW NEVER ENDS", RGB15(31, 8, 8), 1);
     shd_c(SW / 2, 92, "LAKEWOOD, WA", RGB15(24, 28, 31), 1);
-    if ((frames >> 5) & 1) txt_c(SW / 2, 190, "PRESS START", RGB15(31, 31, 31), 1); txt_c(SW / 2, 222, "NOTAREAL GAME STUDIO 2026", RGB15(14, 14, 16), 1);
+    if ((frames >> 5) & 1) txt_c(SW / 2, 190, have_save ? "START: CONTINUE" : "PRESS START", RGB15(31, 31, 31), 1); if (have_save) txt_c(SW / 2, 204, "B: NEW GAME", RGB15(24, 24, 28), 1); txt_c(SW / 2, 222, "NOTAREAL GAME STUDIO 2026", RGB15(14, 14, 16), 1);
 }
 static void draw_pause(void)
 {
@@ -555,7 +562,11 @@ static void mus_pick(void)
 static void update(unsigned kd, unsigned kh, int sx, int sy)
 {
     frames++; if (msg_t > 0) msg_t--; if (banner_t > 0) banner_t--; mus_pick();
-    if (gs_state == GS_TITLE) { if (kd & K_START) { gs_state = GS_PLAY; game_min = 9 * 60 + 4; p_x = (SPOT_START_X + 0.5f) * CS; p_z = (SPOT_START_Y + 0.5f) * CS; p_yaw = 3.14159f; cam_yaw = 3.14159f; start_script(SC_intro); } return; }
+    if (gs_state == GS_TITLE && have_save && (kd & K_START)) {   /* Continue: the saved chapter, time, cash and health; the player starts at the shop */
+        gs_state = GS_PLAY; cur_beat = save_rec.beat; game_day = save_rec.day; game_min = (float)save_rec.min; cash = save_rec.cash; health = save_rec.health; shop_rep = save_rec.rep;
+        p_x = (SPOT_START_X + 0.5f) * CS; p_z = (SPOT_START_Y + 0.5f) * CS; p_yaw = 3.14159f; cam_yaw = 3.14159f; say("GAME LOADED"); return; }
+    if (gs_state == GS_TITLE && have_save && (kd & K_KICK)) save_erase();
+    if (gs_state == GS_TITLE) { if (kd & (K_START | K_KICK)) { gs_state = GS_PLAY; game_min = 9 * 60 + 4; p_x = (SPOT_START_X + 0.5f) * CS; p_z = (SPOT_START_Y + 0.5f) * CS; p_yaw = 3.14159f; cam_yaw = 3.14159f; start_script(SC_intro); } return; }
     if (gs_state == GS_CARD) { card_t++; if (card_t > 300 || (card_t > 30 && (kd & (K_KICK | K_START)))) { gs_state = GS_PLAY; card_t = 0; } return; }
     if (gs_state == GS_END) { end_t++; if (end_t > 240 && (kd & K_START)) { gs_state = GS_PLAY; cur_beat = NBEATS; } return; }
     if (pause_t) { if (kd & K_START) pause_t = 0; return; }
@@ -575,7 +586,7 @@ static void render(void)
 }
 static void store_run(void)
 {
-    world_init_actors(); rng_s = 12345u; p_x = (SPOT_START_X + 0.5f) * CS; p_z = (SPOT_START_Y + 0.5f) * CS; p_yaw = 3.14159f; cam_yaw = 3.14159f; gs_state = GS_TITLE; cur_beat = 0; h_start();
+    world_init_actors(); rng_s = 12345u; p_x = (SPOT_START_X + 0.5f) * CS; p_z = (SPOT_START_Y + 0.5f) * CS; p_yaw = 3.14159f; cam_yaw = 3.14159f; gs_state = GS_TITLE; cur_beat = 0; save_probe(); h_start();
     for (;;)
     {   fb = h_frame(); int steps = h_steps(), sx = 0, sy = 0; unsigned kh = h_keys(); h_stick(&sx, &sy); unsigned kd = kh & ~st_prev; st_prev = kh;
         for (int s = 0; s < steps; s++) update(s == 0 ? kd : 0, kh, sx, sy);

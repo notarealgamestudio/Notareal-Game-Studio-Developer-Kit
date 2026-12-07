@@ -18,6 +18,8 @@ unsigned h_keys(void);
 void h_stick(int *sx, int *sy);
 void h_blip(int hz, int ch);
 void h_mus_song(int id);               /* 0 title 1 couch static (day) 2 sharma spice (shops) 3 night shift 4 chrome hounds (chase) */
+int h_save_read(void *buf, int n);       /* EEPROM (N64) or a file (PC host): fills buf, 0 when there is no save device */
+void h_save_write(const void *buf, int n);
 void h_start(void);                    /* called once after the start position is set (the PC host overrides it for tests) */
 #define K_UP 1
 #define K_DOWN 2

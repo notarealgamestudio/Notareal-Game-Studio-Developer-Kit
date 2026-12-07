@@ -9,6 +9,8 @@ int h_steps(void) { return 1; }
 void h_blip(int hz, int ch) { (void)hz; (void)ch; }
 int host_song = -1; void h_mus_song(int id) { if (id != host_song) { host_song = id; if (getenv("ST_MUSLOG")) fprintf(stderr, "song %d\n", id); } }
 void h_stick(int *sx, int *sy) { *sx = 0; *sy = 0; }
+int h_save_read(void *b, int n) { const char *p = getenv("ST_SAVE"); FILE *f = p ? fopen(p, "rb") : 0; if (!f) return 0; int r = (int)fread(b, 1, n, f); fclose(f); return r == n; }
+void h_save_write(const void *b, int n) { const char *p = getenv("ST_SAVE"); FILE *f = p ? fopen(p, "wb") : 0; if (!f) return; fwrite(b, 1, n, f); fclose(f); }
 void h_start(void) { const char *e = getenv("ST_AT"); if (e) { float x, z, y = 0; if (sscanf(e, "%f,%f,%f", &x, &z, &y) >= 2) { p_x = x * CS; p_z = z * CS; p_yaw = cam_yaw = y; } } }
 static int bot_on, bot_t, bot_last = -1, bot_pick;
 static unsigned bot_keys(void)

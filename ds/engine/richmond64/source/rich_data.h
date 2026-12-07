@@ -135,6 +135,11 @@ static float RUL[64];
 #define R_PED_SPEED     RUL[46]
 #define R_PED_HEAT      RUL[47]
 #define R_STAR_HEAT     RUL[48]
+/* corners and traffic: how often the crowd turns a corner, how far down the street they look for a gap, and how
+ * long they will stand at a kerb before crossing anyway */
+#define R_PED_TURN      RUL[49]
+#define R_PED_GAP       RUL[50]
+#define R_PED_WAIT      RUL[51]
 
 /* the names the game code was written against, now read from the loaded tables */
 #define NDISTRICTS  DIST_COUNT

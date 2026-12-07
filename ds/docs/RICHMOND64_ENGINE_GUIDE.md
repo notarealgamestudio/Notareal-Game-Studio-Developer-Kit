@@ -57,7 +57,7 @@ Open the studio, tab **🚗 Richmond 64**:
   how fast it cools, how many patrol cars, their top speed, acceleration and health, ram damage, bust distance and
   time, and how hot a shakedown starts. Set patrol cars to 0 for a city with no police at all.
 - **Look** — sky, fog, asphalt, sidewalk, grass, water, lane paint and fog density.
-- **Rules** — the other 32 numbers: car health, smoke threshold, size, traffic count and speed, grip and slide bleed,
+- **Rules** — the other 35 numbers: car health, smoke threshold, size, traffic count and speed, grip and slide bleed,
   wreck impact, stall time, walk/sprint speed, health and vest, vest refill, auto-aim cone, camera distance/height,
   job bonus, score per kill, drop time, crews at once, marker size, traffic health, ammo per drop.
 - **Your driver** — the name shown on the title screen ("AS …") and the four colours of the body you walk
@@ -67,7 +67,10 @@ Open the studio, tab **🚗 Richmond 64**:
 - **Story** — prologue, radio barks, ending, the car-radio station name and up to six tracks (the HUD shows one
   while you drive).
 - **Rules** — the crowd: how many people walk, their speed, and the heat a person is worth; plus **Heat per wanted
-  star**, which sets how hot the five stars get.
+  star**, which sets how hot the five stars get. The last three street numbers are how the crowd uses the road:
+  **Crowd corner turns (%)** (how often someone turns onto the other side of the block instead of walking on),
+  **Crossing: gap in traffic (m)** (how far down the cross street they look before stepping off the kerb) and
+  **Crossing: kerb patience (s)** (how long they will wait before crossing anyway).
 - **⬇ Export Richmond 64 ROM** — patches your game into the studio's copy of the ROM and downloads a `.z64`.
 
 The same numbers can still be edited in `kit/nrrichmond64.js` for a new *default*; after that run
@@ -162,6 +165,16 @@ distance for the bust time ends the run ("BUSTED").
   sidewalk band of a street (the cell one in from the road), flipping direction at a building; gunfire inside 24 m
   or a car over 7 m/s sends them running straight away from it. The car and the hitscan both treat them as targets,
   and a body adds `ped_heat` to the same heat that summons the patrol cars — one number, three systems.
+- **The crowd crosses the street like people do.** Walking a block, a pedestrian that reaches a corner cell of its
+  block rolls `ped_turn` and, if it hits, turns onto the perpendicular side of the same block (walking in alongside
+  the building) instead of carrying on. At a kerb it walks up to the edge, stops, and looks down the cross street:
+  `ped_traffic` checks the traffic slot whose lane is the street cell being crossed and asks whether a car is
+  coming within `ped_gap` metres of the crosswalk (your own moving car counts within 16 m); if not, it walks
+  straight across to the far sidewalk at a touch over walking pace, and hurries at nearly double pace if a car
+  shows up mid-crossing. It waits `ped_wait` seconds and then crosses anyway, so a busy street never traps the
+  crowd. While it walks a sidewalk it also steps 1.3 m in from the kerb for a car coming along its own street.
+  Nothing snaps: the lane line is a target it steers onto at walking pace, so a turn reads as a person rounding a
+  corner.
 - **The briefing screen is a table, not a cutscene.** Each run stores one contact index; the screen draws that
   person's name, line and a mugshot built from their four colours, then the run's own brief. Nothing is scripted,
   so a new run or a new contact works with no code.
@@ -175,6 +188,12 @@ name. (PC harness frame, 320x240 as the N64 draws it.)*
 
 *The street on a hot afternoon: three wanted stars, the radio naming a track, the crowd from the cast on the
 sidewalk (one of them already down), and the minimap reading the same city cells the renderer draws.*
+
+![The crowd using a crosswalk](richmond64_crossing.png)
+
+*The crowd using the street: people mid-crossing on their way to the far sidewalk, two waiting at the kerb, the
+rest walking — every one of them in the four colours the cast table gives that character. (PC harness frame,
+320x240 as the N64 draws it.)*
 
 ![The mission briefing screen](richmond64_brief.png)
 
@@ -208,9 +227,10 @@ from the cast table.*
   traffic or each other.
 - One car, six runs by default across two run types (the editor can add more of either), three crew kinds, no save
   data (no EEPROM progress).
-- The crowd walks one sidewalk lane and bounces off buildings; it does not path around traffic, cross at corners,
-  use doors or talk in the street. There are no interiors, no day/night cycle and no music — the radio is a station
-  name and a track title in the HUD.
+- The crowd walks, turns corners and crosses streets the way the rules above describe, but it does not plan a
+  route: no doors, no gathering, no talking in the street, no pathfinding around a blocked sidewalk (it turns
+  round), and traffic does not stop or slow for a pedestrian. There are no interiors, no day/night cycle and no
+  music — the radio is a station name and a track title in the HUD.
 - The city follows the shape of a Kentucky town — Main Street grid, EKU campus north, Miller Park, the river west,
   the pottery works east — not a survey of the real Richmond.
 - Sound is a square-wave engine, a noise gunshot and blips: no music.

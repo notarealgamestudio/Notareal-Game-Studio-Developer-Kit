@@ -62,7 +62,7 @@ static void load_rg64(const unsigned char *p, int n)
     if (nd < 1 || nd > MAX_DISTRICTS) return;
     if (nw < 1 || nw > MAX_WEAPONS || nt < 1 || nt > MAX_TYPES || nj < 1 || nj > MAX_JOBS) return;
     if (ns < 0 || ns > MAX_STREETS) ns = 0;
-    if (nr < 0 || nr > 48) nr = 48;
+    if (nr < 0 || nr > 64) nr = 64;
     if (n < 40 + nd * 32 + nw * 24 + nt * 32 + nj * 20 + 48 + ns * 32 + nr * 8) return;   /* truncated */
     rds(p, 12, 24, RICH_TITLE, (int)sizeof RICH_TITLE);
     int o = 40;
@@ -258,6 +258,9 @@ static void rich_sane(void)
     if (R_PED_SPEED < 0.2f) R_PED_SPEED = 0.2f;
     if (R_PED_HEAT < 0) R_PED_HEAT = 0; if (R_PED_HEAT > 100.0f) R_PED_HEAT = 100.0f;
     if (R_STAR_HEAT < 4.0f) R_STAR_HEAT = 4.0f;
+    if (R_PED_TURN < 0) R_PED_TURN = 0; if (R_PED_TURN > 100) R_PED_TURN = 100;
+    if (R_PED_GAP < 3.0f) R_PED_GAP = 3.0f; if (R_PED_GAP > 80.0f) R_PED_GAP = 80.0f;
+    if (R_PED_WAIT < 0.2f) R_PED_WAIT = 0.2f; if (R_PED_WAIT > 30.0f) R_PED_WAIT = 30.0f;
     if (!YOU.name[0]) { strcpy(YOU.name, "DRIVER"); YOU.body[0] = 20; YOU.body[1] = 4; YOU.body[2] = 6; YOU.pants[0] = 8; YOU.pants[1] = 8; YOU.pants[2] = 12; YOU.skin[0] = 24; YOU.skin[1] = 18; YOU.skin[2] = 13; YOU.hair[0] = 3; YOU.hair[1] = 2; YOU.hair[2] = 2; }
     for (i = 0; i < CAST_COUNT; i++) {
         if (!CAST[i].name[0]) strcpy(CAST[i].name, "PERSON");
@@ -352,8 +355,8 @@ typedef struct { float x, z, hdg, tr, v, steer, y, pitch, roll, slip, skid, spd;
 typedef struct { float x, z, hdg, v; int axis, lane, dir, body, on, hp, dead_t; float imp; } Traffic;
 typedef struct { float x, z, hdg, v; int on, hp, flash, stuck, ramcd, dead_t; } Cop;
 typedef struct { float x, z, y, hdg, ph, walk, hp, kx, kz, fall; int type, st, t, cd, flash, tele, pose; } Enemy;
-typedef struct { float x, z, hdg, ph, walk; int axis, dir, lane, cast, st, t; } Ped;
-enum { PED_NONE, PED_WALK, PED_FLEE, PED_DOWN };
+typedef struct { float x, z, hdg, ph, walk, tx, tz; int axis, dir, lane, cast, st, t, cd; } Ped;
+enum { PED_NONE, PED_WALK, PED_WAIT, PED_CROSS, PED_FLEE, PED_DOWN };   /* WAIT: at the kerb, CROSS: in the road */
 enum { ES_IDLE, ES_ALERT, ES_DOWN, ES_DEAD };
 typedef struct { float x, y, z, vx, vy, vz; int t; unsigned char r, g, b; float s; } Pt;
 typedef struct { V3 p0, p1; int t; unsigned char cr, cg, cb; } Tr;
@@ -831,7 +834,11 @@ static void traffic_update(void)
  *  THE STREET
  *  The crowd walks the sidewalk band of every street, one person out of the game's cast per slot. They are not
  *  scenery: a car at speed hits them, gunfire sends them running, and a body in the road brings the police the
- *  same way dropping a crew member does. Set "People on the street" to 0 for an empty city.
+ *  same way dropping a crew member does. They use the street like people do: at the corner of a block they may
+ *  turn onto its other side ("Crowd corner turns"), and at a kerb they stop, look down the cross street, and
+ *  cross when no car is coming within the gap rule (and step in from the kerb for a car coming along their own
+ *  street). A shove from the kerb: after the patience runs out they cross anyway. Set "People on the street" to
+ *  0 for an empty city.
  * ============================================================================== */
 static int ped_cap(void) { int n = (int)R_PED_N; if (n < 0) n = 0; if (n > PED_MAX) n = PED_MAX; return n; }
 static int cast_crowd(void)
@@ -857,6 +864,7 @@ static void ped_place(Ped *p, int near)
         p->x = ox; p->z = oz; p->axis = axis; p->dir = dir; p->lane = lane;
         p->hdg = axis == 0 ? (dir > 0 ? 1.5707963f : -1.5707963f) : (dir > 0 ? 0.0f : 3.1415927f);
         p->ph = rndf2() * 6.0f; p->walk = 1.0f; p->cast = cast_crowd(); p->st = PED_WALK; p->t = 0;
+        p->cd = 0; p->tx = p->x; p->tz = p->z;
         return;
     }
     p->st = PED_NONE;
@@ -876,11 +884,37 @@ static void ped_hit(Ped *p)
     say("A CIVILIAN IS DOWN. THE CITY SAW IT.", 1);
     h_blip(170, 1);
 }
+/* cell index inside its block (0 = the street, 1 and BLOCK_PERIOD-1 = the two sidewalk cells) */
+static int ped_mod(int v) { int m = v % BLOCK_PERIOD; if (m < 0) m += BLOCK_PERIOD; return m; }
+/* the way off this sidewalk and into the block: the street is always one cell the other way */
+static float ped_away(int axis, int lane) { (void)axis; return ped_mod(lane) == 1 ? 1.0f : -1.0f; }
+/* is a car about to come through the crosswalk this pedestrian is heading over? */
+static int ped_traffic(float x, float z, int axis, int dir, float reach)
+{
+    int road = (axis == 0 ? cell_i(x) : cell_j(z)) + dir;      /* the street cell being crossed */
+    for (int i = 0; i < TRAFFIC_N && i < TRAFFIC_MAX; i++) {
+        const Traffic *t = &TRAF[i];
+        if (!t->on || t->axis == axis || t->lane != road) continue;
+        float along = t->axis == 0 ? t->x - x : t->z - z;
+        if (f_abs(along) > reach) continue;
+        if ((along > 0.0f) == (t->dir > 0)) continue;          /* it is driving away from the crossing */
+        return 1;
+    }
+    /* your own car counts too, when it is moving */
+    if (G_driving && f_abs(CAR.v) > 3.0f) {
+        float cx = CAR.x - x, cz = CAR.z - z;
+        if (f_sqrt(cx * cx + cz * cz) < 16.0f) return 1;
+    }
+    return 0;
+}
 static void ped_tick(void)
 {
     const float dt = 0.0166f;
     float px = G_driving ? CAR.x : P.x, pz = G_driving ? CAR.z : P.z;
     float spd = R_PED_SPEED; if (spd < 0.2f) spd = 0.2f;
+    float gap = R_PED_GAP;
+    int turn_pct = (int)R_PED_TURN;
+    int patience = (int)(R_PED_WAIT * 60.0f); if (patience < 12) patience = 12;
     int cap = ped_cap();
     for (int i = 0; i < PED_MAX; i++) {
         Ped *p = &PED[i];
@@ -894,7 +928,7 @@ static void ped_tick(void)
         /* the car is the weapon this street is afraid of: check it before they have a chance to run */
         if (G_driving && CAR.spd > 5.0f && d < 2.6f) { ped_hit(p); CAR.v *= 0.97f; h_shot(0); continue; }
         /* gunfire or a car at speed sends them running, straight away from it */
-        if (p->st == PED_WALK && d < 24.0f) {
+        if ((p->st == PED_WALK || p->st == PED_WAIT || p->st == PED_CROSS) && d < 24.0f) {
             float carspd = G_driving ? f_abs(CAR.v) : 0.0f;
             if (carspd > 7.0f || (G_ticks - G_shot_t) < 25) { p->st = PED_FLEE; p->t = 90 + rndi(70); }
         }
@@ -906,13 +940,87 @@ static void ped_tick(void)
             if (--p->t <= 0) ped_place(p, 0);
             continue;
         }
-        float step = spd * dt * (float)p->dir;
-        float nx = p->axis == 0 ? p->x + step : p->x;
-        float nz = p->axis == 1 ? p->z + step : p->z;
-        if (nx < CELL || nz < CELL || nx > CITY_SPAN - CELL || nz > CITY_SPAN - CELL) p->dir = -p->dir;
-        else if (city_solid(cell_i(nx), cell_j(nz))) p->dir = -p->dir;
-        else { p->x = nx; p->z = nz; p->ph += spd * 11.0f * dt; p->walk = 1.0f; }
-        p->hdg = p->axis == 0 ? (p->dir > 0 ? 1.5707963f : -1.5707963f) : (p->dir > 0 ? 0.0f : 3.1415927f);
+        if (p->cd > 0) p->cd--;
+        int ci = cell_i(p->x), cj = cell_j(p->z);
+
+        /* at the kerb: look down the cross street for a gap in the traffic, then walk over */
+        if (p->st == PED_WAIT) {
+            p->walk = 0.0f;
+            if (ped_traffic(p->x, p->z, p->axis, p->dir, gap) && --p->t > 0) continue;
+            {
+                int mc = p->axis == 0 ? ci : cj;
+                float tc = ((mc + 2 * p->dir) + 0.5f) * CELL;
+                p->tx = p->axis == 0 ? tc : p->x;
+                p->tz = p->axis == 0 ? p->z : tc;
+                p->st = PED_CROSS;
+            }
+        }
+
+        /* in the road: straight across to the far sidewalk, hurrying when a car shows up */
+        if (p->st == PED_CROSS) {
+            float cx = p->tx - p->x, cz = p->tz - p->z;
+            float cd = f_sqrt(cx * cx + cz * cz);
+            if (cd < 0.5f) { p->x = p->tx; p->z = p->tz; p->st = PED_WALK; p->cd = 45; p->walk = 1.0f; }
+            else {
+                float cs = spd * (ped_traffic(p->x, p->z, p->axis, p->dir, gap) ? 1.9f : 1.2f);
+                city_move(&p->x, &p->z, cx / cd * cs * dt, cz / cd * cs * dt, 0.34f);
+                p->ph += cs * 11.0f * dt; p->walk = 1.0f;
+                p->hdg = f_atan2(cx, cz);
+            }
+            continue;
+        }
+
+        /* on the sidewalk: a corner is a chance to turn onto the other side of the block */
+        {
+            int mi = ped_mod(ci), mj = ped_mod(cj);
+            int corner = (mi == 1 || mi == BLOCK_PERIOD - 1) && (mj == 1 || mj == BLOCK_PERIOD - 1);
+            if (corner && p->cd <= 0 && rndi(100) < turn_pct) {
+                float away = ped_away(p->axis, p->lane);   /* into the block, away from the street just left */
+                p->axis = 1 - p->axis;
+                p->lane = p->axis == 0 ? cj : ci;
+                p->dir = away > 0.0f ? 1 : -1;
+                p->cd = 70 + rndi(70);
+            }
+        }
+
+        /* a kerb ahead: walk up to it and wait there rather than stepping out */
+        {
+            int ni = ci + (p->axis == 0 ? p->dir : 0), nj = cj + (p->axis == 1 ? p->dir : 0);
+            float edge = p->axis == 0 ? (p->dir > 0 ? (ci + 1) * CELL - p->x : p->x - ci * CELL)
+                                      : (p->dir > 0 ? (cj + 1) * CELL - p->z : p->z - cj * CELL);
+            int beyond = city_cell(ni + (p->axis == 0 ? p->dir : 0), nj + (p->axis == 1 ? p->dir : 0));
+            if (edge < 2.2f && city_cell(ci, cj) != CT_ROAD && city_cell(ni, nj) == CT_ROAD && beyond != CT_ROAD) {
+                p->st = PED_WAIT; p->t = patience; p->walk = 0.0f;
+                continue;
+            }
+        }
+
+        /* walking the lane: steer back onto the line, and step in from the kerb for a car coming along it */
+        {
+            float away = 0.0f;
+            for (int k = 0; k < TRAFFIC_MAX; k++) {
+                const Traffic *t = &TRAF[k];
+                if (!t->on || t->axis != p->axis) continue;
+                float side = p->axis == 0 ? t->z - p->z : t->x - p->x;
+                if (f_abs(side) > 9.0f) continue;                    /* it is on the other street, not this one */
+                float along = p->axis == 0 ? t->x - p->x : t->z - p->z;
+                if (f_abs(along) > 15.0f) continue;
+                if ((along > 0.0f) == (t->dir > 0)) continue;        /* it is driving away from here */
+                away = 1.0f; break;
+            }
+            float fix = (p->lane + 0.5f) * CELL + ped_away(p->axis, p->lane) * 1.3f * away;
+            float fx = p->axis == 0 ? 0.0f : fix - p->x;
+            float fz = p->axis == 0 ? fix - p->z : 0.0f;
+            float lim = spd * dt;
+            if (fx > lim) fx = lim; else if (fx < -lim) fx = -lim;
+            if (fz > lim) fz = lim; else if (fz < -lim) fz = -lim;
+            float nx = p->x + fx + (p->axis == 0 ? spd * (float)p->dir * dt : 0.0f);
+            float nz = p->z + fz + (p->axis == 1 ? spd * (float)p->dir * dt : 0.0f);
+            if (nx < CELL || nz < CELL || nx > CITY_SPAN - CELL || nz > CITY_SPAN - CELL) p->dir = -p->dir;
+            else if (city_hit(nx, nz, 0.34f)) p->dir = -p->dir;
+            else { p->x = nx; p->z = nz; p->ph += spd * 11.0f * dt; p->walk = 1.0f; }
+            p->hdg = p->axis == 0 ? (p->dir > 0 ? 1.5707963f : -1.5707963f) : (p->dir > 0 ? 0.0f : 3.1415927f);
+        }
     }
 }
 

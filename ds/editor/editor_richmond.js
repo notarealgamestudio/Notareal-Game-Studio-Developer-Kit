@@ -213,7 +213,8 @@ function richmondTab(main) {
     /* ---- the people ---- */
     const castPanel = el('div', { class: 'gfxpanel', style: 'margin:10px 0' }, el('h3', {}, 'The people (' + D.cast.length + ' of ' + C.MAX_CAST + ')'),
         el('p', { class: 'hint' }, 'Characters from the studio\'s own games: the ICW roster, Bmac, the Moonlight Holler farm, the store. A Crowd person walks the sidewalks in the city and can be run over or shot (the city calls that heat); ' +
-            'Crew only keeps them off the street, for a face that briefs runs. The line is what they say on their briefing screen. Every run picks one of these as its contact in the Runs panel.'));
+            'Crew only keeps them off the street, for a face that briefs runs. The line is what they say on their briefing screen. Every run picks one of these as its contact in the Runs panel. ' +
+            'On the street they walk the sidewalks, turn the corner at some blocks instead of walking on, and stop at the kerb until the cross street is clear — the three crossing numbers are in Rules and numbers.'));
     D.cast.forEach((c, i) => castPanel.append(el('div', { class: 'row wrap', style: 'align-items:center;border-top:1px solid #2226;padding:4px 0' },
         el('b', { style: 'min-width:20px' }, '#' + (i + 1)), text('Name', c, 'name', 11),
         pick('Role', c, 'role', ['Crowd (walks the street)', 'Crew only']),

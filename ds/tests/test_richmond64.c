@@ -41,6 +41,19 @@ static void no_nan(const char *where)
     CK(CAR.x > -50 && CAR.x < CITY_SPAN + 50 && CAR.z > -50 && CAR.z < CITY_SPAN + 50, "%s: car stays in the city", where);
 }
 /* point the car at the marker and hold the throttle: the harness bot, in one call */
+/* one pedestrian on its own, the player parked well away from it and no traffic: the street tests pin the crowd down */
+static void lone_ped(float px, float pz)
+{
+    game_init();
+    R_PED_N = 1;
+    G_mode = M_PLAY; start_job(0);
+    G_driving = 0;
+    P.x = px; P.z = pz; P.hp = P_HP;
+    for (int i = 0; i < TRAFFIC_MAX; i++) TRAF[i].on = 0;
+    memset(COPS, 0, sizeof COPS);
+    G_heat = 0; G_shot_t = -1000;
+    for (int i = 1; i < PED_MAX; i++) PED[i].st = PED_NONE;
+}
 static void drive(int n)
 {
     for (int i = 0; i < n; i++) {
@@ -79,6 +92,8 @@ int main(void)
         CK(JOBS[0].contact == 1 && JOBS[0].contact < CAST_COUNT, "the first run is briefed by %s", CAST[JOBS[0].contact].name);
         CK(RADIO_STATION[0] && TRACK_COUNT == 6, "the car radio loaded (%s, %d tracks)", RADIO_STATION, TRACK_COUNT);
         CK((int)R_PED_N == 10 && (int)R_STAR_HEAT == 20, "street rules loaded (%d people, %d heat a star)", (int)R_PED_N, (int)R_STAR_HEAT);
+        CK((int)R_PED_TURN == 45 && (int)R_PED_GAP == 18 && R_PED_WAIT > 2.9f && R_PED_WAIT < 3.1f,
+            "crossing rules loaded (%d%% turn corners, %d m gap, %.1f s at the kerb)", (int)R_PED_TURN, (int)R_PED_GAP, (double)R_PED_WAIT);
     }
     {
         /* a project's block changes a rule, a district name and a job clock, and the game picks all three up */
@@ -338,10 +353,64 @@ int main(void)
         CK(walking >= 6, "the sidewalks have people on them (%d)", walking);
         CK(city_cell(cell_i(PED[0].x), cell_j(PED[0].z)) == CT_WALK, "people start on the sidewalk");
         {
-            float x0 = PED[0].x, z0 = PED[0].z;
-            hold(0); step(60);
-            CK(f_abs(PED[0].x - x0) + f_abs(PED[0].z - z0) > 0.4f, "people walk along the block (%.1f m)",
-                (double)(f_abs(PED[0].x - x0) + f_abs(PED[0].z - z0)));
+            float x0[PED_MAX], z0[PED_MAX];
+            int moved = 0;
+            for (int i = 0; i < PED_MAX; i++) { x0[i] = PED[i].x; z0[i] = PED[i].z; }
+            hold(0); step(120);
+            for (int i = 0; i < PED_MAX; i++) if (PED[i].st != PED_NONE && f_abs(PED[i].x - x0[i]) + f_abs(PED[i].z - z0[i]) > 0.4f) moved++;
+            CK(moved >= 4, "the crowd walks the block (%d of %d moved)", moved, ped_cap());
+        }
+        /* at a kerb they stop, look down the cross street, and cross to the far sidewalk */
+        {
+            lone_ped(700.0f, 615.0f);
+            R_PED_TURN = 0;
+            {
+                Ped *q = &PED[0];
+                memset(q, 0, sizeof *q);
+                q->x = 659.4f; q->z = 615.0f; q->axis = 0; q->dir = 1; q->lane = 61;
+                q->st = PED_WALK; q->cast = 0; q->walk = 1.0f;
+                tick(); G_pressed = 0;
+                printf("street: at the kerb, state %d\n", q->st);
+                CK(q->st == PED_WAIT, "a pedestrian stops at the kerb before the road (state %d)", q->st);
+                { int guard = 0; while (q->st != PED_WALK && guard++ < 1200) { tick(); G_pressed = 0; } }
+                printf("street: crossed to x %.1f (cell %d), state %d\n", (double)q->x, cell_i(q->x), q->st);
+                CK(q->st == PED_WALK && cell_i(q->x) == 67 && q->axis == 0 && q->lane == 61,
+                    "and crosses the street to the far sidewalk (x %.1f, cell %d)", (double)q->x, cell_i(q->x));
+            }
+        }
+        /* with a car coming up the cross street they wait for the gap instead of walking out */
+        {
+            lone_ped(700.0f, 615.0f);
+            R_PED_TURN = 0; R_PED_WAIT = 6.0f;
+            {
+                Ped *q = &PED[0];
+                memset(q, 0, sizeof *q);
+                q->x = 659.4f; q->z = 615.0f; q->axis = 0; q->dir = 1; q->lane = 61; q->st = PED_WALK; q->walk = 1.0f;
+                TRAF[0].on = 1; TRAF[0].axis = 1; TRAF[0].lane = 66; TRAF[0].dir = 1;
+                TRAF[0].x = 665.0f; TRAF[0].z = 603.0f; TRAF[0].v = 0.0f; TRAF[0].hp = 40;
+                tick(); G_pressed = 0;
+                tick(); G_pressed = 0;
+                printf("street: kerb with a car coming, state %d at x %.1f\n", q->st, (double)q->x);
+                CK(q->st == PED_WAIT && cell_i(q->x) == 65, "a car on the cross street keeps them on the kerb (state %d)", q->st);
+                TRAF[0].on = 0;
+                tick(); G_pressed = 0;
+                CK(q->st == PED_CROSS, "with the street clear they cross (state %d)", q->st);
+            }
+        }
+        /* a corner turns them onto the other side of the block */
+        {
+            lone_ped(700.0f, 615.0f);
+            R_PED_TURN = 100;
+            {
+                Ped *q = &PED[0];
+                memset(q, 0, sizeof *q);
+                q->x = 675.0f; q->z = 615.0f; q->axis = 0; q->dir = 1; q->lane = 61;
+                q->st = PED_WALK; q->walk = 1.0f;
+                tick(); G_pressed = 0;
+                printf("street: corner turn -> axis %d lane %d dir %d\n", q->axis, q->lane, q->dir);
+                CK(q->axis == 1 && q->lane == 67 && q->dir == 1,
+                    "a corner turns the crowd onto the other side of the block (axis %d, lane %d, dir %d)", q->axis, q->lane, q->dir);
+            }
         }
         /* a car at speed runs someone over, and the city counts it */
         {

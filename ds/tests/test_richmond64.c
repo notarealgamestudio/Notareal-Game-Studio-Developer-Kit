@@ -73,6 +73,12 @@ int main(void)
         CK(strcmp(STREET_EW[0], "MAIN ST") == 0 && NSTREETS == 10, "street names loaded (%s, %d)", STREET_EW[0], NSTREETS);
         CK(CAR_HP == 260 && WRECK_IMPACT > 7.0f && WRECK_IMPACT < 8.0f, "rules loaded (car hp %d, wreck impact %.1f)", CAR_HP, (double)WRECK_IMPACT);
         CK(RICH_TITLE[0] && JOBS[0].seconds == 210, "title and job clocks loaded (%s, %d s)", RICH_TITLE, JOBS[0].seconds);
+        CK(CAST_COUNT == 11 && strcmp(CAST[0].name, "AUSTIN") == 0 && CAST[0].line[0],
+            "the cast loaded (%d people, first is %s)", CAST_COUNT, CAST[0].name);
+        CK(strcmp(YOU.name, "STEVE") == 0 && YOU.body[0] > 0, "you are %s", YOU.name);
+        CK(JOBS[0].contact == 1 && JOBS[0].contact < CAST_COUNT, "the first run is briefed by %s", CAST[JOBS[0].contact].name);
+        CK(RADIO_STATION[0] && TRACK_COUNT == 6, "the car radio loaded (%s, %d tracks)", RADIO_STATION, TRACK_COUNT);
+        CK((int)R_PED_N == 10 && (int)R_STAR_HEAT == 20, "street rules loaded (%d people, %d heat a star)", (int)R_PED_N, (int)R_STAR_HEAT);
     }
     {
         /* a project's block changes a rule, a district name and a job clock, and the game picks all three up */
@@ -323,6 +329,67 @@ int main(void)
         no_nan("police");
     }
 
+    /* ---------------- the street ---------------- */
+    {
+        game_init(); G_mode = M_PLAY; start_job(0);
+        int walking = 0;
+        for (int i = 0; i < PED_MAX; i++) if (PED[i].st == PED_WALK) walking++;
+        printf("street: %d people walking, first at %.0f,%.0f cast %d\n", walking, (double)PED[0].x, (double)PED[0].z, PED[0].cast);
+        CK(walking >= 6, "the sidewalks have people on them (%d)", walking);
+        CK(city_cell(cell_i(PED[0].x), cell_j(PED[0].z)) == CT_WALK, "people start on the sidewalk");
+        {
+            float x0 = PED[0].x, z0 = PED[0].z;
+            hold(0); step(60);
+            CK(f_abs(PED[0].x - x0) + f_abs(PED[0].z - z0) > 0.4f, "people walk along the block (%.1f m)",
+                (double)(f_abs(PED[0].x - x0) + f_abs(PED[0].z - z0)));
+        }
+        /* a car at speed runs someone over, and the city counts it */
+        {
+            Ped *q = &PED[0];
+            G_heat = 0; G_driving = 1;
+            CAR.x = q->x; CAR.z = q->z + 1.4f; CAR.hdg = CAR.tr = 3.1415927f; CAR.v = 20.0f; CAR.spd = 20.0f;
+            tick(); G_pressed = 0;
+            printf("street: running a person over took the heat to %.0f\n", (double)G_heat);
+            CK(q->st == PED_DOWN, "a car at speed puts a pedestrian down (state %d)", q->st);
+            CK(G_heat > R_PED_HEAT - 2.0f, "a body on the sidewalk raises the heat (%.0f)", (double)G_heat);
+        }
+        /* and a bullet does the same, from the same hitscan line as the crews */
+        {
+            game_init(); G_mode = M_PLAY; start_job(0);
+            Ped *q = &PED[0];
+            P.x = q->x; P.z = q->z - 4.0f; P.hdg = 0.0f; P.hp = P_HP;
+            P.wep = W_RIFLE; P.mag[W_RIFLE] = 30; P.res[W_RIFLE] = 99; P.firecd = 0; P.reload = 0;
+            G_heat = 0; G_driving = 0; nen = 0; memset(COPS, 0, sizeof COPS);
+            for (int i = 0; i < 30 && q->st != PED_DOWN; i++) { press(K_FIRE); tick(); }
+            CK(q->st == PED_DOWN, "a bullet puts a pedestrian down (state %d)", q->st);
+            CK(G_heat > R_PED_HEAT - 2.0f, "and the police hear about it (heat %.0f)", (double)G_heat);
+        }
+        /* the crowd runs from gunfire */
+        {
+            game_init(); G_mode = M_PLAY; start_job(0);
+            int fled = 0;
+            Ped *q = &PED[1];
+            P.x = q->x; P.z = q->z - 8.0f; P.hdg = 3.1415927f;
+            G_shot_t = G_ticks;
+            for (int i = 0; i < 120 && !fled; i++) { tick(); G_pressed = 0; if (q->st == PED_FLEE) fled = 1; }
+            CK(fled, "gunfire sends the street running (state %d)", q->st);
+        }
+    }
+
+    /* ---------------- the mission intro ---------------- */
+    {
+        game_init();
+        CK(G_mode == M_TITLE, "the game starts on the title");
+        G_pressed = K_START; mode_keys();
+        CK(G_mode == M_STORY, "title goes to the story (mode %d)", G_mode);
+        G_pressed = K_START; mode_keys();
+        CK(G_mode == M_BRIEF && G_brief_job == 0, "the story goes to the first briefing (mode %d, run %d)", G_mode, G_brief_job);
+        G_pressed = K_START; mode_keys();
+        CK(G_mode == M_PLAY && G_job == 0, "the briefing starts the run (mode %d, run %d)", G_mode, G_job);
+        G_mode = M_CLEAR; G_pressed = K_FIRE; mode_keys();
+        CK(G_mode == M_BRIEF && G_brief_job == 1, "clearing a run briefs the next one (mode %d, run %d)", G_mode, G_brief_job);
+    }
+
     /* ---------------- a shakedown run ---------------- */
     {
         game_init(); G_mode = M_PLAY; start_job(5);
@@ -342,6 +409,10 @@ int main(void)
         while (G_mode != M_WIN && guard++ < 40000) {
             if (G_mode == M_CLEAR) {
                 clears++;
+                G_keys = K_FIRE; G_pressed = K_FIRE; mode_keys(); G_keys = 0; G_pressed = 0;
+                continue;
+            }
+            if (G_mode == M_BRIEF) {
                 G_keys = K_FIRE; G_pressed = K_FIRE; mode_keys(); G_keys = 0; G_pressed = 0;
                 continue;
             }

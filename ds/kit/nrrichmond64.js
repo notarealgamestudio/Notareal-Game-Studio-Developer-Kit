@@ -16,6 +16,8 @@ C.MAX_JOBS = 10;
 C.MAX_STREETS = 10;
 C.DIST_BYTES = 32; C.WEAPON_BYTES = 24; C.TYPE_BYTES = 32; C.JOB_BYTES = 20; C.LOOK_BYTES = 48;
 C.HEAD_BYTES = 40; C.STREET_BYTES = 16; C.RULE_BYTES = 8; C.POLICE_BYTES = 8;
+C.MAX_CAST = 12; C.CAST_BYTES = 48; C.PLAYER_BYTES = 20; C.CAST_LINE = 26;   /* the people: 1 record each in the tail */
+C.STATION_BYTES = 16; C.MAX_TRACKS = 6; C.TRACK_LINE = 40;                  /* the car radio in the story section */
 C.LINE = 40;                /* story line record (39 characters + terminator) */
 C.BRIEF = 68;               /* job briefing record */
 C.MAX_PROLOGUE = 12; C.MAX_RADIO = 8; C.MAX_ENDING = 10;
@@ -57,20 +59,40 @@ C.TYPES = [
     { name: 'SHARPSHOT', hp: 4, speed: 2.6, range: 46, rate: 110, dmg: 16, pellets: 1, acc: 0.80, scale: 1.00, gun: 2, body: rgb(6, 12, 8), pants: rgb(5, 9, 6), skin: rgb(22, 17, 13), hair: rgb(20, 14, 6) }
 ];
 
-/* pickup corner (cell), drop corner (cell), enemies, seconds on the clock, type (0 getaway, 1 shakedown) */
+/* pickup corner (cell), drop corner (cell), enemies, seconds on the clock, type (0 getaway, 1 shakedown),
+ * contact (who briefs the run: an index into CAST) */
 C.JOBS = [
-    { name: 'FIRST RUN', px: 45, pz: 45, dx: 30, dz: 75, enemies: 5, seconds: 210, type: 0, brief: "CREW'S AT MAIN AND 2ND. GET THEM TO THE SOUTH END." },
-    { name: 'EAST BOUND', px: 30, pz: 75, dx: 85, dz: 80, enemies: 7, seconds: 210, type: 0, brief: 'THEY MADE THE SOUTH END. RUN THEM TO BYBEE POTTERY.' },
-    { name: 'CAMPUS RUN', px: 85, pz: 80, dx: 25, dz: 20, enemies: 8, seconds: 240, type: 0, brief: 'DROP AT EKU. THEN PICK UP THE BRIEFCASE ON COLLINS.' },
-    { name: 'RIVER ROAD', px: 25, pz: 20, dx: 45, dz: 55, enemies: 9, seconds: 240, type: 0, brief: 'BRIEFCASE IS HOT. GET IT OUT OF DOWNTOWN, WEST SIDE.' },
-    { name: 'LAST LIGHT', px: 45, pz: 55, dx: 55, dz: 30, enemies: 12, seconds: 270, type: 0, brief: 'THE BUYERS ARE AT MAIN AND WATER. END THIS.' },
-    { name: 'SHAKEDOWN', px: 55, pz: 30, dx: 55, dz: 30, enemies: 10, seconds: 210, type: 1, brief: 'THEY HAVE THE PLATE. LOSE THE COPS BEFORE THE BRIDGE.' }
+    { name: 'FIRST RUN', px: 45, pz: 45, dx: 30, dz: 75, enemies: 5, seconds: 210, type: 0, contact: 1, brief: "CREW'S AT MAIN AND 2ND. GET THEM TO THE SOUTH END." },
+    { name: 'EAST RUN', px: 30, pz: 75, dx: 85, dz: 80, enemies: 7, seconds: 210, type: 0, contact: 2, brief: 'THEY MADE THE SOUTH END. RUN THEM TO BYBEE POTTERY.' },
+    { name: 'CAMPUS', px: 85, pz: 80, dx: 25, dz: 20, enemies: 8, seconds: 240, type: 0, contact: 0, brief: 'DROP AT EKU. THEN PICK UP THE BRIEFCASE ON COLLINS.' },
+    { name: 'RIVER RD', px: 25, pz: 20, dx: 45, dz: 55, enemies: 9, seconds: 240, type: 0, contact: 3, brief: 'BRIEFCASE IS HOT. GET IT OUT OF DOWNTOWN, WEST SIDE.' },
+    { name: 'LAST RUN', px: 45, pz: 55, dx: 55, dz: 30, enemies: 12, seconds: 270, type: 0, contact: 4, brief: 'THE BUYERS ARE AT MAIN AND WATER. END THIS.' },
+    { name: 'SHAKEDOWN', px: 55, pz: 30, dx: 55, dz: 30, enemies: 10, seconds: 210, type: 1, contact: 0, brief: 'THEY HAVE THE PLATE. LOSE THE COPS BEFORE THE BRIDGE.' }
 ];
 
 C.CAR = { name: 'MUSTANG GT', vtop: 44, accel: 10.5, brake: 24, grip: 1.00, amax: 26, steer: 1.85, mass: 1.00, body: rgb(26, 6, 4), roof: rgb(9, 9, 10), trim: rgb(31, 27, 8) };
 
 /* patrol cars: white body, navy stripe, red/blue light bar (the engine swaps the light's red and blue for the flash) */
 C.POLICE = { body: rgb(29, 29, 31), stripe: rgb(3, 5, 18), light: rgb(28, 4, 4) };
+
+/* You: the driver of this game. A name and four colours, because you are a person in this city, not a camera. */
+C.YOU = { name: 'STEVE', body: rgb(8, 10, 22), pants: rgb(7, 7, 10), skin: rgb(24, 18, 13), hair: rgb(20, 14, 8) };
+/* The city's people, taken from the studio's own games: the ICW roster, Bmac, the Moonlight Holler farm and the
+ * store. role 0 walks the sidewalks (the crowd you can talk to, or run over); role 1 stays off the street and is
+ * only a face on a briefing or in the car. One line each, and the line is what they say when a run briefs you. */
+C.CAST = [
+    { name: 'AUSTIN', role: 0, body: rgb(25, 5, 5), pants: rgb(5, 5, 7), skin: rgb(21, 16, 12), hair: rgb(2, 2, 2), line: 'NOT IN MY STORE. NOT EVER.' },
+    { name: 'MICHELLE', role: 0, body: rgb(5, 10, 22), pants: rgb(4, 4, 5), skin: rgb(23, 17, 13), hair: rgb(7, 5, 4), line: 'CREW IS WAITING. MOVE IT.' },
+    { name: 'JOE', role: 0, body: rgb(4, 4, 4), pants: rgb(5, 5, 7), skin: rgb(19, 15, 12), hair: rgb(25, 25, 25), line: 'THEY MOVED THE DROP AGAIN.' },
+    { name: 'DEX', role: 0, body: rgb(15, 7, 20), pants: rgb(4, 4, 5), skin: rgb(2, 2, 2), hair: rgb(2, 2, 2), line: 'COPS FIRST. MONEY LATER.' },
+    { name: 'BMAC', role: 1, body: rgb(6, 22, 8), pants: rgb(9, 11, 6), skin: rgb(25, 19, 14), hair: rgb(4, 3, 2), line: 'NO GUN? I MANAGE.' },
+    { name: 'REBECCA', role: 0, body: rgb(15, 15, 15), pants: rgb(6, 9, 16), skin: rgb(23, 18, 14), hair: rgb(5, 4, 3), line: 'WATER THEM BEFORE YOU GO.' },
+    { name: 'DANNY', role: 0, body: rgb(13, 13, 15), pants: rgb(4, 4, 5), skin: rgb(16, 11, 7), hair: rgb(12, 8, 5), line: 'I ONCE FOUGHT A MONSTER.' },
+    { name: 'PYTHON', role: 0, body: rgb(5, 16, 8), pants: rgb(5, 16, 7), skin: rgb(5, 16, 8), hair: rgb(0, 0, 0), line: 'TOUCH THE CAR AND BLEED.' },
+    { name: 'CLIFF', role: 0, body: rgb(5, 10, 22), pants: rgb(23, 21, 16), skin: rgb(15, 10, 7), hair: rgb(23, 21, 16), line: 'BLUE LIGHTS. TWO BLOCKS.' },
+    { name: 'SQUID', role: 0, body: rgb(5, 16, 11), pants: rgb(4, 4, 5), skin: rgb(22, 18, 11), hair: rgb(4, 4, 5), line: 'JUST HERE FOR THE FOOD.' },
+    { name: 'HEATHER', role: 0, body: rgb(5, 10, 22), pants: rgb(4, 4, 5), skin: rgb(24, 18, 14), hair: rgb(9, 17, 30), line: 'SMILE. THE CAMERA IS ON.' }
+];
 
 C.LOOK = {
     name: 'NEON DUSK', sky0: rgb(5, 7, 19), sky1: rgb(31, 15, 8), fog: rgb(24, 14, 9), road: rgb(9, 9, 11),
@@ -125,7 +147,12 @@ C.RULES = [
     { id: 41, key: 'cop_ram', name: 'Police: ram damage', def: 5, min: 0, max: 60, step: 1 },
     { id: 42, key: 'bust_time', name: 'Police: seconds stopped to be busted', def: 2.5, min: 0.2, max: 12, step: 0.5, mul: 100, int: true },
     { id: 43, key: 'bust_dist', name: 'Police: bust distance (m)', def: 7, min: 2, max: 20, step: 0.5, mul: 100, int: true },
-    { id: 44, key: 'heat_start', name: 'Shakedown: starting heat', def: 55, min: 5, max: 100, step: 5 }
+    { id: 44, key: 'heat_start', name: 'Shakedown: starting heat', def: 55, min: 5, max: 100, step: 5 },
+    /* the street: the crowd walking the sidewalks, and the wanted stars over the heat bar */
+    { id: 45, key: 'ped_n', name: 'People on the street', def: 10, min: 0, max: 16, step: 1 },
+    { id: 46, key: 'ped_speed', name: 'Crowd walk speed (m/s)', def: 1.5, min: 0.2, max: 6, step: 0.1, mul: 100, int: true },
+    { id: 47, key: 'ped_heat', name: 'Police: heat per person hit', def: 20, min: 0, max: 100, step: 5 },
+    { id: 48, key: 'star_heat', name: 'Heat per wanted star', def: 20, min: 4, max: 50, step: 1 }
 ];
 
 C.STORY = {
@@ -157,11 +184,21 @@ C.STORY = {
         '',
         'THE CAR NEEDS A NEW PAINT JOB.',
         'THE END'
+    ],
+    /* the car radio: a station name and the tracks it plays. The HUD shows the station and a track while you drive */
+    station: '94.7 BLUEGRASS',
+    tracks: [
+        'MULBERRY ROAD - CUMBERLAND TWO',
+        'BARN BURNER - ICW ALL STARS',
+        'BLUE LIGHTS - DEX',
+        'TURNIP MONEY - REBECCA',
+        'SAND AND SMOKE - BMAC',
+        'CLOSING TIME ON MAIN - THE POTTERS'
     ]
 };
 
 C.DEFAULT = { title: 'RICHMOND 64', districts: C.DISTRICTS, weapons: C.WEAPONS, types: C.TYPES, jobs: C.JOBS, car: C.CAR, look: C.LOOK, police: C.POLICE,
-    streetEW: C.STREET_EW, streetNS: C.STREET_NS, rules: {}, story: C.STORY };
+    you: C.YOU, cast: C.CAST, streetEW: C.STREET_EW, streetNS: C.STREET_NS, rules: {}, story: C.STORY };
 /* the rules as a plain { key: value } map so a project can override just one number */
 C.ruleDefaults = () => { const o = {}; C.RULES.forEach(r => o[r.key] = r.def); return o; };
 
@@ -175,6 +212,7 @@ C.encode = G => {
     const D = (G.districts || C.DISTRICTS).slice(0, C.MAX_DIST), W = (G.weapons || C.WEAPONS).slice(0, C.MAX_WEAPONS);
     const T = (G.types || C.TYPES).slice(0, C.MAX_TYPES), J = (G.jobs || C.JOBS).slice(0, C.MAX_JOBS);
     const ew = (G.streetEW || C.STREET_EW).slice(0, C.MAX_STREETS), ns = (G.streetNS || C.STREET_NS).slice(0, C.MAX_STREETS);
+    const cast = (G.cast || C.CAST).slice(0, C.MAX_CAST);
     if (!D.length) throw new Error('need at least one district');
     if (!W.length) throw new Error('need at least one gun');
     if (!T.length) throw new Error('need at least one crew type');
@@ -182,11 +220,12 @@ C.encode = G => {
     const rules = C.RULES.filter(r => (G.rules && G.rules[r.key] != null) || true);
     const ns_ = Math.min(ew.length, ns.length);
     const size = C.HEAD_BYTES + D.length * C.DIST_BYTES + W.length * C.WEAPON_BYTES + T.length * C.TYPE_BYTES + J.length * C.JOB_BYTES +
-        C.LOOK_BYTES + ns_ * C.STREET_BYTES * 2 + rules.length * C.RULE_BYTES + C.POLICE_BYTES;
+        C.LOOK_BYTES + ns_ * C.STREET_BYTES * 2 + rules.length * C.RULE_BYTES + C.POLICE_BYTES +
+        C.PLAYER_BYTES + cast.length * C.CAST_BYTES;
     const out = new Uint8Array(size), dv = new DataView(out.buffer);
     out.set([82, 71, 54, 52], 0);            /* 'RG64' */
     out[4] = C.VERSION; out[5] = D.length; out[6] = W.length; out[7] = T.length; out[8] = J.length; out[9] = ns_;
-    out[10] = rules.length;
+    out[10] = rules.length; out[11] = cast.length;
     wstr(out, 12, G.title || 'RICHMOND 64', 24);
     let o = C.HEAD_BYTES;
     D.forEach(d => {
@@ -216,6 +255,7 @@ C.encode = G => {
         wstr(out, o, j.name, 10); out[o + 10] = clamp(j.px, 0, 255); out[o + 11] = clamp(j.pz, 0, 255);
         out[o + 12] = clamp(j.dx, 0, 255); out[o + 13] = clamp(j.dz, 0, 255); out[o + 14] = clamp(j.enemies, 1, 40);
         dv.setUint16(o + 16, u16(j.seconds), true); out[o + 18] = clamp(j.type | 0, 0, 1);
+        out[o + 19] = clamp(j.contact == null ? 0 : j.contact, 0, C.MAX_CAST - 1);   /* who briefs this run */
         o += C.JOB_BYTES;
     });
     {
@@ -244,6 +284,22 @@ C.encode = G => {
         dv.setUint16(o, u16(pol.body), true); dv.setUint16(o + 2, u16(pol.stripe), true); dv.setUint16(o + 4, u16(pol.light), true);
         o += C.POLICE_BYTES;
     }
+    {
+        /* you, then the people: name, four colours, role and one line */
+        const you = G.you || C.YOU;
+        wstr(out, o, you.name, 12);
+        dv.setUint16(o + 12, u16(you.body), true); dv.setUint16(o + 14, u16(you.pants), true);
+        dv.setUint16(o + 16, u16(you.skin), true); dv.setUint16(o + 18, u16(you.hair), true);
+        o += C.PLAYER_BYTES;
+        cast.forEach(c => {
+            wstr(out, o, c.name, 12);
+            dv.setUint16(o + 12, u16(c.body), true); dv.setUint16(o + 14, u16(c.pants), true);
+            dv.setUint16(o + 16, u16(c.skin), true); dv.setUint16(o + 18, u16(c.hair), true);
+            out[o + 20] = clamp(c.role | 0, 0, 1); out[o + 21] = 0;
+            wstr(out, o + 22, c.line, C.CAST_LINE + 1);   /* the record holds 26 characters and wstr keeps a nul */
+            o += C.CAST_BYTES;
+        });
+    }
     return out.subarray(0, o);
 };
 
@@ -252,13 +308,19 @@ C.encodeStory = G => {
     G = G || C.DEFAULT;
     const S = G.story || C.STORY, pro = (S.prologue || []).slice(-C.MAX_PROLOGUE), rad = (S.radio || []).slice(-C.MAX_RADIO), end = (S.ending || []).slice(-C.MAX_ENDING);
     const jobs = (G.jobs || C.JOBS).slice(0, C.MAX_JOBS);
-    const size = 4 + C.MAX_PROLOGUE * C.LINE + C.MAX_RADIO * C.LINE + C.MAX_ENDING * C.LINE + C.MAX_JOBS * C.BRIEF;
+    const trk = (S.tracks || []).slice(0, C.MAX_TRACKS);
+    const size = 4 + C.MAX_PROLOGUE * C.LINE + C.MAX_RADIO * C.LINE + C.MAX_ENDING * C.LINE + C.MAX_JOBS * C.BRIEF +
+        18 + C.MAX_TRACKS * C.TRACK_LINE;
     const out = new Uint8Array(size);
     out[0] = pro.length; out[1] = rad.length; out[2] = end.length; out[3] = jobs.length;
     let o = 4;
     const put = (arr, n, count) => { for (let i = 0; i < n; i++) { wstr(out, o, arr[i] || '', C.LINE); o += C.LINE; } };
     put(pro, pro.length); put(rad, rad.length); put(end, end.length);
     for (let i = 0; i < C.MAX_JOBS; i++) { wstr(out, o, (jobs[i] && jobs[i].brief) || '', C.BRIEF); o += C.BRIEF; }
+    /* the car radio: station name, how many tracks, then the tracks (fixed 40-byte lines) */
+    wstr(out, o, S.station || C.STORY.station, C.STATION_BYTES); o += C.STATION_BYTES;
+    out[o] = trk.length; out[o + 1] = 0; o += 2;
+    for (let i = 0; i < C.MAX_TRACKS; i++) { wstr(out, o, trk[i] || '', C.TRACK_LINE); o += C.TRACK_LINE; }
     return out.subarray(0, o);
 };
 
@@ -285,7 +347,7 @@ C.parse = b => {
         o += C.TYPE_BYTES;
     }
     for (let i = 0; i < b[8]; i++) {
-        G.jobs.push({ name: rstr(b, o, 10), px: b[o + 10], pz: b[o + 11], dx: b[o + 12], dz: b[o + 13], enemies: b[o + 14], seconds: dv.getUint16(o + 16, true), type: b[o + 18] });
+        G.jobs.push({ name: rstr(b, o, 10), px: b[o + 10], pz: b[o + 11], dx: b[o + 12], dz: b[o + 13], enemies: b[o + 14], seconds: dv.getUint16(o + 16, true), type: b[o + 18], contact: b[o + 19] });
         o += C.JOB_BYTES;
     }
     {
@@ -308,6 +370,19 @@ C.parse = b => {
     if (o + C.POLICE_BYTES <= b.length) {
         G.police = { body: dv.getUint16(o, true), stripe: dv.getUint16(o + 2, true), light: dv.getUint16(o + 4, true) };
     } else G.police = Object.assign({}, C.POLICE);
+    o += C.POLICE_BYTES;
+    /* you and the people sit after the patrol paint; a block that ends before them keeps the default cast */
+    G.you = Object.assign({}, C.YOU); G.cast = [];
+    if (o + C.PLAYER_BYTES <= b.length) {
+        G.you = { name: rstr(b, o, 12), body: dv.getUint16(o + 12, true), pants: dv.getUint16(o + 14, true),
+            skin: dv.getUint16(o + 16, true), hair: dv.getUint16(o + 18, true) };
+        o += C.PLAYER_BYTES;
+        for (let i = 0; i < b[11] && o + C.CAST_BYTES <= b.length; i++) {
+            G.cast.push({ name: rstr(b, o, 12), body: dv.getUint16(o + 12, true), pants: dv.getUint16(o + 14, true),
+                skin: dv.getUint16(o + 16, true), hair: dv.getUint16(o + 18, true), role: b[o + 20], line: rstr(b, o + 22, C.CAST_LINE) });
+            o += C.CAST_BYTES;
+        }
+    }
     return G;
 };
 
@@ -319,6 +394,12 @@ C.parseStory = b => {
     for (let i = 0; i < b[1]; i++) { out.radio.push(rstr(b, o, C.LINE)); o += C.LINE; }
     for (let i = 0; i < b[2]; i++) { out.ending.push(rstr(b, o, C.LINE)); o += C.LINE; }
     for (let i = 0; i < C.MAX_JOBS; i++) { out.briefs.push(rstr(b, o, C.BRIEF)); o += C.BRIEF; }
+    out.station = C.STORY.station; out.tracks = [];
+    if (o + 18 <= b.length) {
+        out.station = rstr(b, o, C.STATION_BYTES); o += C.STATION_BYTES;
+        const n = Math.min(b[o], C.MAX_TRACKS); o += 2;
+        for (let i = 0; i < n && o + C.TRACK_LINE <= b.length; i++) { out.tracks.push(rstr(b, o, C.TRACK_LINE)); o += C.TRACK_LINE; }
+    }
     return out;
 };
 

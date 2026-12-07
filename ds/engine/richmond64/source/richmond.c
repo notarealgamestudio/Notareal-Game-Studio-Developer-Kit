@@ -108,6 +108,7 @@ static void load_rg64(const unsigned char *p, int n)
         j->dx = (int)rd8(p, o + 12); j->dz = (int)rd8(p, o + 13);
         j->enemies = (int)rd8(p, o + 14); j->seconds = (int)rd16(p, o + 16);
         j->kind = (int)rd8(p, o + 18); if (j->kind != JOB_SHAKEDOWN) j->kind = JOB_GETAWAY;
+        j->contact = (int)rd8(p, o + 19);
     }
     JOB_COUNT = nj;
     {
@@ -139,6 +140,25 @@ static void load_rg64(const unsigned char *p, int n)
     if (o + 8 <= n) {
         rdc(p, o, POLICE.body); rdc(p, o + 2, POLICE.stripe); rdc(p, o + 4, POLICE.light);
     }
+    o += 8;
+    /* you and the people sit after the paint; a block that ends before them keeps the default cast */
+    if (o + 20 <= n) {
+        rds(p, o, 12, YOU.name, RICH_TEXT);
+        rdc(p, o + 12, YOU.body); rdc(p, o + 14, YOU.pants); rdc(p, o + 16, YOU.skin); rdc(p, o + 18, YOU.hair);
+        o += 20;
+        {
+            int nc = (int)rd8(p, 11); if (nc > MAX_CAST) nc = MAX_CAST;
+            for (int i = 0; i < nc && o + 48 <= n; i++, o += 48) {
+                CastDef *c = &CAST[i];
+                memset(c, 0, sizeof *c);
+                rds(p, o, 12, c->name, RICH_TEXT);
+                rdc(p, o + 12, c->body); rdc(p, o + 14, c->pants); rdc(p, o + 16, c->skin); rdc(p, o + 18, c->hair);
+                c->role = (int)rd8(p, o + 20); if (c->role != CAST_CREW) c->role = CAST_CROWD;
+                rds(p, o + 22, 26, c->line, CAST_LINE);
+                CAST_COUNT = i + 1;
+            }
+        }
+    }
 }
 
 static void load_rgst(const unsigned char *p, int n)
@@ -160,6 +180,14 @@ static void load_rgst(const unsigned char *p, int n)
         if (o + RICH_BRIEF > n) break;
         rds(p, o, RICH_BRIEF, JOB_BRIEF[i], RICH_BRIEF);
         o += RICH_BRIEF;
+    }
+    /* the car radio: a station name, a track count and fixed 40-byte track lines */
+    if (o + 18 <= n) {
+        rds(p, o, 16, RADIO_STATION, (int)sizeof RADIO_STATION); o += 16;
+        int nt = (int)rd8(p, o); o += 2;
+        if (nt > MAX_TRACKS) nt = MAX_TRACKS;
+        for (int i = 0; i < nt && o + RICH_LINE <= n; i++, o += RICH_LINE) rds(p, o, RICH_LINE, RADIO_TRACKS[i], RICH_LINE);
+        TRACK_COUNT = nt;
     }
 }
 
@@ -225,6 +253,16 @@ static void rich_sane(void)
     if (R_BUST_TIME < 0.2f) R_BUST_TIME = 0.2f;
     if (R_BUST_DIST < 2.0f) R_BUST_DIST = 2.0f; if (R_BUST_DIST > 30.0f) R_BUST_DIST = 30.0f;
     if (R_HEAT_START < 5.0f) R_HEAT_START = 5.0f; if (R_HEAT_START > 100.0f) R_HEAT_START = 100.0f;
+    /* the street */
+    if (R_PED_N < 0) R_PED_N = 0; if (R_PED_N > PED_MAX) R_PED_N = PED_MAX;
+    if (R_PED_SPEED < 0.2f) R_PED_SPEED = 0.2f;
+    if (R_PED_HEAT < 0) R_PED_HEAT = 0; if (R_PED_HEAT > 100.0f) R_PED_HEAT = 100.0f;
+    if (R_STAR_HEAT < 4.0f) R_STAR_HEAT = 4.0f;
+    if (!YOU.name[0]) { strcpy(YOU.name, "DRIVER"); YOU.body[0] = 20; YOU.body[1] = 4; YOU.body[2] = 6; YOU.pants[0] = 8; YOU.pants[1] = 8; YOU.pants[2] = 12; YOU.skin[0] = 24; YOU.skin[1] = 18; YOU.skin[2] = 13; YOU.hair[0] = 3; YOU.hair[1] = 2; YOU.hair[2] = 2; }
+    for (i = 0; i < CAST_COUNT; i++) {
+        if (!CAST[i].name[0]) strcpy(CAST[i].name, "PERSON");
+        if (!CAST[i].line[0]) strcpy(CAST[i].line, "KEEP MOVING.");
+    }
     for (i = 0; i < CAR_COUNT; i++) {
         CarDef *c = &CARS[i];
         if (c->vtop < 5.0f) c->vtop = 5.0f; if (c->vtop > 120.0f) c->vtop = 120.0f;
@@ -259,7 +297,9 @@ static void rich_sane(void)
     for (i = 0; i < JOB_COUNT; i++) {
         if (JOBS[i].seconds < 10) JOBS[i].seconds = 10; if (JOBS[i].enemies < 1) JOBS[i].enemies = 1;
         if (JOBS[i].kind != JOB_SHAKEDOWN) JOBS[i].kind = JOB_GETAWAY;
+        if (JOBS[i].contact < 0 || JOBS[i].contact >= CAST_COUNT) JOBS[i].contact = 0;
     }
+    if (TRACK_COUNT <= 0) { if (!RADIO_STATION[0]) strcpy(RADIO_STATION, "RICHMOND FM"); }
 }
 
 /* the one entry point: built-in defaults, then the ROM block over them if the editor put a game there */
@@ -304,7 +344,7 @@ void h_engine(float rpm, float thr);  /* engine voice: rpm 0..1.2, throttle 0..1
 #define K_CAM 4096
 
 /* ---------------- game state ---------------- */
-enum { M_TITLE, M_STORY, M_PLAY, M_PAUSE, M_CLEAR, M_OVER, M_WIN };
+enum { M_TITLE, M_STORY, M_PLAY, M_PAUSE, M_CLEAR, M_OVER, M_WIN, M_BRIEF };   /* M_BRIEF: the mission intro */
 enum { PH_PICKUP, PH_DROP, PH_SHAKE };   /* PH_SHAKE: a shakedown run, no marker, cool the heat to win */
 
 typedef struct { float x, z, y, hdg, ph, walk, shf; int hp, sh, shdelay, wep, own, mag[MAX_WEAPONS], res[MAX_WEAPONS]; int reload, firecd, flash, sprint, sprintcd, hurt, dead; } Player;
@@ -312,6 +352,8 @@ typedef struct { float x, z, hdg, tr, v, steer, y, pitch, roll, slip, skid, spd;
 typedef struct { float x, z, hdg, v; int axis, lane, dir, body, on, hp, dead_t; float imp; } Traffic;
 typedef struct { float x, z, hdg, v; int on, hp, flash, stuck, ramcd, dead_t; } Cop;
 typedef struct { float x, z, y, hdg, ph, walk, hp, kx, kz, fall; int type, st, t, cd, flash, tele, pose; } Enemy;
+typedef struct { float x, z, hdg, ph, walk; int axis, dir, lane, cast, st, t; } Ped;
+enum { PED_NONE, PED_WALK, PED_FLEE, PED_DOWN };
 enum { ES_IDLE, ES_ALERT, ES_DOWN, ES_DEAD };
 typedef struct { float x, y, z, vx, vy, vz; int t; unsigned char r, g, b; float s; } Pt;
 typedef struct { V3 p0, p1; int t; unsigned char cr, cg, cb; } Tr;
@@ -321,6 +363,7 @@ static Car CAR;
 static Traffic TRAF[TRAFFIC_MAX];
 static Cop COPS[COPS_MAX];
 static Enemy EN[ENEMY_MAX]; static int nen;
+static Ped PED[PED_MAX];
 static Pt PT[64]; static int npt;
 static Tr TR[16]; static int ntr;
 static float MARK_X, MARK_Z;
@@ -330,6 +373,8 @@ static char G_banner[56];
 static float G_clock, G_press, G_win_t;
 static float G_heat, G_bust;             /* 0..100 police heat, and how long they have had you stopped */
 static int G_busted, G_cop_t, G_cop_msg;
+static int G_brief_job;                  /* the run the briefing screen is introducing */
+static int G_shot_t = -1000;             /* the last tick anyone fired, so the crowd runs for cover */
 static int G_driving, G_horns, G_seed = 4321u;
 static int G_keys, G_pressed;
 static int P_prev_keys;
@@ -340,6 +385,7 @@ static float P_engine, P_thr;
 static int G_shots, G_hits;
 static float G_target_dist;
 static void cop_hurt(Cop *c, float dmg);          /* defined with the police, below the traffic */
+static void ped_hit(Ped *p);                      /* defined with the crowd, below the traffic */
 
 static float rndf2(void) { return (rnd() & 0xFFFF) / 65536.0f; }
 static void say(const char *s, int col) { G_msg = s; G_msg_t = 190; G_msg_col = col; }
@@ -422,7 +468,7 @@ static void enemy_shoot(Enemy *e, float tx, float tz, int at_car)
     float dx = tx - e->x, dz = tz - e->z, d = f_sqrt(dx * dx + dz * dz);
     if (d < 0.2f) return;
     V3 mz = v3(e->x + f_sin(e->hdg) * 0.6f, 1.35f * T->scale, e->z + f_cos(e->hdg) * 0.6f);
-    e->pose = 4;
+    e->pose = 4; G_shot_t = G_ticks;
     /* the crew's gun decides the report and the tracer tint, so a project that hands them a rifle sounds like it */
     h_shot(T->gun >= 0 && T->gun < W_COUNT && WEAPONS[T->gun].dmg > 2.2f);
     for (int p = 0; p < T->pellets; p++) {
@@ -496,7 +542,7 @@ static void player_fire(void)
     if (P.wep < 0 || P.wep >= W_COUNT) return;
     const WeaponDef *w = &WEAPONS[P.wep];
     if (P.mag[P.wep] <= 0) { player_reload(); return; }
-    P.mag[P.wep]--; P.firecd = w->rate; P.flash = 3; G_shots++;
+    P.mag[P.wep]--; P.firecd = w->rate; P.flash = 3; G_shots++; G_shot_t = G_ticks;
     h_shot(w->dmg > 2.2f ? 1 : 0);
     float base = P.hdg, best = AUTOAIM;
     for (int i = 0; i < nen; i++) {
@@ -507,7 +553,7 @@ static void player_fire(void)
     V3 mz = v3(P.x + f_sin(P.hdg) * 0.8f, 1.4f, P.z + f_cos(P.hdg) * 0.8f);
     for (int p = 0; p < w->pellets; p++) {
         float yw = base + (rndf2() - 0.5f) * 2.0f * w->spread, dx = f_sin(yw), dz = f_cos(yw);
-        float wd = city_ray(P.x, P.z, dx, dz, w->range), bt = wd; int bi = -1, ci = -1;
+        float wd = city_ray(P.x, P.z, dx, dz, w->range), bt = wd; int bi = -1, ci = -1, pi = -1;
         for (int i = 0; i < nen; i++) {
             Enemy *e = &EN[i]; if (e->st == ES_DEAD) continue;
             float rx = e->x - P.x, rz = e->z - P.z, t = rx * dx + rz * dz;
@@ -522,10 +568,18 @@ static void player_fire(void)
             if (t < 0 || t > bt) continue;
             if (f_abs(rx * dz - rz * dx) < 1.6f) { bt = t; bi = -1; ci = i; }
         }
+        /* a person on the sidewalk is on the same hitscan line as a crew member */
+        for (int i = 0; i < PED_MAX; i++) {
+            Ped *q = &PED[i]; if (q->st == PED_NONE || q->st == PED_DOWN) continue;
+            float rx = q->x - P.x, rz = q->z - P.z, t = rx * dx + rz * dz;
+            if (t < 0 || t > bt) continue;
+            if (f_abs(rx * dz - rz * dx) < 0.5f) { bt = t; bi = -1; ci = -1; pi = i; }
+        }
         V3 ep = v3(P.x + dx * bt, 1.3f, P.z + dz * bt);
         add_tracer(mz, ep, 31, 29, 14, 2);
         if (bi >= 0) { enemy_hurt(&EN[bi], w->dmg, dx, dz); G_hits++; }
         else if (ci >= 0) { cop_hurt(&COPS[ci], w->dmg); G_hits++; }
+        else if (pi >= 0) { ped_hit(&PED[pi]); G_hits++; }
         else if (bt < w->range) { parts_spark(ep.x, 1.2f, ep.z, 3, 24, 24, 22); }
     }
     /* the shots wake the block up */
@@ -774,6 +828,95 @@ static void traffic_update(void)
 }
 
 /* ================================================================================
+ *  THE STREET
+ *  The crowd walks the sidewalk band of every street, one person out of the game's cast per slot. They are not
+ *  scenery: a car at speed hits them, gunfire sends them running, and a body in the road brings the police the
+ *  same way dropping a crew member does. Set "People on the street" to 0 for an empty city.
+ * ============================================================================== */
+static int ped_cap(void) { int n = (int)R_PED_N; if (n < 0) n = 0; if (n > PED_MAX) n = PED_MAX; return n; }
+static int cast_crowd(void)
+{
+    if (CAST_COUNT <= 0) return -1;
+    for (int k = 0; k < 8; k++) { int i = rndi(CAST_COUNT); if (CAST[i].role == CAST_CROWD) return i; }
+    return rndi(CAST_COUNT);
+}
+/* put a pedestrian on a sidewalk lane, near you at the start of a run or anywhere in town afterwards */
+static void ped_place(Ped *p, int near)
+{
+    float px = G_driving ? CAR.x : P.x, pz = G_driving ? CAR.z : P.z;
+    for (int tries = 0; tries < 30; tries++) {
+        int axis = rndi(2), dir = rndi(2) ? 1 : -1;
+        int road = rndi(CW / BLOCK_PERIOD) * BLOCK_PERIOD;
+        int lane = road + (rndi(2) ? 1 : -1);
+        if (lane < 1 || lane > CW - 2) continue;
+        float spread = near ? 115.0f : 240.0f, ox, oz;
+        if (axis == 0) { ox = px + (rndf2() - 0.5f) * spread; oz = (lane + 0.5f) * CELL; }
+        else { oz = pz + (rndf2() - 0.5f) * spread; ox = (lane + 0.5f) * CELL; }
+        if (ox < CELL || oz < CELL || ox > CITY_SPAN - CELL || oz > CITY_SPAN - CELL) continue;
+        if (city_cell(cell_i(ox), cell_j(oz)) != CT_WALK) continue;
+        p->x = ox; p->z = oz; p->axis = axis; p->dir = dir; p->lane = lane;
+        p->hdg = axis == 0 ? (dir > 0 ? 1.5707963f : -1.5707963f) : (dir > 0 ? 0.0f : 3.1415927f);
+        p->ph = rndf2() * 6.0f; p->walk = 1.0f; p->cast = cast_crowd(); p->st = PED_WALK; p->t = 0;
+        return;
+    }
+    p->st = PED_NONE;
+}
+static void ped_reset(void)
+{
+    memset(PED, 0, sizeof PED);
+    for (int i = 0; i < ped_cap(); i++) ped_place(&PED[i], i < 4);
+}
+/* one person down: the same heat a crew member is worth, because the city counts bodies, not uniforms */
+static void ped_hit(Ped *p)
+{
+    if (p->st == PED_DOWN) return;
+    p->st = PED_DOWN; p->t = 0;
+    G_heat += R_PED_HEAT; if (G_heat > 100.0f) G_heat = 100.0f;
+    parts_spark(p->x, 1.1f, p->z, 6, 28, 4, 4);
+    say("A CIVILIAN IS DOWN. THE CITY SAW IT.", 1);
+    h_blip(170, 1);
+}
+static void ped_tick(void)
+{
+    const float dt = 0.0166f;
+    float px = G_driving ? CAR.x : P.x, pz = G_driving ? CAR.z : P.z;
+    float spd = R_PED_SPEED; if (spd < 0.2f) spd = 0.2f;
+    int cap = ped_cap();
+    for (int i = 0; i < PED_MAX; i++) {
+        Ped *p = &PED[i];
+        if (i >= cap) continue;                       /* the rule says how many exist; the rest sit unused */
+        if (p->st == PED_NONE || p->st == PED_DOWN) {
+            if (p->st == PED_DOWN) { p->t++; if (p->t < 300) continue; }
+            ped_place(p, 0);
+            continue;
+        }
+        float dxp = p->x - px, dzp = p->z - pz, d = f_sqrt(dxp * dxp + dzp * dzp);
+        /* the car is the weapon this street is afraid of: check it before they have a chance to run */
+        if (G_driving && CAR.spd > 5.0f && d < 2.6f) { ped_hit(p); CAR.v *= 0.97f; h_shot(0); continue; }
+        /* gunfire or a car at speed sends them running, straight away from it */
+        if (p->st == PED_WALK && d < 24.0f) {
+            float carspd = G_driving ? f_abs(CAR.v) : 0.0f;
+            if (carspd > 7.0f || (G_ticks - G_shot_t) < 25) { p->st = PED_FLEE; p->t = 90 + rndi(70); }
+        }
+        if (p->st == PED_FLEE) {
+            float a = f_atan2(dxp, dzp);
+            p->hdg = a;
+            city_move(&p->x, &p->z, f_sin(a) * spd * 2.6f * dt, f_cos(a) * spd * 2.6f * dt, 0.34f);
+            p->ph += spd * 12.0f * dt; p->walk = 1.0f;
+            if (--p->t <= 0) ped_place(p, 0);
+            continue;
+        }
+        float step = spd * dt * (float)p->dir;
+        float nx = p->axis == 0 ? p->x + step : p->x;
+        float nz = p->axis == 1 ? p->z + step : p->z;
+        if (nx < CELL || nz < CELL || nx > CITY_SPAN - CELL || nz > CITY_SPAN - CELL) p->dir = -p->dir;
+        else if (city_solid(cell_i(nx), cell_j(nz))) p->dir = -p->dir;
+        else { p->x = nx; p->z = nz; p->ph += spd * 11.0f * dt; p->walk = 1.0f; }
+        p->hdg = p->axis == 0 ? (p->dir > 0 ? 1.5707963f : -1.5707963f) : (p->dir > 0 ? 0.0f : 3.1415927f);
+    }
+}
+
+/* ================================================================================
  *  THE POLICE
  *  Heat is 0..100. Speed over R_HEAT_SPEED and every crew member you drop raise it; breaking line of sight
  *  cools it. Above a few points the city puts patrol cars on you, and above that they come two and three at a
@@ -931,6 +1074,13 @@ static void police_tick(void)
 }
 
 /* ---------------- jobs ---------------- */
+/* the contact index a run briefs you with, clamped to the cast this game actually carries */
+static int jobs_contact(int j)
+{
+    int k = (j >= 0 && j < JOB_COUNT) ? JOBS[j].contact : 0;
+    if (k < 0 || k >= CAST_COUNT) k = 0;
+    return k;
+}
 static void start_job(int j)
 {
     G_job = j; G_phase = PH_PICKUP; G_clock = (float)JOBS[j].seconds; G_endt = 0; nen = 0; npt = 0; ntr = 0; G_kills = 0;
@@ -952,8 +1102,10 @@ static void start_job(int j)
     if (city_hit(CAR.x, CAR.z, CAR_RADIUS + 0.5f)) { CAR.x = P.x - 5.0f; if (city_hit(CAR.x, CAR.z, CAR_RADIUS + 0.5f)) CAR.x = P.x; }
     CAR.stall = 0; CAR.crash = 0; CAR.crash_t = 0; CAR.roll = CAR.pitch = 0; CAR.smoke = 0; CAR.drivable = 1; CAR.skid = 0; CAR.steer = 0; CAR.slip = 0;
     G_driving = 0;
+    G_brief_job = j;
     city_spot(JOBS[j].px, JOBS[j].pz, &MARK_X, &MARK_Z);
     for (int i = 0; i < TRAFFIC_N; i++) traffic_place(&TRAF[i], 1);
+    ped_reset();
     G_seed += 7919u;
     banner(JOBS[j].name);
     if (JOBS[j].kind == JOB_SHAKEDOWN) {
@@ -1019,6 +1171,7 @@ static void tick(void)
     if (G_mode != M_PLAY) return;
     if (G_driving) car_update(); else player_update();
     traffic_update();
+    ped_tick();
     police_tick();
     for (int i = 0; i < nen; i++) enemy_update(&EN[i], i);
     /* effects */
@@ -1240,6 +1393,17 @@ static void draw_person(float x, float y, float z, float yaw, float ph, float wa
     if (gun) cuboid(x, oy, z, yaw, -fall, 0.16f * s, 1.42f * s, 0.24f * s, 0, 0, 0, 0.36f * s, 0.05f * s, 0.06f * s, 0.34f * s, 5, 5, 6);
     if (!fall) quad3(v3(x - 0.5f, 0.05f, z - 0.5f), v3(x + 0.5f, 0.05f, z - 0.5f), v3(x + 0.5f, 0.05f, z + 0.5f), v3(x - 0.5f, 0.05f, z + 0.5f), shade_col(4, 4, 6, 1.0f, d));
 }
+/* the crowd, in the colours of whoever the game says is on this corner */
+static void draw_peds(void)
+{
+    static const int grey[3] = { 14, 14, 16 }, dark[3] = { 5, 5, 6 };
+    for (int i = 0; i < PED_MAX; i++) {
+        Ped *p = &PED[i]; if (p->st == PED_NONE) continue;
+        const CastDef *c = (CAST_COUNT > 0 && p->cast >= 0 && p->cast < CAST_COUNT) ? &CAST[p->cast] : 0;
+        draw_person(p->x, 0.0f, p->z, p->hdg, p->ph, p->walk, c ? c->body : grey, c ? c->pants : dark,
+            c ? c->skin : grey, c ? c->hair : dark, 1.0f, 0, p->st == PED_DOWN ? 1.45f : 0.0f, 0, 0);
+    }
+}
 static void draw_people(void)
 {
     for (int i = 0; i < nen; i++) {
@@ -1253,8 +1417,7 @@ static void draw_people(void)
 static void draw_player(void)
 {
     if (G_driving) return;
-    static const int body[3] = { 20, 4, 6 }, pants[3] = { 8, 8, 12 }, skin[3] = { 24, 18, 13 }, hair[3] = { 3, 2, 2 };
-    draw_person(P.x, P.y, P.z, P.hdg, P.ph, P.walk, body, pants, skin, hair, 1.0f, 0, 0, P.hurt > 6, 1);
+    draw_person(P.x, P.y, P.z, P.hdg, P.ph, P.walk, YOU.body, YOU.pants, YOU.skin, YOU.hair, 1.0f, 0, 0, P.hurt > 6, 1);
     if (P.flash > 0) {
         float fx = P.x + f_sin(P.hdg) * 0.75f, fz = P.z + f_cos(P.hdg) * 0.75f;
         quad3(v3(fx, 1.45f, fz), v3(fx + 0.18f, 1.62f, fz), v3(fx + 0.36f, 1.45f, fz), v3(fx + 0.18f, 1.3f, fz), RGB15(31, 27, 10));
@@ -1308,6 +1471,7 @@ static void draw_world(void)
     draw_traffic();
     draw_cops();
     draw_car();
+    draw_peds();
     draw_people();
     draw_player();
     draw_marker();
@@ -1383,6 +1547,13 @@ static void minimap(void)
             if (f_abs(ex) > half || f_abs(ez) > half) continue;
             rect(ox + (int)((ex + half) / span * S) - 1, oy + (int)((ez + half) / span * S) - 1, 2, 2, red);
         }
+        /* the crowd shows as pale dots: the sidewalks look busy before you see them */
+        for (int c = 0; c < PED_MAX; c++) {
+            if (PED[c].st == PED_NONE || PED[c].st == PED_DOWN) continue;
+            float ex = PED[c].x - cx, ez = PED[c].z - cz;
+            if (f_abs(ex) > half || f_abs(ez) > half) continue;
+            rect(ox + (int)((ex + half) / span * S), oy + (int)((ez + half) / span * S), 1, 1, RGB15(24, 24, 24));
+        }
         /* the police show as blue, so you can see which way the road out is */
         for (int c = 0; c < COPS_MAX; c++) {
             if (!COPS[c].on) continue;
@@ -1399,6 +1570,17 @@ static void minimap(void)
     }
 }
 
+/* the five wanted stars every GTA player reads at a glance: how hot the city is, in one shape */
+static void hud_stars(void)
+{
+    int per = (int)R_STAR_HEAT; if (per < 1) per = 1;
+    int lit = (int)(G_heat / (float)per); if (lit > 5) lit = 5;
+    for (int i = 0; i < 5; i++) {
+        int x = 8 + i * 10, y = 44;
+        u16 c = i < lit ? RGB15(31, 26, 6) : RGB15(9, 10, 13);
+        rect(x + 3, y, 3, 2, c); rect(x, y + 2, 9, 2, c); rect(x + 1, y + 4, 7, 2, c); rect(x + 3, y + 6, 3, 2, c);
+    }
+}
 static void hud(void)
 {
     minimap();
@@ -1443,9 +1625,17 @@ static void hud(void)
     if (G_heat > 0.5f || cops_live() > 0) {
         HUD(8, 30, "HEAT", G_heat > 60.0f ? red : gold, 1);
         hud_bar(44, 33, 86, (int)G_heat, 100, G_heat > 60.0f ? red : gold, RGB15(2, 2, 3));
+        hud_stars();
         if (G_bust > 0.05f) {
             HUD(136, 30, "PULLED OVER", red, 1);
         }
+    }
+    /* the car radio: one line under the wanted stars, station then the track it is playing */
+    if (G_driving && RADIO_STATION[0]) {
+        char rb[40];
+        if (TRACK_COUNT > 0) { int k = (G_ticks / 1800) % TRACK_COUNT; snprintf(rb, sizeof rb, "%.11s - %.14s", RADIO_STATION, RADIO_TRACKS[k]); }
+        else snprintf(rb, sizeof rb, "%.28s", RADIO_STATION);
+        HUD(8, 68, rb, RGB15(16, 18, 24), 1);
     }
     snprintf(b, sizeof b, "%.1f", G_clock); HUD(SW - 76, 6, b, G_clock < 20 ? red : white, 2);
     snprintf(b, sizeof b, "$%d", G_score); HUD(SW - 8 - (int)strlen(b) * 8, 26, b, gold, 1);
@@ -1491,13 +1681,58 @@ static void draw_title(void)
     dimrect(0, 40, SW, 120);
     /* a project can rename the game: step the title down a size rather than run off the screen */
     txt_c(SW / 2, 44, RICH_TITLE, RGB15(31, 24, 6), (int)strlen(RICH_TITLE) * 24 > SW - 16 ? 2 : 3);
-    txt_c(SW / 2, 96, "GETAWAY IN THE BLUEGRASS", RGB15(24, 26, 31), 1);
-    txt_c(SW / 2, 112, "FIVE RUNS. ONE CAR. ONE MILE.", RGB15(18, 20, 26), 1);
+    char tb[52];
+    txt_c(SW / 2, 92, "GETAWAY IN THE BLUEGRASS", RGB15(24, 26, 31), 1);
+    snprintf(tb, sizeof tb, "AS %s", YOU.name); txt_c(SW / 2, 104, tb, RGB15(31, 24, 6), 1);
+    snprintf(tb, sizeof tb, "%d RUNS. ONE CAR. ONE MILE.", NJOBS); txt_c(SW / 2, 116, tb, RGB15(18, 20, 26), 1);
     if ((G_ticks / 24) & 1) txt_c(SW / 2, 170, "PRESS START", RGB15(31, 31, 31), 2);
     txt_c(SW / 2, 210, "A NOTAREAL GAME", RGB15(18, 20, 26), 1);
 #ifdef RICH_KEYS_DEBUG
     { char kb[52]; snprintf(kb, sizeof kb, "M%d K%04X P%04X L%04X N%d MC%d MK%d J%d", G_mode, (unsigned)G_keys, (unsigned)P_prev_keys, RICH_LAST_PRESS, RICH_PRESS_COUNT, RICH_MODE_COUNT, RICH_MK_CALLS, G_job); txt_c(SW / 2, 140, kb, RGB15(31, 31, 31), 1); }
 #endif
+}
+/* word wrap at a fixed character column: the N64 text is 8 px monospace, so a column is a known pixel width */
+static void draw_wrapped(int x, int y, const char *s, int maxc, u16 col, int lines, int lh)
+{
+    const char *p = s; int row = 0;
+    char buf[56];
+    while (*p && row < lines) {
+        int len = 0;
+        while (p[len] && len < maxc) len++;
+        if (p[len]) { int k = len; while (k > 0 && p[k] != ' ') k--; if (k > 0) len = k; }
+        if (len > (int)sizeof buf - 1) len = (int)sizeof buf - 1;
+        memcpy(buf, p, (size_t)len); buf[len] = 0;
+        txt(x, y + row * lh, buf, col, 1);
+        p += len; while (*p == ' ') p++;
+        row++;
+    }
+}
+/* the mission intro: a mugshot of the contact, the line they say, then the briefing. The GTA beat between runs. */
+static void draw_brief(void)
+{
+    int j = G_brief_job; if (j < 0 || j >= NJOBS) j = 0;
+    const CastDef *c = (CAST_COUNT > 0) ? &CAST[jobs_contact(j)] : 0;
+    char b[64];
+    rect(0, 0, SW, SH, RGB15(4, 4, 9));
+    /* the mugshot: shoulders, head and hair in that person's own colours */
+    {
+        int px = 18, py = 50;
+        rect(px - 2, py - 2, 64, 76, RGB15(9, 10, 15));
+        if (c) {
+            rect(px + 8, py + 36, 44, 30, RGB15(c->body[0], c->body[1], c->body[2]));
+            rect(px + 18, py + 8, 24, 26, RGB15(c->skin[0], c->skin[1], c->skin[2]));
+            rect(px + 16, py + 2, 28, 9, RGB15(c->hair[0], c->hair[1], c->hair[2]));
+            rect(px + 24, py + 18, 3, 3, RGB15(3, 3, 4)); rect(px + 33, py + 18, 3, 3, RGB15(3, 3, 4));
+        }
+    }
+    snprintf(b, sizeof b, "RUN %d OF %d", j + 1, NJOBS);
+    txt(88, 28, b, RGB15(16, 18, 24), 1);
+    txt(88, 42, c ? c->name : "RICHMOND", RGB15(31, 26, 8), 2);
+    draw_wrapped(88, 70, c ? c->line : "", 28, RGB15(28, 28, 30), 2, 11);
+    rect(16, 108, SW - 32, 1, RGB15(12, 13, 18));
+    txt(16, 116, JOBS[j].name, RGB15(31, 26, 8), 2);
+    draw_wrapped(16, 140, JOB_BRIEF[j], 36, RGB15(26, 27, 30), 3, 11);
+    if ((G_ticks / 20) & 1) txt_c(SW / 2, 202, "A  GO", RGB15(31, 31, 31), 2);
 }
 static void draw_story(void)
 {
@@ -1574,7 +1809,8 @@ static void mode_keys(void)
     RICH_MK_CALLS++;
 #endif
     if (G_mode == M_TITLE) { if (G_pressed & (K_START | K_FIRE)) { G_mode = M_STORY; G_ticks = 0; h_blip(880, 0); } }
-    else if (G_mode == M_STORY) { if (G_pressed & (K_START | K_FIRE)) { start_run(); h_blip(880, 0); } }
+    else if (G_mode == M_STORY) { if (G_pressed & (K_START | K_FIRE)) { G_brief_job = 0; G_mode = M_BRIEF; G_ticks = 0; h_blip(880, 0); } }
+    else if (G_mode == M_BRIEF) { if (G_pressed & (K_START | K_FIRE)) { start_job(G_brief_job); G_mode = M_PLAY; h_blip(880, 0); } }
     else if (G_mode == M_PLAY) {
         if (G_pressed & K_START) { G_mode = M_PAUSE; h_blip(620, 0); }
     }
@@ -1584,7 +1820,7 @@ static void mode_keys(void)
     }
     else if (G_mode == M_CLEAR) {
         if (G_pressed & (K_START | K_FIRE)) {
-            if (G_job + 1 < NJOBS) { start_job(G_job + 1); G_mode = M_PLAY; }
+            if (G_job + 1 < NJOBS) { G_brief_job = G_job + 1; G_mode = M_BRIEF; G_ticks = 0; }
             else { G_mode = M_WIN; G_ticks = 0; }
             h_blip(880, 0);
         }
@@ -1616,6 +1852,7 @@ static void frame_one(void)
     camera_update(0.0166f);
     if (G_mode == M_TITLE) draw_title();
     else if (G_mode == M_STORY) draw_story();
+    else if (G_mode == M_BRIEF) draw_brief();
     else if (G_mode == M_CLEAR) draw_clear();
     else if (G_mode == M_OVER) draw_over();
     else if (G_mode == M_WIN) draw_win();

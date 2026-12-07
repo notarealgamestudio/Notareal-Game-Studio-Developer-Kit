@@ -4,14 +4,21 @@ A standalone N64 game that fuses the two engines this kit already had: **Get Awa
 **Bmac Goes to War's** gunplay, in a 1 km x 1 km low-poly Richmond, Kentucky.
 
 Six runs, one car, a street grid from Main Street out to the Bybee Pottery works and back, crews who shoot at you
-every time you stop, and a police force that starts caring the moment you speed or leave a body in the road. Pick the
-crew up on a corner, get them across town before the clock runs out, use the car when the run is long and the gun
-when it is not, and in a **shakedown** run lose the heat instead of reaching a corner.
+every time you stop, a police force that starts caring the moment you speed or leave a body in the road, and a city
+full of the studio's own characters walking the sidewalks. Pick the crew up on a corner, get them across town before
+the clock runs out, use the car when the run is long and the gun when it is not, and in a **shakedown** run lose the
+heat instead of reaching a corner.
+
+It is built like a small GTA: six named contacts brief you run by run on a mugshot screen, the HUD counts the heat in
+five wanted stars, the car has a radio station that names what it is playing, and the street is full of ICW
+wrestlers, Bmac, the Moonlight Holler farm and the store — people you can talk to, shoot, or run over, with the
+police reacting to every body the same way. You are a named driver (Steve by default), not a camera.
 
 **Everything in it is editable on screen** (editor tab 🚗 Richmond 64): the city's districts, all street names, the
-car, every gun, every crew type, every run (and its type), the patrol paint, the whole palette, forty-four
-handling/health/police/scoring numbers and all of the story text. The tab exports a patched `.z64`; no compiler and
-no code.
+car, every gun, every crew type, every run (and its type and contact), the patrol paint, the whole palette, the
+cast (names, colours, who walks the street, their line), your driver, the car radio, forty-eight
+handling/health/police/street/scoring numbers and all of the story text. The tab exports a patched `.z64`; no
+compiler and no code.
 
 ## 1. What is in the repo
 
@@ -44,7 +51,8 @@ Open the studio, tab **🚗 Richmond 64**:
 - **Car** — top speed, acceleration, braking, tyre grip, lateral grip, steering rate, weight, three colours.
 - **Guns** — damage, fire rate, magazine, reserve, spread, pellets, range, automatic, reload time.
 - **Crews** — health, speed, shoot range, fire rate, damage, pellets, accuracy, size, which gun they carry, colours.
-- **Runs** — type (getaway or shakedown), pickup and drop corners, how many crews, the clock, the briefing line.
+- **Runs** — type (getaway or shakedown), pickup and drop corners, how many crews, the clock, the briefing line,
+  and the **contact** who briefs it (a dropdown of the cast).
 - **Police** — patrol paint and the twelve pursuit numbers: how fast draws heat, heat per second, heat per crew,
   how fast it cools, how many patrol cars, their top speed, acceleration and health, ram damage, bust distance and
   time, and how hot a shakedown starts. Set patrol cars to 0 for a city with no police at all.
@@ -52,7 +60,14 @@ Open the studio, tab **🚗 Richmond 64**:
 - **Rules** — the other 32 numbers: car health, smoke threshold, size, traffic count and speed, grip and slide bleed,
   wreck impact, stall time, walk/sprint speed, health and vest, vest refill, auto-aim cone, camera distance/height,
   job bonus, score per kill, drop time, crews at once, marker size, traffic health, ammo per drop.
-- **Story** — prologue, radio barks, ending.
+- **Your driver** — the name shown on the title screen ("AS …") and the four colours of the body you walk
+  around in.
+- **The people** — up to twelve characters from the studio's games: name, role (Crowd walks the sidewalks / Crew
+  only keeps them off the street), shirt/pants/skin/hair, and the one line they say on their briefing screen.
+- **Story** — prologue, radio barks, ending, the car-radio station name and up to six tracks (the HUD shows one
+  while you drive).
+- **Rules** — the crowd: how many people walk, their speed, and the heat a person is worth; plus **Heat per wanted
+  star**, which sets how hot the five stars get.
 - **⬇ Export Richmond 64 ROM** — patches your game into the studio's copy of the ROM and downloads a `.z64`.
 
 The same numbers can still be edited in `kit/nrrichmond64.js` for a new *default*; after that run
@@ -63,13 +78,17 @@ The same numbers can still be edited in `kit/nrrichmond64.js` for a new *default
 ```
 NRGDATA1 header (20 bytes)  magic, capacity 65536, used, section count
 section table (12 bytes each) id, offset, length
-  RG64  the game: title, districts, streets, car, guns, crews, runs, look, rules, patrol paint
-  RGST  the text: prologue lines, radio barks, ending lines, one briefing per run
+  RG64  the game: title, districts, streets, car, guns, crews, runs, look, rules, patrol paint,
+        you and the cast
+  RGST  the text: prologue lines, radio barks, ending lines, one briefing per run, the car radio
 ```
 
 `kit/nrrichmond64.js` `encode()` documents every byte (little-endian; strings are nul-terminated fixed records;
-a run's type is one byte in its 20-byte record; rules are `{u8 id, u8 pad, u16 pad, f32 value}`; the three patrol
-colours are eight bytes after the last rule, and a block that ends before them keeps the default paint). The engine loads `rich_default.h` first and then, if the ROM's
+a run's type is one byte in its 20-byte record and its **contact** is the next byte; rules are
+`{u8 id, u8 pad, u16 pad, f32 value}`; the three patrol colours are eight bytes after the last rule). After the paint
+come your 20-byte driver record (name, four colours) and one 48-byte record per cast member (name, four colours,
+role, a 26-character line), with the cast count in header byte 11 — a block that ends before them keeps the default
+cast. `RGST` ends with the radio: a 16-byte station name, a count byte and up to six 40-byte track lines. The engine loads `rich_default.h` first and then, if the ROM's
 64 KB slot starts with `NRGDATA1` and its section table is sane, loads that over the top — the same parser for both,
 so a built-in game and an exported game cannot drift. A junk, truncated or oversized block falls back to the
 defaults; nothing in the loader trusts a count or an offset.
@@ -137,13 +156,30 @@ distance for the bust time ends the run ("BUSTED").
 - **The pursuit is heat plus a greedy street driver.** Heat (0..100) is raised by speed and bodies and cooled by
   keeping off the throttle out of sight; the heat decides how many patrol cars exist. Each car picks, of the four
   clear ways round the grid, the one pointing most at you, eases off when your car has stopped so it can box you in,
-  rams when you are moving, and is a shootable target on the same hitscan line as a crew member. No roadblocks, no
-  wanted stars, no scripting: the pursuit comes out of those numbers.
+  rams when you are moving, and is a shootable target on the same hitscan line as a crew member. The five wanted
+  stars are just `heat / star_heat`, so the display and the pursuit can never disagree.
+- **The crowd is the same stick of boxes as a crew member.** A pedestrian holds one cast index and walks the
+  sidewalk band of a street (the cell one in from the road), flipping direction at a building; gunfire inside 24 m
+  or a car over 7 m/s sends them running straight away from it. The car and the hitscan both treat them as targets,
+  and a body adds `ped_heat` to the same heat that summons the patrol cars — one number, three systems.
+- **The briefing screen is a table, not a cutscene.** Each run stores one contact index; the screen draws that
+  person's name, line and a mugshot built from their four colours, then the run's own brief. Nothing is scripted,
+  so a new run or a new contact works with no code.
 
 ![Two patrol cars closing on the getaway car](richmond64_police.png)
 
 *Two patrol cars in a pursuit: white body, navy stripe, red/blue roof lamps, and the heat bar under the street
 name. (PC harness frame, 320x240 as the N64 draws it.)*
+
+![The crowd on a Richmond sidewalk](richmond64_crowd.png)
+
+*The street on a hot afternoon: three wanted stars, the radio naming a track, the crowd from the cast on the
+sidewalk (one of them already down), and the minimap reading the same city cells the renderer draws.*
+
+![The mission briefing screen](richmond64_brief.png)
+
+*The briefing screen: run 1 of 6, MICHELLE's mugshot and line, then the run's brief. Every run picks its contact
+from the cast table.*
 
 ## 7. Problems hit and how they were fixed
 
@@ -172,6 +208,9 @@ name. (PC harness frame, 320x240 as the N64 draws it.)*
   traffic or each other.
 - One car, six runs by default across two run types (the editor can add more of either), three crew kinds, no save
   data (no EEPROM progress).
+- The crowd walks one sidewalk lane and bounces off buildings; it does not path around traffic, cross at corners,
+  use doors or talk in the street. There are no interiors, no day/night cycle and no music — the radio is a station
+  name and a track title in the HUD.
 - The city follows the shape of a Kentucky town — Main Street grid, EKU campus north, Miller Park, the river west,
   the pottery works east — not a survey of the real Richmond.
 - Sound is a square-wave engine, a noise gunshot and blips: no music.

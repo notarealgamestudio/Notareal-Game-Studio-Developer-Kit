@@ -49,6 +49,8 @@ const ok = (v, m) => { if (!v) { console.error('FAIL: ' + m); process.exitCode =
 ok(D && D.districts.length === 6 && D.jobs.length === 6, 'tab builds a default project (' + (D && D.districts.length) + ' districts, ' + (D && D.jobs.length) + ' runs)');
 ok(D.police && D.rules.cop_n === 3 && D.rules.bust_time === 2.5, 'the police have paint and rules in the project');
 ok(D.jobs.some(j => j.type === 1) && D.jobs.some(j => j.type === 0), 'the project carries both run types');
+ok(D.cast.length === 11 && D.cast[0].name && D.you && D.you.name, 'the cast and your driver are in the project');
+ok(D.story.station && Array.isArray(D.story.tracks), 'the car radio is in the project');
 ok(created > 150, 'tab created ' + created + ' elements');
 
 /* walk every control: inputs with handlers, buttons, selects */
@@ -65,6 +67,8 @@ walk(main, 0);
 ok(inputs > 60, 'drove ' + inputs + ' inputs');
 ok(D.districts[0].name === 'X' || D.car.name === 'X', 'an edit reached the stored project');
 ok(D.jobs[0].type === 1 && D.police.light >= 0, 'the run-type and patrol-paint controls reach the project');
+ok(D.cast[0].role === 1 && D.cast[0].name === 'X', 'the cast role and name controls reach the project');
+ok(D.jobs[0].contact >= 0 && D.you.name === 'X', 'the run contact and driver controls reach the project');
 
 /* the map canvas was drawn (fillRect called at least for the districts + grid) */
 let canvasEl = null;

@@ -39,3 +39,26 @@ Checked here: `make` in `engine/wrestling` (BlocksDS; `nr_wrestling.nds` 1,344,3
 `test_build_stamp`, `test_capabilities`, `test_verify`, `test_enginekit`, `test_export_console`. Not checked: the menu on
 hardware or an emulator (there is no DS emulator here), so the picture is proven in the data block and the code, not seen
 on a screen.
+
+## Roster photos in one go (2026-12-07)
+
+Giving eight wrestlers eight photos meant eight trips through the file picker, so the Face tools panel now takes a whole
+folder at once. Nothing about a single photo changed: this is the same face wrap and the same 46x46 menu picture, just
+placed for the whole roster in one action.
+
+- **Studio**: the cast panels (both wrestling tabs and the skate tab, so any game with more than one person) have
+  **📷 Photos for the faces…** and **🎬 Photos for the menus…**. Each opens one multi-select picker; every photo becomes
+  that person's `faceWrap` (the head skin) or `portraitWrap` (the roster / select / HUD picture) and is saved with the
+  project. The previews and the notes update, and the notification says how many were set and how many people were left
+  alone.
+- **Pairing**: `kit/nrfaces.js` `photoPairs(names, files)` reads the file names. A photo whose name holds a wrestler's
+  name wins (`hero.png`, `Hero ring gear.jpg` → Hero); the photos nobody claimed fill the people still waiting in roster
+  order; a photo is never used twice, and a person with no photo left keeps what they had. Every match is a normalised
+  comparison (`Character 1` = `character1.png`), so no renaming dance is needed beyond naming photos after people.
+- Menu pictures go through `menuPicture(im)`, so a promo shot is cropped exactly the way the engine crops a face: the
+  ROM's `PORT` section and the DS engine are unchanged.
+
+Checked: `node ds/tests/test_faces.js` (34 pass, 0 fail: four new pairing tests and the panel wiring test), `test_kit`,
+`test_build_stamp` after regenerating `launcher/studio.html` and `launcher/desktop/launcher.cjs`. Not checked: the file
+picker itself was never opened in a browser here, so the multi-select flow is proven by the pairing maths and the code,
+not by clicking it.

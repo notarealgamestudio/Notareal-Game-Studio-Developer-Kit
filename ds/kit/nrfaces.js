@@ -11,6 +11,7 @@
  *   NRFaces.portrait(data, art, con)   -> { src, w, h, im, look }  a generated face in that console's technique
  *   NRFaces.fromWrap(wrap, con)        -> { src, w, h, im }        a photo wrap at that console's face size
  *   NRFaces.menuPicture(im)            -> { src, w, h, im }        the 46x46 menu picture: the engine's own crop of a face wrap
+ *   NRFaces.photoPairs(names, files)   -> which photo goes to which person (a whole roster in one go)
  *   NRFaces.rgb555B64(im, size)        -> base64 of a 64x64 RGB555 wrap (the wrestling FACE section)
  *   NRFaces.presets()                  -> named looks a non-coder can start from
  *   NRFaces.levelTargets(P)            -> the hero and every person of P.level3d, as editable faces
@@ -73,6 +74,31 @@ F.menuPicture = im => {
         out.data[o] = base.data[i]; out.data[o + 1] = base.data[i + 1]; out.data[o + 2] = base.data[i + 2]; out.data[o + 3] = 255;
     }
     return { src: A.dataURL(out), w: w, h: h, im: out };
+};
+
+/* Pair a folder of photos with the people they belong to, so a whole roster can be given pictures in one go: a file
+ * whose name holds the person's name wins, and the photos nobody claimed fill whoever is left in roster order.
+ *   NRFaces.photoPairs(['Hero','Rival'], ['rival.png','hero face.jpg']) -> [{ i: 0, f: 1 }, { i: 1, f: 0 }]
+ * f is the photo's index in the list, or -1 when that person is left without one. */
+const nameKey = s => String(s == null ? '' : s).toLowerCase().replace(/\.[a-z0-9]{1,5}$/, '').replace(/[^a-z0-9]+/g, ' ').trim();
+F.photoPairs = (names, files) => {
+    const fl = (files || []).map(nameKey), used = new Array(fl.length).fill(false);
+    const out = (names || []).map((name, i) => {
+        const k = nameKey(name);
+        if (k.length < 2) return { i: i, f: -1 };
+        for (let j = 0; j < fl.length; j++) {
+            if (used[j] || fl[j].length < 2) continue;
+            if (fl[j].indexOf(k) >= 0 || k.indexOf(fl[j]) >= 0) { used[j] = true; return { i: i, f: j }; }
+        }
+        return { i: i, f: -1 };
+    });
+    let next = 0;
+    out.forEach(p => {
+        if (p.f >= 0) return;
+        while (next < fl.length && used[next]) next++;
+        if (next < fl.length) { used[next] = true; p.f = next; }
+    });
+    return out;
 };
 
 /* a 64x64 RGB555 wrap, base64: exactly what kit/nrkit.js writes into the wrestling FACE section and the N64 faces read */

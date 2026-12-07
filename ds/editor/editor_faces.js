@@ -140,6 +140,30 @@ function faceStudio(opts) {
             };
             inp.click();
         };
+        /* a whole roster's photos at once: a photo named after its person finds them (hero.png -> Hero), and the
+           photos nobody claimed fill the people left in roster order. Faces and menu pictures both take them. */
+        const fileURL = f => new Promise((res, rej) => { const rd = new FileReader(); rd.onload = () => res(rd.result); rd.onerror = rej; rd.readAsDataURL(f); });
+        const bulkPhotos = kind => {
+            const inp = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/*', multiple: 'multiple' });
+            inp.onchange = async () => {
+                const files = Array.from(inp.files || []); if (!files.length) return;
+                const list = kind === 'menu' ? targets.filter(x => x.setShot) : targets.filter(x => x.textures !== false);
+                const plan = NRFaces.photoPairs(list.map(x => x.name), files.map(f => f.name));
+                let n = 0, miss = 0;
+                for (const p of plan) {
+                    const t = list[p.i], f = files[p.f];
+                    if (!t || !f) { miss++; continue; }
+                    try {
+                        const im = await imageData(await fileURL(f));
+                        if (kind === 'menu') t.setShot(NRFaces.menuPicture(im)); else t.setFace(NRFaces.fromWrap(im, faceConsoleId()));
+                        n++;
+                    } catch (e) { miss++; }
+                }
+                dirty = true; preview(); renderAll();
+                notify((kind === 'menu' ? 'Menu pictures' : 'Face pictures') + ' set for ' + n + (n === 1 ? ' wrestler' : ' wrestlers') + ' from ' + files.length + ' photo(s)' + (miss ? '; ' + miss + ' left alone (no photo left for them, or it could not be read)' : '') + '. Saved with the project.');
+            };
+            inp.click();
+        };
         controls.append(el('div', { class: 'row wrap', style: 'gap:8px;align-items:center' },
             el('label', {}, 'Who ', whoSel),
             el('label', {}, 'As drawn on ', conSel),
@@ -150,6 +174,7 @@ function faceStudio(opts) {
             el('div', { class: 'row wrap', style: 'gap:8px' },
                 el('button', { class: 'alt', onclick: photo }, '📷 From a photo…'),
                 t.textures === false ? '' : el('button', { class: 'alt', onclick: upload }, '⬆ Upload a face picture'),
+                targets.length > 1 ? el('button', { class: 'alt', title: 'Pick a folder of photos at once: name each one after its wrestler, or let them fill the roster in order', onclick: () => bulkPhotos('face') }, '📷 Photos for the faces…') : '',
                 t.textures === false || !t.face() ? '' : el('button', { class: 'alt', onclick: () => { t.clearFace(); dirty = true; preview(); renderAll(); } }, '✕ Remove face picture'),
                 el('button', { class: 'alt', title: 'Draw a face for every person in this game from their own look', onclick: () => {
                     let n = 0; const con2 = faceConsoleId();
@@ -157,12 +182,13 @@ function faceStudio(opts) {
                     dirty = true; notify('Faces drawn for ' + n + ' character(s) in this game, each from its own look.'); renderAll();
                 } }, '★ Faces for everyone')),
             msg,
-            el('p', { class: 'hint' }, opts.hint || 'One face tool for every 3D game: the controls draw a create-a-wrestler face in the console\'s technique, a photo is cut into one, and “Faces for everyone” gives every person their own. Everything is saved in the project.'));
+            el('p', { class: 'hint' }, opts.hint || 'One face tool for every 3D game: the controls draw a create-a-wrestler face in the console\'s technique, a photo is cut into one, and “Faces for everyone” gives every person their own. Everything is saved in the project. With more than one person, “Photos for the faces” and “Photos for the menus” take a whole folder at once: name each photo after its wrestler (hero.png) and the rest fill the roster in order.'));
         if (t.setShot) controls.append(
             el('div', { class: 'row wrap', style: 'gap:8px;align-items:center;margin-top:8px' },
                 el('b', {}, '🎬 Menu picture'),
                 el('button', { class: 'alt', onclick: menuPhoto }, '📷 A different photo…'),
                 el('button', { class: 'alt', onclick: menuUpload }, '⬆ Upload a menu picture'),
+                targets.length > 1 ? el('button', { class: 'alt', title: 'A folder of promo shots at once: name each one after its wrestler, or let them fill the roster in order', onclick: () => bulkPhotos('menu') }, '🎬 Photos for the menus…') : '',
                 t.shot() ? el('button', { class: 'alt', onclick: () => { t.clearShot(); dirty = true; menuPreview(); note(); renderAll(); notify('Menu picture removed: the roster and select screen show the face skin again.'); } }, '✕ Use the face again') : ''),
             el('p', { class: 'hint' }, menuNote()));
         const previews = [cv];

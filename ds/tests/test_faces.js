@@ -128,6 +128,21 @@ t('removing the menu picture puts the face back on the menu', (() => {
     return !c.portraitWrap && w.shot() === null && w.shotOff() === true && !!c.faceWrap;
 })());
 
+/* ---- a whole roster's photos, paired with the people they belong to ---- */
+t('a photo named after its wrestler goes to that wrestler', (() => {
+    const p = F.photoPairs(['Hero', 'Rival'], ['rival.png', 'hero face.jpg']);
+    return p.length === 2 && p[0].i === 0 && p[0].f === 1 && p[1].i === 1 && p[1].f === 0;
+})());
+t('photos with no name fill the roster in order, and the last person is left alone', (() => {
+    const p = F.photoPairs(['A', 'B', 'C'], ['one.png', 'two.png']);
+    return p[0].f === 0 && p[1].f === 1 && p[2].f === -1 && p[2].i === 2;
+})());
+t('one photo is never given to two people', (() => {
+    const used = F.photoPairs(['Hero', 'Hero 2', 'Rival'], ['hero.png']).map(p => p.f).filter(f => f >= 0);
+    return used.length === 1 && new Set(used).size === 1;
+})());
+t('a roster with no photos is left exactly as it is', F.photoPairs(['Hero', 'Rival'], []).every(p => p.f === -1));
+
 /* ---- every 3D game's tab carries the tools, and the page carries the modules ---- */
 const ed = f => fs.readFileSync(path.join(ROOT, 'editor', f), 'utf8');
 t('the 3D level / world tab has the face tools', /faceStudioLevel\(\)/.test(ed('editor_level3d.js')));
@@ -136,6 +151,10 @@ t('the store builder has them for its crowd', /targets: storeFaceTargets/.test(e
 t('both wrestling tabs have them', (ed('editor_fight.js').match(/faceStudioCast\('wrestling'/g) || []).length === 2);
 t('the skate tab has them', /faceStudioCast\('skate'/.test(ed('editor_templates.js')));
 t('the face maker can put a photo straight on a game', /onUse\(body\._wrap, det\)/.test(ed('editor_plus.js')));
+t('the face panel takes a whole roster of photos at once, for the faces and the menus', (() => {
+    const s = ed('editor_faces.js');
+    return /NRFaces\.photoPairs\(/.test(s) && /Photos for the faces/.test(s) && /Photos for the menus/.test(s) && /multiple: 'multiple'/.test(s);
+})());
 const be = fs.readFileSync(path.join(ROOT, 'editor', 'build_editor.py'), 'utf8');
 t('the page bundles the kit module and the panel', /'nrfaces\.js'/.test(be) && /editor_faces\.js/.test(be));
 

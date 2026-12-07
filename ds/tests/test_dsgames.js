@@ -1,4 +1,4 @@
-/* The six DS engines that had no exporter: defaults round-trip, edits survive, limits clamp, and a patched ROM shows the edit in DeSmuME-readable bytes. */
+/* The seven DS engines the DS game settings tab packs: defaults round-trip, edits survive, limits clamp, and a patched ROM shows the edit in the bytes the engine reads. */
 const fs = require('fs'), D = require('../kit/nrdsgames.js'), K = require('../kit/nrkit.js'); let n = 0; const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exit(1); } n++; };
 const ROMS = { kart: 'kart/nr_kart.nds', baseball: 'baseball/nr_baseball.nds', basketball: 'basketball/nr_basketball.nds', jobsim: 'jobsim/nr_jobsim.nds', rail: 'railshooter/nr_rail.nds', side3d: 'side3d/nr_side3d.nds', life3d: 'life3d/nr_life3d.nds' };
 for (const id of D.IDS) {

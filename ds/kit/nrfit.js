@@ -1,5 +1,6 @@
-/* nrfit.js (v1.2) - Console Fit and Playtest Report.
- * Fit.matrix()        which game types export to which console TODAY (rom / pc / planned) - honest, from the real exporters
+/* nrfit.js (v1.3) - Console Fit and Playtest Report.
+ * Fit.matrix()        which game types export to which console TODAY (rom / pc / planned) - honest, from the real exporters;
+ *                     the DS column for the dedicated DS games comes from kit/nrdsgames.js, not a hand-kept list
  * Fit.check(P, id)    does THIS project fit that console's real limits? -> {status, lines[], fixes[]}
  * Fit.report(P)       playtest report for a platformer project: clear times, hazard density, difficulty curve, warnings */
 (function (root) {
@@ -17,20 +18,34 @@
         n64: { exporter: true, name: 'Nintendo 64', oam: 4000, perLine: 4000, maxSprite: 64, colors: 256, ch: 16, tilesMax: 9999, romMB: 64, tex: 'Each texture must fit the 4 KB texture memory (e.g. 32x32 at 16 colours)' },
         pc: { name: 'PC / Xbox controller page', oam: 9999, perLine: 9999, maxSprite: 512, colors: 99999, ch: 99, tilesMax: 99999, romMB: 99999, exporter: true }
     };
-    /* what each engine exports to today (matches the real exporters in this kit) */
-    const ROM = { race: ['ds', 'snes', 'gba', 'gbc', 'gb', 'nes', 'psx', 'n64', 'pc'], side2d: ['ds', 'snes', 'gba', 'gbc', 'gb', 'nes', 'psx', 'n64', 'pc'], world: ['ds', 'gba', 'gbc', 'gb', 'nes', 'psx', 'n64', 'pc'], fps: ['ds', 'psx', 'n64', 'pc'], skate: ['ds', 'pc'], arcade3d: ['pc'], store3d: ['psx', 'n64', 'pc'], frontier3d: ['psx', 'n64'], arcadepc: ['pc'], combat: ['ds', 'psx', 'n64', 'pc'], arcade3dds: ['ds', 'psx', 'n64', 'pc'], puzzle: ['ds', 'pc'], fight: ['ds', 'pc'], wrestling64: ['ds', 'n64', 'psx', 'pc'], arcade: ['ds', 'pc'], basketball: ['ds', 'snes', 'pc'], music: ['ds'] };
-    const key = t => t.engine === 'fight' && t.kind === 'wrestling' ? 'wrestling64' : (t.engine === 'arcade' && t.kind === 'basketball' ? 'basketball' : t.engine === 'arcade' && t.kind === 'combat' ? 'combat' : t.engine === 'arcade' && PCONLY.includes(t.kind) ? 'arcadepc' : t.engine === 'arcade' && t.kind === 'sandbox3d' ? 'arcade3dds' : t.engine === 'arcade' && ARC3D.includes(t.kind) && t.kind !== 'life3d' ? (t.kind === 'store3d' ? 'store3d' : 'arcade3d') : t.engine);
-    const ARC3D = ['side3d', 'sandbox3d', 'warfare3d', 'store3d', 'frontier3d', 'life3d', 'rpg3d', 'alife'], PCONLY = ['rail', 'baseball'];
-    F.matrix = () => { const ids = Object.keys(F.CONSOLES); return Tpl.all().map(t => ({ id: t.id, name: t.name, family: t.family, cells: Object.fromEntries(ids.map(c => [c, (ROM[key(t)] || []).includes(c) ? (c === 'pc' ? 'pc' : 'rom') : 'planned'])) })); };
-    F.supports = (genreId, con) => { const t = Tpl.all().find(x => x.id === genreId); return !!(t && (ROM[key(t)] || []).includes(con)); };
-    F.consolesFor = genreId => { const t = Tpl.all().find(x => x.id === genreId); return t ? (ROM[key(t)] || []).slice() : []; };
+    /* The DS games that are their own engine (kit/nrdsgames.js packs them from the DS game settings tab). A studio game
+     * exports on DS when one of them claims its kind, so this is read from the packer: delete an engine or a kind there
+     * and the DS claim disappears here. */
+    const DSG = () => { try { return node ? require('./nrdsgames.js') : (root.NRDsGames || null); } catch (e) { return null; } };
+    let _dsPacks = null;
+    const dsPacks = () => {
+        if (_dsPacks && Object.keys(_dsPacks).length) return _dsPacks;
+        const o = {}, D = DSG();
+        if (D && D.IDS) D.IDS.forEach(id => { const g = D.GAMES[id]; if (g && g.kind) o[g.kind] = g; });
+        return (_dsPacks = o);
+    };
+    /* what each engine exports to today (matches the real exporters in this kit); the DS engine rows for the packed games
+     * get their 'ds' from roms() below, so removing a packer entry removes the claim */
+    const ROM = { race: ['ds', 'snes', 'gba', 'gbc', 'gb', 'nes', 'psx', 'n64', 'pc'], side2d: ['ds', 'snes', 'gba', 'gbc', 'gb', 'nes', 'psx', 'n64', 'pc'], world: ['ds', 'gba', 'gbc', 'gb', 'nes', 'psx', 'n64', 'pc'], fps: ['ds', 'psx', 'n64', 'pc'], skate: ['ds', 'pc'], arcade3d: ['pc'], store3d: ['psx', 'n64', 'pc'], frontier3d: ['psx', 'n64'], rail: ['pc'], baseball: ['pc'], side3d: ['pc'], life3d: ['pc'], combat: ['ds', 'psx', 'n64', 'pc'], arcade3dds: ['ds', 'psx', 'n64', 'pc'], puzzle: ['ds', 'pc'], fight: ['ds', 'pc'], wrestling64: ['ds', 'n64', 'psx', 'pc'], arcade: ['ds', 'pc'], basketball: ['ds', 'snes', 'pc'], music: ['ds'] };
+    const key = t => t.engine === 'fight' && t.kind === 'wrestling' ? 'wrestling64' : t.engine === 'arcade' && dsPacks()[t.kind] ? t.kind : t.engine === 'arcade' && t.kind === 'sandbox3d' ? 'arcade3dds' : t.engine === 'arcade' && ARC3D.includes(t.kind) && t.kind !== 'life3d' ? (t.kind === 'store3d' ? 'store3d' : 'arcade3d') : t.engine;
+    const ARC3D = ['side3d', 'sandbox3d', 'warfare3d', 'store3d', 'frontier3d', 'life3d', 'rpg3d', 'alife'];
+    /* the consoles one engine really exports to; a DS packer for this kind adds the DS */
+    const roms = eng => { const list = (ROM[eng] || []).slice(), g = dsPacks()[eng]; if (g && !list.includes('ds')) list.unshift('ds'); return list; };
+    F.matrix = () => { const ids = Object.keys(F.CONSOLES); return Tpl.all().map(t => ({ id: t.id, name: t.name, family: t.family, cells: Object.fromEntries(ids.map(c => [c, roms(key(t)).includes(c) ? (c === 'pc' ? 'pc' : 'rom') : 'planned'])) })); };
+    F.supports = (genreId, con) => { const t = Tpl.all().find(x => x.id === genreId); return !!(t && roms(key(t)).includes(con)); };
+    F.consolesFor = genreId => { const t = Tpl.all().find(x => x.id === genreId); return t ? roms(key(t)) : []; };
     F.coverage = () => { const m = F.matrix(), ids = Object.keys(F.CONSOLES); return Object.fromEntries(ids.map(c => [c, m.filter(r => r.cells[c] !== 'planned').length])); };
     const objsNear = (L, win) => { let worst = 0, line = 0; const xs = (L.objects || []).filter(o => o.type !== 'start' && o.type !== 'goal'); xs.sort((a, b) => a.x - b.x); for (let i = 0, j = 0; i < xs.length; i++) { while (xs[i].x - xs[j].x > win) j++; worst = Math.max(worst, i - j + 1); const row = {}; for (let k = j; k <= i; k++) row[xs[k].y] = (row[xs[k].y] || 0) + 1; line = Math.max(line, ...Object.values(row)); } return { worst, line }; };
     F.check = (P, id) => {
         const C = F.CONSOLES[id], lines = [], fixes = []; let status = 'ok'; if (!C) return { status: 'fail', lines: ['Unknown console'], fixes: [] };
         const bump = s => { if (s === 'fail' || (s === 'warn' && status === 'ok')) status = s; };
-        const eng = P.miniMode === 'race' ? 'race' : P.arcade ? (P.arcade.mode === 'skate' ? 'skate' : P.arcade.mode === 'combat' ? 'combat' : PCONLY.includes(P.arcade.mode) ? 'arcadepc' : ARC3D.includes(P.arcade.mode) ? (['sandbox3d', 'warfare3d', 'rpg3d'].includes(P.arcade.mode) ? 'arcade3dds' : P.arcade.mode === 'store3d' ? 'store3d' : P.arcade.mode === 'frontier3d' ? 'frontier3d' : 'arcade3d') : P.arcade.mode === 'basketball' ? 'basketball' : 'arcade') : P.puzzle && !(P.levels && P.levels.length) ? 'puzzle' : P.fight ? (P.genre === 'wrestling' && ['ds', 'n64', 'psx', 'pc'].includes(P.console) ? 'wrestling64' : 'fight') : P.world && P.world.maps && P.world.maps.length ? 'world' : 'side2d';
-        if (!(ROM[eng] || []).includes(id)) { bump('fail'); lines.push(`There is no ${C.name} exporter for ${eng === 'side2d' ? 'platformer' : eng === 'arcade3d' ? '3D (life sim)' : eng === 'store3d' ? 'convenience store' : eng === 'frontier3d' ? 'frontier shooter' : eng === 'arcadepc' ? 'rail shooter / baseball / vehicle combat' : eng === 'wrestling64' ? '3D AKI-style wrestling' : eng} games yet.`); fixes.push('Export for ' + (ROM[eng] || []).map(c => F.CONSOLES[c].name).join(' or ') + ' instead.'); } else lines.push(`${C.name} export exists for this kind of game.`);
+        const eng = P.miniMode === 'race' ? 'race' : P.arcade ? (P.arcade.mode === 'skate' ? 'skate' : P.arcade.mode === 'combat' ? 'combat' : dsPacks()[P.arcade.mode] ? P.arcade.mode : ARC3D.includes(P.arcade.mode) ? (['sandbox3d', 'warfare3d', 'rpg3d'].includes(P.arcade.mode) ? 'arcade3dds' : P.arcade.mode === 'store3d' ? 'store3d' : P.arcade.mode === 'frontier3d' ? 'frontier3d' : 'arcade3d') : P.arcade.mode === 'basketball' ? 'basketball' : 'arcade') : P.puzzle && !(P.levels && P.levels.length) ? 'puzzle' : P.fight ? (P.genre === 'wrestling' && ['ds', 'n64', 'psx', 'pc'].includes(P.console) ? 'wrestling64' : 'fight') : P.world && P.world.maps && P.world.maps.length ? 'world' : 'side2d';
+        if (!roms(eng).includes(id)) { bump('fail'); lines.push(`There is no ${C.name} exporter for ${eng === 'side2d' ? 'platformer' : eng === 'arcade3d' ? '3D (life sim)' : eng === 'store3d' ? 'convenience store' : eng === 'frontier3d' ? 'frontier shooter' : eng === 'wrestling64' ? '3D AKI-style wrestling' : eng} games yet.`); fixes.push('Export for ' + roms(eng).map(c => F.CONSOLES[c].name).join(' or ') + ' instead.'); } else lines.push(`${C.name} export exists for this kind of game.`);
         if (eng === 'side2d' && P.sprites) {
             for (const [k, s] of Object.entries(P.sprites)) if (s.w > C.maxSprite || s.h > C.maxSprite) { bump('fail'); lines.push(`Sprite "${k}" is ${s.w}x${s.h}, over the ${C.name} limit of ${C.maxSprite}.`); fixes.push(`Shrink "${k}" to ${C.maxSprite}px or build it from several sprites.`); }
             let worst = 0, line = 0; (P.levels || []).forEach(L => { const o = objsNear(L, 20); worst = Math.max(worst, o.worst); line = Math.max(line, o.line); });
@@ -41,7 +56,7 @@
             const bytes = (P.levels || []).reduce((a, L) => a + L.w * L.h, 0) + (P.songs || []).reduce((a, s) => a + (s.ch || []).reduce((x, c) => x + c.length, 0), 0); const mb = bytes / 1048576; if (mb * 4 > C.romMB * .8 && C.romMB < 64) { bump('warn'); lines.push(`Level and music data is about ${(bytes / 1024).toFixed(0)} KB; this console's ROM is ${C.romMB} MB.`); } else lines.push(`Level and music data: about ${(bytes / 1024).toFixed(0)} KB. OK.`);
             if (C.colors <= 4) { bump('warn'); lines.push(`${C.name} has only ${C.colors} colours per palette: art will be reduced to ${C.colors}.`); fixes.push('Use the Graphics tab "Follow my graphics library" style for this console.'); }
         }
-        if (C.tex && eng !== 'arcade' && eng !== 'arcade3d' && eng !== 'arcade3dds' && eng !== 'store3d' && eng !== 'frontier3d' && eng !== 'arcadepc') lines.push(C.tex + '.');
+        if (C.tex && eng !== 'arcade' && eng !== 'arcade3d' && eng !== 'arcade3dds' && eng !== 'store3d' && eng !== 'frontier3d') lines.push(C.tex + '.');
         return { status, lines, fixes, engine: eng };
     };
     F.report = P => {

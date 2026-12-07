@@ -1,5 +1,10 @@
 # ROM status ledger (2026-12-01, measured by booting each ROM and reading the screen)
 
+> Updated 2026-12-07: sections A and B are checked against the code again — the packers (`kit/nrdsgames.js`), the
+> template routing (`kit/nrtemplates.js`) and the fit matrix (`kit/nrfit.js`). The seven dedicated DS games now export
+> from the DS game settings tab, so no DS template refuses for lack of an exporter. `tests/test_docs.js` recomputes the
+> counts in section B and fails when this file disagrees with the templates.
+
 This is the honest list of what is a finished game and what is a placeholder. It exists because "built" was reported
 for ROMs that were bare engines or generic shells. Method: `tests/template_rom_build.py` (exports through the real editor)
 and `tests/template_rom_boot.py` (boots in the built-in player), screens read with tesseract and by eye.
@@ -17,17 +22,22 @@ Re-run both before changing any status here.
 Why: every engine kept in `ds/engine/*` and in the bundle has an empty NRGDATA1 block (length 0). It becomes a game only when
 a project is exported over it. A bare engine must never be handed over as the game.
 
-## B. DS template exports (43 templates; 38 export, 5 refuse)
+## B. DS template exports (43 studio game types; 43 export a Nintendo DS ROM, 0 refuse)
 * **Wrong game or generic shell (placeholder):** bmx, snowboarding, trick_sports all export the Tony Soprano skater unchanged;
   action_adventure, adventure_explore, farm_sim, jrpg, monster_rpg, open_world_2d, rpg_linear all export one generic
-  top-down field with a house (monster_rpg does NOT reach the monster RPG engine); beat_em_up, breakout, city_builder,
-  coloring_book, kart_racing, maze_chase, memory_puzzle, puzzle_falling, racing, shmup, shooter_fps, vehicle_combat export the
-  DS arcade shell (title + instruction text); fighting is two bars.
+  top-down field with a house (monster_rpg does NOT reach the monster RPG engine); beat_em_up, breakout, city_builder, coloring_book, kart_racing, maze_chase, memory_puzzle, puzzle_falling, racing, shmup, shooter_fps export the
+  DS arcade shell (title + instruction text); fighting is two bars. vehicle_combat and basketball no longer belong here:
+  on DS they open Wreck Road and Street Hoops in the DS game settings tab.
 * **Generic 3D sandbox with a different title:** crafting_sim, military_shooter, shooter_tps, open_world_3d, platformer_3d,
   survival_rpg, music_maker (The Hollow: 8 venues and enemies exist, but no sigils, rivals or music gameplay).
 * **Real engine with content:** platformer, runner, collectathon2d, puzzle_platformer, kids_first (platformer engine),
   god_sim (Cosmos), wrestling, minigames (match-3).
-* **Export refused on DS (engine built, no exporter yet):** sidescroller_3d, rail_shooter, baseball, job_sim. Their engines now exist and build (`engine/side3d`, `engine/railshooter`, `engine/baseball`, `engine/jobsim`), but no template can reach them until a starter and exporter are written, so the templates still refuse. Basketball is no longer on this list: `engine/basketball/nr_basketball.nds` is built (see A), but the studio still has no basketball exporter, so its template keeps exporting the arcade shell.
+* **Dedicated DS game (own ROM packed by the DS game settings tab):** vehicle_combat -> Wreck Road (`KRTC`),
+  baseball -> Sandlot Sluggers (`BLLG`), basketball -> Street Hoops (`BKST`), job_sim -> Odd Jobs (`JOBS`),
+  rail_shooter -> Corridor Patrol (`RAIL`), sidescroller_3d -> Block Avenue (`SDE3`). `kit/nrtemplates.js` sends each of
+  them to `P.dsgame` when the console is DS, so no template falls back to the arcade shell or drops the export. Tiny Town
+  (`L3DT`) has a settings form too, but no studio game type opens it yet. What these engines still lack is editable level,
+  course, court and corridor data inside the engine itself.
 
 ## C. Evolution game (Cosmos Cell then Creature / Tribe / Civilization / Space)
 Cosmos Keeper **Stage I (CELL) is a finished 6-level campaign ROM** (`artifacts/cosmos_keeper_stage1/`, 2026-12-02; see `docs/COSMOS_KEEPER_STAGE1.md`): story cards, hazards, Leviathan boss, ending, saves (SD only). Emulator-tested to the ending; not tested on hardware. Stages II-V: `kit/nrspore.js` data and rules plus an editor panel only; no ROM.
@@ -37,5 +47,5 @@ Cosmos Keeper **Stage I (CELL) is a finished 6-level campaign ROM** (`artifacts/
 2. The Hollow as the Sigil game: sigils as collectables, rivals as gated bosses, one track per area, venues you can enter.
 3. Friendship Town (bracelet) as the 3D life sim from its handoff doc.
 4. Evolution stages II-V engine on the 3D world base plus touch conversation screen.
-5. DS fighting, basketball, baseball, job sim, rail shooter, sidescroller 3D engines. **All of these are now built**: basketball (`engine/basketball`), kart combat (`engine/kart`), baseball (`engine/baseball`), job sim (`engine/jobsim`), rail shooter (`engine/railshooter`), side-scroller 3D (`engine/side3d`) and the 3D town (`engine/life3d`), each from its own `source/main.c`, each with a valid header. What is still missing is the studio side: an Engine-kits starter and a data exporter per engine, and a DS emulator run to confirm each plays.
+5. DS fighting, basketball, baseball, job sim, rail shooter, sidescroller 3D engines. **All of these are now built**: basketball (`engine/basketball`), kart combat (`engine/kart`), baseball (`engine/baseball`), job sim (`engine/jobsim`), rail shooter (`engine/railshooter`), side-scroller 3D (`engine/side3d`) and the 3D town (`engine/life3d`), each from its own `source/main.c`, each with a valid header. What is still missing is an Engine-kits starter per engine, editable level/course/court data inside each engine, and a hardware run: the DS game settings tab already packs each engine's section and the matching template opens it on DS.
 6. ~~Mini engines (GB/GBA/NES/N64/PSX)~~ - dropped by the owner on 2026-12-01: they only matter if they work on their own, and as bare bases they do not. Do not spend time on them; they stay as export targets only.

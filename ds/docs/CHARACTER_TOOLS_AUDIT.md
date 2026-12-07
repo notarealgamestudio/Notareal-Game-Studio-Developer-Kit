@@ -181,3 +181,35 @@ tile nudged (`zoom 1.3`, down 12%) moved as expected.
 Not checked: the panel was never opened in a browser here, so dragging the sliders and pressing Save is proven by the
 mapping maths, the page syntax and the wiring test, not by clicking it. No DS emulator, so the baked picture has not
 been seen on the handheld either.
+
+## Clicking the head preview (2026-12-07)
+
+The panel above was wired but had never been clicked. It has now been driven in a real browser (headless Chromium in the
+build VM, page served from `ds/dist/notareal_studio.html`): welcome screen -> **Start from a template** -> the Wrestling
+(3D) tab -> open **Face tools — the DS wrestlers** -> **★ Faces for everyone** so the roster has 64x64 pictures -> pick
+Rival in the **Who** list -> drag **Pan ↔**, **Pan ↕** and **Size** with the mouse -> **✔ Save this alignment** -> OK on
+the note.
+
+- **Bug found and fixed: the panel shut itself every time it kept something.** Every button that writes to the project
+  ("Use this face", "Faces for everyone", "Save this alignment", "Reset") ends in `renderAll()`, which rebuilds the tab
+  and with it a fresh `<details>` - closed. The preview the button was about vanished as it was pressed, taking the
+  sliders and the Save button with it. `editor_faces.js` now remembers which face panels the user opened (by title, in
+  `FACE_OPEN`, kept current with a `toggle` listener) and opens the rebuilt panel the same way. Nothing else moved.
+- **The save is exactly the nudge, once.** Pan ↔ 18 (panX -0.28125), Pan ↕ -11 (panY 0.171875), Size 150:
+  the stored 64x64 picture is pixel-for-pixel `NRFaces.alignWrap` of the picture that was there before (mean |diff| 0.00,
+  0 of 4,096 pixels off), while the same nudge applied a second time differs from it across the picture (mean |diff|
+  34.1, 2,556 of 4,096) - so nothing was applied twice. Panning alone (zoom 100%) also leaves the head canvas after the
+  save pixel-for-pixel equal to the preview before it (0.00 over 30,976 pixels); at Size 150 the bake resamples the tile
+  once at 64x64, which moves 1,298 of 30,976 head pixels by more than a rounding step (mean |diff| 1.45) and is not
+  visible in the two screenshots.
+- The sliders come back to 0 / 0 / 100, the panel stays open, the face is stored with its RGB555 wrap (`faceWrap`) and
+  the project is marked dirty. No console error and no page error during the run.
+- Also seen, and left alone: the wrap is honest. Panning up and zooming to 150% shows a second copy of the face bands
+  lower on the head - that is what sampling a wrapped 64x64 tile does, and it is the thing this preview exists to show.
+
+Checked: `test_faces` (50 pass, 0 fail; one new - the panel keeps its open state), `test_build_stamp` 14,
+`test_kit` 49, `test_wrestle_ds`, `test_devtools`, `test_verify`, with `launcher/studio.html` and
+`launcher/desktop/launcher.cjs` regenerated from the new source.
+
+Not checked: no DS emulator, so the baked picture still has not been seen on the handheld; and the run used Chromium only,
+at one window size.

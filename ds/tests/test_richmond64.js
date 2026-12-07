@@ -13,6 +13,7 @@ ok(C.JOBS.every(j => j.contact < C.CAST.length), 'every run names a contact from
 ok(C.STORY.station && C.STORY.tracks.length === 6 && C.STORY.tracks.every(t => t.length <= 39), 'the car radio has a station and tracks');
 ok(C.RULES.some(r => r.key === 'ped_n') && C.RULES.some(r => r.key === 'star_heat'), 'the crowd and the wanted stars are editable options');
 ok(C.RULES.some(r => r.key === 'ped_turn') && C.RULES.some(r => r.key === 'ped_gap') && C.RULES.some(r => r.key === 'ped_wait'), 'the crowd crossing and kerb behaviour are editable options');
+ok(C.RULES.some(r => r.key === 'traffic_yield' && r.def === 16), 'the distance traffic gives way at is an editable option');
 ok(C.DISTRICTS.every(d => d.name.length <= 15 && d.wall >= 0 && d.wall <= 0x7fff), 'district rows fit');
 ok(C.RULES.length >= 25 && new Set(C.RULES.map(r => r.id)).size === C.RULES.length, 'rule ids are unique');
 ok(C.RULES.every(r => r.def >= r.min && r.def <= r.max), 'rule defaults are inside their ranges');

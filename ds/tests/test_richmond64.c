@@ -427,6 +427,82 @@ int main(void)
                 }
             }
         }
+        /* traffic gives way to someone already out in the crosswalk */
+        {
+            lone_ped(700.0f, 615.0f);
+            R_PED_TURN = 0;
+            {
+                Ped *q = &PED[0];
+                memset(q, 0, sizeof *q);
+                q->x = 663.0f; q->z = 615.0f; q->axis = 0; q->dir = 1; q->lane = 61;
+                q->st = PED_CROSS; q->tx = 675.0f; q->tz = 615.0f; q->walk = 1.0f;
+                /* a car coming up that street from 40 m away, into the crosswalk */
+                Traffic *t = &TRAF[0];
+                memset(t, 0, sizeof *t);
+                t->on = 1; t->axis = 1; t->lane = 66; t->dir = 1; t->hp = 40;
+                t->x = 662.6f; t->z = 575.0f; t->v = t->vmax = 12.0f;
+                float closest = 1e9f;
+                int stopped = 0;
+                for (int i = 0; i < 600; i++) {
+                    tick(); G_pressed = 0;
+                    float gap = q->z - t->z;
+                    if (q->st == PED_CROSS && gap < closest) closest = gap;
+                    if (q->st == PED_CROSS && t->v < 0.5f && gap > 0.0f) { stopped = 1; i = 600; }
+                }
+                printf("traffic: pedestrian in the crosswalk, car at %.2f m/s, %.1f m short\n", (double)t->v, (double)closest);
+                CK(stopped, "traffic brakes for a pedestrian in the crosswalk (%.2f m/s)", (double)t->v);
+                CK(closest > 1.5f, "and stops short of them (%.1f m)", (double)closest);
+                /* with the crosswalk clear the same car runs at its own speed again */
+                q->st = PED_WALK; q->x = 640.0f;
+                t->z = 520.0f; t->v = 12.0f;
+                for (int i = 0; i < 30; i++) { tick(); G_pressed = 0; }
+                CK(t->v > 11.0f, "a car with a clear crosswalk keeps its speed (%.1f m/s)", (double)t->v);
+            }
+        }
+        /* a car behind one that has stopped for the crossing queues up instead of driving through it */
+        {
+            lone_ped(700.0f, 615.0f);
+            R_PED_TURN = 0;
+            {
+                Ped *q = &PED[0];
+                memset(q, 0, sizeof *q);
+                q->x = 663.0f; q->z = 615.0f; q->axis = 0; q->dir = 1; q->lane = 61;
+                q->st = PED_CROSS; q->tx = 675.0f; q->tz = 615.0f; q->walk = 1.0f;
+                Traffic *lead = &TRAF[0], *back = &TRAF[1];
+                memset(lead, 0, sizeof *lead);
+                lead->on = 1; lead->axis = 1; lead->lane = 66; lead->dir = 1; lead->hp = 40;
+                /* the car in front is already stopped for the crossing (its own speed target is zero) */
+                lead->x = 662.6f; lead->z = 599.0f; lead->v = lead->vmax = 0.0f;
+                memset(back, 0, sizeof *back);
+                back->on = 1; back->axis = 1; back->lane = 66; back->dir = 1; back->hp = 40;
+                back->x = 662.6f; back->z = 540.0f; back->v = back->vmax = 12.0f;
+                float closest = 1e9f;
+                int halted = 0;
+                for (int i = 0; i < 600 && !halted; i++) {
+                    tick(); G_pressed = 0;
+                    float gap = lead->z - back->z;
+                    if (gap < closest) closest = gap;
+                    if (back->v < 0.5f && back->z > 560.0f) halted = 1;   /* stopped behind the leader, not still rolling up */
+                }
+                printf("traffic: follower at %.2f m/s, %.1f m behind the stopped car, %.1f m short of the crossing\n",
+                       (double)back->v, (double)closest, (double)(615.0f - back->z));
+                CK(closest > R_CAR_LEN, "a car queues behind one stopped at the crossing instead of driving through it (%.1f m apart)", (double)closest);
+                CK(halted && back->v < 0.5f, "and comes to a stop behind it (%.2f m/s)", (double)back->v);
+                CK(back->z < 610.0f, "the queue forms before the crosswalk, not on it (z %.1f)", (double)back->z);
+                /* the crossing clears and the car in front drives off: the queue pulls away again */
+                q->st = PED_WALK; q->x = 640.0f; q->z = 615.0f; q->t = 0;
+                lead->vmax = lead->v = 12.0f;
+                for (int i = 0; i < 200; i++) { tick(); G_pressed = 0; }
+                printf("traffic: with the crossing clear the queued car is at %.1f m/s\n", (double)back->v);
+                CK(back->v > 5.0f, "the queue pulls away once the crossing is clear (%.1f m/s)", (double)back->v);
+                /* and an empty lane is not braked for: no phantom queue */
+                lead->on = 0;
+                back->z = 540.0f; back->x = 662.6f; back->v = back->vmax = 12.0f;
+                for (int i = 0; i < 60; i++) { tick(); G_pressed = 0; }
+                printf("traffic: empty lane, car at %.1f m/s, z %.1f\n", (double)back->v, (double)back->z);
+                CK(back->v > 11.0f && back->z > 550.0f, "a car with an empty lane keeps its speed (%.1f m/s, z %.1f)", (double)back->v, (double)back->z);
+            }
+        }
         /* a car at speed runs someone over, and the city counts it */
         {
             Ped *q = &PED[0];

@@ -6,6 +6,10 @@
    skater) gets the look controls and a live portrait instead of a picture, and the numbers are written back. */
 
 const FACED = { con: '', who: '' };
+/* A face panel is a <details>, and every button in it that keeps something in the project redraws the tab, which builds
+   a fresh panel - so without this the panel shut itself the moment a face was used, saved or nudged, and the preview the
+   button was about vanished with it. Remember which panels the user opened, by their title. */
+const FACE_OPEN = {};
 const faceA = () => (typeof NRArtStyle === 'undefined' ? null : NRArtStyle);
 const faceConsoleId = () => FACED.con || (P && P.console) || 'ds';
 const faceHex = c => '#' + (Array.isArray(c) ? c : [198, 150, 116]).slice(0, 3).map(v => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0')).join('');
@@ -269,8 +273,11 @@ function faceStudio(opts) {
     }
 
     build(); preview();
-    return el('details', Object.assign({ class: 'gfxpanel' }, opts.open ? { open: '' } : {}),
-        el('summary', {}, opts.title || '😀 Face tools'), box);
+    const title = opts.title || '😀 Face tools';
+    const panel = el('details', { class: 'gfxpanel' }, el('summary', {}, title), box);
+    panel.open = title in FACE_OPEN ? FACE_OPEN[title] : !!opts.open;
+    panel.addEventListener('toggle', () => { FACE_OPEN[title] = panel.open; });
+    return panel;
 }
 
 /* the 3D level / world games: the hero and every person of P.level3d */

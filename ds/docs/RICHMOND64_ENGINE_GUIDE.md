@@ -72,7 +72,9 @@ Open the studio, tab **🚗 Richmond 64**:
   of the block instead of walking on — a pedestrian that has made its decision for a corner cell keeps walking
   until it has left that cell, so the number is a probability per corner, not per tick),
   **Crossing: gap in traffic (m)** (how far down the cross street they look before stepping off the kerb) and
-  **Crossing: kerb patience (s)** (how long they will wait before crossing anyway).
+  **Crossing: kerb patience (s)** (how long they will wait before crossing anyway), plus **Traffic brakes for a
+  pedestrian (m)**: how far ahead a car spots someone already out in the crosswalk and stops for them, and
+  **Traffic queue gap (m)**: how close behind a slower or stopped car a driver will follow before queueing up.
 - **⬇ Export Richmond 64 ROM** — patches your game into the studio's copy of the ROM and downloads a `.z64`.
 
 The same numbers can still be edited in `kit/nrrichmond64.js` for a new *default*; after that run
@@ -176,7 +178,12 @@ distance for the bust time ends the run ("BUSTED").
   shows up mid-crossing. It waits `ped_wait` seconds and then crosses anyway, so a busy street never traps the
   crowd. While it walks a sidewalk it also steps 1.3 m in from the kerb for a car coming along its own street.
   Nothing snaps: the lane line is a target it steers onto at walking pace, so a turn reads as a person rounding a
-  corner.
+  corner. Traffic pays attention back: the car whose lane has a pedestrian already out in the crosswalk ahead of
+  it (within `traffic_yield` metres, level with or in front of its bumper) brakes to a stop and pulls away again
+  once they reach the far kerb, so the road reads as a negotiation instead of a collision test. The cars behind it
+  queue rather than sliding through each other: `traffic_ahead` finds the nearest car in the same lane and
+  direction, a driver follows it at its own speed within `traffic_queue` metres, stops when it has stopped, and
+  never moves closer than a car's length, so a crossing stop backs the traffic up clear of the crosswalk.
 - **The briefing screen is a table, not a cutscene.** Each run stores one contact index; the screen draws that
   person's name, line and a mugshot built from their four colours, then the run's own brief. Nothing is scripted,
   so a new run or a new contact works with no code.
@@ -230,9 +237,10 @@ from the cast table.*
 - One car, six runs by default across two run types (the editor can add more of either), three crew kinds, no save
   data (no EEPROM progress).
 - The crowd walks, turns corners and crosses streets the way the rules above describe, but it does not plan a
-  route: no doors, no gathering, no talking in the street, no pathfinding around a blocked sidewalk (it turns
-  round), and traffic does not stop or slow for a pedestrian. There are no interiors, no day/night cycle and no
-  music — the radio is a station name and a track title in the HUD.
+  route: no doors, no gathering, no talking in the street and no pathfinding around a blocked sidewalk (it turns
+  round). Traffic queues behind a stopped car, but only in its own lane: cars never overtake or change lane, and
+  your own car is not part of the queue, so a jam can be driven through. There are no interiors, no day/night
+  cycle and no music — the radio is a station name and a track title in the HUD.
 - The city follows the shape of a Kentucky town — Main Street grid, EKU campus north, Miller Park, the river west,
   the pottery works east — not a survey of the real Richmond.
 - Sound is a square-wave engine, a noise gunshot and blips: no music.

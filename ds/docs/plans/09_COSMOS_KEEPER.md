@@ -34,3 +34,6 @@ on screen; the twelve-era game (GSDT) still the default `ds_godsim` starter; Sta
 - **D.** Make the full campaign the starter; one save across stages.
 - **E.** Kit: expose remaining text/numbers; stage editors for II-V.
 - **Acceptance**: bot clears I-V; save/continue across stages on an SD image; owner device check.
+
+## Status 2026-12-07 (execution)
+Re-ran the Stage I bot (`tools/cellbot.py`) on a Cell-patched `engine/godsim/nr_godsim.nds` (kit/nrcell.js default block) for 40,000 frames: it did NOT reproduce the earlier claim of a clean six-level clear with 0 deaths. It died 14 times and was still on level 0 (dna 167). The shipped `engine/godsim` ROM without a CELL block boots the twelve-era god-sim (mode 0 throughout), as the gaps list says. The artifact ROM `artifacts/cosmos_keeper_stage1/cosmos_keeper_stage1.nds` could not be run with the bot because its source Makefile does not link (no `main`; builds as nr_godsim) so no matching ELF exists for the RAM symbols. Needs: find out whether the bot or the game changed (frame-rate/DMA fixes changed timing), then re-establish a reproducible clear. Nothing else on this plan was changed.

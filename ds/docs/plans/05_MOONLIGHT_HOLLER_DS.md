@@ -47,3 +47,6 @@ Joy entries `moonlight-ds-shop-pets`, `moonlight-ds-story-loan`, `ds-sub-screen-
 - **F. Music/sound**: import pipeline for his own files (WAV → DS samples), per-season songs.
 - **G. Kit (no-code)**: farm layout editor, building placer, NPC/character creator, crop/animal tables, season calendar.
 - **Acceptance**: a scripted debug build plays day 1 → loan paid; save/continue on an SD card image; owner device check.
+
+## Status 2026-12-07 (execution)
+Tried defect 1 (camera blocked by the farmhouse roof): added a cut-away that skipped any tall building box crossing the camera-to-farmer line and walked the farmer left/up in DeSmuME with old and new ROMs. The frames were identical, so the slab seen near the camera is not between the lens and the farmer in that walk, and the defect was NOT reproduced; the change was reverted rather than shipped unproven. To reproduce, the exact walk the owner means (position and camera yaw when the roof blocks the view) is needed. No other item in this plan was started: it is a large Stardew-parity build (seasons, animals, fishing, co-op, brawler) that needs the owner's priorities.

@@ -10,8 +10,9 @@
  *   NRFaces.look(data, art)            -> the look a face is drawn from (indices or colours, whichever the game stores)
  *   NRFaces.portrait(data, art, con)   -> { src, w, h, im, look }  a generated face in that console's technique
  *   NRFaces.fromWrap(wrap, con)        -> { src, w, h, im }        a photo wrap at that console's face size
- *   NRFaces.menuPicture(im)            -> { src, w, h, im }        the 46x46 menu picture: the engine's own crop of a face wrap
+ *   NRFaces.menuPicture(im, o)         -> { src, w, h, im }        the 46x46 menu picture: the engine's own crop of a face wrap
  *   NRFaces.photoPairs(names, files)   -> which photo goes to which person (a whole roster in one go)
+ *   NRFaces.artPack(files)             -> a pack's portraits and face skins, sorted by the folder they are in
  *   NRFaces.rgb555B64(im, size)        -> base64 of a 64x64 RGB555 wrap (the wrestling FACE section)
  *   NRFaces.presets()                  -> named looks a non-coder can start from
  *   NRFaces.levelTargets(P)            -> the hero and every person of P.level3d, as editable faces
@@ -57,8 +58,16 @@ F.portrait = (data, art, con) => {
 
 /* a photo wrap (NRFace.makeWrap output) at the console's face size, as a picture the project can keep */
 F.fromWrap = (wrap, con) => {
-    const A = ART(), sz = A.spec(con || 'ds').character.face, im = KIT().resize(wrap, sz[0], sz[1]);
+    const A = ART(), sz = A.spec(con || 'ds').character.face, im = KIT().resize(F.square(wrap), sz[0], sz[1]);
     return { src: A.dataURL(im), w: sz[0], h: sz[1], im: im };
+};
+
+/* the middle square of a picture: a 128x160 promo portrait becomes a 128x128 one instead of being stretched thin.
+ * A picture that is already square comes back untouched. */
+F.square = im => {
+    if (!im || im.w === im.h) return im;
+    const s = Math.min(im.w, im.h);
+    return KIT().crop(im, (im.w - s) >> 1, (im.h - s) >> 1, s, s);
 };
 
 /* The menu picture: the roster grid, the select screen and the match HUD show one picture per wrestler. The DS engine
@@ -66,8 +75,13 @@ F.fromWrap = (wrap, con) => {
  * crop is the default. This makes the same crop as a picture of its own, so a project can keep, replace or redraw it
  * without changing the face painted on the model (kit/nrkit.js writes it as the PORT section). */
 F.MENU = [46, 46];
-F.menuPicture = im => {
-    const K = KIT(), A = ART(), w = F.MENU[0], h = F.MENU[1], base = K.resize(im, 64, 64);
+F.menuPicture = (im, o) => {
+    o = o || {};
+    const K = KIT(), A = ART(), w = F.MENU[0], h = F.MENU[1];
+    /* a picture made as a menu picture (a promo shot framed head to chest) fills the square: the engine's head crop is
+       for a face skin, and would zoom a portrait in on its own nose */
+    if (o.whole) { const s = K.resize(F.square(im), w, h); return { src: A.dataURL(s), w: w, h: h, im: s }; }
+    const base = K.resize(im, 64, 64);
     const out = { w: w, h: h, data: new Uint8ClampedArray(w * h * 4) };
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const sx = 17 + Math.min(29, Math.floor(x * 30 / w)), sy = 11 + y, i = (sy * 64 + sx) * 4, o = (y * w + x) * 4;
@@ -98,6 +112,38 @@ F.photoPairs = (names, files) => {
         while (next < fl.length && used[next]) next++;
         if (next < fl.length) { used[next] = true; p.f = next; }
     });
+    return out;
+};
+
+/* An art pack: the layout a character art pack comes in - one folder of menu pictures and one of face skins, one file
+ * each per character, named after them:
+ *     portraits/Steve.png      128x160, the player-menu picture (roster grid, select screen, match HUD)
+ *     face_skins/Steve.png     64x64, the picture painted on the model's head
+ * A folder called portraits / menus / select / promo / shot holds menu pictures; faces / heads / skins / wrap holds face
+ * skins. Files that sit in no such folder come back in `loose`; when the pack has neither folder (one flat folder of
+ * photos) it comes back `flat` and every photo is offered as a face skin.
+ *   NRFaces.packFolder('art/face_skins/Steve.png') -> 'face'
+ *   NRFaces.artPack(['portraits/Steve.png','face_skins/Steve.png']) -> { shots: [...], faces: [...], loose: [], flat: false }
+ * Each entry is { i, name, path }, where i is the file's index in the list the caller passed (its File list). */
+const SHOT_DIR = /(portrait|menu|select|promo|shot)/, FACE_DIR = /(face|head|skin|wrap)/;
+F.packFolder = path => {
+    const segs = String(path == null ? '' : path).replace(/\\/g, '/').split('/').filter(Boolean).slice(0, -1);
+    let kind = '';
+    segs.forEach(s => {
+        if (kind) return;
+        const k = nameKey(s);
+        if (SHOT_DIR.test(k)) kind = 'shot'; else if (FACE_DIR.test(k)) kind = 'face';
+    });
+    return kind;
+};
+F.artPack = files => {
+    const out = { shots: [], faces: [], loose: [], flat: false };
+    (files || []).forEach((p, i) => {
+        const name = String(p == null ? '' : p).replace(/\\/g, '/').split('/').pop(), kind = F.packFolder(p);
+        const e = { i: i, name: name, path: p };
+        if (kind === 'shot') out.shots.push(e); else if (kind === 'face') out.faces.push(e); else out.loose.push(e);
+    });
+    if (!out.shots.length && !out.faces.length) { out.flat = true; out.faces = out.loose.slice(); out.loose = []; }
     return out;
 };
 

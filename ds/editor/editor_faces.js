@@ -164,6 +164,37 @@ function faceStudio(opts) {
             };
             inp.click();
         };
+        /* an art pack in one go: one folder of portraits (the menu pictures) and one of face skins, one file each per
+           character, named after them - the layout the reference character art pack comes in */
+        const artPack = () => {
+            const inp = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/*', multiple: 'multiple', webkitdirectory: 'webkitdirectory' });
+            inp.onchange = async () => {
+                const files = Array.from(inp.files || []); if (!files.length) return;
+                const pack = NRFaces.artPack(files.map(f => f.webkitRelativePath || f.name));
+                const facePeople = targets.filter(x => x.textures !== false), menuPeople = targets.filter(x => x.setShot);
+                let nf = 0, nm = 0, miss = 0;
+                const give = async (people, entries, put) => {
+                    let n = 0;
+                    for (const p of NRFaces.photoPairs(people.map(x => x.name), entries.map(e => e.name))) {
+                        const t = people[p.i], e = entries[p.f];
+                        if (!t || !e) { continue; }
+                        try { put(t, await imageData(await fileURL(files[e.i]))); n++; } catch (err) { miss++; }
+                    }
+                    return n;
+                };
+                if (pack.shots.length) nm = await give(menuPeople, pack.shots, (t, im) => t.setShot(NRFaces.menuPicture(im, { whole: true })));
+                if (pack.faces.length) nf = await give(facePeople, pack.faces, (t, im) => t.setFace(NRFaces.fromWrap(im, faceConsoleId())));
+                dirty = true; preview(); renderAll();
+                const got = [];
+                if (nf) got.push(nf + (nf === 1 ? ' face picture' : ' face pictures'));
+                if (nm) got.push(nm + (nm === 1 ? ' menu picture' : ' menu pictures'));
+                notify((pack.flat ? 'That folder has no portraits/ or face_skins/ inside it, so the photos went on the faces' : 'Art pack') +
+                    ': ' + (got.length ? got.join(' and ') + ' set for this roster from ' + files.length + ' file(s)' : 'nothing here matched this roster') +
+                    (pack.loose.length ? '; ' + pack.loose.length + ' file(s) outside those folders left alone' : '') +
+                    (miss ? '; ' + miss + ' picture(s) could not be read' : '') + '. Saved with the project.');
+            };
+            inp.click();
+        };
         controls.append(el('div', { class: 'row wrap', style: 'gap:8px;align-items:center' },
             el('label', {}, 'Who ', whoSel),
             el('label', {}, 'As drawn on ', conSel),
@@ -175,6 +206,7 @@ function faceStudio(opts) {
                 el('button', { class: 'alt', onclick: photo }, '📷 From a photo…'),
                 t.textures === false ? '' : el('button', { class: 'alt', onclick: upload }, '⬆ Upload a face picture'),
                 targets.length > 1 ? el('button', { class: 'alt', title: 'Pick a folder of photos at once: name each one after its wrestler, or let them fill the roster in order', onclick: () => bulkPhotos('face') }, '📷 Photos for the faces…') : '',
+                targets.length > 1 ? el('button', { class: 'alt', title: 'Pick the whole art pack folder: portraits/ and face_skins/, one picture per wrestler named after them. Each character gets both pictures in one go', onclick: artPack }, '📦 Use an art pack folder…') : '',
                 t.textures === false || !t.face() ? '' : el('button', { class: 'alt', onclick: () => { t.clearFace(); dirty = true; preview(); renderAll(); } }, '✕ Remove face picture'),
                 el('button', { class: 'alt', title: 'Draw a face for every person in this game from their own look', onclick: () => {
                     let n = 0; const con2 = faceConsoleId();
@@ -182,7 +214,7 @@ function faceStudio(opts) {
                     dirty = true; notify('Faces drawn for ' + n + ' character(s) in this game, each from its own look.'); renderAll();
                 } }, '★ Faces for everyone')),
             msg,
-            el('p', { class: 'hint' }, opts.hint || 'One face tool for every 3D game: the controls draw a create-a-wrestler face in the console\'s technique, a photo is cut into one, and “Faces for everyone” gives every person their own. Everything is saved in the project. With more than one person, “Photos for the faces” and “Photos for the menus” take a whole folder at once: name each photo after its wrestler (hero.png) and the rest fill the roster in order.'));
+            el('p', { class: 'hint' }, opts.hint || 'One face tool for every 3D game: the controls draw a create-a-wrestler face in the console\'s technique, a photo is cut into one, and “Faces for everyone” gives every person their own. Everything is saved in the project. With more than one person, “Photos for the faces” and “Photos for the menus” take a whole folder at once: name each photo after its wrestler (hero.png) and the rest fill the roster in order. “Use an art pack folder” takes the whole pack in one pick - portraits/ (the menu pictures) and face_skins/ (the heads) - and gives each wrestler both.'));
         if (t.setShot) controls.append(
             el('div', { class: 'row wrap', style: 'gap:8px;align-items:center;margin-top:8px' },
                 el('b', {}, '🎬 Menu picture'),

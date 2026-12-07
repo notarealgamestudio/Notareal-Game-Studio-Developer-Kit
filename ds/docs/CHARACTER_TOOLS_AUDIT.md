@@ -62,3 +62,34 @@ Checked: `node ds/tests/test_faces.js` (34 pass, 0 fail: four new pairing tests 
 `test_build_stamp` after regenerating `launcher/studio.html` and `launcher/desktop/launcher.cjs`. Not checked: the file
 picker itself was never opened in a browser here, so the multi-select flow is proven by the pairing maths and the code,
 not by clicking it.
+
+## A whole art pack in one pick (2026-12-07)
+
+The reference character art pack comes as two folders: `portraits/Name.png` (128x160, the player-menu picture) and
+`face_skins/Name.png` (64x64, the picture on the head), one pair per character, files named after the character. Picking
+that pack one picture at a time would have been 24 visits to the file picker, so the Face tools panel now reads the pack
+itself.
+
+- **Studio**: **📦 Use an art pack folder…**, next to the two photo buttons on any game with more than one person. It
+  opens a folder picker (the pack folder, or the folder above it); a file's place in the pack decides what it is, its
+  name decides whose it is. Portraits become `portraitWrap` (the menu picture), face skins become `faceWrap` (the head
+  skin), both are saved with the project, and the notification counts what was set and what was left alone.
+- **Sorting**: `kit/nrfaces.js` `packFolder(path)` reads the folders a file sits in - `portraits`, `menus`, `select`,
+  `promo`, `shot` are menu pictures; `faces`, `heads`, `skins`, `wrap` are face skins; Windows backslashes are fine.
+  `artPack(files)` groups a pack into `{ shots, faces, loose, flat }`. A file outside both folders is reported and left
+  alone. A folder with no such subfolder (one flat folder of photos) comes back `flat`, and those photos are offered as
+  face skins, which is what the flat pickers already did.
+- **Pairing** is the same `photoPairs` as before, run on each half of the pack, so `Rebecca.png` reaches Rebecca and
+  unclaimed pictures fill the roster in order.
+- **Portraits are not squashed**: a 128x160 portrait put through the head crop would be stretched thin and zoomed onto
+  its own nose, so a picture picked as a *menu picture* now takes `menuPicture(im, { whole: true })`: the middle square
+  of the picture (128x128 of a 128x160 frame) fills the 46x46 picture, undistorted. The default - a face skin, or a head
+  photo run through the old buttons - still uses the engine's own crop, so existing projects and the ROM's `PORT`
+  section are untouched. `F.square(im)` does the centre crop and is a no-op on square pictures; `F.fromWrap` uses it too,
+  in case a face skin arrives non-square.
+
+Checked: `node ds/tests/test_faces.js` (41 pass, 0 fail: folder sorting, pack splitting, flat packs, Windows paths,
+pairing inside a pack, the 128x160 centre crop, and the panel wiring), `test_kit`, `test_build_stamp` after rebuilding
+`launcher/studio.html` and `launcher/desktop/launcher.cjs`. Not checked: no pack was picked in a browser here and no DS
+or N64 emulator exists in this container, so the folder picker and the pictures on the roster/select screen are proven
+by the maths and the code, not by eye.

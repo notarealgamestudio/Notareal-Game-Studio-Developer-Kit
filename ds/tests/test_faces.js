@@ -143,6 +143,33 @@ t('one photo is never given to two people', (() => {
 })());
 t('a roster with no photos is left exactly as it is', F.photoPairs(['Hero', 'Rival'], []).every(p => p.f === -1));
 
+/* ---- an art pack: portraits and face skins, one folder each ---- */
+t('the folder a picture is in says what it is', (() => F.packFolder('portraits/Steve.png') === 'shot' && F.packFolder('art/face_skins/Steve.png') === 'face' && F.packFolder('menus/Steve.png') === 'shot' && F.packFolder('heads/Steve.png') === 'face' && F.packFolder('art/Steve.png') === '' && F.packFolder('Steve.png') === ''));
+t('a pack splits into menu pictures and face skins', (() => {
+    const p = F.artPack(['portraits/Steve.png', 'face_skins/Steve.png', 'portraits/Rebecca.png', 'face_skins/Rebecca.png', 'notes.txt']);
+    return p.shots.length === 2 && p.faces.length === 2 && p.loose.length === 1 && !p.flat &&
+        p.shots[0].name === 'Steve.png' && p.shots[0].i === 0 && p.faces[1].name === 'Rebecca.png' && p.faces[1].i === 3;
+})());
+t('one flat folder of photos is offered for the faces', (() => {
+    const p = F.artPack(['Steve.png', 'Rebecca.png']);
+    return p.flat && !p.shots.length && !p.loose.length && p.faces.length === 2 && p.faces[0].name === 'Steve.png';
+})());
+t('a pack from a Windows folder still sorts', F.artPack(['art\\portraits\\Steve.png', 'art\\face_skins\\Steve.png']).shots.length === 1 && F.artPack(['art\\portraits\\Steve.png', 'art\\face_skins\\Steve.png']).faces.length === 1);
+t('the pack pairs pictures with the roster by name', (() => {
+    const p = F.artPack(['portraits/Rebecca.png', 'face_skins/Steve.png']);
+    const who = F.photoPairs(['Steve', 'Rebecca'], p.shots.map(e => e.name)), face = F.photoPairs(['Steve', 'Rebecca'], p.faces.map(e => e.name));
+    return who[0].f === -1 && who[1].f === 0 && face[0].f === 0 && face[1].f === -1;
+})());
+t('a 128x160 portrait keeps its frame instead of being squashed square', (() => {
+    const im = { w: 128, h: 160, data: new Uint8ClampedArray(128 * 160 * 4) };
+    for (let y = 0; y < 160; y++) for (let x = 0; x < 128; x++) {
+        const i = (y * 128 + x) * 4, band = y >= 16 && y < 144; im.data[i] = band ? 200 : 10; im.data[i + 3] = 255;
+    }
+    const p = F.menuPicture(im, { whole: true }), px = (x, y) => p.im.data[(y * 46 + x) * 4];
+    return p.w === 46 && p.h === 46 && px(0, 0) === 200 && px(23, 45) === 200;
+})());
+t('a square picture is left as it is', F.square({ w: 8, h: 8, data: new Uint8ClampedArray(256) }).w === 8);
+
 /* ---- every 3D game's tab carries the tools, and the page carries the modules ---- */
 const ed = f => fs.readFileSync(path.join(ROOT, 'editor', f), 'utf8');
 t('the 3D level / world tab has the face tools', /faceStudioLevel\(\)/.test(ed('editor_level3d.js')));
@@ -154,6 +181,10 @@ t('the face maker can put a photo straight on a game', /onUse\(body\._wrap, det\
 t('the face panel takes a whole roster of photos at once, for the faces and the menus', (() => {
     const s = ed('editor_faces.js');
     return /NRFaces\.photoPairs\(/.test(s) && /Photos for the faces/.test(s) && /Photos for the menus/.test(s) && /multiple: 'multiple'/.test(s);
+})());
+t('the face panel takes a whole art pack in one pick', (() => {
+    const s = ed('editor_faces.js');
+    return /NRFaces\.artPack\(/.test(s) && /Use an art pack folder/.test(s) && /webkitdirectory/.test(s) && /menuPicture\(im, \{ whole: true \}\)/.test(s);
 })());
 const be = fs.readFileSync(path.join(ROOT, 'editor', 'build_editor.py'), 'utf8');
 t('the page bundles the kit module and the panel', /'nrfaces\.js'/.test(be) && /editor_faces\.js/.test(be));

@@ -119,11 +119,12 @@ Start: about 6 fps. Now: about 21 fps at the spawn view. What mattered, in order
 - Emulator play-through was: boot, splash, title, prologue/brief, walking, punching, kicking, kill, score, grenade key, pause, resume. Missions 2-4, Kane and the ending were verified only on the PC host with the bot (it clears all four, with and without god mode), not in the emulator.
 - Difficulty looks too easy: the bot cleared mission 1 without taking damage.
 - Sound is two square voices plus noise, minimal.
-- No save/progress persistence.
+- ~~No save/progress persistence.~~ The career added on 7 December 2026 saves medals, best scores and mission unlocks in EEPROM; see §9. Whether a save survives a core restart on the RG DS Plus is still unverified.
 - Not in the kit's visual editor; editing means changing `bm_data.h` and rebuilding.
 - No PSX build.
-- **The `.z64` in this repo predates the 5 December 2026 model/HUD/arsenal/melee rewrite.** That pass was verified on the PC host only (all four missions cleared by the bot, screenshots inspected), because this machine has no libdragon or ARM toolchain. Rebuild with `make -B N64_INST=/opt/libdragon` in `engine/bmac64/n64` on a machine that has it before anyone plays it on the emulator or hardware.
+- **The `.z64` is rebuilt as of 7 December 2026** (2,101,248 bytes, sha256 `54ee9859a213e55e5c2c5faa81c6bc2b90b5576df9ec2c4a961a899ca1dd7268`), so it now carries the model/HUD/arsenal/melee, situational-finish and career passes. It still has not been run in an emulator or on hardware here.
 - Character cost went up with the detail (spawn view ~185 polygons before, ~363 with three close characters). Frame rate in the emulator was not measured for the new models.
+- The PC host bot clears missions 1-3 but gets stuck in Fort Kane (mission 4) on a fixed freeway-fort cell: it stands at 77.5,45.4 with 15 hostiles left for as long as it is run. The untouched HEAD tree does the same, so this predates the career pass. Mission 4's ending was therefore not re-verified by the bot in this pass.
 
 ## 7. Detail pass: hands, weapon feel and battlefield dressing (6 December 2026)
 
@@ -190,6 +191,38 @@ UPPERCUT, 10-HIT FINISHER, and f+2 / d+4 / b+1+3 give UPPERCUT / LEG SWEEP / PAR
 (frames 1446 / 3022 / 1958 / 7766, scores 2810 / 2990 / 3340 / 5000). `test_bmac` 34 pass / 0 fail includes the new
 row-by-row parity check against `bm_data.h`.
 
-**The ROM was not rebuilt and the N64 menu was not seen on screen.** There is no libdragon toolchain here, so the
-checked-in `.z64` still holds the old two-button game; the start menu, tabs and the new pad map exist only in this
-source. Rebuild with `make -B N64_INST=/opt/libdragon` in `engine/bmac64/n64` before judging it in an emulator.
+**The ROM has since been rebuilt** (see §9), but the N64 menu was still not seen on screen; judge the tabs, the
+mission select and the medal card in an emulator or on the handheld.
+
+## 9. Career: saved progress, mission unlocks and a medal per mission (7 December 2026)
+
+Both versions now keep a career, so the four levels are one campaign rather than four separate runs.
+
+- **A medal per mission.** Bronze for clearing it, silver and gold for clearing above the score bars. The bars are
+  data: `MEDAL_SILVER_BASE 900`, `MEDAL_GOLD_BASE 1500` and `MEDAL_STEP 250` in `bm_data.h`, so Fort Kane asks for
+  1,650 / 2,250. The studio has the same two numbers as `medalSilver` / `medalGold` in the Arcade tab; both sides use
+  the same rule.
+- **Mission select with unlocks.** The N64 title screen's MISSIONS entry now lists all four missions with medal,
+  best score and LOCKED; mission 1 is always open and each clear opens the next. A locked mission is refused with a
+  low blip. The studio opens a full campaign run on the same list (`careerMode`), drawn before the first briefing;
+  a single configured mission (a timeline step) still goes straight in. The start menu's CAREER tab reopens the list
+  during play and starts the chosen mission from the top.
+- **Saving.** On the cartridge the career is 16 bytes in EEPROM block 0-1 (`Career` in `bmac.c`: magic `BMCS`, four
+  cleared bits, two medal bits per mission, four best scores, checksum). The ROM declares `eeprom4k` through
+  `N64_ROM_SAVETYPE` in `engine/bmac64/n64/Makefile` (the header's version byte reads `0x10`), and
+  `eeprom_present()` is probed at boot: with no save chip the game plays on with the career in RAM. The studio keeps
+  the same shape in `localStorage` under `nrarcade.career.<key>` (`careerKey`, else the project title), so the
+  studio and the desktop window share it.
+- **On screen, no code.** The Arcade tab's Career panel lists every mission's medal, best and open/locked state,
+  exposes the silver and gold score boxes, and can unlock every mission for testing or reset the career. Switching
+  career mode off plays the configured mission directly.
+
+**Verified:** `test_bmac` 41/0 covers the medal maths, recording and re-loading a career, the boot select, a refused
+lock and the N64 parity regexes. The PC host bot cleared mission 1, the career recorded it without a save chip and the
+state reached `GS_CLEAR` (`END state 5, score 2720`); missions 1-3 are cleared by the bot, but mission 4 stalls on a
+fixed cell (pre-existing, see §6). The `.z64` was rebuilt with libdragon on this machine: 2,101,248 bytes, sha256
+`54ee9859a213e55e5c2c5faa81c6bc2b90b5576df9ec2c4a961a899ca1dd7268`; the ELF links `eeprom_present/read/write`.
+
+**Not verified:** the ROM was not run in an emulator or on the RG DS Plus, so the save surviving a core restart, the
+locked rows, the medal card and the career tab have not been seen. ParaLLEl N64 has to keep its EEPROM save
+(`.srm`/`.eep`) next to the ROM; if the core ignores cartridge saves, the career lasts only the session.

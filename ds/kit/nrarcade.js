@@ -21,7 +21,7 @@
         memory: { title: 'Pair Up', pairs: 8, cols: 4, tries: 20, color: '#4ae87a', color2: '#f58a42' },
         sim: { title: 'Little Town', w: 16, h: 12, cash: 600, goalPop: 120, color: '#4ae87a', color2: '#f5c542' },
         paint: { title: 'Color Me', picture: 'house', color: '#ff7aa8', color2: '#4ae8ff' },
-        military: { title: 'Task Force', mode: 'campaign', mission: 0, rounds: 10, health: 100, shield: 60, ability: 'sprint', abilityPower: 100, killstreaks: 1, streakEase: 100, perks: [], comboWindow: 26, comboScale: .2, juggleBonus: 1.6, swordLunge: 1, hitScore: 10, killScore: 100, comboScore: 15, animSpeed: 1, viewRecoil: 1, hitStop: 1, executions: 1, execScore: 250, execScoreWall: 350, execScoreGround: 300, execScoreAir: 400, execTicks: 76, execSlow: 16, execWall: 1, execGround: 1, execAir: 1, ash: 1, color: '#7d8a5e', color2: '#d8b25a' },
+        military: { title: 'Task Force', mode: 'campaign', mission: 0, rounds: 10, health: 100, shield: 60, ability: 'sprint', abilityPower: 100, killstreaks: 1, streakEase: 100, perks: [], comboWindow: 26, comboScale: .2, juggleBonus: 1.6, swordLunge: 1, hitScore: 10, killScore: 100, comboScore: 15, animSpeed: 1, viewRecoil: 1, hitStop: 1, executions: 1, execScore: 250, execScoreWall: 350, execScoreGround: 300, execScoreAir: 400, execTicks: 76, execSlow: 16, execWall: 1, execGround: 1, execAir: 1, ash: 1, careerMode: 0, medalSilver: 900, medalGold: 1500, color: '#7d8a5e', color2: '#d8b25a' },
         craft: { title: 'Friendship Bracelets', threads: 5, rows: 6, perDay: 4, days: 14, cash: 40, rent: 30, goalCash: 1200, color: '#e84a8a', color2: '#f5c542' },
         hoops: { title: 'Hoop Shot', seconds: 60, goal: 12, meterSpeed: 2.2, color: '#f58a42', color2: '#ffffff' },
         combat: { title: 'Scrap Run', laps: 2, rivals: 5, hp: 100, rivalHp: 30, missiles: 3, mines: 2, gunDamage: 4, missileDamage: 18, mineDamage: 22, maxSpeed: 150, curves: 2, timeLimit: 150, difficulty: 1, color: '#4ae8ff', color2: '#ff5a5a' },
@@ -51,7 +51,16 @@
     };
     const fillText = (g, t, x, y, c, s, al) => { g.font = (s || 10) + 'px monospace'; g.textAlign = al || 'left'; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillText(t, x + 1, y + 1); g.fillStyle = c || '#fff'; g.fillText(t, x, y); };
     const hud = (g, s, C) => { fillText(g, (C.title || '').toUpperCase(), 4, 10, '#9aa', 8); fillText(g, 'SCORE ' + s.score, W - 4, 10, '#fff', 8, 'right'); if (s.lives != null) fillText(g, 'LIVES ' + s.lives, 4, H - 4, '#fff', 8); };
-    const end = (g, s) => { if (s.status === 'play') return; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, H / 2 - 24, W, 48); fillText(g, s.status === 'win' ? 'YOU WIN!' : 'GAME OVER', W / 2, H / 2 + 4, s.status === 'win' ? '#4ae87a' : '#ff5a5a', 20, 'center'); fillText(g, 'press A', W / 2, H / 2 + 20, '#aaa', 9, 'center'); };
+    const end = (g, s) => {
+        if (s.status === 'play') return; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, H / 2 - 24, W, 48);
+        fillText(g, s.status === 'win' ? 'YOU WIN!' : 'GAME OVER', W / 2, H / 2 + 4, s.status === 'win' ? '#4ae87a' : '#ff5a5a', 20, 'center');
+        fillText(g, 'press A', W / 2, H / 2 + 20, '#aaa', 9, 'center');
+        /* the career is the reason a win matters: the medal, the best score and how many missions are open */
+        if (s.status === 'win' && s.career) {
+            g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, H / 2 + 28, W, 24);
+            fillText(g, (A.CAREER_MEDALS[s.medal] || 'BRONZE') + ' MEDAL     BEST ' + (s.career.best[s.mission] || 0), W / 2, H / 2 + 44, s.medal === 3 ? '#ffd24a' : s.medal === 2 ? '#cfdce6' : '#c89a6a', 9, 'center');
+        }
+    };
 
     /* ---------------------------------------------------------------- shmup */
     /* design = { types: [{ name, hp, speed, pattern 0 straight / 1 weave / 2 chase / 3 dive, fire (avg frames between shots, 0 = never), score, color 0-4, size 0-2 }], waves: [{ at (frames), type, n, form 0 line / 1 V / 2 column / 3 sides, x }], boss: { hp, pattern 0-2, fire } } */
@@ -683,6 +692,47 @@
         { name: 'Company Store', brief: 'Recover the black file from the fortified market.', goal: 'intel', size: 22, enemies: 13, intel: 1, guards: 2, find: ['rifle', 'br'], areas: ['Boarded storefronts', 'Militia line', 'Fortified market', 'Rooftop'], land: 'fortress' },
         { name: 'Fort Kane', brief: 'Take the freeway fort. Kill Kane.', goal: 'extract', size: 24, enemies: 15, intel: 0, guards: 2, find: ['sniper', 'rocket'], areas: ['Burnt overpass', 'Fort Kane', 'Motor yard', 'Helipad'], land: 'mixed' }
     ];
+    /* ---------------------------------------------------------------- career: saved progress, unlocks and a medal per mission */
+    /* Clearing a mission earns bronze; clearing it above the silver / gold score earns the better medal. The career
+     * is kept per project in the browser's localStorage (the studio and the desktop window share it) and falls back
+     * to memory where there is no storage, so the headless tests and the PC build still run. A mission opens when the
+     * one before it has been cleared; the editor can reset or unlock the lot for testing. */
+    A.CAREER_MEDALS = ['', 'BRONZE', 'SILVER', 'GOLD'];
+    A.careerBlank = n => { const k = n || A.MISSIONS.length; return { v: 1, cleared: new Array(k).fill(0), medals: new Array(k).fill(0), best: new Array(k).fill(0) }; };
+    A.careerFix = (c, n) => {
+        const b = A.careerBlank(n); if (!c || typeof c !== 'object') return b;
+        for (let i = 0; i < b.cleared.length; i++) {
+            b.cleared[i] = c.cleared && c.cleared[i] ? 1 : 0;
+            b.medals[i] = b.cleared[i] ? Math.max(1, Math.min(3, (c.medals && c.medals[i]) | 0)) : 0;
+            b.best[i] = Math.max(0, (c.best && c.best[i]) | 0);
+        }
+        return b;
+    };
+    A.careerStorage = () => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; } };
+    A.careerKey = C => 'nrarcade.career.' + String((C && (C.careerKey || C.title)) || 'military').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
+    const CAREER_MEM = {};
+    A.careerLoad = C => {
+        const k = A.careerKey(C), st = A.careerStorage(); let raw = null;
+        try { raw = st ? st.getItem(k) : CAREER_MEM[k]; } catch (e) {}
+        try { return A.careerFix(raw ? JSON.parse(raw) : null); } catch (e) { return A.careerFix(null); }
+    };
+    A.careerStore = (C, c) => {
+        const k = A.careerKey(C), raw = JSON.stringify(A.careerFix(c)); CAREER_MEM[k] = raw;
+        const st = A.careerStorage(); if (st) try { st.setItem(k, raw); } catch (e) {}
+        return c;
+    };
+    A.careerMedal = (score, C) => (score | 0) >= (C && C.medalGold != null ? +C.medalGold : A.DEFAULTS.military.medalGold) ? 3
+        : (score | 0) >= (C && C.medalSilver != null ? +C.medalSilver : A.DEFAULTS.military.medalSilver) ? 2 : 1;
+    A.careerUnlocked = (c, i) => i === 0 || !!(c && c.cleared && c.cleared[i - 1]);
+    A.careerRecord = (c, i, score, C) => {
+        if (!c || i < 0 || i >= c.cleared.length) return 0;
+        const m = A.careerMedal(score, C); c.cleared[i] = 1; c.medals[i] = Math.max(c.medals[i] | 0, m); c.best[i] = Math.max(c.best[i] | 0, score | 0);
+        return m;
+    };
+    A.careerStart = (c, fallback) => {
+        for (let i = 0; i < c.cleared.length; i++) if (!c.cleared[i]) return i;
+        return Math.min(fallback == null ? c.cleared.length - 1 : fallback, c.cleared.length - 1);
+    };
     /* ---------------------------------------------------------------- the story-mode landscape */
     /* Post-apocalyptic Northern California: dry gold hills under a smoke haze, redwoods on the ridgeline, houses the
      * fire took the roofs off, a data centre with its racks open to the weather, and the stores the two warring
@@ -890,6 +940,8 @@
     };
     A.military = (cfg, o) => {
         const C = Object.assign({}, A.DEFAULTS.military, cfg), r = rng(o.seed || 1), Z = C.mode === 'zombies';
+        /* the career this run reads and writes: off unless the project turns it on, and never in zombie mode */
+        const CAREER = (C.careerMode && !Z) ? A.careerLoad(C) : null;
         /* the strike list the game actually uses: A.MELEE with whatever the project changed in the Arcade tab */
         const MOVES = {};
         for (const id of Object.keys(A.MELEE)) MOVES[id] = Object.assign({}, A.MELEE[id], (C.melee && C.melee[id]) || {});
@@ -948,11 +1000,11 @@
         /* a free spot close to the insertion point: the first weapon and the baton guards stay in the opening area,
          * so the unarmed fight is a short doorway scrap instead of a walk across the map */
         const nearStart = (d) => { const sx = Z ? N / 2 + .5 : 1.5, sy = sx; for (let rr = d; rr < d + 4; rr += .45) for (let a = 0; a < 16; a++) { const x = sx + Math.cos(a * Math.PI / 8) * rr, y = sy + Math.sin(a * Math.PI / 8) * rr; if (!free(x, y) || !reach.has(Math.floor(x) + ',' + Math.floor(y))) continue; if (!Z && rr < 4 && areaOf(x, y) !== 0) continue; return [x, y]; } return spawnPoint(d); };
-        const build = () => {
+        const build = (fresh) => {
             const m = A.MISSIONS[mi]; N = Z ? 20 : m.size; M = []; for (let y = 0; y < N; y++) { M.push([]); for (let x = 0; x < N; x++) M[y].push(x === 0 || y === 0 || x === N - 1 || y === N - 1 ? 1 : 0); }
             const blocks = Z ? 18 : N; for (let i = 0; i < blocks; i++) { const x = 3 + Math.floor(r() * (N - 6)), y = 3 + Math.floor(r() * (N - 6)), w = 1 + Math.floor(r() * 3), h = 1 + Math.floor(r() * 3); if (Math.abs(x - N / 2) < 3 && Math.abs(y - N / 2) < 3 && Z) continue; if (x < 4 && y < 4) continue; for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) if (xx < N - 2 && yy < N - 2) M[yy][xx] = 1; }
             { const sx0 = Z ? Math.floor(N / 2) : 1, sy0 = sx0; M[sy0][sx0] = 0; reach = flood(sx0, sy0); const need = Z ? [] : [[N - 3, N - 3]].concat(m.intel ? [[N - 4, 2]] : []); need.forEach(([x, y]) => { M[y][x] = 0; M[y - 1][x] = 0; M[y][x - 1] = 0; }); reach = flood(sx0, sy0); for (const [x, y] of need) { let cx = x, cy = y, guard = 0; while (!reach.has(cx + ',' + cy) && guard++ < 80) { if (cx > sx0) cx--; else if (cx < sx0) cx++; else if (cy > sy0) cy--; else cy++; M[cy][cx] = 0; } } reach = flood(sx0, sy0); }
-            const keep = s ? { score: s.score, hp: s.hp, w: s.w, guns: s.guns, kills: s.kills, shieldMax: s.shieldMax } : null;
+            const keep = s && !fresh ? { score: s.score, hp: s.hp, w: s.w, guns: s.guns, kills: s.kills, shieldMax: s.shieldMax } : null;
             s = { status: 'play', mission: mi, land: L, score: keep ? keep.score : 0, kills: keep ? keep.kills : 0, x: Z ? N / 2 + .5 : 1.5, y: Z ? N / 2 + .5 : 1.5, a: Z ? 0 : .8,
                 hp: keep ? Math.min(100, keep.hp + 30) : C.health, shieldMax: keep ? keep.shieldMax : (C.shield == null ? 60 : C.shield), shield: 0, regen: 0,
                 w: keep ? keep.w : 0, guns: keep ? keep.guns : (Z ? [{ id: 'pistol', mag: 12, reserve: 60 }] : []),
@@ -962,7 +1014,7 @@
                 pickups: [], area: -1, height: 0, vz: 0, crouch: 0, block: 0, strike: 0, strikeId: '', butt: 0, combo: 0, comboT: 0, chain: 0, lastStrike: '', lastMove: '', shake: 0, t: 0, tracers: [],
                 bolts: [], fx: [], heat: 0, overheat: 0, burstLeft: 0, burstGap: 0, scope: 0, lastScope: false, feed: [], hitMarker: 0,
                 recoil: 0, hitStop: 0, float: [], comboDmg: 0, shieldHit: 0, landKick: 0,
-                menu: 0, tab: 0, lastMenu: false, lastTabL: false, lastTabR: false };
+                menu: 0, tab: 0, lastMenu: false, lastTabL: false, lastTabR: false, career: CAREER, medal: 0 };
             s.shield = s.shieldMax;
             /* the armour ability and the killstreak ladder: fresh every mission, like the map */
             s.ability = A.ability(C.ability); s.abCd = 0; s.abT = 0; s.lastQ = false; s.lastR = false;
@@ -984,6 +1036,9 @@
             W3 = null;
         };
         build();
+        /* a full campaign run opens on the career's mission select, its cursor already on the first uncleared mission;
+         * a single configured mission (a timeline step) goes straight in */
+        if (CAREER && !C.single) s.pick = { open: 1, i: A.careerStart(CAREER, mi), pu: 0, no: 0, cTab: 0 };
         const armed = () => s.guns.length > 0;
         const gun = () => armed() ? (WMERGED[s.guns[s.w].id] || A.FISTS) : A.FISTS;
         const say = (m, n) => { s.msg = m; s.msgT = n || 100; };
@@ -1229,7 +1284,7 @@
         /* ---- the start menu: the one place the game spells the buttons out, and the move book in the layout a 3D
          * fighting game uses (command, name, damage, hit level), not a legend sprayed across the HUD. It opens on the
          * mission card before the fight and comes back on Enter during it. ---- */
-        const menuTabs = ['MISSION', 'CONTROLS', 'MOVE LIST'];
+        const menuTabs = CAREER ? ['MISSION', 'CONTROLS', 'MOVE LIST', 'CAREER'] : ['MISSION', 'CONTROLS', 'MOVE LIST'];
         const menuWrap = (g, txt, x, y, w, size, col) => {
             const words = String(txt || '').split(' '); let line = '', yy = y;
             for (const word of words) { const test = (line + ' ' + word).trim(); if (line && test.length * size * .62 > w) { fillText(g, line, x, yy, col, size); line = word; yy += size + 4; } else line = test; }
@@ -1282,7 +1337,7 @@
                 kit.forEach((r, i) => { fillText(g, r[0], 20, 66 + i * 10, 'rgba(214,204,170,.86)', 7); fillText(g, r[1], 150, 66 + i * 10, '#fff', 7, 'right'); });
                 fillText(g, 'FISTS', 186, 52, '#e8d9a8', 8);
                 fists.forEach((r, i) => { fillText(g, r[0], 186, 66 + i * 10, '#ffd24a', 7); fillText(g, r[1], 212, 66 + i * 10, 'rgba(214,204,170,.86)', 7); fillText(g, r[2], W - 12, 66 + i * 10, '#fff', 7, 'right'); });
-            } else {
+            } else if (s.tab === 2) {
                 /* the move list: two panels, commands on the left, exactly the notation the engine reads */
                 for (const [head, ids, x] of [['PUNCHES', ['jab', 'hook', 'cross', 'upper', 'elbow', 'throw'], 16], ['KICKS', ['front', 'launcher', 'low', 'kick', 'sweep', 'parry'], 160]]) {
                     fillText(g, head, x, 52, '#e8d9a8', 8);
@@ -1295,8 +1350,47 @@
                 fillText(g, 'any button on an airborne target is the air combo', 16, 186, 'rgba(214,204,170,.8)', 7);
                 fillText(g, 'h high    m mid    l low    t throw', W / 2, 192, 'rgba(160,176,196,.8)', 6, 'center');
                 fillText(g, '1+2 ON A STAGGERED MAN: WALL SLAM / GROUND FINISH / AIR CATCH', W / 2, 201, 'rgba(255,214,120,.9)', 6, 'center');
+            } else {
+                /* the career tab: every mission, its medal and its best, and which ones the save has opened */
+                const car = s.career || A.careerBlank(), sel = s.cTab || 0;
+                fillText(g, 'CAREER', 16, 54, '#e8d9a8', 8);
+                fillText(g, 'MEDAL', W - 72, 54, 'rgba(180,176,160,.7)', 6, 'right'); fillText(g, 'BEST', W - 16, 54, 'rgba(180,176,160,.7)', 6, 'right');
+                careerList(g, 16, 70, sel, 20);
+                const open = A.careerUnlocked(car, sel);
+                fillText(g, open ? (PAD() ? 'CROSS  START MISSION ' + (sel + 1) : 'Z  START MISSION ' + (sel + 1)) : 'CLEAR MISSION ' + sel + ' FIRST', W / 2, 166, open ? '#ffd24a' : '#cf5a48', 7, 'center');
+                fillText(g, 'BRONZE FOR A CLEAR: SILVER AND GOLD FOR A HIGHER SCORE', W / 2, 180, 'rgba(160,176,196,.8)', 6, 'center');
             }
             fillText(g, (s.brief > 0 ? (PAD() ? 'SQUARE / R2  START MISSION' : 'Z  START MISSION') : (PAD() ? 'OPTIONS  RESUME' : 'ENTER  RESUME')) + (PAD() ? '      D-PAD  SWITCH TAB' : '      LEFT / RIGHT  SWITCH TAB'), W / 2, H - 9, 'rgba(206,198,172,.85)', 7, 'center');
+        };
+        /* the career list shared by the boot select screen and the start-menu career tab */
+        const careerList = (g, x, y, sel, step) => {
+            const car = s.career || A.careerBlank();
+            for (let i = 0; i < A.MISSIONS.length; i++) {
+                const open = A.careerUnlocked(car, i), m = car.medals[i] || 0, on = i === sel;
+                if (on) { g.fillStyle = 'rgba(255,210,74,.13)'; g.fillRect(x - 4, y + i * step - 8, W - 2 * x + 8, step - 1); }
+                fillText(g, (on ? '>' : ' ') + ' ' + (i + 1) + '  ' + A.MISSIONS[i].name.toUpperCase(), x, y + i * step, open ? (on ? '#ffe9a8' : '#e8e0c4') : 'rgba(150,146,132,.6)', 8);
+                if (open) {
+                    fillText(g, m ? A.CAREER_MEDALS[m] : '-', W - x - 70, y + i * step, m === 3 ? '#ffd24a' : m === 2 ? '#cfdce6' : m === 1 ? '#c89a6a' : 'rgba(160,156,140,.7)', 7, 'right');
+                    fillText(g, String(car.best[i] || 0), W - x, y + i * step, 'rgba(200,196,178,.8)', 7, 'right');
+                } else fillText(g, 'LOCKED', W - x, y + i * step, 'rgba(200,110,96,.9)', 7, 'right');
+            }
+        };
+        /* the boot screen of a career run: the whole campaign in one list, with medals and what is still locked */
+        const careerScreen = g => {
+            g.fillStyle = '#070907'; g.fillRect(0, 0, W, H);
+            fillText(g, 'BMAC GOES TO WAR', W / 2, 20, '#e8d9a8', 13, 'center');
+            fillText(g, 'CAREER', W / 2, 37, '#ffd24a', 8, 'center');
+            const car = s.career || A.careerBlank(), sel = s.pick ? s.pick.i : 0;
+            fillText(g, 'MEDAL', W - 88, 52, 'rgba(180,176,160,.7)', 6, 'right'); fillText(g, 'BEST', W - 20, 52, 'rgba(180,176,160,.7)', 6, 'right');
+            careerList(g, 20, 68, sel, 24);
+            const m = A.MISSIONS[sel], open = A.careerUnlocked(car, sel);
+            g.fillStyle = 'rgba(255,255,255,.04)'; g.fillRect(12, 168, W - 24, 50);
+            if (open) {
+                fillText(g, m.name.toUpperCase(), 20, 181, '#e8d9a8', 8);
+                fillText(g, m.brief, 20, 193, 'rgba(214,204,170,.85)', 7);
+                fillText(g, 'BEST ' + (car.best[sel] || 0) + '   ' + (car.medals[sel] ? A.CAREER_MEDALS[car.medals[sel]] + ' MEDAL' : 'NO MEDAL YET'), 20, 207, '#cfe0e8', 7);
+            } else fillText(g, s.pick && s.pick.no > 0 ? 'THAT MISSION IS LOCKED.' : 'CLEAR MISSION ' + sel + ' TO UNLOCK THIS ONE.', W / 2, 196, '#cf5a48', 8, 'center');
+            fillText(g, (PAD() ? 'D-PAD  CHOOSE      CROSS  START' : 'UP / DOWN  CHOOSE      Z  START'), W / 2, H - 8, 'rgba(206,198,172,.85)', 7, 'center');
         };
         const codHud = g => {
             const gn = armed() ? s.guns[s.w] : null, wp = gun();
@@ -1855,8 +1949,23 @@
             end(g, s);
             return true;
         };
-                return { s, C, M, A_missions: A.MISSIONS, wall: wallAt, step(k) {
+                return { get s() { return s; }, C, M, A_missions: A.MISSIONS, wall: wallAt, step(k) {
             if (s.status !== 'play') return;
+            /* the career mission select: choose with up/down, fire on an unlocked mission to drop into it */
+            if (s.pick && s.pick.open) {
+                s.t = (s.t || 0) + 1;
+                const up = !!(k.ArrowUp || k.w), dn = !!(k.ArrowDown || k.s);
+                if (up && !s.pick.pu) s.pick.i = Math.max(0, s.pick.i - 1);
+                if (dn && !s.pick.pu) s.pick.i = Math.min(A.MISSIONS.length - 1, s.pick.i + 1);
+                s.pick.pu = up || dn;
+                if (s.pick.no > 0) s.pick.no--;
+                if (k.z || k.Enter || k.start) {
+                    const i = s.pick.i, car = s.career;
+                    if (A.careerUnlocked(car, i)) { mi = i; build(1); s.career = car; s.pick = { open: 0, i: i }; }
+                    else s.pick.no = 80;
+                }
+                return;
+            }
             s.t = (s.t || 0) + 1;
             /* the execution freezes the world: no AI, no input, just the camera and the blow */
             if (s.exec) {
@@ -1889,8 +1998,8 @@
             const menuKey = !!(k.Enter || k.Escape || k.start);
             if (s.brief > 0) {
                 s.brief--;
-                if (k.ArrowLeft && !s.lastTabL) s.tab = (s.tab + 2) % 3;
-                if (k.ArrowRight && !s.lastTabR) s.tab = (s.tab + 1) % 3;
+                if (k.ArrowLeft && !s.lastTabL) s.tab = (s.tab + menuTabs.length - 1) % menuTabs.length;
+                if (k.ArrowRight && !s.lastTabR) s.tab = (s.tab + 1) % menuTabs.length;
                 s.lastTabL = !!k.ArrowLeft; s.lastTabR = !!k.ArrowRight;
                 if (!k.z && !k.start) return;
                 s.brief = 0; s.lastMenu = menuKey;
@@ -1898,9 +2007,21 @@
             if (menuKey && !s.lastMenu) s.menu = s.menu ? 0 : 1;
             s.lastMenu = menuKey;
             if (s.menu) {
-                if (k.ArrowLeft && !s.lastTabL) s.tab = (s.tab + 2) % 3;
-                if (k.ArrowRight && !s.lastTabR) s.tab = (s.tab + 1) % 3;
+                if (k.ArrowLeft && !s.lastTabL) s.tab = (s.tab + menuTabs.length - 1) % menuTabs.length;
+                if (k.ArrowRight && !s.lastTabR) s.tab = (s.tab + 1) % menuTabs.length;
                 s.lastTabL = !!k.ArrowLeft; s.lastTabR = !!k.ArrowRight;
+                /* the career tab: up/down picks an unlocked mission, fire starts it from the top */
+                if (s.tab === menuTabs.length - 1 && CAREER) {
+                    if (k.ArrowUp && !s.cUp) s.cTab = Math.max(0, (s.cTab || 0) - 1);
+                    if (k.ArrowDown && !s.cUp) s.cTab = Math.min(A.MISSIONS.length - 1, (s.cTab || 0) + 1);
+                    s.cUp = !!(k.ArrowUp || k.ArrowDown);
+                    if (k.z && !s.cZ) {
+                        const i = s.cTab || 0;
+                        if (A.careerUnlocked(CAREER, i)) { mi = i; build(1); s.menu = 0; s.pick = null; say('MISSION ' + (i + 1) + ': ' + A.MISSIONS[i].name.toUpperCase(), 140); }
+                        else say('CLEAR MISSION ' + i + ' FIRST', 100);
+                    }
+                    s.cZ = !!k.z;
+                }
                 return;
             }
             /* impact stop: freeze the world for a few frames on a connecting blow, inputs and all */
@@ -2062,13 +2183,21 @@
                 const alive = s.en.filter(e => e.hp > 0).length, m = A.MISSIONS[mi];
                 if (s.item && !s.hasIntel && dist(s.x, s.y, s.item.x, s.item.y) < 1) { s.hasIntel = true; s.score += 300; say('INTEL SECURED - EXTRACT', 120); }
                 const done = m.goal === 'kill' ? alive === 0 : m.goal === 'intel' ? s.hasIntel : alive <= Math.ceil(m.enemies * .4);
-                if (done && s.hasIntel && (m.goal === 'kill' ? true : dist(s.x, s.y, s.exit.x, s.exit.y) < 1.2)) { s.score += 500; if (mi + 1 < A.MISSIONS.length && !C.single) { mi++; build(); say('MISSION ' + (mi + 1) + ': ' + A.MISSIONS[mi].name.toUpperCase(), 140); } else s.status = 'win'; }
+                if (done && s.hasIntel && (m.goal === 'kill' ? true : dist(s.x, s.y, s.exit.x, s.exit.y) < 1.2)) {
+                    s.score += 500;
+                    /* clear a mission and the career keeps the medal, the best score and the next unlock */
+                    const md = CAREER ? A.careerRecord(CAREER, mi, s.score, C) : 0;
+                    if (CAREER) { s.medal = Math.max(s.medal || 0, md); A.careerStore(C, CAREER); }
+                    if (mi + 1 < A.MISSIONS.length && !C.single) { mi++; build(); say('MISSION ' + (mi + 1) + ': ' + A.MISSIONS[mi].name.toUpperCase() + (md ? '   ' + A.CAREER_MEDALS[md] + ' MEDAL EARNED' : ''), 160); }
+                    else s.status = 'win';
+                }
                 else if (done && dist(s.x, s.y, s.exit.x, s.exit.y) < 1.2 && !s.hasIntel) say('GET THE INTEL FIRST', 60);
             }
             if (s.tracers) s.tracers = s.tracers.filter(t => --t.t > 0);
             if (s.hp <= 0 && hasPerk('second') && !s.usedSecond) { s.usedSecond = 1; s.hp = 40; s.shield = Math.max(s.shield, 20); s.regen = 0; s.hurt = 12; say('SECOND CHANCE - GET UP', 140); }
             else if (s.hp <= 0) s.status = 'lose';
         }, draw(g) {
+            if (s.pick && s.pick.open) { careerScreen(g); return; }
             if (draw3D(g)) return;
             /* the horizon rises with a high drop and shakes when a blow lands */
             const hz = H / 2 + s.height * 22, shakeX = s.shake > 0 ? (s.shake % 4 < 2 ? 1 : -1) : 0;

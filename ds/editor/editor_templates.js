@@ -345,5 +345,23 @@ function militaryTools(A) {
             el('button', { class: 'alt', onclick: () => { C.landscape = { region: 'Northern California', factionA: { name: 'Convoy survivors', color: '#4a8ac8' }, factionB: { name: 'Kane militia', color: '#c8503a' } }; dirty = true; renderAll(); } }, 'NorCal apocalypse'),
             el('button', { class: 'alt', onclick: () => { delete C.landscape; dirty = true; renderAll(); } }, 'Reset the landscape')),
         el('p', { class: 'hint' }, 'How it is drawn: the data centre is one long building with rack walls, cooling units on the roof and a collapsed corner; each fort wears its faction\u2019s flag on a watchtower and paints a barricade at the street; the houses are charred walls with no roof, roof beams down in the ash and fires still burning; redwoods line the ridge, the highway runs broken through the valley and the haze carries smoke.')));
+    /* ---- career: the progress a player carries between runs (medals, best scores and mission unlocks) ---- */
+    const carNow = () => Arc.careerLoad(C);
+    const carSave = c => { Arc.careerStore(C, c); dirty = true; renderAll(); };
+    const car0 = carNow();
+    const carRows = el('table', { class: 'tbl' }, el('tr', {}, el('th', {}, 'Mission'), el('th', {}, 'Medal'), el('th', {}, 'Best score'), el('th', {}, 'Open')));
+    Arc.MISSIONS.forEach((m, i) => carRows.append(el('tr', {},
+        el('td', {}, (i + 1) + '  ' + m.name), el('td', {}, Arc.CAREER_MEDALS[car0.medals[i]] || 'none'),
+        el('td', {}, String(car0.best[i] || 0)), el('td', {}, Arc.careerUnlocked(car0, i) ? 'yes' : 'no'))));
+    const carNum = (k, label) => el('label', {}, label + ' ', el('input', { type: 'number', min: 0, max: 9999, value: C[k] == null ? Arc.DEFAULTS.military[k] : C[k], style: 'width:70px', onchange: e => { const v = Math.round(+e.target.value); if (isFinite(v)) C[k] = Math.max(0, Math.min(9999, v)); else delete C[k]; dirty = true; renderAll(); } }));
+    box.append(el('details', {}, el('summary', {}, '🎖 Career — saved progress, mission unlocks and a medal per mission'),
+        el('p', { class: 'hint' }, 'Career mode opens the campaign on a mission select: mission 1 is always open, and each mission you clear unlocks the next. Every mission keeps its bronze, silver or gold medal and its best score in this browser (the studio and the desktop window share the save), so progress survives closing the game. Switching it off plays the configured mission straight away.'),
+        el('label', {}, el('input', { type: 'checkbox', checked: C.careerMode === 1, onchange: e => { C.careerMode = e.target.checked ? 1 : 0; dirty = true; renderAll(); } }), ' Career mode (mission select, unlocks and medals)'),
+        el('p', { class: 'hint' }, 'Medals: bronze for clearing the mission, silver and gold for clearing it above these scores. A locked mission is refused until the one before it has been cleared.'),
+        el('div', { class: 'row wrap' }, carNum('medalSilver', 'Silver at'), carNum('medalGold', 'Gold at')),
+        carRows,
+        el('div', { class: 'row wrap' },
+            el('button', { class: 'alt', onclick: () => { const c2 = Arc.careerBlank(); Arc.MISSIONS.forEach((m, i) => { c2.cleared[i] = 1; c2.medals[i] = 3; c2.best[i] = 9999; }); carSave(c2); } }, 'Unlock every mission (gold)'),
+            el('button', { class: 'alt', onclick: () => carSave(Arc.careerBlank()) }, 'Reset this career'))));
     return box;
 }

@@ -4,6 +4,59 @@
 #include "bm_data.h"
 #include "bm_gfx.h"
 #include <stdio.h>
+#if defined(N64) || defined(__N64__)
+#include <eeprom.h>
+#define BM_EEPROM 1
+#endif
+
+/* ---- career save: medals, best scores and which missions are cleared, in EEPROM block 0-1 on the cartridge.
+ * 16 bytes, packed, with a checksum. With no save chip behind the ROM (the PC host, or an emulator that does not
+ * map the EEPROM) the game plays on and keeps the career in RAM until the power goes off. ---- */
+typedef struct __attribute__((packed)) { unsigned magic; unsigned short best[4]; unsigned char cleared, medals, pad, crc; } Career;
+static Career SV; static int sv_ok;
+static unsigned char sv_crc(void)
+{
+    const unsigned char *p = (const unsigned char *)&SV; unsigned char c = 0x5B;
+    for (unsigned i = 4; i < sizeof SV - 1; i++) c = (unsigned char)(c * 31 + p[i]);
+    return c;
+}
+static void sv_load(void)
+{
+    memset(&SV, 0, sizeof SV); sv_ok = 0;
+#ifdef BM_EEPROM
+    eeprom_type_t et = eeprom_present();
+    if (et != EEPROM_NONE)
+    {
+        eeprom_read_bytes((unsigned char *)&SV, 0, sizeof SV); sv_ok = 1;
+        if (SV.magic != CAREER_MAGIC || SV.crc != sv_crc()) memset(&SV, 0, sizeof SV);   /* a new or corrupt save */
+    }
+#endif
+}
+static void sv_save(void)
+{
+#ifdef BM_EEPROM
+    if (!sv_ok) return;
+    SV.magic = CAREER_MAGIC; SV.crc = sv_crc();
+    eeprom_write_bytes((const unsigned char *)&SV, 0, sizeof SV);
+#endif
+}
+static const char *medal_name(int m) { return m == MEDAL_GOLD ? "GOLD" : m == MEDAL_SILVER ? "SILVER" : m == MEDAL_BRONZE ? "BRONZE" : "NONE"; }
+static int career_cleared(void) { int n = 0; for (int i = 0; i < 4; i++) n += (SV.cleared >> i) & 1; return n; }
+static int career_unlocked(int i) { return i == 0 || ((SV.cleared >> (i - 1)) & 1); }
+static int career_medal(int i, int score)
+{
+    int silver = MEDAL_SILVER_BASE + i * MEDAL_STEP, gold = MEDAL_GOLD_BASE + i * MEDAL_STEP;
+    return score >= gold ? MEDAL_GOLD : score >= silver ? MEDAL_SILVER : MEDAL_BRONZE;
+}
+static int career_record(int i, int score)
+{
+    int m = career_medal(i, score), cur = (SV.medals >> (i * 2)) & 3;
+    SV.cleared |= (unsigned char)(1u << i);
+    if (m > cur) SV.medals = (unsigned char)((SV.medals & ~(3 << (i * 2))) | (m << (i * 2)));
+    if (score > SV.best[i]) SV.best[i] = (unsigned short)(score > 65535 ? 65535 : score);
+    sv_save();
+    return m;
+}
 
 /* ---- platform layer ---- */
 pix_t *h_frame(void);                   /* the 320x240 buffer to draw the next frame into */
@@ -1727,7 +1780,7 @@ static void stage(int theme, int who, float t, int close)
 static void draw_lines(const char **lines, int n, int x, int y, int step, u16 col)
 { for (int i = 0; i < n; i++) if (lines[i] && lines[i][0]) txt(x, y + i * step, lines[i], col, 1); }
 enum { GS_TITLE, GS_PROLOGUE, GS_BRIEF, GS_PLAY, GS_PAUSE, GS_CLEAR, GS_OVER, GS_ENDING, GS_SELECT, GS_CONTROLS, GS_MOVEBOOK };
-static int gs, st_t, menu_sel, menu_tab, g_donewait, g_overwait;
+static int gs, st_t, menu_sel, menu_tab, g_donewait, g_overwait, last_medal;
 static void goto_state(int s) { gs = s; st_t = 0; menu_sel = 0; menu_tab = 0; }
 static const char *CONTROLS[] = {
     "STICK    MOVE AND TURN",
@@ -1797,6 +1850,7 @@ static void screen_draw(void)
         stage(0, 7, (float)st_t, 1); txt_c(SW / 2, 10, "BMAC", C_YEL, 6); txt_c(SW / 2, 62, "GOES TO WAR", C_WHITE, 3);
         static const char *items[4] = { "NEW GAME", "MISSIONS", "MOVE LIST", "CONTROLS" }; panel(50, 110, 220, 110);
         for (int i = 0; i < 4; i++) { snprintf(b, sizeof b, "%s %s", i == menu_sel ? ">" : " ", items[i]); txt(66, 120 + i * 25, b, i == menu_sel ? C_YEL : C_GRAY, 2); }
+        snprintf(b, sizeof b, "CAMPAIGN  %d / 4 CLEARED", career_cleared()); txt_c(SW / 2, 98, b, C_CYAN, 1);
         txt_c(SW / 2, 214, "A NOTAREAL GAME STUDIO GAME", C_GRAY, 1); if (blink) txt_c(SW / 2, 226, "PRESS START", C_WHITE, 1);
     }
     else if (gs == GS_PROLOGUE) { stage(0, 7, (float)st_t, 0); panel(4, 98, 312, 138); draw_lines(STORY_PROLOGUE, STORY_PROLOGUE_N, 8, 103, 9, C_WHITE); if (blink) txt(260, 226, "START", C_YEL, 1); }
@@ -1810,7 +1864,10 @@ static void screen_draw(void)
     {
         stage(mi_cur, 3, (float)st_t, 0); panel(4, 100, 312, 134); snprintf(b, sizeof b, "MISSION %d COMPLETE", mi_cur + 1); txt_c(SW / 2, 106, b, C_GRN, 2);
         draw_lines(STORY_CLEAR[mi_cur], 4, 8, 130, 10, C_WHITE);
-        int secs = g_ticks / 60; snprintf(b, sizeof b, "KILLS %d   TIME %d:%02d   SCORE %d", p_kills, secs / 60, secs % 60, p_score); txt_c(SW / 2, 186, b, C_YEL, 1); if (blink) txt(260, 222, "START", C_YEL, 1);
+        int secs = g_ticks / 60; snprintf(b, sizeof b, "KILLS %d   TIME %d:%02d   SCORE %d", p_kills, secs / 60, secs % 60, p_score); txt_c(SW / 2, 180, b, C_YEL, 1);
+        snprintf(b, sizeof b, "MEDAL %s    BEST %d", medal_name(last_medal), SV.best[mi_cur]); txt_c(SW / 2, 194, b, last_medal == MEDAL_GOLD ? C_YEL : C_CYAN, 1);
+        if (mi_cur < 3) { snprintf(b, sizeof b, "MISSION %d IS UNLOCKED", mi_cur + 2); txt_c(SW / 2, 206, b, C_GRN, 1); }
+        if (blink) txt(260, 222, "START", C_YEL, 1);
     }
     else if (gs == GS_OVER)
     {
@@ -1820,9 +1877,18 @@ static void screen_draw(void)
     else if (gs == GS_ENDING) { stage(3, 7, (float)st_t, 0); panel(4, 96, 312, 138); draw_lines(STORY_ENDING, 9, 8, 102, 12, C_WHITE); txt_c(SW / 2, 214, "THANKS FOR PLAYING", C_YEL, 1); snprintf(b, sizeof b, "FINAL SCORE %s", itoa_(p_score, n)); txt_c(SW / 2, 224, b, C_WHITE, 1); }
     else if (gs == GS_SELECT)
     {
-        stage(0, 3, (float)st_t, 0); panel(20, 70, 280, 120); txt_c(SW / 2, 76, "MISSION SELECT", C_YEL, 1);
-        for (int i = 0; i < 4; i++) { snprintf(b, sizeof b, "%s %d %s", i == menu_sel ? ">" : " ", i + 1, MISSIONS[i].name); txt(40, 94 + i * 20, b, i == menu_sel ? C_YEL : C_GRAY, 2); }
-        txt_c(SW / 2, 176, MISSIONS[menu_sel].brief, C_CYAN, 1);
+        stage(0, 3, (float)st_t, 0); panel(8, 62, 304, 150); txt_c(SW / 2, 68, "MISSION SELECT", C_YEL, 1);
+        snprintf(b, sizeof b, "CAMPAIGN %d / 4 CLEARED", career_cleared()); txt_c(SW / 2, 82, b, C_GRAY, 1);
+        for (int i = 0; i < 4; i++)
+        {
+            int m = (SV.medals >> (i * 2)) & 3;
+            if (career_unlocked(i)) snprintf(b, sizeof b, "%s %d %-13s %-6s %d", i == menu_sel ? ">" : " ", i + 1, MISSIONS[i].name, medal_name(m), SV.best[i]);
+            else snprintf(b, sizeof b, "%s %d %-13s %s", i == menu_sel ? ">" : " ", i + 1, MISSIONS[i].name, "LOCKED");
+            txt(24, 98 + i * 20, b, i == menu_sel ? C_YEL : (career_unlocked(i) ? C_GRAY : RGB15(12, 8, 8)), 2);
+        }
+        if (career_unlocked(menu_sel)) txt_c(SW / 2, 182, MISSIONS[menu_sel].brief, C_CYAN, 1);
+        else { snprintf(b, sizeof b, "CLEAR MISSION %d TO UNLOCK THIS ONE", menu_sel); txt_c(SW / 2, 182, b, C_RED, 1); }
+        txt_c(SW / 2, 198, "START SELECT   B BACK", C_GRAY, 1);
     }
     else if (gs == GS_CONTROLS) { stage(0, 3, (float)st_t, 0); panel(10, 14, 300, 196); txt_c(SW / 2, 18, "CONTROLS", C_YEL, 2); draw_lines(CONTROLS, 19, 24, 40, 9, C_WHITE); }
     else if (gs == GS_MOVEBOOK) { stage(0, 3, (float)st_t, 0); panel(4, 24, 312, 208); txt_c(SW / 2, 28, "MOVE LIST", C_YEL, 2); draw_movebook(50); }
@@ -1856,8 +1922,9 @@ static void bm_update(unsigned kd, unsigned kh, int sx, int sy)
         if (ok) { if (menu_sel == 0) { mi_cur = 0; p_score = 0; goto_state(GS_PROLOGUE); } else if (menu_sel == 1) goto_state(GS_SELECT); else if (menu_sel == 2) goto_state(GS_MOVEBOOK); else goto_state(GS_CONTROLS); }
         break;
     case GS_SELECT:
-        if (kd & K_UP) menu_sel = (menu_sel + 3) % 4; if (kd & K_DOWN) menu_sel = (menu_sel + 1) % 4;
-        if (ok) { mi_cur = menu_sel; p_score = 0; goto_state(GS_BRIEF); } if (st_t > 20 && (kd & K_KICK)) goto_state(GS_TITLE);
+        if (kd & K_UP) { menu_sel = (menu_sel + 3) % 4; h_blip(600, 0); } if (kd & K_DOWN) { menu_sel = (menu_sel + 1) % 4; h_blip(600, 0); }
+        if (ok) { if (career_unlocked(menu_sel)) { mi_cur = menu_sel; p_score = 0; goto_state(GS_BRIEF); } else h_blip(180, 0); }
+        if (st_t > 20 && (kd & K_KICK)) goto_state(GS_TITLE);
         break;
     case GS_CONTROLS: if (ok || (kd & K_KICK)) goto_state(GS_TITLE); break;
     case GS_MOVEBOOK: if (ok || (kd & K_KICK)) goto_state(GS_TITLE); break;
@@ -1867,7 +1934,7 @@ static void bm_update(unsigned kd, unsigned kh, int sx, int sy)
         if ((kd & K_START) && st_t > 15 && !p_dead && !g_done) { goto_state(GS_PAUSE); break; }
         game_tick(kd, kh, sx, sy); play_camera(0);
         if (p_dead && ++g_overwait > 100) goto_state(GS_OVER);
-        if (g_done && ++g_donewait > 70) { p_score += 500 + (g_ticks < 3600 * 3 ? (3600 * 3 - g_ticks) / 60 * 10 : 0); goto_state(GS_CLEAR); }
+        if (g_done && ++g_donewait > 70) { p_score += 500 + (g_ticks < 3600 * 3 ? (3600 * 3 - g_ticks) / 60 * 10 : 0); last_medal = career_record(mi_cur, p_score); goto_state(GS_CLEAR); }
         break;
     case GS_PAUSE:
         if (kd & (K_LEFT | K_RIGHT)) { menu_tab = (menu_tab + ((kd & K_RIGHT) ? 1 : 2)) % 3; h_blip(600, 0); }
@@ -1908,6 +1975,7 @@ static void bm_run(void)
 #ifdef BM_BENCH
     bm_bench();
 #endif
+    sv_load();
     if (gs != GS_PLAY) goto_state(GS_TITLE);
     for (;;)
     {

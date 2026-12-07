@@ -178,6 +178,17 @@ static const MissionDef MISSIONS[4] = {
     { "FORT KANE",     "TAKE THE FREEWAY FORT. KILL KANE.",        3, 38, 12, 4, 2, 1, 1, 0, 1, { W_SRS99, W_M41 },  { "BURNT OVERPASS", "FORT KANE", "MOTOR YARD", "HELIPAD" },    4444u },
 };
 
+/* ---- career: saved progress and a medal per mission. Clearing a mission is bronze; clearing it above the silver
+ * or gold score earns the better medal. Later missions put more score on the map, so the bars step up by mission. */
+#define MEDAL_NONE 0
+#define MEDAL_BRONZE 1
+#define MEDAL_SILVER 2
+#define MEDAL_GOLD 3
+#define MEDAL_SILVER_BASE 900
+#define MEDAL_GOLD_BASE 1500
+#define MEDAL_STEP 250
+#define CAREER_MAGIC 0x424D4353u   /* 'BMCS' in the first four bytes of the save */
+
 /* ---- story text: max 38 characters per line ---- */
 static const char *STORY_PROLOGUE[] = {
     "BMAC RODE CONVOY FOR A PRIVATE",

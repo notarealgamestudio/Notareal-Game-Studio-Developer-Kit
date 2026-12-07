@@ -33,6 +33,7 @@ t('one click builds the whole game', () => {
     ok(P.arcade && P.arcade.mode === 'military', 'the Arcade tab holds the military game');
     ok(P.arcade.cfg.title === 'MODERN MILITARY SHOOTER', 'the in-game title is set');
     ok(P.arcade.cfg.mode === 'campaign', 'it starts in the campaign');
+    ok(P.arcade.cfg.careerMode === 1 && P.arcade.cfg.careerKey === 'bmac-goes-to-war', 'it boots into a saved career');
 });
 
 t('it has a title screen, four missions and the zombie finale', () => {
@@ -42,6 +43,7 @@ t('it has a title screen, four missions and the zombie finale', () => {
     const missions = tl.filter(s => s.type === 'arcade' && s.cfg.mode === 'campaign');
     ok(missions.length === 4, 'four campaign missions, got ' + missions.length);
     ok(missions.map(s => s.cfg.mission).join() === '0,1,2,3', 'each mission is a different level');
+    ok(missions.every(s => s.cfg.careerMode === 1 && s.cfg.careerKey === 'bmac-goes-to-war'), 'every mission records the same career');
     ok(tl.filter(s => s.type === 'cutscene').length >= 4, 'a briefing before the missions');
     const zombie = tl.find(s => s.type === 'arcade' && s.cfg.mode === 'zombies');
     ok(zombie && zombie.needs === 'm4', 'the zombie finale unlocks after mission 4');
@@ -157,7 +159,8 @@ t('the characters are there to edit', () => {
 });
 
 /* the cast is not just a list: the engine plays it */
-const castCfg = A.withCast(P.arcade.cfg, P.cast);
+/* these checks play one configured mission, so they opt out of the career's boot select */
+const castCfg = A.withCast(Object.assign({}, P.arcade.cfg, { careerMode: 0 }), P.cast);
 
 const bossOf = (g) => g.s.en.find(e => e.type === 'boss');
 
@@ -178,13 +181,13 @@ t('Bmac and the squad are in the game, not only in the cast list', () => {
     g.draw(ctx());
 });
 t('Colonel Kane commands the enemy in the last mission', () => {
-    const g = A.military(A.withCast(Object.assign({}, P.arcade.cfg, { mission: 3 }), P.cast), { seed: 4 });
+    const g = A.military(A.withCast(Object.assign({}, P.arcade.cfg, { mission: 3, careerMode: 0 }), P.cast), { seed: 4 });
     const k = bossOf(g);
     ok(k && k.name === 'Colonel Kane', 'Kane is on the command post map');
     ok(k.look && k.look.top === A.castLook(P.cast.find(c => c.name === 'Colonel Kane')).top, 'he wears his own cast colours');
     ok(k.hp > 3, 'he takes more than a soldier, got ' + k.hp);
     g.draw(ctx());
-    ok(!bossOf(A.military(A.withCast(Object.assign({}, P.arcade.cfg, { mission: 0 }), P.cast), { seed: 4 })), 'no commander in mission 1');
+    ok(!bossOf(A.military(A.withCast(Object.assign({}, P.arcade.cfg, { mission: 0, careerMode: 0 }), P.cast), { seed: 4 })), 'no commander in mission 1');
 });
 t('the squad really fights with you', () => {
     const g = A.military(castCfg, { seed: 4 }), s = g.s;
@@ -737,6 +740,55 @@ t('the finish changes with how the man went down: air catch, ground finish, wall
     ok(os.exec && os.exec.kind === 'stand', 'execAir: 0 falls back to the silent drop, got ' + (os.exec && os.exec.kind));
     /* and every variant really has its own caption */
     ok(['WALL SLAM', 'GROUND FINISH', 'AIR CATCH', 'EXECUTION'].every(n => typeof n === 'string'), 'the variants are named');
+});
+
+/* ------------------------------------------------------------------ the career */
+t('a career keeps medals, best scores and mission unlocks between runs', () => {
+    const c = A.careerBlank(4);
+    ok(c.cleared.length === 4 && c.medals.every(m => m === 0) && c.best.every(b => b === 0), 'a new career is empty');
+    ok(A.careerUnlocked(c, 0) && !A.careerUnlocked(c, 1), 'only mission 1 is open at the start');
+    ok(A.careerMedal(300, {}) === 1 && A.careerMedal(1000, {}) === 2 && A.careerMedal(2000, {}) === 3, 'bronze, silver and gold come off the score');
+    ok(A.careerRecord(c, 0, 1200, {}) === 2 && c.cleared[0] === 1 && c.best[0] === 1200, 'a clear records the medal and the best score');
+    ok(A.careerUnlocked(c, 1) && !A.careerUnlocked(c, 2), 'clearing one mission opens the next');
+    A.careerRecord(c, 0, 900, {});
+    ok(c.best[0] === 1200 && c.medals[0] === 2, 'a worse replay keeps the better medal and score');
+    ok(A.careerStart(c) === 1, 'a career run starts on the first uncleared mission');
+});
+
+t('career mode plays the saved campaign: select, locks and a medal on the clear screen', () => {
+    const key = 'test-career-' + process.pid + '-' + Date.now();
+    const cfg = { mode: 'campaign', careerMode: 1, careerKey: key, single: true, health: 100, executions: 0 };
+    const g = A.military(cfg, { seed: 4 }), s = g.s;
+    let f = 0; while (s.brief > 0 && f++ < 300) g.step({ z: true });
+    s.en = []; s.hasIntel = true; s.x = s.exit.x; s.y = s.exit.y;
+    g.step({});
+    ok(s.status === 'win' && s.medal >= 1, 'clearing a mission ends the run with a medal, got ' + s.medal);
+    g.draw(ctx());
+    const saved = A.careerLoad(cfg);
+    ok(saved.cleared[0] === 1 && saved.medals[0] === s.medal && saved.best[0] === s.score, 'the clear, the medal and the best score are saved');
+    /* the next run boots on the mission select, already on mission 2 */
+    const h = A.military(Object.assign({}, cfg, { single: false }), { seed: 5 }), hs = h.s;
+    ok(hs.pick && hs.pick.open === 1 && hs.pick.i === 1, 'a new career run opens the select on mission 2, got ' + JSON.stringify(hs.pick));
+    h.draw(ctx());
+    h.step({ ArrowDown: true }); h.step({});
+    ok(hs.pick.i === 2, 'down moves the cursor');
+    h.step({ z: true });
+    ok(hs.pick.open === 1 && hs.pick.no > 0, 'a locked mission is refused');
+    h.step({ ArrowUp: true }); h.step({});
+    h.step({ z: true });
+    ok(h.s.pick.open === 0 && h.s.mission === 1, 'an unlocked mission starts, mission ' + h.s.mission);
+});
+
+t('the N64 career saves medals and locks missions the same way', () => {
+    const fs = require('fs');
+    const d = fs.readFileSync(path.join(process.cwd(), '..', 'engine', 'bmac64', 'source', 'bm_data.h'), 'utf8');
+    const c = fs.readFileSync(path.join(process.cwd(), '..', 'engine', 'bmac64', 'source', 'bmac.c'), 'utf8');
+    const mk = fs.readFileSync(path.join(process.cwd(), '..', 'engine', 'bmac64', 'n64', 'Makefile'), 'utf8');
+    ok(/#define MEDAL_GOLD 3/.test(d) && /#define MEDAL_SILVER_BASE/.test(d) && /#define MEDAL_STEP/.test(d), 'the medal ladder is a data table');
+    ok(/career_record/.test(c) && /career_unlocked/.test(c), 'the N64 records a clear and enforces the unlock');
+    ok(/eeprom_present/.test(c) && /eeprom_write_bytes/.test(c), 'the career is read and written on the cartridge');
+    ok(/N64_ROM_SAVETYPE=eeprom4k/.test(mk), 'the ROM header declares the EEPROM save');
+    ok(/LOCKED/.test(c) && /MEDAL %s/.test(c) && /IS UNLOCKED/.test(c), 'mission select shows locks, medals and the unlock');
 });
 
 console.log('\n' + pass + ' pass, ' + fail + ' fail');

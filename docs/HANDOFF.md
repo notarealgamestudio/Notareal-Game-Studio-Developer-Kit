@@ -650,3 +650,35 @@ the same sources.
 **Not done:** the N64 `.z64` was **not** rebuilt (no libdragon/ARM toolchain here), so the checked-in ROM still runs the
 old two-button game; the new pad map and start menu exist in source only until `make -B N64_INST=/opt/libdragon` runs
 on a machine with libdragon. The N64 screens were not seen on an emulator.
+
+---
+
+## Career for Bmac Goes to War (7 December 2026)
+
+Both builds now have a career: saved progress, a mission select with unlocks, and a medal per mission.
+
+- **Studio (`ds/kit/nrarcade.js`).** `A.careerBlank/Fix/Load/Store/Medal/Unlocked/Record/Start` keep cleared missions,
+  two-bit medals (bronze/silver/gold) and best scores in `localStorage` under `nrarcade.career.<careerKey or title>`
+  (memory when there is no storage, which keeps the headless tests and the PC build working). `careerMode` opens a
+  campaign run on a full-screen mission select before the briefing, with the cursor on the first uncleared mission;
+  a `single` mission goes straight in. The start menu gains a CAREER tab (up/down chooses, fire starts an unlocked
+  mission), and the clear overlay prints the medal and best. `medalSilver` / `medalGold` are the score bars.
+- **Editor (`ds/editor/editor_templates.js`).** The Arcade tab's Career panel lists each mission's medal, best and
+  open/locked state, exposes the silver/gold boxes, and has "Unlock every mission (gold)" and "Reset this career".
+- **Template (`ds/kit/nrtemplates.js`).** The Bmac preset turns career mode on with
+  `careerKey: 'bmac-goes-to-war'`; each timeline mission records to the same key without showing the select.
+- **N64 (`ds/engine/bmac64/source/`).** `bm_data.h` holds the medal ladder; `bmac.c` has the 16-byte EEPROM career
+  (magic `BMCS`, checksum, cleared bits, medals, best scores), locks GS_SELECT rows, records on the clear and shows
+  MEDAL/BEST/next-unlock. `n64/Makefile` declares `eeprom4k`, so the header's version byte is `0x10` and the ELF links
+  the libdragon EEPROM routines.
+- **Rebuild.** `ds/engine/bmac64/n64/nr_bmac64.z64`, 2,101,248 bytes, sha256
+  `54ee9859a213e55e5c2c5faa81c6bc2b90b5576df9ec2c4a961a899ca1dd7268`. Copy it to `roms/N64` on the RG DS Plus and open
+  it with the ParaLLEl N64 core.
+
+Checks: `test_bmac` 41/0, `test_console` 17/0, `test_story_view` 6/0, `test_build` 10/0, `test_build_stamp` 14/0,
+`test_kit` 49/0, `test_enginekit` 390/0, `test_disc` 10/0. `test_arcade` has one failure ("military zombies: a simple
+bot clears the rounds") that the untouched HEAD tree reproduces exactly. The host bot clears mission 1 and records the
+career; it still stalls in Fort Kane on mission 4 (also on HEAD).
+
+Not verified: the ROM was not run in an emulator or on hardware, so EEPROM persistence, the locked mission rows and the
+medal card have not been seen; the studio career UI was not viewed in a browser either.

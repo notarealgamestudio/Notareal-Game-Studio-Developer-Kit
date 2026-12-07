@@ -93,6 +93,7 @@
             if (o.console) Pb.console = o.console;
             Pb.arcade = { mode: 'military', cfg: Object.assign({}, Arcade.DEFAULTS.military, {
                 title: 'MODERN MILITARY SHOOTER', mode: 'campaign', mission: 0, health: 100, rounds: 10,
+                careerMode: 1, careerKey: 'bmac-goes-to-war',
                 ability: 'camo', abilityPower: 90, killstreaks: 1, streakEase: 100,
                 perks: ['lightweight', 'flak', 'second'],
                 comboWindow: 26, comboScale: .2, juggleBonus: 1.6, swordLunge: 1, weapons: {},
@@ -113,7 +114,7 @@
             Pb.timeline = [TL.step('title', { title: 'Title screen', text: 'BMAC GOES TO WAR' })];
             briefs.forEach(([nm, line], m) => {
                 Pb.timeline.push(TL.step('cutscene', { title: 'Briefing: ' + nm, speaker: 'Command', text: line }));
-                Pb.timeline.push(TL.step('arcade', { title: nm, mode: 'military', cfg: { mode: 'campaign', mission: m, single: true, health: 100, title: nm.toUpperCase(), ability: 'camo', killstreaks: 1 }, sets: 'm' + (m + 1), reward: 300 + m * 100 }));
+                Pb.timeline.push(TL.step('arcade', { title: nm, mode: 'military', cfg: { mode: 'campaign', mission: m, single: true, health: 100, title: nm.toUpperCase(), careerMode: 1, careerKey: 'bmac-goes-to-war', ability: 'camo', killstreaks: 1 }, sets: 'm' + (m + 1), reward: 300 + m * 100 }));
             });
             Pb.timeline.push(TL.step('cutscene', { title: 'After the last light', speaker: 'Bmac', text: 'The war is over. Then the dead start standing up.' }));
             Pb.timeline.push(TL.step('arcade', { title: 'Zombie mode', mode: 'military', cfg: { mode: 'zombies', rounds: 8, title: 'ZOMBIE MODE', ability: 'sprint', killstreaks: 1 }, needs: 'm4', reward: 1000 }));

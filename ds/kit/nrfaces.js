@@ -11,6 +11,8 @@
  *   NRFaces.portrait(data, art, con)   -> { src, w, h, im, look }  a generated face in that console's technique
  *   NRFaces.fromWrap(wrap, con)        -> { src, w, h, im }        a photo wrap at that console's face size
  *   NRFaces.menuPicture(im, o)         -> { src, w, h, im }        the 46x46 menu picture: the engine's own crop of a face wrap
+ *   NRFaces.headImage(im, o)           -> { w, h, data }           the face picture wrapped round the DS head, as the engine maps it
+ *   NRFaces.alignWrap(im, o)           -> { w:64, h:64, data }     the same pan/zoom baked into the picture
  *   NRFaces.photoPairs(names, files)   -> which photo goes to which person (a whole roster in one go)
  *   NRFaces.artPack(files)             -> a pack's portraits and face skins, sorted by the folder they are in
  *   NRFaces.rgb555B64(im, size)        -> base64 of a 64x64 RGB555 wrap (the wrestling FACE section)
@@ -88,6 +90,84 @@ F.menuPicture = (im, o) => {
         out.data[o] = base.data[i]; out.data[o + 1] = base.data[i + 1]; out.data[o + 2] = base.data[i + 2]; out.data[o + 3] = 255;
     }
     return { src: A.dataURL(out), w: w, h: h, im: out };
+};
+
+/* A tile sampled the way the DS samples a face texture: wrap in both directions, nearest texel (the engine uploads these
+ * as paletted 64x64 textures with GL_TEXTURE_WRAP_S | GL_TEXTURE_WRAP_T). */
+const texel = (im, u, v) => {
+    const w = im.w, h = im.h;
+    const sx = (((Math.floor(u * w)) % w) + w) % w, sy = (((Math.floor(v * h)) % h) + h) % h;
+    return (sy * w + sx) * 4;
+};
+
+/* THE HEAD, the way engine/wrestling/source/wrestler.c draws it: an ellipsoid lathe (H 0.27, RX 0.094, RZ 0.106, the jaw
+ * narrowing below y 0.07) with the face picture wrapped round it cylindrically - u is the angle right round the head, v is
+ * the height, and the picture's top edge is the crown. The studio's Test Play draws a face as a flat decal on the front of
+ * the head, so a 64x64 tile from an art pack can look right there and still land its eyes in the wrong place on the DS:
+ * this is the mapping the cartridge actually uses, which is what "does it match the model's UV map" means.
+ *   NRFaces.headImage(im, { size, yaw, zoom, panX, panY, scale }) -> { w, h, data } RGBA
+ * zoom/panX/panY are the same nudge alignWrap() bakes in (fractions of the picture, wrapping). */
+F.headImage = (im, o) => {
+    o = o || {};
+    const S = Math.max(64, o.size || 160), H = 0.27, RX = 0.094, RZ = 0.106;
+    const SEG = 24, RING = 14, yaw = o.yaw == null ? 0.34 : o.yaw, zoom = o.zoom || 1, px = o.panX || 0, py = o.panY || 0;
+    const ps = (o.scale || S * 0.82) / H, cx = S / 2, cy = S / 2;
+    const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
+    const jaw = y => { let t = (y - 0.135) / 0.140, k = Math.sqrt(Math.max(0, 1 - t * t)); if (y < 0.07) k *= 0.78 + y * 3.1; return k; };
+    const out = { w: S, h: S, data: new Uint8ClampedArray(S * S * 4) };
+    const bg = o.bg || [16, 14, 22];
+    for (let q = 0; q < S * S; q++) { out.data[q * 4] = bg[0]; out.data[q * 4 + 1] = bg[1]; out.data[q * 4 + 2] = bg[2]; out.data[q * 4 + 3] = 255; }
+    const zb = new Float32Array(S * S).fill(-1e9), V = [];
+    for (let j = 0; j <= RING; j++) {
+        const y = H * j / RING, k = j === RING ? 0.18 : jaw(y), row = [];
+        for (let i = 0; i <= SEG; i++) {
+            const a = -Math.PI + 2 * Math.PI * i / SEG, sa = Math.sin(a), ca = Math.cos(a);
+            const x = sa * RX * k, z = ca * RZ * k;
+            const x2 = x * cyaw + z * syaw, z2 = z * cyaw - x * syaw;
+            let nx = sa / RX, ny = (y - 0.135) * 3, nz = ca / RZ; const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+            row.push({ x: cx + x2 * ps, y: cy - (y - H / 2) * ps, z: z2, u: i / SEG, v: 1 - y / H,
+                n: nx * cyaw + nz * syaw });
+        }
+        V.push(row);
+    }
+    const L = [0.34, 0.30, 0.89], ll = Math.hypot(L[0], L[1], L[2]);
+    const tri = (p, q, r, ny0) => {
+        const minx = Math.max(0, Math.floor(Math.min(p.x, q.x, r.x))), maxx = Math.min(S - 1, Math.ceil(Math.max(p.x, q.x, r.x)));
+        const miny = Math.max(0, Math.floor(Math.min(p.y, q.y, r.y))), maxy = Math.min(S - 1, Math.ceil(Math.max(p.y, q.y, r.y)));
+        const d = (q.y - r.y) * (p.x - r.x) + (r.x - q.x) * (p.y - r.y); if (Math.abs(d) < 1e-9) return;
+        for (let y = miny; y <= maxy; y++) for (let x = minx; x <= maxx; x++) {
+            const sx = x + 0.5, sy = y + 0.5;
+            const w0 = ((q.y - r.y) * (sx - r.x) + (r.x - q.x) * (sy - r.y)) / d;
+            const w1 = ((r.y - p.y) * (sx - r.x) + (p.x - r.x) * (sy - r.y)) / d, w2 = 1 - w0 - w1;
+            if (w0 < -1e-6 || w1 < -1e-6 || w2 < -1e-6) continue;
+            const z = p.z * w0 + q.z * w1 + r.z * w2, s = y * S + x;
+            if (z <= zb[s]) continue;
+            zb[s] = z;
+            const i = texel(im, (p.u * w0 + q.u * w1 + r.u * w2) * zoom + px, (p.v * w0 + q.v * w1 + r.v * w2) * zoom + py);
+            const dot = Math.max(0, (p.n * w0 + q.n * w1 + r.n * w2) * L[0] + ny0 * L[1] + L[2] * 0.35) / ll;
+            const sh = 0.58 + 0.42 * dot, o4 = s * 4;
+            out.data[o4] = im.data[i] * sh; out.data[o4 + 1] = im.data[i + 1] * sh; out.data[o4 + 2] = im.data[i + 2] * sh; out.data[o4 + 3] = 255;
+        }
+    };
+    for (let j = 0; j < RING; j++) for (let i = 0; i < SEG; i++) {
+        const p = V[j][i], q = V[j][i + 1], r = V[j + 1][i], t = V[j + 1][i + 1], ny = V[j][i].n;
+        tri(p, q, r, ny); tri(q, t, r, ny);
+    }
+    return out;
+};
+
+/* The nudge, baked: the same pan (fractions of the picture) and zoom, sampled with wrap, into a fresh 64x64 picture. The
+ * engine's head mapping is a plain function of u and v, so warping the picture is exactly what moving its UVs would do -
+ * the ROM and the FACE section keep the same 8196-byte record. */
+F.alignWrap = (im, o) => {
+    o = o || {};
+    const s = KIT().resize(im, 64, 64), w = 64, h = 64, zoom = o.zoom || 1, px = o.panX || 0, py = o.panY || 0;
+    const out = { w: w, h: h, data: new Uint8ClampedArray(w * h * 4) };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = texel(s, (x + 0.5) / w * zoom + px, (y + 0.5) / h * zoom + py), d = (y * w + x) * 4;
+        out.data[d] = s.data[i]; out.data[d + 1] = s.data[i + 1]; out.data[d + 2] = s.data[i + 2]; out.data[d + 3] = 255;
+    }
+    return out;
 };
 
 /* Pair a folder of photos with the people they belong to, so a whole roster can be given pictures in one go: a file

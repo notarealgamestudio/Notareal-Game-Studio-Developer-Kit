@@ -146,3 +146,38 @@ shaded the head with a soft diamond and was changed to a flat tone after looking
 
 Not checked: no DS emulator here, so the blank head on the model and the placeholder tile in the 6 x 2 select screen
 have not been seen on a screen; that is the thing to look at on the RG DS Plus.
+
+## The face on the actual head (2026-12-07)
+
+The reference warns that a 64x64 face tile may not match the model's UV map, and nothing in the studio showed that.
+Worse, the two renderers disagree: the studio's Test Play pastes the face as a flat decal on the front of the head
+(`kit/nranim.js` `R.texQuad`), while the DS wraps the picture right round an ellipsoid lathe
+(`engine/wrestling/source/wrestler.c` `head()`: H 0.27, RX 0.094, RZ 0.106, jaw narrowing below y 0.07, u = angle right
+round the head, v = height, picture top edge at the crown, wrapping in both directions). A tile can therefore look
+perfect in Test Play and land its eyes at the ears in the cartridge.
+
+- **`NRFaces.headImage(im, o)`** (`kit/nrfaces.js`) draws the engine's own head: the same surface and the same UV
+  mapping, rasterised with a z-buffer, nearest texel sampling and a little shading, at any size. `o` carries `yaw`,
+  `zoom`, `panX`, `panY` and `size`.
+- **`NRFaces.alignWrap(im, o)`** bakes a nudge into a fresh 64x64 picture, sampled with the same wrap. The engine's
+  mapping is a plain function of u and v, so warping the picture is exactly what moving its UVs would have done: the
+  `FACE` record stays 8196 bytes and **no engine or ROM format change was needed**.
+- **Studio**: the Face tools panel now shows a 176x176 **on the head** preview beside the 64x64 picture and the menu
+  picture, with **Pan ↔**, **Pan ↕** and **Size** sliders, **✔ Save this alignment** and **↺ Reset**. The sliders move
+  the picture on the head live and change nothing in the project; saving bakes the nudge into the stored face picture
+  (`setFace`, which also follows through to the menu picture) and the panel resets to square, so a nudge is never applied
+  twice. It sits on every picture-based target (the wrestling cast, the skater, the 3D level people) and is hidden on
+  games whose faces are drawn from numbers.
+
+Checked: `node ds/tests/test_faces.js` (49 pass, 0 fail, six new: preview size, the middle of the picture landing on the
+front of the head, an empty nudge changing nothing, pan and zoom moving the picture, the pan wrapping round the edge,
+and the panel wiring), `test_kit` 49, `test_build_stamp` 14, `test_wrestle_ds` all green after regenerating
+`launcher/studio.html` and `launcher/desktop/launcher.cjs`; the bundled page script was extracted and passed
+`node --check`. A landmark tile (eyes, nose, mouth, red border) was rendered through `headImage` offline and looked at:
+the eyes land on the sides of the head, the mouth band at the jaw, and the border wraps as a band across the crown and
+chin - which is the tile's whole width going once round the head, exactly what the reference is warning about. The same
+tile nudged (`zoom 1.3`, down 12%) moved as expected.
+
+Not checked: the panel was never opened in a browser here, so dragging the sliders and pressing Save is proven by the
+mapping maths, the page syntax and the wiring test, not by clicking it. No DS emulator, so the baked picture has not
+been seen on the handheld either.

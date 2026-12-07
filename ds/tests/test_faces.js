@@ -170,6 +170,24 @@ t('a 128x160 portrait keeps its frame instead of being squashed square', (() => 
 })());
 t('a square picture is left as it is', F.square({ w: 8, h: 8, data: new Uint8ClampedArray(256) }).w === 8);
 
+/* ---- on the head: the engine's cylindrical UV mapping, and the nudge that gets baked ---- */
+const tile = (() => {
+    const im = { w: 64, h: 64, data: new Uint8ClampedArray(64 * 64 * 4) };
+    for (let q = 0; q < 64 * 64; q++) { im.data[q * 4] = 226; im.data[q * 4 + 1] = 180; im.data[q * 4 + 2] = 150; im.data[q * 4 + 3] = 255; }
+    for (let y = 24; y < 32; y++) for (let x = 26; x < 38; x++) { const i = (y * 64 + x) * 4; im.data[i] = 30; im.data[i + 1] = 30; im.data[i + 2] = 200; }
+    return im;
+})();
+const blue = (im, x, y) => { const i = (y * im.w + x) * 4; return im.data[i + 2] > im.data[i] + 60; };
+t('the head preview is drawn at the size asked for', (() => { const h = F.headImage(tile, { size: 96 }); return h.w === 96 && h.h === 96 && h.data.length === 96 * 96 * 4; })());
+t('the middle of the picture lands on the front of the head', (() => {
+    const h = F.headImage(tile, { size: 96, yaw: 0 });
+    return blue(h, 48, 43) && !blue(h, 6, 6) && !blue(h, 90, 90);
+})());
+t('a nudge with no numbers changes nothing', digest(F.alignWrap(tile, {})) === digest(tile));
+t('panning the picture slides it on the tile', (() => { const a = F.alignWrap(tile, { panX: 0.25 }); return blue(a, 14, 27) && !blue(a, 31, 27); })());
+t('zooming the picture doubles it around the middle', (() => { const a = F.alignWrap(tile, { zoom: 2 }); return blue(a, 15, 13) && !blue(a, 31, 27); })());
+t('panning wraps round the edge instead of leaving a gap', (() => { const a = F.alignWrap(tile, { panX: 0.75 }); return a.w === 64 && a.data.every((v, i) => i % 4 !== 3 || v === 255); })());
+
 /* ---- every 3D game's tab carries the tools, and the page carries the modules ---- */
 const ed = f => fs.readFileSync(path.join(ROOT, 'editor', f), 'utf8');
 t('the 3D level / world tab has the face tools', /faceStudioLevel\(\)/.test(ed('editor_level3d.js')));
@@ -185,6 +203,10 @@ t('the face panel takes a whole roster of photos at once, for the faces and the 
 t('the face panel takes a whole art pack in one pick', (() => {
     const s = ed('editor_faces.js');
     return /NRFaces\.artPack\(/.test(s) && /Use an art pack folder/.test(s) && /webkitdirectory/.test(s) && /menuPicture\(im, \{ whole: true \}\)/.test(s);
+})());
+t('the face panel shows the picture on the head, with a nudge that must be saved', (() => {
+    const s = ed('editor_faces.js');
+    return /NRFaces\.headImage\(/.test(s) && /NRFaces\.alignWrap\(/.test(s) && /Save this alignment/.test(s) && /type: 'range'/.test(s) && /on the head/.test(s);
 })());
 const be = fs.readFileSync(path.join(ROOT, 'editor', 'build_editor.py'), 'utf8');
 t('the page bundles the kit module and the panel', /'nrfaces\.js'/.test(be) && /editor_faces\.js/.test(be));

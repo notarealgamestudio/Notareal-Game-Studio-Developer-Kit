@@ -11,6 +11,8 @@
 static int bf, bl; static unsigned bph, bph2, lfsr = 1; static int nz;
 static float eng_rpm, eng_thr;
 void h_blip(int hz, int ch) { (void)ch; bf = hz; bl = 7; }
+int h_save_read(void *b, int n) { if (eeprom_present() == EEPROM_NONE) return 0; eeprom_read_bytes((uint8_t *)b, 0, n); return 1; }
+void h_save_write(const void *b, int n) { if (eeprom_present() != EEPROM_NONE) eeprom_write_bytes((const uint8_t *)b, 0, n); }
 void h_shot(int big) { nz = big ? 13 : 6; }
 void h_engine(float rpm, float thr) { eng_rpm = rpm; eng_thr = thr; }
 static void snd_fill(void)

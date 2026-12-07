@@ -30,3 +30,6 @@ player radius, sprint timers and traffic paint still constants; hardware unverif
 - **D.** Expose remaining constants in the tab (no-code rule).
 - **E.** Consider merging into Convenience Store 64's world tech or making it the Kentucky chapter of the universe.
 - **Acceptance**: all six runs completed headless; save/reload; owner device check.
+
+## Status 2026-12-07 (execution)
+Owner direction for Richmond 64 is still unconfirmed (asked in plan header); only direction-neutral work was done. Done: plan item B, EEPROM save: record (next run, score) written when a run is cleared; title shows START CONTINUE / Z NEW GAME when a save exists; `RichSave`, `save_write/save_probe` in richmond.c, `h_save_read/h_save_write` in hal_n64.c (eeprom) and host.c (RICH_SAVE file); Makefile `N64_ROM_SAVETYPE = eeprom4k`; 7 new checks in tests/test_richmond64.c (host test passes: empty save, round trip, Continue at the saved run with the saved score, Z erases, finished game leaves nothing to continue); ROM rebuilt and boots to the first mission brief in the emulator. NOT verified: the real EEPROM path in an emulator or on hardware. Not done: A music/day-night, C cars/roadblocks/helicopter, D constants in the tab, E merge decision.

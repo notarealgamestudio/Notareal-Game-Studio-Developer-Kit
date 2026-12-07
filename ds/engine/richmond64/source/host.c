@@ -38,6 +38,8 @@ void h_present(const pix_t *buf)
 int h_steps(void) { return 1; }
 void h_blip(int hz, int ch) { (void)hz; (void)ch; }
 void h_shot(int big) { (void)big; }
+int h_save_read(void *b, int n) { const char *p = getenv("RICH_SAVE"); FILE *f = p ? fopen(p, "rb") : 0; if (!f) return 0; int r = (int)fread(b, 1, n, f); fclose(f); return r == n; }
+void h_save_write(const void *b, int n) { const char *p = getenv("RICH_SAVE"); FILE *f = p ? fopen(p, "wb") : 0; if (!f) return; fwrite(b, 1, n, f); fclose(f); }
 void h_engine(float rpm, float thr) { (void)rpm; (void)thr; }
 
 /* ---------------- input ---------------- */

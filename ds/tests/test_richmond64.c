@@ -5,6 +5,7 @@
 #define RICH_TEST 1
 #include "../engine/richmond64/source/host.c"
 #include <assert.h>
+#include <unistd.h>
 
 static int fails;
 #define CK(c, ...) do { if (!(c)) { printf("FAIL line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)
@@ -623,6 +624,19 @@ int main(void)
         printf("soak: 9000 ticks, car at %.0f,%.0f v %.1f, player %d hp, %d crews\n", CAR.x, CAR.z, CAR.v, P.hp, enemy_alive());
     }
 
+    /* save: a cleared run writes the next run and score; START on the title continues there, Z starts over and erases it */
+    {
+        char sv[] = "/tmp/rich_save_XXXXXX"; int fd = mkstemp(sv); if (fd >= 0) close(fd); setenv("RICH_SAVE", sv, 1);
+        { RichSave z; memset(&z, 0, sizeof z); h_save_write(&z, sizeof z); }
+        save_probe(); CK(!have_save, "an empty save is not a save");
+        save_write(2, 777); have_save = 0; save_probe(); CK(have_save && save_rec.job == 2 && save_rec.score == 777, "the saved run and score read back");
+        game_init(); CK(G_mode == M_TITLE && have_save, "the title sees the save");
+        press(K_START); mode_keys(); G_pressed = 0; CK(G_mode == M_BRIEF && G_brief_job == 2 && G_score == 777, "START continues at the saved run with the saved score (mode %d job %d score %d)", G_mode, G_brief_job, G_score);
+        game_init(); press(K_FIRE); mode_keys(); G_pressed = 0; CK(G_mode == M_STORY && !have_save, "Z starts a new game and erases the save");
+        save_probe(); CK(!have_save, "the erase reached the save device");
+        save_write(0, 500); save_probe(); CK(!have_save, "a finished game (next run 0) leaves nothing to continue");
+        unlink(sv); unsetenv("RICH_SAVE");
+    }
     printf(fails ? "test_richmond64: %d FAILURES\n" : "test_richmond64: OK\n", fails);
     return fails ? 1 : 0;
 }

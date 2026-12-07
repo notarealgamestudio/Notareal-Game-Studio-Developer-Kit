@@ -333,6 +333,8 @@ void h_stick(int *sx, int *sy);       /* -100..100, 0,0 when the pad has no stic
 void h_blip(int hz, int ch);
 void h_shot(int big);
 void h_engine(float rpm, float thr);  /* engine voice: rpm 0..1.2, throttle 0..1 */
+int h_save_read(void *buf, int n);     /* EEPROM (N64) or a file (PC host); 0 when there is no save device */
+void h_save_write(const void *buf, int n);
 #define K_UP 1
 #define K_DOWN 2
 #define K_LEFT 4
@@ -372,6 +374,12 @@ static Pt PT[64]; static int npt;
 static Tr TR[16]; static int ntr;
 static float MARK_X, MARK_Z;
 static int G_mode, G_job, G_phase, G_ticks, G_score, G_kills, G_msg_t, G_banner_t, G_endt;
+/* ---- save: written when a run is cleared (next run + score); START on the title continues, Z starts over ---- */
+typedef struct { unsigned magic; short job, pad; int score; } RichSave;
+#define RICH_SAVE_MAGIC 0x52473634u
+static int have_save; static RichSave save_rec;
+static void save_write(int next_job, int score) { RichSave r; r.magic = RICH_SAVE_MAGIC; r.job = (short)next_job; r.pad = 0; r.score = score; h_save_write(&r, sizeof r); save_rec = r; have_save = next_job > 0; }
+static void save_probe(void) { RichSave r; have_save = 0; if (h_save_read(&r, sizeof r) && r.magic == RICH_SAVE_MAGIC && r.job > 0 && r.job < 64) { save_rec = r; have_save = 1; } }
 static const char *G_msg = ""; static int G_msg_col;
 static char G_banner[56];
 static float G_clock, G_press, G_win_t;
@@ -1287,7 +1295,7 @@ static void job_tick(void)
         G_target_dist = 0;
         if (G_heat <= 0.4f) {
             G_score += JOB_BONUS + (int)G_clock * 5;
-            G_mode = M_CLEAR; G_endt = 0; h_blip(1200, 0);
+            G_mode = M_CLEAR; G_endt = 0; h_blip(1200, 0); save_write(G_job + 1 < NJOBS ? G_job + 1 : 0, G_score);
             if (RADIO_COUNT > 7) say(bark(7), 2);
             return;
         }
@@ -1313,7 +1321,7 @@ static void job_tick(void)
             if (G_press > RESCUE_TIME) {
                 G_press = 0;
                 G_score += JOB_BONUS + (int)G_clock * 5;
-                G_mode = M_CLEAR; G_endt = 0;
+                G_mode = M_CLEAR; G_endt = 0; save_write(G_job + 1 < NJOBS ? G_job + 1 : 0, G_score);
                 h_blip(1200, 0);
             }
         } else G_press = 0;
@@ -1845,7 +1853,8 @@ static void draw_title(void)
     txt_c(SW / 2, 92, "GETAWAY IN THE BLUEGRASS", RGB15(24, 26, 31), 1);
     snprintf(tb, sizeof tb, "AS %s", YOU.name); txt_c(SW / 2, 104, tb, RGB15(31, 24, 6), 1);
     snprintf(tb, sizeof tb, "%d RUNS. ONE CAR. ONE MILE.", NJOBS); txt_c(SW / 2, 116, tb, RGB15(18, 20, 26), 1);
-    if ((G_ticks / 24) & 1) txt_c(SW / 2, 170, "PRESS START", RGB15(31, 31, 31), 2);
+    if ((G_ticks / 24) & 1) txt_c(SW / 2, 170, have_save ? "START  CONTINUE" : "PRESS START", RGB15(31, 31, 31), 2);
+    if (have_save) txt_c(SW / 2, 192, "Z  NEW GAME", RGB15(24, 24, 28), 1);
     txt_c(SW / 2, 210, "A NOTAREAL GAME", RGB15(18, 20, 26), 1);
 #ifdef RICH_KEYS_DEBUG
     { char kb[52]; snprintf(kb, sizeof kb, "M%d K%04X P%04X L%04X N%d MC%d MK%d J%d", G_mode, (unsigned)G_keys, (unsigned)P_prev_keys, RICH_LAST_PRESS, RICH_PRESS_COUNT, RICH_MODE_COUNT, RICH_MK_CALLS, G_job); txt_c(SW / 2, 140, kb, RGB15(31, 31, 31), 1); }
@@ -1946,6 +1955,7 @@ static void draw_pause(void)
 /* ---------------- front end ---------------- */
 static void game_init(void)
 {
+    save_probe();
     rich_data_init();          /* the game's tables first: every rule and colour below reads them */
     rng_s = 0x5211u; G_ticks = 0; G_mode = M_TITLE; G_score = 0; G_job = 0; G_driving = 0;
     FOG_R = LOOK.fog[0]; FOG_G = LOOK.fog[1]; FOG_B = LOOK.fog[2]; FOGK = LOOK.fogk;
@@ -1968,7 +1978,8 @@ static void mode_keys(void)
 #ifdef RICH_KEYS_DEBUG
     RICH_MK_CALLS++;
 #endif
-    if (G_mode == M_TITLE) { if (G_pressed & (K_START | K_FIRE)) { G_mode = M_STORY; G_ticks = 0; h_blip(880, 0); } }
+    if (G_mode == M_TITLE && have_save && (G_pressed & K_START)) { G_score = save_rec.score; G_brief_job = save_rec.job < NJOBS ? save_rec.job : 0; G_mode = M_BRIEF; G_ticks = 0; h_blip(880, 0); }
+    else if (G_mode == M_TITLE) { if (G_pressed & (K_START | K_FIRE)) { if (have_save) { RichSave z; memset(&z, 0, sizeof z); h_save_write(&z, sizeof z); have_save = 0; } G_mode = M_STORY; G_ticks = 0; h_blip(880, 0); } }
     else if (G_mode == M_STORY) { if (G_pressed & (K_START | K_FIRE)) { G_brief_job = 0; G_mode = M_BRIEF; G_ticks = 0; h_blip(880, 0); } }
     else if (G_mode == M_BRIEF) { if (G_pressed & (K_START | K_FIRE)) { start_job(G_brief_job); G_mode = M_PLAY; h_blip(880, 0); } }
     else if (G_mode == M_PLAY) {

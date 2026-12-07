@@ -799,6 +799,20 @@ static void traffic_place(Traffic *t, int near)
     if (t->x < 4 || t->z < 4 || t->x > CITY_SPAN - 4 || t->z > CITY_SPAN - 4) traffic_place(t, 0);
     t->on = 1;
 }
+/* the nearest car in front in this lane, and how fast it is going: traffic queues behind one that has stopped
+ * instead of driving through it */
+static float traffic_ahead(const Traffic *t, float *lead_v)
+{
+    float near = 1e9f;
+    *lead_v = 0.0f;
+    for (int i = 0; i < traffic_cap(); i++) {
+        const Traffic *o = &TRAF[i];
+        if (o == t || !o->on || o->axis != t->axis || o->lane != t->lane || o->dir != t->dir) continue;
+        float ahead = (t->axis == 0 ? o->x - t->x : o->z - t->z) * (float)t->dir;
+        if (ahead > 0.0f && ahead < near) { near = ahead; *lead_v = o->v; }
+    }
+    return near;
+}
 static void traffic_update(void)
 {
     int n = traffic_cap(), live = 0;
@@ -810,16 +824,25 @@ static void traffic_update(void)
             continue;
         }
         live++;
-        /* someone already out in the crosswalk wins: brake for them, then pick the speed back up once they are clear */
+        /* someone already out in the crosswalk wins: brake for them, then pick the speed back up once they are clear.
+         * A slower car in the lane ahead is the same story: follow it, and stop behind it when it has stopped - the
+         * queue that forms behind a crossing stop stays clear of the crosswalk too. */
         {
+            float lead_v, ahead = traffic_ahead(t, &lead_v);
             float want = t->vmax;
+            if (lead_v < want && ahead < R_TRAFFIC_QUEUE) want = lead_v;
             if (ped_in_crosswalk(t, R_TRAFFIC_YIELD)) want = 0.0f;
             t->v += (want - t->v) * (want < t->v ? 0.30f : 0.06f);
             if (want <= 0.0f && t->v < 0.15f) t->v = 0.0f;
+            /* however hard that brake was, the bumper never goes through the car in front */
+            float step = t->v * 0.0166f, room = ahead - (R_CAR_LEN + 0.6f);
+            if (step > room) {
+                step = room > 0.0f ? room : 0.0f;
+                t->v *= 0.4f;
+                if (t->v < 0.15f) t->v = 0.0f;
+            }
+            if (t->axis == 0) t->x += t->dir * step; else t->z += t->dir * step;
         }
-        float dx = 0, dz = 0;
-        if (t->axis == 0) dx = t->dir * t->v * 0.0166f; else dz = t->dir * t->v * 0.0166f;
-        t->x += dx; t->z += dz;
         float px = G_driving ? CAR.x : P.x, pz = G_driving ? CAR.z : P.z;
         if (t->x < 2 || t->z < 2 || t->x > CITY_SPAN - 2 || t->z > CITY_SPAN - 2 || f_abs(t->x - px) > 190 || f_abs(t->z - pz) > 190) traffic_place(t, 0);
         /* bump the player's car */

@@ -157,7 +157,8 @@ C.RULES = [
     { id: 49, key: 'ped_turn', name: 'Crowd corner turns (%)', def: 45, min: 0, max: 100, step: 5 },
     { id: 50, key: 'ped_gap', name: 'Crossing: gap in traffic (m)', def: 18, min: 3, max: 60, step: 1, mul: 100, int: true },
     { id: 51, key: 'ped_wait', name: 'Crossing: kerb patience (s)', def: 3.0, min: 0.2, max: 12, step: 0.2, mul: 100, int: true },
-    { id: 52, key: 'traffic_yield', name: 'Traffic brakes for a pedestrian (m)', def: 16, min: 4, max: 60, step: 1, mul: 100, int: true }
+    { id: 52, key: 'traffic_yield', name: 'Traffic brakes for a pedestrian (m)', def: 16, min: 4, max: 60, step: 1, mul: 100, int: true },
+    { id: 53, key: 'traffic_queue', name: 'Traffic queue gap (m)', def: 12, min: 4, max: 40, step: 1, mul: 100, int: true }
 ];
 
 C.STORY = {

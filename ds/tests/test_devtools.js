@@ -109,6 +109,13 @@ t('doctor reports every dependency', !!doc.capabilities && !!doc.detect && Array
   r = Dev.run('plan_search', {}, {}); t('plan_search lists the plans', r.ok && r.data.plans.length >= 10);
   r = Dev.run('plan_search', { query: 'invented wrestler names roster' }, {}); t('plan_search finds the Squared Circle roster section', r.ok && /03_/.test(r.data[0].plan));
   r = Dev.run('plan_search', { query: 'zzzqqq' }, {}); t('plan_search says when nothing matches', !r.ok);
+  { const os = require('os'), pth = require('path'), dd = fs.mkdtempSync(pth.join(os.tmpdir(), 'nrt')); process.env.NR_DATA = dd;
+    r = Dev.run('joy_tasks', { action: 'add', text: 'fix respawn | check ship | save version' }, {}); t('joy_tasks adds several tasks at once', r.ok && r.data.tasks.length === 3 && r.data.next.id === 1);
+    r = Dev.run('joy_tasks', { action: 'done', id: 1, note: 'checked' }, {}); t('joy_tasks marks one done and moves next on', r.ok && r.data.next.id === 2);
+    r = Dev.run('joy_tasks', { action: 'list' }, {}); t('joy_tasks survives between calls (read back from disk)', r.ok && /1 of 3 done; next: 2/.test(r.msg) && r.data.tasks[0].note === 'checked');
+    r = Dev.run('joy_tasks', { action: 'done', id: 99 }, {}); t('joy_tasks refuses an unknown task', !r.ok);
+    r = Dev.run('joy_tasks', { action: 'clear_done' }, {}); t('joy_tasks clears finished tasks only', r.ok && r.data.tasks.length === 2);
+    delete process.env.NR_DATA; fs.rmSync(dd, { recursive: true, force: true }); }
   r = Dev.run('save_version', { message: '' }, {}); t('save_version needs a message', !r.ok);
   r = Dev.run('engine_ship', { engine: 'nope/none' }, {}); t('engine_ship passes the build refusal through', !r.ok);
 }

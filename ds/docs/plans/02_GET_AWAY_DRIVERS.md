@@ -77,3 +77,6 @@ Joy entries listed below, headless runs 2026-12-04/07.
   export `.z64`.
 - **Acceptance**: headless runs of each stage start→finish→result on the artifact; off-road on every scenery kind; ending
   reached; owner device check.
+
+## Status 2026-12-07 (execution)
+Done: checkpoint flash now reads `CHECKPOINT +N SEC` (engine/cruise64/source/race.h; engine ROM rebuilt, host sim test passes, boots and races in the emulator; the separate artifacts/get_away_drivers copy was NOT rebuilt because its Makefile needs headers outside that folder). Start gantry with READY/SET/GO and the respawn onto the nearest clear lane already existed. Play recipe corrected (race starts ~frame 2850). Not done: car meshes, roadside art, kit editor tab, device check.

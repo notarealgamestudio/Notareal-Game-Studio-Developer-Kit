@@ -140,6 +140,8 @@ static float RUL[64];
 #define R_PED_TURN      RUL[49]
 #define R_PED_GAP       RUL[50]
 #define R_PED_WAIT      RUL[51]
+/* traffic: how many metres short of a pedestrian already out in the crosswalk a car gives way */
+#define R_TRAFFIC_YIELD RUL[52]
 
 /* the names the game code was written against, now read from the loaded tables */
 #define NDISTRICTS  DIST_COUNT

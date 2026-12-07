@@ -427,6 +427,38 @@ int main(void)
                 }
             }
         }
+        /* traffic gives way to someone already out in the crosswalk */
+        {
+            lone_ped(700.0f, 615.0f);
+            R_PED_TURN = 0;
+            {
+                Ped *q = &PED[0];
+                memset(q, 0, sizeof *q);
+                q->x = 663.0f; q->z = 615.0f; q->axis = 0; q->dir = 1; q->lane = 61;
+                q->st = PED_CROSS; q->tx = 675.0f; q->tz = 615.0f; q->walk = 1.0f;
+                /* a car coming up that street from 40 m away, into the crosswalk */
+                Traffic *t = &TRAF[0];
+                memset(t, 0, sizeof *t);
+                t->on = 1; t->axis = 1; t->lane = 66; t->dir = 1; t->hp = 40;
+                t->x = 662.6f; t->z = 575.0f; t->v = t->vmax = 12.0f;
+                float closest = 1e9f;
+                int stopped = 0;
+                for (int i = 0; i < 600; i++) {
+                    tick(); G_pressed = 0;
+                    float gap = q->z - t->z;
+                    if (q->st == PED_CROSS && gap < closest) closest = gap;
+                    if (q->st == PED_CROSS && t->v < 0.5f && gap > 0.0f) { stopped = 1; i = 600; }
+                }
+                printf("traffic: pedestrian in the crosswalk, car at %.2f m/s, %.1f m short\n", (double)t->v, (double)closest);
+                CK(stopped, "traffic brakes for a pedestrian in the crosswalk (%.2f m/s)", (double)t->v);
+                CK(closest > 1.5f, "and stops short of them (%.1f m)", (double)closest);
+                /* with the crosswalk clear the same car runs at its own speed again */
+                q->st = PED_WALK; q->x = 640.0f;
+                t->z = 520.0f; t->v = 12.0f;
+                for (int i = 0; i < 30; i++) { tick(); G_pressed = 0; }
+                CK(t->v > 11.0f, "a car with a clear crosswalk keeps its speed (%.1f m/s)", (double)t->v);
+            }
+        }
         /* a car at speed runs someone over, and the city counts it */
         {
             Ped *q = &PED[0];

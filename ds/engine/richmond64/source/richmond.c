@@ -261,6 +261,7 @@ static void rich_sane(void)
     if (R_PED_TURN < 0) R_PED_TURN = 0; if (R_PED_TURN > 100) R_PED_TURN = 100;
     if (R_PED_GAP < 3.0f) R_PED_GAP = 3.0f; if (R_PED_GAP > 80.0f) R_PED_GAP = 80.0f;
     if (R_PED_WAIT < 0.2f) R_PED_WAIT = 0.2f; if (R_PED_WAIT > 30.0f) R_PED_WAIT = 30.0f;
+    if (R_TRAFFIC_YIELD < 3.0f) R_TRAFFIC_YIELD = 3.0f; if (R_TRAFFIC_YIELD > 60.0f) R_TRAFFIC_YIELD = 60.0f;
     if (!YOU.name[0]) { strcpy(YOU.name, "DRIVER"); YOU.body[0] = 20; YOU.body[1] = 4; YOU.body[2] = 6; YOU.pants[0] = 8; YOU.pants[1] = 8; YOU.pants[2] = 12; YOU.skin[0] = 24; YOU.skin[1] = 18; YOU.skin[2] = 13; YOU.hair[0] = 3; YOU.hair[1] = 2; YOU.hair[2] = 2; }
     for (i = 0; i < CAST_COUNT; i++) {
         if (!CAST[i].name[0]) strcpy(CAST[i].name, "PERSON");
@@ -352,7 +353,7 @@ enum { PH_PICKUP, PH_DROP, PH_SHAKE };   /* PH_SHAKE: a shakedown run, no marker
 
 typedef struct { float x, z, y, hdg, ph, walk, shf; int hp, sh, shdelay, wep, own, mag[MAX_WEAPONS], res[MAX_WEAPONS]; int reload, firecd, flash, sprint, sprintcd, hurt, dead; } Player;
 typedef struct { float x, z, hdg, tr, v, steer, y, pitch, roll, slip, skid, spd; int hp, stall, crash; float crash_t, spin; int drivable, smoke, hit_flash; } Car;
-typedef struct { float x, z, hdg, v; int axis, lane, dir, body, on, hp, dead_t; float imp; } Traffic;
+typedef struct { float x, z, hdg, v, vmax; int axis, lane, dir, body, on, hp, dead_t; float imp; } Traffic;
 typedef struct { float x, z, hdg, v; int on, hp, flash, stuck, ramcd, dead_t; } Cop;
 typedef struct { float x, z, y, hdg, ph, walk, hp, kx, kz, fall; int type, st, t, cd, flash, tele, pose; } Enemy;
 typedef struct { float x, z, hdg, ph, walk, tx, tz; int axis, dir, lane, cast, st, t, cci, ccj; } Ped;
@@ -389,6 +390,7 @@ static int G_shots, G_hits;
 static float G_target_dist;
 static void cop_hurt(Cop *c, float dmg);          /* defined with the police, below the traffic */
 static void ped_hit(Ped *p);                      /* defined with the crowd, below the traffic */
+static int ped_in_crosswalk(const Traffic *t, float reach);   /* same place: the crowd's side of the road */
 
 static float rndf2(void) { return (rnd() & 0xFFFF) / 65536.0f; }
 static void say(const char *s, int col) { G_msg = s; G_msg_t = 190; G_msg_col = col; }
@@ -780,6 +782,7 @@ static void traffic_place(Traffic *t, int near)
     int lane = rndi(CW / BLOCK_PERIOD) * BLOCK_PERIOD;
     t->lane = lane;
     t->v = TRAFFIC_SPEED * (0.8f + rndf2() * 0.5f);
+    t->vmax = t->v;
     t->body = rndi(6);
     t->imp = 0;
     t->hp = (int)R_TRAFFIC_HP;
@@ -807,6 +810,13 @@ static void traffic_update(void)
             continue;
         }
         live++;
+        /* someone already out in the crosswalk wins: brake for them, then pick the speed back up once they are clear */
+        {
+            float want = t->vmax;
+            if (ped_in_crosswalk(t, R_TRAFFIC_YIELD)) want = 0.0f;
+            t->v += (want - t->v) * (want < t->v ? 0.30f : 0.06f);
+            if (want <= 0.0f && t->v < 0.15f) t->v = 0.0f;
+        }
         float dx = 0, dz = 0;
         if (t->axis == 0) dx = t->dir * t->v * 0.0166f; else dz = t->dir * t->v * 0.0166f;
         t->x += dx; t->z += dz;
@@ -841,6 +851,20 @@ static void traffic_update(void)
  *  0 for an empty city.
  * ============================================================================== */
 static int ped_cap(void) { int n = (int)R_PED_N; if (n < 0) n = 0; if (n > PED_MAX) n = PED_MAX; return n; }
+/* is someone already out in the crosswalk this car is heading for? a pedestrian crossing a street walks across a
+ * traffic lane, so the car on that street gives way instead of driving through them */
+static int ped_in_crosswalk(const Traffic *t, float reach)
+{
+    for (int i = 0; i < ped_cap(); i++) {
+        const Ped *p = &PED[i];
+        if (p->st != PED_CROSS || p->axis == t->axis) continue;        /* crossing this car's street, not walking along it */
+        int street = p->axis == 0 ? cell_i(p->x) : cell_j(p->z);         /* the roadway they are standing in */
+        if (street != t->lane) continue;
+        float ahead = (t->axis == 0 ? p->x - t->x : p->z - t->z) * (float)t->dir;
+        if (ahead > -3.0f && ahead < reach) return 1;                    /* level with or ahead of the bumper */
+    }
+    return 0;
+}
 static int cast_crowd(void)
 {
     if (CAST_COUNT <= 0) return -1;

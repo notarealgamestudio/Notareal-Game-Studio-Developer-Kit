@@ -39,8 +39,21 @@
  * Works with fists and with the energy sword; the boss is never executable. ---- */
 #define EXEC_TICKS 76        /* how long the cinematic runs, in 60 Hz ticks */
 #define EXEC_RANGE 1.95f     /* how close the man has to be, in world units */
-#define EXEC_SCORE 400       /* bonus for a finish, on top of the kill */
+#define EXEC_SCORE 400       /* bonus for a standing finish, on top of the kill */
 #define EXEC_BEHIND 1.85f    /* radians his back has to be turned for a silent finish */
+/* Four situational finishes, picked from how the man went down (precedence: air, ground, wall, standing):
+ *   AIR     he is still off the floor from a launcher  - Bmac catches him, holds him up, drives him down
+ *   GROUND  he is already on the floor from a stagger   - Bmac kneels over him and finishes it there
+ *   WALL    his back is to Bmac and a wall is right in front of him - a shove that puts him into it
+ *   STAND   his back is turned in the open               - the silent drop
+ * Each pays its own bonus, so the riskier setup is worth more. 0 switches one off (it falls back to STAND). */
+#define EXEC_SCORE_AIR 700
+#define EXEC_SCORE_GROUND 500
+#define EXEC_SCORE_WALL 550
+#define EXEC_ALLOW_AIR 1
+#define EXEC_ALLOW_GROUND 1
+#define EXEC_ALLOW_WALL 1
+#define EXEC_WALL_DIST 2.2f /* how far in front of him the wall has to be for a slam */
 
 /* ---- weapon feel and the unarmed view model (all read by the renderer) ---- */
 #define RECOIL_TICKS 6       /* frames the in-hand weapon kicks for after a shot */

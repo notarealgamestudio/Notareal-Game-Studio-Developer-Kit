@@ -323,6 +323,9 @@ function militaryTools(A) {
     const lfac = (which, label) => { const F = val()[which]; return el('div', { class: 'row wrap' }, el('b', {}, label + ' '),
         el('input', { value: F.name || '', maxlength: 24, style: 'width:150px', onchange: e => { const f = land()[which] || (land()[which] = {}); f.name = e.target.value.slice(0, 24); dirty = true; } }),
         el('input', { type: 'color', value: F.color || '#888888', onchange: e => { const f = land()[which] || (land()[which] = {}); f.color = e.target.value; dirty = true; } })); };
+    /* the situational finishes: each one can be switched off (it falls back to the plain drop) and each pays its own bonus */
+    const evchk = (k, label) => el('label', {}, el('input', { type: 'checkbox', checked: C[k] !== 0, onchange: e => { C[k] = e.target.checked ? 1 : 0; dirty = true; } }), ' ' + label);
+    const evnum = (k, label) => el('label', {}, label + ' ', el('input', { type: 'number', min: 0, max: 2000, value: C[k] == null ? Arc.DEFAULTS.military[k] : C[k], style: 'width:58px', onchange: e => { C[k] = Math.max(0, Math.min(2000, Math.round(+e.target.value || 0))); dirty = true; } }));
     box.append(el('details', {}, el('summary', {}, '🏚 Story-mode landscape — post-apocalyptic Northern California'),
         el('p', { class: 'hint' }, 'The campaign runs through the burnt suburb, the gutted data centre, and the stores the two factions walled into forts. Every mission map is built from these settings: the biggest wall block becomes the data centre, the next become the forts (the west half of the valley is the west faction, the east half the east faction), and the small blocks are the houses the fire took. Saved with the project and used by Play and the PC export; the N64 cartridge has its own fixed maps.'),
         el('div', { class: 'row wrap' }, ltxt('region', 'Region', 24), lnum('houses', 'Burnt houses', 0, 8), lnum('dataCenters', 'Data centres', 0, 4), lnum('fortresses', 'Fortresses', 0, 4), lnum('pines', 'Redwoods', 0, 40), lnum('smoke', 'Smoke columns', 0, 6), lnum('fires', 'Fires burning', 0, 6)),
@@ -332,6 +335,11 @@ function militaryTools(A) {
             el('label', {}, 'Points ', el('input', { type: 'number', min: 0, max: 2000, value: C.execScore == null ? Arc.DEFAULTS.military.execScore : C.execScore, style: 'width:64px', onchange: e => { C.execScore = Math.max(0, Math.min(2000, Math.round(+e.target.value || 0))); dirty = true; } })),
             el('label', {}, 'Length (frames) ', el('input', { type: 'number', min: 40, max: 160, value: C.execTicks == null ? Arc.DEFAULTS.military.execTicks : C.execTicks, style: 'width:64px', onchange: e => { C.execTicks = Math.max(40, Math.min(160, Math.round(+e.target.value || 76))); dirty = true; } })),
             el('label', {}, el('input', { type: 'checkbox', checked: C.ash !== 0, onchange: e => { C.ash = e.target.checked ? 1 : 0; dirty = true; } }), ' Falling ash')),
+        el('div', { class: 'row wrap' }, el('b', {}, 'Situational finishes: '),
+            evchk('execAir', 'Air catch'), evnum('execScoreAir', 'pts'),
+            evchk('execGround', 'Ground finish'), evnum('execScoreGround', 'pts'),
+            evchk('execWall', 'Wall slam'), evnum('execScoreWall', 'pts')),
+        el('p', { class: 'hint' }, 'The finish changes with how the man went down: caught in the air (launcher or juggle), already on the floor from a heavy stagger, shoved into a wall when his back is to one, or the silent drop in the open. Each has its own camera, pose and caption, and its own bonus below. Switching one off falls back to the silent drop instead of refusing the finish.'),
         el('div', { class: 'row wrap' },
             el('button', { class: 'alt', onclick: () => { C.landscape = { region: 'Northern California', factionA: { name: 'Convoy survivors', color: '#4a8ac8' }, factionB: { name: 'Kane militia', color: '#c8503a' } }; dirty = true; renderAll(); } }, 'NorCal apocalypse'),
             el('button', { class: 'alt', onclick: () => { delete C.landscape; dirty = true; renderAll(); } }, 'Reset the landscape')),

@@ -197,7 +197,8 @@ static int p_mt, p_mk, p_mhit, p_cw, p_combo, p_pose, p_dead;
 static int p_recoil;                 /* ticks the in-hand weapon is still kicking after a shot */
 static int p_burst, p_burstcd, p_heat, p_over, p_zoom, p_block, p_reload_anim;
 /* ---- the execution: a short cinematic finish (see EXEC_* in bm_data.h) ---- */
-static int p_exec, p_execT, p_execI; static float p_execYaw;
+enum { EXEC_STAND, EXEC_WALL, EXEC_GROUND, EXEC_AIR };
+static int p_exec, p_execT, p_execI, p_execK; static float p_execYaw;
 static int g_hitmark, g_comboT, g_combohits, g_blockT; static char g_feed[2][30]; static int g_feedT[2]; static int g_feedn;
 static int g_ticks, g_area, g_msgt, g_done, g_doneT, g_firstkill, g_lowhp, g_boss_intro, g_ruizdown, g_shots, g_hits; static const char *g_msg = ""; static int g_msgcol; static int g_bannerT; static char g_banner[48];
 static int g_god, g_allkilled, mi_cur;
@@ -257,7 +258,7 @@ static void start_mission(int mi)
     p_burst = 0; p_burstcd = 0; p_heat = 0; p_over = 0; p_zoom = 0; p_block = 0; g_hitmark = 0; g_comboT = 0; g_combohits = 0; g_blockT = 0; g_feedn = 0; memset(pj, 0, sizeof pj); memset(g_feed, 0, sizeof g_feed); g_feedT[0] = g_feedT[1] = 0;
     memset(p_mag, 0, sizeof p_mag); memset(p_res, 0, sizeof p_res); p_reload = 0; p_firecd = 0; p_sprint = 0; p_sprintcd = 0; p_intel = 0; p_kills = 0; p_mt = 0; p_cw = 0; p_combo = 0; p_hurt = 0; p_flash = 0; p_dead = 0; p_dryload = 0;
     g_ticks = 0; g_area = -1; g_msgt = 0; g_done = 0; g_doneT = 0; g_firstkill = 0; g_lowhp = 0; g_boss_intro = 0; g_ruizdown = 0; g_shots = 0; g_hits = 0; g_allkilled = 0; obj_active = 0; g_bannerT = 0;
-    p_exec = 0; p_execT = 0; p_execI = -1; p_execYaw = 0;
+    p_exec = 0; p_execT = 0; p_execI = -1; p_execK = EXEC_STAND; p_execYaw = 0;
     for (int a2 = 0; a2 < ASH_N; a2++) ash_reset(a2, 1);
     exit_x = (N - 2.5f) * CELL; exit_z = (N - 2.5f) * CELL;
     for (int k = 0; k < 2; k++) { al[k].x = p_x - 1.2f - k * 1.0f; al[k].z = p_z + 0.6f - k * 1.4f; al[k].yaw = 0.78f; al[k].hp = 60; al[k].st = 0; al[k].t = 0; al[k].cd = 10 + k * 5; al[k].rev = 0; al[k].who = C_RUIZ + k; al[k].ph = 0; al[k].walk = 0; al[k].pose = 0; }
@@ -566,17 +567,41 @@ static int exec_target(void)
     }
     return best;
 }
+static const char *exec_name(int k)
+{
+    return k == EXEC_AIR ? "AIR CATCH" : k == EXEC_GROUND ? "GROUND FINISH" : k == EXEC_WALL ? "WALL SLAM" : "EXECUTION";
+}
+static int exec_bonus(int k)
+{
+    return k == EXEC_AIR ? EXEC_SCORE_AIR : k == EXEC_GROUND ? EXEC_SCORE_GROUND : k == EXEC_WALL ? EXEC_SCORE_WALL : EXEC_SCORE;
+}
+/* which finish this man has earned: airborne first, then already down, then a wall in front of him */
+static int exec_kind(int i)
+{
+    En *e = &en[i];
+    if (EXEC_ALLOW_AIR && e->st == ES_AIR) return EXEC_AIR;
+    if (EXEC_ALLOW_GROUND && e->st == ES_DOWN) return EXEC_GROUND;
+    if (EXEC_ALLOW_WALL)
+    {
+        float fx = f_sin(e->yaw), fz = f_cos(e->yaw);   /* the way he is facing: Bmac is behind him */
+        if (ray_wall(e->x, e->z, fx, fz, EXEC_WALL_DIST) < EXEC_WALL_DIST || hit_walls(e->x + fx * 0.9f, e->z + fz * 0.9f, 0.4f)) return EXEC_WALL;
+    }
+    return EXEC_STAND;
+}
 static void start_exec(int i)
 {
     En *e = &en[i];
+    p_execK = exec_kind(i);                       /* before he is put down, so the setup is not lost */
     p_exec = EXEC_TICKS; p_execT = 0; p_execI = i; p_execYaw = e->yaw;
     p_mt = 0; p_mhit = 0; p_combo = 0; p_cw = 0;
     e->st = ES_DOWN; e->t = EXEC_TICKS + 30; e->tele = 0;
     /* Bmac steps in behind him, so the camera finds the two of them already locked together */
     float bx = e->x - f_sin(e->yaw) * 1.05f, bz = e->z - f_cos(e->yaw) * 1.05f;
     if (!hit_walls(bx, bz, P_RADIUS)) { p_x = bx; p_z = bz; }
-    p_yaw = e->yaw; p_walk = 0;
-    snprintf(g_banner, sizeof g_banner, "EXECUTION"); g_bannerT = EXEC_TICKS + 40;
+    if (p_execK == EXEC_AIR) { e->y = f_max(e->y, 0.9f); e->vy = 0; }
+    if (p_execK == EXEC_GROUND) e->fall = 1.45f;
+    p_yaw = p_execK == EXEC_GROUND ? f_wrap(e->yaw + 3.14f) : e->yaw; p_walk = 0;
+    snprintf(g_banner, sizeof g_banner, "%s", exec_name(p_execK)); g_bannerT = EXEC_TICKS + 40;
     h_blip(150, 1); noise_alert(p_x, p_z, 10.0f);
 }
 static void exec_update(void)
@@ -585,14 +610,20 @@ static void exec_update(void)
     En *e = &en[p_execI]; p_execT++;
     if (e->st != ES_DEAD)
     {
-        p_yaw = f_wrap(p_yaw + f_wrap(e->yaw - p_yaw) * 0.25f);
+        /* each setup runs its own little piece of business before the blow */
+        if (p_execK == EXEC_AIR) { e->st = ES_AIR; if (p_execT < EXEC_TICKS / 2) { e->y = f_max(e->y, 0.55f + 0.35f * ((float)p_execT / (EXEC_TICKS / 2))); e->vy = 0; e->fall = 0.75f; } }
+        else if (p_execK == EXEC_GROUND) { e->st = ES_DOWN; e->fall = 1.45f; p_yaw = f_wrap(p_yaw + f_wrap(e->yaw + 3.14f - p_yaw) * 0.2f); }
+        else p_yaw = f_wrap(p_yaw + f_wrap(e->yaw - p_yaw) * 0.25f);
         if (p_execT == EXEC_TICKS / 2)
         {
             /* the blow lands: sword or fists, it is a finish either way */
             float mult = p_wep == W_SWORD ? SWORD_MULT : 1.0f;
+            if (p_execK == EXEC_AIR) { e->y = 0; e->vy = 0; e->st = ES_DOWN; e->fall = 1.45f; sparks(e->x, 0.15f, e->z, 16, 22, 5, 5); }
+            else if (p_execK == EXEC_WALL) { float fx = f_sin(e->yaw), fz = f_cos(e->yaw); sparks(e->x + fx * 0.7f, 1.1f, e->z + fz * 0.7f, 14, 30, 6, 3); }
+            else if (p_execK == EXEC_GROUND) sparks(e->x, 0.35f, e->z, 12, 18, 5, 5);
             sparks(e->x, 1.15f, e->z, 10, 26, 4, 4);
             if (p_wep == W_SWORD) sparks(e->x, 1.3f, e->z, 5, 10, 30, 31);
-            hit_enemy(e, 999.0f * mult, 0, 0, 0, 0); p_score += EXEC_SCORE; g_hitmark = 14; h_shot(1);
+            hit_enemy(e, 999.0f * mult, 0, 0, 0, 0); p_score += exec_bonus(p_execK); g_hitmark = 14; h_shot(1);
         }
     }
 }
@@ -1398,10 +1429,15 @@ static void play_camera(int snap)
         /* the Tekken camera: a side angle on the two of them, drifting in as the blow lands */
         En *e = &en[p_execI];
         float mx = (p_x + e->x) * 0.5f, mz = (p_z + e->z) * 0.5f, a = (float)p_execT / (float)EXEC_TICKS;
-        float side = 1.15f + a * 0.85f, up = 1.70f + a * 0.30f;
+        /* the lens differs by setup: close and level for the wall, high and steep over a man on the floor, low
+         * and rising for the catch, and the drifting side angle for the silent drop */
+        float side = 1.15f + a * 0.85f, up = 1.70f + a * 0.30f, look = 0.25f;
+        if (p_execK == EXEC_WALL) { side = 0.95f + a * 0.5f; up = 1.45f + a * 0.2f; look = 0.55f; }
+        else if (p_execK == EXEC_GROUND) { side = 1.45f + a * 0.55f; up = 2.45f + a * 0.1f; look = 1.35f; }
+        else if (p_execK == EXEC_AIR) { side = 1.55f + a * 0.9f; up = 1.0f + a * 0.9f; look = -0.35f; }
         float px2 = mx + f_cos(p_execYaw) * side, pz2 = mz - f_sin(p_execYaw) * side;
         float dx = mx - px2, dz = mz - pz2, d = f_sqrt(dx * dx + dz * dz) + 0.001f;
-        float yaw2 = f_atan2(dx, dz), pitch2 = -f_atan2(0.25f, d);
+        float yaw2 = f_atan2(dx, dz), pitch2 = -f_atan2(look, d);
         cam_p = pitch2; cam_set(px2, up, pz2, yaw2, pitch2); return;
     }
     if (snap) cam_ys = p_yaw; cam_ys += f_wrap(p_yaw - cam_ys) * 0.3f;
@@ -1604,7 +1640,7 @@ static void hud(void)
     if (p_exec)
     {
         int bar = 26; rect(0, 0, SW, bar, RGB15(0, 0, 0)); rect(0, SH - bar, SW, bar, RGB15(0, 0, 0));
-        txt_c(SW / 2, 8, "EXECUTION", C_RED, 1);
+        txt_c(SW / 2, 8, exec_name(p_execK), C_RED, 1);
         txt_c(SW / 2, SH - 19, p_wep == W_SWORD ? "ENERGY SWORD" : "FISTS", C_GRAY, 1);
         if (p_execI >= 0 && p_execI < nen) txt_c(SW / 2, SH - 11, ETYPES[en[p_execI].type].name, C_GRAY, 1);
         return;
@@ -1735,7 +1771,8 @@ static void draw_movebook(int y)
     }
     txt(14, y + 154, "h HIGH  m MID  l LOW  t THROW  - NONE", C_GRAY, 1);
     txt(14, y + 166, "ANY LIMB ON A LAUNCHED MAN JUGGLES HIM", C_GRAY, 1);
-    txt(14, y + 178, "1+2 BEHIND OR OVER A DOWNED MAN: EXECUTION", C_YEL, 1);
+    txt(14, y + 178, "1+2 FROM BEHIND: WALL SLAM / EXECUTION", C_YEL, 1);
+    txt(14, y + 186, "1+2 OVER A DOWNED MAN OR AN AIRBORNE ONE: FINISH", C_YEL, 1);
 }
 static void screen_draw(void)
 {

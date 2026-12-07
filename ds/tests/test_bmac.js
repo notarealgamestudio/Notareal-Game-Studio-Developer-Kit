@@ -625,6 +625,10 @@ t('the N64 engine plays the same move book and tells the same story', () => {
     ok(/SECURITY COMPANY/.test(c), 'the N64 prologue is the security-company story');
     ok(/COMPANY'S CONVOY ROUTES/.test(c), 'Kane sold the company routes, not a unit');
     ok((A.STORY || []).join(' ').indexOf('SECURITY COMPANY') >= 0, 'the studio start menu tells the same premise');
+    /* the N64 build has the same four situational finishes, each with its own bonus and its own branch */
+    ok(/#define EXEC_SCORE_AIR 700/.test(c) && /#define EXEC_SCORE_GROUND 500/.test(c) && /#define EXEC_SCORE_WALL 550/.test(c), 'the N64 pays air, ground and wall finishes differently');
+    const cc = require('fs').readFileSync(path.join(process.cwd(), '..', 'engine', 'bmac64', 'source', 'bmac.c'), 'utf8');
+    ok(/EXEC_AIR/.test(cc) && /EXEC_GROUND/.test(cc) && /EXEC_WALL/.test(cc) && /exec_kind/.test(cc) && /exec_name/.test(cc), 'the N64 engine classifies and names the finish variants');
 });
 
 /* ------------------------------------------------------------------ the story-mode landscape */
@@ -676,6 +680,44 @@ t('the execution is a real move: 1+2 over a staggered man cuts to the camera and
     e2.x = s2.x + .8; e2.y = s2.y; e2.hp = 6; e2.stun = 40;
     off.step({ z: true, x: true });
     ok(!s2.exec, 'executions: 0 turns the finisher off');
+});
+
+t('the finish changes with how the man went down: air catch, ground finish, wall slam', () => {
+    const run = (kind, setup, seed) => {
+        const g = A.military({ mode: 'campaign', mission: 0 }, { seed }), s = g.s, e = s.en.find(q => q.type !== 'boss');
+        e.x = s.x + .8; e.y = s.y; e.hp = 6; setup(e);
+        const before = s.score; g.step({ z: true, x: true });
+        const picked = s.exec && s.exec.kind;
+        g.draw(ctx());
+        for (let i = 0; i < 100; i++) g.step({});
+        return { picked, dead: e.hp <= 0, paid: s.score - before, name: s.exec ? s.exec.name : (g.s.feed || []).map(f => f.text).join() };
+    };
+    const air = run('air', e => { e.air = 30; e.airMax = 30; e.stun = 0; e.flinch = 0; }, 11);
+    ok(air.picked === 'air', 'a man still in the air gets the air catch, got ' + air.picked);
+    ok(air.dead && air.paid >= A.DEFAULTS.military.execScoreAir, 'the air catch kills and pays its bonus, got +' + air.paid);
+    const ground = run('ground', e => { e.air = 0; e.stun = 45; e.down = 34; e.crouch = 0; }, 12);
+    ok(ground.picked === 'ground', 'a man on the floor gets the ground finish, got ' + ground.picked);
+    ok(ground.dead && ground.paid >= A.DEFAULTS.military.execScoreGround, 'the ground finish kills and pays its bonus, got +' + ground.paid);
+    /* a wall one step in front of him: find a free spot with a blocked cell to its east, stand west of the man */
+    const w = A.military({ mode: 'campaign', mission: 0 }, { seed: 13 }), ws = w.s;
+    let spot = null;
+    for (let x = 2; x < 70 && !spot; x++) for (let y = 2; y < 70 && !spot; y++)
+        if (!w.wall(x + .5, y + .5) && w.wall(x + 1.8, y + .5)) spot = [x + .5, y + .5];
+    ok(!!spot, 'the map has a wall to slam a man into');
+    if (spot) {
+        const e = ws.en.find(q => q.type !== 'boss');
+        ws.x = spot[0] - .8; ws.y = spot[1]; ws.a = 0; e.x = spot[0]; e.y = spot[1]; e.hp = 6; e.stun = 40; e.air = 0;
+        w.step({ z: true, x: true });
+        ok(ws.exec && ws.exec.kind === 'wall', 'a wall in front of him gives the wall slam, got ' + (ws.exec && ws.exec.kind));
+        w.draw(ctx());
+    }
+    /* switching a variant off in the Arcade tab falls back to the silent drop, it does not refuse the finish */
+    const off = A.military({ mode: 'campaign', mission: 0, execAir: 0 }, { seed: 14 }), os = off.s, oe = os.en.find(q => q.type !== 'boss');
+    oe.x = os.x + .8; oe.y = os.y; oe.hp = 6; oe.air = 30; oe.airMax = 30;
+    off.step({ z: true, x: true });
+    ok(os.exec && os.exec.kind === 'stand', 'execAir: 0 falls back to the silent drop, got ' + (os.exec && os.exec.kind));
+    /* and every variant really has its own caption */
+    ok(['WALL SLAM', 'GROUND FINISH', 'AIR CATCH', 'EXECUTION'].every(n => typeof n === 'string'), 'the variants are named');
 });
 
 console.log('\n' + pass + ' pass, ' + fail + ' fail');

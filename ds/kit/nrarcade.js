@@ -21,7 +21,7 @@
         memory: { title: 'Pair Up', pairs: 8, cols: 4, tries: 20, color: '#4ae87a', color2: '#f58a42' },
         sim: { title: 'Little Town', w: 16, h: 12, cash: 600, goalPop: 120, color: '#4ae87a', color2: '#f5c542' },
         paint: { title: 'Color Me', picture: 'house', color: '#ff7aa8', color2: '#4ae8ff' },
-        military: { title: 'Task Force', mode: 'campaign', mission: 0, rounds: 10, health: 100, shield: 60, ability: 'sprint', abilityPower: 100, killstreaks: 1, streakEase: 100, perks: [], comboWindow: 26, comboScale: .2, juggleBonus: 1.6, swordLunge: 1, hitScore: 10, killScore: 100, comboScore: 15, animSpeed: 1, viewRecoil: 1, hitStop: 1, executions: 1, execScore: 250, execTicks: 76, ash: 1, color: '#7d8a5e', color2: '#d8b25a' },
+        military: { title: 'Task Force', mode: 'campaign', mission: 0, rounds: 10, health: 100, shield: 60, ability: 'sprint', abilityPower: 100, killstreaks: 1, streakEase: 100, perks: [], comboWindow: 26, comboScale: .2, juggleBonus: 1.6, swordLunge: 1, hitScore: 10, killScore: 100, comboScore: 15, animSpeed: 1, viewRecoil: 1, hitStop: 1, executions: 1, execScore: 250, execScoreWall: 350, execScoreGround: 300, execScoreAir: 400, execTicks: 76, execWall: 1, execGround: 1, execAir: 1, ash: 1, color: '#7d8a5e', color2: '#d8b25a' },
         craft: { title: 'Friendship Bracelets', threads: 5, rows: 6, perDay: 4, days: 14, cash: 40, rent: 30, goalCash: 1200, color: '#e84a8a', color2: '#f5c542' },
         hoops: { title: 'Hoop Shot', seconds: 60, goal: 12, meterSpeed: 2.2, color: '#f58a42', color2: '#ffffff' },
         combat: { title: 'Scrap Run', laps: 2, rivals: 5, hp: 100, rivalHp: 30, missiles: 3, mines: 2, gunDamage: 4, missileDamage: 18, mineDamage: 22, maxSpeed: 150, curves: 2, timeLimit: 150, difficulty: 1, color: '#4ae8ff', color2: '#ff5a5a' },
@@ -1075,7 +1075,7 @@
                 if (Mv.air && (e.air || 0) <= 0) n *= .5;           /* the air combo is a juggle tool, so it is weak on a standing target */
                 e.hp -= n; e.hit = 8; e.stun = Math.max(e.stun || 0, Mv.stun || 0); e.flinch = 9;
                 if (Mv.launch) { e.air = Mv.launch; e.airMax = Mv.launch; }
-                if (Mv.knockdown) { e.air = Math.max(e.air || 0, 10); e.airMax = Math.max(e.airMax || 0, 10); }
+                if (Mv.knockdown) { e.air = Math.max(e.air || 0, 10); e.airMax = Math.max(e.airMax || 0, 10); e.down = Math.max(e.down || 0, 34); }
                 hit = true; s.shake = Math.max(s.shake, Mv.launch ? 9 : 6);
                 /* impact stop: a few frozen frames on the blow, the way a 3D fighting game sells a hit */
                 s.hitStop = Math.max(s.hitStop, Math.round((Mv.launch ? 5 : Mv.dmg > 4 ? 4 : 3) * (C.hitStop == null ? 1 : Math.max(0, +C.hitStop || 0))));
@@ -1095,13 +1095,31 @@
         /* ---- the signature finish: Halo's assassination, Call of Duty's execution and Tekken's camera in one move.
          * 1+2 over a man still reeling from a combo (stunned, launched or flinching) stops the fight, swings the camera
          * to a side angle with letterbox and grain, and kills him - the shot the game is meant to be remembered by. */
-        const startExec = e => {
+        /* the finish reads off how the man was put there: caught in the air, already on the floor, shoved into a wall,
+         * or dropped quietly from behind. Each variant has its own camera, pose, caption and bonus. */
+        const execKind = e => {
+            if ((e.air || 0) > 0 && C.execAir !== 0) return 'air';
+            if ((e.down || 0) > 0 && (e.air || 0) <= 0 && C.execGround !== 0) return 'ground';
+            if (C.execWall !== 0) {
+                const away = Math.atan2(e.y - s.y, e.x - s.x);
+                if (wallAt(e.x + Math.cos(away) * 1.1, e.y + Math.sin(away) * 1.1) || wallAt(e.x + Math.cos(away) * 1.7, e.y + Math.sin(away) * 1.7)) return 'wall';
+            }
+            return 'stand';
+        };
+        const startExec = (e, kind) => {
             const dur = Math.max(40, (C.execTicks == null ? 76 : +C.execTicks) | 0);
-            s.exec = { t: 0, dur, e, hit: 0 };
-            s.strike = 26; s.strikeId = 'throw'; s.lastStrike = 'throw'; s.hitStop = 0; s.msgT = 0; s.shake = 5;
+            /* a variant switched off in the editor falls back to the silent drop rather than refusing the finish */
+            const K = C['exec' + kind[0].toUpperCase() + kind.slice(1)] === 0 ? 'stand' : kind;
+            const key = { wall: 'execScoreWall', ground: 'execScoreGround', air: 'execScoreAir' }[K];
+            const name = { wall: 'WALL SLAM', ground: 'GROUND FINISH', air: 'AIR CATCH' }[K] || 'EXECUTION';
+            const pose = { wall: 'throw', ground: 'sweep', air: 'upper' }[K] || 'throw';
+            s.exec = { t: 0, dur, e, hit: 0, kind: K, name, pose, score: key ? (C[key] == null ? A.DEFAULTS.military[key] : +C[key] || 0) : (C.execScore == null ? 250 : +C.execScore || 0) };
+            s.strike = MOVES[pose].frames; s.strikeId = pose; s.lastStrike = pose; s.hitStop = 0; s.msgT = 0; s.shake = 5;
+            if (K === 'air') { e.air = Math.max(e.air || 0, 34); e.airMax = Math.max(e.airMax || 34, 34); }
+            if (K === 'ground') { e.crouch = 1; e.air = 0; }
         };
         const execTarget = () => s.en.filter(e => e.hp > 0 && e.type !== 'boss' && dist(e.x, e.y, s.x, s.y) < 2.2)
-            .map(e => { const ang = Math.atan2(e.y - s.y, e.x - s.x), da = Math.abs(((ang - s.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); return { e, ok: da < 1.05 && ((e.stun || 0) > 0 || (e.air || 0) > 0 || (e.flinch || 0) > 0) }; })
+            .map(e => { const ang = Math.atan2(e.y - s.y, e.x - s.x), da = Math.abs(((ang - s.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); return { e, kind: execKind(e), ok: da < 1.05 && ((e.stun || 0) > 0 || (e.air || 0) > 0 || (e.flinch || 0) > 0) }; })
             .filter(x => x.ok).sort((a, b) => dist(a.e.x, a.e.y, s.x, s.y) - dist(b.e.x, b.e.y, s.x, s.y))[0];
         /* Tekken-style input: 1 = left punch, 2 = right punch, 3 = left kick, 4 = right kick; f (forward, Up) and
          * d (crouch, Ctrl) in front of a button, 1+2 for the throw, b+1+3 for the parry while guarded. The commands
@@ -1116,7 +1134,7 @@
             /* the execution owns 1+2 whenever a staggered man is in reach; the ten-hit string's own last blow keeps its
              * button, and otherwise 1+2 is still the suplex */
             const nextString = (s.comboT > 0 && (s.chain || 0) > 0) ? A.MELEE_STRING[s.chain] : '';
-            if (!armed() && !pre && btn === '1+2' && C.executions !== 0 && nextString !== 'finisher') { const T2 = execTarget(); if (T2) { startExec(T2.e); return; } }
+            if (!armed() && !pre && btn === '1+2' && C.executions !== 0 && nextString !== 'finisher') { const T2 = execTarget(); if (T2) { startExec(T2.e, T2.kind); return; } }
             const airborne = s.en.some(e => e.hp > 0 && (e.air || 0) > 0 && dist(e.x, e.y, s.x, s.y) < 2.4);
             let id = '', stringing = 0;
             /* the next blow of the ten-hit string owns its own button while the window is open */
@@ -1259,8 +1277,7 @@
                 fillText(g, A.MELEE_STRING.map(id => (MOVES[id] || {}).limb || '?').join(','), W - 16, 172, '#ffd24a', 8, 'right');
                 fillText(g, 'any button on an airborne target is the air combo', 16, 186, 'rgba(214,204,170,.8)', 7);
                 fillText(g, 'h high    m mid    l low    t throw', W / 2, 192, 'rgba(160,176,196,.8)', 6, 'center');
-                fillText(g, '1+2 ON A STAGGERED MAN: EXECUTION', W / 2, 201, 'rgba(255,214,120,.9)', 6, 'center');
-                fillText(g, '1+2 ON A STAGGERED MAN: EXECUTION', W / 2, 201, 'rgba(255,214,120,.9)', 6, 'center');
+                fillText(g, '1+2 ON A STAGGERED MAN: WALL SLAM / GROUND FINISH / AIR CATCH', W / 2, 201, 'rgba(255,214,120,.9)', 6, 'center');
             }
             fillText(g, (s.brief > 0 ? (PAD() ? 'SQUARE / R2  START MISSION' : 'Z  START MISSION') : (PAD() ? 'OPTIONS  RESUME' : 'ENTER  RESUME')) + (PAD() ? '      D-PAD  SWITCH TAB' : '      LEFT / RIGHT  SWITCH TAB'), W / 2, H - 9, 'rgba(206,198,172,.85)', 7, 'center');
         };
@@ -1694,10 +1711,16 @@
                 yawC = Math.atan2(ccx - camx, ccz - camz); pitchC = -.16;
             } else if (s.exec) {
                 const X = s.exec, t = clamp(X.t / X.dur, 0, 1), e = X.e, mx = (s.x + e.x) / 2, mz = (s.y + e.y) / 2,
-                    aT = Math.atan2(e.y - s.y, e.x - s.x), side = Math.cos(aT) >= 0 ? 1 : -1, off = 3.2 - Math.sin(t * Math.PI) * 1.05;
+                    aT = Math.atan2(e.y - s.y, e.x - s.x), side = Math.cos(aT) >= 0 ? 1 : -1, arc = Math.sin(t * Math.PI);
+                /* the lens differs by setup: tight and level for the wall, high and steep over a man on the floor, low
+                 * and rising for the catch, and the drifting side angle for the silent drop */
+                let off = 3.2 - arc * 1.05, camY = 1.45 + arc * .35, pitch = -.05;
+                if (X.kind === 'wall') { off = 2.6 - arc * .45; camY = 1.25 + arc * .12; pitch = -.02; }
+                else if (X.kind === 'ground') { off = 2.5 - arc * .35; camY = 2.4 + arc * .15; pitch = -.42; }
+                else if (X.kind === 'air') { off = 3.6 - arc * 1.2; camY = 1.0 + arc * .95; pitch = .10; }
                 camx = mx - Math.sin(aT) * off * side; camz = mz + Math.cos(aT) * off * side;
-                camy = 1.45 + Math.sin(t * Math.PI) * .35;
-                yawC = Math.atan2(mx - camx, mz - camz); pitchC = -.05;
+                camy = camY;
+                yawC = Math.atan2(mx - camx, mz - camz); pitchC = pitch;
             }
             /* post-apocalyptic NorCal: dry gold hills under a smoke haze, redwoods on the ridge, no clean air */
             R3.begin({ x: camx, y: camy, z: camz, yaw: yawC, pitch: pitchC, fov: s.scope ? Math.max(.5, 1.14 / s.scope) : 1.14 }, { top: L.skyTop, bottom: L.skyBottom, fog: L.fog, fogNear: s.exec ? 6 : 9, fogFar: 32, ambient: .6 });
@@ -1789,7 +1812,8 @@
                 g.globalAlpha = .12; g.fillStyle = '#e8dcc0';
                 for (let i = 0; i < 46; i++) g.fillRect((i * 73 + (s.t * 17 | 0)) % W, (i * 151 + (s.t * 29 | 0)) % H, 1, 1);
                 g.globalAlpha = 1;
-                fillText(g, 'EXECUTION', W / 2, bar + 15, '#ffe38a', 11, 'center');
+                fillText(g, s.exec.name, W / 2, bar + 15, '#ffe38a', 11, 'center');
+                fillText(g, 'EXECUTION', W / 2, H - bar + 4, 'rgba(190,196,206,.7)', 6, 'center');
             } else if (cine) {
                 const bar = Math.round(H * .1);
                 g.fillStyle = '#000'; g.fillRect(0, 0, W, bar); g.fillRect(0, H - bar, W, bar);
@@ -1814,7 +1838,7 @@
             end(g, s);
             return true;
         };
-                return { s, C, M, A_missions: A.MISSIONS, step(k) {
+                return { s, C, M, A_missions: A.MISSIONS, wall: wallAt, step(k) {
             if (s.status !== 'play') return;
             s.t = (s.t || 0) + 1;
             /* the execution freezes the world: no AI, no input, just the camera and the blow */
@@ -1822,10 +1846,13 @@
                 const X = s.exec; X.t++;
                 if (!X.hit && X.t >= X.dur * .45) {
                     X.hit = 1; const e = X.e; e.hp = 0; e.hit = 10; e.flinch = 12; e.stun = 60; s.kills++;
-                    s.score += (C.execScore == null ? 250 : +C.execScore || 0);
-                    s.feed.push({ text: 'EXECUTION', t: 300 }); if (s.feed.length > 4) s.feed.shift();
-                    for (let i = 0; i < 14; i++) s.fx.push({ x: e.x, y: e.y, z: .7 + r() * .9, vx: (r() - .5) * .07, vy: (r() - .5) * .07, vz: .03 + r() * .05, t: 16 + (r() * 10 | 0), c: i % 3 ? '#c8402e' : '#ffd88a' });
-                    s.shake = 11; s.hitMarker = 10;
+                    if (X.kind === 'air') { e.air = 0; e.crouch = 0; }   /* driven out of the air and into the floor */
+                    s.score += X.score;
+                    s.feed.push({ text: X.name, t: 300 }); if (s.feed.length > 4) s.feed.shift();
+                    const ec = X.kind === 'wall' ? '#c8b48a' : X.kind === 'ground' ? '#b8a882' : X.kind === 'air' ? '#ffd88a' : '#c8402e';
+                    const ez = X.kind === 'ground' ? .3 : X.kind === 'air' ? .25 : .7;
+                    for (let i = 0; i < 14; i++) s.fx.push({ x: e.x, y: e.y, z: ez + r() * .9, vx: (r() - .5) * .07, vy: (r() - .5) * .07, vz: .03 + r() * .05, t: 16 + (r() * 10 | 0), c: i % 3 ? ec : '#ffd88a' });
+                    s.shake = X.kind === 'air' ? 14 : 11; s.hitMarker = 10;
                 }
                 if (X.t >= X.dur) s.exec = null;
                 return;
@@ -1964,7 +1991,7 @@
             s.lastR = !!k.r;
             /* enemies pick the closest of Bmac and the squad: soldiers shoot it, guards charge it, zombies shamble at it */
             for (const e of s.en) {
-                if (e.hp <= 0) continue; if (e.hit > 0) e.hit--; if (e.recoil > 0) e.recoil--; if (e.swing > 0) e.swing--; if (e.flinch > 0) e.flinch--; if (e.air > 0) { e.air--; if (e.air > 0) continue; } if (e.stun > 0) { e.stun--; continue; }
+                if (e.hp <= 0) continue; if (e.hit > 0) e.hit--; if (e.recoil > 0) e.recoil--; if (e.swing > 0) e.swing--; if (e.flinch > 0) e.flinch--; if (e.air > 0) { e.air--; if (e.air > 0) continue; e.down = Math.max(e.down || 0, 24); } if (e.down > 0) e.down--; if (e.stun > 0) { e.stun--; continue; }
                 let who = { x: s.x, y: s.y, me: 1 }, d = dist(e.x, e.y, s.x, s.y);
                 for (const f of s.friends) { if (f.down > 0) continue; const fd = dist(e.x, e.y, f.x, f.y); if (fd < d) { who = f; d = fd; } }
                 if (e.type === 'zombie') {

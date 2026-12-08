@@ -1124,3 +1124,6 @@ async function exportMini(imgs) {
     download(nm + '.' + ext, rom, 'application/octet-stream');
     buildMsg(`Done! <b>${P.meta.title || 'game'}.${ext}</b> downloaded (${Math.round(res.stats.bytes / 1024)} KB of ${Math.round(res.stats.capacity / 1024)} KB game data, ${res.stats.levels} levels).<br>Plays in any ${NRMini.CON[c === 'gbc' ? 'gb' : c].name} emulator or on a flash cart.` + (c === 'psx' ? '<br>PlayStation: this is a PS-EXE (load it in DuckStation / PCSX or a PS1 loader; burning a disc needs the SDK image tool).' : '') + (res.warnings.length ? '<br><br>⚠️ ' + res.warnings.join('<br>⚠️ ') : ''), 'Built ' + (P.meta.title || 'game') + '.' + ext + ' (' + res.stats.levels + ' levels).');
 }
+
+/* the header shows the real studio version, not a hard-coded label */
+(function () { const s = () => { const e = document.getElementById("verlabel"); if (e && typeof NR_VERSION !== "undefined") { e.textContent = "v" + NR_VERSION; e.title = "built " + (typeof NR_BUILD !== "undefined" ? NR_BUILD : ""); } }; if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", s); else s(); })();

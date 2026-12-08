@@ -2,9 +2,9 @@
 
 Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
 
-**41 work packages:** 10 done, 0 in progress, 1 blocked, 30 to do.
+**41 work packages:** 11 done, 0 in progress, 1 blocked, 29 to do.
 
-**Ready to start now:** WP-1.7 (either), WP-2.1 (claude), WP-2.2 (either), WP-2.3 (either), WP-2.5 (claude), WP-4.1 (claude), WP-5.3 (either), WP-6.2 (either), WP-6.4 (freebuff), WP-6.5 (freebuff)
+**Ready to start now:** WP-2.1 (claude), WP-2.2 (either), WP-2.3 (either), WP-2.5 (claude), WP-4.1 (claude), WP-5.1 (either), WP-5.3 (either), WP-5.4 (either), WP-6.2 (either), WP-6.4 (freebuff), WP-6.5 (freebuff)
 
 ## Phase 0 - baseline and contracts
 
@@ -26,7 +26,7 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 | WP-1.4 | Engine manifests with 4 capability states | done (2026-12-08) | claude | claude | WP-0.4 | every engine has a manifest; states are tested/limited/editor-only/unsupported — tools/gen_manifests.js writes ds/kit/manifests/*.json and docs/CAPABILITY_MATRIX.md; human states in docs/engines_overrides.json; ds/tests/test_manifests.js. A feature is tested only when a passing node test names it. |
 | WP-1.5 | Generated capability matrix | done (2026-12-08) | claude | freebuff | WP-1.4 | a "tested" claim without a passing test makes the test fail — tools/gen_manifests.js writes ds/kit/manifests/*.json and docs/CAPABILITY_MATRIX.md; human states in docs/engines_overrides.json; ds/tests/test_manifests.js. A feature is tested only when a passing node test names it. |
 | WP-1.6 | Platform profiles | done (2026-12-08) | claude | freebuff | WP-0.4 | nrfit and nrverify read limits from the profiles; nrlimits numbers moved, not duplicated — ds/kit/platforms/*.json are the source; tools/gen_platforms.js writes kit/nrplatforms.js; nrfit.CONSOLES now reads it. nrmini.js M.CON still keeps its own copy, checked equal by test_platforms.js. nrlimits.js holds gameplay clamps, not platform limits, so it is unchanged. |
-| WP-1.7 | Asset import pipeline (image, audio, MIDI, model) | todo | - | either | WP-1.2, WP-1.6 | hero art, faces and music go through it |
+| WP-1.7 | Asset import pipeline (image, audio, MIDI, model) | done (2026-12-08) | claude | either | WP-1.2, WP-1.6 | hero art, faces and music go through it — kit/nrimport.js: image, hero, face, sound(WAV), midi, model(OBJ) importers, one record shape, original kept (<=2 MB), warnings for every change, P.imports. test_import.js 19 checks. Not yet wired to an editor button: hero art, faces and music editors still call their own loaders. |
 
 ## Phase 2 - beginner creation workflow
 

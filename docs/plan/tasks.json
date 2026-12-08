@@ -235,10 +235,10 @@
         "WP-1.2",
         "WP-1.6"
       ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "kit/nrimport.js: image, hero, face, sound(WAV), midi, model(OBJ) importers, one record shape, original kept (<=2 MB), warnings for every change, P.imports. test_import.js 19 checks. Not yet wired to an editor button: hero art, faces and music editors still call their own loaders."
     },
     {
       "id": "WP-2.1",

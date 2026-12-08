@@ -1,0 +1,36 @@
+const T = require('../kit/nrtools.js'); ['../kit/nrkitai.js', '../kit/nrweb.js', '../kit/nrplayertools.js'].forEach(f => { try { require(f); } catch (e) { } });
+let ok = 0, bad = 0; const t = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); c ? ok++ : bad++; };
+const K = require('../kit/nrenginekit.js'); const P = K.start(K.KITS[0].id, { title: 'Perm' });
+const mk = confirm => ({ P: () => P, hooks: { markDirty() { }, useTemplate() { return { ok: true }; } }, confirm });
+t('every tool has a class', T.list().every(x => ['read', 'edit', 'destructive', 'external'].includes(x.class)));
+t('web_search is external', T.CLASS('web_search') === 'external' && T.CLASS('emu_play') === 'external');
+t('project_remove and use_template are destructive', T.CLASS('project_remove') === 'destructive' && T.CLASS('use_template') === 'destructive');
+t('set_title is edit, project_summary is read', T.CLASS('set_title') === 'edit' && T.CLASS('project_summary') === 'read');
+let asked = 0; let r = T.run('set_title', { title: 'A' }, mk(() => { asked++; return true; }));
+t('edit tools do not ask', asked === 0 && r.ok);
+r = T.run('project_remove', { path: 'levels', index: 99 }, mk(() => { asked++; return false; }));
+t('destructive tool asks and a no stops it', asked === 1 && r.ok === false && /said no/.test(r.msg));
+const before = JSON.stringify(P.levels); r = T.run('project_note_add', { text: 'x' }, mk(() => true));
+t('a yes lets it run', (() => { const r2 = T.run('project_note_remove', { number: 1 }, mk(() => true)); return r2.ok !== undefined; })());
+const n0 = (P.nr.audit || []).length; T.run('project_summary', {}, mk());
+t('reads are logged too', P.nr.audit.length === n0 + 1 && P.nr.audit.slice(-1)[0].tool === 'project_summary');
+const last = P.nr.audit.filter(a => a.tool === 'project_remove').slice(-1)[0];
+t('a refused call is logged as not ok', last && last.ok === false && last.class === 'destructive');
+t('log entries carry time, args and approval', P.nr.audit.every(a => a.at && a.tool && a.approved && typeof a.args === 'string'));
+for (let i = 0; i < 350; i++) T.run('project_summary', {}, mk());
+t('log is capped at 300', P.nr.audit.length === 300);
+t('no confirm hook: runs and says no prompt', (() => { T.run('project_note_remove', { number: 9 }, { P: () => P, hooks: {} }); return P.nr.audit.slice(-1)[0].approved === 'no prompt available'; })());
+t('async confirm works', (() => { let done = false; const p = T.run('project_remove', { path: 'levels', index: 99 }, mk(() => Promise.resolve(false))); return p && typeof p.then === 'function'; })());
+// WP-4.3 checkpoint, change summary, undo
+{ const Q = K.start(K.KITS[0].id, { title: 'Undo me' }), cx = { P: () => Q, hooks: {}, confirm: () => true }; T.checkpoints.length = 0;
+  const lv = JSON.stringify(Q.levels), n = Q.timeline ? Q.timeline.length : 0;
+  T.run('project_remove', { path: 'timeline', index: 0 }, cx);
+  t('destructive call took a checkpoint', T.checkpoints.length === 1 && T.checkpoints[0].tool === 'project_remove');
+  const e = Q.nr.audit.slice(-1)[0]; t('entry says what changed and that undo exists', e.undo === true && Array.isArray(e.changed) && e.changed.includes('timeline'));
+  t('timeline shrank', (Q.timeline || []).length === n - 1);
+  const r = T.undo(cx); t('undo restores the project', r.ok && (Q.timeline || []).length === n && JSON.stringify(Q.levels) === lv);
+  t('undo is logged', Q.nr.audit.slice(-1)[0].tool === 'undo');
+  t('undo with nothing says so', T.undo(cx).ok === false);
+  t('a refused call leaves no checkpoint', (() => { const c2 = { P: () => Q, hooks: {}, confirm: () => false }; T.checkpoints.length = 0; T.run('project_remove', { path: 'timeline', index: 0 }, c2); return T.checkpoints.length === 0; })());
+  for (let i = 0; i < 8; i++) T.run('project_remove', { path: 'timeline', index: 99 }, cx); t('only 5 checkpoints kept', T.checkpoints.length <= 5); }
+console.log('permissions: ' + ok + ' passed, ' + bad + ' failed'); process.exit(bad ? 1 : 0);

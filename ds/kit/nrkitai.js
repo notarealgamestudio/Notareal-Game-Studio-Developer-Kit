@@ -118,6 +118,7 @@
         const P = c.P(); if (!P) return no('No game open.'); try { const r = Mem().removeNote(P, (+a.number || 0) - 1); dirty(c); return ok('Removed the note: ' + r.text); } catch (e) { return no(e.message); }
     });
 
+    def('undo_last_change', 'Put the project back to how it was before the last broad or destructive change (up to 5 are kept while the studio is open). Say what is being undone first.', {}, (a, c) => Tools().undo(c));
     function fromBytes(u8) { if (isNode) return Buffer.from(u8).toString('base64'); let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
     A.ids = () => PUB.slice();
     if (typeof module !== 'undefined') module.exports = A; else root.NRKitAI = A;

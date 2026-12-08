@@ -480,10 +480,10 @@
    "depends": [
     "WP-4.1"
    ],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
+   "status": "done",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "nrtools.js: T.CLASS (read/edit/destructive/external), T.run asks via ctx.confirm for destructive and external, logs every call to P.nr.audit (300 kept); studio asks with a confirm box; log shown under the checklist. Without a confirm hook (tests, CLI) the tool runs and is logged \"no prompt available\". Test test_permissions.js."
   },
   {
    "id": "WP-4.3",
@@ -499,10 +499,10 @@
    "depends": [
     "WP-4.2"
    ],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
+   "status": "done",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "nrtools.js: checkpoint (last 5, in memory) before destructive and broad tools, audit entry lists changed top-level parts, T.undo and tool undo_last_change. Test test_permissions.js (21)."
   },
   {
    "id": "WP-4.4",

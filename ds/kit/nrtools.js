@@ -328,9 +328,36 @@
         const short = D.stages.filter(s => C.stageLength(s) < 2500).map(s => s.name);
         return ok(b.cars + ' cars, ' + b.stages + ' stages, two sections, ' + b.block.length + ' of ' + k + ' bytes (' + (fits ? 'fits' : 'TOO BIG, remove a stage or shorten a road') + ')' + (short.length ? '. Short stages (under 2,500 m): ' + short.join(', ') : '. Every stage is a real road.') + ' Run export_rom, or press Export in the Cruise tab, to write the .z64.', { cars: b.cars, stages: b.stages, bytes: b.block.length, window: k, fits, shortStages: short });
     } });
-    T.list = () => TOOLS.map(t => ({ id: t.id, about: t.about, args: t.args, permission: t.permission || 'workspace', output: t.output || '', group: t.group || 'studio' }));
+    T.list = () => TOOLS.map(t => ({ id: t.id, about: t.about, args: t.args, permission: t.permission || 'workspace', class: T.CLASS(t.id), output: t.output || '', group: t.group || 'studio' }));
     /* ctx.guard (optional, from nrtasks.js) can refuse a tool before it runs: guided mode, release approval. */
-    T.run = (id, args, ctx) => { const t = TOOLS.find(x => x.id === id); if (!t) return no('There is no tool called ' + id + '.'); try { const g = ctx && ctx.guard && ctx.guard(id, args || {}); if (g && g.ok === false) return g; const r = t.fn(args || {}, ctx); return r && typeof r.then === 'function' ? r.catch(e => no('Tool failed: ' + e.message)) : r; } catch (e) { return no('Tool failed: ' + e.message); } };
+    /* WP-4.2: every tool has a permission class. read = looks only; edit = changes the open game; destructive = removes or replaces work; external = runs a program, reaches the network or builds a release.
+       Destructive and external tools ask first (ctx.confirm, supplied by the studio); every call is logged in the project (P.nr.audit, newest last, 300 kept). */
+    T.DESTRUCTIVE = ['use_template', 'project_remove', 'project_note_remove', 'kit_timeline_rebuild', 'open_engine_kit', 'import_replace'];
+    T.CLASS = id => { const t = TOOLS.find(x => x.id === id); if (!t) return 'edit'; if (T.DESTRUCTIVE.includes(id)) return 'destructive'; const p = t.permission || 'workspace'; return p === 'read' ? 'read' : (p === 'command' || p === 'network' || p === 'release') ? 'external' : 'edit'; };
+    /* WP-4.3: before a destructive tool or a broad edit the whole project is copied (last 5 kept, in memory), and afterwards the entry says which top-level parts changed. T.undo puts the copy back. */
+    T.BROAD = ['caps_remix', 'caps_remix_level', 'hollow_world', 'town_world', 'kit_complete_plan', 'complete_plan', 'builder_make'];
+    T.CHECKPOINT_MAX = 5; T.checkpoints = [];
+    T.checkpoint = (ctx, tool) => { try { const P = ctx && ctx.P && ctx.P(); if (!P) return null; const cp = { at: new Date().toISOString(), tool, json: JSON.stringify(P) }; T.checkpoints.push(cp); if (T.checkpoints.length > T.CHECKPOINT_MAX) T.checkpoints.shift(); return cp; } catch (e) { return null; } };
+    T.diffKeys = (beforeJson, P) => { try { const a = JSON.parse(beforeJson), keys = new Set([...Object.keys(a), ...Object.keys(P)]), out = []; for (const k of keys) if (k !== 'nr' && JSON.stringify(a[k]) !== JSON.stringify(P[k])) out.push(k); return out; } catch (e) { return []; } };
+    T.undo = ctx => { const cp = T.checkpoints.pop(); if (!cp) return no('There is nothing to undo: no checkpoint was taken yet.'); const P = ctx && ctx.P && ctx.P(); if (!P) return no('No game open.'); const old = JSON.parse(cp.json), keep = P.nr && P.nr.audit;
+        if (ctx.hooks && ctx.hooks.setProject) ctx.hooks.setProject(old); else { for (const k of Object.keys(P)) delete P[k]; Object.assign(P, old); }
+        const Q = (ctx.P && ctx.P()) || P; if (Q) { Q.nr = Q.nr || { schema: 1 }; Q.nr.audit = (keep || Q.nr.audit || []).concat([{ at: new Date().toISOString(), tool: 'undo', class: 'edit', approved: 'not needed', args: cp.tool, ok: true, msg: 'Put back the project as it was before ' + cp.tool + ' (' + cp.at.slice(11, 19) + ').' }]).slice(-T.AUDIT_MAX); }
+        return ok('Undone: the project is back to how it was before "' + cp.tool + '".'); };
+    T.AUDIT_MAX = 300;
+    T.audit = (ctx, entry) => { try { const P = ctx && ctx.P && ctx.P(); if (!P) return; P.nr = P.nr || { schema: 1 }; const a = P.nr.audit = P.nr.audit || []; a.push(entry); if (a.length > T.AUDIT_MAX) a.splice(0, a.length - T.AUDIT_MAX); } catch (e) { } };
+    const brief = (x, n) => { let t; try { t = typeof x === 'string' ? x : JSON.stringify(x); } catch (e) { t = String(x); } return (t || '').slice(0, n); };
+    T.run = (id, args, ctx) => {
+        const t = TOOLS.find(x => x.id === id); if (!t) return no('There is no tool called ' + id + '.');
+        const cls = T.CLASS(id), at = new Date().toISOString(), wantCp = cls === 'destructive' || T.BROAD.includes(id); let cp = null; let approved = cls === 'read' || cls === 'edit' ? 'not needed' : 'no prompt available';
+        const done = r => { const fin = x => { const P = ctx && ctx.P && ctx.P(), failed = x && x.ok === false, ch = cp && P && !failed ? T.diffKeys(cp.json, P) : null; if (cp && failed) T.checkpoints.splice(T.checkpoints.indexOf(cp), 1); T.audit(ctx, { at, tool: id, class: cls, approved, args: brief(args || {}, 160), ok: !failed, msg: brief((x && x.msg) || '', 120), changed: ch || undefined, undo: cp && !failed ? true : undefined }); return x; }; return r && typeof r.then === 'function' ? r.then(fin, e => fin(no('Tool failed: ' + e.message))) : fin(r); };
+        if ((cls === 'destructive' || cls === 'external') && ctx && typeof ctx.confirm === 'function') {
+            let yes; try { yes = ctx.confirm({ tool: id, class: cls, about: t.about, args: args || {} }); } catch (e) { yes = false; }
+            if (yes && typeof yes.then === 'function') return yes.then(y => y ? run1(true) : done(no('You said no, so "' + id + '" was not run.')));
+            if (!yes) return done(no('You said no, so "' + id + '" was not run.')); approved = 'asked: yes';
+        }
+        return run1(false);
+        function run1(asked) { if (asked) approved = 'asked: yes'; if (wantCp) cp = T.checkpoint(ctx, id); try { const g = ctx && ctx.guard && ctx.guard(id, args || {}); if (g && g.ok === false) return done(g); const r = t.fn(args || {}, ctx); return done(r); } catch (e) { return done(no('Tool failed: ' + e.message)); } }
+    };
     /* keyword router: works with no AI at all */
     T.route = text => {
         const t = String(text || '').toLowerCase(), steps = [], num = re => { const m = t.match(re); return m ? +m[1] : null; };

@@ -31,5 +31,8 @@ function checklistRender() {
         box.append(el('div', { class: 'row wrap' }, inp, el('button', { class: 'mini', onclick: add }, 'Add note')), ...m.notes.map((n, i) => el('div', {}, '• ' + n.text + ' ', el('button', { class: 'mini alt', onclick: () => { NRMemory.removeNote(P, i); NRMemory.save(P); dirty = true; checklistRender(); } }, 'remove'))));
         if (CHK_MEM) box.open = true;
         host.append(box);
+        const au = (P.nr && P.nr.audit) || [], lg = el('details', { style: 'padding:6px 12px;background:#14102a;border-bottom:1px solid #3d3460;font-size:13px' }, el('summary', { style: 'cursor:pointer' }, '📜 What Joy and the tools did (' + au.length + ')'),
+            el('div', { style: 'max-height:160px;overflow:auto;margin-top:6px' }, ...(au.length ? au.slice(-40).reverse().map(a => el('div', { style: 'opacity:.9' }, a.at.slice(11, 19) + ' · ' + a.tool + ' [' + a.class + '] ' + (a.ok ? '✓' : '✗') + ' ' + (a.msg || ''))) : [el('i', {}, 'Nothing yet.')])));
+        host.append(lg);
     }
 }

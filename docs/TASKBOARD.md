@@ -2,9 +2,9 @@
 
 Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
 
-**42 work packages:** 13 done, 4 in progress, 1 blocked, 24 to do.
+**42 work packages:** 15 done, 4 in progress, 1 blocked, 22 to do.
 
-**Ready to start now:** WP-4.2 (claude), WP-4.5 (either), WP-5.2 (either), WP-5.3 (either), WP-5.5 (either), WP-6.4 (freebuff), WP-6.5 (freebuff)
+**Ready to start now:** WP-4.4 (freebuff), WP-4.5 (either), WP-4.6 (claude), WP-4.7 (either), WP-5.2 (either), WP-5.3 (either), WP-5.5 (either), WP-6.4 (freebuff), WP-6.5 (freebuff)
 
 ## Phase 0 - baseline and contracts
 
@@ -55,8 +55,8 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 | ID | Work package | Status | Owner | Suggested | Depends on | Done when |
 |---|---|---|---|---|---|---|
 | WP-4.1 | Joy project memory | done (2026-12-08) | claude | claude | WP-1.1 | Joy answers engine/level/asset/task questions from it — ds/kit/nrmemory.js summary + notes, shown in the checklist panel, given to Joy chat, tools project_memory / project_note_add / project_note_remove; tests test_memory.js, checklist_e2e.py. |
-| WP-4.2 | Tool permissions + audit log | todo | - | claude | WP-4.1 | destructive/external tools ask first; every call logged |
-| WP-4.3 | Checkpoint before broad edits + change summary | todo | - | either | WP-4.2 | a broad Joy edit can be undone in one step |
+| WP-4.2 | Tool permissions + audit log | done (2026-12-08) | claude | claude | WP-4.1 | destructive/external tools ask first; every call logged — nrtools.js: T.CLASS (read/edit/destructive/external), T.run asks via ctx.confirm for destructive and external, logs every call to P.nr.audit (300 kept); studio asks with a confirm box; log shown under the checklist. Without a confirm hook (tests, CLI) the tool runs and is logged "no prompt available". Test test_permissions.js. |
+| WP-4.3 | Checkpoint before broad edits + change summary | done (2026-12-08) | claude | either | WP-4.2 | a broad Joy edit can be undone in one step — nrtools.js: checkpoint (last 5, in memory) before destructive and broad tools, audit entry lists changed top-level parts, T.undo and tool undo_last_change. Test test_permissions.js (21). |
 | WP-4.4 | Joy benchmark scores | todo | - | freebuff | WP-4.2 | benchmark runs in the test suite |
 | WP-4.5 | Local + cloud model providers behind one interface | todo | - | either | WP-4.1 | core editing works with no network |
 | WP-4.6 | Joy roles as tool sets | todo | - | claude | WP-4.2 | each role limits tools and gives instructions |

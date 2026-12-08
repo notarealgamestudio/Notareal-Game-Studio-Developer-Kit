@@ -272,10 +272,10 @@
    "depends": [
     "WP-1.1"
    ],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
+   "status": "done",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "Existing advanced toggle is now a labelled Maker mode / Advanced studio switch (editor.js, MAKER_HIDE); Maker hides expert tabs, both edit the same project. Hiding individual fields inside tabs is not done. Test maker_mode_e2e.py."
   },
   {
    "id": "WP-2.3",

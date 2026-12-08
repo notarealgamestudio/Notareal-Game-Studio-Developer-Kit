@@ -2,6 +2,11 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (night) — Claude — WP-2.2 Maker mode / Advanced studio
+Files changed: `ds/editor/editor.js` (labelled switch, `MAKER_HIDE`), `ds/tests/e2e.py` (uses `wizardClassic()`), new `ds/tests/maker_mode_e2e.py`.
+Done: WP-2.2 (tabs only; fields inside tabs are not hidden). Tests: maker_mode_e2e 8/8, scope 1752/0, e2e.py same two old failures (level painter place / right-click remove).
+Next task: PlayStation rebuild of the rig reader; WP-0.5 owner choice.
+
 ## 2026-12-08 (evening) — Claude — 3D character builder, WP-2.3, WP-4.1, WP-2.1
 Commits: see `git log` on main after `b196ea5`
 Files added: `ds/kit/{nrvoxrig,nrchecklist,nrmemory,nrwizard}.js`, `ds/editor/{editor_rig,editor_checklist,editor_wizard}.js`, `docs/RIG_FORMAT.md`, tests `test_{voxrig,checklist,memory,wizard}.js`, `{rig_editor,checklist,wizard}_e2e.py`. Changed: `nrsprite3d.js` (S.pose honours limits and clips), `nrscope.js` (cruise and getaway show the 3D character tab), `nrjoy.js`, `nrkitai.js`, `editor.js`, `editor_plus.js` (old wizard kept as `wizardClassic`).

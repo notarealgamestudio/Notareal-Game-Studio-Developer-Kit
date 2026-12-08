@@ -26,7 +26,7 @@ async def main():
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(URL); await pg.wait_for_timeout(300)
         rec('welcome screen', await pg.is_visible('text=Make a game!'))
-        await pg.click('text=New game'); await pg.wait_for_timeout(300)
+        await pg.evaluate('wizardClassic()'); await pg.wait_for_timeout(300)   # the one-page picker; the step-by-step wizard has its own test (wizard_e2e.py)
         rec('wizard lists the game types from the catalog', await pg.locator('.modal .famrow .card').count() >= 35)
         await pg.click('.modal .card:has-text("Cartoon / cute")'); await pg.wait_for_timeout(200)
         rec('wizard art style filters heroes', await pg.locator('.modal .pick').count() == 4)

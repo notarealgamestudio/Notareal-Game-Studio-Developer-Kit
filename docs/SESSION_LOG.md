@@ -2,6 +2,14 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (later) — Claude — WP-1.1 to WP-1.7 and WP-2.5
+Commits: `22228b9` to `6777e98` on main
+Files added: `ds/kit/{nrproject,nrautosave,nrimport,nrlogic,nrplatforms}.js`, `ds/kit/platforms/*.json`, `ds/kit/manifests/*.json`, `ds/editor/editor_logic.js`, `tools/{gen_manifests,gen_platforms}.js`, `docs/CAPABILITY_MATRIX.md`, `docs/engines_overrides.json`, tests `test_{project_schema,asset_graph,manifests,platforms,autosave,import,logic}.js`, `autosave_recover_e2e.py`, `logic_editor_e2e.py`. Changed: `nrassets.js` (graph), `nrfit.js` (reads profiles), `editor.js` (open path, autosave, Logic tab), `build_editor.py`, `e2e.py` (repo-relative path).
+Done: WP-1.1, 1.3, 1.4, 1.5, 2.5. Marked `doing`: WP-1.2 (projects still use paths), 1.6 (nrverify and the mini exporter keep copies), 1.7 (no editor button calls the importer yet).
+Not finished: WP-2.6 (C interpreter) needs the owner's slice choice (WP-0.5). No ROM carries LOGC yet, so logic does not change an exported game. Two editor e2e checks (`level painter places a thing`, `right-click removes a thing`) fail before and after this work.
+Verified on: Node tests, Playwright (Chromium, headless) for autosave recovery and the Logic tab. Emulators only for ROMs; no hardware.
+Next task: WP-0.5 owner choice, then WP-2.6; WP-2.3 project checklist; WP-4.1 project memory.
+
 ## 2026-12-08 — Claude — WP-0.1 to WP-0.4, mini-engine polish, SNES basketball look
 Commit: see `git log` on main from `f301b6a` onward
 Files changed: `docs/audit/{BASELINE,PROTECTED,ENGINE_MATRIX}.md`, `docs/adr/0001-0006`, `tools/run_all_tests.sh`, `tools/gen_engine_matrix.js`, `ds/kit/nrarcade.js` (zombie stuck fix), `ds/kit/nrmini.js` + `mini/` (story screens, GBC/NES palettes, DMG dither, GB/NES vblank fixes), `snes/basket/tools/make_basket_assets.py` (plank floor, crowd, HUD band), tests, 10+ Joy `F()` entries in `ds/kit/nrknowledge.js`.

@@ -642,6 +642,11 @@
                 addRot(rots, j0, 0, sw, side * sw * .35); if (j1) addRot(rots, j1, 0, sw * .7, 0);
             }
         }
+        /* joint limits (kit/nrvoxrig.js): every angle stays inside what the maker allowed, and a custom clip can replace the built-in motions */
+        if (m.limits || opts.clip) {
+            let VR = null; try { VR = (typeof require === 'function' && typeof module !== 'undefined') ? require('./nrvoxrig.js') : root.NRVoxRig; } catch (e) { VR = null; }
+            if (VR) { const c = opts.clip && (m.clips || []).find(x => x.id === opts.clip); if (c) out.rots = VR.sample(m, c, (opts.t != null ? opts.t : (actor.t || 0)) * 1000); else if (m.limits) out.rots = VR.clampPose(m, out.rots); }
+        }
         if (opts.motion && opts.motion !== 'still') {
             if (opts.motion === 'walk' || opts.motion === 'run') out.rootPitch += opts.motion === 'run' ? .04 : .015;
         }

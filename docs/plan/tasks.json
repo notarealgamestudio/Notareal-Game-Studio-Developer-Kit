@@ -1,790 +1,808 @@
 {
-  "_about": "Source of truth for the master plan work packages. Edit status/owner/updated/notes, then run: node tools/gen_taskboard.js. Protocol: docs/COORDINATION.md",
-  "tasks": [
-    {
-      "id": "WP-0.1",
-      "phase": 0,
-      "title": "Baseline report + run-all-tests script",
-      "start_from": [
-        "docs/AUDIT.md",
-        "ds/AUDIT_CHECKLIST.md",
-        "ds/docs/ROM_STATUS.md",
-        "ds/tests"
-      ],
-      "deliverable": "docs/audit/BASELINE.md, tools/run_all_tests.sh",
-      "done_when": "script runs from a fresh clone; every test result recorded verbatim; nothing silently fixed",
-      "suggest": "freebuff",
-      "depends": [],
-      "status": "done",
-      "owner": "claude",
-      "updated": "2026-12-08",
-      "notes": ""
-    },
-    {
-      "id": "WP-0.2",
-      "phase": 0,
-      "title": "Engine editability matrix",
-      "start_from": [
-        "ds/kit/nrcaps.js",
-        "ds/kit/nrcapabilities.js",
-        "ds/kit/nrfit.js",
-        "ds/kit/nrtemplates.js",
-        "ds/docs/ENGINE_INVENTORY.md"
-      ],
-      "deliverable": "docs/audit/ENGINE_MATRIX.md",
-      "done_when": "every engine dir listed with editable / hard-coded / UI-only / reaches-ROM per element",
-      "suggest": "freebuff",
-      "depends": [
-        "WP-0.1"
-      ],
-      "status": "done",
-      "owner": "claude",
-      "updated": "2026-12-08",
-      "notes": "First pass is scanned from files (tools/gen_engine_matrix.js). Per-field hard-coded vs data-driven still needs a human read of each engine main source."
-    },
-    {
-      "id": "WP-0.3",
-      "phase": 0,
-      "title": "Protected files and formats list",
-      "start_from": [
-        "AGENTS.md",
-        "ds/editor/build_editor.py",
-        "ds/engine/w3soft"
-      ],
-      "deliverable": "docs/audit/PROTECTED.md",
-      "done_when": "owner has read it; tests reference it where possible",
-      "suggest": "claude",
-      "depends": [
-        "WP-0.1"
-      ],
-      "status": "done",
-      "owner": "claude",
-      "updated": "2026-12-08",
-      "notes": ""
-    },
-    {
-      "id": "WP-0.4",
-      "phase": 0,
-      "title": "Architecture decision records 0001-0005",
-      "start_from": [
-        "docs/ENGINE_RULES.md",
-        "docs/ENGINE_REGISTRY.md",
-        "ds/kit/nrbuild.js"
-      ],
-      "deliverable": "docs/adr/0001..0005",
-      "done_when": "each ADR names the existing files it changes",
-      "suggest": "claude",
-      "depends": [
-        "WP-0.2"
-      ],
-      "status": "done",
-      "owner": "claude",
-      "updated": "2026-12-08",
-      "notes": ""
-    },
-    {
-      "id": "WP-0.5",
-      "phase": 0,
-      "title": "Choose the DS vertical slice engine",
-      "start_from": [
-        "docs/MASTER_PLAN.md",
-        "ds/engine/maker2d",
-        "ds/engine/moonlight3d"
-      ],
-      "deliverable": "docs/adr/0006-vertical-slice.md with the owner decision",
-      "done_when": "owner has chosen (recommendation: maker2d / Somari Maker)",
-      "suggest": "owner",
-      "depends": [
-        "WP-0.2"
-      ],
-      "status": "blocked",
-      "owner": "claude",
-      "updated": "2026-12-08",
-      "notes": "Proposal in docs/adr/0006-vertical-slice.md; waiting for the owner to choose the engine."
-    },
-    {
-      "id": "WP-1.1",
-      "phase": 1,
-      "title": "Project schema v2: validate + migrate",
-      "start_from": [
-        "ds/examples/lakewood_run.json",
-        "ds/editor/editor.js",
-        "ds/kit/nrworkspace.js"
-      ],
-      "deliverable": "ds/kit/nrproject.js, ds/tests/test_project_schema.js",
-      "done_when": "all example and editor-saved projects migrate and validate",
-      "suggest": "claude",
-      "depends": [
-        "WP-0.4"
-      ],
-      "status": "done",
-      "owner": "claude",
-      "updated": "2026-12-08",
-      "notes": "kit/nrproject.js validate+migrate, wired into the editor open path; test_project_schema.js 299 checks. Existing keys are never dropped."
-    },
-    {
-      "id": "WP-1.2",
-      "phase": 1,
-      "title": "Stable asset ids + dependency graph",
-      "start_from": [
-        "ds/kit/nrassets.js",
-        "ds/tools/gen_maker_art.py"
-      ],
-      "deliverable": "nrassets.js ids, source/generated/warnings records",
-      "done_when": "projects reference assets by id; a renamed file does not break a project",
-      "suggest": "either",
-      "depends": [
-        "WP-1.1"
-      ],
-      "status": "doing",
-      "owner": "claude",
-      "updated": "2026-12-08",
-      "notes": "NRAssets.sourceId/scan/graph/register/dependents (derived graph in P.nr.assets). Project data is not yet rewritten to reference ids; paths still work. Remaining: projects still reference assets by path; nothing is rewritten to ids yet."
-    },
-    {
-      "id": "WP-1.3",
-      "phase": 1,
-      "title": "Autosave, backups, crash recovery",
-      "start_from": [
-        "ds/kit/nrworkspace.js",
-        "ds/editor/editor.js"
-      ],
-      "deliverable": "autosave + recover prompt (browser and desktop)",
-      "done_when": "killing the editor mid-edit loses at most the last autosave interval; test proves it",
-      "suggest": "either",
-      "depends": [
-        "WP-1.1"
-      ],
-      "status": "done",
-      "owner": "claude",
-      "updated": "2026-12-08",
-      "notes": "Browser: kit/nrautosave.js (two checksummed slots, 15 s while dirty, recover prompt at start, cleared by Save). test_autosave.js + tests/autosave_recover_e2e.py (Playwright, passes). Desktop backups still use nrworkspace.js; undo/redo unchanged."
-    },
-    {
-      "id": "WP-1.4",
-      "phase": 1,
-      "title": "Engine manifests with 4 capability states",
-      "start_from": [
-        "ds/kit/nrengines.js",
-        "ds/kit/nrenginekit.js",
-        "ds/kit/nrcaps.js"
-      ],
-      "deliverable": "ds/engine/<id>/manifest.json for every engine",
-      "done_when": "every engine has a manifest; states are tested/limited/editor-only/unsupported",
-      "suggest": "claude",
-      "depends": [
-        "WP-0.4"
-      ],
-      "status": "done",
-      "owner": "claude",
-      "updated": "2026-12-08",
-      "notes": "tools/gen_manifests.js writes ds/kit/manifests/*.json and docs/CAPABILITY_MATRIX.md; human states in docs/engines_overrides.json; ds/tests/test_manifests.js. A feature is tested only when a passing node test names it."
-    },
-    {
-      "id": "WP-1.5",
-      "phase": 1,
-      "title": "Generated capability matrix",
-      "start_from": [
-        "ds/tests/test_capabilities.js",
-        "ds/tests/test_docs.js"
-      ],
-      "deliverable": "tools/gen_capability_matrix.js, docs/CAPABILITY_MATRIX.md",
-      "done_when": "a \"tested\" claim without a passing test makes the test fail",
-      "suggest": "freebuff",
-      "depends": [
-        "WP-1.4"
-      ],
-      "status": "done",
-      "owner": "claude",
-      "updated": "2026-12-08",
-      "notes": "tools/gen_manifests.js writes ds/kit/manifests/*.json and docs/CAPABILITY_MATRIX.md; human states in docs/engines_overrides.json; ds/tests/test_manifests.js. A feature is tested only when a passing node test names it."
-    },
-    {
-      "id": "WP-1.6",
-      "phase": 1,
-      "title": "Platform profiles",
-      "start_from": [
-        "ds/kit/nrlimits.js",
-        "ds/kit/nrfit.js",
-        "ds/kit/nrverify.js"
-      ],
-      "deliverable": "ds/kit/platforms/*.json",
-      "done_when": "nrfit and nrverify read limits from the profiles; nrlimits numbers moved, not duplicated",
-      "suggest": "freebuff",
-      "depends": [
-        "WP-0.4"
-      ],
-      "status": "doing",
-      "owner": "claude",
-      "updated": "2026-12-08",
-      "notes": "ds/kit/platforms/*.json are the source; tools/gen_platforms.js writes kit/nrplatforms.js; nrfit.CONSOLES now reads it. nrmini.js M.CON still keeps its own copy, checked equal by test_platforms.js. nrlimits.js holds gameplay clamps, not platform limits, so it is unchanged. Remaining: nrverify.js still has its own numbers; nrmini.js M.CON keeps a copy (test checks equal)."
-    },
-    {
-      "id": "WP-1.7",
-      "phase": 1,
-      "title": "Asset import pipeline (image, audio, MIDI, model)",
-      "start_from": [
-        "ds/kit/nrmidi.js",
-        "ds/tools/build_somari_maker.js",
-        "ds/editor/editor_faces.js"
-      ],
-      "deliverable": "one importer interface keeping originals + warnings",
-      "done_when": "hero art, faces and music go through it",
-      "suggest": "either",
-      "depends": [
-        "WP-1.2",
-        "WP-1.6"
-      ],
-      "status": "doing",
-      "owner": "claude",
-      "updated": "2026-12-08",
-      "notes": "kit/nrimport.js: image, hero, face, sound(WAV), midi, model(OBJ) importers, one record shape, original kept (<=2 MB), warnings for every change, P.imports. test_import.js 19 checks. Not yet wired to an editor button: hero art, faces and music editors still call their own loaders. Remaining: hero art, faces and music editors still use their own loaders; no editor button calls NRImport yet."
-    },
-    {
-      "id": "WP-2.1",
-      "phase": 2,
-      "title": "New Game Wizard",
-      "start_from": [
-        "ds/kit/nrtemplates.js",
-        "ds/editor/editor_templates.js"
-      ],
-      "deliverable": "ds/editor/editor_wizard.js",
-      "done_when": "a new project is created from idea -> platform -> engine with the capability report shown first",
-      "suggest": "claude",
-      "depends": [
-        "WP-1.4"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-2.2",
-      "phase": 2,
-      "title": "Maker Mode / Advanced Studio switch",
-      "start_from": [
-        "ds/editor/editor.js"
-      ],
-      "deliverable": "mode switch over the same project",
-      "done_when": "switching modes never changes or loses project data",
-      "suggest": "either",
-      "depends": [
-        "WP-1.1"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-2.3",
-      "phase": 2,
-      "title": "Visible project checklist",
-      "start_from": [
-        "ds/kit/nrplan.js"
-      ],
-      "deliverable": "checklist panel",
-      "done_when": "shows done/blocked/not started from nrplan data",
-      "suggest": "either",
-      "depends": [
-        "WP-1.1"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-2.4",
-      "phase": 2,
-      "title": "Studio level editor for the slice engine",
-      "start_from": [
-        "ds/engine/maker2d/source/mk_art.h",
-        "ds/editor/editor_dsgame.js"
-      ],
-      "deliverable": "level editor tab",
-      "done_when": "levels made in the studio match the in-ROM editor format",
-      "suggest": "claude",
-      "depends": [
-        "WP-0.5",
-        "WP-1.1"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-2.5",
-      "phase": 2,
-      "title": "Visual logic MVP (nrlogic + editor)",
-      "start_from": [
-        "ds/kit/nrcutscene.js",
-        "ds/kit/nrtimeline.js"
-      ],
-      "deliverable": "ds/kit/nrlogic.js, ds/editor/editor_logic.js, LOGC section",
-      "done_when": "the coin recipe (touch coin -> +1 -> sound -> remove) compiles to LOGC; unsupported actions blocked with a reason",
-      "suggest": "claude",
-      "depends": [
-        "WP-1.4"
-      ],
-      "status": "done",
-      "owner": "claude",
-      "updated": "2026-12-08",
-      "notes": "kit/nrlogic.js (7 triggers, 3 conditions, 13 actions, validate, compile to LOGC bytes, decode, reference interpreter), editor/editor_logic.js Logic tab (Timeline group, hidden until a project has logic or Advanced is on), tests: test_logic.js 19, logic_editor_e2e.py 9 (Playwright). No console engine runs LOGC yet: that is WP-2.6, and the tab says so. LOGC is not yet written into any ROM data block."
-    },
-    {
-      "id": "WP-2.6",
-      "phase": 2,
-      "title": "Logic runtime in the slice engine (C)",
-      "start_from": [
-        "ds/engine/maker2d/source/mk_game.h",
-        "ds/tools/makerbot.py"
-      ],
-      "deliverable": "LOGC interpreter in the engine",
-      "done_when": "a bot proves a logic recipe runs in the ROM",
-      "suggest": "claude",
-      "depends": [
-        "WP-2.5",
-        "WP-0.5"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-3.1",
-      "phase": 3,
-      "title": "Slice engine reads level/character/logic from NRGDATA1",
-      "start_from": [
-        "ds/engine/maker2d/source/main.c"
-      ],
-      "deliverable": "engine section readers",
-      "done_when": "ROM with studio data plays it; bot passes",
-      "suggest": "claude",
-      "depends": [
-        "WP-2.4",
-        "WP-2.6"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-3.2",
-      "phase": 3,
-      "title": "Export + verify + build record",
-      "start_from": [
-        "ds/kit/nrbuild.js",
-        "ds/kit/nrverify.js",
-        "ds/editor/editor_build.js"
-      ],
-      "deliverable": "export path + build record (tool versions, hash)",
-      "done_when": "export from the studio produces a ROM that nrverify accepts",
-      "suggest": "either",
-      "depends": [
-        "WP-3.1"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-3.3",
-      "phase": 3,
-      "title": "Run/Test button with emulator + bot",
-      "start_from": [
-        "ds/kit/nremu.js",
-        "ds/editor/editor_emu.js"
-      ],
-      "deliverable": "Run/Test flow",
-      "done_when": "one click boots the export and runs its bot script",
-      "suggest": "either",
-      "depends": [
-        "WP-3.2"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-3.4",
-      "phase": 3,
-      "title": "Beginner script, blank to ROM in Maker Mode",
-      "start_from": [
-        "docs/MASTER_PLAN.md"
-      ],
-      "deliverable": "docs/BEGINNER_SCRIPT.md + result",
-      "done_when": "a person follows it with no code and gets a ROM",
-      "suggest": "either",
-      "depends": [
-        "WP-3.3",
-        "WP-2.2"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-3.5",
-      "phase": 3,
-      "title": "Owner hardware test on RG DS Plus (DraStic)",
-      "start_from": [],
-      "deliverable": "result in docs/SESSION_LOG.md",
-      "done_when": "owner reports it plays on the device",
-      "suggest": "owner",
-      "depends": [
-        "WP-3.2"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-4.1",
-      "phase": 4,
-      "title": "Joy project memory",
-      "start_from": [
-        "ds/kit/nrkitai.js",
-        "ds/kit/nrjoy.js"
-      ],
-      "deliverable": "structured project summary for Joy",
-      "done_when": "Joy answers engine/level/asset/task questions from it",
-      "suggest": "claude",
-      "depends": [
-        "WP-1.1"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-4.2",
-      "phase": 4,
-      "title": "Tool permissions + audit log",
-      "start_from": [
-        "ds/kit/nrtools.js",
-        "ds/kit/nrtasks.js"
-      ],
-      "deliverable": "permission class per tool, audit log in project",
-      "done_when": "destructive/external tools ask first; every call logged",
-      "suggest": "claude",
-      "depends": [
-        "WP-4.1"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-4.3",
-      "phase": 4,
-      "title": "Checkpoint before broad edits + change summary",
-      "start_from": [
-        "ds/kit/nrworkspace.js",
-        "ds/kit/nrtasks.js"
-      ],
-      "deliverable": "auto-backup + summary",
-      "done_when": "a broad Joy edit can be undone in one step",
-      "suggest": "either",
-      "depends": [
-        "WP-4.2"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-4.4",
-      "phase": 4,
-      "title": "Joy benchmark scores",
-      "start_from": [
-        "ds/kit/nrjoyeval.js",
-        "ds/tests/joy_eval.json"
-      ],
-      "deliverable": "wrong-tool, destructive, unsupported-claim, recovery scores",
-      "done_when": "benchmark runs in the test suite",
-      "suggest": "freebuff",
-      "depends": [
-        "WP-4.2"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-4.5",
-      "phase": 4,
-      "title": "Local + cloud model providers behind one interface",
-      "start_from": [
-        "ds/kit/nrai.js"
-      ],
-      "deliverable": "provider interface",
-      "done_when": "core editing works with no network",
-      "suggest": "either",
-      "depends": [
-        "WP-4.1"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-4.6",
-      "phase": 4,
-      "title": "Joy roles as tool sets",
-      "start_from": [
-        "ds/kit/nrtools.js",
-        "ds/docs/plans/10_JOY.md"
-      ],
-      "deliverable": "role definitions",
-      "done_when": "each role limits tools and gives instructions",
-      "suggest": "claude",
-      "depends": [
-        "WP-4.2"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-4.7",
-      "phase": 4,
-      "title": "Joy reads the shared plan and session log",
-      "start_from": [
-        "docs/plan/tasks.json",
-        "docs/SESSION_LOG.md",
-        "ds/kit/nrtools.js"
-      ],
-      "deliverable": "plan_status tool",
-      "done_when": "Joy lists the next open work package and the last session report",
-      "suggest": "either",
-      "depends": [
-        "WP-4.2"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-5.1",
-      "phase": 5,
-      "title": "Shared character + animation editor",
-      "start_from": [
-        "ds/editor/editor_cast.js",
-        "ds/editor/editor_faces.js",
-        "ds/kit/nranim.js"
-      ],
-      "deliverable": "shared editor used by 2+ engines",
-      "done_when": "face and clothing images reach an exported ROM",
-      "suggest": "either",
-      "depends": [
-        "WP-1.7"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-5.2",
-      "phase": 5,
-      "title": "Dialogue + quest editor",
-      "start_from": [
-        "ds/editor/editor_story.js",
-        "ds/kit/nrcutscene.js"
-      ],
-      "deliverable": "shared dialogue editor",
-      "done_when": "branching dialogue plays in an exported ROM",
-      "suggest": "either",
-      "depends": [
-        "WP-2.5"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-5.3",
-      "phase": 5,
-      "title": "UI/HUD editor",
-      "start_from": [
-        "ds/editor/editor.js"
-      ],
-      "deliverable": "HUD editor",
-      "done_when": "HUD changes reach the ROM",
-      "suggest": "either",
-      "depends": [
-        "WP-1.4"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-5.4",
-      "phase": 5,
-      "title": "Audio studio",
-      "start_from": [
-        "ds/kit/nrmusic.js",
-        "ds/kit/nrmidi.js",
-        "ds/tools/gen_maker_music.py"
-      ],
-      "deliverable": "audio editor + converters",
-      "done_when": "a song made in the studio plays in a ROM",
-      "suggest": "either",
-      "depends": [
-        "WP-1.7"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-5.5",
-      "phase": 5,
-      "title": "Timeline/cutscene editor generalised",
-      "start_from": [
-        "ds/kit/nrtimeline.js",
-        "ds/editor/editor_timeline.js"
-      ],
-      "deliverable": "shared timeline with logic events",
-      "done_when": "cutscene with camera/dialogue/sound plays in a ROM",
-      "suggest": "either",
-      "depends": [
-        "WP-2.5"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-5.6",
-      "phase": 5,
-      "title": "Port shared systems into each engine (polish-plan order)",
-      "start_from": [
-        "ds/docs/plans/00_INDEX_AND_POLISH_STANDARD.md"
-      ],
-      "deliverable": "adapters per engine",
-      "done_when": "manifest states updated per engine with tests",
-      "suggest": "either",
-      "depends": [
-        "WP-3.1"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-6.1",
-      "phase": 6,
-      "title": "Emulator lab (DS/N64/SNES/PSX)",
-      "start_from": [
-        "ds/kit/nremu.js",
-        "ds/tests/engine_boot_check.py"
-      ],
-      "deliverable": "one Run/Test flow for every console",
-      "done_when": "frame step, FPS, screenshots and input scripts work where the emulator allows",
-      "suggest": "either",
-      "depends": [
-        "WP-3.3"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-6.2",
-      "phase": 6,
-      "title": "Recipe + asset pack import/export",
-      "start_from": [
-        "ds/kit/nrpacks.js",
-        "ds/kit/nrrecipes.js"
-      ],
-      "deliverable": "pack format with licence metadata",
-      "done_when": "a pack exported from one project imports into another",
-      "suggest": "either",
-      "depends": [
-        "WP-1.2"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-6.3",
-      "phase": 6,
-      "title": "Docs and tutorials",
-      "start_from": [
-        "docs/MASTER_PLAN.md"
-      ],
-      "deliverable": "docs/tutorials/",
-      "done_when": "a beginner tutorial per finished editor",
-      "suggest": "either",
-      "depends": [
-        "WP-3.4"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-6.4",
-      "phase": 6,
-      "title": "CI on GitHub Actions",
-      "start_from": [
-        "tools"
-      ],
-      "deliverable": ".github/workflows/tests.yml",
-      "done_when": "node tests run on every push to main",
-      "suggest": "freebuff",
-      "depends": [
-        "WP-0.1"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    },
-    {
-      "id": "WP-6.5",
-      "phase": 6,
-      "title": "Third-party notices + licence check",
-      "start_from": [
-        "docs/EMULATORS.md"
-      ],
-      "deliverable": "THIRD_PARTY_NOTICES.md",
-      "done_when": "every bundled SDK/emulator/font/audio has an entry",
-      "suggest": "freebuff",
-      "depends": [
-        "WP-0.1"
-      ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
-    }
-  ]
+ "_about": "Source of truth for the master plan work packages. Edit status/owner/updated/notes, then run: node tools/gen_taskboard.js. Protocol: docs/COORDINATION.md",
+ "tasks": [
+  {
+   "id": "WP-0.1",
+   "phase": 0,
+   "title": "Baseline report + run-all-tests script",
+   "start_from": [
+    "docs/AUDIT.md",
+    "ds/AUDIT_CHECKLIST.md",
+    "ds/docs/ROM_STATUS.md",
+    "ds/tests"
+   ],
+   "deliverable": "docs/audit/BASELINE.md, tools/run_all_tests.sh",
+   "done_when": "script runs from a fresh clone; every test result recorded verbatim; nothing silently fixed",
+   "suggest": "freebuff",
+   "depends": [],
+   "status": "done",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": ""
+  },
+  {
+   "id": "WP-0.2",
+   "phase": 0,
+   "title": "Engine editability matrix",
+   "start_from": [
+    "ds/kit/nrcaps.js",
+    "ds/kit/nrcapabilities.js",
+    "ds/kit/nrfit.js",
+    "ds/kit/nrtemplates.js",
+    "ds/docs/ENGINE_INVENTORY.md"
+   ],
+   "deliverable": "docs/audit/ENGINE_MATRIX.md",
+   "done_when": "every engine dir listed with editable / hard-coded / UI-only / reaches-ROM per element",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-0.1"
+   ],
+   "status": "done",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "First pass is scanned from files (tools/gen_engine_matrix.js). Per-field hard-coded vs data-driven still needs a human read of each engine main source."
+  },
+  {
+   "id": "WP-0.3",
+   "phase": 0,
+   "title": "Protected files and formats list",
+   "start_from": [
+    "AGENTS.md",
+    "ds/editor/build_editor.py",
+    "ds/engine/w3soft"
+   ],
+   "deliverable": "docs/audit/PROTECTED.md",
+   "done_when": "owner has read it; tests reference it where possible",
+   "suggest": "claude",
+   "depends": [
+    "WP-0.1"
+   ],
+   "status": "done",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": ""
+  },
+  {
+   "id": "WP-0.4",
+   "phase": 0,
+   "title": "Architecture decision records 0001-0005",
+   "start_from": [
+    "docs/ENGINE_RULES.md",
+    "docs/ENGINE_REGISTRY.md",
+    "ds/kit/nrbuild.js"
+   ],
+   "deliverable": "docs/adr/0001..0005",
+   "done_when": "each ADR names the existing files it changes",
+   "suggest": "claude",
+   "depends": [
+    "WP-0.2"
+   ],
+   "status": "done",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": ""
+  },
+  {
+   "id": "WP-0.5",
+   "phase": 0,
+   "title": "Choose the DS vertical slice engine",
+   "start_from": [
+    "docs/MASTER_PLAN.md",
+    "ds/engine/maker2d",
+    "ds/engine/moonlight3d"
+   ],
+   "deliverable": "docs/adr/0006-vertical-slice.md with the owner decision",
+   "done_when": "owner has chosen (recommendation: maker2d / Somari Maker)",
+   "suggest": "owner",
+   "depends": [
+    "WP-0.2"
+   ],
+   "status": "blocked",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "Proposal in docs/adr/0006-vertical-slice.md; waiting for the owner to choose the engine."
+  },
+  {
+   "id": "WP-1.1",
+   "phase": 1,
+   "title": "Project schema v2: validate + migrate",
+   "start_from": [
+    "ds/examples/lakewood_run.json",
+    "ds/editor/editor.js",
+    "ds/kit/nrworkspace.js"
+   ],
+   "deliverable": "ds/kit/nrproject.js, ds/tests/test_project_schema.js",
+   "done_when": "all example and editor-saved projects migrate and validate",
+   "suggest": "claude",
+   "depends": [
+    "WP-0.4"
+   ],
+   "status": "done",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "kit/nrproject.js validate+migrate, wired into the editor open path; test_project_schema.js 299 checks. Existing keys are never dropped."
+  },
+  {
+   "id": "WP-1.2",
+   "phase": 1,
+   "title": "Stable asset ids + dependency graph",
+   "start_from": [
+    "ds/kit/nrassets.js",
+    "ds/tools/gen_maker_art.py"
+   ],
+   "deliverable": "nrassets.js ids, source/generated/warnings records",
+   "done_when": "projects reference assets by id; a renamed file does not break a project",
+   "suggest": "either",
+   "depends": [
+    "WP-1.1"
+   ],
+   "status": "doing",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "NRAssets.sourceId/scan/graph/register/dependents (derived graph in P.nr.assets). Project data is not yet rewritten to reference ids; paths still work. Remaining: projects still reference assets by path; nothing is rewritten to ids yet."
+  },
+  {
+   "id": "WP-1.3",
+   "phase": 1,
+   "title": "Autosave, backups, crash recovery",
+   "start_from": [
+    "ds/kit/nrworkspace.js",
+    "ds/editor/editor.js"
+   ],
+   "deliverable": "autosave + recover prompt (browser and desktop)",
+   "done_when": "killing the editor mid-edit loses at most the last autosave interval; test proves it",
+   "suggest": "either",
+   "depends": [
+    "WP-1.1"
+   ],
+   "status": "done",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "Browser: kit/nrautosave.js (two checksummed slots, 15 s while dirty, recover prompt at start, cleared by Save). test_autosave.js + tests/autosave_recover_e2e.py (Playwright, passes). Desktop backups still use nrworkspace.js; undo/redo unchanged."
+  },
+  {
+   "id": "WP-1.4",
+   "phase": 1,
+   "title": "Engine manifests with 4 capability states",
+   "start_from": [
+    "ds/kit/nrengines.js",
+    "ds/kit/nrenginekit.js",
+    "ds/kit/nrcaps.js"
+   ],
+   "deliverable": "ds/engine/<id>/manifest.json for every engine",
+   "done_when": "every engine has a manifest; states are tested/limited/editor-only/unsupported",
+   "suggest": "claude",
+   "depends": [
+    "WP-0.4"
+   ],
+   "status": "done",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "tools/gen_manifests.js writes ds/kit/manifests/*.json and docs/CAPABILITY_MATRIX.md; human states in docs/engines_overrides.json; ds/tests/test_manifests.js. A feature is tested only when a passing node test names it."
+  },
+  {
+   "id": "WP-1.5",
+   "phase": 1,
+   "title": "Generated capability matrix",
+   "start_from": [
+    "ds/tests/test_capabilities.js",
+    "ds/tests/test_docs.js"
+   ],
+   "deliverable": "tools/gen_capability_matrix.js, docs/CAPABILITY_MATRIX.md",
+   "done_when": "a \"tested\" claim without a passing test makes the test fail",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-1.4"
+   ],
+   "status": "done",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "tools/gen_manifests.js writes ds/kit/manifests/*.json and docs/CAPABILITY_MATRIX.md; human states in docs/engines_overrides.json; ds/tests/test_manifests.js. A feature is tested only when a passing node test names it."
+  },
+  {
+   "id": "WP-1.6",
+   "phase": 1,
+   "title": "Platform profiles",
+   "start_from": [
+    "ds/kit/nrlimits.js",
+    "ds/kit/nrfit.js",
+    "ds/kit/nrverify.js"
+   ],
+   "deliverable": "ds/kit/platforms/*.json",
+   "done_when": "nrfit and nrverify read limits from the profiles; nrlimits numbers moved, not duplicated",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-0.4"
+   ],
+   "status": "doing",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "ds/kit/platforms/*.json are the source; tools/gen_platforms.js writes kit/nrplatforms.js; nrfit.CONSOLES now reads it. nrmini.js M.CON still keeps its own copy, checked equal by test_platforms.js. nrlimits.js holds gameplay clamps, not platform limits, so it is unchanged. Remaining: nrverify.js still has its own numbers; nrmini.js M.CON keeps a copy (test checks equal)."
+  },
+  {
+   "id": "WP-1.7",
+   "phase": 1,
+   "title": "Asset import pipeline (image, audio, MIDI, model)",
+   "start_from": [
+    "ds/kit/nrmidi.js",
+    "ds/tools/build_somari_maker.js",
+    "ds/editor/editor_faces.js"
+   ],
+   "deliverable": "one importer interface keeping originals + warnings",
+   "done_when": "hero art, faces and music go through it",
+   "suggest": "either",
+   "depends": [
+    "WP-1.2",
+    "WP-1.6"
+   ],
+   "status": "doing",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "kit/nrimport.js: image, hero, face, sound(WAV), midi, model(OBJ) importers, one record shape, original kept (<=2 MB), warnings for every change, P.imports. test_import.js 19 checks. Not yet wired to an editor button: hero art, faces and music editors still call their own loaders. Remaining: hero art, faces and music editors still use their own loaders; no editor button calls NRImport yet."
+  },
+  {
+   "id": "WP-2.1",
+   "phase": 2,
+   "title": "New Game Wizard",
+   "start_from": [
+    "ds/kit/nrtemplates.js",
+    "ds/editor/editor_templates.js"
+   ],
+   "deliverable": "ds/editor/editor_wizard.js",
+   "done_when": "a new project is created from idea -> platform -> engine with the capability report shown first",
+   "suggest": "claude",
+   "depends": [
+    "WP-1.4"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-2.2",
+   "phase": 2,
+   "title": "Maker Mode / Advanced Studio switch",
+   "start_from": [
+    "ds/editor/editor.js"
+   ],
+   "deliverable": "mode switch over the same project",
+   "done_when": "switching modes never changes or loses project data",
+   "suggest": "either",
+   "depends": [
+    "WP-1.1"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-2.3",
+   "phase": 2,
+   "title": "Visible project checklist",
+   "start_from": [
+    "ds/kit/nrplan.js"
+   ],
+   "deliverable": "checklist panel",
+   "done_when": "shows done/blocked/not started from nrplan data",
+   "suggest": "either",
+   "depends": [
+    "WP-1.1"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-2.4",
+   "phase": 2,
+   "title": "Studio level editor for the slice engine",
+   "start_from": [
+    "ds/engine/maker2d/source/mk_art.h",
+    "ds/editor/editor_dsgame.js"
+   ],
+   "deliverable": "level editor tab",
+   "done_when": "levels made in the studio match the in-ROM editor format",
+   "suggest": "claude",
+   "depends": [
+    "WP-0.5",
+    "WP-1.1"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-2.5",
+   "phase": 2,
+   "title": "Visual logic MVP (nrlogic + editor)",
+   "start_from": [
+    "ds/kit/nrcutscene.js",
+    "ds/kit/nrtimeline.js"
+   ],
+   "deliverable": "ds/kit/nrlogic.js, ds/editor/editor_logic.js, LOGC section",
+   "done_when": "the coin recipe (touch coin -> +1 -> sound -> remove) compiles to LOGC; unsupported actions blocked with a reason",
+   "suggest": "claude",
+   "depends": [
+    "WP-1.4"
+   ],
+   "status": "done",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "kit/nrlogic.js (7 triggers, 3 conditions, 13 actions, validate, compile to LOGC bytes, decode, reference interpreter), editor/editor_logic.js Logic tab (Timeline group, hidden until a project has logic or Advanced is on), tests: test_logic.js 19, logic_editor_e2e.py 9 (Playwright). No console engine runs LOGC yet: that is WP-2.6, and the tab says so. LOGC is not yet written into any ROM data block."
+  },
+  {
+   "id": "WP-2.6",
+   "phase": 2,
+   "title": "Logic runtime in the slice engine (C)",
+   "start_from": [
+    "ds/engine/maker2d/source/mk_game.h",
+    "ds/tools/makerbot.py"
+   ],
+   "deliverable": "LOGC interpreter in the engine",
+   "done_when": "a bot proves a logic recipe runs in the ROM",
+   "suggest": "claude",
+   "depends": [
+    "WP-2.5",
+    "WP-0.5"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-3.1",
+   "phase": 3,
+   "title": "Slice engine reads level/character/logic from NRGDATA1",
+   "start_from": [
+    "ds/engine/maker2d/source/main.c"
+   ],
+   "deliverable": "engine section readers",
+   "done_when": "ROM with studio data plays it; bot passes",
+   "suggest": "claude",
+   "depends": [
+    "WP-2.4",
+    "WP-2.6"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-3.2",
+   "phase": 3,
+   "title": "Export + verify + build record",
+   "start_from": [
+    "ds/kit/nrbuild.js",
+    "ds/kit/nrverify.js",
+    "ds/editor/editor_build.js"
+   ],
+   "deliverable": "export path + build record (tool versions, hash)",
+   "done_when": "export from the studio produces a ROM that nrverify accepts",
+   "suggest": "either",
+   "depends": [
+    "WP-3.1"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-3.3",
+   "phase": 3,
+   "title": "Run/Test button with emulator + bot",
+   "start_from": [
+    "ds/kit/nremu.js",
+    "ds/editor/editor_emu.js"
+   ],
+   "deliverable": "Run/Test flow",
+   "done_when": "one click boots the export and runs its bot script",
+   "suggest": "either",
+   "depends": [
+    "WP-3.2"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-3.4",
+   "phase": 3,
+   "title": "Beginner script, blank to ROM in Maker Mode",
+   "start_from": [
+    "docs/MASTER_PLAN.md"
+   ],
+   "deliverable": "docs/BEGINNER_SCRIPT.md + result",
+   "done_when": "a person follows it with no code and gets a ROM",
+   "suggest": "either",
+   "depends": [
+    "WP-3.3",
+    "WP-2.2"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-3.5",
+   "phase": 3,
+   "title": "Owner hardware test on RG DS Plus (DraStic)",
+   "start_from": [],
+   "deliverable": "result in docs/SESSION_LOG.md",
+   "done_when": "owner reports it plays on the device",
+   "suggest": "owner",
+   "depends": [
+    "WP-3.2"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-4.1",
+   "phase": 4,
+   "title": "Joy project memory",
+   "start_from": [
+    "ds/kit/nrkitai.js",
+    "ds/kit/nrjoy.js"
+   ],
+   "deliverable": "structured project summary for Joy",
+   "done_when": "Joy answers engine/level/asset/task questions from it",
+   "suggest": "claude",
+   "depends": [
+    "WP-1.1"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-4.2",
+   "phase": 4,
+   "title": "Tool permissions + audit log",
+   "start_from": [
+    "ds/kit/nrtools.js",
+    "ds/kit/nrtasks.js"
+   ],
+   "deliverable": "permission class per tool, audit log in project",
+   "done_when": "destructive/external tools ask first; every call logged",
+   "suggest": "claude",
+   "depends": [
+    "WP-4.1"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-4.3",
+   "phase": 4,
+   "title": "Checkpoint before broad edits + change summary",
+   "start_from": [
+    "ds/kit/nrworkspace.js",
+    "ds/kit/nrtasks.js"
+   ],
+   "deliverable": "auto-backup + summary",
+   "done_when": "a broad Joy edit can be undone in one step",
+   "suggest": "either",
+   "depends": [
+    "WP-4.2"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-4.4",
+   "phase": 4,
+   "title": "Joy benchmark scores",
+   "start_from": [
+    "ds/kit/nrjoyeval.js",
+    "ds/tests/joy_eval.json"
+   ],
+   "deliverable": "wrong-tool, destructive, unsupported-claim, recovery scores",
+   "done_when": "benchmark runs in the test suite",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-4.2"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-4.5",
+   "phase": 4,
+   "title": "Local + cloud model providers behind one interface",
+   "start_from": [
+    "ds/kit/nrai.js"
+   ],
+   "deliverable": "provider interface",
+   "done_when": "core editing works with no network",
+   "suggest": "either",
+   "depends": [
+    "WP-4.1"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-4.6",
+   "phase": 4,
+   "title": "Joy roles as tool sets",
+   "start_from": [
+    "ds/kit/nrtools.js",
+    "ds/docs/plans/10_JOY.md"
+   ],
+   "deliverable": "role definitions",
+   "done_when": "each role limits tools and gives instructions",
+   "suggest": "claude",
+   "depends": [
+    "WP-4.2"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-4.7",
+   "phase": 4,
+   "title": "Joy reads the shared plan and session log",
+   "start_from": [
+    "docs/plan/tasks.json",
+    "docs/SESSION_LOG.md",
+    "ds/kit/nrtools.js"
+   ],
+   "deliverable": "plan_status tool",
+   "done_when": "Joy lists the next open work package and the last session report",
+   "suggest": "either",
+   "depends": [
+    "WP-4.2"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-5.1",
+   "phase": 5,
+   "title": "Shared character + animation editor",
+   "start_from": [
+    "ds/editor/editor_cast.js",
+    "ds/editor/editor_faces.js",
+    "ds/kit/nranim.js"
+   ],
+   "deliverable": "shared editor used by 2+ engines",
+   "done_when": "face and clothing images reach an exported ROM",
+   "suggest": "either",
+   "depends": [
+    "WP-1.7"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-5.2",
+   "phase": 5,
+   "title": "Dialogue + quest editor",
+   "start_from": [
+    "ds/editor/editor_story.js",
+    "ds/kit/nrcutscene.js"
+   ],
+   "deliverable": "shared dialogue editor",
+   "done_when": "branching dialogue plays in an exported ROM",
+   "suggest": "either",
+   "depends": [
+    "WP-2.5"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-5.3",
+   "phase": 5,
+   "title": "UI/HUD editor",
+   "start_from": [
+    "ds/editor/editor.js"
+   ],
+   "deliverable": "HUD editor",
+   "done_when": "HUD changes reach the ROM",
+   "suggest": "either",
+   "depends": [
+    "WP-1.4"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-5.4",
+   "phase": 5,
+   "title": "Audio studio",
+   "start_from": [
+    "ds/kit/nrmusic.js",
+    "ds/kit/nrmidi.js",
+    "ds/tools/gen_maker_music.py"
+   ],
+   "deliverable": "audio editor + converters",
+   "done_when": "a song made in the studio plays in a ROM",
+   "suggest": "either",
+   "depends": [
+    "WP-1.7"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-5.5",
+   "phase": 5,
+   "title": "Timeline/cutscene editor generalised",
+   "start_from": [
+    "ds/kit/nrtimeline.js",
+    "ds/editor/editor_timeline.js"
+   ],
+   "deliverable": "shared timeline with logic events",
+   "done_when": "cutscene with camera/dialogue/sound plays in a ROM",
+   "suggest": "either",
+   "depends": [
+    "WP-2.5"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-5.6",
+   "phase": 5,
+   "title": "Port shared systems into each engine (polish-plan order)",
+   "start_from": [
+    "ds/docs/plans/00_INDEX_AND_POLISH_STANDARD.md"
+   ],
+   "deliverable": "adapters per engine",
+   "done_when": "manifest states updated per engine with tests",
+   "suggest": "either",
+   "depends": [
+    "WP-3.1"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-6.1",
+   "phase": 6,
+   "title": "Emulator lab (DS/N64/SNES/PSX)",
+   "start_from": [
+    "ds/kit/nremu.js",
+    "ds/tests/engine_boot_check.py"
+   ],
+   "deliverable": "one Run/Test flow for every console",
+   "done_when": "frame step, FPS, screenshots and input scripts work where the emulator allows",
+   "suggest": "either",
+   "depends": [
+    "WP-3.3"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-6.2",
+   "phase": 6,
+   "title": "Recipe + asset pack import/export",
+   "start_from": [
+    "ds/kit/nrpacks.js",
+    "ds/kit/nrrecipes.js"
+   ],
+   "deliverable": "pack format with licence metadata",
+   "done_when": "a pack exported from one project imports into another",
+   "suggest": "either",
+   "depends": [
+    "WP-1.2"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-6.3",
+   "phase": 6,
+   "title": "Docs and tutorials",
+   "start_from": [
+    "docs/MASTER_PLAN.md"
+   ],
+   "deliverable": "docs/tutorials/",
+   "done_when": "a beginner tutorial per finished editor",
+   "suggest": "either",
+   "depends": [
+    "WP-3.4"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-6.4",
+   "phase": 6,
+   "title": "CI on GitHub Actions",
+   "start_from": [
+    "tools"
+   ],
+   "deliverable": ".github/workflows/tests.yml",
+   "done_when": "node tests run on every push to main",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-0.1"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-6.5",
+   "phase": 6,
+   "title": "Third-party notices + licence check",
+   "start_from": [
+    "docs/EMULATORS.md"
+   ],
+   "deliverable": "THIRD_PARTY_NOTICES.md",
+   "done_when": "every bundled SDK/emulator/font/audio has an entry",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-0.1"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "",
+   "notes": ""
+  },
+  {
+   "id": "WP-3.8",
+   "phase": 3,
+   "title": "3D character builder (skeleton limits, block painting, clips, .rig)",
+   "start_from": [
+    "ds/kit/nrvoxrig.js",
+    "ds/editor/editor_rig.js",
+    "docs/RIG_FORMAT.md"
+   ],
+   "deliverable": "Sprite3D tab panels + RIG1 export + N64/PSX readers",
+   "done_when": "a character painted in the studio is drawn by the N64 and PSX 3D engines",
+   "suggest": "either",
+   "depends": [],
+   "status": "doing",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "Done and tested: nrvoxrig.js (38 checks), editor panels (browser test 11/11), scope for cruise/getaway/arcade3d/frontier/bracelet. Remaining: C RIG1 reader and rigged drawing in w3soft N64/PSX builds, tested in an emulator."
+  }
+ ]
 }

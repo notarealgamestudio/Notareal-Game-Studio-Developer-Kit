@@ -139,7 +139,7 @@ function sprite3dTab(main) {
     if (isObj) controls.append(frontBtn, sideBtn, el('span', { class: 'hint' }, 'An object has one base joint and stands still: use the Front and Side views to check its shape, and the block buttons below to build it.'));
     else controls.append(frontBtn, sideBtn, drawBoneBtn, newKindSel, addJointBtn, delJointBtn,
         el('span', { class: 'hint', style: 'margin-left:6px' }, 'Preview:'),
-        ...['idle', 'walk', 'run', 'jump', 'attack', 'wave'].map(mode => el('button', { class: 'mini alt spr3d-demo', 'data-mode': mode, onclick: () => { SPR3D.demo = mode; [...controls.querySelectorAll('.spr3d-demo')].forEach(b => b.classList.toggle('on', b.dataset.mode === mode)); drawPreview(); } }, mode[0].toUpperCase() + mode.slice(1))));
+        ...['idle', 'walk', 'run', 'jump', 'attack', 'wave', 'clip'].map(mode => el('button', { class: 'mini alt spr3d-demo', 'data-mode': mode, onclick: () => { SPR3D.demo = mode; [...controls.querySelectorAll('.spr3d-demo')].forEach(b => b.classList.toggle('on', b.dataset.mode === mode)); drawPreview(); } }, mode[0].toUpperCase() + mode.slice(1))));
     controls.querySelectorAll('.spr3d-demo').forEach(b => b.classList.toggle('on', b.dataset.mode === SPR3D.demo));
     const previewHint = el('p', { class: 'hint' }, 'Drag the 3D preview to orbit. The camera keeps the character on the ground; the grey line is the skeleton in the chosen view.');
     box.append(el('div', { class: 'row wrap', style: 'align-items:flex-start;gap:14px;margin-top:8px' },
@@ -458,6 +458,7 @@ function sprite3dTab(main) {
     try { if (!isObj && W() && (!m.face || !m.body)) W().ensureChars(P, wrapConsole()); } catch (e) { }
     wrapRefresh();
 
+    try { if (!isObj && typeof rigPanels === 'function' && window.NRVoxRig) rigPanels(m, box, () => drawPreview()); } catch (e) { console.error(e); }
     /* ---------------------------------------------------------------- 3D preview loop */
     let t = 0, last = 0, raf = 0;
     function drawPreview() {
@@ -468,7 +469,9 @@ function sprite3dTab(main) {
         const demo = SPR3D.demo;
         const actor = { x: 0, y: 0, z: 0, yaw: Math.PI + .18, style: { model: m }, t: t, phase: t * (demo === 'run' ? 6 : 4), speed: demo === 'walk' ? 2.2 : demo === 'run' ? 5 : 0, grounded: demo !== 'jump' };
         const opts = { model: m };
-        if (demo === 'idle') opts.motion = 'idle'; else if (demo === 'walk') opts.motion = 'walk'; else if (demo === 'run') opts.motion = 'run'; else if (demo === 'jump') opts.motion = 'jump'; else if (demo === 'attack') opts.motion = 'attack'; else if (demo === 'wave') opts.motion = 'wave';
+        const rc = (typeof RIG !== 'undefined' && RIG.clip && (m.clips || []).find(c => c.id === RIG.clip));
+        if (rc && demo === 'clip') { opts.clip = rc.id; opts.t = (RIG.play ? t * 1000 % rc.ms : RIG.scrub) / 1000; }
+        else if (demo === 'idle') opts.motion = 'idle'; else if (demo === 'walk') opts.motion = 'walk'; else if (demo === 'run') opts.motion = 'run'; else if (demo === 'jump') opts.motion = 'jump'; else if (demo === 'attack') opts.motion = 'attack'; else if (demo === 'wave') opts.motion = 'wave';
         NRSprite3D.draw(R, actor, opts);
         R.end(g);
     }

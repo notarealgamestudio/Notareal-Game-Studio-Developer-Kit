@@ -8,7 +8,7 @@
     const AUDIO = ['music', 'sound'];
     /* engine -> the Game types + Assets tabs it uses (the first entry is its main editor) */
     S.SETS = {
-        moonlight: ['moonlight'], getaway: ['getaway', ...AUDIO], dsgame: ['dsgame'], godsim: ['godsim', 'evolution'], cruise: ['cruise'], wrestling: ['wrestling', 'paint', ...AUDIO], fight: ['fight', 'paint', ...AUDIO],
+        moonlight: ['moonlight'], getaway: ['getaway', 'sprite3d', ...AUDIO], dsgame: ['dsgame'], godsim: ['godsim', 'evolution'], cruise: ['cruise', 'sprite3d'], wrestling: ['wrestling', 'paint', ...AUDIO], fight: ['fight', 'paint', ...AUDIO],
         puzzle: ['puzzle', 'arcade', 'paint', ...AUDIO], sigil: ['sigil', ...AUDIO], bracelet: ['bracelet', 'arcade', 'level3d', 'chars', 'sprite3d', 'paint', ...AUDIO], color: ['color', 'arcade', 'paint'],
         berea: ['berea', 'arcade', 'world', 'chars', 'assets', 'paint', 'art', ...AUDIO], frontier: ['frontier', 'level3d', 'chars', 'sprite3d', 'paint', ...AUDIO], mhgb: ['mhgb'], mon: ['mon', 'paint', ...AUDIO],
         world: ['world', 'chars', 'assets', 'paint', 'art', 'gfx', ...AUDIO], arcade3d: ['arcade', 'level3d', 'chars', 'sprite3d', 'paint', 'assets', ...AUDIO], arcade2d: ['arcade', 'paint', 'assets', ...AUDIO],

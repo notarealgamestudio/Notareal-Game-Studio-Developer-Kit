@@ -2,6 +2,12 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (afternoon, 14) — Claude — WP-7.2 game-feel library (first piece)
+Files changed: `ds/engine/common/nrfeel.h`, `ds/tests/nrfeel_test.c`, `ds/tests/test_nrfeel.js`, `ds/kit/nrknowledge.js`, `docs/plan/tasks.json`.
+Done: header-only hit-stop, screen shake, critically damped camera spring (swept offline), bounded particles and screen wipe; host test passes 10/10.
+Not finished: not wired into any engine yet, so no game feels different yet.
+Next task: wire it into skate3d and wrestling, then WP-7.4 fonts.
+
 ## 2026-12-08 (afternoon, 13) — Claude — WP-7.46 N64 Tony skater forgiveness
 Files changed: `ds/engine/skate64/source/skate64.c`, rebuilt `nr_skate64_n64.z64`, `docs/plan/tasks.json`.
 Done: landing thresholds loosened, grind and manual balance damped (bail at 1.3), ramp launch clamped. ROM boots in ParaLLEl and a heelflip scores.

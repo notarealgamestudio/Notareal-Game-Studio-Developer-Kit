@@ -3,6 +3,8 @@
 #include "icw.h"
 #include "motion.h"
 #include "aset.h"
+#include "../../common/nrfeel.h"
+static Feel FEEL;   /* shared game feel: the bail shakes the camera (WP-7.2) */
 typedef struct { char id[4]; unsigned off, size; } NrgSection;
 typedef struct { char magic[8]; unsigned capacity, used, count; NrgSection sec[]; } NrgHeader;
 #include <string.h>
@@ -329,7 +331,7 @@ static void bank(void)
 static void board_reset(void) { for (int i = 0; i < 3; i++) bt[i] = bc[i] = 0; flip_comp[0] = flip_comp[1] = flip_comp[2] = 0; board_lift = 0; board_pitch_extra = 0; }
 static void bail(void)
 {
-    wr_t = 0;
+    wr_t = 0; if (!FEEL.shake_decay) feel_init(&FEEL); feel_hit(&FEEL, 0, 0.5f);
     sfx_stop_loop(); sfx_noise(700, 127); sfx_blip(110, 100); bail_t = 75; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; grab = 0; manual = 0; air = 0; vert = 0;
     bx_w = sx; by_w = sy + 0.1f; bz_w = sz; bvx = sinf(yaw / DEG) * spd * 1.3f; bvz = cosf(yaw / DEG) * spd * 1.3f; bvy = 0.12f; bspin = 14;
     vy = 0; special = 0; rep_c = 0; bank_t = rev_t = 0; land_win = 0; say("BAIL!");   /* THPS: a bail loses the combo and empties the special meter */ sk_m.init = 0; gap_in = -1;
@@ -1195,7 +1197,7 @@ static void skate_draw(void)
     if (is_mall && !cam_on && sy < 2.5f && sz < -4.0f) cy = 2.2f;      /* on the ground floor under the balcony: stay beneath it or the slab hides the skater */
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     if (cam_on) gluLookAt(cam_p[0] * SC, cam_p[1] * SC, cam_p[2] * SC, cam_t[0] * SC, cam_t[1] * SC, cam_t[2] * SC, 0, 1, 0);
-    else gluLookAt(cx * SC, cy * SC, cz * SC, sx * SC, (sy * 0.7f + 1.0f) * SC, sz * SC, 0, 1, 0);
+    else { float fox, foy; feel_shake_xy(&FEEL, &fox, &foy); feel_tick(&FEEL); gluLookAt((cx + fox) * SC, (cy + foy) * SC, cz * SC, sx * SC, (sy * 0.7f + 1.0f) * SC, sz * SC, 0, 1, 0); }
     glCallList(scene ? dl_scene[scene] : dl_park);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(4)); glBindTexture(0, 0);
     for (int i = 0; i < 7; i++) if (!((letters >> i) & 1)) {

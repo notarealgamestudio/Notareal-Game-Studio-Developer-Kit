@@ -2,9 +2,9 @@
 
 Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
 
-**86 work packages:** 30 done, 15 in progress, 1 blocked, 40 to do.
+**86 work packages:** 30 done, 16 in progress, 1 blocked, 39 to do.
 
-**Ready to start now:** WP-3.5 (owner), WP-5.2 (either), WP-5.3 (either), WP-5.5 (either), WP-5.6 (either), WP-6.1 (either), WP-7.2 (claude), WP-7.3 (either), WP-7.4 (freebuff), WP-7.7 (either), WP-7.10 (claude), WP-7.11 (claude), WP-7.12 (claude), WP-7.13 (either), WP-7.14 (claude), WP-7.15 (claude), WP-7.16 (either), WP-7.17 (either), WP-7.18 (either), WP-7.19 (either), WP-7.20 (claude), WP-7.21 (either), WP-7.22 (either), WP-7.23 (claude), WP-7.24 (either), WP-7.25 (either), WP-7.26 (either), WP-7.27 (claude), WP-7.28 (freebuff), WP-7.29 (either), WP-7.30 (freebuff), WP-7.31 (freebuff), WP-7.32 (either), WP-7.33 (freebuff), WP-7.34 (freebuff)
+**Ready to start now:** WP-3.5 (owner), WP-5.2 (either), WP-5.3 (either), WP-5.5 (either), WP-5.6 (either), WP-6.1 (either), WP-7.3 (either), WP-7.4 (freebuff), WP-7.7 (either), WP-7.10 (claude), WP-7.11 (claude), WP-7.12 (claude), WP-7.13 (either), WP-7.14 (claude), WP-7.15 (claude), WP-7.16 (either), WP-7.17 (either), WP-7.18 (either), WP-7.19 (either), WP-7.20 (claude), WP-7.21 (either), WP-7.22 (either), WP-7.23 (claude), WP-7.24 (either), WP-7.25 (either), WP-7.26 (either), WP-7.27 (claude), WP-7.28 (freebuff), WP-7.29 (either), WP-7.30 (freebuff), WP-7.31 (freebuff), WP-7.32 (either), WP-7.33 (freebuff), WP-7.34 (freebuff)
 
 ## Phase 0 - baseline and contracts
 
@@ -88,7 +88,7 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 | ID | Work package | Status | Owner | Suggested | Depends on | Done when |
 |---|---|---|---|---|---|---|
 | WP-7.1 | Shared front end kit (logo, title, menu, options, controls page, credits with repo card) | doing (2026-12-08) | claude | claude | - | a game boots logo to title to menu to credits with the GitHub end card, controls only on a menu tab — First piece: credits end card "MAKE YOUR OWN GAME / GITHUB.COM/NOTAREALGAMESTUDIO" in Somari Maker and Tony Soprano Pro Skater (DS), ROMs rebuilt, seen in DeSmuME. Still to do: the other games, N64 credits, a shared front-end module, the end-card text as editable data. Tony credits still carry the fan-parody lines: owner to decide. |
-| WP-7.2 | Shared game-feel library (hit-stop, shake, particles, transitions, camera damping) | todo | - | claude | - | three engines use it, strengths editable, no frame-rate loss on the CPU-only N64 path |
+| WP-7.2 | Shared game-feel library (hit-stop, shake, particles, transitions, camera damping) | doing (2026-12-08) | claude | claude | - | three engines use it, strengths editable, no frame-rate loss on the CPU-only N64 path — First piece: ds/engine/common/nrfeel.h (hit-stop, shake, spring camera, bounded particles, wipe), host test ds/tests/test_nrfeel.js 10/10. Not yet wired into any engine; next wire it into skate3d and wrestling. Wired into the DS skate engine (a bail shakes the camera); ROM rebuilt and boots into Satriales in DeSmuME, the shake itself not eyeballed. |
 | WP-7.3 | Audio pass: music per scene, mixer budget, owner audio import | todo | - | either | - | every scene of a showpiece game has music and the owner can import his own files; marked not heard by ear |
 | WP-7.4 | Readable font and HUD kit per console | todo | - | freebuff | - | no thick blocky lettering; same HUD layout vocabulary in all showpiece games |
 | WP-7.5 | Save and continue standard (EEPROM / SD .sav), fix DS skate saves | blocked (2026-12-08) | claude | either | - | save, power-off, continue proven on an SD image or EEPROM file; erase save works — DS saving through fatInitDefault() froze input on the owner device for skate3d (same custom ARM7 as maker2d, moonlight3d, godsim, which call it at boot). Cannot be reproduced in DeSmuME (no SD). Needs an owner device test: see docs/plan/SAVE_DEVICE_TEST.md. N64 EEPROM saves exist for store64 and cruise64 but are unverified on hardware. |

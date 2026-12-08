@@ -1,0 +1,100 @@
+{
+ "manifest": 1,
+ "id": "ds/arcade",
+ "name": "nr_arcade (arcade/minigames)",
+ "version": "1.0.0",
+ "platforms": [
+  "nds"
+ ],
+ "genres": [
+  "arcade/minigames"
+ ],
+ "toolchain": {
+  "language": [
+   "C"
+  ],
+  "build_system": "BlocksDS",
+  "build_env": "BLOCKSDS=/opt/blocksds/core"
+ },
+ "rom": "ds/engine/arcade/nr_arcade.nds",
+ "source_dir": "ds/engine/arcade",
+ "data_block_tags_seen": [
+  "ARCF",
+  "SONG",
+  "SCNS",
+  "CMP4",
+  "SHMP",
+  "BRKL",
+  "RACE",
+  "FPSL",
+  "BRWL",
+  "FALD",
+  "NEXT",
+  "MEMC",
+  "MISS",
+  "LIME",
+  "TEAL",
+  "CYAN",
+  "BLUE",
+  "PINK",
+  "SAND",
+  "GRAY",
+  "COLR",
+  "KCFG",
+  "MAZD",
+  "HULL"
+ ],
+ "tests": {
+  "listed": [
+   "ds/tests/arcade_rom_e2e.py",
+   "ds/tests/test_arcade.js",
+   "ds/tests/test_arcade_c.c"
+  ],
+  "node_results": [
+   {
+    "file": "ds/tests/test_arcade.js",
+    "passed": true
+   }
+  ]
+ },
+ "features": [
+  {
+   "feature": "minigames",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "scene router (SCNS)",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "music sequencer",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "coloring",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "maze",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "zombie mode rounds clear",
+   "state": "tested",
+   "note": "test_arcade.js bot clears the rounds (fixed 2026-12-08)"
+  }
+ ],
+ "known_limitations": [
+  "minigames: declared in the registry; no passing node test here names it",
+  "scene router (SCNS): declared in the registry; no passing node test here names it",
+  "music sequencer: declared in the registry; no passing node test here names it",
+  "coloring: declared in the registry; no passing node test here names it",
+  "maze: declared in the registry; no passing node test here names it"
+ ],
+ "generated": "tools/gen_manifests.js (do not edit; put human states in docs/engines_overrides.json)"
+}

@@ -1,0 +1,86 @@
+{
+ "manifest": 1,
+ "id": "ds/skate3d",
+ "name": "nr_skate3d (skating)",
+ "version": "1.0.0",
+ "platforms": [
+  "nds"
+ ],
+ "genres": [
+  "skating"
+ ],
+ "toolchain": {
+  "language": [
+   "C"
+  ],
+  "build_system": "BlocksDS",
+  "build_env": "BLOCKSDS=/opt/blocksds/core"
+ },
+ "rom": "ds/engine/skate3d/nr_skate3d.nds",
+ "source_dir": "ds/engine/skate3d",
+ "data_block_tags_seen": [
+  "ASET",
+  "GREY",
+  "BLUE",
+  "DARK",
+  "NAVY",
+  "GOLD",
+  "LONG",
+  "BALD",
+  "NONE",
+  "MALE",
+  "TALL",
+  "LEAN",
+  "FACE",
+  "HEEL",
+  "BODY",
+  "SKIN",
+  "HAIR",
+  "EYES",
+  "NAME",
+  "SIDE",
+  "LOOK",
+  "GEAR",
+  "NRG1",
+  "BOWL"
+ ],
+ "tests": {
+  "listed": [],
+  "node_results": []
+ },
+ "features": [
+  {
+   "feature": "3D skating",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it (engine has no registered tests)"
+  },
+  {
+   "feature": "grinds",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it (engine has no registered tests)"
+  },
+  {
+   "feature": "manuals",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it (engine has no registered tests)"
+  },
+  {
+   "feature": "audio",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it (engine has no registered tests)"
+  },
+  {
+   "feature": "automated tests",
+   "state": "unsupported",
+   "note": "no test files are registered for this engine"
+  }
+ ],
+ "known_limitations": [
+  "3D skating: declared in the registry; no passing node test here names it (engine has no registered tests)",
+  "grinds: declared in the registry; no passing node test here names it (engine has no registered tests)",
+  "manuals: declared in the registry; no passing node test here names it (engine has no registered tests)",
+  "audio: declared in the registry; no passing node test here names it (engine has no registered tests)",
+  "automated tests: no test files are registered for this engine"
+ ],
+ "generated": "tools/gen_manifests.js (do not edit; put human states in docs/engines_overrides.json)"
+}

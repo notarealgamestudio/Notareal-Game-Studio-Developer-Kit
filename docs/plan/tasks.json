@@ -175,10 +175,10 @@
       "depends": [
         "WP-0.4"
       ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "tools/gen_manifests.js writes ds/kit/manifests/*.json and docs/CAPABILITY_MATRIX.md; human states in docs/engines_overrides.json; ds/tests/test_manifests.js. A feature is tested only when a passing node test names it."
     },
     {
       "id": "WP-1.5",
@@ -194,10 +194,10 @@
       "depends": [
         "WP-1.4"
       ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "tools/gen_manifests.js writes ds/kit/manifests/*.json and docs/CAPABILITY_MATRIX.md; human states in docs/engines_overrides.json; ds/tests/test_manifests.js. A feature is tested only when a passing node test names it."
     },
     {
       "id": "WP-1.6",

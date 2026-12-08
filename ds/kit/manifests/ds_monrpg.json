@@ -1,0 +1,99 @@
+{
+ "manifest": 1,
+ "id": "ds/monrpg",
+ "name": "monrpg (monster collection rpg)",
+ "version": "1.0.0",
+ "platforms": [
+  "gbc",
+  "gba",
+  "nds",
+  "n64",
+  "psx"
+ ],
+ "genres": [
+  "monster collection rpg"
+ ],
+ "toolchain": {
+  "language": [
+   "C",
+   "assembly"
+  ],
+  "build_system": "none found",
+  "build_env": ""
+ },
+ "rom": "ds/engine/monrpg/games/hollow_chorus.gba",
+ "source_dir": "ds/engine/monrpg",
+ "data_block_tags_seen": [
+  "NRMO",
+  "META",
+  "MONS",
+  "MOVS",
+  "TOWN",
+  "ROUT",
+  "HIDE",
+  "GATE",
+  "TRNR",
+  "ITEM",
+  "TEXT",
+  "STRY",
+  "NONE",
+  "TIDE",
+  "GALE",
+  "BALL",
+  "HEAL",
+  "SAVE",
+  "HELP",
+  "MENU",
+  "SEEN",
+  "GOAL",
+  "SHOP"
+ ],
+ "tests": {
+  "listed": [
+   "ds/tests/test_monrpg.js"
+  ],
+  "node_results": [
+   {
+    "file": "ds/tests/test_monrpg.js",
+    "passed": true
+   }
+  ]
+ },
+ "features": [
+  {
+   "feature": "monster collection RPG",
+   "state": "tested",
+   "proof": "ds/tests/test_monrpg.js"
+  },
+  {
+   "feature": "151 species",
+   "state": "tested",
+   "proof": "ds/tests/test_monrpg.js"
+  },
+  {
+   "feature": "8 towns / 16 routes",
+   "state": "tested",
+   "proof": "ds/tests/test_monrpg.js"
+  },
+  {
+   "feature": "gates and key items",
+   "state": "tested",
+   "proof": "ds/tests/test_monrpg.js"
+  },
+  {
+   "feature": "turn battles",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "GBC/GBA/DS/N64/PSX",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  }
+ ],
+ "known_limitations": [
+  "turn battles: declared in the registry; no passing node test here names it",
+  "GBC/GBA/DS/N64/PSX: declared in the registry; no passing node test here names it"
+ ],
+ "generated": "tools/gen_manifests.js (do not edit; put human states in docs/engines_overrides.json)"
+}

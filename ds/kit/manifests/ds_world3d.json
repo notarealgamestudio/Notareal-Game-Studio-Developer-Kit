@@ -1,0 +1,67 @@
+{
+ "manifest": 1,
+ "id": "ds/world3d",
+ "name": "nr_world3d (3d worlds)",
+ "version": "1.0.0",
+ "platforms": [
+  "nds"
+ ],
+ "genres": [
+  "3d worlds"
+ ],
+ "toolchain": {
+  "language": [
+   "C"
+  ],
+  "build_system": "BlocksDS",
+  "build_env": "BLOCKSDS=/opt/blocksds/core"
+ },
+ "rom": "ds/engine/world3d/nr_world3d.nds",
+ "source_dir": "ds/engine/world3d",
+ "data_block_tags_seen": [
+  "ASET",
+  "RULS",
+  "AMMO",
+  "W3DW",
+  "INVT",
+  "OUCH",
+  "LOOT",
+  "NRG1"
+ ],
+ "tests": {
+  "listed": [
+   "ds/tests/test_world3d.js",
+   "ds/tests/test_world3d_rules.js",
+   "ds/tests/world3d_rom_e2e.py"
+  ],
+  "node_results": [
+   {
+    "file": "ds/tests/test_world3d.js",
+    "passed": true
+   },
+   {
+    "file": "ds/tests/test_world3d_rules.js",
+    "passed": true
+   }
+  ]
+ },
+ "features": [
+  {
+   "feature": "3D sandbox",
+   "state": "tested",
+   "proof": "ds/tests/test_world3d.js"
+  },
+  {
+   "feature": "warfare",
+   "state": "tested",
+   "proof": "ds/tests/test_world3d.js"
+  },
+  {
+   "feature": "wasteland",
+   "state": "tested",
+   "proof": "ds/tests/test_world3d.js"
+  }
+ ],
+ "known_limitations": [],
+ "generated": "tools/gen_manifests.js (do not edit; put human states in docs/engines_overrides.json)"
+}

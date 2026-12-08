@@ -1,0 +1,63 @@
+{
+ "manifest": 1,
+ "id": "snes/kart",
+ "name": "kart (racing)",
+ "version": "1.0.0",
+ "platforms": [
+  "snes"
+ ],
+ "genres": [
+  "racing"
+ ],
+ "toolchain": {
+  "language": [
+   "C"
+  ],
+  "build_system": "make",
+  "build_env": ""
+ },
+ "rom": "snes/kart/nr_kart.sfc",
+ "source_dir": "snes/kart",
+ "data_block_tags_seen": [
+  "SNES",
+  "ROSE",
+  "JADE"
+ ],
+ "tests": {
+  "listed": [
+   "ds/tests/snes_kart_editor_e2e.py",
+   "ds/tests/test_kart_snes_patch.js",
+   "ds/tests/test_kartparty.js",
+   "snes/tests/test_kart_snes.py"
+  ],
+  "node_results": [
+   {
+    "file": "ds/tests/test_kart_snes_patch.js",
+    "passed": true
+   },
+   {
+    "file": "ds/tests/test_kartparty.js",
+    "passed": true
+   }
+  ]
+ },
+ "features": [
+  {
+   "feature": "Mode 7 racing",
+   "state": "tested",
+   "proof": "ds/tests/test_kart_snes_patch.js"
+  },
+  {
+   "feature": "rivals",
+   "state": "tested",
+   "proof": "ds/tests/test_kart_snes_patch.js"
+  },
+  {
+   "feature": "weapons",
+   "state": "tested",
+   "proof": "ds/tests/test_kartparty.js"
+  }
+ ],
+ "known_limitations": [],
+ "generated": "tools/gen_manifests.js (do not edit; put human states in docs/engines_overrides.json)"
+}

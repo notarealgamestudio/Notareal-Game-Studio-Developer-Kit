@@ -1,0 +1,73 @@
+{
+ "manifest": 1,
+ "id": "ds/bracelet",
+ "name": "nr_bracelet (life sim)",
+ "version": "1.0.0",
+ "platforms": [
+  "nds"
+ ],
+ "genres": [
+  "life sim"
+ ],
+ "toolchain": {
+  "language": [
+   "C"
+  ],
+  "build_system": "BlocksDS",
+  "build_env": "BLOCKSDS=/opt/blocksds/core"
+ },
+ "rom": "ds/engine/bracelet/nr_bracelet.nds",
+ "source_dir": "ds/engine/bracelet",
+ "data_block_tags_seen": [
+  "BRDT",
+  "SOLD",
+  "VIEW",
+  "BACK",
+  "NEXT",
+  "NRG1"
+ ],
+ "tests": {
+  "listed": [
+   "ds/tests/bracelet_editor_e2e.py",
+   "ds/tests/bracelet_rom_e2e.py",
+   "ds/tests/test_bracelet.js",
+   "ds/tests/test_bracelet_edit.js"
+  ],
+  "node_results": [
+   {
+    "file": "ds/tests/test_bracelet.js",
+    "passed": true
+   },
+   {
+    "file": "ds/tests/test_bracelet_edit.js",
+    "passed": true
+   }
+  ]
+ },
+ "features": [
+  {
+   "feature": "life sim",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "beads",
+   "state": "tested",
+   "proof": "ds/tests/test_bracelet.js"
+  },
+  {
+   "feature": "customers",
+   "state": "tested",
+   "proof": "ds/tests/test_bracelet.js"
+  },
+  {
+   "feature": "28 days",
+   "state": "tested",
+   "proof": "ds/tests/test_bracelet.js"
+  }
+ ],
+ "known_limitations": [
+  "life sim: declared in the registry; no passing node test here names it"
+ ],
+ "generated": "tools/gen_manifests.js (do not edit; put human states in docs/engines_overrides.json)"
+}

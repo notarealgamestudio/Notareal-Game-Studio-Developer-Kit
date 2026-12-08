@@ -1,0 +1,75 @@
+{
+ "manifest": 1,
+ "id": "ds/basketball",
+ "name": "nr_basketball (sports)",
+ "version": "1.0.0",
+ "platforms": [
+  "nds"
+ ],
+ "genres": [
+  "sports"
+ ],
+ "toolchain": {
+  "language": [
+   "C"
+  ],
+  "build_system": "BlocksDS",
+  "build_env": "BLOCKSDS=/opt/blocksds/core"
+ },
+ "rom": "ds/engine/basketball/nr_basketball.nds",
+ "source_dir": "ds/engine/basketball",
+ "data_block_tags_seen": [
+  "GREY",
+  "BLUE",
+  "DARK",
+  "NAVY",
+  "GOLD",
+  "LONG",
+  "BALD",
+  "NONE",
+  "MALE",
+  "TALL",
+  "LEAN",
+  "FACE",
+  "HEEL",
+  "BODY",
+  "SKIN",
+  "HAIR",
+  "EYES",
+  "NAME",
+  "SIDE",
+  "LOOK",
+  "GEAR",
+  "BKST",
+  "PASS",
+  "NRG1"
+ ],
+ "tests": {
+  "listed": [
+   "ds/tests/test_basketball.js"
+  ],
+  "node_results": [
+   {
+    "file": "ds/tests/test_basketball.js",
+    "passed": true
+   }
+  ]
+ },
+ "features": [
+  {
+   "feature": "2-on-2 (PC)",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "data block",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  }
+ ],
+ "known_limitations": [
+  "2-on-2 (PC): declared in the registry; no passing node test here names it",
+  "data block: declared in the registry; no passing node test here names it"
+ ],
+ "generated": "tools/gen_manifests.js (do not edit; put human states in docs/engines_overrides.json)"
+}

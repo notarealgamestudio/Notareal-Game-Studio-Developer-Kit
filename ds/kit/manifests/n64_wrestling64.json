@@ -1,0 +1,97 @@
+{
+ "manifest": 1,
+ "id": "n64/wrestling64",
+ "name": "wrestling64 (wrestling)",
+ "version": "1.0.0",
+ "platforms": [
+  "n64"
+ ],
+ "genres": [
+  "wrestling"
+ ],
+ "toolchain": {
+  "language": [
+   "C",
+   "assembly"
+  ],
+  "build_system": "make",
+  "build_env": ""
+ },
+ "rom": "ds/engine/wrestling64/nr_wrestling64.z64",
+ "source_dir": "ds/engine/wrestling64",
+ "data_block_tags_seen": [
+  "HEAD",
+  "BODY",
+  "IDLE",
+  "WALK",
+  "HELD",
+  "DOWN",
+  "LOSE",
+  "BELL",
+  "WR64",
+  "HERO",
+  "HEEL",
+  "FACE",
+  "EASY",
+  "HARD",
+  "CAGE",
+  "WINS",
+  "DRAW",
+  "AKIM",
+  "SONG",
+  "MENU",
+  "NAME",
+  "SKIN",
+  "HAIR",
+  "SIZE"
+ ],
+ "tests": {
+  "listed": [
+   "ds/tests/test_wrestling64.c",
+   "ds/tests/test_wrestling64.js"
+  ],
+  "node_results": [
+   {
+    "file": "ds/tests/test_wrestling64.js",
+    "passed": true
+   }
+  ]
+ },
+ "features": [
+  {
+   "feature": "AKI-inspired N64 match core",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "spirit meter",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "reversals",
+   "state": "tested",
+   "proof": "ds/tests/test_wrestling64.js"
+  },
+  {
+   "feature": "limb damage",
+   "state": "tested",
+   "proof": "ds/tests/test_wrestling64.js"
+  },
+  {
+   "feature": "8 match types",
+   "state": "tested",
+   "proof": "ds/tests/test_wrestling64.js"
+  },
+  {
+   "feature": "24-move table",
+   "state": "tested",
+   "proof": "ds/tests/test_wrestling64.js"
+  }
+ ],
+ "known_limitations": [
+  "AKI-inspired N64 match core: declared in the registry; no passing node test here names it",
+  "spirit meter: declared in the registry; no passing node test here names it"
+ ],
+ "generated": "tools/gen_manifests.js (do not edit; put human states in docs/engines_overrides.json)"
+}

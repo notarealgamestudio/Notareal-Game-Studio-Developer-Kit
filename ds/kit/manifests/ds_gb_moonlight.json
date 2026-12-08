@@ -1,0 +1,35 @@
+{
+ "manifest": 1,
+ "id": "ds/gb_moonlight",
+ "name": "gb_moonlight (farm rpg)",
+ "version": "1.0.0",
+ "platforms": [
+  "gbc"
+ ],
+ "genres": [
+  "farm rpg"
+ ],
+ "toolchain": {
+  "language": [],
+  "build_system": "none found",
+  "build_env": ""
+ },
+ "rom": "ds/engine/gb_moonlight/moonlight-holler.gb",
+ "source_dir": "ds/engine/gb_moonlight",
+ "data_block_tags_seen": [],
+ "tests": {
+  "listed": [],
+  "node_results": []
+ },
+ "features": [
+  {
+   "feature": "GB/GBC farm RPG",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it (engine has no registered tests)"
+  }
+ ],
+ "known_limitations": [
+  "GB/GBC farm RPG: declared in the registry; no passing node test here names it (engine has no registered tests)"
+ ],
+ "generated": "tools/gen_manifests.js (do not edit; put human states in docs/engines_overrides.json)"
+}

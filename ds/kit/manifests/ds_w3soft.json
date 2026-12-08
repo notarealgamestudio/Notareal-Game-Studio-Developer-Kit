@@ -1,0 +1,72 @@
+{
+ "manifest": 1,
+ "id": "ds/w3soft",
+ "name": "w3soft (software 3d)",
+ "version": "1.0.0",
+ "platforms": [
+  "nds",
+  "n64",
+  "psx"
+ ],
+ "genres": [
+  "software 3d"
+ ],
+ "toolchain": {
+  "language": [
+   "C",
+   "assembly"
+  ],
+  "build_system": "none found",
+  "build_env": ""
+ },
+ "rom": "ds/engine/w3soft/n64/nr_w3soft_n64.z64",
+ "source_dir": "ds/engine/w3soft",
+ "data_block_tags_seen": [
+  "ASET",
+  "DOWN",
+  "LEFT",
+  "NRG1",
+  "W3DW",
+  "OUCH",
+  "AMMO",
+  "LOOT",
+  "FRNT",
+  "PAID",
+  "SODA",
+  "MILK",
+  "FIST"
+ ],
+ "tests": {
+  "listed": [
+   "ds/tests/w3soft_editor_e2e.py",
+   "ds/tests/w3soft_front_host.py",
+   "ds/tests/w3soft_mission1_host.py",
+   "ds/tests/w3soft_rom_e2e.py",
+   "ds/tests/w3soft_store_host.py"
+  ],
+  "node_results": []
+ },
+ "features": [
+  {
+   "feature": "software 3D",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "store",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "shooter",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  }
+ ],
+ "known_limitations": [
+  "software 3D: declared in the registry; no passing node test here names it",
+  "store: declared in the registry; no passing node test here names it",
+  "shooter: declared in the registry; no passing node test here names it"
+ ],
+ "generated": "tools/gen_manifests.js (do not edit; put human states in docs/engines_overrides.json)"
+}

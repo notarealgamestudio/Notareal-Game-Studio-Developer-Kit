@@ -1,0 +1,55 @@
+{
+ "manifest": 1,
+ "id": "ds/puzzle",
+ "name": "nr_puzzle (puzzle)",
+ "version": "1.0.0",
+ "platforms": [
+  "nds"
+ ],
+ "genres": [
+  "puzzle"
+ ],
+ "toolchain": {
+  "language": [
+   "C"
+  ],
+  "build_system": "BlocksDS",
+  "build_env": "BLOCKSDS=/opt/blocksds/core"
+ },
+ "rom": "ds/engine/puzzle/nr_puzzle.nds",
+ "source_dir": "ds/engine/puzzle",
+ "data_block_tags_seen": [
+  "PZCF",
+  "HINT",
+  "NRG1"
+ ],
+ "tests": {
+  "listed": [
+   "ds/tests/puzzle_e2e.py",
+   "ds/tests/puzzle_rom_e2e.py",
+   "ds/tests/test_puzzle.js"
+  ],
+  "node_results": [
+   {
+    "file": "ds/tests/test_puzzle.js",
+    "passed": true
+   }
+  ]
+ },
+ "features": [
+  {
+   "feature": "match-3",
+   "state": "tested",
+   "proof": "ds/tests/test_puzzle.js"
+  },
+  {
+   "feature": "bracelet",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  }
+ ],
+ "known_limitations": [
+  "bracelet: declared in the registry; no passing node test here names it"
+ ],
+ "generated": "tools/gen_manifests.js (do not edit; put human states in docs/engines_overrides.json)"
+}

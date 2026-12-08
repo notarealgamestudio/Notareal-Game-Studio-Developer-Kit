@@ -1,0 +1,93 @@
+{
+ "manifest": 1,
+ "id": "ds/sigil",
+ "name": "nr_sigil (music)",
+ "version": "1.0.0",
+ "platforms": [
+  "nds"
+ ],
+ "genres": [
+  "music"
+ ],
+ "toolchain": {
+  "language": [
+   "C"
+  ],
+  "build_system": "BlocksDS",
+  "build_env": "BLOCKSDS=/opt/blocksds/core"
+ },
+ "rom": "ds/engine/sigil/nr_sigil.nds",
+ "source_dir": "ds/engine/sigil",
+ "data_block_tags_seen": [
+  "CLUB",
+  "SGPJ",
+  "PLAY",
+  "STOP",
+  "SONG",
+  "LOOP",
+  "WARM",
+  "WORN",
+  "DEAD",
+  "SAVE",
+  "LOAD",
+  "NAME",
+  "LOCK",
+  "KEYS",
+  "BASS",
+  "BONE",
+  "HIGH",
+  "MENU",
+  "COPY",
+  "PSTE",
+  "MSPG",
+  "BACK",
+  "LOSS",
+  "DONE"
+ ],
+ "tests": {
+  "listed": [
+   "ds/tests/sigil_editor_e2e.py",
+   "ds/tests/sigil_rom_e2e.py",
+   "ds/tests/test_sigil.js",
+   "ds/tests/test_sigil_c.c"
+  ],
+  "node_results": [
+   {
+    "file": "ds/tests/test_sigil.js",
+    "passed": true
+   }
+  ]
+ },
+ "features": [
+  {
+   "feature": "drum machine",
+   "state": "tested",
+   "proof": "ds/tests/test_sigil.js"
+  },
+  {
+   "feature": "bass",
+   "state": "tested",
+   "proof": "ds/tests/test_sigil.js"
+  },
+  {
+   "feature": "sampler",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "mixtape",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "tape deck",
+   "state": "tested",
+   "proof": "ds/tests/test_sigil.js"
+  }
+ ],
+ "known_limitations": [
+  "sampler: declared in the registry; no passing node test here names it",
+  "mixtape: declared in the registry; no passing node test here names it"
+ ],
+ "generated": "tools/gen_manifests.js (do not edit; put human states in docs/engines_overrides.json)"
+}

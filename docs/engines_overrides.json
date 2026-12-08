@@ -1,0 +1,35 @@
+{
+  "_note": "Human-set feature states that the generator cannot know. Key = engine_id, value = { feature: { state, note } }. States: tested, limited, editor-only, unsupported. Add a line when you learn something; the generator keeps it.",
+  "mini": {
+    "per-tile colour on NES": {
+      "state": "limited",
+      "note": "4 attribute palettes; grass is approximated by orange/brown (docs/audit, Joy note nes-attribute-per-tile-palettes)"
+    },
+    "FPS mode on GBA/GB/NES": {
+      "state": "limited",
+      "note": "top-down maze shooter; the raycast 3D view exists only on N64 and PSX"
+    }
+  },
+  "ds/skate3d": {
+    "automated tests": {
+      "state": "unsupported",
+      "note": "no test files are registered for this engine"
+    }
+  },
+  "snes/basket": {
+    "2-on-2 game with shot clock, scoring and restart": {
+      "state": "limited",
+      "note": "covered by snes/tests/test_basket_snes.py (Python, snes9x; passes) which this generator does not run"
+    },
+    "arena look (plank floor, crowd, HUD band)": {
+      "state": "limited",
+      "note": "checked by screenshot only"
+    }
+  },
+  "ds/arcade": {
+    "zombie mode rounds clear": {
+      "state": "tested",
+      "note": "test_arcade.js bot clears the rounds (fixed 2026-12-08)"
+    }
+  }
+}

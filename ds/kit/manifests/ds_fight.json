@@ -1,0 +1,51 @@
+{
+ "manifest": 1,
+ "id": "ds/fight",
+ "name": "nr_fight (fighting)",
+ "version": "1.0.0",
+ "platforms": [
+  "nds"
+ ],
+ "genres": [
+  "fighting"
+ ],
+ "toolchain": {
+  "language": [
+   "C"
+  ],
+  "build_system": "BlocksDS",
+  "build_env": "BLOCKSDS=/opt/blocksds/core"
+ },
+ "rom": "ds/engine/fight/nr_fight.nds",
+ "source_dir": "ds/engine/fight",
+ "data_block_tags_seen": [
+  "FGCF",
+  "FSP0",
+  "FSP1",
+  "NRG1"
+ ],
+ "tests": {
+  "listed": [
+   "ds/tests/fight_e2e.py",
+   "ds/tests/fight_rom_e2e.py"
+  ],
+  "node_results": []
+ },
+ "features": [
+  {
+   "feature": "fighting",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "wrestling (old 4-move engine)",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  }
+ ],
+ "known_limitations": [
+  "fighting: declared in the registry; no passing node test here names it",
+  "wrestling (old 4-move engine): declared in the registry; no passing node test here names it"
+ ],
+ "generated": "tools/gen_manifests.js (do not edit; put human states in docs/engines_overrides.json)"
+}

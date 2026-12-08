@@ -2,9 +2,9 @@
 
 Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
 
-**41 work packages:** 6 done, 0 in progress, 1 blocked, 34 to do.
+**41 work packages:** 8 done, 0 in progress, 1 blocked, 32 to do.
 
-**Ready to start now:** WP-1.3 (either), WP-1.4 (claude), WP-1.6 (freebuff), WP-2.2 (either), WP-2.3 (either), WP-4.1 (claude), WP-6.2 (either), WP-6.4 (freebuff), WP-6.5 (freebuff)
+**Ready to start now:** WP-1.3 (either), WP-1.6 (freebuff), WP-2.1 (claude), WP-2.2 (either), WP-2.3 (either), WP-2.5 (claude), WP-4.1 (claude), WP-5.3 (either), WP-6.2 (either), WP-6.4 (freebuff), WP-6.5 (freebuff)
 
 ## Phase 0 - baseline and contracts
 
@@ -23,8 +23,8 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 | WP-1.1 | Project schema v2: validate + migrate | done (2026-12-08) | claude | claude | WP-0.4 | all example and editor-saved projects migrate and validate — kit/nrproject.js validate+migrate, wired into the editor open path; test_project_schema.js 299 checks. Existing keys are never dropped. |
 | WP-1.2 | Stable asset ids + dependency graph | done (2026-12-08) | claude | either | WP-1.1 | projects reference assets by id; a renamed file does not break a project — NRAssets.sourceId/scan/graph/register/dependents (derived graph in P.nr.assets). Project data is not yet rewritten to reference ids; paths still work. |
 | WP-1.3 | Autosave, backups, crash recovery | todo | - | either | WP-1.1 | killing the editor mid-edit loses at most the last autosave interval; test proves it |
-| WP-1.4 | Engine manifests with 4 capability states | todo | - | claude | WP-0.4 | every engine has a manifest; states are tested/limited/editor-only/unsupported |
-| WP-1.5 | Generated capability matrix | todo | - | freebuff | WP-1.4 | a "tested" claim without a passing test makes the test fail |
+| WP-1.4 | Engine manifests with 4 capability states | done (2026-12-08) | claude | claude | WP-0.4 | every engine has a manifest; states are tested/limited/editor-only/unsupported — tools/gen_manifests.js writes ds/kit/manifests/*.json and docs/CAPABILITY_MATRIX.md; human states in docs/engines_overrides.json; ds/tests/test_manifests.js. A feature is tested only when a passing node test names it. |
+| WP-1.5 | Generated capability matrix | done (2026-12-08) | claude | freebuff | WP-1.4 | a "tested" claim without a passing test makes the test fail — tools/gen_manifests.js writes ds/kit/manifests/*.json and docs/CAPABILITY_MATRIX.md; human states in docs/engines_overrides.json; ds/tests/test_manifests.js. A feature is tested only when a passing node test names it. |
 | WP-1.6 | Platform profiles | todo | - | freebuff | WP-0.4 | nrfit and nrverify read limits from the profiles; nrlimits numbers moved, not duplicated |
 | WP-1.7 | Asset import pipeline (image, audio, MIDI, model) | todo | - | either | WP-1.2, WP-1.6 | hero art, faces and music go through it |
 

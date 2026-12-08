@@ -1,0 +1,80 @@
+{
+ "manifest": 1,
+ "id": "snes/side2d",
+ "name": "side2d (platformer)",
+ "version": "1.0.0",
+ "platforms": [
+  "snes"
+ ],
+ "genres": [
+  "platformer"
+ ],
+ "toolchain": {
+  "language": [
+   "C",
+   "assembly"
+  ],
+  "build_system": "make",
+  "build_env": ""
+ },
+ "rom": "snes/side2d/nr_side2d.sfc",
+ "source_dir": "snes/side2d",
+ "data_block_tags_seen": [
+  "SNES",
+  "PALS",
+  "BG1T",
+  "BG2T",
+  "BG2M",
+  "OBJT",
+  "CUTS",
+  "META",
+  "SFXI",
+  "MTIL",
+  "MCOL",
+  "SPRT"
+ ],
+ "tests": {
+  "listed": [
+   "ds/tests/test_side2d_style.js"
+  ],
+  "node_results": [
+   {
+    "file": "ds/tests/test_side2d_style.js",
+    "passed": true
+   }
+  ]
+ },
+ "features": [
+  {
+   "feature": "platformer",
+   "state": "tested",
+   "proof": "ds/tests/test_side2d_style.js"
+  },
+  {
+   "feature": "cutscenes",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "banner",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "touch",
+   "state": "tested",
+   "proof": "ds/tests/test_side2d_style.js"
+  },
+  {
+   "feature": "level editor data",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  }
+ ],
+ "known_limitations": [
+  "cutscenes: declared in the registry; no passing node test here names it",
+  "banner: declared in the registry; no passing node test here names it",
+  "level editor data: declared in the registry; no passing node test here names it"
+ ],
+ "generated": "tools/gen_manifests.js (do not edit; put human states in docs/engines_overrides.json)"
+}

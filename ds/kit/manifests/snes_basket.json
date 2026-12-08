@@ -1,0 +1,69 @@
+{
+ "manifest": 1,
+ "id": "snes/basket",
+ "name": "basket (sports)",
+ "version": "1.0.0",
+ "platforms": [
+  "snes"
+ ],
+ "genres": [
+  "sports"
+ ],
+ "toolchain": {
+  "language": [
+   "C",
+   "assembly"
+  ],
+  "build_system": "make",
+  "build_env": ""
+ },
+ "rom": "snes/basket/nr_basket.sfc",
+ "source_dir": "snes/basket",
+ "data_block_tags_seen": [
+  "SNES",
+  "PASS",
+  "MISS",
+  "TIME"
+ ],
+ "tests": {
+  "listed": [
+   "ds/tests/basket_court_dump.c",
+   "ds/tests/snes_basket_editor_e2e.py",
+   "ds/tests/test_basket_court.js",
+   "ds/tests/test_basket_snes_patch.js",
+   "ds/tests/test_basketball.js",
+   "snes/tests/test_basket_snes.py"
+  ],
+  "node_results": [
+   {
+    "file": "ds/tests/test_basket_court.js",
+    "passed": true
+   },
+   {
+    "file": "ds/tests/test_basket_snes_patch.js",
+    "passed": true
+   },
+   {
+    "file": "ds/tests/test_basketball.js",
+    "passed": true
+   }
+  ]
+ },
+ "features": [
+  {
+   "feature": "2-on-2 game with shot clock, scoring and restart",
+   "state": "limited",
+   "note": "covered by snes/tests/test_basket_snes.py (Python, snes9x; passes) which this generator does not run"
+  },
+  {
+   "feature": "arena look (plank floor, crowd, HUD band)",
+   "state": "limited",
+   "note": "checked by screenshot only"
+  }
+ ],
+ "known_limitations": [
+  "2-on-2 game with shot clock, scoring and restart: covered by snes/tests/test_basket_snes.py (Python, snes9x; passes) which this generator does not run",
+  "arena look (plank floor, crowd, HUD band): checked by screenshot only"
+ ],
+ "generated": "tools/gen_manifests.js (do not edit; put human states in docs/engines_overrides.json)"
+}

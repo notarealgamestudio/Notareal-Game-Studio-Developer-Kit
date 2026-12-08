@@ -74,3 +74,11 @@ Also done: gap 4 as the `plan_search` tool (sections of docs/plans/*.md, ranked 
 Also done: gap 7 as the `joy_tasks` tool (persistent list, resumes from disk).
 Also done: gap 2 for N64 as `emu_state` (tools/emurun.py --ram; DS not yet), gap 8 as `asset_generate` (store_art, store_music, cruise_music, skate_faces, title_logo).
 Also done: gap 5, the evaluation set: `tests/joy_eval.json` (51 real requests with required tools), `kit/nrjoyeval.js`, `tools/joy_eval.js`, `tests/test_joy_eval.js` (CI). Baseline: the offline keyword router passes 9 of 51 (18%, recall 19%), which is the floor a local model must beat. A real local model was NOT scored (none installed here): record its plans as JSON and run `node tools/joy_eval.js --plans plans.json`.
+
+
+## Roles (WP-4.6, 2026-12-08)
+Seven roles in `kit/nrroles.js`: Director (no limits), Designer, Art, Story, Builder, Sound, QA. A role limits which tools may CHANGE the game and gives
+Joy working instructions; reading is always allowed. No role set (the default) means no limits, so Joy is never hampered unless the owner picks one.
+Set with `role_set` (`none` lifts it); `role_list` shows them. The role lives on the project (`P.nr.role`); `T.run` refuses a change outside the role with a plain
+message saying which role to switch to, and `T.PROMPT` adds the role text for the model. Only Director and Builder may run destructive tools; QA changes nothing
+and always says "not run on hardware". Tested in `tests/test_roles.js`.

@@ -115,6 +115,16 @@
     def('plan_status', 'Read the shared work plan the agents and the owner use: how many work packages are done, what is in progress, the next ready work package and what it is done when, what needs the owner, and the last session report. Use it to say what is next for the studio itself (not for the open game; that is project_memory).', {}, (a, c) => {
         const R = PR(), s = R && R.summary(); if (!s) return no('The shared plan is not available here (docs/plan/tasks.json and docs/SESSION_LOG.md were not found).'); return ok(R.text(), { counts: s.counts, next: s.next && s.next.id, doing: s.doing.map(t => t.id), ready: s.ready.map(t => t.id), owner: s.owner.map(t => t.id), lastReport: s.last && s.last.title });
     }, 'read');
+    const RL = () => isNode ? require('./nrroles.js') : root.NRRoles;
+    def('role_list', 'List Joy roles (Director, Designer, Art, Story, Builder, Sound, QA): what each is for and which tools it may use. Reading is allowed in every role; only changes are limited.', {}, (a, c) => {
+        const R = RL(), P = c.P(), cur = (P && P.nr && P.nr.role) || 'none'; return ok('Roles: ' + R.ids().map(i => R.ROLES[i].name + ' - ' + R.ROLES[i].about).join(' | ') + '. Current: ' + cur + '.', { current: cur, roles: R.ids() });
+    }, 'read');
+    def('role_set', 'Work in a role so only that role\'s tools can change the game (director or none = no limits). Roles: director, designer, art, story, builder, sound, qa.', { role: 'role id, or none' }, (a, c) => {
+        const R = RL(), P = c.P(); if (!P) return no('No game open.'); const id = String(a.role || 'none').toLowerCase();
+        if (id === 'none') { if (P.nr) delete P.nr.role; return ok('No role: all tools are available.'); }
+        const r = R.get(id); if (!r) return no('There is no role called ' + id + '. Roles: ' + R.ids().join(', ') + '.');
+        P.nr = P.nr || { schema: 1 }; P.nr.role = id; return ok('Now working as ' + r.name + '. ' + r.instructions);
+    }, 'workspace');
     def('project_note_add', 'Keep a short note in the project (a decision, a rule, something to remember). The person can read and remove notes in the studio.', { text: 'the note, up to 300 characters' }, (a, c) => {
         const P = c.P(); if (!P) return no('No game open.'); try { const n = Mem().addNote(P, a.text); dirty(c); return ok('Noted (' + n + ' in this project).'); } catch (e) { return no(e.message); }
     });

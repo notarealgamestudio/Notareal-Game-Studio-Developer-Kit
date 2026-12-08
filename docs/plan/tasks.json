@@ -555,10 +555,10 @@
       "depends": [
         "WP-4.2"
       ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "kit/nrroles.js, role_set/role_list tools, enforced in T.run, prompt text; tests/test_roles.js 26/26. Default no role = no limits."
     },
     {
       "id": "WP-4.7",

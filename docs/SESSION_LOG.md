@@ -2,6 +2,11 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (midday, 2) — Claude — WP-4.6 Joy roles
+Files changed: `ds/kit/nrroles.js` (new), `ds/kit/nrtools.js` (role check in T.run, role text in T.PROMPT), `ds/kit/nrkitai.js` (role_set, role_list), `ds/tests/test_roles.js`, `ds/docs/plans/10_JOY.md`, `ds/kit/nrknowledge.js`, `ds/editor/build_editor.py`.
+Done: seven roles limit edit tools and carry instructions; reading is never blocked; default is no role so Joy is not hampered (26/26).
+Next task: WP-4.5 providers.
+
 ## 2026-12-08 (midday, 1) — Claude — WP-4.7 plan_status, WP-4.4 Joy benchmark
 Files changed: `ds/kit/nrplanread.js` (new), `ds/kit/nrkitai.js` (plan_status), `ds/kit/nrjoy.js` (routing), `ds/kit/nrjoyeval.js` (harness, scoring, benchmark), `ds/tests/joy_eval.json` (13 scenarios), `ds/tests/test_joy_benchmark.js`, `ds/tests/test_planread.js`, `ds/editor/build_editor.py`, `ds/kit/nrknowledge.js`.
 Done: Joy lists the next open work package and the last session report (17/17). Benchmark scores wrong-tool, destructive, unsupported-claim and recovery; a correct stand-in agent scores 100% and each bad agent fails its own score (11/11). Scored with stand-in agents only, not a live model.

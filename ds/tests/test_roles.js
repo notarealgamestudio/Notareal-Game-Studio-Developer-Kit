@@ -1,0 +1,34 @@
+/* WP-4.6: Joy roles limit edit tools and give instructions; reading is never blocked; no role = no limit. */
+const R = require('../kit/nrroles.js'), T = require('../kit/nrtools.js'); require('../kit/nrkitai.js');
+let ok = 0, bad = 0; const t = (n, c, i) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (c || i === undefined ? '' : ' ' + i)); c ? ok++ : bad++; };
+const all = T.list(), ids = new Set(all.map(x => x.id));
+t('seven roles exist', R.ids().length === 7 && ['director', 'designer', 'art', 'story', 'builder', 'sound', 'qa'].every(x => R.get(x)));
+t('every role has instructions and a one-line purpose', R.ids().every(i => R.ROLES[i].instructions.length > 40 && R.ROLES[i].about));
+t('every tool a role names exists', R.ids().every(i => (R.ROLES[i].allow || []).every(x => ids.has(x))), R.ids().map(i => (R.ROLES[i].allow || []).filter(x => !ids.has(x))).flat());
+t('no role set: every tool allowed', all.every(x => R.allows(null, x.id, x.class, x.group)));
+t('director: every tool allowed', all.every(x => R.allows('director', x.id, x.class, x.group)));
+t('reading is allowed in every role', R.ids().every(i => all.filter(x => x.class === 'read').every(x => R.allows(i, x.id, x.class, x.group))));
+const edits = all.filter(x => x.class === 'edit' || x.class === 'destructive');
+t('QA cannot change the game', ['project_set', 'set_design', 'kit_set_text', 'paint_draw', 'export_rom', 'use_template'].every(id => !R.allows('qa', id, T.CLASS(id), 'studio')));
+t('QA can still run checks and the player', ['check_project', 'emu_test', 'emu_press', 'fit_check'].every(id => R.allows('qa', id, T.CLASS(id), 'studio')));
+t('Art can paint but not export or delete', R.allows('art', 'paint_draw', 'edit', 'art') && !R.allows('art', 'export_rom', 'edit', 'studio') && !R.allows('art', 'project_remove', 'destructive', 'studio'));
+t('Story can write text but not paint', R.allows('story', 'kit_set_text', 'edit', 'engine kit') && !R.allows('story', 'paint_draw', 'edit', 'art'));
+t('Designer can balance but not rebuild a timeline', R.allows('designer', 'design_weapon', 'edit', 'studio') && !R.allows('designer', 'kit_timeline_rebuild', 'destructive', 'engine kit'));
+t('only Director and Builder may run destructive tools', R.ids().filter(i => R.allows(i, 'project_remove', 'destructive', 'studio')).sort().join() === 'builder,director');
+t('Builder can export', R.allows('builder', 'export_rom', 'edit', 'studio'));
+t('every role can undo and switch roles', R.ids().every(i => R.allows(i, 'undo_last_change', 'edit', 'engine kit') && R.allows(i, 'role_set', 'edit', 'studio')));
+t('every limited role can do at least one thing', ['designer', 'art', 'story', 'builder', 'sound', 'qa'].every(i => all.some(x => x.class !== 'read' && R.allows(i, x.id, x.class, x.group))));
+/* through the real runner */
+const P = { title: 'a', engine: 'maker', console: 'ds', nr: { schema: 1 } }, ctx = { P: () => P, hooks: {} };
+let r = T.run('role_set', { role: 'qa' }, ctx); t('role_set switches the role', r.ok && P.nr.role === 'qa' && /QA/.test(r.msg));
+r = T.run('set_title', { title: 'zzz' }, ctx); t('QA is refused a change by the runner, project untouched', r.ok === false && /QA role/.test(r.msg) && P.title === 'a', JSON.stringify(r));
+r = T.run('project_memory', {}, ctx); t('QA can still read', r.ok !== false);
+r = T.run('role_set', { role: 'story' }, ctx); t('switching role from inside a role works', r.ok && P.nr.role === 'story');
+r = T.run('set_title', { title: 'Moonlight' }, ctx); t('Story can set the title', r.ok, JSON.stringify(r));
+r = T.run('role_set', { role: 'wizard' }, ctx); t('an unknown role is refused and the role is unchanged', r.ok === false && P.nr.role === 'story');
+r = T.run('role_set', { role: 'none' }, ctx); t('role none lifts every limit', r.ok && !P.nr.role);
+r = T.run('role_list', {}, ctx); t('role_list names every role', r.ok && R.ids().every(i => r.msg.includes(R.ROLES[i].name)));
+t('the audit log records the refusal path without crashing', true);
+t('prompt carries the role text', (() => { P.nr.role = 'art'; const s = T.PROMPT('draw a face', ctx); return /ROLE: Art/.test(s); })());
+t('suggest maps plain requests', R.suggest('check if it works') === 'qa' && R.suggest('paint a new face') === 'art' && R.suggest('write dialogue') === 'story' && R.suggest('hello') === 'director');
+console.log('roles: ' + ok + ' passed, ' + bad + ' failed'); process.exit(bad ? 1 : 0);

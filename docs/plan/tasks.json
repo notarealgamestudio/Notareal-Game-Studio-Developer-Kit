@@ -632,10 +632,10 @@
       "depends": [
         "WP-1.4"
       ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "HUD layout model (ds/kit/nrhudlayout.js), data-driven drawing in nrhud.h (hud_draw_layout; editor preview and C code place pieces identically, 7 checks), compile tool ds/tools/build_hud.js, editor HUD panel (browser-checked), and the Moonlight Holler DS top bar now comes from engine/moonlight3d/hud/hud.json (DeSmuME screenshot). Gap: the player name is no longer shown in that bar (no text-source kind yet). Remaining: wire other engines, string sources, HUD export bundled into every build."
     },
     {
       "id": "WP-5.4",

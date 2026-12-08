@@ -16,6 +16,8 @@
 #include "../../common/nrcapture.h"
 #include "../../common/nrdialog.h"
 #include "dlg_store.h"
+#include "../../common/nrhud.h"
+#include "hud_gen.h"
 extern const unsigned char nr_gamedata[];
 static const unsigned char *mh_section(unsigned *n) {
     const unsigned char *g = nr_gamedata; if (memcmp(g, "NRGDATA1", 8)) return 0; unsigned used = g[12] | g[13] << 8 | g[14] << 16 | g[15] << 24, cnt = g[16] | g[17] << 8 | g[18] << 16 | g[19] << 24; if (!used) return 0;
@@ -502,10 +504,14 @@ static void draw_bag(void)
     const MhSlot *s = &sv.bag.s[act]; char b[64]; if (s->id) snprintf(b, sizeof b, "%s X%d  %dG", MH_ITEMS[s->id].name, s->n, MH_ITEMS[s->id].sell); else snprintf(b, sizeof b, "EMPTY HANDS"); text(4, 90, b, COL(31, 31, 31)); (void)showS;
     if (dragOn) { const MhSlot *d = dragBox == 0 ? &sv.bag.s[dragFrom] : (view_box() ? &view_box()->s[dragFrom] : 0); if (d) draw_item(dragX - 14, dragY - 12, d); }
 }
+static Hud hudm; static int hud_ready;      // the top bar is drawn by nrhud.h from hud/hud.json (compiled to hud_gen.h)
+static u16 hud_c(unsigned short c) { return COL(c >> 11, (c >> 5 & 63) >> 1, c & 31); }
+static void hud_rf(void *u, int x, int y, int w, int h, unsigned short c) { (void)u; rect(x, y, w, h, hud_c(c)); }
+static void hud_tf(void *u, int x, int y, const char *s, unsigned short c) { (void)u; text(x, y, s, hud_c(c)); }
+static int hud_get(void *u, int src) { (void)u; return src == 0 ? sv.clk.day : src == 1 ? sv.gold : sv.clk.min; }
 static void draw_header(void)
 {
-    rect(0, 0, 256, 30, COL(5, 6, 12)); char t[12]; clock_str(&sv.clk, t); char b[64]; snprintf(b, sizeof b, "%s  DAY %d  %s", sv.player[0] ? sv.player : "FARMER", sv.clk.day, t); text(4, 3, b, COL(31, 31, 31));
-    snprintf(b, sizeof b, "%dG", sv.gold); text(256 - 8 * (int)strlen(b) - 4, 3, b, COL(31, 28, 6));
+    rect(0, 0, 256, 30, COL(5, 6, 12)); if (!hud_ready) { hud_init(&hudm, HUD_DS, hud_rf, hud_tf, 0); hud_ready = 1; } hud_draw_layout(&hudm, NR_HUD, NR_HUD_N, hud_get, 0);   // the top bar is the studio's HUD layout (hud/hud.json)
     rect(4, 14, 60, 13, tab == TAB_MAP ? COL(8, 20, 10) : COL(6, 8, 14)); frame(4, 14, 60, 13, COL(14, 18, 24)); text(18, 17, "MAP", COL(31, 31, 31));
     rect(68, 14, 60, 13, tab == TAB_BAG ? COL(8, 20, 10) : COL(6, 8, 14)); frame(68, 14, 60, 13, COL(14, 18, 24)); text(84, 17, "BAG", COL(31, 31, 31));
     if (msgT > 0) { int w = (int)strlen(msg) * 8 + 8; if (w < 120) w = 120; if (w > 248) w = 248; rect(252 - w, 14, w, 13, COL(10, 4, 4)); textc(252 - w / 2, 17, msg, COL(31, 28, 20)); }

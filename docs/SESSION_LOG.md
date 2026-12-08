@@ -186,3 +186,6 @@ Added signs, TV, mailbox, well, hutch, mill, board and stand text; nrcapture att
 
 ## 2026-12-08 (afternoon, 21) — Claude — WP-5.2 branching dialogue
 New: kit/nrdialog.js (text script → binary), engine/common/nrdialog.h (runtime), tools/build_dialog.js, editor panel, tests/test_nrdialog.js (16 checks, C and JS agree), store keeper talk in Moonlight Holler DS with tap-to-choose (checked in DeSmuME). Also WP-6.1: harness runs print host speed. Limits: flags are RAM-only in the DS game; quests/rewards editor not built; only Moonlight uses it so far; not run on hardware.
+
+## 2026-12-08 (afternoon, 22) — Claude — WP-5.3 HUD layout editor
+kit/nrhudlayout.js + nrhud.h hud_draw_layout + tools/build_hud.js + studio HUD panel; Moonlight Holler DS top bar now driven by hud/hud.json. tests/test_nrhudlayout.js 7 checks (C and editor preview agree). Limits: player name dropped from the Moonlight bar; only Moonlight uses it; not run on hardware.

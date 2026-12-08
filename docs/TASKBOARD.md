@@ -2,9 +2,9 @@
 
 Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
 
-**87 work packages:** 30 done, 21 in progress, 1 blocked, 35 to do.
+**87 work packages:** 30 done, 22 in progress, 1 blocked, 34 to do.
 
-**Ready to start now:** WP-3.5 (owner), WP-5.3 (either), WP-5.5 (either), WP-5.6 (either), WP-7.10 (claude), WP-7.11 (claude), WP-7.12 (claude), WP-7.13 (either), WP-7.14 (claude), WP-7.15 (claude), WP-7.16 (either), WP-7.17 (either), WP-7.18 (either), WP-7.19 (either), WP-7.20 (claude), WP-7.21 (either), WP-7.22 (either), WP-7.23 (claude), WP-7.24 (either), WP-7.25 (either), WP-7.26 (either), WP-7.27 (claude), WP-7.28 (freebuff), WP-7.29 (either), WP-7.30 (freebuff), WP-7.31 (freebuff), WP-7.32 (either), WP-7.33 (freebuff), WP-7.34 (freebuff)
+**Ready to start now:** WP-3.5 (owner), WP-5.5 (either), WP-5.6 (either), WP-7.10 (claude), WP-7.11 (claude), WP-7.12 (claude), WP-7.13 (either), WP-7.14 (claude), WP-7.15 (claude), WP-7.16 (either), WP-7.17 (either), WP-7.18 (either), WP-7.19 (either), WP-7.20 (claude), WP-7.21 (either), WP-7.22 (either), WP-7.23 (claude), WP-7.24 (either), WP-7.25 (either), WP-7.26 (either), WP-7.27 (claude), WP-7.28 (freebuff), WP-7.29 (either), WP-7.30 (freebuff), WP-7.31 (freebuff), WP-7.32 (either), WP-7.33 (freebuff), WP-7.34 (freebuff)
 
 ## Phase 0 - baseline and contracts
 
@@ -68,7 +68,7 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 |---|---|---|---|---|---|---|
 | WP-5.1 | Shared character + animation editor | todo | - | either | WP-1.7 | face and clothing images reach an exported ROM |
 | WP-5.2 | Dialogue + quest editor | doing (2026-12-08) | claude | either | WP-2.5 | branching dialogue plays in an exported ROM — Dialogue language + compiler (ds/kit/nrdialog.js), C runtime (ds/engine/common/nrdialog.h, C and JS agree on 7 walkthroughs), command ds/tools/build_dialog.js, editor panel in Cutscenes & banner (checked in the browser), and a branching store-keeper talk with choices and [do shop] running in Moonlight Holler DS (DeSmuME: choices drawn and tapped, flag unlocks a choice, shop opens). Remaining: quests (items wanted/rewards) in the same editor, flags saved with the game, export path that bundles a project's dialogue into every engine automatically. |
-| WP-5.3 | UI/HUD editor | todo | - | either | WP-1.4 | HUD changes reach the ROM |
+| WP-5.3 | UI/HUD editor | doing (2026-12-08) | claude | either | WP-1.4 | HUD changes reach the ROM — HUD layout model (ds/kit/nrhudlayout.js), data-driven drawing in nrhud.h (hud_draw_layout; editor preview and C code place pieces identically, 7 checks), compile tool ds/tools/build_hud.js, editor HUD panel (browser-checked), and the Moonlight Holler DS top bar now comes from engine/moonlight3d/hud/hud.json (DeSmuME screenshot). Gap: the player name is no longer shown in that bar (no text-source kind yet). Remaining: wire other engines, string sources, HUD export bundled into every build. |
 | WP-5.4 | Audio studio | todo | - | either | WP-1.7 | a song made in the studio plays in a ROM |
 | WP-5.5 | Timeline/cutscene editor generalised | todo | - | either | WP-2.5 | cutscene with camera/dialogue/sound plays in a ROM |
 | WP-5.6 | Port shared systems into each engine (polish-plan order) | todo | - | either | WP-3.1 | manifest states updated per engine with tests |

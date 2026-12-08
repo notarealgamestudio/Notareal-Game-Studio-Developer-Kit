@@ -1,0 +1,6 @@
+{ "console": "ds", "_about": "Moonlight Holler DS top bar. Sources: 0 day, 1 gold, 2 minutes of the day. Edit in the studio's HUD panel (or here), then: node ds/tools/build_hud.js engine/moonlight3d/hud/hud.json engine/moonlight3d/source/hud_gen.h NR_HUD",
+  "pieces": [
+    { "kind": "value", "anchor": "TL", "text": "DAY %d", "src": 0, "src2": 0, "color": "white" },
+    { "kind": "clock", "anchor": "TC", "text": "", "src": 2, "src2": 0, "color": "white" },
+    { "kind": "value", "anchor": "TR", "text": "%dG", "src": 1, "src2": 0, "color": "yellow" }
+  ] }

@@ -92,8 +92,28 @@ function dialoguePanel(box) {
             el('button', { class: 'alt', onclick: () => { const r = check(); if (!r.ok) return; const k = Object.keys(r.entries)[0]; out.textContent = NRDialog.transcript(r.bytes, [0, 0, 0], r.entries[k], 0).join('\n'); } }, 'Preview first choices')), out));
     check();
 }
+/* HUD layout (WP-5.3): pieces at screen anchors, drawn by engine/common/nrhud.h; the preview uses the same placing rules as the C code */
+function hudPanel(box) {
+    if (typeof NRHudLayout === 'undefined' || !P) return; const H = NRHudLayout;
+    P.hud = P.hud || { console: 'ds', pieces: [{ kind: 'value', anchor: 'TL', text: 'SCORE %d', src: 0, src2: 0, color: 'white' }, { kind: 'meter', anchor: 'BL', text: 'HEALTH', src: 1, src2: 2, color: 'green' }, { kind: 'timer', anchor: 'TC', text: '', src: 3, src2: 0, color: 'white' }] };
+    const cv = el('canvas', { width: 320, height: 240, style: 'background:#223;border:1px solid #556;max-width:100%' }), msg = el('div', { class: 'hint' }), rows = el('div', {});
+    const vals = [1200, 60, 100, 95, 0, 0, 0, 0], col = n => '#' + ((H.COLORS[n] || 0xFFFF) >>> 0).toString(16).padStart(4, '0');
+    const c565 = n => { const c = H.COLORS[n] || 0xFFFF, r = (c >> 11) * 255 / 31 | 0, g = (c >> 5 & 63) * 255 / 63 | 0, b = (c & 31) * 255 / 31 | 0; return `rgb(${r},${g},${b})`; };
+    const draw = () => { const sc = H.SCREENS[P.hud.console], g = cv.getContext('2d'); cv.width = sc.w; cv.height = sc.h; g.fillStyle = '#334'; g.fillRect(0, 0, sc.w, sc.h); g.strokeStyle = '#668'; g.strokeRect(sc.safe, sc.safe, sc.w - 2 * sc.safe, sc.h - 2 * sc.safe); g.font = '8px monospace'; g.textBaseline = 'top';
+        const pv = H.preview(P.hud.pieces, P.hud.console, vals); pv.forEach((q, i) => { const p = P.hud.pieces[i]; g.fillStyle = '#000'; g.fillText(q.text, q.x + 1, q.y + 1); g.fillStyle = c565(p.color); g.fillText(q.text, q.x, q.y); if (p.kind === 'meter') { g.fillStyle = '#111'; g.fillRect(q.x + 2, q.y + 9, 96, 3); g.fillStyle = c565(p.color); g.fillRect(q.x + 2, q.y + 9, 60, 3); } });
+        const e = H.validate(P.hud.pieces, P.hud.console); msg.textContent = e.length ? 'Fix: ' + e.join('; ') : 'Layout is valid: ' + P.hud.pieces.length + ' pieces.'; msg.style.color = e.length ? '#d44' : ''; };
+    const sel = (opts, v, f) => el('select', { onchange: e => { f(e.target.value); dirty = true; redraw(); } }, ...opts.map(o => { const x = el('option', { value: o }, o); if (o === v) x.selected = true; return x; }));
+    const redraw = () => { rows.innerHTML = ''; P.hud.pieces.forEach((p, i) => rows.append(el('div', { class: 'row' }, sel(H.KINDS, p.kind, v => p.kind = v), sel(H.ANCHORS, p.anchor, v => p.anchor = v),
+        el('input', { value: p.text, style: 'width:110px', onchange: e => { p.text = e.target.value; dirty = true; draw(); } }), el('span', { class: 'hint' }, 'number'), el('input', { type: 'number', value: p.src, min: 0, max: 31, style: 'width:46px', onchange: e => { p.src = +e.target.value; dirty = true; draw(); } }),
+        el('input', { type: 'number', value: p.src2, min: 0, max: 31, style: 'width:46px', title: 'max (meters)', onchange: e => { p.src2 = +e.target.value; dirty = true; draw(); } }), sel(Object.keys(H.COLORS), p.color, v => p.color = v),
+        el('button', { class: 'alt', onclick: () => { P.hud.pieces.splice(i, 1); dirty = true; redraw(); } }, 'Remove')))); draw(); };
+    box.append(el('div', { class: 'pane' }, el('h2', {}, '🧭 HUD layout'), el('p', { class: 'hint' }, 'Pieces sit at screen corners inside the safe area and stack so they never overlap. label = fixed text, value = text with one %d, meter = label + number + max, timer = seconds, clock = minutes of the day. The game draws it with nrhud.h; Moonlight Holler DS top bar already does.'),
+        el('div', { class: 'row' }, el('b', {}, 'Console'), sel(Object.keys(H.SCREENS), P.hud.console, v => P.hud.console = v), el('button', { class: 'alt', onclick: () => { P.hud.pieces.push(H.piece('label')); dirty = true; redraw(); } }, '+ Add piece'),
+            el('button', { class: 'alt', onclick: () => { const r = H.compile(P.hud.pieces, 'NR_HUD'); if (r.ok) download('hud_gen.h', r.header, 'text/plain'); else msg.textContent = 'Fix: ' + r.errors.join('; '); } }, 'Download C header')), rows, cv, msg));
+    redraw();
+}
 function storyTab(main) {
-    const box = el('div', { class: 'pane' }); shellPanel(main); dialoguePanel(main); P.cutscenes = P.cutscenes || []; const CS = P.cutscenes, n = P.levels.length;
+    const box = el('div', { class: 'pane' }); shellPanel(main); dialoguePanel(main); hudPanel(main); P.cutscenes = P.cutscenes || []; const CS = P.cutscenes, n = P.levels.length;
     box.append(el('h2', {}, '🎬 Story & Banner'), el('p', { class: 'hint' }, 'Cutscenes play on the Nintendo DS platformer ROM: an intro after the title screen, a scene before any level, and an ending after the last level. A / START / touch moves on. (SNES and the PC page do not play cutscenes yet.)'));
     const slots = [['all', 'All'], ['intro', 'Intro'], ...P.levels.map((l, i) => ['level' + i, 'Before ' + (i + 1)]), ['ending', 'Ending']];
     const count = k => CS.filter(c => k === 'all' || slotOf(c) === k).length, slotOf = c => c.when === 'ending' ? 'ending' : c.when === 'level' ? 'level' + (c.level | 0) : 'intro';

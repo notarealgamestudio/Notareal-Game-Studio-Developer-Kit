@@ -69,4 +69,25 @@ static inline void hud_banner(Hud *h, const char *s)
 {
     const HudScreen *sc = &HUD_SCREENS[h->con]; int x = (sc->w - hud_text_w(s)) / 2, y = sc->h / 3; hud_label(h, x, y, s, HUD_YELLOW);
 }
+
+/* ---- data-driven layout (WP-5.3): the studio's HUD editor writes a table of pieces; the game just calls hud_draw_layout each frame.
+ * kind: 0 label (text), 1 value (text is a printf format with one %d, src = which number), 2 meter (text = label, src = value, src2 = max),
+ * 3 timer (src = seconds), 4 clock (src = minutes of the day, shown 6:04AM). Anchors are HudAnchor. col is RGB565. */
+typedef enum { HP_LABEL, HP_VALUE, HP_METER, HP_TIMER, HP_CLOCK } HudKind;
+typedef struct { unsigned char kind, anchor, src, src2; unsigned short col; char text[14]; } HudPiece;
+typedef int (*HudGet)(void *user, int src);
+static inline void hud_draw_layout(Hud *h, const HudPiece *p, int n, HudGet get, void *user)
+{
+    hud_frame_begin(h);
+    for (int i = 0; i < n; i++) {
+        char b[24]; int x, y; const HudPiece *q = &p[i]; unsigned short col = q->col ? q->col : HUD_WHITE;
+        switch (q->kind) {
+        case HP_LABEL: hud_place(h, (HudAnchor)q->anchor, hud_text_w(q->text), &x, &y); hud_label(h, x, y, q->text, col); break;
+        case HP_VALUE: snprintf(b, sizeof b, q->text, get(user, q->src)); hud_place(h, (HudAnchor)q->anchor, hud_text_w(b), &x, &y); hud_label(h, x, y, b, col); break;
+        case HP_METER: { int v = get(user, q->src), m = get(user, q->src2); hud_meter(h, (HudAnchor)q->anchor, q->text, v, m, col); } break;
+        case HP_TIMER: { int sec = get(user, q->src); if (sec < 0) sec = 0; snprintf(b, sizeof b, "%d:%02d", sec / 60, sec % 60); hud_place(h, (HudAnchor)q->anchor, hud_text_w(b), &x, &y); hud_label(h, x, y, b, sec <= 10 ? HUD_RED : col); } break;
+        case HP_CLOCK: { int m = get(user, q->src), hr = (m / 60) % 24, mi = m % 60; int h12 = hr % 12 ? hr % 12 : 12; snprintf(b, sizeof b, "%d:%02d%s", h12, mi, hr >= 12 && hr < 24 ? "PM" : "AM"); hud_place(h, (HudAnchor)q->anchor, hud_text_w(b), &x, &y); hud_label(h, x, y, b, col); } break;
+        }
+    }
+}
 #endif

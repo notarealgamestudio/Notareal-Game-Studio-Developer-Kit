@@ -20,7 +20,7 @@ void hal_tone(u8 v, u8 note, u8 vol) {
 #pragma bss-name (push, "OAM")
 u8 oam[256];
 #pragma bss-name (pop)
-static u8 direct, oamn, qbuf[30], qn, qpend; static u16 qcol, sx; static u8 *op;
+static u8 direct, oamn, qbuf[30], qn, qpend, qatt[8], qan, qlvpal; static u16 qcol, sx; static u8 *op;
 static u16 xhdr(void) { return D16(48); }
 static void waitvbl(void) { while (!(PPUSTATUS & 0x80)) ; }
 static void setaddr(u16 a) { (void)PPUSTATUS; PPUADDR = (u8)(a >> 8); PPUADDR = (u8)a; }
@@ -30,6 +30,7 @@ static void setpal(u8 which) {
     for (i = 0; i < 4; i++) PPUDATA = D8(p + (which ? 4 : 0) + i);
     setaddr(0x3F04); for (i = 0; i < 4; i++) PPUDATA = D8(p + (which ? 4 : 0) + i);
     for (i = 0; i < 12; i++) { u8 g = i / 3, k = i % 3; setaddr(0x3F11 + g * 4 + k); PPUDATA = D8(p + 8 + g * 3 + k); }
+    if (!which) { u16 t = D16(xhdr() + 26); if (t) { u8 n = D8(t), k, j; for (k = 0; k < n && k < 4; k++) { setaddr(0x3F00 + (k << 2)); for (j = 0; j < 4; j++) PPUDATA = D8(t + 1 + k * 4 + j); } } }
 }
 static void clear_nt(void) { u16 i; setaddr(0x2000); for (i = 0; i < 2048; i++) PPUDATA = 0; }
 void hal_init(void) {
@@ -59,7 +60,8 @@ void hal_text_end(u8 s) {
 }
 void hal_level_begin(void) { PPUMASK = 0; PPUCTRL = 0x20; waitvbl(); setpal(0); clear_nt(); direct = 1; }
 void hal_level_end(void) { u8 i; for (i = 0; i < 4; i++) { setaddr(0x23C0 + i * 8); } waitvbl(); OAMDMA = 2; setaddr(0); PPUSCROLL = 0; PPUSCROLL = 0; PPUMASK = 0x1E; PPUCTRL = 0x20; direct = 0; }
-void hal_col_begin(u16 hwcol) { qcol = hwcol & 63; qn = 0; }
+void hal_col_begin(u16 hwcol) { qcol = hwcol & 63; qn = 0; qan = 0; }
+void hal_attr_blk(u8 br, u8 val) { qatt[br] = val; if (br >= qan) qan = br + 1; }
 void hal_col_attr(u8 hwrow, u8 pal) { (void)hwrow; (void)pal; }
 void hal_col_put(u8 hwrow, u8 tile) { if (hwrow < 30) { qbuf[hwrow] = tile; if (hwrow >= qn) qn = hwrow + 1; } }
 static void flush_col(void) {
@@ -67,6 +69,7 @@ static void flush_col(void) {
     PPUCTRL = 0x24; setaddr(a);
     for (r = 0; r < qn; r++) PPUDATA = qbuf[r];
     PPUCTRL = 0x20;
+    if (qan) { u16 ab = ((qcol & 32) ? 0x27C0 : 0x23C0) + ((qcol & 31) >> 2); for (r = 0; r < qan; r++) { PPUADDR = (u8)(ab >> 8); PPUADDR = (u8)ab; PPUDATA = qatt[r]; ab += 8; } }
 }
 void hal_col_end(void) { if (direct) { flush_col(); return; } qpend = 1; }
 void hal_scroll(u16 x, u16 y) { sx = x; (void)y; }
@@ -86,7 +89,13 @@ u8 hal_pad(void) {
     if (v & 0x80) r |= P_A; if (v & 0x40) r |= P_B; if (v & 0x10) r |= P_START; if (v & 8) r |= P_U; if (v & 4) r |= P_D; if (v & 2) r |= P_L; if (v & 1) r |= P_R;
     return r;
 }
+u8 nes_late, nes_frames;                      /* frames whose game logic ran past the start of vblank (counted for tests) */
 void hal_frame(void) {
+    /* A set vblank flag here means the logic overran the frame and we may be in the middle of vblank, where the VRAM writes below would
+       run past its end and corrupt the screen (stray tiles, lost attribute bytes). Reading the flag clears it, so the wait below then
+       lands on the start of the next vblank: a late frame costs one frame of time instead of a corrupted picture. */
+    if (PPUSTATUS & 0x80) nes_late++;
+    nes_frames++;
     waitvbl();
     OAMDMA = 2;
     if (qpend) { flush_col(); qpend = 0; }

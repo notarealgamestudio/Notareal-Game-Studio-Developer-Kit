@@ -320,8 +320,8 @@ _CABS0                 00000000    00004000 =       16384. bytes (ABS,CON)
 Files Linked                              [ module(s) ]
 
 /tmp/gbdk/lib/gb/crt0.o                   [ Runtime ]
-/tmp/lcc39670.o                           [ game ]
-/tmp/lcc39671.o                           [ hal_gb ]
+/tmp/lcc15340.o                           [ game ]
+/tmp/lcc15341.o                           [ hal_gb ]
 
 
 Libraries Linked                          [ object file ]

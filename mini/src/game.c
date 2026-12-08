@@ -99,6 +99,11 @@ static u8 feet_oneway(i16 x, i16 y, u8 w, u8 h) { /* standing on a jump-through 
     return ctile(x, fy) == 2 || ctile(x + w - 1, fy) == 2;
 }
 #endif
+#ifdef NRATTR
+#define PALB 4            /* NES: 4 palette bytes per background palette */
+#else
+#define PALB 8            /* Game Boy Color: 4 colours x 2 bytes */
+#endif
 ST const u8 *mpal;                                   /* per-metatile hardware palette (Game Boy Color), 0 when the blob has none */
 static void put_col(i16 hw) {
     u8 r; u16 gc, m; u8 half;
@@ -110,6 +115,18 @@ static void put_col(i16 hw) {
         hal_col_put(r, metab[(m << 2) + ((r & 1) << 1) + half]);
         if (mpal) hal_col_attr(r, mpal[m]);
     }
+#ifdef NRATTR
+    /* NES: one attribute byte colours a 32x32 pixel block (2x2 metatiles, 2 bits each). Write the block's byte when its first or last
+       hardware column streams in, computed from the level data so the neighbours need not be on screen yet. */
+    if (mpal && ((hw & 3) == 0 || (hw & 3) == 3)) {
+        u8 br, k, a, nb = (u8)((lh + 1) >> 1), p; u16 g0 = (u16)((hw >> 2) << 1), gx, ry;
+        for (br = 0; br < nb; br++) {
+            a = 0;
+            for (k = 0; k < 4; k++) { gx = g0 + (k & 1); ry = (u16)br * 2 + (k >> 1); p = (gx < lw && ry < lh) ? mpal[mapb[rowp[ry] + gx]] : 0; a |= (u8)(p << (k * 2)); }
+            hal_attr_blk(br, a);
+        }
+    }
+#endif
     hal_col_end();
 }
 static void stream(void) {
@@ -128,7 +145,7 @@ static void load_level(u8 n) {
     for (i = 0; i < nobj && i < MAXOBJ; i++) {
         u16 q = o + 5 + i * 3; otype[i] = D8(q); ox[i] = (i16)D8(q + 1) * 16; oy[i] = (i16)D8(q + 2) * 16; oalive[i] = 1; odir[i] = 1; otimer[i] = (u8)(i * 7); ovy[i] = 0;
     }
-    { u16 pt = D16(XH() + 26); mpal = pt ? &NRD[pt + 1 + D8(pt) * 8] : 0; }
+    { u16 pt = D16(XH() + 26); mpal = pt ? &NRD[pt + 1 + D8(pt) * PALB] : 0; }
     mapoff = o + 5 + nobj * 3; mapb = &NRD[mapoff]; cols = &NRD[D16(H_OCOLS)]; metab = &NRD[D16(H_OMETA)]; lwpx = (u16)lw * 16; lhpx = (u16)lh * 16;
     for (i = 0; i < lh; i++) rowp[i] = i * lw;
     vx = vy = 0; pfx = pfy = 0; inv = 60; onground = 0; face = 0; hudlives = 255; camsnap = 1; jbuf = coy = 0;

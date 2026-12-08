@@ -23,7 +23,13 @@ const FONT = { A: '01110 10001 10001 11111 10001 10001 10001', B: '11110 10001 1
 const NESPAL = [[84,84,84],[0,30,116],[8,16,144],[48,0,136],[68,0,100],[92,0,48],[84,4,0],[60,24,0],[32,42,0],[8,58,0],[0,64,0],[0,60,0],[0,50,60],[0,0,0],[0,0,0],[0,0,0],[152,150,152],[8,76,196],[48,50,236],[92,30,228],[136,20,176],[160,20,100],[152,34,32],[120,60,0],[84,90,0],[40,114,0],[8,124,0],[0,118,40],[0,102,120],[0,0,0],[0,0,0],[0,0,0],[236,238,236],[76,154,236],[120,124,236],[176,98,236],[228,84,236],[236,88,180],[236,106,100],[212,136,32],[160,170,0],[116,196,0],[76,208,32],[56,204,108],[56,180,204],[60,60,60],[0,0,0],[0,0,0],[236,238,236],[168,204,236],[188,188,236],[212,178,236],[236,174,236],[236,174,212],[236,180,176],[228,196,144],[204,210,120],[180,222,120],[168,226,144],[152,226,180],[160,214,228],[160,162,160],[0,0,0],[0,0,0]];
 const lum = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
 const rgb15 = c => (c[0] >> 3) | ((c[1] >> 3) << 5) | ((c[2] >> 3) << 10);
-const nesIdx = c => { let b = 0x0F, bd = 1e9; NESPAL.forEach((p, i) => { if ((i & 15) > 12 && i !== 0x0F) return; const d = (p[0] - c[0]) ** 2 * 3 + (p[1] - c[1]) ** 2 * 4 + (p[2] - c[2]) ** 2 * 2; if (d < bd) { bd = d; b = i; } }); return b; };
+const nesIdxEx = (c, used) => {                              // nearest NES colour by luma and chroma (chroma weighted up so brown stays brown and green stays green instead of falling to grey)
+    const yc = p => { const y = .299 * p[0] + .587 * p[1] + .114 * p[2]; return [y, (p[2] - y) * .565, (p[0] - y) * .713]; };
+    const t = yc(c); let b = 0x0F, bd = 1e9;
+    NESPAL.forEach((p, i) => { if ((i & 15) > 12 && i !== 0x0F) return; if (used && used.indexOf(i) >= 0) return; const q = yc(p), d = (q[0] - t[0]) ** 2 + 6 * ((q[1] - t[1]) ** 2 + (q[2] - t[2]) ** 2); if (d < bd) { bd = d; b = i; } });
+    return b;
+};
+const nesIdx = c => nesIdxEx(c, null);
 function quant(pixels, n) {                       // pixels: [[r,g,b],...] -> up to n colours (median cut)
     const counts = new Map(); for (const p of pixels) { const k = rgb15(p); counts.set(k, (counts.get(k) || 0) + 1); }
     const pal = NRK()._q.medianCut(counts, n); return pal;
@@ -67,13 +73,13 @@ M.build = (P, assets, con, logoImg) => {
     /* soften texture before reducing colours: centre pixel weighted 6, its 8 neighbours 1 (opaque ones only), so dirt and stone fall in one
        palette entry instead of flickering between two. Outlines survive because they differ from most of their neighbours. */
     const soft = (im, x, y) => { const c = px(im, x, y); if (!c) return null; let r = c[0] * 6, g = c[1] * 6, b = c[2] * 6, n = 6; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const q = px(im, Math.max(0, Math.min(im.w - 1, x + dx)), Math.max(0, Math.min(im.h - 1, y + dy))); if (q) { r += q[0]; g += q[1]; b += q[2]; n++; } } return [r / n, g / n, b / n]; };
-    const SOFT = C.bgN <= 4 && con !== 'gbc';
+    const SOFT = C.bgN <= 4 && con !== 'gbc' && con !== 'nes';
     if (SOFT) { tpx.length = 0; for (let m = 0; m < nmt; m++) for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const p = soft(ts, m * 16 + x, y); if (p) tpx.push(p.map(Math.round)); } }
     /* Game Boy Color: every 16x16 metatile gets one of up to 7 background palettes (sky + 3 colours) through the tile attribute byte, so
        grass, dirt, brick, water and gems each keep their own colours instead of sharing one 3-colour compromise. Palettes come from a few
        rounds of k-means over the metatiles: assign each metatile to the palette that fits its pixels best, rebuild each palette (median cut)
        from the metatiles assigned to it. */
-    const GBCP = con === 'gbc'; let lvPals = null, metaPal = null;
+    const GBCP = con === 'gbc' || con === 'nes'; let lvPals = null, metaPal = null;
     if (GBCP) {
         const mpx = []; for (let m = 0; m < nmt; m++) { const a = []; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const p = px(ts, m * 16 + x, y); if (p) a.push(p); } mpx.push(a); }
         const mean = a => { const r = [0, 0, 0]; a.forEach(p => { r[0] += p[0]; r[1] += p[1]; r[2] += p[2]; }); return a.length ? r.map(v => v / a.length) : [0, 0, 0]; };
@@ -81,17 +87,17 @@ M.build = (P, assets, con, logoImg) => {
         const mkPal = pix => { const q = pix.length ? quant(pix, 3).sort((a, b) => lum(b) - lum(a)) : []; while (q.length < 3) q.push(q.length ? q[q.length - 1] : [0, 0, 0]); return [sky, ...q.slice(0, 3)]; };
         const err = (pal, a) => { let e = 0; for (const p of a) { let bd = 1e12; for (let i = 1; i < 4; i++) bd = Math.min(bd, d2(pal[i], p)); e += bd; } return e; };
         const used = []; for (let m = 0; m < nmt; m++) if (mpx[m].length) used.push(m);
-        const K = Math.max(1, Math.min(7, used.length)), means = used.map(m => mean(mpx[m])), seeds = [0];
+        const K = Math.max(1, Math.min(con === 'nes' ? 4 : 7, used.length)), means = used.map(m => mean(mpx[m])), seeds = [0];
         while (seeds.length < K) { let bi = 0, bd = -1; means.forEach((mu, i) => { const d = Math.min(...seeds.map(s => d2(mu, means[s]))); if (d > bd) { bd = d; bi = i; } }); seeds.push(bi); }
         let pals = seeds.map(i => mkPal(mpx[used[i]])); const asg = new Array(nmt).fill(0);
         for (let it = 0; it < 6; it++) {
             used.forEach(m => { let bi = 0, be = 1e18; pals.forEach((pl, k) => { const e = err(pl, mpx[m]); if (e < be) { be = e; bi = k; } }); asg[m] = bi; });
             pals = pals.map((pl, k) => { const pix = []; used.forEach(m => { if (asg[m] === k) pix.push(...mpx[m]); }); return pix.length ? mkPal(pix) : pl; });
         }
-        lvPals = pals; metaPal = asg.map(k => (k === 0 ? 0 : k + 1));              // hardware palette slot: 0, then 2..7 (slot 1 is the title screen)
+        lvPals = pals; metaPal = asg.map(k => (con === 'nes' ? k : (k === 0 ? 0 : k + 1)));   // Game Boy Color slot: 0, then 2..7 (slot 1 is the title screen); NES slot 0..3 (the 2x2-tile attribute cell is one metatile)
     }
     const gcols = quant(tpx, C.bgN - 1).sort((a, b) => lum(b) - lum(a)); while (gcols.length < C.bgN - 1) gcols.push([0, 0, 0]);
-    const gpal = [sky, ...gcols];
+    const gpal = con === 'gb' ? [sky, [200, 200, 200], [120, 120, 120], [40, 40, 40]] : [sky, ...gcols];
     const meta = new Uint8Array(Math.max(1, nmt) * 4);
     const tiles8 = (im, ox, oy, pal, from) => { const t = new Uint8Array(64); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const p = px(im, ox + x, oy + y); t[y * 8 + x] = p ? nearest(pal, p, from) : 0; } return t; };
     const metaFirst = bg.list.length;
@@ -99,8 +105,13 @@ M.build = (P, assets, con, logoImg) => {
        neighbours takes the majority of them. This keeps edges (grass line, brick mortar) and removes the one-pixel noise that a small
        global palette makes out of dirt and stone texture. Transparent pixels stay index 0 (the sky). */
     const metaIdx = (im, m) => {
-        const a = new Uint8Array(256), pal = GBCP ? lvPals[metaPal[m] === 0 ? 0 : metaPal[m] - 1] : gpal;
-        for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const p = SOFT ? soft(im, m * 16 + x, y) : px(im, m * 16 + x, y); a[y * 16 + x] = p ? nearest(pal, p, 1) : 0; }
+        const a = new Uint8Array(256), pal = GBCP ? lvPals[con === 'nes' ? metaPal[m] : (metaPal[m] === 0 ? 0 : metaPal[m] - 1)] : gpal;
+        for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const p = SOFT ? soft(im, m * 16 + x, y) : px(im, m * 16 + x, y);
+            if (p && con === 'gb') {                    // original Game Boy: four grey shades, so tone is carried by an ordered 4x4 dither like real cartridges did
+                const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5][(y & 3) * 4 + (x & 3)], L = lum(p) + (B - 7.5) * 6;
+                a[y * 16 + x] = L > 165 ? 1 : L > 85 ? 2 : 3; continue;
+            }
+            a[y * 16 + x] = p ? nearest(pal, p, 1) : 0; }
         for (let pass = 0; pass < 2; pass++) {
             const b = a.slice();
             for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
@@ -126,7 +137,7 @@ M.build = (P, assets, con, logoImg) => {
         logo = scale(logoBase, lw, Math.round(lw * logoBase.h / logoBase.w / 8) * 8 || 8); lh = logo.h; logoCols = lw / 8; logoRows = lh / 8;
         const lp = []; for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) { const p = px(logo, x, y); if (p) lp.push(p); }
         const lcols = quant(lp, C.bgN).sort((a, b) => lum(a) - lum(b)); while (lcols.length < C.bgN) lcols.push([255, 255, 255]);
-        tpal = lcols; if (isNes || con !== 'gba') tpal[C.bgN - 1] = [255, 255, 255];
+        tpal = lcols; if (isNes || con !== 'gba') tpal[C.bgN - 1] = [255, 255, 255]; else tpal[3] = [255, 255, 255];   // the font draws with colour 3: it must be white on every console (it was dark blue on black on GBA)
         logoMap = []; for (let r = 0; r < logoRows; r++) for (let c = 0; c < logoCols; c++) logoMap.push(bg.add(tiles8(logo, c * 8, r * 8, tpal, 0)));
         if (bg.list.length <= C.bgTiles || lw <= 32) break;
         bg.list.length = snapList; bg.map = snapMap; lw -= 16;                         // too many tiles: shrink the logo and retry
@@ -216,7 +227,7 @@ M.build = (P, assets, con, logoImg) => {
             b.at(exAt + 10, b.len); b.u8(steps); b.u8(Math.max(1, Math.min(30, Math.round(song.tempo || 8)))); b.u8(chs.length > 1 ? 1 : 0); b.bytes(enc(chs[0].n)); if (chs.length > 1) b.bytes(enc(chs[1].n));
         }
     }
-    if (lvPals) { b.at(exAt + 26, b.len); b.u8(lvPals.length); lvPals.forEach(pl => pl.forEach(c => b.u16(rgb15(c)))); for (let m = 0; m < Math.max(1, nmt); m++) b.u8(metaPal[m] || 0); }
+    if (lvPals) { b.at(exAt + 26, b.len); b.u8(lvPals.length); lvPals.forEach(pl => { const used = [nesIdx(pl[0])]; pl.forEach((c, i) => { if (isNes) { const v = i ? nesIdxEx(c, used) : used[0]; used.push(v); b.u8(v); } else b.u16(rgb15(c)); }); }); for (let m = 0; m < Math.max(1, nmt); m++) b.u8(metaPal[m] || 0); }
     if (csList.length) { b.at(exAt + 14, b.len); b.u8(csList.length); csList.forEach(c => { b.u8(c.when); b.u8(c.level); b.u8(c.idx); }); }
     const SFX = [[72, 76, 79], [88, 95, 95], [60, 55, 50, 45], [84, 88], [72, 76, 79, 84, 88, 91]];   // jump, coin, hurt, stomp, level clear
     b.at(exAt + 12, b.len); const sfxTbl = b.len; SFX.forEach(() => b.u16(0)); SFX.forEach((sf, i) => { b.at(sfxTbl + i * 2, b.len); b.u8(sf.length); b.bytes(sf); });

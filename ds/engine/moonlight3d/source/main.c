@@ -266,6 +266,17 @@ static int area_farm_use(void)
     if (s->id && MH_ITEMS[s->id].kind == K_SEED) { if (p && p->state == P_TILLED) { p->state = P_PLANTED; p->crop = MH_ITEMS[s->id].crop; p->age = 0; p->watered = 0; box_take1(&sv.bag, act); sfx(1100, 5); } else say("TILL THE SOIL FIRST"); return 1; }
     return 0;
 }
+static const char *const TV_ADS[4] = { "ICW WRESTLING! Live from the Hounds Arena this Saturday. Big names, bigger slams.", "Quik Stop! Open all night, every night. Austin says: the candy bars are counted, folks.", "ICW Indie Promotion presents Shine Bright Night! Tickets at the Quik Stop counter.", "Quick Mart: the fastest checkout in the Holler. Austin is always watching." };
+static const char *const MAIL_SEASON[4] = { "Dear neighbor, spring is here! Turnips grow fast. The Egg Hunt is on the 13th. - Hobbs", "Summer's hot, so water every day! The Cookout is on the 11th. - Hobbs", "Fall: pumpkins and the Holler Fair on the 16th. Grow something big! - Hobbs", "Winter's quiet. Fish, mine, visit folks. Moon Festival on the 25th! - Hobbs" };
+static int spot_text(int kind)
+{
+    const char *t = 0, *who = 0; int day = sv.clk.day;
+    switch (kind) { case 5: who = "TV"; t = TV_ADS[day & 3]; break; case 4: who = "MAILBOX"; t = MAIL_SEASON[((day - 1) / 28) & 3]; break;
+        case 11: who = "WELL"; t = "A deep old well. The water is cold and sweet."; break; case 6: who = "HUTCH"; t = "Clyde's guinea pigs wheek happily at you."; break;
+        case 7: who = "MILL"; t = "The old mill creaks. Wheat makes flour, corn makes pig pellets."; break; case 9: who = "BOARD"; t = "HELP WANTED. Neighbors post what they need here. Ask around town."; break;
+        case 13: who = "KITCHEN"; t = "Your kitchen. Cooking will come soon!"; break; case 19: who = "FARM STAND"; t = "HOLLER FARM STAND. Saturdays 9am to 5pm. Fruit sells for half again more!"; break; }
+    if (!t) return 0; strcpy(talkName, who); strncpy(talkLine, t, 95); talkLine[95] = 0; talkReq[0] = 0; talkT = 420; sfx(700, 3); return 1;
+}
 static int area_action(void)
 {
     if (vil_talk()) return 1;
@@ -281,6 +292,7 @@ static int area_action(void)
         if (p->kind == 18) { int k = (p->arg + 1) & 1; say("THE BUS PULLS AWAY"); area_enter(find_area(BUS_STOP[k].area), BUS_STOP[k].x, BUS_STOP[k].y); return 1; }
         if (p->kind == 12) { say("INTO THE MINE"); area_enter(find_area("MINE"), 9, 11); return 1; }
         if (p->kind == 8) { say("DIRT ROAD BRAWLER"); area_enter(find_area("ARCADESTAGE"), 8, 10); return 1; }
+        if (spot_text(p->kind)) return 1;
         if (p->kind < 24) { say(SPOT_NAME[p->kind]); sfx(700, 3); return 1; }
     }
     if (forage_pick()) return 1;

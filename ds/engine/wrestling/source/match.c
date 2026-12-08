@@ -20,6 +20,9 @@
 #include "hud_gen_bin.h"
 #include "font_big_bin.h"
 #include "font_ui_bin.h"
+#include "../../common/nrfeel.h"
+static Feel FEEL; static int feel_ready;   /* shared game feel: hits shake the camera (WP-7.2) */
+static void feel_hit_wr(float amp) { if (!feel_ready) { feel_init(&FEEL); feel_ready = 1; } feel_hit(&FEEL, 0, amp); }
 
 #ifndef MOVE_Z
 #ifdef MOVE_TEST
@@ -332,7 +335,7 @@ static int land_hit(W *a, W *d, int dmg, int knock)
     else set_state(d, S_HIT, a->rake ? 40 : 24);
     float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f);
     d->x += fx * (knock ? 0.3f : 0.15f); d->z += fz * (knock ? 0.3f : 0.15f);
-    motion_hit(&a->mo, 0.25f + dmg * 0.03f);
+    motion_hit(&a->mo, 0.25f + dmg * 0.03f); feel_hit_wr(0.03f + dmg * 0.004f);
     return 1;
 }
 
@@ -1096,7 +1099,8 @@ static void cam_follow(float ex, float ey, float ez, float lx, float ly, float l
 {
     cx += (ex - cx) * k; cy += (ey - cy) * k; cz += (ez - cz) * k;
     tx += (lx - tx) * k; ty += (ly - ty) * k; tzz += (lz - tzz) * k;
-    gluLookAt(cx * SC, cy * SC, cz * SC, tx * SC, ty * SC, tzz * SC, 0, 1, 0);
+    float fox = 0, foy = 0; if (feel_ready) { feel_shake_xy(&FEEL, &fox, &foy); feel_tick(&FEEL); }
+    gluLookAt((cx + fox) * SC, (cy + foy) * SC, cz * SC, tx * SC, ty * SC, tzz * SC, 0, 1, 0);
 }
 
 // ---------------------------------------------------------------- the match

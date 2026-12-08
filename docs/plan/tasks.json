@@ -836,7 +836,7 @@
       "status": "doing",
       "owner": "claude",
       "updated": "2026-12-08",
-      "notes": "First piece: ds/engine/common/nrfeel.h (hit-stop, shake, spring camera, bounded particles, wipe), host test ds/tests/test_nrfeel.js 10/10. Not yet wired into any engine; next wire it into skate3d and wrestling. Wired into the DS skate engine (a bail shakes the camera); ROM rebuilt and boots into Satriales in DeSmuME, the shake itself not eyeballed."
+      "notes": "First piece: ds/engine/common/nrfeel.h (hit-stop, shake, spring camera, bounded particles, wipe), host test ds/tests/test_nrfeel.js 10/10. Not yet wired into any engine; next wire it into skate3d and wrestling. Wired into the DS skate engine (a bail shakes the camera); ROM rebuilt and boots into Satriales in DeSmuME, the shake itself not eyeballed. Also wired into the DS wrestling engine (strikes shake the camera by damage); ROM rebuilt, match plays in DeSmuME."
     },
     {
       "id": "WP-7.3",

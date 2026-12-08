@@ -2,6 +2,12 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (afternoon, 15) — Claude — WP-7.2 wired into DS wrestling
+Files changed: `ds/engine/wrestling/source/match.c`, rebuilt `nr_wrestling.nds`, `docs/plan/tasks.json`.
+Done: landed strikes shake the camera in proportion to damage through nrfeel.h; the match runs in DeSmuME.
+Not finished: shake not eyeballed; hit-stop not used yet; ICW's private repo must rebuild from the engine to get it.
+Next task: WP-7.4 font and HUD kit.
+
 ## 2026-12-08 (afternoon, 14) — Claude — WP-7.2 game-feel library (first piece)
 Files changed: `ds/engine/common/nrfeel.h`, `ds/tests/nrfeel_test.c`, `ds/tests/test_nrfeel.js`, `ds/kit/nrknowledge.js`, `docs/plan/tasks.json`.
 Done: header-only hit-stop, screen shake, critically damped camera spring (swept offline), bounded particles and screen wipe; host test passes 10/10.

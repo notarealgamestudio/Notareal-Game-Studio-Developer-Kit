@@ -107,11 +107,11 @@ static u16 rnd(u16 n) { rs = rs * 25173u + 13849u; return (rs >> 4) % n; }
 /* ------------------------------------------------------------------ game state */
 #define CX0 12
 #define CX1 244
-#define CY0 104          /* the play area is the whole painted floor, not just its middle */
-#define CY1 208
+#define CY0 112          /* feet on the painted floor with the whole 16-pixel figure inside it */
+#define CY1 206
 #define HX0 20
 #define HX1 236
-#define HFY 152          /* the floor spot under each hoop: the middle of the end line, used for distances */
+#define HFY 156          /* the floor spot under each hoop: the middle of the end line, used for distances */
 static s16 X[4], Y[4], Z[4], VZ[4];
 static u8 FACE[4], ST[4], MOVING[4];
 static s16 COOL[4];
@@ -316,8 +316,9 @@ static void piece(s16 x, s16 y, u16 frame, u16 pal, u16 flip) {
 static void draw(void) {
     u16 i, j, k, f, order[4]; u16 t;
     oid = 0;
-    /* both hoops stand on the end lines, half-way down the court, not up in the air in a corner */
-    piece(HX0 - 12, HFY - 11, 7, 0, 0); piece(HX1 - 4, HFY - 11, 7, 0, 1);
+    /* both hoops stand on the end lines, half-way down the court, not up in the air in a corner: the
+       hoop sprite's board is its left-hand column, so -8 puts it on the line and the rim's middle on HX */
+    piece(HX0 - 8, HFY - 7, 7, 0, 0); piece(HX1 - 8, HFY - 7, 7, 0, 1);
     for (i = 0; i < 4; i++) order[i] = i;
     for (i = 0; i < 3; i++) for (j = 0; j < 3 - i; j++) if (Y[order[j]] < Y[order[j + 1]]) { t = order[j]; order[j] = order[j + 1]; order[j + 1] = t; }
     if (BZ > 6) piece(BX - 8, BY - 14, 6, 0, 0);
@@ -329,7 +330,7 @@ static void draw(void) {
         piece(X[i] - 8, Y[i] - 14, 6, 0, 0);
         piece(X[i] - 8, Y[i] - 16 - Z[i], f, i >> 1, FACE[i]);
     }
-    piece(X[me] - 8, Y[me] - Z[me] - 28, 8, 0, 0);
+    piece(X[me] - 8, Y[me] - Z[me] - 24, 8, 0, 0);     /* the marker sits just over your player's head */
     while (oid < 128 * 4) { oamSetVisible(oid, OBJ_HIDE); oid += 4; }
 }
 static void hud(void) {

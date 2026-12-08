@@ -2063,15 +2063,18 @@ static void screen_draw(void)
     if (gs == GS_TITLE)
     {
         stage(0, 7, (float)st_t, 1); txt_c(SW / 2, 10, "BMAC", C_YEL, 6); txt_c(SW / 2, 62, "GOES TO WAR", C_WHITE, 3);
-        static const char *items[6] = { "NEW GAME", "MISSIONS", "HOLDOUT", "", "MOVE LIST", "CONTROLS" }; panel(34, 100, 252, 124);
+        static const char *items[6] = { "NEW GAME", "MISSIONS", "HOLDOUT", "", "MOVE LIST", "CONTROLS" }; panel(34, 100, 252, 120);
         for (int i = 0; i < 6; i++)
         {
             if (i == 3) { snprintf(b, sizeof b, "%s< %s >", i == menu_sel ? ">" : " ", DIFFS[g_diff].name); txt(54, 106 + i * 19, b, i == menu_sel ? C_YEL : C_GRAY, 2); continue; }
             snprintf(b, sizeof b, "%s %s", i == menu_sel ? ">" : " ", items[i]); txt(54, 106 + i * 19, b, i == menu_sel ? C_YEL : C_GRAY, 2);
         }
-        snprintf(b, sizeof b, "BEST WAVE %d", SV.bestwave); txt(186, 144, b, C_GRAY, 1); if (menu_sel == 3) txt_c(SW / 2, 214, "LEFT / RIGHT: DIFFICULTY", C_CYAN, 1);
+        /* the best holdout wave and the difficulty hint own the line under the menu, left and right: at y=144 the
+         * readout printed straight over the HOLDOUT row, and the 8-row font at 226 ran into the footer at 233 */
+        snprintf(b, sizeof b, "BEST WAVE %d", SV.bestwave); txt(SW - 8 - (int)strlen(b) * 8, 212, b, C_GRAY, 1);
+        if (menu_sel == 3) txt(12, 212, "LEFT / RIGHT: DIFFICULTY", C_CYAN, 1);
         snprintf(b, sizeof b, "CAMPAIGN  %d / 4 CLEARED", career_cleared()); txt_c(SW / 2, 90, b, C_CYAN, 1);
-        if (blink) txt_c(SW / 2, 226, "PRESS START", C_WHITE, 1); txt_c(SW / 2, 233, "A NOTAREAL GAME STUDIO GAME", C_GRAY, 1);
+        if (blink) txt_c(SW / 2, 222, "PRESS START", C_WHITE, 1); txt_c(SW / 2, 231, "A NOTAREAL GAME STUDIO GAME", C_GRAY, 1);
     }
     else if (gs == GS_PROLOGUE) { stage(0, 7, (float)st_t, 0); panel(4, 98, 312, 138); draw_lines(STORY_PROLOGUE, STORY_PROLOGUE_N, 8, 103, 9, C_WHITE); if (blink) txt(260, 226, "START", C_YEL, 1); }
     else if (gs == GS_BRIEF)

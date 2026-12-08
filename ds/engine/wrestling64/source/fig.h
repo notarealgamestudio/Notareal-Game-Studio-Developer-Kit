@@ -52,6 +52,11 @@ typedef void (*FigEmit)(const FV *p, int n, unsigned short col, void *ud);
 /* optional textured-polygon sink: p[n] with uv[n][2] into a tw x th RGB555 texture (0 = clear). When it is set, fig_draw lays the face and shirt images as real textures. */
 typedef void (*FigEmitTex)(const FV *p, const float (*uv)[2], const int *lit, int n, const unsigned short *tex, int tw, int th, void *ud);
 extern FigEmitTex fig_tex_hook;
+/* Level of detail, set by the front end from how tall the figure projects on screen: 2 = full (10-sided limbs,
+ * face and shirt textures), 1 = mid (8 sides, painted face instead of the face image), 0 = low (6 sides, flat
+ * shading, no clothing image). The default is full, so the host sheet (ds/tests/fig_sheet.c) and any other caller
+ * keep the detailed model. */
+extern int fig_detail;
 /* optional smooth-shaded sink: p[n] with lit[n] (0..31) per vertex and one colour */
 typedef void (*FigEmitGou)(const FV *p, const int *lit, int n, unsigned short col, void *ud);
 extern FigEmitGou fig_gou_hook;

@@ -133,7 +133,16 @@ static void fill_poly_tex_raw(const V3 *p, const float (*uv)[2], const int *lit,
                 int fu = (int)(uw * TW16), fv = (int)(vA * TH16), sfu = (int)((uB - uA) * icnt * TW16), sfv = (int)((vB - vA) * icnt * TH16);
                 uint32_t zf = (uint32_t)(i0a * ZS);
                 if (fu >= TWF) fu -= TWF; if (fu < 0) fu += TWF;
-                if (zmode) {
+                /* Unlit fill (every vertex at full light): the texture is already the colour to show, so the
+                 * per-pixel light multiply disappears. The arena, crowd and ring textures are pre-shaded for
+                 * their light and go through here; the wrestlers' own shading is not affected. */
+                if (!zmode && dlf == 0 && (lf >> 8) >= 32) {
+                    for (; x < xe; x++, fu += sfu, fv += sfv) {
+                        if (fu >= TWF) fu -= TWF; else if (fu < 0) fu += TWF;
+                        int ty = fv >> 16; if (ty < 0) ty = 0; else if (ty >= th) ty = th - 1;
+                        u16 c = tex[ty * tw + (fu >> 16)]; if (c) row[x] = (u16)(c | 0x8000);
+                    }
+                } else if (zmode) {
                     for (; x < xe; x++, fu += sfu, fv += sfv, lf += dlf, zf += dzf) {
                         if (fu >= TWF) fu -= TWF; else if (fu < 0) fu += TWF;
                         int ty = fv >> 16; if (ty < 0) ty = 0; else if (ty >= th) ty = th - 1;

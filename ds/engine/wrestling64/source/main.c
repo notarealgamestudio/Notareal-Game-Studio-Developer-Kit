@@ -19,6 +19,14 @@ extern const unsigned char nr_gamedata[];
 #include "soft.h"
 #include "fig.h"
 
+/* Frame-work counters, read by the host benchmark (ds/tests/wr64_frame_bench.c) and cost nothing to keep:
+ * how often the arena is re-projected, how often the crowd is recomposed, how many framebuffer copies a frame
+ * makes and how many bytes they move. They are what "the frame rate is low" looks like in numbers. */
+unsigned wr64_stat_rebuild, wr64_stat_crowd, wr64_stat_passes, wr64_stat_figs;
+unsigned long wr64_stat_bytes;
+static unsigned sim_ms, sim_t10;   /* fixed-timestep accumulator (see sim_ticks) */
+static void fb_copy(u16 *dst, const u16 *src) { memcpy(dst, src, sizeof fb); wr64_stat_passes++; wr64_stat_bytes += sizeof fb; }
+
 static unsigned rd32(const unsigned char *p) {
     return (unsigned)p[0] | ((unsigned)p[1] << 8) | ((unsigned)p[2] << 16) | ((unsigned)p[3] << 24);
 }
@@ -222,7 +230,7 @@ static void start_match(void) {
         while (at < n) picks[at++] = G.p1;
     }
     wr_begin(&G.m, &h, ROSTER, NROSTER, picks, n);
-    G.mode = M_MATCH; G.frame = 0; G.shake = 0; ck_valid = 0;
+    G.mode = M_MATCH; G.frame = 0; G.shake = 0; ck_valid = 0; sim_ms = 0; sim_t10 = 0;
 }
 static void to_title(void) { G.mode = M_MENU; G.sel = 0; G.opt = 0; G.story = 0; }
 static int first_ok(int p2) { for (int i = 0; i < NROSTER; i++) { if (G.story && ROSTER[i].sex != (G.story == 2)) continue; if (locked(i) || (p2 && i == G.p1)) continue; return i; } return 0; }
@@ -247,15 +255,30 @@ static void story_finish(void) {
 }
 
 /* ---------------------------------------------------------------- prerendered arena art */
-static u16 MAT_TEX[WR_MAT_W * WR_MAT_H], APRON_TEX[WR_APRON_W * WR_APRON_H]; static int arena_ready;
+static u16 MAT_TEX[WR_MAT_W * WR_MAT_H], APRON_TEX[3][WR_APRON_W * WR_APRON_H]; static int arena_ready;
+/* the apron is drawn at three light levels (front 28, sides 22, back 18): one pre-shaded copy each, drawn unlit */
+static const u16 *apron_tex(int lit) { int i = lit >= 28 ? 0 : lit >= 22 ? 1 : 2; return APRON_TEX[i]; }
+/* The crowd tiers are drawn at four fixed light levels, so each level gets a pre-shaded copy of the stand texture
+ * once: the big stand quads then fill with no per-pixel light multiply (soft.h's unlit textured path). */
+static u16 CROWD_T[4][WR_CROWD_W * WR_CROWD_H]; static int crowd_ok;
+static const u16 *crowd_tex(int lit) {
+    static const int L[4] = { 24, 22, 20, 18 };
+    if (!crowd_ok) {
+        for (int i = 0; i < 4; i++) for (int k = 0; k < WR_CROWD_W * WR_CROWD_H; k++) { u16 c = WR_CROWD[k]; CROWD_T[i][k] = c ? shade(c, L[i]) : 0; }
+        crowd_ok = 1;
+    }
+    for (int i = 0; i < 4; i++) if (L[i] == lit) return CROWD_T[i];
+    return WR_CROWD;   /* unknown level: the call falls back to the lit path */
+}
 static void arena_compose(void) {
     u16 ringc = rgb(H.ring_r ? H.ring_r : 24, H.ring_g ? H.ring_g : 8, H.ring_b ? H.ring_b : 10);
     u16 matc = rgb(H.mat_r ? H.mat_r : 8, H.mat_g ? H.mat_g : 18, H.mat_b ? H.mat_b : 30);
     u16 apronc = rgb(H.apron_r ? H.apron_r : 12, H.apron_g ? H.apron_g : 12, H.apron_b ? H.apron_b : 16);
     u16 pm[8] = { 0, ringc, matc, shade(matc, 12), 0x7fff, 0x8421, rgb(30, 24, 8), 0 };
-    for (int k = 0; k < WR_MAT_W * WR_MAT_H; k++) { unsigned v = WR_MAT[k]; MAT_TEX[k] = v ? shade(pm[v >> 5], v & 31) : 0; }
+    for (int k = 0; k < WR_MAT_W * WR_MAT_H; k++) { unsigned v = WR_MAT[k]; MAT_TEX[k] = v ? shade(shade(pm[v >> 5], v & 31), 30) : 0; }   /* mat light baked in: drawn unlit (31) */
     u16 pa[8] = { 0, ringc, apronc, shade(apronc, 12), 0x7fff, 0x8421, rgb(30, 24, 8), 0 };
-    for (int k = 0; k < WR_APRON_W * WR_APRON_H; k++) { unsigned v = WR_APRON[k]; APRON_TEX[k] = v ? shade(pa[v >> 5], v & 31) : 0; }
+    static const int AL[3] = { 28, 22, 18 };
+    for (int i = 0; i < 3; i++) for (int k = 0; k < WR_APRON_W * WR_APRON_H; k++) { unsigned v = WR_APRON[k]; APRON_TEX[i][k] = v ? shade(shade(pa[v >> 5], v & 31), AL[i]) : 0; }
     arena_ready = 1;
 }
 /* a textured quad: corners clockwise from top-left, uv spans u0..u1 / v0..v1 */
@@ -270,7 +293,13 @@ static void billboard(float x, float y, float z, float wm, float hm, const u16 *
     int cx = SW / 2 + (int)(rx * FOC / zz), by = SH / 2 - (int)(ry * FOC / zz), dw = (int)(wm * FOC / zz), dh = (int)(hm * FOC / zz);
     if (dw < 2 || dh < 2) return; int x0 = cx - dw / 2, y0 = by - dh; if (x0 >= SW || x0 + dw < 0 || y0 >= SH || y0 + dh < 0) return;
     int ya = y0 < 0 ? 0 : y0, yb = y0 + dh > SH ? SH : y0 + dh, xa = x0 < 0 ? 0 : x0, xb = x0 + dw > SW ? SW : x0 + dw;
-    for (int yy = ya; yy < yb; yy++) { const u16 *tr = tex + ((yy - y0) * th / dh) * tw; u16 *row = fb + yy * SW; for (int xx = xa; xx < xb; xx++) { u16 c = tr[(xx - x0) * tw / dw]; if (c) row[xx] = shade(c, lit); } }
+    /* 16.16 texture stepping: one divide per billboard, not one per pixel */
+    int du = (int)(((long long)tw << 16) / (dw > 0 ? dw : 1));
+    int fu0 = (xa - x0) * du;
+    for (int yy = ya; yy < yb; yy++) {
+        const u16 *tr = tex + ((yy - y0) * th / dh) * tw; u16 *row = fb + yy * SW; int fu = fu0;
+        for (int xx = xa; xx < xb; xx++, fu += du) { int u = fu >> 16; if (u < 0) u = 0; else if (u >= tw) u = tw - 1; u16 c = tr[u]; if (c) row[xx] = shade(c, lit); }
+    }
 }
 static void draw_arena_static(void) {
     if (!arena_ready) arena_compose();
@@ -289,15 +318,15 @@ static void draw_arena_static(void) {
     obox(-1.7f, 0.6f, -11.0f, 0.05f, 0.45f, 3.7f, 0.0f, 0.13f, rgb(10, 10, 12)); obox(1.7f, 0.6f, -11.0f, 0.05f, 0.45f, 3.7f, 0.0f, 0.13f, rgb(10, 10, 12));
     /* the stands: crowd riser texture on every tier, left and right of the ring and left and right of the ramp */
     for (int k = 3; k >= 0; k--) {
-        float h = 0.9f + k * 1.15f, off = 9.4f + k * 1.7f; int lit = 24 - k * 2;
+        float h = 0.9f + k * 1.15f, off = 9.4f + k * 1.7f; int lit = 24 - k * 2; const u16 *ct = crowd_tex(lit);
         for (int sd = -1; sd <= 1; sd += 2) {
             obox(sd * (off + 0.9f), h * 0.5f, -3, 0.9f, h * 0.5f, 10, 0, 0, rgb(6, 6, 9));
-            tquad((V3){ sd * off, h, sd > 0 ? 7.0f : -13.0f }, (V3){ sd * off, h, sd > 0 ? -13.0f : 7.0f }, (V3){ sd * off, h - 1.0f, sd > 0 ? -13.0f : 7.0f }, (V3){ sd * off, h - 1.0f, sd > 0 ? 7.0f : -13.0f }, WR_CROWD, WR_CROWD_W, WR_CROWD_H, 0, 0, 3.0f, 1, lit);
+            tquad((V3){ sd * off, h, sd > 0 ? 7.0f : -13.0f }, (V3){ sd * off, h, sd > 0 ? -13.0f : 7.0f }, (V3){ sd * off, h - 1.0f, sd > 0 ? -13.0f : 7.0f }, (V3){ sd * off, h - 1.0f, sd > 0 ? 7.0f : -13.0f }, ct, WR_CROWD_W, WR_CROWD_H, 0, 0, 3.0f, 1, 32);
         }
         float zb = -11.0f - k * 1.5f; h = 0.9f + k * 1.0f;
         for (int sd = -1; sd <= 1; sd += 2) {
             obox(sd * 5.8f, h * 0.5f, zb - 0.7f, 3.5f, h * 0.5f, 0.7f, 0, 0, rgb(6, 6, 9));
-            tquad((V3){ sd * 2.4f, h, zb }, (V3){ sd * 9.2f, h, zb }, (V3){ sd * 9.2f, h - 0.95f, zb }, (V3){ sd * 2.4f, h - 0.95f, zb }, WR_CROWD, WR_CROWD_W, WR_CROWD_H, 0, 0, 1.4f, 1, lit);
+            tquad((V3){ sd * 2.4f, h, zb }, (V3){ sd * 9.2f, h, zb }, (V3){ sd * 9.2f, h - 0.95f, zb }, (V3){ sd * 2.4f, h - 0.95f, zb }, ct, WR_CROWD_W, WR_CROWD_H, 0, 0, 1.4f, 1, 32);
         }
     }
 }
@@ -332,12 +361,12 @@ static void draw_ring(void) {
     u16 apronc = rgb(H.apron_r ? H.apron_r : 12, H.apron_g ? H.apron_g : 12, H.apron_b ? H.apron_b : 16);
     if (!arena_ready) arena_compose();
     obox(0, -0.1f, 0, 6.3f, 0.12f, 6.3f, 0, 0, rgb(6, 6, 9));
-    tquad((V3){ -6, 0.19f, -6 }, (V3){ 6, 0.19f, -6 }, (V3){ 6, 0.19f, 6 }, (V3){ -6, 0.19f, 6 }, MAT_TEX, WR_MAT_W, WR_MAT_H, 0, 0, 1, 1, 30);
+    tquad((V3){ -6, 0.19f, -6 }, (V3){ 6, 0.19f, -6 }, (V3){ 6, 0.19f, 6 }, (V3){ -6, 0.19f, 6 }, MAT_TEX, WR_MAT_W, WR_MAT_H, 0, 0, 1, 1, 32);
     { const float y0 = 0.19f, y1 = -0.48f, E = 6.3f;      /* the apron skirt on all four sides, prerendered with the logo */
-      tquad((V3){ -E, y0, E }, (V3){ E, y0, E }, (V3){ E, y1, E }, (V3){ -E, y1, E }, APRON_TEX, WR_APRON_W, WR_APRON_H, 0, 0, 2, 1, 28);
-      tquad((V3){ E, y0, E }, (V3){ E, y0, -E }, (V3){ E, y1, -E }, (V3){ E, y1, E }, APRON_TEX, WR_APRON_W, WR_APRON_H, 0, 0, 2, 1, 22);
-      tquad((V3){ -E, y0, -E }, (V3){ -E, y0, E }, (V3){ -E, y1, E }, (V3){ -E, y1, -E }, APRON_TEX, WR_APRON_W, WR_APRON_H, 0, 0, 2, 1, 22);
-      tquad((V3){ E, y0, -E }, (V3){ -E, y0, -E }, (V3){ -E, y1, -E }, (V3){ E, y1, -E }, APRON_TEX, WR_APRON_W, WR_APRON_H, 0, 0, 2, 1, 18); }
+      tquad((V3){ -E, y0, E }, (V3){ E, y0, E }, (V3){ E, y1, E }, (V3){ -E, y1, E }, apron_tex(28), WR_APRON_W, WR_APRON_H, 0, 0, 2, 1, 32);
+      tquad((V3){ E, y0, E }, (V3){ E, y0, -E }, (V3){ E, y1, -E }, (V3){ E, y1, E }, apron_tex(22), WR_APRON_W, WR_APRON_H, 0, 0, 2, 1, 32);
+      tquad((V3){ -E, y0, -E }, (V3){ -E, y0, E }, (V3){ -E, y1, E }, (V3){ -E, y1, -E }, apron_tex(22), WR_APRON_W, WR_APRON_H, 0, 0, 2, 1, 32);
+      tquad((V3){ E, y0, -E }, (V3){ -E, y0, -E }, (V3){ -E, y1, -E }, (V3){ E, y1, -E }, apron_tex(18), WR_APRON_W, WR_APRON_H, 0, 0, 2, 1, 32); }
     /* back ropes first */
     for (int side = 0; side < 2; side++) {
         float z = side ? 5 : -5;
@@ -439,6 +468,12 @@ static FigLook look_of(const WrWrestler *w) {
 }
 static void draw_man(int i) {
     WrFighter *f = &G.m.f[i]; WrWrestler *w = &G.m.roster[f->id];
+    wr64_stat_figs++;
+    /* detail follows the size on screen: a figure 50 px tall is a handful of pixels per limb, so it gets fewer
+     * prism sides and the painted face instead of the texture; close-ups (select, create) stay at full detail */
+    { float dx = f->x - camx, dy = 1.1f - camy, dz = f->z - camz; float zz = dx * Fx + dy * Fy + dz * Fz;
+      int hpx = zz > NEARZ ? (int)(1.9f * FOC / zz) : 0;
+      fig_detail = hpx < 34 ? 0 : hpx < 62 ? 1 : 2; }
     FigLook l = look_of(w); FigState st; fig_state(&G.m, i, &st);
     FigWear wr; wr.sweat = f->sweat; for (int k = 0; k < 4; k++) wr.bruise[k] = f->limb[k]; wr.tear = f->sweat > 60 ? (f->sweat - 60) : 0;
     float cam[3] = { camx, camy, camz };
@@ -495,6 +530,7 @@ static void scene_cache_rebuild(void) {
     memset(fb, 0, sizeof fb); draw_barricade(); draw_ring(); memcpy(cacheR, fb, sizeof fb);
     draw_arena_static(); memcpy(cacheA, fb, sizeof fb);
     ck[0] = camx; ck[1] = camy; ck[2] = camz; ck_lamp = (G.frame >> 5) & 3; ck_valid = 1; cf_phase = -1;
+    wr64_stat_rebuild++;
 }
 static void draw_match_scene(void) {
     WrMatch *m = &G.m;
@@ -516,10 +552,10 @@ static void draw_match_scene(void) {
         camera_basis();
         if (!ck_valid || ck[0] != camx || ck[1] != camy || ck[2] != camz || ck_lamp != ((G.frame >> 5) & 3)) scene_cache_rebuild();
         if (cf_phase != (G.frame >> 2)) {     /* the crowd bobs gently, so the finished backdrop (stands + fans + ring) is rebuilt every 4th frame and copied in between */
-            memcpy(fb, cacheA, sizeof fb); draw_fans();
+            fb_copy(fb, cacheA); draw_fans();
             for (int i = 0; i < SW * SH; i++) if (cacheR[i]) fb[i] = cacheR[i];
-            memcpy(cacheF, fb, sizeof fb); cf_phase = G.frame >> 2;
-        } else memcpy(fb, cacheF, sizeof fb);
+            fb_copy(cacheF, fb); cf_phase = G.frame >> 2; wr64_stat_crowd++;
+        } else fb_copy(fb, cacheF);
     } else {
         camera_basis();
         draw_arena();
@@ -750,6 +786,7 @@ static void draw_create(void) {
     for (int y = 0; y < SH; y++) for (int x = 0; x < SW; x++) fb[y * SW + x] = rgb(3 + y / 30, 3 + y / 40, 8 + y / 20);
     obox(-1.0f, 0.1f, 0, 1.3f, 0.1f, 1.3f, 0, 0, rgb(8, 18, 28));
     static WrMatch pm; memset(&pm, 0, sizeof pm); pm.n = 1; pm.frames = G.frame; pm.roster[0] = G.cw; pm.f[0].hp = pm.f[0].max_hp = 100; pm.f[0].state = FS_TAUNT; pm.f[0].t = (G.frame / 2) % 40; pm.f[0].dur = 40; pm.roster[0].taunt = 1;
+    fig_detail = 2;   /* the create screen is a close-up */
     FigLook l = look_of(&G.cw); FigState st; fig_state(&pm, 0, &st);
     FigWear wr = { 0, { 0, 0, 0, 0 }, 0 }; float cam[3] = { camx, camy, camz };
     zclear(); zmode = 1; fig_draw(&l, &wr, &st, -1.0f, 0, 3.1416f + sinf((float)G.frame * 0.02f) * 0.6f, cam, fig_emit, 0); zmode = 0;
@@ -786,6 +823,23 @@ static void draw_result(void) {
     if (G.story) { char cb[24]; snprintf(cb, sizeof cb, "CHAPTER %d OF 6", G.chap + 1); text_c(SW / 2, 112, cb, rgb(20, 20, 26)); }
     text_c(SW / 2, 124, !G.story ? "A REMATCH" : G.m.winner == 0 ? "A CONTINUE" : "A TRY AGAIN", rgb(22, 24, 30));
     text_c(SW / 2, 138, "B TITLE", rgb(22, 24, 30));
+}
+
+/* The match core is written for sixty ticks a second: a five minute match is 300*60 ticks and every move, reversal
+ * window and pin count is counted in ticks. The main loop used to call wr_step once per drawn frame, so a frame that
+ * took 40 ms slowed the whole match down (and made reversals impossible to time). This hands the core the ticks the
+ * frame owes, so the game keeps its intended speed at any frame rate; edge presses only fire on the first tick so a
+ * button is never registered twice. */
+static int sim_ticks(void) {
+    unsigned now = get_ticks_ms();
+    if (!sim_ms) sim_ms = now;
+    unsigned dt = now - sim_ms; sim_ms = now;
+    if (dt > 250) dt = 250;                 /* a stall (menu, load) must not fast-forward the match */
+    sim_t10 += dt * 10;
+    int n = 0;
+    while (sim_t10 >= 167 && n < 4) { sim_t10 -= 167; n++; }   /* 16.7 ms = one 60 Hz tick; 4 max stops a spiral */
+    if (n >= 4) sim_t10 = 0;
+    return n;
 }
 
 /* ---------------------------------------------------------------- input/audio */
@@ -861,7 +915,12 @@ int main(void) {
             in.run = BTN(64) != 0; in.pin = PR(256) != 0; in.taunt = PR(512) != 0; in.climb = PR(1024) != 0;
             in.start = PR(2048) != 0;
             int before = G.m.over;
-            wr_step(&G.m, &in, 1);
+            {   int ticks = sim_ticks();
+                for (int k = 0; k < ticks && !G.m.over; k++) {
+                    WrInput t = in;
+                    if (k) { t.a = t.b = t.pin = t.taunt = t.climb = t.start = t.z_edge = 0; }   /* edges once per press */
+                    wr_step(&G.m, &t, 1);
+                } }
             if (G.m.hit_stop > 0) hitfx();
             if (PR(2048)) G.mode = M_PAUSE;
             if (!before && G.m.over) { G.mode = M_RESULT; beep(880, 0); beep(1320, 1); }
@@ -958,7 +1017,7 @@ int main(void) {
             if (PR(16) || PR(32)) G.mode = M_MENU;
             draw_options();
         } else if (G.mode == M_PAUSE) {
-            if (PR(16)) G.mode = M_MATCH;
+            if (PR(16)) { G.mode = M_MATCH; sim_ms = 0; sim_t10 = 0; }   /* resume without a burst of catch-up ticks */
             if (PR(32)) to_title();
             draw_pause();
         } else if (G.mode == M_RESULT) {

@@ -14,6 +14,7 @@ unsigned h_keys(void) { return 0; }
 void h_present(const pix_t *buf) { (void)buf; }
 static int fails, checks;
 #define CHECK(name, cond) do { checks++; if (cond) printf("ok   %s\n", name); else { fails++; printf("FAIL %s\n", name); } } while (0)
+#define CHECKF(cond, ...) do { checks++; if (cond) { printf("ok   "); } else { fails++; printf("FAIL "); } printf(__VA_ARGS__); printf("\n"); } while (0)
 static unsigned kheld;
 static void tick(unsigned kd, unsigned kh) { game_tick(kd, kh, 0, 0); }
 static void run(int n, unsigned kh) { unsigned prev = kheld; for (int i = 0; i < n; i++) { tick(kh & ~prev, kh); prev = kh; } kheld = kh; }
@@ -109,5 +110,43 @@ int main(void)
     for (int i = 0; i < 200; i++) tick(0, 0); CHECK("holdout spawns the first wave", g_wave == 1 && count_alive() > 4);
     for (int i = 0; i < nen; i++) kill_enemy(&en[i]); for (int i = 0; i < 400; i++) tick(0, 0); CHECK("clearing a wave brings a bigger one", g_wave == 2 && count_alive() > 6);
     g_god = 0; g_surv = 0;
+    /* ---- the shell state machine: title -> four missions cleared -> ending. The feature checks above drive
+     * game_tick() only, so the screens between the missions were never played by this harness: a wrong state
+     * transition, a career record out of range or a mission counter running off the end would not be caught. ---- */
+    {
+        memset(&SV, 0, sizeof SV); kheld = 0; g_surv = 0; mi_cur = 0; p_score = 0; g_diff = D_NORMAL;
+        goto_state(GS_TITLE);
+        for (int i = 0; i < 25; i++) bm_update(0, 0, 0, 0);
+        bm_update(K_START, K_START, 0, 0);
+        CHECKF(gs == GS_PROLOGUE, "START on the title opens the prologue (state %d)", gs);
+        for (int i = 0; i < 25; i++) bm_update(0, 0, 0, 0);
+        bm_update(K_START, K_START, 0, 0);
+        CHECKF(gs == GS_BRIEF && mi_cur == 0, "the prologue leads to mission 1's briefing (state %d, mission %d)", gs, mi_cur + 1);
+        for (int m = 0; m < 4; m++)
+        {
+            for (int i = 0; i < 25; i++) bm_update(0, 0, 0, 0);
+            bm_update(K_START, K_START, 0, 0);
+            CHECKF(gs == GS_PLAY && mi_cur == m && nen > 0, "mission %d starts in play with men on the map (state %d, %d enemies)", m + 1, gs, nen);
+            /* take the objective: every hostile down, the intel read, and stand on the extraction point */
+            for (int i = 0; i < nen; i++) kill_enemy(&en[i]);
+            p_intel = 1;
+            if (MISSIONS[mi_cur].need_exit) { p_x = exit_x; p_z = exit_z; }
+            int f = 0;
+            while (gs == GS_PLAY && f++ < 4000) { p_hp = P_HP; p_sh = P_SHIELD; bm_update(0, 0, 0, 0); }
+            CHECKF(gs == GS_CLEAR, "mission %d reaches the mission-complete card (state %d after %d ticks)", m + 1, gs, f);
+            CHECKF(p_score > 0, "mission %d paid a score (%d)", m + 1, p_score);
+            CHECKF((SV.cleared >> m) & 1, "mission %d is written to the career as cleared", m + 1);
+            CHECKF(last_medal >= MEDAL_BRONZE && last_medal <= MEDAL_GOLD, "mission %d's card awards a real medal (%d)", m + 1, last_medal);
+            for (int i = 0; i < 25; i++) bm_update(0, 0, 0, 0);
+            bm_update(K_START, K_START, 0, 0);
+            if (m < 3) CHECKF(gs == GS_BRIEF && mi_cur == m + 1, "mission %d hands over to mission %d's briefing (state %d, mission %d)", m + 1, m + 2, gs, mi_cur + 1);
+        }
+        CHECKF(gs == GS_ENDING, "clearing all four missions reaches the ending (state %d)", gs);
+        CHECKF(career_cleared() == 4, "the career records four missions cleared (%d)", career_cleared());
+        for (int i = 0; i < 25; i++) bm_update(0, 0, 0, 0);
+        bm_update(K_START, K_START, 0, 0);
+        CHECKF(gs == GS_TITLE, "the ending returns to the title screen (state %d)", gs);
+        memset(&SV, 0, sizeof SV);
+    }
     printf("\n%d checks, %d failed\n", checks, fails); return fails;
 }

@@ -7,3 +7,20 @@ static const unsigned char KS[184] = {0,1,2,3,3,4,5,6,7,8,8,9,10,11,12,13,13,14,
 #define START_DEFAULT 237
 #define START_ANGLE start_angle
 #define TRACK_LEN 2861
+/* ---------------------------------------------------------------- item book and tunable numbers
+   Edit these here (or in tools/make_kart_assets2.py, which writes the same block) and rebuild the ROM.
+   ITEM_NAME is the word the HUD shows beside the icon while the item is held; ITEM_SAY is the call-out
+   shown the moment it is used, so a player can see what a pickup did without a manual. */
+#define DEF_BOOST  38          /* boost: steps of extra top speed (the kit's "boost" number) */
+#define DEF_SHIELD 210         /* shield: steps of protection from shells, mines and slicks */
+#define DEF_MINE   15          /* mine / slick lifetime in seconds (the kit's "mine" number) */
+#define DEF_ROUGH  1           /* extra grass drag: 1 gentle, 3 the kart bogs down */
+#define ITEM_BOOST  1
+#define ITEM_SEEKER 2
+#define ITEM_MINE   3
+#define ITEM_SHIELD 4
+#define ITEM_GREASE 5
+#define ITEM_TRIPLE 6
+#define ITEM_SURGE  7
+static const char *const ITEM_NAME[8] = { "", "BOOST", "SEEKER", "MINE", "SHIELD", "GREASE", "TRIPLE", "SURGE" };
+static const char *const ITEM_SAY[8] = { "", "BOOST!", "SEEKER AWAY!", "MINE DOWN!", "SHIELD UP!", "GREASE DOWN!", "TRIPLE AWAY!", "SURGE!" };

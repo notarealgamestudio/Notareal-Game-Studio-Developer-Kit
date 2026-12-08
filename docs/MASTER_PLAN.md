@@ -177,3 +177,27 @@ use the new layers if they exist (schema, manifest, profiles) rather than adding
 | Data safety | WP-1.3 tests: kill during save/build, recover |
 | Capability honesty | WP-1.5 matrix generated from manifests + tests |
 | Regression | `tools/run_all_tests.sh` + per-game bots stay green |
+
+## 11. Phase 7 - game upgrade track (added 2026-12-08)
+
+Detailed plan: `docs/GAME_UPGRADE_PLAN.md`. Goal: nine games (Somari Maker, Tony Soprano Pro Skater, ICW, Super Moonlight
+Holler, Moonlight Holler DS, Cosmos Keeper, Get Away Drivers, Convenience Store 64, Bmac Goes to War) reach a studio-release
+feel for the owner's YouTube videos that point viewers to this repo. Shared work first (WP-7.1 front end, 7.2 game feel, 7.3
+audio, 7.4 font and HUD, 7.5 saves, 7.6 bots and golden screenshots, 7.7 capture mode, 7.8 repo front door), then three
+packages per game (graphics, gameplay, code and kit):
+
+| Game | Graphics | Gameplay | Code and kit |
+|---|---|---|---|
+| Somari Maker | WP-7.10 | WP-7.11 | WP-7.12 |
+| Tony Soprano Pro Skater | WP-7.13 | WP-7.14 | WP-7.15 |
+| ICW | WP-7.16 | WP-7.17 | WP-7.18 |
+| Super Moonlight Holler | WP-7.19 | WP-7.20 | WP-7.21 |
+| Moonlight Holler DS | WP-7.22 | WP-7.23 | WP-7.24 |
+| Cosmos Keeper | WP-7.25 | WP-7.26 | WP-7.27 |
+| Get Away Drivers | WP-7.28 | WP-7.29 | WP-7.30 |
+| Convenience Store 64 | WP-7.31 | WP-7.32 | WP-7.33 |
+| Bmac Goes to War | WP-7.34 | WP-7.35 | WP-7.36 |
+
+Shared packages: WP-7.1, WP-7.2, WP-7.3, WP-7.4, WP-7.5, WP-7.6, WP-7.7, WP-7.8.
+
+WP-7.40 is the owner's video-ready sign-off. The per-game plans in `ds/docs/plans/` stay in force (section 8).

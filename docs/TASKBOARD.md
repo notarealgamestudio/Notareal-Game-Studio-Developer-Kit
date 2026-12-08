@@ -2,9 +2,9 @@
 
 Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
 
-**42 work packages:** 25 done, 5 in progress, 0 blocked, 12 to do.
+**78 work packages:** 25 done, 5 in progress, 0 blocked, 48 to do.
 
-**Ready to start now:** WP-3.5 (owner), WP-5.2 (either), WP-5.3 (either), WP-5.5 (either), WP-5.6 (either), WP-6.1 (either), WP-6.4 (freebuff), WP-6.5 (freebuff)
+**Ready to start now:** WP-3.5 (owner), WP-5.2 (either), WP-5.3 (either), WP-5.5 (either), WP-5.6 (either), WP-6.1 (either), WP-6.4 (freebuff), WP-6.5 (freebuff), WP-7.1 (claude), WP-7.2 (claude), WP-7.3 (either), WP-7.4 (freebuff), WP-7.5 (either), WP-7.6 (claude), WP-7.7 (either), WP-7.8 (freebuff), WP-7.10 (claude), WP-7.11 (claude), WP-7.12 (claude), WP-7.13 (either), WP-7.14 (claude), WP-7.15 (claude), WP-7.16 (either), WP-7.17 (either), WP-7.18 (either), WP-7.19 (either), WP-7.20 (claude), WP-7.21 (either), WP-7.22 (either), WP-7.23 (claude), WP-7.24 (either), WP-7.25 (either), WP-7.26 (either), WP-7.27 (claude), WP-7.28 (freebuff), WP-7.29 (either), WP-7.30 (freebuff), WP-7.31 (freebuff), WP-7.32 (either), WP-7.33 (freebuff), WP-7.34 (freebuff), WP-7.35 (claude), WP-7.36 (freebuff)
 
 ## Phase 0 - baseline and contracts
 
@@ -82,3 +82,44 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 | WP-6.3 | Docs and tutorials | todo | - | either | WP-3.4 | a beginner tutorial per finished editor |
 | WP-6.4 | CI on GitHub Actions | todo | - | freebuff | WP-0.1 | node tests run on every push to main |
 | WP-6.5 | Third-party notices + licence check | todo | - | freebuff | WP-0.1 | every bundled SDK/emulator/font/audio has an entry |
+
+## Phase 7 - game upgrade track (studio-quality polish for nine games)
+
+| ID | Work package | Status | Owner | Suggested | Depends on | Done when |
+|---|---|---|---|---|---|---|
+| WP-7.1 | Shared front end kit (logo, title, menu, options, controls page, credits with repo card) | todo | - | claude | - | a game boots logo to title to menu to credits with the GitHub end card, controls only on a menu tab |
+| WP-7.2 | Shared game-feel library (hit-stop, shake, particles, transitions, camera damping) | todo | - | claude | - | three engines use it, strengths editable, no frame-rate loss on the CPU-only N64 path |
+| WP-7.3 | Audio pass: music per scene, mixer budget, owner audio import | todo | - | either | - | every scene of a showpiece game has music and the owner can import his own files; marked not heard by ear |
+| WP-7.4 | Readable font and HUD kit per console | todo | - | freebuff | - | no thick blocky lettering; same HUD layout vocabulary in all showpiece games |
+| WP-7.5 | Save and continue standard (EEPROM / SD .sav), fix DS skate saves | todo | - | either | - | save, power-off, continue proven on an SD image or EEPROM file; erase save works |
+| WP-7.6 | Playthrough bots and golden screenshot regression for each game | todo | - | claude | - | changing shared code fails a test if a game looks or plays differently |
+| WP-7.7 | Video capture mode (attract loop, clean build flag, clip mode) | todo | - | either | - | a showpiece game runs a 60 second attract loop with no debug text |
+| WP-7.8 | Repo front door for viewers (README quickstart, per-game pages) | todo | - | freebuff | - | a stranger can download the studio and make a first game from the README alone |
+| WP-7.10 | Somari Maker: graphics upgrade | todo | - | claude | WP-3.3 | first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit |
+| WP-7.11 | Somari Maker: gameplay upgrade | todo | - | claude | WP-3.3 | the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot |
+| WP-7.12 | Somari Maker: code and kit upgrade | todo | - | claude | WP-3.3 | values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added |
+| WP-7.13 | Tony Soprano Pro Skater: graphics upgrade | todo | - | either | - | first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit |
+| WP-7.14 | Tony Soprano Pro Skater: gameplay upgrade | todo | - | claude | - | the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot |
+| WP-7.15 | Tony Soprano Pro Skater: code and kit upgrade | todo | - | claude | - | values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added |
+| WP-7.16 | ICW: graphics upgrade | todo | - | either | - | first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit |
+| WP-7.17 | ICW: gameplay upgrade | todo | - | either | - | the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot |
+| WP-7.18 | ICW: code and kit upgrade | todo | - | either | - | values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added |
+| WP-7.19 | Super Moonlight Holler: graphics upgrade | todo | - | either | - | first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit |
+| WP-7.20 | Super Moonlight Holler: gameplay upgrade | todo | - | claude | - | the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot |
+| WP-7.21 | Super Moonlight Holler: code and kit upgrade | todo | - | either | - | values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added |
+| WP-7.22 | Moonlight Holler DS: graphics upgrade | todo | - | either | - | first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit |
+| WP-7.23 | Moonlight Holler DS: gameplay upgrade | todo | - | claude | - | the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot |
+| WP-7.24 | Moonlight Holler DS: code and kit upgrade | todo | - | either | - | values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added |
+| WP-7.25 | Cosmos Keeper: graphics upgrade | todo | - | either | - | first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit |
+| WP-7.26 | Cosmos Keeper: gameplay upgrade | todo | - | either | - | the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot |
+| WP-7.27 | Cosmos Keeper: code and kit upgrade | todo | - | claude | - | values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added |
+| WP-7.28 | Get Away Drivers: graphics upgrade | todo | - | freebuff | - | first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit |
+| WP-7.29 | Get Away Drivers: gameplay upgrade | todo | - | either | - | the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot |
+| WP-7.30 | Get Away Drivers: code and kit upgrade | todo | - | freebuff | - | values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added |
+| WP-7.31 | Convenience Store 64: graphics upgrade | todo | - | freebuff | - | first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit |
+| WP-7.32 | Convenience Store 64: gameplay upgrade | todo | - | either | - | the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot |
+| WP-7.33 | Convenience Store 64: code and kit upgrade | todo | - | freebuff | - | values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added |
+| WP-7.34 | Bmac Goes to War: graphics upgrade | todo | - | freebuff | - | first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit |
+| WP-7.35 | Bmac Goes to War: gameplay upgrade | todo | - | claude | - | the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot |
+| WP-7.36 | Bmac Goes to War: code and kit upgrade | todo | - | freebuff | - | values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added |
+| WP-7.40 | Video-ready sign-off per game (owner decides) | todo | - | owner | WP-7.1, WP-7.8 | owner confirms each game on his RG DS Plus against the eight video-ready points |

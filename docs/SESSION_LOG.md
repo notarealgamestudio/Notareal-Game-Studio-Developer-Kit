@@ -2,6 +2,12 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (midday, 5) — Claude — game upgrade plan (Phase 7)
+Files changed: `docs/GAME_UPGRADE_PLAN.md` (new), `docs/plan/tasks.json` (+35 work packages, WP-7.1 to 7.40), `docs/MASTER_PLAN.md` (section 11), `tools/gen_taskboard.js` (phase 7), `docs/TASKBOARD.md`, `ds/kit/nrknowledge.js`.
+Done: a detailed plan for Somari Maker, Tony Soprano Pro Skater, ICW, Super Moonlight Holler, Moonlight Holler DS, Cosmos Keeper, Get Away Drivers, Convenience Store 64 and Bmac Goes to War: shared work first, then graphics, gameplay and code packages per game, and a video-ready checklist. Plan only; no game was changed.
+Open for the owner: the SNES Super Moonlight Holler source; creating the ICW private repo and giving both agents access; whether Get Away Drivers boots on the RG DS Plus (decides the N64 drawing path).
+Next task: any ready WP-7.x (WP-7.1, 7.4, 7.5, 7.6 first), or WP-6.4/6.5 CI and notices.
+
 ## 2026-12-08 (midday, 4) — Claude — inspiration tool for characters
 Files changed: `ds/kit/nrinspire.js` (new), `ds/kit/nrkitai.js` (inspiration_check), `ds/tests/test_inspire.js`, `ds/docs/plans/11_SOMARI_MAKER.md`, `ds/kit/nrknowledge.js`, `ds/editor/build_editor.py`.
 Done: borrow any idea from an inspiration while holding the look to the owner's own; checks name, colours, tail, ears and emblem against a reference and lists what is too close or missing (9/9). Full node suite: 192 of 193 pass (test_web fails, as before).

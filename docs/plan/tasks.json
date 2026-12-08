@@ -803,6 +803,653 @@
       "owner": "claude",
       "updated": "2026-12-08",
       "notes": "Done and tested: nrvoxrig.js (38 checks), editor panels (browser 11/11), RIGM writer in NRWorld3D.build, N64 reader in w3core.c verified in the stock-core emulator (rig_n64_e2e.py 5/5). Remaining: PlayStation program rebuild and run (no PSn00bSDK compiler here), per-enemy-type models, hero rig, more clips."
+    },
+    {
+      "id": "WP-7.1",
+      "phase": 7,
+      "title": "Shared front end kit (logo, title, menu, options, controls page, credits with repo card)",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/engine/common"
+      ],
+      "deliverable": "front end shared by DS and N64 engines",
+      "done_when": "a game boots logo to title to menu to credits with the GitHub end card, controls only on a menu tab",
+      "suggest": "claude",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.2",
+      "phase": 7,
+      "title": "Shared game-feel library (hit-stop, shake, particles, transitions, camera damping)",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/engine/common"
+      ],
+      "deliverable": "feel library with data-driven strengths",
+      "done_when": "three engines use it, strengths editable, no frame-rate loss on the CPU-only N64 path",
+      "suggest": "claude",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.3",
+      "phase": 7,
+      "title": "Audio pass: music per scene, mixer budget, owner audio import",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/kit/nrmusic.js"
+      ],
+      "deliverable": "audio standard doc plus import path",
+      "done_when": "every scene of a showpiece game has music and the owner can import his own files; marked not heard by ear",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.4",
+      "phase": 7,
+      "title": "Readable font and HUD kit per console",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/engine/common"
+      ],
+      "deliverable": "font and HUD vocabulary",
+      "done_when": "no thick blocky lettering; same HUD layout vocabulary in all showpiece games",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.5",
+      "phase": 7,
+      "title": "Save and continue standard (EEPROM / SD .sav), fix DS skate saves",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/engine/skate3d"
+      ],
+      "deliverable": "save API and Continue on every title",
+      "done_when": "save, power-off, continue proven on an SD image or EEPROM file; erase save works",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.6",
+      "phase": 7,
+      "title": "Playthrough bots and golden screenshot regression for each game",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "tools/run_all_tests.sh"
+      ],
+      "deliverable": "per-game bot plus approved golden frames",
+      "done_when": "changing shared code fails a test if a game looks or plays differently",
+      "suggest": "claude",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.7",
+      "phase": 7,
+      "title": "Video capture mode (attract loop, clean build flag, clip mode)",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/engine/common"
+      ],
+      "deliverable": "capture build flag",
+      "done_when": "a showpiece game runs a 60 second attract loop with no debug text",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.8",
+      "phase": 7,
+      "title": "Repo front door for viewers (README quickstart, per-game pages)",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "docs/BEGINNER_SCRIPT.md"
+      ],
+      "deliverable": "README and per-game pages",
+      "done_when": "a stranger can download the studio and make a first game from the README alone",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.10",
+      "phase": 7,
+      "title": "Somari Maker: graphics upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/11_SOMARI_MAKER.md",
+        "ds/engine/maker2d"
+      ],
+      "deliverable": "Somari Maker graphics pass",
+      "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
+      "suggest": "claude",
+      "depends": [
+        "WP-3.3"
+      ],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.11",
+      "phase": 7,
+      "title": "Somari Maker: gameplay upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/11_SOMARI_MAKER.md",
+        "ds/engine/maker2d"
+      ],
+      "deliverable": "Somari Maker gameplay pass",
+      "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
+      "suggest": "claude",
+      "depends": [
+        "WP-3.3"
+      ],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.12",
+      "phase": 7,
+      "title": "Somari Maker: code and kit upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/11_SOMARI_MAKER.md",
+        "ds/engine/maker2d"
+      ],
+      "deliverable": "Somari Maker code and kit pass",
+      "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
+      "suggest": "claude",
+      "depends": [
+        "WP-3.3"
+      ],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.13",
+      "phase": 7,
+      "title": "Tony Soprano Pro Skater: graphics upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/01_TONY_SOPRANO_PRO_SKATER.md",
+        "ds/engine/skate3d"
+      ],
+      "deliverable": "Tony Soprano Pro Skater graphics pass",
+      "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.14",
+      "phase": 7,
+      "title": "Tony Soprano Pro Skater: gameplay upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/01_TONY_SOPRANO_PRO_SKATER.md",
+        "ds/engine/skate3d"
+      ],
+      "deliverable": "Tony Soprano Pro Skater gameplay pass",
+      "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
+      "suggest": "claude",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.15",
+      "phase": 7,
+      "title": "Tony Soprano Pro Skater: code and kit upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/01_TONY_SOPRANO_PRO_SKATER.md",
+        "ds/engine/skate3d"
+      ],
+      "deliverable": "Tony Soprano Pro Skater code and kit pass",
+      "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
+      "suggest": "claude",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.16",
+      "phase": 7,
+      "title": "ICW: graphics upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/04_ICW_DS.md",
+        "ds/engine/wrestling"
+      ],
+      "deliverable": "ICW graphics pass",
+      "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.17",
+      "phase": 7,
+      "title": "ICW: gameplay upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/04_ICW_DS.md",
+        "ds/engine/wrestling"
+      ],
+      "deliverable": "ICW gameplay pass",
+      "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.18",
+      "phase": 7,
+      "title": "ICW: code and kit upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/04_ICW_DS.md",
+        "ds/engine/wrestling"
+      ],
+      "deliverable": "ICW code and kit pass",
+      "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.19",
+      "phase": 7,
+      "title": "Super Moonlight Holler: graphics upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/MOONLIGHT_HOLLER_DS_PARITY.md",
+        "ds/engine/gb_moonlight"
+      ],
+      "deliverable": "Super Moonlight Holler graphics pass",
+      "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.20",
+      "phase": 7,
+      "title": "Super Moonlight Holler: gameplay upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/MOONLIGHT_HOLLER_DS_PARITY.md",
+        "ds/engine/gb_moonlight"
+      ],
+      "deliverable": "Super Moonlight Holler gameplay pass",
+      "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
+      "suggest": "claude",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.21",
+      "phase": 7,
+      "title": "Super Moonlight Holler: code and kit upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/MOONLIGHT_HOLLER_DS_PARITY.md",
+        "ds/engine/gb_moonlight"
+      ],
+      "deliverable": "Super Moonlight Holler code and kit pass",
+      "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.22",
+      "phase": 7,
+      "title": "Moonlight Holler DS: graphics upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/05_MOONLIGHT_HOLLER_DS.md",
+        "ds/engine/moonlight3d"
+      ],
+      "deliverable": "Moonlight Holler DS graphics pass",
+      "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.23",
+      "phase": 7,
+      "title": "Moonlight Holler DS: gameplay upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/05_MOONLIGHT_HOLLER_DS.md",
+        "ds/engine/moonlight3d"
+      ],
+      "deliverable": "Moonlight Holler DS gameplay pass",
+      "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
+      "suggest": "claude",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.24",
+      "phase": 7,
+      "title": "Moonlight Holler DS: code and kit upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/05_MOONLIGHT_HOLLER_DS.md",
+        "ds/engine/moonlight3d"
+      ],
+      "deliverable": "Moonlight Holler DS code and kit pass",
+      "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.25",
+      "phase": 7,
+      "title": "Cosmos Keeper: graphics upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/09_COSMOS_KEEPER.md",
+        "ds/engine/godsim"
+      ],
+      "deliverable": "Cosmos Keeper graphics pass",
+      "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.26",
+      "phase": 7,
+      "title": "Cosmos Keeper: gameplay upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/09_COSMOS_KEEPER.md",
+        "ds/engine/godsim"
+      ],
+      "deliverable": "Cosmos Keeper gameplay pass",
+      "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.27",
+      "phase": 7,
+      "title": "Cosmos Keeper: code and kit upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/09_COSMOS_KEEPER.md",
+        "ds/engine/godsim"
+      ],
+      "deliverable": "Cosmos Keeper code and kit pass",
+      "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
+      "suggest": "claude",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.28",
+      "phase": 7,
+      "title": "Get Away Drivers: graphics upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/02_GET_AWAY_DRIVERS.md",
+        "ds/engine/cruise64"
+      ],
+      "deliverable": "Get Away Drivers graphics pass",
+      "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.29",
+      "phase": 7,
+      "title": "Get Away Drivers: gameplay upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/02_GET_AWAY_DRIVERS.md",
+        "ds/engine/cruise64"
+      ],
+      "deliverable": "Get Away Drivers gameplay pass",
+      "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.30",
+      "phase": 7,
+      "title": "Get Away Drivers: code and kit upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/02_GET_AWAY_DRIVERS.md",
+        "ds/engine/cruise64"
+      ],
+      "deliverable": "Get Away Drivers code and kit pass",
+      "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.31",
+      "phase": 7,
+      "title": "Convenience Store 64: graphics upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/06_CONVENIENCE_STORE_64.md",
+        "ds/engine/store64"
+      ],
+      "deliverable": "Convenience Store 64 graphics pass",
+      "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.32",
+      "phase": 7,
+      "title": "Convenience Store 64: gameplay upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/06_CONVENIENCE_STORE_64.md",
+        "ds/engine/store64"
+      ],
+      "deliverable": "Convenience Store 64 gameplay pass",
+      "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.33",
+      "phase": 7,
+      "title": "Convenience Store 64: code and kit upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/06_CONVENIENCE_STORE_64.md",
+        "ds/engine/store64"
+      ],
+      "deliverable": "Convenience Store 64 code and kit pass",
+      "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.34",
+      "phase": 7,
+      "title": "Bmac Goes to War: graphics upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/07_BMAC_GOES_TO_WAR.md",
+        "ds/engine/bmac64"
+      ],
+      "deliverable": "Bmac Goes to War graphics pass",
+      "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.35",
+      "phase": 7,
+      "title": "Bmac Goes to War: gameplay upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/07_BMAC_GOES_TO_WAR.md",
+        "ds/engine/bmac64"
+      ],
+      "deliverable": "Bmac Goes to War gameplay pass",
+      "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
+      "suggest": "claude",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.36",
+      "phase": 7,
+      "title": "Bmac Goes to War: code and kit upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/07_BMAC_GOES_TO_WAR.md",
+        "ds/engine/bmac64"
+      ],
+      "deliverable": "Bmac Goes to War code and kit pass",
+      "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.40",
+      "phase": 7,
+      "title": "Video-ready sign-off per game (owner decides)",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md"
+      ],
+      "deliverable": "owner sign-off list",
+      "done_when": "owner confirms each game on his RG DS Plus against the eight video-ready points",
+      "suggest": "owner",
+      "depends": [
+        "WP-7.1",
+        "WP-7.8"
+      ],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
     }
   ]
 }

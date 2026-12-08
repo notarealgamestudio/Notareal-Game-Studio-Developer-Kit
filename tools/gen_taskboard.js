@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
 const { tasks } = JSON.parse(fs.readFileSync(path.join(root, 'docs/plan/tasks.json'), 'utf8'));
-const PH = ['Phase 0 - baseline and contracts', 'Phase 1 - shared foundation', 'Phase 2 - beginner creation workflow', 'Phase 3 - DS reference vertical slice', 'Phase 4 - Joy as project operator', 'Phase 5 - shared editors and engines', 'Phase 6 - emulator lab and creator ecosystem'];
+const PH = ['Phase 0 - baseline and contracts', 'Phase 1 - shared foundation', 'Phase 2 - beginner creation workflow', 'Phase 3 - DS reference vertical slice', 'Phase 4 - Joy as project operator', 'Phase 5 - shared editors and engines', 'Phase 6 - emulator lab and creator ecosystem', 'Phase 7 - game upgrade track (studio-quality polish for nine games)'];
 const done = new Set(tasks.filter(t => t.status === 'done').map(t => t.id));
 const cell = s => String(s || '').replace(/\|/g, '/');
 let md = '# Task board (generated from docs/plan/tasks.json - do not edit by hand)\n\nPlan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.\n\n';

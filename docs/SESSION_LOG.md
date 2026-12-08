@@ -196,3 +196,6 @@ kit/nrhudlayout.js + nrhud.h hud_draw_layout + tools/build_hud.js + studio HUD p
 - Ported from the Dev Kit: wrestling follow camera + nrfeel shake (match.c); forgiving skate landing, damped grind, ramp vy clamp (house.c).
 - Owner's private repo may be newer than the zip; port into that if provided.
 - ICW skate part now runs the Dev Kit skate3d engine (Tony Soprano Pro Skater physics/controls): /tmp/icw2 copy of the Early Games source with skate3d.c added, entry skate_icw(fb, Look*) called from house.c; park display list moved into arena.c shared pool (rec_spare_pool) to fit 3.5 MB EWRAM; scene_pool shrunk; gabagool labels -> BELTS. Tested in DeSmuME: boots, skate session renders. Not tested on hardware.
+
+## 2026-12-08 18:50 - ICW bedroom freeze after Jabroni Hawk (fixed)
+Owner report: playing Jabroni Hawk at Joe's and exiting back to the bedroom froze/crashed. Cause: skate3d's set_sk_look() calls rec_reset(), wiping the shared display-list pool, so cast body lists and the room list were garbage on return. Fix (in the ICW source, not in this repo): cast_rebuild_all() + arena_forget() + re-record dl_room after skate_icw returns. Reproduced in DeSmuME with a HOUSE_TEST build (old: top screen stuck on the skate park; fixed: bedroom redrawn). Delivered as /tmp/ICW Indie Promotion.zip (ROM + source). Knowledge entry: ds-pool-reset-wipes-lists.

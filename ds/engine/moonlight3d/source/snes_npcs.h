@@ -4,3 +4,5 @@
 typedef struct { unsigned char a, x, y; } MhVSlot;
 typedef struct { char name[13]; unsigned short shirt, pants; MhVSlot slot[35]; char line[4][86]; } MhVil;
 extern const MhVil MH_VILS[MH_NVIL];
+#define MH_NSIGN 18
+extern const char *const MH_SIGNS[MH_NSIGN];

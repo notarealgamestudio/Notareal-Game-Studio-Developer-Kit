@@ -22,3 +22,23 @@ const MhVil MH_VILS[MH_NVIL] = {
     {"Stephen Jr", 52624, 43562, {{26,44,4},{25,10,10},{25,20,10},{26,45,10},{26,44,4},{26,44,4},{25,10,10},{25,20,10},{26,45,10},{26,44,4},{26,44,4},{25,10,10},{25,20,10},{26,45,10},{26,44,4},{26,44,4},{25,10,10},{25,20,10},{26,45,10},{26,44,4},{26,44,4},{25,10,10},{25,20,10},{26,45,10},{26,44,4},{26,44,4},{25,10,10},{25,20,10},{26,45,10},{26,44,4},{26,44,4},{25,10,10},{25,20,10},{26,45,10},{26,44,4}}, {"I'm Stephen Jr! Do you got any chickens? We got TWELVE. And two guinea pigs.","The chicks go peep peep peep. I named all of 'em Nugget.","My daddy makes songs. Loud ones.","Mama says don't climb the fence. I'm not climbing. I'm standing on it."}},
     {"Eric", 47672, 40710, {{27,4,8},{27,12,5},{27,12,5},{25,40,13},{27,4,8},{27,4,8},{27,12,5},{27,12,5},{25,40,13},{27,4,8},{27,4,8},{27,12,5},{27,12,5},{25,40,13},{27,4,8},{27,4,8},{27,12,5},{27,12,5},{25,40,13},{27,4,8},{27,4,8},{27,12,5},{27,12,5},{25,40,13},{27,4,8},{27,4,8},{27,12,5},{27,12,5},{25,40,13},{27,4,8},{27,4,8},{27,12,5},{27,12,5},{25,40,13},{27,4,8}}, {"Welcome to Walton Market. I'm Eric.","I used to spend whole nights building worlds.","Your produce looks better than anything on our trucks.","Price tags are just item stats if you squint."}}
 };
+const char *const MH_SIGNS[MH_NSIGN] = {
+    "",
+    "CLYDE'S GUINEA PIG HUTCH Feed them, pet them, love them. Breed the best!",
+    "EAST - Moonlight Holler SOUTH - Owsley Fork Lake WEST - Mill Meadow",
+    "THE OLD HOLLER MILL Grinds wheat into flour and corn into pig pellets.",
+    "EAST - Holler Road Walton Market and the old Chocolate Works",
+    "SOUTH - Owsley Fork Lake WEST - Back to the farm",
+    "OWSLEY FORK LAKE Fishing allowed. Be kind to the ducks.",
+    "WHISPER MINE Bring a pickaxe! Every 5th floor has an elevator.",
+    "HOLLER BUS LINE To Sundown Flats, 500g. Runs 10am to 5pm.",
+    "MINECARTS Bus Stop, Town, Willow Ridge and the Beach.",
+    "DRIFTWOOD BEACH Shells, tide pools and fish from the sea.",
+    "SUNDOWN FLATS TRADING POST Rare seeds from far away. Come on in!",
+    "WILLOW RIDGE QUARRY Fresh rocks every morning. Watch your toes.",
+    "HOLLER FARM STAND Saturdays 9am-5pm. Fruit sells for half again more!",
+    "BECCA, STEPHEN & JR Chickens loose. Drive slow. Gate sticks - lift it.",
+    "WALTON MARKET Open 9am-6pm daily. New stock every morning.",
+    "CHOCOLATE WORKS - CLOSED Private property. Key at Walton Market (ask Eric).",
+    "ERIC'S CHOCOLATE WORKS Est. by a game maker with a sweet tooth. Closed."
+};

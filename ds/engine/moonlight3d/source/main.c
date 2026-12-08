@@ -272,6 +272,7 @@ static int area_action(void)
     const MhArea *A = &MH_AREAS[area_i]; int cx = (int)floorf(px / CS + A->w * 0.5f), cz = (int)floorf(pz / CS + A->h * 0.5f);
     for (int i = 0; i < A->ns; i++) {
         const MhSpot *p = &A->spot[i]; int ddx = (int)p->x - cx, ddz = (int)p->y - cz; if (ddx * ddx + ddz * ddz > 5) continue;
+        if (p->kind == 0 && p->arg > 0 && p->arg < MH_NSIGN) { strcpy(talkName, "SIGN"); strcpy(talkLine, MH_SIGNS[p->arg]); talkReq[0] = 0; talkT = 420; sfx(700, 3); return 1; }
         if (p->kind == 1) { fadeDir = 1; fadeT = 0; fadeNext = 1; scene = SC_FADE; return 1; }
         if (p->kind == 2) { open_view(VIEW_BIN); return 1; }
         if (p->kind == 3) { open_view(VIEW_SHOP); tab = TAB_BAG; say("WELCOME TO THE STORE"); return 1; }

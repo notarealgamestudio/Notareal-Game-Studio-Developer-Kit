@@ -884,10 +884,10 @@
       "done_when": "save, power-off, continue proven on an SD image or EEPROM file; erase save works",
       "suggest": "either",
       "depends": [],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "blocked",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "DS saving through fatInitDefault() froze input on the owner device for skate3d (same custom ARM7 as maker2d, moonlight3d, godsim, which call it at boot). Cannot be reproduced in DeSmuME (no SD). Needs an owner device test: see docs/plan/SAVE_DEVICE_TEST.md. N64 EEPROM saves exist for store64 and cruise64 but are unverified on hardware."
     },
     {
       "id": "WP-7.6",
@@ -935,10 +935,10 @@
       "done_when": "a stranger can download the studio and make a first game from the README alone",
       "suggest": "freebuff",
       "depends": [],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "README rewritten with a quickstart, the nine games and honest status (ds/tests/test_readme.js 7/7). Still to do: a page per game with screenshots (the golden frames in ds/tests/golden can seed them)."
     },
     {
       "id": "WP-7.10",

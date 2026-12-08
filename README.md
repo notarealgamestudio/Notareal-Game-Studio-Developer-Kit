@@ -1,4 +1,57 @@
-# Notareal Game Studio Developer Kit
+# NOTAREAL Game Studio Developer Kit
+
+**Make a real game for a handheld, with no code, offline, on your own computer.** Pick a game type, change the world, the
+characters, the rules and the music on screen, press Export, and you get a ROM that runs on a Nintendo DS (and N64, SNES,
+GBA, GB, NES and PlayStation for the engines that support them). Joy, the built-in assistant, can do anything you can do in
+the studio, so you can also just tell it what you want.
+
+Made by Steve at NOTAREAL Game Studio. The games in the videos were all made with this kit, and you can open every one of
+them in it and change it.
+
+## Make your first game in 10 minutes
+
+1. **Get the studio.** Windows: unzip `NotarealStudio_Desktop_Windows.zip` and start `NotarealStudio.exe` (it opens in its own
+   window; no browser, no account, no internet). Any computer: open `ds/launcher/studio.html` in Chrome or Edge, or build it
+   yourself (`cd ds && python3 editor/build_editor.py`).
+2. Press **New**, type what you want (for example `a level maker like mario maker`) and pick a game type.
+3. Pick the console (**Nintendo DS** is the best-supported) and press **Create my game**.
+4. Change something you can see: place tiles, rename the hero, add a rule in **Logic** (blocks, no code).
+5. Press **Check level**, then **Export**. The studio checks the ROM and saves it with a build record.
+6. Press **Run + test it** to play it inside the studio, or copy the file to your handheld
+   (`roms/NDS` for a DS game; use DraStic or melonDS).
+
+The full click-by-click version, written for someone who has never opened the studio, is
+[docs/BEGINNER_SCRIPT.md](docs/BEGINNER_SCRIPT.md). It is also run automatically by a test that clicks through the real page and boots the exported ROM.
+
+## The games in the videos
+
+Each is a working game with its own engine, and each engine opens in the studio with its own tools. What is and is not
+finished is written down, not hidden: nothing here has been tested on a real handheld by anyone but the owner, and sound
+has not been checked by ear by the automated tests. Plans for making them better are in
+[docs/GAME_UPGRADE_PLAN.md](docs/GAME_UPGRADE_PLAN.md).
+
+| Game | Console | What it is | Plan |
+|---|---|---|---|
+| Somari Maker | Nintendo DS | build your own platformer levels on the touch screen and play them on the top | [plan](ds/docs/plans/11_SOMARI_MAKER.md) |
+| Tony Soprano Pro Skater - Glorified Crew | DS and N64 | a Tony Hawk style 3D skater with a story | [plan](ds/docs/plans/01_TONY_SOPRANO_PRO_SKATER.md) |
+| Moonlight Holler DS | Nintendo DS | a 3D farm game with a touch-screen map and menus | [plan](ds/docs/plans/05_MOONLIGHT_HOLLER_DS.md) |
+| Cosmos Keeper | Nintendo DS | an evolution game that starts as a single cell | [plan](ds/docs/plans/09_COSMOS_KEEPER.md) |
+| Get Away Drivers | N64 | an arcade racer in the style of Cruis'n World | [plan](ds/docs/plans/02_GET_AWAY_DRIVERS.md) |
+| Convenience Store 64 | N64 | a night-shift story in an open 3D town | [plan](ds/docs/plans/06_CONVENIENCE_STORE_64.md) |
+| Bmac Goes to War | N64 | a first-person war game with its own story | [plan](ds/docs/plans/07_BMAC_GOES_TO_WAR.md) |
+| Super Moonlight Holler | Game Boy | a farm game with guinea pigs and a windmill | [plan](ds/docs/MOONLIGHT_HOLLER_DS_PARITY.md) |
+| ICW | Nintendo DS | an indie wrestling promotion that ties the games together (kept in its own repository) | [plan](ds/docs/plans/04_ICW_DS.md) |
+
+## Want to help or build on it?
+
+- You do not need to code. If you do, start with [AGENTS.md](AGENTS.md) and [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md);
+  open work is on [docs/TASKBOARD.md](docs/TASKBOARD.md).
+- Found a problem? Every problem the kit has had is recorded with its fix (the **Fixes** tab); Joy reads the same list.
+- Licences of everything bundled: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+---
+
+# Reference (for people already using the studio)
 
 Offline desktop program (Windows, Electron) for making ROM / PC / Xbox games from templates, scanned-game data and built-in testing. No internet needed, no account, nothing leaves your computer.
 
@@ -13,10 +66,9 @@ Offline desktop program (Windows, Electron) for making ROM / PC / Xbox games fro
 
 ## Playing what you make
 
-The studio does not contain an emulator. **Export** builds the ROM, and the build window has **▶ Play in an emulator**: the
-desktop program writes the file and starts an emulator installed on your PC (Snes9x, mGBA, DeSmuME/melonDS, Mesen,
-Mupen64Plus, DuckStation, RetroArch), telling you exactly what to install when there is none. The 2D platformer and the
-Sigil sequencer also play on the studio canvas. Details and the per-console list: [ds/docs/EMULATORS.md](ds/docs/EMULATORS.md).
+The studio has a built-in player (EmulatorJS cores, offline) so **Run + test it** plays the exported ROM in the studio window.
+You can also open the file in an emulator installed on your PC (melonDS, DeSmuME, mGBA, Mesen, Mupen64Plus, RetroArch), or copy it
+to a handheld. Details and the per-console list: [ds/docs/EMULATORS.md](ds/docs/EMULATORS.md). Run on the real device is what counts, and that is the owner's test, not an automated one.
 
 ## The game shell: title, menu, story, ending
 

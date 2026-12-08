@@ -2,9 +2,9 @@
 
 Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
 
-**78 work packages:** 27 done, 6 in progress, 0 blocked, 45 to do.
+**78 work packages:** 27 done, 7 in progress, 1 blocked, 43 to do.
 
-**Ready to start now:** WP-3.5 (owner), WP-5.2 (either), WP-5.3 (either), WP-5.5 (either), WP-5.6 (either), WP-6.1 (either), WP-7.1 (claude), WP-7.2 (claude), WP-7.3 (either), WP-7.4 (freebuff), WP-7.5 (either), WP-7.7 (either), WP-7.8 (freebuff), WP-7.10 (claude), WP-7.11 (claude), WP-7.12 (claude), WP-7.13 (either), WP-7.14 (claude), WP-7.15 (claude), WP-7.16 (either), WP-7.17 (either), WP-7.18 (either), WP-7.19 (either), WP-7.20 (claude), WP-7.21 (either), WP-7.22 (either), WP-7.23 (claude), WP-7.24 (either), WP-7.25 (either), WP-7.26 (either), WP-7.27 (claude), WP-7.28 (freebuff), WP-7.29 (either), WP-7.30 (freebuff), WP-7.31 (freebuff), WP-7.32 (either), WP-7.33 (freebuff), WP-7.34 (freebuff), WP-7.35 (claude), WP-7.36 (freebuff)
+**Ready to start now:** WP-3.5 (owner), WP-5.2 (either), WP-5.3 (either), WP-5.5 (either), WP-5.6 (either), WP-6.1 (either), WP-7.1 (claude), WP-7.2 (claude), WP-7.3 (either), WP-7.4 (freebuff), WP-7.7 (either), WP-7.10 (claude), WP-7.11 (claude), WP-7.12 (claude), WP-7.13 (either), WP-7.14 (claude), WP-7.15 (claude), WP-7.16 (either), WP-7.17 (either), WP-7.18 (either), WP-7.19 (either), WP-7.20 (claude), WP-7.21 (either), WP-7.22 (either), WP-7.23 (claude), WP-7.24 (either), WP-7.25 (either), WP-7.26 (either), WP-7.27 (claude), WP-7.28 (freebuff), WP-7.29 (either), WP-7.30 (freebuff), WP-7.31 (freebuff), WP-7.32 (either), WP-7.33 (freebuff), WP-7.34 (freebuff), WP-7.35 (claude), WP-7.36 (freebuff)
 
 ## Phase 0 - baseline and contracts
 
@@ -91,10 +91,10 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 | WP-7.2 | Shared game-feel library (hit-stop, shake, particles, transitions, camera damping) | todo | - | claude | - | three engines use it, strengths editable, no frame-rate loss on the CPU-only N64 path |
 | WP-7.3 | Audio pass: music per scene, mixer budget, owner audio import | todo | - | either | - | every scene of a showpiece game has music and the owner can import his own files; marked not heard by ear |
 | WP-7.4 | Readable font and HUD kit per console | todo | - | freebuff | - | no thick blocky lettering; same HUD layout vocabulary in all showpiece games |
-| WP-7.5 | Save and continue standard (EEPROM / SD .sav), fix DS skate saves | todo | - | either | - | save, power-off, continue proven on an SD image or EEPROM file; erase save works |
+| WP-7.5 | Save and continue standard (EEPROM / SD .sav), fix DS skate saves | blocked (2026-12-08) | claude | either | - | save, power-off, continue proven on an SD image or EEPROM file; erase save works — DS saving through fatInitDefault() froze input on the owner device for skate3d (same custom ARM7 as maker2d, moonlight3d, godsim, which call it at boot). Cannot be reproduced in DeSmuME (no SD). Needs an owner device test: see docs/plan/SAVE_DEVICE_TEST.md. N64 EEPROM saves exist for store64 and cruise64 but are unverified on hardware. |
 | WP-7.6 | Playthrough bots and golden screenshot regression for each game | doing (2026-12-08) | claude | claude | - | changing shared code fails a test if a game looks or plays differently — Framework done: ds/tools/golden.py (check/record/selftest), 7 DS games x 3 frames in ds/tests/golden, deterministic on repeat runs, mutation check caught a changed frame. Frames show title/menu screens; deeper playthrough goldens (gameplay moments) and N64 games still to add. |
 | WP-7.7 | Video capture mode (attract loop, clean build flag, clip mode) | todo | - | either | - | a showpiece game runs a 60 second attract loop with no debug text |
-| WP-7.8 | Repo front door for viewers (README quickstart, per-game pages) | todo | - | freebuff | - | a stranger can download the studio and make a first game from the README alone |
+| WP-7.8 | Repo front door for viewers (README quickstart, per-game pages) | doing (2026-12-08) | claude | freebuff | - | a stranger can download the studio and make a first game from the README alone — README rewritten with a quickstart, the nine games and honest status (ds/tests/test_readme.js 7/7). Still to do: a page per game with screenshots (the golden frames in ds/tests/golden can seed them). |
 | WP-7.10 | Somari Maker: graphics upgrade | todo | - | claude | WP-3.3 | first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit |
 | WP-7.11 | Somari Maker: gameplay upgrade | todo | - | claude | WP-3.3 | the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot |
 | WP-7.12 | Somari Maker: code and kit upgrade | todo | - | claude | WP-3.3 | values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added |

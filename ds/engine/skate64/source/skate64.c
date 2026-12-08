@@ -527,7 +527,7 @@ static void land(void)
     int fromvert = vert, ah = air_t; vert = 0;
     air = 0; vy = 0; h_shot(0);
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
-    if (sp > 55 || fabsf(bs) > 60) { bail(); return; }   /* landed sideways, or before the board came round */
+    if (sp > 72 + special * 0 || fabsf(bs) > 80) { bail(); return; }   /* forgiving, as in the DS skater: only a clearly sideways landing bails */   /* landed sideways, or before the board came round */
     wr_t = 0; grab = 0;
     int half = (int)((fabsf(spin) + 55) / 180);
     if (half) { char b[16]; sprintf(b, "%d SPIN", half * 180); add_trick(b, half * 150); }
@@ -604,12 +604,12 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
         float len = sqrtf((r->x1 - r->x0) * (r->x1 - r->x0) + (r->z1 - r->z0) * (r->z1 - r->z0));
         if (len < 0.1f) len = 0.1f;
         if (gtype < 5) gpos += gdir * (spd < 0.1f ? 0.1f : spd); else { stall_t++; spd = 0; }
-        gvel += (rnd() % 200 - 100) * 0.00002f + gbal * 0.0015f + dirx * 0.004f * (gdir < 0 ? -1 : 1);
+        gvel = gvel * 0.9f + (rnd() % 200 - 100) * 0.00001f + gbal * 0.0008f + dirx * 0.0035f * (gdir < 0 ? -1 : 1);   /* damped, so a grind can be held and steered */
         gbal += gvel;
         combo_pts += gtype >= 5 ? 7 : gtype == 8 ? 12 : 4; if (++gframes > best_grind) best_grind = gframes;
         float t = gpos / len;
         sx = r->x0 + (r->x1 - r->x0) * t; sz = r->z0 + (r->z1 - r->z0) * t; sy = r->h;
-        if (fabsf(gbal) > 1) { gframes = 0; bail(); return; }
+        if (fabsf(gbal) > 1.3f) { gframes = 0; bail(); return; }
         if (gtype >= 5 && gtype <= 7) {                 /* lip trick: hold the balance; A, or the time running out, drops back in */
             sx = r->x0 + (r->x1 - r->x0) * (gpos / len);
             if ((kd & KEY_B) && !hp_done) { hp_done = 1; add_trick("HANDPLANT", 300); }
@@ -632,9 +632,9 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
             if (!manual && diry && spd > 0.04f && !onramp) { manual = diry; mbal = 0; mvel = 0; mframes = 0; bank_t = 0; land_win = 0;
                 if ((kh & KEY_Y) && special >= 100) { special = 0; add_trick("CASPER", 700); } else add_trick(diry > 0 ? "MANUAL" : "NOSE MANUAL", 60); }
             if (manual) {
-                mvel += (rnd() % 200 - 100) * 0.00002f + mbal * 0.0012f - diry * 0.001f * manual + dirx * 0.0015f;
+                mvel = mvel * 0.92f + (rnd() % 200 - 100) * 0.00001f + mbal * 0.0009f - diry * 0.001f * manual + dirx * 0.0015f;
                 mbal += mvel; combo_pts += 2; if (++mframes > best_manual) best_manual = mframes;
-                if (fabsf(mbal) > 1) { mframes = 0; bail(); return; }
+                if (fabsf(mbal) > 1.3f) { mframes = 0; bail(); return; }
             }
         } else if (manual) { manual = 0; bank_t = 14; }   /* off the manual: a moment to ollie or manual again before it banks */
         if (!manual) {
@@ -671,7 +671,7 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
                 float ax_ = sinf(yaw / DEG), az_ = cosf(yaw / DEG), g0x, g0z;
                 float g0 = surf(sx, sz, &g0x, &g0z), g1 = surf(sx + ax_ * spd, sz + az_ * spd, &g0x, &g0z), rise = g1 - g0;
                 if (spd > 0.07f && g0 > 0.15f && rise < 0.002f && lastrise > 0.012f) {
-                    air = 1; air_t = 0; vy = 0.05f + lastrise * 2.0f + spd * 0.25f + ((kh & KEY_A) ? 0.03f : 0); spin = 0; crouch = 0;
+                    air = 1; air_t = 0; vy = 0.05f + lastrise * 2.0f + spd * 0.25f + ((kh & KEY_A) ? 0.03f : 0); if (vy > 0.3f) vy = 0.3f; spin = 0; crouch = 0;
                     h_shot(0); add_trick("AIR", 25);
                 }
                 lastrise = rise > 0 ? rise : 0;

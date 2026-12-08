@@ -971,7 +971,7 @@
       "status": "doing",
       "owner": "claude",
       "updated": "2026-12-08",
-      "notes": "The Jabroni Hawk engine IS engine/skate3d (Tony Soprano Pro Skater is built from it), so ICW can take every fix below by rebuilding from it: forgiving landings, damped grind + grind-flip exit, ramp launch clamp, vert height from speed, SC vertex-range fix. Measured with ds/tools/skatebot.py: 12 grind-flip trials, 0 bails; ramp sweep max height 3.3-4.3 m. Not done: the N64 skate64 engine, and ICW private repo must pull the engine."
+      "notes": "The Jabroni Hawk engine IS engine/skate3d (Tony Soprano Pro Skater is built from it), so ICW can take every fix below by rebuilding from it: forgiving landings, damped grind + grind-flip exit, ramp launch clamp, vert height from speed, SC vertex-range fix. Measured with ds/tools/skatebot.py: 12 grind-flip trials, 0 bails; ramp sweep max height 3.3-4.3 m. N64 skate64 now has the forgiving landing, damped grind and manual balance, and the launch clamp (rebuilt, boots and scores a trick in ParaLLEl; not played for feel). Not done: , and ICW private repo must pull the engine. "
     },
     {
       "id": "WP-7.47",

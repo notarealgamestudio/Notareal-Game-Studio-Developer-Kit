@@ -2,6 +2,12 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (afternoon, 13) — Claude — WP-7.46 N64 Tony skater forgiveness
+Files changed: `ds/engine/skate64/source/skate64.c`, rebuilt `nr_skate64_n64.z64`, `docs/plan/tasks.json`.
+Done: landing thresholds loosened, grind and manual balance damped (bail at 1.3), ramp launch clamped. ROM boots in ParaLLEl and a heelflip scores.
+Not finished: not played for feel; no RG DS Plus run.
+Next task: golden re-record after your review, WP-7.1/7.4.
+
 ## 2026-12-08 (afternoon, 12) — Claude — WP-7.47 store and bank interiors (Moonlight Holler DS)
 Files changed: `ds/engine/moonlight3d/source/main.c`, rebuilt `nr_moonlight3d.nds`, `ds/kit/nrknowledge.js`, `docs/plan/tasks.json`.
 Done: the general store and the bank are now rooms (LOC_STORE, LOC_BANK) with a shopkeeper and teller; the shop and bank open at the counter; both walked in and out in DeSmuME (px/pz written through the ELF symbols).

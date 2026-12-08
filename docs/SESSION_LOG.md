@@ -2,6 +2,15 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 — Claude — WP-0.1 to WP-0.4, mini-engine polish, SNES basketball look
+Commit: see `git log` on main from `f301b6a` onward
+Files changed: `docs/audit/{BASELINE,PROTECTED,ENGINE_MATRIX}.md`, `docs/adr/0001-0006`, `tools/run_all_tests.sh`, `tools/gen_engine_matrix.js`, `ds/kit/nrarcade.js` (zombie stuck fix), `ds/kit/nrmini.js` + `mini/` (story screens, GBC/NES palettes, DMG dither, GB/NES vblank fixes), `snes/basket/tools/make_basket_assets.py` (plank floor, crowd, HUD band), tests, 10+ Joy `F()` entries in `ds/kit/nrknowledge.js`.
+Done: baseline of all 176 node tests (171 pass, 5 fail at start; 3 real failures fixed, 1 stale generated page rebuilt, 1 checkout problem noted); protected list; ADRs; first engine matrix; mini engines tested 16/16 in emulators.
+Not finished: WP-0.5 needs the owner's choice (ADR 0006 recommends maker2d). `ds/launcher/desktop/launcher.cjs` not rebuilt (excluded from this sparse checkout), so `test_web.js` cannot run here. Engine matrix per-field detail still needs a human read.
+Commands and results: `tools/run_all_tests.sh`; `python3 ds/tests/mini_e2e.py` -> 16 pass 0 fail; `snes/tests/test_basket_snes.py` ALL OK.
+Verified on: emulators only (PyBoy, nes_py, mGBA, snes9x, ParaLLEl runner). No hardware, no audio heard.
+Next task: WP-1.1 project schema (`nrproject.js`), or the owner's slice choice for WP-0.5.
+
 ## 2026-12-08 — Claude — master plan set-up (no work package claimed yet)
 Commit: see `git log -- docs/MASTER_PLAN.md` on main
 Files inspected: the owner's handoff .docx, `AGENTS.md`, `docs/HANDOFF.md`, `ds/docs/plans/00_INDEX_AND_POLISH_STANDARD.md`, `ds/docs/ROM_STATUS.md`, the `ds/kit/` and `ds/editor/` module lists, `ds/tests/`.

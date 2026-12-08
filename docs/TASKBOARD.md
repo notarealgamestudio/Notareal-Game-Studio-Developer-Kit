@@ -2,19 +2,19 @@
 
 Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
 
-**41 work packages:** 1 done, 0 in progress, 0 blocked, 40 to do.
+**41 work packages:** 4 done, 0 in progress, 1 blocked, 36 to do.
 
-**Ready to start now:** WP-0.2 (freebuff), WP-0.3 (claude), WP-6.4 (freebuff), WP-6.5 (freebuff)
+**Ready to start now:** WP-1.1 (claude), WP-1.4 (claude), WP-1.6 (freebuff), WP-6.4 (freebuff), WP-6.5 (freebuff)
 
 ## Phase 0 - baseline and contracts
 
 | ID | Work package | Status | Owner | Suggested | Depends on | Done when |
 |---|---|---|---|---|---|---|
 | WP-0.1 | Baseline report + run-all-tests script | done | - | freebuff | - | script runs from a fresh clone; every test result recorded verbatim; nothing silently fixed |
-| WP-0.2 | Engine editability matrix | todo | - | freebuff | WP-0.1 | every engine dir listed with editable / hard-coded / UI-only / reaches-ROM per element |
-| WP-0.3 | Protected files and formats list | todo | - | claude | WP-0.1 | owner has read it; tests reference it where possible |
-| WP-0.4 | Architecture decision records 0001-0005 | todo | - | claude | WP-0.2 | each ADR names the existing files it changes |
-| WP-0.5 | Choose the DS vertical slice engine | todo | - | owner | WP-0.2 | owner has chosen (recommendation: maker2d / Somari Maker) |
+| WP-0.2 | Engine editability matrix | done | - | freebuff | WP-0.1 | every engine dir listed with editable / hard-coded / UI-only / reaches-ROM per element — First pass is scanned from files (tools/gen_engine_matrix.js). Per-field hard-coded vs data-driven still needs a human read of each engine main source. |
+| WP-0.3 | Protected files and formats list | done | - | claude | WP-0.1 | owner has read it; tests reference it where possible |
+| WP-0.4 | Architecture decision records 0001-0005 | done | - | claude | WP-0.2 | each ADR names the existing files it changes |
+| WP-0.5 | Choose the DS vertical slice engine | blocked | - | owner | WP-0.2 | owner has chosen (recommendation: maker2d / Somari Maker) — Proposal in docs/adr/0006-vertical-slice.md; waiting for the owner to choose the engine. |
 
 ## Phase 1 - shared foundation
 

@@ -1030,7 +1030,7 @@
       "status": "doing",
       "owner": "claude",
       "updated": "2026-12-08",
-      "notes": ""
+      "notes": "Already in the ROM and covered by the bot: campaign of 40, 100-lives challenge, 4-slot hero-2 unlock, warp pipes, spin dash, loops, slopes, boost pads, keys/doors, lifts. Not verified: pipes to separate sub-areas, more logic triggers."
     },
     {
       "id": "WP-7.12",
@@ -1050,7 +1050,7 @@
       "status": "doing",
       "owner": "claude",
       "updated": "2026-12-08",
-      "notes": ""
+      "notes": "Bot (ds/tools/makerbot.py) now starts and runs all 40 campaign levels (debug poke dbg_unlock_all opens them; each level run 12 s, hero must move 100 px): 40 of 40 run; the simple bot reaches the goal on about 10 of them (it does not dodge enemies), so clearability of the rest is not proven. Not done: main.c module split, moving every constant into NRGDATA1."
     },
     {
       "id": "WP-7.13",

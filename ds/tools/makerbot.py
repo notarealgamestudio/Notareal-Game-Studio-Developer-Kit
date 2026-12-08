@@ -153,6 +153,29 @@ tap(70, 143); step(10); check('challenge starts with 100 lives', mode() == M['PL
 # stand still and die to the first enemy / timer is long, so poke vy into a pit instead: just verify the run loop stays alive
 keys('RIGHT', 'B'); step(600); keys(); check('challenge keeps running', mode() == M['PLAY'] and rd('dbg_lives') <= 100)
 shot('12_challenge_play')
+# ---- every campaign level starts and can be run (unlock all by a debug poke, then play each for ~12 s with RIGHT+B and a jump every 40 frames)
+press('SELECT'); step(5)
+if mode() != M['MENU']:
+    press('B'); step(5)
+    if mode() == M['SLOTS']: press('B'); step(5)
+emu.memory.unsigned[sym['dbg_unlock_all']] = 1; step(3)
+press('B'); step(2)
+tap(128, 63); step(3); levels_ok = 0; prog = []
+for k in range(40):
+    tap(8 + (k % 8) * 30 + 10, 18 + (k // 8) * 25 + 10); step(2); tap(60, 178); step(12)
+    started = mode() == M['PLAY'] and rd('dbg_ctx') == 2; x0 = rd('dbg_px'); mx = x0
+    if started:
+        for f in range(720):
+            keys('RIGHT', 'B', 'A') if f % 40 < 18 else keys('RIGHT', 'B'); step(1); mx = max(mx, rd('dbg_px'))
+            if mode() != M['PLAY'] or rd('dbg_win'): break
+        keys()
+    ok = started and mx - x0 >= 100
+    levels_ok += 1 if ok else 0; prog.append((k + 1, mx, rd('dbg_len') * 16))
+    if not ok: fails.append('campaign level %d' % (k + 1)); print('FAIL campaign level %d started=%s progress=%d' % (k + 1, started, mx - x0))
+    if mode() == M['PLAY']: press('SELECT'); step(4)
+    if mode() != M['CAMP']: press('B'); step(3); tap(128, 63); step(3)
+print('INFO campaign levels that start and run:', levels_ok, 'of 40; furthest px per level:', ' '.join('%d:%d/%d' % p for p in prog))
+check('all 40 campaign levels start and the hero runs at least 100 px', levels_ok == 40, levels_ok)
 print('INFO worst play frame ticks', rd('dbg_t_max'), '(budget ~560000 per 60Hz frame)')
 check('play frames stay inside the 60 Hz budget', rd('dbg_t_max') < 560000, rd('dbg_t_max'))
 print('FAILED: ' + ', '.join(fails) if fails else 'ALL PASSED'); sys.exit(1 if fails else 0)

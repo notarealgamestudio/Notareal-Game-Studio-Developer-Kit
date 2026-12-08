@@ -43,7 +43,7 @@ static SaveX X;
 static int ch_lives, ch_level, ch_over, ch_last_deaths, ch_this_clears;
 
 // ---- debug probes for the headless test (read with nm + a RAM dump)
-__attribute__((used)) volatile int dbg_song, dbg_mnote_v, dbg_keys, dbg_onlift, dbg_mode, dbg_px, dbg_py, dbg_coins, dbg_pw, dbg_slots, dbg_unlocked, dbg_win, dbg_bosses, dbg_dead, dbg_item, dbg_cleared, dbg_nlev, dbg_star, dbg_gfrm, dbg_pf, dbg_t_all, dbg_t_max, dbg_roll, dbg_loop, dbg_vx, dbg_ctx, dbg_lives, dbg_camx, dbg_tab, dbg_zoom, dbg_sx, dbg_undo, dbg_theme, dbg_vy, dbg_ground;
+__attribute__((used)) volatile int dbg_song, dbg_mnote_v, dbg_keys, dbg_onlift, dbg_mode, dbg_px, dbg_py, dbg_coins, dbg_pw, dbg_slots, dbg_unlocked, dbg_win, dbg_bosses, dbg_dead, dbg_item, dbg_cleared, dbg_nlev, dbg_star, dbg_gfrm, dbg_pf, dbg_t_all, dbg_t_max, dbg_roll, dbg_loop, dbg_vx, dbg_ctx, dbg_lives, dbg_camx, dbg_tab, dbg_zoom, dbg_sx, dbg_undo, dbg_theme, dbg_vy, dbg_ground, dbg_unlock_all, dbg_len;
 
 // ---- sound
 static int kill_at[16], rr;
@@ -760,7 +760,8 @@ int main(int argc, char **argv)
         case M_KEYB: keyb_update(); if (mode == M_KEYB) { if (fresh || any || (gfrm & 15) == 0) { draw_keyb(); drawb = 1; } } break;
         case M_PLAY: { int t0_ = cpuGetTiming(); play_update(vsteps); (void)t0_; if (mode == M_PLAY) { draw_play_top(); drawt = 1; if (fresh || pdown || prel || (gfrm % 12) == 0) { draw_play_bottom(); drawb = 1; } } } break;
         }
-        dbg_mode = mode; dbg_px = P.b.x >> FXS; dbg_py = P.b.y >> FXS; dbg_coins = P.coins; dbg_pw = P.pw; dbg_slots = nused(); dbg_unlocked = unlocked; dbg_win = P.win; dbg_bosses = bosses; dbg_dead = P.dead; dbg_item = ed_idx; dbg_cleared = (mode == M_EDIT) ? W.cleared : S[sel].cleared; dbg_nlev = sel; dbg_star = P.star; dbg_gfrm = gfrm;
+        if (dbg_unlock_all) { for (int k = 0; k < NCAMP; k++) X.ccleared[k] = 1; dbg_unlock_all = 0; }   /* test hook: the bot opens every campaign level */
+        dbg_len = CW.len; dbg_mode = mode; dbg_px = P.b.x >> FXS; dbg_py = P.b.y >> FXS; dbg_coins = P.coins; dbg_pw = P.pw; dbg_slots = nused(); dbg_unlocked = unlocked; dbg_win = P.win; dbg_bosses = bosses; dbg_dead = P.dead; dbg_item = ed_idx; dbg_cleared = (mode == M_EDIT) ? W.cleared : S[sel].cleared; dbg_nlev = sel; dbg_star = P.star; dbg_gfrm = gfrm;
         dbg_song = mus_song; dbg_mnote_v = dbg_mnote; dbg_keys = P.keys; dbg_onlift = P.onlift; dbg_roll = P.roll; dbg_loop = P.inloop; dbg_vx = P.b.vx; dbg_vy = P.b.vy; dbg_ground = P.ground; dbg_ctx = play_ctx; dbg_lives = ch_lives; dbg_camx = camx; dbg_tab = ed_tab; dbg_zoom = ed_zoom; dbg_sx = ed_sx; dbg_undo = u_n; dbg_theme = W.theme;
         dbg_t_all = cpuGetTiming(); if (mode == M_PLAY && dbg_t_all > dbg_t_max) dbg_t_max = dbg_t_all;
         swiWaitForVBlank(); if (drawt) { REG_BG3CNT = (REG_BG3CNT & ~(0x1F << 8)) | ((tback ? 8 : 0) << 8); tback ^= 1; } if (drawb) { DC_FlushRange(botb, sizeof botb); dmaCopy(botb, botv, sizeof botb); }

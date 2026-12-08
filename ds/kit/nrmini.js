@@ -137,7 +137,7 @@ M.build = (P, assets, con, logoImg) => {
         logo = scale(logoBase, lw, Math.round(lw * logoBase.h / logoBase.w / 8) * 8 || 8); lh = logo.h; logoCols = lw / 8; logoRows = lh / 8;
         const lp = []; for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) { const p = px(logo, x, y); if (p) lp.push(p); }
         const lcols = quant(lp, C.bgN).sort((a, b) => lum(a) - lum(b)); while (lcols.length < C.bgN) lcols.push([255, 255, 255]);
-        tpal = lcols; if (isNes || con !== 'gba') tpal[C.bgN - 1] = [255, 255, 255]; else tpal[3] = [255, 255, 255];   // the font draws with colour 3: it must be white on every console (it was dark blue on black on GBA)
+        tpal = lcols; if (isNes || !isGba) tpal[C.bgN - 1] = [255, 255, 255]; else tpal[3] = [255, 255, 255];   // the font draws with colour 3: it must be white on every console (it was dark blue on black on GBA)
         logoMap = []; for (let r = 0; r < logoRows; r++) for (let c = 0; c < logoCols; c++) logoMap.push(bg.add(tiles8(logo, c * 8, r * 8, tpal, 0)));
         if (bg.list.length <= C.bgTiles || lw <= 32) break;
         bg.list.length = snapList; bg.map = snapMap; lw -= 16;                         // too many tiles: shrink the logo and retry

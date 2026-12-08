@@ -26,7 +26,9 @@ def run(n):
     for _ in range(n): p.tick()
 def img(): return p.screen.image.convert('RGB')
 run(150); im = img(); ok('title screen has colour', len(set(im.getdata())) > 3)
-p.button_press('start'); run(3); p.button_release('start'); run(90)
+for _ in range(2):
+    p.button_press('start'); run(3); p.button_release('start'); run(40)   # title, then the story screen
+run(60)
 ok('game started (hero placed, 5 lives)', u8('lives') == 5, 'lives %d' % u8('lives'))
 x0 = i16('px'); p.button_press('right'); prev = i16('camx'); maxd = 0; run(10)
 for _ in range(200):

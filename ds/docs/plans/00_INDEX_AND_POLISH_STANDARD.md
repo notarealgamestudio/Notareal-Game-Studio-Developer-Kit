@@ -95,3 +95,4 @@ reproduce on the shipped ROM, change, rebuild, `rom_freshness`, replay + `screen
 `fix_record`. Knowledge entries `process-template-rom-stale`, `process-verify-on-shipped-rom`, `process-rdp-on-rg-ds-plus`.
 On first run `rom_freshness` listed 9 stale ROMs (basketball, cruise64, godsim, monrpg x5, store64) - file times can lie after
 a clone, so each needs a rebuild check. Remaining Joy gaps: `docs/plans/10_JOY.md`.
+- [11_SOMARI_MAKER.md](11_SOMARI_MAKER.md): Somari Maker 24-point plan (readable kit-wide font, real art, Mario Maker 3DS editor and modes).

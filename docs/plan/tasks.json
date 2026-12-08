@@ -1007,10 +1007,10 @@
       "depends": [
         "WP-3.3"
       ],
-      "status": "todo",
+      "status": "doing",
       "owner": "claude",
       "updated": "2026-12-08",
-      "notes": "Audit 2026-12-08 (DeSmuME): menu already has the pre-drawn logo, parallax hills and readable font; 40-level campaign and 100-lives challenge exist in code (mk_levels.h). Plan 11 is stale. Still open: crowded two-line menu buttons, animated tiles/effects, art per world (check each), editable art in the kit."
+      "notes": "Audit 2026-12-08 (DeSmuME): menu already has the pre-drawn logo, parallax hills and readable font; 40-level campaign and 100-lives challenge exist in code (mk_levels.h). Plan 11 is stale. Still open: crowded two-line menu buttons, animated tiles/effects, art per world (check each), editable art in the kit. | 17:25: menu buttons no longer overlap their sub-lines, unlock hint fits the screen; maker bot ALL PASSED; goldens re-recorded after looking at them (somari, tony, cosmos, skate3d)."
     },
     {
       "id": "WP-7.11",
@@ -1027,9 +1027,9 @@
       "depends": [
         "WP-3.3"
       ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
       "notes": ""
     },
     {
@@ -1047,9 +1047,9 @@
       "depends": [
         "WP-3.3"
       ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
       "notes": ""
     },
     {
@@ -1065,9 +1065,9 @@
       "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
       "suggest": "either",
       "depends": [],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
       "notes": ""
     },
     {
@@ -1083,9 +1083,9 @@
       "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
       "suggest": "claude",
       "depends": [],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
       "notes": ""
     },
     {
@@ -1101,9 +1101,9 @@
       "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
       "suggest": "claude",
       "depends": [],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
       "notes": ""
     },
     {

@@ -190,6 +190,7 @@ static void panel(int x, int y, int w, int h, u16 c)
     rect(x, y, w, h, 0x8000); rect(x + 1, y + 1, w - 2, h - 2, c); rect(x + 1, y + 1, w - 2, 1, mixc(c, C_WHITE, 1, 3)); rect(x + 1, y + h - 2, w - 2, 1, mixc(c, 0x8000, 1, 3));
 }
 static void btn(int x, int y, int w, int h, const char *lab, u16 c) { panel(x, y, w, h, c); textc(x + w / 2, y + (h - 8) / 2, lab, C_WHITE); }
+static void btn2(int x, int y, int w, int h, const char *lab, const char *sub, u16 c) { panel(x, y, w, h, c); textc(x + w / 2, y + 5, lab, C_WHITE); textc(x + w / 2, y + h - 11, sub, C_GREY); }
 static void bigtext(int x, int y, const char *s, int sc, u16 c)   // large heading face: scaled bold glyphs with a hard outline
 {
     for (int pass = 0; pass < 2; pass++) { int xx = x; for (const char *p = s; *p; p++, xx += 7 * sc + sc) { int ch = *p; if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch <= 32 || ch > 127) continue; const u8 *g = font_bin + (ch - 32) * 64;
@@ -578,12 +579,12 @@ static void draw_title_bottom(void) { bot_bg(); bigtext(22, 70, "TOUCH TO START"
 static void draw_menu_bottom(void)
 {
     char b[48]; bot_bg(); if (!saveok) text(204, 3, "NO SD", C_RED);
-    btn(10, 14, 236, 30, "BUILD LEVELS", CRGB(5, 12, 22)); sprintf(b, "%d/8 BUILT", nused()); textc(128, 33, b, C_GREY);
-    btn(10, 48, 236, 30, "CAMPAIGN", CRGB(5, 14, 6)); sprintf(b, "%d/40 CLEARED", ncamp()); textc(128, 67, b, C_GREY);
-    btn(10, 82, 236, 30, "100 LIVES CHALLENGE", CRGB(18, 5, 5)); sprintf(b, "BEST %d  CLEAR RATE %d%%", X.ch_best, X.ch_levels ? X.ch_clears * 100 / X.ch_levels : 0); textc(128, 101, b, C_GREY);
+    sprintf(b, "%d/8 BUILT", nused()); btn2(10, 14, 236, 30, "BUILD LEVELS", b, CRGB(5, 12, 22));
+    sprintf(b, "%d/40 CLEARED", ncamp()); btn2(10, 48, 236, 30, "CAMPAIGN", b, CRGB(5, 14, 6));
+    sprintf(b, "BEST %d  CLEAR RATE %d%%", X.ch_best, X.ch_levels ? X.ch_clears * 100 / X.ch_levels : 0); btn2(10, 82, 236, 30, "100 LIVES CHALLENGE", b, CRGB(18, 5, 5));
     btn(10, 116, 114, 22, "CREDITS", C_BTN); btn(132, 116, 114, 22, music_lbl(), C_BTN);
     sprintf(b, "HERO: %s", unlocked ? hname[hero_sel] : hname[0]); btn(10, 144, 236, 22, b, unlocked ? CRGB(12, 10, 3) : C_BTN);
-    if (!unlocked) { sprintf(b, "BUILD AND SAVE %d MORE TO UNLOCK HERO 2", 4 - nused() > 0 ? 4 - nused() : 0); textc(128, 172, b, C_GREY); }
+    if (!unlocked) { sprintf(b, "SAVE %d MORE TO UNLOCK HERO 2", 4 - nused() > 0 ? 4 - nused() : 0); textc(128, 172, b, C_GREY); }
 }
 static void menu_update(void)
 {

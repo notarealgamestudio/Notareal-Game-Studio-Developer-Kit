@@ -1,0 +1,83 @@
+# Task board (generated from docs/plan/tasks.json - do not edit by hand)
+
+Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
+
+**41 work packages:** 0 done, 0 in progress, 0 blocked, 41 to do.
+
+**Ready to start now:** WP-0.1 (freebuff)
+
+## Phase 0 - baseline and contracts
+
+| ID | Work package | Status | Owner | Suggested | Depends on | Done when |
+|---|---|---|---|---|---|---|
+| WP-0.1 | Baseline report + run-all-tests script | todo | - | freebuff | - | script runs from a fresh clone; every test result recorded verbatim; nothing silently fixed |
+| WP-0.2 | Engine editability matrix | todo | - | freebuff | WP-0.1 | every engine dir listed with editable / hard-coded / UI-only / reaches-ROM per element |
+| WP-0.3 | Protected files and formats list | todo | - | claude | WP-0.1 | owner has read it; tests reference it where possible |
+| WP-0.4 | Architecture decision records 0001-0005 | todo | - | claude | WP-0.2 | each ADR names the existing files it changes |
+| WP-0.5 | Choose the DS vertical slice engine | todo | - | owner | WP-0.2 | owner has chosen (recommendation: maker2d / Somari Maker) |
+
+## Phase 1 - shared foundation
+
+| ID | Work package | Status | Owner | Suggested | Depends on | Done when |
+|---|---|---|---|---|---|---|
+| WP-1.1 | Project schema v2: validate + migrate | todo | - | claude | WP-0.4 | all example and editor-saved projects migrate and validate |
+| WP-1.2 | Stable asset ids + dependency graph | todo | - | either | WP-1.1 | projects reference assets by id; a renamed file does not break a project |
+| WP-1.3 | Autosave, backups, crash recovery | todo | - | either | WP-1.1 | killing the editor mid-edit loses at most the last autosave interval; test proves it |
+| WP-1.4 | Engine manifests with 4 capability states | todo | - | claude | WP-0.4 | every engine has a manifest; states are tested/limited/editor-only/unsupported |
+| WP-1.5 | Generated capability matrix | todo | - | freebuff | WP-1.4 | a "tested" claim without a passing test makes the test fail |
+| WP-1.6 | Platform profiles | todo | - | freebuff | WP-0.4 | nrfit and nrverify read limits from the profiles; nrlimits numbers moved, not duplicated |
+| WP-1.7 | Asset import pipeline (image, audio, MIDI, model) | todo | - | either | WP-1.2, WP-1.6 | hero art, faces and music go through it |
+
+## Phase 2 - beginner creation workflow
+
+| ID | Work package | Status | Owner | Suggested | Depends on | Done when |
+|---|---|---|---|---|---|---|
+| WP-2.1 | New Game Wizard | todo | - | claude | WP-1.4 | a new project is created from idea -> platform -> engine with the capability report shown first |
+| WP-2.2 | Maker Mode / Advanced Studio switch | todo | - | either | WP-1.1 | switching modes never changes or loses project data |
+| WP-2.3 | Visible project checklist | todo | - | either | WP-1.1 | shows done/blocked/not started from nrplan data |
+| WP-2.4 | Studio level editor for the slice engine | todo | - | claude | WP-0.5, WP-1.1 | levels made in the studio match the in-ROM editor format |
+| WP-2.5 | Visual logic MVP (nrlogic + editor) | todo | - | claude | WP-1.4 | the coin recipe (touch coin -> +1 -> sound -> remove) compiles to LOGC; unsupported actions blocked with a reason |
+| WP-2.6 | Logic runtime in the slice engine (C) | todo | - | claude | WP-2.5, WP-0.5 | a bot proves a logic recipe runs in the ROM |
+
+## Phase 3 - DS reference vertical slice
+
+| ID | Work package | Status | Owner | Suggested | Depends on | Done when |
+|---|---|---|---|---|---|---|
+| WP-3.1 | Slice engine reads level/character/logic from NRGDATA1 | todo | - | claude | WP-2.4, WP-2.6 | ROM with studio data plays it; bot passes |
+| WP-3.2 | Export + verify + build record | todo | - | either | WP-3.1 | export from the studio produces a ROM that nrverify accepts |
+| WP-3.3 | Run/Test button with emulator + bot | todo | - | either | WP-3.2 | one click boots the export and runs its bot script |
+| WP-3.4 | Beginner script, blank to ROM in Maker Mode | todo | - | either | WP-3.3, WP-2.2 | a person follows it with no code and gets a ROM |
+| WP-3.5 | Owner hardware test on RG DS Plus (DraStic) | todo | - | owner | WP-3.2 | owner reports it plays on the device |
+
+## Phase 4 - Joy as project operator
+
+| ID | Work package | Status | Owner | Suggested | Depends on | Done when |
+|---|---|---|---|---|---|---|
+| WP-4.1 | Joy project memory | todo | - | claude | WP-1.1 | Joy answers engine/level/asset/task questions from it |
+| WP-4.2 | Tool permissions + audit log | todo | - | claude | WP-4.1 | destructive/external tools ask first; every call logged |
+| WP-4.3 | Checkpoint before broad edits + change summary | todo | - | either | WP-4.2 | a broad Joy edit can be undone in one step |
+| WP-4.4 | Joy benchmark scores | todo | - | freebuff | WP-4.2 | benchmark runs in the test suite |
+| WP-4.5 | Local + cloud model providers behind one interface | todo | - | either | WP-4.1 | core editing works with no network |
+| WP-4.6 | Joy roles as tool sets | todo | - | claude | WP-4.2 | each role limits tools and gives instructions |
+| WP-4.7 | Joy reads the shared plan and session log | todo | - | either | WP-4.2 | Joy lists the next open work package and the last session report |
+
+## Phase 5 - shared editors and engines
+
+| ID | Work package | Status | Owner | Suggested | Depends on | Done when |
+|---|---|---|---|---|---|---|
+| WP-5.1 | Shared character + animation editor | todo | - | either | WP-1.7 | face and clothing images reach an exported ROM |
+| WP-5.2 | Dialogue + quest editor | todo | - | either | WP-2.5 | branching dialogue plays in an exported ROM |
+| WP-5.3 | UI/HUD editor | todo | - | either | WP-1.4 | HUD changes reach the ROM |
+| WP-5.4 | Audio studio | todo | - | either | WP-1.7 | a song made in the studio plays in a ROM |
+| WP-5.5 | Timeline/cutscene editor generalised | todo | - | either | WP-2.5 | cutscene with camera/dialogue/sound plays in a ROM |
+| WP-5.6 | Port shared systems into each engine (polish-plan order) | todo | - | either | WP-3.1 | manifest states updated per engine with tests |
+
+## Phase 6 - emulator lab and creator ecosystem
+
+| ID | Work package | Status | Owner | Suggested | Depends on | Done when |
+|---|---|---|---|---|---|---|
+| WP-6.1 | Emulator lab (DS/N64/SNES/PSX) | todo | - | either | WP-3.3 | frame step, FPS, screenshots and input scripts work where the emulator allows |
+| WP-6.2 | Recipe + asset pack import/export | todo | - | either | WP-1.2 | a pack exported from one project imports into another |
+| WP-6.3 | Docs and tutorials | todo | - | either | WP-3.4 | a beginner tutorial per finished editor |
+| WP-6.4 | CI on GitHub Actions | todo | - | freebuff | WP-0.1 | node tests run on every push to main |
+| WP-6.5 | Third-party notices + licence check | todo | - | freebuff | WP-0.1 | every bundled SDK/emulator/font/audio has an entry |

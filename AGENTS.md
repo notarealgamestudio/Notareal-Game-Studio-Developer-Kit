@@ -41,3 +41,11 @@ These rules come from the owner and stay in force for every session.
 - Keep the editor bundle complete: every browser-safe module in `ds/kit/` must be listed in `ds/editor/build_editor.py`
   (`ds/tests/test_kit.js` guards this). Node-only modules stay out: `nremu.js`, `nrscan.js`, `nrselflearn.js`,
   `nrworkspace.js`.
+
+## Shared master plan (Claude, Freebuff and Joy)
+
+- The owner's product specification is `docs/handoff/MASTER_IMPLEMENTATION_HANDOFF.md` (original `.docx` beside it).
+- The plan built from it is `docs/MASTER_PLAN.md`; live status is `docs/plan/tasks.json`, shown in `docs/TASKBOARD.md`.
+- **Follow `docs/COORDINATION.md` every session**: fetch/merge, read the top of `docs/SESSION_LOG.md`, claim a work
+  package in `tasks.json` (and push the claim) before working, and write a session report before stopping, because the
+  owner switches between Claude and Freebuff when usage runs out.

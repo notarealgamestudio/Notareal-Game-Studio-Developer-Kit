@@ -12,6 +12,7 @@
 #include "splash_bin.h"
 #include "mh_core.h"
 #include "snes_areas.h"
+#include "snes_npcs.h"
 extern const unsigned char nr_gamedata[];
 static const unsigned char *mh_section(unsigned *n) {
     const unsigned char *g = nr_gamedata; if (memcmp(g, "NRGDATA1", 8)) return 0; unsigned used = g[12] | g[13] << 8 | g[14] << 16 | g[15] << 24, cnt = g[16] | g[17] << 8 | g[18] << 16 | g[19] << 24; if (!used) return 0;
@@ -85,11 +86,11 @@ static int solid_at(float x, float z, float r)
 typedef enum { SC_TITLE, SC_NAME, SC_PLAY, SC_FADE, SC_END } Scene;
 enum { TAB_MAP, TAB_BAG };
 static MhSave sv; static Scene scene = SC_TITLE; static int tab = TAB_BAG, act = 0, frames = 0, nameStage = 0, haveSave = 0;
-static float px = 0.0f, pz = 4.2f, hd = 0, cam = 0.0f, vx, vz, camOrbit, camDist = 7.0f; static int walkAnim, camHold;
+static float px = 0.0f, pz = 4.2f, hd = 0, cam = 0.0f, vlx, vlz, camOrbit, camDist = 7.0f; static int walkAnim, camHold;
 static MhText nameBuf; static const char *namePrompt = ""; static int renamePig = -1;
 static enum { VIEW_NONE, VIEW_CHEST, VIEW_BIN, VIEW_SHOP, VIEW_BANK } view = VIEW_NONE;
 static struct { float x, z, tx, tz, hd; int wait; } pig[3];
-static char msg[40]; static int msgT; static char talkName[13], talkLine[MH_LINE + 1], talkReq[40]; static int talkT;
+static char msg[40]; static int msgT; static char talkName[13], talkLine[100], talkReq[40]; static int talkT;
 static int npcLine[MH_NNPC];
 static int dragFrom = -1, dragBox = 0, dragX, dragY, dragOn;         // dragBox 0 = bag, 1 = chest/bin
 static char savePath[256]; static int saveOk;
@@ -203,9 +204,25 @@ static void area_enter(int a, int cx, int cz)
     view = VIEW_NONE; fadeDir = 1; fadeT = 0; fadeNext = 0; scene = SC_FADE;
 }
 static int find_area(const char *n) { for (int i = 0; i < MH_NAREAS; i++) if (!strcmp(MH_AREAS[i].name, n)) return i; return 0; }
+// villagers of the SNES game: each follows its own weekly routine (home, then three daytime places, then home) from the owner's villagers.py
+static float vilx[MH_NVIL], vilz[MH_NVIL]; static int vArea[MH_NVIL], vLine[MH_NVIL];
+static const MhVSlot *vil_slot(int i) { int m = sv.clk.min, b = m < 9 * 60 ? 0 : m < 12 * 60 ? 1 : m < 17 * 60 ? 2 : m < 20 * 60 ? 3 : 4; return &MH_VILS[i].slot[((sv.clk.day - 1) % 7) * 5 + b]; }
+static void vil_update(void)
+{
+    for (int i = 0; i < MH_NVIL; i++) { const MhVSlot *t = vil_slot(i); const MhArea *A = &MH_AREAS[t->a]; float tx = (t->x + 0.5f - A->w * 0.5f) * CS, tz = (t->y + 0.5f - A->h * 0.5f) * CS;
+        if (vArea[i] != t->a + 1 || (loc < LOC_AREA)) { vArea[i] = t->a + 1; vilx[i] = tx; vilz[i] = tz; } else { vilx[i] += (tx - vilx[i]) * 0.03f; vilz[i] += (tz - vilz[i]) * 0.03f; } }
+}
+static int vil_talk(void)
+{
+    for (int i = 0; i < MH_NVIL; i++) if (vArea[i] == area_i + 1 && dist2(px, pz, vilx[i], vilz[i]) < 2.6f * 2.6f) {
+        const char *l = MH_VILS[i].line[vLine[i]++ & 3]; int o = 0; talkLine[0] = 0;
+        for (; *l && o < 96; l++) { if (*l == '@') { const char *n = sv.player[0] ? sv.player : "FRIEND"; while (*n && o < 96) talkLine[o++] = *n++; } else talkLine[o++] = *l; }
+        talkLine[o] = 0; strcpy(talkName, MH_VILS[i].name); talkReq[0] = 0; talkT = 360; sfx(1100, 4); return 1; }
+    return 0;
+}
 static void area_step(void)
 {
-    const MhArea *A = &MH_AREAS[area_i]; if (warp_cool > 0) { warp_cool--; return; }
+    vil_update(); const MhArea *A = &MH_AREAS[area_i]; if (warp_cool > 0) { warp_cool--; return; }
     int cx = (int)floorf(px / CS + A->w * 0.5f), cz = (int)floorf(pz / CS + A->h * 0.5f);
     if (!strcmp(A->name, "ARCADESTAGE") && cz >= A->h - 1) { area_enter(find_area("LOUNGE"), 11, 3); return; }
     for (int i = 0; i < A->nw; i++) { const MhWarp *w = &A->warp[i]; if (cx >= w->x && cx < w->x + w->w && cz >= w->y && cz < w->y + w->h) { area_enter(w->dest, w->dx, w->dy); return; } }
@@ -215,6 +232,7 @@ static const char *const SPOT_NAME[] = { "A SIGN", "A BED", "THE SHIPPING BIN", 
 static const struct { const char *area; int x, y; } CART_STOP[4] = { { "BUSSTOP", 8, 15 }, { "TOWN", 22, 20 }, { "MOUNTAIN", 16, 16 }, { "BEACH", 8, 5 } }, BUS_STOP[2] = { { "BUSSTOP", 18, 8 }, { "DESERT", 8, 8 } };
 static int area_action(void)
 {
+    if (vil_talk()) return 1;
     const MhArea *A = &MH_AREAS[area_i]; int cx = (int)floorf(px / CS + A->w * 0.5f), cz = (int)floorf(pz / CS + A->h * 0.5f);
     for (int i = 0; i < A->ns; i++) {
         const MhSpot *p = &A->spot[i]; int ddx = (int)p->x - cx, ddz = (int)p->y - cz; if (ddx * ddx + ddz * ddz > 5) continue;
@@ -358,6 +376,7 @@ static void draw_world(float ex, float ey, float ez, float tx, float ty, float t
     if (!loc) draw_person(SHOP_X, SHOP_Z - 1.4f, 0, 0, COL(26, 8, 8), COL(8, 8, 12), 0);
     if (loc == LOC_STORE) draw_person(0, -3.1f, 0, 0, COL(26, 8, 8), COL(8, 8, 12), 0);
     if (loc == LOC_BANK) draw_person(0, -3.1f, 0, 0, COL(8, 10, 22), COL(8, 8, 12), 0);
+    if (loc >= LOC_AREA) for (int i = 0; i < MH_NVIL; i++) if (vArea[i] == area_i + 1 && dist2(px, pz, vilx[i], vilz[i]) < 30 * 30) draw_person(vilx[i], vilz[i], atan2f(px - vilx[i], pz - vilz[i]), 0, MH_VILS[i].shirt & 0x7fff, MH_VILS[i].pants & 0x7fff, 0);
     if (!loc) for (int i = 0; i < MH_NNPC; i++) if (mh_npc[i].name[0]) draw_person(mh_npc[i].x, mh_npc[i].z, atan2f(px - mh_npc[i].x, pz - mh_npc[i].z), 0, mh_npc[i].shirt & 0x7fff, mh_npc[i].pants & 0x7fff, 0);
     draw_person(px, pz, hd, walkAnim, COL(8, 14, 26), COL(5, 6, 12), sv.bag.s[act].id && MH_ITEMS[sv.bag.s[act].id].kind == K_TOOL ? sv.bag.s[act].id : 0);
     glEnd(); glFlush(0);
@@ -427,9 +446,9 @@ static void draw_header(void)
     if (msgT > 0) { int w = (int)strlen(msg) * 8 + 8; if (w < 120) w = 120; if (w > 248) w = 248; rect(252 - w, 14, w, 13, COL(10, 4, 4)); textc(252 - w / 2, 17, msg, COL(31, 28, 20)); }
     if (talkT > 0) {   // a speech box over the bottom of the stylus screen: speaker, then the line wrapped at 28 characters
         int by = (view == VIEW_BANK) ? 32 : 142; rect(4, by, 248, 46, COL(4, 6, 12)); frame(4, by, 248, 46, COL(28, 24, 8)); text(10, by + 4, talkName, COL(31, 26, 6));
-        int len = (int)strlen(talkLine), cut = len; if (len > 28) { cut = 28; while (cut > 12 && talkLine[cut] != ' ') cut--; }
-        char a[37], b[37]; memcpy(a, talkLine, cut); a[cut] = 0; strcpy(b, talkLine + cut + (talkLine[cut] == ' ' ? 1 : 0));
-        text(10, by + 16, a, COL(31, 31, 31)); text(10, by + 26, b, COL(31, 31, 31)); if (talkReq[0]) text(10, by + 36, talkReq, COL(8, 31, 12)); }
+        const char *tp = talkLine; int ty0 = by + 14 - (talkReq[0] ? 0 : 0);
+        for (int ln = 0; ln < 3 && *tp; ln++) { int len = (int)strlen(tp), cut = len; if (len > 28) { cut = 28; while (cut > 12 && tp[cut] != ' ') cut--; } char a[37]; memcpy(a, tp, cut); a[cut] = 0; if (!(talkReq[0] && ln == 2)) text(10, ty0 + ln * 10, a, COL(31, 31, 31)); tp += cut; if (*tp == ' ') tp++; }
+        if (talkReq[0]) text(10, by + 36, talkReq, COL(8, 31, 12)); }
 }
 static void draw_keyboard(void)
 {

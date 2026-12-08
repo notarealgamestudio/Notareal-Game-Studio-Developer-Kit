@@ -176,3 +176,7 @@ Next task: WP-0.1 baseline report (suggested Freebuff, either agent can take it)
 ## 2026-12-08 (afternoon, 18) — Claude — WP-7.47 area travel
 Moonlight Holler DS: spots (cart, bus, mine, arcade) now move between SNES areas so all 29 are reachable; arcade exit returns to lounge. Verified in DeSmuME (lounge→arcadestage→lounge, mountain→mine, busstop bus→desert→back, cart→town). Limits: flat-color blocks for art; NPCs/farming/shop/story on the SNES map not ported yet; not run on hardware.
 Next: export villagers (schedules, lines, homes) and spawn them in area mode.
+
+## 2026-12-08 (afternoon, 19) — Claude — WP-7.47 villagers on the SNES map
+Moonlight Holler DS: 20 villagers from the owner's villagers.py (ds/tools/build_mh_npcs.py → snes_npcs.c/.h) follow their 7x5 weekly routines in area mode and talk (4 lines each, 3-line speech box, @ = player name). Verified in DeSmuME: Pearl and Lena at the trailer at 6am, talk box shows lines, positions change by 9am. Limits: villagers walk straight (no pathing), no gifts/hearts/quests on SNES map yet, farming/shop/story still to port; not run on hardware.
+Also: owner asked for WP-8.1 Joy recursive self-improvement toolkit, added to the plan to run after all other packages.

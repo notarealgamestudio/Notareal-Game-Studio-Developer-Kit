@@ -11,6 +11,7 @@
 #include "font_bin.h"
 #include "splash_bin.h"
 #include "mh_core.h"
+#include "snes_areas.h"
 extern const unsigned char nr_gamedata[];
 static const unsigned char *mh_section(unsigned *n) {
     const unsigned char *g = nr_gamedata; if (memcmp(g, "NRGDATA1", 8)) return 0; unsigned used = g[12] | g[13] << 8 | g[14] << 16 | g[15] << 24, cnt = g[16] | g[17] << 8 | g[18] << 16 | g[19] << 24; if (!used) return 0;
@@ -38,7 +39,7 @@ static int hit(int x, int y, int rx, int ry, int rw, int rh) { return x >= rx &&
 
 // ---------------------------------------------------------------- world: static solids and scenery (metres; stored as ints in 1/256 m for the GPU)
 typedef struct { float x0, y0, z0, x1, y1, z1; u16 col; u8 solid; } Bx;
-#define MAXBX 160
+#define MAXBX 400
 static Bx bx[MAXBX]; static int nbx;
 static void add_box(float x0, float y0, float z0, float x1, float y1, float z1, u16 col, int solid) { if (nbx < MAXBX) { Bx b = { x0, y0, z0, x1, y1, z1, col, (u8)solid }; bx[nbx++] = b; } }
 static const float CHEST_X = -8.0f, CHEST_Z = 1.5f, BIN_X = -11.5f, BIN_Z = 1.0f, DOOR_X = -15.0f, DOOR_Z = -3.6f, POND_X = 20.0f, POND_Z = 10.0f, POND_R = 5.0f, SHOP_X = -4.5f, SHOP_Z = -6.4f, BANK_X = 3.0f, BANK_Z = -4.6f;
@@ -67,11 +68,14 @@ static void build_world(void)
     add_box(PEN_X0, 0, PEN_Z0, 12, 0.9f, PEN_Z0 + 0.1f, COL(20, 15, 8), 1); add_box(14, 0, PEN_Z0, PEN_X1, 0.9f, PEN_Z0 + 0.1f, COL(20, 15, 8), 1);
     add_box(PEN_X0 + 0.5f, 0, 4.2f, PEN_X0 + 2.2f, 0.7f, 5.4f, COL(26, 24, 8), 0);                                            // hay
 }
+enum { LOC_OUT, LOC_HOUSE, LOC_BARN, LOC_STORE, LOC_BANK, LOC_AREA = 10 };   /* loc >= LOC_AREA: walking area (loc - LOC_AREA) of the SNES world */
+static int loc = LOC_OUT;
 static float rb_x0 = -28, rb_x1 = 28, rb_z0 = -20, rb_z1 = 20;       /* walkable bounds: the farm outdoors, the room inside a building */
 static int solid_at(float x, float z, float r)
 {
     if (x < rb_x0 + r || x > rb_x1 - r || z < rb_z0 + r || z > rb_z1 - r) return 1;
     for (int i = 0; i < nbx; i++) if (bx[i].solid && x + r > bx[i].x0 && x - r < bx[i].x1 && z + r > bx[i].z0 && z - r < bx[i].z1) return 1;
+    if (loc >= LOC_AREA) return 0;
     for (int i = 0; i < MH_NNPC; i++) if (mh_npc[i].name[0]) { float ex = x - mh_npc[i].x, ez = z - mh_npc[i].z; if (ex * ex + ez * ez < (0.45f + r) * (0.45f + r)) return 1; }
     float dx = x - POND_X, dz = z - POND_Z; if (dx * dx + dz * dz < (POND_R + r) * (POND_R + r)) return 1;
     return 0;
@@ -90,8 +94,7 @@ static int npcLine[MH_NNPC];
 static int dragFrom = -1, dragBox = 0, dragX, dragY, dragOn;         // dragBox 0 = bag, 1 = chest/bin
 static char savePath[256]; static int saveOk;
 static int fadeT, fadeDir, fadeNext, passedOut;
-enum { LOC_OUT, LOC_HOUSE, LOC_BARN, LOC_STORE, LOC_BANK };
-static int loc = LOC_OUT; static Bx out_bx[MAXBX]; static int out_n; static float ret_x, ret_z; static u16 room_floor;
+static Bx out_bx[MAXBX]; static int out_n; static float ret_x, ret_z; static u16 room_floor;
 static void say(const char *s) { strncpy(msg, s, sizeof msg - 1); msg[sizeof msg - 1] = 0; msgT = 140; }
 static void blip(int hz, int len) { snd_psg_ch(12, 4, hz, 34, 64); (void)len; }   /* PSG voices are hardware channels 8-13 */
 static void blip_off(void) { snd_stop(12); }
@@ -185,6 +188,41 @@ static void leave_room(void)
     memcpy(bx, out_bx, sizeof bx); nbx = out_n; loc = LOC_OUT; rb_x0 = -28; rb_x1 = 28; rb_z0 = -20; rb_z1 = 20; px = ret_x; pz = ret_z; hd = 0; cam = 0;
     fadeDir = 1; fadeT = 0; fadeNext = 0; scene = SC_FADE;
 }
+// ---------------------------------------------------------------- the SNES world: every area of Super Moonlight Holler, built from its own map data (snes_areas.c)
+#define CS 1.5f                      /* metres per SNES map cell */
+static int area_i, warp_cool;
+static float area_x(int cx) { return (cx - MH_AREAS[area_i].w * 0.5f) * CS; }
+static float area_z(int cz) { return (cz - MH_AREAS[area_i].h * 0.5f) * CS; }
+static void area_enter(int a, int cx, int cz)
+{
+    if (loc < LOC_AREA) { memcpy(out_bx, bx, sizeof bx); out_n = nbx; ret_x = 0; ret_z = 4.2f; }
+    area_i = a; loc = LOC_AREA + a; nbx = 0; const MhArea *A = &MH_AREAS[a];
+    for (int i = 0; i < A->nb; i++) { const MhBlk *b = &A->b[i]; add_box(area_x(b->x), 0, area_z(b->z), area_x(b->x + b->w), b->h * 0.2f, area_z(b->z + b->d), b->col & 0x7fff, 1); }
+    rb_x0 = area_x(0); rb_x1 = area_x(A->w); rb_z0 = area_z(0); rb_z1 = area_z(A->h);
+    px = area_x(cx) + CS * 0.5f; pz = area_z(cz) + CS * 0.5f; warp_cool = 50; cam = 0.0f; camDist = 5.2f;
+    view = VIEW_NONE; fadeDir = 1; fadeT = 0; fadeNext = 0; scene = SC_FADE;
+}
+static void area_step(void)
+{
+    const MhArea *A = &MH_AREAS[area_i]; if (warp_cool > 0) { warp_cool--; return; }
+    int cx = (int)floorf(px / CS + A->w * 0.5f), cz = (int)floorf(pz / CS + A->h * 0.5f);
+    for (int i = 0; i < A->nw; i++) { const MhWarp *w = &A->warp[i]; if (cx >= w->x && cx < w->x + w->w && cz >= w->y && cz < w->y + w->h) { area_enter(w->dest, w->dx, w->dy); return; } }
+}
+static const char *const SPOT_NAME[] = { "A SIGN", "A BED", "THE SHIPPING BIN", "THE STORE COUNTER", "THE MAILBOX", "A TV", "THE HUTCH", "THE MILL", "AN ARCADE MACHINE", "THE BULLETIN BOARD", "THE COMMUNITY BUNDLE", "A WELL",
+    "THE MINE", "A STOVE", "A COUNTER", "THE RANCH", "THE COOP", "A MINECART", "THE BUS", "A STAND", "A LETTER", "A CHEST", "A GATE", "A FRIDGE" };
+static int area_action(void)
+{
+    const MhArea *A = &MH_AREAS[area_i]; int cx = (int)floorf(px / CS + A->w * 0.5f), cz = (int)floorf(pz / CS + A->h * 0.5f);
+    for (int i = 0; i < A->ns; i++) {
+        const MhSpot *p = &A->spot[i]; int ddx = (int)p->x - cx, ddz = (int)p->y - cz; if (ddx * ddx + ddz * ddz > 5) continue;
+        if (p->kind == 1) { fadeDir = 1; fadeT = 0; fadeNext = 1; scene = SC_FADE; return 1; }
+        if (p->kind == 2) { open_view(VIEW_BIN); return 1; }
+        if (p->kind == 3) { open_view(VIEW_SHOP); tab = TAB_BAG; say("WELCOME TO THE STORE"); return 1; }
+        if (p->kind == 21) { open_view(VIEW_CHEST); return 1; }
+        if (p->kind < 24) { say(SPOT_NAME[p->kind]); sfx(700, 3); return 1; }
+    }
+    return 0;
+}
 static int room_action(void)       /* A pressed inside a building: the bed, the hay, the TV, the doorway */
 {
     if (loc == LOC_HOUSE) {
@@ -211,6 +249,7 @@ static void new_day(int fromPassOut)
 }
 static void do_action(void)
 {
+    if (loc >= LOC_AREA) { area_action(); return; }
     if (loc) { room_action(); return; }
     float fx = sinf(hd), fz = cosf(hd), tx = px + fx * 1.3f, tz = pz + fz * 1.3f; int ix, iz; MhSlot *s = &sv.bag.s[act];
     for (int i = 0; i < 3; i++) if (dist2(px, pz, pig[i].x, pig[i].z) < 2.2f * 2.2f) { if (s->id == IT_HAY) { int r = pet_feed(&sv, i, act); char b[40]; if (r == 1) { snprintf(b, sizeof b, "%s MUNCHES THE HAY", sv.pig[i]); sfx(1500, 6); } else snprintf(b, sizeof b, "%s IS FULL TODAY", sv.pig[i]); say(b); return; } renamePig = i; scene = SC_NAME; nameStage = 10 + i; memset(&nameBuf, 0, sizeof nameBuf); strcpy(nameBuf.s, sv.pig[i]); nameBuf.len = (int)strlen(sv.pig[i]); namePrompt = "RENAME YOUR GUINEA PIG"; sfx(1200, 5); return; }
@@ -283,7 +322,9 @@ static void draw_world(float ex, float ey, float ez, float tx, float ty, float t
     glMatrixMode(GL_MODELVIEW); glLoadIdentity(); gluLookAt(ex / 16, ey / 16, ez / 16, tx / 16, ty / 16, tz / 16, 0, 1, 0);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
     glBegin(GL_QUADS);
-    if (loc) ground_quad(rb_x0 - 0.3f, rb_z0 - 0.3f, rb_x1 + 0.3f, rb_z1 + 0.3f, 0.0f, room_floor);
+    if (loc >= LOC_AREA) { const MhArea *A = &MH_AREAS[area_i]; for (int i = 0; i < A->ng; i++) { const MhGq *g = &A->g[i]; float x0 = area_x(g->x), z0 = area_z(g->z), x1 = area_x(g->x + g->w), z1 = area_z(g->z + g->d);
+            float nx = px < x0 ? x0 : px > x1 ? x1 : px, nz = pz < z0 ? z0 : pz > z1 ? z1 : pz; if ((nx - px) * (nx - px) + (nz - pz) * (nz - pz) > 30.0f * 30.0f) continue; ground_quad(x0, z0, x1, z1, 0.0f, g->col & 0x7fff); } }
+    else if (loc) ground_quad(rb_x0 - 0.3f, rb_z0 - 0.3f, rb_x1 + 0.3f, rb_z1 + 0.3f, 0.0f, room_floor);
     if (!loc) {
     ground_quad(-34, -26, 34, 26, -0.05f, COL(8, 18, 6));
     ground_quad(-8.3f, 4.7f, 8.3f, 17.3f, -0.03f, COL(10, 7, 4));                       // the field's border of dirt
@@ -294,7 +335,7 @@ static void draw_world(float ex, float ey, float ez, float tx, float ty, float t
     {   float pdx[16], pdz[16]; for (int k = 0; k < 16; k++) { pdx[k] = POND_X + cosf(k * 0.3927f) * POND_R; pdz[k] = POND_Z + sinf(k * 0.3927f) * POND_R; }       // pond: 8 quads fanned from the centre
         glColor(shade(COL(5, 14, 27), lightf)); for (int k = 0; k < 16; k += 2) { glVertex3v16(M(POND_X), M(0.02f), M(POND_Z)); glVertex3v16(M(pdx[k]), M(0.02f), M(pdz[k])); glVertex3v16(M(pdx[k + 1]), M(0.02f), M(pdz[k + 1])); glVertex3v16(M(pdx[(k + 2) & 15]), M(0.02f), M(pdz[(k + 2) & 15])); } }
     }
-    for (int i = 0; i < nbx; i++) if (!(loc && bx[i].z0 >= rb_z1 - 0.01f)) fbox(bx[i].x0, bx[i].y0, bx[i].z0, bx[i].x1, bx[i].y1, bx[i].z1, bx[i].col);
+    for (int i = 0; i < nbx; i++) if (loc >= LOC_AREA ? (bx[i].y1 > 0.05f && !(bx[i].x0 > px + 30 || bx[i].x1 < px - 30 || bx[i].z0 > pz + 30 || bx[i].z1 < pz - 30)) : !(loc && bx[i].z0 >= rb_z1 - 0.01f)) fbox(bx[i].x0, bx[i].y0, bx[i].z0, bx[i].x1, bx[i].y1, bx[i].z1, bx[i].col);
     if (!loc) {
     for (int j = 0; j < MH_PH; j++) for (int i = 0; i < MH_PW; i++) {        // crops grow as boxes
         const MhPlot *p = &sv.farm_plots.p[j * MH_PW + i]; if (p->state != P_PLANTED) continue; float cx = -7.0f + i * 2.0f, cz = 6.0f + j * 2.0f; int dd = MH_CROPS[p->crop].days; float g = 0.15f + 0.85f * p->age / (dd ? dd : 1);
@@ -421,6 +462,8 @@ static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDow
         rect(48, 84, 160, 30, haveSave ? COL(8, 20, 10) : COL(6, 8, 12)); frame(48, 84, 160, 30, COL(18, 24, 18)); textc(128, 95, "CONTINUE", haveSave ? COL(31, 31, 31) : COL(12, 12, 14));
         rect(48, 124, 160, 30, COL(8, 14, 24)); frame(48, 124, 160, 30, COL(18, 22, 30)); textc(128, 135, "NEW GAME", COL(31, 31, 31));
         if (touchDown && hit(tx, ty, 48, 84, 160, 30) && haveSave) { start_play(); sfx(1100, 5); }
+        rect(48, 160, 160, 22, COL(14, 8, 22)); frame(48, 160, 160, 22, COL(26, 18, 30)); textc(128, 167, "EXPLORE FULL MAP", COL(31, 31, 31));
+        if (touchDown && hit(tx, ty, 48, 160, 160, 22)) { save_defaults(&sv); strcpy(sv.player, "STEVE"); strcpy(sv.farm, "HOLLER"); scene = SC_PLAY; tab = TAB_BAG; view = VIEW_NONE; area_enter(0, 11, 10); sfx(1100, 5); }
         if (touchDown && hit(tx, ty, 48, 124, 160, 30)) { save_defaults(&sv); px = 0; pz = 4.2f; start_naming(); sfx(1100, 5); }
         if (kd & KEY_START) { if (haveSave) start_play(); else { save_defaults(&sv); start_naming(); } }
         return; }
@@ -448,7 +491,8 @@ static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDow
     if (dx || dz) { float l = sqrtf(dx * dx + dz * dz), sp = (kh & KEY_Y) ? 0.2f : 0.11f; dx = dx / l * sp; dz = dz / l * sp; float ta = atan2f(dx, dz), da = ta - hd; while (da > 3.14159f) da -= 6.28318f; while (da < -3.14159f) da += 6.28318f; hd += da * 0.35f;
         if (!solid_at(px + dx, pz, 0.35f)) px += dx; if (!solid_at(px, pz + dz, 0.35f)) pz += dz; walkAnim++; } else walkAnim = 0;
     if (kd & KEY_A) do_action();
-    if (loc && pz > rb_z1 - 0.65f && fabsf(px) < 1.0f) { leave_room(); return; }
+    if (loc >= LOC_AREA) area_step();
+    else if (loc && pz > rb_z1 - 0.65f && fabsf(px) < 1.0f) { leave_room(); return; }
     if (kd & KEY_B) { for (int k = 1; k <= MH_SLOTS; k++) { int i = (act + k) % MH_SLOTS; if (sv.bag.s[i].id) { act = i; break; } } sfx(800, 3); }
     if (kd & KEY_X) { tab = tab == TAB_MAP ? TAB_BAG : TAB_MAP; sfx(700, 3); }
     if (kd & KEY_START) { save_write(); say("SAVED"); }
@@ -458,7 +502,7 @@ static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDow
      * do), and it pulls in when a building or tree stands between you and it, so you never lose sight of yourself */
     if (kh & (KEY_L | KEY_R)) camHold = 90; else if (camHold) camHold--;
     if ((dx || dz) && !camHold && !(kh & KEY_DOWN)) { float da = hd - cam; while (da > 3.14159f) da -= 6.28318f; while (da < -3.14159f) da += 6.28318f; cam += da * 0.035f; }
-    { float want = loc ? 5.2f : 7.0f; for (float t = 0.8f; t <= 7.0f && !loc; t += 0.4f) if (solid_at(px - sinf(cam) * t, pz - cosf(cam) * t, 0.25f)) { want = t - 0.6f; break; }
+    { float want = loc >= LOC_AREA ? 8.0f : loc ? 5.2f : 7.0f; for (float t = 0.8f; t <= 7.0f && !loc; t += 0.4f) if (solid_at(px - sinf(cam) * t, pz - cosf(cam) * t, 0.25f)) { want = t - 0.6f; break; }
       if (want < 2.2f) want = 2.2f; camDist += (want - camDist) * (want < camDist ? 0.5f : 0.08f); }
     float ex = px - sinf(cam) * camDist, ez = pz - cosf(cam) * camDist, ey = 1.6f + 3.6f * camDist / 7.0f; draw_world(ex, ey, ez, px, 1.2f, pz);
     // ---- stylus screen

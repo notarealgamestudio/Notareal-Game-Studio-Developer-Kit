@@ -2,6 +2,13 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (afternoon, 17) — Claude — WP-7.47 SNES source arrives: first real port step; Mario Maker 3DS dump inspected
+Files changed: `snes/games/super_moonlight_holler/` (the owner's SNES source, plus `tools/export_areas.py`), `ds/tools/build_mh_areas.py`, `ds/engine/moonlight3d/source/{snes_areas.c,snes_areas.h,main.c}`, rebuilt `nr_moonlight3d.nds`, `ds/kit/nrknowledge.js`, `docs/plan/tasks.json`.
+Done: the owner's uploaded SNES Super Moonlight Holler source is in the repo (unblocks WP-7.47). Its 29 areas are exported and merged into DS data; the DS game has an EXPLORE FULL MAP button and walks them through the SNES warps. DeSmuME: 25 of 29 areas entered by warp and drawn.
+Mario Maker 3DS dump (uploaded): it is a decrypted .cci, so its RomFS can be read. Found 41 enemy model-parameter files per style, four styles (M1, M3, MW, WU), six lighting themes, 384 challenge courses. The courses and the game code are compressed/binary and were not decoded; physics numbers were NOT extracted. No Nintendo code or art was copied into the repo.
+Not finished: farming, NPCs, shop and story on the SNES map; tile art; four areas reached by spots; camera clips trees; Somari research from the 3DS game is shallow.
+Next task: spots that change area, NPCs and the farm from the SNES code; then Somari improvements.
+
 ## 2026-12-08 (afternoon, 16) — Claude — WP-7.4 HUD kit, WP-7.7 capture mode, WP-7.3 audio standard (first pieces)
 Files changed: `ds/engine/common/{nrhud.h,nrcapture.h}`, `ds/tests/{nrhud_test.c,nrcapture_test.c,test_nrhud.js,test_nrcapture.js}`, `ds/docs/{HUD_AND_CAPTURE.md,AUDIO_STANDARD.md}`, `ds/kit/nrknowledge.js`, `docs/plan/tasks.json`.
 Done: header-only HUD vocabulary and capture/attract-loop mode, both host-tested (10/10 and 8/8); audio standard written from the PSG findings.

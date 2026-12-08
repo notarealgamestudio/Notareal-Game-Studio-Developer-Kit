@@ -45,7 +45,7 @@ has not been checked by ear by the automated tests. Plans for making them better
 ## Want to help or build on it?
 
 - You do not need to code. If you do, start with [AGENTS.md](AGENTS.md) and [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md);
-  open work is on [docs/TASKBOARD.md](docs/TASKBOARD.md).
+  open work is on [docs/TASKBOARD.md](docs/TASKBOARD.md); each game has a page with screenshots in [docs/games](docs/games/README.md).
 - Found a problem? Every problem the kit has had is recorded with its fix (the **Fixes** tab); Joy reads the same list.
 - Licences of everything bundled: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

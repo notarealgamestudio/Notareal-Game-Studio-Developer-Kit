@@ -938,7 +938,7 @@
       "status": "doing",
       "owner": "claude",
       "updated": "2026-12-08",
-      "notes": "README rewritten with a quickstart, the nine games and honest status (ds/tests/test_readme.js 7/7). Still to do: a page per game with screenshots (the golden frames in ds/tests/golden can seed them)."
+      "notes": "README rewritten with a quickstart, the nine games and honest status (ds/tests/test_readme.js 7/7). Per-game pages now in docs/games (ds/tools/gen_game_pages.py; screenshots for the four games that have golden frames, text-only for the rest). Still to do: screenshots for the N64 games and Super Moonlight Holler."
     },
     {
       "id": "WP-7.45",

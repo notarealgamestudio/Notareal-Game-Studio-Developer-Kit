@@ -816,10 +816,10 @@
       "done_when": "a game boots logo to title to menu to credits with the GitHub end card, controls only on a menu tab",
       "suggest": "claude",
       "depends": [],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "First piece: credits end card \"MAKE YOUR OWN GAME / GITHUB.COM/NOTAREALGAMESTUDIO\" in Somari Maker and Tony Soprano Pro Skater (DS), ROMs rebuilt, seen in DeSmuME. Still to do: the other games, N64 credits, a shared front-end module, the end-card text as editable data. Tony credits still carry the fan-parody lines: owner to decide."
     },
     {
       "id": "WP-7.2",

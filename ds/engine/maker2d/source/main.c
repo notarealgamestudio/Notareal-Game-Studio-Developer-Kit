@@ -678,7 +678,7 @@ static void chal_update(void)
     if (pdown) { if (hit(20, 130, 100, 28, tx_, ty_)) go = 1; if (hit(136, 130, 100, 28, tx_, ty_)) { mode = M_MENU; return; } }
     if (go) { ch_lives = 100; ch_level = 0; ch_over = 0; ch_this_clears = 0; X.ch_runs++; save_all(); ch_next_level(); }
 }
-static const char *CREDITS[] = { "SOMARI MAKER", "", "A NOTAREAL GAME STUDIO GAME", "BUILT WITH THE", "NOTAREAL GAME STUDIO DEV KIT", "ENGINE: MAKER2D", "", "SPIN, LOOP AND BUILD", "YOUR OWN COURSES", "", "HERO ART CAN BE REPLACED", "WITH YOUR OWN IN THE KIT", 0 };
+static const char *CREDITS[] = { "SOMARI MAKER", "", "A NOTAREAL GAME STUDIO GAME", "BUILT WITH THE", "NOTAREAL GAME STUDIO DEV KIT", "ENGINE: MAKER2D", "", "SPIN, LOOP AND BUILD", "YOUR OWN COURSES", "", "HERO ART CAN BE REPLACED", "WITH YOUR OWN IN THE KIT", "", "MAKE YOUR OWN GAME", "GITHUB.COM/NOTAREALGAMESTUDIO", 0 };
 static void draw_cred_top(void) { draw_scene_top(14); int y = 110; rect(0, 104, 256, 56, 0x8000); for (int i = 0; CREDITS[i]; i++) { if (y + i * 0 > 0) {} } int base = 190 - (gfrm / 2) % 260; for (int i = 0; CREDITS[i]; i++) { int yy = base + i * 12; if (yy > 106 && yy < 150) textc(128, yy, CREDITS[i], i == 0 ? C_GOLD : C_WHITE); } (void)y; }
 static void draw_cred_bottom(void) { bot_bg(); textc(128, 70, "THANKS FOR PLAYING", C_WHITE); btn(78, 130, 100, 28, "BACK", C_BTN); }
 // ---- play wrapper (bottom screen panel + stop)

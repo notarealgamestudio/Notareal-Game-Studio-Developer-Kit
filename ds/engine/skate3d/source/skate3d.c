@@ -1799,7 +1799,7 @@ static void credits_paint(void)
         "TONY SOPRANO PRO SKATER", "FOUR NEIGHBOURHOODS, ONE BOARD",
         "NORTH CALDWELL - SATRIALE'S", "BADA BING - WASTE MANAGEMENT",
         "", "AN UNOFFICIAL FAN PARODY", "NOT AFFILIATED WITH HBO",
-        "MADE WITH NOTAREAL GAME STUDIO", "DS + N64 3D ENGINE", "", "A / B / START: BACK" };
+        "MADE WITH NOTAREAL GAME STUDIO", "MAKE YOUR OWN GAME:", "GITHUB.COM/NOTAREALGAMESTUDIO", "", "A / B / START: BACK" };
     for (int i = 0; i < (int)(sizeof L / sizeof L[0]); i++) draw_text_c(fb, font_ui_bin, 128, 44 + i * 12, L[i], i > 7 ? RGB15(16, 16, 22) : RGB15(24, 24, 28));
     fb = real; ui_flip(fb);
 }

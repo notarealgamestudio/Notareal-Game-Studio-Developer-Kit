@@ -2,6 +2,11 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (midday, 9) — Claude — WP-7.1 credits end card (first piece)
+Files changed: `ds/engine/maker2d/source/main.c`, `ds/engine/skate3d/source/skate3d.c`, rebuilt `nr_maker2d.nds` and `nr_skate3d.nds` (BlocksDS), rebuilt artifact ROMs `somari_maker.nds` and `glorified_crew.nds`, `ds/kit/nrknowledge.js`.
+Done: the credits of Somari Maker and Tony Soprano Pro Skater (DS) end with MAKE YOUR OWN GAME / GITHUB.COM/NOTAREALGAMESTUDIO; both credit screens were opened in DeSmuME and the line fits. Golden title frames still match. The N64 skate credits are not changed; the Tony credits still say "an unofficial fan parody" (owner to decide, per plan 01).
+Next task: more of WP-7.1 (other games, shared module), WP-7.4.
+
 ## 2026-12-08 (midday, 8) — Claude — WP-7.8 README, WP-7.5 blocked
 Files changed: `README.md` (quickstart, nine games, honest status), `ds/tests/test_readme.js`, `docs/plan/SAVE_DEVICE_TEST.md`, `docs/plan/tasks.json`, `ds/kit/nrknowledge.js`.
 Done: README now starts with a 10-minute path and the games list (7/7 checks, links all resolve); stale claim that the studio has no emulator removed. WP-7.5 is blocked: the DS save freeze needs a test on the RG DS Plus, and the other engines that call the same function at boot may be affected. The test steps for the owner are in `docs/plan/SAVE_DEVICE_TEST.md`.

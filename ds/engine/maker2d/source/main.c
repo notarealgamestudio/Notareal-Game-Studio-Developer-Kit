@@ -110,6 +110,32 @@ static void load_mkhr(void)
     }
 }
 
+// ---- studio levels (WP-2.4 / WP-3.1): section 'MKLV' = u8 ver=1, u8 n, then per level: 24-byte Slot header, u16 tsize, u16 osize, RLE(t) RLE(o) (kit/nrmaker.js).
+// They fill the build slots at boot. A slot is replaced only when it is empty or already holds the studio level of the same name, so a player's own saved levels are never overwritten.
+static int unrle(const u8 *p, int size, Slot *s, int layer)
+{
+    int q = 0, want = s->len * LH; for (int i = 0; i + 1 < size; i += 2) for (int k = 0; k < p[i]; k++) { if (q >= want) return 0; int r = q / s->len, c = q % s->len; if (layer) s->o[r][c] = p[i + 1]; else s->t[r][c] = p[i + 1]; q++; }
+    return q == want;
+}
+static int nstudio;
+static void load_levels(void)
+{
+    const NrgHeader *h = (const NrgHeader *)nr_gamedata; nstudio = 0;
+    if (memcmp(h->magic, "NRGDATA1", 8) || h->used == 0 || h->count > 32) return;
+    for (u32 i = 0; i < h->count; i++)
+    {
+        if (memcmp(h->sec[i].id, "MKLV", 4) || h->sec[i].size < 2) continue;
+        const u8 *d = nr_gamedata + h->sec[i].off, *end = d + h->sec[i].size; int n = d[1], p = 2; if (d[0] != 1 || n < 1 || n > NSLOT) return;
+        for (int k = 0; k < n; k++)
+        {
+            Slot tmp; if (p + 28 > (int)h->sec[i].size) return; memset(&tmp, 0, sizeof tmp); memcpy(&tmp, d + p, 24); int ts = d[p + 24] | (d[p + 25] << 8), os = d[p + 26] | (d[p + 27] << 8); p += 28;
+            if (!slot_ok(&tmp) || d + p + ts + os > end || !unrle(d + p, ts, &tmp, 0) || !unrle(d + p + ts, os, &tmp, 1)) return; p += ts + os; tmp.used = 1; tmp.cleared = 0;
+            if (!S[k].used || !strncmp(S[k].name, tmp.name, 13)) { S[k] = tmp; nstudio++; }
+        }
+        return;
+    }
+}
+
 // ---- visual logic (WP-2.6): the studio's rules arrive as section 'LOGC' (kit/nrlogic.js); engine/common/nrlogic.h runs them.
 // Supported actions here: play_sound, add_score (adds coins), spawn (a walker at a tile), set_var / set_switch / give_item (kept inside the interpreter for conditions), delay.
 static u8 lgbuf[2048]; static int lg_on = 0, lg_ptx = -9, lg_pty = -9;
@@ -689,7 +715,7 @@ int main(int argc, char **argv)
     videoSetMode(MODE_5_2D); videoSetModeSub(MODE_5_2D); vramSetBankA(VRAM_A_MAIN_BG_0x06000000); vramSetBankB(VRAM_B_MAIN_BG_0x06020000); vramSetBankC(VRAM_C_SUB_BG);
     int b1 = bgInit(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0), b2 = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0); topv = bgGetGfxPtr(b1); botv = bgGetGfxPtr(b2); tbuf[0] = topv; tbuf[1] = (u16 *)0x06020000; irqSet(IRQ_VBLANK, vbl_isr); irqEnable(IRQ_VBLANK);
     for (int i = 0; i < 60; i++) { swiWaitForVBlank(); snd_input(); } snd_master(110);
-    save_path(argc, argv); saveok = savepath[0] && fatInitDefault(); load_mkhr(); load_logic(); load_all();
+    save_path(argc, argv); saveok = savepath[0] && fatInitDefault(); load_mkhr(); load_logic(); load_all(); load_levels();
     mode = M_TITLE; new_level(&W, 0); mus_on = music_on; mus_set(6);
     for (;;)
     {

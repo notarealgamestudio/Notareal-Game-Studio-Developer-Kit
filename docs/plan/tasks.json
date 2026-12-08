@@ -310,10 +310,10 @@
     "WP-0.5",
     "WP-1.1"
    ],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
+   "status": "done",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "kit/nrmaker.js uses the engine Slot layout (checked against the C struct with gcc); Maker levels tab paints, checks and saves .nrl; template somari_maker; tests test_maker 13/13, maker_tab_e2e 13/13. Export into a ROM is WP-3.2."
   },
   {
    "id": "WP-2.5",
@@ -368,10 +368,10 @@
     "WP-2.4",
     "WP-2.6"
    ],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
+   "status": "doing",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "maker2d reads MKLV (levels) and LOGC (logic) from NRGDATA1; maker_levels_e2e 4/4 in DeSmuME and logic_rom_e2e 4/4. MKH9 hero art reader already existed. Still to do: studio export path wires the sections (WP-3.2) and a combined levels+logic+hero bot."
   },
   {
    "id": "WP-3.2",

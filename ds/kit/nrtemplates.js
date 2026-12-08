@@ -39,6 +39,12 @@
     /* the studio's own named games: they sit in front of the catalogue in the Templates tab and build a whole
      * project (title screen, campaign levels, enemies, weapons, cast, timeline) in one click. */
     const EXTRA = [{
+        id: 'somari_maker', name: 'Somari Maker (2D level maker)', family: 'Platformer', engine: 'maker', kind: 'maker',
+        about: 'The studio\'s DS 2D level maker with fast spin-and-loop physics: paint up to eight levels with the same tiles, enemies, themes and art styles as the in-game editor, add rules in the Logic tab, then export a Nintendo DS ROM that plays them.',
+        note: 'Levels you paint in the Levels (maker) tab are the engine\'s own level format and are packed into the ROM; Logic rules run inside the ROM for sounds, score and spawns. Nintendo DS only.',
+        runs: ['DS ROM (real .nds)'], tab: 'maker', steps: ['Open the Maker levels tab and paint your first level: one start, one goal.', 'Press Check level to see if a player can cross it.', 'Add rules in the Logic tab (score, sounds, spawns).', 'Export the DS ROM; your levels appear in its build slots.'],
+        learnsFrom: ['spin dash and loops', 'level maker tiles and themes', 'build slots'], controls: 'D-pad run, A jump, B spin, X/Y actions'
+    }, {
         id: 'money_stackaz', name: 'Money Stackaz', family: 'Puzzle', engine: 'arcade', kind: 'money',
         about: 'Money Stackaz is the studio\'s falling-block puzzle: gold and pink blocks, a stack that gets faster as you clear lines, and a run that ends when the bank is full. Every piece is drawable on a 4x4 grid, so the shapes are yours; the board width and height, start speed, line goal and colours are all editable in the Puzzle tab.',
         note: 'A staple puzzle game for every console project. The Puzzle tab and the start menu both read Money Stackaz. Exports a real DS ROM and a playable PC / Xbox page; the NES, SNES, GBA and DS console bench plays the same board at those screen sizes, but only the DS gets a native ROM from the studio today.',
@@ -76,6 +82,13 @@
             if (o.console) Pb.console = o.console;
             if (TL) Pb.timeline = [TL.step('title', { title: 'Title screen', text: 'NOVA RUN' }), TL.step('arcade', { title: gameTitle, mode: 'gradius', cfg: cfg }), TL.step('credits', { title: 'Credits', text: 'NOVA RUN\nMade with Notareal Game Studio' })];
             return { engine: 'arcade', tab: 'arcade', template: t, project: Pb, note: 'Nova Run: the four-stage Gradius-style campaign. Play and edit it in the Arcade tab, export the real DS ROM (CMP4 campaign table) or the PC page. The NES, SNES, GBA and DS console bench plays it at each screen size; those first three consoles have no native Nova Run ROM in the studio yet.' };
+        }
+        if (id === 'somari_maker') {
+            const Pb = cl(base), M = node ? require('./nrmaker.js') : root.NRMaker, TL = node ? require('./nrtimeline.js') : root.NRTimeline;
+            Pb.meta = Pb.meta || {}; Pb.meta.title = title; Pb.genre = 'platformer_2d'; Pb.console = 'ds'; Pb.theme = theme;
+            Pb.maker = { levels: [M.blank(0)] }; Pb.maker.levels[0].name = 'WORLD 1';
+            if (TL) Pb.timeline = [TL.step('title', { title: 'Title screen', text: String(title).toUpperCase() }), TL.step('credits', { title: 'Credits', text: String(title).toUpperCase() + '\nMade with Notareal Game Studio' })];
+            return { engine: 'maker', tab: 'maker', template: t, project: Pb, note: 'Somari Maker: paint levels in the Maker levels tab; they are packed into the DS ROM and play in its build slots.' };
         }
         if (id === 'money_stackaz') {
             const Pb = cl(base), TL = node ? require('./nrtimeline.js') : root.NRTimeline;
@@ -159,14 +172,14 @@
     /* A template starts from the current project so it keeps its art and music, but it must not keep the previous
      * project's engine data. Otherwise a fighting or puzzle game applied over a platformer still has levels and Play
      * falls back to the 2D engine. Keep only the fields the new engine actually owns. */
-    const ENGINE_FIELDS = ['levels', 'kit', 'miniMode', 'arcade', 'world', 'worldTilesets', 'fight', 'wrestle', 'puzzle', 'race', 'sigil', 'bracelet', 'godsim', 'moonlight', 'dsgame', 'coloring', 'level3d', 'cast', 'berea', 'money', 'pzStaple', 'rpg', 'getaway'];
+    const ENGINE_FIELDS = ['levels', 'kit', 'miniMode', 'arcade', 'world', 'worldTilesets', 'fight', 'wrestle', 'puzzle', 'race', 'sigil', 'bracelet', 'godsim', 'moonlight', 'dsgame', 'maker', 'coloring', 'level3d', 'cast', 'berea', 'money', 'pzStaple', 'rpg', 'getaway'];
     const KEEP = {
         side2d: ['levels', 'kit'], race: ['levels', 'race', 'arcade', 'miniMode'], fps: ['arcade', 'miniMode'], fps3d: ['levels', 'miniMode'],
         rpgmini: ['levels', 'world', 'worldTilesets', 'miniMode', 'rpg'], world: ['world', 'worldTilesets'],
         fight: ['fight', 'wrestle'], puzzle: ['puzzle'],
         arcade: ['arcade', 'level3d', 'cast', 'berea', 'money', 'pzStaple', 'bracelet', 'getaway'],
         skate: ['arcade'], music: ['sigil', 'level3d', 'arcade'], bracelet: ['bracelet', 'level3d', 'arcade'],
-        godsim: ['godsim', 'level3d', 'arcade'], moonlight: ['moonlight'], dsgame: ['dsgame'], cruise64: ['race'], coloring: ['coloring', 'arcade']
+        godsim: ['godsim', 'level3d', 'arcade'], moonlight: ['moonlight'], dsgame: ['dsgame'], maker: ['maker'], cruise64: ['race'], coloring: ['coloring', 'arcade']
     };
     const tidy = (Q, engine) => {
         if (!Q) return Q;

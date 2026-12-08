@@ -2,6 +2,11 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (morning, 2) — Claude — WP-2.4 Maker levels tab, WP-3.1 level reader
+Files changed: new `ds/kit/nrmaker.js`, `ds/editor/editor_maker.js`, `ds/tests/{test_maker.js,maker_layout_check.c,maker_tab_e2e.py,maker_levels_e2e.py}`; `nrtemplates.js` (template `somari_maker`), `nrscope.js`, `nrfit.js`, `editor.js`, `build_editor.py`; `engine/maker2d/source/main.c` (`load_levels`) and rebuilt `nr_maker2d.nds`; test counts 47 to 48 in test_fit and test_builder.
+Done: WP-2.4 (studio levels are the engine's own Slot; byte layout verified against the C struct). WP-3.1 in progress: the ROM loads MKLV and plays a studio level in DeSmuME (emulator only). 
+Next task: WP-3.2 export through nrbuild + nrverify with a build record; the Maker tab has no ROM export button yet because the maker2d ROM is not embedded in the studio.
+
 ## 2026-12-08 (morning) — Claude — WP-2.6 logic runtime, WP-0.5, Joy ask switch
 Files changed: new `ds/engine/common/nrlogic.h`, `ds/tests/{logic_host.c,logic_c_diff.js,logic_rom_e2e.py}`; `ds/engine/maker2d/source/main.c` and rebuilt `nr_maker2d.nds`; `editor_aidock.js`/`editor_checklist.js` (Joy's ask-before-destructive prompt is an optional switch, off by default; checkpoints stay as a silent safety copy); ADR 0006 accepted provisionally.
 Done: WP-2.6 (C interpreter equals reference 200/200; ROM bot 4/4 in DeSmuME, emulator only). WP-0.5 provisional.

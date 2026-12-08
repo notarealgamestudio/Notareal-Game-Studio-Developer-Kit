@@ -2,9 +2,9 @@
 
 Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
 
-**42 work packages:** 17 done, 4 in progress, 0 blocked, 21 to do.
+**42 work packages:** 18 done, 5 in progress, 0 blocked, 19 to do.
 
-**Ready to start now:** WP-2.4 (claude), WP-4.4 (freebuff), WP-4.5 (either), WP-4.6 (claude), WP-4.7 (either), WP-5.2 (either), WP-5.3 (either), WP-5.5 (either), WP-6.4 (freebuff), WP-6.5 (freebuff)
+**Ready to start now:** WP-4.4 (freebuff), WP-4.5 (either), WP-4.6 (claude), WP-4.7 (either), WP-5.2 (either), WP-5.3 (either), WP-5.5 (either), WP-6.4 (freebuff), WP-6.5 (freebuff)
 
 ## Phase 0 - baseline and contracts
 
@@ -35,7 +35,7 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 | WP-2.1 | New Game Wizard | done (2026-12-08) | claude | claude | WP-1.4 | a new project is created from idea -> platform -> engine with the capability report shown first — ds/kit/nrwizard.js + ds/editor/editor_wizard.js: idea or type -> platform / help me choose -> capability report before creation -> blank / starter / sample -> hero and name; opens with timeline loop, checklist and a memory note. Tests test_wizard.js, wizard_e2e.py. The old wizard is kept as wizardClassic. |
 | WP-2.2 | Maker Mode / Advanced Studio switch | done (2026-12-08) | claude | either | WP-1.1 | switching modes never changes or loses project data — Existing advanced toggle is now a labelled Maker mode / Advanced studio switch (editor.js, MAKER_HIDE); Maker hides expert tabs, both edit the same project. Hiding individual fields inside tabs is not done. Test maker_mode_e2e.py. |
 | WP-2.3 | Visible project checklist | done (2026-12-08) | claude | either | WP-1.1 | shows done/blocked/not started from nrplan data — ds/kit/nrchecklist.js + editor_checklist.js strip under the tabs (done / doing / not started / blocked / not on this console); tests test_checklist.js, checklist_e2e.py. |
-| WP-2.4 | Studio level editor for the slice engine | todo | - | claude | WP-0.5, WP-1.1 | levels made in the studio match the in-ROM editor format |
+| WP-2.4 | Studio level editor for the slice engine | done (2026-12-08) | claude | claude | WP-0.5, WP-1.1 | levels made in the studio match the in-ROM editor format — kit/nrmaker.js uses the engine Slot layout (checked against the C struct with gcc); Maker levels tab paints, checks and saves .nrl; template somari_maker; tests test_maker 13/13, maker_tab_e2e 13/13. Export into a ROM is WP-3.2. |
 | WP-2.5 | Visual logic MVP (nrlogic + editor) | done (2026-12-08) | claude | claude | WP-1.4 | the coin recipe (touch coin -> +1 -> sound -> remove) compiles to LOGC; unsupported actions blocked with a reason — kit/nrlogic.js (7 triggers, 3 conditions, 13 actions, validate, compile to LOGC bytes, decode, reference interpreter), editor/editor_logic.js Logic tab (Timeline group, hidden until a project has logic or Advanced is on), tests: test_logic.js 19, logic_editor_e2e.py 9 (Playwright). No console engine runs LOGC yet: that is WP-2.6, and the tab says so. LOGC is not yet written into any ROM data block. |
 | WP-2.6 | Logic runtime in the slice engine (C) | done (2026-12-08) | claude | claude | WP-2.5, WP-0.5 | a bot proves a logic recipe runs in the ROM — nrlogic.h matches JS reference on 200 random scripts; maker2d ROM bot proves level_start, timer and button rules (ds/tests/logic_rom_e2e.py 4/4). Supported actions: play_sound, add_score, spawn, set_var, set_switch, give_item, delay. Emulator only, no hardware. |
 
@@ -43,7 +43,7 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 
 | ID | Work package | Status | Owner | Suggested | Depends on | Done when |
 |---|---|---|---|---|---|---|
-| WP-3.1 | Slice engine reads level/character/logic from NRGDATA1 | todo | - | claude | WP-2.4, WP-2.6 | ROM with studio data plays it; bot passes |
+| WP-3.1 | Slice engine reads level/character/logic from NRGDATA1 | doing (2026-12-08) | claude | claude | WP-2.4, WP-2.6 | ROM with studio data plays it; bot passes — maker2d reads MKLV (levels) and LOGC (logic) from NRGDATA1; maker_levels_e2e 4/4 in DeSmuME and logic_rom_e2e 4/4. MKH9 hero art reader already existed. Still to do: studio export path wires the sections (WP-3.2) and a combined levels+logic+hero bot. |
 | WP-3.2 | Export + verify + build record | todo | - | either | WP-3.1 | export from the studio produces a ROM that nrverify accepts |
 | WP-3.3 | Run/Test button with emulator + bot | todo | - | either | WP-3.2 | one click boots the export and runs its bot script |
 | WP-3.4 | Beginner script, blank to ROM in Maker Mode | todo | - | either | WP-3.3, WP-2.2 | a person follows it with no code and gets a ROM |

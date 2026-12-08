@@ -1086,7 +1086,7 @@
       "status": "doing",
       "owner": "claude",
       "updated": "2026-12-08",
-      "notes": ""
+      "notes": "N64 now has skater select (Tony, Junior, Paulie, Chris, Vito looks), a saved career (best score and goals per level in EEPROM, next level opens when a goal is met, ending flag), a results card (score, goals, A next level / B title). Checked in ParaLLEl: title shows skater and best/goals, Paulie plays in the blue tracksuit; host tests skate_thps 30/30 incl. career save/unlock/corruption. Not done: spine transfer/secret tapes, DS saves (WP-7.5), career flow after time-up not driven end to end in the emulator."
     },
     {
       "id": "WP-7.15",
@@ -1104,7 +1104,7 @@
       "status": "doing",
       "owner": "claude",
       "updated": "2026-12-08",
-      "notes": ""
+      "notes": "Template ROM rebuilt after every change (freshness test green); N64 career save API documented as F(n64-career-eeprom-skate)."
     },
     {
       "id": "WP-7.16",

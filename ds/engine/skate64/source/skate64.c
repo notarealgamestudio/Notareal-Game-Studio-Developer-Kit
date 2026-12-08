@@ -20,7 +20,9 @@ typedef uint8_t u8; typedef int16_t s16; typedef uint16_t u16; typedef uint32_t 
 void h_present(const u16 *fb);          // 320x240 RGB555, waits for vblank
 unsigned h_keys(void);                  // KEY_* bits held
 void h_blip(int hz, int ch);            // short square beep
-void h_shot(int big);                   // noise burst
+void h_shot(int big);
+void h_save_read(void *p, int n);       // career save (N64: EEPROM 4k; tests: no-ops)
+void h_save_write(const void *p, int n);                   // noise burst
 
 extern const unsigned char nr_gamedata[];
 
@@ -138,6 +140,14 @@ static void load_campaign(void)
     for (int k = 0; k < c; k++) memcpy(CAMP[k], p + 4 + k * LV_REC, LV_REC);
     CAMP_N = c;
 }
+/* ---- career (Glorified Crew): best score and goals per level, unlocked levels, chosen skater, ending flag; one EEPROM record with a checksum ---- */
+static struct __attribute__((packed)) { unsigned magic; unsigned hi[4]; unsigned char goals[4], skater, ending, crc; } CAR;
+static int skater_sel, car_saved_ok;
+static unsigned char car_crc(void) { const unsigned char *q = (const unsigned char *)&CAR; unsigned char c = 7; for (unsigned i = 4; i < sizeof CAR - 1; i++) c = (unsigned char)(c * 31 + q[i]); return c; }
+static void car_load(void) { h_save_read(&CAR, sizeof CAR); if (CAR.magic != 0x534B3634u || CAR.crc != car_crc() || CAR.skater > 4) { memset(&CAR, 0, sizeof CAR); CAR.magic = 0x534B3634u; CAR.crc = car_crc(); } skater_sel = CAR.skater; }
+static void car_save(void) { CAR.skater = (unsigned char)skater_sel; CAR.crc = car_crc(); h_save_write(&CAR, sizeof CAR); }
+static int car_unlocked(void) { int n = 1; for (int i = 0; i < 3; i++) if (CAR.goals[i] & 7) n = i + 2; else break; return n; }
+static int car_all_clear(void) { for (int i = 0; i < 4; i++) if (!(CAR.goals[i] & 7)) return 0; return 1; }
 static Rail rl[10]; static int nrl;
 // game config (SKCF section); the defaults give the plaza with the stock skater
 static struct { int park, seconds, goal; float cap, pop, grav; int sex, skin, hair, hairc, eyes, beard, top, pants, boots; float height, build; u16 deck; char title[32]; } CF = { 0, 120, 0, 0.17f, 0.171f, 0.011f, 0, 2, 0, 1, 1, 0, 1, 2, 4, 1.0f, 1.0f, 0, "SKATE SESSION" };
@@ -466,6 +476,7 @@ static void build_park(void)
 /* ---------------------------------------------------------------- world state */
 static float lastrise;
 static float sx, sz, sy, vy, yaw, yawvis, spd, camyaw, spin, gbal, gvel, gpos, mbal, mvel, bs;
+static int quit_title;
 static int air, grind = -1, gtype, gdir, bail_t, manual, special, score, combo_pts, combo_n, timer, letters, did_gap, msg_t, best_combo, best_grind, best_manual, gframes, mframes, crouch, grab, over_obs, air_t, finished;
 static int vert, vturn_done; static float vz_air;
 static int land_win, bank_t, rev_t, stall_t, hp_done, wr_t, wr_side, sp_drain; static float wr_yaw;   /* THPS rules: combo grace window, revert window, lip stall, wall ride */
@@ -587,10 +598,13 @@ static void reset_run(void)
 static void step(unsigned kh, unsigned kd, unsigned ku)
 {
     if (msg_t) msg_t--;
-    if (finished) { if (kd & KEY_A) { CAMP_I = 0; reset_run(); } return; }
+    if (finished) {
+        if (kd & KEY_A) { if (CAMP_N && (CAR.goals[CAMP_I] & 7) && CAMP_I + 1 < CAMP_N) CAMP_I++; reset_run(); }
+        if (kd & KEY_B) quit_title = 1;
+        return; }
     if (timer > 0) timer--;
     /* THPS: when the clock hits zero the run ends once the combo in progress lands (or bails), not in mid-air */
-    if (timer == 0 && !(air || grind >= 0 || manual || bail_t || (combo_n && bank_t))) { bank(); finished = 1; say("TIME UP - A TO SKATE AGAIN"); return; }
+    if (timer == 0 && !(air || grind >= 0 || manual || bail_t || (combo_n && bank_t))) { bank(); finished = 1; say("TIME UP"); if (CAMP_N) { int g = 0; for (int k = 0; k < 3; k++) if (goal_ok(k)) g |= 1 << k; if (g) { CAR.goals[CAMP_I] |= (unsigned char)g; } if ((unsigned)score > CAR.hi[CAMP_I]) CAR.hi[CAMP_I] = (unsigned)score; if (car_all_clear()) CAR.ending = 1; car_save(); } return; }
     if (timer == 1) say("TIME UP - FINISH THE COMBO");
     if (rev_t) rev_t--;
     if (bank_t && !air && grind < 0 && !manual && !bail_t && --bank_t == 0) bank();
@@ -765,7 +779,12 @@ static void draw_skater(void)
     u16 shirt = uc(150, 52 + (CF.top % 4) * 26, 60 + (CF.top % 5) * 20);
     u16 skin = uc(232 - CF.skin * 12, 190 - CF.skin * 10, 158 - CF.skin * 8);
     int tony = CAMP_N != 0;          /* Glorified Crew: white polo, black slacks, dark hair, heavy build */
-    if (tony) { pants = uc(14, 14, 20); shirt = uc(236, 236, 240); skin = uc(226, 182, 150); }
+    unsigned char hair_r = 26, hair_g = 20, hair_b = 16, gold = 0; float fat = 1.0f;
+    if (tony) {   /* Glorified Crew: Tony white polo; Junior brown cardigan; Paulie blue tracksuit; Chris black leather; Vito mint polo */
+        static const unsigned char LK[5][12] = { { 14, 14, 20, 236, 236, 240, 226, 182, 150, 26, 20, 16 }, { 28, 28, 34, 112, 88, 64, 224, 176, 144, 190, 190, 196 },
+            { 24, 64, 176, 24, 64, 176, 224, 176, 144, 18, 18, 24 }, { 40, 64, 120, 24, 24, 30, 224, 176, 144, 24, 16, 16 }, { 200, 184, 136, 160, 232, 200, 216, 160, 120, 56, 40, 32 } };
+        static const float FAT[5] = { 1.0f, 0.85f, 0.75f, 0.9f, 1.15f }; const unsigned char *q = LK[skater_sel % 5]; fat = FAT[skater_sel % 5];
+        pants = uc(q[0], q[1], q[2]); shirt = uc(q[3], q[4], q[5]); skin = uc(q[6], q[7], q[8]); hair_r = q[9]; hair_g = q[10]; hair_b = q[11]; gold = 1; }
     u16 deck = uc(200, 60, 160);
     float base = sy;
     float sidex = cosf(yw) * 0.13f, sidez = -sinf(yw) * 0.13f;
@@ -777,15 +796,16 @@ static void draw_skater(void)
     obox(sx + sidex, base + 0.13f, sz + sidez, 0.075f, leg, 0.09f, yw, pants);
     obox(sx - sidex, base + 0.13f, sz - sidez, 0.075f, leg, 0.09f, yw, pants);
     float hip = base + 0.13f + leg;
-    obox(sx, hip, sz, tony ? 0.255f : 0.21f, 0.52f, tony ? 0.16f : 0.135f, yw, shirt);   // torso (heavier for Tony)
-    if (tony) obox(sx, hip + 0.10f, sz, 0.27f, 0.22f, 0.175f, yw, shirt);              // belly
+    obox(sx, hip, sz, tony ? 0.2f + 0.055f * fat : 0.21f, 0.52f, tony ? 0.12f + 0.04f * fat : 0.135f, yw, shirt);   // torso (heavier for Tony)
+    if (tony && fat > 0.95f) obox(sx, hip + 0.10f, sz, 0.27f, 0.22f, 0.175f, yw, shirt);              // belly
     float armup = air ? 0.2f : (bail_t ? 0.0f : 0.02f);
     float sw = sinf(air_t * 0.8f) * 0.02f;
     obox(sx + cosf(yw) * 0.31f + sw, hip - 0.1f + armup, sz - sinf(yw) * 0.31f, 0.06f, 0.46f, 0.075f, yw, shirt);
     obox(sx - cosf(yw) * 0.31f - sw, hip - 0.1f + armup, sz + sinf(yw) * 0.31f, 0.06f, 0.46f, 0.075f, yw, shirt);
     float head = hip + 0.52f;
     obox(sx, head, sz, 0.105f, 0.11f, 0.105f, yw, skin);
-    obox(sx, head + 0.11f, sz, 0.11f, 0.1f, 0.11f, yw, tony ? uc(26, 20, 16) : uc(30 + CF.hairc * 12, 24 + CF.hairc * 10, 20));   // hair
+    obox(sx, head + 0.11f, sz, 0.11f, 0.1f, 0.11f, yw, tony ? uc(hair_r, hair_g, hair_b) : uc(30 + CF.hairc * 12, 24 + CF.hairc * 10, 20));   // hair
+    if (gold) obox(sx, hip + 0.47f, sz, 0.13f, 0.03f, 0.1f, yw, uc(250, 200, 40));   // gold chain
 }
 static void draw_letters(void)
 {
@@ -854,7 +874,9 @@ static void hud(void)
         b[39] = 0;
         text(4, 216 + i * 8, b, ok ? uc(110, 235, 130) : (i == 0 ? wh : gr));
     }
-    if (finished) { rect_(60, 96, 200, 34, uc(10, 12, 22)); text(74, 102, "TIME UP", gold); sprintf(b, "SCORE %d - A SKATES AGAIN", score); text(70, 114, b, wh); }
+    if (finished) { rect_(40, 80, 240, 70, uc(10, 12, 22)); rect_(40, 80, 240, 2, gold); text(160 - 28, 86, "TIME UP", gold); sprintf(b, "SCORE %d", score); text(160 - tlen(b) * 4, 100, b, wh);
+        int gc = 0; for (int k = 0; k < 3; k++) if (goal_ok(k)) gc++; sprintf(b, "GOALS %d OF 3", gc); text(160 - tlen(b) * 4, 114, b, gc ? gold : wh);
+        const char *nx = (CAMP_N && (CAR.goals[CAMP_I] & 7) && CAMP_I + 1 < CAMP_N) ? "A NEXT LEVEL   B TITLE" : "A AGAIN   B TITLE"; text(160 - tlen(nx) * 4, 132, nx, uc(160, 162, 176)); }
     /* letter slots, drawn over the scene */
     for (int i = 0; i < 7; i++) {
         char s[2] = { LWORD[i], 0 };
@@ -885,13 +907,15 @@ static void n64_credits(void)
 }
 static void n64_title(void)
 {
-    int sel = 0, level = CAMP_I; unsigned prev = h_keys();
+    int sel = 0, level = CAMP_I; unsigned prev = h_keys(); int nit = CAMP_N ? 4 : 3, last = nit - 1;
+    if (CAMP_N && level >= car_unlocked()) level = 0;
     for (;;) {
-        unsigned kh = h_keys(), kd = kh & ~prev; prev = kh;
-        if (kd & KEY_UP) sel = (sel + 2) % 3;
-        if (kd & KEY_DOWN) sel = (sel + 1) % 3;
-        if (sel == 1 && CAMP_N) { if (kd & KEY_LEFT) level = (level + CAMP_N - 1) % CAMP_N; if (kd & KEY_RIGHT) level = (level + 1) % CAMP_N; }
-        if (kd & (KEY_A | KEY_START)) { if (sel == 2) { n64_credits(); sel = 0; continue; } CAMP_I = level; return; }
+        unsigned kh = h_keys(), kd = kh & ~prev; prev = kh; int ul = CAMP_N ? car_unlocked() : 1;
+        if (kd & KEY_UP) sel = (sel + nit - 1) % nit;
+        if (kd & KEY_DOWN) sel = (sel + 1) % nit;
+        if (sel == 1 && CAMP_N) { if (kd & KEY_LEFT) level = (level + ul - 1) % ul; if (kd & KEY_RIGHT) level = (level + 1) % ul; }
+        if (sel == 2 && CAMP_N) { if (kd & KEY_LEFT) skater_sel = (skater_sel + 4) % 5; if (kd & KEY_RIGHT) skater_sel = (skater_sel + 1) % 5; if (kd & (KEY_LEFT | KEY_RIGHT)) car_save(); }
+        if (kd & (KEY_A | KEY_START)) { if (sel == last) { n64_credits(); sel = 0; continue; } if (sel == 2 && CAMP_N) continue; CAMP_I = level; return; }
         for (int y = 0; y < 240; y++) {
             int r = 4 + y / 26, g = 3 + y / 40, b = 18 + y / 34;
             if (y > 150) { r += (y - 150) / 6; g += (y - 150) / 10; b -= (y - 150) / 16; }
@@ -910,17 +934,21 @@ static void n64_title(void)
         rect_(80, 68, 160, 2, uc(255, 216, 60));
         text(160 - tlen("GLORIFIED CREW") * 4, 76, "GLORIFIED CREW", uc(200, 110, 60));
         char b[64];
-        for (int i = 0; i < 3; i++) {
-            int y = 100 + i * 18;
-            if (i == sel) { rect_(60, y - 3, 200, 15, uc(46, 30, 62)); rect_(60, y - 3, 3, 15, uc(255, 216, 60)); }
+        for (int i = 0; i < nit; i++) {
+            int y = 100 + i * 16;
+            if (i == sel) { rect_(60, y - 3, 200, 14, uc(46, 30, 62)); rect_(60, y - 3, 3, 14, uc(255, 216, 60)); }
             if (i == 0) strcpy(b, "START GAME");
-            else if (i == 1) sprintf(b, "LEVEL %d: %s", CAMP_N ? level + 1 : 1, (CAMP_N && CAMP[level][0]) ? (const char *)CAMP[level] : "QUARRY PLAZA");
+            else if (i == 1) { sprintf(b, "LEVEL %d: %s", CAMP_N ? level + 1 : 1, (CAMP_N && CAMP[level][0]) ? (const char *)CAMP[level] : "QUARRY PLAZA"); }
+            else if (i == 2 && CAMP_N) { static const char *SN[5] = { "TONY", "JUNIOR", "PAULIE", "CHRIS", "VITO" }; sprintf(b, "SKATER: %s", SN[skater_sel % 5]); }
             else strcpy(b, "CREDITS");
             text(160 - tlen(b) * 4, y, b, i == sel ? uc(238, 238, 242) : uc(150, 152, 166));
+            
         }
-        text(160 - tlen("UP/DOWN CHOOSE   A SELECT   START SKATE") * 4, 160, "UP/DOWN CHOOSE   A SELECT   START SKATE", uc(160, 160, 170));
-        text(160 - tlen("LETTERS - COMBOS - GOALS") * 4, 172, "LETTERS - COMBOS - GOALS", uc(110, 112, 124));
-        text(160 - tlen("NOTAREAL GAME STUDIO 2026") * 4, 194, "NOTAREAL GAME STUDIO 2026", uc(170, 150, 90));
+        if (CAMP_N) { char hb[40]; sprintf(hb, "LEVEL %d BEST %u   GOALS %d OF 3", level + 1, CAR.hi[level], (CAR.goals[level] & 1) + ((CAR.goals[level] >> 1) & 1) + ((CAR.goals[level] >> 2) & 1)); text(160 - tlen(hb) * 4, 162, hb, uc(255, 216, 60)); }
+        if (CAR.ending) text(160 - tlen("ALL FOUR NEIGHBOURHOODS CLEARED") * 4, 190, "ALL FOUR NEIGHBOURHOODS CLEARED", uc(255, 216, 60));
+        text(160 - tlen("UP/DOWN   LEFT/RIGHT   A GO") * 4, 176, "UP/DOWN   LEFT/RIGHT   A GO", uc(160, 160, 170));
+        if (!CAR.ending) text(160 - tlen("LETTERS - COMBOS - GOALS") * 4, 190, "LETTERS - COMBOS - GOALS", uc(110, 112, 124));
+        text(160 - tlen("NOTAREAL GAME STUDIO 2026") * 4, 208, "NOTAREAL GAME STUDIO 2026", uc(170, 150, 90));
         h_present(outb);
     }
 }
@@ -949,7 +977,7 @@ static int n64_pause(void)
 /* ---------------------------------------------------------------- entry point */
 void sk_run(void)
 {
-    load_cfg(); load_campaign(); load_coach();
+    load_cfg(); load_campaign(); load_coach(); car_load();
     CAMP_I = 0;
     for (;;) {                       /* title -> run -> (START) -> title ... never returns: main() returning halts the console */
         n64_title();
@@ -957,6 +985,7 @@ void sk_run(void)
         unsigned prevk = h_keys();   /* START that chose "Start game" is still held: it must not count as a new press */
         for (;;) {
             unsigned kh = h_keys(), kd = kh & ~prevk, ku = prevk & ~kh; prevk = kh;
+            if (quit_title) { quit_title = 0; break; }
             if (kd & KEY_START) { if (n64_pause()) break; prevk = h_keys(); continue; }   /* START pauses; the controls and the move cards live there, not on the HUD */
             step(kh, kd, ku);
             render();

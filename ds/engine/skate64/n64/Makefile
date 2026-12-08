@@ -3,6 +3,7 @@ LIBDRAGON_PREVIEW = 2
 include $(N64_INST)/include/n64.mk
 N64_TOOLFLAGS += --size 2M
 N64_ROM_ELFCOMPRESS := 0
+N64_ROM_SAVETYPE = eeprom4k
 N64_CFLAGS += -Wno-misleading-indentation -Wno-unused-variable -Wno-unused-function -Wno-error -std=gnu99 -O2
 # The IPL3/logo kit ships in this repo (n64/); fall back to an external kit folder when it is absent.
 NOTAREAL_KIT ?= $(if $(wildcard $(abspath $(CURDIR)/../../../../n64)/notareal.mk),$(abspath $(CURDIR)/../../../../n64),/home/claude/notareal-kit/n64)

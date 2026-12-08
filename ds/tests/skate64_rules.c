@@ -4,6 +4,9 @@
 #include "../engine/skate64/source/nrg_data.c"
 void h_present(const u16 *fb) { (void)fb; }
 unsigned h_keys(void) { return 0; }
+static unsigned char eep[64];
+void h_save_read(void *p, int n) { for (int i = 0; i < n; i++) ((char *)p)[i] = eep[i]; }
+void h_save_write(const void *p, int n) { for (int i = 0; i < n; i++) eep[i] = ((const char *)p)[i]; }
 void h_blip(int hz, int ch) { (void)hz; (void)ch; }
 void h_shot(int big) { (void)big; }
 static int bad;
@@ -14,7 +17,7 @@ static void fresh(void) { reset_run(); prev = 0; msg_t = 0; spd = 0.06f; }   /* 
 static void land_from_vert(void) { air = 1; vert = 1; vturn_done = 1; sy = 0.05f; vy = -0.05f; spin = 0; bs = 0; air_t = 30; }
 int main(void)
 {
-    load_cfg(); load_campaign(); load_coach();
+    load_cfg(); load_campaign(); load_coach(); car_load();
     /* 1. repeats decay 100/75/50/25 */
     fresh(); add_trick("KICKFLIP", 100); add_trick("KICKFLIP", 100); add_trick("KICKFLIP", 100); add_trick("KICKFLIP", 100); add_trick("KICKFLIP", 100);
     ck("a repeated trick scores 100%, 75%, 50%, then 25%", combo_pts == 100 + 75 + 50 + 25 + 25 && combo_n == 5);
@@ -65,5 +68,13 @@ int main(void)
     fresh(); timer = 2; air = 1; sy = 2.0f; vy = 0.05f; add_trick("KICKFLIP", 100); for (int i = 0; i < 5; i++) tick(0);
     int still = !finished; for (int i = 0; i < 200 && !finished; i++) tick(0);
     ck("time up waits for the combo in the air to land", still && finished && score > 0);
+    /* 14. career: unlocks, best scores, skater, checksum, ending (the N64 Glorified Crew career, saved to EEPROM) */
+    car_load(); ck("a fresh career has only level 1 open and no ending", car_unlocked() == 1 && !car_all_clear() && CAR.ending == 0);
+    CAR.goals[0] = 2; CAR.hi[0] = 4321; skater_sel = 3; car_save(); memset(&CAR, 0, sizeof CAR); skater_sel = 0; car_load();
+    ck("progress and the chosen skater survive a save and load", CAR.goals[0] == 2 && CAR.hi[0] == 4321 && skater_sel == 3 && car_unlocked() == 2);
+    CAR.goals[1] = 1; CAR.goals[2] = 4; ck("each cleared level opens the next", car_unlocked() == 4);
+    ck("level 4 is only open once 1 to 3 are cleared", (CAR.goals[2] = 0, car_unlocked() == 3));
+    CAR.goals[2] = 1; CAR.goals[3] = 7; ck("all four cleared means the ending", car_all_clear());
+    eep[8] ^= 0x55; car_load(); ck("a corrupt save is thrown away, not trusted", car_unlocked() == 1 && skater_sel == 0);
     printf("%s\n", bad ? "SOME FAILED" : "ALL OK"); return bad ? 1 : 0;
 }

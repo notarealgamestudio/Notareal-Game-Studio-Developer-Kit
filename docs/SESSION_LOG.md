@@ -2,6 +2,12 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (afternoon, 12) — Claude — WP-7.47 store and bank interiors (Moonlight Holler DS)
+Files changed: `ds/engine/moonlight3d/source/main.c`, rebuilt `nr_moonlight3d.nds`, `ds/kit/nrknowledge.js`, `docs/plan/tasks.json`.
+Done: the general store and the bank are now rooms (LOC_STORE, LOC_BANK) with a shopkeeper and teller; the shop and bank open at the counter; both walked in and out in DeSmuME (px/pz written through the ELF symbols).
+Not finished: the rest of the SNES map and story still need the SNES source (owner task); no device test.
+Next task: WP-7.47 remainder, WP-7.46 N64, golden re-record.
+
 ## 2026-12-08 (afternoon, 11) — Claude — WP-7.48 rebuild the five-engine ROMs
 Files changed: `ds/engine/basketball/nr_basketball.nds`, `ds/engine/bmac64/n64/nr_bmac64.z64`, `ds/engine/wrestling64/nr_wrestling64.z64`, `docs/plan/tasks.json`, `docs/MASTER_PLAN.md`, `docs/GAME_UPGRADE_PLAN.md`.
 Done: renumbered my WP-7.41..43 to WP-7.45..47 (Freebuff used the same ids); master plan test 13/13. Rebuilt the three ROMs Freebuff could not (BlocksDS, libdragon). DeSmuME: basketball plays, clock counts, hoops on both sides. ParaLLEl: Bmac ran 2400 frames of Cinder Row with no crash; wrestling reached and ran a match.

@@ -90,7 +90,7 @@ static int npcLine[MH_NNPC];
 static int dragFrom = -1, dragBox = 0, dragX, dragY, dragOn;         // dragBox 0 = bag, 1 = chest/bin
 static char savePath[256]; static int saveOk;
 static int fadeT, fadeDir, fadeNext, passedOut;
-enum { LOC_OUT, LOC_HOUSE, LOC_BARN };
+enum { LOC_OUT, LOC_HOUSE, LOC_BARN, LOC_STORE, LOC_BANK };
 static int loc = LOC_OUT; static Bx out_bx[MAXBX]; static int out_n; static float ret_x, ret_z; static u16 room_floor;
 static void say(const char *s) { strncpy(msg, s, sizeof msg - 1); msg[sizeof msg - 1] = 0; msgT = 140; }
 static void blip(int hz, int len) { snd_psg_ch(12, 4, hz, 34, 64); (void)len; }   /* PSG voices are hardware channels 8-13 */
@@ -155,6 +155,22 @@ static void enter_room(int r, float outx, float outz)
         add_box(0.8f, 0, -4.7f, 2.8f, 1.2f, -4.2f, COL(8, 8, 10), 1); add_box(0.9f, 1.2f, -4.6f, 2.7f, 2.0f, -4.4f, COL(3, 4, 6), 0);       // TV on its stand
         add_box(-2.0f, 0.01f, 1.4f, 2.0f, 0.03f, 3.6f, COL(18, 6, 6), 0);                                                                  // rug
         px = 0; pz = 3.3f; hd = 3.14159f;
+    } else if (r == LOC_STORE) {
+        rb_x0 = -6; rb_x1 = 6; rb_z0 = -5; rb_z1 = 4.4f; room_floor = COL(18, 14, 9); wall4(-6, -5, 6, 4.4f, 0.9f, COL(24, 19, 14));
+        add_box(-3.5f, 0, -2.6f, 3.5f, 1.0f, -1.8f, COL(24, 16, 8), 1);                                                                    // counter
+        add_box(-2.6f, 1.0f, -2.5f, -1.8f, 1.5f, -2.0f, COL(20, 6, 6), 0); add_box(1.6f, 1.0f, -2.5f, 2.4f, 1.6f, -2.0f, COL(26, 22, 6), 0);   // goods
+        add_box(-5.6f, 0, -4.6f, -2.0f, 2.2f, -4.1f, COL(16, 11, 6), 1); add_box(2.0f, 0, -4.6f, 5.6f, 2.2f, -4.1f, COL(16, 11, 6), 1);          // shelves on the back wall
+        add_box(-5.4f, 1.0f, -4.5f, -2.2f, 1.2f, -4.2f, COL(26, 12, 4), 0); add_box(2.2f, 1.6f, -4.5f, 5.4f, 1.8f, -4.2f, COL(8, 20, 8), 0);   // jars and seed packets
+        add_box(-5.6f, 0, 0.0f, -4.4f, 1.1f, 2.4f, COL(18, 12, 6), 1); add_box(4.4f, 0, 0.0f, 5.6f, 0.8f, 2.4f, COL(22, 18, 6), 1);           // crates
+        add_box(-1.6f, 0.01f, 1.2f, 1.6f, 0.03f, 3.8f, COL(8, 10, 18), 0);                                                                 // doormat
+        px = 0; pz = 3.5f; hd = 3.14159f;
+    } else if (r == LOC_BANK) {
+        rb_x0 = -5; rb_x1 = 5; rb_z0 = -4.5f; rb_z1 = 4; room_floor = COL(12, 14, 16); wall4(-5, -4.5f, 5, 4, 0.9f, COL(14, 17, 22));
+        add_box(-3.0f, 0, -2.4f, 3.0f, 1.1f, -1.7f, COL(8, 12, 24), 1); add_box(-3.1f, 1.1f, -2.5f, 3.1f, 1.25f, -1.6f, COL(28, 24, 6), 0);    // teller counter
+        add_box(-0.4f, 1.25f, -2.4f, 0.4f, 2.4f, -2.2f, COL(20, 26, 30), 0);                                                              // glass
+        add_box(-4.6f, 0, -4.0f, -3.4f, 2.0f, -3.2f, COL(10, 10, 12), 1);                                                                  // the safe
+        add_box(3.4f, 0, 0.0f, 4.6f, 0.7f, 2.2f, COL(16, 11, 6), 1);                                                                      // waiting bench
+        px = 0; pz = 3.1f; hd = 3.14159f;
     } else {
         rb_x0 = -7; rb_x1 = 7; rb_z0 = -6; rb_z1 = 5; room_floor = COL(15, 11, 6); wall4(-7, -6, 7, 5, 1.1f, COL(21, 8, 6));
         add_box(-6.4f, 0, -5.6f, -3.6f, 1.2f, -4.0f, COL(26, 22, 6), 1); add_box(-6.4f, 1.2f, -5.6f, -4.4f, 2.0f, -4.4f, COL(26, 22, 6), 1);   // hay stack
@@ -176,6 +192,12 @@ static int room_action(void)       /* A pressed inside a building: the bed, the 
         if (dist2(px, pz, 1.8f, -3.4f) < 2.2f * 2.2f) { say("THE TV IS ALL STATIC"); sfx(300, 4); return 1; }
         if (dist2(px, pz, 4.2f, -2.0f) < 2.4f * 2.4f) { say("A TIDY KITCHEN. NOTHING TO COOK YET"); sfx(700, 3); return 1; }
         if (dist2(px, pz, 0.1f, 0.1f) < 1.9f * 1.9f) { say("THE FARM TABLE"); sfx(700, 3); return 1; }
+    } else if (loc == LOC_STORE) {
+        if (dist2(px, pz, 0, -1.2f) < 2.6f * 2.6f) { open_view(VIEW_SHOP); tab = TAB_BAG; say("WELCOME TO THE STORE"); return 1; }
+        if (dist2(px, pz, -5.0f, 1.2f) < 2.2f * 2.2f || dist2(px, pz, 5.0f, 1.2f) < 2.2f * 2.2f) { say("CRATES OF FEED AND SEED"); sfx(700, 3); return 1; }
+    } else if (loc == LOC_BANK) {
+        if (dist2(px, pz, 0, -1.0f) < 2.6f * 2.6f) { open_view(VIEW_BANK); tab = TAB_BAG; return 1; }
+        if (dist2(px, pz, -4.0f, -3.0f) < 2.2f * 2.2f) { say("THE SAFE IS LOCKED TIGHT"); sfx(300, 4); return 1; }
     } else if (loc == LOC_BARN) {
         if (dist2(px, pz, -5.0f, -3.6f) < 2.6f * 2.6f) { if (box_add(&sv.bag, IT_HAY, 1) == 0) { say("GOT 1 HAY"); sfx(1500, 5); } else say("BAG FULL"); return 1; }
         if (dist2(px, pz, 4.9f, -3.0f) < 2.4f * 2.4f) { say("A WORKBENCH. TOOLS GO HERE LATER"); sfx(700, 3); return 1; }
@@ -201,8 +223,8 @@ static void do_action(void)
         talkT = 260; sfx(800, 3); return; }
     if (dist2(px, pz, CHEST_X, CHEST_Z) < 2.6f * 2.6f) { open_view(VIEW_CHEST); return; }
     if (dist2(px, pz, BIN_X, BIN_Z) < 2.6f * 2.6f) { open_view(VIEW_BIN); return; }
-    if (dist2(px, pz, BANK_X, BANK_Z) < 2.6f * 2.6f) { open_view(VIEW_BANK); tab = TAB_BAG; return; }
-    if (dist2(px, pz, SHOP_X, SHOP_Z) < 3.0f * 3.0f) { open_view(VIEW_SHOP); tab = TAB_BAG; say("WELCOME TO THE STORE"); return; }
+    if (dist2(px, pz, BANK_X, BANK_Z) < 2.6f * 2.6f) { enter_room(LOC_BANK, BANK_X, BANK_Z + 1.4f); return; }
+    if (dist2(px, pz, SHOP_X, SHOP_Z) < 3.0f * 3.0f) { enter_room(LOC_STORE, SHOP_X, SHOP_Z + 1.6f); return; }
     if (dist2(px, pz, DOOR_X, DOOR_Z - 1.5f) < 2.6f * 2.6f) { enter_room(LOC_HOUSE, DOOR_X, DOOR_Z + 1.2f); return; }
     if (dist2(px, pz, 17.0f, -3.4f) < 2.4f * 2.4f) { enter_room(LOC_BARN, 17.0f, -3.6f); return; }
     if (plot_at(tx, tz, &ix, &iz)) {
@@ -286,6 +308,8 @@ static void draw_world(float ex, float ey, float ez, float tx, float ty, float t
     glBegin(GL_QUADS);
     if (!loc) for (int i = 0; i < 3; i++) draw_pig(i);
     if (!loc) draw_person(SHOP_X, SHOP_Z - 1.4f, 0, 0, COL(26, 8, 8), COL(8, 8, 12), 0);
+    if (loc == LOC_STORE) draw_person(0, -3.1f, 0, 0, COL(26, 8, 8), COL(8, 8, 12), 0);
+    if (loc == LOC_BANK) draw_person(0, -3.1f, 0, 0, COL(8, 10, 22), COL(8, 8, 12), 0);
     if (!loc) for (int i = 0; i < MH_NNPC; i++) if (mh_npc[i].name[0]) draw_person(mh_npc[i].x, mh_npc[i].z, atan2f(px - mh_npc[i].x, pz - mh_npc[i].z), 0, mh_npc[i].shirt & 0x7fff, mh_npc[i].pants & 0x7fff, 0);
     draw_person(px, pz, hd, walkAnim, COL(8, 14, 26), COL(5, 6, 12), sv.bag.s[act].id && MH_ITEMS[sv.bag.s[act].id].kind == K_TOOL ? sv.bag.s[act].id : 0);
     glEnd(); glFlush(0);

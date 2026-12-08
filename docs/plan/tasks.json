@@ -988,7 +988,7 @@
       "status": "doing",
       "owner": "claude",
       "updated": "2026-12-08",
-      "notes": "Farmhouse and barn now have real interiors (walk in, walk out, bed sleeps, hay pile). Still a farm-sized world: the store, bank and the rest of the SNES map and story need the SNES data (owner task). Music (original pastoral loop) and sound effects added; the old blip used a channel the ARM7 ignores."
+      "notes": "Farmhouse and barn now have real interiors (walk in, walk out, bed sleeps, hay pile). Still a farm-sized world: the rest of the SNES map and story need the SNES data (owner task). Music (original pastoral loop) and sound effects added; the old blip used a channel the ARM7 ignores. Store and bank now have interiors too (shopkeeper/teller, counter opens shop/bank; walked in and out in DeSmuME)."
     },
     {
       "id": "WP-7.10",

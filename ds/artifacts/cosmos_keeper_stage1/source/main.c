@@ -8,6 +8,7 @@
 #include "nrg.h"
 #include "cell.h"
 #include "cellcamp.h"
+#include "spore.h"
 #include <fat.h>
 #include "font_bin.h"
 #include "splash_bin.h"
@@ -29,14 +30,14 @@ extern const unsigned char nr_gamedata[];
 #define C_GREY RGB(15, 15, 19)
 #define C_RED RGB(30, 6, 6)
 #define C_GRN RGB(8, 28, 12)
-static u16 topb[256 * 192], botb[256 * 192]; static u16 *topv, *botv, *fb;
+static u16 topb[256 * 192], botb[256 * 192]; static u16 *topv, *botv, *fb; static int ctopvram;
 static inline void px(int x, int y, u16 c) { if ((unsigned)x < 256 && (unsigned)y < 192) fb[y * 256 + x] = c; }
-static void rect(int x, int y, int w, int h, u16 c) { if (w < 0) { x += w; w = -w; } if (h < 0) { y += h; h = -h; } if (x < 0) { w += x; x = 0; } if (y < 0) { h += y; y = 0; } if (x + w > 256) w = 256 - x; if (y + h > 192) h = 192 - y; for (int j = y; j < y + h; j++) { u16 *d = &fb[j * 256 + x]; for (int i = 0; i < w; i++) d[i] = c; } }   // clipped once, then straight row writes
+static void rect(int x, int y, int w, int h, u16 c) { if (w < 0) { x += w; w = -w; } if (h < 0) { y += h; h = -h; } if (x < 0) { w += x; x = 0; } if (y < 0) { h += y; y = 0; } if (x + w > 256) w = 256 - x; if (y + h > 192) h = 192 - y; if (w <= 0 || h <= 0) return; u32 cw = (u32)c | ((u32)c << 16); for (int j = y; j < y + h; j++) { u16 *d = &fb[j * 256 + x]; int n = w; if ((uintptr_t)d & 2) { *d++ = c; n--; } u32 *q = (u32 *)d; for (int i = 0; i < (n >> 1); i++) q[i] = cw; if (n & 1) d[n - 1] = c; } }   // clipped once, then 32-bit row writes
 static void frame(int x, int y, int w, int h, u16 c) { for (int i = x; i < x + w; i++) { px(i, y, c); px(i, y + h - 1, c); } for (int j = y; j < y + h; j++) { px(x, j, c); px(x + w - 1, j, c); } }
 static void glyph(int x, int y, int ch, u16 c) { if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch <= 32 || ch > 127) return; const u8 *g = font_bin + (ch - 32) * 64; if (x >= 0 && x <= 248 && y >= 0 && y <= 184) { u16 *d = &fb[y * 256 + x]; for (int j = 0; j < 8; j++, d += 256) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) d[i] = c; return; } for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) px(x + i, y + j, c); }
 static void text(int x, int y, const char *s, u16 c) { for (; *s; s++, x += 8) glyph(x, y, *s, c); }
 static void textc(int cx, int y, const char *s, u16 c) { text(cx - (int)strlen(s) * 4, y, s, c); }
-static void disc(int cx, int cy, int r, u16 c) { for (int j = -r; j <= r; j++) for (int i = -r; i <= r; i++) if (i * i + j * j <= r * r + r / 2) px(cx + i, cy + j, c); }
+static void disc(int cx, int cy, int r, u16 c) { int rr = r * r + r / 2, w = 0; if (cx + r < 0 || cx - r > 255 || cy + r < 0 || cy - r > 191) return; for (int j = -r; j <= 0; j++) { while ((w + 1) * (w + 1) + j * j <= rr) w++; rect(cx - w, cy + j, 2 * w + 1, 1, c); if (j) rect(cx - w, cy - j, 2 * w + 1, 1, c); } }   // one span per row (same pixels as the old per-pixel test), off-screen discs cost nothing
 static void ring(int cx, int cy, int r, u16 c) { for (int a = 0; a < 64; a++) px(cx + ((cosLerp(a * 512) * r) >> 12), cy + ((sinLerp(a * 512) * r) >> 12), c); }
 static u16 mix(u16 a, u16 b, int t, int n) { int r = ((a & 31) * (n - t) + (b & 31) * t) / n, g = (((a >> 5) & 31) * (n - t) + ((b >> 5) & 31) * t) / n, bl = (((a >> 10) & 31) * (n - t) + ((b >> 10) & 31) * t) / n; return RGB(r, g, bl); }
 static void grad(int y0, int y1, u16 ca, u16 cb) { for (int y = y0; y < y1; y++) { u16 c = mix(ca, cb, y - y0, y1 - y0); u32 w = (u32)c | ((u32)c << 16); u32 *row = (u32 *)&fb[y * 256]; for (int x = 0; x < 128; x++) row[x] = w; } }   // 32-bit stores: half the writes of the old per-pixel loop
@@ -61,10 +62,15 @@ static int rd16(const u8 *p) { return p[0] | p[1] << 8; } static u32 rd32(const 
 #define PERSON(i) ((const char *)(D + 48 + nst * 92 + nst * 6 * 24 + nst * 9 * 16 + nst * 2 * 40 + (i) * 14))
 #define ENDING(i) ((const char *)(D + 48 + nst * 92 + nst * 6 * 24 + nst * 9 * 16 + nst * 2 * 40 + 12 * 14 + (i) * 24))
 static int cell_on;    // set by load_data when the block carries Stage I instead of the 12 eras
+static int cell_avail; // the block carries a CELL section at all (Stage I exists to return to)
+static int spore_on;   // set when the block carries the evolution stages (SPOR) instead
+static int spore_ready; // SPOR is present too, so a cleared Stage I can evolve into it
 static CellConfig ccfg;
+static SporeWorld sworld;
+static char csave[128]; static int csaveok, chavesave;   // shared by Stage I (.sav) and Stages II-V (.sp2)
 static int load_data(void)
 {
-    const NrgHeader *h = (const NrgHeader *)nr_gamedata; int gs = 0, cell = 0;
+    const NrgHeader *h = (const NrgHeader *)nr_gamedata; int gs = 0, cell = 0, sp = 0;
     strcpy(gtitle, "COSMOS KEEPER"); cellcamp_init();
     if (!h->used) return 0;
     for (unsigned i = 0; i < h->count; i++)
@@ -78,11 +84,18 @@ static int load_data(void)
         if (!memcmp(h->sec[i].id, "CLVL", 4)) { cellcamp_unpack(nr_gamedata + h->sec[i].off, (int)h->sec[i].size); }
         if (!memcmp(h->sec[i].id, "CELL", 4))
             cell = cell_unpack(&ccfg, nr_gamedata + h->sec[i].off, (int)h->sec[i].size) == CELL_OK;
+        if (!memcmp(h->sec[i].id, "SPOR", 4))
+            sp = spore_unpack(&sworld, nr_gamedata + h->sec[i].off, (int)h->sec[i].size) == SPORE_OK;
     }
     // Stage I is its own campaign build: a block with CELL and no GSDT boots into the tide pool. A ROM that
     // still carries the 12 eras keeps them untouched (the campaign is added beside the old mode, never over it).
-    cell_on = cell && !gs;
-    return gs || cell_on;
+    cell_avail = cell && !gs;
+    cell_on = cell_avail;
+    // Stages II-V are their own build too: a block with SPOR and no GSDT/CELL opens on the creature map.
+    // A block with CELL and SPOR plays Stage I first, then hands the cleared cell to Stage II.
+    spore_ready = sp && !gs;
+    spore_on = spore_ready && !cell_on;
+    return gs || cell_on || spore_on;
 }
 
 // ---------------------------------------------------------------- state
@@ -129,6 +142,8 @@ static int button(int x, int y, int w, int h, const char *lab, int on, int repea
 }
 
 
+// ---------------------------------------------------------------- Stages II-V: the evolution campaign (sporegame.h, rules in spore.c)
+#include "sporegame.h"
 // ---------------------------------------------------------------- Stage I: CELL campaign (cellgame.h, data in cellcamp.h)
 #include "cellgame.h"
 volatile int cdbg_loops;     // main-loop counter, read by the emulator test bot to measure the real frame rate
@@ -163,9 +178,10 @@ static void creature(int x, int y)
 }
 static void draw_top(void)
 {
-    fb = topb; if (scr == S_TITLE) { memcpy(topb, splash_bin, sizeof topb); return; }
+    fb = ctopvram ? topv : topb; if (scr == S_TITLE) { memcpy(topb, splash_bin, sizeof topb); return; }
     if (scr == S_NODATA) { grad(0, 192, C_BG, C_BG); return; }
     if (cell_on && scr == S_PLAY) { cell_draw_top(); return; }
+    if (spore_on && scr == S_PLAY) { spore_draw_top(); return; }
     if (scr == S_END) { grad(0, 192, RGB(2, 0, 8), RGB(14, 6, 20)); for (int i = 0; i < 50; i++) px((i * 97) % 256, (i * 61 + frames / 5) % 192, C_WHITE); textc(128, 40, "THE UNIVERSE ENDS", C_GOLD); textc(128, 70, "YOU WERE", C_WHITE); textc(128, 86, ENDING(endtier), C_ACC); return; }
     grad(0, 192, SKYA(st), SKYB(st)); for (int i = 0; i < 40; i++) px((i * 71 + st * 13) % 256, (i * 47) % 100, mix(SKYB(st), C_WHITE, 1 + (i + (int)(frames >> 4)) % 3, 4));
     art(st, (int)frames);
@@ -220,14 +236,25 @@ static void bottom_time(void)
 }
 static void bottom_play(void)
 {
+    if (cell_on && !spore_on) { cell_bottom(); return; }   // draws its own background (the sea, in the pool)
     grad(0, 192, C_BG, RGB(4, 3, 10));
-    if (cell_on) { cell_bottom(); return; }
+    if (spore_on) { spore_bottom(); return; }
     tabs();
     switch (tab) { case T_TAP: bottom_tap(); break; case T_UP: bottom_up(); break; case T_EVO: bottom_evo(); break; case T_PPL: bottom_ppl(); break; default: bottom_time(); }
 }
 static void bottom_title(void)
 {
     grad(0, 192, C_BG, C_BG); textc(128, 50, gtitle, C_GOLD);
+    if (spore_on)
+    {
+        textc(128, 72, "FIVE STAGES, ONE LIFELINE", C_ACC);
+        textc(128, 86, "CREATURE TO SPACE", C_WHITE);
+        textc(128, 100, "TALK, TRUST, TRAVEL", C_GREY);
+        if (spore_havesave && button(56, 112, 144, 28, "CONTINUE", 0, 0)) scr = S_PLAY;
+        if (button(56, spore_havesave ? 146 : 120, 144, spore_havesave ? 24 : 30, "NEW GAME", 0, 0)) { spore_new(); scr = S_PLAY; }
+        if (cell_avail && spore_havesave && button(56, 174, 144, 16, "BACK TO STAGE I", 0, 0)) { spore_on = 0; cell_on = 1; scr = S_TITLE; }
+        return;
+    }
     if (cell_on) { textc(128, 72, "FIVE STAGES BESIDE THE AGES", C_ACC); textc(128, 86, "STAGE I: CELL", C_WHITE); textc(128, 100, "SIX LEVELS. ONE LEVIATHAN.", C_GREY); }
     else { textc(128, 70, "KEEP THE UNIVERSE", C_WHITE); textc(128, 82, "FROM THE BIG BANG", C_WHITE); textc(128, 94, "TO THE SINGULARITY", C_WHITE); }
     if (cell_on)
@@ -235,6 +262,8 @@ static void bottom_title(void)
         int cont = chavesave && clevel < NLEV;
         if (cont && button(56, 112, 144, 28, "CONTINUE", 0, 0)) { cell_campaign_continue(); scr = S_PLAY; }
         if (button(56, cont ? 146 : 120, 144, cont ? 24 : 30, "NEW GAME", 0, 0)) { cell_campaign_new(); scr = S_PLAY; }
+        // A finished cell keeps its creature: offer the stage it evolved into after a reboot.
+        if (spore_ready && spore_havesave && button(56, 168, 144, 18, "STAGE II: EVOLUTION", 0, 0)) spore_resume();
         return;
     }
     if (button(56, 120, 144, 30, "BEGIN", 0, 0)) { new_game(); scr = S_PLAY; }
@@ -263,6 +292,7 @@ int main(int argc, char **argv)
     cell_path(argc, argv); csaveok = csave[0] && fatInitDefault();    // <rom>.sav next to the ROM
     if (!load_data()) scr = S_NODATA;
     if (cell_on) { cell_build_default(&ccfg.build); cell_load(); cell_apply(); }
+    if (spore_ready) spore_load();
     for (;;)
     {
         snd_input(); scanKeys(); int kh = keysHeld(), kd = keysDown(); touchPosition t; touchRead(&t);
@@ -270,16 +300,23 @@ int main(int argc, char **argv)
         ckd = kd; ckh = kh; cdbg_loops++;
         if (scr == S_TITLE && (kd & (KEY_A | KEY_START)))
         {
-            if (cell_on) { if (chavesave && clevel < NLEV) cell_campaign_continue(); else cell_campaign_new(); }
+            if (spore_on) { if (!spore_havesave) spore_new(); }
+            else if (cell_on) { if (chavesave && clevel < NLEV) cell_campaign_continue(); else cell_campaign_new(); }
             else new_game();
             scr = S_PLAY; kd = 0; ckd = 0;
         }
-        if (scr == S_PLAY) { if (cell_on) cell_tick(tx_, ty_, pheld, (kh & (KEY_B | KEY_Y)) ? 1 : 0); else tick(); }
-        draw_top(); fb = botb;
+        if (spore_on && scr == S_PLAY && (kd & KEY_START)) { spore_save(); scr = S_TITLE; }
+        if (scr == S_PLAY) { if (spore_on) spore_tick(tx_, ty_, pdown); else if (cell_on) cell_tick(tx_, ty_, pheld, (kh & (KEY_B | KEY_Y)) ? 1 : 0); else tick(); }
+        // Stage I's open sea is drawn on the touch screen every frame; the top screen (numbers + sonar) only every third frame.
+        int ocean = cell_on && !spore_on && scr == S_PLAY && cmode == CM_POOL && ccfg.mode != CELL_MODE_HUMANOID;
+        // In the sea the top HUD is drawn a slice per frame straight into VRAM, so only the bottom screen pays for a 98 KB copy.
+        int topdraw = !ocean;
+        ctopvram = ocean; chud_phase = cframes % 3; draw_top(); ctopvram = 0;
+        fb = botb;
         // The bottom screen of the pool is mostly bars and text: repaint it only when a number or the message changed (and on every touch edge so a
         // button press is never missed) and skip its 98 KB copy otherwise. That is what gets the pool from 30 to 60 fps.
         int redraw = 1;
-        if (cell_on && scr == S_PLAY && cmode == CM_POOL)
+        if (cell_on && scr == S_PLAY && cmode == CM_POOL && !ocean)
         {
             static int lastsig = -1; static char lastmsg[32];
             int sig = cmut * 7 + chp * 131 + (cen / 250) * 977 + (cmsgt > 0) * 5 + (ccd > 0) * 3 + clevel * 17 + cst.parts;
@@ -288,6 +325,6 @@ int main(int argc, char **argv)
         }
         if (redraw) switch (scr) { case S_TITLE: bottom_title(); break; case S_PLAY: bottom_play(); break; case S_END: bottom_end(); break; default: bottom_nodata(); }
         if (msgt) msgt--;
-        swiWaitForVBlank(); DC_FlushRange(topb, sizeof topb); dmaCopy(topb, topv, sizeof topb); if (redraw) { DC_FlushRange(botb, sizeof botb); dmaCopy(botb, botv, sizeof botb); }
+        swiWaitForVBlank(); if (topdraw) { DC_FlushRange(topb, sizeof topb); dmaCopy(topb, topv, sizeof topb); } if (redraw) { DC_FlushRange(botb, sizeof botb); dmaCopy(botb, botv, sizeof botb); }
     }
 }

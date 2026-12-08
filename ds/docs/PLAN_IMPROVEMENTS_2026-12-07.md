@@ -12,6 +12,11 @@ Basis: `docs/ENGINE_INVENTORY.md`, the three handoffs, `STATUS_AND_REMAINING.md`
 - **Skate DS + N64 (Tony Soprano Pro Skater).** Enlarged levels were walled off by a fixed +-15 m clamp (DS); N64 had no real vert. Now: arena-sized clamp, vert launch/hang/apex/drop-in on DS (verified: Bada Bing Z-31, 3.6 m air, kickflip+indy) and ported to N64 (verified: lip, ~5 m, kickflip, 250/630 pts). Left: grind-from-the-lip and revert on N64; N64 camera hugs the wall during vert.
 - **Get Away Drivers (Cruise 64 engine).** Solid cliffs and sea edge fall/respawn verified headless on the merged artifact. Left: respawn spot after a sea fall looks close to the water edge; tune; add roadside art and car meshes (still boxy).
 
+- **Cosmos Keeper Stage I.** Rebuilt as an open sea on the touch screen (tap to swim, 16-screen world, camera, sonar, meat/diet, part shards, outgrown hunters become food); the ROM now carries Stages II-V too. Bot cleared the campaign in DeSmuME. Left: hardware, humanoid mode layout, studio preview.
+- **Moonlight Holler DS / ICW cameras.** Follow cameras (Moonlight swings behind and pulls in before walls; ICW rooms follow 100%). Left: Moonlight camera not yet seen in real play (the naming-screen taps did not register in the headless run).
+- **N64 crashes on the RG DS Plus.** Bmac, Get Away Drivers, Richmond 64 and Squared Circle Icons crashed on the ARM64 dynarec (no LWU). Fixed with the assembler wrapper and 16-byte float types; checked on an ARM64 build of the stock core under qemu. Left: the handheld itself.
+- **Convenience Store 64.** Cars are solid on foot. It already has traffic, carjacking, cops and wanted stars; left: more GTA feel by playtest.
+
 ## 2. N64 engines
 | Game / engine | Next improvements |
 |---|---|

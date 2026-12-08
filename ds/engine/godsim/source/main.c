@@ -30,14 +30,14 @@ extern const unsigned char nr_gamedata[];
 #define C_GREY RGB(15, 15, 19)
 #define C_RED RGB(30, 6, 6)
 #define C_GRN RGB(8, 28, 12)
-static u16 topb[256 * 192], botb[256 * 192]; static u16 *topv, *botv, *fb;
+static u16 topb[256 * 192], botb[256 * 192]; static u16 *topv, *botv, *fb; static int ctopvram;
 static inline void px(int x, int y, u16 c) { if ((unsigned)x < 256 && (unsigned)y < 192) fb[y * 256 + x] = c; }
-static void rect(int x, int y, int w, int h, u16 c) { if (w < 0) { x += w; w = -w; } if (h < 0) { y += h; h = -h; } if (x < 0) { w += x; x = 0; } if (y < 0) { h += y; y = 0; } if (x + w > 256) w = 256 - x; if (y + h > 192) h = 192 - y; for (int j = y; j < y + h; j++) { u16 *d = &fb[j * 256 + x]; for (int i = 0; i < w; i++) d[i] = c; } }   // clipped once, then straight row writes
+static void rect(int x, int y, int w, int h, u16 c) { if (w < 0) { x += w; w = -w; } if (h < 0) { y += h; h = -h; } if (x < 0) { w += x; x = 0; } if (y < 0) { h += y; y = 0; } if (x + w > 256) w = 256 - x; if (y + h > 192) h = 192 - y; if (w <= 0 || h <= 0) return; u32 cw = (u32)c | ((u32)c << 16); for (int j = y; j < y + h; j++) { u16 *d = &fb[j * 256 + x]; int n = w; if ((uintptr_t)d & 2) { *d++ = c; n--; } u32 *q = (u32 *)d; for (int i = 0; i < (n >> 1); i++) q[i] = cw; if (n & 1) d[n - 1] = c; } }   // clipped once, then 32-bit row writes
 static void frame(int x, int y, int w, int h, u16 c) { for (int i = x; i < x + w; i++) { px(i, y, c); px(i, y + h - 1, c); } for (int j = y; j < y + h; j++) { px(x, j, c); px(x + w - 1, j, c); } }
 static void glyph(int x, int y, int ch, u16 c) { if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch <= 32 || ch > 127) return; const u8 *g = font_bin + (ch - 32) * 64; if (x >= 0 && x <= 248 && y >= 0 && y <= 184) { u16 *d = &fb[y * 256 + x]; for (int j = 0; j < 8; j++, d += 256) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) d[i] = c; return; } for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) px(x + i, y + j, c); }
 static void text(int x, int y, const char *s, u16 c) { for (; *s; s++, x += 8) glyph(x, y, *s, c); }
 static void textc(int cx, int y, const char *s, u16 c) { text(cx - (int)strlen(s) * 4, y, s, c); }
-static void disc(int cx, int cy, int r, u16 c) { for (int j = -r; j <= r; j++) for (int i = -r; i <= r; i++) if (i * i + j * j <= r * r + r / 2) px(cx + i, cy + j, c); }
+static void disc(int cx, int cy, int r, u16 c) { int rr = r * r + r / 2, w = 0; if (cx + r < 0 || cx - r > 255 || cy + r < 0 || cy - r > 191) return; for (int j = -r; j <= 0; j++) { while ((w + 1) * (w + 1) + j * j <= rr) w++; rect(cx - w, cy + j, 2 * w + 1, 1, c); if (j) rect(cx - w, cy - j, 2 * w + 1, 1, c); } }   // one span per row (same pixels as the old per-pixel test), off-screen discs cost nothing
 static void ring(int cx, int cy, int r, u16 c) { for (int a = 0; a < 64; a++) px(cx + ((cosLerp(a * 512) * r) >> 12), cy + ((sinLerp(a * 512) * r) >> 12), c); }
 static u16 mix(u16 a, u16 b, int t, int n) { int r = ((a & 31) * (n - t) + (b & 31) * t) / n, g = (((a >> 5) & 31) * (n - t) + ((b >> 5) & 31) * t) / n, bl = (((a >> 10) & 31) * (n - t) + ((b >> 10) & 31) * t) / n; return RGB(r, g, bl); }
 static void grad(int y0, int y1, u16 ca, u16 cb) { for (int y = y0; y < y1; y++) { u16 c = mix(ca, cb, y - y0, y1 - y0); u32 w = (u32)c | ((u32)c << 16); u32 *row = (u32 *)&fb[y * 256]; for (int x = 0; x < 128; x++) row[x] = w; } }   // 32-bit stores: half the writes of the old per-pixel loop
@@ -178,7 +178,7 @@ static void creature(int x, int y)
 }
 static void draw_top(void)
 {
-    fb = topb; if (scr == S_TITLE) { memcpy(topb, splash_bin, sizeof topb); return; }
+    fb = ctopvram ? topv : topb; if (scr == S_TITLE) { memcpy(topb, splash_bin, sizeof topb); return; }
     if (scr == S_NODATA) { grad(0, 192, C_BG, C_BG); return; }
     if (cell_on && scr == S_PLAY) { cell_draw_top(); return; }
     if (spore_on && scr == S_PLAY) { spore_draw_top(); return; }
@@ -236,9 +236,9 @@ static void bottom_time(void)
 }
 static void bottom_play(void)
 {
+    if (cell_on && !spore_on) { cell_bottom(); return; }   // draws its own background (the sea, in the pool)
     grad(0, 192, C_BG, RGB(4, 3, 10));
     if (spore_on) { spore_bottom(); return; }
-    if (cell_on) { cell_bottom(); return; }
     tabs();
     switch (tab) { case T_TAP: bottom_tap(); break; case T_UP: bottom_up(); break; case T_EVO: bottom_evo(); break; case T_PPL: bottom_ppl(); break; default: bottom_time(); }
 }
@@ -307,11 +307,16 @@ int main(int argc, char **argv)
         }
         if (spore_on && scr == S_PLAY && (kd & KEY_START)) { spore_save(); scr = S_TITLE; }
         if (scr == S_PLAY) { if (spore_on) spore_tick(tx_, ty_, pdown); else if (cell_on) cell_tick(tx_, ty_, pheld, (kh & (KEY_B | KEY_Y)) ? 1 : 0); else tick(); }
-        draw_top(); fb = botb;
+        // Stage I's open sea is drawn on the touch screen every frame; the top screen (numbers + sonar) only every third frame.
+        int ocean = cell_on && !spore_on && scr == S_PLAY && cmode == CM_POOL && ccfg.mode != CELL_MODE_HUMANOID;
+        // In the sea the top HUD is drawn a slice per frame straight into VRAM, so only the bottom screen pays for a 98 KB copy.
+        int topdraw = !ocean;
+        ctopvram = ocean; chud_phase = cframes % 3; draw_top(); ctopvram = 0;
+        fb = botb;
         // The bottom screen of the pool is mostly bars and text: repaint it only when a number or the message changed (and on every touch edge so a
         // button press is never missed) and skip its 98 KB copy otherwise. That is what gets the pool from 30 to 60 fps.
         int redraw = 1;
-        if (cell_on && scr == S_PLAY && cmode == CM_POOL)
+        if (cell_on && scr == S_PLAY && cmode == CM_POOL && !ocean)
         {
             static int lastsig = -1; static char lastmsg[32];
             int sig = cmut * 7 + chp * 131 + (cen / 250) * 977 + (cmsgt > 0) * 5 + (ccd > 0) * 3 + clevel * 17 + cst.parts;
@@ -320,6 +325,6 @@ int main(int argc, char **argv)
         }
         if (redraw) switch (scr) { case S_TITLE: bottom_title(); break; case S_PLAY: bottom_play(); break; case S_END: bottom_end(); break; default: bottom_nodata(); }
         if (msgt) msgt--;
-        swiWaitForVBlank(); DC_FlushRange(topb, sizeof topb); dmaCopy(topb, topv, sizeof topb); if (redraw) { DC_FlushRange(botb, sizeof botb); dmaCopy(botb, botv, sizeof botb); }
+        swiWaitForVBlank(); if (topdraw) { DC_FlushRange(topb, sizeof topb); dmaCopy(topb, topv, sizeof topb); } if (redraw) { DC_FlushRange(botb, sizeof botb); dmaCopy(botb, botv, sizeof botb); }
     }
 }

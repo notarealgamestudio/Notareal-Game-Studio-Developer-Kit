@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real-emulator bot for Stage I. Reads game RAM (by nm symbol), steers with emulated stylus taps, presses A on cards,
+"""Real-emulator bot for Stage I (the open sea: taps the touch screen at world target - camera). Reads game RAM (by nm symbol), steers with emulated stylus taps, presses A on cards,
 builds the cell in the workshop by tapping buttons. usage: cellbot.py rom elf cycles [shots] [--nofight] [--weak]"""
 import os, sys, struct, subprocess
 os.environ.setdefault('SDL_VIDEODRIVER','dummy'); os.environ.setdefault('SDL_AUDIODRIVER','dummy')
@@ -20,8 +20,8 @@ def flee_point(px, py, threats):
     global FP
     if FP[0] and f_now[0] - FP[1] < 90 and abs(FP[0][0]-px)+abs(FP[0][1]-py) > 14: return FP[0]
     best, bs = (px, py), -1e9
-    for gx in range(24, 240, 24):
-        for gy in range(44, 160, 20):
+    for gx in range(24, 1000, 40):
+        for gy in range(24, 744, 40):
             s = min(abs(gx-t['x'])+abs(gy-t['y']) for t in threats) - 0.35*(abs(gx-px)+abs(gy-py))
             if s > bs: bs, best = s, (gx, gy)
     FP[0], FP[1] = best, f_now[0]
@@ -31,7 +31,7 @@ def objs(n, cnt):
     for i in range(cnt):
         x, y, vx, vy, r, hp, mhp, cd, on, rt, fl, kind = struct.unpack_from('<12i', raw, i*48); out.append(dict(x=x,y=y,r=r,hp=hp,on=on))
     return out
-VENTS = {4: [(40,70),(120,120),(200,80),(120,150)], 5: [(70,80),(190,140)]}
+VENTS = {4: [(160,280),(480,480),(800,320),(480,600)], 5: [(280,320),(760,560)]}   # cellcamp.h positions x4 (the sea is 1024x768)
 WANT = [3, 4, 8, 9, 6, 5]      # jaw shell toxin shock eyespot spikes
 UNL = [0,0,0,0,1,2,1,2,3,4,0]
 have = {0, 2}                  # default build: flagellum, filter
@@ -57,7 +57,15 @@ for f in range(cycles):
         for _ in range(6): emu.cycle(with_joystick=False)
         emu.screenshot().convert('RGB').save(f'/tmp/mode{mode}.png')
     if mode == 4:
-        print('ENDING reached at cycle', f, 'dna', rd('cdna'), 'deaths', rd('cdeaths')); break
+        print('ENDING reached at cycle', f, 'dna', rd('cdna'), 'deaths', rd('cdeaths'))
+        if '--stage2' in sys.argv:   # tap CONTINUE: STAGE II and show what boots
+            for _ in range(30): emu.cycle(with_joystick=False)
+            tap(128, 129)
+            for _ in range(6): emu.cycle(with_joystick=False)
+            rel()
+            for _ in range(240): emu.cycle(with_joystick=False)
+            emu.screenshot().convert('RGB').save('/tmp/stage2.png'); print('stage II screenshot /tmp/stage2.png, spore_on', rd('spore_on'))
+        break
     # key A pulse for cards/results
     if keyhold: keyhold -= 1; 
     if keyhold == 0: key(Keys.KEY_A, False)
@@ -90,40 +98,46 @@ for f in range(cycles):
     px, py = rd('cpx'), rd('cpy')
     if rd('ct') in range(300, 304) and lev not in SHOT: SHOT.add(lev); emu.screenshot().convert('RGB').save(f'/tmp/lv{lev}.png')
     nplant, nprey, npred = rd('cnplant'), rd('cnprey'), rd('cnpred')
-    plants = [o for o in objs('cplant', 24)[:nplant] if o['on']]
-    prey = [o for o in objs('cprey', 8)[:nprey] if o['on']]
-    preds = [o for o in objs('cpred', 8)[:npred] if o['on']]
+    plants = [o for o in objs('cplant', 64)[:nplant] if o['on']]
+    prey = [o for o in objs('cprey', 24)[:nprey] if o['on']]
+    preds = [o for o in objs('cpred', 12)[:npred] if o['on']]
+    meat = [o for o in objs('cmeat', 24) if o['on']] if 3 in have else []
+    toks = [o for o in objs('ctok', 3) if o['on']]
+    camx, camy = rd('camx'), rd('camy')
     d = lambda o: abs(o['x']-px) + abs(o['y']-py)
     vents = VENTS.get(lev, [])
-    safe = lambda o: all((o['x']-vx)**2 + (o['y']-vy)**2 > 22*22 for vx, vy in vents)
+    safe = lambda o: all((o['x']-vx)**2 + (o['y']-vy)**2 > 34*34 for vx, vy in vents)
     tx, ty = px, py; fire = False
     threats = sorted(preds, key=d)
     boss = [o for o in preds if o['r'] >= 18]
     near = threats[0] if threats else None
     if lev == 5 and boss and not WEAK:
         b = boss[0]; db = d(b)
-        if db < 30 and (f // 2) % 140 < 90:   # kite: run when it is close
-            tx, ty = flee_point(px, py, boss); fire = db < 36
-        elif db < 60: tx, ty = b['x'], b['y']; fire = db < 54
+        if db < 34 and (f // 2) % 140 < 90:   # kite: run when it is close
+            tx, ty = flee_point(px, py, boss); fire = db < 60
+        elif db < 90: tx, ty = b['x'], b['y']; fire = db < 80
         else: tx, ty = b['x'], b['y']
-        if db < 40: fire = True
+        if db < 56: fire = True
     else:
-        if near and d(near) < 34 and not WEAK and (8 in have or 9 in have):
+        if near and d(near) < 50 and not WEAK and (8 in have or 9 in have):
             fire = True
             if d(near) < 22: tx, ty = flee_point(px, py, threats)
             else: tx, ty = near['x'], near['y']
-        elif near and d(near) < (20 if lev == 0 else 70):
+        elif near and d(near) < (24 if lev == 0 else 80):
             tx, ty = flee_point(px, py, threats)
         else:
-            cand = [o for o in prey if d(o) < 70 and safe(o)] if 3 in have else []
+            cand = [o for o in prey if d(o) < 90 and safe(o)] if 3 in have else []
+            tk = [o for o in toks if d(o) < 360]
             tgt = min(cand, key=d) if cand else None
             if tgt is None:
-                c2 = [o for o in plants if safe(o) and all(abs(o['x']-t['x'])+abs(o['y']-t['y']) > 60 for t in preds)] or [o for o in plants if safe(o)] or plants
+                food = plants + meat
+                c2 = [o for o in food if safe(o) and all(abs(o['x']-t['x'])+abs(o['y']-t['y']) > 80 for t in preds)] or [o for o in food if safe(o)] or food
                 tgt = min(c2, key=d) if c2 else None
+            if tk and (tgt is None or d(min(tk, key=d)) < 200): tgt = min(tk, key=d)
             if tgt: tx, ty = tgt['x'], tgt['y']; fire = bool(cand)
             # vent escape
     if os.environ.get('DBG') and f % 100 == 0: print('  dbg', f, 'hp', hp, 'cen', rd('cen') if 'cen' in sym else '', 'mut', mut, 'pos', px, py, 'preds', [(o['x'],o['y'],d(o)) for o in preds], 'nplants', len(plants), 'tgt', (tx,ty))
-    tx = max(4, min(251, tx)); ty = max(34, min(160, ty))
-    tap(tx, ty); touching = True
+    sx = max(4, min(251, tx - camx)); sy = max(12, min(160, ty - camy))
+    tap(sx, sy); touching = True
     key(Keys.KEY_B, fire)
 print('final: mode', rd('cmode'), 'level', rd('clevel'), 'dna', rd('cdna'), 'deaths', rd('cdeaths'), 'cycles', f)

@@ -52,6 +52,28 @@ Host-tested: `tests/test_cell_c.c` (60 checks, includes the position round trip 
 - Losing, TRY AGAIN, locked parts, kelp hiding, vents, currents and the boss were all seen in screenshots/RAM traces.
 - NOT verified: real DS hardware, saving to an SD card (no FAT in the emulator), feel/difficulty with a human player, sound balance.
 
+## 2026-12-07: the open sea (made to play like Spore's cell stage)
+Steve's report: the cell stage was one small square on the wrong screen. Now:
+- **The pool is on the touch screen.** Tap anywhere in the water and the cell swims to that spot and keeps going until it gets there
+  (hold to steer continuously; the D-pad also steers). EDIT (bottom left) opens the workshop; STING (bottom right) appears once the cell has
+  toxin or shock (B / Y also fire). Thin bars along the top of the touch screen: health, food, mutations (or the Leviathan's health).
+- **A vast ocean.** Each level is a 1024 x 768 sea (16 screens) with a camera that keeps the cell centred and dark rock at the edges.
+  The level table still uses one-screen numbers; the engine scales vent and kelp positions x4 and puts 4x the algae, 3x the drifters and
+  2x the hunters in it. Three depth layers: giant silhouettes drifting in the dark below (a third of your speed), specks, plankton.
+- **The top screen** is the HUD plus a sonar map of the whole sea. It only shows what is inside your sense range (eyes and antennae widen
+  it); the Leviathan, vents, kelp and part shards always show.
+- **Spore rules:** a filter mouth eats algae, a jaw eats meat (a mixed mouth eats both); every dead cell breaks into meat chunks that drift
+  and rot; a jaw bites what it swims into; hunters come in sizes, and the ones you have outgrown turn pale, flee, and become food;
+  glowing meteor shards unlock a workshop part early (they come back each level until the part opens by level).
+- Food drain is half the old rate because food is spread over sixteen screens (the bot starved at the old rate).
+- Speed: 60 fps in DeSmuME. The top HUD is drawn in three slices on three frames straight into VRAM (no 98 KB copy), and `rect()` uses
+  32-bit stores. A bug from that change (an empty clipped span still wrote one pixel past the buffer and corrupted `clevel`) was caught by the
+  bot and fixed: `rect()` returns when the clipped width or height is 0.
+- **The shipped ROM now holds all five stages** (CELL + SPOR sections in one data block; `tools/build_cosmos_keeper.js`). The earlier zip's
+  README said the later stages were in the ROM; that was wrong (it was CELL only). Clearing Stage I offers CONTINUE: STAGE II.
+- Tested: `tools/cellbot.py` (now taps world target minus camera) cleared all six levels in DeSmuME; `tests/test_cosmos_ocean.js` (12).
+  Not tested: real hardware, the humanoid mode (still the old screen layout), the studio's in-browser Stage I preview (still the one-screen pool).
+
 ## Problems hit (for Joy)
 - Frame rate: the first build ran 20-30 fps in DeSmuME. Cause: full repaint of both 256x192 screens plus two 98 KB DMA copies per frame.
   Fix: 32-bit stores in `grad()`, clipped `rect()` and `glyph()` fast paths, and the pool's bottom screen only repaints when a number or

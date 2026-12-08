@@ -1,0 +1,22 @@
+/* Cosmos Keeper Stage I is an open sea on the touch screen (Spore's cell stage), and the shipped ROM carries all five stages. */
+const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+let pass = 0, fail = 0; const ck = (n, c) => { if (c) pass++; else { fail++; console.log('FAIL', n); } };
+const src = fs.readFileSync(path.join(root, 'engine/godsim/source/cellgame.h'), 'utf8'), main = fs.readFileSync(path.join(root, 'engine/godsim/source/main.c'), 'utf8');
+const cw = +(/#define CW (\d+)/.exec(src) || [])[1], ch = +(/#define CH (\d+)/.exec(src) || [])[1];
+ck('the sea is many screens wide', cw >= 256 * 3 && ch >= 192 * 3);
+ck('the sea is drawn on the touch screen', /static void cell_bottom\(void\)\s*\{\s*if \(cmode == CM_POOL && ccfg\.mode != CELL_MODE_HUMANOID\) \{ cell_draw_ocean\(\); return; \}/.test(src));
+ck('the top screen shows the HUD and sonar', /cell_draw_hud\(\);/.test(src) && /static void cell_draw_hud/.test(src));
+ck('a tap sets a world target (camera + touch)', /ctgx = camx \+ tx; ctgy = camy \+ ty; cgoing = 1;/.test(src));
+ck('the camera follows the cell', /static void ccam_update/.test(src) && /camx = cpx - 128/.test(src));
+ck('dead cells drop meat chunks', /cdrop_meat\(/.test(src));
+ck('part shards unlock parts', /ctokbits \|= 1 << ctok\[i\]\.kind/.test(src) && /ctokbits >> i/.test(src));
+ck('outgrown hunters become food', /small = !boss && p->r < myr/.test(src));
+ck('diet decides what can be eaten', /diet == CELL_DIET_MEAT/.test(src) && /diet == CELL_DIET_PLANT/.test(src));
+ck('the sea HUD is drawn in slices straight to VRAM (no top copy)', /int topdraw = !ocean;/.test(main) && /ctopvram = ocean; chud_phase = cframes % 3;/.test(main));
+const B = require(path.join(root, 'tools/build_cosmos_keeper.js'));
+const blk = B.joinBlock([{ id: 'CELL', bytes: new Uint8Array(48).fill(1) }, { id: 'SPOR', bytes: new Uint8Array(100).fill(2) }]);
+ck('joined block has both sections', B.sectionOf(blk, 'CELL').length === 48 && B.sectionOf(blk, 'SPOR').length === 100 && B.sectionOf(blk, 'SPOR')[0] === 2);
+const rom = fs.readFileSync(path.join(root, 'artifacts/cosmos_keeper_stage1/cosmos_keeper_stage1.nds')), at = rom.indexOf('NRGDATA1');
+const ids = []; for (let i = 0; i < rom.readUInt32LE(at + 16); i++) ids.push(rom.slice(at + 20 + i * 12, at + 24 + i * 12).toString());
+ck('the shipped ROM carries Stage I and Stages II-V', ids.join() === 'CELL,SPOR');
+console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

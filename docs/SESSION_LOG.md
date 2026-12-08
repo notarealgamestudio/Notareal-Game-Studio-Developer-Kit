@@ -2,6 +2,12 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (afternoon, 16) — Claude — WP-7.4 HUD kit, WP-7.7 capture mode, WP-7.3 audio standard (first pieces)
+Files changed: `ds/engine/common/{nrhud.h,nrcapture.h}`, `ds/tests/{nrhud_test.c,nrcapture_test.c,test_nrhud.js,test_nrcapture.js}`, `ds/docs/{HUD_AND_CAPTURE.md,AUDIO_STANDARD.md}`, `ds/kit/nrknowledge.js`, `docs/plan/tasks.json`.
+Done: header-only HUD vocabulary and capture/attract-loop mode, both host-tested (10/10 and 8/8); audio standard written from the PSG findings.
+Not finished: none of it is wired into a game; no attract scripts recorded; no owner audio import; nothing seen on a device.
+Next task: wire HUD and capture into the showpiece engines, WP-7.1 shared front end.
+
 ## 2026-12-08 (afternoon, 15) — Claude — WP-7.2 wired into DS wrestling
 Files changed: `ds/engine/wrestling/source/match.c`, rebuilt `nr_wrestling.nds`, `docs/plan/tasks.json`.
 Done: landed strikes shake the camera in proportion to damage through nrfeel.h; the match runs in DeSmuME.

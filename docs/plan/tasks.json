@@ -850,10 +850,10 @@
       "done_when": "every scene of a showpiece game has music and the owner can import his own files; marked not heard by ear",
       "suggest": "either",
       "depends": [],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "First part: ds/docs/AUDIO_STANDARD.md (channels, PSG frequency rule, budget, how to verify without ears). Not done: music for every scene of a showpiece game, owner audio import."
     },
     {
       "id": "WP-7.4",
@@ -867,10 +867,10 @@
       "done_when": "no thick blocky lettering; same HUD layout vocabulary in all showpiece games",
       "suggest": "freebuff",
       "depends": [],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Header ds/engine/common/nrhud.h: HUD vocabulary (meter, timer, combo, banner) laid out in each console safe area, with the readability rules; host test passes 10/10 (ds/tests/test_nrhud.js). Doc ds/docs/HUD_AND_CAPTURE.md. Not wired into a game yet."
     },
     {
       "id": "WP-7.5",
@@ -918,10 +918,10 @@
       "done_when": "a showpiece game runs a 60 second attract loop with no debug text",
       "suggest": "either",
       "depends": [],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Header ds/engine/common/nrcapture.h: capture flag, debug overlays off, 60 s attract loop from a recorded input script, clean restart, real button press takes over; host test 8/8 (test_nrcapture.js). Not wired into a game yet; no scripts recorded."
     },
     {
       "id": "WP-7.8",

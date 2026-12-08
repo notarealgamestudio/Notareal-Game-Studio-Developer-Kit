@@ -189,3 +189,9 @@ New: kit/nrdialog.js (text script → binary), engine/common/nrdialog.h (runtime
 
 ## 2026-12-08 (afternoon, 22) — Claude — WP-5.3 HUD layout editor
 kit/nrhudlayout.js + nrhud.h hud_draw_layout + tools/build_hud.js + studio HUD panel; Moonlight Holler DS top bar now driven by hud/hud.json. tests/test_nrhudlayout.js 7 checks (C and editor preview agree). Limits: player name dropped from the Moonlight bar; only Moonlight uses it; not run on hardware.
+
+## ICW rom rebuild (Dec 8, 16:30)
+- ICW source used: /tmp/icwx/EARLY_GAMES/ICW_Indie_Promotion_DS/source (owner's Nov 23 zip; ds/icw_source is an old partial snapshot, do not build from it).
+- Build: cd rom && make -> icw.nds (arm7_minimal.elf must be copied into source/arm7).
+- Ported from the Dev Kit: wrestling follow camera + nrfeel shake (match.c); forgiving skate landing, damped grind, ramp vy clamp (house.c).
+- Owner's private repo may be newer than the zip; port into that if provided.

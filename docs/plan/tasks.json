@@ -290,10 +290,10 @@
    "depends": [
     "WP-1.1"
    ],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
+   "status": "done",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "ds/kit/nrchecklist.js + editor_checklist.js strip under the tabs (done / doing / not started / blocked / not on this console); tests test_checklist.js, checklist_e2e.py."
   },
   {
    "id": "WP-2.4",
@@ -461,10 +461,10 @@
    "depends": [
     "WP-1.1"
    ],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
+   "status": "done",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "ds/kit/nrmemory.js summary + notes, shown in the checklist panel, given to Joy chat, tools project_memory / project_note_add / project_note_remove; tests test_memory.js, checklist_e2e.py."
   },
   {
    "id": "WP-4.2",

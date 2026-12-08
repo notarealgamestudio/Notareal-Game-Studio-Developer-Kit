@@ -107,6 +107,17 @@
         return ok(`Prerendered the ${kind} at ${r.w}x${r.h} (${Math.round(r.png.length / 1024)} KB PNG).`, { w: r.w, h: r.h, kind, pngBase64: b64, dataUrl: 'data:image/png;base64,' + b64 });
     }, 'read');
 
+    const Mem = () => isNode ? require('./nrmemory.js') : root.NRMemory;
+    def('project_memory', 'Read the structured summary of the open game: engine, console, what it contains, 3D models, the checklist (done / next / blocked), known issues and the notes kept in the project. Read it before planning work.', {}, (a, c) => {
+        const P = c.P(); if (!P) return no('No game open.'); const m = Mem().summarize(P); return ok(Mem().text(P), m);
+    }, 'read');
+    def('project_note_add', 'Keep a short note in the project (a decision, a rule, something to remember). The person can read and remove notes in the studio.', { text: 'the note, up to 300 characters' }, (a, c) => {
+        const P = c.P(); if (!P) return no('No game open.'); try { const n = Mem().addNote(P, a.text); dirty(c); return ok('Noted (' + n + ' in this project).'); } catch (e) { return no(e.message); }
+    });
+    def('project_note_remove', 'Remove one of the project notes by its number (1 is the first).', { number: 'note number, starting at 1' }, (a, c) => {
+        const P = c.P(); if (!P) return no('No game open.'); try { const r = Mem().removeNote(P, (+a.number || 0) - 1); dirty(c); return ok('Removed the note: ' + r.text); } catch (e) { return no(e.message); }
+    });
+
     function fromBytes(u8) { if (isNode) return Buffer.from(u8).toString('base64'); let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
     A.ids = () => PUB.slice();
     if (typeof module !== 'undefined') module.exports = A; else root.NRKitAI = A;

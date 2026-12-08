@@ -166,6 +166,7 @@ function renderAll() {
     $('#title').textContent = P ? P.meta.title : 'Notareal Game Studio';
     $$('.tabbtn').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     const main = $('#main'); main.innerHTML = '';
+    try { if (typeof checklistRender === 'function') checklistRender(); } catch (e) { }
     if (!P) { main.append(welcome()); return; }
     const TABS = { logic: logicTab, kit: kitTab, mon: monTab, identity: identityTab, mhgb: mhgbTab, assets: assetsTab, paint: paintTab, sprite3d: sprite3dTab, level3d: level3dTab, level: levelTab, chars: charsTab, art: artTab, music: musicTab, sigil: sigilTab, bracelet: braceletTab, godsim: godsimTab, evolution: evolutionTab, berea: bereaTab, frontier: frontierTab, build: buildPanel, engines: enginesTab, sound: soundTab, touch: touchTab, world: worldTab, gfx: gfxTab, fight: fightTab, wrestling: wrestlingTab, cruise: cruiseTab, richmond: richmondTab, moonlight: moonlightTab, getaway: getawayTab, dsgame: dsgameTab, puzzle: puzzleTab, arcade: arcadeTab, presets: presetsTab, templates: templatesTab, builder: builderTab, fit: fitTab, story: storyTab, scenes: scenesTab, emu: emuTab, timeline: timelineTab, color: colorTab, recipes: recipesTab, about: aboutTab, advanced: advancedTab, settings: settingsTab, tech: techTab, fix: fixTab, lab: labTab };
     if (typeof TABS[tab] !== 'function') tab = 'level3d';

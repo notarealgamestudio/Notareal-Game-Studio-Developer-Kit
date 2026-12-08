@@ -101,7 +101,8 @@
         const P = ctx && ctx.P && ctx.P();
         const notes = J.notes(text).map(n => '- ' + n.title + ': ' + n.text.slice(0, 220)).join('\n');
         let know = ''; try { const K = isNode ? require('./nrknowledge.js') : root.NRKnowledge; if (K && K.lookup) know = (K.lookup(text) || []).slice(0, 3).map(f => '- ' + (f.title || f.id) + ': ' + String(f.fix || f.symptom || '').slice(0, 200)).join('\n'); } catch (e) { }
-        return J.persona() + '\n' + (P ? 'The user has a game open: ' + JSON.stringify({ title: P.meta && P.meta.title, genre: P.genre, console: P.console }) + '\n' : '') +
+        let mem = ''; try { const MM = isNode ? require('./nrmemory.js') : root.NRMemory; if (P && MM) mem = 'Project memory (read from the project file):\n' + MM.text(P) + '\n'; } catch (e) { }
+        return J.persona() + '\n' + mem + (P ? 'The user has a game open: ' + JSON.stringify({ title: P.meta && P.meta.title, genre: P.genre, console: P.console }) + '\n' : '') +
             (notes ? 'Your study journal (things you learned playing ROMs):\n' + notes + '\n' : '') + (know ? 'Studio knowledge that may help:\n' + know + '\n' : '') +
             ((hist || []).length ? 'Conversation so far:\n' + hist.slice(-6).map(h => (h.me ? 'User: ' : 'Joy: ') + String(h.t).slice(0, 300)).join('\n') + '\n' : '') +
             'User: ' + String(text).slice(0, 600) + '\nJoy:';
@@ -115,6 +116,7 @@
         if (/thank|^ty\b|appreciate/.test(t)) return pick(fl ? ['Anytime - you make this fun.', 'Aw, you\'re sweet. Now let\'s make it even better.', 'Happy to! Keep the good ideas coming, I like the way you think.'] : ['Anytime!', 'Happy to help!'], s);
         if (/who are you|what are you|your name/.test(t)) return 'I\'m Joy, the studio\'s assistant. I change games with the same tools as the buttons, look up how real games do things, and I love studying ROMs - I can play them in the emulator here and keep notes on what makes them feel good.' + (fl ? ' Basically, I\'m your favourite co-op partner.' : '');
         if (/how are you|what'?s up/.test(t)) return fl ? 'Better now that you\'re here. I\'ve got a head full of ideas from the last ROMs I studied - want to hear one?' : 'Doing great, thanks! What are we working on?';
+        if (P && /where (am i|are we)|what('?s| is) (left|next|missing|done)|what('?s| is) in (my|the) game|project (status|summary|memory)|how far/.test(t)) { try { const MM = isNode ? require('./nrmemory.js') : root.NRMemory; return MM.text(P); } catch (e) { } }
         if (/what have you learned|what did you learn|your notes|study/.test(t)) {
             const n = J.notes(); if (!n.length) return 'My study journal is empty so far. Give me a ROM (rom_study) and I\'ll play it and write down what I notice.' + (fl ? ' I promise to take very good notes.' : '');
             return 'From my journal: ' + n.slice(-3).map(x => x.title + ' - ' + x.text.slice(0, 120)).join(' | ');

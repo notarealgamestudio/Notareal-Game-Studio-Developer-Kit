@@ -2,9 +2,9 @@
 
 Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
 
-**42 work packages:** 9 done, 4 in progress, 1 blocked, 28 to do.
+**42 work packages:** 11 done, 4 in progress, 1 blocked, 26 to do.
 
-**Ready to start now:** WP-2.1 (claude), WP-2.2 (either), WP-2.3 (either), WP-4.1 (claude), WP-5.2 (either), WP-5.3 (either), WP-5.5 (either), WP-6.4 (freebuff), WP-6.5 (freebuff)
+**Ready to start now:** WP-2.1 (claude), WP-2.2 (either), WP-4.2 (claude), WP-4.5 (either), WP-5.2 (either), WP-5.3 (either), WP-5.5 (either), WP-6.4 (freebuff), WP-6.5 (freebuff)
 
 ## Phase 0 - baseline and contracts
 
@@ -34,7 +34,7 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 |---|---|---|---|---|---|---|
 | WP-2.1 | New Game Wizard | todo | - | claude | WP-1.4 | a new project is created from idea -> platform -> engine with the capability report shown first |
 | WP-2.2 | Maker Mode / Advanced Studio switch | todo | - | either | WP-1.1 | switching modes never changes or loses project data |
-| WP-2.3 | Visible project checklist | todo | - | either | WP-1.1 | shows done/blocked/not started from nrplan data |
+| WP-2.3 | Visible project checklist | done (2026-12-08) | claude | either | WP-1.1 | shows done/blocked/not started from nrplan data — ds/kit/nrchecklist.js + editor_checklist.js strip under the tabs (done / doing / not started / blocked / not on this console); tests test_checklist.js, checklist_e2e.py. |
 | WP-2.4 | Studio level editor for the slice engine | todo | - | claude | WP-0.5, WP-1.1 | levels made in the studio match the in-ROM editor format |
 | WP-2.5 | Visual logic MVP (nrlogic + editor) | done (2026-12-08) | claude | claude | WP-1.4 | the coin recipe (touch coin -> +1 -> sound -> remove) compiles to LOGC; unsupported actions blocked with a reason — kit/nrlogic.js (7 triggers, 3 conditions, 13 actions, validate, compile to LOGC bytes, decode, reference interpreter), editor/editor_logic.js Logic tab (Timeline group, hidden until a project has logic or Advanced is on), tests: test_logic.js 19, logic_editor_e2e.py 9 (Playwright). No console engine runs LOGC yet: that is WP-2.6, and the tab says so. LOGC is not yet written into any ROM data block. |
 | WP-2.6 | Logic runtime in the slice engine (C) | todo | - | claude | WP-2.5, WP-0.5 | a bot proves a logic recipe runs in the ROM |
@@ -54,7 +54,7 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 
 | ID | Work package | Status | Owner | Suggested | Depends on | Done when |
 |---|---|---|---|---|---|---|
-| WP-4.1 | Joy project memory | todo | - | claude | WP-1.1 | Joy answers engine/level/asset/task questions from it |
+| WP-4.1 | Joy project memory | done (2026-12-08) | claude | claude | WP-1.1 | Joy answers engine/level/asset/task questions from it — ds/kit/nrmemory.js summary + notes, shown in the checklist panel, given to Joy chat, tools project_memory / project_note_add / project_note_remove; tests test_memory.js, checklist_e2e.py. |
 | WP-4.2 | Tool permissions + audit log | todo | - | claude | WP-4.1 | destructive/external tools ask first; every call logged |
 | WP-4.3 | Checkpoint before broad edits + change summary | todo | - | either | WP-4.2 | a broad Joy edit can be undone in one step |
 | WP-4.4 | Joy benchmark scores | todo | - | freebuff | WP-4.2 | benchmark runs in the test suite |

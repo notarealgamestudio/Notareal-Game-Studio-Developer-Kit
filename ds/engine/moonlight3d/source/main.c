@@ -230,6 +230,22 @@ static void area_step(void)
 static const char *const SPOT_NAME[] = { "A SIGN", "A BED", "THE SHIPPING BIN", "THE STORE COUNTER", "THE MAILBOX", "A TV", "THE HUTCH", "THE MILL", "AN ARCADE MACHINE", "THE BULLETIN BOARD", "THE COMMUNITY BUNDLE", "A WELL",
     "THE MINE", "A STOVE", "A COUNTER", "THE RANCH", "THE COOP", "A MINECART", "THE BUS", "A STAND", "A LETTER", "A CHEST", "A GATE", "A FRIDGE" };
 static const struct { const char *area; int x, y; } CART_STOP[4] = { { "BUSSTOP", 8, 15 }, { "TOWN", 22, 20 }, { "MOUNTAIN", 16, 16 }, { "BEACH", 8, 5 } }, BUS_STOP[2] = { { "BUSSTOP", 18, 8 }, { "DESERT", 8, 8 } };
+// farming on the SNES FARM area: tilled squares, seeds, watering, growth and harvest on the big 64x48 field (kept in RAM; the 8x6 home field is what the save holds)
+typedef struct { uint8_t x, z, state, crop, age, watered; } AFPlot; static AFPlot afp[160]; static int nafp;
+static AFPlot *afp_at(int cx, int cz) { for (int i = 0; i < nafp; i++) if (afp[i].x == cx && afp[i].z == cz) return &afp[i]; return 0; }
+static void afp_newday(void) { for (int i = 0; i < nafp; i++) { AFPlot *p = &afp[i]; if (p->state == P_PLANTED && p->watered && p->age < MH_CROPS[p->crop].days) p->age++; p->watered = 0; } }
+static int afp_ripe(const AFPlot *p) { return p->state == P_PLANTED && p->age >= MH_CROPS[p->crop].days; }
+static int area_farm_use(void)
+{
+    if (area_i != 0) return 0; const MhArea *A = &MH_AREAS[0]; float tx = px + sinf(hd) * 1.3f, tz = pz + cosf(hd) * 1.3f;
+    int cx = (int)floorf(tx / CS + A->w * 0.5f), cz = (int)floorf(tz / CS + A->h * 0.5f); if (solid_at(area_x(cx) + CS * 0.5f, area_z(cz) + CS * 0.5f, 0.3f)) return 0;
+    MhSlot *s = &sv.bag.s[act]; AFPlot *p = afp_at(cx, cz); char b[40];
+    if (p && afp_ripe(p)) { int it = MH_CROPS[p->crop].yield_item, n = MH_CROPS[p->crop].yield_n; if (box_add(&sv.bag, it, n) == 0) { snprintf(b, sizeof b, "GOT %d %s", n, MH_ITEMS[it].name); say(b); sfx(1500, 5); p->state = P_TILLED; p->age = 0; p->watered = 0; } else say("BAG FULL"); return 1; }
+    if (s->id == IT_HOE) { if (p) { say("ALREADY TILLED"); return 1; } if (nafp >= 160) { say("FIELD IS FULL"); return 1; } afp[nafp++] = (AFPlot){ (uint8_t)cx, (uint8_t)cz, P_TILLED, 0, 0, 0 }; sfx(300, 5); return 1; }
+    if (s->id == IT_CAN) { if (p && !p->watered) { p->watered = 1; sfx(900, 5); } else say("NOTHING TO WATER"); return 1; }
+    if (s->id && MH_ITEMS[s->id].kind == K_SEED) { if (p && p->state == P_TILLED) { p->state = P_PLANTED; p->crop = MH_ITEMS[s->id].crop; p->age = 0; p->watered = 0; box_take1(&sv.bag, act); sfx(1100, 5); } else say("TILL THE SOIL FIRST"); return 1; }
+    return 0;
+}
 static int area_action(void)
 {
     if (vil_talk()) return 1;
@@ -246,7 +262,7 @@ static int area_action(void)
         if (p->kind == 8) { say("DIRT ROAD BRAWLER"); area_enter(find_area("ARCADESTAGE"), 8, 10); return 1; }
         if (p->kind < 24) { say(SPOT_NAME[p->kind]); sfx(700, 3); return 1; }
     }
-    return 0;
+    return area_farm_use();
 }
 static int room_action(void)       /* A pressed inside a building: the bed, the hay, the TV, the doorway */
 {
@@ -269,7 +285,7 @@ static int room_action(void)       /* A pressed inside a building: the bed, the 
 }
 static void new_day(int fromPassOut)
 {
-    int gold = bin_sell_all(&sv.bin); sv.gold += gold; int gifts = pets_newday(&sv); farm_newday(&sv.farm_plots); sv.clk.day++; int bk = bank_dayend(&sv); sv.clk.min = MH_DAY_START; sv.clk.sub = 0; passedOut = fromPassOut;
+    int gold = bin_sell_all(&sv.bin); sv.gold += gold; int gifts = pets_newday(&sv); farm_newday(&sv.farm_plots); afp_newday(); sv.clk.day++; int bk = bank_dayend(&sv); sv.clk.min = MH_DAY_START; sv.clk.sub = 0; passedOut = fromPassOut;
     char b[40]; if (gold) snprintf(b, sizeof b, "SHIPPED %dG", gold); else snprintf(b, sizeof b, fromPassOut ? "YOU PASSED OUT" : "A NEW DAY"); if (gifts) snprintf(b, sizeof b, "%s +%d FLOWER IN CHEST", gold ? "SHIPPED" : "PIGS DUG UP", gifts); if (bk == 1) snprintf(b, sizeof b, "BANK EXTENDS 14 DAYS, +10%%"); say(b); save_write();
 }
 static void do_action(void)
@@ -347,6 +363,7 @@ static void draw_world(float ex, float ey, float ez, float tx, float ty, float t
     glMatrixMode(GL_MODELVIEW); glLoadIdentity(); gluLookAt(ex / 16, ey / 16, ez / 16, tx / 16, ty / 16, tz / 16, 0, 1, 0);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
     glBegin(GL_QUADS);
+    if (loc == LOC_AREA) for (int i = 0; i < nafp; i++) { const AFPlot *p = &afp[i]; float x0 = area_x(p->x) + 0.1f, z0 = area_z(p->z) + 0.1f; if (dist2(px, pz, x0, z0) < 30 * 30) ground_quad(x0, z0, x0 + CS - 0.2f, z0 + CS - 0.2f, 0.08f, p->watered ? COL(2, 1, 0) : COL(6, 3, 1)); }
     if (loc >= LOC_AREA) { const MhArea *A = &MH_AREAS[area_i]; for (int i = 0; i < A->ng; i++) { const MhGq *g = &A->g[i]; float x0 = area_x(g->x), z0 = area_z(g->z), x1 = area_x(g->x + g->w), z1 = area_z(g->z + g->d);
             float nx = px < x0 ? x0 : px > x1 ? x1 : px, nz = pz < z0 ? z0 : pz > z1 ? z1 : pz; if ((nx - px) * (nx - px) + (nz - pz) * (nz - pz) > 30.0f * 30.0f) continue; ground_quad(x0, z0, x1, z1, 0.0f, g->col & 0x7fff); } }
     else if (loc) ground_quad(rb_x0 - 0.3f, rb_z0 - 0.3f, rb_x1 + 0.3f, rb_z1 + 0.3f, 0.0f, room_floor);
@@ -354,7 +371,7 @@ static void draw_world(float ex, float ey, float ez, float tx, float ty, float t
     ground_quad(-34, -26, 34, 26, -0.05f, COL(8, 18, 6));
     ground_quad(-8.3f, 4.7f, 8.3f, 17.3f, -0.03f, COL(10, 7, 4));                       // the field's border of dirt
     for (int j = 0; j < MH_PH; j++) for (int i = 0; i < MH_PW; i++) {
-        const MhPlot *p = &sv.farm_plots.p[j * MH_PW + i]; float cx = -7.0f + i * 2.0f, cz = 6.0f + j * 2.0f; u16 c = p->state == P_GRASS ? COL(9, 20, 6) : (p->watered ? COL(6, 4, 2) : COL(13, 9, 5));
+        const MhPlot *p = &sv.farm_plots.p[j * MH_PW + i]; float cx = -7.0f + i * 2.0f, cz = 6.0f + j * 2.0f; u16 c = p->state == P_GRASS ? COL(9, 20, 6) : (p->watered ? COL(2, 1, 0) : COL(6, 3, 1));
         ground_quad(cx - 0.9f, cz - 0.9f, cx + 0.9f, cz + 0.9f, 0.0f, c);
     }
     {   float pdx[16], pdz[16]; for (int k = 0; k < 16; k++) { pdx[k] = POND_X + cosf(k * 0.3927f) * POND_R; pdz[k] = POND_Z + sinf(k * 0.3927f) * POND_R; }       // pond: 8 quads fanned from the centre
@@ -376,6 +393,8 @@ static void draw_world(float ex, float ey, float ez, float tx, float ty, float t
     if (!loc) draw_person(SHOP_X, SHOP_Z - 1.4f, 0, 0, COL(26, 8, 8), COL(8, 8, 12), 0);
     if (loc == LOC_STORE) draw_person(0, -3.1f, 0, 0, COL(26, 8, 8), COL(8, 8, 12), 0);
     if (loc == LOC_BANK) draw_person(0, -3.1f, 0, 0, COL(8, 10, 22), COL(8, 8, 12), 0);
+    if (loc == LOC_AREA) for (int i = 0; i < nafp; i++) { const AFPlot *p = &afp[i]; if (p->state != P_PLANTED) continue; float cx = area_x(p->x) + CS * 0.5f, cz = area_z(p->z) + CS * 0.5f; if (dist2(px, pz, cx, cz) > 30 * 30) continue;
+        int dd = MH_CROPS[p->crop].days; float g = 0.15f + 0.85f * p->age / (dd ? dd : 1); u16 c = p->age >= dd ? MH_CROPS[p->crop].col : COL(6, 20, 5); fbox(cx - 0.4f * g, 0.0f, cz - 0.4f * g, cx + 0.4f * g, 0.2f + 0.6f * g, cz + 0.4f * g, c); }
     if (loc >= LOC_AREA) for (int i = 0; i < MH_NVIL; i++) if (vArea[i] == area_i + 1 && dist2(px, pz, vilx[i], vilz[i]) < 30 * 30) draw_person(vilx[i], vilz[i], atan2f(px - vilx[i], pz - vilz[i]), 0, MH_VILS[i].shirt & 0x7fff, MH_VILS[i].pants & 0x7fff, 0);
     if (!loc) for (int i = 0; i < MH_NNPC; i++) if (mh_npc[i].name[0]) draw_person(mh_npc[i].x, mh_npc[i].z, atan2f(px - mh_npc[i].x, pz - mh_npc[i].z), 0, mh_npc[i].shirt & 0x7fff, mh_npc[i].pants & 0x7fff, 0);
     draw_person(px, pz, hd, walkAnim, COL(8, 14, 26), COL(5, 6, 12), sv.bag.s[act].id && MH_ITEMS[sv.bag.s[act].id].kind == K_TOOL ? sv.bag.s[act].id : 0);

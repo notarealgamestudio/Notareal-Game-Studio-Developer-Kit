@@ -1,7 +1,7 @@
 """Runs the exported GB/GBC, NES and GBA ROMs in real emulators: title screen, start, play to the YOU WIN screen on a flat test level."""
 import subprocess, sys, os, json, numpy as np
 from PIL import Image
-K = '/home/claude/notareal-kit'; T = f'{K}/ds/tools'; ok = bad = 0
+K = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')); T = f'{K}/ds/tools'; ok = bad = 0
 def t(n, c):
     global ok, bad
     if c: ok += 1

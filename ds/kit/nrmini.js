@@ -7,7 +7,7 @@ const M = {}, node = typeof require === 'function' && typeof module !== 'undefin
 const NRK = () => node ? require('./nrkit.js') : root.NRKit;
 M.CON = {
     gb:  { name: 'Game Boy / Color', SW: 20, SH: 18, ring: 32, ncol: 21, scrW: 160, scrH: 144, bgN: 4, sprN: 4, maxRows: 16, logoW: 80, logoH: 48, bgTiles: 255, sprCells: 63, blobMax: 16 * 1024, ext: 'gb' },
-    nes: { name: 'NES', SW: 32, SH: 30, ring: 64, ncol: 33, scrW: 256, scrH: 240, bgN: 4, sprN: 4, maxRows: 15, logoW: 112, logoH: 72, bgTiles: 255, sprCells: 127, blobMax: 20000, ext: 'nes' },
+    nes: { name: 'NES', SW: 32, SH: 30, ring: 64, ncol: 33, scrW: 256, scrH: 240, bgN: 4, sprN: 4, maxRows: 15, logoW: 112, logoH: 72, bgTiles: 255, sprCells: 127, blobMax: 18000, ext: 'nes' },
     gba: { name: 'Game Boy Advance', SW: 30, SH: 20, ring: 64, ncol: 31, scrW: 240, scrH: 160, bgN: 16, sprN: 16, maxRows: 16, logoW: 128, logoH: 80, bgTiles: 255, sprCells: 127, blobMax: 60 * 1024, ext: 'gba' },
     n64: { name: 'Nintendo 64 (2D engine)', SW: 30, SH: 20, ring: 64, ncol: 31, scrW: 240, scrH: 160, bgN: 16, sprN: 16, maxRows: 16, logoW: 128, logoH: 80, bgTiles: 255, sprCells: 127, blobMax: 60 * 1024, ext: 'z64' },
     psx: { name: 'PlayStation (2D engine)', SW: 30, SH: 20, ring: 64, ncol: 31, scrW: 240, scrH: 160, bgN: 16, sprN: 16, maxRows: 16, logoW: 128, logoH: 80, bgTiles: 255, sprCells: 127, blobMax: 60 * 1024, ext: 'exe' }
@@ -64,12 +64,60 @@ M.build = (P, assets, con, logoImg) => {
     // level metatiles
     const ts = assets.img(P.tileset.image), nmt = Math.min(Math.floor(ts.w / 16), 64), tpx = [];
     for (let m = 0; m < nmt; m++) for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const p = px(ts, m * 16 + x, y); if (p) tpx.push(p); }
+    /* soften texture before reducing colours: centre pixel weighted 6, its 8 neighbours 1 (opaque ones only), so dirt and stone fall in one
+       palette entry instead of flickering between two. Outlines survive because they differ from most of their neighbours. */
+    const soft = (im, x, y) => { const c = px(im, x, y); if (!c) return null; let r = c[0] * 6, g = c[1] * 6, b = c[2] * 6, n = 6; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const q = px(im, Math.max(0, Math.min(im.w - 1, x + dx)), Math.max(0, Math.min(im.h - 1, y + dy))); if (q) { r += q[0]; g += q[1]; b += q[2]; n++; } } return [r / n, g / n, b / n]; };
+    const SOFT = C.bgN <= 4 && con !== 'gbc';
+    if (SOFT) { tpx.length = 0; for (let m = 0; m < nmt; m++) for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const p = soft(ts, m * 16 + x, y); if (p) tpx.push(p.map(Math.round)); } }
+    /* Game Boy Color: every 16x16 metatile gets one of up to 7 background palettes (sky + 3 colours) through the tile attribute byte, so
+       grass, dirt, brick, water and gems each keep their own colours instead of sharing one 3-colour compromise. Palettes come from a few
+       rounds of k-means over the metatiles: assign each metatile to the palette that fits its pixels best, rebuild each palette (median cut)
+       from the metatiles assigned to it. */
+    const GBCP = con === 'gbc'; let lvPals = null, metaPal = null;
+    if (GBCP) {
+        const mpx = []; for (let m = 0; m < nmt; m++) { const a = []; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const p = px(ts, m * 16 + x, y); if (p) a.push(p); } mpx.push(a); }
+        const mean = a => { const r = [0, 0, 0]; a.forEach(p => { r[0] += p[0]; r[1] += p[1]; r[2] += p[2]; }); return a.length ? r.map(v => v / a.length) : [0, 0, 0]; };
+        const d2 = (p, q) => (p[0] - q[0]) ** 2 * 3 + (p[1] - q[1]) ** 2 * 4 + (p[2] - q[2]) ** 2 * 2;
+        const mkPal = pix => { const q = pix.length ? quant(pix, 3).sort((a, b) => lum(b) - lum(a)) : []; while (q.length < 3) q.push(q.length ? q[q.length - 1] : [0, 0, 0]); return [sky, ...q.slice(0, 3)]; };
+        const err = (pal, a) => { let e = 0; for (const p of a) { let bd = 1e12; for (let i = 1; i < 4; i++) bd = Math.min(bd, d2(pal[i], p)); e += bd; } return e; };
+        const used = []; for (let m = 0; m < nmt; m++) if (mpx[m].length) used.push(m);
+        const K = Math.max(1, Math.min(7, used.length)), means = used.map(m => mean(mpx[m])), seeds = [0];
+        while (seeds.length < K) { let bi = 0, bd = -1; means.forEach((mu, i) => { const d = Math.min(...seeds.map(s => d2(mu, means[s]))); if (d > bd) { bd = d; bi = i; } }); seeds.push(bi); }
+        let pals = seeds.map(i => mkPal(mpx[used[i]])); const asg = new Array(nmt).fill(0);
+        for (let it = 0; it < 6; it++) {
+            used.forEach(m => { let bi = 0, be = 1e18; pals.forEach((pl, k) => { const e = err(pl, mpx[m]); if (e < be) { be = e; bi = k; } }); asg[m] = bi; });
+            pals = pals.map((pl, k) => { const pix = []; used.forEach(m => { if (asg[m] === k) pix.push(...mpx[m]); }); return pix.length ? mkPal(pix) : pl; });
+        }
+        lvPals = pals; metaPal = asg.map(k => (k === 0 ? 0 : k + 1));              // hardware palette slot: 0, then 2..7 (slot 1 is the title screen)
+    }
     const gcols = quant(tpx, C.bgN - 1).sort((a, b) => lum(b) - lum(a)); while (gcols.length < C.bgN - 1) gcols.push([0, 0, 0]);
     const gpal = [sky, ...gcols];
     const meta = new Uint8Array(Math.max(1, nmt) * 4);
     const tiles8 = (im, ox, oy, pal, from) => { const t = new Uint8Array(64); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const p = px(im, ox + x, oy + y); t[y * 8 + x] = p ? nearest(pal, p, from) : 0; } return t; };
     const metaFirst = bg.list.length;
-    for (let m = 0; m < nmt; m++) for (const [ox, oy] of [[0, 0], [8, 0], [0, 8], [8, 8]]) { const id = bg.add(tiles8(ts, m * 16 + ox, oy, gpal, 1)); meta[m * 4 + (oy ? 2 : 0) + (ox ? 1 : 0)] = id; }
+    /* Each 16x16 metatile is mapped to the palette as a whole, then despeckled: a pixel whose colour index is shared by none of its four
+       neighbours takes the majority of them. This keeps edges (grass line, brick mortar) and removes the one-pixel noise that a small
+       global palette makes out of dirt and stone texture. Transparent pixels stay index 0 (the sky). */
+    const metaIdx = (im, m) => {
+        const a = new Uint8Array(256), pal = GBCP ? lvPals[metaPal[m] === 0 ? 0 : metaPal[m] - 1] : gpal;
+        for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const p = SOFT ? soft(im, m * 16 + x, y) : px(im, m * 16 + x, y); a[y * 16 + x] = p ? nearest(pal, p, 1) : 0; }
+        for (let pass = 0; pass < 2; pass++) {
+            const b = a.slice();
+            for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+                const v = a[y * 16 + x]; if (v === 0) continue;
+                const n = [x > 0 ? a[y * 16 + x - 1] : -1, x < 15 ? a[y * 16 + x + 1] : -1, y > 0 ? a[(y - 1) * 16 + x] : -1, y < 15 ? a[(y + 1) * 16 + x] : -1].filter(q => q > 0);
+                if (n.length < 3 || n.indexOf(v) >= 0) continue;
+                const cnt = {}; n.forEach(q => { cnt[q] = (cnt[q] || 0) + 1; }); let best = n[0]; for (const k in cnt) if (cnt[k] > cnt[best]) best = +k;
+                if (cnt[best] >= 2) b[y * 16 + x] = best;
+            }
+            a.set(b);
+        }
+        return a;
+    };
+    for (let m = 0; m < nmt; m++) {
+        const idx = metaIdx(ts, m);
+        for (const [ox, oy] of [[0, 0], [8, 0], [0, 8], [8, 8]]) { const t = new Uint8Array(64); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) t[y * 8 + x] = idx[(oy + y) * 16 + ox + x]; const id = bg.add(t); meta[m * 4 + (oy ? 2 : 0) + (ox ? 1 : 0)] = id; }
+    }
     // logo (title palette = quantised logo, dark first)
     let lw = C.logoW, lh = C.logoH, logo, tpal, logoMap, logoCols, logoRows, bgSnap;
     const logoBase = { w: logoImg.w, h: logoImg.h, data: logoImg.data };
@@ -159,7 +207,7 @@ M.build = (P, assets, con, logoImg) => {
     b.u16(0); b.u16(0); b.u16(0);                                                  // extra header +14 = cutscene table; +10 music offset, +12 sfx table offset (patched below)
     const rc = Object.assign({ laps: 3, rivals: 3, rivalPct: 92, top: 3 }, P.race || {});    // +16 mode, +17 laps, +18 rivals, +19 rival speed %, +20 top speed 8.8
     const RSC = (con === 'gb' || con === 'gbc' || con === 'nes') ? 2 : 1;
-    b.u8(mode); b.u8(rc.laps); b.u8(rc.rivals); b.u8(rc.rivalPct); b.u16(Math.round(rc.top * 256 * RSC)); b.u8((con === 'psx' || con === 'n64') && rc.view !== '2d' ? 1 : 0); b.u8(0); b.u16(0);      // +24 = RPG block
+    b.u8(mode); b.u8(rc.laps); b.u8(rc.rivals); b.u8(rc.rivalPct); b.u16(Math.round(rc.top * 256 * RSC)); b.u8((con === 'psx' || con === 'n64') && rc.view !== '2d' ? 1 : 0); b.u8(0); b.u16(0); b.u16(0);      // +24 = RPG block, +26 = GBC per-metatile palette table
     const song = (P.songs || [])[0];
     if (song && song.ch && song.ch.length) {
         const chs = song.ch.map((n, i) => ({ i, n, c: n.filter(v => v > 0 && v < 128).length, noise: (song.inst && song.inst[i] === 'noise') })).filter(c => !c.noise && c.c > 0).sort((a, c) => c.c - a.c).slice(0, 2);
@@ -168,6 +216,7 @@ M.build = (P, assets, con, logoImg) => {
             b.at(exAt + 10, b.len); b.u8(steps); b.u8(Math.max(1, Math.min(30, Math.round(song.tempo || 8)))); b.u8(chs.length > 1 ? 1 : 0); b.bytes(enc(chs[0].n)); if (chs.length > 1) b.bytes(enc(chs[1].n));
         }
     }
+    if (lvPals) { b.at(exAt + 26, b.len); b.u8(lvPals.length); lvPals.forEach(pl => pl.forEach(c => b.u16(rgb15(c)))); for (let m = 0; m < Math.max(1, nmt); m++) b.u8(metaPal[m] || 0); }
     if (csList.length) { b.at(exAt + 14, b.len); b.u8(csList.length); csList.forEach(c => { b.u8(c.when); b.u8(c.level); b.u8(c.idx); }); }
     const SFX = [[72, 76, 79], [88, 95, 95], [60, 55, 50, 45], [84, 88], [72, 76, 79, 84, 88, 91]];   // jump, coin, hurt, stomp, level clear
     b.at(exAt + 12, b.len); const sfxTbl = b.len; SFX.forEach(() => b.u16(0)); SFX.forEach((sf, i) => { b.at(sfxTbl + i * 2, b.len); b.u8(sf.length); b.bytes(sf); });

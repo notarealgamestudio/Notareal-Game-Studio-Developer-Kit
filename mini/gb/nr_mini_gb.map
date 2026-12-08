@@ -27,31 +27,38 @@ Area                       Addr        Size        Decimal Bytes (Attributes)
      00000006  l__HEADER |    00000007  l__HEADER |    00000008  l__HEADER
      0000000C  l__GSINIT |    00000030  l__HEADER |    0000003E  l__HOME  
      00000060  l__HEADER |    000000AB  l__HEADER |    00000200  s__CODE  
-     00000274  l__DATA   |    000024F2  l__CODE   |    000026F2  s__HOME  
-     00002730  s__BASE   |    00002730  s__CODE_0 |    00002730  s__GSINIT
-     00002730  s__INITIA |    00002730  s__LIT    |    0000273C  s__GSFINA
+     0000036D  l__DATA   |    00002B5C  l__CODE   |    00002D5C  s__HOME  
+     00002D9A  s__BASE   |    00002D9A  s__CODE_0 |    00002D9A  s__GSINIT
+     00002D9A  s__INITIA |    00002D9A  s__LIT    |    00002DA6  s__GSFINA
      00004000  l__CABS0  |    0000C000  _shadow_O |    0000C0A0  s__DATA  
-     0000C314  s__BSS    |    0000C314  s__HEAP   |    0000C314  s__HEAP_E
-     0000C314  s__INITIA |    0000E000  .STACK    |    0000FF80  .refresh_
+     0000C40D  s__BSS    |    0000C40D  s__HEAP   |    0000C40D  s__HEAP_E
+     0000C40D  s__INITIA |    0000E000  .STACK    |    0000FF80  .refresh_
 ASxxxx Linker V03.00/V05.40 + sdld,  page 2.
 Hexadecimal  [32-Bits]
 
 Area                       Addr        Size        Decimal Bytes (Attributes)
 --------------------       ----        ----        ------- ----- ------------
-_CODE                  00000200    000024F2 =        9458. bytes (REL,CON)
+_CODE                  00000200    00002B5C =       11100. bytes (REL,CON)
 
         Value  Global            Value  Global            Value  Global    
         -----  ------            -----  ------            -----  ------    
-     00001DAC  _play_cs  |    00001E86  _game_mai |    00001F47  _main    
-     00001F4A  _hal_snd_ |    00001FEC  _hal_tone |    000020E5  _hal_init
-     000022D7  _hal_show |    000023C2  _hal_text |    0000242F  _hal_put_
-     00002463  _hal_text |    0000247B  _hal_leve |    00002493  _hal_leve
-     0000249D  _hal_col_ |    000024BB  _hal_col_ |    0000252B  _hal_col_
-     00002538  _hal_scro |    00002545  _hal_hud_ |    00002553  _hal_hud_
-     00002574  _hal_spr_ |    00002582  _hal_spr  |    00002634  _hal_spr_
-     00002649  _hal_pad  |    00002691  _hal_fram |    000026AD  __mulsuch
-     000026B0  __mulusch |    000026B9  __mulscha |    000026C1  __mulint 
-     000026E0  __mulucha
+     000020AC  _play_cs  |    00002186  _game_mai |    00002247  _main    
+     0000224A  _hal_snd_ |    000022EC  _hal_tone |    000024C1  _hal_init
+     000026B3  _hal_show |    0000279E  _hal_text |    0000280B  _hal_put_
+     0000283F  _hal_text |    00002857  _hal_leve |    0000287E  _hal_leve
+     00002975  _hal_col_ |    000029D4  _hal_col_ |    00002A0B  _hal_col_
+     00002A1F  _hal_col_ |    00002AC6  _hal_scro |    00002AD3  _hal_hud_
+     00002AE1  _hal_hud_ |    00002B02  _hal_spr_ |    00002B10  _hal_spr 
+     00002BC2  _hal_spr_ |    00002BD7  _hal_pad  |    00002C1F  _hal_fram
+     00002C30  __divsuch |    00002C36  __modsuch |    00002C3F  __divusch
+     00002C48  __modusch |    00002C54  __divscha |    00002C59  __modscha
+     00002C60  __divsint |    00002C69  __modsint |    00002C75  __divucha
+     00002C7A  __moducha |    00002C81  __divuint |    00002C8A  __moduint
+     00002C96  .div8     |    00002C96  .mod8     |    00002C9E  .div16   
+     00002C9E  .mod16    |    00002CD4  .divu8    |    00002CD4  .modu8   
+     00002CD7  .divu16   |    00002CD7  .modu16   |    00002D17  __mulsuch
+     00002D1A  __mulusch |    00002D23  __mulscha |    00002D2B  __mulint 
+     00002D4A  __mulucha
 ASxxxx Linker V03.00/V05.40 + sdld,  page 3.
 Hexadecimal  [32-Bits]
 
@@ -229,28 +236,28 @@ Hexadecimal  [32-Bits]
 
 Area                       Addr        Size        Decimal Bytes (Attributes)
 --------------------       ----        ----        ------- ----- ------------
-_HOME                  000026F2    0000003E =          62. bytes (REL,CON)
+_HOME                  00002D5C    0000003E =          62. bytes (REL,CON)
 
         Value  Global            Value  Global            Value  Global    
         -----  ------            -----  ------            -----  ------    
-     000026F2  .memset_s |    000026FB  .memcpy_s |    00002718  .display_
-     00002718  _display_
+     00002D5C  .memset_s |    00002D65  .memcpy_s |    00002D82  .display_
+     00002D82  _display_
 ASxxxx Linker V03.00/V05.40 + sdld,  page 22.
 Hexadecimal  [32-Bits]
 
 Area                       Addr        Size        Decimal Bytes (Attributes)
 --------------------       ----        ----        ------- ----- ------------
-_GSINIT                00002730    0000000C =          12. bytes (REL,CON)
+_GSINIT                00002D9A    0000000C =          12. bytes (REL,CON)
 
         Value  Global            Value  Global            Value  Global    
         -----  ------            -----  ------            -----  ------    
-     00002730  gsinit   
+     00002D9A  gsinit   
 ASxxxx Linker V03.00/V05.40 + sdld,  page 23.
 Hexadecimal  [32-Bits]
 
 Area                       Addr        Size        Decimal Bytes (Attributes)
 --------------------       ----        ----        ------- ----- ------------
-_GSFINAL               0000273C    00000001 =           1. bytes (REL,CON)
+_GSFINAL               00002DA6    00000001 =           1. bytes (REL,CON)
 
         Value  Global            Value  Global            Value  Global    
         -----  ------            -----  ------            -----  ------    
@@ -259,7 +266,7 @@ Hexadecimal  [32-Bits]
 
 Area                       Addr        Size        Decimal Bytes (Attributes)
 --------------------       ----        ----        ------- ----- ------------
-_DATA                  0000C0A0    00000274 =         628. bytes (REL,CON)
+_DATA                  0000C0A0    0000036D =         877. bytes (REL,CON)
 
         Value  Global            Value  Global            Value  Global    
         -----  ------            -----  ------            -----  ------    
@@ -290,12 +297,13 @@ _CABS0                 00000000    00004000 =       16384. bytes (ABS,CON)
 Files Linked                              [ module(s) ]
 
 /tmp/gbdk/lib/gb/crt0.o                   [ Runtime ]
-/tmp/lcc77410.o                           [ game ]
-/tmp/lcc77411.o                           [ hal_gb ]
+/tmp/lcc34550.o                           [ game ]
+/tmp/lcc34551.o                           [ hal_gb ]
 
 
 Libraries Linked                          [ object file ]
 
+/tmp/gbdk/lib/sm83/sm83.lib               [ div.o ]
 /tmp/gbdk/lib/sm83/sm83.lib               [ mul.o ]
 
 ASxxxx Linker V03.00/V05.40 + sdld,  page 28.

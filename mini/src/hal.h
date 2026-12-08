@@ -18,6 +18,7 @@ void hal_level_begin(void);               /* screen off, game palette, clear map
 void hal_level_end(void);                 /* screen on */
 void hal_col_begin(u16 hwcol);            /* write one hardware column of the level ring */
 void hal_col_put(u8 hwrow, u8 tile);
+void hal_col_attr(u8 hwrow, u8 pal);      /* optional per-tile hardware palette for the row just put (Game Boy Color); no-op elsewhere */
 void hal_col_end(void);
 void hal_scroll(u16 x, u16 y);
 

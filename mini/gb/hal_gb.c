@@ -32,13 +32,97 @@ void hal_tone(u8 v, u8 note, u8 vol) {
 static u8 cgb, direct, oamn, spr_on; static u8 *op; static u16 sx, sy;
 extern u8 shadow_OAM[160];
 #define oam shadow_OAM
-static u8 qbuf[34]; static u8 qn, qcol; static u8 qpend;
+/* ---- streamed level columns -------------------------------------------------------------------------------------------------
+   The level is drawn into a 32x32 tile ring one hardware column (32 tiles) at a time while the screen is on. VRAM can only be written
+   in vblank (about 1140 machine cycles), and a column written from C takes longer than that, so the rows after the first stretch were
+   silently dropped on every streamed column (every other row went missing in emulators, and real hardware would corrupt them).
+   Columns now wait in a small queue and are copied by an assembly loop, at most 16 rows (tile + palette) per vblank on Game Boy Color
+   and all rows on the original Game Boy. Each column therefore takes two frames on Color; the camera never scrolls faster than that. */
+#define QS 4
+static u8 qbuf[QS][64];                      /* per slot: row r = tile at [2r], palette attribute at [2r+1] */
+static u8 qcolq[QS], qnq[QS], qph[QS], qhead, qtail, qcount, *qcur, qcur_n;
+static u16 fl_d, fl_s; static u8 fl_n;
+static void flush_cgb(void) __naked {
+__asm
+    push bc
+    push de
+    push hl
+    ld   a,(_fl_d)
+    ld   l,a
+    ld   a,(_fl_d+1)
+    ld   h,a
+    ld   a,(_fl_s)
+    ld   e,a
+    ld   a,(_fl_s+1)
+    ld   d,a
+    ld   a,(_fl_n)
+    ld   b,a
+1$:
+    ld   a,(de)
+    inc  de
+    ld   (hl),a
+    ld   a,#1
+    ld   (#0xFF4F),a
+    ld   a,(de)
+    inc  de
+    ld   (hl),a
+    xor  a,a
+    ld   (#0xFF4F),a
+    ld   a,#32
+    add  a,l
+    ld   l,a
+    jr   nc,2$
+    inc  h
+2$:
+    dec  b
+    jr   nz,1$
+    pop  hl
+    pop  de
+    pop  bc
+    ret
+__endasm;
+}
+static void flush_dmg(void) __naked {
+__asm
+    push bc
+    push de
+    push hl
+    ld   a,(_fl_d)
+    ld   l,a
+    ld   a,(_fl_d+1)
+    ld   h,a
+    ld   a,(_fl_s)
+    ld   e,a
+    ld   a,(_fl_s+1)
+    ld   d,a
+    ld   a,(_fl_n)
+    ld   b,a
+1$:
+    ld   a,(de)
+    inc  de
+    inc  de
+    ld   (hl),a
+    ld   a,#32
+    add  a,l
+    ld   l,a
+    jr   nc,2$
+    inc  h
+2$:
+    dec  b
+    jr   nz,1$
+    pop  hl
+    pop  de
+    pop  bc
+    ret
+__endasm;
+}
 static void vwait(void) { if (!(LCDC & 0x80)) return; while (LY != 144) ; }
 static u16 xhdr(void) { return D16(48); }
 static void setpal_cgb(u8 which) {            /* which: 0 game, 1 title; also loads sprite palettes */
     u16 p = D16(xhdr()); u8 i;
     BCPS = 0x80; for (i = 0; i < 16; i++) BCPD = D8(p + i);
     OCPS = 0x80; for (i = 0; i < 64; i++) OCPD = D8(p + 16 + i);
+    { u16 t = D16(xhdr() + 26); if (t) { u8 n = D8(t), k, j; for (k = 0; k < n; k++) { BCPS = 0x80 | ((k ? k + 1 : 0) << 3); for (j = 0; j < 8; j++) BCPD = D8(t + 1 + k * 8 + j); } } }
 }
 void hal_init(void) {
     u16 x = xhdr(), bo = D16(x + 2), bn = D16(x + 4), so = D16(x + 6), sn = D16(x + 8), i, j; u8 *dst;
@@ -76,20 +160,36 @@ void hal_text_begin(void) {
 }
 void hal_put_tiles(u8 row, u8 col, const u8 *t, u8 n) { u8 *m = (u8 *)0x9800 + (u16)row * 32 + col; while (n--) *m++ = *t++; }
 void hal_text_end(u8 s) { if (s) { LCDC = 0x87; spr_on = 1; } else LCDC = 0x81; direct = 0; }
-void hal_level_begin(void) { vwait(); LCDC = 0; direct = 1; clear_maps(); BGP = 0xE4; spr_on = 1; }
+void hal_level_begin(void) { vwait(); LCDC = 0; direct = 1; qhead = qtail = qcount = 0; clear_maps(); BGP = 0xE4; spr_on = 1; }
 void hal_level_end(void) { LCDC = 0x87; direct = 0; }
+/* service() copies queued rows; it needs xhdr()/cgb so it sits after those */
+static void service(void) {                 /* one vblank's worth of queued column rows */
+    u8 sl, r0, r1;
+    if (!qcount) return;
+    sl = qhead; r0 = 0; r1 = qnq[sl];
+    if (cgb) { if (qph[sl]) r0 = 16; else if (r1 > 16) r1 = 16; }
+    if (r1 > r0) {
+        fl_d = 0x9800 + qcolq[sl] + ((u16)r0 << 5); fl_s = (u16)&qbuf[sl][r0 << 1]; fl_n = r1 - r0;
+        if (cgb) flush_cgb(); else flush_dmg();
+    }
+    if (cgb && !qph[sl] && qnq[sl] > 16) { qph[sl] = 1; return; }
+    qhead = (qhead + 1) % QS; qcount--;
+}
 void hal_col_begin(u16 hwcol) {
-    if (direct) { qcol = (u8)(hwcol & 31); qn = 0; } else { qcol = (u8)(hwcol & 31); qn = 0; }
+    if (direct) { qcur = qbuf[0]; qcur_n = 0; qcolq[0] = (u8)(hwcol & 31); return; }
+    while (qcount >= QS) { wait_vbl_done(); service(); }
+    qcur = qbuf[qtail]; qcur_n = 0; qcolq[qtail] = (u8)(hwcol & 31);
 }
-void hal_col_put(u8 hwrow, u8 tile) { qbuf[hwrow] = tile; if (hwrow >= qn) qn = hwrow + 1; }
-static void flush_col(void) {
-    u8 r; u8 *m = (u8 *)(0x9800 + qcol);
-    for (r = 0; r < qn; r++) m[(u16)r * 32] = qbuf[r];
-    if (cgb) { VBK = 1; for (r = 0; r < qn; r++) m[(u16)r * 32] = 0; VBK = 0; }
-}
+void hal_col_put(u8 hwrow, u8 tile) { qcur[hwrow << 1] = tile; qcur[(hwrow << 1) + 1] = 0; if (hwrow >= qcur_n) qcur_n = hwrow + 1; }
+void hal_col_attr(u8 hwrow, u8 pal) { qcur[(hwrow << 1) + 1] = pal; }
 void hal_col_end(void) {
-    if (direct) { flush_col(); return; }
-    qpend = 1;
+    if (direct) {                          /* screen is off: write the whole column now */
+        u8 r; u8 *m = (u8 *)(0x9800 + qcolq[0]);
+        for (r = 0; r < qcur_n; r++) m[(u16)r * 32] = qbuf[0][r << 1];
+        if (cgb) { VBK = 1; for (r = 0; r < qcur_n; r++) m[(u16)r * 32] = qbuf[0][(r << 1) + 1]; VBK = 0; }
+        return;
+    }
+    qnq[qtail] = qcur_n; qph[qtail] = 0; qtail = (qtail + 1) % QS; qcount++;
 }
 void hal_scroll(u16 x, u16 y) { sx = x; sy = y; }
 void hal_hud_begin(void) { oamn = 0; op = oam; }
@@ -109,7 +209,7 @@ u8 hal_pad(void) {
 }
 void hal_frame(void) {
     wait_vbl_done();
-    if (qpend) { flush_col(); qpend = 0; }
+    service();
     SCX = (u8)sx; SCY = (u8)sy;
 }
 const u8 __at(HAL_NRD_AT) NRD[16384] = { 'N', 'R', 'M', 'N', 'D', 'A', 'T', 'A' };

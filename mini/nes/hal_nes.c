@@ -60,6 +60,7 @@ void hal_text_end(u8 s) {
 void hal_level_begin(void) { PPUMASK = 0; PPUCTRL = 0x20; waitvbl(); setpal(0); clear_nt(); direct = 1; }
 void hal_level_end(void) { u8 i; for (i = 0; i < 4; i++) { setaddr(0x23C0 + i * 8); } waitvbl(); OAMDMA = 2; setaddr(0); PPUSCROLL = 0; PPUSCROLL = 0; PPUMASK = 0x1E; PPUCTRL = 0x20; direct = 0; }
 void hal_col_begin(u16 hwcol) { qcol = hwcol & 63; qn = 0; }
+void hal_col_attr(u8 hwrow, u8 pal) { (void)hwrow; (void)pal; }
 void hal_col_put(u8 hwrow, u8 tile) { if (hwrow < 30) { qbuf[hwrow] = tile; if (hwrow >= qn) qn = hwrow + 1; } }
 static void flush_col(void) {
     u8 r; u16 a = ((qcol & 32) ? 0x2400 : 0x2000) + (qcol & 31);
@@ -95,6 +96,6 @@ void hal_frame(void) {
 void game_main(void);
 void main(void) { game_main(); }
 #ifndef NRD_SIZE
-#define NRD_SIZE 20000
+#define NRD_SIZE 18000
 #endif
 const u8 NRD[NRD_SIZE] = { 'N', 'R', 'M', 'N', 'D', 'A', 'T', 'A' };

@@ -54,6 +54,7 @@ void hal_text_end(u8 s) { DISPCNT = s ? 0x1140 : 0x0100; direct = 0; }
 void hal_level_begin(void) { DISPCNT = 0x0080; direct = 1; clear_map(); R16(0x05000000) = D16(D16(xhdr())); }
 void hal_level_end(void) { DISPCNT = 0x1140; direct = 0; }
 void hal_col_begin(u16 hwcol) { qcol = hwcol & 63; qn = 0; }
+void hal_col_attr(u8 hwrow, u8 pal) { (void)hwrow; (void)pal; }
 void hal_col_put(u8 hwrow, u8 tile) { if (hwrow < 32) { qbuf[hwrow] = tile; if (hwrow >= qn) qn = hwrow + 1; } }
 static void flush_col(void) {
     u8 r; unsigned short *m = (unsigned short *)(MAPBASE + ((qcol & 32) ? 0x800u : 0u)) + (qcol & 31);

@@ -69,6 +69,7 @@ ST u8 rtx, rty;
 ST u16 mapoff; ST u8 hudlives;
 ST u8 otype[MAXOBJ]; ST i16 ox[MAXOBJ], oy[MAXOBJ]; ST u8 oalive[MAXOBJ], odir[MAXOBJ], otimer[MAXOBJ]; ST i16 ovy[MAXOBJ];
 ST i16 px, py, vx, vy; ST u8 pfx, pfy, onground, face, inv, dead, jumpheld;
+ST u8 coy, jbuf, camsnap; ST i16 camlead;   /* coyote-time and jump-buffer frame counters, camera snap flag and look-ahead */
 ST i16 ckx, cky; ST u16 frames; ST u8 pad, padold, coins;
 ST u16 camx, camy; ST i16 winlo, winhi;
 ST const i8 hover[16] = { 0, 1, 2, 3, 4, 5, 5, 6, 6, 6, 5, 5, 4, 3, 2, 1 };
@@ -98,6 +99,7 @@ static u8 feet_oneway(i16 x, i16 y, u8 w, u8 h) { /* standing on a jump-through 
     return ctile(x, fy) == 2 || ctile(x + w - 1, fy) == 2;
 }
 #endif
+ST const u8 *mpal;                                   /* per-metatile hardware palette (Game Boy Color), 0 when the blob has none */
 static void put_col(i16 hw) {
     u8 r; u16 gc, m; u8 half;
     gc = (u16)hw >> 1; half = (u8)hw & 1;
@@ -106,6 +108,7 @@ static void put_col(i16 hw) {
     for (r = 0; r < lh * 2; r++) {
         m = mapb[rowp[r >> 1] + gc];
         hal_col_put(r, metab[(m << 2) + ((r & 1) << 1) + half]);
+        if (mpal) hal_col_attr(r, mpal[m]);
     }
     hal_col_end();
 }
@@ -125,9 +128,10 @@ static void load_level(u8 n) {
     for (i = 0; i < nobj && i < MAXOBJ; i++) {
         u16 q = o + 5 + i * 3; otype[i] = D8(q); ox[i] = (i16)D8(q + 1) * 16; oy[i] = (i16)D8(q + 2) * 16; oalive[i] = 1; odir[i] = 1; otimer[i] = (u8)(i * 7); ovy[i] = 0;
     }
+    { u16 pt = D16(XH() + 26); mpal = pt ? &NRD[pt + 1 + D8(pt) * 8] : 0; }
     mapoff = o + 5 + nobj * 3; mapb = &NRD[mapoff]; cols = &NRD[D16(H_OCOLS)]; metab = &NRD[D16(H_OMETA)]; lwpx = (u16)lw * 16; lhpx = (u16)lh * 16;
     for (i = 0; i < lh; i++) rowp[i] = i * lw;
-    vx = vy = 0; pfx = pfy = 0; inv = 60; onground = 0; face = 0; hudlives = 255;
+    vx = vy = 0; pfx = pfy = 0; inv = 60; onground = 0; face = 0; hudlives = 255; camsnap = 1; jbuf = coy = 0;
     hal_level_begin();
     camx = 0; camy = 0;
 #if NRMODE == 1 || NRMODE == 2
@@ -140,7 +144,7 @@ static void load_level(u8 n) {
     hal_level_end();
 }
 #if NRMODE == 0
-static void respawn(void) { px = ckx; py = cky; vx = vy = 0; pfx = pfy = 0; inv = 90; }
+static void respawn(void) { px = ckx; py = cky; vx = vy = 0; pfx = pfy = 0; inv = 90; camsnap = 1; }
 static void hurt(void) {
     if (inv) return;
     sfx(2);
@@ -155,7 +159,10 @@ static void player_step(void) {
     if (pad & P_R) { face = 0; if (vx < target) { vx += acc; if (vx > target) vx = target; } }
     else if (pad & P_L) { face = 1; if (vx > -target) { vx -= acc; if (vx < -target) vx = -target; } }
     else { if (vx > acc) vx -= acc; else if (vx < -acc) vx += acc; else vx = 0; }
-    if ((pad & P_A) && !(padold & P_A) && onground) { vy = -(((vx > S16(H_RUN)) || (vx < -S16(H_RUN))) ? S16(H_JUMPR) : S16(H_JUMP)); onground = 0; sfx(0); }
+    /* forgiving jump: a press up to 6 frames before landing still jumps, and so does one up to 6 frames after running off a ledge */
+    if ((pad & P_A) && !(padold & P_A)) jbuf = 6; else if (jbuf) jbuf--;
+    if (onground) coy = 6; else if (coy) coy--;
+    if (jbuf && coy) { vy = -(((vx > S16(H_RUN)) || (vx < -S16(H_RUN))) ? S16(H_JUMPR) : S16(H_JUMP)); onground = 0; coy = 0; jbuf = 0; sfx(0); }
     jumpheld = (pad & P_A) != 0;
     grav = S16(H_GRAV); if (vy < 0 && !jumpheld) grav = grav << 1;
     vy += grav; if (vy > S16(H_MAXF)) vy = S16(H_MAXF);
@@ -196,8 +203,8 @@ static void objects_step(void) {
         /* interaction */
         if (px + hw > ox[i] + 2 && px < ox[i] + 14 && py + hh > oy[i] + 2 && py < oy[i] + 16) {
             if (t == T_WALKER || t == T_HOPPER || t == T_FLYER) {
-                if (vy > 0 && (py + hh) - oy[i] < 14) { oalive[i] = 0; vy = -900; onground = 0; sfx(3); } else hurt();
-            } else if (t == T_COIN) { oalive[i] = 0; if (coins < 255) coins++; sfx(1); }
+                if (vy > 0 && (py + hh) - oy[i] < 14) { oalive[i] = 0; vy = (pad & P_A) ? -1400 : -900; onground = 0; coy = 0; sfx(3); } else hurt();
+            } else if (t == T_COIN) { oalive[i] = 0; if (coins < 250) coins++; sfx(1); if (coins % 25 == 0 && lives < 9) { lives++; sfx(4); } }   /* every 25 coins is an extra life */
             else if (t == T_HEART) { oalive[i] = 0; if (lives < 9) lives++; }
             else if (t == T_CHECK) { ckx = ox[i] + 2; cky = oy[i] - 12; }
             else if (t == T_SPRING) { if (vy > 0) { vy = -(S16(H_JUMPR) + 512); onground = 0; } }
@@ -258,8 +265,16 @@ static void draw_all(void) {
 #endif
 #if NRMODE == 0
 static void camera(void) {
-    i16 cx = px + 8 - HAL_SCR_W / 2, cy = py + 16 - HAL_SCR_H / 2, mx = (i16)lw * 16 - HAL_SCR_W, my = (i16)lh * 16 - HAL_SCR_H;
+    i16 tx, ty, cx, cy, mx = (i16)lw * 16 - HAL_SCR_W, my = (i16)lh * 16 - HAL_SCR_H, d;
+    /* look ahead in the direction of travel (eased), then ease the camera toward the target; vertical only moves when the hero leaves the middle band */
+    camlead += ((vx >> 5) - camlead) >> 3;
+    tx = px + 8 + camlead - HAL_SCR_W / 2; ty = py + 16 - HAL_SCR_H / 2;
     if (mx < 0) mx = 0; if (my < 0) my = 0;
+    if (tx < 0) tx = 0; if (tx > mx) tx = mx; if (ty < 0) ty = 0; if (ty > my) ty = my;
+    if (camsnap) { camx = tx; camy = ty; camsnap = 0; camlead = 0; return; }
+    cx = camx; cy = camy;
+    d = tx - cx; if (d > 4) d = 4; if (d < -4) d = -4; else if (d > -1 && d < 1) d = 0; cx += d;
+    d = ty - cy; if (d > -12 && d < 12) d = 0; else d = d > 0 ? d - 12 : d + 12; d >>= 1; if (d > 4) d = 4; if (d < -4) d = -4; cy += d;
     if (cx < 0) cx = 0; if (cx > mx) cx = mx; if (cy < 0) cy = 0; if (cy > my) cy = my;
     camx = cx; camy = cy;
 }

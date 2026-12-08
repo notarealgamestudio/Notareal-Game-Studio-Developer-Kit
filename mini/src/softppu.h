@@ -58,6 +58,7 @@ void hal_level_begin(void) {
 void hal_level_end(void) {}
 static u16 sp_qcol;
 void hal_col_begin(u16 hwcol) { sp_qcol = hwcol & 63; }
+void hal_col_attr(u8 hwrow, u8 pal) { (void)hwrow; (void)pal; }
 void hal_col_put(u8 hwrow, u8 tile) { if (hwrow < 32) sp_ring[hwrow][sp_qcol] = tile; }
 void hal_col_end(void) {}
 void hal_scroll(u16 x, u16 y) { sp_sx = x; sp_sy = y; }

@@ -1284,7 +1284,7 @@
       "status": "todo",
       "owner": "claude",
       "updated": "2026-12-08",
-      "notes": "Audit 2026-12-08: the whole game is artifacts/cosmos_keeper_stage1/cosmos_keeper_stage1.nds (hub: The Life Campaign / The Ages; Stage I new game starts). engine/godsim/nr_godsim.nds alone shows NO GAME DATA by design. Stages II-V not played through yet."
+      "notes": "Audit 2026-12-08: the whole game is artifacts/cosmos_keeper_stage1/cosmos_keeper_stage1.nds (hub: The Life Campaign / The Ages; Stage I new game starts). engine/godsim/nr_godsim.nds alone shows NO GAME DATA by design. Stages II-V not played through yet. 2026-12-08: Stages II-V were played through in DeSmuME by ds/tools/sporebot.py (stylus taps: travel, talk, recruit 3 allies per stage, ADVANCE; all four stages cleared, 8 checks pass). Top-screen art for these stages is still flat placeholders-style (sky bands, tree sticks, blob creatures) and the one save across stages II-V cannot be tested in DeSmuME (no SD)."
     },
     {
       "id": "WP-7.26",
@@ -1302,7 +1302,7 @@
       "status": "todo",
       "owner": "",
       "updated": "",
-      "notes": ""
+      "notes": " 2026-12-08: Stages II-V were played through in DeSmuME by ds/tools/sporebot.py (stylus taps: travel, talk, recruit 3 allies per stage, ADVANCE; all four stages cleared, 8 checks pass). Top-screen art for these stages is still flat placeholders-style (sky bands, tree sticks, blob creatures) and the one save across stages II-V cannot be tested in DeSmuME (no SD)."
     },
     {
       "id": "WP-7.27",

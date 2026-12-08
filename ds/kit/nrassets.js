@@ -68,5 +68,40 @@
         secs.forEach((s, i) => { out.set([...s.id].map(c => c.charCodeAt(0)), 20 + i * 12); dv.setUint32(24 + i * 12, pos[i], true); dv.setUint32(28 + i * 12, s.data.length, true); out.set(s.data, pos[i]); });
         return out;
     };
+    /* ---- WP-1.2: stable asset ids and a dependency graph -------------------------------------------------------------
+       A project refers to pictures and sounds as 'lib:path' (the studio library), 'data:...' (imported and embedded) or a
+       file path. Every distinct source gets a stable id (a hash of the source text, so the same file is the same id in
+       every project and every session), and A.graph lists, for each id, where the project uses it, what kind it is, what
+       ROM outputs it feeds, and any conversion warnings. The graph is derived: it is rebuilt from the project and stored
+       as P.nr.assets by A.register, never edited by hand. Nothing in the project is rewritten to use ids yet. */
+    const REF = /^(lib:|data:(image|audio)\/|assets\/)|\.(png|jpe?g|gif|bmp|wav|ogg|mp3|mid|midi|obj|glb)$/i;
+    A.sourceId = src => { let h = 0x811c9dc5; for (let i = 0; i < src.length; i++) { h ^= src.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return 'a_' + h.toString(16).padStart(8, '0'); };
+    A.kindOf = src => /^data:image|\.(png|jpe?g|gif|bmp)$/i.test(src) || /^lib:(tiles|sprites|backgrounds|faces|art)\//.test(src) ? 'image' : /^data:audio|\.(wav|ogg|mp3)$/i.test(src) || /^lib:sfx\//.test(src) ? 'sound' : /\.(mid|midi)$/i.test(src) || /^lib:songs\//.test(src) ? 'music' : /\.(obj|glb)$/i.test(src) ? 'model' : 'other';
+    A.scan = P => {
+        const out = [], seen = new Set(), walk = (o, path) => {
+            if (typeof o === 'string') { if (REF.test(o) && o.length < 400000) out.push({ path, source: o }); return; }
+            if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o);
+            if (path === '.nr') return;      // the derived graph itself is not a use
+            for (const k of Object.keys(o)) walk(o[k], path + (Array.isArray(o) ? '[' + k + ']' : '.' + k));
+        };
+        walk(P, ''); return out;
+    };
+    A.graph = (P, opt) => {
+        opt = opt || {}; const assets = {}, warnings = [];
+        for (const u of A.scan(P)) {
+            const id = A.sourceId(u.source), a = assets[id] || (assets[id] = { id, source: u.source.startsWith('data:') ? u.source.slice(0, 40) + '...(' + u.source.length + ' chars)' : u.source, kind: A.kindOf(u.source), embedded: u.source.startsWith('data:'), usedBy: [], outputs: [], warnings: [] });
+            a.usedBy.push(u.path);
+            const top = u.path.split(/[.\[]/)[1] || ''; const OUT = { tileset: 'BG tiles', background: 'BG layer', sprites: 'sprite sheet', sfx: 'sound effects', songs: 'music', cast: 'character art', faces: 'face textures', levels: 'level data', assets: 'ASET textures' };
+            if (OUT[top] && !a.outputs.includes(OUT[top])) a.outputs.push(OUT[top]);
+        }
+        for (const a of Object.values(assets)) {
+            if (opt.exists && a.source.startsWith('lib:') && !opt.exists(a.source.slice(4))) { a.warnings.push('missing from the library: ' + a.source); warnings.push(a.id + ' ' + a.warnings[0]); }
+            if (a.embedded && a.usedBy.length > 1) a.warnings.push('the same embedded file is stored ' + a.usedBy.length + ' times');
+        }
+        return { assets, count: Object.keys(assets).length, warnings };
+    };
+    A.register = (P, opt) => { const g = A.graph(P, opt); P.nr = P.nr && typeof P.nr === 'object' ? P.nr : { schema: 1 }; P.nr.assets = g.assets; return g; };
+    /* what breaks if this asset goes: every project path that uses it */
+    A.dependents = (P, id) => (A.graph(P).assets[id] || { usedBy: [] }).usedBy;
     if (typeof module !== 'undefined') module.exports = A; else root.NRAssets = A;
 })(typeof window !== 'undefined' ? window : globalThis);

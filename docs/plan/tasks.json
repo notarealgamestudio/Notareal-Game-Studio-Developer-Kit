@@ -136,10 +136,10 @@
       "depends": [
         "WP-1.1"
       ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "NRAssets.sourceId/scan/graph/register/dependents (derived graph in P.nr.assets). Project data is not yet rewritten to reference ids; paths still work."
     },
     {
       "id": "WP-1.3",

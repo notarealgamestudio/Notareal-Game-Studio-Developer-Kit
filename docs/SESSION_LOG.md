@@ -195,3 +195,4 @@ kit/nrhudlayout.js + nrhud.h hud_draw_layout + tools/build_hud.js + studio HUD p
 - Build: cd rom && make -> icw.nds (arm7_minimal.elf must be copied into source/arm7).
 - Ported from the Dev Kit: wrestling follow camera + nrfeel shake (match.c); forgiving skate landing, damped grind, ramp vy clamp (house.c).
 - Owner's private repo may be newer than the zip; port into that if provided.
+- ICW skate part now runs the Dev Kit skate3d engine (Tony Soprano Pro Skater physics/controls): /tmp/icw2 copy of the Early Games source with skate3d.c added, entry skate_icw(fb, Look*) called from house.c; park display list moved into arena.c shared pool (rec_spare_pool) to fit 3.5 MB EWRAM; scene_pool shrunk; gabagool labels -> BELTS. Tested in DeSmuME: boots, skate session renders. Not tested on hardware.

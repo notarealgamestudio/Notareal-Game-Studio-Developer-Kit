@@ -2,6 +2,12 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (morning, 4) — Claude — WP-3.4 beginner script (automated walk)
+Files changed: `docs/BEGINNER_SCRIPT.md`, `ds/tests/beginner_script_e2e.py`, `ds/editor/editor.html` (Logic and Maker nav buttons), `ds/editor/editor_plus.js` (newProject falls back to the platformer row), `ds/kit/nrtemplates.js` (maker project starts with an empty logic list), `ds/kit/nrscope.js` (richmond tab scoped to its own engine), `ds/kit/nr3d_getaway.js` (NRPhys looked up lazily), `ds/tests/wizard_e2e.py` (every game type is created through the wizard path).
+Done: the walk follows the script by clicks only in Maker mode and plays the exported ROM: 18/18; wizard e2e 12/12. WP-3.4 stays `doing`: it is done when a person follows the script (owner run).
+Found by walking the path: the wizard crashed for Somari Maker, the Logic tab had no button anywhere, Getaway Valley could not start in the studio page.
+Next task: WP-3.5 owner hardware test (yours); then WP-4.4 Joy benchmark.
+
 ## 2026-12-08 (morning, 3) — Claude — WP-3.2 export + record, WP-3.3 Run/Test, WP-3.1 closed
 Files changed: `ds/kit/nrmaker.js` (block, build, record, SUPPORTED), `ds/editor/editor_maker.js` (export, Run, Run + test it), `ds/editor/build_editor.py` (maker2d ROM embedded as `ds_maker2d`), `ds/launcher/emu/player.js` (tap command, desmume touch pointer, frame-based waits), `ds/kit/nrplayertools.js` (emu_test tap), tests `maker_export_e2e.py`, `maker_run_e2e.py`.
 Done: WP-3.1, WP-3.2, WP-3.3. Found and fixed: the built-in player never delivered DS touch (core pointer was relative), so every DS game that needs the touch screen was stuck on its menu in the studio.

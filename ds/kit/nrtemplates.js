@@ -87,6 +87,7 @@
             const Pb = cl(base), M = node ? require('./nrmaker.js') : root.NRMaker, TL = node ? require('./nrtimeline.js') : root.NRTimeline;
             Pb.meta = Pb.meta || {}; Pb.meta.title = title; Pb.genre = 'platformer_2d'; Pb.console = 'ds'; Pb.theme = theme;
             Pb.maker = { levels: [M.blank(0)] }; Pb.maker.levels[0].name = 'WORLD 1';
+            { const LG = node ? require('./nrlogic.js') : root.NRLogic; if (LG) Pb.logic = LG.empty(); }   /* the Logic tab only shows in Maker mode once a project has logic, so a Maker project starts with an empty rule list */
             if (TL) Pb.timeline = [TL.step('title', { title: 'Title screen', text: String(title).toUpperCase() }), TL.step('credits', { title: 'Credits', text: String(title).toUpperCase() + '\nMade with Notareal Game Studio' })];
             return { engine: 'maker', tab: 'maker', template: t, project: Pb, note: 'Somari Maker: paint levels in the Maker levels tab; they are packed into the DS ROM and play in its build slots.' };
         }

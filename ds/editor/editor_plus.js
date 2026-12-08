@@ -54,7 +54,7 @@ function createFromWizard(o) {
     applyResult(r); setProject(P);
 }
 function newProject(opts) {
-    const style = opts.style || 'classic', G = GENRES.types.find(g => g.id === (opts.genre || 'platformer'));
+    const style = opts.style || 'classic', G = GENRES.types.find(g => g.id === (opts.genre || 'platformer')) || GENRES.types.find(g => g.id === 'platformer') || GENRES.types[0];   /* template-only types (somari_maker) have no genres.json row: start from the platformer's defaults */
     const ts = LIB.tilesets.find(t => (t.style || 'classic') === style) || LIB.tilesets[0];
     const bg = LIB.backgrounds.find(b => (b.style || 'classic') === style) || LIB.backgrounds[0];
     const songIds = [...new Set([opts.music || G.music, ...STYLE_SONGS[style], 'chip_adventure'])].slice(0, 4);

@@ -25,6 +25,8 @@ with sync_playwright() as p:
     # every genre x its first platform builds
     bad = pg.evaluate("""() => { const out = []; for (const g of NRTemplates.all()) { const pf = NRWizard.platformsFor(g.id); if (!pf.length) { out.push(g.id + ': no platform'); continue; } try { const r = NRWizard.report(g.id, pf[0].id); if (!r.name) out.push(g.id + ': no report'); } catch (e) { out.push(g.id + ': ' + e.message); } } return out; }""")
     chk('every game type has a platform and a report ' + str(bad[:3]), not bad)
+    bad2 = pg.evaluate("""() => { const bad = [], hero = (LIB.sprites.find(x => /hero|player/i.test(x.id)) || LIB.sprites[0]).id; for (const g of NRTemplates.all()) { const pf = NRWizard.platformsFor(g.id); if (!pf.length) continue; try { window.WIZ_NEW = true; createFromWizard({ console: pf[0].id, genre: g.id, style: 'classic', hero, music: null, title: 'T', author: '' }); if (!P || !P.meta) bad.push(g.id + ': no project'); } catch (e) { bad.push(g.id + ': ' + e.message); } } return bad; }""")
+    chk('every game type can actually be created through the wizard path ' + str(bad2[:3]), not bad2)
     pg.screenshot(path='/tmp/wizard.png')
     chk('no page errors', not errs); print(errs[:2]); b.close()
 print('wizard e2e: %d passed, %d failed' % (ok, fail)); sys.exit(1 if fail else 0)

@@ -426,10 +426,10 @@
     "WP-3.3",
     "WP-2.2"
    ],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
+   "status": "doing",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "Script in docs/BEGINNER_SCRIPT.md; beginner_script_e2e 18/18 follows it by clicks in Maker mode and plays the exported ROM in DeSmuME. Fixed on the way: wizard could not create template-only types, Logic and Maker tabs had no nav button, Getaway Valley failed to start in the page. Still needs a person to follow it (owner run) before it is done."
   },
   {
    "id": "WP-3.5",

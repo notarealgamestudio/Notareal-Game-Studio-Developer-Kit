@@ -1,7 +1,7 @@
 /* nr3d_getaway.js (v1.0) - GETAWAY VALLEY: one open-world game assembled from the engines the studio already has.
  *
  * The six things it borrows, and where each one comes from:
- *   cars + getaway driving  kit/nrphys.js        Ph.car() handling straight from the city-driving table (grip, slide,
+ *   cars + getaway driving  kit/nrphys.js        PH().car() handling straight from the city-driving table (grip, slide,
  *                                                gears, brake); a timed getaway delivery, heat and an armed police
  *                                                pursuit that shoots at your car and PITs you at speed.
  *   wrestling               kit/nrwrestling64.js W.MOVES dmg / startup / range for the three-move street set.
@@ -23,7 +23,7 @@
     'use strict';
     const isNode = typeof module !== 'undefined' && typeof require === 'function';
     const A = isNode ? require('./nrarcade.js') : root.NRArcade, N3 = isNode ? require('./nr3d.js') : root.NR3D;
-    const An = isNode ? require('./nranim.js') : root.NRAnim, Ph = isNode ? require('./nrphys.js') : root.NRPhys;
+    const An = isNode ? require('./nranim.js') : root.NRAnim, PH = () => isNode ? require('./nrphys.js') : root.NRPhys;   /* looked up when used: the studio page bundles nrphys.js after this file, so a load-time lookup was undefined there */
     const Wr = (() => { try { return isNode ? require('./nrwrestling64.js') : root.NRWrestling64; } catch (e) { return null; } })();
     const Mo = (() => { try { return isNode ? require('./nrmoonlight.js') : root.NRMoonlight; } catch (e) { return null; } })();
     const G = {};
@@ -252,13 +252,13 @@
     G.create = (raw, o) => {
         const cfg = G.normalise(raw), r = rng((o && o.seed) || cfg.seed), Wd = buildWorld(cfg), grid = Wd.grid, places = Wd.places;
         const R = N3.create(G.W, G.H), W = A.W, H = A.H;
-        const PACK = Ph.character('gta');
+        const PACK = PH().character('gta');
         const hero = An.actor(Object.assign({}, An.STYLES.austin), 11);
         const rook = An.actor(Object.assign({}, An.STYLES[Object.keys(An.STYLES)[0]] || An.randomStyle(5)), 12);
         rook.x = places.gym.x + 4; rook.z = places.gym.z + 2; rook.yaw = -Math.PI / 2;
         const p = { x: Wd.start.x, z: Wd.start.z, yaw: Wd.start.yaw, vx: 0, vz: 0, speed: 0, stamina: 1, board: 0, air: 0, vy: 0, trick: null, trickT: 0, chain: 0 };
-        const car = { spec: Ph.car(cfg.car, { x: Wd.start.x + 2.5, z: Wd.start.z, yaw: Wd.start.yaw }), name: cfg.car, active: 0, slide: 0 };
-        const cop = { spec: Ph.car('police', { x: 60, z: 60, yaw: 0 }), active: 0, gunCd: 0, pitCd: 0, flash: 0, side: 1 };
+        const car = { spec: PH().car(cfg.car, { x: Wd.start.x + 2.5, z: Wd.start.z, yaw: Wd.start.yaw }), name: cfg.car, active: 0, slide: 0 };
+        const cop = { spec: PH().car('police', { x: 60, z: 60, yaw: 0 }), active: 0, gunCd: 0, pitCd: 0, flash: 0, side: 1 };
         const s = {
             status: 'play', t: 0, time: 0, day: cfg.day, cash: cfg.cash, heat: 0, prompt: '', msg: '', msgT: 0, log: [],
             mode: 'foot', job: null, farm: null, fight: null, skate: { pts: 0, best: 0, trick: '', comboT: 0 }, mission: null,
@@ -298,7 +298,7 @@
         /* ---------------------------------------------------------------- street race (kart/rival engine) */
         const raceSpots = () => [{ x: -22, z: 0 }, { x: 0, z: -44 }, { x: 44, z: 22 }, { x: 0, z: 44 }];
         const startRace = () => {
-            const c = car.spec; s.race = { i: 0, left: cfg.race.seconds, pts: raceSpots(), riv: Ph.car('sentinel', { x: c.x + 4, z: c.z + 3, yaw: c.yaw }), rivI: 0, lost: false };
+            const c = car.spec; s.race = { i: 0, left: cfg.race.seconds, pts: raceSpots(), riv: PH().car('sentinel', { x: c.x + 4, z: c.z + 3, yaw: c.yaw }), rivI: 0, lost: false };
             say('Street race: ' + s.race.pts.length + ' checkpoints, $' + cfg.race.pay + ' to the winner. Go!', 220);
         };
         const raceStep = dt => {

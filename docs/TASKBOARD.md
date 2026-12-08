@@ -2,9 +2,9 @@
 
 Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
 
-**42 work packages:** 21 done, 4 in progress, 0 blocked, 17 to do.
+**42 work packages:** 21 done, 5 in progress, 0 blocked, 16 to do.
 
-**Ready to start now:** WP-3.4 (either), WP-3.5 (owner), WP-4.4 (freebuff), WP-4.5 (either), WP-4.6 (claude), WP-4.7 (either), WP-5.2 (either), WP-5.3 (either), WP-5.5 (either), WP-5.6 (either), WP-6.1 (either), WP-6.4 (freebuff), WP-6.5 (freebuff)
+**Ready to start now:** WP-3.5 (owner), WP-4.4 (freebuff), WP-4.5 (either), WP-4.6 (claude), WP-4.7 (either), WP-5.2 (either), WP-5.3 (either), WP-5.5 (either), WP-5.6 (either), WP-6.1 (either), WP-6.4 (freebuff), WP-6.5 (freebuff)
 
 ## Phase 0 - baseline and contracts
 
@@ -46,7 +46,7 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 | WP-3.1 | Slice engine reads level/character/logic from NRGDATA1 | done (2026-12-08) | claude | claude | WP-2.4, WP-2.6 | ROM with studio data plays it; bot passes — maker2d reads MKLV (levels) and LOGC (logic) from NRGDATA1, MKH9 hero art already read; an exported ROM with a studio level and a studio rule runs both in DeSmuME (maker_export_e2e 11/11). Emulator only. |
 | WP-3.2 | Export + verify + build record | done (2026-12-08) | claude | either | WP-3.1 | export from the studio produces a ROM that nrverify accepts — makerExport: build -> patchROM -> NRVerify -> section check -> build record (hashes, studio version, sections, levels, verify result) + NRBuild log; rules the ROM cannot run block the export. maker_export_e2e 11/11. |
 | WP-3.3 | Run/Test button with emulator + bot | done (2026-12-08) | claude | either | WP-3.2 | one click boots the export and runs its bot script — Maker tab Run and Run + test buttons; built-in player gained DS touch (tap command, desmume pointer type touch, frame-based timing) which was broken for every DS game; emu_test accepts tap(x,y)@frame. maker_run_e2e 5/5 (picture-level checks only). |
-| WP-3.4 | Beginner script, blank to ROM in Maker Mode | todo | - | either | WP-3.3, WP-2.2 | a person follows it with no code and gets a ROM |
+| WP-3.4 | Beginner script, blank to ROM in Maker Mode | doing (2026-12-08) | claude | either | WP-3.3, WP-2.2 | a person follows it with no code and gets a ROM — Script in docs/BEGINNER_SCRIPT.md; beginner_script_e2e 18/18 follows it by clicks in Maker mode and plays the exported ROM in DeSmuME. Fixed on the way: wizard could not create template-only types, Logic and Maker tabs had no nav button, Getaway Valley failed to start in the page. Still needs a person to follow it (owner run) before it is done. |
 | WP-3.5 | Owner hardware test on RG DS Plus (DraStic) | todo | - | owner | WP-3.2 | owner reports it plays on the device |
 | WP-3.8 | 3D character builder (skeleton limits, block painting, clips, .rig) | doing (2026-12-08) | claude | either | - | a character painted in the studio is drawn by the N64 and PSX 3D engines — Done and tested: nrvoxrig.js (38 checks), editor panels (browser 11/11), RIGM writer in NRWorld3D.build, N64 reader in w3core.c verified in the stock-core emulator (rig_n64_e2e.py 5/5). Remaining: PlayStation program rebuild and run (no PSn00bSDK compiler here), per-enemy-type models, hero rig, more clips. |
 

@@ -12,14 +12,14 @@ static void gap(Slot *s, int c0, int w) { for (int c = c0; c < c0 + w; c++) { s-
 
 static void gen_level(Slot *s, u32 seed, int theme, int diff, int boss, int style)
 {
-    int c, len, mid_cp = 0; gseed = seed * 2654435761u + 12345; memset(s, 0, sizeof *s);
+    int c, len, mid_cp = 0, warp_open = 0; gseed = seed * 2654435761u + 12345; memset(s, 0, sizeof *s);
     len = 100 + diff * 9 + grnd(30); if (len > 230) len = 230; if (boss) len = 90 + diff * 4;
     s->used = 1; s->theme = theme; s->style = style; s->len = len; s->timer = (u16)(len * 2 + 80); s->scroll = 0; strcpy(s->name, "WORLD");
     gfloor(s, 0, len); s->t[9][3] = T_START;
     c = 10;
     while (c < len - 28)
     {
-        int k = grnd(100), w = 6 + grnd(5);
+        int k = grnd(100 + (diff >= 1) * 4 + (diff >= 2) * 4 + (diff >= 1) * 3), w = 6 + grnd(5);
         if (!mid_cp && c > len / 2) { gput(s, 9, c, T_CHECK); mid_cp = 1; c += 4; continue; }
         if (k < 14)       // coin run on flat ground
         { for (int i = 0; i < w - 2; i++) gput(s, 8, c + 1 + i, T_COIN); c += w; }
@@ -45,11 +45,20 @@ static void gen_level(Slot *s, u32 seed, int theme, int diff, int boss, int styl
         { gput(s, 9, c + 2, T_BURNER); c += 7; }
         else if (k < 98 && diff >= 4)  // fire bar over a ledge
         { gput(s, 6, c + 3, T_FIREBAR); for (int i = 0; i < 3; i++) gput(s, 9, c + 2 + i * 2, T_COIN); c += 8; }
-        else { int h = 2 + grnd(2); for (int i = 0; i < h; i++) gput(s, 9 - i, c + 3, T_PIPE); c += 7; }
+        else if (k < 100) { int h = 2 + grnd(2); for (int i = 0; i < h; i++) gput(s, 9 - i, c + 3, T_PIPE); c += 7; }
+        else if (k < 104)  // key on the path, then a door that only the key opens
+        { gput(s, 9, c + 1, T_KEY); gput(s, 8, c + 7, T_DOOR); gput(s, 9, c + 7, T_DOOR); for (int i = 0; i < 3; i++) gput(s, 9, c + 9 + i, T_COIN); c += 13; }
+        else if (k < 108)  // gap too wide to jump, bridged by a sliding lift
+        { gap(s, c + 2, 5); gput(s, 9, c + 1, T_LIFT); for (int i = 0; i < 4; i++) gput(s, 6, c + 3 + i, T_COIN); c += 13; }
+        else if (k < 111)  // a pair of warp pipes: stand on the first, press DOWN, come out of the second
+        { if (!warp_open) { gput(s, 9, c + 2, T_WARP); warp_open = 1; c += 5; } else { gput(s, 9, c + 2, T_WARP); warp_open = 0; c += 5; } }
+        else { for (int i = 0; i < w - 2; i++) gput(s, 8, c + 1 + i, T_COIN); c += w; }
     }
+    if (warp_open) for (int cc = len - 1; cc >= 0; cc--) for (int rr = 0; rr < LH; rr++) if (s->t[rr][cc] == T_WARP) { s->t[rr][cc] = T_PIPE; cc = -1; break; }   // an unpaired warp becomes a plain pipe
     gfloor(s, len - 32 < 0 ? 0 : len - 32, len);
-    for (int r = 0; r < 10; r++) for (int cc = len - 32; cc < len; cc++) if (cc >= 0 && !solid_t(s->t[r][cc]) && s->t[r][cc] != T_START) { s->t[r][cc] = 0; s->o[r][cc] = 0; }
+    for (int r = 0; r < 10; r++) for (int cc = len - 32; cc < len; cc++) if (cc >= 0 && (!solid_t(s->t[r][cc]) || s->t[r][cc] == T_DOOR) && s->t[r][cc] != T_START) { s->t[r][cc] = 0; s->o[r][cc] = 0; }
     gput(s, 10, len - 32, T_GROUND);
+    for (int cc = 0; cc < len - 2; cc++) if (s->t[9][cc] == T_LIFT && (s->t[10][cc + 1] || s->t[10][cc + 2])) s->t[9][cc] = 0;   // the closing floor filled this gap: no lift needed
     if (boss) { for (int r = 4; r < 10; r++) gput(s, r, len - 33, T_HARD); gobj(s, 9, len - 14, O_BHOP + ((diff + theme) & 3)); gput(s, 6, len - 22, T_QGROW); gput(s, 6, len - 8, T_QSHOOT); gput(s, 7, len - 18, T_ONEWAY); gput(s, 7, len - 17, T_ONEWAY); gput(s, 7, len - 12, T_ONEWAY); gput(s, 7, len - 11, T_ONEWAY); }
     for (int r = 7; r <= 9; r++) gput(s, r, len - 6, T_GOAL);
     if (s->t[9][3] != T_START) s->t[9][3] = T_START;

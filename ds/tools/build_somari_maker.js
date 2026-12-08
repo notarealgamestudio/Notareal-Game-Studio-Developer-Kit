@@ -39,6 +39,6 @@ if (require.main === module) {
     let rom = new Uint8Array(fs.readFileSync(path.join(root, 'engine/maker2d/nr_maker2d.nds')));
     if (A || B) rom = NR.patchROM(rom, block(mkhr(A && framesFromPng(A), B && framesFromPng(B), arg('nameA'), arg('nameB')))).rom;
     try { rom = NR.patchBanner(rom, { title: 'SOMARI MAKER\nNotareal Game Studios' }); } catch (e) { console.log('banner', e.message); }
-    fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, rom); console.log(out, rom.length, A || B ? 'with custom hero art' : 'stand-in heroes');
+    fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, rom); console.log(out, rom.length, A || B ? 'with custom hero art' : 'built-in heroes');
 }
 module.exports = { mkhr, block, framesFromPng };

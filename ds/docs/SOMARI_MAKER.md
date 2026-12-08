@@ -6,7 +6,7 @@ Engine: `engine/maker2d` (C, BlocksDS, software-framebuffer). Build: `cd engine/
 Run it on the RG DS Plus in **DraStic** (`roms/NDS`).
 
 ## Modes
-* **Title -> main menu:** BUILD LEVELS (8 slots), CAMPAIGN (40 generated levels, 8 worlds x 5, level 5 of each world is a boss; levels unlock in order; best time per level), 100 LIVES CHALLENGE (endless random levels, 100 lives, run best + clear rate), CREDITS, MUSIC on/off, hero select.
+* **Title -> main menu:** BUILD LEVELS (8 slots), CAMPAIGN (40 generated levels, 8 worlds x 5, level 5 of each world is a boss; levels unlock in order; best time per level), 100 LIVES CHALLENGE (endless random levels, 100 lives, run best + clear rate), CREDITS, MUSIC (tap to cycle: AUTO = a song per world, any of the six songs fixed, or OFF), hero select.
 * **Slots:** BUILD / PLAY / ERASE, EXPORT / IMPORT (writes `<rom>_lvN.nrl` on the SD card, so levels can be shared), mini preview per slot. Saving 4 slots unlocks the second hero.
 * **Editor (bottom screen):** toolbar = SETTINGS, PLAY, PLAY-HERE (instant play from the camera, also X), UNDO, REDO (32 steps each; also B / Y), ERASER, HAND (drag to scroll with fling), MOVE (pick up and drop things), ZOOM (16 / 12 / 8 px cells).
   Minimap strip (tap/drag to jump), item bag with 8 tabs: LAND, BLOK, ITEM, FOES, BOSS, GIZM, SPIN, PLAT. Tap an enemy of the same kind again to give it **wings** (hops).
@@ -22,7 +22,7 @@ Run it on the RG DS Plus in **DraStic** (`roms/NDS`).
 
 ## Worlds (6) and gimmicks
 MEADOW (normal), CAVERN (icy floor), SKY (low gravity), FORTRESS (lava pits + lava fireballs), HAUNT (floaty jump), UNDERWATER (swim: tap A in mid-air, slow fall).
-Every world has its own pre-drawn parallax background strip, ground/brick/hard/pipe palette, decor props (bushes, trees, crystals, torches, tombs, dead trees, weeds, coral) and music loop (a 32-step melody + bass per world, plus menu and boss tracks).
+Every world has its own pre-drawn parallax background strip, ground/brick/hard/pipe palette, decor props (bushes, trees, crystals, torches, tombs, dead trees, weeds, coral) and a song (AUTO picks: Meadow = GRASS BOUNCE, Cavern = CAVE STROLL, Sky = HILL SPRINT, Fortress = NIGHT FUNK, Haunt = STAR HOP, Underwater = GRASS BOUNCE, menu = STAR HOP, boss = BOSS CHASE).
 
 ## Platform pieces (PLAT tab)
 * **Key + door:** pick up the key (it shows in the top-right of the play screen) and touch a door to open it; a stack of doors opens together. Keys reset when you restart the level.
@@ -34,6 +34,10 @@ Tiles: ground (autotiled: 16 edge variants), brick, hard, ? blocks (coin / grow 
 Enemies: walker, shellback, swooper, spiker (all but swooper can have wings); 4 bosses (Hopper, Thrower, Charger, Flamer). Power-ups: Grow, Bolt, Star.
 Animated tiles: ? blocks shimmer, coins spin, goal flag waves, conveyors move, boost pads flash.
 
+## Music (six original chiptune songs)
+Three in a bouncy platformer style (1 GRASS BOUNCE 150 BPM, 2 CAVE STROLL 128 BPM, 3 STAR HOP 180 BPM) and three in a fast hedgehog-speed style (4 HILL SPRINT 180 BPM, 5 NIGHT FUNK 150 BPM, 6 BOSS CHASE 225 BPM). They are new tunes written in those styles, not copies of any existing song.
+Each plays on three DS PSG voices (lead, harmony arpeggio, bass), 8 bars looping. `tools/gen_maker_music.py` holds the notes as text (`c5:2` = C5 for two 16th steps, `r:2` = rest), the chord per half bar and the bass/arpeggio style; it writes `engine/maker2d/source/mk_songs.h` for the ROM and standard MIDI files to `library/somari_maker/music/1_grass_bounce.mid` ... `6_boss_chase.mid` (lead, harmony and bass tracks). Edit the text, re-run, `make -B`.
+
 ## Art pipeline (editable)
 `python3 tools/gen_maker_art.py` redraws every sprite (167 of them), the six backgrounds, the title logo and 24 palettes (6 themes x 4 styles) into `engine/maker2d/data/{art,pal,sky}.bin` and `source/mk_atlas.h`,
 and writes PNG sheets to `library/somari_maker/` (sprites_*.png, background_*.png, logo.png) for inspection. Edit the draw functions in that script and re-run; `make -B` rebuilds the ROM.
@@ -44,8 +48,11 @@ The ROM ships with two heroes, named **SOMARI** and **SONICHU** after your game,
 `node tools/build_somari_maker.js --heroA a.png --heroB b.png --nameA NAME --nameB NAME --out somari_maker.nds`
 Each PNG is a 144x16 sheet of nine 16x16 poses (0 idle/crouch, 1-3 run, 4 jump and spin ball, 5 skid, 6 hurt, 7-8 goal) or the older 64x16 four-frame sheet (idle, run 1, run 2, jump); transparent background.
 
+## Touch input
+The first stylus sample of a touch can still hold the previous touch's position (seen in DeSmuME as taps landing on the last button pressed). A press now counts once two samples agree, on the 3rd sample of a moving stylus, or at release, so quick taps and drags land where they are made.
+
 ## How it was checked (and what was not)
 `tools/makerbot.py` drives the real ROM in DeSmuME (touch + pad): menu navigation, item bag tabs, painting, undo/redo, hand-tool fling scroll, zoom, settings (theme, length, name keyboard), saving 4 slots and the hero-2 unlock,
-key + door, sliding lift, warp pipe pair, START / instant-play, boost pad -> roll -> loop rail, spin dash, campaign level 1, challenge with 100 lives, and the per-frame cost (about 65k ticks of the 560k budget in play).
-**Not verified:** real hardware / DraStic; audio (silent emulator - the music and effects were never heard); that `<rom>.sav` and the `.nrl` export/import work (DeSmuME has no FAT); slopes and every generated campaign level by an honest bot run (only level 1-1 and a challenge level were played);
-an honest boss defeat. **Not built (from the 24-point plan):** warp pipes that open a separate sub-area room (they teleport within the level), pixel-hardware layers (all art is blitted by software from pre-drawn sheets), keys/lifts/warps in the generated campaign levels (they only appear in levels you build).
+all six songs through the menu music button, key + door, sliding lift, warp pipe pair, START / instant-play, boost pad -> roll -> loop rail, spin dash, campaign level 1, challenge with 100 lives, and the per-frame cost (about 65k ticks of the 560k budget in play).
+**Not verified:** real hardware / DraStic; how the audio actually sounds (the bot proves the sequencer plays every song's lead notes in order on the real ROM, but no one has listened to it); that `<rom>.sav` and the `.nrl` export/import work (DeSmuME has no FAT); slopes and every generated campaign level by an honest bot run (only level 1-1 and a challenge level were played);
+an honest boss defeat. **Not built (from the 24-point plan):** warp pipes that open a separate sub-area room (they teleport within the level), pixel-hardware layers (all art is blitted by software from pre-drawn sheets), falling lifts in generated levels (keys + doors, sliding lifts over wide gaps and warp pairs are generated; `tests/somari_levels_check.c` checks 340 generated levels are well-formed, which is not the same as a bot clearing each one).

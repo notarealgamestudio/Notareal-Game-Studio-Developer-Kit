@@ -24,7 +24,7 @@ def keys(*names):
 def step(n=1):
     for _ in range(n): emu.cycle(with_joystick=False)
 def press(name, n=4): keys(name); step(n); keys(); step(3)
-def tap(x, y, hold=3, gap=3): emu.input.touch_set_pos(x, y); step(hold); emu.input.touch_release(); step(gap)
+def tap(x, y, hold=5, gap=4): emu.input.touch_set_pos(x, y); step(hold); emu.input.touch_release(); step(gap)
 def drag(x0, y0, x1, y1, n=8):
     emu.input.touch_set_pos(x0, y0); step(2)
     for i in range(1, n + 1): emu.input.touch_set_pos(x0 + (x1 - x0) * i // n, y0 + (y1 - y0) * i // n); step(2)
@@ -49,6 +49,26 @@ def goto_edit_slot(i):
     check('BUILD opens editor', mode() == M['EDIT'])
 # ---- boot
 step(90); check('boot shows title', mode() == M['TITLE']); shot('01_title'); tap(128, 96); step(20); check('title -> menu', mode() == M['MENU']); shot('02_menu')
+
+# ---- music: the six songs play through the real sequencer (menu button cycles AUTO -> 6 songs -> OFF)
+import re
+srcdir = os.path.join(os.path.dirname(os.path.abspath(rom)), 'source', 'mk_songs.h'); songs_h = open(srcdir).read() if os.path.exists(srcdir) else ''
+def lead_runs(i):
+    a = [int(v) for v in re.search(r'SG%d_0\[\] = \{ ([^}]*) \}' % i, songs_h).group(1).split(',')]; out = []
+    for k in range(0, len(a), 2):
+        if not out or out[-1] != a[k]: out.append(a[k])
+    return out
+check('song data found next to the ROM source', len(songs_h) > 1000)
+for si in range(6):
+    tap(189, 127); step(2); got = rd('dbg_song'); obs = []
+    for _ in range(700):
+        step(1); v = rd('dbg_mnote_v')
+        if not obs or obs[-1] != v: obs.append(v)
+    exp = lead_runs(si)
+    if obs and obs[0] != exp[0]: obs = obs[1:]
+    check('menu music button selects song %d and the lead plays its notes in order' % (si + 1), got == si and obs[:12] == exp[:12], (got, obs[:12], exp[:12]))
+tap(189, 127); step(30); check('music OFF silences the sequencer', rd('dbg_song') == -1, rd('dbg_song'))
+tap(189, 127); step(30); check('music AUTO picks a song for the menu', rd('dbg_song') >= 0, rd('dbg_song'))
 goto_edit_slot(0); shot('03_editor')
 # bag: tabs and items
 tab(1); bag(0); put(8, 8); tab(3); bag(0); put(14, 9); tab(2); bag(0); put(20, 8); put(21, 8); put(22, 8)
@@ -99,16 +119,16 @@ def fresh_slot(i):
 def save_back():
     tool('SET'); tap(40, 172); step(4); tap(130, 172); step(4)
 def start_play(): keys('START'); step(4); keys(); step(10); check('test play starts', mode() == M['PLAY'])
-save_back(); fresh_slot(5); tab(7); bag(2); put(5, 9); put(5, 9); bag(3); put(10, 9); put(10, 9); put(10, 8); put(10, 8); shot('13_key_door_editor'); start_play()
+save_back(); fresh_slot(5); tab(7); bag(2); put(5, 9); bag(3); put(10, 9); put(10, 8); shot('13_key_door_editor'); start_play()
 keys('RIGHT'); gotkey = 0
 for i in range(220):
     step(1); gotkey = gotkey or rd('dbg_keys')
 keys(); check('walking over the key picks it up', gotkey == 1, gotkey)
 check('the door opens with the key and the hero walks through', rd('dbg_px') > 175 and rd('dbg_keys') == 0, (rd('dbg_px'), rd('dbg_keys'))); shot('14_key_door_play'); press('SELECT'); save_back()
-fresh_slot(6); tab(2); bag(3); put(14, 6); put(14, 6); tab(7); bag(0); put(13, 8); put(13, 8); start_play(); step(45)
+fresh_slot(6); tab(2); bag(3); put(14, 6); tab(7); bag(0); put(13, 8); start_play(); step(45)
 check('hero lands on the sliding lift', rd('dbg_onlift') == 1 and rd('dbg_ground') == 1, (rd('dbg_onlift'), rd('dbg_ground')))
 p0 = rd('dbg_px'); step(50); p1 = rd('dbg_px'); check('the lift carries the hero sideways', abs(p1 - p0) >= 8 and rd('dbg_onlift') == 1, (p0, p1)); shot('15_lift_play'); press('SELECT'); save_back()
-fresh_slot(7); tab(2); bag(3); put(5, 7); put(5, 7); tab(7); bag(4); put(5, 9); put(5, 9); put(18, 9); put(18, 9); start_play(); step(40)
+fresh_slot(7); tab(2); bag(3); put(5, 7); tab(7); bag(4); put(5, 9); put(18, 9); put(18, 9); start_play(); step(40)
 check('hero stands on the first warp pipe', rd('dbg_ground') == 1 and rd('dbg_px') < 120, rd('dbg_px'))
 keys('DOWN'); step(3); keys(); step(5); check('DOWN on a warp pipe sends the hero to its pair', rd('dbg_px') > 250, rd('dbg_px')); shot('16_warp_play'); press('SELECT'); save_back()
 tap(*slot_xy(4)); tap(45, 138)

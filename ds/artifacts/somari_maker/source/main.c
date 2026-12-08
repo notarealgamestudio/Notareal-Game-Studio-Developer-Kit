@@ -28,7 +28,7 @@ extern const unsigned char nr_gamedata[];
 enum { M_TITLE, M_MENU, M_SLOTS, M_CAMP, M_CHAL, M_CRED, M_EDIT, M_SET, M_KEYB, M_PLAY };
 enum { C_TEST, C_SLOT, C_CAMP, C_CHAL };
 static Slot S[NSLOT], W, CW;      // the eight saved levels; W = level being edited; CW = generated campaign/challenge level
-static int mode, sel, unlocked, hero_sel, ban_t, jt, confirm_t, discard_t, play_ctx, camp_sel, music_on = 1;
+static int mode, sel, unlocked, hero_sel, ban_t, jt, confirm_t, discard_t, play_ctx, camp_sel, music_on = 1, music_sel;   // music_sel: 0 AUTO, 1..NSONG fixed song, NSONG+1 OFF
 static char hname[2][17] = { "SOMARI", "SONICHU" };
 static char savepath[128]; static int saveok;
 static u16 *tbuf[2]; static int tback = 1; static volatile int vbl_count;
@@ -42,7 +42,7 @@ static SaveX X;
 static int ch_lives, ch_level, ch_over, ch_last_deaths, ch_this_clears;
 
 // ---- debug probes for the headless test (read with nm + a RAM dump)
-__attribute__((used)) volatile int dbg_keys, dbg_onlift, dbg_mode, dbg_px, dbg_py, dbg_coins, dbg_pw, dbg_slots, dbg_unlocked, dbg_win, dbg_bosses, dbg_dead, dbg_item, dbg_cleared, dbg_nlev, dbg_star, dbg_gfrm, dbg_pf, dbg_t_all, dbg_t_max, dbg_roll, dbg_loop, dbg_vx, dbg_ctx, dbg_lives, dbg_camx, dbg_tab, dbg_zoom, dbg_sx, dbg_undo, dbg_theme, dbg_vy, dbg_ground;
+__attribute__((used)) volatile int dbg_song, dbg_mnote_v, dbg_keys, dbg_onlift, dbg_mode, dbg_px, dbg_py, dbg_coins, dbg_pw, dbg_slots, dbg_unlocked, dbg_win, dbg_bosses, dbg_dead, dbg_item, dbg_cleared, dbg_nlev, dbg_star, dbg_gfrm, dbg_pf, dbg_t_all, dbg_t_max, dbg_roll, dbg_loop, dbg_vx, dbg_ctx, dbg_lives, dbg_camx, dbg_tab, dbg_zoom, dbg_sx, dbg_undo, dbg_theme, dbg_vy, dbg_ground;
 
 // ---- sound
 static int kill_at[16], rr;
@@ -63,6 +63,8 @@ static void sfx_dash(void) { noise(1500, 8); beep(2, 900, 70, 8); }
 static void sfx_roll(void) { beep(3, 520, 50, 5); }
 static void ui_tap(void) { beep(2, 900, 40, 3); }
 static const u16 JING[] = { 523, 659, 784, 1046, 784, 1046, 1318, 0 };
+static const char *music_lbl(void) { static char b[24]; if (music_sel == 0) return "MUSIC: AUTO"; if (music_sel > NSONG) return "MUSIC: OFF"; sprintf(b, "%d %s", music_sel, SONG_NAME[music_sel - 1]); return b; }
+static void music_apply(void) { music_on = music_sel <= NSONG; mus_on = music_on; mus_fixed = music_sel >= 1 && music_sel <= NSONG ? music_sel - 1 : -1; if (!mus_on) mus_off(); else { mus_ctx = mus_ctx < 0 ? 6 : mus_ctx; mus_song = -1; mus_set(6); } }
 static void jingle_tick(void) { if (jt > 0) { int i = (60 - jt) / 7; if ((60 - jt) % 7 == 0 && JING[i]) beep(2, JING[i], 80, 6); jt--; } }
 
 // ---- save file: <rom>.sav next to the ROM (progress + eight slots); level files <rom>_lvN.nrl for export/import
@@ -515,7 +517,7 @@ static void draw_menu_bottom(void)
     btn(10, 14, 236, 30, "BUILD LEVELS", CRGB(5, 12, 22)); sprintf(b, "%d/8 BUILT", nused()); textc(128, 33, b, C_GREY);
     btn(10, 48, 236, 30, "CAMPAIGN", CRGB(5, 14, 6)); sprintf(b, "%d/40 CLEARED", ncamp()); textc(128, 67, b, C_GREY);
     btn(10, 82, 236, 30, "100 LIVES CHALLENGE", CRGB(18, 5, 5)); sprintf(b, "BEST %d  CLEAR RATE %d%%", X.ch_best, X.ch_levels ? X.ch_clears * 100 / X.ch_levels : 0); textc(128, 101, b, C_GREY);
-    btn(10, 116, 114, 22, "CREDITS", C_BTN); btn(132, 116, 114, 22, music_on ? "MUSIC: ON" : "MUSIC: OFF", C_BTN);
+    btn(10, 116, 114, 22, "CREDITS", C_BTN); btn(132, 116, 114, 22, music_lbl(), C_BTN);
     sprintf(b, "HERO: %s", unlocked ? hname[hero_sel] : hname[0]); btn(10, 144, 236, 22, b, unlocked ? CRGB(12, 10, 3) : C_BTN);
     if (!unlocked) { sprintf(b, "BUILD AND SAVE %d MORE TO UNLOCK HERO 2", 4 - nused() > 0 ? 4 - nused() : 0); textc(128, 172, b, C_GREY); }
 }
@@ -526,7 +528,7 @@ static void menu_update(void)
     else if (hit(10, 48, 236, 30, tx_, ty_)) { mode = M_CAMP; ui_tap(); }
     else if (hit(10, 82, 236, 30, tx_, ty_)) { mode = M_CHAL; ch_over = 0; ui_tap(); }
     else if (hit(10, 116, 114, 22, tx_, ty_)) { mode = M_CRED; ui_tap(); }
-    else if (hit(132, 116, 114, 22, tx_, ty_)) { music_on ^= 1; mus_on = music_on; if (!mus_on) mus_off(); else mus_set(6); ui_tap(); }
+    else if (hit(132, 116, 114, 22, tx_, ty_)) { music_sel = (music_sel + 1) % (NSONG + 2); music_apply(); ui_tap(); }
     else if (hit(10, 144, 236, 22, tx_, ty_) && unlocked) { hero_sel ^= 1; save_all(); ui_tap(); }
 }
 static u16 mini_c(int th, int st, int t) { const u16 *p = (const u16 *)pal_bin + (th * NSTYLE + st) * 128; return t == T_GROUND ? p[3] : t == T_GOAL ? C_WHITE : (t == T_COIN || t == T_QCOIN) ? C_GOLD : t == T_LOOP ? C_ACC : p[10]; }
@@ -666,8 +668,13 @@ int main(int argc, char **argv)
     for (;;)
     {
         cpuStartTiming(3); touchPosition t; int was = pheld; snd_input(); scanKeys(); kh_ = keysHeld(); kd_ = keysDown(); touchRead(&t); gfrm++;
-        pheld = (kh_ & KEY_TOUCH) ? 1 : 0; pdown = pheld && !was; prel = !pheld && was;
-        if (pheld) { tx_ = t.px; ty_ = t.py; lastx = tx_; lasty = ty_; } else if (!prel) { tx_ = -50; ty_ = -50; } else { tx_ = lastx; ty_ = lasty; }
+        // the first touch sample can still be the previous touch's position: a press counts once two samples agree, on the 3rd sample of a moving
+        // stylus (a drag), or at release with the last sample
+        { static int raw_was, pend, sx, sy; int raw = (kh_ & KEY_TOUCH) ? 1 : 0; pdown = prel = 0;
+          if (raw) { if (!raw_was) { pend = 1; sx = t.px; sy = t.py; } else if (pend) { if ((abs(t.px - sx) <= 6 && abs(t.py - sy) <= 6) || ++pend >= 3) { pend = 0; pdown = 1; } sx = t.px; sy = t.py; } }
+          if (!raw && raw_was) { if (pend) { pend = 0; pdown = 1; lastx = sx; lasty = sy; } prel = 1; }
+          pheld = raw && !pend; raw_was = raw; (void)was; }
+        if (pheld) { tx_ = t.px; ty_ = t.py; lastx = tx_; lasty = ty_; } else if (!prel && !pdown) { tx_ = -50; ty_ = -50; } else { tx_ = lastx; ty_ = lasty; }
         for (int c = 8; c < 16; c++) if (kill_at[c] && gfrm >= kill_at[c]) { snd_stop(c); kill_at[c] = 0; }
         jingle_tick(); mus_tick(); if (ban_t > 0) ban_t--;
         int vsteps = vbl_count - last_vbl; last_vbl = vbl_count; if (vsteps < 1) vsteps = 1; if (vsteps > 3) vsteps = 3;
@@ -689,7 +696,7 @@ int main(int argc, char **argv)
         case M_PLAY: { int t0_ = cpuGetTiming(); play_update(vsteps); (void)t0_; if (mode == M_PLAY) { draw_play_top(); drawt = 1; if (fresh || pdown || prel || (gfrm % 12) == 0) { draw_play_bottom(); drawb = 1; } } } break;
         }
         dbg_mode = mode; dbg_px = P.b.x >> FXS; dbg_py = P.b.y >> FXS; dbg_coins = P.coins; dbg_pw = P.pw; dbg_slots = nused(); dbg_unlocked = unlocked; dbg_win = P.win; dbg_bosses = bosses; dbg_dead = P.dead; dbg_item = ed_idx; dbg_cleared = (mode == M_EDIT) ? W.cleared : S[sel].cleared; dbg_nlev = sel; dbg_star = P.star; dbg_gfrm = gfrm;
-        dbg_keys = P.keys; dbg_onlift = P.onlift; dbg_roll = P.roll; dbg_loop = P.inloop; dbg_vx = P.b.vx; dbg_vy = P.b.vy; dbg_ground = P.ground; dbg_ctx = play_ctx; dbg_lives = ch_lives; dbg_camx = camx; dbg_tab = ed_tab; dbg_zoom = ed_zoom; dbg_sx = ed_sx; dbg_undo = u_n; dbg_theme = W.theme;
+        dbg_song = mus_song; dbg_mnote_v = dbg_mnote; dbg_keys = P.keys; dbg_onlift = P.onlift; dbg_roll = P.roll; dbg_loop = P.inloop; dbg_vx = P.b.vx; dbg_vy = P.b.vy; dbg_ground = P.ground; dbg_ctx = play_ctx; dbg_lives = ch_lives; dbg_camx = camx; dbg_tab = ed_tab; dbg_zoom = ed_zoom; dbg_sx = ed_sx; dbg_undo = u_n; dbg_theme = W.theme;
         dbg_t_all = cpuGetTiming(); if (mode == M_PLAY && dbg_t_all > dbg_t_max) dbg_t_max = dbg_t_all;
         swiWaitForVBlank(); if (drawt) { REG_BG3CNT = (REG_BG3CNT & ~(0x1F << 8)) | ((tback ? 8 : 0) << 8); tback ^= 1; } if (drawb) { DC_FlushRange(botb, sizeof botb); dmaCopy(botb, botv, sizeof botb); }
     }

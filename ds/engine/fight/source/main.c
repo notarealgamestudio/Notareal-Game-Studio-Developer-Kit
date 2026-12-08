@@ -20,7 +20,7 @@ static void input(void) { snd_input(); scanKeys(); kd = keysDown(); kh = keysHel
 static void wait_frame(void) { swiWaitForVBlank(); if (use_buf) dmaCopy(buf, fb, 256 * 192 * 2); input(); }
 static void px(int x, int y, u16 c) { if ((unsigned)x < 256 && (unsigned)y < 192) buf[y * 256 + x] = c; }
 static void rect(int x, int y, int w, int h, u16 c) { int x0 = x < 0 ? 0 : x, x1 = x + w > 256 ? 256 : x + w, y0 = y < 0 ? 0 : y, y1 = y + h > 192 ? 192 : y + h; for (int j = y0; j < y1; j++) for (int i = x0; i < x1; i++) buf[j * 256 + i] = c; }
-static void text(int x, int y, const char *s, u16 c) { for (; *s; s++, x += 8) { int ch = *s; if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch <= 32 || ch > 127) continue; const u8 *g = font_bin + (ch - 32) * 64; for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) px(x + i, y + j, c); } }
+static void text(int x, int y, const char *s, u16 c) { for (; *s; s++, x += 8) { int ch = *s; if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch <= 32 || ch > 127) continue; const u8 *g = font_bin + (ch - 32) * 64; for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) { px(x + i + 1, y + j + 1, 0x8000); px(x + i, y + j, c); } } }
 static void ctext(int y, const char *s, u16 c) { text((256 - (int)strlen(s) * 8) / 2, y, s, c); }
 static void splash(void) {
     videoSetMode(MODE_5_2D); vramSetBankA(VRAM_A_MAIN_BG);

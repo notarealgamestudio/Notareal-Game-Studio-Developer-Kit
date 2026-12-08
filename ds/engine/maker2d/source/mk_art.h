@@ -1,109 +1,169 @@
-// Somari Maker - level model + all procedural art (tiles, enemies, bosses, the two hero stand-ins).
-// Everything is drawn with rect/disc at any size, so the 16px game view and the 12px editor view share one routine.
+// Somari Maker v2 - level model + atlas-art drawing (tiles with autotiling, animated tiles, enemies, bosses, heroes, decor, UI icons).
+// Art is pre-drawn by tools/gen_maker_art.py into data/art.bin (8-bit indexed) and recoloured per theme x style from data/pal.bin.
 #pragma once
+#include "mk_atlas.h"
 
-#define LW 160
+#define LW 240
 #define LH 12
 #define NSLOT 8
+#define NCAMP 40
 
-enum { T_AIR, T_GROUND, T_BRICK, T_HARD, T_QCOIN, T_QGROW, T_QSHOOT, T_QSTAR, T_SPIKE, T_SPRING, T_COIN, T_GOAL, T_START, T_ONEWAY, T_USED, T_NT };
+enum { T_AIR, T_GROUND, T_BRICK, T_HARD, T_QCOIN, T_QGROW, T_QSHOOT, T_QSTAR, T_SPIKE, T_SPRING, T_COIN, T_GOAL, T_START, T_ONEWAY, T_USED,
+       T_HIDDEN, T_NOTE, T_PIPE, T_CONVL, T_CONVR, T_CHECK, T_BURNER, T_FIREBAR, T_SLOPER, T_SLOPEL, T_LOOP, T_BOOSTR, T_BOOSTL, T_NT };
 enum { O_NONE, O_WALK, O_SHELL, O_FLY, O_SPIKER, O_BHOP, O_BTHR, O_BCHG, O_BFLM, O_NO };
-enum { TH_MEADOW, TH_CAVERN, TH_SKY, TH_FORT, TH_N };
+#define O_WING 64
+#define O_LOOPMARK 128   // o-layer value 128+k marks cell k (0..15) of a loop footprint (so erase/move find the whole loop)
+enum { TH_MEADOW, TH_CAVERN, TH_SKY, TH_FORT, TH_HAUNT, TH_WATER, TH_N };
+#define NSTYLE 4
+static const char *const STYLE_NAMES[NSTYLE] = { "8-BIT", "CLASSIC", "SMOOTH", "HD" };
 
-typedef struct { u8 used, theme, cleared, pad; char name[12]; u8 t[LH][LW], o[LH][LW]; } Slot;
+typedef struct { u8 used, theme, cleared, style, len, scroll, pad[2]; u16 timer; char name[14]; u8 t[LH][LW], o[LH][LW]; } Slot;
 
-typedef struct { u16 sky1, sky2, gnd, gtop, brk, brkl, hard, hardhi, far1, far2; const char *name; } Theme;
-static const Theme TH[TH_N] = {
-    { CRGB(10, 22, 31), CRGB(22, 29, 31), CRGB(18, 11, 4), CRGB(8, 24, 6), CRGB(25, 12, 6), CRGB(12, 5, 2), CRGB(16, 16, 20), CRGB(26, 26, 30), CRGB(10, 22, 12), CRGB(7, 17, 9), "MEADOW" },
-    { CRGB(2, 2, 7), CRGB(5, 3, 11), CRGB(8, 8, 14), CRGB(16, 22, 28), CRGB(14, 8, 18), CRGB(6, 3, 9), CRGB(10, 10, 16), CRGB(18, 18, 26), CRGB(6, 5, 12), CRGB(4, 3, 9), "CAVERN" },
-    { CRGB(4, 14, 30), CRGB(20, 27, 31), CRGB(28, 28, 31), CRGB(31, 31, 31), CRGB(30, 22, 12), CRGB(22, 14, 6), CRGB(22, 26, 31), CRGB(31, 31, 31), CRGB(26, 29, 31), CRGB(22, 26, 31), "SKY" },
-    { CRGB(8, 1, 1), CRGB(20, 5, 2), CRGB(9, 6, 6), CRGB(16, 10, 8), CRGB(18, 6, 4), CRGB(8, 2, 2), CRGB(11, 11, 12), CRGB(20, 20, 22), CRGB(12, 3, 2), CRGB(8, 2, 2), "FORTRESS" },
-};
-static int reveal;   // 1 in the editor: START marker and the secret contents of ? blocks are visible
+static int reveal;   // 1 in the editor: START marker, hidden blocks and the secret contents of ? blocks are visible
+static int gfrm;     // global animation frame (shared with main.c)
+static const u8 *AR(int off) { return art_bin + off; }
+static void set_pal(int th, int style) { cur_pal = (const u16 *)pal_bin + (th * NSTYLE + style) * 128; }
+static u16 sky_c(int th, int k) { return ((const u16 *)sky_bin)[th * 2 + k]; }
 
-// ---- palette items: what the bottom screen offers
-enum { K_TILE, K_OBJ, K_ERASE, K_HAND };
+// ---- palette items: what the item bag offers
+enum { K_TILE, K_OBJ };
 typedef struct { u8 kind, id; const char *name; } Item;
-#define NITEM 23
-static const Item ITEMS[NITEM] = {
-    { K_TILE, T_GROUND, "GROUND" }, { K_TILE, T_BRICK, "BRICK" }, { K_TILE, T_HARD, "HARD BLOCK" }, { K_TILE, T_ONEWAY, "ONE-WAY LEDGE" },
-    { K_TILE, T_QCOIN, "? BLOCK: COIN" }, { K_TILE, T_QGROW, "? BLOCK: GROW" }, { K_TILE, T_QSHOOT, "? BLOCK: BOLT" }, { K_TILE, T_QSTAR, "? BLOCK: STAR" },
-    { K_TILE, T_SPIKE, "SPIKES" }, { K_TILE, T_SPRING, "SPRING" }, { K_TILE, T_COIN, "COIN" }, { K_TILE, T_START, "START" },
-    { K_TILE, T_GOAL, "GOAL FLAG" }, { K_OBJ, O_WALK, "WALKER" }, { K_OBJ, O_SHELL, "SHELLBACK" }, { K_OBJ, O_FLY, "SWOOPER" },
-    { K_OBJ, O_SPIKER, "SPIKER" }, { K_OBJ, O_BHOP, "BOSS: HOPPER" }, { K_OBJ, O_BTHR, "BOSS: THROWER" }, { K_OBJ, O_BCHG, "BOSS: CHARGER" },
-    { K_OBJ, O_BFLM, "BOSS: FLAMER" }, { K_ERASE, 0, "ERASER" }, { K_HAND, 0, "HAND: MOVE" },
+enum { TAB_LAND, TAB_BLOCK, TAB_ITEM, TAB_FOE, TAB_BOSS, TAB_GIZMO, TAB_SPIN, NTAB };
+static const char *const TAB_NAMES[NTAB] = { "LAND", "BLOK", "ITEM", "FOES", "BOSS", "GIZM", "SPIN" };
+static const Item BAG[NTAB][6] = {
+    { { K_TILE, T_GROUND, "GROUND" }, { K_TILE, T_BRICK, "BRICK" }, { K_TILE, T_HARD, "HARD BLOCK" }, { K_TILE, T_ONEWAY, "LEDGE (JUMP THROUGH)" }, { K_TILE, T_PIPE, "PIPE" }, { 0, 0, 0 } },
+    { { K_TILE, T_QCOIN, "? BLOCK: COIN" }, { K_TILE, T_QGROW, "? BLOCK: GROW" }, { K_TILE, T_QSHOOT, "? BLOCK: BOLT" }, { K_TILE, T_QSTAR, "? BLOCK: STAR" }, { K_TILE, T_HIDDEN, "HIDDEN BLOCK" }, { K_TILE, T_NOTE, "NOTE BLOCK" } },
+    { { K_TILE, T_COIN, "COIN" }, { K_TILE, T_SPRING, "SPRING" }, { K_TILE, T_SPIKE, "SPIKES" }, { K_TILE, T_START, "START" }, { K_TILE, T_GOAL, "GOAL FLAG" }, { K_TILE, T_CHECK, "CHECKPOINT" } },
+    { { K_OBJ, O_WALK, "WALKER (TAP AGAIN: WINGS)" }, { K_OBJ, O_SHELL, "SHELLBACK (TAP AGAIN: WINGS)" }, { K_OBJ, O_FLY, "SWOOPER" }, { K_OBJ, O_SPIKER, "SPIKER (TAP AGAIN: WINGS)" }, { 0, 0, 0 }, { 0, 0, 0 } },
+    { { K_OBJ, O_BHOP, "BOSS: HOPPER" }, { K_OBJ, O_BTHR, "BOSS: THROWER" }, { K_OBJ, O_BCHG, "BOSS: CHARGER" }, { K_OBJ, O_BFLM, "BOSS: FLAMER" }, { 0, 0, 0 }, { 0, 0, 0 } },
+    { { K_TILE, T_CONVL, "CONVEYOR LEFT" }, { K_TILE, T_CONVR, "CONVEYOR RIGHT" }, { K_TILE, T_BURNER, "FLAME BURNER" }, { K_TILE, T_FIREBAR, "FIRE BAR" }, { 0, 0, 0 }, { 0, 0, 0 } },
+    { { K_TILE, T_LOOP, "LOOP (NEEDS SPEED)" }, { K_TILE, T_SLOPER, "SLOPE UP-RIGHT" }, { K_TILE, T_SLOPEL, "SLOPE UP-LEFT" }, { K_TILE, T_BOOSTR, "BOOST PAD RIGHT" }, { K_TILE, T_BOOSTL, "BOOST PAD LEFT" }, { 0, 0, 0 } },
 };
+static int tab_n(int tab) { int n = 0; while (n < 6 && BAG[tab][n].name) n++; return n; }
 
-static inline int solid_t(int t) { return t == T_GROUND || t == T_BRICK || t == T_HARD || (t >= T_QCOIN && t <= T_QSTAR) || t == T_USED || t == T_SPRING; }
+static inline int solid_t(int t) { return t == T_GROUND || t == T_BRICK || t == T_HARD || (t >= T_QCOIN && t <= T_QSTAR) || t == T_USED || t == T_SPRING || t == T_NOTE || t == T_PIPE || t == T_CONVL || t == T_CONVR || t == T_BURNER || t == T_FIREBAR || t == T_BOOSTR || t == T_BOOSTL; }
 
-static void draw_tile(int id, int x, int y, int s, int th, int anim)
+// neighbour query for autotiling: outside the level to the sides / below counts as ground so the edges blend into the frame
+static inline int nb(const u8 (*T)[LW], int len, int tx, int ty) { if (tx < 0 || tx >= len || ty >= LH) return 1; if (ty < 0) return 0; return T[ty][tx]; }
+
+static const u8 (*draw_o)[LW];   // o layer of the level being drawn (loop footprints are marked there)
+static int loop_anchor_at(int tx, int ty) { return draw_o && draw_o[ty][tx] == O_LOOPMARK; }
+static int cp_tx = -1, cp_ty = -1, cp_set;   // active checkpoint (game side sets these)
+
+// s = on-screen size of the cell (16 = native). (x,y) = top-left. tx,ty = cell (for autotiling); T/len = the level layer.
+static void put(const u8 *a, int w, int h, int x, int y, int s, int flip) { if (s == 16) blit(a, w, h, x, y, flip, 0); else blit_sc(a, w, h, x, y, w * s / 16, h * s / 16, flip); }
+static void draw_tile(int id, int x, int y, int s, const u8 (*T)[LW], int len, int tx, int ty)
 {
-    const Theme *T = &TH[th]; int h2 = s / 2, q = s / 4;
+    int f4 = (gfrm >> 3) & 3, f2 = (gfrm >> 4) & 1;
     switch (id)
     {
-    case T_GROUND: rect(x, y, s, s, T->gnd); rect(x, y, s, q + 1, T->gtop); px(x + q, y + h2 + 1, T->brkl); px(x + s - q - 1, y + h2 + q, T->brkl); px(x + h2, y + s - 2, T->brkl); break;
-    case T_BRICK: rect(x, y, s, s, T->brk); rect(x, y + h2, s, 1, T->brkl); rect(x, y, s, 1, T->brkl); rect(x + q, y, 1, h2, T->brkl); rect(x + s - q - 1, y + h2, 1, h2, T->brkl); break;
-    case T_HARD: rect(x, y, s, s, T->hard); frame(x, y, s, s, T->hardhi); rect(x + 2, y + 2, 2, 2, T->hardhi); rect(x + s - 4, y + s - 4, 2, 2, T->brkl); break;
+    case T_GROUND: { int m = (nb(T, len, tx, ty - 1) == T_GROUND ? 1 : 0) | (nb(T, len, tx + 1, ty) == T_GROUND ? 2 : 0) | (nb(T, len, tx, ty + 1) == T_GROUND ? 4 : 0) | (nb(T, len, tx - 1, ty) == T_GROUND ? 8 : 0);
+        if (s == 16) blit_op(AR(A_GROUND0 + m * 256), 16, 16, x, y); else blit_sc(AR(A_GROUND0 + m * 256), 16, 16, x, y, s, s, 0); break; }
+    case T_BRICK: if (s == 16) blit_op(AR(A_BRICK), 16, 16, x, y); else put(AR(A_BRICK), 16, 16, x, y, s, 0); break;
+    case T_HARD: if (s == 16) blit_op(AR(A_HARD), 16, 16, x, y); else put(AR(A_HARD), 16, 16, x, y, s, 0); break;
     case T_QCOIN: case T_QGROW: case T_QSHOOT: case T_QSTAR:
-    {
-        u16 b = CRGB(28, 20, 3), d = CRGB(18, 10, 1);
-        if (reveal) { static const u16 tint[4] = { CRGB(28, 20, 3), CRGB(30, 10, 4), CRGB(6, 24, 30), CRGB(26, 8, 28) }; b = tint[id - T_QCOIN]; }
-        rect(x, y, s, s, b); frame(x, y, s, s, d); rect(x + 1, y + 1, 2, 1, C_WHITE);
-        glyph(x + (s - 8) / 2, y + (s - 8) / 2, (reveal && id != T_QCOIN) ? "?GBS"[id - T_QCOIN] : '?', d); break;
+        put(AR(A_Q0 + f4 * 256), 16, 16, x, y, s, 0);
+        if (reveal && id != T_QCOIN) { static const int ic[4] = { 0, A_ITEM0, A_ITEM1, A_ITEM2 }; int q = s / 2; blit_sc(AR(ic[id - T_QCOIN]), 16, 16, x + s - q - 1, y + s - q - 1, q, q, 0); }
+        else if (reveal) { int q = s / 2; blit_sc(AR(A_COIN0), 16, 16, x + s - q - 1, y + s - q - 1, q, q, 0); }
+        break;
+    case T_USED: put(AR(A_USED), 16, 16, x, y, s, 0); break;
+    case T_SPIKE: put(AR(A_SPIKES), 16, 16, x, y, s, 0); break;
+    case T_SPRING: put(AR(A_SPRING0), 16, 16, x, y, s, 0); break;
+    case T_COIN: put(AR(A_COIN0 + f4 * 256), 16, 16, x, y, s, 0); break;
+    case T_GOAL: put(AR(nb(T, len, tx, ty - 1) == T_GOAL ? A_GOAL_POLE : (f2 ? A_GOAL_TOP1 : A_GOAL_TOP0)), 16, 16, x, y, s, 0); break;
+    case T_START: if (reveal) put(AR(A_START), 16, 16, x, y, s, 0); break;
+    case T_ONEWAY: { int l = nb(T, len, tx - 1, ty) == T_ONEWAY, r = nb(T, len, tx + 1, ty) == T_ONEWAY; put(AR(A_SEMI0 + (l ? (r ? 1 : 2) : (r ? 0 : 1)) * 256), 16, 16, x, y, s, 0); break; }
+    case T_HIDDEN: if (reveal) put(AR(A_HIDDEN), 16, 16, x, y, s, 0); break;
+    case T_NOTE: put(AR(A_NOTE0), 16, 16, x, y, s, 0); break;
+    case T_PIPE: put(AR(nb(T, len, tx, ty - 1) == T_PIPE ? A_PIPEBODY : A_PIPETOP), 16, 16, x, y, s, 0); break;
+    case T_CONVL: put(AR(A_CONVL0 + f4 * 256), 16, 16, x, y, s, 0); break;
+    case T_CONVR: put(AR(A_CONVR0 + f4 * 256), 16, 16, x, y, s, 0); break;
+    case T_CHECK: put(AR((cp_set && cp_tx == tx && cp_ty == ty) ? A_CHECK1 : A_CHECK0), 16, 16, x, y, s, 0); break;
+    case T_BURNER: put(AR(A_BURNER), 16, 16, x, y, s, 0); break;
+    case T_FIREBAR: put(AR(A_FIREBAR), 16, 16, x, y, s, 0); break;
+    case T_SLOPER: put(AR(A_SLOPER), 16, 16, x, y, s, 0); break;
+    case T_SLOPEL: put(AR(A_SLOPEL), 16, 16, x, y, s, 0); break;
+    case T_BOOSTR: put(AR(A_BOOSTR0 + f2 * 256), 16, 16, x, y, s, 0); break;
+    case T_BOOSTL: put(AR(A_BOOSTL0 + f2 * 256), 16, 16, x, y, s, 0); break;
+    case T_LOOP: if (loop_anchor_at(tx, ty)) blit_sc(AR(A_RING), 64, 64, x, y, 4 * s, 4 * s, 0); break;
     }
-    case T_USED: rect(x, y, s, s, CRGB(11, 7, 3)); frame(x, y, s, s, CRGB(6, 4, 1)); break;
-    case T_SPIKE: { int p = s / 2 > 3 ? s / 2 : 4; for (int xx = 0; xx < s; xx++) { int t2 = xx % p, hh = (t2 < p / 2 ? t2 : p - 1 - t2) * 2 + 2; if (hh > s - 2) hh = s - 2; rect(x + xx, y + s - hh, 1, hh, CRGB(24, 24, 28)); } rect(x, y + s - 2, s, 2, CRGB(12, 12, 15)); break; }
-    case T_SPRING: rect(x + 1, y + s - 3, s - 2, 3, CRGB(12, 12, 14)); rect(x + 3, y + q, s - 6, 1, CRGB(28, 4, 4)); rect(x + 3, y + q + 3, s - 6, 1, CRGB(28, 4, 4)); rect(x + 3, y + q + 6 > y + s - 4 ? y + s - 4 : y + q + 6, s - 6, 1, CRGB(28, 4, 4)); rect(x + 1, y + q - 2, s - 2, 2, CRGB(30, 8, 8)); break;
-    case T_COIN: disc(x + h2, y + h2, s / 3, CRGB(31, 25, 4)); disc(x + h2, y + h2, s / 6, CRGB(24, 17, 1)); break;
-    case T_GOAL: rect(x + h2 - 1, y, 2, s, CRGB(28, 28, 28)); rect(x + h2 + 1, y + 1, s / 3 + 2, q + 1, CRGB(30, 4, 4)); rect(x + h2 - 2, y, 4, 2, C_GOLD); break;
-    case T_START: if (reveal) { frame(x, y, s, s, C_GRN); glyph(x + (s - 8) / 2, y + (s - 8) / 2, 'S', C_GRN); } break;
-    case T_ONEWAY: rect(x, y, s, q, CRGB(22, 17, 8)); rect(x, y + q, s, 1, CRGB(10, 7, 2)); for (int i = 1; i < s; i += 4) px(x + i, y + 1, CRGB(30, 26, 14)); break;
-    }
-    (void)anim;
 }
 
-// kind: O_*; (x,y) = top-left of the s-sized box (for bosses the box is s*2 wide/tall in the game, passed as s here)
-static void draw_obj(int ty, int x, int y, int s, int dir, int ph)
+// enemies / bosses: o = O_* (| O_WING). (x,y) = top-left of the cell box of size s; bosses stand on the cell's bottom edge centred, 2x bigger.
+static void draw_obj(int o, int x, int y, int s, int dir, int ph)
 {
-    int h2 = s / 2, q = s / 4, ex = dir >= 0 ? s * 5 / 8 : s * 1 / 8, f = (ph >> 3) & 1;
+    int wing = o & O_WING, ty = o & 63, f = (ph >> 3) & 1; const u8 *a = 0; int w = 16, h = 16, flip = dir < 0;
     switch (ty)
     {
-    case O_WALK: disc(x + h2, y + s * 5 / 8, h2 - 1, CRGB(18, 10, 4)); rect(x + 1, y + s - 3, q + 1, 3 - f, CRGB(8, 4, 1)); rect(x + s - q - 2, y + s - 3 - f + 1, q + 1, 2 + f, CRGB(8, 4, 1)); rect(x + ex, y + q + 1, 3, 3, C_WHITE); px(x + ex + (dir >= 0), y + q + 2, 0x8000); break;
-    case O_SHELL: disc(x + h2, y + s * 5 / 8, h2 - 1, CRGB(6, 22, 8)); disc(x + h2, y + s * 5 / 8, h2 - 4 > 0 ? h2 - 4 : 1, CRGB(10, 28, 12)); rect(dir >= 0 ? x + s - q - 1 : x, y + q, q + 1, q + 2, CRGB(28, 24, 10)); break;
-    case O_FLY: disc(x + h2, y + h2 + 1, h2 - 2, CRGB(18, 6, 24)); rect(x + 1, y + (f ? 0 : q), q + 1, q, C_WHITE); rect(x + s - q - 2, y + (f ? 0 : q), q + 1, q, C_WHITE); rect(x + ex - 1, y + h2 - 1, 3, 3, C_WHITE); break;
-    case O_SPIKER: disc(x + h2, y + s * 5 / 8, h2 - 1, CRGB(26, 4, 4)); for (int i = 0; i < 3; i++) { int sx = x + 2 + i * (s - 6) / 2; rect(sx, y + 1, 3, 3, C_WHITE); px(sx + 1, y, C_WHITE); } rect(x + ex, y + q + 2, 2, 2, C_GOLD); break;
-    case O_BHOP: disc(x + h2, y + s * 11 / 16, h2 - 1, CRGB(6, 20, 8)); rect(x + 2, y + s * 11 / 16, s - 4, s / 4, CRGB(4, 14, 6)); disc(x + q + 1, y + q + 2, q, C_WHITE); disc(x + s - q - 2, y + q + 2, q, C_WHITE); px(x + q + 1, y + q + 2, 0x8000); px(x + s - q - 2, y + q + 2, 0x8000); rect(x + 2, y + s - 3, q + 2, 3, CRGB(3, 10, 4)); rect(x + s - q - 4, y + s - 3, q + 2, 3, CRGB(3, 10, 4)); break;
-    case O_BTHR: rect(x + 2, y + q, s - 4, s - q - 2, CRGB(26, 14, 4)); disc(x + h2, y + q, q + 2, CRGB(28, 20, 10)); rect(dir >= 0 ? x + s - q : x, y - 1 + f * 2, q + 1, q + 1, CRGB(14, 14, 16)); rect(x + 3, y + s - 3, q + 1, 3, CRGB(10, 5, 1)); rect(x + s - q - 4, y + s - 3, q + 1, 3, CRGB(10, 5, 1)); rect(x + ex, y + q - 1, 3, 2, C_WHITE); break;
-    case O_BCHG: rect(x + 1, y + q, s - 2, s - q - 2, CRGB(14, 14, 17)); rect(x + 1, y + q, s - 2, 3, CRGB(20, 20, 24)); rect(dir >= 0 ? x + s - 4 : x + 1, y + 1, 3, q, C_WHITE); rect(dir >= 0 ? x + 1 : x + s - 4, y + 1, 3, q, C_WHITE); rect(x + 2, y + s - 3, q + 1, 3, CRGB(8, 8, 10)); rect(x + s - q - 3, y + s - 3, q + 1, 3, CRGB(8, 8, 10)); rect(x + ex - 1, y + q + 3, 3, 3, CRGB(30, 5, 5)); break;
-    case O_BFLM: rect(x + 2, y + q, s - 5, s - q - 2, CRGB(26, 6, 3)); disc(x + (dir >= 0 ? s * 3 / 4 : s / 4), y + q + 1, q + 1, CRGB(30, 10, 4)); rect(dir >= 0 ? x + s - 2 : x, y + q + 2, 3, 2, CRGB(31, 26, 6)); rect(x + 3, y + s - 3, q + 1, 3, CRGB(14, 3, 2)); rect(x + s - q - 4, y + s - 3, q + 1, 3, CRGB(14, 3, 2)); rect(dir >= 0 ? x : x + s - 3, y + s / 2, 3, 2, CRGB(31, 20, 4)); break;
+    case O_WALK: a = AR(A_WALK0 + f * 256); break;
+    case O_SHELL: a = AR(A_SNAIL0 + f * 256); flip = dir >= 0; break;
+    case O_FLY: a = AR(A_FLY0 + ((ph >> 2) & 1) * 256); break;
+    case O_SPIKER: a = AR(A_SPIKER0 + f * 256); break;
+    case O_BHOP: a = AR(A_B_HOPPER0 + (ph & 1) * 1024); w = h = 32; break;
+    case O_BTHR: a = AR(A_B_THROWER0 + (ph & 1) * 1024); w = h = 32; break;
+    case O_BCHG: a = AR(A_B_CHARGER0 + (ph & 1) * 1024); w = h = 32; break;
+    case O_BFLM: a = AR(A_B_FLAMER0 + (ph & 1) * 1024); w = h = 32; break;
+    default: return;
+    }
+    if (w == 32) { int sz = s * 2; blit_sc(a, 32, 32, x - s / 2, y + s - sz, sz, sz, flip); return; }
+    if (s == 16) { blit(a, 16, 16, x, y, flip, 0); if (wing) blit(AR(A_WINGS0 + ((gfrm >> 2) & 1) * 256), 16, 16, x, y - 2, 0, 0); }
+    else { blit_sc(a, 16, 16, x, y, s, s, flip); if (wing) blit_sc(AR(A_WINGS0), 16, 16, x, y - s / 8, s, s, 0); }
+}
+
+// ---- heroes: atlas art by default (two original stand-ins, 9 poses small / 7 poses big). Optional user art ('MKHR' section: 4 frames of 16x16 RGB555) replaces them.
+static u16 hs[2][4][256]; static u8 hu[2]; static const u8 UMAP[9] = { 0, 1, 2, 1, 3, 0, 3, 0, 0 };
+static void hero_pose_draw(int x, int y, int big, int hero, int pose, int flip, int star)
+{
+    if (hu[hero])
+    {
+        int h = big ? 28 : 16; const u16 *s = hs[hero][UMAP[pose > 8 ? 0 : pose]];
+        for (int dy = 0; dy < h; dy++) { int sy = dy * 16 / h; for (int dx = 0; dx < 16; dx++) { int sx = flip ? 15 - dx : dx; u16 c = s[sy * 16 + sx]; if (c) { if (star) c = gold_mix(c); px(x + dx, y + dy, c); } } }
+        return;
+    }
+    if (big) blit(AR((hero ? A_HERO1B0 : A_HERO0B0) + (pose > 6 ? 0 : pose) * 448), 16, 28, x, y, flip, star);
+    else blit(AR((hero ? A_HERO1S0 : A_HERO0S0) + pose * 256), 16, 16, x, y, flip, star);
+}
+static void hero_scaled(int x, int y, int w, int h, int pose, int hero, int flip)   // menu portraits: nearest-scaled, outline stays crisp
+{
+    if (hu[hero]) { const u16 *s = hs[hero][UMAP[pose]]; for (int dy = 0; dy < h; dy++) for (int dx = 0; dx < w; dx++) { int sx = dx * 16 / w; u16 c = s[(dy * 16 / h) * 16 + (flip ? 15 - sx : sx)]; if (c) px(x + dx, y + dy, c); } return; }
+    blit_sc(AR((hero ? A_HERO1S0 : A_HERO0S0) + pose * 256), 16, 16, x, y, w, h, flip);
+}
+
+// ---- pre-baked background: sky gradient + the theme's parallax strip, 512 wide so it wraps. Copied row-by-row (DMA on VRAM) each frame.
+static u16 bgbuf[192][512]; static int bg_th = -1, bg_st = -1;
+static u16 mixc(u16 a, u16 b, int t, int n) { int r = ((a & 31) * (n - t) + (b & 31) * t) / n, g = (((a >> 5) & 31) * (n - t) + ((b >> 5) & 31) * t) / n, bl = (((a >> 10) & 31) * (n - t) + ((b >> 10) & 31) * t) / n; return (u16)(r | (g << 5) | (bl << 10) | 0x8000); }
+static void bg_bake(int th, int st)
+{
+    if (bg_th == th && bg_st == st) return; bg_th = th; bg_st = st; set_pal(th, st);
+    const u8 *strip = AR(A_BG0 + th * 96 * 256); u16 c1 = sky_c(th, 0), c2 = sky_c(th, 1);
+    for (int y = 0; y < 192; y++) { u16 g = mixc(c1, c2, y, 192); for (int x = 0; x < 512; x++) { int v = y >= 96 ? strip[(y - 96) * 256 + (x & 255)] : 0; bgbuf[y][x] = v ? cur_pal[v] : g; } }
+    DC_FlushRange(bgbuf, sizeof bgbuf);
+}
+static void bg_draw(int camx, int dma)
+{
+    int off = ((camx / 3) & 255) & ~1;
+    for (int y = 0; y < 192; y++)
+    {
+        if (dma) dmaCopyWords(3, &bgbuf[y][off], &fb[y * 256], 512);
+        else { u32 *d = (u32 *)&fb[y * 256]; const u32 *s = (const u32 *)&bgbuf[y][off]; for (int i = 0; i < 128; i += 4) { d[i] = s[i]; d[i + 1] = s[i + 1]; d[i + 2] = s[i + 2]; d[i + 3] = s[i + 3]; } }
     }
 }
 
-// ---- hero stand-ins: original 16x16 art, 4 frames (idle, run1, run2, jump). The user's own art replaces them from the 'MKHR' data section.
-static u16 hs[2][4][256];
-static const char *HTOP[11] = {
-    "....oooooooo....", "...obbbbbbbbo...", "..obbbbbbbbbbo..", "..obaaaaaaaabo..", "..oaakaaaakaao..", "..oaaaaaaaaaao..",
-    "...oaaaccaaao...", "...ooccccccoo...", "..obbbbbbbbbbo..", ".oabbbbbbbbbbao.", ".oabbbbbbbbbbao." };
-// hero B: pointed ears replace rows 0-1 (set in hero_build)
-static const char *HLEG[4][5] = {
-    { "..obbbbbbbbbbo..", "...obb....bbo...", "...occ....cco...", "...ooo....ooo...", "................" },
-    { "...obbbbbbbbo...", "..obb......bbo..", ".occ........cco.", ".ooo.........oo.", "................" },
-    { "...obbbbbbbbo...", "....obbbbbbo....", "....occ..cco....", "....ooo..ooo....", "................" },
-    { "...obbbbbbbbo...", "..obbo....obbo..", "..occo....occo..", "...oo......oo...", "................" } };
-static const u16 HPAL[2][3] = { { CRGB(28, 22, 16), CRGB(6, 22, 12), CRGB(30, 14, 4) }, { CRGB(30, 30, 28), CRGB(4, 22, 24), CRGB(24, 6, 26) } };   // a (face), b (outfit), c (accent)
-static void hero_build(void)
+// ---- decor (play/preview only, drawn behind the tiles on exposed ground tops; deterministic per column)
+static void draw_decor(int th, int x, int ground_y, int tx)
 {
-    for (int h = 0; h < 2; h++) for (int f = 0; f < 4; f++) for (int r = 0; r < 16; r++) for (int c = 0; c < 16; c++)
+    static const u8 pick[TH_N][2] = { { 0, 1 }, { 2, 2 }, { 0, 0 }, { 3, 3 }, { 4, 5 }, { 6, 7 } };
+    int k = ((tx * 7 + (tx >> 2) * 3) & 1); const u8 p = pick[th][k]; int dx = 0, dy = 0; const u8 *a = 0; int w = 16, h = 16;
+    switch (p)
     {
-        char ch = r < 11 ? HTOP[r][c] : HLEG[f][r - 11][c];
-        if (r == 0 && h == 1) ch = "..oo........oo.."[c]; else if (r == 1 && h == 1) ch = ".obbo.oooo.obbo."[c];
-        u16 col = 0;
-        switch (ch) { case 'o': col = CRGB(3, 3, 6); break; case 'a': col = HPAL[h][0]; break; case 'b': col = HPAL[h][1]; break; case 'c': col = HPAL[h][2]; break; case 'k': col = CRGB(2, 2, 4); break; }
-        hs[h][f][r * 16 + c] = col;
+    case 0: a = AR(A_D_BUSH); w = 32; h = 16; break;
+    case 1: a = AR(A_D_TREE); w = 32; h = 48; break;
+    case 2: a = AR(A_D_CRYSTAL); w = 32; h = 32; break;
+    case 3: a = AR(A_D_TORCH0 + ((gfrm >> 3) & 1) * 512); w = 16; h = 32; break;
+    case 4: a = AR(A_D_TOMB); w = 16; h = 24; break;
+    case 5: a = AR(A_D_DEAD); w = 32; h = 48; break;
+    case 6: a = AR(A_D_WEED0 + ((gfrm >> 4) & 1) * 512); w = 16; h = 32; break;
+    default: a = AR(A_D_CORAL); w = 32; h = 24; break;
     }
-}
-static void draw_hero(int x, int y, int w, int h, int fr, int hero, int flip, int blink)
-{
-    const u16 *s = hs[hero][fr];
-    for (int dy = 0; dy < h; dy++) { int sy = dy * 16 / h; for (int dx = 0; dx < w; dx++) { int sx = dx * 16 / w; if (flip) sx = 15 - sx; u16 c = s[sy * 16 + sx]; if (c) { if (blink) c = mix(c, C_GOLD, 1, 2); px(x + dx, y + dy, c); } } }
+    (void)dy; dx = (16 - w) / 2; blit(a, w, h, x + dx, ground_y - h, 0, 0);
 }

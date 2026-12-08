@@ -157,6 +157,14 @@ t('bundle: the exported arcade page carries the Nova campaign too', () => { ok(E
 t('bundle: the manifest library does not take the Engines tab global', () => { const s = fs.readFileSync(path.join(__dirname, '..', 'kit', 'nrengines.js'), 'utf8'); ok(s.includes('root.NREngineIndex = E')); ok(!/root\.NREngines\s*=/.test(s)); });
 t('gradius: the DS ROM carries CMP4 whether the project names the mode or the campaign', () => { const byMode = Buffer.from(NR.buildDSArcade({ arcade: { mode: 'gradius', cfg: { title: 'G' } } }).block), byCampaign = Buffer.from(NR.buildDSArcade({ arcade: { mode: 'shmup', cfg: { campaign: 'gradius', title: 'G' } } }).block); ok(byMode.includes('CMP4'), 'by mode'); ok(byCampaign.includes('CMP4'), 'by campaign'); });
 t('gradius: the campaign section packs four stages', () => { const b = NR.shmupCampaign(ARC.gradiusCampaign()); eq(b[0], 1); eq(b[1], 4); });
+t('font: every engine font.bin matches common/font.bin and text carries a shadow', () => {
+    const root = path.join(__dirname, '..', 'engine'); const ref = fs.readFileSync(path.join(root, 'common', 'font.bin'));
+    const bad = [];
+    for (const d of fs.readdirSync(root)) { const f = path.join(root, d, 'data', 'font.bin'); if (fs.existsSync(f) && !fs.readFileSync(f).equals(ref)) bad.push(d); }
+    eq(bad.join(', ') || 'none', 'none');
+    ok(/0x8000/.test(fs.readFileSync(path.join(root, 'maker2d', 'source', 'mk_draw.h'), 'utf8')), 'maker2d glyph draws a shadow');
+    ok(fs.existsSync(path.join(root, 'w3soft', 'source', 'font_data.h')), 'w3soft font_data.h present');
+});
 results.forEach(r => console.log(r[0], r[1]));
 console.log(`\n${pass} passed, ${fail} failed`);
 fs.writeFileSync(path.join(__dirname, 'unit_results.json'), JSON.stringify({ pass, fail, results }, null, 1));

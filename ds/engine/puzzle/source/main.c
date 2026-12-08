@@ -39,7 +39,7 @@ static void disc(int cx, int cy, int r, u16 c) { for (int j = -r; j <= r; j++) f
 static void frame_rect(int x, int y, int w, int h, u16 c) { rect(x, y, w, 1, c); rect(x, y + h - 1, w, 1, c); rect(x, y, 1, h, c); rect(x + w - 1, y, 1, h, c); }
 static void text(int x, int y, const char *s, u16 c) {
     for (; *s; s++, x += 8) { int ch = *s; if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch <= 32 || ch > 127) continue; const u8 *g = font_bin + (ch - 32) * 64;
-        for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) px(x + i, y + j, c); }
+        for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) { px(x + i + 1, y + j + 1, 0x8000); px(x + i, y + j, c); } }
 }
 static void ctext(int y, const char *s, u16 c) { text((256 - (int)strlen(s) * 8) / 2, y, s, c); }
 static void wait_frame(void) { swiWaitForVBlank(); if (use_buf) dmaCopy(buf, fb, 256 * 192 * 2); input(); sound_tick(); }

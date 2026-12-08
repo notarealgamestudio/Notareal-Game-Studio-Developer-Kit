@@ -4,26 +4,28 @@
 #define FXS 8
 typedef struct { s32 x, y, vx, vy; int w, h; } Body;
 enum { E_NONE, E_WALK, E_SHELL, E_FLY, E_SPIKER, E_BHOP, E_BTHR, E_BCHG, E_BFLM, E_BOLT, E_EPROJ, E_ITEM, E_PODO };
-typedef struct { Body b; u8 type, state, dir, sub; s16 timer, hp, inv; s32 hx, hy; } En;   // hx/hy: home position (swoopers)
+typedef struct { Body b; u8 type, state, dir, sub; s16 timer, hp, inv; s32 hx, hy; s8 dying; } En;   // hx/hy: home position (swoopers)
 #define MAXE 56
 typedef struct { s16 x, y, vx, vy, life; u16 c; } Part;
 #define MAXP 28
 
-static u8 pt[LH][LW], po[LH][LW];
+static u8 pt[LH][LW], po[LH][LW]; static int nloop, loopc[8], loopr[8], plen = 160, pscroll, ptimer, ptime_left, cp_x, cp_y, deaths, tcount, hid_up, nfb, fbx[16], fby[16], camfx, last_hit_t; static s16 trail_x[300], trail_y[300]; static int trail_n;
 static En en[MAXE]; static Part pa[MAXP];
 static int prng = 12345; static int rnd(void) { prng = prng * 1103515245 + 12345; return (prng >> 16) & 0x7fff; }
 
-typedef struct { Body b; int pw, star, inv, dir, ground, coy, jbuf, dj, anim, coins, dead, deadt, win, wint, shootcd, frames, onspr; } Pl;
+typedef struct { Body b; int skid, roll, jspin, crouch, sdc, inloop, lang, lspd, ldir, lidx, slope, pw, star, inv, dir, ground, coy, jbuf, dj, anim, coins, dead, deadt, win, wint, shootcd, frames, onspr; } Pl;
 static Pl P; static int ptheme, phero, bosses, boss_total, boss_hpmax, pmsg_t; static char pmsg[28]; static int camx, play_clear, frm;
 static int sx0, sy0;   // start position
 
+static u16 brk_col(void);
 static void say_p(const char *s, int t) { strncpy(pmsg, s, 27); pmsg[27] = 0; pmsg_t = t; }
-static int tile_at(int tx, int ty) { if (tx < 0 || tx >= LW) return T_HARD; if (ty < 0 || ty >= LH) return T_AIR; return pt[ty][tx]; }
+static int tile_at(int tx, int ty) { if (tx < 0 || tx >= plen) return T_HARD; if (ty < 0 || ty >= LH) return T_AIR; return pt[ty][tx]; }
+static u16 brk_col(void) { return ((const u16 *)pal_bin)[(ptheme * NSTYLE + 1) * 128 + 11]; }
 static void part(int x, int y, int vx, int vy, int life, u16 c) { for (int i = 0; i < MAXP; i++) if (pa[i].life <= 0) { pa[i].x = x; pa[i].y = y; pa[i].vx = vx; pa[i].vy = vy; pa[i].life = life; pa[i].c = c; return; } }
 static void burst(int x, int y, int n, u16 c) { for (int i = 0; i < n; i++) part(x, y, (rnd() % 7 - 3) * 40, -(rnd() % 5) * 60 - 60, 22 + rnd() % 8, c); }
 
 // sound hooks (defined in main.c)
-static void sfx_jump(void); static void sfx_coin(void); static void sfx_stomp(void); static void sfx_hurt(void); static void sfx_goal(void); static void sfx_power(void); static void sfx_boss(void); static void sfx_spring(void); static void sfx_shoot(void); static void sfx_bump(void);
+static void sfx_rev(int c); static void sfx_dash(void); static void sfx_roll(void); static void sfx_jump(void); static void sfx_coin(void); static void sfx_stomp(void); static void sfx_hurt(void); static void sfx_goal(void); static void sfx_power(void); static void sfx_boss(void); static void sfx_spring(void); static void sfx_shoot(void); static void sfx_bump(void);
 
 typedef struct { int hitx, ground, ceil, cx, cy; } Mv;
 static void move_body(Body *b, Mv *m, int oneway)
@@ -37,8 +39,9 @@ static void move_body(Body *b, Mv *m, int oneway)
     oldbottom = (b->y >> FXS) + b->h; b->y += b->vy;
     { int x0 = b->x >> FXS, y0 = b->y >> FXS, x1 = x0 + b->w - 1, y1 = y0 + b->h - 1, tx0 = x0 >> 4, tx1 = x1 >> 4;
       if (b->vy > 0) { int ty = y1 >> 4; for (int tx = tx0; tx <= tx1; tx++) { int t = tile_at(tx, ty); if (solid_t(t) || (oneway && t == T_ONEWAY && oldbottom <= (ty << 4))) { b->y = ((ty << 4) - b->h) << FXS; b->vy = 0; m->ground = 1; m->cx = tx; m->cy = ty; break; } } }
-      else if (b->vy < 0) { int ty = y0 >> 4, best = -1, bd = 999, cxm = (x0 + x1) / 2; for (int tx = tx0; tx <= tx1; tx++) if (solid_t(tile_at(tx, ty))) { int d = abs(tx * 16 + 8 - cxm); if (d < bd) { bd = d; best = tx; } }
-          if (best >= 0) { b->y = ((ty + 1) << 4) << FXS; b->vy = 0; m->ceil = 1; m->cx = best; m->cy = ty; } } }
+      else if (b->vy < 0) { int ty = y0 >> 4, best = -1, bd = 999, cxm = (x0 + x1) / 2; for (int tx = tx0; tx <= tx1; tx++) if (solid_t(tile_at(tx, ty)) || (hid_up && tile_at(tx, ty) == T_HIDDEN)) { int d = abs(tx * 16 + 8 - cxm); if (d < bd) { bd = d; best = tx; } }
+          if (best >= 0) { b->y = ((ty + 1) << 4) << FXS; b->vy = 0; m->ceil = 1; m->cx = best; m->cy = ty; } } 
+      if (!m->ground && b->vy >= 0) { int ty = (y1 + 1) >> 4; for (int tx = tx0; tx <= tx1; tx++) { int t = tile_at(tx, ty); if (solid_t(t) || (oneway && t == T_ONEWAY && oldbottom <= (ty << 4))) { b->y = ((ty << 4) - b->h) << FXS; b->vy = 0; m->ground = 1; m->cx = tx; m->cy = ty; break; } } } }   // resting probe: stay 'grounded' while standing (gravity alone only crosses a pixel every few frames)
 }
 
 static int boxhit(const Body *a, const Body *b) { int ax = a->x >> FXS, ay = a->y >> FXS, bx = b->x >> FXS, by = b->y >> FXS; return ax < bx + b->w && bx < ax + a->w && ay < by + b->h && by < ay + a->h; }
@@ -56,10 +59,10 @@ static const s8 BHP[4] = { 5, 5, 5, 5 };
 
 static void spawn_level(void)
 {
-    memset(en, 0, sizeof en); memset(pa, 0, sizeof pa); bosses = 0; boss_total = 0; boss_hpmax = 5;
+    memset(en, 0, sizeof en); memset(pa, 0, sizeof pa); nfb = 0; nloop = 0; bosses = 0; boss_total = 0; boss_hpmax = 5;
     for (int ty = 0; ty < LH; ty++) for (int tx = 0; tx < LW; tx++)
     {
-        int o = po[ty][tx]; En *e = 0;
+        int o = po[ty][tx] >= O_LOOPMARK ? 0 : po[ty][tx] & 63, wing = po[ty][tx] >= O_LOOPMARK ? 0 : po[ty][tx] & O_WING; if (po[ty][tx] == O_LOOPMARK && nloop < 8) { loopc[nloop] = tx; loopr[nloop++] = ty; } En *e = 0; if (pt[ty][tx] == T_FIREBAR && nfb < 16) { fbx[nfb] = tx; fby[nfb++] = ty; }
         if (pt[ty][tx] == T_START) { sx0 = tx * 16 + 2; sy0 = ty * 16 + 16 - 14; pt[ty][tx] = T_AIR; }
         switch (o)
         {
@@ -72,10 +75,11 @@ static void spawn_level(void)
         case O_BCHG: e = spawn(E_BCHG, tx * 16 - 5, ty * 16 - 10, 26, 26); break;
         case O_BFLM: e = spawn(E_BFLM, tx * 16 - 5, ty * 16 - 10, 26, 26); break;
         }
-        if (e) { e->dir = 0; e->hp = (o >= O_BHOP) ? BHP[0] : 1; if (o >= O_BHOP) { bosses++; boss_total++; } }
+        if (e) { if (wing) e->sub |= 1; e->dir = 0; e->hp = (o >= O_BHOP) ? BHP[0] : 1; if (o >= O_BHOP) { bosses++; boss_total++; } }
     }
     memset(&P, 0, sizeof P); P.b.w = 12; P.b.h = 14; P.b.x = (s32)sx0 << FXS; P.b.y = (s32)sy0 << FXS; P.dir = 1; P.inv = 30;
-    camx = 0; play_clear = 0;
+    camx = 0; camfx = 0; play_clear = 0; ptime_left = ptimer ? ptimer * 60 : 0;
+    if (cp_set) { P.b.x = (s32)cp_x << FXS; P.b.y = (s32)cp_y << FXS; camx = cp_x - 100; if (camx < 0) camx = 0; if (camx > plen * 16 - 256) camx = plen * 16 - 256; camfx = camx << 8; }
 }
 
 static void p_size(int big)
@@ -87,7 +91,7 @@ static void p_hurt(void)
 {
     if (P.star > 0 || P.inv > 0 || P.dead || P.win) return;
     if (P.pw > 0) { P.pw = P.pw == 2 ? 1 : 0; if (P.pw == 0) p_size(0); P.inv = 100; sfx_hurt(); return; }
-    P.dead = 1; P.deadt = 0; P.b.vy = -(5 << FXS) / 1; P.b.vx = 0; sfx_hurt(); say_p("OUCH!", 60);
+    P.dead = 1; deaths++; P.deadt = 0; P.b.vy = -(5 << FXS) / 1; P.b.vx = 0; sfx_hurt(); say_p("OUCH!", 60);
 }
 static void p_kill_now(void) { if (P.dead) return; P.pw = 0; P.star = 0; P.inv = 0; p_hurt(); }
 
@@ -102,7 +106,8 @@ static void p_bump(int tx, int ty)
         else if (t == T_QSHOOT) spawn_item(tx, ty - 1, 1);
         else spawn_item(tx, ty - 1, 2);
     }
-    else if (t == T_BRICK) { if (P.pw > 0) { pt[ty][tx] = T_AIR; burst(tx * 16 + 8, ty * 16 + 8, 8, TH[ptheme].brk); sfx_stomp(); } else sfx_bump(); }
+    else if (t == T_HIDDEN) { pt[ty][tx] = T_USED; sfx_bump(); P.coins++; sfx_coin(); part(tx * 16 + 6, ty * 16 - 4, 0, -260, 24, CRGB(31, 26, 4)); }
+    else if (t == T_BRICK) { if (P.pw > 0) { pt[ty][tx] = T_AIR; burst(tx * 16 + 8, ty * 16 + 8, 8, brk_col()); sfx_stomp(); } else sfx_bump(); }
 }
 
 static void en_die(En *e, int pts) { (void)pts; burst((e->b.x >> FXS) + e->b.w / 2, (e->b.y >> FXS) + e->b.h / 2, 5, CRGB(30, 28, 20)); e->type = E_NONE; }
@@ -118,11 +123,40 @@ static void boss_hit(En *e, int dmg)
     }
 }
 
+static int slope_snap(int wasg)   // 45-degree slopes: snap the feet to the slope surface (non-solid tiles, so they are walkable in both directions)
+{
+    int fx = (P.b.x >> FXS) + P.b.w / 2, by = (P.b.y >> FXS) + P.b.h; if (P.b.vy < 0) return 0;
+    for (int k = 0; k < 2; k++)
+    {
+        int r = k == 0 ? (by - 1) >> 4 : by >> 4, t = tile_at(fx >> 4, r);
+        if (t == T_SLOPER || t == T_SLOPEL)
+        {
+            int lx = fx & 15, surf = r * 16 + (t == T_SLOPER ? 16 - lx : 1 + lx);
+            if (by >= surf || (wasg && surf - by <= 6)) { P.b.y = (s32)(surf - P.b.h) << FXS; P.b.vy = 0; return t; }
+        }
+    }
+    return 0;
+}
+// Loops: a 4x4-tile footprint. With enough speed the hero is carried round a circle (scripted rail), otherwise the entrance pushes them back.
+#define LOOP_R 17
+#define LOOP_MIN 0x240
+static void loop_step(void)
+{
+    int cx = loopc[P.lidx] * 16 + 32, floorY = (loopr[P.lidx] + 4) * 16, cy = floorY - 24, x, y;
+    int dang = (P.lspd * 307) >> 8; if (dang < 1) dang = 1; P.lang += dang; P.lspd -= P.lspd >> 9; if (P.lspd > 0x600) P.lspd = 0x600;
+    if (P.lang >= 32768)
+    {
+        P.inloop = 0; P.b.x = (s32)(cx - P.b.w / 2) << FXS; P.b.y = (s32)(floorY - P.b.h) << FXS; P.b.vx = P.ldir * P.lspd; P.b.vy = 0; P.ground = 1; P.roll = 1; P.dir = P.ldir; return;
+    }
+    if (P.lang > 12000 && P.lang < 21000 && P.lspd < 0x1a0) { P.inloop = 0; P.b.vx = -P.ldir * (P.lspd / 2); P.b.vy = 0; P.roll = 0; P.jspin = 1; return; }   // too slow at the top: fall off
+    x = cx + P.ldir * ((sinLerp(P.lang) * LOOP_R) >> 12); y = cy + ((cosLerp(P.lang) * LOOP_R) >> 12);
+    P.b.x = (s32)(x - P.b.w / 2) << FXS; P.b.y = (s32)(y - P.b.h / 2) << FXS; P.b.vx = P.b.vy = 0; P.anim++;
+}
 static int pmaxrun, pgrav;
 static void p_update(int kh, int kd)
 {
     Mv m; int run = (kh & (KEY_B | KEY_Y)) != 0, fast = phero == 1;
-    int g = ptheme == TH_SKY ? 0x1a : 0x34, accel = 0x1c, fric = ptheme == TH_CAVERN ? 0x04 : 0x1a, maxs = run ? 0x2a0 : 0x1a0;
+    int g = ptheme == TH_SKY ? 0x1a : ptheme == TH_WATER ? 0x1c : ptheme == TH_HAUNT ? 0x2c : 0x34, tf = ptheme == TH_WATER ? 0x2c0 : 0x600, accel = 0x1c, fric = ptheme == TH_CAVERN ? 0x04 : 0x1a, maxs = run ? 0x2a0 : 0x1a0;
     if (fast) { maxs = maxs * 6 / 5; accel += 4; }
     P.frames++; if (P.inv > 0) P.inv--; if (P.star > 0) P.star--; if (P.shootcd > 0) P.shootcd--;
     if (P.dead)
@@ -131,26 +165,53 @@ static void p_update(int kh, int kd)
         return;
     }
     if (P.win) { P.wint++; P.b.vx = 0x100; P.b.x += P.b.vx / 2; if (P.wint > 140) play_clear = 1; return; }
-    // horizontal
-    if (kh & KEY_LEFT) { P.b.vx -= accel; P.dir = -1; } else if (kh & KEY_RIGHT) { P.b.vx += accel; P.dir = 1; }
+    if (P.inloop) { loop_step(); return; }
+    // spin ball: DOWN while moving = roll; DOWN while still + A (tap repeatedly) = charge a spin dash, release DOWN to launch
+    int down = (kh & KEY_DOWN) != 0, wasg = P.ground;
+    if (P.ground && !P.roll)
+    {
+        if (down && abs(P.b.vx) < 0x50) { P.crouch = 1; if (kd & KEY_A) { P.sdc = P.sdc + 10 > 44 ? 44 : P.sdc + 10; sfx_rev(P.sdc); } kd &= ~KEY_A; }
+        else if (P.crouch) { P.crouch = 0; if (P.sdc > 0) { P.b.vx = P.dir * (0x2e0 + P.sdc * 0x10); P.roll = 1; sfx_dash(); burst((P.b.x >> FXS) + 6, (P.b.y >> FXS) + P.b.h, 5, CRGB(28, 26, 20)); } P.sdc = 0; }
+        else if (down && abs(P.b.vx) >= 0x50) { P.roll = 1; sfx_roll(); }
+    }
+    else if (!P.ground) { P.crouch = 0; P.sdc = 0; }
+    int rolling = P.roll && P.ground;
+    if (P.crouch) { if (P.b.vx > fric) P.b.vx -= fric; else if (P.b.vx < -fric) P.b.vx += fric; else P.b.vx = 0; if (kh & KEY_LEFT) P.dir = -1; else if (kh & KEY_RIGHT) P.dir = 1; }
+    else if (rolling) { int fr = ptheme == TH_CAVERN ? 0x02 : 0x04; if (kh & KEY_LEFT) P.b.vx -= P.b.vx > 0 ? 0x10 : 0x06; else if (kh & KEY_RIGHT) P.b.vx += P.b.vx < 0 ? 0x10 : 0x06; if (P.b.vx > fr) P.b.vx -= fr; else if (P.b.vx < -fr) P.b.vx += fr; if (P.b.vx) P.dir = P.b.vx > 0 ? 1 : -1; maxs = 0x600; }
+    else if (kh & KEY_LEFT) { P.b.vx -= accel; P.dir = -1; } else if (kh & KEY_RIGHT) { P.b.vx += accel; P.dir = 1; }
     else { if (P.b.vx > fric) P.b.vx -= fric; else if (P.b.vx < -fric) P.b.vx += fric; else P.b.vx = 0; }
-    if (P.b.vx > maxs) P.b.vx = maxs; if (P.b.vx < -maxs) P.b.vx = -maxs;
+    if (!rolling) { if (P.b.vx > maxs) P.b.vx = P.b.vx - 8 < maxs ? maxs : P.b.vx - 8; if (P.b.vx < -maxs) P.b.vx = P.b.vx + 8 > -maxs ? -maxs : P.b.vx + 8; }   // momentum above top speed bleeds off, it is not clamped
+    else { if (P.b.vx > 0x600) P.b.vx = 0x600; if (P.b.vx < -0x600) P.b.vx = -0x600; }
     // jump: coyote time + buffer, variable height, hero B double jump
     if (P.ground) { P.coy = 6; P.dj = fast; } else if (P.coy > 0) P.coy--;
     if (kd & KEY_A) P.jbuf = 6; else if (P.jbuf > 0) P.jbuf--;
-    if (P.jbuf > 0 && P.coy > 0) { P.b.vy = ptheme == TH_SKY ? -0x4c0 : -0x520; if (fast) P.b.vy -= 0x20; P.coy = 0; P.jbuf = 0; P.ground = 0; sfx_jump(); }
+    if (P.jbuf > 0 && P.coy > 0) { P.b.vy = ptheme == TH_SKY ? -0x4c0 : -0x520; if (fast) P.b.vy -= 0x20; P.coy = 0; P.jbuf = 0; P.ground = 0; P.jspin = 1; P.roll = 0; sfx_jump(); }
+    else if (P.jbuf > 0 && ptheme == TH_WATER && !P.ground) { P.b.vy = -0x3a0; P.jbuf = 0; sfx_jump(); burst((P.b.x >> FXS) + 6, (P.b.y >> FXS) + P.b.h, 3, CRGB(20, 28, 31)); }
     else if (P.jbuf > 0 && P.dj && !P.ground) { P.b.vy = -0x480; P.dj = 0; P.jbuf = 0; sfx_jump(); burst((P.b.x >> FXS) + 6, (P.b.y >> FXS) + P.b.h, 4, CRGB(24, 28, 31)); }
-    P.b.vy += g; if (P.b.vy < 0 && !(kh & KEY_A)) P.b.vy += g; if (P.b.vy > 0x600) P.b.vy = 0x600;
+    P.b.vy += g; if (P.b.vy < 0 && !(kh & KEY_A)) P.b.vy += g; if (P.b.vy > tf) P.b.vy = tf;
     // bolts
     if (P.pw == 2 && (kd & (KEY_B | KEY_Y)) && P.shootcd == 0)
     {
         int n = 0; for (int i = 0; i < MAXE; i++) if (en[i].type == E_BOLT) n++;
         if (n < 2) { En *e = spawn(E_BOLT, (P.b.x >> FXS) + (P.dir > 0 ? 12 : -4), (P.b.y >> FXS) + 8, 6, 6); if (e) { e->b.vx = P.dir * 0x380; e->b.vy = 0x100; e->timer = 90; P.shootcd = 12; sfx_shoot(); } }
     }
-    move_body(&P.b, &m, 1);
-    P.ground = m.ground;
+    hid_up = 1; move_body(&P.b, &m, 1); hid_up = 0;
+    P.ground = m.ground; P.slope = 0; { int st = slope_snap(wasg); if (st) { P.slope = st; P.ground = 1; m.ground = 1; if (P.roll || abs(P.b.vx) > 0x30) P.b.vx += st == T_SLOPER ? -(P.roll ? 0x14 : 0x0c) : (P.roll ? 0x14 : 0x0c); } }
+    if (P.ground) P.jspin = 0; if (P.roll && P.ground && abs(P.b.vx) < 0x30 && !P.slope) P.roll = 0;
+    P.skid = P.ground && ((P.b.vx > 0x80 && (kh & KEY_LEFT)) || (P.b.vx < -0x80 && (kh & KEY_RIGHT)));
     if (m.ceil) p_bump(m.cx, m.cy);
     if (m.ground && m.cy >= 0 && tile_at(m.cx, m.cy) == T_SPRING) { P.b.vy = -0x780; P.ground = 0; P.coy = 0; sfx_spring(); }
+    if (m.ground && m.cy >= 0) { int gt = tile_at(m.cx, m.cy);
+        if (gt == T_BOOSTR || gt == T_BOOSTL) { int sg = gt == T_BOOSTR ? 1 : -1; if (P.b.vx * sg < 0x4c0) { P.b.vx = sg * 0x500; P.dir = sg; P.roll = 1; sfx_dash(); } }
+        else if (gt == T_NOTE) { P.b.vy = -0x700; P.ground = 0; P.coy = 0; sfx_spring(); }
+        else if (gt == T_CONVL || gt == T_CONVR) { int dx = gt == T_CONVR ? 0x60 : -0x60, nx = P.b.x + dx, xe = ((nx >> FXS) + (dx > 0 ? P.b.w - 1 : 0)) >> 4, y0 = (P.b.y >> FXS) >> 4, y1 = ((P.b.y >> FXS) + P.b.h - 1) >> 4; if (!solid_t(tile_at(xe, y0)) && !solid_t(tile_at(xe, y1))) P.b.x = nx; } }
+    if (P.ground && !P.inloop) for (int i = 0; i < nloop; i++)
+    {
+        int cx = loopc[i] * 16 + 32, floorY = (loopr[i] + 4) * 16, pcx = (P.b.x >> FXS) + P.b.w / 2, pb = (P.b.y >> FXS) + P.b.h, sp = abs(P.b.vx);
+        if (abs(pb - floorY) > 2 || abs(pcx - cx) > 5 + (sp >> 8) || sp < 0x20) continue;
+        if (sp >= LOOP_MIN) { P.inloop = 1; P.lidx = i; P.lang = 0; P.lspd = sp; P.ldir = P.b.vx > 0 ? 1 : -1; P.roll = 1; sfx_dash(); break; }
+        else if ((P.b.vx > 0 && pcx < cx) || (P.b.vx < 0 && pcx > cx)) { P.b.vx = P.b.vx > 0 ? -0x120 : 0x120; P.roll = 0; if (pmsg_t < 20) say_p("NEED MORE SPEED", 50); sfx_bump(); break; }
+    }
     // tile contacts: coins, spikes, goal, lava, pit
     { int x0 = P.b.x >> FXS, y0 = P.b.y >> FXS, x1 = x0 + P.b.w - 1, y1 = y0 + P.b.h - 1;
       for (int ty = y0 >> 4; ty <= (y1 >> 4); ty++) for (int tx = x0 >> 4; tx <= (x1 >> 4); tx++)
@@ -158,10 +219,14 @@ static void p_update(int kh, int kd)
           int t = tile_at(tx, ty);
           if (t == T_COIN) { pt[ty][tx] = T_AIR; P.coins++; sfx_coin(); }
           else if (t == T_SPIKE && y1 > ty * 16 + 7) p_hurt();
-          else if (t == T_GOAL) { if (bosses > 0) { if (pmsg_t < 20) say_p("DEFEAT THE BOSS!", 70); } else { P.win = 1; P.wint = 0; sfx_goal(); say_p("LEVEL CLEAR!", 200); } }
+          else if (t == T_CHECK) { if (!(cp_set && cp_tx == tx && cp_ty == ty)) { cp_set = 1; cp_tx = tx; cp_ty = ty; cp_x = tx * 16 + 2; cp_y = ty * 16 + 16 - 14; say_p("CHECKPOINT", 60); sfx_power(); } }
+          else if (((tile_at(tx, ty + 1) == T_BURNER) || (tile_at(tx, ty + 2) == T_BURNER && tile_at(tx, ty + 1) != T_BURNER)) && ((frm + tx * 17) % 150) < 80) p_hurt();
+          if (t == T_GOAL) { if (bosses > 0) { if (pmsg_t < 20) say_p("DEFEAT THE BOSS!", 70); } else { P.win = 1; P.wint = 0; sfx_goal(); say_p("LEVEL CLEAR!", 200); } }
       }
       if (y0 > LH * 16 + 20) { p_kill_now(); }
       if (ptheme == TH_FORT && y1 > (LH - 1) * 16 + 10 && tile_at((x0 + x1) / 2 >> 4, LH - 1) == T_AIR) { P.pw = 0; P.inv = 0; P.star = 0; p_kill_now(); } }
+    for (int i = 0; i < nfb && !P.dead; i++) for (int k = 1; k <= 5; k++) { int a = frm * 3 * 0x80 / 8 + 0, r = k * 6; int ox = fbx[i] * 16 + 8 + ((cosLerp(frm * 280) * r) >> 12) - 3, oy = fby[i] * 16 + 8 + ((sinLerp(frm * 280) * r) >> 12) - 3; (void)a; int x0 = P.b.x >> FXS, y0 = P.b.y >> FXS; if (ox < x0 + P.b.w && x0 < ox + 6 && oy < y0 + P.b.h && y0 < oy + 6) p_hurt(); }
+    if (pscroll && !P.dead && !P.win) { int px_ = P.b.x >> FXS; if (px_ < camx) { P.b.x = (s32)camx << FXS; px_ = camx; int y0 = (P.b.y >> FXS) >> 4, y1 = ((P.b.y >> FXS) + P.b.h - 1) >> 4; if (solid_t(tile_at((px_ + P.b.w - 1) >> 4, y0)) || solid_t(tile_at((px_ + P.b.w - 1) >> 4, y1))) p_kill_now(); } if (px_ + P.b.w > camx + 256) P.b.x = (s32)(camx + 256 - P.b.w) << FXS; }
     if (P.ground && P.b.vx) P.anim += abs(P.b.vx) >> 6; else if (!P.ground) P.anim = 0;
 }
 
@@ -169,6 +234,7 @@ static void en_update(En *e, int idx)
 {
     Mv m; Body *b = &e->b; int pxc = (P.b.x >> FXS) + 6, exc = (b->x >> FXS) + b->w / 2, toward = pxc > exc ? 1 : -1;
     (void)idx;
+    if (e->dying) { if (--e->dying == 0) e->type = E_NONE; return; }
     if (abs(exc - ((camx) + 128)) > 330 && e->type != E_BOLT && e->type != E_PODO) return;   // dormant when far from the screen
     if (e->inv > 0) e->inv--; e->timer++;
     switch (e->type)
@@ -177,6 +243,7 @@ static void en_update(En *e, int idx)
         if (e->type == E_SHELL && e->state == 1) { b->vx = 0; if (e->timer > 400) { e->state = 0; e->b.h = 16; e->b.y -= 4 << FXS; } }
         if (e->dir == 0) e->dir = 2; { int d = e->dir == 2 ? -1 : 1; int sp = e->type == E_SPIKER ? 0x70 : 0x80; if (e->type == E_SHELL && e->state == 2) sp = 0x380; if (!(e->type == E_SHELL && e->state == 1)) b->vx = d * sp; }
         b->vy += 0x30; if (b->vy > 0x600) b->vy = 0x600; move_body(b, &m, 0);
+        if ((e->sub & 1) && m.ground && (e->timer & 63) == 0) b->vy = -0x500;
         if (m.hitx) e->dir = m.hitx > 0 ? 1 : 2; else if (b->vx == 0 && !(e->type == E_SHELL && e->state == 1)) e->dir = e->dir == 2 ? 1 : 2;
         // sliding shells flatten other enemies
         if (e->type == E_SHELL && e->state == 2) for (int i = 0; i < MAXE; i++) { En *o = &en[i]; if (o != e && o->type >= E_WALK && o->type <= E_SPIKER && boxhit(b, &o->b)) en_die(o, 100); }
@@ -233,11 +300,11 @@ static void en_update(En *e, int idx)
     }
     if (b->y >> FXS > LH * 16 + 40 && e->type != E_FLY) { e->type = E_NONE; return; }
     // player contact
-    if (e->type >= E_WALK && e->type <= E_BFLM && !P.dead && !P.win && boxhit(b, &P.b))
+    if (e->type >= E_WALK && e->type <= E_BFLM && !e->dying && !P.dead && !P.win && boxhit(b, &P.b))
     {
         int pbot = (P.b.y >> FXS) + P.b.h, etop = b->y >> FXS, stomp = P.b.vy > 0 && pbot - etop < 12;
         int boss = e->type >= E_BHOP;
-        if (P.star > 0) { if (boss) boss_hit(e, 1); else en_die(e, 100); return; }
+        if (P.star > 0 || P.roll || P.jspin || P.inloop) { if (boss) { boss_hit(e, 1); if (!P.inloop) P.b.vx = -toward * 0x200; } else { en_die(e, 100); if (!P.ground && !P.inloop && P.star <= 0) P.b.vy = -0x300; } return; }
         if (e->type == E_SHELL && e->state == 1) { e->state = 2; e->timer = 0; e->dir = toward > 0 ? 2 : 1; e->inv = 12; sfx_stomp(); return; }
         if (e->type == E_SHELL && e->state == 2 && e->inv > 0) return;
         if (e->type == E_SPIKER) { p_hurt(); return; }
@@ -246,6 +313,8 @@ static void en_update(En *e, int idx)
             P.b.vy = (P.dj ? -0x400 : -0x400); sfx_stomp();
             if (boss) { if (e->type == E_BCHG && e->state == 2) boss_hit(e, 2); else boss_hit(e, 1); if (e->type == E_BCHG && e->state != 2) { e->state = 0; e->timer = 0; } }
             else if (e->type == E_SHELL) { if (e->state == 0) { e->state = 1; e->timer = 0; e->b.h = 12; e->b.y += 4 << FXS; } else if (e->state == 2) { e->state = 1; e->timer = 0; } }
+            else if (e->type == E_WALK && (e->sub & 1)) { e->sub &= ~1; }
+            else if (e->type == E_WALK) { e->dying = 14; b->vx = 0; }
             else en_die(e, 100);
         }
         else if (e->inv <= 0 || !boss) p_hurt();
@@ -260,6 +329,9 @@ static void world_update(int kh, int kd)
     for (int i = 0; i < MAXP; i++) if (pa[i].life > 0) { pa[i].x += pa[i].vx >> 6; pa[i].y += pa[i].vy >> 6; pa[i].vy += 20; pa[i].life--; }
     // fortress: lava fireballs from the pits
     if (ptheme == TH_FORT && frm % 80 == 0) { int tx = ((camx >> 4) + rnd() % 16); if (tile_at(tx, LH - 1) == T_AIR) { En *e = spawn(E_PODO, tx * 16 + 4, LH * 16, 8, 8); if (e) e->b.vy = -(0x6a0 + (rnd() & 0x60)); } }
-    // camera
-    { int want = (P.b.x >> FXS) - 120; if (want < 0) want = 0; if (want > LW * 16 - 256) want = LW * 16 - 256; camx += (want - camx) / 4; if (abs(want - camx) < 2) camx = want; }
+    // camera: follows the hero, or auto-scrolls (course setting)
+    { int mx = plen * 16 - 256; if (pscroll) { static const int SP[4] = { 0, 0x80, 0xB0, 0x100 }; if (!P.dead && !P.win) camfx += SP[pscroll]; camx = camfx >> 8; if (camx > mx) camx = mx; if (camx < 0) camx = 0; }
+      else { int want = (P.b.x >> FXS) - 120; if (want < 0) want = 0; if (want > mx) want = mx; camx += (want - camx) / 4; if (abs(want - camx) < 2) camx = want; } }
+    if (ptimer && ptime_left > 0 && !P.dead && !P.win) { if (--ptime_left == 0) { say_p("TIME UP!", 90); p_kill_now(); ptime_left = -1; } }
+    if (!P.dead && !P.win && (frm & 7) == 0 && trail_n < 300) { trail_x[trail_n] = (P.b.x >> FXS) + 6; trail_y[trail_n++] = (P.b.y >> FXS) + P.b.h / 2; }
 }

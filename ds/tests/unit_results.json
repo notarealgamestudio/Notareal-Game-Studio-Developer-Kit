@@ -1,5 +1,5 @@
 {
- "pass": 49,
+ "pass": 50,
  "fail": 0,
  "results": [
   [
@@ -197,6 +197,10 @@
   [
    "PASS",
    "gradius: the campaign section packs four stages"
+  ],
+  [
+   "PASS",
+   "font: every engine font.bin matches common/font.bin and text carries a shadow"
   ]
  ]
 }

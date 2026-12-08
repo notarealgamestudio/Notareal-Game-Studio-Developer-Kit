@@ -112,8 +112,17 @@ function hudPanel(box) {
             el('button', { class: 'alt', onclick: () => { const r = H.compile(P.hud.pieces, 'NR_HUD'); if (r.ok) download('hud_gen.h', r.header, 'text/plain'); else msg.textContent = 'Fix: ' + r.errors.join('; '); } }, 'Download C header')), rows, cv, msg));
     redraw();
 }
+function packPanel(box) {
+    if (typeof NRPackFile === 'undefined' || !P) return; const K = NRPackFile, msg = el('div', { class: 'hint' });
+    const nm = el('input', { value: 'My pack', style: 'width:120px' }), au = el('input', { value: '', placeholder: 'author', style: 'width:100px' }), li = el('input', { value: 'CC-BY-4.0', style: 'width:90px' }), co = el('input', { type: 'checkbox', checked: true });
+    const parts = K.PARTS.map(x => ({ x, c: el('input', { type: 'checkbox', checked: true }) }));
+    const file = el('input', { type: 'file', accept: '.nrpack,application/json', onchange: e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { let pk; try { pk = JSON.parse(t); } catch (er) { msg.textContent = 'Not a pack file.'; return; } const r = K.importPack(P, pk); dirty = true; msg.textContent = r.ok ? 'Imported ' + r.added + ' items' + (r.renamed.length ? ' (renamed: ' + r.renamed.join(', ') + ')' : '') + '.' : 'Refused: ' + r.problems.join('; '); }); } });
+    box.append(el('div', { class: 'pane' }, el('h2', {}, '📦 Packs'), el('p', { class: 'hint' }, 'Export sprites, tiles, songs and recipes as a .nrpack file with its licence, or import one made in another project. Nothing is overwritten; clashing names get _2.'),
+        el('div', { class: 'row' }, nm, au, li, el('label', {}, co, ' commercial use OK')), el('div', { class: 'row' }, ...parts.map(q => el('label', {}, q.c, ' ' + q.x + ' '))),
+        el('div', { class: 'row' }, el('button', { onclick: () => { const pk = K.exportPack(P, { name: nm.value, author: au.value, licence: { id: li.value, text: '', commercial: co.checked }, parts: parts.filter(q => q.c.checked).map(q => q.x) }); const c = K.check(pk); if (!c.ok) { msg.textContent = 'Fix: ' + c.problems.join('; '); return; } download((nm.value || 'pack').replace(/[^A-Za-z0-9_-]/g, '_') + '.nrpack', JSON.stringify(pk), 'application/json'); msg.textContent = 'Exported.'; } }, 'Export pack'), el('span', { class: 'hint' }, ' Import: '), file), msg));
+}
 function storyTab(main) {
-    const box = el('div', { class: 'pane' }); shellPanel(main); dialoguePanel(main); hudPanel(main); P.cutscenes = P.cutscenes || []; const CS = P.cutscenes, n = P.levels.length;
+    const box = el('div', { class: 'pane' }); shellPanel(main); dialoguePanel(main); hudPanel(main); packPanel(main); P.cutscenes = P.cutscenes || []; const CS = P.cutscenes, n = P.levels.length;
     box.append(el('h2', {}, '🎬 Story & Banner'), el('p', { class: 'hint' }, 'Cutscenes play on the Nintendo DS platformer ROM: an intro after the title screen, a scene before any level, and an ending after the last level. A / START / touch moves on. (SNES and the PC page do not play cutscenes yet.)'));
     const slots = [['all', 'All'], ['intro', 'Intro'], ...P.levels.map((l, i) => ['level' + i, 'Before ' + (i + 1)]), ['ending', 'Ending']];
     const count = k => CS.filter(c => k === 'all' || slotOf(c) === k).length, slotOf = c => c.when === 'ending' ? 'ending' : c.when === 'level' ? 'level' + (c.level | 0) : 'intro';

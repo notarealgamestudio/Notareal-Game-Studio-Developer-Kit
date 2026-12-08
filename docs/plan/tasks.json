@@ -727,10 +727,10 @@
       "depends": [
         "WP-1.2"
       ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Built and tested, held at doing until WP-1.2 (stable ids) is done: ds/kit/nrpackfile.js (.nrpack: licence metadata, never overwrites, records imports), Packs panel in the Story tab, ds/tests/test_packfile.js 14/14. Pack exported from one project imports into another."
     },
     {
       "id": "WP-6.3",
@@ -745,10 +745,10 @@
       "depends": [
         "WP-3.4"
       ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "docs/tutorials/ has 8 beginner tutorials. Tutorials 1, 3, 4, 5 follow code or tests that were run; 2, 6, 7, 8 were written from the module docs and have not been walked by clicking in the studio yet."
     },
     {
       "id": "WP-6.4",

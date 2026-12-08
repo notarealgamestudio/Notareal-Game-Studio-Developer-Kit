@@ -1,0 +1,23 @@
+/* A pack exported from one project imports into another, keeps its licence, never overwrites, and refuses packs without a licence. */
+const K = require('../kit/nrpackfile.js');
+let ok = 0, bad = 0; const t = (n, c) => { if (c) ok++; else { bad++; console.log('FAIL', n); } };
+const A = { sprites: { hero: { w: 16, h: 24, px: [1, 2, 3] }, boss: { w: 32, h: 32, px: [9] } }, tileset: { grass: { w: 16, h: 16, px: [5] } }, songs: [{ name: 'Theme', notes: [60, 62] }], recipes: [{ name: 'Double jump', code: 'x' }] };
+const pk = K.exportPack(A, { name: 'Starter', author: 'Steve', licence: { id: 'CC-BY-4.0', text: 'credit the author', commercial: true }, parts: ['sprites', 'songs', 'recipes'] });
+t('exports only the parts asked for', Object.keys(pk.parts).join() === 'sprites,songs,recipes');
+t('pack carries licence metadata', pk.licence.id === 'CC-BY-4.0' && pk.licence.commercial === true);
+t('pack is plain JSON', JSON.stringify(JSON.parse(JSON.stringify(pk))) === JSON.stringify(pk));
+t('check passes for a good pack', K.check(pk).ok);
+const B = { sprites: { hero: { w: 8, h: 8, px: [7] } }, songs: [{ name: 'Theme', notes: [1] }] };
+const r = K.importPack(B, JSON.parse(JSON.stringify(pk)));
+t('import succeeds', r.ok && r.added === 4);
+t('existing sprite not overwritten', B.sprites.hero.w === 8 && B.sprites.hero_2.w === 16 && B.sprites.boss.w === 32);
+t('existing song not overwritten, renamed', B.songs.length === 2 && B.songs[0].notes[0] === 1 && B.songs[1].name === 'Theme_2');
+t('recipes arrive', B.recipes.length === 1 && B.recipes[0].name === 'Double jump');
+t('renames are reported', r.renamed.length === 2);
+t('import is recorded with its licence', B.packs.length === 1 && B.packs[0].licence.id === 'CC-BY-4.0' && K.notices(B)[0].includes('Steve'));
+const bad1 = K.exportPack(A, { name: 'x' });
+t('a pack without a licence is refused', !K.importPack({}, bad1).ok && K.check(bad1).problems.some(p => /licence/.test(p)));
+t('owner can allow it explicitly', K.importPack({}, bad1, { allowNoLicence: true }).ok);
+t('a non-pack is refused', !K.check({ format: 'x' }).ok && !K.importPack({}, null).ok);
+t('empty parts give an empty-pack problem', K.check(K.exportPack({}, { name: 'e', licence: { id: 'MIT', commercial: true } })).problems.includes('pack is empty'));
+console.log('packfile: ' + ok + ' ok, ' + bad + ' failed'); process.exit(bad ? 1 : 0);

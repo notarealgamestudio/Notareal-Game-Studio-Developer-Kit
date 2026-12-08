@@ -326,7 +326,7 @@ static void race_step(Race *R, const Drive *human_in, float dt) {
     /* checkpoints */
     for (int i = 0; i < CR_RACERS; i++) if (R->r[i].human && R->state == RS_RACE && R->next_check < T->ncheck && R->r[i].s >= T->check[R->next_check] * CR_DS) {
         float add = R->st->timeCheck * (R->difficulty == 0 ? 1.15f : R->difficulty == 2 ? 0.9f : 1.0f); R->time_left += add; R->next_check++; R->events |= EV_CHECK;
-        char b[40]; strcpy(b, "CHECKPOINT"); race_msg(R, b, 2.0f);
+        char b[40]; snprintf(b, sizeof b, "CHECKPOINT +%d SEC", (int)(add + 0.5f)); race_msg(R, b, 2.0f);
     }
     int hp = 0; for (int i = 0; i < CR_RACERS; i++) if (R->r[i].human) hp = i;
     if (R->state == RS_RACE) R->place = race_rank(R, hp);

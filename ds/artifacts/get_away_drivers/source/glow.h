@@ -22,10 +22,10 @@ static void glow_disc(int cx, int cy, int rx, int ry, u16 col, int strength) {
         for (int x = -rx; x <= rx; x++) { int xx = x * 256 / rx; int d2 = xx * xx + yy * yy; if (d2 >= 65536) continue; int f = (65536 - d2) >> 8; f = f * f >> 8; f = f * strength >> 5;   /* 0..256 *strength/32 */
             if (f <= 0) continue; glow_add(cx + x, py, (cr * f) >> 8, (cg * f) >> 8, (cb * f) >> 8); } }
 }
-static void glow_world(V3 p, float radius_m, u16 col, int strength, float squash) {
+static inline __attribute__((always_inline)) void glow_world(V3 p, float radius_m, u16 col, int strength, float squash) {
     int sx, sy; float zz; if (!project(p, &sx, &sy, &zz) || zz < 1.0f) return; int r = (int)(radius_m * FOC / zz); if (r < 2) return; if (r > 70) r = 70; glow_disc(sx, sy, r, (int)(r * squash) + 1, col, strength);
 }
-static void glow_under(V3 c, float w, u16 paint, int nitro) {
+static inline __attribute__((always_inline)) void glow_under(V3 c, float w, u16 paint, int nitro) {
     u16 g = art_mix(paint, art_rgb(31, 31, 31), 6); glow_world(c, w * 2.1f, g, nitro ? 26 : 15, 0.28f);
 }
 static void sun_post(const Race *R) {

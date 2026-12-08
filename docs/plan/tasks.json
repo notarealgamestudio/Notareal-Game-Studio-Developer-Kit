@@ -1338,7 +1338,7 @@
       "status": "todo",
       "owner": "claude",
       "updated": "2026-12-08",
-      "notes": "Audit 2026-12-08 (ParaLLEl): cars already have rims, spoilers, tail/head light glow, shadows; start lights READY/SET/GO exist; ocean and cliff barriers verified by driving into both (OFF THE TRACK / WRECKED). Plan 02 section 3 is stale. Still open: sky cloud layers and parallax mountains, roadside sprite sets, skid marks/spray, replay."
+      "notes": "Audit 2026-12-08 (ParaLLEl): cars already have rims, spoilers, tail/head light glow, shadows; start lights READY/SET/GO exist; ocean and cliff barriers verified by driving into both (OFF THE TRACK / WRECKED). Plan 02 section 3 is stale. Still open: sky cloud layers and parallax mountains, roadside sprite sets, skid marks/spray, replay. 2026-12-08: sky clouds and two parallax skyline layers were already in render.h (plan was stale). Added persistent skid marks (dark strips under the rear wheels while sliding, ~3 s) in render.h; checked in ParaLLEl with a 12-frame contact sheet (marks visible during the drift). Artifact ROM rebuilt from the engine. Still open: roadside sprite sets, tyre spray, replay."
     },
     {
       "id": "WP-7.29",

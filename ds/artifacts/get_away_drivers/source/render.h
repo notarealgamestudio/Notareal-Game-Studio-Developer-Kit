@@ -33,7 +33,7 @@ static float fogk(void) { return ENV.fogk; }
 static int fog_level(float z) { float f = z * ENV.fogk; if (f < 0.18f) return 0; f = (f - 0.18f) / 0.82f; if (f > 1) f = 1; return (int)(f * f * 16.0f + 0.5f); }
 static u16 fogmix(u16 c, int f) { if (!f) return c; return (u16)((cr_(c) + (((cr_(FOGC) - cr_(c)) * f) >> 4)) | ((cg_(c) + (((cg_(FOGC) - cg_(c)) * f) >> 4)) << 5) | ((cb_(c) + (((cb_(FOGC) - cb_(c)) * f) >> 4)) << 10) | 0x8000); }
 typedef struct { float x, y, z, u, v; } TV;
-static V3 v3(float x, float y, float z) { V3 r = { x, y, z }; return r; }
+static inline __attribute__((always_inline)) V3 v3(float x, float y, float z) { V3 r = { x, y, z }; return r; }
 #ifdef CR_RDP
 #include "rdp_backend.h"
 #else
@@ -207,7 +207,7 @@ static const CarDim CARDIM[6] = {
 };
 typedef struct { float z, yb, yk, yt, wb, wk, wt; } Ring;
 static float car_px, car_py, car_pz, car_cy, car_sy, car_cp, car_sp, car_cr, car_sr;
-static V3 car_xf(float x, float y, float z) {
+static inline __attribute__((always_inline)) V3 car_xf(float x, float y, float z) {
     float x1 = x * car_cr - y * car_sr, y1 = x * car_sr + y * car_cr; float y2 = y1 * car_cp + z * car_sp, z2 = -y1 * car_sp + z * car_cp;
     V3 w; w.x = car_px + car_cy * x1 + car_sy * z2; w.z = car_pz + car_sy * x1 - car_cy * z2; w.y = car_py + y2; return w;
 }
@@ -221,7 +221,7 @@ static u16 shade_face(u16 base, V3 *p, int gloss, int fog) {
     if (gloss && dl > 0.86f && ny > 0.4f) c = art_mix(c, 0x7fff, (int)((dl - 0.86f) * 160)); return fogmix(c, fog);
 }
 /* draw one quad of a car part; `centre` orients the normal outward so winding never matters */
-static void cq(V3 a, V3 b, V3 c, V3 d, V3 centre, u16 col, int gloss, int fog) {
+static inline __attribute__((always_inline)) void cq(V3 a, V3 b, V3 c, V3 d, V3 centre, u16 col, int gloss, int fog) {
     V3 p[4] = { a, b, c, d };
     float ax = b.x - a.x, ay = b.y - a.y, az = b.z - a.z, bx = c.x - a.x, by = c.y - a.y, bz = c.z - a.z; float nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
     float mx = (a.x + b.x + c.x + d.x) * 0.25f, my = (a.y + b.y + c.y + d.y) * 0.25f, mz = (a.z + b.z + c.z + d.z) * 0.25f;
@@ -431,8 +431,24 @@ static void weather_fx(const Race *R) {
 
 /* ---------- the whole frame ---------- */
 typedef struct { int kind; int idx; float s; } Drawable;
+/* ---------- skid marks: dark strips left on the road where the human car slides, kept for the next few seconds of driving ---------- */
+#define NMARKS 96
+static struct { float s, d; } marks[NMARKS]; static int mark_w, mark_n;
+static void marks_add(const Racer *r) {
+    if (r->skid < 0.4f || r->air || r->crashed) return; if (FRAMEN & 1) return;
+    for (int k = -1; k <= 1; k += 2) { marks[mark_w].s = r->s - 1.4f; marks[mark_w].d = r->d + k * 0.8f; mark_w = (mark_w + 1) % NMARKS; if (mark_n < NMARKS) mark_n++; }
+}
+static void marks_draw(const Track *T, int seg) {
+    for (int i = 0; i < mark_n; i++) { if ((int)(marks[i].s / CR_DS) != seg) continue;
+        float x, y, z, h, cv, sl; track_at(T, marks[i].s, &x, &y, &z, &h, &cv, &sl, 0, 0, 0); float wx, wy, wz; wpos(T, marks[i].s, marks[i].d, &wx, &wy, &wz);
+        float zc = (wx - camx) * Fx + (wy - camy) * Fy + (wz - camz) * Fz; if (zc < 0.5f || zc > 70.0f) continue;
+        float c = cosf(h), sn = sinf(h); V3 q[4]; float W = 0.3f, L = 1.6f;   /* same axes as the car shadow: forward is (sin h, -cos h) */
+        float ox[4] = { -W, W, W, -W }, oz[4] = { L, L, -L, -L };
+        for (int j = 0; j < 4; j++) q[j] = v3(wx + c * ox[j] + sn * oz[j], wy + 0.04f, wz + sn * ox[j] - c * oz[j]);
+        flat_poly(q, 4, art_rgb(4, 4, 5), 0, fog_level(zc)); }
+}
 static void render_frame(const Race *R, int cammode, float dt) {
-    FRAMEN++; const Track *T = R->T; int hp = race_human(R); const Racer *pl = &R->r[hp]; cam_update(R, cammode, dt);
+    FRAMEN++; const Track *T = R->T; int hp = race_human(R); const Racer *pl = &R->r[hp]; cam_update(R, cammode, dt); marks_add(pl);
     PROF_BEGIN(); int hor = SH / 2 + (int)(tanf(cpit) * FOC); draw_sky(cyaw, hor); PROF_END(0);
     int ci = (int)(fmaxf(0.0f, (cammode == 2 ? pl->s : pl->s - 8.0f)) / CR_DS), far = ci + DRAWSEG; if (far > T->n - 2) far = T->n - 2;
     /* gather vehicles by segment */
@@ -447,6 +463,7 @@ static void render_frame(const Race *R, int cammode, float dt) {
         int step = gi >= z2 ? 4 : gi >= z1 ? 2 : 1; int g0 = gi - gi % step; if (g0 < 0) g0 = 0; int g1 = g0 + step - 1; if (g1 > far) g1 = far; if (step > 1 && g0 < ((step == 4) ? z2 : z1)) { g0 = (step == 4) ? z2 : z1; }
         if (gi < 0) break; PROF_BEGIN(); draw_segment(T, g0, wt, step); PROF_END(1);
         for (int i = gi; i >= g0; i--) { scenery(T, i, -1); scenery(T, i, 1); PROF_END(2);
+        marks_draw(T, i);
         while (di < nd && dl[di].s >= i * CR_DS) {
             const Drawable *q = &dl[di++];
             if (q->kind == 0) { const Racer *r = &R->r[q->idx]; const CrCar *C = &R->G->cars[r->car]; if (r->inv_t > 0 && ((FRAMEN >> 1) & 1) && r->human) continue;

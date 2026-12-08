@@ -202,14 +202,17 @@ static void area_enter(int a, int cx, int cz)
     px = area_x(cx) + CS * 0.5f; pz = area_z(cz) + CS * 0.5f; warp_cool = 50; cam = 0.0f; camDist = 5.2f;
     view = VIEW_NONE; fadeDir = 1; fadeT = 0; fadeNext = 0; scene = SC_FADE;
 }
+static int find_area(const char *n) { for (int i = 0; i < MH_NAREAS; i++) if (!strcmp(MH_AREAS[i].name, n)) return i; return 0; }
 static void area_step(void)
 {
     const MhArea *A = &MH_AREAS[area_i]; if (warp_cool > 0) { warp_cool--; return; }
     int cx = (int)floorf(px / CS + A->w * 0.5f), cz = (int)floorf(pz / CS + A->h * 0.5f);
+    if (!strcmp(A->name, "ARCADESTAGE") && cz >= A->h - 1) { area_enter(find_area("LOUNGE"), 11, 3); return; }
     for (int i = 0; i < A->nw; i++) { const MhWarp *w = &A->warp[i]; if (cx >= w->x && cx < w->x + w->w && cz >= w->y && cz < w->y + w->h) { area_enter(w->dest, w->dx, w->dy); return; } }
 }
 static const char *const SPOT_NAME[] = { "A SIGN", "A BED", "THE SHIPPING BIN", "THE STORE COUNTER", "THE MAILBOX", "A TV", "THE HUTCH", "THE MILL", "AN ARCADE MACHINE", "THE BULLETIN BOARD", "THE COMMUNITY BUNDLE", "A WELL",
     "THE MINE", "A STOVE", "A COUNTER", "THE RANCH", "THE COOP", "A MINECART", "THE BUS", "A STAND", "A LETTER", "A CHEST", "A GATE", "A FRIDGE" };
+static const struct { const char *area; int x, y; } CART_STOP[4] = { { "BUSSTOP", 8, 15 }, { "TOWN", 22, 20 }, { "MOUNTAIN", 16, 16 }, { "BEACH", 8, 5 } }, BUS_STOP[2] = { { "BUSSTOP", 18, 8 }, { "DESERT", 8, 8 } };
 static int area_action(void)
 {
     const MhArea *A = &MH_AREAS[area_i]; int cx = (int)floorf(px / CS + A->w * 0.5f), cz = (int)floorf(pz / CS + A->h * 0.5f);
@@ -219,6 +222,10 @@ static int area_action(void)
         if (p->kind == 2) { open_view(VIEW_BIN); return 1; }
         if (p->kind == 3) { open_view(VIEW_SHOP); tab = TAB_BAG; say("WELCOME TO THE STORE"); return 1; }
         if (p->kind == 21) { open_view(VIEW_CHEST); return 1; }
+        if (p->kind == 17) { int k = (p->arg + 1) & 3; say("THE MINECART RATTLES ON"); area_enter(find_area(CART_STOP[k].area), CART_STOP[k].x, CART_STOP[k].y); return 1; }
+        if (p->kind == 18) { int k = (p->arg + 1) & 1; say("THE BUS PULLS AWAY"); area_enter(find_area(BUS_STOP[k].area), BUS_STOP[k].x, BUS_STOP[k].y); return 1; }
+        if (p->kind == 12) { say("INTO THE MINE"); area_enter(find_area("MINE"), 9, 11); return 1; }
+        if (p->kind == 8) { say("DIRT ROAD BRAWLER"); area_enter(find_area("ARCADESTAGE"), 8, 10); return 1; }
         if (p->kind < 24) { say(SPOT_NAME[p->kind]); sfx(700, 3); return 1; }
     }
     return 0;

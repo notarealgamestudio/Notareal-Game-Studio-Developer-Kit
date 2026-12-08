@@ -172,3 +172,7 @@ Also this session: boot-checked 16 game ROMs (DS in DeSmuME, N64 in ParaLLEl N64
 Verified on: emulators only.
 Limits, risks, assumptions: plan keeps the owner's push-to-main rule instead of the handoff's branches (MASTER_PLAN §9).
 Next task: WP-0.1 baseline report (suggested Freebuff, either agent can take it), then WP-0.5 needs the owner's choice of slice engine.
+
+## 2026-12-08 (afternoon, 18) — Claude — WP-7.47 area travel
+Moonlight Holler DS: spots (cart, bus, mine, arcade) now move between SNES areas so all 29 are reachable; arcade exit returns to lounge. Verified in DeSmuME (lounge→arcadestage→lounge, mountain→mine, busstop bus→desert→back, cart→town). Limits: flat-color blocks for art; NPCs/farming/shop/story on the SNES map not ported yet; not run on hardware.
+Next: export villagers (schedules, lines, homes) and spawn them in area mode.

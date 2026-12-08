@@ -239,7 +239,7 @@ static const char *const SPOT_NAME[] = { "A SIGN", "A BED", "THE SHIPPING BIN", 
 static const struct { const char *area; int x, y; } CART_STOP[4] = { { "BUSSTOP", 8, 15 }, { "TOWN", 22, 20 }, { "MOUNTAIN", 16, 16 }, { "BEACH", 8, 5 } }, BUS_STOP[2] = { { "BUSSTOP", 18, 8 }, { "DESERT", 8, 8 } };
 // foraging: six wildflower spots per outdoor area each day (like the SNES game's forage spots); the day and area seed where they are
 static uint32_t forageMask[40]; static int forageDay[40];
-static int forage_ok(int a) { static const char *const N[] = { "FARM", "MEADOW", "TOWN", "LAKE", "MOUNTAIN", "BEACH", "HOLLERROAD", "DESERT", "BUSSTOP" }; for (unsigned i = 0; i < sizeof N / sizeof *N; i++) if (!strcmp(MH_AREAS[a].name, N[i])) return 1; return 0; }
+static int forage_ok(int a) { static const char *const N[] = { "FARM", "MEADOW", "TOWN", "LAKE", "MOUNTAIN", "BEACH", "HOLLERROAD", "DESERT", "BUSSTOP", "MINE" }; for (unsigned i = 0; i < sizeof N / sizeof *N; i++) if (!strcmp(MH_AREAS[a].name, N[i])) return 1; return 0; }
 static int forage_cell(int a, int k, int *cx, int *cz)
 {
     const MhArea *A = &MH_AREAS[a]; uint32_t r = (uint32_t)(sv.clk.day * 2654435u + a * 40503u + k * 9973u + 12345u);
@@ -247,12 +247,13 @@ static int forage_cell(int a, int k, int *cx, int *cz)
         float fx = (x + 0.5f - A->w * 0.5f) * CS, fz = (z + 0.5f - A->h * 0.5f) * CS; if (!solid_at(fx, fz, 0.35f)) { *cx = x; *cz = z; return 1; } }
     return 0;
 }
+static int forage_item(int a, int k) { const char *n = MH_AREAS[a].name; if (!strcmp(n, "MINE")) return (k & 1) ? IT_ORE : IT_STONE; if (!strcmp(n, "MOUNTAIN")) return k < 3 ? IT_STONE : IT_WOOD; if ((!strcmp(n, "MEADOW") || !strcmp(n, "FARM") || !strcmp(n, "HOLLERROAD")) && k < 2) return IT_WOOD; return IT_FLOWER; }
 static int forage_pick(void)
 {
     if (!forage_ok(area_i)) return 0; if (forageDay[area_i] != sv.clk.day) { forageDay[area_i] = sv.clk.day; forageMask[area_i] = 0; }
     const MhArea *A = &MH_AREAS[area_i];
     for (int k = 0; k < 6; k++) { int cx, cz; if ((forageMask[area_i] >> k) & 1 || !forage_cell(area_i, k, &cx, &cz)) continue;
-        if (dist2(px, pz, (cx + 0.5f - A->w * 0.5f) * CS, (cz + 0.5f - A->h * 0.5f) * CS) < 2.4f * 2.4f) { if (box_add(&sv.bag, IT_FLOWER, 1) == 0) { forageMask[area_i] |= 1u << k; say("FOUND A WILDFLOWER"); sfx(1500, 5); } else say("BAG FULL"); return 1; } }
+        if (dist2(px, pz, (cx + 0.5f - A->w * 0.5f) * CS, (cz + 0.5f - A->h * 0.5f) * CS) < 2.4f * 2.4f) { int fi = forage_item(area_i, k); if (box_add(&sv.bag, fi, 1) == 0) { forageMask[area_i] |= 1u << k; char fb[40]; snprintf(fb, sizeof fb, "FOUND %s", MH_ITEMS[fi].name); say(fb); sfx(1500, 5); } else say("BAG FULL"); return 1; } }
     return 0;
 }
 // farming on the SNES FARM area: tilled squares, seeds, watering, growth and harvest on the big 64x48 field (kept in RAM; the 8x6 home field is what the save holds)
@@ -648,6 +649,13 @@ static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDow
 
 // video capture / attract loop (nrcapture.h): build with -DNR_CAPTURE; after 10 s idle the game starts a fresh run on the SNES map and walks it by script
 static const CapStep CAPS[] = { { 40, KEY_UP }, { 220, KEY_UP | KEY_RIGHT }, { 400, KEY_RIGHT }, { 600, KEY_DOWN | KEY_RIGHT }, { 800, KEY_DOWN }, { 1000, KEY_LEFT }, { 1200, KEY_UP | KEY_LEFT }, { 1500, KEY_UP }, { 1800, 0 }, { 1860, KEY_A }, { 1870, 0 }, { 2000, KEY_RIGHT }, { 2400, KEY_DOWN }, { 2800, KEY_LEFT }, { 3300, 0 } };
+volatile int dbg_scene, dbg_area, dbg_cnt[IT_NITEMS], dbg_px, dbg_pz, dbg_gold, dbg_warp = -1, dbg_sel = -1, dbg_face = -9999, dbg_pos = 0, dbg_x, dbg_z, dbg_caught, dbg_msgs;   /* test hooks: read by tools/moonlightbot.py through the ELF symbols */
+static void dbg_sync(void)
+{
+    if (dbg_warp >= 0 && scene == SC_PLAY) { area_enter(dbg_warp, MH_AREAS[dbg_warp].w / 2, MH_AREAS[dbg_warp].h / 2); dbg_warp = -1; }
+    if (dbg_sel >= 0) { act = dbg_sel; dbg_sel = -1; } if (dbg_face != -9999) { hd = dbg_face / 100.0f; dbg_face = -9999; } if (dbg_pos) { px = dbg_x / 100.0f; pz = dbg_z / 100.0f; dbg_pos = 0; }
+    dbg_scene = scene; dbg_area = area_i; dbg_px = (int)(px * 100); dbg_pz = (int)(pz * 100); dbg_gold = sv.gold; for (int i = 0; i < IT_NITEMS; i++) dbg_cnt[i] = box_count(&sv.bag, i);
+}
 int main(int argc, char **argv)
 {
     defaultExceptionHandler(); powerOn(POWER_ALL_2D | POWER_3D_CORE); lcdMainOnTop(); videoSetMode(MODE_0_3D); videoSetModeSub(MODE_5_2D); vramSetBankC(VRAM_C_SUB_BG);
@@ -658,7 +666,7 @@ int main(int argc, char **argv)
     for (;;)
     {
         snd_input(); scanKeys(); u32 kd = keysDown(), kh = cap_tick(&capm, keysHeld()); if (capm.playing) kd |= kh & ~capPrev; capPrev = kh; if (cap_wants_reset(&capm)) { scene = SC_TITLE; capStart = 1; } touchPosition t; touchRead(&t); static int was; int now = (kh & KEY_TOUCH) != 0;
-        step_scene(kd, kh, t.px, t.py, now, now && !was, !now && was); was = now; music_tick();
+        dbg_sync(); step_scene(kd, kh, t.px, t.py, now, now && !was, !now && was); was = now; music_tick();
         swiWaitForVBlank(); dmaCopy(botb, botv, sizeof botb);
     }
 }

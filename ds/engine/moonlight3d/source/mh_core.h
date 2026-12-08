@@ -104,7 +104,7 @@ static int mh_gold0 = 250; static uint16_t mh_debt0 = 2000; static uint8_t mh_de
 static inline void save_defaults(MhSave *s) {
     memset(s, 0, sizeof *s); memcpy(s->magic, "MHDS", 4); s->ver = 3; s->gold = (uint16_t)mh_gold0; s->debt = mh_debt0; clock_init(&s->clk);
     for (int i = 0; i < 8; i++) if (mh_start[i][0]) box_add(&s->bag, mh_start[i][0], mh_start[i][1]);
-    box_add(&s->chest, IT_HAY, 10); box_add(&s->chest, IT_FLOWER, 3); box_add(&s->chest, IT_ROD, 1); }
+    box_add(&s->chest, IT_HAY, 10); box_add(&s->chest, IT_FLOWER, 3); box_add(&s->bag, IT_ROD, 1); }
 /* ---------------------------------------------------------------- the MHDT game-data block the studio patches into the ROM (layout: kit/nrmoonlight.js)
  * 0 ver(1) 1 items(12) 2 crops(3) 3 frames-per-minute 4..5 start gold 6..15 pad | items 12 x 20: name[12] sell u16 stack u8 pad col u16 pad2 | crops 3 x 16: name[10] days yield col u16 pad2 | start bag 8 x (id,n) */
 #define MHDT_BYTES 320

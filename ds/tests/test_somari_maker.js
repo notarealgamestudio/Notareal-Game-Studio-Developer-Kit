@@ -1,0 +1,30 @@
+/* Somari Maker: the maker2d engine's design rules are present in source, the shipped ROM boots as a DS ROM carrying the NRGDATA1 block,
+ * and the hero-art packer produces the section the engine reads. (The behavioural test is tools/makerbot.py in DeSmuME; see docs/SOMARI_MAKER.md.) */
+const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+let pass = 0, fail = 0; const ck = (n, c) => { if (c) pass++; else { fail++; console.log('FAIL', n); } };
+const rd = f => fs.readFileSync(path.join(root, f), 'utf8');
+const art = rd('engine/maker2d/source/mk_art.h'), game = rd('engine/maker2d/source/mk_game.h'), main = rd('engine/maker2d/source/main.c');
+ck('level is 160x12 with 8 slots', /#define LW 160/.test(art) && /#define LH 12/.test(art) && /#define NSLOT 8/.test(art));
+ck('four world types', /TH_MEADOW, TH_CAVERN, TH_SKY, TH_FORT/.test(art) && (art.match(/CRGB\(\d+, \d+, \d+\), CRGB\(\d+, \d+, \d+\), CRGB[^}]*"(MEADOW|CAVERN|SKY|FORTRESS)"/g) || []).length === 4);
+ck('palette has tiles, 4 bosses, eraser and hand', /#define NITEM 23/.test(art) && ['BOSS: HOPPER', 'BOSS: THROWER', 'BOSS: CHARGER', 'BOSS: FLAMER', 'ERASER', 'HAND: MOVE'].every(n => art.includes(n)));
+ck('? blocks: coin, grow, bolt, star', ['T_QCOIN', 'T_QGROW', 'T_QSHOOT', 'T_QSTAR'].every(t => art.includes(t)));
+ck('four distinct boss AIs', ['case E_BHOP:', 'case E_BTHR:', 'case E_BCHG:', 'case E_BFLM:'].every(t => game.includes(t)));
+ck('goal only opens when the boss is down', /if \(bosses > 0\)[^;]*DEFEAT THE BOSS/.test(game));
+ck('hurt chain bolt -> big -> small -> out', /P\.pw = P\.pw == 2 \? 1 : 0/.test(game));
+ck('hero B has a double jump', /P\.dj = fast/.test(game) && /P\.jbuf > 0 && P\.dj/.test(game));
+ck('world gimmicks: ice, low gravity, lava', /TH_CAVERN \? 0x04/.test(game) && /TH_SKY \? 0x1a/.test(game) && /TH_FORT/.test(game) && /E_PODO/.test(game));
+ck('a level needs START and GOAL to save', /static int valid_level/.test(main) && /NEED START \+ GOAL/.test(main));
+ck('four saved slots unlock the second hero', /nused\(\) >= 4/.test(main) && /unlocked = 1/.test(main));
+ck('saves go to <rom>.sav and survive as 8 slots', /fwrite\(S, sizeof S, 1, f\)/.test(main) && /strcpy\(dot, "\.sav"\)|strcpy\(dot, ".sav"\)/.test(main));
+ck('top screen is page-flipped VRAM (no per-frame copy)', /VRAM_B_MAIN_BG_0x06020000/.test(main) && /tbuf\[1\] = \(u16 \*\)0x06020000/.test(main));
+ck('logic runs at 60 Hz by vblank catch-up', /vsteps/.test(main) && /IRQ_VBLANK/.test(main));
+ck('bottom screen is only redrawn when something changed', /drawb = 1/.test(main) && /fresh \|\| pdown \|\| prel/.test(main));
+ck('the kit does not draw Somari or Sonichu (user art slot)', /MKHR/.test(main) && !/SONICHU|SOMARI(?! MAKER)/.test(art));
+const rom = fs.readFileSync(path.join(root, 'artifacts/somari_maker/somari_maker.nds'));
+ck('the shipped ROM is an NDS with the NRGDATA1 block', rom.length > 200000 && rom.indexOf('NRGDATA1') > 0 && rom.includes(Buffer.from('S\0O\0M\0A\0R\0I\0', 'latin1')));
+global.window = global; const B = require(path.join(root, 'tools/build_somari_maker.js'));
+const sec = B.mkhr(new Uint16Array(1024).fill(0x8001), null, 'ZED', 'QUINN');
+ck('MKHR section: names + 2 heroes x 4 frames x 256 px', sec.length === 32 + 4096 && String.fromCharCode(sec[0], sec[1], sec[2]) === 'ZED' && String.fromCharCode(...sec.slice(16, 21)) === 'QUINN' && sec[32] === 1 && sec[33] === 0x80);
+const blk = B.block(sec); ck('block header lists one MKHR section', String.fromCharCode(...blk.slice(0, 8)) === 'NRGDATA1' && blk[16] === 1 && String.fromCharCode(...blk.slice(20, 24)) === 'MKHR');
+const kn = rd('kit/nrknowledge.js'); ck('Joy knows how Somari Maker was built and sped up', kn.includes('F("somari-maker-engine"') && kn.includes('F("ds-bitmap-60fps-vram-flip"') && kn.includes('F("emu-bot-input-pulses"'));
+console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -201,6 +201,7 @@ Still not built: warfare open world + third person + vehicles, DS skating rebuil
 
 ## v1.19 - god sim, frontier shooter, progression, extreme sports, rail shooter, baseball
 - Done: Cosmos Keeper (DS ROM + PC), frontier shooter (N64 / PSX), progression data from SMW, skate / snow / BMX engine, rail shooter, baseball (PC only).
+- Done: Somari Maker (DS level maker: 4 worlds, 4 bosses, 8 slots, 4-slot unlock; engine/maker2d, docs/SOMARI_MAKER.md; emulator-tested by tools/makerbot.py, not on hardware; hero art is original stand-ins until the user supplies Somari / Sonichu sheets).
 - Not verified: no hardware run (RG DS Plus) of the god sim or frontier ROMs; audio not heard by ear; DK levels not parsed (SMW only); sport visuals reuse the skateboard drawing.
 - Remaining stand-ins: vehicle_combat weapons, 3D platformers, shooter_tps on PC / DS.
 

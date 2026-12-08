@@ -1,0 +1,47 @@
+{
+ "platform": 1,
+ "id": "psx",
+ "name": "PlayStation",
+ "fit": {
+  "exporter": true,
+  "name": "PlayStation",
+  "oam": 4000,
+  "perLine": 4000,
+  "maxSprite": 256,
+  "colors": 256,
+  "ch": 24,
+  "tilesMax": 9999,
+  "romMB": 700
+ },
+ "screen": [
+  320,
+  240
+ ],
+ "audio": "SPU, 24 voices ADPCM",
+ "save": "memory card (.mcr)",
+ "memory": "2 MB RAM, 1 MB VRAM",
+ "polygon_budget": null,
+ "mini_engine": {
+  "name": "PlayStation (2D engine)",
+  "SW": 30,
+  "SH": 20,
+  "ring": 64,
+  "ncol": 31,
+  "scrW": 240,
+  "scrH": 160,
+  "bgN": 16,
+  "sprN": 16,
+  "maxRows": 16,
+  "logoW": 128,
+  "logoH": 80,
+  "bgTiles": 255,
+  "sprCells": 127,
+  "blobMax": 61440,
+  "ext": "exe"
+ },
+ "hard_limits": [
+  "ship as .bin + .cue pair opened by the .cue, never a bare PS-EXE",
+  "no floating point unit: fixed-point maths"
+ ],
+ "generated_from": "ds/kit/nrfit.js CONSOLES and ds/kit/nrmini.js CON at creation; this file is now the source (tools/gen_platforms.js writes kit/nrplatforms.js from it)"
+}

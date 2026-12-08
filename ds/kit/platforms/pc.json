@@ -1,0 +1,29 @@
+{
+ "platform": 1,
+ "id": "pc",
+ "name": "PC / Xbox controller page",
+ "fit": {
+  "name": "PC / Xbox controller page",
+  "oam": 9999,
+  "perLine": 9999,
+  "maxSprite": 512,
+  "colors": 99999,
+  "ch": 99,
+  "tilesMax": 99999,
+  "romMB": 99999,
+  "exporter": true
+ },
+ "screen": [
+  1280,
+  720
+ ],
+ "audio": "WebAudio",
+ "save": "browser/desktop storage",
+ "memory": "host",
+ "polygon_budget": null,
+ "mini_engine": null,
+ "hard_limits": [
+  "Xbox controller page runs in a desktop window"
+ ],
+ "generated_from": "ds/kit/nrfit.js CONSOLES and ds/kit/nrmini.js CON at creation; this file is now the source (tools/gen_platforms.js writes kit/nrplatforms.js from it)"
+}

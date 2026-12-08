@@ -1,0 +1,47 @@
+{
+ "platform": 1,
+ "id": "gb",
+ "name": "Game Boy",
+ "fit": {
+  "exporter": true,
+  "name": "Game Boy",
+  "oam": 40,
+  "perLine": 10,
+  "maxSprite": 16,
+  "colors": 4,
+  "ch": 4,
+  "tilesMax": 384,
+  "romMB": 8
+ },
+ "screen": [
+  160,
+  144
+ ],
+ "audio": "4 PSG channels",
+ "save": "cartridge SRAM",
+ "memory": "8 KB WRAM, 8 KB VRAM",
+ "polygon_budget": null,
+ "mini_engine": {
+  "name": "Game Boy / Color",
+  "SW": 20,
+  "SH": 18,
+  "ring": 32,
+  "ncol": 21,
+  "scrW": 160,
+  "scrH": 144,
+  "bgN": 4,
+  "sprN": 4,
+  "maxRows": 16,
+  "logoW": 80,
+  "logoH": 48,
+  "bgTiles": 255,
+  "sprCells": 63,
+  "blobMax": 16384,
+  "ext": "gb"
+ },
+ "hard_limits": [
+  "4 fixed grey shades: use ordered Bayer dither (Joy note dmg-ordered-dither-fixed-greys)",
+  "VRAM writable only in vblank"
+ ],
+ "generated_from": "ds/kit/nrfit.js CONSOLES and ds/kit/nrmini.js CON at creation; this file is now the source (tools/gen_platforms.js writes kit/nrplatforms.js from it)"
+}

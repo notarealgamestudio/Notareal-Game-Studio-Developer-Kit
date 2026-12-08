@@ -1,0 +1,31 @@
+{
+ "platform": 1,
+ "id": "ds",
+ "name": "Nintendo DS",
+ "fit": {
+  "name": "Nintendo DS",
+  "oam": 128,
+  "perLine": 128,
+  "maxSprite": 64,
+  "colors": 16,
+  "ch": 16,
+  "tilesMax": 1024,
+  "romMB": 512,
+  "exporter": true
+ },
+ "screen": [
+  256,
+  192,
+  "two screens"
+ ],
+ "audio": "ARM7 sound, PCM + PSG channels",
+ "save": "backup memory chip (flash/EEPROM); DraStic uses .sav",
+ "memory": "4 MB main RAM; 656 KB VRAM in banks",
+ "polygon_budget": "about 2048 polygons per frame on the 3D engine",
+ "mini_engine": null,
+ "hard_limits": [
+  "3D engine is not a depth-sorted renderer for large scenes; keep the polygon count down",
+  "bottom screen is touch: HUD and menus belong there"
+ ],
+ "generated_from": "ds/kit/nrfit.js CONSOLES and ds/kit/nrmini.js CON at creation; this file is now the source (tools/gen_platforms.js writes kit/nrplatforms.js from it)"
+}

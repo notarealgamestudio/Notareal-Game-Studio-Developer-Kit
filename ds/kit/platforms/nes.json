@@ -1,0 +1,48 @@
+{
+ "platform": 1,
+ "id": "nes",
+ "name": "NES",
+ "fit": {
+  "exporter": true,
+  "name": "NES",
+  "oam": 64,
+  "perLine": 8,
+  "maxSprite": 16,
+  "colors": 4,
+  "ch": 5,
+  "tilesMax": 512,
+  "romMB": 1
+ },
+ "screen": [
+  256,
+  240
+ ],
+ "audio": "2 pulse, triangle, noise, DPCM",
+ "save": "battery PRG-RAM (mapper dependent)",
+ "memory": "2 KB RAM, 2 KB VRAM",
+ "polygon_budget": null,
+ "mini_engine": {
+  "name": "NES",
+  "SW": 32,
+  "SH": 30,
+  "ring": 64,
+  "ncol": 33,
+  "scrW": 256,
+  "scrH": 240,
+  "bgN": 4,
+  "sprN": 4,
+  "maxRows": 15,
+  "logoW": 112,
+  "logoH": 72,
+  "bgTiles": 255,
+  "sprCells": 127,
+  "blobMax": 18000,
+  "ext": "nes"
+ },
+ "hard_limits": [
+  "vblank is about 2273 CPU cycles: guard late-frame PPU writes (Joy note nes-vblank-late-frame-guard)",
+  "attribute table is 1 byte per 32x32 px: 4 palettes, 2 bits per 16x16 metatile (Joy note nes-attribute-per-tile-palettes)",
+  "8 sprites per scanline"
+ ],
+ "generated_from": "ds/kit/nrfit.js CONSOLES and ds/kit/nrmini.js CON at creation; this file is now the source (tools/gen_platforms.js writes kit/nrplatforms.js from it)"
+}

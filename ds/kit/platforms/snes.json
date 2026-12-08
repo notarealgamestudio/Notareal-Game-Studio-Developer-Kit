@@ -1,0 +1,30 @@
+{
+ "platform": 1,
+ "id": "snes",
+ "name": "Super Nintendo",
+ "fit": {
+  "name": "Super Nintendo",
+  "oam": 128,
+  "perLine": 32,
+  "maxSprite": 64,
+  "colors": 16,
+  "ch": 8,
+  "tilesMax": 1024,
+  "romMB": 2,
+  "exporter": true
+ },
+ "screen": [
+  256,
+  224
+ ],
+ "audio": "SPC700, 8 channels, driver in snes/*/audio",
+ "save": "battery SRAM (LoROM header sets size)",
+ "memory": "128 KB WRAM, 64 KB VRAM",
+ "polygon_budget": null,
+ "mini_engine": null,
+ "hard_limits": [
+  "VRAM/CGRAM/OAM writes only in vblank or forced blank (Joy note snes-vram-write)",
+  "FastROM LoROM builds via PVSnesLib"
+ ],
+ "generated_from": "ds/kit/nrfit.js CONSOLES and ds/kit/nrmini.js CON at creation; this file is now the source (tools/gen_platforms.js writes kit/nrplatforms.js from it)"
+}

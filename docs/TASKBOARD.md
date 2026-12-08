@@ -2,9 +2,9 @@
 
 Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
 
-**41 work packages:** 8 done, 0 in progress, 1 blocked, 32 to do.
+**41 work packages:** 9 done, 0 in progress, 1 blocked, 31 to do.
 
-**Ready to start now:** WP-1.3 (either), WP-1.6 (freebuff), WP-2.1 (claude), WP-2.2 (either), WP-2.3 (either), WP-2.5 (claude), WP-4.1 (claude), WP-5.3 (either), WP-6.2 (either), WP-6.4 (freebuff), WP-6.5 (freebuff)
+**Ready to start now:** WP-1.3 (either), WP-1.7 (either), WP-2.1 (claude), WP-2.2 (either), WP-2.3 (either), WP-2.5 (claude), WP-4.1 (claude), WP-5.3 (either), WP-6.2 (either), WP-6.4 (freebuff), WP-6.5 (freebuff)
 
 ## Phase 0 - baseline and contracts
 
@@ -25,7 +25,7 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 | WP-1.3 | Autosave, backups, crash recovery | todo | - | either | WP-1.1 | killing the editor mid-edit loses at most the last autosave interval; test proves it |
 | WP-1.4 | Engine manifests with 4 capability states | done (2026-12-08) | claude | claude | WP-0.4 | every engine has a manifest; states are tested/limited/editor-only/unsupported — tools/gen_manifests.js writes ds/kit/manifests/*.json and docs/CAPABILITY_MATRIX.md; human states in docs/engines_overrides.json; ds/tests/test_manifests.js. A feature is tested only when a passing node test names it. |
 | WP-1.5 | Generated capability matrix | done (2026-12-08) | claude | freebuff | WP-1.4 | a "tested" claim without a passing test makes the test fail — tools/gen_manifests.js writes ds/kit/manifests/*.json and docs/CAPABILITY_MATRIX.md; human states in docs/engines_overrides.json; ds/tests/test_manifests.js. A feature is tested only when a passing node test names it. |
-| WP-1.6 | Platform profiles | todo | - | freebuff | WP-0.4 | nrfit and nrverify read limits from the profiles; nrlimits numbers moved, not duplicated |
+| WP-1.6 | Platform profiles | done (2026-12-08) | claude | freebuff | WP-0.4 | nrfit and nrverify read limits from the profiles; nrlimits numbers moved, not duplicated — ds/kit/platforms/*.json are the source; tools/gen_platforms.js writes kit/nrplatforms.js; nrfit.CONSOLES now reads it. nrmini.js M.CON still keeps its own copy, checked equal by test_platforms.js. nrlimits.js holds gameplay clamps, not platform limits, so it is unchanged. |
 | WP-1.7 | Asset import pipeline (image, audio, MIDI, model) | todo | - | either | WP-1.2, WP-1.6 | hero art, faces and music go through it |
 
 ## Phase 2 - beginner creation workflow

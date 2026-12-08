@@ -1,0 +1,48 @@
+{
+ "platform": 1,
+ "id": "gbc",
+ "name": "Game Boy Color",
+ "fit": {
+  "exporter": true,
+  "name": "Game Boy Color",
+  "oam": 40,
+  "perLine": 10,
+  "maxSprite": 16,
+  "colors": 4,
+  "ch": 4,
+  "tilesMax": 384,
+  "romMB": 8
+ },
+ "screen": [
+  160,
+  144
+ ],
+ "audio": "4 PSG channels",
+ "save": "cartridge SRAM",
+ "memory": "32 KB WRAM, 16 KB VRAM",
+ "polygon_budget": null,
+ "mini_engine": {
+  "name": "Game Boy / Color",
+  "SW": 20,
+  "SH": 18,
+  "ring": 32,
+  "ncol": 21,
+  "scrW": 160,
+  "scrH": 144,
+  "bgN": 4,
+  "sprN": 4,
+  "maxRows": 16,
+  "logoW": 80,
+  "logoH": 48,
+  "bgTiles": 255,
+  "sprCells": 63,
+  "blobMax": 16384,
+  "ext": "gb"
+ },
+ "hard_limits": [
+  "VRAM writable only in vblank (about 1140 M-cycles): stream columns through a queue with an asm copy (Joy note gb-streamed-columns-vblank)",
+  "7 BG palettes for levels, slot 1 is the title",
+  "8 bytes per palette (4 x RGB15)"
+ ],
+ "generated_from": "ds/kit/nrfit.js CONSOLES and ds/kit/nrmini.js CON at creation; this file is now the source (tools/gen_platforms.js writes kit/nrplatforms.js from it)"
+}

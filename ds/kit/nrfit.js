@@ -7,17 +7,9 @@
     'use strict';
     const F = {}, node = typeof require === 'function' && typeof module !== 'undefined', Tpl = node ? require('./nrtemplates.js') : root.NRTemplates;
     /* real hardware limits (OAM = hardware sprites on screen, perLine = sprites on one scanline) */
-    F.CONSOLES = {
-        ds: { name: 'Nintendo DS', oam: 128, perLine: 128, maxSprite: 64, colors: 16, ch: 16, tilesMax: 1024, romMB: 512, exporter: true },
-        snes: { name: 'Super Nintendo', oam: 128, perLine: 32, maxSprite: 64, colors: 16, ch: 8, tilesMax: 1024, romMB: 2, exporter: true },
-        gba: { exporter: true, name: 'Game Boy Advance', oam: 128, perLine: 128, maxSprite: 64, colors: 16, ch: 6, tilesMax: 1024, romMB: 32 },
-        gbc: { exporter: true, name: 'Game Boy Color', oam: 40, perLine: 10, maxSprite: 16, colors: 4, ch: 4, tilesMax: 384, romMB: 8 },
-        gb: { exporter: true, name: 'Game Boy', oam: 40, perLine: 10, maxSprite: 16, colors: 4, ch: 4, tilesMax: 384, romMB: 8 },
-        nes: { exporter: true, name: 'NES', oam: 64, perLine: 8, maxSprite: 16, colors: 4, ch: 5, tilesMax: 512, romMB: 1 },
-        psx: { exporter: true, name: 'PlayStation', oam: 4000, perLine: 4000, maxSprite: 256, colors: 256, ch: 24, tilesMax: 9999, romMB: 700 },
-        n64: { exporter: true, name: 'Nintendo 64', oam: 4000, perLine: 4000, maxSprite: 64, colors: 256, ch: 16, tilesMax: 9999, romMB: 64, tex: 'Each texture must fit the 4 KB texture memory (e.g. 32x32 at 16 colours)' },
-        pc: { name: 'PC / Xbox controller page', oam: 9999, perLine: 9999, maxSprite: 512, colors: 99999, ch: 99, tilesMax: 99999, romMB: 99999, exporter: true }
-    };
+    /* the numbers live in kit/platforms/*.json (kit/nrplatforms.js is generated from them); see docs/adr/0004-platform-profiles.md */
+    const PL = node ? require('./nrplatforms.js') : root.NRPlatforms;
+    F.CONSOLES = Object.fromEntries(['ds', 'snes', 'gba', 'gbc', 'gb', 'nes', 'psx', 'n64', 'pc'].map(id => [id, Object.assign({}, PL.get(id).fit)]));
     /* The DS games that are their own engine (kit/nrdsgames.js packs them from the DS game settings tab). A studio game
      * exports on DS when one of them claims its kind, so this is read from the packer: delete an engine or a kind there
      * and the DS claim disappears here. */

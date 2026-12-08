@@ -1,0 +1,46 @@
+{
+ "platform": 1,
+ "id": "gba",
+ "name": "Game Boy Advance",
+ "fit": {
+  "exporter": true,
+  "name": "Game Boy Advance",
+  "oam": 128,
+  "perLine": 128,
+  "maxSprite": 64,
+  "colors": 16,
+  "ch": 6,
+  "tilesMax": 1024,
+  "romMB": 32
+ },
+ "screen": [
+  240,
+  160
+ ],
+ "audio": "direct sound + 4 PSG channels",
+ "save": "SRAM/flash",
+ "memory": "32 KB IWRAM, 256 KB EWRAM, 96 KB VRAM",
+ "polygon_budget": null,
+ "mini_engine": {
+  "name": "Game Boy Advance",
+  "SW": 30,
+  "SH": 20,
+  "ring": 64,
+  "ncol": 31,
+  "scrW": 240,
+  "scrH": 160,
+  "bgN": 16,
+  "sprN": 16,
+  "maxRows": 16,
+  "logoW": 128,
+  "logoH": 80,
+  "bgTiles": 255,
+  "sprCells": 127,
+  "blobMax": 61440,
+  "ext": "gba"
+ },
+ "hard_limits": [
+  "text must use a light palette entry on dark backgrounds (Joy note n64-gba-psx-softppu-font-white)"
+ ],
+ "generated_from": "ds/kit/nrfit.js CONSOLES and ds/kit/nrmini.js CON at creation; this file is now the source (tools/gen_platforms.js writes kit/nrplatforms.js from it)"
+}

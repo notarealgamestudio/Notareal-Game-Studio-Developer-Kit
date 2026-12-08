@@ -1,0 +1,48 @@
+{
+ "platform": 1,
+ "id": "n64",
+ "name": "Nintendo 64",
+ "fit": {
+  "exporter": true,
+  "name": "Nintendo 64",
+  "oam": 4000,
+  "perLine": 4000,
+  "maxSprite": 64,
+  "colors": 256,
+  "ch": 16,
+  "tilesMax": 9999,
+  "romMB": 64,
+  "tex": "Each texture must fit the 4 KB texture memory (e.g. 32x32 at 16 colours)"
+ },
+ "screen": [
+  320,
+  240
+ ],
+ "audio": "AI DMA PCM, libdragon mixer",
+ "save": "EEPROM / SRAM / FlashRAM (header controlled)",
+ "memory": "4 MB RDRAM (8 MB with the Expansion Pak)",
+ "polygon_budget": "RDP/RSP via libdragon",
+ "mini_engine": {
+  "name": "Nintendo 64 (2D engine)",
+  "SW": 30,
+  "SH": 20,
+  "ring": 64,
+  "ncol": 31,
+  "scrW": 240,
+  "scrH": 160,
+  "bgN": 16,
+  "sprN": 16,
+  "maxRows": 16,
+  "logoW": 128,
+  "logoH": 80,
+  "bgTiles": 255,
+  "sprCells": 127,
+  "blobMax": 61440,
+  "ext": "z64"
+ },
+ "hard_limits": [
+  "must run on stock ParaLLEl (RG DS Plus); CPU-drawn games look worse than RDP ones",
+  "texture memory (TMEM) is 4 KB: each texture must fit"
+ ],
+ "generated_from": "ds/kit/nrfit.js CONSOLES and ds/kit/nrmini.js CON at creation; this file is now the source (tools/gen_platforms.js writes kit/nrplatforms.js from it)"
+}

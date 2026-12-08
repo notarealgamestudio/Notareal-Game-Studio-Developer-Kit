@@ -4,6 +4,9 @@
 static int fails = 0, checks = 0;
 #define CHECK(c, ...) do { checks++; if (!(c)) { fails++; printf("FAIL: "); printf(__VA_ARGS__); printf("\n"); } } while (0)
 int main(void) {
+  CHECK(mh_fish_roll(0)==IT_NONE && mh_fish_roll(50)==IT_FISH && mh_fish_roll(95)==IT_WOOD, "fishing roll: nothing / fish / wood");
+  CHECK(MH_ITEMS[IT_FISH].sell>0 && MH_ITEMS[IT_ORE].sell>0 && MH_ITEMS[IT_ROD].kind==K_TOOL, "new items have prices and the rod is a tool");
+
     MhBox a, b; memset(&a, 0, sizeof a); memset(&b, 0, sizeof b);
     CHECK(box_add(&a, IT_TURNIP, 120) == 0 && box_count(&a, IT_TURNIP) == 120 && a.s[0].n == 99 && a.s[1].n == 21, "stacks split at the stack limit");
     CHECK(box_add(&a, IT_HAY, 1) == 0 && a.s[2].id == IT_HAY, "next free slot");

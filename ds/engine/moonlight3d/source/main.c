@@ -352,6 +352,11 @@ static void do_action(void)
     if (dist2(px, pz, SHOP_X, SHOP_Z) < 3.0f * 3.0f) { enter_room(LOC_STORE, SHOP_X, SHOP_Z + 1.6f); return; }
     if (dist2(px, pz, DOOR_X, DOOR_Z - 1.5f) < 2.6f * 2.6f) { enter_room(LOC_HOUSE, DOOR_X, DOOR_Z + 1.2f); return; }
     if (dist2(px, pz, 17.0f, -3.4f) < 2.4f * 2.4f) { enter_room(LOC_BARN, 17.0f, -3.6f); return; }
+    if (sv.bag.s[act].id == IT_ROD) {
+        float fx = px + sinf(hd) * 2.0f, fz = pz + cosf(hd) * 2.0f, ddx = fx - POND_X, ddz = fz - POND_Z;
+        if (ddx * ddx + ddz * ddz < (POND_R + 1.5f) * (POND_R + 1.5f)) { int it = mh_fish_roll(rand() % 100); if (!it) { say("NO BITE"); sfx(500, 4); } else if (box_add(&sv.bag, it, 1) == 0) { char b[40]; snprintf(b, sizeof b, "CAUGHT %s", MH_ITEMS[it].name); say(b); sfx(1500, 5); } else say("BAG FULL"); }
+        else say("FACE THE POND"); return;
+    }
     if (plot_at(tx, tz, &ix, &iz)) {
         MhPlot *p = &sv.farm_plots.p[iz * MH_PW + ix]; int it, n;
         if (farm_harvest(&sv.farm_plots, ix, iz, &it, &n)) { if (box_add(&sv.bag, it, n) == 0) { char b[40]; snprintf(b, sizeof b, "GOT %d %s", n, MH_ITEMS[it].name); say(b); sfx(1500, 5); } else { say("BAG FULL"); p->state = P_PLANTED; p->crop = (u8)(it == IT_TURNIP ? 1 : it == IT_PUMPKIN ? 2 : 3); p->age = MH_CROPS[p->crop].days; sfx(200, 6); } return; }

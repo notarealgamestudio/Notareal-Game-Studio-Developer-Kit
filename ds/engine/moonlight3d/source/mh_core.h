@@ -6,7 +6,8 @@
 #include <string.h>
 
 /* ---------------------------------------------------------------- items */
-enum { IT_NONE, IT_HOE, IT_CAN, IT_TURNIP_SEED, IT_PUMPKIN_SEED, IT_CARROT_SEED, IT_TURNIP, IT_PUMPKIN, IT_CARROT, IT_EGG, IT_HAY, IT_FLOWER, IT_NITEMS };
+enum { IT_NONE, IT_HOE, IT_CAN, IT_TURNIP_SEED, IT_PUMPKIN_SEED, IT_CARROT_SEED, IT_TURNIP, IT_PUMPKIN, IT_CARROT, IT_EGG, IT_HAY, IT_FLOWER, IT_ROD, IT_FISH, IT_WOOD, IT_STONE, IT_ORE, IT_NITEMS };
+#define MH_DATA_ITEMS 12   /* items 1..11 live in the studio data block; later ones keep built-in defaults */
 enum { K_NONE, K_TOOL, K_SEED, K_CROP, K_GOODS };
 typedef struct { char name[13]; uint8_t kind, stack; uint16_t sell; uint8_t crop; char code[3]; uint16_t col; uint16_t buy; } MhItem;   /* crop: which crop a seed grows / a crop item is */
 #define RGB5(r, g, b) ((uint16_t)((r) | ((g) << 5) | ((b) << 10) | 0x8000))
@@ -23,6 +24,11 @@ static MhItem MH_ITEMS[IT_NITEMS] = {
     { "EGG", K_GOODS, 99, 20, 0, "EG", RGB5(30, 29, 24), 0 },
     { "HAY", K_GOODS, 99, 5, 0, "HY", RGB5(26, 24, 8), 8 },
     { "WILDFLOWER", K_GOODS, 99, 12, 0, "FL", RGB5(28, 10, 24), 0 },
+    { "FISHING ROD", K_TOOL, 1, 0, 0, "FR", RGB5(18, 12, 4), 0 },
+    { "FISH", K_GOODS, 99, 40, 0, "FI", RGB5(10, 20, 28), 0 },
+    { "WOOD", K_GOODS, 99, 8, 0, "WD", RGB5(16, 10, 4), 12 },
+    { "STONE", K_GOODS, 99, 10, 0, "ST", RGB5(18, 18, 18), 15 },
+    { "IRON ORE", K_GOODS, 99, 45, 0, "OR", RGB5(22, 12, 8), 0 },
 };
 /* crops: days to grow when watered each day, the item it gives, and how many */
 typedef struct { char name[10]; uint8_t days, yield_item, yield_n; uint16_t col; } MhCrop;
@@ -98,7 +104,7 @@ static int mh_gold0 = 250; static uint16_t mh_debt0 = 2000; static uint8_t mh_de
 static inline void save_defaults(MhSave *s) {
     memset(s, 0, sizeof *s); memcpy(s->magic, "MHDS", 4); s->ver = 3; s->gold = (uint16_t)mh_gold0; s->debt = mh_debt0; clock_init(&s->clk);
     for (int i = 0; i < 8; i++) if (mh_start[i][0]) box_add(&s->bag, mh_start[i][0], mh_start[i][1]);
-    box_add(&s->chest, IT_HAY, 10); box_add(&s->chest, IT_FLOWER, 3); }
+    box_add(&s->chest, IT_HAY, 10); box_add(&s->chest, IT_FLOWER, 3); box_add(&s->chest, IT_ROD, 1); }
 /* ---------------------------------------------------------------- the MHDT game-data block the studio patches into the ROM (layout: kit/nrmoonlight.js)
  * 0 ver(1) 1 items(12) 2 crops(3) 3 frames-per-minute 4..5 start gold 6..15 pad | items 12 x 20: name[12] sell u16 stack u8 pad col u16 pad2 | crops 3 x 16: name[10] days yield col u16 pad2 | start bag 8 x (id,n) */
 #define MHDT_BYTES 320
@@ -125,10 +131,12 @@ static MhQuest mh_quest[MH_NQUEST] = {
     MH_QDEF(1, 7, 2, 250, "I NEED 2 PUMPKINS FOR A PIE.", "GREAT PUMPKINS. HERE IS YOUR PAY."),
     MH_QDEF(2, 11, 3, 80, "GOT 3 WILDFLOWERS? I WANT A BUNCH.", "THEY SMELL GREAT. TAKE THIS."),
     MH_QDEF(255, 0, 0, 0, "", "") };
+/* fishing: roll 0..99 gives nothing (30), a fish (60) or old wood (10) */
+static inline int mh_fish_roll(int r) { return r < 30 ? IT_NONE : r < 90 ? IT_FISH : IT_WOOD; }
 static inline int mh_apply(const uint8_t *d, unsigned n) {
-    if (!d || n < MHDT_BYTES || d[0] != 1 || d[1] != IT_NITEMS - 1 || d[2] != 3) return 0;
+    if (!d || n < MHDT_BYTES || d[0] != 1 || d[1] != MH_DATA_ITEMS - 1 || d[2] != 3) return 0;
     if (d[3] >= 8) mh_minf = d[3]; mh_gold0 = d[4] | d[5] << 8; if (d[9] == 1) { mh_debt0 = (uint16_t)(d[6] | d[7] << 8); mh_deadline = d[8] >= 7 ? d[8] : 7; }   /* d[9] = 1: this block carries the loan (older blocks keep the built-in loan) */
-    for (int i = 1; i < IT_NITEMS; i++) { const uint8_t *p = d + 16 + (i - 1) * 20; memcpy(MH_ITEMS[i].name, p, 12); MH_ITEMS[i].name[12] = 0; MH_ITEMS[i].sell = (uint16_t)(p[12] | p[13] << 8); if (p[14] >= 1 && p[14] <= 99) MH_ITEMS[i].stack = p[14]; MH_ITEMS[i].col = (uint16_t)((p[16] | p[17] << 8) | 0x8000); MH_ITEMS[i].buy = (uint16_t)(p[18] | p[19] << 8); }
+    for (int i = 1; i < MH_DATA_ITEMS; i++) { const uint8_t *p = d + 16 + (i - 1) * 20; memcpy(MH_ITEMS[i].name, p, 12); MH_ITEMS[i].name[12] = 0; MH_ITEMS[i].sell = (uint16_t)(p[12] | p[13] << 8); if (p[14] >= 1 && p[14] <= 99) MH_ITEMS[i].stack = p[14]; MH_ITEMS[i].col = (uint16_t)((p[16] | p[17] << 8) | 0x8000); MH_ITEMS[i].buy = (uint16_t)(p[18] | p[19] << 8); }
     for (int i = 1; i < 4; i++) { const uint8_t *p = d + 16 + 240 + (i - 1) * 16; memcpy(MH_CROPS[i].name, p, 9); MH_CROPS[i].name[9] = 0; if (p[10] >= 1) MH_CROPS[i].days = p[10]; if (p[11] >= 1) MH_CROPS[i].yield_n = p[11]; MH_CROPS[i].col = (uint16_t)((p[12] | p[13] << 8) | 0x8000); }
     for (int i = 0; i < 8; i++) { uint8_t id = d[16 + 240 + 48 + i * 2], c = d[16 + 240 + 48 + i * 2 + 1]; mh_start[i][0] = id < IT_NITEMS ? id : 0; mh_start[i][1] = c; }
     if (n >= MHDT_BYTES_FULL) for (int i = 0; i < MH_NNPC; i++) { const uint8_t *p = d + MHDT_NPC_BASE + i * 128; MhNpc *q = &mh_npc[i];

@@ -22,6 +22,19 @@ if (b.status === 0) {
   const cw = cp.spawnSync(exe, ['500'], { encoding: 'utf8', env: Object.assign({}, process.env, { ST_KEYS: '20-40:START;60-80:KICK;100-120:KICK', ST_CARPUSH: '400' }), timeout: 60000 });
   const cm = String(cw.stderr).match(/CARPUSH along (-?[\d.]+) side (-?[\d.]+)/);
   t('on foot, a car is solid: the player is pushed out of its body', !!cm && (Math.abs(+cm[1]) >= 2.3 || Math.abs(+cm[2]) >= 1.0));
+  const keys = (extra) => ['20-40:START'].concat(Array.from({ length: 19 }, (_, i) => (60 + i * 30) + '-' + (63 + i * 30) + ':KICK'), extra).join(';');
+  const st = cp.spawnSync(exe, ['900'], { encoding: 'utf8', env: Object.assign({}, process.env, { ST_STEAL: '700', ST_KEYS: keys(['762-766:KICK', '780-900:KICK']) }), timeout: 90000 });
+  const sl = String(st.stderr).split('\n').filter(l => /^STEAL/.test(l)).map(l => ({ f: +l.match(/f\+(\d+)/)[1], car: +l.match(/in_car (-?\d+)/)[1], et: +l.match(/enter_t (\d+)/)[1], wanted: +l.match(/wanted ([\d.]+)/)[1] }));
+  const at = f => sl.find(x => x.f === f) || {};
+  t('walking up to a parked car and pressing A starts getting in (walk to the door first)', at(60).car === -1 && at(64).et > 0 && at(64).car === -1);
+  t('a moment later the player is in the driver seat', at(90).car === 0 && at(90).et === 0);
+  t('taking a car is a crime (wanted rises)', at(90).wanted >= 1);
+  const tn = (env, f) => String(cp.spawnSync(exe, [String(f + 10)], { encoding: 'utf8', env: Object.assign({}, process.env, env, { ST_TURN: String(f) }), timeout: 60000 }).stderr).match(/TURN yaw (-?[\d.]+) cam (-?[\d.]+) diff (-?[\d.]+) view (\d)/);
+  const wr = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+  const tm = tn({ ST_KEYS: keys(['700-730:RIGHT', '700-730:UP']) , ST_STEAL: '650' }, 730);
+  t('the stick turns the player and the camera swings round behind them', !!tm && Math.abs(+tm[1] - +tm[2]) > 0 && Math.abs(wr(+tm[2] - +tm[1])) < 0.6 && Math.abs(wr(+tm[1] - 3.14159)) > 0.5);
+  const fm = tn({ ST_KEYS: keys(['680-682:USE']), ST_STEAL: '650' }, 700);
+  t('C-DOWN switches to first person, looking exactly where the player faces', !!fm && +fm[4] === 1 && Math.abs(+fm[3]) < 0.01);
   const src = fs.readFileSync(path.join(dir, 'store_game.h'), 'utf8'); t('the title offers CONTINUE and NEW GAME', /START: CONTINUE/.test(src) && /B: NEW GAME/.test(src));
   t('the N64 build has an EEPROM save type', /N64_ROM_SAVETYPE = eeprom4k/.test(fs.readFileSync(path.join(dir, '..', 'n64', 'Makefile'), 'utf8')) && /eeprom_write_bytes/.test(fs.readFileSync(path.join(dir, '..', 'n64', 'hal_n64.c'), 'utf8')));
 }

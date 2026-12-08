@@ -134,8 +134,16 @@ static void scene_render(void)
 {
     PMARK(0);
     if (!gfx_ready) gfx_init();
+    float lx, lz;
+    if (view_first && !title_mode && room < 0)
+    {   /* first person: the camera sits at the player's eyes (in a car: the driver's seat) and looks where they face */
+        float ey = in_car >= 0 ? 1.25f : 1.7f, fw = in_car >= 0 ? 0.3f : 0.25f; hide_player = 1;
+        lx = p_x + f_sin(cam_yaw) * fw; lz = p_z + f_cos(cam_yaw) * fw; cam_set(lx, ey, lz, cam_yaw, -0.03f);
+    }
+    else {
     float cb = CAM_BACK + (in_car >= 0 ? 2.0f : 0); while (cb > 1.5f && blocked(p_x - f_sin(cam_yaw) * cb, p_z - f_cos(cam_yaw) * cb, 0.5f)) cb -= 0.5f; hide_player = cb < 2.6f && in_car < 0;
-    float lx = p_x - f_sin(cam_yaw) * cb, lz = p_z - f_cos(cam_yaw) * cb; cam_set(lx, CAM_UP * (0.55f + 0.45f * cb / CAM_BACK) + (in_car >= 0 ? 0.6f : 0), lz, cam_yaw, -0.24f);
+    lx = p_x - f_sin(cam_yaw) * cb; lz = p_z - f_cos(cam_yaw) * cb; cam_set(lx, CAM_UP * (0.55f + 0.45f * cb / CAM_BACK) + (in_car >= 0 ? 0.6f : 0), lz, cam_yaw, -0.24f);
+    }
     light_update(); { float cp = f_sqrt(Fx * Fx + Fz * Fz); YH = VH / 2 + EYE_FOC * (Fy / cp); } night_on_ = night_f > 0.25f;
     PMARK(1); draw_sky_new(cam_yaw); PMARK(2); draw_floor(); PMARK(3);
     int pcx = (int)floori(lx / CS), pcy = (int)floori(lz / CS), x0 = pcx - VIEW_CELLS, x1 = pcx + VIEW_CELLS, y0 = pcy - VIEW_CELLS, y1 = pcy + VIEW_CELLS; if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 >= WORLD_W) x1 = WORLD_W - 1; if (y1 >= WORLD_H) y1 = WORLD_H - 1;
@@ -168,7 +176,7 @@ static void scene_render(void)
             if (side == 0) add_item(IT_BSIGN, bi, 0, 0, 0, 0, (bx0 + bx1) * 0.5f, bz1 + 0.4f); }
     }
     for (int i = 0; i < HOUSE_N; i++) { float cx = houses[i][0] * CS + CS, cz = houses[i][1] * CS + CS, dx = cx - lx, dz = cz - lz; if (dx * dx + dz * dz > 110.0f * 110.0f) continue; add_item(IT_HOUSE, i, 0, 0, 0, 0, cx, cz); }
-    for (int i = 0; i < MAX_CARS; i++) if (cars[i].active && dist3(cars[i].x, 1, cars[i].z) < 120) add_item(IT_CAR, i, 0, 0, 0, 0, cars[i].x, cars[i].z);
+    for (int i = 0; i < MAX_CARS; i++) if (cars[i].active && !(view_first && i == in_car) && dist3(cars[i].x, 1, cars[i].z) < 120) add_item(IT_CAR, i, 0, 0, 0, 0, cars[i].x, cars[i].z);
     for (int i = 0; i < MAX_PEDS; i++) if (peds[i].active && dist3(peds[i].x, 1, peds[i].z) < 100) add_item(IT_PED, i, 0, 0, 0, 0, peds[i].x, peds[i].z);
     add_item(IT_NAMED, 0, 0, 0, 0, 0, (SPOT_STEVE_X + 0.5f) * CS, (SPOT_STEVE_Y + 0.5f) * CS); add_item(IT_NAMED, 1, 0, 0, 0, 0, (SPOT_MH_STAND_X + 0.5f) * CS, (SPOT_MH_STAND_Y + 1.6f) * CS);
     if (in_car < 0 && !title_mode && !hide_player) add_item(IT_PLAYER, 0, 0, 0, 0, 0, p_x, p_z);

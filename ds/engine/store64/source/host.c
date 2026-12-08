@@ -30,6 +30,10 @@ static unsigned bot_keys(void)
 }
 static void tp_hook(void)
 {
+    if (getenv("ST_STEAL") && gs_state != GS_TITLE) { int f0 = atoi(getenv("ST_STEAL"));
+        if (frame == f0) { in_car = -1; room = -1; place_player((SPOT_START_X + 0.5f) * CS, (SPOT_START_Y + 8.5f) * CS, 0.0f); for (int i = 0; i < MAX_CARS; i++) if (i) cars[i].active = 0; cars[0].active = 1; cars[0].parked = 1; cars[0].driver = -1; cars[0].locked = 0; cars[0].speed = 0; cars[0].a = 0.7f; cars[0].x = p_x + 2.5f; cars[0].z = p_z; }
+        if (frame == f0 + 60 || frame == f0 + 64 || frame == f0 + 70 || frame == f0 + 90 || frame == f0 + 160) fprintf(stderr, "STEAL f+%d in_car %d enter_t %d speed %.1f view %d camdiff %.2f wanted %.1f dlg %d near_car %d pause %d sc %d gs %d room %d car %.1f,%.1f p %.1f,%.1f act %d\n", frame - f0, in_car, enter_t, in_car >= 0 ? cars[in_car].speed : -1.0f, view_first, f_wrap(cam_yaw - p_yaw), wanted, dialog_active(), near_car, pause_t, sc_cur != 0, gs_state, room, cars[0].x, cars[0].z, p_x, p_z, cars[0].active); }
+    if (getenv("ST_TURN") && frame == atoi(getenv("ST_TURN"))) fprintf(stderr, "TURN yaw %.2f cam %.2f diff %.2f view %d\n", p_yaw, cam_yaw, f_wrap(cam_yaw - p_yaw), view_first);
     if (getenv("ST_CARPUSH") && gs_state != GS_TITLE) { int f0 = atoi(getenv("ST_CARPUSH"));
         if (frame == f0) { in_car = -1; cars[0].active = 1; cars[0].parked = 1; cars[0].driver = -1; cars[0].speed = 0; cars[0].a = 0.7f; cars[0].x = p_x + 3; cars[0].z = p_z; }
         if (frame == f0 + 1) { p_x = cars[0].x + 0.6f; p_z = cars[0].z + 0.2f; }

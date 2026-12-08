@@ -5,6 +5,7 @@
 static float f_rand01(void) { return rndf(); }
 
 /* ================= flags and shared state ================= */
+static int view_first, enter_t, enter_car = -1; static float look_off;   /* GTA view: 0 = behind the player, 1 = through the player's eyes */
 static int hide_player, title_mode, fl_end, fl_basq, fl_choice, cur_beat, room = -1, room_door = -1, wanted_i, in_car = -1, started, gs_state, card_n, card_t, end_t, pause_t;
 enum { GS_TITLE, GS_PLAY, GS_CARD, GS_END };
 static float wanted, crime_clock, busted_clock; static int punch_t, caught3, shop_rep, thieves_seen;
@@ -386,30 +387,46 @@ static void story_update(unsigned kd)
     (void)HINT_NONE;
 }
 
+static int near_door_now(void) { int cx = (int)floori(p_x / CS), cy = (int)floori(p_z / CS); for (int i = 0; i < DOOR_N; i++) if (f_abs(doors[i].x - cx) <= 1 && doors[i].y + 1 >= cy - 1 && doors[i].y + 1 <= cy + 1) return 1; return 0; }
 /* ================= outside: the player on foot and in a car ================= */
+static int near_car = -1;
+static int near_door_now(void);
 static void outside_update(unsigned kd, unsigned kh, int sx, int sy)
 {
     const float dt = 1.0f / 60.0f; (void)dt;
-    if (kh & K_SL) cam_yaw += 0.035f; if (kh & K_SR) cam_yaw -= 0.035f;
+    /* C-LEFT / C-RIGHT glance sideways and spring back; C-DOWN switches third person <-> first person */
+    if (kh & K_SL) look_off += 0.05f; else if (kh & K_SR) look_off -= 0.05f; else look_off *= 0.8f;
+    if (look_off > 1.5f) look_off = 1.5f; if (look_off < -1.5f) look_off = -1.5f;
+    if ((kd & K_USE) && !dialog_active()) view_first ^= 1;
     float ix_ = sx / 100.0f, iy_ = sy / 100.0f; if (kh & K_LEFT) ix_ = -1; if (kh & K_RIGHT) ix_ = 1; if (kh & K_UP) iy_ = 1; if (kh & K_DOWN) iy_ = -1;
     if (dialog_active()) { ix_ = iy_ = 0; }
+    if (enter_t > 0)
+    {   /* getting into a car: walk to the driver's door, then drop into the seat */
+        Car *c = &cars[enter_car]; float a = c->a + PI_H / 2, tx = c->x + f_cos(a) * 1.3f, tz = c->z + f_sin(a) * 1.3f;
+        c->speed = 0; p_x += (tx - p_x) * 0.3f; p_z += (tz - p_z) * 0.3f;
+        cam_yaw += f_wrap(p_yaw + look_off - cam_yaw) * 0.15f;
+        if (--enter_t == 0) { in_car = enter_car; c->driver = 0; c->parked = 0; p_speed = 0; h_blip(700, 0); }
+        return;
+    }
     if (in_car >= 0)
     {   Car *c = &cars[in_car]; float steer = ix_; if (steer > 1) steer = 1; if (steer < -1) steer = -1;
         if (dialog_active()) car_physics(c, 0, 1, 0, 0); else car_physics(c, (kh & K_KICK) ? 1 : 0, (kh & K_RELOAD) ? 1 : 0, steer, (kh & K_FIRE) ? 1 : 0);
         if (iy_ < -0.5f && !(kh & K_KICK)) car_physics(c, 0, 0, 0, 0);
         p_x = c->x; p_z = c->z; p_yaw = PI_H / 2 - c->a; p_speed = c->speed;
-        cam_yaw += f_wrap(p_yaw - cam_yaw) * 0.06f;
+        cam_yaw += f_wrap(p_yaw + look_off - cam_yaw) * 0.12f;
         if (f_abs(c->speed) > 5) for (int i = 0; i < MAX_PEDS; i++) { Ped *q = &peds[i]; if (!q->active || q->down) continue; if (d2(q->x, q->z, c->x, c->z) < 4.8f) { q->down = 1; q->timer = 400; q->x += f_cos(c->a) * 3; q->z += f_sin(c->a) * 3; crime(q->kind == 1 ? 3 : 2); h_blip(180, 1); } }
         if ((kd & K_GREN) && f_abs(c->speed) < 4) { c->driver = -1; c->speed = 0; in_car = -1; float a = c->a + PI_H / 2; p_x = c->x + f_cos(a) * 2.2f; p_z = c->z + f_sin(a) * 2.2f; if (blocked(p_x, p_z, P_R)) { p_x = c->x - f_cos(a) * 2.2f; p_z = c->z - f_sin(a) * 2.2f; } }
         return;
     }
-    float mag = f_sqrt(ix_ * ix_ + iy_ * iy_); if (mag > 1) { ix_ /= mag; iy_ /= mag; mag = 1; }
-    if (mag > 0.15f)
-    {   float want = cam_yaw + f_atan2(ix_, iy_); p_yaw += f_wrap(want - p_yaw) * 0.25f; float sp = WALK * mag * ((kh & K_ABIL) ? RUN_MUL : 1.0f); p_speed = sp;
+    /* on foot (GTA 3rd person): stick left/right turns you, up/down walks forward/back; the camera stays behind where you face */
+    p_yaw += ix_ * ((kh & K_ABIL) ? 0.07f : 0.055f); p_yaw = f_wrap(p_yaw);
+    if (f_abs(iy_) > 0.15f || f_abs(ix_) > 0.15f)
+    {   float sp = (iy_ >= 0 ? WALK : WALK * 0.55f) * f_abs(iy_) * ((kh & K_ABIL) ? RUN_MUL : 1.0f); if (iy_ < 0) sp = -sp; p_speed = f_abs(sp);
         float dx = f_sin(p_yaw) * sp, dz = f_cos(p_yaw) * sp; int moved = 0; if (!blocked(p_x + dx, p_z, P_R)) { p_x += dx; moved = 1; } if (!blocked(p_x, p_z + dz, P_R)) { p_z += dz; moved = 1; }
-        if (moved) p_walk += sp * 3.2f; if (iy_ > 0.3f) cam_yaw += f_wrap(p_yaw - cam_yaw) * 0.02f;
+        if (moved && sp != 0) p_walk += f_abs(sp) * 3.2f; if (sp == 0) p_speed = 0;
     }
     else p_speed = 0;
+    cam_yaw += f_wrap(p_yaw + look_off - cam_yaw) * 0.18f;
     /* cars are solid on foot (GTA): push the player out of any car body (4.6 x 2.0 m, turned with the car) */
     for (int i = 0; i < MAX_CARS; i++) { const Car *c = &cars[i]; if (!c->active) continue;
         float dx = p_x - c->x, dz = p_z - c->z; if (dx * dx + dz * dz > 16.0f) continue;
@@ -423,10 +440,13 @@ static void outside_update(unsigned kd, unsigned kh, int sx, int sy)
     if ((kd & K_RELOAD) && !dialog_active())
     {   punch_t = 12; for (int i = 0; i < MAX_PEDS; i++) { Ped *q = &peds[i]; if (!q->active || q->down) continue; float dx = q->x - p_x, dz = q->z - p_z; if (dx * dx + dz * dz < 3.2f && dx * f_sin(p_yaw) + dz * f_cos(p_yaw) > 0) { q->down = 1; q->timer = 240; q->speed = 0; crime(q->kind == 1 ? 2 : 1); h_blip(260, 1);
             for (int j = 0; j < MAX_PEDS; j++) if (peds[j].active && peds[j].kind == 0 && d2(peds[j].x, peds[j].z, q->x, q->z) < 400) peds[j].flee = 300; break; } } }
-    if ((kd & K_GREN) && !dialog_active())
     {   int best = -1; float bd = 30; for (int i = 0; i < MAX_CARS; i++) { if (!cars[i].active) continue; float d = d2(cars[i].x, cars[i].z, p_x, p_z); if (d < bd) { bd = d; best = i; } }
-        if (best >= 0) { Car *c = &cars[best]; if (c->driver == 1) { for (int j = 0; j < MAX_PEDS; j++) if (!peds[j].active) { spawn_ped(&peds[j], 0); peds[j].x = c->x + 2; peds[j].z = c->z; peds[j].flee = 400; peds[j].active = 1; break; } crime(c->cop ? 3 : 2); } else if (c->locked != 2) crime(1);
-            c->driver = 0; c->parked = 0; in_car = best; p_speed = 0; h_blip(700, 0); } }
+        near_car = best >= 0 && bd < 14.0f ? best : -1;
+        int want = (kd & K_GREN) || ((kd & K_KICK) && near_car >= 0 && bd < 14.0f);
+        if (want && best >= 0 && !dialog_active())
+        {   Car *c = &cars[best];
+            if (c->driver == 1) { for (int j = 0; j < MAX_PEDS; j++) if (!peds[j].active) { spawn_ped(&peds[j], 0); peds[j].x = c->x + 2; peds[j].z = c->z; peds[j].flee = 400; peds[j].active = 1; break; } crime(c->cop ? 3 : 2); } else if (c->locked != 2) crime(1);
+            c->driver = 0; c->parked = 0; c->speed = 0; enter_car = best; enter_t = 14; p_speed = 0; h_blip(500, 0); return; } }
     near_door = -1; { int cx = (int)floori(p_x / CS), cy = (int)floori(p_z / CS); for (int i = 0; i < DOOR_N; i++) if (f_abs(doors[i].x - cx) <= 1 && doors[i].y + 1 >= cy - 1 && doors[i].y + 1 <= cy + 1 && f_abs(doors[i].x - cx) <= 1) near_door = i; }
     if (near_door >= 0 && !dialog_active() && ((kd & K_KICK) || (p_speed > 0 && f_cos(p_yaw) * 0 + (doors[near_door].y + 0.9f) * CS - p_z > -2.2f && p_z < (doors[near_door].y + 1.0f) * CS && f_sin(p_yaw) * 0 + f_cos(p_yaw) < -0.3f))) { door_enter(near_door); return; }
     if ((kd & K_KICK) && !dialog_active() && near_door < 0)
@@ -558,7 +578,7 @@ static void draw_title(void)
 }
 static void draw_pause(void)
 {
-    rect(50, 40, 220, 160, RGB15(1, 1, 5)); txt_c(SW / 2, 48, "PAUSED", RGB15(31, 30, 24), 2); int y = 76; static const char *CT[] = { "STICK       WALK / STEER", "C LEFT/RIGHT TURN CAMERA", "L           RUN", "A           TALK / ENTER / GAS", "B           PUNCH / BRAKE / TACKLE", "Z           HANDBRAKE", "R           GET IN / OUT OF A CAR", "START       RESUME" };
+    rect(50, 40, 220, 160, RGB15(1, 1, 5)); txt_c(SW / 2, 48, "PAUSED", RGB15(31, 30, 24), 2); int y = 76; static const char *CT[] = { "STICK       TURN / WALK / STEER", "C LEFT/RIGHT LOOK AROUND", "C DOWN      1ST / 3RD PERSON", "L           RUN", "A           TALK / DOOR / GAS", "B           PUNCH / BRAKE", "Z           HANDBRAKE", "A OR R NEAR A CAR  GET IN (STEAL)", "R IN A CAR  GET OUT", "START       RESUME" };
     for (unsigned i = 0; i < sizeof CT / sizeof CT[0]; i++) { txt(60, y, CT[i], RGB15(26, 26, 30), 1); y += 11; }
 }
 

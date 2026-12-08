@@ -13,6 +13,7 @@
 #include "mh_core.h"
 #include "snes_areas.h"
 #include "snes_npcs.h"
+#include "../../common/nrcapture.h"
 extern const unsigned char nr_gamedata[];
 static const unsigned char *mh_section(unsigned *n) {
     const unsigned char *g = nr_gamedata; if (memcmp(g, "NRGDATA1", 8)) return 0; unsigned used = g[12] | g[13] << 8 | g[14] << 16 | g[15] << 24, cnt = g[16] | g[17] << 8 | g[18] << 16 | g[19] << 24; if (!used) return 0;
@@ -59,7 +60,7 @@ static void build_world(void)
     add_box(CHEST_X - 0.7f, 0, CHEST_Z - 0.5f, CHEST_X + 0.7f, 0.9f, CHEST_Z + 0.5f, COL(18, 11, 4), 1); add_box(CHEST_X - 0.75f, 0.9f, CHEST_Z - 0.55f, CHEST_X + 0.75f, 1.1f, CHEST_Z + 0.55f, COL(26, 20, 6), 0);
     add_box(BIN_X - 0.9f, 0, BIN_Z - 0.7f, BIN_X + 0.9f, 1.0f, BIN_Z + 0.7f, COL(12, 14, 18), 1);                         // shipping bin
     add_box(-7, 0, -11, -2, 3.4f, -10.2f, COL(22, 18, 14), 1); add_box(-7, 0, -11, -6.8f, 3.4f, -6.5f, COL(22, 18, 14), 1); add_box(-2.2f, 0, -11, -2, 3.4f, -6.5f, COL(22, 18, 14), 1);   // holler general store: back + side walls
-    add_box(-6.8f, 0, -7.0f, -2.2f, 1.0f, -6.4f, COL(24, 16, 8), 1); add_box(-7.2f, 3.4f, -11.2f, -1.8f, 3.7f, -10.0f, COL(26, 6, 6), 0); add_box(-5.7f, 3.7f, -10.45f, -3.3f, 4.7f, -10.25f, COL(28, 26, 8), 0);   // counter, red cap along the back wall (no roof: the camera looks down into the shop), sign board
+    add_box(-6.8f, 0, -7.0f, -2.2f, 1.0f, -6.4f, COL(24, 16, 8), 1); add_box(-7.2f, 3.4f, -11.2f, -1.8f, 3.7f, -10.0f, COL(26, 6, 6), 0); add_box(-5.7f, 3.7f, -10.45f, -3.3f, 4.7f, -10.25f, COL(28, 26, 8), 0);   // counter, red capm along the back wall (no roof: the camera looks down into the shop), sign board
     add_box(-6.2f, 1.0f, -6.9f, -5.6f, 1.5f, -6.5f, COL(20, 6, 6), 0); add_box(-3.8f, 1.0f, -6.9f, -3.2f, 1.6f, -6.5f, COL(26, 22, 6), 0); add_box(-5.0f, 1.0f, -6.9f, -4.4f, 1.4f, -6.5f, COL(26, 14, 4), 0);   // goods on the counter
     add_box(2.4f, 0, -5.4f, 3.6f, 1.3f, -4.6f, COL(8, 12, 24), 1); add_box(2.3f, 1.3f, -5.5f, 3.7f, 1.5f, -4.5f, COL(28, 24, 6), 0); add_box(2.9f, 1.5f, -5.1f, 3.1f, 2.6f, -4.9f, COL(20, 16, 8), 0); add_box(2.2f, 2.6f, -5.15f, 3.8f, 3.2f, -4.85f, COL(10, 22, 10), 0);   // the bank post: payments for the loan
     add_box(-30, -0.02f, -3.6f, 30, 0.02f, -1.4f, COL(15, 14, 12), 0);                                                       // road
@@ -90,6 +91,7 @@ static float px = 0.0f, pz = 4.2f, hd = 0, cam = 0.0f, vlx, vlz, camOrbit, camDi
 static MhText nameBuf; static const char *namePrompt = ""; static int renamePig = -1;
 static enum { VIEW_NONE, VIEW_CHEST, VIEW_BIN, VIEW_SHOP, VIEW_BANK } view = VIEW_NONE;
 static struct { float x, z, tx, tz, hd; int wait; } pig[3];
+static CapMode capm; static int capStart; static unsigned capPrev;
 static char msg[40]; static int msgT; static char talkName[13], talkLine[100], talkReq[40]; static int talkT;
 static int npcLine[MH_NNPC];
 static int dragFrom = -1, dragBox = 0, dragX, dragY, dragOn;         // dragBox 0 = bag, 1 = chest/bin
@@ -532,6 +534,7 @@ static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDow
         rect(48, 160, 160, 22, COL(14, 8, 22)); frame(48, 160, 160, 22, COL(26, 18, 30)); textc(128, 167, "EXPLORE FULL MAP", COL(31, 31, 31));
         if (touchDown && hit(tx, ty, 48, 160, 160, 22)) { save_defaults(&sv); strcpy(sv.player, "STEVE"); strcpy(sv.farm, "HOLLER"); scene = SC_PLAY; tab = TAB_BAG; view = VIEW_NONE; area_enter(0, 11, 10); sfx(1100, 5); }
         if (touchDown && hit(tx, ty, 48, 124, 160, 30)) { save_defaults(&sv); px = 0; pz = 4.2f; start_naming(); sfx(1100, 5); }
+        if (capStart) { capStart = 0; save_defaults(&sv); strcpy(sv.player, "STEVE"); strcpy(sv.farm, "HOLLER"); scene = SC_PLAY; tab = TAB_BAG; view = VIEW_NONE; area_enter(0, 11, 10); }
         if (kd & KEY_START) { if (haveSave) start_play(); else { save_defaults(&sv); start_naming(); } }
         return; }
     if (scene == SC_NAME) {
@@ -596,15 +599,18 @@ static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDow
     draw_header(); if (tab == TAB_MAP) draw_map(); else draw_bag(); draw_header();
 }
 
+// video capture / attract loop (nrcapture.h): build with -DNR_CAPTURE; after 10 s idle the game starts a fresh run on the SNES map and walks it by script
+static const CapStep CAPS[] = { { 40, KEY_UP }, { 220, KEY_UP | KEY_RIGHT }, { 400, KEY_RIGHT }, { 600, KEY_DOWN | KEY_RIGHT }, { 800, KEY_DOWN }, { 1000, KEY_LEFT }, { 1200, KEY_UP | KEY_LEFT }, { 1500, KEY_UP }, { 1800, 0 }, { 1860, KEY_A }, { 1870, 0 }, { 2000, KEY_RIGHT }, { 2400, KEY_DOWN }, { 2800, KEY_LEFT }, { 3300, 0 } };
 int main(int argc, char **argv)
 {
     defaultExceptionHandler(); powerOn(POWER_ALL_2D | POWER_3D_CORE); lcdMainOnTop(); videoSetMode(MODE_0_3D); videoSetModeSub(MODE_5_2D); vramSetBankC(VRAM_C_SUB_BG);
     int bg = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0); botv = bgGetGfxPtr(bg); glInit(); glEnable(GL_ANTIALIAS); glDisable(GL_TEXTURE_2D); glEnable(GL_BLEND); glViewport(0, 0, 255, 191);
     dmaCopy(splash_bin, botv, 256 * 192 * 2); for (int i = 0; i < 150; i++) { swiWaitForVBlank(); snd_input(); }          // the NOTAREAL logo comes first
     save_path(argc, argv); saveOk = savePath[0] && fatInitDefault(); { unsigned dn = 0; const unsigned char *dd = mh_section(&dn); if (dd) mh_apply(dd, dn); } build_world(); pigs_init(); save_defaults(&sv); haveSave = save_read(); snd_master(110);
+    cap_init(&capm, CAPS, (int)(sizeof CAPS / sizeof *CAPS));
     for (;;)
     {
-        snd_input(); scanKeys(); u32 kd = keysDown(), kh = keysHeld(); touchPosition t; touchRead(&t); static int was; int now = (kh & KEY_TOUCH) != 0;
+        snd_input(); scanKeys(); u32 kd = keysDown(), kh = cap_tick(&capm, keysHeld()); if (capm.playing) kd |= kh & ~capPrev; capPrev = kh; if (cap_wants_reset(&capm)) { scene = SC_TITLE; capStart = 1; } touchPosition t; touchRead(&t); static int was; int now = (kh & KEY_TOUCH) != 0;
         step_scene(kd, kh, t.px, t.py, now, now && !was, !now && was); was = now; music_tick();
         swiWaitForVBlank(); dmaCopy(botb, botv, sizeof botb);
     }

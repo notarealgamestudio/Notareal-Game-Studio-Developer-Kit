@@ -1,6 +1,6 @@
 # HUD vocabulary and capture mode (WP-7.4, WP-7.7)
 
-Two header-only pieces in `ds/engine/common/`, tested on the PC (`ds/tests/test_nrhud.js`, `test_nrcapture.js`). Neither is wired into a game yet.
+Two header-only pieces in `ds/engine/common/`, tested on the PC (`ds/tests/test_nrhud.js`, `test_nrcapture.js`). nrcapture.h is wired into Moonlight Holler DS (attract loop on the SNES map; `make -B DEFINES=-DNR_CAPTURE`); nrhud.h is not wired into a game yet.
 
 ## nrhud.h: one HUD for every game
 - Consoles and safe areas: DS 256x192 (6 px), N64 320x240 (16 px), PSX 320x240 (14 px), SNES 256x224 (8 px). Nothing is drawn outside the safe area.

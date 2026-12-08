@@ -921,7 +921,7 @@
       "status": "doing",
       "owner": "claude",
       "updated": "2026-12-08",
-      "notes": "Header ds/engine/common/nrcapture.h: capture flag, debug overlays off, 60 s attract loop from a recorded input script, clean restart, real button press takes over; host test 8/8 (test_nrcapture.js). Not wired into a game yet; no scripts recorded."
+      "notes": "nrcapture.h wired into Moonlight Holler DS: with -DNR_CAPTURE it starts a fresh SNES-map run after 10 s idle and walks by script (checked in DeSmuME); normal build unchanged. Other engines still to wire. Header ds/engine/common/nrcapture.h: capture flag, debug overlays off, 60 s attract loop from a recorded input script, clean restart, real button press takes over; host test 8/8 (test_nrcapture.js). Not wired into a game yet; no scripts recorded."
     },
     {
       "id": "WP-7.8",

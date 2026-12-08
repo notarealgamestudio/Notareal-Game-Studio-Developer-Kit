@@ -49,3 +49,9 @@ Owner pointed to the Internet Archive item `somari_202508` as the other inspirat
 (Hummer Team, 1994 unlicensed NES port of Sonic the Hedgehog with Mario as the hero): Sonic-style speed and momentum, slopes and loops, springs, rings, Green Hill style zones, with Mario's look.
 So "Somari Maker" is Mario Maker's make-and-play editor plus Somari's speed-platforming feel. Maker2d today has Mario-style physics only; a momentum/slope/spring/ring mode is not built yet
 (candidate follow-up work package, needs the owner's list of what in the archive build he wants).
+
+Second hero (owner, 2026-12-08): the owner named the fan character Sonichu (archive item `tapas-io-303865-sonichu-aplus`, sonichu.com) as the inspiration for the other hero. I did not open those pages.
+Rule for the build: the second hero is an ORIGINAL character in that spirit (a fast, electric, mashup-style hero with their own name, look and moves). The existing character's art, name and design are not copied into the ROM.
+Open question for the owner: what the new hero's name and look are (he decides; Joy must not invent or rename). Until then the slot stays unbuilt.
+
+Owner clarification (2026-12-08): borrow as much as possible from the inspirations while keeping a unique look. Tool added: `inspiration_check` (`kit/nrinspire.js`): ideas (premise, personality, moveset, mood, speed feel, story beats) are borrowed freely; the look (name, palette, face, emblem, tail, ears, outfit) must be the owner's own and measurably different from the reference. Joy reports what is too close or missing and never invents the name or look.

@@ -125,6 +125,10 @@
         const r = R.get(id); if (!r) return no('There is no role called ' + id + '. Roles: ' + R.ids().join(', ') + '.');
         P.nr = P.nr || { schema: 1 }; P.nr.role = id; return ok('Now working as ' + r.name + '. ' + r.instructions);
     }, 'workspace');
+    const IN = () => isNode ? require('./nrinspire.js') : root.NRInspire;
+    def('inspiration_check', 'Hold a character to the owner\'s own look while borrowing ideas from an inspiration. Give inspiredBy, borrow (ideas to borrow: premise, personality, moveset, mood...), and the owner\'s look: name, palette (hex list), face, emblem, tail, ears; plus the reference\'s refPalette/refTail/refEars/refEmblem/refName if known. Reports what is still too close or missing. Never invents the name or look for the owner.', { inspiredBy: 'who or what inspired it', borrow: 'list of ideas borrowed', name: 'owner\'s name for the character', palette: 'hex colours', face: 'face description', emblem: 'emblem', tail: 'tail shape', ears: 'ear shape', refPalette: 'hex colours of the inspiration', refTail: 'inspiration tail', refEars: 'inspiration ears', refEmblem: 'inspiration emblem', refName: 'inspiration name' }, (a, c) => {
+        const I = IN(), d = I.make(a), r = I.check(d); return ok(I.text(d), { ok: r.ok, problems: r.problems, score: r.score });
+    }, 'read');
     def('project_note_add', 'Keep a short note in the project (a decision, a rule, something to remember). The person can read and remove notes in the studio.', { text: 'the note, up to 300 characters' }, (a, c) => {
         const P = c.P(); if (!P) return no('No game open.'); try { const n = Mem().addNote(P, a.text); dirty(c); return ok('Noted (' + n + ' in this project).'); } catch (e) { return no(e.message); }
     });

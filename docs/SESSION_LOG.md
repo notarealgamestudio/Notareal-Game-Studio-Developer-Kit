@@ -2,6 +2,11 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (midday, 4) — Claude — inspiration tool for characters
+Files changed: `ds/kit/nrinspire.js` (new), `ds/kit/nrkitai.js` (inspiration_check), `ds/tests/test_inspire.js`, `ds/docs/plans/11_SOMARI_MAKER.md`, `ds/kit/nrknowledge.js`, `ds/editor/build_editor.py`.
+Done: borrow any idea from an inspiration while holding the look to the owner's own; checks name, colours, tail, ears and emblem against a reference and lists what is too close or missing (9/9). Full node suite: 192 of 193 pass (test_web fails, as before).
+Next task: WP-6.4 CI, then 6.5.
+
 ## 2026-12-08 (midday, 3) — Claude — WP-4.5 model providers, Somari inspiration note
 Files changed: `ds/kit/nrai.js` (providers, provider, safeLlm), `ds/editor/editor_templates.js` (uses provider), `ds/tests/test_providers.js`, `ds/kit/nrknowledge.js`, `ds/docs/plans/11_SOMARI_MAKER.md`.
 Done: one interface for no model, local llama/Ollama and opt-in cloud; plan/make/art work with no model and a dead network (24/24). Cloud was tested with a fake fetch only, and there is no settings screen for a cloud key yet.

@@ -1,0 +1,16 @@
+const I = require('../kit/nrinspire.js'), T = require('../kit/nrtools.js'); require('../kit/nrkitai.js');
+let ok = 0, bad = 0; const t = (n, c, i) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (c || i === undefined ? '' : ' ' + i)); c ? ok++ : bad++; };
+const ref = { refName: 'Refman', refPalette: ['#ffd800', '#e02020', '#303030'], refTail: 'lightning bolt tail', refEars: 'long pointed ears', refEmblem: 'red cheek circles' };
+const good = I.make(Object.assign({ inspiredBy: 'Refman', borrow: ['premise', 'speed feel', 'personality'], name: 'Voltrae', palette: ['#1fa6a0', '#7a2fd0', '#f4f4f4'], face: 'wide grin, one raised brow', emblem: 'blue spiral on the chest', tail: 'tapering comet streak', ears: 'short rounded fins' }, ref));
+t('a different look passes', I.check(good).ok, JSON.stringify(I.check(good)));
+t('no name: asks the owner, never invents one', (() => { const d = I.make(Object.assign({}, ref)); const r = I.check(d); return r.problems.some(x => /owner picks/.test(x)); })());
+t('same name is caught', !I.check(I.make(Object.assign({ name: 'refman', palette: ['#1fa6a0'], face: 'f', emblem: 'x y z', tail: 'a b c', ears: 'd e f' }, ref))).ok);
+t('a name containing the reference name is caught', I.check(I.make(Object.assign({ name: 'Refman', palette: ['#1fa6a0'], face: 'f', emblem: 'x', tail: 't1 t2', ears: 'e1 e2' }, ref))).problems.some(x => /name/i.test(x)));
+const near = I.make(Object.assign({ name: 'Zapper', palette: ['#ffd900', '#e12121', '#313131'], face: 'smile', emblem: 'blue spiral', tail: 'lightning bolt tail', ears: 'long pointed ears' }, ref)); const rn = I.check(near);
+t('copied colours are caught', rn.problems.some(x => /colours/.test(x)));
+t('copied tail and ears are caught', rn.problems.filter(x => /The (tail|ear) shape/.test(x)).length === 2);
+t('missing parts are listed, not guessed', I.check(I.make({ name: 'X' })).problems.length >= 4);
+t('borrowing ideas is never penalised', I.check(good).ok && good.borrow.length === 3);
+const r = T.run('inspiration_check', Object.assign({ inspiredBy: 'Refman', borrow: ['premise'], name: 'Voltrae', palette: ['#1fa6a0'], face: 'grin', emblem: 'spiral', tail: 'comet streak', ears: 'short fins' }, ref), { P: () => null, hooks: {} });
+t('Joy tool works with no project open and reads only', r.ok && r.data.ok && T.CLASS('inspiration_check') === 'read', JSON.stringify(r));
+console.log('inspire: ' + ok + ' passed, ' + bad + ' failed'); process.exit(bad ? 1 : 0);

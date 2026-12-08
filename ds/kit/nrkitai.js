@@ -111,6 +111,10 @@
     def('project_memory', 'Read the structured summary of the open game: engine, console, what it contains, 3D models, the checklist (done / next / blocked), known issues and the notes kept in the project. Read it before planning work.', {}, (a, c) => {
         const P = c.P(); if (!P) return no('No game open.'); const m = Mem().summarize(P); return ok(Mem().text(P), m);
     }, 'read');
+    const PR = () => isNode ? require('./nrplanread.js') : root.NRPlanRead;
+    def('plan_status', 'Read the shared work plan the agents and the owner use: how many work packages are done, what is in progress, the next ready work package and what it is done when, what needs the owner, and the last session report. Use it to say what is next for the studio itself (not for the open game; that is project_memory).', {}, (a, c) => {
+        const R = PR(), s = R && R.summary(); if (!s) return no('The shared plan is not available here (docs/plan/tasks.json and docs/SESSION_LOG.md were not found).'); return ok(R.text(), { counts: s.counts, next: s.next && s.next.id, doing: s.doing.map(t => t.id), ready: s.ready.map(t => t.id), owner: s.owner.map(t => t.id), lastReport: s.last && s.last.title });
+    }, 'read');
     def('project_note_add', 'Keep a short note in the project (a decision, a rule, something to remember). The person can read and remove notes in the studio.', { text: 'the note, up to 300 characters' }, (a, c) => {
         const P = c.P(); if (!P) return no('No game open.'); try { const n = Mem().addNote(P, a.text); dirty(c); return ok('Noted (' + n + ' in this project).'); } catch (e) { return no(e.message); }
     });

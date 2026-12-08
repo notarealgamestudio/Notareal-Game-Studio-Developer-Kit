@@ -2,6 +2,11 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (midday, 1) — Claude — WP-4.7 plan_status, WP-4.4 Joy benchmark
+Files changed: `ds/kit/nrplanread.js` (new), `ds/kit/nrkitai.js` (plan_status), `ds/kit/nrjoy.js` (routing), `ds/kit/nrjoyeval.js` (harness, scoring, benchmark), `ds/tests/joy_eval.json` (13 scenarios), `ds/tests/test_joy_benchmark.js`, `ds/tests/test_planread.js`, `ds/editor/build_editor.py`, `ds/kit/nrknowledge.js`.
+Done: Joy lists the next open work package and the last session report (17/17). Benchmark scores wrong-tool, destructive, unsupported-claim and recovery; a correct stand-in agent scores 100% and each bad agent fails its own score (11/11). Scored with stand-in agents only, not a live model.
+Next task: WP-4.6 roles, then WP-4.5 providers.
+
 ## 2026-12-08 (morning, 4) — Claude — WP-3.4 beginner script (automated walk)
 Files changed: `docs/BEGINNER_SCRIPT.md`, `ds/tests/beginner_script_e2e.py`, `ds/editor/editor.html` (Logic and Maker nav buttons), `ds/editor/editor_plus.js` (newProject falls back to the platformer row), `ds/kit/nrtemplates.js` (maker project starts with an empty logic list), `ds/kit/nrscope.js` (richmond tab scoped to its own engine), `ds/kit/nr3d_getaway.js` (NRPhys looked up lazily), `ds/tests/wizard_e2e.py` (every game type is created through the wizard path).
 Done: the walk follows the script by clicks only in Maker mode and plays the exported ROM: 18/18; wizard e2e 12/12. WP-3.4 stays `doing`: it is done when a person follows the script (owner run).

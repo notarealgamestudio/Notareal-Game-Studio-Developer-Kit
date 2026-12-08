@@ -2,6 +2,12 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (midday, 6) — Claude — WP-6.4 CI, WP-6.5 notices
+Files changed: `.github/workflows/tests.yml`, `tools/run_all_tests.sh`, `tools/known_failures.txt`, `THIRD_PARTY_NOTICES.md`, `ds/tests/test_ci.js`, `ds/tests/test_notices.js`, `ds/kit/nrknowledge.js`.
+Done: every node test runs on each push and pull request; the one old failure (`test_web.js`) is listed as KNOWN, any new failure turns the run red (7/7). Notices file covers emulator cores, SDKs, programs, fonts, audio and art; test fails if a core or dependency has no entry (9/9). The workflow has not run on GitHub yet; check the Actions tab after this push.
+Open for the owner: four licences are marked check before release; snes9x and Genesis Plus GX cores must be removed from any paid build.
+Next task: WP-7.5 / 7.6 / 7.1 / 7.4.
+
 ## 2026-12-08 (midday, 5) — Claude — game upgrade plan (Phase 7)
 Files changed: `docs/GAME_UPGRADE_PLAN.md` (new), `docs/plan/tasks.json` (+35 work packages, WP-7.1 to 7.40), `docs/MASTER_PLAN.md` (section 11), `tools/gen_taskboard.js` (phase 7), `docs/TASKBOARD.md`, `ds/kit/nrknowledge.js`.
 Done: a detailed plan for Somari Maker, Tony Soprano Pro Skater, ICW, Super Moonlight Holler, Moonlight Holler DS, Cosmos Keeper, Get Away Drivers, Convenience Store 64 and Bmac Goes to War: shared work first, then graphics, gameplay and code packages per game, and a video-ready checklist. Plan only; no game was changed.

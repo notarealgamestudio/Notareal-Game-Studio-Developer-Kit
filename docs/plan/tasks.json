@@ -763,10 +763,10 @@
       "depends": [
         "WP-0.1"
       ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": ".github/workflows/tests.yml; tools/run_all_tests.sh now reads tools/known_failures.txt (known failures printed as KNOWN, any new failure fails). Not yet run on GitHub itself; ds/tests/test_ci.js 7/7 locally."
     },
     {
       "id": "WP-6.5",
@@ -781,10 +781,10 @@
       "depends": [
         "WP-0.1"
       ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "THIRD_PARTY_NOTICES.md + ds/tests/test_notices.js 9/9. Some licences marked check before release (ParaLLEl core, PVSnesLib, PSn00bSDK, Qwen 3B). snes9x and Genesis Plus GX cores are non-commercial: remove for any paid build."
     },
     {
       "id": "WP-3.8",

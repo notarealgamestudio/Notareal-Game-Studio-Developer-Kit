@@ -1,0 +1,2 @@
+# Tests that failed before the current work. Printed as KNOWN, never hidden. Fix the test, then delete its line.
+test_web.js  # needs files that are not in the repo (found 2026-12-08)

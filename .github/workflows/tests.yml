@@ -1,0 +1,37 @@
+name: All node tests
+
+# Runs every ds/tests/test_*.js on each push to main and on pull requests (WP-6.4).
+# Tests listed in tools/known_failures.txt are printed as KNOWN; any other failure turns the run red.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  node-tests:
+    name: Node tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install the npm dependency (pngjs)
+        working-directory: ds/tools
+        run: npm ci --no-audit --no-fund
+      - name: Task board and plan are current
+        run: node tools/gen_taskboard.js --check
+      - name: Run every node test
+        run: NR_TEST_TIMEOUT=120 tools/run_all_tests.sh /tmp/nr_tests
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: node-test-logs
+          path: /tmp/nr_tests

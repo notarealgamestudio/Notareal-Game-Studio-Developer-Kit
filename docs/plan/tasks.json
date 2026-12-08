@@ -1571,6 +1571,24 @@
       "owner": "freebuff",
       "updated": "2026-12-08",
       "notes": "Reached: sim_ticks() accumulator, pre-shaded crowd/mat/apron fills, 16.16 crowd blits, figure LOD; x86 scene 0.252 -> 0.221 ms/frame. BLOCKED on the ROM: no mips64-elf/libdragon toolchain here, so nr_wrestling64.z64 is unchanged."
+    },
+    {
+      "id": "WP-7.48",
+      "phase": 7,
+      "title": "Rebuild and emulator-check the ROMs behind the five-engine fixes (DS basketball, Bmac N64, N64 wrestling)",
+      "start_from": [
+        "ds/engine/basketball/source/main.c",
+        "ds/engine/bmac64/source/bmac.c",
+        "ds/engine/wrestling64/source/main.c"
+      ],
+      "deliverable": "nr_basketball.nds, nr_bmac64.z64, nr_wrestling64.z64 rebuilt from the fixed source",
+      "done_when": "each ROM boots and plays in an emulator without crashing; frame rate confirmed on the RG DS Plus",
+      "suggest": "either",
+      "depends": [],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Rebuilt with BlocksDS and libdragon. DeSmuME: basketball plays (clock counts, hoops both sides). ParaLLEl: Bmac plays 2400 frames in Cinder Row without a crash; wrestling reaches and plays a match. Open: device frame rate and the Bmac device crash need the RG DS Plus; emulator speed is not device speed."
     }
   ]
 }

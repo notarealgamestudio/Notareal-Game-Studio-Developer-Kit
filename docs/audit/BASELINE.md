@@ -45,3 +45,6 @@ Python end-to-end suites are separate: `ds/tests/mini_e2e.py` (mini engines, 16 
 
 ## Known portability problem
 About 20 Python end-to-end tests in `ds/tests/` hard-code `/home/claude/notareal-kit/...` (an old separate checkout) instead of finding the repo from `__file__`. `e2e.py` is fixed (editor smoke test). The others still read the stale copy when run, so their results do not describe this repo until they are repointed the same way (`ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))`).
+
+## Editor smoke test (`ds/tests/e2e.py`, Playwright, after repointing the path)
+Two checks fail with and without the WP-1.1 change (verified by rebuilding the previous `editor.js`): `level painter places a thing` and `right-click removes a thing`. Not yet investigated; likely the canvas click coordinates in a headless browser or a changed object palette.

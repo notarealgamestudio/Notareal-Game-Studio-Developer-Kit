@@ -65,6 +65,7 @@ void box(float x0, float y0, float z0, float x1, float y1, float z1, int r, int 
     BIND(0);
     BEGIN(GL_QUADS);
     C(r, g, b);           V(x0, y1, z0); V(x1, y1, z0); V(x1, y1, z1); V(x0, y1, z1);   // top
+    if (y1 - y0 < 0.035f) { END(); return; }      /* a painted line or a mat: only the top shows (saves 16 of the DS's 6144 vertices a frame) */
     C(r*3/4, g*3/4, b*3/4); V(x0, y0, z1); V(x1, y0, z1); V(x1, y1, z1); V(x0, y1, z1); // front
     C(r*2/3, g*2/3, b*2/3); V(x0, y0, z0); V(x1, y0, z0); V(x1, y1, z0); V(x0, y1, z0); // back (was left on the previous box's colour)
     C(r*3/5, g*3/5, b*3/5); V(x0, y0, z0); V(x0, y0, z1); V(x0, y1, z1); V(x0, y1, z0); // sides

@@ -144,7 +144,13 @@ static float sx, sz, sy, vy, yaw, yawvis, spd, camyaw, spin, pitch_s, roll_s;
 static int wr_t, wr_side, hp_done; static float wr_yaw;          // wall ride timer / side / heading, handplant done
 static float vz_air;                                  // sideways drift of a vert air: out over the coping, then pulled back into the ramp
 static int vturn_done, rev_t, bank_t, stall_t; static float vhold;
-static int land_win, sp_drain; static unsigned rep_h[24]; static int rep_n[24], rep_c;   /* THPS: plain-landing window, idle special drain, repeated tricks in a combo */
+volatile int g_polys, g_verts; volatile u32 g_mark[24];   /* display-list size at stages of build_park (test probe) */
+/* the Tony Hawk DS button layout (American Sk8land): B hold crouch / release ollie, Y flip, A grab, X grind, R revert */
+#define K_OLLIE KEY_B
+#define K_FLIP  KEY_Y
+#define K_GRAB  KEY_A
+#define K_GRIND KEY_X
+static int land_win, sp_drain, man_tap, man_tap_t;   /* man_tap: last of UP/DOWN tapped on the ground (1 up, -1 down), for the UP-DOWN manual */ static unsigned rep_h[24]; static int rep_n[24], rep_c;   /* THPS: plain-landing window, idle special drain, repeated tricks in a combo */
 static int air, vert, crouch, grab, grind = -1, gtype, gdir, bail_t, special_on, manual, over_dump, msg_t;
 static float gbal, gvel, gpos, mbal, mvel, grind_mult;
 // board animation: target / current rotation about x (impossible), y (shove-it), z (flip)
@@ -210,7 +216,7 @@ static void make_dancers(void);
 typedef struct { float x0, z0, x1, z1, h; u8 floor; } XBox;                        /* floor=1: a deck to ride on, with clearance underneath */
 typedef struct { float xa, xb, za, zb, ya, yb; u8 axis, lv; s8 esc; } XWedge;     /* height ya at the low coordinate, yb at the high one; axis 0 runs along z, 1 along x; lv = launch speed x100 off the high edge */
 typedef struct { float x0, z0, x1, z1, rx, rz; const char *name; int pts; u8 pit; } XGap;
-static XBox XB[12]; static XWedge XW[12]; static XGap XG[6];
+static XBox XB[64]; static XWedge XW[12]; static XGap XG[6];
 static int nXB, nXW, nXG, is_mall, gap_in = -1;
 static float xw_h(const XWedge *w, float x, float z, float *g)
 {
@@ -267,7 +273,7 @@ static float surf(float x, float z, float *gx, float *gz)          // ground hei
     }
     float best = 0;
     for (int oi = 0; oi < PK->nobs; oi++) { const Obst *o = &PK->obs[oi]; if (x > o->x0 && x < o->x1 && z > o->z0 && z < o->z1 && o->h > best) best = o->h; }   /* land on top of a block instead of falling into it */
-    for (int i = 0; i < nXB; i++) { const XBox *b = &XB[i]; if (x > b->x0 && x < b->x1 && z > b->z0 && z < b->z1 && b->h > best && (!b->floor || sy >= b->h - 0.7f)) best = b->h; }
+    for (int i = 0; i < nXB; i++) { const XBox *b = &XB[i]; if (x > b->x0 && x < b->x1 && z > b->z0 && z < b->z1 && b->h > best && (b->floor != 1 || sy >= b->h - 0.7f)) best = b->h; }
     for (int i = 0; i < nXW; i++) { const XWedge *w = &XW[i]; if (x > w->xa && x < w->xb && z > w->za && z < w->zb) { float g, h = xw_h(w, x, z, &g); if (h > best) { best = h; if (w->axis) *gx = g; else *gz = g; } } }
     for (int i = 0; i < PK->nramp; i++) {
         const Ramp *r = &PK->ramp[i]; float dx = x - r->x, dz = z - r->z, adz = fabsf(dz);
@@ -487,6 +493,11 @@ static void landmarks(int which)
     lmz = PK->sz + fz * AHEAD + lz * SIDE;
     if (fabsf(fz) >= fabsf(fx)) { lux = lx >= 0 ? 1 : -1; luz = 0; lvx = 0; lvz = fz >= 0 ? 1 : -1; }
     else { lux = 0; luz = lz >= 0 ? 1 : -1; lvx = fx >= 0 ? 1 : -1; lvz = 0; }
+    /* The front of the building stands just past the arena's far wall. The level data put it 57 m ahead, which on the
+     * 68 m campaign arenas is on top of the quarter pipe: its solid box sat across the ramp's top and lip, so riding up
+     * the vert bounced the skater off an invisible wall. Behind the wall it rises over it and fills the end of the view. */
+    if (lvz > 0 && lmz < AZ + 0.6f) lmz = AZ + 0.6f; if (lvz < 0 && lmz > -(AZ + 0.6f)) lmz = -(AZ + 0.6f);
+    if (lvx > 0 && lmx < AX + 0.6f) lmx = AX + 0.6f; if (lvx < 0 && lmx > -(AX + 0.6f)) lmx = -(AX + 0.6f);
     landmark_body(which);
 }
 
@@ -495,6 +506,9 @@ static u32 park_pool[70000];                  /* the park's display list lives h
 static void level_dress(int which);
 /* ---- level extras drawn into the park list: wedge ramps, gap channels, and the whole mall ---- */
 static void tree(float x, float z, float s);
+/* scenery you cannot ride through: floor = 2 marks a prop (solid, drawn by its own code) */
+static int g_prop_on;   /* props register only while the park is built (the cut-scene sets reuse the same scenery helpers) */
+static void prop(float x0, float z0, float x1, float z1, float h) { if (g_prop_on && nXB < 64) XB[nXB++] = (XBox){ x0 < x1 ? x0 : x1, z0 < z1 ? z0 : z1, x0 < x1 ? x1 : x0, z0 < z1 ? z1 : z0, h, 2 }; }
 static void wedge_draw(const XWedge *w, int r, int g, int b)
 {
     float ha = w->ya, hb = w->yb, x0 = w->xa, x1 = w->xb, z0 = w->za, z1 = w->zb;
@@ -530,7 +544,7 @@ static void geo_mall(void)
     box(-17.95f, 2.45f, -5.15f, -14.2f, 3.0f, -5.0f, 80, 96, 160); box(-9.6f, 2.45f, -5.15f, 17.95f, 3.0f, -5.0f, 80, 96, 160);
     for (int i = 0; i < 11; i++) { float x = -8.5f + i * 1.7f; box(x - 0.04f, D, -5.28f, x + 0.04f, D + 1.0f, -5.2f, 200, 204, 214); }
     box(-8.55f, D + 0.98f, -5.3f, 8.55f, D + 1.06f, -5.18f, 230, 190, 50); box(-8.55f, D + 0.5f, -5.28f, 8.55f, D + 0.54f, -5.22f, 170, 174, 190);
-    for (int i = 0; i < nXB; i++) if (!XB[i].floor && XB[i].h > 2.0f) box(XB[i].x0, 0, XB[i].z0, XB[i].x1, XB[i].h, XB[i].z1, 190, 184, 172);   /* pillars */
+    for (int i = 0; i < nXB; i++) if (XB[i].floor == 0 && XB[i].h > 2.0f) box(XB[i].x0, 0, XB[i].z0, XB[i].x1, XB[i].h, XB[i].z1, 190, 184, 172);   /* pillars */
     /* shops: five below, five on the upper floor */
     static const char *LOW[5] = { "SPORTS", "BAGELS", "BOOKS", "SALON", "STEAKS" }, *UP[5] = { "GOLD", "SHOES", "TOYS", "SUITS", "MUSIC" };
     static const u8 LC[5][3] = { { 200, 50, 50 }, { 220, 150, 40 }, { 40, 90, 170 }, { 170, 60, 150 }, { 60, 130, 70 } };
@@ -587,6 +601,7 @@ static int make_ramp_tex(void)
 }
 static void build_park(void)
 {
+    g_prop_on = 1;
     rec_pool(park_pool);
     const Park *K = PK; float qh = K->qh;
     if (tSkyL < 0) {   // the shared asset library: skyline backdrop + land type (loaded once, before the display list starts)
@@ -612,10 +627,13 @@ static void build_park(void)
     if (tL) {
         { static const unsigned char TINT[4][3] = { { 255, 255, 255 }, { 255, 238, 216 }, { 188, 170, 218 }, { 238, 234, 192 } };   /* each place has its own ground */
           BIND(tL); BEGIN(GL_QUADS); C(TINT[lm_which & 3][0], TINT[lm_which & 3][1], TINT[lm_which & 3][2]); }
-        for (int j = -5; j < 5; j++) for (int i = -6; i < 6; i++) { float x0 = i * (AX / 6.0f), z0 = j * ((AZ - 2.2f) / 5.0f); T(0, 0); V(x0, 0, z0); T(64, 0); V(x0 + AX / 6.0f, 0, z0); T(64, 64); V(x0 + AX / 6.0f, 0, z0 + (AZ - 2.2f) / 5.0f); T(0, 64); V(x0, 0, z0 + (AZ - 2.2f) / 5.0f); }
+        /* the ground: 8 big quads with the (repeating) tile texture laid 3 x 5 times across each, instead of 120 small quads.
+         * The DS draws at most 6144 vertices a frame; the 480 floor vertices were part of why props and walls vanished. */
+        for (int j = -1; j < 1; j++) for (int i = -2; i < 2; i++) { float tw = AX / 2.0f, td = AZ - 2.2f, x0 = i * tw, z0 = j * td; T(0, 0); V(x0, 0, z0); T(192, 0); V(x0 + tw, 0, z0); T(192, 320); V(x0 + tw, 0, z0 + td); T(0, 320); V(x0, 0, z0 + td); }
         END(); BIND(0);
     }
     BEGIN(GL_QUADS);
+    g_mark[0] = g_reclen;
     // sky backdrop: gradient walls far outside the plaza
     for (int k = 0; k < (tS ? 0 : 4); k++) {
         float e = 38.5f;
@@ -623,6 +641,7 @@ static void build_park(void)
         float bx = k == 0 ? e : k == 1 ? e : k == 2 ? -e : -e, bz = k == 0 ? -e : k == 1 ? e : k == 2 ? e : -e;
         C(K->sky0[0], K->sky0[1], K->sky0[2]); V(ax, -1, az); V(bx, -1, bz); C(K->sky1[0], K->sky1[1], K->sky1[2]); V(bx, 30, bz); V(ax, 30, az);
     }
+    g_mark[1] = g_reclen;
     for (int i = 0; i < (tS || is_mall ? 0 : 14); i++) {                                              // far skyline
         float x0 = -38.0f + i * 5.43f, h = 8 + ((i * 37) % 11) * 1.6f, bw = 5.0f, bz = 38.5f;
         int g = 70 + (i * 23) % 40;
@@ -630,6 +649,7 @@ static void build_park(void)
         C(g - 10, g, g + 24); V(x0, 0, bz); V(x0 + bw, 0, bz); V(x0 + bw, h * 0.8f, bz); V(x0, h * 0.8f, bz);
     }
     if (!is_mall) { C(96, 110, 80); V(-39.0f, -0.02f, -39.0f); V(39.0f, -0.02f, -39.0f); V(39.0f, -0.02f, 39.0f); V(-39.0f, -0.02f, 39.0f); }   // grass beyond the walls
+    g_mark[2] = g_reclen;
     // smooth concrete slab: 1.5 m tiles with per-corner tone variation
     for (int j = -5; j < (tL ? -5 : 5); j++) for (int i = -6; i < 6; i++) {
         float x0 = i * (AX / 6.0f), z0 = j * ((AZ - 2.2f) / 5.0f);
@@ -641,37 +661,39 @@ static void build_park(void)
     }
     END();
     if (qh > 0) {
-    /* curved transitions: 16 slices along the true quarter circle, plywood texture running down the arc, shaded darker at the flat bottom and brighter at the lip */
-    BIND(tRamp); BEGIN(GL_QUADS);
+    g_mark[3] = g_reclen;
+    /* curved transitions: 12 slices along the true quarter circle as quad strips (shared vertices: about a fifth of the old
+     * separate quads), plywood texture running down the arc, darker at the flat bottom and brighter at the lip */
+    END(); BIND(tRamp);
     for (int s = -1; s <= 1; s += 2) {
-        const int N = 16; float arc = 0;
-        for (int k = 0; k < N; k++) {
-            float t0 = k / (float)N, t1 = (k + 1) / (float)N;
-            float y0 = qh * (1 - cosf(t0 * 1.5708f)), y1 = qh * (1 - cosf(t1 * 1.5708f));
-            float z0 = s * ((AZ - 4.2f) + 2 * sinf(t0 * 1.5708f)), z1 = s * ((AZ - 4.2f) + 2 * sinf(t1 * 1.5708f));
-            float seg = sqrtf((y1 - y0) * (y1 - y0) + (z1 - z0) * (z1 - z0)), v0 = arc / 1.2f * 16, v1 = (arc + seg) / 1.2f * 16; arc += seg;
-            int c0 = 150 + (int)(t0 * 90), c1 = 150 + (int)(t1 * 90); if (c0 > 255) c0 = 255; if (c1 > 255) c1 = 255;
-            for (int ix = 0; ix < 4; ix++) {                                    /* four wide panels so the texture does not stretch across 36 m */
-                float pw = AX * 0.5f, xa = -AX + ix * pw, xb = xa + pw, ua = ix * pw / 4.8f * 64, ub = (ix * pw + pw) / 4.8f * 64;
-                C(c0, c0, c0); T(ua, v0); V(xa, y0, z0); T(ub, v0); V(xb, y0, z0); C(c1, c1, c1); T(ub, v1); V(xb, y1, z1); T(ua, v1); V(xa, y1, z1);
+        const int N = 12;
+        for (int ix = 0; ix < 2; ix++) {                                        /* two wide panels, the texture repeats across them */
+            float pw = AX, xa = -AX + ix * pw, xb = xa + pw, ua = ix * pw / 4.8f * 64, ub = (ix * pw + pw) / 4.8f * 64, arc = 0;
+            BEGIN(GL_QUAD_STRIP);
+            for (int k = 0; k <= N; k++) {
+                float t = k / (float)N, y = qh * (1 - cosf(t * 1.5708f)), z = s * ((AZ - 4.2f) + 2 * sinf(t * 1.5708f));
+                if (k) { float tp = (k - 1) / (float)N, yp = qh * (1 - cosf(tp * 1.5708f)), zp = s * ((AZ - 4.2f) + 2 * sinf(tp * 1.5708f)); arc += sqrtf((y - yp) * (y - yp) + (z - zp) * (z - zp)); }
+                int c = 150 + (int)(t * 90); if (c > 255) c = 255; float v = arc / 1.2f * 16;
+                C(c, c, c); T(ua, v); V(xa, y, z); T(ub, v); V(xb, y, z);
             }
+            END();
         }
         /* the vertical end walls of the transition (side faces) so it is a solid ramp, not a thin sheet */
-        END(); BIND(0); BEGIN(GL_QUADS);
-        for (int side = -1; side <= 1; side += 2) for (int k = 0; k < N; k++) {
-            float t0 = k / (float)N, t1 = (k + 1) / (float)N, xx = side * AX;
-            float y0 = qh * (1 - cosf(t0 * 1.5708f)), y1 = qh * (1 - cosf(t1 * 1.5708f));
-            float z0 = s * ((AZ - 4.2f) + 2 * sinf(t0 * 1.5708f)), z1 = s * ((AZ - 4.2f) + 2 * sinf(t1 * 1.5708f));
-            C(96, 78, 52); V(xx, 0, z0); V(xx, 0, z1); V(xx, y1, z1); V(xx, y0, z0);
+        BIND(0);
+        for (int side = -1; side <= 1; side += 2) {
+            float xx = side * AX; BEGIN(GL_QUAD_STRIP); C(96, 78, 52);
+            for (int k = 0; k <= N; k++) { float t = k / (float)N, y = qh * (1 - cosf(t * 1.5708f)), z = s * ((AZ - 4.2f) + 2 * sinf(t * 1.5708f)); V(xx, 0, z); V(xx, y, z); }
+            END();
         }
+        BEGIN(GL_QUADS);
         C(116, 98, 66); V(-AX, qh, s * (AZ - 2.2f)); V(AX, qh, s * (AZ - 2.2f)); V(AX, qh, s * AZ); V(-AX, qh, s * AZ);          /* deck */
         C(80, 70, 50); V(-AX, 0, s * AZ); V(AX, 0, s * AZ); V(AX, qh, s * AZ); V(-AX, qh, s * AZ);
-        END(); BIND(tRamp); BEGIN(GL_QUADS);
+        END(); BIND(tRamp);
     }
-    END();
     }
     BIND(0); BEGIN(GL_QUADS);
     END(); BIND(tRamp); BEGIN(GL_QUADS);                                     // kickers / spines and funboxes: plywood-panel texture, lit per face
+    g_mark[4] = g_reclen;
     for (int ri = 0; ri < K->nramp; ri++) {
         const Ramp *r = &K->ramp[ri]; float x0 = r->x - r->hw, x1 = r->x + r->hw, h = r->h; int uw = (int)((x1 - x0) / 4.8f * 64);
         #define Q(c, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, vh) C(c, c, c); T(0, 0); V(ax, ay, az); T(uw, 0); V(bx, by, bz); T(uw, vh); V(cx, cy, cz); T(0, vh); V(dx, dy, dz)
@@ -688,6 +710,7 @@ static void build_park(void)
         #undef Q
     }
     END(); BIND(0); BEGIN(GL_QUADS);                                         // the ramp side walls stay flat colour
+    g_mark[5] = g_reclen;
     for (int ri = 0; ri < K->nramp; ri++) {
         const Ramp *r = &K->ramp[ri]; float x0 = r->x - r->hw, x1 = r->x + r->hw, h = r->h;
         if (r->kind == 0) {
@@ -701,28 +724,30 @@ static void build_park(void)
     }
     END();
     if (qh > 0) {
+    g_mark[6] = g_reclen;
     for (int s = -1; s <= 1; s += 2) {                                         // coping pipes and deck railings
         box(-AX, (qh - 0.04f), s * (AZ - 2.2f) - 0.07f, AX, (qh + 0.1f), s * (AZ - 2.2f) + 0.07f, 200, 204, 214);
-        for (int i = 0; i < 9; i++) box(-(AX - 0.2f) + i * (AX * 0.25f), qh, s * (AZ - 0.4f) - 0.05f, -(AX - 0.3f) + i * (AX * 0.25f), (qh + 1.0f), s * (AZ - 0.4f) + 0.05f, 60, 60, 70);
+        for (int i = 0; i < 9; i += 2) box(-(AX - 0.2f) + i * (AX * 0.25f), qh, s * (AZ - 0.4f) - 0.05f, -(AX - 0.3f) + i * (AX * 0.25f), (qh + 1.0f), s * (AZ - 0.4f) + 0.05f, 60, 60, 70);
         box(-AX, (qh + 0.95f), s * (AZ - 0.4f) - 0.05f, AX, (qh + 1.05f), s * (AZ - 0.4f) + 0.05f, 220, 180, 40);
     }
     }
 
+    g_mark[7] = g_reclen;
     if (!is_mall) for (int i = 0; i < 6; i++) box((-16 + i * 3.0f) * KX, 0.005f, -11.5f * KZ, (-16 + i * 3.0f) * KX + 0.15f, 0.02f, -11.5f * KZ + 4.0f, 240, 240, 240);   // parking lines
     if (!is_mall) for (int i = -3; i < 3; i++) box(i * 6.0f * KX - 0.02f, 0.004f, -10 * KZ, i * 6.0f * KX + 0.02f, 0.012f, 10 * KZ, 110, 110, 116);       // expansion joints
+    g_mark[8] = g_reclen;
     for (int i = 0; i < K->nrail; i++) {                                       // rails: round-ish bars on posts
         const Rail *r = &K->rail[i];
         float t = 0.05f;
         if (r->z0 == r->z1) {
             box(r->x0, r->h - t, r->z0 - t, r->x1, r->h + t, r->z0 + t, 214, 218, 232);
-            box(r->x0 - 0.02f, r->h + t - 0.02f, r->z0 - 0.02f, r->x1 + 0.02f, r->h + t, r->z0 + 0.02f, 255, 255, 255);
-            for (float x = r->x0; x <= r->x1 + 0.01f; x += (r->x1 - r->x0) / 3) box(x - 0.04f, 0, r->z0 - 0.04f, x + 0.04f, r->h, r->z0 + 0.04f, 70, 74, 84);
+            for (float x = r->x0; x <= r->x1 + 0.01f; x += (r->x1 - r->x0) / 2) box(x - 0.04f, 0, r->z0 - 0.04f, x + 0.04f, r->h, r->z0 + 0.04f, 70, 74, 84);
         } else {
             box(r->x0 - t, r->h - t, r->z0, r->x0 + t, r->h + t, r->z1, 214, 218, 232);
-            box(r->x0 - 0.02f, r->h + t - 0.02f, r->z0 - 0.02f, r->x0 + 0.02f, r->h + t, r->z1 + 0.02f, 255, 255, 255);
-            for (float z = r->z0; z <= r->z1 + 0.01f; z += (r->z1 - r->z0) / 3) box(r->x0 - 0.04f, 0, z - 0.04f, r->x0 + 0.04f, r->h, z + 0.04f, 70, 74, 84);
+            for (float z = r->z0; z <= r->z1 + 0.01f; z += (r->z1 - r->z0) / 2) box(r->x0 - 0.04f, 0, z - 0.04f, r->x0 + 0.04f, r->h, z + 0.04f, 70, 74, 84);
         }
     }
+    g_mark[9] = g_reclen;
     for (int oi = 0; oi < K->nobs; oi++) {                                     // obstacles: dumpster (park 0/1) or a stair block (street)
         const Obst *o = &K->obs[oi]; int stairs = K->qh <= 0;
         if (!stairs) {
@@ -735,47 +760,55 @@ static void build_park(void)
         }
     }
     if (!is_mall) {
+    g_mark[10] = g_reclen;
     // plaza walls with painted murals
     box(-AX - 0.3f, 0, -14 * KZ, -AX, 3, 14 * KZ, K->walls[0], K->walls[1], K->walls[2]); box(AX, 0, -14 * KZ, AX + 0.3f, 3, 14 * KZ, K->walls[0], K->walls[1], K->walls[2]);
     static const u8 MUR[6][3] = { { 230, 60, 120 }, { 40, 200, 220 }, { 250, 200, 40 }, { 120, 60, 200 }, { 60, 210, 90 }, { 240, 110, 40 } };
     for (int i = 0; i < 9; i++) {
         const u8 *m = MUR[i % 6], *n = MUR[(i + 2) % 6];
         float z0 = (-13 + i * 3.0f) * KZ, zl = 2.6f * KZ;
-        box(-AX + 0.01f, 0.3f, z0, -AX + 0.04f, 2.6f, z0 + zl, m[0], m[1], m[2]);
-        box(-AX + 0.04f, 0.8f + (i % 3) * 0.4f, z0 + 0.4f, -AX + 0.07f, 1.6f + (i % 3) * 0.4f, z0 + zl - 0.5f, n[0], n[1], n[2]);
-        box(AX - 0.04f, 0.3f, z0, AX - 0.01f, 2.6f, z0 + zl, n[0], n[1], n[2]);
-        box(AX - 0.07f, 1.0f, z0 + 0.3f, AX - 0.04f, 1.9f - (i % 2) * 0.4f, z0 + zl - 0.3f, m[0], m[1], m[2]);
+        /* murals painted flat on the side walls: one quad each (they were thin boxes, 20 vertices apiece) */
+        BIND(0); BEGIN(GL_QUADS);
+        C(m[0], m[1], m[2]); V(-AX + 0.02f, 0.3f, z0); V(-AX + 0.02f, 0.3f, z0 + zl); V(-AX + 0.02f, 2.6f, z0 + zl); V(-AX + 0.02f, 2.6f, z0);
+        C(n[0], n[1], n[2]); V(-AX + 0.05f, 0.8f + (i % 3) * 0.4f, z0 + 0.4f); V(-AX + 0.05f, 0.8f + (i % 3) * 0.4f, z0 + zl - 0.5f); V(-AX + 0.05f, 1.6f + (i % 3) * 0.4f, z0 + zl - 0.5f); V(-AX + 0.05f, 1.6f + (i % 3) * 0.4f, z0 + 0.4f);
+        C(n[0], n[1], n[2]); V(AX - 0.02f, 0.3f, z0); V(AX - 0.02f, 0.3f, z0 + zl); V(AX - 0.02f, 2.6f, z0 + zl); V(AX - 0.02f, 2.6f, z0);
+        C(m[0], m[1], m[2]); V(AX - 0.05f, 1.0f, z0 + 0.3f); V(AX - 0.05f, 1.0f, z0 + zl - 0.3f); V(AX - 0.05f, 1.9f - (i % 2) * 0.4f, z0 + zl - 0.3f); V(AX - 0.05f, 1.9f - (i % 2) * 0.4f, z0 + 0.3f);
+        END();
     }
     box(-AX, 3.2f, -AZ - 0.4f, AX, 7, -AZ - 0.1f, 70, 110, 190); box(-AX, 6.2f, -AZ - 0.1f, AX, 7, -AZ + 0.1f, 240, 240, 240);
     box(-6, 3.8f, -AZ + 0.1f, 6, 5.8f, -AZ + 0.2f, 230, 60, 120); box(-5.6f, 4.1f, -AZ + 0.2f, 5.6f, 5.5f, -AZ + 0.25f, 255, 240, 200);   // JH billboard
     box(-AX, 0, AZ + 0.1f, AX, 3.2f, AZ + 0.4f, K->walls[0], K->walls[1], K->walls[2]);   /* south wall: without it the follow camera looked into empty sky */
     box(-6, 0.2f, AZ, 6, 3.0f, AZ + 0.1f, 120, 60, 120);                          /* poster on the south wall */
     box(-AX, 3.2f, AZ + 0.1f, AX, 6, AZ + 0.4f, 190, 150, 110);
+    g_mark[11] = g_reclen;
     // lamp posts with glowing heads, planters with trees
     for (int i = 0; i < 4; i++) {
         float x = (-15 + i * 9.0f) * KX, lz = -10.2f * KZ;
-        box(x, 0, lz, x + 0.16f, 4, lz + 0.16f, 60, 62, 70);
+        box(x, 0, lz, x + 0.16f, 4, lz + 0.16f, 60, 62, 70); prop(x - 0.05f, lz - 0.05f, x + 0.21f, lz + 0.21f, 4);
         box(x - 0.5f, 4, lz - 0.2f, x + 0.6f, 4.12f, lz + 0.3f, 60, 62, 70);
         box(x - 0.4f, 3.92f, lz - 0.12f, x + 0.5f, 4.0f, lz + 0.22f, 255, 244, 190);
     }
     for (int i = 0; i < 3; i++) {
         float x = (-12 + i * 12.0f) * KX, z = 9.5f * KZ;
-        box(x - 0.8f, 0, z - 0.8f, x + 0.8f, 0.5f, z + 0.8f, 130, 130, 140);
-        box(x - 0.7f, 0.5f, z - 0.7f, x + 0.7f, 0.54f, z + 0.7f, 90, 70, 40);
+        box(x - 0.8f, 0, z - 0.8f, x + 0.8f, 0.5f, z + 0.8f, 130, 130, 140); prop(x - 0.8f, z - 0.8f, x + 0.8f, z + 0.8f, 0.85f);
         /* a knee-high flower bed, not a tree: a tall planter used to swallow the follow camera */
         box(x - 0.7f, 0.5f, z - 0.7f, x + 0.7f, 0.85f, z + 0.7f, 90, 70, 40);
         box(x - 0.5f, 0.8f, z - 0.5f, x + 0.1f, 1.0f, z + 0.1f, 60, 150, 70);
         box(x + 0.1f, 0.8f, z - 0.3f, x + 0.6f, 0.95f, z + 0.5f, 200, 90, 120);
     }
+    g_mark[12] = g_reclen;
     for (int i = 0; i < 2; i++) {                                              // benches
         float x = (-6 + i * 12.0f) * KX, bz = 7.6f * KZ;
-        box(x - 1, 0.42f, bz, x + 1, 0.5f, bz + 0.5f, 150, 100, 60);
+        box(x - 1, 0.42f, bz, x + 1, 0.5f, bz + 0.5f, 150, 100, 60); prop(x - 1, bz, x + 1, bz + 0.5f, 0.5f);
         box(x - 0.9f, 0, bz + 0.1f, x - 0.8f, 0.42f, bz + 0.4f, 60, 60, 66); box(x + 0.8f, 0, bz + 0.1f, x + 0.9f, 0.42f, bz + 0.4f, 60, 60, 66);
     }
     }
+    g_mark[13] = g_reclen;
     if (is_mall) { geo_mall(); lmx = lmz = 900; lux = 1; luz = 0; lvx = 0; lvz = 1; lm_su = lm_sh = 1; } else { level_dress(lm_which); landmarks(lm_which); }
+    g_mark[14] = g_reclen;
     draw_extras();
-    dl_park = rec_end();
+    g_mark[15] = g_reclen;
+    dl_park = rec_end(); g_prop_on = 0;
     rec_pool(NULL);
 }
 static const char *LWORD = "SKATERS";
@@ -829,7 +862,7 @@ static void gb_collect(void)
 static int solid_at(float x, float z, float y, float m)
 {
     for (int oi = 0; oi < PK->nobs; oi++) { const Obst *o = &PK->obs[oi]; if (x > o->x0 - m && x < o->x1 + m && z > o->z0 - m && z < o->z1 + m && y < o->h - 0.1f) return oi + 1; }
-    for (int i = 0; i < nXB; i++) { const XBox *b = &XB[i]; if (!b->floor && x > b->x0 - m && x < b->x1 + m && z > b->z0 - m && z < b->z1 + m && y < b->h - 0.1f) return 200 + i; }
+    for (int i = 0; i < nXB; i++) { const XBox *b = &XB[i]; if (b->floor != 1 && x > b->x0 - m && x < b->x1 + m && z > b->z0 - m && z < b->z1 + m && y < b->h - 0.1f) return 200 + i; }
     for (int i = 0; i < nXW; i++) { const XWedge *w = &XW[i]; if (x > w->xa - m && x < w->xb + m && z > w->za - m && z < w->zb + m && y < xw_h(w, x, z, 0) - 0.25f) return 300 + i; }
     float dx = x - lmx, dz = z - lmz, u = dx * lux + dz * luz, v = dx * lvx + dz * lvz;
     if (fabsf(u) < 4.6f * lm_su + m && v > -0.1f * lm_su - m && v < 2.3f * lm_su + m && y < 7.0f * lm_sh) return 100;
@@ -1291,8 +1324,9 @@ static int try_grind(u32 kh, int dirx)                    // snap to the nearest
             gtype = (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? 2 : dirx ? 3 : 0;
             if ((kh & KEY_UP) && dirx) gtype = 4;
             if (r->kind == 2 && gtype > 2) gtype = 0;
-            if (r->kind == 2 && lip) { gtype = (kh & KEY_UP) ? 6 : (kh & KEY_DOWN) ? 7 : 5; stall_t = 0; hp_done = 0; }       /* in vert the coping is a lip: stall on it */
-            else if ((kh & KEY_Y) && special >= 100) { gtype = 8; special = 0; }     /* special grind: grab button held as you lock on, meter full */
+            /* in vert: X alone grinds along the coping; UP + X is a lip trick (axle stall; with LEFT rock to fakie, with RIGHT disaster) */
+            if (r->kind == 2 && lip && (kh & KEY_UP)) { gtype = (kh & KEY_LEFT) ? 6 : (kh & KEY_RIGHT) ? 7 : 5; stall_t = 0; hp_done = 0; }
+            else if ((kh & K_GRAB) && special >= 100) { gtype = 8; special = 0; }     /* special grind: grab button held as you lock on, meter full */
             bank_t = 0; land_win = 0;
             board_reset(); special_on = 0;
             add_trick(GRIND_N[gtype], GRIND_P[gtype]);
@@ -1410,7 +1444,7 @@ static int skate_game(void)
         }
         sfx_loop(!air && grind < 0 && !bail_t && !manual, grind >= 0 && !bail_t, spd);
         int dirx = (kh & KEY_RIGHT) ? 1 : (kh & KEY_LEFT) ? -1 : 0;
-        int diry = (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? -1 : 0;
+        int diry = (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? -1 : 0, manual_start = 0;
         for (int i = 0; i < 3; i++) { float d = bt[i] - bc[i]; float st = 22; bc[i] += d > st ? st : d < -st ? -st : d; }
         if (bail_t) {
             bx_w += bvx; bz_w += bvz; by_w += bvy; bvy -= 0.012f; if (by_w < 0.1f) { by_w = 0.1f; bvy = 0; bvx *= 0.9f; bvz *= 0.9f; bspin *= 0.9f; }
@@ -1420,21 +1454,27 @@ static int skate_game(void)
             const Rail *r = &RAILS[grind];
             float len = sqrtf((r->x1 - r->x0) * (r->x1 - r->x0) + (r->z1 - r->z0) * (r->z1 - r->z0));
             if (gtype < 5 || gtype == 8) gpos += gdir * (spd < 0.1f ? 0.1f : spd); else { stall_t++; spd = 0; }
-            gvel += (rand() % 200 - 100) * 0.00002f + gbal * 0.0015f + dirx * 0.004f * (gdir < 0 ? -1 : 1);
+            if (gtype >= 5 && gtype <= 7) gvel = gvel * 0.9f + (rand() % 200 - 100) * 0.000008f + gbal * 0.0004f + dirx * 0.004f;   /* a lip trick is a pose: it wobbles gently, LEFT / RIGHT hold it */
+            else gvel += (rand() % 200 - 100) * 0.00002f + gbal * 0.0015f + dirx * 0.004f * (gdir < 0 ? -1 : 1);
             gbal += gvel;
             combo_pts += gtype == 8 ? 12 : gtype >= 5 ? 7 : 4; grind_mult = 1;
             float t = gpos / len;
             sx = r->x0 + (r->x1 - r->x0) * t; sz = r->z0 + (r->z1 - r->z0) * t; sy = r->h;
             if (special_on) special_on--;
             if (gtype >= 5 && gtype <= 7) {                             /* lip trick: hold the balance; A, or the time running out, drops in */
-                if ((kd & KEY_Y) && !hp_done) { hp_done = 1; add_trick("HANDPLANT", 300); }
+                if ((kd & K_GRAB) && !hp_done) { hp_done = 1; add_trick("HANDPLANT", 300); }
                 if (fabsf(gbal) > 1) bail();
-                else if ((kd & KEY_A) || stall_t >= 120) { grind = -1; air = 1; vert = 1; vturn_done = 1; air_t = 0; vy = 0.03f; spin = 0; spd = 0.09f; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; sz = sz > 0 ? AZ - 2.3f : -(AZ - 2.3f); vz_air = sz > 0 ? -0.02f : 0.02f; add_trick("DROP IN", 120); }
+                else if ((ku & K_OLLIE) || stall_t >= 75) { grind = -1; air = 1; vert = 1; vturn_done = 1; air_t = 0; vy = 0.03f; spin = 0; spd = 0.09f; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; sz = sz > 0 ? AZ - 2.3f : -(AZ - 2.3f); vz_air = sz > 0 ? -0.02f : 0.02f; add_trick("DROP IN", 120); }
             }
             else if (fabsf(gbal) > 1) bail();
-            else if (t < 0 || t > 1 || (kd & KEY_A)) {
-                grind = -1; air = 1; air_t = 0; vy = (kd & KEY_A) ? 0.2f : 0.08f; spin = 0; vert = 0; yawvis = yaw;
-                if (kd & KEY_A) { add_trick("GRIND OLLIE OUT", 40); }
+            else if (t < 0 || t > 1 || (ku & K_OLLIE)) {
+                int pop = (ku & K_OLLIE) != 0;
+                grind = -1; air = 1; air_t = 0; vy = pop ? 0.2f : 0.08f; spin = 0; vert = 0; yawvis = yaw;
+                if (pop) { add_trick("GRIND OLLIE OUT", 40); }
+                if (r->kind == 2) {                                          /* off the coping: back into the ramp, not out over the deck */
+                    float sg = sz < 0 ? -1.0f : 1.0f; vert = 1; vturn_done = 1; sz = sg * (AZ - 2.3f); vy = pop ? 0.09f : 0.02f;
+                    yaw = sg > 0 ? 180.0f : 0.0f; yawvis = yaw; spd = spd < 0.07f ? 0.07f : spd; vz_air = -sg * 0.02f;
+                }
             }
         } else {
             if (!air) {
@@ -1443,19 +1483,24 @@ static int skate_game(void)
                 sy = gy; { int wi = xw_at(sx, sz); if (wi >= 0 && XW[wi].esc) sz += XW[wi].esc * 0.045f; }      /* escalators carry you */
                 if (!manual) yaw -= dirx * 3.2f; yawvis += (yaw - yawvis) * 0.5f;
                 int onramp = PK->qh > 0 && fabsf(sz) >= AZ - 4.2f && fabsf(sz) < AZ - 2.2f;     // the curved transition (the deck behind it is flat)
-                if (kh & KEY_L) {                                                          // manual: L + up / down balances on two wheels
-                    if (!manual && spd > 0.04f && !onramp) { manual = diry < 0 ? -1 : 1; mbal = 0; mvel = 0; bank_t = 0; land_win = 0;
-                        if ((kh & KEY_Y) && special >= 100) { special = 0; add_trick("CASPER", 700); } else add_trick(manual > 0 ? "MANUAL" : "NOSE MANUAL", 60); }
+                /* manual: tap UP then DOWN (nose manual: DOWN then UP), as in the Tony Hawk games; L + UP / DOWN also works */
+                { int tap = (kd & KEY_UP) ? 1 : (kd & KEY_DOWN) ? -1 : 0; if (man_tap_t) man_tap_t--;
+                  if (tap && !manual && man_tap_t && man_tap == -tap && spd > 0.04f && !onramp) { manual_start = tap > 0 ? -1 : 1; } else manual_start = 0;
+                  if (tap) { man_tap = tap; man_tap_t = 14; } }
+                if ((kh & KEY_L) || manual_start || manual) {                               /* a manual lasts until you ollie out or lose the balance */                // balancing on two wheels
+                    if (!manual && spd > 0.04f && !onramp && (manual_start || (kh & KEY_L))) { manual = manual_start ? manual_start : (diry < 0 ? -1 : 1); mbal = 0; mvel = 0; bank_t = 0; land_win = 0;
+                        if ((kh & K_GRAB) && special >= 100) { special = 0; add_trick("CASPER", 700); } else add_trick(manual > 0 ? "MANUAL" : "NOSE MANUAL", 60); }
                     if (manual) {                                                          /* forgiving balance: weak drift, damped, a wide safe zone; up / down steer it back */
                         mvel += (rand() % 200 - 100) * 0.000006f + mbal * 0.0005f - diry * manual * 0.0011f + dirx * 0.0004f;
                         mvel *= 0.94f; mbal += mvel; if (!diry) mbal *= 0.995f; combo_pts += 2;
                         if (fabsf(mbal) > 1.25f) { bail(); }
                     }
-                } else if (manual) { manual = 0; bank_t = 14; }   /* off the manual: a moment to ollie or manual again before it banks */
+                }   /* off the manual: a moment to ollie or manual again before it banks */
                 if (!bail_t) {
                     if (kh & KEY_DOWN && !manual) spd -= 0.006f; else if (spd < (CF.cap + SV.st[0] * 0.005f) * (special >= 100 ? 1.12f : 1.0f) && !onramp) spd += 0.0085f;   /* a full special meter: THPS's boosted stats */
                     if (spd < 0) spd = 0;
-                    crouch = (kh & KEY_A) != 0 && !manual;
+                    crouch = (kh & K_OLLIE) != 0 && !manual;
+                    if (crouch && !onramp && spd < (CF.cap + SV.st[0] * 0.005f) * 1.15f) spd += 0.004f;   /* crouched: tuck and pick up speed */
                     if (onramp) {                                                  // gravity on the transition: climbing sheds speed, rolling down gains it, crouching pumps it
                         float up = cosf(yaw / DEG) * (sz < 0 ? -1.0f : 1.0f), sl = fabsf(gz); if (sl > 1.2f) sl = 1.2f;
                         float fu = fabsf(up) + 0.3f; if (fu > 1) fu = 1;
@@ -1465,11 +1510,11 @@ static int skate_game(void)
                     }
                     if (onramp && spd < 0.012f && !manual) { yaw = sz > 0 ? 180 : 0; yawvis = yaw; spd = 0.05f; }   // out of speed on the ramp: roll back down
                     if ((kd & KEY_R) && rev_t > 0 && !manual) { rev_t = 0; land_win = 0; add_trick("REVERT", 150); spd = spd < 0.1f ? 0.1f : spd + 0.02f; if (spd > CF.cap + SV.st[0] * 0.005f) spd = CF.cap + SV.st[0] * 0.005f; yawvis += 360; bank_t = 18; sfx_noise(1800, 50); }
-                    if ((ku & KEY_A) && manual) { manual = 0; bank_t = 45; air = 1; air_t = 0; vy = CF.pop + SV.st[1] * 0.004f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset(); add_trick("MANUAL OLLIE", 80); }
-                    if (ku & KEY_A && !manual && !air) { if (bank_t && combo_n && land_win) bank();   /* landed plain: an ollie starts a new combo (out of a manual or revert it carries on) */
+                    if ((ku & K_OLLIE) && manual) { manual = 0; bank_t = 45; air = 1; air_t = 0; vy = CF.pop + SV.st[1] * 0.004f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset(); add_trick("MANUAL OLLIE", 80); }
+                    if (ku & K_OLLIE && !manual && !air) { if (bank_t && combo_n && land_win) bank();   /* landed plain: an ollie starts a new combo (out of a manual or revert it carries on) */
                         sfx_noise(2600, 60); air = 1; air_t = 0; vy = CF.pop + SV.st[1] * 0.004f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset(); if (kh & KEY_UP) { vy *= 0.93f; add_trick("NOLLIE", 30); } else add_trick("OLLIE", 10);
                         if (fabsf(sx) > AX - 2.0f && sx * sinf(yaw / DEG) > 0 && spd > 0.06f) { yaw = -yaw; yawvis = yaw; add_trick("WALLIE", 120); } }
-                    if (kd & KEY_B && !manual && spd > 0.04f) {                          // flat ground flip: pop and flip together
+                    if (kd & K_FLIP && !manual && spd > 0.04f) {                         // flat ground flip: pop and flip together
                         if (bank_t && combo_n && land_win) bank();
                         air = 1; air_t = 0; vy = 0.171f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
                         if (diry > 0 && dirx) { bt[2] = -360; bt[1] = 180 * dirx; add_trick("VARIAL HEELFLIP", 160); flip_comp[2]++; }
@@ -1486,7 +1531,7 @@ static int skate_game(void)
                         float ax_ = sinf(yaw / DEG), az_ = cosf(yaw / DEG), q0x, q0z;
                         float g1 = surf(sx + ax_ * spd, sz + az_ * spd, &q0x, &q0z), rise = g1 - gy;
                         if (!onramp && spd > 0.07f && gy > 0.15f && rise < 0.002f && lastrise > 0.012f) {
-                            air = 1; air_t = 0; vy = 0.05f + lastrise * 2.0f + spd * 0.25f + ((kh & KEY_A) ? 0.03f : 0); spin = 0; crouch = 0; yawvis = yaw; board_reset();
+                            air = 1; air_t = 0; vy = 0.05f + lastrise * 2.0f + spd * 0.25f + ((kh & K_OLLIE) ? 0.03f : 0); spin = 0; crouch = 0; yawvis = yaw; board_reset();
                             sfx_noise(2600, 60); add_trick("AIR", 25);
                         }
                         lastrise = rise > 0 ? rise : 0;
@@ -1499,7 +1544,7 @@ static int skate_game(void)
                 air_t++;
                 if (wr_t > 0) {                                                                  /* wall ride: cling to the arena wall and slide along it, then kick off */
                     wr_t--; dirx = 0; vy = 0.0115f; spd = spd < 0.09f ? 0.09f : spd; combo_pts += 5; yaw = wr_yaw; yawvis = yaw; spin = 0;
-                    if (wr_t == 0 || (kd & KEY_A)) { wr_t = 0; yaw = wr_side > 0 ? -90.0f : 90.0f; yawvis = yaw; vy = 0.13f; spd = 0.1f; }
+                    if (wr_t == 0 || (ku & K_OLLIE)) { wr_t = 0; yaw = wr_side > 0 ? -90.0f : 90.0f; yawvis = yaw; vy = 0.13f; spd = 0.1f; }
                 }
                 yaw -= dirx * (vert ? 6 : 7 + SV.st[3]);
                 spin += dirx * (vert ? 6 : 7 + SV.st[3]);
@@ -1509,9 +1554,9 @@ static int skate_game(void)
                     vturn_done = 1; float h0 = yaw + spin; yaw = 180 - h0 - spin; spd = spd < 0.07f ? 0.07f : spd; }
                 if (vert && vturn_done && spd < 0.13f) spd += 0.0015f;
                 if (vert) { float dy = yaw - yawvis; while (dy > 180) dy -= 360; while (dy < -180) dy += 360; yawvis += dy * 0.2f; } else yawvis = yaw;
-                if (kd & KEY_B) {
+                if (kd & K_FLIP) {
                     float busy = fabsf(bt[0]) + fabsf(bt[1]) + fabsf(bt[2]);
-                    if ((kh & KEY_Y) && special >= 100) { add_trick("JABRONI DRIVER", 1000); special = 0; special_on = 40; bt[2] += 720; bt[1] += 360; }
+                    if ((kh & K_GRAB) && special >= 100) { add_trick("JABRONI DRIVER", 1000); special = 0; special_on = 40; bt[2] += 720; bt[1] += 360; }
                     else if (busy < 1) {
                         if (diry > 0 && dirx) { bt[2] = -360; bt[1] = 180 * dirx; add_trick("VARIAL HEELFLIP", 160); }
                         else if (diry < 0 && dirx) { bt[0] = 360; bt[1] = 180 * dirx; add_trick("HARDFLIP", 220); }
@@ -1524,12 +1569,12 @@ static int skate_game(void)
                         if (over_dump && !did_dumpster) { did_dumpster = 1; add_trick("GAP BONUS", 500); }
                     }
                 }
-                if (kd & KEY_Y && !grab) {
+                if (kd & K_GRAB && !grab) {
                     int gi = diry > 0 ? 2 : diry < 0 ? 3 : dirx ? (dirx > 0 ? 4 : 5) : 1;
                     if (vert && gi == 1) gi = 6;
                     grab = gi; grab_t = 0; add_trick(GRABS[gi - 1].name, GRABS[gi - 1].pts);
                 }
-                if (grab) { grab_t++; if (kh & KEY_Y) combo_pts += 3; else grab = 0; }
+                if (grab) { grab_t++; if (kh & K_GRAB) combo_pts += 3; else grab = 0; }
                 if (special_on) special_on--;
                 if (kd & KEY_X) try_grind(kh, dirx);
                 float gx, gz; float gy = surf(sx, sz, &gx, &gz);
@@ -1547,7 +1592,7 @@ static int skate_game(void)
                     if (!solid_at(nx, sz, sy, 0.25f)) { nz = sz; spd *= 0.9f; }
                     else if (!solid_at(sx, nz, sy, 0.25f)) { nx = sx; spd *= 0.9f; }
                     else {
-                        nx = sx; nz = sz; if (!air && (hit < 100 || hit >= 200) && spd > 0.16f) bail(); else spd *= 0.4f;
+                        nx = sx; nz = sz; spd *= 0.35f; if (!air && spd > 0.05f) sfx_noise(500, 70);   /* a bonk, not a bail (Tony Hawk) */
                         yaw += (dirx < 0 ? -7 : 7); yawvis = yaw;
                     }
                 }
@@ -1556,7 +1601,7 @@ static int skate_game(void)
                   for (int k = 0; h2 && k < 24; k++) { solid_centre(h2, &cx, &cz); float ex = nx - cx, ez = nz - cz, l = sqrtf(ex * ex + ez * ez); if (l < 0.01f) { ex = 1; ez = 0; l = 1; } nx += ex / l * 0.12f; nz += ez / l * 0.12f; h2 = solid_at(nx, nz, sy, 0.25f); } }
                 if (nx < -(AX - 1.15f) || nx > AX - 1.15f) {
                     if (air && !vert && sy > 0.35f && spd > 0.04f && wr_t == 0 && (kh & KEY_X)) { wr_t = 30; wr_side = nx > 0 ? 1 : -1; wr_yaw = cosf(yaw / DEG) >= 0 ? 0.0f : 180.0f; nx = sx; add_trick("WALL RIDE", 250); }
-                    else if (air && !vert && sy > 0.35f && (kh & KEY_A)) { yaw = -yaw; spin = -spin; nx = sx; vy = 0.13f; spd *= 0.9f; yawvis = yaw; add_trick("WALL PLANT", 150); }
+                    else if (air && !vert && sy > 0.35f && (kd & K_OLLIE)) { yaw = -yaw; spin = -spin; nx = sx; vy = 0.13f; spd *= 0.9f; yawvis = yaw; add_trick("WALL PLANT", 150); }
                     else { yaw = -yaw; spin = -spin; nx = sx; spd *= 0.6f; yawvis = yaw; }
                 }
                 if (PK->qh <= 0 && fabsf(nz) >= AZ - 2.2f) { yaw = 180 - yaw; spin = -spin; nz = sz; spd *= 0.6f; yawvis = yaw; }
@@ -1589,6 +1634,7 @@ static int skate_game(void)
         for (int gi = 0; gi < 3 && !free_mode; gi++) if (!goal_done[gi] && goal_ok(gi)) { goal_done[gi] = 1; score += 1000; say("GOAL DONE! +1000"); sfx_blip(660, 100); sfx_blip(990, 100); sfx_blip(1320, 100); }
         skate_draw();
         swiWaitForVBlank();
+        g_polys = GFX_POLYGON_RAM_USAGE; g_verts = GFX_VERTEX_RAM_USAGE;   /* last frame's polygon / vertex use (limits 2048 / 6144): kept for the test probe */
         if ((frame % 6) == 0) skate_hud();
     }
     bank();
@@ -1831,7 +1877,7 @@ static void sky_quads(void)
 }
 static void tree(float x, float z, float s)
 {
-    box(x - 0.18f * s, 0, z - 0.18f * s, x + 0.18f * s, 2.4f * s, z + 0.18f * s, 96, 70, 46);
+    box(x - 0.18f * s, 0, z - 0.18f * s, x + 0.18f * s, 2.4f * s, z + 0.18f * s, 96, 70, 46); prop(x - 0.3f * s, z - 0.3f * s, x + 0.3f * s, z + 0.3f * s, 2.4f * s);
     box(x - 1.2f * s, 2.2f * s, z - 1.2f * s, x + 1.2f * s, 3.6f * s, z + 1.2f * s, 52, 112, 58);
     box(x - 0.8f * s, 3.6f * s, z - 0.8f * s, x + 0.8f * s, 4.5f * s, z + 0.8f * s, 66, 130, 68);
 }
@@ -1956,22 +2002,22 @@ static void level_dress(int which)
         for (int i = 0; i < 12; i++) { float x0 = -AX + i * (AX / 6.0f), x1 = x0 + AX / 6.0f; BIND(0); BEGIN(GL_QUADS); C((i & 1) ? 240 : 38, (i & 1) ? 238 : 124, (i & 1) ? 232 : 66);
             V(x0, 3.4f, SZ(-15.0f)); V(x1, 3.4f, SZ(-15.0f)); V(x1, 2.9f, SZ(-13.9f)); V(x1, 2.9f, SZ(-13.9f)); END(); }
         box(-4.4f, 3.7f, SZ(-15.0f), 4.4f, 4.9f, SZ(-14.7f), 236, 230, 214); sign_text(0, 3.95f, SZ(-14.68f), 0.13f, "PORK STORE", 176, 36, 36);
-        box(SX(-14), 0, SZ(9.6f), SX(-14) + 0.35f, 0.7f, SZ(9.6f) + 0.35f, 200, 38, 38); box(SX(-14) - 0.1f, 0.7f, SZ(9.6f) - 0.05f, SX(-14) + 0.45f, 0.8f, SZ(9.6f) + 0.4f, 200, 38, 38);
-        box(SX(12.5f), 0, SZ(-13.5f), SX(12.5f) + 1.6f, 0.5f, SZ(-13.5f) + 0.8f, 130, 94, 60);
+        box(SX(-14), 0, SZ(9.6f), SX(-14) + 0.35f, 0.7f, SZ(9.6f) + 0.35f, 200, 38, 38); prop(SX(-14) - 0.1f, SZ(9.6f) - 0.1f, SX(-14) + 0.45f, SZ(9.6f) + 0.45f, 0.8f); box(SX(-14) - 0.1f, 0.7f, SZ(9.6f) - 0.05f, SX(-14) + 0.45f, 0.8f, SZ(9.6f) + 0.4f, 200, 38, 38);
+        box(SX(12.5f), 0, SZ(-13.5f), SX(12.5f) + 1.6f, 0.5f, SZ(-13.5f) + 0.8f, 130, 94, 60); prop(SX(12.5f), SZ(-13.5f), SX(12.5f) + 1.6f, SZ(-13.5f) + 0.8f, 0.5f);
         break;
     case 2:   /* Bada Bing: dark brick, neon strips, velvet rope posts */
         box(-AX, 0, SZ(-16.1f), AX, 6.0f, SZ(-15.0f), 36, 24, 40);
         for (int i = 0; i < 12; i++) zq(-AX, 0.4f + i * 0.45f, AX, 0.45f + i * 0.45f, SZ(-14.98f), 30, 20, 34);
         box(-AX + 1, 4.1f, SZ(-15.0f), AX - 1, 4.2f, SZ(-14.9f), 255, 70, 170); box(-AX + 1, 4.5f, SZ(-15.0f), AX - 1, 4.6f, SZ(-14.9f), 70, 230, 255);
         box(-3.2f, 2.0f, SZ(-15.0f), 3.2f, 3.6f, SZ(-14.8f), 24, 10, 20); sign_text(0, 2.12f, SZ(-14.78f), 0.17f, "OPEN", 70, 230, 255);
-        for (int i = 0; i < 6; i++) { float x = SX(-9.0f + i * 3.6f), z = SZ(13.0f); box(x, 0, z, x + 0.1f, 1.0f, z + 0.1f, 214, 176, 60); box(x - 0.1f, 1.0f, z - 0.1f, x + 0.2f, 1.1f, z + 0.2f, 214, 176, 60); }
+        for (int i = 0; i < 6; i++) { float x = SX(-9.0f + i * 3.6f), z = SZ(13.0f); box(x, 0, z, x + 0.1f, 1.0f, z + 0.1f, 214, 176, 60); prop(x - 0.08f, z - 0.08f, x + 0.18f, z + 0.18f, 1.1f); box(x - 0.1f, 1.0f, z - 0.1f, x + 0.2f, 1.1f, z + 0.2f, 214, 176, 60); }
         box(SX(-9.0f), 0.75f, SZ(13.0f) + 0.03f, SX(9.0f), 0.82f, SZ(13.0f) + 0.07f, 170, 20, 40);
         break;
     default:  /* Barone Sanitation: a chain-link yard, dumpsters and a truck with BARONE on the side */
         box(-AX, 0, SZ(-16.1f), AX, 3.4f, SZ(-15.9f), 150, 154, 160);
         for (int i = 0; i < 13; i++) box(-AX + i * (AX / 6.0f), 0, SZ(-16.1f), -AX + 0.1f + i * (AX / 6.0f), 3.8f, SZ(-15.9f), 90, 94, 100);
-        box(SX(-14.5f), 0, SZ(-14.6f), SX(-14.5f) + 3.0f, 1.4f, SZ(-14.6f) + 1.8f, 44, 124, 66); box(SX(-10.5f), 0, SZ(-14.6f), SX(-10.5f) + 3.0f, 1.4f, SZ(-14.6f) + 1.8f, 44, 124, 66); box(SX(-6.5f), 0, SZ(-14.6f), SX(-6.5f) + 3.0f, 1.4f, SZ(-14.6f) + 1.8f, 70, 74, 80);
-        box(SX(6.0f), 0.5f, SZ(-14.9f), SX(6.0f) + 8.5f, 3.3f, SZ(-14.9f) + 2.3f, 226, 226, 220); box(SX(6.0f) + 8.5f, 0.5f, SZ(-14.9f), SX(6.0f) + 10.8f, 2.4f, SZ(-14.9f) + 2.3f, 214, 196, 70);
+        box(SX(-14.5f), 0, SZ(-14.6f), SX(-14.5f) + 3.0f, 1.4f, SZ(-14.6f) + 1.8f, 44, 124, 66); for (int dd = 0; dd < 3; dd++) prop(SX(-14.5f + dd * 4.0f), SZ(-14.6f), SX(-14.5f + dd * 4.0f) + 3.0f, SZ(-14.6f) + 1.8f, 1.4f); box(SX(-10.5f), 0, SZ(-14.6f), SX(-10.5f) + 3.0f, 1.4f, SZ(-14.6f) + 1.8f, 44, 124, 66); box(SX(-6.5f), 0, SZ(-14.6f), SX(-6.5f) + 3.0f, 1.4f, SZ(-14.6f) + 1.8f, 70, 74, 80);
+        box(SX(6.0f), 0.5f, SZ(-14.9f), SX(6.0f) + 8.5f, 3.3f, SZ(-14.9f) + 2.3f, 226, 226, 220); prop(SX(6.0f), SZ(-14.9f), SX(6.0f) + 10.8f, SZ(-14.9f) + 2.3f, 3.3f); box(SX(6.0f) + 8.5f, 0.5f, SZ(-14.9f), SX(6.0f) + 10.8f, 2.4f, SZ(-14.9f) + 2.3f, 214, 196, 70);
         box(SX(6.0f) + 8.7f, 1.5f, SZ(-14.9f) + 2.28f, SX(6.0f) + 10.6f, 2.3f, SZ(-14.9f) + 2.3f, 160, 210, 226);
         for (int i = 0; i < 3; i++) box(SX(6.0f) + 1.0f + i * 3.6f, 0, SZ(-14.9f) + 2.1f, SX(6.0f) + 2.2f + i * 3.6f, 0.9f, SZ(-14.9f) + 2.3f, 20, 20, 24);
         sign_text(SX(6.0f) + 4.25f, 1.45f, SZ(-14.9f) + 2.32f, 0.19f, "BARONE", 40, 120, 70);

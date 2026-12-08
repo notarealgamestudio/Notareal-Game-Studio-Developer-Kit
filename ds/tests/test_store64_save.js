@@ -19,6 +19,9 @@ if (b.status === 0) {
   const m = String(cr.stderr).match(/CRASHRESULT crashes (\d+) health (\d+) dmg (\d+) speed (-?[\d.]+)/);
   t('a hard wall hit is counted, hurts the driver and damages the car', !!m && +m[1] >= 1 && +m[2] < 100 && +m[2] >= 1 && +m[3] > 0);
   t('the crashed car bounces back instead of passing through', !!m && +m[4] < 5);
+  const cw = cp.spawnSync(exe, ['500'], { encoding: 'utf8', env: Object.assign({}, process.env, { ST_KEYS: '20-40:START;60-80:KICK;100-120:KICK', ST_CARPUSH: '400' }), timeout: 60000 });
+  const cm = String(cw.stderr).match(/CARPUSH along (-?[\d.]+) side (-?[\d.]+)/);
+  t('on foot, a car is solid: the player is pushed out of its body', !!cm && (Math.abs(+cm[1]) >= 2.3 || Math.abs(+cm[2]) >= 1.0));
   const src = fs.readFileSync(path.join(dir, 'store_game.h'), 'utf8'); t('the title offers CONTINUE and NEW GAME', /START: CONTINUE/.test(src) && /B: NEW GAME/.test(src));
   t('the N64 build has an EEPROM save type', /N64_ROM_SAVETYPE = eeprom4k/.test(fs.readFileSync(path.join(dir, '..', 'n64', 'Makefile'), 'utf8')) && /eeprom_write_bytes/.test(fs.readFileSync(path.join(dir, '..', 'n64', 'hal_n64.c'), 'utf8')));
 }

@@ -30,6 +30,11 @@ static unsigned bot_keys(void)
 }
 static void tp_hook(void)
 {
+    if (getenv("ST_CARPUSH") && gs_state != GS_TITLE) { int f0 = atoi(getenv("ST_CARPUSH"));
+        if (frame == f0) { in_car = -1; cars[0].active = 1; cars[0].parked = 1; cars[0].driver = -1; cars[0].speed = 0; cars[0].a = 0.7f; cars[0].x = p_x + 3; cars[0].z = p_z; }
+        if (frame == f0 + 1) { p_x = cars[0].x + 0.6f; p_z = cars[0].z + 0.2f; }
+        if (frame == f0 + 3) { float dx = p_x - cars[0].x, dz = p_z - cars[0].z, ca = f_cos(cars[0].a), sa = f_sin(cars[0].a);
+            fprintf(stderr, "CARPUSH along %.2f side %.2f\n", dx * ca + dz * sa, -dx * sa + dz * ca); } }
     if (getenv("ST_CRASH") && frame == atoi(getenv("ST_CRASH")) && gs_state != GS_TITLE)
     {   /* ram a wall: find a free cell with a blocked cell to its east, put car 0 two metres short at speed */
         for (int cz = 4; cz < 60; cz++) for (int cx = 4; cx < 76; cx++) if (!blocked((cx + 0.5f) * CS, (cz + 0.5f) * CS, 1.3f) && !blocked((cx + 1.5f) * CS, (cz + 0.5f) * CS, 1.3f) && !blocked((cx + 2.5f) * CS, (cz + 0.5f) * CS, 1.3f) && blocked((cx + 3.5f) * CS, (cz + 0.5f) * CS, 1.3f) && !blocked((cx - 0.5f) * CS, (cz + 0.5f) * CS, 1.3f))\

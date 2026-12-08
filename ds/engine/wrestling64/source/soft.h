@@ -21,7 +21,7 @@ static u16 shade(u16 c, int f) {
     int r = ((c & 31) * f) >> 5, g = (((c >> 5) & 31) * f) >> 5, b = (((c >> 10) & 31) * f) >> 5;
     return rgb(r, g, b);
 }
-typedef struct { float x, y, z; } V3;
+typedef struct __attribute__((aligned(8))) { float x, y, z, w_; } V3;   /* 16 bytes, 8-aligned: a 12-byte float triple passed by value was moved with ldl/ldr/lwu, which the RG DS Plus core's ARM recompiler mistranslates (it crashed Bmac, Get Away Drivers, Richmond 64) */
 /* depth buffer (1/z, bigger = nearer) used only while the wrestlers are drawn, so limbs and torsos overlap correctly without a painter's sort */
 static uint32_t zbuf[SW * SH]; static int zmode;
 static int zy0 = SH, zy1 = -1;   /* rows the depth buffer has been written on since the last clear */
@@ -37,7 +37,7 @@ static void camera_basis(void) {
     Rx = cy; Ry = 0; Rz = sy;
     Ux = -sy * sp; Uy = cp; Uz = cy * sp;
 }
-static int project(V3 p, int *sx, int *sy, float *z) {
+static inline __attribute__((always_inline)) int project(V3 p, int *sx, int *sy, float *z) {
     float dx = p.x - camx, dy = p.y - camy, dz = p.z - camz;
     float x = dx * Rx + dy * Ry + dz * Rz;
     float y = dx * Ux + dy * Uy + dz * Uz;

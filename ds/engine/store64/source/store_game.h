@@ -410,6 +410,15 @@ static void outside_update(unsigned kd, unsigned kh, int sx, int sy)
         if (moved) p_walk += sp * 3.2f; if (iy_ > 0.3f) cam_yaw += f_wrap(p_yaw - cam_yaw) * 0.02f;
     }
     else p_speed = 0;
+    /* cars are solid on foot (GTA): push the player out of any car body (4.6 x 2.0 m, turned with the car) */
+    for (int i = 0; i < MAX_CARS; i++) { const Car *c = &cars[i]; if (!c->active) continue;
+        float dx = p_x - c->x, dz = p_z - c->z; if (dx * dx + dz * dz > 16.0f) continue;
+        float ca = f_cos(c->a), sa = f_sin(c->a), along = dx * ca + dz * sa, side = -dx * sa + dz * ca, hl = 2.3f + P_R, hw = 1.0f + P_R;
+        if (f_abs(along) < hl && f_abs(side) < hw) {
+            if (hl - f_abs(along) < hw - f_abs(side)) along = along < 0 ? -hl : hl; else side = side < 0 ? -hw : hw;
+            float nx = c->x + along * ca - side * sa, nz = c->z + along * sa + side * ca;
+            if (!blocked(nx, nz, P_R)) { p_x = nx; p_z = nz; }
+        } }
     if (punch_t > 0) punch_t--;
     if ((kd & K_RELOAD) && !dialog_active())
     {   punch_t = 12; for (int i = 0; i < MAX_PEDS; i++) { Ped *q = &peds[i]; if (!q->active || q->down) continue; float dx = q->x - p_x, dz = q->z - p_z; if (dx * dx + dz * dz < 3.2f && dx * f_sin(p_yaw) + dz * f_cos(p_yaw) > 0) { q->down = 1; q->timer = 240; q->speed = 0; crime(q->kind == 1 ? 2 : 1); h_blip(260, 1);

@@ -9,7 +9,7 @@ FATAL = {"lld", "scd", "dmfc0", "dmtc0", "tge", "tgeu", "tlt", "tltu", "tne",
 # dynarec (do_unalignedwritestub) -> SIGTRAP. Fatal inside memcpy/memset (the kit's
 # nr_memfix.o replaces both); anywhere else it's a warning to check.
 UNALIGNED_STORE_FATAL_IN = {"memcpy", "memset", "memmove"}
-WARN = {"ldl", "ldr", "sdl", "sdr", "swl", "swr",   # 64-bit unaligned: mistranslated by old ARM64 dynarec (kit builds with -mmemcpy; leftovers are crash/video/decompress paths)
+WARN = {"lwu", "ldl", "ldr", "sdl", "sdr", "swl", "swr",   # 64-bit unaligned: mistranslated by old ARM64 dynarec (kit builds with -mmemcpy; leftovers are crash/video/decompress paths)
         "break", "bal", "bgezal", "bltzal", "bgezall", "bltzall"}   # BxxZAL: crash old ARM64 dynarec if executed (only in decompressors - keep compression off)   # only runs on divide-by-zero / asserts; fine unless reached
 elf = sys.argv[1]
 dis = subprocess.run([os.path.join(os.environ.get("N64_INST", "/opt/libdragon"), "bin/mips64-elf-objdump"), "-d", "--no-show-raw-insn", elf], capture_output=True, text=True).stdout
@@ -31,6 +31,14 @@ for l in dis_raw.splitlines():
 bad = 0
 for op, lst in sorted(hits.items()):
     fatal = op in FATAL or (op in ("swl", "swr", "sdl", "sdr") and any(f in UNALIGNED_STORE_FATAL_IN for _, f in lst))
+    # Unaligned loads/stores in GAME code crash the stock RG DS Plus core's ARM64 recompiler (an emitted 0xffffffff, SIGILL):
+    # Bmac (face_n), Get Away Drivers (draw_vehicle) and Richmond 64 (obox) all crashed on the device this way. Library code
+    # that only runs after a crash or in debug output is tolerated. Usual cause: a 12-byte float struct passed by value
+    # (fix: __attribute__((aligned(8))) on the type, or pass a pointer).
+    LIBOK = ("strstr", "isviewer_write", "inspector_page_exception", "memset", "memcpy", "memmove", "decompress_lz4_full_fast", "decompress_shrinkler_full_fast", "kthread_backtrace", "reseed_from_entropy")   # libdragon: decompressors are off (no compressed assets), backtrace only after a crash
+    game = sorted(set(f for _, f in lst if not f.startswith("_") and f not in LIBOK))
+    if op in ("lwu", "ldl", "ldr", "lwl", "lwr", "sdl", "sdr", "swl", "swr") and game:
+        fatal = True; print(f"FAIL: {op} in game code: {', '.join(game[:8])}")
     level = "FAIL" if fatal else "warn"
     if fatal: bad += len(lst)
     fns = sorted(set(f for _, f in lst))

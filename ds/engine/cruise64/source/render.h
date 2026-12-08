@@ -33,7 +33,7 @@ static float fogk(void) { return ENV.fogk; }
 static int fog_level(float z) { float f = z * ENV.fogk; if (f < 0.18f) return 0; f = (f - 0.18f) / 0.82f; if (f > 1) f = 1; return (int)(f * f * 16.0f + 0.5f); }
 static u16 fogmix(u16 c, int f) { if (!f) return c; return (u16)((cr_(c) + (((cr_(FOGC) - cr_(c)) * f) >> 4)) | ((cg_(c) + (((cg_(FOGC) - cg_(c)) * f) >> 4)) << 5) | ((cb_(c) + (((cb_(FOGC) - cb_(c)) * f) >> 4)) << 10) | 0x8000); }
 typedef struct { float x, y, z, u, v; } TV;
-static V3 v3(float x, float y, float z) { V3 r = { x, y, z }; return r; }
+static inline __attribute__((always_inline)) V3 v3(float x, float y, float z) { V3 r = { x, y, z }; return r; }
 #ifdef CR_RDP
 #include "rdp_backend.h"
 #else
@@ -207,7 +207,7 @@ static const CarDim CARDIM[6] = {
 };
 typedef struct { float z, yb, yk, yt, wb, wk, wt; } Ring;
 static float car_px, car_py, car_pz, car_cy, car_sy, car_cp, car_sp, car_cr, car_sr;
-static V3 car_xf(float x, float y, float z) {
+static inline __attribute__((always_inline)) V3 car_xf(float x, float y, float z) {
     float x1 = x * car_cr - y * car_sr, y1 = x * car_sr + y * car_cr; float y2 = y1 * car_cp + z * car_sp, z2 = -y1 * car_sp + z * car_cp;
     V3 w; w.x = car_px + car_cy * x1 + car_sy * z2; w.z = car_pz + car_sy * x1 - car_cy * z2; w.y = car_py + y2; return w;
 }
@@ -221,7 +221,7 @@ static u16 shade_face(u16 base, V3 *p, int gloss, int fog) {
     if (gloss && dl > 0.86f && ny > 0.4f) c = art_mix(c, 0x7fff, (int)((dl - 0.86f) * 160)); return fogmix(c, fog);
 }
 /* draw one quad of a car part; `centre` orients the normal outward so winding never matters */
-static void cq(V3 a, V3 b, V3 c, V3 d, V3 centre, u16 col, int gloss, int fog) {
+static inline __attribute__((always_inline)) void cq(V3 a, V3 b, V3 c, V3 d, V3 centre, u16 col, int gloss, int fog) {
     V3 p[4] = { a, b, c, d };
     float ax = b.x - a.x, ay = b.y - a.y, az = b.z - a.z, bx = c.x - a.x, by = c.y - a.y, bz = c.z - a.z; float nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
     float mx = (a.x + b.x + c.x + d.x) * 0.25f, my = (a.y + b.y + c.y + d.y) * 0.25f, mz = (a.z + b.z + c.z + d.z) * 0.25f;

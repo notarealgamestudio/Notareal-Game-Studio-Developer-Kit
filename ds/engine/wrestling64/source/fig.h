@@ -5,7 +5,7 @@
 #define FIG_H
 #include "wr64.h"
 
-typedef struct { float x, y, z; } FV;
+typedef struct __attribute__((aligned(8))) { float x, y, z, w_; } FV;   /* 16 bytes, 8-aligned: a 12-byte float triple passed by value was moved with ldl/ldr/lwu, which the RG DS Plus core's ARM recompiler mistranslates (it crashed Bmac, Get Away Drivers, Richmond 64) */
 
 /* Degrees and metres. Zero is a person standing straight with arms at the sides. Index 0 of a pair is the right
  * side (+x), index 1 the left. */

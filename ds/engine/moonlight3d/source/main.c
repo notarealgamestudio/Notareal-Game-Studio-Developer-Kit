@@ -80,7 +80,7 @@ static int solid_at(float x, float z, float r)
 typedef enum { SC_TITLE, SC_NAME, SC_PLAY, SC_FADE, SC_END } Scene;
 enum { TAB_MAP, TAB_BAG };
 static MhSave sv; static Scene scene = SC_TITLE; static int tab = TAB_BAG, act = 0, frames = 0, nameStage = 0, haveSave = 0;
-static float px = 0.0f, pz = 4.2f, hd = 0, cam = 0.0f, vx, vz, camOrbit; static int walkAnim;
+static float px = 0.0f, pz = 4.2f, hd = 0, cam = 0.0f, vx, vz, camOrbit, camDist = 7.0f; static int walkAnim, camHold;
 static MhText nameBuf; static const char *namePrompt = ""; static int renamePig = -1;
 static enum { VIEW_NONE, VIEW_CHEST, VIEW_BIN, VIEW_SHOP, VIEW_BANK } view = VIEW_NONE;
 static struct { float x, z, tx, tz, hd; int wait; } pig[3];
@@ -327,7 +327,7 @@ static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDow
         if (kd & KEY_START) { if (haveSave) start_play(); else { save_defaults(&sv); start_naming(); } }
         return; }
     if (scene == SC_NAME) {
-        orbit += 0.003f; draw_world(sinf(orbit) * 24, 11, cosf(orbit) * 24 + 4, 0, 1, 4); draw_keyboard();
+        orbit += 0.003f; draw_world(sinf(orbit) * 21, 15, cosf(orbit) * 21 + 4, 0, 1, 4);   /* high enough to clear every roof (it used to slide through the barn) */ draw_keyboard();
         if (touchDown) { int k = keyboard_touch(tx, ty); if (k) { sfx(900 + (k & 7) * 40, 2); if (text_key(&nameBuf, k)) name_done(); } }
         return; }
     if (scene == SC_FADE) {
@@ -355,7 +355,13 @@ static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDow
     if (kd & KEY_START) { save_write(); say("SAVED"); }
     pigs_step(); frames++; if (clock_tick(&sv.clk)) { fadeDir = 1; fadeT = 0; fadeNext = 0; scene = SC_FADE; passedOut = 1; new_day(1); }
     lightf = 6 + daylight(sv.clk.min) * 26 / 32; if (lightf > 32) lightf = 32;
-    float ex = px - sinf(cam) * 7.0f, ez = pz - cosf(cam) * 7.0f; draw_world(ex, 5.2f, ez, px, 1.2f, pz);
+    /* follow camera: it swings round behind the way you walk (L / R still turn it by hand, and it waits a moment after you
+     * do), and it pulls in when a building or tree stands between you and it, so you never lose sight of yourself */
+    if (kh & (KEY_L | KEY_R)) camHold = 90; else if (camHold) camHold--;
+    if ((dx || dz) && !camHold && !(kh & KEY_DOWN)) { float da = hd - cam; while (da > 3.14159f) da -= 6.28318f; while (da < -3.14159f) da += 6.28318f; cam += da * 0.035f; }
+    { float want = 7.0f; for (float t = 0.8f; t <= 7.0f; t += 0.4f) if (solid_at(px - sinf(cam) * t, pz - cosf(cam) * t, 0.25f)) { want = t - 0.6f; break; }
+      if (want < 2.2f) want = 2.2f; camDist += (want - camDist) * (want < camDist ? 0.5f : 0.08f); }
+    float ex = px - sinf(cam) * camDist, ez = pz - cosf(cam) * camDist, ey = 1.6f + 3.6f * camDist / 7.0f; draw_world(ex, ey, ez, px, 1.2f, pz);
     // ---- stylus screen
     if (touchDown) {
         if (hit(tx, ty, 4, 14, 60, 13)) { tab = TAB_MAP; view = VIEW_NONE; dragOn = 0; sfx(700, 3); } else if (hit(tx, ty, 68, 14, 60, 13)) { tab = TAB_BAG; sfx(700, 3); }

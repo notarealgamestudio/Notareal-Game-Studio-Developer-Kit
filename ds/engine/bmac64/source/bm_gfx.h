@@ -38,8 +38,8 @@ static unsigned rnd(void) { rng_s = rng_s * 1664525u + 1013904223u; return rng_s
 static float rndf(void) { return (rnd() & 0xFFFF) / 65536.0f; }          /* 0..1 */
 static int rndi(int n) { return n <= 0 ? 0 : (int)(rnd() % (unsigned)n); }
 
-typedef struct { float x, y, z; } V3;
-static V3 v3(float x, float y, float z) { V3 r = { x, y, z }; return r; }
+typedef struct __attribute__((aligned(8))) { float x, y, z, w_; } V3;   /* 16 bytes, 8-aligned: a 12-byte float triple passed by value was moved with ldl/ldr/lwu, which the RG DS Plus core's ARM recompiler mistranslates (it crashed Bmac, Get Away Drivers, Richmond 64) */
+static inline __attribute__((always_inline)) V3 v3(float x, float y, float z) { V3 r = { x, y, z }; return r; }
 #ifdef BM_N64_5551   /* the N64 framebuffer format: no conversion needed when the frame is copied out */
 #define RGB15(r, g, b) ((u16)(((r) << 11) | ((g) << 6) | ((b) << 1) | 1))
 #define DIM_MASK 0x7BDE
@@ -98,7 +98,7 @@ static int floori(float x) { int i = (int)x; return i - (x < (float)i); }
 #define ZK 12000.0f
 #define ZKK (ZK * 4096.0f)
 static int poly_count; static unsigned px_count, row_count; static int g_noz; /* g_noz: skip the depth test (ground tiles are drawn first and nothing is below them) */
-typedef struct { float x, y, z; } CV;                       /* a point in camera space */
+typedef struct __attribute__((aligned(8))) { float x, y, z, w_; } CV;   /* 16 bytes, 8-aligned: a 12-byte float triple passed by value was moved with ldl/ldr/lwu, which the RG DS Plus core's ARM recompiler mistranslates (it crashed Bmac, Get Away Drivers, Richmond 64) */                       /* a point in camera space */
 static void poly2(const float *sx, const float *sy, const float *iz, int n, u16 col)
 {
     float ax = sx[1] - sx[0], ay = sy[1] - sy[0], bx = sx[2] - sx[0], by = sy[2] - sy[0], det = ax * by - ay * bx;
@@ -145,9 +145,9 @@ static void poly_cam(const CV *in, int n, u16 col)
     for (int i = 0; i < m; i++) { float inv = 1.0f / q[i].z; iz[i] = inv; sx[i] = WW / 2 + q[i].x * FOCW * inv; sy[i] = WH / 2 - q[i].y * FOCW * inv; }
     poly2(sx, sy, iz, m, col);
 }
-static CV to_cam(V3 p) { float dx = p.x - camx, dy = p.y - camy, dz = p.z - camz; CV c = { dx * Rx + dz * Rz, dx * Ux + dy * Uy + dz * Uz, dx * Fx + dy * Fy + dz * Fz }; return c; }
+static inline __attribute__((always_inline)) CV to_cam(V3 p) { float dx = p.x - camx, dy = p.y - camy, dz = p.z - camz; CV c = { dx * Rx + dz * Rz, dx * Ux + dy * Uy + dz * Uz, dx * Fx + dy * Fy + dz * Fz }; return c; }
 static void poly3(const V3 *in, int n, u16 col) { CV c[10]; for (int i = 0; i < n && i < 10; i++) c[i] = to_cam(in[i]); poly_cam(c, n, col); }
-static void quad3(V3 a, V3 b, V3 c, V3 d, u16 col) { V3 p[4] = { a, b, c, d }; poly3(p, 4, col); }
+static inline __attribute__((always_inline)) void quad3(V3 a, V3 b, V3 c, V3 d, u16 col) { V3 p[4] = { a, b, c, d }; poly3(p, 4, col); }
 static float dist3(float x, float y, float z) { float dx = x - camx, dy = y - camy, dz = z - camz; return f_sqrt(dx * dx + dy * dy + dz * dz); }
 /* ---------- cuboids with a limb pitch, a body pitch and a yaw (so a person is a handful of boxes) ----------
  * Fast path: the centre and the three half-axes are moved into camera space once; the corners are then just sums, only the visible
@@ -211,7 +211,7 @@ static void abox(float x, float y, float z, float hx, float hy, float hz, int r,
 typedef struct { float ox, oy, oz, yaw, bpitch, px, py, pz, lpitch, cx, cy, cz; } Xf;
 static void xf_set(Xf *X, float ox, float oy, float oz, float yaw, float bpitch)
 { X->ox = ox; X->oy = oy; X->oz = oz; X->yaw = yaw; X->bpitch = bpitch; X->px = X->py = X->pz = 0; X->lpitch = 0; X->cx = X->cy = X->cz = 0; }
-static V3 xf_pt(const Xf *X, float lx, float ly, float lz, float ls, float lc, float bs, float bc, float ys, float yc)
+static inline __attribute__((always_inline)) V3 xf_pt(const Xf *X, float lx, float ly, float lz, float ls, float lc, float bs, float bc, float ys, float yc)
 {
     float x1 = X->cx + lx, y1 = X->cy + ly, z1 = X->cz + lz;
     float y2 = y1 * lc - z1 * ls, z2 = y1 * ls + z1 * lc;

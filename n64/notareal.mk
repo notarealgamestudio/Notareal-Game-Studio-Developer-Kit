@@ -13,6 +13,8 @@ N64_MKSPRITE := $(N64_MKSPRITE) -c 0
 NOTAREAL_OBJS := $(BUILD_DIR)/notareal_splash.o $(BUILD_DIR)/rsp_nrcheck.o $(BUILD_DIR)/nr_memfix.o
 CFLAGS += -I$(NOTAREAL_KIT)
 N64_CFLAGS += -I$(NOTAREAL_KIT)
+# LWU crashes the stock RG DS Plus core's ARM64 recompiler: rewrite it to lw + dsll32 + dsrl32 at assembly time (aswrap/as)
+N64_CFLAGS += -B$(NOTAREAL_KIT)/aswrap/
 $(BUILD_DIR)/notareal_splash.o: $(NOTAREAL_KIT)/notareal_splash.c
 	@mkdir -p $(dir $@)
 	$(N64_CC) -c $(N64_CFLAGS) -o $@ $<

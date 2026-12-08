@@ -259,7 +259,7 @@ static void arena_compose(void) {
     arena_ready = 1;
 }
 /* a textured quad: corners clockwise from top-left, uv spans u0..u1 / v0..v1 */
-static void tquad(V3 a, V3 b, V3 c, V3 d, const u16 *tex, int tw, int th, float u0, float v0, float u1, float v1, int lit) {
+static inline __attribute__((always_inline)) void tquad(V3 a, V3 b, V3 c, V3 d, const u16 *tex, int tw, int th, float u0, float v0, float u1, float v1, int lit) {
     V3 p[4] = { a, b, c, d }; float uv[4][2] = { { u0, v0 }, { u1, v0 }, { u1, v1 }, { u0, v1 } }; int l[4] = { lit, lit, lit, lit };
     fill_poly_tex(p, uv, l, 4, tex, tw, th);
 }

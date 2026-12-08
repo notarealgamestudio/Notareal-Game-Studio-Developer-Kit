@@ -422,7 +422,7 @@ static void parts_smoke(float x, float y, float z, int n, int grey)
         q->t = 26 + rndi(18); q->r = q->g = q->b = (unsigned char)grey; q->s = 0.22f + rndf2() * 0.2f;
     }
 }
-static void add_tracer(V3 a, V3 b, int r, int g, int bl, int t)
+static inline __attribute__((always_inline)) void add_tracer(V3 a, V3 b, int r, int g, int bl, int t)
 {
     static int n; Tr *q = &TR[n++ % 16]; q->p0 = a; q->p1 = b; q->t = t; q->cr = (unsigned char)r; q->cg = (unsigned char)g; q->cb = (unsigned char)bl;
 }

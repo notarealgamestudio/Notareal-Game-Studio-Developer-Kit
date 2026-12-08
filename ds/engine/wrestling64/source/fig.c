@@ -6,17 +6,17 @@
 #define PI 3.14159265f
 #define D2R 0.01745329f
 typedef struct { float m[9]; } M3;
-static M3 m_rx(float a) { float c = cosf(a), s = sinf(a); return (M3){ { 1, 0, 0, 0, c, -s, 0, s, c } }; }   /* + leans +y toward +z */
-static M3 m_ry(float a) { float c = cosf(a), s = sinf(a); return (M3){ { c, 0, s, 0, 1, 0, -s, 0, c } }; }
-static M3 m_rz(float a) { float c = cosf(a), s = sinf(a); return (M3){ { c, -s, 0, s, c, 0, 0, 0, 1 } }; }
-static M3 m_mul(M3 a, M3 b) { M3 r; for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) r.m[i * 3 + j] = a.m[i * 3] * b.m[j] + a.m[i * 3 + 1] * b.m[3 + j] + a.m[i * 3 + 2] * b.m[6 + j]; return r; }
-static FV m_app(M3 a, FV v) { return (FV){ a.m[0] * v.x + a.m[1] * v.y + a.m[2] * v.z, a.m[3] * v.x + a.m[4] * v.y + a.m[5] * v.z, a.m[6] * v.x + a.m[7] * v.y + a.m[8] * v.z }; }
-static FV v_add(FV a, FV b) { return (FV){ a.x + b.x, a.y + b.y, a.z + b.z }; }
-static FV v_sub(FV a, FV b) { return (FV){ a.x - b.x, a.y - b.y, a.z - b.z }; }
-static FV v_mul(FV a, float k) { return (FV){ a.x * k, a.y * k, a.z * k }; }
-static float v_dot(FV a, FV b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-static FV v_cross(FV a, FV b) { return (FV){ a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x }; }
-static FV v_norm(FV a) { float l = sqrtf(v_dot(a, a)); return l < 1e-6f ? (FV){ 0, 1, 0 } : v_mul(a, 1 / l); }
+static inline __attribute__((always_inline)) M3 m_rx(float a) { float c = cosf(a), s = sinf(a); return (M3){ { 1, 0, 0, 0, c, -s, 0, s, c } }; }   /* + leans +y toward +z */
+static inline __attribute__((always_inline)) M3 m_ry(float a) { float c = cosf(a), s = sinf(a); return (M3){ { c, 0, s, 0, 1, 0, -s, 0, c } }; }
+static inline __attribute__((always_inline)) M3 m_rz(float a) { float c = cosf(a), s = sinf(a); return (M3){ { c, -s, 0, s, c, 0, 0, 0, 1 } }; }
+static inline __attribute__((always_inline)) M3 m_mul(M3 a, M3 b) { M3 r; for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) r.m[i * 3 + j] = a.m[i * 3] * b.m[j] + a.m[i * 3 + 1] * b.m[3 + j] + a.m[i * 3 + 2] * b.m[6 + j]; return r; }
+static inline __attribute__((always_inline)) FV m_app(M3 a, FV v) { return (FV){ a.m[0] * v.x + a.m[1] * v.y + a.m[2] * v.z, a.m[3] * v.x + a.m[4] * v.y + a.m[5] * v.z, a.m[6] * v.x + a.m[7] * v.y + a.m[8] * v.z }; }
+static inline __attribute__((always_inline)) FV v_add(FV a, FV b) { return (FV){ a.x + b.x, a.y + b.y, a.z + b.z }; }
+static inline __attribute__((always_inline)) FV v_sub(FV a, FV b) { return (FV){ a.x - b.x, a.y - b.y, a.z - b.z }; }
+static inline __attribute__((always_inline)) FV v_mul(FV a, float k) { return (FV){ a.x * k, a.y * k, a.z * k }; }
+static inline __attribute__((always_inline)) float v_dot(FV a, FV b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+static inline __attribute__((always_inline)) FV v_cross(FV a, FV b) { return (FV){ a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x }; }
+static inline __attribute__((always_inline)) FV v_norm(FV a) { float l = sqrtf(v_dot(a, a)); return l < 1e-6f ? (FV){ 0, 1, 0 } : v_mul(a, 1 / l); }
 
 static float sm(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
 static void blend(float *o, const float *a, const float *b, float t, int n) { for (int i = 0; i < n; i++) o[i] = a[i] + (b[i] - a[i]) * t; }
@@ -305,7 +305,7 @@ static unsigned short mix(unsigned short a, unsigned short b, int t /*0..32*/) {
     return (unsigned short)(((ar + (br - ar) * t / 32) & 31) | (((ag + (bg - ag) * t / 32) & 31) << 5) | (((ab + (bb - ab) * t / 32) & 31) << 10) | 0x8000);
 }
 /* A prism from a to b with elliptical ends (u, v are the unit axes of the cross-section; rax/raz at a, rbx/rbz at b) */
-static void prism(FV a, FV b, FV u, FV v, float rax, float raz, float rbx, float rbz, int n, int cap, unsigned short col) {
+static inline __attribute__((always_inline)) void prism(FV a, FV b, FV u, FV v, float rax, float raz, float rbx, float rbz, int n, int cap, unsigned short col) {
     if (np >= MAXPART) return;
     Part *p = &parts[np++]; p->n = n; p->cap = cap; p->col = col; p->tex = 0;
     for (int i = 0; i < n; i++) {
@@ -314,7 +314,7 @@ static void prism(FV a, FV b, FV u, FV v, float rax, float raz, float rbx, float
         p->v[1][i] = v_add(b, v_add(v_mul(u, c * rbx), v_mul(v, s * rbz)));
     }
 }
-static void limb(FV a, FV b, float ra, float rb, int cap, unsigned short col) {
+static inline __attribute__((always_inline)) void limb(FV a, FV b, float ra, float rb, int cap, unsigned short col) {
     FV ax = v_norm(v_sub(b, a)), t = fabsf(ax.y) < 0.9f ? (FV){ 0, 1, 0 } : (FV){ 1, 0, 0 };
     FV u = v_norm(v_cross(ax, t)), v = v_cross(ax, u);
     prism(v_sub(a, v_mul(ax, ra * 0.5f)), v_add(b, v_mul(ax, rb * 0.5f)), u, v, ra, ra, rb, rb, 10, cap, col);
@@ -324,7 +324,7 @@ FigEmitTex fig_tex_hook; FigEmitGou fig_gou_hook;
 typedef struct { FV q[4]; float uv[4][2]; const unsigned short *tex; int w, h, lit; } TexQ;   /* a textured quad built in body space, emitted after the part it sits on */
 static TexQ tq[24]; static int ntq, tq_after;
 static const float UA = 0.30f, FA = 0.27f, TH = 0.42f, SH = 0.41f;
-static FV ldir(M3 R, float sh, float roll, float side) { M3 r = m_mul(R, m_mul(m_rz(side * roll * D2R), m_rx(sh * D2R))); return m_app(r, (FV){ 0, -1, 0 }); }
+static inline __attribute__((always_inline)) FV ldir(M3 R, float sh, float roll, float side) { M3 r = m_mul(R, m_mul(m_rz(side * roll * D2R), m_rx(sh * D2R))); return m_app(r, (FV){ 0, -1, 0 }); }
 
 void fig_draw(const FigLook *lk, const FigWear *wr, const FigState *st, float wx, float wz, float yaw,
               const float cam[3], FigEmit emit, void *ud) {

@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""NOTAREAL N64 kit: assembler wrapper (gcc -B<this dir>/ finds it as `as`).
+
+The stock ParaLLEl N64 core on the RG DS Plus (ARM64 new_dynarec) never finished LWU: it emits an
+invalid instruction (0xffffffff) for it, so the first LWU the game executes kills the emulator.
+Bmac Goes to War, Get Away Drivers, Richmond 64 and Squared Circle Icons all crashed this way.
+
+This wrapper rewrites every   lwu rt, off(base)   in compiler output into the exact equivalent
+    lw rt, off(base) ; dsll32 rt, rt, 0 ; dsrl32 rt, rt, 0      (load, then zero the upper 32 bits)
+before handing the file to the real assembler. GCC writes .set noreorder code and fills branch delay
+slots itself, so an LWU in a delay slot is first moved in front of its branch (legal when the branch
+does not read the loaded register and is not a branch-likely); anything else stops the build.
+"""
+import os, re, sys, subprocess, tempfile
+
+REAL = os.environ.get("NR_REAL_AS") or os.path.join(os.environ.get("N64_INST", "/opt/libdragon"), "bin", "mips64-elf-as")
+BRANCH = re.compile(r"^\s*(b|beq|bne|blez|bgtz|bltz|bgez|beqz|bnez|bc1t|bc1f|j|jal|jr|jalr|bal|bltzal|bgezal)\s")
+LIKELY = re.compile(r"^\s*(beql|bnel|blezl|bgtzl|bltzl|bgezl|beqzl|bnezl|bc1tl|bc1fl|bltzall|bgezall)\s")
+LWU = re.compile(r"^(\s*)lwu\s+(\$?\w+)\s*,\s*(.+?)\s*(#.*)?$")
+
+def regs_in(line):
+    return set(re.findall(r"\$\w+", line.split("#")[0]))
+
+def fix(lines):
+    out, n, i = [], 0, 0
+    while i < len(lines):
+        ln = lines[i]
+        m = LWU.match(ln)
+        if m:
+            ind, rt, mem = m.group(1), m.group(2), m.group(3)
+            prev = out[-1] if out else ""
+            if LIKELY.match(prev):
+                sys.stderr.write("aswrap: lwu in a branch-likely delay slot, cannot fix: " + ln + "\n"); sys.exit(1)
+            exp = [f"{ind}lw\t{rt},{mem}\n", f"{ind}dsll32\t{rt},{rt},0\n", f"{ind}dsrl32\t{rt},{rt},0\n"]
+            if BRANCH.match(prev):
+                ops = prev.split(None, 1)[1] if len(prev.split(None, 1)) > 1 else ""
+                op = prev.split()[0]
+                reads = regs_in(ops)
+                if op in ("jal", "bal", "bltzal", "bgezal", "jalr"):
+                    reads.add("$31")
+                if rt in reads or ("$31" in regs_in(mem) and op in ("jal", "jalr", "bal")):
+                    sys.stderr.write("aswrap: lwu in a delay slot depends on its branch, cannot move: " + prev.strip() + " / " + ln + "\n"); sys.exit(1)
+                out.pop(); out += exp; out.append(prev); out.append(f"{ind}nop\n")
+            else:
+                out += exp
+            n += 1
+        else:
+            out.append(ln)
+        i += 1
+    return out, n
+
+args = sys.argv[1:]
+src = [a for a in args if a.endswith(".s") and os.path.isfile(a)]
+tmp = None
+if src:
+    s = src[-1]
+    with open(s) as f:
+        lines = f.readlines()
+    fixed, n = fix(lines)
+    if n:
+        fd, tmp = tempfile.mkstemp(suffix=".s")
+        with os.fdopen(fd, "w") as f:
+            f.writelines(fixed)
+        args = [tmp if a == s else a for a in args]
+r = subprocess.call([REAL] + args)
+if tmp:
+    os.unlink(tmp)
+sys.exit(r)

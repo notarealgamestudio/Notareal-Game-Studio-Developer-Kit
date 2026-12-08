@@ -285,7 +285,7 @@ static void add_pt(float x, float y, float z, float vx, float vy, float vz, int 
 { if (ptn >= 80) ptn = 0; pt[ptn].x = x; pt[ptn].y = y; pt[ptn].z = z; pt[ptn].vx = vx; pt[ptn].vy = vy; pt[ptn].vz = vz; pt[ptn].t = t; pt[ptn].r = (unsigned char)r; pt[ptn].g = (unsigned char)g; pt[ptn].b = (unsigned char)b; pt[ptn].s = s; ptn++; }
 static void sparks(float x, float y, float z, int n, int r, int g, int b)
 { for (int i = 0; i < n; i++) add_pt(x, y, z, (rndf() - 0.5f) * 0.12f, rndf() * 0.1f, (rndf() - 0.5f) * 0.12f, 14 + rndi(10), r, g, b, 0.05f + rndf() * 0.04f); }
-static void add_tracer(V3 a, V3 b, int r, int g, int bl, int t) { static int n; Tr *q = &tr[n++ % 12]; q->p0 = a; q->p1 = b; q->t = t; q->r = (unsigned char)r; q->g = (unsigned char)g; q->b = (unsigned char)bl; }
+static inline __attribute__((always_inline)) void add_tracer(V3 a, V3 b, int r, int g, int bl, int t) { static int n; Tr *q = &tr[n++ % 12]; q->p0 = a; q->p1 = b; q->t = t; q->r = (unsigned char)r; q->g = (unsigned char)g; q->b = (unsigned char)bl; }
 static void add_pk(float x, float z, int kind, int arg) { if (npk >= MAXPK) return; pk[npk].x = x; pk[npk].z = z; pk[npk].kind = kind; pk[npk].arg = arg; pk[npk].on = 1; npk++; }
 static void cell_center(int i, int j, float *x, float *z) { *x = (i + 0.5f) * CELL; *z = (j + 0.5f) * CELL; }
 

@@ -230,6 +230,24 @@ static void area_step(void)
 static const char *const SPOT_NAME[] = { "A SIGN", "A BED", "THE SHIPPING BIN", "THE STORE COUNTER", "THE MAILBOX", "A TV", "THE HUTCH", "THE MILL", "AN ARCADE MACHINE", "THE BULLETIN BOARD", "THE COMMUNITY BUNDLE", "A WELL",
     "THE MINE", "A STOVE", "A COUNTER", "THE RANCH", "THE COOP", "A MINECART", "THE BUS", "A STAND", "A LETTER", "A CHEST", "A GATE", "A FRIDGE" };
 static const struct { const char *area; int x, y; } CART_STOP[4] = { { "BUSSTOP", 8, 15 }, { "TOWN", 22, 20 }, { "MOUNTAIN", 16, 16 }, { "BEACH", 8, 5 } }, BUS_STOP[2] = { { "BUSSTOP", 18, 8 }, { "DESERT", 8, 8 } };
+// foraging: six wildflower spots per outdoor area each day (like the SNES game's forage spots); the day and area seed where they are
+static uint32_t forageMask[40]; static int forageDay[40];
+static int forage_ok(int a) { static const char *const N[] = { "FARM", "MEADOW", "TOWN", "LAKE", "MOUNTAIN", "BEACH", "HOLLERROAD", "DESERT", "BUSSTOP" }; for (unsigned i = 0; i < sizeof N / sizeof *N; i++) if (!strcmp(MH_AREAS[a].name, N[i])) return 1; return 0; }
+static int forage_cell(int a, int k, int *cx, int *cz)
+{
+    const MhArea *A = &MH_AREAS[a]; uint32_t r = (uint32_t)(sv.clk.day * 2654435u + a * 40503u + k * 9973u + 12345u);
+    for (int t = 0; t < 24; t++) { r = r * 1664525u + 1013904223u; int x = 2 + (int)((r >> 8) % (unsigned)(A->w - 4)); r = r * 1664525u + 1013904223u; int z = 2 + (int)((r >> 8) % (unsigned)(A->h - 4));
+        float fx = (x + 0.5f - A->w * 0.5f) * CS, fz = (z + 0.5f - A->h * 0.5f) * CS; if (!solid_at(fx, fz, 0.35f)) { *cx = x; *cz = z; return 1; } }
+    return 0;
+}
+static int forage_pick(void)
+{
+    if (!forage_ok(area_i)) return 0; if (forageDay[area_i] != sv.clk.day) { forageDay[area_i] = sv.clk.day; forageMask[area_i] = 0; }
+    const MhArea *A = &MH_AREAS[area_i];
+    for (int k = 0; k < 6; k++) { int cx, cz; if ((forageMask[area_i] >> k) & 1 || !forage_cell(area_i, k, &cx, &cz)) continue;
+        if (dist2(px, pz, (cx + 0.5f - A->w * 0.5f) * CS, (cz + 0.5f - A->h * 0.5f) * CS) < 2.4f * 2.4f) { if (box_add(&sv.bag, IT_FLOWER, 1) == 0) { forageMask[area_i] |= 1u << k; say("FOUND A WILDFLOWER"); sfx(1500, 5); } else say("BAG FULL"); return 1; } }
+    return 0;
+}
 // farming on the SNES FARM area: tilled squares, seeds, watering, growth and harvest on the big 64x48 field (kept in RAM; the 8x6 home field is what the save holds)
 typedef struct { uint8_t x, z, state, crop, age, watered; } AFPlot; static AFPlot afp[160]; static int nafp;
 static AFPlot *afp_at(int cx, int cz) { for (int i = 0; i < nafp; i++) if (afp[i].x == cx && afp[i].z == cz) return &afp[i]; return 0; }
@@ -262,6 +280,7 @@ static int area_action(void)
         if (p->kind == 8) { say("DIRT ROAD BRAWLER"); area_enter(find_area("ARCADESTAGE"), 8, 10); return 1; }
         if (p->kind < 24) { say(SPOT_NAME[p->kind]); sfx(700, 3); return 1; }
     }
+    if (forage_pick()) return 1;
     return area_farm_use();
 }
 static int room_action(void)       /* A pressed inside a building: the bed, the hay, the TV, the doorway */
@@ -393,6 +412,9 @@ static void draw_world(float ex, float ey, float ez, float tx, float ty, float t
     if (!loc) draw_person(SHOP_X, SHOP_Z - 1.4f, 0, 0, COL(26, 8, 8), COL(8, 8, 12), 0);
     if (loc == LOC_STORE) draw_person(0, -3.1f, 0, 0, COL(26, 8, 8), COL(8, 8, 12), 0);
     if (loc == LOC_BANK) draw_person(0, -3.1f, 0, 0, COL(8, 10, 22), COL(8, 8, 12), 0);
+    if (loc >= LOC_AREA && forage_ok(area_i)) { if (forageDay[area_i] != sv.clk.day) { forageDay[area_i] = sv.clk.day; forageMask[area_i] = 0; } const MhArea *A = &MH_AREAS[area_i];
+        for (int k = 0; k < 6; k++) { int cx, cz; if ((forageMask[area_i] >> k) & 1 || !forage_cell(area_i, k, &cx, &cz)) continue; float fx = (cx + 0.5f - A->w * 0.5f) * CS, fz = (cz + 0.5f - A->h * 0.5f) * CS;
+            if (dist2(px, pz, fx, fz) < 30 * 30) fbox(fx - 0.25f, 0.0f, fz - 0.25f, fx + 0.25f, 0.5f, fz + 0.25f, COL(28, 10, 24)); } }
     if (loc == LOC_AREA) for (int i = 0; i < nafp; i++) { const AFPlot *p = &afp[i]; if (p->state != P_PLANTED) continue; float cx = area_x(p->x) + CS * 0.5f, cz = area_z(p->z) + CS * 0.5f; if (dist2(px, pz, cx, cz) > 30 * 30) continue;
         int dd = MH_CROPS[p->crop].days; float g = 0.15f + 0.85f * p->age / (dd ? dd : 1); u16 c = p->age >= dd ? MH_CROPS[p->crop].col : COL(6, 20, 5); fbox(cx - 0.4f * g, 0.0f, cz - 0.4f * g, cx + 0.4f * g, 0.2f + 0.6f * g, cz + 0.4f * g, c); }
     if (loc >= LOC_AREA) for (int i = 0; i < MH_NVIL; i++) if (vArea[i] == area_i + 1 && dist2(px, pz, vilx[i], vilz[i]) < 30 * 30) draw_person(vilx[i], vilz[i], atan2f(px - vilx[i], pz - vilz[i]), 0, MH_VILS[i].shirt & 0x7fff, MH_VILS[i].pants & 0x7fff, 0);

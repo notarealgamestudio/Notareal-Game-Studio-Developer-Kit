@@ -77,7 +77,7 @@
 enum { W_FISTS = 0, W_MA5B, W_BR55, W_M6D, W_M90, W_SRS99, W_M41, W_M7, W_NEEDLER, W_PLASMA, W_SWORD, W_COUNT };
 enum { WK_BULLET, WK_ROCKET, WK_NEEDLE, WK_PLASMA };
 typedef struct { const char *name; float dmg; int rate, mag, reserve; float spread; int pellets; float range; int autofire, reload; int burst, kind, zoom, heat; float splash, splashr; } WeaponDef;
-static const WeaponDef WEAPONS[W_COUNT] = {
+static WeaponDef WEAPONS[W_COUNT] = {
     { "FISTS",       0.0f,  0,   0,   0, 0.000f, 1,  0.0f, 0,   0, 0, WK_BULLET, 0, 0,  0.0f, 0.0f },
     { "MA5B AR",     1.8f,  4,  60, 240, 0.045f, 1, 40.0f, 1,  95, 0, WK_BULLET, 0, 0,  0.0f, 0.0f },
     { "BR55 BATTLE", 3.2f,  7,  36, 144, 0.010f, 1, 55.0f, 0,  85, 3, WK_BULLET, 1, 0,  0.0f, 0.0f },
@@ -197,7 +197,7 @@ static const DiffDef DIFFS[D_COUNT] = {
  * frontal blow, panic = flees, melee = charges and grabs instead of shooting. */
 enum { E_GRUNT, E_HEAVY, E_SNIPER, E_KANE, E_SCAV, E_VANG, E_BERSERK, E_TYPES };
 typedef struct { const char *name; int hp; float speed, range; int rate, dmg, pellets; float acc, scale; int body[3], pants[3], head[3]; int shield; float block; int panic, melee; } EType;
-static const EType ETYPES[E_TYPES] = {
+static EType ETYPES[E_TYPES] = {
     { "SOLDIER", 4,  0.040f, 16.0f, 30,  5, 1, 0.55f, 1.00f, { 12, 14, 8 },  { 9, 10, 6 },  { 22, 17, 13 } },
     { "HEAVY",   9,  0.026f, 11.0f, 52,  4, 3, 0.45f, 1.18f, { 8, 8, 10 },   { 6, 6, 8 },   { 20, 15, 11 } },
     { "SNIPER",  3,  0.020f, 34.0f, 105, 22, 1, 0.80f, 1.00f, { 6, 10, 6 },  { 5, 8, 5 },   { 22, 17, 13 } },
@@ -238,7 +238,7 @@ static const ThemeDef THEMES[4] = {
  * vanguards, berserkers) fighting beside Kane's soldiers; the goals are the original campaign's. ---- */
 #define SURV_MISSION 2       /* survival ("HOLDOUT") plays on the fortified-market map of this mission */
 typedef struct { const char *name, *brief; int layout, size, soldiers, heavies, snipers, boss, need_kill, need_intel, need_exit; int find[2]; const char *areas[4]; unsigned seed; int scavs, vangs, bersks; } MissionDef;
-static const MissionDef MISSIONS[4] = {
+static MissionDef MISSIONS[4] = {
     { "CINDER ROW",    "CLEAR THE BURNT SUBURB. EXTRACT.",        0, 32, 10, 0, 0, 0, 1, 0, 1, { W_M6D, W_MA5B },   { "BURNT HOUSES", "ASH STREET", "WRECKED CONVOY", "EXTRACTION" }, 1111u, 2, 0, 0 },
     { "DARK SITE",     "KILL THE GARRISON IN THE DATA CENTRE.",   1, 34, 11, 3, 0, 0, 1, 0, 0, { W_M7, W_M90 },    { "SERVER YARD", "COOLING ROW", "RACK HALL", "REAR EXIT" },   2222u, 3, 1, 0 },
     { "COMPANY STORE", "RECOVER THE BLACK FILE FROM THE FORT.",    2, 36, 11, 3, 2, 0, 0, 1, 1, { W_MA5B, W_BR55 },  { "BOARDED STORES", "MILITIA LINE", "FORTIFIED MARKET", "ROOFTOP" }, 3333u, 3, 2, 1 },

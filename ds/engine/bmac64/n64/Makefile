@@ -8,7 +8,7 @@ NOTAREAL_KIT ?= $(if $(wildcard $(abspath $(CURDIR)/../../../../n64)/notareal.mk
 all: nr_bmac64.z64
 include $(NOTAREAL_KIT)/notareal.mk
 $(BUILD_DIR)/nr_bmac64.dfs: filesystem/nr_logo.sprite
-$(BUILD_DIR)/nr_bmac64.elf: $(BUILD_DIR)/hal_n64.o $(NOTAREAL_OBJS)
+$(BUILD_DIR)/nr_bmac64.elf: $(BUILD_DIR)/hal_n64.o $(BUILD_DIR)/nrg_data.o $(NOTAREAL_OBJS)
 nr_bmac64.z64: N64_ROM_TITLE="BMAC GOES TO WAR"
 # the career (medals, best scores, mission unlocks) is saved in the cartridge's 4 kbit EEPROM
 nr_bmac64.z64: N64_ROM_SAVETYPE=eeprom4k

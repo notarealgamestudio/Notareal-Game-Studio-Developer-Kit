@@ -9,6 +9,10 @@
 #ifdef BM_SHOWFPS
 static unsigned bm_ticks(void) { return get_ticks(); }
 #endif
+/* the studio's data block lives in nrg_data.c (its own file so the compiler cannot fold the empty block away) */
+extern const unsigned char nr_gamedata[];
+#define BM_GAMEDATA_CAP (64 * 1024)
+#define BM_GAMEDATA nr_gamedata
 #include "../source/bmac.c"
 static int bf[2], bl[2], nz; static uint32_t bph[2], lfsr = 1; static uint32_t last_tick;
 void h_blip(int hz, int ch) { bf[ch & 1] = hz; bl[ch & 1] = 7; }

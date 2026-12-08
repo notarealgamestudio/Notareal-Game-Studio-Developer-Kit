@@ -3,6 +3,7 @@
  * All numbers worth changing are in bm_data.h. See ds/docs/BMAC64_ENGINE_GUIDE.md for how every part works. */
 #include "bm_data.h"
 #include "bm_gfx.h"
+#include "bm_block.h"
 #include <stdio.h>
 #if defined(N64) || defined(__N64__)
 #include <eeprom.h>
@@ -2207,6 +2208,9 @@ static void bm_bench(void)
 static unsigned kprev_;
 static void bm_run(void)
 {
+#ifdef BM_GAMEDATA
+    bm_apply_block(BM_GAMEDATA, BM_GAMEDATA_CAP);
+#endif
 #ifdef BM_BENCH
     bm_bench();
 #endif

@@ -198,6 +198,6 @@ packages per game (graphics, gameplay, code and kit):
 | Convenience Store 64 | WP-7.31 | WP-7.32 | WP-7.33 |
 | Bmac Goes to War | WP-7.34 | WP-7.35 | WP-7.36 |
 
-Shared packages: WP-7.1, WP-7.2, WP-7.3, WP-7.4, WP-7.5, WP-7.6, WP-7.7, WP-7.8, WP-7.41, WP-7.42, WP-7.43.
+Shared packages: WP-7.1, WP-7.2, WP-7.3, WP-7.4, WP-7.5, WP-7.6, WP-7.7, WP-7.8, WP-7.41, WP-7.42, WP-7.43, WP-7.44, WP-7.45, WP-7.46, WP-7.47.
 
 WP-7.40 is the owner's video-ready sign-off. The per-game plans in `ds/docs/plans/` stay in force (section 8).

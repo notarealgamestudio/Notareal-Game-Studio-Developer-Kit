@@ -10,7 +10,7 @@ frames with the pad held from --keys, and writes `<outprefix>_<frame>.png` at ev
 Same shape as dsrun.py (the DS harness), so a scripted test of the SNES, GBA, GB/GBC, NES, N64 or PSX build
 looks the same as a DS test. Nothing needs a GPU, an X server or a display. Provision with tools/emusetup.py.
 """
-import argparse, glob, os, re, shutil, struct, subprocess, sys
+import argparse, glob, os, re, shutil, struct, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DS = os.path.dirname(HERE)
@@ -90,12 +90,14 @@ def run(rom, out, frames, shots, keys, plat, ram=''):
     env = dict(os.environ, SHOTDIR=work, SHOTS=','.join(str(s) for s in wanted),
                NRINPUT=script_for(keys, plat), RAMOUT=os.path.join(work, 'ram.bin'))
     cmd = [FE, core_path(plat), os.path.abspath(rom), str(frames)] + PLATFORMS[plat][2]
+    t0 = time.time()
     proc = subprocess.run(cmd, env=env, capture_output=True, text=True, errors='replace',
                           timeout=max(180, frames // 3 + 120))
     summary = [l for l in proc.stderr.splitlines() if l.startswith('FE:')]
     if proc.returncode != 0 or not summary:
         print(proc.stderr[-2000:], file=sys.stderr)
         fail(f'the {plat} emulator exited {proc.returncode}')
+    host_s = max(time.time() - t0, 1e-6)
     pictured = int(re.search(r'(\d+) with picture', summary[-1]).group(1))
     if pictured == 0:
         print(proc.stderr[-2000:], file=sys.stderr)
@@ -114,6 +116,7 @@ def run(rom, out, frames, shots, keys, plat, ram=''):
     shutil.rmtree(work, ignore_errors=True)
     if not sizes:
         fail('no frames were written')
+    print(f'speed: {frames} frames in {host_s:.1f} s on this computer ({frames / host_s:.0f} frames/s, {frames / host_s / 60:.1f}x real time); {pictured} frames carried a new picture ({pictured * 100 // max(frames, 1)}% of frames run). Host speed is not console FPS; a dropped game frame shows as a repeated picture only if the core reports it.')
     print(f'{len(made) + 1} shots at {sizes[0]}x{sizes[1]}: ' + ', '.join(str(f) for f in wanted + [frames]))
     return 0
 

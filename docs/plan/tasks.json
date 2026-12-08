@@ -708,10 +708,10 @@
       "depends": [
         "WP-3.3"
       ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Already in place: DS (dsrun.py, DeSmuME), N64/SNES/GBA/GB/NES/PSX (emurun.py libretro frontend) with scripted input and screenshots; nrremu adapters report honest capabilities. Added now: every run prints host speed and the share of frames that carried a new picture (not console FPS: say so). Remaining: only the N64 core is provisioned here (SNES/PSX cores not installed on this computer), live frame-step/pause (batch runners only)."
     },
     {
       "id": "WP-6.2",

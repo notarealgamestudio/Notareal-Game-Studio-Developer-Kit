@@ -21,6 +21,7 @@ for t in filter(None, a.taps.split(';')):
     v = list(map(int, t.split(','))); n = v[3] if len(v) > 3 else 1
     for k in range(n): taps[v[0] + k] = (v[1], v[2])
 shots = set(int(s) for s in filter(None, a.shots.split(',')))
+import time as _t; _t0 = _t.time()
 emu = DeSmuME(); emu.open(a.rom); emu.volume_set(0)
 held = set()
 for f in range(a.frames):
@@ -35,3 +36,4 @@ for f in range(a.frames):
     emu.cycle(with_joystick=False)
     if f in shots: emu.screenshot().convert('RGB').save(f'{a.out}_{f:05d}.png')
 emu.screenshot().convert('RGB').save(f'{a.out}_last.png')
+print(f'speed: {a.frames} frames in {_t.time() - _t0:.1f} s on this computer ({a.frames / max(_t.time() - _t0, 1e-6):.0f} frames/s). Host speed, not console FPS.')

@@ -2,9 +2,9 @@
 
 Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
 
-**87 work packages:** 30 done, 19 in progress, 1 blocked, 37 to do.
+**87 work packages:** 30 done, 20 in progress, 1 blocked, 36 to do.
 
-**Ready to start now:** WP-3.5 (owner), WP-5.2 (either), WP-5.3 (either), WP-5.5 (either), WP-5.6 (either), WP-6.1 (either), WP-7.10 (claude), WP-7.11 (claude), WP-7.12 (claude), WP-7.13 (either), WP-7.14 (claude), WP-7.15 (claude), WP-7.16 (either), WP-7.17 (either), WP-7.18 (either), WP-7.19 (either), WP-7.20 (claude), WP-7.21 (either), WP-7.22 (either), WP-7.23 (claude), WP-7.24 (either), WP-7.25 (either), WP-7.26 (either), WP-7.27 (claude), WP-7.28 (freebuff), WP-7.29 (either), WP-7.30 (freebuff), WP-7.31 (freebuff), WP-7.32 (either), WP-7.33 (freebuff), WP-7.34 (freebuff)
+**Ready to start now:** WP-3.5 (owner), WP-5.2 (either), WP-5.3 (either), WP-5.5 (either), WP-5.6 (either), WP-7.10 (claude), WP-7.11 (claude), WP-7.12 (claude), WP-7.13 (either), WP-7.14 (claude), WP-7.15 (claude), WP-7.16 (either), WP-7.17 (either), WP-7.18 (either), WP-7.19 (either), WP-7.20 (claude), WP-7.21 (either), WP-7.22 (either), WP-7.23 (claude), WP-7.24 (either), WP-7.25 (either), WP-7.26 (either), WP-7.27 (claude), WP-7.28 (freebuff), WP-7.29 (either), WP-7.30 (freebuff), WP-7.31 (freebuff), WP-7.32 (either), WP-7.33 (freebuff), WP-7.34 (freebuff)
 
 ## Phase 0 - baseline and contracts
 
@@ -77,7 +77,7 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 
 | ID | Work package | Status | Owner | Suggested | Depends on | Done when |
 |---|---|---|---|---|---|---|
-| WP-6.1 | Emulator lab (DS/N64/SNES/PSX) | todo | - | either | WP-3.3 | frame step, FPS, screenshots and input scripts work where the emulator allows |
+| WP-6.1 | Emulator lab (DS/N64/SNES/PSX) | doing (2026-12-08) | claude | either | WP-3.3 | frame step, FPS, screenshots and input scripts work where the emulator allows — Already in place: DS (dsrun.py, DeSmuME), N64/SNES/GBA/GB/NES/PSX (emurun.py libretro frontend) with scripted input and screenshots; nrremu adapters report honest capabilities. Added now: every run prints host speed and the share of frames that carried a new picture (not console FPS: say so). Remaining: only the N64 core is provisioned here (SNES/PSX cores not installed on this computer), live frame-step/pause (batch runners only). |
 | WP-6.2 | Recipe + asset pack import/export | todo | - | either | WP-1.2 | a pack exported from one project imports into another |
 | WP-6.3 | Docs and tutorials | todo | - | either | WP-3.4 | a beginner tutorial per finished editor |
 | WP-6.4 | CI on GitHub Actions | done (2026-12-08) | claude | freebuff | WP-0.1 | node tests run on every push to main — .github/workflows/tests.yml; tools/run_all_tests.sh now reads tools/known_failures.txt (known failures printed as KNOWN, any new failure fails). Not yet run on GitHub itself; ds/tests/test_ci.js 7/7 locally. |

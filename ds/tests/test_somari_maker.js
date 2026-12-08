@@ -24,13 +24,14 @@ ck('saves go to <rom>.sav: progress + 8 slots', /fwrite\(S, sizeof S, 1, f\)/.te
 ck('top screen is page-flipped VRAM (no per-frame copy)', /VRAM_B_MAIN_BG_0x06020000/.test(main) && /tbuf\[1\] = \(u16 \*\)0x06020000/.test(main));
 ck('logic runs at 60 Hz by vblank catch-up', /vsteps/.test(main) && /IRQ_VBLANK/.test(main));
 ck('bottom screen is only redrawn when something changed', /drawb = 1/.test(main) && /fresh \|\| any/.test(main));
-ck('the kit does not draw Somari or Sonichu (user art slot)', /MKHR/.test(main) && !/SONICHU/.test(art + main) && !/SOMARI(?! ?MAKER|MK2)/.test(art + main));
+ck('heroes are original hedgehog-plumber mashups; your own 9-pose art loads via MKH9', /MKHR/.test(main) && /MKH9/.test(main) && fs.readFileSync(path.join(root, 'tools/gen_maker_art.py'), 'utf8').includes('hedgehog'));
+ck('platform pieces: key + door, sliding and falling lifts, warp pipe pairs', ['T_KEY', 'T_DOOR', 'T_LIFT', 'T_FALL', 'T_WARP'].every(t => art.includes(t)) && ['open_doors', 'lift_update', 'do_warp'].every(t => game.includes(t)) && /WARP PIPE/.test(art) && /TAB_PLAT/.test(art));
 ck('play screens carry no control hints', !/D-PAD MOVE/.test(main));
 const rom = fs.readFileSync(path.join(root, 'artifacts/somari_maker/somari_maker.nds'));
 ck('the shipped ROM is an NDS with the NRGDATA1 block', rom.length > 200000 && rom.indexOf('NRGDATA1') > 0 && rom.includes(Buffer.from('S\0O\0M\0A\0R\0I\0', 'latin1')));
 global.window = global; const B = require(path.join(root, 'tools/build_somari_maker.js'));
 const sec = B.mkhr(new Uint16Array(1024).fill(0x8001), null, 'ZED', 'QUINN');
-ck('MKHR section: names + 2 heroes x 4 frames x 256 px', sec.length === 32 + 4096 && String.fromCharCode(sec[0], sec[1], sec[2]) === 'ZED' && String.fromCharCode(...sec.slice(16, 21)) === 'QUINN' && sec[32] === 1 && sec[33] === 0x80);
-const blk = B.block(sec); ck('block header lists one MKHR section', String.fromCharCode(...blk.slice(0, 8)) === 'NRGDATA1' && blk[16] === 1 && String.fromCharCode(...blk.slice(20, 24)) === 'MKHR');
+ck('MKH9 section: names + 2 heroes x 9 poses x 256 px', sec.length === 32 + 2 * 9 * 512 && String.fromCharCode(sec[0], sec[1], sec[2]) === 'ZED' && String.fromCharCode(...sec.slice(16, 21)) === 'QUINN' && sec[32] === 1 && sec[33] === 0x80);
+const blk = B.block(sec); ck('block header lists one MKH9 section', String.fromCharCode(...blk.slice(0, 8)) === 'NRGDATA1' && blk[16] === 1 && String.fromCharCode(...blk.slice(20, 24)) === 'MKH9');
 const kn = rd('kit/nrknowledge.js'); ck('Joy knows how Somari Maker was built and sped up', kn.includes('F("somari-maker-engine"') && kn.includes('F("ds-bitmap-60fps-vram-flip"') && kn.includes('F("emu-bot-input-pulses"'));
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

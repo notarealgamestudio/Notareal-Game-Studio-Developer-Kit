@@ -29,9 +29,9 @@ setr(48, ramp('#1e5a2a', '#2f9a40', '#58cf5a', '#a8f08a'))      # boss hopper gr
 setr(52, ramp('#6a3a14', '#a8642a', '#d89448', '#f4c888'))      # boss thrower tan
 setr(56, ramp('#3a3f50', '#6a7088', '#9aa2bc', '#d6dcf0'))      # boss charger steel
 setr(60, ramp('#8a1408', '#e04a10', '#ff8c1a', '#ffd25a'))      # boss flamer / fire
-setr(64, ramp('#a8684a', '#f0b890', '#2a6a3a', '#48b060')); setr(68, ramp('#1e5a8a', '#3a96d0', '#a84a10', '#f08a30'))   # hero A: skin d/l, hair d/l, outfit d/l, accent d/l
-setr(72, ramp('#9a7a8a', '#f0e0e8', '#2a3a9a', '#5a78e8')); setr(76, ramp('#1a6a8a', '#38b8d8', '#8a2a98', '#d85ae0'))     # hero B
-setr(120, ramp('#12408a', '#2a78d8', '#5aa8ff', '#d0e8ff')); setr(124, ramp('#6a1a78', '#c03cc8', '#f078f0', '#ffd8ff'))   # spin-ball ramps (hero A / hero B)
+setr(64, ramp('#c8805a', '#f7c9a0', '#8a4e38', '#c27e52')); setr(68, ramp('#aab2cc', '#f6f8ff', '#a41818', '#e83030'))   # hero A (skin-toned hedgehog plumber): skin d/l, quills d/l, overalls d/l (white), red cap+shoes d/l
+setr(72, ramp('#cf9410', '#ffd84c', '#b8620e', '#f0922a')); setr(76, ramp('#1a3a9a', '#3c6cea', '#c4440c', '#ff8a2c'))     # hero B (yellow spark hedgehog): fur d/l, bolt quills d/l, blue overalls d/l, orange shoes d/l
+setr(120, ramp('#8a4e38', '#c27e52', '#e8a878', '#fbe0c0')); setr(124, ramp('#b8620e', '#f0922a', '#ffd84c', '#fff4b0'))   # spin-ball ramps (hero A / hero B)
 setr(84, ramp('#b82a08', '#ff6a10', '#ffb020', '#fff0a0')); setr(88, ramp('#0a4a8a', '#20a0f0', '#70e0ff', '#eaffff')); setr(92, ramp('#17602a', '#2a9a3c', '#5fd25a', '#b8f598'))
 THEMES = [
  dict(name='MEADOW', sky=('#58b8ff', '#d4f0ff'), gt=('#1f6a1a', '#3a9a26', '#62c83a', '#a6f060'), gb=('#4a2a12', '#6e421c', '#8c5a2a', '#b07a3e'),
@@ -375,28 +375,34 @@ for n, fn in (('hopper', boss_hopper), ('thrower', boss_thrower), ('charger', bo
 # ---- heroes
 def hero(h, big, pose):   # h 0/1, big -> 16x28, pose 0 idle 1-3 run 4 jump 5 skid 6 hurt 7-8 goal
     H = 28 if big else 16; c = Cv(16, H); b = 64 if h == 0 else 72; o = b + 4
-    top = 0 if not big else 2; hy = 5 + top
+    top = 0 if not big else 2; hy = 4 + top
     skin, skinD, hairD, hair, fitD, fit, acD, ac = b + 1, b, b + 2, b + 3, o + 0, o + 1, o + 2, o + 3
     # legs
     ly = H - 4; legs = [(5, 8, 5, 8), (3, 8, 6, 11), (6, 9, 5, 8), (4, 7, 7, 10), (3, 6, 8, 11), (5, 8, 5, 8), (5, 8, 5, 8), (5, 8, 5, 8), (5, 8, 5, 8)][pose]
     if pose == 4: ly -= 1
     for x0, x1, x2, x3 in [legs]:
         c.rect(x0, ly, x0 + 2, H - 1, fitD); c.rect(x2 + 1, ly, x2 + 3, H - 1, fit); c.rect(x0 - 1 if pose in (1, 3) else x0, H - 2, x0 + 2, H - 1, ac); c.rect(x2 + 1, H - 2, x2 + 4, H - 1, acD)
-    body_top = hy + 4; c.rect(4, body_top, 11, ly + 1, fit); c.rect(4, body_top, 5, ly + 1, fitD); c.rect(4, body_top + 1, 11, body_top + 1, fit); c.rect(4, ly - 1, 11, ly - 1, ac)
+    body_top = hy + 4; c.rect(4, body_top, 11, ly + 1, fit); c.rect(4, body_top, 5, ly + 1, fitD); c.rect(4, body_top + 1, 11, body_top + 1, fit); (c.rect(4, ly - 1, 11, ly - 1, ac) if h else c.rect(4, ly - 1, 11, ly - 1, fitD))
     ax = {0: 11, 1: 12, 2: 10, 3: 12, 4: 13, 5: 11, 6: 12, 7: 13, 8: 13}[pose]; ay = {4: body_top - 2, 7: body_top - 3, 8: body_top - 4, 6: body_top - 1}.get(pose, body_top + 2)
-    c.rect(ax - 1, ay, ax + 1, ay + 2, skin)
-    # head
-    c.ball(8, hy, 5.2, 4.6, b)   # skin ramp base: ramp (b..b+3) is skinD,skin,hairD,hair -> use manual shading below
-    c.ell(8, hy, 5.2, 4.6, skin); c.rect(4, hy + 3, 11, hy + 3, skinD)
-    c.ell(8, hy - 2.3, 5.6, 3.2, hair); c.rect(3, hy - 2, 5, hy + 2, hair); c.rect(3, hy - 2, 4, hy + 2, hairD); c.rect(5, hy - 4, 10, hy - 4, hairD)
-    c.rect(5, hy - 3, 8, hy - 3, hair)
-    ex = 9; c.rect(ex, hy - 1, ex + 1, hy + 1, WHITE); c.rect(ex + 1, hy - 1, ex + 1, hy, OUTLINE) if pose != 6 else (c.px(ex, hy, OUTLINE), c.px(ex + 1, hy - 1, OUTLINE))
-    c.px(10, hy + 2, skinD); c.px(11, hy, skinD)
-    if h == 1:   # pointed ears + tail
-        c.rect(4, hy - 6, 5, hy - 4, fit); c.rect(10, hy - 6, 11, hy - 4, fit); c.px(4, hy - 7, fit); c.px(11, hy - 7, fit); c.px(5, hy - 5, ac); c.px(10, hy - 5, ac)
-        for k in range(5): c.rect(0 + k // 2, ly - 4 + k, 3, ly - 3 + k, ac if k % 2 else acD)
-    else:        # scarf
-        c.rect(4, body_top - 1, 11, body_top, ac); c.rect(2, body_top, 4, body_top + 3, acD)
+    # arms: sleeve + white glove
+    c.rect(ax - 1, ay, ax + 1, ay + 2, skin); c.rect(ax - 1, ay + 1, ax + 1, ay + 2, fit if h == 0 else ac)
+    # head: hedgehog muzzle + back quills; hero A wears a plumber cap, hero B has swept lightning quills, ears and a zigzag tail
+    for qx, qy, qw in ((1, hy - 4, 3), (0, hy - 1, 4), (1, hy + 2, 3)):
+        c.rect(qx + 1, qy, qx + qw, qy + 2, hairD); c.px(qx, qy + 1, hair)
+    c.rect(2, hy - 2, 5, hy + 2, hairD); c.px(3, hy - 3, hair); c.px(2, hy + 3, hair)
+    c.ell(8, hy, 5.0, 4.2, skin); c.rect(4, hy + 3, 11, hy + 3, skinD)
+    c.rect(10, hy, 13, hy + 2, skin); c.rect(11, hy + 2, 13, hy + 2, skinD); c.px(13, hy, OUTLINE)
+    ex = 8; c.rect(ex, hy - 1, ex + 1, hy + 1, WHITE); c.rect(ex + 1, hy - 1, ex + 1, hy, OUTLINE) if pose != 6 else (c.px(ex, hy, OUTLINE), c.px(ex + 1, hy - 1, OUTLINE))
+    if h == 0:   # red cap with a white badge, brim to the front
+        c.ell(8, hy - 2.6, 5.2, 2.3, ac); c.rect(3, hy - 2, 5, hy - 1, acD); c.rect(8, hy - 1, 13, hy - 1, acD); c.rect(9, hy - 2, 12, hy - 2, ac); c.rect(7, hy - 4, 8, hy - 3, WHITE)
+        c.rect(4, body_top, 11, body_top, ac); c.px(5, body_top + 1, ac); c.px(10, body_top + 1, ac); c.rect(7, body_top + 2, 8, body_top + 2, acD)   # red shirt collar, white overalls with red buttons
+    else:
+        c.rect(5, hy - 6, 6, hy - 4, skin); c.rect(10, hy - 6, 11, hy - 4, skin); c.px(5, hy - 7, hairD); c.px(11, hy - 7, hairD); c.px(10, hy - 4, hair)
+        for k in range(4): c.rect(2 + k, hy - 5 + k % 2 * 3, 3 + k, hy - 3 + k % 2 * 3, hair)      # zigzag lightning quills
+        c.px(10, hy + 2, 46); c.px(11, hy + 2, 46)                                                  # red cheek
+        pts = [(1, ly - 1), (2, ly - 4), (0, ly - 4), (2, ly - 8), (0, ly - 8)]
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]): c.rect(min(x0, x1), min(y0, y1), max(x0, x1) + 1, max(y0, y1), ac)   # bolt tail
+        c.rect(4, body_top, 11, body_top, ac)
     return c.outline()
 HERO_POSES = 9; HERO_BPOSES = 7
 for hh in range(2):
@@ -454,7 +460,8 @@ def tile_slope(right):
     return c
 add('sloper', tile_slope(1)); add('slopel', tile_slope(0))
 def spr_ball(h, f):
-    c = Cv(16, 16); rp = 120 if h == 0 else 124; c.ball(8, 8, 7, 7, rp, hl=False); a = f * math.pi / 4 + .3
+    c = Cv(16, 16); rp = 120 if h == 0 else 124; c.ball(8, 8, 6.2, 6.2, rp, hl=False); a = f * math.pi / 4 + .3
+    for k in range(8): c.px(int(7.5 + 7.4 * math.cos(a + k * math.pi / 4)), int(7.5 + 7.4 * math.sin(a + k * math.pi / 4)), rp + 2)
     for y in range(16):
         for x in range(16):
             dx, dy = x - 7.5, y - 7.5

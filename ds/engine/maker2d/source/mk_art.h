@@ -9,7 +9,7 @@
 #define NCAMP 40
 
 enum { T_AIR, T_GROUND, T_BRICK, T_HARD, T_QCOIN, T_QGROW, T_QSHOOT, T_QSTAR, T_SPIKE, T_SPRING, T_COIN, T_GOAL, T_START, T_ONEWAY, T_USED,
-       T_HIDDEN, T_NOTE, T_PIPE, T_CONVL, T_CONVR, T_CHECK, T_BURNER, T_FIREBAR, T_SLOPER, T_SLOPEL, T_LOOP, T_BOOSTR, T_BOOSTL, T_NT };
+       T_HIDDEN, T_NOTE, T_PIPE, T_CONVL, T_CONVR, T_CHECK, T_BURNER, T_FIREBAR, T_SLOPER, T_SLOPEL, T_LOOP, T_BOOSTR, T_BOOSTL, T_KEY, T_DOOR, T_WARP, T_LIFT, T_FALL, T_NT };
 enum { O_NONE, O_WALK, O_SHELL, O_FLY, O_SPIKER, O_BHOP, O_BTHR, O_BCHG, O_BFLM, O_NO };
 #define O_WING 64
 #define O_LOOPMARK 128   // o-layer value 128+k marks cell k (0..15) of a loop footprint (so erase/move find the whole loop)
@@ -28,8 +28,8 @@ static u16 sky_c(int th, int k) { return ((const u16 *)sky_bin)[th * 2 + k]; }
 // ---- palette items: what the item bag offers
 enum { K_TILE, K_OBJ };
 typedef struct { u8 kind, id; const char *name; } Item;
-enum { TAB_LAND, TAB_BLOCK, TAB_ITEM, TAB_FOE, TAB_BOSS, TAB_GIZMO, TAB_SPIN, NTAB };
-static const char *const TAB_NAMES[NTAB] = { "LAND", "BLOK", "ITEM", "FOES", "BOSS", "GIZM", "SPIN" };
+enum { TAB_LAND, TAB_BLOCK, TAB_ITEM, TAB_FOE, TAB_BOSS, TAB_GIZMO, TAB_SPIN, TAB_PLAT, NTAB };
+static const char *const TAB_NAMES[NTAB] = { "LAND", "BLOK", "ITEM", "FOES", "BOSS", "GIZM", "SPIN", "PLAT" };
 static const Item BAG[NTAB][6] = {
     { { K_TILE, T_GROUND, "GROUND" }, { K_TILE, T_BRICK, "BRICK" }, { K_TILE, T_HARD, "HARD BLOCK" }, { K_TILE, T_ONEWAY, "LEDGE (JUMP THROUGH)" }, { K_TILE, T_PIPE, "PIPE" }, { 0, 0, 0 } },
     { { K_TILE, T_QCOIN, "? BLOCK: COIN" }, { K_TILE, T_QGROW, "? BLOCK: GROW" }, { K_TILE, T_QSHOOT, "? BLOCK: BOLT" }, { K_TILE, T_QSTAR, "? BLOCK: STAR" }, { K_TILE, T_HIDDEN, "HIDDEN BLOCK" }, { K_TILE, T_NOTE, "NOTE BLOCK" } },
@@ -38,16 +38,19 @@ static const Item BAG[NTAB][6] = {
     { { K_OBJ, O_BHOP, "BOSS: HOPPER" }, { K_OBJ, O_BTHR, "BOSS: THROWER" }, { K_OBJ, O_BCHG, "BOSS: CHARGER" }, { K_OBJ, O_BFLM, "BOSS: FLAMER" }, { 0, 0, 0 }, { 0, 0, 0 } },
     { { K_TILE, T_CONVL, "CONVEYOR LEFT" }, { K_TILE, T_CONVR, "CONVEYOR RIGHT" }, { K_TILE, T_BURNER, "FLAME BURNER" }, { K_TILE, T_FIREBAR, "FIRE BAR" }, { 0, 0, 0 }, { 0, 0, 0 } },
     { { K_TILE, T_LOOP, "LOOP (NEEDS SPEED)" }, { K_TILE, T_SLOPER, "SLOPE UP-RIGHT" }, { K_TILE, T_SLOPEL, "SLOPE UP-LEFT" }, { K_TILE, T_BOOSTR, "BOOST PAD RIGHT" }, { K_TILE, T_BOOSTL, "BOOST PAD LEFT" }, { 0, 0, 0 } },
+    { { K_TILE, T_LIFT, "LIFT (MOVES SIDEWAYS)" }, { K_TILE, T_FALL, "FALLING LIFT" }, { K_TILE, T_KEY, "KEY" }, { K_TILE, T_DOOR, "DOOR (NEEDS KEY)" }, { K_TILE, T_WARP, "WARP PIPE (PAIRS L TO R)" }, { 0, 0, 0 } },
 };
 static int tab_n(int tab) { int n = 0; while (n < 6 && BAG[tab][n].name) n++; return n; }
 
-static inline int solid_t(int t) { return t == T_GROUND || t == T_BRICK || t == T_HARD || (t >= T_QCOIN && t <= T_QSTAR) || t == T_USED || t == T_SPRING || t == T_NOTE || t == T_PIPE || t == T_CONVL || t == T_CONVR || t == T_BURNER || t == T_FIREBAR || t == T_BOOSTR || t == T_BOOSTL; }
+static inline int solid_t(int t) { return t == T_GROUND || t == T_BRICK || t == T_HARD || (t >= T_QCOIN && t <= T_QSTAR) || t == T_USED || t == T_SPRING || t == T_NOTE || t == T_PIPE || t == T_CONVL || t == T_CONVR || t == T_BURNER || t == T_FIREBAR || t == T_BOOSTR || t == T_BOOSTL || t == T_DOOR || t == T_WARP; }
 
 // neighbour query for autotiling: outside the level to the sides / below counts as ground so the edges blend into the frame
 static inline int nb(const u8 (*T)[LW], int len, int tx, int ty) { if (tx < 0 || tx >= len || ty >= LH) return 1; if (ty < 0) return 0; return T[ty][tx]; }
 
 static const u8 (*draw_o)[LW];   // o layer of the level being drawn (loop footprints are marked there)
 static int loop_anchor_at(int tx, int ty) { return draw_o && draw_o[ty][tx] == O_LOOPMARK; }
+// warp pipes pair up in order of column (1st<->2nd, 3rd<->4th ...); the pip colour shows the pair
+static int warp_pair(const u8 (*T)[LW], int len, int tx, int ty) { int n = 0; for (int c = 0; c < len; c++) for (int r = 0; r < LH; r++) if (T[r][c] == T_WARP) { if (c == tx && r == ty) return n >> 1; n++; } return 0; }
 static int cp_tx = -1, cp_ty = -1, cp_set;   // active checkpoint (game side sets these)
 
 // s = on-screen size of the cell (16 = native). (x,y) = top-left. tx,ty = cell (for autotiling); T/len = the level layer.
@@ -85,6 +88,10 @@ static void draw_tile(int id, int x, int y, int s, const u8 (*T)[LW], int len, i
     case T_SLOPEL: put(AR(A_SLOPEL), 16, 16, x, y, s, 0); break;
     case T_BOOSTR: put(AR(A_BOOSTR0 + f2 * 256), 16, 16, x, y, s, 0); break;
     case T_BOOSTL: put(AR(A_BOOSTL0 + f2 * 256), 16, 16, x, y, s, 0); break;
+    case T_KEY: put(AR(A_KEY), 16, 16, x, y + ((gfrm >> 3) & 1) * (s >= 12), s, 0); break;
+    case T_DOOR: put(AR(A_DOOR), 16, 16, x, y, s, 0); break;
+    case T_WARP: { static const u16 PC[4] = { CRGB(30, 25, 4), CRGB(6, 28, 31), CRGB(31, 12, 24), CRGB(8, 30, 8) }; put(AR(A_PIPETOP), 16, 16, x, y, s, 0); rect(x + s / 2 - 2, y + s / 2 - 1, 4, 4, 0x8000); rect(x + s / 2 - 1, y + s / 2, 2, 2, PC[warp_pair(T, len, tx, ty) & 3]); break; }
+    case T_LIFT: case T_FALL: for (int k = 0; k < 3; k++) put(AR((id == T_FALL ? A_FALL0 : A_LIFT0) + k * 512), 16, 16, x + k * s, y, s, 0); break;
     case T_LOOP: if (loop_anchor_at(tx, ty)) blit_sc(AR(A_RING), 64, 64, x, y, 4 * s, 4 * s, 0); break;
     }
 }
@@ -111,12 +118,14 @@ static void draw_obj(int o, int x, int y, int s, int dir, int ph)
 }
 
 // ---- heroes: atlas art by default (two original stand-ins, 9 poses small / 7 poses big). Optional user art ('MKHR' section: 4 frames of 16x16 RGB555) replaces them.
-static u16 hs[2][4][256]; static u8 hu[2]; static const u8 UMAP[9] = { 0, 1, 2, 1, 3, 0, 3, 0, 0 };
+static u16 hs[2][9][256]; static u8 hu[2];   // hu: 0 = built-in art, 1 = user art with 4 frames (MKHR), 2 = user art with 9 poses (MKH9)
+static const u8 UMAP[9] = { 0, 1, 2, 1, 3, 0, 3, 0, 0 };
+#define HFR(h, pose) (hu[h] == 2 ? (pose) : UMAP[pose])
 static void hero_pose_draw(int x, int y, int big, int hero, int pose, int flip, int star)
 {
     if (hu[hero])
     {
-        int h = big ? 28 : 16; const u16 *s = hs[hero][UMAP[pose > 8 ? 0 : pose]];
+        int h = big ? 28 : 16; const u16 *s = hs[hero][HFR(hero, pose > 8 ? 0 : pose)];
         for (int dy = 0; dy < h; dy++) { int sy = dy * 16 / h; for (int dx = 0; dx < 16; dx++) { int sx = flip ? 15 - dx : dx; u16 c = s[sy * 16 + sx]; if (c) { if (star) c = gold_mix(c); px(x + dx, y + dy, c); } } }
         return;
     }
@@ -125,7 +134,7 @@ static void hero_pose_draw(int x, int y, int big, int hero, int pose, int flip, 
 }
 static void hero_scaled(int x, int y, int w, int h, int pose, int hero, int flip)   // menu portraits: nearest-scaled, outline stays crisp
 {
-    if (hu[hero]) { const u16 *s = hs[hero][UMAP[pose]]; for (int dy = 0; dy < h; dy++) for (int dx = 0; dx < w; dx++) { int sx = dx * 16 / w; u16 c = s[(dy * 16 / h) * 16 + (flip ? 15 - sx : sx)]; if (c) px(x + dx, y + dy, c); } return; }
+    if (hu[hero]) { const u16 *s = hs[hero][HFR(hero, pose)]; for (int dy = 0; dy < h; dy++) for (int dx = 0; dx < w; dx++) { int sx = dx * 16 / w; u16 c = s[(dy * 16 / h) * 16 + (flip ? 15 - sx : sx)]; if (c) px(x + dx, y + dy, c); } return; }
     blit_sc(AR((hero ? A_HERO1S0 : A_HERO0S0) + pose * 256), 16, 16, x, y, w, h, flip);
 }
 

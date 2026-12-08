@@ -10,10 +10,13 @@ typedef struct { s16 x, y, vx, vy, life; u16 c; } Part;
 #define MAXP 28
 
 static u8 pt[LH][LW], po[LH][LW]; static int nloop, loopc[8], loopr[8], plen = 160, pscroll, ptimer, ptime_left, cp_x, cp_y, deaths, tcount, hid_up, nfb, fbx[16], fby[16], camfx, last_hit_t; static s16 trail_x[300], trail_y[300]; static int trail_n;
+typedef struct { s16 x0, x, dx; s32 fy; s16 vy, timer; u8 type, on, gone; } Lf;   // lifts: type 0 slides sideways, type 1 falls after you stand on it
+#define MAXL 12
+static Lf lf[MAXL]; static int nlf, nwarp, wx[8], wy[8];
 static En en[MAXE]; static Part pa[MAXP];
 static int prng = 12345; static int rnd(void) { prng = prng * 1103515245 + 12345; return (prng >> 16) & 0x7fff; }
 
-typedef struct { Body b; int skid, roll, jspin, crouch, sdc, inloop, lang, lspd, ldir, lidx, slope, pw, star, inv, dir, ground, coy, jbuf, dj, anim, coins, dead, deadt, win, wint, shootcd, frames, onspr; } Pl;
+typedef struct { Body b; int keys, onlift, skid, roll, jspin, crouch, sdc, inloop, lang, lspd, ldir, lidx, slope, pw, star, inv, dir, ground, coy, jbuf, dj, anim, coins, dead, deadt, win, wint, shootcd, frames, onspr; } Pl;
 static Pl P; static int ptheme, phero, bosses, boss_total, boss_hpmax, pmsg_t; static char pmsg[28]; static int camx, play_clear, frm;
 static int sx0, sy0;   // start position
 
@@ -59,10 +62,11 @@ static const s8 BHP[4] = { 5, 5, 5, 5 };
 
 static void spawn_level(void)
 {
-    memset(en, 0, sizeof en); memset(pa, 0, sizeof pa); nfb = 0; nloop = 0; bosses = 0; boss_total = 0; boss_hpmax = 5;
+    memset(en, 0, sizeof en); memset(pa, 0, sizeof pa); nlf = 0; nwarp = 0; nfb = 0; nloop = 0; bosses = 0; boss_total = 0; boss_hpmax = 5;
     for (int ty = 0; ty < LH; ty++) for (int tx = 0; tx < LW; tx++)
     {
         int o = po[ty][tx] >= O_LOOPMARK ? 0 : po[ty][tx] & 63, wing = po[ty][tx] >= O_LOOPMARK ? 0 : po[ty][tx] & O_WING; if (po[ty][tx] == O_LOOPMARK && nloop < 8) { loopc[nloop] = tx; loopr[nloop++] = ty; } En *e = 0; if (pt[ty][tx] == T_FIREBAR && nfb < 16) { fbx[nfb] = tx; fby[nfb++] = ty; }
+        if ((pt[ty][tx] == T_LIFT || pt[ty][tx] == T_FALL) && nlf < MAXL) { Lf *l = &lf[nlf++]; memset(l, 0, sizeof *l); l->x0 = l->x = tx * 16; l->fy = (s32)(ty * 16) << 8; l->type = pt[ty][tx] == T_FALL; pt[ty][tx] = T_AIR; }
         if (pt[ty][tx] == T_START) { sx0 = tx * 16 + 2; sy0 = ty * 16 + 16 - 14; pt[ty][tx] = T_AIR; }
         switch (o)
         {
@@ -77,6 +81,7 @@ static void spawn_level(void)
         }
         if (e) { if (wing) e->sub |= 1; e->dir = 0; e->hp = (o >= O_BHOP) ? BHP[0] : 1; if (o >= O_BHOP) { bosses++; boss_total++; } }
     }
+    for (int tx = 0; tx < plen; tx++) for (int ty = 0; ty < LH; ty++) if (pt[ty][tx] == T_WARP && nwarp < 8) { wx[nwarp] = tx; wy[nwarp++] = ty; }
     memset(&P, 0, sizeof P); P.b.w = 12; P.b.h = 14; P.b.x = (s32)sx0 << FXS; P.b.y = (s32)sy0 << FXS; P.dir = 1; P.inv = 30;
     camx = 0; camfx = 0; play_clear = 0; ptime_left = ptimer ? ptimer * 60 : 0;
     if (cp_set) { P.b.x = (s32)cp_x << FXS; P.b.y = (s32)cp_y << FXS; camx = cp_x - 100; if (camx < 0) camx = 0; if (camx > plen * 16 - 256) camx = plen * 16 - 256; camfx = camx << 8; }
@@ -153,6 +158,35 @@ static void loop_step(void)
     P.b.x = (s32)(x - P.b.w / 2) << FXS; P.b.y = (s32)(y - P.b.h / 2) << FXS; P.b.vx = P.b.vy = 0; P.anim++;
 }
 static int pmaxrun, pgrav;
+static void lift_update(void)
+{
+    for (int i = 0; i < nlf; i++)
+    {
+        Lf *l = &lf[i]; if (l->gone) continue;
+        if (!l->type) { int ph = (frm + (l->x0 >> 4) * 13) % 240, pos = ph < 120 ? ph : 240 - ph, nx = l->x0 + pos / 2; l->dx = nx - l->x; l->x = nx; }
+        else { if (!l->vy && l->on && ++l->timer >= 24) l->vy = 1; if (l->vy) { l->fy += l->vy; if (l->vy < 0x600) l->vy += 0x28; if ((l->fy >> 8) > LH * 16 + 40) l->gone = 1; } }
+        l->on = 0;
+    }
+}
+static void open_doors(void)
+{
+    int x0 = (P.b.x >> FXS) - 1, x1 = (P.b.x >> FXS) + P.b.w, y0 = P.b.y >> FXS, y1 = y0 + P.b.h - 1;
+    for (int tx = x0 >> 4; tx <= x1 >> 4; tx++) for (int ty = y0 >> 4; ty <= y1 >> 4; ty++) if (tile_at(tx, ty) == T_DOOR)
+    {
+        int a = ty, b = ty; while (a > 0 && pt[a - 1][tx] == T_DOOR) a--; while (b < LH - 1 && pt[b + 1][tx] == T_DOOR) b++;
+        for (int r = a; r <= b; r++) { pt[r][tx] = T_AIR; burst(tx * 16 + 8, r * 16 + 8, 5, CRGB(24, 20, 4)); }
+        P.keys--; sfx_power(); say_p("DOOR OPEN", 50); return;
+    }
+}
+static void do_warp(int cx, int cy)
+{
+    int i = -1; for (int k = 0; k < nwarp; k++) if (wx[k] == cx && wy[k] == cy) i = k;
+    if (i < 0) return; int j = i ^ 1; if (j >= nwarp) { say_p("NO EXIT PIPE", 50); return; }
+    burst((P.b.x >> FXS) + 6, (P.b.y >> FXS) + 8, 6, CRGB(24, 28, 31));
+    P.b.x = (s32)(wx[j] * 16 + 2) << FXS; P.b.y = (s32)(wy[j] * 16 - P.b.h) << FXS; P.b.vx = P.b.vy = 0; P.roll = 0; P.inv = 20;
+    if (!pscroll) { int mx = plen * 16 - 256; camx = wx[j] * 16 - 120; if (camx < 0) camx = 0; if (camx > mx) camx = mx; camfx = camx << 8; }
+    burst(wx[j] * 16 + 8, wy[j] * 16, 6, CRGB(24, 28, 31)); sfx_power(); say_p("WARP", 40);
+}
 static void p_update(int kh, int kd)
 {
     Mv m; int run = (kh & (KEY_B | KEY_Y)) != 0, fast = phero == 1;
@@ -195,11 +229,19 @@ static void p_update(int kh, int kd)
         int n = 0; for (int i = 0; i < MAXE; i++) if (en[i].type == E_BOLT) n++;
         if (n < 2) { En *e = spawn(E_BOLT, (P.b.x >> FXS) + (P.dir > 0 ? 12 : -4), (P.b.y >> FXS) + 8, 6, 6); if (e) { e->b.vx = P.dir * 0x380; e->b.vy = 0x100; e->timer = 90; P.shootcd = 12; sfx_shoot(); } }
     }
+    if (P.keys > 0) open_doors();
+    int ob = (P.b.y >> FXS) + P.b.h; if (P.onlift) P.b.x += (s32)lf[P.onlift - 1].dx << FXS; P.onlift = 0;
     hid_up = 1; move_body(&P.b, &m, 1); hid_up = 0;
     P.ground = m.ground; P.slope = 0; { int st = slope_snap(wasg); if (st) { P.slope = st; P.ground = 1; m.ground = 1; if (P.roll || abs(P.b.vx) > 0x30) P.b.vx += st == T_SLOPER ? -(P.roll ? 0x14 : 0x0c) : (P.roll ? 0x14 : 0x0c); } }
     if (P.ground) P.jspin = 0; if (P.roll && P.ground && abs(P.b.vx) < 0x30 && !P.slope) P.roll = 0;
+    if (P.b.vy >= 0) for (int i = 0; i < nlf; i++)
+    {
+        Lf *l = &lf[i]; if (l->gone) continue; int lt = (l->fy >> 8) + 2, px0 = P.b.x >> FXS, px1 = px0 + P.b.w - 1, nbm = (P.b.y >> FXS) + P.b.h;
+        if (px1 >= l->x && px0 <= l->x + 47 && ob <= lt + 3 && nbm >= lt - 6 && nbm <= lt + 8) { P.b.y = (s32)(lt - P.b.h) << FXS; P.b.vy = 0; P.ground = 1; m.ground = 1; P.onlift = i + 1; l->on = 1; break; }
+    }
     P.skid = P.ground && ((P.b.vx > 0x80 && (kh & KEY_LEFT)) || (P.b.vx < -0x80 && (kh & KEY_RIGHT)));
     if (m.ceil) p_bump(m.cx, m.cy);
+    if (P.ground && (kd & KEY_DOWN) && !P.inloop && !P.dead && !P.win && m.cy >= 0 && tile_at(m.cx, m.cy) == T_WARP) do_warp(m.cx, m.cy);
     if (m.ground && m.cy >= 0 && tile_at(m.cx, m.cy) == T_SPRING) { P.b.vy = -0x780; P.ground = 0; P.coy = 0; sfx_spring(); }
     if (m.ground && m.cy >= 0) { int gt = tile_at(m.cx, m.cy);
         if (gt == T_BOOSTR || gt == T_BOOSTL) { int sg = gt == T_BOOSTR ? 1 : -1; if (P.b.vx * sg < 0x4c0) { P.b.vx = sg * 0x500; P.dir = sg; P.roll = 1; sfx_dash(); } }
@@ -217,7 +259,8 @@ static void p_update(int kh, int kd)
       for (int ty = y0 >> 4; ty <= (y1 >> 4); ty++) for (int tx = x0 >> 4; tx <= (x1 >> 4); tx++)
       {
           int t = tile_at(tx, ty);
-          if (t == T_COIN) { pt[ty][tx] = T_AIR; P.coins++; sfx_coin(); }
+          if (t == T_KEY) { pt[ty][tx] = T_AIR; P.keys++; sfx_power(); say_p("GOT KEY", 50); }
+          else if (t == T_COIN) { pt[ty][tx] = T_AIR; P.coins++; sfx_coin(); }
           else if (t == T_SPIKE && y1 > ty * 16 + 7) p_hurt();
           else if (t == T_CHECK) { if (!(cp_set && cp_tx == tx && cp_ty == ty)) { cp_set = 1; cp_tx = tx; cp_ty = ty; cp_x = tx * 16 + 2; cp_y = ty * 16 + 16 - 14; say_p("CHECKPOINT", 60); sfx_power(); } }
           else if (((tile_at(tx, ty + 1) == T_BURNER) || (tile_at(tx, ty + 2) == T_BURNER && tile_at(tx, ty + 1) != T_BURNER)) && ((frm + tx * 17) % 150) < 80) p_hurt();
@@ -324,7 +367,7 @@ static void en_update(En *e, int idx)
 static void world_update(int kh, int kd)
 {
     frm++; if (pmsg_t > 0) pmsg_t--;
-    p_update(kh, kd);
+    lift_update(); p_update(kh, kd);
     for (int i = 0; i < MAXE; i++) if (en[i].type) en_update(&en[i], i);
     for (int i = 0; i < MAXP; i++) if (pa[i].life > 0) { pa[i].x += pa[i].vx >> 6; pa[i].y += pa[i].vy >> 6; pa[i].vy += 20; pa[i].life--; }
     // fortress: lava fireballs from the pits

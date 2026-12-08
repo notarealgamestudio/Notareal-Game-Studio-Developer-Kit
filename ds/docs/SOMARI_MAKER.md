@@ -9,7 +9,7 @@ Run it on the RG DS Plus in **DraStic** (`roms/NDS`).
 * **Title -> main menu:** BUILD LEVELS (8 slots), CAMPAIGN (40 generated levels, 8 worlds x 5, level 5 of each world is a boss; levels unlock in order; best time per level), 100 LIVES CHALLENGE (endless random levels, 100 lives, run best + clear rate), CREDITS, MUSIC on/off, hero select.
 * **Slots:** BUILD / PLAY / ERASE, EXPORT / IMPORT (writes `<rom>_lvN.nrl` on the SD card, so levels can be shared), mini preview per slot. Saving 4 slots unlocks the second hero.
 * **Editor (bottom screen):** toolbar = SETTINGS, PLAY, PLAY-HERE (instant play from the camera, also X), UNDO, REDO (32 steps each; also B / Y), ERASER, HAND (drag to scroll with fling), MOVE (pick up and drop things), ZOOM (16 / 12 / 8 px cells).
-  Minimap strip (tap/drag to jump), item bag with 7 tabs: LAND, BLOK, ITEM, FOES, BOSS, GIZM, SPIN. Tap an enemy of the same kind again to give it **wings** (hops).
+  Minimap strip (tap/drag to jump), item bag with 8 tabs: LAND, BLOK, ITEM, FOES, BOSS, GIZM, SPIN, PLAT. Tap an enemy of the same kind again to give it **wings** (hops).
   After a test play your **route trail** stays on the grid so you can see where you fell.
 * **Course settings:** theme (6), art style (8-BIT / CLASSIC / SMOOTH / HD), timer (0 = off), autoscroll (off/slow/medium/fast), length 30-240 tiles, name keyboard.
 
@@ -24,6 +24,11 @@ Run it on the RG DS Plus in **DraStic** (`roms/NDS`).
 MEADOW (normal), CAVERN (icy floor), SKY (low gravity), FORTRESS (lava pits + lava fireballs), HAUNT (floaty jump), UNDERWATER (swim: tap A in mid-air, slow fall).
 Every world has its own pre-drawn parallax background strip, ground/brick/hard/pipe palette, decor props (bushes, trees, crystals, torches, tombs, dead trees, weeds, coral) and music loop (a 32-step melody + bass per world, plus menu and boss tracks).
 
+## Platform pieces (PLAT tab)
+* **Key + door:** pick up the key (it shows in the top-right of the play screen) and touch a door to open it; a stack of doors opens together. Keys reset when you restart the level.
+* **Lift:** a 3-wide platform that slides sideways and carries you. **Falling lift:** drops about 0.4 s after you stand on it.
+* **Warp pipe:** place two or more; they pair left to right (1st with 2nd, 3rd with 4th). Stand on one and press DOWN to come out of its partner (a coloured pip shows the pair). This is a teleport inside the level, not a separate room.
+
 ## Other pieces
 Tiles: ground (autotiled: 16 edge variants), brick, hard, ? blocks (coin / grow / bolt / star, secret contents shown only in the editor), hidden block, note block (bounce), ledge (jump through), pipe (solid, auto top/body), conveyors L/R, spikes, spring, coin, checkpoint (respawn), flame burner (timed), fire bar (rotating), start, goal.
 Enemies: walker, shellback, swooper, spiker (all but swooper can have wings); 4 bosses (Hopper, Thrower, Charger, Flamer). Power-ups: Grow, Bolt, Star.
@@ -34,13 +39,13 @@ Animated tiles: ? blocks shimmer, coins spin, goal flag waves, conveyors move, b
 and writes PNG sheets to `library/somari_maker/` (sprites_*.png, background_*.png, logo.png) for inspection. Edit the draw functions in that script and re-run; `make -B` rebuilds the ROM.
 The kit-wide readable font (`engine/common/gen_font.py`, bold 5x7 with drop shadow) is shared by all DS engines; N64 engines get it through `w3soft/source/font_data.h`.
 
-## Heroes: your own art
-The ROM ships with two **original stand-in** characters ("HERO A" / "HERO B", both with spin-ball art). Somari, Sonichu and other existing characters are not drawn by the kit - put your own art in:
+## Heroes
+The ROM ships with two heroes, named **SOMARI** and **SONICHU** after your game, but drawn as original fan-mashup characters rather than copies: Somari is a skin-toned hedgehog plumber (back quills, red cap with a white badge, white overalls, red-and-white shoes, brown spin ball); Sonichu is a yellow spark hedgehog (lightning quills, pointed ears, red cheek, zigzag tail, blue overalls, orange shoes, golden spin ball). Redraw them in `tools/gen_maker_art.py` (`hero()`), or put your own art in:
 `node tools/build_somari_maker.js --heroA a.png --heroB b.png --nameA NAME --nameB NAME --out somari_maker.nds`
-Each PNG is a 64x16 sheet of four 16x16 frames (idle, run 1, run 2, jump), transparent background. With your art the spin ball shows your jump frame flipping fast.
+Each PNG is a 144x16 sheet of nine 16x16 poses (0 idle/crouch, 1-3 run, 4 jump and spin ball, 5 skid, 6 hurt, 7-8 goal) or the older 64x16 four-frame sheet (idle, run 1, run 2, jump); transparent background.
 
 ## How it was checked (and what was not)
 `tools/makerbot.py` drives the real ROM in DeSmuME (touch + pad): menu navigation, item bag tabs, painting, undo/redo, hand-tool fling scroll, zoom, settings (theme, length, name keyboard), saving 4 slots and the hero-2 unlock,
-START / instant-play, boost pad -> roll -> loop rail, spin dash, campaign level 1, challenge with 100 lives, and the per-frame cost (about 65k ticks of the 560k budget in play).
+key + door, sliding lift, warp pipe pair, START / instant-play, boost pad -> roll -> loop rail, spin dash, campaign level 1, challenge with 100 lives, and the per-frame cost (about 65k ticks of the 560k budget in play).
 **Not verified:** real hardware / DraStic; audio (silent emulator - the music and effects were never heard); that `<rom>.sav` and the `.nrl` export/import work (DeSmuME has no FAT); slopes and every generated campaign level by an honest bot run (only level 1-1 and a challenge level were played);
-an honest boss defeat. **Not built (from the 24-point plan):** pipes that warp to a sub-area, lifts/falling platforms, key + door, 9-frame hero art (MKHR is still 4 frames), pixel-hardware layers (all art is blitted by software from pre-drawn sheets).
+an honest boss defeat. **Not built (from the 24-point plan):** warp pipes that open a separate sub-area room (they teleport within the level), pixel-hardware layers (all art is blitted by software from pre-drawn sheets), keys/lifts/warps in the generated campaign levels (they only appear in levels you build).

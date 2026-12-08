@@ -29,7 +29,7 @@ enum { M_TITLE, M_MENU, M_SLOTS, M_CAMP, M_CHAL, M_CRED, M_EDIT, M_SET, M_KEYB, 
 enum { C_TEST, C_SLOT, C_CAMP, C_CHAL };
 static Slot S[NSLOT], W, CW;      // the eight saved levels; W = level being edited; CW = generated campaign/challenge level
 static int mode, sel, unlocked, hero_sel, ban_t, jt, confirm_t, discard_t, play_ctx, camp_sel, music_on = 1;
-static char hname[2][17] = { "HERO A", "HERO B" };
+static char hname[2][17] = { "SOMARI", "SONICHU" };
 static char savepath[128]; static int saveok;
 static u16 *tbuf[2]; static int tback = 1; static volatile int vbl_count;
 static void vbl_isr(void) { vbl_count++; }
@@ -42,7 +42,7 @@ static SaveX X;
 static int ch_lives, ch_level, ch_over, ch_last_deaths, ch_this_clears;
 
 // ---- debug probes for the headless test (read with nm + a RAM dump)
-__attribute__((used)) volatile int dbg_mode, dbg_px, dbg_py, dbg_coins, dbg_pw, dbg_slots, dbg_unlocked, dbg_win, dbg_bosses, dbg_dead, dbg_item, dbg_cleared, dbg_nlev, dbg_star, dbg_gfrm, dbg_pf, dbg_t_all, dbg_t_max, dbg_roll, dbg_loop, dbg_vx, dbg_ctx, dbg_lives, dbg_camx, dbg_tab, dbg_zoom, dbg_sx, dbg_undo, dbg_theme, dbg_vy, dbg_ground;
+__attribute__((used)) volatile int dbg_keys, dbg_onlift, dbg_mode, dbg_px, dbg_py, dbg_coins, dbg_pw, dbg_slots, dbg_unlocked, dbg_win, dbg_bosses, dbg_dead, dbg_item, dbg_cleared, dbg_nlev, dbg_star, dbg_gfrm, dbg_pf, dbg_t_all, dbg_t_max, dbg_roll, dbg_loop, dbg_vx, dbg_ctx, dbg_lives, dbg_camx, dbg_tab, dbg_zoom, dbg_sx, dbg_undo, dbg_theme, dbg_vy, dbg_ground;
 
 // ---- sound
 static int kill_at[16], rr;
@@ -91,16 +91,19 @@ static int slot_ok(const Slot *s) { return s->len >= 30 && s->len <= LW && s->th
 static int nused(void) { int n = 0; for (int i = 0; i < NSLOT; i++) n += S[i].used ? 1 : 0; return n; }
 static int ncamp(void) { int n = 0; for (int i = 0; i < NCAMP; i++) n += X.ccleared[i] ? 1 : 0; return n; }
 
-// ---- optional user hero art: section 'MKHR' = names[2][16] + 2 heroes x 4 frames x 256 RGB555 (bit15 = opaque)
+// ---- optional user hero art: section 'MKH9' = names[2][16] + 2 heroes x 9 poses x 256 RGB555, or the older 'MKHR' = 4 frames (bit15 = opaque)
 static void load_mkhr(void)
 {
     const NrgHeader *h = (const NrgHeader *)nr_gamedata;
     if (memcmp(h->magic, "NRGDATA1", 8) || h->used == 0 || h->count > 32) return;
-    for (u32 i = 0; i < h->count; i++) if (!memcmp(h->sec[i].id, "MKHR", 4) && h->sec[i].size >= 32 + 2 * 4 * 512)
+    for (u32 i = 0; i < h->count; i++)
     {
+        int nine = !memcmp(h->sec[i].id, "MKH9", 4), nf = nine ? 9 : 4;
+        if (!nine && memcmp(h->sec[i].id, "MKHR", 4)) continue;
+        if (h->sec[i].size < (u32)(32 + 2 * nf * 512)) continue;
         const u8 *d = nr_gamedata + h->sec[i].off; const u16 *fr = (const u16 *)(d + 32);
         for (int k = 0; k < 2; k++) { if (d[k * 16]) { memcpy(hname[k], d + k * 16, 16); hname[k][16] = 0; } }
-        for (int k = 0; k < 8; k++) for (int j = 0; j < 256; j++) { u16 c = fr[k * 256 + j]; hs[k / 4][k % 4][j] = (c & 0x8000) ? c : 0; if (c & 0x8000) hu[k / 4] = 1; }
+        for (int k = 0; k < 2 * nf; k++) for (int j = 0; j < 256; j++) { u16 c = fr[k * 256 + j]; hs[k / nf][k % nf][j] = (c & 0x8000) ? c : 0; if (c & 0x8000) hu[k / nf] = nine ? 2 : 1; }
     }
 }
 
@@ -169,6 +172,7 @@ static void draw_gizmos(void)   // burner flames + fire bar orbs (play only)
 {
     for (int tx = (camx >> 4) - 1; tx <= (camx >> 4) + 17; tx++) for (int ty = 0; ty < LH; ty++) if (tile_at(tx, ty) == T_BURNER && ((frm + tx * 17) % 150) < 80)
         for (int k = 1; k <= 2; k++) blit(AR(A_FLAME0 + ((gfrm >> 2) & 1) * 256), 16, 16, tx * 16 - camx, (ty - k) * 16, 0, 0);
+    for (int i = 0; i < nlf; i++) if (!lf[i].gone) for (int k = 0; k < 3; k++) blit(AR((lf[i].type ? A_FALL0 : A_LIFT0) + k * 512), 16, 16, lf[i].x + k * 16 - camx, lf[i].fy >> 8, 0, 0);
     for (int i = 0; i < nfb; i++) for (int k = 1; k <= 5; k++) { int ox = fbx[i] * 16 + 8 + ((cosLerp(frm * 280) * k * 6) >> 12) - 8 - camx, oy = fby[i] * 16 + 8 + ((sinLerp(frm * 280) * k * 6) >> 12) - 8; blit(AR(A_FIRE0 + ((gfrm >> 2) & 1) * 256), 16, 16, ox, oy, 0, 0); }
 }
 static void draw_entities(void)
@@ -222,7 +226,7 @@ static void hud_chip(int x, int y, int w) { rect(x, y, w, 13, 0x8000); rect(x + 
 static void draw_play_top(void)
 {
     char b[24]; fb = TOPFB; reveal = 0; draw_world(camx, pt, po, ptheme, CW.used && play_ctx >= C_CAMP ? CW.style : (play_ctx == C_SLOT ? S[sel].style : W.style), plen, 1);
-    draw_gizmos(); draw_entities(); draw_player();
+    draw_gizmos(); draw_entities(); draw_player(); if (P.keys > 0) blit(AR(A_KEY), 16, 16, 238, 16, 0, 0);
     for (int i = 0; i < MAXP; i++) if (pa[i].life > 0) { rect(pa[i].x - camx, pa[i].y, 2, 2, pa[i].c); }
     hud_chip(2, 2, 60); blit(AR(A_COIN0 + ((gfrm >> 3) & 3) * 256), 16, 16, 3, 0, 0, 0); sprintf(b, "x%02d", P.coins); text(22, 4, b, C_GOLD);
     if (ptimer) { int sec = (ptime_left + 59) / 60; if (sec < 0) sec = 0; sprintf(b, "%03d", sec); hud_chip(110, 2, 36); text(116, 4, b, sec < 30 && (gfrm & 8) ? C_RED : C_WHITE); }
@@ -344,7 +348,7 @@ static void edit_update(void)
             return;
         }
         if (ty_ >= MINI_Y && ty_ < MINI_Y + 10) { ed_sx = tx_ * W.len * cs() / 256 - 128; clamp_scroll(); pan_on = 0; return; }
-        if (ty_ >= TAB_Y && ty_ < TAB_Y + 12) { int t = tx_ / 36; if (t < NTAB) { ed_tab = t; ed_idx = 0; ed_tool = TL_DRAW; ui_tap(); } return; }
+        if (ty_ >= TAB_Y && ty_ < TAB_Y + 12) { int t = tx_ / 32; if (t < NTAB) { ed_tab = t; ed_idx = 0; ed_tool = TL_DRAW; ui_tap(); } return; }
         if (ty_ >= BAG_Y && ty_ < BAG_Y + 32) { int k = tx_ / 40; if (k < tab_n(ed_tab)) { ed_idx = k; ed_tool = TL_DRAW; ui_tap(); } return; }
         if (cell_at(tx_, ty_, &c, &r))
         {
@@ -405,13 +409,14 @@ static void draw_edit_bottom(void)
     for (int x = 0; x < 256; x++) { int cc = x * W.len / 256; u16 col[LH]; mini_col_row(cc, col); for (int r = 0; r < 6; r++) { u16 v = col[r * 2] ? col[r * 2] : col[r * 2 + 1]; if (v) px(x, MINI_Y + 2 + r, v); } }
     frame(ed_sx * 256 / (W.len * c), MINI_Y, 256 * 256 / (W.len * c) + 1 > 256 ? 256 : 256 * 256 / (W.len * c) + 1, 10, C_WHITE);
     // item bag: tabs + items
-    for (int t = 0; t < NTAB; t++) { panel(t * 36, TAB_Y, 36, 12, t == ed_tab ? CRGB(12, 10, 3) : C_BTN); textc(t * 36 + 18, TAB_Y + 2, TAB_NAMES[t], t == ed_tab ? C_GOLD : C_WHITE); }
+    for (int t = 0; t < NTAB; t++) { panel(t * 32, TAB_Y, 32, 12, t == ed_tab ? CRGB(12, 10, 3) : C_BTN); textc(t * 32 + 16, TAB_Y + 2, TAB_NAMES[t], t == ed_tab ? C_GOLD : C_WHITE); }
     rect(0, BAG_Y - 1, 256, 36, 0x8000); rect(0, BAG_Y, 256, 34, CRGB(3, 3, 8));
     for (int k = 0; k < tab_n(ed_tab); k++)
     {
         const Item *it = &BAG[ed_tab][k]; int x = k * 40 + 1, y = BAG_Y + 1; panel(x, y, 38, 32, (k == ed_idx && ed_tool == TL_DRAW) ? CRGB(11, 11, 3) : C_BTN);
         reveal = 1; set_pal(W.theme, W.style); draw_o = 0;
         if (it->kind == K_OBJ) { draw_obj(it->id, x + 11, y + 8, 16, 1, 0); }
+        else if (it->id == T_LIFT || it->id == T_FALL) draw_tile(it->id, x + 4, y + 12, 10, W.t, W.len, 0, 0);
         else if (it->id == T_LOOP) blit_sc(AR(A_RING), 64, 64, x + 7, y + 3, 24, 26, 0);
         else if (it->id == T_PIPE || it->id == T_ONEWAY || it->id == T_GOAL) { static u8 dummy[LH][LW]; dummy[1][1] = it->id == T_ONEWAY ? T_ONEWAY : T_AIR; draw_tile(it->id, x + 11, y + 8, 16, dummy, 5, 1, 1); }
         else draw_tile(it->id, x + 11, y + 8, 16, W.t, W.len, 0, 0);
@@ -684,7 +689,7 @@ int main(int argc, char **argv)
         case M_PLAY: { int t0_ = cpuGetTiming(); play_update(vsteps); (void)t0_; if (mode == M_PLAY) { draw_play_top(); drawt = 1; if (fresh || pdown || prel || (gfrm % 12) == 0) { draw_play_bottom(); drawb = 1; } } } break;
         }
         dbg_mode = mode; dbg_px = P.b.x >> FXS; dbg_py = P.b.y >> FXS; dbg_coins = P.coins; dbg_pw = P.pw; dbg_slots = nused(); dbg_unlocked = unlocked; dbg_win = P.win; dbg_bosses = bosses; dbg_dead = P.dead; dbg_item = ed_idx; dbg_cleared = (mode == M_EDIT) ? W.cleared : S[sel].cleared; dbg_nlev = sel; dbg_star = P.star; dbg_gfrm = gfrm;
-        dbg_roll = P.roll; dbg_loop = P.inloop; dbg_vx = P.b.vx; dbg_vy = P.b.vy; dbg_ground = P.ground; dbg_ctx = play_ctx; dbg_lives = ch_lives; dbg_camx = camx; dbg_tab = ed_tab; dbg_zoom = ed_zoom; dbg_sx = ed_sx; dbg_undo = u_n; dbg_theme = W.theme;
+        dbg_keys = P.keys; dbg_onlift = P.onlift; dbg_roll = P.roll; dbg_loop = P.inloop; dbg_vx = P.b.vx; dbg_vy = P.b.vy; dbg_ground = P.ground; dbg_ctx = play_ctx; dbg_lives = ch_lives; dbg_camx = camx; dbg_tab = ed_tab; dbg_zoom = ed_zoom; dbg_sx = ed_sx; dbg_undo = u_n; dbg_theme = W.theme;
         dbg_t_all = cpuGetTiming(); if (mode == M_PLAY && dbg_t_all > dbg_t_max) dbg_t_max = dbg_t_all;
         swiWaitForVBlank(); if (drawt) { REG_BG3CNT = (REG_BG3CNT & ~(0x1F << 8)) | ((tback ? 8 : 0) << 8); tback ^= 1; } if (drawb) { DC_FlushRange(botb, sizeof botb); dmaCopy(botb, botv, sizeof botb); }
     }

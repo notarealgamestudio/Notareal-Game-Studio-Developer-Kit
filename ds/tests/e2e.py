@@ -3,7 +3,9 @@
 framework with a stand-in AI. Exports a ROM and boots it in DeSmuME."""
 import asyncio, json, subprocess, sys
 from playwright.async_api import async_playwright
-URL = 'file:///home/claude/notareal-kit/ds/dist/notareal_studio.html'
+import os
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+URL = 'file://' + ROOT + '/ds/dist/notareal_studio.html'
 FX = '/tmp/fx/'
 R = []
 def rec(name, ok, note=''): R.append([name, bool(ok), note]); print('PASS' if ok else 'FAIL', name, note)
@@ -197,6 +199,6 @@ d = array.array("h", bytes(s.rec)); print("AUDIO", max(abs(v) for v in d))'''], 
     c2 = [l for l in r2.stdout.splitlines() if l.startswith('COLORS')]; a2 = [l for l in r2.stdout.splitlines() if l.startswith('AUDIO')]
     rec('exported SNES ROM boots and plays in Snes9x', c2 and int(c2[0].split()[1]) > 20, r2.stderr[-200:] if not c2 else '')
     rec('exported SNES ROM plays music on the SPC700', a2 and int(a2[0].split()[1]) > 1000)
-    json.dump(R, open('/home/claude/notareal-kit/ds/tests/e2e_results.json', 'w'), indent=1)
+    json.dump(R, open(ROOT + '/ds/tests/e2e_results.json', 'w'), indent=1)
     print(f"\n{sum(1 for r in R if r[1])} passed, {sum(1 for r in R if not r[1])} failed")
 asyncio.run(main())

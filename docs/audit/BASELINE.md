@@ -42,3 +42,6 @@ Python end-to-end suites are separate: `ds/tests/mini_e2e.py` (mini engines, 16 
 - `test_builder`: template count is 47 (a template was added); assertion updated.
 - `test_arcade`: a real engine bug. Zombies that wobble against a wall never counted as stuck, so a round could never end. `kit/nrarcade.js` now respawns a zombie that moved under 0.6 tiles in 120 frames while the player is over 1.5 tiles away. Joy note `zombie-wall-wobble-stuck`.
 - After these, `test_arcade`, `test_builder`, `test_monpc` pass. `test_web` still needs `ds/launcher/desktop/` (checkout problem).
+
+## Known portability problem
+About 20 Python end-to-end tests in `ds/tests/` hard-code `/home/claude/notareal-kit/...` (an old separate checkout) instead of finding the repo from `__file__`. `e2e.py` is fixed (editor smoke test). The others still read the stale copy when run, so their results do not describe this repo until they are repointed the same way (`ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))`).

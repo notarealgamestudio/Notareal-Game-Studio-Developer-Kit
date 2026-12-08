@@ -155,10 +155,10 @@
       "depends": [
         "WP-1.1"
       ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Browser: kit/nrautosave.js (two checksummed slots, 15 s while dirty, recover prompt at start, cleared by Save). test_autosave.js + tests/autosave_recover_e2e.py (Playwright, passes). Desktop backups still use nrworkspace.js; undo/redo unchanged."
     },
     {
       "id": "WP-1.4",

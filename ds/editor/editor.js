@@ -858,7 +858,7 @@ function buildFailMsg(text) {
     const b = $('#buildmsg'); if (b) b.textContent = text;
 }
 async function openFile() { const f = await pickFile('.json,.nrproj'); if (!f) return; try { const p = JSON.parse(await f.text()); if (p.format !== 'notareal-project') throw new Error('not a Notareal project'); setProject(p); } catch (e) { notify('Could not open: ' + e.message); } }
-function saveFile() { if (!P) return; download((P.meta.title || 'game').replace(/\W+/g, '_') + '.nrproj.json', JSON.stringify(P), 'application/json'); dirty = false; }
+function saveFile() { if (!P) return; download((P.meta.title || 'game').replace(/\W+/g, '_') + '.nrproj.json', JSON.stringify(P), 'application/json'); dirty = false; if (typeof autosaver !== 'undefined' && autosaver) autosaver.clear(); }
 
 /* ------------------------------------------------------------------ export ROM */
 async function exportRom() {
@@ -1096,9 +1096,18 @@ window.addEventListener('DOMContentLoaded', () => {
     $('#new').onclick = wizard; $('#open').onclick = openFile; $('#save').onclick = saveFile; $('#play').onclick = testPlay; $('#export').onclick = exportRom;
     if ($('#build')) $('#build').onclick = openBuildTab;
     deskInit().then(() => { try { reRefreshStyles(); if (DESK.ok) renderAll(); } catch (e) {} });
-    window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+    window.addEventListener('beforeunload', e => { if (dirty) { if (autosaver && P) autosaver.save(P); e.preventDefault(); e.returnValue = ''; } });
+    /* WP-1.3: crash-safe autosave (two alternating slots, checksummed) and a recover prompt after a crash or a closed tab */
+    try {
+        autosaver = (typeof NRAutosave !== 'undefined') ? NRAutosave.make(window.localStorage, 'nr_autosave') : null;
+        const rec = autosaver && autosaver.recover();
+        if (rec && !P && window.confirm('Recover your last session? "' + (rec.title || 'Untitled') + '" was autosaved ' + new Date(rec.t).toLocaleString() + ' and was not saved to a file.')) { setProject(rec.project); dirty = true; notify('Recovered "' + (rec.title || 'Untitled') + '". Press Save to keep it as a file.'); }
+        else if (rec && !P) autosaver.clear();
+        setInterval(() => { if (autosaver && P && dirty) { const r = autosaver.save(P); if (!r.ok && !autosaveWarned) { autosaveWarned = true; notify('Autosave could not write (' + r.error + '). Press Save to keep your work as a file.'); } } }, 15000);
+    } catch (e) { autosaver = null; }
     renderAll();
 });
+let autosaver = null, autosaveWarned = false;
 
 async function exportMini(imgs) {
     const c = P.console, tpl = ROMS['mini_' + (P.miniMode ? P.miniMode + '_' : '') + (c === 'gbc' ? 'gb' : c)], ext = { gb: 'gb', gbc: 'gbc', nes: 'nes', gba: 'gba', n64: 'z64', psx: 'exe' }[c];

@@ -1,0 +1,89 @@
+{
+ "_about": "Golden frames for tools/golden.py (WP-7.6). Each game: rom, input keys, frames to compare. Re-record only after a human has looked at the new pictures.",
+ "games": [
+  {
+   "id": "somari_maker",
+   "rom": "artifacts/somari_maker/somari_maker.nds",
+   "keys": "300-305:START,520-525:START,700-760:RIGHT",
+   "shots": [
+    100,
+    450,
+    900
+   ],
+   "pixelTol": 24,
+   "maxChanged": 0.01
+  },
+  {
+   "id": "tony_soprano_pro_skater",
+   "rom": "artifacts/tony_soprano_pro_skater/glorified_crew.nds",
+   "keys": "300-305:START,520-525:START,700-760:RIGHT",
+   "shots": [
+    100,
+    450,
+    900
+   ],
+   "pixelTol": 24,
+   "maxChanged": 0.01
+  },
+  {
+   "id": "cosmos_keeper_stage1",
+   "rom": "artifacts/cosmos_keeper_stage1/cosmos_keeper_stage1.nds",
+   "keys": "300-305:START,520-525:START,700-760:RIGHT",
+   "shots": [
+    100,
+    450,
+    900
+   ],
+   "pixelTol": 24,
+   "maxChanged": 0.01
+  },
+  {
+   "id": "moonlight_holler_ds",
+   "rom": "engine/moonlight3d/nr_moonlight3d.nds",
+   "keys": "300-305:START,520-525:START,700-760:RIGHT",
+   "shots": [
+    100,
+    450,
+    900
+   ],
+   "pixelTol": 24,
+   "maxChanged": 0.01
+  },
+  {
+   "id": "icw_engine",
+   "rom": "engine/wrestling/nr_wrestling.nds",
+   "keys": "300-305:START,520-525:START,700-760:RIGHT",
+   "shots": [
+    100,
+    450,
+    900
+   ],
+   "pixelTol": 24,
+   "maxChanged": 0.01
+  },
+  {
+   "id": "job_sim",
+   "rom": "engine/jobsim/nr_jobsim.nds",
+   "keys": "300-305:START,520-525:START,700-760:RIGHT",
+   "shots": [
+    100,
+    450,
+    900
+   ],
+   "pixelTol": 24,
+   "maxChanged": 0.01
+  },
+  {
+   "id": "skate3d_engine",
+   "rom": "engine/skate3d/nr_skate3d.nds",
+   "keys": "300-305:START,520-525:START,700-760:RIGHT",
+   "shots": [
+    100,
+    450,
+    900
+   ],
+   "pixelTol": 24,
+   "maxChanged": 0.01
+  }
+ ]
+}

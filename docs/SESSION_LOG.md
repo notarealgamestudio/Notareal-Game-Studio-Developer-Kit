@@ -2,6 +2,11 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (midday, 7) — Claude — WP-7.6 golden frames (started)
+Files changed: `ds/tools/golden.py`, `ds/tests/golden/` (manifest + 21 pictures), `ds/tests/test_golden.js`, `ds/kit/nrknowledge.js`, `docs/plan/tasks.json`.
+Done: seven DS games (Somari Maker, Tony Soprano Pro Skater, Cosmos Keeper Stage 1, Moonlight Holler DS, ICW engine, Job Sim, Skate 3D engine) are played by fixed input and compared with approved pictures: 21/21 pass, a deliberately changed frame failed at 26% changed, and repeat runs gave identical frames. WP-7.6 stays `doing`: the frames are title and menu screens, not gameplay moments, and N64 games are not covered.
+Next task: add gameplay-moment goldens per game, then WP-7.5 saves.
+
 ## 2026-12-08 (midday, 6) — Claude — WP-6.4 CI, WP-6.5 notices
 Files changed: `.github/workflows/tests.yml`, `tools/run_all_tests.sh`, `tools/known_failures.txt`, `THIRD_PARTY_NOTICES.md`, `ds/tests/test_ci.js`, `ds/tests/test_notices.js`, `ds/kit/nrknowledge.js`.
 Done: every node test runs on each push and pull request; the one old failure (`test_web.js`) is listed as KNOWN, any new failure turns the run red (7/7). Notices file covers emulator cores, SDKs, programs, fonts, audio and art; test fails if a core or dependency has no entry (9/9). The workflow has not run on GitHub yet; check the Actions tab after this push.

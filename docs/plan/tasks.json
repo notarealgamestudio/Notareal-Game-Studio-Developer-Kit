@@ -901,10 +901,10 @@
       "done_when": "changing shared code fails a test if a game looks or plays differently",
       "suggest": "claude",
       "depends": [],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Framework done: ds/tools/golden.py (check/record/selftest), 7 DS games x 3 frames in ds/tests/golden, deterministic on repeat runs, mutation check caught a changed frame. Frames show title/menu screens; deeper playthrough goldens (gameplay moments) and N64 games still to add."
     },
     {
       "id": "WP-7.7",

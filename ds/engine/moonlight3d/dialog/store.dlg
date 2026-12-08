@@ -1,0 +1,17 @@
+# The store keeper's talk. Edit, then: node ds/tools/build_dialog.js engine/moonlight3d/dialog/store.dlg engine/moonlight3d/source/dlg_store.h
+@hello
+KEEPER: Welcome to the Holler store! Seeds, feed and fair prices.
+? Show me the shop -> shop
+? Tell me about the Holler -> holler
+? Anything new? -> news [if met]
+@shop
+KEEPER: Take your time. Everything is on the counter.
+[do shop]
+@holler [set met]
+KEEPER: Quiet place. Folks wave from their porches and mean it.
+KEEPER: Pearl up the road knows every story. Ask her about the old mill.
+-> hello
+@news
+KEEPER: The chocolate works key is at Walton Market. Ask Eric.
+KEEPER: And the bus to Sundown Flats runs ten to five.
+-> hello

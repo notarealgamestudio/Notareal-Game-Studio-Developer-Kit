@@ -14,6 +14,8 @@
 #include "snes_areas.h"
 #include "snes_npcs.h"
 #include "../../common/nrcapture.h"
+#include "../../common/nrdialog.h"
+#include "dlg_store.h"
 extern const unsigned char nr_gamedata[];
 static const unsigned char *mh_section(unsigned *n) {
     const unsigned char *g = nr_gamedata; if (memcmp(g, "NRGDATA1", 8)) return 0; unsigned used = g[12] | g[13] << 8 | g[14] << 16 | g[15] << 24, cnt = g[16] | g[17] << 8 | g[18] << 16 | g[19] << 24; if (!used) return 0;
@@ -91,6 +93,7 @@ static float px = 0.0f, pz = 4.2f, hd = 0, cam = 0.0f, vlx, vlz, camOrbit, camDi
 static MhText nameBuf; static const char *namePrompt = ""; static int renamePig = -1;
 static enum { VIEW_NONE, VIEW_CHEST, VIEW_BIN, VIEW_SHOP, VIEW_BANK } view = VIEW_NONE;
 static struct { float x, z, tx, tz, hd; int wait; } pig[3];
+static Dlg dlg; static int dlgOn; static unsigned dlgFlags;   // branching talk (nrdialog.h); the story flags live in RAM for now, not in the save
 static CapMode capm; static int capStart; static unsigned capPrev;
 static char msg[40]; static int msgT; static char talkName[13], talkLine[100], talkReq[40]; static int talkT;
 static int npcLine[MH_NNPC];
@@ -298,6 +301,12 @@ static int area_action(void)
     if (forage_pick()) return 1;
     return area_farm_use();
 }
+static void dlg_after(void)
+{
+    if (dlg_done(&dlg)) { dlgOn = 0; dlgFlags = dlg.flags; return; }
+    if (dlg_action(&dlg) == DLGA_SHOP) { dlgOn = 0; dlgFlags = dlg.flags; open_view(VIEW_SHOP); tab = TAB_BAG; }
+}
+static void dlg_begin(int entry) { if (dlg_start(&dlg, NR_DIALOG, entry, dlgFlags)) { dlgOn = 1; sfx(1100, 4); dlg_after(); } }
 static int room_action(void)       /* A pressed inside a building: the bed, the hay, the TV, the doorway */
 {
     if (loc == LOC_HOUSE) {
@@ -306,7 +315,7 @@ static int room_action(void)       /* A pressed inside a building: the bed, the 
         if (dist2(px, pz, 4.2f, -2.0f) < 2.4f * 2.4f) { say("A TIDY KITCHEN. NOTHING TO COOK YET"); sfx(700, 3); return 1; }
         if (dist2(px, pz, 0.1f, 0.1f) < 1.9f * 1.9f) { say("THE FARM TABLE"); sfx(700, 3); return 1; }
     } else if (loc == LOC_STORE) {
-        if (dist2(px, pz, 0, -1.2f) < 2.6f * 2.6f) { open_view(VIEW_SHOP); tab = TAB_BAG; say("WELCOME TO THE STORE"); return 1; }
+        if (dist2(px, pz, 0, -1.2f) < 2.6f * 2.6f) { dlg_begin(DLG_HELLO); return 1; }
         if (dist2(px, pz, -5.0f, 1.2f) < 2.2f * 2.2f || dist2(px, pz, 5.0f, 1.2f) < 2.2f * 2.2f) { say("CRATES OF FEED AND SEED"); sfx(700, 3); return 1; }
     } else if (loc == LOC_BANK) {
         if (dist2(px, pz, 0, -1.0f) < 2.6f * 2.6f) { open_view(VIEW_BANK); tab = TAB_BAG; return 1; }
@@ -500,6 +509,12 @@ static void draw_header(void)
     rect(4, 14, 60, 13, tab == TAB_MAP ? COL(8, 20, 10) : COL(6, 8, 14)); frame(4, 14, 60, 13, COL(14, 18, 24)); text(18, 17, "MAP", COL(31, 31, 31));
     rect(68, 14, 60, 13, tab == TAB_BAG ? COL(8, 20, 10) : COL(6, 8, 14)); frame(68, 14, 60, 13, COL(14, 18, 24)); text(84, 17, "BAG", COL(31, 31, 31));
     if (msgT > 0) { int w = (int)strlen(msg) * 8 + 8; if (w < 120) w = 120; if (w > 248) w = 248; rect(252 - w, 14, w, 13, COL(10, 4, 4)); textc(252 - w / 2, 17, msg, COL(31, 28, 20)); }
+    if (dlgOn) {   // a branching talk: speaker, the line in up to three rows, then the choices as stylus buttons
+        rect(4, 96, 248, 92, COL(4, 6, 12)); frame(4, 96, 248, 92, COL(28, 24, 8)); text(10, 100, dlg_who(&dlg), COL(31, 26, 6));
+        const char *tp = dlg_text(&dlg); for (int ln = 0; ln < 3 && *tp; ln++) { int len = (int)strlen(tp), cut = len; if (len > 28) { cut = 28; while (cut > 12 && tp[cut] != ' ') cut--; } char a[37]; memcpy(a, tp, cut); a[cut] = 0; text(10, 110 + ln * 10, a, COL(31, 31, 31)); tp += cut; if (*tp == ' ') tp++; }
+        int n = dlg_nchoices(&dlg); for (int i = 0; i < n; i++) { rect(8, 146 + i * 14, 240, 13, COL(8, 14, 24)); frame(8, 146 + i * 14, 240, 13, COL(18, 22, 30)); text(14, 149 + i * 14, dlg_choice(&dlg, i), COL(28, 31, 20)); }
+        if (!n) text(150, 176, "A OR TAP", COL(18, 22, 31)); }
+    else
     if (talkT > 0) {   // a speech box over the bottom of the stylus screen: speaker, then the line wrapped at 28 characters
         int by = (view == VIEW_BANK) ? 32 : 142; rect(4, by, 248, 46, COL(4, 6, 12)); frame(4, by, 248, 46, COL(28, 24, 8)); text(10, by + 4, talkName, COL(31, 26, 6));
         const char *tp = talkLine; int ty0 = by + 14 - (talkReq[0] ? 0 : 0);
@@ -535,9 +550,17 @@ static void name_done(void)
     if (nameStage >= 5) { start_play(); return; } namePrompt = STAGE_PROMPT[nameStage];
 }
 static float orbit;
+static void dlg_input(u32 kd, int tx, int ty, int touchDown)
+{
+    int n = dlg_nchoices(&dlg);
+    if (kd & KEY_B) { dlgOn = 0; dlgFlags = dlg.flags; return; }
+    if (n) { if (touchDown) for (int i = 0; i < n; i++) if (hit(tx, ty, 8, 146 + i * 14, 240, 13)) { sfx(1300, 3); dlg_choose(&dlg, i); dlg_after(); return; } }
+    else if ((kd & KEY_A) || (touchDown && hit(tx, ty, 4, 96, 248, 92))) { sfx(900, 3); dlg_advance(&dlg); dlg_after(); }
+}
 static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDown, int touchUp)
 {
     if (msgT > 0) msgT--; if (talkT > 0) talkT--; if (blipT > 0 && --blipT == 0) blip_off();
+    if (dlgOn && scene == SC_PLAY) { dlg_input(kd, tx, ty, touchDown); kd = kh = 0; touched = touchDown = touchUp = 0; }
     if (scene == SC_TITLE) {
         orbit += 0.004f; draw_world(sinf(orbit) * 22, 9, cosf(orbit) * 22 + 6, 0, 1, 4);
         rect(0, 0, 256, 192, COL(5, 8, 16)); textc(128, 20, "MOONLIGHT HOLLER", COL(31, 28, 10)); textc(128, 34, "DS", COL(31, 31, 31)); textc(128, 52, "A NOTAREAL GAME", COL(18, 22, 31));

@@ -183,3 +183,6 @@ Also: owner asked for WP-8.1 Joy recursive self-improvement toolkit, added to th
 
 ## 2026-12-08 (afternoon, 20) — Claude — more of the SNES world in Moonlight Holler DS
 Added signs, TV, mailbox, well, hutch, mill, board and stand text; nrcapture attract loop wired (WP-7.7); per-game pages (WP-7.8). Verified in DeSmuME (sign, mailbox text, attract loop starts and walks; normal build stays at title). Limits: the DS item list is 11 items, so wood/stone/ore/fish and mining/fishing/cooking/marriage from the SNES game are not ported; area progress is not saved; art is flat blocks.
+
+## 2026-12-08 (afternoon, 21) — Claude — WP-5.2 branching dialogue
+New: kit/nrdialog.js (text script → binary), engine/common/nrdialog.h (runtime), tools/build_dialog.js, editor panel, tests/test_nrdialog.js (16 checks, C and JS agree), store keeper talk in Moonlight Holler DS with tap-to-choose (checked in DeSmuME). Also WP-6.1: harness runs print host speed. Limits: flags are RAM-only in the DS game; quests/rewards editor not built; only Moonlight uses it so far; not run on hardware.

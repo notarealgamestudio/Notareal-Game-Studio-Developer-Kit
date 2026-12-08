@@ -79,8 +79,21 @@ function shellPanel(box) {
         return wrap;
     }
 }
+/* branching dialogue (WP-5.2): write the talk as plain text, check it, and get the C header the game reads with nrdialog.h */
+function dialoguePanel(box) {
+    if (typeof NRDialog === 'undefined' || !P) return;
+    P.dialogue = P.dialogue || { src: '@hello\nKEEPER: Welcome! What can I do for you?\n? Tell me more -> more\n? Nothing -> end\n@more [set asked]\nKEEPER: Ask me anything.\n-> hello\n' };
+    const out = el('pre', { style: 'white-space:pre-wrap;font-size:12px;margin:4px 0' }), ta = el('textarea', { style: 'width:100%;min-height:150px;font-family:monospace', onchange: e => { P.dialogue.src = e.target.value; dirty = true; check(); } }, P.dialogue.src);
+    const check = () => { const r = NRDialog.compile(ta.value); out.textContent = r.ok ? 'OK: ' + r.bytes.length + ' bytes, ' + Object.keys(r.entries).length + ' conversations (' + Object.keys(r.entries).join(', ') + '), ' + Object.keys(r.flags).length + ' flags.' + (r.warnings.length ? '\nWarnings:\n' + r.warnings.join('\n') : '') : 'Fix these first:\n' + r.errors.join('\n'); out.style.color = r.ok ? '' : '#d44'; return r; };
+    box.append(el('div', { class: 'pane' }, el('h2', {}, '💬 Branching dialogue'),
+        el('p', { class: 'hint' }, '@name starts a conversation. SPEAKER: text is a line. ? choice -> target gives the player a choice (up to 3; add [if flag] to show it only after a flag is set). [set flag] remembers something, [do action] asks the game to act (open a shop). -> target jumps. The game plays it with engine/common/nrdialog.h; the Moonlight Holler store keeper already does.'),
+        ta, el('div', { class: 'row' }, el('button', { class: 'go', onclick: check }, 'Check'),
+            el('button', { class: 'alt', onclick: () => { const r = check(); if (r.ok) download('dialog.h', r.header, 'text/plain'); } }, 'Download C header'),
+            el('button', { class: 'alt', onclick: () => { const r = check(); if (!r.ok) return; const k = Object.keys(r.entries)[0]; out.textContent = NRDialog.transcript(r.bytes, [0, 0, 0], r.entries[k], 0).join('\n'); } }, 'Preview first choices')), out));
+    check();
+}
 function storyTab(main) {
-    const box = el('div', { class: 'pane' }); shellPanel(main); P.cutscenes = P.cutscenes || []; const CS = P.cutscenes, n = P.levels.length;
+    const box = el('div', { class: 'pane' }); shellPanel(main); dialoguePanel(main); P.cutscenes = P.cutscenes || []; const CS = P.cutscenes, n = P.levels.length;
     box.append(el('h2', {}, '🎬 Story & Banner'), el('p', { class: 'hint' }, 'Cutscenes play on the Nintendo DS platformer ROM: an intro after the title screen, a scene before any level, and an ending after the last level. A / START / touch moves on. (SNES and the PC page do not play cutscenes yet.)'));
     const slots = [['all', 'All'], ['intro', 'Intro'], ...P.levels.map((l, i) => ['level' + i, 'Before ' + (i + 1)]), ['ending', 'Ending']];
     const count = k => CS.filter(c => k === 'all' || slotOf(c) === k).length, slotOf = c => c.when === 'ending' ? 'ending' : c.when === 'level' ? 'level' + (c.level | 0) : 'intro';

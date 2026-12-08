@@ -614,10 +614,10 @@
       "depends": [
         "WP-2.5"
       ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Dialogue language + compiler (ds/kit/nrdialog.js), C runtime (ds/engine/common/nrdialog.h, C and JS agree on 7 walkthroughs), command ds/tools/build_dialog.js, editor panel in Cutscenes & banner (checked in the browser), and a branching store-keeper talk with choices and [do shop] running in Moonlight Holler DS (DeSmuME: choices drawn and tapped, flag unlocks a choice, shop opens). Remaining: quests (items wanted/rewards) in the same editor, flags saved with the game, export path that bundles a project's dialogue into every engine automatically."
     },
     {
       "id": "WP-5.3",

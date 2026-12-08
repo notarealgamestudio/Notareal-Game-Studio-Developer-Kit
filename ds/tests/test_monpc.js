@@ -109,7 +109,7 @@ t('search finds a monster by name or level', () => {
     const P = proj(), r = run(P);
     PC.deposit(P, r, monOf(P, 1, 42));
     PC.deposit(P, r, monOf(P, 4, 6));
-    const byName = PC.search(P, r, 'spriggle');
+    const byName = PC.search(P, r, P.mon.monsters[0].name.toLowerCase());
     eq(byName.length, 1, 'by name');
     eq(byName[0].level, 42, 'the right one');
     eq(PC.search(P, r, 'lv6').length, 1, 'by level');

@@ -2143,7 +2143,9 @@
                 for (const f of s.friends) { if (f.down > 0) continue; const fd = dist(e.x, e.y, f.x, f.y); if (fd < d) { who = f; d = fd; } }
                 if (e.type === 'zombie') {
                     if (e.lx !== undefined && Math.abs(e.x - e.lx) + Math.abs(e.y - e.ly) < .004) e.st = (e.st || 0) + 1; else e.st = 0; e.lx = e.x; e.ly = e.y;
-                    if (e.st > 100) { const [px, py] = spawnPoint(7); e.x = px; e.y = py; e.st = 0; }
+                    /* a zombie that wobbles against a wall moves a little every frame, so the per-frame check above never fires: also compare against where it stood two seconds ago */
+                    e.ckT = (e.ckT || 0) + 1; if (e.ckT >= 120) { if (e.ckx !== undefined && d > 1.5 && Math.hypot(e.x - e.ckx, e.y - e.cky) < .6) e.st = 101; e.ckx = e.x; e.cky = e.y; e.ckT = 0; }
+                    if (e.st > 100) { const [px, py] = spawnPoint(7); e.x = px; e.y = py; e.st = 0; e.ckx = undefined; }
                     if (d > .8) { const nx2 = e.x + (who.x - e.x) / d * e.sp * 3, ny2 = e.y + (who.y - e.y) / d * e.sp * 3; if (!wallAt(nx2, e.y)) e.x = nx2; else if (!wallAt(e.x, e.y + Math.sign(who.y - e.y) * .03)) e.y += Math.sign(who.y - e.y) * .03; if (!wallAt(e.x, ny2)) e.y = ny2; else if (!wallAt(e.x + Math.sign(who.x - e.x) * .03, e.y)) e.x += Math.sign(who.x - e.x) * .03; e.gait = (e.gait || 0) + .16; }
                     else if (--e.cd <= 0) { if (who.me) { if (s.height < .3) hurt(14); } else hurtFriend(who, 14); e.cd = 38; }
                 } else if (e.type === 'guard') {

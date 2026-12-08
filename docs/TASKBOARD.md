@@ -2,15 +2,15 @@
 
 Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
 
-**41 work packages:** 0 done, 0 in progress, 0 blocked, 41 to do.
+**41 work packages:** 1 done, 0 in progress, 0 blocked, 40 to do.
 
-**Ready to start now:** WP-0.1 (freebuff)
+**Ready to start now:** WP-0.2 (freebuff), WP-0.3 (claude), WP-6.4 (freebuff), WP-6.5 (freebuff)
 
 ## Phase 0 - baseline and contracts
 
 | ID | Work package | Status | Owner | Suggested | Depends on | Done when |
 |---|---|---|---|---|---|---|
-| WP-0.1 | Baseline report + run-all-tests script | todo | - | freebuff | - | script runs from a fresh clone; every test result recorded verbatim; nothing silently fixed |
+| WP-0.1 | Baseline report + run-all-tests script | done | - | freebuff | - | script runs from a fresh clone; every test result recorded verbatim; nothing silently fixed |
 | WP-0.2 | Engine editability matrix | todo | - | freebuff | WP-0.1 | every engine dir listed with editable / hard-coded / UI-only / reaches-ROM per element |
 | WP-0.3 | Protected files and formats list | todo | - | claude | WP-0.1 | owner has read it; tests reference it where possible |
 | WP-0.4 | Architecture decision records 0001-0005 | todo | - | claude | WP-0.2 | each ADR names the existing files it changes |

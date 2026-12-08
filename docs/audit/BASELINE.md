@@ -36,3 +36,9 @@ Python end-to-end suites are separate: `ds/tests/mini_e2e.py` (mini engines, 16 
 1. Investigate and fix `test_arcade` (military zombies bot), `test_builder` (46 templates), `test_monpc` (monster search). Each fix needs a Joy `F()` entry.
 2. Rebuild `ds/launcher/desktop/launcher.cjs` in a full checkout (the stamp test shows it as skipped here).
 3. Decide whether the sparse checkout should include `ds/launcher/desktop/` for CI so `test_web` can run.
+
+## Follow-up (same day): the three real failures fixed
+- `test_monpc`: the test searched for a monster name from before the cryptid rename; it now searches for the first monster's current name.
+- `test_builder`: template count is 47 (a template was added); assertion updated.
+- `test_arcade`: a real engine bug. Zombies that wobble against a wall never counted as stuck, so a round could never end. `kit/nrarcade.js` now respawns a zombie that moved under 0.6 tiles in 120 frames while the player is over 1.5 tiles away. Joy note `zombie-wall-wobble-stuck`.
+- After these, `test_arcade`, `test_builder`, `test_monpc` pass. `test_web` still needs `ds/launcher/desktop/` (checkout problem).

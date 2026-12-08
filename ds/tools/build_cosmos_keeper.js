@@ -5,7 +5,7 @@
  * usage: node tools/build_cosmos_keeper.js [out.nds]   (default: the shipped artifacts/cosmos_keeper_stage1 ROM) */
 const path = require('path'), fs = require('fs'), root = path.join(__dirname, '..');
 global.window = global;
-const NR = require(path.join(root, 'kit/nrkit.js')), C = require(path.join(root, 'kit/nrcell.js')), S = require(path.join(root, 'kit/nrspore.js'));
+const NR = require(path.join(root, 'kit/nrkit.js')), C = require(path.join(root, 'kit/nrcell.js')), S = require(path.join(root, 'kit/nrspore.js')), G = require(path.join(root, 'kit/nrgodsim.js'));
 const out = process.argv[2] || path.join(root, 'artifacts/cosmos_keeper_stage1/cosmos_keeper_stage1.nds');
 function sectionOf(block, id) {   // pull one section's bytes back out of a single-section block
     const v = new DataView(block.buffer, block.byteOffset, block.byteLength), n = v.getUint32(16, true);
@@ -24,11 +24,12 @@ function joinBlock(secs) {   // [{id, bytes}] -> NRGDATA1 block, each section 16
     return blk;
 }
 if (require.main === module) {
-const cell = sectionOf(C.build({ cell: {} }).block, 'CELL'), spor = sectionOf(S.build({}).block, 'SPOR');
-const block = joinBlock([{ id: 'CELL', bytes: cell }, { id: 'SPOR', bytes: spor }]);
+const cell = sectionOf(C.build({ cell: {} }).block, 'CELL'), spor = sectionOf(S.build({}).block, 'SPOR'), gsdt = sectionOf(G.build({}).block, 'GSDT');
+/* the whole game: Stage I (cell) + Stages II-V (creature to space) + the 12 Ages (Big Bang to Singularity); the title opens on a hub */
+const block = joinBlock([{ id: 'GSDT', bytes: gsdt }, { id: 'CELL', bytes: cell }, { id: 'SPOR', bytes: spor }]);
 let rom = NR.patchROM(new Uint8Array(fs.readFileSync(path.join(root, 'engine/godsim/nr_godsim.nds'))), block).rom;
-try { rom = NR.patchBanner(rom, { title: 'COSMOS KEEPER\nFive stages of life' }); } catch (e) { console.log('banner', e.message); }
+try { rom = NR.patchBanner(rom, { title: 'COSMOS KEEPER\nThe whole game' }); } catch (e) { console.log('banner', e.message); }
 fs.mkdirSync(path.dirname(out), { recursive: true });
-fs.writeFileSync(out, rom); console.log(out, rom.length, 'CELL', cell.length, 'SPOR', spor.length);
+fs.writeFileSync(out, rom); console.log(out, rom.length, 'GSDT', gsdt.length, 'CELL', cell.length, 'SPOR', spor.length);
 }
 module.exports = { joinBlock, sectionOf };

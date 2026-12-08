@@ -26,7 +26,7 @@ int main(int argc, char **argv)
     glViewport(0, 0, 255, 191);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    gluPerspective(48, 256.0 / 192.0, 0.25, 220);   /* near 0.25 m, not 0.05: five times the depth precision, so floor markings and tiles stop flickering away (the camera never comes that close) */   /* far enough to reach the skyline backdrop at +/-60: at 40 it was clipped and the horizon was flat clear colour */
+    gluPerspective(48, 256.0 / 192.0, 0.2, 180);   /* near 0.25 m, not 0.05: five times the depth precision, so floor markings and tiles stop flickering away (the camera never comes that close) */   /* far enough to reach the skyline backdrop at +/-60: at 40 it was clipped and the horizon was flat clear colour */
     dmaCopy(splash_bin, sub, 256 * 192 * 2);                       // NOTAREAL logo first
     for (int i = 0; i < 150; i++) swiWaitForVBlank();
     skate_save_path(argc, argv);

@@ -75,7 +75,7 @@ function build(name, template, ext, banner, blk) {
     return { file, rom, v };
 }
 
-const ds = build('glorified_crew', 'engine/skate3d/nr_skate3d.nds', 'nds', 'TONY SOPRANO\nPRO SKATER\nGLORIFIED CREW', blockDS);
+const ds = build('glorified_crew', process.env.NR_SKATE_TPL || 'engine/skate3d/nr_skate3d.nds', 'nds', 'TONY SOPRANO\nPRO SKATER\nGLORIFIED CREW', blockDS);
 const n64 = build('glorified_crew', 'engine/skate64/nr_skate64_n64.z64', 'z64', null);
 
 for (const c of checks) {

@@ -126,9 +126,12 @@ is empty), so the GB build is the reference until he provides it.
   record versioning; bot that plays day 1 to payout.
 - **Owner input needed:** the SNES ROM or source so the port matches the original, not the GB build.
 
+**Added 2026-12-08 (owner):** (WP-7.41) the ICW camera must follow behind the player like the other 3D games; (WP-7.42) ICW's Jabroni Hawk skater gets every Tony Soprano skate fix (bails, grind balance, grind-flip, vert, collisions).
+
 ### 4.5 Moonlight Holler DS (DS, `engine/moonlight3d`; plan `05_*`, parity doc)
 Owner intent: all attributes of Super Moonlight Holler as a 3D one-for-one; 3D world on top, 2D aerial map and touch menus
 below; drag-and-drop chests with a trash can; touch keyboard naming; Stardew 1.7 feel.
+- **WP-7.43 (owner, 2026-12-08):** it is only the first area: entering a building boots you back out the same door. It must be the whole SNES game, one-for-one, with every building interior - not a demo.
 - **G (WP-7.22):** textured ground, crops, buildings; the farmhouse roof fading when the camera is behind it (the
   cut-away attempt in plan 05 did not fix it: find the real cause first); day/night lighting; weather; models in the
   owner's cast looks.

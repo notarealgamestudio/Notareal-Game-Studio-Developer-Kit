@@ -941,6 +941,56 @@
       "notes": "README rewritten with a quickstart, the nine games and honest status (ds/tests/test_readme.js 7/7). Still to do: a page per game with screenshots (the golden frames in ds/tests/golden can seed them)."
     },
     {
+      "id": "WP-7.41",
+      "phase": 7,
+      "title": "ICW: follow camera behind the wrestler/player like the other 3D games",
+      "start_from": [
+        "ds/engine/wrestling"
+      ],
+      "deliverable": "engine/wrestling camera",
+      "done_when": "play a match in DeSmuME: camera trails the player, swings with movement, screenshot proves it",
+      "suggest": "claude",
+      "depends": [],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "engine/wrestling/source/match.c: the default match camera now follows behind the player (w[0]) looking past them at the opponent, smoothed; controls were already camera-relative. Screenshots checked in DeSmuME (entrance, ring, floor). Golden icw_engine needs a human-reviewed re-record."
+    },
+    {
+      "id": "WP-7.42",
+      "phase": 7,
+      "title": "ICW Jabroni Hawk skater gets the Tony Soprano skate updates (forgiving bails, grind balance, grind-flip, vert, collision)",
+      "start_from": [
+        "ds/engine/skate3d",
+        "ds/tools/skatebot.py"
+      ],
+      "deliverable": "jabroni hawk game updated",
+      "done_when": "skatebot shows low bail rate, no wall clip, vert keeps momentum",
+      "suggest": "claude",
+      "depends": [],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "The Jabroni Hawk engine IS engine/skate3d (Tony Soprano Pro Skater is built from it), so ICW can take every fix below by rebuilding from it: forgiving landings, damped grind + grind-flip exit, ramp launch clamp, vert height from speed, SC vertex-range fix. Measured with ds/tools/skatebot.py: 12 grind-flip trials, 0 bails; ramp sweep max height 3.3-4.3 m. Not done: the N64 skate64 engine, and ICW private repo must pull the engine."
+    },
+    {
+      "id": "WP-7.43",
+      "phase": 7,
+      "title": "Moonlight Holler DS: enter every building (interiors), full 1:1 port of the SNES title, no demo",
+      "start_from": [
+        "ds/engine/moonlight3d",
+        "docs/GAME_UPGRADE_PLAN.md"
+      ],
+      "deliverable": "all buildings enterable, whole map and story",
+      "done_when": "walk through every door in DeSmuME; no door returns you outside; parity list checked",
+      "suggest": "claude",
+      "depends": [],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Farmhouse and barn now have real interiors (walk in, walk out, bed sleeps, hay pile). Still a farm-sized world: the store, bank and the rest of the SNES map and story need the SNES data (owner task). Music (original pastoral loop) and sound effects added; the old blip used a channel the ARM7 ignores."
+    },
+    {
       "id": "WP-7.10",
       "phase": 7,
       "title": "Somari Maker: graphics upgrade",

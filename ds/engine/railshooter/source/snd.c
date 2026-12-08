@@ -22,7 +22,7 @@ static u32 head(int op, int ch, int vol, int pan)
     return op | (ch & 15) << 8 | vol << 16 | pan << 24;
 }
 
-void rail_psg(int ch, int duty, int hz, int vol, int pan) { post(head(MB_PSG, ch, vol, pan), 0, duty, snd_t(hz)); }
+void rail_psg(int ch, int duty, int hz, int vol, int pan) { post(head(MB_PSG, ch, vol, pan), 0, duty, snd_t(hz * 8)); }
 void rail_noise(int hz, int vol) { post(head(MB_NOISE, 14, vol, 64), 0, 0, snd_t(hz)); }
 void rail_stop(int ch) { if (ch >= 0) post(head(MB_KILL, ch, 0, 0), 0, 0, 0); }
 

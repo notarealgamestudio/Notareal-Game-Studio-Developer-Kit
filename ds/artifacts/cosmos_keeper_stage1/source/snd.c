@@ -18,5 +18,6 @@ void snd_input(void)
     if (!(k & KEYXY_TOUCH)) { t.rawx = mb->rawx; t.rawy = mb->rawy; t.px = mb->px; t.py = mb->py; }
     setTransferInputData(&t, k);
 }
-void snd_psg_ch(int ch, int duty, int hz, int vol, int pan) { post(head(MB_PSG, ch, vol, pan), 0, duty, snd_t(hz)); }
+void snd_psg_ch(int ch, int duty, int hz, int vol, int pan) { post(head(MB_PSG, ch, vol, pan), 0, duty, snd_t(hz * 8)); }
+void snd_vol(int ch, int vol) { post(head(MB_VOL, ch, vol, 0), 0, 0, 0); }
 void snd_noise_ch(int ch, int hz, int vol, int pan) { post(head(MB_NOISE, ch, vol, pan), 0, 0, snd_t(hz)); }

@@ -24,7 +24,7 @@ static u32 head(int op, int ch, int vol, int pan)
     return op | (ch & 15) << 8 | vol << 16 | pan << 24;
 }
 
-void snd_psg_ch(int ch, int duty, int hz, int vol, int pan) { post(head(MB_PSG, ch, vol, pan), 0, duty, snd_t(hz)); }
+void snd_psg_ch(int ch, int duty, int hz, int vol, int pan) { post(head(MB_PSG, ch, vol, pan), 0, duty, snd_t(hz * 8)); }
 void snd_noise_ch(int ch, int hz, int vol, int pan) { post(head(MB_NOISE, ch, vol, pan), 0, 0, snd_t(hz)); }
 void snd_master(int vol) { post(head(MB_MASTER, 0, vol, 0), 0, 0, 0); }
 

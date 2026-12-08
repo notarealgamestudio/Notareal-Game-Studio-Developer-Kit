@@ -200,9 +200,21 @@ static void ui_pal(void) { set_pal(0, 1); }
 static void icon(int off, int x, int y) { ui_pal(); blit(AR(off), 16, 16, x, y, 0, 0); }
 
 // ---- world drawing (top screen)
+/* drifting parallax clouds and a pale sun behind the hills (meadow / sky worlds): the backdrop is one baked strip, so this layer is what makes it move */
+static void draw_clouds(int th, int cx)
+{
+    if (th != TH_MEADOW && th != TH_SKY) return;
+    static const u8 CY[6] = { 12, 30, 18, 40, 8, 26 }, CW_[6] = { 46, 34, 56, 30, 40, 50 };
+    u16 wh = CRGB(31, 31, 31), sh = CRGB(24, 27, 31);
+    if (th == TH_MEADOW) { rect(206, 14, 14, 14, CRGB(31, 30, 18)); rect(204, 16, 18, 10, CRGB(31, 30, 18)); rect(208, 12, 10, 18, CRGB(31, 30, 18)); }   // sun
+    for (int i = 0; i < 6; i++) {
+        int x = ((i * 118 - cx / 5 - (int)(gfrm >> 2) * (1 + (i & 1))) % 560 + 560) % 560 - 60, y = CY[i], w = CW_[i];
+        rect(x + 4, y + 8, w - 8, 6, sh); rect(x, y + 4, w, 8, wh); rect(x + 6, y, w / 2 - 4, 8, wh); rect(x + w / 2, y + 2, w / 3, 8, wh); rect(x + 2, y + 11, w - 4, 2, sh);
+    }
+}
 static void draw_world(int cx, const u8 (*T)[LW], const u8 (*O)[LW], int th, int st, int len, int decor)
 {
-    bg_bake(th, st); set_pal(th, st); draw_o = O; bg_draw(cx, fb >= (u16 *)0x06000000 && fb < (u16 *)0x07000000);
+    bg_bake(th, st); set_pal(th, st); draw_o = O; bg_draw(cx, fb >= (u16 *)0x06000000 && fb < (u16 *)0x07000000); draw_clouds(th, cx);
     int t0 = cx >> 4;
     for (int tx = t0 - 3; tx <= t0 + 16 && tx < len; tx++) { if (tx < 0) continue; for (int ty = 0; ty < LH; ty++)
     {

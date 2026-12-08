@@ -28,7 +28,7 @@ void snd_sample_ch(int ch, const void *data, u32 bytes, int fmt, int hz, int vol
 {
     post(head(MB_SAMPLE, ch, vol, pan), (u32)data, bytes >> 2, snd_t(hz) | (fmt & 3) << 16 | (loop ? 1u : 0u) << 18);
 }
-void snd_psg_ch(int ch, int duty, int hz, int vol, int pan) { post(head(MB_PSG, ch, vol, pan), 0, duty, snd_t(hz)); }
+void snd_psg_ch(int ch, int duty, int hz, int vol, int pan) { post(head(MB_PSG, ch, vol, pan), 0, duty, snd_t(hz * 8)); }
 void snd_noise_ch(int ch, int hz, int vol, int pan) { post(head(MB_NOISE, ch, vol, pan), 0, 0, snd_t(hz)); }
 void snd_vol(int ch, int vol) { post(head(MB_VOL, ch, vol, 0), 0, 0, 0); }
 void snd_pitch(int ch, int hz) { post(head(MB_TIMER, ch, 0, 0), 0, 0, snd_t(hz)); }

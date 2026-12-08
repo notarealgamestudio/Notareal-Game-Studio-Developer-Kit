@@ -24,7 +24,7 @@ void snd_input(void);
 
 // World units are metres; DS vertices top out near +/-8, so geometry is scaled: SC = 0.2 reaches +/-39.9 m (it was 0.25, +/-32 m, which
 // capped every level at 36 x 32 m). Nothing may be built beyond SC_MAX metres from the origin or the 16-bit vertex wraps.
-#define SC 0.2f
+#define SC 0.16f   /* world metres to GL units: 0.2 put the 38 m arena plus the landmark building past +-8, where the DS 1.3.12 vertex format wraps (garbage walls, the screen filled with one colour) */
 #define SC_MAX 39.5f
 #define MAT_Y 1.2f
 #define HALF 3.0f

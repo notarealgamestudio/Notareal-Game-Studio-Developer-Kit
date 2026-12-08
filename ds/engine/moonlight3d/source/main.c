@@ -67,9 +67,10 @@ static void build_world(void)
     add_box(PEN_X0, 0, PEN_Z0, 12, 0.9f, PEN_Z0 + 0.1f, COL(20, 15, 8), 1); add_box(14, 0, PEN_Z0, PEN_X1, 0.9f, PEN_Z0 + 0.1f, COL(20, 15, 8), 1);
     add_box(PEN_X0 + 0.5f, 0, 4.2f, PEN_X0 + 2.2f, 0.7f, 5.4f, COL(26, 24, 8), 0);                                            // hay
 }
+static float rb_x0 = -28, rb_x1 = 28, rb_z0 = -20, rb_z1 = 20;       /* walkable bounds: the farm outdoors, the room inside a building */
 static int solid_at(float x, float z, float r)
 {
-    if (x < -28 + r || x > 28 - r || z < -20 + r || z > 20 - r) return 1;
+    if (x < rb_x0 + r || x > rb_x1 - r || z < rb_z0 + r || z > rb_z1 - r) return 1;
     for (int i = 0; i < nbx; i++) if (bx[i].solid && x + r > bx[i].x0 && x - r < bx[i].x1 && z + r > bx[i].z0 && z - r < bx[i].z1) return 1;
     for (int i = 0; i < MH_NNPC; i++) if (mh_npc[i].name[0]) { float ex = x - mh_npc[i].x, ez = z - mh_npc[i].z; if (ex * ex + ez * ez < (0.45f + r) * (0.45f + r)) return 1; }
     float dx = x - POND_X, dz = z - POND_Z; if (dx * dx + dz * dz < (POND_R + r) * (POND_R + r)) return 1;
@@ -89,13 +90,34 @@ static int npcLine[MH_NNPC];
 static int dragFrom = -1, dragBox = 0, dragX, dragY, dragOn;         // dragBox 0 = bag, 1 = chest/bin
 static char savePath[256]; static int saveOk;
 static int fadeT, fadeDir, fadeNext, passedOut;
+enum { LOC_OUT, LOC_HOUSE, LOC_BARN };
+static int loc = LOC_OUT; static Bx out_bx[MAXBX]; static int out_n; static float ret_x, ret_z; static u16 room_floor;
 static void say(const char *s) { strncpy(msg, s, sizeof msg - 1); msg[sizeof msg - 1] = 0; msgT = 140; }
-static void blip(int hz, int len) { snd_psg_ch(0, 3, hz, 60, 64); (void)len; }
-static void blip_off(void) { snd_stop(0); }
+static void blip(int hz, int len) { snd_psg_ch(12, 4, hz, 34, 64); (void)len; }   /* PSG voices are hardware channels 8-13 */
+static void blip_off(void) { snd_stop(12); }
 static int blipT; static void sfx(int hz, int fr) { blip(hz, fr); blipT = fr; }
 
+// ---------------------------------------------------------------- music: a slow pastoral loop (original), three quiet voices on channels 8-10
+static const u8 MEL[] = { 76,4,79,2,76,2, 74,4,72,4, 76,2,79,2,81,2,79,2, 76,8, 77,4,81,2,77,2, 76,4,74,4, 72,2,74,2,76,2,74,2, 72,8,
+                          79,4,81,2,79,2, 76,4,72,4, 74,2,76,2,77,2,76,2, 74,8, 77,4,76,2,74,2, 72,4,67,4, 69,2,71,2,72,2,71,2, 72,8 };
+static const u8 BAS[] = { 48,4,43,4, 43,4,50,4, 48,4,43,4, 48,8, 41,4,48,4, 48,4,43,4, 41,4,43,4, 48,8,
+                          43,4,48,4, 48,4,45,4, 50,4,43,4, 43,4,50,4, 41,4,48,4, 48,4,43,4, 41,4,43,4, 48,8 };
+static const u8 PAD[] = { 67,8, 65,8, 67,8, 64,8, 69,8, 67,8, 69,8, 64,8, 71,8, 64,8, 65,8, 62,8, 69,8, 67,8, 65,8, 64,8 };
+static int note_hz(int n) { static const u16 NT[12] = { 262, 277, 294, 311, 330, 349, 370, 392, 415, 440, 466, 494 }; int o = n / 12 - 5, h = NT[n % 12]; while (o > 0) { h <<= 1; o--; } while (o < 0) { h >>= 1; o++; } return h; }
+static void music_tick(void)
+{
+    static int t, i[3] = { -1, -1, -1 }, cd[3]; static const u8 *SEQ[3] = { MEL, BAS, PAD }; static const int N[3] = { sizeof MEL / 2, sizeof BAS / 2, sizeof PAD / 2 };
+    if (scene != SC_PLAY && scene != SC_FADE) { if (t) { snd_stop(8); snd_stop(9); snd_stop(10); t = 0; i[0] = i[1] = i[2] = -1; cd[0] = cd[1] = cd[2] = 0; } return; }
+    if (++t % 10) return;
+    for (int v = 0; v < 3; v++) {
+        if (--cd[v] > 0) continue;
+        i[v] = (i[v] + 1) % N[v]; int n = SEQ[v][i[v] * 2]; cd[v] = SEQ[v][i[v] * 2 + 1];
+        if (!n) { snd_stop(8 + v); continue; }
+        if (v == 0) snd_psg_ch(8, 4, note_hz(n), 18, 76); else if (v == 1) snd_psg_ch(9, 4, note_hz(n), 17, 40); else snd_psg_ch(10, 2, note_hz(n), 7, 64);
+    }
+}
 // ---------------------------------------------------------------- save
-static int save_write(void) { if (!saveOk || !savePath[0]) return 0; FILE *f = fopen(savePath, "wb"); if (!f) return 0; sv.px = (int16_t)(px * 8); sv.pz = (int16_t)(pz * 8); int ok = fwrite(&sv, sizeof sv, 1, f) == 1; fclose(f); return ok; }
+static int save_write(void) { if (!saveOk || !savePath[0]) return 0; FILE *f = fopen(savePath, "wb"); if (!f) return 0; sv.px = (int16_t)((loc ? ret_x : px) * 8); sv.pz = (int16_t)((loc ? ret_z : pz) * 8); int ok = fwrite(&sv, sizeof sv, 1, f) == 1; fclose(f); return ok; }
 static int save_read(void) { if (!saveOk || !savePath[0]) return 0; FILE *f = fopen(savePath, "rb"); if (!f) return 0; static MhSave t; int ok = fread(&t, sizeof t, 1, f) == 1; fclose(f); if (!ok || !save_valid(&t)) return 0; sv = t; px = sv.px / 8.0f; pz = sv.pz / 8.0f; return 1; }
 static void save_path(int argc, char **argv) { savePath[0] = 0; if (argc < 1 || !argv[0] || strlen(argv[0]) < 4 || strlen(argv[0]) > 250) return; strcpy(savePath, argv[0]); char *dot = strrchr(savePath, '.'); if (dot) strcpy(dot, ".sav"); else strcat(savePath, ".sav"); }
 
@@ -115,6 +137,51 @@ static void pigs_step(void)
 static int plot_at(float x, float z, int *ix, int *iz) { int i = (int)floorf((x + 8.0f) / 2.0f), j = (int)floorf((z - 5.0f) / 2.0f); if (!farm_ok(i, j)) return 0; *ix = i; *iz = j; return 1; }
 static float dist2(float ax, float az, float bx_, float bz) { return (ax - bx_) * (ax - bx_) + (az - bz) * (az - bz); }
 static void open_view(int v) { view = v; tab = TAB_BAG; dragOn = 0; sfx(700, 4); }
+// ---------------------------------------------------------------- building interiors: walk in at a door, walk out at the room's doorway
+static void wall4(float x0, float z0, float x1, float z1, float gap, u16 col)      /* four solid walls round a room, with a doorway in the front (south) wall */
+{
+    add_box(x0 - 0.3f, 0, z0 - 0.3f, x1 + 0.3f, 3.2f, z0, col, 1);
+    add_box(x0 - 0.3f, 0, z0, x0, 3.2f, z1, col, 1); add_box(x1, 0, z0, x1 + 0.3f, 3.2f, z1, col, 1);
+    add_box(x0 - 0.3f, 0, z1, -gap, 3.2f, z1 + 0.3f, col, 1); add_box(gap, 0, z1, x1 + 0.3f, 3.2f, z1 + 0.3f, col, 1); add_box(-gap, 2.4f, z1, gap, 3.2f, z1 + 0.3f, col, 0);
+}
+static void enter_room(int r, float outx, float outz)
+{
+    memcpy(out_bx, bx, sizeof bx); out_n = nbx; nbx = 0; loc = r; ret_x = outx; ret_z = outz;
+    if (r == LOC_HOUSE) {
+        rb_x0 = -6; rb_x1 = 6; rb_z0 = -5; rb_z1 = 4.2f; room_floor = COL(20, 14, 8); wall4(-6, -5, 6, 4.2f, 0.9f, COL(24, 21, 15));
+        add_box(-5.6f, 0, -4.6f, -2.2f, 0.7f, -2.4f, COL(22, 8, 8), 1); add_box(-5.6f, 0.7f, -4.6f, -4.9f, 1.3f, -3.0f, COL(28, 28, 26), 0);   // bed + pillow
+        add_box(4.2f, 0, -4.6f, 5.7f, 1.0f, 0.2f, COL(16, 11, 6), 1); add_box(4.2f, 1.0f, -4.6f, 5.7f, 1.1f, 0.2f, COL(24, 24, 24), 0);     // kitchen counter
+        add_box(-0.9f, 0, -0.8f, 1.1f, 0.9f, 1.0f, COL(18, 12, 6), 1);                                                                      // table
+        add_box(0.8f, 0, -4.7f, 2.8f, 1.2f, -4.2f, COL(8, 8, 10), 1); add_box(0.9f, 1.2f, -4.6f, 2.7f, 2.0f, -4.4f, COL(3, 4, 6), 0);       // TV on its stand
+        add_box(-2.0f, 0.01f, 1.4f, 2.0f, 0.03f, 3.6f, COL(18, 6, 6), 0);                                                                  // rug
+        px = 0; pz = 3.3f; hd = 3.14159f;
+    } else {
+        rb_x0 = -7; rb_x1 = 7; rb_z0 = -6; rb_z1 = 5; room_floor = COL(15, 11, 6); wall4(-7, -6, 7, 5, 1.1f, COL(21, 8, 6));
+        add_box(-6.4f, 0, -5.6f, -3.6f, 1.2f, -4.0f, COL(26, 22, 6), 1); add_box(-6.4f, 1.2f, -5.6f, -4.4f, 2.0f, -4.4f, COL(26, 22, 6), 1);   // hay stack
+        add_box(3.4f, 0, -5.6f, 6.4f, 0.9f, -3.8f, COL(14, 9, 5), 1);                                                                      // workbench
+        add_box(-6.5f, 0, -1.0f, -3.5f, 0.1f, 2.0f, COL(20, 16, 8), 0); add_box(3.5f, 0, 0.5f, 6.5f, 0.1f, 3.5f, COL(20, 16, 8), 0);         // straw beds
+        px = 0; pz = 4.3f; hd = 3.14159f;
+    }
+    cam = 3.14159f; camDist = 5.2f; view = VIEW_NONE; fadeDir = 1; fadeT = 0; fadeNext = 0; scene = SC_FADE;
+}
+static void leave_room(void)
+{
+    memcpy(bx, out_bx, sizeof bx); nbx = out_n; loc = LOC_OUT; rb_x0 = -28; rb_x1 = 28; rb_z0 = -20; rb_z1 = 20; px = ret_x; pz = ret_z; hd = 0; cam = 0;
+    fadeDir = 1; fadeT = 0; fadeNext = 0; scene = SC_FADE;
+}
+static int room_action(void)       /* A pressed inside a building: the bed, the hay, the TV, the doorway */
+{
+    if (loc == LOC_HOUSE) {
+        if (dist2(px, pz, -3.9f, -2.2f) < 2.6f * 2.6f) { fadeDir = 1; fadeT = 0; fadeNext = 1; scene = SC_FADE; return 1; }       /* sleep: the day ends */
+        if (dist2(px, pz, 1.8f, -3.4f) < 2.2f * 2.2f) { say("THE TV IS ALL STATIC"); sfx(300, 4); return 1; }
+        if (dist2(px, pz, 4.2f, -2.0f) < 2.4f * 2.4f) { say("A TIDY KITCHEN. NOTHING TO COOK YET"); sfx(700, 3); return 1; }
+        if (dist2(px, pz, 0.1f, 0.1f) < 1.9f * 1.9f) { say("THE FARM TABLE"); sfx(700, 3); return 1; }
+    } else if (loc == LOC_BARN) {
+        if (dist2(px, pz, -5.0f, -3.6f) < 2.6f * 2.6f) { if (box_add(&sv.bag, IT_HAY, 1) == 0) { say("GOT 1 HAY"); sfx(1500, 5); } else say("BAG FULL"); return 1; }
+        if (dist2(px, pz, 4.9f, -3.0f) < 2.4f * 2.4f) { say("A WORKBENCH. TOOLS GO HERE LATER"); sfx(700, 3); return 1; }
+    }
+    return 0;
+}
 static void new_day(int fromPassOut)
 {
     int gold = bin_sell_all(&sv.bin); sv.gold += gold; int gifts = pets_newday(&sv); farm_newday(&sv.farm_plots); sv.clk.day++; int bk = bank_dayend(&sv); sv.clk.min = MH_DAY_START; sv.clk.sub = 0; passedOut = fromPassOut;
@@ -122,6 +189,7 @@ static void new_day(int fromPassOut)
 }
 static void do_action(void)
 {
+    if (loc) { room_action(); return; }
     float fx = sinf(hd), fz = cosf(hd), tx = px + fx * 1.3f, tz = pz + fz * 1.3f; int ix, iz; MhSlot *s = &sv.bag.s[act];
     for (int i = 0; i < 3; i++) if (dist2(px, pz, pig[i].x, pig[i].z) < 2.2f * 2.2f) { if (s->id == IT_HAY) { int r = pet_feed(&sv, i, act); char b[40]; if (r == 1) { snprintf(b, sizeof b, "%s MUNCHES THE HAY", sv.pig[i]); sfx(1500, 6); } else snprintf(b, sizeof b, "%s IS FULL TODAY", sv.pig[i]); say(b); return; } renamePig = i; scene = SC_NAME; nameStage = 10 + i; memset(&nameBuf, 0, sizeof nameBuf); strcpy(nameBuf.s, sv.pig[i]); nameBuf.len = (int)strlen(sv.pig[i]); namePrompt = "RENAME YOUR GUINEA PIG"; sfx(1200, 5); return; }
     for (int i = 0; i < MH_NNPC; i++) if (mh_npc[i].name[0] && dist2(px, pz, mh_npc[i].x, mh_npc[i].z) < 2.4f * 2.4f) { int k = npcLine[i]++ % 3; if (!mh_npc[i].line[k][0]) k = npcLine[i] = 0; strcpy(talkName, mh_npc[i].name); strcpy(talkLine, mh_npc[i].line[k]); talkReq[0] = 0;
@@ -135,7 +203,8 @@ static void do_action(void)
     if (dist2(px, pz, BIN_X, BIN_Z) < 2.6f * 2.6f) { open_view(VIEW_BIN); return; }
     if (dist2(px, pz, BANK_X, BANK_Z) < 2.6f * 2.6f) { open_view(VIEW_BANK); tab = TAB_BAG; return; }
     if (dist2(px, pz, SHOP_X, SHOP_Z) < 3.0f * 3.0f) { open_view(VIEW_SHOP); tab = TAB_BAG; say("WELCOME TO THE STORE"); return; }
-    if (dist2(px, pz, DOOR_X, DOOR_Z - 1.5f) < 2.6f * 2.6f) { fadeDir = 1; fadeT = 0; fadeNext = 1; scene = SC_FADE; return; }
+    if (dist2(px, pz, DOOR_X, DOOR_Z - 1.5f) < 2.6f * 2.6f) { enter_room(LOC_HOUSE, DOOR_X, DOOR_Z + 1.2f); return; }
+    if (dist2(px, pz, 17.0f, -3.4f) < 2.4f * 2.4f) { enter_room(LOC_BARN, 17.0f, -3.6f); return; }
     if (plot_at(tx, tz, &ix, &iz)) {
         MhPlot *p = &sv.farm_plots.p[iz * MH_PW + ix]; int it, n;
         if (farm_harvest(&sv.farm_plots, ix, iz, &it, &n)) { if (box_add(&sv.bag, it, n) == 0) { char b[40]; snprintf(b, sizeof b, "GOT %d %s", n, MH_ITEMS[it].name); say(b); sfx(1500, 5); } else { say("BAG FULL"); p->state = P_PLANTED; p->crop = (u8)(it == IT_TURNIP ? 1 : it == IT_PUMPKIN ? 2 : 3); p->age = MH_CROPS[p->crop].days; sfx(200, 6); } return; }
@@ -192,6 +261,8 @@ static void draw_world(float ex, float ey, float ez, float tx, float ty, float t
     glMatrixMode(GL_MODELVIEW); glLoadIdentity(); gluLookAt(ex / 16, ey / 16, ez / 16, tx / 16, ty / 16, tz / 16, 0, 1, 0);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
     glBegin(GL_QUADS);
+    if (loc) ground_quad(rb_x0 - 0.3f, rb_z0 - 0.3f, rb_x1 + 0.3f, rb_z1 + 0.3f, 0.0f, room_floor);
+    if (!loc) {
     ground_quad(-34, -26, 34, 26, -0.05f, COL(8, 18, 6));
     ground_quad(-8.3f, 4.7f, 8.3f, 17.3f, -0.03f, COL(10, 7, 4));                       // the field's border of dirt
     for (int j = 0; j < MH_PH; j++) for (int i = 0; i < MH_PW; i++) {
@@ -200,7 +271,9 @@ static void draw_world(float ex, float ey, float ez, float tx, float ty, float t
     }
     {   float pdx[16], pdz[16]; for (int k = 0; k < 16; k++) { pdx[k] = POND_X + cosf(k * 0.3927f) * POND_R; pdz[k] = POND_Z + sinf(k * 0.3927f) * POND_R; }       // pond: 8 quads fanned from the centre
         glColor(shade(COL(5, 14, 27), lightf)); for (int k = 0; k < 16; k += 2) { glVertex3v16(M(POND_X), M(0.02f), M(POND_Z)); glVertex3v16(M(pdx[k]), M(0.02f), M(pdz[k])); glVertex3v16(M(pdx[k + 1]), M(0.02f), M(pdz[k + 1])); glVertex3v16(M(pdx[(k + 2) & 15]), M(0.02f), M(pdz[(k + 2) & 15])); } }
-    for (int i = 0; i < nbx; i++) fbox(bx[i].x0, bx[i].y0, bx[i].z0, bx[i].x1, bx[i].y1, bx[i].z1, bx[i].col);
+    }
+    for (int i = 0; i < nbx; i++) if (!(loc && bx[i].z0 >= rb_z1 - 0.01f)) fbox(bx[i].x0, bx[i].y0, bx[i].z0, bx[i].x1, bx[i].y1, bx[i].z1, bx[i].col);
+    if (!loc) {
     for (int j = 0; j < MH_PH; j++) for (int i = 0; i < MH_PW; i++) {        // crops grow as boxes
         const MhPlot *p = &sv.farm_plots.p[j * MH_PW + i]; if (p->state != P_PLANTED) continue; float cx = -7.0f + i * 2.0f, cz = 6.0f + j * 2.0f; int dd = MH_CROPS[p->crop].days; float g = 0.15f + 0.85f * p->age / (dd ? dd : 1);
         u16 c = p->age >= dd ? MH_CROPS[p->crop].col : COL(6, 20, 5); fbox(cx - 0.45f * g, 0.0f, cz - 0.45f * g, cx + 0.45f * g, 0.2f + 0.7f * g, cz + 0.45f * g, c);
@@ -208,11 +281,12 @@ static void draw_world(float ex, float ey, float ez, float tx, float ty, float t
     {   float a = frames * 0.03f, cs = cosf(a), sn = sinf(a), bz = -15.4f;        // windmill blades: four crossed slats turning on the front of the tower
         for (int k = 0; k < 4; k++) { float aa = a + k * 1.5708f, dx = cosf(aa), dy = sinf(aa); float x1 = dx * 5.5f, y1 = 7.5f + dy * 5.5f, wx = -dy * 0.5f, wy = dx * 0.5f;
             glColor(shade(COL(27, 25, 20), lightf)); glVertex3v16(M(wx), M(7.5f + wy), M(bz)); glVertex3v16(M(x1 + wx), M(y1 + wy), M(bz)); glVertex3v16(M(x1 - wx), M(y1 - wy), M(bz)); glVertex3v16(M(-wx), M(7.5f - wy), M(bz)); } (void)cs; (void)sn; }
+    }
     glEnd();
     glBegin(GL_QUADS);
-    for (int i = 0; i < 3; i++) draw_pig(i);
-    draw_person(SHOP_X, SHOP_Z - 1.4f, 0, 0, COL(26, 8, 8), COL(8, 8, 12), 0);
-    for (int i = 0; i < MH_NNPC; i++) if (mh_npc[i].name[0]) draw_person(mh_npc[i].x, mh_npc[i].z, atan2f(px - mh_npc[i].x, pz - mh_npc[i].z), 0, mh_npc[i].shirt & 0x7fff, mh_npc[i].pants & 0x7fff, 0);
+    if (!loc) for (int i = 0; i < 3; i++) draw_pig(i);
+    if (!loc) draw_person(SHOP_X, SHOP_Z - 1.4f, 0, 0, COL(26, 8, 8), COL(8, 8, 12), 0);
+    if (!loc) for (int i = 0; i < MH_NNPC; i++) if (mh_npc[i].name[0]) draw_person(mh_npc[i].x, mh_npc[i].z, atan2f(px - mh_npc[i].x, pz - mh_npc[i].z), 0, mh_npc[i].shirt & 0x7fff, mh_npc[i].pants & 0x7fff, 0);
     draw_person(px, pz, hd, walkAnim, COL(8, 14, 26), COL(5, 6, 12), sv.bag.s[act].id && MH_ITEMS[sv.bag.s[act].id].kind == K_TOOL ? sv.bag.s[act].id : 0);
     glEnd(); glFlush(0);
 }
@@ -350,16 +424,17 @@ static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDow
     if (dx || dz) { float l = sqrtf(dx * dx + dz * dz), sp = (kh & KEY_Y) ? 0.2f : 0.11f; dx = dx / l * sp; dz = dz / l * sp; float ta = atan2f(dx, dz), da = ta - hd; while (da > 3.14159f) da -= 6.28318f; while (da < -3.14159f) da += 6.28318f; hd += da * 0.35f;
         if (!solid_at(px + dx, pz, 0.35f)) px += dx; if (!solid_at(px, pz + dz, 0.35f)) pz += dz; walkAnim++; } else walkAnim = 0;
     if (kd & KEY_A) do_action();
+    if (loc && pz > rb_z1 - 0.65f && fabsf(px) < 1.0f) { leave_room(); return; }
     if (kd & KEY_B) { for (int k = 1; k <= MH_SLOTS; k++) { int i = (act + k) % MH_SLOTS; if (sv.bag.s[i].id) { act = i; break; } } sfx(800, 3); }
     if (kd & KEY_X) { tab = tab == TAB_MAP ? TAB_BAG : TAB_MAP; sfx(700, 3); }
     if (kd & KEY_START) { save_write(); say("SAVED"); }
-    pigs_step(); frames++; if (clock_tick(&sv.clk)) { fadeDir = 1; fadeT = 0; fadeNext = 0; scene = SC_FADE; passedOut = 1; new_day(1); }
+    if (!loc) pigs_step(); frames++; if (clock_tick(&sv.clk)) { fadeDir = 1; fadeT = 0; fadeNext = 0; scene = SC_FADE; passedOut = 1; new_day(1); }
     lightf = 6 + daylight(sv.clk.min) * 26 / 32; if (lightf > 32) lightf = 32;
     /* follow camera: it swings round behind the way you walk (L / R still turn it by hand, and it waits a moment after you
      * do), and it pulls in when a building or tree stands between you and it, so you never lose sight of yourself */
     if (kh & (KEY_L | KEY_R)) camHold = 90; else if (camHold) camHold--;
     if ((dx || dz) && !camHold && !(kh & KEY_DOWN)) { float da = hd - cam; while (da > 3.14159f) da -= 6.28318f; while (da < -3.14159f) da += 6.28318f; cam += da * 0.035f; }
-    { float want = 7.0f; for (float t = 0.8f; t <= 7.0f; t += 0.4f) if (solid_at(px - sinf(cam) * t, pz - cosf(cam) * t, 0.25f)) { want = t - 0.6f; break; }
+    { float want = loc ? 5.2f : 7.0f; for (float t = 0.8f; t <= 7.0f && !loc; t += 0.4f) if (solid_at(px - sinf(cam) * t, pz - cosf(cam) * t, 0.25f)) { want = t - 0.6f; break; }
       if (want < 2.2f) want = 2.2f; camDist += (want - camDist) * (want < camDist ? 0.5f : 0.08f); }
     float ex = px - sinf(cam) * camDist, ez = pz - cosf(cam) * camDist, ey = 1.6f + 3.6f * camDist / 7.0f; draw_world(ex, ey, ez, px, 1.2f, pz);
     // ---- stylus screen
@@ -395,7 +470,7 @@ int main(int argc, char **argv)
     for (;;)
     {
         snd_input(); scanKeys(); u32 kd = keysDown(), kh = keysHeld(); touchPosition t; touchRead(&t); static int was; int now = (kh & KEY_TOUCH) != 0;
-        step_scene(kd, kh, t.px, t.py, now, now && !was, !now && was); was = now;
+        step_scene(kd, kh, t.px, t.py, now, now && !was, !now && was); was = now; music_tick();
         swiWaitForVBlank(); dmaCopy(botb, botv, sizeof botb);
     }
 }

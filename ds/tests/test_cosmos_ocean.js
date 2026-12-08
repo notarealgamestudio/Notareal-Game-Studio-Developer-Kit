@@ -18,5 +18,5 @@ const blk = B.joinBlock([{ id: 'CELL', bytes: new Uint8Array(48).fill(1) }, { id
 ck('joined block has both sections', B.sectionOf(blk, 'CELL').length === 48 && B.sectionOf(blk, 'SPOR').length === 100 && B.sectionOf(blk, 'SPOR')[0] === 2);
 const rom = fs.readFileSync(path.join(root, 'artifacts/cosmos_keeper_stage1/cosmos_keeper_stage1.nds')), at = rom.indexOf('NRGDATA1');
 const ids = []; for (let i = 0; i < rom.readUInt32LE(at + 16); i++) ids.push(rom.slice(at + 20 + i * 12, at + 24 + i * 12).toString());
-ck('the shipped ROM carries Stage I and Stages II-V', ids.join() === 'CELL,SPOR');
+ck('the shipped ROM carries the Ages, Stage I and Stages II-V', ids.join() === 'GSDT,CELL,SPOR');
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

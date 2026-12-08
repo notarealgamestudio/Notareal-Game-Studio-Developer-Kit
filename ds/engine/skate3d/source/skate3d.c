@@ -1062,7 +1062,9 @@ static void make_walkers(void)
 }
 typedef struct { float u, v; int st, t; float ph; } Walker;       /* st 0 inside, 1 walking along the front, 2 going in through the door */
 static Walker WK[3];
-static void wk_world(float u, float v, float *x, float *z) { *x = lmx + lux * u + lvx * v; *z = lmz + luz * u + lvz * v; }
+/* The club's front door stands behind the arena's far wall, so the girls dance and stroll on the raised deck behind the quarter pipe, in plain view of the follow camera (they used to stand outside the wall, hidden by it). */
+static float wk_y(void) { return PK->qh > 0 ? PK->qh : 0; }
+static void wk_world(float u, float v, float *x, float *z) { float sg = lvz > 0 ? 1.0f : -1.0f; *x = lmx + lux * u; *z = sg * (AZ - 1.7f) + lvz * v * 0.35f; }
 static void walkers_reset(void) { for (int k = 0; k < 3; k++) { WK[k].st = 0; WK[k].t = 20 + k * 80; WK[k].ph = k * 2.0f; } }
 static void walkers_tick(void)
 {
@@ -1071,9 +1073,9 @@ static void walkers_tick(void)
         if (w->st == 0) { if (--w->t <= 0) { w->st = 1; w->u = (k & 1) ? 6.4f : -6.4f; w->v = -2.3f - 0.35f * k; } }
         else if (w->st == 1) { w->u += (w->u > 0 ? -1 : 1) * 0.05f; if (fabsf(w->u) < 0.1f) w->st = 2; }
         else { w->v += 0.045f; if (w->v > -0.3f) { w->st = 0; w->t = 120 + k * 60; } }
-        if (w->st && !bail_t) { float x, z; wk_world(w->u, w->v, &x, &z); float dx = x - sx, dz = z - sz; if (dx * dx + dz * dz < 0.5f && sy < 1.8f) { bail(); say("WATCH THE LADIES!"); } }
+        if (w->st && !bail_t) { float x, z; wk_world(w->u, w->v, &x, &z); float dx = x - sx, dz = z - sz; if (dx * dx + dz * dz < 0.5f && fabsf(sy - wk_y()) < 1.8f) { bail(); say("WATCH THE LADIES!"); } }
     }
-    for (int i = 0; i < 2; i++) { float x, z; wk_world(i ? 3.0f : -3.0f, -1.1f, &x, &z); float dx = x - sx, dz = z - sz; if (!bail_t && dx * dx + dz * dz < 0.5f && sy < 1.8f) { bail(); say("WATCH THE LADIES!"); } }
+    for (int i = 0; i < 2; i++) { float x, z; wk_world(i ? 3.0f : -3.0f, -1.1f, &x, &z); float dx = x - sx, dz = z - sz; if (!bail_t && dx * dx + dz * dz < 0.5f && fabsf(sy - wk_y()) < 1.8f) { bail(); say("WATCH THE LADIES!"); } }
 }
 static void walkers_draw(void)
 {
@@ -1094,12 +1096,44 @@ static void walkers_draw(void)
             solve_legs(&p, h, 0.985f * h, 3 + 5 * sinf(a), 3 - 5 * sinf(a), 6, 0); p.py += 0.015f * sinf(a * 2);
         }
         float x, z; wk_world(u, v, &x, &z);
-        glPushMatrix(); glTranslatef(x * SC, 0, z * SC);
+        glPushMatrix(); glTranslatef(x * SC, wk_y() * SC, z * SC);
         draw_wrestler(lk, 0, 0, yaw_, &p, 20 + k);
         glPopMatrix(1);
     }
 }
 /* ---- mall: escalator steps and fountain spray move every frame, so they are drawn live, not baked into the park list ---- */
+/* ---- mall security: three guards patrol the ground floor and the upper walkway in navy uniforms; a hip-check from one is a bail ---- */
+static Look guard_look[3];
+typedef struct { float x0, x1, z, y, x, dir, ph; } Guard;
+static Guard GD[3] = { { -14, 14, 6.0f, 0, -14, 1, 0 }, { 14, -14, 12.0f, 0, 14, -1, 2 }, { -12, 12, -10.5f, 3.2f, 0, 1, 4 } };
+static void make_guards(void)
+{
+    for (int i = 0; i < 3; i++) {
+        Look *d = &guard_look[i]; npc_look(d, 0, i, 2, 2, 1, 0, 0, 0, 0, 1.0f + 0.03f * i, 1.25f);
+        d->top = RGB15(4, 7, 16); d->pants = RGB15(3, 4, 10); d->boots = RGB15(3, 3, 4); d->accent = RGB15(31, 26, 6);
+        d->hair = d->hair2 = RGB15(5, 4, 3); d->hairstyle = HAIR_SHORT; d->goatee = 0; d->fem = 0; d->bikini = 0; build_look2(d, 1);
+    }
+}
+static void guards_tick(void)
+{
+    for (int k = 0; k < 3; k++) {
+        Guard *g = &GD[k]; g->ph += 0.28f; float lo = g->x0 < g->x1 ? g->x0 : g->x1, hi = g->x0 < g->x1 ? g->x1 : g->x0;
+        g->x += g->dir * 0.06f; if (g->x > hi) { g->x = hi; g->dir = -1; } if (g->x < lo) { g->x = lo; g->dir = 1; }
+        float dx = g->x - sx, dz = g->z - sz;
+        if (!bail_t && dx * dx + dz * dz < 0.6f && fabsf(sy - g->y) < 1.6f) { bail(); say("SECURITY!"); }
+    }
+}
+static void guards_draw(void)
+{
+    for (int k = 0; k < 3; k++) {
+        const Guard *g = &GD[k]; Pose p; memset(&p, 0, sizeof p); float h = guard_look[k].height, sw = sinf(g->ph);
+        p.torso = 2; p.hipy = 6 * sw; p.twist = -6 * sw; p.sh[0] = 24 * sw; p.sh[1] = -24 * sw; p.roll[0] = p.roll[1] = 8; p.el[0] = p.el[1] = 14;
+        solve_legs(&p, h, 0.985f * h, 22 * sw, -22 * sw, 5, 0); p.py += 0.02f * fabsf(sinf(g->ph));
+        glPushMatrix(); glTranslatef(g->x * SC, g->y * SC, g->z * SC);
+        draw_wrestler(&guard_look[k], 0, 0, g->dir > 0 ? 90.0f : -90.0f, &p, 30 + k);
+        glPopMatrix(1);
+    }
+}
 static void mall_dyn(void)
 {
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(8)); glBindTexture(0, 0);
@@ -1180,7 +1214,7 @@ static void skate_draw(void)
         glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(4));
     }
     if (!scene) gb_draw();
-    if (!scene && is_mall) mall_dyn();
+    if (!scene && is_mall) { mall_dyn(); guards_draw(); }
     if (!scene && CAMP_N && CAMP_I == 2) walkers_draw();
     lights_on();
     float h = skater->height;
@@ -1343,11 +1377,12 @@ static void land(void)
     sfx_noise(900, 90); air = 0; vert = 0; vy = 0; grab = 0; air_t = 0;
     float err = fabsf(bc[0] - bt[0]) + fabsf(bc[1] - bt[1]) + fabsf(bc[2] - bt[2]);
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
-    if (err > 25 + SV.st[2] * 4 || sp > 55 + SV.st[2] * 3) { bail(); return; }
+    if (err > 70 + SV.st[2] * 6 || sp > 72 + SV.st[2] * 3) { bail(); return; }   /* Tony Hawk forgiveness: a flip nearly round or a landing a little crooked still rolls away */
     if (gap_in >= 0) { if (!in_gap(sx, sz)) add_trick(XG[gap_in].name, XG[gap_in].pts); gap_in = -1; }
     int half = (int)(fabsf(spin) + 55) / 180;
     if (half) { char b[16]; sprintf(b, "%d SPIN", half * 180); add_trick(b, half * 150); if (fromvert) combo_pts += half * 100; }
     if (fromvert && ah > 22) add_trick(ah > 44 ? "BIG AIR" : "VERT AIR", ah * 4);
+    if (fromvert) { spd += ah * 0.0009f; if (spd > 0.24f) spd = 0.24f; }   /* a big air comes back down with the speed it earned: momentum builds from ramp to ramp */
     /* the spin never changed where the skater was travelling: the travel heading is yaw + spin, so landing fakie (a half turn) keeps going the same way */
     yaw += spin; spin = 0;
     board_reset(); yawvis = yaw; bank_t = 14; land_win = 1; rev_t = (fromvert || fabsf(sz) >= 11.5f) ? 22 : 0;
@@ -1384,12 +1419,12 @@ static void set_sk_look(void)
     if (CAMP_N) {                                           /* the cartoon face wrap for the chosen skater (cached: one 8 KB texture each) */
         static int ftex[5]; int fi = ending_on ? 0 : skater_sel; if (fi < 0 || fi > 4) fi = 0;
         static const unsigned short *const FT[5] = { SKFACE_0, SKFACE_1, SKFACE_2, SKFACE_3, SKFACE_4 };
-        if (!ftex[fi]) ftex[fi] = load_tex_pal(FT[fi], 64, 64, 1);
+        if (!ftex[fi]) ftex[fi] = load_tex(FT[fi], 64, 64, 1);   /* direct 16-bit: a paletted face needed a free palette slot, and once the park and cast had taken them the later faces (Chris, Vito) came out black */
         sk_look.faceTex = ftex[fi]; sk_look.goatee = 0;
     }
     build_look(&sk_look);
     skater = &sk_look;
-    make_dancers(); make_walkers();
+    make_dancers(); make_walkers(); make_guards();
 }
 /* the campaign record or the free-skate park, with its rails - shared by the game and the title's attract mode */
 static void load_park(void)
@@ -1445,7 +1480,7 @@ static int skate_game(void)
         sfx_loop(!air && grind < 0 && !bail_t && !manual, grind >= 0 && !bail_t, spd);
         int dirx = (kh & KEY_RIGHT) ? 1 : (kh & KEY_LEFT) ? -1 : 0;
         int diry = (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? -1 : 0, manual_start = 0;
-        for (int i = 0; i < 3; i++) { float d = bt[i] - bc[i]; float st = 22; bc[i] += d > st ? st : d < -st ? -st : d; }
+        for (int i = 0; i < 3; i++) { float d = bt[i] - bc[i]; float st = 36; bc[i] += d > st ? st : d < -st ? -st : d; }
         if (bail_t) {
             bx_w += bvx; bz_w += bvz; by_w += bvy; bvy -= 0.012f; if (by_w < 0.1f) { by_w = 0.1f; bvy = 0; bvx *= 0.9f; bvz *= 0.9f; bspin *= 0.9f; }
             if (--bail_t == 0) { { int pi = in_pit(sx, sz); if (pi) { sx = XG[pi - 1].rx; sz = XG[pi - 1].rz; } } say(""); sy = 0; spd = 0; air = 0; vy = 0; board_reset(); pitch_s = roll_s = 0; }
@@ -1455,7 +1490,7 @@ static int skate_game(void)
             float len = sqrtf((r->x1 - r->x0) * (r->x1 - r->x0) + (r->z1 - r->z0) * (r->z1 - r->z0));
             if (gtype < 5 || gtype == 8) gpos += gdir * (spd < 0.1f ? 0.1f : spd); else { stall_t++; spd = 0; }
             if (gtype >= 5 && gtype <= 7) gvel = gvel * 0.9f + (rand() % 200 - 100) * 0.000008f + gbal * 0.0004f + dirx * 0.004f;   /* a lip trick is a pose: it wobbles gently, LEFT / RIGHT hold it */
-            else gvel += (rand() % 200 - 100) * 0.00002f + gbal * 0.0015f + dirx * 0.004f * (gdir < 0 ? -1 : 1);
+            else { gvel = gvel * 0.9f + (rand() % 200 - 100) * 0.000008f + gbal * 0.0008f + dirx * 0.0006f * (gdir < 0 ? -1 : 1); }   /* damped: a trick combo's direction presses no longer tip the skater off the rail */
             gbal += gvel;
             combo_pts += gtype == 8 ? 12 : gtype >= 5 ? 7 : 4; grind_mult = 1;
             float t = gpos / len;
@@ -1463,10 +1498,14 @@ static int skate_game(void)
             if (special_on) special_on--;
             if (gtype >= 5 && gtype <= 7) {                             /* lip trick: hold the balance; A, or the time running out, drops in */
                 if ((kd & K_GRAB) && !hp_done) { hp_done = 1; add_trick("HANDPLANT", 300); }
-                if (fabsf(gbal) > 1) bail();
+                if (fabsf(gbal) > 1.3f) bail();
                 else if ((ku & K_OLLIE) || stall_t >= 75) { grind = -1; air = 1; vert = 1; vturn_done = 1; air_t = 0; vy = 0.03f; spin = 0; spd = 0.09f; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; sz = sz > 0 ? AZ - 2.3f : -(AZ - 2.3f); vz_air = sz > 0 ? -0.02f : 0.02f; add_trick("DROP IN", 120); }
             }
-            else if (fabsf(gbal) > 1) bail();
+            else if (fabsf(gbal) > 1.3f) bail();
+            else if (gtype < 5 && (kd & K_FLIP)) {                        /* flip out of the grind: keep rolling the way the rail runs */
+                grind = -1; air = 1; air_t = 0; vy = 0.2f; spin = 0; vert = 0; spd = spd < 0.1f ? 0.1f : spd; yawvis = yaw; board_reset();
+                if (dirx) { bt[1] = 360 * dirx; add_trick("GRIND SHOVE-IT OUT", 120); } else { bt[2] = 360; add_trick("GRIND KICKFLIP OUT", 140); }
+            }
             else if (t < 0 || t > 1 || (ku & K_OLLIE)) {
                 int pop = (ku & K_OLLIE) != 0;
                 grind = -1; air = 1; air_t = 0; vy = pop ? 0.2f : 0.08f; spin = 0; vert = 0; yawvis = yaw;
@@ -1534,7 +1573,7 @@ static int skate_game(void)
                             air = 1; air_t = 0; vy = 0.05f + lastrise * 2.0f + spd * 0.25f + ((kh & K_OLLIE) ? 0.03f : 0); spin = 0; crouch = 0; yawvis = yaw; board_reset();
                             sfx_noise(2600, 60); add_trick("AIR", 25);
                         }
-                        lastrise = rise > 0 ? rise : 0;
+                        lastrise = rise > 0 ? (rise > 0.07f ? 0.07f : rise) : 0;
                     }
                     { float fx2 = sinf(yaw / DEG), fz2 = cosf(yaw / DEG), g2x, g2z; float ng = surf(sx + fx2 * spd * 2, sz + fz2 * spd * 2, &g2x, &g2z); if (!onramp && spd > 0.07f && gy - ng > 0.14f && !air) { air = 1; air_t = 0; vy = 0.04f + spd * 0.2f; { int wi = xw_at(sx, sz); if (wi >= 0 && XW[wi].lv) vy = XW[wi].lv / 100.0f * (0.55f + 2.6f * spd); } spin = 0; yawvis = yaw; board_reset(); } }
                 }
@@ -1548,6 +1587,7 @@ static int skate_game(void)
                 }
                 yaw -= dirx * (vert ? 6 : 7 + SV.st[3]);
                 spin += dirx * (vert ? 6 : 7 + SV.st[3]);
+                if (vy > 0.3f) vy = 0.3f;   /* no ramp may launch the skater out of the sky box: a cliff-edged ramp gave a huge rise rate */
                 { float gr = CF.grav; if (vert) { gr = 0.0075f; if (fabsf(vy) < 0.04f) gr = 0.0045f; } vy -= gr; }   /* vert airs hang longer so there is time for a trick */
                 sy += vy;
                 if (vert && !vturn_done && vy <= 0) {                                          /* the apex: turn round and come back down into the ramp */
@@ -1610,7 +1650,7 @@ static int skate_game(void)
                     if (az >= AZ - 1.3f) { nz = sg * (AZ - 1.3f); if (!air) spd *= 0.5f; }
                     if (!air && fabsf(sz) < AZ - 2.2f && az >= AZ - 2.2f) {
                         air = 1; air_t = 0; vert = 1; vturn_done = 0; sy = PK->qh; spin = 0; yawvis = yaw; nz = sg * (AZ - 2.22f); board_reset();
-                        vy = 0.075f + spd * 0.9f; if (vy > 0.2f) vy = 0.2f;
+                        vy = 0.06f + spd * 1.1f; if (vy > 0.26f) vy = 0.26f;   /* the height you reach follows the speed you carry up the ramp (Tony Hawk): pump for a bigger air */
                         vz_air = sg * (0.012f + spd * 0.1f);
                         if (kh & KEY_X) try_grind(kh, dirx);                         // hold X at the lip: grind the coping instead of flying off it
                     } else if (air && !vert && az >= AZ - 2.2f && sy < PK->qh - 0.2f) { nz = sg * (AZ - 2.25f); yaw = 180 - yaw; spin = -spin; spd *= 0.7f; }   // flew into the wall below the lip
@@ -1629,6 +1669,7 @@ static int skate_game(void)
         }
         gb_collect();
         if (CAMP_N && CAMP_I == 2) walkers_tick();
+        if (is_mall) guards_tick();
         if (grind >= 0) { gframes++; if (gframes > best_grind) best_grind = gframes; } else gframes = 0;
         if (manual) { mframes++; if (mframes > best_manual) best_manual = mframes; } else mframes = 0;
         for (int gi = 0; gi < 3 && !free_mode; gi++) if (!goal_done[gi] && goal_ok(gi)) { goal_done[gi] = 1; score += 1000; say("GOAL DONE! +1000"); sfx_blip(660, 100); sfx_blip(990, 100); sfx_blip(1320, 100); }

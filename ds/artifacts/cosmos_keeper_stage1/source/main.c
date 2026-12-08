@@ -16,6 +16,7 @@
 void snd_psg_ch(int ch, int duty, int hz, int vol, int pan);
 void snd_noise_ch(int ch, int hz, int vol, int pan);
 void snd_master(int vol);
+void snd_vol(int ch, int vol);
 void snd_input(void);
 extern const unsigned char nr_gamedata[];
 
@@ -34,7 +35,7 @@ static u16 topb[256 * 192], botb[256 * 192]; static u16 *topv, *botv, *fb; stati
 static inline void px(int x, int y, u16 c) { if ((unsigned)x < 256 && (unsigned)y < 192) fb[y * 256 + x] = c; }
 static void rect(int x, int y, int w, int h, u16 c) { if (w < 0) { x += w; w = -w; } if (h < 0) { y += h; h = -h; } if (x < 0) { w += x; x = 0; } if (y < 0) { h += y; y = 0; } if (x + w > 256) w = 256 - x; if (y + h > 192) h = 192 - y; if (w <= 0 || h <= 0) return; u32 cw = (u32)c | ((u32)c << 16); for (int j = y; j < y + h; j++) { u16 *d = &fb[j * 256 + x]; int n = w; if ((uintptr_t)d & 2) { *d++ = c; n--; } u32 *q = (u32 *)d; for (int i = 0; i < (n >> 1); i++) q[i] = cw; if (n & 1) d[n - 1] = c; } }   // clipped once, then 32-bit row writes
 static void frame(int x, int y, int w, int h, u16 c) { for (int i = x; i < x + w; i++) { px(i, y, c); px(i, y + h - 1, c); } for (int j = y; j < y + h; j++) { px(x, j, c); px(x + w - 1, j, c); } }
-static void glyph(int x, int y, int ch, u16 c) { if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch <= 32 || ch > 127) return; const u8 *g = font_bin + (ch - 32) * 64; if (x >= 0 && x <= 248 && y >= 0 && y <= 184) { u16 *d = &fb[y * 256 + x]; for (int j = 0; j < 8; j++, d += 256) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) d[i] = c; return; } for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) px(x + i, y + j, c); }
+static void glyph(int x, int y, int ch, u16 c) { if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch <= 32 || ch > 127) return; const u8 *g = font_bin + (ch - 32) * 64; if (x >= 0 && x <= 248 && y >= 0 && y <= 183) { u16 *d = &fb[y * 256 + x]; for (int j = 0; j < 7; j++, d += 256) for (int i = 0; i < 7; i++) if (g[j * 8 + i]) d[i + 257] = 0x8000; d = &fb[y * 256 + x]; for (int j = 0; j < 8; j++, d += 256) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) d[i] = c; return; } for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) px(x + i, y + j, c); }
 static void text(int x, int y, const char *s, u16 c) { for (; *s; s++, x += 8) glyph(x, y, *s, c); }
 static void textc(int cx, int y, const char *s, u16 c) { text(cx - (int)strlen(s) * 4, y, s, c); }
 static void disc(int cx, int cy, int r, u16 c) { int rr = r * r + r / 2, w = 0; if (cx + r < 0 || cx - r > 255 || cy + r < 0 || cy - r > 191) return; for (int j = -r; j <= 0; j++) { while ((w + 1) * (w + 1) + j * j <= rr) w++; rect(cx - w, cy + j, 2 * w + 1, 1, c); if (j) rect(cx - w, cy - j, 2 * w + 1, 1, c); } }   // one span per row (same pixels as the old per-pixel test), off-screen discs cost nothing
@@ -61,6 +62,7 @@ static int rd16(const u8 *p) { return p[0] | p[1] << 8; } static u32 rd32(const 
 #define FACT(s, i) ((const char *)(D + 48 + nst * 92 + nst * 6 * 24 + nst * 9 * 16 + ((s) * 2 + (i)) * 40))
 #define PERSON(i) ((const char *)(D + 48 + nst * 92 + nst * 6 * 24 + nst * 9 * 16 + nst * 2 * 40 + (i) * 14))
 #define ENDING(i) ((const char *)(D + 48 + nst * 92 + nst * 6 * 24 + nst * 9 * 16 + nst * 2 * 40 + 12 * 14 + (i) * 24))
+static int ages_ok, hub;   // the block carries the 12 eras (GSDT); with Stage I / II-V too, the title is a hub choosing between them
 static int cell_on;    // set by load_data when the block carries Stage I instead of the 12 eras
 static int cell_avail; // the block carries a CELL section at all (Stage I exists to return to)
 static int spore_on;   // set when the block carries the evolution stages (SPOR) instead
@@ -89,13 +91,13 @@ static int load_data(void)
     }
     // Stage I is its own campaign build: a block with CELL and no GSDT boots into the tide pool. A ROM that
     // still carries the 12 eras keeps them untouched (the campaign is added beside the old mode, never over it).
-    cell_avail = cell && !gs;
-    cell_on = cell_avail;
-    // Stages II-V are their own build too: a block with SPOR and no GSDT/CELL opens on the creature map.
-    // A block with CELL and SPOR plays Stage I first, then hands the cleared cell to Stage II.
-    spore_ready = sp && !gs;
-    spore_on = spore_ready && !cell_on;
-    return gs || cell_on || spore_on;
+    // One game, three parts. A block with only one part boots straight into it. A block with the 12 eras (GSDT) AND Stage I / II-V
+    // opens on a hub that picks between the life campaign (Stage I cell -> II-V creature to space) and the Ages (Big Bang to Singularity).
+    ages_ok = gs; cell_avail = cell; spore_ready = sp;
+    hub = gs && (cell || sp);
+    cell_on = cell && !gs;
+    spore_on = sp && !cell && !gs;
+    return gs || cell || sp;
 }
 
 // ---------------------------------------------------------------- state
@@ -105,8 +107,20 @@ static int scr = S_TITLE, tab, st, endtier; static long long res, facc, total; s
 static unsigned rng_s = 77; static unsigned rnd(void) { rng_s = rng_s * 1664525u + 1013904223u; return rng_s >> 8; }
 static void say(const char *s) { strncpy(msg, s, 39); msg[39] = 0; msgt = 150; }
 static int rr;
-static void beep(int hz, int hz2) { snd_psg_ch(12 + (rr ^= 1), 2, hz, 90, 64); if (hz2) snd_psg_ch(12 + (rr ^= 1), 2, hz2, 70, 64); }
-static void thud(void) { snd_noise_ch(14, 900, 70, 64); }
+static void beep(int hz, int hz2) { snd_psg_ch(12 + (rr ^= 1), 4, hz, 34, 64); if (hz2) snd_psg_ch(12 + (rr ^= 1), 4, hz2, 26, 64); }   /* soft 50% squares: a gentle chime, not a shriek */
+static void thud(void) { snd_noise_ch(14, 700, 34, 64); }
+/* ---- ambience: a slow sea. Noise channel 15 is the surf (its volume swells and ebbs on a ~7 s tide, started once and only ever re-levelled),
+ * channels 8-10 hold a very quiet pad that changes chord every ~8 s, and a bubble now and then rises through channel 11. Nothing here is loud. */
+static void amb_tick(void)
+{
+    static int t, bub, bubn, started; static const u16 CH[4][3] = { { 220, 262, 330 }, { 196, 247, 294 }, { 175, 220, 262 }, { 196, 247, 330 } };
+    t++;
+    if (!started) { started = 1; snd_noise_ch(15, 1500, 4, 40); }
+    if ((t & 3) == 0) { int ph = (t * 7) & 511; int tri = ph < 256 ? ph : 511 - ph; int v = 3 + (tri * tri >> 12); if (v > 20) v = 20; snd_vol(15, v); }
+    if (t % 480 == 1) { int c = (t / 480) & 3; snd_psg_ch(10, 4, CH[c][0], 9, 30); snd_psg_ch(9, 4, CH[c][1], 7, 64); snd_psg_ch(8, 4, CH[c][2], 7, 98); }
+    if (!bubn && (int)(rnd() % 170) == 0) { bubn = 5; bub = 380 + (int)(rnd() % 260); }
+    if (bubn && (t % 3) == 0) { snd_psg_ch(11, 4, bub, 12 + bubn * 2, 40 + (int)(rnd() % 50)); bub += 70; if (--bubn == 0) snd_stop(11); }
+}
 static void fmt(char *o, long long v) { if (v >= 10000000000LL) sprintf(o, "%lldB", v / 1000000000); else if (v >= 1000000000) sprintf(o, "%lld.%dB", v / 1000000000, (int)(v / 100000000 % 10)); else if (v >= 10000000) sprintf(o, "%lldM", v / 1000000); else if (v >= 1000000) sprintf(o, "%lld.%dM", v / 1000000, (int)(v / 100000 % 10)); else if (v >= 10000) sprintf(o, "%lldK", v / 1000); else sprintf(o, "%lld", v); }
 static int people_on(void) { return st >= 8; }
 static int people_mult(void) { if (!people_on()) return 1000; int s = 0; for (int i = 0; i < 6; i++) s += need[i][0] + need[i][1] + need[i][2]; return 500 + s * 1000 / (18 * 100); }   // 500..1500
@@ -245,6 +259,16 @@ static void bottom_play(void)
 static void bottom_title(void)
 {
     grad(0, 192, C_BG, C_BG); textc(128, 50, gtitle, C_GOLD);
+    if (hub)
+    {
+        textc(128, 72, "CHOOSE YOUR WAY IN", C_WHITE);
+        if (button(24, 92, 208, 30, "THE LIFE CAMPAIGN", 0, 0)) { hub = 0; cell_on = cell_avail; spore_on = !cell_avail && spore_ready; }
+        textc(128, 128, "STAGES I TO V: CELL TO SPACE", C_GREY);
+        if (button(24, 142, 208, 30, "THE AGES", 0, 0)) { hub = 0; cell_on = 0; spore_on = 0; }
+        textc(128, 178, "BIG BANG TO THE SINGULARITY", C_GREY);
+        return;
+    }
+    if (ages_ok && (cell_avail || spore_ready) && button(4, 178, 52, 12, "MENU", 0, 0)) { hub = 1; return; }
     if (spore_on)
     {
         textc(128, 72, "FIVE STAGES, ONE LIFELINE", C_ACC);
@@ -297,7 +321,7 @@ int main(int argc, char **argv)
     {
         snd_input(); scanKeys(); int kh = keysHeld(), kd = keysDown(); touchPosition t; touchRead(&t);
         int was = pheld; pheld = (kh & KEY_TOUCH) ? 1 : 0; pdown = pheld && !was; prel = !pheld && was; if (pheld) { tx_ = t.px; ty_ = t.py; holdf = pdown ? 0 : holdf + 1; lastx = tx_; lasty = ty_; } else if (!prel) { tx_ = -50; ty_ = -50; } else { tx_ = lastx; ty_ = lasty; }
-        ckd = kd; ckh = kh; cdbg_loops++;
+        ckd = kd; ckh = kh; cdbg_loops++; amb_tick();
         if (scr == S_TITLE && (kd & (KEY_A | KEY_START)))
         {
             if (spore_on) { if (!spore_havesave) spore_new(); }

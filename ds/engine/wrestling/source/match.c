@@ -1287,17 +1287,15 @@ int match_run(u16 *subfb, int player, int opp)
             W *pn = (w[0].state == S_PINNED) ? &w[0] : &w[1];
             cam_follow(pn->x + 2.4f, MAT_Y + 1.6f, pn->z + 2.8f, pn->x, MAT_Y + 0.3f, pn->z, 0.05f);
         } else {
-            float mx = (w[0].x + w[1].x) * 0.5f, mz = (w[0].z + w[1].z) * 0.5f;
-            float sep = dist(&w[0], &w[1]);
-            float lx = w[1].x - w[0].x, lz = w[1].z - w[0].z;
-            if (sep < 0.01f) { lx = 1; lz = 0; sep = 0.01f; }
-            float px = -lz / sep, pz = lx / sep;         // perpendicular to the wrestlers' line
-            if (pz < 0) { px = -px; pz = -pz; }          // keep the hard-cam side of the ring
-            static float spx = 0, spz = 1;
-            spx += (px - spx) * 0.02f; spz += (pz - spz) * 0.02f;
-            float n = sqrtf(spx * spx + spz * spz); float ux = spx / n, uz = spz / n;
-            float back = 4.0f + sep * 0.9f;
-            cam_follow(mx + ux * back, 4.2f + sep * 0.3f, mz + uz * back, mx, MAT_Y + 0.7f, mz, 0.05f);
+            /* follow cam, like the other 3D games: behind the player, looking past them at the opponent */
+            float lx = w[1].x - w[0].x, lz = w[1].z - w[0].z, sep = sqrtf(lx * lx + lz * lz);
+            if (sep < 0.01f) { lx = 0; lz = -1; sep = 1; }
+            static float hx = 0, hz = -1;
+            hx += (lx / sep - hx) * 0.06f; hz += (lz / sep - hz) * 0.06f;
+            float hn = sqrtf(hx * hx + hz * hz); if (hn < 0.01f) { hx = 0; hz = -1; hn = 1; } float ux = hx / hn, uz = hz / hn;
+            float back = 3.9f + (sep > 4 ? 0.0f : (4 - sep) * 0.25f);
+            float ahead = sep * 0.45f; if (ahead > 3.0f) ahead = 3.0f;
+            cam_follow(w[0].x - ux * back - uz * 0.5f, MAT_Y + 2.9f + sep * 0.08f, w[0].z - uz * back + ux * 0.5f, w[0].x + ux * ahead, MAT_Y + 0.95f, w[0].z + uz * ahead, 0.07f);
         }
         draw_scene();
         draw_people();

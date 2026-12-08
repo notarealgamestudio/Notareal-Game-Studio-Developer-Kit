@@ -2,6 +2,15 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (evening) — Claude — 3D character builder, WP-2.3, WP-4.1, WP-2.1
+Commits: see `git log` on main after `b196ea5`
+Files added: `ds/kit/{nrvoxrig,nrchecklist,nrmemory,nrwizard}.js`, `ds/editor/{editor_rig,editor_checklist,editor_wizard}.js`, `docs/RIG_FORMAT.md`, tests `test_{voxrig,checklist,memory,wizard}.js`, `{rig_editor,checklist,wizard}_e2e.py`. Changed: `nrsprite3d.js` (S.pose honours limits and clips), `nrscope.js` (cruise and getaway show the 3D character tab), `nrjoy.js`, `nrkitai.js`, `editor.js`, `editor_plus.js` (old wizard kept as `wizardClassic`).
+Done: WP-2.1, WP-2.3, WP-4.1. New WP-3.8 (3D character builder) marked `doing`.
+Not finished: WP-3.8 C side. The N64 and PlayStation game programs (w3soft) do not yet read `.rig` files, so a character painted in the studio is drawn by the browser / PC build only. The format is fixed in `docs/RIG_FORMAT.md`.
+Commands and results: voxrig 38/38, checklist 9/9, memory 16/16, wizard 11/11, knowledge 41/41, master plan 13/13, build stamp 8/8; Playwright rig editor 11/11, checklist 7/7, wizard 11/11.
+Verified on: Node and Playwright Chromium only. No hardware, no emulator run for this chunk.
+Next task: C RIG1 reader in `ds/engine/w3soft` (N64 + PSX) tested by emulator screenshot; WP-0.5 owner choice; WP-2.2 Maker/Advanced switch.
+
 ## 2026-12-08 (later) — Claude — WP-1.1 to WP-1.7 and WP-2.5
 Commits: `22228b9` to `6777e98` on main
 Files added: `ds/kit/{nrproject,nrautosave,nrimport,nrlogic,nrplatforms}.js`, `ds/kit/platforms/*.json`, `ds/kit/manifests/*.json`, `ds/editor/editor_logic.js`, `tools/{gen_manifests,gen_platforms}.js`, `docs/CAPABILITY_MATRIX.md`, `docs/engines_overrides.json`, tests `test_{project_schema,asset_graph,manifests,platforms,autosave,import,logic}.js`, `autosave_recover_e2e.py`, `logic_editor_e2e.py`. Changed: `nrassets.js` (graph), `nrfit.js` (reads profiles), `editor.js` (open path, autosave, Logic tab), `build_editor.py`, `e2e.py` (repo-relative path).

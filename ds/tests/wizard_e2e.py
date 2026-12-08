@@ -1,24 +1,30 @@
-import asyncio
-from playwright.async_api import async_playwright
-async def m():
-  async with async_playwright() as p:
-    b=await p.chromium.launch(); pg=await b.new_page(viewport={'width':1500,'height':1000}); errs=[]
-    pg.on('pageerror',lambda e:errs.append(str(e)))
-    await pg.goto('file:///home/claude/notareal-kit/ds/dist/notareal_studio.html'); await pg.wait_for_timeout(500)
-    bad=[]; n=0
-    for con in ['ds','pc','snes','gba','psx']:
-      for g in await pg.evaluate("GENRES.types.map(g=>g.id)"):
-        r=await pg.evaluate("""([con,g])=>{try{createFromWizard({console:con,genre:g,style:'classic',hero:null,music:null,title:'T',author:'A'});
-          const sup=NRFit.consolesFor(g);const exp=sup.includes(con)?con:(sup.includes('ds')?'ds':sup[0]);
-          const has=P.arcade||P.puzzle||P.fight||(P.world&&P.world.maps&&P.world.maps.length)||(P.levels&&P.levels.length&&P.levels[0].objects.length)||P.genre==='music_maker';
-          return {ok:P.console===exp&&!!has,con:P.console,exp,has:!!has}}catch(e){return {ok:false,err:String(e)}}}""",[con,g])
-        n+=1
-        if not r['ok']: bad.append((con,g,r))
-    print('wizard builds',n,'combos, bad:',bad[:8],'errs',errs[:3])
-    # PC console card clickable & wizard opens
-    await pg.evaluate("wizard()"); await pg.wait_for_timeout(300)
-    await pg.click('text=PC (Windows / Xbox controller)'); await pg.wait_for_timeout(200)
-    soon=await pg.evaluate("document.querySelectorAll('.famrow .card.soon').length"); tot=await pg.evaluate("document.querySelectorAll('.famrow .card').length")
-    print('PC selected: types not-ready',soon,'of',tot)
-    await b.close()
-asyncio.run(m())
+import os, sys
+from playwright.sync_api import sync_playwright
+PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dist', 'notareal_studio.html'); ok = fail = 0
+def chk(n, c):
+    global ok, fail; print(('PASS ' if c else 'FAIL ') + n); ok += bool(c); fail += (not c)
+with sync_playwright() as p:
+    b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1300, 'height': 950}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto('file://' + os.path.abspath(PAGE)); pg.wait_for_timeout(1000)
+    pg.click('#new'); pg.wait_for_timeout(300)
+    chk('wizard opens on step 1', 'what do you want to make?' in pg.inner_text('.modal').lower())
+    pg.fill('.modal input.wide', 'a zombie survival game'); pg.wait_for_timeout(200)
+    chk('idea gives suggestions', 'Survival' in pg.inner_text('.modal') or 'survival' in pg.inner_text('.modal').lower())
+    pg.click('.modal .cards.small .card >> nth=0'); pg.click('.modal button:has-text("Next")'); pg.wait_for_timeout(200)
+    chk('step 2 lists platforms', 'which console or computer?' in pg.inner_text('.modal').lower())
+    pg.click('.modal button:has-text("Help me choose")'); pg.wait_for_timeout(200)
+    chk('help me choose gives a reason', '🧭' in pg.inner_text('.modal'))
+    pg.click('.modal button:has-text("Next")'); pg.wait_for_timeout(200)
+    chk('capability report before creating', 'can do for this game' in pg.inner_text('.modal').lower() and 'screen:' in pg.inner_text('.modal').lower())
+    pg.click('.modal button:has-text("Looks good")'); pg.wait_for_timeout(200); pg.click('.modal button:has-text("Next")'); pg.wait_for_timeout(200)
+    pg.fill('.modal input.wide >> nth=0', 'Wizard Test'); pg.click('.modal button:has-text("Create my game")'); pg.wait_for_timeout(1500)
+    chk('project created and named', pg.evaluate("!!P && P.meta.title === 'Wizard Test'"))
+    chk('timeline loop exists', pg.evaluate("(P.timeline||[]).length > 0"))
+    chk('checklist shows for the new game', 'Checklist' in pg.inner_text('#checklist'))
+    chk('memory note recorded', pg.evaluate("P.nr && P.nr.memory && P.nr.memory.notes.some(n => /New Game Wizard/.test(n.text))"))
+    # every genre x its first platform builds
+    bad = pg.evaluate("""() => { const out = []; for (const g of NRTemplates.all()) { const pf = NRWizard.platformsFor(g.id); if (!pf.length) { out.push(g.id + ': no platform'); continue; } try { const r = NRWizard.report(g.id, pf[0].id); if (!r.name) out.push(g.id + ': no report'); } catch (e) { out.push(g.id + ': ' + e.message); } } return out; }""")
+    chk('every game type has a platform and a report ' + str(bad[:3]), not bad)
+    pg.screenshot(path='/tmp/wizard.png')
+    chk('no page errors', not errs); print(errs[:2]); b.close()
+print('wizard e2e: %d passed, %d failed' % (ok, fail)); sys.exit(1 if fail else 0)

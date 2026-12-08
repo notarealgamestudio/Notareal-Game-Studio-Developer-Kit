@@ -20,7 +20,7 @@ function applyStylePack(style, keepHero = true) {
 }
 
 /* ------------------------------------------------------------------ wizard: console, game type (35 from the ROM catalog), art style, hero, music, name */
-function wizard() {
+function wizardClassic() {
     let cons = 'ds', genre = 'platformer', style = 'classic', hero = null, music = null, info = null;
     const body = el('div', {}), titleIn = el('input', { value: 'My Game', class: 'wide' }), authorIn = el('input', { value: '', placeholder: 'Your name', class: 'wide' });
     const G = () => GENRES.types.find(g => g.id === genre);

@@ -2,9 +2,9 @@
 
 Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
 
-**42 work packages:** 11 done, 4 in progress, 1 blocked, 26 to do.
+**42 work packages:** 12 done, 4 in progress, 1 blocked, 25 to do.
 
-**Ready to start now:** WP-2.1 (claude), WP-2.2 (either), WP-4.2 (claude), WP-4.5 (either), WP-5.2 (either), WP-5.3 (either), WP-5.5 (either), WP-6.4 (freebuff), WP-6.5 (freebuff)
+**Ready to start now:** WP-2.2 (either), WP-4.2 (claude), WP-4.5 (either), WP-5.2 (either), WP-5.3 (either), WP-5.5 (either), WP-6.4 (freebuff), WP-6.5 (freebuff)
 
 ## Phase 0 - baseline and contracts
 
@@ -32,7 +32,7 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 
 | ID | Work package | Status | Owner | Suggested | Depends on | Done when |
 |---|---|---|---|---|---|---|
-| WP-2.1 | New Game Wizard | todo | - | claude | WP-1.4 | a new project is created from idea -> platform -> engine with the capability report shown first |
+| WP-2.1 | New Game Wizard | done (2026-12-08) | claude | claude | WP-1.4 | a new project is created from idea -> platform -> engine with the capability report shown first — ds/kit/nrwizard.js + ds/editor/editor_wizard.js: idea or type -> platform / help me choose -> capability report before creation -> blank / starter / sample -> hero and name; opens with timeline loop, checklist and a memory note. Tests test_wizard.js, wizard_e2e.py. The old wizard is kept as wizardClassic. |
 | WP-2.2 | Maker Mode / Advanced Studio switch | todo | - | either | WP-1.1 | switching modes never changes or loses project data |
 | WP-2.3 | Visible project checklist | done (2026-12-08) | claude | either | WP-1.1 | shows done/blocked/not started from nrplan data — ds/kit/nrchecklist.js + editor_checklist.js strip under the tabs (done / doing / not started / blocked / not on this console); tests test_checklist.js, checklist_e2e.py. |
 | WP-2.4 | Studio level editor for the slice engine | todo | - | claude | WP-0.5, WP-1.1 | levels made in the studio match the in-ROM editor format |

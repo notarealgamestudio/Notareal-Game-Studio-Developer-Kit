@@ -95,7 +95,7 @@ function setProject(p) {
     /* an old file (format version 1) is upgraded on the way in, so what the studio shows and saves is the current shape */
     if (typeof NRTemplates !== 'undefined' && NRTemplates.migrate) {
         const up = (typeof NRProject !== 'undefined' ? NRProject.migrate : NRTemplates.migrate)(P, typeof LIB !== 'undefined' ? LIB : null).filter(x => !['project block', 'engine id', 'target platforms'].includes(x));   // the nr block is added silently
-        if (up.length) { dirty = true; notify('This project file was from an older version of the studio, so it was brought up to the current format: ' + up.join(', ') + '. Your game is kept as it was. Press Save to keep the upgraded file.'); }
+        if (up.length) { dirty = true; if (!window.WIZ_NEW) notify('This project file was from an older version of the studio, so it was brought up to the current format: ' + up.join(', ') + '. Your game is kept as it was. Press Save to keep the upgraded file.'); }
     }
     if (typeof NRTemplates !== 'undefined' && NRTemplates.repair && NRTemplates.repair(P)) dirty = true; if (P && P.wrestle && /wrestling/i.test(String(P.genre || ''))) tab = 'wrestling'; imgCache.clear(); renderAll(); }
 

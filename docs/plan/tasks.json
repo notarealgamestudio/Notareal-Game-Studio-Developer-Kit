@@ -254,10 +254,10 @@
    "depends": [
     "WP-1.4"
    ],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
+   "status": "done",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "ds/kit/nrwizard.js + ds/editor/editor_wizard.js: idea or type -> platform / help me choose -> capability report before creation -> blank / starter / sample -> hero and name; opens with timeline loop, checklist and a memory note. Tests test_wizard.js, wizard_e2e.py. The old wizard is kept as wizardClassic."
   },
   {
    "id": "WP-2.2",

@@ -117,6 +117,7 @@ it as leads, as the handoff says.
 - **WP-3.3** Run/Test button: boot the export in the emulator panel (`nremu.js`, `editor_emu.js`) and run a bot script.
 - **WP-3.4 Beginner script**: from blank to exported ROM using only Maker Mode, written as steps and run by a person.
 - **WP-3.5 Owner hardware test** on the RG DS Plus in DraStic (owner task; result written in the session log).
+- **WP-3.8 3D character builder**: skeleton joint limits, block-by-block body painting, own animations, per-console budgets and `.rig` export (`nrvoxrig.js`, `editor_rig.js`, `docs/RIG_FORMAT.md`); N64 and PSX C readers still to do.
 
 ## 6. Phase 4 — Joy as a project operator
 

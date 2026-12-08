@@ -10,11 +10,11 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 
 | ID | Work package | Status | Owner | Suggested | Depends on | Done when |
 |---|---|---|---|---|---|---|
-| WP-0.1 | Baseline report + run-all-tests script | done | - | freebuff | - | script runs from a fresh clone; every test result recorded verbatim; nothing silently fixed |
-| WP-0.2 | Engine editability matrix | done | - | freebuff | WP-0.1 | every engine dir listed with editable / hard-coded / UI-only / reaches-ROM per element — First pass is scanned from files (tools/gen_engine_matrix.js). Per-field hard-coded vs data-driven still needs a human read of each engine main source. |
-| WP-0.3 | Protected files and formats list | done | - | claude | WP-0.1 | owner has read it; tests reference it where possible |
-| WP-0.4 | Architecture decision records 0001-0005 | done | - | claude | WP-0.2 | each ADR names the existing files it changes |
-| WP-0.5 | Choose the DS vertical slice engine | blocked | - | owner | WP-0.2 | owner has chosen (recommendation: maker2d / Somari Maker) — Proposal in docs/adr/0006-vertical-slice.md; waiting for the owner to choose the engine. |
+| WP-0.1 | Baseline report + run-all-tests script | done (2026-12-08) | claude | freebuff | - | script runs from a fresh clone; every test result recorded verbatim; nothing silently fixed |
+| WP-0.2 | Engine editability matrix | done (2026-12-08) | claude | freebuff | WP-0.1 | every engine dir listed with editable / hard-coded / UI-only / reaches-ROM per element — First pass is scanned from files (tools/gen_engine_matrix.js). Per-field hard-coded vs data-driven still needs a human read of each engine main source. |
+| WP-0.3 | Protected files and formats list | done (2026-12-08) | claude | claude | WP-0.1 | owner has read it; tests reference it where possible |
+| WP-0.4 | Architecture decision records 0001-0005 | done (2026-12-08) | claude | claude | WP-0.2 | each ADR names the existing files it changes |
+| WP-0.5 | Choose the DS vertical slice engine | blocked (2026-12-08) | claude | owner | WP-0.2 | owner has chosen (recommendation: maker2d / Somari Maker) — Proposal in docs/adr/0006-vertical-slice.md; waiting for the owner to choose the engine. |
 
 ## Phase 1 - shared foundation
 

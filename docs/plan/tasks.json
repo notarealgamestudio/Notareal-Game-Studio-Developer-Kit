@@ -16,8 +16,8 @@
       "suggest": "freebuff",
       "depends": [],
       "status": "done",
-      "owner": "",
-      "updated": "",
+      "owner": "claude",
+      "updated": "2026-12-08",
       "notes": ""
     },
     {
@@ -38,8 +38,8 @@
         "WP-0.1"
       ],
       "status": "done",
-      "owner": "",
-      "updated": "",
+      "owner": "claude",
+      "updated": "2026-12-08",
       "notes": "First pass is scanned from files (tools/gen_engine_matrix.js). Per-field hard-coded vs data-driven still needs a human read of each engine main source."
     },
     {
@@ -58,8 +58,8 @@
         "WP-0.1"
       ],
       "status": "done",
-      "owner": "",
-      "updated": "",
+      "owner": "claude",
+      "updated": "2026-12-08",
       "notes": ""
     },
     {
@@ -78,8 +78,8 @@
         "WP-0.2"
       ],
       "status": "done",
-      "owner": "",
-      "updated": "",
+      "owner": "claude",
+      "updated": "2026-12-08",
       "notes": ""
     },
     {
@@ -98,8 +98,8 @@
         "WP-0.2"
       ],
       "status": "blocked",
-      "owner": "",
-      "updated": "",
+      "owner": "claude",
+      "updated": "2026-12-08",
       "notes": "Proposal in docs/adr/0006-vertical-slice.md; waiting for the owner to choose the engine."
     },
     {

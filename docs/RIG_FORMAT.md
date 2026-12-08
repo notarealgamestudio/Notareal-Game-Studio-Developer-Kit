@@ -20,4 +20,8 @@ Clip: 8-byte name, u8 key count, u8 loop, u16 length in ms, then per key: u16 ti
 N64 160 boxes / 24 joints / 8 clips · PlayStation 200 / 24 / 8 · DS 120 / 20 / 6 · PC 2000 / 64 / 32. The builder shows Fits / Too big for each.
 
 ## Status
-Studio side done and tested (tests/test_voxrig.js, tests/rig_editor_e2e.py). The browser and PC builds draw rigged models through NRSprite3D. A reader for the N64 and PlayStation C engines is not written yet; until it is, those ROMs do not draw `.rig` characters.
+- Studio: done and tested (`tests/test_voxrig.js`, `tests/rig_editor_e2e.py`). The browser and PC builds draw rigged models through NRSprite3D.
+- Game data: `NRWorld3D.build` writes a `RIGM` section (u8 count = 1, u8 enemy type 255 = all enemies, u16 size, then the RIG1 file with one walk clip) when the model set for all enemies fits the console budget; otherwise it keeps the stock figure and says why.
+- N64: the w3soft engine (`engine/w3soft/source/w3core.c`, `rig_draw`) reads RIGM and draws every enemy as the painted character. Tested in the stock-core emulator with `tests/rig_n64_e2e.py` (the painted colours appear and the picture differs from the stock figure).
+- PlayStation: the same C file is used, but the PlayStation program was not rebuilt or run here (no PSn00bSDK compiler in this workspace), so it is untested.
+- Not yet: a model set for one enemy type only (console engines use the all-enemies model), the hero in third person, per-box textures, more than the walk clip, model scale from the studio (`m.scale`).

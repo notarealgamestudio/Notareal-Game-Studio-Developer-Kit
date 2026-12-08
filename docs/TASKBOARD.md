@@ -48,7 +48,7 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 | WP-3.3 | Run/Test button with emulator + bot | todo | - | either | WP-3.2 | one click boots the export and runs its bot script |
 | WP-3.4 | Beginner script, blank to ROM in Maker Mode | todo | - | either | WP-3.3, WP-2.2 | a person follows it with no code and gets a ROM |
 | WP-3.5 | Owner hardware test on RG DS Plus (DraStic) | todo | - | owner | WP-3.2 | owner reports it plays on the device |
-| WP-3.8 | 3D character builder (skeleton limits, block painting, clips, .rig) | doing (2026-12-08) | claude | either | - | a character painted in the studio is drawn by the N64 and PSX 3D engines — Done and tested: nrvoxrig.js (38 checks), editor panels (browser test 11/11), scope for cruise/getaway/arcade3d/frontier/bracelet. Remaining: C RIG1 reader and rigged drawing in w3soft N64/PSX builds, tested in an emulator. |
+| WP-3.8 | 3D character builder (skeleton limits, block painting, clips, .rig) | doing (2026-12-08) | claude | either | - | a character painted in the studio is drawn by the N64 and PSX 3D engines — Done and tested: nrvoxrig.js (38 checks), editor panels (browser 11/11), RIGM writer in NRWorld3D.build, N64 reader in w3core.c verified in the stock-core emulator (rig_n64_e2e.py 5/5). Remaining: PlayStation program rebuild and run (no PSn00bSDK compiler here), per-enemy-type models, hero rig, more clips. |
 
 ## Phase 4 - Joy as project operator
 

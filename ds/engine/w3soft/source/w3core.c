@@ -156,6 +156,7 @@ static void default_world(void)
 // The world data is little-endian (written by the kit); the N64 is big-endian, so it is copied to RAM and fixed up once at load.
 static unsigned rd32(const u8 *p) { return p[0] | p[1] << 8 | p[2] << 16 | (unsigned)p[3] << 24; }
 static u8 wbuf[16384];
+static u8 rigbuf[12288]; static const u8 *rigp;   // RIGM section: a character painted in the studio (docs/RIG_FORMAT.md)
 #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
 static void sw16(u8 *p) { u8 t = p[0]; p[0] = p[1]; p[1] = t; }
 static void fix_endian(u8 *d)
@@ -178,6 +179,9 @@ static void load_world(void)
     const u8 *g = nr_gamedata; H = 0; unsigned used = rd32(g + 12), count = rd32(g + 16);
     if (used) for (unsigned i = 0; i < count; i++) { const u8 *s = g + 20 + i * 12; if (memcmp(s, "W3DW", 4) || rd32(s + 8) > sizeof wbuf) continue;
         memcpy(wbuf, g + rd32(s + 4), rd32(s + 8)); fix_endian(wbuf); u8 *p = wbuf; H = (const Hd *)p; p += sizeof(Hd); B = (const Bx *)p; nb = H->nbox; p += nb * sizeof(Bx); E0 = (const Ent *)p; ne0 = H->nent; p += ne0 * sizeof(Ent); W = (const Wp *)p; nw = H->nweap; p += nw * sizeof(Wp); ET = (const Et *)p; nety = H->nety; }
+    rigp = 0;
+    if (used) for (unsigned i = 0; i < count; i++) { const u8 *s = g + 20 + i * 12; unsigned sz = rd32(s + 8); if (memcmp(s, "RIGM", 4) || sz < 16 || sz > sizeof rigbuf + 4) continue;
+        const u8 *q = g + rd32(s + 4); unsigned n = q[2] | q[3] << 8; if (q[0] < 1 || n + 4 > sz || memcmp(q + 4, "RIG1", 4) || q[4 + 4] != 1) continue; memcpy(rigbuf, q + 4, n); rigp = rigbuf; break; }
     if (!H) default_world(); if (nb > MAXB) nb = MAXB; if (ne0 > MAXE) ne0 = MAXE;
     for (int i = 0; i < nb; i++) make_box(&cb[i], &B[i]);
     mode = H->mode > 5 ? 0 : H->mode; sky0 = H->sky0 | BIT(15); sky1 = H->sky1 | BIT(15); groundc = H->ground | BIT(15); RUN = H->run / 10.0f; JUMP = H->jump / 10.0f; GRAV = H->grav / 10.0f; if (mode == M_FRONT) { front_load(); if (!FR_ok()) mode = M_WAR; } if (RUN < 2) RUN = 7; if (JUMP < 2) JUMP = 9; if (GRAV < 5) GRAV = 24;
@@ -332,6 +336,56 @@ static void qbox(float cx, float y0, float cz, float hx, float h, float hz, floa
     draw_box8(X, Y, Z, cols, mask);
 }
 // People: tapered limbs, jointed legs and arms, a round head with hair and eyes (camera-facing strips drawn far to near), replacing the old six boxes.
+// A character painted in the studio (RIG1, little-endian, read byte by byte so N64 and PlayStation agree): joints, boxes and one walk clip.
+static unsigned rg16(const u8 *p) { return p[0] | p[1] << 8; }
+static int rgs16(const u8 *p) { return (s16)(p[0] | p[1] << 8); }
+static void m3mul(const float *a, const float *b, float *o) { float t[9]; for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) t[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]; memcpy(o, t, sizeof t); }
+static void m3euler(float rx, float ry, float rz, float *o)
+{   float cx = cosf(rx), sx = sinf(rx), cy = cosf(ry), sy = sinf(ry), cz = cosf(rz), sz = sinf(rz);
+    float X[9] = { 1, 0, 0, 0, cx, -sx, 0, sx, cx }, Y[9] = { cy, 0, sy, 0, 1, 0, -sy, 0, cy }, Z[9] = { cz, -sz, 0, sz, cz, 0, 0, 0, 1 };
+    m3mul(X, Y, o); m3mul(Z, o, o); }
+static void rig_draw(float x, float y, float z, float yaw, float sc, float anim, int hurt)
+{
+    const u8 *r = rigp; int nj = r[5], nb = rg16(r + 6), nc = r[8]; if (nj < 1 || nj > 24 || nb > 200) return;
+    const u8 *J = r + 12, *BX = J + nj * 14, *C = BX + nb * 16;
+    float rot[24][3], R[24][9], Pp[24][3], jx[24], jy[24], jz[24]; int done[24];
+    for (int j = 0; j < nj; j++) { rot[j][0] = rot[j][1] = rot[j][2] = 0; done[j] = 0; jx[j] = rgs16(J + j * 14 + 2) / 1000.0f; jy[j] = rgs16(J + j * 14 + 4) / 1000.0f; jz[j] = rgs16(J + j * 14 + 6) / 1000.0f; }
+    if (nc)
+    {   int nk = C[8], ms = rg16(C + 10), ks = 2 + 3 * nj; const u8 *K = C + 12;
+        if (nk > 0 && ms > 0)
+        {   float ph = anim / 6.2832f; ph -= floorf(ph); float t = ph * ms; int a = nk - 1; for (int i = 0; i < nk; i++) if ((int)rg16(K + i * ks) <= t) a = i;
+            int b = a + 1 < nk ? a + 1 : 0; float ta = (float)rg16(K + a * ks), tb = a + 1 < nk ? (float)rg16(K + b * ks) : (float)ms, f = tb > ta ? (t - ta) / (tb - ta) : 0;
+            for (int j = 0; j < nj; j++) for (int k = 0; k < 3; k++) { float va = (float)(signed char)K[a * ks + 2 + j * 3 + k], vb = (float)(signed char)K[b * ks + 2 + j * 3 + k]; rot[j][k] = (va + (vb - va) * f) / 40.0f; } }
+    }
+    for (int pass = 0, left = nj; left > 0 && pass <= nj; pass++)
+        for (int j = 0; j < nj; j++)
+        {   if (done[j]) continue; int par = J[j * 14]; static const float ID[9] = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
+            if (par == 255) { memcpy(R[j], ID, sizeof ID); Pp[j][0] = jx[j]; Pp[j][1] = jy[j]; Pp[j][2] = jz[j]; done[j] = 1; left--; continue; }
+            if (par >= nj || !done[par]) continue;
+            float d[3] = { jx[j] - jx[par], jy[j] - jy[par], jz[j] - jz[par] }, E[9]; m3euler(rot[j][0], rot[j][1], rot[j][2], E);
+            for (int k = 0; k < 3; k++) Pp[j][k] = Pp[par][k] + R[par][k * 3] * d[0] + R[par][k * 3 + 1] * d[1] + R[par][k * 3 + 2] * d[2];
+            m3mul(R[par], E, R[j]); done[j] = 1; left--; }
+    float c = cosf(yaw), s = sinf(yaw), cx = camx / 8.0f, cy = camy / 8.0f, cz = camz / 8.0f; struct { float d; short i; } ord[200]; float W3[200][3];
+    for (int i = 0; i < nb; i++)
+    {   const u8 *b = BX + i * 16; int j = b[0]; if (j >= nj || !done[j]) { ord[i].d = 1e9f; ord[i].i = -1; continue; }
+        float off[3] = { rgs16(b + 2) / 1000.0f - jx[j], rgs16(b + 4) / 1000.0f - jy[j], rgs16(b + 6) / 1000.0f - jz[j] }, w[3];
+        for (int k = 0; k < 3; k++) w[k] = Pp[j][k] + R[j][k * 3] * off[0] + R[j][k * 3 + 1] * off[1] + R[j][k * 3 + 2] * off[2];
+        float wx = (w[0] * c + w[2] * s) * sc + x, wy = w[1] * sc + y, wz = (-w[0] * s + w[2] * c) * sc + z;   // the model stands on y = 0 at x = z = 0
+        W3[i][0] = wx; W3[i][1] = wy; W3[i][2] = wz; float dx = wx - cx, dy = wy - cy, dz = wz - cz; ord[i].d = dx * dx + dy * dy + dz * dz; ord[i].i = (short)i; }
+    for (int i = 1; i < nb; i++) { typeof(ord[0]) t = ord[i]; int j = i; while (j > 0 && ord[j - 1].d < t.d) { ord[j] = ord[j - 1]; j--; } ord[j] = t; }
+    for (int q = 0; q < nb; q++)
+    {   int i = ord[q].i; if (i < 0) continue; const u8 *b = BX + i * 16; int j = b[0];
+        float hx = rg16(b + 8) / 2000.0f, hy = rg16(b + 10) / 2000.0f, hz = rg16(b + 12) / 2000.0f, ax[3][3];
+        for (int a = 0; a < 3; a++) { float lx = a == 0, ly = a == 1, lz = a == 2; float v[3]; for (int k = 0; k < 3; k++) v[k] = R[j][k * 3] * lx + R[j][k * 3 + 1] * ly + R[j][k * 3 + 2] * lz;
+            ax[a][0] = (v[0] * c + v[2] * s); ax[a][1] = v[1]; ax[a][2] = (-v[0] * s + v[2] * c); }
+        int X[8], Y[8], Z[8]; for (int k = 0; k < 8; k++) { float sx = k & 1 ? hx : -hx, sy = k & 4 ? hy : -hy, sz = k & 2 ? hz : -hz;
+            X[k] = (int)((W3[i][0] + ax[0][0] * sx + ax[1][0] * sy + ax[2][0] * sz) * 8); Y[k] = (int)((W3[i][1] + ax[0][1] * sx + ax[1][1] * sy + ax[2][1] * sz) * 8); Z[k] = (int)((W3[i][2] + ax[0][2] * sx + ax[1][2] * sy + ax[2][2] * sz) * 8); }
+        // faces: 0 top(+Y) 1 +Z 2 -Z 3 +X 4 -X 5 bottom(-Y); a face shows when its outward normal points at the camera
+        static const signed char FN[6][2] = { { 1, 1 }, { 2, 1 }, { 2, -1 }, { 0, 1 }, { 0, -1 }, { 1, -1 } }; const float FH[3] = { hx, hy, hz }; int mask = 0;
+        for (int f = 0; f < 6; f++) { int a = FN[f][0]; float sg = FN[f][1], nx = ax[a][0] * sg, ny = ax[a][1] * sg, nz = ax[a][2] * sg, fx = W3[i][0] + nx * FH[a], fy = W3[i][1] + ny * FH[a], fz = W3[i][2] + nz * FH[a]; if (nx * (cx - fx) + ny * (cy - fy) + nz * (cz - fz) > 0) mask |= 1 << f; }
+        u16 col = hurt ? (RGB15(31, 28, 20) | BIT(15)) : (rg16(b + 14) | BIT(15)), cols[6]; for (int f = 0; f < 6; f++) cols[f] = shade(col, LVL[f]);
+        draw_box8(X, Y, Z, cols, mask); }
+}
 typedef struct { int z; u8 t; int a[3], b[3]; int ra, rb; u16 col; } PPart;
 static void w2c(float wx, float wy, float wz, int *o)
 {   int dx = (int)(wx * 32) - camx * 4, dy = (int)(wy * 32) - camy * 4, dz = (int)(wz * 32) - camz * 4;   /* 1/32 m input; the 4096-scale matrices give camera units of 1/8192 m, so radii below are metres * 8192 */
@@ -439,7 +493,7 @@ static void render3d(void)
     {   int k = items[q].idx;
         switch (items[q].kind)
         {   case 0: draw_axis_box(k); break;
-            case 1: { const En *n = &en[k]; const Et *t = &ET[n->type]; u16 col = n->hurt > 0 ? RGB15(31, 28, 20) | BIT(15) : t->col | BIT(15); person(n->x, n->y, n->z, n->yaw, t->scale / 100.0f, col, RGB15(24, 18, 14) | BIT(15), n->anim, n->burst > 0 ? 1.4f : 0); break; }
+            case 1: { const En *n = &en[k]; const Et *t = &ET[n->type]; u16 col = n->hurt > 0 ? RGB15(31, 28, 20) | BIT(15) : t->col | BIT(15); if (rigp) { rig_draw(n->x, n->y, n->z, n->yaw, t->scale / 100.0f, n->anim, n->hurt > 0); break; } person(n->x, n->y, n->z, n->yaw, t->scale / 100.0f, col, RGB15(24, 18, 14) | BIT(15), n->anim, n->burst > 0 ? 1.4f : 0); break; }
             case 2: { const Pk *p = &pk[k]; float a = frames * 0.07f + k; u16 c = p->type == 4 ? RGB15(31, 27, 6) | BIT(15) : p->type == 5 ? RGB15(8, 28, 8) | BIT(15) : p->type == 6 ? RGB15(8, 16, 28) | BIT(15) : RGB15(28, 20, 8) | BIT(15); float bo = sinf(frames * 0.05f + k) * 0.15f;
                 qbox(p->x, p->y + bo, p->z, 0.38f, 0.76f, 0.38f, a, c); qbox(p->x, p->y + bo + 0.19f, p->z, 0.38f, 0.38f, 0.38f, a + 0.78f, shade(c, 28)); break; }
             case 3: if (mode == M_FRONT) { front_npc(k); break; } person(E0[k].x / 8.0f, floor_at(E0[k].x / 8.0f, E0[k].z / 8.0f, 20, .4f), E0[k].z / 8.0f, 0.5f + k, 1, RGB15(10, 16, 24) | BIT(15), RGB15(24, 18, 14) | BIT(15), 0, 0); break;

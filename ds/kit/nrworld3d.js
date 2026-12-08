@@ -226,7 +226,20 @@
             sl.forEach((s, i) => { invBytes[2 + n * 12 + i * 2] = s.id; invBytes[3 + n * 12 + i * 2] = s.count; }); }
         const ruleBytes = rules ? W3.packRules(rules.rules) : null;
         const hz = packHazards(g.hazards, g.half); if (hz.dropped) warn.push(`${hz.dropped} hazard${hz.dropped === 1 ? '' : 's'} left out (${W3.HAZARD_MAX} max).`);
-        const secs = [['W3DW', b]]; if (hz.count) secs.push(['HAZD', hz.bytes]); if (g.front) secs.push(['FRNT', g.front]); if (invBytes) secs.push(['INVT', invBytes]); if (ruleBytes) secs.push(['RULS', ruleBytes]); const hdr = 20 + secs.length * 12; let off = (hdr + 15) & ~15, total = off; for (const x of secs) total += (x[1].length + 15) & ~15;
+        /* a character painted in the studio (docs/RIG_FORMAT.md): the console engines draw it in place of the stock enemy figure */
+        let rigBytes = null;
+        try {
+            const em = cfg.enemyModel;
+            if (em && (em.voxels && em.voxels.length || em.blocks && em.blocks.length)) {
+                const V = node ? require('./nrvoxrig.js') : root.NRVoxRig, c = JSON.parse(JSON.stringify(em)); V.ensure(c); if (c.voxels.length) V.bake(c);
+                if (!(c.clips || []).some(k => k.id === 'motion_walk')) V.bakeMotion(c, 'walk', 8);
+                const walk = c.clips.find(k => k.id === 'motion_walk'), bd = V.budget(c, P.console === 'psx' ? 'psx' : P.console === 'ds' ? 'ds' : 'n64');
+                if (!bd.ok) warn.push('The enemy model is too big for the console engine, so the stock figure is used: ' + bd.warnings[0]);
+                else { const rig = V.exportRig(c, { clips: [walk] }); rigBytes = new Uint8Array(4 + rig.length); rigBytes[0] = 1; rigBytes[1] = 255; rigBytes[2] = rig.length & 255; rigBytes[3] = rig.length >> 8; rigBytes.set(rig, 4); if (rigBytes.length > 12000) { warn.push('The enemy model is too large to carry in the game data; the stock figure is used.'); rigBytes = null; } }
+            }
+            if (cfg.enemyModels && Object.keys(cfg.enemyModels).length) warn.push('Models set for one enemy type are drawn by the browser and PC build; the N64 and PlayStation engines use the model set for all enemies.');
+        } catch (e) { warn.push('The enemy model could not be packed: ' + e.message); rigBytes = null; }
+        const secs = [['W3DW', b]]; if (hz.count) secs.push(['HAZD', hz.bytes]); if (g.front) secs.push(['FRNT', g.front]); if (invBytes) secs.push(['INVT', invBytes]); if (ruleBytes) secs.push(['RULS', ruleBytes]); if (rigBytes) secs.push(['RIGM', rigBytes]); const hdr = 20 + secs.length * 12; let off = (hdr + 15) & ~15, total = off; for (const x of secs) total += (x[1].length + 15) & ~15;
         const blk = new Uint8Array(total), v = new DataView(blk.buffer); blk.set([...'NRGDATA1'].map(c => c.charCodeAt(0)), 0); v.setUint32(12, blk.length, true); v.setUint32(16, secs.length, true);
         secs.forEach((x, i) => { blk.set([...x[0]].map(c => c.charCodeAt(0)), 20 + i * 12); v.setUint32(24 + i * 12, off, true); v.setUint32(28 + i * 12, x[1].length, true); blk.set(x[1], off); off += (x[1].length + 15) & ~15; });
         if (g.inv && g.inv.problems && g.inv.problems.length) warn.push('inventory: ' + g.inv.problems.join('; '));

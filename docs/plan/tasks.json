@@ -802,7 +802,7 @@
    "status": "doing",
    "owner": "claude",
    "updated": "2026-12-08",
-   "notes": "Done and tested: nrvoxrig.js (38 checks), editor panels (browser test 11/11), scope for cruise/getaway/arcade3d/frontier/bracelet. Remaining: C RIG1 reader and rigged drawing in w3soft N64/PSX builds, tested in an emulator."
+   "notes": "Done and tested: nrvoxrig.js (38 checks), editor panels (browser 11/11), RIGM writer in NRWorld3D.build, N64 reader in w3core.c verified in the stock-core emulator (rig_n64_e2e.py 5/5). Remaining: PlayStation program rebuild and run (no PSn00bSDK compiler here), per-enemy-type models, hero rig, more clips."
   }
  ]
 }

@@ -19,18 +19,18 @@
         fn: async a => { const p = P(); if (!p) return need(); if (a.action === 'close') { p.close(); return ok('Closed the player.'); } if (!['pause', 'resume', 'reset'].includes(a.action)) return no('Use pause, resume, reset or close.'); const r = await p.cmd(a.action); return r.ok ? ok('Done: ' + a.action + '.') : no(r.msg); } });
     /* emu_test: the whole "does it run" loop in one call with nothing to install: play, scripted input, screenshots, verdict.
        script = "start@60,a@120,right+a@200" (button[+button]@frame; held 8 frames). Reports per screenshot colours and % changed. */
-    T.register({ id: 'emu_test', permission: 'command', output: 'a verdict on whether the game drew and responded to input', about: 'Play the last build (or the ROM already open) in the built-in player, press buttons on a script, take a screenshot after each step and say whether the game drew, changed and responded. script is "start@60,a@120,right+a@200": buttons joined by + then @ the frame to press at. Nothing to install.', args: { source: 'last_build or loaded', script: 'e.g. start@60,a@120', frames: 'total frames to run, default 600' },
+    T.register({ id: 'emu_test', permission: 'command', output: 'a verdict on whether the game drew and responded to input', about: 'Play the last build (or the ROM already open) in the built-in player, press buttons on a script, take a screenshot after each step and say whether the game drew, changed and responded. script is "start@60,a@120,right+a@200": buttons joined by + then @ the frame to press at; on a Nintendo DS game "tap(128,96)@60" touches the bottom screen (x 0-255, y 0-191). Nothing to install.', args: { source: 'last_build or loaded', script: 'e.g. start@60,a@120', frames: 'total frames to run, default 600' },
         fn: async a => {
             const p = P(); if (!p) return need(); try { await p.play(a.source || 'last_build'); } catch (e) { return no(e.message); }
-            const steps = String(a.script || (p.system && p.system() === 'n64' ? 'start@700,start@1000,a@1200' : 'start@60,a@180,start@300')).split(',').map(x => x.trim()).filter(Boolean).map(x => { const m = x.split('@'); return { btns: m[0].split('+').filter(Boolean), at: +m[1] || 0 }; }).sort((u, v) => u.at - v.at);
+            const steps = String(a.script || (p.system && p.system() === 'n64' ? 'start@700,start@1000,a@1200' : 'start@60,a@180,start@300')).split(/,(?![^()]*\))/).map(x => x.trim()).filter(Boolean).map(x => { const m = x.split('@'), tp = /^tap\((\d+),\s*(\d+)\)$/.exec(m[0]); return tp ? { tap: [+tp[1], +tp[2]], btns: [], at: +m[1] || 0 } : { btns: m[0].split('+').filter(Boolean), at: +m[1] || 0 }; }).sort((u, v) => u.at - v.at);
             const total = Math.min(3600, +a.frames || (p.system && p.system() === 'n64' ? 1500 : 600)), out = []; let t = 0, firstDraw = null;
             const shot = async label => { const r = await p.cmd('shot'); if (!r.ok) return; const an = await p.analyze(r.dataUrl); out.push(Object.assign({ label, frame: t }, an)); };
             const boot = p.system && p.system() === 'n64' ? 600 : 30; /* N64 ROMs hold a long boot logo */
             await p.cmd('wait', { frames: boot }); t = boot; await shot('boot');
             for (const st of steps) {
                 if (st.at > t) { await p.cmd('wait', { frames: Math.min(st.at, total) - t }); t = Math.min(st.at, total); }
-                for (const b of st.btns) await p.cmd('hold', { btn: b, on: true }); await p.cmd('wait', { frames: 8 }); for (const b of st.btns) await p.cmd('hold', { btn: b, on: false }); t += 8;
-                await p.cmd('wait', { frames: 40 }); t += 40; await shot(st.btns.join('+') + '@' + st.at);
+                if (st.tap) await p.cmd('tap', { x: st.tap[0], y: st.tap[1], frames: 8 }); else { for (const b of st.btns) await p.cmd('hold', { btn: b, on: true }); await p.cmd('wait', { frames: 8 }); for (const b of st.btns) await p.cmd('hold', { btn: b, on: false }); } t += 8;
+                await p.cmd('wait', { frames: 40 }); t += 40; await shot((st.tap ? 'tap(' + st.tap.join(',') + ')' : st.btns.join('+')) + '@' + st.at);
             }
             if (t < total) { await p.cmd('wait', { frames: total - t }); t = total; await shot('end'); }
             const drew = out.some(o => o.colours > 6), changed = out.some(o => o.changed != null && o.changed > 0.02), blank = out.every(o => o.colours <= 2);

@@ -2,6 +2,12 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (morning, 3) — Claude — WP-3.2 export + record, WP-3.3 Run/Test, WP-3.1 closed
+Files changed: `ds/kit/nrmaker.js` (block, build, record, SUPPORTED), `ds/editor/editor_maker.js` (export, Run, Run + test it), `ds/editor/build_editor.py` (maker2d ROM embedded as `ds_maker2d`), `ds/launcher/emu/player.js` (tap command, desmume touch pointer, frame-based waits), `ds/kit/nrplayertools.js` (emu_test tap), tests `maker_export_e2e.py`, `maker_run_e2e.py`.
+Done: WP-3.1, WP-3.2, WP-3.3. Found and fixed: the built-in player never delivered DS touch (core pointer was relative), so every DS game that needs the touch screen was stuck on its menu in the studio.
+Tests: maker_export_e2e 11/11 (exported ROM plays the studio level and runs the studio rule in DeSmuME), maker_run_e2e 5/5 (needs `NR_PORT=8791 node ds/launcher/server.js`), maker_tab_e2e 13/13, test_maker 13/13. Emulator only, no hardware; picture-level checks in the Run + test bot.
+Next task: WP-3.4 beginner script; WP-3.5 is yours (hardware run on the RG DS Plus in DraStic).
+
 ## 2026-12-08 (morning, 2) — Claude — WP-2.4 Maker levels tab, WP-3.1 level reader
 Files changed: new `ds/kit/nrmaker.js`, `ds/editor/editor_maker.js`, `ds/tests/{test_maker.js,maker_layout_check.c,maker_tab_e2e.py,maker_levels_e2e.py}`; `nrtemplates.js` (template `somari_maker`), `nrscope.js`, `nrfit.js`, `editor.js`, `build_editor.py`; `engine/maker2d/source/main.c` (`load_levels`) and rebuilt `nr_maker2d.nds`; test counts 47 to 48 in test_fit and test_builder.
 Done: WP-2.4 (studio levels are the engine's own Slot; byte layout verified against the C struct). WP-3.1 in progress: the ROM loads MKLV and plays a studio level in DeSmuME (emulator only). 

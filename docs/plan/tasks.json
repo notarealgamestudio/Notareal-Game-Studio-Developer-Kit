@@ -368,10 +368,10 @@
     "WP-2.4",
     "WP-2.6"
    ],
-   "status": "doing",
+   "status": "done",
    "owner": "claude",
    "updated": "2026-12-08",
-   "notes": "maker2d reads MKLV (levels) and LOGC (logic) from NRGDATA1; maker_levels_e2e 4/4 in DeSmuME and logic_rom_e2e 4/4. MKH9 hero art reader already existed. Still to do: studio export path wires the sections (WP-3.2) and a combined levels+logic+hero bot."
+   "notes": "maker2d reads MKLV (levels) and LOGC (logic) from NRGDATA1, MKH9 hero art already read; an exported ROM with a studio level and a studio rule runs both in DeSmuME (maker_export_e2e 11/11). Emulator only."
   },
   {
    "id": "WP-3.2",
@@ -388,10 +388,10 @@
    "depends": [
     "WP-3.1"
    ],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
+   "status": "done",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "makerExport: build -> patchROM -> NRVerify -> section check -> build record (hashes, studio version, sections, levels, verify result) + NRBuild log; rules the ROM cannot run block the export. maker_export_e2e 11/11."
   },
   {
    "id": "WP-3.3",
@@ -407,10 +407,10 @@
    "depends": [
     "WP-3.2"
    ],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
+   "status": "done",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "Maker tab Run and Run + test buttons; built-in player gained DS touch (tap command, desmume pointer type touch, frame-based timing) which was broken for every DS game; emu_test accepts tap(x,y)@frame. maker_run_e2e 5/5 (picture-level checks only)."
   },
   {
    "id": "WP-3.4",

@@ -54,5 +54,38 @@
         for (let c = 1; c < L.len; c++) { const a = top(c - 1), b = top(c); if (b >= M.LH) { gap++; if (gap === 5) bad.push('gap wider than 4 tiles near column ' + (c - 4)); } else { gap = 0; if (a < M.LH && a - b > 2 && L.t[b][c] !== tid('ONEWAY')) bad.push('step higher than 2 tiles at column ' + c); } }
         return bad;
     };
+
+    /* ---- export (WP-3.2): the NRGDATA1 block the Somari Maker ROM reads, the logic check against what that ROM can run, and the build record ---- */
+    M.SUPPORTED = { triggers: ['level_start', 'enter_area', 'button', 'timer'], actions: ['sound', 'add_score', 'spawn', 'set_var', 'set_switch', 'give_item', 'delay'] };
+    const LG = () => { try { return root.NRLogic || (node ? require('./nrlogic.js') : null); } catch (e) { return null; } };
+    const BLOCK_MAGIC = [78, 82, 71, 68, 65, 84, 65, 49];
+    M.block = (secs, capacity) => {
+        const n = secs.length, hdr = 20 + 12 * n; let off = (hdr + 15) & ~15; const offs = [];
+        for (const s of secs) { offs.push(off); off = (off + s.data.length + 15) & ~15; }
+        const out = new Uint8Array(off), v = new DataView(out.buffer); out.set(BLOCK_MAGIC, 0); v.setUint32(8, capacity || 65536, true); v.setUint32(12, off, true); v.setUint32(16, n, true);
+        secs.forEach((s, i) => { for (let k = 0; k < 4; k++) out[20 + 12 * i + k] = s.id.charCodeAt(k); v.setUint32(24 + 12 * i, offs[i], true); v.setUint32(28 + 12 * i, s.data.length, true); out.set(s.data, offs[i]); });
+        return out;
+    };
+    /* what would go into the ROM: {ok, errors, warnings, sections:[{id,data}], block, notes} - never throws */
+    M.build = P => {
+        const r = { ok: false, errors: [], warnings: [], sections: [], block: null, notes: [] }, m = P && P.maker;
+        if (!m || !m.levels || !m.levels.length) { r.errors.push('This project has no Somari Maker levels. Open the Maker levels tab and paint one.'); return r; }
+        try { r.sections.push({ id: 'MKLV', data: M.section(m.levels) }); } catch (e) { r.errors.push(e.message); }
+        m.levels.forEach((L, i) => { const v = M.validate(L); v.warnings.forEach(w2 => r.warnings.push('Level ' + (i + 1) + ': ' + w2)); if (!v.errors.length) M.playable(L).forEach(w2 => r.warnings.push('Level ' + (i + 1) + ' (' + L.name + '): ' + w2)); });
+        const Lg = LG();
+        if (Lg && P.logic && P.logic.rules && P.logic.rules.length) {
+            const v = Lg.validate(P, M.SUPPORTED); v.errors.forEach(e => r.errors.push('Logic: ' + e)); (v.blocked || []).forEach(b => r.errors.push('Logic: ' + b + ' Remove or change that rule, or the ROM would silently skip it.')); (v.warnings || []).forEach(w2 => r.warnings.push('Logic: ' + w2));
+            if (!v.errors.length && !(v.blocked || []).length) { const b = Lg.compile(P); if (b.length > 2048) r.errors.push('Logic is ' + b.length + ' bytes; the ROM keeps up to 2048.'); else { r.sections.push({ id: 'LOGC', data: b }); r.notes.push(P.logic.rules.length + ' logic rule(s) packed'); } }
+        }
+        if (r.errors.length) return r;
+        r.block = M.block(r.sections); r.ok = true; r.notes.unshift(m.levels.length + ' level(s) packed'); return r;
+    };
+    /* the build record kept with an export: what went in, the tools and hashes that make it reproducible, and what the post-build check said */
+    M.record = (P, o) => ({
+        game: (P && P.meta && P.meta.title) || 'Somari Maker game', target: 'Nintendo DS (maker2d engine)', at: o.at || new Date().toISOString(), output: o.output, outputSha256: o.outputSha256, outputBytes: o.outputBytes,
+        engine: { id: 'ds_maker2d', romSha256: o.engineSha256, built: 'BlocksDS (devkitARM-free libnds), engine/maker2d' }, studio: { version: o.studioVersion || 'unknown', page: o.studioBuild || 'unknown', sourceHash: o.sourceHash || 'unknown' },
+        sections: (o.sections || []).map(s => ({ id: s.id, bytes: s.data.length })), levels: ((P.maker && P.maker.levels) || []).map(L => ({ name: L.name, len: L.len, world: M.THEMES[L.theme], style: M.STYLES[L.style] })),
+        verify: o.verify || null, warnings: o.warnings || [], tested: 'Not run on hardware. Engine reading of these sections is covered by emulator bots (maker_levels_e2e, logic_rom_e2e).'
+    });
     if (node) module.exports = M; else root.NRMaker = M;
 })(typeof window !== 'undefined' ? window : globalThis);

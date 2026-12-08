@@ -42,9 +42,55 @@ function makerTab(main) {
         el('button', { class: 'alt mini', onclick: () => { const v = M.validate(L); if (v.errors.length) return notify('Cannot export: ' + v.errors[0]); download(L.name.replace(/\W+/g, '_') + '.nrl', M.toNrl(L), 'application/octet-stream'); } }, '⬇ Save this level (.nrl)'),
         el('label', { class: 'mini alt', style: 'cursor:pointer' }, '⬆ Open a level (.nrl) ', el('input', { type: 'file', accept: '.nrl', style: 'display:none', onchange: async e => { try { const f = e.target.files[0]; m.levels[MKS.cur] = M.fromNrl(new Uint8Array(await f.arrayBuffer())); touch(); renderAll(); notify('Opened ' + f.name); } catch (er) { notify('Could not open it: ' + er.message); } } })),
         el('button', { class: 'alt mini', onclick: () => { makerFill(L, 'ground'); touch(); redraw(); } }, 'Flatten ground'), el('button', { class: 'alt mini', onclick: () => { for (let r = 0; r < M.LH; r++) for (let c = 0; c < M.LW; c++) { L.t[r][c] = 0; L.o[r][c] = 0; } makerFill(L, 'ground'); L.t[9][3] = M.TILES.indexOf('START'); L.t[9][L.len - 6] = M.TILES.indexOf('GOAL'); touch(); redraw(); } }, 'Clear level'));
+    const exp = el('div', { class: 'pane', style: 'margin-top:8px' }, el('h3', {}, 'Export'), el('p', { class: 'hint' }, 'Packs every level here (and your Logic rules, if the ROM can run them) into the Somari Maker Nintendo DS ROM, checks the result and writes a build record.'),
+        el('div', { class: 'row wrap' }, el('button', { class: 'go', onclick: () => exportMakerRom(false) }, '⬇ Export Nintendo DS ROM (.nds)'), el('button', { class: 'alt mini', onclick: () => exportMakerRom(true) }, 'Check only (no file)'), el('button', { class: 'go', 'data-maker-run': '1', onclick: () => makerRunTest(false) }, '▶ Run in the emulator'), el('button', { class: 'alt', 'data-maker-bot': '1', onclick: () => makerRunTest(true) }, '🤖 Run + test it')),
+        el('pre', { id: 'maker-test-out', style: 'background:#0f0d16;border-radius:8px;padding:8px;min-height:30px;font-size:12px;white-space:pre-wrap;margin-top:6px' }, emuAvailable() ? 'Run starts the exported game in the built-in player. Run + test it also taps through the menus, starts your first level and checks the picture at every step.' : 'The built-in player needs the desktop program; this plain file cannot serve it. Export the ROM and open it in DeSmuME or melonDS.'));
     box.append(el('h2', {}, '🧱 Maker levels'), el('p', { class: 'hint' }, 'Click or drag to paint, right-click to erase. These levels use the Nintendo DS Somari Maker engine\'s own level format, so they match the in-game editor. Up to ' + M.NSLOT + ' levels go in the ROM\'s build slots. Each level needs one start (S) and a goal (G).'),
-        tabs, props, el('h3', {}, 'Tiles'), pal, el('h3', {}, 'Enemies'), opal, wrap, el('div', { class: 'row' }, el('button', { class: 'go mini', onclick: () => { redraw(); } }, '✔ Check level')), checkOut, files);
+        tabs, props, el('h3', {}, 'Tiles'), pal, el('h3', {}, 'Enemies'), opal, wrap, el('div', { class: 'row' }, el('button', { class: 'go mini', onclick: () => { redraw(); } }, '✔ Check level')), checkOut, files, exp);
     main.append(box); redraw();
 }
 function makerFill(L, what) { const T = NRMaker; for (let c = 0; c < L.len; c++) { L.t[10][c] = 1; L.t[11][c] = 1; } }
 function makerCheckText(L) { const v = NRMaker.validate(L), bad = v.errors.length ? [] : NRMaker.playable(L), lines = []; v.errors.forEach(e => lines.push('✗ ' + e)); v.warnings.forEach(e => lines.push('! ' + e)); bad.forEach(e => lines.push('! ' + e)); if (!lines.length) lines.push('✓ Looks playable: one start, a goal, no gap or step too big to cross.'); return lines.join('\n'); }
+
+async function makerSha(bytes) { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)); return Array.from(h, b => b.toString(16).padStart(2, '0')).join(''); }
+/* WP-3.2: the whole export in one function so the tab, Joy and the tests share it: build -> patch the engine ROM -> post-build check -> record. Returns {ok, rom, record, errors, warnings, name} */
+async function makerExport(P0) {
+    const R = { ok: false, errors: [], warnings: [] }, b = NRMaker.build(P0); R.warnings = b.warnings.slice();
+    if (!b.ok) { R.errors = b.errors; return R; }
+    const engine = await gunzipB64(ROMS.ds_maker2d), out = NRKit.patchROM(engine, b.block), v = NRVerify.rom(out.rom, { file: 'game.nds' });
+    const ids = (NRVerify.nrg(out.rom).sections || []).map(s => s.id), want = b.sections.map(s => s.id), miss = want.filter(i => ids.indexOf(i) < 0);
+    if (miss.length) R.errors.push('The finished ROM is missing section(s) ' + miss.join(', ') + '.');
+    if (!v.ok) v.errors.forEach(e => R.errors.push(e));
+    const name = ((P0.meta && P0.meta.title) || 'somari_maker').replace(/\W+/g, '_') + '.nds';
+    R.record = NRMaker.record(P0, { output: name, outputSha256: await makerSha(out.rom), outputBytes: out.rom.length, engineSha256: await makerSha(engine), studioVersion: typeof NR_VERSION !== 'undefined' ? NR_VERSION : '', studioBuild: typeof NR_BUILD !== 'undefined' ? NR_BUILD : '', sourceHash: typeof NR_SRC_HASH !== 'undefined' ? NR_SRC_HASH : '', sections: b.sections, verify: { ok: v.ok, brief: NRVerify.brief(v), errors: v.errors, warnings: v.warnings }, warnings: b.warnings });
+    R.rom = out.rom; R.name = name; R.ok = !R.errors.length;
+    if (typeof NRBuild !== 'undefined') NRBuild.log(P0, { kit: 'ds_maker2d', ok: R.ok, output: name, sha256: R.record.outputSha256, note: b.notes.join('; ') });
+    return R;
+}
+async function exportMakerRom(checkOnly) {
+    try {
+        const R = await makerExport(P); dirty = true;
+        if (!R.ok) return notify('Not exported: ' + R.errors.join(' '));
+        if (checkOnly) return notify('Ready to export. ' + R.record.verify.brief + (R.warnings.length ? ' Warnings: ' + R.warnings.join(' ') : ''));
+        await download(R.name, R.rom, 'application/octet-stream'); await download(R.name.replace(/\.nds$/, '') + '.buildrecord.json', new TextEncoder().encode(JSON.stringify(R.record, null, 2)), 'application/json');
+        notify('Saved ' + R.name + ' (' + R.rom.length + ' bytes) and its build record. ' + R.record.verify.brief + (R.warnings.length ? ' Warnings: ' + R.warnings.join(' ') : '') + ' Not tested on hardware yet.');
+    } catch (e) { notify('Could not build the DS ROM: ' + e.message); }
+}
+
+/* WP-3.3: export, boot the result in the built-in player and (optionally) drive it like a player. The checks are what a screenshot can show: the screen drew, and it changed after each tap or button. It reads no game memory,
+   so it proves the game responds, not that a score is right (tests/maker_export_e2e.py does that in DeSmuME). */
+async function makerRunTest(bot) {
+    const out = document.getElementById('maker-test-out'), say = t => { if (out) out.textContent = t; };
+    try {
+        say('Exporting…'); const R = await makerExport(P); dirty = true; if (!R.ok) return say('Not run: ' + R.errors.join(' '));
+        lastBuild = { bytes: R.rom, name: R.name, platform: 'nds' }; if (!emuAvailable()) return say('Exported, but the built-in player needs the desktop program. Save the ROM with Export and open it in DeSmuME or melonDS.');
+        say('Starting the player…'); await emuOpen(R.rom, R.name, 'nds'); if (!bot) return say('Running ' + R.name + '. ' + R.record.verify.brief);
+        const log = [], step = async (label, act, wantChange) => { await act(); await NR_PLAYER.cmd('wait', { frames: 45 }); const r = await NR_PLAYER.cmd('shot'), an = r.ok ? await NR_PLAYER.analyze(r.dataUrl) : { colours: 0, changed: null }; const ok = an.colours > 6 && (!wantChange || (an.changed != null && an.changed > 0.02)); log.push((ok ? '✓ ' : '✗ ') + label + ' (' + an.colours + ' colours' + (an.changed == null ? '' : ', ' + Math.round(an.changed * 100) + '% changed') + ')'); say(log.join('\n')); return ok; };
+        const tap = (x, y) => () => NR_PLAYER.cmd('tap', { x, y, frames: 8 }), press = b => () => NR_PLAYER.cmd('press', { btn: b, frames: 8 });
+        await NR_PLAYER.cmd('wait', { frames: 120 }); let good = await step('title screen drew', async () => { }, false);
+        good = (await step('touch leaves the title (menu)', tap(128, 96), true)) && good; good = (await step('Build levels opens your level list', tap(128, 30), true)) && good;
+        good = (await step('A starts your first level', press('a'), true)) && good;
+        good = (await step('holding right runs the hero', async () => { await NR_PLAYER.cmd('hold', { btn: 'right', on: true }); await NR_PLAYER.cmd('wait', { frames: 90 }); await NR_PLAYER.cmd('hold', { btn: 'right', on: false }); }, true)) && good;
+        say((good ? 'PASS' : 'FAIL') + ': ' + R.name + ' started and responded to input.\n' + log.join('\n') + '\nThis checks the picture only; it is not a hardware test.'); return good;
+    } catch (e) { say('Could not run it: ' + e.message); return false; }
+}

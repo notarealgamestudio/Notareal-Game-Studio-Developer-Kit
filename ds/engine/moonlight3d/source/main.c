@@ -128,8 +128,10 @@ static void music_tick(void)
     }
 }
 // ---------------------------------------------------------------- save
-static int save_write(void) { if (!saveOk || !savePath[0]) return 0; FILE *f = fopen(savePath, "wb"); if (!f) return 0; sv.px = (int16_t)((loc ? ret_x : px) * 8); sv.pz = (int16_t)((loc ? ret_z : pz) * 8); int ok = fwrite(&sv, sizeof sv, 1, f) == 1; fclose(f); return ok; }
-static int save_read(void) { if (!saveOk || !savePath[0]) return 0; FILE *f = fopen(savePath, "rb"); if (!f) return 0; static MhSave t; int ok = fread(&t, sizeof t, 1, f) == 1; fclose(f); if (!ok || !save_valid(&t)) return 0; sv = t; px = sv.px / 8.0f; pz = sv.pz / 8.0f; return 1; }
+typedef struct { uint8_t x, z, state, crop, age, watered; } AFPlot; static AFPlot afp[160]; static int nafp;
+#define AFP_MAGIC 0x31504641u   /* 'AFP1': the big-field plots follow the save record */
+static int save_write(void) { if (!saveOk || !savePath[0]) return 0; FILE *f = fopen(savePath, "wb"); if (!f) return 0; sv.px = (int16_t)((loc ? ret_x : px) * 8); sv.pz = (int16_t)((loc ? ret_z : pz) * 8); int ok = fwrite(&sv, sizeof sv, 1, f) == 1; if (ok) { uint32_t hd2[2] = { AFP_MAGIC, (uint32_t)nafp }; ok = fwrite(hd2, sizeof hd2, 1, f) == 1 && (nafp == 0 || fwrite(afp, sizeof afp[0], (size_t)nafp, f) == (size_t)nafp); } fclose(f); return ok; }
+static int save_read(void) { if (!saveOk || !savePath[0]) return 0; FILE *f = fopen(savePath, "rb"); if (!f) return 0; static MhSave t; int ok = fread(&t, sizeof t, 1, f) == 1; uint32_t hd2[2]; nafp = 0; if (ok && fread(hd2, sizeof hd2, 1, f) == 1 && hd2[0] == AFP_MAGIC && hd2[1] <= 160 && fread(afp, sizeof afp[0], hd2[1], f) == hd2[1]) nafp = (int)hd2[1]; fclose(f); if (!ok || !save_valid(&t)) { nafp = 0; return 0; } sv = t; px = sv.px / 8.0f; pz = sv.pz / 8.0f; return 1; }
 static void save_path(int argc, char **argv) { savePath[0] = 0; if (argc < 1 || !argv[0] || strlen(argv[0]) < 4 || strlen(argv[0]) > 250) return; strcpy(savePath, argv[0]); char *dot = strrchr(savePath, '.'); if (dot) strcpy(dot, ".sav"); else strcat(savePath, ".sav"); }
 
 // ---------------------------------------------------------------- guinea pigs
@@ -257,7 +259,6 @@ static int forage_pick(void)
     return 0;
 }
 // farming on the SNES FARM area: tilled squares, seeds, watering, growth and harvest on the big 64x48 field (kept in RAM; the 8x6 home field is what the save holds)
-typedef struct { uint8_t x, z, state, crop, age, watered; } AFPlot; static AFPlot afp[160]; static int nafp;
 static AFPlot *afp_at(int cx, int cz) { for (int i = 0; i < nafp; i++) if (afp[i].x == cx && afp[i].z == cz) return &afp[i]; return 0; }
 static void afp_newday(void) { for (int i = 0; i < nafp; i++) { AFPlot *p = &afp[i]; if (p->state == P_PLANTED && p->watered && p->age < MH_CROPS[p->crop].days) p->age++; p->watered = 0; } }
 static int afp_ripe(const AFPlot *p) { return p->state == P_PLANTED && p->age >= MH_CROPS[p->crop].days; }

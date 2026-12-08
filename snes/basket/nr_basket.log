@@ -27,7 +27,7 @@ Assembling ... main.ps
 [97m816opt[0m: optimization pass 3: 
 [97m816opt[0m: 0 optimizations performed
 [97m816opt[0m: 104 optimizations performed in total
-[97m816opt[0m: processed in 3327ms
+[97m816opt[0m: processed in 2885ms
 Doing obj files from asm ...
 /home/claude/tc/snes/pvsneslib/devkitsnes/bin/wla-65816 -d -s -x -o src/main.obj src/main.asm
 Doing obj files from asm ...

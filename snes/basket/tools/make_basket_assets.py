@@ -18,12 +18,14 @@ def T(fn):
     t = [[0] * 8 for _ in range(8)]
     fn(t); return t
 def fill(c): return lambda t: [t[y].__setitem__(x, c) for y in range(8) for x in range(8)]
-def wood(a, b):
+def wood(a, b, joint=3):
+    # plank floor: dark seam on the bottom row, a staggered end joint, mid-tone grain flecks
     def f(t):
         for y in range(8):
             for x in range(8): t[y][x] = a
         for x in range(8): t[7][x] = b
-        t[3][2] = b; t[4][5] = b
+        for y in range(7): t[y][joint] = b
+        t[2][6 if joint < 4 else 1] = 8; t[4][1 if joint < 4 else 5] = 8; t[5][5 if joint < 4 else 2] = 8
     return f
 def hl(t):
     wood(1, 2)(t)
@@ -37,19 +39,29 @@ def corner(h0, h1, v0, v1):
         for x in range(h0, h1): t[3][x] = 3; t[4][x] = 3
         for y in range(v0, v1): t[y][3] = 3; t[y][4] = 3
     return f
-def crowd(a, b):
+def crowd(skin, shirt, hair=14):
+    # a seated fan: hair, face, shoulders in a team-coloured shirt on the dark stand wall
     def f(t):
         fill(4)(t)
-        for y in (1, 5):
-            for x in (1, 5): t[y][x] = a; t[y][x + 1] = a; t[y + 1][x] = b
+        for x in range(2, 6): t[1][x] = hair
+        for y in (2, 3):
+            for x in range(2, 6): t[y][x] = skin
+        for y in range(4, 8):
+            for x in range(1, 7): t[y][x] = shirt
+        t[2][3] = 4; t[2][5 - 1 + 1] = skin
     return f
-tiles = [T(fill(4)), T(wood(1, 2)), T(wood(2, 1)), T(hl), T(vl), T(corner(3, 8, 3, 8)), T(corner(0, 5, 3, 8)), T(corner(3, 8, 0, 5)), T(corner(0, 5, 0, 5)), T(crowd(5, 6)), T(crowd(6, 5)), T(corner(0, 8, 3, 8)), T(corner(0, 8, 0, 5))]
-NT = len(tiles); (WALL, WA, WB, HL, VL, TL, TR, BL, BR, CA, CB, TD, TU) = range(NT)
+def adboard(t):
+    fill(14)(t)
+    for x in range(8): t[1][x] = 15; t[6][x] = 15
+    for x in (2, 3, 5): t[3][x] = 3; t[4][x] = 3
+tiles = [T(fill(4)), T(wood(1, 2, 3)), T(wood(1, 2, 7)), T(hl), T(vl), T(corner(3, 8, 3, 8)), T(corner(0, 5, 3, 8)), T(corner(3, 8, 0, 5)), T(corner(0, 5, 0, 5)), T(crowd(9, 5)), T(crowd(10, 6)), T(corner(0, 8, 3, 8)), T(corner(0, 8, 0, 5)), T(crowd(11, 12)), T(crowd(9, 13)), T(adboard)]
+NT = len(tiles); (WALL, WA, WB, HL, VL, TL, TR, BL, BR, CA, CB, TD, TU, CC, CD, AD) = range(NT)
 bg = bytearray()
 for t in tiles: bg += tile4([v for row in t for v in row], 0, 0, 8)
 MAPW = 32; M = [[WALL] * MAPW for _ in range(32)]
-for y in range(2, 12):
-    for x in range(MAPW): M[y][x] = CA if (x + y) & 1 else CB
+for y in range(5, 11):
+    for x in range(MAPW): M[y][x] = (CA, CB, CC, CD)[((x * 7 + y * 3 + (x >> 2)) & 3)]
+for x in range(MAPW): M[11][x] = AD
 for y in range(12, 28):
     for x in range(MAPW): M[y][x] = WA if (x + y) & 1 else WB
 X0, X1, Y0, Y1 = 1, 30, 12, 26
@@ -67,7 +79,7 @@ for (xa, xb, inside) in ((X0, X0 + 6, 1), (X1 - 6, X1, -1)):       # the paint b
 bgmap = bytearray()
 for row in M:
     for t in row: bgmap += bytes([t & 255, 0])
-bgpal = [rgb(0, 0, 0), rgb(200, 144, 90), rgb(176, 120, 72), rgb(240, 240, 240), rgb(43, 51, 80), rgb(120, 70, 110), rgb(70, 90, 150), rgb(150, 150, 160)] + [0] * 8
+bgpal = [rgb(0, 0, 0), rgb(200, 144, 90), rgb(176, 120, 72), rgb(240, 240, 240), rgb(43, 51, 80), rgb(120, 70, 110), rgb(70, 90, 150), rgb(150, 150, 160), rgb(168, 108, 64), rgb(226, 178, 140), rgb(150, 100, 70), rgb(200, 60, 60), rgb(70, 160, 90), rgb(230, 190, 60), rgb(30, 34, 52), rgb(190, 40, 50)]
 open('build/bg_tiles.bin', 'wb').write(bg); open('build/bg_map.bin', 'wb').write(bgmap)
 open('build/bg_pal.bin', 'wb').write(b''.join(v.to_bytes(2, 'little') for v in bgpal))
 # ---------------- sprites: 16x16 frames on a 128x32 sheet (8 per row). colours: 1 skin 2 jersey 3 jersey dark 4 shorts 5 shoe/black 6 hair 7 white 8 ball 9 ball line 10 yellow 11 rim red 12 shadow 13 grey

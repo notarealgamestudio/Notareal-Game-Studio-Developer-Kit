@@ -27,5 +27,9 @@
   "3D engine is not a depth-sorted renderer for large scenes; keep the polygon count down",
   "bottom screen is touch: HUD and menus belong there"
  ],
- "generated_from": "ds/kit/nrfit.js CONSOLES and ds/kit/nrmini.js CON at creation; this file is now the source (tools/gen_platforms.js writes kit/nrplatforms.js from it)"
+ "generated_from": "ds/kit/nrfit.js CONSOLES and ds/kit/nrmini.js CON at creation; this file is now the source (tools/gen_platforms.js writes kit/nrplatforms.js from it)",
+ "rom_limits": [
+  131072,
+  268435456
+ ]
 }

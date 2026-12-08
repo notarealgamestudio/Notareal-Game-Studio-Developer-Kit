@@ -35,10 +35,9 @@
     const hex = n => '0x' + (n >>> 0).toString(16).toUpperCase();
     const kb = n => n >= 1048576 ? Math.round(n / 1048576 * 10) / 10 + ' MB' : Math.round(n / 1024 * 10) / 10 + ' KB';
 
-    V.LIMITS = {
-        nds: [128 << 10, 256 << 20], n64: [1 << 20, 64 << 20], snes: [32 << 10, 8 << 20],
-        gba: [32 << 10, 32 << 20], gb: [32 << 10, 8 << 20], gbc: [32 << 10, 8 << 20], nes: [16 << 10, 4 << 20], psx: [2 << 10, 128 << 20]
-    };
+    /* [smallest, largest] plausible ROM size per console: the numbers live in kit/platforms/*.json (rom_limits); the table below is only the fallback when the profiles are not loaded */
+    const PLAT = dep('./nrplatforms.js', 'NRPlatforms'), FALLBACK = { nds: [128 << 10, 256 << 20], n64: [1 << 20, 64 << 20], snes: [32 << 10, 8 << 20], gba: [32 << 10, 32 << 20], gb: [32 << 10, 8 << 20], gbc: [32 << 10, 8 << 20], nes: [16 << 10, 4 << 20], psx: [2 << 10, 128 << 20] };
+    V.LIMITS = {}; Object.keys(FALLBACK).forEach(k => { const p = PLAT && PLAT.get(k === 'nds' ? 'ds' : k); V.LIMITS[k] = p && p.rom_limits ? p.rom_limits : FALLBACK[k]; });
     const nameOf = (L, p) => (L && L.PLATFORMS && L.PLATFORMS[p]) || (p === 'unknown' ? 'Unknown' : p);
 
     /* ------------------------------------------------------------------ detection: NRLab's, one entry point */

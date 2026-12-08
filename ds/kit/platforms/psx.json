@@ -43,5 +43,9 @@
   "ship as .bin + .cue pair opened by the .cue, never a bare PS-EXE",
   "no floating point unit: fixed-point maths"
  ],
- "generated_from": "ds/kit/nrfit.js CONSOLES and ds/kit/nrmini.js CON at creation; this file is now the source (tools/gen_platforms.js writes kit/nrplatforms.js from it)"
+ "generated_from": "ds/kit/nrfit.js CONSOLES and ds/kit/nrmini.js CON at creation; this file is now the source (tools/gen_platforms.js writes kit/nrplatforms.js from it)",
+ "rom_limits": [
+  2048,
+  134217728
+ ]
 }

@@ -44,5 +44,9 @@
   "7 BG palettes for levels, slot 1 is the title",
   "8 bytes per palette (4 x RGB15)"
  ],
- "generated_from": "ds/kit/nrfit.js CONSOLES and ds/kit/nrmini.js CON at creation; this file is now the source (tools/gen_platforms.js writes kit/nrplatforms.js from it)"
+ "generated_from": "ds/kit/nrfit.js CONSOLES and ds/kit/nrmini.js CON at creation; this file is now the source (tools/gen_platforms.js writes kit/nrplatforms.js from it)",
+ "rom_limits": [
+  32768,
+  8388608
+ ]
 }

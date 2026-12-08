@@ -217,7 +217,7 @@
       "status": "doing",
       "owner": "claude",
       "updated": "2026-12-08",
-      "notes": "ds/kit/platforms/*.json are the source; tools/gen_platforms.js writes kit/nrplatforms.js; nrfit.CONSOLES now reads it. nrmini.js M.CON still keeps its own copy, checked equal by test_platforms.js. nrlimits.js holds gameplay clamps, not platform limits, so it is unchanged. Remaining: nrverify.js still has its own numbers; nrmini.js M.CON keeps a copy (test checks equal)."
+      "notes": "ds/kit/platforms/*.json are the source; tools/gen_platforms.js writes kit/nrplatforms.js; nrfit.CONSOLES now reads it. nrmini.js M.CON still keeps its own copy, checked equal by test_platforms.js. nrlimits.js holds gameplay clamps, not platform limits, so it is unchanged. nrverify.js ROM size limits now read rom_limits from the profiles (fallback table kept for when profiles are not loaded). Remaining: nrmini.js M.CON keeps a copy (test checks equal)."
     },
     {
       "id": "WP-1.7",

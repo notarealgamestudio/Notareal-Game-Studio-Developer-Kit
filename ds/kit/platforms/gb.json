@@ -43,5 +43,9 @@
   "4 fixed grey shades: use ordered Bayer dither (Joy note dmg-ordered-dither-fixed-greys)",
   "VRAM writable only in vblank"
  ],
- "generated_from": "ds/kit/nrfit.js CONSOLES and ds/kit/nrmini.js CON at creation; this file is now the source (tools/gen_platforms.js writes kit/nrplatforms.js from it)"
+ "generated_from": "ds/kit/nrfit.js CONSOLES and ds/kit/nrmini.js CON at creation; this file is now the source (tools/gen_platforms.js writes kit/nrplatforms.js from it)",
+ "rom_limits": [
+  32768,
+  8388608
+ ]
 }

@@ -44,5 +44,9 @@
   "attribute table is 1 byte per 32x32 px: 4 palettes, 2 bits per 16x16 metatile (Joy note nes-attribute-per-tile-palettes)",
   "8 sprites per scanline"
  ],
- "generated_from": "ds/kit/nrfit.js CONSOLES and ds/kit/nrmini.js CON at creation; this file is now the source (tools/gen_platforms.js writes kit/nrplatforms.js from it)"
+ "generated_from": "ds/kit/nrfit.js CONSOLES and ds/kit/nrmini.js CON at creation; this file is now the source (tools/gen_platforms.js writes kit/nrplatforms.js from it)",
+ "rom_limits": [
+  16384,
+  4194304
+ ]
 }

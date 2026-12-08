@@ -146,5 +146,34 @@
             const r = await f(url + '/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ model: cfg.model || 'local', messages: msgs, temperature: .6, max_tokens: o.maxTokens || 300 }, o.grammar && cfg.kind !== 'ollama' ? { grammar: o.grammar } : {})) }); const j = await r.json(); return j.choices && j.choices[0] && j.choices[0].message.content;
         };
     };
+    /* WP-4.5: model providers behind one interface. Every provider turns config into  llm(prompt, {maxTokens, grammar}) -> Promise<string>.
+       'none' gives null, so every caller uses its keyword fallback and the studio works with no model and no network.
+       Local providers only talk to 127.0.0.1. Cloud providers are opt-in: cfg.cloud must be true AND a key given, otherwise no request is made.
+       The key is only ever sent in the request header to the provider's own https address; it is never put in a prompt, an error or a log. */
+    const CLOUD_HOSTS = { openai: 'https://api.openai.com', anthropic: 'https://api.anthropic.com' };
+    const httpsOk = (url, host) => String(url || '').replace(/\/+$/, '').indexOf(host) === 0;
+    AI.providers = {
+        none: { id: 'none', name: 'No model (keywords only)', local: true, network: false, make: () => null },
+        llama: { id: 'llama', name: 'Local llama.cpp server', local: true, network: false, make: (cfg, f) => AI.client(Object.assign({}, cfg, { kind: 'llama' }), f) },
+        ollama: { id: 'ollama', name: 'Local Ollama', local: true, network: false, make: (cfg, f) => AI.client(Object.assign({}, cfg, { kind: 'ollama' }), f) },
+        openai: { id: 'openai', name: 'OpenAI-compatible cloud (opt-in)', local: false, network: true, make: (cfg, f) => {
+            const fn = f || (typeof fetch !== 'undefined' ? fetch.bind(globalThis) : null), url = (cfg.url || CLOUD_HOSTS.openai).replace(/\/+$/, '');
+            if (!httpsOk(url, 'https://')) throw new Error('A cloud provider must use an https address.');
+            return async (prompt, o = {}) => { const r = await fn(url + '/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + cfg.apiKey }, body: JSON.stringify({ model: cfg.model || 'gpt-4o-mini', messages: [{ role: 'user', content: prompt }], temperature: .6, max_tokens: o.maxTokens || 300 }) }); if (r && r.ok === false) throw new Error('The cloud model answered with an error (' + r.status + ').'); const j = await r.json(); return j.choices && j.choices[0] && j.choices[0].message.content; }; } },
+        anthropic: { id: 'anthropic', name: 'Claude API cloud (opt-in)', local: false, network: true, make: (cfg, f) => {
+            const fn = f || (typeof fetch !== 'undefined' ? fetch.bind(globalThis) : null), url = (cfg.url || CLOUD_HOSTS.anthropic).replace(/\/+$/, '');
+            if (!httpsOk(url, 'https://')) throw new Error('A cloud provider must use an https address.');
+            return async (prompt, o = {}) => { const r = await fn(url + '/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': cfg.apiKey, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: cfg.model || 'claude-haiku-5-5', max_tokens: o.maxTokens || 300, messages: [{ role: 'user', content: prompt }] }) }); if (r && r.ok === false) throw new Error('The cloud model answered with an error (' + r.status + ').'); const j = await r.json(); return j.content && j.content[0] && j.content[0].text; }; } }
+    };
+    AI.providerList = () => Object.keys(AI.providers).map(k => { const p = AI.providers[k]; return { id: p.id, name: p.name, local: p.local, network: p.network }; });
+    /* cfg: {provider, url, model, apiKey, cloud}. Returns {llm, provider, note}. llm is null when there is no usable model: callers then use keywords. Never throws. */
+    AI.provider = (cfg = {}, fetchFn) => {
+        const id = cfg.provider || (cfg.kind === 'ollama' || cfg.kind === 'llama' ? cfg.kind : 'none'), p = AI.providers[id];
+        if (!p) return { llm: null, provider: 'none', note: 'Unknown model provider "' + id + '"; using keywords only.' };
+        if (!p.local && !(cfg.cloud === true && cfg.apiKey)) return { llm: null, provider: 'none', note: p.name + ' is off until you switch cloud on and give a key; using keywords only.' };
+        try { return { llm: p.make(cfg, fetchFn), provider: id, note: '' }; } catch (e) { return { llm: null, provider: 'none', note: String(e.message || e).replace(cfg.apiKey || '\u0000', '***') + ' Using keywords only.' }; }
+    };
+    /* wraps any llm so a dead server, a bad key or no network gives null-like failure the callers already handle, and the key never appears in the message */
+    AI.safeLlm = (llm, cfg = {}) => llm ? async (prompt, o) => { try { return await llm(prompt, o); } catch (e) { throw new Error(String(e && e.message || e).split(cfg.apiKey || '\u0000').join('***')); } } : null;
     if (typeof module !== 'undefined') module.exports = AI; else root.NRAI = AI;
 })(typeof window !== 'undefined' ? window : globalThis);

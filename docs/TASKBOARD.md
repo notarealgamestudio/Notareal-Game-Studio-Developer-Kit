@@ -2,9 +2,9 @@
 
 Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
 
-**42 work packages:** 24 done, 5 in progress, 0 blocked, 13 to do.
+**42 work packages:** 25 done, 5 in progress, 0 blocked, 12 to do.
 
-**Ready to start now:** WP-3.5 (owner), WP-4.5 (either), WP-5.2 (either), WP-5.3 (either), WP-5.5 (either), WP-5.6 (either), WP-6.1 (either), WP-6.4 (freebuff), WP-6.5 (freebuff)
+**Ready to start now:** WP-3.5 (owner), WP-5.2 (either), WP-5.3 (either), WP-5.5 (either), WP-5.6 (either), WP-6.1 (either), WP-6.4 (freebuff), WP-6.5 (freebuff)
 
 ## Phase 0 - baseline and contracts
 
@@ -58,7 +58,7 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 | WP-4.2 | Tool permissions + audit log | done (2026-12-08) | claude | claude | WP-4.1 | destructive/external tools ask first; every call logged — nrtools.js: T.CLASS (read/edit/destructive/external), T.run asks via ctx.confirm for destructive and external, logs every call to P.nr.audit (300 kept); studio asks with a confirm box; log shown under the checklist. Without a confirm hook (tests, CLI) the tool runs and is logged "no prompt available". Test test_permissions.js. |
 | WP-4.3 | Checkpoint before broad edits + change summary | done (2026-12-08) | claude | either | WP-4.2 | a broad Joy edit can be undone in one step — nrtools.js: checkpoint (last 5, in memory) before destructive and broad tools, audit entry lists changed top-level parts, T.undo and tool undo_last_change. Test test_permissions.js (21). |
 | WP-4.4 | Joy benchmark scores | done (2026-12-08) | claude | freebuff | WP-4.2 | benchmark runs in the test suite — tests/joy_eval.json scenarios + E.benchmark; ds/tests/test_joy_benchmark.js 11/11 (correct agent 100%, each bad agent caught). Stand-in agents only; no live model scored. |
-| WP-4.5 | Local + cloud model providers behind one interface | todo | - | either | WP-4.1 | core editing works with no network |
+| WP-4.5 | Local + cloud model providers behind one interface | done (2026-12-08) | claude | either | WP-4.1 | core editing works with no network — NRAI.provider/providers/safeLlm: none, llama, ollama, opt-in cloud openai/anthropic; tests/test_providers.js 24/24 incl. network-dead core. Studio now builds its model through it. No settings UI for cloud key yet; cloud untested against real services. |
 | WP-4.6 | Joy roles as tool sets | done (2026-12-08) | claude | claude | WP-4.2 | each role limits tools and gives instructions — kit/nrroles.js, role_set/role_list tools, enforced in T.run, prompt text; tests/test_roles.js 26/26. Default no role = no limits. |
 | WP-4.7 | Joy reads the shared plan and session log | done (2026-12-08) | claude | either | WP-4.2 | Joy lists the next open work package and the last session report — plan_status tool + nrplanread.js, routing in nrjoy; test_planread.js 17/17. |
 

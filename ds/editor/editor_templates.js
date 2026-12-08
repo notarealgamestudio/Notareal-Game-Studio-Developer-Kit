@@ -251,7 +251,8 @@ function aiClient() {
     if (c.kind === 'bundled') { if (!DESK.ok) return null; const inner = NRAI.client({ kind: 'llama', url: 'http://127.0.0.1:18080' }, (u, o) => deskCall('/api/ai', { url: u, body: JSON.parse(o.body) }).then(j => ({ json: async () => j })));
         return async (p, o) => { if (!TPL.aiReady) { const r = await deskCall('/api/ai/start', {}); if (!r.ok) throw new Error(r.msg); TPL.aiReady = 1; } return inner(p, o); }; }
     const via = DESK.ok ? ((u, o) => deskCall('/api/ai', { url: u, body: JSON.parse(o.body) }).then(j => ({ json: async () => j }))) : null;
-    return NRAI.client({ kind: c.kind, url: c.url || undefined, model: c.model || undefined }, via || undefined);
+    const pr = NRAI.provider({ provider: c.kind, url: c.url || undefined, model: c.model || undefined, apiKey: c.apiKey, cloud: c.cloud === true }, c.kind === 'llama' || c.kind === 'ollama' ? (via || undefined) : undefined);
+    return NRAI.safeLlm(pr.llm, { apiKey: c.apiKey });
 }
 function builderTab(main) {
     const box = el('div', { class: 'pane' }), ta = el('textarea', { rows: 3, style: 'width:100%', placeholder: 'Describe your game: "a haunted castle platformer with 4 levels called Boo Hall", "a kart race through the desert", "a farm game", "a wrestling game"...' }),

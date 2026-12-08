@@ -536,10 +536,10 @@
       "depends": [
         "WP-4.1"
       ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "NRAI.provider/providers/safeLlm: none, llama, ollama, opt-in cloud openai/anthropic; tests/test_providers.js 24/24 incl. network-dead core. Studio now builds its model through it. No settings UI for cloud key yet; cloud untested against real services."
     },
     {
       "id": "WP-4.6",

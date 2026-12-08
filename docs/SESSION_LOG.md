@@ -2,6 +2,12 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (midday, 3) — Claude — WP-4.5 model providers, Somari inspiration note
+Files changed: `ds/kit/nrai.js` (providers, provider, safeLlm), `ds/editor/editor_templates.js` (uses provider), `ds/tests/test_providers.js`, `ds/kit/nrknowledge.js`, `ds/docs/plans/11_SOMARI_MAKER.md`.
+Done: one interface for no model, local llama/Ollama and opt-in cloud; plan/make/art work with no model and a dead network (24/24). Cloud was tested with a fake fetch only, and there is no settings screen for a cloud key yet.
+Owner's Somari reference (archive item) could not be read here (needs JavaScript); recorded the Sonic-speed side from public write-ups in plan 11. Not built.
+Next task: WP-5.2.
+
 ## 2026-12-08 (midday, 2) — Claude — WP-4.6 Joy roles
 Files changed: `ds/kit/nrroles.js` (new), `ds/kit/nrtools.js` (role check in T.run, role text in T.PROMPT), `ds/kit/nrkitai.js` (role_set, role_list), `ds/tests/test_roles.js`, `ds/docs/plans/10_JOY.md`, `ds/kit/nrknowledge.js`, `ds/editor/build_editor.py`.
 Done: seven roles limit edit tools and carry instructions; reading is never blocked; default is no role so Joy is not hampered (26/26).

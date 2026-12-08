@@ -42,3 +42,10 @@ Status of each point: TODO until it has been built, checked in DeSmuME with scre
 
 ## Order of work
 Points 1-4 come first because they fix every game. Then 5-6 and 12-13, which carry most of the look and feel. Then 7-11, 14-18, 19-20, 21-24. Each step is checked with screenshots and `tools/makerbot.py`, gets a Joy entry, and is pushed.
+
+
+## Inspiration besides Mario Maker (owner, 2026-12-08)
+Owner pointed to the Internet Archive item `somari_202508` as the other inspiration. The page itself needs JavaScript and could not be read here, so this is from public write-ups of Somari
+(Hummer Team, 1994 unlicensed NES port of Sonic the Hedgehog with Mario as the hero): Sonic-style speed and momentum, slopes and loops, springs, rings, Green Hill style zones, with Mario's look.
+So "Somari Maker" is Mario Maker's make-and-play editor plus Somari's speed-platforming feel. Maker2d today has Mario-style physics only; a momentum/slope/spring/ring mode is not built yet
+(candidate follow-up work package, needs the owner's list of what in the archive build he wants).

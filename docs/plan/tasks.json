@@ -97,10 +97,10 @@
    "depends": [
     "WP-0.2"
    ],
-   "status": "blocked",
+   "status": "done",
    "owner": "claude",
    "updated": "2026-12-08",
-   "notes": "Proposal in docs/adr/0006-vertical-slice.md; waiting for the owner to choose the engine."
+   "notes": "Provisional: option 1 (maker2d) chosen so Phase 3 is not stuck; the owner can reverse it. See ADR 0006."
   },
   {
    "id": "WP-1.1",
@@ -349,10 +349,10 @@
     "WP-2.5",
     "WP-0.5"
    ],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
+   "status": "done",
+   "owner": "claude",
+   "updated": "2026-12-08",
+   "notes": "nrlogic.h matches JS reference on 200 random scripts; maker2d ROM bot proves level_start, timer and button rules (ds/tests/logic_rom_e2e.py 4/4). Supported actions: play_sound, add_score, spawn, set_var, set_switch, give_item, delay. Emulator only, no hardware."
   },
   {
    "id": "WP-3.1",

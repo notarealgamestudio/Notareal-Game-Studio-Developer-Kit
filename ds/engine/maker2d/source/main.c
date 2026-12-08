@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <fat.h>
 #include "nrg.h"
+#include "../../common/nrlogic.h"
 #include "font_bin.h"
 #include "art_bin.h"
 #include "pal_bin.h"
@@ -109,6 +110,31 @@ static void load_mkhr(void)
     }
 }
 
+// ---- visual logic (WP-2.6): the studio's rules arrive as section 'LOGC' (kit/nrlogic.js); engine/common/nrlogic.h runs them.
+// Supported actions here: play_sound, add_score (adds coins), spawn (a walker at a tile), set_var / set_switch / give_item (kept inside the interpreter for conditions), delay.
+static u8 lgbuf[2048]; static int lg_on = 0, lg_ptx = -9, lg_pty = -9;
+static void lg_effect(int kind, int a, int b, int c)
+{
+    switch (kind)
+    {   case 4: switch (a & 7) { case 0: sfx_coin(); break; case 1: sfx_jump(); break; case 2: sfx_power(); break; case 3: sfx_goal(); break; case 4: sfx_spring(); break; case 5: sfx_shoot(); break; case 6: sfx_bump(); break; default: sfx_stomp(); } break;
+        case 10: P.coins += a; sfx_coin(); break;
+        case 9: if (b >= 0 && b < LW && c >= 0 && c < LH) spawn(E_WALK, b * 16 + 1, c * 16 + 2, 14, 14); break;
+        default: break; }
+}
+static void load_logic(void)
+{
+    const NrgHeader *h = (const NrgHeader *)nr_gamedata; lg_on = 0;
+    if (memcmp(h->magic, "NRGDATA1", 8) || h->used == 0 || h->count > 32) return;
+    for (u32 i = 0; i < h->count; i++) if (!memcmp(h->sec[i].id, "LOGC", 4) && h->sec[i].size >= 2 && h->sec[i].size <= sizeof lgbuf) { memcpy(lgbuf, nr_gamedata + h->sec[i].off, h->sec[i].size); lg_on = 1; return; }
+}
+static void logic_begin(void) { if (!lg_on) return; lg_on = lg_init(lgbuf, lg_effect) ? 1 : 0; lg_ptx = lg_pty = -9; if (lg_on) lg_fire(LG_LEVEL_START, 0, 0, 0, 0); }
+static void logic_step(u32 kd)
+{
+    if (!lg_on) return; lg_tick();
+    { int tx = (P.b.x >> FXS) / 16, ty = (P.b.y >> FXS) / 16; if (tx != lg_ptx || ty != lg_pty) { lg_ptx = tx; lg_pty = ty; lg_fire(LG_ENTER_AREA, tx, ty, 0, 0); } }
+    if (kd & KEY_A) lg_fire(LG_BUTTON, 0, 0, 0, 0); if (kd & KEY_B) lg_fire(LG_BUTTON, 1, 0, 0, 0); if (kd & KEY_X) lg_fire(LG_BUTTON, 2, 0, 0, 0); if (kd & KEY_Y) lg_fire(LG_BUTTON, 3, 0, 0, 0);
+}
+
 // ---- level helpers
 static void new_level(Slot *s, int theme)
 {
@@ -122,7 +148,7 @@ static int here_c = -1;
 static void begin_play(const Slot *s, int ctx, int from_col)
 {
     memcpy(pt, s->t, sizeof pt); memcpy(po, s->o, sizeof po); ptheme = s->theme; phero = hero_sel; plen = s->len; pscroll = s->scroll; ptimer = s->timer; cp_set = 0; trail_n = 0; tcount = 0; deaths = 0; ch_last_deaths = 0;
-    spawn_level(); play_ctx = ctx; mode = M_PLAY; reveal = 0; pmsg_t = 0; frm = 0; last_hit_t = 0;
+    spawn_level(); play_ctx = ctx; mode = M_PLAY; reveal = 0; pmsg_t = 0; frm = 0; last_hit_t = 0; logic_begin();
     if (from_col >= 0)   // instant play from the editor camera: stand on the first floor below the top in that column
     {
         int c = from_col < plen ? from_col : plen - 1, r = 0; for (; r < LH - 1; r++) if (!solid_t(pt[r][c]) && solid_t(pt[r + 1][c])) break;
@@ -650,7 +676,7 @@ static void play_end(int cleared)
 static void play_update(int steps)
 {
     if ((kd_ & KEY_SELECT) || (pdown && hit(70, 120, 116, 30, tx_, ty_))) { play_end(0); if (play_ctx == C_CHAL) { ch_over = 0; } return; }
-    for (int i = 0; i < steps && mode == M_PLAY && !play_clear; i++) { world_update(kh_, i == 0 ? kd_ : 0); tcount++; }
+    for (int i = 0; i < steps && mode == M_PLAY && !play_clear; i++) { world_update(kh_, i == 0 ? kd_ : 0); tcount++; logic_step(i == 0 ? kd_ : 0); }
     mus_set(bosses > 0 && boss_total > 0 && P.b.x > 0 ? (abs(((en[0].b.x >> FXS)) - (P.b.x >> FXS)) < 400 ? 7 : ptheme) : ptheme);
     if (play_ctx == C_CHAL && deaths != ch_last_deaths) { ch_lives -= deaths - ch_last_deaths; ch_last_deaths = deaths; if (ch_lives <= 0) { ch_lives = 0; ch_over = 1; play_end(0); mode = M_CHAL; ch_over = 1; return; } }
     if (play_clear) play_end(1);
@@ -663,7 +689,7 @@ int main(int argc, char **argv)
     videoSetMode(MODE_5_2D); videoSetModeSub(MODE_5_2D); vramSetBankA(VRAM_A_MAIN_BG_0x06000000); vramSetBankB(VRAM_B_MAIN_BG_0x06020000); vramSetBankC(VRAM_C_SUB_BG);
     int b1 = bgInit(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0), b2 = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0); topv = bgGetGfxPtr(b1); botv = bgGetGfxPtr(b2); tbuf[0] = topv; tbuf[1] = (u16 *)0x06020000; irqSet(IRQ_VBLANK, vbl_isr); irqEnable(IRQ_VBLANK);
     for (int i = 0; i < 60; i++) { swiWaitForVBlank(); snd_input(); } snd_master(110);
-    save_path(argc, argv); saveok = savepath[0] && fatInitDefault(); load_mkhr(); load_all();
+    save_path(argc, argv); saveok = savepath[0] && fatInitDefault(); load_mkhr(); load_logic(); load_all();
     mode = M_TITLE; new_level(&W, 0); mus_on = music_on; mus_set(6);
     for (;;)
     {

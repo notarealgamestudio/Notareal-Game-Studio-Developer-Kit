@@ -1,6 +1,6 @@
 # ADR 0006: Vertical slice engine
 
-Status: proposed, **the owner decides** (WP-0.5). Nothing in Phase 3 starts before this is answered.
+Status: **accepted provisionally on 2026-12-08** (the owner asked why work was waiting; Claude proceeds with the recommendation). The owner can still switch to option 2; WP-2.4, 2.6 and 3.x would then be redone for that engine, and the studio side (level editor, logic compiler, export record) is reusable.
 
 **Options.**
 1. **2D side-scroller on DS, `maker2d` engine (Somari Maker).** Already has a level format (`Slot`), an in-ROM editor, user hero art in `NRGDATA1` (`MKH9`) and a regression bot (`ds/tools/makerbot.py`). The slice only adds the studio side. It is a stated 2D game, so it fits the rule that DS games are 3D unless stated.

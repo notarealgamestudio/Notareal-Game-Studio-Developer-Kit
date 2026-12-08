@@ -33,6 +33,7 @@ function checklistRender() {
         host.append(box);
         const au = (P.nr && P.nr.audit) || [], lg = el('details', { style: 'padding:6px 12px;background:#14102a;border-bottom:1px solid #3d3460;font-size:13px' }, el('summary', { style: 'cursor:pointer' }, '📜 What Joy and the tools did (' + au.length + ')'),
             el('div', { style: 'max-height:160px;overflow:auto;margin-top:6px' }, ...(au.length ? au.slice(-40).reverse().map(a => el('div', { style: 'opacity:.9' }, a.at.slice(11, 19) + ' · ' + a.tool + ' [' + a.class + '] ' + (a.ok ? '✓' : '✗') + ' ' + (a.msg || ''))) : [el('i', {}, 'Nothing yet.')])));
-        host.append(lg);
+        const ask = el('label', { style: 'display:block;margin-top:6px' }, (() => { const i = el('input', { type: 'checkbox', onchange: e => joyAskSet(e.target.checked) }); i.checked = joyAsk(); return i; })(), ' Ask me before Joy removes or replaces work, runs a program or goes online (Joy always keeps a copy to undo from, whatever this is set to)');
+        lg.append(ask); host.append(lg);
     }
 }

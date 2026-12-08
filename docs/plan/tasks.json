@@ -979,7 +979,9 @@
       "title": "Moonlight Holler DS: enter every building (interiors), full 1:1 port of the SNES title, no demo",
       "start_from": [
         "ds/engine/moonlight3d",
-        "docs/GAME_UPGRADE_PLAN.md"
+        "docs/GAME_UPGRADE_PLAN.md",
+        "snes/games/super_moonlight_holler/src/world.c",
+        "snes/games/super_moonlight_holler/src/town.c"
       ],
       "deliverable": "all buildings enterable, whole map and story",
       "done_when": "walk through every door in DeSmuME; no door returns you outside; parity list checked",
@@ -988,7 +990,7 @@
       "status": "doing",
       "owner": "claude",
       "updated": "2026-12-08",
-      "notes": "Farmhouse and barn now have real interiors (walk in, walk out, bed sleeps, hay pile). Still a farm-sized world: the rest of the SNES map and story need the SNES data (owner task). Music (original pastoral loop) and sound effects added; the old blip used a channel the ARM7 ignores. Store and bank now have interiors too (shopkeeper/teller, counter opens shop/bank; walked in and out in DeSmuME)."
+      "notes": "Farmhouse and barn now have real interiors (walk in, walk out, bed sleeps, hay pile). Still a farm-sized world: the rest of the SNES map and story need the SNES data (owner task). Music (original pastoral loop) and sound effects added; the old blip used a channel the ARM7 ignores. Store and bank now have interiors too (shopkeeper/teller, counter opens shop/bank; walked in and out in DeSmuME). UNBLOCKED 2026-12-08: the owner uploaded the SNES source (working_source_v1_to_v2, 65816 + C) and it is now in snes/games/super_moonlight_holler/ with its two plan documents. Port from world.c/town.c/farm.c/mine.c/fish.c/npc.c."
     },
     {
       "id": "WP-7.10",

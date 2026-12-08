@@ -136,6 +136,65 @@ node ds/tests/test_wrestling64.js
 CI runs both. The match core is deliberately separate from rendering so the rules can be tested without an
 N64 emulator.
 
+### Frame time: measuring it on a PC
+
+The renderer is a CPU rasteriser, so "the frame rate is low" needs numbers, not guesses. `ds/tests/wr64_frame_bench.c`
+compiles the real front end (`source/main.c`, included directly so the same static draw code is timed) against a
+stub libdragon (`ds/tests/host/libdragon.h`) and plays a CPU-vs-CPU match, timing the simulation, the scene,
+the HUD, the 16-bit to 32-bit present and the audio mixer separately:
+
+```bash
+cc -std=gnu99 -O2 -I ds/tests/host -I ds/engine/wrestling64/source -I n64 -Dmain=wr64_real_main \
+   ds/tests/wr64_frame_bench.c ds/engine/wrestling64/source/match.c ds/engine/wrestling64/source/fig.c \
+   ds/engine/wrestling64/source/assets.c ds/engine/wrestling64/source/nrg_data.c -lm -o /tmp/wr64_frame_bench
+WR64_STAGES=1 /tmp/wr64_frame_bench 240 0    # 240 frames, match type 0 (singles); 4 = four-way
+```
+
+It prints a per-stage breakdown, the cost of a frame that re-projects the arena versus a frame that replays the
+cached backdrop, the frame-work counters (`wr64_stat_rebuild`, `wr64_stat_crowd`, `wr64_stat_passes`,
+`wr64_stat_bytes` in `main.c`), and checks that the simulation still gets 60 ticks a second at 16, 33 and 50 ms
+frames. Read the numbers as **x86 ratios and counts of work**, never as N64 milliseconds: there is no RDRAM, no
+cached/uncached split and no display in the host build.
+
+`ds/tests/wr64_shot.c` renders one match frame to a PPM the same way, so an arena, crowd-lighting, figure-detail
+or HUD change can be looked at without an emulator (build it against an older source tree to get a before/after
+pair).
+
+### The frame rate work (2026-12-08)
+
+Measured with the two files above (x86, same machine, before = the source at HEAD before this work):
+
+| Stage (240 frames, singles) | before | after |
+|---|---|---|
+| scene, whole frame | 0.252 ms | 0.221 ms |
+| scene, a frame that re-projects the arena (43 of 240) | 0.619 ms | 0.556 ms |
+| scene, a cached frame (197 of 240) | 0.172 ms | 0.148 ms |
+| stands/stage (`draw_arena_static`) | 0.158 ms | 0.150 ms |
+| ring, mat and apron | 0.189 ms | 0.154 ms |
+| wrestlers (2 figures) | 0.120 ms | 0.088 ms |
+| crowd sprites (`draw_fans`) | 0.022 ms | 0.014 ms |
+
+Four-way match, wrestlers: 0.273 ms -> 0.205 ms for four figures.
+
+What changed:
+
+- **The match runs at its intended speed at any frame rate.** The loop called `wr_step` once per *drawn* frame,
+  so at 20 fps the match itself ran at one third speed and reversal windows were impossible to hit. `sim_ticks()`
+  accumulates real time and hands the core the 60 Hz ticks the frame owes (max 4, so a stall cannot fast-forward),
+  with edge presses only on the first tick. The core still counts in ticks; no rule changed.
+- **Unlit textured fills.** The stands, apron, mat and crowd are drawn at fixed light levels, so their textures are
+  pre-shaded once (at load) and the rasteriser's new unlit path skips the per-pixel light multiply; the tron and the
+  wrestlers keep their lit path, so the picture is unchanged (verified by rendering the same frame before and after).
+- **Cheaper crowd billboards**: 16.16 texture stepping instead of a divide per pixel.
+- **Figure level of detail** (`fig_detail` in `fig.c`, set from how tall the figure projects): 8-sided limbs and the
+  painted face instead of the face/shirt textures below 62 px, 6-sided and flat-shaded below 34 px. The select and
+  create screens are close-ups and stay at full detail; `ds/tests/fig_sheet.c` defaults to full detail.
+- **Counters and a benchmark** so the next change can be measured instead of guessed.
+
+Not verified: the rebuilt ROM is not in this repository's hands (no MIPS/libdragon toolchain here), so the device
+frame rate is unknown; the numbers above are a PC's. The arena still re-projects every time the camera crosses a
+1/8 m grid cell (43 of 240 frames in the benchmark) - that remains the most expensive frame and is the next target.
+
 ## Limits (honest)
 
 - **Not booted on an N64 emulator here.** The ROM compiles, links, has a valid header and contains the

@@ -8,6 +8,11 @@ ck(((o[0x7FDE] | o[0x7FDF] << 8) ^ (o[0x7FDC] | o[0x7FDD] << 8)) === 0xFFFF, 'ch
 const rgb15 = (r, g, b) => (r >> 3) | ((g >> 3) << 5) | ((b >> 3) << 10), grass = S.patchKart(new Uint8Array(rom), { design: { grass: [10, 220, 30] } }).rom;
 ck((grass[0x2FDF0 + 64] | grass[0x2FDF0 + 65] << 8) === rgb15(10, 220, 30), 'grass colour from the track designer is written');
 ck((grass[0x2FDF0 + 66] | grass[0x2FDF0 + 67] << 8) !== rgb15(10, 220, 30), 'the second grass shade is derived, not duplicated');
+const itm = S.patchKart(new Uint8Array(rom), { items: { boost: 60, shield: 120, mine: 8, grass: 3 } }).rom;
+ck(itm[0x8028] === 60 && itm[0x8029] === 120 && itm[0x802A] === 8 && itm[0x802B] === 3, 'item tunables (burst, shield, mine seconds, grass drag) written');
+const itm2 = S.patchKart(new Uint8Array(rom), { items: { boost: 999, shield: 1, mine: 99, grass: 9 } }).rom;
+ck(itm2[0x8028] === 120 && itm2[0x8029] === 60 && itm2[0x802A] === 30 && itm2[0x802B] === 3, 'item tunables are clamped to the engine limits');
+ck(String.fromCharCode(...itm.subarray(0x8040, 0x8047)) === 'NRGLYT1', 'the item tunables leave the circuit layout table alone');
 const lim = S.patchKart(new Uint8Array(rom), { laps: 99, cc: 9, rivals: 40, skill: -5 }).rom;
 ck(lim[0x8008] === 9 && lim[0x8009] === 3 && lim[0x800A] === 5 && lim[0x800B] === 1, 'values are clamped to the engine limits');
 let threw = false; try { S.patchKart(new Uint8Array(1 << 18), {}); } catch (e) { threw = true; } ck(threw, 'refuses a non-kart ROM');

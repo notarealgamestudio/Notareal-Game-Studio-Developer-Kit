@@ -87,12 +87,34 @@ int main(int argc, char **argv)
 
     /* ---- the players are people: hair, head, jersey, shorts, shoes in one column ---- */
     int x = (int)pl[3].x, y = (int)pl[3].y;
-    check(distinct_in_col(x, y - 24, y + 2) >= 4, "a player is drawn with more than one colour");
-    check(first_row_with(x - 3, y - 24, y + 2, SKINC) == y - 20, "the head sits above the shoulders");
-    check(at(x - 3, y - 22) == HAIRC, "the player has hair");
+    check(distinct_in_col(x, y - 25, y + 2) >= 5, "a player is drawn with more than one colour");
+    check(first_row_with(x - 3, y - 27, y + 2, SKINC) == y - 23, "the head sits above the shoulders");
+    check(at(x - 3, y - 24) == HAIRC, "the player has hair above the face");
     check(at(x, y - 12) == colB || at(x, y - 12) == colA, "the player has a jersey");
     check(at(x - 2, y - 6) == colB || at(x - 2, y - 6) == colA, "the player has shorts");
-    check(first_row_with(x - 3, y - 4, y + 2, RGB15(30, 30, 34) | BIT(15)) > 0, "the player has shoes on the floor");
+    check(first_row_with(x - 3, y - 4, y + 2, SHOEC) > 0, "the player has shoes on the floor");
+    check(at(x - 3, y - 3) == SKINC && at(x + 2, y - 3) == SKINC && at(x, y - 3) != SKINC,
+          "two separate legs, not one block");
+    check(at(x - 2, y - 22) == OUTLC && at(x + 2, y - 22) == OUTLC, "the face has eyes");
+    check(at(x - 4, y - 18) == OUTLC, "the jersey is out-lined instead of a flat box");
+    check(at(x, y - 14) == TRIMC, "the jersey has a trim stripe");
+    check(at((int)pl[0].x - 5, TOP + 28) == TRIMC, "your man has a marker under his feet");
+
+    /* ---- the clock: a game is measured in seconds, not frames (the frame-count bug made the whole
+     * game last 1.5 seconds, the shot clock expire every 0.4 s and overtime repeat for ever) ---- */
+    reset();
+    check(shot == 24 * 60 && tsec == CLOCK_START, "the clocks start in frames so their seconds are real seconds");
+    for (int i = 0; i < 60; i++) update();
+    check(tsec == CLOCK_START - 1, "sixty frames of play are one second off the game clock");
+    check(shot > 24 * 60 - 70 && shot <= 24 * 60, "the shot clock ticks down once a frame");
+    int frames = 0;
+    while (!phase && frames < 60 * 600) { update(); frames++; }
+    check(phase, "a game reaches its end instead of running for ever");
+    check(frames > 240, "a game lasts more than a frame and a half");
+    check(ctl == 0 || ctl == 1, "you always steer one of your own two players");
+    check(ball.x >= 10 && ball.x <= W - 10 && ball.y >= TOP + 6 && ball.y <= TOP + FLOOR_H - 6 && ball.z >= 0,
+          "the ball stays on the court");
+    check(score[0] + score[1] > 0, "the squads put the ball in the basket");
 
     printf(fails ? "%d FAILED\n" : "ALL OK\n", fails);
     return fails ? 1 : 0;

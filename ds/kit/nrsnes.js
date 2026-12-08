@@ -380,6 +380,10 @@ S.patchKart = (rom, cfg) => {
     out[0x800A] = Math.max(1, Math.min(5, Math.round(c.rivals || 3))); out[0x800B] = Math.max(1, Math.min(3, Math.round(c.skill || 2)));
     const title = String(c.title || 'NOTAREAL KART').toUpperCase().replace(/[^ -_]/g, '').slice(0, 23);
     out.fill(0, 0x8010, 0x8028); for (let i = 0; i < title.length; i++) out[0x8010 + i] = title.charCodeAt(i);
+    /* item tunables at 0x8028..0x802B: burst steps, shield steps, mine seconds, grass drag. The engine's own defaults are
+       the same numbers, so a ROM patched without them plays exactly as before. */
+    const itm = c.items || {}, put1 = (at, v, lo2, hi, d) => { out[at] = Math.max(lo2, Math.min(hi, Math.round(v == null || isNaN(+v) ? d : +v))); };
+    put1(0x8028, itm.boost, 8, 120, 38); put1(0x8029, itm.shield, 60, 255, 210); put1(0x802A, itm.mine, 3, 30, 15); put1(0x802B, itm.grass, 1, 3, 1);
     if (c.circuit) {
         /* a drawn circuit: the ROM carries its own layout table (NRGLYT1 at 0x8040: count, then address(3)+size(2) for tiles, map, palette, surface, waypoints) */
         const Kt = (typeof module !== 'undefined') ? require('./nrkarttrack.js') : root.NRKartTrack; if (!Kt) throw new Error('The circuit maker is not loaded');

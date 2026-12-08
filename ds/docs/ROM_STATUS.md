@@ -5,6 +5,13 @@
 > from the DS game settings tab, so no DS template refuses for lack of an exporter. `tests/test_docs.js` recomputes the
 > counts in section B and fails when this file disagrees with the templates.
 
+> Updated 2026-12-08 (Freebuff, owner bug report): the two SNES ROMs were **rebuilt here** with PVSnesLib 4.8.0 —
+> `snes/basket/nr_basket.sfc` (hoops on both baselines, players redrawn, md5 `9198cba0013729d51b47972123d4d2a1`) and
+> `snes/kart/nr_kart.sfc` (ordered-checkpoint laps, named items, Get Away Drivers style handling, md5
+> `3ff2a723afa487e7ee2b69c94dd32620`). The DS basketball `.nds` and both N64 wrestling/Bmac `.z64` files are **not**
+> rebuilt: this machine has no BlocksDS/ARM or mips64-elf toolchain, so those engines carry source fixes and host-test
+> proof only, and their committed binaries still behave as before.
+
 This is the honest list of what is a finished game and what is a placeholder. It exists because "built" was reported
 for ROMs that were bare engines or generic shells. Method: `tests/template_rom_build.py` (exports through the real editor)
 and `tests/template_rom_boot.py` (boots in the built-in player), screens read with tesseract and by eye.

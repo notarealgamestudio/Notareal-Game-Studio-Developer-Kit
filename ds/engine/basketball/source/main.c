@@ -1,6 +1,8 @@
 // NOTAREAL Game Studio - DS basketball engine (port of kit/nrarcade.js A.basketball).
 // 2-on-2 street basketball on the top screen: dribble, pass, shoot with a charge meter, turbo dunks,
 // steals and blocks, 24-second shot clock, 90-second game and overtime. First to 11 wins.
+// The game clock and the shot clock count SECONDS at 60 frames each, so the BKST section's clockStart and
+// shotClockLen are real seconds: a 90-second game lasts 90 seconds, not 90 frames.
 // Data: the optional "BKST" section of the NRGDATA1 block (title + two team names, colours); without it
 // the engine plays Street Hoops with its defaults, so a bare ROM is still a finished game.
 #include <nds.h>
@@ -82,17 +84,26 @@ static int clockStart = 90, shotClockLen = 24, winPts = 11;   /* the BKST sectio
 #define CLOCK_START clockStart
 #define SHOT_CLOCK shotClockLen
 #define WIN_SCORE winPts
+#define FPS 60                 /* one second of play: the clocks are in frames, the BKST data in seconds */
+#define OT_SECONDS 20          /* overtime length in seconds */
+#define SHOT_FRAMES 40         /* a shot is in the air for this many frames (two thirds of a second) */
 
 typedef struct { float x, y, vx, vy; int team, cool, charge, jump; } Pl;
-typedef struct { float x, y, z, vz, vx, vy; int holder, flight, pts, shooter, live; } Ball;
+/* flight: 0 = in someone's hands or loose on the floor, 1 = a shot that will rim out, 2 = a shot that is going in.
+ * A shot carries its own start and target so the arc can be drawn from the shooter to the rim. */
+typedef struct { float x, y, z, vz, vx, vy, sx, sy, tx, ty; int holder, flight, pts, shooter, live, f, poss; } Ball;
 
 static Pl pl[4];
 static Ball ball;
-static int score[2], tsec, clock, shot, phase /*0 play 1 won*/, winner, flavour;
+static int score[2], tsec, shot, phase /*0 play 1 won*/, winner, flavour;
+static int tframe;              /* frames since the last whole second */
+static int ctl;                 /* the team-mate you steer (0 or 1): the man with the ball, else the nearest */
 static u16 colA, colB, courtc, linec;
 static char title[25], nameA[13], nameB[13];
-static float rs = 7.0f;
-static float rndf(void) { rs = rs * 16807.0f; if (rs > 2147483647.0f) rs -= 2147483647.0f; return rs / 2147483647.0f; }
+/* Park-Miller in 32-bit integers: the old float version overflowed the float mantissa after three
+ * draws, so rndf() returned numbers far above 1 and no shot or steal could ever succeed. */
+static u32 rsi = 0x1D2B;
+static float rndf(void) { rsi = rsi * 1664525u + 1013904223u; return (float)(rsi >> 8) * (1.0f / 16777216.0f); }
 static int dist2(float ax, float ay, float bx, float by) { float dx = ax - bx, dy = ay - by; return (int)(dx * dx + dy * dy); }
 static void load(void)
 {
@@ -109,23 +120,33 @@ static void load(void)
     }
     title[24] = 0; nameA[12] = nameB[12] = 0;
 }
+/* kick-off spots: team 0 defends the left end and attacks the right hoop, team 1 the other way round,
+ * so nobody starts on the wrong half of the court */
+static void formation(int withBall)
+{
+    for (int i = 0; i < 4; i++) {
+        Pl *p = &pl[i]; int t = i >> 1, k = i & 1;
+        p->x = (float)(t ? 198 + k * 26 : 58 - k * 26);
+        p->y = (float)(HOOP_Y + (k ? 26 : -26));
+        p->vx = p->vy = 0; p->team = t; p->cool = p->charge = p->jump = 0;
+    }
+    memset(&ball, 0, sizeof ball);
+    ball.holder = withBall * 2; ball.live = 1;
+    ball.x = pl[ball.holder].x; ball.y = pl[ball.holder].y;
+}
 static void reset(void)
 {
-    memset(score, 0, sizeof score); tsec = clock = CLOCK_START; shot = SHOT_CLOCK; phase = 0; winner = 0; flavour = 0;
-    for (int i = 0; i < 4; i++) {
-        Pl *p = &pl[i]; int me = i & 1;
-        p->x = me ? 88 + i * 6 : 156 + i * 6; p->y = HOOP_Y + (i & 2 ? 34 : -34);
-        p->vx = p->vy = 0; p->team = i >> 1; p->cool = p->charge = p->jump = 0;
-    }
-    memset(&ball, 0, sizeof ball); ball.holder = 0; ball.x = pl[0].x; ball.y = pl[0].y; ball.live = 1;
+    memset(score, 0, sizeof score); tsec = CLOCK_START; shot = SHOT_CLOCK * FPS; tframe = 0;
+    phase = 0; winner = 0; flavour = 0; ctl = 0;
+    formation(0);
 }
 /* possession changes hands; the shot clock resets, like a rebound or a steal */
-static void turnover(int to, int why) { ball.holder = to * 2; ball.flight = 0; ball.live = 1; ball.x = pl[ball.holder].x; ball.y = pl[ball.holder].y; shot = SHOT_CLOCK; if (why) flavour = why; }
+static void turnover(int to, int why) { ball.holder = to * 2; ball.flight = 0; ball.live = 1; ball.z = 0; ball.vx = ball.vy = ball.vz = 0; ball.x = pl[ball.holder].x; ball.y = pl[ball.holder].y; shot = SHOT_CLOCK * FPS; if (why) flavour = why; }
 static void bucket(int pts, int by)
 {
-    int t = pl[by].team; score[t] += pts; shot = SHOT_CLOCK;
-    ball.flight = 0; ball.z = 0; ball.holder = (1 - t) * 2; /* the other team takes the ball in */
-    ball.x = pl[ball.holder].x = t == 0 ? 60 : 196; ball.y = pl[ball.holder].y = HOOP_Y;
+    int t = pl[by].team; score[t] += pts; flavour = pts >= 3 ? 9 : 8;
+    shot = SHOT_CLOCK * FPS;
+    formation(1 - t);                       /* the other team takes the ball in after a make */
     if (score[t] >= WIN_SCORE) { phase = 1; winner = t; }
 }
 static void shoot(int i, int charge, int dunk)
@@ -134,25 +155,27 @@ static void shoot(int i, int charge, int dunk)
     int d = 0; while (d * d < d2) d++;      /* the distance the shot is taken from */
     float pct = 1.05f - d / 220.0f; if (pct < 0.05f) pct = 0.05f;
     pct *= 0.45f + 0.55f * (charge / 45.0f);
-    ball.holder = -1; ball.live = 1; ball.flight = 1; ball.shooter = i; ball.pts = d > 118 ? 3 : 2;
+    ball.holder = -1; ball.live = 1; ball.shooter = i; ball.pts = d > 118 ? 3 : 2;
     if (dunk) { ball.pts = 2; pct = 0.85f; }
-    ball.x = p->x; ball.y = p->y; ball.z = 18.0f;
-    float dx = hoop - p->x, dy = HOOP_Y - p->y, len = 18.0f;
-    ball.vx = dx / len; ball.vy = dy / len; ball.vz = 1.4f;
-    if (rndf() < pct) ball.flight = 2;      /* 2 = this shot goes in; the arc is the same, so a block can still stop it */
-    else { ball.flight = 1; ball.vz = 1.1f + rndf() * 0.8f; ball.vx *= 0.9f; ball.vy *= 0.9f; }
+    ball.sx = p->x; ball.sy = p->y; ball.tx = (float)hoop; ball.ty = (float)HOOP_Y;
+    ball.x = p->x; ball.y = p->y; ball.z = 20.0f; ball.f = 0; ball.vx = ball.vy = ball.vz = 0;
+    ball.flight = rndf() < pct ? 2 : 1;     /* 2 = going in, 1 = it rims out; the arc is the same, so a block still stops it */
     flavour = dunk ? 3 : 0;
 }
 static void pickup(void)
 {
-    if (ball.flight > 0 && ball.z > 0) return;
+    if (ball.flight || ball.z > 14.0f) return;      /* in the air, or still up on the rim: nobody can grab it yet */
     int best = -1, bd = 1 << 20;
     for (int i = 0; i < 4; i++) { int d = dist2(pl[i].x, pl[i].y, ball.x, ball.y); if (d < bd) { bd = d; best = i; } }
-    if (best >= 0 && bd < 81 && pl[best].cool <= 0) { ball.holder = best; ball.flight = 0; ball.z = 0; shot = SHOT_CLOCK; if (flavour == 0) flavour = 0; }
+    if (best >= 0 && bd < 100 && pl[best].cool <= 0) {
+        int t = pl[best].team;
+        ball.holder = best; ball.flight = 0; ball.z = 0; ball.vx = ball.vy = ball.vz = 0;
+        if (t != ball.poss) { ball.poss = t; shot = SHOT_CLOCK * FPS; }   /* a change of hands resets the shot clock */
+    }
 }
 static void move_pl(int i, int l, int r, int u, int d, int turbo)
 {
-    Pl *p = &pl[i]; float sp = (turbo ? 2.1f : 1.35f) / 60.0f;
+    Pl *p = &pl[i]; float sp = turbo ? 2.35f : 1.5f;     /* pixels per frame: about 90 / 140 pixels a second */
     if (l) p->x -= sp;
     if (r) p->x += sp;
     if (u) p->y -= sp;
@@ -164,24 +187,31 @@ static void move_pl(int i, int l, int r, int u, int d, int turbo)
 }
 static void human(void)
 {
-    Pl *p = &pl[0];
-    move_pl(0, kh & KEY_LEFT, kh & KEY_RIGHT, kh & KEY_UP, kh & KEY_DOWN, kh & KEY_X);
-    if (ball.holder == 0) {
+    Pl *p = &pl[ctl];
+    int h = ball.holder;
+    move_pl(ctl, kh & KEY_LEFT, kh & KEY_RIGHT, kh & KEY_UP, kh & KEY_DOWN, kh & KEY_X);
+    if (h == ctl) {
         if (kh & KEY_A) { if (p->charge < 45) p->charge++; }
         else if (p->charge) {
-            int dunk = (kh & KEY_X) && dist2(p->x, p->y, HOOP_L, HOOP_Y) < 784 && p->charge > 12;
-            shoot(0, p->charge, dunk); p->charge = 0;
+            int hoop = p->team == 0 ? HOOP_L : HOOP_R;
+            int dunk = (kh & KEY_X) && dist2(p->x, p->y, hoop, HOOP_Y) < 784 && p->charge > 12;
+            shoot(ctl, p->charge, dunk); p->charge = 0;
         }
-        if (kd & KEY_B) { ball.holder = 1; ball.x = pl[1].x; ball.y = pl[1].y; flavour = 1; }         /* pass to the teammate */
+        if (kd & KEY_B) { int m = ctl ^ 1; ball.holder = m; ball.x = pl[m].x; ball.y = pl[m].y; ball.z = 0; flavour = 1; }  /* pass to the teammate */
     } else {
         p->charge = 0;
-        int near = -1;
-        for (int i = 2; i < 4; i++) if (ball.holder == i && dist2(p->x, p->y, pl[i].x, pl[i].y) < 121) near = i;
-        if (near >= 0 && (kd & KEY_B) && rndf() < 0.38f) { ball.holder = 0; ball.x = p->x; ball.y = p->y; flavour = 2; }
-        else if (near >= 0 && (kd & KEY_B)) flavour = 4;                                              /* the steal missed */
-        if (kd & KEY_A) p->jump = 10;
+        if (h >= 0 && pl[h].team != p->team) {                    /* defending: steal it */
+            if ((kd & KEY_B) && dist2(p->x, p->y, pl[h].x, pl[h].y) < 144) {
+                if (rndf() < 0.4f) { ball.holder = ctl; ball.x = p->x; ball.y = p->y; ball.z = 0; shot = SHOT_CLOCK * FPS; flavour = 2; }
+                else { p->cool = 12; flavour = 4; }                /* the steal missed */
+            }
+        } else if (h >= 0 && (kd & KEY_B)) {                       /* your team-mate has it: call for the ball */
+            ball.holder = ctl; ball.x = p->x; ball.y = p->y; ball.z = 0; flavour = 1;
+        } else if (h < 0 && (kd & KEY_B) && dist2(p->x, p->y, ball.x, ball.y) < 900) {
+            ball.holder = ctl; ball.x = p->x; ball.y = p->y; ball.z = 0;
+        }
+        if (kd & KEY_A) p->jump = 12;                              /* jump to block */
     }
-    if (p->jump > 0) p->jump--;
 }
 static void cpu(int i)
 {
@@ -190,7 +220,7 @@ static void cpu(int i)
         float dx = hoop - p->x;
         if ((dx > 2) != (dx < -2)) { if (dx > 2) p->x += 1.5f; else if (dx < -2) p->x -= 1.5f; }
         if (dist2(p->x, p->y, hoop, HOOP_Y) > 1600) { if (p->y < HOOP_Y) p->y += 0.9f; else if (p->y > HOOP_Y) p->y -= 0.9f; }
-        if (shot < 6 || (dist2(p->x, p->y, hoop, HOOP_Y) < 4900 && rndf() < 0.05f) || (dist2(p->x, p->y, hoop, HOOP_Y) < 1600 && rndf() < 0.08f))
+        if (shot < 6 * FPS || (dist2(p->x, p->y, hoop, HOOP_Y) < 4900 && rndf() < 0.004f) || (dist2(p->x, p->y, hoop, HOOP_Y) < 1600 && rndf() < 0.008f))
             shoot(i, 20 + (int)(rndf() * 25), 0);
     } else if (ball.holder < 0) {
         float dx = ball.x - p->x, dy = ball.y - p->y;
@@ -211,26 +241,65 @@ static void cpu(int i)
 static void update(void)
 {
     if (phase) return;
-    human(); cpu(1); cpu(2); cpu(3);
-    if (ball.holder >= 0) { ball.x = pl[ball.holder].x; ball.y = pl[ball.holder].y; ball.z = pl[ball.holder].jump ? 8 : 0; }
-    else if (ball.flight) {
-        ball.x += ball.vx; ball.y += ball.vy; ball.z += ball.vz; ball.vz -= 0.12f;
-        if (ball.flight == 2 && ball.z <= 0) { bucket(ball.pts, ball.shooter); return; }
-        if (ball.z <= 0) { ball.z = 0; ball.flight = 0; }
-        /* a defender can block a shot that is still in the air */
-        for (int i = 0; i < 4; i++) if (pl[i].team != pl[ball.shooter].team && pl[i].jump > 0 && dist2(pl[i].x, pl[i].y, ball.x, ball.y) < 400) {
-            ball.flight = 0; ball.z = 0; flavour = 5; break;
+    /* who you steer: the man with the ball, or your team-mate closest to it */
+    ctl = 0;
+    if (ball.holder == 0 || ball.holder == 1) ctl = ball.holder;
+    else if (dist2(pl[1].x, pl[1].y, ball.x, ball.y) < dist2(pl[0].x, pl[0].y, ball.x, ball.y)) ctl = 1;
+    for (int i = 0; i < 2; i++) if (ball.holder != i) pl[i].charge = 0;
+    human();
+    for (int i = 1; i < 4; i++) if (i != ctl) cpu(i);
+    for (int i = 0; i < 4; i++) if (pl[i].jump > 0) pl[i].jump--;
+    /* the clocks: 60 frames to a second, so a 90-second game lasts 90 seconds and the shot clock 24 */
+    if (++tframe >= FPS) {
+        tframe = 0;
+        if (tsec > 0) tsec--;
+        if (tsec <= 0) {
+            if (score[0] == score[1]) { tsec = OT_SECONDS; flavour = 7; }      /* overtime */
+            else { phase = 1; winner = score[0] > score[1]; }
         }
-        if (!ball.flight) ball.x += (rndf() - 0.5f) * 6;
     }
-    if (ball.flight == 0 && ball.holder < 0) pickup();
-    if (--shot <= 0) { turnover(1 - pl[ball.holder >= 0 ? ball.holder : 0].team, 6); shot = SHOT_CLOCK; }
-    if (++tsec >= clock) {
-        if (score[0] == score[1]) { clock += 30; flavour = 7; }        /* overtime */
-        else { phase = 1; winner = score[0] > score[1]; }
+    if (--shot <= 0) {
+        shot = SHOT_CLOCK * FPS;
+        if (ball.holder >= 0) turnover(1 - pl[ball.holder].team, 6);            /* shot clock violation */
+    }
+    if (ball.holder >= 0) {
+        Pl *h = &pl[ball.holder];
+        ball.x = h->x; ball.y = h->y; ball.z = 4.0f + (h->jump ? 8.0f : 0);
+        ball.flight = 0; ball.vx = ball.vy = ball.vz = 0;
+    } else if (ball.flight) {
+        /* the shot is an arc from the shooter to the rim, so it arrives at the hoop instead of landing anywhere */
+        ball.f++;
+        float u = (float)ball.f / (float)SHOT_FRAMES; if (u > 1.0f) u = 1.0f;
+        ball.x = ball.sx + (ball.tx - ball.sx) * u;
+        ball.y = ball.sy + (ball.ty - ball.sy) * u;
+        ball.z = 20.0f + 176.0f * u * (1.0f - u);
+        if (ball.f < 12)
+            for (int i = 0; i < 4; i++)
+                if (pl[i].team != pl[ball.shooter].team && pl[i].jump > 0 && dist2(pl[i].x, pl[i].y, ball.x, ball.y) < 420) {
+                    ball.flight = 0; ball.z = 10.0f; ball.vz = 0.0f;
+                    ball.vx = (rndf() - 0.5f) * 3.0f; ball.vy = 2.0f; flavour = 5;   /* blocked */
+                    break;
+                }
+        if (ball.flight && ball.f >= SHOT_FRAMES) {
+            if (ball.flight == 2) { int by = ball.shooter, pts = ball.pts; bucket(pts, by); return; }
+            /* a miss comes off the rim and the ball is live */
+            ball.flight = 0; ball.z = 12.0f; ball.vz = 1.8f;
+            ball.vx = (rndf() - 0.5f) * 3.0f;
+            ball.vy = pl[ball.shooter].team ? -1.8f : 1.8f;      /* out toward the middle of the court */
+        }
+    } else if (ball.holder < 0) {
+        /* loose ball: it bounces, slows down, and whoever gets there first picks it up */
+        ball.x += ball.vx; ball.y += ball.vy; ball.z += ball.vz; ball.vz -= 0.35f;
+        if (ball.z < 2.0f) { ball.z = 2.0f; ball.vz = ball.vz < -0.8f ? -ball.vz * 0.45f : 0.0f; ball.vx *= 0.9f; ball.vy *= 0.9f; }
+        if (ball.x < 10.0f) { ball.x = 10.0f; ball.vx = -ball.vx * 0.6f; }
+        if (ball.x > W - 10.0f) { ball.x = W - 10.0f; ball.vx = -ball.vx * 0.6f; }
+        if (ball.y < TOP + 6.0f) { ball.y = TOP + 6.0f; ball.vy = -ball.vy * 0.6f; }
+        if (ball.y > TOP + FLOOR_H - 6.0f) { ball.y = TOP + FLOOR_H - 6.0f; ball.vy = -ball.vy * 0.6f; }
+        pickup();
     }
 }
 static const u16 RIMC = RGB15(30, 11, 2) | BIT(15), SKINC = RGB15(26, 20, 14) | BIT(15), HAIRC = RGB15(9, 7, 6) | BIT(15);
+static const u16 OUTLC = RGB15(4, 4, 6) | BIT(15), SHOEC = RGB15(12, 12, 16) | BIT(15), TRIMC = RGB15(30, 30, 32) | BIT(15);
 /* a hoop is a backboard on the baseline and a rim circle just inside it, centred on the end line (y = HOOP_Y) */
 static void draw_hoop(int x, int dir)
 {
@@ -245,6 +314,38 @@ static void ring(int cx, int cy, int r, u16 c)
 {
     disc(cx, cy, r, c);
     disc(cx, cy, r - 1, courtc);
+}
+/* The figure is 26 pixels tall and reads as a person, not a box: hair, a face with eyes, a jersey with
+ * a dark outline and a light trim stripe, shorts, two separated legs and two shoes. Every part is a rect
+ * or a disc on the same framebuffer, so the whole squad costs one pass. */
+static void draw_player(int i)
+{
+    Pl *p = &pl[i];
+    u16 kit = p->team ? colB : colA;
+    int x = (int)p->x, y = (int)p->y - (p->jump ? 3 + (p->jump >> 1) : 0);
+    if (y - 26 < TOP + 2) y = TOP + 26;                    /* keep the head under the HUD, never in the air */
+    disc(x, (int)p->y + 1, 5, RGB15(6, 5, 4) | BIT(15));    /* the shadow stays on the floor while he jumps */
+    /* legs and shoes */
+    rect(x - 3, y - 6, 2, 4, SKINC); rect(x + 1, y - 6, 2, 4, SKINC);
+    rect(x - 4, y - 2, 3, 2, SHOEC); rect(x + 1, y - 2, 3, 2, SHOEC);
+    /* shorts, with a darker waistband so they read as shorts and not a block */
+    rect(x - 4, y - 12, 3, 7, kit); rect(x + 1, y - 12, 3, 7, kit);
+    rect(x - 4, y - 12, 8, 1, OUTLC);
+    /* the jersey, out-lined, with a light trim stripe across the chest */
+    rect(x - 4, y - 18, 9, 7, kit);
+    rect(x - 4, y - 18, 9, 1, OUTLC);
+    rect(x - 4, y - 14, 9, 1, TRIMC);
+    /* arms at his sides, or up when he jumps to block or dunk */
+    if (p->jump > 0) { rect(x - 6, y - 26, 2, 9, SKINC); rect(x + 5, y - 26, 2, 9, SKINC); }
+    else { rect(x - 6, y - 17, 2, 8, SKINC); rect(x + 5, y - 17, 2, 8, SKINC); }
+    /* neck, head, hair, eyes */
+    rect(x - 1, y - 19, 2, 2, SKINC);
+    disc(x, y - 23, 3, SKINC);
+    rect(x - 3, y - 22, 7, 2, SKINC);
+    rect(x - 3, y - 26, 7, 3, HAIRC);
+    px(x - 2, y - 22, OUTLC); px(x + 2, y - 22, OUTLC);
+    if (ball.holder == i) rect(x - 1, y - 10, 2, 4, TRIMC);   /* the ball at his hip */
+    if (i == ctl) rect(x - 5, y + 2, 11, 1, TRIMC);           /* the marker under the man you steer */
 }
 static void draw(void)
 {
@@ -272,42 +373,32 @@ static void draw(void)
         }
     }
     draw_hoop(HOOP_R, -1); draw_hoop(HOOP_L, 1);                                     /* both hoops on the baselines, centred */
-    for (int i = 0; i < 4; i++) {
-        Pl *p = &pl[i]; u16 c = p->team ? colB : colA;
-        int x = (int)p->x, y = (int)p->y - (p->jump ? 3 + (p->jump >> 1) : 0);
-        if (y - 22 < TOP + 2) y = TOP + 24;            /* keep the whole player on the floor, never in the air */
-        disc(x, y + 1, 5, RGB15(6, 5, 4) | BIT(15));                                 /* shadow on the floor */
-        rect(x - 3, y - 7, 3, 6, c); rect(x + 1, y - 7, 3, 6, c);                    /* shorts */
-        rect(x - 3, y - 2, 3, 2, RGB15(30, 30, 34) | BIT(15));                        /* shoes */
-        rect(x + 1, y - 2, 3, 2, RGB15(30, 30, 34) | BIT(15));
-        rect(x - 4, y - 15, 9, 8, c);                                                /* jersey */
-        rect(x - 6, y - 14, 2, 6, SKINC); rect(x + 5, y - 14, 2, 6, SKINC);           /* arms */
-        rect(x - 3, y - 21, 7, 6, SKINC);                                            /* head */
-        rect(x - 3, y - 22, 7, 2, HAIRC);                                            /* hair */
-        if (ball.holder == i) rect(x - 1, y - 12, 2, 5, RGB15(31, 31, 31) | BIT(15));   /* the ball at his hip */
-        if (i == 0) rect(x - 5, y + 2, 11, 1, RGB15(31, 31, 31) | BIT(15));            /* your marker */
-    }
+    for (int i = 0; i < 4; i++) draw_player(i);
     if (ball.holder >= 0 || ball.flight) disc((int)ball.x, (int)ball.y - (int)ball.z / 3, ball.flight ? 3 : 2, RGB15(31, 18, 4) | BIT(15));
     /* HUD */
     rect(0, 0, W, TOP - 6, RGB15(3, 3, 5) | BIT(15));
     char s[40]; snprintf(s, sizeof s, "%s %d", nameA, score[0]); text(4, 3, s, colA);
     snprintf(s, sizeof s, "%d %s", score[1], nameB); text(W - 4 - (int)strlen(s) * 4, 3, s, colB);
-    snprintf(s, sizeof s, "%02d", tsec < 10 ? tsec : tsec % 60); text(112, 3, s, 0xFFFF);
-    snprintf(s, sizeof s, "%d", shot); text(136, 3, s, shot < 6 ? RGB15(31, 8, 8) | BIT(15) : 0xFFFF);
+    int left = tsec > 0 ? tsec : 0;
+    snprintf(s, sizeof s, "%d:%02d", left / 60, left % 60); text(104, 3, s, 0xFFFF);
+    int sc = (shot + FPS - 1) / FPS; if (sc < 0) sc = 0;
+    snprintf(s, sizeof s, "%d", sc); text(144, 3, s, sc <= 5 ? RGB15(31, 8, 8) | BIT(15) : 0xFFFF);
     rect(4, 12, 248, 1, RGB15(12, 12, 16) | BIT(15));
     text(4, 16, title, RGB15(20, 20, 26) | BIT(15));
-    if (pl[0].charge) rect(4, 22, pl[0].charge * 3, 3, RGB15(31, 26, 6) | BIT(15));
+    if (pl[ctl].charge) rect(4, 22, pl[ctl].charge * 3, 3, RGB15(31, 26, 6) | BIT(15));
     if (flavour) {
         const char *f = flavour == 1 ? "PASS" : flavour == 2 ? "STEAL" : flavour == 3 ? "DUNK!" :
-            flavour == 4 ? "STEAL MISSED" : flavour == 5 ? "BLOCKED!" : flavour == 6 ? "SHOT CLOCK" : "OVERTIME!";
+            flavour == 4 ? "STEAL MISSED" : flavour == 5 ? "BLOCKED!" : flavour == 6 ? "SHOT CLOCK" :
+            flavour == 7 ? "OVERTIME!" : flavour == 8 ? "BUCKET!" : "THREE!";
         ctext(TOP + FLOOR_H - 12, f, RGB15(31, 28, 12) | BIT(15)); flavour = 0;
     }
     if (phase) {
-        char m[48]; rect(0, 76, W, 40, RGB15(0, 0, 0) | BIT(15));
-        snprintf(m, sizeof m, "%s WIN %d-%d", nameA[0] == 'Y' && winner == 0 ? "YOU" : winner ? nameB : nameA, score[0], score[1]);
-        snprintf(m, sizeof m, winner ? "%s WIN!" : "%s WIN!", winner ? nameB : nameA);
+        char m[48], line[48]; rect(0, 76, W, 40, RGB15(0, 0, 0) | BIT(15));
+        snprintf(m, sizeof m, "%s WIN", winner ? nameB : nameA);
+        snprintf(line, sizeof line, "%d - %d", winner ? score[1] : score[0], winner ? score[0] : score[1]);
         ctext(84, m, RGB15(31, 28, 10) | BIT(15));
-        ctext(98, "START: PLAY AGAIN", 0xFFFF);
+        ctext(94, line, 0xFFFF);
+        ctext(104, "START: PLAY AGAIN", 0xFFFF);
     }
 }
 static const char *const NRP_LINES[] = { "D-PAD: MOVE", "X HELD: SPRINT, DUNK AT HOOP", "A: HOLD TO SHOOT, TAP TO JUMP", "B: PASS, OR STEAL ON DEFENCE" };
@@ -319,7 +410,7 @@ int main(void)
     int bg = bgInit(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     fb = (u16 *)bgGetGfxPtr(bg);
     nrp_init();
-    load(); nrp_panel(title, NRP_LINES, 4, "START: NEW GAME WHEN OVER"); reset(); rs += (float)(REG_VCOUNT & 15);
+    load(); nrp_panel(title, NRP_LINES, 4, "START: NEW GAME WHEN OVER"); reset(); rsi += REG_VCOUNT & 15;
     for (;;) {
         wait_frame();
         if (phase && (kd & KEY_START)) reset();

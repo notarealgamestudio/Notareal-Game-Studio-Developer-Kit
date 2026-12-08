@@ -436,7 +436,9 @@ mt127: .incbin "build/mt127.bin"
 mt_ptr: .dw mt0,mt1,mt2,mt3,mt4,mt5,mt6,mt7,mt8,mt9,mt10,mt11,mt12,mt13,mt14,mt15,mt16,mt17,mt18,mt19,mt20,mt21,mt22,mt23,mt24,mt25,mt26,mt27,mt28,mt29,mt30,mt31,mt32,mt33,mt34,mt35,mt36,mt37,mt38,mt39,mt40,mt41,mt42,mt43,mt44,mt45,mt46,mt47,mt48,mt49,mt50,mt51,mt52,mt53,mt54,mt55,mt56,mt57,mt58,mt59,mt60,mt61,mt62,mt63,mt64,mt65,mt66,mt67,mt68,mt69,mt70,mt71,mt72,mt73,mt74,mt75,mt76,mt77,mt78,mt79,mt80,mt81,mt82,mt83,mt84,mt85,mt86,mt87,mt88,mt89,mt90,mt91,mt92,mt93,mt94,mt95,mt96,mt97,mt98,mt99,mt100,mt101,mt102,mt103,mt104,mt105,mt106,mt107,mt108,mt109,mt110,mt111,mt112,mt113,mt114,mt115,mt116,mt117,mt118,mt119,mt120,mt121,mt122,mt123,mt124,mt125,mt126,mt127
 mt_bank: .db :mt0,:mt1,:mt2,:mt3,:mt4,:mt5,:mt6,:mt7,:mt8,:mt9,:mt10,:mt11,:mt12,:mt13,:mt14,:mt15,:mt16,:mt17,:mt18,:mt19,:mt20,:mt21,:mt22,:mt23,:mt24,:mt25,:mt26,:mt27,:mt28,:mt29,:mt30,:mt31,:mt32,:mt33,:mt34,:mt35,:mt36,:mt37,:mt38,:mt39,:mt40,:mt41,:mt42,:mt43,:mt44,:mt45,:mt46,:mt47,:mt48,:mt49,:mt50,:mt51,:mt52,:mt53,:mt54,:mt55,:mt56,:mt57,:mt58,:mt59,:mt60,:mt61,:mt62,:mt63,:mt64,:mt65,:mt66,:mt67,:mt68,:mt69,:mt70,:mt71,:mt72,:mt73,:mt74,:mt75,:mt76,:mt77,:mt78,:mt79,:mt80,:mt81,:mt82,:mt83,:mt84,:mt85,:mt86,:mt87,:mt88,:mt89,:mt90,:mt91,:mt92,:mt93,:mt94,:mt95,:mt96,:mt97,:mt98,:mt99,:mt100,:mt101,:mt102,:mt103,:mt104,:mt105,:mt106,:mt107,:mt108,:mt109,:mt110,:mt111,:mt112,:mt113,:mt114,:mt115,:mt116,:mt117,:mt118,:mt119,:mt120,:mt121,:mt122,:mt123,:mt124,:mt125,:mt126,:mt127
 .ends
-; ---- the settings block the dev kit patches: bank 1 ($81:8000), magic NRGKART1: laps, speed class, rivals, skill, [12]=1 when a circuit is patched in, [13]=start angle, title
+; ---- the settings block the dev kit patches: bank 1 ($81:8000), magic NRGKART1: laps, speed class, rivals, skill,
+;      [12]=1 when a circuit is patched in, [13]=start angle, [16..] title (24 bytes, $10..$27),
+;      [28] burst steps, [29] shield steps, [2A] mine seconds, [2B] grass drag (all 0 = the engine's own numbers), $40 layout table
 .bank 1 slot 0
 .org 0
 .section "nrgcfg" force

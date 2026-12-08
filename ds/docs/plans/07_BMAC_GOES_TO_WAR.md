@@ -109,3 +109,25 @@ boost jump, pause menu tabs):
 - **H. Kit**: not done: the N64 build still edits through `bm_data.h` + rebuild. The STUDIO (browser/desktop) build has none of the
   new moves yet, so the two builds no longer play identically (`test_bmac` still checks the shared move book and story only).
 - **Hardware**: not run on the RG DS Plus. Audio not heard. Emulator frame rate is not hardware frame rate.
+
+## 8. Crash hunt and title-screen fix (2026-12-08, Freebuff)
+
+Owner's report: "bmac goes to war still crashes and is unplayable".
+
+- **Not reproducible on the host or in an x86 emulator.** `feature_test.c` (68 checks, includes every screen the state
+  machine has) is clean under `-fsanitize=address,undefined`; the campaign bot clears all four missions on all four
+  difficulties; 60,000 frames (~16 min) of random pad input in ParaLLEl reached gameplay and survived. The checked-in
+  `.z64` is byte-identical to the `aswrap` fix commit `8308a42`, so the ROM is not stale.
+- **One known crash class is still inside the ROM and cannot be fixed here.** A capstone audit shows no LDL/SDL/SDR in
+  code, but `lwu/lwl/lwr` survive inside libdragon's **prebuilt newlib** (printf/dtoa family, nine `lwu` sites).
+  `n64/aswrap/as` only rewrites what it assembles, and `n64/compat_scan.py` treats library symbols as tolerated, so the
+  RG DS Plus ARM64 dynarec can still meet an unaligned LWU. The fix is a libdragon rebuild with the wrapper on a machine
+  with the mips64-elf toolchain, then a device run. It cannot be built here.
+- **Fixed:** the title screen had two real overlaps, visible in ROM screenshots — `BEST WAVE n` printed at y=144 straight
+  over the HOLDOUT row, and `PRESS START` at y=226 running into the footer at 233. Best wave and the difficulty hint now
+  share the line under the menu (panel 124 -> 120 px), start prompt at 222, footer at 231.
+- **New checks:** `feature_test.c` gained 31 checks that drive `bm_update()` through title -> prologue -> briefing ->
+  each of the four missions -> clear card -> next briefing -> ending -> title, asserting score, career cleared bits,
+  medals and hand-over. Nothing before this played the screens; only `game_tick()` was covered.
+- **Still open for a device:** the 17-byte `Career` EEPROM write never executes without a save chip; a fault there would
+  look exactly like "crashes when you play".

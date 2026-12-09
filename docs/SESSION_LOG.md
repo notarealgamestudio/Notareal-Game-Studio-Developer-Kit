@@ -245,3 +245,4 @@ Owner report: playing Jabroni Hawk at Joe's and exiting back to the bedroom froz
 - 2026-12-08 21:50 (Claude) ROM pack now includes Convenience Store GBC, Goodwill, Hounds Reloaded, Super Moonlight Holler v3.1 (SNES), Domino Run (PSX), real ICW build, Bmac, Bracelets (found in /home/claude of the build machine; earlier I wrongly said they were missing).
 - 2026-12-08 21:55 (Claude) games_source/ added with the final source of the early-chat games + INDEX.md; Joy knowledge entry final-sources-locations; studio rebuilt.
 - 2026-12-08 22:05 (Claude) Removed hard-coded /home/claude paths from games_source (env vars / repo-relative); not rebuilt with the real toolchains here.
+- 2026-12-08 22:20 (Claude) Wrote docs/ULTIMATE_TOOL_ROADMAP.md: the whole-program review and phased path to the intended tool.

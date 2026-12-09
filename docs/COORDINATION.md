@@ -10,6 +10,7 @@ offline assistant) learns from what both of them record. This file is the protoc
 |---|---|---|
 | `docs/handoff/MASTER_IMPLEMENTATION_HANDOFF.md` (+ `.docx`) | The owner's product specification | Owner only |
 | `games_source/INDEX.md` | Where the final source of every game lives (early-chat games are in `games_source/`, the rest under `ds/`) | Any agent |
+| `docs/ULTIMATE_TOOL_ROADMAP.md` | What the whole program needs to be the tool the owner intended, and how (2026-12-08) | Any agent |
 | `docs/FREEBUFF_NEXT_PLAN.md` | Claude's whole-project review and next steps in priority order (2026-12-08) | Any agent |
 | `docs/MASTER_PLAN.md` | The plan: work packages mapped to repo files | Any agent, with care; owner approves scope changes |
 | `docs/plan/tasks.json` | **Source of truth** for every work package's status and owner | Every agent, every session |

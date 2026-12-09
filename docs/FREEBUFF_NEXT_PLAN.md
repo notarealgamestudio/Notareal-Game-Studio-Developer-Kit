@@ -24,6 +24,8 @@ Read `docs/COORDINATION.md` first. The protocol is: fetch and merge, claim the W
 
 ---
 
+**Bigger picture:** `docs/ULTIMATE_TOOL_ROADMAP.md` covers the program, engines, scanner and recipes, Joy and testing, in phases.
+
 **Source locations:** `games_source/INDEX.md` lists the final source of every game. Convenience Store GBC, Goodwill, Hounds: Reloaded, Super Moonlight Holler (SNES v3.1) and Domino Run are there. The SNES Super Moonlight Holler already exists, so the earlier 'not built' notes in §1.2 and §2.2 mean only the Game Boy port. Built ROMs: `releases/NOTAREAL_ROMS.zip`.
 
 ## 1. Where the project stands (honest summary)

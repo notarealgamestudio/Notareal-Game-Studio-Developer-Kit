@@ -254,3 +254,4 @@ Owner report: playing Jabroni Hawk at Joe's and exiting back to the bedroom froz
 - Disc files are plain ISO files; STAGEnn/{C,O}nn.TMD are standard Sony TMD. ds/tools/psx_rip/tmd.py parses them (C01 2233 prims, O01 2686, 0 index errors); view.py renders a contact sheet. O01 decodes to dice, dominoes, pawns, chips, roulette wheel.
 - Ripped assets stay LOCAL (/tmp/dom/disc), never committed; only the tools are.
 - Next: TH4 textures + PALET CLUTs, DMN (character anim data, not a TMD), then one playable tabletop stage.
+- Mr. Domino step 2: TH4 = 4bpp 256px wide, two stacked pages/file; PALET = VRAM rect of 16-colour CLUTs (704x32 hw). ds/tools/psx_rip/th4.py decodes the roulette-table texture correctly (first CLUT). Per-prim CLUT mapping (prim clut x,y -> offset in PALET) still to confirm.

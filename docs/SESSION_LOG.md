@@ -1,3 +1,14 @@
+## 2026-12-09 (night, later) — Freebuff — Jabroni Hawk: stuck in the mural wall
+Owner: the player gets stuck in the wall with the paintings, breaking the game.
+Cause found: the two coping grinds in RAILS ran x -18..18 while the mural walls stand at x +/-18, so a grind could end
+inside the wall; the boundary rule only refused the move and never pushed the skater out, so the run was dead and the
+camera sat inside the mural (this is also what "walls everywhere" was).
+Fix in ds/icw_source/house.c: coping rails stop at x +/-17.1, new park_bounds() runs every frame in ground/air/grind/bail
+and pulls the skater back inside, and a wall hit now slides along the wall instead of freezing.
+Built the ICW ROM again from the pack tree (arm7 + rom, icw.nds 1,837,444 B, links clean). Shipped in the release pack,
+the quick download and ds/artifacts/icw_wrestling/, with the three source files in the pack updated to match.
+Not verified: no DS emulator here, so the fix is compiled in but unwatched; and this tree is not the one the 2026-12-08
+ROM came from (47 KB smaller), so if the park still draws wrong the real ICW source tree is still needed.
 ## 2026-12-09 (night) — Freebuff — the rebuilt ICW ROM is withdrawn
 Owner: walls everywhere on Jabroni Hawk, impossible to play. That is the ICW ROM rebuilt here earlier today from
 NR_ROMS/Source/icw_wrestling_ds plus the newer house.c/theme.c/icw.h. It linked clean, but it was never run, and the

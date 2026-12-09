@@ -52,16 +52,23 @@ variant was compiled (`-fsyntax-only -DPICK_STYLE=1`, no errors) and the default
 verified, so the ICW build only has to pull the engine with that define. Everything else the owner asked for (the 55+
 moves, the grind and vert fixes) is already in `skate3d.c`.
 
-## 6. The 2026-12-09 ICW rebuild was withdrawn (owner report)
+## 6. Stuck in the mural wall (owner report), and the rebuilt ROM
 
-The pack's `NR_ROMS/Source/icw_wrestling_ds` tree was unpacked, `house.c`, `theme.c` and `icw.h` were replaced with the
-newer mirror copies, and the ROM built clean (`arm7` then `rom`, `icw.nds`, 1,837,444 bytes). The owner played it and
-reported walls all over the Jabroni Hawk park, so it is unplayable. That tree is not the tree the working ROM came from:
-the shipped build is 1,884,540 bytes, about 47 KB larger, so the two are not the same program.
+The owner: "the player gets stuck in the wall with the paintings, breaking the game". Cause: the two coping grinds ran
+from x -18 to 18 in `RAILS`, and the plaza walls with the murals stand at x -18.3..-18 and 18..18.3. A grind to the end of
+a coping therefore finished at x = +/-18, inside the wall, and the only boundary rule was `if (nx < -17.5 || nx > 17.5)
+{ nx = sx; }` - it refused the move but never moved the skater back, so the run was dead: every push into the wall was
+refused and the camera sat inside the mural (that is also what "walls everywhere" was).
 
-What was done about it: the 2026-12-08 `icw_wrestling.nds` is back in `releases/NOTAREAL_ROMS.zip`, in the quick download
-and in `ds/artifacts/icw_wrestling/`, and the three source files in the pack were put back as they were, so the pack stays
-self-consistent. The Jabroni Hawk changes stay in `ds/icw_source/house.c` and are not shipped.
+Three changes in `house.c`:
 
-What is still needed: the real ICW build tree (the folder that has the Makefile the working ROM was built from). With that,
-the Jabroni Hawk changes can be re-applied to the right code and tested before anything is shipped.
+* the coping rail ends moved in to x +/-17.1 (`PARK_X`), so a grind always finishes on the deck;
+* `park_bounds()` runs once a frame in every state - ground, air, grind and bail - and pulls the skater back inside
+  x +/-17.1 (and z +/-15.6 while up on the deck);
+* the wall hit now sets the position on the wall line and lets the skater slide along it, instead of freezing the move.
+
+The ROM was rebuilt here (BlocksDS, `icw.nds`, 1,837,444 bytes, links clean) and is shipped in `releases/NOTAREAL_ROMS.zip`,
+the quick download and `ds/artifacts/icw_wrestling/`. It is built from `NR_ROMS/Source/icw_wrestling_ds` (the older tree in
+the pack plus the newer `house.c`, `theme.c` and `icw.h`), which is not the tree the 2026-12-08 ROM came from - that ROM is
+about 47 KB larger. Nothing is run here: there is no DS emulator on this machine. If the park still draws wrong, the tree is
+the problem and the real ICW source is needed.

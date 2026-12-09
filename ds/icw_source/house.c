@@ -19,9 +19,13 @@ static u16 *fb;
 // landing and are lost on a bail, special meter, 2 minute run. The skater's legs are solved so both feet stay on the deck (no hovering).
 typedef struct { float x0, z0, x1, z1, h; int kind; } Rail;       // kind 0 rail, 1 ledge, 2 coping
 #define NRAIL 7
+/* The two coping grinds used to run from x -18 to 18, and the mural walls stand at x +/-18: you could grind off the
+ * end and end up inside the paintings, where the boundary check refused every move for the rest of the run. They now
+ * stop at the coping's own corner, x +/-17.1, so the grind always ends on the deck. */
+#define PARK_X 17.1f
 static const Rail RAILS[NRAIL] = { { -12, -6, -2, -6, 0.7f, 0 }, { 4, 6, 14, 6, 0.7f, 0 }, { -15, 2, -15, 10, 0.9f, 0 },
                                    { -7, 7.85f, -5, 7.85f, 0.5f, 1 }, { 5, 7.85f, 7, 7.85f, 0.5f, 1 },
-                                   { -18, -14, 18, -14, 2.25f, 2 }, { -18, 14, 18, 14, 2.25f, 2 } };
+                                   { -PARK_X, -14, PARK_X, -14, 2.25f, 2 }, { -PARK_X, 14, PARK_X, 14, 2.25f, 2 } };
 static const float LET[7][3] = { { -7, 1.6f, -6 }, { 0, 2.6f, 0 }, { 9, 1.6f, 6 }, { -15, 2.0f, 6 }, { 8, 2.4f, -5 }, { 0, 4.5f, 13 }, { 0, 4.5f, -13 } };
 static const u32 *dl_park;
 #define DEG 57.2958f
@@ -100,6 +104,14 @@ static void bank(void)
     combo_pts = combo_n = 0; combo_str[0] = 0;
 }
 static void board_reset(void) { for (int i = 0; i < 3; i++) bt[i] = bc[i] = 0; flip_comp[0] = flip_comp[1] = flip_comp[2] = 0; board_lift = 0; board_pitch_extra = 0; }
+// The murals are the edge of the world. This runs in every state (ground, air, grind, bail) and always pulls the
+// skater back inside, so no single move can leave them stuck in a wall for the rest of the run.
+static void park_bounds(void)
+{
+    if (sx > PARK_X) sx = PARK_X; else if (sx < -PARK_X) sx = -PARK_X;
+    if (sy > 1.9f) { if (sz > 15.6f) sz = 15.6f; else if (sz < -15.6f) sz = -15.6f; }
+    if (grind >= 0) { if (sx > PARK_X - 0.05f || sx < -PARK_X + 0.05f) { grind = -1; air = 1; air_t = 0; vy = 0.06f; spin = 0; sy += 0.02f; } }
+}
 static void bail(void)
 {
     sfx(SFX_BAIL); bail_t = 75; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; grab = 0; manual = 0; air = 0; vert = 0;
@@ -614,7 +626,10 @@ static void skate_run(const Look *who)
                     if (fabsf(nx - sx) + fabsf(nz - sz) < 0.5f * spd) { yaw += (dirx < 0 ? -6 : 6); yawvis = yaw; spd *= 0.85f; }
                     for (int k = 0; k < 24 && IN_DUMP(nx, nz, 0.25f); k++) { float ex = nx - 8.0f, ez = nz + 5.0f, l = sqrtf(ex * ex + ez * ez); if (l < 0.01f) { ex = 1; ez = 0; l = 1; } nx += ex / l * 0.12f; nz += ez / l * 0.12f; }
                 }
-                if (nx < -17.5f || nx > 17.5f) { yaw = -yaw; spin = -spin; nx = sx; spd *= 0.6f; yawvis = yaw; }
+                if (nx < -PARK_X || nx > PARK_X) {                       // the mural wall: slide along it, never stop dead on it
+                    nx = nx < 0 ? -PARK_X : PARK_X;
+                    if (!air) { yaw = -yaw; spin = -spin; spd *= 0.6f; yawvis = yaw; }
+                }
                 if (fabsf(nz) >= 14.0f) {                                           // over the coping: ride the lip or drop in
                     if (air) { nz = sz; yaw = 180 - yaw; spin = -spin; }
                     else if (spd > 0.05f) { air = 1; air_t = 0; vert = 1; vy = 0.06f + spd * 1.3f; if (vy > 0.26f) vy = 0.26f; spin = 0; sy = 2.2f; yaw = 180 - yaw; yawvis = yaw; nz = nz > 0 ? 13.9f : -13.9f; spd *= 0.95f; board_reset(); }
@@ -625,6 +640,7 @@ static void skate_run(const Look *who)
                 if (air && vert && sy > 0 && fabsf(sz) < 12) vert = 0;
             }
         }
+        park_bounds();                                                     /* every state: never end a frame in the mural wall */
         for (int i = 0; i < pk_n; i++) if (!((pk_got >> i) & 1)) {          /* Marlboro Reds and Monster cans */
             float dx = PKC[i][0] - sx, dy = PKC[i][1] - (sy + 0.9f), dz = PKC[i][2] - sz;
             if (dx * dx + dy * dy + dz * dz < 1.6f) {

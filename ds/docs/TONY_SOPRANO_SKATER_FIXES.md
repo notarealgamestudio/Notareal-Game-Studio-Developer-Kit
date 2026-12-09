@@ -1,5 +1,20 @@
 # Tony Soprano Pro Skater (DS) - what was wrong, what fixed it
 
+## Career save turned on, and why FAT alone froze the pad (2026-12-09)
+The crew lock (Tony alone at the start, one skater per level's gabagool, the mall when all four levels' gabagool is done) was pointless while the career lived in RAM: every unlock died at power off.
+
+Cause of the old freeze, found at last: BlocksDS's DLDI driver autodetects its runtime mode, and a driver that advertises ARM7 support is run on the ARM7. This ROM runs the kit's own ARM7 (`ds/arm7`: sound and pad mailbox only), so the ARM9 waited for a driver that never started, and every button died. DraStic also does not patch a DLDI driver into homebrew (its own readme: "no automatic DLDI patching is performed"), so FAT is not a path to lean on either.
+
+Changes in `ds/engine/skate3d/source/skate3d.c`:
+- `skate_save_open()` looks for the cart's backup chip first (`cardEepromGetType()`: EEPROM type 1/2 or FLASH type 3, at least 64 bytes). The record sits at offset 0 as one 64-byte block: magic `0x53505354`, the career fields and a CRC. FLASH sectors are erased before the write, and every write is read back; a chip that does not read back is dropped instead of trusted.
+- Only when there is no chip does it try the SD card file (`<rom>.sav`, or `/glorified_crew.sav` when the loader passes no ROM path), and it calls `dldiSetMode(DLDI_MODE_ARM9)` first so the driver can never wait on our ARM7.
+- The stats page says `(SAVED)` when a medium was found and `(NOT SAVED)` when not. With neither, the game still plays and keeps the career in RAM.
+
+Also fixed on the way: the shipped artifact had an empty game-data block (the engine template copied straight into `ds/artifacts`), so it had no SKLV campaign, no mall and no ASET. Rebuilt through `node ds/tools/build_soprano.js`: sections SKCF,SKPK,SKLV,SKCH,SKLM,ASET, data 15,552/65,536, ROM 558,460 B. The MIDI folder is absent from this machine, so this ROM has no MUSC section.
+
+Checked: rebuilt with BlocksDS, then run headless in DeSmuME for 1400 frames: the ROM boots, START opens the menu, the menu shows `LEVEL 1: NORTH CALDWELL` and `SKATER: TONY  (LOCKED)`. Both save media fail in DeSmuME (a homebrew ROM gets no save chip and no DLDI card there), `sv_media` stayed 0 and the game stayed RAM-only: no hang, no freeze.
+Not checked: a real save. Nothing on this machine writes a DS save chip or an SD card, so neither medium could be written. The owner's handheld is the only test.
+
 Written for the studio AI's memory. Machine-readable versions: `FIXES` in `ds/kit/nrknowledge.js` (ids `ds-3d-*`, `ds-midi-music`, `ds-harness-keys-held`) and entry 11 in `ds/presets/studio_worklog.json`. Date: 2026-11-30.
 
 ## The request
@@ -405,7 +420,7 @@ gabagool opens the mall. That is now in the game.
 * The results screen shows `GABAGOOL n/4`, and the level line on the title shows the count too.
 * A saved skater above the unlocked count is dropped back to Tony at boot.
 
-### The save
+### The save (superseded by the 2026-12-09 section at the top of this file)
 The career record was already written for `<rom>.sav` through FAT, but the write was off because `fatInitDefault()` at
 boot froze every button on the owner's handheld with the kit's own ARM7 (see `docs/plan/SAVE_DEVICE_TEST.md`). Nothing
 about that cause is fixed yet, so the change here does not flip the save on in the normal ROM.
@@ -419,3 +434,7 @@ be a save path the kit's ARM7 can serve, as `docs/plan/SAVE_DEVICE_TEST.md` says
 Built: `glorified_crew.nds` 553,340 B (no `.sav` name compiled in, so the save is really off) and
 `glorified_crew_save_test.nds` 556,412 B (the `.sav` name is in it). Both link clean with BlocksDS. Neither was run:
 there is no DS emulator here.
+
+**Update:** the separate SAVE TEST ROM is gone. The cause of the freeze was found (the DLDI driver was handed to the kit's
+ARM7) and the normal ROM now saves on its own, on the cart's save chip first and through FAT in ARM9 mode only as a
+fallback: see the 2026-12-09 section at the top.

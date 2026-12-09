@@ -1,3 +1,19 @@
+## 2026-12-09 (late, 4) — Freebuff — Glorified Crew: the career save is on
+Owner: the crew lock loses every unlock at power off, so make the DS save work before the lock stands.
+Cause of the old freeze, found: BlocksDS's DLDI driver autodetects ARM7 or ARM9, and a driver that advertises ARM7 support is
+handed to the ARM7. This ROM runs the kit's own ARM7 (`ds/arm7`: sound and pad mailbox only), so the ARM9 waited for a driver
+that never started and every button died. DraStic also does not patch DLDI into homebrew (its readme), so FAT is now the
+fallback, not the main path.
+`skate3d.c`: `skate_save_open()` looks for the cart's save chip first (`cardEepromGetType`), the career record sits at offset 0
+as one 64-byte block with magic and CRC, FLASH sectors are erased before the write and every write is read back; only with no
+chip does it try `<rom>.sav` (`/glorified_crew.sav` when the loader passes no ROM path) and it sets `dldiSetMode(DLDI_MODE_ARM9)`
+first. Stats page prints `(SAVED)` or `(NOT SAVED)`.
+Also fixed: the shipped artifact had an empty game-data block (engine template copied straight out), so the ROM had no SKLV
+campaign, mall or ASET. Rebuilt through `node ds/tools/build_soprano.js`: sections SKCF,SKPK,SKLV,SKCH,SKLM,ASET, 15,552 B;
+no MUSC because the MIDI folder is not on this machine. `glorified_crew.nds` 558,460 B; N64 artifacts unchanged.
+Checked: built with BlocksDS, ran headless in DeSmuME (py-desmume, installed here this session) for 1400 frames: boots, START
+opens the menu, `LEVEL 1: NORTH CALDWELL`, `SKATER: TONY  (LOCKED)`, and the save attempts leave `sv_media` 0 without a hang.
+Not checked: a real save - no DS emulator here writes a save chip or an SD card.
 ## 2026-12-09 (late, 3) — Freebuff — Glorified Crew: Tony-only start, gabagool unlocks, save test ROM
 Owner asked whether the DS game still had the unlock system, the ending scene and a save; then asked for the save and the
 lock to be turned on.

@@ -8,10 +8,12 @@ Please test on the handheld (DraStic), and tell Claude or Freebuff the result fo
 1. Somari Maker: boots to the menu? Do the buttons and touch work? Build one level, quit, start again: is the level still there?
 2. Moonlight Holler DS: boots? Buttons work? Save, quit, start again: does Continue exist?
 3. Cosmos Keeper Stage 1: same.
-4. Tony Soprano Pro Skater - SAVE TEST (grab it from `roms/NDS`): does the title screen take buttons? Press START, finish
-   a run, then start the game again: does the career come back? A `.sav` on the card means it works. If the title
-   screen ignores every button, the save path is still broken: play the normal ROM instead, nothing is lost.
+4. Tony Soprano Pro Skater (the normal ROM in `roms/NDS`): it now saves on its own. Finish a run, then start the game
+   again: does the career come back (best score on STATS + RECORDS, progress at the title)? The save goes to the cart's
+   save chip first and to `<rom>.sav` / `/glorified_crew.sav` only if there is no chip. If the STATS page says
+   `(NOT SAVED)`, neither medium answered: say so, and name the core you used.
 Write down which DraStic setting you used for save files, and whether a `.sav` file appeared next to the ROM.
 
-What the agents do with the answer: if any of 1-3 freeze, the fix is a save path through the ARM7 mailbox or a cartridge-style
-backup instead of FAT; if they work, the skate freeze was specific to that engine and its save can be turned on and tested the same way.
+What the agents do with the answer: the skate freeze was the DLDI driver being handed to the kit's own ARM7; the skate game now
+keeps its career on the cart's save chip and only falls back to FAT in ARM9 mode. If 1-3 freeze, give those engines the same two-medium
+save path (`ds/engine/skate3d/source/skate3d.c`, `skate_save_open` and `sv_save`).

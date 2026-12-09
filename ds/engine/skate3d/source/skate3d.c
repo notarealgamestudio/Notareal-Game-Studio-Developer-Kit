@@ -12,6 +12,8 @@ typedef struct { char magic[8]; unsigned capacity, used, count; NrgSection sec[]
 #include <stdlib.h>
 #ifdef __NDS__
 #include <fat.h>
+#include <nds/card.h>        /* the cart's backup chip: EEPROM or FLASH, no FAT and no ARM7 help needed */
+#include <nds/arm9/dldi.h>   /* dldiSetMode: run the SD driver on the ARM9, never on our own ARM7 */
 #endif
 #include "font_ui_bin.h"
 #include "font_big_bin.h"
@@ -166,10 +168,19 @@ static const Look *skater;
  * SV holds best score per level, which goals were ever finished, clean levels, the story ending flag, the chosen
  * skater and four stat levels (0..5). A stat point is earned per goal finished for the first time and per clean
  * level (all letters + all gabagool); points are never stored, they are earned minus spent, so a corrupt count cannot
- * hand out free upgrades. The file is <rom>.sav through FAT; with no card behind the ROM (an emulator without DLDI)
- * the game plays on and keeps the career in RAM until the power goes off. */#define SV_LV 5
+ * hand out free upgrades. The record goes to the cart's backup chip first (EEPROM or FLASH: the save chip every DS
+ * cart and every emulator that emulates a DS cart has), and only if that chip answers with a verified read-back does
+ * the game also write <rom>.sav through FAT. A chip that is missing or does not answer leaves the game playing with the
+ * career in RAM until the power goes off. Why not FAT alone: this held the save back before
+ * (ds/docs/TONY_SOPRANO_SKATER_FIXES.md). FAT needs a DLDI card driver, the kit's own ARM7 (ds/arm7) carries no such
+ * driver, and DraStic does not patch one in (its readme: "no automatic DLDI patching"), so FAT is the fallback and
+ * never the first choice. */#define SV_LV 5
 static struct __attribute__((packed)) { u32 magic; u32 hi[SV_LV]; u8 goals[SV_LV], st[4], full, ending, skater, crc; } SV;
-static char sv_path[256]; static int sv_ok, free_mode;
+#define SV_OFF 0                        /* byte offset of the record in the backup chip */
+#define SV_BLK 64                       /* one whole block: the smallest unit an EEPROM reads or writes */
+static u8 sv_blk[SV_BLK] __attribute__((aligned(4)));
+static char sv_path[256];
+static int sv_ok, sv_type, sv_media, free_mode;   /* sv_media 1 = cart chip, 2 = FAT file; sv_type 1/2/3 = EEPROM/EEPROM/FLASH */
 static u8 sv_crc(void) { const u8 *p = (const u8 *)&SV; u8 c = 7; for (unsigned i = 4; i < sizeof SV - 1; i++) c = (u8)(c * 31 + p[i]); return c; }
 static int sv_bits(int m) { int n = 0; for (; m; m >>= 1) n += m & 1; return n; }
 static int sv_earned(void) { int n = 0; for (int i = 0; i < SV_LV; i++) n += sv_bits(SV.goals[i] & 7) + ((SV.full >> i) & 1); return n; }
@@ -179,15 +190,28 @@ static void sv_save(void)
 {
 #ifdef __NDS__
     SV.magic = 0x53505354; SV.crc = sv_crc();
-    if (!sv_ok || !sv_path[0]) return;
-    FILE *f = fopen(sv_path, "wb"); if (!f) return; fwrite(&SV, sizeof SV, 1, f); fclose(f);
+    if (sv_media & 1) {                                          /* cart chip */
+        memset(sv_blk, 0, SV_BLK); memcpy(sv_blk, &SV, sizeof SV);
+        if (sv_type == 3) cardEepromSectorErase(SV_OFF);         /* FLASH must be erased before it is written */
+        cardWriteEeprom(SV_OFF, sv_blk, SV_BLK, sv_type);
+        cardReadEeprom(SV_OFF, sv_blk, SV_BLK, sv_type);
+        if (memcmp(sv_blk, &SV, sizeof SV)) sv_media &= ~1;      /* a chip that does not read back is dropped */
+    }
+    if ((sv_media & 2) && sv_path[0]) { FILE *f = fopen(sv_path, "wb"); if (f) { fwrite(&SV, sizeof SV, 1, f); fclose(f); } }
+    sv_ok = sv_media != 0;
 #endif
 }
 static void sv_load(void)
 {
     memset(&SV, 0, sizeof SV);
 #ifdef __NDS__
-    if (sv_ok && sv_path[0]) { FILE *f = fopen(sv_path, "rb"); if (f) { size_t n = fread(&SV, sizeof SV, 1, f); fclose(f); if (n != 1 || SV.magic != 0x53505354 || SV.crc != sv_crc()) memset(&SV, 0, sizeof SV); } }
+    if (sv_media & 1) { cardReadEeprom(SV_OFF, sv_blk, SV_BLK, sv_type); memcpy(&SV, sv_blk, sizeof SV);
+        if (SV.magic != 0x53505354 || SV.crc != sv_crc()) memset(&SV, 0, sizeof SV); }
+    if (!(sv_media & 1) && (sv_media & 2) && sv_path[0]) {
+        FILE *f = fopen(sv_path, "rb");
+        if (f) { size_t n = fread(&SV, sizeof SV, 1, f); fclose(f); if (n != 1 || SV.magic != 0x53505354 || SV.crc != sv_crc()) memset(&SV, 0, sizeof SV); }
+        else memset(&SV, 0, sizeof SV);
+    }
 #endif
     for (int i = 0; i < 4; i++) if (SV.st[i] > 5) SV.st[i] = 5;
     if (sv_spent() > sv_earned()) memset(SV.st, 0, sizeof SV.st);
@@ -199,18 +223,22 @@ void skate_save_path(int argc, char **argv)
     if (argc >= 1 && argv && argv[0] && strlen(argv[0]) >= 4 && strlen(argv[0]) < 250) { strcpy(sv_path, argv[0]); char *dot = strrchr(sv_path, '.'); if (dot) strcpy(dot, ".sav"); else strcat(sv_path, ".sav"); }
 #endif
 }
-/* Saving runs through FAT. Setting FAT up at boot froze every button on the owner's handheld with the kit's own ARM7
- * (ds/docs/TONY_SOPRANO_SKATER_FIXES.md), so the shipped ROM keeps the career in RAM and the SAVE TEST build
- * (-DSK_SAVE_TEST) turns it on here instead: after the sound mailbox is running, and with a fixed file name when the
- * loader hands over no ROM path (DraStic and melonDS hand over none). */
+/* Find somewhere to keep the career: the cart's backup chip first, the SD card file only as a fallback. The fallback
+ * runs the DLDI driver on the ARM9 (DLDI_MODE_ARM9): in auto mode a driver that advertises ARM7 support is handed to the
+ * ARM7, and this ROM's ARM7 is the kit's own (sound and pad mailbox only), so the ARM9 waited for a driver that never
+ * started: that is the freeze this game had. No chip and no card leaves the career in RAM and says so on the stats page. */
 void skate_save_open(void)
 {
-    sv_ok = 0;
+    sv_ok = 0; sv_type = 0; sv_media = 0;
 #ifdef __NDS__
-#ifdef SK_SAVE_TEST
-    if (!sv_path[0]) strcpy(sv_path, "/glorified_crew.sav");
-    sv_ok = sv_path[0] && fatInitDefault();
-#endif
+    int t = cardEepromGetType();
+    if (t >= 1 && t <= 3 && cardEepromGetSize() >= SV_BLK) { sv_type = t; sv_media = 1; }
+    else {
+        if (!sv_path[0]) strcpy(sv_path, "/glorified_crew.sav");
+        dldiSetMode(DLDI_MODE_ARM9);
+        if (sv_path[0] && fatInitDefault()) sv_media = 2;
+    }
+    sv_ok = sv_media != 0;
 #endif
 }
 // smoothed pose scalars
@@ -1995,7 +2023,7 @@ static void stats_screen(void)
             sprintf(b, "%d %-14.14s %6u  %d/3 GOALS%s", i + 1, level_name(i), (unsigned)SV.hi[i], sv_bits(SV.goals[i] & 7), (lv_full >> i) & 1 ? " CLEAN" : "");
             draw_text(fb, font_ui_bin, 8, 124 + i * 10, b, RGB15(22, 22, 28));
         }
-        draw_text_c(fb, font_ui_bin, 128, 178, sv_ok ? "A SPEND  B BACK  (SAVED)" : "A SPEND  B BACK  (RESETS AT POWER OFF)", RGB15(16, 16, 22));
+        draw_text_c(fb, font_ui_bin, 128, 178, sv_ok ? "A SPEND  B BACK  (SAVED)" : "A SPEND  B BACK  (NOT SAVED)", RGB15(16, 16, 22));
         fb = real; ui_flip(fb); swiWaitForVBlank(); input_scan(); u32 kd = keys_down();
         if (kd & KEY_UP) sel = (sel + 3) % 4;
         if (kd & KEY_DOWN) sel = (sel + 1) % 4;

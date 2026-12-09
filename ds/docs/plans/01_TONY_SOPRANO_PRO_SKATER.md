@@ -58,8 +58,9 @@ Sources distilled: owner's stated wishes (30 Nov, 2 Dec 2026), `docs/TONY_SOPRAN
 - Bottom screen: overhead map (letters yellow, gabagool pink, red cross + heading dot), TRICKS list (pauses), LEVEL SELECT
   (two taps).
 - Career: best score per level, goals ever, clean levels; one stat point per first-time goal and per clean level → SPEED / AIR
-  / BALANCE / SPIN (0-5). Free skate: no timer, keeps nothing. **Progress is RAM-only**: `fatInitDefault()` froze all input
-  with the kit's FIFO-less ARM7; `sv_load`/`sv_save` (`<rom>.sav`) exist but are off.
+  / BALANCE / SPIN (0-5). Free skate: no timer, keeps nothing. Progress is saved: the cart's save chip first (EEPROM/FLASH,
+  read back after every write), the SD card file `<rom>.sav` only when there is no chip and with `dldiSetMode(DLDI_MODE_ARM9)`
+  so the driver never waits on the kit's own ARM7. RAM-only when neither answers (the stats page says so).
 - Ending (levels 1-4 each with all letters + all gabagool at the end of a run): street, car, slow-motion bullet through the
   juice carton, shoulder hit, black-and-white flashback (`g_bw`), 3 s black, THE END, back to menu. Plays once.
 - Audio: `nrmidi.js` MIDI→MUSC (drums→kick/snare/hat/clap; bass/pad/lead; 60 Hz clock; ≤13,000 B and ≤180 s per song);
@@ -83,7 +84,8 @@ Sources distilled: owner's stated wishes (30 Nov, 2 Dec 2026), `docs/TONY_SOPRAN
    gabagool, goals parity, skater select (Tony only), career/stats, free skate, Mall, intro/storyboard, ending, music set
    (check what N64 audio plays), bottom-screen equivalents (pause-menu map/trick list).
 4. N64 camera in vert (inside/against the wall); N64 skater is a blocky figure.
-5. DS saves off (RAM-only progress) because `fatInitDefault()` froze input.
+5. DS save works only where a medium answers: the freeze was the DLDI driver handed to the kit's ARM7, now forced to the ARM9;
+   a save was not seen on hardware yet, only that neither attempt hangs in DeSmuME.
 6. Unverified everywhere: real hardware (DraStic, ParaLLEl), audio by ear, levels 2-4 dressing/tints in-game, stair blocks,
    revert/grab-hold in vert, Bowl layout, spine transfer and fakie/switch not done.
 7. Goals come from the base park for custom parks (`ds_skate3d` starter limitation).
@@ -111,8 +113,10 @@ Sources distilled: owner's stated wishes (30 Nov, 2 Dec 2026), `docs/TONY_SOPRAN
 - Port DS moves/collectables/goals/career/free skate/skater select/intro/ending (shared data from SKLV/SKCH), Mall as level 5
   if the poly budget allows, MIDI music via the CPU mixer (no RSP, see index conflict).
 ### Phase D - progression and saves
-- DS: find why `fatInitDefault()` freezes input with the FIFO-less ARM7 (DLDI needs FIFO), or save through a small
-  ARM7 mailbox command; N64: EEPROM 4k career. Test: save, power-cycle in emulator, Continue.
+- DS: **done for the skate game** - the freeze was DLDI autodetect running the driver on the kit's ARM7; the career now lives on
+  the cart's save chip (FAT only as a fallback, ARM9 mode). Give the same two-medium path to the other engines that save
+  (Somari Maker, Moonlight Holler, Cosmos Keeper, world3d, maker2d). N64: EEPROM 4k career, already in place.
+  Test: save, power-cycle, Continue; on the handheld, check that the stats page says `(SAVED)`.
 ### Phase E - kit (no-code test)
 - Studio tab edits every level (pieces, gaps, goals per level, letters, gabagool), skaters (look + face image), trick list
   points, music assignment per level, story/ending text; goals of a custom park become its own (not the base park's).

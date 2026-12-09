@@ -128,10 +128,10 @@ static void music_tick(void)
     }
 }
 // ---------------------------------------------------------------- save
-typedef struct { uint8_t x, z, state, crop, age, watered; } AFPlot; static AFPlot afp[160]; static int nafp;
+typedef struct { uint8_t x, z, state, crop, age, watered; } AFPlot; static AFPlot afp[160]; static int nafp; static MhLove love;
 #define AFP_MAGIC 0x31504641u   /* 'AFP1': the big-field plots follow the save record */
-static int save_write(void) { if (!saveOk || !savePath[0]) return 0; FILE *f = fopen(savePath, "wb"); if (!f) return 0; sv.px = (int16_t)((loc ? ret_x : px) * 8); sv.pz = (int16_t)((loc ? ret_z : pz) * 8); int ok = fwrite(&sv, sizeof sv, 1, f) == 1; if (ok) { uint32_t hd2[2] = { AFP_MAGIC, (uint32_t)nafp }; ok = fwrite(hd2, sizeof hd2, 1, f) == 1 && (nafp == 0 || fwrite(afp, sizeof afp[0], (size_t)nafp, f) == (size_t)nafp); } fclose(f); return ok; }
-static int save_read(void) { if (!saveOk || !savePath[0]) return 0; FILE *f = fopen(savePath, "rb"); if (!f) return 0; static MhSave t; int ok = fread(&t, sizeof t, 1, f) == 1; uint32_t hd2[2]; nafp = 0; if (ok && fread(hd2, sizeof hd2, 1, f) == 1 && hd2[0] == AFP_MAGIC && hd2[1] <= 160 && fread(afp, sizeof afp[0], hd2[1], f) == hd2[1]) nafp = (int)hd2[1]; fclose(f); if (!ok || !save_valid(&t)) { nafp = 0; return 0; } sv = t; px = sv.px / 8.0f; pz = sv.pz / 8.0f; return 1; }
+static int save_write(void) { if (!saveOk || !savePath[0]) return 0; FILE *f = fopen(savePath, "wb"); if (!f) return 0; sv.px = (int16_t)((loc ? ret_x : px) * 8); sv.pz = (int16_t)((loc ? ret_z : pz) * 8); int ok = fwrite(&sv, sizeof sv, 1, f) == 1; if (ok) { uint32_t hd2[2] = { AFP_MAGIC, (uint32_t)nafp }; ok = fwrite(hd2, sizeof hd2, 1, f) == 1 && (nafp == 0 || fwrite(afp, sizeof afp[0], (size_t)nafp, f) == (size_t)nafp); if (ok) { uint32_t lm = MH_LOVE_MAGIC; fwrite(&lm, sizeof lm, 1, f); fwrite(&love, sizeof love, 1, f); } } fclose(f); return ok; }
+static int save_read(void) { if (!saveOk || !savePath[0]) return 0; FILE *f = fopen(savePath, "rb"); if (!f) return 0; static MhSave t; int ok = fread(&t, sizeof t, 1, f) == 1; uint32_t hd2[2]; nafp = 0; memset(&love, 0, sizeof love); if (ok && fread(hd2, sizeof hd2, 1, f) == 1 && hd2[0] == AFP_MAGIC && hd2[1] <= 160 && fread(afp, sizeof afp[0], hd2[1], f) == hd2[1]) { nafp = (int)hd2[1]; uint32_t lm = 0; MhLove tl; if (fread(&lm, sizeof lm, 1, f) == 1 && lm == MH_LOVE_MAGIC && fread(&tl, sizeof tl, 1, f) == 1) love = tl; } fclose(f); if (!ok || !save_valid(&t)) { nafp = 0; return 0; } sv = t; px = sv.px / 8.0f; pz = sv.pz / 8.0f; return 1; }
 static void save_path(int argc, char **argv) { savePath[0] = 0; if (argc < 1 || !argv[0] || strlen(argv[0]) < 4 || strlen(argv[0]) > 250) return; strcpy(savePath, argv[0]); char *dot = strrchr(savePath, '.'); if (dot) strcpy(dot, ".sav"); else strcat(savePath, ".sav"); }
 
 // ---------------------------------------------------------------- guinea pigs
@@ -221,12 +221,27 @@ static void vil_update(void)
     for (int i = 0; i < MH_NVIL; i++) { const MhVSlot *t = vil_slot(i); const MhArea *A = &MH_AREAS[t->a]; float tx = (t->x + 0.5f - A->w * 0.5f) * CS, tz = (t->y + 0.5f - A->h * 0.5f) * CS;
         if (vArea[i] != t->a + 1 || (loc < LOC_AREA)) { vArea[i] = t->a + 1; vilx[i] = tx; vilz[i] = tz; } else { vilx[i] += (tx - vilx[i]) * 0.03f; vilz[i] += (tz - vilz[i]) * 0.03f; } }
 }
+volatile int dbg_acalls, dbg_vcalls;
+static void vil_say(int i, const char *l)
+{
+    int o = 0; talkLine[0] = 0;
+    for (; *l && o < 96; l++) { if (*l == '@') { const char *n = sv.player[0] ? sv.player : "FRIEND"; while (*n && o < 96) talkLine[o++] = *n++; } else talkLine[o++] = *l; }
+    talkLine[o] = 0; strcpy(talkName, MH_VILS[i].name);
+}
 static int vil_talk(void)
 {
+    dbg_vcalls++;
     for (int i = 0; i < MH_NVIL; i++) if (vArea[i] == area_i + 1 && dist2(px, pz, vilx[i], vilz[i]) < 2.6f * 2.6f) {
-        const char *l = MH_VILS[i].line[vLine[i]++ & 3]; int o = 0; talkLine[0] = 0;
-        for (; *l && o < 96; l++) { if (*l == '@') { const char *n = sv.player[0] ? sv.player : "FRIEND"; while (*n && o < 96) talkLine[o++] = *n++; } else talkLine[o++] = *l; }
-        talkLine[o] = 0; strcpy(talkName, MH_VILS[i].name); talkReq[0] = 0; talkT = 360; sfx(1100, 4); return 1; }
+        MhSlot *h = &sv.bag.s[act]; int held = h->id, day = sv.clk.day; talkReq[0] = 0;
+        if (held == IT_FLOWER && love_can_propose(&love, i, &sv.bag)) {   /* a wildflower and an iron ore at 8 hearts: a proposal */
+            love_propose(&love, i, &sv.bag, day); vil_say(i, "YES, @! I WILL MARRY YOU!"); snprintf(talkReq, sizeof talkReq, "MARRIED TO %s", MH_VILS[i].name); sfx(1500, 8); talkT = 420; save_write(); return 1; }
+        int g = love_gift(&love, i, held, day);
+        if (g > 0) { box_remove(&sv.bag, held, 1); vil_say(i, "FOR ME? THANK YOU, @!"); snprintf(talkReq, sizeof talkReq, "+%d  HEARTS %d", g, love_hearts(&love, i)); sfx(1400, 6); talkT = 360; save_write(); return 1; }
+        if (g < 0) { vil_say(i, "YOU ALREADY GAVE ME A GIFT TODAY."); snprintf(talkReq, sizeof talkReq, "HEARTS %d", love_hearts(&love, i)); sfx(900, 3); talkT = 300; return 1; }
+        int gain = love_talk(&love, i, day);
+        if (love.spouse == i + 1) { static const char *SP[3] = { "GOOD TO SEE YOU, DEAR @.", "I LOVE THE LIFE WE HAVE HERE.", "DON'T WORK TOO HARD TODAY, @." }; vil_say(i, SP[vLine[i]++ % 3]); snprintf(talkReq, sizeof talkReq, "MARRIED  HEARTS %d", love_hearts(&love, i)); }
+        else { vil_say(i, MH_VILS[i].line[vLine[i]++ & 3]); if (gain) snprintf(talkReq, sizeof talkReq, "+%d  HEARTS %d", gain, love_hearts(&love, i)); else snprintf(talkReq, sizeof talkReq, "HEARTS %d", love_hearts(&love, i)); }
+        talkT = 360; sfx(1100, 4); return 1; }
     return 0;
 }
 static void area_step(void)
@@ -286,6 +301,7 @@ static int spot_text(int kind)
 }
 static int area_action(void)
 {
+    dbg_acalls++;
     if (vil_talk()) return 1;
     const MhArea *A = &MH_AREAS[area_i]; int cx = (int)floorf(px / CS + A->w * 0.5f), cz = (int)floorf(pz / CS + A->h * 0.5f);
     for (int i = 0; i < A->ns; i++) {
@@ -332,8 +348,8 @@ static int room_action(void)       /* A pressed inside a building: the bed, the 
 }
 static void new_day(int fromPassOut)
 {
-    int gold = bin_sell_all(&sv.bin); sv.gold += gold; int gifts = pets_newday(&sv); farm_newday(&sv.farm_plots); afp_newday(); sv.clk.day++; int bk = bank_dayend(&sv); sv.clk.min = MH_DAY_START; sv.clk.sub = 0; passedOut = fromPassOut;
-    char b[40]; if (gold) snprintf(b, sizeof b, "SHIPPED %dG", gold); else snprintf(b, sizeof b, fromPassOut ? "YOU PASSED OUT" : "A NEW DAY"); if (gifts) snprintf(b, sizeof b, "%s +%d FLOWER IN CHEST", gold ? "SHIPPED" : "PIGS DUG UP", gifts); if (bk == 1) snprintf(b, sizeof b, "BANK EXTENDS 14 DAYS, +10%%"); say(b); save_write();
+    int gold = bin_sell_all(&sv.bin); sv.gold += gold; int gifts = pets_newday(&sv); int spouseEgg = love_newday(&love, &sv.chest); farm_newday(&sv.farm_plots); afp_newday(); sv.clk.day++; int bk = bank_dayend(&sv); sv.clk.min = MH_DAY_START; sv.clk.sub = 0; passedOut = fromPassOut;
+    char b[40]; if (gold) snprintf(b, sizeof b, "SHIPPED %dG", gold); else snprintf(b, sizeof b, fromPassOut ? "YOU PASSED OUT" : "A NEW DAY"); if (gifts) snprintf(b, sizeof b, "%s +%d FLOWER IN CHEST", gold ? "SHIPPED" : "PIGS DUG UP", gifts); if (bk == 1) snprintf(b, sizeof b, "BANK EXTENDS 14 DAYS, +10%%"); if (spouseEgg && !gifts && bk != 1) snprintf(b, sizeof b, "EGG FROM %s IN CHEST", MH_VILS[love.spouse - 1].name); say(b); save_write();
 }
 static void do_action(void)
 {
@@ -450,7 +466,8 @@ static void draw_world(float ex, float ey, float ez, float tx, float ty, float t
             if (dist2(px, pz, fx, fz) < 30 * 30) fbox(fx - 0.25f, 0.0f, fz - 0.25f, fx + 0.25f, 0.5f, fz + 0.25f, COL(28, 10, 24)); } }
     if (loc == LOC_AREA) for (int i = 0; i < nafp; i++) { const AFPlot *p = &afp[i]; if (p->state != P_PLANTED) continue; float cx = area_x(p->x) + CS * 0.5f, cz = area_z(p->z) + CS * 0.5f; if (dist2(px, pz, cx, cz) > 30 * 30) continue;
         int dd = MH_CROPS[p->crop].days; float g = 0.15f + 0.85f * p->age / (dd ? dd : 1); u16 c = p->age >= dd ? MH_CROPS[p->crop].col : COL(6, 20, 5); fbox(cx - 0.4f * g, 0.0f, cz - 0.4f * g, cx + 0.4f * g, 0.2f + 0.6f * g, cz + 0.4f * g, c); }
-    if (loc >= LOC_AREA) for (int i = 0; i < MH_NVIL; i++) if (vArea[i] == area_i + 1 && dist2(px, pz, vilx[i], vilz[i]) < 30 * 30) draw_person(vilx[i], vilz[i], atan2f(px - vilx[i], pz - vilz[i]), 0, MH_VILS[i].shirt & 0x7fff, MH_VILS[i].pants & 0x7fff, 0);
+    if (loc >= LOC_AREA) for (int i = 0; i < MH_NVIL; i++) if (vArea[i] == area_i + 1 && dist2(px, pz, vilx[i], vilz[i]) < 30 * 30) { draw_person(vilx[i], vilz[i], atan2f(px - vilx[i], pz - vilz[i]), 0, MH_VILS[i].shirt & 0x7fff, MH_VILS[i].pants & 0x7fff, 0);
+        { int hh = love_hearts(&love, i); if (hh >= 1) { float hop = 0.05f * sinf(frames * 0.15f + i); u16 hc = love.spouse == i + 1 ? COL(31, 25, 4) : hh >= 8 ? COL(31, 6, 12) : COL(26, 12, 18); fbox(vilx[i] - 0.09f, 2.25f + hop, vilz[i] - 0.05f, vilx[i] + 0.09f, 2.37f + hop, vilz[i] + 0.05f, hc); if (hh >= 5) fbox(vilx[i] - 0.05f, 2.37f + hop, vilz[i] - 0.05f, vilx[i] + 0.05f, 2.43f + hop, vilz[i] + 0.05f, hc); } } }
     if (!loc) for (int i = 0; i < MH_NNPC; i++) if (mh_npc[i].name[0]) draw_person(mh_npc[i].x, mh_npc[i].z, atan2f(px - mh_npc[i].x, pz - mh_npc[i].z), 0, mh_npc[i].shirt & 0x7fff, mh_npc[i].pants & 0x7fff, 0);
     draw_person(px, pz, hd, walkAnim, COL(8, 14, 26), COL(5, 6, 12), sv.bag.s[act].id && MH_ITEMS[sv.bag.s[act].id].kind == K_TOOL ? sv.bag.s[act].id : 0);
     glEnd(); glFlush(0);
@@ -601,7 +618,7 @@ static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDow
             if (touchDown || (kd & (KEY_A | KEY_START))) { scene = SC_PLAY; tab = TAB_BAG; view = VIEW_NONE; save_write(); sfx(1100, 5); } }
         else { textc(128, 18, "THE BANK TOOK THE LAND", COL(31, 14, 10)); snprintf(b, sizeof b, "NOT PAID BY DAY %d", bank_deadline(&sv)); textc(128, 46, b, COL(24, 24, 28)); textc(128, 62, "YOU HAVE TO START OVER.", COL(24, 24, 28)); textc(128, 130, "TAP TO TRY AGAIN", (frames >> 4) & 1 ? COL(31, 31, 31) : COL(16, 16, 20)); frames++;
             if (touchDown || (kd & (KEY_A | KEY_START))) { char pl[MH_NAME + 1], fm[MH_NAME + 1], pg[3][MH_NAME + 1]; strcpy(pl, sv.player); strcpy(fm, sv.farm); for (int i = 0; i < 3; i++) strcpy(pg[i], sv.pig[i]);
-                save_defaults(&sv); strcpy(sv.player, pl); strcpy(sv.farm, fm); for (int i = 0; i < 3; i++) strcpy(sv.pig[i], pg[i]); px = 0; pz = 4.2f; scene = SC_PLAY; tab = TAB_BAG; view = VIEW_NONE; save_write(); sfx(1100, 5); } }
+                save_defaults(&sv); memset(&love, 0, sizeof love); strcpy(sv.player, pl); strcpy(sv.farm, fm); for (int i = 0; i < 3; i++) strcpy(sv.pig[i], pg[i]); px = 0; pz = 4.2f; scene = SC_PLAY; tab = TAB_BAG; view = VIEW_NONE; save_write(); sfx(1100, 5); } }
         return; }
     // ---- play
     float dx = 0, dz = 0; float fx = sinf(cam), fz = cosf(cam), rx = -fz, rz = fx;
@@ -650,12 +667,14 @@ static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDow
 
 // video capture / attract loop (nrcapture.h): build with -DNR_CAPTURE; after 10 s idle the game starts a fresh run on the SNES map and walks it by script
 static const CapStep CAPS[] = { { 40, KEY_UP }, { 220, KEY_UP | KEY_RIGHT }, { 400, KEY_RIGHT }, { 600, KEY_DOWN | KEY_RIGHT }, { 800, KEY_DOWN }, { 1000, KEY_LEFT }, { 1200, KEY_UP | KEY_LEFT }, { 1500, KEY_UP }, { 1800, 0 }, { 1860, KEY_A }, { 1870, 0 }, { 2000, KEY_RIGHT }, { 2400, KEY_DOWN }, { 2800, KEY_LEFT }, { 3300, 0 } };
-volatile int dbg_scene, dbg_area, dbg_cnt[IT_NITEMS], dbg_px, dbg_pz, dbg_gold, dbg_warp = -1, dbg_sel = -1, dbg_face = -9999, dbg_pos = 0, dbg_x, dbg_z, dbg_caught, dbg_msgs, dbg_give = -1, dbg_loc;   /* test hooks: read by tools/moonlightbot.py through the ELF symbols */
+volatile int dbg_scene, dbg_area, dbg_cnt[IT_NITEMS], dbg_px, dbg_pz, dbg_gold, dbg_warp = -1, dbg_sel = -1, dbg_face = -9999, dbg_pos = 0, dbg_x, dbg_z, dbg_caught, dbg_msgs, dbg_give = -1, dbg_loc, dbg_love = -1, dbg_vil = -1, dbg_selitem = -1, dbg_vx, dbg_vz, dbg_varea, dbg_hearts[MH_NLOVE], dbg_spouse;   /* test hooks: read by tools/moonlightbot.py through the ELF symbols */
 static void dbg_sync(void)
 {
+    if (dbg_selitem >= 0) { for (int k = 0; k < MH_SLOTS; k++) if (sv.bag.s[k].id == dbg_selitem) { act = k; break; } dbg_selitem = -1; }
+    if (dbg_vil >= 0 && dbg_vil < MH_NVIL && scene == SC_PLAY) { int i = dbg_vil; dbg_vil = -1; vil_update(); if (vArea[i]) { if (loc < LOC_AREA || area_i != vArea[i] - 1) area_enter(vArea[i] - 1, MH_AREAS[vArea[i] - 1].w / 2, MH_AREAS[vArea[i] - 1].h / 2); vil_update(); px = vilx[i]; pz = vilz[i] - 1.0f; dbg_vx = (int)(vilx[i] * 100); dbg_vz = (int)(vilz[i] * 100); dbg_varea = vArea[i]; } }
     if (dbg_warp >= 0 && scene == SC_PLAY) { area_enter(dbg_warp, MH_AREAS[dbg_warp].w / 2, MH_AREAS[dbg_warp].h / 2); dbg_warp = -1; }
     if (dbg_sel >= 0) { act = dbg_sel; dbg_sel = -1; } if (dbg_face != -9999) { hd = dbg_face / 100.0f; dbg_face = -9999; } if (dbg_pos) { px = dbg_x / 100.0f; pz = dbg_z / 100.0f; dbg_pos = 0; }
-    if (dbg_give > 0 && dbg_give < IT_NITEMS) { box_add(&sv.bag, dbg_give, 1); dbg_give = -1; } dbg_loc = loc;
+    if (dbg_give > 0 && dbg_give < IT_NITEMS) { box_add(&sv.bag, dbg_give, 1); dbg_give = -1; } if (dbg_love >= 0) { for (int v = 0; v < MH_NLOVE; v++) love.aff[v] = (uint8_t)dbg_love; dbg_love = -1; } for (int v = 0; v < MH_NLOVE; v++) dbg_hearts[v] = love_hearts(&love, v); dbg_spouse = love.spouse; dbg_loc = loc;
     dbg_scene = scene; dbg_area = area_i; dbg_px = (int)(px * 100); dbg_pz = (int)(pz * 100); dbg_gold = sv.gold; for (int i = 0; i < IT_NITEMS; i++) dbg_cnt[i] = box_count(&sv.bag, i);
 }
 int main(int argc, char **argv)

@@ -209,3 +209,23 @@ static inline int mh_cook(MhBox *b) {
         if (box_count(b, a) >= 1 && box_count(b, c) >= 1) { MhBox t = *b; box_remove(&t, a, 1); box_remove(&t, c, 1); if (box_add(&t, d, 1)) return 0; *b = t; return d; } }
     return 0;
 }
+
+/* ---------------------------------------------------------------- hearts, gifts and marriage (the 20 villagers)
+ * Talking once a day (+4) and one gift a day (+3..+24, a wildflower is best) raise a villager's affection 0..255; every 25 is a heart (10 max).
+ * At 8 hearts, a villager accepts a wildflower with an iron ore ring when you are not married yet: the spouse then leaves an egg in the chest each morning.
+ * Kept in its own small block after the save so older save files still load. */
+#define MH_NLOVE 20
+#define MH_LOVE_MAGIC 0x4c4f5645u
+typedef struct { uint8_t aff[MH_NLOVE], gift_day[MH_NLOVE], talk_day[MH_NLOVE], spouse, wed_day; } MhLove;   /* spouse: 0 = single, else villager index + 1 */
+static inline int love_hearts(const MhLove *l, int v) { int h = l->aff[v] / 25; return h > 10 ? 10 : h; }
+static inline uint8_t love_dayk(int day) { return (uint8_t)(day % 250 + 1); }
+static inline int love_talk(MhLove *l, int v, int day) { if (v < 0 || v >= MH_NLOVE || l->talk_day[v] == love_dayk(day)) return 0; l->talk_day[v] = love_dayk(day); int a = l->aff[v] + 4; l->aff[v] = (uint8_t)(a > 255 ? 255 : a); return 4; }
+static inline int love_gift_value(int item) { if (item <= 0 || item >= IT_NITEMS) return 0; if (item == IT_FLOWER) return 20; int k = MH_ITEMS[item].kind; if (k != K_CROP && k != K_GOODS) return 0; int g = MH_ITEMS[item].sell / 6; return g < 3 ? 3 : g > 24 ? 24 : g; }
+static inline int love_gift(MhLove *l, int v, int item, int day) {   /* gain, 0 = not a gift, -1 = already given one today */
+    int g = love_gift_value(item); if (!g || v < 0 || v >= MH_NLOVE) return 0; if (l->gift_day[v] == love_dayk(day)) return -1;
+    l->gift_day[v] = love_dayk(day); int a = l->aff[v] + g; l->aff[v] = (uint8_t)(a > 255 ? 255 : a); return g; }
+static inline int love_can_propose(const MhLove *l, int v, const MhBox *bag) { return !l->spouse && v >= 0 && v < MH_NLOVE && love_hearts(l, v) >= 8 && box_count(bag, IT_FLOWER) >= 1 && box_count(bag, IT_ORE) >= 1; }
+static inline int love_propose(MhLove *l, int v, MhBox *bag, int day) {   /* 0 = accepted, 1 = married already, 2 = not enough hearts, 3 = need a wildflower and an iron ore */
+    if (l->spouse) return 1; if (v < 0 || v >= MH_NLOVE || love_hearts(l, v) < 8) return 2; if (box_count(bag, IT_FLOWER) < 1 || box_count(bag, IT_ORE) < 1) return 3;
+    box_remove(bag, IT_FLOWER, 1); box_remove(bag, IT_ORE, 1); l->spouse = (uint8_t)(v + 1); l->wed_day = love_dayk(day); return 0; }
+static inline int love_newday(const MhLove *l, MhBox *chest) { if (!l->spouse) return 0; return box_add(chest, IT_EGG, 1) == 0; }   /* 1 = an egg was left */

@@ -80,5 +80,16 @@ int main(void) {
       box_add(&b, IT_PUMPKIN, 1); box_add(&b, IT_EGG, 1); CHECK(mh_cook(&b) == IT_PIE && box_count(&b, IT_EGG) == 0, "pumpkin and egg make a pie");
       box_add(&b, IT_TURNIP, 1); box_add(&b, IT_CARROT, 1); CHECK(mh_cook(&b) == IT_STEW, "turnip and carrot make stew");
       CHECK(MH_ITEMS[IT_PIE].sell > MH_ITEMS[IT_PUMPKIN].sell + MH_ITEMS[IT_EGG].sell, "a cooked dish sells for more than its ingredients"); }
+    { MhLove l; MhBox bag, chest; memset(&l, 0, sizeof l); memset(&bag, 0, sizeof bag); memset(&chest, 0, sizeof chest);
+      CHECK(love_talk(&l, 3, 5) == 4 && love_talk(&l, 3, 5) == 0 && love_talk(&l, 3, 6) == 4, "talking gives affection once per day");
+      box_add(&bag, IT_FLOWER, 2); box_add(&bag, IT_HOE, 1); box_add(&bag, IT_ORE, 1);
+      CHECK(love_gift(&l, 3, IT_HOE, 5) == 0, "a tool is not a gift"); CHECK(love_gift(&l, 3, IT_FLOWER, 5) == 20 && love_gift(&l, 3, IT_FLOWER, 5) == -1 && love_gift(&l, 3, IT_FLOWER, 6) == 20, "a flower gives 20 once per day");
+      CHECK(love_gift(&l, 4, IT_PIE, 5) == 24, "a pie is a top gift (capped at 24)");
+      CHECK(!love_can_propose(&l, 3, &bag) && love_propose(&l, 3, &bag, 7) == 2, "no proposal below 8 hearts"); l.aff[3] = 200; CHECK(love_hearts(&l, 3) == 8, "200 affection is 8 hearts");
+      box_remove(&bag, IT_ORE, 1); CHECK(love_propose(&l, 3, &bag, 7) == 3, "needs a flower and an iron ore"); box_add(&bag, IT_ORE, 1);
+      CHECK(love_can_propose(&l, 3, &bag) && love_propose(&l, 3, &bag, 7) == 0 && l.spouse == 4 && box_count(&bag, IT_ORE) == 0, "accepted at 8 hearts: married, ore and a flower used");
+      CHECK(love_propose(&l, 5, &bag, 8) == 1, "you can only marry one person");
+      CHECK(love_newday(&l, &chest) == 1 && box_count(&chest, IT_EGG) == 1, "the spouse leaves an egg each morning"); l.spouse = 0; CHECK(love_newday(&l, &chest) == 0, "no egg when single");
+      l.aff[0] = 250; love_talk(&l, 0, 9); love_talk(&l, 0, 10); CHECK(l.aff[0] == 255 && love_hearts(&l, 0) == 10, "affection caps at 255, hearts at 10"); }
     printf("moonlight core: %d checks, %d failed\n", checks, fails); return fails != 0;
 }

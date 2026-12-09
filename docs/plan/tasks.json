@@ -1229,8 +1229,8 @@
       "depends": [],
       "status": "todo",
       "owner": "",
-      "updated": "",
-      "notes": ""
+      "updated": "2026-12-08",
+      "notes": "Started: hearts marker above villagers (pink, red at 8 hearts, gold for the spouse). The rest of the graphics pass is NOT done."
     },
     {
       "id": "WP-7.23",
@@ -1247,8 +1247,8 @@
       "depends": [],
       "status": "todo",
       "owner": "",
-      "updated": "",
-      "notes": "Cooking: three dishes (grilled fish, veg stew, pumpkin pie) cooked at the house kitchen; host test 81 checks and a DeSmuME bot (tools/moonlight_cookbot.py) walks into the house and cooks all three. Marriage and art still not done."
+      "updated": "2026-12-08",
+      "notes": "Cooking: three dishes (grilled fish, veg stew, pumpkin pie) cooked at the house kitchen; host test 81 checks and a DeSmuME bot (tools/moonlight_cookbot.py) walks into the house and cooks all three.  Hearts, gifts and marriage: 20 villagers, one talk and one gift a day, 8 hearts + wildflower + iron ore to propose, spouse leaves an egg each morning; 93 host checks and tools/moonlight_lovebot.py (6 PASS in DeSmuME). Saves not testable in DeSmuME (separate trailing block, old saves still load by design). Festivals, mine floors, tool upgrades still open."
     },
     {
       "id": "WP-7.24",

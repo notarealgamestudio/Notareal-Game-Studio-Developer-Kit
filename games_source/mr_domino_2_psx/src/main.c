@@ -183,10 +183,10 @@ static int camyaw_t;
 #define DOM_OBJ 11
 #define DOMCLUT ((481 << 6) | (CHAR_PAGE_X / 16))
 static void reset(void) {
-    px = 200; pz = 2450; pyaw = 1024; pclip = 0; pframe = 0; score = 0; ndown = 0; camyaw_t = 3584;
+    px = 560; pz = 2450; pyaw = 1024; pclip = 0; pframe = 0; score = 0; ndown = 0; camyaw_t = 3800;
     for (int i = 0; i < ND; i++) { dom[i].x = 500 + 0; dom[i].z = 2150 - 0; dom[i].yaw = 0; dom[i].tilt = 0; dom[i].vel = 0; dom[i].state = 0; }
     /* a gently curving line along the bottom of the ring track; each domino faces the next */
-    for (int i = 0; i < ND; i++) { dom[i].x = 700 + i * 95; dom[i].z = 2450; dom[i].yaw = 1024; }
+    for (int i = 0; i < ND; i++) { dom[i].x = 700 + i * 60; dom[i].z = 2450; dom[i].yaw = 3072;   /* pip face (+z) toward the player; falls toward +x via negative tilt */ }
 }
 static void update(void) {
     int ax = 0, az = 0;
@@ -202,7 +202,7 @@ static void update(void) {
         /* normalise roughly: diagonals use sum of two unit vectors */
         int l = (ax && az) ? 5800 : 4096; nx = px + (ax * sp) / l; nz = pz + (az * sp) / l;
         int blocked = 0;
-        for (int i = 0; i < ND; i++) if (dom[i].state == 0) { int dx = nx - dom[i].x, dz = nz - dom[i].z; if (dx * dx + dz * dz < 55 * 55) blocked = 1; }
+        for (int i = 0; i < ND; i++) if (dom[i].state == 0) { int dx = nx - dom[i].x, dz = nz - dom[i].z; if (dx * dx + dz * dz < 45 * 45) blocked = 1; }
         if (!blocked) { px = nx; pz = nz; }
         /* face the move direction: yaw so that model +z... model faces +Z at yaw 0 */
         int target = 0; { int a = ax, b = az; /* atan2 via table search */
@@ -212,14 +212,14 @@ static void update(void) {
     } else pframe = 0;
     if (PRESSED(PAD_L2) && nclip) { pclip = (pclip + 1) % nclip; pframe = 0; }
     /* push: X near the first domino starts the chain */
-    if (PRESSED(PAD_CROSS) && dom[0].state == 0) { int dx = px - dom[0].x, dz = pz - dom[0].z; if (dx * dx + dz * dz < 150 * 150) { dom[0].state = 1; dom[0].vel = 6; } }
+    if (PRESSED(PAD_CROSS) && dom[0].state == 0) { int dx = px - dom[0].x, dz = pz - dom[0].z; if (dx * dx + dz * dz < 170 * 170) { dom[0].state = 1; dom[0].vel = 6; } }
     for (int i = 0; i < ND; i++) if (dom[i].state == 1) {
         dom[i].vel += 3; dom[i].tilt += dom[i].vel;
-        if (i + 1 < ND && dom[i + 1].state == 0 && dom[i].tilt > 220) { dom[i + 1].state = 1; dom[i + 1].vel = dom[i].vel / 2 + 4; score += 40; }
+        if (i + 1 < ND && dom[i + 1].state == 0 && dom[i].tilt > 250) { dom[i + 1].state = 1; dom[i + 1].vel = dom[i].vel / 2 + 4; score += 40; }
         if (dom[i].tilt >= 980) { dom[i].tilt = 980; dom[i].state = 2; ndown++; if (i == ND - 1) score += 40; }
     }
     int cyaw = camyaw_t;
-    set_camera(px - ((COS(cyaw) * 520) >> 12), 430, pz - ((SIN(cyaw) * 520) >> 12), cyaw);
+    set_camera(px - ((COS(cyaw) * 650) >> 12), 520, pz - ((SIN(cyaw) * 650) >> 12), cyaw);
 }
 
 static SVECTOR pose[128];
@@ -236,7 +236,7 @@ static void draw_all(void) {
     for (int i = 0; i < ND; i++) {
         int dx = dom[i].x - camx, dz = dom[i].z - camz; int d = (dx * c + dz * s) >> 12;
         if (d < -200 || d > 3400) continue;
-        set_object(dom[i].x, 0, dom[i].z, dom[i].yaw, dom[i].tilt);
+        set_object(dom[i].x, 0, dom[i].z, dom[i].yaw, -dom[i].tilt);
         clut_ov = DOMCLUT; draw_obj(&propO[DOM_OBJ], 0, 0); clut_ov = -1;
     }
     /* Mr. Domino */

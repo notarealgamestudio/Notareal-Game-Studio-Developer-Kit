@@ -328,6 +328,32 @@
         const short = D.stages.filter(s => C.stageLength(s) < 2500).map(s => s.name);
         return ok(b.cars + ' cars, ' + b.stages + ' stages, two sections, ' + b.block.length + ' of ' + k + ' bytes (' + (fits ? 'fits' : 'TOO BIG, remove a stage or shorten a road') + ')' + (short.length ? '. Short stages (under 2,500 m): ' + short.join(', ') : '. Every stage is a real road.') + ' Run export_rom, or press Export in the Cruise tab, to write the .z64.', { cars: b.cars, stages: b.stages, bytes: b.block.length, window: k, fits, shortStages: short });
     } });
+    /* Bmac Goes to War (N64): guns, enemy kinds, mission enemy counts */
+    const Bmac = () => (typeof module !== 'undefined' && module.exports ? require('./nrbmac.js') : root.NRBmac);
+    const bmacData = P => { const B = Bmac(); if (!P.bmac || !Array.isArray(P.bmac.weapons) || !Array.isArray(P.bmac.etypes) || !Array.isArray(P.bmac.missions)) { P.bmac = JSON.parse(JSON.stringify(B.DEFAULTS)); P.console = 'n64'; } return P.bmac; };
+    T.register({ id: 'bmac_content', about: 'Read the N64 Bmac Goes to War data, creating it from the engine defaults if the project has none: weapons (dmg, rate, mag, reserve, spread, pellets, range, reload, burst, splash, splashr), enemy kinds (hp, speed, range, rate, dmg, pellets, acc, scale, shield, block, panic, melee) and mission enemy counts. The Bmac tab edits the same data by hand; Build & export (or export_rom) writes the .z64.', args: {}, permission: 'workspace', output: 'counts, the legal ranges and the data', fn: (a, c) => {
+        const P = c.P(); if (!P) return no('No game open.');
+        const B = Bmac(), D = bmacData(P); dirty(c);
+        return ok(D.weapons.length + ' weapons, ' + D.etypes.length + ' enemy kinds, ' + D.missions.length + ' missions. Ranges: ' + JSON.stringify(B.LIMITS) + '. Use bmac_set to change one value and bmac_build to check it packs.', D);
+    } });
+    T.register({ id: 'bmac_set', about: 'Edit one value of the Bmac data by dotted path, e.g. "weapons.1.dmg" 2.5, "weapons.1.mag" 40, "etypes.0.hp" 80, "etypes.2.melee" 1, "missions.0.soldiers" 8. Values outside the range the game accepts are refused.', args: { path: 'dotted path into the bmac data', value: 'new number' }, permission: 'workspace', output: 'old -> new', fn: (a, c) => {
+        const P = c.P(); if (!P) return no('No game open.');
+        const B = Bmac(), D = bmacData(P), m = /^(weapons|etypes|missions)\.(\d+)\.(\w+)$/.exec(String(a.path || ''));
+        if (!m) return no('Use a path like "weapons.1.dmg", "etypes.0.hp" or "missions.0.soldiers". bmac_content lists the fields.');
+        const row = D[m[1]][+m[2]], f = m[3], lim = B.LIMITS[{ weapons: 'weapon', etypes: 'etype', missions: 'mission' }[m[1]]][f];
+        if (!row) return no('There is no row ' + m[2] + ' in ' + m[1] + '.');
+        const flag = m[1] === 'etypes' && (f === 'panic' || f === 'melee');
+        if (!lim && !flag) return no('"' + f + '" is not a field of ' + m[1] + '. bmac_content lists them.');
+        const v = +a.value; if (!isFinite(v)) return no(f + ' must be a number.');
+        if (!flag && (v < lim[0] || v > lim[1])) return no(f + ' must be ' + lim[0] + '-' + lim[1] + '.');
+        const old = row[f]; row[f] = flag ? (v ? 1 : 0) : v; dirty(c);
+        return ok(a.path + ': ' + old + ' -> ' + row[f], { path: a.path, from: old, to: row[f] });
+    } });
+    T.register({ id: 'bmac_build', about: 'Pack the Bmac data exactly as the ROM reads it (BMWP, BMEN, BMMS) and report the size against the 65,536-byte NRGDATA1 window. Read-only; export_rom or the Bmac tab button writes the .z64.', args: {}, permission: 'read', output: 'section sizes and counts', fn: (a, c) => {
+        const P = c.P(); if (!P) return no('No game open.');
+        const B = Bmac(), b = B.build({ bmac: bmacData(P) });
+        return ok(b.stats.weapons + ' weapons, ' + b.stats.etypes + ' enemy kinds, ' + b.stats.missions + ' missions, ' + b.stats.bytes + ' of 65536 bytes.', b.stats);
+    } });
     T.list = () => TOOLS.map(t => ({ id: t.id, about: t.about, args: t.args, permission: t.permission || 'workspace', class: T.CLASS(t.id), output: t.output || '', group: t.group || 'studio' }));
     /* ctx.guard (optional, from nrtasks.js) can refuse a tool before it runs: guided mode, release approval. */
     /* WP-4.2: every tool has a permission class. read = looks only; edit = changes the open game; destructive = removes or replaces work; external = runs a program, reaches the network or builds a release.

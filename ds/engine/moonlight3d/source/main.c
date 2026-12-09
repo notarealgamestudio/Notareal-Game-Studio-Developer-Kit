@@ -316,7 +316,7 @@ static int room_action(void)       /* A pressed inside a building: the bed, the 
     if (loc == LOC_HOUSE) {
         if (dist2(px, pz, -3.9f, -2.2f) < 2.6f * 2.6f) { fadeDir = 1; fadeT = 0; fadeNext = 1; scene = SC_FADE; return 1; }       /* sleep: the day ends */
         if (dist2(px, pz, 1.8f, -3.4f) < 2.2f * 2.2f) { say("THE TV IS ALL STATIC"); sfx(300, 4); return 1; }
-        if (dist2(px, pz, 4.2f, -2.0f) < 2.4f * 2.4f) { say("A TIDY KITCHEN. NOTHING TO COOK YET"); sfx(700, 3); return 1; }
+        if (dist2(px, pz, 4.2f, -2.0f) < 2.4f * 2.4f) { int dish = mh_cook(&sv.bag); if (dish) { char cb[40]; snprintf(cb, sizeof cb, "COOKED %s", MH_ITEMS[dish].name); say(cb); sfx(1100, 6); } else say("NEED FISH+WOOD, TURNIP+CARROT OR PUMPKIN+EGG"); return 1; }
         if (dist2(px, pz, 0.1f, 0.1f) < 1.9f * 1.9f) { say("THE FARM TABLE"); sfx(700, 3); return 1; }
     } else if (loc == LOC_STORE) {
         if (dist2(px, pz, 0, -1.2f) < 2.6f * 2.6f) { dlg_begin(DLG_HELLO); return 1; }
@@ -650,11 +650,12 @@ static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDow
 
 // video capture / attract loop (nrcapture.h): build with -DNR_CAPTURE; after 10 s idle the game starts a fresh run on the SNES map and walks it by script
 static const CapStep CAPS[] = { { 40, KEY_UP }, { 220, KEY_UP | KEY_RIGHT }, { 400, KEY_RIGHT }, { 600, KEY_DOWN | KEY_RIGHT }, { 800, KEY_DOWN }, { 1000, KEY_LEFT }, { 1200, KEY_UP | KEY_LEFT }, { 1500, KEY_UP }, { 1800, 0 }, { 1860, KEY_A }, { 1870, 0 }, { 2000, KEY_RIGHT }, { 2400, KEY_DOWN }, { 2800, KEY_LEFT }, { 3300, 0 } };
-volatile int dbg_scene, dbg_area, dbg_cnt[IT_NITEMS], dbg_px, dbg_pz, dbg_gold, dbg_warp = -1, dbg_sel = -1, dbg_face = -9999, dbg_pos = 0, dbg_x, dbg_z, dbg_caught, dbg_msgs;   /* test hooks: read by tools/moonlightbot.py through the ELF symbols */
+volatile int dbg_scene, dbg_area, dbg_cnt[IT_NITEMS], dbg_px, dbg_pz, dbg_gold, dbg_warp = -1, dbg_sel = -1, dbg_face = -9999, dbg_pos = 0, dbg_x, dbg_z, dbg_caught, dbg_msgs, dbg_give = -1, dbg_loc;   /* test hooks: read by tools/moonlightbot.py through the ELF symbols */
 static void dbg_sync(void)
 {
     if (dbg_warp >= 0 && scene == SC_PLAY) { area_enter(dbg_warp, MH_AREAS[dbg_warp].w / 2, MH_AREAS[dbg_warp].h / 2); dbg_warp = -1; }
     if (dbg_sel >= 0) { act = dbg_sel; dbg_sel = -1; } if (dbg_face != -9999) { hd = dbg_face / 100.0f; dbg_face = -9999; } if (dbg_pos) { px = dbg_x / 100.0f; pz = dbg_z / 100.0f; dbg_pos = 0; }
+    if (dbg_give > 0 && dbg_give < IT_NITEMS) { box_add(&sv.bag, dbg_give, 1); dbg_give = -1; } dbg_loc = loc;
     dbg_scene = scene; dbg_area = area_i; dbg_px = (int)(px * 100); dbg_pz = (int)(pz * 100); dbg_gold = sv.gold; for (int i = 0; i < IT_NITEMS; i++) dbg_cnt[i] = box_count(&sv.bag, i);
 }
 int main(int argc, char **argv)

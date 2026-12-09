@@ -101,6 +101,8 @@
             if (TL) Pb.timeline = [TL.step('title', { title: 'Title screen', text: 'MONEY STACKAZ' }), TL.step('arcade', { title: 'Money Stackaz', mode: 'money', cfg: Pb.money }), TL.step('credits', { title: 'Credits', text: 'MONEY STACKAZ\nMade with Notareal Game Studio' })];
             return { engine: 'arcade', tab: 'puzzle', template: t, project: Pb, note: 'Money Stackaz: the falling-block staple. Puzzle tab for the board, speed, goal, colours and piece shapes; Arcade export buttons for the real DS ROM and the PC page. NES, SNES, GBA and DS can all open the console bench; only the DS produces a native ROM from this template.' };
         }
+        if (id === 'bmac_goes_to_war' && o.console === 'n64') { const BM = node ? require('./nrbmac.js') : root.NRBmac, Pb = cl(base); Pb.meta.title = title; Pb.genre = 'military_shooter'; Pb.theme = theme || 'factory'; Pb.console = 'n64'; Pb.bmac = JSON.parse(JSON.stringify(BM.DEFAULTS));
+            return { engine: 'bmac', tab: 'bmac', template: t, project: Pb, note: 'Bmac Goes to War (N64): the Bmac tab edits every gun, enemy kind and mission enemy count, and exports the studio\'s N64 Bmac ROM with your numbers packed in.' }; }
         if (id === 'bmac_goes_to_war') {
             const Pb = cl(base), TL = node ? require('./nrtimeline.js') : root.NRTimeline, star = 'bmac';
             Pb.meta.title = 'Modern Military Shooter'; Pb.genre = 'military_shooter'; Pb.theme = theme || 'factory';

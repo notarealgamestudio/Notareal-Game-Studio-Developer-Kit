@@ -207,3 +207,9 @@ Owner report: playing Jabroni Hawk at Joe's and exiting back to the bedroom froz
 
 ## Faster present on three more N64 engines
 - skate64, w3soft, wrestling64 now use nr_present32_bgr555_fast (wrestling was on the slower _lut). Title screen pixel-identical in ParaLLEl; wrestling and w3soft boot. Tony Soprano N64 ROM rebuilt. WP-7.44 still open (no in-ROM frame rate number taken).
+
+## Bmac studio tab (WP-7.36)
+- New Bmac tab (editor_bmac.js), N64 template, scope/capabilities/roles entries, assistant tools bmac_content/bmac_set/bmac_build, ROM embedded in the studio. Playwright click-through exported a ROM with the edited numbers; booted in ParaLLEl. Entry studio-engine-tab-wiring for Joy.
+
+## Moonlight DS cooking (WP-7.23)
+- mh_cook + three dishes, kitchen wired, bot-verified in DeSmuME (tools/moonlight_cookbot.py). Marriage/art still open.

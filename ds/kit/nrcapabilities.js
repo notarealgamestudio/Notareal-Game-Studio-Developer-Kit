@@ -44,6 +44,7 @@
         { id: 'research', label: 'Joy\'s web research: switch it on, search, read and keep notes with the game (off by default, only search words leave the computer)', tab: 'lab', fn: 'researchPanel', ai: ['web_status', 'web_search', 'web_read', 'research_save', 'research_list', 'research_delete'] },
         { id: 'joyneeds', label: 'What Joy needs: every kind of assistant work with the program, model, switch or permission level it needs, and what is missing on this computer', tab: 'lab', fn: 'joyNeedsPanel', ai: ['joy_needs'] },
         { id: 'cruise', label: 'Cruise 64: cars, stages, the race story and the N64 ROM export', tab: 'cruise', fn: 'cruiseTab', ai: ['cruise_content', 'cruise_set', 'cruise_build'] },
+        { id: 'bmac', label: 'Bmac Goes to War (N64): guns, enemy kinds, mission enemy counts and the N64 ROM export', tab: 'bmac', fn: 'bmacTab', ai: ['bmac_content', 'bmac_set', 'bmac_build'] },
         { id: 'snescircuit', label: 'SNES kart circuit designer (draw the real Mode 7 track)', tab: 'level3d', fn: 'snesCircuitPanel', ai: ['snes_circuit'] },
         { id: 'arcade', label: 'Minigames and their content designers', tab: 'arcade', fn: 'arcadeTab', ai: ['set_arcade', 'get_design', 'set_design', 'add_design_item', 'remove_design_item'] },
         { id: 'war_loadout', label: '3D warfare: weapon rack and the two-weapon loadout', tab: 'arcade', fn: 'arcadeTab', ai: ['project_get', 'project_set'] },

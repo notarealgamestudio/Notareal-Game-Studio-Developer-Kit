@@ -69,10 +69,16 @@ int main(void) {
       MhSave l; save_defaults(&l); l.clk.day = 28; CHECK(bank_dayend(&l) == 0, "the due day itself is fine"); l.clk.day = 29; CHECK(bank_dayend(&l) == 1 && l.ext == 1 && l.debt == 2200 && bank_deadline(&l) == 42, "missing it adds 10%% and 14 days (%d)", l.debt);
       l.clk.day = 42; CHECK(bank_dayend(&l) == 0, "the extension day is fine"); l.clk.day = 43; CHECK(bank_dayend(&l) == 2 && l.ending == 2, "missing the extension loses the land");
       MhSave n; save_defaults(&n); n.clk.day = 99; mh_debt0 = 0; n.debt = 0; CHECK(bank_dayend(&n) == 0 && bank_pay(&n, 5, &bi) == 0, "no loan means no bank"); mh_debt0 = 2000; }
-    { uint8_t d[MHDT_BYTES_QUEST]; memset(d, 0, sizeof d); d[0] = 1; d[1] = IT_NITEMS - 1; d[2] = 3; d[3] = 42; d[4] = 250; d[6] = 0xB8; d[7] = 0x0B; d[8] = 14; d[9] = 1;
+    { uint8_t d[MHDT_BYTES_QUEST]; memset(d, 0, sizeof d); d[0] = 1; d[1] = MH_DATA_ITEMS - 1; d[2] = 3; d[3] = 42; d[4] = 250; d[6] = 0xB8; d[7] = 0x0B; d[8] = 14; d[9] = 1;
       uint8_t *p = d + MHDT_QUEST_BASE + 80; p[0] = 2; p[1] = IT_EGG; p[2] = 4; p[4] = 44; p[5] = 1; memcpy(p + 8, "FOUR EGGS?", 10);
       d[MHDT_NPC_BASE] = 'Z';
       CHECK(mh_apply(d, sizeof d) && mh_quest[1].giver == 2 && mh_quest[1].item == IT_EGG && mh_quest[1].count == 4 && mh_quest[1].reward == 300 && !strcmp(mh_quest[1].ask, "FOUR EGGS?") && mh_npc[0].name[0] == 'Z', "mh_apply reads people and errands from the block");
       CHECK(mh_debt0 == 3000 && mh_deadline == 14, "the studio can set the loan and its due day (%d, %d)", mh_debt0, mh_deadline); CHECK(!mh_apply(d, 100), "a short block is refused"); }
+    { MhBox b; memset(&b, 0, sizeof b); CHECK(mh_cook(&b) == 0, "an empty bag cooks nothing");
+      box_add(&b, IT_FISH, 2); CHECK(mh_cook(&b) == 0 && box_count(&b, IT_FISH) == 2, "one ingredient is not a recipe and nothing is used");
+      box_add(&b, IT_WOOD, 1); CHECK(mh_cook(&b) == IT_GRILLED && box_count(&b, IT_FISH) == 1 && box_count(&b, IT_WOOD) == 0 && box_count(&b, IT_GRILLED) == 1, "fish and wood make grilled fish and use one of each");
+      box_add(&b, IT_PUMPKIN, 1); box_add(&b, IT_EGG, 1); CHECK(mh_cook(&b) == IT_PIE && box_count(&b, IT_EGG) == 0, "pumpkin and egg make a pie");
+      box_add(&b, IT_TURNIP, 1); box_add(&b, IT_CARROT, 1); CHECK(mh_cook(&b) == IT_STEW, "turnip and carrot make stew");
+      CHECK(MH_ITEMS[IT_PIE].sell > MH_ITEMS[IT_PUMPKIN].sell + MH_ITEMS[IT_EGG].sell, "a cooked dish sells for more than its ingredients"); }
     printf("moonlight core: %d checks, %d failed\n", checks, fails); return fails != 0;
 }

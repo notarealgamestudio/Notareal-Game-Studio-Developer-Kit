@@ -16,7 +16,7 @@
             allow: ['paint_new', 'paint_text', 'paint_draw', 'paint_use', 'kit_set_sprite', 'kit_set_texture', 'kit_set_background', 'level3d_wall', 'project_note_add', 'undo_last_change'],
             instructions: 'You are Art. Make faces, bodies, tiles and textures that look real and detailed, not blocky. Run paint_check against the console profile before you use a picture and stay inside its palette and size limits.' },
         story: { name: 'Story', about: 'Dialogue, names, text, quests and game shell words.', groups: [], destructive: false,
-            allow: ['kit_set_text', 'game_shell_set', 'hollow_set', 'town_set', 'bracelet_set', 'cruise_set', 'set_title', 'make_game', 'study_note_add', 'project_note_add', 'undo_last_change'],
+            allow: ['kit_set_text', 'game_shell_set', 'hollow_set', 'town_set', 'bracelet_set', 'cruise_set', 'bmac_set', 'set_title', 'make_game', 'study_note_add', 'project_note_add', 'undo_last_change'],
             instructions: 'You are Story. Write dialogue and text that fits each character as recorded in the project. Never rename a game or change a title the owner set; ask if unsure. Keep lines inside the text-length limits of the console.' },
         builder: { name: 'Builder', about: 'Engines, levels, logic, timelines, export. Can replace and rebuild.', groups: ['studio', 'engine kit'], destructive: true,
             allow: null,

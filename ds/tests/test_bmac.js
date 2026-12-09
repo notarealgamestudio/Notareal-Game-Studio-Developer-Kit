@@ -21,4 +21,13 @@ ok(r.weapons[1].mag === 0 && r.weapons[1].rate === 0 && r.weapons[1].dmg <= 99.9
 ok(B.fix({ bmac: { etypes: [{ name: 'a very long enemy name' }] } }).etypes[0].name.length <= 12, 'names are trimmed to fit');
 const bad = new Uint8Array(wild.block); bad[0] = 0; ok(run(bad).applied === 0, 'a block without the NRGDATA1 mark is ignored');
 const cut = wild.block.slice(0, 40); ok(run(cut).applied === 0, 'a truncated block is ignored, not trusted');
+/* studio wiring: the N64 template, the engine scope and the assistant's tools */
+{ const T = require('../kit/nrtemplates.js'), S = require('../kit/nrscope.js'), K = require('../kit/nrenginekit.js'), TL = require('../kit/nrtools.js');
+  const r = T.apply('bmac_goes_to_war', K.start('ds_skate3d', { seed: 1 }), { console: 'n64', title: 'Test' });
+  ok(r.engine === 'bmac' && r.tab === 'bmac' && r.project.bmac && r.project.bmac.weapons.length === B.DEFAULTS.weapons.length, 'the N64 Bmac template starts a project with the weapon, enemy and mission tables');
+  ok(S.engine(r.project) === 'bmac' && S.tabs(r.project).has('bmac'), 'the studio shows the Bmac tab for that project');
+  const P = r.project, c = { P: () => P, hooks: { markDirty() {} } };
+  ok(TL.run('bmac_set', { path: 'weapons.1.dmg', value: 2.5 }, c).ok && P.bmac.weapons[1].dmg === 2.5, 'bmac_set changes a gun');
+  ok(!TL.run('bmac_set', { path: 'weapons.1.mag', value: 9999 }, c).ok && !TL.run('bmac_set', { path: 'weapons.1.bogus', value: 1 }, c).ok, 'bmac_set refuses a value or field the game cannot take');
+  ok(TL.run('bmac_build', {}, c).ok, 'bmac_build packs the edited data'); }
 console.log('bmac data writer: ' + n + ' checks, 0 failed');

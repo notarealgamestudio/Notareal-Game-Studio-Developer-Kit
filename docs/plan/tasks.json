@@ -1248,7 +1248,7 @@
       "status": "todo",
       "owner": "",
       "updated": "",
-      "notes": ""
+      "notes": "Cooking: three dishes (grilled fish, veg stew, pumpkin pie) cooked at the house kitchen; host test 81 checks and a DeSmuME bot (tools/moonlight_cookbot.py) walks into the house and cooks all three. Marriage and art still not done."
     },
     {
       "id": "WP-7.24",
@@ -1482,7 +1482,7 @@
       "status": "doing",
       "owner": "freebuff",
       "updated": "2026-12-08",
-      "notes": "2026-12-08: title layout fixed, state machine covered by host checks; the N64 build still edits bm_data.h + rebuild (no kit section yet) and the .z64 is not rebuilt here. 2026-12-08 (later): guns, enemy kinds and mission enemy counts are now studio data: kit/nrbmac.js writes BMWP/BMEN/BMMS sections into an NRGDATA1 block (nrg_data.c, 64 KB), engine/bmac64/source/bm_block.h applies them at start-up with clamping; tests/test_bmac.js (11 checks) has the real C reader apply kit-built blocks and checks the kit defaults never drift from bm_data.h; the N64 ROM was rebuilt and a patched ROM boots in ParaLLEl to the prologue like the stock one. NOT done: a studio tab/export button for it (the N64 Bmac is not an embedded studio engine yet), and no in-ROM play check that an edited gun changes the fight."
+      "notes": "2026-12-08: title layout fixed, state machine covered by host checks; the N64 build still edits bm_data.h + rebuild (no kit section yet) and the .z64 is not rebuilt here. 2026-12-08 (later): guns, enemy kinds and mission enemy counts are now studio data: kit/nrbmac.js writes BMWP/BMEN/BMMS sections into an NRGDATA1 block (nrg_data.c, 64 KB), engine/bmac64/source/bm_block.h applies them at start-up with clamping; tests/test_bmac.js (11 checks) has the real C reader apply kit-built blocks and checks the kit defaults never drift from bm_data.h; the N64 ROM was rebuilt and a patched ROM boots in ParaLLEl to the prologue like the stock one. NOT done: a studio tab/export button for it (the N64 Bmac is not an embedded studio engine yet), and no in-ROM play check that an edited gun changes the fight. Studio tab added (Bmac 3D shooter): weapons, enemy kinds, mission counts, export button, N64 template, assistant tools bmac_content/bmac_set/bmac_build. Clicked in the real studio with Playwright: edited a gun, exported, the ROM holds the edited BMWP numbers and boots in ParaLLEl. Still not checked: that an edited gun changes a fight in the ROM."
     },
     {
       "id": "WP-7.40",

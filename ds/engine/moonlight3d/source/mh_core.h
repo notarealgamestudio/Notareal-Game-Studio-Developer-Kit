@@ -6,7 +6,7 @@
 #include <string.h>
 
 /* ---------------------------------------------------------------- items */
-enum { IT_NONE, IT_HOE, IT_CAN, IT_TURNIP_SEED, IT_PUMPKIN_SEED, IT_CARROT_SEED, IT_TURNIP, IT_PUMPKIN, IT_CARROT, IT_EGG, IT_HAY, IT_FLOWER, IT_ROD, IT_FISH, IT_WOOD, IT_STONE, IT_ORE, IT_NITEMS };
+enum { IT_NONE, IT_HOE, IT_CAN, IT_TURNIP_SEED, IT_PUMPKIN_SEED, IT_CARROT_SEED, IT_TURNIP, IT_PUMPKIN, IT_CARROT, IT_EGG, IT_HAY, IT_FLOWER, IT_ROD, IT_FISH, IT_WOOD, IT_STONE, IT_ORE, IT_GRILLED, IT_STEW, IT_PIE, IT_NITEMS };
 #define MH_DATA_ITEMS 12   /* items 1..11 live in the studio data block; later ones keep built-in defaults */
 enum { K_NONE, K_TOOL, K_SEED, K_CROP, K_GOODS };
 typedef struct { char name[13]; uint8_t kind, stack; uint16_t sell; uint8_t crop; char code[3]; uint16_t col; uint16_t buy; } MhItem;   /* crop: which crop a seed grows / a crop item is */
@@ -29,7 +29,12 @@ static MhItem MH_ITEMS[IT_NITEMS] = {
     { "WOOD", K_GOODS, 99, 8, 0, "WD", RGB5(16, 10, 4), 12 },
     { "STONE", K_GOODS, 99, 10, 0, "ST", RGB5(18, 18, 18), 15 },
     { "IRON ORE", K_GOODS, 99, 45, 0, "OR", RGB5(22, 12, 8), 0 },
+    { "GRILLED FISH", K_GOODS, 99, 110, 0, "GF", RGB5(28, 18, 8), 0 },
+    { "VEG STEW", K_GOODS, 99, 120, 0, "SW", RGB5(26, 14, 6), 0 },
+    { "PUMPKIN PIE", K_GOODS, 99, 260, 0, "PI", RGB5(30, 20, 6), 0 },
 };
+/* cooking: two ingredients make one dish; the kitchen cooks the first recipe the bag can pay for */
+static const uint8_t MH_RECIPES[3][3] = { { IT_FISH, IT_WOOD, IT_GRILLED }, { IT_TURNIP, IT_CARROT, IT_STEW }, { IT_PUMPKIN, IT_EGG, IT_PIE } };
 /* crops: days to grow when watered each day, the item it gives, and how many */
 typedef struct { char name[10]; uint8_t days, yield_item, yield_n; uint16_t col; } MhCrop;
 static MhCrop MH_CROPS[4] = { { "", 0, 0, 0, 0 }, { "TURNIP", 4, IT_TURNIP, 1, RGB5(24, 20, 26) }, { "PUMPKIN", 8, IT_PUMPKIN, 1, RGB5(30, 16, 2) }, { "CARROT", 5, IT_CARROT, 2, RGB5(30, 12, 2) } };
@@ -43,6 +48,7 @@ static inline int box_add(MhBox *b, int id, int n) {           /* returns how ma
     for (int i = 0; i < MH_SLOTS && n > 0; i++) if (b->s[i].id == id && b->s[i].n < mx) { int t = mx - b->s[i].n; if (t > n) t = n; b->s[i].n += t; n -= t; }
     for (int i = 0; i < MH_SLOTS && n > 0; i++) if (!b->s[i].id) { int t = n > mx ? mx : n; b->s[i].id = id; b->s[i].n = t; n -= t; }
     return n; }
+static inline int box_remove(MhBox *b, int id, int n) { for (int i = 0; i < MH_SLOTS && n > 0; i++) if (b->s[i].id == id) { int t = b->s[i].n < n ? b->s[i].n : n; b->s[i].n -= t; n -= t; if (b->s[i].n <= 0) b->s[i].id = b->s[i].n = 0; } return n == 0; }
 static inline int box_count(const MhBox *b, int id) { int c = 0; for (int i = 0; i < MH_SLOTS; i++) if (b->s[i].id == id) c += b->s[i].n; return c; }
 static inline int box_take1(MhBox *b, int slot) { if (slot < 0 || slot >= MH_SLOTS || !b->s[slot].id) return 0; int id = b->s[slot].id; if (--b->s[slot].n <= 0) b->s[slot].id = b->s[slot].n = 0; return id; }
 /* drag one slot onto another (possibly in another box): same item merges up to the stack limit, otherwise the two swap; dropping on the source is a no-op */
@@ -196,3 +202,10 @@ static inline int bank_dayend(MhSave *s) {   /* call after the day counter went 
     if (s->ext == 0) { s->ext = 1; s->debt = (uint16_t)(s->debt + s->debt / 10); return 1; }
     s->ending = 2; return 2; }
 static inline int save_valid(const MhSave *s) { return !memcmp(s->magic, "MHDS", 4) && s->ver == 3 && s->clk.day >= 1 && s->clk.min >= MH_DAY_START && s->clk.min <= MH_DAY_END; }
+
+/* cook the first recipe the bag can pay for; returns the dish, or 0 (nothing cooked, bag unchanged, or no room for the dish) */
+static inline int mh_cook(MhBox *b) {
+    for (int r = 0; r < 3; r++) { int a = MH_RECIPES[r][0], c = MH_RECIPES[r][1], d = MH_RECIPES[r][2];
+        if (box_count(b, a) >= 1 && box_count(b, c) >= 1) { MhBox t = *b; box_remove(&t, a, 1); box_remove(&t, c, 1); if (box_add(&t, d, 1)) return 0; *b = t; return d; } }
+    return 0;
+}

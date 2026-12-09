@@ -1593,6 +1593,22 @@
    "notes": "Rebuilt with BlocksDS and libdragon. DeSmuME: basketball plays (clock counts, hoops both sides). ParaLLEl: Bmac plays 2400 frames in Cinder Row without a crash; wrestling reaches and plays a match. Open: device frame rate and the Bmac device crash need the RG DS Plus; emulator speed is not device speed."
   },
   {
+   "id": "WP-9.1",
+   "phase": 7,
+   "title": "No One Can Stop Mr. Domino 2 (owner's personal fan sequel, PSX)",
+   "start_from": [
+    "docs/MR_DOMINO_2_PLAN.md",
+    "games_source/mr_domino_2_psx",
+    "ds/tools/psx_rip",
+    "games_source/domino_run_psx"
+   ],
+   "deliverable": "True-to-original sequel: original gameplay (run, lay, chain, trick pads, gadgets), 7 new stages, intro and final-ending STR movies, original characters/sound; owner-disc assets stay local",
+   "done_when": "Owner plays the full game start to finish on the RG DS Plus and approves; phases A-G in the plan each verified in pcsx_rearmed first",
+   "status": "in_progress",
+   "owner": "claude",
+   "notes": "Plan written 2026-12-08. Asset decode mostly done; slice built but slice gameplay is NOT the original's yet (phase A fixes)."
+  },
+  {
    "id": "WP-8.1",
    "phase": 7,
    "title": "Joy: recursive self-improvement toolkit (do after every other planned package is done)",

@@ -163,7 +163,7 @@ void room_run(u16 *sub, int player, int id);
 void arcade_play(int cab);
 void camera_reset(void);
 const Look *cast_look(int id);
-enum { C_STEVE, C_AUSTIN, C_CAW, C_PYTHON, C_JOE, C_MICHELLE, C_DANNY, C_REBECCA, C_CLIFF, C_REF, C_SQUID, C_VANE, C_THIEF, C_MONTE, C_HEATHER, C_DEX, C_COUNT };
+enum { C_STEVE, C_AUSTIN, C_CAW, C_VIPER, C_JOE, C_MICHELLE, C_DANNY, C_REBECCA, C_CLIFF, C_REF, C_SQUID, C_VANE, C_THIEF, C_MONTE, C_HEATHER, C_DEX, C_COUNT };
 const char *cast_name(int id);
 const void *cast_portrait(int id);
 int cast_fin(int id);

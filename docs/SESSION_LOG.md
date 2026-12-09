@@ -119,3 +119,19 @@ ground with a Mario grass cap, brick/hard/? with checker shading, the coin is a 
 redrawn, bush, tree, dead tree, weeds, coral, tomb and the door restyled, and every background gets Mario clouds over a
 Sonic checker hill. Preview sheets: artifacts/somari_maker/art_preview.png and _bg.png.
 Not verified: no DS emulator here, so neither the door fix nor the new art has been seen running.
+## 2026-12-09 (late) — Freebuff — ICW: Python is now Viper
+Owner: change Python's name to Viper everywhere he is mentioned in the ICW game.
+The name lives in three places: the cast table (cast.c, the `Def.name` field the select screen, the in-match
+name plate and the HUD draw from), the story text lines that say "Python", and code identifiers plus comments.
+Changed: `ds/icw_source/cast.c` and `engine/wrestling/source/cast.c` now say "VIPER"; `C_PYTHON` -> `C_VIPER` and
+`SKIN_PYTHON` -> `SKIN_VIPER` in both trees; comments in match.c/intro.c; and in the pack source
+(`NR_ROMS/Source/icw_wrestling_ds`) the same files plus `story/*.txt` and the generated `story_gen.h`.
+The ROM was NOT rebuilt (the pack tree is still not the tree the working ROM came from). Instead the shipped
+`icw_wrestling.nds` was patched in place, so no game code moved: the 8-byte name field "PYTHON\0\0" became
+"VIPER\0\0\0", and each of the 12 story strings was rewritten as "Viper" with its tail shifted one byte left and
+NUL-padded (the following literal is untouched). Same 1,846,660-byte file, same ARM9 code.
+Checked: the patched ROM has 0 bytes of "Python"/"PYTHON" and 12 "Viper" plus the "VIPER" name field; every literal
+still ends in a NUL and the next literal is intact; the shipped HUD image (hud_gen.bin) has blank name plates and
+draws names at run time, so no bitmap art carries the name. The template ROM `engine/wrestling/nr_wrestling.nds`
+got the same name-field patch. Release pack, quick download and the updated ROM zip carry the new ROM.
+Not verified: no DS emulator here, so the ROM was not booted and the select screen, HUD and story text were not seen.

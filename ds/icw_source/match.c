@@ -1,4 +1,4 @@
-// ICW match engine (milestone 2 prototype): Steve vs Python, one fall.
+// ICW match engine (milestone 2 prototype): Steve vs Viper, one fall.
 // Move lengths follow the SvR 2009 timing bands in DESIGN.md (strikes ~40 frames, grapples ~130, getups ~70).
 #include "icw.h"
 #include "motion.h"
@@ -129,7 +129,7 @@ typedef struct {
     float tx, tz, ox, oz;     // top-rope dive: start and target on the mat
 } W;
 
-static W w[2];          // 0 = Steve (player), 1 = Python (CPU)
+static W w[2];          // 0 = Steve (player), 1 = Viper (CPU)
 static W ref;
 
 static float wrap180(float a) { while (a > 180) a -= 360; while (a < -180) a += 360; return a; }
@@ -516,7 +516,7 @@ static void update_w(W *a, W *d, int idx)
         break;
     }
     case S_FIN_A: {
-        if (a->fin && a->fin != 4) {                    // DDT (Austin) / neckbreaker (Python): attacker drops back
+        if (a->fin && a->fin != 4) {                    // DDT (Austin) / neckbreaker (Viper): attacker drops back
             static const int fr[4] = { 0, 20, 46, 100 };
             const Pose *ps1[4] = { &P_LOCK, &P_LOCK, &P_FALL, &P_FALL };
             const Pose *ps2[4] = { &P_LOCK, &P_LOCK, &P_SIT, &P_SIT };
@@ -785,7 +785,7 @@ static void move(W *a, float dx, float dz)
     if (a->run) turn_to(a, atan2f(dx, dz) * 57.2958f, 14);
 }
 
-// CPU: Python is a heel - stalks, sneaks cheap shots, taunts the crowd, goes for the cover when you're hurt.
+// CPU: Viper is a heel - stalks, sneaks cheap shots, taunts the crowd, goes for the cover when you're hurt.
 static void ai(W *a, W *d)
 {
 #ifdef MOVE_TEST
@@ -1087,7 +1087,7 @@ int match_run(u16 *subfb, int player, int opp)
     if (caw_entrance) {                       // created wrestler walks out to their own theme first
         w[0].x = 0; w[0].z = -7.0f; w[0].yaw = 0; w[0].base = -MAT_Y; w[0].pose = P_STAND;
         set_state(&w[0], S_ENTER, 0);
-        w[1].z = -14.0f; w[1].base = -MAT_Y - 6;  // Python waits backstage, out of sight
+        w[1].z = -14.0f; w[1].base = -MAT_Y - 6;  // Viper waits backstage, out of sight
     }
     spirit_bonus = 0;
     match_over = 0; banner_shown = -1; ref_distracted = 0; ref_timer = 600; ban_timer = 0;
@@ -1110,7 +1110,7 @@ int match_run(u16 *subfb, int player, int opp)
     soundEnable();
     int theme = -1;
     if (caw_entrance) seq_start(cast_theme(player));
-    else if (opp == C_PYTHON) theme = soundPlaySample(theme_python_bin, SoundFormat_8Bit, theme_python_bin_size, 11025, 110, 64, false, 0);
+    else if (opp == C_VIPER) theme = soundPlaySample(theme_python_bin, SoundFormat_8Bit, theme_python_bin_size, 11025, 110, 64, false, 0);
     else if (cast_theme(opp)) seq_start(cast_theme(opp));
     int enter_t = 0, fight_t = 0, over_t = 0, buf = -1, buf_t = 0;
     cx = 2.5f; cy = 1.8f; cz = -3.0f; tx = 0; ty = 1.0f; tzz = -7;
@@ -1132,7 +1132,7 @@ int match_run(u16 *subfb, int player, int opp)
 
         if (act >= 0) { buf = act; buf_t = 30; } else if (buf_t > 0 && --buf_t == 0) buf = -1;
 
-        // ---- entrances: down the ramp, up the steps, a pose to the crowd (created wrestler first, then Python)
+        // ---- entrances: down the ramp, up the steps, a pose to the crowd (created wrestler first, then Viper)
         if (w[0].state == S_ENTER || w[1].state == S_ENTER) {
             enter_t++;
             int ei = (w[0].state == S_ENTER) ? 0 : 1;
@@ -1162,11 +1162,11 @@ int match_run(u16 *subfb, int player, int opp)
                 p->base = 0; p->z = goal; set_state(p, S_IDLE, 0);
                 if (ei) fight_t = 1;
             }
-            if (ei == 0 && w[0].state != S_ENTER) {   // created wrestler is in: cue Python
+            if (ei == 0 && w[0].state != S_ENTER) {   // created wrestler is in: cue Viper
                 seq_stop();
                 w[0].yaw = 180; w[0].x = 0; w[0].z = 1.4f;
                 w[1].z = MOVE_Z; w[1].x = 0; w[1].base = -MAT_Y; enter_t = 0;
-                if (opp == C_PYTHON) theme = soundPlaySample(theme_python_bin, SoundFormat_8Bit, theme_python_bin_size, 11025, 110, 64, false, 0);
+                if (opp == C_VIPER) theme = soundPlaySample(theme_python_bin, SoundFormat_8Bit, theme_python_bin_size, 11025, 110, 64, false, 0);
                 else if (cast_theme(opp)) seq_start(cast_theme(opp));
             }
         } else if (!match_over) {

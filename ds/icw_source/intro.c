@@ -15,7 +15,7 @@ static void stiff(Pose *p) { memset(p, 0, sizeof *p); p->sh[0] = p->sh[1] = 60; 
 
 
 /* ---------------------------------------------------------------- the opening fight
- * A scripted brawl on the real physics: Steve blindsides Python with a running clothesline, Python flips through the air and
+ * A scripted brawl on the real physics: Steve blindsides Viper with a running clothesline, Viper flips through the air and
  * bounces off the mat, gets up dazed, is whipped into the ropes and rebounds into a flying dropkick that throws him up through
  * the ceiling. The 3D moves to the bottom screen as he comes crashing back down, and Steve covers him. Slow motion, camera shake,
  * dust and plaster on every hard hit. Limbs are driven by the motion layer, so heads whip and arms flail from inertia. */
@@ -96,18 +96,18 @@ static void launch(Act *a, float vx, float vy, float vz, float turns_deg)
     motion_fall(&a->mo, 0, 0); a->mo.fallspd = 0;                    // limbs go slack and flail
     for (int i = 6; i < 18; i++) a->mo.v[i] += ((i * 37) % 11 - 5) * 70.0f;
 }
-// 1 = skipped. Stages: 0 sprint + clothesline, 1 aftermath and Python rises, 2 lock-up, 3 whip, 4 rope rebound, 5 dropkick run-up,
-// 6 dropkick and launch, 7 Python in orbit while Steve recovers, 8 crash and cover, 9 the count.
+// 1 = skipped. Stages: 0 sprint + clothesline, 1 aftermath and Viper rises, 2 lock-up, 3 whip, 4 rope rebound, 5 dropkick run-up,
+// 6 dropkick and launch, 7 Viper in orbit while Steve recovers, 8 crash and cover, 9 the count.
 static int action(u16 *sub)
 {
-    Act S, P; act_init(&S, cast_look(C_STEVE), 2, -2.4f, 0.1f, 90); act_init(&P, cast_look(C_PYTHON), 3, 0.9f, -0.1f, 90);
+    Act S, P; act_init(&S, cast_look(C_STEVE), 2, -2.4f, 0.1f, 90); act_init(&P, cast_look(C_VIPER), 3, 0.9f, -0.1f, 90);
     memset(pts, 0, sizeof pts);
     int st = 0, ts = 0, swapped = 0, bnc = 0, hold = 0, ds = 0, tl = 0; float vS = 0, x0 = 0;
     cam_ex = -1.2f; cam_ey = MAT_Y + 1.1f; cam_ez = 4.8f; cam_tx = -0.5f; cam_ty = MAT_Y + 1.0f; cam_tz = 0;
     for (int t = 0; t < 1400; t++) {
         int tt = t - ts, rep = 1, td = 0;
         // ---------------- scripting
-        if (st == 0) {                                                    // Python taunts the crowd, Steve sprints in from behind and clotheslines him
+        if (st == 0) {                                                    // Viper taunts the crowd, Steve sprints in from behind and clotheslines him
             if (t < 40) { p_taunt(&P.tg); P.cls = MC_TAUNT; } else { stance(&P.tg); P.cls = MC_DODGE; P.yaw = 90 - 180 * smooth((t - 40) / 24.0f); }
             if (t < 16) { stance(&S.tg); S.cls = MC_IDLE; }
             else if (t < 66) { float u = (t - 16) / 50.0f; S.x = -2.4f + 2.55f * u * u; p_run(&S.tg, t * 0.62f, 10 + 16 * u); S.cls = MC_RUN; vS = 5.0f * u; if (t >= 58) { p_lariat(&S.tg); S.cls = MC_STRIKE; } }
@@ -116,7 +116,7 @@ static int action(u16 *sub)
                 S.x += vS * 0.017f; vS *= 0.93f; if (t == 92) { p_taunt(&S.tg); S.cls = MC_TAUNT; sfx(SFX_CROWD); }
             }
         }
-        if (P.fly) {                                                      // Python tumbling, landing, bouncing, skidding
+        if (P.fly) {                                                      // Viper tumbling, landing, bouncing, skidding
             td = fly_step(&P, 1.0f / 60.0f);
             if (td) {
                 bnc++; sfx(SFX_SLAM); cam_shake = 1.0f; hold = hold > 5 ? hold : 5; burst(P.x, MAT_Y + 0.05f, P.z, 14, 1.6f, 1.5f, 0); tl = t;
@@ -135,7 +135,7 @@ static int action(u16 *sub)
             p_lock(&S.tg); S.cls = MC_GRAPPLE; p_lock(&P.tg); P.cls = MC_GRAPPLE; P.yaw = -90; S.yaw = 90;
             if (tt == 0) sfx(SFX_COUNT);
             if (tt >= 26) { st = 3; ts = t; x0 = P.x; sfx(SFX_UI); }
-        } else if (st == 3) {                                             // the whip: Python sprints for the far ropes
+        } else if (st == 3) {                                             // the whip: Viper sprints for the far ropes
             float u = tt / 42.0f; p_whip(&S.tg); S.cls = MC_THROW; P.x = x0 + (-2.85f - x0) * smooth(u); p_run(&P.tg, t * 0.6f, 24); P.cls = MC_RUN; P.yaw = -90;
             if (tt >= 42) { st = 4; ts = t; x0 = P.x; sfx(SFX_HIT); cam_shake = 0.8f; hold = 6; motion_hit_dir(&P.mo, 1.0f, -1, 0, P.yaw); burst(P.x, MAT_Y + 1.0f, P.z, 6, 1.0f, 1.0f, 0); stance(&S.tg); S.cls = MC_DODGE; }
         } else if (st == 4) {                                             // he rebounds off the ropes, dazed and staggering back across the ring
@@ -163,7 +163,7 @@ static int action(u16 *sub)
             }
             if (st == 8 && !swapped) { swapped = 1; }
         }
-        if (st == 8 && ds != 9) {                                         // Python has landed: Steve dives in for the cover
+        if (st == 8 && ds != 9) {                                         // Viper has landed: Steve dives in for the cover
             if (tt > 26 && ds != 5) { ds = 5; S.fly = 1; S.y = -0.1f; S.vy = 2.8f; S.vx = (P.x + 0.55f - S.x) / 0.62f; S.vz = (0.35f - S.z) / 0.62f; S.ang = 0; S.spin = 84.0f / 0.62f; S.yaw = 90; p_cover(&S.tg); S.cls = MC_AERIAL; }
             if (ds == 5 && fly_step(&S, 1.0f / 60.0f)) { ds = 9; sfx(SFX_SLAM); cam_shake = 0.8f; S.fly = 0; S.mo.cur[3] = 84; S.mo.cur[1] = -0.70f; S.mo.v[3] = S.mo.v[1] = 0; p_cover(&S.tg); S.cls = MC_PIN; burst(S.x, MAT_Y + 0.05f, S.z, 10, 1.2f, 1.2f, 0); st = 9; ts = t; }
         }

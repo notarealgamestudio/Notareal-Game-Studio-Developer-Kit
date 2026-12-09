@@ -41,7 +41,7 @@ static void top_orbit(void)
     draw_scene();
     glFlush(0);
 }
-static const int ROSTER[12] = { C_STEVE, C_REBECCA, C_AUSTIN, C_JOE, C_SQUID, C_MONTE, C_MICHELLE, C_PYTHON, C_DANNY, C_VANE, C_THIEF, C_CAW };
+static const int ROSTER[12] = { C_STEVE, C_REBECCA, C_AUSTIN, C_JOE, C_SQUID, C_MONTE, C_MICHELLE, C_VIPER, C_DANNY, C_VANE, C_THIEF, C_CAW };
 static const int STORY[9] = { C_STEVE, C_REBECCA, C_AUSTIN, C_JOE, C_SQUID, C_MONTE, C_MICHELLE, C_VANE, C_CAW };
 
 static int pick_match_type(void)
@@ -99,7 +99,7 @@ static void start_match(void)
     int p = pick_cast(sub, "CHOOSE YOUR WRESTLER", ROSTER, 12, top_orbit);
     if (p < 0) return;
     int o = pick_cast(sub, "CHOOSE YOUR OPPONENT", ROSTER, 12, top_orbit);
-    if (o < 0 || o == p) { if (o == p) o = p == C_PYTHON ? C_STEVE : C_PYTHON; else return; }
+    if (o < 0 || o == p) { if (o == p) o = p == C_VIPER ? C_STEVE : C_VIPER; else return; }
     match_type = mt;
     match_run(sub, p, o);
 }
@@ -164,7 +164,7 @@ int main(void)
     { void skate_test(u16 *); skate_test(sub); }
 #endif
 #ifdef MATCH_TEST
-    { extern int skip_player_entrance; skip_player_entrance = 1; } match_type = 0; match_run(sub, C_STEVE, C_PYTHON);
+    { extern int skip_player_entrance; skip_player_entrance = 1; } match_type = 0; match_run(sub, C_STEVE, C_VIPER);
 #endif
 #ifdef HOUSE_TEST
     house_run(sub, 0);

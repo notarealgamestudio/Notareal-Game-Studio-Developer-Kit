@@ -38,7 +38,7 @@ static u16 sky_c(int th, int k) { return ((const u16 *)sky_bin)[th * 2 + k]; }
 enum { K_TILE, K_OBJ };
 typedef struct { u8 kind, id; const char *name; } Item;
 enum { TAB_LAND, TAB_BLOCK, TAB_ITEM, TAB_FOE, TAB_BOSS, TAB_GIZMO, TAB_SPIN, TAB_PLAT, NTAB };
-static const char *const TAB_NAMES[NTAB] = { "LAND", "BLOK", "ITEM", "FOES", "BOSS", "GIZM", "SPIN", "PLAT" };
+static const char *const TAB_NAMES[NTAB] = { "GROUND", "BLOCKS", "ITEMS", "ENEMIES", "BOSSES", "GADGETS", "SPIN", "PIECES" };
 static const Item BAG[NTAB][6] = {
     { { K_TILE, T_GROUND, "GROUND" }, { K_TILE, T_BRICK, "BRICK" }, { K_TILE, T_HARD, "HARD BLOCK" }, { K_TILE, T_ONEWAY, "LEDGE (JUMP THROUGH)" }, { K_TILE, T_PIPE, "PIPE" }, { 0, 0, 0 } },
     { { K_TILE, T_QCOIN, "? BLOCK: COIN" }, { K_TILE, T_QGROW, "? BLOCK: GROW" }, { K_TILE, T_QSHOOT, "? BLOCK: BOLT" }, { K_TILE, T_QSTAR, "? BLOCK: STAR" }, { K_TILE, T_HIDDEN, "HIDDEN BLOCK" }, { K_TILE, T_NOTE, "NOTE BLOCK" } },

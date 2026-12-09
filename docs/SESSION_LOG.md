@@ -230,3 +230,26 @@ Built with BlocksDS: icw.nds 1,856,900 B, no errors or warnings. Checked in the 
 Not verified: no DS emulator here. The props, the swing animation, the blood marks on the head and the pickup range
 were not seen on screen. The drawn size and placement of the chair and stick are a guess from the code's own scale
 (the money-in-the-bank cart uses the same coordinate pattern) and may need nudging after a play test.
+## 2026-12-09 (late, 7) — Freebuff — Somari Maker: whole-word, stylised touch buttons
+Owner asked for touchscreen buttons that show whole words and look like buttons instead of plain boxes with text, to
+make building levels as easy as possible.
+`ds/engine/maker2d/source/main.c`: new button painter `bevelled()` (drop shadow, black outline, top shine, bottom
+shade, gold accent line) and `ctext()` (hard-outlined centred letters). `btn()`, `btn2()` and the new `btni()` (icon
+plus word) all use it, and a tap sets `flash_x`/`flash_y`/`flash_t` so the button under the stylus sinks for a few
+frames. Every screen that already used `btn()` (menu, slots, settings, campaign, keyboard, challenge, credits, result)
+got the look for free.
+Whole words: tabs are now GROUND, BLOCKS, ITEMS, ENEMIES, BOSSES, GADGETS, SPIN, PIECES (`TAB_NAMES` in `mk_art.h`),
+shown four at a time with `<` / `>` arrows and `static int tabpage`; both tab hit tests were updated. The keyboard says
+DELETE / CLEAR / DONE, and the slot confirm says ERASE?. The tool row keeps its 23 px icons (no room for words), so the
+status bar now names the tool: "PEN: GROUND", "ERASE: TAP A TILE", "FILL: PAINT THE ROW", "STAMP: TAP TO COPY / PASTE",
+"MOVE: DRAG THINGS", "HAND: DRAG TO SCROLL". A HELP button at (210,178) opens a help card listing every tool in plain
+words; any tap closes it. The editor top bar's clipped "X=FROM HERE" became "X: PLAY".
+Built with BlocksDS: nr_maker2d.nds 514,428 B, no errors, and `ds/tools/build_somari_maker.js` patched the banner into
+`ds/artifacts/somari_maker/somari_maker.nds`. `node ds/tests/test_somari_maker.js` 41 passed, 0 failed.
+Seen in the DeSmuME harness (this machine does have one: `LD_LIBRARY_PATH=/tmp/nremu-libs/usr/lib/x86_64-linux-gnu
+/tmp/nremu-venv/bin/python ds/tools/dsrun.py ...`, taps need about a 6 frame hold): title, menu, slot list, the editor
+with the new tabs, page two (BOSSES/GADGETS/SPIN/PIECES), the item bar, "PEN: BOSS: HOPPER" and "PEN: BRICK" in the
+status bar, the help card, the course settings rows and the name keyboard with DELETE / CLEAR / DONE. Painting a brick
+tile worked and the guide lines drew. First version had the help-card lines too long (cut at the card edge) and the
+`btn2()` sub-line sitting on the accent line; both were fixed and re-checked. ROM built and booted in an emulator, not
+on the handheld; no save was made.

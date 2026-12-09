@@ -12,12 +12,21 @@ enum { T_AIR, T_GROUND, T_BRICK, T_HARD, T_QCOIN, T_QGROW, T_QSHOOT, T_QSTAR, T_
        T_HIDDEN, T_NOTE, T_PIPE, T_CONVL, T_CONVR, T_CHECK, T_BURNER, T_FIREBAR, T_SLOPER, T_SLOPEL, T_LOOP, T_BOOSTR, T_BOOSTL, T_KEY, T_DOOR, T_WARP, T_LIFT, T_FALL, T_NT };
 enum { O_NONE, O_WALK, O_SHELL, O_FLY, O_SPIKER, O_BHOP, O_BTHR, O_BCHG, O_BFLM, O_NO };
 #define O_WING 64
+#define O_ALT 32         // tile variant bit (tap the same item again): fast conveyor, tall burner, high spring, warp to the sub area
 #define O_LOOPMARK 128   // o-layer value 128+k marks cell k (0..15) of a loop footprint (so erase/move find the whole loop)
 enum { TH_MEADOW, TH_CAVERN, TH_SKY, TH_FORT, TH_HAUNT, TH_WATER, TH_N };
 #define NSTYLE 4
 static const char *const STYLE_NAMES[NSTYLE] = { "8-BIT", "CLASSIC", "SMOOTH", "HD" };
 
-typedef struct { u8 used, theme, cleared, style, len, scroll, pad[2]; u16 timer; char name[14]; u8 t[LH][LW], o[LH][LW]; } Slot;
+typedef struct { u8 used, theme, cleared, style, len, scroll, win, pad; u16 timer; char name[14]; u8 t[LH][LW], o[LH][LW]; } Slot;   // win: clear condition preset (CONDS)
+
+// clear conditions: the goal flag only opens when the course's condition is met. Every condition is a counter the
+// engine already keeps, so a preset is all a maker has to pick (course settings, WIN row).
+enum { CT_GOAL, CT_COINS, CT_KILLS, CT_NOHIT, CT_DOOR };
+typedef struct { const char *name; u8 type, val; } Cond;
+static const Cond CONDS[8] = {
+    { "REACH GOAL", CT_GOAL, 0 }, { "10 COINS", CT_COINS, 10 }, { "30 COINS", CT_COINS, 30 }, { "50 COINS", CT_COINS, 50 },
+    { "10 ENEMIES", CT_KILLS, 10 }, { "20 ENEMIES", CT_KILLS, 20 }, { "NO HITS", CT_NOHIT, 0 }, { "OPEN THE DOOR", CT_DOOR, 0 } };
 
 static int reveal;   // 1 in the editor: START marker, hidden blocks and the secret contents of ? blocks are visible
 static int gfrm;     // global animation frame (shared with main.c)
@@ -29,18 +38,20 @@ static u16 sky_c(int th, int k) { return ((const u16 *)sky_bin)[th * 2 + k]; }
 enum { K_TILE, K_OBJ };
 typedef struct { u8 kind, id; const char *name; } Item;
 enum { TAB_LAND, TAB_BLOCK, TAB_ITEM, TAB_FOE, TAB_BOSS, TAB_GIZMO, TAB_SPIN, TAB_PLAT, NTAB };
-static const char *const TAB_NAMES[NTAB] = { "LAND", "BLOK", "ITEM", "FOES", "BOSS", "GIZM", "SPIN", "PLAT" };
+static const char *const TAB_NAMES[NTAB] = { "GROUND", "BLOCKS", "ITEMS", "ENEMIES", "BOSSES", "GADGETS", "SPIN", "PIECES" };
 static const Item BAG[NTAB][6] = {
     { { K_TILE, T_GROUND, "GROUND" }, { K_TILE, T_BRICK, "BRICK" }, { K_TILE, T_HARD, "HARD BLOCK" }, { K_TILE, T_ONEWAY, "LEDGE (JUMP THROUGH)" }, { K_TILE, T_PIPE, "PIPE" }, { 0, 0, 0 } },
     { { K_TILE, T_QCOIN, "? BLOCK: COIN" }, { K_TILE, T_QGROW, "? BLOCK: GROW" }, { K_TILE, T_QSHOOT, "? BLOCK: BOLT" }, { K_TILE, T_QSTAR, "? BLOCK: STAR" }, { K_TILE, T_HIDDEN, "HIDDEN BLOCK" }, { K_TILE, T_NOTE, "NOTE BLOCK" } },
-    { { K_TILE, T_COIN, "COIN" }, { K_TILE, T_SPRING, "SPRING" }, { K_TILE, T_SPIKE, "SPIKES" }, { K_TILE, T_START, "START" }, { K_TILE, T_GOAL, "GOAL FLAG" }, { K_TILE, T_CHECK, "CHECKPOINT" } },
+    { { K_TILE, T_COIN, "COIN" }, { K_TILE, T_SPRING, "SPRING (TAP AGAIN: HIGH)" }, { K_TILE, T_SPIKE, "SPIKES" }, { K_TILE, T_START, "START" }, { K_TILE, T_GOAL, "GOAL FLAG" }, { K_TILE, T_CHECK, "CHECKPOINT" } },
     { { K_OBJ, O_WALK, "WALKER (TAP AGAIN: WINGS)" }, { K_OBJ, O_SHELL, "SHELLBACK (TAP AGAIN: WINGS)" }, { K_OBJ, O_FLY, "SWOOPER" }, { K_OBJ, O_SPIKER, "SPIKER (TAP AGAIN: WINGS)" }, { 0, 0, 0 }, { 0, 0, 0 } },
     { { K_OBJ, O_BHOP, "BOSS: HOPPER" }, { K_OBJ, O_BTHR, "BOSS: THROWER" }, { K_OBJ, O_BCHG, "BOSS: CHARGER" }, { K_OBJ, O_BFLM, "BOSS: FLAMER" }, { 0, 0, 0 }, { 0, 0, 0 } },
-    { { K_TILE, T_CONVL, "CONVEYOR LEFT" }, { K_TILE, T_CONVR, "CONVEYOR RIGHT" }, { K_TILE, T_BURNER, "FLAME BURNER" }, { K_TILE, T_FIREBAR, "FIRE BAR" }, { 0, 0, 0 }, { 0, 0, 0 } },
+    { { K_TILE, T_CONVL, "CONVEYOR LEFT (TAP AGAIN: FAST)" }, { K_TILE, T_CONVR, "CONVEYOR RIGHT (TAP AGAIN: FAST)" }, { K_TILE, T_BURNER, "FLAME BURNER (TAP AGAIN: TALL)" }, { K_TILE, T_FIREBAR, "FIRE BAR" }, { 0, 0, 0 }, { 0, 0, 0 } },
     { { K_TILE, T_LOOP, "LOOP (NEEDS SPEED)" }, { K_TILE, T_SLOPER, "SLOPE UP-RIGHT" }, { K_TILE, T_SLOPEL, "SLOPE UP-LEFT" }, { K_TILE, T_BOOSTR, "BOOST PAD RIGHT" }, { K_TILE, T_BOOSTL, "BOOST PAD LEFT" }, { 0, 0, 0 } },
-    { { K_TILE, T_LIFT, "LIFT (MOVES SIDEWAYS)" }, { K_TILE, T_FALL, "FALLING LIFT" }, { K_TILE, T_KEY, "KEY" }, { K_TILE, T_DOOR, "DOOR (NEEDS KEY)" }, { K_TILE, T_WARP, "WARP PIPE (PAIRS L TO R)" }, { 0, 0, 0 } },
+    { { K_TILE, T_LIFT, "LIFT (MOVES SIDEWAYS)" }, { K_TILE, T_FALL, "FALLING LIFT" }, { K_TILE, T_KEY, "KEY" }, { K_TILE, T_DOOR, "DOOR (NEEDS KEY)" }, { K_TILE, T_WARP, "WARP PIPE (TAP AGAIN: TO SUB AREA)" }, { 0, 0, 0 } },
 };
 static int tab_n(int tab) { int n = 0; while (n < 6 && BAG[tab][n].name) n++; return n; }
+// items that have a second setting on the same cell: tap the same item again to flip it (O_ALT)
+static int has_alt(int id) { return id == T_CONVL || id == T_CONVR || id == T_SPRING || id == T_BURNER || id == T_WARP; }
 
 static inline int solid_t(int t) { return t == T_GROUND || t == T_BRICK || t == T_HARD || (t >= T_QCOIN && t <= T_QSTAR) || t == T_USED || t == T_SPRING || t == T_NOTE || t == T_PIPE || t == T_CONVL || t == T_CONVR || t == T_BURNER || t == T_FIREBAR || t == T_BOOSTR || t == T_BOOSTL || t == T_DOOR || t == T_WARP; }
 
@@ -79,10 +90,9 @@ static void draw_tile(int id, int x, int y, int s, const u8 (*T)[LW], int len, i
     case T_HIDDEN: if (reveal) put(AR(A_HIDDEN), 16, 16, x, y, s, 0); break;
     case T_NOTE: put(AR(A_NOTE0), 16, 16, x, y, s, 0); break;
     case T_PIPE: put(AR(nb(T, len, tx, ty - 1) == T_PIPE ? A_PIPEBODY : A_PIPETOP), 16, 16, x, y, s, 0); break;
-    case T_CONVL: put(AR(A_CONVL0 + f4 * 256), 16, 16, x, y, s, 0); break;
-    case T_CONVR: put(AR(A_CONVR0 + f4 * 256), 16, 16, x, y, s, 0); break;
+    case T_CONVL: case T_CONVR: put(AR(A_CONVL0 + ((id == T_CONVR) ? 1024 : 0) + f4 * 256), 16, 16, x, y, s, 0); if (draw_o && (draw_o[ty][tx] & O_ALT)) rect(x + s / 2 - 2, y + (id == T_CONVR ? s - 3 : 1), 4, 2, CRGB(31, 26, 4)); break;   // amber mark: fast
     case T_CHECK: put(AR((cp_set && cp_tx == tx && cp_ty == ty) ? A_CHECK1 : A_CHECK0), 16, 16, x, y, s, 0); break;
-    case T_BURNER: put(AR(A_BURNER), 16, 16, x, y, s, 0); break;
+    case T_BURNER: put(AR(A_BURNER), 16, 16, x, y, s, 0); if (draw_o && (draw_o[ty][tx] & O_ALT)) put(AR(A_FIRE1), 16, 16, x, y - s / 2, s, 0); break;   // tall flame: a flame sprite above the burner
     case T_FIREBAR: put(AR(A_FIREBAR), 16, 16, x, y, s, 0); break;
     case T_SLOPER: put(AR(A_SLOPER), 16, 16, x, y, s, 0); break;
     case T_SLOPEL: put(AR(A_SLOPEL), 16, 16, x, y, s, 0); break;
@@ -90,7 +100,7 @@ static void draw_tile(int id, int x, int y, int s, const u8 (*T)[LW], int len, i
     case T_BOOSTL: put(AR(A_BOOSTL0 + f2 * 256), 16, 16, x, y, s, 0); break;
     case T_KEY: put(AR(A_KEY), 16, 16, x, y + ((gfrm >> 3) & 1) * (s >= 12), s, 0); break;
     case T_DOOR: put(AR(A_DOOR), 16, 16, x, y, s, 0); break;
-    case T_WARP: { static const u16 PC[4] = { CRGB(30, 25, 4), CRGB(6, 28, 31), CRGB(31, 12, 24), CRGB(8, 30, 8) }; put(AR(A_PIPETOP), 16, 16, x, y, s, 0); rect(x + s / 2 - 2, y + s / 2 - 1, 4, 4, 0x8000); rect(x + s / 2 - 1, y + s / 2, 2, 2, PC[warp_pair(T, len, tx, ty) & 3]); break; }
+    case T_WARP: { static const u16 PC[4] = { CRGB(30, 25, 4), CRGB(6, 28, 31), CRGB(31, 12, 24), CRGB(8, 30, 8) }; int sub = draw_o && (draw_o[ty][tx] & O_ALT); put(AR(A_PIPETOP), 16, 16, x, y, s, 0); rect(x + s / 2 - 2, y + s / 2 - 1, 4, 4, 0x8000); rect(x + s / 2 - 1, y + s / 2, 2, 2, sub ? CRGB(31, 26, 4) : PC[warp_pair(T, len, tx, ty) & 3]); break; }
     case T_LIFT: case T_FALL: for (int k = 0; k < 3; k++) put(AR((id == T_FALL ? A_FALL0 : A_LIFT0) + k * 512), 16, 16, x + k * s, y, s, 0); break;
     case T_LOOP: if (loop_anchor_at(tx, ty)) blit_sc(AR(A_RING), 64, 64, x, y, 4 * s, 4 * s, 0); break;
     }

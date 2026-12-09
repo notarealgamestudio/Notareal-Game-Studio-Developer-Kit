@@ -29,6 +29,7 @@ extern const unsigned char nr_gamedata[];
 enum { M_TITLE, M_MENU, M_SLOTS, M_CAMP, M_CHAL, M_CRED, M_EDIT, M_SET, M_KEYB, M_PLAY };
 enum { C_TEST, C_SLOT, C_CAMP, C_CHAL };
 static Slot S[NSLOT], W, CW;      // the eight saved levels; W = level being edited; CW = generated campaign/challenge level
+static Slot SUB, PSUB; static int ed_area;   // SUB: the area not being edited (sub area); PSUB: the sub area of the level in play
 static int mode, sel, unlocked, hero_sel, ban_t, jt, confirm_t, discard_t, play_ctx, camp_sel, music_on = 1, music_sel;   // music_sel: 0 AUTO, 1..NSONG fixed song, NSONG+1 OFF
 static char hname[2][17] = { "SOMARI", "SONICHU" };
 static char savepath[128]; static int saveok;
@@ -43,7 +44,7 @@ static SaveX X;
 static int ch_lives, ch_level, ch_over, ch_last_deaths, ch_this_clears;
 
 // ---- debug probes for the headless test (read with nm + a RAM dump)
-__attribute__((used)) volatile int dbg_song, dbg_mnote_v, dbg_keys, dbg_onlift, dbg_mode, dbg_px, dbg_py, dbg_coins, dbg_pw, dbg_slots, dbg_unlocked, dbg_win, dbg_bosses, dbg_dead, dbg_item, dbg_cleared, dbg_nlev, dbg_star, dbg_gfrm, dbg_pf, dbg_t_all, dbg_t_max, dbg_roll, dbg_loop, dbg_vx, dbg_ctx, dbg_lives, dbg_camx, dbg_tab, dbg_zoom, dbg_sx, dbg_undo, dbg_theme, dbg_vy, dbg_ground;
+__attribute__((used)) volatile int dbg_song, dbg_mnote_v, dbg_keys, dbg_onlift, dbg_mode, dbg_px, dbg_py, dbg_coins, dbg_pw, dbg_slots, dbg_unlocked, dbg_win, dbg_bosses, dbg_dead, dbg_item, dbg_cleared, dbg_nlev, dbg_star, dbg_gfrm, dbg_pf, dbg_t_all, dbg_t_max, dbg_roll, dbg_loop, dbg_vx, dbg_ctx, dbg_lives, dbg_camx, dbg_tab, dbg_zoom, dbg_sx, dbg_undo, dbg_theme, dbg_vy, dbg_ground, dbg_unlock_all, dbg_len;
 
 // ---- sound
 static int kill_at[16], rr;
@@ -75,11 +76,17 @@ static void save_path(int argc, char **argv)
     if (argc < 1 || !argv[0] || strlen(argv[0]) < 4 || strlen(argv[0]) > 110) return;
     strcpy(savepath, argv[0]); dot = strrchr(savepath, '.'); if (dot) strcpy(dot, ".sav"); else strcat(savepath, ".sav");
 }
+// ---- the optional sub area (a second room behind a warp pipe). It is written into the .sav after the eight slots, so a
+// save file made before sub areas existed still loads: the extra read fails and every sub area stays empty.
+typedef struct { u8 len; u8 t[LH][LW], o[LH][LW]; } SubSave;
+static SubSave XS[NSLOT];
+static void sub_store(int slot, const Slot *s) { memset(&XS[slot], 0, sizeof XS[slot]); if (!s || s->len < 30) return; XS[slot].len = s->len; memcpy(XS[slot].t, s->t, sizeof XS[slot].t); memcpy(XS[slot].o, s->o, sizeof XS[slot].o); }
+static void sub_load(Slot *out, int slot) { memset(out, 0, sizeof *out); if (XS[slot].len < 30) return; out->len = XS[slot].len; memcpy(out->t, XS[slot].t, sizeof out->t); memcpy(out->o, XS[slot].o, sizeof out->o); }
 static void save_all(void)
 {
     FILE *f; if (!saveok || !savepath[0]) return;
     memcpy(X.magic, "SOMARIMK2", 10); X.unlocked = unlocked; X.hero = hero_sel;
-    f = fopen(savepath, "wb"); if (!f) return; fwrite(&X, sizeof X, 1, f); fwrite(S, sizeof S, 1, f); fclose(f);
+    f = fopen(savepath, "wb"); if (!f) return; fwrite(&X, sizeof X, 1, f); fwrite(S, sizeof S, 1, f); fwrite(XS, sizeof XS, 1, f); fclose(f);
 }
 static void load_all(void)
 {
@@ -87,6 +94,7 @@ static void load_all(void)
     f = fopen(savepath, "rb"); if (!f) return;
     if (fread(&h, sizeof h, 1, f) == 1 && !memcmp(h.magic, "SOMARIMK2", 9) && fread(S, sizeof S, 1, f) == 1) { X = h; unlocked = h.unlocked ? 1 : 0; hero_sel = unlocked ? (h.hero & 1) : 0; }
     else memset(S, 0, sizeof S);
+    if (fread(XS, sizeof XS, 1, f) != 1) memset(XS, 0, sizeof XS);   // older saves have no sub areas
     fclose(f);
 }
 static void lvl_path(char *out, int slot) { strcpy(out, savepath); char *d = strrchr(out, '.'); if (d) *d = 0; sprintf(out + strlen(out), "_lv%d.nrl", slot + 1); }
@@ -175,12 +183,37 @@ static void begin_play(const Slot *s, int ctx, int from_col)
 {
     memcpy(pt, s->t, sizeof pt); memcpy(po, s->o, sizeof po); ptheme = s->theme; phero = hero_sel; plen = s->len; pscroll = s->scroll; ptimer = s->timer; cp_set = 0; trail_n = 0; tcount = 0; deaths = 0; ch_last_deaths = 0;
     spawn_level(); play_ctx = ctx; mode = M_PLAY; reveal = 0; pmsg_t = 0; frm = 0; last_hit_t = 0; logic_begin();
+    // course rules + the intro card
+    pcond = CONDS[s->win & 7].type; pcondv = CONDS[s->win & 7].val; p_kills = 0; p_hits = 0; p_doors = 0; intro_t = 160; in_sub = 0;
+    strncpy(ptitle, s->name, 15); ptitle[15] = 0;
+    p2ok = 0; p2_btx = p2_bty = -1;
+    if (PSUB.len >= 30) { memcpy(p2t, PSUB.t, sizeof p2t); memcpy(p2o, PSUB.o, sizeof p2o); p2len = PSUB.len; p2ok = 1; }
     if (from_col >= 0)   // instant play from the editor camera: stand on the first floor below the top in that column
     {
         int c = from_col < plen ? from_col : plen - 1, r = 0; for (; r < LH - 1; r++) if (!solid_t(pt[r][c]) && solid_t(pt[r + 1][c])) break;
         P.b.x = (s32)(c * 16 + 2) << FXS; P.b.y = (s32)(r * 16 + 16 - P.b.h) << FXS; camx = c * 16 - 100; if (camx < 0) camx = 0; if (camx > plen * 16 - 256) camx = plen * 16 - 256; camfx = camx << 8;
     }
     mus_set(P.pw == 0 && bosses > 0 ? 7 : s->theme);
+}
+// Moving between the main area and the sub area while playing: the two play layers swap and the hero comes out of the pipe
+// at the other side. Enemies in the area you arrive in are rebuilt, so they come back the way they started.
+static void pg_area(int to_sub)
+{
+    u8 sw[LH][LW]; int l = plen;
+    memcpy(sw, pt, sizeof sw); memcpy(pt, p2t, sizeof pt); memcpy(p2t, sw, sizeof p2t);
+    memcpy(sw, po, sizeof sw); memcpy(po, p2o, sizeof po); memcpy(p2o, sw, sizeof p2o);
+    plen = p2len; p2len = l; in_sub = to_sub; area_scan();
+    int c = -1, r = 0;
+    if (to_sub) { for (int i = 0; i < plen && c < 0; i++) for (int j = 0; j < LH; j++) if (pt[j][i] == T_WARP) { c = i; r = j; break; } }
+    else { c = p2_btx < 0 ? 0 : p2_btx; r = p2_bty < 0 ? 0 : p2_bty; }
+    if (c < 0) { c = 0; r = 0; }
+    if (c >= plen) c = 0; if (r >= LH) r = 0;
+    if (pt[r][c] == T_WARP) { int top = r; while (top > 0 && pt[top - 1][c] == T_WARP) top--; P.b.y = (s32)(top * 16 - P.b.h) << FXS; }
+    else P.b.y = (s32)(r * 16 + 16 - P.b.h) << FXS;
+    P.b.x = (s32)(c * 16 + 2) << FXS; P.b.vx = P.b.vy = 0; P.inv = 30; P.ground = 0;
+    camx = c * 16 - 120; if (camx < 0) camx = 0; if (camx > plen * 16 - 256) camx = plen * 16 - 256; camfx = camx << 8;
+    burst(c * 16 + 8, r * 16, 10, CRGB(24, 28, 31)); sfx_power();
+    say_p(to_sub ? "SUB AREA" : "BACK OUTSIDE", 50);
 }
 
 // ---- UI helpers
@@ -189,7 +222,33 @@ static void panel(int x, int y, int w, int h, u16 c)
 {
     rect(x, y, w, h, 0x8000); rect(x + 1, y + 1, w - 2, h - 2, c); rect(x + 1, y + 1, w - 2, 1, mixc(c, C_WHITE, 1, 3)); rect(x + 1, y + h - 2, w - 2, 1, mixc(c, 0x8000, 1, 3));
 }
-static void btn(int x, int y, int w, int h, const char *lab, u16 c) { panel(x, y, w, h, c); textc(x + w / 2, y + (h - 8) / 2, lab, C_WHITE); }
+static void ctext(int cx, int y, const char *s, u16 c) { texto(cx - (int)strlen(s) * 4, y, s, c); }   // centred, outlined letters
+static int flash_x = -1, flash_y = -1, flash_t;                                                       // the last tap, so the button under the stylus sinks in
+// A button reads as a button: black outline, a drop shadow, a lighter shine along the top, a darker shade along the
+// bottom, a colour accent line and hard-outlined letters. Pressed, the whole face sinks and loses its shine.
+static void bevelled(int x, int y, int w, int h, u16 base, u16 accent, int down)
+{
+    rect(x + 2, y + 2, w - 1, h - 1, 0x8000);
+    frame(x, y, w, h, 0x8000);
+    u16 top = down ? mix(base, 0x8000, 2, 7) : mix(base, C_WHITE, 2, 7), bot = mix(base, 0x8000, down ? 5 : 3, 8);
+    for (int j = 1; j < h - 1; j++) rect(x + 1, y + j, w - 2, 1, mix(top, bot, j - 1, h > 2 ? h - 2 : 1));
+    rect(x + 1, y + 1, w - 2, 1, down ? mix(base, 0x8000, 3, 8) : mix(base, C_WHITE, 1, 2));
+    rect(x + 1, y + h - 2, w - 2, 1, mix(base, 0x8000, 4, 8));
+    if (accent) rect(x + 2, y + h - 3, w - 4, 1, accent);
+}
+static void btn(int x, int y, int w, int h, const char *lab, u16 c)
+{
+    int dn = flash_t > 0 && flash_t < 5 && hit(x, y, w, h, flash_x, flash_y);
+    bevelled(x, y, w, h, c, C_GOLD, dn);
+    ctext(x + w / 2, y + (h - 8) / 2 + (dn ? 1 : 0), lab, C_WHITE);
+}
+static void btn2(int x, int y, int w, int h, const char *lab, const char *sub, u16 c)
+{
+    int dn = flash_t > 0 && flash_t < 5 && hit(x, y, w, h, flash_x, flash_y);
+    bevelled(x, y, w, h, c, C_GOLD, dn);
+    ctext(x + w / 2, y + 3, lab, C_WHITE);
+    ctext(x + w / 2, y + h - 12, sub, C_GREY);
+}
 static void bigtext(int x, int y, const char *s, int sc, u16 c)   // large heading face: scaled bold glyphs with a hard outline
 {
     for (int pass = 0; pass < 2; pass++) { int xx = x; for (const char *p = s; *p; p++, xx += 7 * sc + sc) { int ch = *p; if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch <= 32 || ch > 127) continue; const u8 *g = font_bin + (ch - 32) * 64;
@@ -198,6 +257,13 @@ static void bigtext(int x, int y, const char *s, int sc, u16 c)   // large headi
 static void bot_bg(void) { fb = botb; for (int y = 0; y < 192; y++) { u16 c = mixc(CRGB(3, 3, 9), CRGB(8, 5, 14), y, 192); u32 w = (u32)c | ((u32)c << 16); u32 *row = (u32 *)&fb[y * 256]; for (int x = 0; x < 128; x++) row[x] = w; } }
 static void ui_pal(void) { set_pal(0, 1); }
 static void icon(int off, int x, int y) { ui_pal(); blit(AR(off), 16, 16, x, y, 0, 0); }
+static void btni(int off, int x, int y, int w, int h, const char *lab, u16 c)   // icon on the left, full word beside it
+{
+    int dn = flash_t > 0 && flash_t < 5 && hit(x, y, w, h, flash_x, flash_y);
+    bevelled(x, y, w, h, c, C_GOLD, dn);
+    icon(off, x + 3, y + (h - 16) / 2 + (dn ? 1 : 0));
+    ctext(x + 19 + (w - 19) / 2, y + (h - 8) / 2 + (dn ? 1 : 0), lab, C_WHITE);
+}
 
 // ---- world drawing (top screen)
 /* drifting parallax clouds and a pale sun behind the hills (meadow / sky worlds): the backdrop is one baked strip, so this layer is what makes it move */
@@ -298,15 +364,31 @@ static void draw_play_top(void)
     if (ptimer) { int sec = (ptime_left + 59) / 60; if (sec < 0) sec = 0; sprintf(b, "%03d", sec); hud_chip(110, 2, 36); text(116, 4, b, sec < 30 && (gfrm & 8) ? C_RED : C_WHITE); }
     hud_chip(178, 2, 76); text(181, 4, P.pw == 2 ? "BOLT" : P.pw == 1 ? "BIG" : "SMALL", C_WHITE); if (P.star > 0) text(237, 4, "*", C_GOLD);
     if (play_ctx == C_CHAL) { sprintf(b, "LIVES %d", ch_lives); hud_chip(2, 17, 76); text(5, 19, b, C_WHITE); }
+    if (pcond != CT_GOAL)
+    {
+        hud_chip(2, 30, 108);
+        if (pcond == CT_COINS) sprintf(b, "%d/%d COINS", P.coins, pcondv); else if (pcond == CT_KILLS) sprintf(b, "%d/%d ENEMIES", p_kills, pcondv);
+        else strcpy(b, pcond == CT_NOHIT ? "NO HITS" : "OPEN THE DOOR");
+        text(5, 32, b, cond_met() ? C_GRN : C_WHITE);
+    }
+    if (phero == 1) { hud_chip(178, 17, 76); text(182, 19, P.spark ? "SPARK 1" : "SPARK 0", P.spark ? C_GOLD : C_GREY); }
+    if (spark_flash > 0) for (int y = 0; y < 192; y += 2) for (int x = (y & 2); x < 256; x += 4) px(x, y, C_WHITE);   // the spark's white flash
     for (int i = 0; i < MAXE; i++) if (en[i].type >= E_BHOP && en[i].type <= E_BFLM && abs(((en[i].b.x >> FXS) + 13) - (camx + 128)) < 200)
     { for (int k = 0; k < 5; k++) { rect(87 + k * 16, 18, 16, 7, 0x8000); rect(88 + k * 16, 19, 14, 5, k < en[i].hp ? C_RED : CRGB(8, 2, 2)); } texto(108, 27, "BOSS", C_WHITE); break; }
     if (pmsg_t > 0) { rect(0, 78, 256, 20, 0x8000); textc(128, 84, pmsg, C_WHITE); }
+    if (intro_t > 0)   // the course card: name, look, what the goal wants and who you play, before the level starts
+    {
+        panel(14, 50, 228, 92, CRGB(2, 2, 8)); textc(128, 60, ptitle, C_ACC); textc(128, 74, THEME_NAMES[ptheme], C_GREY);
+        textc(128, 90, cond_text(), C_GOLD); textc(128, 106, hname[phero], C_WHITE); textc(128, 124, "TOUCH OR A TO START", C_GREY);
+    }
 }
 
 // ---- editor state
 static int edit_ver, ed_ver_seen = -1, ed_tool, ed_tab, ed_idx, ed_zoom = 1, ed_sx, ed_sy, ed_vx, ed_vy, pan_lx, pan_ly, pan_on, last_c = -1, last_r = -1, moving, mv_o, mv_t, mv_fc, mv_fr, have_trail;
+static int tabpage, help_t;   // tab page (four full-word tabs at a time) and the help card
+#define TABP 4
 static char emsg[28]; static int emsg_t;
-enum { TL_DRAW, TL_ERASE, TL_PAN, TL_MOVE };
+enum { TL_DRAW, TL_ERASE, TL_PAN, TL_MOVE, TL_STAMP, TL_FILL };
 static const int CSZ[3] = { 16, 12, 8 };
 #define VY0 18
 #define VH 96
@@ -361,8 +443,32 @@ static void paint(int c, int r, int first)
 {
     const Item *it = &BAG[ed_tab][ed_idx];
     if (ed_tool == TL_ERASE) { if (W.t[r][c] || W.o[r][c]) { edit_ver++; if (W.o[r][c] >= O_LOOPMARK) remove_loop_at(c, r); W.t[r][c] = 0; W.o[r][c] = 0; W.cleared = 0; sfx_stomp(); } return; }
-    if (it->kind == K_TILE) { if (it->id == T_LOOP) { if (first && W.o[r][c] < O_LOOPMARK) { put_tile(c, r, T_LOOP); sfx_bump(); } } else if (W.t[r][c] != it->id || W.o[r][c]) { put_tile(c, r, it->id); sfx_bump(); } }
+    if (it->kind == K_TILE) { if (it->id == T_LOOP) { if (first && W.o[r][c] < O_LOOPMARK) { put_tile(c, r, T_LOOP); sfx_bump(); } }
+        else if (W.t[r][c] == it->id && has_alt(it->id)) { if (first) { W.o[r][c] ^= O_ALT; edit_ver++; W.cleared = 0; sfx_power(); } }   // tap again: the item's second setting
+        else if (W.t[r][c] != it->id || W.o[r][c]) { put_tile(c, r, it->id); sfx_bump(); } }
     else { int cur = W.o[r][c]; if ((cur & 63) == it->id && cur < O_LOOPMARK) { if (first && it->id != O_FLY && !is_boss(it->id)) { W.o[r][c] ^= O_WING; edit_ver++; W.cleared = 0; sfx_power(); } } else if (put_obj(c, r, it->id)) sfx_bump(); }
+}
+// copy a 4x4 block and paint it again (stamp), or fill the rest of the row with the selected item (fill)
+static u8 st_t[4][4], st_o[4][4]; static int st_ok;
+static void stamp_at(int c, int r)
+{
+    if (!st_ok)
+    {
+        for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) { int cc = c + i, rr_ = r + j; st_t[j][i] = (cc < W.len && rr_ < LH) ? W.t[rr_][cc] : 0; st_o[j][i] = (cc < W.len && rr_ < LH) ? W.o[rr_][cc] : 0; }
+        st_ok = 1; say_e("STAMP COPIED - TAP TO PASTE", 90); return;
+    }
+    for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) { int cc = c + i, rr_ = r + j; if (cc < W.len && rr_ < LH) { W.t[rr_][cc] = st_t[j][i]; W.o[rr_][cc] = st_o[j][i]; } }
+    edit_ver++; W.cleared = 0; say_e("STAMP PASTED", 60);
+}
+static void fill_row(int c, int r)
+{
+    const Item *it = &BAG[ed_tab][ed_idx];
+    for (int cc = c; cc < W.len; cc++)
+    {
+        if (W.o[r][cc] >= O_LOOPMARK) remove_loop_at(cc, r);
+        if (it->kind == K_TILE) { if (it->id == T_LOOP) return; W.t[r][cc] = it->id; W.o[r][cc] = 0; } else W.o[r][cc] = it->id;
+    }
+    edit_ver++; W.cleared = 0; say_e("FILLED TO THE END", 60);
 }
 static void stroke(int c, int r, int first)
 {
@@ -371,17 +477,37 @@ static void stroke(int c, int r, int first)
     else for (int i = 1; i <= n; i++) paint(last_c + (c - last_c) * i / n, last_r + (r - last_r) * i / n, 0);
     last_c = c; last_r = r;
 }
+// switch the editor between the main area and the sub area: W always holds the area being edited and SUB the other one,
+// so every editor tool keeps working without knowing about areas.
+static void area_toggle(void)
+{
+    static Slot swp;
+    if (!ed_area && SUB.len < 30)
+    {
+        new_level(&SUB, W.theme); SUB.len = 60; SUB.timer = W.timer; strcpy(SUB.name, "SUB AREA");
+        for (int x = 0; x < SUB.len; x++) { SUB.t[10][x] = T_GROUND; SUB.t[11][x] = T_GROUND; }
+        SUB.t[9][3] = T_START; for (int r = 7; r <= 9; r++) SUB.t[r][SUB.len - 5] = T_GOAL;
+        SUB.t[9][SUB.len - 12] = T_WARP;   // the way back out
+    }
+    memcpy(&swp, &W, sizeof swp); memcpy(&W, &SUB, sizeof W); memcpy(&SUB, &swp, sizeof SUB);
+    ed_area ^= 1; if (!ed_area && SUB.len < 30) memset(&SUB, 0, sizeof SUB);
+    edit_ver++; ed_sx = 0; ed_zoom = 1; clamp_scroll(); u_n = r_n = 0; last_c = last_r = -1;
+    say_e(ed_area ? "EDITING SUB AREA" : "EDITING MAIN AREA", 90);
+}
 static int do_save(void)
 {
-    if (!valid_level(&W)) { say_e("NEED START + GOAL", 100); return 0; }
-    W.used = 1; S[sel] = W; int was = unlocked;
+    Slot *mn = ed_area ? &SUB : &W, *sb = ed_area ? &W : &SUB;
+    if (!valid_level(mn)) { say_e(ed_area ? "MAIN AREA NEEDS START + GOAL" : "NEED START + GOAL", 100); return 0; }
+    mn->used = 1; S[sel] = *mn; sub_store(sel, sb); int was = unlocked;
     if (!unlocked && nused() >= 4) { unlocked = 1; ban_t = 260; jt = 60; }
     save_all(); say_e(unlocked && !was ? "SAVED! NEW HERO!" : "SAVED", 90); return 1;
 }
 static void start_test(int here)
 {
+    if (ed_area) area_toggle();   // a test always runs the course from its main area
     if (!valid_level(&W)) { say_e("NEED START + GOAL", 100); return; }
-    have_trail = 1; begin_play(&W, C_TEST, here ? (ed_sx + 100) / cs() : -1);
+    if (SUB.len >= 30) PSUB = SUB; else memset(&PSUB, 0, sizeof PSUB);
+    have_trail = 1; begin_play(&W, C_TEST, here ? (ed_sx + 128) / cs() : -1);
 }
 static void zoom_cycle(void) { int c = cs(), mid = (ed_sx + 128) / c; ed_zoom = (ed_zoom + 1) % 3; ed_sx = mid * cs() - 128; ed_sy = ed_sy * cs() / c; clamp_scroll(); edit_ver++; }
 static void fling_step(void) { if (pan_on) return; ed_sx += ed_vx >> 8; ed_sy += ed_vy >> 8; ed_vx = ed_vx * 7 / 8; ed_vy = ed_vy * 7 / 8; if (abs(ed_vx) < 0x80) ed_vx = 0; if (abs(ed_vy) < 0x80) ed_vy = 0; clamp_scroll(); }
@@ -389,6 +515,7 @@ static void fling_step(void) { if (pan_on) return; ed_sx += ed_vx >> 8; ed_sy +=
 static void edit_update(void)
 {
     int c, r, ox = ed_sx, oy = ed_sy;
+    if (help_t) { if (pdown) { help_t = 0; ui_tap(); } return; }   // the help card swallows one tap to close
     if (emsg_t > 0) emsg_t--; if (discard_t > 0) discard_t--;
     if (kh_ & KEY_LEFT) ed_sx -= 3; if (kh_ & KEY_RIGHT) ed_sx += 3; if (kh_ & KEY_UP) ed_sy -= 2; if (kh_ & KEY_DOWN) ed_sy += 2; if (kh_ & KEY_L) ed_sx -= 12; if (kh_ & KEY_R) ed_sx += 12;
     fling_step();
@@ -400,7 +527,7 @@ static void edit_update(void)
         ed_vx = ed_vy = 0;
         if (ty_ < 18)
         {
-            int i = tx_ / 28; ui_tap();
+            int i = tx_ / 23; ui_tap();
             switch (i) {
             case 0: mode = M_SET; return;
             case 1: start_test(0); return;
@@ -410,16 +537,24 @@ static void edit_update(void)
             case 5: ed_tool = TL_ERASE; break;
             case 6: ed_tool = TL_PAN; break;
             case 7: ed_tool = TL_MOVE; break;
-            case 8: zoom_cycle(); break; }
+            case 8: zoom_cycle(); break;
+            case 9: ed_tool = TL_STAMP; say_e("STAMP: TAP TO COPY, TAP TO PASTE", 90); break;
+            case 10: ed_tool = TL_FILL; say_e("FILL: TAP TO FILL THE ROW", 90); break; }
             return;
         }
+        if (hit(210, 178, 44, 12, tx_, ty_)) { help_t = 1; ui_tap(); return; }
         if (ty_ >= MINI_Y && ty_ < MINI_Y + 10) { ed_sx = tx_ * W.len * cs() / 256 - 128; clamp_scroll(); pan_on = 0; return; }
-        if (ty_ >= TAB_Y && ty_ < TAB_Y + 12) { int t = tx_ / 32; if (t < NTAB) { ed_tab = t; ed_idx = 0; ed_tool = TL_DRAW; ui_tap(); } return; }
+        if (ty_ >= TAB_Y && ty_ < TAB_Y + 12) {
+            if (tx_ < 8 || tx_ >= 248) { tabpage ^= 1; ed_tab = tabpage * TABP; ed_idx = 0; ui_tap(); return; }
+            int k = (tx_ - 8) / 60; if (k >= 0 && k < TABP) { int t = tabpage * TABP + k; if (t < NTAB) { ed_tab = t; ed_idx = 0; ed_tool = TL_DRAW; ui_tap(); } }
+            return;
+        }
         if (ty_ >= BAG_Y && ty_ < BAG_Y + 32) { int k = tx_ / 40; if (k < tab_n(ed_tab)) { ed_idx = k; ed_tool = TL_DRAW; ui_tap(); } return; }
         if (cell_at(tx_, ty_, &c, &r))
         {
             last_c = last_r = -1; moving = 0; pan_on = 0;
             if (ed_tool == TL_PAN) { pan_on = 1; pan_lx = tx_; pan_ly = ty_; }
+            else if (ed_tool == TL_STAMP || ed_tool == TL_FILL) { undo_push(); if (ed_tool == TL_STAMP) stamp_at(c, r); else fill_row(c, r); }
             else if (ed_tool == TL_MOVE)
             {
                 undo_push();
@@ -457,9 +592,20 @@ static void mini_col_row(int c, u16 *out)
     for (int r = 0; r < LH; r++) { int t = W.t[r][c], o = W.o[r][c]; u16 col = 0; if (o && o < O_LOOPMARK) col = C_RED; else if (t == T_LOOP) col = C_ACC; else if (t == T_GOAL) col = C_WHITE; else if (t == T_START) col = C_GRN; else if (t == T_COIN) col = C_GOLD; else if (solid_t(t) || t == T_SLOPER || t == T_SLOPEL) col = cur_pal[t == T_GROUND ? 3 : 10]; out[r] = col; }
 }
 static void bg_rows_edit(int camx_) { bg_bake(W.theme, W.style); set_pal(W.theme, W.style); fb = botb; int off = ((camx_ / 3) & 255) & ~1; for (int y = 0; y < VH; y++) { u32 *d = (u32 *)&fb[(VY0 + y) * 256]; const u32 *s = (const u32 *)&bgbuf[78 + y][off]; for (int i = 0; i < 128; i += 4) { d[i] = s[i]; d[i + 1] = s[i + 1]; d[i + 2] = s[i + 2]; d[i + 3] = s[i + 3]; } } }
+static void draw_help(void)   // the building card: every tool in plain words
+{
+    rect(4, 20, 248, 142, 0x8000);
+    bevelled(6, 22, 244, 138, CRGB(6, 6, 14), C_GOLD, 0);
+    ctext(128, 28, "BUILDING - QUICK HELP", C_GOLD);
+    static const char *L[] = { "PEN: TAP OR DRAG TO PAINT", "ERASE: TAP A TILE", "FILL: PAINT THE WHOLE ROW",
+        "STAMP: TAP COPY, TAP PASTE", "MOVE: DRAG THINGS AROUND", "HAND: DRAG TO SCROLL",
+        "ZOOM: TAP FOR TILE SIZE", "UNDO/REDO: RING ARROWS", "PLAY: TRY THE LEVEL",
+        "MENU: THEME, NAME, WIN", "TAP TO CLOSE" };
+    for (int i = 0; i < 11; i++) text(12, 42 + i * 10, L[i], i == 10 ? C_GREY : C_WHITE);
+}
 static void draw_edit_bottom(void)
 {
-    static const int TOOLI[9] = { A_UI_MENU, A_UI_PLAY, A_UI_SUB, A_UI_UNDO, A_UI_REDO, A_UI_ERASE, A_UI_HAND, A_UI_PEN, A_UI_ZOOM };
+    static const int TOOLI[11] = { A_UI_MENU, A_UI_PLAY, A_UI_SUB, A_UI_UNDO, A_UI_REDO, A_UI_ERASE, A_UI_HAND, A_UI_PEN, A_UI_ZOOM, A_UI_LOCK, A_UI_PEN };
     int c = cs(); bot_bg(); reveal = 1; draw_o = W.o;
     bg_rows_edit(ed_sx * 16 / c);
     int c0 = ed_sx / c, r0 = ed_sy / c, offx = ed_sx % c, offy = ed_sy % c;
@@ -469,13 +615,26 @@ static void draw_edit_bottom(void)
     if (have_trail) for (int i = 0; i < trail_n; i++) { int x = trail_x[i] * c / 16 - ed_sx, y = VY0 + trail_y[i] * c / 16 - ed_sy; if (x >= 0 && x < 256 && y >= VY0 && y < VY0 + VH) rect(x, y, 2, 2, (i & 1) ? C_WHITE : C_GOLD); }
     // toolbar (drawn over any grid overflow)
     rect(0, 0, 256, VY0, 0x8000); rect(0, 0, 256, VY0 - 1, CRGB(4, 4, 10));
-    for (int i = 0; i < 9; i++) { int on = (i == 5 && ed_tool == TL_ERASE) || (i == 6 && ed_tool == TL_PAN) || (i == 7 && ed_tool == TL_MOVE); panel(i * 28 + 1, 1, 26, 16, on ? CRGB(14, 12, 3) : C_BTN); icon(TOOLI[i], i * 28 + 6, 1); }
+    for (int i = 0; i < 11; i++) {
+        int on = (i == 5 && ed_tool == TL_ERASE) || (i == 6 && ed_tool == TL_PAN) || (i == 7 && ed_tool == TL_MOVE) || (i == 9 && ed_tool == TL_STAMP) || (i == 10 && ed_tool == TL_FILL);
+        int dn = flash_t > 0 && flash_t < 5 && hit(i * 23 + 1, 1, 21, 16, flash_x, flash_y);
+        bevelled(i * 23 + 1, 1, 21, 16, on ? CRGB(14, 12, 4) : C_BTN, on ? C_GOLD : 0, dn);
+        icon(TOOLI[i], i * 23 + 3, 1 + (dn ? 1 : 0));
+        if (on) rect(i * 23 + 2, 16, 19, 1, C_GOLD);          // the active tool keeps a gold foot line
+    }
     // minimap / scroll bar
     rect(0, MINI_Y - 1, 256, 12, 0x8000); rect(0, MINI_Y, 256, 10, CRGB(1, 1, 4));
     for (int x = 0; x < 256; x++) { int cc = x * W.len / 256; u16 col[LH]; mini_col_row(cc, col); for (int r = 0; r < 6; r++) { u16 v = col[r * 2] ? col[r * 2] : col[r * 2 + 1]; if (v) px(x, MINI_Y + 2 + r, v); } }
     frame(ed_sx * 256 / (W.len * c), MINI_Y, 256 * 256 / (W.len * c) + 1 > 256 ? 256 : 256 * 256 / (W.len * c) + 1, 10, C_WHITE);
     // item bag: tabs + items
-    for (int t = 0; t < NTAB; t++) { panel(t * 32, TAB_Y, 32, 12, t == ed_tab ? CRGB(12, 10, 3) : C_BTN); textc(t * 32 + 16, TAB_Y + 2, TAB_NAMES[t], t == ed_tab ? C_GOLD : C_WHITE); }
+    // tabs: four full words per page with arrows, so every category is read as a word instead of a stub
+    bevelled(0, TAB_Y, 8, 12, C_BTN, 0, 0); ctext(4, TAB_Y + 2, "<", C_WHITE);
+    bevelled(248, TAB_Y, 8, 12, C_BTN, 0, 0); ctext(252, TAB_Y + 2, ">", C_WHITE);
+    for (int k = 0; k < TABP; k++) {
+        int t = tabpage * TABP + k; int x = 8 + k * 60;
+        bevelled(x, TAB_Y, 60, 12, t == ed_tab ? CRGB(12, 10, 4) : C_BTN, t == ed_tab ? C_GOLD : 0, 0);
+        ctext(x + 30, TAB_Y + 2, TAB_NAMES[t], t == ed_tab ? C_GOLD : C_WHITE);
+    }
     rect(0, BAG_Y - 1, 256, 36, 0x8000); rect(0, BAG_Y, 256, 34, CRGB(3, 3, 8));
     for (int k = 0; k < tab_n(ed_tab); k++)
     {
@@ -489,7 +648,11 @@ static void draw_edit_bottom(void)
         draw_o = W.o;
     }
     rect(0, 177, 256, 15, 0x8000); rect(0, 178, 256, 14, CRGB(1, 1, 4));
-    { const char *nm = ed_tool == TL_ERASE ? "ERASER" : ed_tool == TL_PAN ? "HAND: DRAG TO SCROLL" : ed_tool == TL_MOVE ? "MOVE: DRAG THINGS" : BAG[ed_tab][ed_idx].name; if (emsg_t > 0) text(4, 181, emsg, C_GOLD); else text(4, 181, nm, C_WHITE); }
+    { const char *nm = ed_tool == TL_ERASE ? "ERASER: TAP A TILE" : ed_tool == TL_PAN ? "HAND: DRAG TO SCROLL" : ed_tool == TL_MOVE ? "MOVE: DRAG THINGS" : ed_tool == TL_STAMP ? (st_ok ? "STAMP: TAP TO PASTE" : "STAMP: TAP TO COPY") : ed_tool == TL_FILL ? "FILL: PAINT THE ROW" : BAG[ed_tab][ed_idx].name;
+      char line[48]; if (ed_tool == TL_DRAW) sprintf(line, "PEN: %s", nm); else strncpy(line, nm, 31), line[31] = 0;
+      if (emsg_t > 0) text(4, 181, emsg, C_GOLD); else text(4, 181, line, C_WHITE); }
+    bevelled(210, 178, 44, 12, CRGB(6, 8, 16), C_GOLD, 0); ctext(232, 180, "HELP", C_WHITE);
+    if (help_t) draw_help();
     reveal = 0;
 }
 static void draw_edit_top(void)
@@ -497,26 +660,29 @@ static void draw_edit_top(void)
     int c = cs(), cx = ed_sx * 16 / c + (256 * 16 / c) / 2 - 128; if (cx < 0) cx = 0; if (cx > W.len * 16 - 256) cx = W.len * 16 - 256;
     fb = TOPFB; reveal = 1; draw_world(cx, W.t, W.o, W.theme, W.style, W.len, 0); draw_static_objs(cx, W.o, W.len); reveal = 0;
     { int fx = ed_sx * 16 / c - cx, fy = ed_sy * 16 / c, fw = 256 * 16 / c, fh = VH * 16 / c; if (fx < 0) { fw += fx; fx = 0; } if (fx + fw > 255) fw = 255 - fx; if (fy + fh > 191) fh = 191 - fy; frame(fx, fy, fw, fh, CRGB(31, 31, 8)); }
-    char b[48]; sprintf(b, "%s  %s", W.name, THEME_NAMES[W.theme]); rect(0, 0, 256, 11, 0x8000); rect(0, 0, 256, 10, CRGB(1, 1, 4)); text(4, 1, b, C_WHITE); if (W.cleared) text(204, 1, "CLEARED", C_GRN);
+    char b[48]; sprintf(b, "%s  %s", W.name, THEME_NAMES[W.theme]); rect(0, 0, 256, 11, 0x8000); rect(0, 0, 256, 10, CRGB(1, 1, 4)); text(4, 1, b, C_WHITE);     if (W.cleared) text(200, 1, "CLEARED", C_GRN); else text(160, 1, "X=FROM HERE", C_GREY);
     if (ban_t > 0) { panel(20, 70, 216, 50, CRGB(2, 2, 8)); textc(128, 78, "NEW CHARACTER UNLOCKED", C_GOLD); textc(128, 94, hname[1], C_WHITE); hero_scaled(112, 100, 16, 16, 0, 1, 0); }
 }
 
 // ---- settings screen (course settings) + name keyboard
 static const char *SCRN[4] = { "OFF", "SLOW", "MEDIUM", "FAST" };
-static int set_row_btn(int row, int mx, int my) { int y = 24 + row * 22; if (my < y || my >= y + 20) return 0; if (mx >= 96 && mx < 118) return -1; if (mx >= 210 && mx < 232) return 1; return 0; }
+static int set_row_btn(int row, int mx, int my) { int y = 20 + row * 18; if (my < y || my >= y + 16) return 0; if (mx >= 96 && mx < 114) return -1; if (mx >= 230 && mx < 248) return 1; return 0; }
+// one panel for the whole course: look, time, length, name, the win condition (WIN) and which area you are editing.
 static void draw_settings(void)
 {
-    char b[24]; bot_bg(); textc(128, 6, "COURSE SETTINGS", C_ACC);
-    static const char *LAB[6] = { "THEME", "STYLE", "TIMER", "SCROLL", "LENGTH", "NAME" };
-    for (int i = 0; i < 6; i++)
+    char b[26]; bot_bg(); textc(128, 5, emsg_t > 0 ? emsg : "COURSE", emsg_t > 0 ? C_GOLD : C_ACC);
+    static const char *LAB[8] = { "THEME", "STYLE", "TIMER", "SCROLL", "LENGTH", "NAME", "WIN", "AREA" };
+    for (int i = 0; i < 8; i++)
     {
-        int y = 24 + i * 22; text(6, y + 6, LAB[i], C_WHITE); btn(96, y, 22, 20, "<", C_BTN); btn(210, y, 22, 20, ">", C_BTN); panel(120, y, 88, 20, CRGB(2, 2, 7));
+        int y = 20 + i * 18; text(4, y + 4, LAB[i], C_WHITE);
+        if (i < 7) { btn(96, y, 18, 16, "<", C_BTN); btn(230, y, 18, 16, ">", C_BTN); }
+        panel(116, y, 112, 16, CRGB(2, 2, 7));
         if (i == 0) strcpy(b, THEME_NAMES[W.theme]); else if (i == 1) strcpy(b, STYLE_NAMES[W.style]); else if (i == 2) { if (W.timer) sprintf(b, "%d", W.timer); else strcpy(b, "OFF"); }
-        else if (i == 3) strcpy(b, SCRN[W.scroll]); else if (i == 4) sprintf(b, "%d", W.len); else strcpy(b, W.name);
-        textc(164, y + 6, b, C_GOLD);
+        else if (i == 3) strcpy(b, SCRN[W.scroll]); else if (i == 4) sprintf(b, "%d", W.len); else if (i == 5) strcpy(b, W.name);
+        else if (i == 6) strcpy(b, CONDS[W.win & 7].name); else strcpy(b, ed_area ? "SUB AREA" : "MAIN");
+        b[13] = 0; textc(172, y + 4, b, C_GOLD);
     }
-    btn(6, 162, 78, 20, "SAVE", CRGB(4, 12, 5)); btn(90, 162, 78, 20, "MENU", CRGB(8, 3, 3)); btn(174, 162, 76, 20, "BACK", C_BTN);
-    if (emsg_t > 0) textc(128, 150, emsg, C_GOLD);
+    btn(4, 168, 78, 18, "SAVE", CRGB(4, 12, 5)); btn(90, 168, 78, 18, "MENU", CRGB(8, 3, 3)); btn(174, 168, 78, 18, "BACK", C_BTN);
 }
 static void set_adjust(int row, int d)
 {
@@ -525,6 +691,7 @@ static void set_adjust(int row, int d)
     else if (row == 1) W.style = (W.style + d + NSTYLE) % NSTYLE;
     else if (row == 2) { int v = (int)W.timer + d * 50; if (v < 0) v = 0; if (v > 990) v = 990; W.timer = (u16)v; }
     else if (row == 3) W.scroll = (W.scroll + d + 4) % 4;
+    else if (row == 6) W.win = (u8)((W.win + d + 8) % 8);
     else if (row == 4)
     {
         int nl = W.len + d * 10; if (nl < 30) nl = 30; if (nl > LW) nl = LW;
@@ -539,7 +706,7 @@ static void draw_keyb(void)
 {
     bot_bg(); textc(128, 6, "LEVEL NAME", C_ACC); panel(20, 20, 216, 20, CRGB(2, 2, 7)); { char t[16]; sprintf(t, "%s%s", kb_buf, (gfrm & 16) ? "_" : " "); text(28, 26, t, C_GOLD); }
     for (int r = 0; r < 4; r++) for (int k = 0; k < 10; k++) { char s[2] = { KBR[r][k], 0 }; btn(8 + k * 24, 48 + r * 24, 23, 22, s, C_BTN); }
-    btn(8, 150, 70, 22, "DEL", CRGB(8, 3, 3)); btn(90, 150, 70, 22, "CLEAR", C_BTN); btn(172, 150, 76, 22, "OK", CRGB(4, 12, 5));
+    btn(8, 150, 70, 22, "DELETE", CRGB(8, 3, 3)); btn(90, 150, 70, 22, "CLEAR", C_BTN); btn(172, 150, 76, 22, "DONE", CRGB(4, 12, 5));
 }
 static void keyb_update(void)
 {
@@ -554,11 +721,12 @@ static void settings_update(void)
     if (emsg_t > 0) emsg_t--;
     if (kd_ & KEY_B) { mode = M_EDIT; return; }
     if (!pdown) return;
-    for (int i = 0; i < 6; i++) { int d = set_row_btn(i, tx_, ty_); if (d) { set_adjust(i, d); ui_tap(); } }
-    if (hit(120, 24 + 5 * 22, 88, 20, tx_, ty_)) { strcpy(kb_buf, W.name); mode = M_KEYB; ui_tap(); return; }
-    if (hit(6, 162, 78, 20, tx_, ty_)) do_save();
-    else if (hit(90, 162, 78, 20, tx_, ty_)) { if (valid_level(&W)) { do_save(); mode = M_SLOTS; } else if (discard_t > 0) mode = M_SLOTS; else { say_e("TAP MENU AGAIN TO DISCARD", 120); discard_t = 120; } }
-    else if (hit(174, 162, 76, 20, tx_, ty_)) mode = M_EDIT;
+    for (int i = 0; i < 7; i++) { int d = set_row_btn(i, tx_, ty_); if (d) { set_adjust(i, d); ui_tap(); } }
+    if (hit(116, 20 + 7 * 18, 112, 16, tx_, ty_)) { area_toggle(); ui_tap(); return; }
+    if (hit(116, 20 + 5 * 18, 112, 16, tx_, ty_)) { strcpy(kb_buf, W.name); mode = M_KEYB; ui_tap(); return; }
+    if (hit(4, 168, 78, 18, tx_, ty_)) do_save();
+    else if (hit(90, 168, 78, 18, tx_, ty_)) { if (valid_level(ed_area ? &SUB : &W)) { do_save(); mode = M_SLOTS; } else if (discard_t > 0) mode = M_SLOTS; else { say_e("TAP MENU AGAIN TO DISCARD", 120); discard_t = 120; } }
+    else if (hit(174, 168, 78, 18, tx_, ty_)) mode = M_EDIT;
 }
 
 // ---- title / menus
@@ -578,12 +746,13 @@ static void draw_title_bottom(void) { bot_bg(); bigtext(22, 70, "TOUCH TO START"
 static void draw_menu_bottom(void)
 {
     char b[48]; bot_bg(); if (!saveok) text(204, 3, "NO SD", C_RED);
-    btn(10, 14, 236, 30, "BUILD LEVELS", CRGB(5, 12, 22)); sprintf(b, "%d/8 BUILT", nused()); textc(128, 33, b, C_GREY);
-    btn(10, 48, 236, 30, "CAMPAIGN", CRGB(5, 14, 6)); sprintf(b, "%d/40 CLEARED", ncamp()); textc(128, 67, b, C_GREY);
-    btn(10, 82, 236, 30, "100 LIVES CHALLENGE", CRGB(18, 5, 5)); sprintf(b, "BEST %d  CLEAR RATE %d%%", X.ch_best, X.ch_levels ? X.ch_clears * 100 / X.ch_levels : 0); textc(128, 101, b, C_GREY);
+    sprintf(b, "%d/8 BUILT", nused()); btn2(10, 14, 236, 30, "BUILD LEVELS", b, CRGB(5, 12, 22));
+    sprintf(b, "%d/40 CLEARED", ncamp()); btn2(10, 48, 236, 30, "CAMPAIGN", b, CRGB(5, 14, 6));
+    sprintf(b, "BEST %d  CLEAR RATE %d%%", X.ch_best, X.ch_levels ? X.ch_clears * 100 / X.ch_levels : 0); btn2(10, 82, 236, 30, "100 LIVES CHALLENGE", b, CRGB(18, 5, 5));
     btn(10, 116, 114, 22, "CREDITS", C_BTN); btn(132, 116, 114, 22, music_lbl(), C_BTN);
     sprintf(b, "HERO: %s", unlocked ? hname[hero_sel] : hname[0]); btn(10, 144, 236, 22, b, unlocked ? CRGB(12, 10, 3) : C_BTN);
-    if (!unlocked) { sprintf(b, "BUILD AND SAVE %d MORE TO UNLOCK HERO 2", 4 - nused() > 0 ? 4 - nused() : 0); textc(128, 172, b, C_GREY); }
+    if (!unlocked) { sprintf(b, "SAVE %d MORE TO UNLOCK HERO 2", 4 - nused() > 0 ? 4 - nused() : 0); textc(128, 172, b, C_GREY); }
+    else textc(128, 172, hero_sel ? "DOUBLE JUMP + ONE SPARK A LEVEL (R)" : "THE ALL-ROUNDER", C_GREY);
 }
 static void menu_update(void)
 {
@@ -610,7 +779,7 @@ static void draw_slots(void)
         }
         else { textc(x + 29, y + 16, "EMPTY", C_GREY); sprintf(b, "SLOT %d", i + 1); textc(x + 29, y + 32, b, CRGB(10, 10, 14)); }
     }
-    btn(6, 128, 78, 20, "BUILD", CRGB(5, 12, 5)); btn(90, 128, 78, 20, "PLAY", S[sel].used ? CRGB(5, 12, 5) : CRGB(3, 3, 6)); btn(174, 128, 76, 20, confirm_t > 0 ? "SURE?" : "ERASE", confirm_t > 0 ? CRGB(16, 3, 3) : CRGB(8, 3, 3));
+    btn(6, 128, 78, 20, "BUILD", CRGB(5, 12, 5)); btn(90, 128, 78, 20, "PLAY", S[sel].used ? CRGB(5, 12, 5) : CRGB(3, 3, 6)); btn(174, 128, 76, 20, confirm_t > 0 ? "ERASE?" : "ERASE", confirm_t > 0 ? CRGB(16, 3, 3) : CRGB(8, 3, 3));
     btn(6, 152, 78, 18, "EXPORT", C_BTN); btn(90, 152, 78, 18, "IMPORT", C_BTN); btn(174, 152, 76, 18, "BACK", C_BTN);
     if (emsg_t > 0) textc(128, 176, emsg, C_GOLD); else { sprintf(b, "%d/8 BUILT", nused()); textc(128, 176, b, C_GREY); }
 }
@@ -629,16 +798,16 @@ static void slots_update(void)
         if (hit(6, 152, 78, 18, tx_, ty_))
         {
             char p[140]; if (!S[sel].used) say_e("NOTHING IN THIS SLOT", 70); else if (!saveok || !savepath[0]) say_e("NO SD CARD", 70);
-            else { lvl_path(p, sel); FILE *f = fopen(p, "wb"); if (f) { fwrite(&S[sel], sizeof(Slot), 1, f); fclose(f); say_e("EXPORTED TO SD", 90); } else say_e("EXPORT FAILED", 70); }
+            else { lvl_path(p, sel); FILE *f = fopen(p, "wb"); if (f) { fwrite(&S[sel], sizeof(Slot), 1, f); fwrite(&XS[sel], sizeof(XS[sel]), 1, f); fclose(f); say_e("EXPORTED TO SD", 90); } else say_e("EXPORT FAILED", 70); }   // the sub area rides along after the level
         }
         if (hit(90, 152, 78, 18, tx_, ty_))
         {
             char p[140]; static Slot tmp; if (!saveok || !savepath[0]) say_e("NO SD CARD", 70);
-            else { lvl_path(p, sel); FILE *f = fopen(p, "rb"); if (f && fread(&tmp, sizeof(Slot), 1, f) == 1 && slot_ok(&tmp) && valid_level(&tmp)) { tmp.used = 1; S[sel] = tmp; save_all(); say_e("IMPORTED", 90); } else say_e("NO LEVEL FILE FOR SLOT", 90); if (f) fclose(f); }
+            else { lvl_path(p, sel); FILE *f = fopen(p, "rb"); if (f && fread(&tmp, sizeof(Slot), 1, f) == 1 && slot_ok(&tmp) && valid_level(&tmp)) { tmp.used = 1; S[sel] = tmp; if (fread(&XS[sel], sizeof(XS[sel]), 1, f) != 1) memset(&XS[sel], 0, sizeof XS[sel]); save_all(); say_e("IMPORTED", 90); } else say_e("NO LEVEL FILE FOR SLOT", 90); if (f) fclose(f); }
         }
     }
-    if (build) { if (S[sel].used) W = S[sel]; else new_level(&W, 0); edit_ver++; ed_sx = 0; ed_sy = 0; ed_zoom = 1; ed_sy = LH * 12 - VH; clamp_scroll(); u_n = r_n = 0; emsg_t = 0; have_trail = 0; ed_tool = TL_DRAW; ed_tab = 0; ed_idx = 0; mode = M_EDIT; ui_tap(); }
-    else if (play && S[sel].used) begin_play(&S[sel], C_SLOT, -1);
+    if (build) { if (S[sel].used) W = S[sel]; else new_level(&W, 0); sub_load(&SUB, sel); ed_area = 0; edit_ver++; ed_sx = 0; ed_sy = 0; ed_zoom = 1; ed_sy = LH * 12 - VH; clamp_scroll(); u_n = r_n = 0; emsg_t = 0; have_trail = 0; ed_tool = TL_DRAW; ed_tab = 0; ed_idx = 0; mode = M_EDIT; ui_tap(); }
+    else if (play && S[sel].used) { memset(&PSUB, 0, sizeof PSUB); if (XS[sel].len >= 30) { PSUB.len = XS[sel].len; PSUB.theme = S[sel].theme; memcpy(PSUB.t, XS[sel].t, sizeof PSUB.t); memcpy(PSUB.o, XS[sel].o, sizeof PSUB.o); } begin_play(&S[sel], C_SLOT, -1); }
     if (erase) { if (confirm_t > 0 && S[sel].used) { memset(&S[sel], 0, sizeof(Slot)); save_all(); confirm_t = 0; } else if (S[sel].used) confirm_t = 90; }
 }
 static int camp_open(int k) { return k == 0 || X.ccleared[k - 1] || X.ccleared[k]; }
@@ -665,13 +834,13 @@ static void camp_update(void)
         for (int k = 0; k < NCAMP; k++) if (hit(8 + (k % 8) * 30, 18 + (k / 8) * 25, 28, 23, tx_, ty_)) { camp_sel = k; ui_tap(); }
         if (hit(20, 168, 100, 20, tx_, ty_)) play = 1; if (hit(136, 168, 100, 20, tx_, ty_)) { mode = M_MENU; return; }
     }
-    if (play && camp_open(camp_sel)) { camp_level(&CW, camp_sel); begin_play(&CW, C_CAMP, -1); }
+    if (play && camp_open(camp_sel)) { camp_level(&CW, camp_sel); memset(&PSUB, 0, sizeof PSUB); begin_play(&CW, C_CAMP, -1); }
 }
 static void ch_next_level(void)
 {
     int diff = 1 + ch_level / 2 + (int)(gseed & 1); if (diff > 9) diff = 9; int boss = (ch_level % 5) == 4;
     gen_level(&CW, (u32)vbl_count * 2654435761u + ch_level * 977u + 13u, (int)((vbl_count + ch_level * 3) % TH_N), diff, boss, (ch_level + 1) & 3);
-    sprintf(CW.name, "LEVEL %d", ch_level + 1); X.ch_levels++; begin_play(&CW, C_CHAL, -1);
+    sprintf(CW.name, "LEVEL %d", ch_level + 1); X.ch_levels++; memset(&PSUB, 0, sizeof PSUB); begin_play(&CW, C_CHAL, -1);
 }
 static void draw_chal(void)
 {
@@ -698,6 +867,7 @@ static void draw_play_bottom(void)
 {
     char b[40]; bot_bg(); set_pal(ptheme, 1); textc(128, 8, play_ctx == C_TEST ? "TEST PLAY" : play_ctx == C_CAMP ? CW.name : play_ctx == C_CHAL ? CW.name : "PLAYING", C_ACC);
     sprintf(b, "%s   COINS %02d", hname[phero], P.coins); textc(128, 22, b, C_WHITE);
+    if (phero == 1) textc(128, 33, P.spark ? "R: SPARK - ALL ENEMIES ON SCREEN, ONCE" : "SPARK USED", P.spark ? C_GOLD : C_GREY);
     panel(4, 38, 248, 46, CRGB(2, 2, 7));
     for (int x = 0; x < 240; x++) { int c = x * plen / 240; for (int r = 0; r < LH; r++) { int t = pt[r][c]; if (t) px(8 + x, 42 + r * 3, t == T_GOAL ? C_WHITE : (solid_t(t) || t == T_SLOPER || t == T_SLOPEL) ? cur_pal[t == T_GROUND ? 3 : 10] : t == T_LOOP ? C_ACC : C_GOLD); } }
     rect(8 + ((P.b.x >> FXS) * 240 / (plen * 16)) - 1, 40, 3, 42, C_RED);
@@ -714,6 +884,7 @@ static void play_end(int cleared)
 static void play_update(int steps)
 {
     if ((kd_ & KEY_SELECT) || (pdown && hit(70, 120, 116, 30, tx_, ty_))) { play_end(0); if (play_ctx == C_CHAL) { ch_over = 0; } return; }
+    if (intro_t > 0) { if ((kd_ & (KEY_A | KEY_B | KEY_START)) || pdown) intro_t = 0; else intro_t--; if (intro_t > 0) return; }
     for (int i = 0; i < steps && mode == M_PLAY && !play_clear; i++) { world_update(kh_, i == 0 ? kd_ : 0); tcount++; logic_step(i == 0 ? kd_ : 0); }
     mus_set(bosses > 0 && boss_total > 0 && P.b.x > 0 ? (abs(((en[0].b.x >> FXS)) - (P.b.x >> FXS)) < 400 ? 7 : ptheme) : ptheme);
     if (play_ctx == C_CHAL && deaths != ch_last_deaths) { ch_lives -= deaths - ch_last_deaths; ch_last_deaths = deaths; if (ch_lives <= 0) { ch_lives = 0; ch_over = 1; play_end(0); mode = M_CHAL; ch_over = 1; return; } }
@@ -752,14 +923,16 @@ int main(int argc, char **argv)
         case M_CAMP: camp_update(); if (mode == M_CAMP) { if ((gfrm & 1) == 0 || fresh) { draw_scene_top(14); drawt = 1; } if (fresh || any) { draw_camp(); drawb = 1; } } break;
         case M_CHAL: chal_update(); if (mode == M_CHAL) { if ((gfrm & 1) == 0 || fresh) { draw_scene_top(14); drawt = 1; } if (fresh || any) { draw_chal(); drawb = 1; } } break;
         case M_CRED: if (pdown && hit(78, 130, 100, 28, tx_, ty_)) mode = M_MENU; if (kd_ & KEY_B) mode = M_MENU; if (mode == M_CRED) { if ((gfrm & 1) == 0 || fresh) { draw_cred_top(); drawt = 1; } if (fresh) { draw_cred_bottom(); drawb = 1; } } break;
-        case M_EDIT: edit_update(); if (mode == M_EDIT) {
+        case M_EDIT: edit_update();         if (pdown) { flash_x = tx_; flash_y = ty_; flash_t = 5; } else if (flash_t > 0) flash_t--;
+        if (mode == M_EDIT) {
                 if (fresh || edit_ver != ed_ver_seen || ban_t > 0 || (gfrm & 7) == 0) { draw_edit_top(); drawt = 1; ed_ver_seen = edit_ver; }
                 if (fresh || any || emsg_t > 0 || edit_ver != lastver || (gfrm & 7) == 0 || ed_vx || ed_vy) { draw_edit_bottom(); drawb = 1; lastver = edit_ver; } } break;
         case M_SET: settings_update(); if (mode == M_SET) { if (fresh || any || emsg_t > 0) { draw_settings(); drawb = 1; } if (fresh || edit_ver != ed_ver_seen) { draw_edit_top(); drawt = 1; ed_ver_seen = edit_ver; } } break;
         case M_KEYB: keyb_update(); if (mode == M_KEYB) { if (fresh || any || (gfrm & 15) == 0) { draw_keyb(); drawb = 1; } } break;
         case M_PLAY: { int t0_ = cpuGetTiming(); play_update(vsteps); (void)t0_; if (mode == M_PLAY) { draw_play_top(); drawt = 1; if (fresh || pdown || prel || (gfrm % 12) == 0) { draw_play_bottom(); drawb = 1; } } } break;
         }
-        dbg_mode = mode; dbg_px = P.b.x >> FXS; dbg_py = P.b.y >> FXS; dbg_coins = P.coins; dbg_pw = P.pw; dbg_slots = nused(); dbg_unlocked = unlocked; dbg_win = P.win; dbg_bosses = bosses; dbg_dead = P.dead; dbg_item = ed_idx; dbg_cleared = (mode == M_EDIT) ? W.cleared : S[sel].cleared; dbg_nlev = sel; dbg_star = P.star; dbg_gfrm = gfrm;
+        if (dbg_unlock_all) { for (int k = 0; k < NCAMP; k++) X.ccleared[k] = 1; dbg_unlock_all = 0; }   /* test hook: the bot opens every campaign level */
+        dbg_len = CW.len; dbg_mode = mode; dbg_px = P.b.x >> FXS; dbg_py = P.b.y >> FXS; dbg_coins = P.coins; dbg_pw = P.pw; dbg_slots = nused(); dbg_unlocked = unlocked; dbg_win = P.win; dbg_bosses = bosses; dbg_dead = P.dead; dbg_item = ed_idx; dbg_cleared = (mode == M_EDIT) ? W.cleared : S[sel].cleared; dbg_nlev = sel; dbg_star = P.star; dbg_gfrm = gfrm;
         dbg_song = mus_song; dbg_mnote_v = dbg_mnote; dbg_keys = P.keys; dbg_onlift = P.onlift; dbg_roll = P.roll; dbg_loop = P.inloop; dbg_vx = P.b.vx; dbg_vy = P.b.vy; dbg_ground = P.ground; dbg_ctx = play_ctx; dbg_lives = ch_lives; dbg_camx = camx; dbg_tab = ed_tab; dbg_zoom = ed_zoom; dbg_sx = ed_sx; dbg_undo = u_n; dbg_theme = W.theme;
         dbg_t_all = cpuGetTiming(); if (mode == M_PLAY && dbg_t_all > dbg_t_max) dbg_t_max = dbg_t_all;
         swiWaitForVBlank(); if (drawt) { REG_BG3CNT = (REG_BG3CNT & ~(0x1F << 8)) | ((tback ? 8 : 0) << 8); tback ^= 1; } if (drawb) { DC_FlushRange(botb, sizeof botb); dmaCopy(botb, botv, sizeof botb); }

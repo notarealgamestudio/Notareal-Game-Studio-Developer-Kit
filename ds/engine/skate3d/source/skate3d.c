@@ -851,7 +851,19 @@ static void fitw(char *s, int px, const u8 *font)
 }
 /* ---------------------------------------------------------------- gabagool slices, solid things, the overhead map and the touch buttons */
 static void skate_draw(void);
+/* What the pick-ups are. 0: the gabagool slices of Tony Soprano Pro Skater (five a level). 1: the ICW Jabroni Hawk
+ * build - three packs of Marlboro Reds and three Monster Energy cans, on -DPICK_STYLE=1. The count and every message
+ * follow the switch, so a game only decides which items it has. */
+#ifndef PICK_STYLE
+#define PICK_STYLE 0
+#endif
+#if PICK_STYLE
+#define GBN 6
+#define PICK_WORD "PICK-UPS"
+#else
 #define GBN 5
+#define PICK_WORD "GABAGOOL"
+#endif
 static float GB[GBN][3]; static unsigned gb_got; static int gb_n, gb_count;
 /* Five slices a level, in one trail down the run. It used to be a ring round the area plus one over every rail and ramp (18),
  * which read as pick-up chores in a skating game rather than a line. Skate the middle and they come to you. */
@@ -874,9 +886,21 @@ static void gb_draw(void)
 {
     for (int i = 0; i < gb_n; i++) if (!((gb_got >> i) & 1)) {
         glPushMatrix(); glTranslatef(GB[i][0] * SC, (GB[i][1] + sinf(frame * 0.08f + i) * 0.12f) * SC, GB[i][2] * SC); glRotateY(frame * 3 + i * 40); glRotateX(-55);
+#if PICK_STYLE
+        if ((i & 1) == 0) {                         /* a pack of Marlboro Reds: white box, red lid, red chevron */
+            box(-0.09f, -0.13f, -0.05f, 0.09f, 0.13f, 0.05f, 242, 240, 236);
+            box(-0.091f, 0.05f, -0.051f, 0.091f, 0.13f, 0.051f, 198, 30, 34);
+            box(-0.04f, -0.03f, -0.052f, 0.04f, 0.01f, 0.052f, 198, 30, 34);
+        } else {                                    /* a Monster Energy can: black body, green claw, silver top */
+            box(-0.07f, -0.14f, -0.07f, 0.07f, 0.14f, 0.07f, 24, 26, 24);
+            box(-0.071f, -0.05f, -0.045f, 0.071f, 0.05f, 0.045f, 62, 222, 92);
+            box(-0.06f, 0.14f, -0.06f, 0.06f, 0.165f, 0.06f, 196, 200, 206);
+        }
+#else
         box(-0.34f, -0.025f, -0.22f, 0.34f, 0.025f, 0.22f, 214, 64, 78);              /* the slice: cured red meat */
         box(-0.20f, 0.025f, -0.03f, 0.22f, 0.04f, 0.03f, 250, 226, 214);              /* fat marbling */
         box(-0.28f, 0.025f, 0.10f, 0.10f, 0.04f, 0.14f, 250, 226, 214); box(-0.05f, 0.025f, -0.15f, 0.30f, 0.04f, -0.11f, 250, 226, 214);
+#endif
         glPopMatrix(1);
     }
 }
@@ -886,7 +910,7 @@ static void gb_collect(void)
         float dx = GB[i][0] - sx, dy = GB[i][1] - (sy + 0.9f), dz = GB[i][2] - sz;
         if (dx * dx + dy * dy + dz * dz < 2.0f) {
             gb_got |= 1u << i; gb_count++; score += 150; sfx_blip(1175, 90); sfx_blip(1568, 90);
-            if (gb_count == gb_n) { score += 3000; say("ALL GABAGOOL! +3000"); } else { char b[40]; sprintf(b, "GABAGOOL %d/%d", gb_count, gb_n); say(b); }
+            if (gb_count == gb_n) { score += 3000; say(PICK_STYLE ? "ALL SIX PICKED UP! +3000" : "ALL GABAGOOL! +3000"); } else { char b[40]; sprintf(b, "%s %d/%d", PICK_WORD, gb_count, gb_n); say(b); }
         }
     }
 }
@@ -976,7 +1000,7 @@ static void skate_hud(void)
     }
     /* right column: score, gabagool, letters, special / balance, buttons */
     draw_text(fb, font_ui_bin, BT_X0, 27, "SCORE", RGB15(22, 22, 28)); sprintf(b, "%d", score); draw_text(fb, font_big_bin, BT_X0, 36, b, RGB15(31, 27, 8));
-    sprintf(b, "GABAGOOL %d/%d", gb_count, gb_n); draw_text(fb, font_ui_bin, BT_X0, 55, b, RGB15(31, 14, 22));
+    sprintf(b, "%s %d/%d", PICK_WORD, gb_count, gb_n); draw_text(fb, font_ui_bin, BT_X0, 55, b, RGB15(31, 14, 22));
     for (int i = 0; i < 7; i++) { char s[2] = { LWORD[i], 0 }; draw_text(fb, font_ui_bin, BT_X0 + i * 12, 67, s, (letters >> i) & 1 ? RGB15(31, 27, 6) : RGB15(9, 9, 13)); }
     if (grind >= 0 || manual) {
         float bb = grind >= 0 ? gbal : mbal;

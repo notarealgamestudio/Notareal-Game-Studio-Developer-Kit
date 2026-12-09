@@ -2,6 +2,26 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-09 (end of day) — Freebuff — Jabroni Hawk gets the skate fixes, and cigarettes and energy cans as pick-ups
+Owner: use the Tony Soprano work to improve Jabroni Hawk in the ICW game, and change its gabagool to Marlboro Red packs
+and Monster Energy cans. Note from the log: the ICW build's skate part runs `skate3d.c` (entry `skate_icw`), and the old
+floor-game minigame is `ds/icw_source/house.c`; both were changed.
+Done in `house.c`: damped grind balance (it had none), a wider snap, 8 grinds with UP/DOWN switching, `ln_air` so a grind
+lines into the next trick instead of `land()` banking every time, a real quarter-pipe pump, a launch that needs speed, vert
+hang gravity, 13 grabs (second set on R), 14 air flips with R and L variants, ground BONELESS / NO COMPLY / FINGERFLIP, and
+PERFECT / SLOPPY landing grades. **Pick-ups:** six a run, three Marlboro Red packs (white box, red lid, chevron) and three
+Monster cans (black, green claw, silver top), 300/250 points, +2,000 for all six, HUD `SMOKES/ENERGY n/6` and a message per
+pick-up.
+Done in `skate3d.c`: the pick-up set is a build switch. `-DPICK_STYLE=1` gives the ICW build six pick-ups drawn as three
+cigarette packs and three cans (word `PICK-UPS`); default stays five gabagool slices for Tony Soprano.
+Files changed: `ds/icw_source/house.c`, `ds/engine/skate3d/source/skate3d.c`, `ds/docs/ICW_FIXES.md` (§5), rebuilt
+`nr_skate3d.nds` and the two campaign ROMs.
+Commands and results: `arm-none-eabi-gcc -fsyntax-only -D__NDS__ -DARM9` on `house.c` and on `skate3d.c -DPICK_STYLE=1` -
+no errors or warnings; `make` in `ds/engine/skate3d` exit 0; `node tools/build_soprano.js` -> 553,340 bytes, `verify: ok`;
+`test_skate_pro` 24/24, `test_skate_levels` 45/45, `test_kit` 50/50, `test_build_stamp` 14/14.
+Not checked: the **ICW game itself was not built or run** - its Makefile and the private repo are not here - so the house
+minigame, the new items and the balance are unplayed. Nothing was seen on a screen. The ICW build must pull `skate3d.c`
+with `-DPICK_STYLE=1` to get the cigarettes and cans in its skate mode.
 ## 2026-12-09 (late) — Freebuff — Tony Soprano Pro Skater (DS): 55+ moves, textured walls, ground detail
 Owner: as many moves as the console can do, make it feel like a real skating game, and give it a realer look. Same
 engine, `ds/engine/skate3d/source/skate3d.c`.

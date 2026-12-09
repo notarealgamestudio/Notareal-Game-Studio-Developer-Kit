@@ -19,3 +19,35 @@ Per-joint spring-dampers toward the target pose. Falls integrate body angle with
 ## 4. Intro (intro.c)
 Replaced the scripted fall-through with an action sequence: running clothesline flip, groggy rise, collar tie-up, whip, rope rebound, flying dropkick that launches Python through the ceiling, swap to the bottom screen as he crashes down, Steve's dive cover and a 1-2-3 count. Big hits hold three frames each for slow motion, with dust and plaster particles. launch() sets a ballistic arc whose spin lands the body flat; fly_step() integrates it.
 Lessons: keep the camera above the apron or the ring skirt fills the screen; never let two bodies overlap in x/z at the same time.
+
+## 5. Jabroni Hawk takes the Tony Soprano skate fixes; the pick-ups become cigarettes and energy cans (2026-12-09)
+Owner: "use that to improve jabroni hawk in the ICW game" and "change the gabagool to marlboro red packs and monster
+energy cans". Two places, because the ICW build has both the old floor-game minigame and the `skate3d` engine.
+
+**`ds/icw_source/house.c` (JABRONI HAWK GO SKATER PRO, Joe's floor):**
+- Grinds: the snap window is 1.84 m instead of 1.34 m, the balance is damped (`gvel = gvel*0.88 + ...`, a smaller drift and
+  a harder LEFT/RIGHT correction) and bails at 1.8 instead of 1.0 - the old balance had no damping at all, which is why it
+  threw the skater off. Eight grind types (smith, crooked, hurricane added), switched with UP/DOWN on the rail, and A
+  presses as well as releases to ollie out.
+- Combos: leaving a grind sets `ln_air`, so the landing opens a 40-frame window instead of banking straight away; an ollie
+  in that window keeps the line alive. This was the "hard to transition" problem: `land()` called `bank()` every time.
+- Vert: crouch on the way up a quarter pipe now pumps (the old code took a flat 0.0035 of speed with no pump), the lip
+  only launches with `spd > 0.05` (below that you roll onto the deck), the launch is `0.06 + spd*1.3` capped at 0.26, and a
+  vert air uses 0.0075 gravity instead of 0.011 for hang time.
+- Moves: 13 grabs instead of 6 (MUTE, BENIHANA, CROSSBONE on L; JAPAN AIR, STIFFY, CHICKEN SALAD, CRAIL on R), and the
+  flip set grew to 14 air variants (LASER FLIP, 360 HARDSPIN, FINGERFLIP, HOSPITAL FLIP, 360 SHOVE-IT, INWARD HEELFLIP,
+  VARIAL KICKFLIP, DOUBLE KICKFLIP, VARIAL HEELFLIP, HARDFLIP) plus BONELESS, NO COMPLY and FINGERFLIP on the ground.
+  Landing grades (PERFECT / SLOPPY) use the board angle the engine already measured.
+- **Pick-ups: `pk_place`/`pk_draw`/the collect loop.** Six a run - three packs of Marlboro Reds (white box, red lid and
+  chevron) and three Monster Energy cans (black body, green claw, silver top), floating and turning, 300 and 250 points,
+  +2,000 for all six, a `SMOKES/ENERGY n/6` line on the HUD and a "MARLBORO REDS 1/6" / "MONSTER 2/6" message.
+- Not built: the ICW Makefile is in the private repo, so this file was checked with
+  `arm-none-eabi-gcc -fsyntax-only -D__NDS__ -DARM9` against BlocksDS's libnds - no errors or warnings - but the ICW game
+  itself was not built or run here.
+
+**`ds/engine/skate3d/source/skate3d.c` (what the ICW build's `skate_icw` entry actually runs):** the pick-up set is now a
+switch. `-DPICK_STYLE=1` gives six pick-ups a level drawn as three Marlboro Red packs and three Monster cans, with the
+messages and the HUD word following it (`PICK-UPS`); the default is unchanged, five gabagool slices for Tony Soprano. The
+variant was compiled (`-fsyntax-only -DPICK_STYLE=1`, no errors) and the default engine and both campaign ROMs rebuilt and
+verified, so the ICW build only has to pull the engine with that define. Everything else the owner asked for (the 55+
+moves, the grind and vert fixes) is already in `skate3d.c`.

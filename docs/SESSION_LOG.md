@@ -189,3 +189,22 @@ coordinates looked right; the five face wraps were looked at as a picture sheet.
 pack source, ROM, release pack, quick download and the updated ROM zip.
 Not verified: no DS emulator here, so the hero and the faces were not seen in the game, and the game was not booted.
 The Convenience Store (GB) copy of Viper Bros was not changed; only the ICW DS cabinet was.
+## 2026-12-09 (late, 5) — Freebuff — ICW match: submissions, tap-outs and a lockup counter
+Owner said the wrestling felt basic and asked for more moves.
+Submissions (`ds/icw_source/match.c`, mirrored in the pack source): press B next to a downed rival and lock a hold.
+UP+B is an ARM BAR, LEFT or RIGHT+B a LEG LOCK, DOWN+B a SLEEPER HOLD. The holder kneels and keeps the pressure on
+(1 damage every 30 frames); the defender mashes A or B to fill a 60 point escape meter, worth 6 per press. After 150
+frames without an escape the rival taps out and the holder wins ("ARM BAR - TAPPED OUT" and the like). Near the ropes
+the hold breaks after 40 frames unless the match is NO DQ or STEEL CAGE, and the holder can press B or X to let go.
+Lockup counter: press A in the first 8 frames of a lockup and you take it over, flash "COUNTERED THE LOCKUP", deal 4
+damage and gain 10 spirit. The CPU tries the same reversal at random, and goes for a submission of its own when the
+player is under 70 health. The bottom-screen hints now list B+DIR: SUBMISSION HOLD, ARM BAR / LEG LOCK, and the
+let-go control.
+Also fixed the motion class table in `draw_people`: it had 24 entries for 27 states, so the boot, spear and top-rope
+states read past the end of the array. It is now a designated initializer sized to the state list, and the two new
+submission states are in it. A tap-out win also lets go of the hold and stands the winner up, so the win pose plays.
+Built with BlocksDS: icw.nds 1,852,804 B, no errors or warnings. Checked in the ROM: the new strings are present
+("SUBMISSION HOLD", "ARM BAR / LEG LOCK", "TAPPED OUT", "COUNTERED THE LOCKUP", "ESCAPED THE HOLD", "ROPE BREAK"), and
+0 "PYTHON". Packs, release zip, quick download and updated zip refreshed and tested with unzip -t.
+Not verified: no DS emulator here, so none of the new moves were seen on screen and no match was played. The escape and
+tap timings (150 frames, 60 points) are a first guess and need a play test.

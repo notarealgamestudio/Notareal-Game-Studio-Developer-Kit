@@ -112,7 +112,8 @@ static void init_poses(void)
 
 // ---------------------------------------------------------------- wrestler state
 enum { S_IDLE, S_STRIKE, S_HIT, S_LOCK_A, S_LOCK_D, S_SUPLEX_A, S_SUPLEX_D, S_DOWN, S_GETUP, S_COVER, S_PINNED,
-       S_TAUNT, S_ENTER, S_WIN, S_KICK, S_LARIAT, S_KNOCK, S_FIN_A, S_FIN_D, S_CLIMB, S_CHAIN, S_GROUND, S_DROP, S_BLOCK, S_BOOT, S_SPEAR, S_TOPR };
+       S_TAUNT, S_ENTER, S_WIN, S_KICK, S_LARIAT, S_KNOCK, S_FIN_A, S_FIN_D, S_CLIMB, S_CHAIN, S_GROUND, S_DROP, S_BLOCK, S_BOOT, S_SPEAR, S_TOPR,
+       S_SUB_A, S_SUB_D };
 
 typedef struct {
     const Look *look;
@@ -126,6 +127,7 @@ typedef struct {
     float base;        // vertical offset (negative = on the arena floor)
     int run, combo, fin_ready, rake, fin, facedown, wantpin;
     int cn, mv, fdmg, chit;   // strike-chain step, grapple direction, move damage override, chain hits landed
+    int sub, esc;             // submission hold (0 arm bar, 1 leg lock, 2 sleeper) and the escape meter
     float tx, tz, ox, oz;     // top-rope dive: start and target on the mat
 } W;
 
@@ -148,6 +150,11 @@ static int attacking(const W *a) { return a->state == S_STRIKE || a->state == S_
 static int in_dir;   // direction held when a button is pressed: 0 none, 1 up, 2 down, 3 left, 4 right
 static const int CH_DUR[4] = { 22, 24, 28, 40 }, CH_HIT[4] = { 10, 11, 16, 17 }, CH_DMG[4] = { 5, 7, 9, 11 };   // jab / forearm / elbow-knee / big roundhouse: damage from the kit's 30-move table
 static const char *MV_NAME[5] = { "SUPLEX", "BODY SLAM", "BELLY SUPLEX", "SNAP DDT", "NECKBREAKER" };
+static const char *const SUB_NAME[3] = { "ARM BAR", "LEG LOCK", "SLEEPER HOLD" };   // UP+B, LEFT/RIGHT+B, DOWN+B on a downed rival
+#define SUB_TAP 150      // frames a hold can be kept before the ref calls for the bell
+#define SUB_ESCAPE 60    // escape meter the defender has to fill by mashing
+#define SUB_MASH 6       // what one press of A or B is worth
+static void try_submit(W *a, W *d);
 
 // Blend through a list of keyposes at given frames.
 static void keys(Pose *out, int t, int n, const int *fr, const Pose *const *ps)
@@ -182,6 +189,7 @@ int match_type;                       // MT_SINGLES, MT_NODQ, MT_FALLS, MT_CAGE,
 const char *const MATCH_TYPE_NAME[MT_COUNT] = { "SINGLES", "NO DISQUALIFICATION", "2 OUT OF 3 FALLS", "STEEL CAGE", "LAST MAN STANDING" };
 static int falls[2], lms_count, lms_t, lms_down = -1, lms_mash, climb[2], win_idx, lms_downs[2];
 static void end_match(int winner_idx, const char *how);
+static void reverse_lock(W *me, W *them);
 
 static void banner(int id)
 {
@@ -238,12 +246,12 @@ static void move_hint(void)
     int corner = match_type != MT_CAGE && fabsf(p->x) > 2.0f && fabsf(p->z) > 2.0f;
     int id; const char *l1, *l2;
     if (corner && o->state == S_DOWN) { id = 1; l1 = "X: TOP ROPE DIVE"; l2 = "RIVAL IS DOWN"; }
-    else if (o->state == S_DOWN) { id = 2; l1 = "DOWN+A: LEG DROP"; l2 = "UP+A: ELBOW   Y: PIN"; }
+    else if (o->state == S_DOWN) { id = 2; l1 = "B+DIR: SUBMISSION HOLD"; l2 = "A: STOMP   Y: PIN"; }
     else if (p->spirit >= 50 && p->spirit < 100) { id = 3; l1 = "POWER MOVE READY"; l2 = "B+UP: CHOKESLAM"; }
     else {
-        static const char *T1[5] = { "R+DIR+A: CLOTHESLINE", "R+UP+A: SPEAR", "DOWN+A: BIG BOOT", "B+DIR: SLAM/DDT/NECK", "CORNER+RIVAL DOWN: X" };
-        static const char *T2[5] = { "R+DIR+B: DROPKICK", "TAP A: STRIKE CHAIN", "RUN AT HIM, A OR B", "SPIRIT 50+: B+UP", "= TOP ROPE DIVE" };
-        int k = (frame / 300) % 5; id = 10 + k; l1 = T1[k]; l2 = T2[k];
+        static const char *T1[6] = { "R+DIR+A: CLOTHESLINE", "R+UP+A: SPEAR", "DOWN+A: BIG BOOT", "B+DIR: SLAM/DDT/NECK", "DOWN+B: SUBMISSION", "CORNER+RIVAL DOWN: X" };
+        static const char *T2[6] = { "R+DIR+B: DROPKICK", "TAP A: STRIKE CHAIN", "RUN AT HIM, A OR B", "SPIRIT 50+: B+UP", "ARM BAR / LEG LOCK", "= TOP ROPE DIVE" };
+        int k = (frame / 300) % 6; id = 10 + k; l1 = T1[k]; l2 = T2[k];
     }
     if (id == hint_shown && banner_shown == 101) return;
     hint_shown = id;
@@ -310,6 +318,7 @@ static void try_grapple(W *a, W *d)
 {
     if (a->state != S_IDLE || a->cool) return;
     if (pull_down(a, d)) return;
+    if (d->state == S_DOWN && dist(a, d) < 1.7f) { try_submit(a, d); return; }   // B on a downed rival: lock a submission
     if (a->run) { set_state(a, S_DROP, 40); a->run = 0; a->cool = 24; return; }   // running + grapple: dropkick
     if (dist(a, d) < 1.35f && standing(d) && d->state != S_HIT) {
         a->mv = in_dir; d->mv = rand() % 5;
@@ -322,6 +331,25 @@ static void try_grapple(W *a, W *d)
         set_state(a, S_STRIKE, 40);    // whiffed grapple: throws a forearm instead
     }
     a->cool = 12;
+}
+
+// Submissions: kneel on the downed rival and lock a hold. He has to mash A or B to escape, or he taps out.
+static int sub_started;
+static void try_submit(W *a, W *d)
+{
+    if (a->state != S_IDLE || a->cool) return;
+    if (d->state != S_DOWN || dist(a, d) > 1.7f) return;
+    a->sub = in_dir == 1 ? 0 : in_dir == 2 ? 2 : 1;              // UP arm bar, DOWN sleeper, LEFT/RIGHT leg lock
+    a->yaw = face_to(a, d);
+    float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f);
+    a->x = d->x - fx * 0.55f; a->z = d->z - fz * 0.55f;           // kneel by the chest
+    a->mv = d->mv = 0; a->esc = d->esc = 0; d->facedown = 0;
+    set_state(a, S_SUB_A, 9999);
+    set_state(d, S_SUB_D, 9999);
+    a->cool = 12;
+    char b[32]; strcpy(b, SUB_NAME[a->sub]); strcat(b, " LOCKED IN!");
+    banner_text(b, RGB15(31, 26, 10));
+    sub_started = 1;
 }
 
 static void try_pin(W *a, W *d)
@@ -665,6 +693,24 @@ static void update_w(W *a, W *d, int idx)
         }
         break;
     }
+    case S_SUB_A: {
+        // kneel over the hold and keep the pressure on; the ref counts the tap in update_sub()
+        Pose p = P_KNEEL; p.torso = 46; p.head = 16;
+        p.sh[0] = 70; p.sh[1] = 66; p.el[0] = 40; p.el[1] = 46; p.roll[0] = 20; p.roll[1] = 20;
+        p.sh[(a->t / 20) & 1] += sinf(frame * 0.25f) * 8;
+        pose_lerp(&a->pose, &a->pose, &p, 0.3f);
+        a->yaw = face_to(a, d);
+        if (a->t % 30 == 0) { hurt(d, 1); gain(a, 1); }
+        if (a->t >= a->dur) set_state(a, S_IDLE, 0);
+        break;
+    }
+    case S_SUB_D: {
+        Pose p = P_LYING;
+        p.sh[0] = 28 + sinf(frame * 0.4f) * 14; p.sh[1] = 26 + sinf(frame * 0.33f) * 12;
+        p.kn[0] = 16 + sinf(frame * 0.3f) * 12; p.head = 14 + sinf(frame * 0.2f) * 6;
+        pose_lerp(&a->pose, &a->pose, &p, 0.3f);
+        break;
+    }
     case S_DOWN:
         pose_lerp(&a->pose, &a->pose, a->facedown ? &P_LYINGFD : &P_LYING, 0.2f);
         a->pose.head = 10 + sinf(frame * 0.05f) * 6;
@@ -792,6 +838,7 @@ static void ai(W *a, W *d)
     (void)a; (void)d; return;
 #endif
     if (a->state == S_CHAIN) { if (a->cn < 3 && a->t >= CH_HIT[a->cn] - 2 && !a->combo && (rand() % 5) == 0) a->combo = 1; a->speed = 0; return; }
+    if (a->state == S_LOCK_D) { if (a->t < 8 && (rand() % 4) == 0) reverse_lock(a, d); a->speed = 0; return; }   // he can counter the lockup too
     if (a->state != S_IDLE) { a->speed = 0; return; }
     if (attacking(d) && dist(a, d) < 1.5f && !a->cool && (rand() % 9) == 0) { try_block(a, d); return; }
     float dd = dist(a, d);
@@ -813,6 +860,7 @@ static void ai(W *a, W *d)
     if (d->state == S_DOWN) {
         if (dd > 1.2f) { move(a, d->x - a->x, d->z - a->z); return; }
         if (!a->cool && (rand() % 45) == 0) { in_dir = rand() & 1; try_strike(a, d); a->cool = 30; return; }
+        if (!a->cool && d->health < 70 && (rand() % 70) == 0) { in_dir = 1 + (rand() % 2); try_submit(a, d); return; }   // go for the tap out
         if (!a->cool && (rand() & 63) == 0) {
             if (d->health < 55 || (rand() & 3) == 0) try_pin(a, d);
             else try_taunt(a);
@@ -882,6 +930,53 @@ static void update_ref(void)
     }
 }
 
+// Resolve a submission: the defender mashes to fill the escape meter before the tap count runs out.
+static void update_sub(void)
+{
+    if (match_over) return;
+    int di = (w[0].state == S_SUB_D) ? 0 : (w[1].state == S_SUB_D) ? 1 : -1;
+    if (di < 0) return;
+    W *d = &w[di], *a = &w[1 - di];
+    if (a->state != S_SUB_A) return;                 // the holder let go
+    if (!sub_started) sub_started = 1;
+    if (di == 1 && (rand() % 4) == 0) d->esc += 3;   // the CPU fights the hold
+    if (match_type != MT_NODQ && match_type != MT_CAGE && (fabsf(d->x) > 2.25f || fabsf(d->z) > 2.25f) && a->t > 40) {
+        banner_text("ROPE BREAK!", RGB15(31, 26, 10));       // the ropes save him
+        set_state(a, S_IDLE, 0); a->cool = 18;
+        set_state(d, S_GETUP, 70); d->esc = 0;
+        sub_started = 0;
+        return;
+    }
+    if (d->esc >= SUB_ESCAPE) {
+        banner_text("ESCAPED THE HOLD", RGB15(31, 31, 31));
+        hurt(d, 3);
+        set_state(a, S_IDLE, 0); a->cool = 18;
+        set_state(d, S_GETUP, 70); d->esc = 0;
+        sub_started = 0;
+        return;
+    }
+    if (a->t >= SUB_TAP) {
+        static char how[32]; strcpy(how, SUB_NAME[a->sub]); strcat(how, " - TAPPED OUT");
+        banner_text("TAP OUT!", RGB15(31, 26, 10));
+        set_state(d, S_DOWN, 99999);
+        end_match(1 - di, how);
+        sub_started = 0;
+    }
+}
+
+// A wrestler in a lockup can turn it around with a quick press: the most satisfying thing in a wrestling game.
+static void reverse_lock(W *me, W *them)
+{
+    if (me->state != S_LOCK_D || me->t > 8 || them->state != S_LOCK_A) return;
+    me->yaw = face_to(me, them); them->yaw = face_to(them, me);
+    me->state = S_LOCK_A; me->t = 0; me->dur = 24; me->cool = 0;
+    them->state = S_LOCK_D; them->t = 0; them->dur = 24; them->cool = 0;
+    me->mv = in_dir; them->mv = rand() % 5;
+    hurt(them, 4); gain(me, 10); sfx(SFX_HIT);
+    banner_text("COUNTERED THE LOCKUP!", RGB15(31, 26, 10));
+    motion_hit(&me->mo, 0.4f);
+}
+
 // Resolve a pin attempt: kickouts depend on health; the player mashes A/B to escape.
 static void update_pin(void)
 {
@@ -944,6 +1039,7 @@ static void end_match(int wi, const char *how)
     if (how) draw_text_c(sub, font_ui_bin, 128, 104, how, RGB15(31, 28, 12));
     set_state(&ref, S_IDLE, 0);
     if (win->state == S_COVER) { set_state(win, S_GETUP, 70); win->pose = P_SIT; }
+    if (win->state == S_SUB_A) { set_state(win, S_GETUP, 70); win->pose = P_KNEEL; }   // let go of the hold and stand up to win
     if (!standing(los) && los->state != S_DOWN) { los->state = S_DOWN; los->t = 0; }
     if (los->state == S_DOWN || los->state == S_PINNED) { los->state = S_DOWN; los->dur = 99999; }
 }
@@ -1035,9 +1131,13 @@ static void draw_people(void)
             else if (q->state == S_SUPLEX_D || q->state == S_FIN_D) motion_hit(&q->mo, 0.8f);
             q->mstate = q->state;
         }
-        static const signed char CLS[] = { MC_IDLE, MC_STRIKE, MC_DODGE, MC_GRAPPLE, MC_GRAPPLE, MC_THROW, MC_THROW, MC_FALL, MC_GETUP, MC_PIN, MC_PIN,
-                                           MC_TAUNT, MC_TAUNT, MC_TAUNT, MC_KICK, MC_STRIKE, MC_FALL, MC_THROW, MC_THROW, MC_CLIMB,
-                                           MC_STRIKE, MC_KICK, MC_AERIAL, MC_DODGE };
+        static const signed char CLS[S_SUB_D + 1] = {                 // one motion class per state, indexed by the state
+            [S_IDLE] = MC_IDLE, [S_STRIKE] = MC_STRIKE, [S_HIT] = MC_DODGE, [S_LOCK_A] = MC_GRAPPLE, [S_LOCK_D] = MC_GRAPPLE,
+            [S_SUPLEX_A] = MC_THROW, [S_SUPLEX_D] = MC_THROW, [S_DOWN] = MC_FALL, [S_GETUP] = MC_GETUP, [S_COVER] = MC_PIN,
+            [S_PINNED] = MC_PIN, [S_TAUNT] = MC_TAUNT, [S_ENTER] = MC_TAUNT, [S_WIN] = MC_TAUNT, [S_KICK] = MC_KICK,
+            [S_LARIAT] = MC_STRIKE, [S_KNOCK] = MC_FALL, [S_FIN_A] = MC_THROW, [S_FIN_D] = MC_THROW, [S_CLIMB] = MC_CLIMB,
+            [S_CHAIN] = MC_STRIKE, [S_GROUND] = MC_KICK, [S_DROP] = MC_AERIAL, [S_BLOCK] = MC_DODGE, [S_BOOT] = MC_KICK,
+            [S_SPEAR] = MC_STRIKE, [S_TOPR] = MC_AERIAL, [S_SUB_A] = MC_GRAPPLE, [S_SUB_D] = MC_FALL };
         int cls = CLS[q->state]; if (cls == MC_IDLE && q->run && q->speed > 0.005f) cls = MC_RUN;
         motion_phys(&q->mo, q->x, q->z, q->yaw, q->look->build * q->look->height * q->look->height, q->health < 30 ? (30 - q->health) / 30.0f : 0);
         Pose p; motion_step(&q->mo, &q->pose, cls, &p); p.py += q->base;
@@ -1092,6 +1192,7 @@ int match_run(u16 *subfb, int player, int opp)
     spirit_bonus = 0;
     match_over = 0; banner_shown = -1; ref_distracted = 0; ref_timer = 600; ban_timer = 0;
     falls[0] = falls[1] = 0; lms_downs[0] = lms_downs[1] = 0; lms_down = -1; climb[0] = climb[1] = 0; win_idx = 0;
+    sub_started = 0;
     if (match_type == MT_NODQ) ref_timer = 1 << 30;   // nothing to distract the ref from
     dmaCopy(hud_gen_bin, sub, 256 * 192 * 2);
     for (int s = 0; s < 2; s++) {
@@ -1174,12 +1275,15 @@ int match_run(u16 *subfb, int player, int opp)
 
             // ---- player
             W *s = &w[0], *o = &w[1];
+            if (kd & KEY_A) reverse_lock(s, o);            // A on the first frames of a lockup: counter it
             float dx = 0, dz = 0;
             if (kh & KEY_LEFT) dx -= 1;
             if (kh & KEY_RIGHT) dx += 1;
             if (kh & KEY_UP) dz -= 1;
             if (kh & KEY_DOWN) dz += 1;
             if (s->state == S_PINNED) { if (kd & (KEY_A | KEY_B)) mash++; }
+            else if (s->state == S_SUB_D) { if (kd & (KEY_A | KEY_B)) s->esc += SUB_MASH; }        // mash out of a hold
+            else if (s->state == S_SUB_A) { if (kd & (KEY_B | KEY_X)) { set_state(s, S_IDLE, 0); s->cool = 16; set_state(o, S_GETUP, 70); banner_text("LET HIM GO", RGB15(31, 31, 31)); } }
             else if (s->state == S_DOWN && lms_down == 0) { if (kd & (KEY_A | KEY_B)) lms_mash++; }
             else {
                 // camera-relative: UP walks away from the camera, RIGHT walks screen-right
@@ -1233,6 +1337,7 @@ int match_run(u16 *subfb, int player, int opp)
             separate();
             update_ref();
             update_pin();
+            update_sub();
             update_lms();
             if (banner_shown == 4 && ref.state == S_IDLE && (frame & 63) == 0) banner(0);
             if (ban_timer > 0 && --ban_timer == 0 && !match_over) banner(0);

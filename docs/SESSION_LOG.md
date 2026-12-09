@@ -199,3 +199,8 @@ kit/nrhudlayout.js + nrhud.h hud_draw_layout + tools/build_hud.js + studio HUD p
 
 ## 2026-12-08 18:50 - ICW bedroom freeze after Jabroni Hawk (fixed)
 Owner report: playing Jabroni Hawk at Joe's and exiting back to the bedroom froze/crashed. Cause: skate3d's set_sk_look() calls rec_reset(), wiping the shared display-list pool, so cast body lists and the room list were garbage on return. Fix (in the ICW source, not in this repo): cast_rebuild_all() + arena_forget() + re-record dl_room after skate_icw returns. Reproduced in DeSmuME with a HOUSE_TEST build (old: top screen stuck on the skate park; fixed: bedroom redrawn). Delivered as /tmp/ICW Indie Promotion.zip (ROM + source). Knowledge entry: ds-pool-reset-wipes-lists.
+
+## GAD frame rate (cruise64)
+- Profiled in ParaLLEl: per game frame road ~100 ms, cars ~48, fx 18, present ~90 + audio ~50. Loop was ~3.0 fps.
+- Changes: lower draw distance and car LOD, far cars skipped, far ground strips skipped, new nr_present32_bgr555_fast (n64/nr_present32.h), dt clamp 0.1 -> 0.28 so speed no longer depends on fps.
+- Result: ~3.6 fps in this emulator (about 20% faster); game speed now correct. NOT solved: still low. Next: 160x120 scene render + 2x upscale. WP-7.28/7.29 stay open.

@@ -90,7 +90,7 @@ static void present(void) { rdpq_detach_show(); snd_fill(); }
 #define GFX_INIT() rdpq_init()
 #else           /* CPU mode (default): software rasteriser into fb, copied to the screen; runs on every emulator and plugin, no RSP code */
 static void frame_begin(void) { memset(fb, 0, sizeof fb); }
-static void present(void) { nr_present32_bgr555(fb); snd_fill(); }   /* 32-bit display: the handheld core mis-decodes 16-bit framebuffers (nr_present32.h) */
+static void present(void) { nr_present32_bgr555_fast(fb); snd_fill(); }   /* 32-bit display: the handheld core mis-decodes 16-bit framebuffers (nr_present32.h) */
 #define GFX_INIT() ((void)0)
 static void grad(int y0, int y1, u16 top, u16 bot) {   /* vertical gradient for menu backdrops (the hardware path has its own) */
     if (y0 < 0) y0 = 0; if (y1 > SH) y1 = SH; if (y1 <= y0) return;
@@ -111,7 +111,7 @@ static void bar(int x, int y, int w, int v, int vmax, u16 c) { box(x, y, w, 5, a
 static void gradient_bg(u16 top, u16 bot) { grad(0, SH, top, bot); }
 
 static void start_race(void) {
-    art_build(&G.stages[S.stage]); S.seed = S.seed * 1664525u + 1013904223u + 77; race_init(&R, &G, &T, S.stage, S.car, S.color, SV.difficulty, S.seed | 1); CAM_INIT = 0; DRAWSEG = 62; QLOD = 0; S.cam = SV.camera; S.t = 0; mus_start(G.stages[S.stage].theme, G.stages[S.stage].tod);
+    art_build(&G.stages[S.stage]); S.seed = S.seed * 1664525u + 1013904223u + 77; race_init(&R, &G, &T, S.stage, S.car, S.color, SV.difficulty, S.seed | 1); CAM_INIT = 0; DRAWSEG = 48; QLOD = 1; S.cam = SV.camera; S.t = 0; mus_start(G.stages[S.stage].theme, G.stages[S.stage].tod);
 }
 /* the showroom: a rotating car on a lit floor */
 static void draw_showroom(int car, int color, float ang, int locked, float shift) {
@@ -210,7 +210,7 @@ int main(void) {
     load_game(); save_load(); S.seed = 12345; S.car = 2 % G.ncars;
     S.stage = 0; art_build(&G.stages[0]); start_race(); nrm_song(SONG_LOUNGE); S.mode = M_TITLE; S.t = 0; static int last_ms; last_ms = (int)get_ticks_ms();
     for (;;) {
-        poll_input(); S.t++; S.spin++; int now = (int)get_ticks_ms(); float dt = (now - last_ms) / 1000.0f; last_ms = now; if (dt < 1 / 60.0f) dt = 1 / 60.0f; if (dt > 0.1f) dt = 0.1f;
+        poll_input(); S.t++; S.spin++; int now = (int)get_ticks_ms(); float dt = (now - last_ms) / 1000.0f; last_ms = now; if (dt < 1 / 60.0f) dt = 1 / 60.0f; if (dt > 0.28f) dt = 0.28f;
         snd_update(S.mode == M_RACE); eng_rpm *= 0.9f; eng_thr = 0; snd_skid = snd_dirt = 0; frame_begin();
         switch (S.mode) {
         case M_TITLE: draw_title(); eng_rpm = 0.1f; if (PR(B_START) || PR(B_A)) { S.mode = M_MENU; S.menu = S.sel = 0; beep(660, 0, 6); nrm_song(SONG_LOUNGE); } break;
@@ -240,7 +240,7 @@ int main(void) {
             if (R.r[race_human(&R)].air) { in.flip_r = in.steer; in.flip_p = BTN(B_DOWN) ? 1.0f : BTN(B_UP) ? -1.0f : 0.0f; if (BTN(B_L)) in.flip_r = -1; }
             if (PR(B_CU)) { S.cam = (S.cam + 1) % 3; SV.camera = (u8)S.cam; }
             if (PR(B_START)) { S.mode = M_PAUSE; S.sel = 0; break; }
-            int t0 = (int)get_ticks_ms(); float h = dt; int sub = (int)(h * 60.0f + 0.9f); if (sub < 1) sub = 1; if (sub > 6) sub = 6; unsigned evacc = 0; for (int k = 0; k < sub; k++) { race_step(&R, &in, h / sub); evacc |= R.events; } R.events = evacc;
+            int t0 = (int)get_ticks_ms(); float h = dt; int sub = (int)(h * 60.0f + 0.9f); if (sub < 1) sub = 1; if (sub > 10) sub = 10; unsigned evacc = 0; for (int k = 0; k < sub; k++) { race_step(&R, &in, h / sub); evacc |= R.events; } R.events = evacc;
             unsigned ev = R.events; const Racer *pl = &R.r[race_human(&R)]; eng_rpm = fclampf(pl->v / (car_vtop(&G.cars[pl->car]) * 1.1f), 0, 1.2f); eng_thr = in.accel; snd_skid = pl->skid > 0.4f && !pl->air ? fclampf(pl->skid, 0, 1) : 0.0f; snd_dirt = (fabsf(pl->d) > R.st->width * 0.5f && pl->v > 10 && !pl->air) ? 1.0f : 0.0f;
             snd_events(ev);
             { unsigned a = get_ticks(); render_frame(&R, S.cam, dt); 
@@ -256,7 +256,7 @@ int main(void) {
             if (R.state == RS_DONE || R.state == RS_TIMEUP) { if (R.t_state > 2.6f) { after_race(); S.mode = M_RESULT; S.t = 0; nrm_song(SONG_FINISH); } }
             /* adapt the draw distance to the frame time */
             { static int avg = 33; int ms = (int)get_ticks_ms() - t0; avg = (avg * 3 + ms) / 4;
-              if (avg > 42) { if (DRAWSEG > 40) DRAWSEG -= 3; else if (QLOD < 3) QLOD++; } else if (avg < 28) { if (QLOD > 0) QLOD--; else if (DRAWSEG < 64) DRAWSEG++; } }
+              if (avg > 40) { if (QLOD < 3) QLOD++; else if (DRAWSEG > 22) DRAWSEG -= 4; } else if (avg < 26) { if (DRAWSEG < 56) DRAWSEG++; else if (QLOD > 0) QLOD--; } }
             break; }
         case M_PAUSE: render_frame(&R, S.cam, 0); hud(&R, SV.units, S.cam); dim_box(80, 70, 160, 80); { static const char *PI[] = { "RESUME", "RESTART", "QUIT" }; txt_c(160, 78, "PAUSED", art_rgb(31, 30, 6), 2); for (int i = 0; i < 3; i++) txt_c(160, 104 + i * 14, PI[i], i == S.sel ? art_rgb(31, 30, 6) : art_rgb(24, 26, 30), 1); }
             if (PR(B_UP)) S.sel = (S.sel + 2) % 3; if (PR(B_DOWN)) S.sel = (S.sel + 1) % 3; if (PR(B_START) || (PR(B_A) && S.sel == 0)) S.mode = M_RACE;

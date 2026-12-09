@@ -325,14 +325,14 @@ static void car_frame(float x, float y, float z, float heading, float pitch, flo
 /* draw any car at track position; kind: 0 racer/traffic car of `style`, 1 truck */
 static void draw_vehicle(const Track *T, float s, float d, float yoff, float yaw_off, float pitch, float roll, int style, u16 paint, int braking, int nitro, int kind, int skid, float steer) {
     float x, y, z, h, cv, sl; track_at(T, s, &x, &y, &z, &h, &cv, &sl, 0, 0, 0); float wx, wy, wz; wpos(T, s, d, &wx, &wy, &wz);
-    float zc = (wx - camx) * Fx + (wy - camy) * Fy + (wz - camz) * Fz; if (zc < 0.5f || zc > ENV.fogseg * CR_DS) return; int fog = fog_level(zc);
+    float zc = (wx - camx) * Fx + (wy - camy) * Fy + (wz - camz) * Fz; if (zc < 0.5f || zc > ENV.fogseg * CR_DS || zc > 150.0f - 28.0f * QLOD) return; int fog = fog_level(zc);
     /* shadow stays on the road */
     { float hh = h + yaw_off; float c2 = cosf(hh), s2 = sinf(hh); float L = kind ? 4.2f : CARDIM[style].L * 0.55f, W = kind ? 1.3f : CARDIM[style].W * 0.55f; float lift = yoff * 0.0f; V3 sp[4]; float sh = 0.05f + lift;
       float ox[4] = { -W, W, W, -W }, oz[4] = { L, L, -L, -L }; if (kind) { oz[0] = oz[1] = 3.8f; oz[2] = oz[3] = -7.4f; }
       for (int i = 0; i < 4; i++) sp[i] = v3(wx + c2 * ox[i] + s2 * oz[i], wy + sh, wz + s2 * ox[i] - c2 * oz[i]); flat_poly(sp, 4, 0, 1, 0); }
     car_frame(wx, wy + yoff, wz, h + yaw_off, pitch - atanf(sl) * 0.0f, roll);
     /* road pitch follows the slope */ car_sp = sinf(pitch + atanf(sl)); car_cp = cosf(pitch + atanf(sl));
-    int lod = zc < 24.0f ? 0 : zc < 60.0f ? 1 : 2;
+    int lod = zc < (20.0f - 4.0f * QLOD) ? 0 : zc < (46.0f - 8.0f * QLOD) ? 1 : 2;
     if (skid && zc < 60) { for (int s2 = -1; s2 <= 1; s2 += 2) { float px = wx + cosf(h + yaw_off) * s2 * 0.8f - sinf(h + yaw_off) * 2.0f, pz = wz + sinf(h + yaw_off) * s2 * 0.8f + cosf(h + yaw_off) * 2.0f; (void)px; (void)pz;
         V3 q[4]; float rr = 0.5f + (float)((FRAMEN + s2 * 3) & 3) * 0.2f; float bx = wx - sinf(h + yaw_off) * (CARDIM[style].L * 0.5f + 0.6f) + cosf(h + yaw_off) * s2 * 0.8f, bz = wz + cosf(h + yaw_off) * (CARDIM[style].L * 0.5f + 0.6f) + sinf(h + yaw_off) * s2 * 0.8f; bx = wx + sinf(h + yaw_off) * (-CARDIM[style].L * 0.5f - 0.6f) + cosf(h + yaw_off) * s2 * 0.8f; bz = wz - cosf(h + yaw_off) * (-CARDIM[style].L * 0.5f - 0.6f) + sinf(h + yaw_off) * s2 * 0.8f;
         q[0] = v3(bx - rr, wy + 0.3f, bz); q[1] = v3(bx, wy + 0.3f + rr * 0.9f, bz); q[2] = v3(bx + rr, wy + 0.3f, bz); q[3] = v3(bx, wy + 0.2f, bz + 0.2f); flat_poly(q, 4, art_rgb(26, 26, 27), 2, fog); } }   /* smoke first: the car body hides it from behind */
@@ -363,7 +363,8 @@ static void draw_segment(const Track *T, int i, float wtime, int step) {
     if (i < 0 || i + 1 >= T->n) return; int e = i + step; if (e > T->n - 1) e = T->n - 1; const TrSample *a = &T->p[i], *b = &T->p[e]; float s0 = i * CR_DS, s1 = e * CR_DS;
     int fl = 0; for (int k = i; k <= e; k++) fl |= T->p[k].flags; float half = a->w * 0.5f; int scL = a->scen & 15, scR = a->scen >> 4; int th = ENV.theme;
     if (fl & F_GAP) { strip(T, s0, s1, -70, 70, -14.0f, -14.0f, ENV.theme == TH_COAST || ENV.theme == TH_NEON ? TX_WATER : TX_ROCK, 3, 0, 3); return; }
-    if (!(fl & F_BRIDGE) && !(fl & F_TUNNEL)) for (int side = -1; side <= 1; side += 2) {
+    int skipg = 0; if (step >= 2 && !(fl & (F_BRIDGE | F_TUNNEL | F_GAP))) { TV mid = tvw(T, (s0 + s1) * 0.5f, 0, 0, 0, 0); if (fog_level(tv_z(&mid)) >= 13 - QLOD * 2) skipg = 1; }   /* far ground is haze-coloured anyway: skip its strips */
+    if (!skipg && !(fl & F_BRIDGE) && !(fl & F_TUNNEL)) for (int side = -1; side <= 1; side += 2) {
         int sc = side < 0 ? scL : scR; float e = half, sg = (float)side;
         if (sc == 4) {                      /* cliff: shoulder, rock face, plateau */
             float ht = 14.0f; strip(T, s0, s1, sg * e, sg * (e + 1.0f), 0, 0, TX_GROUND2, 8, 0, 8);

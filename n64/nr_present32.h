@@ -49,6 +49,20 @@ static inline void nr_present32_bgr555_lut(const uint16_t *src)
     for (int y = 0; y < 240; y++) { const uint16_t *s = src + y * 320; uint32_t *r = o + y * pitch; for (int x = 0; x < 320; x += 4) { r[x] = nr_lut15[s[x] & 0x7fff]; r[x + 1] = nr_lut15[s[x + 1] & 0x7fff]; r[x + 2] = nr_lut15[s[x + 2] & 0x7fff]; r[x + 3] = nr_lut15[s[x + 3] & 0x7fff]; } }
     data_cache_hit_writeback(d->buffer, d->stride * d->height); display_show(d);
 }
+/* BGR555 -> 32-bit with three 32-entry tables (384 bytes, they stay in the 16 KB data cache). The 128 KB table above misses the cache on almost every pixel
+ * on the console and was slower than the arithmetic version in the Get Away Drivers frame profile. */
+static uint32_t nr_ft_r[32], nr_ft_g[32], nr_ft_b[32]; static int nr_ft_ok;
+static inline void nr_present32_bgr555_fast(const uint16_t *src)
+{
+    if (!nr_ft_ok) { for (uint32_t v = 0; v < 32; v++) { uint32_t e = (v << 3) | (v >> 2); nr_ft_r[v] = e << 24; nr_ft_g[v] = e << 16; nr_ft_b[v] = (e << 8) | 0xFFu; } nr_ft_ok = 1; }
+    surface_t *d = display_get(); uint64_t *o = (uint64_t *)d->buffer; int pitch = d->stride / 8;   /* two pixels per 64-bit store, two per 32-bit read */
+    for (int y = 0; y < 240; y++) { const uint32_t *s = (const uint32_t *)(src + y * 320); uint64_t *r = o + y * pitch;
+        for (int x = 0; x < 160; x += 2) { uint32_t w0 = s[x], w1 = s[x + 1]; uint32_t a = w0 >> 16, b = w0 & 0xFFFF, c = w1 >> 16, e = w1 & 0xFFFF;
+            uint32_t pa = nr_ft_r[a & 31] | nr_ft_g[(a >> 5) & 31] | nr_ft_b[(a >> 10) & 31], pb = nr_ft_r[b & 31] | nr_ft_g[(b >> 5) & 31] | nr_ft_b[(b >> 10) & 31];
+            uint32_t pc = nr_ft_r[c & 31] | nr_ft_g[(c >> 5) & 31] | nr_ft_b[(c >> 10) & 31], pe = nr_ft_r[e & 31] | nr_ft_g[(e >> 5) & 31] | nr_ft_b[(e >> 10) & 31];
+            r[x] = ((uint64_t)pa << 32) | pb; r[x + 1] = ((uint64_t)pc << 32) | pe; } }
+    data_cache_hit_writeback(d->buffer, d->stride * d->height); display_show(d);
+}
 /* one pixel (5551) -> 32-bit, for callers that fill the surface themselves */
 static inline uint32_t nr_px32(uint16_t c) { if (!nr_tinit) nr_present32_tables(); return nr_thi[c >> 8] | nr_tlo[c & 255]; }
 #endif

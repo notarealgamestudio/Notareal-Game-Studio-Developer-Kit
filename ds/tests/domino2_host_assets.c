@@ -1,0 +1,101 @@
+/* Stand-in asset blobs for the Mr. Domino 2 host harness, in the formats tools/export_assets.py writes.
+ * They live in this separate translation unit on purpose: the engine declares its asset arrays const, so a compiler
+ * that can see the writes would fold the reads back to zeros.  On a PlayStation these symbols are the real files the
+ * owner's disc export makes; the harness writes them into .data instead, which is where a test may write.
+ * See ds/tests/domino2_host_dump.c. */
+#include <stdint.h>
+#include <string.h>
+
+#define BLOB __attribute__((section(".data"), used))
+#define NCH 5
+#define NPROP 40
+#define ANIM_CLIPS 3
+#define ANIM_FRAMES 2
+#define ANIM_NV 90
+
+const unsigned char floor_bin[16] BLOB = {0};
+const unsigned char props_bin[8192] BLOB = {0};
+const unsigned char chars_bin[8192] BLOB = {0};
+const unsigned char anim_1_bin[4096] BLOB = {0};
+const unsigned char anim_2_bin[4096] BLOB = {0};
+const unsigned char anim_3_bin[4096] BLOB = {0};
+const unsigned char anim_4_bin[4096] BLOB = {0};
+const unsigned char anim_5_bin[4096] BLOB = {0};
+const unsigned char heights_bin[8192] BLOB = {0};
+const unsigned char s1_0_bin[4] BLOB = {0}, s1_1_bin[4] BLOB = {0}, s1_2_bin[4] BLOB = {0}, s1_y256_bin[4] BLOB = {0};
+const unsigned char pal_bin[4] BLOB = {0}, char_tex_bin[4] BLOB = {0};
+
+/* the disc's own vertex counts, STAGE13/C13.TMD entries 0-4 */
+static const int ch_nv[NCH] = {90, 120, 98, 88, 120};
+static const int prop_nv[NPROP] = {
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4
+};
+static unsigned char scratch[8192];
+
+static void put16(void *p, unsigned short v) { memcpy(p, &v, 2); }
+static void put32(void *p, unsigned int v) { memcpy(p, &v, 4); }
+
+/* model.bin: u32 count, per object u16 nv, u16 np, s16 cx, cy, cz, r, verts s16[4]*nv, prim 28 B*np */
+static int build_models(unsigned char *b, const int *nvs, int nobj) {
+    int o = 0, k;
+    put32(b + o, (unsigned int)nobj); o += 4;
+    for (int i = 0; i < nobj; i++) {
+        int nv = nvs[i];
+        short hdr[4];
+        put16(b + o, (unsigned short)nv); put16(b + o + 2, 2);
+        o += 4;
+        hdr[0] = 0; hdr[1] = 0; hdr[2] = 0; hdr[3] = 100;
+        memcpy(b + o, hdr, 8); o += 8;
+        for (int v = 0; v < nv; v++) {
+            short p[4]; p[0] = (short)(v % 8 * 10 - 40); p[1] = (short)(v / 8 * 10 - 40); p[2] = 0; p[3] = 0;
+            memcpy(b + o, p, 8); o += 8;
+        }
+        for (int q = 0; q < 2; q++) {
+            /* PRIM: u8 quad, u8 tex, u16 idx[4], u8 uv[8], u16 tsb, u16 clut, u8 rgb[3], u8 pad[3] */
+            unsigned char *pr = b + o;
+            memset(pr, 0, 28);
+            pr[0] = 1; pr[1] = 1;
+            put16(pr + 2, 0); put16(pr + 4, 1); put16(pr + 6, 2); put16(pr + 8, (unsigned short)(nv > 3 ? 3 : 2));
+            for (k = 0; k < 8; k++) pr[10 + k] = (unsigned char)(k * 8);
+            pr[24] = 128; pr[25] = 128; pr[26] = 128;
+            o += 28;
+        }
+    }
+    return o;
+}
+/* anim_k.bin: u16 nclips, per clip u16 nframes, u16 nv, then frames of s16 dx, dy, dz * nv */
+static int build_anim(unsigned char *b) {
+    int o = 0;
+    put16(b + o, ANIM_CLIPS); o += 2;
+    for (int c = 0; c < ANIM_CLIPS; c++) {
+        put16(b + o, ANIM_FRAMES); put16(b + o + 2, ANIM_NV); o += 4;
+        for (int f = 0; f < ANIM_FRAMES; f++) for (int v = 0; v < ANIM_NV; v++) {
+            short d[3]; d[0] = (short)(f * 2); d[1] = (short)(v % 3); d[2] = 0;
+            memcpy(b + o, d, 6); o += 6;
+        }
+    }
+    return o;
+}
+static void fill(const unsigned char *dst, const unsigned char *src, int n) {
+    memcpy((void *)(uintptr_t)dst, src, (size_t)n);
+}
+
+void domino2_build_assets(void);
+void domino2_build_assets(void) {
+    int n = build_models(scratch, ch_nv, NCH);
+    fill(chars_bin, scratch, n);
+    n = build_models(scratch, prop_nv, NPROP);            /* the domino (11), the trick pad (5), the gadget props */
+    fill(props_bin, scratch, n);
+    for (int i = 0; i < 5; i++) {
+        const unsigned char *dst = i == 0 ? anim_1_bin : i == 1 ? anim_2_bin : i == 2 ? anim_3_bin
+                                   : i == 3 ? anim_4_bin : anim_5_bin;
+        n = build_anim(scratch);
+        fill(dst, scratch, n);
+    }
+    /* heights.bin: s16 X0, Z0, cell, NX, NZ then the grid.  A flat floor at 0 keeps the test about the rules. */
+    short h[5] = {-3000, -3000, 100, 60, 60};
+    memset(scratch, 0, sizeof h + 60 * 60 * 2);
+    memcpy(scratch, h, sizeof h);
+    fill(heights_bin, scratch, (int)(sizeof h + 60 * 60 * 2));
+}

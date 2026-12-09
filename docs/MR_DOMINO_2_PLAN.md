@@ -66,12 +66,29 @@ Status when written (2026-12-08): asset decoding mostly done, first playable sli
 `games_source/mr_domino_2_psx` (built and run in pcsx_rearmed):
 - Right: Stage 1 floor with the real casino textures. Mr. Domino's real mesh, face, belly pips and
   animation. White dominoes with pips that topple in a chain. Points, STAGE CLEAR.
-- Wrong: **the gameplay.** The slice has Mr. Domino walk up and push a row someone else laid. In the
-  original **he lays the line himself while running the loop**. Our earlier `domino_run_psx` already has
-  that mechanic: run the loop, hold to lay, steer onto trick pads, the chain follows you. The sequel
-  should use that code with the original assets.
 - Wrong: some table felt shows blue (runtime palettes missing). Props are not in their original places.
   The camera is not the original's. No sound yet.
+
+**Phase A status, 2026-12-09 (Freebuff).** The first slice had Mr. Domino walk up and push a row someone
+else laid; that is gone. He now **runs the Stage 1 loop and lays the line himself** (hold X), the chain
+follows him, a gap in the line stops it, and the finish topples the whole line. Added in this session:
+- The original's **five-character select** (all five meshes and all five animation files, L/R to choose)
+  and the **SLOW/FAST** speed screen, as in the original's options.
+- **Pause** with START, and a results screen with the original's wording: placing, tricks, DOMINOES LEFT
+  and the final points. Boxes and trick pads now have a reach window that a player who stays on the line
+  can use, so a lap no longer needs more dominoes than the line carries.
+- **The chain rules are measured and winnable**: about 8-10 frames a domino against 4.8 frames for a SLOW
+  runner, so a player who keeps laying stays ahead. Four fail reasons: caught, gap, out of dominoes, chain
+  stopped.
+- Every falling domino now finishes falling (the old code animated only four of them, so the line froze
+  half-tipped behind the chain).
+
+**How that is verified without a PSX.** `ds/tests/domino2_host_dump.c` compiles the whole engine against
+stand-in PlayStation headers (`ds/tests/host/psx/`) and stand-in asset blobs, then plays the game on the PC:
+`node ds/tests/test_domino2.js` → 48 checks, 0 failed (title, select, speed, a full lap at both speeds, pause,
+every fail reason, a gadget firing, results, and every domino flat behind the chain). **Not verified:** the
+console build (no PSn00bSDK here and the owner's disc is not in the repo) and everything visual and audible on
+the handheld. The host harness checks the rules and the screen flow, not the 1998 look.
 
 ---
 

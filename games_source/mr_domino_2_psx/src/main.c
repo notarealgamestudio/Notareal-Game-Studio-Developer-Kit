@@ -22,7 +22,8 @@
 static inline int SIN(int a) { return SINTAB[a & 4095]; }
 static inline int COS(int a) { return SINTAB[(a + 1024) & 4095]; }
 
-extern const uint8_t floor_bin[], props_bin[], chars_bin[], anim_1_bin[], heights_bin[];
+extern const uint8_t floor_bin[], props_bin[], chars_bin[], heights_bin[];
+extern const uint8_t anim_1_bin[], anim_2_bin[], anim_3_bin[], anim_4_bin[], anim_5_bin[];
 extern const uint8_t s1_0_bin[], s1_1_bin[], s1_2_bin[], s1_y256_bin[], pal_bin[], char_tex_bin[];
 
 typedef struct { uint16_t nv, np; int16_t cx, cy, cz, r; } OHDR;
@@ -47,6 +48,11 @@ static void load_anim(const uint8_t *d) {
         clipn[i] = ((const uint16_t *)d)[0]; clipnv[i] = ((const uint16_t *)d)[1]; d += 4;
         clipf[i] = d; d += clipn[i] * clipnv[i] * 6;
     }
+}
+/* each of the original's five characters has its own mesh and its own animation file (CHARA/DOMINO0n.DMN) */
+static void load_character_anim(int c) {
+    static const uint8_t *const ANIM[5] = {anim_1_bin, anim_2_bin, anim_3_bin, anim_4_bin, anim_5_bin};
+    load_anim(ANIM[c >= 0 && c < 5 ? c : 0]);
 }
 
 /* ---------------------------------------------------------------- display */
@@ -197,17 +203,36 @@ static int floor_y(int x, int z) {
 }
 
 /* ---------------------------------------------------------------- game state */
-#define SPACING 60
-#define MAXGAP (SPACING * 17 / 10)
+#define SPACING 60                /* distance between laid dominoes */
+#define MAXGAP 150                /* a neighbour further than this is a real gap and stops the chain */
 #define MAXD 400
-#define FALL_MAX 900
-#define FALL_NEXT 300
+#define FALL_MAX 900              /* a domino is flat at this lean (of 4096) */
+#define FALL_NEXT 460             /* the next domino starts at this lean: about 8 frames a domino */
+#define CHAIN_GROW 46             /* lean added a frame by the falling domino's foot */
+#define CHAIN_DIV 10              /* and it speeds up as it leans: + tilt / this */
+#define CHAIN_FINALE_GROW 320     /* at the finish the line topples much faster, so the show does not drag */
 #define LAT_MAX 380
+#define PICK_ALONG 70             /* how close (along the course) a box or trick pad must be */
+#define PICK_SIDE 150             /* how far to the side it can still be reached */
+#define SPD_SLOW 200              /* 16ths of a unit a frame: the options screen's SLOW */
+#define SPD_FAST 280              /* FAST */
+#define SPD_DASH 60               /* Circle is a dash on top of either speed */
 typedef struct { short s, lat, x, y, z, a, tilt, state, trick; } dom_t;   /* state 0 stand, 1 falling, 2 down */
 static dom_t dom[MAXD];
 static int ndom, chain_i, chain_on, chain_wait, supply;
-enum { ST_TITLE, ST_COUNT, ST_RUN, ST_FINALE, ST_RESULT, ST_FAIL };
+enum { ST_TITLE, ST_SELECT, ST_SPEED, ST_COUNT, ST_RUN, ST_FINALE, ST_RESULT, ST_FAIL, ST_PAUSE };
 static int state, timer, frame_no, score, tricks, best, fail_reason;
+static int character;        /* 0-4: the five characters of the original's select screen */
+static int speed_sel;        /* 0 = SLOW, 1 = FAST, as on the original's options screen */
+static int paused_from;      /* the state START paused out of */
+static const char *const CNAME[5] = {"MR. DOMINO", "MISS DOMINO", "BRUCE", "PIERRE", "DAM?"};
+static const char *const CORD[10] = {"1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH", "9TH", "10TH"};
+/* placing on the results screen, from the final points (no original table is decoded yet) */
+static int placing(int s) {
+    if (s >= 7000) return 1; if (s >= 6000) return 2; if (s >= 5000) return 3; if (s >= 4500) return 4;
+    if (s >= 4000) return 5; if (s >= 2500) return 6; if (s >= 1500) return 7; if (s >= 1000) return 8;
+    if (s >= 500) return 9; return 10;
+}
 static int ps16, plat, pfin, pcaught, py, pyaw, pframe, ptick, laps;
 #define PS (ps16 >> 4)
 #define FINISH_S (T1_LEN - 200)
@@ -238,15 +263,16 @@ static void place_domino(void) {
     d->s = PS; d->lat = plat; d->x = x; d->z = z; d->y = floor_y(x, z); d->a = a; d->tilt = 0; d->state = 0; d->trick = -1;
     for (int g = 0; g < NGAD; g++) if (!gad[g].armed && !gad[g].fired) {
         int ds = PS - gad[g].s, dl = plat - gad[g].lat;
-        if (ds > -60 && ds < 60 && dl > -90 && dl < 90) { gad[g].armed = 1; gad[g].dom_i = ndom; d->trick = g; char b[40]; sprintf(b, "TRICK SET: %s", GNAME[g]); say(b, 70); }
+        if (ds > -PICK_ALONG && ds < PICK_ALONG && dl > -PICK_SIDE && dl < PICK_SIDE) { gad[g].armed = 1; gad[g].dom_i = ndom; d->trick = g; char b[40]; sprintf(b, "TRICK SET: %s", GNAME[g]); say(b, 70); }
     }
     ndom++; supply--;
 }
 static void update_chain(void) {
     if (!chain_on || chain_i >= ndom) return;
-    for (int i = chain_i; i < ndom && i <= chain_i + 3; i++) {
+    int grow = (state == ST_FINALE) ? CHAIN_FINALE_GROW : CHAIN_GROW;
+    for (int i = 0; i < ndom; i++) {          /* every domino behind the head keeps falling to flat */
         dom_t *e = &dom[i];
-        if (e->state == 1) { e->tilt += 40 + e->tilt / 14; if (e->tilt >= FALL_MAX) { e->tilt = FALL_MAX; e->state = 2; } }
+        if (e->state == 1) { e->tilt += grow + e->tilt / CHAIN_DIV; if (e->tilt >= FALL_MAX) { e->tilt = FALL_MAX; e->state = 2; } }
     }
     dom_t *d = &dom[chain_i];
     if (d->state == 0) {
@@ -259,7 +285,10 @@ static void update_chain(void) {
             if (dx * dx + dz * dz > MAXGAP * MAXGAP) { if (state == ST_RUN || state == ST_FINALE) { state = ST_FAIL; fail_reason = 2; timer = 0; } return; }
             chain_i++;
         } else if (state == ST_RUN) {
-            state = ST_FAIL; timer = 0; fail_reason = (PS - d->s < 2 * SPACING) ? 1 : (supply <= 0 ? 3 : 2);
+            /* the chain has reached the last domino laid: it caught him, he stopped laying, or he has none left */
+            int close = (PS - d->s) < 2 * SPACING;
+            state = ST_FAIL; timer = 0;
+            fail_reason = close ? 1 : (supply <= 0 ? 3 : 4);
         } else if (state == ST_FINALE) {
             state = ST_RESULT; timer = 0; score += 2000 + (tricks == NGAD ? 3000 : 0); if (score > best) best = score;
             say("GOAL!", 120);
@@ -268,7 +297,7 @@ static void update_chain(void) {
 }
 static void update_run(void) {
     if (!pfin) {
-        int spd = HELD(PAD_CIRCLE) ? 300 : 220;           /* 16ths of a unit per frame */
+        int spd = (speed_sel ? SPD_FAST : SPD_SLOW) + (HELD(PAD_CIRCLE) ? SPD_DASH : 0);   /* 16ths of a unit per frame */
         ps16 += spd;
         if (HELD(PAD_LEFT)) plat += 7; if (HELD(PAD_RIGHT)) plat -= 7;
         if (plat > LAT_MAX) plat = LAT_MAX; if (plat < -LAT_MAX) plat = -LAT_MAX;
@@ -285,7 +314,7 @@ static void update_run(void) {
     }
     for (int i = 0; i < NBOX; i++) if (!boxes[i].taken) {
         int ds = PS - boxes[i].s, dl = plat - boxes[i].lat;
-        if (ds > -60 && ds < 60 && dl > -90 && dl < 90) { boxes[i].taken = 1; supply += 40; say("+40 DOMINOES", 60); }
+        if (ds > -PICK_ALONG && ds < PICK_ALONG && dl > -PICK_SIDE && dl < PICK_SIDE) { boxes[i].taken = 1; supply += 40; say("+40 DOMINOES", 60); }
     }
     if (!chain_on && ++chain_wait > 150 && ndom) { chain_on = 1; say("HERE COMES THE CHAIN!", 60); }
     update_chain();
@@ -329,35 +358,99 @@ static void draw_world(void) {
         set_object(x, floor_y(x, z) + 20 + ((SIN(frame_no * 40) * 12) >> 12), z, frame_no * 30, 1024);
         clut_ov = DOMCLUT; draw_obj(&propO[DOM_OBJ], 0, 0); clut_ov = -1;
     }
-    /* Mr. Domino */
+    /* the chosen character, with his own mesh and animation */
     if (nclip) {
+        const OBJ *ch = &charO[character < nchar ? character : 0];
+        int nvm = ch->h->nv;
         int c = pfin || state == ST_RESULT ? 6 : 1; if (c >= nclip) c = 0;
         int n = clipn[c], nv = clipnv[c], f = (state == ST_RUN || state == ST_COUNT) ? pframe % n : 0;
-        const int16_t *d = (const int16_t *)(clipf[c] + f * nv * 6); const SVECTOR *b = charO[0].v;
-        for (int i = 0; i < nv && i < 128; i++) { pose[i].vx = b[i].vx + d[i * 3]; pose[i].vy = b[i].vy + d[i * 3 + 1]; pose[i].vz = b[i].vz + d[i * 3 + 2]; pose[i].pad = 0; }
+        const int16_t *d = (const int16_t *)(clipf[c] + f * nv * 6);
+        /* the animation clips have 90 vertices; the characters with more keep their rest position on the rest */
+        for (int i = 0; i < nvm && i < 128; i++) {
+            pose[i] = ch->v[i];
+            if (i < nv) { pose[i].vx += d[i * 3]; pose[i].vy += d[i * 3 + 1]; pose[i].vz += d[i * 3 + 2]; }
+        }
         int x, z, a; track_pos(PS, plat, &x, &z, &a);
         set_object(x, py, z, pyaw, state == ST_FAIL && fail_reason == 1 ? 900 : 0);
         tsb_ov = (CHAR_PAGE_X / 64); clut_ov = (480 << 6) | (CHAR_PAGE_X / 16);
-        draw_obj(&charO[0], pose, -30);
+        draw_obj(ch, pose, -30);
         tsb_ov = -1; clut_ov = -1;
     }
 }
 static void hud(void) {
-    static const char *FAIL[4] = {"", "THE CHAIN CAUGHT YOU!", "THE CHAIN BROKE!", "OUT OF DOMINOES!"};
-    FntPrint(-1, "POINTS %6d          DOMINOES %3d\n", score, supply);
+    static const char *FAIL[5] = {"", "THE CHAIN CAUGHT YOU!", "THE CHAIN BROKE!", "OUT OF DOMINOES!", "THE CHAIN STOPPED!"};
+    int playing = state == ST_COUNT || state == ST_RUN || state == ST_FINALE || state == ST_PAUSE
+               || state == ST_RESULT || state == ST_FAIL;
+    if (playing) FntPrint(-1, "POINTS %6d          DOMINOES %3d\n", score, supply);
     if (state == ST_TITLE) {
         FntPrint(-1, "\n\n\n\n     NO ONE CAN STOP MR. DOMINO 2\n\n            PHAT TONY'S CASINO\n\n");
         if (frame_no & 32) FntPrint(-1, "             PRESS START\n");
         FntPrint(-1, "\n\n  HOLD X LAY   L/R STEER   O DASH\n");
         if (best) FntPrint(-1, "\n             BEST %d\n", best);
-    } else if (state == ST_COUNT) FntPrint(-1, "\n\n\n\n\n\n                  %d\n", 3 - timer / 60);
-    else if (state == ST_RESULT) FntPrint(-1, "\n\n\n\n\n        STAGE CLEAR!  TRICKS %d/%d\n\n          FINAL POINTS %d\n\n           PRESS START\n", tricks, NGAD, score);
+    } else if (state == ST_SELECT) {
+        FntPrint(-1, "\n\n\n\n        CHOOSE YOUR DOMINO\n\n           < %s >\n\n      D-PAD CHOOSE   START GO\n", CNAME[character]);
+    } else if (state == ST_SPEED) {
+        FntPrint(-1, "\n\n\n\n            SPEED  %s\n\n      D-PAD CHOOSE   START GO\n", speed_sel ? "FAST" : "SLOW");
+    } else if (state == ST_PAUSE) FntPrint(-1, "\n\n\n\n\n             PAUSED\n\n         START RESUME\n");
+    else if (state == ST_COUNT) FntPrint(-1, "\n\n\n\n\n\n                  %d\n", 3 - timer / 60);
+    else if (state == ST_RESULT) FntPrint(-1, "\n\n\n\n      STAGE CLEAR!    PLACE %s\n     TRICKS %d/%d   DOMINOES LEFT %d\n\n        FINAL POINTS %d\n\n           PRESS START\n",
+                                        CORD[placing(score) - 1], tricks, NGAD, supply, score);
     else if (state == ST_FAIL) FntPrint(-1, "\n\n\n\n\n       %s\n\n           PRESS START\n", FAIL[fail_reason]);
     if (msg_t > 0 && state != ST_TITLE) FntPrint(-1, "\n\n%s\n", msg);
     if (state == ST_RUN && !ndom && (frame_no & 32)) FntPrint(-1, "\n  HOLD X TO LAY DOMINOES!\n");
 }
 
-int main(int argc, const char **argv) {
+/* ---------------------------------------------------------------- one frame */
+static int orbit;
+static void game_frame(void) {
+    frame_no++; read_pad(); timer++; if (msg_t > 0) msg_t--;
+    switch (state) {
+    case ST_TITLE:
+        orbit += 8;
+        if (PRESSED(PAD_START) || PRESSED(PAD_CROSS)) { state = ST_SELECT; timer = 0; }
+        break;
+    case ST_SELECT:
+        if (PRESSED(PAD_LEFT)) { character = (character + 4) % 5; load_character_anim(character); }
+        if (PRESSED(PAD_RIGHT)) { character = (character + 1) % 5; load_character_anim(character); }
+        if (PRESSED(PAD_START) || PRESSED(PAD_CROSS)) { state = ST_SPEED; timer = 0; }
+        break;
+    case ST_SPEED:
+        if (PRESSED(PAD_LEFT) || PRESSED(PAD_RIGHT)) speed_sel ^= 1;
+        if (PRESSED(PAD_START) || PRESSED(PAD_CROSS)) { reset_level(); state = ST_COUNT; timer = 0; }
+        break;
+    case ST_COUNT:
+        if (timer >= 180) { state = ST_RUN; timer = 0; }
+        break;
+    case ST_RUN:
+    case ST_FINALE:
+        if (PRESSED(PAD_START)) { paused_from = state; state = ST_PAUSE; timer = 0; break; }
+        update_run();
+        break;
+    case ST_PAUSE:
+        if (PRESSED(PAD_START)) { state = paused_from; timer = 0; }
+        break;
+    case ST_RESULT:
+    case ST_FAIL:
+        update_chain();
+        if (timer > 60 && PRESSED(PAD_START)) { state = ST_TITLE; timer = 0; reset_level(); }
+        break;
+    }
+    int x, z, a; track_pos(PS, plat, &x, &z, &a);
+    if (state == ST_TITLE) set_camera(x - ((COS(orbit) * 700) >> 12), py + 520, z - ((SIN(orbit) * 700) >> 12), orbit);
+    else {
+        int fs = PS;
+        if ((state == ST_FINALE || state == ST_RESULT) && chain_i < ndom) fs = dom[chain_i].s;
+        int cx, cz, ca; track_pos(fs - 700, plat * 6 / 10, &cx, &cz, &ca);
+        int hx, hz, ha; track_at(fs - 100, &hx, &hz, &ha);
+        set_camera(cx, floor_y(cx, cz) + 560, cz, ha);
+    }
+    draw_world();
+    hud();
+    FntFlush(-1);
+    flip();
+}
+
+static void game_init(void) {
     ResetGraph(0);
     init_display();
     InitGeom();
@@ -367,31 +460,14 @@ int main(int argc, const char **argv) {
     load_vram();
     FntLoad(960, 0); FntOpen(8, 8, SW - 16, SH - 16, 0, 600);
     load_model(floor_bin, floorO, &nfloor); load_model(props_bin, propO, &nprop); load_model(chars_bin, charO, &nchar);
-    load_anim(anim_1_bin);
+    load_character_anim(0);
     { const int16_t *h = (const int16_t *)heights_bin; HX0 = h[0]; HZ0 = h[1]; HC = h[2]; HNX = h[3]; HNZ = h[4]; HG = h + 5; }
     reset_level(); state = ST_TITLE;
-    int orbit = 0;
-    while (1) {
-        frame_no++; read_pad(); timer++; if (msg_t > 0) msg_t--;
-        switch (state) {
-        case ST_TITLE: orbit += 8; if (PRESSED(PAD_START) || PRESSED(PAD_CROSS)) { reset_level(); state = ST_COUNT; timer = 0; } break;
-        case ST_COUNT: if (timer >= 180) { state = ST_RUN; timer = 0; } break;
-        case ST_RUN: case ST_FINALE: update_run(); break;
-        case ST_RESULT: case ST_FAIL: update_chain(); if (timer > 60 && PRESSED(PAD_START)) { state = ST_TITLE; timer = 0; reset_level(); } break;
-        }
-        int x, z, a; track_pos(PS, plat, &x, &z, &a);
-        if (state == ST_TITLE) set_camera(x - ((COS(orbit) * 700) >> 12), py + 520, z - ((SIN(orbit) * 700) >> 12), orbit);
-        else {
-            int fs = PS;
-            if ((state == ST_FINALE || state == ST_RESULT) && chain_i < ndom) fs = dom[chain_i].s;
-            int cx, cz, ca; track_pos(fs - 700, plat * 6 / 10, &cx, &cz, &ca);
-            int hx, hz, ha; track_at(fs - 100, &hx, &hz, &ha);
-            set_camera(cx, floor_y(cx, cz) + 560, cz, ha);
-        }
-        draw_world();
-        hud();
-        FntFlush(-1);
-        flip();
-    }
+}
+
+int main(int argc, const char **argv) {
+    (void)argc; (void)argv;
+    game_init();
+    while (1) game_frame();
     return 0;
 }

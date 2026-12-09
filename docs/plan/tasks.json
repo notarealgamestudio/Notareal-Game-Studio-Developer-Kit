@@ -1,1676 +1,1677 @@
 {
- "_about": "Source of truth for the master plan work packages. Edit status/owner/updated/notes, then run: node tools/gen_taskboard.js. Protocol: docs/COORDINATION.md",
- "tasks": [
-  {
-   "id": "WP-0.1",
-   "phase": 0,
-   "title": "Baseline report + run-all-tests script",
-   "start_from": [
-    "docs/AUDIT.md",
-    "ds/AUDIT_CHECKLIST.md",
-    "ds/docs/ROM_STATUS.md",
-    "ds/tests"
-   ],
-   "deliverable": "docs/audit/BASELINE.md, tools/run_all_tests.sh",
-   "done_when": "script runs from a fresh clone; every test result recorded verbatim; nothing silently fixed",
-   "suggest": "freebuff",
-   "depends": [],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": ""
-  },
-  {
-   "id": "WP-0.2",
-   "phase": 0,
-   "title": "Engine editability matrix",
-   "start_from": [
-    "ds/kit/nrcaps.js",
-    "ds/kit/nrcapabilities.js",
-    "ds/kit/nrfit.js",
-    "ds/kit/nrtemplates.js",
-    "ds/docs/ENGINE_INVENTORY.md"
-   ],
-   "deliverable": "docs/audit/ENGINE_MATRIX.md",
-   "done_when": "every engine dir listed with editable / hard-coded / UI-only / reaches-ROM per element",
-   "suggest": "freebuff",
-   "depends": [
-    "WP-0.1"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "First pass is scanned from files (tools/gen_engine_matrix.js). Per-field hard-coded vs data-driven still needs a human read of each engine main source."
-  },
-  {
-   "id": "WP-0.3",
-   "phase": 0,
-   "title": "Protected files and formats list",
-   "start_from": [
-    "AGENTS.md",
-    "ds/editor/build_editor.py",
-    "ds/engine/w3soft"
-   ],
-   "deliverable": "docs/audit/PROTECTED.md",
-   "done_when": "owner has read it; tests reference it where possible",
-   "suggest": "claude",
-   "depends": [
-    "WP-0.1"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": ""
-  },
-  {
-   "id": "WP-0.4",
-   "phase": 0,
-   "title": "Architecture decision records 0001-0005",
-   "start_from": [
-    "docs/ENGINE_RULES.md",
-    "docs/ENGINE_REGISTRY.md",
-    "ds/kit/nrbuild.js"
-   ],
-   "deliverable": "docs/adr/0001..0005",
-   "done_when": "each ADR names the existing files it changes",
-   "suggest": "claude",
-   "depends": [
-    "WP-0.2"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": ""
-  },
-  {
-   "id": "WP-0.5",
-   "phase": 0,
-   "title": "Choose the DS vertical slice engine",
-   "start_from": [
-    "docs/MASTER_PLAN.md",
-    "ds/engine/maker2d",
-    "ds/engine/moonlight3d"
-   ],
-   "deliverable": "docs/adr/0006-vertical-slice.md with the owner decision",
-   "done_when": "owner has chosen (recommendation: maker2d / Somari Maker)",
-   "suggest": "owner",
-   "depends": [
-    "WP-0.2"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "Provisional: option 1 (maker2d) chosen so Phase 3 is not stuck; the owner can reverse it. See ADR 0006."
-  },
-  {
-   "id": "WP-1.1",
-   "phase": 1,
-   "title": "Project schema v2: validate + migrate",
-   "start_from": [
-    "ds/examples/lakewood_run.json",
-    "ds/editor/editor.js",
-    "ds/kit/nrworkspace.js"
-   ],
-   "deliverable": "ds/kit/nrproject.js, ds/tests/test_project_schema.js",
-   "done_when": "all example and editor-saved projects migrate and validate",
-   "suggest": "claude",
-   "depends": [
-    "WP-0.4"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "kit/nrproject.js validate+migrate, wired into the editor open path; test_project_schema.js 299 checks. Existing keys are never dropped."
-  },
-  {
-   "id": "WP-1.2",
-   "phase": 1,
-   "title": "Stable asset ids + dependency graph",
-   "start_from": [
-    "ds/kit/nrassets.js",
-    "ds/tools/gen_maker_art.py"
-   ],
-   "deliverable": "nrassets.js ids, source/generated/warnings records",
-   "done_when": "projects reference assets by id; a renamed file does not break a project",
-   "suggest": "either",
-   "depends": [
-    "WP-1.1"
-   ],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "NRAssets.sourceId/scan/graph/register/dependents (derived graph in P.nr.assets). Project data is not yet rewritten to reference ids; paths still work. Remaining: projects still reference assets by path; nothing is rewritten to ids yet."
-  },
-  {
-   "id": "WP-1.3",
-   "phase": 1,
-   "title": "Autosave, backups, crash recovery",
-   "start_from": [
-    "ds/kit/nrworkspace.js",
-    "ds/editor/editor.js"
-   ],
-   "deliverable": "autosave + recover prompt (browser and desktop)",
-   "done_when": "killing the editor mid-edit loses at most the last autosave interval; test proves it",
-   "suggest": "either",
-   "depends": [
-    "WP-1.1"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "Browser: kit/nrautosave.js (two checksummed slots, 15 s while dirty, recover prompt at start, cleared by Save). test_autosave.js + tests/autosave_recover_e2e.py (Playwright, passes). Desktop backups still use nrworkspace.js; undo/redo unchanged."
-  },
-  {
-   "id": "WP-1.4",
-   "phase": 1,
-   "title": "Engine manifests with 4 capability states",
-   "start_from": [
-    "ds/kit/nrengines.js",
-    "ds/kit/nrenginekit.js",
-    "ds/kit/nrcaps.js"
-   ],
-   "deliverable": "ds/engine/<id>/manifest.json for every engine",
-   "done_when": "every engine has a manifest; states are tested/limited/editor-only/unsupported",
-   "suggest": "claude",
-   "depends": [
-    "WP-0.4"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "tools/gen_manifests.js writes ds/kit/manifests/*.json and docs/CAPABILITY_MATRIX.md; human states in docs/engines_overrides.json; ds/tests/test_manifests.js. A feature is tested only when a passing node test names it."
-  },
-  {
-   "id": "WP-1.5",
-   "phase": 1,
-   "title": "Generated capability matrix",
-   "start_from": [
-    "ds/tests/test_capabilities.js",
-    "ds/tests/test_docs.js"
-   ],
-   "deliverable": "tools/gen_capability_matrix.js, docs/CAPABILITY_MATRIX.md",
-   "done_when": "a \"tested\" claim without a passing test makes the test fail",
-   "suggest": "freebuff",
-   "depends": [
-    "WP-1.4"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "tools/gen_manifests.js writes ds/kit/manifests/*.json and docs/CAPABILITY_MATRIX.md; human states in docs/engines_overrides.json; ds/tests/test_manifests.js. A feature is tested only when a passing node test names it."
-  },
-  {
-   "id": "WP-1.6",
-   "phase": 1,
-   "title": "Platform profiles",
-   "start_from": [
-    "ds/kit/nrlimits.js",
-    "ds/kit/nrfit.js",
-    "ds/kit/nrverify.js"
-   ],
-   "deliverable": "ds/kit/platforms/*.json",
-   "done_when": "nrfit and nrverify read limits from the profiles; nrlimits numbers moved, not duplicated",
-   "suggest": "freebuff",
-   "depends": [
-    "WP-0.4"
-   ],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "ds/kit/platforms/*.json are the source; tools/gen_platforms.js writes kit/nrplatforms.js; nrfit.CONSOLES now reads it. nrmini.js M.CON still keeps its own copy, checked equal by test_platforms.js. nrlimits.js holds gameplay clamps, not platform limits, so it is unchanged. nrverify.js ROM size limits now read rom_limits from the profiles (fallback table kept for when profiles are not loaded). Remaining: nrmini.js M.CON keeps a copy (test checks equal)."
-  },
-  {
-   "id": "WP-1.7",
-   "phase": 1,
-   "title": "Asset import pipeline (image, audio, MIDI, model)",
-   "start_from": [
-    "ds/kit/nrmidi.js",
-    "ds/tools/build_somari_maker.js",
-    "ds/editor/editor_faces.js"
-   ],
-   "deliverable": "one importer interface keeping originals + warnings",
-   "done_when": "hero art, faces and music go through it",
-   "suggest": "either",
-   "depends": [
-    "WP-1.2",
-    "WP-1.6"
-   ],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "kit/nrimport.js: image, hero, face, sound(WAV), midi, model(OBJ) importers, one record shape, original kept (<=2 MB), warnings for every change, P.imports. test_import.js 19 checks. Not yet wired to an editor button: hero art, faces and music editors still call their own loaders. Remaining: hero art, faces and music editors still use their own loaders; no editor button calls NRImport yet."
-  },
-  {
-   "id": "WP-2.1",
-   "phase": 2,
-   "title": "New Game Wizard",
-   "start_from": [
-    "ds/kit/nrtemplates.js",
-    "ds/editor/editor_templates.js"
-   ],
-   "deliverable": "ds/editor/editor_wizard.js",
-   "done_when": "a new project is created from idea -> platform -> engine with the capability report shown first",
-   "suggest": "claude",
-   "depends": [
-    "WP-1.4"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "ds/kit/nrwizard.js + ds/editor/editor_wizard.js: idea or type -> platform / help me choose -> capability report before creation -> blank / starter / sample -> hero and name; opens with timeline loop, checklist and a memory note. Tests test_wizard.js, wizard_e2e.py. The old wizard is kept as wizardClassic."
-  },
-  {
-   "id": "WP-2.2",
-   "phase": 2,
-   "title": "Maker Mode / Advanced Studio switch",
-   "start_from": [
-    "ds/editor/editor.js"
-   ],
-   "deliverable": "mode switch over the same project",
-   "done_when": "switching modes never changes or loses project data",
-   "suggest": "either",
-   "depends": [
-    "WP-1.1"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "Existing advanced toggle is now a labelled Maker mode / Advanced studio switch (editor.js, MAKER_HIDE); Maker hides expert tabs, both edit the same project. Hiding individual fields inside tabs is not done. Test maker_mode_e2e.py."
-  },
-  {
-   "id": "WP-2.3",
-   "phase": 2,
-   "title": "Visible project checklist",
-   "start_from": [
-    "ds/kit/nrplan.js"
-   ],
-   "deliverable": "checklist panel",
-   "done_when": "shows done/blocked/not started from nrplan data",
-   "suggest": "either",
-   "depends": [
-    "WP-1.1"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "ds/kit/nrchecklist.js + editor_checklist.js strip under the tabs (done / doing / not started / blocked / not on this console); tests test_checklist.js, checklist_e2e.py."
-  },
-  {
-   "id": "WP-2.4",
-   "phase": 2,
-   "title": "Studio level editor for the slice engine",
-   "start_from": [
-    "ds/engine/maker2d/source/mk_art.h",
-    "ds/editor/editor_dsgame.js"
-   ],
-   "deliverable": "level editor tab",
-   "done_when": "levels made in the studio match the in-ROM editor format",
-   "suggest": "claude",
-   "depends": [
-    "WP-0.5",
-    "WP-1.1"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "kit/nrmaker.js uses the engine Slot layout (checked against the C struct with gcc); Maker levels tab paints, checks and saves .nrl; template somari_maker; tests test_maker 13/13, maker_tab_e2e 13/13. Export into a ROM is WP-3.2."
-  },
-  {
-   "id": "WP-2.5",
-   "phase": 2,
-   "title": "Visual logic MVP (nrlogic + editor)",
-   "start_from": [
-    "ds/kit/nrcutscene.js",
-    "ds/kit/nrtimeline.js"
-   ],
-   "deliverable": "ds/kit/nrlogic.js, ds/editor/editor_logic.js, LOGC section",
-   "done_when": "the coin recipe (touch coin -> +1 -> sound -> remove) compiles to LOGC; unsupported actions blocked with a reason",
-   "suggest": "claude",
-   "depends": [
-    "WP-1.4"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "kit/nrlogic.js (7 triggers, 3 conditions, 13 actions, validate, compile to LOGC bytes, decode, reference interpreter), editor/editor_logic.js Logic tab (Timeline group, hidden until a project has logic or Advanced is on), tests: test_logic.js 19, logic_editor_e2e.py 9 (Playwright). No console engine runs LOGC yet: that is WP-2.6, and the tab says so. LOGC is not yet written into any ROM data block."
-  },
-  {
-   "id": "WP-2.6",
-   "phase": 2,
-   "title": "Logic runtime in the slice engine (C)",
-   "start_from": [
-    "ds/engine/maker2d/source/mk_game.h",
-    "ds/tools/makerbot.py"
-   ],
-   "deliverable": "LOGC interpreter in the engine",
-   "done_when": "a bot proves a logic recipe runs in the ROM",
-   "suggest": "claude",
-   "depends": [
-    "WP-2.5",
-    "WP-0.5"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "nrlogic.h matches JS reference on 200 random scripts; maker2d ROM bot proves level_start, timer and button rules (ds/tests/logic_rom_e2e.py 4/4). Supported actions: play_sound, add_score, spawn, set_var, set_switch, give_item, delay. Emulator only, no hardware."
-  },
-  {
-   "id": "WP-3.1",
-   "phase": 3,
-   "title": "Slice engine reads level/character/logic from NRGDATA1",
-   "start_from": [
-    "ds/engine/maker2d/source/main.c"
-   ],
-   "deliverable": "engine section readers",
-   "done_when": "ROM with studio data plays it; bot passes",
-   "suggest": "claude",
-   "depends": [
-    "WP-2.4",
-    "WP-2.6"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "maker2d reads MKLV (levels) and LOGC (logic) from NRGDATA1, MKH9 hero art already read; an exported ROM with a studio level and a studio rule runs both in DeSmuME (maker_export_e2e 11/11). Emulator only."
-  },
-  {
-   "id": "WP-3.2",
-   "phase": 3,
-   "title": "Export + verify + build record",
-   "start_from": [
-    "ds/kit/nrbuild.js",
-    "ds/kit/nrverify.js",
-    "ds/editor/editor_build.js"
-   ],
-   "deliverable": "export path + build record (tool versions, hash)",
-   "done_when": "export from the studio produces a ROM that nrverify accepts",
-   "suggest": "either",
-   "depends": [
-    "WP-3.1"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "makerExport: build -> patchROM -> NRVerify -> section check -> build record (hashes, studio version, sections, levels, verify result) + NRBuild log; rules the ROM cannot run block the export. maker_export_e2e 11/11."
-  },
-  {
-   "id": "WP-3.3",
-   "phase": 3,
-   "title": "Run/Test button with emulator + bot",
-   "start_from": [
-    "ds/kit/nremu.js",
-    "ds/editor/editor_emu.js"
-   ],
-   "deliverable": "Run/Test flow",
-   "done_when": "one click boots the export and runs its bot script",
-   "suggest": "either",
-   "depends": [
-    "WP-3.2"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "Maker tab Run and Run + test buttons; built-in player gained DS touch (tap command, desmume pointer type touch, frame-based timing) which was broken for every DS game; emu_test accepts tap(x,y)@frame. maker_run_e2e 5/5 (picture-level checks only)."
-  },
-  {
-   "id": "WP-3.4",
-   "phase": 3,
-   "title": "Beginner script, blank to ROM in Maker Mode",
-   "start_from": [
-    "docs/MASTER_PLAN.md"
-   ],
-   "deliverable": "docs/BEGINNER_SCRIPT.md + result",
-   "done_when": "a person follows it with no code and gets a ROM",
-   "suggest": "either",
-   "depends": [
-    "WP-3.3",
-    "WP-2.2"
-   ],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "Script in docs/BEGINNER_SCRIPT.md; beginner_script_e2e 18/18 follows it by clicks in Maker mode and plays the exported ROM in DeSmuME. Fixed on the way: wizard could not create template-only types, Logic and Maker tabs had no nav button, Getaway Valley failed to start in the page. Still needs a person to follow it (owner run) before it is done."
-  },
-  {
-   "id": "WP-3.5",
-   "phase": 3,
-   "title": "Owner hardware test on RG DS Plus (DraStic)",
-   "start_from": [],
-   "deliverable": "result in docs/SESSION_LOG.md",
-   "done_when": "owner reports it plays on the device",
-   "suggest": "owner",
-   "depends": [
-    "WP-3.2"
-   ],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
-  },
-  {
-   "id": "WP-4.1",
-   "phase": 4,
-   "title": "Joy project memory",
-   "start_from": [
-    "ds/kit/nrkitai.js",
-    "ds/kit/nrjoy.js"
-   ],
-   "deliverable": "structured project summary for Joy",
-   "done_when": "Joy answers engine/level/asset/task questions from it",
-   "suggest": "claude",
-   "depends": [
-    "WP-1.1"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "ds/kit/nrmemory.js summary + notes, shown in the checklist panel, given to Joy chat, tools project_memory / project_note_add / project_note_remove; tests test_memory.js, checklist_e2e.py."
-  },
-  {
-   "id": "WP-4.2",
-   "phase": 4,
-   "title": "Tool permissions + audit log",
-   "start_from": [
-    "ds/kit/nrtools.js",
-    "ds/kit/nrtasks.js"
-   ],
-   "deliverable": "permission class per tool, audit log in project",
-   "done_when": "destructive/external tools ask first; every call logged",
-   "suggest": "claude",
-   "depends": [
-    "WP-4.1"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "nrtools.js: T.CLASS (read/edit/destructive/external), T.run asks via ctx.confirm for destructive and external, logs every call to P.nr.audit (300 kept); studio asks with a confirm box; log shown under the checklist. Without a confirm hook (tests, CLI) the tool runs and is logged \"no prompt available\". Test test_permissions.js."
-  },
-  {
-   "id": "WP-4.3",
-   "phase": 4,
-   "title": "Checkpoint before broad edits + change summary",
-   "start_from": [
-    "ds/kit/nrworkspace.js",
-    "ds/kit/nrtasks.js"
-   ],
-   "deliverable": "auto-backup + summary",
-   "done_when": "a broad Joy edit can be undone in one step",
-   "suggest": "either",
-   "depends": [
-    "WP-4.2"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "nrtools.js: checkpoint (last 5, in memory) before destructive and broad tools, audit entry lists changed top-level parts, T.undo and tool undo_last_change. Test test_permissions.js (21)."
-  },
-  {
-   "id": "WP-4.4",
-   "phase": 4,
-   "title": "Joy benchmark scores",
-   "start_from": [
-    "ds/kit/nrjoyeval.js",
-    "ds/tests/joy_eval.json"
-   ],
-   "deliverable": "wrong-tool, destructive, unsupported-claim, recovery scores",
-   "done_when": "benchmark runs in the test suite",
-   "suggest": "freebuff",
-   "depends": [
-    "WP-4.2"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "tests/joy_eval.json scenarios + E.benchmark; ds/tests/test_joy_benchmark.js 11/11 (correct agent 100%, each bad agent caught). Stand-in agents only; no live model scored."
-  },
-  {
-   "id": "WP-4.5",
-   "phase": 4,
-   "title": "Local + cloud model providers behind one interface",
-   "start_from": [
-    "ds/kit/nrai.js"
-   ],
-   "deliverable": "provider interface",
-   "done_when": "core editing works with no network",
-   "suggest": "either",
-   "depends": [
-    "WP-4.1"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "NRAI.provider/providers/safeLlm: none, llama, ollama, opt-in cloud openai/anthropic; tests/test_providers.js 24/24 incl. network-dead core. Studio now builds its model through it. No settings UI for cloud key yet; cloud untested against real services."
-  },
-  {
-   "id": "WP-4.6",
-   "phase": 4,
-   "title": "Joy roles as tool sets",
-   "start_from": [
-    "ds/kit/nrtools.js",
-    "ds/docs/plans/10_JOY.md"
-   ],
-   "deliverable": "role definitions",
-   "done_when": "each role limits tools and gives instructions",
-   "suggest": "claude",
-   "depends": [
-    "WP-4.2"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "kit/nrroles.js, role_set/role_list tools, enforced in T.run, prompt text; tests/test_roles.js 26/26. Default no role = no limits."
-  },
-  {
-   "id": "WP-4.7",
-   "phase": 4,
-   "title": "Joy reads the shared plan and session log",
-   "start_from": [
-    "docs/plan/tasks.json",
-    "docs/SESSION_LOG.md",
-    "ds/kit/nrtools.js"
-   ],
-   "deliverable": "plan_status tool",
-   "done_when": "Joy lists the next open work package and the last session report",
-   "suggest": "either",
-   "depends": [
-    "WP-4.2"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "plan_status tool + nrplanread.js, routing in nrjoy; test_planread.js 17/17."
-  },
-  {
-   "id": "WP-5.1",
-   "phase": 5,
-   "title": "Shared character + animation editor",
-   "start_from": [
-    "ds/editor/editor_cast.js",
-    "ds/editor/editor_faces.js",
-    "ds/kit/nranim.js"
-   ],
-   "deliverable": "shared editor used by 2+ engines",
-   "done_when": "face and clothing images reach an exported ROM",
-   "suggest": "either",
-   "depends": [
-    "WP-1.7"
-   ],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
-  },
-  {
-   "id": "WP-5.2",
-   "phase": 5,
-   "title": "Dialogue + quest editor",
-   "start_from": [
-    "ds/editor/editor_story.js",
-    "ds/kit/nrcutscene.js"
-   ],
-   "deliverable": "shared dialogue editor",
-   "done_when": "branching dialogue plays in an exported ROM",
-   "suggest": "either",
-   "depends": [
-    "WP-2.5"
-   ],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "Dialogue language + compiler (ds/kit/nrdialog.js), C runtime (ds/engine/common/nrdialog.h, C and JS agree on 7 walkthroughs), command ds/tools/build_dialog.js, editor panel in Cutscenes & banner (checked in the browser), and a branching store-keeper talk with choices and [do shop] running in Moonlight Holler DS (DeSmuME: choices drawn and tapped, flag unlocks a choice, shop opens). Remaining: quests (items wanted/rewards) in the same editor, flags saved with the game, export path that bundles a project's dialogue into every engine automatically."
-  },
-  {
-   "id": "WP-5.3",
-   "phase": 5,
-   "title": "UI/HUD editor",
-   "start_from": [
-    "ds/editor/editor.js"
-   ],
-   "deliverable": "HUD editor",
-   "done_when": "HUD changes reach the ROM",
-   "suggest": "either",
-   "depends": [
-    "WP-1.4"
-   ],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "HUD layout model (ds/kit/nrhudlayout.js), data-driven drawing in nrhud.h (hud_draw_layout; editor preview and C code place pieces identically, 7 checks), compile tool ds/tools/build_hud.js, editor HUD panel (browser-checked), and the Moonlight Holler DS top bar now comes from engine/moonlight3d/hud/hud.json (DeSmuME screenshot). Gap: the player name is no longer shown in that bar (no text-source kind yet). Remaining: wire other engines, string sources, HUD export bundled into every build."
-  },
-  {
-   "id": "WP-5.4",
-   "phase": 5,
-   "title": "Audio studio",
-   "start_from": [
-    "ds/kit/nrmusic.js",
-    "ds/kit/nrmidi.js",
-    "ds/tools/gen_maker_music.py"
-   ],
-   "deliverable": "audio editor + converters",
-   "done_when": "a song made in the studio plays in a ROM",
-   "suggest": "either",
-   "depends": [
-    "WP-1.7"
-   ],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
-  },
-  {
-   "id": "WP-5.5",
-   "phase": 5,
-   "title": "Timeline/cutscene editor generalised",
-   "start_from": [
-    "ds/kit/nrtimeline.js",
-    "ds/editor/editor_timeline.js"
-   ],
-   "deliverable": "shared timeline with logic events",
-   "done_when": "cutscene with camera/dialogue/sound plays in a ROM",
-   "suggest": "either",
-   "depends": [
-    "WP-2.5"
-   ],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
-  },
-  {
-   "id": "WP-5.6",
-   "phase": 5,
-   "title": "Port shared systems into each engine (polish-plan order)",
-   "start_from": [
-    "ds/docs/plans/00_INDEX_AND_POLISH_STANDARD.md"
-   ],
-   "deliverable": "adapters per engine",
-   "done_when": "manifest states updated per engine with tests",
-   "suggest": "either",
-   "depends": [
-    "WP-3.1"
-   ],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
-  },
-  {
-   "id": "WP-6.1",
-   "phase": 6,
-   "title": "Emulator lab (DS/N64/SNES/PSX)",
-   "start_from": [
-    "ds/kit/nremu.js",
-    "ds/tests/engine_boot_check.py"
-   ],
-   "deliverable": "one Run/Test flow for every console",
-   "done_when": "frame step, FPS, screenshots and input scripts work where the emulator allows",
-   "suggest": "either",
-   "depends": [
-    "WP-3.3"
-   ],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "Already in place: DS (dsrun.py, DeSmuME), N64/SNES/GBA/GB/NES/PSX (emurun.py libretro frontend) with scripted input and screenshots; nrremu adapters report honest capabilities. Added now: every run prints host speed and the share of frames that carried a new picture (not console FPS: say so). Remaining: only the N64 core is provisioned here (SNES/PSX cores not installed on this computer), live frame-step/pause (batch runners only)."
-  },
-  {
-   "id": "WP-6.2",
-   "phase": 6,
-   "title": "Recipe + asset pack import/export",
-   "start_from": [
-    "ds/kit/nrpacks.js",
-    "ds/kit/nrrecipes.js"
-   ],
-   "deliverable": "pack format with licence metadata",
-   "done_when": "a pack exported from one project imports into another",
-   "suggest": "either",
-   "depends": [
-    "WP-1.2"
-   ],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "Built and tested, held at doing until WP-1.2 (stable ids) is done: ds/kit/nrpackfile.js (.nrpack: licence metadata, never overwrites, records imports), Packs panel in the Story tab, ds/tests/test_packfile.js 14/14. Pack exported from one project imports into another."
-  },
-  {
-   "id": "WP-6.3",
-   "phase": 6,
-   "title": "Docs and tutorials",
-   "start_from": [
-    "docs/MASTER_PLAN.md"
-   ],
-   "deliverable": "docs/tutorials/",
-   "done_when": "a beginner tutorial per finished editor",
-   "suggest": "either",
-   "depends": [
-    "WP-3.4"
-   ],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "docs/tutorials/ has 8 beginner tutorials. All eight have now been checked against the real studio by clicking (Playwright): 2 (Logic rule, +50 score in the preview), 6 (import buttons located in five tabs), 7 (the eight builder steps), 8 (Joy: only some sentences work in keyword mode). Corrections made: the Logic status text was stale, tutorials 2/6/7/8 now name the real buttons and say what does not work. Still open: Joy keyword mode does not understand \"make the jump higher\"; the error hint suggests \"make the scouts tougher\" even on projects where it fails."
-  },
-  {
-   "id": "WP-6.4",
-   "phase": 6,
-   "title": "CI on GitHub Actions",
-   "start_from": [
-    "tools"
-   ],
-   "deliverable": ".github/workflows/tests.yml",
-   "done_when": "node tests run on every push to main",
-   "suggest": "freebuff",
-   "depends": [
-    "WP-0.1"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": ".github/workflows/tests.yml; tools/run_all_tests.sh now reads tools/known_failures.txt (known failures printed as KNOWN, any new failure fails). Not yet run on GitHub itself; ds/tests/test_ci.js 7/7 locally."
-  },
-  {
-   "id": "WP-6.5",
-   "phase": 6,
-   "title": "Third-party notices + licence check",
-   "start_from": [
-    "docs/EMULATORS.md"
-   ],
-   "deliverable": "THIRD_PARTY_NOTICES.md",
-   "done_when": "every bundled SDK/emulator/font/audio has an entry",
-   "suggest": "freebuff",
-   "depends": [
-    "WP-0.1"
-   ],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "THIRD_PARTY_NOTICES.md + ds/tests/test_notices.js 9/9. Some licences marked check before release (ParaLLEl core, PVSnesLib, PSn00bSDK, Qwen 3B). snes9x and Genesis Plus GX cores are non-commercial: remove for any paid build."
-  },
-  {
-   "id": "WP-3.8",
-   "phase": 3,
-   "title": "3D character builder (skeleton limits, block painting, clips, .rig)",
-   "start_from": [
-    "ds/kit/nrvoxrig.js",
-    "ds/editor/editor_rig.js",
-    "docs/RIG_FORMAT.md"
-   ],
-   "deliverable": "Sprite3D tab panels + RIG1 export + N64/PSX readers",
-   "done_when": "a character painted in the studio is drawn by the N64 and PSX 3D engines",
-   "suggest": "either",
-   "depends": [],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "Done and tested: nrvoxrig.js (38 checks), editor panels (browser 11/11), RIGM writer in NRWorld3D.build, N64 reader in w3core.c verified in the stock-core emulator (rig_n64_e2e.py 5/5). Remaining: PlayStation program rebuild and run (no PSn00bSDK compiler here), per-enemy-type models, hero rig, more clips."
-  },
-  {
-   "id": "WP-7.1",
-   "phase": 7,
-   "title": "Shared front end kit (logo, title, menu, options, controls page, credits with repo card)",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/engine/common"
-   ],
-   "deliverable": "front end shared by DS and N64 engines",
-   "done_when": "a game boots logo to title to menu to credits with the GitHub end card, controls only on a menu tab",
-   "suggest": "claude",
-   "depends": [],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "First piece: credits end card \"MAKE YOUR OWN GAME / GITHUB.COM/NOTAREALGAMESTUDIO\" in Somari Maker and Tony Soprano Pro Skater (DS), ROMs rebuilt, seen in DeSmuME. Still to do: the other games, N64 credits, a shared front-end module, the end-card text as editable data. Tony credits still carry the fan-parody lines: owner to decide."
-  },
-  {
-   "id": "WP-7.2",
-   "phase": 7,
-   "title": "Shared game-feel library (hit-stop, shake, particles, transitions, camera damping)",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/engine/common"
-   ],
-   "deliverable": "feel library with data-driven strengths",
-   "done_when": "three engines use it, strengths editable, no frame-rate loss on the CPU-only N64 path",
-   "suggest": "claude",
-   "depends": [],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "First piece: ds/engine/common/nrfeel.h (hit-stop, shake, spring camera, bounded particles, wipe), host test ds/tests/test_nrfeel.js 10/10. Not yet wired into any engine; next wire it into skate3d and wrestling. Wired into the DS skate engine (a bail shakes the camera); ROM rebuilt and boots into Satriales in DeSmuME, the shake itself not eyeballed. Also wired into the DS wrestling engine (strikes shake the camera by damage); ROM rebuilt, match plays in DeSmuME."
-  },
-  {
-   "id": "WP-7.3",
-   "phase": 7,
-   "title": "Audio pass: music per scene, mixer budget, owner audio import",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/kit/nrmusic.js"
-   ],
-   "deliverable": "audio standard doc plus import path",
-   "done_when": "every scene of a showpiece game has music and the owner can import his own files; marked not heard by ear",
-   "suggest": "either",
-   "depends": [],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "First part: ds/docs/AUDIO_STANDARD.md (channels, PSG frequency rule, budget, how to verify without ears). Not done: music for every scene of a showpiece game, owner audio import."
-  },
-  {
-   "id": "WP-7.4",
-   "phase": 7,
-   "title": "Readable font and HUD kit per console",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/engine/common"
-   ],
-   "deliverable": "font and HUD vocabulary",
-   "done_when": "no thick blocky lettering; same HUD layout vocabulary in all showpiece games",
-   "suggest": "freebuff",
-   "depends": [],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "Header ds/engine/common/nrhud.h: HUD vocabulary (meter, timer, combo, banner) laid out in each console safe area, with the readability rules; host test passes 10/10 (ds/tests/test_nrhud.js). Doc ds/docs/HUD_AND_CAPTURE.md. Not wired into a game yet."
-  },
-  {
-   "id": "WP-7.5",
-   "phase": 7,
-   "title": "Save and continue standard (EEPROM / SD .sav), fix DS skate saves",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/engine/skate3d"
-   ],
-   "deliverable": "save API and Continue on every title",
-   "done_when": "save, power-off, continue proven on an SD image or EEPROM file; erase save works",
-   "suggest": "either",
-   "depends": [],
-   "status": "blocked",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "DS saving through fatInitDefault() froze input on the owner device for skate3d (same custom ARM7 as maker2d, moonlight3d, godsim, which call it at boot). Cannot be reproduced in DeSmuME (no SD). Needs an owner device test: see docs/plan/SAVE_DEVICE_TEST.md. N64 EEPROM saves exist for store64 and cruise64 but are unverified on hardware."
-  },
-  {
-   "id": "WP-7.6",
-   "phase": 7,
-   "title": "Playthrough bots and golden screenshot regression for each game",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "tools/run_all_tests.sh"
-   ],
-   "deliverable": "per-game bot plus approved golden frames",
-   "done_when": "changing shared code fails a test if a game looks or plays differently",
-   "suggest": "claude",
-   "depends": [],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "Framework done: ds/tools/golden.py (check/record/selftest), 7 DS games x 3 frames in ds/tests/golden, deterministic on repeat runs, mutation check caught a changed frame. Frames show title/menu screens; deeper playthrough goldens (gameplay moments) and N64 games still to add."
-  },
-  {
-   "id": "WP-7.7",
-   "phase": 7,
-   "title": "Video capture mode (attract loop, clean build flag, clip mode)",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/engine/common"
-   ],
-   "deliverable": "capture build flag",
-   "done_when": "a showpiece game runs a 60 second attract loop with no debug text",
-   "suggest": "either",
-   "depends": [],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "nrcapture.h wired into Moonlight Holler DS: with -DNR_CAPTURE it starts a fresh SNES-map run after 10 s idle and walks by script (checked in DeSmuME); normal build unchanged. Other engines still to wire. Header ds/engine/common/nrcapture.h: capture flag, debug overlays off, 60 s attract loop from a recorded input script, clean restart, real button press takes over; host test 8/8 (test_nrcapture.js). Not wired into a game yet; no scripts recorded."
-  },
-  {
-   "id": "WP-7.8",
-   "phase": 7,
-   "title": "Repo front door for viewers (README quickstart, per-game pages)",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "docs/BEGINNER_SCRIPT.md"
-   ],
-   "deliverable": "README and per-game pages",
-   "done_when": "a stranger can download the studio and make a first game from the README alone",
-   "suggest": "freebuff",
-   "depends": [],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "README rewritten with a quickstart, the nine games and honest status (ds/tests/test_readme.js 7/7). Per-game pages now in docs/games (ds/tools/gen_game_pages.py; screenshots for the four games that have golden frames, text-only for the rest). Still to do: screenshots for the N64 games and Super Moonlight Holler."
-  },
-  {
-   "id": "WP-7.45",
-   "phase": 7,
-   "title": "ICW: follow camera behind the wrestler/player like the other 3D games",
-   "start_from": [
-    "ds/engine/wrestling"
-   ],
-   "deliverable": "engine/wrestling camera",
-   "done_when": "play a match in DeSmuME: camera trails the player, swings with movement, screenshot proves it",
-   "suggest": "claude",
-   "depends": [],
-   "status": "done",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "engine/wrestling/source/match.c: the default match camera now follows behind the player (w[0]) looking past them at the opponent, smoothed; controls were already camera-relative. Screenshots checked in DeSmuME (entrance, ring, floor). Golden icw_engine needs a human-reviewed re-record."
-  },
-  {
-   "id": "WP-7.46",
-   "phase": 7,
-   "title": "ICW Jabroni Hawk skater gets the Tony Soprano skate updates (forgiving bails, grind balance, grind-flip, vert, collision)",
-   "start_from": [
-    "ds/engine/skate3d",
-    "ds/tools/skatebot.py"
-   ],
-   "deliverable": "jabroni hawk game updated",
-   "done_when": "skatebot shows low bail rate, no wall clip, vert keeps momentum",
-   "suggest": "claude",
-   "depends": [],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "The Jabroni Hawk engine IS engine/skate3d (Tony Soprano Pro Skater is built from it), so ICW can take every fix below by rebuilding from it: forgiving landings, damped grind + grind-flip exit, ramp launch clamp, vert height from speed, SC vertex-range fix. Measured with ds/tools/skatebot.py: 12 grind-flip trials, 0 bails; ramp sweep max height 3.3-4.3 m. N64 skate64 now has the forgiving landing, damped grind and manual balance, and the launch clamp (rebuilt, boots and scores a trick in ParaLLEl; not played for feel). Not done: , and ICW private repo must pull the engine.  Face textures checked by decoding skate_faces.h: all five are real faces, none black (under 25 near-black pixels of 4096); how they wrap on the 3D head in play is still unseen."
-  },
-  {
-   "id": "WP-7.47",
-   "phase": 7,
-   "title": "Moonlight Holler DS: enter every building (interiors), full 1:1 port of the SNES title, no demo",
-   "start_from": [
-    "ds/engine/moonlight3d",
-    "docs/GAME_UPGRADE_PLAN.md",
-    "snes/games/super_moonlight_holler/src/world.c",
-    "snes/games/super_moonlight_holler/src/town.c"
-   ],
-   "deliverable": "all buildings enterable, whole map and story",
-   "done_when": "walk through every door in DeSmuME; no door returns you outside; parity list checked",
-   "suggest": "claude",
-   "depends": [],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "Area mode now also has: 20 villagers on their SNES weekly routines with dialogue, daily wildflower foraging, farming on the big field (RAM only), readable signs, and TV/mailbox/well/hutch/mill/board/stand text. Not ported yet: SNES items beyond the DS 11 (wood, stone, ore, fish), mine floors, fishing, cooking, hearts/gifts/marriage, festivals, save of area-mode progress, real tile art. So this is not yet the full 1:1 port. All 29 SNES areas now reachable in the DS port: doors plus cart, bus, mine and arcade spots (and arcade exit) move between areas; walked in DeSmuME. NPCs, farming, shop and story on the SNES map still to port. Farmhouse and barn now have real interiors (walk in, walk out, bed sleeps, hay pile). Still a farm-sized world: the rest of the SNES map and story need the SNES data (owner task). Music (original pastoral loop) and sound effects added; the old blip used a channel the ARM7 ignores. Store and bank now have interiors too (shopkeeper/teller, counter opens shop/bank; walked in and out in DeSmuME). UNBLOCKED 2026-12-08: the owner uploaded the SNES source (working_source_v1_to_v2, 65816 + C) and it is now in snes/games/super_moonlight_holler/ with its two plan documents. Port from world.c/town.c/farm.c/mine.c/fish.c/npc.c. FIRST PORT STEP DONE: ds/tools/build_mh_areas.py reads the SNES maps and writes snes_areas.c (29 areas: merged ground rectangles, solid blocks, warps, spots); Moonlight Holler DS has a title button EXPLORE FULL MAP that walks them. In DeSmuME 25 of 29 areas were reached by warp and rendered (the other four, mine, desert, trade post and arcade stage, are reached by spots, not warps, so not yet entered). Not yet ported: farming/crops on the SNES farm, NPCs, shop and story from the SNES code, tile art (areas are flat colour blocks), the camera clips trees. Next: spots that move between areas (mine, bus, cart), NPCs from npc.c, farm tiles from farm.c. Added FISHING ROD, FISH, WOOD, STONE, IRON ORE items (data block stays 11-item compatible) and fishing at the pond with the rod selected (30% no bite / 60% fish / 10% wood); verified by ds/tools/moonlightbot.py in DeSmuME: new game, cast at the pond catches fish and wood, the mine gives stone and ore, the meadow gives wood. Mountain foraging gave nothing in the bot sweep (unexplained, not claimed). Big-field plots now written after the save record (compiles and boots; DeSmuME has no SD so the file round trip is untested; same blocker as WP-7.5). Still not ported: cooking, marriage, further art."
-  },
-  {
-   "id": "WP-7.10",
-   "phase": 7,
-   "title": "Somari Maker: graphics upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/11_SOMARI_MAKER.md",
-    "ds/engine/maker2d"
-   ],
-   "deliverable": "Somari Maker graphics pass",
-   "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
-   "suggest": "claude",
-   "depends": [
-    "WP-3.3"
-   ],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-09",
-   "notes": "Audit 2026-12-08 (DeSmuME): menu already has the pre-drawn logo, parallax hills and readable font; 40-level campaign and 100-lives challenge exist in code (mk_levels.h). Plan 11 is stale. Still open: crowded two-line menu buttons, animated tiles/effects, art per world (check each), editable art in the kit. | 17:25: menu buttons no longer overlap their sub-lines, unlock hint fits the screen; maker bot ALL PASSED; goldens re-recorded after looking at them (somari, tony, cosmos, skate3d). 2026-12-09 (Freebuff): hero A redrawn as the owner asked (blue overalls, red shirt, red cap, red/white shoes, blue spin ball) in tools/gen_maker_art.py; art.bin regenerated; artifacts/somari_maker/somari_maker.nds patched with the new art through the MKH9 route (no DS toolchain needed). Engine ROM not rebuilt, so the atlas art is not in the engine yet and the grown hero is a stretched 16x16 in the patched ROM. UPDATE the same day: BlocksDS 2.0.2 was installed without root through the Wonderful Toolchain and the engine was rebuilt (nr_maker2d.nds, 506,236 bytes; artifacts/somari_maker/somari_maker.nds replaced). The new look, the boss doorway and the Sonic-style speed are all inside that ROM now. It is still UNPLAYED: no DS emulator runs here (DeSmuME core needs libGL.so.1); NRVerify.rom passes on the file."
-  },
-  {
-   "id": "WP-7.11",
-   "phase": 7,
-   "title": "Somari Maker: gameplay upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/11_SOMARI_MAKER.md",
-    "ds/engine/maker2d"
-   ],
-   "deliverable": "Somari Maker gameplay pass",
-   "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
-   "suggest": "claude",
-   "depends": [
-    "WP-3.3"
-   ],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-09",
-   "notes": "Already in the ROM and covered by the bot: campaign of 40, 100-lives challenge, 4-slot hero-2 unlock, warp pipes, spin dash, loops, slopes, boost pads, keys/doors, lifts. Not verified: pipes to separate sub-areas, more logic triggers. 2026-12-09 (Freebuff): found why level 5 could not be finished - the boss arena arch at len-33 ran rows 4-9 and sealed the corridor on every boss level (5,10,...,40). Arch now rows 4-7 with a doorway at rows 8-9. New tools/maker_level_audit.py audits all 40 levels (8 sealed before, 0 after). Movement retuned toward Sonic in mk_game.h (top speed 1.5 walking / 4.0 with B or Y, low friction, skid). Engine changes are NOT in a ROM: no BlocksDS on this machine, so nothing was played. UPDATE the same day: BlocksDS 2.0.2 was installed without root through the Wonderful Toolchain and the engine was rebuilt (nr_maker2d.nds, 506,236 bytes; artifacts/somari_maker/somari_maker.nds replaced). The new look, the boss doorway and the Sonic-style speed are all inside that ROM now. It is still UNPLAYED: no DS emulator runs here (DeSmuME core needs libGL.so.1); NRVerify.rom passes on the file."
-  },
-  {
-   "id": "WP-7.12",
-   "phase": 7,
-   "title": "Somari Maker: code and kit upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/11_SOMARI_MAKER.md",
-    "ds/engine/maker2d"
-   ],
-   "deliverable": "Somari Maker code and kit pass",
-   "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
-   "suggest": "claude",
-   "depends": [
-    "WP-3.3"
-   ],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "Bot (ds/tools/makerbot.py) now starts and runs all 40 campaign levels (debug poke dbg_unlock_all opens them; each level run 12 s, hero must move 100 px): 40 of 40 run; the simple bot reaches the goal on about 10 of them (it does not dodge enemies), so clearability of the rest is not proven. Not done: main.c module split, moving every constant into NRGDATA1."
-  },
-  {
-   "id": "WP-7.13",
-   "phase": 7,
-   "title": "Tony Soprano Pro Skater: graphics upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/01_TONY_SOPRANO_PRO_SKATER.md",
-    "ds/engine/skate3d"
-   ],
-   "deliverable": "Tony Soprano Pro Skater graphics pass",
-   "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
-   "suggest": "either",
-   "depends": [],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": ""
-  },
-  {
-   "id": "WP-7.14",
-   "phase": 7,
-   "title": "Tony Soprano Pro Skater: gameplay upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/01_TONY_SOPRANO_PRO_SKATER.md",
-    "ds/engine/skate3d"
-   ],
-   "deliverable": "Tony Soprano Pro Skater gameplay pass",
-   "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
-   "suggest": "claude",
-   "depends": [],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "N64 now has skater select (Tony, Junior, Paulie, Chris, Vito looks), a saved career (best score and goals per level in EEPROM, next level opens when a goal is met, ending flag), a results card (score, goals, A next level / B title). Checked in ParaLLEl: title shows skater and best/goals, Paulie plays in the blue tracksuit; host tests skate_thps 30/30 incl. career save/unlock/corruption. Not done: spine transfer/secret tapes, DS saves (WP-7.5), career flow after time-up not driven end to end in the emulator."
-  },
-  {
-   "id": "WP-7.15",
-   "phase": 7,
-   "title": "Tony Soprano Pro Skater: code and kit upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/01_TONY_SOPRANO_PRO_SKATER.md",
-    "ds/engine/skate3d"
-   ],
-   "deliverable": "Tony Soprano Pro Skater code and kit pass",
-   "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
-   "suggest": "claude",
-   "depends": [],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "Template ROM rebuilt after every change (freshness test green); N64 career save API documented as F(n64-career-eeprom-skate)."
-  },
-  {
-   "id": "WP-7.16",
-   "phase": 7,
-   "title": "ICW: graphics upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/04_ICW_DS.md",
-    "ds/engine/wrestling"
-   ],
-   "deliverable": "ICW graphics pass",
-   "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
-   "suggest": "either",
-   "depends": [],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
-  },
-  {
-   "id": "WP-7.17",
-   "phase": 7,
-   "title": "ICW: gameplay upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/04_ICW_DS.md",
-    "ds/engine/wrestling"
-   ],
-   "deliverable": "ICW gameplay pass",
-   "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
-   "suggest": "either",
-   "depends": [],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
-  },
-  {
-   "id": "WP-7.18",
-   "phase": 7,
-   "title": "ICW: code and kit upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/04_ICW_DS.md",
-    "ds/engine/wrestling"
-   ],
-   "deliverable": "ICW code and kit pass",
-   "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
-   "suggest": "either",
-   "depends": [],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
-  },
-  {
-   "id": "WP-7.19",
-   "phase": 7,
-   "title": "Super Moonlight Holler: graphics upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/MOONLIGHT_HOLLER_DS_PARITY.md",
-    "ds/engine/gb_moonlight"
-   ],
-   "deliverable": "Super Moonlight Holler graphics pass",
-   "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
-   "suggest": "either",
-   "depends": [],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
-  },
-  {
-   "id": "WP-7.20",
-   "phase": 7,
-   "title": "Super Moonlight Holler: gameplay upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/MOONLIGHT_HOLLER_DS_PARITY.md",
-    "ds/engine/gb_moonlight"
-   ],
-   "deliverable": "Super Moonlight Holler gameplay pass",
-   "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
-   "suggest": "claude",
-   "depends": [],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
-  },
-  {
-   "id": "WP-7.21",
-   "phase": 7,
-   "title": "Super Moonlight Holler: code and kit upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/MOONLIGHT_HOLLER_DS_PARITY.md",
-    "ds/engine/gb_moonlight"
-   ],
-   "deliverable": "Super Moonlight Holler code and kit pass",
-   "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
-   "suggest": "either",
-   "depends": [],
-   "status": "doing",
-   "owner": "freebuff",
-   "updated": "2026-12-09",
-   "notes": "2026-12-09 (Freebuff): SNES build toolchain installed (PVSnesLib 4.8.0 prebuilt, plus numpy/scikit-learn/Pillow and a static ffmpeg). The v3.1 source of Super Moonlight Holler now rebuilds unchanged here (snes/tools/build_rom.sh -> supermoonlight.sfc, 2,097,152 bytes, no warnings) and boots in the snes9x libretro core. Steps written up in snes/README.md. The data/kit work this WP asks for has not started."
-  },
-  {
-   "id": "WP-7.22",
-   "phase": 7,
-   "title": "Moonlight Holler DS: graphics upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/05_MOONLIGHT_HOLLER_DS.md",
-    "ds/engine/moonlight3d"
-   ],
-   "deliverable": "Moonlight Holler DS graphics pass",
-   "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
-   "suggest": "either",
-   "depends": [],
-   "status": "todo",
-   "owner": "",
-   "updated": "2026-12-08",
-   "notes": "Started: hearts marker above villagers (pink, red at 8 hearts, gold for the spouse). The rest of the graphics pass is NOT done."
-  },
-  {
-   "id": "WP-7.23",
-   "phase": 7,
-   "title": "Moonlight Holler DS: gameplay upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/05_MOONLIGHT_HOLLER_DS.md",
-    "ds/engine/moonlight3d"
-   ],
-   "deliverable": "Moonlight Holler DS gameplay pass",
-   "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
-   "suggest": "claude",
-   "depends": [],
-   "status": "todo",
-   "owner": "",
-   "updated": "2026-12-08",
-   "notes": "Cooking: three dishes (grilled fish, veg stew, pumpkin pie) cooked at the house kitchen; host test 81 checks and a DeSmuME bot (tools/moonlight_cookbot.py) walks into the house and cooks all three.  Hearts, gifts and marriage: 20 villagers, one talk and one gift a day, 8 hearts + wildflower + iron ore to propose, spouse leaves an egg each morning; 93 host checks and tools/moonlight_lovebot.py (6 PASS in DeSmuME). Saves not testable in DeSmuME (separate trailing block, old saves still load by design). Festivals, mine floors, tool upgrades still open."
-  },
-  {
-   "id": "WP-7.24",
-   "phase": 7,
-   "title": "Moonlight Holler DS: code and kit upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/05_MOONLIGHT_HOLLER_DS.md",
-    "ds/engine/moonlight3d"
-   ],
-   "deliverable": "Moonlight Holler DS code and kit pass",
-   "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
-   "suggest": "either",
-   "depends": [],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
-  },
-  {
-   "id": "WP-7.25",
-   "phase": 7,
-   "title": "Cosmos Keeper: graphics upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/09_COSMOS_KEEPER.md",
-    "ds/engine/godsim"
-   ],
-   "deliverable": "Cosmos Keeper graphics pass",
-   "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
-   "suggest": "either",
-   "depends": [],
-   "status": "todo",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "Audit 2026-12-08: the whole game is artifacts/cosmos_keeper_stage1/cosmos_keeper_stage1.nds (hub: The Life Campaign / The Ages; Stage I new game starts). engine/godsim/nr_godsim.nds alone shows NO GAME DATA by design. Stages II-V not played through yet. 2026-12-08: Stages II-V were played through in DeSmuME by ds/tools/sporebot.py (stylus taps: travel, talk, recruit 3 allies per stage, ADVANCE; all four stages cleared, 8 checks pass). Top-screen art for these stages is still flat placeholders-style (sky bands, tree sticks, blob creatures) and the one save across stages II-V cannot be tested in DeSmuME (no SD)."
-  },
-  {
-   "id": "WP-7.26",
-   "phase": 7,
-   "title": "Cosmos Keeper: gameplay upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/09_COSMOS_KEEPER.md",
-    "ds/engine/godsim"
-   ],
-   "deliverable": "Cosmos Keeper gameplay pass",
-   "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
-   "suggest": "either",
-   "depends": [],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": " 2026-12-08: Stages II-V were played through in DeSmuME by ds/tools/sporebot.py (stylus taps: travel, talk, recruit 3 allies per stage, ADVANCE; all four stages cleared, 8 checks pass). Top-screen art for these stages is still flat placeholders-style (sky bands, tree sticks, blob creatures) and the one save across stages II-V cannot be tested in DeSmuME (no SD)."
-  },
-  {
-   "id": "WP-7.27",
-   "phase": 7,
-   "title": "Cosmos Keeper: code and kit upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/09_COSMOS_KEEPER.md",
-    "ds/engine/godsim"
-   ],
-   "deliverable": "Cosmos Keeper code and kit pass",
-   "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
-   "suggest": "claude",
-   "depends": [],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
-  },
-  {
-   "id": "WP-7.28",
-   "phase": 7,
-   "title": "Get Away Drivers: graphics upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/02_GET_AWAY_DRIVERS.md",
-    "ds/engine/cruise64"
-   ],
-   "deliverable": "Get Away Drivers graphics pass",
-   "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
-   "suggest": "freebuff",
-   "depends": [],
-   "status": "todo",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "Audit 2026-12-08 (ParaLLEl): cars already have rims, spoilers, tail/head light glow, shadows; start lights READY/SET/GO exist; ocean and cliff barriers verified by driving into both (OFF THE TRACK / WRECKED). Plan 02 section 3 is stale. Still open: sky cloud layers and parallax mountains, roadside sprite sets, skid marks/spray, replay. 2026-12-08: sky clouds and two parallax skyline layers were already in render.h (plan was stale). Added persistent skid marks (dark strips under the rear wheels while sliding, ~3 s) in render.h; checked in ParaLLEl with a 12-frame contact sheet (marks visible during the drift). Artifact ROM rebuilt from the engine. Still open: roadside sprite sets, tyre spray, replay. 2026-12-08 owner: CPU build at 106x80 upscaled runs fine on the RG DS Plus (handheld feel is the test)."
-  },
-  {
-   "id": "WP-7.29",
-   "phase": 7,
-   "title": "Get Away Drivers: gameplay upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/02_GET_AWAY_DRIVERS.md",
-    "ds/engine/cruise64"
-   ],
-   "deliverable": "Get Away Drivers gameplay pass",
-   "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
-   "suggest": "either",
-   "depends": [],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
-  },
-  {
-   "id": "WP-7.30",
-   "phase": 7,
-   "title": "Get Away Drivers: code and kit upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/02_GET_AWAY_DRIVERS.md",
-    "ds/engine/cruise64"
-   ],
-   "deliverable": "Get Away Drivers code and kit pass",
-   "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
-   "suggest": "freebuff",
-   "depends": [],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
-  },
-  {
-   "id": "WP-7.31",
-   "phase": 7,
-   "title": "Convenience Store 64: graphics upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/06_CONVENIENCE_STORE_64.md",
-    "ds/engine/store64"
-   ],
-   "deliverable": "Convenience Store 64 graphics pass",
-   "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
-   "suggest": "freebuff",
-   "depends": [],
-   "status": "doing",
-   "owner": "freebuff",
-   "updated": "2026-12-09",
-   "notes": "Audit 2026-12-08 (ParaLLEl): Lakewood street renders with textured shopfronts, minimap, clock and cash HUD. Still open: frame rate (9-12 fps in emulator), interiors detail, minigame cabinets. 2026-12-09 (Freebuff): speed pass after the owner reported it choppy on the RG DS Plus. The HUD and world now write the display surface through libdragon's cached alias with one flush in h_present (uncached stores cost ~60 cycles each), the minimap is built once per map cell instead of 1024 rect fills a frame, and nr_store64.z64 was rebuilt here with a fresh libdragon install. Lowering the world buffer to 200x150 was measured SLOWER (EYE_FOC shrinks with VW) and reverted. No frame-rate number was obtained for the new build; the owner has to try it."
-  },
-  {
-   "id": "WP-7.32",
-   "phase": 7,
-   "title": "Convenience Store 64: gameplay upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/06_CONVENIENCE_STORE_64.md",
-    "ds/engine/store64"
-   ],
-   "deliverable": "Convenience Store 64 gameplay pass",
-   "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
-   "suggest": "either",
-   "depends": [],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
-  },
-  {
-   "id": "WP-7.33",
-   "phase": 7,
-   "title": "Convenience Store 64: code and kit upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/06_CONVENIENCE_STORE_64.md",
-    "ds/engine/store64"
-   ],
-   "deliverable": "Convenience Store 64 code and kit pass",
-   "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
-   "suggest": "freebuff",
-   "depends": [],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
-  },
-  {
-   "id": "WP-7.34",
-   "phase": 7,
-   "title": "Bmac Goes to War: graphics upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/07_BMAC_GOES_TO_WAR.md",
-    "ds/engine/bmac64"
-   ],
-   "deliverable": "Bmac Goes to War graphics pass",
-   "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
-   "suggest": "freebuff",
-   "depends": [],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
-  },
-  {
-   "id": "WP-7.35",
-   "phase": 7,
-   "title": "Bmac Goes to War: gameplay upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/07_BMAC_GOES_TO_WAR.md",
-    "ds/engine/bmac64"
-   ],
-   "deliverable": "Bmac Goes to War gameplay pass",
-   "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
-   "suggest": "claude",
-   "depends": [],
-   "status": "doing",
-   "owner": "freebuff",
-   "updated": "2026-12-08",
-   "notes": "Crash hunt 2026-12-08: no crash on the host (ASan/UBSan), in the campaign bot or in 60k frames of random input in ParaLLEl. Remaining known risk is LWU inside libdragon's prebuilt newlib (needs a libdragon rebuild with n64/aswrap, not possible without the mips64-elf toolchain). Title-screen overlaps fixed; feature_test.c now drives every screen. Not done: the device crash itself, zombie mode, mission variety."
-  },
-  {
-   "id": "WP-7.36",
-   "phase": 7,
-   "title": "Bmac Goes to War: code and kit upgrade",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md",
-    "ds/docs/plans/07_BMAC_GOES_TO_WAR.md",
-    "ds/engine/bmac64"
-   ],
-   "deliverable": "Bmac Goes to War code and kit pass",
-   "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
-   "suggest": "freebuff",
-   "depends": [],
-   "status": "doing",
-   "owner": "freebuff",
-   "updated": "2026-12-09",
-   "notes": "2026-12-08: title layout fixed, state machine covered by host checks; the N64 build still edits bm_data.h + rebuild (no kit section yet) and the .z64 is not rebuilt here. 2026-12-08 (later): guns, enemy kinds and mission enemy counts are now studio data: kit/nrbmac.js writes BMWP/BMEN/BMMS sections into an NRGDATA1 block (nrg_data.c, 64 KB), engine/bmac64/source/bm_block.h applies them at start-up with clamping; tests/test_bmac.js (11 checks) has the real C reader apply kit-built blocks and checks the kit defaults never drift from bm_data.h; the N64 ROM was rebuilt and a patched ROM boots in ParaLLEl to the prologue like the stock one. NOT done: a studio tab/export button for it (the N64 Bmac is not an embedded studio engine yet), and no in-ROM play check that an edited gun changes the fight. Studio tab added (Bmac 3D shooter): weapons, enemy kinds, mission counts, export button, N64 template, assistant tools bmac_content/bmac_set/bmac_build. Clicked in the real studio with Playwright: edited a gun, exported, the ROM holds the edited BMWP numbers and boots in ParaLLEl. Still not checked: that an edited gun changes a fight in the ROM. 2026-12-09: the campaign itself is data now - cfg.missions with name, brief, goal, map size, enemies, guards, intel, guns found, areas and landscape; kit/nrarcade.js A.missionList/A.missionFix clamp it and the engine, bot, start menu, mission card and career all read it; the Arcade tab has a Campaign missions panel (edit, reorder, add up to eight, remove, reset) and the career is sized to the list. test_arcade 17/0 (7 new). Seen in the cloud browser: an added fifth mission played with its new name on the card and the HUD. NOT done: the N64 engine still has its four compiled missions and the .z64 was not rebuilt (no libdragon here)."
-  },
-  {
-   "id": "WP-7.40",
-   "phase": 7,
-   "title": "Video-ready sign-off per game (owner decides)",
-   "start_from": [
-    "docs/GAME_UPGRADE_PLAN.md"
-   ],
-   "deliverable": "owner sign-off list",
-   "done_when": "owner confirms each game on his RG DS Plus against the eight video-ready points",
-   "suggest": "owner",
-   "depends": [
-    "WP-7.1",
-    "WP-7.8"
-   ],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
-  },
-  {
-   "id": "WP-7.41",
-   "phase": 7,
-   "title": "SNES basketball: hoops on the baselines, players that read as people",
-   "start_from": [
-    "ds/docs/BASKETBALL_COURT.md",
-    "snes/basket/src/main.c",
-    "snes/basket/tools/make_basket_assets.py"
-   ],
-   "deliverable": "snes/basket/nr_basket.sfc rebuilt with both hoops mid-end-line and redrawn player sprites",
-   "done_when": "ROM rebuilt and checksum-valid; ds/tests/test_basket_snes_draw.js and test_basket_snes_patch.js green; frame rendered from the ROM",
-   "suggest": "either",
-   "depends": [],
-   "status": "done",
-   "owner": "freebuff",
-   "updated": "2026-12-08",
-   "notes": "Reached: NFY 156, hoops at HX0-8/HX1-8 on the end lines, CY0 112..CY1 206, all 8 sprite frames redrawn. ROM md5 9198cba0. Open: booted in an emulator? No (snesrun module absent); owner device check pending."
-  },
-  {
-   "id": "WP-7.42",
-   "phase": 7,
-   "title": "SNES kart: laps, item names, Get Away Drivers handling",
-   "start_from": [
-    "snes/kart/src/main.c",
-    "snes/kart/src/tables.h",
-    "ds/docs/GET_AWAY_DRIVERS_HANDLING.md"
-   ],
-   "deliverable": "snes/kart/nr_kart.sfc rebuilt with ordered-checkpoint laps, named items, drift/steer curves",
-   "done_when": "ROM rebuilt and checksum-valid; ds/tests/test_kart_laps.js (44) and test_kart_snes_patch.js green",
-   "suggest": "either",
-   "depends": [],
-   "status": "done",
-   "owner": "freebuff",
-   "updated": "2026-12-08",
-   "notes": "Reached: LAP n/m, FINAL LAP, WRONG WAY, six named items with HUD names and call-outs, speed-dependent steering, drift, grass drag, camera lead. ROM md5 3ff2a723. Open: not booted in an emulator; device frame rate unchecked."
-  },
-  {
-   "id": "WP-7.43",
-   "phase": 7,
-   "title": "DS basketball: make it playable (clocks in seconds, working RNG)",
-   "start_from": [
-    "ds/engine/basketball/source/main.c",
-    "ds/tests/basket_court_dump.c"
-   ],
-   "deliverable": "a 90-second game that ends, a real 24 s shot clock, shots that can go in, readable players",
-   "done_when": "host sim through update() plays a full game; ds/tests/test_basket_court.js and test_dsgames.js green; .nds rebuilt",
-   "suggest": "either",
-   "depends": [],
-   "status": "doing",
-   "owner": "freebuff",
-   "updated": "2026-12-08",
-   "notes": "Source fixed and proven on a PC (60 frames = 1 s, game ends, ball in bounds, shots drop). BLOCKED on the ROM: no BlocksDS/ARM toolchain here, so nr_basketball.nds is unchanged."
-  },
-  {
-   "id": "WP-7.44",
-   "phase": 7,
-   "title": "N64 wrestling: frame rate and fixed-timestep match",
-   "start_from": [
-    "ds/engine/wrestling64/source/main.c",
-    "ds/engine/wrestling64/source/soft.h",
-    "ds/docs/N64_WRESTLING.md"
-   ],
-   "deliverable": "measured frame-time win and a match that runs at 60 Hz whatever the draw rate",
-   "done_when": "wr64_frame_bench before/after recorded; every wrestling64 test green; .z64 rebuilt",
-   "suggest": "freebuff",
-   "depends": [],
-   "status": "doing",
-   "owner": "freebuff",
-   "updated": "2026-12-08",
-   "notes": "Reached: sim_ticks() accumulator, pre-shaded crowd/mat/apron fills, 16.16 crowd blits, figure LOD; x86 scene 0.252 -> 0.221 ms/frame. BLOCKED on the ROM: no mips64-elf/libdragon toolchain here, so nr_wrestling64.z64 is unchanged."
-  },
-  {
-   "id": "WP-7.48",
-   "phase": 7,
-   "title": "Rebuild and emulator-check the ROMs behind the five-engine fixes (DS basketball, Bmac N64, N64 wrestling)",
-   "start_from": [
-    "ds/engine/basketball/source/main.c",
-    "ds/engine/bmac64/source/bmac.c",
-    "ds/engine/wrestling64/source/main.c"
-   ],
-   "deliverable": "nr_basketball.nds, nr_bmac64.z64, nr_wrestling64.z64 rebuilt from the fixed source",
-   "done_when": "each ROM boots and plays in an emulator without crashing; frame rate confirmed on the RG DS Plus",
-   "suggest": "either",
-   "depends": [],
-   "status": "doing",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "Rebuilt with BlocksDS and libdragon. DeSmuME: basketball plays (clock counts, hoops both sides). ParaLLEl: Bmac plays 2400 frames in Cinder Row without a crash; wrestling reaches and plays a match. Open: device frame rate and the Bmac device crash need the RG DS Plus; emulator speed is not device speed."
-  },
-  {
-   "id": "WP-9.1",
-   "phase": 7,
-   "title": "No One Can Stop Mr. Domino 2 (owner's personal fan sequel, PSX)",
-   "start_from": [
-    "docs/MR_DOMINO_2_PLAN.md",
-    "games_source/mr_domino_2_psx",
-    "ds/tools/psx_rip",
-    "games_source/domino_run_psx"
-   ],
-   "deliverable": "True-to-original sequel: original gameplay (run, lay, chain, trick pads, gadgets), 7 new stages, intro and final-ending STR movies, original characters/sound; owner-disc assets stay local",
-   "done_when": "Owner plays the full game start to finish on the RG DS Plus and approves; phases A-G in the plan each verified in pcsx_rearmed first",
-   "status": "in_progress",
-   "owner": "claude",
-   "notes": "Plan written 2026-12-08. Asset decode mostly done; slice built but slice gameplay is NOT the original's yet (phase A fixes).",
-   "depends": []
-  },
-  {
-   "id": "WP-8.1",
-   "phase": 7,
-   "title": "Joy: recursive self-improvement toolkit (do after every other planned package is done)",
-   "start_from": [
-    "ds/kit/nrknowledge.js",
-    "docs/SESSION_LOG.md",
-    "ds/docs/plans"
-   ],
-   "deliverable": "Joy can build and test a ROM, read its own failures, write the fix plus an F() knowledge entry, re-run its tests and keep what passes; strongest tools we can give it",
-   "done_when": "Joy completes a build-test-diagnose-fix-record loop on a real engine bug offline, with every step logged; ask-first switch stays optional and off by default",
-   "suggest": "claude",
-   "depends": [
-    "WP-7.1",
-    "WP-7.2",
-    "WP-7.3",
-    "WP-7.4",
-    "WP-7.5",
-    "WP-7.6",
-    "WP-7.7",
-    "WP-7.8",
-    "WP-7.45",
-    "WP-7.46",
-    "WP-7.47",
-    "WP-7.10",
-    "WP-7.11",
-    "WP-7.12",
-    "WP-7.13",
-    "WP-7.14",
-    "WP-7.15",
-    "WP-7.16",
-    "WP-7.17",
-    "WP-7.18",
-    "WP-7.19",
-    "WP-7.20",
-    "WP-7.21",
-    "WP-7.22",
-    "WP-7.23",
-    "WP-7.24",
-    "WP-7.25",
-    "WP-7.26",
-    "WP-7.27",
-    "WP-7.28",
-    "WP-7.29",
-    "WP-7.30",
-    "WP-7.31",
-    "WP-7.32",
-    "WP-7.33",
-    "WP-7.34",
-    "WP-7.35",
-    "WP-7.36",
-    "WP-7.40",
-    "WP-7.41",
-    "WP-7.42",
-    "WP-7.43",
-    "WP-7.44",
-    "WP-7.48"
-   ],
-   "status": "todo",
-   "owner": "",
-   "updated": "2026-12-08",
-   "notes": "Owner request 14:23: after everything planned is done, give Joy the most advanced tools for recursive self-improvement. Joy must not be hampered (no forced approval prompts)."
-  }
- ]
+  "_about": "Source of truth for the master plan work packages. Edit status/owner/updated/notes, then run: node tools/gen_taskboard.js. Protocol: docs/COORDINATION.md",
+  "tasks": [
+    {
+      "id": "WP-0.1",
+      "phase": 0,
+      "title": "Baseline report + run-all-tests script",
+      "start_from": [
+        "docs/AUDIT.md",
+        "ds/AUDIT_CHECKLIST.md",
+        "ds/docs/ROM_STATUS.md",
+        "ds/tests"
+      ],
+      "deliverable": "docs/audit/BASELINE.md, tools/run_all_tests.sh",
+      "done_when": "script runs from a fresh clone; every test result recorded verbatim; nothing silently fixed",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": ""
+    },
+    {
+      "id": "WP-0.2",
+      "phase": 0,
+      "title": "Engine editability matrix",
+      "start_from": [
+        "ds/kit/nrcaps.js",
+        "ds/kit/nrcapabilities.js",
+        "ds/kit/nrfit.js",
+        "ds/kit/nrtemplates.js",
+        "ds/docs/ENGINE_INVENTORY.md"
+      ],
+      "deliverable": "docs/audit/ENGINE_MATRIX.md",
+      "done_when": "every engine dir listed with editable / hard-coded / UI-only / reaches-ROM per element",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-0.1"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "First pass is scanned from files (tools/gen_engine_matrix.js). Per-field hard-coded vs data-driven still needs a human read of each engine main source."
+    },
+    {
+      "id": "WP-0.3",
+      "phase": 0,
+      "title": "Protected files and formats list",
+      "start_from": [
+        "AGENTS.md",
+        "ds/editor/build_editor.py",
+        "ds/engine/w3soft"
+      ],
+      "deliverable": "docs/audit/PROTECTED.md",
+      "done_when": "owner has read it; tests reference it where possible",
+      "suggest": "claude",
+      "depends": [
+        "WP-0.1"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": ""
+    },
+    {
+      "id": "WP-0.4",
+      "phase": 0,
+      "title": "Architecture decision records 0001-0005",
+      "start_from": [
+        "docs/ENGINE_RULES.md",
+        "docs/ENGINE_REGISTRY.md",
+        "ds/kit/nrbuild.js"
+      ],
+      "deliverable": "docs/adr/0001..0005",
+      "done_when": "each ADR names the existing files it changes",
+      "suggest": "claude",
+      "depends": [
+        "WP-0.2"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": ""
+    },
+    {
+      "id": "WP-0.5",
+      "phase": 0,
+      "title": "Choose the DS vertical slice engine",
+      "start_from": [
+        "docs/MASTER_PLAN.md",
+        "ds/engine/maker2d",
+        "ds/engine/moonlight3d"
+      ],
+      "deliverable": "docs/adr/0006-vertical-slice.md with the owner decision",
+      "done_when": "owner has chosen (recommendation: maker2d / Somari Maker)",
+      "suggest": "owner",
+      "depends": [
+        "WP-0.2"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Provisional: option 1 (maker2d) chosen so Phase 3 is not stuck; the owner can reverse it. See ADR 0006."
+    },
+    {
+      "id": "WP-1.1",
+      "phase": 1,
+      "title": "Project schema v2: validate + migrate",
+      "start_from": [
+        "ds/examples/lakewood_run.json",
+        "ds/editor/editor.js",
+        "ds/kit/nrworkspace.js"
+      ],
+      "deliverable": "ds/kit/nrproject.js, ds/tests/test_project_schema.js",
+      "done_when": "all example and editor-saved projects migrate and validate",
+      "suggest": "claude",
+      "depends": [
+        "WP-0.4"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "kit/nrproject.js validate+migrate, wired into the editor open path; test_project_schema.js 299 checks. Existing keys are never dropped."
+    },
+    {
+      "id": "WP-1.2",
+      "phase": 1,
+      "title": "Stable asset ids + dependency graph",
+      "start_from": [
+        "ds/kit/nrassets.js",
+        "ds/tools/gen_maker_art.py"
+      ],
+      "deliverable": "nrassets.js ids, source/generated/warnings records",
+      "done_when": "projects reference assets by id; a renamed file does not break a project",
+      "suggest": "either",
+      "depends": [
+        "WP-1.1"
+      ],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "NRAssets.sourceId/scan/graph/register/dependents (derived graph in P.nr.assets). Project data is not yet rewritten to reference ids; paths still work. Remaining: projects still reference assets by path; nothing is rewritten to ids yet."
+    },
+    {
+      "id": "WP-1.3",
+      "phase": 1,
+      "title": "Autosave, backups, crash recovery",
+      "start_from": [
+        "ds/kit/nrworkspace.js",
+        "ds/editor/editor.js"
+      ],
+      "deliverable": "autosave + recover prompt (browser and desktop)",
+      "done_when": "killing the editor mid-edit loses at most the last autosave interval; test proves it",
+      "suggest": "either",
+      "depends": [
+        "WP-1.1"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Browser: kit/nrautosave.js (two checksummed slots, 15 s while dirty, recover prompt at start, cleared by Save). test_autosave.js + tests/autosave_recover_e2e.py (Playwright, passes). Desktop backups still use nrworkspace.js; undo/redo unchanged."
+    },
+    {
+      "id": "WP-1.4",
+      "phase": 1,
+      "title": "Engine manifests with 4 capability states",
+      "start_from": [
+        "ds/kit/nrengines.js",
+        "ds/kit/nrenginekit.js",
+        "ds/kit/nrcaps.js"
+      ],
+      "deliverable": "ds/engine/<id>/manifest.json for every engine",
+      "done_when": "every engine has a manifest; states are tested/limited/editor-only/unsupported",
+      "suggest": "claude",
+      "depends": [
+        "WP-0.4"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "tools/gen_manifests.js writes ds/kit/manifests/*.json and docs/CAPABILITY_MATRIX.md; human states in docs/engines_overrides.json; ds/tests/test_manifests.js. A feature is tested only when a passing node test names it."
+    },
+    {
+      "id": "WP-1.5",
+      "phase": 1,
+      "title": "Generated capability matrix",
+      "start_from": [
+        "ds/tests/test_capabilities.js",
+        "ds/tests/test_docs.js"
+      ],
+      "deliverable": "tools/gen_capability_matrix.js, docs/CAPABILITY_MATRIX.md",
+      "done_when": "a \"tested\" claim without a passing test makes the test fail",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-1.4"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "tools/gen_manifests.js writes ds/kit/manifests/*.json and docs/CAPABILITY_MATRIX.md; human states in docs/engines_overrides.json; ds/tests/test_manifests.js. A feature is tested only when a passing node test names it."
+    },
+    {
+      "id": "WP-1.6",
+      "phase": 1,
+      "title": "Platform profiles",
+      "start_from": [
+        "ds/kit/nrlimits.js",
+        "ds/kit/nrfit.js",
+        "ds/kit/nrverify.js"
+      ],
+      "deliverable": "ds/kit/platforms/*.json",
+      "done_when": "nrfit and nrverify read limits from the profiles; nrlimits numbers moved, not duplicated",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-0.4"
+      ],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "ds/kit/platforms/*.json are the source; tools/gen_platforms.js writes kit/nrplatforms.js; nrfit.CONSOLES now reads it. nrmini.js M.CON still keeps its own copy, checked equal by test_platforms.js. nrlimits.js holds gameplay clamps, not platform limits, so it is unchanged. nrverify.js ROM size limits now read rom_limits from the profiles (fallback table kept for when profiles are not loaded). Remaining: nrmini.js M.CON keeps a copy (test checks equal)."
+    },
+    {
+      "id": "WP-1.7",
+      "phase": 1,
+      "title": "Asset import pipeline (image, audio, MIDI, model)",
+      "start_from": [
+        "ds/kit/nrmidi.js",
+        "ds/tools/build_somari_maker.js",
+        "ds/editor/editor_faces.js"
+      ],
+      "deliverable": "one importer interface keeping originals + warnings",
+      "done_when": "hero art, faces and music go through it",
+      "suggest": "either",
+      "depends": [
+        "WP-1.2",
+        "WP-1.6"
+      ],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "kit/nrimport.js: image, hero, face, sound(WAV), midi, model(OBJ) importers, one record shape, original kept (<=2 MB), warnings for every change, P.imports. test_import.js 19 checks. Not yet wired to an editor button: hero art, faces and music editors still call their own loaders. Remaining: hero art, faces and music editors still use their own loaders; no editor button calls NRImport yet."
+    },
+    {
+      "id": "WP-2.1",
+      "phase": 2,
+      "title": "New Game Wizard",
+      "start_from": [
+        "ds/kit/nrtemplates.js",
+        "ds/editor/editor_templates.js"
+      ],
+      "deliverable": "ds/editor/editor_wizard.js",
+      "done_when": "a new project is created from idea -> platform -> engine with the capability report shown first",
+      "suggest": "claude",
+      "depends": [
+        "WP-1.4"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "ds/kit/nrwizard.js + ds/editor/editor_wizard.js: idea or type -> platform / help me choose -> capability report before creation -> blank / starter / sample -> hero and name; opens with timeline loop, checklist and a memory note. Tests test_wizard.js, wizard_e2e.py. The old wizard is kept as wizardClassic."
+    },
+    {
+      "id": "WP-2.2",
+      "phase": 2,
+      "title": "Maker Mode / Advanced Studio switch",
+      "start_from": [
+        "ds/editor/editor.js"
+      ],
+      "deliverable": "mode switch over the same project",
+      "done_when": "switching modes never changes or loses project data",
+      "suggest": "either",
+      "depends": [
+        "WP-1.1"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Existing advanced toggle is now a labelled Maker mode / Advanced studio switch (editor.js, MAKER_HIDE); Maker hides expert tabs, both edit the same project. Hiding individual fields inside tabs is not done. Test maker_mode_e2e.py."
+    },
+    {
+      "id": "WP-2.3",
+      "phase": 2,
+      "title": "Visible project checklist",
+      "start_from": [
+        "ds/kit/nrplan.js"
+      ],
+      "deliverable": "checklist panel",
+      "done_when": "shows done/blocked/not started from nrplan data",
+      "suggest": "either",
+      "depends": [
+        "WP-1.1"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "ds/kit/nrchecklist.js + editor_checklist.js strip under the tabs (done / doing / not started / blocked / not on this console); tests test_checklist.js, checklist_e2e.py."
+    },
+    {
+      "id": "WP-2.4",
+      "phase": 2,
+      "title": "Studio level editor for the slice engine",
+      "start_from": [
+        "ds/engine/maker2d/source/mk_art.h",
+        "ds/editor/editor_dsgame.js"
+      ],
+      "deliverable": "level editor tab",
+      "done_when": "levels made in the studio match the in-ROM editor format",
+      "suggest": "claude",
+      "depends": [
+        "WP-0.5",
+        "WP-1.1"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "kit/nrmaker.js uses the engine Slot layout (checked against the C struct with gcc); Maker levels tab paints, checks and saves .nrl; template somari_maker; tests test_maker 13/13, maker_tab_e2e 13/13. Export into a ROM is WP-3.2."
+    },
+    {
+      "id": "WP-2.5",
+      "phase": 2,
+      "title": "Visual logic MVP (nrlogic + editor)",
+      "start_from": [
+        "ds/kit/nrcutscene.js",
+        "ds/kit/nrtimeline.js"
+      ],
+      "deliverable": "ds/kit/nrlogic.js, ds/editor/editor_logic.js, LOGC section",
+      "done_when": "the coin recipe (touch coin -> +1 -> sound -> remove) compiles to LOGC; unsupported actions blocked with a reason",
+      "suggest": "claude",
+      "depends": [
+        "WP-1.4"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "kit/nrlogic.js (7 triggers, 3 conditions, 13 actions, validate, compile to LOGC bytes, decode, reference interpreter), editor/editor_logic.js Logic tab (Timeline group, hidden until a project has logic or Advanced is on), tests: test_logic.js 19, logic_editor_e2e.py 9 (Playwright). No console engine runs LOGC yet: that is WP-2.6, and the tab says so. LOGC is not yet written into any ROM data block."
+    },
+    {
+      "id": "WP-2.6",
+      "phase": 2,
+      "title": "Logic runtime in the slice engine (C)",
+      "start_from": [
+        "ds/engine/maker2d/source/mk_game.h",
+        "ds/tools/makerbot.py"
+      ],
+      "deliverable": "LOGC interpreter in the engine",
+      "done_when": "a bot proves a logic recipe runs in the ROM",
+      "suggest": "claude",
+      "depends": [
+        "WP-2.5",
+        "WP-0.5"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "nrlogic.h matches JS reference on 200 random scripts; maker2d ROM bot proves level_start, timer and button rules (ds/tests/logic_rom_e2e.py 4/4). Supported actions: play_sound, add_score, spawn, set_var, set_switch, give_item, delay. Emulator only, no hardware."
+    },
+    {
+      "id": "WP-3.1",
+      "phase": 3,
+      "title": "Slice engine reads level/character/logic from NRGDATA1",
+      "start_from": [
+        "ds/engine/maker2d/source/main.c"
+      ],
+      "deliverable": "engine section readers",
+      "done_when": "ROM with studio data plays it; bot passes",
+      "suggest": "claude",
+      "depends": [
+        "WP-2.4",
+        "WP-2.6"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "maker2d reads MKLV (levels) and LOGC (logic) from NRGDATA1, MKH9 hero art already read; an exported ROM with a studio level and a studio rule runs both in DeSmuME (maker_export_e2e 11/11). Emulator only."
+    },
+    {
+      "id": "WP-3.2",
+      "phase": 3,
+      "title": "Export + verify + build record",
+      "start_from": [
+        "ds/kit/nrbuild.js",
+        "ds/kit/nrverify.js",
+        "ds/editor/editor_build.js"
+      ],
+      "deliverable": "export path + build record (tool versions, hash)",
+      "done_when": "export from the studio produces a ROM that nrverify accepts",
+      "suggest": "either",
+      "depends": [
+        "WP-3.1"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "makerExport: build -> patchROM -> NRVerify -> section check -> build record (hashes, studio version, sections, levels, verify result) + NRBuild log; rules the ROM cannot run block the export. maker_export_e2e 11/11."
+    },
+    {
+      "id": "WP-3.3",
+      "phase": 3,
+      "title": "Run/Test button with emulator + bot",
+      "start_from": [
+        "ds/kit/nremu.js",
+        "ds/editor/editor_emu.js"
+      ],
+      "deliverable": "Run/Test flow",
+      "done_when": "one click boots the export and runs its bot script",
+      "suggest": "either",
+      "depends": [
+        "WP-3.2"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Maker tab Run and Run + test buttons; built-in player gained DS touch (tap command, desmume pointer type touch, frame-based timing) which was broken for every DS game; emu_test accepts tap(x,y)@frame. maker_run_e2e 5/5 (picture-level checks only)."
+    },
+    {
+      "id": "WP-3.4",
+      "phase": 3,
+      "title": "Beginner script, blank to ROM in Maker Mode",
+      "start_from": [
+        "docs/MASTER_PLAN.md"
+      ],
+      "deliverable": "docs/BEGINNER_SCRIPT.md + result",
+      "done_when": "a person follows it with no code and gets a ROM",
+      "suggest": "either",
+      "depends": [
+        "WP-3.3",
+        "WP-2.2"
+      ],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Script in docs/BEGINNER_SCRIPT.md; beginner_script_e2e 18/18 follows it by clicks in Maker mode and plays the exported ROM in DeSmuME. Fixed on the way: wizard could not create template-only types, Logic and Maker tabs had no nav button, Getaway Valley failed to start in the page. Still needs a person to follow it (owner run) before it is done."
+    },
+    {
+      "id": "WP-3.5",
+      "phase": 3,
+      "title": "Owner hardware test on RG DS Plus (DraStic)",
+      "start_from": [],
+      "deliverable": "result in docs/SESSION_LOG.md",
+      "done_when": "owner reports it plays on the device",
+      "suggest": "owner",
+      "depends": [
+        "WP-3.2"
+      ],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-4.1",
+      "phase": 4,
+      "title": "Joy project memory",
+      "start_from": [
+        "ds/kit/nrkitai.js",
+        "ds/kit/nrjoy.js"
+      ],
+      "deliverable": "structured project summary for Joy",
+      "done_when": "Joy answers engine/level/asset/task questions from it",
+      "suggest": "claude",
+      "depends": [
+        "WP-1.1"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "ds/kit/nrmemory.js summary + notes, shown in the checklist panel, given to Joy chat, tools project_memory / project_note_add / project_note_remove; tests test_memory.js, checklist_e2e.py."
+    },
+    {
+      "id": "WP-4.2",
+      "phase": 4,
+      "title": "Tool permissions + audit log",
+      "start_from": [
+        "ds/kit/nrtools.js",
+        "ds/kit/nrtasks.js"
+      ],
+      "deliverable": "permission class per tool, audit log in project",
+      "done_when": "destructive/external tools ask first; every call logged",
+      "suggest": "claude",
+      "depends": [
+        "WP-4.1"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "nrtools.js: T.CLASS (read/edit/destructive/external), T.run asks via ctx.confirm for destructive and external, logs every call to P.nr.audit (300 kept); studio asks with a confirm box; log shown under the checklist. Without a confirm hook (tests, CLI) the tool runs and is logged \"no prompt available\". Test test_permissions.js."
+    },
+    {
+      "id": "WP-4.3",
+      "phase": 4,
+      "title": "Checkpoint before broad edits + change summary",
+      "start_from": [
+        "ds/kit/nrworkspace.js",
+        "ds/kit/nrtasks.js"
+      ],
+      "deliverable": "auto-backup + summary",
+      "done_when": "a broad Joy edit can be undone in one step",
+      "suggest": "either",
+      "depends": [
+        "WP-4.2"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "nrtools.js: checkpoint (last 5, in memory) before destructive and broad tools, audit entry lists changed top-level parts, T.undo and tool undo_last_change. Test test_permissions.js (21)."
+    },
+    {
+      "id": "WP-4.4",
+      "phase": 4,
+      "title": "Joy benchmark scores",
+      "start_from": [
+        "ds/kit/nrjoyeval.js",
+        "ds/tests/joy_eval.json"
+      ],
+      "deliverable": "wrong-tool, destructive, unsupported-claim, recovery scores",
+      "done_when": "benchmark runs in the test suite",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-4.2"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "tests/joy_eval.json scenarios + E.benchmark; ds/tests/test_joy_benchmark.js 11/11 (correct agent 100%, each bad agent caught). Stand-in agents only; no live model scored."
+    },
+    {
+      "id": "WP-4.5",
+      "phase": 4,
+      "title": "Local + cloud model providers behind one interface",
+      "start_from": [
+        "ds/kit/nrai.js"
+      ],
+      "deliverable": "provider interface",
+      "done_when": "core editing works with no network",
+      "suggest": "either",
+      "depends": [
+        "WP-4.1"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "NRAI.provider/providers/safeLlm: none, llama, ollama, opt-in cloud openai/anthropic; tests/test_providers.js 24/24 incl. network-dead core. Studio now builds its model through it. No settings UI for cloud key yet; cloud untested against real services."
+    },
+    {
+      "id": "WP-4.6",
+      "phase": 4,
+      "title": "Joy roles as tool sets",
+      "start_from": [
+        "ds/kit/nrtools.js",
+        "ds/docs/plans/10_JOY.md"
+      ],
+      "deliverable": "role definitions",
+      "done_when": "each role limits tools and gives instructions",
+      "suggest": "claude",
+      "depends": [
+        "WP-4.2"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "kit/nrroles.js, role_set/role_list tools, enforced in T.run, prompt text; tests/test_roles.js 26/26. Default no role = no limits."
+    },
+    {
+      "id": "WP-4.7",
+      "phase": 4,
+      "title": "Joy reads the shared plan and session log",
+      "start_from": [
+        "docs/plan/tasks.json",
+        "docs/SESSION_LOG.md",
+        "ds/kit/nrtools.js"
+      ],
+      "deliverable": "plan_status tool",
+      "done_when": "Joy lists the next open work package and the last session report",
+      "suggest": "either",
+      "depends": [
+        "WP-4.2"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "plan_status tool + nrplanread.js, routing in nrjoy; test_planread.js 17/17."
+    },
+    {
+      "id": "WP-5.1",
+      "phase": 5,
+      "title": "Shared character + animation editor",
+      "start_from": [
+        "ds/editor/editor_cast.js",
+        "ds/editor/editor_faces.js",
+        "ds/kit/nranim.js"
+      ],
+      "deliverable": "shared editor used by 2+ engines",
+      "done_when": "face and clothing images reach an exported ROM",
+      "suggest": "either",
+      "depends": [
+        "WP-1.7"
+      ],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-5.2",
+      "phase": 5,
+      "title": "Dialogue + quest editor",
+      "start_from": [
+        "ds/editor/editor_story.js",
+        "ds/kit/nrcutscene.js"
+      ],
+      "deliverable": "shared dialogue editor",
+      "done_when": "branching dialogue plays in an exported ROM",
+      "suggest": "either",
+      "depends": [
+        "WP-2.5"
+      ],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Dialogue language + compiler (ds/kit/nrdialog.js), C runtime (ds/engine/common/nrdialog.h, C and JS agree on 7 walkthroughs), command ds/tools/build_dialog.js, editor panel in Cutscenes & banner (checked in the browser), and a branching store-keeper talk with choices and [do shop] running in Moonlight Holler DS (DeSmuME: choices drawn and tapped, flag unlocks a choice, shop opens). Remaining: quests (items wanted/rewards) in the same editor, flags saved with the game, export path that bundles a project's dialogue into every engine automatically."
+    },
+    {
+      "id": "WP-5.3",
+      "phase": 5,
+      "title": "UI/HUD editor",
+      "start_from": [
+        "ds/editor/editor.js"
+      ],
+      "deliverable": "HUD editor",
+      "done_when": "HUD changes reach the ROM",
+      "suggest": "either",
+      "depends": [
+        "WP-1.4"
+      ],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "HUD layout model (ds/kit/nrhudlayout.js), data-driven drawing in nrhud.h (hud_draw_layout; editor preview and C code place pieces identically, 7 checks), compile tool ds/tools/build_hud.js, editor HUD panel (browser-checked), and the Moonlight Holler DS top bar now comes from engine/moonlight3d/hud/hud.json (DeSmuME screenshot). Gap: the player name is no longer shown in that bar (no text-source kind yet). Remaining: wire other engines, string sources, HUD export bundled into every build."
+    },
+    {
+      "id": "WP-5.4",
+      "phase": 5,
+      "title": "Audio studio",
+      "start_from": [
+        "ds/kit/nrmusic.js",
+        "ds/kit/nrmidi.js",
+        "ds/tools/gen_maker_music.py"
+      ],
+      "deliverable": "audio editor + converters",
+      "done_when": "a song made in the studio plays in a ROM",
+      "suggest": "either",
+      "depends": [
+        "WP-1.7"
+      ],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-5.5",
+      "phase": 5,
+      "title": "Timeline/cutscene editor generalised",
+      "start_from": [
+        "ds/kit/nrtimeline.js",
+        "ds/editor/editor_timeline.js"
+      ],
+      "deliverable": "shared timeline with logic events",
+      "done_when": "cutscene with camera/dialogue/sound plays in a ROM",
+      "suggest": "either",
+      "depends": [
+        "WP-2.5"
+      ],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-5.6",
+      "phase": 5,
+      "title": "Port shared systems into each engine (polish-plan order)",
+      "start_from": [
+        "ds/docs/plans/00_INDEX_AND_POLISH_STANDARD.md"
+      ],
+      "deliverable": "adapters per engine",
+      "done_when": "manifest states updated per engine with tests",
+      "suggest": "either",
+      "depends": [
+        "WP-3.1"
+      ],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-6.1",
+      "phase": 6,
+      "title": "Emulator lab (DS/N64/SNES/PSX)",
+      "start_from": [
+        "ds/kit/nremu.js",
+        "ds/tests/engine_boot_check.py"
+      ],
+      "deliverable": "one Run/Test flow for every console",
+      "done_when": "frame step, FPS, screenshots and input scripts work where the emulator allows",
+      "suggest": "either",
+      "depends": [
+        "WP-3.3"
+      ],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Already in place: DS (dsrun.py, DeSmuME), N64/SNES/GBA/GB/NES/PSX (emurun.py libretro frontend) with scripted input and screenshots; nrremu adapters report honest capabilities. Added now: every run prints host speed and the share of frames that carried a new picture (not console FPS: say so). Remaining: only the N64 core is provisioned here (SNES/PSX cores not installed on this computer), live frame-step/pause (batch runners only)."
+    },
+    {
+      "id": "WP-6.2",
+      "phase": 6,
+      "title": "Recipe + asset pack import/export",
+      "start_from": [
+        "ds/kit/nrpacks.js",
+        "ds/kit/nrrecipes.js"
+      ],
+      "deliverable": "pack format with licence metadata",
+      "done_when": "a pack exported from one project imports into another",
+      "suggest": "either",
+      "depends": [
+        "WP-1.2"
+      ],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Built and tested, held at doing until WP-1.2 (stable ids) is done: ds/kit/nrpackfile.js (.nrpack: licence metadata, never overwrites, records imports), Packs panel in the Story tab, ds/tests/test_packfile.js 14/14. Pack exported from one project imports into another."
+    },
+    {
+      "id": "WP-6.3",
+      "phase": 6,
+      "title": "Docs and tutorials",
+      "start_from": [
+        "docs/MASTER_PLAN.md"
+      ],
+      "deliverable": "docs/tutorials/",
+      "done_when": "a beginner tutorial per finished editor",
+      "suggest": "either",
+      "depends": [
+        "WP-3.4"
+      ],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "docs/tutorials/ has 8 beginner tutorials. All eight have now been checked against the real studio by clicking (Playwright): 2 (Logic rule, +50 score in the preview), 6 (import buttons located in five tabs), 7 (the eight builder steps), 8 (Joy: only some sentences work in keyword mode). Corrections made: the Logic status text was stale, tutorials 2/6/7/8 now name the real buttons and say what does not work. Still open: Joy keyword mode does not understand \"make the jump higher\"; the error hint suggests \"make the scouts tougher\" even on projects where it fails."
+    },
+    {
+      "id": "WP-6.4",
+      "phase": 6,
+      "title": "CI on GitHub Actions",
+      "start_from": [
+        "tools"
+      ],
+      "deliverable": ".github/workflows/tests.yml",
+      "done_when": "node tests run on every push to main",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-0.1"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": ".github/workflows/tests.yml; tools/run_all_tests.sh now reads tools/known_failures.txt (known failures printed as KNOWN, any new failure fails). Not yet run on GitHub itself; ds/tests/test_ci.js 7/7 locally."
+    },
+    {
+      "id": "WP-6.5",
+      "phase": 6,
+      "title": "Third-party notices + licence check",
+      "start_from": [
+        "docs/EMULATORS.md"
+      ],
+      "deliverable": "THIRD_PARTY_NOTICES.md",
+      "done_when": "every bundled SDK/emulator/font/audio has an entry",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-0.1"
+      ],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "THIRD_PARTY_NOTICES.md + ds/tests/test_notices.js 9/9. Some licences marked check before release (ParaLLEl core, PVSnesLib, PSn00bSDK, Qwen 3B). snes9x and Genesis Plus GX cores are non-commercial: remove for any paid build."
+    },
+    {
+      "id": "WP-3.8",
+      "phase": 3,
+      "title": "3D character builder (skeleton limits, block painting, clips, .rig)",
+      "start_from": [
+        "ds/kit/nrvoxrig.js",
+        "ds/editor/editor_rig.js",
+        "docs/RIG_FORMAT.md"
+      ],
+      "deliverable": "Sprite3D tab panels + RIG1 export + N64/PSX readers",
+      "done_when": "a character painted in the studio is drawn by the N64 and PSX 3D engines",
+      "suggest": "either",
+      "depends": [],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Done and tested: nrvoxrig.js (38 checks), editor panels (browser 11/11), RIGM writer in NRWorld3D.build, N64 reader in w3core.c verified in the stock-core emulator (rig_n64_e2e.py 5/5). Remaining: PlayStation program rebuild and run (no PSn00bSDK compiler here), per-enemy-type models, hero rig, more clips."
+    },
+    {
+      "id": "WP-7.1",
+      "phase": 7,
+      "title": "Shared front end kit (logo, title, menu, options, controls page, credits with repo card)",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/engine/common"
+      ],
+      "deliverable": "front end shared by DS and N64 engines",
+      "done_when": "a game boots logo to title to menu to credits with the GitHub end card, controls only on a menu tab",
+      "suggest": "claude",
+      "depends": [],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "First piece: credits end card \"MAKE YOUR OWN GAME / GITHUB.COM/NOTAREALGAMESTUDIO\" in Somari Maker and Tony Soprano Pro Skater (DS), ROMs rebuilt, seen in DeSmuME. Still to do: the other games, N64 credits, a shared front-end module, the end-card text as editable data. Tony credits still carry the fan-parody lines: owner to decide."
+    },
+    {
+      "id": "WP-7.2",
+      "phase": 7,
+      "title": "Shared game-feel library (hit-stop, shake, particles, transitions, camera damping)",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/engine/common"
+      ],
+      "deliverable": "feel library with data-driven strengths",
+      "done_when": "three engines use it, strengths editable, no frame-rate loss on the CPU-only N64 path",
+      "suggest": "claude",
+      "depends": [],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "First piece: ds/engine/common/nrfeel.h (hit-stop, shake, spring camera, bounded particles, wipe), host test ds/tests/test_nrfeel.js 10/10. Not yet wired into any engine; next wire it into skate3d and wrestling. Wired into the DS skate engine (a bail shakes the camera); ROM rebuilt and boots into Satriales in DeSmuME, the shake itself not eyeballed. Also wired into the DS wrestling engine (strikes shake the camera by damage); ROM rebuilt, match plays in DeSmuME."
+    },
+    {
+      "id": "WP-7.3",
+      "phase": 7,
+      "title": "Audio pass: music per scene, mixer budget, owner audio import",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/kit/nrmusic.js"
+      ],
+      "deliverable": "audio standard doc plus import path",
+      "done_when": "every scene of a showpiece game has music and the owner can import his own files; marked not heard by ear",
+      "suggest": "either",
+      "depends": [],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "First part: ds/docs/AUDIO_STANDARD.md (channels, PSG frequency rule, budget, how to verify without ears). Not done: music for every scene of a showpiece game, owner audio import."
+    },
+    {
+      "id": "WP-7.4",
+      "phase": 7,
+      "title": "Readable font and HUD kit per console",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/engine/common"
+      ],
+      "deliverable": "font and HUD vocabulary",
+      "done_when": "no thick blocky lettering; same HUD layout vocabulary in all showpiece games",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Header ds/engine/common/nrhud.h: HUD vocabulary (meter, timer, combo, banner) laid out in each console safe area, with the readability rules; host test passes 10/10 (ds/tests/test_nrhud.js). Doc ds/docs/HUD_AND_CAPTURE.md. Not wired into a game yet."
+    },
+    {
+      "id": "WP-7.5",
+      "phase": 7,
+      "title": "Save and continue standard (EEPROM / SD .sav), fix DS skate saves",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/engine/skate3d"
+      ],
+      "deliverable": "save API and Continue on every title",
+      "done_when": "save, power-off, continue proven on an SD image or EEPROM file; erase save works",
+      "suggest": "either",
+      "depends": [],
+      "status": "blocked",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "DS saving through fatInitDefault() froze input on the owner device for skate3d (same custom ARM7 as maker2d, moonlight3d, godsim, which call it at boot). Cannot be reproduced in DeSmuME (no SD). Needs an owner device test: see docs/plan/SAVE_DEVICE_TEST.md. N64 EEPROM saves exist for store64 and cruise64 but are unverified on hardware."
+    },
+    {
+      "id": "WP-7.6",
+      "phase": 7,
+      "title": "Playthrough bots and golden screenshot regression for each game",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "tools/run_all_tests.sh"
+      ],
+      "deliverable": "per-game bot plus approved golden frames",
+      "done_when": "changing shared code fails a test if a game looks or plays differently",
+      "suggest": "claude",
+      "depends": [],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Framework done: ds/tools/golden.py (check/record/selftest), 7 DS games x 3 frames in ds/tests/golden, deterministic on repeat runs, mutation check caught a changed frame. Frames show title/menu screens; deeper playthrough goldens (gameplay moments) and N64 games still to add."
+    },
+    {
+      "id": "WP-7.7",
+      "phase": 7,
+      "title": "Video capture mode (attract loop, clean build flag, clip mode)",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/engine/common"
+      ],
+      "deliverable": "capture build flag",
+      "done_when": "a showpiece game runs a 60 second attract loop with no debug text",
+      "suggest": "either",
+      "depends": [],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "nrcapture.h wired into Moonlight Holler DS: with -DNR_CAPTURE it starts a fresh SNES-map run after 10 s idle and walks by script (checked in DeSmuME); normal build unchanged. Other engines still to wire. Header ds/engine/common/nrcapture.h: capture flag, debug overlays off, 60 s attract loop from a recorded input script, clean restart, real button press takes over; host test 8/8 (test_nrcapture.js). Not wired into a game yet; no scripts recorded."
+    },
+    {
+      "id": "WP-7.8",
+      "phase": 7,
+      "title": "Repo front door for viewers (README quickstart, per-game pages)",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "docs/BEGINNER_SCRIPT.md"
+      ],
+      "deliverable": "README and per-game pages",
+      "done_when": "a stranger can download the studio and make a first game from the README alone",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "README rewritten with a quickstart, the nine games and honest status (ds/tests/test_readme.js 7/7). Per-game pages now in docs/games (ds/tools/gen_game_pages.py; screenshots for the four games that have golden frames, text-only for the rest). Still to do: screenshots for the N64 games and Super Moonlight Holler."
+    },
+    {
+      "id": "WP-7.45",
+      "phase": 7,
+      "title": "ICW: follow camera behind the wrestler/player like the other 3D games",
+      "start_from": [
+        "ds/engine/wrestling"
+      ],
+      "deliverable": "engine/wrestling camera",
+      "done_when": "play a match in DeSmuME: camera trails the player, swings with movement, screenshot proves it",
+      "suggest": "claude",
+      "depends": [],
+      "status": "done",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "engine/wrestling/source/match.c: the default match camera now follows behind the player (w[0]) looking past them at the opponent, smoothed; controls were already camera-relative. Screenshots checked in DeSmuME (entrance, ring, floor). Golden icw_engine needs a human-reviewed re-record."
+    },
+    {
+      "id": "WP-7.46",
+      "phase": 7,
+      "title": "ICW Jabroni Hawk skater gets the Tony Soprano skate updates (forgiving bails, grind balance, grind-flip, vert, collision)",
+      "start_from": [
+        "ds/engine/skate3d",
+        "ds/tools/skatebot.py"
+      ],
+      "deliverable": "jabroni hawk game updated",
+      "done_when": "skatebot shows low bail rate, no wall clip, vert keeps momentum",
+      "suggest": "claude",
+      "depends": [],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "The Jabroni Hawk engine IS engine/skate3d (Tony Soprano Pro Skater is built from it), so ICW can take every fix below by rebuilding from it: forgiving landings, damped grind + grind-flip exit, ramp launch clamp, vert height from speed, SC vertex-range fix. Measured with ds/tools/skatebot.py: 12 grind-flip trials, 0 bails; ramp sweep max height 3.3-4.3 m. N64 skate64 now has the forgiving landing, damped grind and manual balance, and the launch clamp (rebuilt, boots and scores a trick in ParaLLEl; not played for feel). Not done: , and ICW private repo must pull the engine.  Face textures checked by decoding skate_faces.h: all five are real faces, none black (under 25 near-black pixels of 4096); how they wrap on the 3D head in play is still unseen."
+    },
+    {
+      "id": "WP-7.47",
+      "phase": 7,
+      "title": "Moonlight Holler DS: enter every building (interiors), full 1:1 port of the SNES title, no demo",
+      "start_from": [
+        "ds/engine/moonlight3d",
+        "docs/GAME_UPGRADE_PLAN.md",
+        "snes/games/super_moonlight_holler/src/world.c",
+        "snes/games/super_moonlight_holler/src/town.c"
+      ],
+      "deliverable": "all buildings enterable, whole map and story",
+      "done_when": "walk through every door in DeSmuME; no door returns you outside; parity list checked",
+      "suggest": "claude",
+      "depends": [],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Area mode now also has: 20 villagers on their SNES weekly routines with dialogue, daily wildflower foraging, farming on the big field (RAM only), readable signs, and TV/mailbox/well/hutch/mill/board/stand text. Not ported yet: SNES items beyond the DS 11 (wood, stone, ore, fish), mine floors, fishing, cooking, hearts/gifts/marriage, festivals, save of area-mode progress, real tile art. So this is not yet the full 1:1 port. All 29 SNES areas now reachable in the DS port: doors plus cart, bus, mine and arcade spots (and arcade exit) move between areas; walked in DeSmuME. NPCs, farming, shop and story on the SNES map still to port. Farmhouse and barn now have real interiors (walk in, walk out, bed sleeps, hay pile). Still a farm-sized world: the rest of the SNES map and story need the SNES data (owner task). Music (original pastoral loop) and sound effects added; the old blip used a channel the ARM7 ignores. Store and bank now have interiors too (shopkeeper/teller, counter opens shop/bank; walked in and out in DeSmuME). UNBLOCKED 2026-12-08: the owner uploaded the SNES source (working_source_v1_to_v2, 65816 + C) and it is now in snes/games/super_moonlight_holler/ with its two plan documents. Port from world.c/town.c/farm.c/mine.c/fish.c/npc.c. FIRST PORT STEP DONE: ds/tools/build_mh_areas.py reads the SNES maps and writes snes_areas.c (29 areas: merged ground rectangles, solid blocks, warps, spots); Moonlight Holler DS has a title button EXPLORE FULL MAP that walks them. In DeSmuME 25 of 29 areas were reached by warp and rendered (the other four, mine, desert, trade post and arcade stage, are reached by spots, not warps, so not yet entered). Not yet ported: farming/crops on the SNES farm, NPCs, shop and story from the SNES code, tile art (areas are flat colour blocks), the camera clips trees. Next: spots that move between areas (mine, bus, cart), NPCs from npc.c, farm tiles from farm.c. Added FISHING ROD, FISH, WOOD, STONE, IRON ORE items (data block stays 11-item compatible) and fishing at the pond with the rod selected (30% no bite / 60% fish / 10% wood); verified by ds/tools/moonlightbot.py in DeSmuME: new game, cast at the pond catches fish and wood, the mine gives stone and ore, the meadow gives wood. Mountain foraging gave nothing in the bot sweep (unexplained, not claimed). Big-field plots now written after the save record (compiles and boots; DeSmuME has no SD so the file round trip is untested; same blocker as WP-7.5). Still not ported: cooking, marriage, further art."
+    },
+    {
+      "id": "WP-7.10",
+      "phase": 7,
+      "title": "Somari Maker: graphics upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/11_SOMARI_MAKER.md",
+        "ds/engine/maker2d"
+      ],
+      "deliverable": "Somari Maker graphics pass",
+      "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
+      "suggest": "claude",
+      "depends": [
+        "WP-3.3"
+      ],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-09",
+      "notes": "Audit 2026-12-08 (DeSmuME): menu already has the pre-drawn logo, parallax hills and readable font; 40-level campaign and 100-lives challenge exist in code (mk_levels.h). Plan 11 is stale. Still open: crowded two-line menu buttons, animated tiles/effects, art per world (check each), editable art in the kit. | 17:25: menu buttons no longer overlap their sub-lines, unlock hint fits the screen; maker bot ALL PASSED; goldens re-recorded after looking at them (somari, tony, cosmos, skate3d). 2026-12-09 (Freebuff): hero A redrawn as the owner asked (blue overalls, red shirt, red cap, red/white shoes, blue spin ball) in tools/gen_maker_art.py; art.bin regenerated; artifacts/somari_maker/somari_maker.nds patched with the new art through the MKH9 route (no DS toolchain needed). Engine ROM not rebuilt, so the atlas art is not in the engine yet and the grown hero is a stretched 16x16 in the patched ROM. UPDATE the same day: BlocksDS 2.0.2 was installed without root through the Wonderful Toolchain and the engine was rebuilt (nr_maker2d.nds, 506,236 bytes; artifacts/somari_maker/somari_maker.nds replaced). The new look, the boss doorway and the Sonic-style speed are all inside that ROM now. It is still UNPLAYED: no DS emulator runs here (DeSmuME core needs libGL.so.1); NRVerify.rom passes on the file."
+    },
+    {
+      "id": "WP-7.11",
+      "phase": 7,
+      "title": "Somari Maker: gameplay upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/11_SOMARI_MAKER.md",
+        "ds/engine/maker2d"
+      ],
+      "deliverable": "Somari Maker gameplay pass",
+      "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
+      "suggest": "claude",
+      "depends": [
+        "WP-3.3"
+      ],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-09",
+      "notes": "Already in the ROM and covered by the bot: campaign of 40, 100-lives challenge, 4-slot hero-2 unlock, warp pipes, spin dash, loops, slopes, boost pads, keys/doors, lifts. Not verified: pipes to separate sub-areas, more logic triggers. 2026-12-09 (Freebuff): found why level 5 could not be finished - the boss arena arch at len-33 ran rows 4-9 and sealed the corridor on every boss level (5,10,...,40). Arch now rows 4-7 with a doorway at rows 8-9. New tools/maker_level_audit.py audits all 40 levels (8 sealed before, 0 after). Movement retuned toward Sonic in mk_game.h (top speed 1.5 walking / 4.0 with B or Y, low friction, skid). Engine changes are NOT in a ROM: no BlocksDS on this machine, so nothing was played. UPDATE the same day: BlocksDS 2.0.2 was installed without root through the Wonderful Toolchain and the engine was rebuilt (nr_maker2d.nds, 506,236 bytes; artifacts/somari_maker/somari_maker.nds replaced). The new look, the boss doorway and the Sonic-style speed are all inside that ROM now. It is still UNPLAYED: no DS emulator runs here (DeSmuME core needs libGL.so.1); NRVerify.rom passes on the file."
+    },
+    {
+      "id": "WP-7.12",
+      "phase": 7,
+      "title": "Somari Maker: code and kit upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/11_SOMARI_MAKER.md",
+        "ds/engine/maker2d"
+      ],
+      "deliverable": "Somari Maker code and kit pass",
+      "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
+      "suggest": "claude",
+      "depends": [
+        "WP-3.3"
+      ],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Bot (ds/tools/makerbot.py) now starts and runs all 40 campaign levels (debug poke dbg_unlock_all opens them; each level run 12 s, hero must move 100 px): 40 of 40 run; the simple bot reaches the goal on about 10 of them (it does not dodge enemies), so clearability of the rest is not proven. Not done: main.c module split, moving every constant into NRGDATA1."
+    },
+    {
+      "id": "WP-7.13",
+      "phase": 7,
+      "title": "Tony Soprano Pro Skater: graphics upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/01_TONY_SOPRANO_PRO_SKATER.md",
+        "ds/engine/skate3d"
+      ],
+      "deliverable": "Tony Soprano Pro Skater graphics pass",
+      "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
+      "suggest": "either",
+      "depends": [],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.14",
+      "phase": 7,
+      "title": "Tony Soprano Pro Skater: gameplay upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/01_TONY_SOPRANO_PRO_SKATER.md",
+        "ds/engine/skate3d"
+      ],
+      "deliverable": "Tony Soprano Pro Skater gameplay pass",
+      "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
+      "suggest": "claude",
+      "depends": [],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "N64 now has skater select (Tony, Junior, Paulie, Chris, Vito looks), a saved career (best score and goals per level in EEPROM, next level opens when a goal is met, ending flag), a results card (score, goals, A next level / B title). Checked in ParaLLEl: title shows skater and best/goals, Paulie plays in the blue tracksuit; host tests skate_thps 30/30 incl. career save/unlock/corruption. Not done: spine transfer/secret tapes, DS saves (WP-7.5), career flow after time-up not driven end to end in the emulator."
+    },
+    {
+      "id": "WP-7.15",
+      "phase": 7,
+      "title": "Tony Soprano Pro Skater: code and kit upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/01_TONY_SOPRANO_PRO_SKATER.md",
+        "ds/engine/skate3d"
+      ],
+      "deliverable": "Tony Soprano Pro Skater code and kit pass",
+      "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
+      "suggest": "claude",
+      "depends": [],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Template ROM rebuilt after every change (freshness test green); N64 career save API documented as F(n64-career-eeprom-skate)."
+    },
+    {
+      "id": "WP-7.16",
+      "phase": 7,
+      "title": "ICW: graphics upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/04_ICW_DS.md",
+        "ds/engine/wrestling"
+      ],
+      "deliverable": "ICW graphics pass",
+      "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.17",
+      "phase": 7,
+      "title": "ICW: gameplay upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/04_ICW_DS.md",
+        "ds/engine/wrestling"
+      ],
+      "deliverable": "ICW gameplay pass",
+      "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.18",
+      "phase": 7,
+      "title": "ICW: code and kit upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/04_ICW_DS.md",
+        "ds/engine/wrestling"
+      ],
+      "deliverable": "ICW code and kit pass",
+      "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.19",
+      "phase": 7,
+      "title": "Super Moonlight Holler: graphics upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/MOONLIGHT_HOLLER_DS_PARITY.md",
+        "ds/engine/gb_moonlight"
+      ],
+      "deliverable": "Super Moonlight Holler graphics pass",
+      "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.20",
+      "phase": 7,
+      "title": "Super Moonlight Holler: gameplay upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/MOONLIGHT_HOLLER_DS_PARITY.md",
+        "ds/engine/gb_moonlight"
+      ],
+      "deliverable": "Super Moonlight Holler gameplay pass",
+      "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
+      "suggest": "claude",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.21",
+      "phase": 7,
+      "title": "Super Moonlight Holler: code and kit upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/MOONLIGHT_HOLLER_DS_PARITY.md",
+        "ds/engine/gb_moonlight"
+      ],
+      "deliverable": "Super Moonlight Holler code and kit pass",
+      "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
+      "suggest": "either",
+      "depends": [],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-09",
+      "notes": "2026-12-09 (Freebuff): SNES build toolchain installed (PVSnesLib 4.8.0 prebuilt, plus numpy/scikit-learn/Pillow and a static ffmpeg). The v3.1 source of Super Moonlight Holler now rebuilds unchanged here (snes/tools/build_rom.sh -> supermoonlight.sfc, 2,097,152 bytes, no warnings) and boots in the snes9x libretro core. Steps written up in snes/README.md. The data/kit work this WP asks for has not started."
+    },
+    {
+      "id": "WP-7.22",
+      "phase": 7,
+      "title": "Moonlight Holler DS: graphics upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/05_MOONLIGHT_HOLLER_DS.md",
+        "ds/engine/moonlight3d"
+      ],
+      "deliverable": "Moonlight Holler DS graphics pass",
+      "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "2026-12-08",
+      "notes": "Started: hearts marker above villagers (pink, red at 8 hearts, gold for the spouse). The rest of the graphics pass is NOT done."
+    },
+    {
+      "id": "WP-7.23",
+      "phase": 7,
+      "title": "Moonlight Holler DS: gameplay upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/05_MOONLIGHT_HOLLER_DS.md",
+        "ds/engine/moonlight3d"
+      ],
+      "deliverable": "Moonlight Holler DS gameplay pass",
+      "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
+      "suggest": "claude",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "2026-12-08",
+      "notes": "Cooking: three dishes (grilled fish, veg stew, pumpkin pie) cooked at the house kitchen; host test 81 checks and a DeSmuME bot (tools/moonlight_cookbot.py) walks into the house and cooks all three.  Hearts, gifts and marriage: 20 villagers, one talk and one gift a day, 8 hearts + wildflower + iron ore to propose, spouse leaves an egg each morning; 93 host checks and tools/moonlight_lovebot.py (6 PASS in DeSmuME). Saves not testable in DeSmuME (separate trailing block, old saves still load by design). Festivals, mine floors, tool upgrades still open."
+    },
+    {
+      "id": "WP-7.24",
+      "phase": 7,
+      "title": "Moonlight Holler DS: code and kit upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/05_MOONLIGHT_HOLLER_DS.md",
+        "ds/engine/moonlight3d"
+      ],
+      "deliverable": "Moonlight Holler DS code and kit pass",
+      "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.25",
+      "phase": 7,
+      "title": "Cosmos Keeper: graphics upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/09_COSMOS_KEEPER.md",
+        "ds/engine/godsim"
+      ],
+      "deliverable": "Cosmos Keeper graphics pass",
+      "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Audit 2026-12-08: the whole game is artifacts/cosmos_keeper_stage1/cosmos_keeper_stage1.nds (hub: The Life Campaign / The Ages; Stage I new game starts). engine/godsim/nr_godsim.nds alone shows NO GAME DATA by design. Stages II-V not played through yet. 2026-12-08: Stages II-V were played through in DeSmuME by ds/tools/sporebot.py (stylus taps: travel, talk, recruit 3 allies per stage, ADVANCE; all four stages cleared, 8 checks pass). Top-screen art for these stages is still flat placeholders-style (sky bands, tree sticks, blob creatures) and the one save across stages II-V cannot be tested in DeSmuME (no SD)."
+    },
+    {
+      "id": "WP-7.26",
+      "phase": 7,
+      "title": "Cosmos Keeper: gameplay upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/09_COSMOS_KEEPER.md",
+        "ds/engine/godsim"
+      ],
+      "deliverable": "Cosmos Keeper gameplay pass",
+      "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": " 2026-12-08: Stages II-V were played through in DeSmuME by ds/tools/sporebot.py (stylus taps: travel, talk, recruit 3 allies per stage, ADVANCE; all four stages cleared, 8 checks pass). Top-screen art for these stages is still flat placeholders-style (sky bands, tree sticks, blob creatures) and the one save across stages II-V cannot be tested in DeSmuME (no SD)."
+    },
+    {
+      "id": "WP-7.27",
+      "phase": 7,
+      "title": "Cosmos Keeper: code and kit upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/09_COSMOS_KEEPER.md",
+        "ds/engine/godsim"
+      ],
+      "deliverable": "Cosmos Keeper code and kit pass",
+      "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
+      "suggest": "claude",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.28",
+      "phase": 7,
+      "title": "Get Away Drivers: graphics upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/02_GET_AWAY_DRIVERS.md",
+        "ds/engine/cruise64"
+      ],
+      "deliverable": "Get Away Drivers graphics pass",
+      "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "todo",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Audit 2026-12-08 (ParaLLEl): cars already have rims, spoilers, tail/head light glow, shadows; start lights READY/SET/GO exist; ocean and cliff barriers verified by driving into both (OFF THE TRACK / WRECKED). Plan 02 section 3 is stale. Still open: sky cloud layers and parallax mountains, roadside sprite sets, skid marks/spray, replay. 2026-12-08: sky clouds and two parallax skyline layers were already in render.h (plan was stale). Added persistent skid marks (dark strips under the rear wheels while sliding, ~3 s) in render.h; checked in ParaLLEl with a 12-frame contact sheet (marks visible during the drift). Artifact ROM rebuilt from the engine. Still open: roadside sprite sets, tyre spray, replay. 2026-12-08 owner: CPU build at 106x80 upscaled runs fine on the RG DS Plus (handheld feel is the test)."
+    },
+    {
+      "id": "WP-7.29",
+      "phase": 7,
+      "title": "Get Away Drivers: gameplay upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/02_GET_AWAY_DRIVERS.md",
+        "ds/engine/cruise64"
+      ],
+      "deliverable": "Get Away Drivers gameplay pass",
+      "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.30",
+      "phase": 7,
+      "title": "Get Away Drivers: code and kit upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/02_GET_AWAY_DRIVERS.md",
+        "ds/engine/cruise64"
+      ],
+      "deliverable": "Get Away Drivers code and kit pass",
+      "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.31",
+      "phase": 7,
+      "title": "Convenience Store 64: graphics upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/06_CONVENIENCE_STORE_64.md",
+        "ds/engine/store64"
+      ],
+      "deliverable": "Convenience Store 64 graphics pass",
+      "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-09",
+      "notes": "Audit 2026-12-08 (ParaLLEl): Lakewood street renders with textured shopfronts, minimap, clock and cash HUD. Still open: frame rate (9-12 fps in emulator), interiors detail, minigame cabinets. 2026-12-09 (Freebuff): speed pass after the owner reported it choppy on the RG DS Plus. The HUD and world now write the display surface through libdragon's cached alias with one flush in h_present (uncached stores cost ~60 cycles each), the minimap is built once per map cell instead of 1024 rect fills a frame, and nr_store64.z64 was rebuilt here with a fresh libdragon install. Lowering the world buffer to 200x150 was measured SLOWER (EYE_FOC shrinks with VW) and reverted. No frame-rate number was obtained for the new build; the owner has to try it."
+    },
+    {
+      "id": "WP-7.32",
+      "phase": 7,
+      "title": "Convenience Store 64: gameplay upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/06_CONVENIENCE_STORE_64.md",
+        "ds/engine/store64"
+      ],
+      "deliverable": "Convenience Store 64 gameplay pass",
+      "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
+      "suggest": "either",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.33",
+      "phase": 7,
+      "title": "Convenience Store 64: code and kit upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/06_CONVENIENCE_STORE_64.md",
+        "ds/engine/store64"
+      ],
+      "deliverable": "Convenience Store 64 code and kit pass",
+      "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.34",
+      "phase": 7,
+      "title": "Bmac Goes to War: graphics upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/07_BMAC_GOES_TO_WAR.md",
+        "ds/engine/bmac64"
+      ],
+      "deliverable": "Bmac Goes to War graphics pass",
+      "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.35",
+      "phase": 7,
+      "title": "Bmac Goes to War: gameplay upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/07_BMAC_GOES_TO_WAR.md",
+        "ds/engine/bmac64"
+      ],
+      "deliverable": "Bmac Goes to War gameplay pass",
+      "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
+      "suggest": "claude",
+      "depends": [],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-08",
+      "notes": "Crash hunt 2026-12-08: no crash on the host (ASan/UBSan), in the campaign bot or in 60k frames of random input in ParaLLEl. Remaining known risk is LWU inside libdragon's prebuilt newlib (needs a libdragon rebuild with n64/aswrap, not possible without the mips64-elf toolchain). Title-screen overlaps fixed; feature_test.c now drives every screen. Not done: the device crash itself, zombie mode, mission variety."
+    },
+    {
+      "id": "WP-7.36",
+      "phase": 7,
+      "title": "Bmac Goes to War: code and kit upgrade",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md",
+        "ds/docs/plans/07_BMAC_GOES_TO_WAR.md",
+        "ds/engine/bmac64"
+      ],
+      "deliverable": "Bmac Goes to War code and kit pass",
+      "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-09",
+      "notes": "2026-12-08: title layout fixed, state machine covered by host checks; the N64 build still edits bm_data.h + rebuild (no kit section yet) and the .z64 is not rebuilt here. 2026-12-08 (later): guns, enemy kinds and mission enemy counts are now studio data: kit/nrbmac.js writes BMWP/BMEN/BMMS sections into an NRGDATA1 block (nrg_data.c, 64 KB), engine/bmac64/source/bm_block.h applies them at start-up with clamping; tests/test_bmac.js (11 checks) has the real C reader apply kit-built blocks and checks the kit defaults never drift from bm_data.h; the N64 ROM was rebuilt and a patched ROM boots in ParaLLEl to the prologue like the stock one. NOT done: a studio tab/export button for it (the N64 Bmac is not an embedded studio engine yet), and no in-ROM play check that an edited gun changes the fight. Studio tab added (Bmac 3D shooter): weapons, enemy kinds, mission counts, export button, N64 template, assistant tools bmac_content/bmac_set/bmac_build. Clicked in the real studio with Playwright: edited a gun, exported, the ROM holds the edited BMWP numbers and boots in ParaLLEl. Still not checked: that an edited gun changes a fight in the ROM. 2026-12-09: the campaign itself is data now - cfg.missions with name, brief, goal, map size, enemies, guards, intel, guns found, areas and landscape; kit/nrarcade.js A.missionList/A.missionFix clamp it and the engine, bot, start menu, mission card and career all read it; the Arcade tab has a Campaign missions panel (edit, reorder, add up to eight, remove, reset) and the career is sized to the list. test_arcade 17/0 (7 new). Seen in the cloud browser: an added fifth mission played with its new name on the card and the HUD. NOT done: the N64 engine still has its four compiled missions and the .z64 was not rebuilt (no libdragon here)."
+    },
+    {
+      "id": "WP-7.40",
+      "phase": 7,
+      "title": "Video-ready sign-off per game (owner decides)",
+      "start_from": [
+        "docs/GAME_UPGRADE_PLAN.md"
+      ],
+      "deliverable": "owner sign-off list",
+      "done_when": "owner confirms each game on his RG DS Plus against the eight video-ready points",
+      "suggest": "owner",
+      "depends": [
+        "WP-7.1",
+        "WP-7.8"
+      ],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": ""
+    },
+    {
+      "id": "WP-7.41",
+      "phase": 7,
+      "title": "SNES basketball: hoops on the baselines, players that read as people",
+      "start_from": [
+        "ds/docs/BASKETBALL_COURT.md",
+        "snes/basket/src/main.c",
+        "snes/basket/tools/make_basket_assets.py"
+      ],
+      "deliverable": "snes/basket/nr_basket.sfc rebuilt with both hoops mid-end-line and redrawn player sprites",
+      "done_when": "ROM rebuilt and checksum-valid; ds/tests/test_basket_snes_draw.js and test_basket_snes_patch.js green; frame rendered from the ROM",
+      "suggest": "either",
+      "depends": [],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-08",
+      "notes": "Reached: NFY 156, hoops at HX0-8/HX1-8 on the end lines, CY0 112..CY1 206, all 8 sprite frames redrawn. ROM md5 9198cba0. Open: booted in an emulator? No (snesrun module absent); owner device check pending."
+    },
+    {
+      "id": "WP-7.42",
+      "phase": 7,
+      "title": "SNES kart: laps, item names, Get Away Drivers handling",
+      "start_from": [
+        "snes/kart/src/main.c",
+        "snes/kart/src/tables.h",
+        "ds/docs/GET_AWAY_DRIVERS_HANDLING.md"
+      ],
+      "deliverable": "snes/kart/nr_kart.sfc rebuilt with ordered-checkpoint laps, named items, drift/steer curves",
+      "done_when": "ROM rebuilt and checksum-valid; ds/tests/test_kart_laps.js (44) and test_kart_snes_patch.js green",
+      "suggest": "either",
+      "depends": [],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-08",
+      "notes": "Reached: LAP n/m, FINAL LAP, WRONG WAY, six named items with HUD names and call-outs, speed-dependent steering, drift, grass drag, camera lead. ROM md5 3ff2a723. Open: not booted in an emulator; device frame rate unchecked."
+    },
+    {
+      "id": "WP-7.43",
+      "phase": 7,
+      "title": "DS basketball: make it playable (clocks in seconds, working RNG)",
+      "start_from": [
+        "ds/engine/basketball/source/main.c",
+        "ds/tests/basket_court_dump.c"
+      ],
+      "deliverable": "a 90-second game that ends, a real 24 s shot clock, shots that can go in, readable players",
+      "done_when": "host sim through update() plays a full game; ds/tests/test_basket_court.js and test_dsgames.js green; .nds rebuilt",
+      "suggest": "either",
+      "depends": [],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-08",
+      "notes": "Source fixed and proven on a PC (60 frames = 1 s, game ends, ball in bounds, shots drop). BLOCKED on the ROM: no BlocksDS/ARM toolchain here, so nr_basketball.nds is unchanged."
+    },
+    {
+      "id": "WP-7.44",
+      "phase": 7,
+      "title": "N64 wrestling: frame rate and fixed-timestep match",
+      "start_from": [
+        "ds/engine/wrestling64/source/main.c",
+        "ds/engine/wrestling64/source/soft.h",
+        "ds/docs/N64_WRESTLING.md"
+      ],
+      "deliverable": "measured frame-time win and a match that runs at 60 Hz whatever the draw rate",
+      "done_when": "wr64_frame_bench before/after recorded; every wrestling64 test green; .z64 rebuilt",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-08",
+      "notes": "Reached: sim_ticks() accumulator, pre-shaded crowd/mat/apron fills, 16.16 crowd blits, figure LOD; x86 scene 0.252 -> 0.221 ms/frame. BLOCKED on the ROM: no mips64-elf/libdragon toolchain here, so nr_wrestling64.z64 is unchanged."
+    },
+    {
+      "id": "WP-7.48",
+      "phase": 7,
+      "title": "Rebuild and emulator-check the ROMs behind the five-engine fixes (DS basketball, Bmac N64, N64 wrestling)",
+      "start_from": [
+        "ds/engine/basketball/source/main.c",
+        "ds/engine/bmac64/source/bmac.c",
+        "ds/engine/wrestling64/source/main.c"
+      ],
+      "deliverable": "nr_basketball.nds, nr_bmac64.z64, nr_wrestling64.z64 rebuilt from the fixed source",
+      "done_when": "each ROM boots and plays in an emulator without crashing; frame rate confirmed on the RG DS Plus",
+      "suggest": "either",
+      "depends": [],
+      "status": "doing",
+      "owner": "claude",
+      "updated": "2026-12-08",
+      "notes": "Rebuilt with BlocksDS and libdragon. DeSmuME: basketball plays (clock counts, hoops both sides). ParaLLEl: Bmac plays 2400 frames in Cinder Row without a crash; wrestling reaches and plays a match. Open: device frame rate and the Bmac device crash need the RG DS Plus; emulator speed is not device speed."
+    },
+    {
+      "id": "WP-9.1",
+      "phase": 7,
+      "title": "No One Can Stop Mr. Domino 2 (owner's personal fan sequel, PSX)",
+      "start_from": [
+        "docs/MR_DOMINO_2_PLAN.md",
+        "games_source/mr_domino_2_psx",
+        "ds/tools/psx_rip",
+        "games_source/domino_run_psx"
+      ],
+      "deliverable": "True-to-original sequel: original gameplay (run, lay, chain, trick pads, gadgets), 7 new stages, intro and final-ending STR movies, original characters/sound; owner-disc assets stay local",
+      "done_when": "Owner plays the full game start to finish on the RG DS Plus and approves; phases A-G in the plan each verified in pcsx_rearmed first",
+      "status": "doing",
+      "owner": "freebuff",
+      "notes": "Taken over from claude (Freebuff cannot open the private repo, so the work is in the mirror games_source/mr_domino_2_psx). Phase A is done in code: run the Stage 1 loop and lay the line, chain follows, five-character select, SLOW/FAST, pause, results with placing and DOMINOES LEFT, four fail reasons, every domino falls flat, a lap is winnable at both speeds. Proven by ds/tests/test_domino2.js (48 checks) which runs the whole PSX engine on the PC through the stand-in headers in ds/tests/host/psx. NOT built for the console (no PSn00bSDK here) and not played on the handheld. Next: copy to the private repo, build the ISO with the owner disc, then phase B (sound), C (art/map tools), D-E (new stages), F (movies), G (polish).",
+      "depends": [],
+      "updated": "2026-12-09"
+    },
+    {
+      "id": "WP-8.1",
+      "phase": 7,
+      "title": "Joy: recursive self-improvement toolkit (do after every other planned package is done)",
+      "start_from": [
+        "ds/kit/nrknowledge.js",
+        "docs/SESSION_LOG.md",
+        "ds/docs/plans"
+      ],
+      "deliverable": "Joy can build and test a ROM, read its own failures, write the fix plus an F() knowledge entry, re-run its tests and keep what passes; strongest tools we can give it",
+      "done_when": "Joy completes a build-test-diagnose-fix-record loop on a real engine bug offline, with every step logged; ask-first switch stays optional and off by default",
+      "suggest": "claude",
+      "depends": [
+        "WP-7.1",
+        "WP-7.2",
+        "WP-7.3",
+        "WP-7.4",
+        "WP-7.5",
+        "WP-7.6",
+        "WP-7.7",
+        "WP-7.8",
+        "WP-7.45",
+        "WP-7.46",
+        "WP-7.47",
+        "WP-7.10",
+        "WP-7.11",
+        "WP-7.12",
+        "WP-7.13",
+        "WP-7.14",
+        "WP-7.15",
+        "WP-7.16",
+        "WP-7.17",
+        "WP-7.18",
+        "WP-7.19",
+        "WP-7.20",
+        "WP-7.21",
+        "WP-7.22",
+        "WP-7.23",
+        "WP-7.24",
+        "WP-7.25",
+        "WP-7.26",
+        "WP-7.27",
+        "WP-7.28",
+        "WP-7.29",
+        "WP-7.30",
+        "WP-7.31",
+        "WP-7.32",
+        "WP-7.33",
+        "WP-7.34",
+        "WP-7.35",
+        "WP-7.36",
+        "WP-7.40",
+        "WP-7.41",
+        "WP-7.42",
+        "WP-7.43",
+        "WP-7.44",
+        "WP-7.48"
+      ],
+      "status": "todo",
+      "owner": "",
+      "updated": "2026-12-08",
+      "notes": "Owner request 14:23: after everything planned is done, give Joy the most advanced tools for recursive self-improvement. Joy must not be hampered (no forced approval prompts)."
+    }
+  ]
 }

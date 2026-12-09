@@ -248,13 +248,37 @@ static void plat_draw(int attract)
             Q(a + f * 0.10f, y + 0.66f + step, a + f * 0.26f, y + 0.74f + step, 0.245f, 128, 78, 36); // rifle stock
             Q(a + f * 0.24f, y + 0.68f + step, a + f * 0.66f, y + 0.74f + step, 0.25f, 196, 148, 92);  // rifle barrel
             Q(a + f * 0.64f, y + 0.68f + step, a + f * 0.70f, y + 0.74f + step, 0.255f, 70, 46, 24);  // muzzle
-        } else {                                                  // Viper: green coil, yellow belly, cap
-            Q(a - 0.32f, y + step, a + 0.32f, y + 0.8f, 0.2f, 60, 170, 70);
-            Q(a - 0.18f, y + step, a + 0.18f, y + 0.45f, 0.21f, 240, 220, 110);
-            Q(a - 0.36f, y + 0.74f, a + 0.36f, y + 0.92f, 0.21f, 200, 40, 40);
-            Q(a + f * 0.3f, y + 0.74f, a + f * 0.5f, y + 0.8f, 0.21f, 200, 40, 40);
-            Q(a + f * 0.1f, y + 0.55f, a + f * 0.24f, y + 0.68f, 0.22f, 255, 255, 255);
-            Q(a + f * 0.16f, y + 0.57f, a + f * 0.24f, y + 0.65f, 0.23f, 20, 20, 20);
+        } else {                                                  // Viper: dark tracksuit with white stripes, white sneakers, big head
+            Q(a - 0.26f, y - 0.02f + step, a - 0.02f, y + 0.08f + step, 0.20f, 242, 242, 246);  // back sneaker
+            Q(a + 0.00f, y - 0.02f - step, a + 0.24f, y + 0.08f - step, 0.20f, 250, 250, 254);  // front sneaker
+            Q(a - 0.22f, y + 0.06f + step, a - 0.05f, y + 0.44f + step, 0.21f, 30, 32, 50);     // back leg
+            Q(a - 0.25f, y + 0.10f + step, a - 0.22f, y + 0.42f + step, 0.215f, 236, 236, 242); // back leg stripe
+            Q(a + 0.02f, y + 0.06f - step, a + 0.19f, y + 0.46f - step, 0.21f, 36, 38, 58);     // front leg
+            Q(a + 0.16f, y + 0.10f - step, a + 0.19f, y + 0.44f - step, 0.215f, 236, 236, 242); // front leg stripe
+            Q(a - 0.20f, y + 0.42f, a + 0.20f, y + 0.96f, 0.22f, 32, 34, 54);                   // jacket
+            Q(a - 0.02f, y + 0.46f, a + 0.02f, y + 0.93f, 0.225f, 76, 78, 100);                 // zip
+            Q(a - 0.11f, y + 0.92f, a + 0.11f, y + 0.99f, 0.226f, 232, 232, 240);               // collar
+            Q(a - 0.35f, y + 0.54f + step, a - 0.20f, y + 0.90f + step, 0.22f, 32, 34, 54);     // back arm
+            Q(a - 0.38f, y + 0.58f + step, a - 0.35f, y + 0.88f + step, 0.225f, 236, 236, 242); // sleeve stripe
+            Q(a - 0.37f, y + 0.44f + step, a - 0.27f, y + 0.56f + step, 0.226f, 150, 100, 70);  // back hand
+            Q(a + 0.20f, y + 0.60f - step, a + f * 0.40f, y + 0.74f - step, 0.23f, 36, 38, 58); // front arm, forward
+            Q(a + 0.24f, y + 0.72f - step, a + f * 0.40f, y + 0.75f - step, 0.235f, 236, 236, 242); // sleeve stripe
+            Q(a + f * 0.38f, y + 0.62f - step, a + f * 0.46f, y + 0.72f - step, 0.24f, 150, 100, 70); // front hand
+            Q(a - 0.19f, y + 0.92f, a + 0.19f, y + 1.34f, 0.24f, 152, 102, 72);                 // head
+            Q(a - 0.23f, y + 1.06f, a - 0.19f, y + 1.18f, 0.24f, 140, 94, 66);                  // left ear
+            Q(a + 0.19f, y + 1.06f, a + 0.23f, y + 1.18f, 0.24f, 140, 94, 66);                  // right ear
+            Q(a - 0.19f, y + 1.30f, a + 0.19f, y + 1.38f, 0.245f, 24, 22, 24);                  // short hair
+            Q(a - 0.19f, y + 1.20f, a - 0.15f, y + 1.30f, 0.245f, 24, 22, 24);                  // sideburn
+            Q(a + 0.15f, y + 1.20f, a + 0.19f, y + 1.30f, 0.245f, 24, 22, 24);                  // sideburn
+            Q(a - 0.14f, y + 1.24f, a - 0.03f, y + 1.26f, 0.25f, 30, 24, 20);                   // left brow
+            Q(a + 0.03f, y + 1.24f, a + 0.14f, y + 1.26f, 0.25f, 30, 24, 20);                   // right brow
+            Q(a - 0.13f, y + 1.12f, a - 0.03f, y + 1.20f, 0.25f, 246, 244, 240);                // left eye
+            Q(a + 0.03f, y + 1.12f, a + 0.13f, y + 1.20f, 0.25f, 246, 244, 240);                // right eye
+            Q(a - 0.10f, y + 1.13f, a - 0.05f, y + 1.19f, 0.255f, 26, 20, 16);                  // left pupil
+            Q(a + 0.05f, y + 1.13f, a + 0.10f, y + 1.19f, 0.255f, 26, 20, 16);                  // right pupil
+            Q(a - 0.03f, y + 1.04f, a + 0.03f, y + 1.10f, 0.25f, 132, 86, 60);                  // nose
+            Q(a - 0.08f, y + 0.99f, a + 0.08f, y + 1.02f, 0.255f, 120, 60, 56);                 // mouth
+            Q(a - 0.07f, y + 0.93f, a + 0.07f, y + 0.99f, 0.246f, 30, 24, 22);                  // goatee
         }
     }
     glEnd();

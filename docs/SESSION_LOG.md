@@ -1,3 +1,16 @@
+## 2026-12-09 (night, after the ROM pack question) — Freebuff — ICW ROM rebuilt and the pack updated
+Owner: "it should be in the nr rom folder within the GitHub". Right: `releases/NOTAREAL_ROMS.zip` -> `NR_ROMS/` already held
+`Nintendo_DS/icw_wrestling.nds` (2026-12-08) and the full ICW source under `NR_ROMS/Source/icw_wrestling_ds`, including the
+`rom/Makefile` the mirror lacks.
+Built ICW here: unpacked that tree to /tmp/icwbuild, copied the newer `house.c`, `theme.c` and `icw.h` from
+`ds/icw_source`, built `arm7` (BlocksDS) and then `rom`, which linked to `icw.nds` (1,837,444 bytes, header HOMEBREW,
+arm9 entry 0x2000800 as before) with no errors. No emulator, so it is unplayed.
+Updated `releases/NOTAREAL_ROMS.zip` in place: new `icw_wrestling.nds`, `tony_soprano_pro_skater.nds`,
+`somari_maker.nds` and `tony_soprano_pro_skater.z64`, the three newer ICW source files, and a rewritten `NR_ROMS/STATUS.md`
+that says what changed and that nothing was run. 866 entries, archive tests clean, 41,260,432 bytes.
+Also added the ICW ROM to the quick download (`downloads/Notareal_ROMs_2026-12-09.zip`, now 1,211,794 bytes, four ROMs)
+and to `ds/artifacts/icw_wrestling/icw_wrestling.nds`.
+Not checked: the rebuilt ICW ROM was never booted, so the Jabroni Hawk changes and the new pick-ups are unverified.
 ## 2026-12-09 (late night) — Freebuff — Somari Maker: all eight Mario Maker features
 Owner: "do all 8 then let me know what we can do after that to improve the look of the game".
 Built in engine/maker2d (mk_art.h, mk_game.h, main.c):

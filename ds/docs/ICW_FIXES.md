@@ -51,3 +51,12 @@ messages and the HUD word following it (`PICK-UPS`); the default is unchanged, f
 variant was compiled (`-fsyntax-only -DPICK_STYLE=1`, no errors) and the default engine and both campaign ROMs rebuilt and
 verified, so the ICW build only has to pull the engine with that define. Everything else the owner asked for (the 55+
 moves, the grind and vert fixes) is already in `skate3d.c`.
+
+## 6. The ICW ROM is rebuilt and shipped with the pack (2026-12-09)
+The full ICW source is inside `releases/NOTAREAL_ROMS.zip` under `NR_ROMS/Source/icw_wrestling_ds`, which has the
+Makefile the mirror lacks. The pack was unpacked, `rom/source/house.c`, `theme.c` and `icw.h` were replaced with the newer
+mirror versions, and the ROM was built here with BlocksDS:
+`make -C arm7` then `make -C rom BLOCKSDS=...` -> `icw.nds`, 1,837,444 bytes. The arm7 and the arm9 both linked with no
+errors and the header matches the previous build (`HOMEBREW`, entry 0x2000800).
+It is shipped as `NR_ROMS/Nintendo_DS/icw_wrestling.nds` in `releases/NOTAREAL_ROMS.zip` and as
+`ds/artifacts/icw_wrestling/icw_wrestling.nds`. Not run: there is no DS emulator on the build machine.

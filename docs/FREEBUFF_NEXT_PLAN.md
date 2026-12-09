@@ -59,7 +59,9 @@ Read `docs/COORDINATION.md` first. The protocol is: fetch and merge, claim the W
 
 Work these in order. Each item gives what to do, how to prove it, and the WP.
 
-### 2.1 Unblock N64 speed (Get Away Drivers, Convenience Store 64): WP-7.28, 7.29, 7.31
+### 2.1 N64 speed (Get Away Drivers, Convenience Store 64): WP-7.28, 7.29, 7.31
+**UPDATE 2026-12-08 21:31: the owner played Get Away Drivers (CPU build, 106x80 upscaled) on the RG DS Plus and says it runs fine. GAD speed is OK; stop optimising it. The RDP build crashes on the handheld, so skip it. Remaining speed question: Convenience Store 64 (ask the owner how it feels on the handheld).** The notes below are the older analysis.
+
 Measured facts, all from the ParaLLEl harness with the `CR_PROF` build:
 - Per game frame: render 72 ms at 160x120, mixer (`nrm_fill`) 40 ms, present plus vsync wait 57 ms, HUD 10 ms, physics 7.5 ms.
 - Dropping to 106x80 (`CR_DIV 3`) gave +20%. A mixer at 11 kHz gave only +3%, so it was reverted. Rewriting the edge setup gained nothing.

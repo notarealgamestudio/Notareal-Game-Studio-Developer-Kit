@@ -1,0 +1,578 @@
+{
+  "assets": [],
+  "collision": [],
+  "complexity": "custom",
+  "console": {
+    "dmg_fallback": true,
+    "target": "gbc"
+  },
+  "content": {
+    "dialogue": [],
+    "enemies": [],
+    "maps": [],
+    "sprites": []
+  },
+  "custom": true,
+  "dialogues": [],
+  "display_title": "CONVENIENCE STORE",
+  "extra": {},
+  "intro": {
+    "lines": []
+  },
+  "menu": {
+    "lines": []
+  },
+  "modules": [],
+  "music": {
+    "patterns": [],
+    "style": "cozy shop",
+    "tempo": 120
+  },
+  "objective": {
+    "count": 4
+  },
+  "objects": [],
+  "palettes": [],
+  "player": {
+    "health": 3
+  },
+  "probes_retired": [],
+  "requirements": [
+    {
+      "accept": [
+        {
+          "kind": "player_moves",
+          "look": "",
+          "within_s": 5
+        },
+        {
+          "kind": "visual",
+          "look": "Chunky top-down Indo-Fijian man with warm brown skin and short dark hair, yellow shirt, blue shorts and a white store apron while at work, outlined in dark brow",
+          "within_s": 5
+        }
+      ],
+      "behavior": "Walks freely around the shop and the town and presses A to talk to people, use shelves, the register and doors.",
+      "id": "austin",
+      "look": "Chunky top-down Indo-Fijian man with warm brown skin and short dark hair, yellow shirt, blue shorts and a white store apron while at work, outlined in dark brow",
+      "name": "Austin",
+      "role": "player",
+      "source": "planner"
+    },
+    {
+      "accept": [
+        {
+          "kind": "visual",
+          "look": "Top-down shop interior with a cream and mint checkered floor, yellow walls, a Washington State sign and a rainy evergreen window, an orange-topped teal counter",
+          "within_s": 5
+        }
+      ],
+      "behavior": "Austin stocks empty shelves, orders products, sets prices and rings up customers at the register to earn money for the business.",
+      "id": "convenience_store",
+      "look": "Top-down shop interior with a cream and mint checkered floor, yellow walls, a Washington State sign and a rainy evergreen window, an orange-topped teal counter ",
+      "name": "Austin's Convenience Store",
+      "role": "scene",
+      "source": "planner"
+    },
+    {
+      "accept": [
+        {
+          "kind": "visual",
+          "look": "Small shoppers in bright clothes, such as a girl in a pink floral dress holding a blue basket, browsing the aisles and queuing at the counter",
+          "within_s": 5
+        }
+      ],
+      "behavior": "Customers walk in, pick items off the shelves and wait at the register, paying when Austin serves them and leaving unhappy if left waiting too long.",
+      "id": "customers",
+      "look": "Small shoppers in bright clothes, such as a girl in a pink floral dress holding a blue basket, browsing the aisles and queuing at the counter",
+      "name": "Customers",
+      "role": "mechanic",
+      "source": "planner"
+    },
+    {
+      "accept": [
+        {
+          "kind": "enemy_on_screen",
+          "look": "",
+          "within_s": 5
+        },
+        {
+          "kind": "visual",
+          "look": "Sneaky figure in a black beanie, dark sunglasses, black hoodie and olive pants clutching a stolen red snack box",
+          "within_s": 5
+        }
+      ],
+      "behavior": "Grabs goods and heads for the door, and Austin catches him by walking into him before he escapes or loses that money.",
+      "id": "shoplifter",
+      "look": "Sneaky figure in a black beanie, dark sunglasses, black hoodie and olive pants clutching a stolen red snack box",
+      "name": "Shoplifter",
+      "role": "enemy",
+      "source": "planner"
+    },
+    {
+      "accept": [
+        {
+          "kind": "visual",
+          "look": "Top bar of dark teal panels with a green cash stack and yellow dollar amount, a burger with a yellow hunger bar, a lightning bolt with a cyan energy bar, and a",
+          "within_s": 5
+        }
+      ],
+      "behavior": "Money rises from sales and falls from orders and purchases, while hunger and energy drain over the day and are refilled by eating and resting.",
+      "id": "needs_money_hud",
+      "look": "Top bar of dark teal panels with a green cash stack and yellow dollar amount, a burger with a yellow hunger bar, a lightning bolt with a cyan energy bar, and a ",
+      "name": "Money, Hunger and Energy",
+      "role": "mechanic",
+      "source": "planner"
+    },
+    {
+      "accept": [
+        {
+          "kind": "visual",
+          "look": "Drizzly Pacific Northwest street with evergreen trees, a striped teal awning storefront, a blue GYM building, tan sidewalk, a grey road with a blue pickup truck",
+          "within_s": 5
+        }
+      ],
+      "behavior": "Austin explores the town freely after work, visiting restaurants to eat, shops to buy clothes, and places to hang out.",
+      "id": "town",
+      "look": "Drizzly Pacific Northwest street with evergreen trees, a striped teal awning storefront, a blue GYM building, tan sidewalk, a grey road with a blue pickup truck",
+      "name": "Washington Town",
+      "role": "scene",
+      "source": "planner"
+    },
+    {
+      "accept": [
+        {
+          "kind": "visual",
+          "look": "Chunky colourful NPCs on the sidewalk and park, a woman in a teal dress with a flower in her hair, a boy in a green cap, a bald man in a white tank top, some wi",
+          "within_s": 5
+        }
+      ],
+      "behavior": "Talking to townsfolk repeatedly and doing things together raises friendship, building Austin's social life and relationships.",
+      "id": "townsfolk_friends",
+      "look": "Chunky colourful NPCs on the sidewalk and park, a woman in a teal dress with a flower in her hair, a boy in a green cap, a bald man in a white tank top, some wi",
+      "name": "Townsfolk and Friends",
+      "role": "mechanic",
+      "source": "planner"
+    },
+    {
+      "accept": [],
+      "behavior": "Inside the gym Austin lifts weights, spending energy to build muscle and raise his fitness bar.",
+      "id": "gym",
+      "look": "",
+      "name": "Gym Workout",
+      "role": "mechanic",
+      "source": "planner"
+    },
+    {
+      "accept": [
+        {
+          "kind": "visual",
+          "look": "Teal-framed phone menu in the corner listing Text Steve, Last Daydream V, Gym and Explore Town with a blue highlight, and a cream text box with Steve's dark-hai",
+          "within_s": 5
+        }
+      ],
+      "behavior": "Opening the phone lets Austin text his friend Steve, who replies with a hint about what to do next to progress.",
+      "id": "phone_steve",
+      "look": "Teal-framed phone menu in the corner listing Text Steve, Last Daydream V, Gym and Explore Town with a blue highlight, and a cream text box with Steve's dark-hai",
+      "name": "Phone and Steve's Texts",
+      "role": "mechanic",
+      "source": "planner"
+    },
+    {
+      "accept": [],
+      "behavior": "A turn-based RPG mini game on the phone where a party chooses Fight, Item, Run or Skills across four areas, each ending in a boss battle.",
+      "id": "last_daydream_v",
+      "look": "",
+      "name": "Last Daydream V",
+      "role": "goal",
+      "source": "planner"
+    },
+    {
+      "accept": [],
+      "behavior": "'neighborhood' from the idea is part of play",
+      "id": "idea_neighborhood",
+      "look": "",
+      "name": "neighborhood",
+      "role": "item",
+      "source": "idea"
+    }
+  ],
+  "routes": [
+    {
+      "from": "sec_menu",
+      "id": "rt_start",
+      "inputs": [
+        {
+          "at": 0,
+          "button": "start",
+          "frames": 8
+        }
+      ],
+      "source": "template",
+      "to": "sec_town",
+      "transition": "tr_start",
+      "verified": null
+    },
+    {
+      "from": "sec_town",
+      "id": "rt_phone_gym",
+      "inputs": [
+        {
+          "at": 0,
+          "button": "select",
+          "frames": 4
+        },
+        {
+          "at": 12,
+          "button": "select",
+          "frames": 4
+        },
+        {
+          "at": 24,
+          "button": "b",
+          "frames": 4
+        }
+      ],
+      "source": "model",
+      "to": "sec_gym",
+      "transition": "tr_phone_gym",
+      "verified": null
+    },
+    {
+      "from": "sec_town",
+      "id": "rt_phone_dream",
+      "inputs": [
+        {
+          "at": 0,
+          "button": "select",
+          "frames": 4
+        },
+        {
+          "at": 12,
+          "button": "b",
+          "frames": 4
+        }
+      ],
+      "source": "model",
+      "to": "sec_daydream",
+      "transition": "tr_phone_dream",
+      "verified": null
+    },
+    {
+      "from": "sec_gym",
+      "id": "rt_gym_out",
+      "inputs": [
+        {
+          "at": 0,
+          "button": "b",
+          "frames": 4
+        }
+      ],
+      "source": "model",
+      "to": "sec_town",
+      "transition": "tr_gym_out",
+      "verified": null
+    },
+    {
+      "from": "sec_daydream",
+      "id": "rt_dream_out",
+      "inputs": [
+        {
+          "at": 0,
+          "button": "b",
+          "frames": 4
+        }
+      ],
+      "source": "model",
+      "to": "sec_town",
+      "transition": "tr_dream_out",
+      "verified": null
+    }
+  ],
+  "runtime": {
+    "components": {
+      "audio.cue": {},
+      "camera.follow": {},
+      "checkpoint": {},
+      "dialogue": {},
+      "door": {},
+      "enemy.patrol": {},
+      "flow.goal": {},
+      "flow.pause": {},
+      "hazard": {
+        "mode": 1,
+        "pit_y": 200
+      },
+      "hud.lives": {},
+      "hud.score": {},
+      "hud.timer": {},
+      "input.bindings": {},
+      "level": {},
+      "move.topdown": {
+        "max_x": 152,
+        "max_y": 136,
+        "min_x": 16,
+        "min_y": 24
+      },
+      "npc.wander": {},
+      "pickup": {}
+    },
+    "version": "rt-1.2.0"
+  },
+  "sections": [
+    {
+      "assets": [],
+      "files": [],
+      "id": "sec_intro",
+      "managed": true,
+      "name": "Intro",
+      "order": 0,
+      "probe_index": 0,
+      "type": "intro",
+      "uses": []
+    },
+    {
+      "assets": [],
+      "files": [],
+      "id": "sec_menu",
+      "managed": true,
+      "name": "Main menu",
+      "order": 1,
+      "probe_index": 1,
+      "type": "menu",
+      "uses": []
+    },
+    {
+      "assets": [
+        "town_tiles",
+        "austin_spr",
+        "girl_spr",
+        "shopper_spr",
+        "thief_spr",
+        "maya_spr",
+        "leo_spr",
+        "ray_spr"
+      ],
+      "files": [
+        "src/scenes/town.c"
+      ],
+      "id": "sec_town",
+      "managed": false,
+      "name": "Neighborhood Store and Town",
+      "order": 2,
+      "probe_index": 2,
+      "type": "scene",
+      "uses": [
+        "shared.player",
+        "shared.music",
+        "shared.style",
+        "shared.life",
+        "shared.runtime"
+      ]
+    },
+    {
+      "assets": [
+        "gym_tiles",
+        "austin_spr",
+        "lift_spr",
+        "ray_spr"
+      ],
+      "files": [
+        "src/scenes/gym.c"
+      ],
+      "id": "sec_gym",
+      "managed": false,
+      "name": "Gym",
+      "order": 3,
+      "probe_index": 3,
+      "type": "scene",
+      "uses": [
+        "shared.player",
+        "shared.music",
+        "shared.style",
+        "shared.life",
+        "shared.runtime"
+      ]
+    },
+    {
+      "assets": [
+        "dream_tiles",
+        "hero4_spr",
+        "boss_spr"
+      ],
+      "files": [
+        "src/scenes/daydream.c"
+      ],
+      "id": "sec_daydream",
+      "managed": false,
+      "name": "Last Daydream V",
+      "order": 4,
+      "probe_index": 4,
+      "type": "scene",
+      "uses": [
+        "shared.music",
+        "shared.style",
+        "shared.life",
+        "shared.runtime"
+      ]
+    }
+  ],
+  "shared": [
+    {
+      "files": [
+        "src/shared/player.c",
+        "src/shared/player.h"
+      ],
+      "id": "shared.player",
+      "kind": "player",
+      "name": "Austin"
+    },
+    {
+      "files": [
+        "src/shared/sound.c",
+        "src/shared/sound.h"
+      ],
+      "id": "shared.music",
+      "kind": "music",
+      "name": "Music and sound"
+    },
+    {
+      "files": [
+        "src/shared/style.c",
+        "src/shared/style.h"
+      ],
+      "id": "shared.style",
+      "kind": "style",
+      "name": "Palettes, figures and screen"
+    },
+    {
+      "files": [
+        "src/shared/life.c",
+        "src/shared/life.h"
+      ],
+      "id": "shared.life",
+      "kind": "rules",
+      "name": "Money, needs, friends and the HUD"
+    },
+    {
+      "files": [
+        "src/rt_params.c"
+      ],
+      "id": "shared.runtime",
+      "kind": "rules",
+      "name": "Runtime parameters"
+    },
+    {
+      "files": [
+        "src/main.c",
+        "src/content.h",
+        "src/scenes/scenes.h"
+      ],
+      "id": "shared.flow",
+      "kind": "rules",
+      "name": "Game flow and rules"
+    }
+  ],
+  "spec_version": 3,
+  "start": "sec_intro",
+  "style": {
+    "brief": "",
+    "colors": [],
+    "reference": ""
+  },
+  "tables": {},
+  "template": "rpg",
+  "title": "CONVENIENCE STO",
+  "transitions": [
+    {
+      "from": "sec_intro",
+      "id": "tr_intro",
+      "on": "timer",
+      "script": [],
+      "to": "sec_menu"
+    },
+    {
+      "from": "sec_menu",
+      "id": "tr_start",
+      "on": "start",
+      "script": [
+        {
+          "at": 0,
+          "button": "start",
+          "frames": 8
+        }
+      ],
+      "to": "sec_town"
+    },
+    {
+      "from": "sec_town",
+      "id": "tr_phone_gym",
+      "on": "phone_gym",
+      "script": [
+        {
+          "at": 0,
+          "button": "select",
+          "frames": 4
+        },
+        {
+          "at": 12,
+          "button": "select",
+          "frames": 4
+        },
+        {
+          "at": 24,
+          "button": "b",
+          "frames": 4
+        }
+      ],
+      "to": "sec_gym"
+    },
+    {
+      "from": "sec_town",
+      "id": "tr_phone_dream",
+      "on": "phone_daydream",
+      "script": [
+        {
+          "at": 0,
+          "button": "select",
+          "frames": 4
+        },
+        {
+          "at": 12,
+          "button": "b",
+          "frames": 4
+        }
+      ],
+      "to": "sec_daydream"
+    },
+    {
+      "from": "sec_gym",
+      "id": "tr_gym_out",
+      "on": "gym_exit",
+      "script": [
+        {
+          "at": 0,
+          "button": "b",
+          "frames": 4
+        }
+      ],
+      "to": "sec_town"
+    },
+    {
+      "from": "sec_daydream",
+      "id": "tr_dream_out",
+      "on": "phone_away",
+      "script": [
+        {
+          "at": 0,
+          "button": "b",
+          "frames": 4
+        }
+      ],
+      "to": "sec_town"
+    }
+  ],
+  "versions": {
+    "template": "2",
+    "validator": ""
+  }
+}

@@ -1,0 +1,263 @@
+{
+  "version": 1,
+  "start": "sec_intro",
+  "sections": [
+    {
+      "id": "sec_intro",
+      "type": "intro",
+      "name": "Intro",
+      "order": 0,
+      "probe_index": 0,
+      "managed": true
+    },
+    {
+      "id": "sec_menu",
+      "type": "menu",
+      "name": "Main menu",
+      "order": 1,
+      "probe_index": 1,
+      "managed": true
+    },
+    {
+      "id": "sec_town",
+      "type": "scene",
+      "name": "Neighborhood Store and Town",
+      "order": 2,
+      "probe_index": 2,
+      "files": [
+        "src/scenes/town.c"
+      ],
+      "assets": [
+        "town_tiles",
+        "austin_spr",
+        "girl_spr",
+        "shopper_spr",
+        "thief_spr",
+        "maya_spr",
+        "leo_spr",
+        "ray_spr"
+      ],
+      "uses": [
+        "shared.player",
+        "shared.music",
+        "shared.style",
+        "shared.life",
+        "shared.runtime"
+      ]
+    },
+    {
+      "id": "sec_gym",
+      "type": "scene",
+      "name": "Gym",
+      "order": 3,
+      "probe_index": 3,
+      "files": [
+        "src/scenes/gym.c"
+      ],
+      "assets": [
+        "gym_tiles",
+        "austin_spr",
+        "lift_spr",
+        "ray_spr"
+      ],
+      "uses": [
+        "shared.player",
+        "shared.music",
+        "shared.style",
+        "shared.life",
+        "shared.runtime"
+      ]
+    },
+    {
+      "id": "sec_daydream",
+      "type": "scene",
+      "name": "Last Daydream V",
+      "order": 4,
+      "probe_index": 4,
+      "files": [
+        "src/scenes/daydream.c"
+      ],
+      "assets": [
+        "dream_tiles",
+        "hero4_spr",
+        "boss_spr"
+      ],
+      "uses": [
+        "shared.music",
+        "shared.style",
+        "shared.life",
+        "shared.runtime"
+      ]
+    },
+    {
+      "id": "sec_world",
+      "type": "scene",
+      "name": "Lakewood Open World",
+      "order": 5,
+      "probe_index": 5,
+      "files": [
+        "src/lw/lw_world.c",
+        "src/lw/lw_actor.c",
+        "src/lw/lw_ui.c",
+        "src/lw/lw_story.c",
+        "src/lw/lw_far.c",
+        "src/lw/lw_splash.c"
+      ],
+      "assets": [
+        "gfx_city_a",
+        "gfx_sprites",
+        "gfx_ui",
+        "lw_maps",
+        "splash_tiles"
+      ],
+      "uses": [
+        "shared.music",
+        "shared.life"
+      ]
+    }
+  ],
+  "shared": [
+    {
+      "id": "shared.player",
+      "kind": "player",
+      "name": "Austin",
+      "files": [
+        "src/shared/player.c",
+        "src/shared/player.h"
+      ]
+    },
+    {
+      "id": "shared.music",
+      "kind": "music",
+      "name": "Music and sound",
+      "files": [
+        "src/shared/sound.c",
+        "src/shared/sound.h"
+      ]
+    },
+    {
+      "id": "shared.style",
+      "kind": "style",
+      "name": "Palettes, figures and screen",
+      "files": [
+        "src/shared/style.c",
+        "src/shared/style.h"
+      ]
+    },
+    {
+      "id": "shared.life",
+      "kind": "rules",
+      "name": "Money, needs, friends and the HUD",
+      "files": [
+        "src/shared/life.c",
+        "src/shared/life.h"
+      ]
+    },
+    {
+      "id": "shared.runtime",
+      "kind": "rules",
+      "name": "Runtime parameters",
+      "files": [
+        "src/rt_params.c"
+      ]
+    },
+    {
+      "id": "shared.flow",
+      "kind": "rules",
+      "name": "Game flow and rules",
+      "files": [
+        "src/main.c",
+        "src/content.h",
+        "src/scenes/scenes.h"
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "tr_intro",
+      "from": "sec_intro",
+      "on": "timer",
+      "to": "sec_menu"
+    },
+    {
+      "id": "tr_start",
+      "from": "sec_menu",
+      "on": "start",
+      "to": "sec_town",
+      "script": [
+        {
+          "button": "start",
+          "at": 0,
+          "frames": 8
+        }
+      ]
+    },
+    {
+      "id": "tr_phone_gym",
+      "from": "sec_town",
+      "on": "phone_gym",
+      "to": "sec_gym",
+      "script": [
+        {
+          "button": "select",
+          "at": 0,
+          "frames": 4
+        },
+        {
+          "button": "select",
+          "at": 12,
+          "frames": 4
+        },
+        {
+          "button": "b",
+          "at": 24,
+          "frames": 4
+        }
+      ]
+    },
+    {
+      "id": "tr_phone_dream",
+      "from": "sec_town",
+      "on": "phone_daydream",
+      "to": "sec_daydream",
+      "script": [
+        {
+          "button": "select",
+          "at": 0,
+          "frames": 4
+        },
+        {
+          "button": "b",
+          "at": 12,
+          "frames": 4
+        }
+      ]
+    },
+    {
+      "id": "tr_gym_out",
+      "from": "sec_gym",
+      "on": "gym_exit",
+      "to": "sec_town",
+      "script": [
+        {
+          "button": "b",
+          "at": 0,
+          "frames": 4
+        }
+      ]
+    },
+    {
+      "id": "tr_dream_out",
+      "from": "sec_daydream",
+      "on": "phone_away",
+      "to": "sec_town",
+      "script": [
+        {
+          "button": "b",
+          "at": 0,
+          "frames": 4
+        }
+      ]
+    }
+  ]
+}

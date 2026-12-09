@@ -1,0 +1,16 @@
+{
+  "requirements": {
+    "farmer": {"sprites": ["spr_tiles", "farm_spr_pal"], "tiles": [], "code": "player_update", "probe": "forge_px"},
+    "second_farmer": {"sprites": ["spr_tiles", "farm_spr_pal"], "tiles": [], "code": "buddy_update", "probe": "forge_px"},
+    "crop_fields": {"sprites": [], "tiles": ["farm_tiles", "farm_crop_tile", "farm_crop_attr"], "code": "harvest_at", "probe": "forge_objective"},
+    "guinea_pigs": {"sprites": ["spr_tiles"], "tiles": ["farm_tiles"], "code": "feed_pigs", "probe": "forge_health"},
+    "chickens": {"sprites": ["spr_tiles"], "tiles": [], "code": "feed_hens", "probe": ""},
+    "kentucky_farm": {"sprites": [], "tiles": ["farm_tiles", "farm_map", "farm_attr", "farm_bkg_day"], "code": "town_enter", "probe": "forge_section"},
+    "living_room": {"sprites": [], "tiles": ["farm_tiles", "farm_map", "farm_attr"], "code": "machine", "probe": "forge_section"},
+    "air_hockey": {"sprites": ["spr_tiles", "hockey_spr_pal"], "tiles": ["hockey_tiles", "hockey_map", "hockey_attr"], "code": "air_hockey_frame", "probe": "forge_kills"},
+    "dirt_road_brawler": {"sprites": ["spr_tiles", "brawl_fighter_pal"], "tiles": ["brawl_tiles", "brawl_map", "brawl_attr"], "code": "brawler_frame", "probe": "forge_kills"},
+    "farm_hud": {"sprites": ["spr_tiles"], "tiles": ["farm_tiles", "font_tiles"], "code": "hud_draw", "probe": ""},
+    "idea_moonlight": {"sprites": ["spr_tiles"], "tiles": ["farm_bkg_night"], "code": "set_light", "probe": ""},
+    "idea_holle": {"sprites": ["spr_tiles"], "tiles": [], "code": "feed_pigs", "probe": ""}
+  }
+}

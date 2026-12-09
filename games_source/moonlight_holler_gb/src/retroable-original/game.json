@@ -1,0 +1,558 @@
+{
+  "assets": [],
+  "collision": [
+    {
+      "rows": [
+        "######################",
+        "######################",
+        "...#......#..######.#.",
+        "..#######...#########.",
+        "..#...###.............",
+        "..#...###..##########.",
+        "..#...................",
+        "..#.....#.............",
+        "..#######.............",
+        ".########.............",
+        ".########.............",
+        ".########.............",
+        ".########.............",
+        ".###..................",
+        ".#......##............",
+        ".##.###..............."
+      ],
+      "section": "sec_town"
+    }
+  ],
+  "complexity": "custom",
+  "console": {
+    "dmg_fallback": true,
+    "target": "gbc"
+  },
+  "content": {
+    "dialogue": [],
+    "enemies": [],
+    "maps": [],
+    "sprites": []
+  },
+  "custom": true,
+  "dialogues": [],
+  "display_title": "Moonlight Holler",
+  "extra": {},
+  "intro": {
+    "lines": []
+  },
+  "menu": {
+    "lines": []
+  },
+  "modules": [],
+  "music": {
+    "patterns": [],
+    "style": "bluegrass",
+    "tempo": 140
+  },
+  "objective": {
+    "count": 20
+  },
+  "objects": [],
+  "palettes": [],
+  "player": {
+    "health": 5
+  },
+  "probes_retired": [],
+  "requirements": [
+    {
+      "accept": [
+        {
+          "kind": "player_moves",
+          "look": "",
+          "within_s": 5
+        },
+        {
+          "kind": "visual",
+          "look": "Small chunky farmer seen top-down in blue overalls, a pink shirt and a yellow straw hat, holding a blue watering can",
+          "within_s": 5
+        }
+      ],
+      "behavior": "Walks around the farm and house to plant, water, harvest and carry crops to the animals to feed them.",
+      "id": "farmer",
+      "look": "Small chunky farmer seen top-down in blue overalls, a pink shirt and a yellow straw hat, holding a blue watering can",
+      "name": "Farmer",
+      "role": "player",
+      "source": "planner"
+    },
+    {
+      "accept": [
+        {
+          "kind": "visual",
+          "look": "Matching farmer in blue overalls and a blue cap with a green shirt, holding a pitchfork",
+          "within_s": 5
+        }
+      ],
+      "behavior": "A second player can join at any time and share the same farm, crops and animals.",
+      "id": "second_farmer",
+      "look": "Matching farmer in blue overalls and a blue cap with a green shirt, holding a pitchfork",
+      "name": "Player 2 Farmer",
+      "role": "mechanic",
+      "source": "planner"
+    },
+    {
+      "accept": [
+        {
+          "kind": "visual",
+          "look": "Brown tilled plots in rows: green cucumbers with yellow flowers, red peppers, round green lettuce, tall yellow corn, and a big plot of golden timothy hay",
+          "within_s": 5
+        }
+      ],
+      "behavior": "Seeds planted in tilled soil grow over the days when watered and become cucumbers, peppers, lettuce, timothy hay or corn to harvest.",
+      "id": "crop_fields",
+      "look": "Brown tilled plots in rows: green cucumbers with yellow flowers, red peppers, round green lettuce, tall yellow corn, and a big plot of golden timothy hay",
+      "name": "Crop Fields",
+      "role": "item",
+      "source": "planner"
+    },
+    {
+      "accept": [
+        {
+          "kind": "visual",
+          "look": "Round fluffy guinea pigs in brown, white and orange wandering a yellow straw pen with a wooden hutch and a blue water bowl",
+          "within_s": 5
+        }
+      ],
+      "behavior": "Wander their pen and get hungry, and eating cucumbers, lettuce, peppers or hay keeps them happy and wheeking.",
+      "id": "guinea_pigs",
+      "look": "Round fluffy guinea pigs in brown, white and orange wandering a yellow straw pen with a wooden hutch and a blue water bowl",
+      "name": "Guinea Pigs",
+      "role": "goal",
+      "source": "planner"
+    },
+    {
+      "accept": [
+        {
+          "kind": "visual",
+          "look": "Small round white chickens with red combs pecking beside the corn",
+          "within_s": 5
+        }
+      ],
+      "behavior": "Get hungry over the day and are kept happy by feeding them harvested corn.",
+      "id": "chickens",
+      "look": "Small round white chickens with red combs pecking beside the corn",
+      "name": "Chickens",
+      "role": "goal",
+      "source": "planner"
+    },
+    {
+      "accept": [
+        {
+          "kind": "visual",
+          "look": "Bright green pastures with a red barn with white trim, hay bales, brown wooden fences, a dirt path, black crows perched on the fence, sunflowers, a blue sky, an",
+          "within_s": 5
+        }
+      ],
+      "behavior": "The farm in rural Kentucky where the fields, the animal pens and the farmhouse are connected for walking between them.",
+      "id": "kentucky_farm",
+      "look": "Bright green pastures with a red barn with white trim, hay bales, brown wooden fences, a dirt path, black crows perched on the fence, sunflowers, a blue sky, an",
+      "name": "Kentucky Farm",
+      "role": "scene",
+      "source": "planner"
+    },
+    {
+      "accept": [
+        {
+          "kind": "visual",
+          "look": "Cozy room with a wood plank floor, cream walls, green sofas on a green rug, a wood stove, plants, a glowing blue arcade cabinet labelled 'Dirt Road Brawler 2' a",
+          "within_s": 5
+        }
+      ],
+      "behavior": "A room in the farmhouse to relax in, where walking up to the arcade machine or the air hockey table starts its game.",
+      "id": "living_room",
+      "look": "Cozy room with a wood plank floor, cream walls, green sofas on a green rug, a wood stove, plants, a glowing blue arcade cabinet labelled 'Dirt Road Brawler 2' a",
+      "name": "Living Room",
+      "role": "scene",
+      "source": "planner"
+    },
+    {
+      "accept": [
+        {
+          "kind": "enemy_destroyed",
+          "look": "",
+          "within_s": 5
+        }
+      ],
+      "behavior": "A mini game on the air hockey table where players hit the puck with red mallets to score in the other goal, against the computer or player 2.",
+      "id": "air_hockey",
+      "look": "",
+      "name": "Air Hockey",
+      "role": "mechanic",
+      "source": "planner"
+    },
+    {
+      "accept": [
+        {
+          "kind": "world_scrolls",
+          "look": "",
+          "within_s": 5
+        }
+      ],
+      "behavior": "A side-scrolling 1v1 fighting game on the arcade machine where you pick one of 4 fighters and punch and kick to empty the rival's health bar.",
+      "id": "dirt_road_brawler",
+      "look": "",
+      "name": "Dirt Road Brawler 2",
+      "role": "mechanic",
+      "source": "planner"
+    },
+    {
+      "accept": [
+        {
+          "kind": "visual",
+          "look": "Light blue bar along the bottom showing a guinea pig face, red hearts, crop counts with cucumber, hay, pepper, lettuce and corn icons, a sun and 'Day 3 10:24 AM",
+          "within_s": 5
+        }
+      ],
+      "behavior": "Shows how happy the animals are, how much of each crop is harvested, and the day and time as the clock moves forward.",
+      "id": "farm_hud",
+      "look": "Light blue bar along the bottom showing a guinea pig face, red hearts, crop counts with cucumber, hay, pepper, lettuce and corn icons, a sun and 'Day 3 10:24 AM",
+      "name": "Farm Status Bar",
+      "role": "mechanic",
+      "source": "planner"
+    },
+    {
+      "accept": [],
+      "behavior": "'moonlight' from the idea is part of play",
+      "id": "idea_moonlight",
+      "look": "",
+      "name": "moonlight",
+      "role": "item",
+      "source": "idea"
+    },
+    {
+      "accept": [],
+      "behavior": "'holle' from the idea is part of play",
+      "id": "idea_holle",
+      "look": "",
+      "name": "holle",
+      "role": "item",
+      "source": "idea"
+    }
+  ],
+  "routes": [
+    {
+      "from": "sec_menu",
+      "id": "rt_start",
+      "inputs": [
+        {
+          "at": 0,
+          "button": "start",
+          "frames": 8
+        }
+      ],
+      "source": "template",
+      "to": "sec_town",
+      "transition": "tr_start",
+      "verified": null
+    },
+    {
+      "from": "sec_town",
+      "id": "rt_play_hockey",
+      "inputs": [
+        {
+          "at": 0,
+          "button": "down",
+          "frames": 72
+        },
+        {
+          "at": 76,
+          "button": "left",
+          "frames": 20
+        },
+        {
+          "at": 104,
+          "button": "a",
+          "frames": 8
+        }
+      ],
+      "source": "model",
+      "to": "sec_air_hockey",
+      "transition": "tr_play_hockey",
+      "verified": null
+    },
+    {
+      "from": "sec_town",
+      "id": "rt_play_brawler",
+      "inputs": [
+        {
+          "at": 0,
+          "button": "down",
+          "frames": 72
+        },
+        {
+          "at": 76,
+          "button": "left",
+          "frames": 60
+        },
+        {
+          "at": 142,
+          "button": "a",
+          "frames": 8
+        }
+      ],
+      "source": "model",
+      "to": "sec_brawler",
+      "transition": "tr_play_brawler",
+      "verified": null
+    }
+  ],
+  "runtime": {
+    "components": {
+      "level": {
+        "edge": 1,
+        "paint": 0
+      },
+      "move.topdown": {
+        "max_x": 144,
+        "max_y": 136,
+        "min_x": 8,
+        "min_y": 32,
+        "speed": 1
+      }
+    },
+    "version": "rt-1.2.0"
+  },
+  "sections": [
+    {
+      "assets": [],
+      "files": [],
+      "id": "sec_intro",
+      "managed": true,
+      "name": "Intro",
+      "order": 0,
+      "probe_index": 0,
+      "type": "intro",
+      "uses": []
+    },
+    {
+      "assets": [],
+      "files": [],
+      "id": "sec_menu",
+      "managed": true,
+      "name": "Main menu",
+      "order": 1,
+      "probe_index": 1,
+      "type": "menu",
+      "uses": []
+    },
+    {
+      "assets": [
+        "farm_tiles",
+        "farm_map",
+        "farm_attr",
+        "farm_crop_tile",
+        "farm_crop_attr",
+        "farm_solid_bits",
+        "farm_bkg_day",
+        "farm_bkg_night",
+        "farm_spr_pal",
+        "spr_tiles",
+        "font_tiles"
+      ],
+      "files": [
+        "src/scenes/town.c"
+      ],
+      "id": "sec_town",
+      "managed": false,
+      "name": "Kentucky Farm and Living Room",
+      "order": 2,
+      "probe_index": 2,
+      "type": "scene",
+      "uses": [
+        "shared.player",
+        "shared.music",
+        "shared.style"
+      ]
+    },
+    {
+      "assets": [
+        "hockey_tiles",
+        "hockey_map",
+        "hockey_attr",
+        "hockey_bkg_pal",
+        "hockey_spr_pal",
+        "spr_tiles",
+        "font_tiles"
+      ],
+      "files": [
+        "src/scenes/air_hockey.c"
+      ],
+      "id": "sec_air_hockey",
+      "managed": false,
+      "name": "Air Hockey",
+      "order": 3,
+      "probe_index": 3,
+      "type": "scene",
+      "uses": [
+        "shared.music",
+        "shared.style"
+      ]
+    },
+    {
+      "assets": [
+        "brawl_tiles",
+        "brawl_map",
+        "brawl_attr",
+        "brawl_bkg_pal",
+        "brawl_fighter_pal",
+        "brawl_spark_pal",
+        "spr_tiles",
+        "font_tiles"
+      ],
+      "files": [
+        "src/scenes/brawler.c"
+      ],
+      "id": "sec_brawler",
+      "managed": false,
+      "name": "Dirt Road Brawler 2",
+      "order": 4,
+      "probe_index": 4,
+      "type": "scene",
+      "uses": [
+        "shared.music",
+        "shared.style"
+      ]
+    }
+  ],
+  "shared": [
+    {
+      "files": [
+        "src/shared/player.c",
+        "src/shared/player.h"
+      ],
+      "id": "shared.player",
+      "kind": "player",
+      "name": "Farmer"
+    },
+    {
+      "files": [
+        "src/shared/sound.c",
+        "src/shared/sound.h"
+      ],
+      "id": "shared.music",
+      "kind": "music",
+      "name": "Music and sound"
+    },
+    {
+      "files": [
+        "src/shared/style.c",
+        "src/shared/style.h"
+      ],
+      "id": "shared.style",
+      "kind": "style",
+      "name": "Palettes and screen"
+    },
+    {
+      "files": [
+        "src/main.c",
+        "src/content.h",
+        "src/scenes/scenes.h",
+        "src/rt_params.c"
+      ],
+      "id": "shared.flow",
+      "kind": "rules",
+      "name": "Game flow and rules"
+    }
+  ],
+  "spec_version": 3,
+  "start": "sec_intro",
+  "style": {
+    "brief": "",
+    "colors": [],
+    "reference": ""
+  },
+  "tables": {},
+  "template": "rpg",
+  "title": "MOONLIGHT HOLLE",
+  "transitions": [
+    {
+      "from": "sec_intro",
+      "id": "tr_intro",
+      "on": "timer",
+      "script": [],
+      "to": "sec_menu"
+    },
+    {
+      "from": "sec_menu",
+      "id": "tr_start",
+      "on": "start",
+      "script": [
+        {
+          "at": 0,
+          "button": "start",
+          "frames": 8
+        }
+      ],
+      "to": "sec_town"
+    },
+    {
+      "from": "sec_town",
+      "id": "tr_play_hockey",
+      "on": "interact",
+      "script": [
+        {
+          "at": 0,
+          "button": "down",
+          "frames": 72
+        },
+        {
+          "at": 76,
+          "button": "left",
+          "frames": 20
+        },
+        {
+          "at": 104,
+          "button": "a",
+          "frames": 8
+        }
+      ],
+      "to": "sec_air_hockey"
+    },
+    {
+      "from": "sec_town",
+      "id": "tr_play_brawler",
+      "on": "interact",
+      "script": [
+        {
+          "at": 0,
+          "button": "down",
+          "frames": 72
+        },
+        {
+          "at": 76,
+          "button": "left",
+          "frames": 60
+        },
+        {
+          "at": 142,
+          "button": "a",
+          "frames": 8
+        }
+      ],
+      "to": "sec_brawler"
+    },
+    {
+      "from": "sec_air_hockey",
+      "id": "tr_hockey_done",
+      "on": "win",
+      "script": [],
+      "to": "sec_town"
+    },
+    {
+      "from": "sec_brawler",
+      "id": "tr_brawler_done",
+      "on": "win",
+      "script": [],
+      "to": "sec_town"
+    }
+  ],
+  "versions": {
+    "template": "2",
+    "validator": ""
+  }
+}

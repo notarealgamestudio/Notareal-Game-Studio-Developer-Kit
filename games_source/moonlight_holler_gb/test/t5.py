@@ -1,0 +1,7 @@
+exec(open('brawl_run.py').read())
+def ph(): return mem(SYM['_br_phase']), mem(SYM['_br_frame'])
+tick(80)
+a=ph(); tick(60); print("title", a, ph())
+tap("a"); tick(20); a=ph(); tick(60); print("select", a, ph())
+tap("a"); tick(10); a=ph(); tick(60); print("vs", a, ph())
+tick(200); a=ph(); tick(60); print("fight", a, ph())

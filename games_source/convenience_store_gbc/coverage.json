@@ -1,0 +1,15 @@
+{
+  "requirements": {
+    "austin": {"sprites": ["austin_spr", "walk_spr", "lift_spr"], "tiles": [], "code": "player_update", "probe": "forge_px"},
+    "convenience_store": {"sprites": [], "tiles": ["bg_tiles", "town_map", "town_attr"], "code": "use_things", "probe": "forge_section"},
+    "customers": {"sprites": ["girl_spr", "shopper_spr", "icon_tiles"], "tiles": [], "code": "shopper_update", "probe": "forge_interact"},
+    "shoplifter": {"sprites": ["thief_spr"], "tiles": [], "code": "thief_update", "probe": "forge_enemies"},
+    "needs_money_hud": {"sprites": [], "tiles": ["bg_tiles", "town_map"], "code": "life_tick", "probe": ""},
+    "town": {"sprites": [], "tiles": ["bg_tiles", "town_map", "anim_b_tiles"], "code": "town_frame", "probe": "forge_section"},
+    "townsfolk_friends": {"sprites": ["maya_spr", "leo_spr", "ray_spr", "icon_tiles"], "tiles": [], "code": "life_talk", "probe": "forge_objective"},
+    "gym": {"sprites": ["lift_spr", "ray_spr"], "tiles": ["gym_map", "gym_attr"], "code": "work_out", "probe": "forge_section"},
+    "phone_steve": {"sprites": [], "tiles": ["bg_tiles", "town_map"], "code": "steve_says", "probe": ""},
+    "last_daydream_v": {"sprites": ["hero4_spr", "slime_spr", "boss_spr", "golem_spr", "wyrm_spr", "king_spr"], "tiles": ["dream_map", "dream_attr"], "code": "choose", "probe": "forge_kills"},
+    "idea_neighborhood": {"sprites": ["maya_spr", "leo_spr", "ray_spr"], "tiles": ["town_map"], "code": "life_rep", "probe": ""}
+  }
+}

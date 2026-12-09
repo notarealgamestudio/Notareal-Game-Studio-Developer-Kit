@@ -1,0 +1,7 @@
+exec(open('t12.py').read().split("tick(90)\ntrain(0)")[0])
+tick(90); train(0)
+seq([(["down"],3),(["down","right"],3),(["right"],2),(["right","a"],3)]); tick(16); shot("fb1")
+print([mem(SYM['_pj']+k) for k in range(10)])
+tick(60)
+seq([(["down"],3),(["right"],3),(["down"],3),(["right"],2),(["right","a"],3)]); tick(4); shot("sup0"); tick(30); shot("sup1")
+import os; os._exit(0)

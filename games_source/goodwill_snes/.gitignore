@@ -1,0 +1,7 @@
+build/
+*.obj
+*.ps
+*.sym
+*.sfc
+linkfile
+src/*.asm.bak

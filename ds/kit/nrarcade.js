@@ -692,6 +692,31 @@
         { name: 'Company Store', brief: 'Recover the black file from the fortified market.', goal: 'intel', size: 22, enemies: 13, intel: 1, guards: 2, find: ['rifle', 'br'], areas: ['Boarded storefronts', 'Militia line', 'Fortified market', 'Rooftop'], land: 'fortress' },
         { name: 'Fort Kane', brief: 'Take the freeway fort. Kill Kane.', goal: 'extract', size: 24, enemies: 15, intel: 0, guards: 2, find: ['sniper', 'rocket'], areas: ['Burnt overpass', 'Fort Kane', 'Motor yard', 'Helipad'], land: 'mixed' }
     ];
+    /* ---- the campaign a project plays: the four written missions above, or the project's own list.
+     * A mission is data: its name, brief, goal, map size, enemy and guard counts, the intel, the guns lying in the
+     * opening area, the named areas announced as you push in, and the landscape it leans on. A project that carries
+     * cfg.missions replaces the list (the Arcade tab's Missions panel edits it, add and remove included), and every
+     * field is clamped, so bad project data cannot make a mission that cannot be finished. */
+    A.MISSIONS_MAX = 8;
+    A.MISSION_GOALS = ['extract', 'kill', 'intel'];
+    A.MISSION_LANDS = ['mixed', 'houses', 'datacenter', 'fortress'];
+    A.missionFix = (m, i) => {
+        const d = A.MISSIONS[Math.abs(i || 0) % A.MISSIONS.length] || A.MISSIONS[0], src = (m && typeof m === 'object') ? m : {};
+        const num = (v, lo, hi, fb) => { const n = Math.round(+v); return isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fb; };
+        const text = (v, fb, k) => String(v == null ? fb : v).replace(/\s+/g, ' ').trim().slice(0, k) || fb;
+        const areas = (Array.isArray(src.areas) ? src.areas : d.areas).map((a, j) => text(a, d.areas[j] || ('Area ' + (j + 1)), 22)).filter(Boolean).slice(0, 8);
+        const goal = A.MISSION_GOALS.indexOf(src.goal) >= 0 ? src.goal : d.goal || 'extract';
+        return {
+            name: text(src.name, d.name, 20), brief: text(src.brief, d.brief, 90), goal: goal,
+            /* the goal that needs the intel always has an intel pickup, or the mission could never finish */
+            size: num(src.size, 12, 40, d.size), enemies: num(src.enemies, 0, 40, d.enemies), guards: num(src.guards, 0, 8, d.guards || 0),
+            intel: goal === 'intel' ? 1 : (src.intel != null ? (src.intel ? 1 : 0) : (d.intel ? 1 : 0)),
+            find: (Array.isArray(src.find) ? src.find : (d.find || [])).filter(id => A.WEAPONS.some(w => w.id === id)).slice(0, 3),
+            areas: areas.length ? areas : (d.areas || []).slice(), land: A.MISSION_LANDS.indexOf(src.land) >= 0 ? src.land : d.land || 'mixed'
+        };
+    };
+    A.missionList = C => (Array.isArray(C && C.missions) && C.missions.length)
+        ? C.missions.slice(0, A.MISSIONS_MAX).map(A.missionFix) : A.MISSIONS;
     /* ---------------------------------------------------------------- career: saved progress, unlocks and a medal per mission */
     /* Clearing a mission earns bronze; clearing it above the silver / gold score earns the better medal. The career
      * is kept per project in the browser's localStorage (the studio and the desktop window share it) and falls back
@@ -712,12 +737,12 @@
     A.careerKey = C => 'nrarcade.career.' + String((C && (C.careerKey || C.title)) || 'military').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
     const CAREER_MEM = {};
     A.careerLoad = C => {
-        const k = A.careerKey(C), st = A.careerStorage(); let raw = null;
+        const k = A.careerKey(C), st = A.careerStorage(), n = A.missionList(C).length; let raw = null;
         try { raw = st ? st.getItem(k) : CAREER_MEM[k]; } catch (e) {}
-        try { return A.careerFix(raw ? JSON.parse(raw) : null); } catch (e) { return A.careerFix(null); }
+        try { return A.careerFix(raw ? JSON.parse(raw) : null, n); } catch (e) { return A.careerFix(null, n); }
     };
     A.careerStore = (C, c) => {
-        const k = A.careerKey(C), raw = JSON.stringify(A.careerFix(c)); CAREER_MEM[k] = raw;
+        const k = A.careerKey(C), raw = JSON.stringify(A.careerFix(c, A.missionList(C).length)); CAREER_MEM[k] = raw;
         const st = A.careerStorage(); if (st) try { st.setItem(k, raw); } catch (e) {}
         return c;
     };
@@ -865,7 +890,7 @@
         const N = M.length, open = (x, y) => x > 0 && y > 0 && x < N - 1 && y < N - 1 && M[y][x] === 0;
         const cellOf = p => ({ x: clamp(Math.floor(p.x), 1, N - 2), y: clamp(Math.floor(p.y), 1, N - 2) });
         const pdist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-        const m = A.MISSIONS[s.mission || 0] || A.MISSIONS[0], alive = s.en.filter(e => e.hp > 0);
+        const MI = A.missionList(g.C), m = MI[s.mission || 0] || MI[0], alive = s.en.filter(e => e.hp > 0);
         /* conservative line of sight: fine steps and a shoulder either side, so the bot never shoots a corner */
         const los = (a, b) => { const d = pdist(a, b); if (d < .25) return true; const ux = (b.x - a.x) / d, uy = (b.y - a.y) / d;
             for (let t = .2; t < d - .1; t += .05) for (const o of [-.18, 0, .18]) if (!open(Math.floor(a.x + ux * t - uy * o), Math.floor(a.y + uy * t + ux * o))) return false;
@@ -942,6 +967,7 @@
         const C = Object.assign({}, A.DEFAULTS.military, cfg), r = rng(o.seed || 1), Z = C.mode === 'zombies';
         /* the career this run reads and writes: off unless the project turns it on, and never in zombie mode */
         const CAREER = (C.careerMode && !Z) ? A.careerLoad(C) : null;
+        const MIS = A.missionList(C);   /* the campaign this run plays: the defaults, or the project's own missions */
         /* the strike list the game actually uses: A.MELEE with whatever the project changed in the Arcade tab */
         const MOVES = {};
         for (const id of Object.keys(A.MELEE)) MOVES[id] = Object.assign({}, A.MELEE[id], (C.melee && C.melee[id]) || {});
@@ -963,7 +989,7 @@
         const hasPerk = id => PERKS.indexOf(id) >= 0;
         const CA = A.militaryCast(C);   /* Bmac, the squad and the enemy commander from the Characters tab */
         const L = A.landscape(C.landscape || {});   /* what is left of Northern California, styled in the Arcade tab */
-        let mi = Math.min(C.mission || 0, A.MISSIONS.length - 1), N, M, s;
+        let mi = Math.min(C.mission || 0, MIS.length - 1), N, M, s;
         const wallAt = (x, y) => { const row = M[Math.floor(y)]; return !row || row[Math.floor(x)] !== 0; };
         const cast = a => { let d = 0, dx = Math.cos(a), dy = Math.sin(a); while (d < 26) { d += .05; if (wallAt(s.x + dx * d, s.y + dy * d)) return d; } return 26; };
         /* exact circle-vs-cell test: every wall cell near the point is checked, so corners cannot clip the camera.
@@ -996,12 +1022,12 @@
         let reach = null; const flood = (sx, sy) => { const seen = new Set([sx + ',' + sy]), q = [[sx, sy]]; while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx > 0 && ny > 0 && nx < N - 1 && ny < N - 1 && M[ny][nx] === 0 && !seen.has(nx + ',' + ny)) { seen.add(nx + ',' + ny); q.push([nx, ny]); } } } return seen; };
         const spawnPoint = (minD) => { let x, y, n = 0; do { x = 2 + r() * (N - 4); y = 2 + r() * (N - 4); n++; } while ((wallAt(x, y) || !reach.has(Math.floor(x) + ',' + Math.floor(y)) || dist(x, y, s ? s.x : 1.5, s ? s.y : 1.5) < minD) && n < 400); return [x, y]; };
         /* which named area of the mission a point is in: the map is a run from the insertion point to the objective */
-        const areaOf = (x, y) => { const list = Z ? [] : (A.MISSIONS[mi].areas || []); if (!list.length) return 0; const t = clamp(((x - 1) + (y - 1)) / (2 * (N - 3)), 0, .999); return Math.min(list.length - 1, Math.floor(t * list.length)); };
+        const areaOf = (x, y) => { const list = Z ? [] : (MIS[mi].areas || []); if (!list.length) return 0; const t = clamp(((x - 1) + (y - 1)) / (2 * (N - 3)), 0, .999); return Math.min(list.length - 1, Math.floor(t * list.length)); };
         /* a free spot close to the insertion point: the first weapon and the baton guards stay in the opening area,
          * so the unarmed fight is a short doorway scrap instead of a walk across the map */
         const nearStart = (d) => { const sx = Z ? N / 2 + .5 : 1.5, sy = sx; for (let rr = d; rr < d + 4; rr += .45) for (let a = 0; a < 16; a++) { const x = sx + Math.cos(a * Math.PI / 8) * rr, y = sy + Math.sin(a * Math.PI / 8) * rr; if (!free(x, y) || !reach.has(Math.floor(x) + ',' + Math.floor(y))) continue; if (!Z && rr < 4 && areaOf(x, y) !== 0) continue; return [x, y]; } return spawnPoint(d); };
         const build = (fresh) => {
-            const m = A.MISSIONS[mi]; N = Z ? 20 : m.size; M = []; for (let y = 0; y < N; y++) { M.push([]); for (let x = 0; x < N; x++) M[y].push(x === 0 || y === 0 || x === N - 1 || y === N - 1 ? 1 : 0); }
+            const m = MIS[mi]; N = Z ? 20 : m.size; M = []; for (let y = 0; y < N; y++) { M.push([]); for (let x = 0; x < N; x++) M[y].push(x === 0 || y === 0 || x === N - 1 || y === N - 1 ? 1 : 0); }
             const blocks = Z ? 18 : N; for (let i = 0; i < blocks; i++) { const x = 3 + Math.floor(r() * (N - 6)), y = 3 + Math.floor(r() * (N - 6)), w = 1 + Math.floor(r() * 3), h = 1 + Math.floor(r() * 3); if (Math.abs(x - N / 2) < 3 && Math.abs(y - N / 2) < 3 && Z) continue; if (x < 4 && y < 4) continue; for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) if (xx < N - 2 && yy < N - 2) M[yy][xx] = 1; }
             { const sx0 = Z ? Math.floor(N / 2) : 1, sy0 = sx0; M[sy0][sx0] = 0; reach = flood(sx0, sy0); const need = Z ? [] : [[N - 3, N - 3]].concat(m.intel ? [[N - 4, 2]] : []); need.forEach(([x, y]) => { M[y][x] = 0; M[y - 1][x] = 0; M[y][x - 1] = 0; }); reach = flood(sx0, sy0); for (const [x, y] of need) { let cx = x, cy = y, guard = 0; while (!reach.has(cx + ',' + cy) && guard++ < 80) { if (cx > sx0) cx--; else if (cx < sx0) cx++; else if (cy > sy0) cy--; else cy++; M[cy][cx] = 0; } } reach = flood(sx0, sy0); }
             const keep = s && !fresh ? { score: s.score, hp: s.hp, w: s.w, guns: s.guns, kills: s.kills, shieldMax: s.shieldMax } : null;
@@ -1032,7 +1058,7 @@
             if (!Z) s.total = m.enemies + (m.guards || 0);
             /* the first weapon is right there in the opening area; the rest are further into the mission */
             if (!Z) (m.find || []).forEach((id, i) => { const W2 = WMERGED[id]; if (!W2) return; const [x, y] = i === 0 ? nearStart(1.6) : nearStart(3.4 + i * 1.4); s.pickups.push({ id: id, x: x, y: y, name: W2.name }); });
-            if (!Z && mi === A.MISSIONS.length - 1 && CA.boss) { let bx = s.exit.x - 1, by = s.exit.y - 1; if (!free(bx, by)) { const q = spawnPoint(4); bx = q[0]; by = q[1]; } s.en.push({ x: bx, y: by, hp: 26, max: 26, cd: 30, type: 'boss', name: CA.boss.name, look: CA.boss }); }
+            if (!Z && mi === MIS.length - 1 && CA.boss) { let bx = s.exit.x - 1, by = s.exit.y - 1; if (!free(bx, by)) { const q = spawnPoint(4); bx = q[0]; by = q[1]; } s.en.push({ x: bx, y: by, hp: 26, max: 26, cd: 30, type: 'boss', name: CA.boss.name, look: CA.boss }); }
             W3 = null;
         };
         build();
@@ -1312,7 +1338,7 @@
             g.fillStyle = 'rgba(220,208,180,.16)'; g.fillRect(10, 38, W - 20, 1);
             if (s.tab === 0) {
                 /* the mission card: what this run is, and how it stands */
-                const m = A.MISSIONS[mi];
+                const m = MIS[mi];
                 fillText(g, 'MISSION ' + (mi + 1) + ': ' + m.name.toUpperCase(), W / 2, 57, '#e8d9a8', 9, 'center');
                 const ly = menuWrap(g, m.brief, 30, 76, W - 60, 8, '#fff');
                 const goal = m.goal === 'kill' ? 'ELIMINATE THE GARRISON' : m.goal === 'intel' ? 'RECOVER THE INTEL, THEN EXTRACT' : 'REACH THE EXTRACTION POINT';
@@ -1365,10 +1391,10 @@
         /* the career list shared by the boot select screen and the start-menu career tab */
         const careerList = (g, x, y, sel, step) => {
             const car = s.career || A.careerBlank();
-            for (let i = 0; i < A.MISSIONS.length; i++) {
+            for (let i = 0; i < MIS.length; i++) {
                 const open = A.careerUnlocked(car, i), m = car.medals[i] || 0, on = i === sel;
                 if (on) { g.fillStyle = 'rgba(255,210,74,.13)'; g.fillRect(x - 4, y + i * step - 8, W - 2 * x + 8, step - 1); }
-                fillText(g, (on ? '>' : ' ') + ' ' + (i + 1) + '  ' + A.MISSIONS[i].name.toUpperCase(), x, y + i * step, open ? (on ? '#ffe9a8' : '#e8e0c4') : 'rgba(150,146,132,.6)', 8);
+                fillText(g, (on ? '>' : ' ') + ' ' + (i + 1) + '  ' + MIS[i].name.toUpperCase(), x, y + i * step, open ? (on ? '#ffe9a8' : '#e8e0c4') : 'rgba(150,146,132,.6)', 8);
                 if (open) {
                     fillText(g, m ? A.CAREER_MEDALS[m] : '-', W - x - 70, y + i * step, m === 3 ? '#ffd24a' : m === 2 ? '#cfdce6' : m === 1 ? '#c89a6a' : 'rgba(160,156,140,.7)', 7, 'right');
                     fillText(g, String(car.best[i] || 0), W - x, y + i * step, 'rgba(200,196,178,.8)', 7, 'right');
@@ -1383,7 +1409,7 @@
             const car = s.career || A.careerBlank(), sel = s.pick ? s.pick.i : 0;
             fillText(g, 'MEDAL', W - 88, 52, 'rgba(180,176,160,.7)', 6, 'right'); fillText(g, 'BEST', W - 20, 52, 'rgba(180,176,160,.7)', 6, 'right');
             careerList(g, 20, 68, sel, 24);
-            const m = A.MISSIONS[sel], open = A.careerUnlocked(car, sel);
+            const m = MIS[sel], open = A.careerUnlocked(car, sel);
             g.fillStyle = 'rgba(255,255,255,.04)'; g.fillRect(12, 168, W - 24, 50);
             if (open) {
                 fillText(g, m.name.toUpperCase(), 20, 181, '#e8d9a8', 8);
@@ -1421,8 +1447,8 @@
             if (goal) { const dd = diff(Math.atan2(goal.y - s.y, goal.x - s.x)) * 180 / Math.PI; if (Math.abs(dd) < 74) { const x = W / 2 + dd * (cw / 168); g.fillStyle = '#ffd24a'; g.beginPath(); g.moveTo(x, 11); g.lineTo(x - 3, 15); g.lineTo(x + 3, 15); g.fill(); } }
             if (s.uav > 0) { g.fillStyle = '#7f8'; for (const e of s.en) if (e.hp > 0) { const dd = diff(Math.atan2(e.y - s.y, e.x - s.x)) * 180 / Math.PI; if (Math.abs(dd) < 74) g.fillRect(W / 2 + dd * (cw / 168) - 1, 12, 2, 2); } }
             /* objective (top left) and score + kill feed (top right) */
-            fillText(g, Z ? 'SURVIVE  ROUND ' + s.round + '/' + C.rounds : 'M' + (mi + 1) + '  ' + A.MISSIONS[mi].name.toUpperCase(), 4, 10, '#e8e0c4', 8);
-            const areaNm = Z ? '' : ((A.MISSIONS[mi].areas || [])[s.area] || '').toUpperCase();
+            fillText(g, Z ? 'SURVIVE  ROUND ' + s.round + '/' + C.rounds : 'M' + (mi + 1) + '  ' + MIS[mi].name.toUpperCase(), 4, 10, '#e8e0c4', 8);
+            const areaNm = Z ? '' : ((MIS[mi].areas || [])[s.area] || '').toUpperCase();
             if (areaNm) fillText(g, areaNm, 4, 20, 'rgba(214,204,170,.8)', 7);
             fillText(g, 'SCORE ' + s.score, W - 4, 12, '#e8e0c4', 8, 'right');
             s.feed.slice(-3).forEach((f, i) => fillText(g, f.text, W - 4, 26 + i * 9, 'rgba(232,224,196,' + Math.min(1, f.t / 90).toFixed(2) + ')', 7, 'right'));
@@ -1805,7 +1831,7 @@
         const addTag = (x, y, z, text, color, bar) => { const q = R3.project(x, y, z); if (q && q[2] < 36) tags.push({ x: q[0], y: q[1], text, color, bar }); };
         const draw3D = g => {
             const N3 = root.NR3D; if (!N3 || !N3.create || !g || !g.putImageData) return false;
-            const L = s.land || A.LANDSCAPE, land = (A.MISSIONS[mi] || {}).land || 'mixed';
+            const L = s.land || A.LANDSCAPE, land = (MIS[mi] || {}).land || 'mixed';
             if (!W3 || W3.N !== N || W3.land !== land || W3.L !== L) W3 = wallRects(L, land);
             if (!R3) { R3 = N3.create(W, H); R3.fx = true; R3.sun = true; }
             tags.length = 0;
@@ -1931,7 +1957,7 @@
                 g.globalAlpha = .5; g.fillStyle = '#d8ccb4';
                 for (let i = 0; i < 34; i++) { const sp = .5 + (i % 4) * .35, x2 = (i * 97 + s.t * sp * 2.4) % W, y2 = (i * 61 + s.t * (.9 + (i % 5) * .4)) % H; g.fillRect(x2 | 0, y2 | 0, i % 11 === 0 ? 2 : 1, i % 11 === 0 ? 2 : 1); }
                 g.globalAlpha = 1;
-                fillText(g, (A.MISSIONS[mi].name || '').toUpperCase(), W / 2, H - bar - 16, '#ffe38a', 14, 'center');
+                fillText(g, (MIS[mi].name || '').toUpperCase(), W / 2, H - bar - 16, '#ffe38a', 14, 'center');
                 fillText(g, (L.region || '').toUpperCase(), W / 2, H - bar - 4, 'rgba(214,204,170,.75)', 7, 'center');
             } else if (C.ash !== 0) {
                 /* ash falling through the smoke haze: screen-space flakes, cheap and always moving */
@@ -1949,14 +1975,14 @@
             end(g, s);
             return true;
         };
-                return { get s() { return s; }, C, M, A_missions: A.MISSIONS, wall: wallAt, step(k) {
+                return { get s() { return s; }, C, M, A_missions: MIS, wall: wallAt, step(k) {
             if (s.status !== 'play') return;
             /* the career mission select: choose with up/down, fire on an unlocked mission to drop into it */
             if (s.pick && s.pick.open) {
                 s.t = (s.t || 0) + 1;
                 const up = !!(k.ArrowUp || k.w), dn = !!(k.ArrowDown || k.s);
                 if (up && !s.pick.pu) s.pick.i = Math.max(0, s.pick.i - 1);
-                if (dn && !s.pick.pu) s.pick.i = Math.min(A.MISSIONS.length - 1, s.pick.i + 1);
+                if (dn && !s.pick.pu) s.pick.i = Math.min(MIS.length - 1, s.pick.i + 1);
                 s.pick.pu = up || dn;
                 if (s.pick.no > 0) s.pick.no--;
                 if (k.z || k.Enter || k.start) {
@@ -2013,11 +2039,11 @@
                 /* the career tab: up/down picks an unlocked mission, fire starts it from the top */
                 if (s.tab === menuTabs.length - 1 && CAREER) {
                     if (k.ArrowUp && !s.cUp) s.cTab = Math.max(0, (s.cTab || 0) - 1);
-                    if (k.ArrowDown && !s.cUp) s.cTab = Math.min(A.MISSIONS.length - 1, (s.cTab || 0) + 1);
+                    if (k.ArrowDown && !s.cUp) s.cTab = Math.min(MIS.length - 1, (s.cTab || 0) + 1);
                     s.cUp = !!(k.ArrowUp || k.ArrowDown);
                     if (k.z && !s.cZ) {
                         const i = s.cTab || 0;
-                        if (A.careerUnlocked(CAREER, i)) { mi = i; build(1); s.menu = 0; s.pick = null; say('MISSION ' + (i + 1) + ': ' + A.MISSIONS[i].name.toUpperCase(), 140); }
+                        if (A.careerUnlocked(CAREER, i)) { mi = i; build(1); s.menu = 0; s.pick = null; say('MISSION ' + (i + 1) + ': ' + MIS[i].name.toUpperCase(), 140); }
                         else say('CLEAR MISSION ' + i + ' FIRST', 100);
                     }
                     s.cZ = !!k.z;
@@ -2074,7 +2100,7 @@
             if ((k[' '] || k.Space || k.jump) && s.height === 0 && !crouching) { s.vz = .085; s.height = .01; }
             if (s.height > 0 || s.vz > 0) { s.height += s.vz; s.vz -= .007; if (s.height <= 0) { if (s.vz < -.05) { s.landKick = 6; for (let i = 0; i < 5; i++) s.fx.push({ x: s.x + (r() - .5) * .5, y: s.y + (r() - .5) * .5, z: .03, vx: (r() - .5) * .03, vy: (r() - .5) * .03, vz: .012, t: 14, c: '#b8ac8a' }); } s.height = 0; s.vz = 0; } }
             /* the named areas of the mission, announced as you push into them (modern military shooter style set pieces) */
-            if (!Z) { const ai = areaOf(s.x, s.y); if (ai !== s.area) { s.area = ai; const nm = (A.MISSIONS[mi].areas || [])[ai]; if (nm) say('AREA ' + (ai + 1) + ': ' + nm.toUpperCase(), 110); } }
+            if (!Z) { const ai = areaOf(s.x, s.y); if (ai !== s.area) { s.area = ai; const nm = (MIS[mi].areas || [])[ai]; if (nm) say('AREA ' + (ai + 1) + ': ' + nm.toUpperCase(), 110); } }
             /* walk over a fallen weapon to pick it up */
             for (let i = s.pickups.length - 1; i >= 0; i--) { const pk = s.pickups[i]; if (dist(s.x, s.y, pk.x, pk.y) < .75) { const W2 = wep(pk.id); s.guns.push({ id: pk.id, mag: W2.mag, reserve: W2.reserve }); s.w = s.guns.length - 1; s.pickups.splice(i, 1); s.score += 50; say('PICKED UP ' + W2.name.toUpperCase() + (PAD() ? '  (CROSS SWAP)' : '  (C SWAP)'), 140); } }
             if (s.reload) { if (--s.reload === 0) { const g = s.guns[s.w], w = gun(), need = w.mag - g.mag, take = Math.min(need, g.reserve); g.mag += take; g.reserve -= take; } }
@@ -2182,7 +2208,7 @@
                 else if (alive === 0) { if (s.between > 0) s.between--; else { s.round++; s.spawnLeft = 4 + s.round * 3; s.between = 150; say('ROUND ' + s.round, 120); s.hp = Math.min(100, s.hp + 20); } }
                 if (s.round >= C.rounds) s.status = 'win';
             } else {
-                const alive = s.en.filter(e => e.hp > 0).length, m = A.MISSIONS[mi];
+                const alive = s.en.filter(e => e.hp > 0).length, m = MIS[mi];
                 if (s.item && !s.hasIntel && dist(s.x, s.y, s.item.x, s.item.y) < 1) { s.hasIntel = true; s.score += 300; say('INTEL SECURED - EXTRACT', 120); }
                 const done = m.goal === 'kill' ? alive === 0 : m.goal === 'intel' ? s.hasIntel : alive <= Math.ceil(m.enemies * .4);
                 if (done && s.hasIntel && (m.goal === 'kill' ? true : dist(s.x, s.y, s.exit.x, s.exit.y) < 1.2)) {
@@ -2190,7 +2216,7 @@
                     /* clear a mission and the career keeps the medal, the best score and the next unlock */
                     const md = CAREER ? A.careerRecord(CAREER, mi, s.score, C) : 0;
                     if (CAREER) { s.medal = Math.max(s.medal || 0, md); A.careerStore(C, CAREER); }
-                    if (mi + 1 < A.MISSIONS.length && !C.single) { mi++; build(); say('MISSION ' + (mi + 1) + ': ' + A.MISSIONS[mi].name.toUpperCase() + (md ? '   ' + A.CAREER_MEDALS[md] + ' MEDAL EARNED' : ''), 160); }
+                    if (mi + 1 < MIS.length && !C.single) { mi++; build(); say('MISSION ' + (mi + 1) + ': ' + MIS[mi].name.toUpperCase() + (md ? '   ' + A.CAREER_MEDALS[md] + ' MEDAL EARNED' : ''), 160); }
                     else s.status = 'win';
                 }
                 else if (done && dist(s.x, s.y, s.exit.x, s.exit.y) < 1.2 && !s.hasIntel) say('GET THE INTEL FIRST', 60);

@@ -47,6 +47,28 @@ ok(Object.keys(A.MODES).every(k=>A.DEFAULTS[k]),'modes have defaults');try{A.cre
   t2('skate: 16 flips, 14 grabs, 14 grinds, 3 manuals, spins to 1260 and four V specials', A.NRSkate.TRICKS.flip.length >= 16 && A.NRSkate.TRICKS.grab.length >= 14 && A.NRSkate.TRICKS.grind.length >= 14 && A.NRSkate.TRICKS.manual.length >= 3 && A.NRSkate.TRICKS.spin.length >= 7 && A.NRSkate.TRICKS.specialMoves.length >= 4);
   for (const mode of ['campaign', 'zombies']) { const g = A.create('military', { mode, rounds: 2 }, { seed: 5 }), s = g.s; for (let f = 0; f < 3000 && s.status === 'play'; f++) g.step({ z: f % 2 === 0, ArrowLeft: f % 50 < 8, ArrowUp: f % 100 < 40 }); t2('military ' + mode + ' runs', ['play', 'win', 'lose'].includes(s.status)); g.draw(stubCtx()); }
   { const g = A.create('military', { mode: 'zombies', rounds: 2 }, { seed: 5 }), s = g.s; for (let f = 0; f < 30000 && s.status === 'play'; f++) { const live = s.en.filter(e => e.hp > 0).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0], k = {}; if (live) { const ang = Math.atan2(live.y - s.y, live.x - s.x), da = ((ang - s.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI; if (da > .02) k.ArrowRight = true; else if (da < -.02) k.ArrowLeft = true; if (Math.abs(da) < .06) k.z = true; if (Math.hypot(live.x - s.x, live.y - s.y) < 2) k.ArrowDown = true; } g.step(k); } t2('military zombies: a simple bot clears the rounds', s.status === 'win'); }
+  /* the campaign is data: a project renames missions, retargets them, adds a fifth and the engine plays that list */
+  {
+    const before = JSON.stringify(A.MISSIONS);
+    t2('a project without missions plays the built-in campaign', A.missionList({}) === A.MISSIONS && A.missionList({ missions: [] }) === A.MISSIONS);
+    const list = A.MISSIONS.map((m, i) => Object.assign({}, m, { name: 'Op ' + (i + 1), areas: ['Alpha', 'Bravo', 'Charlie', 'Delta'] }));
+    list.push({ name: 'The Fifth', brief: 'Clear the yard.', goal: 'kill', size: 14, enemies: 1, guards: 0, intel: 0, find: ['rifle'], areas: ['Gate', 'Yard'], land: 'houses' });
+    const cfg = { mode: 'campaign', missions: list, mission: 4, single: true };
+    t2('a project mission list is read as data', A.missionList(cfg).length === 5 && A.missionList(cfg)[4].name === 'The Fifth' && A.missionList(cfg)[2].name === 'Op 3');
+    const g = A.create('military', cfg, { seed: 3 }), s = g.s;
+    t2('the engine plays the added fifth mission', g.A_missions.length === 5 && s.mission === 4 && s.total === 1 && s.msg === 'Clear the yard.');
+    g.draw(stubCtx());
+    for (let f = 0; f < 20000 && s.status === 'play'; f++) g.step(A.militaryBot(g));
+    t2('the bot clears a mission the owner wrote in the editor', s.status === 'win');
+    t2('playing a project campaign does not change the built-in one', JSON.stringify(A.MISSIONS) === before);
+    /* bad project data is clamped, and an intel objective always carries the file */
+    const bad = A.missionList({ missions: [{ name: '   ', brief: '', goal: 'bogus', size: 999, enemies: -4, guards: 99, find: ['nope', 'rifle'], areas: [] }, { goal: 'intel', intel: 0 }] });
+    t2('wild mission data is clamped, not trusted', bad[0].name === A.MISSIONS[0].name && bad[0].goal === 'extract' && bad[0].size === 40 && bad[0].enemies === 0 && bad[0].guards === 8 && bad[0].find.length === 1 && bad[0].find[0] === 'rifle' && bad[0].areas.length === 4);
+    t2('an intel mission always gets its intel', bad[1].goal === 'intel' && bad[1].intel === 1);
+    t2('a campaign is capped at eight missions', A.missionList({ missions: new Array(20).fill({}) }).length === 8);
+    /* the career keeps one row per mission the project carries */
+    const car = A.careerLoad(cfg); t2('the career is sized to the project\u2019s missions', car.cleared.length === 5 && car.medals.length === 5 && car.best.length === 5);
+  }
   { const g = A.create('craft', {}, { seed: 2 }), s = g.s; for (let f = 0; f < 80000 && s.status === 'play'; f++) { const k = {};
       if (s.screen === 'order') { const c = s.cust, need = c.pal.some(p => s.stock[p] < Math.ceil(c.rows / 3)); if (need && f % 10 === 0) k.c = true; else if (!need) k.z = f % 6 === 0; }
       else if (s.screen === 'shop') { const c = s.cust, miss = c ? c.pal.find(p => s.stock[p] < Math.ceil(c.rows / 3)) : undefined; if (miss !== undefined) { if (f % 2 === 0) { if (s.shopSel !== miss) k.ArrowRight = true; else k.z = true; } } else if (f % 2 === 1) k.x = true; }

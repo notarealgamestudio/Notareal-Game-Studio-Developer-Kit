@@ -404,12 +404,61 @@ function militaryTools(A) {
             el('button', { class: 'alt', onclick: () => { C.landscape = { region: 'Northern California', factionA: { name: 'Convoy survivors', color: '#4a8ac8' }, factionB: { name: 'Kane militia', color: '#c8503a' } }; dirty = true; renderAll(); } }, 'NorCal apocalypse'),
             el('button', { class: 'alt', onclick: () => { delete C.landscape; dirty = true; renderAll(); } }, 'Reset the landscape')),
         el('p', { class: 'hint' }, 'How it is drawn: the data centre is one long building with rack walls, cooling units on the roof and a collapsed corner; each fort wears its faction\u2019s flag on a watchtower and paints a barricade at the street; the houses are charred walls with no roof, roof beams down in the ash and fires still burning; redwoods line the ridge, the highway runs broken through the valley and the haze carries smoke.')));
+    /* ---- the campaign itself: every mission is a row here, so renaming an area, retargeting an objective, changing
+     * the map size or adding a fifth mission is an on-screen edit saved in the project instead of a code change ---- */
+    const misNow = () => (Array.isArray(C.missions) && C.missions.length ? C.missions : Arc.MISSIONS);
+    const misEdit = (i, k, v) => { const list = misNow().map(m => Object.assign({}, m)); list[i] = Object.assign({}, list[i]); list[i][k] = v; C.missions = list; dirty = true; };
+    const misNum = (i, k, lo, hi) => el('input', { type: 'number', min: lo, max: hi, value: misNow()[i][k], style: 'width:56px', onchange: e => {
+        const v = Math.round(+e.target.value); misEdit(i, k, isFinite(v) ? Math.max(lo, Math.min(hi, v)) : misNow()[i][k]); renderAll(); } });
+    const misTxt = (i, k, max, wd) => el('input', { value: misNow()[i][k], maxlength: max, style: 'width:' + wd + 'px', onchange: e => { misEdit(i, k, e.target.value); renderAll(); } });
+    const misPick = (i, k, values) => {
+        const s = el('select', {});
+        for (const v of values) { const o = el('option', { value: v }, v); if (misNow()[i][k] === v) o.selected = true; s.append(o); }
+        s.onchange = () => { misEdit(i, k, s.value); renderAll(); };
+        return s;
+    };
+    const misGun = (i, slot) => {
+        const cur = (misNow()[i].find || [])[slot] || '', s = el('select', {}, el('option', { value: '' }, 'none'));
+        for (const w of Arc.WEAPONS) { const o = el('option', { value: w.id }, w.short || w.name); if (w.id === cur) o.selected = true; s.append(o); }
+        s.onchange = () => { const f = (misNow()[i].find || []).slice(); if (s.value) f[slot] = s.value; else f.splice(slot, 1); misEdit(i, 'find', f.filter(Boolean)); renderAll(); };
+        return s;
+    };
+    const misMove = (i, d) => {
+        const list = misNow().map(m => Object.assign({}, m)), j = i + d;
+        if (j < 0 || j >= list.length) return;
+        const t = list[i]; list[i] = list[j]; list[j] = t; C.missions = list; dirty = true; renderAll();
+    };
+    const misRows = el('table', { class: 'tbl' }, el('tr', {}, ...['#', 'Mission', 'Brief', 'Goal', 'Map', 'Enemies', 'Guards', 'Intel', 'Guns found', 'Landscape', 'Areas (comma separated)', ''].map(h => el('th', {}, h))));
+    misNow().forEach((m, i) => {
+        const intel = el('input', { type: 'checkbox', checked: m.intel !== 0, disabled: m.goal === 'intel', title: m.goal === 'intel' ? 'The intel objective always carries the file' : 'A black file to recover', onchange: e => { misEdit(i, 'intel', e.target.checked ? 1 : 0); renderAll(); } });
+        misRows.append(el('tr', {}, el('td', {}, String(i + 1)), el('td', {}, misTxt(i, 'name', 20, 96)), el('td', {}, misTxt(i, 'brief', 90, 170)),
+            el('td', {}, misPick(i, 'goal', Arc.MISSION_GOALS)), el('td', {}, misNum(i, 'size', 12, 40)), el('td', {}, misNum(i, 'enemies', 0, 40)),
+            el('td', {}, misNum(i, 'guards', 0, 8)), el('td', {}, intel), el('td', {}, misGun(i, 0), ' ', misGun(i, 1)), el('td', {}, misPick(i, 'land', Arc.MISSION_LANDS)),
+            el('td', {}, el('input', { value: (m.areas || []).join(', '), style: 'width:180px', onchange: e => { misEdit(i, 'areas', e.target.value.split(',').map(s => s.trim()).filter(Boolean)); renderAll(); } })),
+            el('td', {}, el('button', { class: 'mini alt', title: 'Move this mission earlier', onclick: () => misMove(i, -1) }, '\u25b2'),
+                el('button', { class: 'mini alt', title: 'Move this mission later', onclick: () => misMove(i, 1) }, '\u25bc'),
+                el('button', { class: 'mini alt', title: 'Take this mission out of the campaign', onclick: () => {
+                    if (misNow().length < 2) { notify('A campaign needs at least one mission.'); return; }
+                    const list = misNow().map(q => Object.assign({}, q)); list.splice(i, 1); C.missions = list; dirty = true; renderAll();
+                } }, '\u2715'))));
+    });
+    box.append(el('details', {}, el('summary', {}, '\ud83d\uddfa Campaign missions — rename, retarget, add a fifth'),
+        el('p', { class: 'hint' }, 'Each row is one mission of the campaign and they play in this order. The name and the brief are what the mission card and the start menu show; the areas are announced one at a time as you push from the insertion point to the objective. Goal: extract (get to the extraction point), kill (drop the garrison, then extract) or intel (recover the black file, then extract). Map sets the size of the level, Enemies and Guards how many soldiers hold it, and Guns found which weapons lie in the opening area. Landscape picks the scenery the mission leans on. Every change is saved in this project and is what Play and the PC export run; the N64 cartridge keeps its own four fixed missions.'),
+        misRows,
+        el('div', { class: 'row wrap' },
+            el('button', { class: 'alt', onclick: () => {
+                const list = misNow().map(m => Object.assign({}, m));
+                if (list.length >= Arc.MISSIONS_MAX) { notify('A campaign holds up to ' + Arc.MISSIONS_MAX + ' missions.'); return; }
+                list.push({ name: 'New mission', brief: 'Clear the area and reach extraction.', goal: 'extract', size: 18, enemies: 8, guards: 2, intel: 0, find: ['rifle'], areas: ['Insertion', 'Approach', 'Objective', 'Extraction'], land: 'mixed' });
+                C.missions = list; dirty = true; renderAll();
+            } }, '\uff0b Add a mission'),
+            el('button', { class: 'alt', onclick: () => { delete C.missions; dirty = true; renderAll(); } }, 'Reset the campaign to the built-in missions'))));
     /* ---- career: the progress a player carries between runs (medals, best scores and mission unlocks) ---- */
     const carNow = () => Arc.careerLoad(C);
     const carSave = c => { Arc.careerStore(C, c); dirty = true; renderAll(); };
     const car0 = carNow();
     const carRows = el('table', { class: 'tbl' }, el('tr', {}, el('th', {}, 'Mission'), el('th', {}, 'Medal'), el('th', {}, 'Best score'), el('th', {}, 'Open')));
-    Arc.MISSIONS.forEach((m, i) => carRows.append(el('tr', {},
+    Arc.missionList(C).forEach((m, i) => carRows.append(el('tr', {},
         el('td', {}, (i + 1) + '  ' + m.name), el('td', {}, Arc.CAREER_MEDALS[car0.medals[i]] || 'none'),
         el('td', {}, String(car0.best[i] || 0)), el('td', {}, Arc.careerUnlocked(car0, i) ? 'yes' : 'no'))));
     const carNum = (k, label) => el('label', {}, label + ' ', el('input', { type: 'number', min: 0, max: 9999, value: C[k] == null ? Arc.DEFAULTS.military[k] : C[k], style: 'width:70px', onchange: e => { const v = Math.round(+e.target.value); if (isFinite(v)) C[k] = Math.max(0, Math.min(9999, v)); else delete C[k]; dirty = true; renderAll(); } }));
@@ -420,7 +469,7 @@ function militaryTools(A) {
         el('div', { class: 'row wrap' }, carNum('medalSilver', 'Silver at'), carNum('medalGold', 'Gold at')),
         carRows,
         el('div', { class: 'row wrap' },
-            el('button', { class: 'alt', onclick: () => { const c2 = Arc.careerBlank(); Arc.MISSIONS.forEach((m, i) => { c2.cleared[i] = 1; c2.medals[i] = 3; c2.best[i] = 9999; }); carSave(c2); } }, 'Unlock every mission (gold)'),
-            el('button', { class: 'alt', onclick: () => carSave(Arc.careerBlank()) }, 'Reset this career'))));
+            el('button', { class: 'alt', onclick: () => { const c2 = Arc.careerBlank(Arc.missionList(C).length); Arc.missionList(C).forEach((m, i) => { c2.cleared[i] = 1; c2.medals[i] = 3; c2.best[i] = 9999; }); carSave(c2); } }, 'Unlock every mission (gold)'),
+            el('button', { class: 'alt', onclick: () => carSave(Arc.careerBlank(Arc.missionList(C).length)) }, 'Reset this career'))));
     return box;
 }

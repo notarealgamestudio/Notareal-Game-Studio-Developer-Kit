@@ -438,39 +438,110 @@ static void dream_hud(void)
 }
 
 // ================================================================ Cruisin' the Planet (3D road racer)
+// The handling is the Getaway driver game's own car table, scaled to this road (ds/kit/nrphys.js, the sedan entry):
+// 5 gears, 165 km/h, accel 24, brake 10, grip 0.91, 30 degrees of steering, a handbrake that lets the tail step out.
+// A 3 second countdown, seven rivals racing the same road, checkpoints that pay time, gears, a speedometer, a place,
+// kerbs, guard rails and its own scenery for each of the three stages.
 typedef struct { float d, x, v; } Car;
-static Car tc[6];
-static float cr_d, cr_x, cr_v, cr_time, cr_next;
-static int cr_stage;
+static Car tc[7];
+static float cr_d, cr_x, cr_v, cr_time, cr_next, cr_slip, cr_yaw;
+static int cr_stage, cr_gear, cr_count, cr_cp, cr_place, cr_msg_t;
+static char cr_msg[28];
 static float curve(float d) { return 7 * sinf(d * 0.012f) + 4 * sinf(d * 0.031f); }
+
+#define CR_GEARS 5
+#define CR_KMH   165.0f                    // top speed
+#define CR_ACCEL 24.0f
+#define CR_BRAKE 10.0f
+#define CR_GRIP  0.91f
+#define CR_STEER 30.0f
+#define CR_VTOP  (CR_KMH / 220.0f)         // cr_v: speed / 220 km/h
+
+static void cr_say(const char *s, int t) { strncpy(cr_msg, s, 27); cr_msg[27] = 0; cr_msg_t = t; }
+
 static void cruise_init(void)
 {
     cr_d = 0; cr_x = 0; cr_v = 0; cr_time = 45; cr_next = 1200; cr_stage = 0;
-    for (int i = 0; i < 6; i++) tc[i] = (Car){ 60 + i * 45, (i & 1) ? 1.8f : -1.8f, 0.3f + (i % 3) * 0.08f };
+    cr_slip = 0; cr_yaw = 0; cr_gear = 1; cr_count = 180; cr_cp = 0; cr_place = 8; cr_msg_t = 0; cr_msg[0] = 0;
+    for (int i = 0; i < 7; i++) tc[i] = (Car){ 30 + i * 26, (i & 1) ? 1.9f : -1.9f, 0.26f + (i % 4) * 0.05f };
 }
 static void cruise_cont(void) { cr_time = 30; }
 static int cruise_score(void) { return (int)cr_d; }
+
 static int cruise_tick(u32 kd, u32 kh)
 {
     (void)kd;
-    if (kh & KEY_LEFT) cr_x -= 0.1f * (0.3f + cr_v);
-    if (kh & KEY_RIGHT) cr_x += 0.1f * (0.3f + cr_v);
-    if (kh & KEY_A) cr_v += 0.006f; else if (kh & KEY_B) cr_v -= 0.02f; else cr_v -= 0.003f;
-    if (cr_v > 1.0f) cr_v = 1.0f;
+    if (cr_msg_t > 0) cr_msg_t--;
+    if (cr_count > 0) {                                    // 3 - 2 - 1 - GO
+        cr_count--;
+        if (cr_count == 120) cr_say("2", 40); else if (cr_count == 60) cr_say("1", 40); else if (cr_count == 0) cr_say("GO!", 60);
+        return cr_time > 0;
+    }
+    int hb = (kh & KEY_L) != 0;                            // L: handbrake
+    float steer = 0; if (kh & KEY_LEFT) steer = -1; else if (kh & KEY_RIGHT) steer = 1;
+    float off = cr_x - curve(cr_d), aoff = fabsf(off);
+    int offroad = aoff > 4.6f;
+    float grip = CR_GRIP - (hb ? 0.50f : 0) - (offroad ? 0.35f : 0);
+    float gear_scale = 1.0f - 0.28f * (cr_gear - 1) / CR_GEARS;
+    if (kh & KEY_A) cr_v += (CR_ACCEL / 220.0f) * 0.075f * gear_scale;
+    else if (kh & KEY_B) cr_v -= (CR_BRAKE / 220.0f) * 0.10f;
+    else cr_v -= 0.0022f;
+    if (hb) cr_v -= 0.010f;
+    float top = CR_VTOP * (offroad ? 0.55f : 1.0f);
+    if (cr_v > top) cr_v -= (cr_v - top) * 0.12f;           // over the limit: bleed off, never snap
     if (cr_v < 0) cr_v = 0;
-    if (fabsf(cr_x - curve(cr_d)) > 4.2f && cr_v > 0.25f) cr_v *= 0.96f;
-    cr_d += cr_v; cr_time -= 1 / 60.0f;
-    if (cr_d >= cr_next) { cr_time += 25; cr_next += 1200; cr_stage++; }
-    for (int i = 0; i < 6; i++) {
+    cr_x += steer * 0.115f * (0.30f + cr_v) * (1.0f - 0.32f * cr_v) * (0.55f + 0.45f * grip);
+    cr_slip += (steer * 0.55f - cr_slip) * (hb ? 0.22f : 0.10f) * (0.20f + cr_v);
+    cr_slip *= 0.94f;
+    cr_yaw = steer * (9.0f + 17.0f * cr_v) * grip * (hb ? 1.6f : 1.0f) - cr_slip * 40.0f;
+    if (offroad) cr_v *= 0.985f;
+    cr_d += cr_v * 1.02f; cr_time -= 1 / 60.0f;
+    cr_gear = 1 + (int)(cr_v / CR_VTOP * CR_GEARS); if (cr_gear < 1) cr_gear = 1; if (cr_gear > CR_GEARS) cr_gear = CR_GEARS;
+    if (cr_d >= cr_next) {
+        cr_time += 20; cr_next += 1200; cr_stage++; cr_cp++;
+        cr_say(cr_cp % 3 == 0 ? "STAGE CLEAR  +20S" : "CHECKPOINT  +20S", 90);
+    }
+    int ahead = 0;
+    for (int i = 0; i < 7; i++) {
         Car *c = &tc[i];
         c->d += c->v;
-        if (c->d < cr_d - 12) { c->d = cr_d + 110 + rand() % 90; c->x = (rand() & 1) ? 1.8f : -1.8f; c->v = 0.28f + (rand() % 20) * 0.01f; }
-        if (fabsf(c->d - cr_d) < 2.4f && fabsf(curve(c->d) + c->x - cr_x) < 1.5f) { cr_v *= 0.3f; c->d += 3; }
+        if (c->d < cr_d - 12) { c->d = cr_d + 110 + rand() % 90; c->x = (rand() % 5 - 2) * 1.2f; c->v = 0.26f + (rand() % 24) * 0.01f; }
+        if (c->d > cr_d) ahead++;
+        if (fabsf(c->d - cr_d) < 2.6f && fabsf(curve(c->d) + c->x - cr_x) < 1.6f) { cr_v *= 0.35f; c->d += 3; cr_say("BUMP!", 40); }
     }
+    cr_place = 1 + ahead;
     return cr_time > 0;
 }
 #define CS 0.3f
 static void cbox(float x0, float y0, float z0, float x1, float y1, float z1, int r, int g, int b) { box(x0 * CS, y0 * CS, z0 * CS, x1 * CS, y1 * CS, z1 * CS, r, g, b); }
+
+// one car: wedge nose, body, cabin, glass, lights, wheels and a shadow. yaw is degrees round the car's own axis.
+static void car_draw(float x, float z, float yaw, int r, int g, int b, int player)
+{
+    glPushMatrix();
+    glTranslatef(x * CS * SC, 0, z * CS * SC);
+    glRotateY(yaw);
+    box(-1.05f * CS, 0.010f, -2.25f * CS, 1.05f * CS, 0.02f, 2.25f * CS, 22, 22, 26);
+    box(-0.86f * CS, 0.20f, -1.95f * CS, 0.86f * CS, 0.74f * CS, 1.95f * CS, r, g, b);
+    box(-0.80f * CS, 0.16f, -2.12f * CS, 0.80f * CS, 0.46f * CS, -1.75f * CS, r * 9 / 10, g * 9 / 10, b * 9 / 10);
+    box(-0.70f * CS, 0.74f, -0.88f * CS, 0.70f * CS, 1.24f * CS, 0.78f * CS, r * 3 / 4, g * 3 / 4, b * 3 / 4);
+    box(-0.63f * CS, 0.88f, -0.90f * CS, 0.63f * CS, 1.16f * CS, -0.74f * CS, 120, 160, 200);   // windscreen
+    box(-0.63f * CS, 0.88f, 0.80f * CS, 0.63f * CS, 1.16f * CS, 0.90f * CS, 110, 150, 190);     // rear glass
+    box(-0.88f * CS, 0.88f, -0.88f * CS, -0.71f * CS, 1.16f * CS, 0.80f * CS, 92, 132, 172);
+    box(0.71f * CS, 0.88f, -0.88f * CS, 0.88f * CS, 1.16f * CS, 0.80f * CS, 92, 132, 172);
+    box(-0.72f * CS, 0.42f, -1.97f * CS, -0.36f * CS, 0.60f, -1.90f * CS, 255, 240, 190);       // headlights
+    box(0.36f * CS, 0.42f, -1.97f * CS, 0.72f * CS, 0.60f, -1.90f * CS, 255, 240, 190);
+    box(-0.74f * CS, 0.44f, 1.90f * CS, -0.34f * CS, 0.62f, 1.97f * CS, 226, 34, 34);           // tail lights
+    box(0.34f * CS, 0.44f, 1.90f * CS, 0.74f * CS, 0.62f, 1.97f * CS, 226, 34, 34);
+    if (player) box(-0.58f * CS, 1.24f, 1.55f * CS, 0.58f * CS, 1.44f * CS, 1.90f * CS, r * 7 / 8, g * 7 / 8, b * 7 / 8);
+    for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2) {
+        float wx = sx * 0.86f, wz = sz * 1.28f;
+        box((wx - 0.11f) * CS, 0.0f, (wz - 0.28f) * CS, (wx + 0.11f) * CS, 0.54f * CS, (wz + 0.28f) * CS, 18, 18, 21);
+        box((wx - 0.07f) * CS, 0.18f, (wz - 0.29f) * CS, (wx + 0.07f) * CS, 0.40f * CS, (wz + 0.29f) * CS, 120, 122, 130);
+    }
+    glPopMatrix(1);
+}
+
 static void cruise_draw(int attract)
 {
     static const u8 SKY[3][3] = { { 14, 20, 31 }, { 31, 18, 10 }, { 4, 4, 12 } };
@@ -482,6 +553,15 @@ static void cruise_draw(int attract)
     float ahead = curve(cr_d + 25) - cr_x;
     gluLookAt(0, 2.4f * CS * SC, 5.5f * CS * SC, ahead * 0.5f * CS * SC, 0.8f * CS * SC, -20 * CS * SC, 0, 1, 0);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glBindTexture(0, 0);
+    // sun or moon low on the horizon, and a far skyline so the world does not stop at the grass
+    if (st == 2) cbox(-90, 26, -260, -74, 42, -244, 226, 232, 244);
+    else cbox(-90, 22, -260, -70, 42, -240, 255, st == 1 ? 190 : 236, st == 1 ? 120 : 190);
+    for (int i = 0; i < 10; i++) {
+        float bx = -120 + i * 26, bh = 10 + ((i * 37) % 17), bz = -250 - (i & 1) * 18;
+        if (st == 0) cbox(bx, 0, bz, bx + 22, bh, bz + 10, 44, 92, 60);
+        else if (st == 1) cbox(bx, 0, bz, bx + 26, bh * 0.7f, bz + 12, 150, 118, 80);
+        else cbox(bx, 0, bz, bx + 18, bh * 1.5f, bz + 10, 26, 28, 44);
+    }
     float base = floorf(cr_d / 3) * 3;
     glBegin(GL_QUADS);
     for (int i = 33; i >= -1; i--) {
@@ -489,52 +569,70 @@ static void cruise_draw(int attract)
         float a0 = (curve(d0) - cr_x) * CS, a1 = (curve(d1) - cr_x) * CS;
         int alt = ((int)(d0 / 3)) & 1;
         C(GR[st][0] - alt * 14, GR[st][1] - alt * 14, GR[st][2] - alt * 14);
-        V(a0 - 26 * CS, -0.02f, z0); V(a0 + 26 * CS, -0.02f, z0); V(a1 + 26 * CS, -0.02f, z1); V(a1 - 26 * CS, -0.02f, z1);
-        C(70 + alt * 8, 70 + alt * 8, 78 + alt * 8);
+        V(a0 - 30 * CS, -0.02f, z0); V(a0 + 30 * CS, -0.02f, z0); V(a1 + 30 * CS, -0.02f, z1); V(a1 - 30 * CS, -0.02f, z1);
+        C(64 + alt * 10, 66 + alt * 10, 72 + alt * 10);                       // asphalt with a faint tone change
         V(a0 - 4.5f * CS, 0, z0); V(a0 + 4.5f * CS, 0, z0); V(a1 + 4.5f * CS, 0, z1); V(a1 - 4.5f * CS, 0, z1);
-        C(alt ? 230 : 200, alt ? 230 : 40, alt ? 230 : 40);                                           // rumble strips
-        V(a0 - 4.9f * CS, 0.01f, z0); V(a0 - 4.5f * CS, 0.01f, z0); V(a1 - 4.5f * CS, 0.01f, z1); V(a1 - 4.9f * CS, 0.01f, z1);
-        V(a0 + 4.5f * CS, 0.01f, z0); V(a0 + 4.9f * CS, 0.01f, z0); V(a1 + 4.9f * CS, 0.01f, z1); V(a1 + 4.5f * CS, 0.01f, z1);
+        C(alt ? 226 : 196, alt ? 226 : 36, alt ? 226 : 34);                   // rumble strips
+        V(a0 - 4.95f * CS, 0.01f, z0); V(a0 - 4.5f * CS, 0.01f, z0); V(a1 - 4.5f * CS, 0.01f, z1); V(a1 - 4.95f * CS, 0.01f, z1);
+        V(a0 + 4.5f * CS, 0.01f, z0); V(a0 + 4.95f * CS, 0.01f, z0); V(a1 + 4.95f * CS, 0.01f, z1); V(a1 + 4.5f * CS, 0.01f, z1);
+        C(240, 240, 236);                                                     // lane edge line on both sides
+        V(a0 - 4.35f * CS, 0.01f, z0); V(a0 - 4.20f * CS, 0.01f, z0); V(a1 - 4.20f * CS, 0.01f, z1); V(a1 - 4.35f * CS, 0.01f, z1);
+        V(a0 + 4.20f * CS, 0.01f, z0); V(a0 + 4.35f * CS, 0.01f, z0); V(a1 + 4.35f * CS, 0.01f, z1); V(a1 + 4.20f * CS, 0.01f, z1);
         if (alt) { C(240, 240, 240); V(a0 - 0.1f * CS, 0.01f, z0); V(a0 + 0.1f * CS, 0.01f, z0); V(a1 + 0.1f * CS, 0.01f, z1); V(a1 - 0.1f * CS, 0.01f, z1); }
+        C(st == 2 ? 40 : 90, st == 2 ? 44 : 140, st == 2 ? 60 : 70);          // grass / sand / night verge
+        V(a0 - 26 * CS, 0.005f, z0); V(a0 - 5.1f * CS, 0.005f, z0); V(a1 - 5.1f * CS, 0.005f, z1); V(a1 - 26 * CS, 0.005f, z1);
+        V(a0 + 5.1f * CS, 0.005f, z0); V(a0 + 26 * CS, 0.005f, z0); V(a1 + 26 * CS, 0.005f, z1); V(a1 + 5.1f * CS, 0.005f, z1);
     }
     glEnd();
-    for (int i = 0; i < 32; i += 4) {                               // roadside scenery
+    for (int i = 0; i < 36; i += 3) {                                  // roadside scenery, dense but cheap
         float d0 = base + i * 3, z = -(d0 - cr_d), a = curve(d0) - cr_x;
         int k = ((int)(d0 / 12)) & 1;
         for (int s = -1; s <= 1; s += 2) {
-            float x = a + s * (7 + k * 2);
-            if (st == 0) { cbox(x - 0.2f, 0, z - 0.2f, x + 0.2f, 2, z + 0.2f, 96, 66, 40); cbox(x - 1.2f, 2, z - 1.2f, x + 1.2f, 4.5f, z + 1.2f, 40, 120, 50); }
-            else if (st == 1) { cbox(x - 0.3f, 0, z - 0.3f, x + 0.3f, 3, z + 0.3f, 60, 140, 70); cbox(x - 0.9f, 1.5f, z - 0.2f, x - 0.3f, 1.9f, z + 0.2f, 60, 140, 70); }
-            else { cbox(x - 0.15f, 0, z - 0.15f, x + 0.15f, 4, z + 0.15f, 90, 90, 100); cbox(x - 0.5f, 4, z - 0.3f, x + 0.5f, 4.3f, z + 0.3f, 255, 240, 180); }
+            float x = a + s * (7.5f + k * 2.5f);
+            if (st == 0) {
+                cbox(x - 0.22f, 0, z - 0.22f, x + 0.22f, 2.2f, z + 0.22f, 96, 66, 40);
+                cbox(x - 1.5f, 2.2f, z - 1.5f, x + 1.5f, 5.0f, z + 1.5f, 38, 118, 52);
+                cbox(x - 0.9f, 5.0f, z - 0.9f, x + 0.9f, 5.9f, z + 0.9f, 52, 146, 64);
+            } else if (st == 1) {
+                if (k) { cbox(x - 0.35f, 0, z - 0.35f, x + 0.35f, 3.2f, z + 0.35f, 62, 142, 72); cbox(x - 0.9f, 1.6f, z - 0.2f, x - 0.35f, 2.0f, z + 0.2f, 62, 142, 72); cbox(x + 0.35f, 2.4f, z - 0.2f, x + 0.9f, 2.8f, z + 0.2f, 62, 142, 72); }
+                else { cbox(x - 1.1f, 0, z - 0.9f, x + 1.1f, 1.1f, z + 0.9f, 168, 132, 88); cbox(x - 0.6f, 1.1f, z - 0.5f, x + 0.6f, 1.8f, z + 0.5f, 186, 150, 100); }
+            } else {
+                cbox(x - 1.8f, 0, z - 1.8f, x + 1.8f, 6.5f + (k ? 4 : 0), z + 1.8f, 34, 38, 58);
+                for (int wy = 1; wy < 5; wy++) for (int wx = 0; wx < 3; wx++)
+                    cbox(x - 1.3f + wx * 1.1f, wy * 1.2f, z - 1.85f, x - 0.9f + wx * 1.1f, wy * 1.2f + 0.6f, z - 1.82f, 255, 226, 130);
+                cbox(x - 0.18f, 0, z + 1.8f, x + 0.18f, 5.0f, z + 1.95f, 70, 70, 78);
+                cbox(x - 0.5f, 5.0f, z + 1.75f, x + 0.5f, 5.3f, z + 2.0f, 255, 240, 180);
+            }
+        }
+        if (i % 6 == 0) {                                              // guard rails down the near side
+            float x = a + 5.4f;
+            cbox(x, 0, z - 0.1f, x + 0.2f, 1.1f, z + 0.1f, 150, 150, 160);
+            cbox(a - 5.6f, 0.7f, z - 0.1f, a - 5.4f, 0.95f, z + 0.1f, 160, 160, 172);
         }
     }
     if ((int)((cr_next - cr_d) / 3) < 33 && cr_next > cr_d) {     // checkpoint arch
         float z = -(cr_next - cr_d), a = curve(cr_next) - cr_x;
         cbox(a - 5.2f, 0, z - 0.2f, a - 4.8f, 5, z + 0.2f, 240, 200, 40); cbox(a + 4.8f, 0, z - 0.2f, a + 5.2f, 5, z + 0.2f, 240, 200, 40);
         cbox(a - 5.2f, 4.2f, z - 0.2f, a + 5.2f, 5.2f, z + 0.2f, 220, 40, 40);
+        cbox(a - 5.2f, 3.1f, z - 0.18f, a + 5.2f, 4.1f, z + 0.18f, 250, 250, 250);
     }
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 7; i++) {
         float z = -(tc[i].d - cr_d), x = curve(tc[i].d) + tc[i].x - cr_x;
         if (z > 4 || z < -100) continue;
-        static const u8 TCc[3][3] = { { 60, 90, 220 }, { 240, 200, 40 }, { 230, 230, 230 } };
-        cbox(x - 0.85f, 0.25f, z - 1.8f, x + 0.85f, 0.95f, z + 1.8f, TCc[i % 3][0], TCc[i % 3][1], TCc[i % 3][2]);
-        cbox(x - 0.7f, 0.95f, z - 0.9f, x + 0.7f, 1.5f, z + 0.8f, 40, 50, 70);
+        static const u8 TCc[4][3] = { { 70, 100, 230 }, { 240, 200, 40 }, { 230, 230, 232 }, { 90, 190, 120 } };
+        car_draw(x, z, 0, TCc[i & 3][0], TCc[i & 3][1], TCc[i & 3][2], 0);
     }
-    if (!attract) {
-        float tilt = 0;
-        cbox(-0.9f + tilt, 0.25f, -1.9f, 0.9f + tilt, 0.9f, 1.9f, 220, 30, 40);
-        cbox(-0.75f, 0.9f, -0.7f, 0.75f, 1.4f, 0.9f, 30, 40, 60);
-        cbox(-0.95f, 0.9f, 1.5f, 0.95f, 1.25f, 1.8f, 180, 20, 30);
-        cbox(-0.95f, 0, -1.5f, -0.75f, 0.5f, -0.9f, 20, 20, 20); cbox(0.75f, 0, -1.5f, 0.95f, 0.5f, -0.9f, 20, 20, 20);
-        cbox(-0.95f, 0, 0.9f, -0.75f, 0.5f, 1.5f, 20, 20, 20); cbox(0.75f, 0, 0.9f, 0.95f, 0.5f, 1.5f, 20, 20, 20);
-    }
+    if (!attract) car_draw(0, 0, cr_yaw, 220, 30, 40, 1);          /* the camera sits on the car, the road slides under it */
     glFlush(0);
 }
 static void cruise_hud(void)
 {
     static const char *ST[3] = { "GREEN HILLS ", "RED DESERT  ", "NIGHT CITY  " };
-    printf("\x1b[1;1HTIME %2d  %3d KM/H  ", (int)cr_time, (int)(cr_v * 220));
+    printf("\x1b[1;1HTIME %2d  %3d KM/H  GEAR %d  POS %d/8  CKPT %d  ", (int)cr_time, (int)(cr_v * 220), cr_gear, cr_place, cr_cp);
     printf("\x1b[2;1H%s", ST[cr_stage % 3]);
+    if (cr_count > 0) printf("\x1b[3;1HSTART IN %d   ", 1 + cr_count / 60);
+    else if (cr_msg_t > 0) printf("\x1b[3;1H%-20s", cr_msg);
+    else printf("\x1b[3;1H%-20s", "                    ");
 }
 
 // ================================================================ Dirt Road Brawler (one-on-one fighter)
@@ -930,7 +1028,7 @@ const Arcade ARC[8] = {
     { "VIPER BROS", "RUN, JUMP, STOMP THE CRAWDADS.", "D-PAD MOVE  A JUMP  B RUN", viper_init, plat_cont, plat_tick, plat_draw, plat_score, plat_hud },
     { "PILLMAN", "EAT THE DOTS. DODGE THE GERMS.", "D-PAD MOVE.  GREEN VITAMINS = POWER", pill_init, pill_cont, pill_tick, pill_draw, pill_score, pill_hud },
     { "LAST DREAM", "ONE HERO. ENDLESS NIGHTMARES.", "UP/DOWN CHOOSE   A CONFIRM", dream_init, dream_cont, dream_tick, dream_draw, dream_score, dream_hud },
-    { "CRUISIN' THE PLANET", "BEAT THE CLOCK ACROSS THE WORLD.", "D-PAD STEER   A GAS   B BRAKE", cruise_init, cruise_cont, cruise_tick, cruise_draw, cruise_score, cruise_hud },
+    { "CRUISIN' THE PLANET", "EIGHT CARS. THREE STAGES. BEAT THE CLOCK.", "D-PAD STEER  A GAS  B BRAKE  L DRIFT", cruise_init, cruise_cont, cruise_tick, cruise_draw, cruise_score, cruise_hud },
     { "DIRT ROAD BRAWLER", "SETTLE IT ON THE DIRT ROAD.", "A PUNCH  B KICK  L/DOWN BLOCK", brawl_init, brawl_cont, brawl_tick, brawl_draw, brawl_score, brawl_hud },
     { "CANNOLINO'S QUEST", "SAVE PIROUETTA FROM BARONE BRODO!", "D-PAD MOVE  A JUMP  B SHOOT", cann_init, plat_cont, plat_tick, plat_draw, plat_score, plat_hud },
     { "AIR HOCKEY", "FIRST TO SEVEN.", "TOUCH OR D-PAD: YOUR MALLET", hockey_init, hockey_cont, hockey_tick, hockey_draw, hockey_score, hockey_hud },

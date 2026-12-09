@@ -1,3 +1,14 @@
+## 2026-12-09 (late, 2) — Freebuff — Cruisin' the Planet rewritten toward the Getaway game
+Owner: the ICW racing minigame should work more like his Getaway driver game, with better scenery and cars, and feel like
+a real racing game.
+arcade.c: the cruise section was rewritten. Handling from the Getaway car table (ds/kit/nrphys.js, sedan): 5 gears,
+165 km/h, accel 24, brake 10, grip 0.91, 30 deg steering, plus slip and a handbrake on L. Added a 3-2-1-GO countdown,
+seven rivals with a live place, checkpoints worth +20 s (every third clears the stage), gears on the HUD, off-road grip
+and top-speed loss, a bump that scrubs speed, new car models (wedge nose, cabin, glass, lights, spoiler, wheels, shadow),
+a road with lane lines, kerbs, rumble strips and guard rails, and three scenery sets (trees and green skyline, cacti and
+dunes with a low sun, lit buildings and street lamps with a moon).
+Built: icw.nds 1,846,660 B, links clean. Shipped in the release pack, the quick download and ds/artifacts.
+Not verified: no DS emulator here, and this ROM still comes from the older tree in the pack, not the owner's own ICW tree.
 ## 2026-12-09 (late) — Freebuff — Jabroni Hawk look and moves, Hounds enemies
 Owner: improving Jabroni Hawk should have been more realistic tiles, new moves and gameplay closer to Tony Soprano Pro
 Skater, and the Hounds minigame should have zombie and alien enemies that look like the 2D Hounds characters in 3D.

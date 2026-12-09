@@ -105,3 +105,27 @@ card now reads `DRONES, INFECTED AND ALIENS. HOLD THE SITE.`
 
 Built only. No DS emulator here, so neither the new look of the floor, the two moves nor the new enemies have been seen
 running; and this ROM still comes from the older tree in the pack, not the owner's own ICW tree.
+
+## 9. Cruisin' the Planet drives like the Getaway game (2026-12-09)
+
+The owner: the ICW racing minigame should work more like his Getaway driver game, with better scenery and cars and a
+real racing feel. The handling now comes from the Getaway car table in `ds/kit/nrphys.js` (the sedan entry): 5 gears,
+165 km/h, accel 24, brake 10, grip 0.91 and 30 degrees of steering. It replaces the old one-number speed.
+
+* **Gears and a speedometer.** Engine pull drops a step per gear, so the car keeps pulling but slower high up; the HUD
+  reads `TIME / KMH / GEAR / POS 3/8 / CKPT`.
+* **Grip, slip and a handbrake.** Steering authority falls with speed, the car leans into the turn (`cr_yaw`), and L is a
+  handbrake that cuts grip, adds slip and lets the tail step out. Off the road the grip drops and the top speed halves.
+* **A start you have to time.** A 3 second countdown (3 / 2 / 1 / GO!) holds the car on the line, and the clock does not
+  run until it says go.
+* **A race, not a drive.** Seven rivals on the road, a live place (1 of 8), a bump that scrubs your speed, and
+  checkpoints that pay +20 seconds. Every third checkpoint clears the stage.
+* **Cars.** Every car is now a proper model: a wedge nose, a body, a cabin with a windscreen, side and rear glass,
+  headlights, tail lights, a spoiler on yours, four wheels with rims, and a shadow under it.
+* **Scenery.** Three stages with their own look: Green Hills have trees, verges and a green skyline; the Red Desert has
+  cacti, boulders, dunes and a low sun; Night City has lit office blocks, street lamps and a moon. The road itself gets
+  lane-edge lines, rumble strips, kerbs and guard rails, and the verge is drawn per stage.
+
+Built with BlocksDS: `icw.nds` 1,846,660 bytes, links clean. Shipped in the release pack, the quick download and
+`ds/artifacts/icw_wrestling/`. Not run: there is no DS emulator on this machine, and the ROM still comes from the older
+tree in the pack rather than the owner's own ICW tree.

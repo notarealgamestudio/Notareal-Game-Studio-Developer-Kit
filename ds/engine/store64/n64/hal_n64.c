@@ -151,10 +151,14 @@ static surface_t *cur_surf;
  * and stretched 4:5 in both directions (nearest); every 4th source row is written twice by copying the finished row.  Written through the CACHED alias, then
  * flushed once, because stores through the uncached display pointer cost ~60 cycles each. */
 static U32 lut32[32768];
+/* The display buffer is written through its CACHED alias (0x80...) and flushed once in h_present: a store through the
+ * uncached display pointer (0xA0...) costs about 60 cycles, so the world expansion and every HUD pixel would be paid
+ * for at RDRAM-store speed (the world blit already did this; the HUD did not). */
+static U32 *cached_surf(void) { return (U32 *)(((unsigned)cur_surf->buffer & 0x1FFFFFFFu) | 0x80000000u); }
 void h_world_blit(const void *px, int w, int h)
 {
     static int init; if (!init) { for (int i = 0; i < 32768; i++) lut32[i] = TOPIX(RGB15((i >> 10) & 31, (i >> 5) & 31, i & 31)); init = 1; }
-    U32 *dst = (U32 *)(((unsigned)cur_surf->buffer & 0x1FFFFFFFu) | 0x80000000u);
+    U32 *dst = cached_surf();
     int prev = -1;
     for (int y = 0; y < 240; y++)
     {   int sy = y * 4 / 5; U32 *d = dst + y * 320;
@@ -165,7 +169,6 @@ void h_world_blit(const void *px, int w, int h)
             U32 p0 = lut32[(a >> 17) & 0x7FFF], p1 = lut32[(a >> 1) & 0x7FFF], p2 = lut32[(b >> 17) & 0x7FFF], p3 = lut32[(b >> 1) & 0x7FFF];
             d[0] = p0; d[1] = p0; d[2] = p1; d[3] = p2; d[4] = p3; d += 5; }
     }
-    data_cache_hit_writeback_invalidate(dst, 320 * 240 * 4);
 }
 pix_t *h_frame(void)
 {
@@ -174,7 +177,7 @@ pix_t *h_frame(void)
 #else
     cur_surf = display_get();
 #endif
-    return (pix_t *)cur_surf->buffer;
+    return (pix_t *)cached_surf();   /* the HUD draws through the cached alias too; h_present flushes before the flip */
 }
 void h_present(const pix_t *buf)
 {
@@ -188,7 +191,8 @@ void h_present(const pix_t *buf)
       bm_pn++; if (bm_pn >= 8) { for (int i = 0; i < 10; i++) { bm_shown[i] = bm_prof[i] / 8 / 46875; bm_prof[i] = 0; } bm_pn = 0; }
       for (int i = 0; i < 10; i++) { itoa_(bm_shown[i], fb_); txt(190 + (i % 5) * 26, 202 + (i / 5) * 14, fb_, RGB15(31, 31, 31), 1); } }
 #endif
-    (void)buf;      /* the display buffer is written through its uncached alias / by the RDP, so no cache writeback is needed */
+    (void)buf;      /* the whole frame was written through the cached alias: one flush, then the flip */
+    data_cache_hit_writeback_invalidate(cached_surf(), 320 * 240 * 4);
     display_show(cur_surf); snd_fill();
 }
 int main(void)

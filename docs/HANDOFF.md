@@ -364,8 +364,9 @@ layout on screen.
 
 **The four next steps for this game, in value order** (direction agreed with the owner, none started):
 
-1. **A mission/encounter editor.** `MISSIONS` is still code: renaming an area, retargeting an objective or adding
-   a fifth mission needs a `.js` edit. It is the last place this game breaks the no-code rule.
+1. **~~A mission/encounter editor.~~ Done 9 December 2026 (`cfg.missions`, the Arcade tab's Campaign missions
+   panel, `A.missionList`; `test_arcade` 17/0).** The N64 C engine still keeps its four compiled missions, so the
+   cartridge does not take the edits yet.
 2. **A "test my game" button** that runs `A.militaryBot` across seeds with the current loadout and reports win
    rate and where fights stall, so a non-coder can prove their edits are still finishable.
 3. **An export-coverage badge** per console: which cfg keys the DS C engine actually reads, so nobody ships a

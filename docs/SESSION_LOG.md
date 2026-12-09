@@ -248,3 +248,9 @@ Owner report: playing Jabroni Hawk at Joe's and exiting back to the bedroom froz
 - 2026-12-08 22:20 (Claude) Wrote docs/ULTIMATE_TOOL_ROADMAP.md: the whole-program review and phased path to the intended tool.
 - 2026-12-08 22:30 (Claude) Owner: Mr. Domino 2 is a fan project to build ON the original, not redesign it. Roadmap and games_source index corrected; the Domino Run rewrite is not the sequel.
 - 2026-12-08 22:40 (Claude) Owner clarified: Mr. Domino 2 = a fan-made sequel for his own enjoyment that looks similar to the original (not a patch). Roadmap corrected again.
+
+## Mr. Domino 2 fan sequel (owner's personal project) - step 1
+- Ran owner's original disc in pcsx_rearmed (emurun psx). Game = 3D tabletop domino-toppling puzzle (chess board, casino, roulette).
+- Disc files are plain ISO files; STAGEnn/{C,O}nn.TMD are standard Sony TMD. ds/tools/psx_rip/tmd.py parses them (C01 2233 prims, O01 2686, 0 index errors); view.py renders a contact sheet. O01 decodes to dice, dominoes, pawns, chips, roulette wheel.
+- Ripped assets stay LOCAL (/tmp/dom/disc), never committed; only the tools are.
+- Next: TH4 textures + PALET CLUTs, DMN (character anim data, not a TMD), then one playable tabletop stage.

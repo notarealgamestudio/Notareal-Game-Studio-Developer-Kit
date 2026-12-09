@@ -6,6 +6,12 @@
 
 [ds/docs/plans/06_CONVENIENCE_STORE_64.md](../../ds/docs/plans/06_CONVENIENCE_STORE_64.md)
 
+## People
+
+Every unnamed pedestrian has one of six personalities: nerve-racked, hothead, strange, smartass, kind or loudmouth. Their
+personality picks their talk lines, and decides whether they cower or fight back when you hit them. Test:
+`python3 tests/store64_npc_host.py`.
+
 ## Crashes
 
 Cars now crash: they knock people down and throw them, they bounce off other cars instead of driving through them, and

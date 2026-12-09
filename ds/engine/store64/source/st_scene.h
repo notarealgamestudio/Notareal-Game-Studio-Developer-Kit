@@ -198,7 +198,8 @@ static void scene_render(void)
             case IT_BOX: if (it->a == 0) draw_box(it->x, it->y, 1.0f, CS * 0.5f, 1.0f, art_tex_barrier_i, art_tex_barrier_p, 3); else draw_box(it->x, it->y, 1.0f, 0.6f, 1.5f, art_tex_dumpster_i, art_tex_dumpster_p, 1); break;
             case IT_FENCE: wall(it->x + CS * 0.5f, it->y, it->x - CS * 0.5f, it->y, 0, 2.0f, art_tex_fence_i, art_tex_fence_p, 64, 64, 0, 1, 0, 1, 1, 0, WF_BOTH | WF_ALPHA); break;
             case IT_CAR: car_sprite(&cars[it->a]); break;
-            case IT_PED: { const Ped *p = &peds[it->a]; person_sprite(p->x, p->z, PI_H / 2 - p->a, p->anim, p->speed, &p->look, p->down); } break;
+            case IT_PED: { const Ped *p = &peds[it->a]; float jx = p->cower > 0 ? f_sin(frames * 0.9f) * 0.06f : 0, jz = p->cower > 0 ? f_cos(frames * 1.3f) * 0.06f : 0;   /* a cowering body trembles */
+                person_sprite(p->x + jx, p->z + jz, PI_H / 2 - p->a, p->anim, p->speed, &p->look, p->down); } break;
             case IT_NAMED: if (it->a == 0) person_sprite(it->x * 0 + (SPOT_STEVE_X + 0.5f) * CS, (SPOT_STEVE_Y + 0.5f) * CS, PI_H / 2, 0, 0, named_look("STEVE"), 0); else person_sprite((SPOT_MH_STAND_X + 0.5f) * CS, (SPOT_MH_STAND_Y + 1.6f) * CS, -PI_H / 2 + PI_H, 0, 0, named_look("REBECCA"), 0); break;
             case IT_PLAYER: person_sprite(p_x, p_z, p_yaw, p_walk, p_speed, &L_AUSTIN, p_down > 0); break;
             case IT_FX: fx_draw(&fx[it->a]); break;

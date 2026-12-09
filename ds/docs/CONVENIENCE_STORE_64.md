@@ -132,6 +132,32 @@ at build time, so it has to be regenerated there for the desktop app to carry th
 3. Mission 2 "Your Next Appointment": drive to Dr. Vane's office, a dialogue scene, a tail to shake.
 4. Combat and police, then the stealth missions.
 
+## Personalities (2026-12-09)
+
+Every unnamed pedestrian now gets one of six personalities when they spawn. The personality picks their small talk and how
+they take a punch. Named story characters are unchanged.
+
+| Personality | Small talk | If you hit them |
+|---|---|---|
+| NERVE-RACKED GUY | apologetic, nervous | cowers and calls for their mother, never swings |
+| HOTHEAD | short and confrontational | always fights back, walks you down and swings |
+| STRANGE MAN | odd, dreamlike | fights half the time, otherwise mutters and cowers |
+| SMARTASS | jokes and insults | usually cowers with a comeback, sometimes fights |
+| KIND STRANGER | wholesome, warm | cowers and apologises, never swings |
+| LOUDMOUTH | foul-mouthed, rude | fights most of the time |
+
+- Lines live in `PERS[]` in `source/store_game.h` (5 talk lines, 3 hit lines, 3 fight lines, 2 cower lines each). Talk with
+  A, or wait: a pedestrian close to you sometimes says a line on their own.
+- A person who fights has 2 or 3 hits in them (hotheads and loudmouths take 3). Each punch removes one; after that they go
+  down and get up angry. A fighter who is left alone for a few seconds, or who cannot get within 14 m, gives up.
+- A cowering body trembles on the spot for about two seconds, says a line, then runs. Fighters swing about once a second
+  for 3 to 5 damage and throw sparks; a crowd of them can waste you, as a crowd should.
+- A pedestrian hit by a car also shouts a line from their personality's hit pool.
+
+Test: `python3 tests/store64_npc_host.py` (10 checks: a hothead fights and hurts the player, a coward cowers and does not,
+both use their own name and lines, and a kind stranger answers with their own voice when talked to).
+The N64 ROM was rebuilt with this code (4,198,400 B) but not booted here.
+
 ## Crashes (2026-12-09)
 
 The cars no longer pass through people or through each other.

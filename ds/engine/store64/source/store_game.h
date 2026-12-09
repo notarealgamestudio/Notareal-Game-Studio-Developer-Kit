@@ -93,8 +93,43 @@ static void shadow_at(float x, float z, float rx, float rz, float yaw)
 }
 
 /* ================= peds, cars, police ================= */
-typedef struct { float x, z, a, speed, anim, kvx, kvz; Look look; int kind, timer, down, flee, active, talk; } Ped;       /* kind 0 pedestrian, 1 cop; kvx/kvz = slide after a car hit */
+typedef struct { float x, z, a, speed, anim, kvx, kvz; Look look; int kind, timer, down, flee, active, talk, pers, hp, fight, cower; float atk_t; } Ped;       /* kind 0 pedestrian, 1 cop; kvx/kvz = slide after a car hit; pers = personality; fight/cower = reaction timers */
 typedef struct { float x, z, a, speed, hop; int color, driver, active, parked, cop, dir, stuck, locked, kindc, dmg; } Car;     /* driver -1 none 0 player 1 npc; kindc 0 sedan 1 pickup */
+/* ---- personalities: every unnamed pedestrian gets one. It picks their small talk and how they take a punch. ---- */
+enum { PE_COWARD, PE_HOTHEAD, PE_WEIRDO, PE_JOKER, PE_KIND, PE_LOUD, PE_N };
+typedef struct { const char *who; const char *talk[5]; const char *hit[3]; const char *fight[3]; const char *cower[2]; int fight_pct, cower_pct; } Pers;
+static const Pers PERS[PE_N] = {
+    { "NERVE-RACKED GUY",
+      { "Please don't talk to me.", "Is someone following you? I mean me.", "I only came out for milk.", "If I stand very still, it can't see me.", "My therapist says I'm doing great." },
+      { "Okay! Take my wallet!", "Not the face, please!", "I have a family!" },
+      { "I'm... I'm calling my mother!", "Don't! I bruise like a peach!" },
+      { "I'm calling my mother!", "Don't hurt me, don't hurt me." }, 0, 100 },
+    { "HOTHEAD",
+      { "What!", "You looking at me?", "Say it to my face.", "This town is full of clowns.", "Mind your business, chief." },
+      { "You just made a big mistake.", "Oh, you wanna go?", "I've waited all day for this." },
+      { "Come on then!", "I'll fold you, buddy.", "Put 'em up, store boy." },
+      { "Fine. FINE.", "I'm not scared of you." }, 100, 0 },
+    { "STRANGE MAN",
+      { "The pigeons know your name.", "I met a man made of weather.", "Do you ever hear a phone that isn't there?", "I sold my shadow. Good price.", "There's a door in the lake." },
+      { "You've disturbed the arrangement.", "The moon saw that.", "It doesn't hurt. It echoes." },
+      { "The lake sends its regards.", "I will fold you into a shape." },
+      { "The arrangement is off, then.", "I'll go. The birds are watching." }, 50, 20 },
+    { "SMARTASS",
+      { "Nice shirt. Was it on sale?", "I'm not saying you're slow, but snails wave.", "Hey, it's the Quick Mart guy. Discount?", "You look like a man who eats cereal for dinner.", "I'd shake your hand, but I don't know where it's been." },
+      { "Whoa, hands! I'm a local treasure!", "Okay, okay, you're the tough one. Happy?", "I'm telling everyone about this." },
+      { "You swing like a man with one arm.", "This is going in the group chat." },
+      { "Touché. I'll be over here.", "Fine, I'm leaving. Rude town." }, 35, 40 },
+    { "KIND STRANGER",
+      { "You look tired, honey. Drink some water.", "My grandson works nights too. You take care.", "Thank you for keeping the store open.", "Here, have a lozenge. Your voice sounds rough.", "You're doing better than you think." },
+      { "Oh! Oh dear. Are you alright?", "That's alright. We all have days.", "Please don't. I'm not angry, I'm worried." },
+      { "I don't want to do this.", "Stop it. Please." },
+      { "I'll go. God bless you.", "I'm sorry. I'm sorry. I'll leave." }, 0, 85 },
+    { "LOUDMOUTH",
+      { "This town's a toilet and I'm the only one who cleans it.", "Bought a hot dog here. Got a divorce. Not related.", "You know what's bullshit? Parking.", "The hell is that smell? Burnt hair and hope.", "I've had better service in a jail." },
+      { "What the hell is wrong with you?!", "You piece of shit!", "Cheap shot from a cheap town." },
+      { "Alright, you dickhead. Let's do this.", "I'll knock your teeth into next week." },
+      { "Yeah, run. See if I care.", "Not worth my time, pal." }, 70, 10 },
+};
 #define MAX_PEDS 12
 #define MAX_CARS 10
 static Ped peds[MAX_PEDS]; static Car cars[MAX_CARS]; static int car_crashes;   /* hard hits taken by the car the player drives */
@@ -116,6 +151,7 @@ static void spawn_ped(Ped *p, int kind)
 {
     float x, z; if (!find_cell(1, p_x, p_z, kind ? 30 : 22, kind ? 45 : 60, &x, &z, 0)) return;
     memset(p, 0, sizeof *p); p->x = x + (rndf() - 0.5f) * 3; p->z = z + (rndf() - 0.5f) * 3; p->a = rndf() * 6.2832f; p->kind = kind; p->look = kind ? L_COP : random_look(); p->active = 1; p->talk = rndi(1000);
+    p->pers = kind ? PE_HOTHEAD : rndi(PE_N); p->hp = 2 + (p->pers == PE_HOTHEAD || p->pers == PE_LOUD);
 }
 static void spawn_car(Car *c, int cop)
 {
@@ -166,6 +202,24 @@ static void ped_knocked(Ped *q, float from_x, float from_z, float vx, float vz)
     q->down = 1; q->timer = 150 + rndi(120); q->speed = 0; q->flee = 0;
     float dx = q->x - from_x, dz = q->z - from_z, d = f_sqrt(dx * dx + dz * dz) + 0.01f;
     q->kvx = vx + dx / d * 2.2f; q->kvz = vz + dz / d * 2.2f;
+    if (!dialog_active() && rndf() < 0.5f) say_d(PERS[q->pers].who, PERS[q->pers].hit[rndi(3)]);
+}
+/* the player punched this pedestrian: fight back, cower, or go down. Their personality decides, and they say why. */
+static void ped_attacked(Ped *q)
+{
+    if (!q->active) return;
+    const Pers *pe = &PERS[q->pers];
+    if (q->kind == 1) { crime(2); q->down = 1; q->timer = 200; q->speed = 0; if (!dialog_active()) say_d("OFFICER", "ASSAULTING AN OFFICER. BAD IDEA."); h_blip(260, 1); return; }
+    crime(1); q->hp--;
+    if (q->hp > 0 && rndi(100) < pe->fight_pct)
+    {   q->fight = 300 + rndi(240); q->cower = 0; q->speed = 0; q->atk_t = 0.8f; q->a = f_atan2(p_z - q->z, p_x - q->x);
+        if (!dialog_active()) say_d(pe->who, pe->fight[rndi(3)]); h_blip(220, 1); return; }
+    if (q->hp > 0 && rndi(100) < pe->cower_pct)
+    {   q->cower = 90 + rndi(60); q->fight = 0; q->speed = 0;
+        if (!dialog_active()) say_d(pe->who, pe->cower[rndi(2)]); h_blip(180, 1); return; }
+    q->down = 1; q->timer = 240; q->speed = 0; q->fight = 0; q->cower = 0; q->hp = 2;
+    if (!dialog_active()) say_d(pe->who, pe->hit[rndi(3)]); h_blip(260, 1);
+    for (int j = 0; j < MAX_PEDS; j++) if (peds[j].active && peds[j].kind == 0 && d2(peds[j].x, peds[j].z, q->x, q->z) < 420) peds[j].flee = 300;
 }
 static void car_hits_ped(Car *c)
 {
@@ -291,10 +345,24 @@ static void ped_update(Ped *p)
     {   float dt = 1.0f / 60.0f;
         move_slide(&p->x, &p->z, p->kvx * dt, p->kvz * dt, 0.4f); p->kvx *= 0.90f; p->kvz *= 0.90f;
         if (--p->timer <= 0) { p->down = 0; p->flee = 300; p->kvx = p->kvz = 0; } return; }
+    if (p->fight > 0)
+    {   /* a fighter walks you down and swings; they give up if you get far away */
+        float dx = p_x - p->x, dz = p_z - p->z, dd = f_sqrt(dx * dx + dz * dz); p->fight--;
+        if (dd > 14.0f) { p->fight = 0; p->flee = 120; return; }
+        p->a = f_atan2(dz, dx);
+        if (dd > 1.3f) { p->speed = 3.4f; move_slide(&p->x, &p->z, dx / dd * p->speed * dt, dz / dd * p->speed * dt, 0.4f); p->anim += p->speed * dt * 3.2f; }
+        else
+        {   p->speed = 0; if (p->atk_t > 0) p->atk_t -= dt;
+            else { p->atk_t = 1.1f; health -= 3 + rndi(3); if (health < 0) health = 0; h_blip(200, 1); cam_shake(0.2f); fx_sparks(p_x, 1.2f, p_z, 3);
+                if (rndi(4) == 0) say_d(PERS[p->pers].who, PERS[p->pers].fight[rndi(3)]); } }
+        return; }
+    if (p->cower > 0) { p->cower--; p->speed = 0; if (p->cower == 0) p->flee = 240; return; }
     float sp = 1.4f, tx, tz;
     if (p->kind == 1) { tx = p_x; tz = p_z; sp = 4.2f + wanted * 0.35f; if (d2(tx, tz, p->x, p->z) < 1.7f) { sp = 0; busted_clock += dt; } }
     else if (p->flee > 0) { p->flee--; tx = p->x + (p->x - p_x); tz = p->z + (p->z - p_z); sp = 4.0f; }
-    else { tx = p->x + f_cos(p->a) * 4; tz = p->z + f_sin(p->a) * 4; int k = kind_at(tx, tz); if (!(k == T_SIDEWALK || k == T_CROSS_H || k == T_CROSS_V || k == T_PARKING) || rndf() < 0.004f) { p->a += (rndf() < 0.5f ? 1 : -1) * PI_H / 2; return; } }
+    else { tx = p->x + f_cos(p->a) * 4; tz = p->z + f_sin(p->a) * 4; int k = kind_at(tx, tz); if (!(k == T_SIDEWALK || k == T_CROSS_H || k == T_CROSS_V || k == T_PARKING) || rndf() < 0.004f) { p->a += (rndf() < 0.5f ? 1 : -1) * PI_H / 2; return; }
+        /* small talk in the street: rare, and only close enough to hear */
+        if (rndf() < 0.00018f && !dialog_active() && d2(p->x, p->z, p_x, p_z) < 225.0f) say_d(PERS[p->pers].who, PERS[p->pers].talk[rndi(5)]); }
     float a = f_atan2(tz - p->z, tx - p->x); p->a = a; p->speed = sp; float ox = p->x, oz = p->z;
     move_slide(&p->x, &p->z, f_cos(a) * sp * dt, f_sin(a) * sp * dt, 0.4f); if (p->x == ox && p->z == oz && sp > 0) p->a += PI_H / 2; p->anim += sp * dt * 3.2f;
 }
@@ -549,8 +617,7 @@ static void outside_update(unsigned kd, unsigned kh, int sx, int sy)
         } }
     if (punch_t > 0) punch_t--;
     if ((kd & K_RELOAD) && !dialog_active())
-    {   punch_t = 12; for (int i = 0; i < MAX_PEDS; i++) { Ped *q = &peds[i]; if (!q->active || q->down) continue; float dx = q->x - p_x, dz = q->z - p_z; if (dx * dx + dz * dz < 3.2f && dx * f_sin(p_yaw) + dz * f_cos(p_yaw) > 0) { q->down = 1; q->timer = 240; q->speed = 0; crime(q->kind == 1 ? 2 : 1); h_blip(260, 1);
-            for (int j = 0; j < MAX_PEDS; j++) if (peds[j].active && peds[j].kind == 0 && d2(peds[j].x, peds[j].z, q->x, q->z) < 400) peds[j].flee = 300; break; } } }
+    {   punch_t = 12; for (int i = 0; i < MAX_PEDS; i++) { Ped *q = &peds[i]; if (!q->active || q->down) continue; float dx = q->x - p_x, dz = q->z - p_z; if (dx * dx + dz * dz < 3.2f && dx * f_sin(p_yaw) + dz * f_cos(p_yaw) > 0) { ped_attacked(q); break; } } }
     {   int best = -1; float bd = 30; for (int i = 0; i < MAX_CARS; i++) { if (!cars[i].active) continue; float d = d2(cars[i].x, cars[i].z, p_x, p_z); if (d < bd) { bd = d; best = i; } }
         near_car = best >= 0 && bd < 14.0f ? best : -1;
         int want = (kd & K_GREN) || ((kd & K_KICK) && near_car >= 0 && bd < 14.0f);
@@ -562,8 +629,13 @@ static void outside_update(unsigned kd, unsigned kh, int sx, int sy)
     if (near_door >= 0 && !dialog_active() && ((kd & K_KICK) || (p_speed > 0 && f_cos(p_yaw) * 0 + (doors[near_door].y + 0.9f) * CS - p_z > -2.2f && p_z < (doors[near_door].y + 1.0f) * CS && f_sin(p_yaw) * 0 + f_cos(p_yaw) < -0.3f))) { door_enter(near_door); return; }
     if ((kd & K_KICK) && !dialog_active() && near_door < 0)
     {   Ped *best = 0; float bd = 6.0f; for (int i = 0; i < MAX_PEDS; i++) { if (!peds[i].active || peds[i].down) continue; float d = d2(peds[i].x, peds[i].z, p_x, p_z); if (d < bd) { bd = d; best = &peds[i]; } }
-        if (best) { static const char *LINES[] = { "Moonlight Holler eggs are back at the park stand. Becca says the hens are spoiled rotten.", "Did you catch ICW last Friday? Steve put Python through the merch table.", "Somebody at Holo Hits got past level 9 on Hounds Reloaded. I don't believe it.", "My cousin works at the Goodwill on Prince Royal. Cliff made her price snow globes in July.", "Joe skated past me yelling about cameras. Then he waved like nothing happened.", "Is it me or is someone always filming outside Quick Mart?", "Dr. Vane's sign says talent consulting. Talent for what?", "Viper Bros at the card store eats quarters. I'm still trying to get the silver chain.", "The mandir has free chai on Sundays. Pandit-ji knows everybody's business.", "Mr. Sharma got robbed. In broad daylight. On South Tacoma Way.", "Mount Rainier's out today. Means the weather's about to turn.", "I-5 traffic is the real final boss.", "You're the Quick Mart guy, right? The coffee's better since you took over." };
-            if (best->kind == 1) say_d("OFFICER", "Keep moving."); else if (wanted >= 1) say_d("PEDESTRIAN", "(They're filming you on their phone.)"); else say_d("PEDESTRIAN", LINES[best->talk % 13]); } }
+        if (best)
+        {   const Pers *pe = &PERS[best->pers];
+            if (best->kind == 1) say_d("OFFICER", "Keep moving.");
+            else if (best->fight > 0) say_d(pe->who, pe->fight[rndi(3)]);
+            else if (best->cower > 0) say_d(pe->who, pe->cower[rndi(2)]);
+            else if (wanted >= 1) say_d(pe->who, "Are you filming this? That's the Quick Mart guy.");
+            else say_d(pe->who, pe->talk[rndi(5)]); } }
 }
 static void world_update(void)
 {

@@ -84,6 +84,18 @@ static void tp_hook(void)
     }
     if (getenv("ST_CARPASS") && frame == atoi(getenv("ST_CARPASS")) + 30)
         fprintf(stderr, "PASSRESULT gap %.2f dmg %d fx %d npcspeed %.1f\n", f_sqrt(d2(cars[0].x, cars[0].z, cars[5].x, cars[5].z)), cars[5].dmg, fx_alive(), cars[5].speed);
+    /* --- personality test: one pedestrian of a chosen personality, one metre and a half in front --- */
+    if (getenv("ST_NPC") && frame == atoi(getenv("ST_NPC")) && gs_state != GS_TITLE)
+    {   const char *e2 = getenv("ST_PERS"); int pers = e2 ? atoi(e2) : 0;
+        in_car = -1; room = -1; p_down = 0; fx_clear(); dq_n = 0; sc_cur = 0; health = 100;
+        { float wx, wz; if (find_cell(1, p_x, p_z, 6, 24, &wx, &wz, 0)) { p_x = wx; p_z = wz; } }   /* away from the store door */
+        Ped *q = &peds[0]; memset(q, 0, sizeof *q);
+        q->x = p_x + f_sin(p_yaw) * 1.6f; q->z = p_z + f_cos(p_yaw) * 1.6f; q->a = p_yaw + 3.14159f;
+        q->active = 1; q->kind = 0; q->pers = pers; q->hp = 2; q->look = random_look(); q->talk = 0;
+        fprintf(stderr, "NPCSET pers %d hp %d at %.1f,%.1f player %.1f,%.1f yaw %.2f\n", pers, q->hp, q->x, q->z, p_x, p_z, p_yaw);
+    }
+    if (getenv("ST_NPC") && frame == atoi(getenv("ST_NPC")) + 100)
+        fprintf(stderr, "NPCRESULT fight %d cower %d down %d hp %d health %d who [%s] line [%s]\n", peds[0].fight, peds[0].cower, peds[0].down, peds[0].hp, health, dq_n ? dq[dq_h].who : "-", dq_n ? dq[dq_h].text : "-");
     const char *e = getenv("ST_TP"); int f; float x, z; if (e && sscanf(e, "%d,%f,%f", &f, &x, &z) == 3 && frame == f) { p_x = x * CS; p_z = z * CS; if (getenv("ST_WANT")) { wanted = (float)atof(getenv("ST_WANT")); crime_clock = 0; } if (getenv("ST_YAW")) { p_yaw = cam_yaw = (float)atof(getenv("ST_YAW")); } if (getenv("ST_MINTP")) game_min = (float)atof(getenv("ST_MINTP")); if (getenv("ST_CASH")) cash = atoi(getenv("ST_CASH")); }
 }
 unsigned h_keys(void) { unsigned k = 0; tp_hook(); if (bot_on) return bot_keys(); for (int i = 0; i < nk; i++) if (frame >= ka[i] && frame <= kb[i]) k |= km[i]; return k; }

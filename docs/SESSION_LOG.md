@@ -1,3 +1,18 @@
+## 2026-12-09 (late, 6) — Freebuff — Convenience Store 64: people have personalities
+Owner: NPCs should have personalities, some cower and some fight back when attacked, with funny, strange, vulgar or
+wholesome lines for the unimportant ones. It should feel like real life.
+`source/store_game.h`: six personalities in `PERS[]` (NERVE-RACKED GUY, HOTHEAD, STRANGE MAN, SMARTASS, KIND STRANGER,
+LOUDMOUTH), each with five talk lines, three lines for being hit, three for fighting and two for cowering. `spawn_ped()`
+gives every unnamed pedestrian one at random; named story characters keep their own lines. Talking (A) uses the
+personality's line; a pedestrian near the player also speaks on their own now and then; a pedestrian hit by a car shouts.
+Punching now goes through `ped_attacked()`: a hothead always swings back (2-3 hit points, walks you down, hits for 3-5),
+a loudmouth usually does, the strange man and smartass sometimes; the nerve-racked guy and the kind stranger cower,
+tremble for two seconds, say a line, then run. Fighters give up after a few seconds or past 14 m.
+`source/st_scene.h`: a cowering body trembles.
+Checked on the PC host: `tests/store64_npc_host.py` 10/10 (hothead fights and takes health, coward cowers and does not,
+both speak under their own name, a kind stranger talks back with their line) and `tests/store64_crash_host.py` 11/11 still.
+Looked at the frames: the HUD shows `HOTHEAD / I'LL FOLD YOU, BUDDY.` with a punch spark.
+N64 ROM rebuilt (`nr_store64.z64`, 4,198,400 B) but NOT booted: no N64 emulator or handheld here.
 ## 2026-12-09 (late, 5) — Freebuff — Convenience Store 64: cars crash into people and each other
 Owner: the cars have no collision and need crashing sprites and motion; today they drive through you.
 What was found: traffic cars only pushed the player a little and never touched pedestrians; an NPC car never checked

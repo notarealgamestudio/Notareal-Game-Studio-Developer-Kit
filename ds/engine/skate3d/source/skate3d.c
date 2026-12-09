@@ -248,11 +248,14 @@ static void xtras_setup(void)
     nXB = nXW = nXG = 0; gap_in = -1; is_mall = CAMP_N && CAMP_I == 4;
     if (!CAMP_N) return;
     switch (CAMP_I) {
-    case 0: gap_x(1.6f, 5.0f, 8.2f, 13.5f, "DRIVEWAY GAP", 600, 0.7f, 3.0f, 17); break;
-    case 1: gap_x(5.2f, 8.6f, -13.0f, -5.2f, "DELI ALLEY GAP", 700, 0.8f, 2.8f, 18); break;
+    /* The gaps are placed clear of the level's tall spine. The driveway gap used to run from x 1.6 to 5.0 at z 8.2..13.5,
+     * and its run-up wedge (-1.4..1.6) sat on top of North Caldwell's 2.8 m spine (x -6..6, z 8.4..15.6): two ramps in
+     * the same place, so you hit a 0.7 m bump halfway up the big one. It is out in the clear lane at x 9.4..12.8 now. */
+    case 0: gap_x(9.4f, 12.8f, 8.2f, 13.5f, "DRIVEWAY GAP", 600, 0.7f, 3.0f, 17); break;
+    case 1: gap_x(10.5f, 13.9f, -13.0f, -5.2f, "DELI ALLEY GAP", 700, 0.8f, 2.8f, 18); break;  /* was x 5.2..8.6: its run-up wedge clipped the ramp at (0,-6) */
     case 2: gap_x(4.5f, 7.9f, 7.2f, 11.8f, "STAGE DOOR GAP", 800, 0.8f, 2.8f, 18);
-            gap_x(-3.0f, 3.0f, -11.5f, -7.0f, "VERT GAP", 2000, 1.5f, 2.6f, 27); break;
-    case 3: gap_x(-2.2f, 1.6f, 9.0f, 13.0f, "TRUCK YARD GAP", 800, 0.8f, 2.8f, 18);
+            gap_x(10.0f, 14.0f, -12.6f, -8.6f, "VERT GAP", 2000, 1.5f, 2.6f, 27); break;   /* was x -3..3 z -11.5..-7, on top of the spine at (0,-12) */
+    case 3: gap_x(4.0f, 7.4f, 8.4f, 11.6f, "TRUCK YARD GAP", 800, 0.8f, 2.8f, 18);     /* was x -2.2..1.6, on the spine at (-6,12); z stops short of the crate stack at z 12..16 */
             gap_x(-8.0f, -2.0f, -13.2f, -10.8f, "VERT GAP", 2000, 1.5f, 2.6f, 27); break;
     case 4: {
         const float D = 3.2f;

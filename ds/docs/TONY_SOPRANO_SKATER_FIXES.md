@@ -361,3 +361,31 @@ Not checked: **still not played** (no DS emulator here) and **the new textures w
 the brick scale and the oil stains read on the actual screen. If a level has no WALL texture in the asset library the
 walls stay flat; if the texture is too small or too large the number to change is the `1.6f` in the two `uw`/`vh` lines
 of `build_park`. This is DS only: the N64 and the studio page's Sk3 engine have neither the new moves nor the textures.
+
+# Follow-up 11 (2026-12-09): the North Caldwell ramp on top of another ramp
+
+Owner: "on tony soprano on the north caldwell level the ramp before the S seems to be in overtop of another ramp making
+it hard to use".
+
+Cause: two things were laid on the same ground. North Caldwell carries one tall spine at (0, 12), 2.8 m high, half width
+6 m, half depth 3.6 m, so it covers x -6..6 and z 8.4..15.6 - the last "S" letter floats over it at z 20. The extra
+section that dresses the level (`xtras_setup`, `case 0`) added the DRIVEWAY GAP pit at x 1.6..5.0, z 8.2..13.5 with a
+0.7 m kicker on each side. The left kicker runs x -1.4..1.6 at z 8.2..13.5, so it sat inside the big spine: two ramps in
+one place, and a 0.7 m bump halfway up the 2.8 m one. That is what made it hard to ride.
+
+Fix: the DRIVEWAY GAP moved to the clear lane at x 9.4..12.8, z 8.2..13.5. Same gap, same points, no ramp under it.
+
+The same check found the same fault on two other levels, so those were moved too, in `xtras_setup`:
+- Satriale's: DELI ALLEY GAP x 5.2..8.6 -> x 10.5..13.9 (its left kicker clipped the ramp at (0,-6)).
+- Bada Bing: VERT GAP x -3..3, z -11.5..-7 -> x 10..14, z -12.6..-8.6 (it sat on the spine at (0,-12)).
+- Waste Management: TRUCK YARD GAP x -2.2..1.6 -> x 4..7.4, and z 9..13 -> z 8.4..11.6 so its right kicker clears
+  the crate stack at x 8..12, z 12..16 (it sat on the spine at (-6,12)).
+
+Checked: a box test over every gap, its two 3 m kickers, all four ramps and both solid blocks of all four levels reports
+no overlap (it reported one for Satriale's and one for Waste Management before the last two moves). `make` in
+`ds/engine/skate3d` exit 0, both campaign ROMs rebuilt and `verify: ok`, and `test_skate_levels`, `test_skate_pro`,
+`test_rom_markers`, `test_kit` and `test_build_stamp` all pass.
+
+Not checked: **not played and not looked at** - there is no DS emulator here. The numbers say the ramps no longer share
+ground; only a run on the Anbernic can say the driveway gap now rides well in its new lane. This is the DS build only:
+the N64 and the studio page do not place these extra gaps.

@@ -1,3 +1,10 @@
+## 2026-12-09 (night 2) — Freebuff — Tony Soprano Pro Skater (DS): the ramp on top of a ramp on North Caldwell
+Owner: on North Caldwell the ramp before the S is on top of another ramp and is hard to use.
+Cause: the tall spine at (0,12) (x -6..6, z 8.4..15.6) and the DRIVEWAY GAP kicker (x -1.4..1.6) shared the same ground.
+Fix: the gap moved to x 9.4..12.8; the box test also caught the deli alley gap clipping a Satriale's ramp and the vert and
+truck yard gaps on spines at Bada Bing and Waste Management, so all four were moved clear.
+Checked: no overlap in the box test, `make` exit 0, both ROMs rebuilt with `verify: ok`, five DS tests pass. Not played.
+Files: ds/engine/skate3d/source/skate3d.c, ds/docs/TONY_SOPRANO_SKATER_FIXES.md (Follow-up 11).
 # Session log (newest first)
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.

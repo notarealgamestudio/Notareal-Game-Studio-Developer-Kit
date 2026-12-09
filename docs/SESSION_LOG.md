@@ -240,3 +240,4 @@ Owner report: playing Jabroni Hawk at Joe's and exiting back to the bedroom froz
 - 2026-12-08 21:50 (Claude) GAD mixer 16k->11k gave 253->261 loops only; reverted (keeps 16k sample quality).
 - 2026-12-08 21:28 (Claude) Owner ran GAD RDP test ROM on the RG DS Plus: crashed. RDP route dead; CPU renderer only.
 - 2026-12-08 21:31 (Claude) Owner: GAD (CPU, 106x80 upscaled) runs fine on the RG DS Plus. Harness numbers overstated the problem.
+- 2026-12-08 21:31 (Claude) Owner on the RG DS Plus: totally playable, maybe a little slow but much better (taken as Convenience Store 64 after the GAD report). Speed accepted for now.

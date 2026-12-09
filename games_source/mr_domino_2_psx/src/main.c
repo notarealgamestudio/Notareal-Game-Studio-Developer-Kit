@@ -10,6 +10,7 @@
 #include <psxgte.h>
 #include <psxapi.h>
 #include <psxpad.h>
+#include <stdarg.h>
 #include <inline_c.h>
 #include "sintab.h"
 #include "tracks.h"
@@ -59,16 +60,18 @@ static void load_character_anim(int c) {
 typedef struct { DISPENV disp; DRAWENV draw; uint32_t ot[OT_LEN]; uint8_t p[PKT_LEN]; } DB;
 static DB db[2]; static int dba; static uint8_t *nextpri, *pktend;
 static void init_display(void) {
-    SetDefDispEnv(&db[0].disp, 0, 0, SW, SH); SetDefDrawEnv(&db[0].draw, 0, 240, SW, SH);
-    SetDefDispEnv(&db[1].disp, 0, 240, SW, SH); SetDefDrawEnv(&db[1].draw, 0, 0, SW, SH);
+    /* Each buffer draws into and displays the same VRAM area, as PSn00bSDK's own example does. */
+    SetDefDispEnv(&db[0].disp, 0, 0, SW, SH); SetDefDrawEnv(&db[0].draw, 0, 0, SW, SH);
+    SetDefDispEnv(&db[1].disp, 0, 240, SW, SH); SetDefDrawEnv(&db[1].draw, 0, 240, SW, SH);
     for (int i = 0; i < 2; i++) { setRGB0(&db[i].draw, 34, 22, 14); db[i].draw.isbg = 1; db[i].draw.dtd = 1; }
     dba = 0; nextpri = db[0].p; pktend = db[0].p + PKT_LEN - 64;
     ClearOTagR(db[0].ot, OT_LEN); ClearOTagR(db[1].ot, OT_LEN); PutDrawEnv(&db[0].draw);
 }
 static void flip(void) {
     DrawSync(0); VSync(0);
-    PutDispEnv(&db[dba].disp); PutDrawEnv(&db[dba].draw); SetDispMask(1);
-    DrawOTag(db[dba].ot + OT_LEN - 1);
+    PutDrawEnv(&db[dba].draw);
+    DrawOTag(db[dba].ot + OT_LEN - 1);             /* the world and, in bucket 0, the HUD text on top of it */
+    PutDispEnv(&db[dba].disp); SetDispMask(1);     /* show that buffer from the next vblank */
     dba ^= 1; nextpri = db[dba].p; pktend = db[dba].p + PKT_LEN - 64; ClearOTagR(db[dba].ot, OT_LEN);
 }
 
@@ -377,27 +380,56 @@ static void draw_world(void) {
         tsb_ov = -1; clut_ov = -1;
     }
 }
+/* HUD text goes into the frame's ordering table with FntSort, the way PSn00bSDK's own example does it: text flushed
+ * with FntFlush ignores the buffer's clip area and lands in the wrong framebuffer.  Bucket 0 is drawn last, so the
+ * text sits on top of the world.  x is in pixels, y is the top of the 8-pixel line. */
+static void hud_at(int x, int y, const char *fmt, ...) {
+    char b[96];
+    va_list ap;
+    if (nextpri + 32 * sizeof(SPRT_8) + 128 >= pktend) return;
+    va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
+    nextpri = (uint8_t *)FntSort(db[dba].ot, nextpri, x, y, b);
+}
+static void hud_mid(int y, const char *fmt, ...) {
+    char b[96];
+    va_list ap;
+    if (nextpri + 32 * sizeof(SPRT_8) + 128 >= pktend) return;
+    va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
+    nextpri = (uint8_t *)FntSort(db[dba].ot, nextpri, (SW - (int)strlen(b) * 8) / 2, y, b);
+}
 static void hud(void) {
     static const char *FAIL[5] = {"", "THE CHAIN CAUGHT YOU!", "THE CHAIN BROKE!", "OUT OF DOMINOES!", "THE CHAIN STOPPED!"};
     int playing = state == ST_COUNT || state == ST_RUN || state == ST_FINALE || state == ST_PAUSE
                || state == ST_RESULT || state == ST_FAIL;
-    if (playing) FntPrint(-1, "POINTS %6d          DOMINOES %3d\n", score, supply);
+    if (playing) hud_at(8, 8, "POINTS %6d          DOMINOES %3d", score, supply);
     if (state == ST_TITLE) {
-        FntPrint(-1, "\n\n\n\n     NO ONE CAN STOP MR. DOMINO 2\n\n            PHAT TONY'S CASINO\n\n");
-        if (frame_no & 32) FntPrint(-1, "             PRESS START\n");
-        FntPrint(-1, "\n\n  HOLD X LAY   L/R STEER   O DASH\n");
-        if (best) FntPrint(-1, "\n             BEST %d\n", best);
+        hud_mid(72, "NO ONE CAN STOP MR. DOMINO 2");
+        hud_mid(96, "PHAT TONY'S CASINO");
+        if (frame_no & 32) hud_mid(128, "PRESS START");
+        hud_mid(168, "HOLD X LAY   L/R STEER   O DASH");
+        if (best) hud_mid(192, "BEST %d", best);
     } else if (state == ST_SELECT) {
-        FntPrint(-1, "\n\n\n\n        CHOOSE YOUR DOMINO\n\n           < %s >\n\n      D-PAD CHOOSE   START GO\n", CNAME[character]);
+        hud_mid(72, "CHOOSE YOUR DOMINO");
+        hud_mid(112, "< %s >", CNAME[character]);
+        hud_mid(168, "D-PAD CHOOSE   START GO");
     } else if (state == ST_SPEED) {
-        FntPrint(-1, "\n\n\n\n            SPEED  %s\n\n      D-PAD CHOOSE   START GO\n", speed_sel ? "FAST" : "SLOW");
-    } else if (state == ST_PAUSE) FntPrint(-1, "\n\n\n\n\n             PAUSED\n\n         START RESUME\n");
-    else if (state == ST_COUNT) FntPrint(-1, "\n\n\n\n\n\n                  %d\n", 3 - timer / 60);
-    else if (state == ST_RESULT) FntPrint(-1, "\n\n\n\n      STAGE CLEAR!    PLACE %s\n     TRICKS %d/%d   DOMINOES LEFT %d\n\n        FINAL POINTS %d\n\n           PRESS START\n",
-                                        CORD[placing(score) - 1], tricks, NGAD, supply, score);
-    else if (state == ST_FAIL) FntPrint(-1, "\n\n\n\n\n       %s\n\n           PRESS START\n", FAIL[fail_reason]);
-    if (msg_t > 0 && state != ST_TITLE) FntPrint(-1, "\n\n%s\n", msg);
-    if (state == ST_RUN && !ndom && (frame_no & 32)) FntPrint(-1, "\n  HOLD X TO LAY DOMINOES!\n");
+        hud_mid(96, "SPEED  %s", speed_sel ? "FAST" : "SLOW");
+        hud_mid(168, "D-PAD CHOOSE   START GO");
+    } else if (state == ST_PAUSE) {
+        hud_mid(104, "PAUSED");
+        hud_mid(136, "START RESUME");
+    } else if (state == ST_COUNT) hud_mid(112, "%d", 3 - timer / 60);
+    else if (state == ST_RESULT) {
+        hud_mid(72, "STAGE CLEAR!    PLACE %s", CORD[placing(score) - 1]);
+        hud_mid(88, "TRICKS %d/%d   DOMINOES LEFT %d", tricks, NGAD, supply);
+        hud_mid(112, "FINAL POINTS %d", score);
+        hud_mid(160, "PRESS START");
+    } else if (state == ST_FAIL) {
+        hud_mid(104, "%s", FAIL[fail_reason]);
+        hud_mid(136, "PRESS START");
+    }
+    if (msg_t > 0 && state != ST_TITLE) hud_mid(40, "%s", msg);
+    if (state == ST_RUN && !ndom && (frame_no & 32)) hud_mid(200, "HOLD X TO LAY DOMINOES!");
 }
 
 /* ---------------------------------------------------------------- one frame */
@@ -446,8 +478,7 @@ static void game_frame(void) {
     }
     draw_world();
     hud();
-    FntFlush(-1);
-    flip();
+    flip();          /* flip draws the frame and then the HUD text into the same buffer */
 }
 
 static void game_init(void) {
@@ -458,7 +489,7 @@ static void game_init(void) {
     gte_SetGeomScreen(300);
     InitPAD(pad_buff[0], 34, pad_buff[1], 34); StartPAD(); ChangeClearPAD(0);
     load_vram();
-    FntLoad(960, 0); FntOpen(8, 8, SW - 16, SH - 16, 0, 600);
+    FntLoad(960, 0);                       /* the debug font texture, used by FntSort in hud() */
     load_model(floor_bin, floorO, &nfloor); load_model(props_bin, propO, &nprop); load_model(chars_bin, charO, &nchar);
     load_character_anim(0);
     { const int16_t *h = (const int16_t *)heights_bin; HX0 = h[0]; HZ0 = h[1]; HC = h[2]; HNX = h[3]; HNZ = h[4]; HG = h + 5; }

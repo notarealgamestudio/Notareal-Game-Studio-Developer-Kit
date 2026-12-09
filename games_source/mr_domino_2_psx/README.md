@@ -7,9 +7,20 @@ here and must be copied back there.
 
 ## Building
 
-`tools/export_assets.py <extracted disc dir>` writes `build_assets_local/` from the owner's own disc (never
-committed), then CMake + PSn00bSDK as `docs/MR_DOMINO_2_PLAN.md` §13 says. The owner's handheld opens the
-`.cue` from `roms/PSX`.
+Needs PSn00bSDK 0.24 (the prebuilt Linux zip, which carries the mips toolchain and mkpsxiso) plus `cmake` and
+`ninja`; `docs/EMULATORS.md` has the steps.
+
+```
+python3 tools/export_assets.py <extracted disc dir>   # real assets, from the owner's disc (never committed)
+# or, for a smoke build with stand-in shapes:
+python3 tools/stub_assets.py
+cmake -G Ninja -DCMAKE_TOOLCHAIN_FILE=<sdk>/lib/libpsn00b/cmake/sdk.cmake -DPSN00BSDK_TC=<sdk> \
+      -DCMAKE_BUILD_TYPE=Release -B build .
+cmake --build build                                   # build/mr_domino_2.bin + .cue
+```
+
+The owner's handheld opens the `.cue` from `roms/PSX`. A PSX disc needs the console BIOS to run in an
+emulator; this build machine has no BIOS file, so nothing here has seen the game on screen.
 
 ## Testing without a console or the disc
 

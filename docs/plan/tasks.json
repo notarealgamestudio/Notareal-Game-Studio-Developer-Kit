@@ -1606,7 +1606,7 @@
       "done_when": "Owner plays the full game start to finish on the RG DS Plus and approves; phases A-G in the plan each verified in pcsx_rearmed first",
       "status": "doing",
       "owner": "freebuff",
-      "notes": "Taken over from claude (Freebuff cannot open the private repo, so the work is in the mirror games_source/mr_domino_2_psx). Phase A is done in code: run the Stage 1 loop and lay the line, chain follows, five-character select, SLOW/FAST, pause, results with placing and DOMINOES LEFT, four fail reasons, every domino falls flat, a lap is winnable at both speeds. Proven by ds/tests/test_domino2.js (48 checks) which runs the whole PSX engine on the PC through the stand-in headers in ds/tests/host/psx. NOT built for the console (no PSn00bSDK here) and not played on the handheld. Next: copy to the private repo, build the ISO with the owner disc, then phase B (sound), C (art/map tools), D-E (new stages), F (movies), G (polish).",
+      "notes": "Phase A done in code and proven by ds/tests/test_domino2.js (48 checks, engine runs on the PC through ds/tests/host/psx). PSn00bSDK 0.24 is installed here: the engine COMPILES for the console and the disc image BUILDS (mrdom2.exe + mr_domino_2.bin/.cue) with tools/stub_assets.py stand-ins. NOT PLAYED: the PSX core needs scph5501.bin (no BIOS here), and the real game still needs the owner disc files for tools/export_assets.py (STAGE01 C01/O01 TMD, B0100/01/02/09 TH4, PALET01, STAGE13 C13.TMD + B1305.TH4, CHARA/DOMINO01-05.DMN). Work is in the mirror games_source/mr_domino_2_psx; copy back to the private repo. Next: owner disc files, then the real .cue on the RG DS Plus, then phase B (sound).",
       "depends": [],
       "updated": "2026-12-09"
     },

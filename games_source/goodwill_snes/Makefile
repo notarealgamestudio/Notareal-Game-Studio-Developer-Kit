@@ -1,5 +1,6 @@
 ifeq ($(strip $(PVSNESLIB_HOME)),)
-export PVSNESLIB_HOME := /home/claude/tc/snes/pvsneslib
+PVSNESLIB_HOME ?= $(HOME)/tc/snes/pvsneslib
+export PVSNESLIB_HOME
 endif
 export ROMNAME := goodwill
 export ROMTITLE := GOODWILL

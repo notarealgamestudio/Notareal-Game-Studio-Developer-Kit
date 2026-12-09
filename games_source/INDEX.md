@@ -24,4 +24,4 @@ Where each game's final source lives. Built ROMs are in `releases/NOTAREAL_ROMS.
 | Hollow Chorus | DS, GBA, N64 | `ds/engine/monrpg` | BlocksDS, libdragon |
 
 Not in the repo as source: Berea exports (studio output, unverified) and Mr. Domino 2 (never found).
-Many older scripts contain `/home/claude/...` paths; change them before building.
+All hard-coded `/home/claude/...` paths are gone. Where a tool is needed: SNES Makefiles use `PVSNESLIB_HOME` (default `~/tc/snes/pvsneslib`), the SNES test scripts use `SNES_TC_DIR` (default `~/tc/snes`), and Domino Run uses `NR_KIT_PSX` (default `ds/engine/w3soft/psx`). Toolchains themselves are not in the repo.

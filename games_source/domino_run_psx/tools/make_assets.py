@@ -5,7 +5,7 @@ from PIL import Image
 out = sys.argv[1]; os.makedirs(out, exist_ok=True)
 
 # --- splash: 320x240 15-bit BGR555 full screen, logo centred
-logo = Image.open('/home/claude/notareal-kit/n64/nr_logo.png').convert('RGB')
+logo = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'n64', 'nr_logo.png')).convert('RGB')
 scr = Image.new('RGB', (320, 240), (0, 0, 0)); scr.paste(logo, ((320 - logo.width) // 2, (240 - logo.height) // 2))
 raw = bytearray()
 for y in range(240):

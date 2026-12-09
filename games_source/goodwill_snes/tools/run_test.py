@@ -1,11 +1,11 @@
 import sys
-sys.path.insert(0, "/home/claude/tc/snes")
+import os; sys.path.insert(0, os.environ.get("SNES_TC_DIR", os.path.expanduser("~/tc/snes")))   # folder holding the SNES test emulator
 from snesrun import Snes
 import symtab
 
 
 class Game:
-    def __init__(self, rom="/home/claude/goodwill/game/goodwill.sfc"):
+    def __init__(self, rom=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "goodwill.sfc")):
         self.s = Snes(rom)
         self.sym = symtab.load(rom.replace(".sfc", ".sym"))
 

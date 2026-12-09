@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.21)
 project(domino_run LANGUAGES C ASM VERSION 1.0.0)
-set(KIT /home/claude/notareal-kit/psx)
+if(NOT DEFINED ENV{NR_KIT_PSX})
+  set(KIT ${CMAKE_CURRENT_LIST_DIR}/../../ds/engine/w3soft/psx)
+else()
+  set(KIT $ENV{NR_KIT_PSX})
+endif()   # folder with the PSX kit files
 set(ASSETS ${PROJECT_SOURCE_DIR}/build_assets)
 psn00bsdk_add_executable(domino GPREL src/main.c ${KIT}/notareal_psx.c)
 target_include_directories(domino PRIVATE ${KIT} ${ASSETS})

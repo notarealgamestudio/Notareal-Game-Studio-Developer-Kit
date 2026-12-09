@@ -229,13 +229,39 @@ static void lift_update(void)
         l->on = 0;
     }
 }
+// A key opens the whole gate, not only the door cells the hero touched. The old code cleared one column and left the
+// wall above it standing, so on a level where the door sat under the boss arch the way through closed again the moment
+// the door went. Now the door run, doors beside it and the hard blocks stacked above them all go together.
+static void clear_gate(int tx, int ty)
+{
+    int a = ty, b = ty, l = tx, r = tx;
+    while (a > 0 && pt[a - 1][tx] == T_DOOR) a--;
+    while (b < LH - 1 && pt[b + 1][tx] == T_DOOR) b++;
+    for (int n = 0; n < 3; n++)   // a gate can be more than one column wide: take the doors beside it too
+    {
+        if (l > 0 && (pt[a][l - 1] == T_DOOR || pt[b][l - 1] == T_DOOR)) l--; else break;
+    }
+    for (int n = 0; n < 3; n++)
+    {
+        if (r < plen - 1 && (pt[a][r + 1] == T_DOOR || pt[b][r + 1] == T_DOOR)) r++; else break;
+    }
+    for (int c = l; c <= r; c++) for (int y = a; y <= b; y++) if (pt[y][c] == T_DOOR)
+    {
+        pt[y][c] = T_AIR; po[y][c] = 0; burst(c * 16 + 8, y * 16 + 8, 5, CRGB(24, 20, 4));
+    }
+    for (int y = a - 1, k = 0; y >= 0 && k < 6; y--, k++)   // the wall the door is set into
+    {
+        int t = pt[y][tx];
+        if (t != T_HARD && t != T_BRICK && t != T_USED) break;
+        pt[y][tx] = T_AIR; po[y][tx] = 0; burst(tx * 16 + 8, y * 16 + 8, 4, CRGB(24, 20, 4));
+    }
+}
 static void open_doors(void)
 {
     int x0 = (P.b.x >> FXS) - 1, x1 = (P.b.x >> FXS) + P.b.w, y0 = P.b.y >> FXS, y1 = y0 + P.b.h - 1;
     for (int tx = x0 >> 4; tx <= x1 >> 4; tx++) for (int ty = y0 >> 4; ty <= y1 >> 4; ty++) if (tile_at(tx, ty) == T_DOOR)
     {
-        int a = ty, b = ty; while (a > 0 && pt[a - 1][tx] == T_DOOR) a--; while (b < LH - 1 && pt[b + 1][tx] == T_DOOR) b++;
-        for (int r = a; r <= b; r++) { pt[r][tx] = T_AIR; burst(tx * 16 + 8, r * 16 + 8, 5, CRGB(24, 20, 4)); }
+        clear_gate(tx, ty);
         P.keys--; sfx_power(); say_p("DOOR OPEN", 50); p_doors = 1; return;
     }
 }

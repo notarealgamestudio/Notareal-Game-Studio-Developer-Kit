@@ -90,3 +90,40 @@ machine), so treat the numbers and the layouts as a first pass.
 Known limits of the first pass: a test always begins in the main area, so to test a sub area you have to reach it through
 the pipe; undo covers only the area you are editing (it is cleared when you switch); and the sub area shares the main
 area's theme.
+
+## 9. The door opens the whole gate (2026-12-09, second report)
+
+The owner: "when you use the key the door disappears and the wall is back". On the boss levels the key+door chunk lands
+next to the arena arch, so the two blocks of door went and the four-block wall above stayed. Two changes:
+
+* `mk_levels.h`: if the key+door chunk lands on the arena mouth (level 5), the door IS the gate and no arch is drawn at
+  all, so nothing is left standing over it.
+* `mk_game.h`: `clear_gate()` replaces the old one-column door clear. A key now takes the whole gate: the door run, any
+  door beside it (up to three columns), and the hard / brick / used wall stacked above the door, up to six blocks.
+
+Checked: `tools/maker_level_audit.py` builds all 40 campaign levels, opens every gate the way the engine does and looks
+again for a blocked column: `levels sealed after the door opens: 0`. `tests/somari_levels_check.c` now carries the same
+check for the generator plus 300 challenge levels and still reports `problems 0`.
+
+## 10. Sonic x Mario art blend (2026-12-09)
+
+`tools/art_blend.py` repaints the atlas in place (`engine/maker2d/data/art.bin`, same length, so every offset in
+`mk_atlas.h` stays valid) with both looks at once:
+
+* **Ground:** Sonic Green Hill checkerboard soil with hard seams, under a Mario grass cap with a bright lip and scalloped
+  tufts.
+* **Blocks:** Mario brick bond with Sonic checker shading, Mario bevel hard block with a checker stud, ? block with a
+  checker band, dull used block.
+* **Items and power-ups:** the coin is now a Sonic gold RING with a Mario sparkle; grow is a Mario mushroom with ring
+  markings on a checkered cap; bolt is a Sonic item monitor firing a Mario bolt; the star keeps Mario's shape with the
+  Sonic checker and a sparkle.
+* **World objects:** Mario-shaped bush, Green Hill tree, dead tree, weeds, coral, tomb and door knocker, all with checker
+  shading; the door panels and its gold ring knocker got the same treatment.
+* **Backgrounds:** rounded Mario clouds and a Sonic checker band along the near hill, in every one of the six themes.
+
+Palette indices are the theme roles (`GT`/`GB`/`BR`/`HD`/`GOLD` and so on), so the six themes and the four art styles
+still recolour everything. `python3 tools/art_blend.py --preview /tmp/sheet.png` writes 4x sheets of the pieces and of a
+background strip for a look without a DS; `artifacts/somari_maker/art_preview*.png` are that output. Running it again
+repaints on top of the current file, so run it from a clean `art.bin` if the art changes elsewhere.
+
+Not verified: no DS emulator here, so the new art and the door fix are built into the ROM but have not been seen running.

@@ -171,9 +171,13 @@ def gen_level(seed, theme, diff, boss, gate=True):
             t[9][cc] = 0
     if boss:
         # arena arch. The 2026-12-09 fix: rows 8 and 9 stay open as a doorway; the old build sealed rows 4-9.
+        # If the key+door chunk landed on the arena mouth (level 5), the door IS the gate, so no arch is drawn at all:
+        # that is the owner's second report (the door opened but the wall above it stayed).
+        gate_door = any(t[r][cc] == T['DOOR'] for cc in range(max(0, length - 36), min(length, length - 29))
+                        for r in range(LH))
         top = 8 if gate else 10
         for r in range(4, top):
-            put(r, length - 33, T['HARD'])
+            put(r, length - 33, T['AIR'] if gate_door else T['HARD'])
         if gate:
             put(8, length - 33, 0); put(9, length - 33, 0); o[8][length - 33] = 0; o[9][length - 33] = 0
     for r in range(7, 10):
@@ -187,6 +191,26 @@ def sealed_columns(t, length):
     """Columns with a wall solid from the floor (row 9) up to row 5 or higher: too tall to jump (64 px) and nothing to
     walk under."""
     return [c for c in range(4, length - 6) if t[9][c] in SOLID and t[5][c] in SOLID]
+
+
+def open_gate(t, length):
+    """Mirror the engine's clear_gate(): the door run, doors beside it, and the hard wall stacked right above it."""
+    for c in range(length):
+        for r in range(LH):
+            if t[r][c] != T['DOOR']:
+                continue
+            a = r
+            while a > 0 and t[a - 1][c] == T['DOOR']:
+                a -= 1
+            b = r
+            while b < LH - 1 and t[b + 1][c] == T['DOOR']:
+                b += 1
+            for y in range(a, b + 1):
+                t[y][c] = T['AIR']
+            y = a - 1
+            k = 0
+            while y >= 0 and k < 6 and t[y][c] in (T['HARD'], T['BRICK'], T['USED']):
+                t[y][c] = T['AIR']; y -= 1; k += 1
 
 
 def campaign(k, gate=True):
@@ -204,6 +228,17 @@ def main():
             bad += 1
             print('SEALED level %d (world %d-%d%s): columns %s' % (k + 1, k // 5 + 1, k % 5 + 1, ', boss' if boss else '', cols[:6]))
     print('campaign levels checked: 40, sealed: %d' % bad)
+    # the door must open the level, not close it: clear every gate as the engine does and look again
+    door_bad = 0
+    for k in range(40):
+        t, length, boss = campaign(k)
+        open_gate(t, length)
+        cols = sealed_columns(t, length)
+        if cols:
+            door_bad += 1
+            print('STILL SEALED after the door level %d: columns %s' % (k + 1, cols[:6]))
+    print('levels sealed after the door opens: %d' % door_bad)
+    bad += door_bad
     if len(sys.argv) > 1 and sys.argv[1] == '--old':
         old = 0
         for k in range(40):

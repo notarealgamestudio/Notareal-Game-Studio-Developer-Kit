@@ -62,7 +62,10 @@ static void gen_level(Slot *s, u32 seed, int theme, int diff, int boss, int styl
     // Boss arena. The arch at len-33 marks the entrance, but the wall used to run from row 4 to row 9, so it sealed the
     // corridor and the boss (row 9, len-14) and the goal (len-6) could never be reached. The owner reported exactly that
     // on level 5. The arch now stops at row 7, leaving rows 8 and 9 open as a doorway a small or grown hero walks under.
-    if (boss) { for (int r = 4; r < 8; r++) gput(s, r, len - 33, T_HARD); gput(s, 8, len - 33, T_AIR); gput(s, 9, len - 33, T_AIR); s->o[8][len - 33] = 0; s->o[9][len - 33] = 0;
+    // If the key+door chunk landed on the arena mouth, the door IS the gate (the owner's report: the door opened but the
+    // wall above it stayed, so the arena was still sealed). Then no arch is drawn at all, so nothing is left to block.
+    int gate = 0; if (boss) for (int cc = len - 36; cc <= len - 30; cc++) for (int r = 0; r < LH; r++) if (cc >= 0 && cc < len && s->t[r][cc] == T_DOOR) gate = 1;
+    if (boss) { for (int r = 4; r < 8; r++) { if (!gate) gput(s, r, len - 33, T_HARD); else gput(s, r, len - 33, T_AIR); } gput(s, 8, len - 33, T_AIR); gput(s, 9, len - 33, T_AIR); s->o[8][len - 33] = 0; s->o[9][len - 33] = 0;
         gobj(s, 9, len - 14, O_BHOP + ((diff + theme) & 3)); gput(s, 6, len - 22, T_QGROW); gput(s, 6, len - 8, T_QSHOOT); gput(s, 7, len - 18, T_ONEWAY); gput(s, 7, len - 17, T_ONEWAY); gput(s, 7, len - 12, T_ONEWAY); gput(s, 7, len - 11, T_ONEWAY); }
     for (int r = 7; r <= 9; r++) gput(s, r, len - 6, T_GOAL);
     if (s->t[9][3] != T_START) s->t[9][3] = T_START;

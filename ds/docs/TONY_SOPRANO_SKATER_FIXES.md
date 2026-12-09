@@ -283,3 +283,37 @@ all exit 0.
 Not checked: **nobody has skated this ROM.** There is still no DS emulator here, so the grind feel, the balance, the
 UP/DOWN grind switch, `ln_air`, the new tricks and the five-slice trail are built into the binary, not seen. The N64
 campaign got the same data but not the new moveset, and the studio page's Sk3 engine is unchanged.
+
+## Follow-up 9 (2026-12-09, later): more moves, and the vert ramp
+
+Owner: "the moves are still lacking and the vert ramps still function kinda wonky". Same file, `skate3d.c`.
+
+**Vert, five faults, all found by reading the ramp code:**
+1. **The pump was inverted.** `if (crouch && up < 0) spd += 0.0025f` paid the pump out on the way *down* the transition.
+   `up > 0` is the climb, so holding B up the wall did nothing and the game gave you speed for rolling back out. It is
+   `up > 0` now, at 0.0035.
+2. **Every touch of the lip launched you,** even at walking pace, because the launch had no speed check. It needs
+   `spd > 0.05` now; below that you roll over the lip onto the deck.
+3. **The deck edge halved your speed** (`spd *= 0.5`) and so did the launch clamp region, which killed the flow. It is
+   0.9 now.
+4. **The air was short and flat.** Vert gravity 0.0075 / 0.0045 is now 0.0068 / 0.0042, the launch gain went from
+   `0.06 + spd*1.1` (cap 0.26) to `0.07 + spd*1.35` (cap 0.28), and the landing gives back `air_t * 0.0014` instead of
+   `* 0.0009`, so an air out of a pumped ramp is higher and comes back with the speed to go again.
+5. **The air drifted sideways** at `fx * spd * 0.4`, which pushed the skater across the face off an angled run-up. It is
+   `0.22` now.
+
+**Moves: 5 more.** Rails go to ten grinds: **LIPSLIDE** (X+L+UP) and **FEEBLE GRIND** (X+L+DOWN) join the eight. Lip
+stalls go to four: **NOSEPICK** (X+DOWN at the coping). Flips go to two more: **INWARD HEELFLIP** (Y+L+UP) and
+**VARIAL KICKFLIP** (Y+L+DOWN). The type indices moved (rails 0..9, lip 10..13, DARKSLIDE 14), so every `gtype` test in
+the grind loop was renumbered with them, and the trick list is 21 rows now.
+
+Checked: `make` exit 0, `node tools/build_soprano.js` -> `glorified_crew.nds` 552,316 bytes, `verify: ok`; `LIPSLIDE`,
+`NOSEPICK`, `INWARD HEELFLIP`, `FEEBLE GRIND` and `VARIAL KICKFLIP` are in the built ROM; `test_skate_levels`,
+`test_rom_markers`, `test_skate_pro`, `test_skate_thps`, `test_fixes`, `test_kit` and `test_build_stamp` pass.
+
+Not checked: still **not played** - no DS emulator here, so the pump, the launch threshold, the longer air and the new
+tricks are arithmetic in the binary, not a feel anyone has had. The N64 engine has neither fix.
+
+**Owner's judgement needed on vert:** if it still reads wrong, the four numbers to change are the pump rate, the launch
+gain (`spd*1.35`), the vert gravity and the ramp's own geometry (`qh` per level, 2.2 m or 3.0 m, 4.2 m of transition
+run). Without a way to see the screen here, those are guesses at the feel.

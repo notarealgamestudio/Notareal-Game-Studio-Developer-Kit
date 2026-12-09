@@ -2,6 +2,23 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-09 (night) — Freebuff — Tony Soprano Pro Skater (DS): five more moves, the vert pump
+Owner, straight after the previous commit: the moves are still lacking and the vert ramps still work wonky. Same
+engine, `ds/engine/skate3d/source/skate3d.c`.
+Done: **the vert pump was inverted** (`crouch && up < 0` paid speed for rolling back out instead of for the climb, now
+`up > 0`), **the lip launched at any speed** (now needs `spd > 0.05`, below that you roll onto the deck), **the deck edge
+halved your speed** (0.5 -> 0.9), **the air was short** (vert gravity 0.0075/0.0045 -> 0.0068/0.0042, launch gain
+`spd*1.1` cap 0.26 -> `spd*1.35` cap 0.28, landing gives back 0.0014 per air frame), and **the air drifted sideways**
+(`fx*spd*0.4` -> 0.22). Moves: LIPSLIDE, FEEBLE GRIND, NOSEPICK, INWARD HEELFLIP, VARIAL KICKFLIP; rail/lip/special
+indices renumbered to 0..9 / 10..13 / 14 and the trick list is 21 rows.
+Files changed: `skate3d.c`, `ds/docs/TONY_SOPRANO_SKATER_FIXES.md` (Follow-up 9), rebuilt `nr_skate3d.nds` and
+`artifacts/tony_soprano_pro_skater/glorified_crew.{nds,z64}` (the data did not change; the N64 engine has neither fix).
+Commands and results: `make` exit 0, `node tools/build_soprano.js` -> 552,316 bytes, `verify: ok`; the five new move
+names are in the ROM; `test_skate_levels`, `test_rom_markers`, `test_skate_pro`, `test_skate_thps`, `test_fixes`,
+`test_kit` and `test_build_stamp` all pass.
+Not checked: **not played.** No DS emulator here, so the pump, the launch threshold, the longer air and the new tricks are
+in the binary, not felt. If vert still reads wrong the numbers to hand-tune are the pump rate, the launch gain, vert
+gravity and the per-level `qh` (2.2 / 3.0 m over a 4.2 m transition).
 ## 2026-12-09 (evening) — Freebuff — Tony Soprano Pro Skater (DS): moveset, grinds, gabagool
 Commit: this commit on main
 Owner report (from the RG DS Plus): the move set is too small, gabagool is everywhere (5 a level), grinding feels

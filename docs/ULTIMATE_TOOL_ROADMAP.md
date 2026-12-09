@@ -89,7 +89,8 @@ Per engine, the specific work (status from the matrix and notes; check `docs/pla
 - **store64 / Convenience Store 64:** playable on the handheld ("maybe a little slow"). Next: GTA-style world and car, day/night clock, NPC references across the owner's games, the mini-game cabinets, the Last Daydream rebuild (top-down forest maze with Pokemon-style turn battles).
 - **wrestling64:** WrestleMania 2000 / No Mercy look and feel, 13-wrestler roster of the owner's own characters, create-a-character, TLC and cage matches, per-gender story modes, frame rate (WP-7.44).
 - **skate64, bmac64, richmond64, monrpg n64:** same pattern.
-- **PSX:** the owner's priority after DS and SNES. Domino Run exists; the Mr. Domino 2 plan needs building. PSX needs `.bin/.cue` output only (never a bare exe).
+- **PSX:** the owner's priority after DS and SNES. PSX needs `.bin/.cue` output only (never a bare exe).
+- **Mr. Domino 2 is a FAN PROJECT built ON the original *No One Can Stop Mr. Domino*, not a redesign.** (Owner correction, 2026-12-08: earlier work changed too much instead of building on what was already there.) Rule: keep the original's look, characters, controls, level style, music feel and structure; add to it (new levels, new opening, new playable domino) in the same style. The existing `games_source/domino_run_psx` (PSn00bSDK, Nov 17) is Claude's own rewrite, **not** a Mr. Domino 2; treat it as a separate game, do not extend it as the sequel. To do it properly: study the original (the owner uploaded the original's `.cue`/disc image) with the scanner and the PSX tools, document its level format, physics, art and engine, then build the sequel content as additions that load in the same style, ideally as a patch against the owner's own copy so no original data is redistributed. Ask the owner what to keep before changing anything.
 - **How to speed up software renderers further, if needed:** fewer filled pixels (render at low resolution and upscale: proven), cheaper mixer (cap voices; mix SFX at a lower rate), avoid per-pixel float, precomputed span tables, dirty-rectangle HUD. Always judge by handheld feel.
 
 ### SNES / GB / GBC / GBA / NES
@@ -187,6 +188,6 @@ A feature or game is "done" only when all are true, and the session report says 
 - Which Game Boy port of Super Moonlight Holler timing: before or after the DS parity work?
 - Roster: names for additional women in the wrestling games (the 50/50 split waits on these).
 - Where should Monday Night Wars (separate repo) plug in, if at all?
-- Mr. Domino 2: when to start, and which 6 levels?
+- Mr. Domino 2 (fan sequel built on the original): when to start, which 6 levels, and what must stay exactly as the original?
 - Berea: are the Nov 23 exports a starting point or throwaways?
 - RG DS Plus run of the early SNES/GBC games: they have never been run on the handheld.

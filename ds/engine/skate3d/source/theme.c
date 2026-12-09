@@ -203,10 +203,12 @@ static void mus_note(int v, int note, int vel, int dur)
     static int lt, pt;
     int hz = (int)(440.0f * powf(2.0f, (note - 69) / 12.0f)); if (hz < 1) hz = 1;
     while (hz * WAVE_N > 110000) hz >>= 1;
-    int peak = 34 + vel * 2, hold = dur * 2 + 1;
-    if (v == 4) voice_on(V_BASS, w_bass, hz, peak + 24, peak * 3 / 4, 1, 8, 5, hold, 64);
-    else if (v == 5) { int vv = (lt ^= 1) ? V_KEYS : V_ECHO; voice_on(vv, w_keys, hz, peak, peak / 2, 1, 12, 8, hold, vv == V_KEYS ? 46 : 82); }
-    else { int vv = V_PAD0 + (pt++ % 5); voice_on(vv, w_pad, hz, peak * 3 / 4, peak / 2, 2, 14, 10, hold, 28 + vv * 12); }
+    int peak = 30 + vel * 2, hold = dur * 2 + 1;
+    if (v != 4 && dur < 3) return;                                  /* grace notes and 1-2 step flicks came out as stray beeps: leave them out */
+    { static u32 last_t[3]; if (mus_t == last_t[v - 4] && v == 5) return; last_t[v - 4] = mus_t; }   /* one lead note per tick */
+    if (v == 4) voice_on(V_BASS, w_bass, hz, peak + 24, peak * 3 / 4, 2, 8, 5, hold, 64);
+    else if (v == 5) { int vv = (lt ^= 1) ? V_KEYS : V_ECHO; voice_on(vv, w_keys, hz, peak, peak / 2, 3, 12, 8, hold, vv == V_KEYS ? 46 : 82); }
+    else { int vv = V_PAD0 + (pt++ % 5); voice_on(vv, w_pad, hz, peak * 3 / 4, peak / 2, 4, 14, 10, hold, 28 + vv * 12); }
 }
 /* The song clock follows real time (hardware timers 0+1 cascaded, 60 steps/s), not drawn frames: in busy levels the game
  * draws under 60 fps and the songs used to crawl. */

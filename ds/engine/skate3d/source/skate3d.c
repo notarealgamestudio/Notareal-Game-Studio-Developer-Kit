@@ -293,17 +293,18 @@ static int sfx_roll_on, sfx_grind_on, sfx_t;
 /* Effects sit well under the music: they were at full volume (rolling hiss, bail crash) and drowned the MIDI songs. */
 /* Every one-shot gets a cut-off timer (service runs once per drawn frame from skate_draw): PSG blips and noise bursts were started
  * and never stopped, so the last trick blip or landing crash rang on until another sound replaced it - the "constant ringing". */
-static int blip_t[2], noise_t, blip_rr;
-static void sfx_blip(int hz, int vol) { blip_rr ^= 1; blip_t[blip_rr] = 7; snd_psg_ch(12 + blip_rr, 2, hz, vol * 2 / 5, 64); }
-static void sfx_noise(int hz, int vol) { noise_t = vol > 100 ? 16 : 7; snd_noise_ch(14, hz, vol * 2 / 5, 64); }
-static void sfx_svc(void) { for (int i = 0; i < 2; i++) if (blip_t[i] > 0 && --blip_t[i] == 0) snd_stop(12 + i); if (noise_t > 0 && --noise_t == 0) snd_stop(14); }
+static int blip_t[2], noise_t, blip_rr, blip_v[2];
+/* Beeps: a quiet, lower, fading tone (the old full-volume square at 1-2.6 kHz was the "little annoying beeps"). */
+static void sfx_blip(int hz, int vol) { blip_rr ^= 1; blip_t[blip_rr] = 6; while (hz > 700) hz >>= 1; blip_v[blip_rr] = vol / 5; snd_psg_ch(12 + blip_rr, 2, hz, blip_v[blip_rr], 64); }
+static void sfx_noise(int hz, int vol) { noise_t = vol > 100 ? 12 : 5; if (hz > 1500) hz = 1500; snd_noise_ch(14, hz, vol / 5, 64); }
+static void sfx_svc(void) { for (int i = 0; i < 2; i++) if (blip_t[i] > 0) { if (--blip_t[i] == 0) snd_stop(12 + i); else snd_vol(12 + i, blip_v[i] * blip_t[i] / 6); } if (noise_t > 0 && --noise_t == 0) snd_stop(14); }
 static void sfx_stop_loop(void) { if (sfx_roll_on || sfx_grind_on) snd_stop(14); sfx_roll_on = sfx_grind_on = 0; }
 static void sfx_loop(int rolling, int grinding, float speed)         // called every frame: wheels on the ground / sparks on a rail
 {
     int want_roll = rolling && speed > 0.03f, want_grind = grinding;
     if (!want_roll && !want_grind) { sfx_stop_loop(); return; }
-    if ((want_grind && !sfx_grind_on) || (want_roll && !sfx_roll_on)) { sfx_noise(want_grind ? 4200 : 700, want_grind ? 55 : 18); noise_t = 0; sfx_grind_on = want_grind; sfx_roll_on = want_roll; }
-    else if ((++sfx_t & 3) == 0) { int hz = want_grind ? 3800 + (int)(speed * 1200) : 600 + (int)(speed * 500); snd_pitch(14, hz); snd_vol(14, want_grind ? 22 : 4 + (int)(speed * 14)); }
+    if ((want_grind && !sfx_grind_on) || (want_roll && !sfx_roll_on)) { sfx_noise(want_grind ? 1400 : 500, want_grind ? 40 : 14); noise_t = 0; sfx_grind_on = want_grind; sfx_roll_on = want_roll; }
+    else if ((++sfx_t & 3) == 0) { int hz = want_grind ? 1300 + (int)(speed * 500) : 450 + (int)(speed * 300); snd_pitch(14, hz); snd_vol(14, want_grind ? 9 : 2 + (int)(speed * 6)); }
 }
 static void add_trick(const char *name, int pts)
 {
@@ -1877,12 +1878,13 @@ static void stats_screen(void)
         if (kd & (KEY_B | KEY_START)) break;
     }
 }
+static int boot_park;                       /* CAMP_I + 1 when the park for that level is already built (set by the boot cutscene) */
 static void title_attract(int *shown)
 {
     if (CAMP_I == *shown && !look_dirty) return;
     look_dirty = 0;
-    load_park();
-    build_park(); set_sk_look();
+    if (boot_park == CAMP_I + 1) boot_park = 0;                 /* the boot cutscene just built this park: do not build it again (that was a 2.7 s freeze at the end of the intro) */
+    else { boot_park = 0; load_park(); build_park(); set_sk_look(); }
     sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; grind = -1; grab = 0; bail_t = 0; manual = 0; crouch = 0; pitch_s = roll_s = spin = 0;
     sk_m.init = 0; board_reset(); *shown = CAMP_I;
 }
@@ -2202,7 +2204,7 @@ static void cs_card(const char *tag, const char *line)
 }
 static void cutscene(void)
 {
-    load_park(); build_park(); set_sk_look(); scenes_build();
+    load_park(); build_park(); set_sk_look(); scenes_build(); boot_park = CAMP_I + 1;
     letters = 127; bail_t = 0; grab = 0; manual = 0; grind = -1; crouch = 0; air = 0; spin = 0;
     board_reset(); sk_m.init = 0; pitch_s = roll_s = 0; push_t = 0; vy = 0; vert = 0;
     input_scan(); swiWaitForVBlank(); input_scan();   /* settle the key edge state: the first scan after boot reports every key as new */

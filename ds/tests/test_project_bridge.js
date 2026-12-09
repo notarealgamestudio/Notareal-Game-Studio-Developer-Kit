@@ -162,3 +162,6 @@ async function call(tool, args, headers = {}) {
         process.exit(bad ? 1 : 0);
     }
 })();
+{const r=T.route('make the jump higher');t('route: jump higher',r.some(x=>x.tool==='project_set'&&x.args.path==='meta.physics.jump'&&x.args.value==='x1.25'));
+const r2=T.route('make gravity lower');t('route: gravity lower',r2.some(x=>x.args.path==='meta.physics.gravity'&&x.args.value==='x0.8'));
+t('route: scouts not physics',!T.route('make the scouts tougher').some(x=>/physics/.test((x.args||{}).path||'')));}

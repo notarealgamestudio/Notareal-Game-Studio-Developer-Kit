@@ -5,7 +5,7 @@
 #include "nr_present32.h"
 #include "../source/skate64.c"
 static int bf[2], bl[2], nz; static uint32_t bph[2], lfsr = 1;
-void h_blip(int hz, int ch) { bf[ch & 1] = hz; bl[ch & 1] = 9; }
+void h_blip(int hz, int ch) { while (hz > 700) hz >>= 1; bf[ch & 1] = hz; bl[ch & 1] = 6; }   /* quiet, low, fading: the old full-volume 1-2 kHz squares were the annoying beeps */
 void h_shot(int big) { nz = big ? 14 : 8; }
 static void snd_fill(void)
 {
@@ -13,8 +13,8 @@ static void snd_fill(void)
     short *b = audio_write_begin(); int n = audio_get_buffer_length(), i, v;
     for (i = 0; i < n; i++)
     {   int s = 0;
-        for (v = 0; v < 2; v++) if (bl[v]) { bph[v] += (uint32_t)bf[v] * 65536u / 32000u; s += ((bph[v] & 0xFFFF) < 32768 ? 1 : -1) * 2200; }
-        if (nz) { lfsr = (lfsr >> 1) ^ (-(lfsr & 1u) & 0xB400u); s += (lfsr & 1 ? 1 : -1) * nz * 220; }
+        for (v = 0; v < 2; v++) if (bl[v]) { bph[v] += (uint32_t)bf[v] * 65536u / 32000u; s += ((bph[v] & 0xFFFF) < 32768 ? 1 : -1) * 260 * bl[v]; }
+        if (nz) { lfsr = (lfsr >> 1) ^ (-(lfsr & 1u) & 0xB400u); s += (lfsr & 1 ? 1 : -1) * nz * 60; }
         b[i * 2] = b[i * 2 + 1] = (short)s;
     }
     audio_write_end();

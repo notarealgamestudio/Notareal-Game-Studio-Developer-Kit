@@ -66,7 +66,7 @@ Measured facts, all from the ParaLLEl harness with the `CR_PROF` build:
 - The hardware RDP build runs 463 vs 211 loops in the harness, but **crashes with an RSP CRASH in a browser emulator**, and Store 64's RDP build froze on the handheld.
 
 Next steps:
-1. **Ask the owner one question:** in RetroArch, under Quick Menu → Core Options for ParaLLEl N64 on the RG DS Plus, what is the RSP setting (parallel, cxd4 or HLE)? If it can be set to parallel-RSP and `get_away_drivers_RDP_test.z64` then runs, the RDP path becomes the real fix (more than 2x). Log the answer as an `F()` entry. If it can't, the RDP path stays dead.
+1. **Owner reported (2026-12-08): ParaLLEl N64 2.0-rc2 on RetroArch 1.22.2; RSP setting not yet read (it is in Core Options with a ROM loaded).** Ask the owner one question: in RetroArch, under Quick Menu → Core Options for ParaLLEl N64 on the RG DS Plus, what is the RSP setting (parallel, cxd4 or HLE)? If it can be set to parallel-RSP and `get_away_drivers_RDP_test.z64` then runs, the RDP path becomes the real fix (more than 2x). Log the answer as an `F()` entry. If it can't, the RDP path stays dead.
 2. **Find the 57 ms "present" wait.** `display_get()` blocks when both buffers are busy. Try `display_init(..., 3, ...)` (triple buffering), and time `display_get` separately from the copy. If the wait is vsync, the CPU loop is effectively waiting a full refresh every frame. Measure with `CR_PROF` slot 12.
 3. **Cut the mixer.** 40 ms is too much. Count the active voices in `nrm_fill`, cap music at 4 voices while racing, and mix SFX at a lower rate. Re-measure.
 4. **Dirty-rectangle HUD:** draw the HUD into the full-res buffer only when its values change.

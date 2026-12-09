@@ -5,6 +5,7 @@
 #include <string.h>
 #include "../../../../n64/notareal_splash.h"
 #include "../../../../n64/nr_present32.h"
+#define MUS_RATE 16000   /* the instrument samples are 16 kHz: mixing at 22 kHz only cost CPU */
 #include "render.h"
 #include "crz_default.h"
 
@@ -89,7 +90,7 @@ static void frame_begin(void) { surface_t *d = display_get(); rdpq_attach(d, NUL
 static void present(void) { rdpq_detach_show(); snd_fill(); }
 #define GFX_INIT() rdpq_init()
 #else           /* CPU mode (default): software rasteriser into fb, copied to the screen; runs on every emulator and plugin, no RSP code */
-static void frame_begin(void) { memset(fb, 0, sizeof fb); }
+static void frame_begin(void) { memset(fb_full, 0, sizeof fb_full); }
 static void present(void) { nr_present32_bgr555_lut(fb); snd_fill(); }   /* 32-bit display: the handheld core mis-decodes 16-bit framebuffers (nr_present32.h) */
 #define GFX_INIT() ((void)0)
 static void grad(int y0, int y1, u16 top, u16 bot) {   /* vertical gradient for menu backdrops (the hardware path has its own) */

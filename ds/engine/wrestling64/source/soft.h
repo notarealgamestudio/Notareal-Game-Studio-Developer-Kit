@@ -9,12 +9,16 @@
 typedef uint16_t u16;
 typedef uint32_t u32;
 #endif
+#define SWMAX 320
+#define SHMAX 240
+#ifndef SOFT_DYN                 /* Cruise 64 renders its scene at half size and defines SW/SH/FOC/fb itself */
 #define SW 320
 #define SH 240
 #define FOC 255.0f
+static u16 fb[SWMAX * SHMAX] __attribute__((aligned(16)));
+#endif
 #define NEARZ 0.18f
 
-static u16 fb[SW * SH] __attribute__((aligned(16)));
 static const u16 C_BLACK = 0x0001, C_WHITE = 0x7fff;
 static u16 rgb(int r, int g, int b) { return (u16)((r & 31) | ((g & 31) << 5) | ((b & 31) << 10) | 0x8000); }
 static u16 shade(u16 c, int f) {
@@ -23,9 +27,9 @@ static u16 shade(u16 c, int f) {
 }
 typedef struct __attribute__((aligned(8))) { float x, y, z, w_; } V3;   /* 16 bytes, 8-aligned: a 12-byte float triple passed by value was moved with ldl/ldr/lwu, which the RG DS Plus core's ARM recompiler mistranslates (it crashed Bmac, Get Away Drivers, Richmond 64) */
 /* depth buffer (1/z, bigger = nearer) used only while the wrestlers are drawn, so limbs and torsos overlap correctly without a painter's sort */
-static uint32_t zbuf[SW * SH]; static int zmode;
-static int zy0 = SH, zy1 = -1;   /* rows the depth buffer has been written on since the last clear */
-static void zclear(void) { if (zy1 >= zy0) memset(zbuf + zy0 * SW, 0, (size_t)(zy1 - zy0 + 1) * SW * sizeof zbuf[0]); zy0 = SH; zy1 = -1; }
+static uint32_t zbuf[SWMAX * SHMAX]; static int zmode;
+static int zy0 = SHMAX, zy1 = -1;   /* rows the depth buffer has been written on since the last clear */
+static void zclear(void) { if (zy1 >= zy0) memset(zbuf + zy0 * SW, 0, (size_t)(zy1 - zy0 + 1) * SW * sizeof zbuf[0]); zy0 = SHMAX; zy1 = -1; }
 /* floorf/ceilf are library calls (~80 cycles each on the VR4300); these are a convert and a compare */
 static inline int ifloor(float x) { int i = (int)x; return i - (x < (float)i); }
 static inline int iceil(float x) { int i = (int)x; return i + (x > (float)i); }
@@ -67,7 +71,7 @@ static void fill_poly_raw(V3 *p, int n, u16 col) {
     for (int i = 0; i < m; i++) { if (ys[i] < miny) miny = ys[i]; if (ys[i] > maxy) maxy = ys[i]; }
     if (maxy < 0 || miny >= SH) return;
     if (miny < 0) miny = 0; if (maxy >= SH) maxy = SH - 1;
-    static int lo[SH], hi[SH];
+    static int lo[SHMAX], hi[SHMAX];
     for (int y = miny; y <= maxy; y++) { lo[y] = 9999; hi[y] = -9999; }
     for (int i = 0; i < m; i++) {
         int a = xs[i], b = ys[i], c = xs[(i + 1) % m], d = ys[(i + 1) % m];

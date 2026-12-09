@@ -219,3 +219,8 @@ Owner report: playing Jabroni Hawk at Joe's and exiting back to the bedroom froz
 
 ## Tutorials walked (WP-6.3)
 - Clicked through tutorials 2, 6, 7, 8 in the real studio; fixed the stale Logic status text and the tutorials. Joy keyword mode gap noted (not fixed).
+
+## 2026-12-08 (Claude) Tony intro freeze/beeps, GAD half-res
+- Tony DS: intro froze ~2.7 s because title_attract rebuilt the park the cutscene had just built (boot_park flag); verified by frame-counter stall scan in DeSmuME (gap gone). Beeps: SFX squares clamped <=700 Hz, quieter with fade, short MIDI notes dropped, softer attacks, quieter grind/roll; N64 h_blip same. Sound by ear NOT checked (emulator only).
+- GAD/Cruise 64: scene at 160x120 doubled to 320x240, TQ_DEPTH 1, mixer 16 kHz: loops/3600 frames 133 -> 198 in ParaLLEl. Still not full speed; real handheld speed unmeasured.
+- Joy: 'make the jump higher/lower' routes to project_set with a x1.25 / x0.8 multiplier.

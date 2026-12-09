@@ -6,6 +6,14 @@
 #define RENDER_H
 #include "crz.h"
 #define WR64_H 1
+/* the scene is drawn at 160x120 and doubled to 320x240 (a quarter of the pixels to fill); the HUD and menus draw at full size */
+#define SOFT_DYN 1
+static int rSW = 320, rSH = 240; static float rFOC = 255.0f;
+#define SW rSW
+#define SH rSH
+#define FOC rFOC
+static u16 fb_full[320 * 240] __attribute__((aligned(16))), fb_half[160 * 120] __attribute__((aligned(16)));
+static u16 *fb = fb_full;
 #include "../../wrestling64/source/soft.h"
 #include "art.h"
 #include "race.h"
@@ -75,7 +83,7 @@ static void tex_poly(const TV *in, int n, const Tex *t, int fog) {
         sx[i] = SW / 2 + x * iz; sy[i] = SH / 2 - y * iz; int yi = (int)sy[i]; if (yi < miny) miny = yi; if (yi > maxy) maxy = yi;
     }
     if (maxy < 0 || miny >= SH) return; if (miny < 0) miny = 0; if (maxy >= SH) maxy = SH - 1;
-    static float lx[SH], lu[SH], lv[SH], hx[SH], hu[SH], hv[SH];
+    static float lx[SHMAX], lu[SHMAX], lv[SHMAX], hx[SHMAX], hu[SHMAX], hv[SHMAX];
     for (int y = miny; y <= maxy; y++) { lx[y] = 1e9f; hx[y] = -1e9f; }
     for (int i = 0; i < m; i++) {
         int j = (i + 1) % m; float x0 = sx[i], y0 = sy[i], x1 = sx[j], y1 = sy[j], u0 = q[i].u, v0 = q[i].v, u1 = q[j].u, v1 = q[j].v;
@@ -122,7 +130,7 @@ static void tex_poly(const TV *in, int n, const Tex *t, int fog) {
 #ifdef CR_RDP
 #define TQ_DEPTH 0   /* the RDP corrects perspective itself */
 #else
-#define TQ_DEPTH 2
+#define TQ_DEPTH 1
 #endif
 static float tv_z(const TV *a) { return (a->x - camx) * Fx + (a->y - camy) * Fy + (a->z - camz) * Fz; }
 static void tquad_r(TV a, TV b, TV c, TV d, const Tex *t, int depth) {
@@ -152,7 +160,7 @@ static void flat_poly(V3 *p, int n, u16 col, int mode, int fog) {
     if (m < 3) return; int xs[10], ys[10]; float zz; int miny = 9999, maxy = -9999;
     for (int i = 0; i < m; i++) { if (!project(q[i], &xs[i], &ys[i], &zz)) return; if (ys[i] < miny) miny = ys[i]; if (ys[i] > maxy) maxy = ys[i]; }
     if (maxy < 0 || miny >= SH) return; if (miny < 0) miny = 0; if (maxy >= SH) maxy = SH - 1;
-    static int lo[SH], hi[SH]; for (int y = miny; y <= maxy; y++) { lo[y] = 9999; hi[y] = -9999; }
+    static int lo[SHMAX], hi[SHMAX]; for (int y = miny; y <= maxy; y++) { lo[y] = 9999; hi[y] = -9999; }
     for (int i = 0; i < m; i++) { int a = xs[i], b = ys[i], c = xs[(i + 1) % m], d = ys[(i + 1) % m];
         if (b == d) { if (b >= miny && b <= maxy) { if (a < lo[b]) lo[b] = a; if (c < lo[b]) lo[b] = c; if (a > hi[b]) hi[b] = a; if (c > hi[b]) hi[b] = c; } continue; }
         if (b > d) { int t = a; a = c; c = t; t = b; b = d; d = t; } int slope = ((c - a) << 8) / (d - b), xx = (a << 8) + 128, y0 = b < miny ? miny : b, y1 = d > maxy ? maxy : d; xx += slope * (y0 - b);
@@ -182,15 +190,15 @@ static void draw_sky(float yaw, int hor) {
     int top = hor < 0 ? 0 : hor > SH ? SH : hor;
     for (int y = 0; y < top; y++) { int f = y * 32 / (hor > 8 ? hor : 8); u16 c = f < 20 ? art_mix(ENV.skyTop, ENV.skyMid, f * 32 / 20) : art_mix(ENV.skyMid, ENV.skyHor, (f - 20) * 32 / 12); u16 *row = fb + y * SW; for (int x = 0; x < SW; x++) row[x] = c; }
     float ang0 = yaw * (SKYW / 6.2831853f);
-    if (ENV.stars && ENV.weather != WX_STORM) for (int i = 0; i < 140; i++) { float a = (float)(hs2(i, 1) % SKYW); float dx = a - fmodf(ang0 + SKYW * 4, SKYW); if (dx > SKYW / 2) dx -= SKYW; if (dx < -SKYW / 2) dx += SKYW; int x = 160 + (int)(dx * 1.565f); int y = hor - 6 - (int)(hs2(i, 2) % (unsigned)(hor > 12 ? hor - 10 : 10)); if (ENV.weather == WX_RAIN) continue; if (x >= 0 && x < SW && y >= 0 && y < hor) put(x, y, (hs2(i, 3) & 3) ? art_rgb(18, 18, 22) : art_rgb(30, 30, 31)); }
+    if (ENV.stars && ENV.weather != WX_STORM) for (int i = 0; i < 140; i++) { float a = (float)(hs2(i, 1) % SKYW); float dx = a - fmodf(ang0 + SKYW * 4, SKYW); if (dx > SKYW / 2) dx -= SKYW; if (dx < -SKYW / 2) dx += SKYW; int x = SW / 2 + (int)(dx * 1.565f * SW / 320); int y = hor - 6 - (int)(hs2(i, 2) % (unsigned)(hor > 12 ? hor - 10 : 10)); if (ENV.weather == WX_RAIN) continue; if (x >= 0 && x < SW && y >= 0 && y < hor) put(x, y, (hs2(i, 3) & 3) ? art_rgb(18, 18, 22) : art_rgb(30, 30, 31)); }
     /* sun / moon with glow */
-    { float dx = (float)ENV.sunx - fmodf(ang0 + SKYW * 4, SKYW); if (dx > SKYW / 2) dx -= SKYW; if (dx < -SKYW / 2) dx += SKYW; int sx = 160 + (int)(dx * 1.565f), sy = hor - ENV.sunh * 2 - 8; int rad = ENV.night ? 10 : ENV.tod == TOD_SUNSET ? 19 : 12; SUN_X = sx; SUN_Y = sy; SUN_VIS = sx > -80 && sx < SW + 80 && ENV.weather != WX_STORM && ENV.weather != WX_SNOW && ENV.weather != WX_FOG;
-      if (ENV.weather != WX_STORM && ENV.weather != WX_SNOW && ENV.weather != WX_FOG && sx > -60 && sx < SW + 60) for (int y = -64; y <= 64; y++) for (int x = -64; x <= 64; x++) { int px2 = sx + x, py2 = sy + y; if (px2 < 0 || px2 >= SW || py2 < 0 || py2 >= hor) continue; int d2 = x * x + y * y; u16 c = fb[py2 * SW + px2];
-          if (d2 <= rad * rad) { if (ENV.tod == TOD_SUNSET && y > rad / 8 && ((y + rad) % 5) < (y * 3 / rad + 1) && y * 3 > rad) { /* retro slits cut into the lower half of the sunset disc */ fb[py2 * SW + px2] = art_mix(c, ENV.sunc, 6); } else fb[py2 * SW + px2] = ENV.night ? art_rgb(29, 29, 27) : ENV.sunc; } else if (d2 < 4096) { int g = (4096 - d2) * (ENV.night ? 5 : 13) / 4096; g = g * g / (ENV.night ? 5 : 13); fb[py2 * SW + px2] = art_mix(c, ENV.night ? art_rgb(14, 15, 24) : ENV.sunc, g); } } }
+    { float dx = (float)ENV.sunx - fmodf(ang0 + SKYW * 4, SKYW); if (dx > SKYW / 2) dx -= SKYW; if (dx < -SKYW / 2) dx += SKYW; int K = 320 / SW; int sx = SW / 2 + (int)(dx * 1.565f * SW / 320), sy = hor - (ENV.sunh * 2 + 8) / K; int rad = (ENV.night ? 10 : ENV.tod == TOD_SUNSET ? 19 : 12) / K; SUN_X = sx; SUN_Y = sy; SUN_VIS = sx > -80 && sx < SW + 80 && ENV.weather != WX_STORM && ENV.weather != WX_SNOW && ENV.weather != WX_FOG;
+      if (ENV.weather != WX_STORM && ENV.weather != WX_SNOW && ENV.weather != WX_FOG && sx > -60 && sx < SW + 60) for (int y = -64 / K; y <= 64 / K; y++) for (int x = -64 / K; x <= 64 / K; x++) { int px2 = sx + x, py2 = sy + y; if (px2 < 0 || px2 >= SW || py2 < 0 || py2 >= hor) continue; int d2 = x * x + y * y; u16 c = fb[py2 * SW + px2];
+          if (d2 <= rad * rad) { if (ENV.tod == TOD_SUNSET && y > rad / 8 && ((y + rad) % 5) < (y * 3 / rad + 1) && y * 3 > rad) { /* retro slits cut into the lower half of the sunset disc */ fb[py2 * SW + px2] = art_mix(c, ENV.sunc, 6); } else fb[py2 * SW + px2] = ENV.night ? art_rgb(29, 29, 27) : ENV.sunc; } else if (d2 < 4096 / (K * K)) { int g = (4096 / (K * K) - d2) * (ENV.night ? 5 : 13) / (4096 / (K * K)); g = g * g / (ENV.night ? 5 : 13); fb[py2 * SW + px2] = art_mix(c, ENV.night ? art_rgb(14, 15, 24) : ENV.sunc, g); } } }
     /* clouds and the two skyline layers, scrolled by heading */
     for (int layer = 0; layer < 3; layer++) {
-        const u16 *s = layer == 0 ? ART_CLOUD : layer == 1 ? ART_SKY_FAR : ART_SKY_NEAR; int h = layer == 0 ? 24 : 64; int base = layer == 0 ? hor - 70 : hor + 1; float mul = layer == 0 ? 0.6f : layer == 1 ? 0.97f : 1.0f;
-        for (int x = 0; x < SW; x++) { float a = ang0 * mul + (x - 160) * (SKYW / 6.2831853f / FOC); int u = ((int)floorf(a) % SKYW + SKYW) % SKYW; int y0 = base - h + 1 + (layer == 0 ? 20 : 0); for (int j = SKY_TOP[layer][u]; j < h; j++) { u16 c = s[j * SKYW + u]; int y = y0 + j; if (!c || y < 0) continue; if (y >= SH) break; fb[y * SW + x] = c; } }
+        const u16 *s = layer == 0 ? ART_CLOUD : layer == 1 ? ART_SKY_FAR : ART_SKY_NEAR; int K = 320 / SW; int h = layer == 0 ? 24 : 64; int base = layer == 0 ? hor - 70 / K : hor + 1; float mul = layer == 0 ? 0.6f : layer == 1 ? 0.97f : 1.0f;
+        for (int x = 0; x < SW; x++) { float a = ang0 * mul + (x - SW / 2) * (SKYW / 6.2831853f / FOC); int u = ((int)floorf(a) % SKYW + SKYW) % SKYW; int y0 = base - h / K + 1 + (layer == 0 ? 20 / K : 0); for (int j = (SKY_TOP[layer][u] + K - 1) / K * K; j < h; j += K) { u16 c = s[j * SKYW + u]; int y = y0 + j / K; if (!c || y < 0) continue; if (y >= SH) break; fb[y * SW + x] = c; } }
     }
     for (int y = top; y < SH; y++) { u16 *row = fb + y * SW; for (int x = 0; x < SW; x++) row[x] = ENV.haze; }
 }
@@ -462,7 +470,7 @@ static void marks_draw(const Track *T, int seg) {
         for (int j = 0; j < 4; j++) q[j] = v3(wx + c * ox[j] + sn * oz[j], wy + 0.04f, wz + sn * ox[j] - c * oz[j]);
         flat_poly(q, 4, art_rgb(4, 4, 5), 0, fog_level(zc)); }
 }
-static void render_frame(const Race *R, int cammode, float dt) {
+static void render_scene(const Race *R, int cammode, float dt) {
     FRAMEN++; const Track *T = R->T; int hp = race_human(R); const Racer *pl = &R->r[hp]; cam_update(R, cammode, dt); marks_add(pl);
     PROF_BEGIN(); int hor = SH / 2 + (int)(tanf(cpit) * FOC); draw_sky(cyaw, hor); PROF_END(0);
     int ci = (int)(fmaxf(0.0f, (cammode == 2 ? pl->s : pl->s - 8.0f)) / CR_DS), far = ci + DRAWSEG; if (far > T->n - 2) far = T->n - 2;
@@ -490,6 +498,21 @@ static void render_frame(const Race *R, int cammode, float dt) {
     }
     while (di < nd) { /* anything nearer than the last segment drawn */ const Drawable *q = &dl[di++]; if (q->kind == 0) { const Racer *r = &R->r[q->idx]; const CrCar *C = &R->G->cars[r->car]; draw_vehicle(T, r->s, r->d, r->y, r->yaw, r->pitch, r->roll, C->style, C->colors[r->color & 3], r->brake_light, r->nitro_on, 0, r->skid > 0.4f, r->steer_vis); } }
     PROF_BEGIN(); sun_post(R); weather_fx(R); spark_fx(R); PROF_END(4);
+}
+
+#ifndef CR_FULLRES
+#define CR_HALF 1
+#endif
+static void render_frame(const Race *R, int cammode, float dt) {
+#ifdef CR_HALF
+    rSW = 160; rSH = 120; rFOC = 127.5f; fb = fb_half; memset(fb_half, 0, sizeof fb_half);
+    render_scene(R, cammode, dt);
+    rSW = 320; rSH = 240; rFOC = 255.0f; fb = fb_full;
+    { const u16 *src = fb_half; uint32_t *dst = (uint32_t *)fb_full;
+      for (int y = 0; y < 120; y++) { uint32_t *r0 = dst + y * 2 * 160, *r1 = r0 + 160; for (int x = 0; x < 160; x++) { uint32_t c = src[x]; c |= c << 16; r0[x] = c; r1[x] = c; } src += 160; } }
+#else
+    render_scene(R, cammode, dt);
+#endif
 }
 
 /* ---------- HUD (Cruis'n World layout) ---------- */

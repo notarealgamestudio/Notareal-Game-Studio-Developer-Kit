@@ -17,7 +17,7 @@ static int bm_fps;
  * once per video frame; 6 buffers deep so a 12 fps frame never runs dry.  h_blip/h_shot are small synth effects added on top. */
 #include "../source/store_songs.h"
 #ifndef MUS_RATE
-#define MUS_RATE 22050
+#define MUS_RATE 16000
 #endif
 #ifdef BM_SHOWFPS
 unsigned bm_snd_t, bm_seq_t, bm_polls;

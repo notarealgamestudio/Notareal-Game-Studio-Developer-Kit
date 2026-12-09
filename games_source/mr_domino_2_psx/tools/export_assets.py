@@ -45,6 +45,6 @@ for k in range(1,6):
     open(os.path.join(out,'anim_%d.bin'%k),'wb').write(b)
     print('anim',k,[len(c) for c in clips])
 # textures: stage 1 pages (3 x 64KB) + casino y256 page, palette rect, character page
-for name,src in (('s1_0','STAGE01/B0100.TH4'),('s1_1','STAGE01/B0101.TH4'),('s1_2','STAGE01/B0102.TH4'),('s1_y256','STAGE01/B0109.TH4'),('pal','STAGE01/PALET01.BIN'),('char_tex','STAGE13/B1301.TH4')):
+for name,src in (('s1_0','STAGE01/B0100.TH4'),('s1_1','STAGE01/B0101.TH4'),('s1_2','STAGE01/B0102.TH4'),('s1_y256','STAGE01/B0109.TH4'),('pal','STAGE01/PALET01.BIN'),('char_tex','STAGE13/B1305.TH4')):
     open(os.path.join(out,name+'.bin'),'wb').write(rd(src))
 print('ok',os.listdir(out))

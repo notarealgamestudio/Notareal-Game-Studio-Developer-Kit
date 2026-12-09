@@ -156,7 +156,7 @@ static void load_vram(void) {
     upload(s1_0_bin, 320, 0, 128, 256); upload(s1_1_bin, 448, 0, 128, 256); upload(s1_2_bin, 576, 0, 128, 256);
     upload(s1_y256_bin, 320, 256, 128, 224);
     upload(pal_bin, 64, 480, 704, 32);
-    upload(char_tex_bin, CHAR_PAGE_X, 0, 64, 256);          /* character page: top 256 rows of the 4bpp sheet */
+    upload(char_tex_bin, CHAR_PAGE_X, 0, 128, 224);          /* character sheet = STAGE13/B1305: 512x224 4bpp (smile head, pip belly, other faces) */
     static uint16_t ramp[16];
     for (int i = 0; i < 16; i++) { int g = i * 31 / 15; ramp[i] = (g << 10) | (g << 5) | g; if (i == 0) ramp[i] = 0x0421; }
     upload(ramp, CHAR_PAGE_X, 480, 16, 1);

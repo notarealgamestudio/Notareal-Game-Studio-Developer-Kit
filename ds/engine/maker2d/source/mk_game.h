@@ -16,7 +16,7 @@ static Lf lf[MAXL]; static int nlf, nwarp, wx[8], wy[8];
 static En en[MAXE]; static Part pa[MAXP];
 static int prng = 12345; static int rnd(void) { prng = prng * 1103515245 + 12345; return (prng >> 16) & 0x7fff; }
 
-typedef struct { Body b; int keys, onlift, skid, roll, jspin, crouch, sdc, inloop, lang, lspd, ldir, lidx, slope, pw, star, inv, dir, ground, coy, jbuf, dj, anim, coins, dead, deadt, win, wint, shootcd, frames, onspr; } Pl;
+typedef struct { Body b; int keys, onlift, skid, roll, jspin, crouch, sdc, inloop, lang, lspd, ldir, lidx, slope, pw, star, inv, dir, ground, coy, jbuf, dj, anim, coins, dead, deadt, win, wint, shootcd, frames, onspr, spark; } Pl;   // spark: SONICHU's one-a-level screen clear, 0 = used
 static Pl P; static int ptheme, phero, bosses, boss_total, boss_hpmax, pmsg_t; static char pmsg[28]; static int camx, play_clear, frm;
 static int sx0, sy0;   // start position
 
@@ -83,6 +83,7 @@ static void spawn_level(void)
     }
     for (int tx = 0; tx < plen; tx++) for (int ty = 0; ty < LH; ty++) if (pt[ty][tx] == T_WARP && nwarp < 8) { wx[nwarp] = tx; wy[nwarp++] = ty; }
     memset(&P, 0, sizeof P); P.b.w = 12; P.b.h = 14; P.b.x = (s32)sx0 << FXS; P.b.y = (s32)sy0 << FXS; P.dir = 1; P.inv = 30;
+    P.spark = phero == 1;   // SONICHU starts each level with one spark; SOMARI has none
     camx = 0; camfx = 0; play_clear = 0; ptime_left = ptimer ? ptimer * 60 : 0;
     if (cp_set) { P.b.x = (s32)cp_x << FXS; P.b.y = (s32)cp_y << FXS; camx = cp_x - 100; if (camx < 0) camx = 0; if (camx > plen * 16 - 256) camx = plen * 16 - 256; camfx = camx << 8; }
 }
@@ -141,6 +142,26 @@ static int slope_snap(int wasg)   // 45-degree slopes: snap the feet to the slop
         }
     }
     return 0;
+}
+// SONICHU's spark (R): one a level, and it hits every enemy on the screen at once with a bolt storm. Bosses take one hit.
+static int spark_flash;   // frames the play screen draws the white flash for
+static void do_spark(void)
+{
+    int n = 0;
+    P.spark = 0;
+    for (int i = 0; i < MAXE; i++)
+    {
+        En *e = &en[i]; if (!e->type || e->type == E_ITEM) continue;
+        int ex = (e->b.x >> FXS) + e->b.w / 2, ey = (e->b.y >> FXS) + e->b.h / 2;
+        if (ex < camx - 8 || ex > camx + 264) continue;          // on screen only; off-screen enemies keep going
+        burst(ex, ey, 8, CRGB(31, 31, 20));
+        if (e->type >= E_BHOP && e->type <= E_BFLM) boss_hit(e, 1); else en_die(e, 100);
+        n++;
+    }
+    for (int k = 0; k < 56; k++) part(camx + rnd() % 256, 4 + rnd() % 150, (rnd() % 7 - 3) * 70, (rnd() % 7 - 3) * 70, 12 + rnd() % 10, CRGB(31, 31, 18));
+    for (int k = 0; k < 10; k++) burst((P.b.x >> FXS) + 6, (P.b.y >> FXS) + 6, 2, CRGB(31, 30, 12));
+    spark_flash = 6; sfx_boss();
+    say_p(n > 1 ? "SPARK! SCREEN CLEAR" : "SPARK!", 70);
 }
 // Loops: a 4x4-tile footprint. With enough speed the hero is carried once round the inside of the ring - in at the
 // bottom, up the near side, over the top, down the far side and out still rolling, like a Sonic loop. Climbing costs
@@ -206,6 +227,7 @@ static void p_update(int kh, int kd)
     int g = ptheme == TH_SKY ? 0x1a : ptheme == TH_WATER ? 0x1c : ptheme == TH_HAUNT ? 0x2c : 0x34, tf = ptheme == TH_WATER ? 0x2c0 : 0x600, accel = run ? 0x22 : 0x18, fric = ptheme == TH_CAVERN ? 0x03 : 0x0c, maxs = run ? 0x400 : 0x180;
     if (fast) { maxs = maxs * 6 / 5; accel += 4; }
     P.frames++; if (P.inv > 0) P.inv--; if (P.star > 0) P.star--; if (P.shootcd > 0) P.shootcd--;
+    if (phero == 1 && P.spark && (kd & KEY_R) && !P.dead && !P.win) do_spark();   // R: the spark, once a level
     if (P.dead)
     {
         P.deadt++; P.b.vy += 0x30; if (P.b.vy > 0x600) P.b.vy = 0x600; P.b.y += P.b.vy; if (P.deadt > 100) { spawn_level(); }
@@ -380,7 +402,7 @@ static void en_update(En *e, int idx)
 
 static void world_update(int kh, int kd)
 {
-    frm++; if (pmsg_t > 0) pmsg_t--;
+    frm++; if (pmsg_t > 0) pmsg_t--; if (spark_flash > 0) spark_flash--;
     lift_update(); p_update(kh, kd);
     for (int i = 0; i < MAXE; i++) if (en[i].type) en_update(&en[i], i);
     for (int i = 0; i < MAXP; i++) if (pa[i].life > 0) { pa[i].x += pa[i].vx >> 6; pa[i].y += pa[i].vy >> 6; pa[i].vy += 20; pa[i].life--; }

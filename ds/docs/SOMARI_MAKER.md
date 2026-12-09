@@ -18,6 +18,11 @@ Run it on the RG DS Plus in **DraStic** (`roms/NDS`).
 * **Spin dash:** stand still, hold DOWN, tap A repeatedly to rev (louder, bigger charge), release DOWN to launch.
 * **Slopes** (SPIN tab, 45 degrees both ways): walkable, you gain speed downhill and lose it uphill, more when rolling. Momentum above top speed bleeds off instead of being clamped.
 * **Boost pads:** step on one and you are shot along at 5 px/frame, rolling.
+* **Two heroes:** hero A is SOMARI, the all-rounder. Hero B is **SONICHU** — the Sonic/Pikachu hybrid the owner asked for:
+  a double jump, faster run, and one **SPARK** a level. The spark (press **R**) damages every enemy on the screen at once
+  with a bolt storm, and a boss takes one hit from it. The HUD shows `SPARK 1` / `SPARK 0` for SONICHU, the bottom screen
+  shows `R: SPARK - ALL ENEMIES ON SCREEN, ONCE`, and the level menu prints his traits under the hero button. He gets it
+  back when the level restarts after a death. Hero A has no spark.
 * **Loops:** place a LOOP (4x4 tiles) with its bottom-left cell on a floor. Enter it at speed >= 0x240 (roll or boost) and the hero is carried once round the inside of the ring, like a Sonic loop: in at the bottom, up the near side, over the top, down the far side, and out the far side still rolling at the speed he left the loop with. Climbing costs speed, the drop down the far side gives it back, and a hero who is still too slow near the top drops out ("TOO SLOW"). Too slow to enter at all and the entrance pushes you back ("NEED MORE SPEED"). Loops are scripted rails (not per-pixel terrain collision); the editor marks all 16 cells so erasing any part removes the whole loop. Before 2026-12-09 the rail went only half way round and then teleported the hero down to the floor.
 
 ## Worlds (6) and gimmicks
@@ -56,3 +61,29 @@ The first stylus sample of a touch can still hold the previous touch's position 
 all six songs through the menu music button, key + door, sliding lift, warp pipe pair, START / instant-play, boost pad -> roll -> loop rail, spin dash, campaign level 1, challenge with 100 lives, and the per-frame cost (about 65k ticks of the 560k budget in play).
 **Not verified:** real hardware / DraStic; how the audio actually sounds (the bot proves the sequencer plays every song's lead notes in order on the real ROM, but no one has listened to it); that `<rom>.sav` and the `.nrl` export/import work (DeSmuME has no FAT); slopes and every generated campaign level by an honest bot run (only level 1-1 and a challenge level were played);
 an honest boss defeat. **Not built (from the 24-point plan):** warp pipes that open a separate sub-area room (they teleport within the level), pixel-hardware layers (all art is blitted by software from pre-drawn sheets), falling lifts in generated levels (keys + doors, sliding lifts over wide gaps and warp pairs are generated; `tests/somari_levels_check.c` checks 340 generated levels are well-formed, which is not the same as a bot clearing each one).
+
+## Next: the Mario Maker feel (2026-12-09)
+
+The owner asked what would make Somari Maker feel more like Mario Maker. These are the gaps that matter, best first. None of
+them are built yet.
+
+1. **Clear conditions.** Mario Maker lets the maker say how a level is won: reach the goal, collect 100 coins, defeat every
+   enemy, carry a key to the door, finish without taking a hit. The engine already has `bosses`, `coins`, `T_KEY`/`T_DOOR`
+   and `P.inv`, so each condition is a counter and a line of HUD text. The goal flag would only open when the condition is
+   met, the same way it already waits for the boss (`DEFEAT THE BOSS!`).
+2. **A goal flag that says what it wants.** The goal flag would print the condition (`GOAL: 100 COINS`) when the hero
+   touches it and the condition is not met yet, instead of the level simply not ending.
+3. **Shake/tap-again variants on everything.** Wings on walkers already work this way. The same tap-again could give: fast
+   and slow conveyors, tall and short pipes, a rotating fire bar, a shellback that rides a track, a lift that carries you
+   instead of sliding, and loop sizes (2x2 and 4x4).
+4. **Sub-area through the warp pipe.** Mario Maker's most wanted feature. A warp pipe could load a second, smaller room on
+   the same screen (the level array is 240x12, so a sub-area is another `t`/`o` pair with its own length) and the exit pipe
+   would bring you back. The editor needs one button: "EDIT SUB-AREA".
+5. **"Play from here".** Testing is the loop that makes a maker fun. Today play always starts at the START flag. Holding X
+   on "TEST PLAY" should spawn at the cursor column and put a marker back at the real start.
+6. **Copy/paste and fill.** A stamp tool that copies a 4x4 block (already a natural unit, the loop is 4x4) and paints it
+   again, plus a fill-along-a-row for floors. Undo already exists, so these are cheap.
+7. **Level length and theme controls on one screen.** Length, time limit, theme and music already exist as separate
+   settings; Mario Maker shows them in one place when you name a course. One "COURSE" panel would do it.
+8. **A five-second intro card.** Course name, the maker's name and the condition, then the level starts. Cheap, and it is
+   what makes a shared level feel like a course.

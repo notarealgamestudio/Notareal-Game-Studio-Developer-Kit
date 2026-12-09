@@ -18,6 +18,7 @@ ck('? blocks: coin, grow, bolt, star', ['T_QCOIN', 'T_QGROW', 'T_QSHOOT', 'T_QST
 ck('goal only opens when the boss is down', /if \(bosses > 0\)[^;]*DEFEAT THE BOSS/.test(game));
 ck('hurt chain bolt -> big -> small -> out', /P\.pw = P\.pw == 2 \? 1 : 0/.test(game));
 ck('hero B has a double jump', /P\.dj = fast/.test(game) && /P\.jbuf > 0 && P\.dj/.test(game));
+ck('SONICHU: one screen-clearing spark a level, fired with R', /static void do_spark/.test(game) && /P\.spark = phero == 1/.test(game) && /P\.spark && \(kd & KEY_R\)/.test(game) && main.includes('SPARK'));
 ck('world gimmicks: ice, low gravity, lava, floaty haunt, swimming', /TH_CAVERN \? 0x03/.test(game) && /TH_SKY \? 0x1a/.test(game) && /TH_FORT/.test(game) && /E_PODO/.test(game) && /ptheme == TH_WATER/.test(game));
 ck('a level needs START and GOAL to save', /static int valid_level/.test(main) && /NEED START \+ GOAL/.test(main));
 ck('four saved slots unlock the second hero', /nused\(\) >= 4/.test(main) && /unlocked = 1/.test(main));

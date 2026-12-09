@@ -299,6 +299,8 @@ static void draw_play_top(void)
     if (ptimer) { int sec = (ptime_left + 59) / 60; if (sec < 0) sec = 0; sprintf(b, "%03d", sec); hud_chip(110, 2, 36); text(116, 4, b, sec < 30 && (gfrm & 8) ? C_RED : C_WHITE); }
     hud_chip(178, 2, 76); text(181, 4, P.pw == 2 ? "BOLT" : P.pw == 1 ? "BIG" : "SMALL", C_WHITE); if (P.star > 0) text(237, 4, "*", C_GOLD);
     if (play_ctx == C_CHAL) { sprintf(b, "LIVES %d", ch_lives); hud_chip(2, 17, 76); text(5, 19, b, C_WHITE); }
+    if (phero == 1) { hud_chip(178, 17, 76); text(182, 19, P.spark ? "SPARK 1" : "SPARK 0", P.spark ? C_GOLD : C_GREY); }
+    if (spark_flash > 0) for (int y = 0; y < 192; y += 2) for (int x = (y & 2); x < 256; x += 4) px(x, y, C_WHITE);   // the spark's white flash
     for (int i = 0; i < MAXE; i++) if (en[i].type >= E_BHOP && en[i].type <= E_BFLM && abs(((en[i].b.x >> FXS) + 13) - (camx + 128)) < 200)
     { for (int k = 0; k < 5; k++) { rect(87 + k * 16, 18, 16, 7, 0x8000); rect(88 + k * 16, 19, 14, 5, k < en[i].hp ? C_RED : CRGB(8, 2, 2)); } texto(108, 27, "BOSS", C_WHITE); break; }
     if (pmsg_t > 0) { rect(0, 78, 256, 20, 0x8000); textc(128, 84, pmsg, C_WHITE); }
@@ -585,6 +587,7 @@ static void draw_menu_bottom(void)
     btn(10, 116, 114, 22, "CREDITS", C_BTN); btn(132, 116, 114, 22, music_lbl(), C_BTN);
     sprintf(b, "HERO: %s", unlocked ? hname[hero_sel] : hname[0]); btn(10, 144, 236, 22, b, unlocked ? CRGB(12, 10, 3) : C_BTN);
     if (!unlocked) { sprintf(b, "SAVE %d MORE TO UNLOCK HERO 2", 4 - nused() > 0 ? 4 - nused() : 0); textc(128, 172, b, C_GREY); }
+    else textc(128, 172, hero_sel ? "DOUBLE JUMP + ONE SPARK A LEVEL (R)" : "THE ALL-ROUNDER", C_GREY);
 }
 static void menu_update(void)
 {
@@ -699,6 +702,7 @@ static void draw_play_bottom(void)
 {
     char b[40]; bot_bg(); set_pal(ptheme, 1); textc(128, 8, play_ctx == C_TEST ? "TEST PLAY" : play_ctx == C_CAMP ? CW.name : play_ctx == C_CHAL ? CW.name : "PLAYING", C_ACC);
     sprintf(b, "%s   COINS %02d", hname[phero], P.coins); textc(128, 22, b, C_WHITE);
+    if (phero == 1) textc(128, 33, P.spark ? "R: SPARK - ALL ENEMIES ON SCREEN, ONCE" : "SPARK USED", P.spark ? C_GOLD : C_GREY);
     panel(4, 38, 248, 46, CRGB(2, 2, 7));
     for (int x = 0; x < 240; x++) { int c = x * plen / 240; for (int r = 0; r < LH; r++) { int t = pt[r][c]; if (t) px(8 + x, 42 + r * 3, t == T_GOAL ? C_WHITE : (solid_t(t) || t == T_SLOPER || t == T_SLOPEL) ? cur_pal[t == T_GROUND ? 3 : 10] : t == T_LOOP ? C_ACC : C_GOLD); } }
     rect(8 + ((P.b.x >> FXS) * 240 / (plen * 16)) - 1, 40, 3, 42, C_RED);

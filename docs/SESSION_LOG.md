@@ -1,3 +1,19 @@
+## 2026-12-09 (night 4) — Freebuff — Somari Maker: SONICHU's spark, and the Mario Maker plan
+Owner: the spark move must damage every enemy on screen and be usable once a level; hero B is SONICHU, a Sonic/Pikachu
+hybrid; and what would make the maker feel more like Mario Maker?
+Built: `do_spark()` in `engine/maker2d/source/mk_game.h` + `P.spark` (set to `phero == 1` in `spawn_level`, so SOMARI has
+none) + the R-key trigger in `p_update`. It clears every enemy whose centre is inside the camera window (bosses take one
+hit, items and off-screen enemies are left alone), throws 56 bolt particles across the view, flashes the top screen white
+for six frames, plays the boss sting and says SPARK! SCREEN CLEAR. HUD `SPARK 1`/`SPARK 0`, bottom screen `R: SPARK - ALL
+ENEMIES ON SCREEN, ONCE`, and the level menu now prints each hero's traits under the hero button. The name SONICHU was
+already in `hname[2]`, so nothing was renamed.
+Docs: `ds/docs/SOMARI_MAKER.md` gets the hero/spark bullet and a ranked `Next: the Mario Maker feel` section (clear
+conditions, goal that says what it wants, tap-again variants, sub-area warps, play-from-here, copy/paste and fill, one
+course panel, intro card). None of those are built.
+Checked: `make` in ds/engine/maker2d exit 0, ROM rebuilt 508,284 bytes, `test_somari_maker` 34/0 (new spark check),
+`test_kit` 50/0, `test_build_stamp` 14/0 after rebuilding launcher/studio.html and launcher/desktop/launcher.cjs.
+Not checked: **the ROM was not run**, so the spark has not been seen, and the flash length, the particle count and the
+boss damage (one hit) are judgement calls for the handheld.
 ## 2026-12-09 (night 3) — Freebuff — Somari Maker: the loops are real Sonic loops now
 Owner: "make sure the loops in somari maker work like sonic games".
 Cause: `loop_step` in `engine/maker2d/source/mk_game.h` only went HALF way round (`P.lang >= 32768` = pi), riding up one

@@ -2,6 +2,12 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-08 (night) — Claude — Plan for Freebuff; ROM pack; Cosmos backdrops; GAD speed work
+Files changed: `docs/FREEBUFF_NEXT_PLAN.md` (new), `ds/engine/godsim/source/sporegame.h`, `ds/artifacts/cosmos_keeper_stage1/*`, `ds/engine/cruise64/source/render.h` (CR_DIV 3), `ds/artifacts/get_away_drivers/*`, `ds/kit/nrknowledge.js`.
+Done: **Read `docs/FREEBUFF_NEXT_PLAN.md` first.** It is a full-project review with the next steps in priority order. A ROM pack by console went to the owner, with an honest STATUS.md. Cosmos Keeper Stages II–V got backdrop layers (sporebot still 8 PASS). Get Away Drivers draws its scene at 106x80 and upscales it: 253 vs 211 loops in the harness.
+Not finished: the GAD and Store 64 79% speed goal; the RDP build crashes without an RSP; Somari beatability; Super Moonlight Holler; the Moonlight DS art pass.
+Next task: §2.1 of the plan (ask the owner for the RetroArch ParaLLEl RSP setting, triple buffering, mixer voice cap).
+
 ## 2026-12-08 (afternoon, 17) — Claude — WP-7.47 SNES source arrives: first real port step; Mario Maker 3DS dump inspected
 Files changed: `snes/games/super_moonlight_holler/` (the owner's SNES source, plus `tools/export_areas.py`), `ds/tools/build_mh_areas.py`, `ds/engine/moonlight3d/source/{snes_areas.c,snes_areas.h,main.c}`, rebuilt `nr_moonlight3d.nds`, `ds/kit/nrknowledge.js`, `docs/plan/tasks.json`.
 Done: the owner's uploaded SNES Super Moonlight Holler source is in the repo (unblocks WP-7.47). Its 29 areas are exported and merged into DS data; the DS game has an EXPLORE FULL MAP button and walks them through the SNES warps. DeSmuME: 25 of 29 areas entered by warp and drawn.

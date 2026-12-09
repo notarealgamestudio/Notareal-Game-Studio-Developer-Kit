@@ -1,4 +1,9 @@
 # ROMs (9 December 2026)
+`Notareal_ROMs_updated_2026-12-09.zip` (4.6 MB) holds the two ROMs changed in the latest work:
+- `roms/N64/Convenience Store 64.z64` (car crashes, pedestrian personalities)
+- `roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds` (career save)
+`README.txt` inside says which core opens each one. Neither was booted here.
+
 `Notareal_ROMs_2026-12-09.zip` (1.2 MB) holds the latest builds, already sorted for the handheld:
 - `roms/NDS/Somari Maker.nds`
 - `roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds`

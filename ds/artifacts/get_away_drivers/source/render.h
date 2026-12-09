@@ -86,6 +86,12 @@ static void tex_poly(const TV *in, int n, const Tex *t, int fog) {
     }
     unsigned tp2 = PROF_NOW(); PROF_ADD(14, tp2 - tp1);
     const u16 *tp = t->px;
+    if (fog >= 9 - 2 * QLOD) {   /* flat, fogged poly: no texture coordinates needed, so skip all the per-span float work */
+        u16 fc = fogmix(t->avg_c, fog); u32 f2 = ((u32)fc << 16) | fc;
+        for (int y = miny; y <= maxy; y++) { if (lx[y] > hx[y]) continue; int xa = ceili(lx[y]), xb = floori(hx[y]); if (xa < 0) xa = 0; if (xb >= SW) xb = SW - 1; if (xb < xa) continue;
+            u16 *p = fb + y * SW + xa; int n = xb - xa + 1;
+            if (xa & 1) { *p++ = fc; n--; } u32 *w = (u32 *)p; for (int k = n >> 1; k > 0; k--) *w++ = f2; if (n & 1) *(u16 *)w = fc; }
+        PROF_ADD(15, PROF_NOW() - tp2); return; }
     for (int y = miny; y <= maxy; y++) {
         if (lx[y] > hx[y]) continue; int xa = ceili(lx[y]), xb = floori(hx[y]); if (xb < xa) continue; float span = hx[y] - lx[y]; if (span < 0.001f) span = 0.001f; float ispan = 1.0f / span;
         int u = (int)(lu[y] * 65536.0f), v = (int)(lv[y] * 65536.0f), du = (int)((hu[y] - lu[y]) * ispan * 65536.0f), dv = (int)((hv[y] - lv[y]) * ispan * 65536.0f);
@@ -95,7 +101,15 @@ static void tex_poly(const TV *in, int n, const Tex *t, int fog) {
 #ifdef CR_PROF
         PROFV[11] += cnt; PROFV[12]++;
 #endif
-        if (fog >= 9 - 2 * QLOD) { u16 fc = fogmix(t->avg_c, fog); for (int i = 0; i < cnt; i++) row[i] = fc; }
+        if (QLOD >= 2 && cnt >= 6 && fog < 9 - 2 * QLOD) {   /* heavy frames: sample every second pixel and store two at once (half the texture and fog work) */
+            int fr = cr_(FOGC), fg = cg_(FOGC), fb2 = cb_(FOGC); u16 *p = row; int n = cnt;
+            if ((xa & 1)) { u16 c = tp[((v >> 16) & 63) * 64 + ((u >> 16) & 63)]; if (fog) { int r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31; c = (u16)((r + (((fr - r) * fog) >> 4)) | ((g + (((fg - g) * fog) >> 4)) << 5) | ((b + (((fb2 - b) * fog) >> 4)) << 10) | 0x8000); } *p++ = c; n--; u += du; v += dv; }
+            u32 *w = (u32 *)p; int du2 = du * 2, dv2 = dv * 2;
+            for (int k = n >> 1; k > 0; k--) { u16 c = tp[((v >> 16) & 63) * 64 + ((u >> 16) & 63)]; u += du2; v += dv2;
+                if (fog) { int r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31; c = (u16)((r + (((fr - r) * fog) >> 4)) | ((g + (((fg - g) * fog) >> 4)) << 5) | ((b + (((fb2 - b) * fog) >> 4)) << 10) | 0x8000); }
+                *w++ = ((u32)c << 16) | c; }
+            if (n & 1) { *(u16 *)w = tp[((v >> 16) & 63) * 64 + ((u >> 16) & 63)]; } }
+        else if (fog >= 9 - 2 * QLOD) { u16 fc = fogmix(t->avg_c, fog); u16 *p = row; int n = cnt; if ((xa & 1) && n) { *p++ = fc; n--; } u32 f2 = ((u32)fc << 16) | fc; u32 *w = (u32 *)p; for (int k = n >> 1; k > 0; k--) *w++ = f2; if (n & 1) *(u16 *)w = fc; }
         else if (!fog) { for (int i = 0; i < cnt; i++) { row[i] = tp[((v >> 16) & 63) * 64 + ((u >> 16) & 63)]; u += du; v += dv; } }
         else { int fr = cr_(FOGC), fg = cg_(FOGC), fb2 = cb_(FOGC);
             for (int i = 0; i < cnt; i++) { u16 c = tp[((v >> 16) & 63) * 64 + ((u >> 16) & 63)]; int r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31;

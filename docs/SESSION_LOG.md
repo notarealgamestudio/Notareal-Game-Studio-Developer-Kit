@@ -213,3 +213,6 @@ Owner report: playing Jabroni Hawk at Joe's and exiting back to the bedroom froz
 
 ## Moonlight DS cooking (WP-7.23)
 - mh_cook + three dishes, kitchen wired, bot-verified in DeSmuME (tools/moonlight_cookbot.py). Marriage/art still open.
+
+## GAD render pass 2
+- Half-horizontal-resolution texturing and paired stores on heavy frames (QLOD>=2), flat fogged polys skip per-span float work. No measurable gain: with DRAWSEG at its floor and QLOD 3 the road is still ~66k TEXTURED pixels in ~2700 spans per frame (fog does not reach within the draw distance); cost is per span (float setup), not per pixel. Real fix = fixed-point rasteriser or 160x120 scene. WP-7.28/7.29 stay open at ~4 loops/s in ParaLLEl.

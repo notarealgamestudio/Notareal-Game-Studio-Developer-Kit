@@ -90,7 +90,7 @@ static void present(void) { rdpq_detach_show(); snd_fill(); }
 #define GFX_INIT() rdpq_init()
 #else           /* CPU mode (default): software rasteriser into fb, copied to the screen; runs on every emulator and plugin, no RSP code */
 static void frame_begin(void) { memset(fb, 0, sizeof fb); }
-static void present(void) { nr_present32_bgr555_fast(fb); snd_fill(); }   /* 32-bit display: the handheld core mis-decodes 16-bit framebuffers (nr_present32.h) */
+static void present(void) { nr_present32_bgr555_lut(fb); snd_fill(); }   /* 32-bit display: the handheld core mis-decodes 16-bit framebuffers (nr_present32.h) */
 #define GFX_INIT() ((void)0)
 static void grad(int y0, int y1, u16 top, u16 bot) {   /* vertical gradient for menu backdrops (the hardware path has its own) */
     if (y0 < 0) y0 = 0; if (y1 > SH) y1 = SH; if (y1 <= y0) return;

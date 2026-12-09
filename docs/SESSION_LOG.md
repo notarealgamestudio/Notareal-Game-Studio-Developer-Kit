@@ -1,3 +1,24 @@
+## 2026-12-09 (late, 8) — Freebuff — Get Away Drivers: a middle ground between sharp and fast
+Owner: last time we traded graphics for fps on Getaway Driver, and now it does not look the best visually; find a middle
+ground between the start and now.
+Where it stood: commit 95db80c drew the 3D scene at 106x80 and stretched it 3x (CR_DIV 3), with DRAWSEG 48 and QLOD 1.
+The rest of the fps work (fast 32-bit present, 150 m car cut, fps-independent dt, adaptive LOD) stays.
+`ds/engine/cruise64/source/render.h`: the scene divisor is now `RDIV` at run time (3 = 106x80, 2 = 160x120, 1 =
+320x240) instead of a compile-time CR_DIV; `fb_half` is sized for the largest of the three, the upscale reads the live
+divisor, and at RDIV 1 the scene draws straight into the screen buffer (no copy). The HUD and menus still draw at
+320x240 in every mode.
+`ds/engine/cruise64/source/main.c`: `DETAIL` 0/1/2 picks the size, draw distance (48 / 56 / 62 segments) and starting
+QLOD (1 / 0 / 0); the adaptive draw-distance loop still scales back when frames run long. OPTIONS has a fifth row,
+SCENE SIZE (LOW 106X80 / MIDDLE 160X120 / HIGH 320X240), left and right change it live, and the pick goes in the save
+(`SV.pad2[0]`), so a copy of the ROM remembers it. A save from before the option gets MIDDLE.
+Checked: host renderer frames at all three sizes for stage 0 (shots/getaway_scene_size_compare.png - the middle size
+is clearly sharper: finer kerbs, dashed lines, car edges); `test_cruise64.js`, `test_getaway.js` (84/84) and the
+cruise64 host sim all pass; ROM built with libdragon (4,198,400 B). Booted in ParaLLEl N64 here: the OPTIONS screen
+shows SCENE SIZE / MIDDLE 160X120 and a race was driven at the middle size.
+NOT verified: the console frame rate at each size. This machine reports emulator throughput, not N64 fps (the same ROM
+measured 655-681 "frames/s" before and 631-676 after, which is emulator noise, not a game speed). The owner has to
+watch the handheld and pick LOW / MIDDLE / HIGH on the options screen.
+
 ## 2026-12-09 (late, 6) — Freebuff — Convenience Store 64: people have personalities
 Owner: NPCs should have personalities, some cower and some fight back when attacked, with funny, strange, vulgar or
 wholesome lines for the unimportant ones. It should feel like real life.

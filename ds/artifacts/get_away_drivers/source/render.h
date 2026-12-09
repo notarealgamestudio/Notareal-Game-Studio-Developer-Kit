@@ -6,16 +6,15 @@
 #define RENDER_H
 #include "crz.h"
 #define WR64_H 1
-/* the scene is drawn at 160x120 and doubled to 320x240 (a quarter of the pixels to fill); the HUD and menus draw at full size */
+/* the scene is drawn smaller than the screen and scaled up (fewer pixels to fill); the HUD and menus always draw at full size.
+ * The size is a player choice on the options screen (scene size), so one build gives the fast look and the sharp look. */
 #define SOFT_DYN 1
-#ifndef CR_DIV
-#define CR_DIV 3   /* scene drawn at 320/CR_DIV x 240/CR_DIV and upscaled (2 = 160x120, 3 = 106x80) */
-#endif
+static int RDIV = 2;   /* 3 = 106x80 (fastest), 2 = 160x120 (middle), 1 = 320x240 (sharpest); set by main.c from the options screen */
 static int rSW = 320, rSH = 240; static float rFOC = 255.0f;
 #define SW rSW
 #define SH rSH
 #define FOC rFOC
-static u16 fb_full[320 * 240] __attribute__((aligned(16))), fb_half[(320 / CR_DIV) * (240 / CR_DIV)] __attribute__((aligned(16)));
+static u16 fb_full[320 * 240] __attribute__((aligned(16))), fb_half[320 * 240] __attribute__((aligned(16)));
 static u16 *fb = fb_full;
 #include "../../wrestling64/source/soft.h"
 #include "art.h"
@@ -510,21 +509,20 @@ static void render_scene(const Race *R, int cammode, float dt) {
     PROF_BEGIN(); sun_post(R); weather_fx(R); spark_fx(R); PROF_END(4);
 }
 
-#if !defined(CR_FULLRES) && !defined(CR_RDP)
-#define CR_HALF 1
-#endif
 static void render_frame(const Race *R, int cammode, float dt) {
-#ifdef CR_HALF
-    rSW = 320 / CR_DIV; rSH = 240 / CR_DIV; rFOC = 255.0f / CR_DIV; fb = fb_half; memset(fb_half, 0, sizeof fb_half);
+#ifdef CR_RDP
     render_scene(R, cammode, dt);
-    { const int W = 320 / CR_DIV, H = 240 / CR_DIV; const u16 *src = fb_half; u16 *dst = fb_full;
-      for (int y = 0; y < H; y++, src += W) { u16 *r0 = dst + y * CR_DIV * 320; int o = 0;
-        for (int x = 0; x < W; x++) { u16 c = src[x]; for (int k = 0; k < CR_DIV; k++) r0[o++] = c; }
-        for (int k = o; k < 320; k++) r0[k] = src[W - 1];
-        for (int k = 1; k < CR_DIV; k++) memcpy(r0 + k * 320, r0, 320 * sizeof(u16)); } }
-    rSW = 320; rSH = 240; rFOC = 255.0f; fb = fb_full;
 #else
+    int dv = RDIV < 1 ? 1 : RDIV > 3 ? 3 : RDIV;
+    if (dv == 1) { fb = fb_full; render_scene(R, cammode, dt); return; }   /* 320x240: the scene draws straight into the screen buffer */
+    rSW = 320 / dv; rSH = 240 / dv; rFOC = 255.0f / dv; fb = fb_half; memset(fb_half, 0, (size_t)rSW * rSH * sizeof(u16));
     render_scene(R, cammode, dt);
+    { const int W = rSW, H = rSH; const u16 *src = fb_half; u16 *dst = fb_full;
+      for (int y = 0; y < H; y++, src += W) { u16 *r0 = dst + y * dv * 320; int o = 0;
+        for (int x = 0; x < W; x++) { u16 c = src[x]; for (int k = 0; k < dv; k++) r0[o++] = c; }
+        for (int k = o; k < 320; k++) r0[k] = src[W - 1];
+        for (int k = 1; k < dv; k++) memcpy(r0 + k * 320, r0, 320 * sizeof(u16)); } }
+    rSW = 320; rSH = 240; rFOC = 255.0f; fb = fb_full;
 #endif
 }
 

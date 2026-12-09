@@ -20,12 +20,16 @@ static struct { int mode, sel, car, color, stage, story, card_outro, t, menu, op
 typedef struct { u32 magic; u8 story_next, difficulty, units, camera; u8 best[12]; u8 won_all, started, pad[2]; u32 cash; u8 pad2[4]; } Save;
 #define SAVE_MAGIC 0x43523634u
 static Save SV; static int save_ok;
+static int DETAIL = 1;   /* scene size the player picked: 0 low (106x80), 1 middle (160x120), 2 high (320x240) */
+static int detail_seg(void) { return DETAIL == 0 ? 48 : DETAIL == 1 ? 56 : 62; }   /* draw distance that goes with each size */
 static void save_defaults(void) { memset(&SV, 0, sizeof SV); SV.magic = SAVE_MAGIC; SV.difficulty = G.difficulty; SV.units = G.units; }
 static void save_load(void) {
     save_ok = eeprom_present() != EEPROM_NONE; save_defaults();
     if (save_ok) { Save t; eeprom_read_bytes((uint8_t *)&t, 0, sizeof t); if (t.magic == SAVE_MAGIC && t.difficulty <= 2) SV = t; }
 }
-static void save_store(void) { if (save_ok) eeprom_write_bytes((const uint8_t *)&SV, 0, sizeof SV); }
+static void save_store(void) { SV.pad2[0] = (u8)(DETAIL + 1); if (save_ok) eeprom_write_bytes((const uint8_t *)&SV, 0, sizeof SV); }
+static void apply_detail(void) {   /* keep the scene size in the save; a save from before this option keeps the middle size */
+    DETAIL = SV.pad2[0] ? SV.pad2[0] - 1 : 1; if (DETAIL > 2) DETAIL = 2; if (DETAIL < 0) DETAIL = 0; RDIV = 3 - DETAIL; }
 static int all_gold(void) { for (int i = 0; i < G.nstages; i++) if (SV.best[i] != 1) return 0; return 1; }
 static int car_unlocked(int i) { int u = G.cars[i].unlock; return u == 0 || (u == 1 && SV.story_next >= G.nstages) || (u == 2 && all_gold()); }
 
@@ -112,7 +116,7 @@ static void bar(int x, int y, int w, int v, int vmax, u16 c) { box(x, y, w, 5, a
 static void gradient_bg(u16 top, u16 bot) { grad(0, SH, top, bot); }
 
 static void start_race(void) {
-    art_build(&G.stages[S.stage]); S.seed = S.seed * 1664525u + 1013904223u + 77; race_init(&R, &G, &T, S.stage, S.car, S.color, SV.difficulty, S.seed | 1); CAM_INIT = 0; DRAWSEG = 48; QLOD = 1; S.cam = SV.camera; S.t = 0; mus_start(G.stages[S.stage].theme, G.stages[S.stage].tod);
+    art_build(&G.stages[S.stage]); S.seed = S.seed * 1664525u + 1013904223u + 77; race_init(&R, &G, &T, S.stage, S.car, S.color, SV.difficulty, S.seed | 1); CAM_INIT = 0; DRAWSEG = detail_seg(); QLOD = DETAIL == 0 ? 1 : 0; S.cam = SV.camera; S.t = 0; mus_start(G.stages[S.stage].theme, G.stages[S.stage].tod);
 }
 /* the showroom: a rotating car on a lit floor */
 static void draw_showroom(int car, int color, float ang, int locked, float shift) {
@@ -171,7 +175,7 @@ static void draw_carsel(void) {
     for (int i = 0; i < 4; i++) box(12 + i * 18, 24, 14, 14, G.cars[S.car].colors[i] | 0x8000), box(12 + i * 18, 40, 14, 2, i == (S.color & 3) ? art_rgb(31, 31, 31) : art_rgb(2, 2, 3));
     txt_sh(8, 48, "UP DOWN  PAINT", art_rgb(20, 22, 28), 1);
 }
-static void stage_preview(int i) { S.stage = i; art_build(&G.stages[i]); race_init(&R, &G, &T, i, S.car, S.color, SV.difficulty, 5); CAM_INIT = 0; DRAWSEG = 62; }
+static void stage_preview(int i) { S.stage = i; art_build(&G.stages[i]); race_init(&R, &G, &T, i, S.car, S.color, SV.difficulty, 5); CAM_INIT = 0; DRAWSEG = detail_seg(); }
 static void draw_stagesel(void) {
     const CrStage *st = &G.stages[S.stage]; R.state = RS_COUNT; R.t_state = 9; render_frame(&R, 0, 1 / 30.0f);
     panel(12, 12, 296, 56); char b[64]; txt_sh(20, 16, st->name, art_rgb(31, 30, 6), strlen(st->name) > 17 ? 1 : 2); txt_sh(20, 36, st->tag, art_rgb(26, 28, 31), 1);
@@ -180,8 +184,9 @@ static void draw_stagesel(void) {
 }
 static void draw_options(void) {
     gradient_bg(art_rgb(3, 4, 9), art_rgb(10, 12, 20)); txt_sh(20, 16, "OPTIONS", art_rgb(31, 30, 6), 2); static const char *DIFF[] = { "EASY", "NORMAL", "HARD" }; char b[40];
-    const char *lab[4] = { "DIFFICULTY", "SPEED UNITS", "CAMERA", "ERASE SAVE" }; snprintf(b, sizeof b, "%s", DIFF[SV.difficulty]); const char *val[4]; val[0] = b; val[1] = SV.units ? "KM/H" : "MPH"; static const char *CAMN[] = { "CHASE", "CLOSE", "BUMPER" }; val[2] = CAMN[SV.camera % 3]; val[3] = "A TO ERASE";
-    for (int i = 0; i < 4; i++) { u16 c = i == S.opt ? art_rgb(31, 30, 6) : art_rgb(24, 26, 30); txt_sh(40, 70 + i * 24, lab[i], c, 1); txt_sh(180, 70 + i * 24, val[i], c, 1); if (i == S.opt) txt_sh(26, 70 + i * 24, ">", c, 1); }
+    const char *lab[5] = { "DIFFICULTY", "SPEED UNITS", "CAMERA", "SCENE SIZE", "ERASE SAVE" }; snprintf(b, sizeof b, "%s", DIFF[SV.difficulty]); const char *val[5]; val[0] = b; val[1] = SV.units ? "KM/H" : "MPH"; static const char *CAMN[] = { "CHASE", "CLOSE", "BUMPER" }; val[2] = CAMN[SV.camera % 3]; static const char *DETN[] = { "LOW 106X80", "MIDDLE 160X120", "HIGH 320X240" }; val[3] = DETN[DETAIL]; val[4] = "A TO ERASE";
+    for (int i = 0; i < 5; i++) { u16 c = i == S.opt ? art_rgb(31, 30, 6) : art_rgb(24, 26, 30); txt_sh(40, 64 + i * 22, lab[i], c, 1); txt_sh(180, 64 + i * 22, val[i], c, 1); if (i == S.opt) txt_sh(26, 64 + i * 22, ">", c, 1); }
+    if (S.opt == 3) txt_sh(20, 182, "SMALLER IS FASTER, BIGGER IS SHARPER", art_rgb(20, 24, 30), 1);
     txt_sh(20, 200, "LEFT RIGHT CHANGE   B BACK", art_rgb(20, 22, 28), 1);
 }
 static void draw_result(void) {
@@ -208,7 +213,7 @@ static void after_race(void) {
 int main(void) {
     debug_init_isviewer(); debug_init_usblog(); dfs_init(DFS_DEFAULT_LOCATION);
     display_init(RESOLUTION_320x240, DEPTH_32_BPP, 2, GAMMA_NONE, FILTERS_DISABLED); GFX_INIT(); joypad_init(); nrm_init(); notareal_splash_cpu();
-    load_game(); save_load(); S.seed = 12345; S.car = 2 % G.ncars;
+    load_game(); save_load(); apply_detail(); S.seed = 12345; S.car = 2 % G.ncars;
     S.stage = 0; art_build(&G.stages[0]); start_race(); nrm_song(SONG_LOUNGE); S.mode = M_TITLE; S.t = 0; static int last_ms; last_ms = (int)get_ticks_ms();
     for (;;) {
         poll_input(); S.t++; S.spin++; int now = (int)get_ticks_ms(); float dt = (now - last_ms) / 1000.0f; last_ms = now; if (dt < 1 / 60.0f) dt = 1 / 60.0f; if (dt > 0.28f) dt = 0.28f;
@@ -270,8 +275,10 @@ int main(void) {
             break;
         case M_ENDING: draw_ending(); if (PR(B_A) || PR(B_START)) { S.mode = M_MENU; } break;
         case M_OPTIONS: draw_options();
-            if (PR(B_UP)) S.opt = (S.opt + 3) % 4; if (PR(B_DOWN)) S.opt = (S.opt + 1) % 4; if (PR(B_B)) { save_store(); S.mode = M_MENU; }
-            { int d = PR(B_RIGHT) ? 1 : PR(B_LEFT) ? -1 : 0; if (S.opt == 0 && d) SV.difficulty = (u8)((SV.difficulty + 3 + d) % 3); if (S.opt == 1 && d) SV.units ^= 1; if (S.opt == 2 && d) SV.camera = (u8)((SV.camera + 3 + d) % 3); if (S.opt == 3 && PR(B_A)) { u8 keep = SV.difficulty, u = SV.units; save_defaults(); SV.difficulty = keep; SV.units = u; save_store(); } }
+            if (PR(B_UP)) S.opt = (S.opt + 4) % 5; if (PR(B_DOWN)) S.opt = (S.opt + 1) % 5; if (PR(B_B)) { save_store(); S.mode = M_MENU; }
+            { int d = PR(B_RIGHT) ? 1 : PR(B_LEFT) ? -1 : 0; if (S.opt == 0 && d) SV.difficulty = (u8)((SV.difficulty + 3 + d) % 3); if (S.opt == 1 && d) SV.units ^= 1; if (S.opt == 2 && d) SV.camera = (u8)((SV.camera + 3 + d) % 3);
+              if (S.opt == 3 && d) { DETAIL = (DETAIL + 3 + d) % 3; apply_detail(); beep(660, 0, 4); }
+              if (S.opt == 4 && PR(B_A)) { u8 keep = SV.difficulty, u = SV.units; save_defaults(); SV.difficulty = keep; SV.units = u; save_store(); } }
             break;
         }
         present();

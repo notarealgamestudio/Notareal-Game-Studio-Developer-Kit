@@ -247,3 +247,4 @@ Owner report: playing Jabroni Hawk at Joe's and exiting back to the bedroom froz
 - 2026-12-08 22:05 (Claude) Removed hard-coded /home/claude paths from games_source (env vars / repo-relative); not rebuilt with the real toolchains here.
 - 2026-12-08 22:20 (Claude) Wrote docs/ULTIMATE_TOOL_ROADMAP.md: the whole-program review and phased path to the intended tool.
 - 2026-12-08 22:30 (Claude) Owner: Mr. Domino 2 is a fan project to build ON the original, not redesign it. Roadmap and games_source index corrected; the Domino Run rewrite is not the sequel.
+- 2026-12-08 22:40 (Claude) Owner clarified: Mr. Domino 2 = a fan-made sequel for his own enjoyment that looks similar to the original (not a patch). Roadmap corrected again.

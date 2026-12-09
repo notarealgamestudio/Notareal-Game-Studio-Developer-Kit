@@ -1,3 +1,13 @@
+## 2026-12-09 (night) — Freebuff — the rebuilt ICW ROM is withdrawn
+Owner: walls everywhere on Jabroni Hawk, impossible to play. That is the ICW ROM rebuilt here earlier today from
+NR_ROMS/Source/icw_wrestling_ds plus the newer house.c/theme.c/icw.h. It linked clean, but it was never run, and the
+park draws wrong.
+The source tree in the pack is not the tree the working ROM came from (37,444 bytes smaller than the shipped 1,884,540 B
+build, and the whole park drew differently), so the rebuild is not a safe drop-in. Withdrawn: the 2026-12-08
+icw_wrestling.nds is back in releases/NOTAREAL_ROMS.zip, the quick download and ds/artifacts/icw_wrestling/, the three
+source files in the pack are restored, and NR_ROMS/STATUS.md, downloads/README.md and docs/ICW_FIXES.md now say so.
+The Jabroni Hawk changes stay in ds/icw_source/house.c and are not shipped.
+Next: get the real ICW build tree from the owner, re-apply the changes there, build and test before shipping.
 ## 2026-12-09 (later) — Freebuff — Somari Maker: the door clears its wall, and a Sonic x Mario art pass
 Owner: on the levels I fixed, using the key makes the door go but the wall comes back, so the level cannot be finished;
 the blocks must go with the door. And: items, power-ups, ground, background and world objects should look both Sonic and

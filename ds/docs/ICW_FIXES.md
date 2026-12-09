@@ -52,11 +52,16 @@ variant was compiled (`-fsyntax-only -DPICK_STYLE=1`, no errors) and the default
 verified, so the ICW build only has to pull the engine with that define. Everything else the owner asked for (the 55+
 moves, the grind and vert fixes) is already in `skate3d.c`.
 
-## 6. The ICW ROM is rebuilt and shipped with the pack (2026-12-09)
-The full ICW source is inside `releases/NOTAREAL_ROMS.zip` under `NR_ROMS/Source/icw_wrestling_ds`, which has the
-Makefile the mirror lacks. The pack was unpacked, `rom/source/house.c`, `theme.c` and `icw.h` were replaced with the newer
-mirror versions, and the ROM was built here with BlocksDS:
-`make -C arm7` then `make -C rom BLOCKSDS=...` -> `icw.nds`, 1,837,444 bytes. The arm7 and the arm9 both linked with no
-errors and the header matches the previous build (`HOMEBREW`, entry 0x2000800).
-It is shipped as `NR_ROMS/Nintendo_DS/icw_wrestling.nds` in `releases/NOTAREAL_ROMS.zip` and as
-`ds/artifacts/icw_wrestling/icw_wrestling.nds`. Not run: there is no DS emulator on the build machine.
+## 6. The 2026-12-09 ICW rebuild was withdrawn (owner report)
+
+The pack's `NR_ROMS/Source/icw_wrestling_ds` tree was unpacked, `house.c`, `theme.c` and `icw.h` were replaced with the
+newer mirror copies, and the ROM built clean (`arm7` then `rom`, `icw.nds`, 1,837,444 bytes). The owner played it and
+reported walls all over the Jabroni Hawk park, so it is unplayable. That tree is not the tree the working ROM came from:
+the shipped build is 1,884,540 bytes, about 47 KB larger, so the two are not the same program.
+
+What was done about it: the 2026-12-08 `icw_wrestling.nds` is back in `releases/NOTAREAL_ROMS.zip`, in the quick download
+and in `ds/artifacts/icw_wrestling/`, and the three source files in the pack were put back as they were, so the pack stays
+self-consistent. The Jabroni Hawk changes stay in `ds/icw_source/house.c` and are not shipped.
+
+What is still needed: the real ICW build tree (the folder that has the Makefile the working ROM was built from). With that,
+the Jabroni Hawk changes can be re-applied to the right code and tested before anything is shipped.

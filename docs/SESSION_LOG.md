@@ -1,3 +1,22 @@
+## 2026-12-09 (night 3) — Freebuff — Somari Maker: the loops are real Sonic loops now
+Owner: "make sure the loops in somari maker work like sonic games".
+Cause: `loop_step` in `engine/maker2d/source/mk_game.h` only went HALF way round (`P.lang >= 32768` = pi), riding up one
+side of a 34 px circle, and then it set the hero down on the floor with a jump. The entry also snapped him 7 px up, the
+circle was not centred on the 64 px ring art, and speed only ever decayed.
+Fix: one full turn (`LOOP_FULL 65536`), circle centre `floorY - LOOP_R` and radius 26 so the feet trace the inside of the
+ring and the entry is continuous at the floor; angle per frame `lspd*41/LOOP_R` so the arc matches the speed he came in
+with; speed is lost up the near side (`lspd -= lspd>>7`) and gained down the far side (`+= 20`); the exit puts him on the
+floor on the far side, still rolling, at the speed he left the loop with; stalling near the top now says TOO SLOW and
+drops him out. sinLerp/cosLerp get a folded half-turn angle so nothing reads past the end of the table. The hero is
+drawn as the spin ball through the loop, as before.
+Files: ds/engine/maker2d/source/mk_game.h, ds/tests/test_somari_maker.js (new loop check; the ice check still wanted the
+old friction 0x04 the engine no longer uses - set to 0x03), ds/docs/SOMARI_MAKER.md.
+Checked: `make` in ds/engine/maker2d exit 0 (only long-standing indentation warnings), ROM rebuilt 506,236 bytes,
+`test_somari_maker` 33/0, `test_kit` 50/0, `test_build_stamp` 14/0 after rebuilding launcher/studio.html and
+launcher/desktop/launcher.cjs from editor/build_editor.py.
+Not checked: **the ROM was not run** - no DS emulator here - so nobody has seen the loop. The maths says one full turn
+at 52 px across; what to look at on the handheld is whether the ball stays inside the ring art and whether a loop in a
+built level is still easy to enter at running speed.
 ## 2026-12-09 (night 2) — Freebuff — Tony Soprano Pro Skater (DS): the ramp on top of a ramp on North Caldwell
 Owner: on North Caldwell the ramp before the S is on top of another ramp and is hard to use.
 Cause: the tall spine at (0,12) (x -6..6, z 8.4..15.6) and the DRIVEWAY GAP kicker (x -1.4..1.6) shared the same ground.

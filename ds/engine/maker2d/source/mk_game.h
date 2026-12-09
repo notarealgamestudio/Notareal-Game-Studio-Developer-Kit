@@ -142,20 +142,31 @@ static int slope_snap(int wasg)   // 45-degree slopes: snap the feet to the slop
     }
     return 0;
 }
-// Loops: a 4x4-tile footprint. With enough speed the hero is carried round a circle (scripted rail), otherwise the entrance pushes them back.
-#define LOOP_R 17
+// Loops: a 4x4-tile footprint. With enough speed the hero is carried once round the inside of the ring - in at the
+// bottom, up the near side, over the top, down the far side and out still rolling, like a Sonic loop. Climbing costs
+// speed, the drop down the far side gives it back, and a hero who is too slow near the top falls out of the loop.
+// (The old code went only half way round and then teleported down to the floor.)
+#define LOOP_R 26          // radius: 52 px across, inside the 64 px ring art
 #define LOOP_MIN 0x240
+#define LOOP_FULL 65536    // one full turn: the binary angle wraps every 65536, so 2*pi
 static void loop_step(void)
 {
-    int cx = loopc[P.lidx] * 16 + 32, floorY = (loopr[P.lidx] + 4) * 16, cy = floorY - 24, x, y;
-    int dang = (P.lspd * 307) >> 8; if (dang < 1) dang = 1; P.lang += dang; P.lspd -= P.lspd >> 9; if (P.lspd > 0x600) P.lspd = 0x600;
-    if (P.lang >= 32768)
-    {
+    int cx = loopc[P.lidx] * 16 + 32, floorY = (loopr[P.lidx] + 4) * 16, cy = floorY - LOOP_R, x, y, a, s, c;
+    int dang = (P.lspd * 41) / LOOP_R; if (dang < 1) dang = 1;   // angle per frame: the arc it covers matches the speed he came in at
+    if (P.lang < 32768) P.lspd -= P.lspd >> 7; else P.lspd += 20;   // up the near side: lose speed; down the far side: gain it
+    if (P.lspd < 0) P.lspd = 0; if (P.lspd > 0x600) P.lspd = 0x600;
+    P.lang += dang;
+    // sinLerp/cosLerp take a half turn, so fold the angle and negate both in the second half
+    a = P.lang & 32767; s = (sinLerp(a) * LOOP_R) >> 12; c = (cosLerp(a) * LOOP_R) >> 12;
+    if (P.lang & 32768) { s = -s; c = -c; }
+    x = cx + P.ldir * s; y = cy + c;
+    P.b.x = (s32)(x - P.b.w / 2) << FXS; P.b.y = (s32)(y - P.b.h) << FXS;   // feet on the ring, body inside it
+    P.b.vx = P.b.vy = 0; P.anim++;
+    if (P.lang >= LOOP_FULL)
+    {   // full turn done: back on the floor on the far side, still rolling at the speed he left the loop with
         P.inloop = 0; P.b.x = (s32)(cx - P.b.w / 2) << FXS; P.b.y = (s32)(floorY - P.b.h) << FXS; P.b.vx = P.ldir * P.lspd; P.b.vy = 0; P.ground = 1; P.roll = 1; P.dir = P.ldir; return;
     }
-    if (P.lang > 12000 && P.lang < 21000 && P.lspd < 0x1a0) { P.inloop = 0; P.b.vx = -P.ldir * (P.lspd / 2); P.b.vy = 0; P.roll = 0; P.jspin = 1; return; }   // too slow at the top: fall off
-    x = cx + P.ldir * ((sinLerp(P.lang) * LOOP_R) >> 12); y = cy + ((cosLerp(P.lang) * LOOP_R) >> 12);
-    P.b.x = (s32)(x - P.b.w / 2) << FXS; P.b.y = (s32)(y - P.b.h / 2) << FXS; P.b.vx = P.b.vy = 0; P.anim++;
+    if (P.lang > 14000 && P.lang < 24000 && P.lspd < 0x120) { P.inloop = 0; P.b.vx = -P.ldir * 0x60; P.b.vy = 0x80; P.roll = 0; P.jspin = 1; P.ground = 0; say_p("TOO SLOW", 40); }   // stalled near the top: drop back down
 }
 static int pmaxrun, pgrav;
 static void lift_update(void)
@@ -253,7 +264,7 @@ static void p_update(int kh, int kd)
     if (P.ground && !P.inloop) for (int i = 0; i < nloop; i++)
     {
         int cx = loopc[i] * 16 + 32, floorY = (loopr[i] + 4) * 16, pcx = (P.b.x >> FXS) + P.b.w / 2, pb = (P.b.y >> FXS) + P.b.h, sp = abs(P.b.vx);
-        if (abs(pb - floorY) > 2 || abs(pcx - cx) > 5 + (sp >> 8) || sp < 0x20) continue;
+        if (abs(pb - floorY) > 2 || abs(pcx - cx) > 6 + (sp >> 8) || sp < 0x20) continue;
         if (sp >= LOOP_MIN) { P.inloop = 1; P.lidx = i; P.lang = 0; P.lspd = sp; P.ldir = P.b.vx > 0 ? 1 : -1; P.roll = 1; sfx_dash(); break; }
         else if ((P.b.vx > 0 && pcx < cx) || (P.b.vx < 0 && pcx > cx)) { P.b.vx = P.b.vx > 0 ? -0x120 : 0x120; P.roll = 0; if (pmsg_t < 20) say_p("NEED MORE SPEED", 50); sfx_bump(); break; }
     }

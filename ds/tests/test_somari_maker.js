@@ -9,6 +9,7 @@ ck('six world types with names from the generated atlas', /TH_MEADOW, TH_CAVERN,
 ck('item bag: 7 tabs incl. bosses, gizmos and the SPIN tab (loop, slopes, boost pads)', /NTAB/.test(art) && ['BOSS: HOPPER', 'BOSS: THROWER', 'BOSS: CHARGER', 'BOSS: FLAMER', 'LOOP (NEEDS SPEED)', 'SLOPE UP-RIGHT', 'BOOST PAD RIGHT', 'FIRE BAR', 'NOTE BLOCK', 'HIDDEN BLOCK'].every(n => art.includes(n)));
 ck('editor has eraser, hand pan with fling, move, undo/redo rings, zoom', ['TL_ERASE', 'TL_PAN', 'TL_MOVE', 'fling_step', 'do_redo', 'zoom_cycle', 'Snap us[32]'].every(t => main.includes(t)));
 ck('Sonic-style physics: roll, spin dash, slopes, loops, boost pads', ['P.roll', 'sdc', 'slope_snap', 'loop_step', 'T_BOOSTR'].every(t => game.includes(t)) && /LOOP_MIN/.test(game));
+ck('loops turn one full circle like Sonic: in at the bottom, over the top, out rolling', /#define LOOP_FULL 65536/.test(game) && /P\.lang >= LOOP_FULL/.test(game) && /P\.lang < 32768\) P\.lspd -= P\.lspd >> 7; else P\.lspd \+= 20/.test(game) && /feet on the ring/.test(game));
 ck('modes: campaign (40), 100-lives challenge, export/import, credits', /#define NCAMP 40/.test(art) && ['M_CAMP', 'M_CHAL', 'M_CRED', '_lv%d.nrl', 'ch_lives'].every(t => main.includes(t)) && /camp_level/.test(rd('engine/maker2d/source/mk_levels.h')));
 ck('course settings: timer, autoscroll, length, name keyboard', ['draw_settings', 'draw_keyb', 'pscroll', 'ptimer'].every(t => (main + game).includes(t)));
 ck('art comes from the generated atlas, not hand-placed rects', /art_bin/.test(main) && /A_GROUND0/.test(art) && fs.existsSync(path.join(root, 'tools/gen_maker_art.py')) && fs.existsSync(path.join(root, 'library/somari_maker/logo.png')));
@@ -17,7 +18,7 @@ ck('? blocks: coin, grow, bolt, star', ['T_QCOIN', 'T_QGROW', 'T_QSHOOT', 'T_QST
 ck('goal only opens when the boss is down', /if \(bosses > 0\)[^;]*DEFEAT THE BOSS/.test(game));
 ck('hurt chain bolt -> big -> small -> out', /P\.pw = P\.pw == 2 \? 1 : 0/.test(game));
 ck('hero B has a double jump', /P\.dj = fast/.test(game) && /P\.jbuf > 0 && P\.dj/.test(game));
-ck('world gimmicks: ice, low gravity, lava, floaty haunt, swimming', /TH_CAVERN \? 0x04/.test(game) && /TH_SKY \? 0x1a/.test(game) && /TH_FORT/.test(game) && /E_PODO/.test(game) && /ptheme == TH_WATER/.test(game));
+ck('world gimmicks: ice, low gravity, lava, floaty haunt, swimming', /TH_CAVERN \? 0x03/.test(game) && /TH_SKY \? 0x1a/.test(game) && /TH_FORT/.test(game) && /E_PODO/.test(game) && /ptheme == TH_WATER/.test(game));
 ck('a level needs START and GOAL to save', /static int valid_level/.test(main) && /NEED START \+ GOAL/.test(main));
 ck('four saved slots unlock the second hero', /nused\(\) >= 4/.test(main) && /unlocked = 1/.test(main));
 ck('saves go to <rom>.sav: progress + 8 slots', /fwrite\(S, sizeof S, 1, f\)/.test(main) && /strcpy\(dot, ".sav"\)/.test(main));

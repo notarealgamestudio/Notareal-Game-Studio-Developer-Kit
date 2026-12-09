@@ -234,3 +234,52 @@ Checked: `make` exit 0; `test_skate_levels` 42/42, `test_skate64` 6, `test_skate
 Not checked: there is no DS or N64 emulator in this container, so nobody has ridden the rebuilt ROM - the quarter pipes,
 the vert flag, the lip stalls and the drop-ins are built and present in the binary, not observed. `test_monpc` still
 fails upstream (unchanged since `4c32f970`). The rebuilt engine has not been tried on hardware.
+
+## Follow-up 8 (2026-12-09): a bigger moveset, a real grind line, and five slices of gabagool
+
+The owner played the DS build on the RG DS Plus and said the move set was too small, there was too much gabagool
+(5 a level, spread everywhere), grinding felt mechanical and did not lead into other tricks, and it should feel like a
+skating game. All four are `ds/engine/skate3d/source/skate3d.c` changes; the N64 engine and the studio page's Sk3 were
+not touched.
+
+**The trick list was wrong, which is a large part of why the moveset felt small.** `TRICK_LINES` had the pad one key
+off: it said B = kickflip, Y = grab, when the code and the American Sk8land layout are B crouch / ollie, Y flip, A grab,
+X grind, L manual, R revert. A player reading the list pressed the wrong buttons. It is rewritten with the real pad and
+now lists 18 moves in two columns, key on top and the move under it, in place of the 12 rows.
+
+**More tricks, all on keys that were free:**
+- Air flips on R + Y: **LASER FLIP** (R+Y+UP), **360 HARDSPIN** (R+Y+DOWN), **FINGERFLIP** (R+Y).
+- Ground flips on R + Y: **BONELESS** (R+Y, or R+Y+UP), **NO COMPLY** (R+Y+DOWN), **FINGERFLIP** (R+Y+SIDE).
+- Grabs are 9, not 6: **MUTE** (A+L), **BENIHANA** (A+L+UP), **CROSSBONE** (A+L+DOWN).
+- Grinds are 8, not 4: **SMITH GRIND** (X+L), **HURRICANE** (X+L+SIDE), **CROOKED GRIND** (X+DOWN+SIDE) join
+  50-50, nosegrind, 5-0, boardslide and noseslide. The lip tricks moved to 8..10 and DARKSLIDE to 11.
+
+**Grinding.** Three things made it read as mechanical:
+1. **The snap window.** It was 1.34 m sideways and -0.9 .. +1.6 m high; it is now 1.84 m and -1.2 .. +1.9 m, so lining a
+   rail up is not a pixel task.
+2. **The balance.** The rail had the same random walk as a lip pose, a weak LEFT/RIGHT correction and a bail at 1.3;
+   it now drifts less, LEFT/RIGHT corrects more than twice as hard, and the bail point is 1.8.
+3. **Getting out of it.** UP/DOWN on a rail now **steps to the next grind** instead of waiting for the end of the rail.
+   B presses as well as releases to ollie out (a fresh press used to do nothing if B was already up), and leaving a grind
+   sets `ln_air`.
+
+**`ln_air`: the combo now survives a grind.** A landing after a grind, manual or revert opens a 30-frame window instead
+of 14, and an ollie in that window does **not** bank the combo (it used to bank on every plain landing). So grind ->
+ollie -> flip/grab/manual is one line, the way THPS plays. `ln_air` clears when the combo banks or the skater bails.
+
+**Gabagool.** `GBN` 18 -> 5 (`gb_place`). It was a ring of 8 round the area plus one above every rail and every ramp, so
+slices sat in every direction. It is now one trail of five down the middle of the run, in order, on a gentle slalom, with
+the same nudge out of blocks. The 150 a slice, the +3000 for all five, `GABAGOOL n/5` on the HUD, the map dots and the
+"all gabagool" ending condition all follow from `gb_n`, so they needed no change.
+
+Checked: the ARM toolchain was installed here again (BlocksDS through the Wonderful bootstrap: `wf-pacman -Syu wf-tools`,
+`wf-config repo enable blocksds`, `wf-pacman -S blocksds-toolchain`) and `make` in `ds/engine/skate3d` links
+`nr_skate3d.nds`; `node tools/build_soprano.js` writes `glorified_crew.nds` **552,316 bytes** (was 545,148) and
+`glorified_crew.z64` 2,101,248 bytes, both `verify: ok` with sections `SKCF,SKPK,SKLV,SKCH,SKLM,ASET`. The new move names
+are in the ROM (`SMITH GRIND`, `HURRICANE`, `LASER FLIP`, `BENIHANA`, `CROSSBONE`, `SWITCH GRIND`).
+`test_skate_levels`, `test_rom_markers`, `test_skate_pro` (24/24), `test_skate_thps`, `test_kit` and `test_build_stamp`
+all exit 0.
+
+Not checked: **nobody has skated this ROM.** There is still no DS emulator here, so the grind feel, the balance, the
+UP/DOWN grind switch, `ln_air`, the new tricks and the five-slice trail are built into the binary, not seen. The N64
+campaign got the same data but not the new moveset, and the studio page's Sk3 engine is unchanged.

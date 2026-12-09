@@ -2,6 +2,38 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-09 (evening) — Freebuff — Tony Soprano Pro Skater (DS): moveset, grinds, gabagool
+Commit: this commit on main
+Owner report (from the RG DS Plus): the move set is too small, gabagool is everywhere (5 a level), grinding feels
+mechanical and does not lead into other tricks, and it should play like a skating game. Build: **DS**.
+**Why the moves felt small: the trick list was wrong.** `TRICK_LINES` said B = kickflip and Y = grab; the engine and
+the American Sk8land layout are B crouch/ollie, Y flip, A grab, X grind, L manual, R revert. The bottom-screen list
+(and the seven coach cards in `ds/kit/nrkit.js` and the engine defaults) now use the real pad, and the list has 18
+moves in two columns instead of 12 rows.
+Done, all in `ds/engine/skate3d/source/skate3d.c`:
+- **More tricks.** Air flips on R+Y: LASER FLIP, 360 HARDSPIN, FINGERFLIP. Ground flips on R+Y: BONELESS, NO COMPLY,
+  FINGERFLIP. Grabs 6 -> 9 (MUTE, BENIHANA, CROSSBONE). Grinds 4 -> 8 (SMITH, HURRICANE, CROOKED).
+- **Grinding.** The snap window is wider (1.84 m, -1.2..+1.9 m high), the balance drifts less and LEFT/RIGHT corrects
+  harder (bail at 1.8, not 1.3), UP/DOWN on a rail steps to the next grind, and B presses as well as releases to ollie
+  out.
+- **Transitions.** New `ln_air`: leaving a grind, manual or revert opens a 30-frame landing window instead of 14 and an
+  ollie in it does not bank the combo (every plain landing used to bank). Grind -> ollie -> flip/grab/manual is one line.
+- **Gabagool 18 -> 5**, as one trail down the middle of the run with a nudge out of blocks, instead of a ring round the
+  park plus one over every rail and ramp.
+Files inspected: `ds/engine/skate3d/source/skate3d.c`, `ds/engine/skate3d/Makefile`, `ds/tools/build_soprano.js`,
+`ds/kit/nrkit.js`, `ds/docs/TONY_SOPRANO_SKATER_FIXES.md`, `ds/tests/test_skate_{pro,levels,thps}.js`, `docs/EMULATORS.md`.
+Files changed: `skate3d.c`, `ds/kit/nrkit.js` (coach pad labels), `ds/docs/TONY_SOPRANO_SKATER_FIXES.md` (Follow-up 8),
+rebuilt `ds/engine/skate3d/nr_skate3d.nds`, `ds/artifacts/tony_soprano_pro_skater/glorified_crew.{nds,z64}`,
+`ds/launcher/studio.html`, `ds/launcher/desktop/launcher.cjs` and `ds/dist/notareal_studio.html`.
+Commands and results: BlocksDS installed again through the Wonderful bootstrap into `/tmp/bd/x` (`wf-pacman -Syu
+wf-tools`, `wf-config repo enable blocksds`, `wf-pacman -S blocksds-toolchain`; ~732 MB, `/tmp` again so it is lost on a
+reset) - `make` in `ds/engine/skate3d` exit 0; `node tools/build_soprano.js` -> `glorified_crew.nds` 552,316 bytes
+(was 545,148) and `glorified_crew.z64` 2,101,248 bytes, both `verify: ok`; `test_skate_levels`, `test_rom_markers`,
+`test_skate_pro` (24/24), `test_skate_thps`, `test_fixes`, `test_kit` (50) and `test_build_stamp` (14) all pass.
+Not checked: **the ROM was not played.** There is still no DS emulator here (the DeSmuME core needs `libGL.so.1`), so the
+grind feel, the balance, the UP/DOWN switch, `ln_air`, the new tricks and the five-slice trail are in the binary, not
+seen. The N64 ROM got the same data but not the new moveset; the studio page's Sk3 engine is unchanged.
+Next task: the owner plays `glorified_crew.nds` on the RG DS Plus (`roms/NDS`) and reports the grind feel.
 ## 2026-12-09 (later still) — Freebuff — WP-9.1 Mr. Domino 2: the PlayStation tools, and the console build
 Commit: this commit on main
 **Why the disc data is missing here:** the 2026-12-08 entries above say the ripped assets stay LOCAL in

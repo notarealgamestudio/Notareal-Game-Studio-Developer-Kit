@@ -242,3 +242,4 @@ Owner report: playing Jabroni Hawk at Joe's and exiting back to the bedroom froz
 - 2026-12-08 21:31 (Claude) Owner: GAD (CPU, 106x80 upscaled) runs fine on the RG DS Plus. Harness numbers overstated the problem.
 - 2026-12-08 21:31 (Claude) Owner on the RG DS Plus: totally playable, maybe a little slow but much better (taken as Convenience Store 64 after the GAD report). Speed accepted for now.
 - 2026-12-08 21:45 (Claude) ROM pack zip (with Bmac and Bracelets added) committed at releases/NOTAREAL_ROMS.zip. Convenience Store GBC, Hounds Reloaded SNES, Domino, Berea live only in older chats; not in repo.
+- 2026-12-08 21:50 (Claude) ROM pack now includes Convenience Store GBC, Goodwill, Hounds Reloaded, Super Moonlight Holler v3.1 (SNES), Domino Run (PSX), real ICW build, Bmac, Bracelets (found in /home/claude of the build machine; earlier I wrongly said they were missing).

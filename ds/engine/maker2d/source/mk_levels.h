@@ -59,7 +59,11 @@ static void gen_level(Slot *s, u32 seed, int theme, int diff, int boss, int styl
     for (int r = 0; r < 10; r++) for (int cc = len - 32; cc < len; cc++) if (cc >= 0 && (!solid_t(s->t[r][cc]) || s->t[r][cc] == T_DOOR) && s->t[r][cc] != T_START) { s->t[r][cc] = 0; s->o[r][cc] = 0; }
     gput(s, 10, len - 32, T_GROUND);
     for (int cc = 0; cc < len - 2; cc++) if (s->t[9][cc] == T_LIFT && (s->t[10][cc + 1] || s->t[10][cc + 2])) s->t[9][cc] = 0;   // the closing floor filled this gap: no lift needed
-    if (boss) { for (int r = 4; r < 10; r++) gput(s, r, len - 33, T_HARD); gobj(s, 9, len - 14, O_BHOP + ((diff + theme) & 3)); gput(s, 6, len - 22, T_QGROW); gput(s, 6, len - 8, T_QSHOOT); gput(s, 7, len - 18, T_ONEWAY); gput(s, 7, len - 17, T_ONEWAY); gput(s, 7, len - 12, T_ONEWAY); gput(s, 7, len - 11, T_ONEWAY); }
+    // Boss arena. The arch at len-33 marks the entrance, but the wall used to run from row 4 to row 9, so it sealed the
+    // corridor and the boss (row 9, len-14) and the goal (len-6) could never be reached. The owner reported exactly that
+    // on level 5. The arch now stops at row 7, leaving rows 8 and 9 open as a doorway a small or grown hero walks under.
+    if (boss) { for (int r = 4; r < 8; r++) gput(s, r, len - 33, T_HARD); gput(s, 8, len - 33, T_AIR); gput(s, 9, len - 33, T_AIR); s->o[8][len - 33] = 0; s->o[9][len - 33] = 0;
+        gobj(s, 9, len - 14, O_BHOP + ((diff + theme) & 3)); gput(s, 6, len - 22, T_QGROW); gput(s, 6, len - 8, T_QSHOOT); gput(s, 7, len - 18, T_ONEWAY); gput(s, 7, len - 17, T_ONEWAY); gput(s, 7, len - 12, T_ONEWAY); gput(s, 7, len - 11, T_ONEWAY); }
     for (int r = 7; r <= 9; r++) gput(s, r, len - 6, T_GOAL);
     if (s->t[9][3] != T_START) s->t[9][3] = T_START;
 }

@@ -8,6 +8,14 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+
+# The logo is drawn with Poppins Bold. Other machines keep it elsewhere, so look in a few places (NR_ART_FONT
+# wins) instead of dying, and the title logo comes out the same wherever the art is regenerated.
+def logo_font():
+    for p in [os.environ.get('NR_ART_FONT', ''), '/usr/share/fonts/truetype/google-fonts/Poppins-Bold.ttf',
+              '/tmp/fonts/Poppins-Bold.ttf', os.path.join(ROOT, 'tools', 'fonts', 'Poppins-Bold.ttf')]:
+        if p and os.path.exists(p): return p
+    raise SystemExit('gen_maker_art: Poppins-Bold.ttf not found - set NR_ART_FONT to the font path')
 OUTP = os.path.join(ROOT, 'library', 'somari_maker'); os.makedirs(OUTP, exist_ok=True)
 DATA = os.path.join(ROOT, 'engine', 'maker2d', 'data'); SRC = os.path.join(ROOT, 'engine', 'maker2d', 'source')
 def hx(s): s = s.lstrip('#'); return tuple(int(s[i:i + 2], 16) for i in (0, 2, 4))
@@ -29,9 +37,9 @@ setr(48, ramp('#1e5a2a', '#2f9a40', '#58cf5a', '#a8f08a'))      # boss hopper gr
 setr(52, ramp('#6a3a14', '#a8642a', '#d89448', '#f4c888'))      # boss thrower tan
 setr(56, ramp('#3a3f50', '#6a7088', '#9aa2bc', '#d6dcf0'))      # boss charger steel
 setr(60, ramp('#8a1408', '#e04a10', '#ff8c1a', '#ffd25a'))      # boss flamer / fire
-setr(64, ramp('#c8805a', '#f7c9a0', '#8a4e38', '#c27e52')); setr(68, ramp('#aab2cc', '#f6f8ff', '#a41818', '#e83030'))   # hero A (skin-toned hedgehog plumber): skin d/l, quills d/l, overalls d/l (white), red cap+shoes d/l
+setr(64, ramp('#a4653a', '#f2c39a', '#4a2a12', '#7a4a22')); setr(68, ramp('#16296e', '#2f52c8', '#b81a12', '#ef3a2a'))   # hero A (the owner's plumber): skin d/l, brown hair d/l, blue overalls d/l, red shirt+cap+shoes d/l (white gloves and shoe cuffs use WHITE)
 setr(72, ramp('#cf9410', '#ffd84c', '#b8620e', '#f0922a')); setr(76, ramp('#1a3a9a', '#3c6cea', '#c4440c', '#ff8a2c'))     # hero B (yellow spark hedgehog): fur d/l, bolt quills d/l, blue overalls d/l, orange shoes d/l
-setr(120, ramp('#8a4e38', '#c27e52', '#e8a878', '#fbe0c0')); setr(124, ramp('#b8620e', '#f0922a', '#ffd84c', '#fff4b0'))   # spin-ball ramps (hero A / hero B)
+setr(120, ramp('#16296e', '#2f52c8', '#5c86ee', '#b8d4ff')); setr(124, ramp('#b8620e', '#f0922a', '#ffd84c', '#fff4b0'))   # spin-ball ramps (hero A blue / hero B gold)
 setr(84, ramp('#b82a08', '#ff6a10', '#ffb020', '#fff0a0')); setr(88, ramp('#0a4a8a', '#20a0f0', '#70e0ff', '#eaffff')); setr(92, ramp('#17602a', '#2a9a3c', '#5fd25a', '#b8f598'))
 THEMES = [
  dict(name='MEADOW', sky=('#58b8ff', '#d4f0ff'), gt=('#1f6a1a', '#3a9a26', '#62c83a', '#a6f060'), gb=('#4a2a12', '#6e421c', '#8c5a2a', '#b07a3e'),
@@ -381,11 +389,27 @@ def hero(h, big, pose):   # h 0/1, big -> 16x28, pose 0 idle 1-3 run 4 jump 5 sk
     ly = H - 4; legs = [(5, 8, 5, 8), (3, 8, 6, 11), (6, 9, 5, 8), (4, 7, 7, 10), (3, 6, 8, 11), (5, 8, 5, 8), (5, 8, 5, 8), (5, 8, 5, 8), (5, 8, 5, 8)][pose]
     if pose == 4: ly -= 1
     for x0, x1, x2, x3 in [legs]:
-        c.rect(x0, ly, x0 + 2, H - 1, fitD); c.rect(x2 + 1, ly, x2 + 3, H - 1, fit); c.rect(x0 - 1 if pose in (1, 3) else x0, H - 2, x0 + 2, H - 1, ac); c.rect(x2 + 1, H - 2, x2 + 4, H - 1, acD)
-    body_top = hy + 4; c.rect(4, body_top, 11, ly + 1, fit); c.rect(4, body_top, 5, ly + 1, fitD); c.rect(4, body_top + 1, 11, body_top + 1, fit); (c.rect(4, ly - 1, 11, ly - 1, ac) if h else c.rect(4, ly - 1, 11, ly - 1, fitD))
+        c.rect(x0, ly, x0 + 2, H - 1, fitD); c.rect(x2 + 1, ly, x2 + 3, H - 1, fit)
+        if h == 0:   # blue overall legs into red shoes with a white cuff (the look the owner asked for)
+            sx = x0 - 1 if pose in (1, 3) else x0
+            c.rect(sx, H - 3, x0 + 2, H - 3, WHITE); c.rect(sx, H - 2, x0 + 2, H - 1, ac)
+            c.rect(x2 + 1, H - 3, x2 + 4, H - 3, WHITE); c.rect(x2 + 1, H - 2, x2 + 4, H - 1, acD)
+        else:
+            c.rect(x0 - 1 if pose in (1, 3) else x0, H - 2, x0 + 2, H - 1, ac); c.rect(x2 + 1, H - 2, x2 + 4, H - 1, acD)
+    body_top = hy + 4
+    if h == 0:   # red shirt over blue overalls, white buttons
+        c.rect(4, body_top, 11, body_top + 2, ac); c.rect(4, body_top, 5, body_top + 2, acD)
+        c.rect(4, body_top + 3, 11, ly + 1, fit); c.rect(4, body_top + 3, 5, ly + 1, fitD)
+        c.rect(6, body_top + 1, 9, body_top + 3, fit); c.rect(6, body_top + 1, 6, body_top + 3, fitD)
+        c.px(6, body_top + 3, WHITE); c.px(9, body_top + 3, WHITE)
+    else:
+        c.rect(4, body_top, 11, ly + 1, fit); c.rect(4, body_top, 5, ly + 1, fitD); c.rect(4, body_top + 1, 11, body_top + 1, fit); c.rect(4, ly - 1, 11, ly - 1, ac)
     ax = {0: 11, 1: 12, 2: 10, 3: 12, 4: 13, 5: 11, 6: 12, 7: 13, 8: 13}[pose]; ay = {4: body_top - 2, 7: body_top - 3, 8: body_top - 4, 6: body_top - 1}.get(pose, body_top + 2)
     # arms: sleeve + white glove
-    c.rect(ax - 1, ay, ax + 1, ay + 2, skin); c.rect(ax - 1, ay + 1, ax + 1, ay + 2, fit if h == 0 else ac)
+    if h == 0:
+        c.rect(ax - 1, ay, ax + 1, ay + 1, ac); c.rect(ax - 1, ay + 1, ax + 1, ay + 1, acD); c.rect(ax - 1, ay + 2, ax + 1, ay + 2, WHITE)
+    else:
+        c.rect(ax - 1, ay, ax + 1, ay + 2, skin); c.rect(ax - 1, ay + 1, ax + 1, ay + 2, ac)
     # head: hedgehog muzzle + back quills; hero A wears a plumber cap, hero B has swept lightning quills, ears and a zigzag tail
     for qx, qy, qw in ((1, hy - 4, 3), (0, hy - 1, 4), (1, hy + 2, 3)):
         c.rect(qx + 1, qy, qx + qw, qy + 2, hairD); c.px(qx, qy + 1, hair)
@@ -394,8 +418,7 @@ def hero(h, big, pose):   # h 0/1, big -> 16x28, pose 0 idle 1-3 run 4 jump 5 sk
     c.rect(10, hy, 13, hy + 2, skin); c.rect(11, hy + 2, 13, hy + 2, skinD); c.px(13, hy, OUTLINE)
     ex = 8; c.rect(ex, hy - 1, ex + 1, hy + 1, WHITE); c.rect(ex + 1, hy - 1, ex + 1, hy, OUTLINE) if pose != 6 else (c.px(ex, hy, OUTLINE), c.px(ex + 1, hy - 1, OUTLINE))
     if h == 0:   # red cap with a white badge, brim to the front
-        c.ell(8, hy - 2.6, 5.2, 2.3, ac); c.rect(3, hy - 2, 5, hy - 1, acD); c.rect(8, hy - 1, 13, hy - 1, acD); c.rect(9, hy - 2, 12, hy - 2, ac); c.rect(7, hy - 4, 8, hy - 3, WHITE)
-        c.rect(4, body_top, 11, body_top, ac); c.px(5, body_top + 1, ac); c.px(10, body_top + 1, ac); c.rect(7, body_top + 2, 8, body_top + 2, acD)   # red shirt collar, white overalls with red buttons
+        c.ell(8, hy - 2.6, 5.2, 2.3, ac); c.rect(3, hy - 2, 5, hy - 1, acD); c.rect(8, hy - 1, 13, hy - 1, acD); c.rect(9, hy - 3, 12, hy - 3, ac); c.px(8, hy - 4, WHITE)   # red cap, white badge; the shirt and overalls are drawn above
     else:
         c.rect(5, hy - 6, 6, hy - 4, skin); c.rect(10, hy - 6, 11, hy - 4, skin); c.px(5, hy - 7, hairD); c.px(11, hy - 7, hairD); c.px(10, hy - 4, hair)
         for k in range(4): c.rect(2 + k, hy - 5 + k % 2 * 3, 3 + k, hy - 3 + k % 2 * 3, hair)      # zigzag lightning quills
@@ -581,7 +604,7 @@ BG = [strip_bg(t) for t in range(NTH)]
 # ------------------------------------------------------------------ logo
 def make_logo():
     W, H = 232, 92; big = Image.new('RGBA', (W * 2, H * 2), (0, 0, 0, 0)); d = ImageDraw.Draw(big)
-    fb = ImageFont.truetype('/usr/share/fonts/truetype/google-fonts/Poppins-Bold.ttf', 78)
+    fb = ImageFont.truetype(logo_font(), 78)
     def line(txt, y, c1, c2):
         tw = d.textlength(txt, font=fb); x = (W * 2 - tw) / 2
         mask = Image.new('L', big.size, 0); ImageDraw.Draw(mask).text((x, y), txt, font=fb, fill=255)

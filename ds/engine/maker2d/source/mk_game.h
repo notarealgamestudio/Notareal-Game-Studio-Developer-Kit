@@ -190,7 +190,9 @@ static void do_warp(int cx, int cy)
 static void p_update(int kh, int kd)
 {
     Mv m; int run = (kh & (KEY_B | KEY_Y)) != 0, fast = phero == 1;
-    int g = ptheme == TH_SKY ? 0x1a : ptheme == TH_WATER ? 0x1c : ptheme == TH_HAUNT ? 0x2c : 0x34, tf = ptheme == TH_WATER ? 0x2c0 : 0x600, accel = 0x1c, fric = ptheme == TH_CAVERN ? 0x04 : 0x1a, maxs = run ? 0x2a0 : 0x1a0;
+    // Speed and grip tuned to the owner's ask ("move like Sonic"): a slower build-up, much higher top speed while a run
+    // button is held, and low ground friction so momentum carries between presses instead of stopping dead.
+    int g = ptheme == TH_SKY ? 0x1a : ptheme == TH_WATER ? 0x1c : ptheme == TH_HAUNT ? 0x2c : 0x34, tf = ptheme == TH_WATER ? 0x2c0 : 0x600, accel = run ? 0x22 : 0x18, fric = ptheme == TH_CAVERN ? 0x03 : 0x0c, maxs = run ? 0x400 : 0x180;
     if (fast) { maxs = maxs * 6 / 5; accel += 4; }
     P.frames++; if (P.inv > 0) P.inv--; if (P.star > 0) P.star--; if (P.shootcd > 0) P.shootcd--;
     if (P.dead)
@@ -240,6 +242,7 @@ static void p_update(int kh, int kd)
         if (px1 >= l->x && px0 <= l->x + 47 && ob <= lt + 3 && nbm >= lt - 6 && nbm <= lt + 8) { P.b.y = (s32)(lt - P.b.h) << FXS; P.b.vy = 0; P.ground = 1; m.ground = 1; P.onlift = i + 1; l->on = 1; break; }
     }
     P.skid = P.ground && ((P.b.vx > 0x80 && (kh & KEY_LEFT)) || (P.b.vx < -0x80 && (kh & KEY_RIGHT)));
+    if (P.skid) { if (P.b.vx > 0x40) P.b.vx -= 0x38; else if (P.b.vx < -0x40) P.b.vx += 0x38; else P.b.vx = 0; }   // turning round at speed scrubs off fast, like a skid
     if (m.ceil) p_bump(m.cx, m.cy);
     if (P.ground && (kd & KEY_DOWN) && !P.inloop && !P.dead && !P.win && m.cy >= 0 && tile_at(m.cx, m.cy) == T_WARP) do_warp(m.cx, m.cy);
     if (m.ground && m.cy >= 0 && tile_at(m.cx, m.cy) == T_SPRING) { P.b.vy = -0x780; P.ground = 0; P.coy = 0; sfx_spring(); }

@@ -1009,8 +1009,8 @@
    ],
    "status": "doing",
    "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "Audit 2026-12-08 (DeSmuME): menu already has the pre-drawn logo, parallax hills and readable font; 40-level campaign and 100-lives challenge exist in code (mk_levels.h). Plan 11 is stale. Still open: crowded two-line menu buttons, animated tiles/effects, art per world (check each), editable art in the kit. | 17:25: menu buttons no longer overlap their sub-lines, unlock hint fits the screen; maker bot ALL PASSED; goldens re-recorded after looking at them (somari, tony, cosmos, skate3d)."
+   "updated": "2026-12-09",
+   "notes": "Audit 2026-12-08 (DeSmuME): menu already has the pre-drawn logo, parallax hills and readable font; 40-level campaign and 100-lives challenge exist in code (mk_levels.h). Plan 11 is stale. Still open: crowded two-line menu buttons, animated tiles/effects, art per world (check each), editable art in the kit. | 17:25: menu buttons no longer overlap their sub-lines, unlock hint fits the screen; maker bot ALL PASSED; goldens re-recorded after looking at them (somari, tony, cosmos, skate3d). 2026-12-09 (Freebuff): hero A redrawn as the owner asked (blue overalls, red shirt, red cap, red/white shoes, blue spin ball) in tools/gen_maker_art.py; art.bin regenerated; artifacts/somari_maker/somari_maker.nds patched with the new art through the MKH9 route (no DS toolchain needed). Engine ROM not rebuilt, so the atlas art is not in the engine yet and the grown hero is a stretched 16x16 in the patched ROM."
   },
   {
    "id": "WP-7.11",
@@ -1029,8 +1029,8 @@
    ],
    "status": "doing",
    "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "Already in the ROM and covered by the bot: campaign of 40, 100-lives challenge, 4-slot hero-2 unlock, warp pipes, spin dash, loops, slopes, boost pads, keys/doors, lifts. Not verified: pipes to separate sub-areas, more logic triggers."
+   "updated": "2026-12-09",
+   "notes": "Already in the ROM and covered by the bot: campaign of 40, 100-lives challenge, 4-slot hero-2 unlock, warp pipes, spin dash, loops, slopes, boost pads, keys/doors, lifts. Not verified: pipes to separate sub-areas, more logic triggers. 2026-12-09 (Freebuff): found why level 5 could not be finished - the boss arena arch at len-33 ran rows 4-9 and sealed the corridor on every boss level (5,10,...,40). Arch now rows 4-7 with a doorway at rows 8-9. New tools/maker_level_audit.py audits all 40 levels (8 sealed before, 0 after). Movement retuned toward Sonic in mk_game.h (top speed 1.5 walking / 4.0 with B or Y, low friction, skid). Engine changes are NOT in a ROM: no BlocksDS on this machine, so nothing was played."
   },
   {
    "id": "WP-7.12",
@@ -1606,7 +1606,8 @@
    "done_when": "Owner plays the full game start to finish on the RG DS Plus and approves; phases A-G in the plan each verified in pcsx_rearmed first",
    "status": "in_progress",
    "owner": "claude",
-   "notes": "Plan written 2026-12-08. Asset decode mostly done; slice built but slice gameplay is NOT the original's yet (phase A fixes)."
+   "notes": "Plan written 2026-12-08. Asset decode mostly done; slice built but slice gameplay is NOT the original's yet (phase A fixes).",
+   "depends": []
   },
   {
    "id": "WP-8.1",

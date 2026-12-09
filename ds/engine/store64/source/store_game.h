@@ -518,12 +518,21 @@ static void radar(void)
 {
     const int RX = 8, RY = 164, RS = 64, CELLS = 32, PX = RS / CELLS; rect(RX - 2, RY - 2, RS + 4, RS + 4, RGB15(2, 2, 3)); rect(RX - 1, RY - 1, RS + 2, RS + 2, RGB15(10, 10, 12));
     int pcx = (int)(p_x / CS), pcy = (int)(p_z / CS);
-    for (int j = 0; j < CELLS; j++) for (int i = 0; i < CELLS; i++)
-    {   int cx = pcx - CELLS / 2 + i, cy = pcy - CELLS / 2 + j; u16 c;
-        if (cx < 0 || cy < 0 || cx >= WORLD_W || cy >= WORLD_H) c = RGB15(2, 3, 2);
-        else { int k = world_grid[cy][cx]; if (k == T_BUILDING) c = RGB15(24, 10, 8); else if (k == T_HOUSE) c = RGB15(18, 14, 12); else if (k == T_WATER) c = RGB15(5, 11, 20); else if (k == T_TREE || k == T_BUSH) c = RGB15(3, 9, 4); else if (k >= T_ROAD_HN && k <= T_ROAD_X) c = RGB15(7, 7, 8); else if (k == T_CROSS_H || k == T_CROSS_V) c = RGB15(12, 12, 12); else if (k == T_SIDEWALK || k == T_PARKING) c = RGB15(15, 15, 15); else if (k == T_SAND) c = RGB15(20, 18, 12); else c = RGB15(7, 15, 6); }
-        rect(RX + i * PX, RY + j * PX, PX, PX, c);
+    /* The map squares never change colour, so they are built once (2-pixel cells, already in screen pixels) and only
+     * rebuilt when the player walks into another map cell; each frame then copies 64 rows. Before, 1024 tiny rect()
+     * fills ran every frame. */
+    static pix_t rmap[64 * 64]; static int rlx = -32768, rly = -32768;
+    if (pcx != rlx || pcy != rly)
+    {   rlx = pcx; rly = pcy;
+        for (int j = 0; j < CELLS; j++) for (int i = 0; i < CELLS; i++)
+        {   int cx = pcx - CELLS / 2 + i, cy = pcy - CELLS / 2 + j; u16 c;
+            if (cx < 0 || cy < 0 || cx >= WORLD_W || cy >= WORLD_H) c = RGB15(2, 3, 2);
+            else { int k = world_grid[cy][cx]; if (k == T_BUILDING) c = RGB15(24, 10, 8); else if (k == T_HOUSE) c = RGB15(18, 14, 12); else if (k == T_WATER) c = RGB15(5, 11, 20); else if (k == T_TREE || k == T_BUSH) c = RGB15(3, 9, 4); else if (k >= T_ROAD_HN && k <= T_ROAD_X) c = RGB15(7, 7, 8); else if (k == T_CROSS_H || k == T_CROSS_V) c = RGB15(12, 12, 12); else if (k == T_SIDEWALK || k == T_PARKING) c = RGB15(15, 15, 15); else if (k == T_SAND) c = RGB15(20, 18, 12); else c = RGB15(7, 15, 6); }
+            pix_t pc = TOPIX(c), *r0 = rmap + (j * PX) * RS + i * PX;
+            r0[0] = pc; if (PX > 1) r0[1] = pc; if (PX > 1) r0[RS] = pc; if (PX > 2) r0[RS + 1] = pc;
+        }
     }
+    for (int y = 0; y < RS; y++) { const pix_t *s = rmap + y * RS; pix_t *d = fb + (RY + y) * SW + RX; for (int x = 0; x < RS; x++) d[x] = s[x]; }
     for (int i = 0; i < MAX_PEDS; i++) if (peds[i].active && peds[i].kind == 1) { int bx = RX + (int)((peds[i].x / CS - pcx + CELLS / 2) * PX), by = RY + (int)((peds[i].z / CS - pcy + CELLS / 2) * PX); if (bx > RX && bx < RX + RS - 2 && by > RY && by < RY + RS - 2) rect(bx, by, 2, 2, (frames >> 3) & 1 ? RGB15(31, 4, 4) : RGB15(4, 6, 31)); }
     float tx, tz; if (beat_target(&tx, &tz)) { float fx = tx / CS - pcx + CELLS / 2, fz = tz / CS - pcy + CELLS / 2; if (fx < 1) fx = 1; if (fx > CELLS - 2) fx = CELLS - 2; if (fz < 1) fz = 1; if (fz > CELLS - 2) fz = CELLS - 2; if ((frames >> 4) & 1) rect(RX + (int)(fx * PX) - 1, RY + (int)(fz * PX) - 1, 4, 4, RGB15(31, 28, 3)); else rect(RX + (int)(fx * PX), RY + (int)(fz * PX), 2, 2, RGB15(31, 28, 3)); }
     int mx = RX + RS / 2, my = RY + RS / 2; rect(mx - 2, my - 2, 4, 4, RGB15(31, 31, 31)); rect(mx - 1, my - 1, 2, 2, RGB15(4, 24, 4)); txt(RX + RS - 8, RY + 1, "N", RGB15(31, 31, 31), 1);

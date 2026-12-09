@@ -1389,10 +1389,10 @@
    "done_when": "first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit",
    "suggest": "freebuff",
    "depends": [],
-   "status": "todo",
-   "owner": "claude",
-   "updated": "2026-12-08",
-   "notes": "Audit 2026-12-08 (ParaLLEl): Lakewood street renders with textured shopfronts, minimap, clock and cash HUD. Still open: frame rate (9-12 fps in emulator), interiors detail, minigame cabinets."
+   "status": "doing",
+   "owner": "freebuff",
+   "updated": "2026-12-09",
+   "notes": "Audit 2026-12-08 (ParaLLEl): Lakewood street renders with textured shopfronts, minimap, clock and cash HUD. Still open: frame rate (9-12 fps in emulator), interiors detail, minigame cabinets. 2026-12-09 (Freebuff): speed pass after the owner reported it choppy on the RG DS Plus. The HUD and world now write the display surface through libdragon's cached alias with one flush in h_present (uncached stores cost ~60 cycles each), the minimap is built once per map cell instead of 1024 rect fills a frame, and nr_store64.z64 was rebuilt here with a fresh libdragon install. Lowering the world buffer to 200x150 was measured SLOWER (EYE_FOC shrinks with VW) and reverted. No frame-rate number was obtained for the new build; the owner has to try it."
   },
   {
    "id": "WP-7.32",

@@ -24,6 +24,9 @@ typedef unsigned short U16; typedef unsigned int U32; typedef unsigned char U8;
 #define QUART5(q) ((U16)(((q) & 0xE738u) >> 2))
 /* The world is drawn into a VW x VH buffer and the RDP scales it up to the 320x240 screen with bilinear filtering (see h_world_blit).
  * Fewer CPU-drawn pixels = more frames per second; the painted textures stay sharp because they are sampled at their own resolution. */
+/* 9 December 2026: 200x150 was tried here to cut CPU work (23% fewer world pixels) and measured SLOWER, not faster,
+ * in the PC build: a smaller buffer means a smaller EYE_FOC, so every floor pixel covers more texels and picks a
+ * different mip, which costs more than the pixels saved. Kept at 256x192; see F("store64-lowres-not-faster"). */
 #ifndef VW
 #define VW 256
 #define VH 192

@@ -204,3 +204,6 @@ Owner report: playing Jabroni Hawk at Joe's and exiting back to the bedroom froz
 - Profiled in ParaLLEl: per game frame road ~100 ms, cars ~48, fx 18, present ~90 + audio ~50. Loop was ~3.0 fps.
 - Changes: lower draw distance and car LOD, far cars skipped, far ground strips skipped, new nr_present32_bgr555_fast (n64/nr_present32.h), dt clamp 0.1 -> 0.28 so speed no longer depends on fps.
 - Result: ~3.6 fps in this emulator (about 20% faster); game speed now correct. NOT solved: still low. Next: 160x120 scene render + 2x upscale. WP-7.28/7.29 stay open.
+
+## Faster present on three more N64 engines
+- skate64, w3soft, wrestling64 now use nr_present32_bgr555_fast (wrestling was on the slower _lut). Title screen pixel-identical in ParaLLEl; wrestling and w3soft boot. Tony Soprano N64 ROM rebuilt. WP-7.44 still open (no in-ROM frame rate number taken).

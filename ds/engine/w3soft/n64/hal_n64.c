@@ -31,7 +31,7 @@ unsigned h_keys(void)
 }
 void h_present(const u16 *fb)
 {
-    nr_present32_bgr555(fb); snd_fill();   /* 32-bit display: the handheld core mis-decodes 16-bit framebuffers (nr_present32.h) */
+    nr_present32_bgr555_fast(fb); snd_fill();   /* 32-bit display: the handheld core mis-decodes 16-bit framebuffers (nr_present32.h) */
 }
 int main(void)
 {

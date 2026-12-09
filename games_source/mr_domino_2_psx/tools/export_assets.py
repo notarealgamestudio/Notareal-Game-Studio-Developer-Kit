@@ -48,3 +48,27 @@ for k in range(1,6):
 for name,src in (('s1_0','STAGE01/B0100.TH4'),('s1_1','STAGE01/B0101.TH4'),('s1_2','STAGE01/B0102.TH4'),('s1_y256','STAGE01/B0109.TH4'),('pal','STAGE01/PALET01.BIN'),('char_tex','STAGE13/B1305.TH4')):
     open(os.path.join(out,name+'.bin'),'wb').write(rd(src))
 print('ok',os.listdir(out))
+
+# floor height grid for stage 1 (50-unit cells, s16 height, -32768 = no floor)
+def heights(tmd,X0=-2400,Z0=-3900,C=50,NX=113,NZ=144):
+    tris=[]
+    for o in parse_tmd(tmd):
+        for p in o['prims']:
+            q=[o['verts'][i] for i in p['idx']];tris.append((q[0],q[1],q[2]))
+            if len(q)==4: tris.append((q[1],q[3],q[2]))
+    H=[[-32768]*NX for _ in range(NZ)]
+    for a,b,c in tris:
+        xs=[a[0],b[0],c[0]];zs=[a[2],b[2],c[2]]
+        d=(b[2]-c[2])*(a[0]-c[0])+(c[0]-b[0])*(a[2]-c[2])
+        if abs(d)<1e-6: continue
+        for gz in range(max(0,int((min(zs)-Z0)//C)),min(NZ,int((max(zs)-Z0)//C)+2)):
+            for gx in range(max(0,int((min(xs)-X0)//C)),min(NX,int((max(xs)-X0)//C)+2)):
+                x=X0+gx*C+C/2;z=Z0+gz*C+C/2
+                l1=((b[2]-c[2])*(x-c[0])+(c[0]-b[0])*(z-c[2]))/d;l2=((c[2]-a[2])*(x-c[0])+(a[0]-c[0])*(z-c[2]))/d;l3=1-l1-l2
+                if min(l1,l2,l3)<-0.02: continue
+                y=int(-(l1*a[1]+l2*b[1]+l3*c[1]))
+                if y>100: y=100      # chess pieces etc. are obstacles, not floor
+                if y>H[gz][gx]: H[gz][gx]=y
+    return struct.pack('<4h',X0,Z0,C,NX)+struct.pack('<h',NZ)+b''.join(struct.pack('<%dh'%NX,*r) for r in H)
+open(os.path.join(out,'heights.bin'),'wb').write(heights(rd('STAGE01/C01.TMD')))
+print('heights ok')

@@ -18,7 +18,7 @@ static void cam2d(float cy, float dist)
     gluLookAt(0, cy * SC, dist * SC, 0, cy * SC, 0, 0, 1, 0);
 }
 
-// ================================================================ platformer core (Viper Bros / Cannolino's Quest)
+// ================================================================ platformer core (Viper Bros / Triple T's Carved Quest)
 #define LW 128
 #define LH 12
 static char lv[LH][LW];
@@ -197,17 +197,28 @@ static void plat_draw(int attract)
     }
     for (int i = 0; i < 14; i++) if (bl[i].life > 0) {
         float a = bl[i].x - pcam;
-        if (bl[i].mine) Q(a - 0.15f, bl[i].y - 0.08f, a + 0.15f, bl[i].y + 0.08f, 0.15f, 255, 250, 200);
+        if (bl[i].mine) Q(a - 0.15f, bl[i].y - 0.08f, a + 0.15f, bl[i].y + 0.08f, 0.15f, 226, 188, 126);
         else Q(a - 0.15f, bl[i].y - 0.15f, a + 0.15f, bl[i].y + 0.15f, 0.15f, 255, 120, 40);
     }
     if (!attract && (!pif || (frame & 2))) {
         float a = ppx - pcam, y = ppy, f = pface, step = pground && fabsf(pvx) > 0.02f ? sinf(frame * 0.5f) * 0.08f : 0;
-        if (shooter) {                                            // Cannolino: pastry shell, cream top, cherry
-            Q(a - 0.3f, y + step, a + 0.3f, y + 0.6f, 0.2f, 190, 130, 70);
-            Q(a - 0.34f, y + 0.55f, a + 0.34f, y + 0.85f, 0.2f, 250, 245, 230);
-            Q(a - 0.1f, y + 0.85f, a + 0.1f, y + 1.0f, 0.2f, 220, 30, 50);
-            Q(a + f * 0.1f, y + 0.62f, a + f * 0.22f, y + 0.74f, 0.22f, 20, 20, 20);
-            Q(a + f * 0.3f, y + 0.3f, a + f * 0.6f, y + 0.42f, 0.22f, 120, 124, 140);
+        if (shooter) {                                            // Triple T: a carved log, bark body, cut-wood face, leaf sprig, chisel
+            Q(a - 0.26f, y + step, a - 0.04f, y + 0.12f + step, 0.20f, 92, 58, 32);       // front foot: cut log end
+            Q(a + 0.04f, y + step, a + 0.26f, y + 0.12f + step, 0.20f, 92, 58, 32);       // back foot
+            Q(a - 0.27f, y + 0.10f + step, a + 0.27f, y + 0.64f, 0.21f, 116, 74, 42);     // bark trunk
+            Q(a - 0.27f, y + 0.10f + step, a - 0.18f, y + 0.64f, 0.215f, 88, 54, 30);     // bark shadow, left
+            Q(a + 0.18f, y + 0.10f + step, a + 0.27f, y + 0.64f, 0.215f, 88, 54, 30);     // bark shadow, right
+            Q(a - 0.19f, y + 0.28f + step, a + 0.19f, y + 0.62f, 0.22f, 210, 166, 106);   // cut face
+            Q(a - 0.19f, y + 0.40f + step, a + 0.19f, y + 0.43f + step, 0.225f, 170, 122, 68);  // grain ring
+            Q(a - 0.19f, y + 0.50f + step, a + 0.19f, y + 0.525f + step, 0.225f, 170, 122, 68); // grain ring
+            Q(a - 0.12f, y + 0.47f + step, a - 0.05f, y + 0.535f + step, 0.23f, 40, 26, 14);   // left eye
+            Q(a + 0.05f, y + 0.47f + step, a + 0.12f, y + 0.535f + step, 0.23f, 40, 26, 14);   // right eye
+            Q(a - 0.05f, y + 0.33f + step, a + 0.05f, y + 0.365f + step, 0.23f, 70, 44, 24);   // mouth
+            Q(a + f * 0.30f, y + 0.34f + step, a + f * 0.44f, y + 0.44f + step, 0.22f, 104, 66, 38); // arm
+            Q(a + f * 0.42f, y + 0.44f + step, a + f * 0.58f, y + 0.50f + step, 0.24f, 150, 104, 60); // chisel handle
+            Q(a + f * 0.56f, y + 0.45f + step, a + f * 0.70f, y + 0.50f + step, 0.25f, 206, 212, 220); // blade
+            Q(a + f * 0.02f, y + 0.64f + step, a + f * 0.10f, y + 0.74f + step, 0.22f, 72, 132, 58);   // sprig stem
+            Q(a + f * 0.06f, y + 0.70f + step, a + f * 0.26f, y + 0.80f + step, 0.23f, 88, 162, 66);   // leaf
         } else {                                                  // Viper: green coil, yellow belly, cap
             Q(a - 0.32f, y + step, a + 0.32f, y + 0.8f, 0.2f, 60, 170, 70);
             Q(a - 0.18f, y + step, a + 0.18f, y + 0.45f, 0.21f, 240, 220, 110);
@@ -1030,6 +1041,6 @@ const Arcade ARC[8] = {
     { "LAST DREAM", "ONE HERO. ENDLESS NIGHTMARES.", "UP/DOWN CHOOSE   A CONFIRM", dream_init, dream_cont, dream_tick, dream_draw, dream_score, dream_hud },
     { "CRUISIN' THE PLANET", "EIGHT CARS. THREE STAGES. BEAT THE CLOCK.", "D-PAD STEER  A GAS  B BRAKE  L DRIFT", cruise_init, cruise_cont, cruise_tick, cruise_draw, cruise_score, cruise_hud },
     { "DIRT ROAD BRAWLER", "SETTLE IT ON THE DIRT ROAD.", "A PUNCH  B KICK  L/DOWN BLOCK", brawl_init, brawl_cont, brawl_tick, brawl_draw, brawl_score, brawl_hud },
-    { "CANNOLINO'S QUEST", "SAVE PIROUETTA FROM BARONE BRODO!", "D-PAD MOVE  A JUMP  B SHOOT", cann_init, plat_cont, plat_tick, plat_draw, plat_score, plat_hud },
+    { "TRIPLE T'S CARVED QUEST", "SAVE PIROUETTA FROM BARONE BRODO!", "D-PAD MOVE  A JUMP  B CHISEL", cann_init, plat_cont, plat_tick, plat_draw, plat_score, plat_hud },
     { "AIR HOCKEY", "FIRST TO SEVEN.", "TOUCH OR D-PAD: YOUR MALLET", hockey_init, hockey_cont, hockey_tick, hockey_draw, hockey_score, hockey_hud },
 };

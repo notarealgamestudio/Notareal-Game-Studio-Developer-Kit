@@ -2,7 +2,7 @@
 `Notareal_ROMs_updated_2026-12-09.zip` (2.2 MB) holds the three ROMs changed in the latest work:
 - `roms/N64/Convenience Store 64.z64` (car crashes, pedestrian personalities)
 - `roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds` (career save)
-- `roms/NDS/ICW Indie Promotion.nds` (the wrestler Python is now Viper)
+- `roms/NDS/ICW Indie Promotion.nds` (Python is Viper; Cannolino's Quest is Triple T's Carved Quest)
 `README.txt` inside says which core opens each one. None of them was booted here.
 
 `Notareal_ROMs_2026-12-09.zip` (1.2 MB) holds the latest builds, already sorted for the handheld:

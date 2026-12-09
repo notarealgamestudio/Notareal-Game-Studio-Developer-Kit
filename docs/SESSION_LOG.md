@@ -135,3 +135,21 @@ still ends in a NUL and the next literal is intact; the shipped HUD image (hud_g
 draws names at run time, so no bitmap art carries the name. The template ROM `engine/wrestling/nr_wrestling.nds`
 got the same name-field patch. Release pack, quick download and the updated ROM zip carry the new ROM.
 Not verified: no DS emulator here, so the ROM was not booted and the select screen, HUD and story text were not seen.
+## 2026-12-09 (late, 2) — Freebuff — ICW: Cannolino's Quest is now Triple T's Carved Quest
+Owner: rename Cannolino's Quest to Triple T's Carved Quest and give the hero a wooden-log look (he sent a
+"wooden log hero" sheet as the reference; the link needs a login, so the art follows its title).
+The title lived in four places and the hero is drawn in code, not from a sprite sheet, so this was a source change
+and a real rebuild - not a byte patch. First proved the pack tree is the tree the working ROM came from: the pristine
+`NR_ROMS/Source/icw_wrestling_ds` built byte for byte to the shipped 1,846,660-byte ROM (sha256 52cdb8dd…). So the
+earlier broken build was the mixed tree, not the pack.
+Changed: `rom/source/arcade.c` title, tagline hint (B CHISEL) and the shooter hero block - a bark trunk with a
+cut-wood face, grain rings, two carved eyes, a mouth, log-stump feet, a chisel in the hand and a leaf sprig, plus
+wood-chip shots; `interior.c`, `rooms.c`, `world.c` title strings and the toy table/$5 bin texts (no "Cannolino" is
+left in the ROM); `tools/gen_world.py` draws the cabinet marquee "TRIPLE T" and a carved-log attract sprite.
+`rom/data/cab_6.bin` regenerated with the pack's own pal_convert.py (8bpp, 4,612 B, same size as before).
+Built with BlocksDS: icw.nds 1,847,684 B, links clean, only the two pre-existing warnings in interior.c.
+Checked: the new ROM has no "CANNOLINO"/"Cannolino"/"Cannolino's" bytes, three "TRIPLE T" strings, and the cabinet art
+preview shows the new marquee and log sprite. Source also updated in `ds/icw_source/arcade.c`. Release pack, quick
+download and the updated ROM zip carry the new ROM and the changed pack sources.
+Not verified: no DS emulator here, so the game was not booted and the hero, the arcade menu and the attract screens
+were not seen running; the hero image I checked is a mock drawn from the same quad coordinates, not a frame of the ROM.

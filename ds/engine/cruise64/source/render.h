@@ -8,11 +8,14 @@
 #define WR64_H 1
 /* the scene is drawn at 160x120 and doubled to 320x240 (a quarter of the pixels to fill); the HUD and menus draw at full size */
 #define SOFT_DYN 1
+#ifndef CR_DIV
+#define CR_DIV 3   /* scene drawn at 320/CR_DIV x 240/CR_DIV and upscaled (2 = 160x120, 3 = 106x80) */
+#endif
 static int rSW = 320, rSH = 240; static float rFOC = 255.0f;
 #define SW rSW
 #define SH rSH
 #define FOC rFOC
-static u16 fb_full[320 * 240] __attribute__((aligned(16))), fb_half[160 * 120] __attribute__((aligned(16)));
+static u16 fb_full[320 * 240] __attribute__((aligned(16))), fb_half[(320 / CR_DIV) * (240 / CR_DIV)] __attribute__((aligned(16)));
 static u16 *fb = fb_full;
 #include "../../wrestling64/source/soft.h"
 #include "art.h"
@@ -512,11 +515,14 @@ static void render_scene(const Race *R, int cammode, float dt) {
 #endif
 static void render_frame(const Race *R, int cammode, float dt) {
 #ifdef CR_HALF
-    rSW = 160; rSH = 120; rFOC = 127.5f; fb = fb_half; memset(fb_half, 0, sizeof fb_half);
+    rSW = 320 / CR_DIV; rSH = 240 / CR_DIV; rFOC = 255.0f / CR_DIV; fb = fb_half; memset(fb_half, 0, sizeof fb_half);
     render_scene(R, cammode, dt);
+    { const int W = 320 / CR_DIV, H = 240 / CR_DIV; const u16 *src = fb_half; u16 *dst = fb_full;
+      for (int y = 0; y < H; y++, src += W) { u16 *r0 = dst + y * CR_DIV * 320; int o = 0;
+        for (int x = 0; x < W; x++) { u16 c = src[x]; for (int k = 0; k < CR_DIV; k++) r0[o++] = c; }
+        for (int k = o; k < 320; k++) r0[k] = src[W - 1];
+        for (int k = 1; k < CR_DIV; k++) memcpy(r0 + k * 320, r0, 320 * sizeof(u16)); } }
     rSW = 320; rSH = 240; rFOC = 255.0f; fb = fb_full;
-    { const u16 *src = fb_half; uint32_t *dst = (uint32_t *)fb_full;
-      for (int y = 0; y < 120; y++) { uint32_t *r0 = dst + y * 2 * 160, *r1 = r0 + 160; for (int x = 0; x < 160; x++) { uint32_t c = src[x]; c |= c << 16; r0[x] = c; r1[x] = c; } src += 160; } }
 #else
     render_scene(R, cammode, dt);
 #endif

@@ -230,3 +230,4 @@ Owner report: playing Jabroni Hawk at Joe's and exiting back to the bedroom froz
 - 2026-12-08 (Claude) GAD RDP build revived (glow stubs, half-res off for CR_RDP): 463 loops/3600 frames in ParaLLEl vs 211 CPU. NOT tested on the RG DS Plus; stored as artifacts/get_away_drivers/get_away_drivers_RDP_test.z64.
 - 2026-12-08 20:46 (Claude) Owner ran the GAD RDP test ROM in a browser N64 emulator: RSP CRASH (rspq_syncpoint_wait). The RDP route is not viable on RSP-less cores; CPU build stays the shipped one.
 - 2026-12-08 21:20 (Claude) GAD profile (harness): render 72ms, mixer 40ms, present 57ms (vsync wait), hud 10ms. Edge-setup rewrite gave no gain (207 vs 211 loops), reverted. 79% target not reached.
+- 2026-12-08 21:40 (Claude) GAD scene now 106x80 upscaled (CR_DIV 3): 253 vs 211 loops in harness. Handheld speed unmeasured.

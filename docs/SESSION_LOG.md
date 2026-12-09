@@ -206,7 +206,7 @@ Owner report: playing Jabroni Hawk at Joe's and exiting back to the bedroom froz
 - Result: ~3.6 fps in this emulator (about 20% faster); game speed now correct. NOT solved: still low. Next: 160x120 scene render + 2x upscale. WP-7.28/7.29 stay open.
 
 ## Faster present on three more N64 engines
-- skate64, w3soft, wrestling64 now use nr_present32_bgr555_fast (wrestling was on the slower _lut). Title screen pixel-identical in ParaLLEl; wrestling and w3soft boot. Tony Soprano N64 ROM rebuilt. WP-7.44 still open (no in-ROM frame rate number taken).
+- CORRECTION: _fast measured slower than _lut in the emulator (instruction count rules). All four engines now use the improved _lut (paired reads, 64-bit stores): GAD 3.0 -> 4.0 loops per second. Title screens pixel-identical. Tony Soprano N64 ROM rebuilt. WP-7.44 still open (no in-ROM frame rate number taken).
 
 ## Bmac studio tab (WP-7.36)
 - New Bmac tab (editor_bmac.js), N64 template, scope/capabilities/roles entries, assistant tools bmac_content/bmac_set/bmac_build, ROM embedded in the studio. Playwright click-through exported a ROM with the edited numbers; booted in ParaLLEl. Entry studio-engine-tab-wiring for Joy.

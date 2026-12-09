@@ -885,7 +885,7 @@ static void beep(int hz, int ch) { bf[ch & 1] = hz; bl[ch & 1] = 7; }
 static void hitfx(void) { nz = 8; }
 
 static void present(void) {
-    nr_present32_bgr555_fast(fb); snd_fill();   /* 32-bit display, see nr_present32.h */
+    nr_present32_bgr555_lut(fb); snd_fill();   /* 32-bit display, see nr_present32.h */
 }
 
 /* ---------------------------------------------------------------- main loop */

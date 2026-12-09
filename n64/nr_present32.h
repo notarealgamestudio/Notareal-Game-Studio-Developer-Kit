@@ -45,8 +45,10 @@ static inline void nr_present32_bgr555_lut(const uint16_t *src)
 {
     if (!nr_tinit) nr_present32_tables();
     if (!nr_lut15_ok) { for (uint32_t c = 0; c < 32768; c++) { uint32_t q = ((c & 31) << 11) | (((c >> 5) & 31) << 6) | (((c >> 10) & 31) << 1); nr_lut15[c] = nr_thi[q >> 8] | nr_tlo[q & 255]; } nr_lut15_ok = 1; }
-    surface_t *d = display_get(); uint32_t *o = (uint32_t *)d->buffer; int pitch = d->stride / 4;
-    for (int y = 0; y < 240; y++) { const uint16_t *s = src + y * 320; uint32_t *r = o + y * pitch; for (int x = 0; x < 320; x += 4) { r[x] = nr_lut15[s[x] & 0x7fff]; r[x + 1] = nr_lut15[s[x + 1] & 0x7fff]; r[x + 2] = nr_lut15[s[x + 2] & 0x7fff]; r[x + 3] = nr_lut15[s[x + 3] & 0x7fff]; } }
+    surface_t *d = display_get(); uint64_t *o = (uint64_t *)d->buffer; int pitch = d->stride / 8;   /* one 32-bit read and one 64-bit store per two pixels */
+    for (int y = 0; y < 240; y++) { const uint32_t *s = (const uint32_t *)(src + y * 320); uint64_t *r = o + y * pitch;
+        for (int x = 0; x < 160; x += 2) { uint32_t w0 = s[x], w1 = s[x + 1];
+            r[x] = ((uint64_t)nr_lut15[(w0 >> 16) & 0x7fff] << 32) | nr_lut15[w0 & 0x7fff]; r[x + 1] = ((uint64_t)nr_lut15[(w1 >> 16) & 0x7fff] << 32) | nr_lut15[w1 & 0x7fff]; } }
     data_cache_hit_writeback(d->buffer, d->stride * d->height); display_show(d);
 }
 /* BGR555 -> 32-bit with three 32-entry tables (384 bytes, they stay in the 16 KB data cache). The 128 KB table above misses the cache on almost every pixel

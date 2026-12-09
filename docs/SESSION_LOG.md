@@ -1,3 +1,21 @@
+## 2026-12-09 (late, 5) — Freebuff — Convenience Store 64: cars crash into people and each other
+Owner: the cars have no collision and need crashing sprites and motion; today they drive through you.
+What was found: traffic cars only pushed the player a little and never touched pedestrians; an NPC car never checked
+other bodies at all, so it drove through the player's car; a hit had no picture and no reaction.
+`source/st_fx.h` (new): five 16x16 indexed sprites built at boot (spark, glass, smoke, dust, bodywork chunk), drawn through
+the normal sprite path with fog and lighting; own 48-entry lit palette per type and fog level, cached.
+`source/store_game.h`: a car uses two bumper discs, so it cannot pass nose-first through another; contacts push the bodies
+apart, bounce the player's car, stop the traffic car, add damage, make both hop and throw a crash burst. Any car reaching a
+pedestrian knocks it down, throws it along the road with a slide and particles, and the body gets up later. A moving car
+that reaches the player hurts them by its speed, throws them along the road and knocks them down (lying sprite, about a
+second); a slow nudge steps them out of the bumper. Crashes shake the camera; damaged cars (over 20) trail smoke.
+`source/st_scene.h`: particles are scene items (depth-sorted), car sprites use the new hop, the player sprite uses the lying
+frame when down, the camera adds the shake.
+Checked: host build clean; `tests/store64_crash_host.py` 11/11 (knockdown, damage, particles, car stopped, player slide,
+pedestrian down and thrown, an NPC car that cannot pass through the player's car), between them 18 particles in a crash.
+Also looked at the frames: frame 446 shows the red car at the bumper with sparks, smoke and the player on the road.
+N64 ROM rebuilt from the new source (`nr_store64.z64`, 4,198,400 B, libdragon preview installed here) but NOT booted: no
+N64 emulator or handheld in this session. Frame rate with 30 particles on screen is unmeasured.
 ## 2026-12-09 (late, 4) — Freebuff — Glorified Crew: the career save is on
 Owner: the crew lock loses every unlock at power off, so make the DS save work before the lock stands.
 Cause of the old freeze, found: BlocksDS's DLDI driver autodetects ARM7 or ARM9, and a driver that advertises ARM7 support is

@@ -27,8 +27,8 @@ kit as a normal `store3d` project for **Nintendo 64** or **PlayStation**, and bu
 What exists today is **Mission 1: The Night Shift** as a real, playable, tested sequence on top of the shift
 simulation, and the shift simulation itself as free play. The 12-mission campaign, the five city districts, combat,
 stealth, police and radio in the master handoff are **not built yet**. The street's driveable cars are in
-(`w3car.h`), but they still lack crash damage, traffic collisions and a PSX rebuild; this page is the honest status so
-nobody mistakes the plan for the game.
+(`w3car.h`); crash damage, traffic collisions and crash effects landed on 2026-12-09 (see "Crashes" below), a PSX rebuild
+is still missing. This page is the honest status so nobody mistakes the plan for the game.
 
 ## What is implemented
 
@@ -118,7 +118,7 @@ at build time, so it has to be regenerated there for the desktop app to carry th
 ## Not built (from the master handoff)
 
 - The five districts (Midtown, University Heights, Downtown, Industrial Row, Westside) and district streaming.
-- Vehicles: DONE in the street block: Cruise-style cars you can enter, drive and exit (w3car.h; N64 emulator-tested for enter/accelerate/steer/brake/exit). Still missing: crash damage, traffic collision test, timed driving missions, PSX rebuild (old exe).
+- Vehicles: DONE in the street block: cars you can enter, drive and exit (w3car.h). Crash damage, car-against-car collisions, pedestrians knocked down by cars and the crash particles are DONE (2026-12-09, `source/st_fx.h`). Still missing: timed driving missions, a repair shop, PSX rebuild (old exe).
 - Combat beyond the store's melee/spray/taser, enemy AI, police and wanted levels.
 - Stealth: crouching, line-of-sight states, patrols, restricted areas.
 - Pedestrians outside the store, radio stations, minimap districts, dialogue system.
@@ -128,9 +128,30 @@ at build time, so it has to be regenerated there for the desktop app to carry th
 ## Suggested next milestones
 
 1. Rebuild the N64 ROM with this source so Mission 1 exists on hardware/emulator (needs libdragon).
-2. Midtown street block: traffic crash testing and pedestrians (driveable cars exist) on the existing street data.
+2. Midtown street block: pedestrians and timed drives on the existing street data (crashes are in).
 3. Mission 2 "Your Next Appointment": drive to Dr. Vane's office, a dialogue scene, a tail to shake.
 4. Combat and police, then the stealth missions.
+
+## Crashes (2026-12-09)
+
+The cars no longer pass through people or through each other.
+
+- **Sprites**: `source/st_fx.h` builds five 16x16 indexed sprites at boot (spark, glass, smoke, dust, bodywork chunk) and
+  draws them through the same sprite path as the people and cars, so they fog, tint and scale with the world. Each type
+  has its own lit palette cache (3 colours x 16 shades), 48 entries instead of the 240 of `build_lut()`.
+- **Pedestrians**: any car (yours or traffic) that reaches a body knocks it down. The body is thrown along the road,
+  slides, throws sparks, glass, dust and smoke, then gets up. Hitting someone with your car still raises the wanted level.
+- **Cars**: each car is two discs (front and rear bumper), so a long car cannot pass nose-first through another. A contact
+  pushes both bodies apart, bounces the player's car, stops the traffic car, adds damage to both, makes both hop and throws
+  a crash burst. A damaged car (over 20) trails smoke. Traffic cars also brake for the player's car instead of driving
+  through it.
+- **The player on foot**: a car that reaches you hurts you by its speed, throws you along the road and knocks you down for
+  about a second (the sprite uses the lying frame); a slow nudge steps you out of the bumper instead. Crashes also shake
+  the camera (`shake_t`, used by the camera in `st_scene.h`).
+
+Test: `python3 tests/store64_crash_host.py` (PC host, 11 checks: knockdown, damage, particles, the car stopped by the body,
+player slide, pedestrian down and thrown, particles, and an NPC car that cannot pass through the player's car).
+Not verified: the N64 ROM was rebuilt (4,198,400 B) but not booted here; nobody has seen the particles on the handheld.
 
 ## Graphics engine v2 (painted textures, prerendered sprites, RDP present)
 

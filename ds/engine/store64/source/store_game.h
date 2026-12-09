@@ -7,6 +7,8 @@ static float f_rand01(void) { return rndf(); }
 /* ================= flags and shared state ================= */
 static int view_first, enter_t, enter_car = -1; static float look_off;   /* GTA view: 0 = behind the player, 1 = through the player's eyes */
 static int hide_player, title_mode, fl_end, fl_basq, fl_choice, cur_beat, room = -1, room_door = -1, wanted_i, in_car = -1, started, gs_state, card_n, card_t, end_t, pause_t;
+static int p_down;                       /* knocked down by a car: frames left on the ground */
+static float p_kvx, p_kvz, shake_t;      /* knockback slide speed and the camera shake left after an impact */
 enum { GS_TITLE, GS_PLAY, GS_CARD, GS_END };
 static float wanted, crime_clock, busted_clock; static int punch_t, caught3, shop_rep, thieves_seen;
 static char phone_from[24], phone_msg[120]; static int phone_t;
@@ -91,8 +93,8 @@ static void shadow_at(float x, float z, float rx, float rz, float yaw)
 }
 
 /* ================= peds, cars, police ================= */
-typedef struct { float x, z, a, speed, anim; Look look; int kind, timer, down, flee, active, talk; } Ped;       /* kind 0 pedestrian, 1 cop */
-typedef struct { float x, z, a, speed; int color, driver, active, parked, cop, dir, stuck, locked, kindc, dmg; } Car;     /* driver -1 none 0 player 1 npc; kindc 0 sedan 1 pickup */
+typedef struct { float x, z, a, speed, anim, kvx, kvz; Look look; int kind, timer, down, flee, active, talk; } Ped;       /* kind 0 pedestrian, 1 cop; kvx/kvz = slide after a car hit */
+typedef struct { float x, z, a, speed, hop; int color, driver, active, parked, cop, dir, stuck, locked, kindc, dmg; } Car;     /* driver -1 none 0 player 1 npc; kindc 0 sedan 1 pickup */
 #define MAX_PEDS 12
 #define MAX_CARS 10
 static Ped peds[MAX_PEDS]; static Car cars[MAX_CARS]; static int car_crashes;   /* hard hits taken by the car the player drives */
@@ -123,7 +125,7 @@ static void spawn_car(Car *c, int cop)
 }
 static void crime(float stars) { if (wanted < stars) wanted = stars; else wanted += 0.5f; if (wanted > 5) wanted = 5; crime_clock = 0; }
 static void clear_wanted(void) { wanted = 0; for (int i = 0; i < MAX_PEDS; i++) if (peds[i].kind == 1) peds[i].active = 0; for (int i = 0; i < MAX_CARS; i++) if (cars[i].cop && i != in_car) cars[i].active = 0; }
-static void place_player(float x, float z, float yaw) { p_x = x; p_z = z; p_yaw = yaw; cam_yaw = yaw; p_speed = 0; }
+static void place_player(float x, float z, float yaw) { p_x = x; p_z = z; p_yaw = yaw; cam_yaw = yaw; p_speed = 0; p_down = 0; p_kvx = p_kvz = 0; }
 
 static void car_draw(const Car *c)
 {
@@ -141,24 +143,120 @@ static void car_draw(const Car *c)
     if (c->cop) { int ph = (frames >> 3) & 1; CP(-0.35f, 1.5f, 0, 0.3f, 0.07f, 0.12f, ph ? 31 : 6, 2, ph ? 3 : 4); CP(0.35f, 1.5f, 0, 0.3f, 0.07f, 0.12f, ph ? 6 : 6, 3, ph ? 4 : 31); }
     #undef CP
 }
+/* ================= crashes: cars, people and the player ================= */
+/* A car is two discs, one at the front bumper and one at the rear. That is cheap and it stops long cars passing through
+ * each other nose first, which a single circle does not. */
+#define CAR_DISC_OFF 1.15f
+#define CAR_DISC_R 1.05f
+static int car_disc_hit(const Car *a, const Car *b, float *out_nx, float *out_nz, float *out_depth)
+{
+    static const float OFF[2] = { -CAR_DISC_OFF, CAR_DISC_OFF }; float ca[2], sa[2], cb[2], sb[2]; float best = 0;
+    ca[0] = f_cos(a->a); sa[0] = f_sin(a->a); cb[0] = f_cos(b->a); sb[0] = f_sin(b->a); ca[1] = ca[0]; sa[1] = sa[0]; cb[1] = cb[0]; sb[1] = sb[0];
+    for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++)
+    {   float ax = a->x + ca[i] * OFF[i], az = a->z + sa[i] * OFF[i], bx = b->x + cb[j] * OFF[j], bz = b->z + sb[j] * OFF[j];
+        float dx = bx - ax, dz = bz - az, d = f_sqrt(dx * dx + dz * dz), rr = CAR_DISC_R * 2;
+        if (d < rr && rr - d > best) { best = rr - d; if (d < 0.01f) { dx = cb[0]; dz = sb[0]; d = 1.0f; } *out_nx = dx / d; *out_nz = dz / d; } }
+    *out_depth = best; return best > 0.0f;
+}
+static void cam_shake(float amt) { if (amt > shake_t) shake_t = amt > 1.0f ? 1.0f : amt; }
+/* a car meets a pedestrian: the body is thrown along the road and slides, then gets up */
+static void ped_knocked(Ped *q, float from_x, float from_z, float vx, float vz)
+{
+    if (!q->active || q->down) return;
+    q->down = 1; q->timer = 150 + rndi(120); q->speed = 0; q->flee = 0;
+    float dx = q->x - from_x, dz = q->z - from_z, d = f_sqrt(dx * dx + dz * dz) + 0.01f;
+    q->kvx = vx + dx / d * 2.2f; q->kvz = vz + dz / d * 2.2f;
+}
+static void car_hits_ped(Car *c)
+{
+    if (f_abs(c->speed) < 2.0f) return; float fx_ = f_cos(c->a), fz_ = f_sin(c->a);
+    for (int i = 0; i < MAX_PEDS; i++)
+    {   Ped *q = &peds[i]; if (!q->active || q->down) continue;
+        float dx = q->x - c->x, dz = q->z - c->z, along = dx * fx_ + dz * fz_, side = f_abs(-dx * fz_ + dz * fx_);
+        if (f_abs(along) > 2.5f || side > 1.4f) continue;
+        ped_knocked(q, c->x, c->z, fx_ * c->speed * 0.55f, fz_ * c->speed * 0.55f);
+        fx_crash(c->x + fx_ * 2.3f, 0.75f, c->z + fz_ * 2.3f, 5);
+        h_blip(140, 1); c->speed *= 0.72f; c->hop = 0.14f;
+        if (in_car >= 0 && c == &cars[in_car]) { crime(q->kind == 1 ? 3 : 2); cam_shake(0.5f); }
+    }
+}
+/* two car bodies touch: push them apart, bounce them, hurt both, throw a crash burst */
+static void car_crash(Car *a, Car *b, float nx, float nz, float depth)
+{
+    float push = depth * 0.5f + 0.04f;
+    if (!blocked(a->x - nx * push, a->z - nz * push, 1.1f)) { a->x -= nx * push; a->z -= nz * push; }
+    if (!blocked(b->x + nx * push, b->z + nz * push, 1.1f)) { b->x += nx * push; b->z += nz * push; }
+    int pa = in_car >= 0 && a == &cars[in_car], pb = in_car >= 0 && b == &cars[in_car];
+    float rel = f_abs(a->speed) > f_abs(b->speed) ? f_abs(a->speed) : f_abs(b->speed);
+    float va = a->speed, vb = b->speed;
+    if (pa) a->speed = -va * 0.30f; else if (a->driver == 1) { a->speed = 0; a->stuck += 30; a->a += (va >= 0 ? 0.10f : -0.10f); }
+    if (pb) b->speed = -vb * 0.30f; else if (b->driver == 1) { b->speed = 0; b->stuck += 30; b->a += (vb >= 0 ? -0.10f : 0.10f); }
+    a->hop = 0.22f; b->hop = 0.18f;
+    int dmg = (int)(rel * 1.1f) + 3; if (dmg > 24) dmg = 24;
+    a->dmg += dmg; if (a->dmg > 66) a->dmg = 66; b->dmg += dmg; if (b->dmg > 66) b->dmg = 66;
+    float mx = (a->x + b->x) * 0.5f, mz = (a->z + b->z) * 0.5f;
+    fx_crash(mx, 0.85f, mz, 6 + dmg);
+    h_blip(110, 1);
+    if (pa || pb) { cam_shake(0.45f + dmg * 0.02f); car_crashes++; if (rel > 10) { health -= (int)(rel * 0.5f); if (health < 1) health = 1; } }
+}
+static int car_blocked(Car *c, float nx, float nz)
+{
+    Car t = *c; t.x = nx; t.z = nz;
+    for (int i = 0; i < MAX_CARS; i++)
+    {   Car *o = &cars[i]; if (o == c || !o->active) continue; float onx, onz, odep;
+        if (car_disc_hit(&t, o, &onx, &onz, &odep)) { car_crash(c, o, onx, onz, odep); return 1; } }
+    return 0;
+}
+/* the traffic car reaches the player on foot: damage, knockback and a fall (never a pass-through) */
+static int player_hit_check(Car *c)
+{
+    if (in_car >= 0 || p_down > 0) return 0; float sp = f_abs(c->speed); if (sp < 2.5f) return 0;
+    float ca = f_cos(c->a), sa = f_sin(c->a), dx = p_x - c->x, dz = p_z - c->z, along = dx * ca + dz * sa, side = -dx * sa + dz * ca;
+    if (f_abs(along) > 2.4f + P_R || f_abs(side) > 1.05f + P_R) return 0;
+    /* the shove goes along the road and away from the body */
+    float kx = ca * c->speed * 0.55f + dx * 1.5f, kz = sa * c->speed * 0.55f + dz * 1.5f;
+    if (sp < 4.0f)
+    {   /* a slow nudge: step the player out of the bumper, do not knock them down */
+        float hl = 2.4f + P_R, hw = 1.05f + P_R, na = along, ns = side;
+        if (hl - f_abs(along) < hw - f_abs(side)) na = along < 0 ? -hl : hl; else ns = side < 0 ? -hw : hw;
+        float nx = c->x + na * ca - ns * sa, nz = c->z + na * sa + ns * ca;
+        if (!blocked(nx, nz, P_R)) { p_x = nx; p_z = nz; }
+        p_kvx = kx * 0.25f; p_kvz = kz * 0.25f;
+        if (sp > 1.5f) { health -= 3; if (health < 1) health = 1; }
+        c->speed *= 0.5f; cam_shake(0.25f); return 1;
+    }
+    p_kvx = kx; p_kvz = kz;
+    p_down = 40 + (int)(sp * 1.6f); if (p_down > 100) p_down = 100;
+    health -= (int)(sp * 1.2f) + 4; if (health < 0) health = 0;
+    p_speed = 0; c->speed *= 0.35f; c->hop = 0.2f;
+    fx_crash(p_x, 0.8f, p_z, 6); cam_shake(0.9f); h_blip(120, 1);
+    return 1;
+}
 static void car_physics(Car *c, float gas, float brake, float steer, int hand)
 {
     const float dt = 1.0f / 60.0f; if (gas > 0) c->speed += (c->speed < 0 ? 22 : 11) * gas * dt; if (brake > 0) c->speed -= (c->speed > 0 ? 24 : 8) * brake * dt;
     if (gas == 0 && brake == 0) c->speed -= c->speed * 0.8f * dt; if (hand) c->speed -= c->speed * 2.2f * dt;
     float top = (c->cop ? 26 : 30) * (1.0f - c->dmg / 200.0f); if (c->speed > top) c->speed = top; if (c->speed < -8) c->speed = -8;
     float grip = f_min(1.0f, f_abs(c->speed) / 6.0f) * (c->speed < 0 ? -1 : 1); c->a += steer * 1.9f * grip * dt * (hand ? 1.7f : 1.0f);
-    float nx = c->x + f_cos(c->a) * c->speed * dt, nz = c->z + f_sin(c->a) * c->speed * dt; int hit = blocked(nx, nz, 1.3f);
-    for (int i = 0; i < MAX_CARS && !hit; i++) { Car *o = &cars[i]; if (o == c || !o->active) continue; if (d2(o->x, o->z, nx, nz) < 3.6f * 3.6f) { hit = 1; o->speed += c->speed * 0.3f; } }
-    if (hit && in_car >= 0 && c == &cars[in_car] && f_abs(c->speed) > 9)
-    {   /* a hard hit: the driver is hurt, the car loses top speed (up to a third) until a new car is taken */
-        float hv = f_abs(c->speed) - 9; health -= (int)(hv * 0.9f + 2); c->dmg += (int)(hv * 1.5f + 4); if (c->dmg > 66) c->dmg = 66; car_crashes++; h_blip(120, 1);
+    float nx = c->x + f_cos(c->a) * c->speed * dt, nz = c->z + f_sin(c->a) * c->speed * dt;
+    int hit = blocked(nx, nz, 1.3f), other_hit = 0;
+    for (int i = 0; i < MAX_CARS && !other_hit; i++)
+    {   Car *o = &cars[i]; if (o == c || !o->active) continue; Car t = *c; t.x = nx; t.z = nz; float onx, onz, odep;
+        if (car_disc_hit(&t, o, &onx, &onz, &odep)) { other_hit = 1; hit = 1; car_crash(c, o, onx, onz, odep); } }
+    if (hit && !other_hit && in_car >= 0 && c == &cars[in_car] && f_abs(c->speed) > 9)
+    {   /* a hard hit on a wall: the driver is hurt, the car loses top speed (up to a third) until a new car is taken */
+        float hv = f_abs(c->speed) - 9, bx = nx - f_cos(c->a) * 1.2f, bz = nz - f_sin(c->a) * 1.2f;
+        health -= (int)(hv * 0.9f + 2); c->dmg += (int)(hv * 1.5f + 4); if (c->dmg > 66) c->dmg = 66; car_crashes++; h_blip(120, 1);
         if (health < 1) health = 1;   /* a crash alone never wastes you: the cops and the street do that */
+        fx_crash(bx, 0.8f, bz, 6 + (int)hv); cam_shake(0.55f + hv * 0.03f); c->hop = 0.22f;
     }
-    if (hit) { c->speed = -c->speed * 0.3f; c->stuck++; } else { c->x = nx; c->z = nz; c->stuck = 0; }
+    if (hit && !other_hit) { c->speed = -c->speed * 0.3f; c->stuck++; }
+    else if (!hit) { c->x = nx; c->z = nz; c->stuck = 0; }
 }
 static void traffic_update(Car *c)
 {
     const float dt = 1.0f / 60.0f;
+    if (c->hop > 0.001f) c->hop *= 0.90f; else c->hop = 0;
     if (c->cop)
     {   float want = f_atan2(p_z - c->z, p_x - c->x), df = f_wrap(want - c->a); float steer = df > 0.1f ? 1 : df < -0.1f ? -1 : df * 10; float dd = d2(p_x, p_z, c->x, c->z);
         car_physics(c, dd > 64 ? 1 : 0, dd < 36 ? 1 : 0, steer, 0); if (c->stuck > 20) { c->speed = -6; c->a += 0.8f; c->stuck = 0; } return; }
@@ -174,20 +272,25 @@ static void traffic_update(Car *c)
     }
     if (DXI[c->dir]) c->z += (ccz - c->z) * 0.1f; else c->x += (ccx - c->x) * 0.1f;
     c->a = f_atan2((float)DZI[c->dir], (float)DXI[c->dir]);
-    float want = 10, fx = (float)DXI[c->dir], fz = (float)DZI[c->dir];
-    for (int i = 0; i < MAX_CARS; i++) { Car *o = &cars[i]; if (o == c || !o->active) continue; float dx = o->x - c->x, dz = o->z - c->z, along = dx * fx + dz * fz, across = f_abs(dx * fz - dz * fx); if (along > 0 && along < 9 && across < 2.5f) want = 0; }
-    { float dx = p_x - c->x, dz = p_z - c->z, along = dx * fx + dz * fz, across = f_abs(dx * fz - dz * fx); if (along > 0 && along < 7 && across < 2.2f) want = 0; }
+    float want = 10, fdx = (float)DXI[c->dir], fdz = (float)DZI[c->dir];
+    for (int i = 0; i < MAX_CARS; i++) { Car *o = &cars[i]; if (o == c || !o->active) continue; float dx = o->x - c->x, dz = o->z - c->z, along = dx * fdx + dz * fdz, across = f_abs(dx * fdz - dz * fdx); if (along > 0 && along < 9 && across < 2.5f) want = 0; }
+    { float dx = p_x - c->x, dz = p_z - c->z, along = dx * fdx + dz * fdz, across = f_abs(dx * fdz - dz * fdx); if (along > 0 && along < 7 && across < 2.2f) want = 0; }
     c->speed += (want - c->speed) * 2.0f * dt;
-    float nx = c->x + fx * c->speed * dt, nz = c->z + fz * c->speed * dt; int nk = kind_at(nx, nz);
+    float nx = c->x + fdx * c->speed * dt, nz = c->z + fdz * c->speed * dt; int nk = kind_at(nx, nz);
     if (!drivable(nk) || nk == T_SIDEWALK || nk == T_GRASS || nk == T_GRASS2) { c->dir = RIGHTI[RIGHTI[c->dir]]; c->speed = 0; return; }
+    car_hits_ped(c);
+    if (car_blocked(c, nx, nz)) { c->speed *= 0.3f; return; }
     c->x = nx; c->z = nz;
-    if (in_car < 0 && c->speed > 6 && d2(c->x, c->z, p_x, p_z) < 3.6f) { health -= 20; h_blip(200, 1); p_x += fz * 2.5f; p_z -= fx * 2.5f; if (blocked(p_x, p_z, P_R)) { p_x -= fz * 2.5f; p_z += fx * 2.5f; } }
+    player_hit_check(c);
 }
 static void move_slide(float *x, float *z, float dx, float dz, float r) { if (!blocked(*x + dx, *z, r)) *x += dx; if (!blocked(*x, *z + dz, r)) *z += dz; }
 static void ped_update(Ped *p)
 {
     const float dt = 1.0f / 60.0f;
-    if (p->down) { if (--p->timer <= 0) { p->down = 0; p->flee = 300; } return; }
+    if (p->down)
+    {   float dt = 1.0f / 60.0f;
+        move_slide(&p->x, &p->z, p->kvx * dt, p->kvz * dt, 0.4f); p->kvx *= 0.90f; p->kvz *= 0.90f;
+        if (--p->timer <= 0) { p->down = 0; p->flee = 300; p->kvx = p->kvz = 0; } return; }
     float sp = 1.4f, tx, tz;
     if (p->kind == 1) { tx = p_x; tz = p_z; sp = 4.2f + wanted * 0.35f; if (d2(tx, tz, p->x, p->z) < 1.7f) { sp = 0; busted_clock += dt; } }
     else if (p->flee > 0) { p->flee--; tx = p->x + (p->x - p_x); tz = p->z + (p->z - p_z); sp = 4.0f; }
@@ -414,8 +517,16 @@ static void outside_update(unsigned kd, unsigned kh, int sx, int sy)
         if (iy_ < -0.5f && !(kh & K_KICK)) car_physics(c, 0, 0, 0, 0);
         p_x = c->x; p_z = c->z; p_yaw = PI_H / 2 - c->a; p_speed = c->speed;
         cam_yaw += f_wrap(p_yaw + look_off - cam_yaw) * 0.12f;
-        if (f_abs(c->speed) > 5) for (int i = 0; i < MAX_PEDS; i++) { Ped *q = &peds[i]; if (!q->active || q->down) continue; if (d2(q->x, q->z, c->x, c->z) < 4.8f) { q->down = 1; q->timer = 400; q->x += f_cos(c->a) * 3; q->z += f_sin(c->a) * 3; crime(q->kind == 1 ? 3 : 2); h_blip(180, 1); } }
+        if (f_abs(c->speed) > 2.0f) car_hits_ped(c);
         if ((kd & K_GREN) && f_abs(c->speed) < 4) { c->driver = -1; c->speed = 0; in_car = -1; float a = c->a + PI_H / 2; p_x = c->x + f_cos(a) * 2.2f; p_z = c->z + f_sin(a) * 2.2f; if (blocked(p_x, p_z, P_R)) { p_x = c->x - f_cos(a) * 2.2f; p_z = c->z - f_sin(a) * 2.2f; } }
+        return;
+    }
+    if (p_down > 0)
+    {   /* knocked down by a car: slide along the road, then get up */
+        const float dt = 1.0f / 60.0f; p_down--; p_speed = 0;
+        move_slide(&p_x, &p_z, p_kvx * dt, p_kvz * dt, P_R); p_kvx *= 0.93f; p_kvz *= 0.93f;
+        cam_yaw += f_wrap(p_yaw + look_off - cam_yaw) * 0.10f;
+        if (p_down == 0) say("ON YOUR FEET");
         return;
     }
     /* on foot (GTA 3rd person): stick left/right turns you, up/down walks forward/back; the camera stays behind where you face */
@@ -456,6 +567,8 @@ static void outside_update(unsigned kd, unsigned kh, int sx, int sy)
 }
 static void world_update(void)
 {
+    fx_update(); if (shake_t > 0) { shake_t -= 0.05f; if (shake_t < 0) shake_t = 0; }
+    for (int i = 0; i < MAX_CARS; i++) { Car *c = &cars[i]; if (!c->active) continue; if (c->dmg > 20 && rndf() < 0.10f) fx_burst(FX_SMOKE, c->x + (rndf() - 0.5f) * 1.8f, 1.15f, c->z + (rndf() - 0.5f) * 1.8f, 1, 0.5f, 0.9f); }
     int nped = night_amt() > 0.5f ? 6 : 10, cops = 0;
     for (int i = 0; i < MAX_PEDS; i++) { Ped *p = &peds[i]; if (p->active && d2(p->x, p->z, p_x, p_z) > 95 * 95) p->active = 0; if (p->active && p->kind == 1) cops++; }
     int want_cops = wanted >= 4 ? 3 : wanted >= 2 ? 2 : wanted >= 1.5f ? 1 : 0;

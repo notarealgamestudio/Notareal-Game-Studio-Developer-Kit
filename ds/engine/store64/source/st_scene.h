@@ -1,7 +1,7 @@
 /* st_scene.h - builds one frame of the town with the renderer in st_gfx.h: sky, floor, then every wall, house, prop, car and person sorted far to near,
  * then lamp/headlight glow. Included AFTER store_game.h (it needs the people, cars and look tables). */
 typedef struct { float z; short type, a, b, c; float x, y; } Item;
-enum { IT_BWALL, IT_BSIGN, IT_HOUSE, IT_TREE, IT_PROP, IT_BOX, IT_FENCE, IT_CAR, IT_PED, IT_PLAYER, IT_NAMED };
+enum { IT_BWALL, IT_BSIGN, IT_HOUSE, IT_TREE, IT_PROP, IT_BOX, IT_FENCE, IT_CAR, IT_PED, IT_PLAYER, IT_NAMED, IT_FX };
 #define MAX_ITEMS 700
 static Item items[MAX_ITEMS]; static int n_items;
 static void add_item(int type, int a, int b, int c, float x, float y, float z_x, float z_z)
@@ -110,7 +110,7 @@ static void car_sprite(const Car *c)
     cols[5][0] = night ? 31 : 27; cols[5][1] = night ? 30 : 27; cols[5][2] = night ? 22 : 20; cols[6][0] = (c->speed < -0.5f || (night)) ? 27 : 16; cols[6][1] = 3; cols[6][2] = 3; cols[7][0] = 3; cols[7][1] = 3; cols[7][2] = 5; cols[8][0] = 27; cols[8][1] = 27; cols[8][2] = 28;
     int ph = (frames >> 3) & 1; cols[9][0] = ph ? 31 : 9; cols[9][1] = 2; cols[9][2] = 2; cols[10][0] = 2; cols[10][1] = ph ? 8 : 4; cols[10][2] = ph ? 12 : 31; build_lut((const U8 (*)[3])cols, fl, (1u << 5) | (1u << 6) | (1u << 9) | (1u << 10));
     int flip; int k = dir8(PI_H / 2 - c->a, &flip, 1); const U8 *src = (c->cop ? art_car_cop : (c->kindc ? art_car_pickup : art_car_sedan)) + k * (CAR_W * CAR_H);
-    spr_idx(src, CAR_W, CAR_H, CAR_W / 2, CAR_AY, c->x, 0, c->z, c->kindc && !c->cop ? CAR_PPM * 0.96f : CAR_PPM, flip, LUTS, 1.0f);
+    spr_idx(src, CAR_W, CAR_H, CAR_W / 2, CAR_AY, c->x, c->hop, c->z, c->kindc && !c->cop ? CAR_PPM * 0.96f : CAR_PPM, flip, LUTS, 1.0f);
 }
 
 /* ---------- beacon for the current story beat ---------- */
@@ -134,15 +134,16 @@ static void scene_render(void)
 {
     PMARK(0);
     if (!gfx_ready) gfx_init();
-    float lx, lz;
+    float lx, lz, shx = 0, shy = 0, shz = 0;
+    if (shake_t > 0) { float k = shake_t * shake_t; shx = f_sin(frames * 3.3f) * 0.22f * k; shy = f_sin(frames * 4.7f) * 0.10f * k; shz = f_cos(frames * 2.1f) * 0.22f * k; }
     if (view_first && !title_mode && room < 0)
     {   /* first person: the camera sits at the player's eyes (in a car: the driver's seat) and looks where they face */
         float ey = in_car >= 0 ? 1.25f : 1.7f, fw = in_car >= 0 ? 0.3f : 0.25f; hide_player = 1;
-        lx = p_x + f_sin(cam_yaw) * fw; lz = p_z + f_cos(cam_yaw) * fw; cam_set(lx, ey, lz, cam_yaw, -0.03f);
+        lx = p_x + f_sin(cam_yaw) * fw; lz = p_z + f_cos(cam_yaw) * fw; cam_set(lx + shx, ey + shy, lz + shz, cam_yaw, -0.03f);
     }
     else {
     float cb = CAM_BACK + (in_car >= 0 ? 2.0f : 0); while (cb > 1.5f && blocked(p_x - f_sin(cam_yaw) * cb, p_z - f_cos(cam_yaw) * cb, 0.5f)) cb -= 0.5f; hide_player = cb < 2.6f && in_car < 0;
-    lx = p_x - f_sin(cam_yaw) * cb; lz = p_z - f_cos(cam_yaw) * cb; cam_set(lx, CAM_UP * (0.55f + 0.45f * cb / CAM_BACK) + (in_car >= 0 ? 0.6f : 0), lz, cam_yaw, -0.24f);
+    lx = p_x - f_sin(cam_yaw) * cb; lz = p_z - f_cos(cam_yaw) * cb; cam_set(lx + shx, CAM_UP * (0.55f + 0.45f * cb / CAM_BACK) + (in_car >= 0 ? 0.6f : 0) + shy, lz + shz, cam_yaw, -0.24f);
     }
     light_update(); { float cp = f_sqrt(Fx * Fx + Fz * Fz); YH = VH / 2 + EYE_FOC * (Fy / cp); } night_on_ = night_f > 0.25f;
     PMARK(1); draw_sky_new(cam_yaw); PMARK(2); draw_floor(); PMARK(3);
@@ -180,6 +181,7 @@ static void scene_render(void)
     for (int i = 0; i < MAX_PEDS; i++) if (peds[i].active && dist3(peds[i].x, 1, peds[i].z) < 100) add_item(IT_PED, i, 0, 0, 0, 0, peds[i].x, peds[i].z);
     add_item(IT_NAMED, 0, 0, 0, 0, 0, (SPOT_STEVE_X + 0.5f) * CS, (SPOT_STEVE_Y + 0.5f) * CS); add_item(IT_NAMED, 1, 0, 0, 0, 0, (SPOT_MH_STAND_X + 0.5f) * CS, (SPOT_MH_STAND_Y + 1.6f) * CS);
     if (in_car < 0 && !title_mode && !hide_player) add_item(IT_PLAYER, 0, 0, 0, 0, 0, p_x, p_z);
+    for (int i = 0; i < FX_N; i++) if (fx[i].life > 0) add_item(IT_FX, i, 0, 0, 0, 0, fx[i].x, fx[i].z);
     PMARK(4);
     /* sort far to near (shell sort: stable enough, no allocation) */
     for (int gap = n_items / 2; gap > 0; gap /= 2) for (int i = gap; i < n_items; i++) { Item t = items[i]; int j = i; while (j >= gap && items[j - gap].z < t.z) { items[j] = items[j - gap]; j -= gap; } items[j] = t; }
@@ -198,7 +200,8 @@ static void scene_render(void)
             case IT_CAR: car_sprite(&cars[it->a]); break;
             case IT_PED: { const Ped *p = &peds[it->a]; person_sprite(p->x, p->z, PI_H / 2 - p->a, p->anim, p->speed, &p->look, p->down); } break;
             case IT_NAMED: if (it->a == 0) person_sprite(it->x * 0 + (SPOT_STEVE_X + 0.5f) * CS, (SPOT_STEVE_Y + 0.5f) * CS, PI_H / 2, 0, 0, named_look("STEVE"), 0); else person_sprite((SPOT_MH_STAND_X + 0.5f) * CS, (SPOT_MH_STAND_Y + 1.6f) * CS, -PI_H / 2 + PI_H, 0, 0, named_look("REBECCA"), 0); break;
-            case IT_PLAYER: person_sprite(p_x, p_z, p_yaw, p_walk, p_speed, &L_AUSTIN, 0); break;
+            case IT_PLAYER: person_sprite(p_x, p_z, p_yaw, p_walk, p_speed, &L_AUSTIN, p_down > 0); break;
+            case IT_FX: fx_draw(&fx[it->a]); break;
         }
     }
     PMARK(6);

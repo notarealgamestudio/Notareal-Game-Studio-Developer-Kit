@@ -28,6 +28,7 @@ static unsigned bot_keys(void)
     if (b->kind == BK_STARS) { wanted = 0; return 0; }
     return k;
 }
+static float hit_ped_x, hit_ped_z;
 static void tp_hook(void)
 {
     if (getenv("ST_STEAL") && gs_state != GS_TITLE) { int f0 = atoi(getenv("ST_STEAL"));
@@ -46,6 +47,43 @@ static void tp_hook(void)
         done:;
     }
     if (getenv("ST_CRASH") && frame == atoi(getenv("ST_CRASH")) + 90) fprintf(stderr, "CRASHRESULT crashes %d health %d dmg %d speed %.1f\n", car_crashes, health, cars[0].dmg, cars[0].speed);
+    /* --- crash tests: one car into the player, one car into a pedestrian, one car into a stopped car --- */
+    if (getenv("ST_HITCAR") && frame == atoi(getenv("ST_HITCAR")) && gs_state != GS_TITLE)
+    {   in_car = -1; room = -1; p_down = 0; fx_clear();
+        for (int cy = 3; cy < WORLD_H - 3; cy++) for (int cx = 3; cx < WORLD_W - 4; cx++)
+        {   int ld = lane_dir(world_grid[cy][cx]); if (ld < 0) continue; int dx = DXI[ld], dz = DZI[ld];
+            if (lane_dir(world_grid[cy + dz][cx + dx]) != ld || lane_dir(world_grid[cy + 2 * dz][cx + 2 * dx]) != ld) continue;
+            p_x = (cx + 2 * dx + 0.5f) * CS; p_z = (cy + 2 * dz + 0.5f) * CS; p_yaw = cam_yaw = f_atan2((float)dz, (float)dx);
+            Car *c = &cars[5]; memset(c, 0, sizeof *c); c->x = (cx + 0.5f) * CS; c->z = (cy + 0.5f) * CS; c->dir = ld; c->a = f_atan2((float)dz, (float)dx);
+            c->speed = 22; c->active = 1; c->driver = 1; c->color = 1; health = 100;
+            fprintf(stderr, "HITSET lane %d cell %d,%d car %.1f,%.1f player %.1f,%.1f\n", ld, cx, cy, c->x, c->z, p_x, p_z); goto hitset; } hitset:;
+    }
+    if (getenv("ST_HITCAR") && frame >= atoi(getenv("ST_HITCAR")) && frame <= atoi(getenv("ST_HITCAR")) + 90 && frame % 10 == 0)
+        fprintf(stderr, "HITRESULT f+%d down %d health %d fx %d carspeed %.1f player %.1f,%.1f gs %d pause %d sc %d room %d dial %d\n", frame - atoi(getenv("ST_HITCAR")), p_down, health, fx_alive(), cars[5].speed, p_x, p_z, gs_state, pause_t, sc_cur != 0, room, dialog_active());
+    if (getenv("ST_HITPED") && frame == atoi(getenv("ST_HITPED")) && gs_state != GS_TITLE)
+    {   room = -1; fx_clear();
+        for (int cy = 3; cy < WORLD_H - 3; cy++) for (int cx = 3; cx < WORLD_W - 4; cx++)
+        {   int ld = lane_dir(world_grid[cy][cx]); if (ld < 0) continue; int dx = DXI[ld], dz = DZI[ld];
+            if (lane_dir(world_grid[cy][cx + dx]) != ld || lane_dir(world_grid[cy][cx + 2 * dx]) != ld) continue;
+            Car *c = &cars[0]; memset(c, 0, sizeof *c); c->x = (cx + 0.5f) * CS; c->z = (cy + 0.5f) * CS; c->a = f_atan2((float)dz, (float)dx);
+            c->speed = 20; c->driver = 0; c->active = 1; in_car = 0; p_x = c->x; p_z = c->z;
+            Ped *q = &peds[0]; memset(q, 0, sizeof *q); q->x = (cx + dx + 0.5f) * CS; q->z = (cy + dz + 0.5f) * CS; q->active = 1; q->look = random_look();
+            hit_ped_x = q->x; hit_ped_z = q->z; goto pedset; } pedset:;
+    }
+    if (getenv("ST_HITPED") && frame == atoi(getenv("ST_HITPED")) + 25)
+    {   float mv = f_sqrt((peds[0].x - hit_ped_x) * (peds[0].x - hit_ped_x) + (peds[0].z - hit_ped_z) * (peds[0].z - hit_ped_z));
+        fprintf(stderr, "PEDRESULT down %d moved %.2f fx %d pedspeed %.1f\n", peds[0].down, mv, fx_alive(), peds[0].speed); }
+    if (getenv("ST_CARPASS") && frame == atoi(getenv("ST_CARPASS")) && gs_state != GS_TITLE)
+    {   room = -1; fx_clear();
+        for (int cy = 3; cy < WORLD_H - 3; cy++) for (int cx = 3; cx < WORLD_W - 4; cx++)
+        {   int ld = lane_dir(world_grid[cy][cx]); if (ld < 0) continue; int dx = DXI[ld], dz = DZI[ld];
+            if (lane_dir(world_grid[cy + dz][cx + dx]) != ld || lane_dir(world_grid[cy + 2 * dz][cx + 2 * dx]) != ld) continue;
+            Car *p = &cars[0]; memset(p, 0, sizeof *p); p->x = (cx + 2 * dx + 0.5f) * CS; p->z = (cy + 2 * dz + 0.5f) * CS; p->a = f_atan2((float)dz, (float)dx); p->active = 1; p->parked = 1; p->driver = -1; in_car = -1; p_x = p->x; p_z = p->z;
+            Car *c = &cars[5]; memset(c, 0, sizeof *c); c->x = (cx + 0.5f) * CS; c->z = (cy + 0.5f) * CS; c->dir = ld; c->a = p->a; c->speed = 22; c->active = 1; c->driver = 1;
+            goto carpass; } carpass:;
+    }
+    if (getenv("ST_CARPASS") && frame == atoi(getenv("ST_CARPASS")) + 30)
+        fprintf(stderr, "PASSRESULT gap %.2f dmg %d fx %d npcspeed %.1f\n", f_sqrt(d2(cars[0].x, cars[0].z, cars[5].x, cars[5].z)), cars[5].dmg, fx_alive(), cars[5].speed);
     const char *e = getenv("ST_TP"); int f; float x, z; if (e && sscanf(e, "%d,%f,%f", &f, &x, &z) == 3 && frame == f) { p_x = x * CS; p_z = z * CS; if (getenv("ST_WANT")) { wanted = (float)atof(getenv("ST_WANT")); crime_clock = 0; } if (getenv("ST_YAW")) { p_yaw = cam_yaw = (float)atof(getenv("ST_YAW")); } if (getenv("ST_MINTP")) game_min = (float)atof(getenv("ST_MINTP")); if (getenv("ST_CASH")) cash = atoi(getenv("ST_CASH")); }
 }
 unsigned h_keys(void) { unsigned k = 0; tp_hook(); if (bot_on) return bot_keys(); for (int i = 0; i < nk; i++) if (frame >= ka[i] && frame <= kb[i]) k |= km[i]; return k; }

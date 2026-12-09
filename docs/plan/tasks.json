@@ -1408,9 +1408,9 @@
       "suggest": "either",
       "depends": [],
       "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "owner": "freebuff",
+      "updated": "2026-12-09",
+      "notes": "2026-12-09 (Freebuff): traffic crashes, on the owner's report that cars drive through the player. Cars no longer pass through people or through each other: a car reaching a pedestrian knocks the body down and throws it; car bodies use two bumper discs, push apart, bounce, take damage, hop and throw a crash burst; the player on foot is hurt, thrown and knocked down by a moving car; damaged cars trail smoke; crashes shake the camera. New sprite particles in source/st_fx.h (spark, glass, smoke, dust, bodywork). tests/store64_crash_host.py, 11 checks, all pass on the PC host. nr_store64.z64 rebuilt (4,198,400 B) but not booted here; handheld unverified."
     },
     {
       "id": "WP-7.33",

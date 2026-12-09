@@ -34,7 +34,7 @@ Sources distilled: owner's wishes (memory), `docs/CONVENIENCE_STORE_64.md` (curr
 ## 3. Defects and gaps
 1. Frame rate (~9-12 fps emulator); interiors blocky; walking-with-traffic not re-timed.
 2. Minigame cabinets (Viper Bros, Pillman, Last Daydream) not in the N64 build (they exist in ICW/DS form).
-3. Car crash damage, traffic collision; combat/stealth depth; no save (Controller Pak/EEPROM) recorded in this doc.
+3. Car crash damage and traffic collisions are DONE (2026-12-09); combat/stealth depth is still thin; no save (Controller Pak/EEPROM) recorded in this doc.
 4. People are prerendered sprites, not models; Austin's look check against his description.
 5. Unverified: real hardware, audio by ear.
 
@@ -42,7 +42,7 @@ Sources distilled: owner's wishes (memory), `docs/CONVENIENCE_STORE_64.md` (curr
 - **A. Speed**: profile with `BM_SHOWFPS`; cheaper floor (quarter-res far rows), cull items by distance, cache facades.
 - **B. Interiors** on the v2 renderer (textured walls/shelves/products), Quick Mart as the showpiece.
 - **C. Cabinets**: Viper Bros, Pillman, Last Daydream playable at Holo Hits, results pay into the story economy.
-- **D. Driving**: crash damage, traffic collisions, timed driving beats.
+- **D. Driving**: crash damage and traffic collisions DONE; timed driving beats left.
 - **E. Save**: EEPROM progress per chapter; Continue.
 - **F. Kit**: story editor (beats/dialogue), map/district editor, shop/interior editor, NPC lines.
 - **Acceptance**: host bot finishes all beats on each ending path; emulator runs of each interior; owner device check.

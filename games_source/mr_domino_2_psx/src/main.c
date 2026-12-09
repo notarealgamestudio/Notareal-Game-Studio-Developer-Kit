@@ -307,7 +307,7 @@ static void update_run(void) {
         if (HELD(PAD_CROSS)) {
             int last = ndom ? dom[ndom - 1].s : -9999;
             if (PS - last >= SPACING) place_domino();
-            if (supply <= 0 && (frame_no & 31) == 0) say("OUT OF DOMINOES! GRAB A BOX", 40);
+            if (supply <= 0 && (frame_no & 31) == 0) say("GRAB A BOX!", 40);
         }
         if (++ptick >= 3) { ptick = 0; pframe++; }
         if (PS >= FINISH_S) {
@@ -390,46 +390,54 @@ static void hud_at(int x, int y, const char *fmt, ...) {
     va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
     nextpri = (uint8_t *)FntSort(db[dba].ot, nextpri, x, y, b);
 }
+/* PSn00bSDK's debug font is 16 pixels wide per character (8x8 glyphs at 2x), so a line holds 20 characters on a
+ * 320-wide screen.  Centring on 8 pixels a character pushed every line off both edges. */
+#define FONT_W 16
+#define HUD_COLS (SW / FONT_W)
 static void hud_mid(int y, const char *fmt, ...) {
     char b[96];
     va_list ap;
     if (nextpri + 32 * sizeof(SPRT_8) + 128 >= pktend) return;
     va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
-    nextpri = (uint8_t *)FntSort(db[dba].ot, nextpri, (SW - (int)strlen(b) * 8) / 2, y, b);
+    nextpri = (uint8_t *)FntSort(db[dba].ot, nextpri, (SW - (int)strlen(b) * FONT_W) / 2, y, b);
 }
 static void hud(void) {
     static const char *FAIL[5] = {"", "THE CHAIN CAUGHT YOU!", "THE CHAIN BROKE!", "OUT OF DOMINOES!", "THE CHAIN STOPPED!"};
     int playing = state == ST_COUNT || state == ST_RUN || state == ST_FINALE || state == ST_PAUSE
                || state == ST_RESULT || state == ST_FAIL;
-    if (playing) hud_at(8, 8, "POINTS %6d          DOMINOES %3d", score, supply);
+    if (playing) { hud_at(8, 8, "PTS %6d", score); hud_at(SW - 8 * FONT_W, 8, "DOM %3d", supply); }
     if (state == ST_TITLE) {
-        hud_mid(72, "NO ONE CAN STOP MR. DOMINO 2");
-        hud_mid(96, "PHAT TONY'S CASINO");
+        hud_mid(56, "NO ONE CAN STOP");
+        hud_mid(80, "MR. DOMINO 2");
+        hud_mid(104, "PHAT TONY'S CASINO");
         if (frame_no & 32) hud_mid(128, "PRESS START");
-        hud_mid(168, "HOLD X LAY   L/R STEER   O DASH");
-        if (best) hud_mid(192, "BEST %d", best);
+        hud_mid(152, "X LAY  L/R STEER");
+        hud_mid(176, "O DASH");
+        if (best) hud_mid(200, "BEST %d", best);
     } else if (state == ST_SELECT) {
         hud_mid(72, "CHOOSE YOUR DOMINO");
         hud_mid(112, "< %s >", CNAME[character]);
-        hud_mid(168, "D-PAD CHOOSE   START GO");
+        hud_mid(168, "PAD PICK  START GO");
     } else if (state == ST_SPEED) {
         hud_mid(96, "SPEED  %s", speed_sel ? "FAST" : "SLOW");
-        hud_mid(168, "D-PAD CHOOSE   START GO");
+        hud_mid(168, "PAD PICK  START GO");
     } else if (state == ST_PAUSE) {
         hud_mid(104, "PAUSED");
         hud_mid(136, "START RESUME");
     } else if (state == ST_COUNT) hud_mid(112, "%d", 3 - timer / 60);
     else if (state == ST_RESULT) {
-        hud_mid(72, "STAGE CLEAR!    PLACE %s", CORD[placing(score) - 1]);
-        hud_mid(88, "TRICKS %d/%d   DOMINOES LEFT %d", tricks, NGAD, supply);
-        hud_mid(112, "FINAL POINTS %d", score);
+        hud_mid(64, "STAGE CLEAR!");
+        hud_mid(80, "PLACE %s", CORD[placing(score) - 1]);
+        hud_mid(96, "TRICKS %d/%d", tricks, NGAD);
+        hud_mid(112, "LEFT %d", supply);
+        hud_mid(136, "FINAL %d", score);
         hud_mid(160, "PRESS START");
     } else if (state == ST_FAIL) {
         hud_mid(104, "%s", FAIL[fail_reason]);
         hud_mid(136, "PRESS START");
     }
     if (msg_t > 0 && state != ST_TITLE) hud_mid(40, "%s", msg);
-    if (state == ST_RUN && !ndom && (frame_no & 32)) hud_mid(200, "HOLD X TO LAY DOMINOES!");
+    if (state == ST_RUN && !ndom && (frame_no & 32)) hud_mid(200, "HOLD X TO LAY");
 }
 
 /* ---------------------------------------------------------------- one frame */

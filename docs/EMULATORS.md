@@ -75,10 +75,14 @@ reproduce it (~35 MB).
 | GB / GBC | Gambatte | `engine/gb_moonlight/moonlight-holler.gb` (160x144) |
 | NES | FCEUmm | `mini/nes/nr_mini_nes.nes` (256x240) |
 | N64 | ParaLLEl N64, angrylion RDP + cxd4 RSP | `artifacts/tony_soprano_pro_skater/glorified_crew.z64` (640x240) |
-| PlayStation | Beetle PSX — **a BIOS file is needed for a disc** (see the note below) | `mini/psx/nr_mini_psx.exe` (700x480, the harness's own test program) |
+| PlayStation | pcsx_rearmed (HLE BIOS, no BIOS file) | `mini/psx/nr_mini_psx.exe` (700x480) and `games_source/mr_domino_2_psx/build/mr_domino_2.cue` (320x240, title to race) |
 | DS | DeSmuME (`tools/dsrun.py`, see "Install requirements") | `engine/arcade/nr_arcade.nds` (256x384) |
 
-**PlayStation discs do not run here.** Beetle PSX asks for the console BIOS and this machine has none: the frontend
+**A PlayStation disc runs here with pcsx_rearmed**, which has an HLE BIOS, so no BIOS file is needed:
+`emurun.py game.cue shots/psx 600 --shots 200,470 --keys "400-410:START"` boots
+`games_source/mr_domino_2_psx` through the title, character select, speed and the race. Beetle PSX also runs
+a disc and does need the console BIOS: without `scph5501.bin` in `/tmp` it reports `Firmware is missing`
+and only draws its own fallback picture.
 reports `Firmware is missing: scph5501.bin` and keeps drawing its own fallback picture, so a `.cue`/`.bin` from
 `games_source/mr_domino_2_psx` boots nowhere on this machine. Do not read a frame count from `emurun.py --platform psx`
 as a boot. To run a PSX build, put a BIOS dump named `scph5501.bin` in the frontend's system folder, or use the owner's
@@ -160,7 +164,7 @@ and the AI has the same data through the `emulator_matrix` tool.
 | GB / GBC | `lr_gb`, `lr_gbc` (libretro harness) — **READY here**, booted — `mgba`, `sameboy`, `mednafen`, `retroarch` | harness: scripted frames + screenshots. Others: launch only. |
 | NES | `lr_nes` (libretro harness) — **READY here**, booted — `mesen`, `fceux`, `mednafen`, `retroarch` | harness: scripted frames + screenshots. Others: launch only. |
 | N64 | `lr_n64` (libretro harness, ParaLLEl N64) — **READY here**, booted — `mupen64plus`, `retroarch` | harness: scripted frames + screenshots. Others: launch only. |
-| PlayStation | `lr_psx` (libretro harness, Beetle PSX) — **needs `scph5501.bin`, so NO disc boots here** — `mednafen`, `duckstation`, `retroarch` | harness: scripted frames + screenshots, but only of the harness's own fallback picture until the BIOS file exists. Others: launch only. |
+| PlayStation | `lr_psx` (libretro harness, pcsx_rearmed) — **READY here**, booted — `mednafen`, `duckstation`, `retroarch` | harness: scripted frames + screenshots. Others: launch only. |
 | PC | `browser` | **not emulation**: opens the exported HTML page |
 
 `launch` is real: `NREmu.play(id, rom)` spawns the emulator with the ROM. `NREmu.smoke(id, rom, {ms})` goes one

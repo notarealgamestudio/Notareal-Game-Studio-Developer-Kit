@@ -28,7 +28,9 @@ PLATFORMS = {
     'gb': ('gambatte', 'gambatte_libretro.so', []),
     'gbc': ('gambatte', 'gambatte_libretro.so', []),
     'nes': ('fceumm', 'fceumm_libretro.so', []),
-    'psx': ('mednafen_psx', 'mednafen_psx_libretro.so', []),
+    # pcsx_rearmed has an HLE BIOS, so a homebrew disc boots with no BIOS file; Beetle PSX wants
+    # the console BIOS (scph5501.bin) and only draws its own fallback picture without one.
+    'psx': ('pcsx_rearmed', 'pcsx_rearmed_libretro.so', []),
     # libdragon's own RSP microcode needs a LLE RSP and a software RDP; the HLE plugins never finish a frame.
     'n64': ('parallel_n64', 'parallel_n64_libretro.so',
             ['parallel-n64-gfxplugin=angrylion', 'parallel-n64-rsp-plugin=cxd4',

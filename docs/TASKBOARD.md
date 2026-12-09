@@ -2,9 +2,9 @@
 
 Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
 
-**87 work packages:** 30 done, 31 in progress, 1 blocked, 25 to do.
+**87 work packages:** 30 done, 32 in progress, 1 blocked, 24 to do.
 
-**Ready to start now:** WP-3.5 (owner), WP-5.5 (either), WP-5.6 (either), WP-7.16 (either), WP-7.17 (either), WP-7.18 (either), WP-7.19 (either), WP-7.20 (claude), WP-7.21 (either), WP-7.22 (either), WP-7.23 (claude), WP-7.24 (either), WP-7.25 (either), WP-7.26 (either), WP-7.27 (claude), WP-7.28 (freebuff), WP-7.29 (either), WP-7.30 (freebuff), WP-7.32 (either), WP-7.33 (freebuff), WP-7.34 (freebuff)
+**Ready to start now:** WP-3.5 (owner), WP-5.5 (either), WP-5.6 (either), WP-7.16 (either), WP-7.17 (either), WP-7.18 (either), WP-7.19 (either), WP-7.20 (claude), WP-7.22 (either), WP-7.23 (claude), WP-7.24 (either), WP-7.25 (either), WP-7.26 (either), WP-7.27 (claude), WP-7.28 (freebuff), WP-7.29 (either), WP-7.30 (freebuff), WP-7.32 (either), WP-7.33 (freebuff), WP-7.34 (freebuff)
 
 ## Phase 0 - baseline and contracts
 
@@ -109,7 +109,7 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 | WP-7.18 | ICW: code and kit upgrade | todo | - | either | - | values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added |
 | WP-7.19 | Super Moonlight Holler: graphics upgrade | todo | - | either | - | first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit |
 | WP-7.20 | Super Moonlight Holler: gameplay upgrade | todo | - | claude | - | the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot |
-| WP-7.21 | Super Moonlight Holler: code and kit upgrade | todo | - | either | - | values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added |
+| WP-7.21 | Super Moonlight Holler: code and kit upgrade | doing (2026-12-09) | freebuff | either | - | values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added — 2026-12-09 (Freebuff): SNES build toolchain installed (PVSnesLib 4.8.0 prebuilt, plus numpy/scikit-learn/Pillow and a static ffmpeg). The v3.1 source of Super Moonlight Holler now rebuilds unchanged here (snes/tools/build_rom.sh -> supermoonlight.sfc, 2,097,152 bytes, no warnings) and boots in the snes9x libretro core. Steps written up in snes/README.md. The data/kit work this WP asks for has not started. |
 | WP-7.22 | Moonlight Holler DS: graphics upgrade | todo (2026-12-08) | - | either | - | first five minutes have no placeholder art; screenshots from the playthrough bot; art editable in the kit — Started: hearts marker above villagers (pink, red at 8 hearts, gold for the spouse). The rest of the graphics pass is NOT done. |
 | WP-7.23 | Moonlight Holler DS: gameplay upgrade | todo (2026-12-08) | - | claude | - | the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot — Cooking: three dishes (grilled fish, veg stew, pumpkin pie) cooked at the house kitchen; host test 81 checks and a DeSmuME bot (tools/moonlight_cookbot.py) walks into the house and cooks all three.  Hearts, gifts and marriage: 20 villagers, one talk and one gift a day, 8 hearts + wildflower + iron ore to propose, spouse leaves an egg each morning; 93 host checks and tools/moonlight_lovebot.py (6 PASS in DeSmuME). Saves not testable in DeSmuME (separate trailing block, old saves still load by design). Festivals, mine floors, tool upgrades still open. |
 | WP-7.24 | Moonlight Holler DS: code and kit upgrade | todo | - | either | - | values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added |

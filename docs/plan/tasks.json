@@ -1209,10 +1209,10 @@
    "done_when": "values are data the studio edits and exports; template ROM rebuilt and freshness-checked; tests added",
    "suggest": "either",
    "depends": [],
-   "status": "todo",
-   "owner": "",
-   "updated": "",
-   "notes": ""
+   "status": "doing",
+   "owner": "freebuff",
+   "updated": "2026-12-09",
+   "notes": "2026-12-09 (Freebuff): SNES build toolchain installed (PVSnesLib 4.8.0 prebuilt, plus numpy/scikit-learn/Pillow and a static ffmpeg). The v3.1 source of Super Moonlight Holler now rebuilds unchanged here (snes/tools/build_rom.sh -> supermoonlight.sfc, 2,097,152 bytes, no warnings) and boots in the snes9x libretro core. Steps written up in snes/README.md. The data/kit work this WP asks for has not started."
   },
   {
    "id": "WP-7.22",

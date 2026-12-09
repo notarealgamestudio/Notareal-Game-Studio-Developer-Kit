@@ -70,7 +70,7 @@ reproduce it (~35 MB).
 
 | Console | Core | ROM in this repo it was booted with (frame size) |
 | --- | --- | --- |
-| SNES | Snes9x | none in the repo — provisioned and reported, nothing to boot |
+| SNES | Snes9x | `snes/side2d/nr_side2d.sfc` (256x224, template that prints NO GAME DATA) and a Super Moonlight Holler build from `games_source/super_moonlight_holler_snes` (256x224, title and farm scene) |
 | GBA | mGBA | `mini/gba/nr_mini_gba.gba` (240x160) |
 | GB / GBC | Gambatte | `engine/gb_moonlight/moonlight-holler.gb` (160x144) |
 | NES | FCEUmm | `mini/nes/nr_mini_nes.nes` (256x240) |
@@ -149,7 +149,7 @@ and the AI has the same data through the `emulator_matrix` tool.
 | Console | Adapters (first one installed wins) | What the adapter can do |
 | --- | --- | --- |
 | DS | `desmume` (DeSmuME harness) — **READY here** — `melonds`, `retroarch` (melonds core) | `desmume`: scripted frames + screenshots. Others: launch only. |
-| SNES | `lr_snes` (libretro harness) — **READY here** — `snes9x`, `mednafen`, `retroarch` | `lr_snes`: scripted frames + screenshots (no SNES ROM in the repo to boot). Others: launch + boot smoke. |
+| SNES | `lr_snes` (libretro harness) — **READY here**, booted — `snes9x`, `mednafen`, `retroarch` | `lr_snes`: scripted frames + screenshots. Others: launch + boot smoke. |
 | GBA | `lr_gba` (libretro harness) — **READY here**, booted — `mgba`, `mednafen`, `retroarch` | `lr_gba`: scripted frames + screenshots. Others: launch only. |
 | GB / GBC | `lr_gb`, `lr_gbc` (libretro harness) — **READY here**, booted — `mgba`, `sameboy`, `mednafen`, `retroarch` | harness: scripted frames + screenshots. Others: launch only. |
 | NES | `lr_nes` (libretro harness) — **READY here**, booted — `mesen`, `fceux`, `mednafen`, `retroarch` | harness: scripted frames + screenshots. Others: launch only. |
@@ -285,3 +285,21 @@ ROM), every ROM/desktop export (the result line is added to the "Done!" message)
 
 It is not an emulator and does not pretend to be one: it cannot tell you that the game boots, draws or plays. That
 still needs the adapters above, or the studio's own browser playtest for the engines that have one.
+
+## Toolchains for rebuilding console ROMs on a fresh machine
+
+The engines ship with source, and two consoles can be rebuilt here without root. Both installs live in `/tmp` and
+must be repeated after a machine reset; the steps are written down so nobody has to guess them again.
+
+- **N64 (libdragon).** Prebuilt `mips64-elf` gcc from the libdragon release (a `.deb`, unpacked with `dpkg -x`), then
+  `git clone -b preview https://github.com/DragonMinded/libdragon` and `./build.sh` with `N64_INST` pointing at the
+  unpacked folder (`/tmp/n64/tc/opt/libdragon`). Builds run as
+  `cd ds/engine/store64/n64 && N64_INST=/tmp/n64/tc/opt/libdragon PATH=/tmp/n64/tc/opt/libdragon/bin:$PATH make`.
+  Verified 2026-12-09 by rebuilding `ds/engine/store64/n64/nr_store64.z64` (4,198,400 bytes) and booting it in the
+  ParaLLEl N64 core.
+- **SNES (PVSnesLib).** Prebuilt 4.8.0 Linux release with WLA-DX inside; the game sources also need `numpy`,
+  `scikit-learn`, `Pillow` and a static `ffmpeg` (`imageio-ffmpeg` needs no root). Full steps and a one-command
+  builder: `snes/README.md` and `snes/tools/build_rom.sh`. Verified 2026-12-09 by rebuilding Super Moonlight Holler
+  v3.1 (`supermoonlight.sfc`, 2,097,152 bytes) and booting it in the snes9x core.
+- **DS (BlocksDS).** Still not installed here; DS engine-code changes cannot be rebuilt into a working `.nds`.
+- **Game Boy / GBC / GBA (GBDK-2020, devkitARM).** Not installed here.

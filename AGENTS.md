@@ -31,9 +31,12 @@ These rules come from the owner and stay in force for every session.
   that were run and, just as plainly, anything that was not verified.
 - Still stop before destructive or hard-to-undo actions the owner has not asked for: deleting files or data,
   deploying/publishing a site, credentials or payments, force-pushes, or discarding someone else's uncommitted work.
-- Console engines are C and their ROMs are prebuilt. This machine has no BlocksDS / ARM toolchain, so engine-code changes
-  cannot be rebuilt into working `.nds`/`.gb` files here; data-only changes (sections the engine already reads) can ship.
+- Console engines are C and their ROMs are prebuilt. This machine has no BlocksDS / ARM toolchain, so DS engine-code
+  changes cannot be rebuilt into working `.nds` files here; data-only changes (sections the engine already reads) can ship.
   Say which kind a change is instead of implying a ROM was rebuilt.
+- N64 and SNES **can** be rebuilt here: install libdragon and PVSnesLib as `docs/EMULATORS.md` ("Toolchains for rebuilding
+  console ROMs") and `snes/README.md` describe, then build and boot the ROM in the harness. A rebuild that was never
+  booted is not verified; say which emulator showed what.
 - **The owner tests every build on an Anbernic RG DS Plus** (RK3568, Linux, RetroArch and DraStic). Write on-screen
   hints for that device: which `roms/` folder (`roms/NDS`, `roms/N64`, `roms/SFC`, `roms/PSX`, `roms/GB`, `roms/GBA`) and
   which core opens it. PlayStation builds are a `.bin` + `.cue` pair opened by the `.cue`; never ship or point at a bare

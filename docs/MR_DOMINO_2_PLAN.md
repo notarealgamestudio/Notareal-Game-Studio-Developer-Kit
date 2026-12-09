@@ -1,0 +1,269 @@
+# No One Can Stop Mr. Domino 2: Sequel Plan
+
+Owner: Steve (NOTAREAL Game Studio). Platform: PlayStation (PSn00bSDK), runs on real hardware and in RetroArch.
+Goal: a true-to-the-original fan sequel for the owner's own enjoyment. It should look, sound and play like
+*No One Can Stop Mr. Domino* (Artdink / Acclaim, 1998) and **build on what is already there instead of
+reinventing it**. Title stays exactly **No One Can Stop Mr. Domino 2**. Nothing here renames or restyles the
+original characters.
+
+Status when written (2026-12-08): asset decoding mostly done, first playable slice built
+(`games_source/mr_domino_2_psx`), and the slice's gameplay is **not** yet the original's (see section 3).
+
+---
+
+## 1. Ground rules
+
+1. **True to the original first.** Every new thing (map, art, video, music) is made in the original's
+   formats, resolution and style: 320x240, 4-bit 512-pixel-wide texture sheets with 16-colour palettes,
+   low-poly textured TMD models, Sony SEQ/VAB music, STR full-motion video.
+2. **The original's own assets are the base.** Characters, animations, the domino, HUD font, menus and
+   instruments come from the owner's disc through `ds/tools/psx_rip/`. New art is drawn to sit beside them.
+3. **The owner's disc assets never go on GitHub.** The repo holds code, tools, plans and our own new art
+   only. `tools/export_assets.py` rebuilds `build_assets_local/` from the owner's disc on any machine. The
+   finished game is for the owner's personal use, not public release.
+4. **Test before claiming.** Each phase ends with an emulator run (pcsx_rearmed via `ds/tools/emurun.py`)
+   with screenshots compared side by side against the original running at the same point. A phase is
+   not done until the owner has played it.
+5. **Ask before changing the look.** If something has to differ from the original, ask first.
+6. **Every fix and format finding goes in an F() entry** in `ds/kit/nrknowledge.js` and in
+   `docs/SESSION_LOG.md`, so Joy and Freebuff can repeat the work.
+
+---
+
+## 2. What the original is (from running the owner's disc)
+
+| Part | What we found |
+|---|---|
+| Game type | 3D action-puzzle. The player character runs non-stop around a looping course **laying a line of dominoes behind them**. Steering the line over trick pads sets off gadgets. At the end the whole line topples in one chain, scoring points. |
+| Characters | 5 on the select screen: **Mr. Domino, Miss Domino, Bruce, Pierre** and a hidden fifth (name shown on the disc as "DAM●?0"). Each has its own mesh (`STAGE13/C13.TMD` 0-4) and animation set (`CHARA/DOMINO01-05.DMN`). |
+| Endings | One ending movie per character (`STR/END1-5`), about 27 s each, plus `OPENING` (44.5 s), `ADLOGO` (9 s) and `STAFF` (3 min). |
+| Stages | 6 stages, each one place seen at giant scale. Stage 1 is **Phat Tony's Casino** (roulette, blackjack, cards, chips, chess). From each stage's textures: Stage 2 snack and candy shop (Japanese snack boxes); Stage 3 house interior (kitchen, fridge, cabinets, shelves); Stage 4 outdoors (tree, stone paths, fire, ladders; to confirm in play); Stage 5 amusement park (Coaster, Train, Free Fall, Rocket, Tower, Pirates, Castle, Fireworks, Merry-go-round, Ferris Wheel); Stage 6 city street (bus stop, crossings, convenience store, parking). |
+| Options | Character select, Slow/Fast speed select, memory card save. |
+| HUD | Domino counter (starts at 88), points top right, gadget icons top left. Results show placing (1st-10th), "DOMINOES LEFT BEHIND", "NUMBERS LEFT". |
+| Sound | Per-stage SEQ songs and VAB sound banks, XA music streams (`COMMON.STR`, `STAGE.STR`), one CD audio track. |
+
+### File formats (all decoded unless noted)
+
+| File | Format | Tool | State |
+|---|---|---|---|
+| `STAGEnn/Cnn.TMD` | floor tiles (about 40, world coordinates) | `tmd.py`, `stage_top.py` | done |
+| `STAGEnn/Onn.TMD` | props: dominoes, dice, chips, pawns, rides | `tmd.py`, `view.py` | done |
+| `STAGE13/C13.TMD` | container: 5 character meshes + animation and event chunks | `tmd.py` | meshes done |
+| `CHARA/DOMINO0n.DMN` | vertex-morph animation: frames of `[u32 90][90 x int16 dx,dy,dz,pad]`, 732 bytes apart | `dmn.py` | 90-vertex clips done; 2 chunk kinds unmapped |
+| `Bnn0x.TH4` | 4-bit texture pages, 512x256 (or 512x224 for `B..09`) | `th4.py`, `vram.py` | done |
+| `STAGE13/B1305.TH4` | in-game character sheet (smile head, pip belly, other faces) | `texview.py` | done |
+| `PALETnn.BIN` | palette (CLUT) area of VRAM, 704x32 at (64,480) | `vram.py` | half done: palettes past x=512 are filled at run time |
+| `STAGEnn.BIN` | per-stage MIPS code overlay: gadgets, prop placement, palette changes | none yet | **not decoded** |
+| `.VH/.VB` | sound banks | `export_sound.py` | done (514 WAVs) |
+| `.SET` | SEQ song bank | `export_sound.py` | done (1079 MIDIs) |
+| `STR/*.STR` | MDEC video + XA audio | ffmpeg `psxstr` | done (decode only) |
+| `.TIM`, `.DAT` | menu and backdrop images | `export_art.py` | done |
+
+---
+
+## 3. Where the current slice stands, and what is wrong with it
+
+`games_source/mr_domino_2_psx` (built and run in pcsx_rearmed):
+- Right: Stage 1 floor with the real casino textures. Mr. Domino's real mesh, face, belly pips and
+  animation. White dominoes with pips that topple in a chain. Points, STAGE CLEAR.
+- Wrong: **the gameplay.** The slice has Mr. Domino walk up and push a row someone else laid. In the
+  original **he lays the line himself while running the loop**. Our earlier `domino_run_psx` already has
+  that mechanic: run the loop, hold to lay, steer onto trick pads, the chain follows you. The sequel
+  should use that code with the original assets.
+- Wrong: some table felt shows blue (runtime palettes missing). Props are not in their original places.
+  The camera is not the original's. No sound yet.
+
+---
+
+## 4. Engine work (PlayStation, PSn00bSDK)
+
+Built in `games_source/mr_domino_2_psx/src/`. Each system is listed with how we match the original.
+
+1. **Course system.** Each stage is a closed loop: a centre-line spline with a width, plus the stage's
+   floor-tile TMD for looks. Start from `domino_run_psx` `track.h` / `track_pos()`. Data comes from the
+   original's floor maps for remakes, and from our map editor for new stages (section 6).
+2. **Runner.** The character always moves forward along the loop, steered left and right, with Slow and
+   Fast speeds as in the original. Mesh and animation from the DMN clips (map each clip to run, turn,
+   trip, cheer and fall by comparing with the running original).
+3. **Domino laying.** Hold the button to drop a domino every fixed distance, using the counter (88 at the
+   start, refilled by pickups). Gaps break the chain. Dominoes stand on the floor height under them.
+4. **Chain.** After the start trigger (or when the runner finishes), dominoes fall in order with a fixed
+   per-domino delay. The rule "a gap stops the chain" must match the original exactly.
+5. **Trick pads and gadgets.** Chevron tiles and coloured pads (seen on the casino floor) start gadgets
+   when the chain passes over them: dice roll, roulette spins, cards flip, and so on. Gadget behaviour
+   lives in `STAGEnn.BIN`, so decode it (section 8) or rebuild each gadget by watching it.
+6. **Scoring.** Points per domino plus gadget bonuses. Results screen with placing, "DOMINOES LEFT
+   BEHIND" and "NUMBERS LEFT", using the original's own sheets from `B1305`.
+7. **Camera.** Behind-and-above follow camera with the original's height, distance and lag, measured
+   from emulator footage.
+8. **Renderer.** GTE transforms, ordering table, textured FT3/FT4 prims, palettes uploaded per stage
+   (including the runtime ones once found), fog to the stage colour, LOD by distance. Target 30 fps
+   like the original.
+9. **Front end.** Boot logos, title screen, character select (all 5 characters), speed select, stage
+   intro card ("Phat Tony's Casino"-style title), pause, results, ending movie, staff roll. All drawn
+   from the original sheets (`B1300`, `B1305`, `B1306`, the TIMs).
+10. **Sound.** SEQ playback with the original VAB instruments (PSn00bSDK SPU and our sequencer), XA
+    streaming for long music, SFX from the stage VABs.
+11. **Save.** Memory card save of best scores, unlocked stages and hidden character, using the
+    original's memory card icons (`MEM001-003.TIM`).
+12. **Movies.** STR playback (MDEC) for the intro, endings and staff roll.
+
+---
+
+## 5. Intro video (comparable to the original OPENING)
+
+Original reference: `OPENING.STR`, 44.5 s, 320x240, MDEC with XA stereo audio. Watch
+`movies/OPENING.mp4` from the art pack frame by frame and match its pacing, camera style and length.
+
+**Storyboard (about 45 s, owner approves before rendering):**
+1. 0-4 s: dark tabletop, a single domino falls into frame and ticks over. Title sting.
+2. 4-12 s: low camera racing along a domino line through a montage of the **new** stages, each a
+   half-second flash (giant snack boxes, a ride, a street crossing...).
+3. 12-24 s: the 5 characters each get a quick hero shot, running and laying dominoes (original meshes and
+   animations, exactly as they look in game).
+4. 24-36 s: the "sequel hook": something new threatens the domino world (story beat chosen by the
+   owner; options in section 9).
+5. 36-42 s: a huge chain reaction across a giant set piece; the camera pulls back.
+6. 42-45 s: logo **NO ONE CAN STOP Mr. DOMINO 2**, built from the original logo lettering style
+   (`B1305` / title TIM) with a "2" drawn in the same style.
+
+**How it is made:**
+- Pre-rendered in Blender (free, offline) at 320x240, using the OBJ models and texture sheets
+  exported by `export_art.py`, with flat PlayStation-style lighting and no smoothing, so it matches
+  the 1998 look and the in-game models.
+- Music: a new 45 s cue in the original's style, played through the original VAB instruments, recorded
+  to WAV.
+- Encode to STR with **psxavenc** (MDEC video + XA audio). It is not installed in the sandbox yet, so
+  build it from source as part of phase 4. Check the result with ffmpeg `psxstr` and in pcsx_rearmed.
+- Fallback if STR encoding fails on hardware: an in-engine real-time cutscene using the same storyboard.
+
+---
+
+## 6. New maps
+
+Six new stages plus a final stage, each **one ordinary place at giant scale**, the same idea as the
+original's casino, snack shop, house, outdoors, amusement park and city street. Themes below are
+**proposals for the owner to pick from or replace**:
+
+| # | Proposed theme | Gadget ideas (trick-pad payoffs) |
+|---|---|---|
+| 1 | Phat Tony's Casino: the high-roller floor (a nod back to Stage 1) | slot machine reels, craps dice tumble, chip-tower collapse |
+| 2 | Toy store | wind-up robots march, train set loop, building-block tower |
+| 3 | Diner kitchen | toaster pops, stacked plates wobble, ketchup bottle squirt |
+| 4 | Video arcade | pinball flippers, claw machine grab, light-up dance pads |
+| 5 | Beach boardwalk | sand-castle wave, Ferris-wheel cars, beach-ball bounce |
+| 6 | Train station | turnstiles, departure board flip, model locomotive |
+| 7 (final) | Domino factory: the place every domino comes from | conveyor belts, giant stamping press, the "mother domino" |
+
+Per stage, matching the original:
+- One closed loop, about the original's length (measure Stage 1's loop in units), with 2-3 short cuts
+  and 8-12 gadgets.
+- Floor tiles about 40 TMD objects, props 50-90 objects, 3 texture pages plus one 224-row page, one
+  palette area, the same sizes as the original so the same memory budget works.
+- Stage title card, stage music, stage SFX bank.
+
+**Map tools** (Dev Kit, so Joy can make more stages later):
+- `tools/map_editor`: draw the loop spline over a grid, place trick pads, gadgets and pickups, and set the
+  floor height. Save to a `stageNN.json` that the build turns into `stageNN.bin`.
+- Preview by building the ISO and running it in `emurun`. Joy can call the same steps.
+
+---
+
+## 7. New art (in the original's style)
+
+| Asset | How |
+|---|---|
+| Characters | Keep the 5 originals exactly (mesh, faces, pips, animations). Optional new 6th character only if the owner wants one, drawn on the same body shape and face sheet. |
+| Stage textures | Paint new 512x256 4-bit sheets with 16-colour palettes in the original's style: bold flat colours, chunky signage, wood and felt grain. Use the grey and colour sheets in the art pack as style references. |
+| Stage models | Low-poly props built in Blender to the original's polygon counts (a die is 24 verts, a domino 28). |
+| Front end | Title "2" logo, stage title cards and new results text, drawn on the original sheets' grid so they share the font. |
+| Movies | Intro (section 5) and final ending (section 8b). |
+
+**Pipeline tools to write** (in `ds/tools/psx_rip/`, reverse of the rippers):
+- `png2th4.py`: indexed PNG to TH4 page plus palette, with a check that each 16-colour block fits.
+- `obj2tmd.py`: Blender OBJ with UVs to a TMD the game loads, with page and palette per material.
+- `mid2seq.py`: MIDI to SEQ, so new music plays through the original instruments.
+- Round-trip test: rip, then rebuild, then compare byte for byte on the original files to prove the
+  writers are right.
+
+---
+
+## 8. Ending
+
+### 8a. Per-character endings
+The original has one ending per character (END1-5). The sequel keeps that structure. Each character's
+ending is the final-stage video below, with a short character-specific tag at the end.
+
+### 8b. Final level ending video (about 30 s, like END1-5)
+1. The last chain in the domino factory reaches the "mother domino". It tips, and the camera follows a
+   chain that runs out of the factory.
+2. The chain races back through every new stage in reverse order (one-second shots).
+3. It ends back at Phat Tony's Casino where it all began, toppling the last domino on the roulette wheel.
+4. All 5 characters cheer together. Then the character-specific tag (about 5 s) for whoever was played.
+5. Fade into the staff roll in the original STAFF style.
+
+Made the same way as the intro: Blender at 320x240, new music cue, psxavenc to STR.
+
+---
+
+## 9. Decisions the owner makes
+
+1. Pick or change the seven stage themes in section 6.
+2. The sequel's story hook for the intro (for example: a rival domino gang, a runaway factory, a
+   sequel tour of the world).
+3. Keep 5 characters, or add a 6th.
+4. Stage count: 7 new stages, or new stages plus remixes of the original 6.
+
+---
+
+## 10. Reverse engineering still needed
+
+| Item | Why | Method |
+|---|---|---|
+| Runtime palettes | half the props show wrong colours | dump VRAM from pcsx_rearmed mid-stage (add a VRAM dump to `emurun.py`), or follow the "Clut Change" code in `STAGEnn.BIN` |
+| Prop placement | remakes and gadget positions | disassemble `STAGEnn.BIN` with capstone or r2 and find the placement tables, or log object positions from RAM |
+| Gadget behaviour | true-to-game feel | watch each gadget in the emulator frame by frame; decode the overlay where needed |
+| Laying and chain rules | exact feel | measure spacing, chain delay and gap rule from emulator footage and RAM |
+| Camera | exact feel | measure from footage |
+| DMN chunk types 3 and 6, C13 entries 5-24 | rest of the move set and events | compare with the emulator |
+
+---
+
+## 11. Phases (each ends with an emulator check and the owner playing it)
+
+| Phase | Deliverable | Done when |
+|---|---|---|
+| A. Faithful core | Stage 1 remake with the **original** gameplay: run the loop, lay, chain, trick pads, 3 gadgets, HUD, results. All 5 characters selectable. Slow/Fast. | Side-by-side screenshots match the original at the same moments. Owner says it feels like the original. |
+| B. Sound and front end | Title, select screens, stage card, original music and SFX playing, pause, memory card save. | Plays start to finish with sound in pcsx_rearmed and on the owner's handheld. |
+| C. Art and map tools | `png2th4`, `obj2tmd`, `mid2seq` with round-trip tests passing. Map editor. Palettes fully solved. | One test stage made entirely with the new tools runs. |
+| D. New stages 1-3 | Three new stages with all gadgets and music. | Each beatable. Owner signs off on each theme. |
+| E. New stages 4-7 | Remaining stages including the final. | Full game beatable start to finish. |
+| F. Movies | Intro and final ending as STR, character tags, staff roll. | Movies play from the disc on hardware or RetroArch with sound in sync. |
+| G. Polish | Balance, best-score saves, hidden character unlock, rank screen. | Owner plays the full game and approves. |
+
+Each phase: commit and push, a SESSION_LOG entry, and an F() entry per fix.
+
+---
+
+## 12. Risks
+
+- **The STAGE overlay is game code.** Decoding gadgets and placement from MIPS takes time. Fallback:
+  rebuild by observation. That is slower to make exact, but always possible.
+- **psxavenc and STR on hardware.** If MDEC video gives trouble, use in-engine cutscenes.
+- **Memory.** The original fits a stage in 2 MB RAM plus 1 MB VRAM. New stages must keep to the same
+  page counts.
+- **Look drift.** New art is always checked next to original screenshots before it goes in.
+
+---
+
+## 13. Files
+
+- Game: `games_source/mr_domino_2_psx/` (code, `tools/export_assets.py`, CMake, `iso.xml`).
+- Rippers and writers: `ds/tools/psx_rip/` (`tmd.py`, `dmn.py`, `th4.py`, `vram.py`, `texview.py`,
+  `view.py`, `stage_top.py`, `export_art.py`, `export_sound.py`).
+- Mechanic reference: `games_source/domino_run_psx/` (run-and-lay loop, chain, trick pads).
+- Build: `PSN00BSDK_TC=/ PSN00BSDK_TARGET=mipsel-linux-gnu`, toolchain file
+  `.../PSn00bSDK/build/tree/lib/libpsn00b/cmake/sdk.cmake`, `cmake -G Ninja` then `ninja`. Needs
+  `build_assets_local/` from `tools/export_assets.py <extracted disc dir>` first.
+- On the RG DS Plus: copy `mr_domino_2.bin` + `mr_domino_2.cue` to `roms/PSX` and open the `.cue` with the
+  RetroArch PlayStation core. Never ship a bare PS-EXE.

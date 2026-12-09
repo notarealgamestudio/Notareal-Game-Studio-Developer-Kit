@@ -1,4 +1,4 @@
-/* MR. DOMINO 2 - fan sequel slice (owner's personal project, NOTAREAL Game Studio).
+/* NO ONE CAN STOP MR. DOMINO 2 - fan sequel (owner's personal project, NOTAREAL Game Studio).
  * PlayStation (PSn00bSDK).  Uses the original game's models/animation/textures ripped from the
  * owner's own disc by tools/export_assets.py (never committed).  World: 1 unit ~ 1 original unit,
  * Y up, 4096 = 1.0 / 360 deg.  Stage 1 floor + props, Mr. Domino with his real animation,
@@ -12,6 +12,7 @@
 #include <psxpad.h>
 #include <inline_c.h>
 #include "sintab.h"
+#include "tracks.h"
 
 #define SW 320
 #define SH 240
@@ -21,7 +22,7 @@
 static inline int SIN(int a) { return SINTAB[a & 4095]; }
 static inline int COS(int a) { return SINTAB[(a + 1024) & 4095]; }
 
-extern const uint8_t floor_bin[], props_bin[], chars_bin[], anim_1_bin[];
+extern const uint8_t floor_bin[], props_bin[], chars_bin[], anim_1_bin[], heights_bin[];
 extern const uint8_t s1_0_bin[], s1_1_bin[], s1_2_bin[], s1_y256_bin[], pal_bin[], char_tex_bin[];
 
 typedef struct { uint16_t nv, np; int16_t cx, cy, cz, r; } OHDR;
@@ -166,7 +167,7 @@ static void load_vram(void) {
     upload(dpal, CHAR_PAGE_X, 481, 16, 1);
 }
 
-/* ---------------------------------------------------------------- game state */
+/* ---------------------------------------------------------------- pad */
 static uint8_t pad_buff[2][34]; static uint16_t btn, btn_prev;
 static void read_pad(void) {
     PADTYPE *p = (PADTYPE *)pad_buff[0]; btn_prev = btn; btn = 0;
@@ -175,81 +176,185 @@ static void read_pad(void) {
 #define HELD(b) (btn & (b))
 #define PRESSED(b) ((btn & (b)) && !(btn_prev & (b)))
 
-#define ND 14
-typedef struct { int x, z, yaw, tilt, vel, state; } DOM;     /* state 0 standing, 1 falling, 2 down */
-static DOM dom[ND]; static int ndown, score;
-static int px, pz, pyaw, pmove, pclip, pframe, ptick;
-static int camyaw_t;
-#define DOM_OBJ 11
-#define DOMCLUT ((481 << 6) | (CHAR_PAGE_X / 16))
-static void reset(void) {
-    px = 560; pz = 2450; pyaw = 1024; pclip = 0; pframe = 0; score = 0; ndown = 0; camyaw_t = 3800;
-    for (int i = 0; i < ND; i++) { dom[i].x = 500 + 0; dom[i].z = 2150 - 0; dom[i].yaw = 0; dom[i].tilt = 0; dom[i].vel = 0; dom[i].state = 0; }
-    /* a gently curving line along the bottom of the ring track; each domino faces the next */
-    for (int i = 0; i < ND; i++) { dom[i].x = 700 + i * 60; dom[i].z = 2450; dom[i].yaw = 3072;   /* pip face (+z) toward the player; falls toward +x via negative tilt */ }
+/* ---------------------------------------------------------------- course + floor height */
+static void track_at(int s, int *x, int *z, int *a) {
+    while (s < 0) s += T1_LEN; while (s >= T1_LEN) s -= T1_LEN;
+    int i = s / TRACK_STEP, f = s % TRACK_STEP;
+    *x = T1_X[i] + (T1_X[i + 1] - T1_X[i]) * f / TRACK_STEP;
+    *z = T1_Z[i] + (T1_Z[i + 1] - T1_Z[i]) * f / TRACK_STEP;
+    int a0 = T1_A[i], a1 = T1_A[i + 1], da = ((a1 - a0 + 2048) & 4095) - 2048;
+    *a = (a0 + da * f / TRACK_STEP) & 4095;
 }
-static void update(void) {
-    int ax = 0, az = 0;
-    if (HELD(PAD_L1)) camyaw_t += 40; if (HELD(PAD_R1)) camyaw_t -= 40;
-    int s = SIN(camyaw_t), c = COS(camyaw_t);
-    int fx = c, fz = s, rx = s, rz = -c;              /* camera forward / right */
-    if (HELD(PAD_UP)) { ax += fx; az += fz; } if (HELD(PAD_DOWN)) { ax -= fx; az -= fz; }
-    if (HELD(PAD_RIGHT)) { ax += rx; az += rz; } if (HELD(PAD_LEFT)) { ax -= rx; az -= rz; }
-    pmove = (ax || az);
-    if (pmove) {
-        int sp = HELD(PAD_CIRCLE) ? 14 : 8;
-        int nx = px + ((ax * sp) >> 12) / (ax && az ? 1 : 1), nz = pz + ((az * sp) >> 12);
-        /* normalise roughly: diagonals use sum of two unit vectors */
-        int l = (ax && az) ? 5800 : 4096; nx = px + (ax * sp) / l; nz = pz + (az * sp) / l;
-        int blocked = 0;
-        for (int i = 0; i < ND; i++) if (dom[i].state == 0) { int dx = nx - dom[i].x, dz = nz - dom[i].z; if (dx * dx + dz * dz < 45 * 45) blocked = 1; }
-        if (!blocked) { px = nx; pz = nz; }
-        /* face the move direction: yaw so that model +z... model faces +Z at yaw 0 */
-        int target = 0; { int a = ax, b = az; /* atan2 via table search */
-            int best = 0, bd = -999999; for (int t = 0; t < 4096; t += 32) { int d = (SIN(t) * a + COS(t) * b) >> 12; if (d > bd) { bd = d; best = t; } } target = best; }
-        int diff = ((target - pyaw + 2048) & 4095) - 2048; pyaw = (pyaw + diff / 4) & 4095;
-        if (++ptick >= 3) { ptick = 0; pframe++; }
-    } else pframe = 0;
-    if (PRESSED(PAD_L2) && nclip) { pclip = (pclip + 1) % nclip; pframe = 0; }
-    /* push: X near the first domino starts the chain */
-    if (PRESSED(PAD_CROSS) && dom[0].state == 0) { int dx = px - dom[0].x, dz = pz - dom[0].z; if (dx * dx + dz * dz < 170 * 170) { dom[0].state = 1; dom[0].vel = 6; } }
-    for (int i = 0; i < ND; i++) if (dom[i].state == 1) {
-        dom[i].vel += 3; dom[i].tilt += dom[i].vel;
-        if (i + 1 < ND && dom[i + 1].state == 0 && dom[i].tilt > 250) { dom[i + 1].state = 1; dom[i + 1].vel = dom[i].vel / 2 + 4; score += 40; }
-        if (dom[i].tilt >= 980) { dom[i].tilt = 980; dom[i].state = 2; ndown++; if (i == ND - 1) score += 40; }
-    }
-    int cyaw = camyaw_t;
-    set_camera(px - ((COS(cyaw) * 650) >> 12), 520, pz - ((SIN(cyaw) * 650) >> 12), cyaw);
+static void track_pos(int s, int lat, int *x, int *z, int *a) {   /* lat > 0 = left of travel */
+    int tx, tz, ta; track_at(s, &tx, &tz, &ta);
+    *x = tx + ((SIN(ta) * lat) >> 12); *z = tz - ((COS(ta) * lat) >> 12); *a = ta;
+}
+static const int16_t *HG; static int HX0, HZ0, HC, HNX, HNZ;
+static int floor_y(int x, int z) {
+    int gx = (x - HX0) / HC, gz = (z - HZ0) / HC;
+    if (gx < 0 || gz < 0 || gx >= HNX || gz >= HNZ) return 0;
+    int h = HG[gz * HNX + gx]; return h < -1000 ? 0 : h;
 }
 
-static SVECTOR pose[128];
-static void draw_all(void) {
-    set_object(0, 0, 0, 0, 0);
-    int s = SIN(camyaw), c = COS(camyaw);
-    for (int i = 0; i < nfloor; i++) {
-        const OHDR *h = floorO[i].h;
-        int dx = h->cx - camx, dz = h->cz - camz;
-        int d = (dx * c + dz * s) >> 12, side = (dx * s - dz * c) >> 12; if (side < 0) side = -side;
-        if (d < -h->r || d > 3400 + h->r || side > d + d / 2 + h->r + 400) continue;
-        draw_obj(&floorO[i], 0, 14);
+/* ---------------------------------------------------------------- game state */
+#define SPACING 60
+#define MAXGAP (SPACING * 17 / 10)
+#define MAXD 400
+#define FALL_MAX 900
+#define FALL_NEXT 300
+#define LAT_MAX 380
+typedef struct { short s, lat, x, y, z, a, tilt, state, trick; } dom_t;   /* state 0 stand, 1 falling, 2 down */
+static dom_t dom[MAXD];
+static int ndom, chain_i, chain_on, chain_wait, supply;
+enum { ST_TITLE, ST_COUNT, ST_RUN, ST_FINALE, ST_RESULT, ST_FAIL };
+static int state, timer, frame_no, score, tricks, best, fail_reason;
+static int ps16, plat, pfin, pcaught, py, pyaw, pframe, ptick, laps;
+#define PS (ps16 >> 4)
+#define FINISH_S (T1_LEN - 200)
+static char msg[40]; static int msg_t;
+static void say(const char *s, int t) { strncpy(msg, s, 39); msg[39] = 0; msg_t = t; }
+
+/* gadgets: a trick pad on the course; a domino laid on it arms the gadget, the chain fires it */
+#define NGAD 4
+static const char *GNAME[NGAD] = {"DICE ROLL", "CHIP TOWER", "LUCKY DICE", "HIGH ROLLER"};
+typedef struct { int s, lat, prop, armed, dom_i, fired, t; } gad_t;
+static gad_t gad[NGAD] = {{1600, 200, 6}, {5200, -220, 30}, {9000, 180, 7}, {12800, -200, 8}};
+/* domino boxes: +30 dominoes */
+#define NBOX 7
+typedef struct { int s, lat, taken; } box_t;
+static box_t boxes[NBOX] = {{1200, 0}, {3200, -120}, {5400, 120}, {7400, 0}, {9600, -120}, {11800, 120}, {13600, 0}};
+
+static void reset_level(void) {
+    ndom = 0; chain_i = 0; chain_on = 0; chain_wait = 0; supply = 88;
+    ps16 = 300 << 4; plat = 0; pfin = 0; pcaught = 0; pframe = 0; laps = 0;
+    score = 0; tricks = 0; msg_t = 0; fail_reason = 0;
+    for (int g = 0; g < NGAD; g++) { gad[g].armed = 0; gad[g].dom_i = -1; gad[g].fired = 0; gad[g].t = 0; }
+    for (int i = 0; i < NBOX; i++) boxes[i].taken = 0;
+    int x, z, a; track_pos(PS, 0, &x, &z, &a); py = floor_y(x, z); pyaw = (1024 - a) & 4095;
+}
+static void place_domino(void) {
+    if (ndom >= MAXD || supply <= 0) return;
+    dom_t *d = &dom[ndom]; int x, z, a; track_pos(PS, plat, &x, &z, &a);
+    d->s = PS; d->lat = plat; d->x = x; d->z = z; d->y = floor_y(x, z); d->a = a; d->tilt = 0; d->state = 0; d->trick = -1;
+    for (int g = 0; g < NGAD; g++) if (!gad[g].armed && !gad[g].fired) {
+        int ds = PS - gad[g].s, dl = plat - gad[g].lat;
+        if (ds > -60 && ds < 60 && dl > -90 && dl < 90) { gad[g].armed = 1; gad[g].dom_i = ndom; d->trick = g; char b[40]; sprintf(b, "TRICK SET: %s", GNAME[g]); say(b, 70); }
     }
-    for (int i = 0; i < ND; i++) {
-        int dx = dom[i].x - camx, dz = dom[i].z - camz; int d = (dx * c + dz * s) >> 12;
-        if (d < -200 || d > 3400) continue;
-        set_object(dom[i].x, 0, dom[i].z, dom[i].yaw, -dom[i].tilt);
+    ndom++; supply--;
+}
+static void update_chain(void) {
+    if (!chain_on || chain_i >= ndom) return;
+    for (int i = chain_i; i < ndom && i <= chain_i + 3; i++) {
+        dom_t *e = &dom[i];
+        if (e->state == 1) { e->tilt += 40 + e->tilt / 14; if (e->tilt >= FALL_MAX) { e->tilt = FALL_MAX; e->state = 2; } }
+    }
+    dom_t *d = &dom[chain_i];
+    if (d->state == 0) {
+        d->state = 1; score += 10;
+        if (d->trick >= 0) { gad_t *g = &gad[d->trick]; g->fired = 1; g->t = 0; tricks++; score += 500; char b[40]; sprintf(b, "%s! +500", GNAME[d->trick]); say(b, 80); }
+    }
+    if (d->tilt >= FALL_NEXT) {
+        if (chain_i + 1 < ndom) {
+            dom_t *n = &dom[chain_i + 1]; int dx = n->x - d->x, dz = n->z - d->z;
+            if (dx * dx + dz * dz > MAXGAP * MAXGAP) { if (state == ST_RUN || state == ST_FINALE) { state = ST_FAIL; fail_reason = 2; timer = 0; } return; }
+            chain_i++;
+        } else if (state == ST_RUN) {
+            state = ST_FAIL; timer = 0; fail_reason = (PS - d->s < 2 * SPACING) ? 1 : (supply <= 0 ? 3 : 2);
+        } else if (state == ST_FINALE) {
+            state = ST_RESULT; timer = 0; score += 2000 + (tricks == NGAD ? 3000 : 0); if (score > best) best = score;
+            say("GOAL!", 120);
+        }
+    }
+}
+static void update_run(void) {
+    if (!pfin) {
+        int spd = HELD(PAD_CIRCLE) ? 300 : 220;           /* 16ths of a unit per frame */
+        ps16 += spd;
+        if (HELD(PAD_LEFT)) plat += 7; if (HELD(PAD_RIGHT)) plat -= 7;
+        if (plat > LAT_MAX) plat = LAT_MAX; if (plat < -LAT_MAX) plat = -LAT_MAX;
+        if (HELD(PAD_CROSS)) {
+            int last = ndom ? dom[ndom - 1].s : -9999;
+            if (PS - last >= SPACING) place_domino();
+            if (supply <= 0 && (frame_no & 31) == 0) say("OUT OF DOMINOES! GRAB A BOX", 40);
+        }
+        if (++ptick >= 3) { ptick = 0; pframe++; }
+        if (PS >= FINISH_S) {
+            pfin = 1; state = ST_FINALE; say("FINISH! WATCH THE CHAIN...", 120);
+            if (!chain_on) chain_on = 1;
+        }
+    }
+    for (int i = 0; i < NBOX; i++) if (!boxes[i].taken) {
+        int ds = PS - boxes[i].s, dl = plat - boxes[i].lat;
+        if (ds > -60 && ds < 60 && dl > -90 && dl < 90) { boxes[i].taken = 1; supply += 40; say("+40 DOMINOES", 60); }
+    }
+    if (!chain_on && ++chain_wait > 150 && ndom) { chain_on = 1; say("HERE COMES THE CHAIN!", 60); }
+    update_chain();
+    for (int g = 0; g < NGAD; g++) if (gad[g].fired) gad[g].t++;
+    int x, z, a; track_pos(PS, plat, &x, &z, &a);
+    int ty = floor_y(x, z); py += (ty - py) / 3;
+    int want = (1024 - a) & 4095,   /* back to the camera, smile forward */ diff = ((want - pyaw + 2048) & 4095) - 2048; pyaw = (pyaw + diff / 3) & 4095;
+}
+
+/* ---------------------------------------------------------------- drawing */
+#define DOM_OBJ 11
+#define DOMCLUT ((481 << 6) | (CHAR_PAGE_X / 16))
+#define VIEWD 3400
+static SVECTOR pose[128];
+static int visible(int x, int z, int r) {
+    int s = SIN(camyaw), c = COS(camyaw), dx = x - camx, dz = z - camz;
+    int d = (dx * c + dz * s) >> 12, side = (dx * s - dz * c) >> 12; if (side < 0) side = -side;
+    return !(d < -r || d > VIEWD + r || side > d + d / 2 + r + 300);
+}
+static void draw_world(void) {
+    set_object(0, 0, 0, 0, 0);
+    for (int i = 0; i < nfloor; i++) { const OHDR *h = floorO[i].h; if (visible(h->cx, h->cz, h->r)) draw_obj(&floorO[i], 0, 14); }
+    /* dominoes: pip face toward the runner, fall the way he ran */
+    for (int i = 0; i < ndom; i++) {
+        dom_t *d = &dom[i]; if (!visible(d->x, d->z, 120)) continue;
+        set_object(d->x, d->y, d->z, (3072 - d->a) & 4095, -d->tilt);
+        clut_ov = DOMCLUT; draw_obj(&propO[DOM_OBJ], 0, 0); clut_ov = -1;
+    }
+    /* trick pads (flat chevron tile prop) and gadget props */
+    for (int g = 0; g < NGAD; g++) {
+        int x, z, a; track_pos(gad[g].s, gad[g].lat, &x, &z, &a); if (!visible(x, z, 200)) continue;
+        int y = floor_y(x, z);
+        set_object(x, y + 2, z, (1024 - a) & 4095, 0); draw_obj(&propO[5], 0, 4);
+        int hop = 0, spin = 0;
+        if (gad[g].fired && gad[g].t < 60) { hop = (SIN(gad[g].t * 34) * 160) >> 12; if (hop < 0) hop = -hop; spin = gad[g].t * 90; }
+        int gx, gz, ga; track_pos(gad[g].s + 40, gad[g].lat + (gad[g].lat > 0 ? 220 : -220), &gx, &gz, &ga);
+        set_object(gx, floor_y(gx, gz) + 50 + hop, gz, spin, spin / 2); draw_obj(&propO[gad[g].prop], 0, 0);
+    }
+    for (int i = 0; i < NBOX; i++) if (!boxes[i].taken) {
+        int x, z, a; track_pos(boxes[i].s, boxes[i].lat, &x, &z, &a); if (!visible(x, z, 120)) continue;
+        set_object(x, floor_y(x, z) + 20 + ((SIN(frame_no * 40) * 12) >> 12), z, frame_no * 30, 1024);
         clut_ov = DOMCLUT; draw_obj(&propO[DOM_OBJ], 0, 0); clut_ov = -1;
     }
     /* Mr. Domino */
     if (nclip) {
-        int n = clipn[pclip], nv = clipnv[pclip], f = pframe % n;
-        const int16_t *d = (const int16_t *)(clipf[pclip] + f * nv * 6);
-        const SVECTOR *b = charO[0].v;
+        int c = pfin || state == ST_RESULT ? 6 : 1; if (c >= nclip) c = 0;
+        int n = clipn[c], nv = clipnv[c], f = (state == ST_RUN || state == ST_COUNT) ? pframe % n : 0;
+        const int16_t *d = (const int16_t *)(clipf[c] + f * nv * 6); const SVECTOR *b = charO[0].v;
         for (int i = 0; i < nv && i < 128; i++) { pose[i].vx = b[i].vx + d[i * 3]; pose[i].vy = b[i].vy + d[i * 3 + 1]; pose[i].vz = b[i].vz + d[i * 3 + 2]; pose[i].pad = 0; }
-        set_object(px, 0, pz, pyaw, 0);
+        int x, z, a; track_pos(PS, plat, &x, &z, &a);
+        set_object(x, py, z, pyaw, state == ST_FAIL && fail_reason == 1 ? 900 : 0);
         tsb_ov = (CHAR_PAGE_X / 64); clut_ov = (480 << 6) | (CHAR_PAGE_X / 16);
         draw_obj(&charO[0], pose, -30);
         tsb_ov = -1; clut_ov = -1;
     }
+}
+static void hud(void) {
+    static const char *FAIL[4] = {"", "THE CHAIN CAUGHT YOU!", "THE CHAIN BROKE!", "OUT OF DOMINOES!"};
+    FntPrint(-1, "POINTS %6d          DOMINOES %3d\n", score, supply);
+    if (state == ST_TITLE) {
+        FntPrint(-1, "\n\n\n\n     NO ONE CAN STOP MR. DOMINO 2\n\n            PHAT TONY'S CASINO\n\n");
+        if (frame_no & 32) FntPrint(-1, "             PRESS START\n");
+        FntPrint(-1, "\n\n  HOLD X LAY   L/R STEER   O DASH\n");
+        if (best) FntPrint(-1, "\n             BEST %d\n", best);
+    } else if (state == ST_COUNT) FntPrint(-1, "\n\n\n\n\n\n                  %d\n", 3 - timer / 60);
+    else if (state == ST_RESULT) FntPrint(-1, "\n\n\n\n\n        STAGE CLEAR!  TRICKS %d/%d\n\n          FINAL POINTS %d\n\n           PRESS START\n", tricks, NGAD, score);
+    else if (state == ST_FAIL) FntPrint(-1, "\n\n\n\n\n       %s\n\n           PRESS START\n", FAIL[fail_reason]);
+    if (msg_t > 0 && state != ST_TITLE) FntPrint(-1, "\n\n%s\n", msg);
+    if (state == ST_RUN && !ndom && (frame_no & 32)) FntPrint(-1, "\n  HOLD X TO LAY DOMINOES!\n");
 }
 
 int main(int argc, const char **argv) {
@@ -260,20 +365,31 @@ int main(int argc, const char **argv) {
     gte_SetGeomScreen(300);
     InitPAD(pad_buff[0], 34, pad_buff[1], 34); StartPAD(); ChangeClearPAD(0);
     load_vram();
-    FntLoad(960, 0); FntOpen(8, 8, SW - 16, SH - 16, 0, 400);
+    FntLoad(960, 0); FntOpen(8, 8, SW - 16, SH - 16, 0, 600);
     load_model(floor_bin, floorO, &nfloor); load_model(props_bin, propO, &nprop); load_model(chars_bin, charO, &nchar);
     load_anim(anim_1_bin);
-    reset();
-    int frame = 0;
+    { const int16_t *h = (const int16_t *)heights_bin; HX0 = h[0]; HZ0 = h[1]; HC = h[2]; HNX = h[3]; HNZ = h[4]; HG = h + 5; }
+    reset_level(); state = ST_TITLE;
+    int orbit = 0;
     while (1) {
-        frame++; read_pad();
-        if (PRESSED(PAD_START)) reset();
-        update();
-        draw_all();
-        FntPrint(-1, "MR. DOMINO 2   POINTS %d   DOWN %d/%d\n", score, ndown, ND);
-        if (!(ndown) && (frame & 32)) FntPrint(-1, "\nWALK TO THE FIRST DOMINO AND PRESS X\n");
-        if (ndown == ND) FntPrint(-1, "\nSTAGE CLEAR!  PRESS START\n");
-        FntPrint(-1, "\nMOVE D-PAD  RUN O  CAM L1/R1  ANIM L2 (%d)\n", pclip);
+        frame_no++; read_pad(); timer++; if (msg_t > 0) msg_t--;
+        switch (state) {
+        case ST_TITLE: orbit += 8; if (PRESSED(PAD_START) || PRESSED(PAD_CROSS)) { reset_level(); state = ST_COUNT; timer = 0; } break;
+        case ST_COUNT: if (timer >= 180) { state = ST_RUN; timer = 0; } break;
+        case ST_RUN: case ST_FINALE: update_run(); break;
+        case ST_RESULT: case ST_FAIL: update_chain(); if (timer > 60 && PRESSED(PAD_START)) { state = ST_TITLE; timer = 0; reset_level(); } break;
+        }
+        int x, z, a; track_pos(PS, plat, &x, &z, &a);
+        if (state == ST_TITLE) set_camera(x - ((COS(orbit) * 700) >> 12), py + 520, z - ((SIN(orbit) * 700) >> 12), orbit);
+        else {
+            int fs = PS;
+            if ((state == ST_FINALE || state == ST_RESULT) && chain_i < ndom) fs = dom[chain_i].s;
+            int cx, cz, ca; track_pos(fs - 700, plat * 6 / 10, &cx, &cz, &ca);
+            int hx, hz, ha; track_at(fs - 100, &hx, &hz, &ha);
+            set_camera(cx, floor_y(cx, cz) + 560, cz, ha);
+        }
+        draw_world();
+        hud();
         FntFlush(-1);
         flip();
     }

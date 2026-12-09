@@ -301,5 +301,13 @@ must be repeated after a machine reset; the steps are written down so nobody has
   `scikit-learn`, `Pillow` and a static `ffmpeg` (`imageio-ffmpeg` needs no root). Full steps and a one-command
   builder: `snes/README.md` and `snes/tools/build_rom.sh`. Verified 2026-12-09 by rebuilding Super Moonlight Holler
   v3.1 (`supermoonlight.sfc`, 2,097,152 bytes) and booting it in the snes9x core.
-- **DS (BlocksDS).** Still not installed here; DS engine-code changes cannot be rebuilt into a working `.nds`.
+- **DS (BlocksDS).** Installed without root on 2026-12-09 through the Wonderful Toolchain, which carries the ARM gcc
+  (16.2.0) and libnds: download `https://wonderful.asie.pl/bootstrap/wf-bootstrap-x86_64.tar.gz`, unpack it anywhere
+  (`/tmp/bd/wonderful`), put `$WONDERFUL_TOOLCHAIN/bin` on `PATH`, run `wf-config repo enable blocksds`,
+  `wf-pacman -S blocksds-toolchain`, then build with
+  `BLOCKSDS=$WONDERFUL_TOOLCHAIN/thirdparty/blocksds/core BLOCKSDSEXT=$WONDERFUL_TOOLCHAIN/thirdparty/blocksds/external`
+  and the ARM bin on `PATH` (`cd ds/engine/maker2d && make`). Verified 2026-12-09: `nr_maker2d.nds`, 506,236 bytes.
+  A raw xPack ARM toolchain does **not** work (no `uchar.h`, no `FDEV_SETUP_STREAM`).
+  **The DS cannot be emulated here:** the DeSmuME libretro core needs `libGL.so.1`, which is not installed, and the
+  python DeSmuME bindings are not on PyPI. A rebuilt `.nds` can be checked with `NRVerify.rom` but not played.
 - **Game Boy / GBC / GBA (GBDK-2020, devkitARM).** Not installed here.

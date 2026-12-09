@@ -31,9 +31,10 @@ These rules come from the owner and stay in force for every session.
   that were run and, just as plainly, anything that was not verified.
 - Still stop before destructive or hard-to-undo actions the owner has not asked for: deleting files or data,
   deploying/publishing a site, credentials or payments, force-pushes, or discarding someone else's uncommitted work.
-- Console engines are C and their ROMs are prebuilt. This machine has no BlocksDS / ARM toolchain, so DS engine-code
-  changes cannot be rebuilt into working `.nds` files here; data-only changes (sections the engine already reads) can ship.
-  Say which kind a change is instead of implying a ROM was rebuilt.
+- Console engines are C and their ROMs are prebuilt. A DS ROM **can** be rebuilt here: install BlocksDS without root as
+  `docs/EMULATORS.md` ("Toolchains for rebuilding console ROMs") describes, then `make` in the engine folder. But no DS
+  emulator runs here (the core needs `libGL.so.1`), so a rebuilt `.nds` is unplayed: `NRVerify.rom` only checks the file,
+  never the game. Say plainly that the ROM was built but not run.
 - N64 and SNES **can** be rebuilt here: install libdragon and PVSnesLib as `docs/EMULATORS.md` ("Toolchains for rebuilding
   console ROMs") and `snes/README.md` describe, then build and boot the ROM in the harness. A rebuild that was never
   booted is not verified; say which emulator showed what.

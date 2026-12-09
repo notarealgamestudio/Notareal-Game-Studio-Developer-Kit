@@ -170,8 +170,32 @@ static void plat_draw(int attract)
                 Q(a + 0.2f - w / 2, y + 0.25f, a + 0.2f + w / 2, y + 0.75f, 0.05f, 255, 220, 40);
             } else if (c == 'F') {
                 float a = x - pcam;
-                Q(a + 0.45f, y, a + 0.55f, y + 1, 0.05f, 230, 230, 230);
-                if (y == 7) Q(a + 0.55f, y + 0.3f, a + 1.5f, y + 1, 0.05f, 220, 40, 40);
+                if (y == 2) {                                          // Pirouetta: a cappuccino-cup ballerina, waiting at the level end
+                    Q(a + 0.05f, y + 0.00f, a + 0.14f, y + 0.34f, 0.05f, 246, 158, 190);   // front leg, pink tights
+                    Q(a - 0.13f, y + 0.00f, a - 0.04f, y + 0.30f, 0.05f, 246, 158, 190);   // back leg
+                    Q(a + 0.14f, y + 0.06f, a + 0.34f, y + 0.13f, 0.05f, 250, 196, 216);   // pointed toe, out to the side
+                    Q(a - 0.30f, y + 0.34f, a + 0.30f, y + 0.46f, 0.06f, 242, 130, 176);   // tutu, lower frill
+                    Q(a - 0.24f, y + 0.44f, a + 0.24f, y + 0.52f, 0.07f, 250, 170, 202);   // tutu, middle frill
+                    Q(a - 0.19f, y + 0.50f, a + 0.19f, y + 0.56f, 0.08f, 252, 196, 220);   // tutu, top frill
+                    Q(a - 0.12f, y + 0.54f, a + 0.12f, y + 0.82f, 0.09f, 238, 124, 172);   // leotard
+                    Q(a - 0.44f, y + 0.78f, a - 0.12f, y + 0.85f, 0.09f, 248, 222, 206);   // arm across
+                    Q(a + 0.12f, y + 0.82f, a + 0.44f, y + 0.89f, 0.09f, 248, 222, 206);   // arm out
+                    Q(a - 0.21f, y + 0.80f, a + 0.21f, y + 1.26f, 0.10f, 246, 232, 214);   // cup head
+                    Q(a + 0.15f, y + 0.82f, a + 0.21f, y + 1.24f, 0.105f, 216, 198, 180);  // cup shading
+                    Q(a + 0.21f, y + 0.92f, a + 0.33f, y + 1.14f, 0.10f, 246, 232, 214);   // cup handle
+                    Q(a - 0.21f, y + 1.24f, a + 0.21f, y + 1.36f, 0.11f, 176, 112, 62);    // coffee
+                    Q(a - 0.21f, y + 1.34f, a + 0.21f, y + 1.40f, 0.12f, 238, 212, 176);   // foam
+                    Q(a - 0.08f, y + 1.40f, a + 0.08f, y + 1.45f, 0.12f, 250, 232, 200);   // latte swirl
+                    Q(a - 0.15f, y + 1.00f, a - 0.02f, y + 1.16f, 0.13f, 255, 255, 255);   // left eye white
+                    Q(a + 0.02f, y + 1.00f, a + 0.15f, y + 1.16f, 0.13f, 255, 255, 255);   // right eye white
+                    Q(a - 0.12f, y + 1.03f, a - 0.04f, y + 1.14f, 0.135f, 40, 26, 16);     // left pupil
+                    Q(a + 0.04f, y + 1.03f, a + 0.12f, y + 1.14f, 0.135f, 40, 26, 16);     // right pupil
+                    Q(a - 0.09f, y + 0.88f, a + 0.09f, y + 0.91f, 0.13f, 150, 60, 80);     // smile
+                    Q(a - 0.19f, y + 0.94f, a - 0.12f, y + 0.98f, 0.13f, 242, 150, 172);   // blush
+                    Q(a + 0.12f, y + 0.94f, a + 0.19f, y + 0.98f, 0.13f, 242, 150, 172);   // blush
+                    Q(a - 0.10f, y + 1.45f, a + 0.10f, y + 1.50f, 0.14f, 240, 200, 70);    // tiara band
+                    Q(a - 0.03f, y + 1.50f, a + 0.03f, y + 1.56f, 0.14f, 250, 220, 110);   // tiara point
+                }
             }
         }
     }
@@ -202,23 +226,28 @@ static void plat_draw(int attract)
     }
     if (!attract && (!pif || (frame & 2))) {
         float a = ppx - pcam, y = ppy, f = pface, step = pground && fabsf(pvx) > 0.02f ? sinf(frame * 0.5f) * 0.08f : 0;
-        if (shooter) {                                            // Triple T: a carved log, bark body, cut-wood face, leaf sprig, chisel
-            Q(a - 0.26f, y + step, a - 0.04f, y + 0.12f + step, 0.20f, 92, 58, 32);       // front foot: cut log end
-            Q(a + 0.04f, y + step, a + 0.26f, y + 0.12f + step, 0.20f, 92, 58, 32);       // back foot
-            Q(a - 0.27f, y + 0.10f + step, a + 0.27f, y + 0.64f, 0.21f, 116, 74, 42);     // bark trunk
-            Q(a - 0.27f, y + 0.10f + step, a - 0.18f, y + 0.64f, 0.215f, 88, 54, 30);     // bark shadow, left
-            Q(a + 0.18f, y + 0.10f + step, a + 0.27f, y + 0.64f, 0.215f, 88, 54, 30);     // bark shadow, right
-            Q(a - 0.19f, y + 0.28f + step, a + 0.19f, y + 0.62f, 0.22f, 210, 166, 106);   // cut face
-            Q(a - 0.19f, y + 0.40f + step, a + 0.19f, y + 0.43f + step, 0.225f, 170, 122, 68);  // grain ring
-            Q(a - 0.19f, y + 0.50f + step, a + 0.19f, y + 0.525f + step, 0.225f, 170, 122, 68); // grain ring
-            Q(a - 0.12f, y + 0.47f + step, a - 0.05f, y + 0.535f + step, 0.23f, 40, 26, 14);   // left eye
-            Q(a + 0.05f, y + 0.47f + step, a + 0.12f, y + 0.535f + step, 0.23f, 40, 26, 14);   // right eye
-            Q(a - 0.05f, y + 0.33f + step, a + 0.05f, y + 0.365f + step, 0.23f, 70, 44, 24);   // mouth
-            Q(a + f * 0.30f, y + 0.34f + step, a + f * 0.44f, y + 0.44f + step, 0.22f, 104, 66, 38); // arm
-            Q(a + f * 0.42f, y + 0.44f + step, a + f * 0.58f, y + 0.50f + step, 0.24f, 150, 104, 60); // chisel handle
-            Q(a + f * 0.56f, y + 0.45f + step, a + f * 0.70f, y + 0.50f + step, 0.25f, 206, 212, 220); // blade
-            Q(a + f * 0.02f, y + 0.64f + step, a + f * 0.10f, y + 0.74f + step, 0.22f, 72, 132, 58);   // sprig stem
-            Q(a + f * 0.06f, y + 0.70f + step, a + f * 0.26f, y + 0.80f + step, 0.23f, 88, 162, 66);   // leaf
+        if (shooter) {                                            // Triple T: an upright log with a carved face, twig arms and legs, and a wooden rifle
+            Q(a - 0.14f, y + step, a - 0.03f, y + 0.05f + step, 0.20f, 158, 102, 52);      // left foot
+            Q(a + 0.03f, y + step, a + 0.14f, y + 0.05f + step, 0.20f, 158, 102, 52);      // right foot
+            Q(a - 0.10f, y + 0.04f + step, a - 0.02f, y + 0.30f + step, 0.21f, 176, 118, 62); // left leg
+            Q(a + 0.02f, y + 0.04f + step, a + 0.10f, y + 0.30f + step, 0.21f, 176, 118, 62); // right leg
+            Q(a - 0.19f, y + 0.28f + step, a + 0.19f, y + 1.04f + step, 0.22f, 176, 118, 62); // log body
+            Q(a - 0.12f, y + 0.30f + step, a - 0.09f, y + 1.02f + step, 0.225f, 148, 94, 46); // grain, left
+            Q(a + 0.07f, y + 0.30f + step, a + 0.10f, y + 1.02f + step, 0.225f, 148, 94, 46); // grain, right
+            Q(a - 0.19f, y + 1.02f + step, a + 0.19f, y + 1.08f + step, 0.22f, 190, 132, 70);  // rounded top
+            Q(a - 0.14f, y + 1.08f + step, a + 0.14f, y + 1.13f + step, 0.225f, 200, 142, 78); // rounded top
+            Q(a - 0.13f, y + 0.84f + step, a - 0.02f, y + 0.96f + step, 0.23f, 250, 246, 238); // left eye white
+            Q(a + 0.02f, y + 0.84f + step, a + 0.13f, y + 0.96f + step, 0.23f, 250, 246, 238); // right eye white
+            Q(a - 0.10f, y + 0.86f + step, a - 0.04f, y + 0.94f + step, 0.235f, 30, 20, 12);  // left pupil
+            Q(a + 0.04f, y + 0.86f + step, a + 0.10f, y + 0.94f + step, 0.235f, 30, 20, 12);  // right pupil
+            Q(a - 0.13f, y + 0.98f + step, a - 0.02f, y + 1.00f + step, 0.235f, 110, 68, 32); // left brow
+            Q(a + 0.02f, y + 0.98f + step, a + 0.13f, y + 1.00f + step, 0.235f, 110, 68, 32); // right brow
+            Q(a - 0.06f, y + 0.72f + step, a + 0.06f, y + 0.75f + step, 0.23f, 100, 56, 26);  // smile
+            Q(a - 0.27f, y + 0.68f + step, a - 0.19f, y + 0.86f + step, 0.22f, 176, 118, 62); // left arm
+            Q(a + 0.19f, y + 0.64f + step, a + 0.30f, y + 0.78f + step, 0.24f, 176, 118, 62); // right arm, forward
+            Q(a + f * 0.10f, y + 0.66f + step, a + f * 0.26f, y + 0.74f + step, 0.245f, 128, 78, 36); // rifle stock
+            Q(a + f * 0.24f, y + 0.68f + step, a + f * 0.66f, y + 0.74f + step, 0.25f, 196, 148, 92);  // rifle barrel
+            Q(a + f * 0.64f, y + 0.68f + step, a + f * 0.70f, y + 0.74f + step, 0.255f, 70, 46, 24);  // muzzle
         } else {                                                  // Viper: green coil, yellow belly, cap
             Q(a - 0.32f, y + step, a + 0.32f, y + 0.8f, 0.2f, 60, 170, 70);
             Q(a - 0.18f, y + step, a + 0.18f, y + 0.45f, 0.21f, 240, 220, 110);

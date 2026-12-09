@@ -153,3 +153,18 @@ preview shows the new marquee and log sprite. Source also updated in `ds/icw_sou
 download and the updated ROM zip carry the new ROM and the changed pack sources.
 Not verified: no DS emulator here, so the game was not booted and the hero, the arcade menu and the attract screens
 were not seen running; the hero image I checked is a mock drawn from the same quad coordinates, not a frame of the ROM.
+## 2026-12-09 (late, 3) — Freebuff — ICW: the princess is a cappuccino ballerina, the log hero gets the sheet's look
+Owner put the two reference sheets on main ("Wooden Log Hero Animation Sheet.png" and
+"5e8191b7-b8f4-4c24-955f-b1423ed0dc44.png", a cappuccino-cup ballerina) and said the result may be close, not exact.
+Arcade hero (`plat_draw`, shooter branch): redrawn from the sheet - a tall upright log with a slightly narrowed
+rounded top, two grain strips, big white eyes with dark pupils and brows, a wide smile, twig arms and legs with feet,
+and a wooden rifle (stock, barrel, muzzle) held forward with B firing wood chips.
+Princess (`'F'` goal tile): the flag pole is gone. Pirouetta now stands at the level end as a cappuccino-cup ballerina:
+cream cup head with a shaded side and a handle, coffee and foam rim with a latte swirl, big eyes, blush and a smile,
+pink leotard, three tutu frills, pink tights with a pointed toe out to the side, two pale arms and a small gold tiara.
+Only the y == 2 tile draws her, so she stands on the ground instead of stacking up the pole.
+Built with BlocksDS from the pack tree: icw.nds 1,848,708 B, links clean. Checked: no "CANNOLINO" text remains, three
+"TRIPLE T" strings, and the ROM carries the new title. Both mock-ups (hero, princess) were drawn from the same quad
+coordinates as the C and looked right. Source mirrored in `ds/icw_source/arcade.c`, pack source and ROM updated, plus
+the release pack, quick download and the updated ROM zip.
+Not verified: no DS emulator here, so the sprites were not seen in the game, and the game was not booted.

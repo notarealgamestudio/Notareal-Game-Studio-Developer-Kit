@@ -183,6 +183,13 @@ static void wpos(const Track *T, float s, float d, float *x, float *y, float *z)
 static TV tvw(const Track *T, float s, float d, float up, float u, float v) { TV t; wpos(T, s, d, &t.x, &t.y, &t.z); t.y += up; t.u = u; t.v = v; return t; }
 
 #include "glow.h"
+#ifdef CR_RDP   /* the hardware path has no CPU glow pass yet */
+static int SUN_X, SUN_Y, SUN_VIS;
+static inline void glow_world(V3 p, float radius_m, u16 col, int strength, float squash) { (void)p; (void)radius_m; (void)col; (void)strength; (void)squash; }
+static inline void glow_under(V3 c, float w, u16 paint, int nitro) { (void)c; (void)w; (void)paint; (void)nitro; }
+static void sun_post(const Race *R) { (void)R; }
+static void spark_fx(const Race *R) { (void)R; }
+#endif
 /* ---------- sky ---------- */
 #ifndef CR_RDP
 static void draw_sky(float yaw, int hor) {
@@ -500,7 +507,7 @@ static void render_scene(const Race *R, int cammode, float dt) {
     PROF_BEGIN(); sun_post(R); weather_fx(R); spark_fx(R); PROF_END(4);
 }
 
-#ifndef CR_FULLRES
+#if !defined(CR_FULLRES) && !defined(CR_RDP)
 #define CR_HALF 1
 #endif
 static void render_frame(const Race *R, int cammode, float dt) {

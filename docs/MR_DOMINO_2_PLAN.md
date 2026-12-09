@@ -158,13 +158,15 @@ Original reference: `OPENING.STR`, 44.5 s, 320x240, MDEC with XA stereo audio. W
 
 ## 6. New maps
 
-Six new stages plus a final stage, each **one ordinary place at giant scale**, the same idea as the
-original's casino, snack shop, house, outdoors, amusement park and city street. Themes below are
-**proposals for the owner to pick from or replace**:
+Six new stages plus a final stage, each **one ordinary place at giant scale**, the same idea as the original but
+nowhere the original already went. The *first* game's six stages are the casino ("Phat Tony's Casino"), snack shop,
+house, outdoors, amusement park and city street, so none of those places is a sequel stage: the owner corrected that
+on 2026-12-09, because a sequel stage list that repeats them is the first game with a "2" on the box. The themes
+below are **proposals for the owner to pick from or replace**:
 
 | # | Proposed theme | Gadget ideas (trick-pad payoffs) |
 |---|---|---|
-| 1 | Phat Tony's Casino: the high-roller floor (a nod back to Stage 1) | slot machine reels, craps dice tumble, chip-tower collapse |
+| 1 | **Owner to pick** — this slot has no theme yet; the earlier "high-roller room" idea was the first game's casino under another name, and the stage names come from the owner | - |
 | 2 | Toy store | wind-up robots march, train set loop, building-block tower |
 | 3 | Diner kitchen | toaster pops, stacked plates wobble, ketchup bottle squirt |
 | 4 | Video arcade | pinball flippers, claw machine grab, light-up dance pads |
@@ -215,7 +217,7 @@ ending is the final-stage video below, with a short character-specific tag at th
 1. The last chain in the domino factory reaches the "mother domino". It tips, and the camera follows a
    chain that runs out of the factory.
 2. The chain races back through every new stage in reverse order (one-second shots).
-3. It ends back at Phat Tony's Casino where it all began, toppling the last domino on the roulette wheel.
+3. It ends on the final stage, toppling the last domino on the roulette wheel. The place is the sequel's own: **not** the first game's casino (owner, 2026-12-09).
 4. All 5 characters cheer together. Then the character-specific tag (about 5 s) for whoever was played.
 5. Fade into the staff roll in the original STAFF style.
 

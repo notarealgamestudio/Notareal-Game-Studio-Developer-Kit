@@ -4,6 +4,12 @@ Every Claude or Freebuff session adds one entry at the top, in the format in `do
 
 ## 2026-12-09 (later still) — Freebuff — WP-9.1 Mr. Domino 2: the PlayStation tools, and the console build
 Commit: this commit on main
+**Owner correction, same day:** "Phat Tony's Casino" is the first game's Stage 1, not a sequel stage. The title
+screen printed it because plan §6's stage table listed it as stage 1; that table was really describing the first
+game's six places. The line is gone from the title screen (frame: `shots/domino2/psx_title.png`, title only), the
+plan now says plainly that none of the first game's six places is a sequel stage, and stage 1's theme is left for
+the owner to pick rather than invented here.
+
 Files inspected: `games_source/mr_domino_2_psx/{CMakeLists.txt,iso.xml,system.cnf,src/main.c}`, `ds/tools/emurun.py`, `ds/tools/emusetup.py`, `docs/EMULATORS.md`, PSn00bSDK 0.24's `lib/libpsn00b/cmake/*.cmake` and `share/psn00bsdk/examples/beginner/hello`.
 Files changed: new `games_source/mr_domino_2_psx/tools/stub_assets.py`, `CMakeLists.txt` (incbin anim_1..anim_5), `src/main.c` (HUD through FntSort, buffer/layout matching PSn00bSDK's own example), `README.md`, `docs/EMULATORS.md`, `ds/kit/nrknowledge.js` (2 entries), plan files.
 Done: **installed PSn00bSDK 0.24** (the 79 MB prebuilt Linux zip: mips toolchain, libraries and mkpsxiso) into `/tmp/psx`, and `cmake` + `ninja` from pip, so a PlayStation build is possible here now. The engine **compiles for the real console** (`mipsel-none-elf-gcc ... -ffreestanding`, only indentation warnings). The **disc image builds**: `python3 tools/stub_assets.py` writes stand-in assets in the exporter's formats, `cmake --build build` links `mrdom2.elf`/`mrdom2.exe` and mkpsxiso writes `build/mr_domino_2.bin` + `.cue` (2,991,744 bytes).

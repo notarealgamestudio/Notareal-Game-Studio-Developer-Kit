@@ -72,7 +72,7 @@ int main(int argc, char **argv) {
     step(0, 10);
     chk(state == ST_TITLE, "the game boots to the title screen");
     chk(hud_has("NO ONE CAN STOP") && hud_has("MR. DOMINO 2"), "the title screen names the game");
-    chk(hud_has("PHAT TONY'S CASINO"), "the title screen names stage 1");
+    chk(!hud_has("CASINO"), "the title screen does not borrow the first game's stage name");
     chk(hud_has("X LAY") && hud_has("L/R STEER") && hud_has("O DASH"), "the title screen shows the controls");
     chk(nchar == 5, "all five characters load from the character file");
     chk(host_ot_prims > 0, "the renderer emits primitives on the host");

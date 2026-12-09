@@ -409,7 +409,6 @@ static void hud(void) {
     if (state == ST_TITLE) {
         hud_mid(56, "NO ONE CAN STOP");
         hud_mid(80, "MR. DOMINO 2");
-        hud_mid(104, "PHAT TONY'S CASINO");
         if (frame_no & 32) hud_mid(128, "PRESS START");
         hud_mid(152, "X LAY  L/R STEER");
         hud_mid(176, "O DASH");

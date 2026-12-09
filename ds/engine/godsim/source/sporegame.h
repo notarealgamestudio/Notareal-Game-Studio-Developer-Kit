@@ -162,6 +162,41 @@ static void spore_props(int theme, int seed)
     }
 }
 
+
+/* backdrop layers behind the props: sun/moon, clouds or stars, far hills or a skyline, ground texture, so no stage is a flat band */
+static void spore_backdrop(int theme, int seed)
+{
+    unsigned s = (unsigned)seed * 2246822519u + 99u;
+    int i, x, h;
+    if (theme == 3)
+    {
+        for (i = 0; i < 46; i++) { x = (int)((s = s * 1664525u + 1013904223u) >> 24); h = (int)((s = s * 1664525u + 1013904223u) >> 24) * 112 / 255; px(x, 22 + h, i % 5 == 0 ? C_WHITE : RGB(18, 20, 26)); }
+        disc(196, 52, 22, RGB(7, 9, 20)); disc(190, 47, 18, RGB(10, 13, 26)); ring(196, 52, 26, RGB(14, 18, 30)); rect(166, 51, 60, 1, RGB(13, 16, 28));
+        disc(44, 40, 6, RGB(20, 12, 8));
+    }
+    else
+    {
+        int sunx = 40 + (seed & 127) + (theme == 2 ? 20 : 0);
+        disc(sunx, 44, 13, theme == 0 ? RGB(14, 22, 20) : theme == 1 ? RGB(31, 24, 8) : RGB(26, 24, 18));
+        disc(sunx, 44, 9, theme == 0 ? RGB(18, 28, 26) : theme == 1 ? RGB(31, 29, 14) : RGB(30, 28, 22));
+        for (i = 0; i < 3; i++) { x = 10 + (int)((s = s * 1664525u + 1013904223u) >> 24) * 200 / 255; h = 26 + i * 17;
+            rect(x, h, 34, 4, mix(sp_col(SPORE_THEMES[theme].skyB), C_WHITE, 1, 3)); rect(x + 6, h - 3, 20, 4, mix(sp_col(SPORE_THEMES[theme].skyB), C_WHITE, 1, 3)); }
+    }
+    if (theme == 2)
+    {
+        for (x = 0; x < 256; x += 14) { h = 22 + (int)((s = s * 1664525u + 1013904223u) >> 24) % 46; rect(x, 120 - h, 13, h, RGB(3, 5, 9));
+            for (i = 0; i < h / 7; i++) { if ((s = s * 1664525u + 1013904223u) >> 29 > 2) rect(x + 2 + (i & 1) * 5, 124 - h + i * 7, 3, 3, RGB(28, 25, 8)); } }
+    }
+    else
+    {
+        for (x = 0; x < 256; x += 2) { h = 14 + (int)(8.0 * ((x * 37 + seed) % 29) / 29.0) + (x % 90 < 45 ? x % 45 / 4 : (90 - x % 90) / 4); if (theme == 3) h = h / 2;
+            rect(x, 120 - h, 2, h, mix(sp_col(SPORE_THEMES[theme].skyB), sp_col(SPORE_THEMES[theme].ground), 2, 3)); }
+    }
+    for (i = 0; i < 60; i++) { x = (int)((s = s * 1664525u + 1013904223u) >> 24); h = 124 + (int)((s = s * 1664525u + 1013904223u) >> 24) % 66;
+        rect(x, h, 1 + i % 3, 1, mix(sp_col(SPORE_THEMES[theme].ground2), C_WHITE, 1, 5)); }
+    rect(0, 120, 256, 1, mix(sp_col(SPORE_THEMES[theme].ground), C_WHITE, 1, 3));
+}
+
 static void spore_draw_top(void)
 {
     const SporeStage *st = sst();
@@ -175,15 +210,18 @@ static void spore_draw_top(void)
     grad(0, 120, sp_col(th->skyA), sp_col(th->skyB));
     rect(0, 120, 256, 72, sp_col(th->ground));
     rect(0, 152, 256, 40, sp_col(th->ground2));
+    spore_backdrop(theme, seed);
     spore_props(theme, seed);
     if (sgame.mode == SPORE_MODE_TALK)
     {
         const SporeContact *c = stalkat();
+        rect(112, 150, 34, 3, RGB(1, 2, 3));
         if (c) spore_body(128, 132, c->body, sp_col(c->color), 1);
     }
     else
     {
         u16 pc = sp_col(sgame.look.color);
+        rect(92, 148, 28, 3, RGB(1, 2, 3)); rect(160, 150, 30, 3, RGB(1, 2, 3));
         spore_body(104, 130, sgame.look.body, pc, 0);
         if (spore_contact_here(&sworld, &sgame)) { const SporeContact *c = spore_contact_here(&sworld, &sgame); spore_body(170, 132, c->body, sp_col(c->color), 1); }
     }

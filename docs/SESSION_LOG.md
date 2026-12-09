@@ -1,3 +1,23 @@
+## 2026-12-09 (late night) — Freebuff — Somari Maker: all eight Mario Maker features
+Owner: "do all 8 then let me know what we can do after that to improve the look of the game".
+Built in engine/maker2d (mk_art.h, mk_game.h, main.c):
+1-2. Clear conditions. Slot.pad was already two spare bytes in the 24-byte header, so `win` (SPECIALSlot byte 6) holds a
+preset index into CONDS[8] with no save-format change. `cond_met()`/`cond_text()` in mk_game.h gate the goal and print
+what it still wants; counters are `P.coins`, `p_kills` (en_die + boss_hit), `p_hits` (p_hurt), `p_doors` (open_doors).
+3. Tap-again variants on the O_ALT (32) bit of the o layer: fast conveyor, tall burner, high spring, warp-to-sub-area.
+has_alt() lists the items, paint() flips the bit on a second tap.
+4. Sub area: SUB/PSUB Slots + `area_toggle()` swaps W with SUB so every tool keeps working; do_save stores the main in
+S[sel] and the sub in a new XS[NSLOT] block written after the eight slots (old .sav files still load). Play keeps the
+other area in p2t/p2o; do_warp calls pg_area() which swaps the layers, rescans (area_scan, split out of spawn_level) and
+puts the hero on the pipe at the other side.
+5. Play from here was already there (X + toolbar); it now starts at the middle of the screen and the top bar says so.
+6. STAMP (4x4 copy then paste) and FILL (row to the end) as two new toolbar buttons, toolbar shrunk to 11 x 23 px.
+7. COURSE panel now has eight rows (theme, style, timer, scroll, length, name, WIN, AREA).
+8. intro_t: a 160-frame card with course name, theme, condition and hero; play is paused and A/touch starts.
+Checked: `make` in ds/engine/maker2d exit 0; ROM rebuilt 512,380 bytes; `test_somari_maker` 41/0 with seven new checks;
+`test_kit` 50/0; `test_build_stamp` 14/0 after rebuilding the studio page and launcher bundles.
+Not checked: **nothing was run**. No DS emulator here, so conditions, the sub-area warp, variants, stamp/fill and the
+card have never been seen. The riskiest piece is the sub-area swap, because it re-scans the level while the hero is alive.
 ## 2026-12-09 (night 4) — Freebuff — Somari Maker: SONICHU's spark, and the Mario Maker plan
 Owner: the spark move must damage every enemy on screen and be usable once a level; hero B is SONICHU, a Sonic/Pikachu
 hybrid; and what would make the maker feel more like Mario Maker?

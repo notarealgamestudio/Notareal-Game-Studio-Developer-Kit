@@ -10,6 +10,13 @@ ck('item bag: 7 tabs incl. bosses, gizmos and the SPIN tab (loop, slopes, boost 
 ck('editor has eraser, hand pan with fling, move, undo/redo rings, zoom', ['TL_ERASE', 'TL_PAN', 'TL_MOVE', 'fling_step', 'do_redo', 'zoom_cycle', 'Snap us[32]'].every(t => main.includes(t)));
 ck('Sonic-style physics: roll, spin dash, slopes, loops, boost pads', ['P.roll', 'sdc', 'slope_snap', 'loop_step', 'T_BOOSTR'].every(t => game.includes(t)) && /LOOP_MIN/.test(game));
 ck('loops turn one full circle like Sonic: in at the bottom, over the top, out rolling', /#define LOOP_FULL 65536/.test(game) && /P\.lang >= LOOP_FULL/.test(game) && /P\.lang < 32768\) P\.lspd -= P\.lspd >> 7; else P\.lspd \+= 20/.test(game) && /feet on the ring/.test(game));
+ck('clear conditions: the goal waits for coins, kills, no hits or the door', /CT_COINS/.test(game) && /static int cond_met/.test(game) && /GOAL: %d COINS/.test(game) && art.includes('OPEN THE DOOR'));
+ck('the goal flag tells you what it still wants', /else if \(!cond_met\(\)\)/.test(game) && /cond_text\(\)/.test(game));
+ck('tap the same item again for its variant: fast conveyor, tall burner, high spring', /O_ALT/.test(art) && /has_alt/.test(art) && /W\.o\[r\]\[c\] \^= O_ALT/.test(main) && /0xc0 : 0x60/.test(game) && /0xa80 : -0x780/.test(game));
+ck('a sub area behind a warp pipe, saved and exported with the course', /static void area_toggle/.test(main) && /static void pg_area/.test(main) && /sub_store/.test(main) && /fwrite\(XS, sizeof XS/.test(main) && /p2ok/.test(game) && /pg_area\(1\)/.test(game));
+ck('stamp and row-fill tools', /TL_STAMP/.test(main) && /stamp_at/.test(main) && /fill_row/.test(main));
+ck('one course panel: WIN condition and AREA row, plus the intro card', /"WIN", "AREA"/.test(main) && /intro_t/.test(game) && /ptitle/.test(game) && /TOUCH OR A TO START/.test(main));
+ck('play from here starts the test at the camera', /X=FROM HERE/.test(main) && /start_test\(1\)/.test(main));
 ck('modes: campaign (40), 100-lives challenge, export/import, credits', /#define NCAMP 40/.test(art) && ['M_CAMP', 'M_CHAL', 'M_CRED', '_lv%d.nrl', 'ch_lives'].every(t => main.includes(t)) && /camp_level/.test(rd('engine/maker2d/source/mk_levels.h')));
 ck('course settings: timer, autoscroll, length, name keyboard', ['draw_settings', 'draw_keyb', 'pscroll', 'ptimer'].every(t => (main + game).includes(t)));
 ck('art comes from the generated atlas, not hand-placed rects', /art_bin/.test(main) && /A_GROUND0/.test(art) && fs.existsSync(path.join(root, 'tools/gen_maker_art.py')) && fs.existsSync(path.join(root, 'library/somari_maker/logo.png')));

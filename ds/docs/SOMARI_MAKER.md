@@ -62,28 +62,31 @@ all six songs through the menu music button, key + door, sliding lift, warp pipe
 **Not verified:** real hardware / DraStic; how the audio actually sounds (the bot proves the sequencer plays every song's lead notes in order on the real ROM, but no one has listened to it); that `<rom>.sav` and the `.nrl` export/import work (DeSmuME has no FAT); slopes and every generated campaign level by an honest bot run (only level 1-1 and a challenge level were played);
 an honest boss defeat. **Not built (from the 24-point plan):** warp pipes that open a separate sub-area room (they teleport within the level), pixel-hardware layers (all art is blitted by software from pre-drawn sheets), falling lifts in generated levels (keys + doors, sliding lifts over wide gaps and warp pairs are generated; `tests/somari_levels_check.c` checks 340 generated levels are well-formed, which is not the same as a bot clearing each one).
 
-## Next: the Mario Maker feel (2026-12-09)
+## The Mario Maker features (built 2026-12-09)
 
-The owner asked what would make Somari Maker feel more like Mario Maker. These are the gaps that matter, best first. None of
-them are built yet.
+All eight of the gaps below are in the ROM now. Nothing here has been played yet (there is no DS emulator on the build
+machine), so treat the numbers and the layouts as a first pass.
 
-1. **Clear conditions.** Mario Maker lets the maker say how a level is won: reach the goal, collect 100 coins, defeat every
-   enemy, carry a key to the door, finish without taking a hit. The engine already has `bosses`, `coins`, `T_KEY`/`T_DOOR`
-   and `P.inv`, so each condition is a counter and a line of HUD text. The goal flag would only open when the condition is
-   met, the same way it already waits for the boss (`DEFEAT THE BOSS!`).
-2. **A goal flag that says what it wants.** The goal flag would print the condition (`GOAL: 100 COINS`) when the hero
-   touches it and the condition is not met yet, instead of the level simply not ending.
-3. **Shake/tap-again variants on everything.** Wings on walkers already work this way. The same tap-again could give: fast
-   and slow conveyors, tall and short pipes, a rotating fire bar, a shellback that rides a track, a lift that carries you
-   instead of sliding, and loop sizes (2x2 and 4x4).
-4. **Sub-area through the warp pipe.** Mario Maker's most wanted feature. A warp pipe could load a second, smaller room on
-   the same screen (the level array is 240x12, so a sub-area is another `t`/`o` pair with its own length) and the exit pipe
-   would bring you back. The editor needs one button: "EDIT SUB-AREA".
-5. **"Play from here".** Testing is the loop that makes a maker fun. Today play always starts at the START flag. Holding X
-   on "TEST PLAY" should spawn at the cursor column and put a marker back at the real start.
-6. **Copy/paste and fill.** A stamp tool that copies a 4x4 block (already a natural unit, the loop is 4x4) and paints it
-   again, plus a fill-along-a-row for floors. Undo already exists, so these are cheap.
-7. **Level length and theme controls on one screen.** Length, time limit, theme and music already exist as separate
-   settings; Mario Maker shows them in one place when you name a course. One "COURSE" panel would do it.
-8. **A five-second intro card.** Course name, the maker's name and the condition, then the level starts. Cheap, and it is
-   what makes a shared level feel like a course.
+1. **Clear conditions.** COURSE settings, row `WIN`, cycles eight presets: REACH GOAL, 10 / 30 / 50 COINS, 10 / 20 ENEMIES,
+   NO HITS, OPEN THE DOOR. The goal flag only opens when the condition is met, the play screen shows what is left
+   (`7/10 COINS` and so on, green when done) and the card at the start of the level names it.
+2. **A goal that says what it wants.** Walk into the flag too early and it prints `GOAL: 10 COINS` instead of doing nothing.
+3. **Tap the same item again for its variant.** Conveyors get a fast setting (amber mark), the flame burner gets a tall
+   flame, the spring a much higher bounce, and a warp pipe can be marked to lead to the sub area (amber centre).
+4. **A sub area behind a warp pipe.** COURSE settings, row `AREA` switches the editor between MAIN and SUB AREA. A fresh
+   sub area arrives with a floor, a start, a goal and a return pipe. Put a warp pipe in the main area and tap it again to
+   mark it; entering it in play swaps the whole level to the sub area, and any pipe in the sub area brings you back out at
+   the pipe you came in by. Enemies in the area you arrive in are rebuilt. The sub area is saved with the course in the
+   `.sav` file (after the eight slots, so an older save still loads) and is exported with it too.
+5. **Play from here.** `X` on the D-pad (or the second toolbar button) starts a test at the middle of the editor screen
+   instead of at the START flag. The top bar says `X=FROM HERE`.
+6. **Copy/paste and fill.** Two new toolbar buttons at the right end: STAMP copies a 4x4 block from where you tap, and the
+   next tap paints it back; FILL paints the selected item from where you tap to the end of that row.
+7. **One course panel.** COURSE now holds theme, style, timer, scroll, length, name, win condition and area on one screen,
+   with SAVE / MENU / BACK along the bottom.
+8. **A start-of-level card.** Each level opens on a card with its name, look, the condition it wants and the hero, and the
+   game waits for a touch or `A`. The timer does not run while the card is up.
+
+Known limits of the first pass: a test always begins in the main area, so to test a sub area you have to reach it through
+the pipe; undo covers only the area you are editing (it is cleared when you switch); and the sub area shares the main
+area's theme.

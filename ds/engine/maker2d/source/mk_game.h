@@ -20,6 +20,30 @@ typedef struct { Body b; int keys, onlift, skid, roll, jspin, crouch, sdc, inloo
 static Pl P; static int ptheme, phero, bosses, boss_total, boss_hpmax, pmsg_t; static char pmsg[28]; static int camx, play_clear, frm;
 static int sx0, sy0;   // start position
 
+// ---- course rules: the clear condition, the run counters it uses, the intro card, and the optional sub area
+// (a second room behind a warp pipe, Mario Maker style). main.c sets all of these in begin_play().
+static int pcond, pcondv, p_kills, p_hits, p_doors, intro_t, in_sub;
+static char ptitle[16];
+static u8 p2t[LH][LW], p2o[LH][LW]; static int p2len, p2ok, p2_btx = -1, p2_bty = -1;   // the other area while playing
+static char cond_buf[28];
+static const char *cond_text(void)
+{
+    if (pcond == CT_COINS) { sprintf(cond_buf, "GOAL: %d COINS", pcondv); return cond_buf; }
+    if (pcond == CT_KILLS) { sprintf(cond_buf, "GOAL: %d ENEMIES", pcondv); return cond_buf; }
+    if (pcond == CT_NOHIT) return "GOAL: FINISH WITH NO HITS";
+    if (pcond == CT_DOOR) return "GOAL: OPEN THE DOOR";
+    return "GOAL: REACH THE FLAG";
+}
+static int cond_met(void)
+{
+    if (pcond == CT_COINS) return P.coins >= pcondv;
+    if (pcond == CT_KILLS) return p_kills >= pcondv;
+    if (pcond == CT_NOHIT) return p_hits == 0;
+    if (pcond == CT_DOOR) return p_doors != 0;
+    return 1;
+}
+static void pg_area(int to_sub);   // main.c swaps the play layers between the main area and the sub area
+
 static u16 brk_col(void);
 static void say_p(const char *s, int t) { strncpy(pmsg, s, 27); pmsg[27] = 0; pmsg_t = t; }
 static int tile_at(int tx, int ty) { if (tx < 0 || tx >= plen) return T_HARD; if (ty < 0 || ty >= LH) return T_AIR; return pt[ty][tx]; }
@@ -60,7 +84,7 @@ static void spawn_item(int tx, int ty, int sub)
 }
 static const s8 BHP[4] = { 5, 5, 5, 5 };
 
-static void spawn_level(void)
+static void area_scan(void)   // read the play layers (pt/po) into enemies, lifts, warps, fire bars and loops
 {
     memset(en, 0, sizeof en); memset(pa, 0, sizeof pa); nlf = 0; nwarp = 0; nfb = 0; nloop = 0; bosses = 0; boss_total = 0; boss_hpmax = 5;
     for (int ty = 0; ty < LH; ty++) for (int tx = 0; tx < LW; tx++)
@@ -82,6 +106,10 @@ static void spawn_level(void)
         if (e) { if (wing) e->sub |= 1; e->dir = 0; e->hp = (o >= O_BHOP) ? BHP[0] : 1; if (o >= O_BHOP) { bosses++; boss_total++; } }
     }
     for (int tx = 0; tx < plen; tx++) for (int ty = 0; ty < LH; ty++) if (pt[ty][tx] == T_WARP && nwarp < 8) { wx[nwarp] = tx; wy[nwarp++] = ty; }
+}
+static void spawn_level(void)
+{
+    area_scan();
     memset(&P, 0, sizeof P); P.b.w = 12; P.b.h = 14; P.b.x = (s32)sx0 << FXS; P.b.y = (s32)sy0 << FXS; P.dir = 1; P.inv = 30;
     P.spark = phero == 1;   // SONICHU starts each level with one spark; SOMARI has none
     camx = 0; camfx = 0; play_clear = 0; ptime_left = ptimer ? ptimer * 60 : 0;
@@ -96,6 +124,7 @@ static void p_size(int big)
 static void p_hurt(void)
 {
     if (P.star > 0 || P.inv > 0 || P.dead || P.win) return;
+    p_hits++;
     if (P.pw > 0) { P.pw = P.pw == 2 ? 1 : 0; if (P.pw == 0) p_size(0); P.inv = 100; sfx_hurt(); return; }
     P.dead = 1; deaths++; P.deadt = 0; P.b.vy = -(5 << FXS) / 1; P.b.vx = 0; sfx_hurt(); say_p("OUCH!", 60);
 }
@@ -116,14 +145,14 @@ static void p_bump(int tx, int ty)
     else if (t == T_BRICK) { if (P.pw > 0) { pt[ty][tx] = T_AIR; burst(tx * 16 + 8, ty * 16 + 8, 8, brk_col()); sfx_stomp(); } else sfx_bump(); }
 }
 
-static void en_die(En *e, int pts) { (void)pts; burst((e->b.x >> FXS) + e->b.w / 2, (e->b.y >> FXS) + e->b.h / 2, 5, CRGB(30, 28, 20)); e->type = E_NONE; }
+static void en_die(En *e, int pts) { (void)pts; if (e->type >= E_WALK && e->type <= E_BFLM) p_kills++; burst((e->b.x >> FXS) + e->b.w / 2, (e->b.y >> FXS) + e->b.h / 2, 5, CRGB(30, 28, 20)); e->type = E_NONE; }
 static void boss_hit(En *e, int dmg)
 {
     if (e->inv > 0) return;
     e->hp -= dmg; e->inv = 45; sfx_boss();
     if (e->hp <= 0)
     {
-        burst((e->b.x >> FXS) + 13, (e->b.y >> FXS) + 13, 16, CRGB(31, 24, 6)); e->type = E_NONE; bosses--;
+        burst((e->b.x >> FXS) + 13, (e->b.y >> FXS) + 13, 16, CRGB(31, 24, 6)); e->type = E_NONE; bosses--; p_kills++;
         if (bosses <= 0) say_p("BOSS DOWN! GOAL OPEN", 120); else say_p("BOSS DOWN!", 80);
         sfx_goal();
     }
@@ -207,11 +236,16 @@ static void open_doors(void)
     {
         int a = ty, b = ty; while (a > 0 && pt[a - 1][tx] == T_DOOR) a--; while (b < LH - 1 && pt[b + 1][tx] == T_DOOR) b++;
         for (int r = a; r <= b; r++) { pt[r][tx] = T_AIR; burst(tx * 16 + 8, r * 16 + 8, 5, CRGB(24, 20, 4)); }
-        P.keys--; sfx_power(); say_p("DOOR OPEN", 50); return;
+        P.keys--; sfx_power(); say_p("DOOR OPEN", 50); p_doors = 1; return;
     }
 }
 static void do_warp(int cx, int cy)
 {
+    if (p2ok)   // a pipe with the O_ALT mark leads to the sub area; any pipe inside the sub area leads back out
+    {
+        if (in_sub) { pg_area(0); return; }
+        if (po[cy][cx] & O_ALT) { p2_btx = cx; p2_bty = cy; pg_area(1); return; }
+    }
     int i = -1; for (int k = 0; k < nwarp; k++) if (wx[k] == cx && wy[k] == cy) i = k;
     if (i < 0) return; int j = i ^ 1; if (j >= nwarp) { say_p("NO EXIT PIPE", 50); return; }
     burst((P.b.x >> FXS) + 6, (P.b.y >> FXS) + 8, 6, CRGB(24, 28, 31));
@@ -278,11 +312,11 @@ static void p_update(int kh, int kd)
     if (P.skid) { if (P.b.vx > 0x40) P.b.vx -= 0x38; else if (P.b.vx < -0x40) P.b.vx += 0x38; else P.b.vx = 0; }   // turning round at speed scrubs off fast, like a skid
     if (m.ceil) p_bump(m.cx, m.cy);
     if (P.ground && (kd & KEY_DOWN) && !P.inloop && !P.dead && !P.win && m.cy >= 0 && tile_at(m.cx, m.cy) == T_WARP) do_warp(m.cx, m.cy);
-    if (m.ground && m.cy >= 0 && tile_at(m.cx, m.cy) == T_SPRING) { P.b.vy = -0x780; P.ground = 0; P.coy = 0; sfx_spring(); }
+    if (m.ground && m.cy >= 0 && tile_at(m.cx, m.cy) == T_SPRING) { P.b.vy = (po[m.cy][m.cx] & O_ALT) ? -0xa80 : -0x780; P.ground = 0; P.coy = 0; sfx_spring(); }   // O_ALT: high spring
     if (m.ground && m.cy >= 0) { int gt = tile_at(m.cx, m.cy);
         if (gt == T_BOOSTR || gt == T_BOOSTL) { int sg = gt == T_BOOSTR ? 1 : -1; if (P.b.vx * sg < 0x4c0) { P.b.vx = sg * 0x500; P.dir = sg; P.roll = 1; sfx_dash(); } }
         else if (gt == T_NOTE) { P.b.vy = -0x700; P.ground = 0; P.coy = 0; sfx_spring(); }
-        else if (gt == T_CONVL || gt == T_CONVR) { int dx = gt == T_CONVR ? 0x60 : -0x60, nx = P.b.x + dx, xe = ((nx >> FXS) + (dx > 0 ? P.b.w - 1 : 0)) >> 4, y0 = (P.b.y >> FXS) >> 4, y1 = ((P.b.y >> FXS) + P.b.h - 1) >> 4; if (!solid_t(tile_at(xe, y0)) && !solid_t(tile_at(xe, y1))) P.b.x = nx; } }
+        else if (gt == T_CONVL || gt == T_CONVR) { int sp_ = (po[m.cy][m.cx] & O_ALT) ? 0xc0 : 0x60; int dx = gt == T_CONVR ? sp_ : -sp_, nx = P.b.x + dx, xe = ((nx >> FXS) + (dx > 0 ? P.b.w - 1 : 0)) >> 4, y0 = (P.b.y >> FXS) >> 4, y1 = ((P.b.y >> FXS) + P.b.h - 1) >> 4; if (!solid_t(tile_at(xe, y0)) && !solid_t(tile_at(xe, y1))) P.b.x = nx; } }
     if (P.ground && !P.inloop) for (int i = 0; i < nloop; i++)
     {
         int cx = loopc[i] * 16 + 32, floorY = (loopr[i] + 4) * 16, pcx = (P.b.x >> FXS) + P.b.w / 2, pb = (P.b.y >> FXS) + P.b.h, sp = abs(P.b.vx);
@@ -300,7 +334,7 @@ static void p_update(int kh, int kd)
           else if (t == T_SPIKE && y1 > ty * 16 + 7) p_hurt();
           else if (t == T_CHECK) { if (!(cp_set && cp_tx == tx && cp_ty == ty)) { cp_set = 1; cp_tx = tx; cp_ty = ty; cp_x = tx * 16 + 2; cp_y = ty * 16 + 16 - 14; say_p("CHECKPOINT", 60); sfx_power(); } }
           else if (((tile_at(tx, ty + 1) == T_BURNER) || (tile_at(tx, ty + 2) == T_BURNER && tile_at(tx, ty + 1) != T_BURNER)) && ((frm + tx * 17) % 150) < 80) p_hurt();
-          if (t == T_GOAL) { if (bosses > 0) { if (pmsg_t < 20) say_p("DEFEAT THE BOSS!", 70); } else { P.win = 1; P.wint = 0; sfx_goal(); say_p("LEVEL CLEAR!", 200); } }
+          if (t == T_GOAL) { if (bosses > 0) { if (pmsg_t < 20) say_p("DEFEAT THE BOSS!", 70); } else if (!cond_met()) { if (pmsg_t < 20) say_p(cond_text(), 70); } else { P.win = 1; P.wint = 0; sfx_goal(); say_p("LEVEL CLEAR!", 200); } }
       }
       if (y0 > LH * 16 + 20) { p_kill_now(); }
       if (ptheme == TH_FORT && y1 > (LH - 1) * 16 + 10 && tile_at((x0 + x1) / 2 >> 4, LH - 1) == T_AIR) { P.pw = 0; P.inv = 0; P.star = 0; p_kill_now(); } }

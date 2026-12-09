@@ -4,6 +4,13 @@ Every Claude or Freebuff session adds one entry at the top, in the format in `do
 
 ## 2026-12-09 (later still) — Freebuff — WP-9.1 Mr. Domino 2: the PlayStation tools, and the console build
 Commit: this commit on main
+**Why the disc data is missing here:** the 2026-12-08 entries above say the ripped assets stay LOCAL in
+`/tmp/dom/disc`, never committed - and `/tmp` does not survive between sessions. This machine now has the
+rippers (`ds/tools/psx_rip/{tmd,dmn,th4,vram,texview,stage_top,export_art}.py`) and the notes on every file,
+but no disc and no extracted folder: a search of the repo finds no `.TMD`, `.DMN` or `.TH4` file, and `/tmp/dom`
+is gone. So the data gap is not a missing hand-off from Claude to Freebuff; it is the price of keeping the rip
+out of Git. Any future session should start by asking the owner to attach `CHARA/`, `STAGE01/` and `STAGE13/`
+or his own disc image, then run `python3 tools/export_assets.py <dir>`.
 **Owner correction, same day:** "Phat Tony's Casino" is the first game's Stage 1, not a sequel stage. The title
 screen printed it because plan §6's stage table listed it as stage 1; that table was really describing the first
 game's six places. The line is gone from the title screen (frame: `shots/domino2/psx_title.png`, title only), the

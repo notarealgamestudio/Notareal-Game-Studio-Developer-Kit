@@ -216,3 +216,6 @@ Owner report: playing Jabroni Hawk at Joe's and exiting back to the bedroom froz
 
 ## GAD render pass 2
 - Half-horizontal-resolution texturing and paired stores on heavy frames (QLOD>=2), flat fogged polys skip per-span float work. No measurable gain: with DRAWSEG at its floor and QLOD 3 the road is still ~66k TEXTURED pixels in ~2700 spans per frame (fog does not reach within the draw distance); cost is per span (float setup), not per pixel. Real fix = fixed-point rasteriser or 160x120 scene. WP-7.28/7.29 stay open at ~4 loops/s in ParaLLEl.
+
+## Tutorials walked (WP-6.3)
+- Clicked through tutorials 2, 6, 7, 8 in the real studio; fixed the stale Logic status text and the tutorials. Joy keyword mode gap noted (not fixed).

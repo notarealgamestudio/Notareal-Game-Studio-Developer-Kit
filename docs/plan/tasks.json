@@ -748,7 +748,7 @@
       "status": "doing",
       "owner": "claude",
       "updated": "2026-12-08",
-      "notes": "docs/tutorials/ has 8 beginner tutorials. Tutorials 1, 3, 4, 5 follow code or tests that were run; 2, 6, 7, 8 were written from the module docs and have not been walked by clicking in the studio yet."
+      "notes": "docs/tutorials/ has 8 beginner tutorials. All eight have now been checked against the real studio by clicking (Playwright): 2 (Logic rule, +50 score in the preview), 6 (import buttons located in five tabs), 7 (the eight builder steps), 8 (Joy: only some sentences work in keyword mode). Corrections made: the Logic status text was stale, tutorials 2/6/7/8 now name the real buttons and say what does not work. Still open: Joy keyword mode does not understand \"make the jump higher\"; the error hint suggests \"make the scouts tougher\" even on projects where it fails."
     },
     {
       "id": "WP-6.4",

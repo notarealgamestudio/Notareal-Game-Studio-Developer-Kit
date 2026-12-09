@@ -317,3 +317,47 @@ tricks are arithmetic in the binary, not a feel anyone has had. The N64 engine h
 **Owner's judgement needed on vert:** if it still reads wrong, the four numbers to change are the pump rate, the launch
 gain (`spd*1.35`), the vert gravity and the ramp's own geometry (`qh` per level, 2.2 m or 3.0 m, 4.2 m of transition
 run). Without a way to see the screen here, those are guesses at the feel.
+
+## Follow-up 10 (2026-12-09, last): as many moves as fit, and textures on the walls and the ground
+
+Owner: "it needs as many moves as we can do on there, it needs to feel like a real skating game and can we improve upon
+the textures and graphics giving it a realer look?"
+
+**Moves now (55+ named, all reachable with the pad):**
+- **Flips, 14 in the air:** kickflip, heelflip, impossible, treflip, varial heelflip, hardflip, 360 shove-it, double
+  kickflip, inward heelflip, varial kickflip, laser flip, 360 hardspin, fingerflip, **hospital flip** (Y+R+side, new).
+  On the ground: kickflip, heelflip, impossible, pop shove-it, varial heelflip, hardflip, boneless, no comply,
+  fingerflip.
+- **Grabs, 13:** indy, nosegrab, tailgrab, melon, stalefish, method, mute, benihana, crossbone, and a second set on the
+  R button - **japan air** (A+R), **stiffy** (+up), **chicken salad** (+down), **crail** (+side).
+- **Grinds, 10 on rails and ledges:** 50-50, nosegrind, 5-0, boardslide, noseslide, smith, crooked, hurricane, lipslide,
+  feeble, switched with UP/DOWN while on the rail.
+- **Lip tricks, 4 on the coping:** axle stall, rock to fakie, disaster, nosepick, plus the handplant (A during a stall).
+- **Specials:** JABRONI DRIVER (air), **SATELLITE AIR** (vert air, new), DARKSLIDE (grind), CASPER (manual).
+- Manuals, nose manual, revert, wall ride, wall plant, wallie, ollie, nollie, drop in, 180/360/540/720/900 spins,
+  perfect/sloppy landings.
+
+**Landing grade (new, for the hand-feel):** the engine already measured how far round the board came and how crooked the
+landing was. A clean one now scores **PERFECT LANDING** (+120) and a very rough but survived one scores SLOPPY (+15),
+so a clean line pays more than a scrappy one that scrapes through.
+
+**Graphics - two changes, both cheap:**
+1. **The plaza walls are textured.** The asset library already carried a WALL texture (64x64, 4bpp) that this engine never
+   used, so the side and south walls were flat colour. They are now one quad each in the brick/panel texture, tiled about
+   every 1.6 m: 3 quads, 12 vertices, and it falls back to the old colour when the game has no WALL texture (`tWallL`).
+2. **The ground reads as used.** Seventeen flat quads just above the floor: seven oil stains (two tones) and ten cracks,
+   spread down the run. 68 vertices. The floor itself was already the LAND tile texture with a per-level tint; the stains
+   and cracks sit on top of it.
+That is on top of what was already textured: the skyline (SKY), the land tiles (LAND) and the ramp plywood (generated in
+code by `make_ramp_tex`). The polygon budget is untouched in any real sense: level 1 was 3256 of 6144 vertices and this
+adds about 80.
+
+Checked: `make` exit 0; `node tools/build_soprano.js` -> `glorified_crew.nds` **553,340 bytes**, `verify: ok`; the new
+strings (`SATELLITE AIR`, `JAPAN AIR`, `HOSPITAL FLIP`, `PERFECT LANDING`) are in the ROM; `test_skate_levels`,
+`test_rom_markers`, `test_skate_pro`, `test_skate_thps`, `test_fixes`, `test_kit` and `test_build_stamp` pass; the studio
+page and the desktop bundle were rebuilt because they embed the engine ROM.
+
+Not checked: **still not played** (no DS emulator here) and **the new textures were not looked at**, so nobody knows how
+the brick scale and the oil stains read on the actual screen. If a level has no WALL texture in the asset library the
+walls stay flat; if the texture is too small or too large the number to change is the `1.6f` in the two `uw`/`vh` lines
+of `build_park`. This is DS only: the N64 and the studio page's Sk3 engine have neither the new moves nor the textures.

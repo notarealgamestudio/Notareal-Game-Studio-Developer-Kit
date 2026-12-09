@@ -2,6 +2,22 @@
 
 Every Claude or Freebuff session adds one entry at the top, in the format in `docs/COORDINATION.md` §4.
 
+## 2026-12-09 (late) — Freebuff — Tony Soprano Pro Skater (DS): 55+ moves, textured walls, ground detail
+Owner: as many moves as the console can do, make it feel like a real skating game, and give it a realer look. Same
+engine, `ds/engine/skate3d/source/skate3d.c`.
+Done: **moves** up to 55+ named - 14 air flips (new HOSPITAL FLIP), **13 grabs** (a second set on R: JAPAN AIR, STIFFY,
+CHICKEN SALAD, CRAIL), 10 rail grinds, 4 lip tricks, 4 specials (new SATELLITE AIR in a vert air), manuals, revert,
+wall ride/plant, wallie, ollie/nollie, spins to 900. **Landing grade:** PERFECT LANDING (+120) or SLOPPY (+15) from the
+board angle and spin error the engine already measured, so a clean line out-pays a lucky one. **Graphics:** the asset
+library's WALL texture (never used by this engine) is now on the plaza walls - 3 quads, tiled every 1.6 m - and the
+floor gains 17 detail quads (7 oil stains, 10 cracks) on top of the existing LAND tiles, skyline and ramp plywood.
+Vertex cost about 80 of 6144.
+Files changed: `skate3d.c`, `ds/docs/TONY_SOPRANO_SKATER_FIXES.md` (Follow-up 10), rebuilt `nr_skate3d.nds`,
+`artifacts/tony_soprano_pro_skater/glorified_crew.{nds,z64}`, `launcher/studio.html`, `launcher/desktop/launcher.cjs`.
+Commands and results: `make` exit 0; `node tools/build_soprano.js` -> 553,340 bytes, `verify: ok`; new move names are in
+the ROM; the seven skate/kit/stamp suites pass; `editor/build_editor.py` + esbuild rebuilt the shipped page.
+Not checked: **not played, and the new textures were not seen.** No DS emulator here, so the brick scale and the stains
+are unviewed; if the asset library has no WALL texture the walls stay flat colour. DS only - N64 and Sk3 unchanged.
 ## 2026-12-09 (night) — Freebuff — Tony Soprano Pro Skater (DS): five more moves, the vert pump
 Owner, straight after the previous commit: the moves are still lacking and the vert ramps still work wonky. Same
 engine, `ds/engine/skate3d/source/skate3d.c`.

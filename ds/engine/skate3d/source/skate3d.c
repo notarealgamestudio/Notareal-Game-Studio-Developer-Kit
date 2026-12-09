@@ -505,7 +505,7 @@ static void landmarks(int which)
     landmark_body(which);
 }
 
-static int tSkyL = -1, tLandL = -1;
+static int tSkyL = -1, tLandL = -1, tWallL = -1;
 static u32 park_pool[70000];                  /* the park's display list lives here, not in the shared pool the body uses */
 static void level_dress(int which);
 /* ---- level extras drawn into the park list: wedge ramps, gap channels, and the whole mall ---- */
@@ -609,8 +609,8 @@ static void build_park(void)
     rec_pool(park_pool);
     const Park *K = PK; float qh = K->qh;
     if (tSkyL < 0) {   // the shared asset library: skyline backdrop + land type (loaded once, before the display list starts)
-        const unsigned char *aS = aset_tex(nr_gamedata, ASET_SKY), *aL = aset_tex(nr_gamedata, ASET_LAND);
-        tSkyL = aS ? load_tex(aS, 128, 64, 1) : 0; tLandL = aL ? load_tex(aL, 64, 64, 1) : 0;
+        const unsigned char *aS = aset_tex(nr_gamedata, ASET_SKY), *aL = aset_tex(nr_gamedata, ASET_LAND), *aW = aset_tex(nr_gamedata, ASET_WALL);
+        tSkyL = aS ? load_tex(aS, 128, 64, 1) : 0; tLandL = aL ? load_tex(aL, 64, 64, 1) : 0; tWallL = aW ? load_tex(aW, 64, 64, 1) : 0;
     }
     if (tRamp < 0) tRamp = make_ramp_tex();
     int tS = tSkyL, tL = tLandL;
@@ -636,6 +636,19 @@ static void build_park(void)
         for (int j = -1; j < 1; j++) for (int i = -2; i < 2; i++) { float tw = AX / 2.0f, td = AZ - 2.2f, x0 = i * tw, z0 = j * td; T(0, 0); V(x0, 0, z0); T(192, 0); V(x0 + tw, 0, z0); T(192, 320); V(x0 + tw, 0, z0 + td); T(0, 320); V(x0, 0, z0 + td); }
         END(); BIND(0);
     }
+    /* Ground detail: oil stains and cracks a few millimetres above the floor. Seventeen flat quads, so the concrete
+     * reads as used instead of as a clean tile field, and it costs well under a tenth of the vertex budget. */
+    BEGIN(GL_QUADS);
+    for (int i = 0; i < 7; i++) {
+        float x = (-12.0f + i * 4.3f) * KX, z = (i * 3.7f - 9.0f) * KZ, w = 0.5f + (i & 3) * 0.14f, d = 0.36f + (i & 1) * 0.22f;
+        C(40, 38, 36); V(x - w, 0.006f, z - d); V(x + w, 0.006f, z - d); V(x + w, 0.006f, z + d); V(x - w, 0.006f, z + d);
+        C(54, 50, 47); V(x - w * 0.6f, 0.007f, z - d * 0.6f); V(x + w * 0.6f, 0.007f, z - d * 0.6f); V(x + w * 0.6f, 0.007f, z + d * 0.6f); V(x - w * 0.6f, 0.007f, z + d * 0.6f);
+    }
+    for (int i = 0; i < 10; i++) {
+        float x = (-14.0f + i * 3.1f) * KX, z = (6.0f - i * 4.1f) * KZ, w = 0.035f, l = 0.45f + (i & 3) * 0.25f;
+        C(30, 28, 26); V(x - w, 0.005f, z - l); V(x + w, 0.005f, z - l); V(x + w, 0.005f, z + l); V(x - w, 0.005f, z + l);
+    }
+    END();
     BEGIN(GL_QUADS);
     g_mark[0] = g_reclen;
     // sky backdrop: gradient walls far outside the plaza
@@ -767,6 +780,13 @@ static void build_park(void)
     g_mark[10] = g_reclen;
     // plaza walls with painted murals
     box(-AX - 0.3f, 0, -14 * KZ, -AX, 3, 14 * KZ, K->walls[0], K->walls[1], K->walls[2]); box(AX, 0, -14 * KZ, AX + 0.3f, 3, 14 * KZ, K->walls[0], K->walls[1], K->walls[2]);
+    if (tWallL) {   /* the asset library's wall texture on the plaza walls, in place of flat colour: one quad per face */
+        int uw = (int)(28.0f * KZ / 1.6f * 64), vh = (int)(3.0f / 1.6f * 64);
+        BIND(tWallL); BEGIN(GL_QUADS); C(255, 255, 255);
+        T(0, 0); V(-AX + 0.01f, 0, -14 * KZ); T(uw, 0); V(-AX + 0.01f, 0, 14 * KZ); T(uw, vh); V(-AX + 0.01f, 3, 14 * KZ); T(0, vh); V(-AX + 0.01f, 3, -14 * KZ);
+        T(0, 0); V(AX - 0.01f, 0, 14 * KZ); T(uw, 0); V(AX - 0.01f, 0, -14 * KZ); T(uw, vh); V(AX - 0.01f, 3, -14 * KZ); T(0, vh); V(AX - 0.01f, 3, 14 * KZ);
+        END(); BIND(0);
+    }
     static const u8 MUR[6][3] = { { 230, 60, 120 }, { 40, 200, 220 }, { 250, 200, 40 }, { 120, 60, 200 }, { 60, 210, 90 }, { 240, 110, 40 } };
     for (int i = 0; i < 9; i++) {
         const u8 *m = MUR[i % 6], *n = MUR[(i + 2) % 6];
@@ -782,6 +802,8 @@ static void build_park(void)
     box(-AX, 3.2f, -AZ - 0.4f, AX, 7, -AZ - 0.1f, 70, 110, 190); box(-AX, 6.2f, -AZ - 0.1f, AX, 7, -AZ + 0.1f, 240, 240, 240);
     box(-6, 3.8f, -AZ + 0.1f, 6, 5.8f, -AZ + 0.2f, 230, 60, 120); box(-5.6f, 4.1f, -AZ + 0.2f, 5.6f, 5.5f, -AZ + 0.25f, 255, 240, 200);   // JH billboard
     box(-AX, 0, AZ + 0.1f, AX, 3.2f, AZ + 0.4f, K->walls[0], K->walls[1], K->walls[2]);   /* south wall: without it the follow camera looked into empty sky */
+    if (tWallL) { int uw = (int)(2 * AX / 1.6f * 64), vh = (int)(3.2f / 1.6f * 64);
+        BIND(tWallL); BEGIN(GL_QUADS); C(255, 255, 255); T(0, 0); V(-AX, 0, AZ + 0.09f); T(uw, 0); V(AX, 0, AZ + 0.09f); T(uw, vh); V(AX, 3.2f, AZ + 0.09f); T(0, vh); V(-AX, 3.2f, AZ + 0.09f); END(); BIND(0); }
     box(-6, 0.2f, AZ, 6, 3.0f, AZ + 0.1f, 120, 60, 120);                          /* poster on the south wall */
     box(-AX, 3.2f, AZ + 0.1f, AX, 6, AZ + 0.4f, 190, 150, 110);
     g_mark[11] = g_reclen;
@@ -987,6 +1009,7 @@ static const char *TRICK_LINES[][2] = {
     { "R+Y+SIDE", "AIR: LASER FLIP" },
     { "A", "GRAB. HOLD IT FOR POINTS" },
     { "A+L", "MUTE (+UP BENIHANA, +DOWN CROSSBONE)" },
+    { "A+R", "JAPAN AIR (+UP STIFFY, +DOWN CHICKEN SALAD)" },
     { "X", "GRIND A RAIL OR LEDGE" },
     { "X+UP/DOWN", "ON A RAIL: SWITCH GRIND" },
     { "X+L", "SMITH. +SIDE HURRICANE" },
@@ -1022,7 +1045,7 @@ static void tricks_screen(void)
 }
 
 typedef struct { const char *name; int pts; int hand; float lift, pitch, byaw, sh, roll, torso, hipB, hipF; } Grab;
-static const Grab GRABS[9] = {
+static const Grab GRABS[13] = {
     { "INDY", 80, 0, 0.26f, 6, 0, 100, 10, 38, 70, 80 },          // trailing hand, toe edge between the feet
     { "NOSEGRAB", 90, 1, 0.30f, 28, 0, 112, 6, 34, 60, 90 },
     { "TAILGRAB", 90, 0, 0.30f, -28, 0, 112, 6, 34, 90, 60 },
@@ -1032,6 +1055,10 @@ static const Grab GRABS[9] = {
     { "MUTE", 130, 1, 0.26f, 10, 0, 96, 20, 32, 78, 84 },          // L held: front hand on the toe edge
     { "BENIHANA", 160, 0, 0.30f, 14, -8, 88, 26, 34, 70, 92 },     // L + UP: board out behind, front foot on the nose
     { "CROSSBONE", 170, 1, 0.30f, 20, 10, 90, 24, 36, 96, 60 },    // L + DOWN: legs crossed behind
+    { "JAPAN AIR", 190, 0, 0.32f, 20, 0, 80, 40, -10, 90, 100 },   // R: rear hand tucks under, board tweaked
+    { "STIFFY", 150, 1, 0.30f, 10, 0, 90, 20, 20, 80, 76 },        // R + UP: knees locked straight
+    { "CHICKEN SALAD", 175, 0, 0.28f, 12, 8, 94, 22, 30, 84, 82 }, // R + DOWN: front hand, toes curled
+    { "CRAIL", 165, 1, 0.26f, -14, 0, 96, 18, 34, 76, 88 },        // R + SIDE: front hand on the tail edge
 };
 
 static void draw_board(float lift)
@@ -1416,6 +1443,9 @@ static void land(void)
     float err = fabsf(bc[0] - bt[0]) + fabsf(bc[1] - bt[1]) + fabsf(bc[2] - bt[2]);
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
     if (err > 70 + SV.st[2] * 6 || sp > 72 + SV.st[2] * 3) { bail(); return; }   /* Tony Hawk forgiveness: a flip nearly round or a landing a little crooked still rolls away */
+    /* landing grade (THPS): a board that comes round square and a straight landing earn the bonus */
+    if (ah > 12 && combo_n) { float q = err / (70.0f + SV.st[2] * 6) + sp / (72.0f + SV.st[2] * 3);
+        if (q < 0.35f) add_trick("PERFECT LANDING", 120); else if (q > 0.8f) add_trick("SLOPPY LANDING", 15); }
     if (gap_in >= 0) { if (!in_gap(sx, sz)) add_trick(XG[gap_in].name, XG[gap_in].pts); gap_in = -1; }
     int half = (int)(fabsf(spin) + 55) / 180;
     if (half) { char b[16]; sprintf(b, "%d SPIN", half * 180); add_trick(b, half * 150); if (fromvert) combo_pts += half * 100; }
@@ -1640,10 +1670,11 @@ static int skate_game(void)
                 if (vert) { float dy = yaw - yawvis; while (dy > 180) dy -= 360; while (dy < -180) dy += 360; yawvis += dy * 0.2f; } else yawvis = yaw;
                 if (kd & K_FLIP) {
                     float busy = fabsf(bt[0]) + fabsf(bt[1]) + fabsf(bt[2]);
-                    if ((kh & K_GRAB) && special >= 100) { add_trick("JABRONI DRIVER", 1000); special = 0; special_on = 40; bt[2] += 720; bt[1] += 360; }
+                    if ((kh & K_GRAB) && special >= 100) { add_trick(vert ? "SATELLITE AIR" : "JABRONI DRIVER", vert ? 1100 : 1000); special = 0; special_on = 40; bt[2] += 720; bt[1] += 360; }
                     else if (busy < 1) {
                         if ((kh & KEY_R) && diry > 0) { bt[1] = 540; bt[2] = 360; add_trick("LASER FLIP", 320); }
                         else if ((kh & KEY_R) && diry < 0) { bt[0] = 540; add_trick("360 HARDSPIN", 300); }
+                        else if ((kh & KEY_R) && dirx) { bt[0] = 360; bt[1] = 540 * dirx; bt[2] = 360; add_trick("HOSPITAL FLIP", 360); }
                         else if (kh & KEY_R) { bt[2] = 540; add_trick("FINGERFLIP", 210); }
                         else if (diry > 0 && dirx) { bt[2] = -360; bt[1] = 180 * dirx; add_trick("VARIAL HEELFLIP", 160); }
                         else if (diry < 0 && dirx) { bt[0] = 360; bt[1] = 180 * dirx; add_trick("HARDFLIP", 220); }
@@ -1661,6 +1692,7 @@ static int skate_game(void)
                 if (kd & K_GRAB && !grab) {
                     int gi = diry > 0 ? 2 : diry < 0 ? 3 : dirx ? (dirx > 0 ? 4 : 5) : 1;
                     if (kh & KEY_L) gi = diry > 0 ? 8 : diry < 0 ? 9 : 7;              /* L: MUTE, +UP BENIHANA, +DOWN CROSSBONE */
+                    else if (kh & KEY_R) gi = diry > 0 ? 11 : diry < 0 ? 12 : dirx ? 13 : 10;   /* R: a second grab set */
                     if (vert && gi == 1) gi = 6;
                     grab = gi; grab_t = 0; add_trick(GRABS[gi - 1].name, GRABS[gi - 1].pts);
                 }

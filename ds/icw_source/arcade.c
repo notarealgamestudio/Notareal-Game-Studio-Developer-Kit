@@ -1,0 +1,937 @@
+// Holo Hits arcade cabinets (DS editions of the games from the earlier projects).
+// Each game exposes the Arcade interface from icw.h; interior.c runs them with the coin panel.
+#include "icw.h"
+#include "motion.h"
+#include <string.h>
+#include <stdlib.h>
+#include <stdio.h>
+
+// ---------------------------------------------------------------- shared 2D-in-3D helpers
+static void begin2d(void) { glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glBindTexture(0, 0); glBegin(GL_QUADS); }
+static void Q(float x0, float y0, float x1, float y1, float z, int r, int g, int b)
+{
+    C(r, g, b); V(x0, y0, z); V(x1, y0, z); V(x1, y1, z); V(x0, y1, z);
+}
+static void cam2d(float cy, float dist)
+{
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    gluLookAt(0, cy * SC, dist * SC, 0, cy * SC, 0, 0, 1, 0);
+}
+
+// ================================================================ platformer core (Viper Bros / Cannolino's Quest)
+#define LW 128
+#define LH 12
+static char lv[LH][LW];
+static int shooter, plevel;
+typedef struct { float x, y, vx; int alive, hp, kind, t; } En;
+typedef struct { float x, y, vx, vy; int life, mine; } Bl;
+static En en[24];
+static Bl bl[14];
+static float ppx, ppy, pvx, pvy, pcam, psafe;
+static int pface = 1, pground, php, pif, pscore;
+
+static int solid(float x, float y)
+{
+    int tx = (int)floorf(x), ty = (int)floorf(y);
+    if (tx < 0 || tx >= LW) return 1;
+    if (ty < 0 || ty >= LH) return 0;
+    return lv[ty][tx] == '#' || lv[ty][tx] == '=';
+}
+
+static void gen_level(int n)
+{
+    srand(n * 7 + shooter * 100 + 3);
+    memset(lv, ' ', sizeof lv); memset(en, 0, sizeof en); memset(bl, 0, sizeof bl);
+    for (int x = 0; x < LW; x++) lv[0][x] = lv[1][x] = '#';
+    int x = 10, ne = 0;
+    while (x < LW - 16) {
+        int r = rand() % 10;
+        if (r < 3) { int w = 2 + rand() % 2; for (int k = 0; k < w; k++) lv[0][x + k] = lv[1][x + k] = ' '; x += w + 3; }
+        else if (r < 6) { int h = 4 + rand() % 2, w = 3 + rand() % 3; for (int k = 0; k < w; k++) { lv[h][x + k] = '='; lv[h + 1][x + k] = 'o'; } x += w + 2; }
+        else if (r < 8) { if (ne < 20) en[ne++] = (En){ x + 0.5f, 2, -(0.03f + 0.004f * n), 1, shooter ? 2 : 1, 0, 0 }; x += 4; }
+        else { lv[2][x] = '#'; if (rand() & 1) lv[2][x + 1] = lv[3][x + 1] = '#'; x += 4; }
+    }
+    if (shooter) en[ne++] = (En){ LW - 8, 2, 0, 1, 10 + 4 * n, 1, 0 };
+    else for (int y = 2; y < 8; y++) lv[y][LW - 6] = 'F';
+    ppx = 3; ppy = 2; pvx = pvy = 0; pcam = 8; psafe = 3; pface = 1;
+}
+
+static void plat_reset(void) { php = 3; pif = 60; pscore = 0; plevel = 0; gen_level(0); }
+static void viper_init(void) { shooter = 0; plat_reset(); }
+static void cann_init(void) { shooter = 1; plat_reset(); }
+static void plat_cont(void) { php = 3; pif = 90; }
+static int plat_score(void) { return pscore; }
+
+static void pshoot(float x, float y, float vx, float vy, int mine)
+{
+    for (int i = 0; i < 14; i++) if (bl[i].life <= 0) { bl[i] = (Bl){ x, y, vx, vy, mine ? 40 : 120, mine }; return; }
+}
+
+static void plat_hurt(void) { if (pif) return; php--; pif = 70; pvy = 0.15f; }
+
+static int plat_tick(u32 kd, u32 kh)
+{
+    float tv = 0, sp = (!shooter && (kh & KEY_B)) ? 0.14f : 0.09f;
+    if (kh & KEY_LEFT) { tv = -sp; pface = -1; }
+    if (kh & KEY_RIGHT) { tv = sp; pface = 1; }
+    pvx += (tv - pvx) * 0.2f;
+    if ((kd & KEY_A) && pground) pvy = 0.25f;
+    pvy -= ((kh & KEY_A) && pvy > 0) ? 0.009f : 0.017f;
+    if (pvy < -0.4f) pvy = -0.4f;
+    float nx = ppx + pvx, s = pvx > 0 ? 0.35f : -0.35f;
+    if (solid(nx + s, ppy + 0.05f) || solid(nx + s, ppy + 0.85f)) pvx = 0; else ppx = nx;
+    float ny = ppy + pvy;
+    if (pvy <= 0) {
+        if (solid(ppx - 0.3f, ny) || solid(ppx + 0.3f, ny)) { ny = floorf(ny) + 1; pvy = 0; pground = 1; psafe = ppx; }
+        else pground = 0;
+    } else if (solid(ppx - 0.3f, ny + 0.9f) || solid(ppx + 0.3f, ny + 0.9f)) { pvy = 0; ny = ppy; }
+    ppy = ny;
+    if (pif) pif--;
+    int tx = (int)ppx, ty = (int)(ppy + 0.5f);
+    if (ty >= 0 && ty < LH && tx >= 0 && tx < LW) {
+        if (lv[ty][tx] == 'o') { lv[ty][tx] = ' '; pscore += 50; }
+        if (lv[ty][tx] == 'F') { pscore += 1000; plevel++; gen_level(plevel); return 1; }
+    }
+    if (ppy < -2) { php--; pif = 90; ppx = psafe - pface * 0.5f; ppy = 7; pvy = 0; pvx = 0; }
+    if (shooter && (kd & KEY_B)) pshoot(ppx + pface * 0.5f, ppy + 0.5f, pface * 0.3f, 0, 1);
+    for (int i = 0; i < 24; i++) {
+        En *e = &en[i];
+        if (!e->alive || fabsf(e->x - pcam) > 12) continue;
+        e->t++;
+        float w = e->kind ? 1.2f : 0.7f, h = e->kind ? 1.8f : 0.8f;
+        if (e->kind == 0) {
+            float d = e->vx > 0 ? 0.4f : -0.4f;
+            if (solid(e->x + d, e->y + 0.2f) || !solid(e->x + d, e->y - 0.5f)) e->vx = -e->vx;
+            e->x += e->vx;
+        } else {
+            e->x += (ppx < e->x ? -0.02f : 0.02f);
+            if (e->x < LW - 14) e->x = LW - 14;
+            if (e->t % 60 == 0) { float dx = ppx - e->x, dy = ppy - e->y, l = sqrtf(dx * dx + dy * dy) + 0.01f; pshoot(e->x, e->y + 1.2f, dx / l * 0.12f, dy / l * 0.12f, 0); }
+        }
+        if (fabsf(e->x - ppx) < w && ppy < e->y + h && ppy + 0.9f > e->y) {
+            if (!shooter && pvy < -0.02f && ppy > e->y + 0.3f) { e->alive = 0; pvy = 0.2f; pscore += 100; }
+            else plat_hurt();
+        }
+    }
+    for (int i = 0; i < 14; i++) {
+        Bl *b = &bl[i];
+        if (b->life <= 0) continue;
+        b->x += b->vx; b->y += b->vy; b->life--;
+        if (solid(b->x, b->y)) { b->life = 0; continue; }
+        if (b->mine) {
+            for (int j = 0; j < 24; j++) {
+                En *e = &en[j];
+                float w = e->kind ? 1.2f : 0.6f, h = e->kind ? 1.8f : 0.8f;
+                if (e->alive && fabsf(e->x - b->x) < w && b->y > e->y && b->y < e->y + h) {
+                    b->life = 0;
+                    if (--e->hp <= 0) {
+                        e->alive = 0; pscore += e->kind ? 2000 : 100;
+                        if (e->kind) { plevel++; gen_level(plevel); return 1; }
+                    }
+                    break;
+                }
+            }
+        } else if (fabsf(b->x - ppx) < 0.45f && b->y > ppy && b->y < ppy + 0.9f) { b->life = 0; plat_hurt(); }
+    }
+    float tc = ppx + pface * 1.5f;
+    if (tc < 8) tc = 8;
+    if (tc > LW - 8) tc = LW - 8;
+    pcam += (tc - pcam) * 0.1f;
+    return php > 0;
+}
+
+static void plat_draw(int attract)
+{
+    if (attract) pcam = 8 + (frame / 2) % 100;
+    if (shooter) glClearColor(5, 3, 10, 31); else glClearColor(11, 19, 30, 31);
+    cam2d(5.6f, 13.2f);
+    begin2d();
+    int x0 = (int)pcam - 10, x1 = (int)pcam + 10;
+    if (x0 < 0) x0 = 0;
+    if (x1 > LW) x1 = LW;
+    for (int i = 0; i < 6; i++) {                                // far hills / towers
+        float bx = i * 9.0f - fmodf(pcam * 0.4f, 9.0f) - 22, bh = 3 + (i * 37 % 4);
+        if (shooter) Q(bx, 0, bx + 3, bh + 3, -0.4f, 24, 16, 44); else Q(bx, 0, bx + 6, bh, -0.4f, 70, 150, 90);
+    }
+    for (int y = 0; y < LH; y++) {
+        for (int x = x0; x < x1; x++) {
+            char c = lv[y][x];
+            if (c == '#' || c == '=') {                           // merge horizontal runs
+                int e = x;
+                while (e + 1 < x1 && lv[y][e + 1] == c) e++;
+                float a = x - pcam, b2 = e + 1 - pcam;
+                if (c == '#') {
+                    if (shooter) Q(a, y, b2, y + 1, 0, 70, 60, 96); else Q(a, y, b2, y + 1, 0, 150, 96, 50);
+                    if (y == LH - 1 || (lv[y + 1][x] != '#')) { if (shooter) Q(a, y + 0.8f, b2, y + 1, 0.02f, 150, 130, 190); else Q(a, y + 0.75f, b2, y + 1, 0.02f, 80, 190, 70); }
+                } else { Q(a, y, b2, y + 1, 0, 200, 120, 60); Q(a, y + 0.42f, b2, y + 0.5f, 0.02f, 120, 60, 30); }
+                x = e;
+            } else if (c == 'o') {
+                float a = x - pcam + 0.3f, w = 0.4f * fabsf(sinf(frame * 0.1f + x)) + 0.05f;
+                Q(a + 0.2f - w / 2, y + 0.25f, a + 0.2f + w / 2, y + 0.75f, 0.05f, 255, 220, 40);
+            } else if (c == 'F') {
+                float a = x - pcam;
+                Q(a + 0.45f, y, a + 0.55f, y + 1, 0.05f, 230, 230, 230);
+                if (y == 7) Q(a + 0.55f, y + 0.3f, a + 1.5f, y + 1, 0.05f, 220, 40, 40);
+            }
+        }
+    }
+    for (int i = 0; i < 24; i++) {
+        En *e = &en[i];
+        if (!e->alive || fabsf(e->x - pcam) > 11) continue;
+        float a = e->x - pcam, y = e->y, wob = sinf(frame * 0.3f + i) * 0.05f;
+        if (e->kind) {                                            // Barone Brodo: a soup pot with a crown
+            Q(a - 1.1f, y, a + 1.1f, y + 1.3f, 0.1f, 120, 124, 140);
+            Q(a - 1.3f, y + 1.2f, a + 1.3f, y + 1.45f, 0.12f, 170, 174, 190);
+            Q(a - 0.9f, y + 1.45f, a + 0.9f, y + 1.6f, 0.12f, 230, 120, 40);
+            Q(a - 0.5f, y + 1.6f, a + 0.5f, y + 2.0f, 0.12f, 250, 210, 60);
+            Q(a - 0.6f, y + 0.6f, a - 0.2f, y + 0.9f, 0.14f, 255, 255, 255); Q(a + 0.2f, y + 0.6f, a + 0.6f, y + 0.9f, 0.14f, 255, 255, 255);
+            Q(a - 0.45f, y + 0.65f, a - 0.3f, y + 0.8f, 0.16f, 20, 20, 20); Q(a + 0.3f, y + 0.65f, a + 0.45f, y + 0.8f, 0.16f, 20, 20, 20);
+        } else if (shooter) {                                     // ladle minion
+            Q(a - 0.35f, y, a + 0.35f, y + 0.5f + wob, 0.1f, 150, 80, 170);
+            Q(a - 0.08f, y + 0.5f, a + 0.08f, y + 1.0f, 0.1f, 190, 190, 200);
+        } else {                                                  // crawdad
+            Q(a - 0.4f, y + wob, a + 0.4f, y + 0.55f + wob, 0.1f, 210, 60, 50);
+            Q(a - 0.55f, y + 0.4f, a - 0.35f, y + 0.75f, 0.1f, 230, 90, 70); Q(a + 0.35f, y + 0.4f, a + 0.55f, y + 0.75f, 0.1f, 230, 90, 70);
+            Q(a - 0.2f, y + 0.35f, a - 0.08f, y + 0.47f, 0.12f, 255, 255, 255); Q(a + 0.08f, y + 0.35f, a + 0.2f, y + 0.47f, 0.12f, 255, 255, 255);
+        }
+    }
+    for (int i = 0; i < 14; i++) if (bl[i].life > 0) {
+        float a = bl[i].x - pcam;
+        if (bl[i].mine) Q(a - 0.15f, bl[i].y - 0.08f, a + 0.15f, bl[i].y + 0.08f, 0.15f, 255, 250, 200);
+        else Q(a - 0.15f, bl[i].y - 0.15f, a + 0.15f, bl[i].y + 0.15f, 0.15f, 255, 120, 40);
+    }
+    if (!attract && (!pif || (frame & 2))) {
+        float a = ppx - pcam, y = ppy, f = pface, step = pground && fabsf(pvx) > 0.02f ? sinf(frame * 0.5f) * 0.08f : 0;
+        if (shooter) {                                            // Cannolino: pastry shell, cream top, cherry
+            Q(a - 0.3f, y + step, a + 0.3f, y + 0.6f, 0.2f, 190, 130, 70);
+            Q(a - 0.34f, y + 0.55f, a + 0.34f, y + 0.85f, 0.2f, 250, 245, 230);
+            Q(a - 0.1f, y + 0.85f, a + 0.1f, y + 1.0f, 0.2f, 220, 30, 50);
+            Q(a + f * 0.1f, y + 0.62f, a + f * 0.22f, y + 0.74f, 0.22f, 20, 20, 20);
+            Q(a + f * 0.3f, y + 0.3f, a + f * 0.6f, y + 0.42f, 0.22f, 120, 124, 140);
+        } else {                                                  // Viper: green coil, yellow belly, cap
+            Q(a - 0.32f, y + step, a + 0.32f, y + 0.8f, 0.2f, 60, 170, 70);
+            Q(a - 0.18f, y + step, a + 0.18f, y + 0.45f, 0.21f, 240, 220, 110);
+            Q(a - 0.36f, y + 0.74f, a + 0.36f, y + 0.92f, 0.21f, 200, 40, 40);
+            Q(a + f * 0.3f, y + 0.74f, a + f * 0.5f, y + 0.8f, 0.21f, 200, 40, 40);
+            Q(a + f * 0.1f, y + 0.55f, a + f * 0.24f, y + 0.68f, 0.22f, 255, 255, 255);
+            Q(a + f * 0.16f, y + 0.57f, a + f * 0.24f, y + 0.65f, 0.23f, 20, 20, 20);
+        }
+    }
+    glEnd();
+    glFlush(0);
+}
+static void plat_hud(void)
+{
+    printf("\x1b[1;1HLIVES ");
+    for (int i = 0; i < 3; i++) printf("%c", i < php ? '#' : '.');
+    printf("  STAGE %d ", plevel + 1);
+}
+
+// ================================================================ Pillman
+static const char *MZ[13] = {
+    "#####################", "#*........#........*#", "#.###.###.#.###.###.#", "#...................#",
+    "#.###.#.#####.#.###.#", "#.....#...#...#.....#", "#####.### # ###.#####", "#.....#.......#.....#",
+    "#.###.#.#####.#.###.#", "#...................#", "#.###.###.#.###.###.#", "#*........#........*#",
+    "#####################" };
+static char dots[13][22];
+typedef struct { int cx, cy, dx, dy; float t; } Mv;
+static Mv pm, gm[3];
+static int pl_score, pl_lives, pl_power, pl_left, pl_level, pl_if;
+
+static int wall(int x, int y) { return x < 0 || y < 0 || x > 20 || y > 12 || MZ[y][x] == '#'; }
+static void pl_place(void)
+{
+    pm = (Mv){ 10, 9, 0, 0, 0 };
+    for (int i = 0; i < 3; i++) gm[i] = (Mv){ 9 + i, 7, 0, 0, 0 };
+    pl_if = 90; pl_power = 0;
+}
+static void pl_board(void)
+{
+    pl_left = 0;
+    for (int y = 0; y < 13; y++) for (int x = 0; x < 21; x++) {
+        dots[y][x] = (MZ[y][x] == '.' || MZ[y][x] == '*') ? MZ[y][x] : ' ';
+        if (dots[y][x] != ' ') pl_left++;
+    }
+    pl_place();
+}
+static void pill_init(void) { pl_score = 0; pl_lives = 3; pl_level = 0; pl_board(); }
+static void pill_cont(void) { pl_lives = 3; pl_place(); }
+static int pill_score(void) { return pl_score; }
+static float mvx(const Mv *m) { return m->cx + m->dx * m->t; }
+static float mvy(const Mv *m) { return m->cy + m->dy * m->t; }
+
+static int pill_tick(u32 kd, u32 kh)
+{
+    (void)kd;
+    int wx = 0, wy = 0;
+    if (kh & KEY_LEFT) wx = -1; else if (kh & KEY_RIGHT) wx = 1; else if (kh & KEY_UP) wy = -1; else if (kh & KEY_DOWN) wy = 1;
+    if ((wx || wy) && wx == -pm.dx && wy == -pm.dy && pm.t > 0) { pm.cx += pm.dx; pm.cy += pm.dy; pm.dx = wx; pm.dy = wy; pm.t = 1 - pm.t; }
+    if (pm.dx || pm.dy) { pm.t += 0.075f; if (pm.t >= 1) { pm.cx += pm.dx; pm.cy += pm.dy; pm.t = 0; } }
+    if (pm.t == 0) {
+        char *d = &dots[pm.cy][pm.cx];
+        if (*d == '.') { *d = ' '; pl_score += 10; pl_left--; }
+        if (*d == '*') { *d = ' '; pl_score += 50; pl_left--; pl_power = 360; }
+        if ((wx || wy) && !wall(pm.cx + wx, pm.cy + wy)) { pm.dx = wx; pm.dy = wy; }
+        else if (wall(pm.cx + pm.dx, pm.cy + pm.dy)) pm.dx = pm.dy = 0;
+    }
+    if (pl_left <= 0) { pl_level++; pl_score += 500; pl_board(); return 1; }
+    if (pl_power) pl_power--;
+    if (pl_if) { pl_if--; return 1; }
+    for (int i = 0; i < 3; i++) {
+        Mv *g = &gm[i];
+        if (g->dx || g->dy) { g->t += pl_power ? 0.035f : 0.05f + pl_level * 0.005f; if (g->t >= 1) { g->cx += g->dx; g->cy += g->dy; g->t = 0; } }
+        if (g->t == 0) {
+            static const int DX[4] = { 1, -1, 0, 0 }, DY[4] = { 0, 0, 1, -1 };
+            int best = -1, bd = 0, opts[4], no = 0;
+            for (int k = 0; k < 4; k++) {
+                if (wall(g->cx + DX[k], g->cy + DY[k])) continue;
+                if (DX[k] == -g->dx && DY[k] == -g->dy && (g->dx || g->dy)) continue;
+                opts[no++] = k;
+                int ddx = pm.cx - (g->cx + DX[k]) + (i == 1 ? 3 : 0), ddy = pm.cy - (g->cy + DY[k]) + (i == 2 ? -3 : 0);
+                int d = ddx * ddx + ddy * ddy;
+                if (pl_power) d = -d;
+                if (best < 0 || d < bd) { best = k; bd = d; }
+            }
+            if (no == 0) { g->dx = -g->dx; g->dy = -g->dy; }
+            else { if (rand() % 100 < 30) best = opts[rand() % no]; g->dx = DX[best]; g->dy = DY[best]; }
+        }
+        float ex = mvx(g) - mvx(&pm), ey = mvy(g) - mvy(&pm);
+        if (ex * ex + ey * ey < 0.4f) {
+            if (pl_power) { pl_score += 200; *g = (Mv){ 10, 7, 0, 0, 0 }; }
+            else { pl_lives--; pl_place(); if (pl_lives <= 0) return 0; break; }
+        }
+    }
+    return 1;
+}
+
+static void pill_draw(int attract)
+{
+    glClearColor(1, 1, 5, 31);
+    cam2d(0, 18.2f);
+    begin2d();
+    for (int y = 0; y < 13; y++) {
+        float wy = 6 - y;
+        for (int x = 0; x < 21; x++) {
+            if (MZ[y][x] == '#') {
+                int e = x;
+                while (e + 1 < 21 && MZ[y][e + 1] == '#') e++;
+                Q(x - 10.5f + 0.08f, wy - 0.42f, e - 9.5f - 0.08f, wy + 0.42f, 0, 40, 70, 220);
+                Q(x - 10.5f + 0.2f, wy - 0.3f, e - 9.5f - 0.2f, wy + 0.3f, 0.02f, 8, 12, 60);
+                x = e;
+            } else if (dots[y][x] == '.') Q(x - 10.08f, wy - 0.08f, x - 9.92f, wy + 0.08f, 0, 255, 230, 200);
+            else if (dots[y][x] == '*') { float r = 0.2f + 0.06f * sinf(frame * 0.2f); Q(x - 10 - r, wy - r, x - 10 + r, wy + r, 0, 120, 255, 140); }
+        }
+    }
+    static const u8 GC[3][3] = { { 240, 80, 200 }, { 80, 230, 230 }, { 250, 160, 40 } };
+    for (int i = 0; i < 3; i++) {
+        float x = mvx(&gm[i]) - 10, y = 6 - mvy(&gm[i]);
+        if (attract) { x = sinf(frame * 0.02f + i * 2) * 6; y = cosf(frame * 0.03f + i) * 3; }
+        int blue = pl_power && (pl_power > 90 || (frame & 8));
+        float wob = sinf(frame * 0.3f + i) * 0.05f;
+        Q(x - 0.36f, y - 0.36f + wob, x + 0.36f, y + 0.36f, 0.1f, blue ? 60 : GC[i][0], blue ? 60 : GC[i][1], blue ? 255 : GC[i][2]);
+        Q(x - 0.48f, y - 0.06f, x - 0.36f, y + 0.06f, 0.1f, GC[i][0], GC[i][1], GC[i][2]);       // germ spikes
+        Q(x + 0.36f, y - 0.06f, x + 0.48f, y + 0.06f, 0.1f, GC[i][0], GC[i][1], GC[i][2]);
+        Q(x - 0.06f, y + 0.36f, x + 0.06f, y + 0.48f, 0.1f, GC[i][0], GC[i][1], GC[i][2]);
+        Q(x - 0.2f, y + 0.02f, x - 0.06f, y + 0.18f, 0.12f, 255, 255, 255); Q(x + 0.06f, y + 0.02f, x + 0.2f, y + 0.18f, 0.12f, 255, 255, 255);
+    }
+    if (!attract && (!pl_if || (frame & 4))) {                    // Pillman: a two-tone capsule
+        float x = mvx(&pm) - 10, y = 6 - mvy(&pm);
+        int horiz = pm.dy == 0;
+        if (horiz) { Q(x - 0.4f, y - 0.26f, x, y + 0.26f, 0.15f, 240, 60, 70); Q(x, y - 0.26f, x + 0.4f, y + 0.26f, 0.15f, 250, 250, 250); }
+        else { Q(x - 0.26f, y - 0.4f, x + 0.26f, y, 0.15f, 240, 60, 70); Q(x - 0.26f, y, x + 0.26f, y + 0.4f, 0.15f, 250, 250, 250); }
+        Q(x - 0.06f, y + 0.02f, x + 0.06f, y + 0.14f, 0.17f, 20, 20, 20);
+    }
+    glEnd();
+    glFlush(0);
+}
+static void pill_hud(void)
+{
+    printf("\x1b[1;1HLIVES ");
+    for (int i = 0; i < 3; i++) printf("%c", i < pl_lives ? '#' : '.');
+    printf("  ROUND %d ", pl_level + 1);
+}
+
+// ================================================================ Last Dream (turn-based battles)
+static const char *LD_MON[6] = { "SLIME KING", "BAT SWARM", "STONE GOLEM", "MIRROR KNIGHT", "STORM WYRM", "DREAM EATER" };
+static const char *LD_CMD[4] = { "FIGHT", "MAGIC  5MP", "HEAL   4MP", "DEFEND" };
+static int ld_hp, ld_mp, ld_mhp, ld_n, ld_sel, ld_state, ld_t, ld_score, ld_def, ld_act;
+static char ld_msg[32];
+
+static void ld_monster(void) { ld_mhp = 30 + ld_n * 14; ld_state = 0; strcpy(ld_msg, "A foe appears!"); }
+static void dream_init(void) { ld_hp = 60; ld_mp = 20; ld_n = 0; ld_score = 0; ld_sel = 0; ld_def = 0; ld_monster(); }
+static void dream_cont(void) { ld_hp = 60; ld_mp = 20; ld_state = 0; }
+static int dream_score(void) { return ld_score; }
+
+static int dream_tick(u32 kd, u32 kh)
+{
+    (void)kh;
+    if (ld_state == 0) {
+        if (kd & KEY_UP) ld_sel = (ld_sel + 3) % 4;
+        if (kd & KEY_DOWN) ld_sel = (ld_sel + 1) % 4;
+        if (kd & KEY_A) {
+            if ((ld_sel == 1 && ld_mp < 5) || (ld_sel == 2 && ld_mp < 4)) { strcpy(ld_msg, "Not enough MP!"); return 1; }
+            ld_act = ld_sel; ld_state = 1; ld_t = 40; ld_def = 0;
+        }
+    } else if (ld_state == 1) {
+        if (--ld_t == 20) {
+            int d;
+            if (ld_act == 0) { d = 8 + rand() % 6 + ld_n; ld_mhp -= d; sprintf(ld_msg, "You hit for %d!", d); }
+            if (ld_act == 1) { d = 18 + rand() % 8 + ld_n; ld_mhp -= d; ld_mp -= 5; sprintf(ld_msg, "Starfire! %d!", d); }
+            if (ld_act == 2) { ld_hp += 25; if (ld_hp > 60) ld_hp = 60; ld_mp -= 4; strcpy(ld_msg, "You feel better."); }
+            if (ld_act == 3) { ld_def = 1; strcpy(ld_msg, "You brace yourself."); }
+        }
+        if (ld_t <= 0) {
+            if (ld_mhp <= 0) { ld_state = 3; ld_t = 70; ld_score += 100 * (ld_n + 1); ld_mp += 4; ld_hp += 10; if (ld_hp > 60) ld_hp = 60; if (ld_mp > 20) ld_mp = 20; strcpy(ld_msg, "Victory!"); }
+            else { ld_state = 2; ld_t = 40; }
+        }
+    } else if (ld_state == 2) {
+        if (--ld_t == 20) {
+            int d = 5 + ld_n * 2 + rand() % 5;
+            if (ld_def) d /= 2;
+            ld_hp -= d; sprintf(ld_msg, "%s hits for %d!", ld_n % 6 < 3 ? "It" : "The foe", d);
+        }
+        if (ld_t <= 0) { if (ld_hp <= 0) { ld_hp = 0; return 0; } ld_state = 0; }
+    } else if (--ld_t <= 0) { ld_n++; ld_monster(); }
+    return 1;
+}
+
+static void dream_draw(int attract)
+{
+    glClearColor(4, 2, 10, 31);
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    gluLookAt(0, 3.0f * SC, 9.0f * SC, 0, 1.6f * SC, 0, 0, 1, 0);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glBindTexture(0, 0);
+    box(-9, -0.1f, -5, 9, 0, 5, 40, 30, 80);
+    for (int i = 0; i < 6; i++) box(-8 + i * 3.2f, 0, -5, -7.4f + i * 3.2f, 3.5f + (i & 1), -4.6f, 60, 44, 110);    // crystal pillars
+    float hx = -3, mx = 3;
+    if (ld_state == 1 && ld_act < 2) hx += sinf((40 - ld_t) / 40.0f * 3.14f) * 2.5f;
+    if (ld_state == 2) mx -= sinf((40 - ld_t) / 40.0f * 3.14f) * 2.5f;
+    int hf = ld_state == 2 && ld_t < 20 && (frame & 2), mf = ld_state == 1 && ld_t < 20 && ld_act < 2 && (frame & 2);
+    if (!attract) {                                               // the hero: blue tunic, sword, shield
+        box(hx - 0.3f, 0, -0.2f, hx - 0.05f, 0.8f, 0.2f, 60, 50, 40); box(hx + 0.05f, 0, -0.2f, hx + 0.3f, 0.8f, 0.2f, 60, 50, 40);
+        box(hx - 0.4f, 0.8f, -0.25f, hx + 0.4f, 1.6f, 0.25f, hf ? 255 : 50, hf ? 255 : 90, hf ? 255 : 200);
+        box(hx - 0.25f, 1.6f, -0.22f, hx + 0.25f, 2.1f, 0.22f, 236, 200, 170);
+        box(hx - 0.28f, 1.95f, -0.25f, hx + 0.28f, 2.2f, 0.25f, 150, 100, 40);
+        box(hx + 0.45f, 1.0f, 0, hx + 1.5f, 1.12f, 0.08f, 220, 224, 240);
+        box(hx - 0.6f, 0.8f, 0.25f, hx - 0.1f, 1.5f, 0.35f, ld_def ? 255 : 170, ld_def ? 230 : 60, 60);
+    }
+    if (ld_state != 3 || (frame & 4)) {
+        int k = attract ? (frame / 240) % 6 : ld_n % 6;
+        float s = 1.0f + 0.12f * (attract ? 0 : ld_n / 6), bob = sinf(frame * 0.08f) * 0.15f;
+        static const u8 MC[6][3] = { { 70, 220, 110 }, { 110, 70, 160 }, { 150, 150, 160 }, { 200, 210, 240 }, { 60, 130, 230 }, { 180, 40, 90 } };
+        int r = mf ? 255 : MC[k][0], g = mf ? 255 : MC[k][1], b = mf ? 255 : MC[k][2];
+        if (k == 0) { box(mx - 1.2f * s, 0, -0.8f, mx + 1.2f * s, 1.2f * s + bob, 0.8f, r, g, b); box(mx - 0.5f, 1.2f * s + bob, -0.3f, mx + 0.5f, 1.5f * s + bob, 0.3f, 250, 210, 60); }
+        else if (k == 1) for (int i = 0; i < 4; i++) { float bx = mx + sinf(frame * 0.1f + i * 1.6f) * 1.2f, by = 1.5f + cosf(frame * 0.13f + i) * 0.7f; box(bx - 0.6f, by, -0.1f, bx + 0.6f, by + 0.15f, 0.1f, r, g, b); box(bx - 0.15f, by - 0.1f, -0.15f, bx + 0.15f, by + 0.3f, 0.15f, r / 2, g / 2, b / 2); }
+        else if (k == 2) { box(mx - 1.0f * s, 0, -0.7f, mx + 1.0f * s, 2.2f * s, 0.7f, r, g, b); box(mx - 0.6f, 2.2f * s, -0.5f, mx + 0.6f, 3.0f * s, 0.5f, r - 20, g - 20, b - 20); box(mx - 1.7f * s, 1.0f, -0.4f, mx - 1.0f * s, 2.0f, 0.4f, r, g, b); box(mx + 1.0f * s, 1.0f, -0.4f, mx + 1.7f * s, 2.0f, 0.4f, r, g, b); }
+        else if (k == 3) { box(mx - 0.45f, 0, -0.3f, mx + 0.45f, 1.7f * s, 0.3f, r, g, b); box(mx - 0.3f, 1.7f * s, -0.25f, mx + 0.3f, 2.3f * s, 0.25f, r, g, b); box(mx - 1.6f, 1.0f, 0, mx - 0.5f, 1.12f, 0.08f, 255, 255, 255); }
+        else if (k == 4) for (int i = 0; i < 6; i++) { float bx = mx + i * 0.5f - 1.2f, by = 1.2f + sinf(frame * 0.1f + i * 0.8f) * 0.6f + bob; box(bx - 0.35f, by, -0.35f, bx + 0.35f, by + 0.6f, 0.35f, r, g - i * 10, b); }
+        else { box(mx - 1.3f * s, 0.6f + bob, -0.9f, mx + 1.3f * s, 2.6f * s + bob, 0.9f, r, g, b); box(mx - 0.9f, 1.0f + bob, 0.9f, mx + 0.9f, 1.4f + bob, 1.0f, 20, 0, 10); box(mx - 0.7f, 1.9f + bob, 0.9f, mx - 0.3f, 2.2f + bob, 1.0f, 255, 240, 80); box(mx + 0.3f, 1.9f + bob, 0.9f, mx + 0.7f, 2.2f + bob, 1.0f, 255, 240, 80); }
+    }
+    glFlush(0);
+}
+static void dream_hud(void)
+{
+    printf("\x1b[1;1HHP %2d/60  MP %2d/20   ", ld_hp, ld_mp);
+    printf("\x1b[3;1H%-14s HP %3d  ", LD_MON[ld_n % 6], ld_mhp > 0 ? ld_mhp : 0);
+    for (int i = 0; i < 4; i++) printf("\x1b[%d;2H%c%-11s", 17 + i, (ld_state == 0 && i == ld_sel) ? '>' : ' ', LD_CMD[i]);
+    printf("\x1b[22;1H%-28s", ld_msg);
+}
+
+// ================================================================ Cruisin' the Planet (3D road racer)
+typedef struct { float d, x, v; } Car;
+static Car tc[6];
+static float cr_d, cr_x, cr_v, cr_time, cr_next;
+static int cr_stage;
+static float curve(float d) { return 7 * sinf(d * 0.012f) + 4 * sinf(d * 0.031f); }
+static void cruise_init(void)
+{
+    cr_d = 0; cr_x = 0; cr_v = 0; cr_time = 45; cr_next = 1200; cr_stage = 0;
+    for (int i = 0; i < 6; i++) tc[i] = (Car){ 60 + i * 45, (i & 1) ? 1.8f : -1.8f, 0.3f + (i % 3) * 0.08f };
+}
+static void cruise_cont(void) { cr_time = 30; }
+static int cruise_score(void) { return (int)cr_d; }
+static int cruise_tick(u32 kd, u32 kh)
+{
+    (void)kd;
+    if (kh & KEY_LEFT) cr_x -= 0.1f * (0.3f + cr_v);
+    if (kh & KEY_RIGHT) cr_x += 0.1f * (0.3f + cr_v);
+    if (kh & KEY_A) cr_v += 0.006f; else if (kh & KEY_B) cr_v -= 0.02f; else cr_v -= 0.003f;
+    if (cr_v > 1.0f) cr_v = 1.0f;
+    if (cr_v < 0) cr_v = 0;
+    if (fabsf(cr_x - curve(cr_d)) > 4.2f && cr_v > 0.25f) cr_v *= 0.96f;
+    cr_d += cr_v; cr_time -= 1 / 60.0f;
+    if (cr_d >= cr_next) { cr_time += 25; cr_next += 1200; cr_stage++; }
+    for (int i = 0; i < 6; i++) {
+        Car *c = &tc[i];
+        c->d += c->v;
+        if (c->d < cr_d - 12) { c->d = cr_d + 110 + rand() % 90; c->x = (rand() & 1) ? 1.8f : -1.8f; c->v = 0.28f + (rand() % 20) * 0.01f; }
+        if (fabsf(c->d - cr_d) < 2.4f && fabsf(curve(c->d) + c->x - cr_x) < 1.5f) { cr_v *= 0.3f; c->d += 3; }
+    }
+    return cr_time > 0;
+}
+#define CS 0.3f
+static void cbox(float x0, float y0, float z0, float x1, float y1, float z1, int r, int g, int b) { box(x0 * CS, y0 * CS, z0 * CS, x1 * CS, y1 * CS, z1 * CS, r, g, b); }
+static void cruise_draw(int attract)
+{
+    static const u8 SKY[3][3] = { { 14, 20, 31 }, { 31, 18, 10 }, { 4, 4, 12 } };
+    static const u8 GR[3][3] = { { 60, 150, 60 }, { 200, 170, 110 }, { 230, 236, 244 } };
+    int st = cr_stage % 3;
+    if (attract) { cr_d += 0.6f; cr_x = curve(cr_d); }
+    glClearColor(SKY[st][0], SKY[st][1], SKY[st][2], 31);
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    float ahead = curve(cr_d + 25) - cr_x;
+    gluLookAt(0, 2.4f * CS * SC, 5.5f * CS * SC, ahead * 0.5f * CS * SC, 0.8f * CS * SC, -20 * CS * SC, 0, 1, 0);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glBindTexture(0, 0);
+    float base = floorf(cr_d / 3) * 3;
+    glBegin(GL_QUADS);
+    for (int i = 33; i >= -1; i--) {
+        float d0 = base + i * 3, d1 = d0 + 3, z0 = -(d0 - cr_d) * CS, z1 = -(d1 - cr_d) * CS;
+        float a0 = (curve(d0) - cr_x) * CS, a1 = (curve(d1) - cr_x) * CS;
+        int alt = ((int)(d0 / 3)) & 1;
+        C(GR[st][0] - alt * 14, GR[st][1] - alt * 14, GR[st][2] - alt * 14);
+        V(a0 - 26 * CS, -0.02f, z0); V(a0 + 26 * CS, -0.02f, z0); V(a1 + 26 * CS, -0.02f, z1); V(a1 - 26 * CS, -0.02f, z1);
+        C(70 + alt * 8, 70 + alt * 8, 78 + alt * 8);
+        V(a0 - 4.5f * CS, 0, z0); V(a0 + 4.5f * CS, 0, z0); V(a1 + 4.5f * CS, 0, z1); V(a1 - 4.5f * CS, 0, z1);
+        C(alt ? 230 : 200, alt ? 230 : 40, alt ? 230 : 40);                                           // rumble strips
+        V(a0 - 4.9f * CS, 0.01f, z0); V(a0 - 4.5f * CS, 0.01f, z0); V(a1 - 4.5f * CS, 0.01f, z1); V(a1 - 4.9f * CS, 0.01f, z1);
+        V(a0 + 4.5f * CS, 0.01f, z0); V(a0 + 4.9f * CS, 0.01f, z0); V(a1 + 4.9f * CS, 0.01f, z1); V(a1 + 4.5f * CS, 0.01f, z1);
+        if (alt) { C(240, 240, 240); V(a0 - 0.1f * CS, 0.01f, z0); V(a0 + 0.1f * CS, 0.01f, z0); V(a1 + 0.1f * CS, 0.01f, z1); V(a1 - 0.1f * CS, 0.01f, z1); }
+    }
+    glEnd();
+    for (int i = 0; i < 32; i += 4) {                               // roadside scenery
+        float d0 = base + i * 3, z = -(d0 - cr_d), a = curve(d0) - cr_x;
+        int k = ((int)(d0 / 12)) & 1;
+        for (int s = -1; s <= 1; s += 2) {
+            float x = a + s * (7 + k * 2);
+            if (st == 0) { cbox(x - 0.2f, 0, z - 0.2f, x + 0.2f, 2, z + 0.2f, 96, 66, 40); cbox(x - 1.2f, 2, z - 1.2f, x + 1.2f, 4.5f, z + 1.2f, 40, 120, 50); }
+            else if (st == 1) { cbox(x - 0.3f, 0, z - 0.3f, x + 0.3f, 3, z + 0.3f, 60, 140, 70); cbox(x - 0.9f, 1.5f, z - 0.2f, x - 0.3f, 1.9f, z + 0.2f, 60, 140, 70); }
+            else { cbox(x - 0.15f, 0, z - 0.15f, x + 0.15f, 4, z + 0.15f, 90, 90, 100); cbox(x - 0.5f, 4, z - 0.3f, x + 0.5f, 4.3f, z + 0.3f, 255, 240, 180); }
+        }
+    }
+    if ((int)((cr_next - cr_d) / 3) < 33 && cr_next > cr_d) {     // checkpoint arch
+        float z = -(cr_next - cr_d), a = curve(cr_next) - cr_x;
+        cbox(a - 5.2f, 0, z - 0.2f, a - 4.8f, 5, z + 0.2f, 240, 200, 40); cbox(a + 4.8f, 0, z - 0.2f, a + 5.2f, 5, z + 0.2f, 240, 200, 40);
+        cbox(a - 5.2f, 4.2f, z - 0.2f, a + 5.2f, 5.2f, z + 0.2f, 220, 40, 40);
+    }
+    for (int i = 0; i < 6; i++) {
+        float z = -(tc[i].d - cr_d), x = curve(tc[i].d) + tc[i].x - cr_x;
+        if (z > 4 || z < -100) continue;
+        static const u8 TCc[3][3] = { { 60, 90, 220 }, { 240, 200, 40 }, { 230, 230, 230 } };
+        cbox(x - 0.85f, 0.25f, z - 1.8f, x + 0.85f, 0.95f, z + 1.8f, TCc[i % 3][0], TCc[i % 3][1], TCc[i % 3][2]);
+        cbox(x - 0.7f, 0.95f, z - 0.9f, x + 0.7f, 1.5f, z + 0.8f, 40, 50, 70);
+    }
+    if (!attract) {
+        float tilt = 0;
+        cbox(-0.9f + tilt, 0.25f, -1.9f, 0.9f + tilt, 0.9f, 1.9f, 220, 30, 40);
+        cbox(-0.75f, 0.9f, -0.7f, 0.75f, 1.4f, 0.9f, 30, 40, 60);
+        cbox(-0.95f, 0.9f, 1.5f, 0.95f, 1.25f, 1.8f, 180, 20, 30);
+        cbox(-0.95f, 0, -1.5f, -0.75f, 0.5f, -0.9f, 20, 20, 20); cbox(0.75f, 0, -1.5f, 0.95f, 0.5f, -0.9f, 20, 20, 20);
+        cbox(-0.95f, 0, 0.9f, -0.75f, 0.5f, 1.5f, 20, 20, 20); cbox(0.75f, 0, 0.9f, 0.95f, 0.5f, 1.5f, 20, 20, 20);
+    }
+    glFlush(0);
+}
+static void cruise_hud(void)
+{
+    static const char *ST[3] = { "GREEN HILLS ", "RED DESERT  ", "NIGHT CITY  " };
+    printf("\x1b[1;1HTIME %2d  %3d KM/H  ", (int)cr_time, (int)(cr_v * 220));
+    printf("\x1b[2;1H%s", ST[cr_stage % 3]);
+}
+
+// ================================================================ Dirt Road Brawler (one-on-one fighter)
+typedef struct { float x; int st, t, hp, face; } Ft;      // st: 0 idle 1 punch 2 kick 3 block 4 hit 5 down
+static Ft fa, fb;
+static Look fl[2];
+static int fl_ready, br_round, br_score, br_wait;
+static void br_new(void) { fa = (Ft){ -1.5f, 0, 0, 100, 1 }; fb = (Ft){ 1.5f, 0, 0, 100, -1 }; br_wait = 90; }
+static void brawl_init(void)
+{
+    if (!fl_ready) {
+        fl_ready = 1;
+        npc_look(&fl[0], 0, 2, HAIR_SHORT, 2, 0, 1, 0, 1, 4, 1.0f, 1.05f);     // Dusty: red shirt, blue jeans
+        npc_look(&fl[1], 0, 5, HAIR_BALD, 0, 1, 4, 3, 9, 4, 1.05f, 1.2f);       // Big Hoss
+    }
+    br_round = 0; br_score = 0; br_new();
+}
+static void brawl_cont(void) { fa.hp = 100; fa.st = 0; br_wait = 60; }
+static int brawl_score(void) { return br_score; }
+static void br_attack(Ft *a, Ft *d, int dmgp, int dmgk)
+{
+    int hitf = a->st == 1 ? 7 : 13; float rng = a->st == 1 ? 1.25f : 1.6f;
+    if ((a->st == 1 || a->st == 2) && a->t == hitf && fabsf(a->x - d->x) < rng && d->st != 5) {
+        int dmg = a->st == 1 ? dmgp : dmgk;
+        if (d->st == 3) dmg /= 4; else { d->st = 4; d->t = 0; }
+        d->hp -= dmg; d->x += a->face * 0.25f;
+        if (d->hp <= 0) { d->hp = 0; d->st = 5; d->t = 0; }
+    }
+}
+static void br_step(Ft *f) { f->t++; if ((f->st == 1 && f->t > 18) || (f->st == 2 && f->t > 28) || (f->st == 4 && f->t > 16)) { f->st = 0; f->t = 0; } }
+static int brawl_tick(u32 kd, u32 kh)
+{
+    if (br_wait) { br_wait--; return 1; }
+    if (fa.st == 0 || fa.st == 3) {
+        fa.st = (kh & KEY_L) || (kh & KEY_DOWN) ? 3 : 0;
+        if (fa.st == 0) {
+            if (kh & KEY_LEFT) fa.x -= 0.05f;
+            if (kh & KEY_RIGHT) fa.x += 0.05f;
+            if (kd & KEY_A) { fa.st = 1; fa.t = 0; }
+            if (kd & KEY_B) { fa.st = 2; fa.t = 0; }
+        }
+    }
+    float dist = fb.x - fa.x;
+    if (fb.st == 0 || fb.st == 3) {                               // CPU
+        fb.st = 0;
+        int ag = 3 + br_round * 2;
+        if (dist > 1.5f) fb.x -= 0.03f + br_round * 0.004f;
+        else if ((fa.st == 1 || fa.st == 2) && rand() % 100 < 20 + br_round * 8) fb.st = 3;
+        else if (rand() % 100 < ag) { fb.st = (rand() & 1) ? 1 : 2; fb.t = 0; }
+        else if (dist < 0.9f) fb.x += 0.03f;
+    }
+    if (fa.x < -5) fa.x = -5;
+    if (fb.x > 5) fb.x = 5;
+    if (fb.x - fa.x < 0.8f) { float m = (0.8f - (fb.x - fa.x)) / 2; fa.x -= m; fb.x += m; }
+    br_attack(&fa, &fb, 7, 12); br_attack(&fb, &fa, 6 + br_round, 10 + br_round);
+    br_step(&fa); br_step(&fb);
+    if (fb.st == 5 && fb.t > 100) { br_round++; br_score += 1000 + fa.hp * 10; int hp = fa.hp + 30; br_new(); fa.hp = hp > 100 ? 100 : hp; }
+    if (fa.st == 5 && fa.t > 100) return 0;
+    if (fa.st == 5 || fb.st == 5) { fa.t++; fb.t++; }
+    return 1;
+}
+static void br_pose(const Ft *f, Pose *p)
+{
+    memset(p, 0, sizeof *p);
+    p->py = -MAT_Y - 0.05f; p->torso = 10; p->head = -6;
+    p->sh[0] = 45; p->sh[1] = 40; p->el[0] = 95; p->el[1] = 100; p->roll[0] = p->roll[1] = 16;
+    p->hip[0] = 14; p->hip[1] = -6; p->kn[0] = 18; p->kn[1] = 20; p->hroll[0] = p->hroll[1] = 6;
+    float k = f->t;
+    if (f->st == 0) p->py += sinf(frame * 0.15f) * 0.02f;
+    if (f->st == 1) { float a = k < 7 ? k / 7 : 1 - (k - 7) / 11; p->sh[1] = 40 + 50 * a; p->el[1] = 100 - 96 * a; p->torso = 10 + 12 * a; p->pz = 0.15f * a; }
+    if (f->st == 2) { float a = k < 13 ? k / 13 : 1 - (k - 13) / 15; p->hip[1] = -6 + 104 * a; p->kn[1] = 20 - 14 * a; p->torso = 10 - 22 * a; }
+    if (f->st == 3) { p->sh[0] = p->sh[1] = 80; p->el[0] = p->el[1] = 130; p->roll[0] = p->roll[1] = 4; p->torso = 4; }
+    if (f->st == 4) { p->torso = -18; p->head = -26; p->pz = -0.15f; p->sh[0] = p->sh[1] = 20; p->el[0] = p->el[1] = 30; }
+    if (f->st == 5) { float a = k < 24 ? k / 24 : 1; p->body = -90 * a; p->py = -MAT_Y - 0.05f - 0.87f * a; p->sh[0] = p->sh[1] = 20 + 100 * a; p->el[0] = p->el[1] = 20; p->hip[0] = p->hip[1] = 8; p->kn[0] = p->kn[1] = 12; p->torso = 0; }
+}
+static Motion br_mo[2]; static int br_last[2] = { -1, -1 };
+// the arcade brawler runs through the same motion layer as the matches: overshoot, limb speed limits, bounce on the KO
+static void br_smooth(int i, const Ft *f, Pose *p)
+{
+    static const signed char CLS[6] = { MC_IDLE, MC_STRIKE, MC_KICK, MC_DODGE, MC_DODGE, MC_FALL };
+    if (f->st != br_last[i]) {
+        if (f->st == 4) motion_hit(&br_mo[i], 0.6f);
+        else if (f->st == 5) { motion_hit(&br_mo[i], 1.0f); motion_fall(&br_mo[i], 0.2f, 1.2f); }
+        br_last[i] = f->st;
+    }
+    Pose t = *p; motion_step(&br_mo[i], &t, CLS[f->st < 6 ? f->st : 0], p);
+}
+static void brawl_draw(int attract)
+{
+    glClearColor(18, 22, 30, 31);
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    float mid = attract ? 0 : (fa.x + fb.x) / 2;
+    gluLookAt(mid * SC, 1.5f * SC, 5.4f * SC, mid * SC, 1.0f * SC, 0, 0, 1, 0);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glBindTexture(0, 0);
+    box(-10, -0.1f, -1.5f, 10, 0, 1.5f, 150, 110, 64);                        // the dirt road
+    box(-10, -0.1f, -8, 10, -0.02f, -1.5f, 80, 140, 60); box(-10, -0.1f, 1.5f, 10, -0.02f, 4, 80, 140, 60);
+    for (int i = -4; i <= 4; i++) { box(i * 2.2f - 0.06f, 0, -1.9f, i * 2.2f + 0.06f, 0.9f, -1.8f, 110, 80, 50); }
+    box(-10, 0.5f, -1.88f, 10, 0.58f, -1.82f, 120, 90, 56); box(-10, 0.2f, -1.88f, 10, 0.28f, -1.82f, 120, 90, 56);
+    box(-7, 0, -7, -3, 3, -5, 170, 40, 40); box(-7.3f, 3, -7.2f, -2.7f, 3.3f, -4.8f, 90, 30, 30);        // barn
+    box(-5.5f, 0, -5, -4.5f, 1.8f, -4.95f, 250, 250, 240);
+    box(4.6f, 0, -6, 4.8f, 4, -5.8f, 110, 110, 120);                                                      // windmill
+    for (int i = 0; i < 4; i++) { float a = frame * 0.03f + i * 1.571f; box(4.7f + cosf(a) * 0.1f, 4 + sinf(a) * 0.1f, -5.7f, 4.7f + cosf(a) * 1.3f + 0.1f, 4 + sinf(a) * 1.3f + 0.1f, -5.65f, 230, 230, 230); }
+    lights_on();
+    Pose p;
+    if (attract) { Ft d = { 0, 0, 0, 100, 1 }; d.st = (frame / 30) % 3; d.t = frame % 30 < 18 ? frame % 30 : 0; br_pose(&d, &p); draw_wrestler(&fl[0], -1, 0, 90, &p, 2); d.st = 0; br_pose(&d, &p); draw_wrestler(&fl[1], 1, 0, -90, &p, 3); }
+    else { br_pose(&fa, &p); br_smooth(0, &fa, &p); draw_wrestler(&fl[0], fa.x, 0, 90, &p, 2); br_pose(&fb, &p); br_smooth(1, &fb, &p); draw_wrestler(&fl[1], fb.x, 0, -90, &p, 3); }
+    glFlush(0);
+}
+static void bar(int hp) { for (int i = 0; i < 10; i++) printf("%c", i * 10 < hp ? '#' : '.'); }
+static void brawl_hud(void)
+{
+    printf("\x1b[1;1HDUSTY "); bar(fa.hp);
+    printf("\x1b[2;1HHOSS  "); bar(fb.hp);
+    printf("  RD %d", br_round + 1);
+    printf("\x1b[10;11H%s", br_wait > 30 ? "  FIGHT!  " : fb.st == 5 ? "   K.O.   " : fa.st == 5 ? " YOU LOSE " : "          ");
+}
+
+// ================================================================ Air Hockey (first to seven)
+static float hx, hy, hvx, hvy, mx_, my_, cx_, cy_;
+static int hs_me, hs_cpu, hk_round, hk_score, hk_wait;
+static void hk_serve(int to_me) { hx = 0; hy = to_me ? -2 : 2; hvx = hvy = 0; hk_wait = 50; }
+static void hockey_init(void) { hs_me = hs_cpu = hk_round = hk_score = 0; mx_ = 0; my_ = -5; cx_ = 0; cy_ = 5; hk_serve(1); }
+static void hockey_cont(void) { hs_me = hs_cpu = 0; hk_serve(1); }
+static int hockey_score(void) { return hk_score; }
+static void hk_mallet(float px, float py, float pvx, float pvy)
+{
+    float dx = hx - px, dy = hy - py, d = sqrtf(dx * dx + dy * dy);
+    if (d < 0.95f && d > 0.001f) {
+        dx /= d; dy /= d; hx = px + dx * 0.95f; hy = py + dy * 0.95f;
+        float rel = (hvx - pvx) * dx + (hvy - pvy) * dy;
+        if (rel < 0) { hvx -= 1.9f * rel * dx; hvy -= 1.9f * rel * dy; }
+        float sp = sqrtf(hvx * hvx + hvy * hvy); if (sp > 0.42f) { hvx *= 0.42f / sp; hvy *= 0.42f / sp; }
+    }
+}
+// Two-screen mode while playing: the CPU's half is the 3D view on the top screen, your half is drawn on the
+// bottom (touch) screen at the same scale (24 px per table unit, centre line on the seam between screens).
+static u16 *hk_sub, hk_bg[256 * 192];
+static int hk_split, hk_bg_ok, hk_old[2][3];
+#define HK_S 24.0f
+static int hk_px(float x) { return 128 + (int)(x * HK_S); }
+static int hk_py(float y) { return (int)(-y * HK_S); }
+
+static int hockey_tick(u32 kd, u32 kh)
+{
+    (void)kd;
+    float ox = mx_, oy = my_, ocx = cx_, ocy = cy_, sp = 0.16f;
+    if (kh & KEY_LEFT) mx_ -= sp;
+    if (kh & KEY_RIGHT) mx_ += sp;
+    if (kh & KEY_UP) my_ += sp;
+    if (kh & KEY_DOWN) my_ -= sp;
+    if (hk_split && (kh & KEY_TOUCH)) {               // drag the mallet with the stylus
+        touchPosition tp; touchRead(&tp);
+        if (tp.px || tp.py) {
+            float tx = (tp.px - 128) / HK_S, ty = -tp.py / HK_S, dx = tx - mx_, dy = ty - my_, d = sqrtf(dx * dx + dy * dy), mv = 0.42f;
+            if (d > mv) { dx *= mv / d; dy *= mv / d; }
+            mx_ += dx; my_ += dy;
+        }
+    }
+    if (mx_ < -3.4f) mx_ = -3.4f;
+    if (mx_ > 3.4f) mx_ = 3.4f;
+    if (my_ < -6.3f) my_ = -6.3f;
+    if (my_ > -0.6f) my_ = -0.6f;
+    float cs = 0.07f + hk_round * 0.012f, tx = hy > 0 ? hx : hx * 0.4f, ty = (hy > 0.5f && hvy > -0.05f) ? hy + 0.3f : 5.2f;
+    if (hy > cy_) ty = hy + 0.6f;
+    cx_ += tx > cx_ ? (tx - cx_ > cs ? cs : tx - cx_) : (cx_ - tx > cs ? -cs : tx - cx_);
+    cy_ += ty > cy_ ? (ty - cy_ > cs ? cs : ty - cy_) : (cy_ - ty > cs ? -cs : ty - cy_);
+    if (cy_ < 0.6f) cy_ = 0.6f;
+    if (cy_ > 6.3f) cy_ = 6.3f;
+    if (hk_wait) { hk_wait--; return 1; }
+    hx += hvx; hy += hvy; hvx *= 0.995f; hvy *= 0.995f;
+    if (hx < -3.6f) { hx = -3.6f; hvx = -hvx; }
+    if (hx > 3.6f) { hx = 3.6f; hvx = -hvx; }
+    if (fabsf(hy) > 6.6f) {
+        if (fabsf(hx) < 1.3f) {
+            if (hy > 0) { hs_me++; hk_score += 100; hk_serve(0); } else { hs_cpu++; hk_serve(1); }
+            if (hs_me >= 7) { hk_score += 1000; hk_round++; hs_me = hs_cpu = 0; }
+            if (hs_cpu >= 7) return 0;
+            return 1;
+        }
+        hy = hy > 0 ? 6.6f : -6.6f; hvy = -hvy;
+    }
+    hk_mallet(mx_, my_, mx_ - ox, my_ - oy); hk_mallet(cx_, cy_, cx_ - ocx, cy_ - ocy);
+    return 1;
+}
+static void hk_make_bg(void)
+{
+    for (int y = 0; y < 192; y++) for (int x = 0; x < 256; x++) {
+        float tx = (x - 128) / HK_S, ty = -y / HK_S;
+        u16 c;
+        if (fabsf(tx) > 4.6f || ty < -7.6f) c = RGB15(2, 2, 6);                         // cabinet
+        else if (fabsf(tx) > 4.1f || ty < -7.1f) {                                      // rail: dark with a chrome lip
+            float e = fabsf(tx) > 4.1f ? fabsf(tx) - 4.1f : -7.1f - ty;
+            int k = e < 0.08f ? 26 : 6 + (int)(e * 10);
+            c = RGB15(k / 2, k / 2, k);
+            if (ty < -7.1f && fabsf(tx) < 1.3f) c = RGB15(1, 1, 2);                      // your goal mouth
+        } else {
+            int g = 29 - (int)((fabsf(tx) / 4.1f) * 3) - (int)((-ty / 7.1f) * 2);          // soft vignette on the ice
+            c = RGB15(g - 2, g, 31);
+            if (((x + 6) % 12 == 0) && ((y + 6) % 12 == 0)) c = RGB15(g - 8, g - 6, 27);  // air holes
+            float rc = sqrtf(tx * tx + ty * ty);
+            if (fabsf(rc - 1.5f) < 0.06f) c = RGB15(12, 18, 30);                          // centre circle (lower half)
+            float rg = sqrtf(tx * tx + (ty + 7.1f) * (ty + 7.1f));
+            if (fabsf(rg - 1.8f) < 0.06f) c = RGB15(28, 10, 12);                          // goal crease
+            if (y < 3) c = RGB15(31, 8, 8);                                               // centre line on the seam
+        }
+        hk_bg[y * 256 + x] = c | BIT(15);
+    }
+    hk_bg_ok = 1;
+}
+static void hk_restore(int cx, int cy, int r)
+{
+    for (int y = cy - r - 1; y <= cy + r + 1; y++) if (y >= 0 && y < 192)
+        for (int x = cx - r - 1; x <= cx + r + 1; x++) if (x >= 0 && x < 256) hk_sub[y * 256 + x] = hk_bg[y * 256 + x];
+}
+// Pre-rendered round sprites (0 = transparent): drawing them per frame is just a masked copy.
+#define HK_MR 14
+#define HK_PR 10
+static u16 spr_mallet[(2 * HK_MR + 1) * (2 * HK_MR + 1)], spr_puck[(2 * HK_PR + 1) * (2 * HK_PR + 1)], spr_shadow[(2 * HK_PR + 1) * (2 * HK_PR + 1)];
+static void hk_render_disc(u16 *dst, int r, int cr, int cg, int cb, int knob)
+{
+    int w = 2 * r + 1;
+    for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x++) {
+        int d2 = x * x + y * y; u16 *o = &dst[(y + r) * w + x + r];
+        if (d2 > r * r) { *o = 0; continue; }
+        float d = sqrtf((float)d2) / r;
+        float lit = 1.0f - 0.45f * d + ((x + y) < -r / 2 ? 0.15f : 0);
+        if (d > 0.82f) lit *= 0.7f;
+        if (knob && d < 0.42f) lit = 1.15f - d * 0.6f;
+        int R = (int)(cr * lit), G = (int)(cg * lit), B = (int)(cb * lit);
+        if (R > 31) R = 31; if (G > 31) G = 31; if (B > 31) B = 31;
+        *o = RGB15(R, G, B) | BIT(15);
+    }
+}
+static void hk_blit(const u16 *spr, int r, int cx, int cy)
+{
+    int w = 2 * r + 1;
+    for (int y = 0; y < w; y++) { int sy = cy - r + y; if (sy < 0 || sy >= 192) continue;
+        u16 *row = &hk_sub[sy * 256]; const u16 *src = &spr[y * w];
+        for (int x = 0; x < w; x++) { int sx = cx - r + x; if (src[x] && sx >= 0 && sx < 256) row[sx] = src[x]; } }
+}
+static void hk_bottom_frame(void)
+{
+    if (!hk_split || !hk_sub) return;
+    int px = hk_px(hx), py = hk_py(hy), mx = hk_px(mx_), my = hk_py(my_);
+    int puck = hy < 0.45f;                                // overlaps the seam slightly so it never vanishes between screens
+    // erase last frame's objects, then draw the new ones (all cheap copies, done in one go)
+    if (hk_old[0][2]) hk_restore(hk_old[0][0], hk_old[0][1], hk_old[0][2]);
+    if (hk_old[1][2]) hk_restore(hk_old[1][0], hk_old[1][1], hk_old[1][2]);
+    hk_old[0][2] = hk_old[1][2] = 0;
+    if (puck) {
+        hk_blit(spr_shadow, HK_PR, px + 2, py + 2);
+        hk_blit(spr_puck, HK_PR, px, py);
+        hk_old[0][0] = px + 1; hk_old[0][1] = py + 1; hk_old[0][2] = HK_PR + 2;
+    }
+    hk_blit(spr_mallet, HK_MR, mx, my);
+    hk_old[1][0] = mx; hk_old[1][1] = my; hk_old[1][2] = HK_MR;
+}
+void hockey_split(u16 *sub, int on)
+{
+    hk_sub = sub; hk_split = on;
+    hk_old[0][2] = hk_old[1][2] = 0;
+    if (!on && sub) dmaFillHalfWords(RGB15(2, 1, 4) | BIT(15), sub, 256 * 192 * 2);   // hand back a clean screen
+    if (on) {
+        if (!hk_bg_ok) {
+            hk_make_bg();
+            hk_render_disc(spr_mallet, HK_MR, 30, 7, 9, 1);
+            hk_render_disc(spr_puck, HK_PR, 7, 7, 9, 1);
+            hk_render_disc(spr_shadow, HK_PR, 18, 20, 26, 0);
+        }
+        DC_FlushRange(hk_bg, sizeof hk_bg);
+        dmaCopy(hk_bg, sub, sizeof hk_bg);
+    }
+}
+static void hk_disc(float x, float y, float r, float z, int cr, int cg, int cb)
+{
+    float a = r * 0.414f, b = r * 0.707f;            // three overlapping quads give a near-round silhouette
+    Q(x - r, y - a, x + r, y + a, z, cr, cg, cb);
+    Q(x - a, y - r, x + a, y + r, z, cr, cg, cb);
+    Q(x - b, y - b, x + b, y + b, z, cr, cg, cb);
+}
+// ---- top half in two-screen mode: built to match the bottom bitmap (hk_make_bg) pixel-for-pixel in style
+static void C15(int r, int g, int b) { C(r * 255 / 31, g * 255 / 31, b * 255 / 31); }
+static void V2(float x, float y, float z) { V(x, y, z); }
+static void hk_quad15(float x0, float y0, float x1, float y1, float z, int r, int g, int b)
+{
+    C15(r, g, b); V2(x0, y0, z); V2(x1, y0, z); V2(x1, y1, z); V2(x0, y1, z);
+}
+// radial-shaded disc as a fan of degenerate quads (centre colour -> edge colour)
+static void hk_fan(float cx, float cy, float r, float z, int c0[3], int c1[3])
+{
+    for (int i = 0; i < 16; i++) {
+        float a0 = i * 0.3927f, a1 = (i + 1) * 0.3927f;
+        C15(c0[0], c0[1], c0[2]); V2(cx, cy, z); V2(cx, cy, z);
+        C15(c1[0], c1[1], c1[2]); V2(cx + cosf(a1) * r, cy + sinf(a1) * r, z); V2(cx + cosf(a0) * r, cy + sinf(a0) * r, z);
+    }
+}
+static void hk_disc3(float cx, float cy, float r, float z, int cr, int cg, int cb, int knob)
+{
+    #define SH(k) { (int)(cr * (k)) > 31 ? 31 : (int)(cr * (k)), (int)(cg * (k)) > 31 ? 31 : (int)(cg * (k)), (int)(cb * (k)) > 31 ? 31 : (int)(cb * (k)) }
+    int rim0[3] = SH(0.62f), rim1[3] = SH(0.5f), f0[3] = SH(1.05f), f1[3] = SH(0.66f), k0[3] = SH(1.15f), k1[3] = SH(0.92f);
+    hk_fan(cx, cy, r, z, rim0, rim1);
+    hk_fan(cx, cy, r * 0.82f, z + 0.005f, f0, f1);
+    if (knob) hk_fan(cx, cy, r * 0.42f, z + 0.01f, k0, k1);
+    #undef SH
+}
+static void hk_ring(float cx, float cy, float r, float w, float a0, float a1, float z, int cr, int cg, int cb)
+{
+    C15(cr, cg, cb);
+    for (int i = 0; i < 24; i++) {
+        float t0 = a0 + (a1 - a0) * i / 24, t1 = a0 + (a1 - a0) * (i + 1) / 24;
+        V2(cx + cosf(t0) * (r - w), cy + sinf(t0) * (r - w), z); V2(cx + cosf(t1) * (r - w), cy + sinf(t1) * (r - w), z);
+        V2(cx + cosf(t1) * (r + w), cy + sinf(t1) * (r + w), z); V2(cx + cosf(t0) * (r + w), cy + sinf(t0) * (r + w), z);
+    }
+}
+static void hk_top_half(void)
+{
+    glClearColor(2, 2, 6, 31);
+    cam2d(4.0f, 8.98f);
+    begin2d();
+    // rails: chrome lip then darkening outward (k = 6 + 10 * distance, colour k/2,k/2,k)
+    for (int s = -1; s <= 1; s += 2) {
+        float a = s * 4.1f, b = s * 4.18f, c = s * 4.6f;
+        hk_quad15(s < 0 ? b : a, 0, s < 0 ? a : b, 7.18f, 0, 13, 13, 26);
+        C15(3, 3, 7); V2(b, 0, 0); V2(b, 7.6f, 0); C15(5, 5, 11); V2(c, 7.6f, 0); V2(c, 0, 0);
+    }
+    hk_quad15(-4.1f, 7.1f, 4.1f, 7.18f, 0, 13, 13, 26);
+    C15(3, 3, 7); V2(-4.18f, 7.18f, 0); V2(4.18f, 7.18f, 0); C15(5, 5, 11); V2(4.6f, 7.6f, 0); V2(-4.6f, 7.6f, 0);
+    hk_quad15(-1.3f, 7.1f, 1.3f, 7.6f, 0.002f, 1, 1, 2);                                   // the CPU's goal mouth
+    // ice with the same vignette: g = 29 - 3|x|/4.1 - 2y/7.1, colour (g-2, g, 31)
+    // (the bitmap's integer maths makes flat bands: 3 across each side, 2 down)
+    for (int s = -1; s <= 1; s += 2) for (int bx = 0; bx < 3; bx++) for (int by = 0; by < 2; by++) {
+        int g = 29 - bx - by;
+        float x0 = s * 4.1f * bx / 3, x1 = s * 4.1f * (bx + 1) / 3, y0 = 7.1f * by / 2, y1 = 7.1f * (by + 1) / 2;
+        hk_quad15(s < 0 ? x1 : x0, y0, s < 0 ? x0 : x1, y1, 0, g - 2, g, 31);
+    }
+    // air holes on the same 12-pixel grid, mirrored across the seam
+    for (int py = 6; py < 171; py += 12) for (int px = 6; px < 256; px += 12) {
+        float x = (px - 128) / HK_S, y = py / HK_S;
+        if (fabsf(x) >= 4.1f || y >= 7.1f) continue;
+        int g = 29 - (int)((fabsf(x) / 4.1f) * 3) - (int)((y / 7.1f) * 2);
+        hk_quad15(x, y, x + 1 / HK_S, y + 1 / HK_S, 0.004f, g - 8, g - 6, 27);
+    }
+    hk_ring(0, 0, 1.5f, 0.06f, 0, 3.1416f, 0.006f, 12, 18, 30);                            // centre circle (upper half)
+    hk_ring(0, 7.1f, 1.8f, 0.06f, 3.1416f, 6.2832f, 0.006f, 28, 10, 12);                   // CPU's goal crease
+    hk_quad15(-4.1f, 0, 4.1f, 3 / HK_S, 0.008f, 31, 8, 8);                                 // centre line on the seam
+    if (hy >= 0) {                                                                         // puck on this half
+        hk_disc3(hx + 2 / HK_S, hy - 2 / HK_S, 0.42f, 0.02f, 18, 20, 26, 0);
+        hk_disc3(hx, hy, 0.42f, 0.03f, 7, 7, 9, 1);
+    }
+    hk_disc3(cx_, cy_, 0.58f, 0.05f, 7, 10, 30, 1);                                        // CPU mallet: blue, same shading as yours
+    glEnd();
+    glFlush(0);
+    hk_bottom_frame();
+}
+
+static void hockey_draw(int attract)
+{
+    if (hk_split && !attract) { hk_top_half(); return; }
+    glClearColor(3, 2, 6, 31);
+    int split = hk_split && !attract;
+    if (split) cam2d(4.0f, 8.98f);                    // top screen = y 0..8: the CPU's half, seam at the bottom edge
+    else cam2d(0, 17.5f);
+    begin2d();
+    Q(-4.6f, -7.6f, 4.6f, 7.6f, -0.1f, 40, 40, 60);
+    Q(-4.1f, -7.1f, 4.1f, 7.1f, 0, 214, 230, 250);
+    Q(-4.1f, -0.05f, 4.1f, 0.05f, 0.01f, 255, 70, 70);
+    Q(-1.3f, 7.1f, 1.3f, 7.4f, 0.01f, 20, 20, 30); Q(-1.3f, -7.4f, 1.3f, -7.1f, 0.01f, 20, 20, 30);
+    for (int i = 0; i < 8; i++) { float a = i * 0.785f; Q(cosf(a) * 1.5f - 0.05f, sinf(a) * 1.5f - 0.05f, cosf(a) * 1.5f + 0.05f, sinf(a) * 1.5f + 0.05f, 0.01f, 110, 150, 240); }
+    float ax = attract ? sinf(frame * 0.05f) * 3 : hx, ay = attract ? cosf(frame * 0.037f) * 5 : hy;
+    hk_disc(ax + 0.08f, ay - 0.08f, 0.42f, 0.03f, 190, 196, 210);                       // shadow
+    hk_disc(ax, ay, 0.4f, 0.05f, 30, 30, 34); hk_disc(ax, ay, 0.25f, 0.06f, 70, 70, 80);
+    hk_disc(mx_, my_, 0.58f, 0.08f, 150, 20, 30); hk_disc(mx_, my_, 0.5f, 0.09f, 225, 45, 55); hk_disc(mx_, my_, 0.22f, 0.1f, 255, 160, 160);
+    hk_disc(cx_, cy_, 0.58f, 0.08f, 20, 50, 150); hk_disc(cx_, cy_, 0.5f, 0.09f, 45, 95, 225); hk_disc(cx_, cy_, 0.22f, 0.1f, 160, 190, 255);
+    glEnd();
+    glFlush(0);
+    if (split) hk_bottom_frame();
+}
+static void hockey_hud(void) { printf("\x1b[1;1HYOU %d   CPU %d   ROUND %d ", hs_me, hs_cpu, hk_round + 1); }
+
+// ================================================================ table
+void hounds_init(void); void hounds_reset(void); void hounds_continue(void); int hounds_tick(u32, u32);
+void hounds_draw(int); int hounds_score(void); int hounds_wave(void); int hounds_hp(void);
+static void hounds_hud(void)
+{
+    printf("\x1b[1;1HHP ");
+    for (int i = 0; i < 5; i++) printf("%c", i < hounds_hp() ? '#' : '.');
+    printf("  WAVE %2d", hounds_wave());
+}
+static void hounds_start(void) { hounds_init(); }
+
+const Arcade ARC[8] = {
+    { "HOUNDS: DESERT OPS", "DRONES, INFECTED AND ALIENS. HOLD THE SITE.", "D-PAD MOVE  A FIRE  B ROLL  L STRAFE", hounds_start, hounds_continue, hounds_tick, hounds_draw, hounds_score, hounds_hud },
+    { "VIPER BROS", "RUN, JUMP, STOMP THE CRAWDADS.", "D-PAD MOVE  A JUMP  B RUN", viper_init, plat_cont, plat_tick, plat_draw, plat_score, plat_hud },
+    { "PILLMAN", "EAT THE DOTS. DODGE THE GERMS.", "D-PAD MOVE.  GREEN VITAMINS = POWER", pill_init, pill_cont, pill_tick, pill_draw, pill_score, pill_hud },
+    { "LAST DREAM", "ONE HERO. ENDLESS NIGHTMARES.", "UP/DOWN CHOOSE   A CONFIRM", dream_init, dream_cont, dream_tick, dream_draw, dream_score, dream_hud },
+    { "CRUISIN' THE PLANET", "BEAT THE CLOCK ACROSS THE WORLD.", "D-PAD STEER   A GAS   B BRAKE", cruise_init, cruise_cont, cruise_tick, cruise_draw, cruise_score, cruise_hud },
+    { "DIRT ROAD BRAWLER", "SETTLE IT ON THE DIRT ROAD.", "A PUNCH  B KICK  L/DOWN BLOCK", brawl_init, brawl_cont, brawl_tick, brawl_draw, brawl_score, brawl_hud },
+    { "CANNOLINO'S QUEST", "SAVE PIROUETTA FROM BARONE BRODO!", "D-PAD MOVE  A JUMP  B SHOOT", cann_init, plat_cont, plat_tick, plat_draw, plat_score, plat_hud },
+    { "AIR HOCKEY", "FIRST TO SEVEN.", "TOUCH OR D-PAD: YOUR MALLET", hockey_init, hockey_cont, hockey_tick, hockey_draw, hockey_score, hockey_hud },
+};

@@ -1,3 +1,15 @@
+## 2026-12-09 (late) — Freebuff — Jabroni Hawk look and moves, Hounds enemies
+Owner: improving Jabroni Hawk should have been more realistic tiles, new moves and gameplay closer to Tony Soprano Pro
+Skater, and the Hounds minigame should have zombie and alien enemies that look like the 2D Hounds characters in 3D.
+house.c: the park floor now has a tone per slab from a hash, grout joints, six oil stains and four tyre streaks; added a
+powerslide (DOWN + B, links tricks, 40 pts) and a revert (L within 12 frames of landing, 60 pts, keeps the combo open);
+a landing now holds the combo open for 18 frames instead of banking it at once; push 0.20 / 0.010 and a higher ollie.
+hounds.c: two new enemy kinds - infected from wave 2 (shamble, arms out, 3 hits, 200 pts) and aliens from wave 3 (keep
+their distance and spit orbs, 2 hits, 250 pts). Both are real 3D wrestler bodies from npc_look/build_look in the 2D
+game's INFECTED_PAL / ALIEN_PAL colours. arcade.c: the card says drones, infected and aliens.
+Built with BlocksDS: icw.nds 1,841,540 B (was 1,837,444), links clean, header unchanged. Shipped in the release pack, the
+quick download and ds/artifacts/icw_wrestling/, with house.c, hounds.c and arcade.c updated in the pack.
+Not verified: no DS emulator here - none of this was seen running.
 ## 2026-12-09 (night, later) — Freebuff — Jabroni Hawk: stuck in the mural wall
 Owner: the player gets stuck in the wall with the paintings, breaking the game.
 Cause found: the two coping grinds in RAILS ran x -18..18 while the mural walls stand at x +/-18, so a grind could end

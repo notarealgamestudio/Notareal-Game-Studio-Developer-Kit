@@ -72,3 +72,36 @@ the quick download and `ds/artifacts/icw_wrestling/`. It is built from `NR_ROMS/
 the pack plus the newer `house.c`, `theme.c` and `icw.h`), which is not the tree the 2026-12-08 ROM came from - that ROM is
 about 47 KB larger. Nothing is run here: there is no DS emulator on this machine. If the park still draws wrong, the tree is
 the problem and the real ICW source is needed.
+
+## 7. Jabroni Hawk: the floor, the powerslide and the revert (2026-12-09)
+
+The owner asked for more realistic tiles and gameplay closer to the skate game. The park floor was one flat tone per
+slab. It now has a tone per slab from a hash, grout joints between every slab (dark, a hair above the floor so it never
+fights the depth buffer), six oil stains and four tyre streaks. Two TSPP mechanics were added:
+
+* **Powerslide** - hold DOWN + B on the ground. It barely scrubs speed, adds `POWERSLIDE 40` once per slide and opens
+  the combo window, so it links tricks the way a slide does in the skate game.
+* **Revert** - press L within 12 frames of a clean landing. It adds `REVERT 60` and holds the combo open for 30 more
+  frames. A landing no longer banks the combo at once: it stays open for 18 frames, so a revert, ollie or manual can
+  link on.
+
+The push is faster (top walk speed 0.20, acceleration 0.010) and the ollie is higher (0.185 + speed * 0.10), closer to
+the skate game's pace. The HUD line now reads `L+UP/DOWN MANUAL  DOWN+B SLIDE  L REVERT  START QUIT`.
+
+## 8. Hounds: Desert Ops gets the infected and the aliens (2026-12-09)
+
+The owner likes the look of the Hounds minigame and wants zombie and alien enemies that look like the 2D Hounds
+characters, in 3D. Two new enemy kinds in `hounds.c`, on top of the drones (0) and crawlers (1):
+
+* **Infected (kind 2), from wave 2** - a slow shamble with arms out and a head-down hunch, 3 hits, 200 points. A grab
+  costs one HP and takes it down with you.
+* **Alien (kind 3), from wave 3** - tall, thin, keeps 5.5-7.5 m away, spits orbs, 2 hits, 250 points.
+
+Both are built with `npc_look` + `build_look`, so they are full wrestler bodies with the walk animation, and both wear
+the colours of the 2D game's own palettes (`INFECTED_PAL`, `ALIEN_PAL` in
+`games_source/hounds_reloaded_snes/tools/make_sprites.py`): rotted brown-red skin, olive fatigues and yellow eyes for the
+infected; teal skin, cream eyes and a purple suit for the aliens. A hit flashes a pale box round the body. The arcade
+card now reads `DRONES, INFECTED AND ALIENS. HOLD THE SITE.`
+
+Built only. No DS emulator here, so neither the new look of the floor, the two moves nor the new enemies have been seen
+running; and this ROM still comes from the older tree in the pack, not the owner's own ICW tree.

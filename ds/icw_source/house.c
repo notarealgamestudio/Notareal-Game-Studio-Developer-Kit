@@ -35,6 +35,7 @@ static float sx, sz, sy, vy, yaw, yawvis, spd, camyaw, spin, pitch_s, roll_s;
 static int air, vert, crouch, grab, grind = -1, gtype, gdir, bail_t, special_on, manual, over_dump, msg_t;
 static float gbal, gvel, gpos, mbal, mvel, grind_mult;
 static int ln_air, bank_t;       /* the combo stays open for a moment after a grind or a manual, the way THPS links tricks */
+static int rev_t, slide_t;       /* revert window after a landing, and the powerslide hold */
 // board animation: target / current rotation about x (impossible), y (shove-it), z (flip)
 static float bt[3], bc[3], board_lift, board_pitch_extra, push_t;
 static float bx_w, by_w, bz_w, bvx, bvy, bvz, bspin;                  // the board on its own after a bail
@@ -138,14 +139,39 @@ static void build_park(void)
         C(g - 10, g, g + 24); V(x0, 0, 58); V(x0 + 7, 0, 58); V(x0 + 7, h * 0.8f, 58); V(x0, h * 0.8f, 58);
     }
     C(96, 110, 80); V(-60, -0.02f, -60); V(60, -0.02f, -60); V(60, -0.02f, 60); V(-60, -0.02f, 60);   // grass beyond the walls
-    // smooth concrete slab: 1.5 m tiles with per-corner tone variation
+    // The floor: concrete slabs, each with its own tone, grout joints, oil stains and scuffs. The grout and the wear sit
+    // a hair above the slabs so they never fight with them in the depth buffer.
     for (int j = -5; j < 5; j++) for (int i = -6; i < 6; i++) {
         float x0 = i * 3.0f, z0 = j * 2.8f;
-        int h0 = (i * 7 + j * 13) & 7, h1 = (i * 11 + j * 5) & 7;
-        C(150 + h0 * 2, 150 + h0 * 2, 154 + h0 * 2); V(x0, 0, z0);
-        C(146 + h1 * 2, 146 + h1 * 2, 150 + h1 * 2); V(x0 + 3.0f, 0, z0);
-        C(150 + h1, 150 + h1, 154 + h1); V(x0 + 3.0f, 0, z0 + 2.8f);
-        C(144 + h0, 144 + h0, 148 + h0); V(x0, 0, z0 + 2.8f);
+        int h0 = (i * 7 + j * 13) & 7, h1 = (i * 11 + j * 5) & 7, h2 = (i * 5 + j * 3) & 3;
+        C(154 + h0 * 2, 153 + h0 * 2, 154 + h0 * 2); V(x0, 0, z0);
+        C(147 + h1 * 2, 146 + h1 * 2, 148 + h1 * 2); V(x0 + 3.0f, 0, z0);
+        C(151 + h1, 150 + h1, 152 + h1); V(x0 + 3.0f, 0, z0 + 2.8f);
+        C(142 + h2 * 2, 141 + h2 * 2, 144 + h2 * 2); V(x0, 0, z0 + 2.8f);
+    }
+    for (int i = -6; i <= 6; i++) {                        // grout: the joints between the slabs
+        float x = i * 3.0f;
+        C(94, 94, 99); V(x - 0.03f, 0.002f, -14); C(94, 94, 99); V(x + 0.03f, 0.002f, -14);
+        C(106, 106, 111); V(x + 0.03f, 0.002f, 14); C(106, 106, 111); V(x - 0.03f, 0.002f, 14);
+    }
+    for (int j = -5; j <= 5; j++) {
+        float z = j * 2.8f;
+        C(94, 94, 99); V(-18, 0.002f, z - 0.03f); C(94, 94, 99); V(18, 0.002f, z - 0.03f);
+        C(106, 106, 111); V(18, 0.002f, z + 0.03f); C(106, 106, 111); V(-18, 0.002f, z + 0.03f);
+    }
+    {   // stains and tyre scuffs: six dark patches, four thin streaks
+        static const float ST[6][4] = { { -9, -4, -8.2f, -2.6f }, { 5.5f, 2.5f, 6.6f, 3.8f }, { 2, -9, 3.4f, -7.8f },
+                                        { -13, 6, -12.2f, 7.2f }, { 8.5f, -10.5f, 9.6f, -9.4f }, { -3, 10, -2.2f, 11.2f } };
+        for (int s = 0; s < 6; s++) {
+            int g = 108 + ((s * 7) & 7);
+            C(g, g, g + 3); V(ST[s][0], 0.004f, ST[s][1]); C(g, g, g + 3); V(ST[s][2], 0.004f, ST[s][1]);
+            C(g, g, g + 3); V(ST[s][2], 0.004f, ST[s][3]); C(g, g, g + 3); V(ST[s][0], 0.004f, ST[s][3]);
+        }
+        static const float STREAK[4][4] = { { -14, -11, -6, -10.8f }, { 6, 8, 13, 8.2f }, { -2, -2, 4, -1.8f }, { -16, 3, -10, 3.2f } };
+        for (int s = 0; s < 4; s++) {
+            C(120, 120, 124); V(STREAK[s][0], 0.004f, STREAK[s][1]); C(120, 120, 124); V(STREAK[s][2], 0.004f, STREAK[s][1]);
+            C(112, 112, 116); V(STREAK[s][2], 0.004f, STREAK[s][3]); C(112, 112, 116); V(STREAK[s][0], 0.004f, STREAK[s][3]);
+        }
     }
     // curved quarter pipes with a deck behind them
     for (int s = -1; s <= 1; s += 2) {
@@ -257,7 +283,7 @@ static void skate_hud(void)
     fill_rect(fb, 0, 156, 256, 192, RGB15(2, 2, 4)); fill_rect(fb, 0, 156, 256, 157, RGB15(8, 28, 12));
     draw_text(fb, font_ui_bin, 4, 159, "A OLLIE (HOLD, RELEASE)  B+DIR FLIP/SHOVE", RGB15(20, 21, 27));
     draw_text(fb, font_ui_bin, 4, 171, "Y+DIR GRAB  X+DIR GRIND (NEAR RAIL/COPING)", RGB15(20, 21, 27));
-    draw_text(fb, font_ui_bin, 4, 183, "L+UP/DOWN MANUAL  R+FLIP EXTRAS  START QUIT", RGB15(20, 21, 27));
+    draw_text(fb, font_ui_bin, 4, 183, "L+UP/DOWN MANUAL  DOWN+B SLIDE  L REVERT  START QUIT", RGB15(20, 21, 27));
     fb = real; ui_flip(fb);
 }
 
@@ -485,7 +511,8 @@ static void land(void)
     /* landing grade: a board that comes round square and a straight landing pay more */
     if (ah > 12 && combo_n) { float q = err / 25.0f + sp / 55.0f; if (q < 0.35f) add_trick("PERFECT LANDING", 120); else if (q > 0.8f) add_trick("SLOPPY LANDING", 15); }
     board_reset(); yawvis = yaw;
-    if (ln_air) { ln_air = 0; bank_t = 40; } else bank();   /* out of a grind the combo stays open: ollie, flip or manual from here */
+    if (ln_air) { ln_air = 0; bank_t = 40; } else bank_t = 18;   /* TSPP style: the combo stays open for a moment on any clean landing, so a revert, an ollie or a manual can link it on */
+    rev_t = 12;
 }
 
 static void skate_run(const Look *who)
@@ -545,13 +572,24 @@ static void skate_run(const Look *who)
                     }
                 } else if (manual) { manual = 0; }
                 if (!bail_t) {
-                    if (kh & KEY_DOWN && !manual) spd -= 0.006f; else if (spd < 0.17f && !onramp) spd += 0.0085f;
+                    if (rev_t > 0) {                                     // revert: L just after a landing keeps the combo alive
+                        if (kd & KEY_L) { add_trick("REVERT", 60); bank_t = 30; rev_t = 0; }
+                        else rev_t--;
+                    }
+                    int sliding = (kh & KEY_DOWN) && (kh & KEY_B) && !manual && spd > 0.05f;   /* DOWN + B: powerslide */
+                    if (sliding) {
+                        if (!slide_t) { add_trick("POWERSLIDE", 40); bank_t = 12; }
+                        slide_t = 8; spd -= 0.0016f;                     /* a slide scrubs almost nothing: it links tricks */
+                    } else {
+                        slide_t = 0;
+                        if (kh & KEY_DOWN && !manual) spd -= 0.006f; else if (spd < 0.20f && !onramp) spd += 0.010f;
+                    }
                     if (spd < 0) spd = 0;
-                    crouch = (kh & KEY_A) != 0 && !manual;
+                    crouch = sliding || ((kh & KEY_A) != 0 && !manual);
                     if (onramp) spd += crouch ? 0.0008f : -0.0035f;   /* crouch on the way up: a pump, so a run at the wall buys height */
                     if (onramp && spd < 0.012f && !manual) { yaw = sz > 0 ? 180 : 0; yawvis = yaw; spd = 0.05f; }   // ran out of speed on the ramp: gravity rolls you back down
-                    if (ku & KEY_A && !manual) { bank_t = 0; air = 1; air_t = 0; vy = 0.171f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset(); add_trick("OLLIE", 10); }
-                    if (kd & KEY_B && !manual && spd > 0.04f) {                          // flat ground flip: pop and flip together
+                    if (ku & KEY_A && !manual) { bank_t = 0; air = 1; air_t = 0; vy = 0.185f + spd * 0.10f; spin = 0; crouch = 0; yawvis = yaw; board_reset(); add_trick("OLLIE", 10); }
+                    if (kd & KEY_B && !manual && spd > 0.04f && !(kh & KEY_DOWN)) {      // flat ground flip: pop and flip together
                         air = 1; air_t = 0; vy = 0.171f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
                         if ((kh & KEY_R) && diry > 0) { bt[2] = -360; add_trick("BONELESS", 200); }
                         else if ((kh & KEY_R) && diry < 0) { bt[0] = 360; add_trick("NO COMPLY", 170); }

@@ -389,3 +389,33 @@ no overlap (it reported one for Satriale's and one for Waste Management before t
 Not checked: **not played and not looked at** - there is no DS emulator here. The numbers say the ramps no longer share
 ground; only a run on the Anbernic can say the driveway gap now rides well in its new lane. This is the DS build only:
 the N64 and the studio page do not place these extra gaps.
+
+## The crew lock and the save test (2026-12-09)
+
+The owner's rule: you start as Tony only. All the gabagool in a level unlocks the next skater, and all four levels'
+gabagool opens the mall. That is now in the game.
+
+* `gb_full` keeps one bit per level, set when every slice of that level's gabagool is picked up (letters are not needed
+  for this). It rides in the top half of `SV.full`, so an older save still loads and the record keeps its size.
+* `sk_unlocked()` returns 1 + the number of levels whose gabagool is complete, capped at 5. The title menu will not
+  cycle past that: with only Tony the pad buzzes and the line reads `SKATER: TONY  (LOCKED)`. The hint under it reads
+  `ALL GABAGOOL IN A LEVEL UNLOCKS ONE`.
+* `levels_open()` hides the mall (level 5) until all four levels' gabagool is in. Level cycling, the auto-advance after
+  a run and the "next level" line all use it.
+* The results screen shows `GABAGOOL n/4`, and the level line on the title shows the count too.
+* A saved skater above the unlocked count is dropped back to Tony at boot.
+
+### The save
+The career record was already written for `<rom>.sav` through FAT, but the write was off because `fatInitDefault()` at
+boot froze every button on the owner's handheld with the kit's own ARM7 (see `docs/plan/SAVE_DEVICE_TEST.md`). Nothing
+about that cause is fixed yet, so the change here does not flip the save on in the normal ROM.
+
+Instead the save is compiled into a second ROM: `-DSK_SAVE_TEST` builds `glorified_crew_save_test.nds`, which calls
+`fatInitDefault()` in `skate_save_open()` at boot and writes `/glorified_crew.sav` when the loader hands over no ROM
+path (DraStic and melonDS hand over none). The test is: does the title screen still take buttons, and does a `.sav`
+appear. If it works, delete the `#ifdef SK_SAVE_TEST` guard and the normal ROM saves too. If it freezes, the fix has to
+be a save path the kit's ARM7 can serve, as `docs/plan/SAVE_DEVICE_TEST.md` says.
+
+Built: `glorified_crew.nds` 553,340 B (no `.sav` name compiled in, so the save is really off) and
+`glorified_crew_save_test.nds` 556,412 B (the `.sav` name is in it). Both link clean with BlocksDS. Neither was run:
+there is no DS emulator here.

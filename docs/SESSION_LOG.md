@@ -1,3 +1,16 @@
+## 2026-12-09 (late, 3) — Freebuff — Glorified Crew: Tony-only start, gabagool unlocks, save test ROM
+Owner asked whether the DS game still had the unlock system, the ending scene and a save; then asked for the save and the
+lock to be turned on.
+`ds/engine/skate3d/source/skate3d.c`: the crew now starts with Tony alone. A new `gb_full` bitmask marks the levels whose
+gabagool is all collected; `sk_unlocked()` gives one more skater per such level (cap 5) and `levels_open()` keeps the mall
+shut until all four are done. Title menu, level cycling, auto-advance after a run and the results screen all use them.
+`gb_full` is stored in the top half of `SV.full`, so older saves still load. Tony-only menu shows `SKATER: TONY (LOCKED)`.
+Save: the record and `<rom>.sav` code existed but writing was off, because `fatInitDefault()` at boot froze input on the
+owner's handheld with the kit's ARM7 (WP-7.5). This session does not flip it blind: a second ROM built with
+`-DSK_SAVE_TEST` calls `fatInitDefault()` in the new `skate_save_open()` and uses `/glorified_crew.sav` when the loader
+passes no ROM path. Testing whether that hangs is the owner's call.
+ROMs: glorified_crew.nds 553,340 B and glorified_crew_save_test.nds 556,412 B, both link clean. Shipped in ds/artifacts,
+the release pack and the quick download. Neither ROM was run: no DS emulator here.
 ## 2026-12-09 (late, 2) — Freebuff — Cruisin' the Planet rewritten toward the Getaway game
 Owner: the ICW racing minigame should work more like his Getaway driver game, with better scenery and cars, and feel like
 a real racing game.

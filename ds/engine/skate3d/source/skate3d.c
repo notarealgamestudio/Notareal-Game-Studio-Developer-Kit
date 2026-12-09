@@ -167,8 +167,7 @@ static const Look *skater;
  * skater and four stat levels (0..5). A stat point is earned per goal finished for the first time and per clean
  * level (all letters + all gabagool); points are never stored, they are earned minus spent, so a corrupt count cannot
  * hand out free upgrades. The file is <rom>.sav through FAT; with no card behind the ROM (an emulator without DLDI)
- * the game plays on and keeps the career in RAM until the power goes off. */
-#define SV_LV 5
+ * the game plays on and keeps the career in RAM until the power goes off. */#define SV_LV 5
 static struct __attribute__((packed)) { u32 magic; u32 hi[SV_LV]; u8 goals[SV_LV], st[4], full, ending, skater, crc; } SV;
 static char sv_path[256]; static int sv_ok, free_mode;
 static u8 sv_crc(void) { const u8 *p = (const u8 *)&SV; u8 c = 7; for (unsigned i = 4; i < sizeof SV - 1; i++) c = (u8)(c * 31 + p[i]); return c; }
@@ -197,7 +196,21 @@ void skate_save_path(int argc, char **argv)
 {
     sv_path[0] = 0; sv_ok = 0;
 #ifdef __NDS__
-    if (argc >= 1 && argv && argv[0] && strlen(argv[0]) >= 4 && strlen(argv[0]) < 250) { strcpy(sv_path, argv[0]); char *dot = strrchr(sv_path, '.'); if (dot) strcpy(dot, ".sav"); else strcat(sv_path, ".sav"); sv_ok = 0; /* fatInitDefault() here froze all input with the kit's own ARM7 (no FIFO): saving to a card stays off until the ARM7 grows a save path */ }
+    if (argc >= 1 && argv && argv[0] && strlen(argv[0]) >= 4 && strlen(argv[0]) < 250) { strcpy(sv_path, argv[0]); char *dot = strrchr(sv_path, '.'); if (dot) strcpy(dot, ".sav"); else strcat(sv_path, ".sav"); }
+#endif
+}
+/* Saving runs through FAT. Setting FAT up at boot froze every button on the owner's handheld with the kit's own ARM7
+ * (ds/docs/TONY_SOPRANO_SKATER_FIXES.md), so the shipped ROM keeps the career in RAM and the SAVE TEST build
+ * (-DSK_SAVE_TEST) turns it on here instead: after the sound mailbox is running, and with a fixed file name when the
+ * loader hands over no ROM path (DraStic and melonDS hand over none). */
+void skate_save_open(void)
+{
+    sv_ok = 0;
+#ifdef __NDS__
+#ifdef SK_SAVE_TEST
+    if (!sv_path[0]) strcpy(sv_path, "/glorified_crew.sav");
+    sv_ok = sv_path[0] && fatInitDefault();
+#endif
 #endif
 }
 // smoothed pose scalars
@@ -1484,6 +1497,11 @@ static void land(void)
 }
 
 static int skater_sel, look_dirty, ending_on, lv_full, ending_seen;     /* 0 Tony, 1 Junior, 2 Paulie, 3 Chris, 4 Vito */
+/* The crew starts with Tony alone. Every slice of gabagool in a level unlocks one more skater, and all four levels
+ * open the mall (level 5). The bits live in the top half of SV.full, so an older save still loads. */
+static int gb_full;
+static int sk_unlocked(void) { int n = 1; for (int i = 0; i < 4; i++) if (gb_full & (1 << i)) n = i + 2; return n > 5 ? 5 : n; }
+static int levels_open(void) { int n = CAMP_N > 0 ? CAMP_N : 1; if (n > 4 && (gb_full & 15) != 15) n = 4; return n; }
 static Look sk_look;
 static void set_sk_look(void)
 {
@@ -1791,9 +1809,10 @@ static int skate_game(void)
     int pts0 = sv_pts(), newrec = 0, li = CAMP_N ? CAMP_I : 0; if (li >= SV_LV) li = SV_LV - 1;
     if (!free_mode) {
         if (CAMP_N && CAMP_I < 4 && letters == 127 && gb_n && gb_count == gb_n) lv_full |= 1 << CAMP_I;
+        if (CAMP_N && CAMP_I < 4 && gb_n && gb_count == gb_n) gb_full |= 1 << CAMP_I;      /* all gabagool: unlock a skater */
         if ((u32)score > SV.hi[li]) { SV.hi[li] = score; newrec = 1; }
         for (int i = 0; i < 3; i++) if (goal_done[i]) SV.goals[li] |= 1 << i;
-        SV.full = lv_full; SV.ending = ending_seen; SV.skater = skater_sel; sv_save();
+        SV.full = (u8)((lv_full & 15) | ((gb_full & 15) << 4)); SV.ending = ending_seen; SV.skater = skater_sel; sv_save();
     }
     int gained = sv_pts() - pts0;      /* all seven letters and every slice of gabagool on this level */
     // results
@@ -1807,8 +1826,8 @@ static int skate_game(void)
     if (gained > 0) { sprintf(b, "+%d STAT POINT%s  (STATS MENU)", gained, gained > 1 ? "S" : ""); draw_text_c(fb, font_ui_bin, 128, 157, b, RGB15(10, 31, 12)); }
     sprintf(b, "GOALS DONE  %d / 3", done); draw_text_c(fb, font_ui_bin, 128, 90, b, done == 3 ? RGB15(10, 31, 12) : RGB15(24, 28, 31));
     for (int i = 0; i < 3; i++) { sprintf(b, "%s %s", goal_done[i] ? "[X]" : "[ ]", PK->goal[i].type == 0 ? "SCORE GOAL" : PK->goal[i].text); draw_text(fb, font_ui_bin, 34, 104 + i * 10, b, goal_done[i] ? RGB15(10, 31, 12) : RGB15(22, 22, 28)); }
-    if (CAMP_N > 1) { int nf = 0; for (int i = 0; i < 4; i++) nf += (lv_full >> i) & 1; sprintf(b, "LEVEL %d / %d    CLEAN %d / 4", CAMP_I + 1, CAMP_N, nf); draw_text_c(fb, font_ui_bin, 128, 133, b, RGB15(20, 21, 27)); }
-    draw_text_c(fb, font_ui_bin, 128, 145, CAMP_N > 1 ? (CAMP_I + 1 < CAMP_N ? "PRESS A: NEXT LEVEL" : "PRESS A: BACK TO LEVEL 1") : "PRESS A", RGB15(20, 21, 27));
+    if (CAMP_N > 1) { int nf = 0; for (int i = 0; i < 4; i++) nf += (lv_full >> i) & 1; sprintf(b, "LEVEL %d / %d  CLEAN %d/4  GABAGOOL %d/4", CAMP_I + 1, CAMP_N, nf, sv_bits(gb_full & 15)); draw_text_c(fb, font_ui_bin, 128, 133, b, RGB15(20, 21, 27)); }
+    draw_text_c(fb, font_ui_bin, 128, 145, CAMP_N > 1 ? (CAMP_I + 1 < levels_open() ? "PRESS A: NEXT LEVEL" : "PRESS A: BACK TO LEVEL 1") : "PRESS A", RGB15(20, 21, 27));
     for (int i = 0; i < 30; i++) { skate_draw(); swiWaitForVBlank(); }
     sfx_stop_loop();
     int quit = 0;
@@ -1923,15 +1942,15 @@ static void title_paint(void)
             if (i == menu_sel) { fill_rect(fb, 40, y - 2, 216, y + 9, RGB15(20, 14, 26)); fill_rect(fb, 40, y - 2, 43, y + 9, RGB15(31, 26, 4)); }
             if (i == 0) strcpy(b, "START GAME");
             else if (i == 1) sprintf(b, "LEVEL %d: %s", CAMP_N ? CAMP_I + 1 : 1, level_name(CAMP_I));
-            else if (i == 2) sprintf(b, "SKATER: < %s >", SKN[skater_sel]);
+            else if (i == 2) { if (sk_unlocked() > 1) sprintf(b, "SKATER: < %s >", SKN[skater_sel]); else strcpy(b, "SKATER: TONY  (LOCKED)"); }
             else if (i == 3) strcpy(b, "FREE SKATE");
             else if (i == 4) { int p = sv_pts(); if (p > 0) sprintf(b, "STATS  (%d POINT%s)", p, p > 1 ? "S" : ""); else strcpy(b, "STATS + RECORDS"); }
             else strcpy(b, "CREDITS");
             draw_text_c(fb, font_ui_bin, 128, y, b, i == menu_sel ? RGB15(31, 31, 31) : (i == 4 && sv_pts() > 0 ? RGB15(10, 31, 12) : RGB15(20, 20, 26)));
         }
         char h[64]; h[0] = 0;
-        if (menu_sel == 1) { int li = CAMP_N ? CAMP_I : 0; if (li >= SV_LV) li = SV_LV - 1; sprintf(h, "< > LEVEL    BEST %u%s", (unsigned)SV.hi[li], (lv_full >> li) & 1 ? "  CLEAN" : ""); }
-        else if (menu_sel == 2) strcpy(h, "< > PICK YOUR SKATER");
+        if (menu_sel == 1) { int li = CAMP_N ? CAMP_I : 0; if (li >= SV_LV) li = SV_LV - 1; sprintf(h, "< > LEVEL  BEST %u  GABAGOOL %d/4%s", (unsigned)SV.hi[li], sv_bits(gb_full & 15), (lv_full >> li) & 1 ? "  CLEAN" : ""); }
+        else if (menu_sel == 2) { if (sk_unlocked() > 1) strcpy(h, "< > PICK YOUR SKATER"); else strcpy(h, "ALL GABAGOOL IN A LEVEL UNLOCKS ONE"); }
         else if (menu_sel == 3) strcpy(h, "NO TIMER, NO SCORE KEPT");
         else if (menu_sel == 4) strcpy(h, "SPEND POINTS, SEE BEST RUNS");
         else strcpy(h, "UP/DOWN CHOOSE   A SELECT   START SKATE");
@@ -2529,10 +2548,17 @@ static void title_screen(void)
             skate_draw(); title_paint(); swiWaitForVBlank(); frame++; continue;
         }
         if (menu_sel == 1 && CAMP_N) {
-            if (kd & KEY_LEFT) CAMP_I = (CAMP_I + CAMP_N - 1) % CAMP_N;
-            if (kd & KEY_RIGHT) CAMP_I = (CAMP_I + 1) % CAMP_N;
+            int n = levels_open();                                    /* the mall stays shut until all four levels are clean */
+            if (CAMP_I >= n) CAMP_I = 0;
+            if (kd & KEY_LEFT) CAMP_I = (CAMP_I + n - 1) % n;
+            if (kd & KEY_RIGHT) CAMP_I = (CAMP_I + 1) % n;
+            if (kd & (KEY_LEFT | KEY_RIGHT)) sfx_blip(660, 30);
         }
-        if (menu_sel == 2 && CAMP_N && (kd & (KEY_LEFT | KEY_RIGHT))) { skater_sel = (skater_sel + ((kd & KEY_RIGHT) ? 1 : 4)) % 5; look_dirty = 1; sfx_blip(880, 30); }
+        if (menu_sel == 2 && CAMP_N && (kd & (KEY_LEFT | KEY_RIGHT))) {
+            int u = sk_unlocked();
+            if (u > 1) { skater_sel = (skater_sel + ((kd & KEY_RIGHT) ? 1 : u - 1)) % u; look_dirty = 1; sfx_blip(880, 30); }
+            else sfx_blip(220, 40);                                   /* Tony only: the pad buzzes, nothing changes */
+        }
         if ((kd & KEY_A) || (kd & KEY_START)) {
             if (menu_sel == 4) { stats_screen(); continue; }
             if (menu_sel == 5) { for (;;) { credits_paint(); swiWaitForVBlank(); input_scan(); if (keys_down() & (KEY_A | KEY_B | KEY_START)) break; } menu_sel = 0; continue; }
@@ -2547,8 +2573,8 @@ static void title_screen(void)
     }
 }
 
-void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); load_coach(); load_campaign(); CAMP_I = 0; sv_load(); lv_full = SV.full & 15; ending_seen = SV.ending; skater_sel = SV.skater % 5; look_dirty = 1; mus_play(0);
+void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); load_coach(); load_campaign(); CAMP_I = 0; skate_save_open(); sv_load(); lv_full = SV.full & 15; gb_full = (SV.full >> 4) & 15; ending_seen = SV.ending; skater_sel = SV.skater % 5; if (skater_sel >= sk_unlocked()) skater_sel = 0; look_dirty = 1; mus_play(0);
 #ifdef SK_QUICK
     CF.park = 0; CAMP_N = 0; for (;;) skate_game();
 #endif
-    cutscene(); title_skip = 0; for (;;) { title_screen(); for (;;) { int quit = skate_game(); glClearColor(3, 3, 5, 31); if (free_mode) { title_skip = 1; break; } if (CAMP_N >= 4 && (lv_full & 15) == 15 && !ending_seen) { ending_seen = 1; ending(); title_skip = 1; break; } if (quit == 2) { title_skip = 1; break; } if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % CAMP_N; } } }
+    cutscene(); title_skip = 0; for (;;) { title_screen(); for (;;) { int quit = skate_game(); glClearColor(3, 3, 5, 31); if (free_mode) { title_skip = 1; break; } if (CAMP_N >= 4 && (lv_full & 15) == 15 && !ending_seen) { ending_seen = 1; ending(); title_skip = 1; break; } if (quit == 2) { title_skip = 1; break; } if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % levels_open(); } } }

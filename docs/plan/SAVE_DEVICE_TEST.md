@@ -8,7 +8,9 @@ Please test on the handheld (DraStic), and tell Claude or Freebuff the result fo
 1. Somari Maker: boots to the menu? Do the buttons and touch work? Build one level, quit, start again: is the level still there?
 2. Moonlight Holler DS: boots? Buttons work? Save, quit, start again: does Continue exist?
 3. Cosmos Keeper Stage 1: same.
-4. Tony Soprano Pro Skater: buttons work at the menu? (its save is off on purpose)
+4. Tony Soprano Pro Skater - SAVE TEST (grab it from `roms/NDS`): does the title screen take buttons? Press START, finish
+   a run, then start the game again: does the career come back? A `.sav` on the card means it works. If the title
+   screen ignores every button, the save path is still broken: play the normal ROM instead, nothing is lost.
 Write down which DraStic setting you used for save files, and whether a `.sav` file appeared next to the ROM.
 
 What the agents do with the answer: if any of 1-3 freeze, the fix is a save path through the ARM7 mailbox or a cartridge-style

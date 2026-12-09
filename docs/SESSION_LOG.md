@@ -208,3 +208,25 @@ Built with BlocksDS: icw.nds 1,852,804 B, no errors or warnings. Checked in the 
 0 "PYTHON". Packs, release zip, quick download and updated zip refreshed and tested with unzip -t.
 Not verified: no DS emulator here, so none of the new moves were seen on screen and no match was played. The escape and
 tap timings (150 frames, 60 points) are a first guess and need a play test.
+## 2026-12-09 (late, 6) — Freebuff — ICW No DQ: chairs and a kendo stick
+Owner asked for pick-up weapons in the No DQ match: chairs and sticks to hit with, the object gone after three
+strikes, and the wrestler who takes the blows starts bleeding.
+`ds/icw_source/match.c` (mirrored into the pack source): four props lie near the ropes in a No DQ match - two steel
+chairs at (1.55, 1.65) and (-1.55, -1.65), two kendo sticks at (1.85, -1.55) and (-1.85, 1.55). Each prop has three
+states: on the mat, in hand, broken. Stand within 0.9 m of a free prop and press X to pick it up (the X action checks
+for a prop before it blocks or taunts), then A swings instead of striking. A swing is a 34 frame animation (wind up,
+down) that lands 13 damage plus a knockdown. Each landed blow raises the holder's hit count; the third blow shows
+"THE CHAIR BROKE!" or "THE STICK SNAPPED!", removes the prop for the rest of the match and adds 4 damage. Any blow
+sets the victim's bleed flag, so the wrestler stays bloody until the bell. A wrestler who is knocked down or put on
+the mat drops what he holds, and the prop drops where he stood.
+The CPU goes for the props too: in a No DQ match it walks to the nearest free one, picks it up and swings when close.
+New poses P_SWINGW/P_SWING, new state S_SWING (in the standing, attacking and motion-class tables). Bottom-screen
+hints now say "X: PICK IT UP / STEEL CHAIR", "A: SWING THE WEAPON / THREE HITS AND IT BREAKS". Drawn with
+draw_props() (mat objects) and draw_wear() (chair or stick in the hand, blood marks on the face and chest), both
+built on the same transform chain as draw_wrestler so they sit on the body.
+Built with BlocksDS: icw.nds 1,856,900 B, no errors or warnings. Checked in the ROM: "STEEL CHAIR", "KENDO STICK",
+"PICKED UP THE", "THE CHAIR BROKE!", "THE STICK SNAPPED!", "X: PICK IT UP", "A: SWING THE WEAPON" are present, and
+0 "PYTHON". Release pack, quick download and updated ROM zip refreshed and tested with unzip -t.
+Not verified: no DS emulator here. The props, the swing animation, the blood marks on the head and the pickup range
+were not seen on screen. The drawn size and placement of the chair and stick are a guess from the code's own scale
+(the money-in-the-bank cart uses the same coordinate pattern) and may need nudging after a play test.

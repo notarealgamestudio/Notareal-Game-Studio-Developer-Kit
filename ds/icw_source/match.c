@@ -35,7 +35,8 @@
 // ---------------------------------------------------------------- looks (CAST_LOOKS.md)
 // ---------------------------------------------------------------- poses
 static Pose P_LYINGFD, P_KICK, P_LARIAT, P_CARRY, P_SLAM, P_STAND, P_STANCE, P_WIND, P_PUNCH, P_HIT, P_LOCK, P_LIFT, P_FALL, P_LYING, P_SIT, P_KNEEL,
-    P_COVER, P_TAUNT, P_STIFF, P_REFKNEEL, P_CLIMB, P_JABW, P_JAB, P_HOOKW, P_HOOK, P_KNEEW, P_KNEE, P_ROUNDW, P_ROUND, P_STOMP, P_STOMPU, P_ELBU, P_ELBD, P_DROPK, P_BLOCK, P_BOOTW, P_BOOT, P_SPEARW, P_SPEAR, P_LEGD;
+    P_COVER, P_TAUNT, P_STIFF, P_REFKNEEL, P_CLIMB, P_JABW, P_JAB, P_HOOKW, P_HOOK, P_KNEEW, P_KNEE, P_ROUNDW, P_ROUND, P_STOMP, P_STOMPU, P_ELBU, P_ELBD, P_DROPK, P_BLOCK, P_BOOTW, P_BOOT, P_SPEARW, P_SPEAR, P_LEGD,
+    P_SWINGW, P_SWING;   // No DQ weapon swing
 
 static Pose mk(void) { Pose p; memset(&p, 0, sizeof p); return p; }
 #define PAIR(a, l, r) do { (a)[0] = (l); (a)[1] = (r); } while (0)
@@ -108,12 +109,17 @@ static void init_poses(void)
     P_LEGD = P_DROPK; P_LEGD.body = -84; P_LEGD.py = -0.42f; P_LEGD.hip[1] = 25; P_LEGD.kn[1] = 4; P_LEGD.hip[0] = 5; P_LEGD.kn[0] = 10;
     P_BLOCK = P_STANCE; P_BLOCK.torso = 14; P_BLOCK.head = 8; PAIR(P_BLOCK.sh, 125, 125); PAIR(P_BLOCK.el, 128, 128); PAIR(P_BLOCK.roll, 24, 24);
     PAIR(P_BLOCK.kn, 32, 34); PAIR(P_BLOCK.hip, 18, -12); P_BLOCK.py = -0.1f; P_BLOCK.pz = -0.06f;
+    // weapon swing: both hands up over the shoulder, then down across the rival
+    P_SWINGW = P_STANCE; P_SWINGW.torso = -8; P_SWINGW.head = -12; PAIR(P_SWINGW.sh, 150, 158);
+    PAIR(P_SWINGW.roll, 16, 14); PAIR(P_SWINGW.el, 55, 50); P_SWINGW.pz = -0.08f;
+    P_SWING = P_STANCE; P_SWING.torso = 28; P_SWING.head = 10; PAIR(P_SWING.sh, 70, 84);
+    PAIR(P_SWING.roll, 30, 10); PAIR(P_SWING.el, 20, 12); P_SWING.hip[0] = 24; P_SWING.kn[0] = 26; P_SWING.pz = 0.22f;
 }
 
 // ---------------------------------------------------------------- wrestler state
 enum { S_IDLE, S_STRIKE, S_HIT, S_LOCK_A, S_LOCK_D, S_SUPLEX_A, S_SUPLEX_D, S_DOWN, S_GETUP, S_COVER, S_PINNED,
        S_TAUNT, S_ENTER, S_WIN, S_KICK, S_LARIAT, S_KNOCK, S_FIN_A, S_FIN_D, S_CLIMB, S_CHAIN, S_GROUND, S_DROP, S_BLOCK, S_BOOT, S_SPEAR, S_TOPR,
-       S_SUB_A, S_SUB_D };
+       S_SUB_A, S_SUB_D, S_SWING };
 
 typedef struct {
     const Look *look;
@@ -128,6 +134,7 @@ typedef struct {
     int run, combo, fin_ready, rake, fin, facedown, wantpin;
     int cn, mv, fdmg, chit;   // strike-chain step, grapple direction, move damage override, chain hits landed
     int sub, esc;             // submission hold (0 arm bar, 1 leg lock, 2 sleeper) and the escape meter
+    int wep, wep_hits, wep_slot, bleed;   // No DQ weapon: 1 chair, 2 stick; how many blows it has taken; blood
     float tx, tz, ox, oz;     // top-rope dive: start and target on the mat
 } W;
 
@@ -145,8 +152,8 @@ static void turn_to(W *a, float yaw, float rate)
     a->yaw = wrap180(a->yaw + d);
 }
 static void set_state(W *a, int s, int dur) { a->state = s; a->t = 0; a->dur = dur; }
-static int standing(const W *a) { return a->state == S_IDLE || a->state == S_STRIKE || a->state == S_TAUNT || a->state == S_HIT || a->state == S_KICK || a->state == S_LARIAT || a->state == S_CHAIN || a->state == S_BLOCK || a->state == S_BOOT || a->state == S_SPEAR; }
-static int attacking(const W *a) { return a->state == S_STRIKE || a->state == S_CHAIN || a->state == S_KICK || a->state == S_LARIAT || a->state == S_DROP || a->state == S_BOOT || a->state == S_SPEAR; }
+static int standing(const W *a) { return a->state == S_IDLE || a->state == S_STRIKE || a->state == S_TAUNT || a->state == S_HIT || a->state == S_KICK || a->state == S_LARIAT || a->state == S_CHAIN || a->state == S_BLOCK || a->state == S_BOOT || a->state == S_SPEAR || a->state == S_SWING; }
+static int attacking(const W *a) { return a->state == S_STRIKE || a->state == S_CHAIN || a->state == S_KICK || a->state == S_LARIAT || a->state == S_DROP || a->state == S_BOOT || a->state == S_SPEAR || a->state == S_SWING; }
 static int in_dir;   // direction held when a button is pressed: 0 none, 1 up, 2 down, 3 left, 4 right
 static const int CH_DUR[4] = { 22, 24, 28, 40 }, CH_HIT[4] = { 10, 11, 16, 17 }, CH_DMG[4] = { 5, 7, 9, 11 };   // jab / forearm / elbow-knee / big roundhouse: damage from the kit's 30-move table
 static const char *MV_NAME[5] = { "SUPLEX", "BODY SLAM", "BELLY SUPLEX", "SNAP DDT", "NECKBREAKER" };
@@ -237,6 +244,57 @@ static void banner_text(const char *s, u16 col)
     ban_timer = 90;
 }
 
+// ---------------------------------------------------------------- weapons (No DQ only)
+// A steel chair and a kendo stick lie near the ropes. X picks one up, A swings it. Three blows land and the object
+// breaks and is gone for the rest of the match; the first blow drawns the rival.
+static const char *const PROP_NAME[2] = { "STEEL CHAIR", "KENDO STICK" };
+typedef struct { float x, z, yaw; int kind, state; } Prop;    // state: 0 on the mat, 1 in hand, 2 broken
+static Prop props[4];
+#define PROP_N 4
+#define WEP_HITS 3
+
+static void props_reset(void)
+{
+    static const float PX[PROP_N] = { 1.55f, -1.55f, 1.85f, -1.85f }, PZ[PROP_N] = { 1.65f, -1.65f, -1.55f, 1.55f };
+    for (int i = 0; i < PROP_N; i++) props[i] = (Prop){ PX[i], PZ[i], i * 47.0f, i & 1, match_type == MT_NODQ ? 0 : 2 };
+}
+static int prop_near(const W *a)
+{
+    int best = -1; float bd = 0.9f;
+    if (match_type != MT_NODQ) return -1;
+    for (int i = 0; i < PROP_N; i++) if (!props[i].state) {
+        float dx = props[i].x - a->x, dz = props[i].z - a->z, d = sqrtf(dx * dx + dz * dz);
+        if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+}
+static void prop_take(W *a, int i)
+{
+    props[i].state = 1;
+    a->wep = props[i].kind + 1; a->wep_hits = 0; a->wep_slot = i;
+    char b[40]; strcpy(b, "PICKED UP THE "); strcat(b, PROP_NAME[props[i].kind]);
+    banner_text(b, RGB15(31, 31, 31));
+}
+static void prop_break(W *a)
+{
+    if (a->wep_slot >= 0 && a->wep_slot < PROP_N) props[a->wep_slot].state = 2;   // gone for good
+    a->wep = 0; a->wep_hits = 0;
+}
+static void prop_drop(W *a)                                                        // knocked over: it falls to the mat
+{
+    if (!a->wep) return;
+    if (a->wep_slot >= 0 && a->wep_slot < PROP_N && props[a->wep_slot].state == 1) {
+        props[a->wep_slot].state = 0; props[a->wep_slot].x = a->x; props[a->wep_slot].z = a->z; props[a->wep_slot].yaw = a->yaw;
+    }
+    a->wep = 0; a->wep_hits = 0;
+}
+static void try_swing(W *a, W *d)
+{
+    if (!a->wep || a->state != S_IDLE || a->cool) return;
+    a->yaw = face_to(a, d);
+    set_state(a, S_SWING, 34); a->cool = 6;
+}
+
 // Move hints in the message box (bottom screen): shows what the player can do right now.
 static int hint_shown = -1;
 static void move_hint(void)
@@ -245,7 +303,10 @@ static void move_hint(void)
     W *p = &w[0], *o = &w[1];
     int corner = match_type != MT_CAGE && fabsf(p->x) > 2.0f && fabsf(p->z) > 2.0f;
     int id; const char *l1, *l2;
-    if (corner && o->state == S_DOWN) { id = 1; l1 = "X: TOP ROPE DIVE"; l2 = "RIVAL IS DOWN"; }
+    int pi = prop_near(p);
+    if (p->wep) { id = 1; l1 = "A: SWING THE WEAPON"; l2 = "THREE HITS AND IT BREAKS"; }
+    else if (pi >= 0) { id = 1; l1 = "X: PICK IT UP"; l2 = props[pi].kind == 0 ? "STEEL CHAIR" : "KENDO STICK"; }
+    else if (corner && o->state == S_DOWN) { id = 1; l1 = "X: TOP ROPE DIVE"; l2 = "RIVAL IS DOWN"; }
     else if (o->state == S_DOWN) { id = 2; l1 = "B+DIR: SUBMISSION HOLD"; l2 = "A: STOMP   Y: PIN"; }
     else if (p->spirit >= 50 && p->spirit < 100) { id = 3; l1 = "POWER MOVE READY"; l2 = "B+UP: CHOKESLAM"; }
     else {
@@ -438,6 +499,24 @@ static void update_w(W *a, W *d, int idx)
         if (a->t >= a->dur) set_state(a, S_IDLE, 0);
         break;
     }
+    case S_SWING: {
+        static const int fr[4] = { 0, 8, 16, 34 };
+        const Pose *ps[4] = { &P_STANCE, &P_SWINGW, &P_SWING, &P_STANCE };
+        keys(&a->pose, a->t, 4, fr, ps);
+        if (a->t == 16) {
+            int kind = a->wep;
+            if (land_hit(a, d, 13, 1)) {
+                motion_hit(&a->mo, 0.8f);
+                d->bleed = 1;                                        // the first blow draws blood
+                if (++a->wep_hits >= WEP_HITS) {
+                    banner_text(kind == 1 ? "THE CHAIR BROKE!" : "THE STICK SNAPPED!", RGB15(31, 12, 8));
+                    prop_break(a); hurt(d, 4); gain(a, 6);
+                }
+            }
+        }
+        if (a->t >= a->dur) set_state(a, S_IDLE, 0);
+        break;
+    }
     case S_BOOT: {
         static const int fr[4] = { 0, 9, 14, 32 };
         const Pose *ps[4] = { &P_STANCE, &P_BOOTW, &P_BOOT, &P_STANCE };
@@ -537,6 +616,7 @@ static void update_w(W *a, W *d, int idx)
         if (a->t >= a->dur) set_state(a, S_IDLE, 0);
         break;
     case S_KNOCK: {
+        if (a->wep) prop_drop(a);                                    // he lets go of the weapon when he goes down
         static const int fr[3] = { 0, 6, 24 };
         const Pose *ps[3] = { &P_STANCE, &P_HIT, &P_LYING };
         keys(&a->pose, a->t, 3, fr, ps);
@@ -712,6 +792,7 @@ static void update_w(W *a, W *d, int idx)
         break;
     }
     case S_DOWN:
+        if (a->wep) prop_drop(a);
         pose_lerp(&a->pose, &a->pose, a->facedown ? &P_LYINGFD : &P_LYING, 0.2f);
         a->pose.head = 10 + sinf(frame * 0.05f) * 6;
         if (a->t >= a->dur) set_state(a, S_GETUP, 70);
@@ -840,6 +921,19 @@ static void ai(W *a, W *d)
     if (a->state == S_CHAIN) { if (a->cn < 3 && a->t >= CH_HIT[a->cn] - 2 && !a->combo && (rand() % 5) == 0) a->combo = 1; a->speed = 0; return; }
     if (a->state == S_LOCK_D) { if (a->t < 8 && (rand() % 4) == 0) reverse_lock(a, d); a->speed = 0; return; }   // he can counter the lockup too
     if (a->state != S_IDLE) { a->speed = 0; return; }
+    if (match_type == MT_NODQ) {                      // he wants a weapon too
+        if (a->wep) {
+            if (dist(a, d) < 1.5f && !a->cool && (rand() % 3) == 0) { in_dir = 0; try_swing(a, d); return; }
+        } else {
+            int bi = -1; float bd = 6.0f;
+            for (int i = 0; i < PROP_N; i++) if (!props[i].state) {
+                float dx = props[i].x - a->x, dz = props[i].z - a->z, q = sqrtf(dx * dx + dz * dz);
+                if (q < bd) { bd = q; bi = i; }
+            }
+            if (bi >= 0 && bd < 0.85f) { prop_take(a, bi); return; }
+            if (bi >= 0 && bd < 3.2f && d->state != S_DOWN && !a->cool) { move(a, props[bi].x - a->x, props[bi].z - a->z); return; }
+        }
+    }
     if (attacking(d) && dist(a, d) < 1.5f && !a->cool && (rand() % 9) == 0) { try_block(a, d); return; }
     float dd = dist(a, d);
     if (d->state == S_CLIMB) {                        // drag him back down
@@ -1118,9 +1212,61 @@ static void draw_shadow(float x, float z, float base, float r)
     END();
 }
 
+// Weapons on the mat, a weapon in a hand, and blood on a bleeding wrestler.
+static void draw_props(void)
+{
+    if (match_type != MT_NODQ) return;
+    glBindTexture(0, 0);
+    for (int i = 0; i < PROP_N; i++) {
+        Prop *p = &props[i];
+        if (p->state) continue;
+        glPushMatrix();
+        glTranslatef(p->x * SC, MAT_Y * SC, p->z * SC);
+        glRotateY(p->yaw);
+        if (p->kind == 0) {                              // steel chair, folded flat on the canvas
+            box(-0.22f, 0.02f, -0.20f, 0.22f, 0.05f, 0.20f, 152, 154, 162);
+            box(-0.22f, 0.05f, -0.26f, 0.22f, 0.46f, -0.20f, 132, 134, 142);
+            for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2)
+                box(sx * 0.22f - 0.02f, 0.0f, sz * 0.20f - 0.02f, sx * 0.22f + 0.02f, 0.03f, sz * 0.20f + 0.02f, 108, 110, 118);
+        } else {                                        // kendo stick, lying across the canvas
+            box(-0.03f, 0.01f, -0.55f, 0.03f, 0.05f, 0.55f, 198, 158, 96);
+            box(-0.04f, 0.01f, 0.42f, 0.04f, 0.06f, 0.55f, 120, 86, 52);
+        }
+        glPopMatrix(1);
+    }
+}
+static void draw_wear(const Look *lk, float x, float z, float yaw, const Pose *p, int wep, int bleed)
+{
+    if (!wep && !bleed) return;
+    float h = lk->height;
+    glBindTexture(0, 0);
+    glPushMatrix();
+    glTranslatef(x * SC, (MAT_Y + 1.02f * h) * SC, z * SC);
+    glRotateY(yaw);
+    glTranslatef(p->px * SC, p->py * SC, p->pz * SC);
+    glRotateZ(p->bank); glRotateY(p->hipy); glRotateX(p->body);
+    glScalef(h, h, h);
+    if (bleed) {                                        // blood from the hairline, the nose and a smear on the chest
+        box(-0.10f, 0.66f, 0.05f, 0.01f, 0.70f, 0.09f, 150, 8, 12);
+        box(-0.03f, 0.61f, 0.07f, 0.05f, 0.66f, 0.10f, 172, 14, 18);
+        box(-0.005f, 0.55f, 0.075f, 0.03f, 0.61f, 0.10f, 128, 6, 10);
+        box(-0.15f, 0.28f, 0.10f, 0.02f, 0.40f, 0.13f, 138, 10, 12);
+    }
+    if (wep == 1) {                                     // steel chair held up in the right hand
+        box(0.30f, 0.24f, -0.18f, 0.58f, 0.62f, -0.12f, 152, 154, 162);
+        box(0.30f, 0.62f, -0.18f, 0.58f, 0.66f, 0.10f, 130, 132, 140);
+        box(0.36f, 0.18f, -0.18f, 0.52f, 0.24f, -0.12f, 108, 110, 118);
+    } else if (wep == 2) {                              // kendo stick, held out in front
+        box(0.30f, 0.26f, -0.20f, 0.35f, 0.31f, 0.62f, 198, 158, 96);
+        box(0.29f, 0.25f, -0.30f, 0.36f, 0.32f, -0.20f, 120, 86, 52);
+    }
+    glPopMatrix(1);
+}
+
 static void draw_people(void)
 {
     lights_on();
+    draw_props();
     for (int i = 0; i < 2; i++) {
         W *q = &w[i];
         if (q->state != q->mstate) {                      // state edges trigger the physical reactions
@@ -1131,17 +1277,19 @@ static void draw_people(void)
             else if (q->state == S_SUPLEX_D || q->state == S_FIN_D) motion_hit(&q->mo, 0.8f);
             q->mstate = q->state;
         }
-        static const signed char CLS[S_SUB_D + 1] = {                 // one motion class per state, indexed by the state
+        static const signed char CLS[S_SWING + 1] = {                 // one motion class per state, indexed by the state
             [S_IDLE] = MC_IDLE, [S_STRIKE] = MC_STRIKE, [S_HIT] = MC_DODGE, [S_LOCK_A] = MC_GRAPPLE, [S_LOCK_D] = MC_GRAPPLE,
             [S_SUPLEX_A] = MC_THROW, [S_SUPLEX_D] = MC_THROW, [S_DOWN] = MC_FALL, [S_GETUP] = MC_GETUP, [S_COVER] = MC_PIN,
             [S_PINNED] = MC_PIN, [S_TAUNT] = MC_TAUNT, [S_ENTER] = MC_TAUNT, [S_WIN] = MC_TAUNT, [S_KICK] = MC_KICK,
             [S_LARIAT] = MC_STRIKE, [S_KNOCK] = MC_FALL, [S_FIN_A] = MC_THROW, [S_FIN_D] = MC_THROW, [S_CLIMB] = MC_CLIMB,
             [S_CHAIN] = MC_STRIKE, [S_GROUND] = MC_KICK, [S_DROP] = MC_AERIAL, [S_BLOCK] = MC_DODGE, [S_BOOT] = MC_KICK,
-            [S_SPEAR] = MC_STRIKE, [S_TOPR] = MC_AERIAL, [S_SUB_A] = MC_GRAPPLE, [S_SUB_D] = MC_FALL };
+            [S_SPEAR] = MC_STRIKE, [S_TOPR] = MC_AERIAL, [S_SUB_A] = MC_GRAPPLE, [S_SUB_D] = MC_FALL,
+            [S_SWING] = MC_STRIKE };
         int cls = CLS[q->state]; if (cls == MC_IDLE && q->run && q->speed > 0.005f) cls = MC_RUN;
         motion_phys(&q->mo, q->x, q->z, q->yaw, q->look->build * q->look->height * q->look->height, q->health < 30 ? (30 - q->health) / 30.0f : 0);
         Pose p; motion_step(&q->mo, &q->pose, cls, &p); p.py += q->base;
         draw_wrestler(w[i].look, w[i].x, w[i].z, w[i].yaw, &p, 2 + i);
+        draw_wear(w[i].look, w[i].x, w[i].z, w[i].yaw, &p, w[i].wep, w[i].bleed);
     }
     draw_wrestler(cast_look(C_REF), ref.x, ref.z, ref.yaw, &ref.pose, 4);
     for (int i = 0; i < 2; i++) {
@@ -1193,6 +1341,8 @@ int match_run(u16 *subfb, int player, int opp)
     match_over = 0; banner_shown = -1; ref_distracted = 0; ref_timer = 600; ban_timer = 0;
     falls[0] = falls[1] = 0; lms_downs[0] = lms_downs[1] = 0; lms_down = -1; climb[0] = climb[1] = 0; win_idx = 0;
     sub_started = 0;
+    w[0].wep = w[1].wep = 0; w[0].bleed = w[1].bleed = 0;
+    props_reset();                                    // chairs and sticks for a No DQ match
     if (match_type == MT_NODQ) ref_timer = 1 << 30;   // nothing to distract the ref from
     dmaCopy(hud_gen_bin, sub, 256 * 192 * 2);
     for (int s = 0; s < 2; s++) {
@@ -1316,10 +1466,15 @@ int match_run(u16 *subfb, int player, int opp)
                 in_dir = (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? 2 : (kh & KEY_LEFT) ? 3 : (kh & KEY_RIGHT) ? 4 : 0;
                 if (buf == 0 && s->state == S_CHAIN) { try_strike(s, o); buf = -1; buf_t = 0; }
                 if (buf >= 0 && s->state == S_IDLE && !s->cool) {
-                    if (buf == 0) try_strike(s, o);
+                    if (buf == 0) { if (s->wep) try_swing(s, o); else try_strike(s, o); }
                     if (buf == 1) try_grapple(s, o);
                     if (buf == 2) try_pin(s, o);
-                    if (buf == 3) { if (attacking(o) && dist(s, o) < 1.8f) try_block(s, o); else try_taunt(s); }
+                    if (buf == 3) {
+                        int pi = s->wep ? -1 : prop_near(s);
+                        if (pi >= 0) prop_take(s, pi);                       // X next to a chair or a stick: pick it up
+                        else if (attacking(o) && dist(s, o) < 1.8f) try_block(s, o);
+                        else try_taunt(s);
+                    }
                     buf = -1; buf_t = 0;
                 }
             }

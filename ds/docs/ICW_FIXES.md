@@ -318,3 +318,36 @@ to the console and opens the park.
 Shipped: `icw_wrestling.nds` 1,864,068 B (`2fadd298`) in `ds/artifacts/icw_wrestling/`, `releases/NOTAREAL_ROMS.zip` and
 `downloads/Notareal_ROMs_2026-12-10.zip`.
 Not verified: the handheld, and the STORY walk through Lakewood to Joe's house (it was entered with a test build).
+
+## 11. A vert air that behaves like a skate game (2026-12-10)
+Owner: "when you go up vert ramp it either tosses you way up in the air unnaturally or bounces you back towards the
+center of the level that's not how it works in Tony hawk".
+Three faults in the lip code of `ds/icw_source/house.c`:
+1. **Height.** The launch was `vy = 0.06f + spd * 1.3f`, capped at 0.31, with vert gravity 0.0075 a frame. That is a 6.4 m
+   rise on a 2.2 m ramp; the pumped cap put the apex at 8.45 m, while a flat ollie in the same file rises 1.9 m.
+2. **The chop.** `if (air) { if (fabsf(nz) > fabsf(sz) && sy <= 2.28f) { nz = sz; if (vy > 0) vy *= 0.5f; } }` fired on the
+   first air frame of every vert launch: it deleted half the rise and pushed the board back inside the wall.
+3. **The bounce.** At the apex the code turned the skater round in mid-air (`yaw = 180 - yaw + 2 * spin`), invented an
+   inward `vz_air` aimed at z 13.4 and then snapped `nz` to 13.0. That is the lurch back to the middle of the park.
+Fix:
+- The board's own speed becomes the rise: `vy = 0.05f + spd * 0.50f`, capped at 0.19, and the launch no longer lifts the
+  skater to the deck (`sy = 2.2f` removed).
+- The coping rule skips vert airs (`!vert`), so nothing cuts the rise down.
+- No turn and no aimed snap in the air. While falling, the curve of the wall pulls the board back in by 0.001 a frame, and
+  the catch at 13.2 stays only as a guard against a wild air landing on the flat.
+- The board turns round at the landing: `land()` reverses the heading for a vert landing and leaves `yawvis` alone, so the
+  board swings round over a few frames instead of snapping in the air.
+- The kicker got the same treatment: `0.22 + spd * 0.5` (6.6 m) is now `0.15 + spd * 0.40`, capped at 0.26.
+Measured in DeSmuME, state probe, `-DSKATE_TEST` build of the full tree, straight run-up into the far wall:
+
+| run | launch vy | apex | air | lands at z | speed after |
+| --- | --- | --- | --- | --- | --- |
+| plain roll-up | 0.128 | 2.84 m | 38 frames | -13.75 | 0.222 |
+| crouch and pump the wall | 0.190 | 3.83 m | 53 frames | -13.60 | 0.310 |
+
+The coping is at 2.2 m, so the air over it is 0.64 m plain and 1.63 m pumped (before: 4.4 m and 6.2 m). Both land on the
+transition, never on the flat.
+Shipped: `icw_wrestling.nds` 1,864,068 B (`e4befb43`) in `ds/artifacts/icw_wrestling/`, `releases/NOTAREAL_ROMS.zip` and
+`downloads/Notareal_ROMs_2026-12-10.zip`.
+Not verified: the handheld, the feel in the hands, a wall-to-wall line longer than one ramp pass. Tony Soprano (DS) keeps
+its own vert code in `ds/engine/skate3d/source/skate3d.c`; it was not changed.

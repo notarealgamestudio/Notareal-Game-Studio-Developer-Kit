@@ -1,4 +1,31 @@
-## 2026-12-10 (latest) — Freebuff — Jabroni Hawk: the giant blue and grey walls are the sky, folded into the park
+## 2026-12-10 (latest) — Freebuff — Jabroni Hawk: a vert air that behaves like a skate game
+Owner: "when you go up vert ramp it either tosses you way up in the air unnaturally or bounces you back towards the center
+of the level that's not how it works in Tony hawk".
+Three separate faults, all in the lip code of `ds/icw_source/house.c`:
+- **Too much height.** The launch was `vy = 0.06 + spd * 1.3`, capped at 0.31, with vert gravity 0.0075 a frame. That is a
+  6.4 m rise on a 2.2 m ramp, and the pumped cap put the apex at 8.45 m. A flat ollie in the same file rises 1.9 m.
+- **The chop.** The coping rule `if (air) { if (|nz| > |sz| && sy <= 2.28) { nz = sz; vy *= 0.5; } }` ran on the first air
+  frame of every vert launch, so half the rise was deleted and the board was pushed back inside the wall.
+- **The bounce.** At the apex the code turned the skater round in mid-air (`yaw = 180 - yaw + 2 * spin`) and invented an
+  inward `vz_air` aimed at z 13.4, then a hard catch snapped `nz` to 13.0. That is the lurch back towards the middle.
+Fix: the board's own speed becomes the rise (`vy = 0.05 + spd * 0.50`, capped at 0.19), the launch no longer lifts the
+skater to the deck, the coping rule ignores vert airs, there is no mid-air turn and no aimed snap. While falling, the
+curve of the wall pulls the board back in by 0.001 a frame, and the board only turns round when it lands on the wall
+(`land()` reverses the heading for a vert landing and leaves `yawvis` to swing round over a few frames). The kicker got
+the same treatment (0.22 + spd * 0.5, which reached 6.6 m, is now 0.15 + spd * 0.40, capped at 0.26).
+Measured in DeSmuME with a state probe on a `-DSKATE_TEST` build of the full tree, straight run-up into the far wall:
+| run | launch vy | apex | air | lands at z | speed after |
+| --- | --- | --- | --- | --- | --- |
+| plain roll-up | 0.128 | 2.84 m | 38 frames | -13.75 | 0.222 |
+| crouch and pump the wall | 0.190 | 3.83 m | 53 frames | -13.60 | 0.310 |
+The coping is at 2.2 m, so the air over it is 0.64 m plain and 1.63 m pumped (before: 4.4 m and 6.2 m). The board comes
+down on the transition both times, never on the flat, and the run flows wall to wall.
+Shipped: `icw_wrestling.nds` 1,864,068 B, md5 `e4befb43` (`ds/artifacts/icw_wrestling/`, `releases/NOTAREAL_ROMS.zip`
+with the new `house.c`, `downloads/Notareal_ROMs_2026-12-10.zip`). The shipped layout boots to the ICW title card.
+Not verified: the handheld, the feel in the hands, and a wall-to-wall line longer than one ramp pass. Tony Soprano (DS) has
+its own vert code in `ds/engine/skate3d/source/skate3d.c` and is unchanged.
+
+## 2026-12-10 — Freebuff — Jabroni Hawk: the giant blue and grey walls are the sky, folded into the park
 Owner: "jabroni hawk still has these giant gray and blue walls everywhere" (with a photo of the top screen: a flat blue
 field with a pale grey column and white beams).
 Cause: the park backdrop was built outside the DS vertex range. `V()` packs a vertex with `floattov16(x * SC)` (SC 1/4),

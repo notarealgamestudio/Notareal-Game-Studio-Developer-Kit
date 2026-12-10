@@ -459,3 +459,47 @@ with the same ducking poses as the entrance (`P_APRON`, `P_ROPEA`, `P_ROPEB`), w
 Checked: `make` in `rom` exit 0 (ARM7 first), no compiler warnings, `icw_wrestling.nds` 1,870,212 B, md5 `f78424e9`,
 NDS header intact. Not checked: played. No DS emulator runs here, so the tap out and the exit were not seen on a screen.
 
+## 19. Your own nickname, a taunt for every wrestler, and Rumble Royale in place of the two out of three falls (2026-12-10)
+
+Owner: "in the Creator character allow users to create their own nickname, with a keyboard on the touch screen
+allowing them to type it. and every playable wrestler should have their own unique taunt with different movements for
+each. replace the best two out of three falls with Rumble Royale match where every 60 seconds a new wrestler comes to
+the ring and to eliminate a wrestler you have to throw them out of the ring"
+
+**Nickname.** The creator's `NAME` row is now `NICKNAME`. A tap anywhere on that row, or A, opens a touch keyboard on
+the bottom screen: four rows of ten keys, then SPACE, DEL and OK, with a title, the typed name in a plate and a
+"TAP THE KEYS. OK WHEN DONE." hint. The first tap clears the old name, B cancels and keeps the old one, the name is
+cut to 16 letters and the trailing spaces come off. `keyboard()` lives in `ui.c`; `caw.c` calls it from
+`open_special()`. Three rows of keys did not fit under the title and the name plate, so the digits got a row of their
+own and the rows are 21 px high on a 23 px pitch. The touch zones are the key rectangles themselves; the arrows at
+the row edges still cycle the presets and the empty rows of a short tab do nothing.
+
+**Taunts.** `taunt_pose(const W *a, Pose *o)` keeps one motion loop per wrestler, picked by `a->id`:
+Steve - both arms in a V with a stamping foot; Austin - double biceps, twisting; Viper - one hand beckons, one on the
+hip; Joe - headbanging, chest to the knees; Michelle - hands on the hips, hip sway; Danny - beating his chest with
+alternating fists; Rebecca - claps over the head then throws the arms wide; Cliff - points at the crowd, fist pump;
+Squid - windmills both arms; Vane - a slow bow, arms folded; the Thief - crouches and rubs his hands; Monte - leans
+back laughing, hands on the hips; Heather - a dance, arms up, hips side to side; Dex - a pose down, arms wide, then a
+front double biceps. The created wrestler gets one of three taunts from the finisher he picked. The same pose runs in
+a match taunt (`S_TAUNT`), in the win (`S_WIN`) and on the entrance stage, so a man moves the same way every time.
+
+**Rumble Royale.** The third match type is now `MT_RUMBLE`, "RUMBLE ROYALE", in place of the two out of three falls
+(`MT_FALLS`). The ring holds four men (`NR`); the player is `w[0]` and five more (`RUMBLE_MEN`) walk down one every
+60 seconds (`RUMBLE_TICK` = 3600 frames). If all four slots are taken the entrant waits, so the ring is never
+over-full. There are no pinfalls: `try_pin()` returns at once. A grapple near the ropes (`rope_near()`, past 2.15 on
+either axis) calls `toss_out()` - the attacker shoves, the victim enters `S_TOSSED`, flies over the top rope to 4.4 on
+the longer axis with his base peaking at 1.05, lands on the floor and is eliminated; `rumble_check()` ends the match
+when one man is left in the ring. The bottom screen shows one health bar per man still in the ring, stacked in the
+left HUD column, and the match menu says "NEW MAN EVERY 60 SECONDS. OVER THE TOP ROPE TO ELIMINATE."
+
+* The loops that assumed two wrestlers - `ai()`, the update loop, the wantpin loop, the camera, `end_match()` and the
+  post-match screen - now walk all `NR` slots and take their target from `nearest_rival()`, so the same code runs a
+  singles match and a rumble. An eliminated man is skipped by `ai()` and by `clamp_ring()`.
+* `walk_in()` is one frame of the entrance walk: the ramp, the steel steps, the apron and the step between the ropes.
+  The pre-match entrance and each rumble entrant use it, so an entrant arrives the same way the player does.
+
+Checked: `make` in `/tmp/icw/arm7` exit 0, then `make` in `/tmp/icw/rom` exit 0, no warnings in `match.c`, `caw.c`,
+`ui.c` or `main.c`; `icw_wrestling.nds` 1,874,308 B, md5 `5736b41c`, NDS header intact. The ROM and the six changed
+sources are in `releases/NOTAREAL_ROMS.zip` and the three 2026-12-10 download zips. Not checked: played. No DS
+emulator runs here, so the keyboard, the taunts and the rumble were not seen on a screen.
+

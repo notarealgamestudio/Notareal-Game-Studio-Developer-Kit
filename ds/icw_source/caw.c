@@ -44,7 +44,7 @@ enum { O_SEX, O_HEIGHT, O_BUILD, O_SKIN, O_HAIR, O_HAIRC, O_EYES, O_BEARD, O_ATT
 static int opt[O_N] = { 0, 2, 2, 1, 0, 1, 0, 1, 0, 1, 2, 4, 6, 0, 0, 0, 0 };
 static const int OPT_MAX[O_N] = { 2, 5, 5, 8, 6, 8, 5, 5, 4, 10, 10, 10, 10, 3, 12, 2, 1 };
 static const char *OPT_LABEL[O_N] = { "BODY", "HEIGHT", "BUILD", "SKIN", "HAIR", "HAIR COLOR", "EYES", "FACIAL HAIR",
-                                      "ATTIRE", "TOP", "TRUNKS", "BOOTS", "ACCENT", "FINISHER", "NAME", "SIDE", "THEME" };
+                                      "ATTIRE", "TOP", "TRUNKS", "BOOTS", "ACCENT", "FINISHER", "NICKNAME", "SIDE", "THEME" };
 static const int TAB_ROWS[4][5] = { { O_SEX, O_HEIGHT, O_BUILD, O_SKIN, -1 }, { O_HAIR, O_HAIRC, O_EYES, O_BEARD, -1 },
                                     { O_ATTIRE, O_TOP, O_PANTS, O_BOOTS, O_ACCENT }, { O_FIN, O_NAME, O_ALIGN, O_THEME, -1 } };
 
@@ -235,6 +235,7 @@ static int row_count(int t) { int n = 0; while (n < 5 && TAB_ROWS[t][n] >= 0) n+
 
 static void value_text(int o, char *buf)
 {
+    if (o < 0) { buf[0] = 0; return; }              // the empty rows of a short tab
     int v = opt[o];
     const char *s = "";
     switch (o) {
@@ -258,6 +259,7 @@ static void value_text(int o, char *buf)
 
 static int swatch(int o, u16 *col)
 {
+    if (o < 0) return 0;
     int v = opt[o];
     C3 c;
     if (o == O_SKIN) c = SKIN[v];
@@ -300,6 +302,7 @@ static void draw_ui(u16 *sub)
     for (int r = n; r < 5; r++) fill_rect(sub, 4, 52 + r * 23, 253, 72 + r * 23, RGB15(3, 3, 6));
     // name plate preview in the empty rows of short tabs
     if (n < 5) draw_text_c(sub, font_big_bin, 128, 52 + 4 * 23 + 1, caw_name, RGB15(31, 26, 8));
+    if (tab == 3) draw_text(sub, font_ui_bin, 8, 177, "A OR TAP: TYPE NICKNAME", RGB15(19, 20, 26));
 }
 
 static u16 *ui_sub;
@@ -316,6 +319,7 @@ static void open_special(int o)
 
 static void change(int o, int d)
 {
+    if (o < 0) return;                               // the empty rows of a short tab
     if (o == O_THEME) { open_special(o); return; }
     opt[o] = (opt[o] + d + OPT_MAX[o]) % OPT_MAX[o];
     if (o == O_NAME) { strcpy(caw_name, NAMES[opt[o]]); return; }
@@ -390,9 +394,9 @@ void caw_run(u16 *sub)
                 if (r < row_count(tab)) {
                     row = r; dirty = 1;
                     int o = TAB_ROWS[tab][r];
-                    if (x >= 96 && x < 113) change(o, -1);
+                    if (x >= 96 && x < 113) change(o, -1);        // arrows: cycle the presets
                     else if (x >= 234 && x < 251) change(o, 1);
-                    else if (x >= 113 && (o == O_NAME || o == O_THEME)) open_special(o);
+                    else open_special(o);                         // any other tap on the row opens its editor
                 }
             } else if (y >= 173 && x >= 188) break;
         }

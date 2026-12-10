@@ -1742,6 +1742,25 @@
       "owner": "freebuff",
       "updated": "2026-12-10",
       "notes": "Owner: keep the 10 count, but add a submission win and have the winner step out after the bell. Cause of the missing tap out: in update_sub() the computer defender added 3 escape points with a 1 in 4 chance per frame, so esc reached SUB_ESCAPE 60 in about 80 frames and the 150 frame SUB_TAP count never came. The fight is now 1 in 4 above 60 health, 1 in 8 above 35, 1 in 14 below, so a tired rival taps and a fresh one escapes. The ten count stops while a hold is locked, so submissions are a real second win; the hint and the match menu say so. end_match() records the exit side; after 70 frames of the hand raise ring_exit() walks the winner to that rope, steps him between the middle and top rope with P_APRON/P_ROPEA/P_ROPEB, puts him on the floor with P_STEP and leaves him there, loser still down. ROM 1,870,212 B, md5 f78424e9, header intact; shipped in releases/NOTAREAL_ROMS.zip and the three 2026-12-10 download zips with match.c, main.c and arena.c. NOT PLAYED: no DS emulator here."
+    },
+    {
+      "id": "WP-7.53",
+      "phase": 7,
+      "title": "ICW: a typed nickname in the creator, a taunt for each wrestler, Rumble Royale",
+      "start_from": [
+        "ds/icw_source/caw.c",
+        "ds/icw_source/ui.c",
+        "ds/icw_source/match.c",
+        "ds/artifacts/icw_wrestling/icw_wrestling.nds"
+      ],
+      "deliverable": "a touch keyboard for the created wrestler's nickname, one taunt motion per wrestler, and a Rumble Royale in place of the two out of three falls",
+      "done_when": "the owner types a nickname in the creator, sees each wrestler's own taunt, and wins a Rumble Royale by throwing a man over the top rope",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner: (1) let the creator type a nickname on a touch keyboard, (2) give every playable wrestler a unique taunt with different movements, (3) replace the best two out of three falls with Rumble Royale: one new wrestler every 60 seconds, and an elimination only by throwing a man out of the ring. (1) The NAME row is now NICKNAME; a tap anywhere on the row or A opens keyboard() in ui.c: four key rows (letters, then digits, which needed their own row to fit), SPACE, DEL, OK, a title, a plate and a hint. The first tap clears the old name, B cancels, 16 letters max, trailing spaces trimmed; the empty rows of a short tab are guarded so opt[-1] is never touched. (2) taunt_pose() switches on a->id with 15 distinct motion loops (Steve's V with a stamp, Austin's twisting double biceps, Viper beckoning, Joe headbanging, Michelle's hip sway, Danny beating his chest, Rebecca clapping, Cliff pointing, Squid windmilling, Vane's bow, the Thief rubbing his hands, Monte laughing, Heather dancing, Dex's pose down, three for the created wrestler by finisher); it runs in S_TAUNT, S_WIN and on the entrance stage. (3) MT_FALLS is now MT_RUMBLE, RUMBLE ROYALE. NR 4 slots, w[0] is the player, RUMBLE_MEN 5 extra men, RUMBLE_TICK 3600 frames, an entrant waits when the ring is full. try_pin() returns in a rumble; a grapple near the ropes (rope_near(), past 2.15) calls toss_out(), the victim enters S_TOSSED, flies over the top rope, lands on the floor and is out; rumble_check() ends it when one man is left. ai(), the update and wantpin loops, the camera, end_match() and the post-match screen walk all NR slots with nearest_rival(); eliminated men skip ai() and clamp_ring(). walk_in() gives entrants the steps/apron/between-the-ropes entrance. Four health bars stack in the left HUD. ROM 1,874,308 B, md5 5736b41c, header intact; shipped in releases/NOTAREAL_ROMS.zip and the three 2026-12-10 download zips with match.c, main.c, icw.h, caw.c, ui.c and arena.c. NOT PLAYED: no DS emulator here."
     }
   ]
 }

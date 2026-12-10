@@ -101,7 +101,7 @@ void draw_wrestler(const Look *lk, float x, float z, float yaw, const Pose *p, i
 void pose_lerp(Pose *out, const Pose *a, const Pose *b, float t);
 void lights_on(void);
 int match_run(u16 *subfb, int player, int opp);
-enum { MT_SINGLES, MT_NODQ, MT_FALLS, MT_CAGE, MT_LMS, MT_COUNT };
+enum { MT_SINGLES, MT_NODQ, MT_RUMBLE, MT_CAGE, MT_LMS, MT_COUNT };
 extern int match_type;
 extern const char *const MATCH_TYPE_NAME[MT_COUNT];
 void build_look(Look *lk);

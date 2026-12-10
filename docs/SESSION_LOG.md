@@ -1,4 +1,24 @@
-## 2026-12-10 (latest) — Freebuff — ICW Last Man Standing: tap out and the ring exit
+## 2026-12-10 (latest) — Freebuff — ICW: your own nickname, a taunt each, Rumble Royale
+
+Owner: "in the Creator character allow users to create their own nickname, with a keyboard on the touch screen
+allowing them to type it. and every playable wrestler should have their own unique taunt with different movements for
+each. replace the best two out of three falls with Rumble Royale match where every 60 seconds a new wrestler comes to
+the ring and to eliminate a wrestler you have to throw them out of the ring"
+Files changed: `ds/icw_source/caw.c` (the NICKNAME row, a tap on any row opens its editor, guards on the empty rows),
+`ds/icw_source/ui.c` (the touch keyboard: four key rows, SPACE, DEL, OK), `ds/icw_source/match.c` (`taunt_pose()`, the
+four-man ring, `rope_near()`, `toss_out()`, `walk_in()`, the rumble entrants and the HUD bars), `ds/icw_source/icw.h`
+(`MT_FALLS` is now `MT_RUMBLE`), `ds/icw_source/main.c` (the match menu text),
+`ds/artifacts/icw_wrestling/icw_wrestling.nds`, `ds/docs/ICW_FIXES.md` section 19, this log, `docs/plan/tasks.json`,
+`docs/TASKBOARD.md`, `downloads/README.md`, `releases/NOTAREAL_ROMS.zip` and the three 2026-12-10 download zips.
+Done: the creator types a nickname on a touch keyboard; each wrestler has his or her own taunt motion, used in the
+taunt, the win and the entrance; the two out of three falls is now Rumble Royale - four men in the ring, a new man
+every 60 seconds, no pinfalls, and a grapple near the ropes throws the rival over the top rope to the floor.
+Not finished: not played. No DS emulator here, so the keyboard, the taunts and the rumble were not seen on a screen.
+Commands and results: `make` in `/tmp/icw/arm7` exit 0, then `/tmp/icw/rom` exit 0 with no warnings in the changed
+files; `icw_wrestling.nds` 1,874,308 B, md5 `5736b41c`. NOT PLAYED.
+Next task: play Rumble Royale, throw a man over the top rope and wait for the next entrant at 60 seconds.
+
+## 2026-12-10 — Freebuff — ICW Last Man Standing: tap out and the ring exit
 
 Owner: "on the last man standing ... it should be down for a 10 count but also you should have the option to make them
 submit with one of the submission moves, then you step out of the ring after the Bell."

@@ -974,6 +974,23 @@
       "notes": "The Jabroni Hawk engine IS engine/skate3d (Tony Soprano Pro Skater is built from it), so ICW can take every fix below by rebuilding from it: forgiving landings, damped grind + grind-flip exit, ramp launch clamp, vert height from speed, SC vertex-range fix. Measured with ds/tools/skatebot.py: 12 grind-flip trials, 0 bails; ramp sweep max height 3.3-4.3 m. N64 skate64 now has the forgiving landing, damped grind and manual balance, and the launch clamp (rebuilt, boots and scores a trick in ParaLLEl; not played for feel). Not done: , and ICW private repo must pull the engine.  Face textures checked by decoding skate_faces.h: all five are real faces, none black (under 25 near-black pixels of 4096); how they wrap on the 3D head in play is still unseen. 2026-12-09: owner asked again for the blue and grey walls in Jabroni Hawk to go; no earlier commit had removed them. ds/icw_source/house.c now drops the two grey side slabs and their murals, the blue wall behind the far deck and its white top strip; the JH billboard stays on two new posts. Play bounds unchanged (PARK_X). Checked with a SKATE_TEST build in DeSmuME (shots/icw_jabroni_walls_before_after.png); ICW ROM rebuilt 1,857,924 B and boots. Not checked: handheld, and Joe's floor through the shipped ROM's menus. 2026-12-10 (sixth pass): the owner's button layout came to Jabroni Hawk. B ollie, direction + Y flip (Y again doubles and triples), direction + A grab, direction + X grind and lip trick, manuals and flatland on d-pad taps, NO COMPLY on UP and BONELESS on UP, UP, specials on two directions then a button; L/R keep the air spin and the R revert. Grinds take the owner's names and order, TAILSLIDE/INVERT/BLINTSLIDE are new trick types, lip tricks are new to this game (axle, nose stall, disaster, invert, bluntslide, rock to fakie) and X or A twice cycles the rail family. ROM 1,867,140 B, md5 1ddb3443, valid NDS header; tests 34/25/50/14 pass. NOT PLAYED."
     },
     {
+      "id": "WP-7.49",
+      "phase": 7,
+      "title": "ICW No DQ: the steel chair and the kendo stick sit in the hand and swing with the arm",
+      "start_from": [
+        "ds/icw_source/match.c",
+        "ds/artifacts/icw_wrestling/icw_wrestling.nds"
+      ],
+      "deliverable": "a picked-up chair or stick follows the right hand instead of sitting inside the body",
+      "done_when": "the owner picks the chair up in a No DQ match on the RG DS Plus and sees it swing with the arm",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner play report from the RG DS Plus: in a No DQ match the chair sat inside the body and did not swing. draw_wear() in ds/icw_source/match.c drew the chair and the stick at fixed chest offsets (x 0.30-0.58, y 0.18-0.66), inside the torso and the arm, and the box never followed the arm. It now walks the chest (0.06 lift, twist, torso), the right shoulder (sh[0], roll[0]), the upper arm, the elbow and the forearm, and grips the object at the hand, so P_SWINGW lifts it over the shoulder and P_SWING brings it down across the rival. walk_pose() holds the right arm up (sh[0] 126, roll[0] 20, el[0] 66) while a weapon is in the hand, so the idle carry pose rests the object over the shoulder and off the leg and the mat. ROM 1,868,164 B, md5 7530c3ba, valid NDS header (ARM9 at 16,384, entry 0x02000400); shipped in releases/NOTAREAL_ROMS.zip and the three 2026-12-10 download zips with match.c as the source. NOT PLAYED: no DS emulator here."
+    },
+    {
       "id": "WP-7.47",
       "phase": 7,
       "title": "Moonlight Holler DS: enter every building (interiors), full 1:1 port of the SNES title, no demo",

@@ -1,4 +1,19 @@
-## 2026-12-10 (latest) — Freebuff — Jabroni Hawk: the owner's button layout
+## 2026-12-10 (latest) — Freebuff — ICW No DQ: the chair sits in the hand
+Owner: "I was just playing through ... in a no DQ match ... when you pick up a chair ... the chair just gets stuck inside
+of your body" — a real play report from the RG DS Plus, the first one for the ICW game.
+Files changed: `ds/icw_source/match.c`, `ds/artifacts/icw_wrestling/icw_wrestling.nds`, `ds/docs/ICW_FIXES.md`, this
+log, `releases/NOTAREAL_ROMS.zip`, the three 2026-12-10 download zips and `downloads/README.md`.
+Done: `draw_wear()` drew the chair and the stick at fixed chest offsets, inside the body, and did not follow the arm.
+It now walks the chest (`twist`, `torso`), the right shoulder, the elbow and the forearm, and grips the object at the
+hand, so the chair goes over the shoulder in the wind-up and comes down across the rival in the swing. The idle carry
+pose holds the right arm up while a weapon is in the hand, so the chair never hangs through the leg or the floor.
+Not finished: not played. No DS emulator here, so the new grip was not seen on a screen.
+Commands and results: `make` in `rom` exit 0 (ARM7 first), `icw_wrestling.nds` 1,868,164 B, md5 `7530c3ba`, header
+intact (ARM9 at 16,384, entry `0x02000400`), `strings` shows `A: SWING THE WEAPON`; `test_rom_markers` 34, `test_fixes`
+25, `test_kit` 50, `test_build_stamp` 14, all 0 failed.
+Next task: play No DQ on the handheld, pick the chair up with X and swing it with A, and say if the grip looks right.
+
+## 2026-12-10 — Freebuff — Jabroni Hawk: the owner's button layout
 Owner: "do the same thing with jabroni hawk" — the ICW skater on Joe's floor got the same pad and the same new moves as
 the Tony Soprano DS skater.
 Files changed: `ds/icw_source/house.c`, `ds/artifacts/icw_wrestling/icw_wrestling.nds`, `ds/docs/ICW_FIXES.md`, this

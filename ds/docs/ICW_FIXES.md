@@ -381,3 +381,26 @@ floor now uses the same pad as Tony Soprano Pro Skater.
 Checked: built with BlocksDS from the ICW tree in the release pack with this `house.c` (`make` exit 0, ARM7 built first),
 NDS header intact (`HOMEBREW`, ARM9 16,384 + 1,831,996), and `strings` on the ROM shows TAILSLIDE, BLUNTSLIDE, OVERCROOK,
 NOSE STALL and the new hint lines. Not checked: played. No DS emulator runs here, so no move was seen to score.
+
+## 16. The steel chair sits in the hand and swings with the arm (2026-12-10)
+
+Owner: "in a no DQ match ... when you pick up a chair ... the chair just gets stuck inside of your body ... fix that".
+
+Cause: `draw_wear()` in `ds/icw_source/match.c` drew the chair and the kendo stick in the chest's own frame, at fixed
+offsets (x 0.30 to 0.58, y 0.18 to 0.66). That box is inside the torso and the near arm, and it did not move when the
+arm moved, so a picked-up chair sat in the body and stayed there through the swing.
+
+`ds/icw_source/match.c`:
+* `draw_wear()` now walks the same chain the body uses: the chest (`0.06` lift, `twist`, `torso`), the right shoulder
+  (`sh[0]`, `roll[0]`), the upper arm (`0.30`), the elbow (`el[0]`) and the forearm, and it puts the grip at the hand
+  (`0.30` out along the forearm). The chair and the stick follow the arm for the whole animation, so `P_SWINGW` lifts
+  them over the shoulder and `P_SWING` brings them down across the rival.
+* The chair is a folded seat and back with the far rail and the two folded legs, gripped at the top of the back, tilted
+  12 degrees out and 8 degrees forward so it clears the ribs. The stick is a metre of bamboo with a wrapped grip and a
+  tsuba ring, so the stick swing also reads as a strike.
+* `walk_pose()` holds the right arm up while a weapon is in the hand (`sh[0]` 126, `roll[0]` 20, `el[0]` 66), so the
+  idle carry pose rests the object over the shoulder instead of hanging it through the leg or the floor.
+
+Checked: `make` in `rom` exit 0 (ARM7 built first), `icw_wrestling.nds` 1,868,164 B, md5 `7530c3ba`, NDS header intact
+(ARM9 at 16,384, entry `0x02000400`), and `strings` shows `A: SWING THE WEAPON`, `STEEL CHAIR` and `THE CHAIR BROKE!`.
+Not checked: played. No DS emulator runs here, so the new grip and the arm-up carry pose were not seen on a screen.

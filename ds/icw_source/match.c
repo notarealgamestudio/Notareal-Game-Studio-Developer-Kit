@@ -185,6 +185,10 @@ static void walk_pose(W *a)
         p.el[0] = p.el[1] = 80; p.py -= fabsf(s) * 0.03f;
     }
     p.torso += sinf(frame * 0.08f) * 1.5f;
+    if (a->wep) {                                      // weapon in the hand: the right arm stays up, so the chair or
+        p.sh[0] = 126; p.roll[0] = 20; p.el[0] = 66;   // the stick rests over the shoulder and never sits in the body
+        p.torso -= 3; p.twist += 4;
+    }
     pose_lerp(&a->pose, &a->pose, &p, 0.35f);
 }
 
@@ -1252,13 +1256,31 @@ static void draw_wear(const Look *lk, float x, float z, float yaw, const Pose *p
         box(-0.005f, 0.55f, 0.075f, 0.03f, 0.61f, 0.10f, 128, 6, 10);
         box(-0.15f, 0.28f, 0.10f, 0.02f, 0.40f, 0.13f, 138, 10, 12);
     }
-    if (wep == 1) {                                     // steel chair held up in the right hand
-        box(0.30f, 0.24f, -0.18f, 0.58f, 0.62f, -0.12f, 152, 154, 162);
-        box(0.30f, 0.62f, -0.18f, 0.58f, 0.66f, 0.10f, 130, 132, 140);
-        box(0.36f, 0.18f, -0.18f, 0.52f, 0.24f, -0.12f, 108, 110, 118);
-    } else if (wep == 2) {                              // kendo stick, held out in front
-        box(0.30f, 0.26f, -0.20f, 0.35f, 0.31f, 0.62f, 198, 158, 96);
-        box(0.29f, 0.25f, -0.30f, 0.36f, 0.32f, -0.20f, 120, 86, 52);
+    if (wep) {                                          // the weapon sits in the right hand: walk the same chest and
+        float sx = (lk->fem ? 0.172f : 0.218f) * lk->build;   // arm chain that draw_wrestler uses, then the forearm, so
+        glPushMatrix();                                 // it follows the arm through the whole swing
+        glTranslatef(0, 0.06f, 0);
+        glRotateY(p->twist);
+        glRotateX(p->torso);
+        glTranslatef(sx, 0.47f, 0);
+        glRotateZ(p->roll[0]);
+        glRotateX(-p->sh[0]);
+        glTranslatef(0, -0.30f, 0);
+        glRotateX(-p->el[0]);
+        glTranslatef(0, -0.30f, 0);                     // the hand
+        glRotateZ(-12); glRotateX(-8);                  // tilt it out and away from the ribs
+        if (wep == 1) {                                 // folded steel chair, gripped by the top of the back
+            box(-0.035f, -0.05f, -0.05f, 0.035f, 0.05f, 0.05f, 96, 98, 106);
+            box(-0.20f, -0.52f, -0.03f, 0.20f, -0.06f, 0.03f, 152, 154, 162);   // seat and back, folded flat
+            box(-0.22f, -0.57f, -0.04f, 0.22f, -0.50f, 0.04f, 130, 132, 140);   // far rail
+            box(-0.17f, -0.46f, 0.03f, -0.12f, -0.14f, 0.07f, 108, 110, 118);   // the folded legs
+            box(0.12f, -0.46f, 0.03f, 0.17f, -0.14f, 0.07f, 108, 110, 118);
+        } else {                                        // kendo stick, a metre of bamboo out of the fist
+            box(-0.03f, -0.14f, -0.03f, 0.03f, 0.05f, 0.03f, 120, 86, 52);      // wrapped grip
+            box(-0.025f, -1.04f, -0.025f, 0.025f, -0.10f, 0.025f, 198, 158, 96);
+            box(-0.06f, -0.12f, -0.06f, 0.06f, -0.09f, 0.06f, 60, 54, 44);      // tsuba ring
+        }
+        glPopMatrix(1);
     }
     glPopMatrix(1);
 }

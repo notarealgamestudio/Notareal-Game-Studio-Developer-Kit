@@ -1,3 +1,9 @@
+# One zip with both games (10 December 2026)
+`ICW_and_Tony_2026-12-10.zip` (0.9 MB) holds just two files, both in `roms/NDS`:
+- `ICW Indie Promotion.nds` 1,899,908 B `2931958a` — the new Cruisin' the Planet: easy steering and crashes that tumble;
+- `Tony Soprano Pro Skater - Glorified Crew.nds` 564,604 B `810c02d1` — the DS game with its six songs.
+`README.txt` inside says what changed and what was checked. Copy both files to `roms/NDS` and open them with DraStic.
+
 # Cruisin' the Planet: easy steering and real crashes (10 December, late)
 The ICW file is 1,899,908 B (md5 `2931958a`). In the Holo Hits arcade, Cruisin' the Planet now has steering that holds:
 the car stays in its lane with your thumb off the D-pad, and a bend is a small correction instead of a fight. Hitting a

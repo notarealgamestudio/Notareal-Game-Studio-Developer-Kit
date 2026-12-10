@@ -1888,6 +1888,25 @@
       "owner": "freebuff",
       "updated": "2026-12-10",
       "notes": "Owner set out the whole story: rename the princess to Ballerina Cappuccina, cage her on 4/8/12/16, make John Pork the boss there, have him run off with the cage and show TO ANOTHER CASTLE, make stage 16 a three act John Pork fight with three men dropped by a ground punch between acts, a key, an unlock and a happy ending, put a big 6 that throws little 7s on stage 6 and a big 7 that throws little 6s on stage 7, keep Barone Brodo elsewhere, let John Pork shoot like a boss, and play a money spread when he kills you. Implemented in arcade.c: boss_kind and stage_has_cage, plat_beat for the take/castle/vanish/unlock/ending beats, BEAT_MONEY, seg_digit for the number bosses and their little digit shots, and drawn art for the cage, the key, the ballerina and John Pork. The owner's three John Pork sheets (running and gunning, ground punch, money spread) landed on main in 1c17ef5; the art is all coloured quads, so the drawn John Pork follows them (pig head, denim jacket over a white shirt, brown cargo pants and boots, pistol, cash fan, fist to the ground). ROM 1,893,764 B, md5 22f83076, artifact and five zips match, string check passes (BALLERINA CAPPUCCINA, JOHN PORK, TO ANOTHER CASTLE, LIVED HAPPILY EVER AFTER, no PIROUETTA). NOT PLAYED: no DS emulator here."
+    },
+    {
+      "id": "WP-7.61",
+      "phase": 7,
+      "title": "Skate: the vert coping no longer holds the board, and the N64 Tony can flip again in one air",
+      "start_from": [
+        "ds/icw_source/house.c",
+        "ds/engine/skate3d/source/skate3d.c",
+        "ds/engine/skate64/source/skate64.c",
+        "ds/tests/skate64_rules.c"
+      ],
+      "deliverable": "a coping grind travels instead of stalling, a lip stall ends on X, Z or after 40 frames, a held button cannot grab the pipe again after a drop-in, and the N64 Tony can land a double or a triple flip in one air",
+      "done_when": "the owner grinds a vert coping both ways and lands a double flip on Jabroni Hawk and on Tony on both consoles on the RG DS Plus",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner: 'you still get stuck grinding vert ramps and still cant do airborne combos on jabroni hawk or tony soprano fix it'. Three causes. (1) Jabroni made every coping catch a lip trick, and a lip trick is a stall: gpos stops, spd 0, and only B or 75 frames ended it; it now follows DS, int lip = vert, so only a vert-air coping is a lip and a coping taken from the ramp is a travelling grind. (2) cope_catch needs only X held and 10 cm, so after a drop-in it grabbed the pipe again on the next frame; a 20-frame still_t lockout now follows every drop-in and exit (grind < 0 && !still_t), and a lip ends on X too and after 40 frames. (3) N64 Tony flipped only while fabsf(bs) < 1, about 55 frames of a 60-frame air, so one flip per air; B now flips again after air_t > flip_t + 4, adds its 360 to bs, names DOUBLE/TRIPLE within 26 frames, and flip_t/flip_n clear in bail, land and reset_run, with the full-meter special still checked first. Host test grows two checks. ROMs: ICW 1,893,764 B b9df6599, Tony DS 563,580 B 4d02bd4a, Tony N64 2,101,248 B 368b1969 (compat scan PASS), all six zips match; test_skate_thps 32/32, skate_pro 24, skate_levels 45, fixes 25, rom_markers 34, build_stamp 14, docs 86, readme 7, all 0 failed. NOT PLAYED: no DS emulator and no N64 core here."
     }
   ]
 }

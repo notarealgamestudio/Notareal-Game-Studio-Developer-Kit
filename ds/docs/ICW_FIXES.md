@@ -696,3 +696,22 @@ brown cargo pants and brown boots, a pistol in his right hand, the arm straight 
 
 ROM `icw_wrestling.nds` 1,893,764 B, md5 `22f83076`; the ROM holds BALLERINA CAPPUCCINA, JOHN PORK, TO ANOTHER CASTLE
 and LIVED HAPPILY EVER AFTER, and no PIROUETTA string. NOT PLAYED: no DS emulator here (no libGL, no py-desmume).
+
+## 26. Jabroni Hawk: the vert grind sticks (2026-12-10)
+
+Owner: "you still get stuck grinding vert ramps and still cant do airborne combos on jabroni hawk or tony soprano fix it".
+
+**The stick.** Sixth pass made a lip trick out of the coping on every catch (`if (r->kind == 2) gtype = 10..17;`), and a
+lip trick is a stall: `gpos` does not advance, `spd = 0`, and the only exits were `ku & KEY_B` or `stall_t >= 75` (1.25 s
+of standing still on the coping). Worse, after the drop-in `cope_catch()` still saw X held and the board within 10 cm of
+the coping, so it snapped back on the next frame, and again, for as long as the button was down.
+
+**The fix.** `try_grind()` now does what Tony DS does: `int lip = vert;` at the top, and the coping becomes a lip stall
+only when it is caught out of a vert air; a coping taken from the ramp or the deck rides the normal grind table (`gtype
+0..9`, 15), so it travels along the coping and ends at the corner or on B. A lip drops in on `ku & KEY_B`, on `kd &
+KEY_X`, or after 40 frames. A new `still_t` counter is set to 20 at every drop-in and off-the-coping exit and blocks
+`cope_catch()` for those frames, so holding X cannot stick the board back on the pipe. The air flip window went from 5
+frames to 3 and the vert air hangs a little longer (`0.0064` gravity instead of `0.0075`), so a flip plus a grab fits in
+a plain air.
+
+ROM `icw_wrestling.nds` 1,893,764 B, md5 `b9df6599`. NOT PLAYED: no DS emulator here.

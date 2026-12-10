@@ -480,6 +480,7 @@ static int quit_title;
 static int air, grind = -1, gtype, gdir, bail_t, manual, special, score, combo_pts, combo_n, timer, letters, did_gap, msg_t, best_combo, best_grind, best_manual, gframes, mframes, crouch, grab, over_obs, air_t, finished;
 static int vert, vturn_done; static float vz_air;
 static int land_win, bank_t, rev_t, stall_t, hp_done, wr_t, wr_side, sp_drain; static float wr_yaw;   /* THPS rules: combo grace window, revert window, lip stall, wall ride */
+static int flip_t, flip_n;   /* air flips: the window for a second and third flip in the same air */
 static unsigned rep_h[24]; static int rep_n[24], rep_c;   /* tricks already done in this combo: repeats score less */      /* vert: a real quarter-pipe air - out over the lip, hang, turn at the apex, drop back in */
 static char combo_str[64], msg[40];
 static const char *LWORD = "SKATERS";
@@ -531,12 +532,12 @@ static void bank(void)
 static void bail(void)
 {
     h_shot(1); h_blip(110, 0);
-    bail_t = 60; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; manual = 0; grab = 0; air = 0; vert = 0; vy = 0; special = 0; gframes = mframes = 0; rep_c = 0; bank_t = rev_t = wr_t = 0; say("BAIL!");   /* THPS: a bail loses the combo and empties the special meter */
+    bail_t = 60; flip_t = flip_n = 0; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; manual = 0; grab = 0; air = 0; vert = 0; vy = 0; special = 0; gframes = mframes = 0; rep_c = 0; bank_t = rev_t = wr_t = 0; say("BAIL!");   /* THPS: a bail loses the combo and empties the special meter */
 }
 static void land(void)
 {
     int fromvert = vert, ah = air_t; vert = 0;
-    air = 0; vy = 0; h_shot(0);
+    air = 0; vy = 0; flip_t = flip_n = 0; h_shot(0);
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
     if (sp > 72 + special * 0 || fabsf(bs) > 80) { bail(); return; }   /* forgiving, as in the DS skater: only a clearly sideways landing bails */   /* landed sideways, or before the board came round */
     wr_t = 0; grab = 0;
@@ -590,7 +591,7 @@ static void reset_run(void)
     AX = PK->ax > 0 ? PK->ax : 18.2f; AZ = PK->az > 0 ? PK->az : 16.2f;
     lastrise = 0; sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
     score = combo_pts = combo_n = special = letters = did_gap = 0; combo_str[0] = 0; msg_t = 0; timer = CF.seconds * 60;
-    best_combo = best_grind = best_manual = gframes = mframes = 0; spin = gbal = gvel = gpos = mbal = mvel = bs = 0; finished = 0; crouch = 0;
+    best_combo = best_grind = best_manual = gframes = mframes = 0; spin = gbal = gvel = gpos = mbal = mvel = bs = 0; finished = 0; crouch = 0; flip_t = flip_n = 0;
     build_park(); say("GO SKATE!");
 }
 
@@ -627,7 +628,7 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
         if (gtype >= 5 && gtype <= 7) {                 /* lip trick: hold the balance; A, or the time running out, drops back in */
             sx = r->x0 + (r->x1 - r->x0) * (gpos / len);
             if ((kd & KEY_B) && !hp_done) { hp_done = 1; add_trick("HANDPLANT", 300); }
-            if ((kd & KEY_A) || stall_t >= 120) {
+            if ((kd & KEY_A) || (kd & KEY_X) || stall_t >= 40) {
                 grind = -1; air = 1; vert = 1; vturn_done = 1; air_t = 0; vy = 0.03f; spin = 0; spd = 0.09f; gframes = 0;
                 yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; sz = sz > 0 ? AZ - 2.3f : -(AZ - 2.3f); vz_air = sz > 0 ? -0.02f : 0.02f; add_trick("DROP IN", 120);
             }
@@ -704,16 +705,22 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
         if (vert && !vturn_done && vy <= 0) { float h0 = yaw + spin; yaw = 180 - h0 - spin; vturn_done = 1; if (spd < 0.07f) spd = 0.07f; }   /* apex: turn round, come back down into the ramp */
         if (vert && vturn_done && spd < 0.13f) spd += 0.0015f;
         if (kd & KEY_B) {
-            if ((kh & KEY_Y) && special >= 100) { add_trick("JABRONI DRIVER", 1000); special = 0; bs = 1080; }
-            else if (fabsf(bs) < 1) {
-                if (diry > 0 && dirx) { bs = -360; add_trick("VARIAL HEELFLIP", 160); }
-                else if (diry < 0 && dirx) { bs = 360; add_trick("HARDFLIP", 220); }
-                else if ((kh & KEY_L) && dirx) { bs = 720 * dirx; add_trick("360 SHOVE-IT", 160); }
-                else if (kh & KEY_L) { bs = 720; add_trick("DOUBLE KICKFLIP", 250); }
-                else if (diry > 0) { bs = -360; add_trick("HEELFLIP", 100); }
-                else if (diry < 0) { bs = 360; add_trick("IMPOSSIBLE", 200); }
-                else if (dirx) { bs = 360 * dirx; add_trick("TREFLIP", 180); }
-                else { bs = 360; add_trick("KICKFLIP", 100); }
+            if ((kh & KEY_Y) && special >= 100) { add_trick("JABRONI DRIVER", 1000); special = 0; bs = 1080; flip_t = air_t; flip_n = 3; }
+            else if (air_t > flip_t + 4) {                         /* B again inside the window: a second and a third flip in the same air */
+                int add = 360, pts = 100; const char *nm = "KICKFLIP";
+                if (diry > 0 && dirx) { add = -360; pts = 160; nm = "VARIAL HEELFLIP"; }
+                else if (diry < 0 && dirx) { add = 360; pts = 220; nm = "HARDFLIP"; }
+                else if ((kh & KEY_L) && dirx) { add = 720 * dirx; pts = 160; nm = "360 SHOVE-IT"; }
+                else if (kh & KEY_L) { add = 720; pts = 250; nm = "DOUBLE KICKFLIP"; }
+                else if (diry > 0) { add = -360; pts = 100; nm = "HEELFLIP"; }
+                else if (diry < 0) { add = 360; pts = 200; nm = "IMPOSSIBLE"; }
+                else if (dirx) { add = 360 * dirx; pts = 180; nm = "TREFLIP"; }
+                if (flip_n > 0 && flip_n < 3 && air_t - flip_t < 26) {
+                    char nm2[40]; flip_n++; sprintf(nm2, "%s %s", flip_n == 2 ? "DOUBLE" : "TRIPLE", nm);
+                    add_trick(nm2, pts * flip_n);
+                } else { flip_n = 1; add_trick(nm, pts); }
+                flip_t = air_t;
+                bs += add;
                 if (over_obs && !did_gap) { did_gap = 1; add_trick("GAP BONUS", 500); }
             }
         }

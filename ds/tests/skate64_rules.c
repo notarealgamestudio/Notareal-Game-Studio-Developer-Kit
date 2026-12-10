@@ -62,6 +62,13 @@ int main(void)
     fresh(); if (PK->qh > 0) { air = 1; vert = 1; sz = AZ - 2.2f; sx = 0; sy = PK->qh + 0.1f; vy = 0; tick(KEY_X); ck("Z at the coping in vert is a lip stall", grind >= 0 && gtype == 5);
         for (int i = 0; i < 10; i++) tick(KEY_X); tick(KEY_A); ck("A drops back in from the lip", grind < 0 && air && strstr(combo_str, "DROP IN")); }
     else ck("park 0 has quarter pipes for the lip test", 0);
+    /* 11b. two flips in one air: the old guard would not allow a flip until the first had stopped turning */
+    fresh(); air = 1; sy = 3; vy = 0.1f; for (int i = 0; i < 5; i++) tick(0); tick(KEY_B);
+    for (int i = 0; i < 5; i++) tick(0); tick(KEY_B);
+    ck("a second flip in the same air is a DOUBLE", combo_n == 2 && strstr(combo_str, "DOUBLE") != 0);
+    /* 11c. Z drops back in from the lip, so holding it cannot stick the board to the coping */
+    fresh(); if (PK->qh > 0) { air = 1; vert = 1; sz = AZ - 2.2f; sx = 0; sy = PK->qh + 0.1f; vy = 0; tick(KEY_X); int got = grind >= 0;
+        tick(0); tick(KEY_X); ck("Z drops back in from the lip", got && grind < 0 && air && vert); }
     /* 12. wall ride */
     fresh(); air = 1; vert = 0; sy = 1.0f; vy = 0.05f; sx = AX - 0.85f; yaw = 90; spd = 0.12f; tick(KEY_X); ck("Z into the side wall in the air is a WALL RIDE", wr_t > 0 && strstr(combo_str, "WALL RIDE"));
     /* 13. time up waits for the landing */

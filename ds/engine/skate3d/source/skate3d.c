@@ -147,7 +147,7 @@ static void load_cfg(void)
 static float sx, sz, sy, vy, yaw, yawvis, spd, camyaw, spin, pitch_s, roll_s;
 static int wr_t, wr_side, hp_done; static float wr_yaw;          // wall ride timer / side / heading, handplant done
 static float vz_air;                                  // sideways drift of a vert air: out over the coping, then pulled back into the ramp
-static int vturn_done, rev_t, bank_t, stall_t; static float vhold;
+static int vturn_done, rev_t, bank_t, stall_t, still_t; static float vhold;   /* still_t: no coping grab for a moment after a drop-in */
 volatile int g_polys, g_verts; volatile u32 g_mark[24];   /* display-list size at stages of build_park (test probe) */
 /* the Tony Hawk DS button layout (American Sk8land): B hold crouch / release ollie, Y flip, A grab, X grind, R revert */
 #define K_OLLIE KEY_B
@@ -1790,7 +1790,7 @@ static int skate_game(void)
             if (IS_LIP(gtype)) {                            /* lip trick: hold the balance; A, or the time running out, drops in */
                 if ((kd & K_GRAB) && !hp_done) { hp_done = 1; add_trick("HANDPLANT", 300); }
                 if (fabsf(gbal) > 1.3f) bail();
-                else if ((ku & K_OLLIE) || stall_t >= 75) { grind = -1; air = 1; vert = 1; vturn_done = 1; air_t = 0; vy = 0.03f; spin = 0; spd = 0.09f; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; sz = sz > 0 ? AZ - 2.3f : -(AZ - 2.3f); vz_air = sz > 0 ? -0.02f : 0.02f; add_trick("DROP IN", 120); }
+                else if ((ku & K_OLLIE) || (kd & K_OLLIE) || (kd & KEY_X) || stall_t >= 40) { grind = -1; air = 1; vert = 1; vturn_done = 1; air_t = 0; vy = 0.03f; spin = 0; spd = 0.09f; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; sz = sz > 0 ? AZ - 2.3f : -(AZ - 2.3f); vz_air = sz > 0 ? -0.02f : 0.02f; add_trick("DROP IN", 120); still_t = 20; }
             }
             else if (fabsf(gbal) > 1.8f) bail();
             else if (IS_RAIL(gtype) && (kd & K_FLIP)) {                   /* flip out of the grind: keep rolling the way the rail runs */
@@ -1803,7 +1803,7 @@ static int skate_game(void)
                 if (pop) { add_trick("GRIND OLLIE OUT", 40); }
                 if (r->kind == 2) {                                          /* off the coping: back into the ramp, not out over the deck */
                     float sg = sz < 0 ? -1.0f : 1.0f; vert = 1; vturn_done = 1; sz = sg * (AZ - 2.3f); vy = pop ? 0.09f : 0.02f;
-                    yaw = sg > 0 ? 180.0f : 0.0f; yawvis = yaw; spd = spd < 0.07f ? 0.07f : spd; vz_air = -sg * 0.02f;
+                    yaw = sg > 0 ? 180.0f : 0.0f; yawvis = yaw; spd = spd < 0.07f ? 0.07f : spd; vz_air = -sg * 0.02f; still_t = 20;
                 }
             }
         } else {
@@ -1911,7 +1911,7 @@ static int skate_game(void)
                 if (kd & K_FLIP) {
                     if ((kh & K_GRAB) && special >= 100) { add_trick(vert ? "SATELLITE AIR" : "JABRONI DRIVER", vert ? 1100 : 1000); special = 0; special_on = 40; bt[2] += 720; bt[1] += 360; }
                     else if (special >= 100 && seq_t && seq_b == 1 && seq_a == 2) { special = 0; special_on = 40; bt[2] += 720; grab = 1; grab_t = 0; add_trick("DOUBLE KICKFLIP INDY", 1200); }   /* UP, DOWN + Y */
-                    else if (air_t > flip_t + 7) {                          /* the pads direction picks the flip; Y again inside the window doubles it */
+                    else if (air_t > flip_t + 4) {                          /* the pads direction picks the flip; Y again inside the window doubles it */
                         int dn = dirn(dirx, diry);
                         const char *nm = dn == 3 ? "KICKFLIP" : dn == 4 ? "HEELFLIP" : dn == 1 ? "IMPOSSIBLE" : dn == 2 ? "POP SHOVE-IT" : dn == 5 ? "HARDFLIP" : dn == 6 ? "INWARD HEELFLIP" : dn == 7 ? "VARIAL KICKFLIP" : dn == 8 ? "VARIAL HEELFLIP" : "KICKFLIP";
                         int pts = dn == 4 ? 100 : dn == 1 ? 200 : dn == 2 ? 120 : dn == 5 ? 220 : dn == 6 ? 240 : dn == 7 ? 230 : dn == 8 ? 160 : 100;
@@ -1936,8 +1936,9 @@ static int skate_game(void)
                 }
                 if (grab) { grab_t++; if (kh & K_GRAB) combo_pts += 3; else grab = 0; }
                 if (special_on) special_on--;
+                if (still_t) still_t--;                                 /* let go of the coping after a drop-in, or holding X sticks you to it */
                 if (kd & KEY_X) try_grind(kh, dirx);
-                if (grind < 0) cope_catch(kh);
+                if (grind < 0 && !still_t) cope_catch(kh);
                 float gx, gz; float gy = surf(sx, sz, &gx, &gz);
                 { int g = in_gap(sx, sz); if (g) gap_in = g - 1; }
                 if (grind < 0 && sy <= gy && vy < 0) { sy = gy; land(); }

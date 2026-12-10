@@ -1,3 +1,32 @@
+## 2026-12-10 (latest) — Freebuff — Skate: the vert grind sticks, and the air has no combos
+
+Owner: "you still get stuck grinding vert ramps and still cant do airborne combos on jabroni hawk or tony soprano fix it".
+Files changed: `ds/icw_source/house.c` (Jabroni Hawk), `ds/engine/skate3d/source/skate3d.c` (Tony on DS),
+`ds/engine/skate64/source/skate64.c` (Tony on N64), `ds/tests/skate64_rules.c` (two new checks),
+`ds/artifacts/icw_wrestling/icw_wrestling.nds`, `ds/artifacts/tony_soprano_pro_skater/glorified_crew.nds` and `.z64`,
+`ds/docs/ICW_FIXES.md` section 26, `ds/docs/TONY_SOPRANO_SKATER_FIXES.md`, this log, `docs/plan/tasks.json`,
+`docs/TASKBOARD.md`, `downloads/README.md` and the zips.
+Done: three causes, one for each site.
+1. Jabroni Hawk turned **every** coping catch into a lip trick (axle stall and the rest), and a lip trick is a stall:
+   `gpos` stops, `spd` goes to 0 and the only way off is B or 75 frames. On the ramp that is a dead stop on the coping.
+   It now copies Tony DS: the coping is a lip stall only when it is caught out of a vert air (`int lip = vert;`), and a
+   coping taken from the ramp or the deck is an ordinary grind that travels along it (50-50, nosegrind, 5-0, ...).
+2. Holding X after a lip drop-in grabbed the coping again on the very next frame (cope_catch only needs X held and is
+   within 10 cm), so the skater dropped in and stuck again, over and over. A 20-frame `still_t` lockout now follows every
+   drop-in on DS and in Jabroni, and a lip also drops in on X, not only on B/75 frames (40 frames now).
+3. On N64 Tony the air flip would not fire again until the board had almost stopped turning (`fabsf(bs) < 1`, about 55
+   frames), so one flip per air was the hard limit and a double or a flip + grab chain was impossible. B now flips again
+   after 4 frames and adds its 360 to the board, so DOUBLE and TRIPLE flips and flip-then-grab combos work; the landing
+   still bails a board that is not round (|bs| > 80). The N64 lip stall also drops in on Z or after 40 frames, not 120.
+Checked: `test_skate_thps` 32/32 with two new checks ("a second flip in the same air is a DOUBLE", "Z drops back in from
+   the lip") run on the PC against the real `skate64.c`; `test_skate_pro` 24, `test_skate_levels` 45, `test_fixes` 25,
+   `test_rom_markers` 34, `test_build_stamp` 14, `test_docs` 86, `test_readme` 7, all 0 failed. Three ROMs rebuilt:
+   ICW 1,893,764 B md5 `b9df6599`; Tony DS 563,580 B md5 `4d02bd4a`; Tony N64 2,101,248 B md5 `368b1969`, N64 compat scan
+   PASS. All six zips carry the new files.
+Not checked: played. No DS emulator here and the N64 core cannot run here, so no grind and no air combo was seen on a
+screen; the air rules were checked in the host test only.
+Next task: play Jabroni Hawk and Tony on the handheld, grind the coping both directions and land a double flip.
+
 ## 2026-12-10 (latest) — Freebuff — ICW: Triple T's Carved Quest gets its story
 
 Owner: "the princess we will rename ballerina cappuccina she will be locked in a cage on levels 4,8,12,16, when you beat

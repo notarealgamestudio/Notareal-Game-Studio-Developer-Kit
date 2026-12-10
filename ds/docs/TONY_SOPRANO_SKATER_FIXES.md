@@ -603,3 +603,39 @@ Checked: `make` exit 0, `build_soprano.js` verify ok, `glorified_crew.nds` 563,5
 INVERT, BLUNTSLIDE, OVERCROOK, NOSE STALL, HURRICANE, LIPSLIDE and both cycle rows. Host tests: skate_levels 45, skate_pro
 24, skate_thps 30, rom_markers 34, fixes 25, kit 50, build_stamp 14, all 0 failed. Not checked: played. There is no DS
 emulator here, so no move was seen to score.
+
+---
+
+## The vert grind sticks, and the air has no combos (2026-12-10)
+
+Owner: "you still get stuck grinding vert ramps and still cant do airborne combos on jabroni hawk or tony soprano fix it".
+
+**The stick, both consoles.** A lip stall (a stall on the coping) moves nothing: `gpos` stays put, `spd` is 0, and the only
+exits were the ollie button or `stall_t` running out. Two paths led into it and would not let go:
+
+1. After a lip drop-in the board is still on the coping with X still held, and `cope_catch()` only needs X held and a small
+   distance, so the very next frame grabbed the coping again and stalled. Holding X meant never leaving the pipe.
+2. On the N64 the lip stall waited `stall_t >= 120` (2 s) and only the ollie button could end it.
+
+**Fixed:** a 20-frame `still_t` lockout starts at every drop-in and every ramp-to-ground exit, and `cope_catch()` is not
+called while it counts (`if (grind < 0 && !still_t) cope_catch(kh);`), on DS and in Jabroni. A lip now also ends on X (Z on
+the N64) or after 40 frames (was 75 on DS/Jabroni, 120 on N64), so the button that drops you in cannot hold you on the
+pipe. Jabroni also gets the DS rule that a coping caught out of a vert air is a lip and a coping caught from the ramp is a
+travelling grind (`int lip = vert;` in `try_grind()`), instead of making every coping catch a stall.
+
+**The air combos, N64.** The flip fired only when `fabsf(bs) < 1`: the board spins at about 20 degrees a frame, so a second
+flip was locked out for roughly 55 frames of a 60-frame air. That is one flip per air, and a flip plus a grab chain in the
+same air could not be timed. Now B flips again after `air_t > flip_t + 4`, its 360 is added to `bs`, a flip landed within
+26 frames of the last one upgrades the name (DOUBLE, TRIPLE), and `flip_t`/`flip_n` clear in `bail()`, `land()` and
+`reset_run()`. The landing still bails on a board that is not round (|bs| > 80), so the spin must be finished, and the
+special (full meter, Y) is still checked before the flip window so it never turns into a flip. DS and Jabroni already
+allowed a second flip inside 24 frames; their window moved from 5 frames to 4 (DS) and 3 (Jabroni) so a flip and a grab
+fit in a vert air.
+
+**Checked:** `node ds/tests/test_skate_thps.js` 32/32, including two new checks: "a second flip in the same air is a
+DOUBLE" (B, five frames, B gives `combo_n == 2` and the DOUBLE name) and "Z drops back in from the lip"; the test compiles
+`tests/skate64_rules.c`, which `#include`s the real `skate64.c`, so the rule is the shipped code. `make -B` in
+`engine/skate64/n64` (the Makefile does not track `../source`; the template `engine/skate64/nr_skate64_n64.z64` is copied
+from `n64/` first) and `make` in `engine/skate3d`, then `node tools/build_soprano.js`: `glorified_crew.nds` 563,580 B md5
+`4d02bd4a`, `glorified_crew.z64` 2,101,248 B md5 `368b1969`, both verify ok with SKCF,SKPK,SKLV,SKCH,SKLM(,ASET) and the
+N64 compat scan PASS. Not checked: played. No DS emulator and no N64 core run here, so no grind and no combo was seen.

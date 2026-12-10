@@ -1,0 +1,339 @@
+// Building interiors: one data-driven room engine for every shop, office, barn and house in the world.
+// Layouts echo the earlier games (the Quick Mart, the Goodwill floor and back room, Shawn's, the farm).
+#include "icw.h"
+#include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "font_ui_bin.h"
+#include "font_big_bin.h"
+
+int spirit_bonus, has_handheld, toys;
+
+typedef struct { float x0, z0, x1, z1, y0, y1; u8 r, g, b; } Prop;
+enum { U_LOOK, U_ARCADE, U_BUY };
+enum { B_SLUSHIE, B_HANDHELD, B_PLATE, B_SLICE, B_TOY, B_HOTDOG };
+typedef struct { float x, z; u8 type, arg; const char *label, *msg; } Use;
+typedef struct { u8 cast; float x, z; const char *name; const char *lines[3]; } RNpc;      // cast >= 100: generic townsperson
+typedef struct { const char *name; float w, d; u8 fl[3], wl[3]; const Prop *p; int np; const Use *u; int nu; const RNpc *n; int nn; int bgm; } Room;
+#define N_(a) (int)(sizeof a / sizeof a[0])
+#define CAB(x, z, r, g, b) { x - 0.45f, z - 0.4f, x + 0.45f, z + 0.4f, 0, 1.9f, 30, 30, 40 }, { x - 0.36f, z + 0.4f, x + 0.36f, z + 0.44f, 1.1f, 1.7f, r, g, b }
+
+// ---- Quick Mart (Convenience Store): counter by the door, coolers on the back wall, the slushie machine
+static const Prop P_QM[] = {
+    { -5.8f, -4.3f, 5.8f, -3.7f, 0, 2.2f, 200, 210, 220 }, { -5.6f, -3.7f, 5.6f, -3.66f, 0.2f, 2.0f, 110, 190, 240 },
+    { -4.5f, -2.2f, -3.9f, 1.6f, 0, 1.5f, 210, 60, 60 }, { -2.3f, -2.2f, -1.7f, 1.6f, 0, 1.5f, 240, 200, 60 }, { -0.1f, -2.2f, 0.5f, 1.6f, 0, 1.5f, 60, 160, 90 },
+    { 2.4f, 1.6f, 5.6f, 2.5f, 0, 1.0f, 200, 40, 44 }, { 2.4f, 1.6f, 5.6f, 2.5f, 1.0f, 1.05f, 230, 230, 230 }, { 4.6f, 1.8f, 5.2f, 2.3f, 1.05f, 1.4f, 50, 50, 60 },
+    { 2.6f, -3.4f, 3.6f, -2.7f, 0, 1.7f, 60, 90, 200 }, { 2.7f, -2.7f, 3.0f, -2.66f, 0.9f, 1.5f, 240, 60, 80 }, { 3.2f, -2.7f, 3.5f, -2.66f, 0.9f, 1.5f, 60, 120, 255 },
+    { 4.2f, -3.4f, 5.4f, -2.8f, 0, 1.0f, 190, 190, 200 }, { 4.3f, -3.3f, 5.3f, -2.9f, 1.0f, 1.12f, 190, 90, 50 },
+    { -5.6f, 3.2f, -5.1f, 3.7f, 0, 0.5f, 240, 220, 60 }, { -5.4f, 3.4f, -5.34f, 3.46f, 0.5f, 1.5f, 160, 130, 90 },
+};
+static const Use U_QM[] = { { 3.1f, -2.2f, U_BUY, B_SLUSHIE, "SLUSHIE MACHINE", "Blue raspberry. $2. Starts your next match fired up." },
+    { 4.8f, -2.3f, U_BUY, B_HOTDOG, "HOT DOG ROLLER", "Two-for-one roller dogs. $1. They've been turning since Tuesday." },
+    { -5.3f, 2.8f, U_LOOK, 0, "MOP BUCKET", "Austin's mop bucket. The water has seen things." } };
+static const RNpc N_QM[] = { { 101, 4.0f, 2.9f, "NIGHT CLERK", { "Welcome to Quick Mart. Don't mind the empty register.", "A guy in a white mask cleaned us out. Took the quarters, too.", "Austin says he's handling it. In a wrestling ring. Sure." } } };
+
+// ---- Walton Market: long aisles, checkout lanes, the floor buffer
+static const Prop P_WM[] = {
+    { -7.0f, -4.5f, -6.4f, 2.0f, 0, 1.8f, 60, 100, 200 }, { -4.6f, -4.5f, -4.0f, 2.0f, 0, 1.8f, 230, 230, 235 }, { -2.2f, -4.5f, -1.6f, 2.0f, 0, 1.8f, 60, 100, 200 },
+    { 0.2f, -4.5f, 0.8f, 2.0f, 0, 1.8f, 230, 230, 235 }, { 2.6f, -4.5f, 3.2f, 2.0f, 0, 1.8f, 60, 100, 200 },
+    { 5.0f, -5.6f, 7.6f, -4.9f, 0, 1.0f, 40, 40, 50 }, { 5.3f, -4.9f, 5.9f, -4.86f, 1.0f, 1.5f, 120, 220, 255 }, { 6.5f, -4.9f, 7.1f, -4.86f, 1.0f, 1.5f, 255, 120, 220 },
+    { -5.0f, 3.4f, -4.4f, 5.0f, 0, 0.9f, 90, 90, 100 }, { -2.6f, 3.4f, -2.0f, 5.0f, 0, 0.9f, 90, 90, 100 }, { 2.0f, 3.4f, 2.6f, 5.0f, 0, 0.9f, 90, 90, 100 },
+    { 5.6f, 2.0f, 6.5f, 2.9f, 0, 0.2f, 60, 110, 200 }, { 6.0f, 2.1f, 6.1f, 2.2f, 0.2f, 1.1f, 150, 150, 160 },
+};
+static const Use U_WM[] = { { 6.0f, -4.2f, U_BUY, B_HANDHELD, "ELECTRONICS", "The NOTAREAL POCKET handheld. $60. Every arcade game, anywhere. Open it from the START menu." },
+    { 6.0f, 3.3f, U_LOOK, 0, "FLOOR BUFFER", "Monte's buffer. A sticker on the handle reads ASSOCIATE OF THE MONTH (SELF-AWARDED)." } };
+static const RNpc N_WM[] = { { C_MONTE, -3.2f, 2.8f, "MONTE", { "Welcome to Walton Market. Carts is on your left. Regret is aisle nine.", "I buffed this floor so clean a fella saw his future in it. He did not care for it.", "I wrestle Thursdays. The Lord and the schedule permitting." } },
+    { 102, 1.4f, 4.2f, "CASHIER", { "Did you find everything okay? Nobody ever does.", "Monte's a legend in Georgia. Here he's just the guy who counts the carts.", "" } } };
+
+// ---- Dr. Vane's office: the couch, HER chair, the bookshelves, the eye painting
+static const Prop P_VO[] = {
+    { -3.6f, -3.2f, -1.0f, -2.6f, 0, 2.2f, 90, 60, 40 }, { -3.5f, -2.6f, -1.1f, -2.56f, 0.2f, 2.0f, 150, 60, 60 },
+    { 1.2f, -3.19f, 2.8f, -3.14f, 1.1f, 2.1f, 220, 200, 120 }, { 1.4f, -3.14f, 2.6f, -3.12f, 1.25f, 1.95f, 240, 240, 240 }, { 1.8f, -3.12f, 2.2f, -3.10f, 1.45f, 1.75f, 60, 120, 200 },
+    { -3.4f, 0.2f, -2.4f, 2.4f, 0, 0.5f, 110, 40, 60 }, { -3.6f, 0.2f, -3.4f, 2.4f, 0, 1.0f, 110, 40, 60 },
+    { 1.6f, 0.6f, 2.6f, 1.6f, 0, 0.5f, 40, 40, 48 }, { 2.6f, 0.6f, 2.8f, 1.6f, 0, 1.2f, 40, 40, 48 },
+    { -0.6f, 0.8f, 0.6f, 1.6f, 0, 0.45f, 120, 90, 60 }, { -0.2f, 1.0f, 0.1f, 1.3f, 0.45f, 0.6f, 240, 240, 230 },
+};
+static const Use U_VO[] = { { 2.0f, -2.5f, U_LOOK, 0, "THE PAINTING", "A single eye, staring. The little brass plate says: CECI N'EST PAS MOI." },
+    { -2.9f, 1.3f, U_LOOK, 0, "THE COUCH", "The couch. Not the chair. The chair is hers." } };
+static const RNpc N_VO[] = { { C_VANE, 1.4f, 1.1f, "DR. VANE", { "Sit. The couch, not the chair.", "Everyone in this town is a character. I merely give them arcs.", "Tell me who you are when nobody's watching. Take your time. The cameras will wait." } } };
+
+// ---- Goodwill: sales floor with racks, the register, the back room with donation bins and the pricing table
+static const Prop P_GW[] = {
+    { -7.0f, -1.8f, -6.4f, 3.0f, 0, 1.5f, 200, 80, 80 }, { -5.0f, -1.8f, -4.4f, 3.0f, 0, 1.5f, 80, 140, 200 }, { -3.0f, -1.8f, -2.4f, 3.0f, 0, 1.5f, 220, 190, 80 },
+    { -1.0f, -1.8f, -0.4f, 3.0f, 0, 1.5f, 120, 180, 120 }, { 1.0f, -1.8f, 1.6f, 3.0f, 0, 1.5f, 180, 110, 190 },
+    { 3.6f, 2.6f, 7.2f, 3.5f, 0, 1.0f, 30, 80, 170 }, { 3.6f, 2.6f, 7.2f, 3.5f, 1.0f, 1.05f, 230, 230, 230 }, { 6.2f, 2.8f, 6.8f, 3.3f, 1.05f, 1.4f, 50, 50, 60 },
+    { 3.4f, -1.6f, 7.4f, -1.0f, 0, 1.9f, 150, 120, 90 }, { 3.6f, -1.0f, 4.0f, -0.96f, 1.0f, 1.5f, 250, 230, 140 }, { 4.6f, -1.0f, 5.0f, -0.96f, 1.0f, 1.6f, 250, 180, 100 }, { 5.8f, -1.0f, 6.2f, -0.96f, 1.0f, 1.45f, 180, 220, 250 },
+    { -8.0f, -2.6f, -1.0f, -2.4f, 0, 2.6f, 190, 186, 176 }, { 1.0f, -2.6f, 8.0f, -2.4f, 0, 2.6f, 190, 186, 176 },          // wall to the back room (gap = doorway)
+    { -7.4f, -5.4f, -5.8f, -4.0f, 0, 1.0f, 40, 90, 180 }, { -5.2f, -5.4f, -3.6f, -4.0f, 0, 1.0f, 40, 90, 180 }, { -3.0f, -5.4f, -1.4f, -4.0f, 0, 1.0f, 40, 90, 180 },
+    { 2.0f, -5.2f, 5.6f, -4.2f, 0, 0.9f, 160, 130, 90 }, { 2.4f, -5.0f, 2.9f, -4.5f, 0.9f, 1.3f, 230, 60, 60 }, { 3.6f, -5.0f, 4.2f, -4.5f, 0.9f, 1.2f, 250, 250, 240 },
+    { 6.4f, -5.6f, 7.6f, -3.6f, 0, 2.0f, 110, 110, 120 },
+};
+static const Use U_GW[] = { { 4.2f, -3.6f, U_LOOK, 0, "PRICING TABLE", "A lamp shaped like a goose. Michelle priced it at $40. Rebecca re-priced it at $4." },
+    { -4.4f, -3.4f, U_LOOK, 0, "DONATION BINS", "Somebody donated a box of wrestling tapes. And one left shoe." },
+    { 7.0f, -3.0f, U_LOOK, 0, "BALER", "The cardboard baler from the job. It still jams." } };
+static const RNpc N_GW[] = { { C_CLIFF, 5.4f, 4.3f, "CLIFF", { "Welcome to Goodwill! Are you here for the job interview? No? Are you sure?", "I manage this store AND a wrestling company. I get the paperwork mixed up constantly.", "Last week I put a title match on the half-off rack." } },
+    { C_MICHELLE, 5.0f, 2.0f, "MICHELLE", { "Returns are ten to four. It's four-oh-one.", "Don't touch the lamps.", "...Fine. Have a nice day. Don't make it weird." } },
+    { C_HEATHER, -1.8f, 3.8f, "HEATHER", { "Hey! Tip: the back room has the good stuff before it gets priced.", "Shawn's next door has air hockey. I'm undefeated. Mostly.", "Cody's in the back. His girlfriend called again. He's NOT cheating. He can barely work the baler." } },
+    { 100, 0.2f, -4.6f, "CODY", { "Oh hey. I'm sorting. This box is all left shoes.", "If my girlfriend calls, I'm here. I'm always here.", "" } } };
+
+// ---- Binmart
+static const Prop P_BM[] = {
+    { -5.2f, -3.2f, -2.8f, -1.2f, 0, 0.9f, 40, 110, 200 }, { -1.2f, -3.2f, 1.2f, -1.2f, 0, 0.9f, 40, 110, 200 }, { 2.8f, -3.2f, 5.2f, -1.2f, 0, 0.9f, 40, 110, 200 },
+    { -5.2f, 0.4f, -2.8f, 2.4f, 0, 0.9f, 40, 110, 200 }, { -1.2f, 0.4f, 1.2f, 2.4f, 0, 0.9f, 40, 110, 200 }, { 2.8f, 0.4f, 5.2f, 2.4f, 0, 0.9f, 240, 200, 40 },
+    { -5.0f, -3.0f, -3.0f, -1.4f, 0.9f, 1.0f, 200, 120, 90 }, { -1.0f, -3.0f, 1.0f, -1.4f, 0.9f, 1.05f, 120, 200, 140 }, { 3.0f, 0.6f, 5.0f, 2.2f, 0.9f, 1.02f, 220, 220, 230 },
+};
+static const Use U_BM[] = { { 0, -0.6f, U_LOOK, 0, "THE BINS", "You dig. You find a phone case, a single glove, and a cartridge labelled HOUNDS. It's just the sticker." },
+    { 4.0f, 3.0f, U_BUY, B_TOY, "FIVE DOLLAR BIN", "A mystery toy. $5. Could be a Triple T. Could be a sock." } };
+static const RNpc N_BM[] = { { 103, -3.8f, 3.2f, "SHOPPER", { "Friday is five-dollar day. Saturday it's three. I can wait.", "I once found a guinea pig cage in here. No guinea pig. Probably.", "" } } };
+
+// ---- Little Acorns daycare
+static const Prop P_DC[] = {
+    { -4.2f, -3.0f, -3.4f, -2.2f, 0, 0.4f, 230, 60, 60 }, { -3.2f, -3.0f, -2.4f, -2.2f, 0, 0.4f, 60, 120, 230 }, { -3.7f, -3.0f, -2.9f, -2.2f, 0.4f, 0.8f, 240, 210, 60 },
+    { 1.0f, -3.2f, 4.2f, -2.6f, 0, 1.2f, 120, 190, 120 }, { -1.6f, -0.6f, 1.6f, 1.6f, 0, 0.03f, 240, 150, 180 },
+    { 2.6f, 0.4f, 3.1f, 0.9f, 0, 0.4f, 250, 250, 250 }, { 3.4f, 0.4f, 3.9f, 0.9f, 0, 0.4f, 250, 250, 250 }, { 2.9f, 1.2f, 3.6f, 1.9f, 0, 0.5f, 200, 160, 110 },
+};
+static const Use U_DC[] = { { 2.6f, -2.2f, U_LOOK, 0, "CUBBIES", "Tiny coats. Tiny shoes. One tiny championship belt made of paper plates." } };
+static const RNpc N_DC[] = { { 104, -0.4f, -1.6f, "MS. JUNE", { "Shh. It's nap time. Mostly.", "The kids play wrestling at recess. Everybody wants to be the farmer. Nobody wants to be the snake.", "" } } };
+
+// ---- Shawn's flea market: booths, the toy table, air hockey, the claw machine, two cabinets
+static const Prop P_SH[] = {
+    { -6.4f, -4.4f, -3.6f, -3.4f, 0, 0.9f, 150, 110, 70 }, { -6.0f, -4.2f, -5.6f, -3.8f, 0.9f, 1.3f, 190, 130, 70 }, { -5.2f, -4.2f, -4.8f, -3.8f, 0.9f, 1.25f, 250, 245, 230 }, { -4.4f, -4.2f, -4.0f, -3.8f, 0.9f, 1.3f, 120, 124, 140 },
+    { -6.4f, -1.4f, -3.6f, -0.4f, 0, 0.9f, 150, 110, 70 }, { -6.0f, -1.2f, -4.0f, -0.6f, 0.9f, 1.0f, 90, 60, 150 },
+    { -1.5f, -0.2f, 1.5f, 1.4f, 0, 0.8f, 40, 40, 60 }, { -1.45f, -0.15f, 1.45f, 1.35f, 0.8f, 0.84f, 230, 240, 255 }, { -0.05f, -0.15f, 0.05f, 1.35f, 0.84f, 0.86f, 255, 60, 60 },
+    { 5.0f, 1.6f, 6.2f, 2.8f, 0, 2.4f, 230, 60, 120 }, { 5.1f, 1.7f, 6.1f, 2.7f, 1.0f, 2.2f, 120, 200, 255 },
+    CAB(3.0f, -4.2f, 90, 140, 240), CAB(5.0f, -4.2f, 255, 220, 240),
+};
+static const Use U_SH[] = { { 0, 2.1f, U_ARCADE, 7, "AIR HOCKEY", "A buck a game. First to seven." }, { 3.0f, -3.2f, U_ARCADE, 4, "CRUISIN' THE PLANET", "A buck a play." },
+    { 5.0f, -3.2f, U_ARCADE, 6, "TRIPLE T'S CARVED QUEST", "A buck a play." }, { -5.0f, -3.0f, U_BUY, B_TOY, "TOY TABLE", "Triple T, Ballerina Cappuccina and Brodo figures. $5 each." },
+    { 5.6f, 3.4f, U_LOOK, 0, "CLAW MACHINE", "The claw closes on a plush frog, lifts it one inch, and lets go. As is tradition." },
+    { -5.0f, 0.2f, U_BUY, B_HANDHELD, "ELECTRONICS BOOTH", "A NOTAREAL POCKET handheld. $60. Every arcade game in your pocket. Open it from the START menu." } };
+static const RNpc N_SH[] = { { 102, -2.6f, -2.4f, "SHAWN", { "Welcome to Shawn's. Everything's for sale. Even the table. Especially the table.", "Collect all six of them little Italian toys and I'll tell you a secret. The secret is I'm out of toys.", "Air hockey's a dollar. The puck's original. The paddles are from a different game." } } };
+
+// ---- Hong Kong Buffet
+static const Prop P_BF[] = {
+    { -4.0f, -2.0f, 4.0f, -1.2f, 0, 0.9f, 190, 190, 200 }, { -3.8f, -1.9f, -2.4f, -1.3f, 0.9f, 1.0f, 230, 120, 40 }, { -2.0f, -1.9f, -0.6f, -1.3f, 0.9f, 1.0f, 240, 220, 150 },
+    { -0.2f, -1.9f, 1.2f, -1.3f, 0.9f, 1.0f, 120, 170, 80 }, { 1.6f, -1.9f, 3.0f, -1.3f, 0.9f, 1.0f, 200, 60, 50 }, { -4.0f, -2.0f, 4.0f, -1.9f, 1.3f, 1.4f, 200, 220, 240 },
+    { -5.6f, 0.8f, -4.0f, 2.8f, 0, 0.75f, 130, 40, 40 }, { 4.0f, 0.8f, 5.6f, 2.8f, 0, 0.75f, 130, 40, 40 }, { 4.4f, -4.2f, 5.6f, -3.4f, 0.6f, 1.6f, 60, 150, 220 },
+};
+static const Use U_BF[] = { { 0, -0.6f, U_BUY, B_PLATE, "THE BUFFET LINE", "All you can eat. $8. You leave ready for anything." }, { 4.6f, -2.8f, U_LOOK, 0, "FISH TANK", "One enormous goldfish. He has seen every match. He is unimpressed." } };
+static const RNpc N_BF[] = { { 103, -4.8f, 0.2f, "MRS. LIN", { "Sit anywhere. Wrestlers eat double, pay single. House rule.", "The big one from Boston cleared the crab rangoon twice. Very polite about it.", "" } } };
+
+// ---- Papa G's Pizza
+static const Prop P_PZ[] = {
+    { -4.0f, -1.6f, 4.0f, -0.9f, 0, 1.0f, 30, 120, 60 }, { -4.0f, -1.6f, 4.0f, -0.9f, 1.0f, 1.05f, 240, 240, 230 }, { -3.6f, -3.2f, -1.6f, -2.2f, 0, 1.6f, 110, 110, 120 }, { -3.4f, -2.2f, -1.8f, -2.16f, 0.6f, 1.2f, 255, 140, 40 },
+    { 2.6f, 0.8f, 4.0f, 2.2f, 0, 0.75f, 170, 40, 40 }, { -4.0f, 0.8f, -2.6f, 2.2f, 0, 0.75f, 170, 40, 40 }, { 1.0f, -1.5f, 1.8f, -1.0f, 1.05f, 1.15f, 240, 200, 120 },
+};
+static const Use U_PZ[] = { { 1.4f, -0.4f, U_BUY, B_SLICE, "SLICE COUNTER", "Pepperoni slice. $3. Hot. Fast. A little bit of spirit." } };
+static const RNpc N_PZ[] = { { 101, -1.0f, -2.2f, "PIZZA GUY", { "Thirty minutes or it's still thirty minutes.", "Delivery to the arena again? Who keeps ordering under the name 'Not The Thief'?", "" } } };
+
+// ---- The Moonlight Holler barn: hay bales, the Harvest Brawl ring posts, guinea pigs, the Dirt Road Brawler cabinet
+static const Prop P_BN[] = {
+    { -6.4f, -5.2f, -4.4f, -3.8f, 0, 1.0f, 220, 190, 90 }, { -4.2f, -5.2f, -2.4f, -3.8f, 0, 1.0f, 210, 180, 80 }, { -5.6f, -5.0f, -3.4f, -4.0f, 1.0f, 1.9f, 225, 195, 95 },
+    { -2.0f, -1.6f, 2.0f, 2.0f, 0, 0.35f, 214, 214, 206 }, { -2.1f, -1.7f, -1.9f, -1.5f, 0, 1.5f, 170, 172, 184 }, { 1.9f, -1.7f, 2.1f, -1.5f, 0, 1.5f, 170, 172, 184 },
+    { -2.1f, 1.9f, -1.9f, 2.1f, 0, 1.5f, 170, 172, 184 }, { 1.9f, 1.9f, 2.1f, 2.1f, 0, 1.5f, 170, 172, 184 },
+    { 4.2f, 1.2f, 6.4f, 2.6f, 0, 0.7f, 150, 110, 70 }, { 4.3f, 1.3f, 6.3f, 2.5f, 0.7f, 0.75f, 230, 210, 150 }, { 4.6f, 1.6f, 4.9f, 1.9f, 0.75f, 0.92f, 250, 250, 250 }, { 5.4f, 1.9f, 5.7f, 2.2f, 0.75f, 0.92f, 200, 140, 80 }, { 5.9f, 1.5f, 6.2f, 1.8f, 0.75f, 0.92f, 90, 70, 60 },
+    { 3.6f, -5.0f, 6.2f, -3.4f, 0.4f, 1.6f, 40, 130, 60 }, { 3.8f, -5.2f, 4.6f, -4.4f, 0, 0.8f, 30, 30, 30 }, { 5.2f, -5.2f, 6.4f, -4.0f, 0, 1.2f, 30, 30, 30 },
+    CAB(-6.0f, 1.0f, 255, 200, 120),
+};
+static const Use U_BN[] = { { 5.2f, 3.2f, U_LOOK, 0, "GUINEA PIGS", "Three guinea pigs. They squeak at you with total confidence. Front-row seats for every Harvest Brawl." },
+    { -6.0f, 2.0f, U_ARCADE, 5, "DIRT ROAD BRAWLER", "Steve keeps the old cabinet in the barn. A buck a play." }, { 0, 2.8f, U_LOOK, 0, "THE BARN RING", "The Harvest Brawl ring, set up between the hay bales." },
+    { 4.8f, -2.8f, U_LOOK, 0, "THE TRACTOR", "It starts on the third try. Every time. Exactly the third." } };
+static const RNpc N_BN[] = { { C_STEVE, -3.0f, 2.6f, "STEVE", { "Welcome to Moonlight Holler. Mind the guinea pigs. They run the place.", "Corn came in at half this year. Wrestling pays the feed bill.", "The windmill out back still turns. Some days that's enough." } } };
+
+// ---- The farmhouse
+static const Prop P_FH[] = {
+    { -4.0f, -3.2f, -1.0f, -2.5f, 0, 0.95f, 200, 190, 170 }, { -3.6f, -3.1f, -2.8f, -2.6f, 0.95f, 1.0f, 40, 40, 44 }, { -1.8f, -3.1f, -1.2f, -2.6f, 0.95f, 1.5f, 190, 190, 200 },
+    { -1.0f, -0.6f, 1.0f, 0.8f, 0, 0.75f, 150, 110, 70 }, { 2.4f, -3.0f, 4.0f, -1.0f, 0, 0.5f, 90, 110, 160 }, { 2.4f, -3.0f, 4.0f, -2.6f, 0.5f, 0.75f, 240, 240, 240 },
+    { 2.6f, 1.2f, 4.0f, 2.2f, 0, 0.5f, 50, 44, 40 }, { 2.8f, 1.3f, 3.8f, 1.5f, 0.5f, 1.3f, 24, 24, 28 }, { 2.9f, 1.5f, 3.7f, 1.52f, 0.6f, 1.2f, 100, 200, 120 }, { 1.9f, 1.5f, 2.3f, 1.9f, 0, 0.12f, 190, 190, 200 },
+    { -4.0f, 1.0f, -3.2f, 2.8f, 0, 0.5f, 110, 60, 50 },
+};
+static const Use U_FH[] = { { 2.1f, 2.4f, U_LOOK, 0, "THE OLD CONSOLE", "Super Moonlight Holler, paused on the farm screen. Two controllers. Two players. Always." },
+    { -2.2f, -2.0f, U_LOOK, 0, "KITCHEN", "A feed bill on the fridge, held up by a magnet shaped like a guinea pig. PAID is written across it in marker." } };
+static const RNpc N_FH[] = { { C_REBECCA, -0.2f, 1.6f, "REBECCA", { "Hey. Coffee's on. It's always on.", "I work Goodwill mornings, the farm evenings, and the ring on weekends. I sleep in the truck.", "Steve says I'm the common woman. I told him there's nothing common about a woman who can castrate a hog." } } };
+
+static const Room ROOMS[11] = {
+    { "QUICK MART", 12, 9, { 220, 220, 210 }, { 230, 226, 216 }, P_QM, N_(P_QM), U_QM, N_(U_QM), N_QM, N_(N_QM), 2 },
+    { "WALTON MARKET", 16, 12, { 200, 204, 210 }, { 196, 200, 214 }, P_WM, N_(P_WM), U_WM, N_(U_WM), N_WM, N_(N_WM), 2 },
+    { "DR. VANE'S OFFICE", 8, 7, { 90, 60, 50 }, { 150, 140, 150 }, P_VO, N_(P_VO), U_VO, N_(U_VO), N_VO, N_(N_VO), 3 },
+    { "GOODWILL", 16, 12, { 190, 180, 160 }, { 200, 196, 186 }, P_GW, N_(P_GW), U_GW, N_(U_GW), N_GW, N_(N_GW), 2 },
+    { "BINMART", 12, 9, { 150, 150, 156 }, { 190, 190, 196 }, P_BM, N_(P_BM), U_BM, N_(U_BM), N_BM, N_(N_BM), 2 },
+    { "LITTLE ACORNS DAYCARE", 10, 8, { 240, 220, 170 }, { 230, 220, 190 }, P_DC, N_(P_DC), U_DC, N_(U_DC), N_DC, N_(N_DC), 3 },
+    { "SHAWN'S FLEA MARKET", 14, 10, { 120, 100, 90 }, { 120, 90, 70 }, P_SH, N_(P_SH), U_SH, N_(U_SH), N_SH, N_(N_SH), 2 },
+    { "HONG KONG BUFFET", 12, 9, { 150, 60, 50 }, { 210, 190, 150 }, P_BF, N_(P_BF), U_BF, N_(U_BF), N_BF, N_(N_BF), 3 },
+    { "PAPA G'S PIZZA", 9, 7, { 200, 190, 170 }, { 220, 210, 190 }, P_PZ, N_(P_PZ), U_PZ, N_(U_PZ), N_PZ, N_(N_PZ), 2 },
+    { "THE BARN", 14, 12, { 150, 120, 80 }, { 150, 44, 40 }, P_BN, N_(P_BN), U_BN, N_(U_BN), N_BN, N_(N_BN), 3 },
+    { "THE FARMHOUSE", 9, 7, { 170, 130, 90 }, { 236, 230, 210 }, P_FH, N_(P_FH), U_FH, N_(U_FH), N_FH, N_(N_FH), 3 },
+};
+
+static u32 rpool[9000];
+static const u32 *dl_room;
+static void build(const Room *r)
+{
+    float w = r->w / 2, d = r->d / 2;
+    rec_pool(rpool);
+    rec_begin();
+    poly(31, 0);
+    BIND(0);
+    BEGIN(GL_QUADS);
+    for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {                // checkered floor
+        int a = (i + j) & 1;
+        C(r->fl[0] - a * 14, r->fl[1] - a * 14, r->fl[2] - a * 14);
+        float x0 = -w + i * r->w / 4, z0 = -d + j * r->d / 4;
+        V(x0, 0, z0); V(x0 + r->w / 4, 0, z0); V(x0 + r->w / 4, 0, z0 + r->d / 4); V(x0, 0, z0 + r->d / 4);
+    }
+    END();
+    box(-w, 0, -d - 0.2f, w, 3.0f, -d, r->wl[0], r->wl[1], r->wl[2]);
+    box(-w - 0.2f, 0, -d, -w, 3.0f, d, r->wl[0] * 5 / 6, r->wl[1] * 5 / 6, r->wl[2] * 5 / 6);
+    box(w, 0, -d, w + 0.2f, 3.0f, d, r->wl[0] * 5 / 6, r->wl[1] * 5 / 6, r->wl[2] * 5 / 6);
+    box(-w, 0, -d, w, 0.12f, -d + 0.05f, 40, 40, 46);
+    box(-1.0f, 0, d - 0.1f, 1.0f, 0.02f, d + 0.3f, 240, 220, 80);            // doormat: the way out
+    for (int i = 0; i < r->np; i++) { const Prop *p = &r->p[i]; box(p->x0, p->y0, p->z0, p->x1, p->y1, p->z1, p->r, p->g, p->b); }
+    dl_room = rec_end();
+    rec_pool(NULL);
+}
+
+static Look town[5];
+const Look *town_look(int i)
+{
+    static int ready;
+    if (!ready) {
+        ready = 1;
+        for (int k = 0; k < 5; k++) {
+            int sex = k & 1;
+            npc_look(&town[k], sex, (k * 3 + 1) % 8, sex ? (k == 1 ? HAIR_PONY : HAIR_LONG) : (k == 2 ? HAIR_BALD : HAIR_SHORT), (k * 5) % 7, k % 5, sex ? 0 : k % 5,
+                     (k * 3 + 2) % 10, (k + 2) % 10 == 5 ? 2 : (k + 2) % 10, 4, 0.94f + 0.03f * k, 0.9f + 0.06f * k);
+        }
+    }
+    return &town[i % 5];
+}
+
+static void wrap2(u16 *fb, int x, int y, int w, const char *s, u16 col)
+{
+    char line[80]; int ll = 0, cx = 0; char word[48]; int wl = 0;
+    for (int i = 0;; i++) {
+        char ch = s[i];
+        if (ch == ' ' || ch == 0) {
+            word[wl] = 0;
+            int ww = text_width(font_ui_bin, word) + 4;
+            if (cx + ww > w && ll) { line[ll] = 0; draw_text(fb, font_ui_bin, x, y, line, col); y += 13; ll = 0; cx = 0; }
+            for (int k = 0; k < wl; k++) line[ll++] = word[k];
+            line[ll++] = ' '; cx += ww; wl = 0;
+            if (ch == 0) break;
+        } else if (wl < 47) word[wl++] = ch;
+    }
+    line[ll] = 0; draw_text(fb, font_ui_bin, x, y, line, col);
+}
+
+static const char *buy(int item)
+{
+    static const int COST[6] = { 2, 60, 8, 3, 5, 1 };
+    if (item == B_HANDHELD && has_handheld) return "You already own one. Open it from the START menu.";
+    if (money < COST[item]) return "You can't afford that.";
+    money -= COST[item]; sfx(SFX_COIN);
+    switch (item) {
+    case B_SLUSHIE: spirit_bonus += 25; return "Brain freeze. Worth it. (+spirit next match)";
+    case B_HANDHELD: has_handheld = 1; game_save(); return "It's yours! Press START outside to play any arcade game.";
+    case B_PLATE: spirit_bonus += 50; return "Three plates later, you feel unstoppable. (+spirit next match)";
+    case B_SLICE: spirit_bonus += 15; return "Hot. Fast. (+spirit next match)";
+    case B_HOTDOG: spirit_bonus += 8; return "Bold choice. (+a little spirit)";
+    default: {
+        static const char *T[6] = { "You got a TRIPLE T figure!", "You got a BALLERINA CAPPUCCINA!", "You got a BARONE BRODO figure!", "You got a golden TRIPLE T!", "You got a tiny soup ladle!", "You got the full set! Shawn nods with respect." };
+        if (toys < 6) toys++;
+        return T[toys - 1];
+    } }
+}
+
+void room_run(u16 *sub, int player, int id)
+{
+    const Room *r = &ROOMS[id];
+    build(r);
+    const Look *me = cast_look(player);
+    float w = r->w / 2, d = r->d / 2;
+    float px = 0, pz = d - 0.8f, pyaw = 180, walk = 0, speed = 0;
+    int talk = -1, line = 0, redraw = 1;
+    const char *note = NULL, *note_title = NULL;
+    glClearColor(2, 2, 4, 31);
+    bgm_start(r->bgm);
+    while (1) {
+        frame++;
+        input_scan();
+        u32 kd = keys_down(), kh = keysHeld();
+        float dx = 0, dz = 0;
+        if (talk < 0 && !note) { if (kh & KEY_LEFT) dx -= 1; if (kh & KEY_RIGHT) dx += 1; if (kh & KEY_UP) dz -= 1; if (kh & KEY_DOWN) dz += 1; }
+        speed = 0;
+        if (dx || dz) {
+            float l = sqrtf(dx * dx + dz * dz), sp = (kh & (KEY_R | KEY_B)) ? 0.075f : 0.045f;
+            for (int axis = 0; axis < 2; axis++) {
+                float nx = px + (axis == 0 ? dx / l * sp : 0), nz = pz + (axis == 1 ? dz / l * sp : 0);
+                int ok = nx > -w + 0.35f && nx < w - 0.35f && nz > -d + 0.35f && nz < d + 0.4f;
+                for (int i = 0; i < r->np && ok; i++) { const Prop *p = &r->p[i]; if (p->y0 < 0.9f && p->y1 > 0.15f && nx > p->x0 - 0.3f && nx < p->x1 + 0.3f && nz > p->z0 - 0.3f && nz < p->z1 + 0.3f) ok = 0; }
+                for (int i = 0; i < r->nn && ok; i++) { if (r->n[i].cast == player) continue; float ex = r->n[i].x - nx, ez = r->n[i].z - nz; if (ex * ex + ez * ez < 0.3f) ok = 0; }
+                if (ok) { px = nx; pz = nz; }
+            }
+            float ty = atan2f(dx, dz) * 57.3f, dd = ty - pyaw; while (dd > 180) dd -= 360; while (dd < -180) dd += 360;
+            pyaw += dd * 0.3f; speed = sp; walk += 0.2f;
+            if ((frame & 7) == 0) redraw = 1;
+        }
+        if (pz > d + 0.2f) break;                                            // out the door
+        int near_n = -1, near_u = -1;
+        for (int i = 0; i < r->nn; i++) { if (r->n[i].cast == player) continue; float ex = r->n[i].x - px, ez = r->n[i].z - pz; if (ex * ex + ez * ez < 2.2f) near_n = i; }
+        for (int i = 0; i < r->nu; i++) { float ex = r->u[i].x - px, ez = r->u[i].z - pz; if (ex * ex + ez * ez < 1.5f) near_u = i; }
+        if (kd & KEY_A) {
+            redraw = 1;
+            if (note) { note = NULL; }
+            else if (talk >= 0) { line++; if (line >= 3 || !r->n[talk].lines[line][0]) talk = -1; }
+            else if (near_u >= 0) {
+                const Use *u = &r->u[near_u];
+                if (u->type == U_ARCADE) { bgm_stop(); arcade_free(sub, u->arg, 0); bgm_start(r->bgm); glClearColor(2, 2, 4, 31); redraw = 1; }
+                else if (u->type == U_BUY) { note_title = u->label; note = buy(u->arg); }
+                else { note_title = u->label; note = u->msg; }
+            } else if (near_n >= 0) { talk = near_n; line = 0; }
+        }
+        if (kd & KEY_START) break;
+        if (redraw) {
+            redraw = 0;
+            u16 *fb = ui_back;
+            for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(3 + y / 40, 3 + y / 60, 6 + y / 28));
+            fill_rect(fb, 0, 0, 256, 24, RGB15(5, 5, 11)); fill_rect(fb, 0, 24, 256, 26, RGB15(29, 23, 7));
+            draw_text_c(fb, font_big_bin, 128, 4, r->name, RGB15(31, 31, 31));
+            char b[40]; sprintf(b, "CASH  $%d", money); draw_text(fb, font_ui_bin, 8, 32, b, RGB15(31, 27, 8));
+            if (toys) { sprintf(b, "TOYS %d/6", toys); draw_text(fb, font_ui_bin, 190, 32, b, RGB15(24, 24, 30)); }
+            if (talk >= 0 || note || near_u >= 0) { fill_rect(fb, 4, 92, 252, 166, RGB15(1, 1, 3)); fill_rect(fb, 4, 92, 252, 93, RGB15(29, 23, 7)); }
+            if (talk >= 0) {
+                const RNpc *n = &r->n[talk];
+                if (n->cast < 100) { const u16 *pp = cast_portrait(n->cast); for (int y = 0; y < 46; y++) for (int x = 0; x < 46; x++) fb[(100 + y) * 256 + 10 + x] = pp[y * 46 + x] | BIT(15); }
+                draw_text(fb, font_big_bin, n->cast < 100 ? 62 : 10, 96, n->name, RGB15(31, 26, 8));
+                wrap2(fb, n->cast < 100 ? 62 : 10, 118, n->cast < 100 ? 184 : 236, n->lines[line], RGB15(31, 31, 31));
+            } else if (note) { draw_text(fb, font_big_bin, 10, 96, note_title, RGB15(31, 26, 8)); wrap2(fb, 10, 118, 236, note, RGB15(31, 31, 31)); }
+            else if (near_u >= 0) { draw_text(fb, font_big_bin, 10, 96, r->u[near_u].label, RGB15(31, 26, 8)); wrap2(fb, 10, 118, 236, r->u[near_u].type == U_LOOK ? "A: take a look." : r->u[near_u].msg, RGB15(31, 31, 31)); }
+            else if (near_n >= 0) { sprintf(b, "A: TALK TO %s", r->n[near_n].name); draw_text(fb, font_ui_bin, 8, 140, b, RGB15(31, 31, 31)); }
+            fill_rect(fb, 0, 170, 256, 192, RGB15(2, 2, 5)); fill_rect(fb, 0, 170, 256, 171, RGB15(29, 23, 7));
+            draw_text(fb, font_ui_bin, 6, 175, "A: TALK / USE     YELLOW MAT: EXIT", RGB15(20, 21, 27));
+            ui_flip(sub);
+        }
+        static int was_u = -2, was_n = -2;
+        if (near_u != was_u || near_n != was_n) { was_u = near_u; was_n = near_n; redraw = 1; }
+        glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+        float cz = pz * 0.5f, cy = 4.4f + r->d * 0.12f;
+        gluLookAt(px * 0.6f * SC, cy * SC, (cz + 4.6f + r->d * 0.22f) * SC, px * 0.6f * SC, 1.0f * SC, (cz - 0.8f) * SC, 0, 1, 0);
+        glCallList(dl_room);
+        lights_on();
+        Pose p; memset(&p, 0, sizeof p);
+        float s = sinf(walk), amp = speed > 0 ? 1.0f : 0;
+        p.hip[0] = 24 * s * amp; p.hip[1] = -24 * s * amp; p.kn[0] = (s < 0 ? -s * 34 : 4) * amp + 3; p.kn[1] = (s > 0 ? s * 34 : 4) * amp + 3;
+        p.sh[0] = 8 - 22 * s * amp; p.sh[1] = 8 + 22 * s * amp; p.roll[0] = p.roll[1] = 10; p.el[0] = p.el[1] = 14; p.py = -MAT_Y;
+        draw_wrestler(me, px, pz, pyaw, &p, 2);
+        for (int i = 0; i < r->nn; i++) {
+            const RNpc *n = &r->n[i];
+            if (n->cast == player) continue;
+            Pose q; memset(&q, 0, sizeof q); q.sh[0] = q.sh[1] = 8; q.roll[0] = q.roll[1] = 10; q.el[0] = q.el[1] = 16; q.py = -MAT_Y + sinf(frame * 0.05f + i) * 0.005f; q.head = sinf(frame * 0.03f + i * 2) * 5;
+            wr_lod = 1;
+            draw_wrestler(n->cast < 100 ? cast_look(n->cast) : town_look(n->cast - 100), n->x, n->z, (i == talk || i == near_n) ? atan2f(px - n->x, pz - n->z) * 57.3f : 180, &q, 3 + i);
+            wr_lod = 0;
+        }
+        glFlush(0);
+        swiWaitForVBlank();
+    }
+    bgm_stop();
+}

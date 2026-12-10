@@ -1871,6 +1871,23 @@
       "owner": "freebuff",
       "updated": "2026-12-10",
       "notes": "Owner: 'each wrestling move should have an animation relevant to what the move is, currently the wrestlers just flail around in mechanical way that makes the game unplayable'; 'on jabroni hawk, the floating N and i seem to be missing, grinding the rail still doesnt work right, and airborne flips and tricks, it needs fixed'; 'the mini games need some work'; 'vipers hair got cut off on top and is a little sideways'. Cause of the flail: the pose lists were per move already, but motion.c chased them with soft springs and every blow added a large random kick to all twelve limb joints. Attack classes now track their keypose 2.6x stiffer with no overshoot, the random kick is about 40%, each move has its own list and the victim sells where the blow landed. Jabroni: the N and I hung at 4.5 m (above any pumped vert air) and now hang at 3.1 m with a 2.4 m pickup radius; wider grind snap window, a minimum rail speed on a standstill lock-on and a 0.14 ride floor; faster flip turn, earlier trick window, 42/70 degree landing tolerance. Mini games: the Cruisin' the Planet cars were 3.3x too tall because y was left in metres and the player's car sat on the camera - both fixed; air hockey resets both mallets each round. Viper: style was bald so his photo hair ended in a straight line; he is short now, in his own hair colour, crown lifted, photo hair repainted in the drawn texture. ROM 1,886,596 B, md5 7a66eefc, header 0x02000800, por_python.bin in the ROM, artifact and all five zips match; test_fixes 25/25, test_rom_markers 34/34, test_build_stamp 14/14. NOT PLAYED: no DS emulator here."
+    },
+    {
+      "id": "WP-7.60",
+      "phase": 7,
+      "title": "ICW: Triple T's Carved Quest story - Ballerina Cappuccina, John Pork, the number bosses, the ending",
+      "start_from": [
+        "ds/icw_source/arcade.c",
+        "ds/icw_source/rooms.c"
+      ],
+      "deliverable": "the princess is Ballerina Cappuccina, she is caged on stages 4, 8, 12 and 16 behind John Pork, stages 6 and 7 have the number bosses, stage 16 is a three act fight that ends with the key and the happy ending, and a death at John Pork's hands plays the money spread",
+      "done_when": "the owner plays stage 4 and stage 16 on the RG DS Plus and sees the cage, each boss and the ending",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner set out the whole story: rename the princess to Ballerina Cappuccina, cage her on 4/8/12/16, make John Pork the boss there, have him run off with the cage and show TO ANOTHER CASTLE, make stage 16 a three act John Pork fight with three men dropped by a ground punch between acts, a key, an unlock and a happy ending, put a big 6 that throws little 7s on stage 6 and a big 7 that throws little 6s on stage 7, keep Barone Brodo elsewhere, let John Pork shoot like a boss, and play a money spread when he kills you. Implemented in arcade.c: boss_kind and stage_has_cage, plat_beat for the take/castle/vanish/unlock/ending beats, BEAT_MONEY, seg_digit for the number bosses and their little digit shots, and drawn art for the cage, the key, the ballerina and John Pork. The owner said the John Pork images and animations were in GitHub; no such file is on main (7efd18a) or the branch, so the art is drawn from blocks for now. ROM 1,892,740 B, md5 f2a61d04, artifact and five zips match, string check passes (BALLERINA CAPPUCCINA, JOHN PORK, TO ANOTHER CASTLE, LIVED HAPPILY EVER AFTER, no PIROUETTA). NOT PLAYED: no DS emulator here."
     }
   ]
 }

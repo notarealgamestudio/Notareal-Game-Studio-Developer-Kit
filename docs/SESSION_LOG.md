@@ -1,3 +1,31 @@
+## 2026-12-10 (latest) — Freebuff — ICW: Triple T's Carved Quest gets its story
+
+Owner: "the princess we will rename ballerina cappuccina she will be locked in a cage on levels 4,8,12,16, when you beat
+the boss on those levels he grabs her cage and pulls it away, then the screen says he took her to another castle but on
+those levels the boss will instead be john pork ... on level 16 he will be 3 times harder to kill and his fight will be
+divided in 3 acts ... on level six the boss will be a big number 6 that throws little number 7s, on level 7 the boss will
+be a big number 7 that throws little number 6s ... if he kills you he does money spread animation".
+Files changed: `ds/icw_source/arcade.c` (the Carved Quest platformer: bosses, the cage, the beats, the ending),
+`ds/icw_source/rooms.c` (the toy table's princess has the new name), `ds/artifacts/icw_wrestling/icw_wrestling.nds`,
+`ds/docs/ICW_FIXES.md` section 25, this log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `downloads/README.md` and the
+zips.
+Done: the princess is Ballerina Cappuccina. Stages 4, 8 and 12 put John Pork in the flat arena with her cage behind him;
+when his health runs out he stays alive, pulls the cage off screen and two lines say JOHN PORK TOOK HER / TO ANOTHER
+CASTLE, then the next stage starts. Stage 6's boss is a big 6 that throws little 7s, stage 7's is a big 7 that throws
+little 6s, and every other stage keeps Barone Brodo. Stage 16 is John Pork three times over: 70 HP an act (210 in all),
+ACT n/3 on the HUD, and between the acts he punches the ground and three regular men fall out of the sky - the next act
+takes no damage until you shoot or stomp all three. After act 3 he vanishes, leaves a key, Triple T walks to the key and
+then to the cage, the bars open and TRIPLE T AND BALLERINA CAPPUCCINA / LIVED HAPPILY EVER AFTER ends the run. He shoots
+like the other bosses, and if his shot takes your last life he fans a fistful of cash over you before the game over.
+Not found: the owner said he put John Pork's images and animations in GitHub, but no such file is on `main` (latest
+`7efd18a`) or on this branch, so John Pork, the cage, the key, the big 6 and the big 7 are drawn from blocks for now.
+Not finished: not played. No DS emulator here (no libGL, no py-desmume), so no stage was seen on a screen.
+Commands and results: `make` in `/tmp/icw/rom` exits 0; `icw_wrestling.nds` 1,892,740 B, md5 `f2a61d04`; the ROM holds
+BALLERINA CAPPUCCINA, JOHN PORK, TO ANOTHER CASTLE and LIVED HAPPILY EVER AFTER, and no PIROUETTA string; the artifact
+and the five zips carry that md5; `test_fixes`, `test_rom_markers`, `test_build_stamp`, `test_docs` and `test_readme`
+pass. NOT PLAYED.
+Next task: play stage 4 and stage 16 on the handheld, then send the John Pork images.
+
 ## 2026-12-10 (latest) — Freebuff — ICW: moves, Jabroni Hawk, the mini games, Viper's hair
 
 Owner, playing on the RG DS Plus: "each wrestling move should have an animation relevant to what the move is, currently

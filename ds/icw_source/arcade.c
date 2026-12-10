@@ -23,12 +23,41 @@ static void cam2d(float cy, float dist)
 #define LH 12
 static char lv[LH][LW];
 static int shooter, plevel;
-typedef struct { float x, y, vx; int alive, hp, kind, t; } En;
-typedef struct { float x, y, vx, vy; int life, mine; } Bl;
+typedef struct { float x, y, vx, vy; int alive, hp, kind, t, act, wait; } En;
+typedef struct { float x, y, vx, vy; int life, mine, num; } Bl;
 static En en[24];
 static Bl bl[14];
 static float ppx, ppy, pvx, pvy, pcam, psafe;
 static int pface = 1, pground, php, pif, pscore;
+// ---- Triple T's Carved Quest: Ballerina Cappuccina, John Pork, the number bosses and the ending
+static char pmsg[40], pmsg2[40];
+static int pmsg_t, pcage, pcagex, pcagey, pkey, pbeat, pbeat_t, ppunch;
+enum { BEAT_TAKE = 1, BEAT_MSG, BEAT_VANISH = 10, BEAT_UNLOCK, BEAT_END, BEAT_MONEY = 20 };
+static void psay(const char *a, const char *b, int t)
+{
+    strncpy(pmsg, a, 39); pmsg[39] = 0;
+    strncpy(pmsg2, b, 39); pmsg2[39] = 0;
+    pmsg_t = t;
+}
+static int boss_kind(int n)               // n is the stage index, so stage 1 is 0
+{
+    int ln = n + 1;
+    if (ln == 4 || ln == 8 || ln == 12 || ln == 16) return 2;   // John Pork
+    if (ln == 6) return 3;                                     // a big 6
+    if (ln == 7) return 4;                                     // a big 7
+    return 1;                                                  // Barone Brodo
+}
+static int stage_has_cage(int n) { int ln = n + 1; return ln == 4 || ln == 8 || ln == 12 || ln == 16; }
+static En *boss_ptr(void)
+{
+    for (int i = 0; i < 24; i++) if (en[i].alive && en[i].kind >= 1) return &en[i];
+    return NULL;
+}
+static int minions_alive(void)
+{
+    for (int i = 0; i < 24; i++) if (en[i].alive && en[i].kind == 0 && en[i].act == 1) return 1;
+    return 0;
+}
 
 static int solid(float x, float y)
 {
@@ -44,33 +73,85 @@ static void gen_level(int n)
     memset(lv, ' ', sizeof lv); memset(en, 0, sizeof en); memset(bl, 0, sizeof bl);
     for (int x = 0; x < LW; x++) lv[0][x] = lv[1][x] = '#';
     int x = 10, ne = 0;
-    while (x < LW - 16) {
+    while (x < LW - 24) {
         int r = rand() % 10;
         if (r < 3) { int w = 2 + rand() % 2; for (int k = 0; k < w; k++) lv[0][x + k] = lv[1][x + k] = ' '; x += w + 3; }
         else if (r < 6) { int h = 4 + rand() % 2, w = 3 + rand() % 3; for (int k = 0; k < w; k++) { lv[h][x + k] = '='; lv[h + 1][x + k] = 'o'; } x += w + 2; }
-        else if (r < 8) { if (ne < 20) en[ne++] = (En){ x + 0.5f, 2, -(0.03f + 0.004f * n), 1, shooter ? 2 : 1, 0, 0 }; x += 4; }
+        else if (r < 8) { if (ne < 20) en[ne++] = (En){ x + 0.5f, 2, -(0.03f + 0.004f * n), 0, 1, shooter ? 2 : 1, 0, 0, 0, 0 }; x += 4; }
         else { lv[2][x] = '#'; if (rand() & 1) lv[2][x + 1] = lv[3][x + 1] = '#'; x += 4; }
     }
-    if (shooter) en[ne++] = (En){ LW - 8, 2, 0, 1, 10 + 4 * n, 1, 0 };
-    else for (int y = 2; y < 8; y++) lv[y][LW - 6] = 'F';
+    for (int x = LW - 24; x < LW; x++) {                       // a flat arena for the boss and the cage
+        lv[0][x] = lv[1][x] = '#';
+        for (int y = 2; y < LH; y++) lv[y][x] = ' ';
+    }
+    pcage = pkey = pbeat = pbeat_t = ppunch = 0;
+    pmsg_t = 0; pmsg[0] = pmsg2[0] = 0;
+    if (shooter) {
+        en[ne++] = (En){ LW - 8, 2, 0, 0, 1, 10 + 4 * n, boss_kind(n), 0, 1, 0 };
+        if (stage_has_cage(n)) { pcage = 1; pcagex = LW - 13; pcagey = 2; }
+    } else for (int y = 2; y < 8; y++) lv[y][LW - 6] = 'F';
     ppx = 3; ppy = 2; pvx = pvy = 0; pcam = 8; psafe = 3; pface = 1;
 }
 
 static void plat_reset(void) { php = 3; pif = 60; pscore = 0; plevel = 0; gen_level(0); }
 static void viper_init(void) { shooter = 0; plat_reset(); }
 static void cann_init(void) { shooter = 1; plat_reset(); }
-static void plat_cont(void) { php = 3; pif = 90; }
+static void plat_cont(void)
+{
+    php = 3; pif = 90; pbeat = 0; pbeat_t = 0; pmsg_t = 0;
+    if (shooter && plevel + 1 == 16 && !boss_ptr()) plat_reset();   // the last stage was already won
+}
 static int plat_score(void) { return pscore; }
 
-static void pshoot(float x, float y, float vx, float vy, int mine)
+static void pshoot(float x, float y, float vx, float vy, int mine, int num)
 {
-    for (int i = 0; i < 14; i++) if (bl[i].life <= 0) { bl[i] = (Bl){ x, y, vx, vy, mine ? 40 : 120, mine }; return; }
+    for (int i = 0; i < 14; i++) if (bl[i].life <= 0) { bl[i] = (Bl){ x, y, vx, vy, mine ? 40 : 120, mine, num }; return; }
 }
 
-static void plat_hurt(void) { if (pif) return; php--; pif = 70; pvy = 0.15f; }
+static void plat_hurt(void)
+{
+    if (pif) return;
+    php--; pif = 70; pvy = 0.15f;
+    En *b = boss_ptr();
+    if (php <= 0 && shooter && b && b->kind == 2 && !pbeat) { pbeat = BEAT_MONEY; pbeat_t = 0; }   // John Pork fans the cash
+}
+
+// The beats between the fighting: he runs off with the cage, or the last stage ends.
+static int plat_beat(void)
+{
+    En *b = boss_ptr();
+    pbeat_t++;
+    if (pbeat == BEAT_TAKE) {                                  // stages 4, 8 and 12: he pulls the cage away
+        pcagex -= 0.16f; pcagey += 0.008f;
+        if (b) { b->x -= 0.15f; b->y += 0.006f; }
+        if (pbeat_t > 90) { pbeat = BEAT_MSG; pbeat_t = 0; psay("JOHN PORK TOOK HER", "TO ANOTHER CASTLE!", 170); }
+    } else if (pbeat == BEAT_MSG) {
+        if (pbeat_t > 170) { pbeat = 0; plevel++; gen_level(plevel); return 1; }
+    } else if (pbeat == BEAT_VANISH) {                         // stage 16: he vanishes and leaves the key
+        if (pbeat_t > 80) { pbeat = BEAT_UNLOCK; pbeat_t = 0; pmsg_t = 0; psay("A KEY IS LEFT BEHIND.", "TRIPLE T PICKS IT UP.", 110); }
+    } else if (pbeat == BEAT_UNLOCK) {                         // Triple T takes the key to the cage
+        float kx = LW - 9.0f;
+        if (pbeat_t < 55) ppx += (kx - ppx) * 0.08f;
+        else if (pbeat_t < 100) ppx += ((pcagex + 1.15f) - ppx) * 0.08f;
+        else if (pbeat_t == 100) { pcage = 2; pkey = 0; psay("BALLERINA CAPPUCCINA IS FREE!", "TRIPLE T SAVED HER!", 160); }
+        if (pbeat_t > 260) { pbeat = BEAT_END; pbeat_t = 0; }
+    } else if (pbeat == BEAT_END) {
+        psay("TRIPLE T AND BALLERINA CAPPUCCINA", "LIVED HAPPILY EVER AFTER.", 90);
+        if (pbeat_t > 420) return 0;
+    }
+    float tc = ppx + pface * 1.5f;
+    if (tc < 8) tc = 8;
+    if (tc > LW - 8) tc = LW - 8;
+    pcam += (tc - pcam) * 0.1f;
+    return 1;
+}
 
 static int plat_tick(u32 kd, u32 kh)
 {
+    if (pmsg_t) pmsg_t--;
+    if (pbeat == BEAT_MONEY) { pbeat_t++; return pbeat_t < 150; }
+    if (pbeat) return plat_beat();
+    if (ppunch) ppunch--;
     float tv = 0, sp = (!shooter && (kh & KEY_B)) ? 0.14f : 0.09f;
     if (kh & KEY_LEFT) { tv = -sp; pface = -1; }
     if (kh & KEY_RIGHT) { tv = sp; pface = 1; }
@@ -93,23 +174,32 @@ static int plat_tick(u32 kd, u32 kh)
         if (lv[ty][tx] == 'F') { pscore += 1000; plevel++; gen_level(plevel); return 1; }
     }
     if (ppy < -2) { php--; pif = 90; ppx = psafe - pface * 0.5f; ppy = 7; pvy = 0; pvx = 0; }
-    if (shooter && (kd & KEY_B)) pshoot(ppx + pface * 0.5f, ppy + 0.5f, pface * 0.3f, 0, 1);
+    if (shooter && (kd & KEY_B)) pshoot(ppx + pface * 0.5f, ppy + 0.5f, pface * 0.3f, 0, 1, 0);
     for (int i = 0; i < 24; i++) {
         En *e = &en[i];
         if (!e->alive || fabsf(e->x - pcam) > 12) continue;
         e->t++;
         float w = e->kind ? 1.2f : 0.7f, h = e->kind ? 1.8f : 0.8f;
         if (e->kind == 0) {
-            float d = e->vx > 0 ? 0.4f : -0.4f;
-            if (solid(e->x + d, e->y + 0.2f) || !solid(e->x + d, e->y - 0.5f)) e->vx = -e->vx;
-            e->x += e->vx;
+            if (e->vy != 0) {                                  // the three men John Pork shakes out of the sky
+                e->y += e->vy; e->vy -= 0.03f;
+                if (e->y <= 2) { e->y = 2; e->vy = 0; }
+            } else {
+                float d = e->vx > 0 ? 0.4f : -0.4f;
+                if (solid(e->x + d, e->y + 0.2f) || !solid(e->x + d, e->y - 0.5f)) e->vx = -e->vx;
+                e->x += e->vx;
+            }
         } else {
-            e->x += (ppx < e->x ? -0.02f : 0.02f);
-            if (e->x < LW - 14) e->x = LW - 14;
-            if (e->t % 60 == 0) { float dx = ppx - e->x, dy = ppy - e->y, l = sqrtf(dx * dx + dy * dy) + 0.01f; pshoot(e->x, e->y + 1.2f, dx / l * 0.12f, dy / l * 0.12f, 0); }
+            if (e->wait && !minions_alive()) e->wait = 0;      // the next act starts when the three men are down
+            if (e->kind != 2) { e->x += (ppx < e->x ? -0.02f : 0.02f); if (e->x < LW - 14) e->x = LW - 14; }
+            if (e->t % 60 == 0 && !e->wait) {
+                float dx = ppx - e->x, dy = ppy - e->y, l = sqrtf(dx * dx + dy * dy) + 0.01f;
+                int num = e->kind == 3 ? 7 : e->kind == 4 ? 6 : 0;
+                pshoot(e->x, e->y + 1.2f, dx / l * 0.12f, dy / l * 0.12f, 0, num);
+            }
         }
         if (fabsf(e->x - ppx) < w && ppy < e->y + h && ppy + 0.9f > e->y) {
-            if (!shooter && pvy < -0.02f && ppy > e->y + 0.3f) { e->alive = 0; pvy = 0.2f; pscore += 100; }
+            if (e->kind == 0 && pvy < -0.02f && ppy > e->y + 0.3f) { e->alive = 0; pvy = 0.2f; pscore += 100; }
             else plat_hurt();
         }
     }
@@ -122,11 +212,23 @@ static int plat_tick(u32 kd, u32 kh)
             for (int j = 0; j < 24; j++) {
                 En *e = &en[j];
                 float w = e->kind ? 1.2f : 0.6f, h = e->kind ? 1.8f : 0.8f;
-                if (e->alive && fabsf(e->x - b->x) < w && b->y > e->y && b->y < e->y + h) {
+                if (e->alive && !e->wait && fabsf(e->x - b->x) < w && b->y > e->y && b->y < e->y + h) {
                     b->life = 0;
                     if (--e->hp <= 0) {
-                        e->alive = 0; pscore += e->kind ? 2000 : 100;
-                        if (e->kind) { plevel++; gen_level(plevel); return 1; }
+                        if (e->kind == 2 && e->act < 3 && plevel + 1 == 16) {   // John Pork fights in three acts on stage 16
+                            e->act++; e->hp = 10 + 4 * plevel; e->wait = 1; ppunch = 45;
+                            for (int j = 0, k = 0; j < 24 && k < 3; j++)
+                                if (!en[j].alive) { en[j] = (En){ e->x - 3.0f + k * 2.4f, 10.5f, -0.02f, -0.02f, 1, 1, 0, 0, 1, 0 }; k++; }
+                            psay("JOHN PORK PUNCHES THE GROUND!", "SHOOT OR STOMP THE THREE MEN!", 110);
+                            pscore += 500;
+                        } else if (shooter && plevel + 1 == 16) {          // the last stage: he vanishes and leaves the key
+                            e->alive = 0; pscore += 2000; pkey = 1; pbeat = BEAT_VANISH; pbeat_t = 0; pmsg_t = 0;
+                        } else if (shooter && e->kind == 2) {              // stages 4, 8 and 12: he stays alive and runs off with her
+                            e->hp = 1; pscore += 2000; pbeat = BEAT_TAKE; pbeat_t = 0; pmsg_t = 0;
+                        } else {
+                            e->alive = 0; pscore += e->kind ? 2000 : 100;
+                            if (shooter || e->kind) { plevel++; gen_level(plevel); return 1; }
+                        }
                     }
                     break;
                 }
@@ -137,9 +239,103 @@ static int plat_tick(u32 kd, u32 kh)
     if (tc < 8) tc = 8;
     if (tc > LW - 8) tc = LW - 8;
     pcam += (tc - pcam) * 0.1f;
-    return php > 0;
+    if (php <= 0 && shooter) {                                 // John Pork gets his money spread before the game over
+        En *b = boss_ptr();
+        if (b && b->kind == 2 && !pbeat) { pbeat = BEAT_MONEY; pbeat_t = 0; }
+    }
+    return php > 0 || pbeat == BEAT_MONEY;
 }
 
+// ---- the cast of Triple T's Carved Quest, drawn from blocks like the rest of the cabinet
+static void ballerina_at(float a, float y)   // Ballerina Cappuccina: a cappuccino-cup ballerina
+{
+    Q(a + 0.05f, y + 0.00f, a + 0.14f, y + 0.34f, 0.05f, 246, 158, 190);   // front leg, pink tights
+    Q(a - 0.13f, y + 0.00f, a - 0.04f, y + 0.30f, 0.05f, 246, 158, 190);   // back leg
+    Q(a + 0.14f, y + 0.06f, a + 0.34f, y + 0.13f, 0.05f, 250, 196, 216);   // pointed toe, out to the side
+    Q(a - 0.30f, y + 0.34f, a + 0.30f, y + 0.46f, 0.06f, 242, 130, 176);   // tutu, lower frill
+    Q(a - 0.24f, y + 0.44f, a + 0.24f, y + 0.52f, 0.07f, 250, 170, 202);   // tutu, middle frill
+    Q(a - 0.19f, y + 0.50f, a + 0.19f, y + 0.56f, 0.08f, 252, 196, 220);   // tutu, top frill
+    Q(a - 0.12f, y + 0.54f, a + 0.12f, y + 0.82f, 0.09f, 238, 124, 172);   // leotard
+    Q(a - 0.44f, y + 0.78f, a - 0.12f, y + 0.85f, 0.09f, 248, 222, 206);   // arm across
+    Q(a + 0.12f, y + 0.82f, a + 0.44f, y + 0.89f, 0.09f, 248, 222, 206);   // arm out
+    Q(a - 0.21f, y + 0.80f, a + 0.21f, y + 1.26f, 0.10f, 246, 232, 214);   // cup head
+    Q(a + 0.15f, y + 0.82f, a + 0.21f, y + 1.24f, 0.105f, 216, 198, 180);  // cup shading
+    Q(a + 0.21f, y + 0.92f, a + 0.33f, y + 1.14f, 0.10f, 246, 232, 214);   // cup handle
+    Q(a - 0.21f, y + 1.24f, a + 0.21f, y + 1.36f, 0.11f, 176, 112, 62);    // coffee
+    Q(a - 0.21f, y + 1.34f, a + 0.21f, y + 1.40f, 0.12f, 238, 212, 176);   // foam
+    Q(a - 0.08f, y + 1.40f, a + 0.08f, y + 1.45f, 0.12f, 250, 232, 200);   // latte swirl
+    Q(a - 0.15f, y + 1.00f, a - 0.02f, y + 1.16f, 0.13f, 255, 255, 255);   // left eye white
+    Q(a + 0.02f, y + 1.00f, a + 0.15f, y + 1.16f, 0.13f, 255, 255, 255);   // right eye white
+    Q(a - 0.12f, y + 1.03f, a - 0.04f, y + 1.14f, 0.135f, 40, 26, 16);     // left pupil
+    Q(a + 0.04f, y + 1.03f, a + 0.12f, y + 1.14f, 0.135f, 40, 26, 16);     // right pupil
+    Q(a - 0.09f, y + 0.88f, a + 0.09f, y + 0.91f, 0.13f, 150, 60, 80);     // smile
+    Q(a - 0.19f, y + 0.94f, a - 0.12f, y + 0.98f, 0.13f, 242, 150, 172);   // blush
+    Q(a + 0.12f, y + 0.94f, a + 0.19f, y + 0.98f, 0.13f, 242, 150, 172);   // blush
+    Q(a - 0.10f, y + 1.45f, a + 0.10f, y + 1.50f, 0.14f, 240, 200, 70);    // tiara band
+    Q(a - 0.03f, y + 1.50f, a + 0.03f, y + 1.56f, 0.14f, 250, 220, 110);   // tiara point
+}
+static void cage_draw(float a, float y, int open)   // her cage: a dark box of bars with a brass lock, open once the key is turned
+{
+    ballerina_at(a, y + 0.04f);
+    Q(a - 0.98f, y + 0.00f, a + 0.98f, y + 0.14f, 0.20f, 96, 96, 108);    // base
+    if (open) return;
+    Q(a - 0.98f, y + 2.06f, a + 0.98f, y + 2.20f, 0.20f, 96, 96, 108);    // top
+    for (int i = -4; i <= 4; i++)
+        Q(a + i * 0.24f - 0.035f, y + 0.12f, a + i * 0.24f + 0.035f, y + 2.08f, 0.25f, 132, 132, 148);
+    Q(a - 0.12f, y + 0.92f, a + 0.12f, y + 1.14f, 0.26f, 206, 176, 70);   // the lock
+}
+static void key_draw(float a, float y)
+{
+    Q(a - 0.34f, y + 0.28f, a - 0.14f, y + 0.48f, 0.25f, 250, 208, 72);   // bow
+    Q(a - 0.30f, y + 0.33f, a - 0.18f, y + 0.43f, 0.26f, 90, 70, 20);
+    Q(a - 0.16f, y + 0.33f, a + 0.32f, y + 0.41f, 0.25f, 250, 208, 72);   // shaft
+    Q(a + 0.22f, y + 0.20f, a + 0.30f, y + 0.34f, 0.25f, 250, 208, 72);   // teeth
+    Q(a + 0.12f, y + 0.24f, a + 0.19f, y + 0.34f, 0.25f, 250, 208, 72);
+}
+static void seg_digit(float a, float y, float s, int d, int r, int g, int b)
+{
+    static const unsigned char ON[10] = { 63, 6, 91, 79, 102, 109, 125, 7, 127, 111 };
+    static const float SEG[7][4] = {
+        { 0.10f, 1.82f, 0.80f, 0.18f }, { 0.82f, 0.98f, 0.18f, 0.84f }, { 0.82f, 0.09f, 0.18f, 0.84f },
+        { 0.10f, 0.00f, 0.80f, 0.18f }, { 0.00f, 0.09f, 0.18f, 0.84f }, { 0.00f, 0.98f, 0.18f, 0.84f },
+        { 0.10f, 0.91f, 0.80f, 0.18f } };
+    int on = ON[d % 10];
+    for (int i = 0; i < 7; i++) if ((on >> i) & 1)
+        Q(a + SEG[i][0] * s, y + SEG[i][1] * s, a + (SEG[i][0] + SEG[i][2]) * s, y + (SEG[i][1] + SEG[i][3]) * s, 0.12f, r, g, b);
+}
+static void number_boss(float a, float y, float s, int d)   // the big 6 and the big 7
+{
+    float bob = sinf(frame * 0.07f) * 0.06f;
+    Q(a - 0.62f * s, y + 0.08f + bob, a + 0.62f * s, y + 2.1f * s + bob, 0.10f, 46, 26, 42);
+    seg_digit(a - 0.55f * s, y + 0.12f + bob, s, d, 250, 202, 62);
+}
+static void john_pork(float a, float y, int t, int money)   // a pig head in a suit
+{
+    float bob = sinf(t * 0.07f) * 0.03f;
+    y += bob;
+    Q(a - 0.36f, y + 0.02f, a - 0.10f, y + 0.62f, 0.10f, 34, 36, 48);     // legs
+    Q(a + 0.10f, y + 0.02f, a + 0.36f, y + 0.62f, 0.10f, 34, 36, 48);
+    Q(a - 0.44f, y + 0.00f, a - 0.02f, y + 0.10f, 0.11f, 18, 18, 24);     // shoes
+    Q(a + 0.02f, y + 0.00f, a + 0.44f, y + 0.10f, 0.11f, 18, 18, 24);
+    Q(a - 0.54f, y + 0.58f, a + 0.54f, y + 1.44f, 0.10f, 36, 40, 60);     // jacket
+    Q(a - 0.20f, y + 0.62f, a + 0.20f, y + 1.42f, 0.11f, 224, 224, 230);  // shirt
+    Q(a - 0.07f, y + 0.80f, a + 0.07f, y + 1.38f, 0.12f, 176, 30, 40);    // tie
+    Q(a - 0.66f, y + 0.62f, a - 0.52f, y + 1.36f, 0.11f, 28, 30, 46);     // arms
+    Q(a + 0.52f, y + 0.62f, a + 0.66f, y + 1.36f, 0.11f, 28, 30, 46);
+    Q(a - 0.78f, y + 0.55f, a - 0.64f, y + 0.68f, 0.12f, 238, 156, 168);  // hands
+    Q(a + 0.64f, y + 0.55f, a + 0.78f, y + 0.68f, 0.12f, 238, 156, 168);
+    Q(a - 0.44f, y + 1.36f, a + 0.44f, y + 2.20f, 0.13f, 240, 158, 170);  // pig head
+    Q(a - 0.58f, y + 1.94f, a - 0.36f, y + 2.26f, 0.12f, 226, 138, 152);  // ears
+    Q(a + 0.36f, y + 1.94f, a + 0.58f, y + 2.26f, 0.12f, 226, 138, 152);
+    Q(a - 0.22f, y + 1.48f, a + 0.22f, y + 1.76f, 0.15f, 228, 134, 148);  // snout
+    Q(a - 0.12f, y + 1.56f, a - 0.05f, y + 1.66f, 0.16f, 150, 78, 90);    // nostrils
+    Q(a + 0.05f, y + 1.56f, a + 0.12f, y + 1.66f, 0.16f, 150, 78, 90);
+    Q(a - 0.30f, y + 1.80f, a - 0.12f, y + 1.94f, 0.15f, 250, 250, 252);  // eyes
+    Q(a + 0.12f, y + 1.80f, a + 0.30f, y + 1.94f, 0.15f, 250, 250, 252);
+    Q(a - 0.24f, y + 1.83f, a - 0.16f, y + 1.91f, 0.155f, 26, 20, 18);
+    Q(a + 0.16f, y + 1.83f, a + 0.24f, y + 1.91f, 0.155f, 26, 20, 18);
+    if (money) Q(a - 0.80f, y + 0.92f, a + 0.80f, y + 1.32f, 0.14f, 90, 190, 110);   // a fan of cash
+}
 static void plat_draw(int attract)
 {
     if (attract) pcam = 8 + (frame / 2) % 100;
@@ -169,47 +365,28 @@ static void plat_draw(int attract)
                 float a = x - pcam + 0.3f, w = 0.4f * fabsf(sinf(frame * 0.1f + x)) + 0.05f;
                 Q(a + 0.2f - w / 2, y + 0.25f, a + 0.2f + w / 2, y + 0.75f, 0.05f, 255, 220, 40);
             } else if (c == 'F') {
-                float a = x - pcam;
-                if (y == 2) {                                          // Pirouetta: a cappuccino-cup ballerina, waiting at the level end
-                    Q(a + 0.05f, y + 0.00f, a + 0.14f, y + 0.34f, 0.05f, 246, 158, 190);   // front leg, pink tights
-                    Q(a - 0.13f, y + 0.00f, a - 0.04f, y + 0.30f, 0.05f, 246, 158, 190);   // back leg
-                    Q(a + 0.14f, y + 0.06f, a + 0.34f, y + 0.13f, 0.05f, 250, 196, 216);   // pointed toe, out to the side
-                    Q(a - 0.30f, y + 0.34f, a + 0.30f, y + 0.46f, 0.06f, 242, 130, 176);   // tutu, lower frill
-                    Q(a - 0.24f, y + 0.44f, a + 0.24f, y + 0.52f, 0.07f, 250, 170, 202);   // tutu, middle frill
-                    Q(a - 0.19f, y + 0.50f, a + 0.19f, y + 0.56f, 0.08f, 252, 196, 220);   // tutu, top frill
-                    Q(a - 0.12f, y + 0.54f, a + 0.12f, y + 0.82f, 0.09f, 238, 124, 172);   // leotard
-                    Q(a - 0.44f, y + 0.78f, a - 0.12f, y + 0.85f, 0.09f, 248, 222, 206);   // arm across
-                    Q(a + 0.12f, y + 0.82f, a + 0.44f, y + 0.89f, 0.09f, 248, 222, 206);   // arm out
-                    Q(a - 0.21f, y + 0.80f, a + 0.21f, y + 1.26f, 0.10f, 246, 232, 214);   // cup head
-                    Q(a + 0.15f, y + 0.82f, a + 0.21f, y + 1.24f, 0.105f, 216, 198, 180);  // cup shading
-                    Q(a + 0.21f, y + 0.92f, a + 0.33f, y + 1.14f, 0.10f, 246, 232, 214);   // cup handle
-                    Q(a - 0.21f, y + 1.24f, a + 0.21f, y + 1.36f, 0.11f, 176, 112, 62);    // coffee
-                    Q(a - 0.21f, y + 1.34f, a + 0.21f, y + 1.40f, 0.12f, 238, 212, 176);   // foam
-                    Q(a - 0.08f, y + 1.40f, a + 0.08f, y + 1.45f, 0.12f, 250, 232, 200);   // latte swirl
-                    Q(a - 0.15f, y + 1.00f, a - 0.02f, y + 1.16f, 0.13f, 255, 255, 255);   // left eye white
-                    Q(a + 0.02f, y + 1.00f, a + 0.15f, y + 1.16f, 0.13f, 255, 255, 255);   // right eye white
-                    Q(a - 0.12f, y + 1.03f, a - 0.04f, y + 1.14f, 0.135f, 40, 26, 16);     // left pupil
-                    Q(a + 0.04f, y + 1.03f, a + 0.12f, y + 1.14f, 0.135f, 40, 26, 16);     // right pupil
-                    Q(a - 0.09f, y + 0.88f, a + 0.09f, y + 0.91f, 0.13f, 150, 60, 80);     // smile
-                    Q(a - 0.19f, y + 0.94f, a - 0.12f, y + 0.98f, 0.13f, 242, 150, 172);   // blush
-                    Q(a + 0.12f, y + 0.94f, a + 0.19f, y + 0.98f, 0.13f, 242, 150, 172);   // blush
-                    Q(a - 0.10f, y + 1.45f, a + 0.10f, y + 1.50f, 0.14f, 240, 200, 70);    // tiara band
-                    Q(a - 0.03f, y + 1.50f, a + 0.03f, y + 1.56f, 0.14f, 250, 220, 110);   // tiara point
-                }
+                if (y == 2) ballerina_at(x - pcam, y);                 // Ballerina Cappuccina waits at the level end
             }
         }
     }
     for (int i = 0; i < 24; i++) {
         En *e = &en[i];
         if (!e->alive || fabsf(e->x - pcam) > 11) continue;
+        if (pbeat == BEAT_VANISH && pbeat_t > 30) continue;        // John Pork has gone; only the key is left
         float a = e->x - pcam, y = e->y, wob = sinf(frame * 0.3f + i) * 0.05f;
-        if (e->kind) {                                            // Barone Brodo: a soup pot with a crown
+        if (e->kind == 1) {                                       // Barone Brodo: a soup pot with a crown
             Q(a - 1.1f, y, a + 1.1f, y + 1.3f, 0.1f, 120, 124, 140);
             Q(a - 1.3f, y + 1.2f, a + 1.3f, y + 1.45f, 0.12f, 170, 174, 190);
             Q(a - 0.9f, y + 1.45f, a + 0.9f, y + 1.6f, 0.12f, 230, 120, 40);
             Q(a - 0.5f, y + 1.6f, a + 0.5f, y + 2.0f, 0.12f, 250, 210, 60);
             Q(a - 0.6f, y + 0.6f, a - 0.2f, y + 0.9f, 0.14f, 255, 255, 255); Q(a + 0.2f, y + 0.6f, a + 0.6f, y + 0.9f, 0.14f, 255, 255, 255);
             Q(a - 0.45f, y + 0.65f, a - 0.3f, y + 0.8f, 0.16f, 20, 20, 20); Q(a + 0.3f, y + 0.65f, a + 0.45f, y + 0.8f, 0.16f, 20, 20, 20);
+        } else if (e->kind == 2) {                                // John Pork: a pig head in a suit
+            john_pork(a, y, e->t, pbeat == BEAT_MONEY);
+        } else if (e->kind == 3) {                                // a big 6 that throws little 7s
+            number_boss(a, y, 1.45f, 6);
+        } else if (e->kind == 4) {                                // a big 7 that throws little 6s
+            number_boss(a, y, 1.45f, 7);
         } else if (shooter) {                                     // ladle minion
             Q(a - 0.35f, y, a + 0.35f, y + 0.5f + wob, 0.1f, 150, 80, 170);
             Q(a - 0.08f, y + 0.5f, a + 0.08f, y + 1.0f, 0.1f, 190, 190, 200);
@@ -222,7 +399,24 @@ static void plat_draw(int attract)
     for (int i = 0; i < 14; i++) if (bl[i].life > 0) {
         float a = bl[i].x - pcam;
         if (bl[i].mine) Q(a - 0.15f, bl[i].y - 0.08f, a + 0.15f, bl[i].y + 0.08f, 0.15f, 226, 188, 126);
+        else if (bl[i].num) seg_digit(a - 0.11f, bl[i].y - 0.15f, 0.22f, bl[i].num, 255, 244, 150);   // a little 7 or 6
         else Q(a - 0.15f, bl[i].y - 0.15f, a + 0.15f, bl[i].y + 0.15f, 0.15f, 255, 120, 40);
+    }
+    if (pcage) cage_draw(pcagex - pcam, pcagey, pcage == 2);
+    if (pkey) key_draw(LW - 9.0f - pcam, 2);
+    if (ppunch > 0) {                                          // the ground punch shakes the floor
+        float a = boss_ptr() ? boss_ptr()->x - pcam : LW - 8 - pcam;
+        Q(a - 2.2f, 1.94f, a - 1.4f, 2.00f, 0.18f, 250, 230, 160); Q(a + 1.4f, 1.94f, a + 2.2f, 2.00f, 0.18f, 250, 230, 160);
+        Q(a - 1.6f, 1.90f, a - 1.2f, 1.94f, 0.17f, 250, 210, 120); Q(a + 1.2f, 1.90f, a + 1.6f, 1.94f, 0.17f, 250, 210, 120);
+    }
+    if (pbeat == BEAT_MONEY) {                                 // the money spread over a beaten Triple T
+        float a = LW - 8 - pcam;
+        for (int i = 0; i < 12; i++) {
+            float ph = pbeat_t * 0.03f + i * 1.7f;
+            float nx = a + sinf(ph) * (0.9f + i * 0.16f);
+            float ny = 2.4f + cosf(ph * 1.3f) * 0.8f + (i % 3) * 0.55f;
+            Q(nx - 0.17f, ny, nx + 0.17f, ny + 0.10f, 0.20f, 96, 196, 116);
+        }
     }
     if (!attract && (!pif || (frame & 2))) {
         float a = ppx - pcam, y = ppy, f = pface, step = pground && fabsf(pvx) > 0.02f ? sinf(frame * 0.5f) * 0.08f : 0;
@@ -289,6 +483,20 @@ static void plat_hud(void)
     printf("\x1b[1;1HLIVES ");
     for (int i = 0; i < 3; i++) printf("%c", i < php ? '#' : '.');
     printf("  STAGE %d ", plevel + 1);
+    if (shooter) {
+        En *b = boss_ptr();
+        if (b && b->alive && !pbeat) {
+            if (b->kind == 2 && plevel + 1 == 16) printf(" JOHN PORK ACT %d/3  HP %d ", b->act, b->hp);
+            else if (b->kind == 2) printf(" JOHN PORK  HP %d ", b->hp);
+            else if (b->kind == 3) printf(" BOSS 6  HP %d ", b->hp);
+            else if (b->kind == 4) printf(" BOSS 7  HP %d ", b->hp);
+            else printf(" BARONE BRODO  HP %d ", b->hp);
+        }
+    }
+    if (pmsg_t) {
+        printf("\x1b[5;2H%-30s", pmsg);
+        printf("\x1b[6;2H%-30s", pmsg2);
+    }
 }
 
 // ================================================================ Pillman
@@ -1285,6 +1493,6 @@ const Arcade ARC[8] = {
     { "LAST DAYDREAM", "WALK THE NIGHT FOREST. WAKE AT THE SHRINE.", "D-PAD WALK  A CHOOSE", dream_init, dream_cont, dream_tick, dream_draw, dream_score, dream_hud },
     { "CRUISIN' THE PLANET", "EIGHT CARS. THREE STAGES. BEAT THE CLOCK.", "D-PAD STEER  A GAS  B BRAKE  L DRIFT", cruise_init, cruise_cont, cruise_tick, cruise_draw, cruise_score, cruise_hud },
     { "DIRT ROAD BRAWLER", "SETTLE IT ON THE DIRT ROAD.", "A PUNCH  B KICK  L/DOWN BLOCK", brawl_init, brawl_cont, brawl_tick, brawl_draw, brawl_score, brawl_hud },
-    { "TRIPLE T'S CARVED QUEST", "SAVE PIROUETTA FROM BARONE BRODO!", "D-PAD MOVE  A JUMP  B CHISEL", cann_init, plat_cont, plat_tick, plat_draw, plat_score, plat_hud },
+    { "TRIPLE T'S CARVED QUEST", "SAVE BALLERINA CAPPUCCINA!", "D-PAD MOVE  A JUMP  B CHISEL", cann_init, plat_cont, plat_tick, plat_draw, plat_score, plat_hud },
     { "AIR HOCKEY", "FIRST TO SEVEN.", "TOUCH OR D-PAD: YOUR MALLET", hockey_init, hockey_cont, hockey_tick, hockey_draw, hockey_score, hockey_hud },
 };

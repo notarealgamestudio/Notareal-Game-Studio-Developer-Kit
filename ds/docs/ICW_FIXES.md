@@ -655,3 +655,42 @@ ROM `icw_wrestling.nds` 1,886,596 B, md5 `7a66eefc`, header entry `0x02000800`; 
 artifact and all five zips carry the same md5. `test_fixes` 25/25, `test_rom_markers` 34/34, `test_build_stamp` 14/14.
 NOT PLAYED: no DS emulator here, so the moves, the letters, the grind, the air tricks, the cars and the new hair were not
 seen on a screen.
+
+## 25. Triple T's Carved Quest: Ballerina Cappuccina, John Pork, the number bosses and the ending (2026-12-10)
+
+Owner: "the princess we will rename ballerina cappuccina she will be locked in a cage on levels 4,8,12,16, when you beat
+the boss on those levels he grabs her cage and pulls it away, then the screen says he took her to another castle ... on
+those levels the boss will instead be john pork ... on level 16 he will be 3 times harder to kill and his fight will be
+divided in 3 acts ... on level six the boss will be a big number 6 that throws little number 7s, on level 7 the boss will
+be a big number 7 that throws little number 6s ... if he kills you he does money spread animation".
+
+**Who is where.** `boss_kind(n)` reads the stage number: 4, 8, 12 and 16 give John Pork, 6 gives the big 6, 7 gives the
+big 7, and every other stage keeps Barone Brodo. `stage_has_cage(n)` puts Ballerina Cappuccina's cage at `LW - 13` on the
+same four stages; the cage is a box of bars with a brass lock and her cappuccino-cup ballerina inside it (the same art
+that waits at the end of a Viper Bros level, now one function, `ballerina_at`).
+
+**The four John Pork stages.** In `plat_tick` a John Pork boss that runs out of health does not die: he keeps 1 HP and
+`pbeat = BEAT_TAKE` starts. `plat_beat` walks him and the cage off screen for 90 frames, then prints JOHN PORK TOOK HER /
+TO ANOTHER CASTLE for 170 frames and starts the next stage. He shoots like every other boss (a bullet at the player every
+60 frames) and never walks, so he guards the cage.
+
+**The last stage (16).** His health is 70 an act, so 210 hits in all (three times a normal stage 16 boss). When an act
+runs out he takes no more damage (`wait`), punches the ground (`ppunch`, drawn as two shockwaves at his feet) and three
+regular men fall from `y = 10.5` at three marks around him. The next act stays shut until every one of them is dead, by
+chisel shot or by stomp. After act 3 he vanishes, `pkey` draws a key where he stood, Triple T walks to the key and then to
+the cage, the bars open (`pcage = 2`, an open cage with her still inside), and TRIPLE T AND BALLERINA CAPPUCCINA / LIVED
+HAPPILY EVER AFTER shows for 420 frames before the game over screen.
+
+**The number bosses.** `seg_digit` draws a seven-segment digit from quads, so the big 6 and big 7 need no art: the boss is
+one digit at 1.45 scale, and each shot it throws is the other digit at 0.22 scale (`Bl.num`). The big 6 throws 7s, the big
+7 throws 6s.
+
+**The money spread.** If a John Pork shot takes the last life, `pbeat = BEAT_MONEY` holds the game for 150 frames: he fans
+a fistful of cash (a green fan in his hands, and twelve notes drifting round him) before the game over screen.
+
+**Not found.** The owner said the John Pork images and animations were put in GitHub. No file with that name is on `main`
+(latest commit `7efd18a`) or on this branch, so all of the new art above is drawn from blocks for now. Send the images and
+the art can take over.
+
+ROM `icw_wrestling.nds` 1,892,740 B, md5 `f2a61d04`; the ROM holds BALLERINA CAPPUCCINA, JOHN PORK, TO ANOTHER CASTLE
+and LIVED HAPPILY EVER AFTER, and no PIROUETTA string. NOT PLAYED: no DS emulator here (no libGL, no py-desmume).

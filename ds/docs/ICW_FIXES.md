@@ -129,3 +129,32 @@ real racing feel. The handling now comes from the Getaway car table in `ds/kit/n
 Built with BlocksDS: `icw.nds` 1,846,660 bytes, links clean. Shipped in the release pack, the quick download and
 `ds/artifacts/icw_wrestling/`. Not run: there is no DS emulator on this machine, and the ROM still comes from the older
 tree in the pack rather than the owner's own ICW tree.
+
+## 10. Female bodies (2026-12-09)
+
+Owner: the women look like male bodies too much; they need bigger feminine curves, bigger chests, smaller waists and
+wider hips.
+
+`wrestler.c` builds every body from the same lathe rings, and the "female" rings were a slightly smaller copy of the
+male ones: hip half-width 0.176 m against the male 0.164 m, a straight waist and no chest. So a woman read as a narrower
+man.
+
+What changed in `wrestler.c` (both the engine copy and `ds/icw_source/wrestler.c`):
+
+* **Pelvis:** waist ring 0.112 m wide (male 0.150), hips 0.200 m (male 0.164), seat 0.022 m further back.
+* **Torso:** waist 0.100 m, chest line 0.146 m, upper chest 0.138 m, neck 0.058 m.
+* **Bust:** a new `bust()` helper draws one forward half-ellipsoid per breast (0.152 m across, 0.092 m forward, at
+  chest height) in the colour of the top. It shows in a T-shirt, a singlet and from the side. It is skipped under
+  overalls, whose bib box would cover it.
+* **Legs:** thigh top ring 0.104 m and the legs 0.108 m apart, so the hip flare runs into the thighs.
+
+Cost: about 100 extra triangles for a near character and 24 for a far one. The male body, arms, hands and heads are
+untouched, and the build slider still makes a heavy or a lean woman.
+
+Checked in DeSmuME with the headless harness (`tools/dsrun.py`): the engine's create-a-wrestler preview shows the new
+body next to the old one (`shots/icw_female_figure_before_after.png`, left old, right new), and the ICW game boots to
+CREATE and shows the same body (`shots/icw_female_icw_game.png`). `test_wrestle_ds.js` and `test_wrestling.js` pass.
+
+Built with BlocksDS: `nr_wrestling.nds` 1,478,524 bytes and `icw.nds` 1,858,948 bytes, links clean. Both booted in
+DeSmuME. Not checked: the handheld, the body at normal match camera distance, and frame rate (this machine reports
+emulator speed, not DS fps).

@@ -34,6 +34,29 @@ static void lathe(const Ring *r, int n, u16 col, float k)
     END();
 }
 
+// One rounded chest: a forward half-ellipsoid sitting on the torso, so a female figure reads as a woman in
+// silhouette and in profile, not as a narrower man. cx and y are the centre of the base on the chest;
+// rx, ry are its half-width and half-height; rz is how far it reaches forward.
+static void bust(float cx, float y, float z, float rx, float ry, float rz, u16 col, float k)
+{
+    const int SEG = LOD ? 6 : 9, RING = LOD ? 2 : 4;
+    mat_col(col);
+    BEGIN(GL_QUADS);
+    for (int r = 0; r < RING; r++) {
+        float t0 = (r / (float)RING) * 1.5708f, t1 = ((r + 1) / (float)RING) * 1.5708f;
+        float c0 = cosf(t0), s0 = sinf(t0), c1 = cosf(t1), s1 = sinf(t1);
+        for (int s = 0; s < SEG; s++) {
+            float a0 = s * 6.2832f / SEG, a1 = (s + 1) * 6.2832f / SEG;
+            float sa0 = sinf(a0), ca0 = cosf(a0), sa1 = sinf(a1), ca1 = cosf(a1);
+            N(ca0 * c0, sa0 * c0, s0); V((cx + ca0 * rx * c0) * XS * k, y + sa0 * ry * c0, (z + s0 * rz) * ZS * k);
+            N(ca1 * c0, sa1 * c0, s0); V((cx + ca1 * rx * c0) * XS * k, y + sa1 * ry * c0, (z + s0 * rz) * ZS * k);
+            N(ca1 * c1, sa1 * c1, s1); V((cx + ca1 * rx * c1) * XS * k, y + sa1 * ry * c1, (z + s1 * rz) * ZS * k);
+            N(ca0 * c1, sa0 * c1, s1); V((cx + ca0 * rx * c1) * XS * k, y + sa0 * ry * c1, (z + s1 * rz) * ZS * k);
+        }
+    }
+    END();
+}
+
 static void lbox(float x0, float y0, float z0, float x1, float y1, float z1, u16 col)
 {
     x0 *= XS; x1 *= XS;
@@ -126,13 +149,13 @@ static void build_parts(Look *lk, const u32 **dl)
 
     rec_begin();
     { static const Ring M[3] = { { 0.08f, 0.150f, 0.105f, 0 }, { -0.03f, 0.164f, 0.116f, -0.004f }, { -0.15f, 0.110f, 0.098f, 0 } };
-      static const Ring F[3] = { { 0.08f, 0.122f, 0.094f, 0 }, { -0.04f, 0.176f, 0.124f, -0.012f }, { -0.15f, 0.118f, 0.104f, -0.004f } };
+      static const Ring F[3] = { { 0.08f, 0.112f, 0.092f, 0 }, { -0.04f, 0.200f, 0.138f, -0.022f }, { -0.15f, 0.132f, 0.112f, -0.006f } };
       lathe(f ? F : M, 3, lk->pants, 1); }
     dl[DL_PELVIS] = rec_end();
 
     rec_begin();
     { static const Ring M[3] = { { 0.03f, 0.088f, 0.094f, 0 }, { -0.16f, 0.086f, 0.092f, 0.004f }, { -0.44f, 0.060f, 0.064f, 0 } };
-      static const Ring F[3] = { { 0.03f, 0.094f, 0.100f, -0.004f }, { -0.15f, 0.086f, 0.094f, 0 }, { -0.44f, 0.054f, 0.058f, 0 } };
+      static const Ring F[3] = { { 0.03f, 0.104f, 0.108f, -0.004f }, { -0.15f, 0.092f, 0.096f, 0 }, { -0.44f, 0.056f, 0.060f, 0 } };
       lathe(f ? F : M, 3, lk->pants, lk_l / XS); }
     dl[DL_THIGH] = rec_end();
 
@@ -147,8 +170,8 @@ static void build_parts(Look *lk, const u32 **dl)
     rec_begin();
     { static const Ring M[6] = { { 0, 0.150f, 0.105f, 0 }, { 0.14f, 0.150f, 0.106f, 0.004f }, { 0.30f, 0.174f, 0.118f, 0.008f },
                                  { 0.44f, 0.196f, 0.126f, 0.010f }, { 0.52f, 0.186f, 0.108f, 0 }, { 0.565f, 0.070f, 0.060f, 0 } };
-      static const Ring F[6] = { { 0, 0.124f, 0.094f, 0 }, { 0.12f, 0.108f, 0.086f, 0 }, { 0.27f, 0.134f, 0.100f, 0.010f },
-                                 { 0.40f, 0.148f, 0.122f, 0.034f }, { 0.50f, 0.150f, 0.098f, 0.004f }, { 0.565f, 0.060f, 0.054f, 0 } };
+      static const Ring F[6] = { { 0, 0.116f, 0.092f, 0 }, { 0.12f, 0.100f, 0.082f, 0.002f }, { 0.27f, 0.130f, 0.102f, 0.012f },
+                                 { 0.40f, 0.146f, 0.120f, 0.030f }, { 0.50f, 0.138f, 0.098f, 0.008f }, { 0.565f, 0.058f, 0.052f, 0 } };
       static const Ring NK[2] = { { 0.54f, 0.056f, 0.052f, 0.004f }, { 0.64f, 0.050f, 0.048f, 0.006f } };
       static const Ring NF[2] = { { 0.54f, 0.046f, 0.044f, 0.004f }, { 0.64f, 0.042f, 0.042f, 0.006f } };
       const Ring *t = f ? F : M;
@@ -156,6 +179,10 @@ static void build_parts(Look *lk, const u32 **dl)
       lathe(t, 3, belly, 1);
       if (lk->stripes) { lathe(t + 2, 2, lk->accent, 1); lathe(t + 3, 3, lk->top, 1); }
       else lathe(t + 2, 4, lk->top, 1);
+      if (f && !lk->overalls) {                                // the bust itself, in the colour of the top
+          bust(-0.060f, 0.375f, 0.082f, 0.076f, 0.080f, 0.092f, lk->top, 1);
+          bust(0.060f, 0.375f, 0.082f, 0.076f, 0.080f, 0.092f, lk->top, 1);
+      }
       if (lk->vest) {                                           // open work vest with a name tag
           static const Ring VS[4] = { { 0.02f, 0.160f, 0.112f, -0.004f }, { 0.30f, 0.184f, 0.126f, 0.002f }, { 0.44f, 0.204f, 0.132f, 0.004f }, { 0.53f, 0.19f, 0.112f, -0.004f } };
           float xs = XS; lathe(VS, 4, lk->accent, 1); XS = xs;
@@ -217,7 +244,7 @@ static void arm(const Look *lk, const u32 *const *dl, int side, const Pose *p)
 
 static void leg(const Look *lk, const u32 *const *dl, int side, const Pose *p)
 {
-    float sx = (side ? -1 : 1) * (lk->fem ? 0.090f : 0.092f);
+    float sx = (side ? -1 : 1) * (lk->fem ? 0.108f : 0.092f);
     glPushMatrix();
     tr(sx * lk->build, -0.08f, 0);
     glRotateZ(side ? -p->hroll[side] : p->hroll[side]);

@@ -1,3 +1,28 @@
+## 2026-12-09 (late, 9) — Freebuff — ICW: the women get a woman's figure
+Owner: the women in ICW look like male bodies too much; they need bigger feminine curves, bigger chests, smaller waists
+and wider hips.
+What it was: every wrestler body came from the same lathe rings. The female rings were a slightly smaller copy of the
+male ones (hip half-width 0.176 m against a 0.164 m male), so a woman read as a narrower man: straight waist, no bust,
+nearly the same hips.
+`ds/engine/wrestling/source/wrestler.c` (and the ICW game's copy in `ds/icw_source/wrestler.c`):
+- pelvis: waist ring 0.112 m wide, hips 0.200 m, seat pushed back 0.022 m (male: 0.150 / 0.164);
+- torso: waist ring 0.100 m (was 0.108 with a 0.124 m chest base), chest line 0.146 m, upper chest 0.138 m;
+- a new `bust()` helper draws one forward half-ellipsoid per breast (0.152 m across, 0.092 m forward) in the top's
+own colour, so the chest shows in a T-shirt, a singlet and from the side; it is skipped under overalls, whose bib
+would cover it;
+- thighs are wider (0.104 m top ring) and the legs sit further apart (0.108 m), so the hip flare runs into the thighs.
+Cost: about 100 extra triangles per near-distance character and 24 per far one. Only the female body changes; the male
+rings, arms and heads are untouched.
+Checked: the wrestling engine ROM and the ICW game ROM both build with BlocksDS (engine 1,478,524 B; ICW 1,858,948 B).
+`test_wrestle_ds.js` and `test_wrestling.js` pass (545 checks). In DeSmuME (headless, tools/dsrun.py) the create-a-
+wrestler preview shows the female chest, the pinched waist and the wider hips next to the old body
+(shots/icw_female_figure_before_after.png, left old, right new), and the ICW game itself boots to CREATE and shows the
+same female body (shots/icw_female_icw_game.png).
+Shipped: `ds/artifacts/icw_wrestling/icw_wrestling.nds`, `releases/NOTAREAL_ROMS.zip` (ROM and `wrestler.c` source),
+and both 2026-12-09 download zips.
+Not verified: the handheld (RG DS Plus / DraStic) and how the body looks in the middle of a match at normal camera
+distance; and no frame-rate measurement was possible on this machine.
+
 ## 2026-12-09 (late, 8) — Freebuff — Get Away Drivers: a middle ground between sharp and fast
 Owner: last time we traded graphics for fps on Getaway Driver, and now it does not look the best visually; find a middle
 ground between the start and now.

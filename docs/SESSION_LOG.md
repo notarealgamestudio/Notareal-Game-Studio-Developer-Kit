@@ -1,3 +1,27 @@
+## 2026-12-09 (late, 12) — Freebuff — Jabroni Hawk and Tony Soprano: ollie onto the coping and grind it
+Owner: in Jabroni Hawk and Tony Soprano he wants to ollie onto a vert ramp's ledge and grind it, not be knocked back
+away from it.
+Both games already had coping grinds, lip tricks and vert airs, but the frame the board reached the lip in the air was
+where it went wrong: ICW's `house.c` set `nz = sz` and reversed `yaw` and `spin` (a knock back down the ramp, so the
+board never touched the pipe), and neither game caught the pipe from an ollie.
+- `ds/icw_source/house.c` and `ds/engine/skate3d/source/skate3d.c`: new `cope_catch()` beside `try_grind()`. In the air
+  near a coping line and near its height the board locks on: X catches the pipe from 0.6 m off and 0.9 m above or below
+  it; with no X only the board touching it within 0.2 m, coming down and not in a vert air. X is a 50-50, X + DOWN a
+  5-0 (X + UP an axle stall in Tony Soprano).
+- ICW: above the pipe an ollie now crosses the lip and lands on the deck; under it the plywood just stops you, with no
+  yaw flip. Rolling off the deck into the ramp is a drop-in now, not a flip-round launch. Tony Soprano: the deck is a
+  drop-in too; the below-lip wall bounce stays.
+Checked in DeSmuME, reading the game state each frame from a probe added to test copies only:
+- ICW (`-DSKATE_TEST`): ride up + X -> grind on the coping (z -14.00, sy 2.25, points climbing), shot shows the HUD
+  50-50 and the balance meter (`shots/icw_coping_grind.png`); no X -> a normal vert air; deck in -> a drop-in down the
+  wall with no bounce.
+- Tony Soprano (`-DSK_QUICK -DSK_DBG`, `ds/tools/skatebot.py`): ride up + X -> grind coping 5; ollie off the transition
+  + X -> grind 5 (`shots/tony_coping_grind.png`, HUD 110 x 2 OLLIE + 50-50); deck in + X -> grind coping 6; no X -> a
+  normal air.
+Rebuilt and shipped: ICW 1,862,020 B, Tony Soprano 559,484 B (verify ok, boots to its title); both in
+`releases/NOTAREAL_ROMS.zip` and the 2026-12-09 download zips.
+Not verified: the handheld, and the N64 Tony Soprano (its own `skate64.c`, untouched).
+
 ## 2026-12-09 (late, 11) — Freebuff — ICW: Last Dream becomes LAST DAYDREAM, a top-down RPG
 Owner: Last Dream was supposed to be Last Daydream, and it got cut down to a simple RPG battle mode; it was supposed to
 be a 2D top-down RPG with battles in the game.

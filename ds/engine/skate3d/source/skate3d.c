@@ -1503,6 +1503,33 @@ static int try_grind(u32 kh, int dirx)                    // snap to the nearest
     return 0;
 }
 
+/* Ollie onto the coping and grind it. X catches the pipe from a little way off; with no X only the board touching
+ * it, coming down, locks on. A vert air is left alone, so the ramp still throws you out and back. */
+static int cope_catch(u32 kh)
+{
+    int wantx = (kh & KEY_X) != 0;
+    for (int i = 0; i < NRAIL; i++) {
+        const Rail *r = &RAILS[i];
+        if (r->kind != 2) continue;
+        float rx = r->x1 - r->x0, rz = r->z1 - r->z0, len = sqrtf(rx * rx + rz * rz);
+        float t = ((sx - r->x0) * rx + (sz - r->z0) * rz) / (len * len);
+        if (t < 0 || t > 1) continue;
+        float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz, d2 = px * px + pz * pz;
+        if (wantx) { if (d2 > 0.6f) continue; }
+        else if (!(vy <= 0.01f && d2 < 0.05f && !vert)) continue;   /* board on the pipe and coming down */
+        if (sy < r->h - (wantx ? 0.9f : 0.35f) || sy > r->h + 0.9f) continue;
+        grind = i; gpos = t * len; gbal = 0; gvel = 0; grab = 0; air = 0; vert = 0; manual = 0; vy = 0;
+        gdir = (sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) >= 0 ? 1 : -1;
+        yaw = atan2f(rx * gdir, rz * gdir) * DEG; yawvis = yaw;
+        gtype = (kh & KEY_UP) ? 10 : (kh & KEY_DOWN) ? 2 : 0;       /* X: 50-50, X + UP: axle stall on the lip, X + DOWN: 5-0 */
+        if (gtype >= 10) { stall_t = 0; hp_done = 0; }
+        bank_t = 0; land_win = 0; board_reset(); special_on = 0;
+        add_trick(GRIND_N[gtype], GRIND_P[gtype]);
+        return 1;
+    }
+    return 0;
+}
+
 static void land(void)
 {
     wr_t = 0;
@@ -1772,6 +1799,7 @@ static int skate_game(void)
                 if (grab) { grab_t++; if (kh & K_GRAB) combo_pts += 3; else grab = 0; }
                 if (special_on) special_on--;
                 if (kd & KEY_X) try_grind(kh, dirx);
+                if (grind < 0) cope_catch(kh);
                 float gx, gz; float gy = surf(sx, sz, &gx, &gz);
                 { int g = in_gap(sx, sz); if (g) gap_in = g - 1; }
                 if (grind < 0 && sy <= gy && vy < 0) { sy = gy; land(); }
@@ -1803,11 +1831,13 @@ static int skate_game(void)
                 if (PK->qh > 0) {   // the lip: roll up and over it to launch, roll along the deck behind it, or drop back in
                     float az = fabsf(nz), sg = nz < 0 ? -1.0f : 1.0f;
                     if (az >= AZ - 1.3f) { nz = sg * (AZ - 1.3f); if (!air) spd *= 0.9f; }   /* the deck edge slows you a little, it used to stop you dead */
-                    if (!air && fabsf(sz) < AZ - 2.2f && az >= AZ - 2.2f && spd > 0.05f) {   /* with a run-up you launch off the lip; at walking pace you just roll onto the deck */
+                    if (!air && fabsf(sz) >= AZ - 2.2f && az < AZ - 2.2f && spd > 0.05f) {   /* off the deck and into the ramp: drop in down the wall */
+                        air = 1; air_t = 0; vert = 1; vturn_done = 1; sy = PK->qh; vy = 0; spin = 0; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; nz = sg * (AZ - 2.25f); vz_air = -sg * 0.02f; board_reset();
+                    } else if (!air && fabsf(sz) < AZ - 2.2f && az >= AZ - 2.2f && spd > 0.05f) {   /* with a run-up you launch off the lip; at walking pace you just roll onto the deck */
                         air = 1; air_t = 0; vert = 1; vturn_done = 0; sy = PK->qh; spin = 0; yawvis = yaw; nz = sg * (AZ - 2.22f); board_reset();
                         vy = 0.07f + spd * 1.35f; if (vy > 0.28f) vy = 0.28f;   /* the height you reach follows the speed you carry up the ramp (Tony Hawk): pump for a bigger air */
                         vz_air = sg * (0.012f + spd * 0.1f);
-                        if (kh & KEY_X) try_grind(kh, dirx);                         // hold X at the lip: grind the coping instead of flying off it
+                        if (kh & KEY_X) cope_catch(kh);                              // hold X at the lip: grind the coping instead of flying off it
                     } else if (air && !vert && az >= AZ - 2.2f && sy < PK->qh - 0.2f) { nz = sg * (AZ - 2.25f); yaw = 180 - yaw; spin = -spin; spd *= 0.7f; }   // flew into the wall below the lip
                 }
                 sx = nx; sz = nz;

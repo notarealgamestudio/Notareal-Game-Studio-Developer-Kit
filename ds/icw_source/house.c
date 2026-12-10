@@ -492,6 +492,33 @@ static int try_grind(u32 kh, int dirx)                    // snap to the nearest
     return 0;
 }
 
+/* Ollie onto the coping and grind it. Without this the air check at the lip threw the skater back down the ramp,
+ * so a hop at the top of the transition was a knock back and never a grind. X catches the coping from a little way
+ * off; with no X only the board touching the pipe, coming down, locks on. */
+static int cope_catch(u32 kh)
+{
+    int wantx = (kh & KEY_X) != 0;
+    for (int i = 0; i < NRAIL; i++) {
+        const Rail *r = &RAILS[i];
+        if (r->kind != 2) continue;
+        float rx = r->x1 - r->x0, rz = r->z1 - r->z0, len = sqrtf(rx * rx + rz * rz);
+        float t = ((sx - r->x0) * rx + (sz - r->z0) * rz) / (len * len);
+        if (t < 0 || t > 1) continue;
+        float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz, d2 = px * px + pz * pz;
+        if (wantx) { if (d2 > 0.6f) continue; }
+        else if (!(vy <= 0.01f && d2 < 0.05f && !vert)) continue;   /* board on the pipe and coming down */
+        if (sy < r->h - (wantx ? 0.9f : 0.35f) || sy > r->h + 0.9f) continue;
+        grind = i; gpos = t * len; gbal = 0; gvel = 0; grab = 0; air = 0; vert = 0; manual = 0; vy = 0;
+        gdir = (sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) >= 0 ? 1 : -1;
+        yaw = atan2f(rx * gdir, rz * gdir) * DEG; yawvis = yaw;
+        gtype = (kh & KEY_DOWN) ? 2 : 0;                            /* X: 50-50, X + DOWN: 5-0 */
+        board_reset(); special_on = 0;
+        add_trick(GRIND_N[gtype], GRIND_P[gtype]);
+        return 1;
+    }
+    return 0;
+}
+
 static void land(void)
 {
     int ah = air_t; air = 0; vert = 0; vy = 0; grab = 0; air_t = 0; sfx(SFX_LAND);
@@ -640,6 +667,7 @@ static void skate_run(const Look *who)
                 if (grab) { grab_t++; if (kh & KEY_Y) combo_pts += 3; else grab = 0; }
                 if (special_on) special_on--;
                 if (kd & KEY_X) try_grind(kh, dirx);
+                if (grind < 0) cope_catch(kh);
                 float gx, gz; float gy = surf(sx, sz, &gx, &gz);
                 if (grind < 0 && sy <= gy && vy < 0) { sy = gy; land(); }
             }
@@ -660,10 +688,14 @@ static void skate_run(const Look *who)
                     nx = nx < 0 ? -PARK_X : PARK_X;
                     if (!air) { yaw = -yaw; spin = -spin; spd *= 0.6f; yawvis = yaw; }
                 }
-                if (fabsf(nz) >= 14.0f) {                                           // over the coping: ride the lip or drop in
-                    if (air) { nz = sz; yaw = 180 - yaw; spin = -spin; }
-                    else if (spd > 0.05f) { air = 1; air_t = 0; vert = 1; vy = 0.06f + spd * 1.3f; if (vy > 0.26f) vy = 0.26f; spin = 0; sy = 2.2f; yaw = 180 - yaw; yawvis = yaw; nz = nz > 0 ? 13.9f : -13.9f; spd *= 0.95f; board_reset(); }
-                    else { nz = nz > 0 ? 13.9f : -13.9f; spd = 0; }             /* no run-up: roll over the lip onto the deck */
+                if (fabsf(nz) >= 14.0f) {                                           // the coping: ride the lip, ollie over it, or drop in off the deck
+                    int sg = nz > 0 ? 1 : -1;
+                    if (air) { if (sy <= 2.28f) { nz = sz; if (vy > 0) vy *= 0.5f; } }   /* under the lip the plywood stops you; above it an ollie crosses the coping */
+                    else if (sy > 2.15f && spd > 0.05f) {                        /* on the deck, rolling in: drop down the transition, no launch */
+                        air = 1; air_t = 0; vert = 1; vy = 0; spin = 0; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; nz = sg * 13.95f; board_reset();
+                    }
+                    else if (spd > 0.05f) { air = 1; air_t = 0; vert = 1; vy = 0.06f + spd * 1.3f; if (vy > 0.26f) vy = 0.26f; spin = 0; sy = 2.2f; yaw = 180 - yaw; yawvis = yaw; nz = sg * 13.9f; spd *= 0.95f; board_reset(); if (kh & KEY_X) cope_catch(kh); }
+                    else { nz = sg * 13.9f; spd = 0; }                          /* no run-up: roll over the lip onto the deck */
                 }
                 sx = nx; sz = nz;
                 if (vert && !air) vert = 0;

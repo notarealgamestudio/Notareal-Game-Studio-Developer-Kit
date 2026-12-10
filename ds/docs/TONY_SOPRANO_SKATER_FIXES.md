@@ -438,3 +438,26 @@ there is no DS emulator here.
 **Update:** the separate SAVE TEST ROM is gone. The cause of the freeze was found (the DLDI driver was handed to the kit's
 ARM7) and the normal ROM now saves on its own, on the cart's save chip first and through FAT in ARM9 mode only as a
 fallback: see the 2026-12-09 section at the top.
+
+## Ollie onto the coping and grind it (2026-12-09)
+
+Owner: "i want to be able to ollie onto a vert ramps ledge and grind it instead of being knocked back away from it".
+The vert ramp threw the skater off the coping instead of letting the board catch the pipe.
+
+`skate3d.c`:
+* `cope_catch()` (new, next to `try_grind`): in the air near a coping line and near its height, the board locks on and
+  grinds. X catches the pipe from about 0.6 m away and 0.9 m above or below it; with no X only the board touching the
+  pipe within 0.2 m, coming down and not in a vert air, locks on. X alone is a 50-50, X + UP an axle stall, X + DOWN a
+  5-0.
+* It is called in the air each frame, and at the lip launch in place of the old `try_grind`, so holding X as you come
+  off the wall grinds the coping.
+* Off the deck and into the ramp is now a drop-in, not a launch: rolling in over the lip sets the skater falling down
+  the wall with `vturn_done` set, instead of `vz_air` carrying the board out over the deck and back.
+
+Checked with `ds/tools/skatebot.py` on a `-DSK_QUICK -DSK_DBG` build (state read from `dbg_v`), Quarry Plaza:
+* ride up the -z transition at speed with X held: `grind 5` on the coping, `sz -14.00`, `sy 2.25`, combo 384;
+* without X the same run launches and comes back (`grind -1`) - the ramp still works as a ramp;
+* ollie off the transition with X: `grind 5`, combo 130;
+* off the deck (+z, rolling in) with X: `grind 6`, combo 268.
+The shipped ROM is rebuilt clean (no debug defines): `glorified_crew.nds` 559,484 B, verify ok, boots to its title.
+Not checked: the handheld, and the N64 build (its own `skate64.c` still has the older moveset).

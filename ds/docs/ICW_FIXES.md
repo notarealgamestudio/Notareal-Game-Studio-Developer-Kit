@@ -202,3 +202,25 @@ Checked in DeSmuME with a test build that boots into the cabinet: map with hero 
 (`shots/icw_last_daydream_map.png`), encounter into battle and win back to the map
 (`shots/icw_last_daydream_battle.png`), wake-up screen forced and seen. ROM rebuilt (1,860,996 B) and boots to its
 menu. Not checked: the handheld, the arcade room through the shipped ROM's menus, and a full three-win run.
+
+## 13. Jabroni Hawk: ollie onto the coping and grind it (2026-12-09)
+
+Owner: "i want to be able to ollie onto a vert ramps ledge and grind it instead of being knocked back away from it".
+
+`house.c` used to throw the skater back down the ramp at the lip: in the air, `fabsf(nz) >= 14` set `nz = sz` and
+reversed `yaw` and `spin`. The board never reached the pipe.
+
+* `cope_catch()` (new, next to `try_grind`): in the air near a coping line and near its height, the board locks on.
+  X catches the pipe from about 0.6 m away and 0.9 m above or below it; with no X only the board touching it within
+  0.2 m, coming down and not in a vert air, locks on. X is a 50-50, X + DOWN a 5-0. Called every air frame.
+* At the coping line: above the pipe (sy > 2.28) an ollie now crosses it and lands on the deck; under it the plywood
+  still stops you, but with no yaw flip, so there is no knock back.
+* Off the deck and into the ramp (`sy > 2.15`, rolling) is now a drop-in: the skater falls down the transition with
+  `vert` set, instead of being flipped round and launched back.
+* The lip launch still works the same, and now calls `cope_catch` if X is held.
+
+Checked in DeSmuME with a `-DSKATE_TEST` build (state read from a `dbg_v` probe added to the test copy only):
+ride up the transition with X -> `grind 5` on the coping at z -14.00, sy 2.25, points climbing (shot:
+`shots/icw_coping_grind.png`, HUD shows 50-50 and the balance meter); ride up with no X -> a normal vert air; from the
+deck, rolling in with no X -> a drop-in down the wall (z 15 -> 12, sy 2.2 -> 1.6) and no bounce. Not checked: the
+handheld, and the game through Joe's console in the shipped ROM.

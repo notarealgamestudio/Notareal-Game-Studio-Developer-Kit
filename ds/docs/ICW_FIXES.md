@@ -224,3 +224,34 @@ ride up the transition with X -> `grind 5` on the coping at z -14.00, sy 2.25, p
 `shots/icw_coping_grind.png`, HUD shows 50-50 and the balance meter); ride up with no X -> a normal vert air; from the
 deck, rolling in with no X -> a drop-in down the wall (z 15 -> 12, sy 2.2 -> 1.6) and no bounce. Not checked: the
 handheld, and the game through Joe's console in the shipped ROM.
+
+## 14. Jabroni Hawk: a vert air comes back down the same wall (2026-12-09)
+
+Checked the vert ramps in both skating games after the coping fix. Jabroni Hawk's vert air was the worst fault: off the
+lip the skater flew straight across the park and landed on the flat about 4.5 m inside the ramp (measured: launch at
+z 13.94, land at z 9.44), instead of coming back down the transition. Tony Soprano already did this right (its
+`vz_air` drift pulls the air back; measured landing on the wall at z -13.56).
+
+`house.c`, ported from `skate3d.c`:
+* `vz_air` carries the vert air out over the coping and back: on the ground state's launch it is set to
+  `sign * (0.012 + spd * 0.10)` and each frame it steps by 0.0009 towards the ramp.
+* At the apex (`vy <= 0`) the skater turns round (`yaw = 180 - yaw + 2 * spin`), `spd` is floored at 0.07 and `vz_air`
+  is set to a firm 0.045 back over the pipe, so even a big air comes down on the wall and not on the deck.
+* The air's travel is the drift plus a small 0.22 x `spd` along the heading, as in Tony Soprano.
+* Landing from a vert air pays the air time back as speed (`spd += air_t * 0.0014`, capped at 0.20), so a big air comes
+  back with the speed it earned and the next wall can be pumped.
+* The launch no longer flips `yaw`: the flip happens at the apex, with `yawvis` eased 20 % a frame, so the turn reads as
+  a turn and not a snap.
+* The coping crossing lets an inward-moving air through, and the deck drop-in is left at normal gravity.
+
+Measured in DeSmuME with a `-DSKATE_TEST` build and a state probe (test copy only, parked at the transition):
+* slow approach (spd 0.087): out to z 14.16, apex 4.26 m, turns at frame 66, lands at z 13.67 on the transition with
+  spd 0.160 (it went in at 0.087), rolls back down the wall;
+* fast approach (spd 0.173): out to z 14.42, apex 6.57 m, turns, is pulled back through the pipe and lands at z 11.2
+  on the flat bottom - a 6.5 m air is taller than a 2.2 m quarter pipe, so it lands past it;
+* X held at the lip still grinds the coping (grind 6, points climbing).
+Shipped: ICW 1,863,044 B.
+
+Still not right, and not touched: pumping. On the transition `spd` gains 0.0008 a frame with crouch and loses 0.0035
+without, and the run speed is capped at 0.20, so pumping buys very little height; the 2 m transition is short. Tony
+Soprano has the same feel (a 0.22 run up the wall with crouch made only a 1.7 m air in the measurement).

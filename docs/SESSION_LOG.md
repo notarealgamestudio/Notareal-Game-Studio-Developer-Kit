@@ -1,3 +1,25 @@
+## 2026-12-09 (late, 13) — Freebuff — vert ramps in both skates: the ICW vert air comes back down the wall
+Owner asked what else feels off on the vert ramps (drop-ins, pumping, coming back in) and to fix the worst one.
+Looked at both games with the state probe (ICW, `-DSKATE_TEST` build) and `ds/tools/skatebot.py` (Tony Soprano,
+`-DSK_QUICK -DSK_DBG`):
+- drop-ins: both games already drop in off the deck down the wall, checked last session. Fine.
+- coming back in: Tony Soprano is right (its `vz_air` pulls the air back; it landed on the wall at z -13.56). ICW was
+  badly wrong: off the lip the skater flew across the park and landed on the flat 4.5 m inside the ramp
+  (launch z 13.94, land z 9.44), so a vert air was a one-way trip.
+- pumping: weak in both (ICW gains 0.0008 a frame on the transition with crouch, loses 0.0035 without, run speed capped
+  at 0.20; Tony's 0.22 run up the wall made a 1.7 m air). Not the worst fault, left alone.
+Fixed the ICW vert air in `ds/icw_source/house.c` by porting the Tony Soprano model: `vz_air` carries the air out over
+ the coping and back, the skater turns at the apex (`yaw = 180 - yaw + 2 * spin`) with `yawvis` eased, `vz_air` gets a
+firm 0.045 pull back over the pipe, the launch no longer flips `yaw`, an inward air is never blocked at the coping, the
+deck drop-in uses normal gravity, and a vert landing pays the air time back as speed.
+Measured after the fix: slow approach (0.087) - out to z 14.16, apex 4.26 m, lands at z 13.67 on the transition with
+spd 0.160; fast approach (0.173) - out to 14.42, apex 6.57 m, pulled back through the pipe, lands on the flat bottom at
+z 11.2 (a 6.5 m air is taller than the 2.2 m pipe); X at the lip still grinds the coping (grind 6). Shot of the air:
+`shots/icw_vert_air.png`.
+ICW rebuilt (1,863,044 B) and shipped in `ds/artifacts/icw_wrestling/icw_wrestling.nds`, `releases/NOTAREAL_ROMS.zip`
+and both 2026-12-09 download zips. Tony Soprano rebuilt clean and unchanged (559,484 B, verify ok).
+Not verified: the handheld, and feel in the hands (the numbers say the air returns; how it feels is untested).
+
 ## 2026-12-09 (late, 12) — Freebuff — Jabroni Hawk and Tony Soprano: ollie onto the coping and grind it
 Owner: in Jabroni Hawk and Tony Soprano he wants to ollie onto a vert ramp's ledge and grind it, not be knocked back
 away from it.

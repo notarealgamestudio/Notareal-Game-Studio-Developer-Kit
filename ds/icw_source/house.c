@@ -36,6 +36,8 @@ static int air, vert, crouch, grab, grind = -1, gtype, gdir, bail_t, special_on,
 static float gbal, gvel, gpos, mbal, mvel, grind_mult;
 static int ln_air, bank_t;       /* the combo stays open for a moment after a grind or a manual, the way THPS links tricks */
 static int rev_t, slide_t;       /* revert window after a landing, and the powerslide hold */
+static float vz_air;             /* drift of a vert air: out over the coping, then pulled back into the ramp */
+static int vturn_done;           /* the apex has been turned round, so the wall is now below the skater */
 // board animation: target / current rotation about x (impossible), y (shove-it), z (flip)
 static float bt[3], bc[3], board_lift, board_pitch_extra, push_t;
 static float bx_w, by_w, bz_w, bvx, bvy, bvz, bspin;                  // the board on its own after a bail
@@ -521,7 +523,8 @@ static int cope_catch(u32 kh)
 
 static void land(void)
 {
-    int ah = air_t; air = 0; vert = 0; vy = 0; grab = 0; air_t = 0; sfx(SFX_LAND);
+    int ah = air_t, fromvert = vert; air = 0; vert = 0; vy = 0; grab = 0; air_t = 0; vturn_done = 0; sfx(SFX_LAND);
+    if (fromvert) { spd += ah * 0.0014f; if (spd > 0.20f) spd = 0.20f; }   /* a big air comes back with the speed it earned, so you can pump the next wall */
     float err = fabsf(bc[0] - bt[0]) + fabsf(bc[1] - bt[1]) + fabsf(bc[2] - bt[2]);
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
     if (err > 25 || sp > 55) { bail(); return; }
@@ -539,6 +542,7 @@ static void skate_run(const Look *who)
     if (!dl_park) build_park();
     skater = who;
     sx = 3.5f; sz = 3; sy = 0; vy = 0; yaw = 180; yawvis = 180; camyaw = 180; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
+    vz_air = 0; vturn_done = 0;
     score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = 120 * 60; special_on = 0;
     pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0; ln_air = 0; bank_t = 0; pk_place();
     int prev_bgm = bgm_now(); bgm_start(5);                  /* punk rock for the run */
@@ -635,7 +639,12 @@ static void skate_run(const Look *who)
                 if (!vert) yaw -= dirx * 7;
                 spin += dirx * 7;
                 vy -= vert ? 0.0075f : 0.011f; sy += vy;                 /* a vert air hangs longer, so there is time for a trick */
-                yawvis = yaw;
+                if (vert && !vturn_done && vy <= 0) {                     /* the apex: turn round and come back down the same wall */
+                    vturn_done = 1; yaw = 180 - yaw + 2 * spin; spd = spd < 0.07f ? 0.07f : spd;
+                    vz_air = sz > 0 ? -0.045f : 0.045f;                    /* a hard pull back over the pipe, so a big air lands on the wall, not the deck */
+                }
+                if (vert) { float dy = yaw - yawvis; while (dy > 180) dy -= 360; while (dy < -180) dy += 360; yawvis += dy * 0.2f; }
+                else yawvis = yaw;
                 if (kd & KEY_B) {
                     float busy = fabsf(bt[0]) + fabsf(bt[1]) + fabsf(bt[2]);
                     if ((kh & KEY_Y) && special >= 100) { add_trick("JABRONI DRIVER", 1000); special = 0; special_on = 40; bt[2] += 720; bt[1] += 360; }
@@ -675,6 +684,7 @@ static void skate_run(const Look *who)
                 float fx = sinf(yaw / DEG), fz = cosf(yaw / DEG);
                 if (air) { fx = sinf((yaw - spin) / DEG); fz = cosf((yaw - spin) / DEG); }
                 float nx = sx + fx * spd, nz = sz + fz * spd;
+                if (air && vert) { nx = sx + fx * spd * 0.22f; nz = sz + vz_air; vz_air -= (sz < 0 ? -1.0f : 1.0f) * 0.0009f; }   /* out over the lip, then back down into the transition */
                 over_dump = air && sy > 1.0f && nx > 6.8f && nx < 9.2f && nz > -5.8f && nz < -4.2f;
 #define IN_DUMP(x, z, m) ((x) > 6.75f - (m) && (x) < 9.25f + (m) && (z) > -5.85f - (m) && (z) < -4.15f + (m))
                 if (!over_dump && IN_DUMP(nx, nz, 0.25f) && sy < 1.1f) {                       /* a solid block: slide along it and get pushed clear, never stop dead against it */
@@ -690,11 +700,14 @@ static void skate_run(const Look *who)
                 }
                 if (fabsf(nz) >= 14.0f) {                                           // the coping: ride the lip, ollie over it, or drop in off the deck
                     int sg = nz > 0 ? 1 : -1;
-                    if (air) { if (sy <= 2.28f) { nz = sz; if (vy > 0) vy *= 0.5f; } }   /* under the lip the plywood stops you; above it an ollie crosses the coping */
+                    if (air) { if (fabsf(nz) > fabsf(sz) && sy <= 2.28f) { nz = sz; if (vy > 0) vy *= 0.5f; } }   /* under the lip the plywood stops you; above it, or coming back in, the air crosses the coping */
                     else if (sy > 2.15f && spd > 0.05f) {                        /* on the deck, rolling in: drop down the transition, no launch */
-                        air = 1; air_t = 0; vert = 1; vy = 0; spin = 0; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; nz = sg * 13.95f; board_reset();
+                        air = 1; air_t = 0; vert = 0; vy = 0; spin = 0; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; nz = sg * 13.95f; board_reset();
                     }
-                    else if (spd > 0.05f) { air = 1; air_t = 0; vert = 1; vy = 0.06f + spd * 1.3f; if (vy > 0.26f) vy = 0.26f; spin = 0; sy = 2.2f; yaw = 180 - yaw; yawvis = yaw; nz = sg * 13.9f; spd *= 0.95f; board_reset(); if (kh & KEY_X) cope_catch(kh); }
+                    else if (spd > 0.05f) {                                     /* up the transition and off the lip: a vert air that comes back down the same wall */
+                        air = 1; air_t = 0; vert = 1; vturn_done = 0; vy = 0.06f + spd * 1.3f; if (vy > 0.26f) vy = 0.26f; spin = 0; sy = 2.2f; yawvis = yaw;
+                        vz_air = sg * (0.012f + spd * 0.10f); nz = sg * 13.9f; spd *= 0.95f; board_reset(); if (kh & KEY_X) cope_catch(kh);
+                    }
                     else { nz = sg * 13.9f; spd = 0; }                          /* no run-up: roll over the lip onto the deck */
                 }
                 sx = nx; sz = nz;

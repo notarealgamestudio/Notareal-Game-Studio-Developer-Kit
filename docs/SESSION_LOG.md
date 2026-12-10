@@ -1,4 +1,237 @@
-## 2026-12-10 (latest) — Freebuff — Tony Soprano (DS): the vert ramp air, fixed the way Jabroni Hawk was
+## 2026-12-10 (latest) — Freebuff — ICW: real photo portraits on the picker
+
+Owner: "on the menu screen where you choose a wrestler can you make portraits of the wrestlers with the faces instead of
+the 3D face skin being the image"
+Files changed: `tools/gen_faces_photo.py` (a `portrait()` maker that cuts the photo itself), the mirrored
+`ds/icw_source/tools/gen_faces_photo.py`, `ds/docs/icw_portraits_preview.png` (new picture),
+`ds/artifacts/icw_wrestling/icw_wrestling.nds`, `ds/docs/ICW_FIXES.md` section 21, this log, `docs/plan/tasks.json`,
+`docs/TASKBOARD.md`, `downloads/README.md`, `releases/NOTAREAL_ROMS.zip` and the three 2026-12-10 download zips.
+Done: the 46x46 menu picture used to be a squashed crop of the curved head texture. It is now a square head shot cut
+from the wrestler's own photo, sized by the same eye centres that place the head wrap. Only `data/por_*.bin` changed; all
+`data/fc_*.bin` heads are identical. The four faces with no photo keep the old crop.
+Not finished: not played. No DS emulator here, so the new portraits were not seen on the picker or in the HUD.
+Commands and results: `make` in `/tmp/icw/rom` exit 0, no warnings; `icw_wrestling.nds` 1,882,500 B, md5 `4618f76e`.
+The fifteen 46x46 pictures were decoded and looked at as one sheet. NOT PLAYED.
+Next task: open CHOOSE YOUR WRESTLER on the RG DS Plus and look at the portraits.
+
+## 2026-12-10 — Freebuff — ICW: the Thief's mask photo, and full names on the picker
+
+Owner: "I added an image for the face wrap of the thief to make it more realistic and in the menu I wanted to show the
+whole name so you may have to make the letters smaller when picking a wrestler it cuts off the ends of the names"
+Files changed: `tools/gen_faces_photo.py` (a `thief` entry with his measured eye centres, and the `SKIN_VIPER` rename
+kept), `ds/icw_source/cast.c` (`fc_thief_bin` + `por_thief_bin` for the Thief, a blank head for anyone without a
+picture, the full name in `pick_cast()`), `ds/icw_source/ui.c` (`draw_text_fit()`), `ds/icw_source/icw.h`,
+`ds/icw_source/tools/gen_faces_photo.py` (new mirror), `ds/docs/icw_thief_face_preview.png` and
+`ds/docs/icw_thief_portrait_preview.png` (new pictures), `ds/artifacts/icw_wrestling/icw_wrestling.nds`,
+`ds/docs/ICW_FIXES.md` section 20, this log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `downloads/README.md`,
+`releases/NOTAREAL_ROMS.zip` and the three 2026-12-10 download zips.
+Done: the Thief's head and menu picture come from the white-mask photo, cut with the same eye-based wrap as the other
+photos; the fourteen other wraps did not change. The wrestler picker now shows the whole name, squeezed sideways when it
+is wider than the tile, instead of cutting the end off.
+Not finished: not played. No DS emulator here, so the face on the model and the names on the picker were not seen on a
+screen.
+Commands and results: `make` in `/tmp/icw/rom` exit 0 with no warnings in the changed files; `icw_wrestling.nds`
+1,882,500 B, md5 `e0016704`. NOT PLAYED.
+Next task: play a match as the Thief and look at his face, then open CHOOSE YOUR WRESTLER and read every name.
+
+## 2026-12-10 — Freebuff — ICW: your own nickname, a taunt each, Rumble Royale
+
+Owner: "in the Creator character allow users to create their own nickname, with a keyboard on the touch screen
+allowing them to type it. and every playable wrestler should have their own unique taunt with different movements for
+each. replace the best two out of three falls with Rumble Royale match where every 60 seconds a new wrestler comes to
+the ring and to eliminate a wrestler you have to throw them out of the ring"
+Files changed: `ds/icw_source/caw.c` (the NICKNAME row, a tap on any row opens its editor, guards on the empty rows),
+`ds/icw_source/ui.c` (the touch keyboard: four key rows, SPACE, DEL, OK), `ds/icw_source/match.c` (`taunt_pose()`, the
+four-man ring, `rope_near()`, `toss_out()`, `walk_in()`, the rumble entrants and the HUD bars), `ds/icw_source/icw.h`
+(`MT_FALLS` is now `MT_RUMBLE`), `ds/icw_source/main.c` (the match menu text),
+`ds/artifacts/icw_wrestling/icw_wrestling.nds`, `ds/docs/ICW_FIXES.md` section 19, this log, `docs/plan/tasks.json`,
+`docs/TASKBOARD.md`, `downloads/README.md`, `releases/NOTAREAL_ROMS.zip` and the three 2026-12-10 download zips.
+Done: the creator types a nickname on a touch keyboard; each wrestler has his or her own taunt motion, used in the
+taunt, the win and the entrance; the two out of three falls is now Rumble Royale - four men in the ring, a new man
+every 60 seconds, no pinfalls, and a grapple near the ropes throws the rival over the top rope to the floor.
+Not finished: not played. No DS emulator here, so the keyboard, the taunts and the rumble were not seen on a screen.
+Commands and results: `make` in `/tmp/icw/arm7` exit 0, then `/tmp/icw/rom` exit 0 with no warnings in the changed
+files; `icw_wrestling.nds` 1,874,308 B, md5 `5736b41c`. NOT PLAYED.
+Next task: play Rumble Royale, throw a man over the top rope and wait for the next entrant at 60 seconds.
+
+## 2026-12-10 — Freebuff — ICW Last Man Standing: tap out and the ring exit
+
+Owner: "on the last man standing ... it should be down for a 10 count but also you should have the option to make them
+submit with one of the submission moves, then you step out of the ring after the Bell."
+Files changed: `ds/icw_source/match.c` (the computer's escape rate in `update_sub()`, `ring_exit()`, the post-match
+loop, the Last Man Standing hint), `ds/icw_source/main.c` (match menu text), `ds/artifacts/icw_wrestling/icw_wrestling.nds`,
+`ds/docs/ICW_FIXES.md` section 18, this log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `downloads/README.md`,
+`releases/NOTAREAL_ROMS.zip` and the three 2026-12-10 download zips.
+Done: the computer defender escaped every hold in about 80 frames against a 150 frame tap count, so nobody could ever
+submit anybody. The fight now falls with health, so a worn-down rival taps out and the hold is a real second win in
+Last Man Standing; the ten count stops while a hold is locked. After the bell the winner raises his hand, walks to the
+nearest rope, steps between the middle and top rope and stands on the floor.
+Not finished: not played. No DS emulator here, so neither change was seen on a screen.
+Commands and results: `make` in `/tmp/icw/arm7` exit 0, then `/tmp/icw/rom` exit 0 with no warnings; `icw_wrestling.nds`
+1,870,212 B, md5 `f78424e9`. NOT PLAYED.
+Next task: play Last Man Standing, put a tired rival in a hold and win, then watch the winner leave the ring.
+
+## 2026-12-10 — Freebuff — ICW: the wrestlers step between the ropes
+
+Owner, playing ICW on the RG DS Plus: "the wrestlers need to step between the ropes not walk through them. Research how
+wrestlers get into a wrestling ring." Researched and wrote up in `ds/docs/ICW_FIXES.md` section 17: steps, apron, one
+hand on the top rope, lead leg over the middle rope, head and shoulders under the top rope.
+Files changed: `ds/icw_source/match.c` (the entrance, `P_APRON`, `P_STEP`, `P_ROPEA`, `P_ROPEB`), new mirror copy
+`ds/icw_source/arena.c` (apron deck and entrance steps), `ds/artifacts/icw_wrestling/icw_wrestling.nds`,
+`ds/docs/ICW_FIXES.md`, this log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `downloads/README.md`,
+`releases/NOTAREAL_ROMS.zip` and the three 2026-12-10 download zips.
+Done: the entrance used to rise and slide the body straight through the rope plane. It now walks up steel steps to a
+new apron deck, stands on it with one hand on the top rope, and passes between the middle and top rope in a ducking
+pose with the lead leg lifted over the middle rope and the trailing leg following.
+Not finished: not played. No DS emulator is installed here (the desmume module and libGL.so.1 are both missing), so the
+new entrance was not seen on a screen.
+Commands and results: `make` in `/tmp/icw/arm7` exit 0, then `make` in `/tmp/icw/rom` exit 0 (CC match.c, CC arena.c,
+LD icw.elf, NDSTOOL icw.nds); `icw_wrestling.nds` 1,869,188 B, md5 `edfb96ef`. NOT PLAYED.
+Next task: play a singles match on the handheld and watch the entrance walk up the steps and step between the ropes.
+
+## 2026-12-10 — Freebuff — Bmac Goes to War: the walk and the aim
+Owner, playing the cartridge on the RG DS Plus: "bmac goes to war has really weird handling ... hard to control the
+character and where you're shooting ... make movement more fluid like convenience store 64 or the wrestling and skating
+games".
+Files changed: `ds/engine/bmac64/source/bmac.c`, `bm_data.h`, `host.c`, `feature_test.c`,
+`ds/engine/bmac64/n64/nr_bmac64.z64`, `ds/docs/BMAC64_ENGINE_GUIDE.md` (section 12), this log, `docs/plan/tasks.json`,
+`docs/TASKBOARD.md`, `releases/NOTAREAL_ROMS.zip` (cartridge and the four source files) and the 2026-12-10 download zips.
+Done: the stick now means "walk this way" measured from the camera, instead of tank forward/turn; the body turns onto
+the walk (P_TURN_MAX) and the velocity eases in and out (P_ACCEL), so starts and stops are smooth. The camera eases
+behind the walk (CAM_FOLLOW) instead of copying the body every tick, so turning no longer whips the picture. With a gun
+held the body turns the way the camera looks and aim_enemy() picks the nearest man in sight inside AIM_CONE, swings the
+body onto him (AIM_SNAP) and the shot leaves along the camera, so the crosshair is the line of fire; AUTOAIM 0.16 to
+0.20 and the crosshair is drawn on the camera line.
+Not finished: booted or played. No N64 emulator is installed here today, so the camera, the soft walk and the aim were
+measured in the PC harness only.
+Commands and results: libdragon installed in `/tmp/n64` as `docs/EMULATORS.md` says; `make` in `ds/engine/bmac64/n64`
+exit 0, `nr_bmac64.z64` 2,101,248 B, md5 `e4b6b68a`; `test_bmac_n64` 4/4 (feature harness compiles and every check
+passes; the bot clears all four missions to the ending on Normal with the new pad, after its steering was moved to
+camera space).
+Next task: play the cartridge (roms/N64, mupen64plus) and say if the walk, the camera swing and the shot direction feel
+right, and whether the camera should follow faster or slower.
+
+## 2026-12-10 — Freebuff — ICW No DQ: the chair sits in the hand
+Owner: "I was just playing through ... in a no DQ match ... when you pick up a chair ... the chair just gets stuck inside
+of your body" — a real play report from the RG DS Plus, the first one for the ICW game.
+Files changed: `ds/icw_source/match.c`, `ds/artifacts/icw_wrestling/icw_wrestling.nds`, `ds/docs/ICW_FIXES.md`, this
+log, `releases/NOTAREAL_ROMS.zip`, the three 2026-12-10 download zips and `downloads/README.md`.
+Done: `draw_wear()` drew the chair and the stick at fixed chest offsets, inside the body, and did not follow the arm.
+It now walks the chest (`twist`, `torso`), the right shoulder, the elbow and the forearm, and grips the object at the
+hand, so the chair goes over the shoulder in the wind-up and comes down across the rival in the swing. The idle carry
+pose holds the right arm up while a weapon is in the hand, so the chair never hangs through the leg or the floor.
+Not finished: not played. No DS emulator here, so the new grip was not seen on a screen.
+Commands and results: `make` in `rom` exit 0 (ARM7 first), `icw_wrestling.nds` 1,868,164 B, md5 `7530c3ba`, header
+intact (ARM9 at 16,384, entry `0x02000400`), `strings` shows `A: SWING THE WEAPON`; `test_rom_markers` 34, `test_fixes`
+25, `test_kit` 50, `test_build_stamp` 14, all 0 failed.
+Next task: play No DQ on the handheld, pick the chair up with X and swing it with A, and say if the grip looks right.
+
+## 2026-12-10 — Freebuff — Jabroni Hawk: the owner's button layout
+Owner: "do the same thing with jabroni hawk" — the ICW skater on Joe's floor got the same pad and the same new moves as
+the Tony Soprano DS skater.
+Files changed: `ds/icw_source/house.c`, `ds/artifacts/icw_wrestling/icw_wrestling.nds`, `ds/docs/ICW_FIXES.md`, this
+log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `releases/NOTAREAL_ROMS.zip` (ROM and `house.c`) and both
+2026-12-10 download zips.
+Done: B ollie, direction + Y flip (Y again doubles and triples), direction + A grab, direction + X grind and lip trick,
+manuals and flatland on d-pad taps, NO COMPLY on UP and BONELESS on UP, UP, specials on two directions then a button.
+The grinds take the owner's names and order (tailslide RIGHT, overcrook UP+RIGHT, feeble DOWN+LEFT, smith DOWN+RIGHT),
+TAILSLIDE, INVERT and BLUNTSLIDE are new trick types, and lip tricks now exist in this game at all (axle, nose stall,
+disaster, invert, bluntslide, rock to fakie by X or A twice). X or A twice cycles the rail family, so lipslide, hurricane
+and darkslide are reachable. L/R keep the air spin and the R revert.
+Not finished: not played. No DS emulator here, so the pad and the new tricks were not seen on screen.
+Commands and results: ICW tree unpacked from `releases/NOTAREAL_ROMS.zip`, ARM7 built, `make` in `rom` exit 0,
+`icw.nds` 1,867,140 B with a valid header (ARM9 16,384 + 1,831,996); `strings` shows the new moves and hints;
+`test_rom_markers` 34, `test_fixes` 25, `test_kit` 50, `test_build_stamp` 14, all 0 failed.
+Next task: play `icw_wrestling.nds` on the RG DS Plus (roms/NDS, DraStic), talk to Joe, and try one flip, grab, grind and
+lip trick.
+
+## 2026-12-10 — Freebuff — Tony Soprano (DS): the rest of the owner's move list
+Owner: "are you not capable of putting the other moves in and making them function?" — the moves the first pass printed
+only in the list or folded onto a neighbour. Yes, they are in as real moves now.
+Files changed: `ds/engine/skate3d/source/skate3d.c`, `ds/engine/skate3d/nr_skate3d.nds`,
+`ds/artifacts/tony_soprano_pro_skater/glorified_crew.nds` and `.z64`, `ds/kit/nrknowledge.js`,
+`ds/launcher/studio.html`, `ds/launcher/desktop/launcher.cjs`, `ds/docs/TONY_SOPRANO_SKATER_FIXES.md`, this log,
+`docs/plan/tasks.json`, `docs/TASKBOARD.md`, the three zips.
+Done: three new trick types in the engine. TAILSLIDE is grind id 15 on RIGHT + X (the boardslide keeps the plain X
+across the rail), INVERT is lip id 16 on LEFT + X and BLUNTSLIDE is lip id 17 on RIGHT + X, each with its own pose
+(invert: one hand down, board over the lip; bluntslide: tail on the coping). NOSE STALL is the printed name of the UP lip
+trick (id 13) and OVERCROOK is the printed name of the right-diagonal crooked grind. FEEBLE and SMITH swapped to match the
+owner's order (Down-Left feeble, Down-Right smith). X or A twice on a rail or a lip steps to the next trick in that family
+(`RAIL_CYCLE` and `LIP_CYCLE`), which is how LIPSLIDE, HURRICANE, DARKSLIDE and ROCK TO FAKIE stay reachable; Y is still
+the flip out of a rail.
+Not finished: not played. No DS emulator in this workspace, so the ids, poses and the cycle are compiled and present in
+the ROM strings, not seen on a pad.
+Commands and results: `make` exit 0 (`nr_skate3d.nds`); `build_soprano.js` → `glorified_crew.nds` 563,580 B,
+`verify: ok`; `strings` shows TAILSLIDE, INVERT, BLUNTSLIDE, OVERCROOK, NOSE STALL and the two cycle rows; page and
+`launcher.cjs` rebuilt; tests skate_levels 45, skate_pro 24, skate_thps 30, rom_markers 34, fixes 25, kit 50, build_stamp
+14, all 0 failed.
+Next task: play `glorified_crew.nds` (roms/NDS, DraStic) and try RIGHT+X on a rail, LEFT/RIGHT+X at the lip, and X,X.
+
+## 2026-12-10 — Freebuff — Tony Soprano (DS): the owner's button layout
+Owner: "the shoulder functions can be different but the other buttons that don't require l2 or r2 should be changed to what
+I said" (Ollie B, Flip Y, Grab A, Grind/Lip X, manual and flatland on the d-pad, specials on direction sequences).
+Files inspected: `ds/engine/skate3d/source/skate3d.c` (`try_grind`, `cope_catch`, the manual block, the ollie release, the
+air flip and grab blocks, the coach cards, `MOVE_PAGES`), `ds/kit/nrkit.js` (`SKATE_COACH`), `ds/tests/*`.
+Files changed: `ds/engine/skate3d/source/skate3d.c`, `ds/engine/skate3d/nr_skate3d.nds`,
+`ds/artifacts/tony_soprano_pro_skater/glorified_crew.nds`, `ds/kit/nrkit.js`, `ds/kit/nrknowledge.js`,
+`ds/launcher/studio.html`, `ds/launcher/desktop/launcher.cjs`, `ds/docs/TONY_SOPRANO_SKATER_FIXES.md`, this log,
+`docs/plan/tasks.json`, `docs/TASKBOARD.md`, the three download/release zips.
+Done: the pad now matches the owner's list. Flips on a direction + Y (LEFT kickflip, RIGHT heelflip, UP impossible, DOWN
+pop shove-it, UP+LEFT hardflip, UP+RIGHT inward heelflip, DOWN+LEFT varial kickflip, DOWN+RIGHT varial heelflip), and Y
+again within 24 frames of the same flip makes it DOUBLE then TRIPLE. Grabs on a direction + A (LEFT melon, RIGHT indy /
+method in vert, UP nosegrab, DOWN tailgrab, UP+LEFT crossbone, UP+RIGHT mute, DOWN+LEFT benihana, DOWN+RIGHT japan).
+Grinds on a direction + X with the owner's names (50-50, boardslide, nosegrind, 5-0, noseslide, crooked, smith, feeble)
+and X twice on the rail switches grind. Lip tricks on a direction + X (axle, nosepick, disaster, rock to fakie).
+Manuals and flatland moved off the shoulders: UP,DOWN manual, DOWN,UP nose manual, X,X pogo, A,A handstand, Y,Y casper,
+Y+X truck stand, X+A switch foot pogo, R revert, NO COMPLY is UP then release B and BONELESS is UP, UP then release B.
+Specials are direction sequences with a full gold bar: RIGHT,DOWN+A THE 900, UP,DOWN+Y DOUBLE KICKFLIP INDY, DOWN,RIGHT+X
+5-0 OVERTURN, UP,DOWN+X 1-2-3-4 MANUAL. The two DS shoulders keep the air spin and the ground nollie (L+B) and the
+revert (R); the owner allowed the shoulders to differ. The move list, the bottom-screen coach cards and `SKATE_COACH` in
+the kit carry the new keys.
+Not finished: none of this was played. There is still no DS emulator here, so the mapping is compiled and verified as data
+only: `strings` on the ROM shows the new list, not a hand on the pad.
+Commands and results: `make` in `ds/engine/skate3d` → exit 0, `nr_skate3d.nds` 562,556 B; `node tools/build_soprano.js` →
+`glorified_crew.nds` 562,556 B, `verify: ok`, sections SKCF,SKPK,SKLV,SKCH,SKLM,ASET; the page rebuilt
+(`editor/build_editor.py`), copied to `launcher/studio.html`, `launcher.cjs` rebuilt with esbuild;
+`test_skate_levels` 45/0, `test_skate_pro` 24/0, `test_skate_thps` 30/0, `test_rom_markers` 34/0, `test_fixes` 25/0,
+`test_kit` 50/0, `test_build_stamp` 14/0.
+Verified on: not run. The handheld is the first test of the feel.
+Next task: play `glorified_crew.nds` on the RG DS Plus and try one flip, one grab and one grind per direction, then a
+manual chain and each of the four specials.
+
+## 2026-12-10 — Freebuff — Tony Soprano (DS): the landing bounce, and a paged move list
+Owner: "when you come down from the air on the vert ramp the bottom part of the ramp now wants to bounce you out", and "I
+want the move list to go more like this" (the classic THPS list with RG DS Plus button names).
+Files inspected: `ds/engine/skate3d/source/skate3d.c` (vert air, `land()`, the ground/drop-off tests, `tricks_screen`),
+`ds/icw_source/house.c` (the reference vert air), `ds/tools/skatebot.py`, `ds/editor/build_editor.py`, the skate plans.
+Files changed: `ds/engine/skate3d/source/skate3d.c`, `ds/engine/skate3d/nr_skate3d.nds`,
+`ds/artifacts/tony_soprano_pro_skater/glorified_crew.nds`, `ds/dist/notareal_studio.html` (git-ignored),
+`ds/launcher/studio.html`, `ds/launcher/desktop/launcher.cjs`, `ds/docs/TONY_SOPRANO_SKATER_FIXES.md`,
+`ds/kit/nrknowledge.js`, this log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, the three download/release zips.
+Done: three landing faults fixed in the vert air: a falling board is held on the wall face (it could land on the flat or
+the deck), `land()` only turns the board through 180 when it still heads at the wall (a drop-in used to be fired back up
+the ramp), and the generic drop-off pop no longer runs on the deck behind a quarter pipe (it pre-empted the drop-in and
+threw the board out over the park). The move list is now seven pages in the owner's order (basic, flips, grabs, grinds,
+lip, manuals/flatland/wall, specials), key on top with the move under it, LEFT/RIGHT or L/R or touch arrows to page.
+Every row is a move the engine does; the BASIC page says the DS pad has two shoulders, so L1/L2 are both L and R1/R2 both
+R, and the moves from the owner's list that this engine does not have are not printed.
+Not finished: none of this was played or looked at. No DS emulator runs here (no `libGL.so.1`, no DeSmuME Python
+bindings on PyPI), so the landing, the drop-in and the page layout are compiled into the ROM and verified as data only.
+Commands and results: BlocksDS via the Wonderful bootstrap → installed; `make` in `ds/engine/skate3d` → exit 0,
+`nr_skate3d.nds` 562,556 B; `node tools/build_soprano.js` → `glorified_crew.nds` 562,556 B, `verify: ok` (SKCF,SKPK,
+SKLV,SKCH,SKLM,ASET; data 15,552/65,536); `strings` on the ROM → `MOVE LIST`, `RG DS PLUS: L1 / L2 = L,  R1 / R2 = R`,
+`VARIAL KICKFLIP`, `FEEBLE GRIND`; `test_skate_levels` 45/45; `test_skate_pro` 24/24; `test_skate_thps` 30/30;
+`test_rom_markers` 34/34; `test_fixes` 25/25; `test_kit` 50/50 (after `npm ci` in `ds/tools` for pngjs);
+`test_build_stamp` 14/14 (after rebuilding `editor/build_editor.py`, copying the page to `launcher/studio.html` and
+rebuilding `launcher.cjs` with esbuild).
+Verified on: not run. The ROM builds and verifies; the handheld and DraStic are the only test of the feel.
+Limits, risks, assumptions: the landing rules are reasoned from the code and follow the ICW vert air, not measured. The
+landing speed payback (`spd += ah * 0.0014`, cap 0.32) was left alone: it is deliberate momentum, not part of the three
+faults. The N64 skate engine and the studio page's Sk3 engine were not changed.
+Next task: play the new `glorified_crew.nds` on the RG DS Plus (roms/NDS, DraStic): ride each quarter pipe, come down the
+wall, and open TRICKS from the bottom screen to page through the list.
+
+## 2026-12-10 — Freebuff — Tony Soprano (DS): the vert ramp air, fixed the way Jabroni Hawk was
 Owner: "fix the Tony Soprano vert ramps the same way". Tony's DS port is `ds/engine/skate3d/source/skate3d.c` (not the zip's
 copy, which is a snapshot), and it still had the three faults the ICW fix removed:
 - the lip launch was `vy = 0.07 + spd * 1.35`, capped 0.30 (a 6.6 m rise over a 2.5 m coping); now `0.050 + spd * 0.50`,
@@ -18,6 +251,14 @@ NOTAREAL_ROMS.zip` with the new `skate3d.c`, `downloads/Notareal_ROMs_2026-12-10
 card (screenshot: the pool, the crew behind the skater).
 Not verified: the handheld and DraStic, the feel in the hands, a long wall-to-wall line, and the N64 build (`skate64.c` has its
 own vert code and was not changed).
+
+Small pack: `downloads/Notareal_ROMs_worked_on_2026-12-10.zip` (0.4 MB) holds the two DS ROMs changed in this work,
+Tony Soprano (`563,580 B`, `db6abb79`, the merged build: vert fix plus the new button layout) and Somari Maker
+(`521,596 B`, `e9612a70`). Merged the ICW/button-layout work from `main` first (`079f110` and before); the vert fix
+survived the merge (`skate3d.c` line 1991: `vy = 0.050f + spd * 0.50f`, cap 0.19). The DS emulator libraries were gone
+from this fresh machine (`libglib-2.0`, `libGL`, no root to install them), so the merged Tony ROM was file-checked only:
+valid DS header, sections SKCF/SKPK/SKLV/SKCH/SKLM/ASET, the new trick names in it. The vert numbers quoted here were
+measured earlier on the build with the same vert code.
 
 Whole-set pack: `downloads/Notareal_ROMs_all_2026-12-10.zip` (7.3 MB, 28 ROMs in `roms/NDS`, `N64`, `SFC`, `GB`, `GBC`,
 `GBA`, `NES`, `PSX`, plus `README.txt` with the folder and core for each). Every DS ROM in it booted here to its own title or

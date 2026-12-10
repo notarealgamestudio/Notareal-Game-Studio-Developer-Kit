@@ -23,7 +23,7 @@ static void arena(int mission, int diff)
 {
     g_diff = diff; g_surv = 0; mi_cur = mission; rng_s = 777u; begin_mission(); nen = 0; npk = 0; p_score = 0; kheld = 0;
     for (int j = 1; j < 9; j++) for (int i = 1; i < 9; i++) map[j][i] = T_FLOOR;
-    p_x = 3.0f * CELL; p_z = 3.0f * CELL; p_yaw = 0; p_gx = p_x; p_gz = p_z; p_wep = W_FISTS; p_own = 1; p_hp = P_HP; p_sh = P_SHIELD;
+    p_x = 3.0f * CELL; p_z = 3.0f * CELL; p_yaw = 0; cam_ys = 0; p_wyaw = 0; p_move = 0; p_vx = p_vz = 0; p_gx = p_x; p_gz = p_z; p_wep = W_FISTS; p_own = 1; p_hp = P_HP; p_sh = P_SHIELD;
     al[0].st = 2; al[1].st = 2; al[0].hp = al[1].hp = 0;        /* squad down: they do not interfere */
 }
 static En *mk(int type, float x, float z)
@@ -45,13 +45,13 @@ int main(void)
         for (int i = 0; i < 60; i++) { tick(0, 0); if (p_y > top) top = p_y; }
         CHECK("boost jump rises above crate height", top > CRATE_H); CHECK("boost jump lands again", p_y == 0.0f); }
     arena(0, D_NORMAL); { map[3][3 + 0] = T_FLOOR; /* a crate wall one cell wide across his path */
-        for (int j = 2; j < 8; j++) map[j][5] = T_CRATE; p_x = 3.0f * CELL + 1.0f; p_z = 3.0f * CELL; p_yaw = 1.5708f; /* facing +x */
+        for (int j = 2; j < 8; j++) map[j][5] = T_CRATE; p_x = 3.0f * CELL + 1.0f; p_z = 3.0f * CELL; p_yaw = 1.5708f; cam_ys = p_yaw; /* facing +x */
         run(30, K_UP); float walked = p_x;
         CHECK("walking is stopped by the crate row", walked < 5.0f * CELL);
-        arena(0, D_NORMAL); for (int j = 2; j < 8; j++) map[j][5] = T_CRATE; p_x = 3.0f * CELL + 1.0f; p_z = 3.0f * CELL; p_yaw = 1.5708f; p_gx = p_x; p_gz = p_z;
+        arena(0, D_NORMAL); for (int j = 2; j < 8; j++) map[j][5] = T_CRATE; p_x = 3.0f * CELL + 1.0f; p_z = 3.0f * CELL; p_yaw = 1.5708f; cam_ys = p_yaw; p_gx = p_x; p_gz = p_z;
         tick(K_ABIL, K_ABIL | K_UP); tick(K_ABIL, K_ABIL | K_UP); for (int i = 0; i < 80; i++) tick(0, K_ABIL | K_UP);
         CHECK("a boost jump lands on the crate row or clears it", p_x > 5.0f * CELL); }
-    arena(0, D_NORMAL); { for (int j = 2; j < 8; j++) map[j][5] = T_CRATE; p_x = 3.0f * CELL + 1.0f; p_z = 3.0f * CELL; p_yaw = 1.5708f; p_gx = p_x; p_gz = p_z;
+    arena(0, D_NORMAL); { for (int j = 2; j < 8; j++) map[j][5] = T_CRATE; p_x = 3.0f * CELL + 1.0f; p_z = 3.0f * CELL; p_yaw = 1.5708f; cam_ys = p_yaw; p_gx = p_x; p_gz = p_z;
         tick(K_ABIL, K_ABIL | K_UP); tick(K_ABIL, K_ABIL | K_UP); for (int i = 0; i < 60; i++) tick(0, K_ABIL | K_UP); for (int i = 0; i < 30; i++) tick(0, K_UP | K_ABIL);
         CHECK("Bmac can stand on a crate and walk across it", p_x > 5.0f * CELL && p_y > 0.5f || p_x > 6.0f * CELL);
         for (int i = 0; i < 160; i++) tick(0, K_UP); CHECK("walking off the far side drops him back to the floor", p_y == 0.0f && p_x > 6.0f * CELL); }

@@ -101,7 +101,7 @@ void draw_wrestler(const Look *lk, float x, float z, float yaw, const Pose *p, i
 void pose_lerp(Pose *out, const Pose *a, const Pose *b, float t);
 void lights_on(void);
 int match_run(u16 *subfb, int player, int opp);
-enum { MT_SINGLES, MT_NODQ, MT_FALLS, MT_CAGE, MT_LMS, MT_COUNT };
+enum { MT_SINGLES, MT_NODQ, MT_RUMBLE, MT_CAGE, MT_LMS, MT_COUNT };
 extern int match_type;
 extern const char *const MATCH_TYPE_NAME[MT_COUNT];
 void build_look(Look *lk);
@@ -115,6 +115,7 @@ void touch_get(touchPosition *t);
 int text_width(const u8 *font, const char *s);
 void draw_text(u16 *fb, const u8 *font, int x, int y, const char *s, u16 col);
 void draw_text_c(u16 *fb, const u8 *font, int cx, int y, const char *s, u16 col);
+void draw_text_fit(u16 *fb, const u8 *font, int cx, int y, const char *s, u16 col, int maxw);
 void fill_rect(u16 *fb, int x0, int y0, int x1, int y1, u16 col);
 typedef struct { u8 on[4][16]; u8 note[2][16]; u8 tempo, key, used, pad; } Theme;
 extern Theme caw_theme;

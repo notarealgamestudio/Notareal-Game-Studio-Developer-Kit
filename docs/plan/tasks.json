@@ -971,7 +971,41 @@
       "status": "doing",
       "owner": "claude",
       "updated": "2026-12-08",
-      "notes": "The Jabroni Hawk engine IS engine/skate3d (Tony Soprano Pro Skater is built from it), so ICW can take every fix below by rebuilding from it: forgiving landings, damped grind + grind-flip exit, ramp launch clamp, vert height from speed, SC vertex-range fix. Measured with ds/tools/skatebot.py: 12 grind-flip trials, 0 bails; ramp sweep max height 3.3-4.3 m. N64 skate64 now has the forgiving landing, damped grind and manual balance, and the launch clamp (rebuilt, boots and scores a trick in ParaLLEl; not played for feel). Not done: , and ICW private repo must pull the engine.  Face textures checked by decoding skate_faces.h: all five are real faces, none black (under 25 near-black pixels of 4096); how they wrap on the 3D head in play is still unseen. 2026-12-09: owner asked again for the blue and grey walls in Jabroni Hawk to go; no earlier commit had removed them. ds/icw_source/house.c now drops the two grey side slabs and their murals, the blue wall behind the far deck and its white top strip; the JH billboard stays on two new posts. Play bounds unchanged (PARK_X). Checked with a SKATE_TEST build in DeSmuME (shots/icw_jabroni_walls_before_after.png); ICW ROM rebuilt 1,857,924 B and boots. Not checked: handheld, and Joe's floor through the shipped ROM's menus."
+      "notes": "The Jabroni Hawk engine IS engine/skate3d (Tony Soprano Pro Skater is built from it), so ICW can take every fix below by rebuilding from it: forgiving landings, damped grind + grind-flip exit, ramp launch clamp, vert height from speed, SC vertex-range fix. Measured with ds/tools/skatebot.py: 12 grind-flip trials, 0 bails; ramp sweep max height 3.3-4.3 m. N64 skate64 now has the forgiving landing, damped grind and manual balance, and the launch clamp (rebuilt, boots and scores a trick in ParaLLEl; not played for feel). Not done: , and ICW private repo must pull the engine.  Face textures checked by decoding skate_faces.h: all five are real faces, none black (under 25 near-black pixels of 4096); how they wrap on the 3D head in play is still unseen. 2026-12-09: owner asked again for the blue and grey walls in Jabroni Hawk to go; no earlier commit had removed them. ds/icw_source/house.c now drops the two grey side slabs and their murals, the blue wall behind the far deck and its white top strip; the JH billboard stays on two new posts. Play bounds unchanged (PARK_X). Checked with a SKATE_TEST build in DeSmuME (shots/icw_jabroni_walls_before_after.png); ICW ROM rebuilt 1,857,924 B and boots. Not checked: handheld, and Joe's floor through the shipped ROM's menus. 2026-12-10 (sixth pass): the owner's button layout came to Jabroni Hawk. B ollie, direction + Y flip (Y again doubles and triples), direction + A grab, direction + X grind and lip trick, manuals and flatland on d-pad taps, NO COMPLY on UP and BONELESS on UP, UP, specials on two directions then a button; L/R keep the air spin and the R revert. Grinds take the owner's names and order, TAILSLIDE/INVERT/BLINTSLIDE are new trick types, lip tricks are new to this game (axle, nose stall, disaster, invert, bluntslide, rock to fakie) and X or A twice cycles the rail family. ROM 1,867,140 B, md5 1ddb3443, valid NDS header; tests 34/25/50/14 pass. NOT PLAYED."
+    },
+    {
+      "id": "WP-7.49",
+      "phase": 7,
+      "title": "ICW No DQ: the steel chair and the kendo stick sit in the hand and swing with the arm",
+      "start_from": [
+        "ds/icw_source/match.c",
+        "ds/artifacts/icw_wrestling/icw_wrestling.nds"
+      ],
+      "deliverable": "a picked-up chair or stick follows the right hand instead of sitting inside the body",
+      "done_when": "the owner picks the chair up in a No DQ match on the RG DS Plus and sees it swing with the arm",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner play report from the RG DS Plus: in a No DQ match the chair sat inside the body and did not swing. draw_wear() in ds/icw_source/match.c drew the chair and the stick at fixed chest offsets (x 0.30-0.58, y 0.18-0.66), inside the torso and the arm, and the box never followed the arm. It now walks the chest (0.06 lift, twist, torso), the right shoulder (sh[0], roll[0]), the upper arm, the elbow and the forearm, and grips the object at the hand, so P_SWINGW lifts it over the shoulder and P_SWING brings it down across the rival. walk_pose() holds the right arm up (sh[0] 126, roll[0] 20, el[0] 66) while a weapon is in the hand, so the idle carry pose rests the object over the shoulder and off the leg and the mat. ROM 1,868,164 B, md5 7530c3ba, valid NDS header (ARM9 at 16,384, entry 0x02000400); shipped in releases/NOTAREAL_ROMS.zip and the three 2026-12-10 download zips with match.c as the source. NOT PLAYED: no DS emulator here."
+    },
+    {
+      "id": "WP-7.50",
+      "phase": 7,
+      "title": "Bmac Goes to War (N64): camera-relative walking, soft acceleration and an aim that finds the man",
+      "start_from": [
+        "ds/engine/bmac64/source/bmac.c",
+        "ds/engine/bmac64/source/bm_data.h"
+      ],
+      "deliverable": "the walk, the camera swing and the shot direction feel like the studio's other third-person games",
+      "done_when": "the owner plays the cartridge on the RG DS Plus and says the walking and the shooting feel right",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner play report from the handheld: weird handling, hard to control the character and where you shoot. Cause: the stick was tank control (forward/back plus turn), velocity started and stopped dead, the camera copied the body yaw at 0.3 per tick so a turn whipped the picture, and autoaim was 0.16 rad off a body the player was still pointing. Now the stick is a camera-relative walk direction, the body turns onto it at P_TURN_MAX, velocity eases with P_ACCEL 0.30, the camera eases behind the walk at CAM_FOLLOW 0.055 (CAM_AIM while aiming), and with a gun out aim_enemy() takes the nearest man in sight inside AIM_CONE 0.62 and swings the body onto him (AIM_SNAP 0.14) while the shot leaves along the camera, so the crosshair is the line of fire; AUTOAIM 0.20. All numbers live in bm_data.h. Cartridge rebuilt with libdragon (installed in /tmp/n64): nr_bmac64.z64 2,101,248 B, md5 e4b6b68a. test_bmac_n64 4/4: the feature harness passes and the bot still clears all four missions to the ending on Normal (its steering was moved to camera space). NOT BOOTED here: no N64 emulator on this machine today, so the feel is unproven until the owner plays it. The studio's browser build of the military game (kit/nrarcade.js A.military) keeps its own movement and was not changed."
     },
     {
       "id": "WP-7.47",
@@ -1086,7 +1120,7 @@
       "status": "doing",
       "owner": "claude",
       "updated": "2026-12-08",
-      "notes": "N64 now has skater select (Tony, Junior, Paulie, Chris, Vito looks), a saved career (best score and goals per level in EEPROM, next level opens when a goal is met, ending flag), a results card (score, goals, A next level / B title). Checked in ParaLLEl: title shows skater and best/goals, Paulie plays in the blue tracksuit; host tests skate_thps 30/30 incl. career save/unlock/corruption. Not done: spine transfer/secret tapes, DS saves (WP-7.5), career flow after time-up not driven end to end in the emulator."
+      "notes": "N64 now has skater select (Tony, Junior, Paulie, Chris, Vito looks), a saved career (best score and goals per level in EEPROM, next level opens when a goal is met, ending flag), a results card (score, goals, A next level / B title). Checked in ParaLLEl: title shows skater and best/goals, Paulie plays in the blue tracksuit; host tests skate_thps 30/30 incl. career save/unlock/corruption. Not done: spine transfer/secret tapes, DS saves (WP-7.5), career flow after time-up not driven end to end in the emulator. 2026-12-10 (second pass): the vert landing bounce and the move list. ds/engine/skate3d/source/skate3d.c now holds a falling vert board on the wall face (it could land on the flat or over the coping on the deck), land() turns the board through 180 only while it still heads at the wall (a drop-in used to be fired back up the ramp), and the generic drop-off pop no longer runs on the deck behind a quarter pipe (it pre-empted the drop-in). The TRICKS screen is seven pages in the owner order (basic, flips, grabs, grinds, lip, manuals/flatland/wall, specials) with key on top, LEFT/RIGHT or L/R to page; the BASIC page says L1/L2 are L and R1/R2 are R because a DS ROM reads two shoulders. ROM 562,556 B, verify ok; tests skate_levels 45, skate_pro 24, skate_thps 30, rom_markers 34, fixes 25, kit 50, build_stamp 14 all pass. NOT PLAYED: no DS emulator here. 2026-12-10 (third pass): the owner's button layout. Owner: the shoulder functions can differ, but every button that does not need L2/R2 follows the list. skate3d.c now picks the flip, the grab, the grind and the lip trick from one dirn() table (LEFT/RIGHT/UP/DOWN and the four diagonals), Y again inside 24 frames makes DOUBLE then TRIPLE flips, X twice on a rail switches grind, manuals and flatland moved off the shoulders to UP,DOWN / DOWN,UP / X,X pogo / A,A handstand / Y,Y casper / Y+X truck stand / X+A switch foot pogo, NO COMPLY is UP then release B and BONELESS UP,UP then release B, and the four specials are direction sequences on a full gold bar (RIGHT,DOWN+A THE 900, UP,DOWN+Y DOUBLE KICKFLIP INDY, DOWN,RIGHT+X 5-0 OVERTURN, UP,DOWN+X 1-2-3-4 MANUAL). L/R keep the air spin, L+B nollie and R revert. MOVE_PAGES, the coach cards and NR.SKATE_COACH were rewritten with it. ROM 562,556 B, verify ok; the same seven host tests pass. NOT PLAYED: still no DS emulator here. 2026-12-10 (fourth pass): the rest of the owner's list. TAILSLIDE (grind id 15, RIGHT + X), INVERT (lip id 16, LEFT + X) and BLUNTSLIDE (lip id 17, RIGHT + X) are new trick types with their own poses; NOSE STALL and OVERCROOK are printed names of existing ids; FEEBLE and SMITH follow the owner's order; GRIND_N/GRIND_P grew to 18 and IS_LIP/IS_RAIL replace the numeric range tests; X or A twice cycles RAIL_CYCLE or LIP_CYCLE so LIPSLIDE, HURRICANE, DARKSLIDE and ROCK TO FAKIE stay reachable. ROM 563,580 B, verify ok, the seven host tests pass. NOT PLAYED."
     },
     {
       "id": "WP-7.15",
@@ -1672,6 +1706,99 @@
       "owner": "",
       "updated": "2026-12-08",
       "notes": "Owner request 14:23: after everything planned is done, give Joy the most advanced tools for recursive self-improvement. Joy must not be hampered (no forced approval prompts)."
+    },
+    {
+      "id": "WP-7.51",
+      "phase": 7,
+      "title": "ICW: the wrestlers walk up the ring steps and step between the ropes",
+      "start_from": [
+        "ds/icw_source/match.c",
+        "ds/icw_source/arena.c",
+        "ds/artifacts/icw_wrestling/icw_wrestling.nds"
+      ],
+      "deliverable": "an entrance that goes up the steps, across the apron and between the middle and top rope, never through a rope",
+      "done_when": "the owner watches the entrance on the RG DS Plus and sees the wrestler step between the ropes",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner play report: the wrestlers walked through the ropes. Research: steel steps, apron, one hand on the top rope, lead leg over the middle rope, head under the top rope. The old entrance was p->base += 0.02f; p->z += 0.014f; with the climb pose, straight through the rope plane at +-2.95 m. arena.c now draws the apron deck (0.40 m, mat height) and steel steps on the entrance side (0.40, 0.80, 1.20 m treads); the apron skirt hangs from the deck edge (HALF + 0.40f). match.c has five entrance stages and the poses P_APRON, P_STEP, P_ROPEA, P_ROPEB; the lead leg lifts 92 degrees over the middle rope, the chest leans 52 degrees and the pelvis drops 0.12 m so the head clears the 1.29 m top rope. ROM 1,869,188 B, md5 edfb96ef, header intact; shipped in releases/NOTAREAL_ROMS.zip and the three 2026-12-10 download zips with match.c and arena.c as the source. NOT PLAYED: no DS emulator here."
+    },
+    {
+      "id": "WP-7.52",
+      "phase": 7,
+      "title": "ICW Last Man Standing: win by submission, then the winner steps out of the ring",
+      "start_from": [
+        "ds/icw_source/match.c",
+        "ds/icw_source/main.c",
+        "ds/artifacts/icw_wrestling/icw_wrestling.nds"
+      ],
+      "deliverable": "a tap out ends Last Man Standing, and after the bell the winner steps between the ropes and leaves",
+      "done_when": "the owner taps a rival out in Last Man Standing on the RG DS Plus and watches the winner leave the ring",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner: keep the 10 count, but add a submission win and have the winner step out after the bell. Cause of the missing tap out: in update_sub() the computer defender added 3 escape points with a 1 in 4 chance per frame, so esc reached SUB_ESCAPE 60 in about 80 frames and the 150 frame SUB_TAP count never came. The fight is now 1 in 4 above 60 health, 1 in 8 above 35, 1 in 14 below, so a tired rival taps and a fresh one escapes. The ten count stops while a hold is locked, so submissions are a real second win; the hint and the match menu say so. end_match() records the exit side; after 70 frames of the hand raise ring_exit() walks the winner to that rope, steps him between the middle and top rope with P_APRON/P_ROPEA/P_ROPEB, puts him on the floor with P_STEP and leaves him there, loser still down. ROM 1,870,212 B, md5 f78424e9, header intact; shipped in releases/NOTAREAL_ROMS.zip and the three 2026-12-10 download zips with match.c, main.c and arena.c. NOT PLAYED: no DS emulator here."
+    },
+    {
+      "id": "WP-7.53",
+      "phase": 7,
+      "title": "ICW: a typed nickname in the creator, a taunt for each wrestler, Rumble Royale",
+      "start_from": [
+        "ds/icw_source/caw.c",
+        "ds/icw_source/ui.c",
+        "ds/icw_source/match.c",
+        "ds/artifacts/icw_wrestling/icw_wrestling.nds"
+      ],
+      "deliverable": "a touch keyboard for the created wrestler's nickname, one taunt motion per wrestler, and a Rumble Royale in place of the two out of three falls",
+      "done_when": "the owner types a nickname in the creator, sees each wrestler's own taunt, and wins a Rumble Royale by throwing a man over the top rope",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner: (1) let the creator type a nickname on a touch keyboard, (2) give every playable wrestler a unique taunt with different movements, (3) replace the best two out of three falls with Rumble Royale: one new wrestler every 60 seconds, and an elimination only by throwing a man out of the ring. (1) The NAME row is now NICKNAME; a tap anywhere on the row or A opens keyboard() in ui.c: four key rows (letters, then digits, which needed their own row to fit), SPACE, DEL, OK, a title, a plate and a hint. The first tap clears the old name, B cancels, 16 letters max, trailing spaces trimmed; the empty rows of a short tab are guarded so opt[-1] is never touched. (2) taunt_pose() switches on a->id with 15 distinct motion loops (Steve's V with a stamp, Austin's twisting double biceps, Viper beckoning, Joe headbanging, Michelle's hip sway, Danny beating his chest, Rebecca clapping, Cliff pointing, Squid windmilling, Vane's bow, the Thief rubbing his hands, Monte laughing, Heather dancing, Dex's pose down, three for the created wrestler by finisher); it runs in S_TAUNT, S_WIN and on the entrance stage. (3) MT_FALLS is now MT_RUMBLE, RUMBLE ROYALE. NR 4 slots, w[0] is the player, RUMBLE_MEN 5 extra men, RUMBLE_TICK 3600 frames, an entrant waits when the ring is full. try_pin() returns in a rumble; a grapple near the ropes (rope_near(), past 2.15) calls toss_out(), the victim enters S_TOSSED, flies over the top rope, lands on the floor and is out; rumble_check() ends it when one man is left. ai(), the update and wantpin loops, the camera, end_match() and the post-match screen walk all NR slots with nearest_rival(); eliminated men skip ai() and clamp_ring(). walk_in() gives entrants the steps/apron/between-the-ropes entrance. Four health bars stack in the left HUD. ROM 1,874,308 B, md5 5736b41c, header intact; shipped in releases/NOTAREAL_ROMS.zip and the three 2026-12-10 download zips with match.c, main.c, icw.h, caw.c, ui.c and arena.c. NOT PLAYED: no DS emulator here."
+    },
+    {
+      "id": "WP-7.54",
+      "phase": 7,
+      "title": "ICW: the Thief's own mask photo as his face wrap, and the whole name on the picker",
+      "start_from": [
+        "ds/icw_source/cast.c",
+        "ds/icw_source/ui.c",
+        "ds/icw_source/tools/gen_faces_photo.py",
+        "thief.jpg",
+        "ds/artifacts/icw_wrestling/icw_wrestling.nds"
+      ],
+      "deliverable": "the Thief's head and menu picture cut from his white-mask photo, and every wrestler's full name readable on the picker",
+      "done_when": "the owner sees the mask on the Thief in a match and reads every name on CHOOSE YOUR WRESTLER on the RG DS Plus",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner added thief.jpg and asked for it as the Thief's face wrap, and for the whole name on the wrestler picker with smaller letters instead of cut-off ends. Face: tools/gen_faces_photo.py grew a thief entry with his eye centres measured from the picture (x 360 and 613, y 488); the wrap uses the same rule as the other photos (eye distance = 11 of 64 units, face centre at 32/64), then writes data/fc_thief.bin (256 colour + 128x128), data/por_thief.bin (46x46 menu picture) and SKIN_THIEF. cast.c gives the Thief fc_thief_bin and por_thief_bin like everyone else, drops the old 64x64 face_thief_bin and the face_to_portrait override, and gives a flat grey head to anyone without a picture; body tone R8(210,160,125) from his ear and forehead because the mask makes the cheek sample white. The other 14 wraps are byte for byte unchanged (cmp), skin_gen.h only gained SKIN_THIEF, and the tool keeps the SKIN_PYTHON -> SKIN_VIPER rename so a rerun does not undo it. Names: pick_cast() dropped letters past cw-3 pixels; the new draw_text_fit() in ui.c draws the full name and squeezes it sideways to fit, full height kept. ROM 1,882,500 B, md5 e0016704, header intact; the new 128x128 wrap and the 46x46 picture were looked at as pictures (mask centred, eyes aligned). Shipped in releases/NOTAREAL_ROMS.zip and the three 2026-12-10 download zips with cast.c, ui.c, icw.h and the tool. NOT PLAYED: no DS emulator here."
+    },
+    {
+      "id": "WP-7.55",
+      "phase": 7,
+      "title": "ICW: real photo portraits on the wrestler picker",
+      "start_from": [
+        "ds/icw_source/tools/gen_faces_photo.py",
+        "ds/icw_source/cast.c",
+        "ds/artifacts/icw_wrestling/icw_wrestling.nds"
+      ],
+      "deliverable": "a 46x46 head-shot portrait cut from each wrestler's photo, shown on the picker, the HUD and the win banner",
+      "done_when": "the owner opens CHOOSE YOUR WRESTLER on the RG DS Plus and sees photo portraits, not the stretched face texture",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner: the picker showed the 3D face skin as the image; he wants portraits made from the faces. The 46x46 menu picture was a tall 60x92 crop of the curved 128x128 head wrap, squashed into a square, so it read as the skin map. gen_faces_photo.py now has portrait(name): when the wrestler has a photo in refs/photos it crops the photo to a square box 2.9 eye distances wide, centred on the middle of the eyes with the top 0.45 boxes above the eye line, clamps the box inside the picture, and resamples to 46x46; the eye centres are the same ones that place the head wrap, so portrait and head agree. Cliff, the ref, Heather and Dex have no photo and keep the old wrap crop. Only data/por_*.bin changed; every data/fc_*.bin head texture is byte for byte the same, so the 3D heads did not move. cast_portrait() feeds the picker, the match HUD and the win banner, so all three show the new pictures. ROM 1,882,500 B, md5 4618f76e, header intact; the fifteen 46x46 pictures were decoded and looked at as a sheet (ds/docs/icw_portraits_preview.png). Shipped in releases/NOTAREAL_ROMS.zip and the three 2026-12-10 download zips with the updated tool. NOT PLAYED: no DS emulator here."
     }
   ]
 }

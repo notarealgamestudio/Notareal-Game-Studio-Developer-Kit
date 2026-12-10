@@ -351,3 +351,206 @@ Shipped: `icw_wrestling.nds` 1,864,068 B (`e4befb43`) in `ds/artifacts/icw_wrest
 `downloads/Notareal_ROMs_2026-12-10.zip`.
 Not verified: the handheld, the feel in the hands, a wall-to-wall line longer than one ramp pass. Tony Soprano (DS) keeps
 its own vert code in `ds/engine/skate3d/source/skate3d.c`; it was not changed.
+
+## 15. Jabroni Hawk takes the owner's button layout (2026-12-10)
+
+Owner: "do the same thing with jabroni hawk", after the Tony Soprano DS skater got the owner's list. The skater on Joe's
+floor now uses the same pad as Tony Soprano Pro Skater.
+
+`ds/icw_source/house.c`:
+* The keys moved: B ollie (hold to crouch), direction + Y flip, direction + A grab, direction + X grind and lip trick,
+  direction + X at the coping for the lip tricks, UP,DOWN / DOWN,UP manual and nose manual, and the specials on two
+  directions then a button. The old A ollie, B flip, Y grab sets are gone.
+* `dirn()` names the eight directions once, and the flips, the grabs, the grinds and the lip catches all read their move
+  from it, the same helper the Tony skater uses.
+* Y again inside 24 frames of the same flip makes it DOUBLE, then TRIPLE. Grabs: LEFT melon, RIGHT indy (method in vert),
+  UP nosegrab, DOWN tailgrab, UP+LEFT crossbone, UP+RIGHT mute, DOWN+LEFT benihana, DOWN+RIGHT japan.
+* Grinds: UP nosegrind, DOWN 5-0, LEFT noseslide, RIGHT tailslide, UP+LEFT crooked, UP+RIGHT overcrook, DOWN+LEFT feeble,
+  DOWN+RIGHT smith, plain X 50-50 or boardslide by how the rail is hit. X or A twice steps through the rail family, which
+  reaches lipslide, hurricane and darkslide.
+* Lip tricks are new to this game: X axle stall, UP nose stall, DOWN disaster, LEFT invert, RIGHT bluntslide, with the
+  balance meter, A for a handplant, and B (or 75 frames) to drop back in. X or A twice reaches rock to fakie.
+* `GRIND_N` / `GRIND_P` grew from 8 to 18 entries and `IS_LIP` / `IS_RAIL` replace the old `gtype < 8` tests. TAILSLIDE,
+  INVERT and BLUNTSLIDE are new trick types with their own poses.
+* Manuals and flatland left the shoulders: X,X pogo, A,A handstand, Y,Y casper, Y+X truck stand, X+A switch foot pogo, and
+  the 1-2-3-4 manual special. NO COMPLY is UP then release B, BONELESS is UP, UP then release B, L+B is the nollie.
+* The two shoulders keep what the owner left there: L and R spin in the air, R is the revert. The bottom-screen hint lines
+  and the "2 DIRS + KEY!" meter label print the new keys.
+* The map: new ROM `icw_wrestling.nds` 1,867,140 B, md5 `1ddb3443`.
+
+Checked: built with BlocksDS from the ICW tree in the release pack with this `house.c` (`make` exit 0, ARM7 built first),
+NDS header intact (`HOMEBREW`, ARM9 16,384 + 1,831,996), and `strings` on the ROM shows TAILSLIDE, BLUNTSLIDE, OVERCROOK,
+NOSE STALL and the new hint lines. Not checked: played. No DS emulator runs here, so no move was seen to score.
+
+## 16. The steel chair sits in the hand and swings with the arm (2026-12-10)
+
+Owner: "in a no DQ match ... when you pick up a chair ... the chair just gets stuck inside of your body ... fix that".
+
+Cause: `draw_wear()` in `ds/icw_source/match.c` drew the chair and the kendo stick in the chest's own frame, at fixed
+offsets (x 0.30 to 0.58, y 0.18 to 0.66). That box is inside the torso and the near arm, and it did not move when the
+arm moved, so a picked-up chair sat in the body and stayed there through the swing.
+
+`ds/icw_source/match.c`:
+* `draw_wear()` now walks the same chain the body uses: the chest (`0.06` lift, `twist`, `torso`), the right shoulder
+  (`sh[0]`, `roll[0]`), the upper arm (`0.30`), the elbow (`el[0]`) and the forearm, and it puts the grip at the hand
+  (`0.30` out along the forearm). The chair and the stick follow the arm for the whole animation, so `P_SWINGW` lifts
+  them over the shoulder and `P_SWING` brings them down across the rival.
+* The chair is a folded seat and back with the far rail and the two folded legs, gripped at the top of the back, tilted
+  12 degrees out and 8 degrees forward so it clears the ribs. The stick is a metre of bamboo with a wrapped grip and a
+  tsuba ring, so the stick swing also reads as a strike.
+* `walk_pose()` holds the right arm up while a weapon is in the hand (`sh[0]` 126, `roll[0]` 20, `el[0]` 66), so the
+  idle carry pose rests the object over the shoulder instead of hanging it through the leg or the floor.
+
+Checked: `make` in `rom` exit 0 (ARM7 built first), `icw_wrestling.nds` 1,868,164 B, md5 `7530c3ba`, NDS header intact
+(ARM9 at 16,384, entry `0x02000400`), and `strings` shows `A: SWING THE WEAPON`, `STEEL CHAIR` and `THE CHAIR BROKE!`.
+Not checked: played. No DS emulator runs here, so the new grip and the arm-up carry pose were not seen on a screen.
+
+## 17. The wrestlers step between the ropes instead of walking through them (2026-12-10)
+
+Owner: "the wrestlers need to step between the ropes not walk through them. Research how wrestlers get into a wrestling
+ring."
+
+How a wrestler gets into a ring (the research): the steel steps at the ring side take him up to the apron, the canvas
+strip outside the ropes. He stands on it, puts one hand on the top rope, steps the lead leg over the middle rope (waist
+high), ducks his head and shoulders under the top rope, and brings the other leg over. He never passes through a rope.
+The ropes on this ring sit 0.45, 0.87 and 1.29 m above the mat, which are the real proportions.
+
+Cause: the entrance in `match_run()` (`ds/icw_source/match.c`) was one line, `p->base += 0.02f; p->z += 0.014f;` with
+the climb pose, so the body rose and slid forward through the rope plane at +-2.95 m with no gap and no duck.
+
+`ds/icw_source/arena.c`:
+* `draw_apron_deck()` adds the canvas band outside the ropes (0.40 m wide, at mat height), so there is a surface to
+  stand on. The apron skirt now hangs from its edge (`HALF + 0.40f`, was `HALF + 0.05f`).
+* `draw_entrance_steps()` puts the steel steps on the entrance side: 0.40, 0.80 and 1.20 m treads from z -4.95 to
+  -3.42. The wrestlers walk up them, the way real wrestlers reach the apron.
+
+`ds/icw_source/match.c`:
+* The entrance now has five stages: the ramp, up the steps (the feet follow the treads, `base` from `-MAT_Y` to 0 across
+  1.48 m, so they never sink through them), the apron with the right hand on the top rope (`P_APRON`), the step between
+  the ropes, and the walk to the mark.
+* The step through the ropes (`P_ROPEA` to `P_ROPEB`) lifts the lead leg to 92 degrees so the foot clears the middle
+  rope, leans the chest 52 degrees and drops the pelvis 0.12 m so the head and shoulders pass under the top rope, then
+  brings the trailing leg over, and only then stands up (`P_STAND`). The rope plane is crossed once, in that pose.
+
+Checked: `make` in `rom` exit 0 (ARM7 built first), `icw_wrestling.nds` 1,869,188 B, md5 `edfb96ef`, NDS header intact.
+Not checked: played. No DS emulator runs here, so the entrance was not seen on a screen.
+
+## 18. Last Man Standing: a tap out wins, and the winner steps out of the ring (2026-12-10)
+
+Owner: "on the last man standing ... it should be down for a 10 count but also you should have the option to make them
+submit with one of the submission moves, then you step out of the ring after the Bell."
+
+First part - the tap out. The submission system already ran in this match type, but the computer defender filled its
+escape meter by 3 points a frame with a 1 in 4 chance, so `esc` reached `SUB_ESCAPE` (60) in about 80 frames, well
+before the `SUB_TAP` count of 150. The computer escaped every hold, so a tap out could not happen in any match type.
+* `update_sub()` now scales the computer's fight by its health: 1 in 4 a frame above 60 health (it escapes), 1 in 8
+  above 35 (it just misses the bell), 1 in 14 below that (it taps out at about 150 frames). A worn-down rival taps, a
+  fresh one escapes.
+* In Last Man Standing the ten count stops the moment a hold is locked (the man is no longer lying down), so a
+  submission is a real second way to win. The bottom screen says "B+DIR: SUBMISSION HOLD / HOLD IT: HE TAPS OUT" when
+  the rival is down, and the match menu says "NO PINS. A 10 COUNT OR A TAP OUT WINS."
+
+Second part - the exit. `end_match()` records which side of the ring the winner will leave by. The post-match loop
+raises his hand for 70 frames, then `ring_exit()` walks him to that rope, steps him between the middle and top rope
+with the same ducking poses as the entrance (`P_APRON`, `P_ROPEA`, `P_ROPEB`), walks him down the apron onto the floor
+(`P_STEP`) and leaves him standing on the floor. The loser stays where he fell. START or a tap still skips to the card.
+* This is the Last Man Standing finish. The other match types keep the hand-raise.
+
+Checked: `make` in `rom` exit 0 (ARM7 first), no compiler warnings, `icw_wrestling.nds` 1,870,212 B, md5 `f78424e9`,
+NDS header intact. Not checked: played. No DS emulator runs here, so the tap out and the exit were not seen on a screen.
+
+## 19. Your own nickname, a taunt for every wrestler, and Rumble Royale in place of the two out of three falls (2026-12-10)
+
+Owner: "in the Creator character allow users to create their own nickname, with a keyboard on the touch screen
+allowing them to type it. and every playable wrestler should have their own unique taunt with different movements for
+each. replace the best two out of three falls with Rumble Royale match where every 60 seconds a new wrestler comes to
+the ring and to eliminate a wrestler you have to throw them out of the ring"
+
+**Nickname.** The creator's `NAME` row is now `NICKNAME`. A tap anywhere on that row, or A, opens a touch keyboard on
+the bottom screen: four rows of ten keys, then SPACE, DEL and OK, with a title, the typed name in a plate and a
+"TAP THE KEYS. OK WHEN DONE." hint. The first tap clears the old name, B cancels and keeps the old one, the name is
+cut to 16 letters and the trailing spaces come off. `keyboard()` lives in `ui.c`; `caw.c` calls it from
+`open_special()`. Three rows of keys did not fit under the title and the name plate, so the digits got a row of their
+own and the rows are 21 px high on a 23 px pitch. The touch zones are the key rectangles themselves; the arrows at
+the row edges still cycle the presets and the empty rows of a short tab do nothing.
+
+**Taunts.** `taunt_pose(const W *a, Pose *o)` keeps one motion loop per wrestler, picked by `a->id`:
+Steve - both arms in a V with a stamping foot; Austin - double biceps, twisting; Viper - one hand beckons, one on the
+hip; Joe - headbanging, chest to the knees; Michelle - hands on the hips, hip sway; Danny - beating his chest with
+alternating fists; Rebecca - claps over the head then throws the arms wide; Cliff - points at the crowd, fist pump;
+Squid - windmills both arms; Vane - a slow bow, arms folded; the Thief - crouches and rubs his hands; Monte - leans
+back laughing, hands on the hips; Heather - a dance, arms up, hips side to side; Dex - a pose down, arms wide, then a
+front double biceps. The created wrestler gets one of three taunts from the finisher he picked. The same pose runs in
+a match taunt (`S_TAUNT`), in the win (`S_WIN`) and on the entrance stage, so a man moves the same way every time.
+
+**Rumble Royale.** The third match type is now `MT_RUMBLE`, "RUMBLE ROYALE", in place of the two out of three falls
+(`MT_FALLS`). The ring holds four men (`NR`); the player is `w[0]` and five more (`RUMBLE_MEN`) walk down one every
+60 seconds (`RUMBLE_TICK` = 3600 frames). If all four slots are taken the entrant waits, so the ring is never
+over-full. There are no pinfalls: `try_pin()` returns at once. A grapple near the ropes (`rope_near()`, past 2.15 on
+either axis) calls `toss_out()` - the attacker shoves, the victim enters `S_TOSSED`, flies over the top rope to 4.4 on
+the longer axis with his base peaking at 1.05, lands on the floor and is eliminated; `rumble_check()` ends the match
+when one man is left in the ring. The bottom screen shows one health bar per man still in the ring, stacked in the
+left HUD column, and the match menu says "NEW MAN EVERY 60 SECONDS. OVER THE TOP ROPE TO ELIMINATE."
+
+* The loops that assumed two wrestlers - `ai()`, the update loop, the wantpin loop, the camera, `end_match()` and the
+  post-match screen - now walk all `NR` slots and take their target from `nearest_rival()`, so the same code runs a
+  singles match and a rumble. An eliminated man is skipped by `ai()` and by `clamp_ring()`.
+* `walk_in()` is one frame of the entrance walk: the ramp, the steel steps, the apron and the step between the ropes.
+  The pre-match entrance and each rumble entrant use it, so an entrant arrives the same way the player does.
+
+Checked: `make` in `/tmp/icw/arm7` exit 0, then `make` in `/tmp/icw/rom` exit 0, no warnings in `match.c`, `caw.c`,
+`ui.c` or `main.c`; `icw_wrestling.nds` 1,874,308 B, md5 `5736b41c`, NDS header intact. The ROM and the six changed
+sources are in `releases/NOTAREAL_ROMS.zip` and the three 2026-12-10 download zips. Not checked: played. No DS
+emulator runs here, so the keyboard, the taunts and the rumble were not seen on a screen.
+
+## 20. The Thief's own mask photo, and the whole name on the wrestler picker (2026-12-10)
+
+Owner: "I added an image for the face wrap of the thief to make it more realistic and in the menu I wanted to show the
+whole name so you may have to make the letters smaller when picking a wrestler it cuts off the ends of the names"
+
+**The face wrap.** `thief.jpg` (992x997, the white masked face) is the Thief's face now.
+* `tools/gen_faces_photo.py` has a `thief` entry with his eye centres measured from the picture (x 360 and 613, y 488),
+  so the picture is cut to the head the same way as the other photo wraps: eye distance = 11 of 64 units, face centre at
+  32/64 of the width, and the photo's own flat skin tone fills the seam.
+* The tool writes `data/fc_thief.bin` (256 colour palette + 128x128 indices) and `data/por_thief.bin` (the 46x46 menu
+  picture), plus `SKIN_THIEF`. `cast.c` now gives the Thief `fc_thief_bin` and `por_thief_bin` like everyone else and
+  drops the old 64x64 `face_thief_bin` and the `face_to_portrait()` override; a wrestler with no picture of their own
+  gets a flat grey head, never another man's face.
+* His body tone is `R8(210, 160, 125)`, sampled from his ear and forehead, because the white mask makes the tool's
+  cheek sample white.
+* The other 14 wraps came out byte for byte the same (`cmp` on every `fc_*.bin` and `por_*.bin`), and `skin_gen.h` only
+  gained `SKIN_THIEF`. The tool now keeps the hand rename `SKIN_PYTHON` -> `SKIN_VIPER`, so a rerun does not undo it.
+* The tool is mirrored in `ds/icw_source/tools/gen_faces_photo.py` and shipped in the release pack.
+
+**The whole name.** `pick_cast()` gave each tile `cw - 3` pixels for the name and dropped letters from the end (DR. VANE
+came out as VANE, THE THIEF lost its end). The new `draw_text_fit()` in `ui.c` draws the full name and squeezes it
+sideways when it is wider than the tile: each drawn column samples the same string, so the letters get narrower and keep
+their full height. The prefix is no longer stripped.
+
+Checked: `make` in `/tmp/icw/rom` exit 0, no warnings in `cast.c`, `ui.c` or `icw.h`; `icw_wrestling.nds` 1,882,500 B,
+md5 `e0016704`, NDS header intact. The new 128x128 wrap and the 46x46 menu picture were looked at as pictures: the mask
+is centred, the eyes line up and the mouth sits in the right band. Not checked: played. No DS emulator here, so the face
+on the 3D head and the names on the picker were not seen on a screen.
+
+## 21. Real photo portraits on the wrestler picker (2026-12-10)
+
+Owner: "on the menu screen where you choose a wrestler can you make portraits of the wrestlers with the faces instead of
+the 3D face skin being the image"
+
+The picker tile was the 46x46 menu picture, and that picture was a crop of the curved 128x128 head texture: a tall
+60x92 slab of the wrapped face, squashed into a square. It showed the skin map, not a portrait.
+* `tools/gen_faces_photo.py` has a new `portrait(name)`. When the wrestler has a photo in `refs/photos`, it crops the
+  photo itself to a square head shot and resamples it to 46x46: the box is 2.9 eye distances wide and 2.9 tall, centred
+  on the middle of the eyes with its top 0.45 boxes above the eye line, then pushed inside the picture so no skin border
+  is invented at the edges. The eye centres measured for the head wrap place the crop, so the portrait and the head
+  always agree.
+* Faces with no photo of their own (Cliff, the ref, Heather, Dex) keep the old wrap crop, because there is no picture to
+  cut.
+* Only `data/por_*.bin` changed; every `data/fc_*.bin` head texture is byte for byte the same, so the 3D heads did not
+  move. The picker, the match HUD and the win banner all read `cast_portrait()`, so all three show the new pictures.
+
+Checked: `make` in `/tmp/icw/rom` exit 0, no warnings; `icw_wrestling.nds` 1,882,500 B, md5 `4618f76e`, NDS header
+intact. All fifteen 46x46 pictures were decoded and looked at as one sheet (`ds/docs/icw_portraits_preview.png`): the
+photo wrestlers are real head shots now, the synthetic ones are unchanged. Not checked: played. No DS emulator here, so
+the picker was not seen on a screen.
+

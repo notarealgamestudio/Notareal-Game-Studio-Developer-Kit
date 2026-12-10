@@ -17,7 +17,7 @@
 #include "fc_ref_bin.h"
 #include "fc_heather_bin.h"
 #include "fc_dex_bin.h"
-#include "face_thief_bin.h"
+#include "fc_thief_bin.h"
 #include "por_steve_bin.h"
 #include "por_austin_bin.h"
 #include "por_python_bin.h"
@@ -68,14 +68,11 @@ static void defs(void)
     D[C_REF]      = (Def){ "REF", fc_ref_bin, por_ref_bin, SKIN_REF, HAIR_SHORT, 0, 0.95f, 0.97f, R8(70, 60, 56), R8(70, 60, 56), R8(235, 235, 235), R8(30, 30, 34), R8(20, 20, 22), R8(20, 20, 24), .stripes = 1 };
     D[C_SQUID]    = (Def){ "SQUID", fc_squid_bin, por_squid_bin, SKIN_SQUID, HAIR_SHORT, 0, 1.26f, 1.02f, R8(176, 146, 92), R8(176, 146, 92), R8(40, 130, 90), R8(28, 28, 32), R8(28, 28, 32), R8(240, 240, 240), .fin = 0 };
     D[C_VANE]     = (Def){ "DR. VANE", fc_vane_bin, por_vane_bin, SKIN_VANE, HAIR_LONG, 1, 0.90f, 1.02f, R8(156, 156, 164), R8(156, 156, 164), R8(28, 28, 34), R8(28, 28, 34), R8(20, 20, 22), R8(180, 24, 48), .fin = 2, .heel = 1 };
-    D[C_THIEF]    = (Def){ "THE THIEF", 0, por_thief_bin, R8(180, 150, 124), HAIR_LONG, 0, 0.95f, 1.00f, R8(108, 108, 116), R8(108, 108, 116), R8(108, 108, 116), R8(40, 40, 48), R8(24, 24, 24), R8(108, 108, 116), .fin = 1, .heel = 1 };
+    D[C_THIEF]    = (Def){ "THE THIEF", fc_thief_bin, por_thief_bin, R8(210, 160, 125), HAIR_LONG, 0, 0.95f, 1.00f, R8(108, 108, 116), R8(108, 108, 116), R8(108, 108, 116), R8(40, 40, 48), R8(24, 24, 24), R8(108, 108, 116), .fin = 1, .heel = 1 };
     D[C_MONTE]    = (Def){ "MONTE", fc_monte_bin, por_monte_bin, SKIN_MONTE, HAIR_BALD, 0, 1.22f, 1.00f, 0, 0, R8(236, 236, 230), R8(26, 26, 30), R8(20, 20, 22), R8(40, 90, 200), .vest = 1, .fin = 3 };
     D[C_HEATHER]  = (Def){ "HEATHER", fc_heather_bin, por_heather_bin, SKIN_HEATHER, HAIR_LONG, 1, 0.88f, 0.90f, R8(72, 136, 240), R8(72, 136, 240), R8(40, 80, 180), R8(28, 28, 32), R8(28, 28, 32), R8(240, 130, 180), .lodonly = 1 };
     D[C_DEX]      = (Def){ "DEX", fc_dex_bin, por_dex_bin, SKIN_DEX, HAIR_BUN, 0, 1.15f, 1.02f, R8(16, 14, 14), R8(16, 14, 14), R8(120, 60, 160), R8(28, 28, 32), R8(28, 28, 32), R8(255, 220, 90), .lodonly = 1 };
     D[C_CAW]      = (Def){ "", 0, caw_portrait };
-    static u16 thief_por[46 * 46];
-    face_to_portrait((const u16 *)face_thief_bin, thief_por);
-    D[C_THIEF].por = thief_por;
 }
 
 const char *cast_name(int id) { defs(); return id == C_CAW ? caw_name : D[id].name; }
@@ -97,10 +94,13 @@ const Theme *cast_theme(int id)
     return TH[id].used ? &TH[id] : NULL;
 }
 
+static u16 blank_head[64 * 64];                  // a flat grey head for anyone without a picture
+
 const Look *cast_look(int id)
 {
     defs();
     if (id == C_CAW) return &caw_look;
+    if (!blank_head[0]) for (int i = 0; i < 64 * 64; i++) blank_head[i] = RGB15(20, 16, 14);
     if (!built[id]) {
         built[id] = 1;
         const Def *d = &D[id];
@@ -109,7 +109,7 @@ const Look *cast_look(int id)
             .build = d->build, .height = d->height, .hairstyle = d->hs, .fem = d->fem, .overalls = d->overalls, .stripes = d->stripes,
             .vest = d->vest, .sleeveless = d->sleeveless };
         if (d->face) { l->faceTex = load_face(d->face); l->face2x = 1; }
-        else l->faceTex = load_tex_pal((const u16 *)face_thief_bin, 64, 64, 1);
+        else l->faceTex = load_tex_pal(blank_head, 64, 64, 1);
         build_look2(l, d->lodonly);
     }
     return &L[id];
@@ -134,11 +134,10 @@ int pick_cast(u16 *sub, const char *title, const int *ids, int n, void (*top)(vo
                 const u16 *pp = cast_portrait(ids[i]);
                 int ox = (46 - pw) / 2; if (ox < 0) ox = 0;
                 for (int y = 0; y < 46; y++) for (int x = 0; x < pw && x + ox < 46; x++) fb[(y0 + y) * 256 + x0 + x + (pw > 46 ? (pw - 46) / 2 : 0)] = pp[y * 46 + x + ox] | BIT(15);
-                char nm[16]; const char *full = cast_name(ids[i]);
-                if (!strncmp(full, "DR. ", 4)) full += 4; else if (!strncmp(full, "THE ", 4)) full += 4;
-                strncpy(nm, full, 15); nm[15] = 0;
-                while (strlen(nm) > 1 && text_width(font_ui_bin, nm) > cw - 3) nm[strlen(nm) - 1] = 0;
-                draw_text_c(fb, font_ui_bin, x0 + pw / 2, y0 + 46, nm, i == cur ? RGB15(31, 28, 12) : RGB15(26, 26, 30));
+                char nm[24]; const char *full = cast_name(ids[i]);
+                strncpy(nm, full, sizeof nm - 1); nm[sizeof nm - 1] = 0;
+                // the whole name, squeezed sideways when it is wider than the tile
+                draw_text_fit(fb, font_ui_bin, x0 + pw / 2, y0 + 46, nm, i == cur ? RGB15(31, 28, 12) : RGB15(26, 26, 30), cw - 3);
             }
             fill_rect(fb, 0, 172, 256, 192, RGB15(2, 2, 5)); fill_rect(fb, 0, 172, 256, 173, RGB15(29, 23, 7));
             draw_text(fb, font_ui_bin, 6, 177, "TAP, OR D-PAD + A      B: BACK", RGB15(20, 21, 27));

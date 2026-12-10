@@ -1,5 +1,45 @@
 # Tony Soprano Pro Skater (DS) - what was wrong, what fixed it
 
+## The landing bounce and the paged move list (2026-12-10, second pass)
+Owner: "when you come down from the air on the vert ramp the bottom part of the ramp now wants to bounce you out", and "I
+want the move list to go more like this" (the classic THPS list with RG DS Plus button names).
+
+**The bounce: three faults in `ds/engine/skate3d/source/skate3d.c`, all on the way back down.**
+1. **A falling vert air could leave the transition.** Only the drift pulled it back, so a tall air, or one the player spun
+   round, could come down past the base onto the flat or out over the coping onto the deck; either landing runs `land()`
+   in the wrong place. The falling board is now held on the wall face (the "ramp catches the board" rule the ICW air
+   already had): past `AZ - 4.0` or above `AZ - 2.25` in z it is snapped back onto the transition and the drift is zeroed.
+2. **`land()` turned every vert landing through 180 degrees.** That is right for an air that comes down still facing up
+   the wall, but a drop-in (the deck, a lip stall, or an air spun the other way) already travels downhill, so the turn
+   fired it back up the ramp. The turn now happens only while the board still heads at the wall
+   (`cos(yaw) * sign(sz) > 0`).
+3. **The generic drop-off launch ran on the deck behind a quarter pipe.** The `gy - ng > 0.14` test that pops the board
+   over a ledge fired before the dedicated drop-in branch, so a board rolling back over the lip got a flat ollie's pop
+   and was thrown out over the park instead of dropping in down the wall. That test now skips a deck behind a ramp, and
+   the drop-in branch is the one that runs.
+
+Built with BlocksDS (installed again through the Wonderful bootstrap: unpack, `wf-pacman -Syu wf-tools`, add
+`[blocksds] Server = https://blocksds.skylyrac.net/packages/rolling/linux/$arch/`, `wf-pacman -S blocksds-toolchain`),
+`make` in `ds/engine/skate3d` links `nr_skate3d.nds` **562,556 B** (was 559,484; the move-list strings are the growth).
+`node tools/build_soprano.js`: `glorified_crew.nds` **562,556 B**, `verify: ok`, sections SKCF,SKPK,SKLV,SKCH,SKLM,ASET,
+data 15,552/65,536. The new strings are in the ROM (`MOVE LIST`, `RG DS PLUS: L1 / L2 = L,  R1 / R2 = R`,
+`VARIAL KICKFLIP`, `FEEBLE GRIND`). Tests: `test_skate_levels` 45/45, `test_skate_pro` 24/24, `test_skate_thps` 30/30,
+`test_rom_markers` 34/34, `test_fixes` 25/25, `test_kit` 50/50, `test_build_stamp` 14/14 (the studio page and
+`launcher.cjs` were rebuilt because they embed this ROM).
+
+**The move list.** `TRICK_LINES` (21 rows, two columns) is now `MOVE_PAGES`, seven pages in the owner's order: BASIC
+CONTROLS, FLIP TRICKS, GRAB TRICKS, GRIND TRICKS, LIP TRICKS, MANUALS / FLATLAND / WALL, SPECIALS. Key on top and the
+move under it; LEFT/RIGHT, L/R or the touch arrows change page; B or BACK closes it. Every row is a move the engine
+really does on this pad. Two limits are printed on the BASIC page and must stay printed: a DS ROM reads only two
+shoulders, so on the RG DS Plus L1 and L2 are both L (R1/R2 both R), and the list therefore cannot use four separate
+shoulders; and the 900, Double Kickflip Indy, 5-0 Overturn, 1-2-3-4 Manual, pogo, handstand, truck stand, invert and
+bluntslide from the owner's list are not in this engine, so they are not printed. The real specials are JABRONI DRIVER,
+SATELLITE AIR, DARKSLIDE and CASPER.
+
+Not verified: **nobody has played this ROM.** No DS emulator runs here (the DeSmuME Python bindings are not on PyPI and
+the libretro core needs `libGL.so.1`), so the landing, the drop-in and the paged list are built and present in the binary,
+not seen. The handheld is the test.
+
 ## The vert ramp air: same fix as Jabroni Hawk (2026-12-10)
 Owner: "fix the Tony Soprano vert ramps the same way" (after the ICW vert air fix of the same day: a launch that throws the
 skater far too high, and a bounce back towards the middle of the park instead of coming back down the wall).
@@ -505,3 +545,61 @@ Checked with `ds/tools/skatebot.py` on a `-DSK_QUICK -DSK_DBG` build (state read
 * off the deck (+z, rolling in) with X: `grind 6`, combo 268.
 The shipped ROM is rebuilt clean (no debug defines): `glorified_crew.nds` 559,484 B, verify ok, boots to its title.
 Not checked: the handheld, and the N64 build (its own `skate64.c` still has the older moveset).
+
+# The owner's button layout (2026-12-10)
+
+Owner: "the shoulder functions can be different but the other buttons that don't require l2 or r2 should be changed to
+what I said". Every face button and d-pad move now follows that list. The two shoulders a DS ROM really has keep the
+moves the owner did not pin to a face button: L and R spin in the air, L+B is the nollie on the ground, R is the revert
+in the landing window.
+
+`skate3d.c`:
+* `dirn(dx, dy)` turns the pad into one of nine directions (0 none, 1 up, 2 down, 3 left, 4 right, 5 up-left, 6 up-right,
+  7 down-left, 8 down-right). The flips, the grabs, the grinds and the lip catches all pick their move from it, so one
+  table describes each family, as in the owner's list.
+* Flips (air + Y): LEFT kickflip, RIGHT heelflip, UP impossible, DOWN pop shove-it, UP+LEFT hardflip, UP+RIGHT inward
+  heelflip, DOWN+LEFT varial kickflip, DOWN+RIGHT varial heelflip, Y alone kickflip. Y again within 24 frames of the same
+  flip replaces it with DOUBLE, and a third tap with TRIPLE, scored at 2x and 3x. `air_t > flip_t + 7` is the debounce.
+* Grabs (air + A): LEFT melon, RIGHT indy (method in vert), UP nosegrab, DOWN tailgrab, UP+LEFT crossbone, UP+RIGHT mute,
+  DOWN+LEFT benihana, DOWN+RIGHT japan.
+* Grinds (rail + X): the direction picks 50-50, boardslide, nosegrind, 5-0, noseslide, crooked, smith or feeble; X twice
+  within 16 frames switches to the next grind (`gtap_t`).
+* Lip tricks (coping + X): X axle, UP nosepick, DOWN disaster, LEFT/RIGHT rock to fakie.
+* Manuals: UP,DOWN manual, DOWN,UP nose manual, X,X pogo, A,A handstand, Y,Y casper, Y+X truck stand, X+A switch foot
+  pogo. `man_btn` / `man_btn_t` hold the first key of the pair and reset when a manual starts. The shoulder manual is gone.
+* Flat: NO COMPLY is UP then release B (`up2_t`), BONELESS is UP, UP then release B, plain release B is the ollie. The old
+  ground R+Y boneless, R+DOWN+Y no comply and air R fingerflip/laser flip sets are removed, so an R press is only a spin
+  or a revert.
+* Specials (gold bar full, `seq_t` / `seq_a` / `seq_b` keep the last two directions for 40 frames): RIGHT,DOWN+A THE 900
+  (a 900 rotation), UP,DOWN+Y DOUBLE KICKFLIP INDY, DOWN,RIGHT+X 5-0 OVERTURN in a 5-0, UP,DOWN+X 1-2-3-4 MANUAL. A+full
+  in the air is still SATELLITE AIR in vert and JABRONI DRIVER elsewhere.
+* `MOVE_PAGES` now prints those keys and only moves the engine does, and the seven `COACH` cards and `NR.SKATE_COACH` in
+  `kit/nrkit.js` were changed with it.
+
+Checked: `make` builds clean (562,556 B), `build_soprano.js` verifies the sections, the ROM strings carry the new list and
+coach hints, and the host tests pass (skate_levels 45, skate_pro 24, skate_thps 30, rom_markers 34, fixes 25, kit 50,
+build_stamp 14). Not checked: played on hardware or an emulator. There is no DS emulator in this workspace (no
+`libGL.so.1`), so no key press was seen to make a move.
+
+## The rest of the owner's list: the moves that were still missing
+
+Owner: "are you not capable of putting the other moves in and making them function?" They are real moves now, not list
+rows.
+
+* `TAILSLIDE` is grind id 15, on RIGHT + X. Plain X across the rail is still the boardslide, so both are reachable.
+* `INVERT` is lip id 16, on LEFT + X: one hand down on the coping, the board out over the lip (`bpitch 58`, torso back).
+* `BLUNTSLIDE` is lip id 17, on RIGHT + X: board across the coping with the tail locked on it and the nose out.
+* `NOSE STALL` is the printed name of lip id 13 (UP + X). `OVERCROOK` is the printed name of the right-diagonal crooked
+  grind, which shares id 6 with the plain crooked grind (UP + LEFT).
+* FEEBLE and SMITH follow the owner's order: Down + Left is the feeble (id 9), Down + Right the smith (id 5).
+* `GRIND_N` / `GRIND_P` grew from 15 to 18. `IS_LIP()` and `IS_RAIL()` replace the old `gtype < 10` and
+  `gtype >= 10 && gtype <= 13` tests, so the new ids move and balance like their family.
+* X or A twice on a rail steps through `RAIL_CYCLE` (50-50, nosegrind, 5-0, boardslide, noseslide, smith, crooked, feeble,
+  lipslide, hurricane, tailslide, darkslide). X or A twice at the lip steps through `LIP_CYCLE` (axle, rock to fakie,
+  disaster, nose stall, invert, bluntslide). Y on a rail is still the flip out.
+* The move list prints the new names and the two cycle rows, so every move above is written on the TRICKS screen.
+
+Checked: `make` exit 0, `build_soprano.js` verify ok, `glorified_crew.nds` 563,580 B, the ROM strings carry TAILSLIDE,
+INVERT, BLUNTSLIDE, OVERCROOK, NOSE STALL, HURRICANE, LIPSLIDE and both cycle rows. Host tests: skate_levels 45, skate_pro
+24, skate_thps 30, rom_markers 34, fixes 25, kit 50, build_stamp 14, all 0 failed. Not checked: played. There is no DS
+emulator here, so no move was seen to score.

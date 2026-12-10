@@ -36,7 +36,8 @@
 // ---------------------------------------------------------------- poses
 static Pose P_LYINGFD, P_KICK, P_LARIAT, P_CARRY, P_SLAM, P_STAND, P_STANCE, P_WIND, P_PUNCH, P_HIT, P_LOCK, P_LIFT, P_FALL, P_LYING, P_SIT, P_KNEEL,
     P_COVER, P_TAUNT, P_STIFF, P_REFKNEEL, P_CLIMB, P_JABW, P_JAB, P_HOOKW, P_HOOK, P_KNEEW, P_KNEE, P_ROUNDW, P_ROUND, P_STOMP, P_STOMPU, P_ELBU, P_ELBD, P_DROPK, P_BLOCK, P_BOOTW, P_BOOT, P_SPEARW, P_SPEAR, P_LEGD,
-    P_SWINGW, P_SWING;   // No DQ weapon swing
+    P_SWINGW, P_SWING,   // No DQ weapon swing
+    P_APRON, P_STEP, P_ROPEA, P_ROPEB;   // ring entry: the apron, the steps, and the two halves of the step between the ropes
 
 static Pose mk(void) { Pose p; memset(&p, 0, sizeof p); return p; }
 #define PAIR(a, l, r) do { (a)[0] = (l); (a)[1] = (r); } while (0)
@@ -75,6 +76,18 @@ static void init_poses(void)
     P_REFKNEEL = P_KNEEL; P_REFKNEEL.torso = 42; P_REFKNEEL.head = 10; P_REFKNEEL.sh[1] = 160; P_REFKNEEL.el[1] = 10;
     P_CLIMB = P_STAND; PAIR(P_CLIMB.sh, 70, 70); PAIR(P_CLIMB.el, 50, 50); PAIR(P_CLIMB.hip, 60, 0); PAIR(P_CLIMB.kn, 70, 10);
     P_CLIMB.torso = 15;
+    // ring entry, the way a wrestler really does it: up the steel steps, stand on the apron, put one hand on the top
+    // rope, step the lead leg over the middle rope and duck the head and shoulders under the top rope.
+    P_STEP = P_CLIMB;                                    // climbing the steps: knees high, both hands out for balance
+    P_APRON = mk(); P_APRON.torso = 2; P_APRON.head = -6; P_APRON.py = -0.02f;
+    PAIR(P_APRON.sh, 152, 26); PAIR(P_APRON.roll, 12, 10); PAIR(P_APRON.el, 24, 14);
+    PAIR(P_APRON.hip, 6, -8); PAIR(P_APRON.kn, 8, 12);
+    P_ROPEA = mk(); P_ROPEA.torso = 52; P_ROPEA.head = 18; P_ROPEA.py = -0.12f;   // lead leg over, head going under
+    PAIR(P_ROPEA.sh, 156, 92); PAIR(P_ROPEA.roll, 14, 26); PAIR(P_ROPEA.el, 18, 44);
+    PAIR(P_ROPEA.hip, -10, 92); PAIR(P_ROPEA.hroll, 6, 12); PAIR(P_ROPEA.kn, 14, 22);
+    P_ROPEB = P_ROPEA; P_ROPEB.torso = 30; P_ROPEB.head = 10; P_ROPEB.py = -0.06f;  // body through, trailing leg coming over
+    PAIR(P_ROPEB.hip, 58, 26); PAIR(P_ROPEB.kn, 46, 22);
+    PAIR(P_ROPEB.sh, 120, 60); PAIR(P_ROPEB.el, 40, 60);
     P_KICK = P_STANCE; P_KICK.torso = -12; P_KICK.hip[1] = 100; P_KICK.kn[1] = 6; P_KICK.hip[0] = -6; P_KICK.kn[0] = 12;
     PAIR(P_KICK.sh, 35, 30); PAIR(P_KICK.roll, 45, 40); PAIR(P_KICK.el, 30, 30); P_KICK.pz = 0.1f;
     P_LARIAT = P_STANCE; P_LARIAT.torso = 16; P_LARIAT.sh[1] = 88; P_LARIAT.roll[1] = 70; P_LARIAT.el[1] = 0;
@@ -119,10 +132,11 @@ static void init_poses(void)
 // ---------------------------------------------------------------- wrestler state
 enum { S_IDLE, S_STRIKE, S_HIT, S_LOCK_A, S_LOCK_D, S_SUPLEX_A, S_SUPLEX_D, S_DOWN, S_GETUP, S_COVER, S_PINNED,
        S_TAUNT, S_ENTER, S_WIN, S_KICK, S_LARIAT, S_KNOCK, S_FIN_A, S_FIN_D, S_CLIMB, S_CHAIN, S_GROUND, S_DROP, S_BLOCK, S_BOOT, S_SPEAR, S_TOPR,
-       S_SUB_A, S_SUB_D, S_SWING };
+       S_SUB_A, S_SUB_D, S_SWING, S_TOSS, S_TOSSED };
 
 typedef struct {
     const Look *look;
+    int id, alive;     // cast id, and 1 while he is still in the match (Rumble Royale)
     float x, z, yaw;
     float walk, speed;
     int state, t, dur;
@@ -138,11 +152,24 @@ typedef struct {
     float tx, tz, ox, oz;     // top-rope dive: start and target on the mat
 } W;
 
-static W w[2];          // 0 = Steve (player), 1 = Viper (CPU)
+#define NR 4            // wrestlers in the ring at once in a Rumble Royale
+static W w[NR];         // 0 = the player, 1..NR-1 = the computer
 static W ref;
 
 static float wrap180(float a) { while (a > 180) a -= 360; while (a < -180) a += 360; return a; }
 static float dist(const W *a, const W *b) { float dx = a->x - b->x, dz = a->z - b->z; return sqrtf(dx * dx + dz * dz); }
+static int widx(const W *a) { return (int)(a - w); }
+// the man this wrestler is fighting: the nearest live rival, so the same move code works for two or four in the ring
+static W *nearest_rival(const W *a)
+{
+    W *best = NULL; float bd = 1e9f;
+    for (int i = 0; i < NR; i++) {
+        if (&w[i] == a || !w[i].alive) continue;
+        float d = dist(a, &w[i]);
+        if (d < bd) { bd = d; best = &w[i]; }
+    }
+    return best;
+}
 static float face_to(const W *a, const W *b) { return atan2f(b->x - a->x, b->z - a->z) * 57.2958f; }
 static void turn_to(W *a, float yaw, float rate)
 {
@@ -162,6 +189,8 @@ static const char *const SUB_NAME[3] = { "ARM BAR", "LEG LOCK", "SLEEPER HOLD" }
 #define SUB_ESCAPE 60    // escape meter the defender has to fill by mashing
 #define SUB_MASH 6       // what one press of A or B is worth
 static void try_submit(W *a, W *d);
+static int rope_near(const W *p);
+static void toss_out(W *a, W *d);
 
 // Blend through a list of keyposes at given frames.
 static void keys(Pose *out, int t, int n, const int *fr, const Pose *const *ps)
@@ -185,16 +214,116 @@ static void walk_pose(W *a)
         p.el[0] = p.el[1] = 80; p.py -= fabsf(s) * 0.03f;
     }
     p.torso += sinf(frame * 0.08f) * 1.5f;
+    if (a->wep) {                                      // weapon in the hand: the right arm stays up, so the chair or
+        p.sh[0] = 126; p.roll[0] = 20; p.el[0] = 66;   // the stick rests over the shoulder and never sits in the body
+        p.torso -= 3; p.twist += 4;
+    }
     pose_lerp(&a->pose, &a->pose, &p, 0.35f);
+}
+
+// ---------------------------------------------------------------- taunts
+// Every wrestler has his or her own taunt: a short loop of pose changes driven by the taunt timer.
+static void taunt_pose(const W *a, Pose *o)
+{
+    float s = sinf(a->t * 0.15f), s2 = sinf(a->t * 0.075f);
+    Pose p = P_STANCE;
+    switch (a->id) {
+    case C_STEVE:                            // both arms up in a V, swaying, a foot stamping
+        p = P_TAUNT;
+        p.sh[0] = p.sh[1] = 164 + 8 * s; p.roll[0] = 30; p.roll[1] = 38; p.el[0] = p.el[1] = 8;
+        p.head = -22; p.bank = 6 * s; p.hipy = 8 * s; p.kn[1] = 18 + (s < 0 ? -s * 20 : 0);
+        break;
+    case C_AUSTIN:                           // double biceps, twisting side to side
+        p.torso = -4; p.head = -10;
+        p.sh[0] = p.sh[1] = 94; p.roll[0] = p.roll[1] = 66; p.el[0] = p.el[1] = 118;
+        p.twist = 26 * s2; p.hipy = 14 * s2; p.kn[0] = p.kn[1] = 12;
+        break;
+    case C_VIPER:                            // one hand beckons, the other sits on the hip
+        p.torso = 8; p.head = -8;
+        p.sh[0] = 88 + 16 * s; p.roll[0] = 34; p.el[0] = 96 - 30 * s;
+        p.sh[1] = 20; p.roll[1] = 46; p.el[1] = 110; p.twist = 8 * s2;
+        break;
+    case C_JOE:                              // headbang: fists down, chest to the knees
+        p.torso = 30 + 26 * s; p.head = 16 + 16 * s;
+        p.sh[0] = p.sh[1] = 40 - 18 * s; p.el[0] = p.el[1] = 30; p.roll[0] = p.roll[1] = 22;
+        p.hip[0] = p.hip[1] = 20; p.kn[0] = p.kn[1] = 26; p.py = -0.10f - 0.05f * s;
+        break;
+    case C_MICHELLE:                         // hands on the hips, hip sway
+        p.torso = -2; p.head = -12;
+        p.sh[0] = p.sh[1] = 26; p.roll[0] = p.roll[1] = 58; p.el[0] = p.el[1] = 96;
+        p.hipy = 16 * s; p.bank = 8 * s; p.hip[1] = 8 + 10 * s; p.kn[1] = 14;
+        break;
+    case C_DANNY:                            // beats his chest with alternating fists
+        p.torso = 4;
+        p.sh[0] = 62 + 40 * (s > 0 ? s : 0); p.el[0] = 30; p.roll[0] = 44;
+        p.sh[1] = 62 + 40 * (s < 0 ? -s : 0); p.el[1] = 30; p.roll[1] = 44;
+        p.head = -6; p.twist = 10 * s2; p.kn[0] = p.kn[1] = 16;
+        break;
+    case C_REBECCA:                          // claps over the head, then throws the arms wide
+        p.sh[0] = p.sh[1] = 150; p.el[0] = p.el[1] = 10 + 40 * (0.5f - 0.5f * s);
+        p.roll[0] = 10; p.roll[1] = 26; p.head = -16; p.bank = 4 * s2;
+        break;
+    case C_CLIFF:                            // points at the crowd, then a fist pump
+        p.sh[0] = 104 + 30 * s; p.el[0] = 12; p.roll[0] = 16;
+        p.sh[1] = 96 + 30 * s; p.el[1] = 16; p.roll[1] = 22;
+        p.torso = -6; p.head = -12; p.py = 0.03f * (s > 0 ? s : 0);
+        break;
+    case C_SQUID:                            // windmills both arms
+        p.sh[0] = 90 + 60 * s; p.el[0] = 20; p.roll[0] = 30 + 30 * s2;
+        p.sh[1] = 90 - 60 * s; p.el[1] = 20; p.roll[1] = 30 - 30 * s2;
+        p.head = -14; p.hip[1] = 10 + 8 * s; p.kn[1] = 20;
+        break;
+    case C_VANE:                             // slow bow with the arms folded on the chest
+        p.torso = 42 + 10 * s2; p.head = 20;
+        p.sh[0] = p.sh[1] = 40; p.roll[0] = p.roll[1] = 96; p.el[0] = p.el[1] = 120; p.py = -0.06f;
+        break;
+    case C_THIEF:                            // crouches and rubs his hands together
+        p.torso = 34; p.head = -4;
+        p.sh[0] = p.sh[1] = 56; p.el[0] = p.el[1] = 92 + 16 * s; p.roll[0] = p.roll[1] = 30;
+        p.hip[0] = p.hip[1] = 36; p.kn[0] = p.kn[1] = 48; p.py = -0.22f;
+        break;
+    case C_MONTE:                            // hands on the hips, leans back and laughs
+        p.torso = -14; p.head = -26 + 6 * s;
+        p.sh[0] = p.sh[1] = 18; p.roll[0] = p.roll[1] = 70; p.el[0] = p.el[1] = 104;
+        p.py = 0.02f; p.bank = 3 * s; p.twist = 4 * s2;
+        break;
+    case C_HEATHER:                          // dance: arms up, hips side to side
+        p.sh[0] = p.sh[1] = 150; p.el[0] = p.el[1] = 30; p.roll[0] = 20 + 20 * s; p.roll[1] = 20 - 20 * s;
+        p.hipy = 18 * s; p.bank = 10 * s; p.head = -8; p.kn[0] = 10 + 6 * s2;
+        break;
+    case C_DEX:                              // pose down: arms wide, then a front double biceps
+        p.torso = -6;
+        p.sh[0] = 92 + 10 * s; p.roll[0] = 30 + 60 * (0.5f + 0.5f * s2); p.el[0] = 40;
+        p.sh[1] = 92 + 10 * s; p.roll[1] = 30 + 60 * (0.5f - 0.5f * s2); p.el[1] = 40;
+        p.head = -10; p.kn[0] = p.kn[1] = 14;
+        break;
+    case C_CAW:                              // the player's own taunt follows the chosen finisher
+        if (caw_fin == 1) {                  // fists up, shaking them
+            p.sh[0] = p.sh[1] = 120; p.el[0] = p.el[1] = 100; p.roll[0] = p.roll[1] = 70;
+            p.head = -14; p.torso = -4; p.twist = 10 * s;
+        } else if (caw_fin == 2) {           // both arms out, like a snake
+            p.sh[0] = p.sh[1] = 100; p.el[0] = p.el[1] = 8; p.roll[0] = p.roll[1] = 62;
+            p.twist = 18 * s; p.hipy = 8 * s; p.head = -10;
+        } else {                             // both arms up, slowly
+            p.sh[0] = p.sh[1] = 158 + 10 * s; p.el[0] = p.el[1] = 12; p.roll[0] = 26; p.roll[1] = 34;
+            p.head = -18; p.bank = 5 * s;
+        }
+        break;
+    default:                                 // the referee and anyone else
+        p = P_TAUNT; p.sh[0] = p.sh[1] = 168 + 6 * s; p.head = -18;
+        break;
+    }
+    *o = p;
 }
 
 // ---------------------------------------------------------------- referee and the count
 int skip_player_entrance;
 static int pin_count, pin_kick, mash, match_over, banner_shown = -1, ban_timer, player_id, opp_id, ref_distracted, ref_timer, won;
 static u16 *sub;
-int match_type;                       // MT_SINGLES, MT_NODQ, MT_FALLS, MT_CAGE, MT_LMS (set by the caller)
-const char *const MATCH_TYPE_NAME[MT_COUNT] = { "SINGLES", "NO DISQUALIFICATION", "2 OUT OF 3 FALLS", "STEEL CAGE", "LAST MAN STANDING" };
+int match_type;                       // MT_SINGLES, MT_NODQ, MT_RUMBLE, MT_CAGE, MT_LMS (set by the caller)
+const char *const MATCH_TYPE_NAME[MT_COUNT] = { "SINGLES", "NO DISQUALIFICATION", "RUMBLE ROYALE", "STEEL CAGE", "LAST MAN STANDING" };
 static int falls[2], lms_count, lms_t, lms_down = -1, lms_mash, climb[2], win_idx, lms_downs[2];
+static int exit_sx, exit_sg;          // the side the winner leaves the ring by, and which way
 static void end_match(int winner_idx, const char *how);
 static void reverse_lock(W *me, W *them);
 
@@ -213,6 +342,20 @@ static void banner(int id)
 
 static void bars(void)
 {
+    if (match_type == MT_RUMBLE) {                       // up to four fighters: one bar each, stacked left of the HUD
+        for (int i = 0; i < NR; i++) {
+            if (!w[i].alive) continue;
+            int y0 = 33 + i * 8, hw = w[i].health * 62 / 100;
+            for (int y = y0; y < y0 + 5; y++)
+                for (int x = 0; x < 62; x++) {
+                    u16 full = w[i].health > 60 ? RGB15(8, 28, 10) : w[i].health > 30 ? RGB15(31, 22, 4) : RGB15(31, 8, 6);
+                    u16 c = x < hw ? full : RGB15(5, 1, 2);
+                    if (y == y0 && x < hw) c = RGB15(31, 31, 24);
+                    sub[y * 256 + 58 + x] = c | BIT(15);
+                }
+        }
+        return;
+    }
     for (int i = 0; i < 2; i++) {
         int x0 = (i == 0 ? 4 : 130) + 54;
         int hw = w[i].health * 62 / 100, sw = w[i].spirit * 62 / 100;
@@ -300,13 +443,15 @@ static int hint_shown = -1;
 static void move_hint(void)
 {
     if (banner_shown != 0 && banner_shown != 101) return;
-    W *p = &w[0], *o = &w[1];
+    W *p = &w[0], *o = nearest_rival(p);
+    if (!o) return;
     int corner = match_type != MT_CAGE && fabsf(p->x) > 2.0f && fabsf(p->z) > 2.0f;
     int id; const char *l1, *l2;
     int pi = prop_near(p);
     if (p->wep) { id = 1; l1 = "A: SWING THE WEAPON"; l2 = "THREE HITS AND IT BREAKS"; }
     else if (pi >= 0) { id = 1; l1 = "X: PICK IT UP"; l2 = props[pi].kind == 0 ? "STEEL CHAIR" : "KENDO STICK"; }
     else if (corner && o->state == S_DOWN) { id = 1; l1 = "X: TOP ROPE DIVE"; l2 = "RIVAL IS DOWN"; }
+    else if (o->state == S_DOWN && match_type == MT_LMS) { id = 2; l1 = "B+DIR: SUBMISSION HOLD"; l2 = "HOLD IT: HE TAPS OUT"; }
     else if (o->state == S_DOWN) { id = 2; l1 = "B+DIR: SUBMISSION HOLD"; l2 = "A: STOMP   Y: PIN"; }
     else if (p->spirit >= 50 && p->spirit < 100) { id = 3; l1 = "POWER MOVE READY"; l2 = "B+UP: CHOKESLAM"; }
     else {
@@ -343,7 +488,7 @@ static void try_strike(W *a, W *d)
         set_state(a, S_GROUND, a->mv == 1 ? 56 : a->mv == 2 ? 50 : 40); a->cool = 6; return;
     }
     if (a->run) { a->chit = 0; if (in_dir == 1) set_state(a, S_SPEAR, 46); else set_state(a, S_LARIAT, 40); a->run = 0; a->cool = 20; return; }   // running: A clothesline, UP+A spear
-    a->rake = (a == &w[1]) && cast_heel(opp_id) && ref_distracted;   // heels only cheat when the ref looks away
+    a->rake = (a != &w[0]) && cast_heel(a->id) && ref_distracted;   // heels only cheat when the ref looks away
     if (match_type == MT_NODQ && (rand() & 3) == 0) a->rake = 1;     // anything goes
     a->combo = 0;
     if (in_dir == 2 && !a->rake) { set_state(a, S_BOOT, 32); a->cool = 10; return; }                  // DOWN+A: big boot
@@ -379,6 +524,7 @@ static void try_grapple(W *a, W *d)
 {
     if (a->state != S_IDLE || a->cool) return;
     if (pull_down(a, d)) return;
+    if (match_type == MT_RUMBLE && rope_near(d) && dist(a, d) < 1.45f) { toss_out(a, d); return; }   // near the ropes: throw him out
     if (d->state == S_DOWN && dist(a, d) < 1.7f) { try_submit(a, d); return; }   // B on a downed rival: lock a submission
     if (a->run) { set_state(a, S_DROP, 40); a->run = 0; a->cool = 24; return; }   // running + grapple: dropkick
     if (dist(a, d) < 1.35f && standing(d) && d->state != S_HIT) {
@@ -417,6 +563,7 @@ static void try_pin(W *a, W *d)
 {
     if (a->state != S_IDLE || d->state != S_DOWN || dist(a, d) > 1.6f) return;
     if (match_type == MT_LMS) return;                 // no pinfalls: the ref counts to ten instead
+    if (match_type == MT_RUMBLE) return;              // a rumble is won by throwing men over the top rope
     set_state(a, S_COVER, 9999);
     set_state(d, S_PINNED, 9999);
     d->facedown = 0;
@@ -439,9 +586,10 @@ static void try_block(W *a, W *d)
 static void try_taunt(W *a)
 {
     if (a->state != S_IDLE || a->cool) return;
+    W *rival = nearest_rival(a);
     if (match_type == MT_CAGE && (fabsf(a->x) > 2.1f || fabsf(a->z) > 2.1f)) {   // at the wall: start climbing out
-        W *o = (a == &w[0]) ? &w[1] : &w[0];
-        if (!standing(o) || o->state == S_HIT) {
+        W *o = rival;
+        if (o && (!standing(o) || o->state == S_HIT)) {
             if (fabsf(a->x) > fabsf(a->z)) a->yaw = a->x > 0 ? 90 : -90; else a->yaw = a->z > 0 ? 0 : 180;
             set_state(a, S_CLIMB, 210);
             banner_text("CLIMBING THE CAGE!", RGB15(31, 31, 31));
@@ -449,8 +597,8 @@ static void try_taunt(W *a)
         }
     }
     if (match_type != MT_CAGE && fabsf(a->x) > 2.0f && fabsf(a->z) > 2.0f) {       // in a corner: climb to the top rope and fly at a downed rival
-        W *o = (a == &w[0]) ? &w[1] : &w[0];
-        if (o->state == S_DOWN && dist(a, o) > 1.8f && dist(a, o) < 5.4f) {
+        W *o = rival;
+        if (o && o->state == S_DOWN && dist(a, o) > 1.8f && dist(a, o) < 5.4f) {
             a->yaw = face_to(a, o);
             set_state(a, S_TOPR, 170);
             banner_text("TOP ROPE!", RGB15(31, 31, 31));
@@ -466,7 +614,7 @@ static void update_w(W *a, W *d, int idx)
 {
     a->t++;
     if (a->cool) a->cool--;
-    if (a->state != S_TOPR && a->state != S_CLIMB && a->base > 0) a->base = 0;   // knocked off the ropes
+    if (a->state != S_TOPR && a->state != S_CLIMB && a->state != S_TOSSED && a->base > 0) a->base = 0;   // knocked off the ropes
     switch (a->state) {
     case S_IDLE:
         walk_pose(a);
@@ -724,7 +872,7 @@ static void update_w(W *a, W *d, int idx)
                 def->yaw = wrap180(att->yaw + 180);
                 if (att->spirit >= 100) {
                     att->fdmg = def->fdmg = 0;
-                    att->fin = cast_fin(att == &w[1] ? opp_id : player_id);   // 0 slam, 1 DDT, 2 neckbreaker
+                    att->fin = cast_fin(att->id);   // 0 slam, 1 DDT, 2 neckbreaker
                     def->fin = att->fin;
                     set_state(att, S_FIN_A, att->fin ? 100 : 130);
                     set_state(def, S_FIN_D, att->fin ? 100 : 130);
@@ -822,9 +970,8 @@ static void update_w(W *a, W *d, int idx)
         break;
     }
     case S_TAUNT: {
-        static const int fr[4] = { 0, 15, 55, 70 };
-        const Pose *ps[4] = { &P_STANCE, &P_TAUNT, &P_TAUNT, &P_STANCE };
-        keys(&a->pose, a->t, 4, fr, ps);
+        Pose p; taunt_pose(a, &p);
+        pose_lerp(&a->pose, &a->pose, &p, 0.30f);
         if (a->t >= a->dur) set_state(a, S_IDLE, 0);
         break;
     }
@@ -871,24 +1018,50 @@ static void update_w(W *a, W *d, int idx)
         }
         break;
     }
-    case S_WIN:
-        pose_lerp(&a->pose, &a->pose, &P_TAUNT, 0.15f);
-        a->pose.sh[0] = 170 + sinf(frame * 0.1f) * 8;
+    case S_TOSS: {                                     // shove him over the top rope
+        Pose p = P_STANCE; p.torso = -10; p.head = -8;
+        PAIR(p.sh, 120, 120); PAIR(p.roll, 20, 20); PAIR(p.el, 20, 20);
+        p.hip[1] = 20; p.kn[1] = 10;
+        pose_lerp(&a->pose, &a->pose, &p, 0.35f);
+        if (a->t >= a->dur) set_state(a, S_IDLE, 0);
         break;
+    }
+    case S_TOSSED: {                                   // over the ropes and down to the floor: out of the match
+        float k = a->t / 34.0f; if (k > 1) k = 1;
+        float e = k * k;
+        a->x = a->ox + (a->tx - a->ox) * e; a->z = a->oz + (a->tz - a->oz) * e;
+        a->base = (a->t < 34) ? 1.05f * sinf(k * 3.14159f) : -MAT_Y;
+        Pose p = P_STIFF; p.body = -80 * k; p.head = 20; p.py = -0.2f;
+        PAIR(p.sh, 140, 150); PAIR(p.roll, 40, 34); PAIR(p.el, 20, 26);
+        PAIR(p.hip, 20, 30); PAIR(p.kn, 30, 40);
+        pose_lerp(&a->pose, &a->pose, &p, 0.4f);
+        if (a->t == 34) { sfx(SFX_SLAM); motion_fall(&a->mo, 0.6f, 2.0f); }
+        if (a->t >= a->dur) { a->alive = 0; a->base = -MAT_Y; set_state(a, S_GETUP, 90); }
+        break;
+    }
+    case S_WIN: {
+        Pose p; taunt_pose(a, &p);
+        pose_lerp(&a->pose, &a->pose, &p, 0.15f);
+        break;
+    }
     }
     (void)idx;
 }
 
 static void separate(void)
 {
-    if (!standing(&w[0]) || !standing(&w[1])) return;
-    float dx = w[1].x - w[0].x, dz = w[1].z - w[0].z, d = sqrtf(dx * dx + dz * dz);
-    if (d < 0.62f && d > 0.001f) {
-        float push = (0.62f - d) * 0.5f;
-        dx /= d; dz /= d;
-        w[0].x -= dx * push; w[0].z -= dz * push;
-        w[1].x += dx * push; w[1].z += dz * push;
-    }
+    for (int i = 0; i < NR; i++)
+        for (int j = i + 1; j < NR; j++) {
+            W *a = &w[i], *b = &w[j];
+            if (!a->alive || !b->alive || !standing(a) || !standing(b)) continue;
+            float dx = b->x - a->x, dz = b->z - a->z, d = sqrtf(dx * dx + dz * dz);
+            if (d < 0.62f && d > 0.001f) {
+                float push = (0.62f - d) * 0.5f;
+                dx /= d; dz /= d;
+                a->x -= dx * push; a->z -= dz * push;
+                b->x += dx * push; b->z += dz * push;
+            }
+        }
 }
 
 static void clamp_ring(W *a)
@@ -980,7 +1153,8 @@ static void update_ref(void)
 {
     ref.t++;
     if (ref.state == S_COVER) {
-        W *pinned = (w[0].state == S_PINNED) ? &w[0] : &w[1];
+        W *pinned = &w[1];
+        for (int i = 0; i < NR; i++) if (w[i].state == S_PINNED) { pinned = &w[i]; break; }
         // kneel by the pinned wrestler's shoulders
         float hx = sinf(pinned->yaw / 57.2958f), hz = cosf(pinned->yaw / 57.2958f);
         float tx = pinned->x - hx * 0.9f + hz * 0.55f, tz = pinned->z - hz * 0.9f - hx * 0.55f;
@@ -1006,7 +1180,10 @@ static void update_ref(void)
     } else {
         if (--ref_timer <= 0 && !match_over && w[1].state != S_ENTER) { ref_distracted = 110; banner(15); }
         // stay off the action, on the camera side, facing the wrestlers
-        float mx = (w[0].x + w[1].x) * 0.5f, mz = (w[0].z + w[1].z) * 0.5f;
+        float sx = 0, sz = 0; int n = 0;
+        for (int i = 0; i < NR; i++) if (w[i].alive) { sx += w[i].x; sz += w[i].z; n++; }
+        if (n == 0) n = 1;
+        float mx = sx / n, mz = sz / n;
         float tx = mx + 1.7f, tz = mz - 1.2f;
         if (tx > 2.5f) tx = mx - 1.7f;
         if (tz < -2.5f) tz = -2.5f;
@@ -1028,12 +1205,17 @@ static void update_ref(void)
 static void update_sub(void)
 {
     if (match_over) return;
-    int di = (w[0].state == S_SUB_D) ? 0 : (w[1].state == S_SUB_D) ? 1 : -1;
+    int di = -1;
+    for (int i = 0; i < NR; i++) if (w[i].alive && w[i].state == S_SUB_D) { di = i; break; }
     if (di < 0) return;
-    W *d = &w[di], *a = &w[1 - di];
-    if (a->state != S_SUB_A) return;                 // the holder let go
+    W *d = &w[di], *a = NULL;
+    for (int i = 0; i < NR; i++) if (i != di && w[i].state == S_SUB_A) a = &w[i];
+    if (!a) return;                                  // the holder let go
     if (!sub_started) sub_started = 1;
-    if (di == 1 && (rand() % 4) == 0) d->esc += 3;   // the CPU fights the hold
+    if (di == 1) {                                   // the CPU fights the hold, but a worn-down rival cannot keep it up:
+        int h = d->health, chance = h > 60 ? 4 : h > 35 ? 8 : 14;   // at full health he escapes, at half he just fails
+        if ((rand() % chance) == 0) d->esc += 3;
+    }
     if (match_type != MT_NODQ && match_type != MT_CAGE && (fabsf(d->x) > 2.25f || fabsf(d->z) > 2.25f) && a->t > 40) {
         banner_text("ROPE BREAK!", RGB15(31, 26, 10));       // the ropes save him
         set_state(a, S_IDLE, 0); a->cool = 18;
@@ -1053,7 +1235,7 @@ static void update_sub(void)
         static char how[32]; strcpy(how, SUB_NAME[a->sub]); strcat(how, " - TAPPED OUT");
         banner_text("TAP OUT!", RGB15(31, 26, 10));
         set_state(d, S_DOWN, 99999);
-        end_match(1 - di, how);
+        end_match(widx(a), how);
         sub_started = 0;
     }
 }
@@ -1075,8 +1257,12 @@ static void reverse_lock(W *me, W *them)
 static void update_pin(void)
 {
     if (ref.state != S_COVER) return;
-    int pi = (w[0].state == S_PINNED) ? 0 : 1;
-    W *p = &w[pi], *a = &w[1 - pi];
+    int pi = -1;
+    for (int i = 0; i < NR; i++) if (w[i].state == S_PINNED) { pi = i; break; }
+    if (pi < 0) return;
+    W *p = &w[pi], *a = NULL;
+    for (int i = 0; i < NR; i++) if (i != pi && w[i].state == S_COVER) a = &w[i];
+    if (!a) return;
     int ph = ref.t % 50;
     int kick = 0;
     if (pi == 1) {
@@ -1106,29 +1292,18 @@ static void update_pin(void)
         a->cool = 30;
         return;
     }
-    if (pin_count >= 3) {
-        int wi = 1 - pi;
-        if (match_type == MT_FALLS && ++falls[wi] < 2) {     // first fall: both reset, the pinned man recovers a bit
-            sfx(SFX_BELL);
-            char b[40]; strcpy(b, "FALL TO "); strcat(b, cast_name(wi ? opp_id : player_id));
-            banner_text(b, RGB15(31, 26, 10)); ban_timer = 150;
-            char sc[24] = "FALLS  0 - 0"; sc[7] = '0' + falls[0]; sc[11] = '0' + falls[1];
-            draw_text_c(sub, font_ui_bin, 128, 104, sc, RGB15(31, 31, 31));
-            set_state(p, S_GETUP, 70); set_state(a, S_GETUP, 70); a->pose = P_SIT;
-            p->health += 30; if (p->health > 100) p->health = 100;
-            set_state(&ref, S_IDLE, 0);
-            return;
-        }
-        static char how[24]; strcpy(how, "TWO FALLS TO 0"); how[13] = '0' + falls[1 - wi];
-        end_match(wi, match_type == MT_FALLS ? how : NULL);
-    }
+    if (pin_count >= 3) end_match(widx(a), NULL);
 }
 
 static void end_match(int wi, const char *how)
 {
-    W *win = &w[wi], *los = &w[1 - wi];
+    W *win = &w[wi], *los = NULL;
+    for (int i = 0; i < NR; i++) if (i != wi && w[i].alive) { los = &w[i]; break; }
+    if (!los) los = &w[0];
     match_over = 1; win_idx = wi; sfx(SFX_BELL); sfx(SFX_CROWD); bgm_stop();
-    char b[32]; strcpy(b, cast_name(wi ? opp_id : player_id)); strcat(b, " WINS!");
+    exit_sx = fabsf(win->x) > fabsf(win->z);                 // which side he will leave the ring by
+    exit_sg = (exit_sx ? win->x : win->z) < 0 ? -1 : 1;
+    char b[32]; strcpy(b, cast_name(win->id)); strcat(b, " WINS!");
     banner_text(b, wi == 0 ? RGB15(16, 24, 31) : RGB15(31, 14, 14)); ban_timer = 0; won = (wi == 0);
     if (how) draw_text_c(sub, font_ui_bin, 128, 104, how, RGB15(31, 28, 12));
     set_state(&ref, S_IDLE, 0);
@@ -1136,6 +1311,158 @@ static void end_match(int wi, const char *how)
     if (win->state == S_SUB_A) { set_state(win, S_GETUP, 70); win->pose = P_KNEEL; }   // let go of the hold and stand up to win
     if (!standing(los) && los->state != S_DOWN) { los->state = S_DOWN; los->t = 0; }
     if (los->state == S_DOWN || los->state == S_PINNED) { los->state = S_DOWN; los->dur = 99999; }
+}
+
+// After the bell the winner steps between the ropes and leaves the ring the way he came in.
+static void ring_exit(W *p)
+{
+    float s = exit_sx ? p->x : p->z, a = fabsf(s);
+    p->yaw = exit_sx ? (exit_sg > 0 ? 90.0f : -90.0f) : (exit_sg > 0 ? 0.0f : 180.0f);
+    if (a < 3.62f) { if (exit_sx) p->x += exit_sg * 0.012f; else p->z += exit_sg * 0.012f; }
+    p->speed = 0.012f;
+    if (a < 2.40f) {                                     // walk to the ropes
+        p->walk += 0.14f;
+        Pose q = P_STAND; float sn = sinf(p->walk);
+        q.hip[0] += 22 * sn; q.hip[1] -= 22 * sn; q.kn[0] += sn < 0 ? -sn * 30 : 3; q.kn[1] += sn > 0 ? sn * 30 : 3;
+        q.sh[0] -= 16 * sn; q.sh[1] += 16 * sn; q.torso = -4; q.head = -6;
+        pose_lerp(&p->pose, &p->pose, &q, 0.3f);
+    } else if (a < 3.10f) {                              // step between the middle and the top rope
+        float k = (a - 2.40f) / 0.70f; if (k < 0) k = 0; if (k > 1) k = 1;
+        Pose q;
+        if (k < 0.35f) pose_lerp(&q, &P_APRON, &P_ROPEA, k / 0.35f);
+        else if (k < 0.80f) pose_lerp(&q, &P_ROPEA, &P_ROPEB, (k - 0.35f) / 0.45f);
+        else pose_lerp(&q, &P_ROPEB, &P_STAND, (k - 0.80f) / 0.20f);
+        pose_lerp(&p->pose, &p->pose, &q, 0.25f);
+    } else if (a < 3.62f) {                              // step down off the apron to the floor
+        p->walk += 0.18f;
+        float k = (a - 3.38f) / 0.24f; if (k < 0) k = 0; if (k > 1) k = 1;
+        p->base = -MAT_Y * k;
+        Pose q = P_STEP; float sn = sinf(p->walk);
+        q.hip[0] = sn < 0 ? 50 : 4; q.kn[0] = sn < 0 ? 60 : 10;
+        q.hip[1] = sn > 0 ? 50 : 4; q.kn[1] = sn > 0 ? 60 : 10;
+        pose_lerp(&p->pose, &p->pose, &q, 0.3f);
+    } else {
+        p->base = -MAT_Y;                                // on the floor, out of the ring
+        pose_lerp(&p->pose, &p->pose, &P_STAND, 0.2f);
+    }
+}
+
+// One frame of the walk from the stage to the ring: the ramp, the steel steps, the apron and the step between the
+// ropes. Returns 1 when he has reached the mark.
+static int walk_in(W *p, float goal)
+{
+    const float foot = -4.90f;                            // foot of the ring steps
+    const float deck = -(HALF + 0.42f);                   // top step, level with the apron
+    const float apron = -(HALF + 0.10f);                  // on the apron, just outside the ropes
+    if (p->z < foot) {                                    // walk the ramp
+        p->speed = 0.022f; p->z += p->speed; p->walk += 0.16f; p->yaw = 0;
+        Pose q = P_STAND; float s = sinf(p->walk);
+        q.hip[0] += 22 * s; q.hip[1] -= 22 * s; q.kn[0] += s < 0 ? -s * 30 : 3; q.kn[1] += s > 0 ? s * 30 : 3;
+        q.sh[0] -= 16 * s; q.sh[1] += 16 * s; q.torso = -4; q.head = -6;
+        pose_lerp(&p->pose, &p->pose, &q, 0.3f);
+        return 0;
+    }
+    if (p->z < deck) {                                    // climb the steel steps up to the apron
+        p->speed = 0.016f; p->z += p->speed; p->walk += 0.20f; p->yaw = 0;
+        float k = (p->z - foot) / (deck - foot); if (k < 0) k = 0; if (k > 1) k = 1;
+        float st = k * 3.0f;
+        int tr = (int)st; float fr = st - tr;
+        if (fr < 0.70f) fr = 0; else fr = (fr - 0.70f) / 0.30f;
+        p->base = -MAT_Y + MAT_Y * ((tr + fr) / 3.0f);
+        Pose q = P_STEP; float s = sinf(p->walk);
+        q.hip[0] = s < 0 ? 62 : 4; q.kn[0] = s < 0 ? 74 : 10;
+        q.hip[1] = s > 0 ? 62 : 4; q.kn[1] = s > 0 ? 74 : 10;
+        pose_lerp(&p->pose, &p->pose, &q, 0.3f);
+        return 0;
+    }
+    if (p->z < apron) {                                   // stand on the apron and reach for the top rope
+        p->base = 0; p->speed = 0.014f; p->z += p->speed; p->walk += 0.14f; p->yaw = 0;
+        pose_lerp(&p->pose, &p->pose, &P_APRON, 0.2f);
+        return 0;
+    }
+    if (p->z < -2.35f) {                                  // step between the middle and the top rope
+        p->base = 0; p->speed = 0.014f; p->z += p->speed; p->yaw = 0;
+        float k = (p->z - apron) / (-2.35f - apron); if (k < 0) k = 0; if (k > 1) k = 1;
+        Pose q;
+        if (k < 0.40f) pose_lerp(&q, &P_APRON, &P_ROPEA, k / 0.40f);
+        else if (k < 0.78f) pose_lerp(&q, &P_ROPEA, &P_ROPEB, (k - 0.40f) / 0.38f);
+        else pose_lerp(&q, &P_ROPEB, &P_STAND, (k - 0.78f) / 0.22f);
+        pose_lerp(&p->pose, &p->pose, &q, 0.25f);
+        return 0;
+    }
+    p->base = 0;
+    if (p->z < goal) { p->z += 0.02f; p->walk += 0.14f; pose_lerp(&p->pose, &p->pose, &P_STAND, 0.2f); return 0; }
+    return 1;
+}
+
+// ---------------------------------------------------------------- Rumble Royale
+// Four men in the ring at once. A new wrestler walks down every sixty seconds, and the only way out is over the top
+// rope: a grapple close to the ropes throws the rival out, and the last man in the ring wins the match.
+#define RUMBLE_TICK 3600                                  // frames between entrants (60 seconds)
+#define RUMBLE_MEN  5                                     // how many come down after the first two
+static int rumble_t, rumble_queue, rumble_next;
+static const int RUMBLE_ROSTER[] = { C_VIPER, C_JOE, C_MICHELLE, C_DANNY, C_REBECCA, C_CLIFF, C_SQUID, C_VANE, C_THIEF, C_MONTE, C_HEATHER, C_DEX, C_AUSTIN, C_STEVE };
+#define RUMBLE_N ((int)(sizeof RUMBLE_ROSTER / sizeof RUMBLE_ROSTER[0]))
+
+static int rope_near(const W *p) { return fabsf(p->x) > 2.15f || fabsf(p->z) > 2.15f; }
+
+static void toss_out(W *a, W *d)
+{
+    a->yaw = face_to(a, d);
+    set_state(a, S_TOSS, 30);
+    set_state(d, S_TOSSED, 120);
+    d->ox = d->x; d->oz = d->z;
+    if (fabsf(d->x) > fabsf(d->z)) { d->tx = d->x > 0 ? 4.4f : -4.4f; d->tz = d->z; }
+    else { d->tx = d->x; d->tz = d->z > 0 ? 4.4f : -4.4f; }
+    d->health -= 6; if (d->health < 0) d->health = 0;
+    banner_text("OVER THE TOP ROPE!", RGB15(31, 26, 10));
+    sfx(SFX_SLAM);
+}
+
+static int free_slot(void)
+{
+    for (int i = 1; i < NR; i++) if (!w[i].alive && !w[i].look) return i;              // never used yet
+    for (int i = 1; i < NR; i++) if (!w[i].alive && w[i].state == S_IDLE) return i;    // out and standing outside
+    return -1;
+}
+
+static void rumble_enter(void)
+{
+    int s = free_slot();
+    if (s < 0 || rumble_queue <= 0) return;
+    int guard = 0;
+    while (guard++ < RUMBLE_N && RUMBLE_ROSTER[rumble_next % RUMBLE_N] == w[0].id) rumble_next++;
+    int id = RUMBLE_ROSTER[rumble_next % RUMBLE_N]; rumble_next++;
+    w[s] = (W){ .look = cast_look(id), .id = id, .alive = 1, .x = 0, .z = -7.0f, .yaw = 0, .base = -MAT_Y,
+                .health = 100, .spirit = 30, .pose = P_STAND };
+    set_state(&w[s], S_ENTER, 0);
+    rumble_queue--; rumble_t = 0;
+    char b[40]; strcpy(b, cast_name(id)); strcat(b, " IS IN!");
+    banner_text(b, RGB15(31, 26, 10));
+}
+
+static void rumble_setup(void)
+{
+    w[0].alive = w[1].alive = 1;
+    w[0].x = 0; w[0].z = 1.2f; w[0].yaw = 180; w[0].base = 0; w[0].pose = P_STANCE; set_state(&w[0], S_IDLE, 0);
+    w[1].x = 0; w[1].z = -1.2f; w[1].yaw = 0; w[1].base = 0; w[1].pose = P_STANCE; set_state(&w[1], S_IDLE, 0);
+    rumble_queue = RUMBLE_MEN; rumble_t = 0; rumble_next = 0;
+}
+
+static void rumble_tick(void)
+{
+    if (match_over || rumble_queue <= 0) return;
+    if (rumble_t < RUMBLE_TICK) { rumble_t++; return; }
+    rumble_enter();                                   // waits here while all four corners are taken
+}
+
+static void rumble_check(void)
+{
+    if (match_over || match_type != MT_RUMBLE) return;
+    int last = -1, n = 0;
+    for (int i = 0; i < NR; i++) if (w[i].alive) { last = i; n++; }
+    if (!w[0].alive) { end_match(n ? last : 1, "THROWN OUT OF THE RING"); return; }
+    if (n == 1 && rumble_queue == 0) end_match(last, "LAST MAN IN THE RING");
 }
 
 // Last Man Standing: whenever someone is down the ref counts to ten; the player mashes A/B to beat it.
@@ -1252,13 +1579,31 @@ static void draw_wear(const Look *lk, float x, float z, float yaw, const Pose *p
         box(-0.005f, 0.55f, 0.075f, 0.03f, 0.61f, 0.10f, 128, 6, 10);
         box(-0.15f, 0.28f, 0.10f, 0.02f, 0.40f, 0.13f, 138, 10, 12);
     }
-    if (wep == 1) {                                     // steel chair held up in the right hand
-        box(0.30f, 0.24f, -0.18f, 0.58f, 0.62f, -0.12f, 152, 154, 162);
-        box(0.30f, 0.62f, -0.18f, 0.58f, 0.66f, 0.10f, 130, 132, 140);
-        box(0.36f, 0.18f, -0.18f, 0.52f, 0.24f, -0.12f, 108, 110, 118);
-    } else if (wep == 2) {                              // kendo stick, held out in front
-        box(0.30f, 0.26f, -0.20f, 0.35f, 0.31f, 0.62f, 198, 158, 96);
-        box(0.29f, 0.25f, -0.30f, 0.36f, 0.32f, -0.20f, 120, 86, 52);
+    if (wep) {                                          // the weapon sits in the right hand: walk the same chest and
+        float sx = (lk->fem ? 0.172f : 0.218f) * lk->build;   // arm chain that draw_wrestler uses, then the forearm, so
+        glPushMatrix();                                 // it follows the arm through the whole swing
+        glTranslatef(0, 0.06f, 0);
+        glRotateY(p->twist);
+        glRotateX(p->torso);
+        glTranslatef(sx, 0.47f, 0);
+        glRotateZ(p->roll[0]);
+        glRotateX(-p->sh[0]);
+        glTranslatef(0, -0.30f, 0);
+        glRotateX(-p->el[0]);
+        glTranslatef(0, -0.30f, 0);                     // the hand
+        glRotateZ(-12); glRotateX(-8);                  // tilt it out and away from the ribs
+        if (wep == 1) {                                 // folded steel chair, gripped by the top of the back
+            box(-0.035f, -0.05f, -0.05f, 0.035f, 0.05f, 0.05f, 96, 98, 106);
+            box(-0.20f, -0.52f, -0.03f, 0.20f, -0.06f, 0.03f, 152, 154, 162);   // seat and back, folded flat
+            box(-0.22f, -0.57f, -0.04f, 0.22f, -0.50f, 0.04f, 130, 132, 140);   // far rail
+            box(-0.17f, -0.46f, 0.03f, -0.12f, -0.14f, 0.07f, 108, 110, 118);   // the folded legs
+            box(0.12f, -0.46f, 0.03f, 0.17f, -0.14f, 0.07f, 108, 110, 118);
+        } else {                                        // kendo stick, a metre of bamboo out of the fist
+            box(-0.03f, -0.14f, -0.03f, 0.03f, 0.05f, 0.03f, 120, 86, 52);      // wrapped grip
+            box(-0.025f, -1.04f, -0.025f, 0.025f, -0.10f, 0.025f, 198, 158, 96);
+            box(-0.06f, -0.12f, -0.06f, 0.06f, -0.09f, 0.06f, 60, 54, 44);      // tsuba ring
+        }
+        glPopMatrix(1);
     }
     glPopMatrix(1);
 }
@@ -1267,24 +1612,26 @@ static void draw_people(void)
 {
     lights_on();
     draw_props();
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < NR; i++) {
         W *q = &w[i];
+        if (!q->look) continue;
         if (q->state != q->mstate) {                      // state edges trigger the physical reactions
-            float bx = q->x - w[1 - i].x, bz = q->z - w[1 - i].z;      // direction the blow travels (attacker -> victim)
+            W *foe = nearest_rival(q);
+            float bx = foe ? q->x - foe->x : 0, bz = foe ? q->z - foe->z : 1;   // direction the blow travels (attacker -> victim)
             if (q->state == S_HIT) motion_hit_dir(&q->mo, 0.6f, bx, bz, q->yaw);
             else if (q->state == S_KNOCK) { motion_hit_dir(&q->mo, 1.0f, bx, bz, q->yaw); motion_fall(&q->mo, 0.15f, 0.8f); }
             else if (q->state == S_DOWN && q->mstate != S_GETUP && q->mstate != S_COVER && q->mstate != S_PINNED) motion_fall(&q->mo, 0.45f, 1.6f);
             else if (q->state == S_SUPLEX_D || q->state == S_FIN_D) motion_hit(&q->mo, 0.8f);
             q->mstate = q->state;
         }
-        static const signed char CLS[S_SWING + 1] = {                 // one motion class per state, indexed by the state
+        static const signed char CLS[S_TOSSED + 1] = {                // one motion class per state, indexed by the state
             [S_IDLE] = MC_IDLE, [S_STRIKE] = MC_STRIKE, [S_HIT] = MC_DODGE, [S_LOCK_A] = MC_GRAPPLE, [S_LOCK_D] = MC_GRAPPLE,
             [S_SUPLEX_A] = MC_THROW, [S_SUPLEX_D] = MC_THROW, [S_DOWN] = MC_FALL, [S_GETUP] = MC_GETUP, [S_COVER] = MC_PIN,
             [S_PINNED] = MC_PIN, [S_TAUNT] = MC_TAUNT, [S_ENTER] = MC_TAUNT, [S_WIN] = MC_TAUNT, [S_KICK] = MC_KICK,
             [S_LARIAT] = MC_STRIKE, [S_KNOCK] = MC_FALL, [S_FIN_A] = MC_THROW, [S_FIN_D] = MC_THROW, [S_CLIMB] = MC_CLIMB,
             [S_CHAIN] = MC_STRIKE, [S_GROUND] = MC_KICK, [S_DROP] = MC_AERIAL, [S_BLOCK] = MC_DODGE, [S_BOOT] = MC_KICK,
             [S_SPEAR] = MC_STRIKE, [S_TOPR] = MC_AERIAL, [S_SUB_A] = MC_GRAPPLE, [S_SUB_D] = MC_FALL,
-            [S_SWING] = MC_STRIKE };
+            [S_SWING] = MC_STRIKE, [S_TOSS] = MC_GRAPPLE, [S_TOSSED] = MC_FALL };
         int cls = CLS[q->state]; if (cls == MC_IDLE && q->run && q->speed > 0.005f) cls = MC_RUN;
         motion_phys(&q->mo, q->x, q->z, q->yaw, q->look->build * q->look->height * q->look->height, q->health < 30 ? (30 - q->health) / 30.0f : 0);
         Pose p; motion_step(&q->mo, &q->pose, cls, &p); p.py += q->base;
@@ -1292,8 +1639,8 @@ static void draw_people(void)
         draw_wear(w[i].look, w[i].x, w[i].z, w[i].yaw, &p, w[i].wep, w[i].bleed);
     }
     draw_wrestler(cast_look(C_REF), ref.x, ref.z, ref.yaw, &ref.pose, 4);
-    for (int i = 0; i < 2; i++) {
-        int id = i ? opp_id : player_id;
+    for (int i = 0; i < NR; i++) {
+        int id = w[i].id;
         if (id != C_MONTE || w[i].state != S_ENTER || w[i].base > -0.3f) continue;
         glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(6)); glBindTexture(0, 0);
         glPushMatrix();
@@ -1304,7 +1651,7 @@ static void draw_people(void)
         box(-0.3f, 1.05f, 0.1f, 0.3f, 1.13f, 0.22f, 40, 40, 44);
         glPopMatrix(1);
     }
-    for (int i = 0; i < 2; i++) if (w[i].base > -MAT_Y - 1) draw_shadow(w[i].x, w[i].z, w[i].base, 0.42f);
+    for (int i = 0; i < NR; i++) if (w[i].look && w[i].base > -MAT_Y - 1) draw_shadow(w[i].x, w[i].z, w[i].base, 0.42f);
     draw_shadow(ref.x, ref.z, 0, 0.36f);
 }
 
@@ -1327,11 +1674,11 @@ int match_run(u16 *subfb, int player, int opp)
     init_poses();
     memset(w, 0, sizeof w);
     memset(&ref, 0, sizeof ref);
-    w[0] = (W){ .look = cast_look(player), .x = 0, .z = 1.4f, .yaw = 180, .health = 100, .spirit = SPIRIT0 + (spirit_bonus > 70 ? 70 : spirit_bonus), .pose = P_STANCE };
-    w[1] = (W){ .look = cast_look(opp), .x = 0, .z = -7.0f, .yaw = 0, .health = 100, .spirit = 30, .pose = P_STAND, .base = -MAT_Y };
+    w[0] = (W){ .look = cast_look(player), .id = player, .alive = 1, .x = 0, .z = 1.4f, .yaw = 180, .health = 100, .spirit = SPIRIT0 + (spirit_bonus > 70 ? 70 : spirit_bonus), .pose = P_STANCE };
+    w[1] = (W){ .look = cast_look(opp), .id = opp, .alive = 1, .x = 0, .z = -7.0f, .yaw = 0, .health = 100, .spirit = 30, .pose = P_STAND, .base = -MAT_Y };
     ref = (W){ .look = cast_look(C_REF), .x = 1.8f, .z = 0.2f, .yaw = -90, .pose = P_STAND };
-    set_state(&w[1], S_ENTER, 0);
-    int caw_entrance = cast_theme(player) != NULL && !skip_player_entrance;
+    if (match_type != MT_RUMBLE) set_state(&w[1], S_ENTER, 0);
+    int caw_entrance = match_type != MT_RUMBLE && cast_theme(player) != NULL && !skip_player_entrance;
     if (caw_entrance) {                       // created wrestler walks out to their own theme first
         w[0].x = 0; w[0].z = -7.0f; w[0].yaw = 0; w[0].base = -MAT_Y; w[0].pose = P_STAND;
         set_state(&w[0], S_ENTER, 0);
@@ -1342,6 +1689,7 @@ int match_run(u16 *subfb, int player, int opp)
     falls[0] = falls[1] = 0; lms_downs[0] = lms_downs[1] = 0; lms_down = -1; climb[0] = climb[1] = 0; win_idx = 0;
     sub_started = 0;
     w[0].wep = w[1].wep = 0; w[0].bleed = w[1].bleed = 0;
+    if (match_type == MT_RUMBLE) { rumble_setup(); skip_player_entrance = 0; }   // four in the ring, more to come
     props_reset();                                    // chairs and sticks for a No DQ match
     if (match_type == MT_NODQ) ref_timer = 1 << 30;   // nothing to distract the ref from
     dmaCopy(hud_gen_bin, sub, 256 * 192 * 2);
@@ -1352,7 +1700,7 @@ int match_run(u16 *subfb, int player, int opp)
         const char *nm = cast_name(id);
         draw_text(sub, text_width(font_big_bin, nm) <= 64 ? font_big_bin : font_ui_bin, x0 + 50, 7, nm, RGB15(31, 31, 31));
     }
-    { static const char *const SHORT[MT_COUNT] = { "THROWDOWN", "NO DQ", "2 OF 3 FALLS", "STEEL CAGE", "LAST MAN STANDING" };
+    { static const char *const SHORT[MT_COUNT] = { "THROWDOWN", "NO DQ", "RUMBLE ROYALE", "STEEL CAGE", "LAST MAN STANDING" };
       char b[64]; strcpy(b, SHORT[match_type]); strcat(b, "  -  "); strcat(b, cast_name(player)); strcat(b, " vs "); strcat(b, cast_name(opp));
       draw_text(sub, font_ui_bin, 6, 178, b, RGB15(25, 26, 30)); }
     banner(0);
@@ -1383,30 +1731,17 @@ int match_run(u16 *subfb, int player, int opp)
 
         if (act >= 0) { buf = act; buf_t = 30; } else if (buf_t > 0 && --buf_t == 0) buf = -1;
 
-        // ---- entrances: down the ramp, up the steps, a pose to the crowd (created wrestler first, then Viper)
-        if (w[0].state == S_ENTER || w[1].state == S_ENTER) {
+        // ---- entrances: down the ramp, up the steel steps, across the apron, then between the ropes
+        int pre_enter = -1;
+        for (int i = 0; i < NR; i++) if (w[i].alive && w[i].state == S_ENTER) { pre_enter = i; break; }
+        if (pre_enter >= 0 && match_type != MT_RUMBLE) {
             enter_t++;
-            int ei = (w[0].state == S_ENTER) ? 0 : 1;
+            int ei = pre_enter;
             W *p = &w[ei], *other = &w[1 - ei];
             float goal = ei ? -1.6f : 1.4f;
             seq_tick();
-            if (enter_t < 60) {                       // pose on the stage
-                pose_lerp(&p->pose, &p->pose, &P_TAUNT, 0.08f);
-            } else if (p->base < -0.01f && p->z < -3.6f) {  // walk the ramp
-                p->speed = 0.022f; p->z += p->speed; p->walk += 0.16f; p->yaw = 0;
-                Pose q = P_STAND; float s = sinf(p->walk);
-                q.hip[0] += 22 * s; q.hip[1] -= 22 * s; q.kn[0] += s < 0 ? -s * 30 : 3; q.kn[1] += s > 0 ? s * 30 : 3;
-                q.sh[0] -= 16 * s; q.sh[1] += 16 * s; q.torso = -4; q.head = -6;
-                pose_lerp(&p->pose, &p->pose, &q, 0.3f);
-            } else if (p->base < -0.01f) {            // climb through the ropes
-                p->base += 0.02f; p->z += 0.014f;
-                pose_lerp(&p->pose, &p->pose, &P_CLIMB, 0.2f);
-            } else {
-                p->base = 0;
-                if (p->z < goal) { p->z += 0.02f; p->walk += 0.14f; }
-                else { set_state(p, S_TAUNT, 70); if (ei) fight_t = 1; }
-                pose_lerp(&p->pose, &p->pose, &P_STAND, 0.2f);
-            }
+            if (enter_t < 60) { Pose q; taunt_pose(p, &q); pose_lerp(&p->pose, &p->pose, &q, 0.08f); }   // pose on the stage
+            else if (walk_in(p, goal)) { set_state(p, S_TAUNT, 70); if (ei) fight_t = 1; }
             if (other->base == 0) { walk_pose(other); other->yaw = face_to(other, p); }
             update_ref();
             if (kd & KEY_START) {                     // skip entrance
@@ -1424,7 +1759,8 @@ int match_run(u16 *subfb, int player, int opp)
             if (fight_t > 0 && fight_t < 90) { if (fight_t == 1) { banner(7); sfx(SFX_BELL); } fight_t++; if (fight_t == 40 && match_type) banner_text(MATCH_TYPE_NAME[match_type], RGB15(31, 26, 10)); if (fight_t == 90) { banner(0); if (theme >= 0) soundKill(theme); theme = -1; bgm_start(4); } }
 
             // ---- player
-            W *s = &w[0], *o = &w[1];
+            W *s = &w[0], *o = nearest_rival(s);
+            if (!o) o = &w[1];
             if (kd & KEY_A) reverse_lock(s, o);            // A on the first frames of a lockup: counter it
             float dx = 0, dz = 0;
             if (kh & KEY_LEFT) dx -= 1;
@@ -1478,15 +1814,24 @@ int match_run(u16 *subfb, int player, int opp)
                     buf = -1; buf_t = 0;
                 }
             }
-            ai(o, s);
-            for (int i = 0; i < 2; i++) {
-                W *a = &w[i], *b = &w[1 - i];
+            if (match_type == MT_RUMBLE) {                    // the men already here fight on while the next one walks down
+                for (int i = 1; i < NR; i++)
+                    if (w[i].alive && w[i].state == S_ENTER && walk_in(&w[i], -1.0f)) set_state(&w[i], S_IDLE, 0);
+                rumble_tick();
+            }
+            for (int i = 1; i < NR; i++) if (w[i].alive && w[i].state != S_ENTER) { W *t = nearest_rival(&w[i]); if (t) ai(&w[i], t); }
+            for (int i = 0; i < NR; i++) {
+                if (!w[i].alive) continue;
+                W *a = &w[i], *b = nearest_rival(a);
+                if (!b) b = a;
                 if (a->state == S_IDLE && !a->run) turn_to(a, face_to(a, b), 9);
                 update_w(a, b, i);
-                clamp_ring(a);
+                if (w[i].alive && a->state != S_TOSSED) clamp_ring(a);
             }
-            for (int i = 0; i < 2; i++) {
-                if (w[i].wantpin == 1 && w[1 - i].state == S_DOWN && w[i].state == S_IDLE) { try_pin(&w[i], &w[1 - i]); w[i].wantpin = 2; }
+            for (int i = 0; i < NR; i++) {
+                W *r = nearest_rival(&w[i]);
+                if (!r) continue;
+                if (w[i].wantpin == 1 && r->state == S_DOWN && w[i].state == S_IDLE) { try_pin(&w[i], r); w[i].wantpin = 2; }
                 if (w[i].wantpin == 2 && w[i].state != S_COVER) w[i].wantpin = 0;
             }
             separate();
@@ -1494,14 +1839,27 @@ int match_run(u16 *subfb, int player, int opp)
             update_pin();
             update_sub();
             update_lms();
+            rumble_check();
             if (banner_shown == 4 && ref.state == S_IDLE && (frame & 63) == 0) banner(0);
             if (ban_timer > 0 && --ban_timer == 0 && !match_over) banner(0);
             if (!ban_timer && !match_over && fight_t >= 90 && (frame & 15) == 0) move_hint();
         } else {
             over_t++;
-            W *win = &w[win_idx];
-            for (int i = 0; i < 2; i++) update_w(&w[i], &w[1 - i], i);
-            if (win->state == S_IDLE) set_state(win, S_WIN, 9999);
+            W *win = &w[win_idx], *los = NULL;
+            for (int i = 0; i < NR; i++) if (i != win_idx && w[i].alive) { los = &w[i]; break; }
+            if (!los) for (int i = 0; i < NR; i++) if (i != win_idx && w[i].look) { los = &w[i]; break; }
+            if (!los) los = win;
+            update_w(los, win, widx(los));                // the loser stays where he fell
+            if (over_t < 70) {                           // the bell, then the hand goes up
+                if (win->state != S_WIN) set_state(win, S_WIN, 9999);
+                update_w(win, los, win_idx);
+            } else if (match_type == MT_LMS) {           // then he steps between the ropes and leaves the ring
+                if (win->state != S_IDLE) { set_state(win, S_IDLE, 0); win->pose = P_STAND; }
+                ring_exit(win);
+            } else {
+                if (win->state != S_WIN) set_state(win, S_WIN, 9999);
+                update_w(win, los, win_idx);
+            }
             update_ref();
             if (over_t > 120 && (kd & (KEY_START | KEY_TOUCH))) break;
         }
@@ -1509,17 +1867,22 @@ int match_run(u16 *subfb, int player, int opp)
         // ---- camera
         glMatrixMode(GL_MODELVIEW);
         glLoadIdentity();
-        if (w[0].state == S_ENTER || w[1].state == S_ENTER) {
-            W *p = (w[0].state == S_ENTER) ? &w[0] : &w[1];
+        int cam_enter = -1;
+        for (int i = 0; i < NR; i++) if (w[i].alive && w[i].state == S_ENTER) { cam_enter = i; break; }
+        W *cam_rival = nearest_rival(&w[0]);
+        if (!cam_rival) cam_rival = &w[1];
+        if (cam_enter >= 0) {
+            W *p = &w[cam_enter];
             float py = MAT_Y + p->base + 1.4f;
             cam_follow(p->x + 1.3f, py + 2.1f, p->z + 3.4f, p->x, py - 0.1f, p->z, 0.06f);
         } else if (ref.state == S_COVER) {
-            W *pn = (w[0].state == S_PINNED) ? &w[0] : &w[1];
+            W *pn = &w[1];
+            for (int i = 0; i < NR; i++) if (w[i].state == S_PINNED) { pn = &w[i]; break; }
             cam_follow(pn->x + 2.4f, MAT_Y + 1.6f, pn->z + 2.8f, pn->x, MAT_Y + 0.3f, pn->z, 0.05f);
         } else {
-            float mx = (w[0].x + w[1].x) * 0.5f, mz = (w[0].z + w[1].z) * 0.5f;
-            float sep = dist(&w[0], &w[1]);
-            float lx = w[1].x - w[0].x, lz = w[1].z - w[0].z;
+            float mx = (w[0].x + cam_rival->x) * 0.5f, mz = (w[0].z + cam_rival->z) * 0.5f;
+            float sep = dist(&w[0], cam_rival);
+            float lx = cam_rival->x - w[0].x, lz = cam_rival->z - w[0].z;
             if (sep < 0.01f) { lx = 1; lz = 0; sep = 0.01f; }
             float px = -lz / sep, pz = lx / sep;         // perpendicular to the wrestlers' line
             if (pz < 0) { px = -px; pz = -pz; }          // keep the hard-cam side of the ring

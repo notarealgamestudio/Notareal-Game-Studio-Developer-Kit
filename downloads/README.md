@@ -1,3 +1,13 @@
+# Every ROM changed today (10 December 2026)
+`Notareal_ROMs_today_2026-12-10.zip` (1.6 MB) holds all seven ROMs that changed today, in the handheld's folders:
+- `roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds` 563,580 B `db6abb79` — vert ramps fixed (0.5 m of air over the coping on a plain run-up, 1.9 m at speed, down from 6.6 m; no turn at the top; the board turns round on the landing) plus the new button layout, with Tailslide, Invert and Bluntslide as real tricks
+- `roms/NDS/ICW Indie Promotion.nds` 1,882,500 B `4618f76e` — photo portraits on the picker, the Thief's mask photo, full names, a typed nickname, a taunt per wrestler, Rumble Royale, walking up the steps and between the ropes, a tap out in Last Man Standing, and the chair and kendo stick in the hand; Jabroni Hawk has the same layout and the same vert ramp fix
+- `roms/NDS/Somari Maker.nds` 521,596 B `e9612a70` — the wide loop, the Sonic tunnels, Dr. Gatorman
+- `roms/NDS/Friendship Bracelets.nds` 248,700 B `42e43279` and `roms/NDS/Hollow Chorus.nds` 330,108 B `1731d1f4` — both had an empty game-data block and booted into nothing; they boot into their own game now
+- `roms/N64/Tony Soprano Pro Skater - Glorified Crew.z64` 2,101,248 B `79fc8488` — rebuilt today with the same engine, so the N64 vert ramps are not the fixed ones
+- `roms/N64/BMac Goes to War.z64` 2,101,248 B `e4b6b68a` — the stick walks Bmac where you point it, the camera follows, and the shot goes where the crosshair is
+`README.txt` inside says what changed in each one and what was checked. The Tony vert numbers come from a DS emulator run on a build with the same vert code; ICW, Somari, Friendship Bracelets and Hollow Chorus were booted there in their own work today. The two N64 files were checked as files only. Nothing was played on the handheld.
+
 # The ROMs we worked on (10 December 2026)
 `Notareal_ROMs_worked_on_2026-12-10.zip` (0.4 MB) holds the two DS ROMs changed in this work, sorted for the handheld's `roms/NDS` folder:
 - `Tony Soprano Pro Skater - Glorified Crew.nds` 563,580 B `db6abb79` — the vert ramps now rise by your own speed (0.49 m of air over the coping on a plain run-up, 1.91 m at speed), nothing turns you at the top, and the board turns round on the landing; this build also has the new button layout (B ollie, direction+X grinds, L/R spin, top+X lip tricks, and the TRICKS screen lists every move)

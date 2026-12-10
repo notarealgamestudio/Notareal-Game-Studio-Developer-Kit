@@ -31,19 +31,23 @@ static void snd_fill(void)
     for (v = 0; v < 2; v++) if (bl[v]) bl[v]--;
     if (nz) nz--;
 }
-static joypad_inputs_t pad_in; static joypad_buttons_t pad_h;
+/* The stick is kept as two plain ints, not as a copy of libdragon's joypad_inputs_t. That struct is packed, so
+ * assigning the whole of it makes GCC copy 12 bytes with LDL/LDR (and store them with SDL/SDR), which the stock
+ * ARM64 recompiler in the RG DS Plus ParaLLEl N64 core breaks on. Read the two bytes it needs instead. */
+static int pad_sx, pad_sy; static joypad_buttons_t pad_h;
 unsigned h_keys(void)
 {
-    unsigned r = 0; joypad_poll(); pad_h = joypad_get_buttons_held(JOYPAD_PORT_1); pad_in = joypad_get_inputs(JOYPAD_PORT_1);
-    if (pad_h.d_up || pad_in.stick_y > 40) r |= K_UP; if (pad_h.d_down || pad_in.stick_y < -40) r |= K_DOWN;
-    if (pad_h.d_left || pad_in.stick_x < -40) r |= K_LEFT; if (pad_h.d_right || pad_in.stick_x > 40) r |= K_RIGHT;
+    unsigned r = 0; joypad_poll(); pad_h = joypad_get_buttons_held(JOYPAD_PORT_1);
+    { joypad_inputs_t in = joypad_get_inputs(JOYPAD_PORT_1); pad_sx = in.stick_x; pad_sy = in.stick_y; }
+    if (pad_h.d_up || pad_sy > 40) r |= K_UP; if (pad_h.d_down || pad_sy < -40) r |= K_DOWN;
+    if (pad_h.d_left || pad_sx < -40) r |= K_LEFT; if (pad_h.d_right || pad_sx > 40) r |= K_RIGHT;
     if (pad_h.c_left) r |= K_SL; if (pad_h.c_right) r |= K_SR; if (pad_h.z) r |= K_FIRE; if (pad_h.a) r |= K_KICK; if (pad_h.b) r |= K_RELOAD;
     if (pad_h.r) r |= K_GREN; if (pad_h.l) r |= K_ABIL; if (pad_h.c_up) r |= K_WEAP; if (pad_h.c_down) r |= K_USE; if (pad_h.start) r |= K_START;
     return r;
 }
 void h_stick(int *sx, int *sy)
 {
-    int x = pad_in.stick_x, y = pad_in.stick_y; if (x > -9 && x < 9) x = 0; if (y > -9 && y < 9) y = 0;
+    int x = pad_sx, y = pad_sy; if (x > -9 && x < 9) x = 0; if (y > -9 && y < 9) y = 0;
     if (pad_h.d_up || pad_h.d_down || pad_h.d_left || pad_h.d_right) { x = 0; y = 0; }      /* the d-pad overrides the stick with full digital values */
     *sx = x * 100 / 80; *sy = y * 100 / 80;
 }

@@ -1833,6 +1833,24 @@
       "owner": "freebuff",
       "updated": "2026-12-10",
       "notes": "Owner: take the faces and put them on a real or cartoon head - a portrait with these faces on it, not a redraw. Both earlier tries put the face wrap on the tile, and a wrap is a flat face on flat skin, so it read as skin pulled over a square. portrait() now crops the person's own face out of the wrap (wrap units u 20..46, v 11..52, around the eye line at u 26.5/37.5 and v 31.5) and pastes it on a drawn head: jaw and chin, ears, neck in the chin's shadow, shoulders in the wrestler's shirt (green Viper, red Austin, stripes ref, white vest Monte, bare shoulders Danny and Viper), collar, dark studio backdrop, and hair drawn behind and over the top in the wrestler's own colour (long, pony, mullet, bun, short, curly, bald) with a sheen, cut away below the hairline so the face stays the photo. The face is feathered and lit like the head. One LANCZOS shrink from 368x368 to 46x46. Only data/por_*.bin changed; every fc_*.bin head is unchanged. ROM 1,882,500 B, md5 e0a73ec3, header 0x02000800, the new por_*.bin bytes are in the ROM, artifact and zips match; all fifteen tiles decoded and looked at as one sheet and at 3x. Limit: Cliff, the ref, Heather and Dex have no photo of their own and use a made-up face. NOT PLAYED: no DS emulator here."
+    },
+    {
+      "id": "WP-7.58",
+      "phase": 7,
+      "title": "Bmac Goes to War: the N64 build crashes on the RG DS Plus when play starts",
+      "start_from": [
+        "ds/engine/bmac64/n64/hal_n64.c",
+        "n64/notareal.mk",
+        "ds/engine/bmac64/n64/nr_bmac64.z64"
+      ],
+      "deliverable": "a Bmac cartridge with no unaligned LDL/LDR/SDL/SDR block moves in game code or in the libdragon it links",
+      "done_when": "the owner starts a mission on the RG DS Plus and plays it without the emulator quitting",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner, after the new walk build: 'bmac goes to war crashes when i go to play it'. Cause: the 13:48 rebuild used a libdragon installed on this machine without the kit's patch, so GCC inlined 12-byte struct copies as LDL/LDR/SDL/SDR in game code (h_keys copied libdragon's packed joypad_inputs_t once a frame; game_tick copied its two V3s) and libdragon's own joypad and eeprom code was built without -mmemcpy. The ARM64 recompiler in the stock RG DS Plus ParaLLEl N64 core breaks on those unaligned instructions, which is why the x86 core plays the same file. Fix: h_keys keeps the stick as two ints instead of a copy of the packed struct, n64/notareal.mk now passes -mmemcpy to game code, and libdragon was rebuilt from source with n64/libdragon_compat.patch (it sets -mmemcpy and turns the EMUX probe off) and installed into the toolchain. n64/compat_scan.py went from FAIL (148) to PASS; what is left is in the crash dump, printf's float code and the unused decompressors. Written up in ds/docs/BMAC64_ENGINE_GUIDE.md section 13. ROM 2,101,248 B, md5 787a8888; the release zip and the four 2026-12-10 download zips carry it. Checked: scan PASS, test_bmac_n64 4/4, and the cartridge booted here in the headless ParaLLEl N64 core (ds/tools/emurun.py) through the title, menu, briefing and 2,400 frames of Mission 1 with the stick and the trigger. NOT PLAYED ON THE HANDHELD: the device is the only place the ARM64 recompiler runs."
     }
   ]
 }

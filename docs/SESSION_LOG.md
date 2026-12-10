@@ -1,3 +1,26 @@
+## 2026-12-10 (latest) — Freebuff — Bmac Goes to War: the crash when a game starts
+
+Owner, after the new walk build: "bmac goes to war crashes when i go to play it".
+Cause: the 13:48 build was made with a libdragon installed on this machine without the kit's patch. Two things followed.
+GCC inlined 12-byte struct copies as LDL/LDR/SDL/SDR in game code (h_keys copied libdragon's packed `joypad_inputs_t`
+once a frame; game_tick copied its two V3s), and libdragon's own joypad and EEPROM code was built without `-mmemcpy`.
+The ARM64 recompiler in the stock RG DS Plus ParaLLEl N64 core breaks on those unaligned instructions, so the game dies
+as play starts; the same file plays in an x86 core.
+Files changed: `ds/engine/bmac64/n64/hal_n64.c` (the stick is kept as two ints instead of a copy of the packed struct),
+`n64/notareal.mk` (`-mmemcpy` for game code), `nr_bmac64.z64`, `releases/NOTAREAL_ROMS.zip`, the four 2026-12-10
+download zips, `ds/docs/BMAC64_ENGINE_GUIDE.md` section 13, this log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`.
+Done: libdragon rebuilt from source with `n64/libdragon_compat.patch` (it sets `-mmemcpy` and turns the EMUX probe off)
+and installed into the toolchain; `n64/compat_scan.py` went from FAIL (148 problems) to PASS. What is left of the
+unaligned instructions is only in the exception dump, printf's float code and the decompressors this ROM never runs.
+Checked: compat scan PASS; `test_bmac_n64` 4/4; the cartridge booted here in the headless ParaLLEl N64 core
+(`ds/tools/emurun.py`, `n64/armrig_fe.c`): title, menu, briefing and 2,400 frames of Mission 1 (Cinder Row) with the
+stick, the trigger and a strafe. Before the fix the same file also ran 30,000 frames of random pad input in that core,
+so no bug is visible on x86 — the device is the only place the ARM64 recompiler runs.
+Commands and results: `make` in `ds/engine/bmac64/n64` exit 0; `nr_bmac64.z64` 2,101,248 B, md5 `787a8888`; the
+release zip and all four download zips carry that md5.
+NOT PLAYED ON THE RG DS PLUS.
+Next task: start a mission on the handheld and say if it plays to the end of Area 1.
+
 ## 2026-12-10 (latest) — Freebuff — ICW: the faces on drawn heads
 
 Owner, on the drawn cards: "take these faces put them on a real human head or ... a cartoon ... it just needs to look

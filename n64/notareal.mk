@@ -15,6 +15,10 @@ CFLAGS += -I$(NOTAREAL_KIT)
 N64_CFLAGS += -I$(NOTAREAL_KIT)
 # LWU crashes the stock RG DS Plus core's ARM64 recompiler: rewrite it to lw + dsll32 + dsrl32 at assembly time (aswrap/as)
 N64_CFLAGS += -B$(NOTAREAL_KIT)/aswrap/
+# Block moves: make GCC call memcpy instead of inlining LDL/LDR/SDL/SDR. The ARM64 recompiler in the stock handheld core
+# traps on those unaligned load/store pairs, so any struct copy it inlines into game code is a crash on the device. The
+# libdragon build script sets this for libdragon itself; this line gives it to the game too (the toolchain's n64.mk does not).
+N64_CFLAGS += -mmemcpy
 $(BUILD_DIR)/notareal_splash.o: $(NOTAREAL_KIT)/notareal_splash.c
 	@mkdir -p $(dir $@)
 	$(N64_CC) -c $(N64_CFLAGS) -o $@ $<

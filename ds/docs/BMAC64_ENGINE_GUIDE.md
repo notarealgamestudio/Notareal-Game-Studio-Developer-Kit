@@ -291,3 +291,36 @@ all four missions to the ending on Normal with the new pad (it drives the stick 
 The cartridge is rebuilt with libdragon: `nr_bmac64.z64` 2,101,248 B, md5 `e4b6b68a`.
 Not checked: booted, felt or played. No N64 emulator is installed on this machine today, so the new camera, the soft
 walk and the aim were measured in the PC harness only, never seen on a screen or on the handheld.
+
+## 13. The crash on the RG DS Plus when a game starts (2026-12-10)
+
+Owner, after the new walk build: "bmac goes to war crashes when i go to play it". The same file plays in every x86 core, so
+this is the ARM64 side of the stock handheld core, and the kit has a name for it: unaligned load and store pairs.
+
+What was in the file, and why:
+
+* `hal_n64.c` held `static joypad_inputs_t pad_in;` and did `pad_in = joypad_get_inputs(JOYPAD_PORT_1)` once a frame.
+  libdragon's `joypad_inputs_t` is `__attribute__((packed))`, so GCC copies it as overlapping 8-byte pieces: `ldl`/`ldr`
+  to read it and `sdl`/`sdr` to store it. The stock RG DS Plus ParaLLEl N64 core (ARM64 dynarec) breaks on those.
+* The libdragon installed on this machine had been built without the kit patch, so its own `joypad_get_inputs`,
+  `joypad_poll` and EEPROM code was compiled without `-mmemcpy` and used the same unaligned pieces.
+* `tests/test_bmac_n64.js` cannot see any of this: it compiles the game with the PC compiler. The check that sees it is
+  `n64/compat_scan.py <elf>`, which reads the MIPS instructions.
+
+What changed:
+
+* `h_keys()` reads the stick out of a local `joypad_inputs_t` into two ints (`pad_sx`, `pad_sy`) and `h_stick()` uses
+  those. No packed struct is ever copied whole, so no `ldl`/`ldr`/`sdl`/`sdr` reaches game code.
+* `n64/notareal.mk` now passes `-mmemcpy` to game code as well as to libdragon, so any block move GCC would inline
+  becomes a call to the kit's `memcpy`/`memset` (`n64/nr_memfix.c`), which has no unaligned pairs.
+* libdragon was rebuilt from `/tmp/n64/libdragon` with `n64/libdragon_compat.patch` applied (that patch adds the
+  `-mmemcpy` line to `n64.mk` and turns the EMUX probe off) and installed into the toolchain with `make install`.
+  A rebuild of an N64 ROM on a fresh machine must do this first, or the ROM silently gets the unsafe library again.
+
+Result: `n64/compat_scan.py` went from `FAIL (148 problems)` to `PASS`. The only unaligned instructions left are in the
+exception dump (`__exception_dump_*`, printf's float code `_dtoa_r`) and in the LZ4/Shrinkler decompressors this ROM
+never runs, because no asset is compressed. `nr_bmac64.z64` 2,101,248 B, md5 `787a8888`.
+
+Checked here: compat scan PASS; `test_bmac_n64` 4/4; the cartridge booted in the headless ParaLLEl N64 core
+(`ds/tools/emurun.py`) through the title, the menu, the briefing and 2,400 frames of Mission 1 with the stick, the
+trigger and a strafe. Not played on the handheld: the device is the only place the ARM64 recompiler runs.

@@ -5,8 +5,8 @@
 - `roms/NDS/Somari Maker.nds` 521,596 B `e9612a70` — the wide loop, the Sonic tunnels, Dr. Gatorman
 - `roms/NDS/Friendship Bracelets.nds` 248,700 B `42e43279` and `roms/NDS/Hollow Chorus.nds` 330,108 B `1731d1f4` — both had an empty game-data block and booted into nothing; they boot into their own game now
 - `roms/N64/Tony Soprano Pro Skater - Glorified Crew.z64` 2,101,248 B `79fc8488` — rebuilt today with the same engine, so the N64 vert ramps are not the fixed ones
-- `roms/N64/BMac Goes to War.z64` 2,101,248 B `e4b6b68a` — the stick walks Bmac where you point it, the camera follows, and the shot goes where the crosshair is
-`README.txt` inside says what changed in each one and what was checked. The Tony vert numbers come from a DS emulator run on a build with the same vert code; Somari, Friendship Bracelets and Hollow Chorus were booted there in their own work today. This ICW build was built and checked as a file only: no DS emulator is on this machine now, and earlier ICW builds were booted in their own work. The two N64 files were checked as files only. Nothing was played on the handheld.
+- `roms/N64/BMac Goes to War.z64` 2,101,248 B `787a8888` — the stick walks Bmac where you point it, the camera follows, and the shot goes where the crosshair is; this build also stops the crash that happened when play started on the RG DS Plus (see below the list)
+`README.txt` inside says what changed in each one and what was checked. The Tony vert numbers come from a DS emulator run on a build with the same vert code; Somari, Friendship Bracelets and Hollow Chorus were booted there in their own work today. This ICW build was built and checked as a file only: no DS emulator is on this machine now, and earlier ICW builds were booted in their own work. The Tony N64 file was checked as a file only; Bmac was also booted here, as the note below the list says. Nothing was played on the handheld.
 
 # The ROMs we worked on (10 December 2026)
 `Notareal_ROMs_worked_on_2026-12-10.zip` (0.4 MB) holds the two DS ROMs changed in this work, sorted for the handheld's `roms/NDS` folder:
@@ -26,7 +26,12 @@ For ICW use `New_ROMs_2026-12-10.zip` below; for the rest of the library use `No
 (the body turns onto it, with soft starts and stops), the camera swings behind the walk instead of whipping with every
 turn, and with a gun out the shot goes where the crosshair is, with a wider pull onto a man in sight. The numbers are
 in `ds/engine/bmac64/source/bm_data.h` (`P_ACCEL`, `P_TURN_MAX`, `CAM_FOLLOW`, `CAM_AIM`, `AIM_CONE`, `AIM_SNAP`,
-`AUTOAIM`). Checked in the PC harness only (`test_bmac_n64` 4/4, the bot still clears the campaign); it was not booted.
+`AUTOAIM`). That build crashed on the RG DS Plus when play started, so it was built again: the pad was copied every
+frame through libdragon's packed input struct, and libdragon itself was linked without `-mmemcpy`, so both held unaligned
+load and store pairs that the stock handheld core's ARM64 recompiler breaks on. The copy is gone, `-mmemcpy` is on, and
+`n64/compat_scan.py` now passes. Checked here: `test_bmac_n64` 4/4, the bot still clears the campaign, and the cartridge
+was booted in the headless ParaLLEl N64 core through the title, the briefing and 2,400 frames of Mission 1. Not played
+on the handheld.
 `Notareal_ROMs_all_2026-12-10.zip` (7.3 MB) holds every ROM, sorted into the handheld's folders, with `README.txt` saying which core opens which file:
 - `roms/NDS` (7): ICW Indie Promotion, Tony Soprano Pro Skater - Glorified Crew (both with today's vert ramp fix and the new button layout), Somari Maker, Cosmos Keeper, Friendship Bracelets, Hollow Chorus, Moonlight Holler
 - `roms/N64` (6): Tony Soprano Pro Skater - Glorified Crew, Get Away Drivers, Convenience Store 64, Notareal Wrestling 64, Hollow Chorus 64, BMac Goes to War

@@ -1,5 +1,45 @@
 # Tony Soprano Pro Skater (DS) - what was wrong, what fixed it
 
+## The landing bounce and the paged move list (2026-12-10, second pass)
+Owner: "when you come down from the air on the vert ramp the bottom part of the ramp now wants to bounce you out", and "I
+want the move list to go more like this" (the classic THPS list with RG DS Plus button names).
+
+**The bounce: three faults in `ds/engine/skate3d/source/skate3d.c`, all on the way back down.**
+1. **A falling vert air could leave the transition.** Only the drift pulled it back, so a tall air, or one the player spun
+   round, could come down past the base onto the flat or out over the coping onto the deck; either landing runs `land()`
+   in the wrong place. The falling board is now held on the wall face (the "ramp catches the board" rule the ICW air
+   already had): past `AZ - 4.0` or above `AZ - 2.25` in z it is snapped back onto the transition and the drift is zeroed.
+2. **`land()` turned every vert landing through 180 degrees.** That is right for an air that comes down still facing up
+   the wall, but a drop-in (the deck, a lip stall, or an air spun the other way) already travels downhill, so the turn
+   fired it back up the ramp. The turn now happens only while the board still heads at the wall
+   (`cos(yaw) * sign(sz) > 0`).
+3. **The generic drop-off launch ran on the deck behind a quarter pipe.** The `gy - ng > 0.14` test that pops the board
+   over a ledge fired before the dedicated drop-in branch, so a board rolling back over the lip got a flat ollie's pop
+   and was thrown out over the park instead of dropping in down the wall. That test now skips a deck behind a ramp, and
+   the drop-in branch is the one that runs.
+
+Built with BlocksDS (installed again through the Wonderful bootstrap: unpack, `wf-pacman -Syu wf-tools`, add
+`[blocksds] Server = https://blocksds.skylyrac.net/packages/rolling/linux/$arch/`, `wf-pacman -S blocksds-toolchain`),
+`make` in `ds/engine/skate3d` links `nr_skate3d.nds` **562,556 B** (was 559,484; the move-list strings are the growth).
+`node tools/build_soprano.js`: `glorified_crew.nds` **562,556 B**, `verify: ok`, sections SKCF,SKPK,SKLV,SKCH,SKLM,ASET,
+data 15,552/65,536. The new strings are in the ROM (`MOVE LIST`, `RG DS PLUS: L1 / L2 = L,  R1 / R2 = R`,
+`VARIAL KICKFLIP`, `FEEBLE GRIND`). Tests: `test_skate_levels` 45/45, `test_skate_pro` 24/24, `test_skate_thps` 30/30,
+`test_rom_markers` 34/34, `test_fixes` 25/25, `test_kit` 50/50, `test_build_stamp` 14/14 (the studio page and
+`launcher.cjs` were rebuilt because they embed this ROM).
+
+**The move list.** `TRICK_LINES` (21 rows, two columns) is now `MOVE_PAGES`, seven pages in the owner's order: BASIC
+CONTROLS, FLIP TRICKS, GRAB TRICKS, GRIND TRICKS, LIP TRICKS, MANUALS / FLATLAND / WALL, SPECIALS. Key on top and the
+move under it; LEFT/RIGHT, L/R or the touch arrows change page; B or BACK closes it. Every row is a move the engine
+really does on this pad. Two limits are printed on the BASIC page and must stay printed: a DS ROM reads only two
+shoulders, so on the RG DS Plus L1 and L2 are both L (R1/R2 both R), and the list therefore cannot use four separate
+shoulders; and the 900, Double Kickflip Indy, 5-0 Overturn, 1-2-3-4 Manual, pogo, handstand, truck stand, invert and
+bluntslide from the owner's list are not in this engine, so they are not printed. The real specials are JABRONI DRIVER,
+SATELLITE AIR, DARKSLIDE and CASPER.
+
+Not verified: **nobody has played this ROM.** No DS emulator runs here (the DeSmuME Python bindings are not on PyPI and
+the libretro core needs `libGL.so.1`), so the landing, the drop-in and the paged list are built and present in the binary,
+not seen. The handheld is the test.
+
 ## The vert ramp air: same fix as Jabroni Hawk (2026-12-10)
 Owner: "fix the Tony Soprano vert ramps the same way" (after the ICW vert air fix of the same day: a launch that throws the
 skater far too high, and a bounce back towards the middle of the park instead of coming back down the wall).

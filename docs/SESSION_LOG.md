@@ -1,4 +1,36 @@
-## 2026-12-10 (latest) — Freebuff — Tony Soprano (DS): the vert ramp air, fixed the way Jabroni Hawk was
+## 2026-12-10 (latest) — Freebuff — Tony Soprano (DS): the landing bounce, and a paged move list
+Owner: "when you come down from the air on the vert ramp the bottom part of the ramp now wants to bounce you out", and "I
+want the move list to go more like this" (the classic THPS list with RG DS Plus button names).
+Files inspected: `ds/engine/skate3d/source/skate3d.c` (vert air, `land()`, the ground/drop-off tests, `tricks_screen`),
+`ds/icw_source/house.c` (the reference vert air), `ds/tools/skatebot.py`, `ds/editor/build_editor.py`, the skate plans.
+Files changed: `ds/engine/skate3d/source/skate3d.c`, `ds/engine/skate3d/nr_skate3d.nds`,
+`ds/artifacts/tony_soprano_pro_skater/glorified_crew.nds`, `ds/dist/notareal_studio.html` (git-ignored),
+`ds/launcher/studio.html`, `ds/launcher/desktop/launcher.cjs`, `ds/docs/TONY_SOPRANO_SKATER_FIXES.md`,
+`ds/kit/nrknowledge.js`, this log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, the three download/release zips.
+Done: three landing faults fixed in the vert air: a falling board is held on the wall face (it could land on the flat or
+the deck), `land()` only turns the board through 180 when it still heads at the wall (a drop-in used to be fired back up
+the ramp), and the generic drop-off pop no longer runs on the deck behind a quarter pipe (it pre-empted the drop-in and
+threw the board out over the park). The move list is now seven pages in the owner's order (basic, flips, grabs, grinds,
+lip, manuals/flatland/wall, specials), key on top with the move under it, LEFT/RIGHT or L/R or touch arrows to page.
+Every row is a move the engine does; the BASIC page says the DS pad has two shoulders, so L1/L2 are both L and R1/R2 both
+R, and the moves from the owner's list that this engine does not have are not printed.
+Not finished: none of this was played or looked at. No DS emulator runs here (no `libGL.so.1`, no DeSmuME Python
+bindings on PyPI), so the landing, the drop-in and the page layout are compiled into the ROM and verified as data only.
+Commands and results: BlocksDS via the Wonderful bootstrap → installed; `make` in `ds/engine/skate3d` → exit 0,
+`nr_skate3d.nds` 562,556 B; `node tools/build_soprano.js` → `glorified_crew.nds` 562,556 B, `verify: ok` (SKCF,SKPK,
+SKLV,SKCH,SKLM,ASET; data 15,552/65,536); `strings` on the ROM → `MOVE LIST`, `RG DS PLUS: L1 / L2 = L,  R1 / R2 = R`,
+`VARIAL KICKFLIP`, `FEEBLE GRIND`; `test_skate_levels` 45/45; `test_skate_pro` 24/24; `test_skate_thps` 30/30;
+`test_rom_markers` 34/34; `test_fixes` 25/25; `test_kit` 50/50 (after `npm ci` in `ds/tools` for pngjs);
+`test_build_stamp` 14/14 (after rebuilding `editor/build_editor.py`, copying the page to `launcher/studio.html` and
+rebuilding `launcher.cjs` with esbuild).
+Verified on: not run. The ROM builds and verifies; the handheld and DraStic are the only test of the feel.
+Limits, risks, assumptions: the landing rules are reasoned from the code and follow the ICW vert air, not measured. The
+landing speed payback (`spd += ah * 0.0014`, cap 0.32) was left alone: it is deliberate momentum, not part of the three
+faults. The N64 skate engine and the studio page's Sk3 engine were not changed.
+Next task: play the new `glorified_crew.nds` on the RG DS Plus (roms/NDS, DraStic): ride each quarter pipe, come down the
+wall, and open TRICKS from the bottom screen to page through the list.
+
+## 2026-12-10 — Freebuff — Tony Soprano (DS): the vert ramp air, fixed the way Jabroni Hawk was
 Owner: "fix the Tony Soprano vert ramps the same way". Tony's DS port is `ds/engine/skate3d/source/skate3d.c` (not the zip's
 copy, which is a snapshot), and it still had the three faults the ICW fix removed:
 - the lip launch was `vy = 0.07 + spd * 1.35`, capped 0.30 (a 6.6 m rise over a 2.5 m coping); now `0.050 + spd * 0.50`,

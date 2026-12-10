@@ -1064,50 +1064,133 @@ static void skate_hud(void)
     else if (msg_t) { char m[40]; strcpy(m, msg); fitw(m, 246, font_big_bin); draw_text(fb, font_big_bin, 4, 176, m, RGB15(31, 31, 31)); }
     fb = real; ui_flip(fb);
 }
-/* the trick list: opened with the TRICKS button, pauses the run until BACK (or B) is tapped */
-/* the real American Sk8land pad: B crouch / ollie, Y flip, A grab, X grind, L manual, R revert. Every row is a move that works. */
-static const char *TRICK_LINES[][2] = {
-    { "B", "HOLD: CROUCH. RELEASE: OLLIE" },
-    { "Y", "KICKFLIP (GROUND OR AIR)" },
-    { "Y+UP", "HEELFLIP (+SIDE: VARIAL HEELFLIP)" },
-    { "Y+DOWN", "IMPOSSIBLE (+SIDE: HARDFLIP)" },
-    { "Y+SIDE", "SHOVE-IT (AIR: TREFLIP)" },
-    { "Y+L+UP", "INWARD HEELFLIP (+DOWN: VARIAL KICKFLIP)" },
-    { "R+Y", "BONELESS. ON THE GROUND" },
-    { "R+Y+SIDE", "AIR: LASER FLIP" },
-    { "A", "GRAB. HOLD IT FOR POINTS" },
-    { "A+L", "MUTE (+UP BENIHANA, +DOWN CROSSBONE)" },
-    { "A+R", "JAPAN AIR (+UP STIFFY, +DOWN CHICKEN SALAD)" },
-    { "X", "GRIND A RAIL OR LEDGE" },
-    { "X+UP/DOWN", "ON A RAIL: SWITCH GRIND" },
-    { "X+L", "SMITH. +SIDE HURRICANE" },
-    { "X+L+UP", "LIPSLIDE (+DOWN: FEEBLE)" },
-    { "X AT THE LIP", "STALL. +DOWN: NOSEPICK" },
-    { "L+UP", "MANUAL (L+DOWN: NOSE MANUAL)" },
-    { "B", "OLLIE OUT OF A GRIND: COMBO GOES ON" },
-    { "A+Y", "FULL METER: SPECIAL TRICK" },
-    { "R", "REVERT AFTER A VERT LANDING" },
-    { "SIDE", "IN AIR: SPIN 180 / 360 / 540" },
+/* The move list: opened with the TRICKS button, pauses the run until BACK (or B) is tapped.
+ * It follows the owner's list, section for section and key on top with the move under it. Every row is a move this
+ * engine really does on this pad. A DS ROM reads two shoulder buttons (L and R), so on the RG DS Plus the L1 and L2
+ * buttons both arrive as L, and R1 and R2 both arrive as R; that is why the depth of the list sits on L and R. */
+typedef struct { const char *title, *note; const char *row[16][2]; int n; } MovePage;
+#define NMOVE ((int)(sizeof MOVE_PAGES / sizeof MOVE_PAGES[0]))
+static const MovePage MOVE_PAGES[] = {
+    { "BASIC CONTROLS", "RG DS PLUS: L1 / L2 = L,  R1 / R2 = R", {
+        { "B", "OLLIE / JUMP. HOLD: CROUCH" },
+        { "Y", "FLIP TRICKS IN THE AIR" },
+        { "A", "GRABS. HOLD FOR POINTS" },
+        { "X", "GRINDS AND LIP TRICKS" },
+        { "SIDE", "SPIN LEFT / RIGHT IN AIR" },
+        { "R", "REVERT ON A VERT LANDING" },
+        { "UP + B", "NOLLIE" },
+        { "L", "MANUAL. TAP UP, DOWN TOO" },
+    }, 8 },
+    { "FLIP TRICKS (MID-AIR + Y)", "HOLD THE DIRECTION, THEN PRESS Y", {
+        { "Y", "KICKFLIP" },
+        { "UP + Y", "HEELFLIP" },
+        { "DOWN + Y", "IMPOSSIBLE" },
+        { "SIDE + Y", "TREFLIP IN THE AIR" },
+        { "UP + SIDE + Y", "VARIAL HEELFLIP" },
+        { "DOWN + SIDE + Y", "HARDFLIP" },
+        { "L + Y", "DOUBLE KICKFLIP" },
+        { "L + SIDE + Y", "360 SHOVE-IT" },
+        { "L + UP + Y", "INWARD HEELFLIP" },
+        { "L + DOWN + Y", "VARIAL KICKFLIP" },
+        { "R + Y", "FINGERFLIP" },
+        { "R + UP + Y", "LASER FLIP" },
+        { "R + DOWN + Y", "360 HARDSPIN" },
+        { "R + SIDE + Y", "HOSPITAL FLIP" },
+        { "GROUND SIDE + Y", "POP SHOVE-IT" },
+        { "GROUND R + DOWN + Y", "NO COMPLY" },
+    }, 16 },
+    { "GRAB TRICKS (MID-AIR + A)", "A GRAB SCORES WHILE YOU HOLD IT", {
+        { "A", "INDY. IN VERT: METHOD" },
+        { "UP + A", "NOSEGRAB" },
+        { "DOWN + A", "TAILGRAB" },
+        { "RIGHT + A", "MELON" },
+        { "LEFT + A", "STALEFISH" },
+        { "L + A", "MUTE" },
+        { "L + UP + A", "BENIHANA" },
+        { "L + DOWN + A", "CROSSBONE" },
+        { "R + A", "JAPAN AIR" },
+        { "R + UP + A", "STIFFY" },
+        { "R + DOWN + A", "CHICKEN SALAD" },
+        { "R + SIDE + A", "CRAIL" },
+    }, 12 },
+    { "GRIND TRICKS (ON A RAIL + X)", "X NEAR A RAIL OR LEDGE LOCKS ON", {
+        { "X", "50-50" },
+        { "UP + X", "NOSEGRIND" },
+        { "DOWN + X", "5-0" },
+        { "SIDE + X", "BOARDSLIDE" },
+        { "UP + SIDE + X", "NOSESLIDE" },
+        { "DOWN + SIDE + X", "CROOKED GRIND" },
+        { "L + X", "SMITH GRIND" },
+        { "L + SIDE + X", "HURRICANE" },
+        { "L + UP + X", "LIPSLIDE" },
+        { "L + DOWN + X", "FEEBLE GRIND" },
+        { "UP / DOWN ON IT", "SWITCH GRIND" },
+        { "Y ON IT", "FLIP OUT, KEEP LINE" },
+    }, 12 },
+    { "LIP TRICKS (AT THE COPING + X)", "HOLD X AT THE LIP TO GRIND IT", {
+        { "X", "50-50 ON THE COPING" },
+        { "UP + X", "AXLE STALL" },
+        { "UP + LEFT + X", "ROCK TO FAKIE" },
+        { "UP + RIGHT + X", "DISASTER" },
+        { "DOWN + X", "NOSEPICK" },
+        { "A IN A STALL", "HANDPLANT" },
+        { "B IN A STALL", "DROP IN" },
+        { "LEFT / RIGHT", "HOLD THE BALANCE" },
+    }, 8 },
+    { "MANUALS, FLATLAND & WALL", "TAP THE DIRECTIONS QUICKLY", {
+        { "UP, DOWN", "MANUAL" },
+        { "DOWN, UP", "NOSE MANUAL" },
+        { "L + UP", "MANUAL, HOLD IT" },
+        { "L + DOWN", "NOSE MANUAL, HOLD IT" },
+        { "R", "REVERT ON RAMP LANDING" },
+        { "R + Y", "BONELESS (GROUND)" },
+        { "R + DOWN + Y", "NO COMPLY (GROUND)" },
+        { "HOLD X AT WALL", "WALL RIDE IN AIR" },
+        { "B AT A WALL", "WALL PLANT IN AIR" },
+        { "B ALONG A WALL", "WALLIE (GROUND)" },
+    }, 10 },
+    { "SPECIALS (FULL METER)", "THE GOLD BAR MUST BE FULL", {
+        { "A + Y", "JABRONI DRIVER IN AIR" },
+        { "A + Y IN VERT", "SATELLITE AIR" },
+        { "A + X AT A RAIL", "DARKSLIDE" },
+        { "A + MANUAL", "CASPER" },
+    }, 4 },
 };
 static void tricks_screen(void)
 {
+    int page = 0;
     sfx_stop_loop();
     for (;;) {
         u16 *real = fb; fb = ui_back;
         for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(3, 2 + y / 48, 6 + y / 24));
         fill_rect(fb, 0, 0, 256, 22, RGB15(18, 6, 26)); fill_rect(fb, 0, 22, 256, 24, RGB15(8, 28, 12));
-        draw_text_c(fb, font_big_bin, 128, 2, "TRICKS", RGB15(31, 31, 31));
-        for (unsigned i = 0; i < sizeof TRICK_LINES / sizeof TRICK_LINES[0]; i++) {    /* two columns of nine: key on top, the move under it */
-            int col = (int)i / 11, row = (int)i % 11, x = 4 + col * 126, y = 25 + row * 12;
-            draw_text(fb, font_ui_bin, x, y, TRICK_LINES[i][0], RGB15(31, 24, 8));
-            char l[48]; strcpy(l, TRICK_LINES[i][1]); fitw(l, 120, font_ui_bin); draw_text(fb, font_ui_bin, x + 2, y + 6, l, RGB15(24, 25, 31));
+        draw_text_c(fb, font_big_bin, 128, 2, "MOVE LIST", RGB15(31, 31, 31));
+        { char pg[12]; sprintf(pg, "%d/%d", page + 1, NMOVE); draw_text(fb, font_ui_bin, 220, 7, pg, RGB15(31, 24, 8)); }
+        const MovePage *P = &MOVE_PAGES[page];
+        fill_rect(fb, 0, 26, 256, 36, RGB15(9, 12, 26));
+        draw_text(fb, font_ui_bin, 4, 29, P->title, RGB15(12, 31, 14));
+        draw_text_c(fb, font_ui_bin, 128, 152, P->note, RGB15(18, 19, 24));
+        int coln = (P->n + 1) / 2;                                 /* two columns: key on top, the move under it */
+        for (int i = 0; i < P->n; i++) {
+            int col = i / coln, row = i % coln, x = 4 + col * 126, y = 40 + row * 14;
+            draw_text(fb, font_ui_bin, x, y, P->row[i][0], RGB15(31, 24, 8));
+            char l[40]; strcpy(l, P->row[i][1]); fitw(l, 118, font_ui_bin); draw_text(fb, font_ui_bin, x + 2, y + 7, l, RGB15(24, 25, 31));
         }
-        hud_btn(fb, 60, 164, 196, 186, "BACK TO THE RUN", RGB15(10, 31, 12), RGB15(20, 31, 22));
+        hud_btn(fb, 4, 164, 60, 186, "<", RGB15(10, 22, 31), RGB15(20, 26, 31));
+        hud_btn(fb, 64, 164, 192, 186, "BACK TO THE RUN", RGB15(10, 31, 12), RGB15(20, 31, 22));
+        hud_btn(fb, 196, 164, 252, 186, ">", RGB15(10, 22, 31), RGB15(20, 26, 31));
         fb = real; ui_flip(fb);
         for (int f = 0; f < 6; f++) {
             skate_draw(); swiWaitForVBlank(); input_scan(); u32 kd = keys_down();
             if (kd & (KEY_B | KEY_START)) return;
-            if (kd & KEY_TOUCH) { touchPosition tp; touch_get(&tp); if (tp.px >= 60 && tp.px <= 196 && tp.py >= 164 && tp.py <= 186) return; }
+            if (kd & (KEY_LEFT | KEY_L)) page = (page + NMOVE - 1) % NMOVE;
+            if (kd & (KEY_RIGHT | KEY_R)) page = (page + 1) % NMOVE;
+            if (kd & KEY_TOUCH) { touchPosition tp; touch_get(&tp);
+                if (tp.py >= 164 && tp.py <= 186) {
+                    if (tp.px <= 60) page = (page + NMOVE - 1) % NMOVE;
+                    else if (tp.px >= 196) page = (page + 1) % NMOVE;
+                    else if (tp.px >= 64 && tp.px <= 192) return;
+                } }
         }
     }
 }
@@ -1548,9 +1631,10 @@ static void land(void)
     if (fromvert) { spd += ah * 0.0014f; if (spd > 0.32f) spd = 0.32f; }   /* a big air comes back down with the speed it earned: momentum builds from ramp to ramp */
     /* the spin never changed where the skater was travelling: the travel heading is yaw + spin, so landing fakie (a half turn) keeps going the same way */
     yaw += spin; spin = 0;
-    /* A vert landing turns the board round to ride back down the wall. This is the only place the heading changes now, and
-     * yawvis follows it over the next few frames, so the board swings round instead of snapping. */
-    if (fromvert) { yaw += 180.0f; while (yaw > 360) yaw -= 360; while (yaw < -360) yaw += 360; }
+    /* A vert landing turns the board round only while the board is still heading up the wall. A drop-in, or an air the
+     * player brought down facing the flat, is already travelling downhill: turning it would fire it back up the ramp, which
+     * is the bounce the owner still saw at the bottom of the wall. yawvis follows the turn over the next frames. */
+    if (fromvert && cosf(yaw / DEG) * (sz < 0 ? -1.0f : 1.0f) > 0.0f) { yaw += 180.0f; while (yaw > 360) yaw -= 360; while (yaw < -360) yaw += 360; }
     board_reset(); yawvis = yaw; bank_t = ln_air ? 30 : 14; land_win = 1; rev_t = (fromvert || fabsf(sz) >= 11.5f) ? 22 : 0;
 }
 
@@ -1753,7 +1837,10 @@ static int skate_game(void)
                         }
                         lastrise = rise > 0 ? (rise > 0.07f ? 0.07f : rise) : 0;
                     }
-                    { float fx2 = sinf(yaw / DEG), fz2 = cosf(yaw / DEG), g2x, g2z; float ng = surf(sx + fx2 * spd * 2, sz + fz2 * spd * 2, &g2x, &g2z); if (!onramp && spd > 0.07f && gy - ng > 0.14f && !air) { air = 1; air_t = 0; vy = 0.04f + spd * 0.2f; { int wi = xw_at(sx, sz); if (wi >= 0 && XW[wi].lv) vy = XW[wi].lv / 100.0f * (0.55f + 2.6f * spd); } spin = 0; yawvis = yaw; board_reset(); } }
+                    /* A drop-off launches the board forward and up. Never on the deck behind a quarter pipe: the dedicated
+                     * drop-in below is the smooth way into the ramp, and this test used to fire first and throw the board
+                     * out over the flat, which is the bounce out of the bottom of the ramp. */
+                    { float fx2 = sinf(yaw / DEG), fz2 = cosf(yaw / DEG), g2x, g2z; float ng = surf(sx + fx2 * spd * 2, sz + fz2 * spd * 2, &g2x, &g2z); if (!onramp && !(PK->qh > 0 && fabsf(sz) >= AZ - 2.2f) && spd > 0.07f && gy - ng > 0.14f && !air) { air = 1; air_t = 0; vy = 0.04f + spd * 0.2f; { int wi = xw_at(sx, sz); if (wi >= 0 && XW[wi].lv) vy = XW[wi].lv / 100.0f * (0.55f + 2.6f * spd); } spin = 0; yawvis = yaw; board_reset(); } }
                 }
             } else {
                 lastrise = 0;
@@ -1814,7 +1901,18 @@ static int skate_game(void)
                 float fx = sinf(yaw / DEG), fz = cosf(yaw / DEG);
                 if (air) { fx = sinf((yaw + spin) / DEG); fz = cosf((yaw + spin) / DEG); }
                 float nx = sx + fx * spd, nz = sz + fz * spd;
-                if (air && vert) { nx = sx + fx * spd * 0.22f; nz = sz + vz_air; if (vy < 0) vz_air -= (sz < 0 ? -1.0f : 1.0f) * 0.0010f; }   // straight up off the lip; falling, the curve of the wall draws the board back in, so it lands on the transition
+                if (air && vert) {                                  /* straight up off the lip; falling, the curve of the wall draws the board back in */
+                    nx = sx + fx * spd * 0.22f; nz = sz + vz_air;
+                    if (vy < 0) {
+                        float sg = sz < 0 ? -1.0f : 1.0f;
+                        vz_air -= sg * 0.0010f;
+                        /* The falling board stays on the transition: past the base it would drop onto the flat, and past the
+                         * coping onto the deck. Either landing turns the board in the wrong place and reads as a bounce out
+                         * of the ramp. The ICW vert air already catches the board like this. */
+                        if (fabsf(nz) < AZ - 4.0f) { nz = sg * (AZ - 4.0f); vz_air = 0; }
+                        else if (fabsf(nz) > AZ - 2.25f) { nz = sg * (AZ - 2.25f); vz_air = 0; }
+                    }
+                }
                 over_dump = 0; for (int oi = 0; oi < PK->nobs; oi++) { const Obst *o = &PK->obs[oi]; if (nx > o->x0 - 0.2f && nx < o->x1 + 0.2f && nz > o->z0 - 0.2f && nz < o->z1 + 0.2f && air && sy > o->h - 0.2f) over_dump = oi + 1; }
                 int hit = solid_at(nx, nz, sy, 0.25f);
                 if (hit) {                                                                      /* never stop dead against a wall or block: slide along it, then get pushed clear */

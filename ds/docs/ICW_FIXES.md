@@ -688,9 +688,11 @@ one digit at 1.45 scale, and each shot it throws is the other digit at 0.22 scal
 **The money spread.** If a John Pork shot takes the last life, `pbeat = BEAT_MONEY` holds the game for 150 frames: he fans
 a fistful of cash (a green fan in his hands, and twelve notes drifting round him) before the game over screen.
 
-**Not found.** The owner said the John Pork images and animations were put in GitHub. No file with that name is on `main`
-(latest commit `7efd18a`) or on this branch, so all of the new art above is drawn from blocks for now. Send the images and
-the art can take over.
+**John Pork's art.** The owner's three sheets (running and gunning, ground punch, money spread) landed on `main` in
+commit `1c17ef5` at the repository root. The platformer draws everything with coloured quads, so the drawn John Pork
+follows the sheets: pink pig head with the big round snout and pointed ears, blue denim jacket open over a white shirt,
+brown cargo pants and brown boots, a pistol in his right hand, the arm straight down with a fist on the ground while
+`ppunch` runs, and a fan of green notes in both hands while `money` is set.
 
-ROM `icw_wrestling.nds` 1,892,740 B, md5 `f2a61d04`; the ROM holds BALLERINA CAPPUCCINA, JOHN PORK, TO ANOTHER CASTLE
+ROM `icw_wrestling.nds` 1,893,764 B, md5 `22f83076`; the ROM holds BALLERINA CAPPUCCINA, JOHN PORK, TO ANOTHER CASTLE
 and LIVED HAPPILY EVER AFTER, and no PIROUETTA string. NOT PLAYED: no DS emulator here (no libGL, no py-desmume).

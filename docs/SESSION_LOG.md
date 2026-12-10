@@ -17,10 +17,12 @@ ACT n/3 on the HUD, and between the acts he punches the ground and three regular
 takes no damage until you shoot or stomp all three. After act 3 he vanishes, leaves a key, Triple T walks to the key and
 then to the cage, the bars open and TRIPLE T AND BALLERINA CAPPUCCINA / LIVED HAPPILY EVER AFTER ends the run. He shoots
 like the other bosses, and if his shot takes your last life he fans a fistful of cash over you before the game over.
-Not found: the owner said he put John Pork's images and animations in GitHub, but no such file is on `main` (latest
-`7efd18a`) or on this branch, so John Pork, the cage, the key, the big 6 and the big 7 are drawn from blocks for now.
+Art: the owner's three John Pork sheets (running and gunning, ground punch, money spread) landed on `main` in commit
+`1c17ef5`. All of the platformer art is still built from coloured quads, so the drawn John Pork follows the sheets: pink
+pig head with the big round snout, blue denim jacket open over a white shirt, brown cargo pants and boots, a pistol in
+his hand, a fist to the ground for the punch and a fan of green notes in both hands for the money spread.
 Not finished: not played. No DS emulator here (no libGL, no py-desmume), so no stage was seen on a screen.
-Commands and results: `make` in `/tmp/icw/rom` exits 0; `icw_wrestling.nds` 1,892,740 B, md5 `f2a61d04`; the ROM holds
+Commands and results: `make` in `/tmp/icw/rom` exits 0; `icw_wrestling.nds` 1,893,764 B, md5 `22f83076`; the ROM holds
 BALLERINA CAPPUCCINA, JOHN PORK, TO ANOTHER CASTLE and LIVED HAPPILY EVER AFTER, and no PIROUETTA string; the artifact
 and the five zips carry that md5; `test_fixes`, `test_rom_markers`, `test_build_stamp`, `test_docs` and `test_readme`
 pass. NOT PLAYED.

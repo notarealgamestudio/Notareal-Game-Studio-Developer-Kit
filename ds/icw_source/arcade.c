@@ -309,32 +309,49 @@ static void number_boss(float a, float y, float s, int d)   // the big 6 and the
     Q(a - 0.62f * s, y + 0.08f + bob, a + 0.62f * s, y + 2.1f * s + bob, 0.10f, 46, 26, 42);
     seg_digit(a - 0.55f * s, y + 0.12f + bob, s, d, 250, 202, 62);
 }
-static void john_pork(float a, float y, int t, int money)   // a pig head in a suit
+static void john_pork(float a, float y, int t, int money, int punch)   // from the owner's sheets: pig head, blue denim jacket, brown cargo pants, a pistol
 {
     float bob = sinf(t * 0.07f) * 0.03f;
+    if (punch) y -= 0.10f;
     y += bob;
-    Q(a - 0.36f, y + 0.02f, a - 0.10f, y + 0.62f, 0.10f, 34, 36, 48);     // legs
-    Q(a + 0.10f, y + 0.02f, a + 0.36f, y + 0.62f, 0.10f, 34, 36, 48);
-    Q(a - 0.44f, y + 0.00f, a - 0.02f, y + 0.10f, 0.11f, 18, 18, 24);     // shoes
-    Q(a + 0.02f, y + 0.00f, a + 0.44f, y + 0.10f, 0.11f, 18, 18, 24);
-    Q(a - 0.54f, y + 0.58f, a + 0.54f, y + 1.44f, 0.10f, 36, 40, 60);     // jacket
-    Q(a - 0.20f, y + 0.62f, a + 0.20f, y + 1.42f, 0.11f, 224, 224, 230);  // shirt
-    Q(a - 0.07f, y + 0.80f, a + 0.07f, y + 1.38f, 0.12f, 176, 30, 40);    // tie
-    Q(a - 0.66f, y + 0.62f, a - 0.52f, y + 1.36f, 0.11f, 28, 30, 46);     // arms
-    Q(a + 0.52f, y + 0.62f, a + 0.66f, y + 1.36f, 0.11f, 28, 30, 46);
-    Q(a - 0.78f, y + 0.55f, a - 0.64f, y + 0.68f, 0.12f, 238, 156, 168);  // hands
-    Q(a + 0.64f, y + 0.55f, a + 0.78f, y + 0.68f, 0.12f, 238, 156, 168);
-    Q(a - 0.44f, y + 1.36f, a + 0.44f, y + 2.20f, 0.13f, 240, 158, 170);  // pig head
-    Q(a - 0.58f, y + 1.94f, a - 0.36f, y + 2.26f, 0.12f, 226, 138, 152);  // ears
-    Q(a + 0.36f, y + 1.94f, a + 0.58f, y + 2.26f, 0.12f, 226, 138, 152);
-    Q(a - 0.22f, y + 1.48f, a + 0.22f, y + 1.76f, 0.15f, 228, 134, 148);  // snout
-    Q(a - 0.12f, y + 1.56f, a - 0.05f, y + 1.66f, 0.16f, 150, 78, 90);    // nostrils
-    Q(a + 0.05f, y + 1.56f, a + 0.12f, y + 1.66f, 0.16f, 150, 78, 90);
-    Q(a - 0.30f, y + 1.80f, a - 0.12f, y + 1.94f, 0.15f, 250, 250, 252);  // eyes
-    Q(a + 0.12f, y + 1.80f, a + 0.30f, y + 1.94f, 0.15f, 250, 250, 252);
-    Q(a - 0.24f, y + 1.83f, a - 0.16f, y + 1.91f, 0.155f, 26, 20, 18);
-    Q(a + 0.16f, y + 1.83f, a + 0.24f, y + 1.91f, 0.155f, 26, 20, 18);
-    if (money) Q(a - 0.80f, y + 0.92f, a + 0.80f, y + 1.32f, 0.14f, 90, 190, 110);   // a fan of cash
+    Q(a - 0.46f, y + 0.00f, a - 0.04f, y + 0.16f, 0.11f, 92, 58, 30);     // brown boots
+    Q(a + 0.04f, y + 0.00f, a + 0.46f, y + 0.16f, 0.11f, 92, 58, 30);
+    Q(a - 0.40f, y + 0.14f, a - 0.05f, y + 0.72f, 0.10f, 158, 104, 48);   // cargo trousers
+    Q(a + 0.05f, y + 0.14f, a + 0.40f, y + 0.72f, 0.10f, 158, 104, 48);
+    Q(a - 0.42f, y + 0.64f, a + 0.42f, y + 0.76f, 0.105f, 132, 84, 38);   // belt
+    Q(a - 0.30f, y + 0.70f, a + 0.30f, y + 1.42f, 0.10f, 238, 236, 232);  // white shirt
+    Q(a - 0.52f, y + 0.74f, a - 0.24f, y + 1.44f, 0.11f, 54, 92, 152);    // denim jacket, left panel
+    Q(a + 0.24f, y + 0.74f, a + 0.52f, y + 1.44f, 0.11f, 54, 92, 152);    // denim jacket, right panel
+    Q(a - 0.54f, y + 1.34f, a + 0.54f, y + 1.48f, 0.115f, 46, 80, 134);   // collar
+    if (punch) {
+        Q(a + 0.30f, y + 0.30f, a + 0.54f, y + 1.14f, 0.115f, 54, 92, 152);   // the punching arm, straight down
+        Q(a + 0.30f, y + 0.10f, a + 0.58f, y + 0.34f, 0.12f, 240, 158, 170);   // fist on the ground
+        Q(a + 0.62f, y + 0.02f, a + 0.72f, y + 0.22f, 0.13f, 150, 110, 70);    // dust
+        Q(a - 0.70f, y + 0.02f, a - 0.60f, y + 0.20f, 0.13f, 150, 110, 70);
+    } else {
+        Q(a - 0.66f, y + 0.78f, a - 0.52f, y + 1.30f, 0.11f, 54, 92, 152);    // back arm
+        Q(a + 0.52f, y + 0.78f, a + 0.66f, y + 1.30f, 0.11f, 54, 92, 152);    // gun arm
+        Q(a + 0.62f, y + 0.88f, a + 0.90f, y + 0.98f, 0.12f, 40, 40, 46);      // the pistol
+        Q(a + 0.88f, y + 0.85f, a + 1.02f, y + 0.94f, 0.125f, 90, 90, 96);
+    }
+    if (money) {                                                          // the money spread: a fan of green notes in both hands
+        for (int i = 0; i < 5; i++) {
+            float up = -0.34f + i * 0.17f;
+            Q(a - 0.66f + i * 0.03f, y + 0.66f + up, a + 0.66f - i * 0.03f, y + 0.82f + up, 0.145f, 92, 188, 108);
+        }
+        Q(a - 0.10f, y + 0.98f, a + 0.10f, y + 1.06f, 0.15f, 130, 210, 140);  // the band round the notes
+    }
+    Q(a - 0.42f, y + 1.42f, a + 0.42f, y + 2.16f, 0.13f, 244, 176, 168);  // pig head
+    Q(a - 0.56f, y + 1.90f, a - 0.34f, y + 2.24f, 0.12f, 236, 160, 154);  // ears
+    Q(a + 0.34f, y + 1.90f, a + 0.56f, y + 2.24f, 0.12f, 236, 160, 154);
+    Q(a - 0.24f, y + 1.46f, a + 0.24f, y + 1.76f, 0.15f, 250, 186, 178);  // big round snout
+    Q(a - 0.13f, y + 1.55f, a - 0.05f, y + 1.67f, 0.16f, 150, 84, 88);    // nostrils
+    Q(a + 0.05f, y + 1.55f, a + 0.13f, y + 1.67f, 0.16f, 150, 84, 88);
+    Q(a - 0.28f, y + 1.80f, a - 0.12f, y + 1.94f, 0.15f, 250, 250, 252);  // eyes
+    Q(a + 0.12f, y + 1.80f, a + 0.28f, y + 1.94f, 0.15f, 250, 250, 252);
+    Q(a - 0.23f, y + 1.83f, a - 0.16f, y + 1.91f, 0.155f, 26, 20, 18);
+    Q(a + 0.16f, y + 1.83f, a + 0.23f, y + 1.91f, 0.155f, 26, 20, 18);
+    Q(a - 0.16f, y + 1.70f, a + 0.16f, y + 1.73f, 0.155f, 120, 50, 56);   // mouth
 }
 static void plat_draw(int attract)
 {
@@ -382,7 +399,7 @@ static void plat_draw(int attract)
             Q(a - 0.6f, y + 0.6f, a - 0.2f, y + 0.9f, 0.14f, 255, 255, 255); Q(a + 0.2f, y + 0.6f, a + 0.6f, y + 0.9f, 0.14f, 255, 255, 255);
             Q(a - 0.45f, y + 0.65f, a - 0.3f, y + 0.8f, 0.16f, 20, 20, 20); Q(a + 0.3f, y + 0.65f, a + 0.45f, y + 0.8f, 0.16f, 20, 20, 20);
         } else if (e->kind == 2) {                                // John Pork: a pig head in a suit
-            john_pork(a, y, e->t, pbeat == BEAT_MONEY);
+            john_pork(a, y, e->t, pbeat == BEAT_MONEY, ppunch > 0);
         } else if (e->kind == 3) {                                // a big 6 that throws little 7s
             number_boss(a, y, 1.45f, 6);
         } else if (e->kind == 4) {                                // a big 7 that throws little 6s

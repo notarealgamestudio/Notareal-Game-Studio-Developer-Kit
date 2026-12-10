@@ -9,7 +9,8 @@ Checked first, because both reports are about code that is in the shipped ROM:
 2. **The racing cars.** `cbox()` scales x, y and z by `CS` and `box()` scales by `SC`, so a car is 4.5 m long and the
    camera sits 1.9 car lengths behind the player's car. The 3.3x tall cars are not in this build.
 Cause: the two 9 December packs in `downloads/` still carried ICW 1,863,044 B, md5 `8613e64e`. That file has no
-`JOHN PORK` string and the old cars, so it is the build the owner played.
+`JOHN PORK`, `BOSS 6` or `BOSS 7` string and the old cars, so it is the build the owner played. The owner then
+said the 6 and the 7 were missing too, which matches the same file.
 Done: both 9 December packs now carry the 10 December ICW, with a note at the top of their `README.txt`; the downloads
 page now says how to tell the two files apart by size.
 Not checked: played. No DS emulator here, so the stage table and the car scale come from the binary and a PC copy of the

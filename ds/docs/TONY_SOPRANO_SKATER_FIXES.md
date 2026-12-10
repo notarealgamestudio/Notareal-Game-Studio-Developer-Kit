@@ -77,6 +77,21 @@ Not tested end to end: racer drift/crash/respawn, full playthrough of every Vipe
 Symptom: riding a quarter pipe gave a fixed pop at the lip (vy 0.14 + spd*0.95, up to 5 m) and no real ramp skating.
 Fix in `engine/skate3d/source/skate3d.c`: (1) gravity on the curved transition: climbing sheds speed by slope, rolling down gains it, crouch pumps; (2) launch off the lip with vy = 0.075 + spd*0.9 (cap 0.2); (3) vert gravity 0.0075 so there is time for tricks; (4) `vz_air` drift sends the air out over the coping and back down onto the steep wall (not the flat floor); (5) the deck behind the lip is flat and rollable (`onramp` is only 12..14 m); (6) hold X at the lip to grind the coping; (7) VERT AIR / BIG AIR bonus. Verified by logging sx/sz/sy/spd to RAM (-DSK_QUICK -DSK_DBG): ride up, launch to about 2.3 m above the lip, kickflip + grab + 180 spin, clean landing on the wall (combo banked), roll out. A spin that ends off a half turn correctly bails.
 
+## Pumping up a transition now builds real height (both skates, 2026-12-10)
+Owner: pumping on the vert ramps still felt weak in both skating games, and crouching on the way up should earn real
+height so he can build bigger airs.
+Cause: in `engine/skate3d/source/skate3d.c` the crouch added 0.0035 a frame but slope gravity on the transition took about
+0.0053, so a crouched climb still lost speed. The transition speed was capped at 0.22 and the lip capped `vy` at 0.28, so
+the pump could not show.
+Fix: the transition cap is 0.32, the flat bleeds the extra speed back to 0.20 at 0.003 a frame, the lip turns the pumped
+speed into height (`vy = 0.07 + spd*1.35`, cap 0.28 -> 0.30, the engine's own sky clamp), and a vert landing pays the air
+time back as speed capped at 0.32. The ICW skate in `house.c` got the same shape, with its own apex fix: the drop is now
+aimed at the transition, so a tall air lands on the wall instead of flying over the park.
+Measured with `ds/tools/skatebot.py` on a `-DSK_QUICK -DSK_DBG` build, crouch is B (in ICW it is A): no crouch, launch spd
+0.124, apex 6.29 m, lands on the wall at z -12.70; B held up the wall, launch spd 0.279, apex 8.72 m, lands at z -13.29
+with spd 0.320. About 2.4 m more height.
+Shipped 559,484 B. Not verified: the handheld and the feel in the hands.
+
 ## Shared moveset: Tony Soprano (DS) and ICW skate now match (added later)
 Both `engine/skate3d/source/skate3d.c` and the ICW skate in `house.c` got the same additions, tested in DeSmuME with a RAM trace of the trick string (`combo_str`):
 - Flips: VARIAL HEELFLIP (B + up + side) and HARDFLIP (B + down + side) on the ground and in the air; in the air 360 SHOVE-IT (L + B + side) and DOUBLE KICKFLIP (L + B).

@@ -1545,7 +1545,7 @@ static void land(void)
     int half = (int)(fabsf(spin) + 55) / 180;
     if (half) { char b[16]; sprintf(b, "%d SPIN", half * 180); add_trick(b, half * 150); if (fromvert) combo_pts += half * 100; }
     if (fromvert && ah > 22) add_trick(ah > 44 ? "BIG AIR" : "VERT AIR", ah * 4);
-    if (fromvert) { spd += ah * 0.0014f; if (spd > 0.22f) spd = 0.22f; }   /* a big air comes back down with the speed it earned: momentum builds from ramp to ramp */
+    if (fromvert) { spd += ah * 0.0014f; if (spd > 0.32f) spd = 0.32f; }   /* a big air comes back down with the speed it earned: momentum builds from ramp to ramp */
     /* the spin never changed where the skater was travelling: the travel heading is yaw + spin, so landing fakie (a half turn) keeps going the same way */
     yaw += spin; spin = 0;
     board_reset(); yawvis = yaw; bank_t = ln_air ? 30 : 14; land_win = 1; rev_t = (fromvert || fabsf(sz) >= 11.5f) ? 22 : 0;
@@ -1711,12 +1711,13 @@ static int skate_game(void)
                     if (spd < 0) spd = 0;
                     crouch = (kh & K_OLLIE) != 0 && !manual;
                     if (crouch && !onramp && spd < (CF.cap + SV.st[0] * 0.005f) * 1.15f) spd += 0.004f;   /* crouched: tuck and pick up speed */
+                    if (!onramp && spd > CF.cap + SV.st[0] * 0.005f) spd -= 0.003f;   /* the speed a pump builds on the wall bleeds off on the flat */
                     if (onramp) {                                                  // gravity on the transition: climbing sheds speed, rolling down gains it, crouching pumps it
                         float up = cosf(yaw / DEG) * (sz < 0 ? -1.0f : 1.0f), sl = fabsf(gz); if (sl > 1.2f) sl = 1.2f;
                         float fu = fabsf(up) + 0.3f; if (fu > 1) fu = 1;
                         spd += (up > 0 ? -1.0f : 1.0f) * (0.0012f + 0.0034f * sl) * fu;
-                        if (crouch && up > 0) spd += 0.0035f;   /* pump: crouch on the way up a transition and let it out at the lip, the way a halfpipe gains height */
-                        if (spd > 0.22f) spd = 0.22f;
+                        if (crouch && up > 0) spd += 0.0125f;  /* pump: crouch on the way up a transition and let it out at the lip, the way a halfpipe gains height */
+                        if (spd > 0.32f) spd = 0.32f;          /* a pumped wall run carries more speed than a street run */
                     }
                     if (onramp && spd < 0.012f && !manual) { yaw = sz > 0 ? 180 : 0; yawvis = yaw; spd = 0.05f; }   // out of speed on the ramp: roll back down
                     if ((kd & KEY_R) && rev_t > 0 && !manual) { rev_t = 0; land_win = 0; add_trick("REVERT", 150); spd = spd < 0.1f ? 0.1f : spd + 0.02f; if (spd > CF.cap + SV.st[0] * 0.005f) spd = CF.cap + SV.st[0] * 0.005f; yawvis += 360; bank_t = 18; ln_air = 1; sfx_noise(1800, 50); }
@@ -1835,7 +1836,7 @@ static int skate_game(void)
                         air = 1; air_t = 0; vert = 1; vturn_done = 1; sy = PK->qh; vy = 0; spin = 0; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; nz = sg * (AZ - 2.25f); vz_air = -sg * 0.02f; board_reset();
                     } else if (!air && fabsf(sz) < AZ - 2.2f && az >= AZ - 2.2f && spd > 0.05f) {   /* with a run-up you launch off the lip; at walking pace you just roll onto the deck */
                         air = 1; air_t = 0; vert = 1; vturn_done = 0; sy = PK->qh; spin = 0; yawvis = yaw; nz = sg * (AZ - 2.22f); board_reset();
-                        vy = 0.07f + spd * 1.35f; if (vy > 0.28f) vy = 0.28f;   /* the height you reach follows the speed you carry up the ramp (Tony Hawk): pump for a bigger air */
+                        vy = 0.07f + spd * 1.35f; if (vy > 0.30f) vy = 0.30f;   /* the height you reach follows the speed you carry up the ramp (Tony Hawk): pump for a bigger air */
                         vz_air = sg * (0.012f + spd * 0.1f);
                         if (kh & KEY_X) cope_catch(kh);                              // hold X at the lip: grind the coping instead of flying off it
                     } else if (air && !vert && az >= AZ - 2.2f && sy < PK->qh - 0.2f) { nz = sg * (AZ - 2.25f); yaw = 180 - yaw; spin = -spin; spd *= 0.7f; }   // flew into the wall below the lip

@@ -524,7 +524,7 @@ static int cope_catch(u32 kh)
 static void land(void)
 {
     int ah = air_t, fromvert = vert; air = 0; vert = 0; vy = 0; grab = 0; air_t = 0; vturn_done = 0; sfx(SFX_LAND);
-    if (fromvert) { spd += ah * 0.0014f; if (spd > 0.20f) spd = 0.20f; }   /* a big air comes back with the speed it earned, so you can pump the next wall */
+    if (fromvert) { spd += ah * 0.0014f; if (spd > 0.32f) spd = 0.32f; }   /* a big air comes back with the speed it earned, so you can pump the next wall */
     float err = fabsf(bc[0] - bt[0]) + fabsf(bc[1] - bt[1]) + fabsf(bc[2] - bt[2]);
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
     if (err > 25 || sp > 55) { bail(); return; }
@@ -606,10 +606,17 @@ static void skate_run(const Look *who)
                     } else {
                         slide_t = 0;
                         if (kh & KEY_DOWN && !manual) spd -= 0.006f; else if (spd < 0.20f && !onramp) spd += 0.010f;
+                        else if (!onramp && spd > 0.20f) spd -= 0.0012f;   /* the speed a pump builds on the wall bleeds slowly off on the flat */
                     }
                     if (spd < 0) spd = 0;
                     crouch = sliding || ((kh & KEY_A) != 0 && !manual);
-                    if (onramp) spd += crouch ? 0.0008f : -0.0035f;   /* crouch on the way up: a pump, so a run at the wall buys height */
+                    if (onramp && fabsf(sz) < 14.0f) {                /* the transition: the slope sheds speed on the way up and gives it back on the way down */
+                        float up = cosf(yaw / DEG) * (sz < 0 ? -1.0f : 1.0f);           /* +1 rolling up a wall */
+                        spd += up > 0 ? -0.0024f : 0.0044f;
+                        if (up > 0 && crouch) spd += 0.0130f;         /* pump: hold A on the way up, let it out at the lip for height */
+                        else if (up > 0) spd -= 0.0018f;              /* stood tall up the wall: no pump, so the wall eats the speed */
+                        if (spd > 0.32f) spd = 0.32f;                 /* a pumped wall run carries more speed than a street run */
+                    }
                     if (onramp && spd < 0.012f && !manual) { yaw = sz > 0 ? 180 : 0; yawvis = yaw; spd = 0.05f; }   // ran out of speed on the ramp: gravity rolls you back down
                     if (ku & KEY_A && !manual) { bank_t = 0; air = 1; air_t = 0; vy = 0.185f + spd * 0.10f; spin = 0; crouch = 0; yawvis = yaw; board_reset(); add_trick("OLLIE", 10); }
                     if (kd & KEY_B && !manual && spd > 0.04f && !(kh & KEY_DOWN)) {      // flat ground flip: pop and flip together
@@ -641,7 +648,13 @@ static void skate_run(const Look *who)
                 vy -= vert ? 0.0075f : 0.011f; sy += vy;                 /* a vert air hangs longer, so there is time for a trick */
                 if (vert && !vturn_done && vy <= 0) {                     /* the apex: turn round and come back down the same wall */
                     vturn_done = 1; yaw = 180 - yaw + 2 * spin; spd = spd < 0.07f ? 0.07f : spd;
-                    vz_air = sz > 0 ? -0.045f : 0.045f;                    /* a hard pull back over the pipe, so a big air lands on the wall, not the deck */
+                    /* Aim the drop at the transition, not the flat: the fall time sets how fast the air may drift back in,
+                     * so a big pumped air lands on the wall at about z 13.6 instead of flying over the whole park. */
+                    float fall = sy - 2.1f; if (fall < 0.4f) fall = 0.4f;
+                    float T = sqrtf(2.0f * fall / 0.0075f); if (T < 5.0f) T = 5.0f;
+                    float in = fabsf(sz) - 13.6f - 0.0009f * T * T * 0.5f;
+                    if (in < 0.1f) in = 0.1f;
+                    vz_air = (sz > 0 ? -1.0f : 1.0f) * (in / T);
                 }
                 if (vert) { float dy = yaw - yawvis; while (dy > 180) dy -= 360; while (dy < -180) dy += 360; yawvis += dy * 0.2f; }
                 else yawvis = yaw;
@@ -704,9 +717,9 @@ static void skate_run(const Look *who)
                     else if (sy > 2.15f && spd > 0.05f) {                        /* on the deck, rolling in: drop down the transition, no launch */
                         air = 1; air_t = 0; vert = 0; vy = 0; spin = 0; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; nz = sg * 13.95f; board_reset();
                     }
-                    else if (spd > 0.05f) {                                     /* up the transition and off the lip: a vert air that comes back down the same wall */
-                        air = 1; air_t = 0; vert = 1; vturn_done = 0; vy = 0.06f + spd * 1.3f; if (vy > 0.26f) vy = 0.26f; spin = 0; sy = 2.2f; yawvis = yaw;
-                        vz_air = sg * (0.012f + spd * 0.10f); nz = sg * 13.9f; spd *= 0.95f; board_reset(); if (kh & KEY_X) cope_catch(kh);
+                                            else if (spd > 0.05f) {                                     /* up the transition and off the lip: a vert air that comes back down the same wall */
+                        air = 1; air_t = 0; vert = 1; vturn_done = 0; vy = 0.06f + spd * 1.3f; if (vy > 0.31f) vy = 0.31f; spin = 0; sy = 2.2f; yawvis = yaw;
+                        vz_air = sg * (0.010f + spd * 0.075f); nz = sg * 13.9f; spd *= 0.95f; board_reset(); if (kh & KEY_X) cope_catch(kh);
                     }
                     else { nz = sg * 13.9f; spd = 0; }                          /* no run-up: roll over the lip onto the deck */
                 }

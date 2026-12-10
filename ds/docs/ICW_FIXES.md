@@ -252,6 +252,36 @@ Measured in DeSmuME with a `-DSKATE_TEST` build and a state probe (test copy onl
 * X held at the lip still grinds the coping (grind 6, points climbing).
 Shipped: ICW 1,863,044 B.
 
-Still not right, and not touched: pumping. On the transition `spd` gains 0.0008 a frame with crouch and loses 0.0035
-without, and the run speed is capped at 0.20, so pumping buys very little height; the 2 m transition is short. Tony
-Soprano has the same feel (a 0.22 run up the wall with crouch made only a 1.7 m air in the measurement).
+Then: pumping was still weak. On the transition `spd` gained 0.0008 a frame with crouch and lost 0.0035 without, and the
+run speed was capped at 0.20, so pumping bought almost nothing. Fixed in section 8 below.
+
+## 8. Pumping on the vert ramps earns real height (both skates)
+Owner: "pumping on the vert ramps still feels weak in both skating games, make crouching on the way up earn real height
+so i can build bigger airs."
+
+Cause, in both games: the pump was smaller than the slope it fought, and the lip capped the speed below the pump's reach.
+- ICW (`ds/icw_source/house.c`): `spd` gained 0.0008 a frame with crouch whatever way the wall ran, so it was never the
+  run speed plus a pump; the launch then capped `vy` at 0.26, a cap a plain 0.17 run already reached.
+- Tony Soprano (`ds/engine/skate3d/source/skate3d.c`): crouch added 0.0035 a frame but gravity on the transition took
+  about 0.0053, so a crouched climb still lost speed; the cap was 0.22 and the launch capped `vy` at 0.28.
+
+Fix, the same shape in both games:
+- Each wall now reads which way the skater rolls (`up` from `yaw` and the sign of `sz`). Rolling up sheds speed (ICW
+  0.0024 a frame, Tony the existing slope gravity), rolling back in gains it. Holding the crouch on the way up pumps
+  (ICW +0.0130 a frame, Tony +0.0125), and standing tall up the wall still sheds speed in ICW.
+- The transition speed cap is 0.32 in both, so a pumped wall run carries more than a street run, and the flat bleeds
+  that extra speed back to 0.20 (ICW 0.0012 a frame, Tony 0.003).
+- The lip turns the pumped speed into height: ICW `vy = 0.06 + spd*1.3` now caps at 0.31, Tony `vy = 0.07 + spd*1.35`
+  caps at 0.30 (the engine's own 0.3 sky clamp). A vert landing pays the air time back as speed, capped at 0.32.
+- ICW only: the apex used to set one fixed pull back (`vz_air = 0.045`), which threw a tall air straight over the pipe and
+  onto the flat. The apex now aims the drop at the transition: it takes the fall time from the height and drifts back in
+  just enough to land on the wall at about z 13.6. A tall air and a short air both come back down the same wall.
+
+Measured in DeSmuME with the state probe (ICW) and `ds/tools/skatebot.py` (Tony), each from the same run-up:
+- ICW, no crouch: launch spd 0.146, apex 6.58 m, lands on the wall at z 12.80. Crouch on the way up: launch spd 0.253,
+  apex 8.45 m, lands on the wall at z 13.07 with spd 0.320. The pump is worth about 1.9 m of height.
+- Tony Soprano, no crouch: launch spd 0.124, apex 6.29 m, lands on the wall at z -12.70. Crouch (B) on the way up:
+  launch spd 0.279, apex 8.72 m, lands on the wall at z -13.29 with spd 0.320. The pump is worth about 2.4 m.
+- Both games now land the tall air on the wall, not the flat, so a pumped run can go wall to wall.
+Shipped: ICW 1,863,044 B, Tony Soprano 559,484 B, in `releases/NOTAREAL_ROMS.zip` and both 2026-12-09 download zips.
+Not verified: the handheld and the feel in the hands; only single wall passes were measured, not a long wall-to-wall line.

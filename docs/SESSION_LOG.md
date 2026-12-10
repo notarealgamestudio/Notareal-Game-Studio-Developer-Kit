@@ -1,3 +1,25 @@
+## 2026-12-10 — Freebuff — pumping on the vert ramps pays real height in both skates
+Owner: pumping on the vert ramps still feels weak in both skating games; make crouching on the way up earn real height so
+he can build bigger airs.
+Cause in both games: the pump was smaller than the slope it fought, and the lip capped the speed below what the pump could
+reach. ICW (`ds/icw_source/house.c`) gained 0.0008 a frame with crouch whichever way the wall ran, and capped `vy` at
+0.26, a cap a plain run already reached. Tony Soprano (`ds/engine/skate3d/source/skate3d.c`) gained 0.0035 against slope
+gravity of about 0.0053, so a crouched climb still lost speed, capped at 0.22 with `vy` capped at 0.28.
+Fix, the same shape in both: each wall reads which way the skater rolls; up the wall sheds speed, back in gains it, and
+the crouch on the way up pumps (ICW +0.0130 a frame, Tony +0.0125). The transition speed cap is 0.32 and the flat bleeds
+the extra back to 0.20. The lip turns that speed into height (ICW `vy` cap 0.26 -> 0.31, Tony 0.28 -> 0.30), and a vert
+landing pays the air time back as speed, capped at 0.32. ICW also had to fix its apex: one fixed 0.045 pull threw a tall
+air over the pipe and onto the flat, so the apex now aims the drop at the transition (fall time from the height, drift
+back just enough to land on the wall at about z 13.6), and a tall air comes back down the same wall.
+Measured in DeSmuME (ICW state probe, Tony `ds/tools/skatebot.py`), each from the same run-up:
+- ICW no crouch: launch 0.146, apex 6.58 m, lands on the wall z 12.80. Crouch: launch 0.253, apex 8.45 m, lands z 13.07
+  with spd 0.320. About 1.9 m more height.
+- Tony no crouch: launch 0.124, apex 6.29 m, lands z -12.70. Crouch (B): launch 0.279, apex 8.72 m, lands z -13.29 with
+  spd 0.320. About 2.4 m more height.
+Rebuilt and shipped: ICW 1,863,044 B, Tony Soprano 559,484 B (verify ok), in `releases/NOTAREAL_ROMS.zip` and both
+2026-12-09 download zips, with the changed sources inside the pack.
+Not verified: the handheld and the feel in the hands; only single wall passes were measured, not a long wall-to-wall line.
+
 ## 2026-12-09 (late, 13) — Freebuff — vert ramps in both skates: the ICW vert air comes back down the wall
 Owner asked what else feels off on the vert ramps (drop-ins, pumping, coming back in) and to fix the worst one.
 Looked at both games with the state probe (ICW, `-DSKATE_TEST` build) and `ds/tools/skatebot.py` (Tony Soprano,

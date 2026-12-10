@@ -26,7 +26,9 @@ typedef struct { float x0, z0, x1, z1, h; int kind; } Rail;       // kind 0 rail
 static const Rail RAILS[NRAIL] = { { -12, -6, -2, -6, 0.7f, 0 }, { 4, 6, 14, 6, 0.7f, 0 }, { -15, 2, -15, 10, 0.9f, 0 },
                                    { -7, 7.85f, -5, 7.85f, 0.5f, 1 }, { 5, 7.85f, 7, 7.85f, 0.5f, 1 },
                                    { -PARK_X, -14, PARK_X, -14, 2.25f, 2 }, { -PARK_X, 14, PARK_X, 14, 2.25f, 2 } };
-static const float LET[7][3] = { { -7, 1.6f, -6 }, { 0, 2.6f, 0 }, { 9, 1.6f, 6 }, { -15, 2.0f, 6 }, { 8, 2.4f, -5 }, { 0, 4.5f, 13 }, { 0, 4.5f, -13 } };
+/* J-A-B-R-O-N-I. N and I used to sit 4.5 m up over the coping, which is above the highest vert air a full pump gives,
+ * so the last two letters could not be collected. They now hang a little over each wall at a height a pumped air reaches. */
+static const float LET[7][3] = { { -7, 1.6f, -6 }, { 0, 2.6f, 0 }, { 9, 1.6f, 6 }, { -15, 2.0f, 6 }, { 8, 2.4f, -5 }, { 0, 3.1f, 11.2f }, { 0, 3.1f, -11.2f } };
 static const u32 *dl_park;
 #define DEG 57.2958f
 
@@ -120,7 +122,7 @@ static void bank(void)
     char b[48]; sprintf(b, "%d x %d = %d", combo_pts, combo_n, total); say(b);
     combo_pts = combo_n = 0; combo_str[0] = 0;
 }
-static void board_reset(void) { for (int i = 0; i < 3; i++) bt[i] = bc[i] = 0; flip_comp[0] = flip_comp[1] = flip_comp[2] = 0; board_lift = 0; board_pitch_extra = 0; }
+static void board_reset(void) { for (int i = 0; i < 3; i++) bt[i] = bc[i] = 0; flip_comp[0] = flip_comp[1] = flip_comp[2] = 0; board_lift = 0; board_pitch_extra = 0; flip_n = 0; flip_t = 0; }
 // The murals are the edge of the world. This runs in every state (ground, air, grind, bail) and always pulls the
 // skater back inside, so no single move can leave them stuck in a wall for the rest of the run.
 static void park_bounds(void)
@@ -516,8 +518,10 @@ static int try_grind(u32 kh, int dirx)                    // snap to the nearest
         float t = ((sx - r->x0) * rx + (sz - r->z0) * rz) / (len * len);
         if (t < 0 || t > 1) continue;
         float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz;
-        if (px * px + pz * pz < 3.4f && sy > r->h - 1.2f && sy < r->h + 1.9f) {   /* a forgiving snap, not a pixel-perfect line-up */
+        if (px * px + pz * pz < 4.6f && sy > r->h - 1.4f && sy < r->h + 2.2f) {   /* a forgiving snap, not a pixel-perfect line-up */
             grind = i; gpos = t * len; gbal = 0; gvel = 0; grab = 0; air = 0; vert = 0; manual = 0;
+            if (spd < 0.12f) spd = 0.12f;                       /* on a rail he always travels: locking on from a standstill
+                                                                 * used to leave him stuck on the spot until the rail ended */
             gdir = (sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) >= 0 ? 1 : -1;
             yaw = atan2f(rx * gdir, rz * gdir) * DEG; yawvis = yaw;
             { int dn = dirn(dirx, (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? -1 : 0);   /* the pad picks the trick, the list is the owner's */
@@ -586,7 +590,8 @@ static void land(void)
     }
     float err = fabsf(bc[0] - bt[0]) + fabsf(bc[1] - bt[1]) + fabsf(bc[2] - bt[2]);
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
-    if (err > 25 || sp > 55) { bail(); return; }
+    if (err > 42 || sp > 70) { bail(); return; }        /* a full flip needs about 12 frames; the old 25 degree window
+                                                         * bailed a landing the eye reads as square */
     int half = (int)(fabsf(spin) + 55) / 180;
     if (half) { char b[16]; sprintf(b, "%d SPIN", half * 180); add_trick(b, half * 150); }
     /* landing grade: a board that comes round square and a straight landing pay more */
@@ -617,7 +622,7 @@ static void skate_run(const Look *who)
         int diry = (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? -1 : 0, manual_start = 0;
         { int dnow = (kd & KEY_UP) ? 1 : (kd & KEY_DOWN) ? 2 : (kd & KEY_LEFT) ? 3 : (kd & KEY_RIGHT) ? 4 : 0;   /* the last two pad presses, for the special sequences */
           if (seq_t) seq_t--; if (dnow) { seq_b = seq_a; seq_a = dnow; seq_t = 40; } }
-        for (int i = 0; i < 3; i++) { float d = bt[i] - bc[i]; float st = 22; bc[i] += d > st ? st : d < -st ? -st : d; }
+        for (int i = 0; i < 3; i++) { float d = bt[i] - bc[i]; float st = 30; bc[i] += d > st ? st : d < -st ? -st : d; }   /* the board turns faster, so a flip made late in a short air still comes round before the landing */
         if (bail_t) {
             bx_w += bvx; bz_w += bvz; by_w += bvy; bvy -= 0.012f; if (by_w < 0.1f) { by_w = 0.1f; bvy = 0; bvx *= 0.9f; bvz *= 0.9f; bspin *= 0.9f; }
             if (--bail_t == 0) { say(""); sy = 0; spd = 0; air = 0; vy = 0; board_reset(); pitch_s = roll_s = 0; }
@@ -625,7 +630,7 @@ static void skate_run(const Look *who)
         else if (grind >= 0) {
             const Rail *r = &RAILS[grind];
             float len = sqrtf((r->x1 - r->x0) * (r->x1 - r->x0) + (r->z1 - r->z0) * (r->z1 - r->z0));
-            if (IS_RAIL(gtype)) gpos += gdir * (spd < 0.1f ? 0.1f : spd); else { stall_t++; spd = 0; }
+            if (IS_RAIL(gtype)) gpos += gdir * (spd < 0.14f ? 0.14f : spd); else { stall_t++; spd = 0; }
             if (IS_LIP(gtype)) gvel = gvel * 0.9f + (rand() % 200 - 100) * 0.000008f + gbal * 0.0004f + dirx * 0.004f;   /* a lip trick is a pose: it wobbles gently, LEFT / RIGHT hold it */
             else gvel = gvel * 0.88f + (rand() % 200 - 100) * 0.000004f + gbal * 0.0006f + dirx * 0.0014f * (gdir < 0 ? -1 : 1);   /* damped: the old wobble had no damping at all and threw you off */
             gbal += gvel;
@@ -767,7 +772,7 @@ static void skate_run(const Look *who)
                 if (kd & KEY_Y) {
                     if ((kh & KEY_A) && special >= 100) { add_trick("JABRONI DRIVER", 1000); special = 0; special_on = 40; bt[2] += 720; bt[1] += 360; }
                     else if (special >= 100 && seq_t && seq_b == 1 && seq_a == 2) { special = 0; special_on = 40; bt[2] += 720; grab = 1; grab_t = 0; add_trick("DOUBLE KICKFLIP INDY", 1200); }   /* UP, DOWN + Y */
-                    else if (air_t > flip_t + 7) {                         /* the pad direction picks the flip; Y again inside the window doubles it */
+                    else if (air_t > flip_t + 5) {                         /* the pad direction picks the flip; Y again inside the window doubles it */
                         int dn = dirn(dirx, diry);
                         const char *nm = dn == 3 ? "KICKFLIP" : dn == 4 ? "HEELFLIP" : dn == 1 ? "IMPOSSIBLE" : dn == 2 ? "POP SHOVE-IT" : dn == 5 ? "HARDFLIP" : dn == 6 ? "INWARD HEELFLIP" : dn == 7 ? "VARIAL KICKFLIP" : dn == 8 ? "VARIAL HEELFLIP" : "KICKFLIP";
                         int pts = dn == 4 ? 100 : dn == 1 ? 200 : dn == 2 ? 120 : dn == 5 ? 220 : dn == 6 ? 240 : dn == 7 ? 230 : dn == 8 ? 160 : 100;
@@ -855,7 +860,7 @@ static void skate_run(const Look *who)
         }
         for (int i = 0; i < 7; i++) if (!((letters >> i) & 1)) {
             float dx = LET[i][0] - sx, dy = LET[i][1] - (sy + 0.9f), dz = LET[i][2] - sz;
-            if (dx * dx + dy * dy + dz * dz < 1.6f) { letters |= 1 << i; score += 250; if (letters == 127) { score += 5000; say("J-A-B-R-O-N-I!"); } }
+            if (dx * dx + dy * dy + dz * dz < 2.4f) { letters |= 1 << i; score += 250; if (letters == 127) { score += 5000; say("J-A-B-R-O-N-I!"); } }   /* a letter is a 0.5 m box: give it a reachable radius */
         }
         skate_draw();
         swiWaitForVBlank();

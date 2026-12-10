@@ -15,9 +15,10 @@ void motion_hit(Motion *m, float force)
 {
     if (m->mass > 0.2f) force /= sqrtf(m->mass);              // heavier bodies whip less
     m->impact = force;
-    // arms and head whip away from the blow, torso folds: the real clips peak fastest on the extremities
-    for (int i = 5; i < NJB; i++) m->v[i] += rnd1() * force * (DEPTH[i] >= 2 ? 260.0f : 140.0f);
-    m->v[4] += force * 120.0f; m->v[2] += rnd1() * force * 0.4f;
+    // arms and head whip away from the blow, torso folds: the real clips peak fastest on the extremities.
+    // The random kick is deliberately small: it is the difference between a sell and a body that waves in the air.
+    for (int i = 5; i < NJB; i++) m->v[i] += rnd1() * force * (DEPTH[i] >= 2 ? 105.0f : 55.0f);
+    m->v[4] += force * 70.0f; m->v[2] += rnd1() * force * 0.4f;
 }
 void motion_fall(Motion *m, float height, float speed)
 {
@@ -34,6 +35,13 @@ void motion_step(Motion *m, const Pose *tg, int cls, Pose *out)
     if (cls != m->lastcls) { m->lastcls = cls; m->clst = 0; } else m->clst++;
     // speed limit: the fastest limb in real clips of this class (x1.8 headroom); stiffness grows with the class's speed
     float vmax = k->peak * DEG_S * 1.8f;
+    /* An attack has to show its own keypose. A move is a short list of poses (wind-up, contact, follow-through); if the
+     * springs are soft the limb is still on its way to the punch when the pose has already gone back to stance, and the
+     * wrestler reads as waving his arms. Attack classes track their target hard and do not overshoot, so the wind-up is
+     * held, the contact pose is reached and the follow-through is where the pose list puts it. Idle, hit and fall stay
+     * loose, because those are supposed to flop. */
+    int atk = (cls == MC_STRIKE || cls == MC_KICK || cls == MC_GRAPPLE || cls == MC_THROW || cls == MC_AERIAL || cls == MC_WHIP || cls == MC_PIN);
+    float track = atk ? 2.6f : 1.0f;
     // anticipation/active/recovery: motion eases in until the class's peak moment, then releases (profile from the clips)
     float ph = (float)m->clst / (k->frames > 1 ? k->frames * 2.0f : 60.0f); if (ph > 1) ph = 1;
     int bin = (int)(ph * 7.99f); float act = 0.6f + k->prof[bin] * 6.0f; if (act > 2.2f) act = 2.2f;
@@ -66,9 +74,9 @@ void motion_step(Motion *m, const Pose *tg, int cls, Pose *out)
         if (fallmode && (i == 1 || i == 2 || i == 3)) continue;
         int d = DEPTH[i];
         // stiffness falls down the chain (hips/torso lead, hands lag) using the class's measured joint timing
-        float w0 = (i < 3 ? 16.0f : 13.0f) * (1.0f - 0.10f * d) * (0.7f + 0.3f * act);
+        float w0 = (i < 3 ? 16.0f : 13.0f) * (1.0f - 0.10f * d) * (0.7f + 0.3f * act) * track;
         if (m->phys) { float ms = m->mass > 0.2f ? m->mass : 1.0f; w0 /= sqrtf(sqrtf(ms)); w0 *= (1.0f - 0.72f * m->limp) * (1.0f - 0.25f * m->tired); }   // heavy / limp / tired = slower springs
-        float zeta = cls == MC_STRIKE || cls == MC_KICK || cls == MC_AERIAL ? 0.55f : cls == MC_IDLE ? 0.95f : 0.72f; // < 1 = overshoot = follow-through
+        float zeta = atk ? 0.92f : cls == MC_IDLE ? 0.95f : 0.72f;   // attacks arrive on the pose; loose classes still overshoot
         if (m->phys && m->limp > 0.05f && i >= 6 && i < NJB) zeta *= 0.55f;   // slack limbs swing on
         float a = w0 * w0 * (t[i] - c[i]) - 2 * zeta * w0 * m->v[i];
         m->v[i] += a * dt;
@@ -100,7 +108,7 @@ void motion_step(Motion *m, const Pose *tg, int cls, Pose *out)
     memcpy(out, c, sizeof(Pose));
     out->py += m->by;
     out->px += m->ox; out->pz += m->oz; out->hipy += m->oyaw;
-    if (m->phys && m->impact > 0.2f && !fallmode) { float k = m->impact; out->torso += k * 10.0f * sinf(frame * 1.7f); }   // the trunk shudders for a few frames after a blow
+    if (m->phys && m->impact > 0.2f && !fallmode && !atk) { float k = m->impact; out->torso += k * 5.0f * sinf(frame * 1.7f); }   // the trunk shudders for a few frames after a blow
     if (m->phys) {
         // momentum lean and bank, landing squat, fatigue slouch, head counter-rotates so the eyes stay level
         out->torso += m->lean + m->tired * 9.0f; out->bank += m->bank; out->hipy += m->bank * 0.4f; out->head += m->tired * 8.0f - (m->lean + out->torso * 0.0f) * 0.4f;

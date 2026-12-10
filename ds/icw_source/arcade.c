@@ -765,29 +765,32 @@ static int cruise_tick(u32 kd, u32 kh)
 #define CS 0.3f
 static void cbox(float x0, float y0, float z0, float x1, float y1, float z1, int r, int g, int b) { box(x0 * CS, y0 * CS, z0 * CS, x1 * CS, y1 * CS, z1 * CS, r, g, b); }
 
-// one car: wedge nose, body, cabin, glass, lights, wheels and a shadow. yaw is degrees round the car's own axis.
+/* one car: wedge nose, body, cabin, glass, lights, wheels and a shadow. yaw is degrees round the car's own axis.
+ * Every piece goes through cbox(), which scales all three axes by CS, so the car keeps its real shape (4.5 m long,
+ * 1.7 m wide, 1.4 m tall). The old code scaled x and z by CS and left y in metres, so every car was 3.3 times too
+ * tall for its length and read as a standing box. */
 static void car_draw(float x, float z, float yaw, int r, int g, int b, int player)
 {
     glPushMatrix();
     glTranslatef(x * CS * SC, 0, z * CS * SC);
     glRotateY(yaw);
-    box(-1.05f * CS, 0.010f, -2.25f * CS, 1.05f * CS, 0.02f, 2.25f * CS, 22, 22, 26);
-    box(-0.86f * CS, 0.20f, -1.95f * CS, 0.86f * CS, 0.74f * CS, 1.95f * CS, r, g, b);
-    box(-0.80f * CS, 0.16f, -2.12f * CS, 0.80f * CS, 0.46f * CS, -1.75f * CS, r * 9 / 10, g * 9 / 10, b * 9 / 10);
-    box(-0.70f * CS, 0.74f, -0.88f * CS, 0.70f * CS, 1.24f * CS, 0.78f * CS, r * 3 / 4, g * 3 / 4, b * 3 / 4);
-    box(-0.63f * CS, 0.88f, -0.90f * CS, 0.63f * CS, 1.16f * CS, -0.74f * CS, 120, 160, 200);   // windscreen
-    box(-0.63f * CS, 0.88f, 0.80f * CS, 0.63f * CS, 1.16f * CS, 0.90f * CS, 110, 150, 190);     // rear glass
-    box(-0.88f * CS, 0.88f, -0.88f * CS, -0.71f * CS, 1.16f * CS, 0.80f * CS, 92, 132, 172);
-    box(0.71f * CS, 0.88f, -0.88f * CS, 0.88f * CS, 1.16f * CS, 0.80f * CS, 92, 132, 172);
-    box(-0.72f * CS, 0.42f, -1.97f * CS, -0.36f * CS, 0.60f, -1.90f * CS, 255, 240, 190);       // headlights
-    box(0.36f * CS, 0.42f, -1.97f * CS, 0.72f * CS, 0.60f, -1.90f * CS, 255, 240, 190);
-    box(-0.74f * CS, 0.44f, 1.90f * CS, -0.34f * CS, 0.62f, 1.97f * CS, 226, 34, 34);           // tail lights
-    box(0.34f * CS, 0.44f, 1.90f * CS, 0.74f * CS, 0.62f, 1.97f * CS, 226, 34, 34);
-    if (player) box(-0.58f * CS, 1.24f, 1.55f * CS, 0.58f * CS, 1.44f * CS, 1.90f * CS, r * 7 / 8, g * 7 / 8, b * 7 / 8);
+    cbox(-0.95f, 0.01f, -2.25f, 0.95f, 0.03f, 2.25f, 22, 22, 26);                    // shadow
+    cbox(-0.86f, 0.28f, -2.25f, 0.86f, 0.82f, 2.10f, r, g, b);                         // lower body
+    cbox(-0.80f, 0.20f, -2.18f, 0.80f, 0.52f, -1.70f, r * 9 / 10, g * 9 / 10, b * 9 / 10);   // wedge nose
+    cbox(-0.72f, 0.82f, -1.30f, 0.72f, 1.32f, 0.35f, r * 3 / 4, g * 3 / 4, b * 3 / 4); // cabin
+    cbox(-0.66f, 0.98f, -1.26f, 0.66f, 1.26f, -1.06f, 120, 160, 200);                 // windscreen
+    cbox(-0.66f, 0.98f, 0.26f, 0.66f, 1.26f, 0.40f, 110, 150, 190);                   // rear glass
+    cbox(-0.76f, 0.98f, -1.06f, -0.66f, 1.26f, 0.30f, 92, 132, 172);                  // side glass
+    cbox(0.66f, 0.98f, -1.06f, 0.76f, 1.26f, 0.30f, 92, 132, 172);
+    cbox(-0.74f, 0.50f, -2.26f, -0.34f, 0.66f, -2.18f, 255, 240, 190);                // headlights
+    cbox(0.34f, 0.50f, -2.26f, 0.74f, 0.66f, -2.18f, 255, 240, 190);
+    cbox(-0.76f, 0.52f, 2.04f, -0.34f, 0.70f, 2.12f, 226, 34, 34);                    // tail lights
+    cbox(0.34f, 0.52f, 2.04f, 0.74f, 0.70f, 2.12f, 226, 34, 34);
+    if (player) cbox(-0.50f, 1.32f, 1.55f, 0.50f, 1.52f, 2.05f, r * 7 / 8, g * 7 / 8, b * 7 / 8);   // rear wing
     for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2) {
-        float wx = sx * 0.86f, wz = sz * 1.28f;
-        box((wx - 0.11f) * CS, 0.0f, (wz - 0.28f) * CS, (wx + 0.11f) * CS, 0.54f * CS, (wz + 0.28f) * CS, 18, 18, 21);
-        box((wx - 0.07f) * CS, 0.18f, (wz - 0.29f) * CS, (wx + 0.07f) * CS, 0.40f * CS, (wz + 0.29f) * CS, 120, 122, 130);
+        float wx = sx * 0.88f, wz = sz * 1.45f;
+        cbox(wx - 0.12f, 0.0f, wz - 0.36f, wx + 0.12f, 0.62f, wz + 0.36f, 18, 18, 21);   // tyre
+        cbox(wx - 0.08f, 0.18f, wz - 0.37f, wx + 0.08f, 0.46f, wz + 0.37f, 120, 122, 130);   // rim
     }
     glPopMatrix(1);
 }
@@ -872,7 +875,9 @@ static void cruise_draw(int attract)
         static const u8 TCc[4][3] = { { 70, 100, 230 }, { 240, 200, 40 }, { 230, 230, 232 }, { 90, 190, 120 } };
         car_draw(x, z, 0, TCc[i & 3][0], TCc[i & 3][1], TCc[i & 3][2], 0);
     }
-    if (!attract) car_draw(0, 0, cr_yaw, 220, 30, 40, 1);          /* the camera sits on the car, the road slides under it */
+    /* The player's car used to be drawn at the camera's own mark, so its back half filled a third of the screen. It now
+     * sits a chase distance down the road, clear of the near plane. */
+    if (!attract) car_draw(0, -3.2f, cr_yaw, 220, 30, 40, 1);
     glFlush(0);
 }
 static void cruise_hud(void)
@@ -1058,7 +1063,7 @@ static int hockey_tick(u32 kd, u32 kh)
     if (fabsf(hy) > 6.6f) {
         if (fabsf(hx) < 1.3f) {
             if (hy > 0) { hs_me++; hk_score += 100; hk_serve(0); } else { hs_cpu++; hk_serve(1); }
-            if (hs_me >= 7) { hk_score += 1000; hk_round++; hs_me = hs_cpu = 0; }
+            if (hs_me >= 7) { hk_score += 1000; hk_round++; hs_me = hs_cpu = 0; mx_ = 0; my_ = -5; cx_ = 0; cy_ = 5; }   /* a new round starts with both mallets home */
             if (hs_cpu >= 7) return 0;
             return 1;
         }

@@ -614,3 +614,44 @@ Limit: the faces come from the wraps, so a tile is only as sharp as its wrap. Cl
 photo of their own and use a face made from the others. A better tile needs one normal head-and-shoulders photo per
 person.
 
+
+## 24. Moves that look like the move, Jabroni Hawk, the mini games, and Viper's hair (2026-12-10, later)
+
+Owner, playing on the RG DS Plus: "each wrestling move should have an animation relevant to what the move is, currently
+the wrestlers just flail around in mechanical way that makes the game unplayable", "on jabroni hawk, the floating N and i
+seem to be missing, grinding the rail still doesnt work right, and airborne flips and tricks, it needs fixed", "the mini
+games need some work", and "vipers hair got cut off on top and is a little sideways".
+
+**Why the wrestlers flailed.** The pose lists were already per move, but the motion layer chased them with soft springs:
+an attack pose was still being reached when the list had gone back to stance, and every landed blow added a large random
+kick to all twelve limb joints. `motion.c` now makes attack classes (strike, kick, grapple, throw, aerial, whip, pin)
+track their keypose 2.6 times stiffer with no overshoot, so the wind-up is held and the contact pose is reached; the
+random kick is about 40% of what it was; the trunk shudder after a blow is halved and does not run during an attack.
+`match.c` gives each move its own readable list - forearm (cock, extend, hold, recover), kick (knee chambers first),
+lariat (arm cocked back, swept through), big boot, spear, dropkick (crouches before the leap), stomp, elbow drop, leg
+drop, chair and kendo swing, the four-blow chain (jab, hook, knee, roundhouse) - and the victim sells where the blow
+landed: head snaps back, body folds over the ribs, a heavy hit goes off balance with the arms wide.
+
+**Jabroni Hawk.** The N and I of J-A-B-R-O-N-I hung at 4.5 m over the coping, higher than a full pumped vert air, so
+they could not be reached; they now hang at 3.1 m just inside each wall and the pickup radius went from 1.6 to 2.4.
+Grinding: the snap window is wider (4.6 instead of 3.4, +/-1.4/2.2 m in height), locking on from a standstill sets a
+minimum rail speed so the grind always travels, and the ride has a 0.14 speed floor. Air: the board turns to its flip
+target at 30 degrees a frame instead of 22, the trick window opens after 5 frames instead of 7, the flip counters reset
+on each new air, and the landing tolerance went from 25/55 to 42/70 degrees, so a flip made late in a short air comes
+round instead of bailing.
+
+**Mini games.** Cruisin' the Planet built its cars with x and z scaled by 0.3 and y left in metres, so every car was 3.3
+times too tall for its length and read as a standing box; the player's car was also drawn at the camera's own mark, which
+is why it filled a third of the screen. `car_draw()` now scales all three axes (a 4.5 x 1.7 x 1.4 m car) and the
+player's car sits a chase distance down the road. Air hockey puts both mallets back home when a round is won.
+
+**Viper's hair.** His photo has hair, but his style was `bald`, so the drawn head had no hair and the photo's hair ended
+in a straight line at the top of the face crop. He now uses the `short` style, the drawn hair is his own hair colour
+sampled from the top of his photo, the crown is lifted so no rim of skin shows above it, and the dark (hair) pixels of
+the photo are repainted in the drawn hair's texture, so the hairline keeps the photo's shape and the hair above it is one
+material. The sheen is a single even band, so the crop is not lop-sided.
+
+ROM `icw_wrestling.nds` 1,886,596 B, md5 `7a66eefc`, header entry `0x02000800`; `por_python.bin` is in the ROM; the
+artifact and all five zips carry the same md5. `test_fixes` 25/25, `test_rom_markers` 34/34, `test_build_stamp` 14/14.
+NOT PLAYED: no DS emulator here, so the moves, the letters, the grind, the air tricks, the cars and the new hair were not
+seen on a screen.

@@ -1,3 +1,31 @@
+## 2026-12-10 (latest) — Freebuff — ICW: moves, Jabroni Hawk, the mini games, Viper's hair
+
+Owner, playing on the RG DS Plus: "each wrestling move should have an animation relevant to what the move is, currently
+the wrestlers just flail around in mechanical way that makes the game unplayable"; "on jabroni hawk, the floating N and i
+seem to be missing, grinding the rail still doesnt work right, and airborne flips and tricks, it needs fixed"; "the mini
+games need some work"; "vipers hair got cut off on top and is a little sideways".
+Files changed: `ds/icw_source/motion.c`, `motion.h`, `match.c`, `house.c`, `arcade.c`, `tools/gen_faces_photo.py`,
+`ds/docs/icw_portraits_preview.png`, `ds/artifacts/icw_wrestling/icw_wrestling.nds`, `ds/docs/ICW_FIXES.md` section 24,
+this log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `downloads/README.md`, `releases/NOTAREAL_ROMS.zip` (ROM, the five
+changed sources, `por_python.bin`, the face tool) and the four 2026-12-10 download zips.
+Done: the flail came from the motion layer, not the pose lists - attack poses were chased by soft springs and every blow
+added a large random kick to all twelve limb joints. Attack classes now track their keypose 2.6x stiffer with no
+overshoot, the random kick is about 40% of what it was, each move has its own wind-up/contact/follow-through list, and
+the victim sells where the blow landed. Jabroni Hawk: the N and I hung at 4.5 m, above any pumped vert air, and now hang
+at 3.1 m with a 2.4 m pickup radius; the grind snap window is wider, a standstill lock-on sets a minimum rail speed and
+the ride has a speed floor; the air flip turns faster, the trick window opens sooner and the landing tolerance is 42/70
+degrees. Mini games: the Cruisin' the Planet cars were 3.3x too tall (y was left in metres) and the player's car sat on
+the camera - both fixed, and air hockey resets both mallets each round. Viper: his style was `bald`, so his photo hair
+ended in a straight line; he is `short` now, in his own hair colour, with the crown lifted and the photo's hair repainted
+in the drawn texture.
+Not finished: not played. No DS emulator here, so the moves, the letters, the grind, the air, the cars and the hair were
+not seen on a screen.
+Commands and results: `make` in `/tmp/icw/arm7` and `/tmp/icw/rom` exit 0; `icw_wrestling.nds` 1,886,596 B, md5
+`7a66eefc`, header entry `0x02000800`, `por_python.bin` found inside the ROM; the artifact and all five zips carry that
+md5; `test_fixes` 25/25, `test_rom_markers` 34/34, `test_build_stamp` 14/14. NOT PLAYED.
+Next task: play a match on the handheld and look at a punch, a kick, a suplex and a chair swing; then Jabroni Hawk's N
+and I, a rail grind and a flip.
+
 ## 2026-12-10 (latest) — Freebuff — Bmac Goes to War: the crash when a game starts
 
 Owner, after the new walk build: "bmac goes to war crashes when i go to play it".

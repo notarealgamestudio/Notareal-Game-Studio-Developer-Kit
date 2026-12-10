@@ -37,6 +37,7 @@
 static Pose P_LYINGFD, P_KICK, P_LARIAT, P_CARRY, P_SLAM, P_STAND, P_STANCE, P_WIND, P_PUNCH, P_HIT, P_LOCK, P_LIFT, P_FALL, P_LYING, P_SIT, P_KNEEL,
     P_COVER, P_TAUNT, P_STIFF, P_REFKNEEL, P_CLIMB, P_JABW, P_JAB, P_HOOKW, P_HOOK, P_KNEEW, P_KNEE, P_ROUNDW, P_ROUND, P_STOMP, P_STOMPU, P_ELBU, P_ELBD, P_DROPK, P_BLOCK, P_BOOTW, P_BOOT, P_SPEARW, P_SPEAR, P_LEGD,
     P_SWINGW, P_SWING,   // No DQ weapon swing
+    P_KICKW, P_LARIATW, P_SELLB, P_STAG, P_DROPKW,   // chambered kick, cocked lariat, body-shot sell, off-balance sell, dropkick crouch
     P_APRON, P_STEP, P_ROPEA, P_ROPEB;   // ring entry: the apron, the steps, and the two halves of the step between the ropes
 
 static Pose mk(void) { Pose p; memset(&p, 0, sizeof p); return p; }
@@ -127,6 +128,25 @@ static void init_poses(void)
     PAIR(P_SWINGW.roll, 16, 14); PAIR(P_SWINGW.el, 55, 50); P_SWINGW.pz = -0.08f;
     P_SWING = P_STANCE; P_SWING.torso = 28; P_SWING.head = 10; PAIR(P_SWING.sh, 70, 84);
     PAIR(P_SWING.roll, 30, 10); PAIR(P_SWING.el, 20, 12); P_SWING.hip[0] = 24; P_SWING.kn[0] = 26; P_SWING.pz = 0.22f;
+    // ---- readable move shapes (2026-12-10): every strike now has a wind-up, a contact pose and a follow-through,
+    // and the man taking it sells the blow where it landed instead of snapping to one generic flinch.
+    P_KICKW = P_STANCE; P_KICKW.torso = 8; P_KICKW.head = -6;      // the knee comes up and the foot is cocked behind it
+    P_KICKW.hip[1] = 64; P_KICKW.kn[1] = 98; P_KICKW.hip[0] = -4; P_KICKW.kn[0] = 12;
+    PAIR(P_KICKW.sh, 42, 36); PAIR(P_KICKW.roll, 22, 18); PAIR(P_KICKW.el, 100, 104); P_KICKW.pz = -0.04f;
+    P_LARIATW = P_STANCE; P_LARIATW.torso = -4; P_LARIATW.head = -4;    // the arm is cocked back and out, chest open
+    P_LARIATW.sh[1] = 26; P_LARIATW.roll[1] = 96; P_LARIATW.el[1] = 68;
+    P_LARIATW.sh[0] = 46; P_LARIATW.roll[0] = 16; P_LARIATW.el[0] = 96;
+    P_LARIATW.twist = -22; P_LARIATW.hipy = -14; P_LARIATW.hip[0] = 18; P_LARIATW.kn[0] = 24;
+    P_SELLB = P_STANCE; P_SELLB.torso = 34; P_SELLB.head = 20;  // doubled over a body shot, hands to the ribs
+    PAIR(P_SELLB.sh, 24, 28); PAIR(P_SELLB.roll, 12, 10); PAIR(P_SELLB.el, 72, 76);
+    PAIR(P_SELLB.hip, 6, -4); PAIR(P_SELLB.kn, 28, 32); P_SELLB.py = -0.12f; P_SELLB.pz = -0.12f;
+    P_STAG = P_STANCE; P_STAG.torso = -14; P_STAG.head = -22;   // off balance: leaning back, arms wide, one leg back
+    PAIR(P_STAG.sh, 56, 60); PAIR(P_STAG.roll, 70, 66); PAIR(P_STAG.el, 30, 34);
+    P_STAG.bank = 8; P_STAG.hip[1] = 16; P_STAG.kn[1] = 22; P_STAG.hip[0] = -10; P_STAG.kn[0] = 16;
+    P_STAG.py = -0.04f; P_STAG.pz = -0.14f;
+    P_DROPKW = P_STANCE; P_DROPKW.torso = 22; P_DROPKW.head = -6;  // crouched, arms back, ready to launch
+    P_DROPKW.py = -0.18f; P_DROPKW.hip[0] = 30; P_DROPKW.kn[0] = 54; P_DROPKW.hip[1] = 8; P_DROPKW.kn[1] = 34;
+    PAIR(P_DROPKW.sh, 18, 18); PAIR(P_DROPKW.roll, 20, 20); PAIR(P_DROPKW.el, 44, 44); P_DROPKW.pz = -0.06f;
 }
 
 // ---------------------------------------------------------------- wrestler state
@@ -147,6 +167,7 @@ typedef struct {
     float base;        // vertical offset (negative = on the arena floor)
     int run, combo, fin_ready, rake, fin, facedown, wantpin;
     int cn, mv, fdmg, chit;   // strike-chain step, grapple direction, move damage override, chain hits landed
+    int sell;                 // which way the last blow was taken: 0 a shot to the head, 1 to the body, 2 a heavy hit
     int sub, esc;             // submission hold (0 arm bar, 1 leg lock, 2 sleeper) and the escape meter
     int wep, wep_hits, wep_slot, bleed;   // No DQ weapon: 1 chair, 2 stick; how many blows it has taken; blood
     float tx, tz, ox, oz;     // top-rope dive: start and target on the mat
@@ -496,7 +517,7 @@ static void try_strike(W *a, W *d)
     a->cn = 0; a->chit = 0; set_state(a, S_CHAIN, CH_DUR[0]); a->cool = 0;
 }
 
-static int land_hit(W *a, W *d, int dmg, int knock)
+static int land_hit(W *a, W *d, int dmg, int knock, int kind)
 {
     float rel = fabsf(wrap180(face_to(a, d) - a->yaw));
     if (dist(a, d) > 1.25f || !standing(d) || rel > 55) return 0;
@@ -512,8 +533,8 @@ static int land_hit(W *a, W *d, int dmg, int knock)
     hurt(d, dmg);
     sfx(SFX_HIT);
     gain(a, (dmg * 3 + 2) / 4);                 // momentum follows the kit's table (about 3/4 of the damage)
-    if (knock) set_state(d, S_KNOCK, 24);
-    else set_state(d, S_HIT, a->rake ? 40 : 24);
+    if (knock) set_state(d, S_KNOCK, 26);
+    else { d->sell = kind; set_state(d, S_HIT, kind == 2 ? 34 : kind == 1 ? 30 : (a->rake ? 40 : 24)); }
     float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f);
     d->x += fx * (knock ? 0.3f : 0.15f); d->z += fz * (knock ? 0.3f : 0.15f);
     motion_hit(&a->mo, 0.25f + dmg * 0.03f);
@@ -620,30 +641,30 @@ static void update_w(W *a, W *d, int idx)
         walk_pose(a);
         break;
     case S_STRIKE: {
-        static const int fr[4] = { 0, 10, 18, 40 };
-        const Pose *ps[4] = { &P_STANCE, &P_WIND, &P_PUNCH, &P_STANCE };
-        keys(&a->pose, a->t, 4, fr, ps);
+        static const int fr[5] = { 0, 10, 18, 26, 40 };   // stance, cock the arm, land it, hold the extension, recover
+        const Pose *ps[5] = { &P_STANCE, &P_WIND, &P_PUNCH, &P_PUNCH, &P_STANCE };
+        keys(&a->pose, a->t, 5, fr, ps);
         if (a->t == 18) {
             if (a->rake && dist(a, d) < 1.25f && standing(d)) banner(12);
-            land_hit(a, d, a->rake ? 9 : 5 + (rand() & 3), 0);
+            land_hit(a, d, a->rake ? 9 : 5 + (rand() & 3), 0, 0);
         }
         if (a->t >= a->dur) { if (a->combo) { set_state(a, S_KICK, 46); a->combo = 0; } else set_state(a, S_IDLE, 0); }
         break;
     }
     case S_KICK: {
-        static const int fr[4] = { 0, 14, 30, 46 };
-        const Pose *ps[4] = { &P_STANCE, &P_KICK, &P_KICK, &P_STANCE };
-        keys(&a->pose, a->t, 4, fr, ps);
-        if (a->t == 16) land_hit(a, d, 9, 0);
+        static const int fr[5] = { 0, 12, 18, 28, 46 };   // knee up, foot snaps out, hold, recover
+        const Pose *ps[5] = { &P_STANCE, &P_KICKW, &P_KICK, &P_KICK, &P_STANCE };
+        keys(&a->pose, a->t, 5, fr, ps);
+        if (a->t == 18) land_hit(a, d, 9, 0, 1);
         if (a->t >= a->dur) set_state(a, S_IDLE, 0);
         break;
     }
     case S_LARIAT: {
-        static const int fr[4] = { 0, 8, 22, 40 };
-        const Pose *ps[4] = { &P_STANCE, &P_LARIAT, &P_LARIAT, &P_STANCE };
-        keys(&a->pose, a->t, 4, fr, ps);
-        if (a->t < 16) { float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f); a->x += fx * 0.05f; a->z += fz * 0.05f; }
-        if (a->t == 10) land_hit(a, d, 14, 1);
+        static const int fr[5] = { 0, 12, 18, 26, 40 };   // arm cocked back, swept through, held across the chest
+        const Pose *ps[5] = { &P_STANCE, &P_LARIATW, &P_LARIAT, &P_LARIAT, &P_STANCE };
+        keys(&a->pose, a->t, 5, fr, ps);
+        if (a->t < 18) { float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f); a->x += fx * 0.04f; a->z += fz * 0.04f; }
+        if (a->t == 18) land_hit(a, d, 14, 1, 2);
         if (a->t >= a->dur) set_state(a, S_IDLE, 0);
         break;
     }
@@ -653,7 +674,7 @@ static void update_w(W *a, W *d, int idx)
         keys(&a->pose, a->t, 4, fr, ps);
         if (a->t == 16) {
             int kind = a->wep;
-            if (land_hit(a, d, 13, 1)) {
+            if (land_hit(a, d, 13, 1, 2)) {
                 motion_hit(&a->mo, 0.8f);
                 d->bleed = 1;                                        // the first blow draws blood
                 if (++a->wep_hits >= WEP_HITS) {
@@ -670,7 +691,7 @@ static void update_w(W *a, W *d, int idx)
         const Pose *ps[4] = { &P_STANCE, &P_BOOTW, &P_BOOT, &P_STANCE };
         keys(&a->pose, a->t, 4, fr, ps);
         if (a->t < 14 && dist(a, d) > 0.9f) { a->x += sinf(a->yaw / 57.2958f) * 0.04f; a->z += cosf(a->yaw / 57.2958f) * 0.04f; }
-        if (a->t == 14) { land_hit(a, d, 11, 1); motion_hit(&a->mo, 0.5f); }
+        if (a->t == 14) { land_hit(a, d, 11, 1, 2); motion_hit(&a->mo, 0.5f); }
         if (a->t >= a->dur) set_state(a, S_IDLE, 0);
         break;
     }
@@ -679,7 +700,7 @@ static void update_w(W *a, W *d, int idx)
         const Pose *ps[4] = { &P_STANCE, &P_SPEARW, &P_SPEAR, &P_SPEAR };
         keys(&a->pose, a->t, 4, fr, ps);
         if (a->t >= 4 && a->t < 22) { a->x += sinf(a->yaw / 57.2958f) * 0.12f; a->z += cosf(a->yaw / 57.2958f) * 0.12f; }
-        if (a->t == 18) { a->chit = land_hit(a, d, 17, 1); motion_hit(&a->mo, 0.9f); if (a->chit) banner_text("SPEAR!", RGB15(31, 26, 10)); }
+        if (a->t == 18) { a->chit = land_hit(a, d, 17, 1, 2); motion_hit(&a->mo, 0.9f); if (a->chit) banner_text("SPEAR!", RGB15(31, 26, 10)); }
         if (a->t >= a->dur) {
             if (a->chit) set_state(a, S_IDLE, 0);
             else { a->pose = P_LYINGFD; a->facedown = 1; set_state(a, S_GETUP, 70); motion_fall(&a->mo, 0.3f, 1.2f); }   // missed: he hits the mat
@@ -700,7 +721,7 @@ static void update_w(W *a, W *d, int idx)
         }
         if (a->t < CH_HIT[c]) a->yaw = wrap180(a->yaw + wrap180(face_to(a, d) - a->yaw) * 0.25f);
         if (a->t == CH_HIT[c]) {
-            if (land_hit(a, d, CH_DMG[c] + (rand() & 1), c == 3)) {
+            if (land_hit(a, d, CH_DMG[c] + (rand() & 1), c == 3, c == 2 ? 1 : c == 3 ? 2 : 0)) {
                 a->chit++;
                 if (c == 3 && a->chit == 4) { banner_text("4-HIT COMBO!", RGB15(31, 26, 10)); hurt(d, 4); gain(a, 8); }
             }
@@ -750,12 +771,16 @@ static void update_w(W *a, W *d, int idx)
     }
     case S_DROP: {
         float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f);
+        if (a->t < 6) {                                  // crouch first: the leap reads as a decision, not a twitch
+            Pose w = P_DROPKW; pose_lerp(&a->pose, &a->pose, &w, 0.55f);
+            break;
+        }
         Pose q = P_DROPK;
         if (a->t < 8) { float k = a->t / 8.0f; q.body = -72 * k; q.py = 0.30f * k; }
         else if (a->t > 22) { float k = (a->t - 22) / 8.0f; if (k > 1) k = 1; q.body = -72 - 18 * k; q.py = 0.30f - 1.22f * k * k; }
         pose_lerp(&a->pose, &a->pose, &q, 0.7f);
         if (a->t < 20) { a->x += fx * 0.075f; a->z += fz * 0.075f; }
-        if (a->t == 12) { if (!land_hit(a, d, 15, 1)) { /* whiffed */ } else motion_hit(&d->mo, 1.0f); }
+        if (a->t == 12) { if (!(land_hit(a, d, 15, 1, 2))) { /* whiffed */ } else motion_hit(&d->mo, 1.0f); }
         if (a->t >= a->dur) { a->pose = P_LYING; set_state(a, S_GETUP, 70); a->facedown = 0; motion_fall(&a->mo, 0.3f, 1.2f); }
         break;
     }
@@ -856,9 +881,11 @@ static void update_w(W *a, W *d, int idx)
         break;
     }
     case S_HIT: {
-        static const int fr[3] = { 0, 6, 24 };
-        const Pose *ps[3] = { &P_STANCE, &P_HIT, &P_STANCE };
-        keys(&a->pose, a->t, 3, fr, ps);
+        static const int fr[4] = { 0, 6, 16, 32 };
+        const Pose *ps[4] = { &P_STANCE, &P_HIT, &P_HIT, &P_STANCE };
+        if (a->sell == 1) { ps[1] = &P_SELLB; ps[2] = &P_SELLB; }          // body shot: he folds over the ribs
+        else if (a->sell == 2) { ps[1] = &P_STAG; ps[2] = &P_STAG; }       // heavy hit: knocked off balance, arms wide
+        keys(&a->pose, a->t, 4, fr, ps);
         if (a->t >= a->dur) set_state(a, S_IDLE, 0);
         break;
     }

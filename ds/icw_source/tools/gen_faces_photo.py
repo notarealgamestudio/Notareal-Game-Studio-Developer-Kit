@@ -39,7 +39,7 @@ def wrap(name):
 STYLE = {  # hairstyle, feminine, hair, hair2, shirt colour, shirt style
     "steve": ("mullet", 0, (52, 36, 28), (120, 70, 44), (34, 44, 86), "shirt"),
     "austin": ("bun", 0, (16, 14, 14), (16, 14, 14), (200, 40, 44), "shirt"),
-    "python": ("bald", 0, (0, 0, 0), (0, 0, 0), (40, 130, 60), "sleeveless"),
+    "python": ("short", 0, (22, 18, 16), (22, 18, 16), (40, 130, 60), "sleeveless"),   # Viper has hair in his photo: a drawn crop on top so it is not cut off
     "joe": ("long", 0, (18, 16, 20), (18, 16, 20), (30, 30, 36), "shirt"),
     "michelle": ("pony", 1, (60, 40, 32), (60, 40, 32), (40, 80, 180), "shirt"),
     "danny": ("curly", 0, (132, 86, 56), (98, 60, 38), (110, 110, 120), "sleeveless"),
@@ -128,13 +128,16 @@ def lock_curve(S, pts):
     return m.filter(ImageFilter.GaussianBlur(S * 0.011))
 
 
-def hair_shape(S, hs, fem):
-    """three masks: hair behind the head, hair over the top of the head, hair beside the face"""
+def hair_shape(S, hs, fem, low=0.0, crown=0.0):
+    """three masks: hair behind the head, hair over the top of the head, hair beside the face.
+    low drops the hairline; crown lifts the top of the hair so it covers the crown instead of leaving a rim of skin."""
     back = Image.new("L", (S, S), 0); cap = Image.new("L", (S, S), 0); lock = Image.new("L", (S, S), 0)
     if hs == "bald":
         return back, cap, lock
     # the hair over the top of the head, cut away below the hairline
     crows = [(0.052, 0.000), (0.062, 0.060), (0.082, 0.112), (0.110, 0.152), (0.148, 0.180), (0.196, 0.200), (0.250, 0.212), (0.310, 0.220)]
+    if crown:
+        crows = [(max(0.0, y - crown), w) for y, w in crows]
     if hs in ("long", "pony"):
         crows = crows[:7]
     if hs == "curly":
@@ -142,6 +145,7 @@ def hair_shape(S, hs, fem):
     cap = rowmask(S, crows, 2.0)
     hl, tp = (0.222, 0.310) if fem else (0.210, 0.290)
     if hs == "curly": hl, tp = 0.218, 0.310
+    hl += low; tp += low
     e = Image.new("L", (S, S), 0); d = ImageDraw.Draw(e); pts = []
     for i in range(25):
         t = i / 24.0
@@ -184,14 +188,22 @@ def portrait(name):
     wrap = F[name]
     rows = [(y, w * (0.94 if fem else 1.0)) for y, w in HEAD]
     # ---- the face from the photo, and its skin tone
-    crop = wrap.crop((int(FX0 * 2), int(FY0 * 2), int(FX1 * 2), int(FY1 * 2)))
+    fy0 = FY0
+    crop = wrap.crop((int(FX0 * 2), int(fy0 * 2), int(FX1 * 2), int(FY1 * 2)))
+    hair_low = 0.0
+    if name == "python":
+        # Viper has hair in his photo and the crop cut it off in a straight line at the top. The drawn hair above the
+        # face is now his own hair colour, taken from the top of the photo, so the two meet instead of showing a band.
+        hp = list(crop.crop((8, 0, 32, 3)).getdata()); hn = len(hp)
+        hair = tuple(sorted(q[i] for q in hp)[hn // 2] for i in range(3))
     cp = list(crop.crop((6, 34, 20, 52)).getdata()); n = len(cp)
     skin = tuple(sorted(q[i] for q in cp)[n // 2] for i in range(3))
     hw40 = prof(rows, 0.40)
     unit = hw40 * 1.93 / (FX1 - FX0)                  # tile fraction per wrap unit
     fwid = (FX1 - FX0) * unit * 0.985                  # a little narrower than the head
-    fhei = (FY1 - FY0) * unit
-    rx0 = (0.5 - fwid / 2) * S; ry0 = (CHIN - (VCHIN - FY0) * unit) * S
+    fhei = (FY1 - fy0) * unit
+    rx0 = (0.5 - fwid / 2) * S; ry0 = (CHIN - (VCHIN - fy0) * unit) * S
+
     # ---- backdrop
     img = Image.new("RGB", (S, S)); p = img.load()
     for y in range(S):
@@ -205,7 +217,7 @@ def portrait(name):
         nx = (x - S * 0.5) / float(S)
         return max(0.55, min(1.15, 1.06 - 0.34 * (nx + 0.35) - 0.16 * max(0.0, y / float(S) - 0.84)))
     # ---- hair behind the head (the shoulders go over it, so it sits behind them)
-    back, cap, lock = hair_shape(S, hs, fem)
+    back, cap, lock = hair_shape(S, hs, fem, hair_low, 0.024 if name == "python" else 0.0)
     ht = hair_tex(S, hair, seed=len(name))
 
     def hair_k(x, y):
@@ -241,6 +253,16 @@ def portrait(name):
     ImageDraw.Draw(cut).rectangle((rx0, ry0, rx0 + face.width, ry0 + face.height), fill=255)
     fm = ImageChops.multiply(rowmask(S, [(y, w * 0.995) for y, w in rows], 2.4), cut.filter(ImageFilter.GaussianBlur(S * 0.014)))
     img.paste(face, (int(rx0), int(ry0)), fm.crop((int(rx0), int(ry0), int(rx0) + face.width, int(ry0) + face.height)))
+    if name == "python":
+        # His photo hair was a different brown from the drawn hair, so it read as a band across the forehead. Repaint
+        # the dark (hair) pixels of the photo in the drawn hair's own texture: the hairline keeps the photo's shape and
+        # the hair above it is one material.
+        px = img.load(); sk = sum(skin)
+        for y in range(int(ry0), int(ry0 + face.height)):
+            for x in range(int(rx0), int(rx0 + face.width)):
+                r, g, b = px[x, y]
+                if r + g + b < sk * 0.62:
+                    px[x, y] = shade(ht.getpixel((x, y)), hair_k(x, y))
 
     def face_k(x, y):
         nx = (x - S * 0.5) / (S * hw40); ny = (y / float(S) - 0.04) / 0.68
@@ -259,8 +281,11 @@ def portrait(name):
     # a sheen on the hair, so it reads as hair and not as a hood
     allh = ImageChops.lighter(ImageChops.lighter(back, cap), lock)
     sheen = Image.new("L", (S, S), 0); sd = ImageDraw.Draw(sheen)
-    sd.ellipse((S * 0.15, S * 0.050, S * 0.64, S * 0.215), fill=195)
-    sd.ellipse((S * 0.74, S * 0.090, S * 0.96, S * 0.300), fill=90)
+    if name == "python":
+        sd.ellipse((S * 0.22, S * 0.050, S * 0.78, S * 0.200), fill=150)      # one even sheen, so the crop is not lop-sided
+    else:
+        sd.ellipse((S * 0.15, S * 0.050, S * 0.64, S * 0.215), fill=195)
+        sd.ellipse((S * 0.74, S * 0.090, S * 0.96, S * 0.300), fill=90)
     sheen = ImageChops.multiply(sheen.filter(ImageFilter.GaussianBlur(S * 0.032)), allh)
     paint(img, sheen, lambda x, y: shade(hair, 1.95))
     out = img.resize((46, 46), Image.LANCZOS)

@@ -1851,6 +1851,26 @@
       "owner": "freebuff",
       "updated": "2026-12-10",
       "notes": "Owner, after the new walk build: 'bmac goes to war crashes when i go to play it'. Cause: the 13:48 rebuild used a libdragon installed on this machine without the kit's patch, so GCC inlined 12-byte struct copies as LDL/LDR/SDL/SDR in game code (h_keys copied libdragon's packed joypad_inputs_t once a frame; game_tick copied its two V3s) and libdragon's own joypad and eeprom code was built without -mmemcpy. The ARM64 recompiler in the stock RG DS Plus ParaLLEl N64 core breaks on those unaligned instructions, which is why the x86 core plays the same file. Fix: h_keys keeps the stick as two ints instead of a copy of the packed struct, n64/notareal.mk now passes -mmemcpy to game code, and libdragon was rebuilt from source with n64/libdragon_compat.patch (it sets -mmemcpy and turns the EMUX probe off) and installed into the toolchain. n64/compat_scan.py went from FAIL (148) to PASS; what is left is in the crash dump, printf's float code and the unused decompressors. Written up in ds/docs/BMAC64_ENGINE_GUIDE.md section 13. ROM 2,101,248 B, md5 787a8888; the release zip and the four 2026-12-10 download zips carry it. Checked: scan PASS, test_bmac_n64 4/4, and the cartridge booted here in the headless ParaLLEl N64 core (ds/tools/emurun.py) through the title, menu, briefing and 2,400 frames of Mission 1 with the stick and the trigger. NOT PLAYED ON THE HANDHELD: the device is the only place the ARM64 recompiler runs."
+        },
+    {
+      "id": "WP-7.59",
+      "phase": 7,
+      "title": "ICW: moves that look like the move, Jabroni Hawk, the mini games, Viper's hair",
+      "start_from": [
+        "ds/icw_source/motion.c",
+        "ds/icw_source/match.c",
+        "ds/icw_source/house.c",
+        "ds/icw_source/arcade.c",
+        "ds/icw_source/tools/gen_faces_photo.py"
+      ],
+      "deliverable": "every wrestling move shows its own wind-up, contact and follow-through, Jabroni Hawk's letters, grind and air tricks work, the mini games read, and Viper's hair is whole",
+      "done_when": "the owner plays a match and a Jabroni Hawk run on the RG DS Plus and says the moves read as moves",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner: 'each wrestling move should have an animation relevant to what the move is, currently the wrestlers just flail around in mechanical way that makes the game unplayable'; 'on jabroni hawk, the floating N and i seem to be missing, grinding the rail still doesnt work right, and airborne flips and tricks, it needs fixed'; 'the mini games need some work'; 'vipers hair got cut off on top and is a little sideways'. Cause of the flail: the pose lists were per move already, but motion.c chased them with soft springs and every blow added a large random kick to all twelve limb joints. Attack classes now track their keypose 2.6x stiffer with no overshoot, the random kick is about 40%, each move has its own list and the victim sells where the blow landed. Jabroni: the N and I hung at 4.5 m (above any pumped vert air) and now hang at 3.1 m with a 2.4 m pickup radius; wider grind snap window, a minimum rail speed on a standstill lock-on and a 0.14 ride floor; faster flip turn, earlier trick window, 42/70 degree landing tolerance. Mini games: the Cruisin' the Planet cars were 3.3x too tall because y was left in metres and the player's car sat on the camera - both fixed; air hockey resets both mallets each round. Viper: style was bald so his photo hair ended in a straight line; he is short now, in his own hair colour, crown lifted, photo hair repainted in the drawn texture. ROM 1,886,596 B, md5 7a66eefc, header 0x02000800, por_python.bin in the ROM, artifact and all five zips match; test_fixes 25/25, test_rom_markers 34/34, test_build_stamp 14/14. NOT PLAYED: no DS emulator here."
     }
   ]
 }

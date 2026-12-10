@@ -1724,6 +1724,24 @@
       "owner": "freebuff",
       "updated": "2026-12-10",
       "notes": "Owner play report: the wrestlers walked through the ropes. Research: steel steps, apron, one hand on the top rope, lead leg over the middle rope, head under the top rope. The old entrance was p->base += 0.02f; p->z += 0.014f; with the climb pose, straight through the rope plane at +-2.95 m. arena.c now draws the apron deck (0.40 m, mat height) and steel steps on the entrance side (0.40, 0.80, 1.20 m treads); the apron skirt hangs from the deck edge (HALF + 0.40f). match.c has five entrance stages and the poses P_APRON, P_STEP, P_ROPEA, P_ROPEB; the lead leg lifts 92 degrees over the middle rope, the chest leans 52 degrees and the pelvis drops 0.12 m so the head clears the 1.29 m top rope. ROM 1,869,188 B, md5 edfb96ef, header intact; shipped in releases/NOTAREAL_ROMS.zip and the three 2026-12-10 download zips with match.c and arena.c as the source. NOT PLAYED: no DS emulator here."
+    },
+    {
+      "id": "WP-7.52",
+      "phase": 7,
+      "title": "ICW Last Man Standing: win by submission, then the winner steps out of the ring",
+      "start_from": [
+        "ds/icw_source/match.c",
+        "ds/icw_source/main.c",
+        "ds/artifacts/icw_wrestling/icw_wrestling.nds"
+      ],
+      "deliverable": "a tap out ends Last Man Standing, and after the bell the winner steps between the ropes and leaves",
+      "done_when": "the owner taps a rival out in Last Man Standing on the RG DS Plus and watches the winner leave the ring",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner: keep the 10 count, but add a submission win and have the winner step out after the bell. Cause of the missing tap out: in update_sub() the computer defender added 3 escape points with a 1 in 4 chance per frame, so esc reached SUB_ESCAPE 60 in about 80 frames and the 150 frame SUB_TAP count never came. The fight is now 1 in 4 above 60 health, 1 in 8 above 35, 1 in 14 below, so a tired rival taps and a fresh one escapes. The ten count stops while a hold is locked, so submissions are a real second win; the hint and the match menu say so. end_match() records the exit side; after 70 frames of the hand raise ring_exit() walks the winner to that rope, steps him between the middle and top rope with P_APRON/P_ROPEA/P_ROPEB, puts him on the floor with P_STEP and leaves him there, loser still down. ROM 1,870,212 B, md5 f78424e9, header intact; shipped in releases/NOTAREAL_ROMS.zip and the three 2026-12-10 download zips with match.c, main.c and arena.c. NOT PLAYED: no DS emulator here."
     }
   ]
 }

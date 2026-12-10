@@ -1,4 +1,21 @@
-## 2026-12-10 (latest) — Freebuff — ICW: the wrestlers step between the ropes
+## 2026-12-10 (latest) — Freebuff — ICW Last Man Standing: tap out and the ring exit
+
+Owner: "on the last man standing ... it should be down for a 10 count but also you should have the option to make them
+submit with one of the submission moves, then you step out of the ring after the Bell."
+Files changed: `ds/icw_source/match.c` (the computer's escape rate in `update_sub()`, `ring_exit()`, the post-match
+loop, the Last Man Standing hint), `ds/icw_source/main.c` (match menu text), `ds/artifacts/icw_wrestling/icw_wrestling.nds`,
+`ds/docs/ICW_FIXES.md` section 18, this log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `downloads/README.md`,
+`releases/NOTAREAL_ROMS.zip` and the three 2026-12-10 download zips.
+Done: the computer defender escaped every hold in about 80 frames against a 150 frame tap count, so nobody could ever
+submit anybody. The fight now falls with health, so a worn-down rival taps out and the hold is a real second win in
+Last Man Standing; the ten count stops while a hold is locked. After the bell the winner raises his hand, walks to the
+nearest rope, steps between the middle and top rope and stands on the floor.
+Not finished: not played. No DS emulator here, so neither change was seen on a screen.
+Commands and results: `make` in `/tmp/icw/arm7` exit 0, then `/tmp/icw/rom` exit 0 with no warnings; `icw_wrestling.nds`
+1,870,212 B, md5 `f78424e9`. NOT PLAYED.
+Next task: play Last Man Standing, put a tired rival in a hold and win, then watch the winner leave the ring.
+
+## 2026-12-10 — Freebuff — ICW: the wrestlers step between the ropes
 
 Owner, playing ICW on the RG DS Plus: "the wrestlers need to step between the ropes not walk through them. Research how
 wrestlers get into a wrestling ring." Researched and wrote up in `ds/docs/ICW_FIXES.md` section 17: steps, apron, one

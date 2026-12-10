@@ -51,7 +51,7 @@ static int pick_match_type(void)
         "ANYTHING GOES. NO ROPE BREAKS.",
         "FIRST TO WIN TWO PINFALLS.",
         "PIN HIM, OR CLIMB OUT (X AT THE WALL).",
-        "NO PINS. KEEP HIM DOWN FOR A 10 COUNT." };
+        "NO PINS. A 10 COUNT OR A TAP OUT WINS." };
     int cur = 0, dirty = 1;
     while (1) {
         if (dirty) {

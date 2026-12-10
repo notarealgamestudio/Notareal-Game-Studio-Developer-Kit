@@ -434,3 +434,28 @@ the climb pose, so the body rose and slid forward through the rope plane at +-2.
 
 Checked: `make` in `rom` exit 0 (ARM7 built first), `icw_wrestling.nds` 1,869,188 B, md5 `edfb96ef`, NDS header intact.
 Not checked: played. No DS emulator runs here, so the entrance was not seen on a screen.
+
+## 18. Last Man Standing: a tap out wins, and the winner steps out of the ring (2026-12-10)
+
+Owner: "on the last man standing ... it should be down for a 10 count but also you should have the option to make them
+submit with one of the submission moves, then you step out of the ring after the Bell."
+
+First part - the tap out. The submission system already ran in this match type, but the computer defender filled its
+escape meter by 3 points a frame with a 1 in 4 chance, so `esc` reached `SUB_ESCAPE` (60) in about 80 frames, well
+before the `SUB_TAP` count of 150. The computer escaped every hold, so a tap out could not happen in any match type.
+* `update_sub()` now scales the computer's fight by its health: 1 in 4 a frame above 60 health (it escapes), 1 in 8
+  above 35 (it just misses the bell), 1 in 14 below that (it taps out at about 150 frames). A worn-down rival taps, a
+  fresh one escapes.
+* In Last Man Standing the ten count stops the moment a hold is locked (the man is no longer lying down), so a
+  submission is a real second way to win. The bottom screen says "B+DIR: SUBMISSION HOLD / HOLD IT: HE TAPS OUT" when
+  the rival is down, and the match menu says "NO PINS. A 10 COUNT OR A TAP OUT WINS."
+
+Second part - the exit. `end_match()` records which side of the ring the winner will leave by. The post-match loop
+raises his hand for 70 frames, then `ring_exit()` walks him to that rope, steps him between the middle and top rope
+with the same ducking poses as the entrance (`P_APRON`, `P_ROPEA`, `P_ROPEB`), walks him down the apron onto the floor
+(`P_STEP`) and leaves him standing on the floor. The loser stays where he fell. START or a tap still skips to the card.
+* This is the Last Man Standing finish. The other match types keep the hand-raise.
+
+Checked: `make` in `rom` exit 0 (ARM7 first), no compiler warnings, `icw_wrestling.nds` 1,870,212 B, md5 `f78424e9`,
+NDS header intact. Not checked: played. No DS emulator runs here, so the tap out and the exit were not seen on a screen.
+

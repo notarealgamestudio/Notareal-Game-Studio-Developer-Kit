@@ -212,6 +212,7 @@ static u16 *sub;
 int match_type;                       // MT_SINGLES, MT_NODQ, MT_FALLS, MT_CAGE, MT_LMS (set by the caller)
 const char *const MATCH_TYPE_NAME[MT_COUNT] = { "SINGLES", "NO DISQUALIFICATION", "2 OUT OF 3 FALLS", "STEEL CAGE", "LAST MAN STANDING" };
 static int falls[2], lms_count, lms_t, lms_down = -1, lms_mash, climb[2], win_idx, lms_downs[2];
+static int exit_sx, exit_sg;          // the side the winner leaves the ring by, and which way
 static void end_match(int winner_idx, const char *how);
 static void reverse_lock(W *me, W *them);
 
@@ -324,6 +325,7 @@ static void move_hint(void)
     if (p->wep) { id = 1; l1 = "A: SWING THE WEAPON"; l2 = "THREE HITS AND IT BREAKS"; }
     else if (pi >= 0) { id = 1; l1 = "X: PICK IT UP"; l2 = props[pi].kind == 0 ? "STEEL CHAIR" : "KENDO STICK"; }
     else if (corner && o->state == S_DOWN) { id = 1; l1 = "X: TOP ROPE DIVE"; l2 = "RIVAL IS DOWN"; }
+    else if (o->state == S_DOWN && match_type == MT_LMS) { id = 2; l1 = "B+DIR: SUBMISSION HOLD"; l2 = "HOLD IT: HE TAPS OUT"; }
     else if (o->state == S_DOWN) { id = 2; l1 = "B+DIR: SUBMISSION HOLD"; l2 = "A: STOMP   Y: PIN"; }
     else if (p->spirit >= 50 && p->spirit < 100) { id = 3; l1 = "POWER MOVE READY"; l2 = "B+UP: CHOKESLAM"; }
     else {
@@ -1050,7 +1052,10 @@ static void update_sub(void)
     W *d = &w[di], *a = &w[1 - di];
     if (a->state != S_SUB_A) return;                 // the holder let go
     if (!sub_started) sub_started = 1;
-    if (di == 1 && (rand() % 4) == 0) d->esc += 3;   // the CPU fights the hold
+    if (di == 1) {                                   // the CPU fights the hold, but a worn-down rival cannot keep it up:
+        int h = d->health, chance = h > 60 ? 4 : h > 35 ? 8 : 14;   // at full health he escapes, at half he just fails
+        if ((rand() % chance) == 0) d->esc += 3;
+    }
     if (match_type != MT_NODQ && match_type != MT_CAGE && (fabsf(d->x) > 2.25f || fabsf(d->z) > 2.25f) && a->t > 40) {
         banner_text("ROPE BREAK!", RGB15(31, 26, 10));       // the ropes save him
         set_state(a, S_IDLE, 0); a->cool = 18;
@@ -1145,6 +1150,8 @@ static void end_match(int wi, const char *how)
 {
     W *win = &w[wi], *los = &w[1 - wi];
     match_over = 1; win_idx = wi; sfx(SFX_BELL); sfx(SFX_CROWD); bgm_stop();
+    exit_sx = fabsf(win->x) > fabsf(win->z);                 // which side he will leave the ring by
+    exit_sg = (exit_sx ? win->x : win->z) < 0 ? -1 : 1;
     char b[32]; strcpy(b, cast_name(wi ? opp_id : player_id)); strcat(b, " WINS!");
     banner_text(b, wi == 0 ? RGB15(16, 24, 31) : RGB15(31, 14, 14)); ban_timer = 0; won = (wi == 0);
     if (how) draw_text_c(sub, font_ui_bin, 128, 104, how, RGB15(31, 28, 12));
@@ -1153,6 +1160,40 @@ static void end_match(int wi, const char *how)
     if (win->state == S_SUB_A) { set_state(win, S_GETUP, 70); win->pose = P_KNEEL; }   // let go of the hold and stand up to win
     if (!standing(los) && los->state != S_DOWN) { los->state = S_DOWN; los->t = 0; }
     if (los->state == S_DOWN || los->state == S_PINNED) { los->state = S_DOWN; los->dur = 99999; }
+}
+
+// After the bell the winner steps between the ropes and leaves the ring the way he came in.
+static void ring_exit(W *p)
+{
+    float s = exit_sx ? p->x : p->z, a = fabsf(s);
+    p->yaw = exit_sx ? (exit_sg > 0 ? 90.0f : -90.0f) : (exit_sg > 0 ? 0.0f : 180.0f);
+    if (a < 3.62f) { if (exit_sx) p->x += exit_sg * 0.012f; else p->z += exit_sg * 0.012f; }
+    p->speed = 0.012f;
+    if (a < 2.40f) {                                     // walk to the ropes
+        p->walk += 0.14f;
+        Pose q = P_STAND; float sn = sinf(p->walk);
+        q.hip[0] += 22 * sn; q.hip[1] -= 22 * sn; q.kn[0] += sn < 0 ? -sn * 30 : 3; q.kn[1] += sn > 0 ? sn * 30 : 3;
+        q.sh[0] -= 16 * sn; q.sh[1] += 16 * sn; q.torso = -4; q.head = -6;
+        pose_lerp(&p->pose, &p->pose, &q, 0.3f);
+    } else if (a < 3.10f) {                              // step between the middle and the top rope
+        float k = (a - 2.40f) / 0.70f; if (k < 0) k = 0; if (k > 1) k = 1;
+        Pose q;
+        if (k < 0.35f) pose_lerp(&q, &P_APRON, &P_ROPEA, k / 0.35f);
+        else if (k < 0.80f) pose_lerp(&q, &P_ROPEA, &P_ROPEB, (k - 0.35f) / 0.45f);
+        else pose_lerp(&q, &P_ROPEB, &P_STAND, (k - 0.80f) / 0.20f);
+        pose_lerp(&p->pose, &p->pose, &q, 0.25f);
+    } else if (a < 3.62f) {                              // step down off the apron to the floor
+        p->walk += 0.18f;
+        float k = (a - 3.38f) / 0.24f; if (k < 0) k = 0; if (k > 1) k = 1;
+        p->base = -MAT_Y * k;
+        Pose q = P_STEP; float sn = sinf(p->walk);
+        q.hip[0] = sn < 0 ? 50 : 4; q.kn[0] = sn < 0 ? 60 : 10;
+        q.hip[1] = sn > 0 ? 50 : 4; q.kn[1] = sn > 0 ? 60 : 10;
+        pose_lerp(&p->pose, &p->pose, &q, 0.3f);
+    } else {
+        p->base = -MAT_Y;                                // on the floor, out of the ring
+        pose_lerp(&p->pose, &p->pose, &P_STAND, 0.2f);
+    }
 }
 
 // Last Man Standing: whenever someone is down the ref counts to ten; the player mashes A/B to beat it.
@@ -1556,9 +1597,18 @@ int match_run(u16 *subfb, int player, int opp)
             if (!ban_timer && !match_over && fight_t >= 90 && (frame & 15) == 0) move_hint();
         } else {
             over_t++;
-            W *win = &w[win_idx];
-            for (int i = 0; i < 2; i++) update_w(&w[i], &w[1 - i], i);
-            if (win->state == S_IDLE) set_state(win, S_WIN, 9999);
+            W *win = &w[win_idx], *los = &w[1 - win_idx];
+            update_w(los, win, 1 - win_idx);              // the loser stays where he fell
+            if (over_t < 70) {                           // the bell, then the hand goes up
+                if (win->state != S_WIN) set_state(win, S_WIN, 9999);
+                update_w(win, los, win_idx);
+            } else if (match_type == MT_LMS) {           // then he steps between the ropes and leaves the ring
+                if (win->state != S_IDLE) { set_state(win, S_IDLE, 0); win->pose = P_STAND; }
+                ring_exit(win);
+            } else {
+                if (win->state != S_WIN) set_state(win, S_WIN, 9999);
+                update_w(win, los, win_idx);
+            }
             update_ref();
             if (over_t > 120 && (kd & (KEY_START | KEY_TOUCH))) break;
         }

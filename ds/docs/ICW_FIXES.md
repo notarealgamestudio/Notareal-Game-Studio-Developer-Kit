@@ -351,3 +351,33 @@ Shipped: `icw_wrestling.nds` 1,864,068 B (`e4befb43`) in `ds/artifacts/icw_wrest
 `downloads/Notareal_ROMs_2026-12-10.zip`.
 Not verified: the handheld, the feel in the hands, a wall-to-wall line longer than one ramp pass. Tony Soprano (DS) keeps
 its own vert code in `ds/engine/skate3d/source/skate3d.c`; it was not changed.
+
+## 15. Jabroni Hawk takes the owner's button layout (2026-12-10)
+
+Owner: "do the same thing with jabroni hawk", after the Tony Soprano DS skater got the owner's list. The skater on Joe's
+floor now uses the same pad as Tony Soprano Pro Skater.
+
+`ds/icw_source/house.c`:
+* The keys moved: B ollie (hold to crouch), direction + Y flip, direction + A grab, direction + X grind and lip trick,
+  direction + X at the coping for the lip tricks, UP,DOWN / DOWN,UP manual and nose manual, and the specials on two
+  directions then a button. The old A ollie, B flip, Y grab sets are gone.
+* `dirn()` names the eight directions once, and the flips, the grabs, the grinds and the lip catches all read their move
+  from it, the same helper the Tony skater uses.
+* Y again inside 24 frames of the same flip makes it DOUBLE, then TRIPLE. Grabs: LEFT melon, RIGHT indy (method in vert),
+  UP nosegrab, DOWN tailgrab, UP+LEFT crossbone, UP+RIGHT mute, DOWN+LEFT benihana, DOWN+RIGHT japan.
+* Grinds: UP nosegrind, DOWN 5-0, LEFT noseslide, RIGHT tailslide, UP+LEFT crooked, UP+RIGHT overcrook, DOWN+LEFT feeble,
+  DOWN+RIGHT smith, plain X 50-50 or boardslide by how the rail is hit. X or A twice steps through the rail family, which
+  reaches lipslide, hurricane and darkslide.
+* Lip tricks are new to this game: X axle stall, UP nose stall, DOWN disaster, LEFT invert, RIGHT bluntslide, with the
+  balance meter, A for a handplant, and B (or 75 frames) to drop back in. X or A twice reaches rock to fakie.
+* `GRIND_N` / `GRIND_P` grew from 8 to 18 entries and `IS_LIP` / `IS_RAIL` replace the old `gtype < 8` tests. TAILSLIDE,
+  INVERT and BLUNTSLIDE are new trick types with their own poses.
+* Manuals and flatland left the shoulders: X,X pogo, A,A handstand, Y,Y casper, Y+X truck stand, X+A switch foot pogo, and
+  the 1-2-3-4 manual special. NO COMPLY is UP then release B, BONELESS is UP, UP then release B, L+B is the nollie.
+* The two shoulders keep what the owner left there: L and R spin in the air, R is the revert. The bottom-screen hint lines
+  and the "2 DIRS + KEY!" meter label print the new keys.
+* The map: new ROM `icw_wrestling.nds` 1,867,140 B, md5 `1ddb3443`.
+
+Checked: built with BlocksDS from the ICW tree in the release pack with this `house.c` (`make` exit 0, ARM7 built first),
+NDS header intact (`HOMEBREW`, ARM9 16,384 + 1,831,996), and `strings` on the ROM shows TAILSLIDE, BLUNTSLIDE, OVERCROOK,
+NOSE STALL and the new hint lines. Not checked: played. No DS emulator runs here, so no move was seen to score.

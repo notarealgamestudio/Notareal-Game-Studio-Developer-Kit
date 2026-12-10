@@ -1,4 +1,23 @@
-## 2026-12-10 (latest) — Freebuff — Tony Soprano (DS): the rest of the owner's move list
+## 2026-12-10 (latest) — Freebuff — Jabroni Hawk: the owner's button layout
+Owner: "do the same thing with jabroni hawk" — the ICW skater on Joe's floor got the same pad and the same new moves as
+the Tony Soprano DS skater.
+Files changed: `ds/icw_source/house.c`, `ds/artifacts/icw_wrestling/icw_wrestling.nds`, `ds/docs/ICW_FIXES.md`, this
+log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `releases/NOTAREAL_ROMS.zip` (ROM and `house.c`) and both
+2026-12-10 download zips.
+Done: B ollie, direction + Y flip (Y again doubles and triples), direction + A grab, direction + X grind and lip trick,
+manuals and flatland on d-pad taps, NO COMPLY on UP and BONELESS on UP, UP, specials on two directions then a button.
+The grinds take the owner's names and order (tailslide RIGHT, overcrook UP+RIGHT, feeble DOWN+LEFT, smith DOWN+RIGHT),
+TAILSLIDE, INVERT and BLUNTSLIDE are new trick types, and lip tricks now exist in this game at all (axle, nose stall,
+disaster, invert, bluntslide, rock to fakie by X or A twice). X or A twice cycles the rail family, so lipslide, hurricane
+and darkslide are reachable. L/R keep the air spin and the R revert.
+Not finished: not played. No DS emulator here, so the pad and the new tricks were not seen on screen.
+Commands and results: ICW tree unpacked from `releases/NOTAREAL_ROMS.zip`, ARM7 built, `make` in `rom` exit 0,
+`icw.nds` 1,867,140 B with a valid header (ARM9 16,384 + 1,831,996); `strings` shows the new moves and hints;
+`test_rom_markers` 34, `test_fixes` 25, `test_kit` 50, `test_build_stamp` 14, all 0 failed.
+Next task: play `icw_wrestling.nds` on the RG DS Plus (roms/NDS, DraStic), talk to Joe, and try one flip, grab, grind and
+lip trick.
+
+## 2026-12-10 — Freebuff — Tony Soprano (DS): the rest of the owner's move list
 Owner: "are you not capable of putting the other moves in and making them function?" — the moves the first pass printed
 only in the list or folded onto a neighbour. Yes, they are in as real moves now.
 Files changed: `ds/engine/skate3d/source/skate3d.c`, `ds/engine/skate3d/nr_skate3d.nds`,

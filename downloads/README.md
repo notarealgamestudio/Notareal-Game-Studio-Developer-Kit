@@ -1,10 +1,27 @@
+# Every ROM changed today (10 December 2026)
+`Notareal_ROMs_today_2026-12-10.zip` (1.6 MB) holds all seven ROMs that changed today, in the handheld's folders:
+- `roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds` 563,580 B `db6abb79` — vert ramps fixed (0.5 m of air over the coping on a plain run-up, 1.9 m at speed, down from 6.6 m; no turn at the top; the board turns round on the landing) plus the new button layout, with Tailslide, Invert and Bluntslide as real tricks
+- `roms/NDS/ICW Indie Promotion.nds` 1,882,500 B `4618f76e` — photo portraits on the picker, the Thief's mask photo, full names, a typed nickname, a taunt per wrestler, Rumble Royale, walking up the steps and between the ropes, a tap out in Last Man Standing, and the chair and kendo stick in the hand; Jabroni Hawk has the same layout and the same vert ramp fix
+- `roms/NDS/Somari Maker.nds` 521,596 B `e9612a70` — the wide loop, the Sonic tunnels, Dr. Gatorman
+- `roms/NDS/Friendship Bracelets.nds` 248,700 B `42e43279` and `roms/NDS/Hollow Chorus.nds` 330,108 B `1731d1f4` — both had an empty game-data block and booted into nothing; they boot into their own game now
+- `roms/N64/Tony Soprano Pro Skater - Glorified Crew.z64` 2,101,248 B `79fc8488` — rebuilt today with the same engine, so the N64 vert ramps are not the fixed ones
+- `roms/N64/BMac Goes to War.z64` 2,101,248 B `e4b6b68a` — the stick walks Bmac where you point it, the camera follows, and the shot goes where the crosshair is
+`README.txt` inside says what changed in each one and what was checked. The Tony vert numbers come from a DS emulator run on a build with the same vert code; ICW, Somari, Friendship Bracelets and Hollow Chorus were booted there in their own work today. The two N64 files were checked as files only. Nothing was played on the handheld.
+
+# The ROMs we worked on (10 December 2026)
+`Notareal_ROMs_worked_on_2026-12-10.zip` (0.4 MB) holds the two DS ROMs changed in this work, sorted for the handheld's `roms/NDS` folder:
+- `Tony Soprano Pro Skater - Glorified Crew.nds` 563,580 B `db6abb79` — the vert ramps now rise by your own speed (0.49 m of air over the coping on a plain run-up, 1.91 m at speed), nothing turns you at the top, and the board turns round on the landing; this build also has the new button layout (B ollie, direction+X grinds, L/R spin, top+X lip tricks, and the TRICKS screen lists every move)
+- `Somari Maker.nds` 521,596 B `e9612a70` — the wide loop, the Sonic tunnels, Dr. Gatorman
+`README.txt` inside says where each file goes and what was checked. The vert ramp numbers were measured in a DS emulator on the build with this same vert code; the Tony file here (new button layout) was checked as a file only, because the emulator libraries were gone from this machine. Somari was built and checked the same day. Neither was played on the handheld.
+For ICW use `New_ROMs_2026-12-10.zip` below; for the rest of the library use `Notareal_ROMs_all_2026-12-10.zip` below.
+
 # New ROMs (10 December 2026) — just the two skaters
 `New_ROMs_2026-12-10.zip` (1.1 MB) holds only the builds with the new button layout:
 - `roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds` 563,580 B `db6abb79` (Tony Soprano is on the owner's layout: B ollie, direction+Y flips with double/triple, direction+A grabs, direction+X grinds, top+X lip tricks, d-pad flat tricks, L/R spin, tap R revert, L+B nollie; the missing Tailslide, Invert and Bluntslide are real tricks now, and the TRICKS screen lists every move)
 - `roms/NDS/ICW Indie Promotion.nds` 1,882,500 B `3e5cce4a` (the wrestler picker shows a head-and-shoulders portrait card for each wrestler, built from the head texture, instead of a stretched face slab, the Thief's head and menu picture come from his white-mask photo, and the picker shows the whole name instead of cutting the end off; a touch keyboard in the creator lets you type a nickname of your own; every wrestler has a taunt of his or her own, each one a different motion; Rumble Royale replaces the two out of three falls, with a new man down the ramp every 60 seconds and an elimination only by throwing a man over the top rope; the wrestlers now walk up the steel steps and step between the ropes into the ring instead of gliding through them; in Last Man Standing a tap out wins as well as the 10 count, and after the bell the winner steps between the ropes and leaves the ring; the same layout and the same new tricks for Jabroni Hawk; in a No DQ match the steel chair and the kendo stick now sit in the hand and swing with the arm instead of sitting inside the body)
 - `roms/N64/Tony Soprano Pro Skater - Glorified Crew.z64` (unchanged engine, checked as a file)
 `README.txt` inside the zip lists every button and every direction. Both DS ROMs were built with BlocksDS and checked as files: the ROM md5 matches the artifact, the header is valid, and the new move names are in the ROM. No DS emulator runs here, so neither was played.
-
+>>>>>>> 079f110dae4c1c500f61094ad5a48a2bb55f5596
 # All ROMs (10 December 2026) — the whole set
 `BMac Goes to War` (N64) was rebuilt today with a new walk and aim: the stick walks Bmac in the direction you point it
 (the body turns onto it, with soft starts and stops), the camera swings behind the walk instead of whipping with every

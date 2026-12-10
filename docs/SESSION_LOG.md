@@ -272,6 +272,14 @@ card (screenshot: the pool, the crew behind the skater).
 Not verified: the handheld and DraStic, the feel in the hands, a long wall-to-wall line, and the N64 build (`skate64.c` has its
 own vert code and was not changed).
 
+Small pack: `downloads/Notareal_ROMs_worked_on_2026-12-10.zip` (0.4 MB) holds the two DS ROMs changed in this work,
+Tony Soprano (`563,580 B`, `db6abb79`, the merged build: vert fix plus the new button layout) and Somari Maker
+(`521,596 B`, `e9612a70`). Merged the ICW/button-layout work from `main` first (`079f110` and before); the vert fix
+survived the merge (`skate3d.c` line 1991: `vy = 0.050f + spd * 0.50f`, cap 0.19). The DS emulator libraries were gone
+from this fresh machine (`libglib-2.0`, `libGL`, no root to install them), so the merged Tony ROM was file-checked only:
+valid DS header, sections SKCF/SKPK/SKLV/SKCH/SKLM/ASET, the new trick names in it. The vert numbers quoted here were
+measured earlier on the build with the same vert code.
+
 Whole-set pack: `downloads/Notareal_ROMs_all_2026-12-10.zip` (7.3 MB, 28 ROMs in `roms/NDS`, `N64`, `SFC`, `GB`, `GBC`,
 `GBA`, `NES`, `PSX`, plus `README.txt` with the folder and core for each). Every DS ROM in it booted here to its own title or
 menu (Cosmos Keeper, Friendship Bracelets, Hollow Chorus/Memphis Sigil, Moonlight Holler, plus the three checked earlier);

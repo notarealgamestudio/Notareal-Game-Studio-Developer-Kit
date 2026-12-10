@@ -2008,6 +2008,22 @@
    "owner": "freebuff",
    "updated": "2026-12-10",
    "notes": "Owner: 'it seems like the music got taken off of Tony Soprano so can you add music to the game'. Cause: build_soprano.js read MIDI files from the git-ignored ds/examples/tony_music/ and skipped MUSC when absent, so today's skate rebuild wrote a silent ROM. kit/nrmidi.js now has M.fromSong (kit/nrmusic.js composed song -> MUSC events) and M.muscFromSongs; build_soprano composes six original songs (metal_doom title, vapor_sunset menu, metal_gallop, cloud_purple, world_latin, world_reggae levels); NR.buildDSSkate attaches P.songs as MUSC so the editor's Music tab reaches the skate ROM, dropping the last songs with a warning if the 64 KB block is full; theme.c mus_play wraps a song number past the end and skate3d.c starts the level playlist at song 0 when fewer than three songs exist. DS ROM 564,604 B md5 810c02d1, data 21,568/65,536, MUSC 5,996 B with six songs read back from the ROM by a host script; N64 ROM 2,101,248 B md5 5d95c20b, no songs (it has no music player). All zips and the release repacked and md5-checked. make exit 0; test_skate_pro 24/24, test_skate_levels 45/45, test_skate_thps 32/32, test_docs 86/0, test_kit 50/50, test_readme 7/7, test_fixes 25/25, test_rom_markers 34/34, test_build_stamp 14/14. NOT PLAYED and not heard: no DS emulator here."
+  },
+  {
+   "id": "WP-7.68",
+   "phase": 7,
+   "title": "ICW Cruisin' the Planet: steering that holds, crashes that show",
+   "start_from": [
+    "ds/icw_source/arcade.c"
+   ],
+   "deliverable": "the race car holds its lane at speed and follows a bend with a small correction, and hitting a car or the guard rail wrecks it with a tumble, sparks, dust, camera shake, damage and a stalled-engine recovery",
+   "done_when": "the owner drives the cabinet, keeps the car on the road at top speed without fighting the stick, and sees the car spin and roll when he hits a rival or goes off the track",
+   "suggest": "freebuff",
+   "depends": [],
+   "status": "doing",
+   "owner": "freebuff",
+   "updated": "2026-12-10",
+   "notes": "Owner: 'the cruisin the planet game in icw, the steering is very difficult, no crash animations when colliding with cars or going off track make it more like getaway driver and driving on convenience store 64'. Cause of the steering: the old code moved the car 0.09 m a frame at top speed (5.5 m/s) while the road centre swings 0.15 m a frame (9.4 m/s), and the nose pointed away from the turn. arcade.c now steers with a sideways speed of 5 m/s at a crawl and 9 m/s at 165 km/h, adds the road's own sideways rate so a bend is a small correction, eases the input over four frames, and pulls back to the lane when the pad is released; the road wander is halved. Crashes: cr_crash spins, rolls, hops and throws dust and sparks with camera shake and body damage, and returns the car to the road with a stalled engine (HOLD A TO GO); a shallow rail touch scrapes, a light traffic touch bumps. Crash spray uses a 26-box CrFx pool; -DCRUISE_PROBE prints OFF/LAT/wreck/damage for tuning. ROM 1,899,908 B md5 2931958a, header intact, artifact plus the seven ICW download zips and the release zip (with arcade.c) repacked and md5-checked. Checked in DeSmuME on a -DARCADE_TEST=4 -DCRUISE_PROBE build: hands off at 175 km/h offset 0.02 m; a 35-frame left tap moves 3.3 m and comes back to 0.8 m; rail hit shows OFF THE TRACK! with a tumble and HOLD A TO GO; traffic hit shows TOTALED! with the same tumble; three crashes reach DMG 2. make exit 0, no arcade.c warning. NOT CHECKED: played on the handheld and the feel in the hands."
   }
  ]
 }

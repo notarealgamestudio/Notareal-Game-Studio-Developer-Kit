@@ -814,3 +814,49 @@ source zip as `NR_ROMS/Source/icw_wrestling_ds/rom/source/story.c`.
 
 ROM `icw_wrestling.nds` 1,895,812 B, md5 `22384228`, in the artifact and in all six zips. NOT PLAYED: no DS emulator
 here, so no chapter match was wrestled. The table above is from the formula in the source, and the build passes.
+
+## 21. Cruisin' the Planet: steering you can hold, and crashes that show (2026-12-10)
+
+Owner: "the cruisin the planet game in icw, the steering is very difficult, no crash animations when colliding with cars
+or going off track make it more like getaway driver and driving on convenience store 64".
+
+**Why the steering was difficult.** The old `cruise_tick` moved the car sideways by
+`0.115 * (0.30 + cr_v) * (1 - 0.32*cr_v)` metres a frame: 0.09 m at top speed, about 5.5 m/s. The road's centre line
+`7*sin(d*0.012) + 4*sin(d*0.031)` swings at up to 0.15 m a frame at 165 km/h, about 9.4 m/s. A fast bend therefore asked
+for more sideways speed than the car had, so no amount of steering could hold the lane. The car's nose also pointed away
+from the turn (`yaw = steer * ...` with the steering sign the other way), which read as sliding.
+
+**Handling now.**
+- Steering is a sideways speed: `5 m/s` at a crawl and `9 m/s` at 165 km/h (`CR_LAT_MIN`/`CR_LAT_MAX`), eased over about
+  four frames, with the handbrake adding 30%.
+- The road's own sideways rate (`curve_rate`) is added to the command, so following a bend is a small correction.
+- With the D-pad released a lane assist pulls the car back to the centre at up to 5 m/s, so a tap does not leave you
+  sliding into the rail.
+- The road's wander is halved (`6*sin(d*0.010) + 2.5*sin(d*0.024)`), and the nose points into the turn.
+
+**Crashes now** (`cr_crash` and the `CrFx` spray), the same shape as Getaway Drivers' wreck and recovery:
+- A sideways rail hit above 5 m/s, or ramming a slower car with a closing speed above 14 m/s, wrecks the car. It spins,
+  rolls, hops, slides to a stop, throws dust and sparks, and shakes the camera. The message is `WRECKED!` / `TOTALED!` /
+  `OFF THE TRACK!`, and `DMG` rises on the HUD.
+- After 1.1 to 2.2 s the car is set back on the road, straight, with the engine stalled: `HOLD A TO GO`. Holding A
+  catches it sooner.
+- A shallow rail touch scrapes, throws sparks and pushes the car back; a light traffic touch is still `BUMP!` with a
+  speed cut and a sideways shove.
+- The car body shows the damage: a dark crumpled bonnet from the second crash, a crushed roof from the third, and black
+  smoke from the bonnet while it is dented.
+
+**A readout for the handling.** Building with `-DCRUISE_PROBE` prints `OFF` (metres from the road centre), `LAT`
+(sideways m/s), speed, the wreck timer and the damage under the HUD. It is off in the shipped build.
+
+**Checked in DeSmuME here**, on a build made with `-DARCADE_TEST=4 -DCRUISE_PROBE` that boots straight into the cabinet
+(a tap on INSERT $1, then START):
+- hands off the D-pad at 175 km/h the car holds its lane (offset 0.02 m, wreck 0);
+- a 35-frame left tap at about 100 km/h moves the car 3.3 m; 40 frames later it is back to 0.8 m and returning, no wreck;
+- holding right at speed reaches the guard rail: `OFF THE TRACK!`, the car tumbles onto its side, then rejoins the road
+  with `HOLD A TO GO`;
+- ramming traffic shows `TOTALED!` with the same tumble, and three crashes raise `DMG` to 2.
+
+ROM `icw_wrestling.nds` 1,899,908 B, md5 `2931958a`, NDS header intact (`HOMEBREW`, ARM9 at 16,384, entry `0x02000800`),
+in `ds/artifacts/icw_wrestling/`, the seven download zips that carry ICW and `releases/NOTAREAL_ROMS.zip` (which also carries this
+`arcade.c`). `make` exits 0 with no `arcade.c` warning.
+NOT CHECKED: the handheld, the feel in the hands, and the HUD text at the handheld's screen size.

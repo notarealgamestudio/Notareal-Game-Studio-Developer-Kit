@@ -928,16 +928,25 @@ static void dream_hud(void)
     }
 }
 // ================================================================ Cruisin' the Planet (3D road racer)
-// The handling is the Getaway driver game's own car table, scaled to this road (ds/kit/nrphys.js, the sedan entry):
-// 5 gears, 165 km/h, accel 24, brake 10, grip 0.91, 30 degrees of steering, a handbrake that lets the tail step out.
+// The car table is the Getaway driver game's own (ds/kit/nrphys.js, the sedan entry): 5 gears, 165 km/h, accel 24,
+// brake 10, grip 0.91, 30 degrees of steering, a handbrake that lets the tail step out.
+// Steering is a sideways speed (5 m/s at a crawl, 9 m/s at top speed) with the road's own sideways rate added, so a bend
+// is a small correction; with the D-pad released the car returns to its lane. A hard hit on a car or the guard rail
+// wrecks it: spin, roll, hop, sparks and dust, camera shake, body damage, then a stalled engine back on the road.
 // A 3 second countdown, seven rivals racing the same road, checkpoints that pay time, gears, a speedometer, a place,
 // kerbs, guard rails and its own scenery for each of the three stages.
 typedef struct { float d, x, v; } Car;
 static Car tc[7];
 static float cr_d, cr_x, cr_v, cr_time, cr_next, cr_slip, cr_yaw;
+static float cr_steer, cr_lat, cr_roll, cr_pitch, cr_lift, cr_shake;
+static float cr_spin, cr_rollv, cr_vy, cr_wreck_t;
+static int cr_wreck, cr_stall, cr_inv, cr_dmg, cr_edge, cr_dust;
 static int cr_stage, cr_gear, cr_count, cr_cp, cr_place, cr_msg_t;
 static char cr_msg[28];
-static float curve(float d) { return 7 * sinf(d * 0.012f) + 4 * sinf(d * 0.031f); }
+/* Gentler than the old road: half the sideways wander, so a 165 km/h bend is readable. */
+static float curve(float d) { return 6.0f * sinf(d * 0.010f) + 2.5f * sinf(d * 0.024f); }
+/* metres the road centre moves sideways in one frame of travel at d: the car must move this much to hold its lane */
+static float curve_rate(float d, float step) { return (curve(d + 2.0f) - curve(d)) * 0.5f * step * 60.0f; }
 
 #define CR_GEARS 5
 #define CR_KMH   165.0f                    // top speed
@@ -946,17 +955,77 @@ static float curve(float d) { return 7 * sinf(d * 0.012f) + 4 * sinf(d * 0.031f)
 #define CR_GRIP  0.91f
 #define CR_STEER 30.0f
 #define CR_VTOP  (CR_KMH / 220.0f)         // cr_v: speed / 220 km/h
+#define CR_LAT_MIN 5.0f                    // full lock: sideways metres a second at a crawl
+#define CR_LAT_MAX 9.0f                    // full lock at top speed (the road asks for about 5.5 m/s)
+#define CR_TARMAC 4.5f                     // edge of the asphalt
+#define CR_EDGE   5.35f                    // the guard rail
 
 static void cr_say(const char *s, int t) { strncpy(cr_msg, s, 27); cr_msg[27] = 0; cr_msg_t = t; }
+
+/* crash spray: kind 0 dust, 1 sparks, 2 smoke. Positions are in the player car's own frame (cbox metres). */
+typedef struct { float x, y, z, vx, vy, vz, life, size; int kind; } CrFx;
+static CrFx cfx[26];
+static void cr_spray(float x, float y, float z, int n, int kind, float spd)
+{
+    for (int i = 0; i < 26 && n > 0; i++) if (cfx[i].life <= 0) {
+        CrFx *f = &cfx[i];
+        f->x = x + (rand() % 100 - 50) * 0.01f;
+        f->y = y + (rand() % 50) * 0.01f;
+        f->z = z + (rand() % 100 - 50) * 0.01f;
+        f->vx = (rand() % 100 - 50) * 0.01f * spd;
+        f->vy = (0.25f + (rand() % 60) * 0.01f) * spd * (kind == 2 ? 1.2f : 1.0f);
+        f->vz = (rand() % 100 - 50) * 0.01f * spd;
+        f->life = kind == 1 ? 0.22f + (rand() % 10) * 0.02f : 0.5f + (rand() % 20) * 0.02f;
+        f->size = kind == 1 ? 0.09f : kind == 2 ? 0.45f : 0.30f + (rand() % 12) * 0.02f;
+        f->kind = kind;
+        n--;
+    }
+}
+static void cr_fx_step(void)
+{
+    for (int i = 0; i < 26; i++) if (cfx[i].life > 0) {
+        CrFx *f = &cfx[i];
+        f->life -= 1 / 60.0f;
+        f->vy -= (f->kind == 1 ? 9.0f : f->kind == 2 ? -0.7f : 1.2f) / 60.0f;
+        f->x += f->vx / 60.0f; f->y += f->vy / 60.0f; f->z += f->vz / 60.0f;
+        if (f->y < 0) f->y = 0;
+    }
+}
 
 static void cruise_init(void)
 {
     cr_d = 0; cr_x = 0; cr_v = 0; cr_time = 45; cr_next = 1200; cr_stage = 0;
     cr_slip = 0; cr_yaw = 0; cr_gear = 1; cr_count = 180; cr_cp = 0; cr_place = 8; cr_msg_t = 0; cr_msg[0] = 0;
+    cr_steer = cr_lat = cr_roll = cr_pitch = cr_lift = cr_shake = 0;
+    cr_spin = cr_rollv = cr_vy = cr_wreck_t = 0;
+    cr_wreck = cr_stall = cr_inv = cr_dmg = cr_edge = cr_dust = 0;
+    memset(cfx, 0, sizeof cfx);
     for (int i = 0; i < 7; i++) tc[i] = (Car){ 30 + i * 26, (i & 1) ? 1.9f : -1.9f, 0.26f + (i % 4) * 0.05f };
 }
-static void cruise_cont(void) { cr_time = 30; }
+static void cruise_cont(void)
+{
+    cr_time = 30; cr_wreck = cr_stall = 0; cr_inv = 60;
+    cr_x = curve(cr_d); cr_lat = cr_steer = cr_yaw = cr_roll = cr_pitch = cr_lift = cr_spin = cr_rollv = cr_vy = 0;
+}
 static int cruise_score(void) { return (int)cr_d; }
+
+/* Something solid was hit: spin, roll, a hop, and the engine dead afterwards. impact = closing speed (m/s). */
+static void cr_crash(float impact, int head)
+{
+    if (cr_wreck || cr_inv > 0) return;
+    cr_wreck = (int)(66.0f + impact * 3.0f); if (cr_wreck > 132) cr_wreck = 132;
+    cr_wreck_t = 0;
+    cr_spin = (impact > 14.0f ? 300.0f : 190.0f) * ((rand() & 1) ? 1.0f : -1.0f);
+    cr_rollv = ((rand() & 1) ? 1.0f : -1.0f) * (150.0f + impact * 6.0f);
+    cr_lat = ((rand() & 1) ? 1.0f : -1.0f) * (1.6f + impact * 0.06f);
+    cr_v *= head ? 0.12f : 0.40f;
+    cr_vy = 1.0f + impact * 0.03f; cr_lift = 0.02f;
+    cr_shake = 1.0f;
+    if (cr_dmg < 3) cr_dmg++;
+    cr_spray(0, 0.35f, -3.2f, impact > 14.0f ? 12 : 8, 0, 1.0f);
+    cr_spray(0, 0.55f, -2.4f, impact > 14.0f ? 8 : 5, 1, 1.4f);
+    cr_say(impact > 17.0f ? "TOTALED!" : "WRECKED!", 120);
+}
 
 static int cruise_tick(u32 kd, u32 kh)
 {
@@ -968,36 +1037,115 @@ static int cruise_tick(u32 kd, u32 kh)
         return cr_time > 0;
     }
     int hb = (kh & KEY_L) != 0;                            // L: handbrake
-    float steer = 0; if (kh & KEY_LEFT) steer = -1; else if (kh & KEY_RIGHT) steer = 1;
-    float off = cr_x - curve(cr_d), aoff = fabsf(off);
-    int offroad = aoff > 4.6f;
-    float grip = CR_GRIP - (hb ? 0.50f : 0) - (offroad ? 0.35f : 0);
-    float gear_scale = 1.0f - 0.28f * (cr_gear - 1) / CR_GEARS;
-    if (kh & KEY_A) cr_v += (CR_ACCEL / 220.0f) * 0.075f * gear_scale;
-    else if (kh & KEY_B) cr_v -= (CR_BRAKE / 220.0f) * 0.10f;
-    else cr_v -= 0.0022f;
-    if (hb) cr_v -= 0.010f;
-    float top = CR_VTOP * (offroad ? 0.55f : 1.0f);
-    if (cr_v > top) cr_v -= (cr_v - top) * 0.12f;           // over the limit: bleed off, never snap
-    if (cr_v < 0) cr_v = 0;
-    cr_x += steer * 0.115f * (0.30f + cr_v) * (1.0f - 0.32f * cr_v) * (0.55f + 0.45f * grip);
-    cr_slip += (steer * 0.55f - cr_slip) * (hb ? 0.22f : 0.10f) * (0.20f + cr_v);
-    cr_slip *= 0.94f;
-    cr_yaw = steer * (9.0f + 17.0f * cr_v) * grip * (hb ? 1.6f : 1.0f) - cr_slip * 40.0f;
-    if (offroad) cr_v *= 0.985f;
-    cr_d += cr_v * 1.02f; cr_time -= 1 / 60.0f;
-    cr_gear = 1 + (int)(cr_v / CR_VTOP * CR_GEARS); if (cr_gear < 1) cr_gear = 1; if (cr_gear > CR_GEARS) cr_gear = CR_GEARS;
+    float steer_in = 0; if (kh & KEY_LEFT) steer_in = -1; else if (kh & KEY_RIGHT) steer_in = 1;
+    cr_steer += (steer_in - cr_steer) * (hb ? 0.28f : 0.38f);   // about four frames lock to lock
+    cr_time -= 1 / 60.0f;
+    cr_shake *= 0.90f;
+    cr_fx_step();
+    if (cr_dmg >= 2 && (frame % 14) == 0 && !cr_wreck) cr_spray(0.35f, 0.95f, -2.3f, 1, 2, 0.45f);
+
+    if (cr_wreck > 0) {                     /* the car spins, rolls, hops and slides to a stop where it hit */
+        cr_wreck--; cr_wreck_t += 1 / 60.0f;
+        cr_d += cr_v * 1.02f;
+        cr_x += cr_lat / 60.0f;
+        cr_v *= 0.986f; cr_lat *= 0.986f;
+        cr_yaw += cr_spin / 60.0f; cr_spin *= 0.988f;
+        cr_roll += cr_rollv / 60.0f; cr_rollv *= 0.988f;
+        cr_vy -= 26.0f / 60.0f; cr_lift += cr_vy / 60.0f;
+        if (cr_lift < 0) { cr_lift = 0; cr_vy = -cr_vy * 0.3f; if (fabsf(cr_vy) < 0.6f) cr_vy = 0; }
+        cr_pitch = 9.0f * sinf(cr_wreck_t * 9.0f);
+        if (cr_dust-- <= 0) { cr_spray(0, 0.25f, -3.4f, 1, 0, 0.7f); cr_dust = 5; }
+        {   float c = curve(cr_d); if (cr_x - c > CR_EDGE) cr_x = c + CR_EDGE; if (cr_x - c < -CR_EDGE) cr_x = c - CR_EDGE; }
+        if (cr_wreck == 0) {                /* back on the road, engine dead for a moment, then drive off */
+            cr_x = curve(cr_d); cr_lat = cr_steer = 0; cr_roll = cr_pitch = cr_lift = 0; cr_vy = 0;
+            cr_spin = cr_rollv = 0; cr_yaw = 0; cr_v *= 0.25f; cr_stall = 48; cr_inv = 100;
+            cr_spray(0, 0.3f, -3.2f, 6, 0, 0.8f);
+            cr_say("HOLD A TO GO", 120);
+        }
+    } else if (cr_stall > 0) {              /* stalled after a wreck: hold A and it catches again sooner */
+        cr_stall--; if (kh & KEY_A) cr_stall -= 3; if (cr_stall < 0) cr_stall = 0;
+        cr_v *= 0.994f; cr_d += cr_v * 1.02f;
+        cr_x += cr_lat / 60.0f; cr_lat *= 0.90f;
+        cr_roll *= 0.90f; cr_pitch *= 0.90f; cr_yaw *= 0.94f;
+        if (cr_stall == 0) cr_say("GO!", 40);
+    } else {
+        if (cr_inv > 0) cr_inv--;
+        float off = cr_x - curve(cr_d), aoff = fabsf(off);
+        int offroad = aoff > CR_TARMAC;
+        float grip = CR_GRIP - (hb ? 0.45f : 0.0f) - (offroad ? 0.30f : 0.0f); if (grip < 0.30f) grip = 0.30f;
+        float gear_scale = 1.0f - 0.28f * (cr_gear - 1) / CR_GEARS;
+        if (kh & KEY_A) cr_v += (CR_ACCEL / 220.0f) * 0.075f * gear_scale;
+        else if (kh & KEY_B) cr_v -= (CR_BRAKE / 220.0f) * 0.10f;
+        else cr_v -= 0.0022f;
+        if (hb) cr_v -= 0.010f;
+        float top = CR_VTOP * (offroad ? 0.60f : 1.0f);
+        if (cr_v > top) cr_v -= (cr_v - top) * 0.12f;           // over the limit: bleed off, never snap
+        if (cr_v < 0) cr_v = 0;
+        /* ---- lateral: a real sideways speed, so a bend is a nudge and not a fight ------------------------------
+         * The old code moved the car 0.09 m a frame at top speed while the road itself swings up to 0.15 m a frame.
+         * Full lock now gives 6 m/s at a crawl and 14 m/s at speed, and the road's own sideways rate is added to the
+         * command, so holding a lane through a bend needs a small correction instead of perfect timing. With no
+         * steering input a gentle lane assist pulls the car back to the middle. */
+        float sc = cr_v / CR_VTOP; if (sc > 1.0f) sc = 1.0f;
+        float lat_max = (CR_LAT_MIN + (CR_LAT_MAX - CR_LAT_MIN) * sc) * grip * (hb ? 1.3f : 1.0f);
+        float step = cr_v * 1.02f;
+        float lat_want = curve_rate(cr_d, step) + cr_steer * lat_max;
+        if (fabsf(steer_in) < 0.01f) {                    // hands off: the car comes back to the lane quickly
+            float pull = -off * 3.2f; if (pull > 5.0f) pull = 5.0f; if (pull < -5.0f) pull = -5.0f;
+            lat_want += pull;
+        }
+        cr_lat += (lat_want - cr_lat) * (0.35f * (0.4f + 0.6f * grip));
+        cr_slip += (cr_steer * 0.6f - cr_slip) * (hb ? 0.16f : 0.10f) * (0.2f + cr_v);
+        cr_slip *= 0.94f;
+        cr_x += cr_lat / 60.0f;
+        float yaw_t = -(cr_steer * (10.0f + 16.0f * sc) + cr_slip * 20.0f) * grip * (hb ? 1.7f : 1.0f);
+        cr_yaw += (yaw_t - cr_yaw) * 0.22f;
+        if (offroad) cr_v *= 0.985f;
+        if (aoff > 4.2f) cr_shake = fmaxf(cr_shake, 0.22f);     // rattle over the rumble strip
+        /* ---- guard rail: a hard sideways hit wrecks, a shallow one scrapes and throws sparks ---- */
+        if (fabsf(cr_x - curve(cr_d)) > CR_EDGE) {
+            float sgn = (cr_x - curve(cr_d)) > 0 ? 1.0f : -1.0f;
+            cr_x = curve(cr_d) + sgn * CR_EDGE;
+            if (cr_lat * sgn > 5.0f) {
+                cr_crash(fabsf(cr_lat) * 1.6f, 0);
+                if (cr_wreck) cr_say("OFF THE TRACK!", 120);
+            } else {
+                if (cr_lat * sgn > 0) cr_lat = -cr_lat * 0.35f;
+                cr_v *= 0.985f; cr_shake = fmaxf(cr_shake, 0.55f);
+                if (cr_edge % 14 == 0) cr_spray(-sgn * 0.9f, 0.55f, -2.2f, 2, 1, 1.0f);
+                cr_edge++;
+                if (cr_edge == 1 || cr_edge % 90 == 0) cr_say("OFF THE TRACK!", 60);
+            }
+        } else cr_edge = 0;
+        cr_d += step;
+        cr_gear = 1 + (int)(cr_v / CR_VTOP * CR_GEARS); if (cr_gear < 1) cr_gear = 1; if (cr_gear > CR_GEARS) cr_gear = CR_GEARS;
+    }
     if (cr_d >= cr_next) {
         cr_time += 20; cr_next += 1200; cr_stage++; cr_cp++;
         cr_say(cr_cp % 3 == 0 ? "STAGE CLEAR  +20S" : "CHECKPOINT  +20S", 90);
     }
     int ahead = 0;
+    float pspd = cr_v * 1.02f * 60.0f;                      // the player's speed, m/s
     for (int i = 0; i < 7; i++) {
         Car *c = &tc[i];
         c->d += c->v;
         if (c->d < cr_d - 12) { c->d = cr_d + 110 + rand() % 90; c->x = (rand() % 5 - 2) * 1.2f; c->v = 0.26f + (rand() % 24) * 0.01f; }
         if (c->d > cr_d) ahead++;
-        if (fabsf(c->d - cr_d) < 2.6f && fabsf(curve(c->d) + c->x - cr_x) < 1.6f) { cr_v *= 0.35f; c->d += 3; cr_say("BUMP!", 40); }
+        if (cr_wreck || cr_stall > 0 || cr_inv > 0) continue;
+        if (fabsf(c->d - cr_d) < 2.6f && fabsf(curve(c->d) + c->x - cr_x) < 1.6f) {
+            float rel = pspd - c->v * 60.0f;                // closing speed, m/s
+            if (rel > 14.0f) {                              // rammed a slower car: both are thrown
+                cr_crash(rel, 1);
+                c->d += 4; c->x += ((c->x >= 0) ? 1.5f : -1.5f);
+                if (cr_wreck) cr_say(rel > 24.0f ? "TOTALED!" : "WRECKED!", 120);
+            } else {
+                cr_v *= 0.55f; c->d += 3; c->x += 1.2f;
+                cr_lat += (c->x > 0 ? -1.2f : 1.2f);
+                cr_shake = fmaxf(cr_shake, 0.5f);
+                cr_spray(0.5f, 0.55f, -2.4f, 4, 1, 1.1f);
+                cr_say("BUMP!", 40);
+            }
+        }
     }
     cr_place = 1 + ahead;
     return cr_time > 0;
@@ -1009,12 +1157,15 @@ static void cbox(float x0, float y0, float z0, float x1, float y1, float z1, int
  * Every piece goes through cbox(), which scales all three axes by CS, so the car keeps its real shape (4.5 m long,
  * 1.7 m wide, 1.4 m tall). The old code scaled x and z by CS and left y in metres, so every car was 3.3 times too
  * tall for its length and read as a standing box. */
-static void car_draw(float x, float z, float yaw, int r, int g, int b, int player)
+static void car_draw(float x, float z, float yaw, float roll, float pitch, float lift, int r, int g, int b, int player)
 {
     glPushMatrix();
     glTranslatef(x * CS * SC, 0, z * CS * SC);
+    cbox(-0.95f, 0.01f, -2.25f, 0.95f, 0.03f, 2.25f, 22, 22, 26);                    // shadow stays on the road
+    glTranslatef(0, lift * CS * SC, 0);
     glRotateY(yaw);
-    cbox(-0.95f, 0.01f, -2.25f, 0.95f, 0.03f, 2.25f, 22, 22, 26);                    // shadow
+    glRotateZ(roll);                      // roll: lean, and the tumble in a wreck
+    glRotateX(pitch);                     // pitch: nose up or down
     cbox(-0.86f, 0.28f, -2.25f, 0.86f, 0.82f, 2.10f, r, g, b);                         // lower body
     cbox(-0.80f, 0.20f, -2.18f, 0.80f, 0.52f, -1.70f, r * 9 / 10, g * 9 / 10, b * 9 / 10);   // wedge nose
     cbox(-0.72f, 0.82f, -1.30f, 0.72f, 1.32f, 0.35f, r * 3 / 4, g * 3 / 4, b * 3 / 4); // cabin
@@ -1027,12 +1178,30 @@ static void car_draw(float x, float z, float yaw, int r, int g, int b, int playe
     cbox(-0.76f, 0.52f, 2.04f, -0.34f, 0.70f, 2.12f, 226, 34, 34);                    // tail lights
     cbox(0.34f, 0.52f, 2.04f, 0.74f, 0.70f, 2.12f, 226, 34, 34);
     if (player) cbox(-0.50f, 1.32f, 1.55f, 0.50f, 1.52f, 2.05f, r * 7 / 8, g * 7 / 8, b * 7 / 8);   // rear wing
+    if (player && cr_dmg >= 2) {                                                       // the bonnet crumples and darkens
+        cbox(-0.66f, 0.62f, -2.05f, 0.66f, 0.88f, -1.30f, r * 6 / 10, g * 6 / 10, b * 6 / 10);
+        cbox(-0.30f, 0.82f, -1.98f, 0.30f, 0.95f, -1.46f, 46, 44, 46);
+    }
+    if (player && cr_dmg >= 3) cbox(-0.42f, 1.30f, 0.90f, 0.42f, 1.47f, 1.45f, 40, 40, 44);   // crushed roof
     for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2) {
         float wx = sx * 0.88f, wz = sz * 1.45f;
         cbox(wx - 0.12f, 0.0f, wz - 0.36f, wx + 0.12f, 0.62f, wz + 0.36f, 18, 18, 21);   // tyre
         cbox(wx - 0.08f, 0.18f, wz - 0.37f, wx + 0.08f, 0.46f, wz + 0.37f, 120, 122, 130);   // rim
     }
     glPopMatrix(1);
+}
+
+/* crash spray, drawn in the player car's frame so it stays on the car while the road moves */
+static void cr_fx_draw(void)
+{
+    for (int i = 0; i < 26; i++) {
+        CrFx *f = &cfx[i];
+        if (f->life <= 0) continue;
+        float s = f->size * (f->kind == 1 ? 1.0f : 0.6f + f->life);
+        if (f->kind == 1) cbox(f->x - s, f->y - s, f->z - s, f->x + s, f->y + s, f->z + s, 255, 214, 90);
+        else if (f->kind == 2) cbox(f->x - s, f->y - s * 0.5f, f->z - s, f->x + s, f->y + s * 0.5f, f->z + s, 52, 52, 56);
+        else cbox(f->x - s, f->y - s * 0.5f, f->z - s, f->x + s, f->y + s * 0.5f, f->z + s, 158, 152, 140);
+    }
 }
 
 static void cruise_draw(int attract)
@@ -1044,7 +1213,8 @@ static void cruise_draw(int attract)
     glClearColor(SKY[st][0], SKY[st][1], SKY[st][2], 31);
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     float ahead = curve(cr_d + 25) - cr_x;
-    gluLookAt(0, 2.4f * CS * SC, 5.5f * CS * SC, ahead * 0.5f * CS * SC, 0.8f * CS * SC, -20 * CS * SC, 0, 1, 0);
+    float shx = sinf(frame * 2.1f) * 0.55f * cr_shake, shy = sinf(frame * 3.3f) * 0.35f * cr_shake;   // crash shake
+    gluLookAt(shx * CS * SC, (2.4f + shy) * CS * SC, 5.5f * CS * SC, ahead * 0.5f * CS * SC, (0.8f + shy * 0.5f) * CS * SC, -20 * CS * SC, 0, 1, 0);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glBindTexture(0, 0);
     // sun or moon low on the horizon, and a far skyline so the world does not stop at the grass
     if (st == 2) cbox(-90, 26, -260, -74, 42, -244, 226, 232, 244);
@@ -1113,18 +1283,24 @@ static void cruise_draw(int attract)
         float z = -(tc[i].d - cr_d), x = curve(tc[i].d) + tc[i].x - cr_x;
         if (z > 4 || z < -100) continue;
         static const u8 TCc[4][3] = { { 70, 100, 230 }, { 240, 200, 40 }, { 230, 230, 232 }, { 90, 190, 120 } };
-        car_draw(x, z, 0, TCc[i & 3][0], TCc[i & 3][1], TCc[i & 3][2], 0);
+        car_draw(x, z, 0, 0, 0, 0, TCc[i & 3][0], TCc[i & 3][1], TCc[i & 3][2], 0);
     }
     /* The player's car used to be drawn at the camera's own mark, so its back half filled a third of the screen. It now
      * sits a chase distance down the road, clear of the near plane. */
-    if (!attract) car_draw(0, -3.2f, cr_yaw, 220, 30, 40, 1);
+    if (!attract) {
+        car_draw(0, -3.2f, cr_yaw, cr_roll, cr_pitch, cr_lift, 220, 30, 40, 1);
+        cr_fx_draw();
+    }
     glFlush(0);
 }
 static void cruise_hud(void)
 {
     static const char *ST[3] = { "GREEN HILLS ", "RED DESERT  ", "NIGHT CITY  " };
-    printf("\x1b[1;1HTIME %2d  %3d KM/H  GEAR %d  POS %d/8  CKPT %d  ", (int)cr_time, (int)(cr_v * 220), cr_gear, cr_place, cr_cp);
-    printf("\x1b[2;1H%s", ST[cr_stage % 3]);
+    printf("\x1b[1;1HTIME %2d  %3d KM/H  GEAR %d  POS %d/8 ", (int)cr_time, (int)(cr_v * 220), cr_gear, cr_place);
+    printf("\x1b[2;1H%s DMG %d  CKPT %d ", ST[cr_stage % 3], cr_dmg, cr_cp);
+#ifdef CRUISE_PROBE
+    printf("\x1b[4;1HOFF %6.2f LAT %5.2f V %3d W %3d D %d ", cr_x - curve(cr_d), cr_lat, (int)(cr_v * 220), cr_wreck, cr_dmg);
+#endif
     if (cr_count > 0) printf("\x1b[3;1HSTART IN %d   ", 1 + cr_count / 60);
     else if (cr_msg_t > 0) printf("\x1b[3;1H%-20s", cr_msg);
     else printf("\x1b[3;1H%-20s", "                    ");

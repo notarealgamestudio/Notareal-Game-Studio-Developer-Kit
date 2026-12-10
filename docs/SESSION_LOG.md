@@ -1,3 +1,34 @@
+## 2026-12-10 (late) — Freebuff — Cruisin' the Planet: steering you can hold, and crashes you can see
+
+Owner: "the cruisin the planet game in icw, the steering is very difficult, no crash animations when colliding with cars
+or going off track make it more like getaway driver and driving on convenience store 64".
+Files changed: `ds/icw_source/arcade.c`, `ds/artifacts/icw_wrestling/icw_wrestling.nds`, the seven download zips that
+carry ICW and `releases/NOTAREAL_ROMS.zip` (the ROM and the copy of `arcade.c` inside it), `ds/docs/ICW_FIXES.md`,
+this log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `downloads/README.md`.
+Cause of the steering: the old code moved the car 0.09 m a frame at top speed (about 5.5 m/s), while the road's own
+centre swings at up to 0.15 m a frame (about 9.4 m/s), so a fast bend asked for more sideways speed than the car had.
+The nose also pointed away from the turn. A traffic hit only cut the speed to 35% with "BUMP!", the roadside only
+halved the top speed, and nothing rolled, spun or recovered.
+Done:
+1. **Handling.** Steering is a sideways speed now: 5 m/s at a crawl, 9 m/s at 165 km/h, eased over about four frames. The
+   road's own sideways rate is added to the command, so a bend is a small correction. With the D-pad released the car
+   returns to its lane by itself. The road's wander is halved and the nose points into the turn.
+2. **Crashes.** A sideways rail hit, or ramming a slower car, wrecks the car: spin, roll, hop, slide, sparks and dust,
+   camera shake, body damage and a `WRECKED!` / `TOTALED!` / `OFF THE TRACK!` message. After 1.1 to 2.2 s the car is set
+   back on the road with the engine stalled (`HOLD A TO GO`; holding A catches it sooner). A shallow rail touch scrapes
+   and throws sparks; a light traffic touch is still a bump.
+3. **A readout for tuning.** `-DCRUISE_PROBE` prints the offset from the road centre, the sideways speed, the wreck timer
+   and the damage under the HUD. It is off in the shipped build.
+ROM `icw_wrestling.nds` 1,899,908 B, md5 `2931958a`, NDS header intact (ARM9 at 16,384, entry `0x02000800`); the artifact
+and every ICW copy in every zip were rewritten and checked by md5 (all `2931958a`), and the release zip also carries this
+`arcade.c` (md5 `4c4fa88c`).
+Checked in DeSmuME here, with a build made `-DARCADE_TEST=4 -DCRUISE_PROBE` that boots straight into the cabinet: hands
+off the pad at 175 km/h the car holds its lane (offset 0.02 m); a 35-frame left tap at about 100 km/h moves it 3.3 m and
+it is back to 0.8 m 40 frames later with no wreck; holding right at speed reaches the guard rail, shows `OFF THE TRACK!`
+and the car tumbles onto its side before rejoining the road with `HOLD A TO GO`; ramming traffic shows `TOTALED!` with
+the same tumble; three crashes raise `DMG` to 2. `make` in the ICW tree exits 0 with no `arcade.c` warning.
+Not checked: the handheld, the feel in the hands, and the HUD text at that screen size.
+
 ## 2026-12-10 (night) — Freebuff — Tony Soprano Pro Skater DS: the soundtrack is back
 
 Owner: "it seems like the music got taken off of Tony Soprano so can you add music to the game".

@@ -1,3 +1,9 @@
+# ROMs (10 December 2026) — the skating fixes
+`Notareal_ROMs_2026-12-10.zip` (0.9 MB) holds the two skating ROMs with the vert fixes in them, sorted for the handheld:
+- `roms/NDS/ICW Indie Promotion.nds` (in Jabroni Hawk a crouched pump up the wall earns real height, about 6.5 m to 8.5 m of air, and a big vert air comes back down the ramp wall instead of landing on the flat)
+- `roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds` (a crouched pump earns real height, about 6.3 m to 8.7 m of air)
+Put the files in `roms/NDS` and open them with DraStic. `README.txt` inside the zip says the same. The airs were measured in a DS emulator here; the ROMs were built but not played on the handheld.
+
 # ROMs (9 December 2026)
 `Notareal_ROMs_updated_2026-12-09.zip` holds the five ROMs changed in the latest work:
 - `roms/N64/Get Away Drivers.z64` (scene size is now a choice: LOW 106x80, MIDDLE 160x120 default, HIGH 320x240)

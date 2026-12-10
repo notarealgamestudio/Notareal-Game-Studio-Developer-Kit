@@ -1,3 +1,12 @@
+## 2026-12-10 (latest) — Freebuff — a fresh ROMs download with both skating fixes
+Owner: give me a new updated roms file.
+No game code changed. Packed the two current skating builds into `downloads/Notareal_ROMs_2026-12-10.zip` (0.9 MB):
+`roms/NDS/ICW Indie Promotion.nds` and `roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds`, with a `README.txt` that
+names the ROMs folder and the DraStic core and lists the vert fixes. Checksums of the ROMs inside the zip match the
+shipped artifacts (`8613e64e...` ICW 1,863,044 B, `ebb90186...` Tony 559,484 B), which are the builds measured in the two
+entries below. `downloads/README.md` has the new section.
+Not verified: the ROMs were not played on the handheld here.
+
 ## 2026-12-10 (later) — Freebuff — Jabroni Hawk: the ramp catches a big vert air
 Owner: a big vert air in Jabroni Hawk still lands on the flat bottom past the ramp; make the ramp catch the board.
 Reproduced in DeSmuME with the state probe (`-DSKATE_TEST` build, real start line, A held up the wall): the air itself

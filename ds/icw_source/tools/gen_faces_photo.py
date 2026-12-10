@@ -35,6 +35,17 @@ def wrap(name):
     big = Image.composite(big, Image.new("RGB", (size, size), skin), mask)
     return big.resize((R, R), Image.LANCZOS), skin
 
+def portrait(name):
+    """The menu picture: the real photo cropped to a square head shot. Faces without a photo use the wrap."""
+    if name not in SRC: return F[name].crop((U(17), U(11), U(47), U(57))).resize((46, 46), Image.LANCZOS)
+    fn, (xl, xr), ey = SRC[name]
+    im = Image.open("refs/photos/" + fn).convert("RGB")
+    d = xr - xl; cx = (xl + xr) / 2
+    box = min(2.9 * d, im.width, im.height)
+    x0 = max(0, min(cx - box / 2, im.width - box))
+    y0 = max(0, min(ey - box * 0.45, im.height - box))
+    return im.crop((int(x0), int(y0), int(x0 + box), int(y0 + box))).resize((46, 46), Image.LANCZOS)
+
 def tint(im, f, sat=1.0):
     r, g, b = im.split()
     im = Image.merge("RGB", (r.point(lambda v: min(255, int(v * f[0]))), g.point(lambda v: min(255, int(v * f[1]))), b.point(lambda v: min(255, int(v * f[2])))))
@@ -134,7 +145,7 @@ for i, (name, im) in enumerate(F.items()):
     for k in range(256): out += struct.pack("<H", (pal[k * 3] >> 3) | ((pal[k * 3 + 1] >> 3) << 5) | ((pal[k * 3 + 2] >> 3) << 10))
     out += q.tobytes()
     open(f"{OUT}/fc_{name}.bin", "wb").write(out)
-    por = im.crop((U(17), U(11), U(47), U(57))).resize((46, 46), Image.LANCZOS)
+    por = portrait(name)
     pb = bytearray()
     for pr, pg, pbb in por.getdata(): pb += struct.pack("<H", (pr >> 3) | ((pg >> 3) << 5) | ((pbb >> 3) << 10) | 0x8000)
     open(f"{OUT}/por_{name}.bin", "wb").write(pb)

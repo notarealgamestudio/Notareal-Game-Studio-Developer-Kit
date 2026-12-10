@@ -1,4 +1,20 @@
-## 2026-12-10 (latest) — Freebuff — ICW: the Thief's mask photo, and full names on the picker
+## 2026-12-10 (latest) — Freebuff — ICW: real photo portraits on the picker
+
+Owner: "on the menu screen where you choose a wrestler can you make portraits of the wrestlers with the faces instead of
+the 3D face skin being the image"
+Files changed: `tools/gen_faces_photo.py` (a `portrait()` maker that cuts the photo itself), the mirrored
+`ds/icw_source/tools/gen_faces_photo.py`, `ds/docs/icw_portraits_preview.png` (new picture),
+`ds/artifacts/icw_wrestling/icw_wrestling.nds`, `ds/docs/ICW_FIXES.md` section 21, this log, `docs/plan/tasks.json`,
+`docs/TASKBOARD.md`, `downloads/README.md`, `releases/NOTAREAL_ROMS.zip` and the three 2026-12-10 download zips.
+Done: the 46x46 menu picture used to be a squashed crop of the curved head texture. It is now a square head shot cut
+from the wrestler's own photo, sized by the same eye centres that place the head wrap. Only `data/por_*.bin` changed; all
+`data/fc_*.bin` heads are identical. The four faces with no photo keep the old crop.
+Not finished: not played. No DS emulator here, so the new portraits were not seen on the picker or in the HUD.
+Commands and results: `make` in `/tmp/icw/rom` exit 0, no warnings; `icw_wrestling.nds` 1,882,500 B, md5 `4618f76e`.
+The fifteen 46x46 pictures were decoded and looked at as one sheet. NOT PLAYED.
+Next task: open CHOOSE YOUR WRESTLER on the RG DS Plus and look at the portraits.
+
+## 2026-12-10 — Freebuff — ICW: the Thief's mask photo, and full names on the picker
 
 Owner: "I added an image for the face wrap of the thief to make it more realistic and in the menu I wanted to show the
 whole name so you may have to make the letters smaller when picking a wrestler it cuts off the ends of the names"

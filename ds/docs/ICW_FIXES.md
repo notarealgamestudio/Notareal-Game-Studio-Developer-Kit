@@ -532,3 +532,25 @@ md5 `e0016704`, NDS header intact. The new 128x128 wrap and the 46x46 menu pictu
 is centred, the eyes line up and the mouth sits in the right band. Not checked: played. No DS emulator here, so the face
 on the 3D head and the names on the picker were not seen on a screen.
 
+## 21. Real photo portraits on the wrestler picker (2026-12-10)
+
+Owner: "on the menu screen where you choose a wrestler can you make portraits of the wrestlers with the faces instead of
+the 3D face skin being the image"
+
+The picker tile was the 46x46 menu picture, and that picture was a crop of the curved 128x128 head texture: a tall
+60x92 slab of the wrapped face, squashed into a square. It showed the skin map, not a portrait.
+* `tools/gen_faces_photo.py` has a new `portrait(name)`. When the wrestler has a photo in `refs/photos`, it crops the
+  photo itself to a square head shot and resamples it to 46x46: the box is 2.9 eye distances wide and 2.9 tall, centred
+  on the middle of the eyes with its top 0.45 boxes above the eye line, then pushed inside the picture so no skin border
+  is invented at the edges. The eye centres measured for the head wrap place the crop, so the portrait and the head
+  always agree.
+* Faces with no photo of their own (Cliff, the ref, Heather, Dex) keep the old wrap crop, because there is no picture to
+  cut.
+* Only `data/por_*.bin` changed; every `data/fc_*.bin` head texture is byte for byte the same, so the 3D heads did not
+  move. The picker, the match HUD and the win banner all read `cast_portrait()`, so all three show the new pictures.
+
+Checked: `make` in `/tmp/icw/rom` exit 0, no warnings; `icw_wrestling.nds` 1,882,500 B, md5 `4618f76e`, NDS header
+intact. All fifteen 46x46 pictures were decoded and looked at as one sheet (`ds/docs/icw_portraits_preview.png`): the
+photo wrestlers are real head shots now, the synthetic ones are unchanged. Not checked: played. No DS emulator here, so
+the picker was not seen on a screen.
+

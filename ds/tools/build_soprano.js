@@ -23,7 +23,15 @@ P.arcade.cfg.title = title;
 P.arcade.cfg.campaign = 'glorified';
 P.arcade.cfg.coachOn = true;
 if (!Array.isArray(P.cast) || !P.cast.length) P.cast = [NR.CAST_NEW(0)];
-const built = NR.buildDSSkate(P, { campaign: true });
+/* Soundtrack: the MIDI folder is not ours to ship, so the game gets original songs composed by kit/nrmusic.js (a style
+ * preset plus a seed - the same songs the editor's Music tab makes). Song 0 plays on the title, 1 in the menu, the rest
+ * are the level soundtrack in order. buildDSSkate packs them into the ROM's MUSC section. */
+const musicDir = arg('music', path.join(__dirname, '..', 'examples', 'tony_music'));
+if (!fs.existsSync(musicDir)) {
+    const MU = require('../kit/nrmusic.js');
+    P.songs = ['metal_doom', 'vapor_sunset', 'metal_gallop', 'cloud_purple', 'world_latin', 'world_reggae'].map((id, i) => MU.compose(id, 7 + i, 8));
+}
+const built = NR.buildDSSkate(P, { campaign: true, music: false });   /* the N64 engine has no music player: do not waste its data block */
 /* the DS build carries a fifth level, the mall (built in code by the DS engine); the N64 build keeps the four neighbourhoods */
 const builtDS = NR.buildDSSkate(P, { campaign: true, levels: NR.skateLevels(P).concat([NR.SKATE_MALL]) });
 /* the shared asset library (ASET): skyline, ground and wall textures. The editor attaches these on export (withAssets); the headless builder
@@ -36,7 +44,6 @@ const block = built.block;
 /* Music: MIDI files in --music <dir> become the game's MUSC section (DS only). Order: intro + press-start screen, menu, then the level songs.
  * Files are matched by name: intro*.mid, menu*.mid, level1*.mid ... level9*.mid (level1 and level2 are required; each further level file adds a song).
  * In the game, level n starts on level(n); when a song ends the next level song plays (a THPS-style soundtrack), so every song is heard. The folder is git-ignored: the MIDIs are not ours to commit. */
-const musicDir = arg('music', path.join(__dirname, '..', 'examples', 'tony_music'));
 if (fs.existsSync(musicDir)) {
     const names = fs.readdirSync(musicDir), pick = k => names.find(n => n.toLowerCase().startsWith(k) && /\.midi?$/i.test(n)), want = ['intro', 'menu', 'level1', 'level2', 'level3', 'level4', 'level5', 'level6', 'level7', 'level8', 'level9'].map(pick).filter(Boolean);
     if (want.length >= 4 && pick('intro') && pick('menu') && pick('level1') && pick('level2')) {

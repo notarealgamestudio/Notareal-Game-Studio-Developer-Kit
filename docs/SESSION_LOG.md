@@ -1,3 +1,42 @@
+## 2026-12-10 (night) — Freebuff — Tony Soprano Pro Skater DS: the soundtrack is back
+
+Owner: "it seems like the music got taken off of Tony Soprano so can you add music to the game".
+Files changed: `ds/kit/nrmidi.js`, `ds/kit/nrkit.js`, `ds/tools/build_soprano.js`,
+`ds/engine/skate3d/source/theme.c`, `ds/engine/skate3d/source/skate3d.c`, the DS and N64 ROMs and their artifacts,
+the eight download zips and `releases/NOTAREAL_ROMS.zip`, the packaged studio page and desktop program,
+`ds/docs/TONY_SOPRANO_SKATER_FIXES.md`, this log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `downloads/README.md`.
+Cause: the songs were never in the engine. `ds/tools/build_soprano.js` reads MIDI files from `ds/examples/tony_music/`
+(a git-ignored folder) and attaches them as the ROM's MUSC section. With no folder the builder printed `music: skipped`
+and wrote a ROM with no MUSC, so the game had nothing to play. The skate rebuild of earlier today took that path.
+Done:
+1. **Songs without MIDI files.** `ds/kit/nrmidi.js` gains `M.fromSong` (a song from the studio's composer,
+   `kit/nrmusic.js`: a style preset plus a seed) and `M.muscFromSongs` (a list of them to a MUSC section). Kit tracks
+   become kick/snare/hat/clap, the bass track the bass voice, the top melodic track the lead and the rest the pad
+   voices, at the composer's own tempo. No note data is copied from any record.
+2. **A soundtrack in the builder.** With no MIDI folder, `build_soprano.js` now composes six original songs: `metal_doom`
+   on the title, `vapor_sunset` in the menu, and `metal_gallop`, `cloud_purple`, `world_latin`, `world_reggae` as the
+   level soundtrack, in that order.
+3. **The editor's Music tab now reaches the DS skate ROM.** `NR.buildDSSkate` attaches the project's songs as MUSC. If
+   they do not fit the 64 KB data block it drops songs from the end and warns instead of failing the build.
+4. **A short soundtrack cannot fall silent.** `theme.c` `mus_play` wraps a song number past the end, and `skate3d.c`
+   plays from song 0 when a game has fewer than three songs (title and menu used to take songs 0 and 1).
+One more thing found on the way: the shipped N64 file was a plain copy of the engine template (same md5 as
+`ds/engine/skate64/nr_skate64_n64.z64`, no patched title, no game-data block). It is now a real patched build of the same
+project: 2,101,248 B, md5 `5d95c20b`, sections SKCF,SKPK,SKLV,SKCH,SKLM. Its game code is unchanged; the engine reads
+the same campaign data the DS build uses.
+Sizes: DS `glorified_crew.nds` 564,604 B md5 `810c02d1`, data 21,568/65,536, sections SKCF,SKPK,SKLV,SKCH,SKLM,MUSC,ASET,
+MUSC holds six songs (5,996 B; 11 to 29 s each, drums, bass, lead and pad). N64 `glorified_crew.z64` 2,101,248 B md5
+`5d95c20b`: its engine has no music player, so the builder no longer puts songs in its data block. Every zip that carries
+both files was repacked, and every copy inside every zip was checked by md5.
+Checked: `node ds/tools/build_soprano.js` verify ok for both ROMs; a host read of the DS ROM's NRGDATA1 block finds the
+MUSC section and decodes all six songs (event counts, frames, first events); `make` in `ds/engine/skate3d` exit 0;
+`test_skate_pro` 24/24, `test_skate_levels` 45/45, `test_skate_thps` 32/32, `test_docs` 86/0, `test_kit` 50/50,
+`test_readme` 7/7, `test_fixes` 25/25, `test_rom_markers` 34/34, `test_build_stamp` 14/14 (the studio page and the
+desktop program were rebuilt for it).
+Not checked: played, and the music heard. No DS emulator runs here, so the songs were checked as data in the ROM, not by
+ear. The N64 game has no music player and was not given one. On the handheld: the title, the menu and every level should
+play music, and a level song should follow the next one when it ends.
+
 ## 2026-12-10 (later still) — Freebuff — Skate: ramp launch, the coping grind and manuals
 
 Owner, after playing the new build: "the boat ramp still pushes you forward towards the center of the map instead of

@@ -572,7 +572,21 @@ NR.buildDSSkate = (P, o = {}) => {
     if (campaign) out = A2.attach(out, NR.skateCampaign(o.levels || NR.skateLevels(P)), 'SKLV');
     if (c.coachOn || Array.isArray(c.coach)) out = A2.attach(out, NR.skateCoach(c.coach), 'SKCH');
     out = A2.attach(out, NR.skateLandmarks(o.levels || NR.skateLevels(P)), 'SKLM');   // the four landmarks, from the project's levels
-    return { block: out, warnings: [] };
+    /* MUSC: the project's songs (the Music tab, kit/nrmusic.js). Song 0 plays on the title, 1 in the menu and the rest
+       are the level soundtrack, the same order the engine reads. Songs are composed data, so no MIDI files are needed. */
+    const warn = [], songs = (o.music === false ? [] : (P.songs || [])).filter(s => s && Array.isArray(s.ch) && s.ch.length && Array.isArray(s.inst));
+    if (songs.length) {
+        const MID = typeof require === 'function' ? require('./nrmidi.js') : root.NRMidi;
+        let use = songs.slice(0, 8), withMusic = null;
+        for (; use.length; use = use.slice(0, -1)) {
+            const room = Math.max(1200, 62000 - out.length - 64), budgets = use.map(() => Math.max(600, Math.floor(room / use.length)));
+            withMusic = A2.attach(out, MID.muscFromSongs(use, { budgets, maxSec: 120 }), 'MUSC');
+            if (withMusic.length <= 65536) break;
+        }
+        if (withMusic && withMusic.length <= 65536) { out = withMusic; if (use.length < songs.length) warn.push(use.length + ' of ' + songs.length + ' songs fit in the data block: the last ' + (songs.length - use.length) + ' are not in this ROM'); }
+        else warn.push('The songs do not fit in the 64 KB data block: this ROM has no music');
+    }
+    return { block: out, warnings: warn };
 };
 /* DS 3D wrestling ROM (engine/wrestling, the ICW match engine): WRCF section = up to 12 wrestlers (40-byte records, see engine/wrestling/source/main.c) + the match type */
 NR.WRESTLE_MAX = 12;   // roster slots the DS engine has (main.c SLOT[12]); the select screen draws them 6 x 2

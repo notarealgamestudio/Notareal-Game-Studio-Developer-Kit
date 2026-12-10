@@ -192,6 +192,7 @@ void mus_stop(void)
 }
 void mus_play(int song)
 {
+    { int cn = mus_count(); if (cn > 0 && (song < 0 || song >= cn)) song %= cn; }   /* a short soundtrack wraps instead of falling silent */
     if (song == mus_song && mus_on) return;
     mus_stop();
     if (!waves_ok) make_waves();

@@ -1,5 +1,44 @@
 # Tony Soprano Pro Skater (DS) - what was wrong, what fixed it
 
+## The music is back: six original songs inside the ROM (2026-12-10, sixth pass)
+Owner: "it seems like the music got taken off of Tony Soprano so can you add music to the game".
+
+**Why it went quiet.** The engine has a music player and a MUSC data section, but the songs were never in the engine.
+`ds/tools/build_soprano.js` read MIDI files from `ds/examples/tony_music/` (git-ignored, not ours to ship) and attached
+them as MUSC. When that folder is missing the builder says `music: skipped` and writes a ROM with no MUSC, so the game has
+no songs. The skate rebuild of earlier today did exactly that.
+
+**What the game has now.** The builder makes its own music from the studio's composer (`ds/kit/nrmusic.js`: a style preset
+plus a seed), so the ROM carries songs without any external file and without copying anyone's recording:
+
+| song | where it plays | style preset | length |
+| --- | --- | --- | --- |
+| 0 | title card | `metal_doom` | 26.9 s |
+| 1 | menu | `vapor_sunset` | 22.6 s |
+| 2 | level 1 (North Caldwell) | `metal_gallop` | 11.7 s |
+| 3 | level 2 (Satriale's) | `cloud_purple` | 29.1 s |
+| 4 | level 3 (Bada Bing) | `world_latin` | 10.8 s |
+| 5 | level 4 (Waste Management) | `world_reggae` | 25.4 s |
+
+The level songs follow one another when one ends (the engine's existing playlist), so a long session hears all four.
+
+**How it is built.** `ds/kit/nrmidi.js` gains `M.fromSong` (one composed song to MUSC events) and `M.muscFromSongs` (a
+list of them to a MUSC section). Kit tracks become the kick/snare/hat/clap samples, the bass track the bass voice, the top
+melodic track the lead (with its echo) and the rest the pad voices, at the composer's tempo. `ds/kit/nrkit.js`
+`NR.buildDSSkate` attaches the project's songs as MUSC, so the editor's Music tab (step grid, presets, MIDI and MP3
+import) now reaches the DS skate ROM; a project with more songs than the 64 KB block holds loses the last ones with a
+warning. `theme.c` `mus_play` wraps a song number past the end and `skate3d.c` starts the level playlist at song 0 when a
+game has fewer than three songs, so a short soundtrack plays instead of going silent.
+
+Built: `make` in `ds/engine/skate3d` (BlocksDS) exit 0, then `node ds/tools/build_soprano.js`. DS `glorified_crew.nds`
+**564,604 B**, md5 `810c02d1a605be2219fc95fac5062343`, data 21,568/65,536, sections
+SKCF,SKPK,SKLV,SKCH,SKLM,MUSC,ASET. The MUSC section is 5,996 B; a host read of the data block decodes all six song
+headers and their first events. The N64 build is 2,101,248 B, md5 `5d95c20bc59aa7a2dc4e06dce28fb2f7`; its engine has no
+music player, so its data block carries no songs and its game is unchanged.
+
+**Not checked: the music heard.** No DS emulator runs here, so the songs were checked as data in the ROM, not by ear. The
+handheld is the test: the title, the menu and each level should play music.
+
 ## Ramps, the vert coping grind and manuals (2026-12-10, fifth pass)
 Owner, after playing: "the boat ramp still pushes you forward towards the center of the map instead of going up in the air
 to do a trick", "it's still easy to get stuck on the vert ramp grinding", "I'm still unable to do a manual or nose manual

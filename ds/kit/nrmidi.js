@@ -103,12 +103,71 @@
             fit.forEach(i => { out[i] = need[i]; left -= need[i]; }); open = open.filter(i => need[i] > share); }
         return out;
     };
-    M.musc = (files, opt) => {
-        const per = (opt && opt.perSong) || Math.floor(((opt && opt.total) || 40000) / files.length), songs = files.map((f, i) => M.encodeSong(M.events(M.parse(f), { budget: (opt && opt.budgets && opt.budgets[i]) || per, maxSec: (opt && opt.maxSec) || 120 })));
-        let off = 4 + files.length * 8, total = off; for (const s of songs) total += (s.length + 3) & ~3;
-        const out = new Uint8Array(total), dv = new DataView(out.buffer); out[0] = files.length; let o = off;
+    /* a kit/nrmusic.js song -> MUSC events. The composer's tracks become the DS voices: a drum-kit track's sounds
+     * become kick/snare/hat/clap, the bass track the bass voice, the highest other melodic track the lead and the rest
+     * the pad voices. Durations and the 60 Hz clock match the MIDI path, so a song plays at the tempo it was written at. */
+    M.fromSong = (song, opt) => {
+        opt = opt || {}; const maxSec = opt.maxSec || 120, budget = opt.budget || 12000, FPS = 60;
+        const MU = (typeof module !== 'undefined' && typeof require === 'function') ? require('./nrmusic.js') : root.NRMusic;
+        if (!MU) throw new Error('nrmusic.js is needed to pack a composed song');
+        const stepSec = Math.max(0.02, (+song.tempo || 6.3) / 60), steps = song.steps | 0, ch = song.ch || [], inst = song.inst || [];   /* song.tempo is frames per step, as nrmusic.renderSong reads it */
+        const nch = Math.min(ch.length, inst.length), fr = s => Math.round(s * FPS);
+        const drumVoice = name => /kick|tom lo|808/i.test(name) ? 0 : /snare|tom hi|conga|bongo|timbale/i.test(name) ? 1 : /clap|clave|cowbell|block/i.test(name) ? 3 : 2;
+        const tr = [];
+        for (let c = 0; c < nch; c++) {
+            const id = inst[c], inf = MU.info(id) || {}, ns = ch[c] || [], kit = !!inf.drums || id === 'noise';
+            let sum = 0, k = 0; for (let i = 0; i < steps; i++) if (ns[i] > 0 && ns[i] < 128) { sum += ns[i]; k++; }
+            tr.push({ id, inf, kit, notes: ns, avg: k ? sum / k : 60, vol: song.vol && song.vol[c] != null ? song.vol[c] : 90 });
+        }
+        const mel = tr.filter(t => !t.kit), bass = mel.find(t => /bass/i.test(t.inf.group || '')) || mel.slice().sort((a, b) => a.avg - b.avg)[0];
+        const lead = mel.filter(t => t !== bass).sort((a, b) => b.avg - a.avg)[0];
+        const drop = { pad: false, hat: false }; let ev = [];
+        const build = () => {
+            ev = []; const seen = new Set(), lastF = maxSec * FPS;
+            for (const t of tr) {
+                const vel = Math.max(1, Math.min(31, Math.round(t.vol / 4)));
+                if (t.kit) {
+                    for (let i = 0; i < steps; i++) {
+                        const n = t.notes[i]; if (!(n > 0 && n < 128)) continue;
+                        const v = t.id === 'noise' ? 2 : drumVoice((t.inf.drums && t.inf.drums[n]) || ''); if (v === 2 && drop.hat) continue;
+                        const f = fr(i * stepSec); if (f >= lastF) continue; const key = v + ':' + f; if (seen.has(key)) continue; seen.add(key);
+                        ev.push({ f, v, vel, note: 60, dur: 0 });
+                    }
+                    continue;
+                }
+                const v = t === bass ? 4 : t === lead ? 5 : 6; if (v === 6 && drop.pad) continue;
+                for (let i = 0; i < steps; i++) {
+                    const n = t.notes[i]; if (!(n > 0 && n < 128)) continue;
+                    let len = 1; while (i + len < steps && t.notes[i + len] === 128) len++;
+                    const f = fr(i * stepSec); if (f >= lastF) continue;
+                    let note = n; if (v === 4) { while (note < 45) note += 12; const k = 'b:' + f; if (seen.has(k)) continue; seen.add(k); }
+                    let dur = Math.max(3, Math.round(len * stepSec * FPS)); if (dur > 510) dur = 510;
+                    ev.push({ f, v, vel, note, dur });
+                }
+            }
+            ev.sort((a, b) => a.f - b.f || a.v - b.v);
+        };
+        const size = () => { let s = 8, last = 0; for (const e of ev) { s += (e.f - last) < 128 ? 4 : 5; last = e.f; } return s; };
+        build(); if (size() > budget) { drop.hat = true; build(); } if (size() > budget) { drop.pad = true; build(); }
+        for (let k = 0; k < 8 && size() > budget; k++) { ev = ev.filter((e, i) => e.v !== 6 || i % 2 === 0); }
+        const frames = ev.length ? ev[ev.length - 1].f + (ev[ev.length - 1].dur | 0) + 12 : 0;
+        return { ev, frames, dropped: Object.keys(drop).filter(k => drop[k]) };
+    };
+    /* shared layout: u8 count, 3 pad, { u32 off, u32 size } per song, then the songs */
+    const pack = songs => {
+        let off = 4 + songs.length * 8, total = off; for (const s of songs) total += (s.length + 3) & ~3;
+        const out = new Uint8Array(total), dv = new DataView(out.buffer); out[0] = songs.length; let o = off;
         songs.forEach((s, i) => { dv.setUint32(4 + i * 8, o, true); dv.setUint32(8 + i * 8, s.length, true); out.set(s, o); o += (s.length + 3) & ~3; });
         return out;
+    };
+    M.musc = (files, opt) => {
+        const per = (opt && opt.perSong) || Math.floor(((opt && opt.total) || 40000) / files.length), songs = files.map((f, i) => M.encodeSong(M.events(M.parse(f), { budget: (opt && opt.budgets && opt.budgets[i]) || per, maxSec: (opt && opt.maxSec) || 120 })));
+        return pack(songs);
+    };
+    /* composed songs (kit/nrmusic.js) -> MUSC section, same layout as M.musc */
+    M.muscFromSongs = (songs, opt) => {
+        const per = (opt && opt.perSong) || Math.floor(((opt && opt.total) || 40000) / Math.max(1, songs.length));
+        return pack(songs.map((s, i) => M.encodeSong(M.fromSong(s, { budget: (opt && opt.budgets && opt.budgets[i]) || per, maxSec: (opt && opt.maxSec) || 120 }))));
     };
     if (typeof module !== 'undefined') module.exports = M; else root.NRMidi = M;
 })(typeof window !== 'undefined' ? window : globalThis);

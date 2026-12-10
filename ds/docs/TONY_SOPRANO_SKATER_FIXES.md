@@ -1,5 +1,31 @@
 # Tony Soprano Pro Skater (DS) - what was wrong, what fixed it
 
+## Ramps, the vert coping grind and manuals (2026-12-10, fifth pass)
+Owner, after playing: "the boat ramp still pushes you forward towards the center of the map instead of going up in the air
+to do a trick", "it's still easy to get stuck on the vert ramp grinding", "I'm still unable to do a manual or nose manual
+... it should be forward and backward to do one and backward and forward to do the other or up and down on the directional
+pad". The same three changes are in the N64 engine (`ds/engine/skate64/source/skate64.c`).
+
+1. **A ramp lifts you up.** The launch added only `0.05 + lastrise * 2 + spd * 0.25` to `vy` while the full run-up kept
+   carrying the board forward, which reads as a push towards the middle of the park. It is now
+   `0.06 + lastrise * 2.6 + spd * 0.55`, a kicker wedge's own `XWedge.lv` is used when it is larger, the result is clamped
+   to 0.14..0.30, and the launch trims `spd` to 0.88 so the ramp's push becomes height. The generic drop-off pop rises
+   from `0.04 + 0.2 * spd` to `0.06 + 0.3 * spd`. The quarter-pipe lip launch is untouched: it was tuned in the second
+   pass and the owner has not reported it since.
+2. **A held X no longer sticks the board on the coping.** `cope_catch` decided the wide catch from `keysHeld()`, so a
+   held X re-grabbed the coping after every drop-in and after every 40-frame lip stall; that is the "stuck grinding". It
+   now takes a second key set and the air branch passes `kd`, so only a fresh X press catches. The lip launch keeps the
+   held set: rolling up to the lip with X down to grind it is a deliberate move. The N64 lip launch now tests `kd` too.
+3. **The manual chain is wider.** The window is 36 frames (was 14), the speed gate is 0.02 (was 0.04), and the second
+   direction counts while it is held as well as on its press edge. UP then DOWN is a manual, DOWN then UP a nose manual.
+   The N64 gains the same D-pad chain through `KEY_DUP`/`KEY_DDOWN`, which only the D-pad sets in `hal_n64.c`, so pumping
+   the stick never starts one; C-down + up/down still works and the pause page names both.
+
+Built: `make` in `ds/engine/skate3d` (BlocksDS) gives `nr_skate3d.nds` **564,604 B**, md5 `fe655808`; `make` in
+`ds/engine/skate64/n64` (libdragon) gives `nr_skate64_n64.z64` **2,101,248 B**, md5 `bd6ea941`. Host tests:
+`test_skate_thps` 32/32 against the real N64 `step()`, `test_skate_pro` 24/24, `test_skate_levels` 44/44. **Not played:**
+no DS emulator and no N64 emulator here, so the feel of the ramp, the coping and the manual is unseen.
+
 ## The landing bounce and the paged move list (2026-12-10, second pass)
 Owner: "when you come down from the air on the vert ramp the bottom part of the ramp now wants to bounce you out", and "I
 want the move list to go more like this" (the classic THPS list with RG DS Plus button names).

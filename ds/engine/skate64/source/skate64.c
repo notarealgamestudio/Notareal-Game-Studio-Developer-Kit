@@ -38,6 +38,8 @@ extern const unsigned char nr_gamedata[];
 #define KEY_Y 512
 #define KEY_SELECT 1024
 #define KEY_START 2048
+#define KEY_DUP 4096               /* D-pad only: the stick also sets KEY_UP, and a manual must not fire when the stick pumps */
+#define KEY_DDOWN 8192
 
 #define DEG 57.2958f
 
@@ -481,6 +483,7 @@ static int air, grind = -1, gtype, gdir, bail_t, manual, special, score, combo_p
 static int vert, vturn_done; static float vz_air;
 static int land_win, bank_t, rev_t, stall_t, hp_done, wr_t, wr_side, sp_drain; static float wr_yaw;   /* THPS rules: combo grace window, revert window, lip stall, wall ride */
 static int flip_t, flip_n;   /* air flips: the window for a second and third flip in the same air */
+static int man_tap, man_tap_t, man_pad;   /* D-pad manual chain (tap UP then DOWN), and man_pad: it needs no C-down held */
 static unsigned rep_h[24]; static int rep_n[24], rep_c;   /* tricks already done in this combo: repeats score less */      /* vert: a real quarter-pipe air - out over the lip, hang, turn at the apex, drop back in */
 static char combo_str[64], msg[40];
 static const char *LWORD = "SKATERS";
@@ -591,7 +594,7 @@ static void reset_run(void)
     AX = PK->ax > 0 ? PK->ax : 18.2f; AZ = PK->az > 0 ? PK->az : 16.2f;
     lastrise = 0; sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
     score = combo_pts = combo_n = special = letters = did_gap = 0; combo_str[0] = 0; msg_t = 0; timer = CF.seconds * 60;
-    best_combo = best_grind = best_manual = gframes = mframes = 0; spin = gbal = gvel = gpos = mbal = mvel = bs = 0; finished = 0; crouch = 0; flip_t = flip_n = 0;
+    best_combo = best_grind = best_manual = gframes = mframes = 0; spin = gbal = gvel = gpos = mbal = mvel = bs = 0; finished = 0; crouch = 0; flip_t = flip_n = 0; man_pad = man_tap_t = 0;
     build_park(); say("GO SKATE!");
 }
 
@@ -643,8 +646,15 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
         if (!manual) yaw -= dirx * 3.2f;
         yawvis += (yaw - yawvis) * 0.5f;
         int onramp = PK->qh > 0 && fabsf(sz) >= AZ - 4.2f;
-        if (kh & KEY_L) {                                       // manual: C-down + up/down, balance with left/right
-            if (!manual && diry && spd > 0.04f && !onramp) { manual = diry; mbal = 0; mvel = 0; mframes = 0; bank_t = 0; land_win = 0;
+        int mhold = (kh & KEY_L) != 0;   /* C-down: the old manual key, kept */
+        {   /* manual: C-down + up/down, or tap the D-pad UP then DOWN (nose: DOWN then UP), as the owner asked.
+             * The 30-frame window and a held second direction let a slow pad make the move. */
+            int tap = (kd & KEY_DUP) ? 1 : (kd & KEY_DDOWN) ? -1 : 0;
+            if (man_tap_t) man_tap_t--;
+            if (tap) { if (man_tap_t && man_tap == -tap && !manual && spd > 0.02f && !onramp) { manual = -tap; man_pad = 1; mbal = 0; mvel = 0; mframes = 0; bank_t = 0; land_win = 0; add_trick(manual > 0 ? "MANUAL" : "NOSE MANUAL", 60); } man_tap = tap; man_tap_t = 30; }
+        }
+        if (mhold || man_pad) {                                 // manual: balance with left/right
+            if (!manual && diry && spd > 0.02f && !onramp) { manual = diry; man_pad = 0; mbal = 0; mvel = 0; mframes = 0; bank_t = 0; land_win = 0;
                 if ((kh & KEY_Y) && special >= 100) { special = 0; add_trick("CASPER", 700); } else add_trick(diry > 0 ? "MANUAL" : "NOSE MANUAL", 60); }
             if (manual) {
                 mvel = mvel * 0.92f + (rnd() % 200 - 100) * 0.00001f + mbal * 0.0009f - diry * 0.001f * manual + dirx * 0.0015f;
@@ -652,6 +662,8 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
                 if (fabsf(mbal) > 1.3f) { mframes = 0; bail(); return; }
             }
         } else if (manual) { manual = 0; bank_t = 14; }   /* off the manual: a moment to ollie or manual again before it banks */
+        if (manual && (ku & KEY_A)) { manual = 0; man_pad = 0; bank_t = 45; }   /* ollie out of a pad manual: the N64 ollie lives in the !manual block, so the manual must end first */
+        if (!manual) man_pad = 0;
         if (!manual) {
             float cap = CF.cap * (special >= 100 ? 1.12f : 1.0f);   /* a full special meter: THPS's boosted stats */
             if (kh & KEY_DOWN) spd -= 0.006f; else if (spd < cap && !onramp) spd += 0.0045f;
@@ -685,8 +697,12 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
                  * kicker throws the skater up and forward in proportion to speed and slope, whichever way it is hit */
                 float ax_ = sinf(yaw / DEG), az_ = cosf(yaw / DEG), g0x, g0z;
                 float g0 = surf(sx, sz, &g0x, &g0z), g1 = surf(sx + ax_ * spd, sz + az_ * spd, &g0x, &g0z), rise = g1 - g0;
-                if (spd > 0.07f && g0 > 0.15f && rise < 0.002f && lastrise > 0.012f) {
-                    air = 1; air_t = 0; vy = 0.05f + lastrise * 2.0f + spd * 0.25f + ((kh & KEY_A) ? 0.03f : 0); if (vy > 0.3f) vy = 0.3f; spin = 0; crouch = 0;
+                if (spd > 0.06f && g0 > 0.12f && rise < 0.002f && lastrise > 0.008f) {
+                    /* the lip gives height first: the old launch added only a little vy, so a ramp carried the board low
+                     * across the park towards the middle instead of throwing it up */
+                    air = 1; air_t = 0; vy = 0.06f + lastrise * 2.6f + spd * 0.55f + ((kh & KEY_A) ? 0.03f : 0);
+                    if (vy < 0.14f) vy = 0.14f; if (vy > 0.3f) vy = 0.3f;
+                    spd *= 0.9f; spin = 0; crouch = 0;
                     h_shot(0); add_trick("AIR", 25);
                 }
                 lastrise = rise > 0 ? rise : 0;
@@ -755,7 +771,7 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
             air = 1; air_t = 0; vert = 1; vturn_done = 0; sy = PK->qh; spin = 0; yawvis = yaw; nz = sg * (AZ - 2.22f);
             vy = 0.075f + spd * 0.9f; if (vy > 0.2f) vy = 0.2f;
             vz_air = sg * (0.012f + spd * 0.1f);
-            if (kh & KEY_X) { sx = nx; sz = nz; if (try_grind(kh, dirx)) return; }   /* hold Z at the lip: lip trick on the coping instead of flying off it */
+            if (kd & KEY_X) { sx = nx; sz = nz; if (try_grind(kh, dirx)) return; }   /* a fresh Z at the lip: grind the coping instead of flying off it; a held Z used to re-stick it after a drop-in */
         } else if (air && !vert && az >= AZ - 2.2f && sy < PK->qh - 0.2f) { nz = sg * (AZ - 2.25f); yaw = 180 - yaw; spin = -spin; spd *= 0.7f; }
     }
     sx = nx; sz = nz;
@@ -964,7 +980,7 @@ static void n64_title(void)
  * START or A resumes, B quits to the title. Returns 1 to quit to the title. */
 static int n64_pause(void)
 {
-    static const char *PAD[] = { "A OLLIE (UP: NOLLIE)  B FLIP", "Z GRIND / LIP TRICK / WALL RIDE", "C-DOWN + UP/DOWN: MANUAL", "C-UP: GRAB (STICK PICKS IT)", "L OR R: REVERT (VERT LANDING)", "STICK: STEER, SPIN, DOWN BRAKES", "A AT A WALL IN THE AIR: PLANT", "FULL SPECIAL: C-UP + B/Z/C-DN" };
+    static const char *PAD[] = { "A OLLIE (UP: NOLLIE)  B FLIP", "Z GRIND / LIP TRICK / WALL RIDE", "MANUAL: C-DOWN + UP/DOWN", "OR TAP D-PAD UP/DOWN", "C-UP: GRAB (STICK PICKS IT)", "L OR R: REVERT (VERT LANDING)", "STICK: STEER, SPIN, DOWN BRAKES", "FULL SPECIAL: C-UP + B/Z/C-DN" };
     unsigned prev = h_keys(); int page = 0;
     for (;;) {
         unsigned kh = h_keys(), kd = kh & ~prev; prev = kh;

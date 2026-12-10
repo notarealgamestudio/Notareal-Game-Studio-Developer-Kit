@@ -1,3 +1,38 @@
+## 2026-12-10 (later still) — Freebuff — Skate: ramp launch, the coping grind and manuals
+
+Owner, after playing the new build: "the boat ramp still pushes you forward towards the center of the map instead of
+going up in the air to do a trick", "it's still easy to get stuck on the vert ramp grinding", and "I'm still unable to do
+a manual or nose manual ... it should be forward and backward to do one and backward and forward to do the other or up
+and down on the directional pad".
+Files changed: `ds/engine/skate3d/source/skate3d.c`, `ds/engine/skate64/source/skate64.c`,
+`ds/engine/skate64/n64/hal_n64.c`, both ROMs and their artifacts, the eight download zips and `releases/NOTAREAL_ROMS.zip`,
+`ds/docs/TONY_SOPRANO_SKATER_FIXES.md`, this log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `downloads/README.md`.
+Done:
+1. **A ramp lifts you up.** The DS launch kept the full run-up on the flat and added a small `vy`, so a ramp carried the
+   board low across the park towards the middle. `vy` now takes more of the slope and speed, a kicker wedge uses its own
+   `XWedge.lv` launch value, every lip rises at least 0.14 (about 0.9 m of air at the default gravity 0.011), and the
+   launch trims `spd` to 0.88 so the push becomes height. The drop-off pop is 0.06 + 0.3 x speed instead of 0.04 + 0.2.
+   The N64 ramp launch has the same floor and cap, and trims `spd` to 0.9. The quarter-pipe launch is unchanged: it was
+   tuned earlier and the owner has not reported it since.
+2. **A held X no longer sticks you on the vert coping.** `cope_catch` took the held keys, so holding X re-grabbed the
+   coping after every drop-in and every 40-frame lip stall: the board stalled again and again. It now takes a separate
+   key set and the air call passes `kd` (a fresh press); the lip launch still passes the held set, because rolling up to
+   the lip and holding X to grind is a deliberate move. The N64 lip launch also tests `kd` instead of `kh` for the same
+   reason.
+3. **The manual chain is wider.** DS: the window goes from 14 to 36 frames, the speed gate from 0.04 to 0.02, and the
+   second direction counts while it is still held, not only on its press edge, so a slow D-pad can make the move. N64:
+   the D-pad now also starts a manual (UP then DOWN, nose DOWN then UP) through two new key bits that only the D-pad sets
+   (`h.d_up`/`h.d_down`; the stick shares KEY_UP/KEY_DOWN and must not start one). C-down + up/down still works, and the
+   pause page names both.
+Sizes: DS `glorified_crew.nds` 564,604 B md5 `fe655808`; N64 `glorified_crew.z64` 2,101,248 B md5 `bd6ea941`. Both zips
+that carry each file were repacked, and every copy inside every zip was checked by md5.
+Checked: `make` exit 0 for both engines, no new warnings; `test_skate_thps` 32/32 against the real N64 `step()`,
+`test_skate_pro` 24/24, `test_skate_levels` 44/44 (its "template ROM is not older than its source" check passes after
+this rebuild), `test_skate_levels` also confirms the DS source still keeps the ramp and lip rules it guards.
+Not checked: played. No DS emulator and no N64 emulator here, so the feel of the ramp, the coping and the manual is
+unseen. To check on the handheld: a ramp should give a real air, X on the coping should travel and drop in, D-pad up then
+down should start a manual (down then up a nose manual) in both games.
+
 ## 2026-12-10 (later) — Freebuff — The owner played the 9 December ICW
 
 Owner: "we've gone back a step, john pork is missing from the triple t game cruisin the planet still isnt fixed".

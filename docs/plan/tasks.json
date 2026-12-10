@@ -1972,6 +1972,23 @@
       "owner": "freebuff",
       "updated": "2026-12-10",
       "notes": "Owner: 'we've gone back a step, john pork is missing from the triple t game cruisin the planet still isnt fixed'. The shipped ROM is correct: the compiled boss table gives kind 2 on stages 4, 8, 12 and 16 (mask 0x8888 on 1 << n), and a PC copy of gen_level prints stage 4 kind 2 hp 22 cage 1. The cars are drawn at 4.5 m with the camera 1.9 car lengths back. The 9 December packs in downloads/ still held ICW 1,863,044 B, md5 8613e64e, which has no JOHN PORK string and the old cars. Both 9 December packs now carry the 10 December ICW with a note in their README.txt, and downloads/README.md states the size to check. NOT PLAYED: no DS emulator here."
+    },
+    {
+      "id": "WP-7.66",
+      "phase": 7,
+      "title": "Skate: ramp launch goes up, the coping grind comes off, the D-pad makes a manual",
+      "start_from": [
+        "ds/engine/skate3d/source/skate3d.c",
+        "ds/engine/skate64/source/skate64.c"
+      ],
+      "deliverable": "a ramp throws the skater into the air for a trick instead of shoving him across the park, a vert coping grind can be left instead of sticking, and a manual or nose manual starts from D-pad UP then DOWN or DOWN then UP in both skate games",
+      "done_when": "the owner hits a ramp and gets a real air, grinds a vert coping and drops in, and makes a manual and a nose manual on the D-pad, in both Tony Soprano Pro Skater builds",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner after play: 'the boat ramp still pushes you forward towards the center of the map instead of going up in the air to do a trick', 'still easy to get stuck on the vert ramp grinding', 'still unable to do a manual or nose manual ... forward and backward ... or up and down on the directional pad'. skate3d.c: the ramp launch now uses 0.06 + lastrise*2.6 + spd*0.55, a kicker wedge's XWedge.lv when larger, a 0.14..0.30 clamp and spd*0.88, so the lip gives height; the drop-off pop is 0.06 + 0.3*spd; cope_catch takes a second key set and the air call passes kd, so a held X cannot re-catch after a drop-in or a 40-frame lip stall. The manual window is 36 frames, the speed gate 0.02, and the second direction counts while held. skate64.c/hal_n64.c: the same ramp floor and spd trim, the lip catch on kd, and a D-pad manual chain through KEY_DUP/KEY_DDOWN set only by the D-pad (the stick must not start one); C-down + up/down is kept and the pause page names both. DS ROM 564,604 B md5 fe655808, N64 ROM 2,101,248 B md5 bd6ea941; every zip that carries them repacked and md5-checked; make exit 0 for both; test_skate_thps 32/32, test_skate_pro 24/24, test_skate_levels 44/44. NOT PLAYED: no DS or N64 emulator here."
     }
   ]
 }

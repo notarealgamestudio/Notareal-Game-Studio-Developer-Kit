@@ -26,6 +26,7 @@ unsigned h_keys(void)
 {
     unsigned r = 0; joypad_poll(); joypad_buttons_t h = joypad_get_buttons_held(JOYPAD_PORT_1); joypad_inputs_t in = joypad_get_inputs(JOYPAD_PORT_1);
     if (h.d_up || in.stick_y > 25) r |= KEY_UP; if (h.d_down || in.stick_y < -25) r |= KEY_DOWN;
+    if (h.d_up) r |= KEY_DUP; if (h.d_down) r |= KEY_DDOWN;   /* the D-pad alone starts a manual (skate64.c) */
     if (h.d_left || h.c_left || in.stick_x < -25) r |= KEY_LEFT; if (h.d_right || h.c_right || in.stick_x > 25) r |= KEY_RIGHT;
     if (h.l || h.r) r |= KEY_R; if (h.a) r |= KEY_A; if (h.b) r |= KEY_B;   /* L or R: revert */
     if (h.z) r |= KEY_X; if (h.c_down) r |= KEY_L; if (h.c_up) r |= KEY_Y;   /* Z grind, C-down manual, C-up grab (matches the pause page) */

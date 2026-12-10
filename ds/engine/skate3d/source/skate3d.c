@@ -1603,9 +1603,9 @@ static int try_grind(u32 kh, int dirx)                    // snap to the nearest
 
 /* Ollie onto the coping and grind it. X catches the pipe from a little way off; with no X only the board touching
  * it, coming down, locks on. A vert air is left alone, so the ramp still throws you out and back. */
-static int cope_catch(u32 kh)
+static int cope_catch(u32 kh, u32 kx)               /* kx is the key set that counts as the wide catch: a held X must not re-stick the board */
 {
-    int wantx = (kh & KEY_X) != 0;
+    int wantx = (kx & KEY_X) != 0;
     for (int i = 0; i < NRAIL; i++) {
         const Rail *r = &RAILS[i];
         if (r->kind != 2) continue;
@@ -1813,15 +1813,18 @@ static int skate_game(void)
                 sy = gy; { int wi = xw_at(sx, sz); if (wi >= 0 && XW[wi].esc) sz += XW[wi].esc * 0.045f; }      /* escalators carry you */
                 if (!manual) yaw -= dirx * 3.2f; yawvis += (yaw - yawvis) * 0.5f;
                 int onramp = PK->qh > 0 && fabsf(sz) >= AZ - 4.2f && fabsf(sz) < AZ - 2.2f;     // the curved transition (the deck behind it is flat)
-                /* manual: tap UP then DOWN (nose manual: DOWN then UP); a second UP tap arms the boneless */
+                /* manual: tap UP then DOWN (nose manual: DOWN then UP); a second UP tap arms the boneless.
+                 * The owner could not make one on a slow D-pad, so the window is 36 frames (0.6 s) and the second
+                 * direction counts while it is still held, not only on the press. */
                 { int tap = (kd & KEY_UP) ? 1 : (kd & KEY_DOWN) ? -1 : 0; if (man_tap_t) man_tap_t--; if (up2_t) up2_t--;
                   if (tap) {
                       if (tap == 1 && man_tap == 1 && man_tap_t) up2_t = 18;                /* UP, UP: boneless */
-                      if (!manual && man_tap_t && man_tap == -tap && spd > 0.04f && !onramp) manual_start = tap > 0 ? -1 : 1; else manual_start = 0;
-                      man_tap = tap; man_tap_t = 14;
-                  } else manual_start = 0; }
+                      if (!manual && man_tap_t && man_tap == -tap && spd > 0.02f && !onramp) manual_start = tap > 0 ? -1 : 1;
+                      man_tap = tap; man_tap_t = 36;
+                  } else if (!manual && man_tap_t && diry && man_tap == -diry && spd > 0.02f && !onramp) manual_start = diry > 0 ? -1 : 1;
+                  else manual_start = 0; }
                 if (manual_start || manual) {                               /* a manual lasts until you ollie out or lose the balance */
-                    if (!manual && spd > 0.04f && !onramp && manual_start) { manual = manual_start; mbal = 0; mvel = 0; bank_t = 0; land_win = 0; man_btn = 0; man_btn_t = 0;
+                    if (!manual && spd > 0.02f && !onramp && manual_start) { manual = manual_start; mbal = 0; mvel = 0; bank_t = 0; land_win = 0; man_btn = 0; man_btn_t = 0;
                         add_trick(manual > 0 ? "MANUAL" : "NOSE MANUAL", 60); }
                     if (manual) {                                                          /* forgiving balance: weak drift, damped, a wide safe zone; up / down steer it back */
                         mvel += (rand() % 200 - 100) * 0.000006f + mbal * 0.0005f - diry * manual * 0.0011f + dirx * 0.0004f;
@@ -1877,8 +1880,15 @@ static int skate_game(void)
                          * forward in proportion to speed and slope, whichever way it is hit */
                         float ax_ = sinf(yaw / DEG), az_ = cosf(yaw / DEG), q0x, q0z;
                         float g1 = surf(sx + ax_ * spd, sz + az_ * spd, &q0x, &q0z), rise = g1 - gy;
-                        if (!onramp && spd > 0.07f && gy > 0.15f && rise < 0.002f && lastrise > 0.012f) {
-                            air = 1; air_t = 0; vy = 0.05f + lastrise * 2.0f + spd * 0.25f + ((kh & K_OLLIE) ? 0.03f : 0); spin = 0; crouch = 0; yawvis = yaw; board_reset();
+                        if (!onramp && spd > 0.06f && gy > 0.12f && rise < 0.002f && lastrise > 0.008f) {
+                            /* The lip gives height first. The old launch added only a little vy, so the run-up carried the board
+                             * low across the park towards the middle: the owner saw a ramp "push him forward". A wedge now uses
+                             * its own launch value (XWedge.lv), and every ramp lip rises at least 0.14 (about 0.9 m of air). */
+                            int wi = xw_at(sx, sz);
+                            air = 1; air_t = 0; vy = 0.06f + lastrise * 2.6f + spd * 0.55f + ((kh & K_OLLIE) ? 0.03f : 0);
+                            if (wi >= 0 && XW[wi].lv) { float lv = XW[wi].lv / 100.0f * (0.75f + 3.0f * spd); if (lv > vy) vy = lv; }
+                            if (vy < 0.14f) vy = 0.14f; if (vy > 0.3f) vy = 0.3f;
+                            spd *= 0.88f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
                             sfx_noise(2600, 60); add_trick("AIR", 25);
                         }
                         lastrise = rise > 0 ? (rise > 0.07f ? 0.07f : rise) : 0;
@@ -1886,7 +1896,7 @@ static int skate_game(void)
                     /* A drop-off launches the board forward and up. Never on the deck behind a quarter pipe: the dedicated
                      * drop-in below is the smooth way into the ramp, and this test used to fire first and throw the board
                      * out over the flat, which is the bounce out of the bottom of the ramp. */
-                    { float fx2 = sinf(yaw / DEG), fz2 = cosf(yaw / DEG), g2x, g2z; float ng = surf(sx + fx2 * spd * 2, sz + fz2 * spd * 2, &g2x, &g2z); if (!onramp && !(PK->qh > 0 && fabsf(sz) >= AZ - 2.2f) && spd > 0.07f && gy - ng > 0.14f && !air) { air = 1; air_t = 0; vy = 0.04f + spd * 0.2f; { int wi = xw_at(sx, sz); if (wi >= 0 && XW[wi].lv) vy = XW[wi].lv / 100.0f * (0.55f + 2.6f * spd); } spin = 0; yawvis = yaw; board_reset(); } }
+                    { float fx2 = sinf(yaw / DEG), fz2 = cosf(yaw / DEG), g2x, g2z; float ng = surf(sx + fx2 * spd * 2, sz + fz2 * spd * 2, &g2x, &g2z); if (!onramp && !(PK->qh > 0 && fabsf(sz) >= AZ - 2.2f) && spd > 0.07f && gy - ng > 0.14f && !air) { air = 1; air_t = 0; vy = 0.06f + spd * 0.3f; { int wi = xw_at(sx, sz); if (wi >= 0 && XW[wi].lv) vy = XW[wi].lv / 100.0f * (0.75f + 3.0f * spd); } if (vy > 0.3f) vy = 0.3f; spin = 0; yawvis = yaw; board_reset(); } }
                 }
             } else {
                 lastrise = 0;
@@ -1938,7 +1948,7 @@ static int skate_game(void)
                 if (special_on) special_on--;
                 if (still_t) still_t--;                                 /* let go of the coping after a drop-in, or holding X sticks you to it */
                 if (kd & KEY_X) try_grind(kh, dirx);
-                if (grind < 0 && !still_t) cope_catch(kh);
+                if (grind < 0 && !still_t) cope_catch(kh, kd);   /* only a fresh X press catches: holding it used to stall on the coping again and again, which is the "stuck" grind */
                 float gx, gz; float gy = surf(sx, sz, &gx, &gz);
                 { int g = in_gap(sx, sz); if (g) gap_in = g - 1; }
                 if (grind < 0 && sy <= gy && vy < 0) { sy = gy; land(); }
@@ -1991,7 +2001,7 @@ static int skate_game(void)
                          * is not lifted to the deck. */
                         vy = 0.050f + spd * 0.50f; if (vy > 0.19f) vy = 0.19f;
                         vz_air = sg * 0.0015f; spd *= 0.95f;   /* the wall is vertical at the lip: the board goes almost straight up */
-                        if (kh & KEY_X) cope_catch(kh);                              // hold X at the lip: grind the coping instead of flying off it
+                        if (kh & KEY_X) cope_catch(kh, kh);                          // hold X at the lip: grind the coping instead of flying off it
                     } else if (air && !vert && az >= AZ - 2.2f && sy < PK->qh - 0.2f) { nz = sg * (AZ - 2.25f); yaw = 180 - yaw; spin = -spin; spd *= 0.7f; }   // flew into the wall below the lip
                 }
                 sx = nx; sz = nz;

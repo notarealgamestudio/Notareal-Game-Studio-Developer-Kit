@@ -219,19 +219,11 @@ static void build_park(void)
     box(7.05f, 1.2f, -5.55f, 7.98f, 1.32f, -4.45f, 30, 40, 36); box(8.02f, 1.2f, -5.55f, 8.95f, 1.32f, -4.45f, 30, 40, 36);
     box(7.2f, 0.5f, -4.41f, 8.8f, 0.62f, -4.38f, 240, 200, 40);
     for (int i = 0; i < 4; i++) box(7.1f + (i & 1) * 1.6f, 0, -5.5f + (i >> 1) * 0.9f, 7.3f + (i & 1) * 1.6f, 0.14f, -5.3f + (i >> 1) * 0.9f, 20, 20, 24);
-    // plaza walls with painted murals
-    box(-18.3f, 0, -14, -18, 3, 14, 150, 150, 160); box(18, 0, -14, 18.3f, 3, 14, 150, 150, 160);
-    static const u8 MUR[6][3] = { { 230, 60, 120 }, { 40, 200, 220 }, { 250, 200, 40 }, { 120, 60, 200 }, { 60, 210, 90 }, { 240, 110, 40 } };
-    for (int i = 0; i < 9; i++) {
-        const u8 *m = MUR[i % 6], *n = MUR[(i + 2) % 6];
-        float z0 = -13 + i * 3.0f;
-        box(-17.99f, 0.3f, z0, -17.96f, 2.6f, z0 + 2.6f, m[0], m[1], m[2]);
-        box(-17.96f, 0.8f + (i % 3) * 0.4f, z0 + 0.4f, -17.93f, 1.6f + (i % 3) * 0.4f, z0 + 2.1f, n[0], n[1], n[2]);
-        box(17.96f, 0.3f, z0, 17.99f, 2.6f, z0 + 2.6f, n[0], n[1], n[2]);
-        box(17.93f, 1.0f, z0 + 0.3f, 17.96f, 1.9f - (i % 2) * 0.4f, z0 + 2.3f, m[0], m[1], m[2]);
-    }
-    box(-18, 3.2f, -16.6f, 18, 7, -16.3f, 70, 110, 190); box(-18, 6.2f, -16.3f, 18, 7, -16.1f, 240, 240, 240);
-    box(-6, 3.8f, -16.1f, 6, 5.8f, -16.0f, 230, 60, 120); box(-5.6f, 4.1f, -16.0f, 5.6f, 5.5f, -15.95f, 255, 240, 200);   // JH billboard
+    // No wall round the plaza: the grey side slabs, their painted murals and the blue wall behind the far deck are gone,
+    // so the park looks out at the skyline and the grass beyond it (the owner asked for the blue and grey walls out).
+    // The play area still ends at PARK_X; that is a rule, not a wall you can see.
+    box(-5.6f, 2.2f, -16.15f, -5.3f, 5.8f, -16.05f, 60, 60, 70); box(5.3f, 2.2f, -16.15f, 5.6f, 5.8f, -16.05f, 60, 60, 70);
+    box(-6, 2.6f, -16.1f, 6, 5.8f, -16.0f, 230, 60, 120); box(-5.6f, 2.9f, -16.0f, 5.6f, 5.5f, -15.95f, 255, 240, 200);   // JH billboard on two posts
     box(-18, 3.2f, 16.3f, 18, 6, 16.6f, 190, 150, 110);
     // lamp posts with glowing heads, planters with trees
     for (int i = 0; i < 4; i++) {

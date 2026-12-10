@@ -1,3 +1,20 @@
+## 2026-12-09 (late, 10) — Freebuff — ICW: the blue and grey walls come out of Jabroni Hawk
+Owner: you never took the blue and grey walls out of Jabroni Hawk like I asked.
+Checked first: no earlier commit ever removed them (`git log -S` on those colour values finds only the first import), so
+the job was still open.
+`ds/icw_source/house.c` (JABRONI HAWK GO SKATER PRO, the game on Joe's floor): the two grey side slabs (colour
+150,150,160) and their nine painted murals, plus the blue wall behind the far deck (70,110,190) and its white top strip.
+The JH billboard that hung on the blue wall stays, now on two steel posts over the deck. The park looks out at the
+skyline and the grass; the play area still ends at `PARK_X`, which is a rule and never was a visible wall. The tan wall
+at the near end (190,150,110) is not blue or grey, so it stays.
+Checked in DeSmuME with a test build that boots straight into the skate game (`make DEFINES=-DSKATE_TEST` on a copy of
+the ICW tree, main.c left alone in the repo): the same riding line with the walls in and out,
+shots/icw_jabroni_walls_before_after.png (top: murals and grey wall; bottom: open sky). Both the test build and the
+shipped ICW ROM build with BlocksDS (1,857,924 B, links clean) and boot in DeSmuME.
+Shipped: `ds/artifacts/icw_wrestling/icw_wrestling.nds`, `releases/NOTAREAL_ROMS.zip` (ROM and `house.c`), both
+2026-12-09 download zips.
+Not verified: the handheld, and the park inside the shipped ROM itself (a menu path to Joe's floor was not driven).
+
 ## 2026-12-09 (late, 9) — Freebuff — ICW: the women get a woman's figure
 Owner: the women in ICW look like male bodies too much; they need bigger feminine curves, bigger chests, smaller waists
 and wider hips.

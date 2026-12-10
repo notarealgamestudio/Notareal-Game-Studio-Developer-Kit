@@ -158,3 +158,20 @@ CREATE and shows the same body (`shots/icw_female_icw_game.png`). `test_wrestle_
 Built with BlocksDS: `nr_wrestling.nds` 1,478,524 bytes and `icw.nds` 1,858,948 bytes, links clean. Both booted in
 DeSmuME. Not checked: the handheld, the body at normal match camera distance, and frame rate (this machine reports
 emulator speed, not DS fps).
+
+## 11. Jabroni Hawk: the blue and grey walls are gone (2026-12-09)
+
+Owner: "you never took the blue and grey walls out of jabroni hawk like i asked".
+
+No earlier commit removed them, so this was still to do. In `house.c` the park had:
+* two grey side slabs (`150,150,160`) running from z -14 to 14, with nine painted murals on each side;
+* a blue wall behind the far deck (`70,110,190`) with a white strip along its top, and the JH billboard hung on it.
+
+All of those boxes are gone. The JH billboard still stands, now on two steel posts on the deck. The park is open to the
+skyline and the grass beyond it. The play area still ends at `PARK_X`; that is a rule in `park_bounds()` and was never
+a drawn wall. The tan wall at the near end (`190,150,110`) is kept, because it is not blue or grey.
+
+Checked with a test build that boots straight into the skate game (`make DEFINES=-DSKATE_TEST`, which compiles
+`skate_test()`; the repo's `main.c` is unchanged): the same riding line with and without the walls,
+`shots/icw_jabroni_walls_before_after.png`. The shipped ICW ROM was rebuilt (1,857,924 B) and boots in DeSmuME. Not
+checked: the handheld, and Joe's floor reached through the shipped ROM's own menus.

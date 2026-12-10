@@ -36,7 +36,8 @@
 // ---------------------------------------------------------------- poses
 static Pose P_LYINGFD, P_KICK, P_LARIAT, P_CARRY, P_SLAM, P_STAND, P_STANCE, P_WIND, P_PUNCH, P_HIT, P_LOCK, P_LIFT, P_FALL, P_LYING, P_SIT, P_KNEEL,
     P_COVER, P_TAUNT, P_STIFF, P_REFKNEEL, P_CLIMB, P_JABW, P_JAB, P_HOOKW, P_HOOK, P_KNEEW, P_KNEE, P_ROUNDW, P_ROUND, P_STOMP, P_STOMPU, P_ELBU, P_ELBD, P_DROPK, P_BLOCK, P_BOOTW, P_BOOT, P_SPEARW, P_SPEAR, P_LEGD,
-    P_SWINGW, P_SWING;   // No DQ weapon swing
+    P_SWINGW, P_SWING,   // No DQ weapon swing
+    P_APRON, P_STEP, P_ROPEA, P_ROPEB;   // ring entry: the apron, the steps, and the two halves of the step between the ropes
 
 static Pose mk(void) { Pose p; memset(&p, 0, sizeof p); return p; }
 #define PAIR(a, l, r) do { (a)[0] = (l); (a)[1] = (r); } while (0)
@@ -75,6 +76,18 @@ static void init_poses(void)
     P_REFKNEEL = P_KNEEL; P_REFKNEEL.torso = 42; P_REFKNEEL.head = 10; P_REFKNEEL.sh[1] = 160; P_REFKNEEL.el[1] = 10;
     P_CLIMB = P_STAND; PAIR(P_CLIMB.sh, 70, 70); PAIR(P_CLIMB.el, 50, 50); PAIR(P_CLIMB.hip, 60, 0); PAIR(P_CLIMB.kn, 70, 10);
     P_CLIMB.torso = 15;
+    // ring entry, the way a wrestler really does it: up the steel steps, stand on the apron, put one hand on the top
+    // rope, step the lead leg over the middle rope and duck the head and shoulders under the top rope.
+    P_STEP = P_CLIMB;                                    // climbing the steps: knees high, both hands out for balance
+    P_APRON = mk(); P_APRON.torso = 2; P_APRON.head = -6; P_APRON.py = -0.02f;
+    PAIR(P_APRON.sh, 152, 26); PAIR(P_APRON.roll, 12, 10); PAIR(P_APRON.el, 24, 14);
+    PAIR(P_APRON.hip, 6, -8); PAIR(P_APRON.kn, 8, 12);
+    P_ROPEA = mk(); P_ROPEA.torso = 52; P_ROPEA.head = 18; P_ROPEA.py = -0.12f;   // lead leg over, head going under
+    PAIR(P_ROPEA.sh, 156, 92); PAIR(P_ROPEA.roll, 14, 26); PAIR(P_ROPEA.el, 18, 44);
+    PAIR(P_ROPEA.hip, -10, 92); PAIR(P_ROPEA.hroll, 6, 12); PAIR(P_ROPEA.kn, 14, 22);
+    P_ROPEB = P_ROPEA; P_ROPEB.torso = 30; P_ROPEB.head = 10; P_ROPEB.py = -0.06f;  // body through, trailing leg coming over
+    PAIR(P_ROPEB.hip, 58, 26); PAIR(P_ROPEB.kn, 46, 22);
+    PAIR(P_ROPEB.sh, 120, 60); PAIR(P_ROPEB.el, 40, 60);
     P_KICK = P_STANCE; P_KICK.torso = -12; P_KICK.hip[1] = 100; P_KICK.kn[1] = 6; P_KICK.hip[0] = -6; P_KICK.kn[0] = 12;
     PAIR(P_KICK.sh, 35, 30); PAIR(P_KICK.roll, 45, 40); PAIR(P_KICK.el, 30, 30); P_KICK.pz = 0.1f;
     P_LARIAT = P_STANCE; P_LARIAT.torso = 16; P_LARIAT.sh[1] = 88; P_LARIAT.roll[1] = 70; P_LARIAT.el[1] = 0;
@@ -1405,24 +1418,46 @@ int match_run(u16 *subfb, int player, int opp)
 
         if (act >= 0) { buf = act; buf_t = 30; } else if (buf_t > 0 && --buf_t == 0) buf = -1;
 
-        // ---- entrances: down the ramp, up the steps, a pose to the crowd (created wrestler first, then Viper)
+        // ---- entrances: down the ramp, up the steel steps, across the apron, then between the ropes
         if (w[0].state == S_ENTER || w[1].state == S_ENTER) {
             enter_t++;
             int ei = (w[0].state == S_ENTER) ? 0 : 1;
             W *p = &w[ei], *other = &w[1 - ei];
             float goal = ei ? -1.6f : 1.4f;
+            const float foot = -4.90f;                // foot of the ring steps
+            const float deck = -(HALF + 0.42f);       // top step, level with the apron
+            const float apron = -(HALF + 0.10f);      // on the apron, just outside the ropes
             seq_tick();
             if (enter_t < 60) {                       // pose on the stage
                 pose_lerp(&p->pose, &p->pose, &P_TAUNT, 0.08f);
-            } else if (p->base < -0.01f && p->z < -3.6f) {  // walk the ramp
+            } else if (p->z < foot) {                 // walk the ramp
                 p->speed = 0.022f; p->z += p->speed; p->walk += 0.16f; p->yaw = 0;
                 Pose q = P_STAND; float s = sinf(p->walk);
                 q.hip[0] += 22 * s; q.hip[1] -= 22 * s; q.kn[0] += s < 0 ? -s * 30 : 3; q.kn[1] += s > 0 ? s * 30 : 3;
                 q.sh[0] -= 16 * s; q.sh[1] += 16 * s; q.torso = -4; q.head = -6;
                 pose_lerp(&p->pose, &p->pose, &q, 0.3f);
-            } else if (p->base < -0.01f) {            // climb through the ropes
-                p->base += 0.02f; p->z += 0.014f;
-                pose_lerp(&p->pose, &p->pose, &P_CLIMB, 0.2f);
+            } else if (p->z < deck) {                 // climb the steel steps up to the apron
+                p->speed = 0.016f; p->z += p->speed; p->walk += 0.20f; p->yaw = 0;
+                float k = (p->z - foot) / (deck - foot); if (k < 0) k = 0; if (k > 1) k = 1;
+                float st = k * 3.0f;                   // three treads: level on each one, a short lift between
+                int tr = (int)st; float fr = st - tr;
+                if (fr < 0.70f) fr = 0; else fr = (fr - 0.70f) / 0.30f;
+                p->base = -MAT_Y + MAT_Y * ((tr + fr) / 3.0f);   // the feet stand on the treads, never through them
+                Pose q = P_STEP; float s = sinf(p->walk);   // knees alternate on the treads
+                q.hip[0] = s < 0 ? 62 : 4; q.kn[0] = s < 0 ? 74 : 10;
+                q.hip[1] = s > 0 ? 62 : 4; q.kn[1] = s > 0 ? 74 : 10;
+                pose_lerp(&p->pose, &p->pose, &q, 0.3f);
+            } else if (p->z < apron) {                // stand on the apron and reach for the top rope
+                p->base = 0; p->speed = 0.014f; p->z += p->speed; p->walk += 0.14f; p->yaw = 0;
+                pose_lerp(&p->pose, &p->pose, &P_APRON, 0.2f);
+            } else if (p->z < -2.35f) {               // step between the middle and the top rope
+                p->base = 0; p->speed = 0.014f; p->z += p->speed; p->yaw = 0;
+                float k = (p->z - apron) / (-2.35f - apron); if (k < 0) k = 0; if (k > 1) k = 1;
+                Pose q;
+                if (k < 0.40f) pose_lerp(&q, &P_APRON, &P_ROPEA, k / 0.40f);
+                else if (k < 0.78f) pose_lerp(&q, &P_ROPEA, &P_ROPEB, (k - 0.40f) / 0.38f);
+                else pose_lerp(&q, &P_ROPEB, &P_STAND, (k - 0.78f) / 0.22f);
+                pose_lerp(&p->pose, &p->pose, &q, 0.25f);
             } else {
                 p->base = 0;
                 if (p->z < goal) { p->z += 0.02f; p->walk += 0.14f; }

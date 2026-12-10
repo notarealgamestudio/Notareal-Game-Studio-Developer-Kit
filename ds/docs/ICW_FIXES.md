@@ -404,3 +404,33 @@ arm moved, so a picked-up chair sat in the body and stayed there through the swi
 Checked: `make` in `rom` exit 0 (ARM7 built first), `icw_wrestling.nds` 1,868,164 B, md5 `7530c3ba`, NDS header intact
 (ARM9 at 16,384, entry `0x02000400`), and `strings` shows `A: SWING THE WEAPON`, `STEEL CHAIR` and `THE CHAIR BROKE!`.
 Not checked: played. No DS emulator runs here, so the new grip and the arm-up carry pose were not seen on a screen.
+
+## 17. The wrestlers step between the ropes instead of walking through them (2026-12-10)
+
+Owner: "the wrestlers need to step between the ropes not walk through them. Research how wrestlers get into a wrestling
+ring."
+
+How a wrestler gets into a ring (the research): the steel steps at the ring side take him up to the apron, the canvas
+strip outside the ropes. He stands on it, puts one hand on the top rope, steps the lead leg over the middle rope (waist
+high), ducks his head and shoulders under the top rope, and brings the other leg over. He never passes through a rope.
+The ropes on this ring sit 0.45, 0.87 and 1.29 m above the mat, which are the real proportions.
+
+Cause: the entrance in `match_run()` (`ds/icw_source/match.c`) was one line, `p->base += 0.02f; p->z += 0.014f;` with
+the climb pose, so the body rose and slid forward through the rope plane at +-2.95 m with no gap and no duck.
+
+`ds/icw_source/arena.c`:
+* `draw_apron_deck()` adds the canvas band outside the ropes (0.40 m wide, at mat height), so there is a surface to
+  stand on. The apron skirt now hangs from its edge (`HALF + 0.40f`, was `HALF + 0.05f`).
+* `draw_entrance_steps()` puts the steel steps on the entrance side: 0.40, 0.80 and 1.20 m treads from z -4.95 to
+  -3.42. The wrestlers walk up them, the way real wrestlers reach the apron.
+
+`ds/icw_source/match.c`:
+* The entrance now has five stages: the ramp, up the steps (the feet follow the treads, `base` from `-MAT_Y` to 0 across
+  1.48 m, so they never sink through them), the apron with the right hand on the top rope (`P_APRON`), the step between
+  the ropes, and the walk to the mark.
+* The step through the ropes (`P_ROPEA` to `P_ROPEB`) lifts the lead leg to 92 degrees so the foot clears the middle
+  rope, leans the chest 52 degrees and drops the pelvis 0.12 m so the head and shoulders pass under the top rope, then
+  brings the trailing leg over, and only then stands up (`P_STAND`). The rope plane is crossed once, in that pose.
+
+Checked: `make` in `rom` exit 0 (ARM7 built first), `icw_wrestling.nds` 1,869,188 B, md5 `edfb96ef`, NDS header intact.
+Not checked: played. No DS emulator runs here, so the entrance was not seen on a screen.

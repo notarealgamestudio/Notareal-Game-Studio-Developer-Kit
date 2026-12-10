@@ -1,4 +1,22 @@
-## 2026-12-10 (latest) — Freebuff — Bmac Goes to War: the walk and the aim
+## 2026-12-10 (latest) — Freebuff — ICW: the wrestlers step between the ropes
+
+Owner, playing ICW on the RG DS Plus: "the wrestlers need to step between the ropes not walk through them. Research how
+wrestlers get into a wrestling ring." Researched and wrote up in `ds/docs/ICW_FIXES.md` section 17: steps, apron, one
+hand on the top rope, lead leg over the middle rope, head and shoulders under the top rope.
+Files changed: `ds/icw_source/match.c` (the entrance, `P_APRON`, `P_STEP`, `P_ROPEA`, `P_ROPEB`), new mirror copy
+`ds/icw_source/arena.c` (apron deck and entrance steps), `ds/artifacts/icw_wrestling/icw_wrestling.nds`,
+`ds/docs/ICW_FIXES.md`, this log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `downloads/README.md`,
+`releases/NOTAREAL_ROMS.zip` and the three 2026-12-10 download zips.
+Done: the entrance used to rise and slide the body straight through the rope plane. It now walks up steel steps to a
+new apron deck, stands on it with one hand on the top rope, and passes between the middle and top rope in a ducking
+pose with the lead leg lifted over the middle rope and the trailing leg following.
+Not finished: not played. No DS emulator is installed here (the desmume module and libGL.so.1 are both missing), so the
+new entrance was not seen on a screen.
+Commands and results: `make` in `/tmp/icw/arm7` exit 0, then `make` in `/tmp/icw/rom` exit 0 (CC match.c, CC arena.c,
+LD icw.elf, NDSTOOL icw.nds); `icw_wrestling.nds` 1,869,188 B, md5 `edfb96ef`. NOT PLAYED.
+Next task: play a singles match on the handheld and watch the entrance walk up the steps and step between the ropes.
+
+## 2026-12-10 — Freebuff — Bmac Goes to War: the walk and the aim
 Owner, playing the cartridge on the RG DS Plus: "bmac goes to war has really weird handling ... hard to control the
 character and where you're shooting ... make movement more fluid like convenience store 64 or the wrestling and skating
 games".

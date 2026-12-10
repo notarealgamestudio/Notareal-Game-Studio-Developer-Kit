@@ -1706,6 +1706,24 @@
       "owner": "",
       "updated": "2026-12-08",
       "notes": "Owner request 14:23: after everything planned is done, give Joy the most advanced tools for recursive self-improvement. Joy must not be hampered (no forced approval prompts)."
+    },
+    {
+      "id": "WP-7.51",
+      "phase": 7,
+      "title": "ICW: the wrestlers walk up the ring steps and step between the ropes",
+      "start_from": [
+        "ds/icw_source/match.c",
+        "ds/icw_source/arena.c",
+        "ds/artifacts/icw_wrestling/icw_wrestling.nds"
+      ],
+      "deliverable": "an entrance that goes up the steps, across the apron and between the middle and top rope, never through a rope",
+      "done_when": "the owner watches the entrance on the RG DS Plus and sees the wrestler step between the ropes",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner play report: the wrestlers walked through the ropes. Research: steel steps, apron, one hand on the top rope, lead leg over the middle rope, head under the top rope. The old entrance was p->base += 0.02f; p->z += 0.014f; with the climb pose, straight through the rope plane at +-2.95 m. arena.c now draws the apron deck (0.40 m, mat height) and steel steps on the entrance side (0.40, 0.80, 1.20 m treads); the apron skirt hangs from the deck edge (HALF + 0.40f). match.c has five entrance stages and the poses P_APRON, P_STEP, P_ROPEA, P_ROPEB; the lead leg lifts 92 degrees over the middle rope, the chest leans 52 degrees and the pelvis drops 0.12 m so the head clears the 1.29 m top rope. ROM 1,869,188 B, md5 edfb96ef, header intact; shipped in releases/NOTAREAL_ROMS.zip and the three 2026-12-10 download zips with match.c and arena.c as the source. NOT PLAYED: no DS emulator here."
     }
   ]
 }

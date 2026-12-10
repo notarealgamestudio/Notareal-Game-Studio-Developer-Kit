@@ -1,3 +1,11 @@
+# The ROMs we worked on (10 December 2026)
+`Notareal_ROMs_worked_on_2026-12-10.zip` (1.0 MB) holds the three DS ROMs changed in this work, sorted for the handheld's `roms/NDS` folder:
+- `Tony Soprano Pro Skater - Glorified Crew.nds` 559,484 B `ccb3cf1d` — the vert ramps now rise by your own speed (0.49 m of air over the coping on a plain run-up, 1.91 m at speed), nothing turns you at the top, and the board turns round on the landing
+- `Somari Maker.nds` 521,596 B `e9612a70` — the wide loop, the Sonic tunnels, Dr. Gatorman
+- `ICW Indie Promotion.nds` 1,864,068 B `e4befb43` — Jabroni Hawk with the same day's vert ramp fix
+`README.txt` inside says where each file goes and what was checked. The Tony ROM was measured in a DS emulator and booted to its title card; Somari and ICW were built and checked earlier the same day. None was played on the handheld.
+For the rest of the library use `Notareal_ROMs_all_2026-12-10.zip` below.
+
 # All ROMs (10 December 2026) — the whole set
 `Notareal_ROMs_all_2026-12-10.zip` (7.3 MB) holds every ROM, sorted into the handheld's folders, with `README.txt` saying which core opens which file:
 - `roms/NDS` (7): ICW Indie Promotion, Tony Soprano Pro Skater - Glorified Crew (both with today's vert ramp fix), Somari Maker, Cosmos Keeper, Friendship Bracelets, Hollow Chorus, Moonlight Holler

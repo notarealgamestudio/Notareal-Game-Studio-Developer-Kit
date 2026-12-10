@@ -1,3 +1,27 @@
+## 2026-12-09 (late, 11) — Freebuff — ICW: Last Dream becomes LAST DAYDREAM, a top-down RPG
+Owner: Last Dream was supposed to be Last Daydream, and it got cut down to a simple RPG battle mode; it was supposed to
+be a 2D top-down RPG with battles in the game.
+`ds/icw_source/arcade.c`: the Holo Hits cabinet is renamed LAST DAYDREAM and is now a game, not one fight:
+- a 33 x 33 forest map (trees, grass, walking lanes cut every four tiles, a start clearing and a shrine clearing at the
+  far corner) drawn from above with flat quads on the top screen, the camera over the hero in both directions;
+- D-pad walks the hero (arrows, sliding along trees), and a fight starts by itself after a while on grass; the lanes are
+  safe, so a player can pick the route;
+- the old turn battle is kept whole (FIGHT / STARFIRE 5MP / HEAL 4MP / DEFEND, slime, bats, golem, mirror knight, wyrm,
+  dream eater) but is now drawn on the same field instead of the crystal-diorama;
+- three wins open the shrine, walking into it ends the run with a wake-up screen and a score of 1500 + HP x 20; a loss
+  ends the run as before; the bottom screen shows HP/MP, nightmares beaten, the shrine state and the message line.
+Checked in DeSmuME with a debug build that boots straight into cabinet 3 (`arcade_free(sub, 3, 1)` in a copy of the ICW
+tree; the repo's `main.c` is untouched): the map draws with the hero and the shrine (shots/icw_last_daydream_map.png),
+an encounter starts a battle and a win returns to the map with the score (shots/icw_last_daydream_battle.png), and the
+wake-up screen was seen with a build forced to that state. First look showed a stretched map at the far corner: the
+tiles were drawn at absolute world coordinates, and past about four metres the DS vertex format lost precision. The
+map is now drawn around the hero, which fixed it.
+The shipped ICW ROM is rebuilt (1,860,996 B, links clean) and boots to its menu in DeSmuME. Shipped in
+`ds/artifacts/icw_wrestling/icw_wrestling.nds`, `releases/NOTAREAL_ROMS.zip` (ROM and `arcade.c`), both 2026-12-09
+download zips.
+Not verified: the handheld, Joe's floor and the arcade room reached through the shipped ROM's own menus (the cabinet was
+entered by the test build), and a full three-win run into the shrine was not played end to end.
+
 ## 2026-12-09 (late, 10) — Freebuff — ICW: the blue and grey walls come out of Jabroni Hawk
 Owner: you never took the blue and grey walls out of Jabroni Hawk like I asked.
 Checked first: no earlier commit ever removed them (`git log -S` on those colour values finds only the first import), so

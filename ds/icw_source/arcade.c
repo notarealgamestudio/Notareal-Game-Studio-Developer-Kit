@@ -415,20 +415,94 @@ static void pill_hud(void)
     printf("  ROUND %d ", pl_level + 1);
 }
 
-// ================================================================ Last Dream (turn-based battles)
+// ================================================================ Last Daydream (2D top-down RPG with turn battles)
+// The cabinet's real game: a forest you walk from above, nightmare battles that start when one finds you, and a shrine
+// that wakes you up once three nightmares are beaten. The turn rules are the ones this cabinet always had.
+#define LDM_W 33
+#define LDM_H 33
+enum { LDM_GRASS, LDM_TREE, LDM_PATH, LDM_SHRINE };
+static unsigned char ld_map[LDM_W][LDM_H];
 static const char *LD_MON[6] = { "SLIME KING", "BAT SWARM", "STONE GOLEM", "MIRROR KNIGHT", "STORM WYRM", "DREAM EATER" };
-static const char *LD_CMD[4] = { "FIGHT", "MAGIC  5MP", "HEAL   4MP", "DEFEND" };
+static const char *LD_CMD[4] = { "FIGHT", "STARFIRE 5MP", "HEAL    4MP", "DEFEND" };
 static int ld_hp, ld_mp, ld_mhp, ld_n, ld_sel, ld_state, ld_t, ld_score, ld_def, ld_act;
 static char ld_msg[32];
+static float ld_px, ld_py;                 // where the hero stands on the map
+static int ld_mode, ld_face, ld_walk_t, ld_next, ld_fights, ld_over_t, ld_hurt_t;
 
-static void ld_monster(void) { ld_mhp = 30 + ld_n * 14; ld_state = 0; strcpy(ld_msg, "A foe appears!"); }
-static void dream_init(void) { ld_hp = 60; ld_mp = 20; ld_n = 0; ld_score = 0; ld_sel = 0; ld_def = 0; ld_monster(); }
-static void dream_cont(void) { ld_hp = 60; ld_mp = 20; ld_state = 0; }
+enum { LDM_MAP, LDM_BATTLE, LDM_WAKE };
+
+// The map camera sits over the hero in both directions, so the forest fills the screen around them.
+static void ld_cam(float x, float y, float dist)
+{
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    gluLookAt(x * SC, y * SC, dist * SC, x * SC, y * SC, 0, 0, 1, 0);
+}
+
+static int ld_open(float x, float y)
+{
+    int tx = (int)floorf(x), ty = (int)floorf(y);
+    if (tx < 1 || ty < 1 || tx >= LDM_W - 1 || ty >= LDM_H - 1) return 0;
+    return ld_map[tx][ty] != LDM_TREE;
+}
+
+// A forest cut into blocks by walking lanes: about eleven tiles of cover between paths, so a walk always has a way
+// through, and the shrine clearing sits at the far corner.
+static void ld_gen(void)
+{
+    srand(4242);
+    for (int x = 0; x < LDM_W; x++)
+        for (int y = 0; y < LDM_H; y++) {
+            int border = x == 0 || y == 0 || x == LDM_W - 1 || y == LDM_H - 1;
+            ld_map[x][y] = (border || (rand() % 100) < 34) ? LDM_TREE : LDM_GRASS;
+        }
+    for (int i = 4; i < LDM_W - 1; i += 4) {
+        for (int x = 1; x < LDM_W - 1; x++) ld_map[x][i] = LDM_PATH;
+        for (int y = 1; y < LDM_H - 1; y++) ld_map[i][y] = LDM_PATH;
+    }
+    for (int x = 1; x <= 5; x++) for (int y = 1; y <= 5; y++) if (ld_map[x][y] == LDM_TREE) ld_map[x][y] = LDM_GRASS;
+    for (int x = 25; x <= 31; x++) for (int y = 25; y <= 31; y++) if (ld_map[x][y] == LDM_TREE) ld_map[x][y] = LDM_GRASS;
+    ld_map[28][28] = LDM_SHRINE;
+    ld_px = 3.5f; ld_py = 3.5f; ld_face = 1;
+}
+
+static void ld_monster(void) { ld_mhp = 30 + ld_n * 14; ld_state = 0; ld_sel = 0; ld_def = 0; strcpy(ld_msg, "A nightmare blocks the way!"); }
+static void ld_fight(void) { ld_mode = LDM_BATTLE; ld_hurt_t = 0; ld_monster(); sfx(SFX_UI); }
+
+static void dream_init(void)
+{
+    ld_hp = 60; ld_mp = 20; ld_n = 0; ld_score = 0; ld_fights = 0; ld_walk_t = 0; ld_next = 130; ld_over_t = 0;
+    ld_mode = LDM_MAP; ld_msg[0] = 0;
+    ld_gen();
+}
+static void dream_cont(void) { ld_hp = 60; ld_mp = 20; ld_mode = LDM_MAP; ld_hurt_t = 0; }
 static int dream_score(void) { return ld_score; }
 
 static int dream_tick(u32 kd, u32 kh)
 {
-    (void)kh;
+    (void)kd;
+    if (ld_mode == LDM_MAP) {
+        float sp = 0.055f, dx = 0, dy = 0;
+        if (kh & KEY_LEFT) { dx = -sp; ld_face = 0; }
+        if (kh & KEY_RIGHT) { dx = sp; ld_face = 1; }
+        if (kh & KEY_UP) { dy = sp; ld_face = 2; }
+        if (kh & KEY_DOWN) { dy = -sp; ld_face = 3; }
+        if (dx || dy) {
+            if (ld_open(ld_px + dx, ld_py)) ld_px += dx;
+            if (ld_open(ld_px, ld_py + dy)) ld_py += dy;
+            int tx = (int)ld_px, ty = (int)ld_py;
+            if (ld_map[tx][ty] == LDM_SHRINE) {
+                if (ld_fights >= 3) { ld_mode = LDM_WAKE; ld_over_t = 0; ld_score += 1500 + ld_hp * 20; return 1; }
+                strcpy(ld_msg, "The shrine is sealed. Three nightmares.");
+            } else if (ld_map[tx][ty] != LDM_PATH) {
+                if (++ld_walk_t > ld_next) { ld_walk_t = 0; ld_next = 130 + rand() % 130; ld_fight(); }
+            }
+        }
+        return 1;
+    }
+    if (ld_mode == LDM_WAKE) {
+        ld_over_t++;
+        return ld_over_t < 260;                   // the run ends on its own score, back at the cabinet
+    }
     if (ld_state == 0) {
         if (kd & KEY_UP) ld_sel = (ld_sel + 3) % 4;
         if (kd & KEY_DOWN) ld_sel = (ld_sel + 1) % 4;
@@ -443,64 +517,176 @@ static int dream_tick(u32 kd, u32 kh)
             if (ld_act == 1) { d = 18 + rand() % 8 + ld_n; ld_mhp -= d; ld_mp -= 5; sprintf(ld_msg, "Starfire! %d!", d); }
             if (ld_act == 2) { ld_hp += 25; if (ld_hp > 60) ld_hp = 60; ld_mp -= 4; strcpy(ld_msg, "You feel better."); }
             if (ld_act == 3) { ld_def = 1; strcpy(ld_msg, "You brace yourself."); }
+            sfx(ld_act == 2 ? SFX_OK : SFX_HIT);
         }
         if (ld_t <= 0) {
-            if (ld_mhp <= 0) { ld_state = 3; ld_t = 70; ld_score += 100 * (ld_n + 1); ld_mp += 4; ld_hp += 10; if (ld_hp > 60) ld_hp = 60; if (ld_mp > 20) ld_mp = 20; strcpy(ld_msg, "Victory!"); }
-            else { ld_state = 2; ld_t = 40; }
+            if (ld_mhp <= 0) {
+                ld_state = 3; ld_t = 80; ld_score += 100 * (ld_n + 1); ld_fights++;
+                if (ld_n < 8) ld_n++;
+                ld_mp += 4; if (ld_mp > 20) ld_mp = 20;
+                ld_hp += 10; if (ld_hp > 60) ld_hp = 60;
+                strcpy(ld_msg, ld_fights >= 3 ? "Victory! The shrine is open." : "Victory!");
+            } else { ld_state = 2; ld_t = 40; }
         }
     } else if (ld_state == 2) {
         if (--ld_t == 20) {
             int d = 5 + ld_n * 2 + rand() % 5;
             if (ld_def) d /= 2;
-            ld_hp -= d; sprintf(ld_msg, "%s hits for %d!", ld_n % 6 < 3 ? "It" : "The foe", d);
+            ld_hp -= d; ld_hurt_t = 20; sprintf(ld_msg, "It hits for %d!", d);
+            sfx(SFX_HIT);
         }
         if (ld_t <= 0) { if (ld_hp <= 0) { ld_hp = 0; return 0; } ld_state = 0; }
-    } else if (--ld_t <= 0) { ld_n++; ld_monster(); }
+    } else if (--ld_t <= 0) { ld_mode = LDM_MAP; }
     return 1;
+}
+
+// ---- the map, from above: grass tiles, tree cover, the lane you walk and the shrine at the far end
+static void ld_map_draw(void)
+{
+    // Drawn around the hero: every vertex stays near zero, which the DS vertex format wants, and the map scrolls past.
+    ld_cam(0, 0, 12.0f);
+    begin2d();
+    Q(-7.2f, -5.4f, 7.2f, 5.4f, 0, 8, 22, 14);
+    for (int y = (int)ld_py - 6; y <= (int)ld_py + 6; y++)
+        for (int x = (int)ld_px - 8; x <= (int)ld_px + 8; x++) {
+            if (x < 0 || y < 0 || x >= LDM_W || y >= LDM_H) continue;
+            float fx = x - ld_px, fy = y - ld_py;
+            int t = ld_map[x][y];
+            if (t == LDM_TREE) {
+                Q(fx, fy, fx + 1, fy + 1, 0.02f, 14, 40, 20);
+                Q(fx + 0.1f, fy + 0.1f, fx + 0.9f, fy + 0.9f, 0.06f, 26, 86, 42);
+                Q(fx + 0.3f, fy + 0.3f, fx + 0.7f, fy + 0.7f, 0.07f, 44, 124, 58);
+                Q(fx + 0.42f, fy - 0.02f, fx + 0.58f, fy + 0.2f, 0.05f, 72, 50, 30);
+            } else if (t == LDM_PATH) {
+                Q(fx, fy, fx + 1, fy + 1, 0.01f, 96, 78, 52);
+                Q(fx + 0.07f, fy + 0.07f, fx + 0.93f, fy + 0.93f, 0.015f, 110, 92, 62);
+            } else if (t == LDM_SHRINE) {
+                Q(fx, fy, fx + 1, fy + 1, 0.01f, 96, 78, 52);
+                int open = ld_fights >= 3;
+                Q(fx + 0.06f, fy + 0.06f, fx + 0.94f, fy + 0.94f, 0.03f, open ? 210 : 70, open ? 190 : 70, open ? 120 : 100);
+                Q(fx + 0.28f, fy + 0.28f, fx + 0.72f, fy + 0.72f, 0.05f, open ? 255 : 120, open ? 240 : 120, open ? 180 : 150);
+                if (open && (frame & 16)) Q(fx + 0.16f, fy + 0.16f, fx + 0.84f, fy + 0.84f, 0.06f, 255, 250, 210);
+            } else {
+                int alt = (x + y) & 1;
+                Q(fx, fy, fx + 1, fy + 1, 0, alt ? 30 : 34, alt ? 74 : 82, alt ? 40 : 46);
+            }
+        }
+    float px = 0, py = 0, bob = sinf(frame * 0.2f) * 0.02f;
+    Q(px - 0.32f, py + 0.05f + bob, px + 0.32f, py + 0.75f + bob, 0.2f, 48, 96, 220);
+    Q(px - 0.32f + ld_face * 0.4f, py + 0.45f + bob, px - 0.32f + ld_face * 0.4f + 0.1f, py + 0.6f + bob, 0.21f, 236, 210, 180);
+    Q(px - 0.22f, py + 0.75f + bob, px + 0.22f, py + 1.15f + bob, 0.21f, 236, 200, 170);
+    Q(px - 0.26f, py + 1.1f + bob, px + 0.26f, py + 1.28f + bob, 0.22f, 170, 60, 60);
+    glEnd();
+    glFlush(0);
+}
+
+// ---- the battle, drawn on the same overhead field: hero left, nightmare right
+static void ld_battle_draw(void)
+{
+    cam2d(0, 12.0f);
+    begin2d();
+    Q(-10.0f, -5.4f, 10.0f, 5.4f, 0, 12, 8, 28);
+    Q(-10.0f, -5.4f, 10.0f, -1.1f, 0.01f, 26, 22, 46);
+    for (int i = 0; i < 10; i++) Q(-8.6f + i * 1.9f, -1.2f, -8.2f + i * 1.9f, -1.1f, 0.02f, 64, 56, 96);
+    float hx = -3.4f, hy = -0.7f;
+    if (ld_state == 1 && ld_act < 2) hx += sinf((40 - ld_t) / 40.0f * 3.14f) * 1.8f;
+    int hf = ld_hurt_t > 0 && (frame & 2);
+    if (ld_hurt_t > 0) ld_hurt_t--;
+    Q(hx - 0.45f, hy, hx + 0.45f, hy + 1.2f, 0.1f, hf ? 255 : 50, hf ? 255 : 90, hf ? 255 : 200);   // tunic
+    Q(hx - 0.3f, hy + 1.2f, hx + 0.3f, hy + 1.8f, 0.11f, 236, 200, 170);                              // face
+    Q(hx - 0.34f, hy + 1.7f, hx + 0.34f, hy + 1.94f, 0.12f, 150, 100, 40);                             // cap
+    Q(hx + 0.5f, hy + 0.55f, hx + 1.55f, hy + 0.72f, 0.12f, 220, 224, 240);                           // sword
+    if (ld_def) Q(hx - 0.95f, hy + 0.15f, hx - 0.55f, hy + 1.1f, 0.13f, 255, 230, 80);                // shield up
+    if (ld_state != 3 || (frame & 4)) {
+        int k = ld_n % 6;
+        float mx = 3.2f, bob = sinf(frame * 0.09f) * 0.08f;
+        if (ld_state == 2) mx -= sinf((40 - ld_t) / 40.0f * 3.14f) * 2.0f;
+        int mf = ld_state == 1 && ld_t < 20 && ld_act < 2 && (frame & 2);
+        static const u8 MC[6][3] = { { 70, 220, 110 }, { 110, 70, 160 }, { 150, 150, 160 }, { 200, 210, 240 }, { 60, 130, 230 }, { 180, 40, 90 } };
+        int r = mf ? 255 : MC[k][0], g = mf ? 255 : MC[k][1], b = mf ? 255 : MC[k][2];
+        float base = -1.0f;
+        Q(mx - 1.0f, base, mx + 1.0f, base + 0.18f, 0.04f, 16, 12, 30);                               // shadow
+        if (k == 0) {                                                     // slime king: a squat blob with a crown
+            Q(mx - 1.0f, base + 0.1f, mx + 1.0f, base + 1.5f + bob, 0.08f, r, g, b);
+            Q(mx - 0.55f, base + 1.5f + bob, mx + 0.55f, base + 1.95f + bob, 0.09f, 250, 210, 60);
+        } else if (k == 1) {                                              // bat swarm
+            for (int i = 0; i < 4; i++) {
+                float bx = mx + sinf(frame * 0.12f + i * 1.6f) * 1.1f, by = base + 1.3f + cosf(frame * 0.15f + i) * 0.6f;
+                Q(bx - 0.55f, by, bx + 0.55f, by + 0.1f, 0.09f, r, g, b);
+                Q(bx - 0.16f, by - 0.12f, bx + 0.16f, by + 0.26f, 0.1f, r / 2, g / 2, b / 2);
+            }
+        } else if (k == 2) {                                              // stone golem
+            Q(mx - 0.85f, base + 0.1f, mx + 0.85f, base + 2.0f + bob, 0.08f, r, g, b);
+            Q(mx - 0.5f, base + 2.0f + bob, mx + 0.5f, base + 2.7f + bob, 0.09f, r - 20, g - 20, b - 20);
+            Q(mx - 1.5f, base + 0.9f, mx - 0.85f, base + 1.8f, 0.09f, r, g, b);
+            Q(mx + 0.85f, base + 0.9f, mx + 1.5f, base + 1.8f, 0.09f, r, g, b);
+        } else if (k == 3) {                                              // mirror knight
+            Q(mx - 0.4f, base + 0.1f, mx + 0.4f, base + 1.7f + bob, 0.08f, r, g, b);
+            Q(mx - 0.28f, base + 1.7f + bob, mx + 0.28f, base + 2.3f + bob, 0.09f, r, g, b);
+            Q(mx - 1.45f, base + 1.0f, mx - 0.45f, base + 1.15f, 0.09f, 255, 255, 255);
+        } else if (k == 4) {                                              // storm wyrm
+            for (int i = 0; i < 6; i++) {
+                float bx = mx + i * 0.34f - 0.9f, by = base + 1.0f + sinf(frame * 0.12f + i * 0.8f) * 0.5f + bob;
+                Q(bx - 0.3f, by, bx + 0.3f, by + 0.5f, 0.08f + i * 0.003f, r, g - i * 10, b);
+            }
+        } else {                                                          // dream eater
+            Q(mx - 1.05f, base + 0.4f + bob, mx + 1.05f, base + 2.4f + bob, 0.08f, r, g, b);
+            Q(mx - 0.75f, base + 0.8f + bob, mx + 0.75f, base + 1.15f + bob, 0.09f, 20, 0, 10);
+            Q(mx - 0.55f, base + 1.7f + bob, mx - 0.25f, base + 2.0f + bob, 0.1f, 255, 240, 80);
+            Q(mx + 0.25f, base + 1.7f + bob, mx + 0.55f, base + 2.0f + bob, 0.1f, 255, 240, 80);
+        }
+    }
+    glEnd();
+    glFlush(0);
+}
+
+// ---- the wake-up: daylight, the field, the hero standing
+static void ld_wake_draw(void)
+{
+    cam2d(0, 12.0f);
+    begin2d();
+    Q(-7.2f, -5.4f, 7.2f, 5.4f, 0, 150, 198, 240);
+    Q(-7.2f, -5.4f, 7.2f, -0.8f, 0.01f, 108, 178, 96);
+    Q(-2.4f, -0.8f, 2.4f, 0.6f, 0.02f, 78, 148, 72);
+    float s = sinf(frame * 0.05f) * 0.1f;
+    Q(-0.45f, -0.6f, 0.45f, 0.6f + s, 0.1f, 48, 96, 220);
+    Q(-0.3f, 0.6f + s, 0.3f, 1.2f + s, 0.11f, 236, 200, 170);
+    Q(-0.34f, 1.1f + s, 0.34f, 1.34f + s, 0.12f, 150, 100, 40);
+    Q(-1.8f, 2.2f, -1.4f, 2.6f, 0.05f, 255, 248, 210);                    // the sun
+    Q(-1.4f, 2.6f, -0.4f, 2.9f, 0.05f, 255, 244, 170);
+    glEnd();
+    glFlush(0);
 }
 
 static void dream_draw(int attract)
 {
-    glClearColor(4, 2, 10, 31);
-    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
-    gluLookAt(0, 3.0f * SC, 9.0f * SC, 0, 1.6f * SC, 0, 0, 1, 0);
-    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glBindTexture(0, 0);
-    box(-9, -0.1f, -5, 9, 0, 5, 40, 30, 80);
-    for (int i = 0; i < 6; i++) box(-8 + i * 3.2f, 0, -5, -7.4f + i * 3.2f, 3.5f + (i & 1), -4.6f, 60, 44, 110);    // crystal pillars
-    float hx = -3, mx = 3;
-    if (ld_state == 1 && ld_act < 2) hx += sinf((40 - ld_t) / 40.0f * 3.14f) * 2.5f;
-    if (ld_state == 2) mx -= sinf((40 - ld_t) / 40.0f * 3.14f) * 2.5f;
-    int hf = ld_state == 2 && ld_t < 20 && (frame & 2), mf = ld_state == 1 && ld_t < 20 && ld_act < 2 && (frame & 2);
-    if (!attract) {                                               // the hero: blue tunic, sword, shield
-        box(hx - 0.3f, 0, -0.2f, hx - 0.05f, 0.8f, 0.2f, 60, 50, 40); box(hx + 0.05f, 0, -0.2f, hx + 0.3f, 0.8f, 0.2f, 60, 50, 40);
-        box(hx - 0.4f, 0.8f, -0.25f, hx + 0.4f, 1.6f, 0.25f, hf ? 255 : 50, hf ? 255 : 90, hf ? 255 : 200);
-        box(hx - 0.25f, 1.6f, -0.22f, hx + 0.25f, 2.1f, 0.22f, 236, 200, 170);
-        box(hx - 0.28f, 1.95f, -0.25f, hx + 0.28f, 2.2f, 0.25f, 150, 100, 40);
-        box(hx + 0.45f, 1.0f, 0, hx + 1.5f, 1.12f, 0.08f, 220, 224, 240);
-        box(hx - 0.6f, 0.8f, 0.25f, hx - 0.1f, 1.5f, 0.35f, ld_def ? 255 : 170, ld_def ? 230 : 60, 60);
-    }
-    if (ld_state != 3 || (frame & 4)) {
-        int k = attract ? (frame / 240) % 6 : ld_n % 6;
-        float s = 1.0f + 0.12f * (attract ? 0 : ld_n / 6), bob = sinf(frame * 0.08f) * 0.15f;
-        static const u8 MC[6][3] = { { 70, 220, 110 }, { 110, 70, 160 }, { 150, 150, 160 }, { 200, 210, 240 }, { 60, 130, 230 }, { 180, 40, 90 } };
-        int r = mf ? 255 : MC[k][0], g = mf ? 255 : MC[k][1], b = mf ? 255 : MC[k][2];
-        if (k == 0) { box(mx - 1.2f * s, 0, -0.8f, mx + 1.2f * s, 1.2f * s + bob, 0.8f, r, g, b); box(mx - 0.5f, 1.2f * s + bob, -0.3f, mx + 0.5f, 1.5f * s + bob, 0.3f, 250, 210, 60); }
-        else if (k == 1) for (int i = 0; i < 4; i++) { float bx = mx + sinf(frame * 0.1f + i * 1.6f) * 1.2f, by = 1.5f + cosf(frame * 0.13f + i) * 0.7f; box(bx - 0.6f, by, -0.1f, bx + 0.6f, by + 0.15f, 0.1f, r, g, b); box(bx - 0.15f, by - 0.1f, -0.15f, bx + 0.15f, by + 0.3f, 0.15f, r / 2, g / 2, b / 2); }
-        else if (k == 2) { box(mx - 1.0f * s, 0, -0.7f, mx + 1.0f * s, 2.2f * s, 0.7f, r, g, b); box(mx - 0.6f, 2.2f * s, -0.5f, mx + 0.6f, 3.0f * s, 0.5f, r - 20, g - 20, b - 20); box(mx - 1.7f * s, 1.0f, -0.4f, mx - 1.0f * s, 2.0f, 0.4f, r, g, b); box(mx + 1.0f * s, 1.0f, -0.4f, mx + 1.7f * s, 2.0f, 0.4f, r, g, b); }
-        else if (k == 3) { box(mx - 0.45f, 0, -0.3f, mx + 0.45f, 1.7f * s, 0.3f, r, g, b); box(mx - 0.3f, 1.7f * s, -0.25f, mx + 0.3f, 2.3f * s, 0.25f, r, g, b); box(mx - 1.6f, 1.0f, 0, mx - 0.5f, 1.12f, 0.08f, 255, 255, 255); }
-        else if (k == 4) for (int i = 0; i < 6; i++) { float bx = mx + i * 0.5f - 1.2f, by = 1.2f + sinf(frame * 0.1f + i * 0.8f) * 0.6f + bob; box(bx - 0.35f, by, -0.35f, bx + 0.35f, by + 0.6f, 0.35f, r, g - i * 10, b); }
-        else { box(mx - 1.3f * s, 0.6f + bob, -0.9f, mx + 1.3f * s, 2.6f * s + bob, 0.9f, r, g, b); box(mx - 0.9f, 1.0f + bob, 0.9f, mx + 0.9f, 1.4f + bob, 1.0f, 20, 0, 10); box(mx - 0.7f, 1.9f + bob, 0.9f, mx - 0.3f, 2.2f + bob, 1.0f, 255, 240, 80); box(mx + 0.3f, 1.9f + bob, 0.9f, mx + 0.7f, 2.2f + bob, 1.0f, 255, 240, 80); }
-    }
-    glFlush(0);
-}
-static void dream_hud(void)
-{
-    printf("\x1b[1;1HHP %2d/60  MP %2d/20   ", ld_hp, ld_mp);
-    printf("\x1b[3;1H%-14s HP %3d  ", LD_MON[ld_n % 6], ld_mhp > 0 ? ld_mhp : 0);
-    for (int i = 0; i < 4; i++) printf("\x1b[%d;2H%c%-11s", 17 + i, (ld_state == 0 && i == ld_sel) ? '>' : ' ', LD_CMD[i]);
-    printf("\x1b[22;1H%-28s", ld_msg);
+    glClearColor(4, 8, 12, 31);
+    if (attract) { ld_battle_draw(); return; }     // the cabinet's attract screen keeps showing a fight
+    if (ld_mode == LDM_WAKE) { ld_wake_draw(); return; }
+    if (ld_mode == LDM_BATTLE) { ld_battle_draw(); return; }
+    ld_map_draw();
 }
 
+static void dream_hud(void)
+{
+    if (ld_mode == LDM_MAP) {
+        printf("\x1b[1;1HHP %2d/60  MP %2d/20   ", ld_hp, ld_mp);
+        printf("\x1b[2;1HNIGHTMARES %d/3   SHRINE %s   ", ld_fights, ld_fights >= 3 ? "OPEN  " : "SEALED");
+        printf("\x1b[3;1H%-31s", "");                                    // no leftover foe line from a battle
+        printf("\x1b[17;1H%-31s\x1b[18;1H%-31s\x1b[19;1H%-31s\x1b[20;1H%-31s", "", "", "", "");
+        printf("\x1b[22;1H%-31s", ld_msg[0] ? ld_msg : "D-PAD WALK. FIND THE SHRINE.");
+    } else if (ld_mode == LDM_WAKE) {
+        printf("\x1b[1;1H HP %2d/60  MP %2d/20   ", ld_hp, ld_mp);
+        printf("\x1b[17;1H%-31s\x1b[18;1H%-31s\x1b[19;1H%-31s\x1b[20;1H%-31s", "", "", "", "");
+        printf("\x1b[10;10HYOU WAKE UP.        ");
+        printf("\x1b[12;8HTHE NIGHT LETS GO.   ");
+    } else {
+        printf("\x1b[1;1HHP %2d/60  MP %2d/20   ", ld_hp, ld_mp);
+        printf("\x1b[3;1H%-14s HP %3d  ", LD_MON[ld_n % 6], ld_mhp > 0 ? ld_mhp : 0);
+        for (int i = 0; i < 4; i++) printf("\x1b[%d;2H%c%-13s", 17 + i, (ld_state == 0 && i == ld_sel) ? '>' : ' ', LD_CMD[i]);
+        printf("\x1b[22;1H%-31s", ld_msg);
+    }
+}
 // ================================================================ Cruisin' the Planet (3D road racer)
 // The handling is the Getaway driver game's own car table, scaled to this road (ds/kit/nrphys.js, the sedan entry):
 // 5 gears, 165 km/h, accel 24, brake 10, grip 0.91, 30 degrees of steering, a handbrake that lets the tail step out.
@@ -1091,7 +1277,7 @@ const Arcade ARC[8] = {
     { "HOUNDS: DESERT OPS", "DRONES, INFECTED AND ALIENS. HOLD THE SITE.", "D-PAD MOVE  A FIRE  B ROLL  L STRAFE", hounds_start, hounds_continue, hounds_tick, hounds_draw, hounds_score, hounds_hud },
     { "VIPER BROS", "RUN, JUMP, STOMP THE CRAWDADS.", "D-PAD MOVE  A JUMP  B RUN", viper_init, plat_cont, plat_tick, plat_draw, plat_score, plat_hud },
     { "PILLMAN", "EAT THE DOTS. DODGE THE GERMS.", "D-PAD MOVE.  GREEN VITAMINS = POWER", pill_init, pill_cont, pill_tick, pill_draw, pill_score, pill_hud },
-    { "LAST DREAM", "ONE HERO. ENDLESS NIGHTMARES.", "UP/DOWN CHOOSE   A CONFIRM", dream_init, dream_cont, dream_tick, dream_draw, dream_score, dream_hud },
+    { "LAST DAYDREAM", "WALK THE NIGHT FOREST. WAKE AT THE SHRINE.", "D-PAD WALK  A CHOOSE", dream_init, dream_cont, dream_tick, dream_draw, dream_score, dream_hud },
     { "CRUISIN' THE PLANET", "EIGHT CARS. THREE STAGES. BEAT THE CLOCK.", "D-PAD STEER  A GAS  B BRAKE  L DRIFT", cruise_init, cruise_cont, cruise_tick, cruise_draw, cruise_score, cruise_hud },
     { "DIRT ROAD BRAWLER", "SETTLE IT ON THE DIRT ROAD.", "A PUNCH  B KICK  L/DOWN BLOCK", brawl_init, brawl_cont, brawl_tick, brawl_draw, brawl_score, brawl_hud },
     { "TRIPLE T'S CARVED QUEST", "SAVE PIROUETTA FROM BARONE BRODO!", "D-PAD MOVE  A JUMP  B CHISEL", cann_init, plat_cont, plat_tick, plat_draw, plat_score, plat_hud },

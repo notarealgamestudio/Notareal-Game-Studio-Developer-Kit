@@ -175,3 +175,30 @@ Checked with a test build that boots straight into the skate game (`make DEFINES
 `skate_test()`; the repo's `main.c` is unchanged): the same riding line with and without the walls,
 `shots/icw_jabroni_walls_before_after.png`. The shipped ICW ROM was rebuilt (1,857,924 B) and boots in DeSmuME. Not
 checked: the handheld, and Joe's floor reached through the shipped ROM's own menus.
+
+## 12. Last Dream is LAST DAYDREAM, a 2D top-down RPG (2026-12-09)
+
+Owner: "last dream was supposed to be last daydream and it got minimized into a simple rpg battle mode, it was supposed
+to be a 2d top down rpg with battles in the game, fix that in icw."
+
+The cabinet in `arcade.c` used to be one turn-based fight on a crystal diorama, and it was called LAST DREAM. It is now
+LAST DAYDREAM and a game:
+
+* **The forest.** A 33 x 33 map of grass and tree cover, cut by walking lanes every four tiles, with a clearing at the
+  start and one at the far corner. It is drawn from above with flat quads on the top screen, and the camera sits over
+  the hero on both axes.
+* **Walking.** D-pad moves the hero; trees block and the hero slides along them. The lanes are safe ground.
+* **Battles.** While walking on grass a fight starts after a while; the old turn battle is unchanged
+  (FIGHT / STARFIRE 5MP / HEAL 4MP / DEFEND against slime, bats, golem, mirror knight, wyrm and dream eater) but drawn
+  on the same field, hero left and nightmare right.
+* **The goal.** Win three fights to open the shrine, then walk into it to wake up: 1500 plus HP x 20 points and a wake-up
+  screen, then the cabinet ends the run. A loss ends the run at once.
+* **Screens.** The bottom console shows HP/MP, nightmares beaten out of three, the shrine state and a message line.
+
+The map is drawn in coordinates relative to the hero. Drawing it at absolute world positions stretched it once the hero
+went past about four metres, because the DS vertex format loses precision there.
+
+Checked in DeSmuME with a test build that boots into the cabinet: map with hero and shrine
+(`shots/icw_last_daydream_map.png`), encounter into battle and win back to the map
+(`shots/icw_last_daydream_battle.png`), wake-up screen forced and seen. ROM rebuilt (1,860,996 B) and boots to its
+menu. Not checked: the handheld, the arcade room through the shipped ROM's menus, and a full three-win run.

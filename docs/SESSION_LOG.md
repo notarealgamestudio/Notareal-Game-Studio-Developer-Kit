@@ -1,4 +1,26 @@
-## 2026-12-10 (latest) — Freebuff — Tony Soprano (DS): the owner's button layout
+## 2026-12-10 (latest) — Freebuff — Tony Soprano (DS): the rest of the owner's move list
+Owner: "are you not capable of putting the other moves in and making them function?" — the moves the first pass printed
+only in the list or folded onto a neighbour. Yes, they are in as real moves now.
+Files changed: `ds/engine/skate3d/source/skate3d.c`, `ds/engine/skate3d/nr_skate3d.nds`,
+`ds/artifacts/tony_soprano_pro_skater/glorified_crew.nds` and `.z64`, `ds/kit/nrknowledge.js`,
+`ds/launcher/studio.html`, `ds/launcher/desktop/launcher.cjs`, `ds/docs/TONY_SOPRANO_SKATER_FIXES.md`, this log,
+`docs/plan/tasks.json`, `docs/TASKBOARD.md`, the three zips.
+Done: three new trick types in the engine. TAILSLIDE is grind id 15 on RIGHT + X (the boardslide keeps the plain X
+across the rail), INVERT is lip id 16 on LEFT + X and BLUNTSLIDE is lip id 17 on RIGHT + X, each with its own pose
+(invert: one hand down, board over the lip; bluntslide: tail on the coping). NOSE STALL is the printed name of the UP lip
+trick (id 13) and OVERCROOK is the printed name of the right-diagonal crooked grind. FEEBLE and SMITH swapped to match the
+owner's order (Down-Left feeble, Down-Right smith). X or A twice on a rail or a lip steps to the next trick in that family
+(`RAIL_CYCLE` and `LIP_CYCLE`), which is how LIPSLIDE, HURRICANE, DARKSLIDE and ROCK TO FAKIE stay reachable; Y is still
+the flip out of a rail.
+Not finished: not played. No DS emulator in this workspace, so the ids, poses and the cycle are compiled and present in
+the ROM strings, not seen on a pad.
+Commands and results: `make` exit 0 (`nr_skate3d.nds`); `build_soprano.js` → `glorified_crew.nds` 563,580 B,
+`verify: ok`; `strings` shows TAILSLIDE, INVERT, BLUNTSLIDE, OVERCROOK, NOSE STALL and the two cycle rows; page and
+`launcher.cjs` rebuilt; tests skate_levels 45, skate_pro 24, skate_thps 30, rom_markers 34, fixes 25, kit 50, build_stamp
+14, all 0 failed.
+Next task: play `glorified_crew.nds` (roms/NDS, DraStic) and try RIGHT+X on a rail, LEFT/RIGHT+X at the lip, and X,X.
+
+## 2026-12-10 — Freebuff — Tony Soprano (DS): the owner's button layout
 Owner: "the shoulder functions can be different but the other buttons that don't require l2 or r2 should be changed to what
 I said" (Ollie B, Flip Y, Grab A, Grind/Lip X, manual and flatland on the d-pad, specials on direction sequences).
 Files inspected: `ds/engine/skate3d/source/skate3d.c` (`try_grind`, `cope_catch`, the manual block, the ollie release, the

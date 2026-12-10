@@ -580,3 +580,26 @@ Checked: `make` builds clean (562,556 B), `build_soprano.js` verifies the sectio
 coach hints, and the host tests pass (skate_levels 45, skate_pro 24, skate_thps 30, rom_markers 34, fixes 25, kit 50,
 build_stamp 14). Not checked: played on hardware or an emulator. There is no DS emulator in this workspace (no
 `libGL.so.1`), so no key press was seen to make a move.
+
+## The rest of the owner's list: the moves that were still missing
+
+Owner: "are you not capable of putting the other moves in and making them function?" They are real moves now, not list
+rows.
+
+* `TAILSLIDE` is grind id 15, on RIGHT + X. Plain X across the rail is still the boardslide, so both are reachable.
+* `INVERT` is lip id 16, on LEFT + X: one hand down on the coping, the board out over the lip (`bpitch 58`, torso back).
+* `BLUNTSLIDE` is lip id 17, on RIGHT + X: board across the coping with the tail locked on it and the nose out.
+* `NOSE STALL` is the printed name of lip id 13 (UP + X). `OVERCROOK` is the printed name of the right-diagonal crooked
+  grind, which shares id 6 with the plain crooked grind (UP + LEFT).
+* FEEBLE and SMITH follow the owner's order: Down + Left is the feeble (id 9), Down + Right the smith (id 5).
+* `GRIND_N` / `GRIND_P` grew from 15 to 18. `IS_LIP()` and `IS_RAIL()` replace the old `gtype < 10` and
+  `gtype >= 10 && gtype <= 13` tests, so the new ids move and balance like their family.
+* X or A twice on a rail steps through `RAIL_CYCLE` (50-50, nosegrind, 5-0, boardslide, noseslide, smith, crooked, feeble,
+  lipslide, hurricane, tailslide, darkslide). X or A twice at the lip steps through `LIP_CYCLE` (axle, rock to fakie,
+  disaster, nose stall, invert, bluntslide). Y on a rail is still the flip out.
+* The move list prints the new names and the two cycle rows, so every move above is written on the TRICKS screen.
+
+Checked: `make` exit 0, `build_soprano.js` verify ok, `glorified_crew.nds` 563,580 B, the ROM strings carry TAILSLIDE,
+INVERT, BLUNTSLIDE, OVERCROOK, NOSE STALL, HURRICANE, LIPSLIDE and both cycle rows. Host tests: skate_levels 45, skate_pro
+24, skate_thps 30, rom_markers 34, fixes 25, kit 50, build_stamp 14, all 0 failed. Not checked: played. There is no DS
+emulator here, so no move was seen to score.

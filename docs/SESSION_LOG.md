@@ -1,3 +1,29 @@
+## 2026-12-10 (latest) — Freebuff — Triple T's Quest: a shot minion no longer ends the stage, the 6 and 7 get bodies, the 7 reads as a 7
+
+Owner: "a problem with triple t's quest is it now launches the next level anytime you shoot an enemy down, also the 6 and 7 should have arms and legs, also the six is throwing 1s instead of 7s make it clearer".
+Files changed: `ds/icw_source/arcade.c`, `ds/artifacts/icw_wrestling/icw_wrestling.nds`, `ds/docs/ICW_FIXES.md` section 27,
+this log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `downloads/README.md` and the zips.
+Done:
+1. **The stage jump.** The kill branch ended with `if (shooter || e->kind) { plevel++; gen_level(plevel); return 1; }`. In
+   shooter mode that is true for every enemy, so one shot ladle minion skipped the whole stage, and stage 16 could be lost
+   on the first minion. It is now `if (e->kind)`: only a boss ends a stage. A shot minion is 100 points and nothing else.
+   The other two ways on (the Ballerina flag on the walker stages, and John Pork's run-away beat on 4/8/12 after his scene)
+   are unchanged.
+2. **Arms and legs.** `number_boss()` drew only the digit on a dark slab. It now draws two legs with boots under the
+   digit and two arms out from its sides with white gloves, and it bobs as one body. Scale 1.2 instead of 1.45 so the
+   whole figure stays about 3 m tall like the other bosses.
+3. **The 7 read as a 1.** In a seven-segment digit a 7 is a top bar over a right-hand column, which is a 1 with a roof.
+   `seg_digit()` now adds a four-block diagonal stem to every 7, so the shape is the usual 7. The thrown numbers were also
+   tiny (0.22 scale, about 2 pixels on the DS); they are now 0.5 scale on a dark plate, wide enough to read, and the 6 still
+   throws 7s and the 7 still throws 6s.
+Checked: `make` exit 0 in `/tmp/icw/rom` (two warnings that were already there: a memcpy bounds note at line 735 and a
+   misleading indentation at line 1360, both away from this change). ROM 1,894,788 B, md5 `38e25b6f`, artifact and the six
+   zips match, `arcade.c` inside `releases/NOTAREAL_ROMS.zip` matches the repo copy. `test_fixes` 25, `test_rom_markers` 34,
+   `test_build_stamp` 14, `test_docs` 86, `test_readme` 7, all 0 failed.
+Not checked: played. No DS emulator here, so no boss was shot, no stage was finished and no number was seen on a screen. The
+   stage rule and the new art were read in the source and compiled only.
+Next task: play stage 6 and 7 and shoot the boss; shoot a minion and see that the stage stays.
+
 ## 2026-12-10 (latest) — Freebuff — Skate: the vert grind sticks, and the air has no combos
 
 Owner: "you still get stuck grinding vert ramps and still cant do airborne combos on jabroni hawk or tony soprano fix it".

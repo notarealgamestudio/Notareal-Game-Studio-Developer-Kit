@@ -1907,6 +1907,22 @@
       "owner": "freebuff",
       "updated": "2026-12-10",
       "notes": "Owner: 'you still get stuck grinding vert ramps and still cant do airborne combos on jabroni hawk or tony soprano fix it'. Three causes. (1) Jabroni made every coping catch a lip trick, and a lip trick is a stall: gpos stops, spd 0, and only B or 75 frames ended it; it now follows DS, int lip = vert, so only a vert-air coping is a lip and a coping taken from the ramp is a travelling grind. (2) cope_catch needs only X held and 10 cm, so after a drop-in it grabbed the pipe again on the next frame; a 20-frame still_t lockout now follows every drop-in and exit (grind < 0 && !still_t), and a lip ends on X too and after 40 frames. (3) N64 Tony flipped only while fabsf(bs) < 1, about 55 frames of a 60-frame air, so one flip per air; B now flips again after air_t > flip_t + 4, adds its 360 to bs, names DOUBLE/TRIPLE within 26 frames, and flip_t/flip_n clear in bail, land and reset_run, with the full-meter special still checked first. Host test grows two checks. ROMs: ICW 1,893,764 B b9df6599, Tony DS 563,580 B 4d02bd4a, Tony N64 2,101,248 B 368b1969 (compat scan PASS), all six zips match; test_skate_thps 32/32, skate_pro 24, skate_levels 45, fixes 25, rom_markers 34, build_stamp 14, docs 86, readme 7, all 0 failed. NOT PLAYED: no DS emulator and no N64 core here."
+    },
+    {
+      "id": "WP-7.62",
+      "phase": 7,
+      "title": "Triple T's Quest: a shot minion must not end the stage, the number bosses get limbs, the 7 reads as a 7",
+      "start_from": [
+        "ds/icw_source/arcade.c"
+      ],
+      "deliverable": "shooting a minion gives points and nothing else, only a boss ends a stage, the big 6 and the big 7 stand on legs with arms and gloves, and every thrown 7 is a clear 7 instead of a 1",
+      "done_when": "the owner shoots a minion on stage 6 and stays on stage 6, then beats the big 7 and goes on, on the RG DS Plus",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner: 'a problem with triple t's quest is it now launches the next level anytime you shoot an enemy down, also the 6 and 7 should have arms and legs, also the six is throwing 1s instead of 7s make it clearer'. Cause of the jump: the kill branch was if (shooter || e->kind) { plevel++; gen_level(plevel); }, and shooter is true on every rifle stage, so any minion kill skipped the stage (on 16 it could skip the last fight). Now if (e->kind): only a boss ends a stage; the Ballerina flag and John Pork's run-away beat are unchanged. number_boss() now draws legs with boots and arms with gloves, scale 1.2 (was 1.45). seg_digit() adds a four-block diagonal stem to every 7, because a seven-segment 7 is a bar over a right column and read as a 1; thrown numbers went from 0.22 to 0.5 scale on a dark plate. ROM 1,894,788 B, md5 38e25b6f, artifact and six zips match; make exit 0 (two old warnings at lines 735 and 1360); fixes 25, rom_markers 34, build_stamp 14, docs 86, readme 7, all pass. NOT PLAYED: no DS emulator here."
     }
   ]
 }

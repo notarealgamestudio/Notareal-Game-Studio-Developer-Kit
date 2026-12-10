@@ -227,7 +227,7 @@ static int plat_tick(u32 kd, u32 kh)
                             e->hp = 1; pscore += 2000; pbeat = BEAT_TAKE; pbeat_t = 0; pmsg_t = 0;
                         } else {
                             e->alive = 0; pscore += e->kind ? 2000 : 100;
-                            if (shooter || e->kind) { plevel++; gen_level(plevel); return 1; }
+                            if (e->kind) { plevel++; gen_level(plevel); return 1; }   // only a boss ends a stage; a shot minion is just a point
                         }
                     }
                     break;
@@ -302,12 +302,24 @@ static void seg_digit(float a, float y, float s, int d, int r, int g, int b)
     int on = ON[d % 10];
     for (int i = 0; i < 7; i++) if ((on >> i) & 1)
         Q(a + SEG[i][0] * s, y + SEG[i][1] * s, a + (SEG[i][0] + SEG[i][2]) * s, y + (SEG[i][1] + SEG[i][3]) * s, 0.12f, r, g, b);
+    if (d % 10 == 7)                                           // a real diagonal stem: a bar over a right column alone reads as a 1
+        for (int k = 0; k < 4; k++)
+            Q(a + (0.62f - k * 0.18f) * s, y + (0.62f - k * 0.18f) * s, a + (0.82f - k * 0.18f) * s, y + (0.92f - k * 0.18f) * s, 0.121f, r, g, b);
 }
-static void number_boss(float a, float y, float s, int d)   // the big 6 and the big 7
+static void number_boss(float a, float y, float s, int d)   // the big 6 and the big 7, standing on two legs with two arms
 {
     float bob = sinf(frame * 0.07f) * 0.06f;
-    Q(a - 0.62f * s, y + 0.08f + bob, a + 0.62f * s, y + 2.1f * s + bob, 0.10f, 46, 26, 42);
-    seg_digit(a - 0.55f * s, y + 0.12f + bob, s, d, 250, 202, 62);
+    float by = y + 0.5f * s + bob;                              // the digit sits on the legs and bobs up and down
+    Q(a - 0.46f * s, y + 0.10f, a - 0.30f * s, by + 0.14f, 0.11f, 92, 58, 30);    // left leg
+    Q(a + 0.10f * s, y + 0.10f, a + 0.26f * s, by + 0.14f, 0.11f, 92, 58, 30);    // right leg
+    Q(a - 0.56f * s, y + 0.00f, a - 0.24f * s, y + 0.12f, 0.115f, 66, 40, 20);    // left boot
+    Q(a + 0.06f * s, y + 0.00f, a + 0.38f * s, y + 0.12f, 0.115f, 66, 40, 20);    // right boot
+    Q(a - 0.62f * s, by + 0.08f, a + 0.62f * s, by + 2.1f * s, 0.10f, 46, 26, 42);  // the dark slab behind the body
+    Q(a - 0.80f * s, by + 1.00f * s, a - 0.56f * s, by + 1.44f * s, 0.11f, 92, 58, 30);  // left arm, out from the body
+    Q(a + 0.36f * s, by + 1.00f * s, a + 0.60f * s, by + 1.44f * s, 0.11f, 92, 58, 30); // right arm
+    Q(a - 0.94f * s, by + 0.92f * s, a - 0.74f * s, by + 1.10f * s, 0.12f, 246, 240, 230); // left glove
+    Q(a + 0.58f * s, by + 0.92f * s, a + 0.78f * s, by + 1.10f * s, 0.12f, 246, 240, 230); // right glove
+    seg_digit(a - 0.55f * s, by + 0.12f, s, d, 250, 202, 62);
 }
 static void john_pork(float a, float y, int t, int money, int punch)   // from the owner's sheets: pig head, blue denim jacket, brown cargo pants, a pistol
 {
@@ -401,9 +413,9 @@ static void plat_draw(int attract)
         } else if (e->kind == 2) {                                // John Pork: a pig head in a suit
             john_pork(a, y, e->t, pbeat == BEAT_MONEY, ppunch > 0);
         } else if (e->kind == 3) {                                // a big 6 that throws little 7s
-            number_boss(a, y, 1.45f, 6);
+            number_boss(a, y, 1.2f, 6);
         } else if (e->kind == 4) {                                // a big 7 that throws little 6s
-            number_boss(a, y, 1.45f, 7);
+            number_boss(a, y, 1.2f, 7);
         } else if (shooter) {                                     // ladle minion
             Q(a - 0.35f, y, a + 0.35f, y + 0.5f + wob, 0.1f, 150, 80, 170);
             Q(a - 0.08f, y + 0.5f, a + 0.08f, y + 1.0f, 0.1f, 190, 190, 200);
@@ -416,7 +428,10 @@ static void plat_draw(int attract)
     for (int i = 0; i < 14; i++) if (bl[i].life > 0) {
         float a = bl[i].x - pcam;
         if (bl[i].mine) Q(a - 0.15f, bl[i].y - 0.08f, a + 0.15f, bl[i].y + 0.08f, 0.15f, 226, 188, 126);
-        else if (bl[i].num) seg_digit(a - 0.11f, bl[i].y - 0.15f, 0.22f, bl[i].num, 255, 244, 150);   // a little 7 or 6
+        else if (bl[i].num) {                                     // a little 6 or 7 on a dark plate, big enough to read as a number
+            Q(a - 0.34f, bl[i].y - 0.40f, a + 0.34f, bl[i].y + 0.24f, 0.145f, 44, 26, 58);
+            seg_digit(a - 0.22f, bl[i].y - 0.40f, 0.5f, bl[i].num, 255, 236, 120);
+        }
         else Q(a - 0.15f, bl[i].y - 0.15f, a + 0.15f, bl[i].y + 0.15f, 0.15f, 255, 120, 40);
     }
     if (pcage) cage_draw(pcagex - pcam, pcagey, pcage == 2);

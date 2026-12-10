@@ -715,3 +715,26 @@ frames to 3 and the vert air hangs a little longer (`0.0064` gravity instead of 
 a plain air.
 
 ROM `icw_wrestling.nds` 1,893,764 B, md5 `b9df6599`. NOT PLAYED: no DS emulator here.
+
+## 27. Triple T's Carved Quest: the stage jump, the number bosses' limbs, the 7 that looked like a 1 (2026-12-10)
+
+Owner: "a problem with triple t's quest is it now launches the next level anytime you shoot an enemy down, also the 6 and 7
+should have arms and legs, also the six is throwing 1s instead of 7s make it clearer".
+
+**Stage jump.** The enemy-kill branch in `plat_tick()` ended with `if (shooter || e->kind) { plevel++; gen_level(plevel);
+return 1; }`. `shooter` is true on every stage that has the rifle, so any killed minion (kind 0) advanced the stage at
+once; on stage 16 the first minion that fell would skip the last fight and the ending. It is `if (e->kind)` now: only a
+boss (kind 1, 3, 4 or 2) ends a stage. Minions give 100 points and stay dead. The walker stages still end on the
+Ballerina flag (`'F'`), and stages 4/8/12 still end after John Pork's run-away beat, not when he is shot.
+
+**Arms and legs.** `number_boss()` was a digit on a slab. The digit now stands on two legs with brown boots, and two arms
+come out of its sides with white gloves at the ends; the whole figure bobs together. The scale dropped from 1.45 to 1.2 so
+the figure is still about 3 m tall, like Barone Brodo and John Pork.
+
+**The 7 that looked like a 1.** `seg_digit()` builds the digits from seven segments, and a seven-segment 7 is a top bar over
+a right-hand column: a 1 with a roof, especially at bullet size. Every 7 now gets a four-block diagonal stem from the top
+bar down to the bottom left, so it reads as a 7. The thrown numbers were also about 0.2 m high (roughly 2 pixels), so they
+are 0.5 scale now, drawn on a dark plate: the big 6 still throws little 7s and the big 7 still throws little 6s, and each
+one is readable.
+
+ROM `icw_wrestling.nds` 1,894,788 B, md5 `38e25b6f`, in the artifact and in all six zips. NOT PLAYED: no DS emulator here.

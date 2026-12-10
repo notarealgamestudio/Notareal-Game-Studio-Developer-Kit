@@ -127,20 +127,38 @@ static void build_park(void)
     poly(31, 0);
     BIND(0);
     BEGIN(GL_QUADS);
-    // sky backdrop: gradient walls far outside the plaza
-    for (int k = 0; k < 4; k++) {
-        float e = 60;
-        float ax = k == 0 ? -e : k == 1 ? e : k == 2 ? e : -e, az = k == 0 ? -e : k == 1 ? -e : k == 2 ? e : e;
-        float bx = k == 0 ? e : k == 1 ? e : k == 2 ? -e : -e, bz = k == 0 ? -e : k == 1 ? e : k == 2 ? e : -e;
-        C(150, 196, 240); V(ax, -1, az); V(bx, -1, bz); C(60, 110, 210); V(bx, 30, bz); V(ax, 30, az);
+    /* Sky, tree line and grass. A DS vertex is fixed 1.12 scaled by SC (1/4), so a coordinate past 32 m wraps
+     * round and comes back inside the park: the old sky sat at 60 m and the skyline at 58 m, which put giant
+     * flat blue and grey slabs over the plaza (the owner's "giant walls everywhere"). Everything here stays
+     * inside +/-30 m, and the horizon is a tree line, not buildings. */
+    {
+        const float E = 30.0f;
+        for (int k = 0; k < 4; k++) {                                          // sky: 10 bands, pale horizon to deep blue
+            float ax = k == 0 ? -E : k == 1 ? E : k == 2 ? E : -E, az = k == 0 ? -E : k == 1 ? -E : k == 2 ? E : E;
+            float bx = k == 0 ? E : k == 1 ? E : k == 2 ? -E : -E, bz = k == 0 ? -E : k == 1 ? E : k == 2 ? E : -E;
+            for (int b = 0; b < 10; b++) {
+                float y0 = -1 + b * 3.0f, y1 = y0 + 3.0f, t0 = b / 10.0f, t1 = (b + 1) / 10.0f;
+                C(198 - (int)(160 * t0), 220 - (int)(130 * t0), 247 - (int)(78 * t0)); V(ax, y0, az); V(bx, y0, bz);
+                C(198 - (int)(160 * t1), 220 - (int)(130 * t1), 247 - (int)(78 * t1)); V(bx, y1, bz); V(ax, y1, az);
+            }
+        }
+        for (int s = 0; s < 4; s++) {                                          // tree line just inside the sky
+            for (int i = 0; i < 10; i++) {
+                float a = -30 + i * 6.0f, b2 = a + 5.2f, h = 3.6f + ((i * 13 + s * 7) % 5) * 0.7f;
+                float n = 29.2f, t = ((i * 5 + s * 3) % 3) * 0.25f;               // three green tones, so it does not read as a wall
+                int r = (int)(34 + 18 * t), g = (int)(78 + 30 * t), bl = (int)(44 + 16 * t);
+                if (s == 0) { C(r, g, bl); V(a, 0, -n); V(b2, 0, -n); V(b2, 1.8f, -n); V(a, 1.8f, -n);
+                              C(r + 10, g + 16, bl + 8); V(a + 0.4f, 1.6f, -n); V(b2 - 0.3f, 1.6f, -n); V(b2 - 1.2f, h, -n); V(a + 1.0f, h - 0.4f, -n); }
+                else if (s == 1) { C(r, g, bl); V(a, 0, n); V(b2, 0, n); V(b2, 1.8f, n); V(a, 1.8f, n);
+                              C(r + 10, g + 16, bl + 8); V(a + 0.4f, 1.6f, n); V(b2 - 0.3f, 1.6f, n); V(b2 - 1.2f, h, n); V(a + 1.0f, h - 0.4f, n); }
+                else if (s == 2) { C(r, g, bl); V(-n, 0, a); V(-n, 0, b2); V(-n, 1.8f, b2); V(-n, 1.8f, a);
+                              C(r + 10, g + 16, bl + 8); V(-n, 1.6f, a + 0.4f); V(-n, 1.6f, b2 - 0.3f); V(-n, h, b2 - 1.2f); V(-n, h - 0.4f, a + 1.0f); }
+                else { C(r, g, bl); V(n, 0, a); V(n, 0, b2); V(n, 1.8f, b2); V(n, 1.8f, a);
+                              C(r + 10, g + 16, bl + 8); V(n, 1.6f, a + 0.4f); V(n, 1.6f, b2 - 0.3f); V(n, h, b2 - 1.2f); V(n, h - 0.4f, a + 1.0f); }
+            }
+        }
+        C(96, 110, 80); V(-30, -0.02f, -30); V(30, -0.02f, -30); V(30, -0.02f, 30); V(-30, -0.02f, 30);   // grass beyond the park
     }
-    for (int i = 0; i < 14; i++) {                                              // far skyline
-        float x0 = -56 + i * 8.0f, h = 8 + ((i * 37) % 11) * 1.6f;
-        int g = 70 + (i * 23) % 40;
-        C(g, g + 8, g + 30); V(x0, 0, -58); V(x0 + 7, 0, -58); V(x0 + 7, h, -58); V(x0, h, -58);
-        C(g - 10, g, g + 24); V(x0, 0, 58); V(x0 + 7, 0, 58); V(x0 + 7, h * 0.8f, 58); V(x0, h * 0.8f, 58);
-    }
-    C(96, 110, 80); V(-60, -0.02f, -60); V(60, -0.02f, -60); V(60, -0.02f, 60); V(-60, -0.02f, 60);   // grass beyond the walls
     // The floor: concrete slabs, each with its own tone, grout joints, oil stains and scuffs. The grout and the wear sit
     // a hair above the slabs so they never fight with them in the depth buffer.
     for (int j = -5; j < 5; j++) for (int i = -6; i < 6; i++) {

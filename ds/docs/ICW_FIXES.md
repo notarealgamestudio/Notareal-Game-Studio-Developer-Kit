@@ -295,3 +295,26 @@ Fix: the apex aims at z 13.4 and measures the fall from the wall height (1.6 m),
 is held at 13.0 with the drift zeroed. The board comes down the ramp face.
 Measured in DeSmuME: the ordinary pumped air (apex 8.45 m) lands on the ramp at z -13.00; an oversized test air (launch
 `vy` raised to 0.45 in a test copy only, apex 14.44 m, about twice the shipped maximum) also lands at z -13.00.
+
+## 10. The giant blue and grey walls in Jabroni Hawk are the sky, clamped into the park (2026-12-10)
+Owner: "jabroni hawk still has these giant gray and blue walls everywhere", with a photo of a flat blue field, a pale
+grey column and white beams.
+Cause: `ds/icw_source/house.c` `build_park` put the sky walls at 60 m and the far skyline at 58 m. `V()` packs a vertex
+as `floattov16(x * SC)` with `SC 0.25`, so a coordinate past 32 m saturates to 32 m. Every backdrop quad therefore landed
+on the same two planes a metre or so outside the plaza: the grey buildings and the blue sky fought for the same pixels,
+which is the shifting grey-and-blue slab the owner saw. Removing the murals in section 8 could not fix it, because the
+slab was never the murals.
+Proof: a `-DSKATE_TEST` build with the sky painted magenta and the skyline painted green showed both colours standing a
+few metres from the skater, inside the park.
+Fix: the whole backdrop now fits in +/-30 m.
+- Sky: four walls at 30 m, ten bands each, from a pale horizon (198,220,247) to deep blue (38,90,169).
+- Horizon: a tree line at 29.2 m on all four sides, two quads a clump in three green tones, so it does not read as a green
+  wall.
+- Grass reaches 30 m. No grey buildings are drawn at all now.
+Checked in DeSmuME with the full ICW tree unpacked from `releases/NOTAREAL_ROMS.zip` and rebuilt with BlocksDS:
+`shots/icw_jabroni_walls_2026-12-10.png` has the same scripted ride before and after, and the third panel is Joe's floor
+to JABRONI HAWK in the shipped build. The shipped layout boots to the card; a `-DHOUSE_TEST` build of the same tree walks
+to the console and opens the park.
+Shipped: `icw_wrestling.nds` 1,864,068 B (`2fadd298`) in `ds/artifacts/icw_wrestling/`, `releases/NOTAREAL_ROMS.zip` and
+`downloads/Notareal_ROMs_2026-12-10.zip`.
+Not verified: the handheld, and the STORY walk through Lakewood to Joe's house (it was entered with a test build).

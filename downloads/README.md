@@ -1,11 +1,11 @@
 # ROMs (10 December 2026) — everything from today
 `Notareal_ROMs_2026-12-10.zip` (3.4 MB) holds every ROM that changed today, sorted for the handheld:
-- `roms/NDS/ICW Indie Promotion.nds` (Jabroni Hawk: floor, powerslide, revert, coping grind, no blue or grey walls; the women's figure; a pumped vert air earns about 2 m more height and comes back down the ramp wall; LAST DAYDREAM is a top-down RPG; Viper, the Viper Bros hero and the photo faces; Triple T's Carved Quest; submissions and the lockup counter; chairs and a kendo stick in No DQ; the race drives like Get Away Drivers)
+- `roms/NDS/ICW Indie Promotion.nds` 1,864,068 B `2fadd298` (Jabroni Hawk: the giant blue and grey walls are gone — the sky and skyline were past the DS vertex limit and folded into the park, so the park now has a blue sky, a tree line and grass; a real park floor with grout and stains, a powerslide, a revert, a coping grind; a pumped vert air earns about 2 m more height and comes back down the ramp wall; the women's figure; LAST DAYDREAM is a top-down RPG; Viper, the Viper Bros hero and the photo faces; Triple T's Carved Quest; submissions and the lockup counter; chairs and a kendo stick in No DQ; the race drives like Get Away Drivers)
 - `roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds` (Tony-only start with gabagool unlocks, a working career save, coping grind, a pump that earns about 2.4 m more height)
 - `roms/NDS/Somari Maker.nds` (raised whole-word touch buttons, a HELP card, full-word tabs with page arrows, the door and its wall go together, Sonic x Mario art)
 - `roms/N64/Get Away Drivers.z64` (OPTIONS has SCENE SIZE: LOW 106x80, MIDDLE 160x120, HIGH 320x240, remembered in the save)
 - `roms/N64/Convenience Store 64.z64` (cars crash into people and each other with sparks, glass and smoke; people have personalities)
-Put the files in `roms/NDS` and `roms/N64` and open them with DraStic and the N64 core. `README.txt` inside the zip says the same. The two DS skating ROMs were measured in a DS emulator here; the N64 ROMs were checked as files. None was played on the handheld.
+Put the files in `roms/NDS` and `roms/N64` and open them with DraStic and the N64 core. `README.txt` inside the zip says the same. The ICW ROM was built with BlocksDS and run in a DS emulator here: it boots to the card, Joe's floor opens Jabroni Hawk, and the park shows sky and trees where the slabs were. The two DS skating ROMs were measured in the same emulator; the N64 ROMs were checked as files. None was played on the handheld.
 Not in this zip: the N64 Tony Soprano ROM and the SNES Hounds ROM did not change today, so they are not rebuilt.
 
 # ROMs (9 December 2026)

@@ -1,4 +1,24 @@
-## 2026-12-10 (latest) — Freebuff — a fresh ROMs download with everything from today
+## 2026-12-10 (latest) — Freebuff — Jabroni Hawk: the giant blue and grey walls are the sky, folded into the park
+Owner: "jabroni hawk still has these giant gray and blue walls everywhere" (with a photo of the top screen: a flat blue
+field with a pale grey column and white beams).
+Cause: the park backdrop was built outside the DS vertex range. `V()` packs a vertex with `floattov16(x * SC)` (SC 1/4),
+so anything past 32 m saturates at 32 m. The sky walls stood at 60 m and the far skyline at 58 m, so all of them clamped
+onto the same two planes just inside the park: the grey buildings and the blue sky fought on one surface, which is the
+shifting grey-and-blue slab over the plaza. Sizes confirm it: a `-DSKATE_TEST` build with the sky painted magenta and the
+skyline green showed both colours standing a few metres from the skater.
+Fix (`ds/icw_source/house.c`, `build_park`): everything stays inside +/-30 m. The sky is four walls at 30 m in ten bands
+(pale horizon to deep blue), the horizon is a tree line at 29.2 m in three green tones on all four sides, and the grass
+extends to 30 m. No grey buildings and no big flat blue wall is left.
+Checked in DeSmuME with the *full* ICW tree (from `releases/NOTAREAL_ROMS.zip`, which carries it) rebuilt with BlocksDS:
+- Same scripted ride, old and new build: `shots/icw_jabroni_walls_2026-12-10.png` (top: the wrapped slabs; middle: sky,
+tree line and grass; bottom: Joe's floor -> JABRONI HAWK in the shipped build).
+- The shipped layout boots to the card (MATCH / STORY / CREATE / EXPLORE), and a `-DHOUSE_TEST` build of the same tree
+walks to the console, opens the game and shows the new park.
+Shipped: `icw_wrestling.nds` 1,864,068 B, md5 `2fadd298` (`ds/artifacts/icw_wrestling/`, `releases/NOTAREAL_ROMS.zip`
+with the new `house.c` in its `icw_wrestling_ds/rom/source/`, and `downloads/Notareal_ROMs_2026-12-10.zip`).
+Not verified: the handheld; the STORY walk through Lakewood to Joe's house (house_run was entered with a test build).
+
+## 2026-12-10 — Freebuff — a fresh ROMs download with everything from today
 Owner: give me a new updated roms file; then: that is not all we worked on today.
 No game code changed. Packed every ROM that changed in this session's work into `downloads/Notareal_ROMs_2026-12-10.zip`
 (3.4 MB), sorted for the handheld, with a `README.txt` that names each ROM folder and core and lists what is new in each

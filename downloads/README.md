@@ -1,7 +1,7 @@
 # Every ROM changed today (10 December 2026)
 `Notareal_ROMs_today_2026-12-10.zip` (1.6 MB) holds all seven ROMs that changed today, in the handheld's folders:
 - `roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds` 563,580 B `db6abb79` — vert ramps fixed (0.5 m of air over the coping on a plain run-up, 1.9 m at speed, down from 6.6 m; no turn at the top; the board turns round on the landing) plus the new button layout, with Tailslide, Invert and Bluntslide as real tricks
-- `roms/NDS/ICW Indie Promotion.nds` 1,882,500 B `4618f76e` — photo portraits on the picker, the Thief's mask photo, full names, a typed nickname, a taunt per wrestler, Rumble Royale, walking up the steps and between the ropes, a tap out in Last Man Standing, and the chair and kendo stick in the hand; Jabroni Hawk has the same layout and the same vert ramp fix
+- `roms/NDS/ICW Indie Promotion.nds` 1,882,500 B `3e5cce4a` — portrait cards on the picker, the Thief's mask photo, full names, a typed nickname, a taunt per wrestler, Rumble Royale, walking up the steps and between the ropes, a tap out in Last Man Standing, and the chair and kendo stick in the hand; Jabroni Hawk has the same layout and the same vert ramp fix
 - `roms/NDS/Somari Maker.nds` 521,596 B `e9612a70` — the wide loop, the Sonic tunnels, Dr. Gatorman
 - `roms/NDS/Friendship Bracelets.nds` 248,700 B `42e43279` and `roms/NDS/Hollow Chorus.nds` 330,108 B `1731d1f4` — both had an empty game-data block and booted into nothing; they boot into their own game now
 - `roms/N64/Tony Soprano Pro Skater - Glorified Crew.z64` 2,101,248 B `79fc8488` — rebuilt today with the same engine, so the N64 vert ramps are not the fixed ones

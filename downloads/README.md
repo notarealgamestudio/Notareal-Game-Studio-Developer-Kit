@@ -1,3 +1,11 @@
+# All ROMs (10 December 2026) — the whole set
+`Notareal_ROMs_all_2026-12-10.zip` (7.3 MB) holds every ROM, sorted into the handheld's folders, with `README.txt` saying which core opens which file:
+- `roms/NDS` (7): ICW Indie Promotion, Tony Soprano Pro Skater - Glorified Crew (both with today's vert ramp fix), Somari Maker, Cosmos Keeper, Friendship Bracelets, Hollow Chorus, Moonlight Holler
+- `roms/N64` (6): Tony Soprano Pro Skater - Glorified Crew, Get Away Drivers, Convenience Store 64, Notareal Wrestling 64, Hollow Chorus 64, BMac Goes to War
+- `roms/SFC` (4), `roms/GB` (2), `roms/GBC` (2), `roms/GBA` (2), `roms/NES` (1), `roms/PSX` (2, open the `.cue`)
+Every DS ROM in the zip was booted in a DS emulator here and showed its own title or menu. The N64, SNES, GBA, GB, GBC, NES and PSX files were copied from `releases/NOTAREAL_ROMS.zip` and checked as files only. Left out: the bare PS-EXE (the handheld cannot start it) and the unverified Berea builds.
+Friendship Bracelets and Hollow Chorus are the builds that fix the empty-data boot failure of 2026-12-09; the release pack still had the old copies, and it now has these.
+
 # ROMs (10 December 2026) — everything from today
 `Notareal_ROMs_2026-12-10.zip` (3.4 MB) holds every ROM that changed today, sorted for the handheld:
 - `roms/NDS/ICW Indie Promotion.nds` 1,864,068 B `e4befb43` (Jabroni Hawk: the giant blue and grey walls are gone — the sky and skyline were past the DS vertex limit and folded into the park, so the park now has a blue sky, a tree line and grass; a real park floor with grout and stains, a powerslide, a revert, a coping grind; the vert ramps now give about 0.6 m of air over the coping on a plain run-up and about 1.6 m when you pump, with no mid-air turn and no snap back to the middle; the women's figure; LAST DAYDREAM is a top-down RPG; Viper, the Viper Bros hero and the photo faces; Triple T's Carved Quest; submissions and the lockup counter; chairs and a kendo stick in No DQ; the race drives like Get Away Drivers)

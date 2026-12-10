@@ -19,6 +19,13 @@ card (screenshot: the pool, the crew behind the skater).
 Not verified: the handheld and DraStic, the feel in the hands, a long wall-to-wall line, and the N64 build (`skate64.c` has its
 own vert code and was not changed).
 
+Whole-set pack: `downloads/Notareal_ROMs_all_2026-12-10.zip` (7.3 MB, 28 ROMs in `roms/NDS`, `N64`, `SFC`, `GB`, `GBC`,
+`GBA`, `NES`, `PSX`, plus `README.txt` with the folder and core for each). Every DS ROM in it booted here to its own title or
+menu (Cosmos Keeper, Friendship Bracelets, Hollow Chorus/Memphis Sigil, Moonlight Holler, plus the three checked earlier);
+the other consoles are file-checked copies. The pack and `releases/NOTAREAL_ROMS.zip` now carry the fixed Friendship
+Bracelets and Hollow Chorus DS builds (the release pack still had the 2026-12-08 copies with empty game data). The bare
+PS-EXE and the unverified Berea builds stay out.
+
 ## 2026-12-10 — Freebuff — Somari Maker: a loop you can leave, Sonic tunnels, and Dr. Gatorman on level 40
 Owner: "the loop goes into itself creating a perpetual loop that you can't get out of ... the loop should probably be bigger",
 "tunnels that can go higher up on the screen or lower ... that shoots you out of the end of it ... like Sonic", "a fifth boss

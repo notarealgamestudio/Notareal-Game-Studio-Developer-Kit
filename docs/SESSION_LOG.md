@@ -1,4 +1,36 @@
-## 2026-12-10 (latest) — Freebuff — Tony Soprano (DS): the landing bounce, and a paged move list
+## 2026-12-10 (latest) — Freebuff — Tony Soprano (DS): the owner's button layout
+Owner: "the shoulder functions can be different but the other buttons that don't require l2 or r2 should be changed to what
+I said" (Ollie B, Flip Y, Grab A, Grind/Lip X, manual and flatland on the d-pad, specials on direction sequences).
+Files inspected: `ds/engine/skate3d/source/skate3d.c` (`try_grind`, `cope_catch`, the manual block, the ollie release, the
+air flip and grab blocks, the coach cards, `MOVE_PAGES`), `ds/kit/nrkit.js` (`SKATE_COACH`), `ds/tests/*`.
+Files changed: `ds/engine/skate3d/source/skate3d.c`, `ds/engine/skate3d/nr_skate3d.nds`,
+`ds/artifacts/tony_soprano_pro_skater/glorified_crew.nds`, `ds/kit/nrkit.js`, `ds/kit/nrknowledge.js`,
+`ds/launcher/studio.html`, `ds/launcher/desktop/launcher.cjs`, `ds/docs/TONY_SOPRANO_SKATER_FIXES.md`, this log,
+`docs/plan/tasks.json`, `docs/TASKBOARD.md`, the three download/release zips.
+Done: the pad now matches the owner's list. Flips on a direction + Y (LEFT kickflip, RIGHT heelflip, UP impossible, DOWN
+pop shove-it, UP+LEFT hardflip, UP+RIGHT inward heelflip, DOWN+LEFT varial kickflip, DOWN+RIGHT varial heelflip), and Y
+again within 24 frames of the same flip makes it DOUBLE then TRIPLE. Grabs on a direction + A (LEFT melon, RIGHT indy /
+method in vert, UP nosegrab, DOWN tailgrab, UP+LEFT crossbone, UP+RIGHT mute, DOWN+LEFT benihana, DOWN+RIGHT japan).
+Grinds on a direction + X with the owner's names (50-50, boardslide, nosegrind, 5-0, noseslide, crooked, smith, feeble)
+and X twice on the rail switches grind. Lip tricks on a direction + X (axle, nosepick, disaster, rock to fakie).
+Manuals and flatland moved off the shoulders: UP,DOWN manual, DOWN,UP nose manual, X,X pogo, A,A handstand, Y,Y casper,
+Y+X truck stand, X+A switch foot pogo, R revert, NO COMPLY is UP then release B and BONELESS is UP, UP then release B.
+Specials are direction sequences with a full gold bar: RIGHT,DOWN+A THE 900, UP,DOWN+Y DOUBLE KICKFLIP INDY, DOWN,RIGHT+X
+5-0 OVERTURN, UP,DOWN+X 1-2-3-4 MANUAL. The two DS shoulders keep the air spin and the ground nollie (L+B) and the
+revert (R); the owner allowed the shoulders to differ. The move list, the bottom-screen coach cards and `SKATE_COACH` in
+the kit carry the new keys.
+Not finished: none of this was played. There is still no DS emulator here, so the mapping is compiled and verified as data
+only: `strings` on the ROM shows the new list, not a hand on the pad.
+Commands and results: `make` in `ds/engine/skate3d` → exit 0, `nr_skate3d.nds` 562,556 B; `node tools/build_soprano.js` →
+`glorified_crew.nds` 562,556 B, `verify: ok`, sections SKCF,SKPK,SKLV,SKCH,SKLM,ASET; the page rebuilt
+(`editor/build_editor.py`), copied to `launcher/studio.html`, `launcher.cjs` rebuilt with esbuild;
+`test_skate_levels` 45/0, `test_skate_pro` 24/0, `test_skate_thps` 30/0, `test_rom_markers` 34/0, `test_fixes` 25/0,
+`test_kit` 50/0, `test_build_stamp` 14/0.
+Verified on: not run. The handheld is the first test of the feel.
+Next task: play `glorified_crew.nds` on the RG DS Plus and try one flip, one grab and one grind per direction, then a
+manual chain and each of the four specials.
+
+## 2026-12-10 — Freebuff — Tony Soprano (DS): the landing bounce, and a paged move list
 Owner: "when you come down from the air on the vert ramp the bottom part of the ramp now wants to bounce you out", and "I
 want the move list to go more like this" (the classic THPS list with RG DS Plus button names).
 Files inspected: `ds/engine/skate3d/source/skate3d.c` (vert air, `land()`, the ground/drop-off tests, `tricks_screen`),

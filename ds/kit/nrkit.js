@@ -542,12 +542,12 @@ NR.skateLandmarks = levels => {
    engine that does not know the section still boots the same game. */
 NR.SKATE_COACH = [
     { ds: 'B', name: 'OLLIE', combo: 'HOLD, RELEASE', hint: 'HOLD B, RELEASE' },
-    { ds: 'Y', name: 'KICKFLIP', combo: 'IN AIR', hint: 'Y IN THE AIR' },
-    { ds: 'A', name: 'GRAB', combo: 'IN AIR', hint: 'HOLD A IN AIR' },
-    { ds: 'X', name: 'GRIND', combo: 'NEAR RAIL', hint: 'X NEAR A RAIL' },
-    { ds: 'L', name: 'MANUAL', combo: 'ON GROUND', hint: 'TAP L, D-PAD' },
-    { ds: 'DPAD', name: 'SPIN', combo: 'IN AIR', hint: 'D-PAD IN AIR' },
-    { ds: 'A+Y', name: 'SPECIAL', combo: 'METER FULL', hint: 'A+Y IN AIR' }
+    { ds: 'Y', name: 'KICKFLIP', combo: 'IN AIR', hint: 'LEFT + Y IN AIR' },
+    { ds: 'A', name: 'GRAB', combo: 'IN AIR', hint: 'DIR + A IN AIR' },
+    { ds: 'X', name: 'GRIND', combo: 'NEAR RAIL', hint: 'DIR + X AT RAIL' },
+    { ds: 'DPAD', name: 'MANUAL', combo: 'ON GROUND', hint: 'TAP UP THEN DOWN' },
+    { ds: 'LR', name: 'SPIN', combo: 'IN AIR', hint: 'L / R IN AIR' },
+    { ds: 'GOLD', name: 'SPECIAL', combo: 'METER FULL', hint: 'FULL BAR + KEY' }
 ];
 NR.skateCoach = list => {
     const b = new Uint8Array(4 + 7 * 48), put = (o, s, n) => { const t = String(s || '').toUpperCase().slice(0, n - 1); for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i) & 127; };

@@ -545,3 +545,38 @@ Checked with `ds/tools/skatebot.py` on a `-DSK_QUICK -DSK_DBG` build (state read
 * off the deck (+z, rolling in) with X: `grind 6`, combo 268.
 The shipped ROM is rebuilt clean (no debug defines): `glorified_crew.nds` 559,484 B, verify ok, boots to its title.
 Not checked: the handheld, and the N64 build (its own `skate64.c` still has the older moveset).
+
+# The owner's button layout (2026-12-10)
+
+Owner: "the shoulder functions can be different but the other buttons that don't require l2 or r2 should be changed to
+what I said". Every face button and d-pad move now follows that list. The two shoulders a DS ROM really has keep the
+moves the owner did not pin to a face button: L and R spin in the air, L+B is the nollie on the ground, R is the revert
+in the landing window.
+
+`skate3d.c`:
+* `dirn(dx, dy)` turns the pad into one of nine directions (0 none, 1 up, 2 down, 3 left, 4 right, 5 up-left, 6 up-right,
+  7 down-left, 8 down-right). The flips, the grabs, the grinds and the lip catches all pick their move from it, so one
+  table describes each family, as in the owner's list.
+* Flips (air + Y): LEFT kickflip, RIGHT heelflip, UP impossible, DOWN pop shove-it, UP+LEFT hardflip, UP+RIGHT inward
+  heelflip, DOWN+LEFT varial kickflip, DOWN+RIGHT varial heelflip, Y alone kickflip. Y again within 24 frames of the same
+  flip replaces it with DOUBLE, and a third tap with TRIPLE, scored at 2x and 3x. `air_t > flip_t + 7` is the debounce.
+* Grabs (air + A): LEFT melon, RIGHT indy (method in vert), UP nosegrab, DOWN tailgrab, UP+LEFT crossbone, UP+RIGHT mute,
+  DOWN+LEFT benihana, DOWN+RIGHT japan.
+* Grinds (rail + X): the direction picks 50-50, boardslide, nosegrind, 5-0, noseslide, crooked, smith or feeble; X twice
+  within 16 frames switches to the next grind (`gtap_t`).
+* Lip tricks (coping + X): X axle, UP nosepick, DOWN disaster, LEFT/RIGHT rock to fakie.
+* Manuals: UP,DOWN manual, DOWN,UP nose manual, X,X pogo, A,A handstand, Y,Y casper, Y+X truck stand, X+A switch foot
+  pogo. `man_btn` / `man_btn_t` hold the first key of the pair and reset when a manual starts. The shoulder manual is gone.
+* Flat: NO COMPLY is UP then release B (`up2_t`), BONELESS is UP, UP then release B, plain release B is the ollie. The old
+  ground R+Y boneless, R+DOWN+Y no comply and air R fingerflip/laser flip sets are removed, so an R press is only a spin
+  or a revert.
+* Specials (gold bar full, `seq_t` / `seq_a` / `seq_b` keep the last two directions for 40 frames): RIGHT,DOWN+A THE 900
+  (a 900 rotation), UP,DOWN+Y DOUBLE KICKFLIP INDY, DOWN,RIGHT+X 5-0 OVERTURN in a 5-0, UP,DOWN+X 1-2-3-4 MANUAL. A+full
+  in the air is still SATELLITE AIR in vert and JABRONI DRIVER elsewhere.
+* `MOVE_PAGES` now prints those keys and only moves the engine does, and the seven `COACH` cards and `NR.SKATE_COACH` in
+  `kit/nrkit.js` were changed with it.
+
+Checked: `make` builds clean (562,556 B), `build_soprano.js` verifies the sections, the ROM strings carry the new list and
+coach hints, and the host tests pass (skate_levels 45, skate_pro 24, skate_thps 30, rom_markers 34, fixes 25, kit 50,
+build_stamp 14). Not checked: played on hardware or an emulator. There is no DS emulator in this workspace (no
+`libGL.so.1`), so no key press was seen to make a move.

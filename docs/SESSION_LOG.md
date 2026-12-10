@@ -1,10 +1,15 @@
-## 2026-12-10 (latest) — Freebuff — a fresh ROMs download with both skating fixes
-Owner: give me a new updated roms file.
-No game code changed. Packed the two current skating builds into `downloads/Notareal_ROMs_2026-12-10.zip` (0.9 MB):
-`roms/NDS/ICW Indie Promotion.nds` and `roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds`, with a `README.txt` that
-names the ROMs folder and the DraStic core and lists the vert fixes. Checksums of the ROMs inside the zip match the
-shipped artifacts (`8613e64e...` ICW 1,863,044 B, `ebb90186...` Tony 559,484 B), which are the builds measured in the two
-entries below. `downloads/README.md` has the new section.
+## 2026-12-10 (latest) — Freebuff — a fresh ROMs download with everything from today
+Owner: give me a new updated roms file; then: that is not all we worked on today.
+No game code changed. Packed every ROM that changed in this session's work into `downloads/Notareal_ROMs_2026-12-10.zip`
+(3.4 MB), sorted for the handheld, with a `README.txt` that names each ROM folder and core and lists what is new in each
+game: `roms/NDS/ICW Indie Promotion.nds`, `roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds`,
+`roms/NDS/Somari Maker.nds`, `roms/N64/Get Away Drivers.z64`, `roms/N64/Convenience Store 64.z64`.
+Checksums of all five files inside the zip match the shipped builds: ICW `8613e64e` 1,863,044 B, Tony `ebb90186`
+559,484 B, Somari Maker `0e1d6aea` 514,428 B, Get Away Drivers `eedd6a42` 4,198,400 B, Convenience Store 64
+`349611d6` 4,198,400 B.
+Left out on purpose: the N64 Tony Soprano `glorified_crew.z64` is byte-identical to the 2026-12-09 build (the vert fixes
+are in the DS engine), and the SNES Hounds source changed but no ROM was rebuilt.
+`downloads/README.md` has the new section.
 Not verified: the ROMs were not played on the handheld here.
 
 ## 2026-12-10 (later) — Freebuff — Jabroni Hawk: the ramp catches a big vert air

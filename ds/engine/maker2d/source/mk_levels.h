@@ -52,6 +52,9 @@ static void gen_level(Slot *s, u32 seed, int theme, int diff, int boss, int styl
         { gap(s, c + 2, 5); gput(s, 9, c + 1, T_LIFT); for (int i = 0; i < 4; i++) gput(s, 6, c + 3 + i, T_COIN); c += 13; }
         else if (k < 111)  // a pair of warp pipes: stand on the first, press DOWN, come out of the second
         { if (!warp_open) { gput(s, 9, c + 2, T_WARP); warp_open = 1; c += 5; } else { gput(s, 9, c + 2, T_WARP); warp_open = 0; c += 5; } }
+        else if (k < 114 && diff >= 2)  // a tunnel with a boost pad in front of it: run in low, get fired out of the top
+        { for (int j = 0; j < 5; j++) for (int i = 0; i < 2; i++) gput(s, 9 - j, c + 3 + i, T_TUNNEL);
+          gput(s, 9, c + 1, T_BOOSTR); for (int i = 0; i < 3; i++) gput(s, 2, c + 2 + i, T_COIN); c += 9; }
         else { for (int i = 0; i < w - 2; i++) gput(s, 8, c + 1 + i, T_COIN); c += w; }
     }
     if (warp_open) for (int cc = len - 1; cc >= 0; cc--) for (int rr = 0; rr < LH; rr++) if (s->t[rr][cc] == T_WARP) { s->t[rr][cc] = T_PIPE; cc = -1; break; }   // an unpaired warp becomes a plain pipe
@@ -77,4 +80,6 @@ static void camp_level(Slot *s, int k)
     gen_level(s, 1000 + k * 7919, WORLD_THEME[w], diff, n == 4, (w + n) & 3 ? 1 : (w & 3));
     sprintf(s->name, "WORLD %d-%d", w + 1, n + 1);
     if (diff >= 6 && n == 2) s->scroll = 1; if (diff >= 8 && n == 1) s->scroll = 2;
+    // level 40 is the last one, so the main boss waits there: Dr. Gatorman in his metal-cup copter, not a world boss
+    if (k == NCAMP - 1) for (int r = 0; r < LH; r++) for (int c = 0; c < s->len; c++) if ((s->o[r][c] & 63) >= O_BHOP) s->o[r][c] = O_BGAT;
 }

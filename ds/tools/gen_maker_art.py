@@ -378,7 +378,40 @@ def boss_flamer(f):
     c.ell(3, 24, 3, 4, 60); c.rect(6, 28, 10, 31, 61); c.rect(16, 28, 20, 31, 61)
     if f == 1: c.ell(31, 13, 2, 2, 86); c.rect(30, 12, 31, 14, 87)
     return c.outline()
-for n, fn in (('hopper', boss_hopper), ('thrower', boss_thrower), ('charger', boss_charger), ('flamer', boss_flamer)):
+def boss_gatorman(f):
+    # the fifth boss: a big snapping turtle in a white shirt and red suspenders with a zig-zag red mustache, flying in a
+    # helicopter that is a metal cup with the propeller underneath it, and throwing small enemies at the hero
+    c = Cv(32, 32); lif = 1 if f else 0
+    # the copter: a metal cup with the propeller underneath it (the blades sweep wider on the second frame)
+    c.rect(15, 28, 17, 30, 25)
+    c.rect(3 - f, 30, 28 + f, 31, 26); c.rect(1, 29, 6, 29, 27); c.rect(25, 29, 30, 29, 27); c.rect(15, 29, 17, 29, 28)
+    c.rect(6, 19, 26, 20, 28)
+    for y in range(21, 28):
+        ins = (y - 21) // 3; c.rect(7 + ins, y, 25 - ins, y, 27)
+    c.rect(8, 21, 9, 27, 28); c.rect(23, 21, 24, 27, 26)
+    c.rect(4, 21, 5, 23, 27); c.rect(27, 21, 28, 23, 27)          # cup handles
+    # shell on his back (brown, ribbed)
+    c.rect(7, 14 + lif, 26, 17 + lif, 52); c.rect(9, 14 + lif, 9, 17 + lif, 54); c.rect(24, 14 + lif, 24, 17 + lif, 54); c.rect(7, 13 + lif, 26, 13 + lif, 55)
+    # white shirt with red suspenders and a buckle
+    c.rect(12, 13 + lif, 21, 21, WHITE)
+    for x in (14, 19): c.rect(x, 13 + lif, x, 21, 45)
+    c.rect(16, 18 + lif, 17, 19 + lif, 44)
+    # arms: the right one is up with a small enemy in the hand on the throw frame
+    c.rect(10, 15 + lif, 12, 19 + lif, 48); c.ell(10, 20 + lif, 2.5, 2.5, 48)
+    if f: c.rect(21, 11 + lif, 24, 16 + lif, 48); c.ell(24, 10 + lif, 2.5, 2.5, 48); c.ball(27, 11, 3, 3, 32)
+    else: c.rect(21, 14 + lif, 24, 19 + lif, 48); c.ell(24, 20 + lif, 2.5, 2.5, 48)
+    # head: a big snapping turtle head with the snout and the teeth
+    c.ball(17, 7 + lif, 7, 6.5, 48)
+    c.ell(17, 11 + lif, 4, 2.5, 50); c.rect(13, 12 + lif, 21, 12 + lif, 29)
+    for x in (14, 16, 19, 21): c.px(x, 13 + lif, WHITE)
+    for x in (13, 20):   # white eyes with dark pupils and angry red brows
+        c.rect(x - 2, 3 + lif, x + 2, 6 + lif, WHITE); c.rect(x, 4 + lif, x + 1, 6 + lif, 29); c.rect(x - 3, 1 + lif, x + 3, 2 + lif, 44)
+    # thin zig-zag red mustache under the eyes, with the tips rolled up
+    for i, x in enumerate(range(12, 23)):
+        y = 9 + (i & 1); c.rect(x, y, x, y + (0 if i & 1 else 1), 46)
+    c.rect(11, 8, 11, 10, 46); c.rect(23, 8, 23, 10, 46)
+    return c.outline()
+for n, fn in (('hopper', boss_hopper), ('thrower', boss_thrower), ('charger', boss_charger), ('flamer', boss_flamer), ('gatorman', boss_gatorman)):
     for f in range(2): add('b_%s%d' % (n, f), fn(f))
 # ---- heroes
 def hero(h, big, pose):   # h 0/1, big -> 16x28, pose 0 idle 1-3 run 4 jump 5 skid 6 hurt 7-8 goal
@@ -516,6 +549,23 @@ def tile_boost(right, f):
     return c.outline()
 for f in range(2): add('boostr%d' % f, tile_boost(1, f))
 for f in range(2): add('boostl%d' % f, tile_boost(0, f))
+def spr_tube():   # Sonic-style tunnel: a metal tube 2 tiles wide and 5 tall, hollow in the middle so the hero shows inside
+    c = Cv(32, 80)
+    for y in range(80):
+        for x0 in (0, 26):
+            c.rect(x0, y, x0 + 5, y, 25); c.rect(x0 + 1, y, x0 + 1, y, 27); c.rect(x0 + 5, y, x0 + 5, y, 26)
+        c.px(6, y, 26); c.px(25, y, 28)                     # inner shadow / lit edge
+    for y in (8, 24, 40, 56, 72):                            # ring joints, on the walls only
+        c.rect(0, y, 7, y + 1, 28); c.rect(24, y, 31, y + 1, 28)
+        c.rect(0, y + 2, 7, y + 2, 26); c.rect(24, y + 2, 31, y + 2, 26)
+    c.rect(6, 0, 25, 0, 28); c.rect(6, 1, 25, 1, 27)         # mouth rims at the top and the bottom
+    c.rect(6, 79, 25, 79, 28); c.rect(6, 78, 25, 78, 27)
+    return c.outline()
+_tb = spr_tube()
+for _r in range(5):
+    for _c in range(2):
+        _p = Cv(16, 16); _p.a = _tb.a[_r * 16:(_r + 1) * 16, _c * 16:(_c + 1) * 16].copy()
+        add('tube%d' % (_r * 2 + _c), _p)
 
 # ---- UI icons (16x16)
 def ic(name, fn): add('ui_' + name, fn(Cv(16, 16)).outline())

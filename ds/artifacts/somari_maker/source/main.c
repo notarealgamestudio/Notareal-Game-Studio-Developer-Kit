@@ -44,7 +44,7 @@ static SaveX X;
 static int ch_lives, ch_level, ch_over, ch_last_deaths, ch_this_clears;
 
 // ---- debug probes for the headless test (read with nm + a RAM dump)
-__attribute__((used)) volatile int dbg_song, dbg_mnote_v, dbg_keys, dbg_onlift, dbg_mode, dbg_px, dbg_py, dbg_coins, dbg_pw, dbg_slots, dbg_unlocked, dbg_win, dbg_bosses, dbg_dead, dbg_item, dbg_cleared, dbg_nlev, dbg_star, dbg_gfrm, dbg_pf, dbg_t_all, dbg_t_max, dbg_roll, dbg_loop, dbg_vx, dbg_ctx, dbg_lives, dbg_camx, dbg_tab, dbg_zoom, dbg_sx, dbg_undo, dbg_theme, dbg_vy, dbg_ground, dbg_unlock_all, dbg_len;
+__attribute__((used)) volatile int dbg_song, dbg_mnote_v, dbg_keys, dbg_onlift, dbg_mode, dbg_px, dbg_py, dbg_coins, dbg_pw, dbg_slots, dbg_unlocked, dbg_win, dbg_bosses, dbg_dead, dbg_item, dbg_cleared, dbg_nlev, dbg_star, dbg_gfrm, dbg_pf, dbg_t_all, dbg_t_max, dbg_roll, dbg_loop, dbg_vx, dbg_ctx, dbg_lives, dbg_camx, dbg_tab, dbg_zoom, dbg_sx, dbg_undo, dbg_theme, dbg_vy, dbg_ground, dbg_unlock_all, dbg_len, dbg_tube, dbg_btype, dbg_bx, dbg_by, dbg_thrown;
 
 // ---- sound
 static int kill_at[16], rr;
@@ -320,10 +320,11 @@ static void draw_entities(void)
         case E_SHELL: if (e->state) blit(AR(A_SHELL0 + ((e->state == 2 ? gfrm >> 1 : 0) & 1) * 256), 16, 16, sx, sy, 0, 0); else draw_obj(O_SHELL | w, sx, sy, 16, dir, e->timer); break;
         case E_FLY: draw_obj(O_FLY, sx, sy, 16, dir, e->timer); break;
         case E_SPIKER: draw_obj(O_SPIKER | w, sx, sy, 16, dir, e->timer); break;
-        case E_BHOP: case E_BTHR: case E_BCHG: case E_BFLM:
+        case E_BHOP: case E_BTHR: case E_BCHG: case E_BFLM: case E_BGAT:
         {
             if (e->inv > 0 && (e->inv & 2)) break;
-            int act = e->type == E_BHOP ? e->state == 1 : e->type == E_BTHR ? (e->timer % 90) > 50 : e->type == E_BCHG ? e->state == 1 : (e->timer % 110) > 60 && (e->timer % 110) < 85;
+            int act = e->type == E_BHOP ? e->state == 1 : e->type == E_BTHR ? (e->timer % 90) > 50 : e->type == E_BCHG ? e->state == 1
+                    : e->type == E_BFLM ? ((e->timer % 110) > 60 && (e->timer % 110) < 85) : ((e->timer % 130) > 34 && (e->timer % 130) < 62);
             draw_obj(O_BHOP + (e->type - E_BHOP), x + 13 - 16, y + bh - 16, 16, dir, act);
             if (e->type == E_BCHG && e->state == 2) text(x + 4, y - 8, "!?", C_GOLD);
             break;
@@ -339,7 +340,7 @@ static void draw_player(void)
 {
     int x = (P.b.x >> FXS) - camx - 2, bot = (P.b.y >> FXS) + P.b.h, big = P.b.h == 28, star = P.star > 0 && ((gfrm >> 1) & 1), pose;
     if (P.inv > 0 && (P.inv & 4) && !P.dead) return;
-    int spin = P.inloop || P.roll || P.jspin || P.sdc > 0;
+    int spin = P.inloop || P.intube || P.roll || P.jspin || P.sdc > 0;
     if (spin)
     {
         int f = P.sdc > 0 ? (gfrm >> 1) & 3 : (P.anim >> 2) & 3, cy = (P.b.y >> FXS) + P.b.h / 2 - 8;
@@ -373,7 +374,7 @@ static void draw_play_top(void)
     }
     if (phero == 1) { hud_chip(178, 17, 76); text(182, 19, P.spark ? "SPARK 1" : "SPARK 0", P.spark ? C_GOLD : C_GREY); }
     if (spark_flash > 0) for (int y = 0; y < 192; y += 2) for (int x = (y & 2); x < 256; x += 4) px(x, y, C_WHITE);   // the spark's white flash
-    for (int i = 0; i < MAXE; i++) if (en[i].type >= E_BHOP && en[i].type <= E_BFLM && abs(((en[i].b.x >> FXS) + 13) - (camx + 128)) < 200)
+    for (int i = 0; i < MAXE; i++) if (en[i].type >= E_BHOP && en[i].type <= E_BGAT && abs(((en[i].b.x >> FXS) + 13) - (camx + 128)) < 200)
     { for (int k = 0; k < 5; k++) { rect(87 + k * 16, 18, 16, 7, 0x8000); rect(88 + k * 16, 19, 14, 5, k < en[i].hp ? C_RED : CRGB(8, 2, 2)); } texto(108, 27, "BOSS", C_WHITE); break; }
     if (pmsg_t > 0) { rect(0, 78, 256, 20, 0x8000); textc(128, 84, pmsg, C_WHITE); }
     if (intro_t > 0)   // the course card: name, look, what the goal wants and who you play, before the level starts
@@ -412,21 +413,45 @@ static void do_redo(void) { if (!r_n) { say_e("NOTHING TO REDO", 40); return; } 
 static int is_boss(int o) { return (o & 63) >= O_BHOP && o < O_LOOPMARK; }
 static void remove_loop_at(int c, int r)   // erase a whole loop given any of its cells
 {
-    int k = W.o[r][c] - O_LOOPMARK; if (k < 0 || k > 15) return; int ac = c - (k & 3), ar = r - (k >> 2);
-    for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) if (ar + j >= 0 && ar + j < LH && ac + i < W.len && W.o[ar + j][ac + i] >= O_LOOPMARK) { W.o[ar + j][ac + i] = 0; if (W.t[ar + j][ac + i] == T_LOOP) W.t[ar + j][ac + i] = 0; }
+    int k = W.o[r][c] - O_LOOPMARK; if (k < 0 || k > 24) return; int ac = c - (k % 5), ar = r - (k / 5);
+    for (int j = 0; j < 5; j++) for (int i = 0; i < 5; i++) if (ar + j >= 0 && ar + j < LH && ac + i < W.len && W.o[ar + j][ac + i] >= O_LOOPMARK) { W.o[ar + j][ac + i] = 0; if (W.t[ar + j][ac + i] == T_LOOP) W.t[ar + j][ac + i] = 0; }
 }
-static int put_loop(int c, int r)   // (c,r) = bottom-left cell of the 4x4 footprint, standing on a floor
+static int put_loop(int c, int r)   // (c,r) = bottom-left cell of the 5x5 footprint, standing on a floor
 {
-    int ar = r - 3; if (ar < 0 || c + 3 >= W.len) { say_e("NO ROOM FOR LOOP", 60); return 0; }
-    for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) if (solid_t(W.t[ar + j][c + i]) || W.o[ar + j][c + i] >= O_LOOPMARK) { say_e("LOOP NEEDS EMPTY SPACE", 70); return 0; }
-    for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) { W.t[ar + j][c + i] = T_LOOP; W.o[ar + j][c + i] = O_LOOPMARK + j * 4 + i; }
-    if (r + 1 >= LH || !solid_t(W.t[r + 1][c + 1]) || !solid_t(W.t[r + 1][c + 2])) say_e("LOOP NEEDS FLOOR UNDER IT", 90);
+    int ar = r - 4; if (ar < 0 || c + 4 >= W.len) { say_e("NO ROOM FOR LOOP", 60); return 0; }
+    for (int j = 0; j < 5; j++) for (int i = 0; i < 5; i++) if (solid_t(W.t[ar + j][c + i]) || W.o[ar + j][c + i] >= O_LOOPMARK) { say_e("LOOP NEEDS EMPTY SPACE", 70); return 0; }
+    for (int j = 0; j < 5; j++) for (int i = 0; i < 5; i++) { W.t[ar + j][c + i] = T_LOOP; W.o[ar + j][c + i] = O_LOOPMARK + j * 5 + i; }
+    if (r + 1 >= LH || !solid_t(W.t[r + 1][c + 2]) || !solid_t(W.t[r + 1][c + 3])) say_e("LOOP NEEDS FLOOR UNDER IT", 90);
+    edit_ver++; W.cleared = 0; return 1;
+}
+// Tunnels: 2 x 5 cells of T_TUNNEL standing on a floor. No o-layer marks are needed: the bottom-left cell (floor under
+// it, no tunnel to its left) is the anchor, and both the editor and the play code find a tube from any of its cells.
+static int tube_bottom(int c, int r, int *bc, int *br)
+{
+    if (r < 0 || r >= LH || c < 0 || c >= W.len || W.t[r][c] != T_TUNNEL) return 0;
+    int l = c; if (l > 0 && W.t[r][l - 1] == T_TUNNEL) l--;
+    int b = r; while (b + 1 < LH && W.t[b + 1][l] == T_TUNNEL) b++;
+    *bc = l; *br = b; return 1;
+}
+static void remove_tube_at(int c, int r)
+{
+    int bc, br; if (!tube_bottom(c, r, &bc, &br)) return;
+    for (int j = 0; j < TUBE_H; j++) for (int i = 0; i < TUBE_W; i++) { int rr_ = br - j, cc = bc + i; if (rr_ >= 0 && rr_ < LH && cc < W.len && W.t[rr_][cc] == T_TUNNEL) W.t[rr_][cc] = T_AIR; }
+}
+static int put_tube(int c, int r)   // (c,r) = the cell the maker tapped: the tube grows up from the floor below it
+{
+    while (r + 1 < LH && !solid_t(W.t[r + 1][c]) && W.t[r + 1][c] != T_TUNNEL) r++;
+    int ar = r - TUBE_H + 1; if (ar < 0 || c + TUBE_W - 1 >= W.len) { say_e("NO ROOM FOR TUNNEL", 60); return 0; }
+    for (int j = 0; j < TUBE_H; j++) for (int i = 0; i < TUBE_W; i++) if ((W.t[ar + j][c + i] && W.t[ar + j][c + i] != T_TUNNEL) || (W.o[ar + j][c + i] && W.o[ar + j][c + i] < O_LOOPMARK)) { say_e("TUNNEL NEEDS EMPTY SPACE", 70); return 0; }
+    for (int j = 0; j < TUBE_H; j++) for (int i = 0; i < TUBE_W; i++) { W.t[ar + j][c + i] = T_TUNNEL; W.o[ar + j][c + i] = 0; }
+    if (r + 1 >= LH || !solid_t(W.t[r + 1][c])) say_e("TUNNEL NEEDS FLOOR UNDER IT", 90);
     edit_ver++; W.cleared = 0; return 1;
 }
 static int put_tile(int c, int r, int id)
 {
     edit_ver++;
     if (W.o[r][c] >= O_LOOPMARK) remove_loop_at(c, r);
+    if (W.t[r][c] == T_TUNNEL && id != T_TUNNEL) remove_tube_at(c, r);
     if (id == T_LOOP) return put_loop(c, r);
     if (id == T_START) for (int rr_ = 0; rr_ < LH; rr_++) for (int cc = 0; cc < W.len; cc++) if (W.t[rr_][cc] == T_START) W.t[rr_][cc] = T_AIR;
     if (solid_t(id) || id == T_START || id == T_GOAL) W.o[r][c] = 0;
@@ -442,8 +467,9 @@ static int put_obj(int c, int r, int id)
 static void paint(int c, int r, int first)
 {
     const Item *it = &BAG[ed_tab][ed_idx];
-    if (ed_tool == TL_ERASE) { if (W.t[r][c] || W.o[r][c]) { edit_ver++; if (W.o[r][c] >= O_LOOPMARK) remove_loop_at(c, r); W.t[r][c] = 0; W.o[r][c] = 0; W.cleared = 0; sfx_stomp(); } return; }
+    if (ed_tool == TL_ERASE) { if (W.t[r][c] || W.o[r][c]) { edit_ver++; if (W.o[r][c] >= O_LOOPMARK) remove_loop_at(c, r); else if (W.t[r][c] == T_TUNNEL) remove_tube_at(c, r); W.t[r][c] = 0; W.o[r][c] = 0; W.cleared = 0; sfx_stomp(); } return; }
     if (it->kind == K_TILE) { if (it->id == T_LOOP) { if (first && W.o[r][c] < O_LOOPMARK) { put_tile(c, r, T_LOOP); sfx_bump(); } }
+        else if (it->id == T_TUNNEL) { if (first) { put_tube(c, r); sfx_bump(); } }
         else if (W.t[r][c] == it->id && has_alt(it->id)) { if (first) { W.o[r][c] ^= O_ALT; edit_ver++; W.cleared = 0; sfx_power(); } }   // tap again: the item's second setting
         else if (W.t[r][c] != it->id || W.o[r][c]) { put_tile(c, r, it->id); sfx_bump(); } }
     else { int cur = W.o[r][c]; if ((cur & 63) == it->id && cur < O_LOOPMARK) { if (first && it->id != O_FLY && !is_boss(it->id)) { W.o[r][c] ^= O_WING; edit_ver++; W.cleared = 0; sfx_power(); } } else if (put_obj(c, r, it->id)) sfx_bump(); }
@@ -466,7 +492,7 @@ static void fill_row(int c, int r)
     for (int cc = c; cc < W.len; cc++)
     {
         if (W.o[r][cc] >= O_LOOPMARK) remove_loop_at(cc, r);
-        if (it->kind == K_TILE) { if (it->id == T_LOOP) return; W.t[r][cc] = it->id; W.o[r][cc] = 0; } else W.o[r][cc] = it->id;
+        if (it->kind == K_TILE) { if (it->id == T_LOOP || it->id == T_TUNNEL) return; W.t[r][cc] = it->id; W.o[r][cc] = 0; } else W.o[r][cc] = it->id;
     }
     edit_ver++; W.cleared = 0; say_e("FILLED TO THE END", 60);
 }
@@ -559,6 +585,7 @@ static void edit_update(void)
             {
                 undo_push();
                 if (W.o[r][c] >= O_LOOPMARK) { moving = 0; say_e("LOOPS: ERASE THEN PLACE", 60); }
+                else if (W.t[r][c] == T_TUNNEL) { moving = 0; say_e("TUNNELS: ERASE THEN PLACE", 60); }
                 else if (W.o[r][c]) { mv_o = W.o[r][c]; mv_t = 0; W.o[r][c] = 0; moving = 1; }
                 else if (W.t[r][c]) { mv_t = W.t[r][c]; mv_o = 0; W.t[r][c] = 0; moving = 1; }
                 mv_fc = c; mv_fr = r; edit_ver++;
@@ -643,6 +670,7 @@ static void draw_edit_bottom(void)
         if (it->kind == K_OBJ) { draw_obj(it->id, x + 11, y + 8, 16, 1, 0); }
         else if (it->id == T_LIFT || it->id == T_FALL) draw_tile(it->id, x + 4, y + 12, 10, W.t, W.len, 0, 0);
         else if (it->id == T_LOOP) blit_sc(AR(A_RING), 64, 64, x + 7, y + 3, 24, 26, 0);
+        else if (it->id == T_TUNNEL) { blit_sc(AR(A_TUBE0), 16, 16, x + 8, y + 5, 9, 8, 0); blit_sc(AR(A_TUBE4), 16, 16, x + 8, y + 13, 9, 8, 0); blit_sc(AR(A_TUBE8), 16, 16, x + 8, y + 21, 9, 8, 0); }
         else if (it->id == T_PIPE || it->id == T_ONEWAY || it->id == T_GOAL) { static u8 dummy[LH][LW]; dummy[1][1] = it->id == T_ONEWAY ? T_ONEWAY : T_AIR; draw_tile(it->id, x + 11, y + 8, 16, dummy, 5, 1, 1); }
         else draw_tile(it->id, x + 11, y + 8, 16, W.t, W.len, 0, 0);
         draw_o = W.o;
@@ -933,7 +961,9 @@ int main(int argc, char **argv)
         }
         if (dbg_unlock_all) { for (int k = 0; k < NCAMP; k++) X.ccleared[k] = 1; dbg_unlock_all = 0; }   /* test hook: the bot opens every campaign level */
         dbg_len = CW.len; dbg_mode = mode; dbg_px = P.b.x >> FXS; dbg_py = P.b.y >> FXS; dbg_coins = P.coins; dbg_pw = P.pw; dbg_slots = nused(); dbg_unlocked = unlocked; dbg_win = P.win; dbg_bosses = bosses; dbg_dead = P.dead; dbg_item = ed_idx; dbg_cleared = (mode == M_EDIT) ? W.cleared : S[sel].cleared; dbg_nlev = sel; dbg_star = P.star; dbg_gfrm = gfrm;
-        dbg_song = mus_song; dbg_mnote_v = dbg_mnote; dbg_keys = P.keys; dbg_onlift = P.onlift; dbg_roll = P.roll; dbg_loop = P.inloop; dbg_vx = P.b.vx; dbg_vy = P.b.vy; dbg_ground = P.ground; dbg_ctx = play_ctx; dbg_lives = ch_lives; dbg_camx = camx; dbg_tab = ed_tab; dbg_zoom = ed_zoom; dbg_sx = ed_sx; dbg_undo = u_n; dbg_theme = W.theme;
+        dbg_song = mus_song; dbg_mnote_v = dbg_mnote; dbg_keys = P.keys; dbg_onlift = P.onlift; dbg_roll = P.roll; dbg_loop = P.inloop; dbg_tube = P.intube;
+        dbg_btype = -1; dbg_bx = dbg_by = -1; dbg_thrown = 0; for (int bi = 0; bi < MAXE; bi++) if (en[bi].type >= E_BHOP && dbg_btype < 0) { dbg_btype = en[bi].type; dbg_bx = (en[bi].b.x >> FXS) + 13; dbg_by = en[bi].b.y >> FXS; }
+        for (int bi = 0; bi < MAXE; bi++) if (en[bi].type && (en[bi].sub & 2)) { dbg_thrown = 1; break; } dbg_vx = P.b.vx; dbg_vy = P.b.vy; dbg_ground = P.ground; dbg_ctx = play_ctx; dbg_lives = ch_lives; dbg_camx = camx; dbg_tab = ed_tab; dbg_zoom = ed_zoom; dbg_sx = ed_sx; dbg_undo = u_n; dbg_theme = W.theme;
         dbg_t_all = cpuGetTiming(); if (mode == M_PLAY && dbg_t_all > dbg_t_max) dbg_t_max = dbg_t_all;
         swiWaitForVBlank(); if (drawt) { REG_BG3CNT = (REG_BG3CNT & ~(0x1F << 8)) | ((tback ? 8 : 0) << 8); tback ^= 1; } if (drawb) { DC_FlushRange(botb, sizeof botb); dmaCopy(botb, botv, sizeof botb); }
     }

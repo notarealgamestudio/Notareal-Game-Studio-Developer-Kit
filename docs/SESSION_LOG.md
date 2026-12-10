@@ -1,4 +1,37 @@
-## 2026-12-10 (latest) — Freebuff — Jabroni Hawk: a vert air that behaves like a skate game
+## 2026-12-10 (latest) — Freebuff — Somari Maker: a loop you can leave, Sonic tunnels, and Dr. Gatorman on level 40
+Owner: "the loop goes into itself creating a perpetual loop that you can't get out of ... the loop should probably be bigger",
+"tunnels that can go higher up on the screen or lower ... that shoots you out of the end of it ... like Sonic", "a fifth boss
+enemy that looks like a big snapping turtle ... name will be Dr. Gatorman the main boss on the 40th level he flies around in a
+helicopter that looks like a metal cup with a propeller on the bottom throwing smaller enemies at you".
+- **Loop trap:** the footprint was 4x4 (64 px) under 64 px of ring art, and `loop_step()` put the hero back down at the loop's
+  own entry point (`P.b.x = cx - w/2`, feet on the floor with speed), so the entry check caught him again on the next frame and
+  the loop ran for ever. The footprint is now 5x5 (80 px) and the full turn now ends past the far side of the ring
+  (`cx + ldir * (LOOP_R + 10)`), 43 px away from the entry point, so the entry check can no longer see him. Radius 26 -> 33,
+  the entry test and `loop_step()` both use the new centre (`cell*16 + 40`) and floor (`(row + 5) * 16`), the ring art is drawn
+  at 5 x cell, and the editor marks 25 cells instead of 16.
+- **Tunnels:** new tile `T_TUNNEL` (SPIN tab, 6th item) and 10 new 16x16 art cells making a 32 x 80 metal tube, hollow in the
+  middle. Run into the bottom mouth at >= 0x1a0 and `tube_step()` carries the hero up the inside and fires him out of the top
+  (vy -0x5c0); fall into the top mouth and it carries him down and kicks him out of the bottom rolling at 0x400. The tube is
+  not solid. The editor grows it up from the first floor below the tapped cell, erases the whole tube from any cell and blocks
+  the move tool on it. The generator places a tunnel with a boost pad in front of it on difficulty 2 and up.
+- **Dr. Gatorman:** new enemy `E_BGAT` / object `O_BGAT` (bosses tab, 5th item) with 32x32 art in two frames: snapping turtle
+  head, white shirt, red suspenders, zig-zag red mustache, brown shell shoulders, a metal cup with a propeller underneath and a
+  small enemy in the raised hand. He hovers 46 px over the cell he is placed on, bobs, drifts at the hero, dips low every 300
+  frames so a jump reaches him, and throws a small walker every 130 frames. `camp_level()` puts him in campaign level 40 in
+  place of the world boss. All `<= E_BFLM` ranges became `<= E_BGAT` (kills, bolts, spark, contact, boss HUD).
+Checked in DeSmuME on the built ROM through a scripted RAM probe (no screenshots needed to read the state): loop ridden 42
+frames, exactly one entry and one exit, out at px 1898 and never re-entered; tunnel 16 frames of ride, fired out to py 28 and
+landed back on the floor at 146; Gatorman spawns as type 9, hovers at py 79-126 and throws a small enemy. `make` links clean
+(the only warnings are the old `sprintf` size notes). The editor and play screenshots were looked at for the ring, the tube
+and the boss.
+Shipped: `somari_maker.nds` 521,596 B, md5 `e9612a70` (`ds/artifacts/somari_maker/` with its source, `releases/
+NOTAREAL_ROMS.zip`, `downloads/Notareal_ROMs_2026-12-10.zip`). `tools/makerbot.py` still carries stale tab/lift coordinates
+from an older UI layout and fails those checks; the loop/tunnel/boss checks above were run separately, and the bot's
+"all 40 campaign levels start and run" check still passes.
+Not verified: the handheld and DraStic, the feel of the tube launch and the loop at top speed in the hands, and a full
+level-40 fight to the kill (only the spawn, hover and throw were observed).
+
+## 2026-12-10 — Freebuff — Jabroni Hawk: a vert air that behaves like a skate game
 Owner: "when you go up vert ramp it either tosses you way up in the air unnaturally or bounces you back towards the center
 of the level that's not how it works in Tony hawk".
 Three separate faults, all in the lip code of `ds/icw_source/house.c`:

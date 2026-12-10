@@ -110,6 +110,8 @@ for i in range(300):
     step(1); seen += 1 if rd('dbg_loop') else 0; maxvx = max(maxvx, rd('dbg_vx')); roll = roll or rd('dbg_roll')
 keys()
 check('boost pad launches the hero', maxvx >= 0x500, hex(maxvx)); check('hero rolls into a ball', roll == 1); check('loop carries the hero round (rail)', seen >= 10, seen)
+check('the 5x5 loop puts the hero out on the floor past the ring', rd('dbg_px') >= 230, rd('dbg_px'))
+check('the loop does not trap the hero (no re-entry)', rd('dbg_loop') == 0, (rd('dbg_loop'), rd('dbg_px')))
 shot('08_play')
 press('SELECT'); check('SELECT leaves test play', mode() == M['EDIT'])
 
@@ -131,6 +133,14 @@ p0 = rd('dbg_px'); step(50); p1 = rd('dbg_px'); check('the lift carries the hero
 fresh_slot(7); tab(2); bag(3); put(5, 7); tab(7); bag(4); put(5, 9); put(18, 9); put(18, 9); start_play(); step(40)
 check('hero stands on the first warp pipe', rd('dbg_ground') == 1 and rd('dbg_px') < 120, rd('dbg_px'))
 keys('DOWN'); step(3); keys(); step(5); check('DOWN on a warp pipe sends the hero to its pair', rd('dbg_px') > 250, rd('dbg_px')); shot('16_warp_play'); press('SELECT'); save_back()
+# ---- tunnel: a 2x5 tube on the floor with a boost pad in front of it (SPIN tab, 6th item)
+fresh_slot(5); tab(6); bag(5); put(10, 9); bag(3); put(6, 10); shot('17_tunnel_editor'); start_play()
+keys('RIGHT'); ride = 0; miny = 999; maxy = 0
+for i in range(170):
+    step(1); ride += 1 if rd('dbg_tube') else 0; miny = min(miny, rd('dbg_py')); maxy = max(maxy, rd('dbg_py'))
+keys(); check('the tunnel carries the hero up the tube', ride >= 8, ride)
+check('the tunnel fires the hero out of the top', miny <= 74 and maxy > miny + 20, (miny, maxy))
+shot('18_tunnel_play'); press('SELECT'); save_back()
 tap(*slot_xy(4)); tap(45, 138)
 # ---- spin dash: crouch + A charge, release DOWN (instant play from the camera with X)
 keys('X'); step(4); keys(); step(15); check('instant play (X) starts from the camera column', mode() == M['PLAY'] and 90 <= rd('dbg_px') <= 130, rd('dbg_px'))
@@ -174,6 +184,21 @@ for k in range(40):
     if not ok: fails.append('campaign level %d' % (k + 1)); print('FAIL campaign level %d started=%s progress=%d' % (k + 1, started, mx - x0))
     if mode() == M['PLAY']: press('SELECT'); step(4)
     if mode() != M['CAMP']: press('B'); step(3); tap(128, 63); step(3)
+# ---- level 40 must have the fifth boss, Dr. Gatorman, hovering in his copter
+if mode() == M['PLAY']: press('SELECT'); step(4)
+if mode() != M['CAMP']: press('B'); step(3); tap(128, 63); step(3)
+tap(8 + (39 % 8) * 30 + 10, 18 + (39 // 8) * 25 + 10); step(2); tap(60, 178); step(12)
+check('level 40 starts', mode() == M['PLAY'] and rd('dbg_ctx') == 2, (mode(), rd('dbg_ctx')))
+check('level 40 has the fifth boss (Dr. Gatorman, enemy type 9)', rd('dbg_btype') == 9, rd('dbg_btype'))
+near = False
+for f in range(1400):
+    keys('RIGHT', 'B', 'A') if f % 40 < 18 else keys('RIGHT', 'B'); step(1)
+    if rd('dbg_btype') == 9 and abs(rd('dbg_bx') - rd('dbg_px')) < 170: near = True; break
+keys(); step(60)
+check('hero reaches Dr. Gatorman in level 40', near, (rd('dbg_bx'), rd('dbg_px')))
+check('Dr. Gatorman hovers above the floor', 0 < rd('dbg_by') < 130, rd('dbg_by'))
+shot('19_gatorman')
+press('SELECT'); step(6)
 print('INFO campaign levels that start and run:', levels_ok, 'of 40; furthest px per level:', ' '.join('%d:%d/%d' % p for p in prog))
 check('all 40 campaign levels start and the hero runs at least 100 px', levels_ok == 40, levels_ok)
 print('INFO worst play frame ticks', rd('dbg_t_max'), '(budget ~560000 per 60Hz frame)')

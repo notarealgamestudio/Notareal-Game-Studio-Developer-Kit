@@ -3,20 +3,20 @@
 
 #define FXS 8
 typedef struct { s32 x, y, vx, vy; int w, h; } Body;
-enum { E_NONE, E_WALK, E_SHELL, E_FLY, E_SPIKER, E_BHOP, E_BTHR, E_BCHG, E_BFLM, E_BOLT, E_EPROJ, E_ITEM, E_PODO };
+enum { E_NONE, E_WALK, E_SHELL, E_FLY, E_SPIKER, E_BHOP, E_BTHR, E_BCHG, E_BFLM, E_BGAT, E_BOLT, E_EPROJ, E_ITEM, E_PODO };
 typedef struct { Body b; u8 type, state, dir, sub; s16 timer, hp, inv; s32 hx, hy; s8 dying; } En;   // hx/hy: home position (swoopers)
 #define MAXE 56
 typedef struct { s16 x, y, vx, vy, life; u16 c; } Part;
 #define MAXP 28
 
-static u8 pt[LH][LW], po[LH][LW]; static int nloop, loopc[8], loopr[8], plen = 160, pscroll, ptimer, ptime_left, cp_x, cp_y, deaths, tcount, hid_up, nfb, fbx[16], fby[16], camfx, last_hit_t; static s16 trail_x[300], trail_y[300]; static int trail_n;
+static u8 pt[LH][LW], po[LH][LW]; static int nloop, loopc[8], loopr[8], ntube, tubec[16], tuber[16], plen = 160, pscroll, ptimer, ptime_left, cp_x, cp_y, deaths, tcount, hid_up, nfb, fbx[16], fby[16], camfx, last_hit_t; static s16 trail_x[300], trail_y[300]; static int trail_n;
 typedef struct { s16 x0, x, dx; s32 fy; s16 vy, timer; u8 type, on, gone; } Lf;   // lifts: type 0 slides sideways, type 1 falls after you stand on it
 #define MAXL 12
 static Lf lf[MAXL]; static int nlf, nwarp, wx[8], wy[8];
 static En en[MAXE]; static Part pa[MAXP];
 static int prng = 12345; static int rnd(void) { prng = prng * 1103515245 + 12345; return (prng >> 16) & 0x7fff; }
 
-typedef struct { Body b; int keys, onlift, skid, roll, jspin, crouch, sdc, inloop, lang, lspd, ldir, lidx, slope, pw, star, inv, dir, ground, coy, jbuf, dj, anim, coins, dead, deadt, win, wint, shootcd, frames, onspr, spark; } Pl;   // spark: SONICHU's one-a-level screen clear, 0 = used
+typedef struct { Body b; int keys, onlift, skid, roll, jspin, crouch, sdc, inloop, lang, lspd, ldir, lidx, intube, tidx, tidir, tprog, tspd, slope, pw, star, inv, dir, ground, coy, jbuf, dj, anim, coins, dead, deadt, win, wint, shootcd, frames, onspr, spark; } Pl;   // spark: SONICHU's one-a-level screen clear, 0 = used
 static Pl P; static int ptheme, phero, bosses, boss_total, boss_hpmax, pmsg_t; static char pmsg[28]; static int camx, play_clear, frm;
 static int sx0, sy0;   // start position
 
@@ -82,14 +82,16 @@ static void spawn_item(int tx, int ty, int sub)
 {
     En *e = spawn(E_ITEM, tx * 16 + 1, ty * 16, 14, 14); if (!e) return; e->sub = sub; e->state = 16; e->dir = 1;
 }
-static const s8 BHP[4] = { 5, 5, 5, 5 };
+static const s8 BHP[5] = { 5, 5, 5, 5, 5 };
 
 static void area_scan(void)   // read the play layers (pt/po) into enemies, lifts, warps, fire bars and loops
 {
-    memset(en, 0, sizeof en); memset(pa, 0, sizeof pa); nlf = 0; nwarp = 0; nfb = 0; nloop = 0; bosses = 0; boss_total = 0; boss_hpmax = 5;
+    memset(en, 0, sizeof en); memset(pa, 0, sizeof pa); nlf = 0; nwarp = 0; nfb = 0; nloop = 0; ntube = 0; bosses = 0; boss_total = 0; boss_hpmax = 5;
     for (int ty = 0; ty < LH; ty++) for (int tx = 0; tx < LW; tx++)
     {
-        int o = po[ty][tx] >= O_LOOPMARK ? 0 : po[ty][tx] & 63, wing = po[ty][tx] >= O_LOOPMARK ? 0 : po[ty][tx] & O_WING; if (po[ty][tx] == O_LOOPMARK && nloop < 8) { loopc[nloop] = tx; loopr[nloop++] = ty; } En *e = 0; if (pt[ty][tx] == T_FIREBAR && nfb < 16) { fbx[nfb] = tx; fby[nfb++] = ty; }
+        int o = po[ty][tx] >= O_LOOPMARK ? 0 : po[ty][tx] & 63, wing = po[ty][tx] >= O_LOOPMARK ? 0 : po[ty][tx] & O_WING; if (po[ty][tx] == O_LOOPMARK && nloop < 8) { loopc[nloop] = tx; loopr[nloop++] = ty; }
+        if (pt[ty][tx] == T_TUNNEL && ntube < 16 && ty - TUBE_H + 1 >= 0 && (ty + 1 >= LH || solid_t(pt[ty + 1][tx])) && !(tx > 0 && pt[ty][tx - 1] == T_TUNNEL)) { tubec[ntube] = tx; tuber[ntube++] = ty; }   // bottom-left cell of a tube
+        En *e = 0; if (pt[ty][tx] == T_FIREBAR && nfb < 16) { fbx[nfb] = tx; fby[nfb++] = ty; }
         if ((pt[ty][tx] == T_LIFT || pt[ty][tx] == T_FALL) && nlf < MAXL) { Lf *l = &lf[nlf++]; memset(l, 0, sizeof *l); l->x0 = l->x = tx * 16; l->fy = (s32)(ty * 16) << 8; l->type = pt[ty][tx] == T_FALL; pt[ty][tx] = T_AIR; }
         if (pt[ty][tx] == T_START) { sx0 = tx * 16 + 2; sy0 = ty * 16 + 16 - 14; pt[ty][tx] = T_AIR; }
         switch (o)
@@ -102,8 +104,9 @@ static void area_scan(void)   // read the play layers (pt/po) into enemies, lift
         case O_BTHR: e = spawn(E_BTHR, tx * 16 - 5, ty * 16 - 10, 26, 26); break;
         case O_BCHG: e = spawn(E_BCHG, tx * 16 - 5, ty * 16 - 10, 26, 26); break;
         case O_BFLM: e = spawn(E_BFLM, tx * 16 - 5, ty * 16 - 10, 26, 26); break;
+        case O_BGAT: e = spawn(E_BGAT, tx * 16 - 5, ty * 16 - 10, 26, 26); break;
         }
-        if (e) { if (wing) e->sub |= 1; e->dir = 0; e->hp = (o >= O_BHOP) ? BHP[0] : 1; if (o >= O_BHOP) { bosses++; boss_total++; } }
+        if (e) { if (wing) e->sub |= 1; e->dir = 0; e->hp = o == O_BGAT ? BHP[4] : (o >= O_BHOP) ? BHP[0] : 1; if (o >= O_BHOP) { bosses++; boss_total++; } }
     }
     for (int tx = 0; tx < plen; tx++) for (int ty = 0; ty < LH; ty++) if (pt[ty][tx] == T_WARP && nwarp < 8) { wx[nwarp] = tx; wy[nwarp++] = ty; }
 }
@@ -145,7 +148,7 @@ static void p_bump(int tx, int ty)
     else if (t == T_BRICK) { if (P.pw > 0) { pt[ty][tx] = T_AIR; burst(tx * 16 + 8, ty * 16 + 8, 8, brk_col()); sfx_stomp(); } else sfx_bump(); }
 }
 
-static void en_die(En *e, int pts) { (void)pts; if (e->type >= E_WALK && e->type <= E_BFLM) p_kills++; burst((e->b.x >> FXS) + e->b.w / 2, (e->b.y >> FXS) + e->b.h / 2, 5, CRGB(30, 28, 20)); e->type = E_NONE; }
+static void en_die(En *e, int pts) { (void)pts; if (e->type >= E_WALK && e->type <= E_BGAT) p_kills++; burst((e->b.x >> FXS) + e->b.w / 2, (e->b.y >> FXS) + e->b.h / 2, 5, CRGB(30, 28, 20)); e->type = E_NONE; }
 static void boss_hit(En *e, int dmg)
 {
     if (e->inv > 0) return;
@@ -184,7 +187,7 @@ static void do_spark(void)
         int ex = (e->b.x >> FXS) + e->b.w / 2, ey = (e->b.y >> FXS) + e->b.h / 2;
         if (ex < camx - 8 || ex > camx + 264) continue;          // on screen only; off-screen enemies keep going
         burst(ex, ey, 8, CRGB(31, 31, 20));
-        if (e->type >= E_BHOP && e->type <= E_BFLM) boss_hit(e, 1); else en_die(e, 100);
+        if (e->type >= E_BHOP && e->type <= E_BGAT) boss_hit(e, 1); else en_die(e, 100);
         n++;
     }
     for (int k = 0; k < 56; k++) part(camx + rnd() % 256, 4 + rnd() % 150, (rnd() % 7 - 3) * 70, (rnd() % 7 - 3) * 70, 12 + rnd() % 10, CRGB(31, 31, 18));
@@ -192,16 +195,18 @@ static void do_spark(void)
     spark_flash = 6; sfx_boss();
     say_p(n > 1 ? "SPARK! SCREEN CLEAR" : "SPARK!", 70);
 }
-// Loops: a 4x4-tile footprint. With enough speed the hero is carried once round the inside of the ring - in at the
-// bottom, up the near side, over the top, down the far side and out still rolling, like a Sonic loop. Climbing costs
-// speed, the drop down the far side gives it back, and a hero who is too slow near the top falls out of the loop.
-// (The old code went only half way round and then teleported down to the floor.)
-#define LOOP_R 26          // radius: 52 px across, inside the 64 px ring art
+// Loops: a 5x5-tile footprint (80 x 80 px) so the ring art has room and the hero fits inside the hole. With enough
+// speed the hero is carried once round the inside of the ring - in at the bottom, up the near side, over the top, down
+// the far side and out on the floor past the ring, still rolling, like a Sonic loop. Climbing costs speed, the drop
+// down the far side gives it back, and a hero who is too slow near the top falls out of the loop.
+// The old 4x4 footprint was smaller than the ring art and dropped him back on the entry spot, so the entry check
+// caught him again next frame and the loop went round for ever (the owner's report).
+#define LOOP_R 33          // radius: 66 px across, inside the 80 px ring art
 #define LOOP_MIN 0x240
 #define LOOP_FULL 65536    // one full turn: the binary angle wraps every 65536, so 2*pi
 static void loop_step(void)
 {
-    int cx = loopc[P.lidx] * 16 + 32, floorY = (loopr[P.lidx] + 4) * 16, cy = floorY - LOOP_R, x, y, a, s, c;
+    int cx = loopc[P.lidx] * 16 + 40, floorY = (loopr[P.lidx] + 5) * 16, cy = floorY - LOOP_R, x, y, a, s, c;
     int dang = (P.lspd * 41) / LOOP_R; if (dang < 1) dang = 1;   // angle per frame: the arc it covers matches the speed he came in at
     if (P.lang < 32768) P.lspd -= P.lspd >> 7; else P.lspd += 20;   // up the near side: lose speed; down the far side: gain it
     if (P.lspd < 0) P.lspd = 0; if (P.lspd > 0x600) P.lspd = 0x600;
@@ -213,10 +218,34 @@ static void loop_step(void)
     P.b.x = (s32)(x - P.b.w / 2) << FXS; P.b.y = (s32)(y - P.b.h) << FXS;   // feet on the ring, body inside it
     P.b.vx = P.b.vy = 0; P.anim++;
     if (P.lang >= LOOP_FULL)
-    {   // full turn done: back on the floor on the far side, still rolling at the speed he left the loop with
-        P.inloop = 0; P.b.x = (s32)(cx - P.b.w / 2) << FXS; P.b.y = (s32)(floorY - P.b.h) << FXS; P.b.vx = P.ldir * P.lspd; P.b.vy = 0; P.ground = 1; P.roll = 1; P.dir = P.ldir; return;
+    {   // full turn done: out on the floor PAST the far side of the ring, still rolling at the speed he left the loop with
+        int ex = cx + P.ldir * (LOOP_R + 10) - P.b.w / 2; if (ex < 0) ex = 0; if (ex > plen * 16 - P.b.w) ex = plen * 16 - P.b.w;
+        P.inloop = 0; P.b.x = (s32)ex << FXS; P.b.y = (s32)(floorY - P.b.h) << FXS; P.b.vx = P.ldir * P.lspd; P.b.vy = 0; P.ground = 1; P.roll = 1; P.dir = P.ldir; return;
     }
     if (P.lang > 14000 && P.lang < 24000 && P.lspd < 0x120) { P.inloop = 0; P.b.vx = -P.ldir * 0x60; P.b.vy = 0x80; P.roll = 0; P.jspin = 1; P.ground = 0; say_p("TOO SLOW", 40); }   // stalled near the top: drop back down
+}
+// Tunnels (Sonic style): a 2x5 tube standing on the floor. Run into the bottom mouth with speed and it carries the hero
+// up the inside and fires him out of the top; drop into the top mouth and it carries him down and fires him out of the
+// bottom, still rolling. The tube itself is not solid, so a slow hero simply walks through it.
+#define TUBE_MIN 0x1a0
+static void tube_step(void)
+{
+    int cx = tubec[P.tidx] * 16 + 16, top = (tuber[P.tidx] - TUBE_H + 1) * 16, bot = (tuber[P.tidx] + 1) * 16, span = bot - top, feet;
+    P.b.x = (s32)(cx - P.b.w / 2) << FXS; P.b.vx = P.b.vy = 0; P.anim++; P.anim++; P.anim++;
+    if (P.tidir < 0) P.tprog += 0x1000; else P.tprog -= 0x1400;
+    if (P.tprog < 0) P.tprog = 0; if (P.tprog > 65536) P.tprog = 65536;
+    feet = bot - ((span * P.tprog) >> 16);
+    P.b.y = (s32)(feet - P.b.h) << FXS;
+    if (P.tidir < 0 && P.tprog >= 65536)   // out of the top mouth, fired upward
+    {
+        P.intube = 0; P.b.y = (s32)(top - P.b.h) << FXS; P.b.vy = -0x5c0; P.b.vx = P.dir * (P.tspd >> 1);
+        P.ground = 0; P.roll = 0; P.jspin = 1; P.coy = 0; burst(cx, top, 4, CRGB(24, 28, 31)); sfx_spring();
+    }
+    else if (P.tidir > 0 && P.tprog <= 0)   // out of the bottom mouth, kicked forward along the floor
+    {
+        P.intube = 0; P.b.y = (s32)(bot - P.b.h) << FXS; P.b.vx = P.dir * 0x400; P.b.vy = 0;
+        P.ground = 1; P.roll = 1; burst(cx, bot, 4, CRGB(24, 28, 31)); sfx_dash();
+    }
 }
 static int pmaxrun, pgrav;
 static void lift_update(void)
@@ -295,6 +324,7 @@ static void p_update(int kh, int kd)
     }
     if (P.win) { P.wint++; P.b.vx = 0x100; P.b.x += P.b.vx / 2; if (P.wint > 140) play_clear = 1; return; }
     if (P.inloop) { loop_step(); return; }
+    if (P.intube) { tube_step(); return; }
     // spin ball: DOWN while moving = roll; DOWN while still + A (tap repeatedly) = charge a spin dash, release DOWN to launch
     int down = (kh & KEY_DOWN) != 0, wasg = P.ground;
     if (P.ground && !P.roll)
@@ -345,10 +375,19 @@ static void p_update(int kh, int kd)
         else if (gt == T_CONVL || gt == T_CONVR) { int sp_ = (po[m.cy][m.cx] & O_ALT) ? 0xc0 : 0x60; int dx = gt == T_CONVR ? sp_ : -sp_, nx = P.b.x + dx, xe = ((nx >> FXS) + (dx > 0 ? P.b.w - 1 : 0)) >> 4, y0 = (P.b.y >> FXS) >> 4, y1 = ((P.b.y >> FXS) + P.b.h - 1) >> 4; if (!solid_t(tile_at(xe, y0)) && !solid_t(tile_at(xe, y1))) P.b.x = nx; } }
     if (P.ground && !P.inloop) for (int i = 0; i < nloop; i++)
     {
-        int cx = loopc[i] * 16 + 32, floorY = (loopr[i] + 4) * 16, pcx = (P.b.x >> FXS) + P.b.w / 2, pb = (P.b.y >> FXS) + P.b.h, sp = abs(P.b.vx);
-        if (abs(pb - floorY) > 2 || abs(pcx - cx) > 6 + (sp >> 8) || sp < 0x20) continue;
+        int cx = loopc[i] * 16 + 40, floorY = (loopr[i] + 5) * 16, pcx = (P.b.x >> FXS) + P.b.w / 2, pb = (P.b.y >> FXS) + P.b.h, sp = abs(P.b.vx);
+        if (abs(pb - floorY) > 2 || abs(pcx - cx) > 10 + (sp >> 7) || sp < 0x20) continue;
         if (sp >= LOOP_MIN) { P.inloop = 1; P.lidx = i; P.lang = 0; P.lspd = sp; P.ldir = P.b.vx > 0 ? 1 : -1; P.roll = 1; sfx_dash(); break; }
         else if ((P.b.vx > 0 && pcx < cx) || (P.b.vx < 0 && pcx > cx)) { P.b.vx = P.b.vx > 0 ? -0x120 : 0x120; P.roll = 0; if (pmsg_t < 20) say_p("NEED MORE SPEED", 50); sfx_bump(); break; }
+    }
+    // tunnels: run in at the bottom mouth with speed (ride up), or drop into the top mouth (ride down)
+    for (int i = 0; i < ntube; i++)
+    {
+        int cx = tubec[i] * 16 + 16, top = (tuber[i] - TUBE_H + 1) * 16, bot = (tuber[i] + 1) * 16;
+        int pcx = (P.b.x >> FXS) + P.b.w / 2, pb = (P.b.y >> FXS) + P.b.h, sp = abs(P.b.vx);
+        if (abs(pcx - cx) > 13) continue;
+        if (P.ground && abs(pb - bot) <= 2 && sp >= TUBE_MIN) { P.intube = 1; P.tidx = i; P.tidir = -1; P.tprog = 0; P.tspd = sp; P.roll = 1; P.dir = P.b.vx > 0 ? 1 : -1; sfx_dash(); break; }
+        if (!P.ground && P.b.vy > 0 && pb >= top && pb <= top + 18) { P.intube = 1; P.tidx = i; P.tidir = 1; P.tprog = 65536; P.tspd = 0; P.roll = 1; sfx_roll(); break; }
     }
     // tile contacts: coins, spikes, goal, lava, pit
     { int x0 = P.b.x >> FXS, y0 = P.b.y >> FXS, x1 = x0 + P.b.w - 1, y1 = y0 + P.b.h - 1;
@@ -380,8 +419,9 @@ static void en_update(En *e, int idx)
     {
     case E_WALK: case E_SPIKER: case E_SHELL:
         if (e->type == E_SHELL && e->state == 1) { b->vx = 0; if (e->timer > 400) { e->state = 0; e->b.h = 16; e->b.y -= 4 << FXS; } }
-        if (e->dir == 0) e->dir = 2; { int d = e->dir == 2 ? -1 : 1; int sp = e->type == E_SPIKER ? 0x70 : 0x80; if (e->type == E_SHELL && e->state == 2) sp = 0x380; if (!(e->type == E_SHELL && e->state == 1)) b->vx = d * sp; }
+        if (e->dir == 0) e->dir = 2; { int d = e->dir == 2 ? -1 : 1; int sp = e->type == E_SPIKER ? 0x70 : 0x80; if (e->type == E_SHELL && e->state == 2) sp = 0x380; if (!(e->type == E_SHELL && e->state == 1) && !(e->sub & 2)) b->vx = d * sp; }   // sub 2: thrown by a boss, keep the throw speed until it lands
         b->vy += 0x30; if (b->vy > 0x600) b->vy = 0x600; move_body(b, &m, 0);
+        if ((e->sub & 2) && m.ground) e->sub &= ~2;
         if ((e->sub & 1) && m.ground && (e->timer & 63) == 0) b->vy = -0x500;
         if (m.hitx) e->dir = m.hitx > 0 ? 1 : 2; else if (b->vx == 0 && !(e->type == E_SHELL && e->state == 1)) e->dir = e->dir == 2 ? 1 : 2;
         // sliding shells flatten other enemies
@@ -410,10 +450,26 @@ static void en_update(En *e, int idx)
         if (e->timer % 110 == 70) for (int k = 0; k < 3; k++) { En *p = spawn(E_EPROJ, exc + toward * (14 + k * 14), (b->y >> FXS) + 8, 8, 8); if (p) { p->b.vx = toward * 0x1c0; p->sub = 1; p->timer = -k * 6; } }
         if (e->timer % 110 == 70) sfx_shoot();
         b->vx = (e->timer % 110 < 60) ? toward * 0x40 : 0; break;
+    case E_BGAT:
+    {   // Dr. Gatorman: the metal-cup copter hovers above the floor he was placed on, drifts at the hero, dips low now and
+        // then so a jump can reach him, and lobs small enemies out of the cup. The shell takes the hit while he is flashing.
+        int curx = b->x >> FXS, homex = e->hx >> FXS, hover = ((e->hy >> FXS) - 46) + (((e->timer % 300) > 210) ? 30 : 0);
+        e->dir = toward > 0 ? 1 : 2;
+        b->vx = toward * 0x50; if (curx < homex - 56) b->vx = 0x60; if (curx > homex + 56) b->vx = -0x60;
+        b->x += b->vx; b->vy = 0;
+        { int ny = hover + ((sinLerp(e->timer * 190) * 9) >> 12); if (ny < 8) ny = 8; b->y = (s32)ny << FXS; }
+        if (e->timer % 130 == 36) sfx_shoot();
+        if (e->timer % 130 == 40)   // a small enemy thrown out of the cup
+        {
+            En *p = spawn(E_WALK, curx + 10 + toward * 8, (b->y >> FXS) + 8, 14, 14);
+            if (p) { p->b.vx = toward * 0x1d0; p->b.vy = -0x140; p->dir = toward > 0 ? 2 : 1; p->sub |= 2; }
+        }
+        break;
+    }
     case E_BOLT:
         b->vy += 0x28; move_body(b, &m, 0); if (m.ground) b->vy = -0x2c0; if (m.hitx || e->timer <= 0) { burst(b->x >> FXS, b->y >> FXS, 3, CRGB(12, 28, 31)); e->type = E_NONE; return; } e->timer--;
         if (e->b.vx == 0) e->type = E_NONE;
-        for (int i = 0; i < MAXE; i++) { En *o = &en[i]; if (o->type >= E_WALK && o->type <= E_BFLM && boxhit(b, &o->b)) { if (o->type >= E_BHOP) boss_hit(o, 1); else en_die(o, 200); e->type = E_NONE; sfx_stomp(); return; } }
+        for (int i = 0; i < MAXE; i++) { En *o = &en[i]; if (o->type >= E_WALK && o->type <= E_BGAT && boxhit(b, &o->b)) { if (o->type >= E_BHOP) boss_hit(o, 1); else en_die(o, 200); e->type = E_NONE; sfx_stomp(); return; } }
         break;
     case E_EPROJ:
         if (e->timer < 0) { e->timer++; return; } if (e->sub == 0) b->vy += 0x30;
@@ -439,7 +495,7 @@ static void en_update(En *e, int idx)
     }
     if (b->y >> FXS > LH * 16 + 40 && e->type != E_FLY) { e->type = E_NONE; return; }
     // player contact
-    if (e->type >= E_WALK && e->type <= E_BFLM && !e->dying && !P.dead && !P.win && boxhit(b, &P.b))
+    if (e->type >= E_WALK && e->type <= E_BGAT && !e->dying && !P.dead && !P.win && boxhit(b, &P.b))
     {
         int pbot = (P.b.y >> FXS) + P.b.h, etop = b->y >> FXS, stomp = P.b.vy > 0 && pbot - etop < 12;
         int boss = e->type >= E_BHOP;

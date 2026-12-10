@@ -9,11 +9,13 @@
 #define NCAMP 40
 
 enum { T_AIR, T_GROUND, T_BRICK, T_HARD, T_QCOIN, T_QGROW, T_QSHOOT, T_QSTAR, T_SPIKE, T_SPRING, T_COIN, T_GOAL, T_START, T_ONEWAY, T_USED,
-       T_HIDDEN, T_NOTE, T_PIPE, T_CONVL, T_CONVR, T_CHECK, T_BURNER, T_FIREBAR, T_SLOPER, T_SLOPEL, T_LOOP, T_BOOSTR, T_BOOSTL, T_KEY, T_DOOR, T_WARP, T_LIFT, T_FALL, T_NT };
-enum { O_NONE, O_WALK, O_SHELL, O_FLY, O_SPIKER, O_BHOP, O_BTHR, O_BCHG, O_BFLM, O_NO };
+       T_HIDDEN, T_NOTE, T_PIPE, T_CONVL, T_CONVR, T_CHECK, T_BURNER, T_FIREBAR, T_SLOPER, T_SLOPEL, T_LOOP, T_BOOSTR, T_BOOSTL, T_KEY, T_DOOR, T_WARP, T_LIFT, T_FALL, T_TUNNEL, T_NT };
+enum { O_NONE, O_WALK, O_SHELL, O_FLY, O_SPIKER, O_BHOP, O_BTHR, O_BCHG, O_BFLM, O_BGAT, O_NO };
 #define O_WING 64
 #define O_ALT 32         // tile variant bit (tap the same item again): fast conveyor, tall burner, high spring, warp to the sub area
-#define O_LOOPMARK 128   // o-layer value 128+k marks cell k (0..15) of a loop footprint (so erase/move find the whole loop)
+#define O_LOOPMARK 128   // o-layer value 128+k marks cell k (0..24) of a 5x5 loop footprint (so erase/move find the whole loop)
+#define TUBE_W 2         // tunnels are 2 tiles wide and 5 tall (32 x 80 px): run in at the bottom, or drop in at the top
+#define TUBE_H 5
 enum { TH_MEADOW, TH_CAVERN, TH_SKY, TH_FORT, TH_HAUNT, TH_WATER, TH_N };
 #define NSTYLE 4
 static const char *const STYLE_NAMES[NSTYLE] = { "8-BIT", "CLASSIC", "SMOOTH", "HD" };
@@ -44,9 +46,9 @@ static const Item BAG[NTAB][6] = {
     { { K_TILE, T_QCOIN, "? BLOCK: COIN" }, { K_TILE, T_QGROW, "? BLOCK: GROW" }, { K_TILE, T_QSHOOT, "? BLOCK: BOLT" }, { K_TILE, T_QSTAR, "? BLOCK: STAR" }, { K_TILE, T_HIDDEN, "HIDDEN BLOCK" }, { K_TILE, T_NOTE, "NOTE BLOCK" } },
     { { K_TILE, T_COIN, "COIN" }, { K_TILE, T_SPRING, "SPRING (TAP AGAIN: HIGH)" }, { K_TILE, T_SPIKE, "SPIKES" }, { K_TILE, T_START, "START" }, { K_TILE, T_GOAL, "GOAL FLAG" }, { K_TILE, T_CHECK, "CHECKPOINT" } },
     { { K_OBJ, O_WALK, "WALKER (TAP AGAIN: WINGS)" }, { K_OBJ, O_SHELL, "SHELLBACK (TAP AGAIN: WINGS)" }, { K_OBJ, O_FLY, "SWOOPER" }, { K_OBJ, O_SPIKER, "SPIKER (TAP AGAIN: WINGS)" }, { 0, 0, 0 }, { 0, 0, 0 } },
-    { { K_OBJ, O_BHOP, "BOSS: HOPPER" }, { K_OBJ, O_BTHR, "BOSS: THROWER" }, { K_OBJ, O_BCHG, "BOSS: CHARGER" }, { K_OBJ, O_BFLM, "BOSS: FLAMER" }, { 0, 0, 0 }, { 0, 0, 0 } },
+    { { K_OBJ, O_BHOP, "BOSS: HOPPER" }, { K_OBJ, O_BTHR, "BOSS: THROWER" }, { K_OBJ, O_BCHG, "BOSS: CHARGER" }, { K_OBJ, O_BFLM, "BOSS: FLAMER" }, { K_OBJ, O_BGAT, "BOSS: DR. GATORMAN" }, { 0, 0, 0 } },
     { { K_TILE, T_CONVL, "CONVEYOR LEFT (TAP AGAIN: FAST)" }, { K_TILE, T_CONVR, "CONVEYOR RIGHT (TAP AGAIN: FAST)" }, { K_TILE, T_BURNER, "FLAME BURNER (TAP AGAIN: TALL)" }, { K_TILE, T_FIREBAR, "FIRE BAR" }, { 0, 0, 0 }, { 0, 0, 0 } },
-    { { K_TILE, T_LOOP, "LOOP (NEEDS SPEED)" }, { K_TILE, T_SLOPER, "SLOPE UP-RIGHT" }, { K_TILE, T_SLOPEL, "SLOPE UP-LEFT" }, { K_TILE, T_BOOSTR, "BOOST PAD RIGHT" }, { K_TILE, T_BOOSTL, "BOOST PAD LEFT" }, { 0, 0, 0 } },
+    { { K_TILE, T_LOOP, "LOOP (NEEDS SPEED)" }, { K_TILE, T_SLOPER, "SLOPE UP-RIGHT" }, { K_TILE, T_SLOPEL, "SLOPE UP-LEFT" }, { K_TILE, T_BOOSTR, "BOOST PAD RIGHT" }, { K_TILE, T_BOOSTL, "BOOST PAD LEFT" }, { K_TILE, T_TUNNEL, "TUNNEL: RUN IN LOW, OUT HIGH" } },
     { { K_TILE, T_LIFT, "LIFT (MOVES SIDEWAYS)" }, { K_TILE, T_FALL, "FALLING LIFT" }, { K_TILE, T_KEY, "KEY" }, { K_TILE, T_DOOR, "DOOR (NEEDS KEY)" }, { K_TILE, T_WARP, "WARP PIPE (TAP AGAIN: TO SUB AREA)" }, { 0, 0, 0 } },
 };
 static int tab_n(int tab) { int n = 0; while (n < 6 && BAG[tab][n].name) n++; return n; }
@@ -102,7 +104,11 @@ static void draw_tile(int id, int x, int y, int s, const u8 (*T)[LW], int len, i
     case T_DOOR: put(AR(A_DOOR), 16, 16, x, y, s, 0); break;
     case T_WARP: { static const u16 PC[4] = { CRGB(30, 25, 4), CRGB(6, 28, 31), CRGB(31, 12, 24), CRGB(8, 30, 8) }; int sub = draw_o && (draw_o[ty][tx] & O_ALT); put(AR(A_PIPETOP), 16, 16, x, y, s, 0); rect(x + s / 2 - 2, y + s / 2 - 1, 4, 4, 0x8000); rect(x + s / 2 - 1, y + s / 2, 2, 2, sub ? CRGB(31, 26, 4) : PC[warp_pair(T, len, tx, ty) & 3]); break; }
     case T_LIFT: case T_FALL: for (int k = 0; k < 3; k++) put(AR((id == T_FALL ? A_FALL0 : A_LIFT0) + k * 512), 16, 16, x + k * s, y, s, 0); break;
-    case T_LOOP: if (loop_anchor_at(tx, ty)) blit_sc(AR(A_RING), 64, 64, x, y, 4 * s, 4 * s, 0); break;
+    case T_LOOP: if (loop_anchor_at(tx, ty)) blit_sc(AR(A_RING), 64, 64, x, y, 5 * s, 5 * s, 0); break;
+    case T_TUNNEL: {   // one 16x16 slice of the 2x5 tube art: which slice is the cell's place in the tube
+        int up = 0; while (up < TUBE_H - 1 && ty - up - 1 >= 0 && T[ty - up - 1][tx] == T_TUNNEL) up++;
+        int left = !(tx > 0 && T[ty][tx - 1] == T_TUNNEL);
+        put(AR(A_TUBE0 + (up * 2 + (left ? 0 : 1)) * 256), 16, 16, x, y, s, 0); break; }
     }
 }
 
@@ -120,6 +126,7 @@ static void draw_obj(int o, int x, int y, int s, int dir, int ph)
     case O_BTHR: a = AR(A_B_THROWER0 + (ph & 1) * 1024); w = h = 32; break;
     case O_BCHG: a = AR(A_B_CHARGER0 + (ph & 1) * 1024); w = h = 32; break;
     case O_BFLM: a = AR(A_B_FLAMER0 + (ph & 1) * 1024); w = h = 32; break;
+    case O_BGAT: a = AR(A_B_GATORMAN0 + (ph & 1) * 1024); w = h = 32; break;
     default: return;
     }
     if (w == 32) { int sz = s * 2; blit_sc(a, 32, 32, x - s / 2, y + s - sz, sz, sz, flip); return; }

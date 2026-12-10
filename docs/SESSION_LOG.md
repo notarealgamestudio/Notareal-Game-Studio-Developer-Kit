@@ -1,4 +1,26 @@
-## 2026-12-10 (latest) — Freebuff — ICW: portrait cards on the picker
+## 2026-12-10 (latest) — Freebuff — ICW: the faces on drawn heads
+
+Owner, on the drawn cards: "take these faces put them on a real human head or ... a cartoon ... it just needs to look
+like a portrait with these faces on them not something you redraw"
+Files changed: `tools/gen_faces_photo.py` and its mirror `ds/icw_source/tools/gen_faces_photo.py` (a new `portrait()`),
+`ds/docs/icw_portraits_preview.png`, `ds/artifacts/icw_wrestling/icw_wrestling.nds`, `ds/docs/ICW_FIXES.md` section 23,
+this log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `downloads/README.md`, `releases/NOTAREAL_ROMS.zip` and the four
+2026-12-10 download zips.
+Done: the tile is now a portrait. The face is the person's own face taken from the wrap photo (wrap units u 20..46,
+v 11..52 - the eye line the wrap is built around) and pasted onto a drawn head: jaw and chin, ears, neck in the chin's
+shadow, shoulders in the wrestler's shirt, a dark studio backdrop, and hair drawn behind and over the top in the
+wrestler's own colour (long, pony, mullet, bun, short, curly, bald) with a sheen. The face is feathered into the head and
+lit the same way, so it is not a patch, and nothing on the face is redrawn. One LANCZOS shrink from 368x368 to 46x46.
+Only `data/por_*.bin` changed; each `data/fc_*.bin` head is byte for byte the same.
+Not finished: not played. No DS emulator here, so the picker was not seen on a screen. Cliff, the ref, Heather and Dex
+have no photo of their own and use a made-up face from the others.
+Commands and results: `make` in `/tmp/icw/arm7` and `/tmp/icw/rom` exit 0; `icw_wrestling.nds` 1,882,500 B, md5
+`e0a73ec3`, header entry 0x02000800; the new `por_*.bin` bytes are in the ROM; the five zips and the artifact all carry
+`e0a73ec3`. All fifteen tiles decoded from `por_*.bin` and looked at as one sheet and again at 3x on a dark card.
+NOT PLAYED.
+Next task: open CHOOSE YOUR WRESTLER on the RG DS Plus and look at the picker.
+
+## 2026-12-10 — Freebuff — ICW: portrait cards on the picker
 
 Owner, after the last try: "that's not a real portrait of a person's face, doesn't extend beyond their cheeks - do you
 know what a portrait looks like"

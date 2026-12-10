@@ -3,8 +3,8 @@ Output per character: rom/data/fc_<name>.bin = 256-colour palette (512 bytes, RG
 (cylindrical layout: u wraps the head, face centre at u=32/64, eyes at v~31.5/64), plus rom/source/skin_gen.h
 with each character's body skin tone sampled from their face. Characters without a wrap of their own get a new
 face made by blending and altering the supplied ones."""
-import sys, struct, random
-from PIL import Image, ImageDraw, ImageFilter, ImageEnhance, ImageOps
+import sys, struct, random, math
+from PIL import Image, ImageDraw, ImageFilter, ImageEnhance, ImageOps, ImageChops
 OUT = sys.argv[1]
 rnd = random.Random(5)
 R = 128; K = R / 64.0
@@ -35,25 +35,236 @@ def wrap(name):
     big = Image.composite(big, Image.new("RGB", (size, size), skin), mask)
     return big.resize((R, R), Image.LANCZOS), skin
 
+# ---------------------------------------------------------------- menu portraits: the real face photo on a drawn head
+STYLE = {  # hairstyle, feminine, hair, hair2, shirt colour, shirt style
+    "steve": ("mullet", 0, (52, 36, 28), (120, 70, 44), (34, 44, 86), "shirt"),
+    "austin": ("bun", 0, (16, 14, 14), (16, 14, 14), (200, 40, 44), "shirt"),
+    "python": ("bald", 0, (0, 0, 0), (0, 0, 0), (40, 130, 60), "sleeveless"),
+    "joe": ("long", 0, (18, 16, 20), (18, 16, 20), (30, 30, 36), "shirt"),
+    "michelle": ("pony", 1, (60, 40, 32), (60, 40, 32), (40, 80, 180), "shirt"),
+    "danny": ("curly", 0, (132, 86, 56), (98, 60, 38), (110, 110, 120), "sleeveless"),
+    "rebecca": ("long", 1, (44, 30, 26), (44, 30, 26), (120, 120, 126), "shirt"),
+    "cliff": ("short", 0, (120, 84, 56), (120, 84, 56), (40, 80, 180), "shirt"),
+    "squid": ("short", 0, (176, 146, 92), (176, 146, 92), (40, 130, 90), "shirt"),
+    "vane": ("long", 1, (156, 156, 164), (156, 156, 164), (28, 28, 34), "shirt"),
+    "thief": ("long", 0, (108, 108, 116), (108, 108, 116), (40, 40, 48), "shirt"),
+    "monte": ("bald", 0, (0, 0, 0), (0, 0, 0), (236, 236, 230), "vest"),
+    "heather": ("long", 1, (72, 136, 240), (72, 136, 240), (40, 80, 180), "shirt"),
+    "dex": ("bun", 0, (16, 14, 14), (16, 14, 14), (120, 60, 160), "shirt"),
+    "ref": ("short", 0, (70, 60, 56), (70, 60, 56), (235, 235, 235), "stripes"),
+}
+CHIN = 0.722                                   # the chin, in tile fractions
+HEAD = [(0.035, 0.000), (0.048, 0.056), (0.070, 0.107), (0.100, 0.147), (0.140, 0.174),
+        (0.190, 0.190), (0.250, 0.200), (0.320, 0.205), (0.395, 0.204), (0.465, 0.195),
+        (0.530, 0.181), (0.585, 0.161), (0.632, 0.134), (0.672, 0.102), (0.702, 0.062), (0.722, 0.000)]
+FX0, FX1, FY0, FY1, VCHIN = 20.0, 46.0, 11.0, 52.0, 50.0   # the face region of a wrap, in wrap units
+
+
+def prof(rows, y):
+    for i in range(len(rows) - 1):
+        y0, w0 = rows[i]; y1, w1 = rows[i + 1]
+        if y0 <= y <= y1:
+            t = (y - y0) / (y1 - y0) if y1 > y0 else 0.0
+            t = t * t * (3 - 2 * t)
+            return w0 + (w1 - w0) * t
+    return rows[0][1] if y < rows[0][0] else rows[-1][1]
+
+
+def rowmask(S, rows, blur=1.4, sx=1.0):
+    m = Image.new("L", (S, S), 0); d = ImageDraw.Draw(m)
+    for y in range(max(0, int(rows[0][0] * S)), min(S, int(rows[-1][0] * S) + 1)):
+        w = prof(rows, y / float(S)) * sx * S
+        if w > 0: d.line((S * 0.5 - w, y, S * 0.5 + w, y), fill=255)
+    return m.filter(ImageFilter.GaussianBlur(blur))
+
+
+def paint(img, mask, fn):
+    px = img.load(); mp = mask.load(); bb = mask.getbbox()
+    if not bb: return
+    x0, y0, x1, y1 = bb
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            a = mp[x, y]
+            if not a: continue
+            c = fn(x, y)
+            if a >= 254: px[x, y] = c
+            else:
+                o = px[x, y]; t = a / 255.0
+                px[x, y] = (int(o[0] + (c[0] - o[0]) * t), int(o[1] + (c[1] - o[1]) * t), int(o[2] + (c[2] - o[2]) * t))
+
+
+def mult(img, mask, kf):
+    px = img.load(); mp = mask.load(); bb = mask.getbbox()
+    if not bb: return
+    x0, y0, x1, y1 = bb
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            a = mp[x, y]
+            if not a: continue
+            c = px[x, y]; k = kf(x, y)
+            n = (min(255, int(c[0] * k)), min(255, int(c[1] * k)), min(255, int(c[2] * k)))
+            if a >= 254: px[x, y] = n
+            else:
+                t = a / 255.0
+                px[x, y] = (int(c[0] + (n[0] - c[0]) * t), int(c[1] + (n[1] - c[1]) * t), int(c[2] + (n[2] - c[2]) * t))
+
+
+def hair_tex(S, c1, seed=3):
+    """hair colour with fine strands, so a flat fill reads as hair at menu size"""
+    im = Image.new("RGB", (S, S), c1); d = ImageDraw.Draw(im); r = random.Random(seed)
+    for i in range(int(S * 2.6)):
+        x = r.uniform(0, S); y = r.uniform(0, S)
+        d.line((x, y, x + r.uniform(-1.6, 1.6), y + r.uniform(3, 10)), fill=shade(c1, r.choice([0.70, 1.24, 1.5])), width=1)
+    return im
+
+
+def lock_curve(S, pts):
+    """hair falling beside the face: a band each side, from the temple down to the shoulders"""
+    m = Image.new("L", (S, S), 0); d = ImageDraw.Draw(m)
+    for s in (-1, 1):
+        outer = [(S * (0.5 + s * o), S * y) for y, i, o in pts]
+        inner = [(S * (0.5 + s * i), S * y) for y, i, o in reversed(pts)]
+        d.polygon(outer + inner, fill=255)
+    return m.filter(ImageFilter.GaussianBlur(S * 0.011))
+
+
+def hair_shape(S, hs, fem):
+    """three masks: hair behind the head, hair over the top of the head, hair beside the face"""
+    back = Image.new("L", (S, S), 0); cap = Image.new("L", (S, S), 0); lock = Image.new("L", (S, S), 0)
+    if hs == "bald":
+        return back, cap, lock
+    # the hair over the top of the head, cut away below the hairline
+    crows = [(0.052, 0.000), (0.062, 0.060), (0.082, 0.112), (0.110, 0.152), (0.148, 0.180), (0.196, 0.200), (0.250, 0.212), (0.310, 0.220)]
+    if hs in ("long", "pony"):
+        crows = crows[:7]
+    if hs == "curly":
+        crows = [(y, w + 0.024) for y, w in crows]
+    cap = rowmask(S, crows, 2.0)
+    hl, tp = (0.222, 0.310) if fem else (0.210, 0.290)
+    if hs == "curly": hl, tp = 0.218, 0.310
+    e = Image.new("L", (S, S), 0); d = ImageDraw.Draw(e); pts = []
+    for i in range(25):
+        t = i / 24.0
+        k = abs(t - 0.5) * 2.0
+        pts.append((S * (0.5 - 0.150 + 0.30 * t), S * (hl + (tp - hl) * (k ** 2.4))))
+    d.polygon(pts + [(S * 0.82, S * 0.95), (S * 0.18, S * 0.95)], fill=255)
+    cap = ImageChops.subtract(cap, e.filter(ImageFilter.GaussianBlur(S * 0.008)))
+    if hs in ("long", "pony", "mullet"):
+        drop = 0.84 if hs == "long" else (0.80 if hs == "pony" else 0.76)
+        back = rowmask(S, [(0.070, 0.030), (0.085, 0.085), (0.112, 0.138), (0.150, 0.182), (0.205, 0.208),
+                           (0.290, 0.226), (0.400, 0.238), (0.550, 0.248), (0.700, 0.256), (drop, 0.262)], 2.0)
+        end = 0.95 if hs == "long" else (0.90 if hs == "pony" else 0.62)
+        pts = [(0.190, 0.196, 0.214), (0.260, 0.202, 0.228), (0.340, 0.208, 0.238), (0.440, 0.214, 0.248),
+               (0.560, 0.222, 0.258), (0.700, 0.232, 0.268), (0.820, 0.242, 0.278), (end, 0.250, 0.286)]
+        if hs == "mullet":
+            pts = pts[:4] + [(0.540, 0.212, 0.250), (0.620, 0.222, 0.258)]
+        if hs == "pony": pts = pts[:1] + [(0.280, 0.204, 0.230)]
+        lock = lock_curve(S, pts)
+        # the hair falls each side of the neck, not across it
+        notch = Image.new("L", (S, S), 0); nd = ImageDraw.Draw(notch)
+        nd.polygon([(S * 0.395, S * 0.640), (S * 0.605, S * 0.640), (S * 0.665, S), (S * 0.335, S)], fill=255)
+        back = ImageChops.subtract(back, notch.filter(ImageFilter.GaussianBlur(S * 0.012)))
+    elif hs == "curly":
+        lock = lock_curve(S, [(0.190, 0.150, 0.222), (0.250, 0.170, 0.238), (0.320, 0.186, 0.240), (0.400, 0.196, 0.232)])
+    elif hs == "short":
+        lock = lock_curve(S, [(0.190, 0.150, 0.208), (0.240, 0.172, 0.220), (0.300, 0.186, 0.216), (0.345, 0.192, 0.210)])
+    if hs in ("bun", "pony"):
+        d = ImageDraw.Draw(back)
+        d.ellipse((S * 0.5 - S * (0.070 if hs == "pony" else 0.052), S * 0.048, S * 0.5 + S * (0.070 if hs == "pony" else 0.052), S * 0.160), fill=255)
+        if hs == "pony": d.ellipse((S * 0.28, S * 0.12, S * 0.44, S * 0.30), fill=255)
+        back = back.filter(ImageFilter.GaussianBlur(S * 0.010))
+    return back, cap, lock
+
+
 def portrait(name):
-    """The menu picture: a head-and-shoulders portrait built from the face - head, hair, neck, shoulders, dark backdrop.
-    A flat face-wrap photo on its own is only skin, so the head is cut out of the wrap and set on a backdrop."""
+    """The menu picture: the person's real face from the photo, on a drawn head with hair, ears, neck and shoulders.
+    The face is the photo; only the head around it is drawn."""
+    hs, fem, hair, hair2, top, shirt = STYLE[name]
+    S = 368
     wrap = F[name]
-    px = list(wrap.crop((30, 70, 40, 80)).get_flattened_data() if hasattr(wrap, "get_flattened_data") else wrap.crop((30, 70, 40, 80)).getdata())
-    n = len(px); skin = tuple(sum(p[i] for p in px) // n for i in range(3))
-    def sh(c, k): return tuple(max(0, min(255, int(v * k))) for v in c)
-    S = 46 * 4
-    bg = Image.new("RGB", (S, S), (9, 9, 12)); d = ImageDraw.Draw(bg)
-    for y in range(S): d.line((0, y, S, y), fill=sh((26, 24, 32), 0.55 + y / (S * 1.4)))   # soft backdrop
-    d.ellipse((S * 0.00, S * 0.86, S * 1.00, S * 1.70), fill=sh(skin, 0.34))               # shoulders
-    d.ellipse((S * 0.05, S * 0.90, S * 0.95, S * 1.75), fill=sh(skin, 0.26))
-    d.rectangle((S * 0.425, S * 0.55, S * 0.575, S * 0.92), fill=sh(skin, 0.72))            # neck
-    head = wrap.crop((64 - 36, 10, 64 + 36, 94)).resize((int(S * 0.60), int(S * 0.74)), Image.LANCZOS)
-    m = Image.new("L", head.size, 0)
-    ImageDraw.Draw(m).ellipse((0, 0, head.size[0] - 1, head.size[1] - 1), fill=255)
-    bg.paste(head, (int(S * 0.20), int(S * 0.05)), m.filter(ImageFilter.GaussianBlur(2)))
-    out = bg.resize((46, 46), Image.LANCZOS)
-    return ImageEnhance.Sharpness(ImageEnhance.Contrast(out).enhance(1.06)).enhance(1.2)
+    rows = [(y, w * (0.94 if fem else 1.0)) for y, w in HEAD]
+    # ---- the face from the photo, and its skin tone
+    crop = wrap.crop((int(FX0 * 2), int(FY0 * 2), int(FX1 * 2), int(FY1 * 2)))
+    cp = list(crop.crop((6, 34, 20, 52)).getdata()); n = len(cp)
+    skin = tuple(sorted(q[i] for q in cp)[n // 2] for i in range(3))
+    hw40 = prof(rows, 0.40)
+    unit = hw40 * 1.93 / (FX1 - FX0)                  # tile fraction per wrap unit
+    fwid = (FX1 - FX0) * unit * 0.985                  # a little narrower than the head
+    fhei = (FY1 - FY0) * unit
+    rx0 = (0.5 - fwid / 2) * S; ry0 = (CHIN - (VCHIN - FY0) * unit) * S
+    # ---- backdrop
+    img = Image.new("RGB", (S, S)); p = img.load()
+    for y in range(S):
+        fy = y / float(S)
+        for x in range(S):
+            dd = math.hypot((x / float(S) - 0.5) * 1.45, (fy - 0.34) * 1.05)
+            k = max(0.0, 1.0 - dd * 0.95)
+            p[x, y] = mix((16, 15, 20), (84, 74, 80), k * k)
+
+    def body_k(x, y):
+        nx = (x - S * 0.5) / float(S)
+        return max(0.55, min(1.15, 1.06 - 0.34 * (nx + 0.35) - 0.16 * max(0.0, y / float(S) - 0.84)))
+    # ---- hair behind the head (the shoulders go over it, so it sits behind them)
+    back, cap, lock = hair_shape(S, hs, fem)
+    ht = hair_tex(S, hair, seed=len(name))
+
+    def hair_k(x, y):
+        nx = (x - S * 0.5) / float(S)
+        return max(0.50, min(1.45, 1.20 - 1.6 * (nx + 0.08) * (nx + 0.08)))
+    if back.getbbox(): paint(img, back, lambda x, y: shade(ht.getpixel((x, y)), hair_k(x, y) * 0.88))
+    # ---- shoulders and shirt
+    tm = rowmask(S, [(0.790, 0.115), (0.830, 0.225), (0.872, 0.315), (0.916, 0.385), (0.962, 0.440), (1.200, 0.485)], 2.0)
+    bare = shirt in ("sleeveless", "vest")
+    if shirt == "stripes":
+        paint(img, tm, lambda x, y: shade(top if ((x - S * 0.5) / (S * 0.045)) % 2 < 1 else (20, 20, 24), body_k(x, y)))
+    else:
+        paint(img, tm, lambda x, y: shade(skin if bare else top, body_k(x, y)))
+    if bare:
+        crows = [(0.905, 0.190), (0.925, 0.250), (0.960, 0.310), (1.200, 0.370)] if shirt == "vest" else [(0.900, 0.300), (0.940, 0.345), (1.200, 0.405)]
+        paint(img, rowmask(S, crows, 2.0), lambda x, y: shade(top, body_k(x, y)))
+        if shirt == "vest":
+            for s in (-1, 1):
+                d = ImageDraw.Draw(img)
+                d.line((S * (0.5 + s * 0.115), S * 0.800, S * (0.5 + s * 0.135), S * 0.910), fill=shade(top, 0.92), width=int(S * 0.035))
+    else:
+        d = ImageDraw.Draw(img)
+        d.ellipse((S * 0.5 - S * 0.145, S * 0.760, S * 0.5 + S * 0.145, S * 0.845), fill=shade(top, 0.55))     # collar
+    # ---- neck, in the chin's shadow
+    nm = rowmask(S, [(0.620, 0.074), (0.680, 0.082), (0.740, 0.090), (0.800, 0.100), (0.870, 0.114)], 1.6)
+    paint(img, nm, lambda x, y: shade(skin, 0.62 + 0.30 * min(1.0, max(0.0, (y / float(S) - 0.60) / 0.12))))
+    # ---- the head: skin, then the photo face on it
+    hm = rowmask(S, rows, 1.6)
+    paint(img, hm, lambda x, y: shade(skin, 0.94))
+    face = crop.resize((int(fwid * S), int(fhei * S)), Image.LANCZOS)
+    face = ImageEnhance.Contrast(ImageEnhance.Color(face).enhance(1.16)).enhance(1.07)
+    cut = Image.new("L", (S, S), 0)
+    ImageDraw.Draw(cut).rectangle((rx0, ry0, rx0 + face.width, ry0 + face.height), fill=255)
+    fm = ImageChops.multiply(rowmask(S, [(y, w * 0.995) for y, w in rows], 2.4), cut.filter(ImageFilter.GaussianBlur(S * 0.014)))
+    img.paste(face, (int(rx0), int(ry0)), fm.crop((int(rx0), int(ry0), int(rx0) + face.width, int(ry0) + face.height)))
+
+    def face_k(x, y):
+        nx = (x - S * 0.5) / (S * hw40); ny = (y / float(S) - 0.04) / 0.68
+        k = 1.04 - 0.11 * nx - 0.18 * max(0.0, nx) ** 2 - 0.10 * max(0.0, ny - 0.84) + 0.05 * max(0.0, 0.30 - ny)
+        return max(0.72, min(1.14, k))
+    mult(img, hm, face_k)
+    # ---- ears
+    if hs in ("short", "bun", "mullet", "bald", "curly"):
+        for s in (-1, 1):
+            ex = S * (0.5 + s * (hw40 + 0.006)); d = ImageDraw.Draw(img)
+            d.ellipse((ex - S * 0.023, S * 0.365, ex + S * 0.023, S * 0.462), fill=shade(skin, 0.90 if s < 0 else 0.78))
+            d.arc((ex - S * 0.014, S * 0.385, ex + S * 0.014, S * 0.445), 200, 340, fill=shade(skin, 0.62), width=max(1, int(S * 0.006)))
+    # ---- hair over the top of the head and beside the face
+    if cap.getbbox(): paint(img, cap, lambda x, y: shade(ht.getpixel((x, y)), hair_k(x, y)))
+    if lock.getbbox(): paint(img, lock, lambda x, y: shade(ht.getpixel((x, y)), hair_k(x, y) * 0.9))
+    # a sheen on the hair, so it reads as hair and not as a hood
+    allh = ImageChops.lighter(ImageChops.lighter(back, cap), lock)
+    sheen = Image.new("L", (S, S), 0); sd = ImageDraw.Draw(sheen)
+    sd.ellipse((S * 0.15, S * 0.050, S * 0.64, S * 0.215), fill=195)
+    sd.ellipse((S * 0.74, S * 0.090, S * 0.96, S * 0.300), fill=90)
+    sheen = ImageChops.multiply(sheen.filter(ImageFilter.GaussianBlur(S * 0.032)), allh)
+    paint(img, sheen, lambda x, y: shade(hair, 1.95))
+    out = img.resize((46, 46), Image.LANCZOS)
+    return ImageEnhance.Sharpness(ImageEnhance.Contrast(out).enhance(1.08)).enhance(1.35)
 
 def tint(im, f, sat=1.0):
     r, g, b = im.split()
@@ -75,6 +286,7 @@ def strands(over, cols, n=500, ln=8):
         x = rnd.uniform(0, 64); y = rnd.uniform(0, 64)
         d.line((U(x), U(y), U(x) + rnd.randint(-2, 2), U(y) + ln), fill=rnd.choice(cols))
 def shade(c, k): return tuple(max(0, min(255, int(v * k))) for v in c)
+def mix(a, b, t): return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
 
 def hair_long(im, hair, part=True, top=21):
     over = Image.new("RGB", (R, R), hair); strands(over, [shade(hair, 1.35), shade(hair, 0.7), shade(hair, 1.6)])
@@ -147,6 +359,7 @@ F["thief"] = W["thief"].copy()          # the owner's white-mask photo, used as 
 
 hdr = ["// Generated by tools/gen_faces_photo.py: body skin tones sampled from the face textures."]
 prev = Image.new("RGB", (R * 7, R * 2))
+pors = []
 for i, (name, im) in enumerate(F.items()):
     q = im.quantize(256, method=Image.MEDIANCUT, dither=Image.NONE)
     pal = q.getpalette()[:768]; pal += [0] * (768 - len(pal))
@@ -154,7 +367,7 @@ for i, (name, im) in enumerate(F.items()):
     for k in range(256): out += struct.pack("<H", (pal[k * 3] >> 3) | ((pal[k * 3 + 1] >> 3) << 5) | ((pal[k * 3 + 2] >> 3) << 10))
     out += q.tobytes()
     open(f"{OUT}/fc_{name}.bin", "wb").write(out)
-    por = portrait(name)
+    por = portrait(name); pors.append((name, por))
     pb = bytearray()
     for pr, pg, pbb in por.getdata(): pb += struct.pack("<H", (pr >> 3) | ((pg >> 3) << 5) | ((pbb >> 3) << 10) | 0x8000)
     open(f"{OUT}/por_{name}.bin", "wb").write(pb)
@@ -163,4 +376,10 @@ for i, (name, im) in enumerate(F.items()):
     prev.paste(im, ((i % 7) * R, (i // 7) * R))
 open("rom/source/skin_gen.h", "w").write("\n".join(hdr).replace("SKIN_PYTHON", "SKIN_VIPER") + "\n")
 prev.save(f"{OUT}/../faces_all_preview.png")
+sheet = Image.new("RGB", (5 * 190 + 12, 3 * 214 + 12), (18, 18, 22)); sd = ImageDraw.Draw(sheet)
+for i, (n, por) in enumerate(pors):
+    x = 6 + (i % 5) * 190; y = 6 + (i // 5) * 214
+    sheet.paste(por.resize((184, 184), Image.NEAREST), (x, y))
+    sd.text((x + 2, y + 186), n.upper(), fill=(235, 235, 235))
+sheet.save(f"{OUT}/../portraits_all_preview.png")
 print(len(F), "faces")

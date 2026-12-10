@@ -583,3 +583,34 @@ Checked: `make` in `/tmp/icw/rom` exit 0, no warnings; `icw_wrestling.nds` 1,882
 intact. All fifteen cards were decoded and looked at as one sheet (`ds/docs/icw_portraits_preview.png`): head, hair,
 neck and shoulders in a dark frame. Not checked: played. No DS emulator here, so the picker was not seen on a screen.
 
+## 23. The picker portraits: the real face on a drawn head (2026-12-10, later)
+
+Owner: "take these faces put them on a real human head or it doesn't have to be a real human head it can be a cartoon it
+doesn't matter it just needs to look like a portrait with these faces on them not something you redraw".
+
+Why the first two tries failed: both put the face wrap itself on the tile. A wrap is a face printed flat on flat skin, so
+any crop of it is skin to every edge and reads as skin pulled over a square.
+
+What the tile is now (`tools/gen_faces_photo.py`, `portrait()`):
+* The face is the person's own face, not a redraw. The centre of the wrap photo is cropped (wrap units u 20..46,
+  v 11..52, around the eye line the wrap is built on: u 26.5/37.5, v 31.5), contrast and colour are lifted a little, and
+  it is pasted onto the head.
+* The head around it is drawn: a head shape with a jaw and chin, ears, a neck in the chin's shadow, shoulders in the
+  wrestler's own shirt (green for Viper, red for Austin, stripes for the ref, white vest for Monte, bare shoulders for
+  Danny and Viper), a collar, and a dark studio backdrop.
+* Hair is drawn behind the head and over the top: long, pony, mullet, bun, short, curly or bald, in the wrestler's own
+  hair colour, with a sheen across it. It is cut away below the hairline, so the whole face stays the photo.
+* The face is feathered into the head and lit the same way (light from the upper left, jaw shadow), so it is a face on a
+  head and not a photo on a card.
+* One LANCZOS shrink from 368x368 to the 46x46 tile. Only `data/por_*.bin` changed; every `data/fc_*.bin` head is
+  byte for byte the same.
+
+Checked: `make` in `/tmp/icw/arm7` and `/tmp/icw/rom` exit 0; `icw_wrestling.nds` 1,882,500 B, md5 `e0a73ec3`, header
+entry 0x02000800; the new `por_*.bin` bytes are in the ROM; artifact, `releases/NOTAREAL_ROMS.zip` and the four
+2026-12-10 download zips all carry the same file; all fifteen tiles decoded from `por_*.bin` and looked at as one sheet
+and again at 3x on a dark card. Not checked: played. No DS emulator here, so the picker was not seen on a screen.
+
+Limit: the faces come from the wraps, so a tile is only as sharp as its wrap. Cliff, the ref, Heather and Dex have no
+photo of their own and use a face made from the others. A better tile needs one normal head-and-shoulders photo per
+person.
+

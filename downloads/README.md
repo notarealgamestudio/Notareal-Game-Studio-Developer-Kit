@@ -1,3 +1,6 @@
+# Check your ICW file first
+The ICW Indie Promotion ROM must be 1,895,812 B (md5 `22384228`). If yours is 1,863,044 B, it is the 9 December build: it has no John Pork in Triple T's Carved Quest and the old racing cars. Delete it from the handheld, then copy the file from a zip below. Both 9 December packs now carry the 10 December ICW as well.
+
 # Every ROM changed today (10 December 2026)
 `Notareal_ROMs_today_2026-12-10.zip` (1.6 MB) holds all seven ROMs that changed today, in the handheld's folders:
 - `roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds` 563,580 B `4d02bd4a` — vert ramps fixed (0.5 m of air over the coping on a plain run-up, 1.9 m at speed, down from 6.6 m; no turn at the top; the board turns round on the landing) plus the new button layout, with Tailslide, Invert and Bluntslide as real tricks

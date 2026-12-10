@@ -1956,6 +1956,22 @@
       "owner": "freebuff",
       "updated": "2026-12-10",
       "notes": "Owner: 'in the story mode for each character matches should start easy and gradually get harder toward the end of the storyline'. match.c gained int match_level (0..7, -1 = one-off match). story.c sets it to the chapter index before each OP_MATCH and clears it after the bell; start_match() clears it. The rating only touches the rival: damage 85% at chapter 1 to 120% at chapter 8 (land_hit uses cpu_pct()); cover gate 20% of the player's health to 55% with the chance 12% to 54%; block chance 1 in 12 to 1 in 5; strike chance 1 in 100 idle frames to 4 in 100; wait between moves 85 frames to 50; submission gate 34% to 48% health; starting momentum 10 to 59 (was a flat 30); and the rival's own kick-out clock gets rating x 3 extra frames when the player covers him. Level 3 is exactly the old balance, so free play is unchanged. ROM 1,895,812 B, md5 22384228, artifact and the release zip plus the five download zips that carry ICW match, match.c and story.c inside the release zip match the repo copies; make exit 0, no new warnings; fixes, rom_markers, build_stamp, docs and readme tests pass. NOT PLAYED: no DS emulator here."
+    },
+    {
+      "id": "WP-7.65",
+      "phase": 7,
+      "title": "Downloads: the 9 December packs carried an ICW with no John Pork",
+      "start_from": [
+        "downloads/README.md"
+      ],
+      "deliverable": "every ICW download is the 10 December build, and the owner can tell the old file from the new one by its size",
+      "done_when": "the owner deletes the 1,863,044 B ICW from the handheld, copies the 1,895,812 B file, and sees John Pork on stage 4",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner: 'we've gone back a step, john pork is missing from the triple t game cruisin the planet still isnt fixed'. The shipped ROM is correct: the compiled boss table gives kind 2 on stages 4, 8, 12 and 16 (mask 0x8888 on 1 << n), and a PC copy of gen_level prints stage 4 kind 2 hp 22 cage 1. The cars are drawn at 4.5 m with the camera 1.9 car lengths back. The 9 December packs in downloads/ still held ICW 1,863,044 B, md5 8613e64e, which has no JOHN PORK string and the old cars. Both 9 December packs now carry the 10 December ICW with a note in their README.txt, and downloads/README.md states the size to check. NOT PLAYED: no DS emulator here."
     }
   ]
 }

@@ -1,3 +1,20 @@
+## 2026-12-10 (later) — Freebuff — The owner played the 9 December ICW
+
+Owner: "we've gone back a step, john pork is missing from the triple t game cruisin the planet still isnt fixed".
+Checked first, because both reports are about code that is in the shipped ROM:
+1. **John Pork.** The compiled boss table in `icw_wrestling.nds` (1,895,812 B, md5 `22384228`) gives John Pork on
+   stages 4, 8, 12 and 16. Read from the ELF at `/tmp/icw/rom/build/icw.elf`: `gen_level` tests `1 << n` against
+   `0x8888` (bits 3, 7, 11 and 15) and stores kind 2 with the cage; stage 6 stores kind 3 and stage 7 kind 4. A PC copy
+   of the same `gen_level` prints stage 4 kind 2 hp 22 cage 1, stage 6 kind 3, stage 7 kind 4, stage 16 kind 2 hp 70.
+2. **The racing cars.** `cbox()` scales x, y and z by `CS` and `box()` scales by `SC`, so a car is 4.5 m long and the
+   camera sits 1.9 car lengths behind the player's car. The 3.3x tall cars are not in this build.
+Cause: the two 9 December packs in `downloads/` still carried ICW 1,863,044 B, md5 `8613e64e`. That file has no
+`JOHN PORK` string and the old cars, so it is the build the owner played.
+Done: both 9 December packs now carry the 10 December ICW, with a note at the top of their `README.txt`; the downloads
+page now says how to tell the two files apart by size.
+Not checked: played. No DS emulator here, so the stage table and the car scale come from the binary and a PC copy of the
+code, not from a screen.
+
 ## 2026-12-10 (latest) — Freebuff — Story mode: each chapter's match is harder than the last
 
 Owner: "in the story mode for each character matches should start easy and gradually get harder toward the end of the

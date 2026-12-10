@@ -344,6 +344,11 @@ static int pin_count, pin_kick, mash, match_over, banner_shown = -1, ban_timer, 
 static int pin_esc, pin_mash_seen, pins_taken[NR];   // pin_esc: frames the man on the mat has left to kick out
 static u16 *sub;
 int match_type;                       // MT_SINGLES, MT_NODQ, MT_RUMBLE, MT_CAGE, MT_LMS (set by the caller)
+/* Story matches ramp up: chapter 1 is a warm-up and chapter 8 is a main event. The story engine sets match_level to
+ * the chapter index (0..7); -1 is a one-off match, which keeps the old balance (level 3, the middle of the curve). */
+int match_level = -1;
+static int cpu_skill(void) { int l = match_level; if (l < 0) l = 3; if (l > 7) l = 7; return l; }
+static int cpu_pct(void) { return 100 + (cpu_skill() - 3) * 5; }   // 85% damage in chapter 1, 120% in chapter 8
 const char *const MATCH_TYPE_NAME[MT_COUNT] = { "SINGLES", "NO DISQUALIFICATION", "RUMBLE ROYALE", "STEEL CAGE", "LAST MAN STANDING" };
 static int falls[2], lms_count, lms_t, lms_down = -1, lms_mash, climb[2], win_idx, lms_downs[2];
 static int exit_sx, exit_sg;          // the side the winner leaves the ring by, and which way
@@ -547,6 +552,7 @@ static int land_hit(W *a, W *d, int dmg, int knock, int kind)
         return 0;
     }
     if (match_type == MT_NODQ || match_type == MT_CAGE || match_type == MT_LMS) dmg += dmg / 3;
+    if (a->id != player_id) dmg = dmg * cpu_pct() / 100;   // the rival hits softer in chapter 1 and harder in chapter 8
     hurt(d, dmg);
     sfx(SFX_HIT);
     gain(a, (dmg * 3 + 2) / 4);                 // momentum follows the kit's table (about 3/4 of the damage)
@@ -617,6 +623,7 @@ static void try_pin(W *a, W *d)
     pins_taken[widx(d)]++;
     pin_esc = 60 + a->spirit / 3 + (a->fin_ready ? 25 : 0) + 4 * pins_taken[widx(d)]
               + (100 - d->health) * 14 / 10 - d->spirit * 6 / 10 - d->recent * 3 / 2;
+    if (widx(d) != 0) pin_esc += cpu_skill() * 3;     // a late-story rival fights the cover harder
     if (pin_esc < 25) pin_esc = 25;
     if (pin_esc >= 150 && d->spirit >= 90) pin_esc = 145;      // a hot man cannot be beaten by a pin
     set_state(&ref, S_COVER, 9999);
@@ -1146,6 +1153,7 @@ static void ai(W *a, W *d)
     if (a->state == S_CHAIN) { if (a->cn < 3 && a->t >= CH_HIT[a->cn] - 2 && !a->combo && (rand() % 5) == 0) a->combo = 1; a->speed = 0; return; }
     if (a->state == S_LOCK_D) { if (a->t < 8 && (rand() % 4) == 0) reverse_lock(a, d); a->speed = 0; return; }   // he can counter the lockup too
     if (a->state != S_IDLE) { a->speed = 0; return; }
+    int sk = cpu_skill();                             // 0 at chapter 1, 7 at chapter 8: how sharp he is
     if (match_type == MT_NODQ) {                      // he wants a weapon too
         if (a->wep) {
             if (dist(a, d) < 1.5f && !a->cool && (rand() % 3) == 0) { in_dir = 0; try_swing(a, d); return; }
@@ -1159,7 +1167,7 @@ static void ai(W *a, W *d)
             if (bi >= 0 && bd < 3.2f && d->state != S_DOWN && !a->cool) { move(a, props[bi].x - a->x, props[bi].z - a->z); return; }
         }
     }
-    if (attacking(d) && dist(a, d) < 1.5f && !a->cool && (rand() % 9) == 0) { try_block(a, d); return; }
+    if (attacking(d) && dist(a, d) < 1.5f && !a->cool && (rand() % (12 - sk)) == 0) { try_block(a, d); return; }
     float dd = dist(a, d);
     if (d->state == S_CLIMB) {                        // drag him back down
         if (dd > 1.2f) move(a, d->x - a->x, d->z - a->z);
@@ -1179,9 +1187,11 @@ static void ai(W *a, W *d)
     if (d->state == S_DOWN) {
         if (dd > 1.2f) { move(a, d->x - a->x, d->z - a->z); return; }
         if (!a->cool && (rand() % 45) == 0) { in_dir = rand() & 1; try_strike(a, d); a->cool = 30; return; }
-        if (!a->cool && d->health < 40 && (rand() % 90) == 0) { in_dir = 1 + (rand() % 2); try_submit(a, d); return; }   // only a beaten man gets a hold
+        if (!a->cool && d->health < 34 + sk * 2 && (rand() % 90) == 0) { in_dir = 1 + (rand() % 2); try_submit(a, d); return; }   // only a beaten man gets a hold
         if (!a->cool && (rand() & 63) == 0) {
-            if (d->health < 35 || (d->health < 60 && (rand() % 100) < 30)) try_pin(a, d);   // cover him only when he looks beaten
+            int gate = 35 + (sk - 3) * 5;                                   // 20% health in chapter 1, 55% in chapter 8
+            int pick = 30 + (sk - 3) * 6;                                   // and he takes the cover more often late on
+            if (d->health < gate || (d->health < gate + 25 && (rand() % 100) < pick)) try_pin(a, d);   // cover him only when he looks beaten
             else try_taunt(a);
         }
         a->speed = 0;
@@ -1194,11 +1204,12 @@ static void ai(W *a, W *d)
     a->speed = 0;
     if (a->cool) return;
     int r = rand() % 100;
+    int atk = 2 + (sk - 3) / 2;                     // chapter 1 swings rarely; chapter 8 swings almost every chance
     in_dir = rand() % 5;
     if (ref_distracted && r < 6) { try_strike(a, d); a->cool = 40; }
-    else if (r < 2) { try_strike(a, d); a->cool = 70; }
-    else if (r < 3 && (rand() & 1)) { try_grapple(a, d); a->cool = 110; }
-    else if (r < 5 && a->spirit < 60 && dd > 0.8f) try_taunt(a);
+    else if (r < atk) { try_strike(a, d); a->cool = 70 - (sk - 3) * 5; }
+    else if (r < atk + 1 && (rand() & 1)) { try_grapple(a, d); a->cool = 110 - (sk - 3) * 6; }
+    else if (r < atk + 3 && a->spirit < 60 && dd > 0.8f) try_taunt(a);
 }
 
 static void update_ref(void)
@@ -1724,7 +1735,8 @@ int match_run(u16 *subfb, int player, int opp)
     memset(w, 0, sizeof w);
     memset(&ref, 0, sizeof ref);
     w[0] = (W){ .look = cast_look(player), .id = player, .alive = 1, .x = 0, .z = 1.4f, .yaw = 180, .health = 100, .spirit = SPIRIT0 + (spirit_bonus > 70 ? 70 : spirit_bonus), .pose = P_STANCE };
-    w[1] = (W){ .look = cast_look(opp), .id = opp, .alive = 1, .x = 0, .z = -7.0f, .yaw = 0, .health = 100, .spirit = 30, .pose = P_STAND, .base = -MAT_Y };
+    int rival_spirit = match_level < 0 ? 30 : 10 + cpu_skill() * 7;   // he starts with more momentum late in the story
+    w[1] = (W){ .look = cast_look(opp), .id = opp, .alive = 1, .x = 0, .z = -7.0f, .yaw = 0, .health = 100, .spirit = rival_spirit, .pose = P_STAND, .base = -MAT_Y };
     w[0].hp_max = w[1].hp_max = 100;
     for (int i = 0; i < NR; i++) pins_taken[i] = 0;
     pin_esc = 0; pin_mash_seen = 0;

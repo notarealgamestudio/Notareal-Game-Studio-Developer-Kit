@@ -101,6 +101,7 @@ static void start_match(void)
     int o = pick_cast(sub, "CHOOSE YOUR OPPONENT", ROSTER, 12, top_orbit);
     if (o < 0 || o == p) { if (o == p) o = p == C_VIPER ? C_STEVE : C_VIPER; else return; }
     match_type = mt;
+    match_level = -1;                              // a one-off match uses the normal balance, not a story chapter
     match_run(sub, p, o);
 }
 static int pick_wrestler(void) { return pick_cast(sub, "WHOSE STORY?", STORY, 9, top_orbit); }

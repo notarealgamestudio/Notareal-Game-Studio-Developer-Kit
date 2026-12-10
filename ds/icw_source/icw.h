@@ -103,6 +103,7 @@ void lights_on(void);
 int match_run(u16 *subfb, int player, int opp);
 enum { MT_SINGLES, MT_NODQ, MT_RUMBLE, MT_CAGE, MT_LMS, MT_COUNT };
 extern int match_type;
+extern int match_level;   // story chapter (0..7) makes the rival stronger; -1 is a one-off match
 extern const char *const MATCH_TYPE_NAME[MT_COUNT];
 void build_look(Look *lk);
 

@@ -772,3 +772,45 @@ breaks a pin if the pinned man's body crosses the ropes. (No Mercy decomp notes 
 - Rope breaks, the 3 count and the near-fall banner are unchanged.
 
 ROM `icw_wrestling.nds` 1,894,788 B, md5 `dd79d363`, in the artifact and in all six zips. NOT PLAYED: no DS emulator here.
+
+## 29. Story matches get harder, chapter by chapter (2026-12-10)
+
+Owner: "in the story mode for each character matches should start easy and gradually get harder toward the end of the
+storyline".
+
+Every story is eight chapters, and the match in chapter N is now rated at level N-1. `match.c` carries the rating in
+`int match_level` (0..7). The story engine sets it just before a story match from the chapter it is playing, and sets it
+back to -1 after the match. -1 means a one-off match (the SINGLE MATCH button), and it keeps the old balance, which is
+level 3: the middle of the new curve. So the free play game does not change.
+
+What the rating changes in `match.c` (all of it lands on the rival, never on the player):
+
+| Chapter | Rival damage | He covers below | Cover chance when the rival is under gate + 25 | His starting momentum | Frames added to his own kick-out |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 85% | 20% health | 12% | 10 | 0 |
+| 2 | 90% | 25% | 18% | 17 | 3 |
+| 3 | 95% | 30% | 24% | 24 | 6 |
+| 4 | 100% | 35% | 30% | 31 | 9 |
+| 5 | 105% | 40% | 36% | 38 | 12 |
+| 6 | 110% | 45% | 42% | 45 | 15 |
+| 7 | 115% | 50% | 48% | 52 | 18 |
+| 8 | 120% | 55% | 54% | 59 | 21 |
+
+- **Damage.** `land_hit()` multiplies a hit by the rival's percentage, so chapter 1 is a slow starter and chapter 8 hits
+  for a fifth more than the old game.
+- **Covers.** In `ai()` the cover gate and its chance move with the chapter. Chapter 1's rival only covers a man under
+  20% health, so he almost never steals the match; chapter 8's covers under 55% and takes half of those chances.
+- **Pressure.** The block chance, the strike chance and the wait between moves follow the same rating: chapter 8 blocks
+  one attack in 5, swings 4 times in 100 idle frames and waits 50 frames, against 1 in 12, 1 in 100 and 85 frames in
+  chapter 1. A submission needs the rival under 34% health in chapter 1 and 48% in chapter 8.
+- **Momentum.** The story rival starts a chapter match with 10 momentum (chapter 1) to 59 (chapter 8), up from a flat 30
+  before, so later chapters reach a finisher sooner.
+- **Kick-out.** When the player covers the rival, `try_pin()` adds the rating x 3 frames to the rival's escape clock, so a
+  late rival fights the pin harder. The old 145-frame cap for a man at momentum 90+ is unchanged.
+
+The story engine change is in `story.c` (OP_MATCH sets `match_level` from the chapter, and a second match in the same
+chapter is one level higher). That file is now tracked as `ds/icw_source/story.c`, and the same copy ships in the release
+source zip as `NR_ROMS/Source/icw_wrestling_ds/rom/source/story.c`.
+
+ROM `icw_wrestling.nds` 1,895,812 B, md5 `22384228`, in the artifact and in all six zips. NOT PLAYED: no DS emulator
+here, so no chapter match was wrestled. The table above is from the formula in the source, and the build passes.

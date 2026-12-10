@@ -1,4 +1,30 @@
-## 2026-12-10 (latest) — Freebuff — Wrestling: matches last minutes, and a pin is a fight
+## 2026-12-10 (latest) — Freebuff — Story mode: each chapter's match is harder than the last
+
+Owner: "in the story mode for each character matches should start easy and gradually get harder toward the end of the
+storyline".
+Files changed: `ds/icw_source/match.c`, `ds/icw_source/main.c`, `ds/icw_source/icw.h`, `ds/icw_source/story.c` (now
+   tracked here), `ds/artifacts/icw_wrestling/icw_wrestling.nds`, `ds/docs/ICW_FIXES.md` section 29, this log,
+   `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `downloads/README.md` and the zips.
+Done:
+1. **A rating for each story match.** `match.c` now has `int match_level` (0..7). The story engine sets it to the chapter
+   index before each story match and back to -1 after it, so a second match in the same chapter is one step higher. -1 is
+   the SINGLE MATCH button, and it keeps the old balance: level 3, the middle of the curve, so free play does not change.
+2. **What the rating changes, all on the rival.** Damage dealt 85% in chapter 1 to 120% in chapter 8. The cover gate goes
+   from 20% of the player's health to 55%, and the chance to take that cover from 12% to 54%. The rival blocks one attack
+   in 12 early and one in 5 late, swings 1 time in 100 idle frames early and 4 late, and waits 85 frames between moves
+   early and 50 late. He starts a chapter match with 10 momentum (chapter 1) to 59 (chapter 8), against a flat 30 before.
+   When the player covers him, his own kick-out clock gets the rating x 3 extra frames.
+3. **The story side.** In `story.c` the OP_MATCH case sets `match_level = story_chapter + story_match_no` and clears it
+   after the bell; `story_run()` resets it on entry. `main.c` clears it in `start_match()` for a one-off match.
+Checked: `make` exit 0 in `/tmp/icw/rom`, no new warnings (`match.c` and `story.c` compiled clean; the old warnings in
+   `motion.c` and `arcade.c` are unchanged). ROM 1,895,812 B, md5 `22384228`; the artifact, `releases/NOTAREAL_ROMS.zip`
+   and the five download zips that carry ICW hold the same file; `match.c` and `story.c` inside the release zip match the
+   repo copies. `test_fixes`, `test_rom_markers`, `test_build_stamp`, `test_docs` and `test_readme` pass.
+Not checked: played. There is still no DS emulator here, so no chapter match was wrestled. The difficulty table in
+   section 29 comes from the formula in the source, not from a match on a screen. Next task: play chapter 1 and
+   chapter 8 of one story and compare them.
+
+## 2026-12-10 — Freebuff — Wrestling: matches last minutes, and a pin is a fight
 
 Owner: "the wrestler cpu will hit you with one or 2 moves and pin you with ease, a wrestling match is supposed to take
 longer, research how 3d wrestling games function and make this more like a real wrestling game".

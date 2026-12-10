@@ -36,15 +36,24 @@ def wrap(name):
     return big.resize((R, R), Image.LANCZOS), skin
 
 def portrait(name):
-    """The menu picture: the real photo cropped to a square head shot. Faces without a photo use the wrap."""
-    if name not in SRC: return F[name].crop((U(17), U(11), U(47), U(57))).resize((46, 46), Image.LANCZOS)
-    fn, (xl, xr), ey = SRC[name]
-    im = Image.open("refs/photos/" + fn).convert("RGB")
-    d = xr - xl; cx = (xl + xr) / 2
-    box = min(2.9 * d, im.width, im.height)
-    x0 = max(0, min(cx - box / 2, im.width - box))
-    y0 = max(0, min(ey - box * 0.45, im.height - box))
-    return im.crop((int(x0), int(y0), int(x0 + box), int(y0 + box))).resize((46, 46), Image.LANCZOS)
+    """The menu picture: a head-and-shoulders portrait built from the face - head, hair, neck, shoulders, dark backdrop.
+    A flat face-wrap photo on its own is only skin, so the head is cut out of the wrap and set on a backdrop."""
+    wrap = F[name]
+    px = list(wrap.crop((30, 70, 40, 80)).get_flattened_data() if hasattr(wrap, "get_flattened_data") else wrap.crop((30, 70, 40, 80)).getdata())
+    n = len(px); skin = tuple(sum(p[i] for p in px) // n for i in range(3))
+    def sh(c, k): return tuple(max(0, min(255, int(v * k))) for v in c)
+    S = 46 * 4
+    bg = Image.new("RGB", (S, S), (9, 9, 12)); d = ImageDraw.Draw(bg)
+    for y in range(S): d.line((0, y, S, y), fill=sh((26, 24, 32), 0.55 + y / (S * 1.4)))   # soft backdrop
+    d.ellipse((S * 0.00, S * 0.86, S * 1.00, S * 1.70), fill=sh(skin, 0.34))               # shoulders
+    d.ellipse((S * 0.05, S * 0.90, S * 0.95, S * 1.75), fill=sh(skin, 0.26))
+    d.rectangle((S * 0.425, S * 0.55, S * 0.575, S * 0.92), fill=sh(skin, 0.72))            # neck
+    head = wrap.crop((64 - 36, 10, 64 + 36, 94)).resize((int(S * 0.60), int(S * 0.74)), Image.LANCZOS)
+    m = Image.new("L", head.size, 0)
+    ImageDraw.Draw(m).ellipse((0, 0, head.size[0] - 1, head.size[1] - 1), fill=255)
+    bg.paste(head, (int(S * 0.20), int(S * 0.05)), m.filter(ImageFilter.GaussianBlur(2)))
+    out = bg.resize((46, 46), Image.LANCZOS)
+    return ImageEnhance.Sharpness(ImageEnhance.Contrast(out).enhance(1.06)).enhance(1.2)
 
 def tint(im, f, sat=1.0):
     r, g, b = im.split()

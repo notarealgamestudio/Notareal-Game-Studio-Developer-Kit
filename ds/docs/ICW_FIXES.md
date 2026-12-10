@@ -554,3 +554,32 @@ intact. All fifteen 46x46 pictures were decoded and looked at as one sheet (`ds/
 photo wrestlers are real head shots now, the synthetic ones are unchanged. Not checked: played. No DS emulator here, so
 the picker was not seen on a screen.
 
+## 22. Portrait cards: a head on a neck and shoulders, not a face slab (2026-12-10)
+
+Owner, after section 21: "that's not a real portrait of a person's face, doesn't extend beyond their cheeks - do you
+know what a portrait looks like"
+
+He was right. Section 21 cut the tile out of the photo, but those photos in `refs/photos` are **face wraps**, not
+portraits: a flat face map printed on a field of flat skin colour. No hair beyond the forehead, no ears, no neck, no
+shoulders, no background. Cut any rectangle out of one and the skin runs off every edge, past the cheeks. Two of them
+(Michelle, Rebecca) also have a visible seam where the face was pasted into the skin rectangle. A photographic portrait
+cannot be cut from those files.
+
+What the tile is now: `portrait(name)` builds a portrait card out of the head texture that the game already puts on the
+model.
+* A 184x184 card (4x the 46x46 tile, one shrink at the end) is drawn in code: a soft dark backdrop, two dark shoulder
+  ellipses in the wrestler's own skin tone, and a neck in the same tone.
+* The head is cut from the 128x128 wrap (the crown and the hair are in it), masked with a blurred ellipse so it reads as
+  a head and not a square, and set on the card above the neck.
+* The card is then sharpened and shrunk to 46x46 with one LANCZOS pass. It works for all fifteen wrestlers, including
+  the ones with no photo at all, and every card looks the same in style.
+* The 3D head textures are untouched again: only `data/por_*.bin` changed.
+
+Honest limit: these are drawn portrait cards, not photographs. A photograph on the tile needs a real photo of each
+person - head and shoulders, hair, neck and a background - like `refs/photos/austin_portrait.jpg` or
+`rebecca_apron.jpg`. Send one per wrestler and `portrait()` can use it as it is instead.
+
+Checked: `make` in `/tmp/icw/rom` exit 0, no warnings; `icw_wrestling.nds` 1,882,500 B, md5 `3e5cce4a`, NDS header
+intact. All fifteen cards were decoded and looked at as one sheet (`ds/docs/icw_portraits_preview.png`): head, hair,
+neck and shoulders in a dark frame. Not checked: played. No DS emulator here, so the picker was not seen on a screen.
+

@@ -1,4 +1,24 @@
-## 2026-12-10 (latest) — Freebuff — ICW: real photo portraits on the picker
+## 2026-12-10 (latest) — Freebuff — ICW: portrait cards on the picker
+
+Owner, after the last try: "that's not a real portrait of a person's face, doesn't extend beyond their cheeks - do you
+know what a portrait looks like"
+Files changed: `tools/gen_faces_photo.py` and its mirror `ds/icw_source/tools/gen_faces_photo.py` (a `portrait()` that
+draws a head-and-shoulders card), `ds/docs/icw_portraits_preview.png`, `ds/artifacts/icw_wrestling/icw_wrestling.nds`,
+`ds/docs/ICW_FIXES.md` section 22, this log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `downloads/README.md`,
+`releases/NOTAREAL_ROMS.zip` and the three 2026-12-10 download zips.
+Cause: the pictures in `refs/photos` are face wraps - a flat face printed on flat skin - with no hair, ears, neck,
+shoulders or background, so any crop cut from them runs skin off every edge (and Michelle and Rebecca have a visible
+paste seam). A photographic portrait cannot come from them.
+Done: the tile is now a drawn portrait card - soft dark backdrop, shoulders and neck in the wrestler's skin tone, and
+the head cut from the 128x128 wrap with a blurred ellipse so it is a head and not a slab. All fifteen use it. The head
+textures did not change again; only `data/por_*.bin`.
+Not finished: not played, and not photographic. A real photo on the tile needs one normal head-and-shoulders photo per
+person, like `austin_portrait.jpg` or `rebecca_apron.jpg`.
+Commands and results: `make` in `/tmp/icw/rom` exit 0, no warnings; `icw_wrestling.nds` 1,882,500 B, md5 `3e5cce4a`.
+All fifteen cards decoded and looked at as one sheet. NOT PLAYED.
+Next task: open CHOOSE YOUR WRESTLER and look at the cards, then send normal portrait photos if they should be real.
+
+## 2026-12-10 — Freebuff — ICW: real photo portraits on the picker
 
 Owner: "on the menu screen where you choose a wrestler can you make portraits of the wrestlers with the faces instead of
 the 3D face skin being the image"

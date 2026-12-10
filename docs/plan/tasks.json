@@ -1799,6 +1799,23 @@
       "owner": "freebuff",
       "updated": "2026-12-10",
       "notes": "Owner: the picker showed the 3D face skin as the image; he wants portraits made from the faces. The 46x46 menu picture was a tall 60x92 crop of the curved 128x128 head wrap, squashed into a square, so it read as the skin map. gen_faces_photo.py now has portrait(name): when the wrestler has a photo in refs/photos it crops the photo to a square box 2.9 eye distances wide, centred on the middle of the eyes with the top 0.45 boxes above the eye line, clamps the box inside the picture, and resamples to 46x46; the eye centres are the same ones that place the head wrap, so portrait and head agree. Cliff, the ref, Heather and Dex have no photo and keep the old wrap crop. Only data/por_*.bin changed; every data/fc_*.bin head texture is byte for byte the same, so the 3D heads did not move. cast_portrait() feeds the picker, the match HUD and the win banner, so all three show the new pictures. ROM 1,882,500 B, md5 4618f76e, header intact; the fifteen 46x46 pictures were decoded and looked at as a sheet (ds/docs/icw_portraits_preview.png). Shipped in releases/NOTAREAL_ROMS.zip and the three 2026-12-10 download zips with the updated tool. NOT PLAYED: no DS emulator here."
+    },
+    {
+      "id": "WP-7.56",
+      "phase": 7,
+      "title": "ICW: portrait cards on the wrestler picker (head, neck, shoulders)",
+      "start_from": [
+        "ds/icw_source/tools/gen_faces_photo.py",
+        "ds/artifacts/icw_wrestling/icw_wrestling.nds"
+      ],
+      "deliverable": "a 46x46 portrait card for every wrestler: head with hair, neck, shoulders and a dark backdrop",
+      "done_when": "the owner opens CHOOSE YOUR WRESTLER and sees people, not faces running off the tile",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner rejected the crop: a face that runs past the cheeks is not a portrait. Cause: refs/photos holds face wraps, not portraits - a flat face printed on flat skin, no hair, ears, neck, shoulders or background, so any rectangle cut from one is skin to every edge; Michelle and Rebecca also have a paste seam. portrait() now draws a card instead: 184x184 (4x the tile) with a soft dark backdrop, shoulder ellipses and a neck in the wrestler's own skin tone, and the head cut from the 128x128 wrap (crown and hair included) masked with a blurred ellipse; one LANCZOS shrink to 46x46 and a small sharpen. All fifteen wrestlers use it, including the four with no photo, so the style is the same everywhere. Head textures untouched again, only data/por_*.bin. Honest limit: drawn cards, not photos; a photographic tile needs one normal head-and-shoulders photo per person like austin_portrait.jpg or rebecca_apron.jpg, and portrait() can take it directly. ROM 1,882,500 B, md5 3e5cce4a, header intact; all fifteen cards decoded and looked at as one sheet. NOT PLAYED: no DS emulator here."
     }
   ]
 }

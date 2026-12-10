@@ -6,7 +6,7 @@
 - `roms/NDS/Friendship Bracelets.nds` 248,700 B `42e43279` and `roms/NDS/Hollow Chorus.nds` 330,108 B `1731d1f4` — both had an empty game-data block and booted into nothing; they boot into their own game now
 - `roms/N64/Tony Soprano Pro Skater - Glorified Crew.z64` 2,101,248 B `79fc8488` — rebuilt today with the same engine, so the N64 vert ramps are not the fixed ones
 - `roms/N64/BMac Goes to War.z64` 2,101,248 B `e4b6b68a` — the stick walks Bmac where you point it, the camera follows, and the shot goes where the crosshair is
-`README.txt` inside says what changed in each one and what was checked. The Tony vert numbers come from a DS emulator run on a build with the same vert code; ICW, Somari, Friendship Bracelets and Hollow Chorus were booted there in their own work today. The two N64 files were checked as files only. Nothing was played on the handheld.
+`README.txt` inside says what changed in each one and what was checked. The Tony vert numbers come from a DS emulator run on a build with the same vert code; Somari, Friendship Bracelets and Hollow Chorus were booted there in their own work today. This ICW build was built and checked as a file only: no DS emulator is on this machine now, and earlier ICW builds were booted in their own work. The two N64 files were checked as files only. Nothing was played on the handheld.
 
 # The ROMs we worked on (10 December 2026)
 `Notareal_ROMs_worked_on_2026-12-10.zip` (0.4 MB) holds the two DS ROMs changed in this work, sorted for the handheld's `roms/NDS` folder:

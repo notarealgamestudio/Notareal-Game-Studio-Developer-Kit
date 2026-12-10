@@ -1,5 +1,34 @@
 # Tony Soprano Pro Skater (DS) - what was wrong, what fixed it
 
+## The vert ramp air: same fix as Jabroni Hawk (2026-12-10)
+Owner: "fix the Tony Soprano vert ramps the same way" (after the ICW vert air fix of the same day: a launch that throws the
+skater far too high, and a bounce back towards the middle of the park instead of coming back down the wall).
+
+Tony's DS port had the same three faults in `ds/engine/skate3d/source/skate3d.c`:
+- **Too much height.** The lip launch was `vy = 0.07 + spd * 1.35`, capped at 0.30, with vert gravity 0.0068. At the cap that
+  is a 6.6 m rise over a 2.5 m coping. It is now `vy = 0.050 + spd * 0.50`, capped at 0.19 (about 2.6 m at the cap).
+- **The bounce.** The apex turned the skater round in mid-air (`yaw = 180 - h0 - spin`), and `vz_air` was started at
+  `0.012 + spd * 0.1` and pulled back from the first air frame (`nz = sz + vz_air`, `vz_air -= 0.0009`). That is the lurch
+  towards the middle. The apex no longer turns anything; the air leaves the lip almost straight up (`vz_air = sg * 0.0015`,
+  `spd *= 0.95`), and only a falling vert air is drawn back in (`0.0010` a frame), so it lands on the transition.
+- **No turn until the landing.** `land()` now turns a vert landing through 180 degrees (`yaw += 180`, wrapped) and resets
+  `vturn_done`, so the board rides back down the wall and `yawvis` swings it round over the next frames. The flip-trick spin
+  still lands as before (`yaw += spin` first, then the half turn for a vert air).
+
+Measured in DeSmuME on a `-DSK_QUICK -DSK_DBG` build with `ds/tools/skatebot.py` (`place()` the skater, hold UP, read
+`dbg_v` every frame), Quarry Plaza, +z quarter pipe (coping 2.52 m, transition z 12.0..14.0):
+| run | launch | apex | over the coping | air | lands at z | speed after | heading |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| fast run-up from the flat | z 13.98, vy 0.105 | 3.01 m | 0.49 m | 92 frames | 13.53 (transition) | 0.195 | 30 -> 210 (reversed) |
+| short run at the lip | z 13.98, vy 0.175 | 4.43 m | 1.91 m | 89 frames | 13.13 (transition) | 0.320 | 0 -> 180 (reversed) |
+The heading is constant for the whole air (the old apex flip changed it at the top) and only reverses on the landing. Before
+the fix the same launch used vy 0.30, which is a 6.6 m rise, and turned round at the apex.
+
+Shipped: `glorified_crew.nds` 559,484 B, md5 `ccb3cf1d` (`ds/artifacts/tony_soprano_pro_skater/`, `releases/
+NOTAREAL_ROMS.zip`, `downloads/Notareal_ROMs_2026-12-10.zip`). The shipped ROM boots to its title card in DeSmuME.
+Not checked: the handheld, the feel in the hands, a long wall-to-wall line, the N64 build (its own `skate64.c` is unchanged,
+and the regenerated `.z64` is the same patched template as before).
+
 ## Career save turned on, and why FAT alone froze the pad (2026-12-09)
 The crew lock (Tony alone at the start, one skater per level's gabagool, the mall when all four levels' gabagool is done) was pointless while the career lived in RAM: every unlock died at power off.
 

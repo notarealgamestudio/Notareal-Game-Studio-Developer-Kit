@@ -1,4 +1,25 @@
-## 2026-12-10 (latest) — Freebuff — Somari Maker: a loop you can leave, Sonic tunnels, and Dr. Gatorman on level 40
+## 2026-12-10 (latest) — Freebuff — Tony Soprano (DS): the vert ramp air, fixed the way Jabroni Hawk was
+Owner: "fix the Tony Soprano vert ramps the same way". Tony's DS port is `ds/engine/skate3d/source/skate3d.c` (not the zip's
+copy, which is a snapshot), and it still had the three faults the ICW fix removed:
+- the lip launch was `vy = 0.07 + spd * 1.35`, capped 0.30 (a 6.6 m rise over a 2.5 m coping); now `0.050 + spd * 0.50`,
+  capped 0.19;
+- the apex turned the skater round in mid-air (`yaw = 180 - h0 - spin`) and `vz_air` started at `0.012 + spd * 0.1` and was
+  pulled back from the first air frame: that is the bounce towards the middle. No turn at the apex now, `vz_air = sg * 0.0015`
+  and only a falling air is drawn back in (0.0010 a frame);
+- `land()` now turns a vert landing through 180 degrees and resets `vturn_done`, so the board rides back down the wall and
+  `yawvis` swings it round. The flip-trick spin still adds up before the turn.
+Measured in DeSmuME with `ds/tools/skatebot.py` on a `-DSK_QUICK -DSK_DBG` build (place the skater, hold UP, read `dbg_v`
+every frame), Quarry Plaza +z quarter pipe, coping 2.52 m: fast run-up launch vy 0.105, apex 3.01 m (0.49 m over the coping),
+92 air frames, lands z 13.53 on the transition, speed 0.195, heading 30 -> 210; short run at the lip launch vy 0.175, apex
+4.43 m (1.91 m over), 89 frames, lands z 13.13, speed 0.320, heading 0 -> 180. The heading is constant through each air and
+only reverses on the landing (the old apex flip changed it at the top).
+Shipped: `glorified_crew.nds` 559,484 B, md5 `ccb3cf1d` (`ds/artifacts/tony_soprano_pro_skater/`, `releases/
+NOTAREAL_ROMS.zip` with the new `skate3d.c`, `downloads/Notareal_ROMs_2026-12-10.zip`). The shipped ROM boots to its title
+card (screenshot: the pool, the crew behind the skater).
+Not verified: the handheld and DraStic, the feel in the hands, a long wall-to-wall line, and the N64 build (`skate64.c` has its
+own vert code and was not changed).
+
+## 2026-12-10 — Freebuff — Somari Maker: a loop you can leave, Sonic tunnels, and Dr. Gatorman on level 40
 Owner: "the loop goes into itself creating a perpetual loop that you can't get out of ... the loop should probably be bigger",
 "tunnels that can go higher up on the screen or lower ... that shoots you out of the end of it ... like Sonic", "a fifth boss
 enemy that looks like a big snapping turtle ... name will be Dr. Gatorman the main boss on the 40th level he flies around in a

@@ -1534,7 +1534,7 @@ static void land(void)
 {
     wr_t = 0;
     int fromvert = vert, ah = air_t;
-    sfx_noise(900, 90); air = 0; vert = 0; vy = 0; grab = 0; air_t = 0;
+    sfx_noise(900, 90); air = 0; vert = 0; vy = 0; grab = 0; air_t = 0; vturn_done = 0;
     float err = fabsf(bc[0] - bt[0]) + fabsf(bc[1] - bt[1]) + fabsf(bc[2] - bt[2]);
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
     if (err > 70 + SV.st[2] * 6 || sp > 72 + SV.st[2] * 3) { bail(); return; }   /* Tony Hawk forgiveness: a flip nearly round or a landing a little crooked still rolls away */
@@ -1548,6 +1548,9 @@ static void land(void)
     if (fromvert) { spd += ah * 0.0014f; if (spd > 0.32f) spd = 0.32f; }   /* a big air comes back down with the speed it earned: momentum builds from ramp to ramp */
     /* the spin never changed where the skater was travelling: the travel heading is yaw + spin, so landing fakie (a half turn) keeps going the same way */
     yaw += spin; spin = 0;
+    /* A vert landing turns the board round to ride back down the wall. This is the only place the heading changes now, and
+     * yawvis follows it over the next few frames, so the board swings round instead of snapping. */
+    if (fromvert) { yaw += 180.0f; while (yaw > 360) yaw -= 360; while (yaw < -360) yaw += 360; }
     board_reset(); yawvis = yaw; bank_t = ln_air ? 30 : 14; land_win = 1; rev_t = (fromvert || fabsf(sz) >= 11.5f) ? 22 : 0;
 }
 
@@ -1765,8 +1768,10 @@ static int skate_game(void)
                 if (vy > 0.3f) vy = 0.3f;   /* no ramp may launch the skater out of the sky box: a cliff-edged ramp gave a huge rise rate */
                 { float gr = CF.grav; if (vert) { gr = 0.0068f; if (fabsf(vy) < 0.04f) gr = 0.0042f; } vy -= gr; }   /* vert airs hang longer so there is time for a trick */
                 sy += vy;
-                if (vert && !vturn_done && vy <= 0) {                                          /* the apex: turn round and come back down into the ramp */
-                    vturn_done = 1; float h0 = yaw + spin; yaw = 180 - h0 - spin; spd = spd < 0.07f ? 0.07f : spd; }
+                /* the apex: the wall is below the skater again. No turn happens here - the mid-air turn used to swing the board
+                 * round at the top and aim it back at the middle of the park, which is the bounce the owner saw. The board only
+                 * turns round when it lands (land()). */
+                if (vert && !vturn_done && vy <= 0) { vturn_done = 1; spd = spd < 0.07f ? 0.07f : spd; }
                 if (vert && vturn_done && spd < 0.13f) spd += 0.0015f;
                 if (vert) { float dy = yaw - yawvis; while (dy > 180) dy -= 360; while (dy < -180) dy += 360; yawvis += dy * 0.2f; } else yawvis = yaw;
                 if (kd & K_FLIP) {
@@ -1809,7 +1814,7 @@ static int skate_game(void)
                 float fx = sinf(yaw / DEG), fz = cosf(yaw / DEG);
                 if (air) { fx = sinf((yaw + spin) / DEG); fz = cosf((yaw + spin) / DEG); }
                 float nx = sx + fx * spd, nz = sz + fz * spd;
-                if (air && vert) { nx = sx + fx * spd * 0.22f; nz = sz + vz_air; vz_air -= (sz < 0 ? -1.0f : 1.0f) * 0.0009f; }   // out over the lip, then back down into the transition
+                if (air && vert) { nx = sx + fx * spd * 0.22f; nz = sz + vz_air; if (vy < 0) vz_air -= (sz < 0 ? -1.0f : 1.0f) * 0.0010f; }   // straight up off the lip; falling, the curve of the wall draws the board back in, so it lands on the transition
                 over_dump = 0; for (int oi = 0; oi < PK->nobs; oi++) { const Obst *o = &PK->obs[oi]; if (nx > o->x0 - 0.2f && nx < o->x1 + 0.2f && nz > o->z0 - 0.2f && nz < o->z1 + 0.2f && air && sy > o->h - 0.2f) over_dump = oi + 1; }
                 int hit = solid_at(nx, nz, sy, 0.25f);
                 if (hit) {                                                                      /* never stop dead against a wall or block: slide along it, then get pushed clear */
@@ -1836,8 +1841,12 @@ static int skate_game(void)
                         air = 1; air_t = 0; vert = 1; vturn_done = 1; sy = PK->qh; vy = 0; spin = 0; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; nz = sg * (AZ - 2.25f); vz_air = -sg * 0.02f; board_reset();
                     } else if (!air && fabsf(sz) < AZ - 2.2f && az >= AZ - 2.2f && spd > 0.05f) {   /* with a run-up you launch off the lip; at walking pace you just roll onto the deck */
                         air = 1; air_t = 0; vert = 1; vturn_done = 0; sy = PK->qh; spin = 0; yawvis = yaw; nz = sg * (AZ - 2.22f); board_reset();
-                        vy = 0.07f + spd * 1.35f; if (vy > 0.30f) vy = 0.30f;   /* the height you reach follows the speed you carry up the ramp (Tony Hawk): pump for a bigger air */
-                        vz_air = sg * (0.012f + spd * 0.1f);
+                        /* The board's own speed becomes the rise. The old launch multiplied the run-up by 1.35 and capped it at
+                         * 0.30, so a plain run-up threw the skater several metres up a two metre ramp. Now a plain run-up gives
+                         * about 0.6 m of air over the coping and a pumped one about 1.6 m. The board leaves from where it is; it
+                         * is not lifted to the deck. */
+                        vy = 0.050f + spd * 0.50f; if (vy > 0.19f) vy = 0.19f;
+                        vz_air = sg * 0.0015f; spd *= 0.95f;   /* the wall is vertical at the lip: the board goes almost straight up */
                         if (kh & KEY_X) cope_catch(kh);                              // hold X at the lip: grind the coping instead of flying off it
                     } else if (air && !vert && az >= AZ - 2.2f && sy < PK->qh - 0.2f) { nz = sg * (AZ - 2.25f); yaw = 180 - yaw; spin = -spin; spd *= 0.7f; }   // flew into the wall below the lip
                 }

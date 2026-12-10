@@ -44,6 +44,45 @@ void draw_text_c(u16 *fb, const u8 *font, int cx, int y, const char *s, u16 col)
     draw_text(fb, font, cx - text_width(font, s) / 2, y, s, col);
 }
 
+// Centred text that is squeezed sideways until it fits maxw, so a long name is never cut off.
+void draw_text_fit(u16 *fb, const u8 *font, int cx, int y, const char *s, u16 col, int maxw)
+{
+    int tw = text_width(font, s);
+    if (tw <= maxw || tw <= 0) { draw_text_c(fb, font, cx, y, s, col); return; }
+    int H = font[0];
+    const u16 *tab = (const u16 *)(font + 4);
+    const u8 *pix = font + 4 + 95 * 4;
+    int cr = col & 31, cg = (col >> 5) & 31, cb = (col >> 10) & 31;
+    int pen = 0, total = 0;                       // total: the drawn width with the 1 px gaps
+    for (const char *p = s; *p; p++) { int c = (u8)*p; if (c < 32 || c > 126) c = '?'; int adv = tab[(c - 32) * 2] - 1; total += adv > 0 ? adv : 1; }
+    if (total <= 0) return;
+    int x0 = cx - maxw / 2;
+    for (const char *p = s; *p; p++) {
+        int c = (u8)*p; if (c < 32 || c > 126) c = '?';
+        int gw = tab[(c - 32) * 2], off = tab[(c - 32) * 2 + 1], adv = gw - 1;
+        if (adv < 1) adv = 1;
+        int d0 = pen * maxw / total, d1 = (pen + adv) * maxw / total;
+        for (int d = d0; d < d1; d++) {
+            int sx = d * total / maxw - pen;
+            if (sx < 0) sx = 0;
+            if (sx >= gw) sx = gw - 1;
+            int px = x0 + d;
+            if (px < 0 || px >= 256) continue;
+            for (int yy = 0; yy < H; yy++) {
+                int py = y + yy;
+                if (py < 0 || py >= 192) continue;
+                int a = pix[off + yy * gw + sx];
+                if (a < 24) continue;
+                u16 *q = &fb[py * 256 + px];
+                int dr = *q & 31, dg = (*q >> 5) & 31, db = (*q >> 10) & 31;
+                dr += ((cr - dr) * a) >> 8; dg += ((cg - dg) * a) >> 8; db += ((cb - db) * a) >> 8;
+                *q = RGB15(dr, dg, db) | BIT(15);
+            }
+        }
+        pen += adv;
+    }
+}
+
 void fill_rect(u16 *fb, int x0, int y0, int x1, int y1, u16 col)
 {
     for (int y = y0; y < y1; y++)

@@ -503,3 +503,32 @@ Checked: `make` in `/tmp/icw/arm7` exit 0, then `make` in `/tmp/icw/rom` exit 0,
 sources are in `releases/NOTAREAL_ROMS.zip` and the three 2026-12-10 download zips. Not checked: played. No DS
 emulator runs here, so the keyboard, the taunts and the rumble were not seen on a screen.
 
+## 20. The Thief's own mask photo, and the whole name on the wrestler picker (2026-12-10)
+
+Owner: "I added an image for the face wrap of the thief to make it more realistic and in the menu I wanted to show the
+whole name so you may have to make the letters smaller when picking a wrestler it cuts off the ends of the names"
+
+**The face wrap.** `thief.jpg` (992x997, the white masked face) is the Thief's face now.
+* `tools/gen_faces_photo.py` has a `thief` entry with his eye centres measured from the picture (x 360 and 613, y 488),
+  so the picture is cut to the head the same way as the other photo wraps: eye distance = 11 of 64 units, face centre at
+  32/64 of the width, and the photo's own flat skin tone fills the seam.
+* The tool writes `data/fc_thief.bin` (256 colour palette + 128x128 indices) and `data/por_thief.bin` (the 46x46 menu
+  picture), plus `SKIN_THIEF`. `cast.c` now gives the Thief `fc_thief_bin` and `por_thief_bin` like everyone else and
+  drops the old 64x64 `face_thief_bin` and the `face_to_portrait()` override; a wrestler with no picture of their own
+  gets a flat grey head, never another man's face.
+* His body tone is `R8(210, 160, 125)`, sampled from his ear and forehead, because the white mask makes the tool's
+  cheek sample white.
+* The other 14 wraps came out byte for byte the same (`cmp` on every `fc_*.bin` and `por_*.bin`), and `skin_gen.h` only
+  gained `SKIN_THIEF`. The tool now keeps the hand rename `SKIN_PYTHON` -> `SKIN_VIPER`, so a rerun does not undo it.
+* The tool is mirrored in `ds/icw_source/tools/gen_faces_photo.py` and shipped in the release pack.
+
+**The whole name.** `pick_cast()` gave each tile `cw - 3` pixels for the name and dropped letters from the end (DR. VANE
+came out as VANE, THE THIEF lost its end). The new `draw_text_fit()` in `ui.c` draws the full name and squeezes it
+sideways when it is wider than the tile: each drawn column samples the same string, so the letters get narrower and keep
+their full height. The prefix is no longer stripped.
+
+Checked: `make` in `/tmp/icw/rom` exit 0, no warnings in `cast.c`, `ui.c` or `icw.h`; `icw_wrestling.nds` 1,882,500 B,
+md5 `e0016704`, NDS header intact. The new 128x128 wrap and the 46x46 menu picture were looked at as pictures: the mask
+is centred, the eyes line up and the mouth sits in the right band. Not checked: played. No DS emulator here, so the face
+on the 3D head and the names on the picker were not seen on a screen.
+

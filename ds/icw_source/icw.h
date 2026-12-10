@@ -115,6 +115,7 @@ void touch_get(touchPosition *t);
 int text_width(const u8 *font, const char *s);
 void draw_text(u16 *fb, const u8 *font, int x, int y, const char *s, u16 col);
 void draw_text_c(u16 *fb, const u8 *font, int cx, int y, const char *s, u16 col);
+void draw_text_fit(u16 *fb, const u8 *font, int cx, int y, const char *s, u16 col, int maxw);
 void fill_rect(u16 *fb, int x0, int y0, int x1, int y1, u16 col);
 typedef struct { u8 on[4][16]; u8 note[2][16]; u8 tempo, key, used, pad; } Theme;
 extern Theme caw_theme;

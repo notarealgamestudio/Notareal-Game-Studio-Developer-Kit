@@ -1761,6 +1761,26 @@
       "owner": "freebuff",
       "updated": "2026-12-10",
       "notes": "Owner: (1) let the creator type a nickname on a touch keyboard, (2) give every playable wrestler a unique taunt with different movements, (3) replace the best two out of three falls with Rumble Royale: one new wrestler every 60 seconds, and an elimination only by throwing a man out of the ring. (1) The NAME row is now NICKNAME; a tap anywhere on the row or A opens keyboard() in ui.c: four key rows (letters, then digits, which needed their own row to fit), SPACE, DEL, OK, a title, a plate and a hint. The first tap clears the old name, B cancels, 16 letters max, trailing spaces trimmed; the empty rows of a short tab are guarded so opt[-1] is never touched. (2) taunt_pose() switches on a->id with 15 distinct motion loops (Steve's V with a stamp, Austin's twisting double biceps, Viper beckoning, Joe headbanging, Michelle's hip sway, Danny beating his chest, Rebecca clapping, Cliff pointing, Squid windmilling, Vane's bow, the Thief rubbing his hands, Monte laughing, Heather dancing, Dex's pose down, three for the created wrestler by finisher); it runs in S_TAUNT, S_WIN and on the entrance stage. (3) MT_FALLS is now MT_RUMBLE, RUMBLE ROYALE. NR 4 slots, w[0] is the player, RUMBLE_MEN 5 extra men, RUMBLE_TICK 3600 frames, an entrant waits when the ring is full. try_pin() returns in a rumble; a grapple near the ropes (rope_near(), past 2.15) calls toss_out(), the victim enters S_TOSSED, flies over the top rope, lands on the floor and is out; rumble_check() ends it when one man is left. ai(), the update and wantpin loops, the camera, end_match() and the post-match screen walk all NR slots with nearest_rival(); eliminated men skip ai() and clamp_ring(). walk_in() gives entrants the steps/apron/between-the-ropes entrance. Four health bars stack in the left HUD. ROM 1,874,308 B, md5 5736b41c, header intact; shipped in releases/NOTAREAL_ROMS.zip and the three 2026-12-10 download zips with match.c, main.c, icw.h, caw.c, ui.c and arena.c. NOT PLAYED: no DS emulator here."
+    },
+    {
+      "id": "WP-7.54",
+      "phase": 7,
+      "title": "ICW: the Thief's own mask photo as his face wrap, and the whole name on the picker",
+      "start_from": [
+        "ds/icw_source/cast.c",
+        "ds/icw_source/ui.c",
+        "ds/icw_source/tools/gen_faces_photo.py",
+        "thief.jpg",
+        "ds/artifacts/icw_wrestling/icw_wrestling.nds"
+      ],
+      "deliverable": "the Thief's head and menu picture cut from his white-mask photo, and every wrestler's full name readable on the picker",
+      "done_when": "the owner sees the mask on the Thief in a match and reads every name on CHOOSE YOUR WRESTLER on the RG DS Plus",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner added thief.jpg and asked for it as the Thief's face wrap, and for the whole name on the wrestler picker with smaller letters instead of cut-off ends. Face: tools/gen_faces_photo.py grew a thief entry with his eye centres measured from the picture (x 360 and 613, y 488); the wrap uses the same rule as the other photos (eye distance = 11 of 64 units, face centre at 32/64), then writes data/fc_thief.bin (256 colour + 128x128), data/por_thief.bin (46x46 menu picture) and SKIN_THIEF. cast.c gives the Thief fc_thief_bin and por_thief_bin like everyone else, drops the old 64x64 face_thief_bin and the face_to_portrait override, and gives a flat grey head to anyone without a picture; body tone R8(210,160,125) from his ear and forehead because the mask makes the cheek sample white. The other 14 wraps are byte for byte unchanged (cmp), skin_gen.h only gained SKIN_THIEF, and the tool keeps the SKIN_PYTHON -> SKIN_VIPER rename so a rerun does not undo it. Names: pick_cast() dropped letters past cw-3 pixels; the new draw_text_fit() in ui.c draws the full name and squeezes it sideways to fit, full height kept. ROM 1,882,500 B, md5 e0016704, header intact; the new 128x128 wrap and the 46x46 picture were looked at as pictures (mask centred, eyes aligned). Shipped in releases/NOTAREAL_ROMS.zip and the three 2026-12-10 download zips with cast.c, ui.c, icw.h and the tool. NOT PLAYED: no DS emulator here."
     }
   ]
 }

@@ -1,4 +1,24 @@
-## 2026-12-10 (latest) — Freebuff — ICW: your own nickname, a taunt each, Rumble Royale
+## 2026-12-10 (latest) — Freebuff — ICW: the Thief's mask photo, and full names on the picker
+
+Owner: "I added an image for the face wrap of the thief to make it more realistic and in the menu I wanted to show the
+whole name so you may have to make the letters smaller when picking a wrestler it cuts off the ends of the names"
+Files changed: `tools/gen_faces_photo.py` (a `thief` entry with his measured eye centres, and the `SKIN_VIPER` rename
+kept), `ds/icw_source/cast.c` (`fc_thief_bin` + `por_thief_bin` for the Thief, a blank head for anyone without a
+picture, the full name in `pick_cast()`), `ds/icw_source/ui.c` (`draw_text_fit()`), `ds/icw_source/icw.h`,
+`ds/icw_source/tools/gen_faces_photo.py` (new mirror), `ds/docs/icw_thief_face_preview.png` and
+`ds/docs/icw_thief_portrait_preview.png` (new pictures), `ds/artifacts/icw_wrestling/icw_wrestling.nds`,
+`ds/docs/ICW_FIXES.md` section 20, this log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `downloads/README.md`,
+`releases/NOTAREAL_ROMS.zip` and the three 2026-12-10 download zips.
+Done: the Thief's head and menu picture come from the white-mask photo, cut with the same eye-based wrap as the other
+photos; the fourteen other wraps did not change. The wrestler picker now shows the whole name, squeezed sideways when it
+is wider than the tile, instead of cutting the end off.
+Not finished: not played. No DS emulator here, so the face on the model and the names on the picker were not seen on a
+screen.
+Commands and results: `make` in `/tmp/icw/rom` exit 0 with no warnings in the changed files; `icw_wrestling.nds`
+1,882,500 B, md5 `e0016704`. NOT PLAYED.
+Next task: play a match as the Thief and look at his face, then open CHOOSE YOUR WRESTLER and read every name.
+
+## 2026-12-10 — Freebuff — ICW: your own nickname, a taunt each, Rumble Royale
 
 Owner: "in the Creator character allow users to create their own nickname, with a keyboard on the touch screen
 allowing them to type it. and every playable wrestler should have their own unique taunt with different movements for

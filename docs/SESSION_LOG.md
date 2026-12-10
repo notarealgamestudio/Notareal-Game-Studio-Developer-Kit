@@ -1,3 +1,39 @@
+## 2026-12-10 (latest) — Freebuff — Wrestling: matches last minutes, and a pin is a fight
+
+Owner: "the wrestler cpu will hit you with one or 2 moves and pin you with ease, a wrestling match is supposed to take
+longer, research how 3d wrestling games function and make this more like a real wrestling game".
+Files changed: `ds/icw_source/match.c`, `ds/artifacts/icw_wrestling/icw_wrestling.nds`, `ds/docs/ICW_FIXES.md`
+section 28, this log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `downloads/README.md` and the zips.
+Research: the AKI engine (WWF No Mercy, WrestleMania 2000, WCW/nWo Revenge), which the decomp files and the manuals
+document [pins_and_holds.md, damage_and_spirit.md, ai.md in and0p/aki_n64_decomp]. Copied the parts a small engine can
+use: damage is spread over about 25 moves; health below full makes the pin escape clock longer; momentum decides the rest;
+a pin is a race between that clock and the referee's 3 count; a man at full momentum can always kick out at 2.9; and the
+CPU only covers a man who looks beaten.
+Done, in `match.c`:
+1. **Pin escape clock.** `try_pin()` now sets `pin_esc` frames from `60 + pinner.spirit/3 + 25 (finisher ready) +
+   4 x pins already taken + (100 - health) x 1.4 - defender.spirit x 0.6 - recent damage x 1.5`, minimum 25; capped to 145
+   when the defender has spirit 90+. `update_pin()` runs the clock down one frame per frame, and every A/B press by the
+   player takes 8 frames off it (12 during the last count). The referee counts as before (50 frames per count, 3 counts at
+   frame 138). The old rule (kick out if health > 60 / > 35 / 12) is gone.
+   The table: health 100 kicks out at frame 37 (no count), 80 at 65 (1 count), 60 at 93 and 40 at 121 (2 count), 30 at 135
+   (2.9, a near fall), 20 at 149 and 10 at 163 (pinned). A pinner with a full meter and a finisher wins at health 30; a
+   defender at full momentum cannot be pinned unless his health is very low.
+2. **Damage pace.** `hurt()` now lands 60% of the listed damage, so a match is about 25 moves, not ten. A hit also lowers
+   the health the man can win back by a quarter of the damage (never below 64), and a man who is losing gains momentum
+   faster (2 a hit below half health, 1 above). Standing wrestlers win 1 health back every 3 s, up to that cap.
+3. **Momentum drift.** Every 2 s spirit drifts toward 50 (+3 below 31, +2 below 50, -1 above), so a beaten player still
+   gets a comeback, as in the AKI games.
+4. **A CPU that covers like a wrestler.** It only pins when the rival's health is under 35, or under 60 with a 30%
+   chance, and only goes for a submission under 40 (was 70), so it builds the match instead of hunting the first pin.
+5. **Teaching.** The message box now says "MASH A + B TO KICK OUT!" when the player is pinned, and the down-rival hint
+   says "Y: PIN WHEN HE IS WORN" and "Y: PIN HIM NOW" below 35 health.
+Checked: `make` exit 0 with no new warnings. ROM 1,894,788 B, md5 `dd79d363`, artifact and the six zips match, `match.c`
+inside `releases/NOTAREAL_ROMS.zip` matches the repo copy. A node copy of the exact formula prints the count table above.
+`test_fixes` 25, `test_rom_markers` 34, `test_build_stamp` 14, `test_docs` 86, `test_readme` 7, all 0 failed.
+Not checked: played. No DS emulator here, so no match was wrestled; the numbers are from the formula and the build, not
+from a match on a screen.
+Next task: play a singles match and time it; the target is 4-6 minutes with 2 counts in the middle.
+
 ## 2026-12-10 (latest) — Freebuff — Triple T's Quest: a shot minion no longer ends the stage, the 6 and 7 get bodies, the 7 reads as a 7
 
 Owner: "a problem with triple t's quest is it now launches the next level anytime you shoot an enemy down, also the 6 and 7 should have arms and legs, also the six is throwing 1s instead of 7s make it clearer".

@@ -738,3 +738,37 @@ are 0.5 scale now, drawn on a dark plate: the big 6 still throws little 7s and t
 one is readable.
 
 ROM `icw_wrestling.nds` 1,894,788 B, md5 `38e25b6f`, in the artifact and in all six zips. NOT PLAYED: no DS emulator here.
+
+## 28. Wrestling matches last: the AKI pin race, damage over 25 moves, momentum (2026-12-10)
+
+Owner: "the wrestler cpu will hit you with one or 2 moves and pin you with ease, a wrestling match is supposed to take
+longer, I want you to research how 3d wrestling games function and make this more like a real wrestling game".
+
+**What the real games do.** WWF No Mercy and its family (WrestleMania 2000, WCW/nWo Revenge) hide a health value of
+0..255 and show only momentum ("spirit"). Every pin starts a hidden escape clock: it is tiny for a fresh man, so his first
+cover is a 1 count, and it grows past the 3 count as he wears down. The clock is
+`95 + pinner.spirit/5 + finisher bonus + 2 x pins taken - (defender.spirit/3 + defender.health/2) + recent damage`, and a
+man at spirit 90+ can always kick out at 2.9. The referee counts once a second for three. Momentum drifts toward 50, the
+losing man gains it faster, and the CPU only covers when its read of the rival's health says he is finished. The ref
+breaks a pin if the pinned man's body crosses the ropes. (No Mercy decomp notes `pins_and_holds.md`,
+`damage_and_spirit.md`, `ai.md`; No Mercy and WCW/nWo Revenge manuals.)
+
+**Copied here, in `match.c`:**
+
+- `pin_esc` is set at the cover: `60 + pinner.spirit/3 + 25 if the pinner has a full meter + 4 x pins he has taken +
+  (100 - health) x 1.4 - defender.spirit x 0.6 - recent damage x 1.5`, floor 25, and 145 instead of a pin when the
+  defender's spirit is 90+. The referee counts every 50 frames (3 counts at frame 138). The clock loses one frame per frame
+  and the player takes 8 frames off per A/B press (12 in the last count). The CPU does not mash; its health and momentum
+  set its escape.
+- The count table with a plain pinner (spirit 30) and recent damage 10: health 100 kicks out at frame 37 (no count), 80
+  at 65 (1 count), 60 at 93 and 40 at 121 (2 count), 30 at 135 (2.9, a near fall, and the KICKED OUT AT 2 banner plays),
+  20 at 149 and 10 at 163 (pinned). A finisher-ready pinner pins a man at health 30 (clock 160).
+- `hurt()` lands 60% of the listed damage, so 100 health takes about 25 moves instead of 10. Each hit cuts the health the
+  man can recover to by a quarter of the damage, to a floor of 64.
+- A man under half health gains 2 momentum a hit instead of 1; spirit drifts toward 50 every 2 s; a standing man wins
+  1 health back every 3 s, never past the cap.
+- The CPU covers at under 35 health, or under 60 with a 30% chance, and goes for a submission only under 40. So it works
+  the match before it tries to win it.
+- Rope breaks, the 3 count and the near-fall banner are unchanged.
+
+ROM `icw_wrestling.nds` 1,894,788 B, md5 `dd79d363`, in the artifact and in all six zips. NOT PLAYED: no DS emulator here.

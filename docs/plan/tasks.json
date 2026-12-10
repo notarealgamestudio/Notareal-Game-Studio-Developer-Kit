@@ -1923,6 +1923,22 @@
       "owner": "freebuff",
       "updated": "2026-12-10",
       "notes": "Owner: 'a problem with triple t's quest is it now launches the next level anytime you shoot an enemy down, also the 6 and 7 should have arms and legs, also the six is throwing 1s instead of 7s make it clearer'. Cause of the jump: the kill branch was if (shooter || e->kind) { plevel++; gen_level(plevel); }, and shooter is true on every rifle stage, so any minion kill skipped the stage (on 16 it could skip the last fight). Now if (e->kind): only a boss ends a stage; the Ballerina flag and John Pork's run-away beat are unchanged. number_boss() now draws legs with boots and arms with gloves, scale 1.2 (was 1.45). seg_digit() adds a four-block diagonal stem to every 7, because a seven-segment 7 is a bar over a right column and read as a 1; thrown numbers went from 0.22 to 0.5 scale on a dark plate. ROM 1,894,788 B, md5 38e25b6f, artifact and six zips match; make exit 0 (two old warnings at lines 735 and 1360); fixes 25, rom_markers 34, build_stamp 14, docs 86, readme 7, all pass. NOT PLAYED: no DS emulator here."
+    },
+    {
+      "id": "WP-7.63",
+      "phase": 7,
+      "title": "Wrestling: AKI-style pin race, 25-move damage, momentum drift, a CPU that builds a match",
+      "start_from": [
+        "ds/icw_source/match.c"
+      ],
+      "deliverable": "a singles match takes minutes, the first covers are 1 and 2 counts, a pin only wins on a worn rival, mashing A/B kicks out, and the CPU works the match instead of pinning after two moves",
+      "done_when": "the owner plays a singles match on the RG DS Plus and it runs about 4-6 minutes with near falls",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner: 'the wrestler cpu will hit you with one or 2 moves and pin you with ease, a wrestling match is supposed to take longer ... make this more like a real wrestling game'. Research: AKI engine (No Mercy, WM2000, Revenge) hides health 0..255, shows momentum and runs a pin escape clock that is tiny for a fresh man and longer than the 3 count for a worn one (95 + pinner spirit/5 + finisher + 2 per pin taken - defender spirit/3 - defender health/2 + recent damage; spirit 90+ always kicks out at 2.9; decomp notes pins_and_holds.md, damage_and_spirit.md, ai.md). Copied: pin_esc = 60 + pinner.spirit/3 + 25 finisher + 4 per pin taken + (100-health)*1.4 - defender.spirit*0.6 - recent*1.5, floor 25, cap 145 at spirit 90+, 50 frames per count (3 at 138); health 100 escapes at 37, 60 at 93, 30 at 135 (2.9), 20 at 149 (pinned). Player presses take 8 frames (12 late). hurt() now lands 60% damage and cuts the recoverable health cap by damage/4 (floor 64); standing men regain 1 health per 3 s; spirit drifts to 50 every 2 s and a man under half health gains 2 a hit. CPU covers only under 35 health (or under 60 at 30%) and submits only under 40. Banners teach MASH A+B and Y: PIN WHEN HE IS WORN. ROM 1,894,788 B md5 dd79d363, six zips match, make exit 0 no new warnings, fixes 25, rom_markers 34, build_stamp 14, docs 86, readme 7 pass. NOT PLAYED: no DS emulator here."
     }
   ]
 }

@@ -160,7 +160,8 @@ typedef struct {
     float x, z, yaw;
     float walk, speed;
     int state, t, dur;
-    int health, spirit;
+    int health, spirit, hp_max;   // hp_max is the most health he can get back, and it drops as he takes damage
+    int recent, recent_t;         // damage taken lately: a flurry right before a cover is what makes it stick
     int cool;          // AI / move cooldown
     Pose pose;
     Motion mo; int mstate;   // motion layer (render-side follow-through)
@@ -340,6 +341,7 @@ static void taunt_pose(const W *a, Pose *o)
 // ---------------------------------------------------------------- referee and the count
 int skip_player_entrance;
 static int pin_count, pin_kick, mash, match_over, banner_shown = -1, ban_timer, player_id, opp_id, ref_distracted, ref_timer, won;
+static int pin_esc, pin_mash_seen, pins_taken[NR];   // pin_esc: frames the man on the mat has left to kick out
 static u16 *sub;
 int match_type;                       // MT_SINGLES, MT_NODQ, MT_RUMBLE, MT_CAGE, MT_LMS (set by the caller)
 const char *const MATCH_TYPE_NAME[MT_COUNT] = { "SINGLES", "NO DISQUALIFICATION", "RUMBLE ROYALE", "STEEL CAGE", "LAST MAN STANDING" };
@@ -394,7 +396,22 @@ static void bars(void)
 }
 
 // ---------------------------------------------------------------- moves
-static void hurt(W *d, int dmg) { d->health -= dmg; if (d->health < 0) d->health = 0; }
+/* Every hit lands at 60% of its listed damage, so a normal match is about 25 moves and 4-6 minutes, not ten moves.
+ * Damage also lowers the health he can win back (Never below 64), and a man who is losing gains momentum: the
+ * comeback is part of the rules, the way the AKI wrestling games do it. */
+static void hurt(W *d, int dmg)
+{
+    if (d->hp_max <= 0) d->hp_max = 100;
+    dmg = (dmg * 3 + 2) / 5;
+    d->health -= dmg; if (d->health < 0) d->health = 0;
+    d->recent += dmg; if (d->recent > 60) d->recent = 60;
+    d->recent_t = 600;
+    d->hp_max -= dmg / 4; if (d->hp_max < 64) d->hp_max = 64;
+    if (d->spirit < 100) {
+        d->spirit += d->health < 50 ? 2 : 1; if (d->spirit > 100) d->spirit = 100;
+        if (d->spirit >= 100 && !d->fin_ready) { d->fin_ready = 1; if (d == &w[0]) banner(13); }
+    }
+}
 static void gain(W *a, int n)
 {
     a->spirit += n; if (a->spirit > 100) a->spirit = 100;
@@ -473,7 +490,7 @@ static void move_hint(void)
     else if (pi >= 0) { id = 1; l1 = "X: PICK IT UP"; l2 = props[pi].kind == 0 ? "STEEL CHAIR" : "KENDO STICK"; }
     else if (corner && o->state == S_DOWN) { id = 1; l1 = "X: TOP ROPE DIVE"; l2 = "RIVAL IS DOWN"; }
     else if (o->state == S_DOWN && match_type == MT_LMS) { id = 2; l1 = "B+DIR: SUBMISSION HOLD"; l2 = "HOLD IT: HE TAPS OUT"; }
-    else if (o->state == S_DOWN) { id = 2; l1 = "B+DIR: SUBMISSION HOLD"; l2 = "A: STOMP   Y: PIN"; }
+    else if (o->state == S_DOWN) { id = o->health < 35 ? 2 : 6; l1 = o->health < 35 ? "Y: PIN HIM NOW" : "A: STOMP   B+DIR: HOLD"; l2 = o->health < 35 ? "HE IS WORN DOWN" : "Y: PIN WHEN HE IS WORN"; }
     else if (p->spirit >= 50 && p->spirit < 100) { id = 3; l1 = "POWER MOVE READY"; l2 = "B+UP: CHOKESLAM"; }
     else {
         static const char *T1[6] = { "R+DIR+A: CLOTHESLINE", "R+UP+A: SPEAR", "DOWN+A: BIG BOOT", "B+DIR: SLAM/DDT/NECK", "DOWN+B: SUBMISSION", "CORNER+RIVAL DOWN: X" };
@@ -593,7 +610,15 @@ static void try_pin(W *a, W *d)
     float cx = d->x - hx * 0.30f, cz = d->z - hz * 0.30f;
     float ax = sinf(a->yaw / 57.2958f), az = cosf(a->yaw / 57.2958f);
     a->x = cx - ax * 0.40f; a->z = cz - az * 0.40f;
-    pin_count = 0; pin_kick = 0; mash = 0;
+    pin_count = 0; pin_kick = 0; mash = 0; pin_mash_seen = 0;
+    /* The cover is a race with the referee, as in WWF No Mercy: the escape clock starts well under the 3 count for
+     * a fresh man, so his first cover is a 1 count, and it grows past the 3 count as he wears down. Momentum and
+     * the flurry he just took matter too; a man at full momentum can always kick out at 2.9. */
+    pins_taken[widx(d)]++;
+    pin_esc = 60 + a->spirit / 3 + (a->fin_ready ? 25 : 0) + 4 * pins_taken[widx(d)]
+              + (100 - d->health) * 14 / 10 - d->spirit * 6 / 10 - d->recent * 3 / 2;
+    if (pin_esc < 25) pin_esc = 25;
+    if (pin_esc >= 150 && d->spirit >= 90) pin_esc = 145;      // a hot man cannot be beaten by a pin
     set_state(&ref, S_COVER, 9999);
 }
 
@@ -1154,9 +1179,9 @@ static void ai(W *a, W *d)
     if (d->state == S_DOWN) {
         if (dd > 1.2f) { move(a, d->x - a->x, d->z - a->z); return; }
         if (!a->cool && (rand() % 45) == 0) { in_dir = rand() & 1; try_strike(a, d); a->cool = 30; return; }
-        if (!a->cool && d->health < 70 && (rand() % 70) == 0) { in_dir = 1 + (rand() % 2); try_submit(a, d); return; }   // go for the tap out
+        if (!a->cool && d->health < 40 && (rand() % 90) == 0) { in_dir = 1 + (rand() % 2); try_submit(a, d); return; }   // only a beaten man gets a hold
         if (!a->cool && (rand() & 63) == 0) {
-            if (d->health < 55 || (rand() & 3) == 0) try_pin(a, d);
+            if (d->health < 35 || (d->health < 60 && (rand() % 100) < 30)) try_pin(a, d);   // cover him only when he looks beaten
             else try_taunt(a);
         }
         a->speed = 0;
@@ -1292,18 +1317,14 @@ static void update_pin(void)
     if (!a) return;
     int ph = ref.t % 50;
     int kick = 0;
-    if (pi == 1) {
-        int before = pin_count;             // CPU decides just before the hand would land
-        if (ph == 30) {
-            int h = p->health;
-            if (before == 0 && h > 60) kick = 1;
-            else if (before == 1 && h > 35) kick = 1;
-            else if (before == 2 && h > 12 && (rand() % 100) < 70) kick = 1;
+    if (pin_esc > 0) {
+        pin_esc--;
+        if (pi == 0) {                                 // the player: each press of A or B buys several frames
+            int presses = mash - pin_mash_seen; pin_mash_seen = mash;
+            if (presses > 0) pin_esc -= presses * (pin_count >= 2 ? 12 : 8);
         }
-    } else {
-        int need = 4 + (100 - p->health) / 7;
-        if (mash >= need && ph < 36) kick = 1;
     }
+    if (pin_esc <= 0) kick = 1;
     int ropes = fabsf(p->x) > 2.25f || fabsf(p->z) > 2.25f;
     if (match_type == MT_NODQ || match_type == MT_CAGE) ropes = 0;   // no rope breaks
     if (ropes && ph == 34 && pin_count >= 1) {           // foot on the ropes: count stops
@@ -1312,6 +1333,7 @@ static void update_pin(void)
     }
     if (kick) {
         if (kick == 1) banner(4);
+        if (kick == 1 && pin_count >= 2) banner_text("KICKED OUT AT 2!", RGB15(31, 26, 10));   // the near fall
         set_state(p, S_GETUP, 70);
         set_state(a, S_GETUP, 70);
         a->pose = P_SIT;
@@ -1703,6 +1725,9 @@ int match_run(u16 *subfb, int player, int opp)
     memset(&ref, 0, sizeof ref);
     w[0] = (W){ .look = cast_look(player), .id = player, .alive = 1, .x = 0, .z = 1.4f, .yaw = 180, .health = 100, .spirit = SPIRIT0 + (spirit_bonus > 70 ? 70 : spirit_bonus), .pose = P_STANCE };
     w[1] = (W){ .look = cast_look(opp), .id = opp, .alive = 1, .x = 0, .z = -7.0f, .yaw = 0, .health = 100, .spirit = 30, .pose = P_STAND, .base = -MAT_Y };
+    w[0].hp_max = w[1].hp_max = 100;
+    for (int i = 0; i < NR; i++) pins_taken[i] = 0;
+    pin_esc = 0; pin_mash_seen = 0;
     ref = (W){ .look = cast_look(C_REF), .x = 1.8f, .z = 0.2f, .yaw = -90, .pose = P_STAND };
     if (match_type != MT_RUMBLE) set_state(&w[1], S_ENTER, 0);
     int caw_entrance = match_type != MT_RUMBLE && cast_theme(player) != NULL && !skip_player_entrance;
@@ -1794,7 +1819,10 @@ int match_run(u16 *subfb, int player, int opp)
             if (kh & KEY_RIGHT) dx += 1;
             if (kh & KEY_UP) dz -= 1;
             if (kh & KEY_DOWN) dz += 1;
-            if (s->state == S_PINNED) { if (kd & (KEY_A | KEY_B)) mash++; }
+            if (s->state == S_PINNED) {
+                if (kd & (KEY_A | KEY_B)) mash++;
+                if (pin_count == 0 && !ban_timer) banner_text("MASH A + B TO KICK OUT!", RGB15(31, 26, 10));
+            }
             else if (s->state == S_SUB_D) { if (kd & (KEY_A | KEY_B)) s->esc += SUB_MASH; }        // mash out of a hold
             else if (s->state == S_SUB_A) { if (kd & (KEY_B | KEY_X)) { set_state(s, S_IDLE, 0); s->cool = 16; set_state(o, S_GETUP, 70); banner_text("LET HIM GO", RGB15(31, 31, 31)); } }
             else if (s->state == S_DOWN && lms_down == 0) { if (kd & (KEY_A | KEY_B)) lms_mash++; }
@@ -1853,6 +1881,15 @@ int match_run(u16 *subfb, int player, int opp)
                 if (!b) b = a;
                 if (a->state == S_IDLE && !a->run) turn_to(a, face_to(a, b), 9);
                 update_w(a, b, i);
+                /* Recovery and momentum drift, as in No Mercy: a standing man wins a little health back every 3 s,
+                 * but never past the damage cap; momentum drifts toward 50 so a beaten man is not helpless. */
+                if ((frame % 90) == 0 && standing(a) && !attacking(a) && a->health < a->hp_max) a->health++;
+                if (a->recent_t && --a->recent_t == 0) a->recent = 0;
+                if ((frame % 120) == 0) {
+                    if (a->spirit < 31) gain(a, 3);
+                    else if (a->spirit < 50) gain(a, 2);
+                    else if (a->spirit > 50 && !a->fin_ready) gain(a, -1);
+                }
                 if (w[i].alive && a->state != S_TOSSED) clamp_ring(a);
             }
             for (int i = 0; i < NR; i++) {

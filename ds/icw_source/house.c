@@ -650,9 +650,9 @@ static void skate_run(const Look *who)
                     vturn_done = 1; yaw = 180 - yaw + 2 * spin; spd = spd < 0.07f ? 0.07f : spd;
                     /* Aim the drop at the transition, not the flat: the fall time sets how fast the air may drift back in,
                      * so a big pumped air lands on the wall at about z 13.6 instead of flying over the whole park. */
-                    float fall = sy - 2.1f; if (fall < 0.4f) fall = 0.4f;
+                    float fall = sy - 1.6f; if (fall < 0.4f) fall = 0.4f;
                     float T = sqrtf(2.0f * fall / 0.0075f); if (T < 5.0f) T = 5.0f;
-                    float in = fabsf(sz) - 13.6f - 0.0009f * T * T * 0.5f;
+                    float in = fabsf(sz) - 13.4f - 0.0009f * T * T * 0.5f;
                     if (in < 0.1f) in = 0.1f;
                     vz_air = (sz > 0 ? -1.0f : 1.0f) * (in / T);
                 }
@@ -697,7 +697,10 @@ static void skate_run(const Look *who)
                 float fx = sinf(yaw / DEG), fz = cosf(yaw / DEG);
                 if (air) { fx = sinf((yaw - spin) / DEG); fz = cosf((yaw - spin) / DEG); }
                 float nx = sx + fx * spd, nz = sz + fz * spd;
-                if (air && vert) { nx = sx + fx * spd * 0.22f; nz = sz + vz_air; vz_air -= (sz < 0 ? -1.0f : 1.0f) * 0.0009f; }   /* out over the lip, then back down into the transition */
+                if (air && vert) {
+                    nx = sx + fx * spd * 0.22f; nz = sz + vz_air; vz_air -= (sz < 0 ? -1.0f : 1.0f) * 0.0009f;   /* out over the lip, then back down into the transition */
+                    if (vy < 0 && fabsf(nz) < 13.0f) { nz = sz < 0 ? -13.0f : 13.0f; vz_air = 0; }   /* the ramp catches the board: a vert air comes down the wall, never onto the flat */
+                }
                 over_dump = air && sy > 1.0f && nx > 6.8f && nx < 9.2f && nz > -5.8f && nz < -4.2f;
 #define IN_DUMP(x, z, m) ((x) > 6.75f - (m) && (x) < 9.25f + (m) && (z) > -5.85f - (m) && (z) < -4.15f + (m))
                 if (!over_dump && IN_DUMP(nx, nz, 0.25f) && sy < 1.1f) {                       /* a solid block: slide along it and get pushed clear, never stop dead against it */

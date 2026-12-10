@@ -1,3 +1,18 @@
+## 2026-12-10 (later) — Freebuff — Jabroni Hawk: the ramp catches a big vert air
+Owner: a big vert air in Jabroni Hawk still lands on the flat bottom past the ramp; make the ramp catch the board.
+Reproduced in DeSmuME with the state probe (`-DSKATE_TEST` build, real start line, A held up the wall): the air itself
+returned, but the landing sat low on the transition (z 12.7..13.1) and the drift kept pulling toward the middle on every
+frame (`vz_air -= 0.0009`). A slightly faster air crossed the bottom edge of the ramp (z ±12) a frame or two before it
+touched the wall, and then nothing caught it: it rolled on and landed on the flat.
+Fix in `ds/icw_source/house.c`, two numbers and one rule: the apex now aims at z 13.4 and measures the fall from the wall
+height (1.6 m), so the drop is centred a little further up the wall; and while a vert air descends, `nz` is held at ±13.0
+with the drift zeroed. The board comes down the ramp face and cannot cross the bottom of the ramp.
+Measured: the ordinary pumped air (apex 8.45 m) lands on the ramp at z -13.00. An oversized test air (launch `vy` raised
+to 0.45 in a test copy only, apex 14.44 m, about twice the shipped maximum) also lands on the ramp at z -13.00.
+ICW rebuilt (1,863,044 B) and shipped in `ds/artifacts/icw_wrestling/icw_wrestling.nds`, `releases/NOTAREAL_ROMS.zip`
+with its source, and both 2026-12-09 download zips. Tony Soprano was not touched this time.
+Not verified: the handheld, and the look of the landing (only the numbers were read).
+
 ## 2026-12-10 — Freebuff — pumping on the vert ramps pays real height in both skates
 Owner: pumping on the vert ramps still feels weak in both skating games; make crouching on the way up earn real height so
 he can build bigger airs.

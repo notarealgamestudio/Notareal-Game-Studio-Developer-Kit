@@ -285,3 +285,13 @@ Measured in DeSmuME with the state probe (ICW) and `ds/tools/skatebot.py` (Tony)
 - Both games now land the tall air on the wall, not the flat, so a pumped run can go wall to wall.
 Shipped: ICW 1,863,044 B, Tony Soprano 559,484 B, in `releases/NOTAREAL_ROMS.zip` and both 2026-12-09 download zips.
 Not verified: the handheld and the feel in the hands; only single wall passes were measured, not a long wall-to-wall line.
+
+## 9. The ramp catches a big vert air, so it cannot land on the flat (2026-12-10)
+Owner: a big vert air still landed on the flat bottom past the ramp; make the ramp catch the board.
+Cause: the air came back to the wall, but low on the transition (z 12.7..13.1), while the drift kept pulling toward the
+middle by 0.0009 a frame. A slightly faster air crossed the bottom edge of the ramp (z 12) a frame or two before it
+touched the wall; from there nothing caught it and it rolled onto the flat.
+Fix: the apex aims at z 13.4 and measures the fall from the wall height (1.6 m), and while a vert air is descending `nz`
+is held at 13.0 with the drift zeroed. The board comes down the ramp face.
+Measured in DeSmuME: the ordinary pumped air (apex 8.45 m) lands on the ramp at z -13.00; an oversized test air (launch
+`vy` raised to 0.45 in a test copy only, apex 14.44 m, about twice the shipped maximum) also lands at z -13.00.

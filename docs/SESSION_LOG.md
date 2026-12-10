@@ -1,4 +1,26 @@
-## 2026-12-10 (latest) — Freebuff — ICW No DQ: the chair sits in the hand
+## 2026-12-10 (latest) — Freebuff — Bmac Goes to War: the walk and the aim
+Owner, playing the cartridge on the RG DS Plus: "bmac goes to war has really weird handling ... hard to control the
+character and where you're shooting ... make movement more fluid like convenience store 64 or the wrestling and skating
+games".
+Files changed: `ds/engine/bmac64/source/bmac.c`, `bm_data.h`, `host.c`, `feature_test.c`,
+`ds/engine/bmac64/n64/nr_bmac64.z64`, `ds/docs/BMAC64_ENGINE_GUIDE.md` (section 12), this log, `docs/plan/tasks.json`,
+`docs/TASKBOARD.md`, `releases/NOTAREAL_ROMS.zip` (cartridge and the four source files) and the 2026-12-10 download zips.
+Done: the stick now means "walk this way" measured from the camera, instead of tank forward/turn; the body turns onto
+the walk (P_TURN_MAX) and the velocity eases in and out (P_ACCEL), so starts and stops are smooth. The camera eases
+behind the walk (CAM_FOLLOW) instead of copying the body every tick, so turning no longer whips the picture. With a gun
+held the body turns the way the camera looks and aim_enemy() picks the nearest man in sight inside AIM_CONE, swings the
+body onto him (AIM_SNAP) and the shot leaves along the camera, so the crosshair is the line of fire; AUTOAIM 0.16 to
+0.20 and the crosshair is drawn on the camera line.
+Not finished: booted or played. No N64 emulator is installed here today, so the camera, the soft walk and the aim were
+measured in the PC harness only.
+Commands and results: libdragon installed in `/tmp/n64` as `docs/EMULATORS.md` says; `make` in `ds/engine/bmac64/n64`
+exit 0, `nr_bmac64.z64` 2,101,248 B, md5 `e4b6b68a`; `test_bmac_n64` 4/4 (feature harness compiles and every check
+passes; the bot clears all four missions to the ending on Normal with the new pad, after its steering was moved to
+camera space).
+Next task: play the cartridge (roms/N64, mupen64plus) and say if the walk, the camera swing and the shot direction feel
+right, and whether the camera should follow faster or slower.
+
+## 2026-12-10 — Freebuff — ICW No DQ: the chair sits in the hand
 Owner: "I was just playing through ... in a no DQ match ... when you pick up a chair ... the chair just gets stuck inside
 of your body" — a real play report from the RG DS Plus, the first one for the ICW game.
 Files changed: `ds/icw_source/match.c`, `ds/artifacts/icw_wrestling/icw_wrestling.nds`, `ds/docs/ICW_FIXES.md`, this

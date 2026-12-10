@@ -991,6 +991,23 @@
       "notes": "Owner play report from the RG DS Plus: in a No DQ match the chair sat inside the body and did not swing. draw_wear() in ds/icw_source/match.c drew the chair and the stick at fixed chest offsets (x 0.30-0.58, y 0.18-0.66), inside the torso and the arm, and the box never followed the arm. It now walks the chest (0.06 lift, twist, torso), the right shoulder (sh[0], roll[0]), the upper arm, the elbow and the forearm, and grips the object at the hand, so P_SWINGW lifts it over the shoulder and P_SWING brings it down across the rival. walk_pose() holds the right arm up (sh[0] 126, roll[0] 20, el[0] 66) while a weapon is in the hand, so the idle carry pose rests the object over the shoulder and off the leg and the mat. ROM 1,868,164 B, md5 7530c3ba, valid NDS header (ARM9 at 16,384, entry 0x02000400); shipped in releases/NOTAREAL_ROMS.zip and the three 2026-12-10 download zips with match.c as the source. NOT PLAYED: no DS emulator here."
     },
     {
+      "id": "WP-7.50",
+      "phase": 7,
+      "title": "Bmac Goes to War (N64): camera-relative walking, soft acceleration and an aim that finds the man",
+      "start_from": [
+        "ds/engine/bmac64/source/bmac.c",
+        "ds/engine/bmac64/source/bm_data.h"
+      ],
+      "deliverable": "the walk, the camera swing and the shot direction feel like the studio's other third-person games",
+      "done_when": "the owner plays the cartridge on the RG DS Plus and says the walking and the shooting feel right",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-10",
+      "notes": "Owner play report from the handheld: weird handling, hard to control the character and where you shoot. Cause: the stick was tank control (forward/back plus turn), velocity started and stopped dead, the camera copied the body yaw at 0.3 per tick so a turn whipped the picture, and autoaim was 0.16 rad off a body the player was still pointing. Now the stick is a camera-relative walk direction, the body turns onto it at P_TURN_MAX, velocity eases with P_ACCEL 0.30, the camera eases behind the walk at CAM_FOLLOW 0.055 (CAM_AIM while aiming), and with a gun out aim_enemy() takes the nearest man in sight inside AIM_CONE 0.62 and swings the body onto him (AIM_SNAP 0.14) while the shot leaves along the camera, so the crosshair is the line of fire; AUTOAIM 0.20. All numbers live in bm_data.h. Cartridge rebuilt with libdragon (installed in /tmp/n64): nr_bmac64.z64 2,101,248 B, md5 e4b6b68a. test_bmac_n64 4/4: the feature harness passes and the bot still clears all four missions to the ending on Normal (its steering was moved to camera space). NOT BOOTED here: no N64 emulator on this machine today, so the feel is unproven until the owner plays it. The studio's browser build of the military game (kit/nrarcade.js A.military) keeps its own movement and was not changed."
+    },
+    {
       "id": "WP-7.47",
       "phase": 7,
       "title": "Moonlight Holler DS: enter every building (interiors), full 1:1 port of the SNES title, no demo",

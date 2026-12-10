@@ -34,22 +34,24 @@ static unsigned bot(void)
     if (!have) { tx = exit_x; tz = exit_z; }
     float wx = tx, wz = tz; int vis = engaged && los(p_x, p_z, ex, ez); if (!vis) path_dir(tx, tz, &wx, &wz);
     if (vis) { wx = ex; wz = ez; }
-    float dx = wx - p_x, dz = wz - p_z, want = f_atan2(dx, dz), diff = f_wrap(want - p_yaw);
-    if (diff > 0.08f) k |= K_RIGHT; else if (diff < -0.08f) k |= K_LEFT;
-    int facing = f_abs(diff) < 0.2f;
+    /* the stick now points in camera space, so the bot aims the stick at the waypoint measured from the camera and the
+     * body turns onto it: the same keys a hand uses on the new pad */
+    float dx = wx - p_x, dz = wz - p_z, want = f_atan2(dx, dz), rel = f_wrap(want - cam_ys), diff = f_wrap(want - p_yaw);
+    if (rel > 0.10f) k |= K_RIGHT; else if (rel < -0.10f) k |= K_LEFT;
+    int facing = f_abs(diff) < 0.35f;
     if (engaged && vis)
     {
-        if (melee_wep) { if (ed > 2.2f) { if (facing) k |= K_UP; }
+        if (melee_wep) { if (ed > 2.2f) { if (facing || f_abs(rel) < 1.2f) k |= K_UP; }
             else if (facing || ed < 1.6f) {
                 /* unarmed: walk the ten-hit string with the limb the next blow asks for, like a person reading the move list */
                 int nxt = (p_cw > 0 && p_combo > 0) ? MELEE[p_mk].next : M_JAB;
                 const char *lb = MELEE[nxt].limb;
                 if (!strcmp(lb, "1")) k |= K_FIRE; else if (!strcmp(lb, "2")) k |= K_KICK; else if (!strcmp(lb, "3")) k |= K_SL; else if (!strcmp(lb, "4")) k |= K_SR; else { k |= K_FIRE; k |= K_KICK; }
             } }
-        else { float stand = ETYPES[en[fight].type].range < 20 ? 7.0f : 12.0f; if (ed > stand && facing) k |= K_UP; if (facing || ed < 4) { bot_toggle++; if (!(WEAPONS[p_wep].autofire == 0 && (bot_toggle & 1))) k |= K_FIRE; } if (ed < 3.0f) k |= K_DOWN; }
+        else { float stand = ETYPES[en[fight].type].range < 20 ? 7.0f : 12.0f; if (ed > stand && (facing || f_abs(rel) < 1.2f)) k |= K_UP; if (facing || f_abs(rel) < 0.4f || ed < 4) { bot_toggle++; if (!(WEAPONS[p_wep].autofire == 0 && (bot_toggle & 1))) k |= K_FIRE; } if (ed < 3.0f) k |= K_DOWN; }
         if (ed < 2.5f && !melee_wep) { bot_toggle++; if ((bot_toggle / 5) & 1) k |= K_KICK; }
     }
-    else if (facing || f_abs(diff) < 0.6f) k |= K_UP;
+    else if (f_abs(rel) < 1.2f) k |= K_UP;
     if (!engaged && (g_ticks & 63) < 40 && p_sprintcd == 0) k |= K_ABIL;
     if (p_gren > 0 && engaged && vis && ed > 6 && ed < 12 && (g_ticks % 120) == 0) k |= K_GREN;
     if (p_wep != W_FISTS && p_mag[p_wep] < 2 && p_res[p_wep] > 0) k |= K_RELOAD;

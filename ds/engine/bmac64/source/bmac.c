@@ -268,6 +268,12 @@ static int g_god, g_allkilled, mi_cur;
 static int g_diff = DIFF_DEFAULT, g_surv, g_wave, g_waveT;
 static float p_fl; static float p_y, p_vy, p_exo = EXO_MAX, p_dodx, p_dodz, p_slx, p_slz, p_gx, p_gz;
 static int p_slide, p_dodge, p_inv, p_slam, p_shpop, p_plas, p_off, p_firecd2, p_rage; static unsigned p_slhit;
+/* camera-relative walking: the stick picks a direction in camera space, the body turns onto it, and the velocity
+ * eases in and out instead of starting and stopping dead. cam_ys lives up here because the walk and the aim both
+ * measure themselves against the camera (play_camera eases it behind the walk). */
+static float cam_ys;
+static float p_vx, p_vz, p_wyaw, p_move;
+static int p_aimt;
 static const char *g_pop = ""; static int g_popT, g_popcol;
 static void pop(const char *s, int col) { g_pop = s; g_popT = 70; g_popcol = col; }
 /* a checkpoint is the whole fight as it stood when Bmac entered a new area: retry resumes from it */
@@ -585,9 +591,11 @@ static void player_fire(void)
         spawn_proj(w->kind, w->kind == WK_ROCKET ? 0.36f : w->kind == WK_PLASMA ? 0.52f : 0.66f, w);
         noise_alert(p_x, p_z, 26.0f); return;
     }
-    float base = p_yaw, bestang = p_zoom ? AUTOAIM * 0.5f : AUTOAIM, spread = w->spread * (p_zoom ? 0.35f : 1.0f);
-    for (int i = 0; i < nen; i++) { En *e = &en[i]; if (e->st == ES_DEAD) continue; float dx = e->x - p_x, dz = e->z - p_z, d = f_sqrt(dx * dx + dz * dz), a = f_wrap(f_atan2(dx, dz) - p_yaw);
-        if (f_abs(a) < bestang && d < w->range && los(p_x, p_z, e->x, e->z)) { bestang = f_abs(a); base = p_yaw + a; } }
+    /* the shot leaves along the aim (the camera forward while a gun is out), so the crosshair is where it goes */
+    float aim0 = (p_wep == W_FISTS || p_wep == W_SWORD) ? p_yaw : cam_ys;
+    float base = aim0, bestang = p_zoom ? AUTOAIM * 0.5f : AUTOAIM, spread = w->spread * (p_zoom ? 0.35f : 1.0f);
+    for (int i = 0; i < nen; i++) { En *e = &en[i]; if (e->st == ES_DEAD) continue; float dx = e->x - p_x, dz = e->z - p_z, d = f_sqrt(dx * dx + dz * dz), a = f_wrap(f_atan2(dx, dz) - aim0);
+        if (f_abs(a) < bestang && d < w->range && los(p_x, p_z, e->x, e->z)) { bestang = f_abs(a); base = aim0 + a; } }
     V3 mz_ = v3(mx, 1.4f, mz);
     for (int p = 0; p < w->pellets; p++)
     {
@@ -760,11 +768,28 @@ static void exec_update(void)
         }
     }
 }
+/* the nearest man inside the aim cone, in sight: what the body turns onto and the shot bends to */
+static int aim_enemy(float cone, float range)
+{
+    int best = -1; float ba = cone;
+    for (int i = 0; i < nen; i++)
+    {
+        En *e = &en[i]; if (e->st == ES_DEAD) continue;
+        float dx = e->x - p_x, dz = e->z - p_z, d = f_sqrt(dx * dx + dz * dz), a = f_abs(f_wrap(f_atan2(dx, dz) - cam_ys));
+        if (d < 1.2f || d > range) continue;
+        if (a < ba && los(p_x, p_z, e->x, e->z)) { ba = a; best = i; }
+    }
+    return best;
+}
 static void player_update(unsigned kd, unsigned kh, int sx, int sy)
 {
     const WeaponDef *w = &WEAPONS[p_wep];
-    float fwd = (kh & K_UP ? 1.0f : 0) - (kh & K_DOWN ? 1.0f : 0), turn = (kh & K_RIGHT ? 1.0f : 0) - (kh & K_LEFT ? 1.0f : 0);
-    if (sx || sy) { fwd = sy / 80.0f; turn = sx / 80.0f; fwd = f_clamp(fwd, -1, 1); turn = f_clamp(turn, -1, 1); if (f_abs(fwd) < 0.1f) fwd = 0; if (f_abs(turn) < 0.1f) turn = 0; }
+    /* ---- the stick says which way to walk, measured from the camera, instead of "forward and turn". Left and
+     * right on the stick sidestep, and Bmac turns to face the way he goes, so steering no longer fights the
+     * picture. It is the same feel as the studio's other third-person games. ---- */
+    float mx = (kh & K_RIGHT ? 1.0f : 0) - (kh & K_LEFT ? 1.0f : 0);
+    float my = (kh & K_UP ? 1.0f : 0) - (kh & K_DOWN ? 1.0f : 0);
+    if (sx || sy) { mx = f_clamp(sx / 80.0f, -1, 1); my = f_clamp(sy / 80.0f, -1, 1); if (f_abs(mx) < 0.12f) mx = 0; if (f_abs(my) < 0.12f) my = 0; }
     float side = (kh & K_SR ? 1.0f : 0) - (kh & K_SL ? 1.0f : 0);
     if (p_sprintcd > 0) p_sprintcd--; if (p_sprint > 0) { if (--p_sprint == 0) p_sprintcd = SPRINT_COOL; }
     /* ---- the exo rig: dodge, boost jump, slide, slam (Advanced Warfare movement), rage (Tekken 6), warning beeps (Halo) ---- */
@@ -795,11 +820,24 @@ static void player_update(unsigned kd, unsigned kh, int sx, int sy)
     p_block = bare ? ((kh & K_DOWN) != 0) : ((kh & K_USE) != 0);
     p_zoom = !bare && ((kh & K_USE) != 0) && w->zoom;
     if (p_slide > 0 || !ONGND) { p_block = 0; p_zoom = 0; }
-    if (p_block) { g_blockT = 8; if (p_block && !p_zoom) { fwd *= 0.4f; turn *= 0.5f; } } else if (g_blockT > 0) g_blockT--;
+    if (p_block) { g_blockT = 8; if (p_block && !p_zoom) { mx *= 0.4f; my *= 0.4f; } } else if (g_blockT > 0) g_blockT--;
     float sm = (p_sprint > 0 ? SPRINT_MUL : 1.0f) * (p_mt > 0 ? 0.4f : 1.0f) * (p_reload > 0 ? 0.9f : 1.0f) * (p_zoom ? 0.45f : 1.0f) * (p_rage ? 1.08f : 1.0f) * (!ONGND ? EXO_AIR_MUL : 1.0f);
-    p_yaw += turn * P_TURN * (p_mt > 0 ? 0.7f : 1.0f);
-    float spd = P_SPEED * sm, fx = f_sin(p_yaw), fz = f_cos(p_yaw), rx = f_cos(p_yaw), rz = -f_sin(p_yaw), mvf = fwd >= 0 ? fwd : fwd * P_BACK;
-    float vx = fx * mvf * spd + rx * side * spd * 0.8f, vz = fz * mvf * spd + rz * side * spd * 0.8f, ox = p_x, oz = p_z;
+    int armed = (p_wep != W_FISTS && p_wep != W_SWORD);
+    /* holding the trigger or the guard key keeps him facing the way the camera looks, so the shot leaves along the
+     * crosshair; the cone then turns the body, and bends the shot, onto the nearest man in that direction. */
+    if (armed && (p_firecd > 0 || (kh & (K_USE | K_FIRE)))) p_aimt = 16; else if (p_aimt > 0) p_aimt--;
+    float mlen = f_sqrt(mx * mx + my * my); if (mlen > 1.0f) { mx /= mlen; my /= mlen; mlen = 1.0f; }
+    float cy = cam_ys, csf = f_sin(cy), ccf = f_cos(cy);
+    float wyaw = p_yaw, aim_yaw = cy;
+    if (mlen > 0.02f) wyaw = f_atan2(ccf * mx + csf * my, -csf * mx + ccf * my);   /* stick turned by the camera yaw */
+    int ai = armed ? aim_enemy(p_aimt > 0 ? AIM_CONE : AIM_CONE * 0.55f, w->range > 8.0f ? w->range : 8.0f) : -1;
+    if (ai >= 0) aim_yaw = f_atan2(en[ai].x - p_x, en[ai].z - p_z);
+    p_wyaw = wyaw; p_move = mlen;
+    float tr = (p_mt > 0 ? 0.7f : 1.0f);
+    if (ai >= 0 || (armed && p_aimt > 0)) p_yaw += f_clamp(f_wrap(aim_yaw - p_yaw), -AIM_SNAP * tr, AIM_SNAP * tr);
+    else if (mlen > 0.02f) p_yaw += f_clamp(f_wrap(wyaw - p_yaw), -P_TURN_MAX * tr, P_TURN_MAX * tr);
+    float spd = P_SPEED * sm, fx = f_sin(p_yaw), fz = f_cos(p_yaw), ox = p_x, oz = p_z;
+    float vx = f_sin(wyaw) * mlen * spd + ccf * side * spd * 0.8f, vz = f_cos(wyaw) * mlen * spd - csf * side * spd * 0.8f;
     if (p_mt > 0) { float lg = MELEE[p_mk].lunge * (p_wep == W_SWORD ? 2.2f : 1.0f); vx += fx * lg; vz += fz * lg; }
     if (p_slide > 0)
     {
@@ -808,6 +846,8 @@ static void player_update(unsigned kd, unsigned kh, int sx, int sy)
         for (int i = 0; i < nen; i++) { En *e = &en[i]; if (e->st == ES_DEAD || (p_slhit & (1u << i))) continue; float dx = e->x - p_x, dz = e->z - p_z; if (dx * dx + dz * dz < 1.25f * 1.25f) { p_slhit |= 1u << i; hit_enemy(e, 2.5f, 60, 0, p_slx * 0.12f, p_slz * 0.12f); pop("SLIDE TACKLE", 1); h_shot(0); } }
     }
     else if (p_dodge > 0) { vx = p_dodx * EXO_DODGE_SPEED; vz = p_dodz * EXO_DODGE_SPEED; p_dodge--; if ((p_dodge & 1) == 0) add_pt(p_x, 1.0f, p_z, 0, 0, 0, 10, 8, 22, 31, 0.1f); }
+    else { p_vx += (vx - p_vx) * P_ACCEL; p_vz += (vz - p_vz) * P_ACCEL; vx = p_vx; vz = p_vz; }   /* soft start and stop */
+    if (p_slide > 0 || p_dodge > 0) { p_vx = vx; p_vz = vz; }
     g_hover = p_y > 0.05f ? p_y + 0.2f : 0.0f;
     move_circle(&p_x, &p_z, vx, vz, P_RADIUS);
     g_hover = 0.0f;
@@ -1676,7 +1716,7 @@ static void world_pass(float yaw, float pitch)
 }
 
 /* ================= camera, HUD, screens ================= */
-static float cam_ys, cam_p;
+static float cam_p;
 static void play_camera(int snap)
 {
     if (p_exec && p_execI >= 0 && p_execI < nen)
@@ -1695,7 +1735,11 @@ static void play_camera(int snap)
         float yaw2 = f_atan2(dx, dz), pitch2 = -f_atan2(look, d);
         cam_p = pitch2; cam_set(px2, up, pz2, yaw2, pitch2); return;
     }
-    if (snap) cam_ys = p_yaw; cam_ys += f_wrap(p_yaw - cam_ys) * 0.3f;
+    /* the camera settles behind the way he is walking, not behind his shoulders, so aiming at a man to the side does
+     * not swing the picture; while he is aiming it eases toward the man, a little. */
+    if (snap) { cam_ys = p_yaw; p_vx = p_vz = 0.0f; }               /* a fresh start: no walk carried over */
+    else if (p_aimt > 0) cam_ys = f_wrap(cam_ys + f_wrap(p_yaw - cam_ys) * CAM_AIM);
+    else if (p_move > 0.05f) cam_ys = f_wrap(cam_ys + f_wrap(p_wyaw - cam_ys) * CAM_FOLLOW);
     float fx = f_sin(cam_ys), fz = f_cos(cam_ys), rx = f_cos(cam_ys), rz = -f_sin(cam_ys);
     float tx = p_x - fx * CAM_DIST + rx * CAM_SIDE, tz = p_z - fz * CAM_DIST + rz * CAM_SIDE, dx = tx - p_x, dz = tz - p_z, d = f_sqrt(dx * dx + dz * dz);
     float w = ray_wall(p_x, p_z, dx / d, dz / d, d + 0.5f); if (w < d + 0.5f) { float k = f_clamp((w - 0.5f) / d, 0.1f, 1.0f); tx = p_x + dx * k; tz = p_z + dz * k; d *= k; }
@@ -1753,7 +1797,7 @@ static int g_cx, g_cy, g_cross;
 static void crosshair(void)
 {
     g_cross = 0;
-    float ax = p_x + f_sin(p_yaw) * 10.0f, az = p_z + f_cos(p_yaw) * 10.0f, dx = ax - camx, dy = 1.4f - camy, dz = az - camz;
+    float ax = p_x + f_sin(cam_ys) * 10.0f, az = p_z + f_cos(cam_ys) * 10.0f, dx = ax - camx, dy = 1.4f - camy, dz = az - camz;
     float zc = dx * Fx + dy * Fy + dz * Fz; if (zc <= 0.5f) return;
     int cx = SW / 2 + (int)((dx * Rx + dz * Rz) * FOC / zc), cy = SH / 2 - (int)((dx * Ux + dy * Uy + dz * Uz) * FOC / zc);
     g_cx = cx; g_cy = cy; g_cross = 1;
@@ -1979,7 +2023,7 @@ enum { GS_TITLE, GS_PROLOGUE, GS_BRIEF, GS_PLAY, GS_PAUSE, GS_CLEAR, GS_OVER, GS
 static int gs, st_t, menu_sel, menu_tab, g_donewait, g_overwait, last_medal;
 static void goto_state(int s) { gs = s; st_t = 0; menu_sel = 0; menu_tab = 0; }
 static const char *CONTROLS[] = {
-    "STICK    MOVE AND TURN",
+    "STICK    WALK (WHERE YOU POINT IT)",
     "Z        1 LEFT PUNCH / FIRE",
     "A        2 RIGHT PUNCH / RIFLE BUTT",
     "C-LEFT   3 LEFT KICK / STRAFE",

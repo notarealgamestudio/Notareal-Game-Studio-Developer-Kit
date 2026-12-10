@@ -18,8 +18,10 @@
 #define BAG_H 0.8f           /* sandbag height */
 #define P_RADIUS 0.42f       /* body radius used for walking into walls */
 #define P_SPEED 0.062f       /* walking speed, units per tick */
-#define P_BACK 0.65f         /* backwards speed scale */
-#define P_TURN 0.046f        /* turn rate, radians per tick at full stick */
+#define P_BACK 0.65f         /* backwards speed scale (the camera-relative walk turns him instead) */
+#define P_TURN 0.046f        /* old tank turn rate, kept for reference */
+#define P_ACCEL 0.30f        /* 0..1: share of the gap to walking speed closed each tick (1 = instant, 0.3 = a soft start) */
+#define P_TURN_MAX 0.115f    /* how fast the body turns to face the way it walks, radians per tick */
 #define P_HP 100
 #define P_SHIELD 60
 #define SHIELD_DELAY 150     /* ticks without damage before the shield refills */
@@ -30,7 +32,10 @@
 #define START_GRENADES 3
 #define GRENADE_DMG 14.0f
 #define GRENADE_RADIUS 4.2f
-#define AUTOAIM 0.16f        /* radians either side of the facing the shots may bend to reach an enemy */
+#define AUTOAIM 0.20f        /* radians either side of the aim the shots may bend to reach an enemy */
+#define AIM_CONE 0.62f       /* radians off the camera forward: the man inside this and in sight is aimed at, and the
+                              * body and the shot turn onto him (0 = only what the body already faces) */
+#define AIM_SNAP 0.14f       /* radians per tick the body swings onto that man */
 #define SQUAD_REVIVE 70      /* ticks Bmac stands next to a downed squad mate to bring them back */
 
 /* ---- execution: Halo's assassination, Call of Duty's execution and Tekken's camera in one move.
@@ -67,6 +72,8 @@
 #define CAM_DIST 5.2f        /* third-person camera: distance behind, height, shoulder offset */
 #define CAM_H 3.3f
 #define CAM_SIDE 0.7f
+#define CAM_FOLLOW 0.055f    /* how fast the camera swings behind the way he walks (was a hard snap every tick) */
+#define CAM_AIM 0.10f        /* extra easing toward the man he is aiming at, so the shot stays in frame */
 
 /* ---- weapons: a UNSC / Covenant arsenal. Every field is read by the game, not decoration.
  * kind: WK_BULLET hitscan, WK_ROCKET a slow rocket with a blast, WK_NEEDLE a needler shard that homes a little

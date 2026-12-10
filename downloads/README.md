@@ -6,6 +6,11 @@
 `README.txt` inside the zip lists every button and every direction. Both DS ROMs were built with BlocksDS and checked as files: the ROM md5 matches the artifact, the header is valid, and the new move names are in the ROM. No DS emulator runs here, so neither was played.
 
 # All ROMs (10 December 2026) — the whole set
+`BMac Goes to War` (N64) was rebuilt today with a new walk and aim: the stick walks Bmac in the direction you point it
+(the body turns onto it, with soft starts and stops), the camera swings behind the walk instead of whipping with every
+turn, and with a gun out the shot goes where the crosshair is, with a wider pull onto a man in sight. The numbers are
+in `ds/engine/bmac64/source/bm_data.h` (`P_ACCEL`, `P_TURN_MAX`, `CAM_FOLLOW`, `CAM_AIM`, `AIM_CONE`, `AIM_SNAP`,
+`AUTOAIM`). Checked in the PC harness only (`test_bmac_n64` 4/4, the bot still clears the campaign); it was not booted.
 `Notareal_ROMs_all_2026-12-10.zip` (7.3 MB) holds every ROM, sorted into the handheld's folders, with `README.txt` saying which core opens which file:
 - `roms/NDS` (7): ICW Indie Promotion, Tony Soprano Pro Skater - Glorified Crew (both with today's vert ramp fix and the new button layout), Somari Maker, Cosmos Keeper, Friendship Bracelets, Hollow Chorus, Moonlight Holler
 - `roms/N64` (6): Tony Soprano Pro Skater - Glorified Crew, Get Away Drivers, Convenience Store 64, Notareal Wrestling 64, Hollow Chorus 64, BMac Goes to War

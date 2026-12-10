@@ -57,7 +57,8 @@ Emulator: `python3 tools/n64run.py rom.z64 /tmp/prefix FRAMES --shots a,b --keys
 - **Extraction**: when the objective is done an exit pad opens and a helicopter arrives.
 - **States**: TITLE, PROLOGUE, BRIEF, PLAY, PAUSE, CLEAR, OVER, ENDING, SELECT, CONTROLS. Menus use a live 3D backdrop (`stage()`).
 
-N64 controls, unarmed (the Tekken book): stick walk/turn, **Z = 1 left punch**, **A = 2 right punch**, **C-left = 3 left kick**,
+N64 controls, unarmed (the Tekken book): **stick walk, in the direction you point it on screen** (camera-relative;
+Bmac turns to face the way he walks), **Z = 1 left punch**, **A = 2 right punch**, **C-left = 3 left kick**,
 **C-right = 4 right kick**, **C-up = f** (step in), **C-down = d** (crouch), **hold back = guard**, **Z+A = 1+2 suplex**,
 **back + Z + C-left = b+1+3 parry**, any limb on a launched man juggles him, L sprint, R grenade, Start start menu.
 With a gun in hand the same pad is the shooter: Z fire, A rifle butt, C-left/C-right strafe, C-down guard/scope,
@@ -68,7 +69,7 @@ C-up swap weapon, B reload, R grenade, L sprint. Start opens a start menu with M
 
 All in `source/bm_data.h`; rebuild after editing:
 
-- World/player: `CELL`, `WALL_H`, `P_SPEED`, `P_HP`, `P_SHIELD`, camera (`CAM_DIST`, `CAM_H`, `CAM_SIDE`), `AUTOAIM`.
+- World/player: `CELL`, `WALL_H`, `P_SPEED`, `P_ACCEL` (how soft the start and stop is), `P_TURN_MAX` (how fast the body turns onto the walk), `P_HP`, `P_SHIELD`, camera (`CAM_DIST`, `CAM_H`, `CAM_SIDE`, `CAM_FOLLOW`, `CAM_AIM`), and the aim (`AUTOAIM`, `AIM_CONE`, `AIM_SNAP`).
 - `WEAPONS[]` (name, damage, rate, magazine, reserve, spread, pellets, range, autofire, reload time, plus the behaviour fields `kind` (hitscan / projectile / melee), `burst`, `zoom`, `heat`, `splash`) - add a weapon = add a row, a `draw_gun()` model case and a pickup. The shipping table is the Halo-style set: MA5B assault rifle, BR55 battle rifle (3-round burst), M6D magnum, M90 shotgun, SRS99 sniper (scope), M41 SPNKR (flying rocket + splash), M7 SMG, Needler (homing needles, supercombine), Plasma Rifle (heat/vent instead of reload) and the Energy Sword (melee only, lunge).
 - `MELEE[]` moves (name, `cmd`, `limb`, hit level, damage, reach, arc, frames, stun, launch, lunge, low/knockdown/parry flags, `next` for the chain), `JUGGLE_SCALE`, `COMBO_WINDOW`, `COMBO_BONUS`. The list is the **same book the studio engine ships** (`kit/nrarcade.js` `A.MELEE`): 1/2/3/4 limbs, f/d/b prefixes, 1+2 suplex, b+1+3 parry, jab/straight/hook/elbow/knee string, two launchers, roundhouse, low kick, leg sweep, ten-hit finisher and air juggles. `tests/test_bmac.js` checks the two tables row for row (command, limb, hit level) and the ten-hit string's order, so the two versions cannot drift.
 - `draw_person()` proportions and kit: the tapered primitives are `tbox()` (frustum) and `tprism()` (6-sided tapered limb) in `bm_gfx.h`; the operator's helmet/vest/pouches/gloves/boots are assembled from those in `draw_person()`, and each weapon's model is `draw_gun()`.
@@ -257,3 +258,36 @@ Data: `DIFFS`, `EXO_*`, `RAGE_*`, `BOUND_*`, `SPLAT_*`, `COUNTER_MULT`, `GRAB_*`
 panic, melee), `MISSIONS` (+ scavs, vangs, bersks), `SURV_MISSION`. Save (EEPROM): difficulty and best holdout wave live in the career struct,
 so saves from older builds read as new (magic/crc mismatch). Testing: `gcc -O1 -w feature_test.c -o /tmp/bmft -lm && /tmp/bmft` and
 `BM_BOT=1 BM_DIFF=3 BM_STOPOVER=1 ./bmhost 80000`, `BM_SURV=1 BM_BOT=1 ./bmhost 20000`, `BM_SPAWN="4,5,6"` to stage enemy types for a screenshot.
+
+## 12. Camera-relative walking, a softer walk and an aim that finds the man (10 December 2026)
+
+Owner, after playing the cartridge on the RG DS Plus: "bmac goes to war has really weird handling ... hard to control the
+character and where you're shooting ... make movement more fluid like convenience store 64 or the wrestling and skating
+games".
+
+What was wrong: the stick was a tank control. Up and down walked forward and back along the body, left and right spun
+the body, and nothing at all happened until the stick moved, so every start and stop was a step change. The camera then
+copied the body yaw at 0.3 per tick, so a turn whipped the whole picture, and a shot only bent 0.16 rad (9 degrees) to
+reach a man, off a body the player was still trying to point.
+
+`source/bmac.c` and `source/bm_data.h`:
+* **Stick = where to walk.** The stick vector is rotated by the camera yaw, so up walks away from the camera, left walks
+  left on the screen, and a diagonal walks diagonally. `P_TURN_MAX` (0.115 rad a tick) turns the body onto that
+  direction, so Bmac always faces the way he goes; pushing back walks him toward the camera instead of reversing.
+* **Soft velocity.** `p_vx`/`p_vz` close `P_ACCEL` (0.30) of the gap to walking speed each tick, so a walk starts and
+  stops over a few ticks; the slide and the boost dodge still set their own speed for their whole length.
+* **Camera behind the walk, not the shoulders.** `cam_ys` eases toward the walk direction at `CAM_FOLLOW` (0.055 a
+  tick) instead of snapping to the body every tick, so a turn is a swing, not a whip, and the picture stays calm while
+  Bmac faces a man to the side. While he is aiming the camera also eases `CAM_AIM` (0.10) toward him.
+* **Aim.** With a gun out, holding the trigger or C-down keeps the body turned the way the camera looks, and
+  `aim_enemy()` picks the nearest man inside `AIM_CONE` (0.62 rad, about 35 degrees) who is in sight. The body swings
+  onto him at `AIM_SNAP` (0.14 rad a tick) and the shot leaves along the camera, so the crosshair marks the line of
+  fire. `AUTOAIM` went from 0.16 to 0.20 rad and the crosshair is drawn on the camera line instead of 10 units along
+  the old body yaw.
+* The controls screen says `STICK WALK (WHERE YOU POINT IT)`.
+
+Checked: `tests/test_bmac_n64.js` 4/4 - the feature harness compiles and passes every check, and the bot still clears
+all four missions to the ending on Normal with the new pad (it drives the stick in camera space, the way a hand does).
+The cartridge is rebuilt with libdragon: `nr_bmac64.z64` 2,101,248 B, md5 `e4b6b68a`.
+Not checked: booted, felt or played. No N64 emulator is installed on this machine today, so the new camera, the soft
+walk and the aim were measured in the PC harness only, never seen on a screen or on the handheld.

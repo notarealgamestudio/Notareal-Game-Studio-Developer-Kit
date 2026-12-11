@@ -119,8 +119,19 @@ The source now builds: `ds/icw_source` has a BlocksDS Makefile, the data files a
 `make` there writes the ROM. See `ds/artifacts/icw_wrestling/SOURCE.md`.
 Not on the handheld yet: the ROM was seen in DeSmuME, not on the RG DS Plus.
 
+# Bmac moves like Halo and Call of Duty (11 December 2026)
+`BMac Goes to War.z64` is 2,101,248 B, md5 `6c9a39c8`. The first-person camera is turned by the **d-pad** (look: yaw and
+tilt, the tilt clamped) and the **stick** walks and strafes in the frame of the picture; walking never turns the picture,
+which is the fault the owner felt as "strange movement". Forward is 4.7 units a second (CoD4's `g_speed` is 4.83 m/s),
+strafe 0.85 of that and backpedal 0.75, with diagonals clamped so they are not faster. The body faces the view, so the
+fists and the gun point at the crosshair. There is a small walk bob, weapon sway on a turn, and a view kick per shot that
+settles. The engine checks went from 73 to 77 and all pass; the campaign bot still clears the four missions on Normal.
+Frames of the same source show walking with the view held, the look turning the view, the tilt at its stop, and the gun
+with its muzzle flash. The ROM booted in the headless ParaLLEl N64 core to the title. **Not tested on the handheld**, and
+the emulator here cannot move the analog stick, so walking on the console build was not seen.
+
 # Two N64 games rebuilt (11 December 2026)
-`BMac Goes to War.z64` is 2,101,248 B (md5 `033ec1fb`; `3c6bd8a1` before the 11 December library fix above). Play is one view now: the camera sits at Bmac's eyes and his
+`BMac Goes to War.z64` is 2,101,248 B (md5 `6c9a39c8`; `033ec1fb` before the first-person movement below, and `3c6bd8a1` before the 11 December library fix above). Play is one view now: the camera sits at Bmac's eyes and his
 own third-person body is not drawn, so his back and the floating hands are no longer on screen together. The fists and
 a new gun are drawn at the bottom of the screen.
 `Get Away Drivers.z64` is 4,198,400 B (md5 `956322ee`; `8ab65f5a` before the library fix above). Its menu and HUD text no longer go through libdragon's printf.
@@ -136,7 +147,7 @@ handheld:
 - `roms/SFC` (4), `roms/GB` (2), `roms/GBC` (2), `roms/GBA` (2), `roms/NES` (1), `roms/PSX` (2, open the `.cue`)
 Five files are newer than the 10 December pack: `ICW Indie Promotion.nds` (1,907,076 B `c77f5d49`, every move and hold
 drawn as two bodies, Viper Bros ends on level 8), `Somari Maker.nds` (522,620 B `70a93626`, the spin dash), `BMac Goes to
-War.z64` (2,101,248 B `033ec1fb`, one first-person view), `Convenience Store 64.z64` (4,198,400 B `e5c13d10`, no
+War.z64` (2,101,248 B `6c9a39c8`, first-person movement and look), `Convenience Store 64.z64` (4,198,400 B `e5c13d10`, no
 crash before the menu) and `Tony Soprano Pro Skater - Glorified Crew.nds` (565,628 B `ad4dda0d`, the eight-pass play
 fixes with all ten songs). The rest are the 10 December builds and did not change. Somari was played in DeSmuME; Bmac
 and the store booted in the headless ParaLLEl N64 core. Nothing here was played on the handheld.

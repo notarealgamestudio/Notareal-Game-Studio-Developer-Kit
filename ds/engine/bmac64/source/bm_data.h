@@ -17,11 +17,34 @@
 #define CRATE_H 1.25f        /* crate height (blocks walking, not bullets) */
 #define BAG_H 0.8f           /* sandbag height */
 #define P_RADIUS 0.42f       /* body radius used for walking into walls */
-#define P_SPEED 0.062f       /* walking speed, units per tick */
+#define P_SPEED 0.078f       /* walking speed, units per tick (4.7 units a second: Call of Duty's g_speed is 4.8 m/s) */
 #define P_BACK 0.65f         /* backwards speed scale (the camera-relative walk turns him instead) */
 #define P_TURN 0.046f        /* old tank turn rate, kept for reference */
-#define P_ACCEL 0.30f        /* 0..1: share of the gap to walking speed closed each tick (1 = instant, 0.3 = a soft start) */
-#define P_TURN_MAX 0.115f    /* how fast the body turns to face the way it walks, radians per tick */
+#define P_ACCEL 0.32f        /* 0..1: share of the gap to walking speed closed each tick (1 = instant, 0.32 = a soft start) */
+#define P_TURN_MAX 0.115f    /* how fast the body turns to face the way it walks, radians per tick (third person only) */
+
+/* ---- first person: the Halo and Call of Duty model. The left-hand control moves, the right-hand one looks, and the
+ * view NEVER turns by itself: walking, strafing and backpedalling leave the camera where the player put it. That is
+ * what lets him strafe round a man while his aim stays on him. Values are per 60 Hz tick.
+ *   look yaw     Halo CE at sensitivity 3 runs 114 -> 234 degrees a second, so 0.033 -> 0.068 rad a tick. The rate
+ *                ramps up while the control is held, like CoD's 0.2 s aim acceleration, so a short tap is a fine aim
+ *                and a long hold is a fast turn.
+ *   movement     CoD4: strafe 0.8 of forward speed, backpedal 0.7 (Halo: 0.89). Diagonals are normalised, never faster.
+ *   bob          CoD4 camera bob is 0.007 standing and 0.02 sprinting; the aim is not moved by it.
+ *   recoil       a shot lifts the view and the view settles back (CoD viewkick). Shots still go to the crosshair. ---- */
+#define LOOK_YAW_MIN 0.030f  /* rad/tick at the start of a hold (114 deg/s) */
+#define LOOK_YAW_MAX 0.062f  /* rad/tick at full ramp (213 deg/s) */
+#define LOOK_ACCEL 0.008f    /* share of the ramp gained per tick held: about 0.2 s to full rate */
+#define LOOK_PITCH_MIN 0.020f
+#define LOOK_PITCH_MAX 0.042f
+#define PITCH_MAX 1.15f      /* how far up or down the head can tilt (66 degrees) */
+#define STRAFE_MUL 0.85f     /* sideways speed against forward speed */
+#define BACK_MUL 0.75f       /* backpedal speed against forward speed */
+#define CAM_BOB_Y 0.030f     /* the lens rises and falls this much at a walk (about 3 cm) */
+#define CAM_BOB_X 0.020f
+#define RECOIL_VIEW 0.011f   /* the view climbs this much per shot */
+#define RECOIL_VIEW_MAX 0.055f
+#define RECOIL_VIEW_RECOVER 0.004f  /* ... and settles back at this rate, so the player can also pull it down */
 #define P_HP 100
 #define P_SHIELD 60
 #define SHIELD_DELAY 150     /* ticks without damage before the shield refills */

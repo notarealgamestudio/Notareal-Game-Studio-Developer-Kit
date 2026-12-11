@@ -23,7 +23,7 @@ static void arena(int mission, int diff)
 {
     g_diff = diff; g_surv = 0; mi_cur = mission; rng_s = 777u; begin_mission(); nen = 0; npk = 0; p_score = 0; kheld = 0;
     for (int j = 1; j < 9; j++) for (int i = 1; i < 9; i++) map[j][i] = T_FLOOR;
-    p_x = 3.0f * CELL; p_z = 3.0f * CELL; p_yaw = 0; cam_ys = 0; p_wyaw = 0; p_move = 0; p_vx = p_vz = 0; p_gx = p_x; p_gz = p_z; p_wep = W_FISTS; p_own = 1; p_hp = P_HP; p_sh = P_SHIELD;
+    p_x = 3.0f * CELL; p_z = 3.0f * CELL; p_yaw = 0; cam_ys = 0; cam_ps = 0; cam_lookacc = 0; p_vkick = 0; p_sway = 0; p_wyaw = 0; p_move = 0; p_vx = p_vz = 0; p_gx = p_x; p_gz = p_z; p_wep = W_FISTS; p_own = 1; p_hp = P_HP; p_sh = P_SHIELD;
     al[0].st = 2; al[1].st = 2; al[0].hp = al[1].hp = 0;        /* squad down: they do not interfere */
 }
 static En *mk(int type, float x, float z)
@@ -32,6 +32,31 @@ static En *mk(int type, float x, float z)
 }
 int main(void)
 {
+    /* ---- first person: the Halo and Call of Duty movement model (the left stick walks, the d-pad looks, and the
+     * view never turns by itself). These four checks are the ones that were wrong when play felt strange: the camera
+     * used to be dragged round by the walk, and there was no look control at all. ---- */
+    arena(0, D_NORMAL); { float z0 = p_z, x0 = p_x;
+        run(40, K_UP);
+        CHECK("the stick walks him forward and the view stays where he put it", p_z > z0 + 1.0f && cam_ys == 0.0f);
+        run(40, K_RIGHT);
+        CHECK("the stick strafes sideways and the view still does not follow", p_x > x0 + 0.6f && cam_ys == 0.0f); }
+    arena(0, D_NORMAL); { run(20, K_LR); float turned = cam_ys;
+        CHECK("the look control turns the view (and the body with it)", turned > 0.10f && p_yaw == cam_ys);
+        for (int i = 0; i < 400; i++) tick(0, K_LU);
+        CHECK("the head tilts up and the tilt stops at the limit", cam_ps == PITCH_MAX);
+        for (int i = 0; i < 400; i++) tick(0, K_LD);
+        CHECK("... and down at the other one", cam_ps == -PITCH_MAX); }
+    arena(0, D_NORMAL); { float z0 = p_z; run(60, K_UP); float fwd = p_z - z0;
+        arena(0, D_NORMAL); float x1 = p_x, z1 = p_z; run(60, K_UP | K_RIGHT);
+        float diag = f_sqrt((p_x - x1) * (p_x - x1) + (p_z - z1) * (p_z - z1));
+        CHECK("a diagonal walk is not faster than walking straight ahead", diag <= fwd + 0.05f && diag > fwd * 0.7f);
+        arena(0, D_NORMAL); float z2 = p_z; run(60, K_DOWN);
+        CHECK("backpedalling is slower than walking forward", p_z < z2 && z2 - p_z < fwd * BACK_MUL + 0.05f); }
+    arena(0, D_NORMAL); { p_wep = W_MA5B; p_own |= 1 << W_MA5B; p_mag[W_MA5B] = 60; p_res[W_MA5B] = 240;
+        tick(K_FIRE, K_FIRE); float up = p_vkick;
+        CHECK("a shot lifts the view", up > 0.0f);
+        for (int i = 0; i < 40; i++) tick(0, 0);
+        CHECK("... and the view settles back down", p_vkick == 0.0f); }
     /* ---- exo rig ---- */
     arena(0, D_NORMAL); { float x0 = p_x; p_yaw = 0; kheld = 0;
         /* a boost dodge: C-right held, tap L */

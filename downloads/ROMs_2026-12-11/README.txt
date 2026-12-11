@@ -21,7 +21,31 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Newest (11 December, latest): air tricks on both skaters.
+Newest (11 December, latest): Bmac walks and looks like Halo and
+Call of Duty.
+
+  roms/N64/BMac Goes to War.z64 2,101,248 B  6c9a39c8
+  The view is first person and the movement under it now works the
+  way Halo and Call of Duty work. The D-PAD LOOKS: left and right
+  turn, up and down tilt, and the tilt stops before the picture
+  rolls over. The STICK WALKS and strafes in the frame of the view,
+  and walking never turns the picture. Forward is a little faster
+  than before, strafe is 0.85 of it and backpedal 0.75, and a
+  diagonal walk is not faster than walking straight ahead. The
+  camera bobs a little at a walk, the gun lags a turn, and a shot
+  lifts the view and it settles back.
+
+  The pad:
+    stick         walk / strafe (not the view)
+    d-pad         look: turn and tilt
+    Z             1 left punch / fire
+    A             2 right punch / rifle butt
+    C-left        3 left kick
+    C-right       4 right kick
+    C-up/C-down   step in / crouch, guard or scope
+    B reload      R grenade      L sprint
+
+Before that (11 December): air tricks on both skaters.
 
   roms/NDS/ICW Indie Promotion.nds 1,941,892 B  2bb722e8
   A vert ramp now gives a real air: a held X only catches the
@@ -106,7 +130,8 @@ Five files are new since the 10 December pack:
   Hold DOWN and tap A to charge a spin dash. Each tap spins the hero
   faster. Release DOWN to launch. The top speed is 1.5 times a run.
 
-  roms/N64/BMac Goes to War.z64 2,101,248 B  3c6bd8a1 (now 033ec1fb)
+  roms/N64/BMac Goes to War.z64 2,101,248 B  3c6bd8a1 (then 033ec1fb, now
+  6c9a39c8 with the first-person movement above)
   The game no longer crashes just before the menu on the RG DS Plus.
   The menu text no longer goes through libdragon's printf code.
 
@@ -131,7 +156,12 @@ Somari Maker was played in DeSmuME here: the spin dash charged and
 launched, and the charge bar was on the screen.
 
 Bmac and Convenience Store 64 were booted in a headless ParaLLEl N64
-core: each showed its logo and then its menu or title screen.
+core: each showed its logo and then its menu or title screen. The new
+Bmac movement was checked in 77 engine checks and in frames of the same
+source run on this computer: walking with the view held still, the look
+turning the view, the tilt at its stop, and the gun with its flash. The
+emulator here cannot move the N64 analog stick, so walking on the console
+build was not seen; nothing was played on the handheld.
 
 Nothing in this folder was played on the handheld. The handheld is the
 only place the stock core's ARM64 recompiler runs, so that test is yours.
@@ -150,7 +180,7 @@ roms/NDS
   Tony Soprano Pro Skater - Glorified Crew.nds 565,628 ad4dda0d
 
 roms/N64
-  BMac Goes to War.z64                     2,101,248  033ec1fb
+  BMac Goes to War.z64                     2,101,248  6c9a39c8
   Convenience Store 64.z64                 4,198,400  e5c13d10
   Get Away Drivers.z64                     4,198,400  956322ee
   Hollow Chorus 64.z64                     4,198,400  f2841827

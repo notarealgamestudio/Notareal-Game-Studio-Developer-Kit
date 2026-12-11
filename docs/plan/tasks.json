@@ -2270,6 +2270,19 @@
       ],
       "done_when": "A vert ramp gives air long enough for a flip or a grab on ICW, both Tony builds lean in the air and play the trick in the legs, and an air trick does not turn the skater back towards the middle.",
       "notes": "ICW: try_grind took a held flag (held X = 0.5 m, and vy < -0.03 in the air), cope_catch refuses a held X above the top of the air, and the lip launch no longer catches. Probe: air 148-182, apex 3.03 over a 2.25 coping, grab at air_t 12 and kickflip at air_t 24 give combo 1 in the air, coping catch at vy -0.032 gives combo 2. Tony DS: flip_kind, folded/leaned air pose, legs play the trick over 18 frames, air_roll; the mid-air wall rules no longer reverse yaw/spin. Tony N64: wbx8/obox_t leaning torso and arms, calf+thigh knees that tuck, the deck roll that was thrown away now draws, yawvis follows yaw in the air, the ramp-under-lip rule keeps the heading. ROMs: ICW 2bb722e8, Tony DS ad4dda0d, Tony N64 861e9bc2 (compat_scan PASS). NOT TESTED on the handheld; the Tony vert case not seen in a run."
+    },
+    {
+      "id": "WP-7.86",
+      "phase": 7,
+      "title": "Bmac first person: Halo and Call of Duty movement, free look, bob, view recoil",
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "suggest": "freebuff",
+      "depends": ["WP-7.85"],
+      "done_when": "The camera is turned only by the look control, walking and strafing never turn it, the body faces the view, the look tilts and stops at a limit, and the walk has CoD speeds and a diagonal clamp.",
+      "updated": "2026-12-11",
+      "notes": "Owner: the first-person view was rough and the movement strange. Cause: the engine was still the third-person one - cam_ys eased itself behind the walk direction, p_yaw chased the walk, there was no look input at all, and strafe was on the kick buttons. Now: d-pad = look (yaw ramps 0.030 -> 0.062 rad a tick, like CoD's 0.2 s aim acceleration; pitch clamped +-1.15 rad), stick = walk in the view frame with P_SPEED 0.078 (4.7 units/s, CoD g_speed 4.8 m/s), strafe 0.85 and back 0.75, diagonals clamped to one walk speed, p_yaw = cam_ys so the fists and the gun point at the crosshair, camera bob 0.03/0.02 at a walk, gun sway on a turn, and a view kick of 0.011 rad a shot that settles. feature_test 77 checks pass with four new ones (view does not follow the walk, look turns and clamps, diagonal not faster, shot lifts and settles); the campaign bot still clears all four missions. Host frames seen: walk with yaw held, look left, look up at the clamp, gun view model with muzzle flash. ROM nr_bmac64.z64 2,101,248 B md5 6c9a39c8, booted in headless ParaLLEl to the title. NOT TESTED on the handheld."
     }
   ]
 }

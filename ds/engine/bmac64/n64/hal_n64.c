@@ -39,8 +39,11 @@ unsigned h_keys(void)
 {
     unsigned r = 0; joypad_poll(); pad_h = joypad_get_buttons_held(JOYPAD_PORT_1);
     { joypad_inputs_t in = joypad_get_inputs(JOYPAD_PORT_1); pad_sx = in.stick_x; pad_sy = in.stick_y; }
-    if (pad_h.d_up || pad_sy > 40) r |= K_UP; if (pad_h.d_down || pad_sy < -40) r |= K_DOWN;
-    if (pad_h.d_left || pad_sx < -40) r |= K_LEFT; if (pad_h.d_right || pad_sx > 40) r |= K_RIGHT;
+    /* the stick walks (K_UP/DOWN/LEFT/RIGHT) and the d-pad LOOKS, like the right stick of a modern shooter. The two are
+     * separate controls on purpose: the view must never be built from the walk. */
+    if (pad_sy > 40) r |= K_UP; if (pad_sy < -40) r |= K_DOWN;
+    if (pad_sx < -40) r |= K_LEFT; if (pad_sx > 40) r |= K_RIGHT;
+    if (pad_h.d_up) r |= K_LU; if (pad_h.d_down) r |= K_LD; if (pad_h.d_left) r |= K_LL; if (pad_h.d_right) r |= K_LR;
     if (pad_h.c_left) r |= K_SL; if (pad_h.c_right) r |= K_SR; if (pad_h.z) r |= K_FIRE; if (pad_h.a) r |= K_KICK; if (pad_h.b) r |= K_RELOAD;
     if (pad_h.r) r |= K_GREN; if (pad_h.l) r |= K_ABIL; if (pad_h.c_up) r |= K_WEAP; if (pad_h.c_down) r |= K_USE; if (pad_h.start) r |= K_START;
     return r;
@@ -48,7 +51,6 @@ unsigned h_keys(void)
 void h_stick(int *sx, int *sy)
 {
     int x = pad_sx, y = pad_sy; if (x > -9 && x < 9) x = 0; if (y > -9 && y < 9) y = 0;
-    if (pad_h.d_up || pad_h.d_down || pad_h.d_left || pad_h.d_right) { x = 0; y = 0; }      /* the d-pad overrides the stick with full digital values */
     *sx = x * 100 / 80; *sy = y * 100 / 80;
 }
 int h_steps(void)

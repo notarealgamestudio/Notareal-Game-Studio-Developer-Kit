@@ -1,3 +1,47 @@
+## 2026-12-11 - Freebuff - Bmac first person: Halo and Call of Duty movement and look
+
+Owner: "the movement is still very strange I want you to do some research on what Halo looks like and what call of duty
+looks like how the games function how the character's move and make it more like that because right now it's looking
+pretty rough".
+Files: `ds/engine/bmac64/source/bmac.c`, `bm_data.h`, `feature_test.c`, `host.c`, `n64/hal_n64.c`, the rebuilt
+`nr_bmac64.z64`, `downloads/ROMs_2026-12-11`, both download zips, `releases/NOTAREAL_ROMS.zip`, `docs/plan/tasks.json`
+(WP-7.86), `docs/TASKBOARD.md`, `shots/bmac_fp_*.png`, this log.
+
+What was wrong. The game had been switched to a first-person camera, but the movement under it was still the old
+third-person one: `cam_ys` eased itself behind the direction of the walk every tick, the body chased the walk too, there
+was no look input at all (the picture could only be turned by walking), and strafing sat on the kick buttons. Pushing
+the stick right therefore swung the camera right, and the view circled with the walk. That is the "strange movement".
+
+Research (sources in the guide): Halo CE/Halo 2 and CoD4/MW keep **look and move on separate controls**; the view yaw is
+built from the look input only. Halo CE at sensitivity 3 runs 114 -> 234 degrees a second with a ~1 s ramp; CoD ramps its
+look rate up over about 0.2 s; CoD4 `g_speed` is 190 units/s = 4.83 m/s, strafe 0.8 of it and backpedal 0.7, with the wish
+speed clamped so a diagonal is never faster; CoD camera bob is 0.007 standing and 0.02 sprinting; CoD viewkick lifts the
+view per shot and pulls it back.
+
+What changed.
+- Look on the d-pad (the right-hand control on this pad): yaw rate ramps 0.030 -> 0.062 rad a tick while held, pitch
+  0.020 -> 0.042, tilt clamped to +-1.15 rad. The camera no longer follows the walk in first person (the third-person
+  follow is kept only for the staged execution).
+- Walk on the stick, in the frame of the view: `P_SPEED` 0.062 -> 0.078 (4.7 units/s), strafe 0.85, back 0.75, and the
+  forward+lateral wish is clamped to one walk speed, so a diagonal is not faster.
+- The body faces the view (`p_yaw = cam_ys`), so the fists, the sword and the gun all point at the crosshair; the old
+  body-turn and aim-snap body rotation are gone from the walk.
+- Feel: a small camera bob at a walk (0.03 up, 0.02 across), weapon sway as the gun lags a turn, and a view kick per
+  shot (0.011 rad, capped at 0.055, settling at 0.004 a tick).
+- `hal_n64.c`: d-pad = look, stick = walk (the d-pad used to be a second walk). Controls screen updated.
+
+Evidence. `feature_test.c` 77 checks, 0 failed, with four new ones: the view does not turn when he walks or strafes,
+the look turns the view and the tilt stops at both limits, a diagonal is not faster than straight ahead plus backpedal is
+slower, and a shot lifts the view and it settles. `ds/tests/test_bmac_n64.js` 4 pass: the harness compiles, the checks
+pass, the bot still clears the whole campaign on Normal, the cartridge carries the current engine. Host frames looked at:
+`shots/bmac_fp_walk.png` (walking, compass still N), `shots/bmac_fp_look_left.png` (view turned), `shots/bmac_fp_look_up.png`
+(tilt at the clamp, sky), `shots/bmac_fp_gun.png` (MA5B view model and muzzle flash). ROM `nr_bmac64.z64` 2,101,248 B md5
+`6c9a39c8`, booted in the headless ParaLLEl N64 core to the title screen.
+
+Not verified: nothing was played on the RG DS Plus, so the d-pad-as-look feel, the new walk speed and the look speed are
+unconfirmed on the handheld. The emulator harness cannot drive the N64 analog stick, so walking in the console build was
+not seen; walking, looking and the recoil were seen in the PC host frames of the same source.
+
 ## 2026-12-11 - Freebuff - air on the vert ramps, and legs that move in a trick
 
 Owner: "on jabroni hawk on icw ... it still wants to bounce you towards the center of the level and it doesn't let you do

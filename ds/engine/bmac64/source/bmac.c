@@ -130,6 +130,12 @@ void h_shot(int big);
 #define K_WEAP 2048
 #define K_USE 4096
 #define K_START 8192
+/* the look control (the d-pad on the N64 pad, the right stick on a modern one): it turns the head, and it is the only
+ * thing that turns the view. K_LEFT/K_RIGHT/K_UP/K_DOWN are the WALK, from the left stick. */
+#define K_LU 16384
+#define K_LD 32768
+#define K_LL 65536
+#define K_LR 131072
 
 /* ---- world ---- */
 #define MAXN 40
@@ -327,6 +333,9 @@ static int p_slide, p_dodge, p_inv, p_slam, p_shpop, p_plas, p_off, p_firecd2, p
 static float cam_ys;
 static float p_vx, p_vz, p_wyaw, p_move;
 static int p_aimt;
+/* first person camera state: the head tilt from the look control, how far the look rate has ramped up, the weapon sway
+ * (the gun lags a turn) and the rising kick a shot puts on the view */
+static float cam_ps, cam_lookacc, p_sway, p_vkick;
 static const char *g_pop = ""; static int g_popT, g_popcol;
 static void pop(const char *s, int col) { g_pop = s; g_popT = 70; g_popcol = col; }
 /* a checkpoint is the whole fight as it stood when Bmac entered a new area: retry resumes from it */
@@ -636,6 +645,8 @@ static void player_fire(void)
     p_kick += w->dmg > 4 ? 0.25f : 0.07f; p_recoil = RECOIL_TICKS;
     float mx = p_x + f_sin(p_yaw) * 0.7f, mz = p_z + f_cos(p_yaw) * 0.7f;
     add_casing(mx, 1.28f, mz, p_yaw);
+    /* the view kicks up and settles back (CoD viewkick); the shot still leaves along the crosshair */
+    p_vkick = f_min(RECOIL_VIEW_MAX, p_vkick + RECOIL_VIEW * (w->dmg > 4.0f ? 1.5f : 1.0f));
     /* muzzle smoke and unburnt powder: the little grey puffs that make a shot read in the air */
     for (int i = 0; i < 3; i++) add_pt(mx + (fx_rnd() - 0.5f) * 0.14f, 1.42f, mz + (fx_rnd() - 0.5f) * 0.14f, (fx_rnd() - 0.5f) * 0.02f, 0.012f + fx_rnd() * 0.014f, (fx_rnd() - 0.5f) * 0.02f, 12 + fx_rndi(8), 19, 18, 16, 0.03f + fx_rnd() * 0.025f);
     if (w->heat) { p_heat += w->heat; if (p_heat >= HEAT_MAX) { p_heat = HEAT_MAX; p_over = OVERHEAT_TICKS; say("PLASMA VENTING!", 1); } }
@@ -837,13 +848,22 @@ static int aim_enemy(float cone, float range)
 static void player_update(unsigned kd, unsigned kh, int sx, int sy)
 {
     const WeaponDef *w = &WEAPONS[p_wep];
-    /* ---- the stick says which way to walk, measured from the camera, instead of "forward and turn". Left and
-     * right on the stick sidestep, and Bmac turns to face the way he goes, so steering no longer fights the
-     * picture. It is the same feel as the studio's other third-person games. ---- */
+    /* ---- LOOK (the right hand): the view turns and tilts. It is the only thing that turns the view. The rate ramps
+     * up while the control is held (CoD aim acceleration), so a tap is a careful aim and a hold is a fast turn; the
+     * tilt stops at PITCH_MAX so the picture can never roll over. ---- */
+    float lt = (kh & K_LR ? 1.0f : 0) - (kh & K_LL ? 1.0f : 0), lv = (kh & K_LU ? 1.0f : 0) - (kh & K_LD ? 1.0f : 0);
+    if (lt || lv) cam_lookacc = f_min(1.0f, cam_lookacc + LOOK_ACCEL); else cam_lookacc = 0.0f;
+    float yawrate = lt * (LOOK_YAW_MIN + (LOOK_YAW_MAX - LOOK_YAW_MIN) * cam_lookacc);
+    cam_ys = f_wrap(cam_ys + yawrate);
+    if (lv) cam_ps += lv * (LOOK_PITCH_MIN + (LOOK_PITCH_MAX - LOOK_PITCH_MIN) * cam_lookacc);
+    cam_ps = f_clamp(cam_ps, -PITCH_MAX, PITCH_MAX);
+    p_sway += (yawrate * 9.0f - p_sway) * 0.18f;      /* the gun lags the turn, then catches up */
+    /* ---- MOVE (the left hand): the stick walks in the frame of the view. Sideways and backwards are slower, and a
+     * diagonal is never faster than straight ahead. Walking never turns the view. ---- */
     float mx = (kh & K_RIGHT ? 1.0f : 0) - (kh & K_LEFT ? 1.0f : 0);
     float my = (kh & K_UP ? 1.0f : 0) - (kh & K_DOWN ? 1.0f : 0);
     if (sx || sy) { mx = f_clamp(sx / 80.0f, -1, 1); my = f_clamp(sy / 80.0f, -1, 1); if (f_abs(mx) < 0.12f) mx = 0; if (f_abs(my) < 0.12f) my = 0; }
-    float side = (kh & K_SR ? 1.0f : 0) - (kh & K_SL ? 1.0f : 0);
+    float side = (kh & K_SR ? 1.0f : 0) - (kh & K_SL ? 1.0f : 0);   /* C-left/C-right held: the exo dodge, not a strafe */
     if (p_sprintcd > 0) p_sprintcd--; if (p_sprint > 0) { if (--p_sprint == 0) p_sprintcd = SPRINT_COOL; }
     /* ---- the exo rig: dodge, boost jump, slide, slam (Advanced Warfare movement), rage (Tekken 6), warning beeps (Halo) ---- */
     p_rage = (p_hp > 0 && p_hp * 100 <= RAGE_PCT * P_HP); p_fl = floor_h(p_x, p_z);
@@ -881,16 +901,21 @@ static void player_update(unsigned kd, unsigned kh, int sx, int sy)
     if (armed && (p_firecd > 0 || (kh & (K_USE | K_FIRE)))) p_aimt = 16; else if (p_aimt > 0) p_aimt--;
     float mlen = f_sqrt(mx * mx + my * my); if (mlen > 1.0f) { mx /= mlen; my /= mlen; mlen = 1.0f; }
     float cy = cam_ys, csf = f_sin(cy), ccf = f_cos(cy);
-    float wyaw = p_yaw, aim_yaw = cy;
+    float wyaw = p_yaw;
     if (mlen > 0.02f) wyaw = f_atan2(ccf * mx + csf * my, -csf * mx + ccf * my);   /* stick turned by the camera yaw */
-    int ai = armed ? aim_enemy(p_aimt > 0 ? AIM_CONE : AIM_CONE * 0.55f, w->range > 8.0f ? w->range : 8.0f) : -1;
-    if (ai >= 0) aim_yaw = f_atan2(en[ai].x - p_x, en[ai].z - p_z);
     p_wyaw = wyaw; p_move = mlen;
-    float tr = (p_mt > 0 ? 0.7f : 1.0f);
-    if (ai >= 0 || (armed && p_aimt > 0)) p_yaw += f_clamp(f_wrap(aim_yaw - p_yaw), -AIM_SNAP * tr, AIM_SNAP * tr);
-    else if (mlen > 0.02f) p_yaw += f_clamp(f_wrap(wyaw - p_yaw), -P_TURN_MAX * tr, P_TURN_MAX * tr);
+    /* The body faces the view, always. There is no free torso in a first-person game: the fists, the sword and the gun
+     * all point where the camera looks, so a punch or a shot lands on the crosshair. The body no longer chases the
+     * walk direction (that is what made him turn while strafing and what pulled the camera to the middle). */
+    p_yaw = cam_ys;
     float spd = P_SPEED * sm, fx = f_sin(p_yaw), fz = f_cos(p_yaw), ox = p_x, oz = p_z;
-    float vx = f_sin(wyaw) * mlen * spd + ccf * side * spd * 0.8f, vz = f_cos(wyaw) * mlen * spd - csf * side * spd * 0.8f;
+    /* forward and back along the view, sideways across it (CoD: strafe 0.8, back 0.7). The two are added, then the
+     * result is clamped to one walk speed, so a diagonal is never faster than walking straight ahead (CoD does the
+     * same with its wishspeed clamp; in Halo a diagonal is even a little slower). */
+    float fs = my >= 0.0f ? 1.0f : BACK_MUL, ss = STRAFE_MUL;
+    float wx2 = mx * ss, wz2 = my * fs, wl = f_sqrt(wx2 * wx2 + wz2 * wz2);
+    if (wl > 1.0f) { wx2 /= wl; wz2 /= wl; }
+    float vx = (fx * wz2 + ccf * wx2) * spd, vz = (fz * wz2 - csf * wx2) * spd;
     if (p_mt > 0) { float lg = MELEE[p_mk].lunge * (p_wep == W_SWORD ? 2.2f : 1.0f); vx += fx * lg; vz += fz * lg; }
     if (p_slide > 0)
     {
@@ -925,6 +950,7 @@ static void player_update(unsigned kd, unsigned kh, int sx, int sy)
     float mv = f_sqrt((p_x - ox) * (p_x - ox) + (p_z - oz) * (p_z - oz)); p_ph += mv * 5.0f; p_walk = mv > 0.005f ? f_min(1.0f, p_walk + 0.15f) : f_max(0, p_walk - 0.1f);
     if (p_firecd > 0) p_firecd--; if (p_flash > 0) p_flash--; if (p_hurt > 0) p_hurt--; if (p_kick > 0) p_kick = f_max(0, p_kick - 0.04f);
     if (p_recoil > 0) p_recoil--;                                        /* the gun settles back down */
+    if (p_vkick > 0) p_vkick = f_max(0.0f, p_vkick - RECOIL_VIEW_RECOVER);   /* the view settles after a shot */
     if (g_hitmark > 0) g_hitmark--; if (g_comboT > 0 && --g_comboT == 0) { g_combohits = 0; }
     if (p_shdelay > 0) { if (--p_shdelay == 0 && p_sh < P_SHIELD) h_blip(500, 1); }   /* the recharge starts with a tone, and ends with a higher one */
     else if (p_sh < P_SHIELD) { p_shf += SHIELD_RATE; while (p_shf >= 1.0f) { p_shf -= 1.0f; if (p_sh < P_SHIELD) p_sh++; } if (p_sh >= P_SHIELD) h_blip(900, 1); }
@@ -1795,17 +1821,20 @@ static void play_camera(int snap)
      * not swing the picture; while he is aiming it eases toward the man, a little. This yaw is also what the stick is
      * measured against, so it has to keep easing: snapping it onto p_yaw made "push right" mean "turn right again"
      * every frame and the player span on the spot (the campaign bot stalled at the first corner). */
-    if (snap) { cam_ys = p_yaw; p_vx = p_vz = 0.0f; }               /* a fresh start: no walk carried over */
-    else if (p_aimt > 0) cam_ys = f_wrap(cam_ys + f_wrap(p_yaw - cam_ys) * CAM_AIM);
-    else if (p_move > 0.05f) cam_ys = f_wrap(cam_ys + f_wrap(p_wyaw - cam_ys) * CAM_FOLLOW);
+    if (snap) { cam_ys = p_yaw; cam_ps = 0.0f; p_vx = p_vz = 0.0f; p_vkick = 0.0f; p_sway = 0.0f; }   /* a fresh start */
     if (fp_view && !p_dead)
     {
-        /* First person: the lens moves to his eyes. Only the position changes; the yaw keeps the follow easing above,
-         * because that is the frame the movement stick is measured in. cam_p keeps the small kick of a shot. */
-        cam_p = -p_kick * 0.02f;
-        cam_set(p_x, p_y + EYE_H, p_z, cam_ys, cam_p);
+        /* First person, the Halo and Call of Duty way: the lens sits at his eyes and holds the yaw and the tilt the
+         * look control gave it. Nothing here follows the walk, so he can strafe or back away and the aim stays on the
+         * man. The bob is small and stops when he stops; a shot lifts the view (cam_ps + p_vkick) and it settles. */
+        float bobk = p_walk * (p_sprint > 0 ? 1.8f : 1.0f), bobY = 0.0f, bobX = 0.0f;
+        if (p_y <= p_fl + 0.03f) { bobY = f_sin(p_ph * 2.0f) * CAM_BOB_Y * bobk * 0.75f; bobX = f_sin(p_ph) * CAM_BOB_X * bobk; }
+        cam_p = f_clamp(cam_ps + p_vkick, -PITCH_MAX, PITCH_MAX);
+        cam_set(p_x + f_cos(cam_ys) * bobX, p_y + EYE_H + bobY, p_z - f_sin(cam_ys) * bobX, cam_ys, cam_p);
         return;
     }
+    /* third person (only the staged execution uses it): the camera settles behind the way he walks */
+    if (p_move > 0.05f) cam_ys = f_wrap(cam_ys + f_wrap(p_wyaw - cam_ys) * CAM_FOLLOW);
     float fx = f_sin(cam_ys), fz = f_cos(cam_ys), rx = f_cos(cam_ys), rz = -f_sin(cam_ys);
     float tx = p_x - fx * CAM_DIST + rx * CAM_SIDE, tz = p_z - fz * CAM_DIST + rz * CAM_SIDE, dx = tx - p_x, dz = tz - p_z, d = f_sqrt(dx * dx + dz * dz);
     float w = ray_wall(p_x, p_z, dx / d, dz / d, d + 0.5f); if (w < d + 0.5f) { float k = f_clamp((w - 0.5f) / d, 0.1f, 1.0f); tx = p_x + dx * k; tz = p_z + dz * k; d *= k; }
@@ -1996,7 +2025,7 @@ static void draw_hands(void)
         float rl2 = (p_reload > 0 && WEAPONS[p_wep].reload > 0) ? f_sin(PI_F * (1.0f - (float)p_reload / WEAPONS[p_wep].reload)) : 0.0f;
         int gx = 206, gy = 162;                  /* clear of the ammo text on the bottom band */
         int rc = p_recoil * 3, rl = (int)(rl2 * 26.0f);
-        gx += rc / 2; gy += rc + rl;
+        gx += rc / 2 + (int)(p_sway * 22.0f); gy += rc + rl;   /* the gun lags a turn: weapon sway */
         u16 metal = RGB15(9, 10, 13), lit = RGB15(18, 20, 25), dark = RGB15(5, 5, 7);
         /* one slim forearm comes up from the bottom right corner, behind the gun: the wide draw_hand sleeve
          * read as a bright band across the weapon */
@@ -2117,17 +2146,17 @@ enum { GS_TITLE, GS_PROLOGUE, GS_BRIEF, GS_PLAY, GS_PAUSE, GS_CLEAR, GS_OVER, GS
 static int gs, st_t, menu_sel, menu_tab, g_donewait, g_overwait, last_medal;
 static void goto_state(int s) { gs = s; st_t = 0; menu_sel = 0; menu_tab = 0; }
 static const char *CONTROLS[] = {
-    "STICK    WALK (WHERE YOU POINT IT)",
+    "STICK    WALK / STRAFE (NOT THE VIEW)",
+    "D-PAD    LOOK: TURN AND TILT THE VIEW",
     "Z        1 LEFT PUNCH / FIRE",
     "A        2 RIGHT PUNCH / RIFLE BUTT",
-    "C-LEFT   3 LEFT KICK / STRAFE",
-    "C-RIGHT  4 RIGHT KICK / STRAFE",
+    "C-LEFT   3 LEFT KICK",
+    "C-RIGHT  4 RIGHT KICK",
     "C-UP     f STEP IN / SWAP GUN",
     "C-DOWN   d CROUCH / GUARD OR SCOPE",
     "BACK     GUARD (FISTS OUT)",
     "B        RELOAD",
-    "R        GRENADE",
-    "L        SPRINT",
+    "R GRENADE   L SPRINT",
     "START    START MENU",
     "",
     "1+2 SUPLEX   b+1+3 PARRY",

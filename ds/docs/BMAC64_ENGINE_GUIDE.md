@@ -11,6 +11,38 @@ The 7 December 2026 showpiece pass gave the game its signature shot. Both engine
 
 That finish now has four situational versions, picked from how the man was put there: **AIR CATCH** (still off the floor from a launcher — Bmac catches him, holds him up, drives him into the ground), **GROUND FINISH** (already down from a knockdown or a heavy stagger — Bmac kneels over him), **WALL SLAM** (his back is to Bmac and a wall is right in front of him — a shove that puts him into it) and the silent **EXECUTION** in the open. Each has its own camera lens (steep and high over the ground, low and rising for the air catch, tight and level at the wall), its own Bmac pose (uppercut catch, knee/stomp, shove), its own caption and its own bonus: N64 `EXEC_SCORE_AIR 700` / `EXEC_SCORE_GROUND 500` / `EXEC_SCORE_WALL 550` / `EXEC_SCORE 400`, switchable with `EXEC_ALLOW_*` and detected with `EXEC_WALL_DIST 2.2` (one cell); studio `cfg.execScoreAir 400` / `execScoreGround 300` / `execScoreWall 350` / `execScore 250` with `cfg.execAir`/`execGround`/`execWall` switches. Switching one off falls back to the silent drop instead of refusing the finish. At the blow the picture takes a short **slow-motion beat**: the frame holds on the impact (N64 `EXEC_SLOW 18` ticks, studio `cfg.execSlow 16` frames, editable in the Arcade tab) while the sparks crawl at a third speed, then the shot resumes. Each setup also fires its own **impact sound**: N64 builds it from the two square voices and the noise voice (a low thud plus rubble for the wall, a knee/stomp for the ground, a 150 Hz drop into a 45 Hz slam for the air catch, a sharp 1 kHz snap for the silent drop); the studio build synthesises the four hits with WebAudio (a filtered noise burst plus a sliding square tone per setup), so no sample files ship and node/tests stay silent. The studio engine marks a knockdown with `e.down` (set by `knockdown` moves and on landing from a launch), so the ground finish needs a man who is actually on the floor. In the N64 host harness, `BM_FINISH=air|ground|wall|stand` stages one enemy in that state and presses 1+2, which is how the four cameras were checked.
 
+## 0.1 First person: the Halo and Call of Duty movement model (11 December 2026)
+
+The view is first person (the lens at Bmac's eyes, his own body not drawn) and the movement under it follows the two
+console shooters the owner asked for. The rule both games keep, and the one this engine used to break, is: **look and
+move are separate controls, and the view never turns by itself.**
+
+| Control | What it does |
+| --- | --- |
+| Stick | Walk in the frame of the view: forward, back, strafe. Never turns the view. |
+| D-pad | Look. Left/right yaw, up/down tilt (the right stick of a modern pad). |
+| C buttons | The four limbs, step in, duck, weapon swap (unchanged). |
+
+Numbers, all in `bm_data.h`: yaw ramps `LOOK_YAW_MIN` 0.030 -> `LOOK_YAW_MAX` 0.062 rad a tick while the control is held
+(Halo CE at sensitivity 3 is 114 -> 234 deg/s; CoD ramps over about 0.2 s, which is what `LOOK_ACCEL` does), pitch
+0.020 -> 0.042, and the tilt stops at `PITCH_MAX` 1.15 rad. `P_SPEED` is 0.078 units a tick = 4.7 units a second (CoD4
+`g_speed` 190 units/s = 4.83 m/s), `STRAFE_MUL` 0.85 and `BACK_MUL` 0.75, and forward + lateral is clamped to one walk
+speed so a diagonal is never faster (`P_ACCEL` gives the soft start; `p_vx/p_vz` ease in and out).
+
+The body faces the view (`p_yaw = cam_ys`) because there is no free torso in first person: fists, the energy sword and
+the gun all point at the crosshair. `cam_ys` is still the frame the stick is measured in, so "push right" always means
+"walk right across the picture", whatever the aim.
+
+Feel, from the same two games: a small camera bob at a walk (`CAM_BOB_Y` 0.03, `CAM_BOB_X` 0.02, scaled by `p_walk` and
+1.8x while sprinting, stopped when he stands), weapon sway as the gun lags a turn (`p_sway`, drawn in `draw_hands`), and a
+view kick per shot that climbs and settles (`RECOIL_VIEW` 0.011 rad, cap `RECOIL_VIEW_MAX` 0.055, recovery
+`RECOIL_VIEW_RECOVER` 0.004 a tick). The shot still leaves along the crosshair (Halo's rule); the kick is the picture.
+
+The features are covered by `source/feature_test.c`: the view does not turn while he walks or strafes, the look turns it
+and the tilt stops at both limits, a diagonal is not faster than straight ahead, backpedal is slower, and a shot lifts
+the view and settles. `source/host.c` takes `LU/LD/LL/LR` in `BM_KEYS` for the look, and prints `yaw`/`tilt` in its state
+line.
+
 ## 1. What is in the repo
 
 | Path | Purpose |

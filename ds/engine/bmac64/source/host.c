@@ -34,11 +34,11 @@ static unsigned bot(void)
     if (!have) { tx = exit_x; tz = exit_z; }
     float wx = tx, wz = tz; int vis = engaged && los(p_x, p_z, ex, ez); if (!vis) path_dir(tx, tz, &wx, &wz);
     if (vis) { wx = ex; wz = ez; }
-    /* the stick now points in camera space, so the bot aims the stick at the waypoint measured from the camera and the
-     * body turns onto it: the same keys a hand uses on the new pad */
-    float dx = wx - p_x, dz = wz - p_z, want = f_atan2(dx, dz), rel = f_wrap(want - cam_ys), diff = f_wrap(want - p_yaw);
-    if (rel > 0.10f) k |= K_RIGHT; else if (rel < -0.10f) k |= K_LEFT;
-    int facing = f_abs(diff) < 0.35f;
+    /* the camera is the aim, so the bot turns the LOOK control onto the waypoint and then walks forward: the same two
+     * hands a person uses on the pad (left stick walks, d-pad looks). It never strafes to a waypoint. */
+    float dx = wx - p_x, dz = wz - p_z, want = f_atan2(dx, dz), rel = f_wrap(want - cam_ys);
+    if (rel > 0.06f) k |= K_LR; else if (rel < -0.06f) k |= K_LL;
+    int facing = f_abs(rel) < 0.35f;
     if (engaged && vis)
     {
         if (melee_wep) { if (ed > 2.2f) { if (facing || f_abs(rel) < 1.2f) k |= K_UP; }
@@ -65,17 +65,19 @@ unsigned h_keys(void)
 void h_present(const pix_t *buf)
 {
     for (int i = 0; i < nshots; i++) if (shots[i] == frame) { char n[64]; sprintf(n, "/tmp/bm_%d.ppm", frame); FILE *f = fopen(n, "wb"); fprintf(f, "P6 320 240 255\n"); for (int p = 0; p < SW * SH; p++) { u16 c = buf[p]; fputc((c & 31) << 3, f); fputc(((c >> 5) & 31) << 3, f); fputc(((c >> 10) & 31) << 3, f); } fclose(f); }
-    if (frame % 600 == 0 || (frame % 60 == 0 && getenv("BM_V"))) fprintf(stderr, "f%d gs %d m%d hp %d sh %d wep %d mag %d/%d kills %d alive %d intel %d done %d ticks %d exec %d/%d pos %.1f,%.1f polys %d\n", frame, gs, mi_cur, p_hp, p_sh, p_wep, p_mag[p_wep], p_res[p_wep], p_kills, count_alive(), p_intel, g_done, g_ticks, p_exec, p_execT, p_x, p_z, poly_count);
+    if (frame % 600 == 0 || (frame % 60 == 0 && getenv("BM_V"))) fprintf(stderr, "f%d gs %d m%d hp %d sh %d wep %d mag %d/%d kills %d alive %d intel %d done %d ticks %d exec %d/%d pos %.1f,%.1f yaw %.2f tilt %.2f polys %d\n", frame, gs, mi_cur, p_hp, p_sh, p_wep, p_mag[p_wep], p_res[p_wep], p_kills, count_alive(), p_intel, g_done, g_ticks, p_exec, p_execT, p_x, p_z, cam_ys, cam_ps, poly_count);
     if (getenv("BM_DUMP") && (gs == GS_ENDING || frame == total - 1)) { for (int i = 0; i < nen; i++) if (en[i].st != ES_DEAD) { int ci = (int)(en[i].x / CELL), cj = (int)(en[i].z / CELL); fprintf(stderr, "  en %d type %d st %d hp %.1f pos %.1f,%.1f cell %d,%d dmap %d pkts %d\n", i, en[i].type, en[i].st, en[i].hp, en[i].x, en[i].z, ci, cj, dmap[cj][ci], npk); } }
     if (gs == GS_ENDING || (getenv("BM_STOPCLEAR") && gs == GS_CLEAR)) { fprintf(stderr, "END state %d at frame %d mission %d kills %d score %d ticks %d\n", gs, frame, mi_cur, p_kills, p_score, g_ticks); exit(0); }
     if (gs == GS_OVER && getenv("BM_STOPOVER")) { fprintf(stderr, "FAILED mission %d at frame %d kills %d alive %d\n", mi_cur, frame, p_kills, count_alive()); exit(2); }
     if (++frame >= total) exit(0);
 }
-static unsigned keyname(const char *t) { static const char *nm[] = { "UP", "DOWN", "LEFT", "RIGHT", "SL", "SR", "FIRE", "KICK", "RELOAD", "GREN", "ABIL", "WEAP", "USE", "START" }; for (int i = 0; i < 14; i++) if (!strcmp(t, nm[i])) return 1u << i; return 0; }
+/* UP/DOWN/LEFT/RIGHT are the WALK (left stick); LU/LD/LL/LR are the LOOK (the d-pad) */
+static unsigned keyname(const char *t) { static const char *nm[] = { "UP", "DOWN", "LEFT", "RIGHT", "SL", "SR", "FIRE", "KICK", "RELOAD", "GREN", "ABIL", "WEAP", "USE", "START", "LU", "LD", "LL", "LR" }; for (int i = 0; i < 18; i++) if (!strcmp(t, nm[i])) return 1u << i; return 0; }
 int main(int argc, char **argv)
 {
     total = argc > 1 ? atoi(argv[1]) : 600; for (int i = 2; i < argc; i++) shots[nshots++] = atoi(argv[i]);
     const char *e = getenv("BM_KEYS"); if (e) { char buf[512]; strncpy(buf, e, 511); buf[511] = 0; char *sv1; for (char *s = strtok_r(buf, ";", &sv1); s; s = strtok_r(0, ";", &sv1)) { int a, b; char names[128]; if (sscanf(s, "%d-%d:%s", &a, &b, names) < 3) continue; unsigned m = 0; char *sv2; for (char *t = strtok_r(names, "+", &sv2); t; t = strtok_r(0, "+", &sv2)) m |= keyname(t); ka[nk] = a; kb[nk] = b; km[nk++] = m; } }
+    if (getenv("BM_V") && nk) fprintf(stderr, "keys: %d hold(s), first frames %d-%d mask %x\n", nk, ka[0], kb[0], km[0]);
     g_god = getenv("BM_GOD") != 0; bot_on = getenv("BM_BOT") != 0;
     if (getenv("BM_DIFF")) g_diff = atoi(getenv("BM_DIFF")) % D_COUNT;
     if (getenv("BM_SURV")) { g_surv = 1; mi_cur = SURV_MISSION; rng_s = 777u; begin_mission(); }

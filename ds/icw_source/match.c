@@ -168,6 +168,7 @@ typedef struct {
     float base;        // vertical offset (negative = on the arena floor)
     int run, combo, fin_ready, rake, fin, facedown, wantpin;
     int cn, mv, fdmg, chit;   // strike-chain step, grapple direction, move damage override, chain hits landed
+    int pairmv;               // the two-man move in progress: 0 slam, 1 DDT, 2 neckbreaker, 3 belly suplex, 4 chokeslam
     int sell;                 // which way the last blow was taken: 0 a shot to the head, 1 to the body, 2 a heavy hit
     int sub, esc;             // submission hold (0 arm bar, 1 leg lock, 2 sleeper) and the escape meter
     int wep, wep_hits, wep_slot, bleed;   // No DQ weapon: 1 chair, 2 stick; how many blows it has taken; blood
@@ -221,6 +222,218 @@ static void keys(Pose *out, int t, int n, const int *fr, const Pose *const *ps)
     for (int i = 0; i < n - 1; i++)
         if (t <= fr[i + 1]) { pose_lerp(out, ps[i], ps[i + 1], (t - fr[i]) / (float)(fr[i + 1] - fr[i])); return; }
     *out = *ps[n - 1];
+}
+
+// ---------------------------------------------------------------- paired moves: one move, two bodies
+/* A move is drawn from a frame anchored on the attacker. Both men get a pose built for that moment and the man taking
+ * the move is placed where the move puts him, so a slam has a body coming off the mat, a chokehold has a hand on a
+ * throat, and the man in the hold is bent the way the hold bends him. */
+static float ss(float k) { if (k < 0) k = 0; if (k > 1) k = 1; return k * k * (3 - 2 * k); }
+
+static void place_def(W *a, W *d, float dist, float side, float yaw_off)
+{
+    float r = a->yaw / 57.2958f, fx = sinf(r), fz = cosf(r), rx = cosf(r), rz = -sinf(r);
+    d->x = a->x + fx * dist + rx * side;
+    d->z = a->z + fz * dist + rz * side;
+    d->yaw = wrap180(a->yaw + yaw_off);
+}
+
+// The attacker's pose, the victim's pose, and where the victim stands, for every two-man move.
+static void pair_frame(W *att, W *def)
+{
+    int mv = att->pairmv, t = att->t;
+    Pose pa = P_KNEEL, pd = P_LYING;
+    float dist = 0.55f, side = 0;
+    if (mv == 0) {                                       // body slam: lift him across the chest and drop him
+        if (t < 26) {                                    // collar and elbow, hands on each other
+            pa = mk(); pa.torso = 6; pa.py = -0.06f;
+            pa.sh[0] = 62; pa.sh[1] = 58; pa.roll[0] = 22; pa.roll[1] = 26; pa.el[0] = 88; pa.el[1] = 92;
+            pa.hip[0] = 16; pa.kn[0] = 22; pa.hip[1] = -4; pa.kn[1] = 16;
+            pd = pa; pd.torso = 10; pd.sh[0] = 58; pd.sh[1] = 62; pd.head = 6;
+            dist = 0.50f;
+        } else if (t < 62) {                             // hook the leg and stand up: he comes off his feet
+            float k = ss((t - 26) / 36.0f);
+            pa = mk(); pa.torso = 6 - 16 * k; pa.py = -0.10f + 0.06f * k;
+            pa.sh[0] = 70 + 70 * k; pa.sh[1] = 68 + 72 * k; pa.el[0] = 90 - 40 * k; pa.el[1] = 92 - 42 * k;
+            pa.roll[0] = 20; pa.roll[1] = 20; pa.hip[0] = 26 - 10 * k; pa.kn[0] = 34 - 14 * k;
+            pd = mk(); pd.body = -90 * k; pd.py = -0.04f + 0.70f * k;
+            pd.sh[0] = 118; pd.sh[1] = 112; pd.el[0] = 42; pd.el[1] = 48; pd.roll[0] = 30; pd.roll[1] = 26;
+            pd.hip[0] = 18; pd.hip[1] = 26; pd.kn[0] = 46; pd.kn[1] = 38; pd.head = -18;
+            dist = 0.50f - 0.22f * k;
+        } else if (t < 80) {                             // and down across the mat
+            float k = ss((t - 62) / 18.0f);
+            pa = mk(); pa.torso = -10 + 44 * k; pa.py = -0.04f - 0.10f * k;
+            pa.sh[0] = 140 - 40 * k; pa.sh[1] = 140 - 40 * k; pa.el[0] = 50; pa.el[1] = 50;
+            pa.hip[0] = 16; pa.kn[0] = 20; pa.hip[1] = 6; pa.kn[1] = 16;
+            pd = mk(); pd.body = -90; pd.py = 0.66f - 1.58f * k; pd.pz = 0.06f;
+            pd.sh[0] = 118; pd.sh[1] = 112; pd.el[0] = 42; pd.el[1] = 48; pd.roll[0] = 30; pd.roll[1] = 26;
+            pd.hip[0] = 18; pd.hip[1] = 26; pd.kn[0] = 46; pd.kn[1] = 38; pd.head = -18;
+            dist = 0.28f + 0.92f * k;
+        } else {                                         // the slam is in: he kneels, the man stays down
+            pa = mk(); pa.py = -0.44f; pa.torso = 44; pa.head = 16;
+            pa.sh[0] = 60; pa.sh[1] = 64; pa.el[0] = 40; pa.el[1] = 44; pa.roll[0] = 20; pa.roll[1] = 18;
+            pa.hip[0] = 92; pa.hip[1] = 6; pa.kn[0] = 92; pa.kn[1] = 70;
+            pd = P_LYING; pd.head = 12;
+            dist = 1.20f;
+        }
+    } else if (mv == 1) {                                // snap DDT: head under the arm, dropped on his head
+        if (t < 20) {
+            pa = mk(); pa.torso = 22; pa.head = 6; pa.py = -0.04f;
+            pa.sh[1] = 108; pa.roll[1] = 34; pa.el[1] = 58;          // right arm around the head
+            pa.sh[0] = 54; pa.roll[0] = 24; pa.el[0] = 96;
+            pa.hip[0] = 14; pa.kn[0] = 20; pa.hip[1] = -4; pa.kn[1] = 12;
+            pd = mk(); pd.torso = 54; pd.head = 24; pd.py = -0.28f;
+            pd.sh[0] = 34; pd.sh[1] = 30; pd.el[0] = 66; pd.el[1] = 70; pd.roll[0] = 28; pd.roll[1] = 24;
+            pd.hip[0] = 26; pd.kn[0] = 40; pd.hip[1] = 18; pd.kn[1] = 34;
+            dist = 0.46f;
+        } else if (t < 46) {                             // he sits down and drives the head into the canvas
+            float k = ss((t - 20) / 26.0f), e = k * k;
+            pa = mk(); pa.body = -96 * e; pa.py = -0.04f - 0.86f * e; pa.torso = 22 * (1 - k);
+            pa.sh[1] = 106 - 20 * k; pa.roll[1] = 34; pa.el[1] = 56;
+            pa.sh[0] = 54; pa.roll[0] = 24; pa.el[0] = 96; pa.hip[0] = 14; pa.kn[0] = 20;
+            pa.head = 10 + 30 * k;
+            pd = mk(); pd.body = 96 * e; pd.py = -0.28f - 0.62f * e; pd.torso = 54 * (1 - k);
+            pd.head = 24 + 10 * k;
+            pd.sh[0] = 44; pd.sh[1] = 40; pd.el[0] = 30; pd.el[1] = 26; pd.roll[0] = 40; pd.roll[1] = 44;
+            pd.hip[0] = 20; pd.kn[0] = 36; pd.hip[1] = 14; pd.kn[1] = 30;
+            dist = 0.46f + 0.30f * k;
+        } else {
+            pa = P_LYING; pa.head = 6;
+            pd = P_LYINGFD; pd.head = -8;
+            dist = 0.74f;
+        }
+    } else if (mv == 2 || mv == 5) {                     // neckbreaker: dropped across the shoulder
+        if (t < 20) {
+            pa = mk(); pa.torso = 26; pa.head = 4; pa.py = -0.04f;
+            pa.sh[1] = 112; pa.roll[1] = 30; pa.el[1] = 62;
+            pa.sh[0] = 64; pa.roll[0] = 18; pa.el[0] = 88;
+            pa.hip[0] = 18; pa.kn[0] = 24; pa.hip[1] = -4; pa.kn[1] = 14;
+            pd = mk(); pd.torso = 44; pd.head = 18; pd.py = -0.24f;
+            pd.sh[0] = 46; pd.sh[1] = 40; pd.el[0] = 74; pd.el[1] = 70; pd.roll[0] = 26; pd.roll[1] = 30;
+            pd.hip[0] = 22; pd.kn[0] = 34; pd.hip[1] = 12; pd.kn[1] = 28;
+            dist = 0.48f;
+        } else if (t < 46) {
+            float k = ss((t - 20) / 26.0f), e = k * k;
+            pa = mk(); pa.body = -92 * e; pa.py = -0.04f - 0.86f * e; pa.torso = 26 * (1 - k);
+            pa.sh[1] = 112; pa.roll[1] = 30; pa.el[1] = 62; pa.sh[0] = 64; pa.el[0] = 88; pa.roll[0] = 18;
+            pd = mk(); pd.body = -86 * e; pd.py = -0.24f - 0.66f * e; pd.torso = 44 * (1 - k);
+            pd.head = 18 - 44 * k; pd.sh[0] = 52; pd.sh[1] = 48; pd.el[0] = 40; pd.el[1] = 44;
+            pd.roll[0] = 44; pd.roll[1] = 40; pd.hip[0] = 18; pd.kn[0] = 30;
+            dist = 0.48f - 0.20f * k;
+        } else {
+            pa = P_LYING;
+            pd = P_LYING;
+            dist = 0.30f;
+        }
+    } else if (mv == 4) {                                // chokeslam: hand on the throat, up, and flat
+        if (t < 26) {
+            pa = mk(); pa.torso = 8; pa.py = -0.04f;
+            pa.sh[1] = 84; pa.roll[1] = 34; pa.el[1] = 18; pa.head = -6;
+            pa.sh[0] = 40; pa.roll[0] = 22; pa.el[0] = 90;
+            pa.hip[0] = 12; pa.kn[0] = 18;
+            pd = mk(); pd.torso = -10; pd.head = -18; pd.py = -0.04f;
+            pd.sh[0] = 92; pd.sh[1] = 88; pd.el[0] = 104; pd.el[1] = 110; pd.roll[0] = 22; pd.roll[1] = 18;
+            pd.hip[0] = 10; pd.kn[0] = 18; pd.hip[1] = -6; pd.kn[1] = 14;
+            dist = 0.52f;
+        } else if (t < 70) {                             // off his feet, hands on the wrist, legs kicking
+            float k = ss((t - 26) / 44.0f), kick = sinf(t * 0.45f);
+            pa = mk(); pa.torso = 8; pa.py = -0.04f + 0.04f * k;
+            pa.sh[1] = 88; pa.roll[1] = 32; pa.el[1] = 10;
+            pa.sh[0] = 44; pa.roll[0] = 20; pa.el[0] = 88; pa.head = -8;
+            pd = mk(); pd.body = -8 * k; pd.py = -0.04f + 0.90f * k; pd.head = -20;
+            pd.sh[0] = 88 + kick * 10; pd.sh[1] = 84 - kick * 10; pd.el[0] = 108; pd.el[1] = 112;
+            pd.roll[0] = 20; pd.roll[1] = 16;
+            pd.hip[0] = 24 + kick * 16; pd.hip[1] = 18 - kick * 16;
+            pd.kn[0] = 54 + kick * 14; pd.kn[1] = 46 - kick * 14;
+            dist = 0.52f + 0.06f * k;
+        } else if (t < 88) {                             // and driven flat into the mat
+            float k = ss((t - 70) / 18.0f), e = k * k;
+            pa = mk(); pa.torso = 8 + 26 * k; pa.py = -0.04f;
+            pa.sh[1] = 88 - 40 * k; pa.roll[1] = 32; pa.el[1] = 10 + 20 * k;
+            pa.sh[0] = 44; pa.el[0] = 88; pa.roll[0] = 20;
+            pd = mk(); pd.body = -8 - 82 * e; pd.py = 0.86f - 1.76f * e; pd.head = -20;
+            pd.sh[0] = 118; pd.sh[1] = 112; pd.el[0] = 36; pd.el[1] = 40; pd.roll[0] = 30; pd.roll[1] = 26;
+            pd.hip[0] = 18; pd.hip[1] = 24; pd.kn[0] = 44; pd.kn[1] = 38;
+            dist = 0.58f + 0.55f * k;
+        } else {
+            pa = mk(); pa.py = -0.44f; pa.torso = 40; pa.head = 14;
+            pa.sh[0] = 56; pa.sh[1] = 60; pa.el[0] = 44; pa.el[1] = 46;
+            pa.hip[0] = 92; pa.hip[1] = 6; pa.kn[0] = 92; pa.kn[1] = 70;
+            pd = P_LYING; pd.head = 10;
+            dist = 1.13f;
+        }
+    } else {                                             // belly-to-belly suplex: turned over in the air
+        if (t < 30) {                                    // waist lock, chest to back
+            pa = mk(); pa.torso = 16; pa.py = -0.06f;
+            pa.sh[0] = 96; pa.sh[1] = 92; pa.roll[0] = 8; pa.roll[1] = 8; pa.el[0] = 62; pa.el[1] = 58;
+            pa.hip[0] = 24; pa.kn[0] = 30; pa.hip[1] = 6; pa.kn[1] = 20;
+            pd = mk(); pd.torso = 12; pd.py = -0.06f;
+            pd.sh[0] = 88; pd.sh[1] = 92; pd.el[0] = 70; pd.el[1] = 66; pd.roll[0] = 10; pd.roll[1] = 10;
+            pd.hip[0] = 20; pd.kn[0] = 26; pd.hip[1] = 4; pd.kn[1] = 18;
+            dist = 0.44f;
+        } else if (t < 58) {                             // lifted off his feet and turned over
+            float k = ss((t - 30) / 28.0f);
+            pa = mk(); pa.torso = 16 - 26 * k; pa.py = -0.06f + 0.02f * k;
+            pa.sh[0] = 96; pa.sh[1] = 92; pa.el[0] = 58; pa.el[1] = 54; pa.roll[0] = 8; pa.roll[1] = 8;
+            pa.hip[0] = 24 - 8 * k; pa.kn[0] = 30 - 8 * k; pa.hip[1] = 6; pa.kn[1] = 20;
+            pd = mk(); pd.body = 20 + 130 * k; pd.py = -0.06f + 0.98f * k;
+            pd.sh[0] = 118; pd.sh[1] = 114; pd.el[0] = 40; pd.el[1] = 44; pd.roll[0] = 30; pd.roll[1] = 26;
+            pd.hip[0] = 16; pd.hip[1] = 22; pd.kn[0] = 42; pd.kn[1] = 36;
+            dist = 0.44f - 0.28f * k;
+        } else if (t < 86) {                             // over the top and onto his back
+            float k = ss((t - 58) / 28.0f), e = k * k;
+            pa = mk(); pa.torso = -10; pa.py = -0.04f;
+            pa.sh[0] = 96; pa.sh[1] = 92; pa.el[0] = 58; pa.el[1] = 54;
+            pa.hip[0] = 16; pa.kn[0] = 22;
+            pd = mk(); pd.body = 150 + 120 * e; pd.py = 0.92f - 1.84f * e;
+            pd.sh[0] = 118; pd.sh[1] = 114; pd.el[0] = 40; pd.el[1] = 44; pd.roll[0] = 30; pd.roll[1] = 26;
+            pd.hip[0] = 16; pd.hip[1] = 22; pd.kn[0] = 42; pd.kn[1] = 36;
+            dist = 0.16f + 1.09f * k;
+        } else {
+            pa = P_STANCE;
+            pd = P_LYING;
+            dist = 1.25f;
+        }
+    }
+    att->pose = pa;
+    def->pose = pd;
+    place_def(att, def, dist, side, 180);
+}
+
+// The three submission holds: the man in the hold is put where the hold puts him, and both bodies sell it.
+static void hold_frame(W *a, W *d)
+{
+    float br = sinf(frame * 0.25f);
+    Pose pa, pd;
+    if (a->sub == 2) {                                   // sleeper hold: behind him, forearm under the chin
+        pa = mk(); pa.py = -0.04f; pa.torso = 16; pa.head = 8;
+        pa.sh[0] = 104; pa.roll[0] = 26; pa.el[0] = 52;          // left hand on the back of his head
+        pa.sh[1] = 88 + br * 2; pa.roll[1] = 74; pa.el[1] = 4;    // right forearm across the throat
+        pa.hip[0] = 12; pa.kn[0] = 16; pa.hip[1] = -6; pa.kn[1] = 10;
+        pd = mk(); pd.py = -0.50f; pd.torso = 12; pd.head = -26; pd.body = -6;
+        pd.sh[0] = 86 + br * 10; pd.sh[1] = 82 - br * 8;          // clawing at the arm
+        pd.el[0] = 96; pd.el[1] = 104; pd.roll[0] = 18; pd.roll[1] = 22;
+        pd.hip[0] = 96; pd.hip[1] = 88; pd.kn[0] = 118; pd.kn[1] = 112;
+        pd.hroll[0] = 8; pd.hroll[1] = 8;
+    } else if (a->sub == 0) {                            // arm bar: on his back, the arm pulled straight
+        pa = mk(); pa.py = -0.44f; pa.torso = 34; pa.head = 10;
+        pa.sh[0] = 84; pa.roll[0] = 30; pa.el[0] = 16;
+        pa.sh[1] = 92; pa.roll[1] = 24; pa.el[1] = 22;
+        pa.hip[0] = 92; pa.hip[1] = 10; pa.kn[0] = 92; pa.kn[1] = 70;
+        pd = mk(); pd.body = -90; pd.py = -0.92f; pd.head = 16; pd.pz = 0.10f;
+        pd.sh[1] = 16; pd.roll[1] = 88; pd.el[1] = 4;             // the held arm, out straight
+        pd.sh[0] = 30 + br * 6; pd.roll[0] = 46; pd.el[0] = 60;
+        pd.hip[0] = 12; pd.hip[1] = 22; pd.kn[0] = 16; pd.kn[1] = 30;
+    } else {                                             // leg lock: the knee barred over the thigh
+        pa = mk(); pa.py = -0.46f; pa.torso = 38; pa.head = 14;
+        pa.sh[0] = 66; pa.sh[1] = 74; pa.el[0] = 34; pa.el[1] = 30; pa.roll[0] = 22; pa.roll[1] = 20;
+        pa.hip[0] = 94; pa.hip[1] = 8; pa.kn[0] = 96; pa.kn[1] = 74;
+        pd = mk(); pd.body = -90; pd.py = -0.92f; pd.head = 22; pd.pz = 0.08f;
+        pd.hip[1] = 54 + br * 6; pd.kn[1] = 120; pd.hip[0] = 6; pd.kn[0] = 10;
+        pd.sh[0] = 34; pd.sh[1] = 30; pd.el[0] = 78; pd.el[1] = 82; pd.roll[0] = 24; pd.roll[1] = 20;
+    }
+    pose_lerp(&a->pose, &a->pose, &pa, 0.35f);
+    pose_lerp(&d->pose, &d->pose, &pd, 0.35f);
 }
 
 static void walk_pose(W *a)
@@ -498,8 +711,8 @@ static void move_hint(void)
     else if (o->state == S_DOWN) { id = o->health < 35 ? 2 : 6; l1 = o->health < 35 ? "Y: PIN HIM NOW" : "A: STOMP   B+DIR: HOLD"; l2 = o->health < 35 ? "HE IS WORN DOWN" : "Y: PIN WHEN HE IS WORN"; }
     else if (p->spirit >= 50 && p->spirit < 100) { id = 3; l1 = "POWER MOVE READY"; l2 = "B+UP: CHOKESLAM"; }
     else {
-        static const char *T1[6] = { "R+DIR+A: CLOTHESLINE", "R+UP+A: SPEAR", "DOWN+A: BIG BOOT", "B+DIR: SLAM/DDT/NECK", "DOWN+B: SUBMISSION", "CORNER+RIVAL DOWN: X" };
-        static const char *T2[6] = { "R+DIR+B: DROPKICK", "TAP A: STRIKE CHAIN", "RUN AT HIM, A OR B", "SPIRIT 50+: B+UP", "ARM BAR / LEG LOCK", "= TOP ROPE DIVE" };
+        static const char *T1[6] = { "A: STRIKE   B: GRAPPLE", "B+DIR: SLAM/DDT/NECK", "A+DOWN: BIG BOOT", "HOLD L: BLOCK", "HOLD R+DIR: RUN", "Y: TAUNT   X: USE" };
+        static const char *T2[6] = { "TAP A: STRIKE CHAIN", "STEER THE LOCKUP", "B+DOWN: BELLY SUPLEX", "R+DIR+A: CLOTHESLINE", "CORNER+DOWN RIVAL: X", "ON A DOWNED MAN: B+DIR" };
         int k = (frame / 300) % 6; id = 10 + k; l1 = T1[k]; l2 = T2[k];
     }
     if (id == hint_shown && banner_shown == 101) return;
@@ -577,7 +790,7 @@ static void try_grapple(W *a, W *d)
         set_state(d, S_LOCK_D, 24);
         a->yaw = face_to(a, d); d->yaw = wrap180(a->yaw + 180);
         float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f);
-        d->x = a->x + fx * 0.62f; d->z = a->z + fz * 0.62f;
+        d->x = a->x + fx * 0.55f; d->z = a->z + fz * 0.55f;
     } else {
         set_state(a, S_STRIKE, 40);    // whiffed grapple: throws a forearm instead
     }
@@ -591,9 +804,19 @@ static void try_submit(W *a, W *d)
     if (a->state != S_IDLE || a->cool) return;
     if (d->state != S_DOWN || dist(a, d) > 1.7f) return;
     a->sub = in_dir == 1 ? 0 : in_dir == 2 ? 2 : 1;              // UP arm bar, DOWN sleeper, LEFT/RIGHT leg lock
+    d->sub = a->sub;
     a->yaw = face_to(a, d);
     float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f);
-    a->x = d->x - fx * 0.55f; a->z = d->z - fz * 0.55f;           // kneel by the chest
+    if (a->sub == 2) {                                            // sleeper: he sits in front, back to the attacker
+        d->yaw = a->yaw;
+        d->x = a->x + fx * 0.42f; d->z = a->z + fz * 0.42f;
+    } else if (a->sub == 0) {                                     // arm bar: on his back, head toward the attacker
+        d->yaw = a->yaw;
+        d->x = a->x + fx * 0.52f; d->z = a->z + fz * 0.52f;
+    } else {                                                      // leg lock: on his back, feet toward the attacker
+        d->yaw = wrap180(a->yaw + 180);
+        d->x = a->x + fx * 0.52f; d->z = a->z + fz * 0.52f;
+    }
     a->mv = d->mv = 0; a->esc = d->esc = 0; d->facedown = 0;
     set_state(a, S_SUB_A, 9999);
     set_state(d, S_SUB_D, 9999);
@@ -611,11 +834,9 @@ static void try_pin(W *a, W *d)
     set_state(a, S_COVER, 9999);
     set_state(d, S_PINNED, 9999);
     d->facedown = 0;
-    a->yaw = wrap180(d->yaw + 90);
-    float hx = sinf(d->yaw / 57.2958f), hz = cosf(d->yaw / 57.2958f);   // d's head points toward its -facing
-    float cx = d->x - hx * 0.30f, cz = d->z - hz * 0.30f;
-    float ax = sinf(a->yaw / 57.2958f), az = cosf(a->yaw / 57.2958f);
-    a->x = cx - ax * 0.40f; a->z = cz - az * 0.40f;
+    a->yaw = wrap180(d->yaw + 180);                    // both men flat, head to head, chest on chest
+    float hx = sinf(d->yaw / 57.2958f), hz = cosf(d->yaw / 57.2958f);
+    a->x = d->x - hx * 0.15f; a->z = d->z - hz * 0.15f;
     pin_count = 0; pin_kick = 0; mash = 0; pin_mash_seen = 0;
     /* The cover is a race with the referee, as in WWF No Mercy: the escape clock starts well under the 3 count for
      * a fresh man, so his first cover is a 1 count, and it grows past the 3 count as he wears down. Momentum and
@@ -828,87 +1049,32 @@ static void update_w(W *a, W *d, int idx)
         if (a->t >= a->dur) { a->pose = P_LYING; set_state(a, S_DOWN, 110 + (100 - a->health) / 2); }
         break;
     }
-    case S_FIN_A: {
-        if (a->fin && a->fin != 4) {                    // DDT (Austin) / neckbreaker (Viper): attacker drops back
-            static const int fr[4] = { 0, 20, 46, 100 };
-            const Pose *ps1[4] = { &P_LOCK, &P_LOCK, &P_FALL, &P_FALL };
-            const Pose *ps2[4] = { &P_LOCK, &P_LOCK, &P_SIT, &P_SIT };
-            keys(&a->pose, a->t, 4, fr, a->fin == 1 ? ps1 : ps2);
-            if (a->t >= a->dur) {
-                if (a->fin == 3) { set_state(a, S_IDLE, 0); a->wantpin = 1; }   // Forehead Tap: straight into the cover
-                else { set_state(a, S_GETUP, 70); a->t = a->fin == 1 ? 0 : 25; a->pose = a->fin == 1 ? P_LYING : P_SIT; }
-            }
+    case S_FIN_A: case S_FIN_D: case S_SUPLEX_A: case S_SUPLEX_D: {
+        int att_side = (a->state == S_FIN_A || a->state == S_SUPLEX_A);
+        W *att = att_side ? a : d, *def = att_side ? d : a;
+        if (att == def || (!att_side && att->state != S_FIN_A && att->state != S_SUPLEX_A)) {
+            set_state(a, S_GETUP, 70);                  // the other half is gone: stand up
             break;
         }
-        static const int fr[5] = { 0, 26, 62, 80, 130 };
-        const Pose *ps[5] = { &P_LOCK, &P_CARRY, &P_CARRY, &P_SLAM, &P_SLAM };
-        keys(&a->pose, a->t, 5, fr, ps);
-        if (a->t > 26 && a->t < 62) a->pose.py += sinf(a->t * 0.3f) * 0.02f;
-        if (a->t >= a->dur) { set_state(a, S_GETUP, 70); a->t = 25; }   // rise from the kneel
-        break;
-    }
-    case S_FIN_D: {
-        float t = a->t, py, pz;
-        Pose p = P_LYING;
-        if (a->fin == 1) {                               // DDT: head driven into the mat, lands face down
-            Pose q = P_STIFF;
-            if (t < 20) { q = P_LOCK; }
-            else if (t < 46) { float k = (t - 20) / 26; k = k * k; q.body = 100 * k; q.py = -0.08f - 0.62f * k; q.pz = 0.30f * k; q.head = 30 * k; }
-            else if (t < 70) { float k = (t - 46) / 24; q = P_LYINGFD; q.py = -0.70f - 0.22f * k; q.pz = 0.30f; }
-            else { q = P_LYINGFD; q.pz = 0.30f; }
-            pose_lerp(&a->pose, &a->pose, &q, 0.6f);
-            if (a->t == 46) { hurt(a, a->fdmg ? a->fdmg : 28); sfx(SFX_SLAM); sfx(SFX_CROWD); motion_hit(&a->mo, 0.9f); }
-            if (a->t >= a->dur) {
-                float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f);
-                a->x += fx * 0.30f; a->z += fz * 0.30f;
-                a->pose = P_LYINGFD; a->facedown = 1;
-                set_state(a, S_DOWN, 260 + (100 - a->health));
+        pair_frame(att, def);
+        if (att_side) {
+            int mv = a->pairmv;
+            int impact = (mv == 0 && a->t == 80) || ((mv == 1 || mv == 2 || mv == 3 || mv == 5) && a->t == 46) || (mv == 4 && a->t == 88);
+            if (impact) {
+                int dmg = a->fdmg ? a->fdmg : (mv == 4 ? 24 : mv == 3 ? 20 : mv == 5 ? 16 : 28);
+                hurt(def, dmg);
+                sfx(SFX_SLAM); sfx(SFX_CROWD);
+                motion_fall(&def->mo, 0.35f, 1.2f);
             }
-            break;
-        }
-        if (a->fin == 4) {                               // chokeslam: lifted by the throat, held upright, slammed flat
-            Pose q = P_STIFF;
-            if (t < 26) { float k = t / 26; k = k * k * (3 - 2 * k); q.py = -0.08f + 0.58f * k; q.pz = 0.62f * k; q.head = -14 * k; }
-            else if (t < 70) { q.py = 0.50f + sinf(t * 0.3f) * 0.02f; q.pz = 0.62f; q.head = -14; q.sh[0] = 40 + sinf(t * 0.7f) * 14; q.sh[1] = 40 - sinf(t * 0.7f) * 14; }
-            else if (t < 88) { float k = (t - 70) / 18; k = k * k; q.py = 0.50f - 1.42f * k; q.pz = 0.62f - 0.70f * k; q.body = -90 * k; }
-            else { q = P_LYING; q.py = -0.92f; q.pz = -0.08f; q.body = -90; }
-            pose_lerp(&a->pose, &a->pose, &q, t < 88 ? 0.7f : 1.0f);
-            if (a->t == 88) { hurt(a, a->fdmg ? a->fdmg : 24); sfx(SFX_SLAM); sfx(SFX_CROWD); motion_hit(&a->mo, 1.0f); }
             if (a->t >= a->dur) {
-                float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f);
-                a->x -= fx * 0.08f; a->z -= fz * 0.08f;
-                a->pose = P_LYING; a->facedown = 0;
-                set_state(a, S_DOWN, 260 + (100 - a->health));
+                if (a->state == S_SUPLEX_A) { set_state(a, S_GETUP, 70); a->pose = P_STANCE; }
+                else if (a->fin == 3) { set_state(a, S_IDLE, 0); a->wantpin = 1; }   // Forehead Tap: into the cover
+                else { set_state(a, S_GETUP, 70); a->pose = P_KNEEL; }
             }
-            break;
-        }
-        if (a->fin >= 2) {                               // neckbreaker: snapped down onto the back
-            Pose q = P_STIFF;
-            if (t < 20) { q = P_LOCK; }
-            else if (t < 46) { float k = (t - 20) / 26; k = k * k; q.body = -90 * k; q.py = -0.08f - 0.84f * k; q.pz = -0.10f * k; q.head = -20; }
-            else { q = P_LYING; q.pz = -0.10f; }
-            pose_lerp(&a->pose, &a->pose, &q, 0.6f);
-            if (a->t == 46) { hurt(a, a->fdmg ? a->fdmg : 26); sfx(SFX_SLAM); sfx(SFX_CROWD); motion_hit(&a->mo, 0.9f); }
-            if (a->t >= a->dur) {
-                float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f);
-                a->x -= fx * 0.10f; a->z -= fz * 0.10f;
-                a->pose = P_LYING; a->facedown = 0;
-                set_state(a, S_DOWN, 240 + (100 - a->health));
-            }
-            break;
-        }
-        if (t < 26) { float k = t / 26; k = k * k * (3 - 2 * k); py = -0.08f + 0.50f * k; pz = 0.62f * k; p.body = -90 * k; }
-        else if (t < 62) { py = 0.42f + sinf(t * 0.3f) * 0.02f; pz = 0.62f; p.body = -90; }
-        else if (t < 80) { float k = (t - 62) / 18; k = k * k; py = 0.42f - 1.34f * k; pz = 0.62f - 0.70f * k; p.body = -90; }
-        else { py = -0.92f; pz = -0.08f; p.body = -90; }
-        p.py = py; p.pz = pz;
-        pose_lerp(&a->pose, &a->pose, &p, t < 80 ? 0.7f : 1.0f);
-        if (a->t == 80) { hurt(a, a->fdmg ? a->fdmg : 28); sfx(SFX_SLAM); sfx(SFX_CROWD); motion_hit(&a->mo, 0.9f); }
-        if (a->t >= a->dur) {
-            float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f);
-            a->x -= fx * 0.08f; a->z -= fz * 0.08f;
-            a->pose = P_LYING;
-            set_state(a, S_DOWN, 260 + (100 - a->health));
+        } else if (a->t >= a->dur) {
+            a->pose = a->pairmv == 1 ? P_LYINGFD : P_LYING;
+            a->facedown = (a->pairmv == 1);
+            set_state(a, S_DOWN, 240 + (100 - a->health));
         }
         break;
     }
@@ -921,8 +1087,13 @@ static void update_w(W *a, W *d, int idx)
         if (a->t >= a->dur) set_state(a, S_IDLE, 0);
         break;
     }
-    case S_LOCK_A: case S_LOCK_D:
-        pose_lerp(&a->pose, &a->pose, &P_LOCK, 0.25f);
+    case S_LOCK_A: case S_LOCK_D: {
+        Pose tp = mk();                                  // collar and elbow: hands on his shoulders, elbows out
+        tp.torso = 8; tp.head = 4; tp.py = -0.06f;
+        tp.sh[0] = 66; tp.sh[1] = 62; tp.roll[0] = 24; tp.roll[1] = 20; tp.el[0] = 86; tp.el[1] = 92;
+        tp.hip[0] = 18; tp.kn[0] = 24; tp.hip[1] = -4; tp.kn[1] = 16;
+        if (a->state == S_LOCK_D) { tp.torso = 12; tp.sh[0] = 58; tp.sh[1] = 64; tp.head = 8; tp.py = -0.08f; }
+        pose_lerp(&a->pose, &a->pose, &tp, 0.35f);
         if (a->t >= a->dur) {
             if (a->state == S_LOCK_A) {
                 // the attacker wins the lockup unless the defender has much more spirit
@@ -952,50 +1123,23 @@ static void update_w(W *a, W *d, int idx)
                     set_state(att, S_SUPLEX_A, 130);
                     set_state(def, S_SUPLEX_D, 130);
                 }
+                att->pairmv = def->pairmv = (att->mv == 2) ? 3 : (att->fin == 4) ? 4 : (att->fin == 1) ? 1
+                                          : (att->fin == 2) ? 2 : (att->fin == 3) ? 5 : 0;
             }
-        }
-        break;
-    case S_SUPLEX_A: {
-        static const int fr[5] = { 0, 30, 58, 86, 130 };
-        const Pose *ps[5] = { &P_LOCK, &P_LIFT, &P_LIFT, &P_FALL, &P_FALL };
-        keys(&a->pose, a->t, 5, fr, ps);
-        if (a->t >= a->dur) { set_state(a, S_GETUP, 70); a->pose = P_LYING; }
-        break;
-    }
-    case S_SUPLEX_D: {
-        // Defender path in its own frame: attacker is 0.62 m ahead (+z).
-        float t = a->t, body, py, pz;
-        if (t < 30) { float k = t / 30; body = 20 * k; py = -0.08f + 0.2f * k; pz = 0.1f * k; }
-        else if (t < 58) { float k = (t - 30) / 28; k = k * k * (3 - 2 * k); body = 20 + 160 * k; py = 0.12f + 0.98f * k; pz = 0.1f + 0.52f * k; }
-        else if (t < 86) { float k = (t - 58) / 28; float e = k * k; body = 180 + 90 * e; py = 1.10f - 2.02f * e; pz = 0.62f + 0.95f * e; }
-        else { body = 270; py = -0.92f; pz = 1.57f; }
-        Pose p = P_STIFF; p.body = body; p.py = py; p.pz = pz;
-        pose_lerp(&a->pose, &a->pose, &p, t < 86 ? 0.6f : 1.0f);
-        if (a->t == 86) { hurt(a, 18 + (rand() % 3)); gain(d, 13); sfx(SFX_SLAM); }
-        if (a->t >= a->dur) {
-            float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f);
-            a->x += fx * 1.57f; a->z += fz * 1.57f;
-            a->pose = P_LYING;
-            set_state(a, S_DOWN, 150 + (100 - a->health));
         }
         break;
     }
     case S_SUB_A: {
-        // kneel over the hold and keep the pressure on; the ref counts the tap in update_sub()
-        Pose p = P_KNEEL; p.torso = 46; p.head = 16;
-        p.sh[0] = 70; p.sh[1] = 66; p.el[0] = 40; p.el[1] = 46; p.roll[0] = 20; p.roll[1] = 20;
-        p.sh[(a->t / 20) & 1] += sinf(frame * 0.25f) * 8;
-        pose_lerp(&a->pose, &a->pose, &p, 0.3f);
-        a->yaw = face_to(a, d);
+        hold_frame(a, d);
         if (a->t % 30 == 0) { hurt(d, 1); gain(a, 1); }
         if (a->t >= a->dur) set_state(a, S_IDLE, 0);
         break;
     }
     case S_SUB_D: {
-        Pose p = P_LYING;
-        p.sh[0] = 28 + sinf(frame * 0.4f) * 14; p.sh[1] = 26 + sinf(frame * 0.33f) * 12;
-        p.kn[0] = 16 + sinf(frame * 0.3f) * 12; p.head = 14 + sinf(frame * 0.2f) * 6;
-        pose_lerp(&a->pose, &a->pose, &p, 0.3f);
+        W *att = d;
+        if (att->state != S_SUB_A) { set_state(a, S_GETUP, 70); break; }   // the hold is over
+        a->sub = att->sub;
+        hold_frame(att, a);
         break;
     }
     case S_DOWN:
@@ -1690,7 +1834,7 @@ static void draw_people(void)
             [S_PINNED] = MC_PIN, [S_TAUNT] = MC_TAUNT, [S_ENTER] = MC_TAUNT, [S_WIN] = MC_TAUNT, [S_KICK] = MC_KICK,
             [S_LARIAT] = MC_STRIKE, [S_KNOCK] = MC_FALL, [S_FIN_A] = MC_THROW, [S_FIN_D] = MC_THROW, [S_CLIMB] = MC_CLIMB,
             [S_CHAIN] = MC_STRIKE, [S_GROUND] = MC_KICK, [S_DROP] = MC_AERIAL, [S_BLOCK] = MC_DODGE, [S_BOOT] = MC_KICK,
-            [S_SPEAR] = MC_STRIKE, [S_TOPR] = MC_AERIAL, [S_SUB_A] = MC_GRAPPLE, [S_SUB_D] = MC_FALL,
+            [S_SPEAR] = MC_STRIKE, [S_TOPR] = MC_AERIAL, [S_SUB_A] = MC_GRAPPLE, [S_SUB_D] = MC_GRAPPLE,
             [S_SWING] = MC_STRIKE, [S_TOSS] = MC_GRAPPLE, [S_TOSSED] = MC_FALL };
         int cls = CLS[q->state]; if (cls == MC_IDLE && q->run && q->speed > 0.005f) cls = MC_RUN;
         motion_phys(&q->mo, q->x, q->z, q->yaw, q->look->build * q->look->height * q->look->height, q->health < 30 ? (30 - q->health) / 30.0f : 0);
@@ -1831,12 +1975,16 @@ int match_run(u16 *subfb, int player, int opp)
             if (kh & KEY_RIGHT) dx += 1;
             if (kh & KEY_UP) dz -= 1;
             if (kh & KEY_DOWN) dz += 1;
+            in_dir = (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? 2 : (kh & KEY_LEFT) ? 3 : (kh & KEY_RIGHT) ? 4 : 0;
+            /* The tie-up steers like the AKI games: B locks up, then pointing the pad during the lock decides which
+             * move comes out of it, instead of the choice being frozen at the moment B was pressed. */
+            if (s->state == S_LOCK_A && s->t > 6 && in_dir) s->mv = in_dir;
             if (s->state == S_PINNED) {
                 if (kd & (KEY_A | KEY_B)) mash++;
                 if (pin_count == 0 && !ban_timer) banner_text("MASH A + B TO KICK OUT!", RGB15(31, 26, 10));
             }
             else if (s->state == S_SUB_D) { if (kd & (KEY_A | KEY_B)) s->esc += SUB_MASH; }        // mash out of a hold
-            else if (s->state == S_SUB_A) { if (kd & (KEY_B | KEY_X)) { set_state(s, S_IDLE, 0); s->cool = 16; set_state(o, S_GETUP, 70); banner_text("LET HIM GO", RGB15(31, 31, 31)); } }
+            else if (s->state == S_SUB_A) { if (kd & (KEY_A | KEY_B)) { set_state(s, S_IDLE, 0); s->cool = 16; set_state(o, S_GETUP, 70); banner_text("LET HIM GO", RGB15(31, 31, 31)); } }
             else if (s->state == S_DOWN && lms_down == 0) { if (kd & (KEY_A | KEY_B)) lms_mash++; }
             else {
                 // camera-relative: UP walks away from the camera, RIGHT walks screen-right
@@ -1860,26 +2008,26 @@ int match_run(u16 *subfb, int player, int opp)
                   if (mt == 1308) { try_block(o, s); }
                   if (mt == 1400) { TP(); set_state(s, S_IDLE, 0); o->health = 100; s->z = 1.1f; in_dir = 2; try_strike(s, o); }              // big boot
                   if (mt == 1500) { TP(); set_state(s, S_IDLE, 0); o->health = 100; s->z = 2.4f; s->run = 1; in_dir = 1; try_strike(s, o); }   // spear
+                  if (mt == 1600) { TP(); set_state(o, S_DOWN, 9999); o->pose = P_LYING; o->health = 30; in_dir = 2; try_grapple(s, o); }   // sleeper hold
                   if (mt == 1650) { TP(); set_state(s, S_IDLE, 0); o->health = 100; set_state(o, S_DOWN, 400); o->pose = P_LYING; in_dir = 2; try_strike(s, o); }  // leg drop
                   if (mt == 1800) { TP(); set_state(s, S_IDLE, 0); o->health = 100; s->spirit = 60; in_dir = 1; try_grapple(s, o); }                    // chokeslam
                   if (mt == 2100) { TP(); set_state(s, S_IDLE, 0); o->health = 100; s->health = 100; s->x = 2.4f; s->z = 2.4f; set_state(o, S_DOWN, 600); o->pose = P_LYING; try_taunt(s); }  // top rope dive
                   #undef TP
                 }
 #endif
-                in_dir = (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? 2 : (kh & KEY_LEFT) ? 3 : (kh & KEY_RIGHT) ? 4 : 0;
-                if (buf == 0 && s->state == S_CHAIN) { try_strike(s, o); buf = -1; buf_t = 0; }
+                if (buf == 0 && s->state == S_CHAIN) { try_strike(s, o); buf = -1; buf_t = 0; }   // A again: next blow
                 if (buf >= 0 && s->state == S_IDLE && !s->cool) {
-                    if (buf == 0) { if (s->wep) try_swing(s, o); else try_strike(s, o); }
-                    if (buf == 1) try_grapple(s, o);
-                    if (buf == 2) try_pin(s, o);
+                    if (buf == 0) { if (s->wep) try_swing(s, o); else try_strike(s, o); }   // A: strike
+                    if (buf == 1) try_grapple(s, o);                   // B: grapple (on a downed man: a hold)
+                    if (buf == 2) { if (o->state == S_DOWN) try_pin(s, o); else try_taunt(s); }   // Y: pin / taunt
                     if (buf == 3) {
                         int pi = s->wep ? -1 : prop_near(s);
-                        if (pi >= 0) prop_take(s, pi);                       // X next to a chair or a stick: pick it up
-                        else if (attacking(o) && dist(s, o) < 1.8f) try_block(s, o);
-                        else try_taunt(s);
+                        if (pi >= 0) prop_take(s, pi);                   // X next to a chair or a stick: pick it up
+                        else try_taunt(s);                              // otherwise: top rope dive, cage climb, taunt
                     }
                     buf = -1; buf_t = 0;
                 }
+                if (kd & KEY_L) try_block(s, o);                     // tap L: guard up
             }
             if (match_type == MT_RUMBLE) {                    // the men already here fight on while the next one walks down
                 for (int i = 1; i < NR; i++)

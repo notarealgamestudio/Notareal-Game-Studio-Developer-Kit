@@ -25,6 +25,10 @@ static char lv[LH][LW];
 static int shooter, plevel;
 typedef struct { float x, y, vx, vy; int alive, hp, kind, t, act, wait; } En;
 typedef struct { float x, y, vx, vy; int life, mine, num; } Bl;
+static void rock_at(float a, float y);
+static void tube_at(float a, float y);
+static void viper_at(float a, float y, int f);
+static void girl_at(float a, float y, int bik, int t);
 static En en[24];
 static Bl bl[14];
 static float ppx, ppy, pvx, pvy, pcam, psafe;
@@ -32,6 +36,7 @@ static int pface = 1, pground, php, pif, pscore;
 // ---- Triple T's Carved Quest: Ballerina Cappuccina, John Pork, the number bosses and the ending
 static char pmsg[40], pmsg2[40];
 static int pmsg_t, pcage, pcagex, pcagey, pkey, pbeat, pbeat_t, ppunch;
+static int pwin, pwin_t;                  // Viper Bros: the last level ends with the money-spread scene
 enum { BEAT_TAKE = 1, BEAT_MSG, BEAT_VANISH = 10, BEAT_UNLOCK, BEAT_END, BEAT_MONEY = 20 };
 static void psay(const char *a, const char *b, int t)
 {
@@ -85,6 +90,7 @@ static void gen_level(int n)
         for (int y = 2; y < LH; y++) lv[y][x] = ' ';
     }
     pcage = pkey = pbeat = pbeat_t = ppunch = 0;
+    pwin = pwin_t = 0;
     pmsg_t = 0; pmsg[0] = pmsg2[0] = 0;
     if (shooter) {
         en[ne++] = (En){ LW - 8, 2, 0, 0, 1, 10 + 4 * n, boss_kind(n), 0, 1, 0 };
@@ -149,6 +155,10 @@ static int plat_beat(void)
 static int plat_tick(u32 kd, u32 kh)
 {
     if (pmsg_t) pmsg_t--;
+    if (pwin) {                                                // Viper Bros: the last level is won, and the scene plays
+        pwin_t++;
+        return pwin_t < 300;
+    }
     if (pbeat == BEAT_MONEY) { pbeat_t++; return pbeat_t < 150; }
     if (pbeat) return plat_beat();
     if (ppunch) ppunch--;
@@ -171,7 +181,15 @@ static int plat_tick(u32 kd, u32 kh)
     int tx = (int)ppx, ty = (int)(ppy + 0.5f);
     if (ty >= 0 && ty < LH && tx >= 0 && tx < LW) {
         if (lv[ty][tx] == 'o') { lv[ty][tx] = ' '; pscore += 50; }
-        if (lv[ty][tx] == 'F') { pscore += 1000; plevel++; gen_level(plevel); return 1; }
+        if (lv[ty][tx] == 'F') {
+            pscore += 1000;
+            if (!shooter && plevel + 1 >= 8) {                 // Viper Bros: level 8 is the last one
+                pwin = 1; pwin_t = 0; pvx = pvy = 0;
+                psay("VIPER BROS: THE MONEY SPREAD", "YOU CLEARED ALL 8 LEVELS!", 290);
+                return 1;
+            }
+            plevel++; gen_level(plevel); return 1;
+        }
     }
     if (ppy < -2) { php--; pif = 90; ppx = psafe - pface * 0.5f; ppy = 7; pvy = 0; pvx = 0; }
     if (shooter && (kd & KEY_B)) pshoot(ppx + pface * 0.5f, ppy + 0.5f, pface * 0.3f, 0, 1, 0);
@@ -365,6 +383,91 @@ static void john_pork(float a, float y, int t, int money, int punch)   // from t
     Q(a + 0.16f, y + 1.83f, a + 0.23f, y + 1.91f, 0.155f, 26, 20, 18);
     Q(a - 0.16f, y + 1.70f, a + 0.16f, y + 1.73f, 0.155f, 120, 50, 56);   // mouth
 }
+static void rock_at(float a, float y)             // Viper Bros pickup: a white rock, three chunky blocks with a glint
+{
+    float t = sinf(frame * 0.08f + a) * 0.03f;
+    Q(a + 0.02f, y + 0.20f + t, a + 0.42f, y + 0.52f + t, 0.05f, 226, 226, 220);   // the main block
+    Q(a + 0.06f, y + 0.46f + t, a + 0.36f, y + 0.56f + t, 0.06f, 246, 246, 242);   // lit top
+    Q(a + 0.34f, y + 0.14f + t, a + 0.58f, y + 0.38f + t, 0.05f, 198, 198, 194);   // second block, down and right
+    Q(a - 0.10f, y + 0.12f + t, a + 0.08f, y + 0.30f + t, 0.05f, 210, 210, 206);   // third, small
+    Q(a + 0.12f, y + 0.34f + t, a + 0.24f, y + 0.42f + t, 0.07f, 252, 252, 250);   // glint
+}
+static void tube_at(float a, float y)             // Viper Bros pickup: a long glass cylinder, pale blue with a bright side
+{
+    float t = sinf(frame * 0.06f + a) * 0.02f;
+    float x0 = a + 0.18f, x1 = a + 0.42f, top = y + 0.94f + t, bot = y + 0.04f + t;
+    Q(x0, bot, x1, top, 0.05f, 196, 224, 236);          // the glass body
+    Q(x0, bot, x0 + 0.06f, top, 0.055f, 236, 250, 255); // bright edge, left
+    Q(x1 - 0.05f, bot, x1, top, 0.055f, 128, 168, 190);// darker rim, right
+    Q(x0, top - 0.05f, x1, top, 0.06f, 246, 252, 255);  // open top
+    Q(x0, bot, x1, bot + 0.05f, 0.06f, 150, 186, 200);  // foot
+    Q(x0 + 0.07f, bot + 0.14f, x0 + 0.10f, top - 0.12f, 0.06f, 255, 255, 255);   // the long glint down the glass
+}
+static void girl_at(float a, float y, int bik, int t)   // a girl in a two-piece bikini, both arms up, a fan of notes in her hands
+{
+    float bob = sinf(t * 0.05f + bik * 2.1f) * 0.03f;
+    y += bob;
+    int r = bik ? 250 : 236, g = bik ? 96 : 226, b = bik ? 150 : 92;       // pink and lime, so the two girls differ
+    Q(a - 0.26f, y + 0.00f, a - 0.06f, y + 0.05f, 0.10f, 250, 246, 240);   // bare feet
+    Q(a + 0.06f, y + 0.00f, a + 0.26f, y + 0.05f, 0.10f, 250, 246, 240);
+    Q(a - 0.23f, y + 0.04f, a - 0.07f, y + 0.56f, 0.09f, 242, 198, 168);   // left leg
+    Q(a + 0.07f, y + 0.04f, a + 0.23f, y + 0.56f, 0.09f, 242, 198, 168);   // right leg
+    Q(a - 0.25f, y + 0.52f, a + 0.25f, y + 0.66f, 0.10f, r, g, b);         // bikini bottom
+    Q(a - 0.21f, y + 0.64f, a + 0.21f, y + 1.02f, 0.09f, 246, 204, 174);   // waist
+    Q(a - 0.05f, y + 0.72f, a + 0.05f, y + 0.86f, 0.10f, 238, 190, 160);   // navel
+    Q(a - 0.25f, y + 1.00f, a + 0.25f, y + 1.20f, 0.10f, r, g, b);         // bikini top
+    Q(a - 0.54f, y + 1.26f, a - 0.30f, y + 1.62f, 0.09f, 246, 204, 174);   // left arm up
+    Q(a + 0.30f, y + 1.26f, a + 0.54f, y + 1.62f, 0.09f, 246, 204, 174);   // right arm up
+    Q(a - 0.58f, y + 1.58f, a - 0.30f, y + 1.70f, 0.11f, 246, 204, 174);   // left hand
+    Q(a + 0.30f, y + 1.58f, a + 0.58f, y + 1.70f, 0.11f, 246, 204, 174);   // right hand
+    Q(a - 0.24f, y + 0.92f, a + 0.24f, y + 1.68f, 0.105f, 96, 56, 30);     // hair behind
+    Q(a - 0.20f, y + 1.18f, a + 0.20f, y + 1.64f, 0.12f, 246, 204, 174);   // face
+    Q(a - 0.24f, y + 1.56f, a + 0.24f, y + 1.70f, 0.13f, 96, 56, 30);      // hair on top
+    Q(a - 0.24f, y + 0.90f, a - 0.19f, y + 1.60f, 0.125f, 104, 62, 34);    // hair down the left
+    Q(a + 0.19f, y + 0.90f, a + 0.24f, y + 1.60f, 0.125f, 104, 62, 34);    // hair down the right
+    Q(a - 0.14f, y + 1.38f, a - 0.04f, y + 1.46f, 0.135f, 30, 22, 18);     // left eye
+    Q(a + 0.04f, y + 1.38f, a + 0.14f, y + 1.46f, 0.135f, 30, 22, 18);     // right eye
+    Q(a - 0.08f, y + 1.26f, a + 0.08f, y + 1.29f, 0.135f, 190, 90, 96);    // smile
+    for (int i = 0; i < 4; i++) {                                          // the money spread: a fan of notes in both hands
+        float up = i * 0.10f;
+        Q(a - 0.78f + i * 0.05f, y + 1.68f + up, a + 0.78f - i * 0.05f, y + 1.78f + up, 0.14f, 96, 194, 112);
+    }
+    Q(a - 0.10f, y + 1.86f, a + 0.10f, y + 1.94f, 0.15f, 136, 214, 146);   // the band round the notes
+}
+static void viper_at(float a, float y, int f)     // Viper: dark tracksuit with white stripes, white sneakers, big head
+{
+    float step = (!pwin && pground && fabsf(pvx) > 0.02f) ? sinf(frame * 0.5f) * 0.08f : 0;
+    Q(a - 0.26f, y - 0.02f + step, a - 0.02f, y + 0.08f + step, 0.20f, 242, 242, 246);  // back sneaker
+    Q(a + 0.00f, y - 0.02f - step, a + 0.24f, y + 0.08f - step, 0.20f, 250, 250, 254);  // front sneaker
+    Q(a - 0.22f, y + 0.06f + step, a - 0.05f, y + 0.44f + step, 0.21f, 30, 32, 50);     // back leg
+    Q(a - 0.25f, y + 0.10f + step, a - 0.22f, y + 0.42f + step, 0.215f, 236, 236, 242); // back leg stripe
+    Q(a + 0.02f, y + 0.06f - step, a + 0.19f, y + 0.46f - step, 0.21f, 36, 38, 58);     // front leg
+    Q(a + 0.16f, y + 0.10f - step, a + 0.19f, y + 0.44f - step, 0.215f, 236, 236, 242); // front leg stripe
+    Q(a - 0.20f, y + 0.42f, a + 0.20f, y + 0.96f, 0.22f, 32, 34, 54);                   // jacket
+    Q(a - 0.02f, y + 0.46f, a + 0.02f, y + 0.93f, 0.225f, 76, 78, 100);                 // zip
+    Q(a - 0.11f, y + 0.92f, a + 0.11f, y + 0.99f, 0.226f, 232, 232, 240);               // collar
+    Q(a - 0.35f, y + 0.54f + step, a - 0.20f, y + 0.90f + step, 0.22f, 32, 34, 54);     // back arm
+    Q(a - 0.38f, y + 0.58f + step, a - 0.35f, y + 0.88f + step, 0.225f, 236, 236, 242); // sleeve stripe
+    Q(a - 0.37f, y + 0.44f + step, a - 0.27f, y + 0.56f + step, 0.226f, 150, 100, 70);  // back hand
+    Q(a + 0.20f, y + 0.60f - step, a + f * 0.40f, y + 0.74f - step, 0.23f, 36, 38, 58); // front arm, forward
+    Q(a + 0.24f, y + 0.72f - step, a + f * 0.40f, y + 0.75f - step, 0.235f, 236, 236, 242); // sleeve stripe
+    Q(a + f * 0.38f, y + 0.62f - step, a + f * 0.46f, y + 0.72f - step, 0.24f, 150, 100, 70); // front hand
+    Q(a - 0.19f, y + 0.92f, a + 0.19f, y + 1.34f, 0.24f, 152, 102, 72);                 // head
+    Q(a - 0.23f, y + 1.06f, a - 0.19f, y + 1.18f, 0.24f, 140, 94, 66);                  // left ear
+    Q(a + 0.19f, y + 1.06f, a + 0.23f, y + 1.18f, 0.24f, 140, 94, 66);                  // right ear
+    Q(a - 0.19f, y + 1.30f, a + 0.19f, y + 1.38f, 0.245f, 24, 22, 24);                  // short hair
+    Q(a - 0.19f, y + 1.20f, a - 0.15f, y + 1.30f, 0.245f, 24, 22, 24);                  // sideburn
+    Q(a + 0.15f, y + 1.20f, a + 0.19f, y + 1.30f, 0.245f, 24, 22, 24);                  // sideburn
+    Q(a - 0.14f, y + 1.24f, a - 0.03f, y + 1.26f, 0.25f, 30, 24, 20);                   // left brow
+    Q(a + 0.03f, y + 1.24f, a + 0.14f, y + 1.26f, 0.25f, 30, 24, 20);                   // right brow
+    Q(a - 0.13f, y + 1.12f, a - 0.03f, y + 1.20f, 0.25f, 246, 244, 240);                // left eye
+    Q(a + 0.03f, y + 1.12f, a + 0.13f, y + 1.20f, 0.25f, 246, 244, 240);                // right eye
+    Q(a - 0.10f, y + 1.13f, a - 0.05f, y + 1.19f, 0.255f, 26, 20, 16);                  // left pupil
+    Q(a + 0.05f, y + 1.13f, a + 0.10f, y + 1.19f, 0.255f, 26, 20, 16);                  // right pupil
+    Q(a - 0.03f, y + 1.04f, a + 0.03f, y + 1.10f, 0.25f, 132, 86, 60);                  // nose
+    Q(a - 0.08f, y + 0.99f, a + 0.08f, y + 1.02f, 0.255f, 120, 60, 56);                 // mouth
+    Q(a - 0.07f, y + 0.93f, a + 0.07f, y + 0.99f, 0.246f, 30, 24, 22);                  // goatee
+}
 static void plat_draw(int attract)
 {
     if (attract) pcam = 8 + (frame / 2) % 100;
@@ -391,10 +494,17 @@ static void plat_draw(int attract)
                 } else { Q(a, y, b2, y + 1, 0, 200, 120, 60); Q(a, y + 0.42f, b2, y + 0.5f, 0.02f, 120, 60, 30); }
                 x = e;
             } else if (c == 'o') {
-                float a = x - pcam + 0.3f, w = 0.4f * fabsf(sinf(frame * 0.1f + x)) + 0.05f;
-                Q(a + 0.2f - w / 2, y + 0.25f, a + 0.2f + w / 2, y + 0.75f, 0.05f, 255, 220, 40);
+                float a = x - pcam + 0.3f;
+                if (shooter) {                                     // Triple T's stage: the gold coin
+                    float w = 0.4f * fabsf(sinf(frame * 0.1f + x)) + 0.05f;
+                    Q(a + 0.2f - w / 2, y + 0.25f, a + 0.2f + w / 2, y + 0.75f, 0.05f, 255, 220, 40);
+                } else if (x & 1) tube_at(a, y);                   // Viper Bros: long glass cylinder tube
+                else rock_at(a, y);                                // Viper Bros: white rock
             } else if (c == 'F') {
-                if (y == 2) ballerina_at(x - pcam, y);                 // Ballerina Cappuccina waits at the level end
+                if (y == 2 && !pwin) {                             // the scene has its own figures
+                    if (shooter) ballerina_at(x - pcam, y);        // Ballerina Cappuccina waits at the level end
+                    else john_pork(x - pcam, y, frame, 1, 0);      // Viper Bros: John Pork and the money spread
+                }
             }
         }
     }
@@ -450,7 +560,7 @@ static void plat_draw(int attract)
             Q(nx - 0.17f, ny, nx + 0.17f, ny + 0.10f, 0.20f, 96, 196, 116);
         }
     }
-    if (!attract && (!pif || (frame & 2))) {
+    if (!attract && !pwin && (!pif || (frame & 2))) {
         float a = ppx - pcam, y = ppy, f = pface, step = pground && fabsf(pvx) > 0.02f ? sinf(frame * 0.5f) * 0.08f : 0;
         if (shooter) {                                            // Triple T: an upright log with a carved face, twig arms and legs, and a wooden rifle
             Q(a - 0.14f, y + step, a - 0.03f, y + 0.05f + step, 0.20f, 158, 102, 52);      // left foot
@@ -474,38 +584,19 @@ static void plat_draw(int attract)
             Q(a + f * 0.10f, y + 0.66f + step, a + f * 0.26f, y + 0.74f + step, 0.245f, 128, 78, 36); // rifle stock
             Q(a + f * 0.24f, y + 0.68f + step, a + f * 0.66f, y + 0.74f + step, 0.25f, 196, 148, 92);  // rifle barrel
             Q(a + f * 0.64f, y + 0.68f + step, a + f * 0.70f, y + 0.74f + step, 0.255f, 70, 46, 24);  // muzzle
-        } else {                                                  // Viper: dark tracksuit with white stripes, white sneakers, big head
-            Q(a - 0.26f, y - 0.02f + step, a - 0.02f, y + 0.08f + step, 0.20f, 242, 242, 246);  // back sneaker
-            Q(a + 0.00f, y - 0.02f - step, a + 0.24f, y + 0.08f - step, 0.20f, 250, 250, 254);  // front sneaker
-            Q(a - 0.22f, y + 0.06f + step, a - 0.05f, y + 0.44f + step, 0.21f, 30, 32, 50);     // back leg
-            Q(a - 0.25f, y + 0.10f + step, a - 0.22f, y + 0.42f + step, 0.215f, 236, 236, 242); // back leg stripe
-            Q(a + 0.02f, y + 0.06f - step, a + 0.19f, y + 0.46f - step, 0.21f, 36, 38, 58);     // front leg
-            Q(a + 0.16f, y + 0.10f - step, a + 0.19f, y + 0.44f - step, 0.215f, 236, 236, 242); // front leg stripe
-            Q(a - 0.20f, y + 0.42f, a + 0.20f, y + 0.96f, 0.22f, 32, 34, 54);                   // jacket
-            Q(a - 0.02f, y + 0.46f, a + 0.02f, y + 0.93f, 0.225f, 76, 78, 100);                 // zip
-            Q(a - 0.11f, y + 0.92f, a + 0.11f, y + 0.99f, 0.226f, 232, 232, 240);               // collar
-            Q(a - 0.35f, y + 0.54f + step, a - 0.20f, y + 0.90f + step, 0.22f, 32, 34, 54);     // back arm
-            Q(a - 0.38f, y + 0.58f + step, a - 0.35f, y + 0.88f + step, 0.225f, 236, 236, 242); // sleeve stripe
-            Q(a - 0.37f, y + 0.44f + step, a - 0.27f, y + 0.56f + step, 0.226f, 150, 100, 70);  // back hand
-            Q(a + 0.20f, y + 0.60f - step, a + f * 0.40f, y + 0.74f - step, 0.23f, 36, 38, 58); // front arm, forward
-            Q(a + 0.24f, y + 0.72f - step, a + f * 0.40f, y + 0.75f - step, 0.235f, 236, 236, 242); // sleeve stripe
-            Q(a + f * 0.38f, y + 0.62f - step, a + f * 0.46f, y + 0.72f - step, 0.24f, 150, 100, 70); // front hand
-            Q(a - 0.19f, y + 0.92f, a + 0.19f, y + 1.34f, 0.24f, 152, 102, 72);                 // head
-            Q(a - 0.23f, y + 1.06f, a - 0.19f, y + 1.18f, 0.24f, 140, 94, 66);                  // left ear
-            Q(a + 0.19f, y + 1.06f, a + 0.23f, y + 1.18f, 0.24f, 140, 94, 66);                  // right ear
-            Q(a - 0.19f, y + 1.30f, a + 0.19f, y + 1.38f, 0.245f, 24, 22, 24);                  // short hair
-            Q(a - 0.19f, y + 1.20f, a - 0.15f, y + 1.30f, 0.245f, 24, 22, 24);                  // sideburn
-            Q(a + 0.15f, y + 1.20f, a + 0.19f, y + 1.30f, 0.245f, 24, 22, 24);                  // sideburn
-            Q(a - 0.14f, y + 1.24f, a - 0.03f, y + 1.26f, 0.25f, 30, 24, 20);                   // left brow
-            Q(a + 0.03f, y + 1.24f, a + 0.14f, y + 1.26f, 0.25f, 30, 24, 20);                   // right brow
-            Q(a - 0.13f, y + 1.12f, a - 0.03f, y + 1.20f, 0.25f, 246, 244, 240);                // left eye
-            Q(a + 0.03f, y + 1.12f, a + 0.13f, y + 1.20f, 0.25f, 246, 244, 240);                // right eye
-            Q(a - 0.10f, y + 1.13f, a - 0.05f, y + 1.19f, 0.255f, 26, 20, 16);                  // left pupil
-            Q(a + 0.05f, y + 1.13f, a + 0.10f, y + 1.19f, 0.255f, 26, 20, 16);                  // right pupil
-            Q(a - 0.03f, y + 1.04f, a + 0.03f, y + 1.10f, 0.25f, 132, 86, 60);                  // nose
-            Q(a - 0.08f, y + 0.99f, a + 0.08f, y + 1.02f, 0.255f, 120, 60, 56);                 // mouth
-            Q(a - 0.07f, y + 0.93f, a + 0.07f, y + 0.99f, 0.246f, 30, 24, 22);                  // goatee
+        } else viper_at(a, y, pface);
+    }
+    if (pwin) {                                                // the last level: Viper and a girl on each side, all three holding out the cash
+        float c = 0;                                           // screen coordinates: the world is drawn as x - pcam
+        for (int i = 0; i < 14; i++) {                          // notes drifting down over them
+            float ph = pwin_t * 0.03f + i * 1.7f;
+            float nx = c + sinf(ph) * (1.2f + i * 0.22f);
+            float ny = 3.2f + cosf(ph * 1.3f) * 0.9f + (i % 3) * 0.5f;
+            Q(nx - 0.15f, ny, nx + 0.15f, ny + 0.09f, 0.30f, 96, 196, 116);
         }
+        girl_at(c - 2.5f, 2, 0, (int)frame);
+        girl_at(c + 2.5f, 2, 1, (int)frame + 40);
+        viper_at(c, 2, 1);
     }
     glEnd();
     glFlush(0);
@@ -514,7 +605,8 @@ static void plat_hud(void)
 {
     printf("\x1b[1;1HLIVES ");
     for (int i = 0; i < 3; i++) printf("%c", i < php ? '#' : '.');
-    printf("  STAGE %d ", plevel + 1);
+    if (shooter) printf("  STAGE %d ", plevel + 1);
+    else printf("  STAGE %d/8 ", plevel + 1);
     if (shooter) {
         En *b = boss_ptr();
         if (b && b->alive && !pbeat) {

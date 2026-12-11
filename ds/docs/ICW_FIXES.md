@@ -860,3 +860,60 @@ ROM `icw_wrestling.nds` 1,899,908 B, md5 `2931958a`, NDS header intact (`HOMEBRE
 in `ds/artifacts/icw_wrestling/`, the seven download zips that carry ICW and `releases/NOTAREAL_ROMS.zip` (which also carries this
 `arcade.c`). `make` exits 0 with no `arcade.c` warning.
 NOT CHECKED: the handheld, the feel in the hands, and the HUD text at the handheld's screen size.
+
+## 22. Every move is two bodies; Viper Bros gets its own ending (11 December 2026)
+
+Owner: "the wrestler you play as and your opponent do[s] ... not look like [they are] doing the move ... I lost a match
+playing as Steve to Austin who did a chokehold but on my screen I was on the ground and Austin was standing with his arms
+out ... it should look like the actual move that wrestlers do ... the controls should work in a way like I'm playing
+wrestlemania 2000 for the n64".
+
+**The bug he saw.** The submission states were written as one pose each: `S_SUB_A` knelt the attacker in front of the
+rival and `S_SUB_D` laid the rival flat on his back. That is a chokehold that shows a man standing over a man lying down,
+which is exactly what he described. A second fault ran through every grapple: the two halves of a move were animated on
+separate timers with an offset in each man's own frame, so the victim drifted to where the move did not put him.
+
+**What changed in `match.c`.**
+- `pair_frame(att, def)` is the whole two-man animation. It builds the attacker's pose, the victim's pose and the
+  victim's world position from one frame anchored on the attacker (`place_def` puts him a set distance and side in front,
+  facing back). The move id (`pairmv`) is set when the grapple is decided, so both halves draw the same move.
+  Moves: 0 body slam, 1 DDT, 2 neckbreaker, 3 belly-to-belly suplex, 4 chokeslam, 5 the forehead-tap finish.
+  Timings follow the old ones (slam lands at frame 80, DDT and neckbreaker at 46, chokeslam at 88), so balance is unchanged.
+- `hold_frame(att, def)` is the same for the three submissions. The sleeper puts the attacker behind the victim with his
+  right forearm under the chin and his left hand on the head; the victim is on both knees facing away, hands clawing at
+  the arm, head pulled back. The arm bar puts the victim on his back with the held arm straight out; the leg lock puts him
+  on his back with the knee barred. `try_submit` places both men for the hold it picked.
+- The tie-up is a collar and elbow for both men instead of two men reaching forward, chest to chest at 0.55 m.
+- The cover is now chest on chest, head to head (`a->yaw = d->yaw + 180`, attacker 0.15 m off the victim's pelvis) instead
+  of a man lying at right angles across the ring.
+- A man in a hold uses motion class `MC_GRAPPLE` instead of `MC_FALL`, so he is held, not dropped.
+
+**The pad, the way the AKI games do it.** A strikes, and tapping A again continues the chain. B grapples; the direction
+held at B chooses the move, and pointing the pad during the tie-up re-chooses it until the lock resolves
+(`if (s->state == S_LOCK_A && s->t > 6 && in_dir) s->mv = in_dir;`). L blocks. Hold R and point to run. Y pins a downed
+man or taunts. X picks up a weapon, climbs the cage or takes the top rope. B+DIR on a downed man locks a hold; A or B
+mash out of one. The hint lines on the bottom screen list the same layout.
+
+**Viper Bros (`arcade.c`, the `shooter == 0` cabinet only; Triple T's Carved Quest is unchanged).**
+- Each level ends with John Pork doing a money spread (`john_pork(..., 1, 0)`), not Ballerina Cappuccina.
+- The pickups are white rocks (`rock_at`) and long glass cylinders (`tube_at`) instead of green/gold coins; they are the
+  same 50 points, so the game rules did not move.
+- Level 8 is the last level. Touching the end there plays a 300-frame scene: Viper (`viper_at`, lifted out of the old
+  inline body) stands centre with a girl on each side (`girl_at`, pink and lime two-piece, both holding a fan of notes),
+  the message says the run is cleared, then the cabinet ends the run. The HUD shows `STAGE n/8`.
+
+**Checked in DeSmuME here**, on a build made `-DMATCH_TEST -DMOVE_TEST` that starts Steve vs Viper and scripts moves:
+the tie-up reads as a tie-up with both men's hands on the other, the body slam shows a body lifted horizontally and then
+laid out on the mat, the sleeper shows the attacker standing behind with the man on his knees in front of him under the
+banner `SLEEPER HOLD LOCKED IN!`, and the pad hint lines show the new layout.
+Viper Bros was checked the same way, on a build that starts on level 8 and lands near the level end: the end figure is
+John Pork with a fan of green notes instead of the ballerina, and touching him shows `VIPER BROS: THE MONEY SPREAD`,
+`YOU CLEARED ALL 8 LEVELS!` with Viper in the middle and a girl in a two-piece on each side, both holding out notes,
+under `STAGE 8/8`. That check found one fault and it is fixed: the scene was drawn at world x = pcam, so it sat off
+screen; it draws at the screen centre now.
+NOT CHECKED: the arm bar, the leg lock, the DDT, the neckbreaker, the chokeslam and the pin on screen; the handheld;
+the feel in the hands.
+
+ROM `icw_wrestling.nds` 1,907,076 B, md5 `5964a74a`, header intact (`HOMEBREW`, ARM9 at 16,384, entry `0x02000800`).
+`make` exits 0 with no `match.c` or `arcade.c` warning. The artifact, the nine download zips that carry ICW and
+`releases/NOTAREAL_ROMS.zip` (ROM plus the whole `ds/icw_source` tree) were repacked and md5-checked.

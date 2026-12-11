@@ -2020,10 +2020,29 @@
    "done_when": "the owner drives the cabinet, keeps the car on the road at top speed without fighting the stick, and sees the car spin and roll when he hits a rival or goes off the track",
    "suggest": "freebuff",
    "depends": [],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-10",
    "notes": "Owner: 'the cruisin the planet game in icw, the steering is very difficult, no crash animations when colliding with cars or going off track make it more like getaway driver and driving on convenience store 64'. Cause of the steering: the old code moved the car 0.09 m a frame at top speed (5.5 m/s) while the road centre swings 0.15 m a frame (9.4 m/s), and the nose pointed away from the turn. arcade.c now steers with a sideways speed of 5 m/s at a crawl and 9 m/s at 165 km/h, adds the road's own sideways rate so a bend is a small correction, eases the input over four frames, and pulls back to the lane when the pad is released; the road wander is halved. Crashes: cr_crash spins, rolls, hops and throws dust and sparks with camera shake and body damage, and returns the car to the road with a stalled engine (HOLD A TO GO); a shallow rail touch scrapes, a light traffic touch bumps. Crash spray uses a 26-box CrFx pool; -DCRUISE_PROBE prints OFF/LAT/wreck/damage for tuning. ROM 1,899,908 B md5 2931958a, header intact, artifact plus the seven ICW download zips and the release zip (with arcade.c) repacked and md5-checked. Checked in DeSmuME on a -DARCADE_TEST=4 -DCRUISE_PROBE build: hands off at 175 km/h offset 0.02 m; a 35-frame left tap moves 3.3 m and comes back to 0.8 m; rail hit shows OFF THE TRACK! with a tumble and HOLD A TO GO; traffic hit shows TOTALED! with the same tumble; three crashes reach DMG 2. make exit 0, no arcade.c warning. NOT CHECKED: played on the handheld and the feel in the hands."
+  },
+  {
+   "id": "WP-7.69",
+   "phase": 7,
+   "title": "ICW: every move is two bodies, and Viper Bros gets its own ending",
+   "start_from": [
+    "ds/icw_source/match.c",
+    "ds/icw_source/arcade.c"
+   ],
+   "deliverable": "a grapple move or a submission hold shows both men in the shape of that move (a sleeper has a forearm under the chin, a slam has a body off the mat, a cover has chest on chest), the pad works like the AKI wrestling games, and Viper Bros ends each level with John Pork's money spread, uses white rocks and glass tubes for pickups, and finishes on level 8 with Viper between two money spreads",
+   "done_when": "the owner plays a match, sees every move look like the move on both men, loses a match to a chokehold that looks like a chokehold, and finishes Viper Bros level 8",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.68"
+   ],
+   "status": "done",
+   "owner": "freebuff",
+   "updated": "2026-12-11",
+   "notes": "Owner: 'the wrestler you play as and your opponent do not look like they are doing the move ... the controls should work like wrestlemania 2000'. match.c: pair_frame builds the attacker pose, the victim pose and the victim's world position from one anchored frame for body slam, DDT, neckbreaker, belly-to-belly suplex and chokeslam; hold_frame does the same for arm bar, leg lock and sleeper (the sleeper was the reported bug: the man taking it lay flat while the attacker knelt in front of him); the pin is chest on chest, head to head; the tie-up is a collar and elbow with both hands on the other man and the pad steers the move during the lock. Pad: A strike (chain), B grapple, B+dir picks the move, steer the lockup, L blocks, R+dir runs, Y pins or taunts, X uses or climbs. arcade.c Viper Bros: level ends with John Pork's money spread, pickups are white rocks and long glass tubes, level 8 is the last and ends with Viper between two bikini money spreads, HUD shows STAGE n/8. ROM 1,907,076 B md5 5964a74a; artifact, nine download zips and the release zip repacked and md5-checked. Checked in DeSmuME on -DMATCH_TEST -DMOVE_TEST: the tie-up reads as a tie-up, the slam lifts a body off the mat, the sleeper shows the attacker standing behind with the man on his knees in front of him (SLEEPER HOLD LOCKED IN!). Viper Bros checked on a -DARCADE_TEST=1 build that starts on level 8: John Pork's money spread at the level end, then the win scene with Viper between the two girls under STAGE 8/8; that check caught the scene being drawn off screen (world x = pcam) and it is fixed. NOT CHECKED: the arm bar and leg lock on screen, and the handheld."
   }
  ]
 }

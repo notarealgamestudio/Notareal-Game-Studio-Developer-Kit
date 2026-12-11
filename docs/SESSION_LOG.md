@@ -1,3 +1,42 @@
+## 2026-12-11 - Freebuff - ICW: every move is two bodies, and Viper Bros gets its own ending
+
+Owner: "one small thing ... viper bros on icw ... instead of ballerina cappuccina at the end of each level it should be
+John Pork doing a money spread and instead of gold coins ... white rocks and long glass cylinder tubes and the eighth
+level should be the final level ... the much larger thing ... what the wrestler you play as and your opponent does when
+you do each move ... I lost a match playing as Steve to Austin who did a chokehold but on my screen I was on the ground
+and Austin was standing with his arms out ... it should look like the actual move ... the controls should work in a way
+like I'm playing wrestlemania 2000 for the n64".
+Files changed: `ds/icw_source/match.c`, `ds/icw_source/arcade.c`, `ds/artifacts/icw_wrestling/icw_wrestling.nds`, the
+nine download zips that carry ICW and `releases/NOTAREAL_ROMS.zip` (ROM plus the source tree), `ds/docs/ICW_FIXES.md`,
+this log, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `downloads/README.md`.
+Cause of the chokehold: `S_SUB_A` knelt the attacker in front of the rival while `S_SUB_D` laid the rival flat. Every
+grapple also animated its two halves on separate timers in each man's own frame, so the victim was never where the move
+put him.
+Done:
+1. **Paired moves.** `pair_frame()` builds the attacker's pose, the victim's pose and the victim's world position from
+   one frame anchored on the attacker, for the body slam, DDT, neckbreaker, belly-to-belly suplex and chokeslam. The
+   move id is stored on both men when the grapple is decided, so both halves draw the same move and the timings (and so
+   the balance) are the old ones.
+2. **Submissions.** `hold_frame()` does the same for the arm bar, the leg lock and the sleeper. The sleeper is now a
+   forearm under the chin from behind, with the victim on his knees in front of the attacker clawing at the arm.
+3. **Cover and tie-up.** A pin is chest on chest, head to head. The tie-up is a collar and elbow for both men, and
+   pointing the pad during the lock re-chooses the move out of it.
+4. **Pad.** A strikes and chains; B grapples with the direction picking the move; L blocks; R+dir runs; Y pins or
+   taunts; X uses the weapon, the cage or the top rope. The on-screen hints list it.
+5. **Viper Bros.** Each level ends with John Pork's money spread instead of Ballerina Cappuccina; the pickups are white
+   rocks and long glass tubes instead of coins; level 8 is the last level and ends with Viper between two girls in
+   bikinis, each doing a money spread, then the cabinet ends the run. Triple T's Carved Quest is untouched.
+ROM `icw_wrestling.nds` 1,907,076 B, md5 `5964a74a`, header intact (ARM9 at 16,384, entry `0x02000800`); the artifact and
+every ICW copy in every zip were rewritten and checked by md5 (all `5964a74a`), and the release zip also carries the
+whole `ds/icw_source` tree. `make` in the ICW tree exits 0 with no `match.c` or `arcade.c` warning.
+Checked in DeSmuME here on a `-DMATCH_TEST -DMOVE_TEST` build: the tie-up reads as a tie-up, the body slam lifts a body
+horizontally off the mat and lays it out, and the sleeper shows the attacker standing behind with the victim on his knees
+under `SLEEPER HOLD LOCKED IN!`. Viper Bros was checked on a `-DARCADE_TEST=1` build that starts on level 8 and lands
+near the end: John Pork holds out the money spread at the level end, and the win scene shows Viper between the two
+girls under `STAGE 8/8`. That check caught the scene being drawn off screen (world x = pcam instead of the screen
+centre); it is fixed. NOT CHECKED: the arm bar, leg lock, DDT, neckbreaker, chokeslam and pin on screen; the handheld;
+the feel in the hands.
+
 ## 2026-12-10 (late) — Freebuff — Cruisin' the Planet: steering you can hold, and crashes you can see
 
 Owner: "the cruisin the planet game in icw, the steering is very difficult, no crash animations when colliding with cars

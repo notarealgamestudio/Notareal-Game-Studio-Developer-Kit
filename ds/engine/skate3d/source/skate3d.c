@@ -1276,8 +1276,10 @@ static void make_walkers(void)
 typedef struct { float u, v; int st, t; float ph; } Walker;       /* st 0 inside, 1 walking along the front, 2 going in through the door */
 static Walker WK[3];
 /* The club's front door stands behind the arena's far wall, so the girls dance and stroll on the raised deck behind the quarter pipe, in plain view of the follow camera (they used to stand outside the wall, hidden by it). */
-static float wk_y(void) { return PK->qh > 0 ? PK->qh : 0; }
-static void wk_world(float u, float v, float *x, float *z) { float sg = lvz > 0 ? 1.0f : -1.0f; *x = lmx + lux * u; *z = sg * (AZ - 1.7f) + lvz * v * 0.35f; }
+static float wk_y(void) { return 0; }
+/* The girls walk through the flat between the ramps, in the skater's way, which is the moving obstacle the level was
+ * meant to have. They used to walk on the deck behind the far coping, where nobody rode into them. */
+static void wk_world(float u, float v, float *x, float *z) { *x = u * 4.2f; *z = 3.0f + v * 2.2f; }
 static void walkers_reset(void) { for (int k = 0; k < 3; k++) { WK[k].st = 0; WK[k].t = 20 + k * 80; WK[k].ph = k * 2.0f; } }
 static void walkers_tick(void)
 {
@@ -1577,7 +1579,7 @@ static int try_grind(u32 kh, int dirx)                    // snap to the nearest
             gdir = (sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) >= 0 ? 1 : -1;
             yaw = atan2f(rx * gdir, rz * gdir) * DEG; yawvis = yaw;
             { int dn = dirn(dirx, (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? -1 : 0);   /* the pad picks the trick; the list is the owner's */
-              if (r->kind == 2 && lip) { gtype = dn == 1 ? 13 : dn == 2 ? 12 : dn == 3 ? 16 : dn == 4 ? 17 : 10; stall_t = 0; hp_done = 0; }   /* coping: axle, UP nose stall, DOWN disaster, LEFT invert, RIGHT bluntslide */
+              if (r->kind == 2 && lip) { gtype = dn == 1 ? 13 : dn == 2 ? 12 : dn == 3 ? 16 : dn == 4 ? 17 : 0; stall_t = 0; hp_done = 0; }   /* coping: X alone grinds along it (a stall came to a full stop), the pad picks a lip trick */
               else if (r->kind == 2) gtype = 0;
               else if (dn == 1) gtype = 1;                          /* nosegrind */
               else if (dn == 2) gtype = 2;                          /* 5-0 */
@@ -1621,7 +1623,7 @@ static int cope_catch(u32 kh, u32 kx)               /* kx is the key set that co
         yaw = atan2f(rx * gdir, rz * gdir) * DEG; yawvis = yaw;
         { int dx = (kh & KEY_RIGHT) ? 1 : (kh & KEY_LEFT) ? -1 : 0;
           int dn = dirn(dx, (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? -1 : 0);
-          gtype = dn == 1 ? 13 : dn == 2 ? 12 : dn == 3 ? 16 : dn == 4 ? 17 : 10;   /* X: axle stall, UP: nose stall, DOWN: disaster, LEFT: invert, RIGHT: bluntslide */
+          gtype = dn == 1 ? 13 : dn == 2 ? 12 : dn == 3 ? 16 : dn == 4 ? 17 : 0;   /* X alone grinds the coping; UP: nose stall, DOWN: disaster, LEFT: invert, RIGHT: bluntslide */
           stall_t = 0; hp_done = 0;
           add_trick(GRIND_N[gtype], GRIND_P[gtype]); }
         gtap_t = 0;
@@ -1819,14 +1821,17 @@ static int skate_game(void)
                  * The owner could not make one on a slow D-pad, so the window is 36 frames (0.6 s) and the second
                  * direction counts while it is still held, not only on the press. */
                 { int tap = (kd & KEY_UP) ? 1 : (kd & KEY_DOWN) ? -1 : 0; if (man_tap_t) man_tap_t--; if (up2_t) up2_t--;
+                  /* The owner could not get a manual to start. The chain is now a full second long, the second direction
+                   * counts on its press AND while it is held, a slow roll is enough, and the bottom of a ramp does not
+                   * refuse it either. UP then DOWN is a manual, DOWN then UP a nose manual. */
                   if (tap) {
                       if (tap == 1 && man_tap == 1 && man_tap_t) up2_t = 18;                /* UP, UP: boneless */
-                      if (!manual && man_tap_t && man_tap == -tap && spd > 0.02f && !onramp) manual_start = tap > 0 ? -1 : 1;
-                      man_tap = tap; man_tap_t = 36;
-                  } else if (!manual && man_tap_t && diry && man_tap == -diry && spd > 0.02f && !onramp) manual_start = diry > 0 ? -1 : 1;
+                      if (!manual && man_tap_t && man_tap == -tap && spd > 0.008f) manual_start = tap > 0 ? -1 : 1;
+                      man_tap = tap; man_tap_t = 60;
+                  } else if (!manual && man_tap_t && diry && man_tap == -diry && spd > 0.008f) manual_start = diry > 0 ? -1 : 1;
                   else manual_start = 0; }
                 if (manual_start || manual) {                               /* a manual lasts until you ollie out or lose the balance */
-                    if (!manual && spd > 0.02f && !onramp && manual_start) { manual = manual_start; mbal = 0; mvel = 0; bank_t = 0; land_win = 0; man_btn = 0; man_btn_t = 0;
+                    if (!manual && spd > 0.008f && manual_start) { manual = manual_start; mbal = 0; mvel = 0; bank_t = 0; land_win = 0; man_btn = 0; man_btn_t = 0;
                         add_trick(manual > 0 ? "MANUAL" : "NOSE MANUAL", 60); }
                     if (manual) {                                                          /* forgiving balance: weak drift, damped, a wide safe zone; up / down steer it back */
                         mvel += (rand() % 200 - 100) * 0.000006f + mbal * 0.0005f - diry * manual * 0.0011f + dirx * 0.0004f;
@@ -1882,7 +1887,7 @@ static int skate_game(void)
                          * forward in proportion to speed and slope, whichever way it is hit */
                         float ax_ = sinf(yaw / DEG), az_ = cosf(yaw / DEG), q0x, q0z;
                         float g1 = surf(sx + ax_ * spd, sz + az_ * spd, &q0x, &q0z), rise = g1 - gy;
-                        if (!onramp && spd > 0.06f && gy > 0.12f && rise < 0.002f && lastrise > 0.008f) {
+                        if (!onramp && !(PK->qh > 0 && fabsf(sz) >= AZ - 2.4f) && spd > 0.06f && gy > 0.12f && rise < 0.002f && lastrise > 0.008f) {
                             /* The lip gives height first. The old launch added only a little vy, so the run-up carried the board
                              * low across the park towards the middle: the owner saw a ramp "push him forward". A wedge now uses
                              * its own launch value (XWedge.lv), and every ramp lip rises at least 0.14 (about 0.9 m of air). */
@@ -2001,7 +2006,7 @@ static int skate_game(void)
                          * 0.30, so a plain run-up threw the skater several metres up a two metre ramp. Now a plain run-up gives
                          * about 0.6 m of air over the coping and a pumped one about 1.6 m. The board leaves from where it is; it
                          * is not lifted to the deck. */
-                        vy = 0.050f + spd * 0.50f; if (vy > 0.19f) vy = 0.19f;
+                        vy = 0.085f + spd * 0.80f; if (vy > 0.26f) vy = 0.26f; if (vy < 0.16f) vy = 0.16f;   /* an air the owner can see: at the speed cap this is about 4 m */
                         vz_air = sg * 0.0015f; spd *= 0.95f;   /* the wall is vertical at the lip: the board goes almost straight up */
                         if (kh & KEY_X) cope_catch(kh, kh);                          // hold X at the lip: grind the coping instead of flying off it
                     } else if (air && !vert && az >= AZ - 2.2f && sy < PK->qh - 0.2f) { nz = sg * (AZ - 2.25f); yaw = 180 - yaw; spin = -spin; spd *= 0.7f; }   // flew into the wall below the lip
@@ -2379,7 +2384,10 @@ static void level_dress(int which)
     /* Scenery that frames the level. Everything is placed on the arena: the back-wall rows run the full width, and the props
      * stand at the same relative spots they had in the old 36 x 32 m park (SX / SZ turn an old coordinate into this arena's). */
     #define SX(v) ((v) * KX)
-    #define SZ(v) ((v) * KZ)
+    /* Old street coordinates scale to the arena, but the back row of the old 36 x 32 m park (-12 m and beyond) lands on
+     * the DECK of the far quarter pipe on these 68 m arenas: a 6 m brick wall stood straight across the vert ramp. The
+     * back rows now stand just outside the arena wall, which they rise over. */
+    #define SZ(v) ((v) < -12.0f ? -(AZ + 0.1f) - (-12.0f - (v)) * 0.35f : (v) * KZ)
     box(-AX, 0, SZ(-16.1f), AX, 0.01f, SZ(-15.2f), 0, 0, 0);          /* (keeps the far strip's depth sorted under everything below) */
     switch (which & 3) {
     case 0:   /* North Caldwell: hedge and trees along the back, stone gateposts, the pool out in the corner */
@@ -2404,8 +2412,8 @@ static void level_dress(int which)
         for (int i = 0; i < 12; i++) zq(-AX, 0.4f + i * 0.45f, AX, 0.45f + i * 0.45f, SZ(-14.98f), 30, 20, 34);
         box(-AX + 1, 4.1f, SZ(-15.0f), AX - 1, 4.2f, SZ(-14.9f), 255, 70, 170); box(-AX + 1, 4.5f, SZ(-15.0f), AX - 1, 4.6f, SZ(-14.9f), 70, 230, 255);
         box(-3.2f, 2.0f, SZ(-15.0f), 3.2f, 3.6f, SZ(-14.8f), 24, 10, 20); sign_text(0, 2.12f, SZ(-14.78f), 0.17f, "OPEN", 70, 230, 255);
-        for (int i = 0; i < 6; i++) { float x = SX(-9.0f + i * 3.6f), z = SZ(13.0f); box(x, 0, z, x + 0.1f, 1.0f, z + 0.1f, 214, 176, 60); prop(x - 0.08f, z - 0.08f, x + 0.18f, z + 0.18f, 1.1f); box(x - 0.1f, 1.0f, z - 0.1f, x + 0.2f, 1.1f, z + 0.2f, 214, 176, 60); }
-        box(SX(-9.0f), 0.75f, SZ(13.0f) + 0.03f, SX(9.0f), 0.82f, SZ(13.0f) + 0.07f, 170, 20, 40);
+        for (int i = 0; i < 6; i++) { float x = AX - 1.5f, z = -9.0f + i * 3.6f; box(x, 0, z, x + 0.1f, 1.0f, z + 0.1f, 214, 176, 60); prop(x - 0.08f, z - 0.08f, x + 0.18f, z + 0.18f, 1.1f); box(x - 0.1f, 1.0f, z - 0.1f, x + 0.2f, 1.1f, z + 0.2f, 214, 176, 60); }
+        box(AX - 1.53f, 0.75f, -9.0f, AX - 1.43f, 0.82f, 9.0f, 170, 20, 40);   /* the rope runs along the side wall now, not across the vert ramp */
         break;
     default:  /* Barone Sanitation: a chain-link yard, dumpsters and a truck with BARONE on the side */
         box(-AX, 0, SZ(-16.1f), AX, 3.4f, SZ(-15.9f), 150, 154, 160);

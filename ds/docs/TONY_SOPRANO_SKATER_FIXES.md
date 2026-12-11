@@ -1,5 +1,39 @@
 # Tony Soprano Pro Skater (DS) - what was wrong, what fixed it
 
+## Manuals, vert air, the coping grind, the Bada Bing wall and the dancers (2026-12-11, eighth pass)
+Owner: "I still don't seem to be able to do a manual or a nose manual, and when you grind on the vert ramps it's still
+sometimes comes to a full stop, you still don't really catch any air and the bottle being has a wall covering up part of
+the vert ramp making it impossible to use and if you recall the dancers are supposed to be walking through as an
+obstacle".
+
+1. **Manual.** The chain window is now 60 frames (a full second, was 36), the second direction counts while it is held
+   as well as on its press, the speed gate is 0.008 (was 0.02) and the bottom of a ramp no longer refuses it. The
+   direction: UP then DOWN is a manual, DOWN then UP a nose manual.
+2. **Vert air.** Two rules fought at the lip. The generic ramp launch fired on the flat deck first and gave at most 0.14
+   (about 1.4 m), and the vert launch itself was 0.05 + 0.5 x speed, capped at 0.19. The generic launch now leaves the
+   quarter pipe alone (from `AZ - 2.4` inward it does not fire) and the vert launch is `0.085 + 0.8 x speed`, kept
+   between 0.16 and 0.26: about 4 m at the speed cap.
+3. **Coping grind.** X alone on the coping snapped to a lip trick (an axle stall), and a lip trick sets the speed to
+   zero for up to 40 frames - the full stop. X alone now grinds along the coping as a 50-50; the pad still picks the
+   lip tricks (UP nose stall, DOWN disaster, LEFT invert, RIGHT bluntslide).
+4. **The Bada Bing wall.** The back row of scenery was placed with the old 36 x 32 m street coordinates scaled by KZ,
+   which on the 68 m arena put Bada Bing's 6 m brick wall on the deck across the far quarter pipe; the velvet rope line
+   crossed the near one. The back rows now stand just outside the arena wall, where they rise over it, and the rope runs
+   along the side wall.
+5. **The dancers.** The three walkers crossed the deck behind the coping, where nobody could reach them. They now walk
+   through the flat between the ramps at floor level, in the skater's way; touching one still bails.
+
+Built: `make` in `ds/engine/skate3d` (BlocksDS) and `node ds/tools/build_soprano.js` wrote DS `glorified_crew.nds`
+**564,604 B**, md5 `4537880218c237b4019576d563acbc9e`, data 56,416/65,536, sections SKCF,SKPK,SKLV,SKCH,SKLM,ASET,MUSC
+(the original ten songs).
+
+**Seen in DeSmuME**, on a test build that starts on the Bada Bing campaign level: the manual starts on UP then DOWN and
+holds; the skater rides the far quarter pipe and launches off the lip (height 4.7 m, falling at 0.074 a frame at the top
+of the arc); the far ramp is clear, with the brick wall behind the outer wall; one of the walkers is drawn out on the
+flat. **Not seen:** a coping grind in this build, a dancer collision, and the handheld.
+
+## The original soundtrack is back (2026-12-11, seventh pass)
+
 ## The original soundtrack is back (2026-12-11, seventh pass)
 Owner: "the music you put on Tony Soprano is really bad can you put the original music back".
 

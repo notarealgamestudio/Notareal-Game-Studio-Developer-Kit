@@ -1,3 +1,32 @@
+## 2026-12-11 - Freebuff - Tony Soprano DS: manuals, vert air, the coping grind, the Bada Bing wall, the dancers
+
+Owner: "I still don't seem to be able to do a manual or a nose manual, and when you grind on the vert ramps it's still
+sometimes comes to a full stop, you still don't really catch any air and the bottle being has a wall covering up part of
+the vert ramp making it impossible to use and if you recall the dancers are supposed to be walking through as an
+obstacle".
+Files changed: `ds/engine/skate3d/source/skate3d.c`, `ds/engine/skate3d/nr_skate3d.nds` (engine template),
+`ds/artifacts/tony_soprano_pro_skater/glorified_crew.nds`, the nine download zips and `releases/NOTAREAL_ROMS.zip`,
+`ds/docs/TONY_SOPRANO_SKATER_FIXES.md`, this log, `docs/plan/tasks.json` (WP-7.71), `docs/TASKBOARD.md`,
+`downloads/README.md`.
+Done:
+1. **Manual.** Window 36 -> 60 frames, the second direction counts while held, speed gate 0.02 -> 0.008, allowed at the
+   bottom of a ramp.
+2. **Vert air.** The generic ramp launch fired on the deck before the vert launch and gave about 1.4 m; it now skips the
+   quarter pipe lip. The lip launch is `0.085 + 0.8 x speed`, 0.16..0.26 (about 4 m at the cap), up from 0.05 + 0.5 x
+   speed, capped at 0.19.
+3. **Coping grind.** X alone snapped to a lip trick, which stops the board for 40 frames. X alone now grinds the coping
+   (50-50); the pad picks the lip tricks.
+4. **Bada Bing wall.** The level's back scenery was scaled from the old street coordinates and Bada Bing's 6 m wall sat
+   across the far quarter pipe; the rope line crossed the near one. Back rows now stand outside the arena wall, the rope
+   runs along the side wall.
+5. **Dancers.** The three walkers now cross the flat between the ramps at floor level instead of the deck behind the
+   coping; touching one still bails.
+ROM `glorified_crew.nds` 564,604 B, md5 `4537880218c237b4019576d563acbc9e`, data 56,416/65,536, sections
+SKCF,SKPK,SKLV,SKCH,SKLM,ASET,MUSC (the original ten songs). All ten zips repacked and every copy checked by md5.
+Seen in DeSmuME on a test build that starts on the Bada Bing level: the manual starts and holds, the skater launches
+off the far quarter pipe (4.7 m up), the ramp is clear of the brick wall, and a walker is drawn on the flat.
+Not seen: a coping grind in this build, a dancer collision, the handheld.
+
 ## 2026-12-11 - Freebuff - Tony Soprano DS: the original music is back
 
 Owner: "the music you put on Tony Soprano is really bad can you put the original music back".

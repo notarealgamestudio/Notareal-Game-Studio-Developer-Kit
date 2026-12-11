@@ -2062,6 +2062,25 @@
    "owner": "freebuff",
    "updated": "2026-12-11",
    "notes": "Owner: 'the music you put on Tony Soprano is really bad can you put the original music back'. build_soprano.js composed six songs from kit/nrmusic.js on 10 December; those are gone. The ten songs the game shipped with are stored as ds/tools/tony_soundtrack.musc (40,836 B MUSC payload, the same bytes the build at commit 4fb7ca3 played) and the builder attaches it after ASET; a --music MIDI folder still wins when present, and NR.buildDSSkate still packs the editor's songs. DS ROM glorified_crew.nds 564,604 B md5 3868ea9c, data 56,416/65,536, sections SKCF,SKPK,SKLV,SKCH,SKLM,ASET,MUSC, ten songs read back by a host script. N64 file unchanged (2,101,248 B md5 5d95c20b, no music player). ROM booted in DeSmuME: logo, title scene and Bada Bing draw. All nine download zips and the release repacked and md5-checked. NOT HEARD: no sound output in the headless emulator."
+  },
+  {
+   "id": "WP-7.71",
+   "phase": 7,
+   "title": "Tony Soprano DS: manuals, vert air, the coping grind, the Bada Bing wall and the dancers",
+   "start_from": [
+    "ds/engine/skate3d/source/skate3d.c",
+    "ds/docs/TONY_SOPRANO_SKATER_FIXES.md"
+   ],
+   "deliverable": "a manual and a nose manual start on the D-pad, a vert ramp gives real air, a coping grind rolls instead of stopping, Bada Bing's far vert ramp is clear of the back wall and of the rope line, and the dancers cross the flat as an obstacle",
+   "done_when": "the owner starts a manual and a nose manual, grinds a vert coping without stopping, gets air off a vert ramp, skates both Bada Bing ramps, and hits a dancer",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.70"
+   ],
+   "status": "done",
+   "owner": "freebuff",
+   "updated": "2026-12-11",
+   "notes": "match.c style changes are in ds/engine/skate3d/source/skate3d.c: manual chain window 36->60 frames, second direction counts while held, speed gate 0.008, allowed at a ramp bottom; the generic ramp launch now skips the quarter pipe lip (AZ-2.4) so the vert launch runs, and that launch is 0.085+0.8*spd, 0.16..0.26; X alone on the coping is a 50-50 grind instead of an axle stall that set spd 0 for 40 frames; level_dress SZ now puts the old back rows outside the arena wall (Bada Bing's 6 m wall and rope line no longer cross the ramps) and the rope runs along the side wall; walkers cross the flat at floor level instead of the deck behind the coping. DS ROM glorified_crew.nds 564,604 B md5 4537880218c237b4019576d563acbc9e, data 56,416/65,536, original ten songs; all ten zips repacked and md5-checked. Seen in DeSmuME on a test build starting in Bada Bing: manual starts and holds, 4.7 m air off the far quarter pipe, the ramp is clear, a walker is drawn on the flat. NOT SEEN: a coping grind in this build, a dancer collision, the handheld."
   }
  ]
 }

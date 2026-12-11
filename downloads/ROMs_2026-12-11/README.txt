@@ -21,7 +21,13 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Newest (11 December, latest): ICW ramp grind and air trick fix.
+Newest (11 December, latest): no beep on menu picks.
+
+  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  0a340d9e
+  Picking a level, starting a game and moving a line of dialogue
+  no longer beep. Coins, the bell, tricks and landings still sound.
+
+Before that (11 December): ICW ramp grind and air trick fix.
 
   roms/NDS/ICW Indie Promotion.nds 1,941,892 B  afb718e1
   On a quarter pipe, X alone now grinds along the lip instead
@@ -104,7 +110,7 @@ roms/NDS
   Cosmos Keeper.nds                          344,444  2d2b078b
   Friendship Bracelets.nds                   248,700  42e43279
   Hollow Chorus.nds                          330,108  1731d1f4
-  ICW Indie Promotion.nds                  1,941,892  afb718e1
+  ICW Indie Promotion.nds                  1,941,892  0a340d9e
   Moonlight Holler.nds                       378,236  421a1f21
   Somari Maker.nds                           522,620  70a93626
   Tony Soprano Pro Skater - Glorified Crew.nds 564,604 45378802

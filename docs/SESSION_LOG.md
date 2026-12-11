@@ -1,3 +1,21 @@
+## 2026-12-11 - Freebuff - no beep when a screen changes
+
+Owner: "anytime you select a level or start a new game it makes this annoying beeping sound as it transitions from one
+screen to another".
+Files changed: `ds/icw_source/source/ui.c`, the ROM in `ds/artifacts/icw_wrestling`, `downloads/ROMs_2026-12-11`, the
+downloads READMEs, `docs/plan/tasks.json` (WP-7.82), `docs/TASKBOARD.md`, this log.
+
+`input_scan()` played `SFX_OK` (a 1320 Hz square) on every A or START press and `SFX_UI` (880 Hz) on every stylus tap, so
+every menu pick, every level start and every line of dialogue chirped. Both calls are gone; the sounds the game means to
+make stay (coin, bell, trick, landing, bail).
+
+Checks: clean `make` gives `icw.nds` 1,941,892 B md5 `0a340d9e`. In headless DeSmuME, counting the mailbox commands that
+reach a sound-effect channel, four A presses on the main menu queued 8 commands on the beeping ROM (PSG then kill, twice
+per press) and 0 on this one, with 0 in a quiet window on both. The ROM boots to the menu.
+
+NOT TESTED: the handheld; and the ear, because the emulator here runs with audio off. The command count is what proves the
+beep is gone, not a listen.
+
 ## 2026-12-11 - Freebuff - ramp grinds travel, and an air trick can end in a grind
 
 Owner: "when I try and grind the vert ramps it often will grind but then not move across the rail at the top of the vert

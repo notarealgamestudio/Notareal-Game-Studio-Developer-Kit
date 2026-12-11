@@ -186,7 +186,8 @@ void input_scan(void)
     }
     pad_xy_down = pad_xy_now & ~pad_xy_prev; pad_xy_prev = pad_xy_now;
     sfx_tick();
-    if (keysDown() & (KEY_A | KEY_START)) sfx(SFX_OK);
+    /* No beep on A, START or a tap. This used to play a 1320 Hz square on every press and a 880 Hz one on every tap,
+     * so every menu pick, every level start and every line of dialogue chirped. The owner asked for it out. */
     tap_now = 0;
     {   /* The pen state comes from the mailbox, not from libnds's copy of it. The copy could hold a stale
          * position after the pen lifted, which kept the screen reported as touched and swallowed every tap after
@@ -200,7 +201,7 @@ void input_scan(void)
         }
         if (pen) {
             tap_pos = t; tap_seen = 1;
-            if (!tap_fired) { tap_fired = 1; tap_now = 1; sfx(SFX_UI); }
+            if (!tap_fired) { tap_fired = 1; tap_now = 1; }
             tap_was = 1;
         } else {
             if (tap_was && !tap_fired && tap_seen) tap_now = 1;

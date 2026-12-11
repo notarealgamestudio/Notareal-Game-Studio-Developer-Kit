@@ -1,14 +1,19 @@
 # Every ROM in one zip, current as of 11 December 2026, evening
 `Notareal_ROMs_all_updated_2026-12-11.zip` (7.3 MB, 37 ROMs, 40 MB unpacked) holds every current ROM that ships with the kit:
 DS, N64, GB, GBC, GBA, NES, SFC and PSX, in the same `roms/` layout the handheld uses, plus `README.txt` with the full
-list, sizes and md5s. The ICW ROM inside is the latest build, md5 `afb718e1`.
+list, sizes and md5s. The ICW ROM inside is the latest build, md5 `0a340d9e`.
 
 The older `Notareal_ROMs_all_2026-12-11.zip` has the same files and is also current; keep using it if you already have it.
 
 # Finishing an ICW story now unlocks something (11 December 2026)
-`ICW Indie Promotion.nds` is 1,941,892 B (md5 `afb718e1`). Every story saves a reward when it reaches THE END.
+`ICW Indie Promotion.nds` is 1,941,892 B (md5 `0a340d9e`). Every story saves a reward when it reaches THE END.
 
-# Jabroni Hawk: ramp grinds move, and an air trick can end in a grind (11 December 2026, latest)
+# No beep on a menu pick or a level start (11 December 2026, latest)
+Every A press played a short square-wave beep at 1320 Hz, and every stylus tap an 880 Hz one: picking a level, starting
+a game, moving a line of dialogue on. Those two sounds are gone, so the screens change in silence. The sounds the game
+means to make stay: coins, the bell, tricks, landings and bails.
+
+# Jabroni Hawk: ramp grinds move, and an air trick can end in a grind (11 December 2026)
 On a quarter pipe, X alone used to lock an axle stall, which holds one spot, so a ramp grind did not move. X alone is
 now a coping grind that runs along the lip. A direction on the lip still gives the stall tricks (UP nose stall, DOWN
 disaster, LEFT invert, RIGHT bluntslide).

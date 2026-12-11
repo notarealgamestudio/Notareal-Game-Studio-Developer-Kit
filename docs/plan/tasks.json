@@ -2214,6 +2214,20 @@
       ],
       "done_when": "A grind on the lip of a quarter pipe moves along it, and a flip or grab in the air can end in a grind with the combo kept.",
       "notes": "Owner: a vert ramp grind does not move across the rail at the top, and a flip in the air cannot catch a rail as he lands. Cause 1: catching the coping from a vert air always chose a lip trick, and a lip trick holds one spot. X alone is now a coping grind along the lip; UP nose stall, DOWN disaster, LEFT invert, RIGHT bluntslide keep the stalls. Cause 2: the air branch only acted on the press frame of X. A held X now catches a rail or the coping, and the landing frame checks for a rail before it lands. Extras: a coping grind that reaches the wall drops into the ramp instead of bouncing at the top, a rail just left is off-limits for 24 frames and a snap must be inside the rail, not at its end, so a held X does not fill the combo with repeats. Checks: clean make gives icw.nds 1,941,892 B md5 afb718e1; probe shows one 50-50 the full lip (x 4.0 to 16.9) then a drop-in and bank, and a Y flip followed by held X gives flip + 50-50 across x 3.5 to 9.4 (shots/icw_skate_grind_combo.png). Not tested: the handheld, a hand-played flip into a rail, a non-ramp rail."
+    },
+    {
+      "id": "WP-7.82",
+      "phase": 7,
+      "title": "ICW: no beep on a menu pick, a level start or a tap",
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.81"
+      ],
+      "done_when": "Changing screens with A, START or the stylus makes no sound; the sounds the game means to make still play.",
+      "notes": "Owner: selecting a level or starting a new game makes an annoying beeping sound in the transition. Cause: input_scan() played SFX_OK (1320 Hz square) on every A or START press and SFX_UI (880 Hz) on every tap, so every menu pick, level start and dialogue line chirped. Both calls removed. Checks: clean make gives icw.nds 1,941,892 B md5 0a340d9e; a mailbox count of commands reaching a sound-effect channel shows 8 commands for four A presses on the beeping ROM (PSG then kill each) and 0 on this one, with 0 in a quiet window on both. Not tested: the handheld, and the ear, because the emulator runs with audio off."
     }
   ]
 }

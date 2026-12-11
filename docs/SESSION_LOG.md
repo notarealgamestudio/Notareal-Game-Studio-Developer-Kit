@@ -1,3 +1,26 @@
+## 2026-12-11 - Freebuff - mid-air trick combos tested on Tony (DS); Jabroni cannot be reached
+
+Owner: "test the mid air trick combos on tony soprano and jabroni hawk, Im trying to make sure it isnt still broken".
+Files changed: `shots/tony_air_combo_in_air.png`, `shots/tony_air_combo_banked.png`, this log, `docs/plan/tasks.json`
+(WP-7.76), `docs/TASKBOARD.md`. No game code changed.
+
+Method: the Tony DS ROM was run in headless DeSmuME (py-desmume, `scripts in /tmp/t2.py`, screenshots + the combo
+string read from RAM and then checked on the screen). The script boots, starts North Caldwell, holds UP to the quarter
+pipe and presses keys inside the vert air. The game has no debug probe in the shipped ROM (dbg_v needs `-DSK_DBG`), so the
+air state was judged from the combo text and the frames, not from a counter.
+
+Seen: one vert air with four different tricks, on screen as `HEELFLIP + IMPOSSIBLE + NOSEGRAB + DOUBLE IMPOSSIBLE` with the
+combo line `793 x 4` (shot `shots/tony_air_combo_in_air.png`). A second run with three of them landed `PERFECT LANDING`
+and banked `513 x 4 = 2052`, score 7006 (shot `shots/tony_air_combo_banked.png`). So the counter, the names and the double
+upgrade all work in one air. One run with a fourth trick pressed right before the wheels landed ended in a bail: the rule
+is that a flip still turning at the landing bails, as in the real games, and this air is about 1.3 s, so four tricks is
+tight. Three is comfortable.
+
+NOT TESTED: Jabroni Hawk. In the shipped ICW ROM its skater is only reached by `house_run()`, which `ds/icw_source/main.c`
+calls only under `HOUSE_TEST`, and the skate game itself only under `SKATE_TEST` (`skate_test()`); `grep -rn "house_run"`
+over `ds/icw_source/*.c` finds no other caller. The repo has no ICW Makefile and no generated `menu_0_bin.h`/font/texture
+includes, so a test build cannot be made here either. Jabroni is therefore unverified, not proven working.
+
 ## 2026-12-11 - Freebuff - Bmac gets one view, and Get Away Drivers boots
 
 Owner: "getaway drivers crashes at boot, bmac goes to war shows me a 3rd person character and 1st person arms", and "any

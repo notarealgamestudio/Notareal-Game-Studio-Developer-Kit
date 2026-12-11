@@ -2140,6 +2140,15 @@
    "agent": "freebuff",
    "depends": "-",
    "notes": "the owner sees one clean first-person view in Bmac, and Get Away Drivers starts on the RG DS Plus. Bmac: play drew the third-person body (draw_chars) and the 2D first-person hands (draw_hands) at the same time, from a camera 5.2 m behind at 3.3 m. Now a fp_view flag puts the lens at eye height (EYE_H 1.62) and draw_chars skips Bmac's own body while he is alive in first person; death and the execution cinematics keep the third-person camera. draw_hands runs for every weapon and a new 2D gun view model takes recoil and reload dip. ROM 2,101,248 B md5 3c6bd8a1. Seen in ParaLLEl: shots/bmac_view_before.png (body plus gloves), shots/bmac_view_after_fists.png (eye level, fists, no body), shots/bmac_view_after_gun.png. test_bmac_n64.js 4 pass, test_bmac.js 16 checks 0 failed. Get Away Drivers is built from engine/cruise64 (not richmond64); its menus and HUD formatted text with newlib snprintf, whose argument fetch uses LWU, and the ARM64 ParaLLEl recompiler on the RG DS Plus dies with SIGILL on it. New engine/cruise64/source/crfmt.h holds its own cr_fmt plus #define snprintf cr_fmt, included first in main.c; mips64-elf-nm -u build/source/main.o lists no printf or sprintf symbol. ROM 4,198,400 B md5 8ab65f5a. Seen in ParaLLEl: title, STORY MODE menu, car select, race HUD with zero-padded text. NOT VERIFIED: the ARM64 SIGILL cannot be reproduced on this x86_64 machine, so the handheld is the only proof; no person played either game. NOT DONE: Jabroni Hawk. Its skater is a separate copy of the Tony code in ds/icw_source/house.c (landing tolerance 42 degrees against Tony's 70, revert window 12 frames against 22), and this repo has no build file for the ICW ROM, so no ported change could be built or tested."
+  },
+  {
+   "id": "WP-7.76",
+   "title": "Mid-air trick combos tested on Tony (DS); Jabroni unreachable",
+   "status": "done",
+   "owner": "freebuff",
+   "agent": "freebuff",
+   "depends": "-",
+   "notes": "Headless DeSmuME run of ds/artifacts/tony_soprano_pro_skater/glorified_crew.nds: one vert air registered four different tricks, on screen as HEELFLIP + IMPOSSIBLE + NOSEGRAB + DOUBLE IMPOSSIBLE with 793 x 4 (shots/tony_air_combo_in_air.png), and a three-trick air landed PERFECT LANDING and banked 513 x 4 = 2052 with score 7006 (shots/tony_air_combo_banked.png). A fourth trick pressed just before the wheels landed bails, which is the real games rule and a 1.3 s vert air. NOT TESTED: Jabroni Hawk. house_run() is only called under HOUSE_TEST and skate_test() only under SKATE_TEST in ds/icw_source/main.c, no other caller exists, and the repo has no ICW Makefile or generated menu/font includes, so it can be neither reached in the ROM nor built here. Unverified, not proven working."
   }
  ]
 }

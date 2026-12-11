@@ -1,3 +1,11 @@
+# Two N64 games rebuilt (11 December 2026)
+`BMac Goes to War.z64` is 2,101,248 B (md5 `3c6bd8a1`). Play is one view now: the camera sits at Bmac's eyes and his
+own third-person body is not drawn, so his back and the floating hands are no longer on screen together. The fists and
+a new gun are drawn at the bottom of the screen.
+`Get Away Drivers.z64` is 4,198,400 B (md5 `8ab65f5a`). Its menu and HUD text no longer go through libdragon's printf.
+That code uses the LWU instruction, which the ARM64 ParaLLEl core on the RG DS Plus dies on. The game boots in the
+ParaLLEl core here: logo, title, STORY MODE menu, car select and the race.
+
 # Every current ROM in one folder (11 December 2026)
 `ROMs_2026-12-11/` holds all 26 current ROMs in the handheld's folders, plus `README.txt` with the size and md5 of each
 file. The same set is packed as `Notareal_ROMs_all_2026-12-11.zip` (7.3 MB). Copy each folder to the same folder on the
@@ -7,7 +15,7 @@ handheld:
 - `roms/SFC` (4), `roms/GB` (2), `roms/GBC` (2), `roms/GBA` (2), `roms/NES` (1), `roms/PSX` (2, open the `.cue`)
 Five files are newer than the 10 December pack: `ICW Indie Promotion.nds` (1,907,076 B `5964a74a`, every move and hold
 drawn as two bodies, Viper Bros ends on level 8), `Somari Maker.nds` (522,620 B `70a93626`, the spin dash), `BMac Goes to
-War.z64` (2,101,248 B `50508a0d`, no crash before the menu), `Convenience Store 64.z64` (4,198,400 B `e5c13d10`, no
+War.z64` (2,101,248 B `3c6bd8a1`, one first-person view), `Convenience Store 64.z64` (4,198,400 B `e5c13d10`, no
 crash before the menu) and `Tony Soprano Pro Skater - Glorified Crew.nds` (564,604 B `45378802`, the eight-pass play
 fixes with all ten songs). The rest are the 10 December builds and did not change. Somari was played in DeSmuME; Bmac
 and the store booted in the headless ParaLLEl N64 core. Nothing here was played on the handheld.
@@ -65,7 +73,8 @@ The ICW Indie Promotion ROM must be 1,907,076 B (md5 `5964a74a`). If yours is 1,
 - `roms/NDS/Somari Maker.nds` 522,620 B `70a93626` — hold DOWN and tap A to charge a spin dash (each tap spins the hero faster and fills the bar; release DOWN to launch at up to 1.5x run speed); the wide loop, the Sonic tunnels, Dr. Gatorman
 - `roms/NDS/Friendship Bracelets.nds` 248,700 B `42e43279` and `roms/NDS/Hollow Chorus.nds` 330,108 B `1731d1f4` — both had an empty game-data block and booted into nothing; they boot into their own game now
 - `roms/N64/Tony Soprano Pro Skater - Glorified Crew.z64` 2,101,248 B `5d95c20b` — rebuilt from the same fixed engine as the DS build, with the ramp launch, the coping grind and the D-pad manual; its second and third flip in one air are open (B again after 4 frames gives DOUBLE and TRIPLE), so the N64 vert ramps and air combos match the DS ones
-- `roms/N64/BMac Goes to War.z64` 2,101,248 B `50508a0d` — the stick walks Bmac where you point it, the camera follows, and the shot goes where the crosshair is; this build stops the crash that happened before the menu screen on the RG DS Plus: the menu text no longer goes through libdragon's printf (see below the list)
+- `roms/N64/BMac Goes to War.z64` 2,101,248 B `3c6bd8a1` — first person: the camera is at Bmac's eyes, his own body is
+  not drawn in that view (no more body plus floating hands), and the fists and a new gun sit at the bottom of the screen;
 `README.txt` inside says what changed in each one and what was checked. The Tony vert numbers come from a DS emulator run on a build with the same vert code; Somari, Friendship Bracelets and Hollow Chorus were booted there in their own work today. This round fixes the two things the owner reported on all three skate builds: the skater no longer sticks to a vert
 coping (a lip stall now ends on X too, after 40 frames instead of 75/120, and a 20-frame lockout stops the held button
 from grabbing the pipe again), and the N64 Tony can flip again in the same air, so doubles, triples and a flip then a grab

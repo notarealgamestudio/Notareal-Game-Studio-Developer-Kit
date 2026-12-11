@@ -3,6 +3,7 @@
 #include <libdragon.h>
 #include <stdio.h>
 #include <string.h>
+#include "crfmt.h"   /* own formatter: newlib's snprintf dies on the handheld's ARM64 ParaLLEl core (LWU/SIGILL) */
 #include "../../../../n64/notareal_splash.h"
 #include "../../../../n64/nr_present32.h"
 #define MUS_RATE 16000   /* the instrument samples are 16 kHz: mixing at 22 kHz only cost CPU */

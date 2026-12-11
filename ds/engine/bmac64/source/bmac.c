@@ -306,6 +306,11 @@ static float p_x, p_z, p_yaw, p_ph, p_walk, p_cyaw, p_kick; static int p_hp, p_s
 static int p_wep, p_own, p_mag[W_COUNT], p_res[W_COUNT], p_reload, p_firecd, p_flash, p_gren, p_sprint, p_sprintcd, p_intel, p_kills, p_score, p_hurt, p_dryload;
 static int p_mt, p_mk, p_mhit, p_cw, p_combo, p_pose, p_dead;
 static int p_recoil;                 /* ticks the in-hand weapon is still kicking after a shot */
+/* First person is the view. The camera used to sit 5.2 m behind the skater-style third-person body while the 2D
+ * fists were painted over the picture, so play showed his own back and two loose gloves at once. In first person the
+ * lens sits at his eyes, his own body is not drawn (it is behind the lens), and the hands and the gun are. The
+ * execution cinematics keep the third-person camera and the body, because they are a staged shot, not the player. */
+static int fp_view = 1;
 static int p_burst, p_burstcd, p_heat, p_over, p_zoom, p_block, p_reload_anim;
 /* ---- the execution: a short cinematic finish (see EXEC_* in bm_data.h) ---- */
 enum { EXEC_STAND, EXEC_WALL, EXEC_GROUND, EXEC_AIR };
@@ -1743,7 +1748,10 @@ static void draw_chars(void)
     int bare = (p_wep == W_FISTS || p_wep == W_SWORD);
     int mode = bare ? 0 : (p_flash > 0 || p_firecd > WEAPONS[p_wep].rate - 8) ? 2 : 1; if (p_dead) mode = 0;
     g_offgun = (p_off && p_wep != W_FISTS) ? p_off : 0;
-    draw_person(p_x, p_y, p_z, p_yaw, c->body, c->pants, c->skin, c->hair, 1.05f, p_ph, p_walk, mode, p_mt > 0 ? p_mk + 1 : 0, prog, p_dead ? 1.4f : 0, p_hurt > 12, 1, 1, p_wep, kick, dip, p_hurt > 0 ? (p_hurt >> 2) : 0);
+    /* first person: his own body sits behind the lens, so drawing it put his back and head in the middle of the
+     * picture, in front of the hands. A dead body is still drawn, because the fall is worth seeing. */
+    if (!fp_view || p_exec || p_dead)
+        draw_person(p_x, p_y, p_z, p_yaw, c->body, c->pants, c->skin, c->hair, 1.05f, p_ph, p_walk, mode, p_mt > 0 ? p_mk + 1 : 0, prog, p_dead ? 1.4f : 0, p_hurt > 12, 1, 1, p_wep, kick, dip, p_hurt > 0 ? (p_hurt >> 2) : 0);
     g_offgun = 0;
     if (p_flash > 0 && !bare) abox(p_x + f_sin(p_yaw) * 1.25f, 1.42f, p_z + f_cos(p_yaw) * 1.25f, 0.13f, 0.13f, 0.13f, 31, 28, 8);
     for (int i = 0; i < nen; i++) if (en[i].pose > 3 && en[i].st != ES_DEAD && !ETYPES[en[i].type].melee) abox(en[i].x + f_sin(en[i].yaw) * 1.0f, 1.38f, en[i].z + f_cos(en[i].yaw) * 1.0f, 0.1f, 0.1f, 0.1f, 31, 27, 8);
@@ -1784,10 +1792,20 @@ static void play_camera(int snap)
         cam_p = pitch2; cam_set(px2, up, pz2, yaw2, pitch2); return;
     }
     /* the camera settles behind the way he is walking, not behind his shoulders, so aiming at a man to the side does
-     * not swing the picture; while he is aiming it eases toward the man, a little. */
+     * not swing the picture; while he is aiming it eases toward the man, a little. This yaw is also what the stick is
+     * measured against, so it has to keep easing: snapping it onto p_yaw made "push right" mean "turn right again"
+     * every frame and the player span on the spot (the campaign bot stalled at the first corner). */
     if (snap) { cam_ys = p_yaw; p_vx = p_vz = 0.0f; }               /* a fresh start: no walk carried over */
     else if (p_aimt > 0) cam_ys = f_wrap(cam_ys + f_wrap(p_yaw - cam_ys) * CAM_AIM);
     else if (p_move > 0.05f) cam_ys = f_wrap(cam_ys + f_wrap(p_wyaw - cam_ys) * CAM_FOLLOW);
+    if (fp_view && !p_dead)
+    {
+        /* First person: the lens moves to his eyes. Only the position changes; the yaw keeps the follow easing above,
+         * because that is the frame the movement stick is measured in. cam_p keeps the small kick of a shot. */
+        cam_p = -p_kick * 0.02f;
+        cam_set(p_x, p_y + EYE_H, p_z, cam_ys, cam_p);
+        return;
+    }
     float fx = f_sin(cam_ys), fz = f_cos(cam_ys), rx = f_cos(cam_ys), rz = -f_sin(cam_ys);
     float tx = p_x - fx * CAM_DIST + rx * CAM_SIDE, tz = p_z - fz * CAM_DIST + rz * CAM_SIDE, dx = tx - p_x, dz = tz - p_z, d = f_sqrt(dx * dx + dz * dz);
     float w = ray_wall(p_x, p_z, dx / d, dz / d, d + 0.5f); if (w < d + 0.5f) { float k = f_clamp((w - 0.5f) / d, 0.1f, 1.0f); tx = p_x + dx * k; tz = p_z + dz * k; d *= k; }
@@ -1917,7 +1935,7 @@ static void draw_hands(void)
     int br = c->body[0] + 5, bg = c->body[1] + 5, bb = c->body[2] + 4;
     if (br > 31) br = 31; if (bg > 31) bg = 31; if (bb > 31) bb = 31;
     u16 sleeve = RGB15(br, bg, bb), sleeve2 = RGB15(c->body[0] * 6 / 10, c->body[1] * 6 / 10, c->body[2] * 6 / 10);
-    u16 glove = RGB15(6, 6, 7), glove2 = RGB15(10, 10, 9), wrap = RGB15(16, 14, 9);
+    u16 glove = RGB15(9, 9, 11), glove2 = RGB15(15, 14, 12), wrap = RGB15(16, 14, 9);
     u16 pants = RGB15(c->pants[0], c->pants[1], c->pants[2]), boot = RGB15(6, 6, 7), sole = RGB15(4, 4, 5);
     float k = p_mt > 0 ? f_sin(PI_F * (1.0f - (float)p_mt / MELEE[p_mk].frames)) : 0.0f;
     int lx = HAND_REST_L, ly = HAND_REST_Y, rx = HAND_REST_R, ry = HAND_REST_Y, lr = 12, rr = 12, leg = 0, swing = 0;
@@ -1966,10 +1984,38 @@ static void draw_hands(void)
         line2(bx - 20, by - 4, bx - 30, by - 74, RGB15(20, 31, 31));
         draw_hand(bx, by - 4, 10, 268, sleeve, sleeve2, glove, glove2, wrap);
     }
-    else
+    else if (p_wep == W_FISTS)
     {
         draw_hand(rx, ry, rr, 224, sleeve, sleeve2, glove, glove2, wrap);
         draw_hand(lx, ly, lr, 96, sleeve, sleeve2, glove, glove2, wrap);
+    }
+    else
+    {
+        /* the gun in first person: a view model in the lower right, so an armed player still sees what he is
+         * holding. It sits where the hands used to and takes the same recoil and reload dip, so a shot reads. */
+        float rl2 = (p_reload > 0 && WEAPONS[p_wep].reload > 0) ? f_sin(PI_F * (1.0f - (float)p_reload / WEAPONS[p_wep].reload)) : 0.0f;
+        int gx = 206, gy = 162;                  /* clear of the ammo text on the bottom band */
+        int rc = p_recoil * 3, rl = (int)(rl2 * 26.0f);
+        gx += rc / 2; gy += rc + rl;
+        u16 metal = RGB15(9, 10, 13), lit = RGB15(18, 20, 25), dark = RGB15(5, 5, 7);
+        /* one slim forearm comes up from the bottom right corner, behind the gun: the wide draw_hand sleeve
+         * read as a bright band across the weapon */
+        int a1[4] = { gx + 2, gx + 30, gx + 58, gx + 26 }, b1[4] = { gy + 18, gy + 18, 250, 250 };
+        fillpoly2(a1, b1, 4, sleeve2);
+        if (p_flash > 0) { int mx = gx + 86, my = gy + 1;
+            for (int i = 0; i < 8; i++) { float a = (float)i * 0.7853982f; line2(mx, my, mx + (int)(f_cos(a) * 11), my + (int)(f_sin(a) * 11), (i & 1) ? C_WHITE : C_YEL); }
+            octo(mx, my, 6, 5, C_YEL); }
+        rect(gx - 14, gy - 10, 56, 20, metal);                       /* receiver */
+        rect(gx - 14, gy - 10, 56, 5, lit);                          /* top rail catches the light */
+        rect(gx + 42, gy - 7, 30, 7, dark);                          /* barrel */
+        rect(gx + 62, gy - 9, 6, 11, metal);                         /* muzzle brake */
+        rect(gx + 6, gy + 10, 16, 22, metal);                        /* grip */
+        rect(gx - 10, gy + 10, 12, 18, dark);                        /* magazine */
+        rect(gx - 14, gy - 13, 7, 4, lit);                           /* rear sight */
+        rect(gx + 20, gy - 5, 20, 3, lit);                           /* charging handle */
+        if (WEAPONS[p_wep].heat) { rect(gx + 30, gy - 2, 22, 2, RGB15(10, 26, 31)); rect(gx + 30, gy + 1, 22, 1, dark); }
+        octo(gx + 16, gy + 18, 12, 11, glove); octo(gx + 16, gy + 13, 10, 5, glove2); octo(gx + 16, gy + 22, 10, 3, wrap);
+        octo(gx + 46, gy + 6, 11, 10, glove); octo(gx + 46, gy + 2, 9, 5, glove2); octo(gx + 46, gy + 10, 9, 3, wrap);
     }
     /* impact star on the last frames of a landed blow */
     if (p_mt > 0 && g_hitmark > 7)
@@ -2232,7 +2278,7 @@ static void screen_draw(void)
     }
 }
 static void begin_mission(void);
-static void begin_mission(void) { start_mission(mi_cur); apply_theme(mi_cur); play_camera(1); goto_state(GS_PLAY); g_donewait = 0; g_overwait = 0; say(MISSIONS[mi_cur].brief, 0); }
+static void begin_mission(void) { start_mission(mi_cur); apply_theme(mi_cur); play_camera(1); goto_state(GS_PLAY); g_donewait = 0; g_overwait = 0; say(MISSIONS[mi_cur].brief, 0); }   /* TEST: armed start to photograph the view model */
 static void bm_update(unsigned kd, unsigned kh, int sx, int sy)
 {
     st_t++; int ok = st_t > 20 && (kd & (K_START | K_FIRE));
@@ -2278,7 +2324,7 @@ static void bm_update(unsigned kd, unsigned kh, int sx, int sy)
 }
 static void bm_render(void)
 {
-    if (gs == GS_PLAY || gs == GS_PAUSE || gs == GS_OVER) { apply_theme(mi_cur); world_pass(cam_ys, cam_p); upscale(); if (gs == GS_PLAY && !p_dead && !p_exec && (p_wep == W_FISTS || p_wep == W_SWORD)) draw_hands(); PHASE(7) hud(); PHASE(8) }
+    if (gs == GS_PLAY || gs == GS_PAUSE || gs == GS_OVER) { apply_theme(mi_cur); world_pass(cam_ys, cam_p); upscale(); if (gs == GS_PLAY && !p_dead && !p_exec && fp_view) draw_hands(); PHASE(7) hud(); PHASE(8) }
     screen_draw();
 }
 #ifdef BM_BENCH

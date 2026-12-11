@@ -2131,6 +2131,15 @@
    "owner": "freebuff",
    "updated": "2026-12-11",
    "notes": "Owner: 'give me all the updated ROMs in one folder'. downloads/ROMs_2026-12-11 holds 26 ROMs plus 2 .cue files sorted as roms/NDS 7, roms/N64 6, roms/SFC 4, roms/GB 2, roms/GBC 2, roms/GBA 2, roms/NES 1, roms/PSX 2, with README.txt. It was built from Notareal_ROMs_all_2026-12-10.zip and the six files that changed since it were copied over from their build output. The same set is downloads/Notareal_ROMs_all_2026-12-11.zip (7,285,469 B). A hash script compared all 28 files to the size and md5 in the read me: no mismatch. All files are the newest build: the ICW file is the 11 December move-animation build (md5 5964a74a), not the older one from the 10 December pack. Newest ROMs: ICW 5964a74a, Somari 70a93626, Bmac 50508a0d, store e5c13d10, Tony DS 45378802, Tony N64 5d95c20b. No ROM was run again for this task and nothing was played on the handheld."
+  },
+  {
+   "id": "WP-7.75",
+   "title": "BMac first-person view, and the Get Away Drivers boot crash",
+   "status": "done",
+   "owner": "freebuff",
+   "agent": "freebuff",
+   "depends": "-",
+   "notes": "the owner sees one clean first-person view in Bmac, and Get Away Drivers starts on the RG DS Plus. Bmac: play drew the third-person body (draw_chars) and the 2D first-person hands (draw_hands) at the same time, from a camera 5.2 m behind at 3.3 m. Now a fp_view flag puts the lens at eye height (EYE_H 1.62) and draw_chars skips Bmac's own body while he is alive in first person; death and the execution cinematics keep the third-person camera. draw_hands runs for every weapon and a new 2D gun view model takes recoil and reload dip. ROM 2,101,248 B md5 3c6bd8a1. Seen in ParaLLEl: shots/bmac_view_before.png (body plus gloves), shots/bmac_view_after_fists.png (eye level, fists, no body), shots/bmac_view_after_gun.png. test_bmac_n64.js 4 pass, test_bmac.js 16 checks 0 failed. Get Away Drivers is built from engine/cruise64 (not richmond64); its menus and HUD formatted text with newlib snprintf, whose argument fetch uses LWU, and the ARM64 ParaLLEl recompiler on the RG DS Plus dies with SIGILL on it. New engine/cruise64/source/crfmt.h holds its own cr_fmt plus #define snprintf cr_fmt, included first in main.c; mips64-elf-nm -u build/source/main.o lists no printf or sprintf symbol. ROM 4,198,400 B md5 8ab65f5a. Seen in ParaLLEl: title, STORY MODE menu, car select, race HUD with zero-padded text. NOT VERIFIED: the ARM64 SIGILL cannot be reproduced on this x86_64 machine, so the handheld is the only proof; no person played either game. NOT DONE: Jabroni Hawk. Its skater is a separate copy of the Tony code in ds/icw_source/house.c (landing tolerance 42 degrees against Tony's 70, revert window 12 frames against 22), and this repo has no build file for the ICW ROM, so no ported change could be built or tested."
   }
  ]
 }

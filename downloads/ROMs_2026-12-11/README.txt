@@ -34,7 +34,7 @@ Five files are new since the 10 December pack:
   Hold DOWN and tap A to charge a spin dash. Each tap spins the hero
   faster. Release DOWN to launch. The top speed is 1.5 times a run.
 
-  roms/N64/BMac Goes to War.z64 2,101,248 B  50508a0d
+  roms/N64/BMac Goes to War.z64 2,101,248 B  3c6bd8a1
   The game no longer crashes just before the menu on the RG DS Plus.
   The menu text no longer goes through libdragon's printf code.
 
@@ -78,9 +78,9 @@ roms/NDS
   Tony Soprano Pro Skater - Glorified Crew.nds 564,604 45378802
 
 roms/N64
-  BMac Goes to War.z64                     2,101,248  50508a0d
+  BMac Goes to War.z64                     2,101,248  3c6bd8a1
   Convenience Store 64.z64                 4,198,400  e5c13d10
-  Get Away Drivers.z64                     4,198,400  eedd6a42
+  Get Away Drivers.z64                     4,198,400  8ab65f5a
   Hollow Chorus 64.z64                     4,198,400  f2841827
   Notareal Wrestling 64.z64                4,198,400  cf85e48a
   Tony Soprano Pro Skater - Glorified Crew.z64 2,101,248 5d95c20b

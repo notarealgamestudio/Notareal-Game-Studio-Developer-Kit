@@ -1,3 +1,44 @@
+## 2026-12-11 - Freebuff - Bmac gets one view, and Get Away Drivers boots
+
+Owner: "getaway drivers crashes at boot, bmac goes to war shows me a 3rd person character and 1st person arms", and "any
+fixes done to tony soprano should be done to jabroni hawk".
+Files changed: `ds/engine/bmac64/source/bmac.c`, `ds/engine/bmac64/source/bm_data.h`, new
+`ds/engine/cruise64/source/crfmt.h`, `ds/engine/cruise64/source/main.c`, both rebuilt ROMs in
+`ds/artifacts/get_away_drivers/`, `ds/engine/bmac64/n64/`, `downloads/ROMs_2026-12-11/roms/N64/` (2 files),
+`downloads/ROMs_2026-12-11/README.txt`, `downloads/Notareal_ROMs_all_2026-12-11.zip`, `downloads/README.md`, this log,
+`docs/plan/tasks.json` (WP-7.75), `docs/TASKBOARD.md`, `shots/bmac_view_before.png`, `shots/bmac_view_after_fists.png`,
+`shots/bmac_view_after_gun.png`.
+
+**Bmac.** Play drew two views at once: `draw_chars()` drew Bmac's own third-person body while `draw_hands()` painted 2D
+first-person fists over it, from a camera 5.2 m behind him at 3.3 m. A new `fp_view` flag puts the lens at his eyes
+(`EYE_H 1.62`) and `draw_chars()` skips his own body while he is alive in first person. Death and the execution
+cinematics keep the third-person camera and the body. `draw_hands()` now runs for every weapon and has a new 2D gun view
+model with recoil and a reload dip.
+
+**Get Away Drivers.** The ROM is built from `ds/engine/cruise64`, not `richmond64`. Its menus and HUD formatted text with
+newlib `snprintf`; libdragon's printf argument fetch uses LWU, and the ARM64 ParaLLEl recompiler on the RG DS Plus dies
+with SIGILL on it, which is the same crash `ds/engine/bmac64/source/bmac.c` fixed. New `engine/cruise64/source/crfmt.h`
+holds its own `cr_fmt` (`%s %c %d %u %x %X %f %%`, `-`, `0`, width, precision) and `#define snprintf cr_fmt`.
+
+Checked: `mips64-elf-nm -u build/source/main.o` in `engine/cruise64/n64` lists no `printf`/`sprintf` symbol. Both ROMs were
+rebuilt with the libdragon install at `/tmp/n64/tc/opt/libdragon` and booted in the headless ParaLLEl N64 core
+(`ds/tools/emurun.py`): Get Away Drivers ran logo, title, STORY MODE menu, car select "VORTEX RS, CAR 3 OF 18" and a race
+HUD ("ELAPSED 0:18", 8th of 8) with the zero-padded text right; Bmac ran eye level with no body and the fists on screen,
+and the armed build showed the new gun. `node ds/tests/test_bmac_n64.js` 4 pass 0 fail (includes the campaign bot clearing
+Normal), `node ds/tests/test_bmac.js` 16 checks 0 failed. ROMs: Bmac 2,101,248 B `3c6bd8a1`, Get Away Drivers 4,198,400 B
+`8ab65f5a`; the folder copy and `Notareal_ROMs_all_2026-12-11.zip` carry the same bytes and the read me lists the new
+size and md5 (28 files hashed against it, no mismatch).
+
+NOT VERIFIED: the ARM64 SIGILL cannot be reproduced on this x86_64 machine, so only the handheld can prove the Get Away
+fix; no person played either game, and no execution cinematic or death was triggered in the emulator.
+
+**Jabroni Hawk is not done.** Its skater is a separate copy of the Tony code in `ds/icw_source/house.c`, and it is
+stricter than Tony: it bails at `err > 42` degrees where Tony allows `70 + stats*6`, and its revert window is 12 frames
+against Tony's 22. There is no build file for the ICW ROM in this repo (no `Makefile`, no `rom/` folder, no builder
+script), so a ported change could not be built, run or shipped. It is written down in WP-7.75 instead of shipped blind.
+Also noted: the owner's earlier question "what moves did you do" was right - a combo count of 6 does not prove the moves
+feel right, only that they were counted.
+
 ## 2026-12-11 - Freebuff - every current ROM in one folder
 
 Owner: "give me all the updated ROMs in one folder".

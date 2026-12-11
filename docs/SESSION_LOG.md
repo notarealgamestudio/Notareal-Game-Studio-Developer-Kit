@@ -1,3 +1,40 @@
+## 2026-12-11 - Freebuff - Jabroni Hawk: the grabs, the 540s and the handplant are real now, and SELECT lists them
+
+Owner: "hand plants indy, melon, 540s don't seem to exist in the game and I basically want it to work like" the Tony
+Hawk's Pro Skater recompilation project. That project is only a wrapper round the retail game, so the answer had to be
+our own engine: `ds/icw_source/source/house.c`.
+Files: `ds/icw_source/source/house.c`, the ROM and its artifact, `downloads/ROMs_2026-12-11`, both download zips,
+`releases/NOTAREAL_ROMS.zip`, the two download READMEs, `docs/plan/tasks.json` (WP-7.90), `docs/TASKBOARD.md`, this log.
+
+Three faults, all measured on the ROM with a frame probe of `combo_str`, `spin`, `grab`, `grind` and `gtype`:
+1. **A held A never started a grab.** The grab opened on a fresh press only (`kd & KEY_A`), so a player who held A and
+   ollied - the way THPS plays - got nothing: an A held through a whole 78 frame vert air scored no trick at all.
+2. **INDY did not exist in a vert air.** The map swapped it (`if (vert && gi == 1) gi = 6;`), so RIGHT + A and A alone
+   gave METHOD on the ramp.
+3. **A 540 could not be reached.** The shoulders spun 7 degrees a frame; a full air with R held gave 399 degrees and the
+   game printed "360 SPIN". A 540 needs 485, so no air could ever show one. It is 10 a frame now (600 a second, the
+   rate the Tony Hawk games spin at): the same air gives 580 and the label reads "540 SPIN".
+
+Two more gaps of the same kind. A lip stall needed X **and** a direction, so holding X alone on the way down was a
+travelling 50-50 and no player could find the stall, the handplant or the drop-in; out of a vert air X alone is an AXLE
+STALL now (from the ramp or the deck it still rolls along as a grind), and A in it plants the hand. And the game had no
+move list at all: SELECT in a run now opens a seven page list (BASIC, FLIPS, GRABS, GRINDS, LIP, MANUALS/WALL, SPECIALS)
+and pauses the clock. Every row was checked against the code. The HUD line now says `L/R SPIN  R REVERT  SELECT MOVES`.
+Grab keys after this: A alone or held INDY, LEFT MELON, RIGHT METHOD, UP NOSEGRAB, DOWN TAILGRAB, UP+LEFT CROSSBONE,
+UP+RIGHT MUTE, DOWN+LEFT BENIHANA, DOWN+RIGHT JAPAN AIR.
+
+Measured after the fix, same probe: A held from the ground through the air "INDY + PERFECT LANDING"; LEFT+A "MELON";
+RIGHT+A "METHOD"; the eight direction keys all distinct; R held "540 SPIN"; X held at the lip "AXLE STALL", then A
+"AXLE STALL + HANDPLANT + DROP IN + PERFECT LANDING". The list was opened with SELECT and each of the seven pages was
+looked at on screen in DeSmuME; two pages had text running into the second column and were shortened.
+
+Shipped: `ICW Indie Promotion.nds` 1,944,964 B md5 `2403ce70`. Pack rebuilt. Frame 120 of the shipped ROM is still the
+studio logo (unchanged from before this turn), then the game.
+
+NOT TESTED: the handheld and the feel in the hands. The ROM was driven and looked at in DeSmuME only. Tony Soprano DS
+is unchanged (`d9e1c948`): it has the same held-A grab rule and its own spin rate, but its input layer still has the
+phantom X from the entry below, so a control change there cannot be proven yet.
+
 ## 2026-12-11 - Freebuff - Jabroni Hawk air: X was stuck on, so every vert air became a coping grind
 
 Owner: "another thing on jabroni hawk it doesn't allow you to go into the air at all it forces you into grinding the top of

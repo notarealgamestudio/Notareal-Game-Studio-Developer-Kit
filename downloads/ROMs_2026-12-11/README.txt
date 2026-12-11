@@ -21,7 +21,25 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Newest (11 December, latest): Jabroni Hawk lets you fly off the vert ramp.
+Newest (11 December, latest): Jabroni Hawk has the grabs, the 540s and the handplant.
+
+  roms/NDS/ICW Indie Promotion.nds 1,944,964 B  2403ce70
+  A grab opened only on a fresh press of A, so holding A and ollieing scored
+  no trick at all. INDY was swapped for METHOD in a vert air, so it did not
+  exist on the ramp. The shoulders spun 7 degrees a frame, so a full air with
+  R held gave 399 degrees and printed 360 SPIN; a 540 needs 485. Now A is held
+  to grab, INDY is on A alone, and the spin is 10 a frame, so the same air is
+  580 degrees and prints 540 SPIN.
+
+  X alone on the way down was a 50-50, so the lip stall and the handplant
+  could not be found. Out of a vert air X alone is an AXLE STALL now, and A
+  in it is the HANDPLANT. From the ramp it is still a grind.
+
+  SELECT in a run opens the move list: seven pages, and the clock pauses.
+
+  Not tested: the handheld.
+
+Before that (11 December): Jabroni Hawk lets you fly off the vert ramp.
 
   roms/NDS/ICW Indie Promotion.nds 1,941,892 B  d58940c9
   The game thought the X button was held on every frame. libnds's own key
@@ -217,7 +235,7 @@ roms/NDS
   Cosmos Keeper.nds                          344,444  2d2b078b
   Friendship Bracelets.nds                   248,700  42e43279
   Hollow Chorus.nds                          330,108  1731d1f4
-  ICW Indie Promotion.nds                  1,941,892  d58940c9
+  ICW Indie Promotion.nds                  1,944,964  2403ce70
   Moonlight Holler.nds                       378,236  421a1f21
   Somari Maker.nds                           522,620  70a93626
   Tony Soprano Pro Skater - Glorified Crew.nds 565,628 d9e1c948

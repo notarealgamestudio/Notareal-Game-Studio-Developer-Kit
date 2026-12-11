@@ -1,3 +1,27 @@
+# Jabroni Hawk: the grabs, the 540s and the handplant work, and SELECT lists the moves (11 December 2026, latest)
+`ICW Indie Promotion.nds` is 1,944,964 B (md5 `2403ce70`). Three things stopped the tricks from being there.
+
+A grab opened only on a fresh press of A, so a player who held A and ollied got nothing: an A held through a whole vert
+air scored no trick. INDY was swapped for METHOD in a vert air, so it did not exist on the ramp. And the shoulders spun
+7 degrees a frame, so a full air with R held gave 399 degrees and the game printed `360 SPIN`; a 540 needs 485, so a 540
+could never appear. A is held now, INDY is on A alone, and the spin is 10 a frame. The same air gives 580 and the game
+prints `540 SPIN`.
+
+A lip stall also needed X **and** a direction, so holding X alone on the way down was a travelling 50-50 and nobody could
+find the stall, the handplant or the drop-in. Out of a vert air, X alone is an AXLE STALL now; A in it plants the hand.
+From the ramp or the deck X alone still rolls along as a grind.
+
+There was no move list at all. **SELECT** in a run opens seven pages (BASIC, FLIPS, GRABS, GRINDS, LIP, MANUALS/WALL,
+SPECIALS) and pauses the clock. The bottom line of the game screen now reads `L/R SPIN  R REVERT  SELECT MOVES`.
+Grab keys: A alone or held INDY, LEFT MELON, RIGHT METHOD, UP NOSEGRAB, DOWN TAILGRAB, up-left CROSSBONE, up-right MUTE,
+down-left BENIHANA, down-right JAPAN AIR.
+
+Measured in the ROM: A held through the air `INDY + PERFECT LANDING`; LEFT + A `MELON`; RIGHT + A `METHOD`; R held
+`540 SPIN`; X at the lip `AXLE STALL`, then A `AXLE STALL + HANDPLANT + DROP IN`. The seven pages were looked at on
+screen in DeSmuME.
+
+NOT TESTED: the handheld. The Tony Soprano DS file is unchanged in this pack (md5 `d9e1c948`).
+
 # Jabroni Hawk gives you the air off the vert ramp (11 December 2026, later)
 `ICW Indie Promotion.nds` is 1,941,892 B (md5 `d58940c9`). The game thought X was held on every frame: libnds's own key
 word reports X, Y and the touch screen as held with nothing pressed (measured `0x5c00`), and Jabroni Hawk read that word

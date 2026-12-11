@@ -452,9 +452,9 @@ static void skate_hud(void)
     else draw_text(fb, font_ui_bin, 8, 142, did_dumpster ? "GOAL DONE: KICKFLIP THE DUMPSTER" : "GOAL: KICKFLIP OVER THE DUMPSTER", did_dumpster ? RGB15(10, 31, 12) : RGB15(22, 22, 28));
     sprintf(b, "SMOKES/ENERGY %d/%d", pk_count, pk_n); draw_text(fb, font_ui_bin, 170, 106, b, RGB15(24, 28, 31));
     fill_rect(fb, 0, 156, 256, 192, RGB15(2, 2, 4)); fill_rect(fb, 0, 156, 256, 157, RGB15(8, 28, 12));
-    draw_text(fb, font_ui_bin, 4, 159, "B OLLIE (HOLD)  Y+DIR FLIP  A+DIR GRAB", RGB15(20, 21, 27));
+    draw_text(fb, font_ui_bin, 4, 159, "B OLLIE  Y+DIR FLIP  A+DIR GRAB", RGB15(20, 21, 27));
     draw_text(fb, font_ui_bin, 4, 171, "X+DIR GRIND/LIP  UP,DOWN MANUAL", RGB15(20, 21, 27));
-    draw_text(fb, font_ui_bin, 4, 183, "X OR A TWICE NEXT GRIND  R REVERT", RGB15(20, 21, 27));
+    draw_text(fb, font_ui_bin, 4, 183, "L/R SPIN  R REVERT  SELECT MOVES", RGB15(20, 21, 27));
     fb = real; ui_flip(fb);
 }
 
@@ -689,6 +689,10 @@ static int try_grind(u32 kh, int dirx, int held)          // snap to the nearest
               else if (dn == 5 || dn == 6) gtype = 6;
               else if (dn == 7) gtype = 9;
               else if (dn == 8) gtype = 5;
+              /* X alone out of a vert air is a lip trick, not a grind that travels: axle stall on the coping, then
+               * A plants the hand and B drops in. This is what the move list says, and it gives the handplant a
+               * route a player can find. From the ramp or the deck X alone still rolls along: a grind, not a stall. */
+              else if (r->kind == 2 && lip) { gtype = 10; stall_t = 0; hp_done = 0; }
               else {                                                /* X alone: parallel is a 50-50, across is a boardslide */
                   gtype = along > 0.55f ? 0 : 3;
               }
@@ -759,6 +763,121 @@ static void land(void)
     rev_t = 12;
 }
 
+/* The move list: SELECT in a run opens it and pauses the clock. Every row is a move this engine really does on
+ * this pad. The owner could not find the grabs, the spins or the handplant without it. */
+typedef struct { const char *title; int n; const char *row[12][2]; } MovePage;
+static const MovePage MOVES[] = {
+    { "BASIC CONTROLS", 10, {
+        { "B", "OLLIE. HOLD IT: CROUCH AND PUMP" },
+        { "DIR + Y", "FLIP TRICK" },
+        { "DIR + A", "GRAB. HOLD A TO KEEP IT" },
+        { "DIR + X", "GRIND OR LIP TRICK" },
+        { "L / R", "SPIN IN THE AIR" },
+        { "R", "REVERT AFTER A LANDING" },
+        { "L + B", "NOLLIE" },
+        { "UP, DOWN", "MANUAL" },
+        { "DOWN, UP", "NOSE MANUAL" },
+        { "SELECT", "THIS LIST" },
+    } },
+    { "FLIP TRICKS (IN THE AIR)", 10, {
+        { "LEFT + Y", "KICKFLIP" },
+        { "RIGHT + Y", "HEELFLIP" },
+        { "UP + Y", "IMPOSSIBLE" },
+        { "DOWN + Y", "POP SHOVE-IT" },
+        { "UP + LEFT + Y", "HARDFLIP" },
+        { "UP + RIGHT + Y", "INWARD HEELFLIP" },
+        { "DOWN + LEFT + Y", "VARIAL KICKFLIP" },
+        { "DOWN + RIGHT + Y", "VARIAL HEELFLIP" },
+        { "Y ALONE", "KICKFLIP" },
+        { "Y AGAIN QUICKLY", "DOUBLE OR TRIPLE FLIP" },
+    } },
+    { "GRAB TRICKS (HOLD A)", 9, {
+        { "LEFT + A", "MELON" },
+        { "RIGHT + A", "METHOD" },
+        { "UP + A", "NOSEGRAB" },
+        { "DOWN + A", "TAILGRAB" },
+        { "UP + LEFT + A", "CROSSBONE" },
+        { "UP + RIGHT + A", "MUTE" },
+        { "DOWN + LEFT + A", "BENIHANA" },
+        { "DOWN + RIGHT + A", "JAPAN AIR" },
+        { "A ALONE OR HELD", "INDY" },
+    } },
+    { "GRIND TRICKS (X + DIR)", 11, {
+        { "X ALONG RAIL", "50-50" },
+        { "X ACROSS RAIL", "BOARDSLIDE" },
+        { "UP + X", "NOSEGRIND" },
+        { "DOWN + X", "5-0 GRIND" },
+        { "LEFT + X", "NOSESLIDE" },
+        { "RIGHT + X", "TAILSLIDE" },
+        { "UP + LEFT + X", "CROOKED GRIND" },
+        { "UP + RIGHT + X", "OVERCROOK" },
+        { "DN + LEFT + X", "FEEBLE GRIND" },
+        { "DN + RIGHT + X", "SMITH GRIND" },
+        { "X OR A AGAIN", "NEXT GRIND ON THAT RAIL" },
+    } },
+    { "LIP TRICKS ON THE COPING", 8, {
+        { "X AT THE LIP", "AXLE STALL" },
+        { "UP + X", "NOSE STALL" },
+        { "DOWN + X", "DISASTER" },
+        { "LEFT + X", "INVERT" },
+        { "RIGHT + X", "BLUNTSLIDE" },
+        { "A IN A STALL", "HANDPLANT" },
+        { "B IN A STALL", "DROP IN" },
+        { "LEFT / RIGHT", "HOLD THE BALANCE" },
+    } },
+    { "MANUALS, FLATLAND AND WALL", 9, {
+        { "UP, DOWN", "MANUAL" },
+        { "DOWN, UP", "NOSE MANUAL" },
+        { "DOWN + B", "POWERSLIDE" },
+        { "X, X IN MANUAL", "POGO" },
+        { "A, A IN MANUAL", "HANDSTAND" },
+        { "Y, Y IN MANUAL", "CASPER" },
+        { "UP, UP THEN B", "BONELESS" },
+        { "HOLD X AT WALL", "WALL RIDE" },
+        { "B INTO THE WALL", "WALLIE" },
+    } },
+    { "SPECIALS: GOLD BAR FULL", 5, {
+        { "Y + HELD A", "JABRONI DRIVER" },
+        { "UP, DOWN + Y", "DOUBLE KICKFLIP INDY" },
+        { "UP, DOWN + X", "1-2-3-4 MANUAL (MANUAL)" },
+        { "RIGHT, DOWN + A", "THE 900" },
+        { "DOWN, RIGHT + X", "5-0 OVERTURN (ON 5-0)" },
+    } },
+};
+#define NMOVES ((int)(sizeof MOVES / sizeof MOVES[0]))
+static void moves_screen(void)
+{
+    int page = 0, dirty = 1;
+    for (;;) {
+        frame++;
+        if (dirty) {
+            dirty = 0;
+            u16 *real = fb; fb = ui_back;              /* draw off screen, then one copy: no flicker */
+            for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(3, 2 + y / 48, 6 + y / 24));
+            fill_rect(fb, 0, 0, 256, 20, RGB15(18, 6, 26)); fill_rect(fb, 0, 20, 256, 21, RGB15(8, 28, 12));
+            draw_text_c(fb, font_big_bin, 128, 2, "MOVE LIST", RGB15(31, 31, 31));
+            const MovePage *P = &MOVES[page];
+            draw_text(fb, font_ui_bin, 6, 26, P->title, RGB15(12, 31, 14));
+            { char pg[12]; sprintf(pg, "%d/%d", page + 1, NMOVES); draw_text(fb, font_ui_bin, 222, 26, pg, RGB15(31, 24, 8)); }
+            for (int i = 0; i < P->n; i++) {
+                draw_text(fb, font_ui_bin, 6, 40 + i * 12, P->row[i][0], RGB15(31, 24, 8));
+                draw_text(fb, font_ui_bin, 116, 40 + i * 12, P->row[i][1], RGB15(24, 25, 31));
+            }
+            draw_text(fb, font_ui_bin, 6, 182, "LEFT/RIGHT: PAGE   SELECT OR B: BACK", RGB15(18, 19, 24));
+            fb = real; ui_flip(fb);
+        }
+        input_scan();
+        u32 kd = keys_down();
+        if (kd & (KEY_SELECT | KEY_B | KEY_START)) return;
+        if (kd & (KEY_RIGHT | KEY_R)) { page = (page + 1) % NMOVES; dirty = 1; }
+        if (kd & (KEY_LEFT | KEY_L)) { page = (page + NMOVES - 1) % NMOVES; dirty = 1; }
+        if (kd & KEY_TOUCH) { touchPosition tp; touch_get(&tp);
+            if (tp.py >= 160) { if (tp.px < 128) page = (page + NMOVES - 1) % NMOVES; else page = (page + 1) % NMOVES; dirty = 1; }
+            else return; }
+        swiWaitForVBlank();
+    }
+}
+
 static void skate_run(const Look *who)
 {
     lim_x = big ? BIG_X : PARK_X; cop_z = big ? BIG_Z : 14.0f;      /* the level in play sets the wall and coping */
@@ -777,6 +896,7 @@ static void skate_run(const Look *who)
         input_scan();
         u32 kd = keys_down(), kh = keys_held(), ku = keysUp();
         if (kd & KEY_START) break;
+        if (kd & KEY_SELECT) { moves_screen(); ui_flip(fb); input_scan(); }
         if (msg_t) msg_t--;
         if (bank_t && !air && grind < 0 && !manual && !bail_t && --bank_t == 0) bank();   /* the combo banks once the line stops */
         int dirx = (kh & KEY_RIGHT) ? 1 : (kh & KEY_LEFT) ? -1 : 0;
@@ -925,9 +1045,11 @@ static void skate_run(const Look *who)
             } else {
                 // ----- in the air
                 air_t++;
+                /* A vert air lasts about 78 frames. At 7 degrees a frame the whole air gave 399 of spin, so a 540
+                 * (485) was never reachable; at 10 it is, and a pumped air reaches 720. */
                 int sdir = (kh & KEY_R) ? 1 : (kh & KEY_L) ? -1 : 0;    /* the shoulders spin: the pad picks the trick now */
-                if (!vert) yaw -= sdir * 7;
-                spin += sdir * 7;
+                if (!vert) yaw -= sdir * 10;
+                spin += sdir * 10;
                 vy -= vert ? 0.0064f : 0.011f; sy += vy;                 /* a vert air hangs longer, so there is time for a flip and a grab */
                 if (vert && !vturn_done && vy <= 0) {                     /* the apex: the wall is below the skater again */
                     vturn_done = 1; spd = spd < 0.07f ? 0.07f : spd;
@@ -952,14 +1074,14 @@ static void skate_run(const Look *who)
                         if (over_dump && !did_dumpster) { did_dumpster = 1; add_trick("DUMPSTER GAP", 500); }
                     }
                 }
-                                if (kd & KEY_A && !grab) {
-                    if (special >= 100 && seq_t && seq_b == 4 && seq_a == 2) { special = 0; special_on = 40; bt[1] += 900; add_trick("THE 900", 1500); }   /* RIGHT, DOWN + A */
-                    else {
-                        int dn = dirn(dirx, diry);                          /* the pad direction picks the grab, as in the owner's list */
-                        int gi = dn == 3 ? 4 : dn == 4 ? 1 : dn == 1 ? 2 : dn == 2 ? 3 : dn == 5 ? 9 : dn == 6 ? 7 : dn == 7 ? 8 : dn == 8 ? 10 : 1;
-                        if (vert && gi == 1) gi = 6;
-                        grab = gi; grab_t = 0; add_trick(GRABS[gi - 1].name, GRABS[gi - 1].pts);
-                    }
+                /* A grab starts on a HELD A, not only on a fresh press. A player holds A and ollies, the way THPS
+                 * plays, and that used to give no grab at all: the press had already happened on the ground. Every
+                 * grab is on its own key now, and INDY is no longer swapped for METHOD in a vert air. */
+                if (!grab && (kd & KEY_A) && special >= 100 && seq_t && seq_b == 4 && seq_a == 2) { special = 0; special_on = 40; bt[1] += 900; add_trick("THE 900", 1500); }   /* RIGHT, DOWN + A */
+                else if (!grab && (kh & KEY_A)) {
+                    int dn = dirn(dirx, diry);                          /* the pad direction picks the grab, as in the owner's list */
+                    int gi = dn == 3 ? 4 : dn == 4 ? 6 : dn == 1 ? 2 : dn == 2 ? 3 : dn == 5 ? 9 : dn == 6 ? 7 : dn == 7 ? 8 : dn == 8 ? 10 : 1;
+                    grab = gi; grab_t = 0; add_trick(GRABS[gi - 1].name, GRABS[gi - 1].pts);
                 }
                 if (grab) { grab_t++; if (kh & KEY_A) combo_pts += 3; else grab = 0; }
                 if (special_on) special_on--;

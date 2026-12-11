@@ -668,6 +668,9 @@ static int try_grind(u32 kh, int dirx, int held)          // snap to the nearest
         if (t < 0.02f || t > 0.98f) continue;          /* not at the very ends, or a board that pops off an end re-locks in place */
         if (i == g_last && g_left) continue;          /* the rail just left: ride away from it before it can catch again */
         float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz, d2 = px * px + pz * pz;
+        /* A vert air is pinned 0.1 m from the coping line, so a held X used to take the lip from two metres up on every
+         * descent: the air became a grind. A held X may only take the coping when the board is nearly on it. */
+        if (held && r->kind == 2 && sy > r->h + 0.45f) continue;
         if (d2 < (held ? 0.25f : 4.6f) && sy > r->h - 0.8f && sy < r->h + 2.2f) {   /* a forgiving snap, not a pixel-perfect line-up */
             grind = i; gpos = t * len; gbal = 0; gvel = 0; grab = 0; air = 0; vert = 0; manual = 0;
             if (spd < 0.12f) spd = 0.12f;                       /* on a rail he always travels: locking on from a standstill
@@ -713,7 +716,7 @@ static int cope_catch(u32 kh)
         float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz, d2 = px * px + pz * pz;
         if (wantx) { if (vy > -0.03f || d2 > 0.6f) continue; }    /* held X catches the coping on the way down, never at or above the top of the air */
         else if (!(vy <= 0.01f && d2 < 0.05f && !vert)) continue;   /* board on the pipe and coming down */
-        if (sy < r->h - (wantx ? 0.9f : 0.35f) || sy > r->h + 0.9f) continue;
+        if (sy < r->h - (wantx ? 0.9f : 0.35f) || sy > r->h + (wantx ? 0.45f : 0.9f)) continue;   /* a held X only takes the lip from just above it */
         grind = i; gpos = t * len; gbal = 0; gvel = 0; grab = 0; air = 0; vert = 0; manual = 0; vy = 0;
         gdir = (sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) >= 0 ? 1 : -1;
         yaw = atan2f(rx * gdir, rz * gdir) * DEG; yawvis = yaw;

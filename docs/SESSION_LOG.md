@@ -1,3 +1,35 @@
+## 2026-12-11 - Freebuff - Jabroni Hawk air: X was stuck on, so every vert air became a coping grind
+
+Owner: "another thing on jabroni hawk it doesn't allow you to go into the air at all it forces you into grinding the top of
+the vert ramp instead of letting me go up into the air".
+Files: `ds/icw_source/source/ui.c`, `ds/icw_source/source/house.c`, the ROM and its artifact, `downloads/ROMs_2026-12-11`,
+both download zips, `releases/NOTAREAL_ROMS.zip`, the two download READMEs, `docs/plan/tasks.json` (WP-7.89),
+`docs/TASKBOARD.md`, `shots/icw_vert_fix_title.png`, this log.
+
+Cause, measured. Probe on the ROM: ride at the south quarter pipe with no key pressed. The air did start (f26, peak
+2.83 m) but at f63 the coping took the board (`grind 5`, vy -0.032) and he stayed on the lip for the rest of the run. That
+is the held-X rail catch, so the game thought X was held. It was: with no key pressed at all, libnds's `keysHeld()`
+returned `0x5c00` - X (`0x400`), Y (`0x800`), TOUCH (`0x1000`) and DEBUG (`0x4000`) all reported held - because the kit's
+ARM7 sends those buttons over the mailbox and does not fill the ARM9's own key word. `keys_held()` OR'd the mailbox in but
+never masked the phantom bits, so `kh & KEY_X` was true on every frame and `try_grind(kh, dirx, 1)` ran on every frame.
+The mailbox itself was right: `pad_xy_now` was 0 with no key and `0x400` while X passed through it.
+
+Fix. `keys_held()` / `keys_down()` now take only the ten buttons the ARM9 scans itself (`0x03FF`) and X / Y from the
+mailbox. The held catch for a coping (`kind 2`) also needs the board within 0.45 m of the lip height now, in `try_grind`
+and in `cope_catch`, so a held X can no longer take the lip from two metres up.
+
+Result. ICW 1,941,892 B md5 `d58940c9`. Same probe after the fix: 62 frames in the air, peak 2.83 m, **0 frames
+grinding**, lands back in the ramp at f88 and rides away to z -2.6; pumped to speed 0.31 the peak is 3.67 m with 0
+grinding. Holding X on purpose still grinds the lip, from sy 2.70 (0.45 m over the coping).
+
+Not shipped: the same phantom X is in `skate3d` (Tony Soprano DS), which reads `keysHeld()` straight. The same change was
+written for it and then **reverted**: the probe could not show the mailbox X reaching Tony's input layer (`pad_xy_now`
+stayed 0 through a held X), so shipping it risked losing the X button there. Tony is unchanged at `d9e1c948`.
+
+Pack rebuilt at 20:45: 7,323,656 B, md5 `a2c6fc1c`, 28 ROMs in 38 entries.
+
+NOT TESTED: the handheld. Nothing was played on the RG DS Plus.
+
 ## 2026-12-11 - Freebuff - a wall stops the skaters; it no longer bounces them back to the middle
 
 Owner: "since you can't run it yourself and test it yourself I recorded a video so you can see the problem of how it still

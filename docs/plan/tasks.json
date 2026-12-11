@@ -2309,6 +2309,19 @@
       "done_when": "Riding into a wall keeps the heading and stops the board, and no bump turns the board without a steering input.",
       "updated": "2026-12-11",
       "notes": "Owner sent two clips and said the game still bounces him back to the centre of the level. The clips could not be fetched (YouTube bot check on every yt-dlp client), but the thumbnails named the game: Tony Soprano DS. A py-desmume probe read sx/sz/yaw/spd out of the running ROM: at x +-16.9 the side wall ran yaw = -yaw and flipped the heading 270 -> -270 in one frame, rolling him from x -12.5 back to -6.4 at 0.6 speed, with no key and with UP held; a bonk added 6-7 degrees a frame with dirx 0. Fix: the wall clamps the position and keeps the heading, and the bonk turn runs only when a direction is held; ICW house.c had the same mirror and got the same change. Tony DS d9e1c948, ICW 4b9e9d37. Same probe after the fix: heading 270 held, stops at x -17.0; ICW 270 / x -17.1. Pack rebuilt (b621a9f8) and the release zip's two ROMs and two sources replaced. Nothing was played on the handheld."
+    },
+    {
+      "id": "WP-7.89",
+      "phase": 7,
+      "title": "Jabroni Hawk: a vert air is an air, not a coping grind",
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "suggest": "freebuff",
+      "depends": ["WP-7.88"],
+      "done_when": "A ride up a quarter pipe with no key pressed leaves the lip, comes back down and lands in the ramp, with no grind, and a held X only takes the lip when the board is nearly on it.",
+      "updated": "2026-12-11",
+      "notes": "Owner: Jabroni Hawk will not let him go into the air, it forces a grind on top of the vert ramp. Probe on the ROM: the air starts (peak 2.83 m) and at f63 the coping takes the board (grind 5, vy -0.032) and holds it. Cause: libnds keysHeld() returns 0x5c00 with no key pressed (X, Y, TOUCH, DEBUG), because the ARM7 sends those over the mailbox and does not fill the ARM9 key word; keys_held() OR'd the mailbox but did not mask the phantom bits, so kh & KEY_X was always true and the held-X catch ran every frame. Fix: keys_held()/keys_down() keep only 0x03FF from libnds and X/Y from the mailbox; the held coping catch needs the board within 0.45 m of the lip height. ICW d58940c9. After: 62 air frames, peak 2.83 m, 0 grinding, lands in the ramp; pumped 3.67 m; X held still grinds from sy 2.70. The same phantom X in skate3d was patched, then reverted because pad_xy_now stayed 0 in Tony and X could have been lost; Tony stays d9e1c948. Pack a2c6fc1c. NOT TESTED on the handheld."
     }
   ]
 }

@@ -21,7 +21,28 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Newest (11 December, latest): the skaters no longer get bounced back
+Newest (11 December, latest): Jabroni Hawk lets you fly off the vert ramp.
+
+  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  d58940c9
+  The game thought the X button was held on every frame. libnds's own key
+  word reported X, Y and the touch screen as held even with nothing pressed
+  (measured 0x5c00), and Jabroni Hawk read that word straight. So the rule
+  "a held X catches a rail as you come down" ran on every frame, and every
+  vert air was taken by the coping instead of being an air. The game now
+  takes only the ten buttons the ARM9 scans itself, and X and Y from the
+  ARM's mailbox, where they really arrive.
+
+  Measured in the ROM, riding up the south quarter pipe with no button
+  pressed. Before: he left the lip, rose 2.83 m, the coping took the board
+  at vy -0.032 and he stayed on the lip. Now: 62 frames in the air, peak
+  2.83 m, 0 frames grinding, then he lands back in the ramp at z -13.45 and
+  rides away. Pumped to speed 0.31 the air reaches 3.67 m with no grind.
+  Holding X still grinds the lip on the way down, but only from just above
+  it: before, a held X took the coping from two metres up.
+
+  Not tested: the handheld.
+
+Before that (11 December): the skaters no longer get bounced back
 towards the middle of the level.
 
   roms/NDS/ICW Indie Promotion.nds 1,941,892 B  4b9e9d37
@@ -196,7 +217,7 @@ roms/NDS
   Cosmos Keeper.nds                          344,444  2d2b078b
   Friendship Bracelets.nds                   248,700  42e43279
   Hollow Chorus.nds                          330,108  1731d1f4
-  ICW Indie Promotion.nds                  1,941,892  4b9e9d37
+  ICW Indie Promotion.nds                  1,941,892  d58940c9
   Moonlight Holler.nds                       378,236  421a1f21
   Somari Maker.nds                           522,620  70a93626
   Tony Soprano Pro Skater - Glorified Crew.nds 565,628 d9e1c948

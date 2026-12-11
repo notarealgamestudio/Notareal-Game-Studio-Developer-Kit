@@ -1,8 +1,23 @@
+# Jabroni Hawk gives you the air off the vert ramp (11 December 2026, later)
+`ICW Indie Promotion.nds` is 1,941,892 B (md5 `d58940c9`). The game thought X was held on every frame: libnds's own key
+word reports X, Y and the touch screen as held with nothing pressed (measured `0x5c00`), and Jabroni Hawk read that word
+directly, so the "a held X catches a rail as you come down" rule ran all the time and every vert air was grabbed by the
+coping. The game now takes only the ten buttons the ARM9 scans itself, and X and Y from the ARM's mailbox, where they
+really arrive.
+
+Measured in the ROM, riding up the south quarter pipe with no button pressed. Before: he left the lip, rose 2.83 m, the
+coping took the board at vy -0.032 and he stayed on the lip. Now: 62 frames in the air, peak 2.83 m, 0 frames grinding,
+he lands back in the ramp and rides away; pumped to speed 0.31 the air reaches 3.67 m. Holding X still grinds the lip on
+the way down, now only from just above it.
+
+NOT TESTED: the handheld. The Tony Soprano DS file is unchanged in this pack (md5 `d9e1c948`): its input layer has the
+same phantom X, but the change there could not be proven yet, so it was left exactly as it was.
+
 # The skaters stop at a wall now, they do not bounce back to the middle (11 December 2026, evening)
-`Notareal_ROMs_all_updated_2026-12-11.zip` (7,323,462 B, md5 `b621a9f8`, 28 ROMs in 38 entries, 40 MB unpacked) holds
+`Notareal_ROMs_all_updated_2026-12-11.zip` (7,323,656 B, md5 `a2c6fc1c`, 28 ROMs in 38 entries, 40 MB unpacked) holds
 every current ROM that ships with the kit: DS, N64, GB, GBC, GBA, NES, SFC and PSX, in the same `roms/` layout the
-handheld uses, plus `README.txt` with the full list, sizes and md5s. It was built at 20:32 today; the copy
-`Notareal_ROMs_all_2026-12-11.zip` is identical.
+handheld uses, plus `README.txt` with the full list, sizes and md5s. It was built at 20:45 today; the copy
+`Notareal_ROMs_all_2026-12-11.zip` is identical. The newest file inside is the Jabroni Hawk build in the section above.
 
 `ICW Indie Promotion.nds` is 1,941,892 B (md5 `4b9e9d37`) and `Tony Soprano Pro Skater - Glorified Crew.nds` is
 565,628 B (md5 `d9e1c948`). Riding into the side wall of a level mirrored the heading (`yaw = -yaw`) in the same frame,

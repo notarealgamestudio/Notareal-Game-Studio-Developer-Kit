@@ -210,8 +210,14 @@ void input_scan(void)
     }
 }
 
-u32 keys_held(void) { return keysHeld() | pad_xy_now; }
-u32 keys_down(void) { return ((keysDown() | pad_xy_down) & ~KEY_TOUCH) | (tap_now ? KEY_TOUCH : 0); }
+/* The ARM9's own key word cannot be trusted for X, Y, TOUCH and DEBUG in this build: measured in DeSmuME with no
+ * key pressed, libnds reported 0x5c00 (X, Y, TOUCH, DEBUG all held), because the kit's ARM7 sends those buttons over
+ * the mailbox instead. `kh & KEY_X` was therefore true on every frame, so the held-X rail catch ran all the time and
+ * every vert air was grabbed by the coping on the way down. Only the ten buttons the ARM9 scans itself are taken from
+ * libnds; X and Y come from the mailbox. */
+#define KEYS_ARM9 0x03FFu      /* A B SELECT START RIGHT LEFT UP DOWN R L */
+u32 keys_held(void) { return (keysHeld() & KEYS_ARM9) | pad_xy_now; }
+u32 keys_down(void) { return (((keysDown() & KEYS_ARM9) | pad_xy_down) & ~KEY_TOUCH) | (tap_now ? KEY_TOUCH : 0); }
 void touch_get(touchPosition *t) { *t = tap_pos; }
 
 // Off-screen buffer for bottom-screen redraws (draw here, then ui_flip to the screen in one copy: no flicker).

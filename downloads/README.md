@@ -1,3 +1,10 @@
+# Every ROM in one zip, current as of 11 December 2026, evening
+`Notareal_ROMs_all_updated_2026-12-11.zip` (7.3 MB, 37 ROMs, 40 MB unpacked) holds every current ROM that ships with the kit:
+DS, N64, GB, GBC, GBA, NES, SFC and PSX, in the same `roms/` layout the handheld uses, plus `README.txt` with the full
+list, sizes and md5s. The ICW ROM inside is the evening build, md5 `33d8ff5f`.
+
+The older `Notareal_ROMs_all_2026-12-11.zip` has the same files and is also current; keep using it if you already have it.
+
 # Finishing an ICW story now unlocks something (11 December 2026)
 `ICW Indie Promotion.nds` is 1,941,892 B (md5 `33d8ff5f`). Every story saves a reward when it reaches THE END.
 

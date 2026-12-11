@@ -8,7 +8,22 @@ The older `Notareal_ROMs_all_2026-12-11.zip` has the same files and is also curr
 # Finishing an ICW story now unlocks something (11 December 2026)
 `ICW Indie Promotion.nds` is 1,941,892 B (md5 `0a340d9e`). Every story saves a reward when it reaches THE END.
 
-# No beep on a menu pick or a level start (11 December 2026, latest)
+# The two N64 games that still crashed on the RG DS Plus (11 December 2026, latest)
+`BMac Goes to War.z64` is 2,101,248 B (md5 `033ec1fb`). `Get Away Drivers.z64` is 4,198,400 B (md5 `956322ee`). Both are
+rebuilt and both boot here: Get Away Drivers to car select, Bmac to the briefing.
+
+The Nintendo 64 library on this machine was rebuilt at 11:10 today **without** the kit's handheld patch. The two games
+built after that time (Get Away at 11:15, Bmac at 11:28) carried library code the RG DS Plus core quits on: the EMUX
+probe writes a reserved coprocessor instruction, 64-bit uncached addresses go through a window the older core does not
+map, and the pad, save and audio code copy 8 bytes at a time with unaligned instructions. `Convenience Store 64.z64`
+was built at 10:16, before that rebuild, with the patched library, which is why it loaded for you and these two did not.
+
+The patch is applied again, the library is rebuilt, and both games are rebuilt from it. `n64/compat_scan.py` now says
+PASS for both; before the rebuild it said FAIL with 126 problems each.
+
+NOT TESTED: the handheld. The ARM64 recompiler of the stock core is the only place the fault shows, so the check is yours.
+
+# No beep on a menu pick or a level start (11 December 2026)
 Every A press played a short square-wave beep at 1320 Hz, and every stylus tap an 880 Hz one: picking a level, starting
 a game, moving a line of dialogue on. Those two sounds are gone, so the screens change in silence. The sounds the game
 means to make stay: coins, the bell, tricks, landings and bails.
@@ -80,10 +95,10 @@ The source now builds: `ds/icw_source` has a BlocksDS Makefile, the data files a
 Not on the handheld yet: the ROM was seen in DeSmuME, not on the RG DS Plus.
 
 # Two N64 games rebuilt (11 December 2026)
-`BMac Goes to War.z64` is 2,101,248 B (md5 `3c6bd8a1`). Play is one view now: the camera sits at Bmac's eyes and his
+`BMac Goes to War.z64` is 2,101,248 B (md5 `033ec1fb`; `3c6bd8a1` before the 11 December library fix above). Play is one view now: the camera sits at Bmac's eyes and his
 own third-person body is not drawn, so his back and the floating hands are no longer on screen together. The fists and
 a new gun are drawn at the bottom of the screen.
-`Get Away Drivers.z64` is 4,198,400 B (md5 `8ab65f5a`). Its menu and HUD text no longer go through libdragon's printf.
+`Get Away Drivers.z64` is 4,198,400 B (md5 `956322ee`; `8ab65f5a` before the library fix above). Its menu and HUD text no longer go through libdragon's printf.
 That code uses the LWU instruction, which the ARM64 ParaLLEl core on the RG DS Plus dies on. The game boots in the
 ParaLLEl core here: logo, title, STORY MODE menu, car select and the race.
 
@@ -96,7 +111,7 @@ handheld:
 - `roms/SFC` (4), `roms/GB` (2), `roms/GBC` (2), `roms/GBA` (2), `roms/NES` (1), `roms/PSX` (2, open the `.cue`)
 Five files are newer than the 10 December pack: `ICW Indie Promotion.nds` (1,907,076 B `c77f5d49`, every move and hold
 drawn as two bodies, Viper Bros ends on level 8), `Somari Maker.nds` (522,620 B `70a93626`, the spin dash), `BMac Goes to
-War.z64` (2,101,248 B `3c6bd8a1`, one first-person view), `Convenience Store 64.z64` (4,198,400 B `e5c13d10`, no
+War.z64` (2,101,248 B `033ec1fb`, one first-person view), `Convenience Store 64.z64` (4,198,400 B `e5c13d10`, no
 crash before the menu) and `Tony Soprano Pro Skater - Glorified Crew.nds` (564,604 B `45378802`, the eight-pass play
 fixes with all ten songs). The rest are the 10 December builds and did not change. Somari was played in DeSmuME; Bmac
 and the store booted in the headless ParaLLEl N64 core. Nothing here was played on the handheld.

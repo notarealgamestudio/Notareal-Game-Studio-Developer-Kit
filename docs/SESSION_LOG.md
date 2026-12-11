@@ -1,3 +1,28 @@
+## 2026-12-11 - Freebuff - Get Away Drivers and Bmac recovered the handheld patch
+
+Owner: "the getaway driver and b mock goes to war still crashes when I try to play them, but convenience store 64 does
+load now".
+Files changed: `ds/engine/cruise64/nr_cruise64.z64`, `ds/engine/bmac64/n64/nr_bmac64.z64`, both RAMs in
+`downloads/ROMs_2026-12-11/roms/N64`, `ds/artifacts/get_away_drivers`, the two download zips, `releases/NOTAREAL_ROMS.zip`,
+the download READMEs, `ds/docs/BMAC64_ENGINE_GUIDE.md`, `ds/docs/GETAWAY.md`, `docs/plan/tasks.json` (WP-7.83), this log.
+
+Cause. `n64/libdragon_compat.patch` holds the kit's handheld fixes (no EMUX coprocessor probe, 32-bit KSEG1 uncached
+addresses, the COP0 branch after MTC0, rspq/rdpq and audio fixes). The libdragon installed in this machine was rebuilt at
+11:10:33 today from an unpatched clone - no NOTAREAL marker in the installed headers. Convenience Store 64 was built at
+10:16, before that install, so it kept the patched library and works. Get Away (11:15) and Bmac (11:28) were built after
+it and took the unpatched one. `n64/compat_scan.py` on those two said FAIL with 126 problems each (EMUX coprocessor opcode,
+unaligned 8-byte loads and stores in joypad/eeprom code). The same scan on the working store ROM also said FAIL, so the
+scan alone did not tell the two cases apart; the install time did.
+
+Fix. Normalised the patch paths (`/tmp/*.orig` -> `a/...`, `b/...`) so `patch -p1` applies to this clone, applied all 18
+files, rebuilt and installed libdragon (`./build.sh --no-examples`), then rebuilt both games with `make clean; make -j4`.
+
+Result. `nr_cruise64.z64` 4,198,400 B md5 `956322ee`, `nr_bmac64.z64` 2,101,248 B md5 `033ec1fb`. `compat_scan.py` PASS
+for both. Booted in the headless ParaLLEl N64 core: Get Away - logo, title, then car select (`gad3_01490.png`); Bmac -
+menu, then the prologue briefing (`bmac3_00890.png`).
+
+NOT TESTED: the handheld, which is the only place the ARM64 recompiler runs. No ROM was played on the device.
+
 ## 2026-12-11 - Freebuff - no beep when a screen changes
 
 Owner: "anytime you select a level or start a new game it makes this annoying beeping sound as it transitions from one

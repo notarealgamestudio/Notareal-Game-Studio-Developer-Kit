@@ -73,3 +73,11 @@ Template: **Getaway Valley** (`nrtemplates.js`, id `getaway_valley`) starts a wh
   skate, race, fish, puzzle, shrine, relics, faces, jump, levels, clock, guns, crew shooting back, punch, weapon swap,
   the warehouse shootout and its police, the armed pursuit and its PIT, template, tab wiring, tools). Not played in a
   browser here.
+
+## The handheld crash that came back (2026-12-11, evening)
+
+`Get Away Drivers.z64` (md5 `956322ee`) crashes on the RG DS Plus again after the 11 December rebuild, and the cause was
+the library, not the game: the libdragon installed in this machine at 11:10 was built from an unpatched clone, so every
+ROM built after that time took library code the handheld's ARM64 core quits on. `n64/libdragon_compat.patch` is applied
+and the library rebuilt; `n64/compat_scan.py` says PASS, and the ROM boots here through the logo, the title and car
+select. The same note with the full cause is in `BMAC64_ENGINE_GUIDE.md` section 15.

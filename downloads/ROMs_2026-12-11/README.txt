@@ -21,7 +21,18 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Newest (11 December, latest): no beep on menu picks.
+Newest (11 December, latest): the two N64 games that still crashed.
+
+  roms/N64/BMac Goes to War.z64     2,101,248 B  033ec1fb
+  roms/N64/Get Away Drivers.z64     4,198,400 B  956322ee
+  Both files are rebuilt with the correct Nintendo 64 library.
+  The library on this machine was rebuilt at 11:10 today without the
+  kit's handheld patch, and the two games built after that carried
+  code the RG DS Plus core quits on. Convenience Store 64 was built
+  before it, so it worked. The library is patched again and both
+  games are rebuilt from it.
+
+Before that (11 December): no beep on menu picks.
 
   roms/NDS/ICW Indie Promotion.nds 1,941,892 B  0a340d9e
   Picking a level, starting a game and moving a line of dialogue
@@ -72,7 +83,7 @@ Five files are new since the 10 December pack:
   Hold DOWN and tap A to charge a spin dash. Each tap spins the hero
   faster. Release DOWN to launch. The top speed is 1.5 times a run.
 
-  roms/N64/BMac Goes to War.z64 2,101,248 B  3c6bd8a1
+  roms/N64/BMac Goes to War.z64 2,101,248 B  3c6bd8a1 (now 033ec1fb)
   The game no longer crashes just before the menu on the RG DS Plus.
   The menu text no longer goes through libdragon's printf code.
 
@@ -116,9 +127,9 @@ roms/NDS
   Tony Soprano Pro Skater - Glorified Crew.nds 564,604 45378802
 
 roms/N64
-  BMac Goes to War.z64                     2,101,248  3c6bd8a1
+  BMac Goes to War.z64                     2,101,248  033ec1fb
   Convenience Store 64.z64                 4,198,400  e5c13d10
-  Get Away Drivers.z64                     4,198,400  8ab65f5a
+  Get Away Drivers.z64                     4,198,400  956322ee
   Hollow Chorus 64.z64                     4,198,400  f2841827
   Notareal Wrestling 64.z64                4,198,400  cf85e48a
   Tony Soprano Pro Skater - Glorified Crew.z64 2,101,248 5d95c20b

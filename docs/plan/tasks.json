@@ -2228,6 +2228,20 @@
       ],
       "done_when": "Changing screens with A, START or the stylus makes no sound; the sounds the game means to make still play.",
       "notes": "Owner: selecting a level or starting a new game makes an annoying beeping sound in the transition. Cause: input_scan() played SFX_OK (1320 Hz square) on every A or START press and SFX_UI (880 Hz) on every tap, so every menu pick, level start and dialogue line chirped. Both calls removed. Checks: clean make gives icw.nds 1,941,892 B md5 0a340d9e; a mailbox count of commands reaching a sound-effect channel shows 8 commands for four A presses on the beeping ROM (PSG then kill each) and 0 on this one, with 0 in a quiet window on both. Not tested: the handheld, and the ear, because the emulator runs with audio off."
+    },
+    {
+      "id": "WP-7.83",
+      "phase": 7,
+      "title": "N64 handheld builds: keep the patched libdragon, and rebuild Get Away Drivers and Bmac",
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.82"
+      ],
+      "done_when": "Get Away Drivers and Bmac include the kit's handheld library patch and n64/compat_scan.py says PASS for both.",
+      "notes": "Owner: both still crash on the RG DS Plus while Convenience Store 64 loads. Cause: libdragon was reinstalled at 11:10:33 from an unpatched clone (no NOTAREAL marker in the installed headers), so the games built after it (11:15, 11:28) took code the ARM64 core quits on; the store was built at 10:16 with the patched library. n64/libdragon_compat.patch paths normalised and applied (18 files), libdragon rebuilt and installed, both games rebuilt. compat_scan.py PASS for both (FAIL 126 before). Booted in headless ParaLLEl: Get Away to title and car select, Bmac to menu and briefing. md5 956322ee (Get Away) and 033ec1fb (Bmac). NOT TESTED on the handheld."
     }
   ]
 }

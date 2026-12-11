@@ -347,3 +347,36 @@ Result: `nr_bmac64.z64` 2,101,248 B, md5 `50508a0d`. Disassembly shows no `snpri
 only from `__exception_dump_*` and `__rsp_crash`. `n64/compat_scan.py` PASS, `test_bmac` 16/16, `test_bmac_n64` 4/4.
 Booted here in the headless ParaLLEl N64 core: logo, title, menu with all six lines, Cinder Row briefing, prologue card.
 NOT PLAYED ON THE HANDHELD.
+
+## 15. The crash that came back with an unpatched library (2026-12-11, evening)
+
+Owner: "the getaway driver and b mock goes to war still crashes when I try to play them, but convenience store 64 does
+load now".
+
+The games were not the problem this time; the library they were built against was. `n64/libdragon_compat.patch` carries the
+kit's handheld fixes, including the EMUX probe that runs a reserved COP0 opcode, the 32-bit KSEG1 form of uncached
+addresses, the branch after MTC0 and the rspq/rdpq and audio corrections. The libdragon installed at `/tmp/n64/tc` was
+rebuilt at 11:10:33 from an unpatched clone: `grep NOTAREAL` on the installed `n64sys.h` returned nothing.
+
+Build times tell the rest. `nr_store64.z64` was built at 10:16, before that install, so it kept the patched library and
+loads on the device. `nr_cruise64.z64` (11:15) and `nr_bmac64.z64` (11:28) were built after it and took the unpatched one.
+`n64/compat_scan.py` reported FAIL with 126 problems for both - the EMUX opcode in `emux_write`/`debug_init_emulog`, and
+unaligned `ldl/ldr/sdl/sdr` in `joypad_get_inputs`, `joypad_poll`, the EEPROM cache and the exception dumper. The scan on
+the working store ROM said the same, so the scan is a checklist, not a verdict; the install time of the library is the
+thing to check first when a ROM built after a library rebuild crashes and one built before it does not.
+
+How to fix it again:
+
+```
+cd /tmp/n64/libdragon
+python3 - <<'PY'   # rewrite the patch paths for -p1 (see docs/SESSION_LOG.md, 11 December evening)
+PY
+patch -p1 -i /tmp/norm.patch
+./build.sh --no-examples          # N64_INST=/tmp/n64/tc/opt/libdragon
+grep -c NOTAREAL $(N64_INST)/mips64-elf/include/n64sys.h    # must print 1
+```
+
+Then `make clean; make -j4` in the game and `python3 n64/compat_scan.py build/<game>.elf`, which must print PASS.
+
+Result: `nr_bmac64.z64` 2,101,248 B md5 `033ec1fb`, `nr_cruise64.z64` 4,198,400 B md5 `956322ee`. Both booted here:
+Bmac to the menu and the prologue briefing, Get Away to the title and car select. NOT TESTED on the handheld.

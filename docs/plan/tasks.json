@@ -2186,6 +2186,20 @@
       ],
       "done_when": "A lip trick ends in one drop-in that lands in the park, and a grind on the warehouse ring uses the ring's own rails.",
       "notes": "Owner: 'clearly grinding on the ramps still don't work right', with a photo of the HUD at 33588 x 109 reading AXLE STALL + DROP IN over and over. Bug 1: the drop-in from a lip trick set vert = 1, so land() turned the skater round and sent him back up the same wall: stall, drop-in, stall, for the rest of the run. The drop-in and the pop-out of a coping grind are now ordinary air (vert = 0), so he lands in the park and rides off; the drop-in also leaves with spd 0.13. Bug 2: the grind branch read RAILS[grind] (Joe's floor, 7 rails) instead of rails[grind], so every warehouse grind used park geometry and rail indexes 7 to 11 read past the end of the array. Checks: clean make gives icw.nds 1,941,892 B md5 83446603. In headless DeSmuME the state probe shows the stall at frame 150, stall_t 39, the drop-in at 204 (air 1, vert 0), a fall from y 2.27 to y 0 across z -13.8 to -11.2, a clean landing at 234 and the bank at 258, then he rides to z -0.9 with no second stall; in the warehouse build X on the ring rope gives grind 4 at z -3.40, y 1.05, travelling x 0 to 4.57. In the shipped ROM through the menu: one stall, a drop-in, PERFECT LANDING, 740 x 3 = 2220 and score 9130 (shots/icw_skate_lip_stall.png, shots/icw_skate_dropin_landed.png). Not tested: the handheld, and a hand-played deck-to-coping grind."
+    },
+    {
+      "id": "WP-7.80",
+      "phase": 7,
+      "title": "ICW: the stylus answers every tap, not just the first one after boot",
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.79"
+      ],
+      "done_when": "Every stylus tap on every screen of the ICW ROM does what the button under it says, not only the first tap after a reset.",
+      "notes": "Owner: cutscene next buttons do nothing on the touch screen, and then none of the touch screen buttons work in the game. Cause: snd_input() in snd.c copied the pen position into libnds's transfer region every frame; its guard tested KEYXY_TOUCH (ARM7 register bit 6) against a word carrying KEY_TOUCH (bit 12), so it was always true and the last position survived the pen lifting. libnds then reported the screen as touched for the rest of the session, so input_scan()'s tap machine never saw a lift and tap_fired stayed set. Fixes: snd.c copies the position only while KEY_TOUCH is set; ui.c reads the pen straight from the mailbox for tap detection; the ARM7 clears its stored position on pen up. The ARM7 ELF is only built when missing, so make -C ds/engine/arm7 minimal was run as well. Checks: clean make gives icw.nds 1,941,892 B md5 03482904; in headless DeSmuME with a scripted stylus, menu tap STORY, tap STEVE, two taps advance the backstage dialogue, and a tap on the JABRONI HAWK results screen returns to the menu (shots/icw_touch_story.png, shots/icw_touch_results_menu.png). The second tap was ignored before the fix and works after it. Not tested: the handheld, stylus drags (arcade mallet, editor keyboard)."
     }
   ]
 }

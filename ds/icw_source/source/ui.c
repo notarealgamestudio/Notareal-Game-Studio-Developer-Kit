@@ -188,18 +188,24 @@ void input_scan(void)
     sfx_tick();
     if (keysDown() & (KEY_A | KEY_START)) sfx(SFX_OK);
     tap_now = 0;
-    if (keysHeld() & KEY_TOUCH) {
-        touchPosition t;
-        touchRead(&t);
-        int valid = (t.px != 0 || t.py != 0) && t.px < 256 && t.py < 192;
-        if (valid) {
+    {   /* The pen state comes from the mailbox, not from libnds's copy of it. The copy could hold a stale
+         * position after the pen lifted, which kept the screen reported as touched and swallowed every tap after
+         * the first one; the mailbox always tells the truth about the pen. */
+        Mailbox *mb = MAILBOX;
+        int pen = 0;
+        touchPosition t = { 0 };
+        if (mb->magic == MB_MAGIC_ARM7 && (mb->keyxy & KEY_TOUCH)) {
+            t.rawx = mb->rawx; t.rawy = mb->rawy; t.px = mb->px; t.py = mb->py;
+            pen = (t.px != 0 || t.py != 0) && t.px < 256 && t.py < 192;
+        }
+        if (pen) {
             tap_pos = t; tap_seen = 1;
             if (!tap_fired) { tap_fired = 1; tap_now = 1; sfx(SFX_UI); }
+            tap_was = 1;
+        } else {
+            if (tap_was && !tap_fired && tap_seen) tap_now = 1;
+            tap_was = 0; tap_fired = 0; tap_seen = 0;
         }
-        tap_was = 1;
-    } else {
-        if (tap_was && !tap_fired && tap_seen) tap_now = 1;
-        tap_was = 0; tap_fired = 0; tap_seen = 0;
     }
 }
 

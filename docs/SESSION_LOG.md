@@ -1,3 +1,33 @@
+## 2026-12-11 - Freebuff - the stylus answers every tap again
+
+Owner: "in the story mode in the cutscenes between each match the buttons don't work on the touch screen ... now I see that
+none of the touch screen buttons work on the icw game".
+Files changed: `ds/icw_source/source/snd.c`, `ds/icw_source/source/ui.c`, `ds/engine/arm7/source/main.c`, the ROM in
+`ds/artifacts/icw_wrestling`, `downloads/ROMs_2026-12-11`, the downloads READMEs, `docs/plan/tasks.json` (WP-7.80),
+`docs/TASKBOARD.md`, this log, two new `shots/icw_touch_*` pictures.
+
+Cause: `snd_input()` copied the pen position into libnds's transfer region on every frame. Its guard tested
+`KEYXY_TOUCH` (the ARM7 register's bit 6) against a word that carries `KEY_TOUCH` (bit 12), so the test was always
+true and the last position stayed in the transfer region after the pen lifted. libnds then reported the screen as
+touched for the rest of the session, so the tap machine in `input_scan()` never saw a lift: `tap_fired` stayed set
+and no later tap fired. The first tap after boot worked, and every tap after it did nothing. On a draw, where the
+only way on is the "PRESS A" line or a stylus tap, that reads as a broken touch screen.
+
+Fixes: `snd.c` copies the pen position only while `KEY_TOUCH` is set; `ui.c` reads the pen straight from the mailbox
+(magic `ICW7`, `KEY_TOUCH`, a valid position) instead of `keysHeld()`/`touchRead()` when it decides a tap, so one bad
+copy can no longer swallow taps; the ARM7 clears its stored raw and screen position when the pen lifts. The ARM7 ELF
+is only rebuilt when it is missing (the make rule has no prerequisites), so `make -C ds/engine/arm7 minimal` was run
+by hand as well as the ROM build.
+
+Checks: clean `make` gives `icw.nds` 1,941,892 B md5 `03482904`. In headless DeSmuME, with a scripted stylus on the
+shipped ROM: a tap on STORY opens WHOSE STORY?, a tap on the STEVE tile starts his story, two taps move the backstage
+dialogue from Rebecca's line to Steve's (`shots/icw_touch_story.png`), and on JABRONI HAWK's results screen a tap
+returns to the main menu (`shots/icw_touch_results_menu.png`). Before the fix, the tap on the character tile after the
+menu tap was ignored, which is the reported fault.
+
+NOT TESTED: the handheld (DraStic and RetroArch); a drag with the stylus (the arcade mallet and the character editor
+keyboard); and whether a real pen at low battery still reads a valid first frame.
+
 ## 2026-12-11 - Freebuff - a lip stall now drops in once, and warehouse grinds use their own rails
 
 Owner: "clearly grinding on the ramps still don't work right", with a handheld photo of the run HUD at `33588 x 109`

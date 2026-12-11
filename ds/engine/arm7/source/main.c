@@ -69,6 +69,9 @@ static void input(void)
             mb->rawx = t.rawx; mb->rawy = t.rawy; mb->px = t.px; mb->py = t.py;
             keys |= KEY_TOUCH;
         }
+    } else {
+        /* pen lifted: clear the stored spot, so no reader can take a stale position for a live touch */
+        mb->rawx = mb->rawy = 0; mb->px = mb->py = 0;
     }
     mb->keyxy = keys;
     mb->frame7++;

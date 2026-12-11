@@ -55,6 +55,10 @@ void snd_input(void)
     if (mb->magic != MB_MAGIC_ARM7) return;
     touchPosition t = { 0 };
     u16 k = mb->keyxy;
-    if (!(k & KEYXY_TOUCH)) { t.rawx = mb->rawx; t.rawy = mb->rawy; t.px = mb->px; t.py = mb->py; }
+    /* Copy the pen position only while the pen is down. The old test used the ARM7 register's own touch bit
+     * (KEYXY_TOUCH, bit 6) against a word that carries KEY_TOUCH (bit 12), so it was always true and the last
+     * position was handed to libnds every frame. libnds then reported the screen as touched for the rest of the
+     * session: the first tap worked and every tap after it did nothing. */
+    if (k & KEY_TOUCH) { t.rawx = mb->rawx; t.rawy = mb->rawy; t.px = mb->px; t.py = mb->py; }
     setTransferInputData(&t, k);
 }

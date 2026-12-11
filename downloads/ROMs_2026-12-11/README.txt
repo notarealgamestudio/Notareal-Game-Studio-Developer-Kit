@@ -21,7 +21,13 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Newest (11 December, late): ICW quarter pipe and warehouse grind fixes.
+Newest (11 December, latest): ICW touch screen fix.
+
+  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  03482904
+  Every tap after the first one was ignored. Cutscene next buttons,
+  story choices and the PRESS A results screen now answer the stylus.
+
+Before that (11 December, late): ICW quarter pipe and warehouse grind fixes.
 
   roms/NDS/ICW Indie Promotion.nds 1,941,892 B  83446603
   A lip trick used to drop in and stall again for the rest of the
@@ -90,7 +96,7 @@ roms/NDS
   Cosmos Keeper.nds                          344,444  2d2b078b
   Friendship Bracelets.nds                   248,700  42e43279
   Hollow Chorus.nds                          330,108  1731d1f4
-  ICW Indie Promotion.nds                  1,941,892  83446603
+  ICW Indie Promotion.nds                  1,941,892  03482904
   Moonlight Holler.nds                       378,236  421a1f21
   Somari Maker.nds                           522,620  70a93626
   Tony Soprano Pro Skater - Glorified Crew.nds 564,604 45378802

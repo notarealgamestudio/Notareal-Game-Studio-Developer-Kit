@@ -1,12 +1,21 @@
 # Every ROM in one zip, current as of 11 December 2026, evening
 `Notareal_ROMs_all_updated_2026-12-11.zip` (7.3 MB, 37 ROMs, 40 MB unpacked) holds every current ROM that ships with the kit:
 DS, N64, GB, GBC, GBA, NES, SFC and PSX, in the same `roms/` layout the handheld uses, plus `README.txt` with the full
-list, sizes and md5s. The ICW ROM inside is the latest build, md5 `83446603`.
+list, sizes and md5s. The ICW ROM inside is the latest build, md5 `03482904`.
 
 The older `Notareal_ROMs_all_2026-12-11.zip` has the same files and is also current; keep using it if you already have it.
 
 # Finishing an ICW story now unlocks something (11 December 2026)
-`ICW Indie Promotion.nds` is 1,941,892 B (md5 `83446603`). Every story saves a reward when it reaches THE END.
+`ICW Indie Promotion.nds` is 1,941,892 B (md5 `03482904`). Every story saves a reward when it reaches THE END.
+
+# Touch screen: tapping works again (11 December 2026, latest)
+Every tap after the first one was ignored. The game copied the pen position to libnds on every frame, even after the
+pen lifted, so it kept treating the screen as touched and never armed the next tap. The first tap after a reset worked;
+after that, cutscene next buttons, story choices and the "PRESS A" results screen did nothing with the stylus.
+The pen state now comes straight from the ARM7 input mailbox, and it is only copied while the pen is down.
+Seen in DeSmuME on the shipped ROM: menu tap opens STORY, tap on STEVE starts his story, two taps move the backstage
+scene on (`shots/icw_touch_story.png`), and on the run results a tap returns to the menu
+(`shots/icw_touch_results_menu.png`).
 
 # Jabroni Hawk: ramps and grinds fixed (11 December 2026, late)
 On a quarter pipe the skater used to stall on the coping, drop in, and stall again for the rest of the run: the drop-in

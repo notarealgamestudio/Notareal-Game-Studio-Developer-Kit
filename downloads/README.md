@@ -1,7 +1,11 @@
 # Every ROM in one zip, current as of 11 December 2026, evening
-`Notareal_ROMs_all_updated_2026-12-11.zip` (7.3 MB, 37 ROMs, 40 MB unpacked) holds every current ROM that ships with the kit:
-DS, N64, GB, GBC, GBA, NES, SFC and PSX, in the same `roms/` layout the handheld uses, plus `README.txt` with the full
-list, sizes and md5s. The ICW ROM inside is the latest build, md5 `2bb722e8`.
+`Notareal_ROMs_all_updated_2026-12-11.zip` (7.3 MB, md5 `521d6e0b`, 28 ROMs in 38 entries, 40 MB unpacked) holds every
+current ROM that ships with the kit: DS, N64, GB, GBC, GBA, NES, SFC and PSX, in the same `roms/` layout the handheld
+uses, plus `README.txt` with the full list, sizes and md5s.
+
+This pack was built again on 11 December at 19:28. Each file in the pack was compared with the build that made it: no
+file differs and none is older than its build. The newest game inside is Bmac, md5 `6c9a39c8`; the skaters are
+ICW `2bb722e8`, Tony DS `ad4dda0d` and Tony N64 `861e9bc2`.
 
 The older `Notareal_ROMs_all_2026-12-11.zip` has the same files and is also current; keep using it if you already have it.
 

@@ -214,4 +214,7 @@ roms/PSX
   notareal_wrestling_psx.bin                 199,920  6518b899
   notareal_wrestling_psx.cue                      85  d2de1030
 
-26 ROM files. The md5 value is the first 8 digits of the full md5.
+28 ROM files. The md5 value is the first 8 digits of the full md5.
+The list was made on 11 December 2026, evening. Every file in this
+folder was checked against the build that made it, and no file in
+the folder is older than its build.

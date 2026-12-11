@@ -1,4 +1,23 @@
-## 2026-12-11 - Freebuff - Bmac first person: Halo and Call of Duty movement and look
+## 2026-12-11 - Freebuff - all ROMs packed again into one zip
+
+Owner: "okay give me an updated zip with all the ROMs in their current form".
+Files: `downloads/Notareal_ROMs_all_updated_2026-12-11.zip` (built again), its copy `downloads/Notareal_ROMs_all_2026-12-11.zip`,
+`downloads/ROMs_2026-12-11/README.txt`, `downloads/README.md`, this log.
+
+Before packing, every ROM in `downloads/ROMs_2026-12-11` was compared with the build that made it: ICW `2bb722e8`,
+Tony DS `ad4dda0d`, Tony N64 `861e9bc2`, Bmac `6c9a39c8`, Get Away `956322ee`, Convenience Store `e5c13d10`,
+plus the 14 DS files whose sources did not change in this log. No file differed and none was older than its build, so the
+set was already current; the zip is the same set packed again at 19:28. `releases/NOTAREAL_ROMS.zip` was also checked:
+its eight N64 and DS game files match the same md5s, so it was left alone.
+
+The pack holds 28 ROMs in 38 entries (folder entries included) and `README.txt`. The old README counted 26 ROM files;
+it now says 28. Pack md5 `521d6e0b`.
+
+Checks: every file inside the zip was compared with the file on disk - 29 files, 0 mismatches. Nothing was played.
+
+NOT TESTED: the handheld.
+
+
 
 Owner: "the movement is still very strange I want you to do some research on what Halo looks like and what call of duty
 looks like how the games function how the character's move and make it more like that because right now it's looking

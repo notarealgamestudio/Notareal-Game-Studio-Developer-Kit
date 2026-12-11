@@ -1,3 +1,21 @@
+## 2026-12-11 - Freebuff - every current ROM in one folder
+
+Owner: "give me all the updated ROMs in one folder".
+Files changed: new `downloads/ROMs_2026-12-11/` (`roms/NDS` 7, `roms/N64` 6, `roms/SFC` 4, `roms/GB` 2, `roms/GBC` 2,
+`roms/GBA` 2, `roms/NES` 1, `roms/PSX` 2 `.bin` + 2 `.cue`, and `README.txt`), new
+`downloads/Notareal_ROMs_all_2026-12-11.zip` (7,285,469 B, same 38 entries), this log, `docs/plan/tasks.json` (WP-7.74),
+`docs/TASKBOARD.md`, `downloads/README.md`.
+Build: the folder starts from `Notareal_ROMs_all_2026-12-10.zip`, then the four files that changed since it are copied
+over from their build output: Tony DS `ds/artifacts/tony_soprano_pro_skater/glorified_crew.nds`, Tony N64
+`.../glorified_crew.z64`, ICW `ds/artifacts/icw_wrestling/icw_wrestling.nds`, Somari
+`ds/artifacts/somari_maker/somari_maker.nds`, Bmac `ds/engine/bmac64/n64/nr_bmac64.z64`, store
+`ds/engine/store64/n64/nr_store64.z64`.
+Checked: a script hashed all 28 files in the folder against the size and md5 written in `README.txt` - no mismatch. The
+zip was read back and the five newest md5s are right: Somari `70a93626`, Bmac `50508a0d`, store `e5c13d10`, Tony DS
+`45378802`, Tony N64 `5d95c20b`.
+NOT PLAYED: no ROM in the folder was run again for this task; the play results quoted in the read me come from the
+earlier sessions. Nothing was played on the handheld.
+
 ## 2026-12-11 - Freebuff - Somari Maker: hold DOWN, tap A for a spin dash
 
 Owner: "somari bros needs a function if the heroes press down and repeatedly press a that will charge their character up

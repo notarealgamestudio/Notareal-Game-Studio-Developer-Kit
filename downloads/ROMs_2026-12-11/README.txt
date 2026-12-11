@@ -1,0 +1,106 @@
+NOTAREAL GAME STUDIO - ALL ROMS, 11 DECEMBER 2026
+=================================================
+
+This folder holds every current ROM, sorted into the folders of the
+Anbernic RG DS Plus. Copy each folder into the matching folder on the
+handheld, or copy the single file you want.
+
+  roms/NDS  -> roms/NDS  open with DraStic
+  roms/N64  -> roms/N64  open with the N64 core
+  roms/SFC  -> roms/SFC  open with the SNES core
+  roms/GB   -> roms/GB   open with Gambatte or the GB core
+  roms/GBC  -> roms/GBC  open with Gambatte or the GB core
+  roms/GBA  -> roms/GBA  open with the GBA core (mGBA)
+  roms/NES  -> roms/NES  open with the NES core
+  roms/PSX  -> roms/PSX  open the .cue file, not the .bin file
+
+Delete the older copy of a file before you copy the new one. The names
+are the same.
+
+
+WHAT CHANGED IN THIS SET
+------------------------
+
+Four files are new since 10 December:
+
+  roms/NDS/Somari Maker.nds 522,620 B  70a93626
+  Hold DOWN and tap A to charge a spin dash. Each tap spins the hero
+  faster. Release DOWN to launch. The top speed is 1.5 times a run.
+
+  roms/N64/BMac Goes to War.z64 2,101,248 B  50508a0d
+  The game no longer crashes just before the menu on the RG DS Plus.
+  The menu text no longer goes through libdragon's printf code.
+
+  roms/N64/Convenience Store 64.z64 4,198,400 B  e5c13d10
+  The game no longer crashes before the menu. The music path is built
+  by hand, and the file is built with the patched library.
+
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 564,604 B  45378802
+  A manual starts on D-pad UP then DOWN. A vert ramp gives real air.
+  X on the coping grinds it. Bada Bing's back scenery is outside the
+  wall, and the dancers walk across the flat. Ten songs are in the file.
+
+The other files did not change. They are the 10 December builds.
+
+
+WHAT WAS CHECKED
+----------------
+
+Somari Maker was played in DeSmuME here: the spin dash charged and
+launched, and the charge bar was on the screen.
+
+Bmac and Convenience Store 64 were booted in a headless ParaLLEl N64
+core: each showed its logo and then its menu or title screen.
+
+Nothing in this folder was played on the handheld. The handheld is the
+only place the stock core's ARM64 recompiler runs, so that test is yours.
+
+
+FULL LIST
+---------
+
+roms/NDS
+  Cosmos Keeper.nds                          344,444  2d2b078b
+  Friendship Bracelets.nds                   248,700  42e43279
+  Hollow Chorus.nds                          330,108  1731d1f4
+  ICW Indie Promotion.nds                  1,907,076  5964a74a
+  Moonlight Holler.nds                       378,236  421a1f21
+  Somari Maker.nds                           522,620  70a93626
+  Tony Soprano Pro Skater - Glorified Crew.nds 564,604 45378802
+
+roms/N64
+  BMac Goes to War.z64                     2,101,248  50508a0d
+  Convenience Store 64.z64                 4,198,400  e5c13d10
+  Get Away Drivers.z64                     4,198,400  eedd6a42
+  Hollow Chorus 64.z64                     4,198,400  f2841827
+  Notareal Wrestling 64.z64                4,198,400  cf85e48a
+  Tony Soprano Pro Skater - Glorified Crew.z64 2,101,248 5d95c20b
+
+roms/SFC
+  Goodwill.sfc                             2,097,152  5ff4983a
+  Hounds Reloaded.sfc                      4,194,304  1f138e0b
+  Lakewood Run.sfc                         2,097,152  ae433416
+  Super Moonlight Holler.sfc               2,097,152  2ea6020a
+
+roms/GB
+  Lakewood Run.gb                             32,768  5ab9be0e
+  Moonlight Holler.gb                        524,288  90e331f3
+
+roms/GBC
+  Convenience Store.gbc                      524,288  4ec96d13
+  Lakewood Run.gbc                            32,768  3e9a1a88
+
+roms/GBA
+  Hollow Chorus.gba                          119,544  9e4b1d30
+  Lakewood Run.gba                            70,008  de41f2ec
+
+roms/NES
+  Lakewood Run.nes                            40,976  3181c785
+
+roms/PSX
+  domino_run.bin                           2,711,856  6e07a1fe
+  domino_run.cue                                  73  6d0bd894
+  notareal_wrestling_psx.bin                 199,920  6518b899
+  notareal_wrestling_psx.cue                      85  d2de1030
+
+26 ROM files. The md5 value is the first 8 digits of the full md5.

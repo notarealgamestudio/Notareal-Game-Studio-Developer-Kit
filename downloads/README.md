@@ -1,3 +1,16 @@
+# Every current ROM in one folder (11 December 2026)
+`ROMs_2026-12-11/` holds all 26 current ROMs in the handheld's folders, plus `README.txt` with the size and md5 of each
+file. The same set is packed as `Notareal_ROMs_all_2026-12-11.zip` (7.3 MB). Copy each folder to the same folder on the
+handheld:
+- `roms/NDS` (7) — open with DraStic
+- `roms/N64` (6) — open with the N64 core
+- `roms/SFC` (4), `roms/GB` (2), `roms/GBC` (2), `roms/GBA` (2), `roms/NES` (1), `roms/PSX` (2, open the `.cue`)
+Four files are newer than the 10 December pack: `Somari Maker.nds` (522,620 B `70a93626`, the spin dash), `BMac Goes to
+War.z64` (2,101,248 B `50508a0d`, no crash before the menu), `Convenience Store 64.z64` (4,198,400 B `e5c13d10`, no
+crash before the menu) and `Tony Soprano Pro Skater - Glorified Crew.nds` (564,604 B `45378802`, the eight-pass play
+fixes with all ten songs). The rest are the 10 December builds and did not change. Somari was played in DeSmuME; Bmac
+and the store booted in the headless ParaLLEl N64 core. Nothing here was played on the handheld.
+
 # The wrestlers now wrestle, and Viper Bros has an ending (11 December 2026)
 The ICW file is 1,907,076 B (md5 `5964a74a`). Two things changed.
 

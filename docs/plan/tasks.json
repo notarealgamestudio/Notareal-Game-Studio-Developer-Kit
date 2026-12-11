@@ -2115,6 +2115,22 @@
    "owner": "freebuff",
    "updated": "2026-12-11",
    "notes": "Owner: 'somari bros needs a function if the heroes press down and repeatedly press a that will charge their character up to spin and go faster than normal like Sonic'. The charge existed but only started below 0x50 and was skipped while rolling, so run + DOWN + A rolled and jumped instead. Now DOWN plus an A tap starts the charge at any speed and cancels a roll; each tap adds 10 up to 60; the ball spins faster, a white bar fills above him and sfx_rev rises; release DOWN launches at 0x3c0 + charge*0x10 capped at 0x600 (one tap beats the 0x400 run top speed, full charge is 1.5x). The course card says HOLD DOWN, TAP A: SPIN DASH. ROM 522,620 B, md5 70a93626. Checked in DeSmuME: standstill six taps launched rolling at 0x5fc, 0x558 after 40 frames; at 0x1fc speed DOWN rolled, one A tap cancelled it and charged, three taps gave 0x524 after 30 frames. Charge bar, spin and card hint seen in screenshots. NOT PLAYED ON THE HANDHELD; makerbot.py was not used (its earlier undo/pan/zoom/theme steps already fail)."
+  },
+  {
+   "id": "WP-7.74",
+   "phase": 7,
+   "title": "Put every current ROM in one folder",
+   "start_from": [
+    "downloads/Notareal_ROMs_all_2026-12-10.zip"
+   ],
+   "deliverable": "one folder holding all current ROMs in the handheld's folders, with a read me that gives each file's size and md5, and a zip of the same set",
+   "done_when": "the owner opens downloads/ROMs_2026-12-11 and gets every current ROM, and no file in it is older than the latest build of that game",
+   "suggest": "freebuff",
+   "depends": [],
+   "status": "done",
+   "owner": "freebuff",
+   "updated": "2026-12-11",
+   "notes": "Owner: 'give me all the updated ROMs in one folder'. downloads/ROMs_2026-12-11 holds 26 ROMs plus 2 .cue files sorted as roms/NDS 7, roms/N64 6, roms/SFC 4, roms/GB 2, roms/GBC 2, roms/GBA 2, roms/NES 1, roms/PSX 2, with README.txt. It was built from Notareal_ROMs_all_2026-12-10.zip and the six files that changed since it were copied over from their build output. The same set is downloads/Notareal_ROMs_all_2026-12-11.zip (7,285,469 B). A hash script compared all 28 files to the size and md5 in the read me: no mismatch. Newest ROMs: Somari 70a93626, Bmac 50508a0d, store e5c13d10, Tony DS 45378802, Tony N64 5d95c20b. No ROM was run again for this task and nothing was played on the handheld."
   }
  ]
 }

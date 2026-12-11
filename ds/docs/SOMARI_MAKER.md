@@ -132,3 +132,33 @@ background strip for a look without a DS; `artifacts/somari_maker/art_preview*.p
 repaints on top of the current file, so run it from a clean `art.bin` if the art changes elsewhere.
 
 Not verified: no DS emulator here, so the new art and the door fix are built into the ROM but have not been seen running.
+
+## 11. Spin dash: hold DOWN, tap A (2026-12-11)
+
+Owner: "somari bros needs a function if the heroes press down and repeatedly press a that will charge their character
+up to spin and go faster than normal like Sonic".
+
+The charge code was there, but it only started below `0x50` speed and was skipped while the hero was rolling, so in play
+the usual sequence (run, hold DOWN, tap A) dropped him into a roll and A jumped. From a standstill it worked, which is
+why the bot's spin-dash check passed; the owner never met those numbers.
+
+Now, in `mk_game.h`:
+- DOWN and an A tap starts the charge at any speed and cancels a roll. DOWN alone while running still rolls.
+- Each A tap adds 10 to the charge, up to 60 (six taps). The ball spins faster as the charge builds, a small white bar
+  above the hero fills, and a rising beep (`sfx_rev`) plays.
+- Release DOWN to launch: `0x3c0 + charge * 0x10`, capped at `0x600`. One tap is already past the normal run top speed
+  (`0x400`); a full charge is 1.5x it. The launch leaves him rolling, so he keeps the speed until friction, a wall or a
+  slope takes it.
+- The course card before a level now says `HOLD DOWN, TAP A: SPIN DASH`, so the move is found without a manual.
+
+Checked in DeSmuME (the DS emulator on this machine), driving the pad and reading the engine's `dbg_` values:
+- From a standstill, six taps then release: launched rolling at `0x5fc`; still `0x558` after 40 frames.
+- While running at `0x1fc`, DOWN rolled him; one A tap cancelled the roll and charged; three taps then release gave
+  `0x524` after 30 frames, against the `0x400` normal top speed.
+- The charge bar and the spinning ball were seen on screen; the course card shows the new hint.
+
+Not verified: not played on the RG DS Plus. It was built and run in DeSmuME only. `makerbot.py` was not used for this
+check: that script already fails earlier steps (undo, hand pan, zoom, theme) that this change does not touch, so its
+spin-dash step is not reached cleanly.
+
+ROM: `somari_maker.nds` 522,620 B, md5 `70a93626`.

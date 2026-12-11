@@ -1,3 +1,22 @@
+## 2026-12-11 - Freebuff - Somari Maker: hold DOWN, tap A for a spin dash
+
+Owner: "somari bros needs a function if the heroes press down and repeatedly press a that will charge their character up
+to spin and go faster than normal like Sonic".
+Cause: the charge code existed but only started below `0x50` speed and was skipped while rolling, so in play (run, hold
+DOWN, tap A) the hero rolled and A jumped. The bot had only tested it from a standstill.
+Files changed: `ds/engine/maker2d/source/mk_game.h` (charge at any speed, A cancels a roll, cap 60, launch
+`0x3c0 + charge * 0x10` capped at `0x600`), `ds/engine/maker2d/source/main.c` (faster spin with the charge, a charge bar
+above the hero, the course card now says `HOLD DOWN, TAP A: SPIN DASH`), `ds/engine/maker2d/nr_maker2d.nds`,
+`ds/artifacts/somari_maker/somari_maker.nds` and its `source/` copies, `releases/NOTAREAL_ROMS.zip` (ROM and source),
+all seven download zips that carry it, `ds/docs/SOMARI_MAKER.md` section 11, this log, `docs/plan/tasks.json`
+(WP-7.73), `docs/TASKBOARD.md`, `downloads/README.md`.
+Checked: `make` exit 0; ROM 522,620 B, md5 `70a93626`; run in DeSmuME with the pad driven and the engine's `dbg_` values
+read: standstill six taps then release launched rolling at `0x5fc`, still `0x558` after 40 frames; running at `0x1fc`,
+DOWN rolled, one A tap cancelled the roll and charged, three taps then release gave `0x524` after 30 frames against the
+`0x400` normal top speed. Charge bar, spinning ball and the new card hint were seen in screenshots.
+NOT PLAYED ON THE RG DS PLUS. `makerbot.py` was not used: its earlier steps (undo, hand pan, zoom, theme) already fail
+for reasons this change does not touch, so its spin-dash step is not reached cleanly.
+
 ## 2026-12-11 - Freebuff - Convenience Store 64: the crash before the menu screen
 
 Owner: "I just checked so does convenience store 64" (it also crashes before the menu screen).

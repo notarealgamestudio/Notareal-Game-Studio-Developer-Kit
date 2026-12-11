@@ -343,10 +343,10 @@ static void draw_player(void)
     int spin = P.inloop || P.intube || P.roll || P.jspin || P.sdc > 0;
     if (spin)
     {
-        int f = P.sdc > 0 ? (gfrm >> 1) & 3 : (P.anim >> 2) & 3, cy = (P.b.y >> FXS) + P.b.h / 2 - 8;
+        int f = P.sdc > 0 ? (gfrm >> (P.sdc > 30 ? 0 : 1)) & 3 : (P.anim >> 2) & 3, cy = (P.b.y >> FXS) + P.b.h / 2 - 8;   // the ball spins faster as the charge builds
         if (hu[phero]) hero_pose_draw(x, bot - 16, 0, phero, ((gfrm >> 2) & 1) ? 4 : 1, (gfrm >> 1) & 1, star);
         else blit(AR((phero ? A_BALL1F0 : A_BALL0F0) + f * 256), 16, 16, x, cy, 0, star);
-        if (P.sdc > 0 && (gfrm & 1)) rect(x - 2 - P.dir * 4, bot - 3, 3, 2, C_WHITE);
+        if (P.sdc > 0) { rect(x + 1, bot - 20, 14, 2, CRGB(2, 2, 8)); rect(x + 1, bot - 20, 1 + P.sdc * 12 / 60, 2, P.sdc >= 60 ? C_GOLD : C_WHITE); if (gfrm & 1) rect(x - 2 - P.dir * 4, bot - 3, 3, 2, C_WHITE); }
         return;
     }
     if (P.dead) pose = 6; else if (P.win) pose = big ? 0 : 7; else if (!P.ground) pose = 4; else if (P.skid) pose = 5; else if (P.crouch) pose = 0;
@@ -379,8 +379,9 @@ static void draw_play_top(void)
     if (pmsg_t > 0) { rect(0, 78, 256, 20, 0x8000); textc(128, 84, pmsg, C_WHITE); }
     if (intro_t > 0)   // the course card: name, look, what the goal wants and who you play, before the level starts
     {
-        panel(14, 50, 228, 92, CRGB(2, 2, 8)); textc(128, 60, ptitle, C_ACC); textc(128, 74, THEME_NAMES[ptheme], C_GREY);
-        textc(128, 90, cond_text(), C_GOLD); textc(128, 106, hname[phero], C_WHITE); textc(128, 124, "TOUCH OR A TO START", C_GREY);
+        panel(14, 50, 228, 104, CRGB(2, 2, 8)); textc(128, 60, ptitle, C_ACC); textc(128, 74, THEME_NAMES[ptheme], C_GREY);
+        textc(128, 90, cond_text(), C_GOLD); textc(128, 106, hname[phero], C_WHITE); textc(128, 122, "TOUCH OR A TO START", C_GREY);
+        textc(128, 138, "HOLD DOWN, TAP A: SPIN DASH", C_ACC);
     }
 }
 

@@ -325,13 +325,17 @@ static void p_update(int kh, int kd)
     if (P.win) { P.wint++; P.b.vx = 0x100; P.b.x += P.b.vx / 2; if (P.wint > 140) play_clear = 1; return; }
     if (P.inloop) { loop_step(); return; }
     if (P.intube) { tube_step(); return; }
-    // spin ball: DOWN while moving = roll; DOWN while still + A (tap repeatedly) = charge a spin dash, release DOWN to launch
+    // spin dash: hold DOWN and tap A to charge (each tap adds, up to 60); release DOWN to launch.
+    // DOWN alone while running still drops into a roll, but an A tap cancels that roll and starts the charge,
+    // so the move works at any speed - before this, the charge only started below 0x50 and A while rolling jumped.
     int down = (kh & KEY_DOWN) != 0, wasg = P.ground;
-    if (P.ground && !P.roll)
+    if (P.ground && !P.inloop && !P.intube)
     {
-        if (down && abs(P.b.vx) < 0x50) { P.crouch = 1; if (kd & KEY_A) { P.sdc = P.sdc + 10 > 44 ? 44 : P.sdc + 10; sfx_rev(P.sdc); } kd &= ~KEY_A; }
-        else if (P.crouch) { P.crouch = 0; if (P.sdc > 0) { P.b.vx = P.dir * (0x2e0 + P.sdc * 0x10); P.roll = 1; sfx_dash(); burst((P.b.x >> FXS) + 6, (P.b.y >> FXS) + P.b.h, 5, CRGB(28, 26, 20)); } P.sdc = 0; }
-        else if (down && abs(P.b.vx) >= 0x50) { P.roll = 1; sfx_roll(); }
+        if (down && !P.crouch && (kd & KEY_A)) { P.crouch = 1; P.roll = 0; }   // a tap starts the charge, even mid-roll or at speed
+        else if (down && !P.crouch && abs(P.b.vx) < 0x50) P.crouch = 1;          // standing still + DOWN still crouches
+        if (P.crouch && down) { if (kd & KEY_A) { P.sdc = P.sdc + 10 > 60 ? 60 : P.sdc + 10; sfx_rev(P.sdc); } kd &= ~KEY_A; }
+        else if (P.crouch) { P.crouch = 0; if (P.sdc > 0) { int v = 0x3c0 + P.sdc * 0x10; if (v > 0x600) v = 0x600; P.b.vx = P.dir * v; P.roll = 1; sfx_dash(); burst((P.b.x >> FXS) + 6, (P.b.y >> FXS) + P.b.h, 5, CRGB(28, 26, 20)); } P.sdc = 0; }   // even one tap goes past the normal run top speed (0x400)
+        else if (down && !P.roll && abs(P.b.vx) >= 0x50) { P.roll = 1; sfx_roll(); }
     }
     else if (!P.ground) { P.crouch = 0; P.sdc = 0; }
     int rolling = P.roll && P.ground;

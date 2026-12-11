@@ -1,3 +1,23 @@
+## 2026-12-11 - Freebuff - the ICW menu lost the Joe's house shortcut
+
+Owner: "you left a shortcut to Joe's house on the title screen I didn't ask for that".
+Files changed: `ds/icw_source/source/main.c`, the ROM in `ds/icw_source`, `ds/artifacts/icw_wrestling`, `downloads/ROMs_2026-12-11`,
+the download READMEs, the two download zips, `releases/NOTAREAL_ROMS.zip`, `docs/plan/tasks.json` (WP-7.84), this log, and
+the screenshot `shots/icw_menu_four_buttons.png`.
+
+The main menu had a fifth entry in the footer strip, drawn by `show_menu()` and opened from both the touch loop and the A
+path: "JABRONI HAWK GO SKATER PRO / JOE'S FLOOR  TAP OR A", which called `jabroni_hawk(sub, C_STEVE)` and skipped the park
+story. `buttons[]` is now the four art buttons, the strip is a plain dark bar with no text, and the touch loop, the D-pad
+wrap (`(hot + 3) % 4`), the A path and the `i == 4` cases are gone. Joe's house is still reached through EXPLORE and the
+world, so nothing else changed.
+
+Checks: `make -j4` gives `icw.nds` 1,941,892 B md5 `b74f3469`. In DeSmuME the menu shows MATCH, STORY, CREATE and EXPLORE
+with the plain strip under them and no Joe text; four DOWN presses wrap from EXPLORE back to MATCH; A on MATCH opens the
+match type screen. Zip check: 28 ROMs in `Notareal_ROMs_all_updated_2026-12-11.zip`, every one matches the file on disk,
+ICW is `b74f3469` inside both archives.
+
+NOT TESTED: the handheld.
+
 ## 2026-12-11 - Freebuff - Get Away Drivers and Bmac recovered the handheld patch
 
 Owner: "the getaway driver and b mock goes to war still crashes when I try to play them, but convenience store 64 does

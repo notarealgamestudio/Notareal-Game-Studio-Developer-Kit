@@ -2242,6 +2242,20 @@
       ],
       "done_when": "Get Away Drivers and Bmac include the kit's handheld library patch and n64/compat_scan.py says PASS for both.",
       "notes": "Owner: both still crash on the RG DS Plus while Convenience Store 64 loads. Cause: libdragon was reinstalled at 11:10:33 from an unpatched clone (no NOTAREAL marker in the installed headers), so the games built after it (11:15, 11:28) took code the ARM64 core quits on; the store was built at 10:16 with the patched library. n64/libdragon_compat.patch paths normalised and applied (18 files), libdragon rebuilt and installed, both games rebuilt. compat_scan.py PASS for both (FAIL 126 before). Booted in headless ParaLLEl: Get Away to title and car select, Bmac to menu and briefing. md5 956322ee (Get Away) and 033ec1fb (Bmac). NOT TESTED on the handheld."
+    },
+    {
+      "id": "WP-7.84",
+      "phase": 7,
+      "title": "ICW: remove the unasked Joe's house shortcut from the main menu",
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.83"
+      ],
+      "done_when": "The ICW main menu has four entries and no shortcut or text for Joe's house.",
+      "notes": "Owner: a shortcut to Joe's house was left on the title screen and was not asked for. show_menu() drew a footer bar with JABRONI HAWK GO SKATER PRO / JOE'S FLOOR TAP OR A and the touch loop, D-pad wrap and A path opened jabroni_hawk(sub, C_STEVE). Removed the fifth button and both open paths; the strip is a plain dark bar. Joe's house is still reached through EXPLORE and the world. make gives icw.nds 1,941,892 B md5 b74f3469. DeSmuME: four buttons, empty strip, D-pad wraps 4->0, A on MATCH opens match type. Zips rebuilt and every entry matches disk. NOT TESTED on the handheld."
     }
   ]
 }

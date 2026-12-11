@@ -21,7 +21,15 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Newest (11 December, latest): the two N64 games that still crashed.
+Newest (11 December, latest): the ICW menu has four buttons.
+
+  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  b74f3469
+  The main menu had a fifth entry in the footer strip that jumped
+  straight into Joe's house. The owner did not ask for it, so it is
+  gone. The strip is plain, D-pad moves between MATCH, STORY, CREATE
+  and EXPLORE, and four presses wrap around.
+
+Before that (11 December): the two N64 games that still crashed.
 
   roms/N64/BMac Goes to War.z64     2,101,248 B  033ec1fb
   roms/N64/Get Away Drivers.z64     4,198,400 B  956322ee
@@ -34,7 +42,7 @@ Newest (11 December, latest): the two N64 games that still crashed.
 
 Before that (11 December): no beep on menu picks.
 
-  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  0a340d9e
+  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  b74f3469
   Picking a level, starting a game and moving a line of dialogue
   no longer beep. Coins, the bell, tricks and landings still sound.
 
@@ -121,7 +129,7 @@ roms/NDS
   Cosmos Keeper.nds                          344,444  2d2b078b
   Friendship Bracelets.nds                   248,700  42e43279
   Hollow Chorus.nds                          330,108  1731d1f4
-  ICW Indie Promotion.nds                  1,941,892  0a340d9e
+  ICW Indie Promotion.nds                  1,941,892  b74f3469
   Moonlight Holler.nds                       378,236  421a1f21
   Somari Maker.nds                           522,620  70a93626
   Tony Soprano Pro Skater - Glorified Crew.nds 564,604 45378802

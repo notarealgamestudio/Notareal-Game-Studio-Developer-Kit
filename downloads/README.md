@@ -1,14 +1,22 @@
 # Every ROM in one zip, current as of 11 December 2026, evening
 `Notareal_ROMs_all_updated_2026-12-11.zip` (7.3 MB, 37 ROMs, 40 MB unpacked) holds every current ROM that ships with the kit:
 DS, N64, GB, GBC, GBA, NES, SFC and PSX, in the same `roms/` layout the handheld uses, plus `README.txt` with the full
-list, sizes and md5s. The ICW ROM inside is the latest build, md5 `0a340d9e`.
+list, sizes and md5s. The ICW ROM inside is the latest build, md5 `b74f3469`.
 
 The older `Notareal_ROMs_all_2026-12-11.zip` has the same files and is also current; keep using it if you already have it.
 
 # Finishing an ICW story now unlocks something (11 December 2026)
-`ICW Indie Promotion.nds` is 1,941,892 B (md5 `0a340d9e`). Every story saves a reward when it reaches THE END.
+`ICW Indie Promotion.nds` is 1,941,892 B (md5 `b74f3469`). Every story saves a reward when it reaches THE END.
 
-# The two N64 games that still crashed on the RG DS Plus (11 December 2026, latest)
+# The ICW menu has four buttons again (11 December 2026, latest)
+`ICW Indie Promotion.nds` is 1,941,892 B (md5 `b74f3469`). The footer strip of the main menu held a fifth entry that
+jumped straight into Joe's house. The owner did not ask for that shortcut, so it is gone. The menu is MATCH, STORY,
+CREATE and EXPLORE, D-pad moves between those four and wraps, and the strip under them is plain and empty.
+
+Checked in DeSmuME: the menu shows the four buttons and no Joe text, four DOWN presses wrap from EXPLORE back to MATCH,
+and A on MATCH opens the match type screen.
+
+# The two N64 games that still crashed on the RG DS Plus (11 December 2026)
 `BMac Goes to War.z64` is 2,101,248 B (md5 `033ec1fb`). `Get Away Drivers.z64` is 4,198,400 B (md5 `956322ee`). Both are
 rebuilt and both boot here: Get Away Drivers to car select, Bmac to the briefing.
 

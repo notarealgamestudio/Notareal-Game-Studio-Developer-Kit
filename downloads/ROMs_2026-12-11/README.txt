@@ -21,7 +21,14 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Newest (11 December, evening): the ICW story unlocks.
+Newest (11 December, late): ICW quarter pipe and warehouse grind fixes.
+
+  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  83446603
+  A lip trick used to drop in and stall again for the rest of the
+  run; it now drops in once and lands in the park. Grinds in THE
+  WAREHOUSE use the ring's own apron, ropes and rails.
+
+Before that (11 December, evening): the ICW story unlocks.
 
   roms/NDS/ICW Indie Promotion.nds 1,941,892 B  33d8ff5f
   Finish a character's story and the reward is saved. JOE adds a
@@ -83,7 +90,7 @@ roms/NDS
   Cosmos Keeper.nds                          344,444  2d2b078b
   Friendship Bracelets.nds                   248,700  42e43279
   Hollow Chorus.nds                          330,108  1731d1f4
-  ICW Indie Promotion.nds                  1,941,892  33d8ff5f
+  ICW Indie Promotion.nds                  1,941,892  83446603
   Moonlight Holler.nds                       378,236  421a1f21
   Somari Maker.nds                           522,620  70a93626
   Tony Soprano Pro Skater - Glorified Crew.nds 564,604 45378802

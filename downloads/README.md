@@ -1,12 +1,19 @@
 # Every ROM in one zip, current as of 11 December 2026, evening
 `Notareal_ROMs_all_updated_2026-12-11.zip` (7.3 MB, 37 ROMs, 40 MB unpacked) holds every current ROM that ships with the kit:
 DS, N64, GB, GBC, GBA, NES, SFC and PSX, in the same `roms/` layout the handheld uses, plus `README.txt` with the full
-list, sizes and md5s. The ICW ROM inside is the evening build, md5 `33d8ff5f`.
+list, sizes and md5s. The ICW ROM inside is the latest build, md5 `83446603`.
 
 The older `Notareal_ROMs_all_2026-12-11.zip` has the same files and is also current; keep using it if you already have it.
 
 # Finishing an ICW story now unlocks something (11 December 2026)
-`ICW Indie Promotion.nds` is 1,941,892 B (md5 `33d8ff5f`). Every story saves a reward when it reaches THE END.
+`ICW Indie Promotion.nds` is 1,941,892 B (md5 `83446603`). Every story saves a reward when it reaches THE END.
+
+# Jabroni Hawk: ramps and grinds fixed (11 December 2026, late)
+On a quarter pipe the skater used to stall on the coping, drop in, and stall again for the rest of the run: the drop-in
+was marked as a wall air, so the landing turned him back into the wall. The drop-in is now a normal fall into the park.
+Grinds in THE WAREHOUSE also read Joe's floor rails instead of their own; they now use the ring's apron, ropes and the
+warehouse rails. What I saw in DeSmuME: one axle stall, one drop-in, PERFECT LANDING, `740 x 3 = 2220`, score 9130
+(`shots/icw_skate_lip_stall.png`, `shots/icw_skate_dropin_landed.png`).
 
 - **Joe:** JABRONI HAWK gets a second, bigger level, THE WAREHOUSE, and a level menu before the run. The warehouse
   floor is about twice Joe's park, and the ICW ring stands in the middle, with its apron and ropes as grind lines.

@@ -766,7 +766,7 @@ static void skate_run(const Look *who)
             if (--bail_t == 0) { say(""); sy = 0; spd = 0; air = 0; vy = 0; board_reset(); pitch_s = roll_s = 0; }
         }
         else if (grind >= 0) {
-            const Rail *r = &RAILS[grind];
+            const Rail *r = &rails[grind];          /* the rail table of the level in play: the warehouse has 12 rails, more than the park's 7 */
             float len = sqrtf((r->x1 - r->x0) * (r->x1 - r->x0) + (r->z1 - r->z0) * (r->z1 - r->z0));
             if (IS_RAIL(gtype)) gpos += gdir * (spd < 0.14f ? 0.14f : spd); else { stall_t++; spd = 0; }
             if (IS_LIP(gtype)) gvel = gvel * 0.9f + (rand() % 200 - 100) * 0.000008f + gbal * 0.0004f + dirx * 0.004f;   /* a lip trick is a pose: it wobbles gently, LEFT / RIGHT hold it */
@@ -795,8 +795,11 @@ static void skate_run(const Look *who)
             if (IS_LIP(gtype)) {                                       /* lip trick: hold the balance; A, or the time running out, drops in */
                 if (fabsf(gbal) > 1.3f) bail();
                 else if ((kd & KEY_A) && !hp_done) { hp_done = 1; add_trick("HANDPLANT", 300); }
-                else if ((ku & KEY_B) || (kd & KEY_X) || stall_t >= 40) { grind = -1; air = 1; air_t = 0; vert = 1; vturn_done = 1; vy = 0.03f; spin = 0; spd = 0.09f;
-                    float sg = sz < 0 ? -1.0f : 1.0f; yaw = sg > 0 ? 180.0f : 0.0f; yawvis = yaw; sz = sg * (cop_z - 0.1f); vz_air = -sg * 0.02f; add_trick("DROP IN", 120); still_t = 20; }
+                else if ((ku & KEY_B) || (kd & KEY_X) || stall_t >= 40) { grind = -1; air = 1; air_t = 0; vert = 0; vturn_done = 0; vy = 0.03f; spin = 0; spd = 0.13f;
+                    /* A drop-in is a descent into the park, not a vert air. It used to be flagged vert, so the landing
+                     * turned the skater round and sent him back up the same wall: he stalled, dropped in, stalled again,
+                     * for the rest of the run (the owner's endless AXLE STALL / DROP IN score line). */
+                    float sg = sz < 0 ? -1.0f : 1.0f; yaw = sg > 0 ? 180.0f : 0.0f; yawvis = yaw; sz = sg * (cop_z - 0.1f); vz_air = 0; add_trick("DROP IN", 120); still_t = 20; }
             }
             else if (fabsf(gbal) > 1.8f) bail();
             else if ((kd & KEY_Y)) {                                   /* flip out of the grind: keep rolling the way the rail runs */
@@ -807,9 +810,11 @@ static void skate_run(const Look *who)
                 int pop = ((ku | kd) & KEY_B) != 0;
                 grind = -1; air = 1; air_t = 0; vy = pop ? 0.2f : 0.08f; spin = 0; vert = 0; yawvis = yaw; ln_air = 1;
                 if (pop) { add_trick("GRIND OLLIE OUT", 40); }
-                if (r->kind == 2) {                                     /* off the coping: back into the ramp, not out over the deck */
-                    float sg = sz < 0 ? -1.0f : 1.0f; vert = 1; vturn_done = 1; sz = sg * (cop_z - 0.1f); vy = pop ? 0.09f : 0.02f;
-                    yaw = sg > 0 ? 180.0f : 0.0f; yawvis = yaw; spd = spd < 0.07f ? 0.07f : spd; vz_air = -sg * 0.02f; still_t = 20;
+                if (r->kind == 2) {                                     /* off the coping: into the park, never out over the deck, and
+                                                                         * not flagged vert, so the landing does not turn him back
+                                                                         * up the wall into another stall */
+                    float sg = sz < 0 ? -1.0f : 1.0f; vert = 0; vturn_done = 0; sz = sg * (cop_z - 0.1f); vy = pop ? 0.09f : 0.02f;
+                    yaw = sg > 0 ? 180.0f : 0.0f; yawvis = yaw; spd = spd < 0.09f ? 0.09f : spd; vz_air = 0; still_t = 20;
                 }
             }
         } else {

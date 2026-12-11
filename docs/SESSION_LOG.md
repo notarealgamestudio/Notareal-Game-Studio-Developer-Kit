@@ -1,3 +1,35 @@
+## 2026-12-11 - Freebuff - a lip stall now drops in once, and warehouse grinds use their own rails
+
+Owner: "clearly grinding on the ramps still don't work right", with a handheld photo of the run HUD at `33588 x 109`
+reading `DROP IN + AXLE STALL` over and over, the skater stuck at the lip of a quarter pipe.
+Files changed: `ds/icw_source/source/house.c`, the ROM in `ds/artifacts/icw_wrestling`, `downloads/ROMs_2026-12-11`,
+the downloads READMEs, `docs/plan/tasks.json` (WP-7.79), `docs/TASKBOARD.md`, this log, two new `shots/icw_skate_*`
+pictures.
+
+Two bugs, both in `house.c`:
+
+- **The drop-in loop.** A lip trick drops in with `grind = -1; air = 1`. That air was flagged `vert = 1`, and `land()`
+  turns a vert landing round to ride back down the wall: so he stalled, dropped in, the landing sent him back up the same
+  wall, and he stalled again, for the rest of the run. The drop-in is now ordinary air (`vert = 0`, `spd = 0.13`), so he
+  lands in the park and rides away. The pop-out of a coping grind had the same flag and the same endless return; it is
+  fixed the same way. Normal vert airs still turn round on landing, which is what they should do.
+- **The wrong rail table.** The grind branch read `RAILS[grind]`, the seven rails of Joe's floor, instead of
+  `rails[grind]`, the table of the level in play. Every grind in THE WAREHOUSE used park geometry, and its rail indexes
+  7 to 11 (the two ring ropes and the two warehouse rails at z 8) read past the end of the array. It now reads
+  `rails[grind]`.
+
+Checks: clean `make` gives `icw.nds` 1,941,892 B md5 `83446603` (the previous build was the same size, `33d8ff5f`).
+In headless DeSmuME, on a `-DSKATE_TEST` build with a RAM state probe: the axle stall locks on at frame 150, `stall_t`
+reaches 39, the drop-in fires at 204 (`air 1`, `vert 0`, `spd 0.13`), he falls from y 2.27 at z -13.8 to y 0 at z -11.2,
+lands clean at 234 and the combo banks at 258 (PERFECT LANDING), then rides on to z -0.9 with no second stall. In the
+`-DSKATE_TEST_BIG` build, X on a ring rope gives `grind 4` at z -3.40, y 1.05, travelling from x 0 to x 4.57 before it
+ends; with the old table that snap was the park coping at z -14, y 2.25. In the shipped ROM through the menu: one axle
+stall at the lip, the drop-in, PERFECT LANDING, `740 x 3 = 2220`, then score 9130 while he rides the park
+(`shots/icw_skate_lip_stall.png`, `shots/icw_skate_dropin_landed.png`).
+
+NOT TESTED: the handheld; a deck-to-coping grind played by hand; and whether the 2.2 m drop-in onto the flat feels right
+with a real pad, because the emulator cannot judge feel.
+
 ## 2026-12-11 - Freebuff - five ICW story endings now unlock something
 
 Owner: "if you beat the game with joe it should unlock a bigger level of jabroni hawk and have a menu ... if you beat the

@@ -2172,6 +2172,20 @@
       ],
       "done_when": "Beating a character's story sets a saved flag and the promised place, level or sign changes in the shipped ROM.",
       "notes": "unlocks[5] in story.c is set by OP_FIN and saved in SaveData (magic ICW3). JOE: jabroni_hawk shows a level menu and build_warehouse() adds THE WAREHOUSE, 52x40 m against Joe's 34x28, with the ICW ring in the middle: a 0.6 m mat with a 1 m ramp on each side, apron and rope grind lines. STEVE: a fourth district, THE SOUTH FARM, reached through a locked wooden gate on Lakewood's south road: brown and white trailer, garden beds, hen yard and coop, Steve and Rebecca living there, plus two new interiors. REBECCA: room 4 becomes FRIENDSHIP BRACELETS with new sign art and Rebecca behind the till. AUSTIN: room 2 and the DR. VANE sign become the HDL OFFICE. SQUID: the Holo Hits sign reads COMICS, the help desk sells Somari comics, and a comic rack stands in the shop. New art by tools/gen_unlock_signs.py. Seen in DeSmuME on -DUNLOCK_ALL test builds: level menu, warehouse with ring (sy 0.60 on the mat, 2.78 m of air off the 20 m quarter pipe), the farm, the bracelet sign and shop, the Lakewood signs. Steve's chapter 8 was played to THE END in the emulator and unlocks[0]=1, story_prog[0]=8 were read from RAM. Not tested: the handheld, the other four endings played to the end, and walking into the bracelet shop from the street."
+    },
+    {
+      "id": "WP-7.79",
+      "phase": 7,
+      "title": "Jabroni Hawk: a lip stall ends in a drop-in, and the warehouse grinds use their own rails",
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.78"
+      ],
+      "done_when": "A lip trick ends in one drop-in that lands in the park, and a grind on the warehouse ring uses the ring's own rails.",
+      "notes": "Owner: 'clearly grinding on the ramps still don't work right', with a photo of the HUD at 33588 x 109 reading AXLE STALL + DROP IN over and over. Bug 1: the drop-in from a lip trick set vert = 1, so land() turned the skater round and sent him back up the same wall: stall, drop-in, stall, for the rest of the run. The drop-in and the pop-out of a coping grind are now ordinary air (vert = 0), so he lands in the park and rides off; the drop-in also leaves with spd 0.13. Bug 2: the grind branch read RAILS[grind] (Joe's floor, 7 rails) instead of rails[grind], so every warehouse grind used park geometry and rail indexes 7 to 11 read past the end of the array. Checks: clean make gives icw.nds 1,941,892 B md5 83446603. In headless DeSmuME the state probe shows the stall at frame 150, stall_t 39, the drop-in at 204 (air 1, vert 0), a fall from y 2.27 to y 0 across z -13.8 to -11.2, a clean landing at 234 and the bank at 258, then he rides to z -0.9 with no second stall; in the warehouse build X on the ring rope gives grind 4 at z -3.40, y 1.05, travelling x 0 to 4.57. In the shipped ROM through the menu: one stall, a drop-in, PERFECT LANDING, 740 x 3 = 2220 and score 9130 (shots/icw_skate_lip_stall.png, shots/icw_skate_dropin_landed.png). Not tested: the handheld, and a hand-played deck-to-coping grind."
     }
   ]
 }

@@ -2256,6 +2256,20 @@
       ],
       "done_when": "The ICW main menu has four entries and no shortcut or text for Joe's house.",
       "notes": "Owner: a shortcut to Joe's house was left on the title screen and was not asked for. show_menu() drew a footer bar with JABRONI HAWK GO SKATER PRO / JOE'S FLOOR TAP OR A and the touch loop, D-pad wrap and A path opened jabroni_hawk(sub, C_STEVE). Removed the fifth button and both open paths; the strip is a plain dark bar. Joe's house is still reached through EXPLORE and the world. make gives icw.nds 1,941,892 B md5 b74f3469. DeSmuME: four buttons, empty strip, D-pad wraps 4->0, A on MATCH opens match type. Zips rebuilt and every entry matches disk. NOT TESTED on the handheld."
+    },
+    {
+      "id": "WP-7.85",
+      "phase": 7,
+      "title": "Skate air: ICW vert ramps give a real air, Tony holds the air pose and moves the legs",
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.84"
+      ],
+      "done_when": "A vert ramp gives air long enough for a flip or a grab on ICW, both Tony builds lean in the air and play the trick in the legs, and an air trick does not turn the skater back towards the middle.",
+      "notes": "ICW: try_grind took a held flag (held X = 0.5 m, and vy < -0.03 in the air), cope_catch refuses a held X above the top of the air, and the lip launch no longer catches. Probe: air 148-182, apex 3.03 over a 2.25 coping, grab at air_t 12 and kickflip at air_t 24 give combo 1 in the air, coping catch at vy -0.032 gives combo 2. Tony DS: flip_kind, folded/leaned air pose, legs play the trick over 18 frames, air_roll; the mid-air wall rules no longer reverse yaw/spin. Tony N64: wbx8/obox_t leaning torso and arms, calf+thigh knees that tuck, the deck roll that was thrown away now draws, yawvis follows yaw in the air, the ramp-under-lip rule keeps the heading. ROMs: ICW 2bb722e8, Tony DS ad4dda0d, Tony N64 861e9bc2 (compat_scan PASS). NOT TESTED on the handheld; the Tony vert case not seen in a run."
     }
   ]
 }

@@ -653,8 +653,13 @@ static const int GRIND_P[18] = { 100, 140, 140, 180, 200, 260, 280, 300, 240, 26
 static const int RAIL_CYCLE[12] = { 0, 1, 2, 3, 4, 5, 6, 9, 8, 7, 15, 14 };   /* what X or A twice on a rail steps through */
 static const int LIP_CYCLE[6] = { 10, 11, 12, 13, 16, 17 };
 
-static int try_grind(u32 kh, int dirx)                    // snap to the nearest rail / ledge / coping line
+/* held = 1 means X is held, not pressed this frame. A held X is meant to catch a rail the board comes down onto; it used
+ * to snap to the coping from two metres away while the skater was still rolling up the transition, so a vert air was a
+ * grind before it started. A held X now needs the board on the line (0.5 m), and while the skater is still rising it
+ * cannot catch a coping at all: the air happens first, the grind comes on the way down. */
+static int try_grind(u32 kh, int dirx, int held)          // snap to the nearest rail / ledge / coping line
 {
+    if (held && air && vy > -0.03f) return 0;             /* hold X: only on the way down, not at the top of the air */
     int lip = vert;                                       /* a coping taken out of a vert air is a lip stall; from the ramp or the deck it is a grind that travels */
     for (int i = 0; i < n_rails; i++) {
         const Rail *r = &rails[i];
@@ -662,8 +667,8 @@ static int try_grind(u32 kh, int dirx)                    // snap to the nearest
         float t = ((sx - r->x0) * rx + (sz - r->z0) * rz) / (len * len);
         if (t < 0.02f || t > 0.98f) continue;          /* not at the very ends, or a board that pops off an end re-locks in place */
         if (i == g_last && g_left) continue;          /* the rail just left: ride away from it before it can catch again */
-        float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz;
-        if (px * px + pz * pz < 4.6f && sy > r->h - 0.8f && sy < r->h + 2.2f) {   /* a forgiving snap, not a pixel-perfect line-up */
+        float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz, d2 = px * px + pz * pz;
+        if (d2 < (held ? 0.25f : 4.6f) && sy > r->h - 0.8f && sy < r->h + 2.2f) {   /* a forgiving snap, not a pixel-perfect line-up */
             grind = i; gpos = t * len; gbal = 0; gvel = 0; grab = 0; air = 0; vert = 0; manual = 0;
             if (spd < 0.12f) spd = 0.12f;                       /* on a rail he always travels: locking on from a standstill
                                                                  * used to leave him stuck on the spot until the rail ended */
@@ -706,7 +711,7 @@ static int cope_catch(u32 kh)
         float t = ((sx - r->x0) * rx + (sz - r->z0) * rz) / (len * len);
         if (t < 0 || t > 1) continue;
         float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz, d2 = px * px + pz * pz;
-        if (wantx) { if (d2 > 0.6f) continue; }
+        if (wantx) { if (vy > -0.03f || d2 > 0.6f) continue; }    /* held X catches the coping on the way down, never at or above the top of the air */
         else if (!(vy <= 0.01f && d2 < 0.05f && !vert)) continue;   /* board on the pipe and coming down */
         if (sy < r->h - (wantx ? 0.9f : 0.35f) || sy > r->h + 0.9f) continue;
         grind = i; gpos = t * len; gbal = 0; gvel = 0; grab = 0; air = 0; vert = 0; manual = 0; vy = 0;
@@ -909,7 +914,7 @@ static void skate_run(const Look *who)
                         else if (dirx) { bt[1] = 360 * dirx; add_trick("POP SHOVE-IT", 120); }
                         else { bt[2] = 360; add_trick("KICKFLIP", 100); }
                     }
-                    if ((kd & KEY_X) && try_grind(kh, dirx)) {}
+                    if ((kd & KEY_X) && try_grind(kh, dirx, 0)) {}
                     if (!big && fabsf(sx) < 2.0f && fabsf(sz) < 1.4f && spd > 0.08f && gz * (sz < 0 ? -1.0f : 1.0f) < 0 && fabsf(sz) < 0.5f) {  // kicker lip: launch
                         air = 1; air_t = 0; vy = 0.15f + spd * 0.40f; if (vy > 0.26f) vy = 0.26f; spin = 0; yawvis = yaw; board_reset();
                     }
@@ -958,12 +963,12 @@ static void skate_run(const Look *who)
                 if (still_t) still_t--;                                 /* let go of the coping after a drop-in, or holding X sticks you to it */
                 /* X held, not only pressed: the board locks onto a rail or the coping as it comes past on the way down,
                  * so a flip or a grab can end in a grind and the combo carries on, the way THPS links tricks. */
-                if ((kh & KEY_X) && try_grind(kh, dirx)) {}
+                if ((kh & KEY_X) && try_grind(kh, dirx, 1)) {}
                 if (grind < 0 && !still_t) cope_catch(kh);
                 float gx, gz; float gy = surf(sx, sz, &gx, &gz);
                 if (grind < 0 && sy <= gy && vy < 0) {          /* the frame the board reaches the floor: a rail under it
                                                                  * takes the landing first, otherwise it is a landing */
-                    if (!((kh & KEY_X) && try_grind(kh, dirx))) { sy = gy; land(); }
+                    if (!((kh & KEY_X) && try_grind(kh, dirx, 1))) { sy = gy; land(); }
                 }
             }
             if (grind < 0 && !bail_t) {
@@ -1003,7 +1008,7 @@ static void skate_run(const Look *who)
                         air = 1; air_t = 0; vert = 1; vturn_done = 0;
                         vy = 0.050f + spd * 0.50f; if (vy > 0.19f) vy = 0.19f;
                         spin = 0; yawvis = yaw;
-                        vz_air = sg * 0.0015f; nz = sg * (cop_z - 0.1f);   /* the wall is vertical at the lip: the board goes almost straight up */ spd *= 0.95f; board_reset(); if (kh & KEY_X) cope_catch(kh);
+                        vz_air = sg * 0.0015f; nz = sg * (cop_z - 0.1f);   /* the wall is vertical at the lip: the board goes almost straight up */ spd *= 0.95f; board_reset();   /* no coping catch on this frame: the air has to happen first */
                     }
                     else { nz = sg * (cop_z - 0.1f); spd = 0; }                /* no run-up: roll over the lip onto the deck */
                 }

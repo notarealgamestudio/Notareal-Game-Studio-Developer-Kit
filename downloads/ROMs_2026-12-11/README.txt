@@ -21,7 +21,22 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Newest (11 December, latest): the ICW menu has four buttons.
+Newest (11 December, latest): air tricks on both skaters.
+
+  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  2bb722e8
+  A vert ramp now gives a real air: a held X only catches the
+  coping on the way down, not at the top and not from two metres
+  away, so a flip or a grab fits in the air and then links into
+  the grind.
+
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 565,628 B  ad4dda0d
+  roms/N64/Tony Soprano Pro Skater - Glorified Crew.z64 2,101,248 B  861e9bc2
+  The skater keeps a leaned, folded air pose instead of snapping
+  upright, the legs play each flip (kick, tuck, spread) so the
+  move reads on screen, and an air trick no longer turns the
+  heading round and pushes him back to the middle of the level.
+
+Before that (11 December): the ICW menu has four buttons.
 
   roms/NDS/ICW Indie Promotion.nds 1,941,892 B  b74f3469
   The main menu had a fifth entry in the footer strip that jumped
@@ -99,7 +114,7 @@ Five files are new since the 10 December pack:
   The game no longer crashes before the menu. The music path is built
   by hand, and the file is built with the patched library.
 
-  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 564,604 B  45378802
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 565,628 B  ad4dda0d
   A manual starts on D-pad UP then DOWN. A vert ramp gives real air.
   X on the coping grinds it. Bada Bing's back scenery is outside the
   wall, and the dancers walk across the flat. Ten songs are in the file.
@@ -129,10 +144,10 @@ roms/NDS
   Cosmos Keeper.nds                          344,444  2d2b078b
   Friendship Bracelets.nds                   248,700  42e43279
   Hollow Chorus.nds                          330,108  1731d1f4
-  ICW Indie Promotion.nds                  1,941,892  b74f3469
+  ICW Indie Promotion.nds                  1,941,892  2bb722e8
   Moonlight Holler.nds                       378,236  421a1f21
   Somari Maker.nds                           522,620  70a93626
-  Tony Soprano Pro Skater - Glorified Crew.nds 564,604 45378802
+  Tony Soprano Pro Skater - Glorified Crew.nds 565,628 ad4dda0d
 
 roms/N64
   BMac Goes to War.z64                     2,101,248  033ec1fb
@@ -140,7 +155,7 @@ roms/N64
   Get Away Drivers.z64                     4,198,400  956322ee
   Hollow Chorus 64.z64                     4,198,400  f2841827
   Notareal Wrestling 64.z64                4,198,400  cf85e48a
-  Tony Soprano Pro Skater - Glorified Crew.z64 2,101,248 5d95c20b
+  Tony Soprano Pro Skater - Glorified Crew.z64 2,101,248 861e9bc2
 
 roms/SFC
   Goodwill.sfc                             2,097,152  5ff4983a

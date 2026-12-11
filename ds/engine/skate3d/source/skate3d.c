@@ -163,6 +163,12 @@ static float bt[3], bc[3], board_lift, board_pitch_extra, push_t;
 static float bx_w, by_w, bz_w, bvx, bvy, bvz, bspin;                  // the board on its own after a bail
 static int score, combo_pts, combo_n, special, timer, letters, did_dumpster, trick_n, flip_comp[3], grab_t, air_t;
 static int flip_n, flip_t, man_btn, man_btn_t, up2_t, seq_a, seq_b, seq_t, gtap_t;   /* the pads chains: Y tap flips, flatland taps, special sequences, grind taps */
+/* The trick the legs are playing while airborne, and the body roll that follows it. Before this the air pose was one
+ * tuck for every trick, so a kickflip, a heelflip and a shove-it all looked like the skater standing still while the
+ * board spun under him: the owner "can't tell what move the skater is doing". The number is the pad direction map used
+ * by the flip code: 1 impossible, 2 pop shove-it, 3 kickflip, 4 heelflip, 5 hardflip, 6 inward heelflip, 7 varial
+ * kickflip, 8 varial heelflip. 0 means no trick for the legs to play. */
+static int flip_kind; static float air_roll;
 /* the eight directions the pad gives a trick, as one number: 0 none, 1 up, 2 down, 3 left, 4 right, 5 up-left, 6 up-right, 7 down-left, 8 down-right */
 static int dirn(int dx, int dy) { if (dy > 0) return dx < 0 ? 5 : dx > 0 ? 6 : 1; if (dy < 0) return dx < 0 ? 7 : dx > 0 ? 8 : 2; return dx < 0 ? 3 : dx > 0 ? 4 : 0; }
 static char combo_str[64], msg[40];
@@ -381,7 +387,7 @@ static void board_reset(void) { for (int i = 0; i < 3; i++) bt[i] = bc[i] = 0; f
 static void bail(void)
 {
     wr_t = 0; if (!FEEL.shake_decay) feel_init(&FEEL); feel_hit(&FEEL, 0, 0.5f);
-    sfx_stop_loop(); sfx_noise(700, 127); sfx_blip(110, 100); bail_t = 75; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; grab = 0; manual = 0; air = 0; vert = 0;
+    sfx_stop_loop(); sfx_noise(700, 127); sfx_blip(110, 100); bail_t = 75; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; grab = 0; manual = 0; air = 0; vert = 0; flip_kind = 0;
     bx_w = sx; by_w = sy + 0.1f; bz_w = sz; bvx = sinf(yaw / DEG) * spd * 1.3f; bvz = cosf(yaw / DEG) * spd * 1.3f; bvy = 0.12f; bspin = 14;
     vy = 0; special = 0; rep_c = 0; bank_t = rev_t = 0; land_win = 0; ln_air = 0; say("BAIL!");   /* THPS: a bail loses the combo and empties the special meter */ sk_m.init = 0; gap_in = -1;
 }
@@ -1446,9 +1452,24 @@ static void skate_draw(void)
     if (crouch) { ph = 0.60f * h; hipB = 62; hipF = 70; spr = 12; torso = 34; head = -10; sh0 = -25; sh1 = 35; ro0 = 22; ro1 = 30; el0 = 30; el1 = 30; cls = MC_GRAPPLE; }
     if (air && !grab) {                                  // pop and tuck: arms up, legs gather under the board
         float k = air_t < 6 ? air_t / 6.0f : 1;
-        ph = (0.96f - 0.18f * k) * h; hipB = 30 + 36 * k; hipF = 40 + 40 * k; spr = 10; torso = 14 + 6 * k; head = -8; sh0 = 40 + 40 * k; sh1 = 50 + 30 * k; ro0 = 70; ro1 = 62; el0 = 24; el1 = 24; cls = MC_AERIAL;
+        /* a real air silhouette: hips folded, torso over the knees, arms out for balance. It used to keep the standing
+         * torso, which is why the skater looked like he was on the ground with a spinning board under him. */
+        ph = (0.90f - 0.24f * k) * h; hipB = 30 + 50 * k; hipF = 40 + 50 * k; spr = 10; torso = 22 + 8 * k; head = -12; sh0 = 40 + 40 * k; sh1 = 50 + 30 * k; ro0 = 78; ro1 = 70; el0 = 24; el1 = 24; cls = MC_AERIAL;
         float fl = fabsf(bc[0] - bt[0]) + fabsf(bc[1] - bt[1]) + fabsf(bc[2] - bt[2]);
         if (fl > 6) { lift = -0.30f; ph = 0.80f * h; hipF = 78; hipB = 70; }   // board spins under the feet while the legs are pulled up
+        /* The legs play the trick. A kickflip flicks the front foot out and gathers the back knee; a heelflip is the
+         * mirror; a shove-it pulls both knees up and spreads them; an impossible throws both legs back; the varials
+         * add a torso twist. The move is over 18 frames and eases in and out, so it reads as one motion, not a jump
+         * from pose to pose. air_roll also leans the whole body with the flip (see skate_draw), so the skater no
+         * longer hangs bolt upright over a spinning board. */
+        if (flip_kind && air_t >= flip_t && air_t - flip_t < 18) {
+            float f = (air_t - flip_t) / 18.0f, a = sinf(f * 3.14159f);
+            if (flip_kind == 3 || flip_kind == 7) { hipF -= 62 * a; hipB += 44 * a; torso += 12 * a; ph -= 0.11f * h * a; }       // kickflip / varial kickflip: front foot flicks out
+            else if (flip_kind == 4 || flip_kind == 6 || flip_kind == 8) { hipB -= 62 * a; hipF += 44 * a; torso -= 10 * a; ph -= 0.11f * h * a; }   // heelflip family: back foot flicks out
+            else if (flip_kind == 2) { hipB += 58 * a; hipF += 58 * a; spr += 14 * a; ph -= 0.14f * h * a; }                     // pop shove-it: both knees up, feet apart
+            else if (flip_kind == 1) { hipB -= 64 * a; hipF -= 64 * a; torso -= 18 * a; head += 8 * a; }                        // impossible: legs swing back, body leans out
+            else { hipF += 40 * a; hipB -= 40 * a; twist += 16 * a; }                                                           // hardflip and the rest: back foot out, torso turns
+        }
         brollx = 0;
     }
     if (grab > 0) {
@@ -1507,15 +1528,23 @@ static void skate_draw(void)
     if (!air && grind < 0 && !bail_t) {                  // lean the board and rider onto the slope they are standing on
         float sf = gx * sinf(yaw / DEG) + gz * cosf(yaw / DEG), sl = gx * cosf(yaw / DEG) - gz * sinf(yaw / DEG);
         pitch_s += (atanf(sf) * DEG - pitch_s) * 0.3f; roll_s += (atanf(sl) * DEG - roll_s) * 0.3f;
-    } else if (air) { float tp = vy * 220; if (tp > 40) tp = 40; if (tp < -40) tp = -40; if (vert) tp *= 0.8f; pitch_s += (tp - pitch_s) * 0.15f; roll_s *= 0.9f; }
-    else { pitch_s *= 0.8f; roll_s *= 0.8f; }
+    } else if (air) { float tp = vy * 220; if (tp > 40) tp = 40; if (tp < -40) tp = -40; if (vert) tp *= 0.8f; pitch_s += (tp - pitch_s) * 0.15f; if (pitch_s < 8.0f) pitch_s += (8.0f - pitch_s) * 0.25f; roll_s *= 0.9f;
+        /* the body leans with the flip instead of staying plumb over the board */
+        float want = 0;
+        if (flip_kind && air_t >= flip_t && air_t - flip_t < 18) {
+            float f = (air_t - flip_t) / 18.0f, a = sinf(f * 3.14159f);
+            want = (flip_kind == 4 || flip_kind == 6 || flip_kind == 8) ? 34.0f * a : (flip_kind == 2 || flip_kind == 1) ? -12.0f * a : -34.0f * a;
+        }
+        air_roll += (want - air_roll) * 0.35f;
+    }
+    else { pitch_s *= 0.8f; roll_s *= 0.8f; air_roll *= 0.7f; }
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(5)); glBindTexture(0, 0);
     if (hide_rider) { }
     else if (!bail_t) {
         glPushMatrix();
         glTranslatef(sx * SC, sy * SC, sz * SC);
         glRotateY(yawvis);
-        glRotateX(-pitch_s); glRotateZ(roll_s);
+        glRotateX(-pitch_s); glRotateZ(roll_s + air_roll);
         glPushMatrix(); glTranslatef(0, base_board * SC, 0);
         glRotateY(byaw);
         float savedp = board_pitch_extra; board_pitch_extra += bpitch;
@@ -1637,7 +1666,7 @@ static void land(void)
 {
     wr_t = 0;
     int fromvert = vert, ah = air_t;
-    sfx_noise(900, 90); air = 0; vert = 0; vy = 0; grab = 0; air_t = 0; vturn_done = 0;
+    sfx_noise(900, 90); air = 0; vert = 0; vy = 0; grab = 0; air_t = 0; vturn_done = 0; flip_kind = 0;
     float err = fabsf(bc[0] - bt[0]) + fabsf(bc[1] - bt[1]) + fabsf(bc[2] - bt[2]);
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
     if (err > 70 + SV.st[2] * 6 || sp > 72 + SV.st[2] * 3) { bail(); return; }   /* Tony Hawk forgiveness: a flip nearly round or a landing a little crooked still rolls away */
@@ -1874,12 +1903,13 @@ static int skate_game(void)
                     if (kd & K_FLIP && !manual && spd > 0.04f) {                         // flat ground flip: pop and flip together
                         if (bank_t && combo_n && land_win) bank();
                         air = 1; air_t = 0; vy = 0.171f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
-                        if (diry > 0 && dirx) { bt[2] = -360; bt[1] = 180 * dirx; add_trick("VARIAL HEELFLIP", 160); flip_comp[2]++; }
-                        else if (diry < 0 && dirx) { bt[0] = 360; bt[1] = 180 * dirx; add_trick("HARDFLIP", 220); }
-                        else if (diry > 0) { bt[2] = -360; add_trick("HEELFLIP", 100); flip_comp[2]++; }
-                        else if (diry < 0) { bt[0] = 360; add_trick("IMPOSSIBLE", 200); }
-                        else if (dirx) { bt[1] = 360 * dirx; add_trick("POP SHOVE-IT", 120); }
-                        else { bt[2] = 360; add_trick("KICKFLIP", 100); }
+                        if (diry > 0 && dirx) { bt[2] = -360; bt[1] = 180 * dirx; add_trick("VARIAL HEELFLIP", 160); flip_comp[2]++; flip_kind = 8; }
+                        else if (diry < 0 && dirx) { bt[0] = 360; bt[1] = 180 * dirx; add_trick("HARDFLIP", 220); flip_kind = 5; }
+                        else if (diry > 0) { bt[2] = -360; add_trick("HEELFLIP", 100); flip_comp[2]++; flip_kind = 4; }
+                        else if (diry < 0) { bt[0] = 360; add_trick("IMPOSSIBLE", 200); flip_kind = 1; }
+                        else if (dirx) { bt[1] = 360 * dirx; add_trick("POP SHOVE-IT", 120); flip_kind = 2; }
+                        else { bt[2] = 360; add_trick("KICKFLIP", 100); flip_kind = 3; }
+                        flip_t = 0;   /* the legs play this trick from the first air frame */
                     }
                     if ((kd & KEY_X) && try_grind(kh, dirx)) {}
                     {   /* ramp launch: rolling up a ramp the ground rises every frame; when the surface stops rising (the lip, or the apex
@@ -1935,7 +1965,7 @@ static int skate_game(void)
                         char nm2[40];
                         if (flip_n > 0 && flip_n < 3 && air_t - flip_t < 24) { flip_n++; sprintf(nm2, "%s %s", flip_n == 2 ? "DOUBLE" : "TRIPLE", nm); add_trick(nm2, pts * flip_n); }
                         else { flip_n = 1; add_trick(nm, pts); }
-                        flip_t = air_t;
+                        flip_t = air_t; flip_kind = dn;
                         if (dn == 4 || dn == 6 || dn == 8) bt[2] -= 360; else if (dn == 1) bt[0] += 360;
                         else if (dn == 5 || dn == 7) { bt[0] += 360; bt[1] += 180; }
                         else if (dn == 2) bt[1] += 360; else bt[2] += 360;
@@ -1994,7 +2024,10 @@ static int skate_game(void)
                     else if (air && !vert && sy > 0.35f && (kd & K_OLLIE)) { yaw = -yaw; spin = -spin; nx = sx; vy = 0.13f; spd *= 0.9f; yawvis = yaw; add_trick("WALL PLANT", 150); }
                     else { yaw = -yaw; spin = -spin; nx = sx; spd *= 0.6f; yawvis = yaw; }
                 }
-                if (PK->qh <= 0 && fabsf(nz) >= AZ - 2.2f) { yaw = 180 - yaw; spin = -spin; nz = sz; spd *= 0.6f; yawvis = yaw; }
+                /* A wall stops the board; it must not turn the skater round in mid-air. Reversing the heading there is
+                 * what fired a trick started on the way to a ramp back towards the middle of the level. In the air the
+                 * board just stops at the wall and comes down where it is. */
+                if (PK->qh <= 0 && fabsf(nz) >= AZ - 2.2f) { nz = sz; spd *= 0.6f; if (!air) { yaw = 180 - yaw; spin = -spin; yawvis = yaw; } }
                 if (PK->qh > 0) {   // the lip: roll up and over it to launch, roll along the deck behind it, or drop back in
                     float az = fabsf(nz), sg = nz < 0 ? -1.0f : 1.0f;
                     if (az >= AZ - 1.3f) { nz = sg * (AZ - 1.3f); if (!air) spd *= 0.9f; }   /* the deck edge slows you a little, it used to stop you dead */
@@ -2009,7 +2042,7 @@ static int skate_game(void)
                         vy = 0.085f + spd * 0.80f; if (vy > 0.26f) vy = 0.26f; if (vy < 0.16f) vy = 0.16f;   /* an air the owner can see: at the speed cap this is about 4 m */
                         vz_air = sg * 0.0015f; spd *= 0.95f;   /* the wall is vertical at the lip: the board goes almost straight up */
                         if (kh & KEY_X) cope_catch(kh, kh);                          // hold X at the lip: grind the coping instead of flying off it
-                    } else if (air && !vert && az >= AZ - 2.2f && sy < PK->qh - 0.2f) { nz = sg * (AZ - 2.25f); yaw = 180 - yaw; spin = -spin; spd *= 0.7f; }   // flew into the wall below the lip
+                    } else if (air && !vert && az >= AZ - 2.2f && sy < PK->qh - 0.2f) { nz = sg * (AZ - 2.25f); spd *= 0.7f; }   // flew into the wall below the lip: stop at it, do not turn him back towards the middle
                 }
                 sx = nx; sz = nz;
                 if (!air && !bail_t && grind < 0 && in_pit(sx, sz)) { bail(); say("FELL IN THE GAP!"); }

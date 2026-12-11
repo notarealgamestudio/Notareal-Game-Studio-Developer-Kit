@@ -1,14 +1,31 @@
 # Every ROM in one zip, current as of 11 December 2026, evening
 `Notareal_ROMs_all_updated_2026-12-11.zip` (7.3 MB, 37 ROMs, 40 MB unpacked) holds every current ROM that ships with the kit:
 DS, N64, GB, GBC, GBA, NES, SFC and PSX, in the same `roms/` layout the handheld uses, plus `README.txt` with the full
-list, sizes and md5s. The ICW ROM inside is the latest build, md5 `b74f3469`.
+list, sizes and md5s. The ICW ROM inside is the latest build, md5 `2bb722e8`.
 
 The older `Notareal_ROMs_all_2026-12-11.zip` has the same files and is also current; keep using it if you already have it.
 
 # Finishing an ICW story now unlocks something (11 December 2026)
 `ICW Indie Promotion.nds` is 1,941,892 B (md5 `b74f3469`). Every story saves a reward when it reaches THE END.
 
-# The ICW menu has four buttons again (11 December 2026, latest)
+# Air tricks work on both skaters (11 December 2026, latest)
+`ICW Indie Promotion.nds` is 1,941,892 B (md5 `2bb722e8`). `Tony Soprano Pro Skater - Glorified Crew.nds` is 565,628 B
+(md5 `ad4dda0d`) and its N64 twin is 2,101,248 B (md5 `861e9bc2`).
+
+ICW: a held X snapped onto the coping from two metres away and again at the top of the air, so a vert ramp was a grind
+before it was an air and no trick ever fitted. A held X now needs the board on the line and only catches on the way down.
+Seen with a RAM probe: the skater leaves the lip, rises 0.8 m over the coping, takes a grab or a kickflip (the combo goes
+from 0 to 1 in the air), then catches the coping on the way down and the combo goes to 2.
+
+Tony, both versions: the body stayed plumb and the legs stayed in the riding pose, so an air looked like standing still
+and every flip looked the same. The torso now leans back on the way up and forward on the way down, the legs play the
+trick (front foot out for a kickflip, the mirror for a heelflip, both knees up for a shove-it), the deck rolls so its
+underside shows, and a spin turns the body. The push back to the middle came from the wall rule that turned the heading
+round 180 degrees in mid-air; it now only stops the board and keeps the heading.
+
+NOT TESTED: the handheld. The Tony vert-ramp case was reasoned from the code path and not watched in an emulator run.
+
+# The ICW menu has four buttons again (11 December 2026)
 `ICW Indie Promotion.nds` is 1,941,892 B (md5 `b74f3469`). The footer strip of the main menu held a fifth entry that
 jumped straight into Joe's house. The owner did not ask for that shortcut, so it is gone. The menu is MATCH, STORY,
 CREATE and EXPLORE, D-pad moves between those four and wraps, and the strip under them is plain and empty.
@@ -120,7 +137,7 @@ handheld:
 Five files are newer than the 10 December pack: `ICW Indie Promotion.nds` (1,907,076 B `c77f5d49`, every move and hold
 drawn as two bodies, Viper Bros ends on level 8), `Somari Maker.nds` (522,620 B `70a93626`, the spin dash), `BMac Goes to
 War.z64` (2,101,248 B `033ec1fb`, one first-person view), `Convenience Store 64.z64` (4,198,400 B `e5c13d10`, no
-crash before the menu) and `Tony Soprano Pro Skater - Glorified Crew.nds` (564,604 B `45378802`, the eight-pass play
+crash before the menu) and `Tony Soprano Pro Skater - Glorified Crew.nds` (565,628 B `ad4dda0d`, the eight-pass play
 fixes with all ten songs). The rest are the 10 December builds and did not change. Somari was played in DeSmuME; Bmac
 and the store booted in the headless ParaLLEl N64 core. Nothing here was played on the handheld.
 

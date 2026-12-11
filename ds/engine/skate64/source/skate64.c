@@ -271,6 +271,41 @@ static void wbox8(const float *X, const float *Y, const float *Z, const u16 *col
     static const u8 QF[6][4] = { { 4, 6, 7, 5 }, { 2, 3, 7, 6 }, { 1, 0, 4, 5 }, { 3, 1, 5, 7 }, { 0, 2, 6, 4 }, { 0, 1, 3, 2 } };
     for (int f = 0; f < 6; f++) { if (!(mask & (1 << f))) continue; float q[12]; for (int k = 0; k < 4; k++) { int i = QF[f][k]; q[k * 3] = X[i]; q[k * 3 + 1] = Y[i]; q[k * 3 + 2] = Z[i]; } wpoly(q, 4, cols[f]); }
 }
+/* a box built from eight arbitrary corners: only the faces the camera can see are filled, so a body part may lean
+ * (a shear along the box's own forward axis) or roll (a rotation about it) and still draw correctly. obox() cannot
+ * do either, which is why the skater used to stay bolt upright with the board flat however the air went. */
+static void wbx8(const float *X, const float *Y, const float *Z, const u16 *cols)
+{
+    static const u8 QF[6][4] = { { 4, 6, 7, 5 }, { 2, 3, 7, 6 }, { 1, 0, 4, 5 }, { 3, 1, 5, 7 }, { 0, 2, 6, 4 }, { 0, 1, 3, 2 } };
+    float bcx = 0, bcy = 0, bcz = 0;
+    for (int i = 0; i < 8; i++) { bcx += X[i]; bcy += Y[i]; bcz += Z[i]; }
+    bcx *= 0.125f; bcy *= 0.125f; bcz *= 0.125f;
+    for (int f = 0; f < 6; f++) {
+        float fx = 0, fy = 0, fz = 0;
+        for (int k = 0; k < 4; k++) { int i = QF[f][k]; fx += X[i]; fy += Y[i]; fz += Z[i]; }
+        fx *= 0.25f; fy *= 0.25f; fz *= 0.25f;
+        if ((fx - bcx) * (camx - fx) + (fy - bcy) * (camy - fy) + (fz - bcz) * (camz - fz) <= 0) continue;
+        float q[12]; for (int k = 0; k < 4; k++) { int i = QF[f][k]; q[k * 3] = X[i]; q[k * 3 + 1] = Y[i]; q[k * 3 + 2] = Z[i]; }
+        wpoly(q, 4, cols[f]);
+    }
+}
+/* an oriented box that can lean and roll: centre x/z, bottom y, half width/depth, height, yaw, lean (metres of
+ * forward shift per metre of height), roll (radians about the forward axis), lift (local height offset) */
+static void obox_t(float cx, float y0, float cz, float hx, float h, float hz, float yaw, float lean, float bank, float roll, float lift, u16 col)
+{
+    float s = sinf(yaw), c = cosf(yaw), cr = cosf(roll), sr = sinf(roll), X[8], Y[8], Z[8];
+    for (int i = 0; i < 8; i++) {
+        float lx = (i & 1 ? hx : -hx), ly = (i & 4 ? h : 0) + lift, lz = (i & 2 ? hz : -hz);
+        float rx = lx * cr - ly * sr, ry = lx * sr + ly * cr;      /* roll about the forward axis */
+        float fw = lean * (ry - lift);                              /* the top of the box leans more than its foot */
+        float sw = bank * (ry - lift);                              /* and it banks to one side in a spin */
+        X[i] = cx + rx * c + lz * s + fw * s + sw * c;
+        Z[i] = cz - rx * s + lz * c + fw * c - sw * s;
+        Y[i] = y0 + ry;
+    }
+    u16 cols[6] = { shade(col, 34), shade(col, 17), shade(col, 25), shade(col, 20), shade(col, 30), shade(col, 12) };
+    wbx8(X, Y, Z, cols);
+}
 static void draw_prim(const Prim *p)
 {
     u16 top = shade(p->col, 34), side = shade(p->col, 25), dark = shade(p->col, 17);
@@ -477,7 +512,7 @@ static void build_park(void)
 
 /* ---------------------------------------------------------------- world state */
 static float lastrise;
-static float sx, sz, sy, vy, yaw, yawvis, spd, camyaw, spin, gbal, gvel, gpos, mbal, mvel, bs;
+static float sx, sz, sy, vy, yaw, yawvis, spd, camyaw, spin, gbal, gvel, gpos, mbal, mvel, bs, airbank;
 static int quit_title;
 static int air, grind = -1, gtype, gdir, bail_t, manual, special, score, combo_pts, combo_n, timer, letters, did_gap, msg_t, best_combo, best_grind, best_manual, gframes, mframes, crouch, grab, over_obs, air_t, finished;
 static int vert, vturn_done; static float vz_air;
@@ -535,12 +570,12 @@ static void bank(void)
 static void bail(void)
 {
     h_shot(1); h_blip(110, 0);
-    bail_t = 60; flip_t = flip_n = 0; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; manual = 0; grab = 0; air = 0; vert = 0; vy = 0; special = 0; gframes = mframes = 0; rep_c = 0; bank_t = rev_t = wr_t = 0; say("BAIL!");   /* THPS: a bail loses the combo and empties the special meter */
+    bail_t = 60; flip_t = flip_n = 0; airbank = 0; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; manual = 0; grab = 0; air = 0; vert = 0; vy = 0; special = 0; gframes = mframes = 0; rep_c = 0; bank_t = rev_t = wr_t = 0; say("BAIL!");   /* THPS: a bail loses the combo and empties the special meter */
 }
 static void land(void)
 {
     int fromvert = vert, ah = air_t; vert = 0;
-    air = 0; vy = 0; flip_t = flip_n = 0; h_shot(0);
+    air = 0; vy = 0; flip_t = flip_n = 0; h_shot(0); airbank = 0;
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
     if (sp > 72 + special * 0 || fabsf(bs) > 80) { bail(); return; }   /* forgiving, as in the DS skater: only a clearly sideways landing bails */   /* landed sideways, or before the board came round */
     wr_t = 0; grab = 0;
@@ -594,7 +629,7 @@ static void reset_run(void)
     AX = PK->ax > 0 ? PK->ax : 18.2f; AZ = PK->az > 0 ? PK->az : 16.2f;
     lastrise = 0; sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
     score = combo_pts = combo_n = special = letters = did_gap = 0; combo_str[0] = 0; msg_t = 0; timer = CF.seconds * 60;
-    best_combo = best_grind = best_manual = gframes = mframes = 0; spin = gbal = gvel = gpos = mbal = mvel = bs = 0; finished = 0; crouch = 0; flip_t = flip_n = 0; man_pad = man_tap_t = 0;
+    best_combo = best_grind = best_manual = gframes = mframes = 0; spin = gbal = gvel = gpos = mbal = mvel = bs = airbank = 0; finished = 0; crouch = 0; flip_t = flip_n = 0; man_pad = man_tap_t = 0;
     build_park(); say("GO SKATE!");
 }
 
@@ -716,6 +751,8 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
         }
         yaw -= dirx * 7;
         spin += dirx * 7;
+        yawvis += (yaw - yawvis) * 0.5f;            /* the body turns with the spin: without this a 360 looked like a skater riding straight */
+        airbank += ((float)(-dirx) * 0.22f - airbank) * 0.12f;   /* a spin banks the body: from behind, that is the move you can see */
         { float gr = CF.grav; if (vert) { gr = 0.0075f; if (fabsf(vy) < 0.04f) gr = 0.0045f; } vy -= gr; }   /* vert airs hang longer so there is time for a trick */
         sy += vy;
         if (vert && !vturn_done && vy <= 0) { float h0 = yaw + spin; yaw = 180 - h0 - spin; vturn_done = 1; if (spd < 0.07f) spd = 0.07f; }   /* apex: turn round, come back down into the ramp */
@@ -772,7 +809,15 @@ static void step(unsigned kh, unsigned kd, unsigned ku)
             vy = 0.075f + spd * 0.9f; if (vy > 0.2f) vy = 0.2f;
             vz_air = sg * (0.012f + spd * 0.1f);
             if (kd & KEY_X) { sx = nx; sz = nz; if (try_grind(kh, dirx)) return; }   /* a fresh Z at the lip: grind the coping instead of flying off it; a held Z used to re-stick it after a drop-in */
-        } else if (air && !vert && az >= AZ - 2.2f && sy < PK->qh - 0.2f) { nz = sg * (AZ - 2.25f); yaw = 180 - yaw; spin = -spin; spd *= 0.7f; }
+        } else if (air && !vert && az >= AZ - 2.2f && sy < PK->qh - 0.2f) {
+            /* Airborne into the ramp below the lip. This used to reverse the heading, which threw the skater back towards
+             * the middle of the level with the trick still running (the owner: "it wants to push you towards the centre
+             * if you try and do a trick while crouching going towards the vert ramp"). Ride the transition instead: the
+             * wall turns the flight into a vert air and the normal apex brings it back down the same wall. */
+            nz = sg * (AZ - 2.25f);
+            if (sg * cosf(yaw / DEG) > -0.2f) { vert = 1; vturn_done = 0; vz_air = sg * 0.006f; if (vy < 0.02f) vy = 0.02f; spd *= 0.9f; }
+            else spd *= 0.7f;
+        }
     }
     sx = nx; sz = nz;
     { float zl = AZ - 1.2f; if (sz < -zl) sz = -zl; if (sz > zl) sz = zl; }
@@ -811,24 +856,62 @@ static void draw_skater(void)
     u16 deck = uc(200, 60, 160);
     float base = sy;
     float sidex = cosf(yw) * 0.13f, sidez = -sinf(yw) * 0.13f;
-    obox(sx, base + 0.1f, sz, 0.135f, 0.025f, 0.4f, yw, deck);                       // board
-    obox(sx, base + 0.125f, sz, 0.12f, 0.012f, 0.37f, yw, uc(28, 28, 34));            // grip tape
-    obox(sx + sidex * 2.1f, base + 0.05f, sz + sidez * 2.1f, 0.1f, 0.055f, 0.3f, yw, uc(240, 238, 220));   // wheels
-    obox(sx - sidex * 2.1f, base + 0.05f, sz - sidez * 2.1f, 0.1f, 0.055f, 0.3f, yw, uc(240, 238, 220));
+    float fwx = sinf(yw), fwz = cosf(yw);
+    /* The board rolls with the flip (bs counts the degrees, and it used to be scored and then never drawn), and the
+     * bright underside passes over the dark grip so a kickflip reads from behind. */
+    float roll = bs / DEG;
+    float blift = 0.0f;                                                 /* the board rides up under the tucked feet */
+    /* The shadow is the cue that he is off the ground at all: from the chase camera an air and a stand look the same,
+     * because the camera follows his height. On the ground it hugs the board; in the air it stays on the floor and
+     * shrinks, so the gap between board and shadow is the height. */
+    {   float gx, gz, gy = surf(sx, sz, &gx, &gz), h = base - gy;
+        if (h > 0.04f) {
+            float sh = 0.18f - h * 0.040f; if (sh < 0.07f) sh = 0.07f;
+            obox(sx, gy + 0.012f, sz, sh * 1.4f, 0.004f, sh * 2.0f, yw, uc(62, 60, 66));
+        }
+    }
+    obox_t(sx, base + 0.1f + blift, sz, 0.135f, 0.022f, 0.4f, yw, 0.0f, 0.0f, roll, 0.0f, deck);                              // deck
+    obox_t(sx, base + 0.122f + blift, sz, 0.12f, 0.01f, 0.37f, yw, 0.0f, 0.0f, roll, 0.0f, uc(28, 28, 34));                  // grip tape
+    obox_t(sx, base + 0.088f + blift, sz, 0.11f, 0.01f, 0.34f, yw, 0.0f, 0.0f, roll, 0.0f, uc(244, 214, 96));               // underside graphic
+    obox(sx + sidex * 2.1f, base + 0.05f + blift, sz + sidez * 2.1f, 0.1f, 0.055f, 0.3f, yw, uc(240, 238, 220));   // wheels
+    obox(sx - sidex * 2.1f, base + 0.05f + blift, sz - sidez * 2.1f, 0.1f, 0.055f, 0.3f, yw, uc(240, 238, 220));
+    /* The knees bend. Off the board they come up (tight on a flip), in a crouch they load, and on a grab they pull in;
+     * the leg is two boxes so the bend is on screen, not just a shorter post. */
     float leg = crouch ? 0.34f : (grab ? 0.42f : 0.62f);
-    obox(sx + sidex, base + 0.13f, sz + sidez, 0.075f, leg, 0.09f, yw, pants);
-    obox(sx - sidex, base + 0.13f, sz - sidez, 0.075f, leg, 0.09f, yw, pants);
-    float hip = base + 0.13f + leg;
-    obox(sx, hip, sz, tony ? 0.2f + 0.055f * fat : 0.21f, 0.52f, tony ? 0.12f + 0.04f * fat : 0.135f, yw, shirt);   // torso (heavier for Tony)
-    if (tony && fat > 0.95f) obox(sx, hip + 0.10f, sz, 0.27f, 0.22f, 0.175f, yw, shirt);              // belly
-    float armup = air ? 0.2f : (bail_t ? 0.0f : 0.02f);
+    float knee = crouch ? 0.09f : 0.0f;
+    if (air) {
+        float tuck = fabsf(bs) > 12.0f ? 0.34f : (vert ? 0.20f : 0.24f);
+        if (grab) tuck = 0.30f;
+        if (air_t < 4) tuck *= air_t * 0.25f;                       /* the legs come up over the first frames */
+        leg = 0.62f - tuck;
+        blift = tuck;                                               /* the hips stay where they were and the board comes to the feet */
+        knee = 0.08f + tuck * 0.45f;
+    }
+    {   float calf = leg * 0.48f, thigh = leg - calf, ky = base + 0.13f + blift + calf;
+        obox(sx + sidex, base + 0.13f + blift, sz + sidez, 0.075f, calf, 0.09f, yw, pants);
+        obox(sx - sidex, base + 0.13f + blift, sz - sidez, 0.075f, calf, 0.09f, yw, pants);
+        obox(sx + sidex + fwx * knee, ky, sz + sidez + fwz * knee, 0.075f, thigh, 0.09f, yw, pants);
+        obox(sx - sidex + fwx * knee, ky, sz - sidez + fwz * knee, 0.075f, thigh, 0.09f, yw, pants);
+    }
+    float hip = base + 0.13f + leg + blift;
+    /* A body in the air is not a body standing still: it leans back on the way up and forward on the way down, and
+     * it loads forward in a crouch. */
+    float lean = 0.0f;
+    if (air) lean = (vy > 0.004f ? -0.20f : 0.24f);
+    else if (crouch) lean = 0.14f;
+    float bankv = air ? airbank : 0.0f;
+    obox_t(sx, hip, sz, tony ? 0.2f + 0.055f * fat : 0.21f, 0.52f, tony ? 0.12f + 0.04f * fat : 0.135f, yw, lean, bankv, 0.0f, 0.0f, shirt);   // torso (heavier for Tony)
+    if (tony && fat > 0.95f) obox_t(sx + fwx * lean * 0.10f + cosf(yw) * bankv * 0.10f, hip + 0.10f, sz + fwz * lean * 0.10f - sinf(yw) * bankv * 0.10f, 0.27f, 0.22f, 0.175f, yw, lean, bankv, 0.0f, 0.0f, shirt);   // belly
+    float armup = air ? (vert ? 0.30f : 0.24f) : (bail_t ? 0.0f : 0.02f);
     float sw = sinf(air_t * 0.8f) * 0.02f;
-    obox(sx + cosf(yw) * 0.31f + sw, hip - 0.1f + armup, sz - sinf(yw) * 0.31f, 0.06f, 0.46f, 0.075f, yw, shirt);
-    obox(sx - cosf(yw) * 0.31f - sw, hip - 0.1f + armup, sz + sinf(yw) * 0.31f, 0.06f, 0.46f, 0.075f, yw, shirt);
+    float ax = fwx * lean * 0.18f + cosf(yw) * bankv * 0.18f, az2 = fwz * lean * 0.18f - sinf(yw) * bankv * 0.18f;
+    obox(sx + cosf(yw) * 0.31f + sw + ax, hip - 0.1f + armup, sz - sinf(yw) * 0.31f + az2, 0.06f, 0.46f, 0.075f, yw, shirt);
+    obox(sx - cosf(yw) * 0.31f - sw + ax, hip - 0.1f + armup, sz + sinf(yw) * 0.31f + az2, 0.06f, 0.46f, 0.075f, yw, shirt);
     float head = hip + 0.52f;
-    obox(sx, head, sz, 0.105f, 0.11f, 0.105f, yw, skin);
-    obox(sx, head + 0.11f, sz, 0.11f, 0.1f, 0.11f, yw, tony ? uc(hair_r, hair_g, hair_b) : uc(30 + CF.hairc * 12, 24 + CF.hairc * 10, 20));   // hair
-    if (gold) obox(sx, hip + 0.47f, sz, 0.13f, 0.03f, 0.1f, yw, uc(250, 200, 40));   // gold chain
+    float hx2 = fwx * lean * 0.52f + cosf(yw) * bankv * 0.52f, hz2 = fwz * lean * 0.52f - sinf(yw) * bankv * 0.52f;   /* the head rides on the leaned, banked torso */
+    obox(sx + hx2, head, sz + hz2, 0.105f, 0.11f, 0.105f, yw, skin);
+    obox(sx + hx2 * 1.2f, head + 0.11f, sz + hz2 * 1.2f, 0.11f, 0.1f, 0.11f, yw, tony ? uc(hair_r, hair_g, hair_b) : uc(30 + CF.hairc * 12, 24 + CF.hairc * 10, 20));   // hair
+    if (gold) obox(sx + hx2 * 0.9f, hip + 0.47f, sz + hz2 * 0.9f, 0.13f, 0.03f, 0.1f, yw, uc(250, 200, 40));   // gold chain
 }
 static void draw_letters(void)
 {

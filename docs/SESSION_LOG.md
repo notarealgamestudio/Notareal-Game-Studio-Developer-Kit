@@ -1,3 +1,42 @@
+## 2026-12-11 - Freebuff - air on the vert ramps, and legs that move in a trick
+
+Owner: "on jabroni hawk on icw ... it still wants to bounce you towards the center of the level and it doesn't let you do
+a trick in the air it doesn't even let you go on the air you immediately start grinding on the rail", "on Tony Soprano
+... it wants to make you upright like you were on the ground the skaters legs don't move at all when you do the tricks",
+and "it's still occasionally wants to push you towards the center of the level on Tony Soprano if you try and do a trick
+while crouching going towards the Burt ramp".
+Files: `ds/icw_source/source/house.c`; `ds/engine/skate3d/source/skate3d.c`; `ds/engine/skate64/source/skate64.c`; the
+three ROMs, their artifacts, `downloads/ROMs_2026-12-11`, both download zips, `releases/NOTAREAL_ROMS.zip`, the download
+READMEs, `docs/plan/tasks.json` (WP-7.85), this log.
+
+ICW, the air. `try_grind()` snapped to a coping from 2.1 m away while X was held, and `cope_catch()` accepted a held X at
+any height inside 0.6 m including on the way up, and the lip launch called `cope_catch()` on its own frame. So a run up a
+vert ramp was a nose stall before it was an air. `try_grind` now takes a `held` flag: a held X needs the board on the
+line (0.5 m) and, in the air, `vy < -0.03` (on the way down); the launch no longer catches. A press of X is unchanged, so
+the stalls and the flip-into-grind link still work.
+
+ICW, evidence. Test build (`-DSKATE_TEST`), RAM probe: hold UP to the wall, then a grab at air_t 12 and a kickflip at
+air_t 24. Air 148-182, apex y 3.03 over a 2.25 coping, `combo_n` 0 -> 1 in the air, coping catch on the way down at
+vy -0.032, `combo_n` 1 -> 2. Before the fix the same run was `air 0` with `grind 5` at the lip.
+
+Tony DS (`skate3d.c`). Air pose was plumb with one tuck for every trick. Added `flip_kind`, a folded and leaned air
+pose, legs that play the trick over 18 frames (kickflip front foot out, heelflip mirror, shove-it knees up, impossible
+legs back), and an `air_roll` with the flip. The push to the middle was two wall rules that reversed `yaw` and `spin` in
+mid-air; they now clamp the position only while `air`. Seen in `/tmp/ska_sheet.png` (kickflip) and `/tmp/skb_sheet.png`
+(heelflip), and the ride after landing in `/tmp/skd_sheet.png`.
+
+Tony N64 (`skate64.c`). `obox()` could only draw a yaw-axis box, so nothing could lean. Added `wbx8()`/`obox_t()`; the
+torso, head and arms lean back on the rise and forward on the fall and bank with a spin; the legs are a calf plus a thigh
+with a knee and tuck in the air; the deck roll (`bs`) was counted and then thrown away by `bs *= 0.9f` and now draws, with
+a bright underside; `yawvis` now follows `yaw` in the air so spins show. The vert-ramp push was `nz = sg*(AZ-2.25f);
+yaw = 180 - yaw; spin = -spin` on a board that flew into the ramp under the lip; it now keeps the heading.
+Results: ICW 1,941,892 B md5 `2bb722e8`; Tony DS 565,628 B md5 `ad4dda0d`; Tony N64 2,101,248 B md5 `861e9bc2`,
+`n64/compat_scan.py` PASS. ICW boots to the four-button menu here. Zips rebuilt; every entry checked against disk.
+
+NOT TESTED: the handheld. The Tony vert-ramp case was reasoned from the code and not seen in a run. The ICW "bounce to
+the middle" was not reproduced as a separate fault after the air fix; the only heading change left is the vert landing,
+which turns the board to ride back down the wall.
+
 ## 2026-12-11 - Freebuff - the ICW menu lost the Joe's house shortcut
 
 Owner: "you left a shortcut to Joe's house on the title screen I didn't ask for that".

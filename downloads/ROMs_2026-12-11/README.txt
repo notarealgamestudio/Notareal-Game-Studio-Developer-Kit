@@ -23,13 +23,14 @@ WHAT CHANGED IN THIS SET
 
 Newest (11 December, evening): the ICW story unlocks.
 
-  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  546b67d4
+  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  33d8ff5f
   Finish a character's story and the reward is saved. JOE adds a
   second, bigger JABRONI HAWK level (THE WAREHOUSE, with the ICW ring
   in the middle) and a level menu. STEVE adds THE SOUTH FARM south of
   the Lakewood crossing: a brown and white trailer, a garden and hens.
   REBECCA turns BINMART into FRIENDSHIP BRACELETS. AUSTIN turns DR.
-  VANE into the HDL OFFICE. SQUID sells Somari comics at HOLO HITS.
+  VANE into the HDL OFFICE (HINDU DEFENSE LEAGUE). SQUID sells Somari
+  comics at HOLO HITS.
 
 Five files are new since the 10 December pack:
 
@@ -82,7 +83,7 @@ roms/NDS
   Cosmos Keeper.nds                          344,444  2d2b078b
   Friendship Bracelets.nds                   248,700  42e43279
   Hollow Chorus.nds                          330,108  1731d1f4
-  ICW Indie Promotion.nds                  1,941,892  546b67d4
+  ICW Indie Promotion.nds                  1,941,892  33d8ff5f
   Moonlight Holler.nds                       378,236  421a1f21
   Somari Maker.nds                           522,620  70a93626
   Tony Soprano Pro Skater - Glorified Crew.nds 564,604 45378802

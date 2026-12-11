@@ -40,7 +40,10 @@ def shop(name, sub, wall, trim, glass, door, awning, title, title2, subcol=(255,
     d = ImageDraw.Draw(im)
     # sign band
     d.rectangle([0, 0, W, 21], fill=trim)
-    if title2:
+    if title2 and len(title2) > 16:                 # a long second line needs the title a little smaller
+        fit_text(d, title, 0, W - 4, 11, subcol)
+        fit_text(d, title2, 12, W - 4, 8, (255, 232, 150))      # and its own colour, or the two lines blend
+    elif title2:
         fit_text(d, title, 1, W - 4, 13, subcol)
         fit_text(d, title2, 12, W - 4, 9, subcol)
     else:
@@ -98,7 +101,7 @@ def main():
     to_bin(shop("BINMART", "", (208, 186, 170), (250, 226, 214), (255, 222, 236), (150, 90, 110), (240, 150, 180),
                 "FRIENDSHIP", "BRACELETS", (92, 40, 60)), os.path.join(here, "fa_binmart_jewel.bin"))
     to_bin(shop("DR. VANE", "", (196, 200, 206), (60, 92, 104), (206, 228, 236), (70, 92, 100), (90, 170, 190),
-                "HDL OFFICE", "HUMAN DEVELOPMENT LAB", (240, 250, 255)), os.path.join(here, "fa_vane_hdl.bin"))
+                "HINDU DEFENSE", "LEAGUE OFFICE", (240, 250, 255)), os.path.join(here, "fa_vane_hdl.bin"))
     to_bin(shop("HOLO HITS", "", (70, 40, 96), (150, 40, 120), (110, 190, 240), (50, 28, 70), (230, 90, 200),
                 "HOLO HITS", "COMICS + ARCADE", (255, 220, 250)), os.path.join(here, "fa_cardshop_som.bin"))
     to_bin(shop("STEVE & REBECCA", "", (150, 96, 62), (246, 246, 240), (206, 228, 238), (96, 64, 44), (214, 214, 208),

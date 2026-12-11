@@ -1,5 +1,5 @@
 # Finishing an ICW story now unlocks something (11 December 2026)
-`ICW Indie Promotion.nds` is 1,941,892 B (md5 `546b67d4`). Every story saves a reward when it reaches THE END.
+`ICW Indie Promotion.nds` is 1,941,892 B (md5 `33d8ff5f`). Every story saves a reward when it reaches THE END.
 
 - **Joe:** JABRONI HAWK gets a second, bigger level, THE WAREHOUSE, and a level menu before the run. The warehouse
   floor is about twice Joe's park, and the ICW ring stands in the middle, with its apron and ropes as grind lines.
@@ -7,7 +7,8 @@
   there in a brown and white trailer, with a small garden and a hen yard with a coop.
 - **Rebecca:** BINMART becomes FRIENDSHIP BRACELETS. The sign, the shop name and the inside change: pink display
   cases, Rebecca behind the till, jewellery instead of bins.
-- **Austin:** DR. VANE becomes the HDL OFFICE, inside and out.
+- **Austin:** DR. VANE becomes the HDL OFFICE, inside and out. The shop sign reads HINDU DEFENSE LEAGUE OFFICE, and the
+  plaque on the desk in the office gives the full name.
 - **Squid:** HOLO HITS sells Somari comics at the help desk, three dollars a book.
 
 The reward is stored in the save file, so it stays after a reset. The save format changed (magic `ICW3`), so an old

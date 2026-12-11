@@ -23,14 +23,15 @@ The save magic moved to `ICW3`, so an old `icw_save.bin` is refused and the game
   coop you can enter. Steve and Rebecca live in the trailer; both trailer and coop are new interiors (rooms 11 and 12).
 - REBECCA: BINMART's sign becomes FRIENDSHIP BRACELETS (`fa_binmart_jewel.bin`), the phone map reads JEWELRY, and the
   shop inside becomes a pink jewellery store with Rebecca behind the till.
-- AUSTIN: DR. VANE's sign becomes HDL OFFICE (`fa_vane_hdl.bin`) and the room title and notes change too.
+- AUSTIN: DR. VANE's sign becomes HINDU DEFENSE / LEAGUE OFFICE (`fa_vane_hdl.bin`), the room is titled HDL OFFICE
+  and the desk plaque spells the name out. HDL is HINDU DEFENSE LEAGUE, the joke the owner asked for.
 - SQUID: HOLO HITS gets the COMICS sign, the help desk sells a Somari comic for $3 with a comic rack in the shop, and
   Dex's lines are Squid's.
 
-Checks: clean `make` gives `icw.nds` 1,941,892 B md5 `546b67d4` (the previous build was 1,907,076 B `c77f5d49`).
+Checks: clean `make` gives `icw.nds` 1,941,892 B md5 `33d8ff5f` (the previous build was 1,907,076 B `c77f5d49`).
 Seen in headless DeSmuME: the shipped ROM still boots to the menu and JABRONI HAWK still opens Joe's park on a fresh
 save; on test builds, the level menu, the warehouse with the ring, the South Farm with its trailer, coop and hens, the
-FRIENDSHIP BRACELETS sign and shop, and the HOLO HITS COMICS and HDL signs in Lakewood. Steve's chapter 8 was played to
+FRIENDSHIP BRACELETS sign and shop, and the HOLO HITS COMICS and HINDU DEFENSE / LEAGUE OFFICE signs in Lakewood. Steve's chapter 8 was played to
 THE END and `unlocks[0]=1`, `story_prog[0]=8` were read from RAM, so the ending really sets the flag. In the warehouse a
 state probe read `sy = 0.60` on the ring mat and `2.78 m` above the 20 m quarter pipe, so the ring lifts the skater and
 the vert wall works at the new size.

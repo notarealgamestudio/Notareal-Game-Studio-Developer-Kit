@@ -192,7 +192,7 @@ static const RNpc N_JM[] = { { C_REBECCA, -0.4f, 2.2f, "REBECCA", { "Welcome to 
 // ---- the HDL office: Dr. Vane's room after Austin's story
 static const Use U_HO[] = { { 2.0f, -2.5f, U_LOOK, 0, "THE PAINTING", "A single eye, staring. The brass plate still says CECI N'EST PAS MOI." },
     { -2.9f, 1.3f, U_LOOK, 0, "THE COUCH", "The couch sits where it always sat. The clients still use it." },
-    { 0.2f, -2.2f, U_LOOK, 0, "THE HDL DESK", "A new plaque: HDL. The files are named after people now, not camera angles." } };
+    { 0.2f, -2.2f, U_LOOK, 0, "THE HDL DESK", "The new plaque reads HINDU DEFENSE LEAGUE. The files are named after people now, not camera angles." } };
 
 static const Room ROOMS[13] = {
     { "QUICK MART", 12, 9, { 220, 220, 210 }, { 230, 226, 216 }, P_QM, N_(P_QM), U_QM, N_(U_QM), N_QM, N_(N_QM), 2 },

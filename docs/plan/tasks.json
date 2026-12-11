@@ -2043,6 +2043,25 @@
    "owner": "freebuff",
    "updated": "2026-12-11",
    "notes": "Owner: 'the wrestler you play as and your opponent do not look like they are doing the move ... the controls should work like wrestlemania 2000'. match.c: pair_frame builds the attacker pose, the victim pose and the victim's world position from one anchored frame for body slam, DDT, neckbreaker, belly-to-belly suplex and chokeslam; hold_frame does the same for arm bar, leg lock and sleeper (the sleeper was the reported bug: the man taking it lay flat while the attacker knelt in front of him); the pin is chest on chest, head to head; the tie-up is a collar and elbow with both hands on the other man and the pad steers the move during the lock. Pad: A strike (chain), B grapple, B+dir picks the move, steer the lockup, L blocks, R+dir runs, Y pins or taunts, X uses or climbs. arcade.c Viper Bros: level ends with John Pork's money spread, pickups are white rocks and long glass tubes, level 8 is the last and ends with Viper between two bikini money spreads, HUD shows STAGE n/8. ROM 1,907,076 B md5 5964a74a; artifact, nine download zips and the release zip repacked and md5-checked. Checked in DeSmuME on -DMATCH_TEST -DMOVE_TEST: the tie-up reads as a tie-up, the slam lifts a body off the mat, the sleeper shows the attacker standing behind with the man on his knees in front of him (SLEEPER HOLD LOCKED IN!). Viper Bros checked on a -DARCADE_TEST=1 build that starts on level 8: John Pork's money spread at the level end, then the win scene with Viper between the two girls under STAGE 8/8; that check caught the scene being drawn off screen (world x = pcam) and it is fixed. NOT CHECKED: the arm bar and leg lock on screen, and the handheld."
+  },
+  {
+   "id": "WP-7.70",
+   "phase": 7,
+   "title": "Tony Soprano Pro Skater DS: the original soundtrack is back",
+   "start_from": [
+    "ds/tools/build_soprano.js",
+    "ds/docs/TONY_SOPRANO_SKATER_FIXES.md"
+   ],
+   "deliverable": "the DS ROM carries the ten original songs again (title, menu and eight level songs) instead of the six composed songs of the 10 December build",
+   "done_when": "the owner hears the original music on the title, in the menu and on a level of the new DS ROM",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.67"
+   ],
+   "status": "done",
+   "owner": "freebuff",
+   "updated": "2026-12-11",
+   "notes": "Owner: 'the music you put on Tony Soprano is really bad can you put the original music back'. build_soprano.js composed six songs from kit/nrmusic.js on 10 December; those are gone. The ten songs the game shipped with are stored as ds/tools/tony_soundtrack.musc (40,836 B MUSC payload, the same bytes the build at commit 4fb7ca3 played) and the builder attaches it after ASET; a --music MIDI folder still wins when present, and NR.buildDSSkate still packs the editor's songs. DS ROM glorified_crew.nds 564,604 B md5 3868ea9c, data 56,416/65,536, sections SKCF,SKPK,SKLV,SKCH,SKLM,ASET,MUSC, ten songs read back by a host script. N64 file unchanged (2,101,248 B md5 5d95c20b, no music player). ROM booted in DeSmuME: logo, title scene and Bada Bing draw. All nine download zips and the release repacked and md5-checked. NOT HEARD: no sound output in the headless emulator."
   }
  ]
 }

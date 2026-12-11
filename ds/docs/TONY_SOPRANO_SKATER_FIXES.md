@@ -1,5 +1,27 @@
 # Tony Soprano Pro Skater (DS) - what was wrong, what fixed it
 
+## The original soundtrack is back (2026-12-11, seventh pass)
+Owner: "the music you put on Tony Soprano is really bad can you put the original music back".
+
+**What was wrong.** The sixth pass gave the ROM six songs from the studio's composer. They are not the songs the game
+played before, and the owner does not want them.
+
+**What the game has now.** The ten songs the game shipped with are back: song 0 on the title, song 1 in the menu, and
+songs 2 to 9 take turns on the levels (the engine's existing playlist). The song data is the same 40,836 B MUSC payload
+the last build that had music carried (commit `4fb7ca3`, ten songs: 2601, 1489, 1881, 9020, 9020, 9020, 5917, 9020, 9012,
+8982 frames). It is stored as `ds/tools/tony_soundtrack.musc`, and `ds/tools/build_soprano.js` attaches it instead of
+composing songs. A `--music` folder of MIDI files still wins when it is present, and the editor's Music tab still
+reaches the ROM through `NR.buildDSSkate`.
+
+Built: `node ds/tools/build_soprano.js` wrote DS `glorified_crew.nds` **564,604 B**, md5
+`3868ea9c5a0db3116c14d047fcf964fc`, data 56,416/65,536, sections SKCF,SKPK,SKLV,SKCH,SKLM,ASET,MUSC; the MUSC section is
+40,836 B and a host read of the ROM decodes all ten song headers. The ROM booted in DeSmuME: the studio logo, the title
+scene and the Bada Bing scene draw. The N64 file is unchanged (2,101,248 B, md5 `5d95c20b`) because its engine has no
+music player.
+
+**Not checked: the music heard.** DeSmuME here runs with no sound output, so the songs were checked as data in the ROM
+and as the same bytes the earlier build played. The handheld is the test.
+
 ## The music is back: six original songs inside the ROM (2026-12-10, sixth pass)
 Owner: "it seems like the music got taken off of Tony Soprano so can you add music to the game".
 

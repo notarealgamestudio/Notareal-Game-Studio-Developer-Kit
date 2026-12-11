@@ -23,14 +23,12 @@ P.arcade.cfg.title = title;
 P.arcade.cfg.campaign = 'glorified';
 P.arcade.cfg.coachOn = true;
 if (!Array.isArray(P.cast) || !P.cast.length) P.cast = [NR.CAST_NEW(0)];
-/* Soundtrack: the MIDI folder is not ours to ship, so the game gets original songs composed by kit/nrmusic.js (a style
- * preset plus a seed - the same songs the editor's Music tab makes). Song 0 plays on the title, 1 in the menu, the rest
- * are the level soundtrack in order. buildDSSkate packs them into the ROM's MUSC section. */
+/* Soundtrack: the ten songs the game has always played - intro, menu and eight level songs - live in
+ * tools/tony_soundtrack.musc (the MUSC song data the older ROM builds carried). The owner asked for the original music
+ * back after six composed songs replaced it, so the builder attaches that file. A --music folder of MIDI files still
+ * wins when it is present, and the editor's own songs (the Music tab) still reach the ROM through buildDSSkate. */
 const musicDir = arg('music', path.join(__dirname, '..', 'examples', 'tony_music'));
-if (!fs.existsSync(musicDir)) {
-    const MU = require('../kit/nrmusic.js');
-    P.songs = ['metal_doom', 'vapor_sunset', 'metal_gallop', 'cloud_purple', 'world_latin', 'world_reggae'].map((id, i) => MU.compose(id, 7 + i, 8));
-}
+const originalMusic = path.join(__dirname, 'tony_soundtrack.musc');
 const built = NR.buildDSSkate(P, { campaign: true, music: false });   /* the N64 engine has no music player: do not waste its data block */
 /* the DS build carries a fifth level, the mall (built in code by the DS engine); the N64 build keeps the four neighbourhoods */
 const builtDS = NR.buildDSSkate(P, { campaign: true, levels: NR.skateLevels(P).concat([NR.SKATE_MALL]) });
@@ -40,6 +38,13 @@ const NRP = require('../kit/nrpacks.js'), NRA = require('../kit/nrassets.js');
 const pack = JSON.parse(JSON.stringify(NRP.get3d('downtown')));
 const tx = NRP.textures3d(pack), img = t => ({ w: t.w, h: t.h, data: t.pixels });
 let blockDS = NRA.attach(builtDS.block, NRA.payload({ sky: img(tx.sky), land: img(tx.land), wall: img(tx.wall) }, 'ds'));
+if (!fs.existsSync(musicDir)) {
+    if (fs.existsSync(originalMusic)) {
+        const sec = new Uint8Array(fs.readFileSync(originalMusic));
+        blockDS = NRA.attach(blockDS, sec, 'MUSC');
+        console.log('  music: original soundtrack, ' + sec.length + ' B, ' + sec[0] + ' songs  (data ' + blockDS.length + '/65536)');
+    } else console.log('  music: skipped - missing ' + originalMusic);
+}
 const block = built.block;
 /* Music: MIDI files in --music <dir> become the game's MUSC section (DS only). Order: intro + press-start screen, menu, then the level songs.
  * Files are matched by name: intro*.mid, menu*.mid, level1*.mid ... level9*.mid (level1 and level2 are required; each further level file adds a song).

@@ -24,7 +24,7 @@ Copy the file from `roms/NDS` and open it with DraStic. Delete the older copy fi
 # One zip with both games (10 December 2026)
 `ICW_and_Tony_2026-12-10.zip` (0.9 MB) holds just two files, both in `roms/NDS`:
 - `ICW Indie Promotion.nds` 1,907,076 B `5964a74a` — the new Cruisin' the Planet: easy steering and crashes that tumble;
-- `Tony Soprano Pro Skater - Glorified Crew.nds` 564,604 B `810c02d1` — the DS game with its six songs.
+- `Tony Soprano Pro Skater - Glorified Crew.nds` 564,604 B `3868ea9c` — the DS game with its original ten songs.
 `README.txt` inside says what changed and what was checked. Copy both files to `roms/NDS` and open them with DraStic.
 
 # Cruisin' the Planet: easy steering and real crashes (10 December, late)
@@ -36,17 +36,17 @@ engine stalled. Hold A and it catches. Older copies only cut your speed, with no
 `roms/NDS` and open it with DraStic.
 
 # Check your skate files first
-Both Tony Soprano Pro Skater ROMs changed again on 10 December. The DS file must be 564,604 B (md5 `810c02d1`) and the N64 file 2,101,248 B (md5 `5d95c20b`). Older copies have no music, the ramp that pushes you forward, a coping grind you cannot leave, and no manual from the D-pad.
+Both Tony Soprano Pro Skater ROMs changed on 10 December, and the DS file changed again on 11 December to put the original soundtrack back. The DS file must be 564,604 B (md5 `3868ea9c`) and the N64 file 2,101,248 B (md5 `5d95c20b`). Older DS copies have the wrong music or no music, the ramp that pushes you forward, a coping grind you cannot leave, and no manual from the D-pad.
 
 # The Tony Soprano music is back (10 December, night)
-The DS game has its soundtrack again: six original songs are inside the ROM. One plays on the title card, one in the menu, and four take turns on the levels. Older DS copies were built without songs, so they were silent. The N64 game has no music player and does not play music; its game is otherwise unchanged.
+The DS game has its original soundtrack back: ten songs are inside the ROM. One plays on the title card, one in the menu, and eight take turns on the levels. The six songs of the 10 December build are gone. Older DS copies were built without songs, so they were silent. The N64 game has no music player and does not play music; its game is otherwise unchanged.
 
 # Check your ICW file first
 The ICW Indie Promotion ROM must be 1,907,076 B (md5 `5964a74a`). If yours is 1,863,044 B, it is the 9 December build: it has no John Pork, no big 6 and no big 7 in Triple T's Carved Quest, the old racing cars, and no crashes in the race. Delete it from the handheld, then copy the file from a zip below. Both 9 December packs now carry the 10 December ICW as well.
 
 # Every ROM changed today (10 December 2026)
 `Notareal_ROMs_today_2026-12-10.zip` (1.6 MB) holds all seven ROMs that changed today, in the handheld's folders:
-- `roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds` 564,604 B `810c02d1` — six original songs are back in the ROM (title, menu and four level songs); a ramp now gives you a real air instead of pushing you forward, a held Z no longer sticks you on a vert coping, and a manual starts on D-pad UP then DOWN (nose manual: DOWN then UP); this build also keeps the fixed vert ramps and the new button layout, with Tailslide, Invert and Bluntslide
+- `roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds` 564,604 B `3868ea9c` — the original ten songs are back in the ROM (title, menu and eight level songs); a ramp now gives you a real air instead of pushing you forward, a held Z no longer sticks you on a vert coping, and a manual starts on D-pad UP then DOWN (nose manual: DOWN then UP); this build also keeps the fixed vert ramps and the new button layout, with Tailslide, Invert and Bluntslide
 - `roms/NDS/ICW Indie Promotion.nds` 1,907,076 B `5964a74a` — the wrestler's own face from the photo on a drawn head with hair, neck and shoulders on the picker, the Thief's mask photo, full names, a typed nickname, a taunt per wrestler, Rumble Royale, walking up the steps and between the ropes, a tap out in Last Man Standing, and the chair and kendo stick in the hand; a pin is now a race with the referee, so a singles match lasts minutes; in story mode each chapter's match is harder than the last (chapter 1's rival hits at 85% and only covers a man under 20% health, chapter 8's at 120% and under 55%); Jabroni Hawk has the same layout and the same vert ramp fix
 - `roms/NDS/Somari Maker.nds` 521,596 B `e9612a70` — the wide loop, the Sonic tunnels, Dr. Gatorman
 - `roms/NDS/Friendship Bracelets.nds` 248,700 B `42e43279` and `roms/NDS/Hollow Chorus.nds` 330,108 B `1731d1f4` — both had an empty game-data block and booted into nothing; they boot into their own game now

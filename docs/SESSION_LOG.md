@@ -1,3 +1,26 @@
+## 2026-12-11 - Freebuff - Tony Soprano DS: the original music is back
+
+Owner: "the music you put on Tony Soprano is really bad can you put the original music back".
+Files changed: `ds/tools/build_soprano.js`, new `ds/tools/tony_soundtrack.musc`,
+`ds/artifacts/tony_soprano_pro_skater/glorified_crew.nds`, the nine download zips that carry the DS game and
+`releases/NOTAREAL_ROMS.zip`, `ds/docs/TONY_SOPRANO_SKATER_FIXES.md`, this log, `docs/plan/tasks.json` (WP-7.70),
+`docs/TASKBOARD.md`, `downloads/README.md`.
+Cause: the 10 December build replaced the game's soundtrack with six songs from the studio's composer. They are not the
+songs the game played before.
+Done:
+1. **Original song data.** The MUSC payload of the last build that had the soundtrack (commit `4fb7ca3`, 40,836 B, ten
+   songs) is stored as `ds/tools/tony_soundtrack.musc`.
+2. **Builder.** `build_soprano.js` attaches that section after the textures and no longer composes songs. A `--music`
+   folder of MIDI files still wins when it is present; the editor's Music tab still reaches the ROM through
+   `NR.buildDSSkate`.
+ROM `glorified_crew.nds` 564,604 B, md5 `3868ea9c5a0db3116c14d047fcf964fc`, data 56,416/65,536, sections
+SKCF,SKPK,SKLV,SKCH,SKLM,ASET,MUSC, ten songs read back by a host script. The ROM booted in DeSmuME: the studio logo, the
+title scene and the Bada Bing scene draw. All ten zips were repacked and every copy of the ROM checked by md5
+(`3868ea9c`); the N64 file is unchanged (2,101,248 B, md5 `5d95c20b`, no music player).
+Checks: `node ds/tests/test_skate_pro.js` 24/24, `test_docs`, `test_readme`, `test_fixes`, `test_rom_markers` all pass.
+NOT HEARD: the headless emulator has no sound output, so the music was checked as data in the ROM, not by ear. The
+handheld is the test.
+
 ## 2026-12-11 - Freebuff - ICW: every move is two bodies, and Viper Bros gets its own ending
 
 Owner: "one small thing ... viper bros on icw ... instead of ballerina cappuccina at the end of each level it should be

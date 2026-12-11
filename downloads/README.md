@@ -51,7 +51,7 @@ The ICW Indie Promotion ROM must be 1,907,076 B (md5 `5964a74a`). If yours is 1,
 - `roms/NDS/Somari Maker.nds` 521,596 B `e9612a70` — the wide loop, the Sonic tunnels, Dr. Gatorman
 - `roms/NDS/Friendship Bracelets.nds` 248,700 B `42e43279` and `roms/NDS/Hollow Chorus.nds` 330,108 B `1731d1f4` — both had an empty game-data block and booted into nothing; they boot into their own game now
 - `roms/N64/Tony Soprano Pro Skater - Glorified Crew.z64` 2,101,248 B `5d95c20b` — rebuilt from the same fixed engine as the DS build, with the ramp launch, the coping grind and the D-pad manual; its second and third flip in one air are open (B again after 4 frames gives DOUBLE and TRIPLE), so the N64 vert ramps and air combos match the DS ones
-- `roms/N64/BMac Goes to War.z64` 2,101,248 B `787a8888` — the stick walks Bmac where you point it, the camera follows, and the shot goes where the crosshair is; this build also stops the crash that happened when play started on the RG DS Plus (see below the list)
+- `roms/N64/BMac Goes to War.z64` 2,101,248 B `50508a0d` — the stick walks Bmac where you point it, the camera follows, and the shot goes where the crosshair is; this build stops the crash that happened before the menu screen on the RG DS Plus: the menu text no longer goes through libdragon's printf (see below the list)
 `README.txt` inside says what changed in each one and what was checked. The Tony vert numbers come from a DS emulator run on a build with the same vert code; Somari, Friendship Bracelets and Hollow Chorus were booted there in their own work today. This round fixes the two things the owner reported on all three skate builds: the skater no longer sticks to a vert
 coping (a lip stall now ends on X too, after 40 frames instead of 75/120, and a 20-frame lockout stops the held button
 from grabbing the pipe again), and the N64 Tony can flip again in the same air, so doubles, triples and a flip then a grab
@@ -104,6 +104,15 @@ load and store pairs that the stock handheld core's ARM64 recompiler breaks on. 
 `n64/compat_scan.py` now passes. Checked here: `test_bmac_n64` 4/4, the bot still clears the campaign, and the cartridge
 was booted in the headless ParaLLEl N64 core through the title, the briefing and 2,400 frames of Mission 1. Not played
 on the handheld.
+
+The next build stops the crash that happened before the menu screen. The title and every menu line were formatted with
+libdragon's `snprintf`, and that code starts with an `lwu` instruction. The stock handheld core (ARM64 recompiler) crashes
+on `lwu`, and the menu prints its lines before the first menu frame, so the game died just before the menu. Bmac now uses
+its own small formatter (`bm_fmt` in `ds/engine/bmac64/source/bmac.c`), so no game code calls printf. The library copy is
+still in the ROM because libdragon's crash dump calls it, but the game never runs it. Checked here: compat scan PASS, no
+printf call from game code in the disassembly, `test_bmac` 16/16, `test_bmac_n64` 4/4, and the cartridge booted in the
+headless ParaLLEl N64 core to the menu (all six lines), the Cinder Row briefing and the prologue. Not played on the
+handheld: the device is the only place the ARM64 recompiler runs.
 `Notareal_ROMs_all_2026-12-10.zip` (7.3 MB) holds every ROM, sorted into the handheld's folders, with `README.txt` saying which core opens which file:
 - `roms/NDS` (7): ICW Indie Promotion, Tony Soprano Pro Skater - Glorified Crew (both with today's vert ramp fix and the new button layout), Somari Maker, Cosmos Keeper, Friendship Bracelets, Hollow Chorus, Moonlight Holler
 - `roms/N64` (6): Tony Soprano Pro Skater - Glorified Crew, Get Away Drivers, Convenience Store 64, Notareal Wrestling 64, Hollow Chorus 64, BMac Goes to War

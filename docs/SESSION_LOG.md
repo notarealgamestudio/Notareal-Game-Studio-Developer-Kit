@@ -1,3 +1,27 @@
+## 2026-12-11 - Freebuff - Bmac Goes to War: the crash before the menu screen
+
+Owner: "also another thing bMac goes to war still crashes before the menu screen".
+Cause: the game formats its title and menu lines with `snprintf`, and libdragon's printf is built into the toolchain's
+newlib without the kit's assembler wrapper. Its argument fetch starts with `lwu`, and the stock ParaLLEl N64 core on the
+RG DS Plus (ARM64 recompiler) crashes on that instruction (SIGILL). The menu prints "CAMPAIGN 0 / 4 CLEARED", "BEST
+WAVE 0" and every menu line before the first menu frame, so the game died right before the menu showed. The kit's own
+note (`bmac-n64-lwu-in-libc` in `ds/kit/nrknowledge.js`) named this as the remaining Bmac crash; an x86 core plays the
+same file, which is why no emulator run here reproduced it. printf.o cannot be dropped from the ROM (libdragon's exception
+dump and RSP crash handler call it), so the game no longer calls it.
+Files changed: `ds/engine/bmac64/source/bmac.c` (a `bm_fmt` function and `#define snprintf bm_fmt`; %s %c %d %u %x %%,
+with the -, 0 and width flags the game uses), `ds/engine/bmac64/n64/nr_bmac64.z64`, `releases/NOTAREAL_ROMS.zip` (ROM
+and `Source/bmac_goes_to_war/bmac.c`), the four 2026-12-10 download zips and the one README.txt that names the md5,
+`ds/docs/BMAC64_ENGINE_GUIDE.md` section 14, this log, `docs/plan/tasks.json` (WP-7.58), `docs/TASKBOARD.md`,
+`downloads/README.md`.
+Checked: `make -B` in `ds/engine/bmac64/n64` exit 0; `nr_bmac64.z64` 2,101,248 B, md5 `50508a0d`; disassembly shows no
+call to `snprintf`/`_svfprintf_r` from game code (only the exception dump and the RSP crash handler, which only run after
+a crash); `n64/compat_scan.py` PASS; `test_bmac` 16/16 and `test_bmac_n64` 4/4; the cartridge was booted in the headless
+ParaLLEl N64 core: logo, title, menu (CAMPAIGN 0 / 4 CLEARED, BEST WAVE 0, all six lines), the Cinder Row briefing and the
+prologue card, with the text formed by the new function.
+NOT PLAYED ON THE RG DS PLUS. The device is the only place the ARM64 recompiler runs, so the crash itself was not seen
+fixed; the instruction it is known to crash on is no longer run by the game.
+Next task: start a mission on the handheld and say if it reaches Area 1.
+
 ## 2026-12-11 - Freebuff - Tony Soprano DS: manuals, vert air, the coping grind, the Bada Bing wall, the dancers
 
 Owner: "I still don't seem to be able to do a manual or a nose manual, and when you grind on the vert ramps it's still

@@ -324,3 +324,26 @@ never runs, because no asset is compressed. `nr_bmac64.z64` 2,101,248 B, md5 `78
 Checked here: compat scan PASS; `test_bmac_n64` 4/4; the cartridge booted in the headless ParaLLEl N64 core
 (`ds/tools/emurun.py`) through the title, the menu, the briefing and 2,400 frames of Mission 1 with the stick, the
 trigger and a strafe. Not played on the handheld: the device is the only place the ARM64 recompiler runs.
+
+## 14. The crash before the menu (2026-12-11): the game no longer calls printf
+
+Owner: "bMac goes to war still crashes before the menu screen".
+
+The title and menu format their lines with `snprintf` ("CAMPAIGN %d / 4 CLEARED", "BEST WAVE %d", the menu list).
+libdragon's printf comes from the toolchain's prebuilt newlib, which the kit's assembler wrapper never rewrites, and its
+argument fetch is `lwu`. The stock RG DS Plus ParaLLEl N64 core (ARM64 recompiler) treats `lwu` as a crash (SIGILL), so
+the game died while it formatted the menu, one frame before the menu appeared. An x86 core runs the same ROM, which is
+why nothing here reproduced it; the kit's `bmac-n64-lwu-in-libc` note already named this as the remaining Bmac crash.
+
+Fix: `bm_fmt()` in `source/bmac.c`, plus `#define snprintf bm_fmt`. It takes `%s %c %d %u %x %%` with the `-`, `0` and
+width flags the game uses, fits the caller's buffer and always ends the string. No game code calls printf now, so no
+`lwu` from printf runs. printf.o itself cannot leave the image: libdragon's exception dump and RSP crash handler call it,
+and newlib's printf is one object, so `--gc-sections` keeps all of it. It only runs after a crash.
+
+Do not go back to `snprintf` in game code for the handheld build. If a format needs something `bm_fmt` cannot do, add
+it here; do not call libc.
+
+Result: `nr_bmac64.z64` 2,101,248 B, md5 `50508a0d`. Disassembly shows no `snprintf`/`_svfprintf_r` call from game code,
+only from `__exception_dump_*` and `__rsp_crash`. `n64/compat_scan.py` PASS, `test_bmac` 16/16, `test_bmac_n64` 4/4.
+Booted here in the headless ParaLLEl N64 core: logo, title, menu with all six lines, Cinder Row briefing, prologue card.
+NOT PLAYED ON THE HANDHELD.

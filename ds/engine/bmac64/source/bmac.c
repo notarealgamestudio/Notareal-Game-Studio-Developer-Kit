@@ -5,10 +5,58 @@
 #include "bm_gfx.h"
 #include "bm_block.h"
 #include <stdio.h>
+#include <stdarg.h>
 #if defined(N64) || defined(__N64__)
 #include <eeprom.h>
 #define BM_EEPROM 1
 #endif
+
+/* ---- own text formatter: %s %c %d %u %x %%, with -, 0 and a width. Why not snprintf: libdragon's printf is built
+ * into the toolchain's newlib without the kit's assembler wrapper, and its argument fetch uses LWU. The stock
+ * ParaLLEl N64 core on the RG DS Plus (ARM64 recompiler) crashes on LWU (SIGILL), and the title menu formats its
+ * lines before the first menu frame, so the game died right before the menu. This keeps printf out of the ROM. ---- */
+static int bm_fmt(char *out, unsigned cap, const char *f, ...)
+{
+    char buf[512]; int n = 0; va_list ap; va_start(ap, f);
+    for (; *f; f++)
+    {
+        if (*f != '%') { if (n < 511) buf[n++] = *f; continue; }
+        f++; int left = 0, zero = 0, width = 0;
+        if (*f == '-') { left = 1; f++; }
+        if (*f == '0') { zero = 1; f++; }
+        while (*f >= '0' && *f <= '9') { width = width * 10 + (*f - '0'); f++; }
+        char c = *f, num[32], one = 0; int len = 0; const char *s = 0;
+        if (c == 's') { s = va_arg(ap, const char *); if (!s) s = ""; len = (int)strlen(s); }
+        else if (c == 'c') { one = (char)va_arg(ap, int); s = &one; len = 1; }
+        else if (c == 'd' || c == 'u' || c == 'x')
+        {
+            unsigned u; int neg = 0;
+            if (c == 'd') { int v = va_arg(ap, int); if (v < 0) { neg = 1; u = 0u - (unsigned)v; } else u = (unsigned)v; }
+            else u = va_arg(ap, unsigned);
+            {   const char *d = "0123456789abcdef"; char rb[32]; int k = 0;
+                if (!u) rb[k++] = '0';
+                while (u) { rb[k++] = d[u % (c == 'x' ? 16u : 10u)]; u /= (c == 'x' ? 16u : 10u); }
+                while (k) num[len++] = rb[--k];
+                if (neg && len < 31) { for (k = len; k > 0; k--) num[k] = num[k - 1]; num[0] = '-'; len++; }
+                s = num; }
+        }
+        else { one = c ? c : '%'; s = &one; len = 1; }
+        {   int pad = width > len ? width - len : 0, i;
+            if (!left) for (i = 0; i < pad; i++) if (n < 511) buf[n++] = zero ? '0' : ' ';
+            for (i = 0; i < len; i++) if (n < 511) buf[n++] = s[i];
+            if (left) for (i = 0; i < pad; i++) if (n < 511) buf[n++] = ' '; }
+        if (!*f) break;
+    }
+    va_end(ap);
+    if (cap)
+    {
+        int k = n < (int)cap - 1 ? n : (int)cap - 1;
+        if (k > 0) memcpy(out, buf, (size_t)k);
+        out[k] = 0; return k < 0 ? 0 : k;
+    }
+    return n;
+}
+#define snprintf bm_fmt
 
 /* ---- career save: medals, best scores and which missions are cleared, in EEPROM block 0-1 on the cartridge.
  * 16 bytes, packed, with a checksum. With no save chip behind the ROM (the PC host, or an emulator that does not

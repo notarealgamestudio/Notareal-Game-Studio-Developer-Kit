@@ -1,3 +1,14 @@
+## 2026-12-11 - Freebuff - a standing rule: no boot film before the game
+
+Owner: "make a note for future roms to avoid the boot at start".
+Files changed: `AGENTS.md` (one new rule under Repository practice), this log.
+The rule: a new ROM shows its title, or goes straight into play, within about two seconds of launch. No logo, publisher
+card or cut-scene in front of the player. An intro goes after the title, A or START skips it, and it never blocks the pad.
+The check is written into the rule: boot the ROM in the harness with no keys and look at the frame 120 shot; that frame
+must be the title or the game. Reason: the owner starts games from a list on the handheld, so a long boot reads as a
+crash (Get Away Drivers sits on its logo for about eleven seconds before the title).
+No game code changed. Nothing was rebuilt or run for this entry.
+
 ## 2026-12-11 - Freebuff - mid-air trick combos tested on Tony (DS); Jabroni cannot be reached
 
 Owner: "test the mid air trick combos on tony soprano and jabroni hawk, Im trying to make sure it isnt still broken".

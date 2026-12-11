@@ -42,6 +42,11 @@ These rules come from the owner and stay in force for every session.
   hints for that device: which `roms/` folder (`roms/NDS`, `roms/N64`, `roms/SFC`, `roms/PSX`, `roms/GB`, `roms/GBA`) and
   which core opens it. PlayStation builds are a `.bin` + `.cue` pair opened by the `.cue`; never ship or point at a bare
   PS-EXE, and never tell the owner to install a program the handheld does not have (DuckStation, ePSXe, a Windows `.exe`).
+- **No boot film in front of the game.** Every new ROM shows its title, or goes straight into play, within about two
+  seconds of launch. Do not put a logo, publisher card or cut-scene in front of the player. If a game wants an intro,
+  put it after the title, let A or START skip it, and never block the pad while it runs. The owner starts games from a
+  list on the handheld, so a long boot reads as a crash. Check it the same way every time: boot the ROM in the harness
+  with no keys and look at the frame 120 shot. That frame is the title, or the game.
 - Keep the editor bundle complete: every browser-safe module in `ds/kit/` must be listed in `ds/editor/build_editor.py`
   (`ds/tests/test_kit.js` guards this). Node-only modules stay out: `nremu.js`, `nrscan.js`, `nrselflearn.js`,
   `nrworkspace.js`.

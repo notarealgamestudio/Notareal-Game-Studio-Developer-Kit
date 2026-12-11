@@ -67,16 +67,32 @@ def plan(spec):
         if not p: continue
         if p[0] == 'steps': steps(int(p[1]), p[2].split('+') if len(p) > 2 else ())
         elif p[0] == 'tap': tap(p[1], int(p[2]) if len(p) > 2 else 4, int(p[3]) if len(p) > 3 else 12)
+        elif p[0] == 'mash':
+            for _ in range(int(p[1])): tap(p[2], 4, 12)
         elif p[0] == 'shot': shot(p[1])
         elif p[0] == 'log': print('log', f, repr(combo()), repr(held_text()), flush=True)
 
 
 if __name__ == '__main__':
-    steps(120); shot('boot120')
-    tap('A', 4, 30)                      # skip the studio logo
-    steps(620); shot('menu')            # the cinematic runs to the end, then the menu drops in
-    for _ in range(5): tap('DOWN', 4, 12)   # first press picks ROSTER, four more reach JABRONI HAWK
-    steps(30); shot('menu_hot')
-    tap('A', 4, 2); steps(2); shot('park')
-    print('combo', repr(combo()), 'count', repr(held_text()), flush=True)
+    bare = os.environ.get('JAB_BARE') == '1'          # test build: the ROM boots straight into a level
+    world = os.environ.get('JAB_WORLD') == '1'        # test build: skip the intro, then the world starts
+    quiet = os.environ.get('JAB_QUIET') == '1'        # stop at the main menu and let the plan drive it
+    if quiet:
+        steps(120); shot('boot120')
+        tap('A', 4, 30)
+        steps(640); shot('menu')
+    elif bare:
+        steps(120); shot('boot120')
+    elif world:
+        steps(120); shot('boot120')
+        tap('A', 4, 30)                  # skip the studio logo
+        steps(640); shot('world')       # the cinematics end, then WORLD_TEST opens the world
+    else:
+        steps(120); shot('boot120')
+        tap('A', 4, 30)                      # skip the studio logo
+        steps(620); shot('menu')            # the cinematic runs to the end, then the menu drops in
+        for _ in range(5): tap('DOWN', 4, 12)   # first press picks ROSTER, four more reach JABRONI HAWK
+        steps(30); shot('menu_hot')
+        tap('A', 4, 2); steps(2); shot('park')
+        print('combo', repr(combo()), 'count', repr(held_text()), flush=True)
     if len(sys.argv) > 3: plan(sys.argv[3])

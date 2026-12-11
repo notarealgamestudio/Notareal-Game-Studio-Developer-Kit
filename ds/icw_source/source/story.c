@@ -415,6 +415,7 @@ static const Cmd CH2_CAW_F[] = {
 #include "story_gen.h"
 
 int story_prog[8], story_align[8];
+int unlocks[UN_COUNT];
 
 // ---------------------------------------------------------------- scene state
 typedef struct { int id, on, pose; float x, z, yaw, tx, tz, walk; int walking; Pose cur; } Actor;
@@ -423,6 +424,7 @@ static int loc, align_meter, last_win;
 static u16 *fb;
 static const u32 *dl_back;
 static int player_id;
+static int story_path = -1;                         // which story is running: the unlock is keyed to it
 static int story_chapter, story_match_no;   // which chapter the match belongs to: the rival gets stronger with each
 
 static void build_backstage(void)
@@ -733,6 +735,7 @@ static void run_script(const Cmd *sc, int n)
             if (align_meter < 0) for (int j = 0; j < n; j++) if (sc[j].op == OP_LABEL && sc[j].a == c->a) { pc = j; break; }
             break;
         case OP_FIN:
+            if (story_path >= 0 && story_path < UN_COUNT) unlocks[story_path] = 1;   // the reward stays after a reset
             title_card(c->a, "THE END", align_meter > 0 ? "A hero's ending. Thank you for playing." : align_meter < 0 ? "A villain's ending. Thank you for playing." : "Thank you for playing.", 1);
             return;
         case OP_ENDCH:
@@ -757,6 +760,7 @@ void story_run(u16 *subfb, int player)
     static const int PATH_OF[C_COUNT] = { [C_STEVE] = 0, [C_REBECCA] = 1, [C_AUSTIN] = 2, [C_JOE] = 3, [C_SQUID] = 4, [C_MICHELLE] = 5, [C_VANE] = 6, [C_CAW] = 7, [C_MONTE] = 9 };
     int path = PATH_OF[player];
     if (player == C_CAW && caw_look.fem) path = 8;
+    story_path = path == 0 ? UN_STEVE : path == 1 ? UN_REBECCA : path == 2 ? UN_AUSTIN : path == 3 ? UN_JOE : path == 4 ? UN_SQUID : -1;
     int slot = path == 9 ? 6 : path > 7 ? 7 : path;   // save slots: Monte shares Dr. Vane's short slot, both created stories share one
     const Cmd *sc; int n;
 #ifdef STORY_START

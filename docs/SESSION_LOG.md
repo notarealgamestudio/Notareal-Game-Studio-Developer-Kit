@@ -1,3 +1,43 @@
+## 2026-12-11 - Freebuff - five ICW story endings now unlock something
+
+Owner: "if you beat the game with joe it should unlock a bigger level of jabroni hawk and have a menu ... if you beat the
+game as austin Dr.Vanes office becomes the HDL office ... if you beat the storymode as steve you unlock a new area south
+of the main roads crossing ... a farm where Steve and Rebecca live together in a brown and white trailer a small garden and
+a chicken farm ... if you beat the story mode as Rebecca, you purchase the BinMart and start your own business selling
+jewelry, the sign on binmart then changes to 'Friendship Bracelets' and if you beat the game as Squid, squid purchases
+Holo Hits and starts selling Somari comic books at the help desk."
+Files changed: `ds/icw_source/source/{icw.h,story.c,caw.c,save.c,main.c,world.c,rooms.c,interior.c,house.c}`,
+new art `ds/icw_source/data/fa_binmart_jewel.bin`, `fa_vane_hdl.bin`, `fa_cardshop_som.bin`, `fa_trailer.bin`,
+new `ds/icw_source/tools/gen_unlock_signs.py`, `ds/tools/jabronibot.py` (JAB_BARE / JAB_WORLD / JAB_QUIET, `mash`),
+`ds/artifacts/icw_wrestling/SOURCE.md`, this log, `docs/plan/tasks.json` (WP-7.78), `docs/TASKBOARD.md`, the ROM in
+`ds/artifacts/icw_wrestling`, `downloads/ROMs_2026-12-11` and the downloads READMEs, six new `shots/icw_*` pictures.
+
+How it works: `unlocks[5]` (one per story path) is set by `OP_FIN` in `story.c` and saved by `caw.c` in `SaveData`.
+The save magic moved to `ICW3`, so an old `icw_save.bin` is refused and the game starts from its defaults once.
+
+- JOE: `jabroni_hawk()` shows a level menu. THE WAREHOUSE is a new 52 x 40 m level against Joe's 34 x 28 m. The ICW ring
+  stands in the middle: a 0.6 m mat with a 1 m ramp on each side, four apron rails and four rope rails. The warehouse
+  has its own display-list pool (`whpool`) and the park keeps its own.
+- STEVE: a fourth district, THE SOUTH FARM, south of Lakewood's road crossing, behind a wooden gate that stays locked
+  until this flag. Brown and white trailer, three garden beds, a sunflower, a white hen fence with seven hens and a
+  coop you can enter. Steve and Rebecca live in the trailer; both trailer and coop are new interiors (rooms 11 and 12).
+- REBECCA: BINMART's sign becomes FRIENDSHIP BRACELETS (`fa_binmart_jewel.bin`), the phone map reads JEWELRY, and the
+  shop inside becomes a pink jewellery store with Rebecca behind the till.
+- AUSTIN: DR. VANE's sign becomes HDL OFFICE (`fa_vane_hdl.bin`) and the room title and notes change too.
+- SQUID: HOLO HITS gets the COMICS sign, the help desk sells a Somari comic for $3 with a comic rack in the shop, and
+  Dex's lines are Squid's.
+
+Checks: clean `make` gives `icw.nds` 1,941,892 B md5 `546b67d4` (the previous build was 1,907,076 B `c77f5d49`).
+Seen in headless DeSmuME: the shipped ROM still boots to the menu and JABRONI HAWK still opens Joe's park on a fresh
+save; on test builds, the level menu, the warehouse with the ring, the South Farm with its trailer, coop and hens, the
+FRIENDSHIP BRACELETS sign and shop, and the HOLO HITS COMICS and HDL signs in Lakewood. Steve's chapter 8 was played to
+THE END and `unlocks[0]=1`, `story_prog[0]=8` were read from RAM, so the ending really sets the flag. In the warehouse a
+state probe read `sy = 0.60` on the ring mat and `2.78 m` above the 20 m quarter pipe, so the ring lifts the skater and
+the vert wall works at the new size.
+
+NOT TESTED: the handheld, the endings of Joe, Rebecca, Austin and Squid played to the end (only Steve's was played),
+entering the bracelet shop by walking to its door from the street, and the trailer and coop interiors beyond the shop.
+
 ## 2026-12-11 - Freebuff - a standing rule: no boot film before the game
 
 Owner: "make a note for future roms to avoid the boot at start".

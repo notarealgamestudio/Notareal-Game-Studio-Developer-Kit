@@ -26,10 +26,28 @@ typedef struct { float x0, z0, x1, z1, h; int kind; } Rail;       // kind 0 rail
 static const Rail RAILS[NRAIL] = { { -12, -6, -2, -6, 0.7f, 0 }, { 4, 6, 14, 6, 0.7f, 0 }, { -15, 2, -15, 10, 0.9f, 0 },
                                    { -7, 7.85f, -5, 7.85f, 0.5f, 1 }, { 5, 7.85f, 7, 7.85f, 0.5f, 1 },
                                    { -PARK_X, -14, PARK_X, -14, 2.25f, 2 }, { -PARK_X, 14, PARK_X, 14, 2.25f, 2 } };
+/* The warehouse (Joe's story unlock): a real Tony Hawk style indoor level, bigger than Joe's floor, with the
+ * ICW ring standing in the middle of the floor. The ring is a low funbox you can roll up, and its apron and
+ * ropes are grind lines. */
+#define BIG_X 26.0f
+#define BIG_Z 20.0f
+#define NRB 12
+static const Rail RAILS_BIG[NRB] = {
+    { -5.5f, -4.5f, 5.5f, -4.5f, 0.62f, 1 }, { -5.5f, 4.5f, 5.5f, 4.5f, 0.62f, 1 },        // ring apron, four sides
+    { -5.5f, -4.5f, -5.5f, 4.5f, 0.62f, 1 }, { 5.5f, -4.5f, 5.5f, 4.5f, 0.62f, 1 },
+    { -4.4f, -3.4f, 4.4f, -3.4f, 1.05f, 0 }, { -4.4f, 3.4f, 4.4f, 3.4f, 1.05f, 0 },        // the ropes
+    { -4.4f, -3.4f, -4.4f, 3.4f, 1.05f, 0 }, { 4.4f, -3.4f, 4.4f, 3.4f, 1.05f, 0 },
+    { -24, -12, -14, -12, 0.8f, 0 }, { 14, -12, 24, -12, 0.8f, 0 },                        // warehouse rails
+    { -24, 8, -18, 8, 0.8f, 0 }, { 18, 8, 24, 8, 0.8f, 0 },
+};
+static int big;                                  // 0 Joe's floor park, 1 the warehouse
+static float lim_x = PARK_X, cop_z = 14.0f;      // play area half width and coping distance of the level in play
+static const Rail *rails = RAILS;
+static int n_rails = NRAIL;
 /* J-A-B-R-O-N-I. N and I used to sit 4.5 m up over the coping, which is above the highest vert air a full pump gives,
  * so the last two letters could not be collected. They now hang a little over each wall at a height a pumped air reaches. */
 static const float LET[7][3] = { { -7, 1.6f, -6 }, { 0, 2.6f, 0 }, { 9, 1.6f, 6 }, { -15, 2.0f, 6 }, { 8, 2.4f, -5 }, { 0, 3.1f, 11.2f }, { 0, 3.1f, -11.2f } };
-static const u32 *dl_park;
+static const u32 *dl_park, *dl_wh;
 #define DEG 57.2958f
 
 // world state
@@ -100,10 +118,20 @@ static void pk_draw(void)
 static float surf(float x, float z, float *gx, float *gz)          // ground height under (x, z) and its slope
 {
     float az = fabsf(z), sgn = z < 0 ? -1.0f : 1.0f; *gx = 0; *gz = 0;
-    if (az >= 12 && az < 14) { float u = (az - 12) * 0.5f; if (u > 0.985f) u = 0.985f; float r = sqrtf(1 - u * u); *gz = sgn * 1.1f * u / r; return 2.2f * (1 - r); }
-    if (az >= 14) return 2.2f;
-    if (x > 7.0f && x < 9.0f && z > -5.6f && z < -4.4f) return 1.2f;      /* land on the dumpster instead of falling into it */
-    if (fabsf(x) < 2.0f && az < 1.4f) { *gz = (z < 0 ? 1.0f : -1.0f) * 0.5f; return 0.7f * (1 - az / 1.4f); }
+    if (big) {
+        /* The ICW ring: a 0.6 m mat with a one-metre ramp on every side, so a rider can roll up it as
+         * well as ollie onto it. Its apron rails sit just above the mat. */
+        if (fabsf(x) < 6.5f && az < 5.5f) {
+            float hx = fabsf(x), hz = az, h = 0.6f;
+            if (hx > 5.5f) { float u = 6.5f - hx; if (u < h) h = u; *gx = (x < 0 ? 1.0f : -1.0f) * 0.55f; }
+            if (hz > 4.5f) { float u = 5.5f - hz; if (u < h) h = u; *gz = (z < 0 ? 1.0f : -1.0f) * 0.55f; }
+            return h;
+        }
+    }
+    if (az >= cop_z - 2 && az < cop_z) { float u = (az - (cop_z - 2)) * 0.5f; if (u > 0.985f) u = 0.985f; float r = sqrtf(1 - u * u); *gz = sgn * 1.1f * u / r; return 2.2f * (1 - r); }
+    if (az >= cop_z) return 2.2f;
+    if (!big && x > 7.0f && x < 9.0f && z > -5.6f && z < -4.4f) return 1.2f;      /* land on the dumpster instead of falling into it */
+    if (!big && fabsf(x) < 2.0f && az < 1.4f) { *gz = (z < 0 ? 1.0f : -1.0f) * 0.5f; return 0.7f * (1 - az / 1.4f); }
     return 0;
 }
 
@@ -128,9 +156,9 @@ static void board_reset(void) { for (int i = 0; i < 3; i++) bt[i] = bc[i] = 0; f
 // skater back inside, so no single move can leave them stuck in a wall for the rest of the run.
 static void park_bounds(void)
 {
-    if (sx > PARK_X) sx = PARK_X; else if (sx < -PARK_X) sx = -PARK_X;
-    if (sy > 1.9f) { if (sz > 15.6f) sz = 15.6f; else if (sz < -15.6f) sz = -15.6f; }
-    if (grind >= 0) { if (sx > PARK_X - 0.05f || sx < -PARK_X + 0.05f) { grind = -1; air = 1; air_t = 0; vy = 0.06f; spin = 0; sy += 0.02f; } }
+    if (sx > lim_x) sx = lim_x; else if (sx < -lim_x) sx = -lim_x;
+    if (sy > 1.9f) { float dz = cop_z + 1.6f; if (sz > dz) sz = dz; else if (sz < -dz) sz = -dz; }
+    if (grind >= 0) { if (sx > lim_x - 0.05f || sx < -lim_x + 0.05f) { grind = -1; air = 1; air_t = 0; vy = 0.06f; spin = 0; sy += 0.02f; } }
 }
 static void bail(void)
 {
@@ -284,6 +312,110 @@ static void build_park(void)
     }
     dl_park = rec_end();
 }
+
+/* The warehouse: a THPS-style indoor level, about twice the floor of Joe's park, with the ICW ring in the
+ * middle. Its own pool keeps it apart from the arena and the park display lists. */
+static u32 whpool[40000];
+static void build_warehouse(void)
+{
+    rec_pool(whpool);
+    rec_begin();
+    poly(31, 0);
+    BIND(0);
+    BEGIN(GL_QUADS);
+    /* floor: worn concrete slabs */
+    for (int j = -7; j < 7; j++) for (int i = -9; i < 9; i++) {
+        float x0 = i * 3.0f, z0 = j * 3.0f;
+        int h0 = (i * 7 + j * 13) & 7, h1 = (i * 11 + j * 5) & 7;
+        C(138 + h0 * 2, 136 + h0 * 2, 134 + h0 * 2); V(x0, 0, z0);
+        C(130 + h1 * 2, 128 + h1 * 2, 126 + h1 * 2); V(x0 + 3.0f, 0, z0);
+        C(134 + h1, 132 + h1, 130 + h1); V(x0 + 3.0f, 0, z0 + 3.0f);
+        C(126 + h0, 124 + h0, 122 + h0); V(x0, 0, z0 + 3.0f);
+    }
+    /* painted lane round the ring, so the middle of the floor reads as the arena */
+    C(58, 66, 96); V(-9, 0.01f, -8); V(9, 0.01f, -8); V(9, 0.01f, -6.6f); V(-9, 0.01f, -6.6f);
+    C(58, 66, 96); V(-9, 0.01f, 6.6f); V(9, 0.01f, 6.6f); V(9, 0.01f, 8); V(-9, 0.01f, 8);
+    C(58, 66, 96); V(-9, 0.01f, -8); V(-7.6f, 0.01f, -8); V(-7.6f, 0.01f, 8); V(-9, 0.01f, 8);
+    C(58, 66, 96); V(7.6f, 0.01f, -8); V(9, 0.01f, -8); V(9, 0.01f, 8); V(7.6f, 0.01f, 8);
+    /* the two quarter pipes, north and south, with a deck behind each */
+    for (int s = -1; s <= 1; s += 2) {
+        const int N = 7;
+        for (int k = 0; k < N; k++) {
+            float t0 = k / (float)N, t1 = (k + 1) / (float)N;
+            float y0 = 2.2f * (1 - cosf(t0 * 1.5708f)), y1 = 2.2f * (1 - cosf(t1 * 1.5708f));
+            float z0 = s * ((BIG_Z - 2) + 2 * sinf(t0 * 1.5708f)), z1 = s * ((BIG_Z - 2) + 2 * sinf(t1 * 1.5708f));
+            int c0 = 104 + k * 12, c1 = 118 + k * 12;
+            C(c0, c0 - 18, c0 - 48); V(-28, y0, z0); V(28, y0, z0); C(c1, c1 - 18, c1 - 48); V(28, y1, z1); V(-28, y1, z1);
+        }
+        C(96, 82, 58); V(-28, 2.2f, s * BIG_Z); V(28, 2.2f, s * BIG_Z); V(28, 2.2f, s * (BIG_Z + 2)); V(-28, 2.2f, s * (BIG_Z + 2));
+        C(70, 62, 46); V(-28, 0, s * (BIG_Z + 2)); V(28, 0, s * (BIG_Z + 2)); V(28, 2.2f, s * (BIG_Z + 2)); V(-28, 2.2f, s * (BIG_Z + 2));
+    }
+    END();
+    /* coping pipes and a safety rail along each deck */
+    for (int s = -1; s <= 1; s += 2) {
+        box(-28, 2.16f, s * BIG_Z - 0.07f, 28, 2.3f, s * BIG_Z + 0.07f, 200, 204, 214);
+        box(-28, 3.1f, s * (BIG_Z + 1.8f) - 0.05f, 28, 3.2f, s * (BIG_Z + 1.8f) + 0.05f, 226, 186, 46);
+        for (int i = 0; i < 15; i++) box(-27 + i * 3.9f, 2.2f, s * (BIG_Z + 1.8f) - 0.05f, -26.8f + i * 3.9f, 3.2f, s * (BIG_Z + 1.8f) + 0.05f, 58, 58, 68);
+    }
+    /* ---- the ICW ring, standing in the middle of the warehouse floor ---- */
+    /* the apron ramps: a 1 m wedge on each side, the same band surf() turns into a slope */
+    BEGIN(GL_QUADS);
+    C(64, 74, 116);
+    V(6.5f, 0, -4.5f); V(6.5f, 0, 4.5f); V(5.5f, 0.6f, 4.5f); V(5.5f, 0.6f, -4.5f);
+    V(-6.5f, 0, 4.5f); V(-6.5f, 0, -4.5f); V(-5.5f, 0.6f, -4.5f); V(-5.5f, 0.6f, 4.5f);
+    V(-5.5f, 0, 5.5f); V(5.5f, 0, 5.5f); V(5.5f, 0.6f, 4.5f); V(-5.5f, 0.6f, 4.5f);
+    V(5.5f, 0, -5.5f); V(-5.5f, 0, -5.5f); V(-5.5f, 0.6f, -4.5f); V(5.5f, 0.6f, -4.5f);
+    END();
+    box(-6.5f, -0.02f, -5.5f, 6.5f, 0.30f, 5.5f, 28, 36, 72);                      // skirt under the ramps
+    box(-5.5f, -0.02f, -4.5f, 5.5f, 0.6f, 4.5f, 34, 44, 86);                        // apron
+    box(-6.6f, 0.55f, -5.6f, 6.6f, 0.66f, 5.6f, 68, 82, 140);                        // padded edge
+    box(-4.5f, 0.6f, -3.5f, 4.5f, 0.64f, 3.5f, 26, 32, 62);                          // the mat
+    box(-4.5f, 0.64f, -0.12f, 4.5f, 0.65f, 0.12f, 196, 46, 56);                      // centre stripe
+    box(-4.0f, 0.66f, -3.0f, 4.0f, 0.67f, -2.6f, 236, 236, 230);                     // white mat border
+    box(-4.0f, 0.66f, 2.6f, 4.0f, 0.67f, 3.0f, 236, 236, 230);
+    box(-4.0f, 0.66f, -3.0f, -3.6f, 0.67f, 3.0f, 236, 236, 230);
+    box(3.6f, 0.66f, -3.0f, 4.0f, 0.67f, 3.0f, 236, 236, 230);
+    for (int i = 0; i < 4; i++) {                                                    // corner posts and turnbuckles
+        float x = i & 1 ? 5.0f : -5.0f, z = i & 2 ? 4.0f : -4.0f;
+        box(x - 0.09f, 0.6f, z - 0.09f, x + 0.09f, 2.0f, z + 0.09f, 176, 180, 192);
+        box(x - 0.16f, 1.15f, z - 0.16f, x + 0.16f, 1.45f, z + 0.16f, i & 1 ? 190 : 40, i & 1 ? 60 : 80, i & 1 ? 60 : 180);
+    }
+    for (int s = -1; s <= 1; s += 2) {                                               // ropes: two per side
+        box(-4.4f, 1.0f, s * 3.4f - 0.04f, 4.4f, 1.1f, s * 3.4f + 0.04f, 212, 56, 62);
+        box(-4.4f, 1.38f, s * 3.4f - 0.04f, 4.4f, 1.48f, s * 3.4f + 0.04f, 232, 232, 228);
+        box(s * 4.4f - 0.04f, 1.0f, -3.4f, s * 4.4f + 0.04f, 1.1f, 3.4f, 212, 56, 62);
+        box(s * 4.4f - 0.04f, 1.38f, -3.4f, s * 4.4f + 0.04f, 1.48f, 3.4f, 232, 232, 228);
+    }
+    for (int i = 0; i < 3; i++) box(-3.0f + i * 2.4f, 0.18f, 5.5f, -1.6f + i * 2.4f, 0.5f, 5.62f, 240, 224, 190);      // the skirt, facing the floor
+    box(-12, 1.9f, -23.2f, 12, 4.6f, -23.0f, 24, 26, 34);                                                            // ICW banner on the far wall
+    box(-11, 2.4f, -22.95f, 11, 4.1f, -22.9f, 200, 60, 60);
+    box(-9, 2.9f, -22.9f, 9, 3.6f, -22.88f, 240, 238, 230);
+    /* warehouse dressing: roller doors, columns, crate stacks, a big fan */
+    for (int i = -2; i <= 2; i++) box(i * 12 - 5, 0, 22.6f, i * 12 + 5, 6.2f, 23.0f, 120, 122, 130);
+    for (int i = -2; i <= 2; i++) box(i * 12 - 5, 6.2f, 22.55f, i * 12 + 5, 6.6f, 23.0f, 70, 72, 82);
+    for (int i = 0; i < 6; i++) { float x = -27 + i * 10.8f; box(x, 0, -23, x + 0.6f, 10, -22.4f, 86, 88, 96); box(x, 0, 22.4f, x + 0.6f, 10, 23, 86, 88, 96); }
+    for (int i = 0; i < 5; i++) { float z = -18 + i * 9.0f; box(-29, 0, z, -28.4f, 10, z + 0.6f, 82, 84, 92); box(28.4f, 0, z, 29, 10, z + 0.6f, 82, 84, 92); }
+    for (int c = 0; c < 3; c++) { float x = -25 + c * 22.0f, z = -17 + (c & 1) * 30.0f; box(x, 0, z, x + 1.4f, 1.0f, z + 1.4f, 150, 112, 70); box(x + 0.1f, 1.0f, z + 0.1f, x + 1.3f, 1.9f, z + 1.3f, 160, 120, 76); }
+    box(-29, 6.6f, -23, 29, 6.9f, -22.6f, 40, 60, 70);                                                               // window strip
+    box(-29, 9.6f, -23, 29, 10.0f, 23, 46, 48, 56);                                                                  // ceiling edge
+    for (int i = 0; i < 4; i++) box(-20 + i * 13, 9.4f, -6, -12 + i * 13, 9.6f, 6, 250, 244, 210);                   // strip lights
+    /* the merch table by the south wall, and the rail visuals */
+    box(-3, 0, 18.4f, 3, 0.9f, 19.6f, 130, 96, 60); box(-2.6f, 0.9f, 18.6f, 2.6f, 1.05f, 19.4f, 210, 200, 180);
+    for (int i = 0; i < 3; i++) box(-2.4f + i * 1.7f, 1.05f, 18.7f, -1.7f + i * 1.7f, 1.45f, 19.3f, 40 + i * 60, 70, 160 - i * 40);
+    for (int i = 0; i < NRB; i++) {
+        const Rail *r = &RAILS_BIG[i];
+        float t = 0.05f;
+        if (r->z0 == r->z1) {
+            box(r->x0, r->h - t, r->z0 - t, r->x1, r->h + t, r->z0 + t, 214, 218, 232);
+            for (float x = r->x0; x <= r->x1 + 0.01f; x += (r->x1 - r->x0) / 3) box(x - 0.04f, 0, r->z0 - 0.04f, x + 0.04f, r->h, r->z0 + 0.04f, 70, 74, 84);
+        } else {
+            box(r->x0 - t, r->h - t, r->z0, r->x0 + t, r->h + t, r->z1, 214, 218, 232);
+            for (float z = r->z0; z <= r->z1 + 0.01f; z += (r->z1 - r->z0) / 3) box(r->x0 - 0.04f, 0, z - 0.04f, r->x0 + 0.04f, r->h, z + 0.04f, 70, 74, 84);
+        }
+    }
+    dl_wh = rec_end();
+    rec_pool(NULL);
+}
 static void skate_hud(void)
 {
     u16 *real = fb; fb = ui_back;
@@ -307,7 +439,8 @@ static void skate_hud(void)
     static const char *L = "JABRONI";
     for (int i = 0; i < 7; i++) { char s[2] = { L[i], 0 }; draw_text(fb, font_big_bin, 10 + i * 18, 124, s, (letters >> i) & 1 ? RGB15(31, 27, 6) : RGB15(8, 8, 12)); }
     draw_text(fb, font_ui_bin, 146, 128, score >= 60000 ? "SICK SCORE!" : score >= 30000 ? "PRO SCORE" : score >= 10000 ? "HIGH SCORE" : "GOAL: 10,000", RGB15(24, 28, 31));
-    draw_text(fb, font_ui_bin, 8, 142, did_dumpster ? "GOAL DONE: KICKFLIP THE DUMPSTER" : "GOAL: KICKFLIP OVER THE DUMPSTER", did_dumpster ? RGB15(10, 31, 12) : RGB15(22, 22, 28));
+    if (big) draw_text(fb, font_ui_bin, 8, 142, "GOAL: GRIND THE RING ROPES", RGB15(31, 26, 8));
+    else draw_text(fb, font_ui_bin, 8, 142, did_dumpster ? "GOAL DONE: KICKFLIP THE DUMPSTER" : "GOAL: KICKFLIP OVER THE DUMPSTER", did_dumpster ? RGB15(10, 31, 12) : RGB15(22, 22, 28));
     sprintf(b, "SMOKES/ENERGY %d/%d", pk_count, pk_n); draw_text(fb, font_ui_bin, 170, 106, b, RGB15(24, 28, 31));
     fill_rect(fb, 0, 156, 256, 192, RGB15(2, 2, 4)); fill_rect(fb, 0, 156, 256, 157, RGB15(8, 28, 12));
     draw_text(fb, font_ui_bin, 4, 159, "B OLLIE (HOLD)  Y+DIR FLIP  A+DIR GRAB", RGB15(20, 21, 27));
@@ -369,13 +502,13 @@ static void solve_legs(Pose *p, float h, float ph, float hipB, float hipF, float
 
 static void skate_draw(void)
 {
-    glClearColor(12, 18, 30, 31);
+    if (big) glClearColor(26, 24, 24, 31); else glClearColor(12, 18, 30, 31);
     float d = yaw - camyaw; while (d > 180) d -= 360; while (d < -180) d += 360;
     if (!air) camyaw += d * 0.06f;
     float fx = sinf(camyaw / DEG), fz = cosf(camyaw / DEG);
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     gluLookAt((sx - fx * 5.5f) * SC, (sy * 0.6f + 3.2f) * SC, (sz - fz * 5.5f) * SC, sx * SC, (sy * 0.7f + 1.0f) * SC, sz * SC, 0, 1, 0);
-    glCallList(dl_park);
+    glCallList(big && dl_wh ? dl_wh : dl_park);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(4)); glBindTexture(0, 0);
     for (int i = 0; i < 7; i++) if (!((letters >> i) & 1)) {
         float b = sinf(frame * 0.1f + i) * 0.15f;
@@ -514,8 +647,8 @@ static const int LIP_CYCLE[6] = { 10, 11, 12, 13, 16, 17 };
 static int try_grind(u32 kh, int dirx)                    // snap to the nearest rail / ledge / coping line
 {
     int lip = vert;                                       /* a coping taken out of a vert air is a lip stall; from the ramp or the deck it is a grind that travels */
-    for (int i = 0; i < NRAIL; i++) {
-        const Rail *r = &RAILS[i];
+    for (int i = 0; i < n_rails; i++) {
+        const Rail *r = &rails[i];
         float rx = r->x1 - r->x0, rz = r->z1 - r->z0, len = sqrtf(rx * rx + rz * rz);
         float t = ((sx - r->x0) * rx + (sz - r->z0) * rz) / (len * len);
         if (t < 0 || t > 1) continue;
@@ -554,8 +687,8 @@ static int try_grind(u32 kh, int dirx)                    // snap to the nearest
 static int cope_catch(u32 kh)
 {
     int wantx = (kh & KEY_X) != 0;
-    for (int i = 0; i < NRAIL; i++) {
-        const Rail *r = &RAILS[i];
+    for (int i = 0; i < n_rails; i++) {
+        const Rail *r = &rails[i];
         if (r->kind != 2) continue;
         float rx = r->x1 - r->x0, rz = r->z1 - r->z0, len = sqrtf(rx * rx + rz * rz);
         float t = ((sx - r->x0) * rx + (sz - r->z0) * rz) / (len * len);
@@ -605,14 +738,17 @@ static void land(void)
 
 static void skate_run(const Look *who)
 {
+    lim_x = big ? BIG_X : PARK_X; cop_z = big ? BIG_Z : 14.0f;      /* the level in play sets the wall and coping */
+    rails = big ? RAILS_BIG : RAILS; n_rails = big ? NRB : NRAIL;
     if (!dl_park) build_park();
+    if (big && !dl_wh) build_warehouse();
     skater = who;
-    sx = 3.5f; sz = 3; sy = 0; vy = 0; yaw = 180; yawvis = 180; camyaw = 180; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
+    sx = big ? 0 : 3.5f; sz = big ? 12 : 3; sy = 0; vy = 0; yaw = 180; yawvis = 180; camyaw = 180; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
     vz_air = 0; vturn_done = 0;
     score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = 120 * 60; special_on = 0;
     pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0; ln_air = 0; bank_t = 0; pk_place();
     int prev_bgm = bgm_now(); bgm_start(5);                  /* punk rock for the run */
-    say("2 MINUTE RUN. GO!");
+    say(big ? "THE WAREHOUSE!" : "2 MINUTE RUN. GO!");
     while (timer > 0) {
         frame++; timer--;
         input_scan();
@@ -660,7 +796,7 @@ static void skate_run(const Look *who)
                 if (fabsf(gbal) > 1.3f) bail();
                 else if ((kd & KEY_A) && !hp_done) { hp_done = 1; add_trick("HANDPLANT", 300); }
                 else if ((ku & KEY_B) || (kd & KEY_X) || stall_t >= 40) { grind = -1; air = 1; air_t = 0; vert = 1; vturn_done = 1; vy = 0.03f; spin = 0; spd = 0.09f;
-                    float sg = sz < 0 ? -1.0f : 1.0f; yaw = sg > 0 ? 180.0f : 0.0f; yawvis = yaw; sz = sg * 13.9f; vz_air = -sg * 0.02f; add_trick("DROP IN", 120); still_t = 20; }
+                    float sg = sz < 0 ? -1.0f : 1.0f; yaw = sg > 0 ? 180.0f : 0.0f; yawvis = yaw; sz = sg * (cop_z - 0.1f); vz_air = -sg * 0.02f; add_trick("DROP IN", 120); still_t = 20; }
             }
             else if (fabsf(gbal) > 1.8f) bail();
             else if ((kd & KEY_Y)) {                                   /* flip out of the grind: keep rolling the way the rail runs */
@@ -672,7 +808,7 @@ static void skate_run(const Look *who)
                 grind = -1; air = 1; air_t = 0; vy = pop ? 0.2f : 0.08f; spin = 0; vert = 0; yawvis = yaw; ln_air = 1;
                 if (pop) { add_trick("GRIND OLLIE OUT", 40); }
                 if (r->kind == 2) {                                     /* off the coping: back into the ramp, not out over the deck */
-                    float sg = sz < 0 ? -1.0f : 1.0f; vert = 1; vturn_done = 1; sz = sg * 13.9f; vy = pop ? 0.09f : 0.02f;
+                    float sg = sz < 0 ? -1.0f : 1.0f; vert = 1; vturn_done = 1; sz = sg * (cop_z - 0.1f); vy = pop ? 0.09f : 0.02f;
                     yaw = sg > 0 ? 180.0f : 0.0f; yawvis = yaw; spd = spd < 0.07f ? 0.07f : spd; vz_air = -sg * 0.02f; still_t = 20;
                 }
             }
@@ -682,7 +818,7 @@ static void skate_run(const Look *who)
                 float gx, gz; float gy = surf(sx, sz, &gx, &gz);
                 sy = gy;
                 if (!manual) yaw -= dirx * 3.2f; yawvis += (yaw - yawvis) * 0.5f;
-                int onramp = fabsf(sz) >= 12;
+                int onramp = fabsf(sz) >= cop_z - 2;
                 /* manual: tap UP then DOWN (nose manual: DOWN then UP); a second UP tap arms the boneless */
                 { int tap = (kd & KEY_UP) ? 1 : (kd & KEY_DOWN) ? -1 : 0; if (man_tap_t) man_tap_t--; if (up2_t) up2_t--;
                   if (tap) {
@@ -724,7 +860,7 @@ static void skate_run(const Look *who)
                     }
                     if (spd < 0) spd = 0;
                     crouch = sliding || ((kh & KEY_B) != 0 && !manual);
-                    if (onramp && fabsf(sz) < 14.0f) {                /* the transition: the slope sheds speed on the way up and gives it back on the way down */
+                    if (onramp && fabsf(sz) < cop_z) {                /* the transition: the slope sheds speed on the way up and gives it back on the way down */
                         float up = cosf(yaw / DEG) * (sz < 0 ? -1.0f : 1.0f);           /* +1 rolling up a wall */
                         spd += up > 0 ? -0.0024f : 0.0044f;
                         if (up > 0 && crouch) spd += 0.0130f;         /* pump: hold A on the way up, let it out at the lip for height */
@@ -754,7 +890,7 @@ static void skate_run(const Look *who)
                         else { bt[2] = 360; add_trick("KICKFLIP", 100); }
                     }
                     if ((kd & KEY_X) && try_grind(kh, dirx)) {}
-                    if (fabsf(sx) < 2.0f && fabsf(sz) < 1.4f && spd > 0.08f && gz * (sz < 0 ? -1.0f : 1.0f) < 0 && fabsf(sz) < 0.5f) {  // kicker lip: launch
+                    if (!big && fabsf(sx) < 2.0f && fabsf(sz) < 1.4f && spd > 0.08f && gz * (sz < 0 ? -1.0f : 1.0f) < 0 && fabsf(sz) < 0.5f) {  // kicker lip: launch
                         air = 1; air_t = 0; vy = 0.15f + spd * 0.40f; if (vy > 0.26f) vy = 0.26f; spin = 0; yawvis = yaw; board_reset();
                     }
                 }
@@ -811,28 +947,28 @@ static void skate_run(const Look *who)
                 float nx = sx + fx * spd, nz = sz + fz * spd;
                 if (air && vert) {
                     nx = sx + fx * spd * 0.22f; nz = sz + vz_air;
-                    if (vy < 0 && fabsf(nz) < 13.2f) { nz = sz < 0 ? -13.2f : 13.2f; vz_air = 0; }   /* the ramp catches the board: a vert air comes down the wall, never onto the flat */
+                    if (vy < 0 && fabsf(nz) < cop_z - 0.8f) { nz = sz < 0 ? -(cop_z - 0.8f) : cop_z - 0.8f; vz_air = 0; }   /* the ramp catches the board: a vert air comes down the wall, never onto the flat */
                 }
-                over_dump = air && sy > 1.0f && nx > 6.8f && nx < 9.2f && nz > -5.8f && nz < -4.2f;
+                over_dump = !big && air && sy > 1.0f && nx > 6.8f && nx < 9.2f && nz > -5.8f && nz < -4.2f;
 #define IN_DUMP(x, z, m) ((x) > 6.75f - (m) && (x) < 9.25f + (m) && (z) > -5.85f - (m) && (z) < -4.15f + (m))
-                if (!over_dump && IN_DUMP(nx, nz, 0.25f) && sy < 1.1f) {                       /* a solid block: slide along it and get pushed clear, never stop dead against it */
+                if (!big && !over_dump && IN_DUMP(nx, nz, 0.25f) && sy < 1.1f) {                       /* a solid block: slide along it and get pushed clear, never stop dead against it */
                     if (!IN_DUMP(nx, sz, 0.25f)) { nz = sz; spd *= 0.9f; }
                     else if (!IN_DUMP(sx, nz, 0.25f)) { nx = sx; spd *= 0.9f; }
                     else { nx = sx; nz = sz; if (!air && spd > 0.16f) bail(); else spd *= 0.4f; yaw += (dirx < 0 ? -7 : 7); yawvis = yaw; }
                     if (fabsf(nx - sx) + fabsf(nz - sz) < 0.5f * spd) { yaw += (dirx < 0 ? -6 : 6); yawvis = yaw; spd *= 0.85f; }
                     for (int k = 0; k < 24 && IN_DUMP(nx, nz, 0.25f); k++) { float ex = nx - 8.0f, ez = nz + 5.0f, l = sqrtf(ex * ex + ez * ez); if (l < 0.01f) { ex = 1; ez = 0; l = 1; } nx += ex / l * 0.12f; nz += ez / l * 0.12f; }
                 }
-                if (nx < -PARK_X || nx > PARK_X) {                       // the mural wall: slide along it, never stop dead on it
-                    nx = nx < 0 ? -PARK_X : PARK_X;
+                if (nx < -lim_x || nx > lim_x) {                         // the level wall: slide along it, never stop dead on it
+                    nx = nx < 0 ? -lim_x : lim_x;
                     if (!air) { yaw = -yaw; spin = -spin; spd *= 0.6f; yawvis = yaw; }
                 }
-                if (fabsf(nz) >= 14.0f) {                                           // the coping: ride the lip, ollie over it, or drop in off the deck
+                if (fabsf(nz) >= cop_z) {                                           // the coping: ride the lip, ollie over it, or drop in off the deck
                     int sg = nz > 0 ? 1 : -1;
                     /* under the lip the plywood stops a flat ollie; a vert air comes off this wall and must not be cut down
                      * here (it used to lose half its rise on the first air frame, which is the other half of the bounce) */
                     if (air) { if (!vert && fabsf(nz) > fabsf(sz) && sy <= 2.28f) { nz = sz; if (vy > 0) vy *= 0.5f; } }
                     else if (sy > 2.15f && spd > 0.05f) {                        /* on the deck, rolling in: drop down the transition, no launch */
-                        air = 1; air_t = 0; vert = 0; vy = 0; spin = 0; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; nz = sg * 13.95f; board_reset();
+                        air = 1; air_t = 0; vert = 0; vy = 0; spin = 0; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; nz = sg * (cop_z - 0.05f); board_reset();
                     }
                                             else if (spd > 0.05f) {                                     /* up the transition and off the lip: a vert air that comes back down the same wall */
                         /* The board's own speed becomes the rise. The old launch multiplied the run-up by 1.3 and capped it
@@ -842,13 +978,13 @@ static void skate_run(const Look *who)
                         air = 1; air_t = 0; vert = 1; vturn_done = 0;
                         vy = 0.050f + spd * 0.50f; if (vy > 0.19f) vy = 0.19f;
                         spin = 0; yawvis = yaw;
-                        vz_air = sg * 0.0015f; nz = sg * 13.9f;   /* the wall is vertical at the lip: the board goes almost straight up */ spd *= 0.95f; board_reset(); if (kh & KEY_X) cope_catch(kh);
+                        vz_air = sg * 0.0015f; nz = sg * (cop_z - 0.1f);   /* the wall is vertical at the lip: the board goes almost straight up */ spd *= 0.95f; board_reset(); if (kh & KEY_X) cope_catch(kh);
                     }
-                    else { nz = sg * 13.9f; spd = 0; }                          /* no run-up: roll over the lip onto the deck */
+                    else { nz = sg * (cop_z - 0.1f); spd = 0; }                /* no run-up: roll over the lip onto the deck */
                 }
                 sx = nx; sz = nz;
                 if (vert && !air) vert = 0;
-                if (air && vert && sy > 0 && fabsf(sz) < 12) vert = 0;
+                if (air && vert && sy > 0 && fabsf(sz) < cop_z - 2) vert = 0;
             }
         }
         park_bounds();                                                     /* every state: never end a frame in the mural wall */
@@ -937,7 +1073,7 @@ void house_run(u16 *subfb, int player)
         int near_joe = joe_home && (px - 0.6f) * (px - 0.6f) + (pz - 0.6f) * (pz - 0.6f) < 1.6f && !near_con;
         if (kd & KEY_A) {
             if (talk) talk = (talk + 1) % 4;
-            else if (near_con) { skate_run(joe_home ? me : joe); glClearColor(3, 3, 5, 31); }
+            else if (near_con) { jabroni_hawk(fb, joe_home ? player : C_JOE); glClearColor(3, 3, 5, 31); }
             else if (near_joe) talk = 1;
             redraw = 1;
         }
@@ -990,14 +1126,68 @@ void house_run(u16 *subfb, int player)
 }
 
 #ifdef SKATE_TEST
-void skate_test(u16 *subfb) { fb = subfb; skate_run(cast_look(C_JOE)); }
+void skate_test(u16 *subfb)
+{
+    fb = subfb;
+#ifdef SKATE_TEST_BIG
+    big = 1;
+#else
+    big = 0;
+#endif
+    skate_run(cast_look(C_JOE));
+}
 #endif
 
-/* The menu's JABRONI HAWK entry: straight into the skater on Joe's floor, with no room walk in between. */
+/* The menu's JABRONI HAWK entry: straight into the skater on Joe's floor, with no room walk in between.
+ * Finishing Joe's story opens a second, bigger level, and the level menu with it. */
 void jabroni_hawk(u16 *subfb, int player)
 {
     fb = subfb;
-    if (!dl_park) build_park();
+    if (!unlocks[UN_JOE]) {
+        big = 0;
+        skate_run(cast_look(player));
+        glClearColor(4, 4, 8, 31);
+        return;
+    }
+    static const char *NAME[2] = { "JOE'S FLOOR", "THE WAREHOUSE" };
+    static const char *DESC[2] = { "THE ORIGINAL PARK. RAILS, LEDGES, TWO QUARTER PIPES.",
+                                   "BIGGER THAN THE FLOOR. THE ICW RING IS IN THE MIDDLE." };
+    int sel = 0, dirty = 1, go = -1;
+    while (go < 0) {
+        if (dirty) {
+            dirty = 0;
+            u16 *s = ui_back;
+            for (int y = 0; y < 192; y++) fill_rect(s, 0, y, 256, y + 1, RGB15(3 + y / 40, 3 + y / 60, 6 + y / 26));
+            fill_rect(s, 0, 0, 256, 28, RGB15(16, 6, 30)); fill_rect(s, 0, 28, 256, 30, RGB15(8, 28, 12));
+            draw_text_c(s, font_big_bin, 128, 4, "JABRONI HAWK", RGB15(31, 31, 31));
+            draw_text_c(s, font_ui_bin, 128, 18, "GO SKATER PRO  -  SELECT A LEVEL", RGB15(20, 26, 22));
+            for (int i = 0; i < 2; i++) {
+                int y0 = 44 + i * 58;
+                u16 bg = i == sel ? RGB15(28, 20, 4) : RGB15(9, 9, 16), ed = i == sel ? RGB15(31, 27, 10) : RGB15(18, 19, 28);
+                fill_rect(s, 6, y0, 250, y0 + 50, ed); fill_rect(s, 7, y0 + 1, 249, y0 + 49, bg);
+                draw_text(s, font_big_bin, 16, y0 + 6, NAME[i], RGB15(31, 31, 31));
+                draw_text_fit(s, font_ui_bin, 128, y0 + 26, DESC[i], RGB15(22, 26, 24), 236);
+            }
+            draw_text_c(s, font_ui_bin, 128, 168, "UP/DOWN + A  OR TAP", RGB15(20, 21, 27));
+            draw_text_c(s, font_ui_bin, 128, 180, "UNLOCKED BY FINISHING JOE'S STORY", RGB15(14, 30, 16));
+            ui_flip(subfb);
+        }
+        frame++;
+        input_scan();
+        u32 kd = keys_down();
+        if (kd & KEY_B) { glClearColor(4, 4, 8, 31); return; }
+        if (kd & KEY_UP) { sel = 0; dirty = 1; }
+        if (kd & KEY_DOWN) { sel = 1; dirty = 1; }
+        if (kd & KEY_A) go = sel;
+        if (kd & KEY_TOUCH) {
+            touchPosition tp; touch_get(&tp);
+            for (int i = 0; i < 2; i++) if (tp.py >= 44 + i * 58 && tp.py < 94 + i * 58 && tp.px >= 6 && tp.px < 250) {
+                if (sel == i) go = i; else { sel = i; dirty = 1; }
+            }
+        }
+        swiWaitForVBlank();
+    }
+    big = go;
     skate_run(cast_look(player));
     glClearColor(4, 4, 8, 31);
 }

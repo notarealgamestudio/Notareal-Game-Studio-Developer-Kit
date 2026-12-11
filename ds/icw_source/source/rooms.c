@@ -152,7 +152,49 @@ static const Use U_FH[] = { { 2.1f, 2.4f, U_LOOK, 0, "THE OLD CONSOLE", "Super M
     { -2.2f, -2.0f, U_LOOK, 0, "KITCHEN", "A feed bill on the fridge, held up by a magnet shaped like a guinea pig. PAID is written across it in marker." } };
 static const RNpc N_FH[] = { { C_REBECCA, -0.2f, 1.6f, "REBECCA", { "Hey. Coffee's on. It's always on.", "I work Goodwill mornings, the farm evenings, and the ring on weekends. I sleep in the truck.", "Steve says I'm the common woman. I told him there's nothing common about a woman who can castrate a hog." } } };
 
-static const Room ROOMS[11] = {
+// ---- Steve and Rebecca's trailer (the South Farm): brown wood, white trim, the garden out the window
+static const Prop P_TR[] = {
+    { -3.8f, -3.0f, -1.2f, -2.4f, 0, 0.7f, 200, 176, 140 }, { -3.6f, -2.9f, -2.8f, -2.5f, 0.7f, 0.8f, 244, 244, 236 },
+    { -1.0f, 0.4f, 1.0f, 1.0f, 0, 0.45f, 120, 78, 58 }, { -0.9f, 0.45f, 0.9f, 1.5f, 0.45f, 1.1f, 150, 60, 56 },
+    { 2.2f, -2.8f, 3.6f, -1.1f, 0, 0.55f, 170, 158, 176 }, { 2.2f, -2.9f, 3.6f, -2.6f, 0.55f, 0.78f, 244, 240, 240 },
+    { -3.6f, 1.4f, -2.2f, 2.4f, 0, 0.75f, 130, 96, 64 }, { -3.2f, 1.6f, -2.6f, 2.2f, 0.75f, 0.78f, 190, 160, 120 },
+    { 2.2f, 1.2f, 3.6f, 2.4f, 0, 1.8f, 176, 172, 164 }, { 2.3f, 1.3f, 3.5f, 1.36f, 0.4f, 1.6f, 206, 228, 238 },
+};
+static const Use U_TR[] = { { -2.6f, 1.9f, U_LOOK, 0, "THE KITCHEN WINDOW", "The garden is right outside. Tomatoes, peppers, and one sunflower with an attitude." },
+    { 1.9f, 1.8f, U_LOOK, 0, "THE PHOTO", "Steve and Rebecca at the county fair, 1994. Both holding corn. Neither smiling." } };
+static const RNpc N_TR[] = { { C_STEVE, -1.2f, 2.0f, "STEVE", { "Welcome home. Well. Our home. Mind the step, it's the only one we have.", "Rebecca runs the garden and the hens. I run the corn and the coffee.", "Don't tell the arena we're happy. They'll book us against each other." } },
+    { C_REBECCA, 1.6f, 0.4f, "REBECCA", { "Coffee's on. Sit down. You're not a guest, you're family.", "That bracelet shop in the plaza pays for the feed now. Funny how it worked out.", "The hens are out back. They run the yard. We just live here." } } };
+
+// ---- the chicken coop
+static const Prop P_CK[] = {
+    { -4.0f, -3.0f, -2.2f, -1.8f, 0, 0.9f, 150, 108, 70 }, { -3.8f, -2.8f, -2.4f, -2.0f, 0.9f, 1.0f, 220, 196, 120 },
+    { -1.8f, -3.0f, 0.0f, -1.8f, 0, 0.9f, 150, 108, 70 }, { 0.4f, -3.0f, 2.2f, -1.8f, 0, 0.9f, 150, 108, 70 }, { 2.6f, -3.0f, 4.4f, -1.8f, 0, 0.9f, 150, 108, 70 },
+    { -4.0f, 0.8f, -2.4f, 0.2f, 0, 0.5f, 120, 96, 60 }, { 0.4f, 0.8f, 2.8f, 0.5f, 0, 0.5f, 120, 96, 60 },
+    { 2.0f, 0.8f, 3.6f, 0.6f, 0, 1.0f, 60, 80, 140 }, { 2.4f, 1.6f, 3.2f, 2.4f, 0, 0.6f, 200, 190, 160 },
+};
+static const Use U_CK[] = { { -3.1f, -2.0f, U_LOOK, 0, "THE NEST BOXES", "Four warm eggs, still a little muddy. Best eggs in the county." },
+    { 3.0f, 0.4f, U_LOOK, 0, "THE FEED BIN", "A sack of layer pellets. Somebody drew a little hen on it in marker." } };
+static const RNpc N_CK[] = { { 104, 0.4f, 1.6f, "FARMHAND", { "Close the gate behind you. Hens don't understand doors.", "The rooster is in a mood. He is always in a mood.", "" } } };
+
+// ---- BinMart after Rebecca's story: Friendship Bracelets
+static const Prop P_JM[] = {
+    { -5.2f, -3.2f, -2.8f, -1.2f, 0, 0.9f, 224, 170, 196 }, { -1.2f, -3.2f, 1.2f, -1.2f, 0, 0.9f, 224, 170, 196 }, { 2.8f, -3.2f, 5.2f, -1.2f, 0, 0.9f, 224, 170, 196 },
+    { -5.0f, -3.1f, -3.0f, -1.4f, 0.9f, 1.0f, 250, 240, 220 }, { -1.0f, -3.1f, 1.0f, -1.4f, 0.9f, 1.0f, 250, 234, 226 }, { 3.0f, -3.1f, 5.0f, -1.4f, 0.9f, 1.0f, 244, 240, 250 },
+    { -4.6f, -2.8f, -4.2f, -2.2f, 1.0f, 1.12f, 220, 40, 80 }, { -3.6f, -2.9f, -3.2f, -2.1f, 1.0f, 1.1f, 40, 110, 200 }, { 0.0f, -2.9f, 0.5f, -2.1f, 1.0f, 1.15f, 240, 200, 40 },
+    { 3.6f, -2.8f, 4.0f, -2.2f, 1.0f, 1.1f, 60, 160, 90 }, { 4.4f, -2.9f, 4.8f, -2.1f, 1.0f, 1.12f, 150, 80, 200 },
+    { -1.6f, 2.2f, 2.4f, 3.0f, 0, 1.0f, 206, 166, 188 }, { -1.4f, 3.0f, 2.2f, 3.05f, 1.0f, 1.05f, 240, 228, 234 },
+};
+static const Use U_JM[] = { { -3.9f, -1.8f, U_LOOK, 0, "THE BRACELET CASE", "Rebecca ties every one by hand. This week's colours: lake blue, corn gold, hen white." },
+    { 0.4f, 2.6f, U_LOOK, 0, "THE TILL", "The old BinMart drawer. Inside: a sales book and a photo of Steve holding a very large tomato." } };
+static const RNpc N_JM[] = { { C_REBECCA, -0.4f, 2.2f, "REBECCA", { "Welcome to Friendship Bracelets! Used to be BinMart. I bought it.", "It's not much yet. A case, a till, and a name I picked myself.", "Steve does the books. He's bad at it. The hens are worse." } },
+    { 103, -4.2f, 1.2f, "SHOPPER", { "I came in for paper plates. I left with a bracelet and a life plan.", "Rebecca tied it while I waited. It's got my dog's name in it.", "" } } };
+
+// ---- the HDL office: Dr. Vane's room after Austin's story
+static const Use U_HO[] = { { 2.0f, -2.5f, U_LOOK, 0, "THE PAINTING", "A single eye, staring. The brass plate still says CECI N'EST PAS MOI." },
+    { -2.9f, 1.3f, U_LOOK, 0, "THE COUCH", "The couch sits where it always sat. The clients still use it." },
+    { 0.2f, -2.2f, U_LOOK, 0, "THE HDL DESK", "A new plaque: HDL. The files are named after people now, not camera angles." } };
+
+static const Room ROOMS[13] = {
     { "QUICK MART", 12, 9, { 220, 220, 210 }, { 230, 226, 216 }, P_QM, N_(P_QM), U_QM, N_(U_QM), N_QM, N_(N_QM), 2 },
     { "WALTON MARKET", 16, 12, { 200, 204, 210 }, { 196, 200, 214 }, P_WM, N_(P_WM), U_WM, N_(U_WM), N_WM, N_(N_WM), 2 },
     { "DR. VANE'S OFFICE", 8, 7, { 90, 60, 50 }, { 150, 140, 150 }, P_VO, N_(P_VO), U_VO, N_(U_VO), N_VO, N_(N_VO), 3 },
@@ -164,7 +206,20 @@ static const Room ROOMS[11] = {
     { "PAPA G'S PIZZA", 9, 7, { 200, 190, 170 }, { 220, 210, 190 }, P_PZ, N_(P_PZ), U_PZ, N_(U_PZ), N_PZ, N_(N_PZ), 2 },
     { "THE BARN", 14, 12, { 150, 120, 80 }, { 150, 44, 40 }, P_BN, N_(P_BN), U_BN, N_(U_BN), N_BN, N_(N_BN), 3 },
     { "THE FARMHOUSE", 9, 7, { 170, 130, 90 }, { 236, 230, 210 }, P_FH, N_(P_FH), U_FH, N_(U_FH), N_FH, N_(N_FH), 3 },
+    { "STEVE & REBECCA'S TRAILER", 9, 7, { 150, 112, 80 }, { 214, 206, 194 }, P_TR, N_(P_TR), U_TR, N_(U_TR), N_TR, N_(N_TR), 3 },
+    { "THE CHICKEN COOP", 10, 8, { 150, 120, 84 }, { 170, 150, 120 }, P_CK, N_(P_CK), U_CK, N_(U_CK), N_CK, N_(N_CK), 3 },
 };
+
+// Two rooms change with a finished story. They are whole records, so the name, the props and the people
+// always agree with the sign on the building.
+static const Room R_JEWEL = { "FRIENDSHIP BRACELETS", 12, 9, { 236, 196, 210 }, { 224, 190, 202 }, P_JM, N_(P_JM), U_JM, N_(U_JM), N_JM, N_(N_JM), 2 };
+static const Room R_HDL = { "HDL OFFICE", 8, 7, { 96, 108, 116 }, { 160, 176, 182 }, P_VO, N_(P_VO), U_HO, N_(U_HO), N_VO, N_(N_VO), 3 };
+static const Room *room_for(int id)
+{
+    if (id == 2 && unlocks[UN_AUSTIN]) return &R_HDL;
+    if (id == 4 && unlocks[UN_REBECCA]) return &R_JEWEL;
+    return &ROOMS[id];
+}
 
 static u32 rpool[9000];
 static const u32 *dl_room;
@@ -246,7 +301,7 @@ static const char *buy(int item)
 
 void room_run(u16 *sub, int player, int id)
 {
-    const Room *r = &ROOMS[id];
+    const Room *r = room_for(id);
     build(r);
     const Look *me = cast_look(player);
     float w = r->w / 2, d = r->d / 2;

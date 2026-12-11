@@ -1,3 +1,28 @@
+# Finishing an ICW story now unlocks something (11 December 2026)
+`ICW Indie Promotion.nds` is 1,941,892 B (md5 `546b67d4`). Every story saves a reward when it reaches THE END.
+
+- **Joe:** JABRONI HAWK gets a second, bigger level, THE WAREHOUSE, and a level menu before the run. The warehouse
+  floor is about twice Joe's park, and the ICW ring stands in the middle, with its apron and ropes as grind lines.
+- **Steve:** THE SOUTH FARM opens south of the Lakewood road crossing, through a wooden gate. Steve and Rebecca live
+  there in a brown and white trailer, with a small garden and a hen yard with a coop.
+- **Rebecca:** BINMART becomes FRIENDSHIP BRACELETS. The sign, the shop name and the inside change: pink display
+  cases, Rebecca behind the till, jewellery instead of bins.
+- **Austin:** DR. VANE becomes the HDL OFFICE, inside and out.
+- **Squid:** HOLO HITS sells Somari comics at the help desk, three dollars a book.
+
+The reward is stored in the save file, so it stays after a reset. The save format changed (magic `ICW3`), so an old
+`icw_save.bin` is ignored and the game starts from its defaults once.
+
+What I saw in DeSmuME, on test builds that switch the unlocks on: the level menu and THE WAREHOUSE with the ring
+(`shots/icw_jabroni_level_menu.png`, `shots/icw_jabroni_warehouse_ring.png`), the South Farm with trailer, coop and
+hens (`shots/icw_south_farm.png`), the FRIENDSHIP BRACELETS sign over the old BinMart and the shop inside
+(`shots/icw_friendship_bracelets_sign.png`, `shots/icw_friendship_bracelets_shop.png`), and the new HOLO HITS COMICS
+and HDL signs in Lakewood (`shots/icw_lakewood_new_signs.png`). I also played Steve's final chapter to the end card in
+the emulator and read `unlocks[0] = 1` and `story_prog[0] = 8` from RAM, so the story really sets the flag.
+
+NOT TESTED: the handheld, Tony/Jabroni trick checks with the new level, and the friendships shop by walking to it
+from the street (the room was opened directly in a test build).
+
 # Jabroni Hawk is in the ICW menu now (11 December 2026)
 `ICW Indie Promotion.nds` is 1,907,076 B (md5 `c77f5d49`). Two things are new.
 

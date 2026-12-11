@@ -14,6 +14,10 @@
 #include "fa_vane_bin.h"
 #include "fa_goodwill_bin.h"
 #include "fa_binmart_bin.h"
+#include "fa_binmart_jewel_bin.h"
+#include "fa_vane_hdl_bin.h"
+#include "fa_cardshop_som_bin.h"
+#include "fa_trailer_bin.h"
 #include "fa_daycare_bin.h"
 #include "fa_shawns_bin.h"
 #include "fa_buffet_bin.h"
@@ -39,7 +43,7 @@ extern int has_handheld;
 
 enum { K_MATCH, K_HOLO, K_JOE, K_ROOM };
 typedef struct { float x0, z0, x1, z1, h; const void *tex; u8 r, g, b, face; const char *name; u8 kind, arg; } Bldg;   // face 0: door on the south wall, 1: north
-typedef struct { float x, z; const char *label, *msg; u8 to; float ax, az; } Exit;
+typedef struct { float x, z; const char *label, *msg; u8 to; float ax, az; u8 need; } Exit;   // need: 1 + the story unlock that opens it, 0 always open
 typedef struct { u8 cast; float x, z; const char *name; const char *lines[4]; } NpcDef;                              // cast >= 100: townsperson
 typedef struct { const char *name; int ground; const Bldg *b; int nb; const Exit *e; int ne; const NpcDef *n; int nn; u8 sky[3]; int bgm; float sx, sz; } District;
 #define N_(a) (int)(sizeof a / sizeof a[0])
@@ -54,7 +58,8 @@ static const Bldg B_LW[] = {
     { 22, 12, 38, 26, 4.5f, fa_walton_bin, 196, 200, 210, 1, "WALTON MARKET", K_ROOM, 1 },
 };
 static const Exit E_LW[] = { { 36, -6, "BUS STOP", "Route 2 to Prince Royal Plaza. A: ride the bus.", 1, -34, 9 },
-                             { -36, -6, "STEVE'S TRUCK", "The farm truck, engine running. A: ride out to Moonlight Holler.", 2, 0, 28 } };
+                             { -36, -6, "STEVE'S TRUCK", "The farm truck, engine running. A: ride out to Moonlight Holler.", 2, 0, 28 },
+                             { 0, 31, "SOUTH GATE", "A farm track runs south under a wooden gate.", 3, 0, -28, 1 + UN_STEVE } };
 static const NpcDef N_LW[] = {
     { C_CLIFF, -18, -8, "CLIFF", { "There you are! Doors open at seven.", "I booked a great show tonight. I think. I booked something.", "Wait, is tonight Tuesday? Doesn't matter. Wrestle good.", "Head in the big doors when you're ready." } },
     { C_HEATHER, 12, -6, "HEATHER", { "Hey! Tip: hold R and tap A for a running clothesline.", "Taunting fills your spirit bar. A full bar means your finisher.", "Heels only cheat when the ref looks away. Watch for it.", "Every building's open. Look for the yellow ENTER sign over the door." } },
@@ -96,10 +101,26 @@ static const NpcDef N_FM[] = {
     { C_STEVE, -18, -10, "STEVE", { "Corn came in at half this year.", "Wrestling pays the feed bill. So does the Dirt Road Brawler cabinet, a quarter at a time.", "", "" } },
     { 102, 4, 4, "NEIGHBOR", { "Best eggs in the county. Worst roads.", "That windmill's been turning since before the plaza was a plaza.", "", "" } },
 };
-static const District DIST[3] = {
+// ---------------------------------------------------------------- The South Farm (opens when Steve's story is finished)
+// Steve and Rebecca's own place: a brown and white trailer, a small garden and a chicken farm, the way
+// Super Moonlight Holler has one. It sits south of Lakewood's main road crossing, behind the wooden gate.
+static const Bldg B_SF[] = {
+    { -15, -22, -2, -12, 3.4f, fa_trailer_bin, 150, 108, 82, 0, "STEVE & REBECCA", K_ROOM, 11 },
+    { 10, -24, 20, -15, 3.2f, fa_barn_bin, 172, 54, 40, 0, "CHICKEN COOP", K_ROOM, 12 },
+};
+static const Exit E_SF[] = { { 0, -32, "THE WOODEN GATE", "The track back to Lakewood. A: walk north through the gate.", 0, 0, 28 },
+                             { 22, 22, "THE OLD WELL", "The bucket still comes up wet. Rebecca says that is the whole farm in one sentence.", 255, 0, 0 } };
+static const NpcDef N_SF[] = {
+    { C_STEVE, -8, -6, "STEVE", { "Coffee's on. It's always on. Rebecca says that's the whole farm in one sentence.", "We bought this piece after the last season. Corn in the north field, hens in the yard.", "Best eggs in the county. Worst road. Same as always.", "" } },
+    { C_REBECCA, -3, -3, "REBECCA", { "Welcome to the farm. Mind the hens. They own the place now.", "That trailer is brown and white because Steve painted it. Twice. Wrong both times.", "The garden's just tomatoes and peppers. And one sunflower with an attitude.", "" } },
+    { 102, 6, 4, "FARMHAND", { "The hens lay in the morning. The rooster does his talking at four.", "Rebecca's the boss out here. Steve thinks he is. It's cute.", "", "" } },
+    { 103, 14, 8, "HEN", { "Bawk.", "", "", "" } },
+};
+static const District DIST[4] = {
     { "LAKEWOOD", 0, B_LW, N_(B_LW), E_LW, N_(E_LW), N_LW, N_(N_LW), { 12, 16, 26 }, 1, -21, -5 },
     { "PRINCE ROYAL PLAZA", 1, B_PZ, N_(B_PZ), E_PZ, N_(E_PZ), N_PZ, N_(N_PZ), { 16, 22, 30 }, 1, -5, -6 },
     { "MOONLIGHT HOLLER", 2, B_FM, N_(B_FM), E_FM, N_(E_FM), N_FM, N_(N_FM), { 22, 20, 18 }, 3, 0, 26 },
+    { "THE SOUTH FARM", 3, B_SF, N_(B_SF), E_SF, N_(E_SF), N_SF, N_(N_SF), { 8, 15, 22 }, 3, 0, -28 },
 };
 
 // ---------------------------------------------------------------- runtime state
@@ -107,7 +128,33 @@ typedef struct { const Look *lk; float x, z, yaw, hx, hz, walk, speed; int timer
 static Npc N[10];
 static int nn, cur;
 static const District *dd;
-static int tGrass, tRoad, tRoadEW, tWalk, tField, btex[3][8];
+static int tGrass, tRoad, tRoadEW, tWalk, tField, btex[4][8];
+
+/* A finished story changes a shop: the sign on the building, the name on the phone map and the door prompt
+ * all come from here, so they can never disagree. */
+static const char *bname(const Bldg *b)
+{
+    if ((unlocks[UN_REBECCA]) && !strcmp(b->name, "BINMART")) return "FRIENDSHIP BRACELETS";
+    if ((unlocks[UN_AUSTIN]) && !strcmp(b->name, "DR. VANE")) return "HDL OFFICE";
+    if ((unlocks[UN_SQUID]) && !strcmp(b->name, "HOLO HITS")) return "HOLO HITS COMICS";
+    return b->name;
+}
+static const char *bname_map(const Bldg *b)      // the phone map has room for a short label
+{
+    if (!strcmp(b->name, "STEVE & REBECCA")) return "TRAILER";
+    if (!strcmp(b->name, "CHICKEN COOP")) return "COOP";
+    if (!strcmp(b->name, "BINMART") && unlocks[UN_REBECCA]) return "JEWELRY";
+    if (!strcmp(b->name, "DR. VANE") && unlocks[UN_AUSTIN]) return "HDL";
+    if (!strcmp(b->name, "HOLO HITS") && unlocks[UN_SQUID]) return "COMICS";
+    return bname(b);
+}
+static const void *btex_for(const Bldg *b)
+{
+    if ((unlocks[UN_REBECCA]) && !strcmp(b->name, "BINMART")) return fa_binmart_jewel_bin;
+    if ((unlocks[UN_AUSTIN]) && !strcmp(b->name, "DR. VANE")) return fa_vane_hdl_bin;
+    if ((unlocks[UN_SQUID]) && !strcmp(b->name, "HOLO HITS")) return fa_cardshop_som_bin;
+    return b->tex;
+}
 static u32 wpool[26000];
 static const u32 *dl_ground[4], *dl_bldg[8], *dl_props;
 static const float QC[4][2] = { { -20, -20 }, { 20, -20 }, { -20, 20 }, { 20, 20 } };
@@ -181,7 +228,7 @@ static void world_tex_load(void)
 static void del_tex(int *t) { if (*t) { glDeleteTextures(1, t); *t = 0; } }
 static void world_tex_free(int keep_district)
 {
-    for (int d = 0; d < 3; d++) if (d != keep_district) for (int i = 0; i < 8; i++) del_tex(&btex[d][i]);
+    for (int d = 0; d < 4; d++) if (d != keep_district) for (int i = 0; i < 8; i++) del_tex(&btex[d][i]);
     if (keep_district < 0) { del_tex(&tGrass); del_tex(&tRoad); del_tex(&tRoadEW); del_tex(&tWalk); del_tex(&tField); }
 }
 
@@ -199,8 +246,9 @@ static void build_district(void)
                                            { -24, 7, -7, 12 }, { 22, 7, 38, 12 }, { -40, -4, 40, 4 }, { -4, -40, 4, -4 }, { -4, 4, 4, 40 } };
         static const float CUT1[4][4] = { { -40, -12, 40, -9 }, { -40, 14, 40, 22 }, { -40, -9, 40, 10 }, { -1, 10.4f, 5, 13.6f } };
         static const float CUT2[6][4] = { { -38, 4, -10, 36 }, { 10, 12, 24, 36 }, { -3, -12, 3, 40 }, { 26, 16, 39, 38 }, { -8, 12, -4, 16 }, { -40, -40, -39.99f, -39.99f } };
+        static const float CUT3[1][4] = { { -3.5f, -40, 3.5f, 40 } };
         BIND(tGrass); BEGIN(GL_QUADS); C(230, 240, 220);
-        if (g == 0) grass_cut(CUT0, 11, 8); else if (g == 1) grass_cut(CUT1, 4, 8); else grass_cut(CUT2, 5, 8);
+        if (g == 0) grass_cut(CUT0, 11, 8); else if (g == 1) grass_cut(CUT1, 4, 8); else if (g == 2) grass_cut(CUT2, 5, 8); else grass_cut(CUT3, 1, 8);
         END();
         if (g == 0) {
             BIND(tWalk); BEGIN(GL_QUADS); C(255, 255, 255);
@@ -215,6 +263,9 @@ static void build_district(void)
             gbox(8.0f, 0, 11.0f, 10.0f, 0.5f, 13.0f, 150, 120, 84);                                                                // Joe's mini ramp
             gbox(35, 0, -7.6f, 37, 2.4f, -7.4f, 60, 110, 200); gbox(34.8f, 2.4f, -7.8f, 37.2f, 2.5f, -6.4f, 60, 110, 200);              // bus shelter
             gbox(-38, 0, -8.8f, -34.4f, 1.3f, -7.2f, 170, 40, 40); gbox(-37.2f, 1.3f, -8.7f, -35.8f, 2.0f, -7.3f, 150, 30, 30);          // Steve's truck
+            gbox(-2.7f, 0, 30.4f, -2.3f, 2.4f, 30.8f, 130, 96, 58); gbox(2.3f, 0, 30.4f, 2.7f, 2.4f, 30.8f, 130, 96, 58);             // the south gate
+            gbox(-2.8f, 2.2f, 30.4f, 2.8f, 2.5f, 30.8f, 150, 112, 66);
+            gbox(-2.8f, 0.6f, 30.5f, 2.8f, 0.8f, 30.7f, 150, 112, 66);
         } else if (g == 1) {
             BIND(tWalk); BEGIN(GL_QUADS); C(255, 255, 255); gquad(-40, -12, 40, -9, 0, 12); END();
             BIND(tRoadEW); BEGIN(GL_QUADS); gquad(-40, 14, 40, 22, 0, 8); END();
@@ -227,7 +278,7 @@ static void build_district(void)
             gbox(-37, 0, 7.4f, -35, 2.4f, 7.6f, 60, 110, 200); gbox(-37.2f, 2.4f, 7.2f, -34.8f, 2.5f, 8.6f, 60, 110, 200);          // bus shelter
             for (int i = 0; i < 4; i++) { float x = -30 + i * 20.0f; gbox(x - 0.1f, 0, 0, x + 0.1f, 6, 0.2f, 90, 90, 100); gbox(x - 0.8f, 6, -0.2f, x + 0.8f, 6.2f, 0.4f, 255, 240, 200); }
             gbox(9, 0, 6, 10.8f, 1.4f, 9.6f, 60, 140, 80); gbox(-22, 0, -3, -20.4f, 1.0f, -1.8f, 200, 200, 210);                    // cart return, stray cart
-        } else {
+        } else if (g == 2) {
             BIND(tField); BEGIN(GL_QUADS); C(255, 255, 255); gquad(-38, 4, -10, 36, 0, 8); gquad(10, 12, 24, 36, 0, 8); END();
             BIND(tRoad); BEGIN(GL_QUADS); C(214, 180, 130); gquad(-3, -12, 3, 40, 0, 8); END();
             BIND(0);
@@ -241,12 +292,47 @@ static void build_district(void)
             gtree(-34, -8, 1.3f); gtree(34, -8, 1.2f); gtree(-36, -34, 1.4f); gtree(36, -32, 1.1f); gtree(20, 6, 1.0f);
             gbox(-2, 0, 30, 2, 1.3f, 31.8f, 170, 40, 40); gbox(-1.2f, 1.3f, 30.2f, 0.4f, 2.0f, 31.6f, 150, 30, 30);                 // the truck
             gbox(-8, 0, 12, -4, 0.03f, 16, 150, 110, 64);                                                                           // the brawling spot
+        } else {
+            /* ---- The South Farm: the lane, the garden, the hen yard and the trailer skirt ---- */
+            BIND(tRoad); BEGIN(GL_QUADS); C(214, 184, 136); gquad(-3, -40, 3, 40, 0, 8); END();
+            BIND(0);
+            gbox(-2.7f, 0, -32.4f, -2.3f, 2.4f, -32.0f, 130, 96, 58); gbox(2.3f, 0, -32.4f, 2.7f, 2.4f, -32.0f, 130, 96, 58);
+            gbox(-2.8f, 2.2f, -32.4f, 2.8f, 2.5f, -32.0f, 150, 112, 66);
+            for (int i = 0; i < 7; i++) gbox(-1.9f + i * 0.62f, 0.35f, -32.3f, -1.7f + i * 0.62f, 2.2f, -32.1f, 160, 120, 70);        // gate bars
+            gbox(-14.2f, 0, 17.4f, -3.2f, 0.5f, 19.6f, 150, 110, 64);                                                                 // garden beds
+            gbox(-11.4f, 0, 17.4f, -10.2f, 0.5f, 19.6f, 150, 110, 64);
+            gbox(-7.4f, 0, 17.4f, -6.2f, 0.5f, 19.6f, 150, 110, 64);
+            for (int b = 0; b < 3; b++) for (int i = 0; i < 5; i++) {
+                float x = -14.0f + b * 4.0f + (i % 3) * 0.9f, z = 17.7f + (i / 3) * 0.9f;
+                gbox(x, 0.45f, z, x + 0.28f, 0.62f, z + 0.28f, 60, 150, 62);                                                         // tomato and pepper plants
+            }
+            gbox(-1.6f, 0, 15.6f, 1.6f, 0.5f, 16.4f, 120, 92, 60); gbox(-1.0f, 0.5f, 15.8f, -0.6f, 0.7f, 16.2f, 240, 220, 60);       // the sunflower
+            gbox(-0.4f, 0.5f, 15.8f, 0.4f, 0.75f, 16.2f, 250, 200, 40);
+            for (int i = 0; i <= 8; i++) {                                                                                             // white hen fence
+                float z = 1.5f + i * 2.0f;
+                gbox(5.6f, 0, z - 0.06f, 5.72f, 1.1f, z + 0.06f, 236, 236, 230); gbox(21.2f, 0, z - 0.06f, 21.32f, 1.1f, z + 0.06f, 236, 236, 230);
+                if (i < 8) { gbox(5.6f, 0.75f, z, 5.72f, 0.87f, z + 2, 240, 240, 234); gbox(21.2f, 0.75f, z, 21.32f, 0.87f, z + 2, 240, 240, 234); }
+            }
+            for (int i = 0; i <= 8; i++) gbox(5.6f + i * 2.0f, 0.75f, 1.5f, 7.6f + i * 2.0f, 0.87f, 1.62f, 240, 240, 234);
+            gbox(5.6f, 0.75f, 17.0f, 21.3f, 0.87f, 17.12f, 236, 236, 230);
+            for (int i = 0; i < 7; i++) {                                                                                              // the hens
+                float x = 8.0f + (i * 37) % 11, z = 4.0f + (i * 53) % 11;
+                gbox(x, 0.02f, z, x + 0.34f, 0.4f, z + 0.5f, 248, 248, 244);
+                gbox(x + 0.28f, 0.34f, z + 0.34f, x + 0.42f, 0.5f, z + 0.48f, 250, 250, 246);
+                gbox(x + 0.30f, 0.5f, z + 0.36f, x + 0.40f, 0.56f, z + 0.46f, 214, 46, 40);
+                gbox(x + 0.42f, 0.38f, z + 0.38f, x + 0.5f, 0.44f, z + 0.44f, 240, 190, 60);
+            }
+            gbox(-14.0f, 0, -11.8f, -3.0f, 0.18f, -11.4f, 240, 240, 236);                                                               // trailer step
+            gbox(-2.2f, 0, -22.2f, -1.9f, 1.0f, -21.9f, 96, 70, 50); gbox(-15.1f, 0, -22.2f, -14.8f, 1.0f, -21.9f, 96, 70, 50);
+            gbox(9.6f, 0, -14.6f, 20.4f, 0.2f, -14.2f, 150, 110, 64);                                                                  // coop ramp
+            gbox(23, 0, 4, 24, 1.2f, 5, 120, 92, 60); gbox(23.05f, 0.5f, 4.05f, 23.95f, 1.1f, 4.95f, 60, 70, 140);                    // feed bin
+            gtree(-32, -14, 1.2f); gtree(32, -16, 1.3f); gtree(-33, 24, 1.1f); gtree(30, 30, 1.2f);
         }
         dl_ground[gq] = rec_end();
     }
     for (int i = 0; i < dd->nb; i++) {
         const Bldg *b = &dd->b[i];
-        if (!btex[cur][i]) btex[cur][i] = load_pal16(b->tex, 128, 64);
+        if (!btex[cur][i]) btex[cur][i] = load_pal16(btex_for(b), 128, 64);
         rec_begin();
         poly(31, 0);
         BIND(0);
@@ -291,14 +377,16 @@ static void phone_static(void)
     if (dd->ground == 0) { fill_rect(fb, 4, MY(-4), 252, MY(4), RGB15(8, 8, 10)); fill_rect(fb, MX(-4), 24, MX(4), 166, RGB15(8, 8, 10)); }
     if (dd->ground == 1) { fill_rect(fb, 4, MY(-9), 252, MY(10), RGB15(6, 6, 8)); fill_rect(fb, 4, MY(14), 252, MY(22), RGB15(9, 9, 11)); }
     if (dd->ground == 2) { fill_rect(fb, MX(-3), MY(-12), MX(3), 166, RGB15(18, 14, 9)); fill_rect(fb, MX(26), MY(16), 252, 160, RGB15(6, 12, 22)); }
+    if (dd->ground == 3) { fill_rect(fb, MX(-3), 24, MX(3), 166, RGB15(18, 14, 9));                                                     // farm lane
+                           fill_rect(fb, MX(-14), MY(17), MX(-3), MY(20), RGB15(24, 18, 8)); fill_rect(fb, MX(6), MY(2), MX(21), MY(17), RGB15(14, 22, 12)); }
     for (int i = 0; i < dd->nb; i++) {
         const Bldg *b = &dd->b[i];
         int x0 = MX(b->x0), x1 = MX(b->x1), y0 = MY(b->z0), y1 = MY(b->z1);
         if (y0 < 24) y0 = 24;
         fill_rect(fb, x0, y0, x1 - 1, y1, CC_RGB(b->r * 2 / 3, b->g * 2 / 3, b->b * 2 / 3));
         float dx, dz; door_pos(b, &dx, &dz); fill_rect(fb, MX(dx) - 2, MY(dz) - 2, MX(dx) + 2, MY(dz) + 2, RGB15(31, 28, 8));
-        const char *nm = b->name; char sh[8];
-        if (text_width(font_ui_bin, nm) > x1 - x0 - 2) { strncpy(sh, nm, (x1 - x0) / 7); sh[(x1 - x0) / 7] = 0; nm = sh; }
+        const char *nm = bname_map(b); char sh[10];
+        if (text_width(font_ui_bin, nm) > x1 - x0 - 2) { int k = (x1 - x0) / 7; if (k > 9) k = 9; strncpy(sh, nm, k); sh[k] = 0; nm = sh; }
         draw_text_c(fb, font_ui_bin, (x0 + x1) / 2, (y0 + y1) / 2 - 6, nm, RGB15(31, 31, 31));
     }
     for (int i = 0; i < dd->ne; i++) fill_rect(fb, MX(dd->e[i].x) - 2, MY(dd->e[i].z) - 2, MX(dd->e[i].x) + 3, MY(dd->e[i].z) + 3, dd->e[i].to == 255 ? RGB15(20, 20, 24) : RGB15(10, 28, 14));
@@ -343,13 +431,15 @@ static void phone_draw(float px, float pz, float pyaw)
         draw_text(fb, font_ui_bin, 6, 175, "A: NEXT", RGB15(20, 21, 27));
     } else if (prompt_door >= 0) {
         const Bldg *bd = &dd->b[prompt_door];
-        draw_text(fb, font_big_bin, 10, 111, bd->name, RGB15(31, 26, 8));
+        draw_text_fit(fb, font_big_bin, 128, 111, bname(bd), RGB15(31, 26, 8), 240);
         wrap_text(fb, 10, 131, 236, bd->kind == K_MATCH ? (world_story ? "Your match is tonight. Ready?" : "Tonight's card is open. Step in for a match.") : "The door's open.", 999, RGB15(31, 31, 31));
         draw_text(fb, font_ui_bin, 6, 175, "A: ENTER   B: BACK", RGB15(20, 21, 27));
     } else if (prompt_exit >= 0) {
-        draw_text(fb, font_big_bin, 10, 111, dd->e[prompt_exit].label, RGB15(31, 26, 8));
-        wrap_text(fb, 10, 131, 236, dd->e[prompt_exit].msg, 999, RGB15(31, 31, 31));
-        draw_text(fb, font_ui_bin, 6, 175, dd->e[prompt_exit].to == 255 ? "B: BACK" : "A: GO   B: BACK", RGB15(20, 21, 27));
+        const Exit *ex = &dd->e[prompt_exit];
+        int locked = ex->need && !unlocks[ex->need - 1];
+        draw_text(fb, font_big_bin, 10, 111, ex->label, RGB15(31, 26, 8));
+        wrap_text(fb, 10, 131, 236, locked ? "A padlock and a chain. The gate opens for the farmer who finished his story." : ex->msg, 999, RGB15(31, 31, 31));
+        draw_text(fb, font_ui_bin, 6, 175, (ex->to == 255 || locked) ? "B: BACK" : "A: GO   B: BACK", RGB15(20, 21, 27));
     } else if (world_story && world_goal) {
         fill_rect(fb, 4, 116, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 116, 252, 117, RGB15(29, 23, 7));
         draw_text(fb, font_ui_bin, 10, 119, "GOAL", RGB15(31, 26, 8));
@@ -435,7 +525,12 @@ static int pause_menu(void)
 void world_run(u16 *subfb, int player)
 {
     sub = subfb;
-    cur = 0; dd = &DIST[0];
+#ifdef WORLD_START_DISTRICT
+    cur = WORLD_START_DISTRICT;                     // test hook: boot straight into one district
+#else
+    cur = 0;
+#endif
+    dd = &DIST[cur];
     build_district();
     phone_static();
     const Look *me = cast_look(player);
@@ -485,6 +580,7 @@ void world_run(u16 *subfb, int player)
         } else if (prompt_exit >= 0) {
             const Exit *e = &dd->e[prompt_exit];
             if (kd & KEY_B) prompt_exit = -1;
+            else if ((kd & KEY_A) && e->need && !unlocks[e->need - 1]) { sfx(SFX_BELL); redraw = 1; }   // locked gate: no trip
             else if ((kd & KEY_A) && e->to != 255) {
                 cur = e->to; dd = &DIST[cur]; px = e->ax; pz = e->az; cxs = px; czs = pz + 10.5f;
                 build_district(); phone_static(); prompt_exit = -1;

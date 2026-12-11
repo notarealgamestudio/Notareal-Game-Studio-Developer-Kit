@@ -230,7 +230,7 @@ void interior_run(u16 *subfb, int player)
     const Look *dex = cast_look(C_DEX);
     const Look *me = cast_look(player);
     float px = 0, pz = 5, pyaw = 180, walk = 0, speed = 0;
-    int talk = 0, near = -1;
+    int talk = 0, near = -1, comic_note = 0;
     glClearColor(2, 1, 4, 31);
     bgm_start(2);
     while (1) {
@@ -251,6 +251,7 @@ void interior_run(u16 *subfb, int player)
             if (nx > 3.8f && nz > -2.2f && nz < -0.8f) ok = 0;          // counter
             if (nx > -5.7f && nx < -2.3f && nz > 1.0f && nz < 3.0f) ok = 0;
             if (nx > 4.3f && nz > 1.3f && nz < 2.6f) ok = 0;
+            if (unlocks[UN_SQUID] && nx > 4.8f && nz > 3.2f) ok = 0;          // the Somari comic rack
             if (ok) { px = nx; pz = nz; }
             float ty = atan2f(dx, dz) * 57.3f, dd = ty - pyaw;
             while (dd > 180) dd -= 360;
@@ -268,8 +269,11 @@ void interior_run(u16 *subfb, int player)
         }
         int near_hockey = px > -6.2f && px < -1.8f && pz > 0.6f && pz < 3.6f;
         int near_dex = (px - 5.8f) * (px - 5.8f) + (pz + 0.2f) * (pz + 0.2f) < 2.0f;
+        int near_comics = unlocks[UN_SQUID] && px > 3.8f && pz > 2.4f && pz < 4.6f;   // Squid's help desk sells Somari here
+        if (comic_note) comic_note--;
         if (kd & KEY_A) {
             if (talk) talk = (talk + 1) % 4;
+            else if (near_comics) { if (money >= 3) { money -= 3; sfx(SFX_COIN); comic_note = 150; } else comic_note = 150; }
             else if (near >= 0) { arcade_play(near); glClearColor(2, 1, 4, 31); }
             else if (near_hockey) { arcade_play(7); glClearColor(2, 1, 4, 31); }
             else if (near_dex) talk = 1;
@@ -281,17 +285,20 @@ void interior_run(u16 *subfb, int player)
             u16 *real = fb; fb = ui_back;
             for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2 + y / 32, 1 + y / 64, 5 + y / 24));
             fill_rect(fb, 0, 0, 256, 24, RGB15(10, 2, 14)); fill_rect(fb, 0, 24, 256, 26, RGB15(31, 8, 22));
-            draw_text_c(fb, font_big_bin, 128, 4, "HOLO HITS  CARDS & ARCADE", RGB15(31, 31, 31));
+            draw_text_c(fb, font_big_bin, 128, 4, unlocks[UN_SQUID] ? "HOLO HITS  COMICS & ARCADE" : "HOLO HITS  CARDS & ARCADE", RGB15(31, 31, 31));
             char b[40]; sprintf(b, "CASH  $%d", money);
             draw_text(fb, font_ui_bin, 8, 32, b, RGB15(31, 27, 8));
             if (talk) {
                 static const char *L[3] = { "Welcome to Holo Hits. I'm Dex. Cards up front, cabinets in back.",
                                             "All seven cabinets are hooked up now. A buck a play, same as always.",
                                             "Joe's been camped on that Hounds machine all week. Don't tell him the high score's mine." };
+                static const char *L2[3] = { "Welcome to Holo Hits. Cards, cabinets, and now comics, since Squid bought us.",
+                                             "First thing Squid did was stock Somari at the help desk. Three bucks a book.",
+                                             "He signs them too. You don't have to want that. He's just proud." };
                 fill_rect(fb, 4, 100, 252, 166, RGB15(1, 1, 3)); fill_rect(fb, 4, 100, 252, 101, RGB15(31, 8, 22));
-                draw_text(fb, font_big_bin, 10, 104, "DEX", RGB15(31, 26, 8));
+                draw_text(fb, font_big_bin, 10, 104, unlocks[UN_SQUID] ? "SQUID" : "DEX", RGB15(31, 26, 8));
                 // simple two-line wrap
-                const char *s = L[talk - 1]; char l1[48] = "", l2[48] = ""; int n = strlen(s), cut = n;
+                const char *s = (unlocks[UN_SQUID] ? L2 : L)[talk - 1]; char l1[48] = "", l2[48] = ""; int n = strlen(s), cut = n;
                 if (n > 40) { cut = 40; while (cut > 0 && s[cut] != ' ') cut--; }
                 strncpy(l1, s, cut); l1[cut] = 0; if (cut < n) strcpy(l2, s + cut + 1);
                 draw_text(fb, font_ui_bin, 10, 126, l1, RGB15(31, 31, 31));
@@ -302,8 +309,13 @@ void interior_run(u16 *subfb, int player)
                 draw_text(fb, font_ui_bin, 10, 128, "$1 A PLAY. A: STEP UP TO THE CABINET.", RGB15(31, 31, 31));
             } else if (near_hockey) {
                 draw_text(fb, font_ui_bin, 8, 140, "AIR HOCKEY - $1 A GAME.  A: PLAY", RGB15(31, 31, 31));
+            } else if (near_comics) {
+                fill_rect(fb, 4, 100, 252, 166, RGB15(1, 1, 3)); fill_rect(fb, 4, 100, 252, 101, RGB15(31, 8, 22));
+                draw_text(fb, font_big_bin, 10, 104, "SOMARI COMICS", RGB15(31, 26, 8));
+                draw_text(fb, font_ui_bin, 10, 128, "The help desk rack. Issue one, signed by Squid. $3.", RGB15(31, 31, 31));
+                draw_text(fb, font_ui_bin, 10, 148, comic_note ? "Bought! Squid gives you a thumbs up." : "A: BUY ONE", RGB15(31, 27, 8));
             } else if (near_dex) {
-                draw_text(fb, font_ui_bin, 8, 140, "A: TALK TO DEX", RGB15(31, 31, 31));
+                draw_text(fb, font_ui_bin, 8, 140, unlocks[UN_SQUID] ? "A: TALK TO SQUID" : "A: TALK TO DEX", RGB15(31, 31, 31));
             }
             fill_rect(fb, 0, 170, 256, 192, RGB15(2, 1, 4)); fill_rect(fb, 0, 170, 256, 171, RGB15(31, 8, 22));
             draw_text(fb, font_ui_bin, 6, 175, "A: PLAY / TALK    WALK OUT THE DOOR TO LEAVE", RGB15(22, 22, 28));
@@ -314,6 +326,17 @@ void interior_run(u16 *subfb, int player)
         glLoadIdentity();
         gluLookAt(px * 0.6f * SC, 5.0f * SC, (pz * 0.5f + 6.5f) * SC, px * 0.6f * SC, 1.2f * SC, (pz * 0.5f - 0.5f) * SC, 0, 1, 0);
         glCallList(dl_room);
+        if (unlocks[UN_SQUID]) {                                             // the comic rack by the help desk
+            glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(4)); glBindTexture(0, 0);
+            glPushMatrix(); glTranslatef(5.6f * SC, 0, 4.0f * SC); glRotateY(-20);
+            box(-0.9f, 0, -0.5f, 0.9f, 0.15f, 0.5f, 60, 44, 30);
+            box(-0.9f, 0.15f, -0.5f, -0.8f, 1.7f, 0.5f, 60, 44, 30); box(0.8f, 0.15f, -0.5f, 0.9f, 1.7f, 0.5f, 60, 44, 30);
+            for (int r = 0; r < 3; r++) {
+                box(-0.85f, 0.3f + r * 0.42f, -0.4f, 0.85f, 0.34f + r * 0.42f, 0.4f, 90, 70, 50);
+                for (int k = 0; k < 5; k++) box(-0.8f + k * 0.3f, 0.34f + r * 0.42f, -0.1f, -0.66f + k * 0.3f, 0.68f + r * 0.42f, 0.06f, 200 + (k * 11 & 31), 40 + (k * 7 & 31), 60 + (k * 13 & 31));
+            }
+            glPopMatrix(1);
+        }
         for (int c = 0; c < 7; c++) {
             glPushMatrix();
             glTranslatef(CABS[c].x * SC, 0, CABS[c].z * SC);

@@ -149,6 +149,9 @@ int main(void)
     glViewport(0, 0, 255, 191);
 
     caw_init();
+#ifdef UNLOCK_ALL
+    for (int i = 0; i < UN_COUNT; i++) unlocks[i] = 1;      // test build: show every unlocked place at once
+#endif
     tMat = load_tex(tex_mat_bin, 128, 128, 0);
     tApron = load_tex(tex_apron_bin, 256, 32, 0);
     tCrowd = load_tex(tex_crowd_bin, 128, 64, 1);
@@ -182,6 +185,9 @@ int main(void)
 #endif
 #ifdef ARCADE_TEST
     { void arcade_test(u16 *, int); arcade_test(sub, ARCADE_TEST); }
+#endif
+#ifdef ROOM_TEST
+    { void room_run(u16 *, int, int); room_run(sub, C_STEVE, ROOM_TEST); }
 #endif
     int hot = -1, cam = 0;
     show_menu(hot);

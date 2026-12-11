@@ -145,6 +145,10 @@ extern char caw_name[20];
 void caw_init(void);
 void game_save(void);
 extern int story_prog[8], story_align[8];
+/* One flag per story path, set the moment that character's story reaches THE END. It is saved, so the
+ * unlocks (the warehouse, the south farm, the new shop signs) stay open after a reset. */
+enum { UN_STEVE, UN_REBECCA, UN_AUSTIN, UN_JOE, UN_SQUID, UN_COUNT };
+extern int unlocks[UN_COUNT];
 int pick_cast(u16 *sub, const char *title, const int *ids, int n, void (*top)(void));
 void npc_look(Look *lk, int sex, int skin, int hair, int hairc, int eyes, int beard, int top, int pants, int boots, float height, float build);
 void world_run(u16 *sub, int player);

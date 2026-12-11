@@ -228,3 +228,28 @@ Everything is generated, nothing sampled: `tools/music_inst.py` synthesises 24 i
 **Engine**: a software mixer on the CPU (12 voices, 22.05 kHz, 6 AI buffers topped up once per video frame, sequencer counts samples so tempo is frame-rate independent, about 4 ms per frame). Instruments are plain WAVs copied into the ROM filesystem. Verified in the emulator by sample count (emu_fe `audio N samples (M nonzero)`), and by logging song switches on the PC host (`ST_MUSLOG=1`, all five songs trigger). **Not verified by ear and not on real hardware.**
 
 **No RSP/RDP (important)**: the first music build used libdragon's rdpq present and the RSP mixer. It ran in the kit emulator but froze on the user's RG DS Plus before the NOTAREAL logo. The ROM is now CPU-only (`nm` shows no rspq_init / rdpq_init / mixer_init). Measured in the emulator: about 9 fps with music. Entries: `n64-no-rsp-on-handheld`, `n64-cpu-software-mixer`.
+
+## The crash before the menu (2026-12-11)
+
+Owner: "I just checked so does convenience store 64" (it also crashes before the menu screen on the RG DS Plus).
+
+Two causes, both from the same handheld-core fault (the ARM64 recompiler in the stock ParaLLEl N64 core crashes on
+unaligned 64-bit loads and stores, and on `lwu`):
+
+1. The shipped ROM was built on 2026-12-10 03:40, before libdragon was rebuilt with `n64/libdragon_compat.patch`
+   (that patch adds `-mmemcpy`). Its libdragon joypad and EEPROM code therefore held LDL/LDR/SDL/SDR pairs, and
+   `joypad_poll()` runs before the first menu frame.
+2. `m_load()` in `n64/hal_n64.c` built each music path with `snprintf`, which runs at start-up. libdragon's printf
+   comes from the toolchain's prebuilt newlib, which the kit's assembler wrapper never rewrites, and its argument
+   fetch is `lwu`.
+
+Fix: the path is built by hand (`memcpy` of `rom:/` and the file name, then `.wav`), and the ROM was rebuilt with the
+patched libdragon. No game code calls printf now; the disassembly shows `snprintf` only in libdragon's exception dump,
+RSP crash handler, assert and disassembler, which run only after a crash.
+
+Result: `nr_store64.z64` 4,198,400 B, md5 `e5c13d10`. `n64/compat_scan.py` PASS. Booted here in the headless ParaLLEl
+N64 core: NOTAREAL logo, then the title screen (CONVENIENCE STORE 64, THE SHOP NEVER ENDS, LAKEWOOD, CA).
+NOT PLAYED ON THE HANDHELD.
+
+Do not put `snprintf` back in the N64 front end. If a string needs formatting, write it by hand or use the kit's
+`nr_fmt` (see `ds/engine/bmac64/source/bmac.c` `bm_fmt`).

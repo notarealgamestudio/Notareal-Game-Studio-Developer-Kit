@@ -1,3 +1,23 @@
+## 2026-12-11 - Freebuff - Convenience Store 64: the crash before the menu screen
+
+Owner: "I just checked so does convenience store 64" (it also crashes before the menu screen).
+Cause, two parts: (1) the shipped ROM was built 2026-12-10 03:40, before libdragon was rebuilt with
+`n64/libdragon_compat.patch` (`-mmemcpy`), so its libdragon joypad and EEPROM code held LDL/LDR/SDL/SDR pairs and
+`joypad_poll()` runs before the first menu frame; (2) `m_load()` in `n64/hal_n64.c` built each music path with
+`snprintf` at start-up, and libdragon's printf comes from the toolchain's prebuilt newlib, whose argument fetch is
+`lwu` - the instruction the stock RG DS Plus ParaLLEl N64 core (ARM64 recompiler) crashes on.
+Files changed: `ds/engine/store64/n64/hal_n64.c` (the path is built with `memcpy`, no snprintf),
+`ds/engine/store64/n64/nr_store64.z64`, `releases/NOTAREAL_ROMS.zip` (ROM and `Source/convenience_store_64/hal_n64.c`),
+`downloads/Notareal_ROMs_2026-12-10.zip`, `Notareal_ROMs_all_2026-12-10.zip`, `Notareal_ROMs_updated_2026-12-09.zip`,
+`ds/docs/CONVENIENCE_STORE_64.md`, this log, `docs/plan/tasks.json` (WP-7.72), `docs/TASKBOARD.md`,
+`downloads/README.md`.
+Checked: `make -B` in `ds/engine/store64/n64` exit 0; `nr_store64.z64` 4,198,400 B, md5 `e5c13d10`; disassembly shows
+`snprintf`/`_svfprintf_r` only in libdragon's exception dump, RSP crash handler, assert and disassembler (after a crash),
+no game call; `n64/compat_scan.py` PASS; the cartridge booted in the headless ParaLLEl N64 core: NOTAREAL logo, then the
+title screen (CONVENIENCE STORE 64, THE SHOP NEVER ENDS, LAKEWOOD, CA).
+NOT PLAYED ON THE RG DS PLUS. The device is the only place the ARM64 recompiler runs.
+Next task: open the store on the handheld and say if it reaches the shop floor.
+
 ## 2026-12-11 - Freebuff - Bmac Goes to War: the crash before the menu screen
 
 Owner: "also another thing bMac goes to war still crashes before the menu screen".

@@ -81,7 +81,12 @@ static void snd_blocks(short *out, size_t n)
 }
 static void m_load(int i)
 {
-    char path[96]; const char *f = MINST[i].file; const char *base = strrchr(f, '/'); snprintf(path, sizeof path, "rom:/%s", base ? base + 1 : f); { char *dot = strrchr(path, '.'); if (dot) strcpy(dot, ".wav"); }      /* the table names the old .wav64 files */
+    /* No snprintf here: libdragon's printf is built into the toolchain's newlib without the kit's assembler wrapper and
+     * its argument fetch uses LWU, which the stock RG DS Plus ParaLLEl N64 core (ARM64 recompiler) crashes on. This runs
+     * at start-up, before the menu. Build the path by hand instead. */
+    char path[96]; const char *f = MINST[i].file; const char *base = strrchr(f, '/'); base = base ? base + 1 : f;
+    { size_t n = strlen(base); if (n > sizeof path - 7) n = sizeof path - 7; memcpy(path, "rom:/", 5); memcpy(path + 5, base, n); path[5 + n] = 0; }
+    { char *dot = strrchr(path, '.'); if (dot) strcpy(dot, ".wav"); }      /* the table names the old .wav64 files */
     FILE *fp = fopen(path, "rb"); if (!fp) return;
     fseek(fp, 0, SEEK_END); long sz = ftell(fp); fseek(fp, 44, SEEK_SET);                       /* plain 44-byte-header PCM16 mono WAV */
     long bytes = sz - 44; if (bytes <= 0) { fclose(fp); return; }

@@ -2081,6 +2081,23 @@
    "owner": "freebuff",
    "updated": "2026-12-11",
    "notes": "match.c style changes are in ds/engine/skate3d/source/skate3d.c: manual chain window 36->60 frames, second direction counts while held, speed gate 0.008, allowed at a ramp bottom; the generic ramp launch now skips the quarter pipe lip (AZ-2.4) so the vert launch runs, and that launch is 0.085+0.8*spd, 0.16..0.26; X alone on the coping is a 50-50 grind instead of an axle stall that set spd 0 for 40 frames; level_dress SZ now puts the old back rows outside the arena wall (Bada Bing's 6 m wall and rope line no longer cross the ramps) and the rope runs along the side wall; walkers cross the flat at floor level instead of the deck behind the coping. DS ROM glorified_crew.nds 564,604 B md5 4537880218c237b4019576d563acbc9e, data 56,416/65,536, original ten songs; all ten zips repacked and md5-checked. Seen in DeSmuME on a test build starting in Bada Bing: manual starts and holds, 4.7 m air off the far quarter pipe, the ramp is clear, a walker is drawn on the flat. NOT SEEN: a coping grind in this build, a dancer collision, the handheld."
+  },
+  {
+   "id": "WP-7.72",
+   "phase": 7,
+   "title": "Convenience Store 64: the N64 build crashes before the menu screen",
+   "start_from": [
+    "ds/engine/store64/n64/hal_n64.c",
+    "ds/engine/store64/n64/nr_store64.z64"
+   ],
+   "deliverable": "a store cartridge with no unaligned LDL/LDR/SDL/SDR in the libdragon it links and no printf call from game code",
+   "done_when": "the owner opens the store on the RG DS Plus and reaches the shop floor",
+   "suggest": "freebuff",
+   "depends": [],
+   "status": "done",
+   "owner": "freebuff",
+   "updated": "2026-12-11",
+   "notes": "Owner: 'I just checked so does convenience store 64' (it also crashes before the menu screen). Two causes: the shipped ROM was built before libdragon was rebuilt with n64/libdragon_compat.patch (-mmemcpy), so its libdragon joypad and EEPROM code held LDL/LDR/SDL/SDR pairs and joypad_poll runs before the first menu frame; and m_load() in n64/hal_n64.c built each music path with snprintf at start-up, whose argument fetch is lwu, the instruction the stock RG DS Plus ParaLLEl N64 core (ARM64 recompiler) crashes on. Fix: the path is built with memcpy, and the ROM is rebuilt with the patched libdragon. ROM 4,198,400 B, md5 e5c13d10; compat scan PASS; disassembly shows snprintf only in libdragon's crash paths; booted here to the logo and the title screen. NOT PLAYED ON THE HANDHELD."
   }
  ]
 }

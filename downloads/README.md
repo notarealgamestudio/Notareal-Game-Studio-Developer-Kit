@@ -105,6 +105,13 @@ load and store pairs that the stock handheld core's ARM64 recompiler breaks on. 
 was booted in the headless ParaLLEl N64 core through the title, the briefing and 2,400 frames of Mission 1. Not played
 on the handheld.
 
+`Convenience Store 64` (N64) also crashed before the menu screen on the handheld, and it is rebuilt too. Two things
+were wrong: the file was built before libdragon was rebuilt with the kit patch (so its pad and save code held unaligned
+load and store pairs), and the music loader built each file path with `snprintf`, which runs at start-up and uses an
+`lwu` instruction the handheld core crashes on. The path is built by hand now, and the ROM is built with the patched
+library. Checked here: compat scan PASS, no printf call from game code, and the cartridge booted in the headless
+ParaLLEl N64 core to the logo and the title screen. Not played on the handheld.
+
 The next build stops the crash that happened before the menu screen. The title and every menu line were formatted with
 libdragon's `snprintf`, and that code starts with an `lwu` instruction. The stock handheld core (ARM64 recompiler) crashes
 on `lwu`, and the menu prints its lines before the first menu frame, so the game died just before the menu. Bmac now uses

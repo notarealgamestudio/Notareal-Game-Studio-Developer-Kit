@@ -21,7 +21,14 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Four files are new since 10 December:
+Five files are new since the 10 December pack:
+
+  roms/NDS/ICW Indie Promotion.nds 1,907,076 B  5964a74a
+  Every grapple move and every hold is drawn as two bodies doing
+  that move. A body slam lifts a man and drops him. A DDT drives his
+  head into the canvas. The sleeper hold stands behind the man. The
+  pin is chest on chest. Viper Bros ends on level 8 with John Pork's
+  money spread.
 
   roms/NDS/Somari Maker.nds 522,620 B  70a93626
   Hold DOWN and tap A to charge a spin dash. Each tap spins the hero
@@ -41,6 +48,8 @@ Four files are new since 10 December:
   wall, and the dancers walk across the flat. Ten songs are in the file.
 
 The other files did not change. They are the 10 December builds.
+The ICW file sits in the 10 December pack, but the copy here is the
+11 December build with the new move poses.
 
 
 WHAT WAS CHECKED

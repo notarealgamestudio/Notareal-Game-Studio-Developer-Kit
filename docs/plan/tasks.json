@@ -2130,7 +2130,7 @@
    "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-11",
-   "notes": "Owner: 'give me all the updated ROMs in one folder'. downloads/ROMs_2026-12-11 holds 26 ROMs plus 2 .cue files sorted as roms/NDS 7, roms/N64 6, roms/SFC 4, roms/GB 2, roms/GBC 2, roms/GBA 2, roms/NES 1, roms/PSX 2, with README.txt. It was built from Notareal_ROMs_all_2026-12-10.zip and the six files that changed since it were copied over from their build output. The same set is downloads/Notareal_ROMs_all_2026-12-11.zip (7,285,469 B). A hash script compared all 28 files to the size and md5 in the read me: no mismatch. Newest ROMs: Somari 70a93626, Bmac 50508a0d, store e5c13d10, Tony DS 45378802, Tony N64 5d95c20b. No ROM was run again for this task and nothing was played on the handheld."
+   "notes": "Owner: 'give me all the updated ROMs in one folder'. downloads/ROMs_2026-12-11 holds 26 ROMs plus 2 .cue files sorted as roms/NDS 7, roms/N64 6, roms/SFC 4, roms/GB 2, roms/GBC 2, roms/GBA 2, roms/NES 1, roms/PSX 2, with README.txt. It was built from Notareal_ROMs_all_2026-12-10.zip and the six files that changed since it were copied over from their build output. The same set is downloads/Notareal_ROMs_all_2026-12-11.zip (7,285,469 B). A hash script compared all 28 files to the size and md5 in the read me: no mismatch. All files are the newest build: the ICW file is the 11 December move-animation build (md5 5964a74a), not the older one from the 10 December pack. Newest ROMs: ICW 5964a74a, Somari 70a93626, Bmac 50508a0d, store e5c13d10, Tony DS 45378802, Tony N64 5d95c20b. No ROM was run again for this task and nothing was played on the handheld."
   }
  ]
 }

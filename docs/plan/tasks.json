@@ -2296,6 +2296,19 @@
       "done_when": "One zip holds every current ROM in the handheld's folders, and every file in it matches the build that made it.",
       "updated": "2026-12-11",
       "notes": "Owner asked for an updated zip with all the ROMs in their current form. Every file in downloads/ROMs_2026-12-11 was first compared with its build (ICW 2bb722e8, Tony DS ad4dda0d, Tony N64 861e9bc2, Bmac 6c9a39c8, Get Away 956322ee, Convenience Store e5c13d10): no file differed and none was older than its build. Notareal_ROMs_all_updated_2026-12-11.zip was built again at 19:28, md5 521d6e0b, 28 ROMs in 38 entries with README.txt; its copy Notareal_ROMs_all_2026-12-11.zip is identical. releases/NOTAREAL_ROMS.zip was left alone because its eight game files already match the same md5s. The pack README counted 26 ROM files and now says 28. Every one of the 29 files inside the zip was compared with disk: 0 mismatches. Nothing was played; the handheld was not used."
+    },
+    {
+      "id": "WP-7.88",
+      "phase": 7,
+      "title": "A wall stops the skaters instead of bouncing them back to the middle",
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "suggest": "freebuff",
+      "depends": ["WP-7.85"],
+      "done_when": "Riding into a wall keeps the heading and stops the board, and no bump turns the board without a steering input.",
+      "updated": "2026-12-11",
+      "notes": "Owner sent two clips and said the game still bounces him back to the centre of the level. The clips could not be fetched (YouTube bot check on every yt-dlp client), but the thumbnails named the game: Tony Soprano DS. A py-desmume probe read sx/sz/yaw/spd out of the running ROM: at x +-16.9 the side wall ran yaw = -yaw and flipped the heading 270 -> -270 in one frame, rolling him from x -12.5 back to -6.4 at 0.6 speed, with no key and with UP held; a bonk added 6-7 degrees a frame with dirx 0. Fix: the wall clamps the position and keeps the heading, and the bonk turn runs only when a direction is held; ICW house.c had the same mirror and got the same change. Tony DS d9e1c948, ICW 4b9e9d37. Same probe after the fix: heading 270 held, stops at x -17.0; ICW 270 / x -17.1. Pack rebuilt (b621a9f8) and the release zip's two ROMs and two sources replaced. Nothing was played on the handheld."
     }
   ]
 }

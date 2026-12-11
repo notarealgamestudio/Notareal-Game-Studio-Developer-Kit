@@ -7,7 +7,8 @@ import os, sys, struct, subprocess
 os.environ.setdefault('SDL_VIDEODRIVER', 'dummy'); os.environ.setdefault('SDL_AUDIODRIVER', 'dummy')
 from desmume.emulator import DeSmuME
 from desmume.controls import Keys, keymask
-NM = '/opt/wonderful/toolchain/gcc-arm-none-eabi/bin/arm-none-eabi-nm'
+import shutil
+NM = os.environ.get('NM') or shutil.which('arm-none-eabi-nm') or shutil.which('nm') or '/opt/wonderful/toolchain/gcc-arm-none-eabi/bin/arm-none-eabi-nm'   # host nm reads an ARM ELF too
 K = {'A': Keys.KEY_A, 'B': Keys.KEY_B, 'X': Keys.KEY_X, 'Y': Keys.KEY_Y, 'L': Keys.KEY_L, 'R': Keys.KEY_R, 'START': Keys.KEY_START, 'SELECT': Keys.KEY_SELECT,
      'UP': Keys.KEY_UP, 'DOWN': Keys.KEY_DOWN, 'LEFT': Keys.KEY_LEFT, 'RIGHT': Keys.KEY_RIGHT}
 NAMES = ['sx', 'sz', 'sy', 'spd', 'air', 'vert', 'vy', 'bail', 'yaw', 'spin', 'pts', 'combo', 'grind', 'grab']

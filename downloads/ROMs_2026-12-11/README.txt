@@ -21,7 +21,28 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Newest (11 December, latest): Bmac walks and looks like Halo and
+Newest (11 December, latest): the skaters no longer get bounced back
+towards the middle of the level.
+
+  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  4b9e9d37
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 565,628 B  d9e1c948
+
+  Touching the side wall of the level turned the board round 180
+  degrees in one frame and rolled it back at the middle of the level
+  at 60% of the speed. A wall now stops the board and keeps the
+  heading, so you steer away yourself, the way the Tony Hawk games
+  do it. Brushing a block or the base of a ramp also turned the board
+  by itself; it now turns only when you steer.
+
+  Measured in the Tony Soprano DS file on this computer, riding at
+  the left wall with no button pressed: before, the heading was 270
+  and became -270 in one frame and he rolled from x -12.5 back to
+  x -6.4; now the heading stays at 270 and he stops at x -17.0. The
+  ICW file does the same (stops at x -17.1, heading 270).
+
+  Not tested: the handheld. Nothing was played on the RG DS Plus.
+
+Before that (11 December): Bmac walks and looks like Halo and
 Call of Duty.
 
   roms/N64/BMac Goes to War.z64 2,101,248 B  6c9a39c8
@@ -47,7 +68,8 @@ Call of Duty.
 
 Before that (11 December): air tricks on both skaters.
 
-  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  2bb722e8
+  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  2bb722e8 (now 4b9e9d37
+  with the wall fix above)
   A vert ramp now gives a real air: a held X only catches the
   coping on the way down, not at the top and not from two metres
   away, so a flip or a grab fits in the air and then links into
@@ -174,10 +196,10 @@ roms/NDS
   Cosmos Keeper.nds                          344,444  2d2b078b
   Friendship Bracelets.nds                   248,700  42e43279
   Hollow Chorus.nds                          330,108  1731d1f4
-  ICW Indie Promotion.nds                  1,941,892  2bb722e8
+  ICW Indie Promotion.nds                  1,941,892  4b9e9d37
   Moonlight Holler.nds                       378,236  421a1f21
   Somari Maker.nds                           522,620  70a93626
-  Tony Soprano Pro Skater - Glorified Crew.nds 565,628 ad4dda0d
+  Tony Soprano Pro Skater - Glorified Crew.nds 565,628 d9e1c948
 
 roms/N64
   BMac Goes to War.z64                     2,101,248  6c9a39c8

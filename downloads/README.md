@@ -1,13 +1,23 @@
-# Every ROM in one zip, current as of 11 December 2026, evening
-`Notareal_ROMs_all_updated_2026-12-11.zip` (7.3 MB, md5 `521d6e0b`, 28 ROMs in 38 entries, 40 MB unpacked) holds every
-current ROM that ships with the kit: DS, N64, GB, GBC, GBA, NES, SFC and PSX, in the same `roms/` layout the handheld
-uses, plus `README.txt` with the full list, sizes and md5s.
+# The skaters stop at a wall now, they do not bounce back to the middle (11 December 2026, evening)
+`Notareal_ROMs_all_updated_2026-12-11.zip` (7,323,462 B, md5 `b621a9f8`, 28 ROMs in 38 entries, 40 MB unpacked) holds
+every current ROM that ships with the kit: DS, N64, GB, GBC, GBA, NES, SFC and PSX, in the same `roms/` layout the
+handheld uses, plus `README.txt` with the full list, sizes and md5s. It was built at 20:32 today; the copy
+`Notareal_ROMs_all_2026-12-11.zip` is identical.
 
-This pack was built again on 11 December at 19:28. Each file in the pack was compared with the build that made it: no
-file differs and none is older than its build. The newest game inside is Bmac, md5 `6c9a39c8`; the skaters are
-ICW `2bb722e8`, Tony DS `ad4dda0d` and Tony N64 `861e9bc2`.
+`ICW Indie Promotion.nds` is 1,941,892 B (md5 `4b9e9d37`) and `Tony Soprano Pro Skater - Glorified Crew.nds` is
+565,628 B (md5 `d9e1c948`). Riding into the side wall of a level mirrored the heading (`yaw = -yaw`) in the same frame,
+so the board turned round 180 degrees and rolled back at the middle of the level at 60% of the speed. A wall now stops
+the board and keeps the heading, so you steer away yourself, the way the Tony Hawk games do it. Brushing a block or the
+base of a ramp also turned the board by itself; it now turns only when the player steers.
 
-The older `Notareal_ROMs_all_2026-12-11.zip` has the same files and is also current; keep using it if you already have it.
+Measured in the Tony Soprano DS file here, riding at the left wall with no button pressed: before, the heading was 270
+and became -270 in one frame and he rolled from x -12.5 back to x -6.4; on this build the heading stays at 270 and he
+stops at x -17.0. The ICW file does the same (stops at x -17.1, heading 270). Both files boot here; the skater rides and
+climbs a quarter pipe in the Tony file, and the ICW file shows its title screen.
+
+NOT TESTED: the handheld. Nothing was played on the RG DS Plus; this is measured in DeSmuME on this computer.
+
+The newest N64 game is still Bmac, md5 `6c9a39c8`; Tony N64 is `861e9bc2`.
 
 # Finishing an ICW story now unlocks something (11 December 2026)
 `ICW Indie Promotion.nds` is 1,941,892 B (md5 `b74f3469`). Every story saves a reward when it reaches THE END.

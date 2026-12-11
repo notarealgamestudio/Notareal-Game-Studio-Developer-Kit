@@ -1,3 +1,50 @@
+## 2026-12-11 - Freebuff - a wall stops the skaters; it no longer bounces them back to the middle
+
+Owner: "since you can't run it yourself and test it yourself I recorded a video so you can see the problem of how it still
+bounces you back towards the center of the level and how it doesn't function the way I ask you to make it function", with
+two YouTube shorts (one of the game, one of Tony Hawk for reference), and then "you'll see that you tell me the same
+s*** every single time".
+Files: `ds/engine/skate3d/source/skate3d.c`, `ds/icw_source/source/house.c`, `ds/tools/skatebot.py` (nm fallback), both
+ROMs, their artifacts, `downloads/ROMs_2026-12-11`, both download zips, `releases/NOTAREAL_ROMS.zip`, the two download
+READMEs, `docs/plan/tasks.json` (WP-7.88), `docs/TASKBOARD.md`, three `shots/` pictures, this log.
+
+The clips could not be watched: YouTube answers "Sign in to confirm you're not a bot" to yt-dlp from this machine on every
+player client tried (tv_simply, android_vr, web_embedded, mweb, ios). The still thumbnails did download from
+i.ytimg.com and they name the game: the first clip is the **Tony Soprano DS** skater (header `NORTH CALDWELL`,
+`GABAGOOL 2/5`, TRICKS / LEVEL SELECT), the second is the real Tony Hawk DS. What follows is measured from the shipped
+ROM, not from the clips.
+
+Cause, measured. py-desmume was reinstalled (with libglib and libGL unpacked from `.deb` into `~/libs`, no root) and a
+probe was run on the shipped ROM, reading `sx sz sy yaw spd air vert grind` out of the running game through the ELF
+symbols. Two faults:
+
+- **The side wall mirrors the heading.** At x +-16.9, with no key pressed and again with UP held, `yaw` went 270 -> -270
+  in one frame (a 180 degree turnaround; the log shows a -540 step through the wrap) and the board rolled back at the
+  middle of the level: x -12.5 -> -6.4 at 0.6 speed. The rule was `yaw = -yaw; spin = -spin; nx = sx; spd *= 0.6f;`, and
+  the z wall for levels without quarter pipes had the same mirror. That is the owner's bounce to the centre.
+- **A bonk turns the board by itself.** `yaw += (dirx < 0 ? -7 : 7)` and `yaw += (dirx < 0 ? -6 : 6)` added 6-7 degrees a
+  frame while the board was pressed against a block, with no steering input at all.
+
+The fix. The wall now clamps the position and keeps the heading (`nx = nx < 0 ? -(AX - 1.15f) : AX - 1.15f; spd *= 0.84f`)
+so the board slides along the wall and the player steers away himself, the way the Tony Hawk games do it; the z wall does
+the same instead of `yaw = 180 - yaw`; and the bonk turns only run when a direction is held. ICW's `house.c` carried the
+identical mirror in its level-wall rule and got the same change.
+
+Result. Tony DS `nr_skate3d.nds` 565,628 B md5 `d9e1c948`; ICW `icw.nds` 1,941,892 B md5 `4b9e9d37`. The same probe after
+the fix: left wall, no keys -> heading stays 270 and he stops at x -17.0, speed 0.05; right wall -> 90 at x +17.0; with UP
+held the same. ICW, `-DSKATE_TEST` build with the probe writing sx/sz/yaw/spd: heading 270 at the left wall and 90 at the
+right, x +-17.1, no flip. The only 180 degree turn left in the probe is the quarter-pipe landing (yaw 180 -> 360 at
+z -13), which is the vert return by design. Screenshots of the rebuilt Tony file riding and on the transition:
+`shots/tony_ride_wall_fix.png`, `shots/tony_qpipe_wall_fix.png`; the rebuilt ICW title: `shots/icw_title_wall_fix.png`.
+
+The pack was rebuilt at 20:32 (7,323,462 B, md5 `b621a9f8`, 28 ROMs in 38 entries) and `releases/NOTAREAL_ROMS.zip` had
+the two ROMs and the two changed sources replaced in place; both were re-read out of the archives to confirm the md5s.
+`ds/tools/skatebot.py` now finds `nm` on PATH, because the toolchain path it hard-coded did not exist on this machine.
+
+NOT TESTED: the handheld, still. Nothing was played on the RG DS Plus. The clips were not watched in motion - only their
+still thumbnails - so whether this is the whole of what the video shows is not proven; the wall mirror and the auto-turn
+are proven, with before and after numbers, in the emulator.
+
 ## 2026-12-11 - Freebuff - all ROMs packed again into one zip
 
 Owner: "okay give me an updated zip with all the ROMs in their current form".

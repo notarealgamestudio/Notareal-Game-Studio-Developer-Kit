@@ -2013,21 +2013,25 @@ static int skate_game(void)
                     else if (!solid_at(sx, nz, sy, 0.25f)) { nx = sx; spd *= 0.9f; }
                     else {
                         nx = sx; nz = sz; spd *= 0.35f; if (!air && spd > 0.05f) sfx_noise(500, 70);   /* a bonk, not a bail (Tony Hawk) */
-                        yaw += (dirx < 0 ? -7 : 7); yawvis = yaw;
+                        if (dirx) { yaw += dirx > 0 ? 7 : -7; yawvis = yaw; }   /* only turn when the player steers: with no input this turned the board by itself */
                     }
                 }
-                if (hit && fabsf(nx - sx) + fabsf(nz - sz) < 0.5f * spd) { yaw += (dirx < 0 ? -6 : 6); yawvis = yaw; spd *= 0.85f; }   /* head-on: turn away instead of pushing against it */
+                if (hit && fabsf(nx - sx) + fabsf(nz - sz) < 0.5f * spd) { if (dirx) { yaw += dirx > 0 ? 6 : -6; yawvis = yaw; } spd *= 0.85f; }   /* head-on: turn away instead of pushing against it */
                 { float cx, cz; int h2 = solid_at(nx, nz, sy, 0.25f);
                   for (int k = 0; h2 && k < 24; k++) { solid_centre(h2, &cx, &cz); float ex = nx - cx, ez = nz - cz, l = sqrtf(ex * ex + ez * ez); if (l < 0.01f) { ex = 1; ez = 0; l = 1; } nx += ex / l * 0.12f; nz += ez / l * 0.12f; h2 = solid_at(nx, nz, sy, 0.25f); } }
                 if (nx < -(AX - 1.15f) || nx > AX - 1.15f) {
                     if (air && !vert && sy > 0.35f && spd > 0.04f && wr_t == 0 && (kh & KEY_X)) { wr_t = 30; wr_side = nx > 0 ? 1 : -1; wr_yaw = cosf(yaw / DEG) >= 0 ? 0.0f : 180.0f; nx = sx; add_trick("WALL RIDE", 250); }
                     else if (air && !vert && sy > 0.35f && (kd & K_OLLIE)) { yaw = -yaw; spin = -spin; nx = sx; vy = 0.13f; spd *= 0.9f; yawvis = yaw; add_trick("WALL PLANT", 150); }
-                    else { yaw = -yaw; spin = -spin; nx = sx; spd *= 0.6f; yawvis = yaw; }
+                    /* The side wall used to mirror the heading (yaw = -yaw), so touching it turned the board round 180
+                     * degrees in one frame and rolled him back at the middle of the level at 60% speed - the owner's
+                     * "bounce you towards the center of the level". A wall stops the board and lets it slide along the
+                     * wall; the heading stays until the player steers. */
+                    else { nx = nx < 0 ? -(AX - 1.15f) : AX - 1.15f; spd *= 0.84f; }
                 }
                 /* A wall stops the board; it must not turn the skater round in mid-air. Reversing the heading there is
                  * what fired a trick started on the way to a ramp back towards the middle of the level. In the air the
                  * board just stops at the wall and comes down where it is. */
-                if (PK->qh <= 0 && fabsf(nz) >= AZ - 2.2f) { nz = sz; spd *= 0.6f; if (!air) { yaw = 180 - yaw; spin = -spin; yawvis = yaw; } }
+                if (PK->qh <= 0 && fabsf(nz) >= AZ - 2.2f) { nz = nz < 0 ? -(AZ - 2.2f) : AZ - 2.2f; spd *= 0.8f; }   /* stop at the wall, keep the heading: the ground mirror here was the same bounce */
                 if (PK->qh > 0) {   // the lip: roll up and over it to launch, roll along the deck behind it, or drop back in
                     float az = fabsf(nz), sg = nz < 0 ? -1.0f : 1.0f;
                     if (az >= AZ - 1.3f) { nz = sg * (AZ - 1.3f); if (!air) spd *= 0.9f; }   /* the deck edge slows you a little, it used to stop you dead */

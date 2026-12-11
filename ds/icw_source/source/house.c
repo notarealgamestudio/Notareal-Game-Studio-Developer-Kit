@@ -988,9 +988,12 @@ static void skate_run(const Look *who)
                     if (fabsf(nx - sx) + fabsf(nz - sz) < 0.5f * spd) { yaw += (dirx < 0 ? -6 : 6); yawvis = yaw; spd *= 0.85f; }
                     for (int k = 0; k < 24 && IN_DUMP(nx, nz, 0.25f); k++) { float ex = nx - 8.0f, ez = nz + 5.0f, l = sqrtf(ex * ex + ez * ez); if (l < 0.01f) { ex = 1; ez = 0; l = 1; } nx += ex / l * 0.12f; nz += ez / l * 0.12f; }
                 }
-                if (nx < -lim_x || nx > lim_x) {                         // the level wall: slide along it, never stop dead on it
+                if (nx < -lim_x || nx > lim_x) {                         // the level wall: stop at it and keep the heading
+                    /* This used to mirror the heading (yaw = -yaw) in the same frame, so touching the side wall turned
+                     * the board round 180 degrees and rolled him back at the middle of the park at 60% speed. That is
+                     * the owner's "bounce you towards the center of the level": the heading now stays until he steers. */
                     nx = nx < 0 ? -lim_x : lim_x;
-                    if (!air) { yaw = -yaw; spin = -spin; spd *= 0.6f; yawvis = yaw; }
+                    spd *= 0.9f;
                 }
                 if (fabsf(nz) >= cop_z) {                                           // the coping: ride the lip, ollie over it, or drop in off the deck
                     int sg = nz > 0 ? 1 : -1;

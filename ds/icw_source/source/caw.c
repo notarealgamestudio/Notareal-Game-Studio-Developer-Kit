@@ -370,7 +370,7 @@ void caw_run(u16 *sub)
     while (1) {
         frame++;
         input_scan();
-        u32 kd = keys_down(), kh = keysHeld();
+        u32 kd = keys_down(), kh = keys_held();
         int dirty = 0, n = row_count(tab);
         if (kd & KEY_R) { tab = (tab + 1) % 4; row = 0; dirty = 1; }
         if (kd & KEY_L) { tab = (tab + 3) % 4; row = 0; dirty = 1; }

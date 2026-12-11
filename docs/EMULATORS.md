@@ -318,6 +318,13 @@ must be repeated after a machine reset; the steps are written down so nobody has
   `BLOCKSDS=$WONDERFUL_TOOLCHAIN/thirdparty/blocksds/core BLOCKSDSEXT=$WONDERFUL_TOOLCHAIN/thirdparty/blocksds/external`
   and the ARM bin on `PATH` (`cd ds/engine/maker2d && make`). Verified 2026-12-09: `nr_maker2d.nds`, 506,236 bytes.
   A raw xPack ARM toolchain does **not** work (no `uchar.h`, no `FDEV_SETUP_STREAM`).
-  **The DS cannot be emulated here:** the DeSmuME libretro core needs `libGL.so.1`, which is not installed, and the
-  python DeSmuME bindings are not on PyPI. A rebuilt `.nds` can be checked with `NRVerify.rom` but not played.
+  **The DS can be emulated here.** The libretro core still needs `libGL.so.1`, but py-desmume (not on PyPI) runs
+  headless from `/tmp/venv` with `LD_LIBRARY_PATH=/tmp/deblibs/usr/lib/x86_64-linux-gnu`: open the ROM, cycle frames,
+  press keys and save PNG screenshots. `ds/tools/jabronibot.py` is the ICW example. A rebuilt `.nds` can also be
+  checked with `NRVerify.rom`.
+- **ICW (the wrestling game and Jabroni Hawk).** `ds/icw_source` is the whole tree and builds with BlocksDS:
+  `cd ds/icw_source && WONDERFUL_TOOLCHAIN=/tmp/bd/wonderful BLOCKSDS=$WONDERFUL_TOOLCHAIN/thirdparty/blocksds/core \
+  BLOCKSDSEXT=$WONDERFUL_TOOLCHAIN/thirdparty/blocksds/external PATH=$WONDERFUL_TOOLCHAIN/toolchain/gcc-arm-none-eabi/bin:$PATH make`.
+  It writes `ds/icw_source/icw.nds` (1,907,076 B) and builds the shared ARM7 (`ds/engine/arm7`) on demand. `BINDIRS
+  data` turns each `.bin` into a `_bin.h`; `story_gen.h` and `skin_gen.h` are generated files and are committed.
 - **Game Boy / GBC / GBA (GBDK-2020, devkitARM).** Not installed here.

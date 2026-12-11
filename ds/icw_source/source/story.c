@@ -593,7 +593,7 @@ static void say(int who, const char *text)
     while (1) {
         input_scan();
         u32 kd = keys_down();
-        if ((kd & (KEY_A | KEY_TOUCH)) || (keysHeld() & KEY_B)) {
+        if ((kd & (KEY_A | KEY_TOUCH)) || (keys_held() & KEY_B)) {
             if (n < len) n = len;
             else break;
             talk_box(who, text, n);

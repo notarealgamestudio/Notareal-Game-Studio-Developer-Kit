@@ -1400,3 +1400,30 @@ status bar, the help card, the course settings rows and the name keyboard with D
 tile worked and the guide lines drew. First version had the help-card lines too long (cut at the card edge) and the
 `btn2()` sub-line sitting on the accent line; both were fixed and re-checked. ROM built and booted in an emulator, not
 on the handheld; no save was made.
+## 2026-12-11 — Freebuff — Jabroni Hawk: a build path, a way in, and its air combo tested
+Owner: "Jabroni Hawk still can't be tested because there is no way to build it or reach it in the ICW ROM. Give it a
+build path and a way in, then run the same mid-air combo test on it that you ran on Tony and tell me what you saw."
+Build path. The full tree was only in the release pack (`NR_ROMS/Source/icw_wrestling_ds` inside
+`releases/NOTAREAL_ROMS.zip`); `ds/icw_source` had the game code but no Makefile, no `data/` and none of `world.c`,
+`interior.c`, `snd.c`, `save.c`, `story_gen.h` or `skin_gen.h`. All of them are now in `ds/icw_source` (`source/`, `data/`),
+plus a new BlocksDS `Makefile` (NAME icw, BINDIRS data, `ARM7ELF ../engine/arm7/arm7_minimal.elf` with a rule that builds
+it on demand). One data file was missing even from the pack, `fc_thief.bin`; `tools/gen_faces_photo.py` rebuilds it from
+the owner's `thief.jpg` and the other 14 faces come out byte-identical. `make` writes `icw.nds`, 1,907,076 B, the same size
+as the shipped ROM. `snd.c`'s include path was fixed for the new layout (`../../shared/mailbox.h`).
+Way in. `main.c` has a fifth menu entry: a JABRONI HAWK bar drawn in the footer strip (gold when picked, touch hit box
+4,166 248x24, D-pad reaches it, A opens it). `house.c` gains `jabroni_hawk(u16*, int)`, which sets the bottom screen and
+calls `skate_run()` at once; Joe's house in story mode is untouched.
+Input bug found on the way. X, Y and the revert did nothing in the ROM: `scanKeys()` on the ARM9 cannot see X/Y (they are
+in the ARM7 keypad register), and libnds's `setTransferInputData()` hook did not put them in the ARM9 key state. `ui.c`
+now takes X/Y from the shared mailbox every frame (`pad_xy_now/down`) and merges them in `keys_held()`/`keys_down()`; the
+seven game files that called `keysHeld()` call `keys_held()`.
+Test. New `ds/tools/jabronibot.py` boots the ROM in py-desmume, skips the intro, picks JABRONI HAWK from the menu and
+plays a sequence. Seen in DeSmuME: the menu with the bar (shots/icw_menu_jabroni.png), the park with the run HUD
+(shots/icw_jabroni_park.png), one air holding `196 x 3` `OLLIE + KICKFLIP + INDY` with the skater off the ground and his
+shadow below him (shots/icw_jabroni_air_combo.png), then `PERFECT LANDING`, `349 x 4 = 1396` and SCORE 1396
+(shots/icw_jabroni_air_banked.png). A vert-ramp air was attempted and bailed when the flip went in late, which is the
+game's own rule; that shot was not used.
+Shipped: `ds/artifacts/icw_wrestling/icw_wrestling.nds`, `downloads/ROMs_2026-12-11/roms/NDS/ICW Indie Promotion.nds`,
+`downloads/Notareal_ROMs_all_2026-12-11.zip` and `releases/NOTAREAL_ROMS.zip` all carry md5 `c77f5d49`, checked after
+packing. NOT VERIFIED: the handheld; X (grind, lip trick) and the revert; the vert-ramp air; Joe's room walk on the
+shipped menus.

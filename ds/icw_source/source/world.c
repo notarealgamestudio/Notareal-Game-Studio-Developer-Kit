@@ -1,0 +1,567 @@
+// ICW open world: three districts joined by bus stops and the farm truck.
+//   Lakewood (Convenience Store / Hounds / ICW), Prince Royal Plaza (Goodwill), Moonlight Holler (the farm games).
+// 3D on the top screen, the phone (map, goal, dialogue) on the bottom. Every building has a marked door.
+#include "icw.h"
+#include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "fa_arena_bin.h"
+#include "fa_quickmart_bin.h"
+#include "fa_cardshop_bin.h"
+#include "fa_house_bin.h"
+#include "fa_walton_bin.h"
+#include "fa_vane_bin.h"
+#include "fa_goodwill_bin.h"
+#include "fa_binmart_bin.h"
+#include "fa_daycare_bin.h"
+#include "fa_shawns_bin.h"
+#include "fa_buffet_bin.h"
+#include "fa_pizza_bin.h"
+#include "fa_barn_bin.h"
+#include "fa_farmhouse_bin.h"
+#include "w_grass_bin.h"
+#include "w_road_bin.h"
+#include "w_road_ew_bin.h"
+#include "w_walk_bin.h"
+#include "w_field_bin.h"
+#include "font_ui_bin.h"
+#include "font_big_bin.h"
+
+#define CC_RGB(r, g, b) RGB15((r) >> 3, (g) >> 3, (b) >> 3)
+void camera_reset(void) {}
+int world_story;
+const char *world_goal;
+const Look *town_look(int i);
+void room_run(u16 *sub, int player, int id);
+void arcade_free(u16 *sub, int cab, int free);
+extern int has_handheld;
+
+enum { K_MATCH, K_HOLO, K_JOE, K_ROOM };
+typedef struct { float x0, z0, x1, z1, h; const void *tex; u8 r, g, b, face; const char *name; u8 kind, arg; } Bldg;   // face 0: door on the south wall, 1: north
+typedef struct { float x, z; const char *label, *msg; u8 to; float ax, az; } Exit;
+typedef struct { u8 cast; float x, z; const char *name; const char *lines[4]; } NpcDef;                              // cast >= 100: townsperson
+typedef struct { const char *name; int ground; const Bldg *b; int nb; const Exit *e; int ne; const NpcDef *n; int nn; u8 sky[3]; int bgm; float sx, sz; } District;
+#define N_(a) (int)(sizeof a / sizeof a[0])
+
+// ---------------------------------------------------------------- Lakewood
+static const Bldg B_LW[] = {
+    { -34, -38, -8, -12, 9.0f, fa_arena_bin, 96, 100, 112, 0, "ICW ARENA", K_MATCH, 0 },
+    { 8, -22, 24, -10, 5.0f, fa_cardshop_bin, 60, 50, 90, 0, "HOLO HITS", K_HOLO, 0 },
+    { 27, -22, 38, -10, 4.5f, fa_vane_bin, 150, 140, 150, 0, "DR. VANE", K_ROOM, 2 },
+    { -24, 12, -6, 24, 4.5f, fa_quickmart_bin, 230, 226, 216, 1, "QUICK MART", K_ROOM, 0 },
+    { 9, 14, 19, 24, 4.0f, fa_house_bin, 170, 180, 168, 1, "JOE'S HOUSE", K_JOE, 0 },
+    { 22, 12, 38, 26, 4.5f, fa_walton_bin, 196, 200, 210, 1, "WALTON MARKET", K_ROOM, 1 },
+};
+static const Exit E_LW[] = { { 36, -6, "BUS STOP", "Route 2 to Prince Royal Plaza. A: ride the bus.", 1, -34, 9 },
+                             { -36, -6, "STEVE'S TRUCK", "The farm truck, engine running. A: ride out to Moonlight Holler.", 2, 0, 28 } };
+static const NpcDef N_LW[] = {
+    { C_CLIFF, -18, -8, "CLIFF", { "There you are! Doors open at seven.", "I booked a great show tonight. I think. I booked something.", "Wait, is tonight Tuesday? Doesn't matter. Wrestle good.", "Head in the big doors when you're ready." } },
+    { C_HEATHER, 12, -6, "HEATHER", { "Hey! Tip: hold R and tap A for a running clothesline.", "Taunting fills your spirit bar. A full bar means your finisher.", "Heels only cheat when the ref looks away. Watch for it.", "Every building's open. Look for the yellow ENTER sign over the door." } },
+    { C_JOE, 15, 10, "JOE", { "Oh. It's you. Were you following me?", "Kidding. Mostly. You going to the show tonight?", "I set a high score on Hounds and somebody unplugged it.", "That's not a coincidence. Think about it." } },
+    { 100, -8, -6, "FAN", { "No way! Can I get a picture after the show?", "I drove from Tacoma for this.", "", "" } },
+    { 101, -26, -6, "FAN", { "I heard on a wrestling podcast this place is the real deal.", "They said indie shows are where it's at now.", "", "" } },
+    { 102, 4, 6, "FAN", { "Viper stole my nachos last week. Allegedly.", "Somebody beat him for me, okay?", "", "" } },
+    { 103, -12, 8, "FAN", { "Quick Mart's got two-for-one hot dogs tonight.", "Ringside seats smell like mustard. Worth it.", "", "" } },
+    { 104, 30, 8, "COMMUTER", { "Bus to the plaza comes every ten minutes. Goodwill, the buffet, Shawn's.", "The farm truck's on the west end if you want Moonlight Holler.", "", "" } },
+};
+// ---------------------------------------------------------------- Prince Royal Plaza (the Goodwill strip)
+static const Bldg B_PZ[] = {
+    { -38, -30, -26, -12, 5.0f, fa_binmart_bin, 190, 190, 196, 0, "BINMART", K_ROOM, 4 },
+    { -26, -30, -16, -12, 4.5f, fa_daycare_bin, 230, 220, 190, 0, "DAYCARE", K_ROOM, 5 },
+    { -16, -32, 6, -12, 6.0f, fa_goodwill_bin, 200, 196, 186, 0, "GOODWILL", K_ROOM, 3 },
+    { 6, -30, 18, -12, 5.0f, fa_shawns_bin, 120, 90, 70, 0, "SHAWN'S", K_ROOM, 6 },
+    { 18, -30, 28, -12, 4.5f, fa_buffet_bin, 210, 190, 150, 0, "BUFFET", K_ROOM, 7 },
+    { 28, -30, 38, -12, 4.5f, fa_pizza_bin, 220, 210, 190, 0, "PIZZA", K_ROOM, 8 },
+};
+static const Exit E_PZ[] = { { -36, 9, "BUS STOP", "Route 2 back to Lakewood. A: ride the bus.", 0, 33, -5.5f },
+                             { 2, 12, "DONATION BELL", "The drive-thru drop-off. Drive over the bell and Cody comes out for the box. A: ding it.", 255, 0, 0 } };
+static const NpcDef N_PZ[] = {
+    { 100, -4, -8, "CODY", { "Oh. Hey. I'm on carts. Somebody rang the donation bell nine times.", "It was me. I was testing it.", "", "" } },
+    { 101, 12, -8, "SHOPPER", { "Shawn's has air hockey in the back. And those little Italian toys.", "My kid has five. The sixth one is ruining my life.", "", "" } },
+    { 102, 22, -6, "REGULAR", { "Buffet's eight bucks. Wrestlers eat double.", "I saw the big Boston fella clear the crab rangoon. Twice.", "", "" } },
+    { 103, -30, -6, "BIN DIVER", { "Binmart restocks at noon. I've been here since six.", "Found a wrestling belt in there once. Paper plates. Still counts.", "", "" } },
+    { 104, -20, 2, "PARENT", { "Daycare lets out at five. The kids all play wrestling now.", "Mine does the Forehead Tap on the dog.", "", "" } },
+};
+// ---------------------------------------------------------------- Moonlight Holler
+static const Bldg B_FM[] = {
+    { -30, -30, -12, -14, 8.0f, fa_barn_bin, 170, 40, 40, 0, "THE BARN", K_ROOM, 9 },
+    { 12, -26, 26, -14, 4.5f, fa_farmhouse_bin, 236, 230, 210, 0, "FARMHOUSE", K_ROOM, 10 },
+};
+static const Exit E_FM[] = { { 0, 34, "STEVE'S TRUCK", "The truck back to Lakewood. A: ride into town.", 0, -33, -5.5f },
+                             { 30, 6, "THE WINDMILL", "It still turns. Some days that's enough. Somebody scratched DIRT ROAD BRAWLER CHAMP '94 into the post.", 255, 0, 0 },
+                             { -6, 14, "THE DIRT ROAD", "The old brawling spot. The grass never grew back. The cabinet's in the barn.", 255, 0, 0 } };
+static const NpcDef N_FM[] = {
+    { C_REBECCA, 16, -10, "REBECCA", { "Welcome to Moonlight Holler. Mind the guinea pigs. They run the place.", "I work Goodwill mornings and the ring on weekends. The farm gets what's left.", "Harvest Brawl's in the barn. The whole town comes.", "" } },
+    { C_STEVE, -18, -10, "STEVE", { "Corn came in at half this year.", "Wrestling pays the feed bill. So does the Dirt Road Brawler cabinet, a quarter at a time.", "", "" } },
+    { 102, 4, 4, "NEIGHBOR", { "Best eggs in the county. Worst roads.", "That windmill's been turning since before the plaza was a plaza.", "", "" } },
+};
+static const District DIST[3] = {
+    { "LAKEWOOD", 0, B_LW, N_(B_LW), E_LW, N_(E_LW), N_LW, N_(N_LW), { 12, 16, 26 }, 1, -21, -5 },
+    { "PRINCE ROYAL PLAZA", 1, B_PZ, N_(B_PZ), E_PZ, N_(E_PZ), N_PZ, N_(N_PZ), { 16, 22, 30 }, 1, -5, -6 },
+    { "MOONLIGHT HOLLER", 2, B_FM, N_(B_FM), E_FM, N_(E_FM), N_FM, N_(N_FM), { 22, 20, 18 }, 3, 0, 26 },
+};
+
+// ---------------------------------------------------------------- runtime state
+typedef struct { const Look *lk; float x, z, yaw, hx, hz, walk, speed; int timer; const NpcDef *d; } Npc;
+static Npc N[10];
+static int nn, cur;
+static const District *dd;
+static int tGrass, tRoad, tRoadEW, tWalk, tField, btex[3][8];
+static u32 wpool[26000];
+static const u32 *dl_ground[4], *dl_bldg[8], *dl_props;
+static const float QC[4][2] = { { -20, -20 }, { 20, -20 }, { -20, 20 }, { 20, 20 } };
+static float gox, goz;
+static int gq;
+
+static int load_pal16(const void *bin, int w, int h)
+{
+    int id;
+    glGenTextures(1, &id);
+    glBindTexture(0, id);
+    glTexImage2D(0, 0, GL_RGB16, w, h, 0, TEXGEN_TEXCOORD, (const u8 *)bin + 32);
+    glColorTableEXT(0, 0, 16, 0, 0, (const u16 *)bin);
+    return id;
+}
+
+static void gquad(float x0, float z0, float x1, float z1, float y, float tpm)
+{
+    float sx = x1 - x0, sz = z1 - z0;
+    int nx = (int)(sx / 20.0f + 0.999f), nz = (int)(sz / 20.0f + 0.999f);
+    for (int j = 0; j < nz; j++)
+        for (int i = 0; i < nx; i++) {
+            float a0 = x0 + sx * i / nx, a1 = x0 + sx * (i + 1) / nx, b0 = z0 + sz * j / nz, b1 = z0 + sz * (j + 1) / nz;
+            float cx = (a0 + a1) / 2, cz = (b0 + b1) / 2;
+            if (((cx >= 0) + 2 * (cz >= 0)) != gq) continue;
+            int u0 = (int)(a0 * tpm) % 1024, v0 = (int)(b0 * tpm) % 1024, u1 = u0 + (int)((a1 - a0) * tpm), v1 = v0 + (int)((b1 - b0) * tpm);
+            T(u0, v0); V(a0 - gox, y, b0 - goz); T(u1, v0); V(a1 - gox, y, b0 - goz);
+            T(u1, v1); V(a1 - gox, y, b1 - goz); T(u0, v1); V(a0 - gox, y, b1 - goz);
+        }
+}
+// box in the current quadrant's local space (skipped when it belongs to another quadrant)
+static void gbox(float x0, float y0, float z0, float x1, float y1, float z1, int r, int g, int b)
+{
+    float cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    if (((cx >= 0) + 2 * (cz >= 0)) != gq) return;
+    box(x0 - gox, y0, z0 - goz, x1 - gox, y1, z1 - goz, r, g, b);
+}
+static void gtree(float x, float z, float s)
+{
+    gbox(x - 0.15f, 0, z - 0.15f, x + 0.15f, 1.4f * s, z + 0.15f, 96, 66, 40);
+    gbox(x - 1.0f * s, 1.2f * s, z - 1.0f * s, x + 1.0f * s, 2.6f * s, z + 1.0f * s, 46, 104, 44);
+    gbox(x - 0.7f * s, 2.5f * s, z - 0.7f * s, x + 0.7f * s, 3.4f * s, z + 0.7f * s, 60, 126, 52);
+}
+
+// Grass everywhere except under the given rectangles, so no ground layers overlap (overlapping coplanar
+// layers z-fight - the flashing road/grass reported on DraStic). Cells come from the rectangles' own edges.
+static void grass_cut(const float (*r)[4], int n, float tpm)
+{
+    float xs[48], zs[48]; int nx = 0, nz = 0;
+    xs[nx++] = -40; xs[nx++] = 40; zs[nz++] = -40; zs[nz++] = 40;
+    for (int i = 0; i < n; i++) { xs[nx++] = r[i][0]; xs[nx++] = r[i][2]; zs[nz++] = r[i][1]; zs[nz++] = r[i][3]; }
+    for (int i = 0; i < nx; i++) for (int j = i + 1; j < nx; j++) if (xs[j] < xs[i]) { float t = xs[i]; xs[i] = xs[j]; xs[j] = t; }
+    for (int i = 0; i < nz; i++) for (int j = i + 1; j < nz; j++) if (zs[j] < zs[i]) { float t = zs[i]; zs[i] = zs[j]; zs[j] = t; }
+    for (int a = 0; a + 1 < nx; a++) for (int b = 0; b + 1 < nz; b++) {
+        float x0 = xs[a], x1 = xs[a + 1], z0 = zs[b], z1 = zs[b + 1];
+        if (x1 - x0 < 0.01f || z1 - z0 < 0.01f || x0 < -40 || x1 > 40 || z0 < -40 || z1 > 40) continue;
+        float cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; int covered = 0;
+        for (int i = 0; i < n; i++) if (cx > r[i][0] && cx < r[i][2] && cz > r[i][1] && cz < r[i][3]) { covered = 1; break; }
+        if (!covered) gquad(x0, z0, x1, z1, 0, tpm);
+    }
+}
+
+// Texture VRAM is tight (every wrestler face is 16 KB): the town keeps only the current district's storefronts,
+// and gives everything back while you're inside Holo Hits and when you leave town.
+static void world_tex_load(void)
+{
+    if (tGrass) return;
+    tGrass = load_tex(w_grass_bin, 64, 64, 1); tRoad = load_tex(w_road_bin, 64, 64, 1); tRoadEW = load_tex(w_road_ew_bin, 64, 64, 1);
+    tWalk = load_tex(w_walk_bin, 64, 64, 1); tField = load_tex(w_field_bin, 64, 64, 1);
+}
+static void del_tex(int *t) { if (*t) { glDeleteTextures(1, t); *t = 0; } }
+static void world_tex_free(int keep_district)
+{
+    for (int d = 0; d < 3; d++) if (d != keep_district) for (int i = 0; i < 8; i++) del_tex(&btex[d][i]);
+    if (keep_district < 0) { del_tex(&tGrass); del_tex(&tRoad); del_tex(&tRoadEW); del_tex(&tWalk); del_tex(&tField); }
+}
+
+static void build_district(void)
+{
+    world_tex_free(cur);
+    world_tex_load();
+    rec_pool(wpool);
+    for (gq = 0; gq < 4; gq++) {
+        gox = QC[gq][0]; goz = QC[gq][1];
+        rec_begin();
+        poly(31, 0);
+        int g = dd->ground;
+        static const float CUT0[11][4] = { { -40, -7, 40, -4 }, { -40, 4, 40, 7 }, { -7, -40, -4, -7 }, { 4, -40, 7, -7 }, { -7, 7, -4, 40 }, { 4, 7, 7, 40 },
+                                           { -24, 7, -7, 12 }, { 22, 7, 38, 12 }, { -40, -4, 40, 4 }, { -4, -40, 4, -4 }, { -4, 4, 4, 40 } };
+        static const float CUT1[4][4] = { { -40, -12, 40, -9 }, { -40, 14, 40, 22 }, { -40, -9, 40, 10 }, { -1, 10.4f, 5, 13.6f } };
+        static const float CUT2[6][4] = { { -38, 4, -10, 36 }, { 10, 12, 24, 36 }, { -3, -12, 3, 40 }, { 26, 16, 39, 38 }, { -8, 12, -4, 16 }, { -40, -40, -39.99f, -39.99f } };
+        BIND(tGrass); BEGIN(GL_QUADS); C(230, 240, 220);
+        if (g == 0) grass_cut(CUT0, 11, 8); else if (g == 1) grass_cut(CUT1, 4, 8); else grass_cut(CUT2, 5, 8);
+        END();
+        if (g == 0) {
+            BIND(tWalk); BEGIN(GL_QUADS); C(255, 255, 255);
+            gquad(-40, -7, 40, -4, 0, 12); gquad(-40, 4, 40, 7, 0, 12); gquad(-7, -40, -4, -7, 0, 12); gquad(4, -40, 7, -7, 0, 12);
+            gquad(-7, 7, -4, 40, 0, 12); gquad(4, 7, 7, 40, 0, 12); gquad(-24, 7, -7, 12, 0, 12); gquad(22, 7, 38, 12, 0, 12); END();
+            BIND(tRoadEW); BEGIN(GL_QUADS); gquad(-40, -4, 40, 4, 0, 8); END();
+            BIND(tRoad); BEGIN(GL_QUADS); gquad(-4, -40, 4, -4, 0, 8); gquad(-4, 4, 4, 40, 0, 8); END();
+            BIND(0);
+            for (int i = -3; i <= 3; i++) { if (i == 0) continue; gtree(i * 9.0f + 2, -8.5f, 1.0f); }
+            for (int i = -2; i <= 2; i++) { gbox(i * 12.0f - 0.08f, 0, -4.6f, i * 12.0f + 0.08f, 5.0f, -4.4f, 80, 80, 90); gbox(i * 12.0f - 0.3f, 5.0f, -4.8f, i * 12.0f + 0.3f, 5.2f, -4.0f, 255, 240, 200); }
+            gbox(-27, 0, -10.5f, -22.5f, 2.6f, -8.8f, 200, 200, 210); gbox(-27, 0, -10.4f, -26.0f, 2.0f, -8.9f, 150, 20, 30);      // ring truck
+            gbox(8.0f, 0, 11.0f, 10.0f, 0.5f, 13.0f, 150, 120, 84);                                                                // Joe's mini ramp
+            gbox(35, 0, -7.6f, 37, 2.4f, -7.4f, 60, 110, 200); gbox(34.8f, 2.4f, -7.8f, 37.2f, 2.5f, -6.4f, 60, 110, 200);              // bus shelter
+            gbox(-38, 0, -8.8f, -34.4f, 1.3f, -7.2f, 170, 40, 40); gbox(-37.2f, 1.3f, -8.7f, -35.8f, 2.0f, -7.3f, 150, 30, 30);          // Steve's truck
+        } else if (g == 1) {
+            BIND(tWalk); BEGIN(GL_QUADS); C(255, 255, 255); gquad(-40, -12, 40, -9, 0, 12); END();
+            BIND(tRoadEW); BEGIN(GL_QUADS); gquad(-40, 14, 40, 22, 0, 8); END();
+            BIND(0);
+            gbox(-40, 0, -9, -20.01f, 0.02f, 10, 50, 50, 56); gbox(-19.99f, 0, -9, -0.01f, 0.02f, 10, 50, 50, 56);
+            gbox(0.01f, 0, -9, 19.99f, 0.02f, 10, 50, 50, 56); gbox(20.01f, 0, -9, 40, 0.02f, 10, 50, 50, 56);                      // the lot
+            for (int i = 0; i < 14; i++) { float x = -36 + i * 5.4f; gbox(x, 0.02f, -7, x + 0.15f, 0.09f, -2, 230, 230, 230); gbox(x, 0.02f, 2, x + 0.15f, 0.09f, 7, 230, 230, 230); }
+            gbox(-1, 0, 10.4f, 5, 0.04f, 13.6f, 70, 70, 78); gbox(1.6f, 0.04f, 11.6f, 2.4f, 0.12f, 12.4f, 230, 60, 60);              // drive-thru lane and bell strip
+            gbox(-3, 0, 10.2f, -2.8f, 2.6f, 10.4f, 90, 90, 100); gbox(-4.2f, 2.0f, 10.1f, -1.6f, 2.8f, 10.5f, 30, 80, 170);         // DONATIONS sign
+            gbox(-37, 0, 7.4f, -35, 2.4f, 7.6f, 60, 110, 200); gbox(-37.2f, 2.4f, 7.2f, -34.8f, 2.5f, 8.6f, 60, 110, 200);          // bus shelter
+            for (int i = 0; i < 4; i++) { float x = -30 + i * 20.0f; gbox(x - 0.1f, 0, 0, x + 0.1f, 6, 0.2f, 90, 90, 100); gbox(x - 0.8f, 6, -0.2f, x + 0.8f, 6.2f, 0.4f, 255, 240, 200); }
+            gbox(9, 0, 6, 10.8f, 1.4f, 9.6f, 60, 140, 80); gbox(-22, 0, -3, -20.4f, 1.0f, -1.8f, 200, 200, 210);                    // cart return, stray cart
+        } else {
+            BIND(tField); BEGIN(GL_QUADS); C(255, 255, 255); gquad(-38, 4, -10, 36, 0, 8); gquad(10, 12, 24, 36, 0, 8); END();
+            BIND(tRoad); BEGIN(GL_QUADS); C(214, 180, 130); gquad(-3, -12, 3, 40, 0, 8); END();
+            BIND(0);
+            gbox(26, 0, 16, 39, 0.03f, 38, 60, 120, 200);                                                                           // the lake
+            gbox(30 - 0.25f, 0, 2, 30 + 0.25f, 7, 2.5f, 150, 150, 160);                                                             // windmill tower
+            gbox(27.2f, 6.6f, 2.6f, 32.8f, 7.0f, 2.7f, 240, 240, 240); gbox(29.8f, 4.2f, 2.6f, 30.2f, 9.8f, 2.7f, 240, 240, 240);
+            gbox(4, 0, -16, 8, 0.9f, -13.4f, 150, 110, 70); gbox(4.2f, 0.9f, -15.8f, 7.8f, 1.0f, -13.6f, 230, 210, 150);            // guinea pig hutch
+            gbox(4.8f, 1.0f, -15, 5.2f, 1.2f, -14.6f, 250, 250, 250); gbox(6.2f, 1.0f, -14.8f, 6.6f, 1.2f, -14.4f, 200, 140, 80);
+            for (int i = 0; i < 9; i++) gbox(-10 + i * 2.5f, 0, 1.6f, -9.9f + i * 2.5f, 1.0f, 1.7f, 120, 90, 56);
+            gbox(-10, 0.6f, 1.62f, 10, 0.7f, 1.68f, 120, 90, 56);
+            gtree(-34, -8, 1.3f); gtree(34, -8, 1.2f); gtree(-36, -34, 1.4f); gtree(36, -32, 1.1f); gtree(20, 6, 1.0f);
+            gbox(-2, 0, 30, 2, 1.3f, 31.8f, 170, 40, 40); gbox(-1.2f, 1.3f, 30.2f, 0.4f, 2.0f, 31.6f, 150, 30, 30);                 // the truck
+            gbox(-8, 0, 12, -4, 0.03f, 16, 150, 110, 64);                                                                           // the brawling spot
+        }
+        dl_ground[gq] = rec_end();
+    }
+    for (int i = 0; i < dd->nb; i++) {
+        const Bldg *b = &dd->b[i];
+        if (!btex[cur][i]) btex[cur][i] = load_pal16(b->tex, 128, 64);
+        rec_begin();
+        poly(31, 0);
+        BIND(0);
+        float w = (b->x1 - b->x0) / 2, d = (b->z1 - b->z0) / 2, h = b->h;
+        box(-w, 0, -d, w, h, d, b->r, b->g, b->b);
+        box(-w - 0.2f, h, -d - 0.2f, w + 0.2f, h + 0.3f, d + 0.2f, b->r * 3 / 5, b->g * 3 / 5, b->b * 3 / 5);
+        float fz = b->face == 0 ? d + 0.03f : -d - 0.03f, fw = w > 9 ? 9 : w, fh = h > 6 ? 6 : h;                 // storefront texture centred on the door
+        BIND(btex[cur][i]); BEGIN(GL_QUADS); C(255, 255, 255);
+        if (b->face == 0) { T(0, 64); V(-fw, 0, fz); T(128, 64); V(fw, 0, fz); T(128, 0); V(fw, fh, fz); T(0, 0); V(-fw, fh, fz); }
+        else { T(0, 64); V(fw, 0, fz); T(128, 64); V(-fw, 0, fz); T(128, 0); V(-fw, fh, fz); T(0, 0); V(fw, fh, fz); }
+        END(); BIND(0);
+        float mz = b->face == 0 ? d : -d - 1.2f;
+        box(-1.1f, 0.01f, mz, 1.1f, 0.04f, mz + 1.2f, 240, 220, 80);                                              // yellow doormat marks the way in
+        dl_bldg[i] = rec_end();
+    }
+    rec_pool(NULL);
+    nn = dd->nn;
+    for (int i = 0; i < nn; i++) {
+        const NpcDef *d = &dd->n[i];
+        N[i] = (Npc){ .lk = d->cast < 100 ? cast_look(d->cast) : town_look(d->cast - 100), .x = d->x, .z = d->z, .hx = d->x, .hz = d->z, .yaw = 180, .timer = 60 + i * 37, .d = d };
+    }
+    glClearColor(dd->sky[0], dd->sky[1], dd->sky[2], 31);
+    bgm_start(dd->bgm);
+}
+
+static void door_pos(const Bldg *b, float *x, float *z) { *x = (b->x0 + b->x1) / 2; *z = b->face == 0 ? b->z1 + 0.9f : b->z0 - 0.9f; }
+
+// ---------------------------------------------------------------- phone (bottom screen)
+static u16 *sub;
+static u16 mapbuf[256 * 192];
+static int talk_npc = -1, talk_line, talk_chars, prompt_door = -1, prompt_exit = -1;
+#define MX(x) (128 + (int)((x) * 2.6f))
+#define MY(z) (96 + (int)((z) * 1.6f))
+
+static void phone_static(void)
+{
+    u16 *fb = mapbuf;
+    for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2, 3, 6));
+    fill_rect(fb, 0, 0, 256, 20, RGB15(4, 5, 10)); fill_rect(fb, 0, 20, 256, 21, RGB15(29, 23, 7));
+    draw_text(fb, font_ui_bin, 6, 4, dd->name, RGB15(26, 27, 31));
+    fill_rect(fb, 4, 24, 252, 166, dd->ground == 2 ? RGB15(9, 13, 6) : RGB15(6, 12, 6));
+    if (dd->ground == 0) { fill_rect(fb, 4, MY(-4), 252, MY(4), RGB15(8, 8, 10)); fill_rect(fb, MX(-4), 24, MX(4), 166, RGB15(8, 8, 10)); }
+    if (dd->ground == 1) { fill_rect(fb, 4, MY(-9), 252, MY(10), RGB15(6, 6, 8)); fill_rect(fb, 4, MY(14), 252, MY(22), RGB15(9, 9, 11)); }
+    if (dd->ground == 2) { fill_rect(fb, MX(-3), MY(-12), MX(3), 166, RGB15(18, 14, 9)); fill_rect(fb, MX(26), MY(16), 252, 160, RGB15(6, 12, 22)); }
+    for (int i = 0; i < dd->nb; i++) {
+        const Bldg *b = &dd->b[i];
+        int x0 = MX(b->x0), x1 = MX(b->x1), y0 = MY(b->z0), y1 = MY(b->z1);
+        if (y0 < 24) y0 = 24;
+        fill_rect(fb, x0, y0, x1 - 1, y1, CC_RGB(b->r * 2 / 3, b->g * 2 / 3, b->b * 2 / 3));
+        float dx, dz; door_pos(b, &dx, &dz); fill_rect(fb, MX(dx) - 2, MY(dz) - 2, MX(dx) + 2, MY(dz) + 2, RGB15(31, 28, 8));
+        const char *nm = b->name; char sh[8];
+        if (text_width(font_ui_bin, nm) > x1 - x0 - 2) { strncpy(sh, nm, (x1 - x0) / 7); sh[(x1 - x0) / 7] = 0; nm = sh; }
+        draw_text_c(fb, font_ui_bin, (x0 + x1) / 2, (y0 + y1) / 2 - 6, nm, RGB15(31, 31, 31));
+    }
+    for (int i = 0; i < dd->ne; i++) fill_rect(fb, MX(dd->e[i].x) - 2, MY(dd->e[i].z) - 2, MX(dd->e[i].x) + 3, MY(dd->e[i].z) + 3, dd->e[i].to == 255 ? RGB15(20, 20, 24) : RGB15(10, 28, 14));
+    fill_rect(fb, 0, 170, 256, 192, RGB15(3, 3, 7)); fill_rect(fb, 0, 170, 256, 171, RGB15(29, 23, 7));
+}
+
+static void wrap_text(u16 *fb, int x, int y, int w, const char *s, int n, u16 col)
+{
+    char line[64]; int ll = 0, cx = 0; char word[40]; int wl = 0, shown = 0;
+    for (int i = 0;; i++) {
+        char ch = s[i];
+        if (shown >= n) ch = 0;
+        if (ch == ' ' || ch == 0) {
+            word[wl] = 0;
+            int ww = text_width(font_ui_bin, word) + 4;
+            if (cx + ww > w && ll) { line[ll] = 0; draw_text(fb, font_ui_bin, x, y, line, col); y += 13; ll = 0; cx = 0; }
+            for (int k = 0; k < wl; k++) line[ll++] = word[k];
+            line[ll++] = ' '; cx += ww; wl = 0;
+            if (ch == 0) break;
+        } else if (wl < 39) word[wl++] = ch;
+        shown++;
+    }
+    line[ll] = 0; draw_text(fb, font_ui_bin, x, y, line, col);
+}
+
+static void phone_draw(float px, float pz, float pyaw)
+{
+    u16 *fb = ui_back;
+    memcpy(fb, mapbuf, sizeof mapbuf);
+    char b[24]; sprintf(b, "$%d", money); draw_text(fb, font_ui_bin, 214, 4, b, RGB15(31, 26, 8));
+    for (int i = 0; i < nn; i++) { int x = MX(N[i].x), y = MY(N[i].z); fill_rect(fb, x - 1, y - 1, x + 2, y + 2, N[i].d->cast < 100 ? RGB15(31, 26, 6) : RGB15(24, 24, 28)); }
+    int x = MX(px), y = MY(pz);
+    fill_rect(fb, x - 2, y - 2, x + 3, y + 3, RGB15(8, 20, 31));
+    int fx = x + (int)(sinf(pyaw / 57.3f) * 6), fy = y + (int)(cosf(pyaw / 57.3f) * 4);
+    fill_rect(fb, fx - 1, fy - 1, fx + 1, fy + 1, RGB15(31, 31, 31));
+    if (talk_npc >= 0 || prompt_door >= 0 || prompt_exit >= 0) { fill_rect(fb, 4, 108, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 108, 252, 109, RGB15(29, 23, 7)); }
+    if (talk_npc >= 0) {
+        const NpcDef *d = N[talk_npc].d; int tx = 10;
+        if (d->cast < 100) { const u16 *pp = cast_portrait(d->cast); for (int yy = 0; yy < 46; yy++) for (int xx = 0; xx < 46; xx++) fb[(116 + yy) * 256 + 8 + xx] = pp[yy * 46 + xx] | BIT(15); tx = 60; }
+        draw_text(fb, font_big_bin, tx, 111, d->name, RGB15(31, 26, 8));
+        wrap_text(fb, tx, 131, 246 - tx, d->lines[talk_line], talk_chars, RGB15(31, 31, 31));
+        draw_text(fb, font_ui_bin, 6, 175, "A: NEXT", RGB15(20, 21, 27));
+    } else if (prompt_door >= 0) {
+        const Bldg *bd = &dd->b[prompt_door];
+        draw_text(fb, font_big_bin, 10, 111, bd->name, RGB15(31, 26, 8));
+        wrap_text(fb, 10, 131, 236, bd->kind == K_MATCH ? (world_story ? "Your match is tonight. Ready?" : "Tonight's card is open. Step in for a match.") : "The door's open.", 999, RGB15(31, 31, 31));
+        draw_text(fb, font_ui_bin, 6, 175, "A: ENTER   B: BACK", RGB15(20, 21, 27));
+    } else if (prompt_exit >= 0) {
+        draw_text(fb, font_big_bin, 10, 111, dd->e[prompt_exit].label, RGB15(31, 26, 8));
+        wrap_text(fb, 10, 131, 236, dd->e[prompt_exit].msg, 999, RGB15(31, 31, 31));
+        draw_text(fb, font_ui_bin, 6, 175, dd->e[prompt_exit].to == 255 ? "B: BACK" : "A: GO   B: BACK", RGB15(20, 21, 27));
+    } else if (world_story && world_goal) {
+        fill_rect(fb, 4, 116, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 116, 252, 117, RGB15(29, 23, 7));
+        draw_text(fb, font_ui_bin, 10, 119, "GOAL", RGB15(31, 26, 8));
+        wrap_text(fb, 10, 132, 236, world_goal, 999, RGB15(31, 31, 31));
+        draw_text(fb, font_ui_bin, 6, 175, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
+    } else draw_text(fb, font_ui_bin, 6, 175, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
+    ui_flip(sub);
+}
+
+static int blocked(float x, float z)
+{
+    if (x < -38.5f || x > 38.5f || z < -38.5f || z > 38.5f) return 1;
+    for (int i = 0; i < dd->nb; i++) { const Bldg *b = &dd->b[i]; if (x > b->x0 - 0.4f && x < b->x1 + 0.4f && z > b->z0 - 0.4f && z < b->z1 + 0.4f) return 1; }
+    return 0;
+}
+
+static void walk_pose_simple(Pose *p, float walk, float speed, int run)
+{
+    memset(p, 0, sizeof *p);
+    float s = sinf(walk), amp = speed > 0.001f ? 1.0f : 0.0f;
+    p->sh[0] = 8 - 22 * s * amp * (run ? 1.6f : 1); p->sh[1] = 8 + 22 * s * amp * (run ? 1.6f : 1);
+    p->roll[0] = p->roll[1] = 10; p->el[0] = p->el[1] = run && amp ? 80 : 14;
+    p->hip[0] = 24 * s * amp * (run ? 1.4f : 1); p->hip[1] = -24 * s * amp * (run ? 1.4f : 1);
+    p->kn[0] = (s < 0 ? -s * 34 : 4) * amp + 3; p->kn[1] = (s > 0 ? s * 34 : 4) * amp + 3;
+    p->hroll[0] = p->hroll[1] = 4;
+    p->torso = run && amp ? 12 : sinf(frame * 0.06f) * 1.2f;
+    p->py = -MAT_Y - fabsf(s) * 0.03f * amp + sinf(frame * 0.06f) * 0.006f;
+}
+
+static void npc_update(Npc *n, int i, float px, float pz)
+{
+    if (i == talk_npc) { n->speed = 0; n->yaw = atan2f(px - n->x, pz - n->z) * 57.3f; return; }
+    if (--n->timer <= 0) { n->timer = 120 + rand() % 240; if (rand() & 1) { float a = (rand() % 628) / 100.0f; n->hx = n->d->x + cosf(a) * 3; n->hz = n->d->z + sinf(a) * 3; } }
+    float dx = n->hx - n->x, dz = n->hz - n->z, d = sqrtf(dx * dx + dz * dz);
+    n->speed = 0;
+    if (d > 0.3f) {
+        float nx = n->x + dx / d * 0.018f, nz = n->z + dz / d * 0.018f;
+        if (!blocked(nx, nz)) { n->x = nx; n->z = nz; n->speed = 0.018f; n->walk += 0.14f; n->yaw = atan2f(dx, dz) * 57.3f; }
+        else { n->hx = n->x; n->hz = n->z; }
+    }
+}
+
+// START menu: resume, the handheld (if owned), quit to title. Returns 1 to leave the world.
+static int pause_menu(void)
+{
+    static const char *G[8] = { "HOUNDS: DESERT OPS", "VIPER BROS", "PILLMAN", "LAST DREAM", "CRUISIN' THE PLANET", "DIRT ROAD BRAWLER", "TRIPLE T'S CARVED QUEST", "AIR HOCKEY" };
+    int sel = 0, mode = 0, dirty = 1;
+    while (1) {
+        int n = mode ? 8 : 3;
+        if (dirty) {
+            dirty = 0;
+            u16 *fb = ui_back;
+            for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(3 + y / 40, 2 + y / 60, 7 + y / 26));
+            fill_rect(fb, 0, 0, 256, 24, RGB15(8, 3, 14)); fill_rect(fb, 0, 24, 256, 26, RGB15(29, 23, 7));
+            draw_text_c(fb, font_big_bin, 128, 4, mode ? "NOTAREAL POCKET" : "PAUSED", RGB15(31, 31, 31));
+            for (int i = 0; i < n; i++) {
+                const char *s = mode ? G[i] : i == 0 ? "RESUME" : i == 1 ? (has_handheld ? "PLAY THE HANDHELD" : "HANDHELD (NOT OWNED - $60 AT WALTON OR SHAWN'S)") : world_story ? "(FINISH TONIGHT'S MATCH TO LEAVE)" : "QUIT TO TITLE";
+                int y0 = mode ? 30 + i * 17 : 44 + i * 36, h = mode ? 15 : 28;
+                fill_rect(fb, 12, y0, 244, y0 + h, i == sel ? RGB15(24, 18, 4) : RGB15(5, 5, 10));
+                draw_text_c(fb, mode || i == 1 ? font_ui_bin : font_big_bin, 128, y0 + (h - 13) / 2, s, RGB15(31, 31, 31));
+            }
+            draw_text(fb, font_ui_bin, 6, 176, "TAP, OR UP/DOWN + A      B: BACK", RGB15(20, 21, 27));
+            ui_flip(sub);
+        }
+        input_scan();
+        u32 k = keys_down();
+        int pick = -1;
+        if (k & KEY_UP) { sel = (sel + n - 1) % n; dirty = 1; }
+        if (k & KEY_DOWN) { sel = (sel + 1) % n; dirty = 1; }
+        if (k & KEY_A) pick = sel;
+        if (k & KEY_TOUCH) { touchPosition tp; touch_get(&tp); for (int i = 0; i < n; i++) { int y0 = mode ? 30 + i * 17 : 44 + i * 36, h = mode ? 15 : 28; if (tp.py >= y0 && tp.py < y0 + h) pick = i; } }
+        if (k & (KEY_B | KEY_START)) { if (mode) { mode = 0; sel = 1; dirty = 1; } else return 0; }
+        if (pick >= 0) {
+            if (mode) { bgm_stop(); arcade_free(sub, pick, 1); glClearColor(dd->sky[0], dd->sky[1], dd->sky[2], 31); bgm_start(dd->bgm); dirty = 1; }
+            else if (pick == 0) return 0;
+            else if (pick == 1) { if (has_handheld) { mode = 1; sel = 0; } dirty = 1; }
+            else if (!world_story) return 1;
+        }
+        swiWaitForVBlank();
+    }
+}
+
+void world_run(u16 *subfb, int player)
+{
+    sub = subfb;
+    cur = 0; dd = &DIST[0];
+    build_district();
+    phone_static();
+    const Look *me = cast_look(player);
+    float px = dd->sx, pz = dd->sz, pyaw = 180, walk = 0, speed = 0;
+    float cxs = px, czs = pz + 10.5f;
+    talk_npc = -1; prompt_door = -1; prompt_exit = -1;
+    int quit = 0;
+
+    while (!quit) {
+        frame++;
+        input_scan();
+        u32 kd = keys_down(), kh = keys_held();
+        int run = (kh & (KEY_R | KEY_B)) != 0, redraw = 0;
+
+        if (talk_npc >= 0) {
+            const NpcDef *d = N[talk_npc].d;
+            int len = strlen(d->lines[talk_line]);
+            if (talk_chars < len) talk_chars++;
+            if (kd & KEY_A) {
+                if (talk_chars < len) talk_chars = len;
+                else if (++talk_line >= 4 || !d->lines[talk_line][0]) talk_npc = -1;
+                else talk_chars = 0;
+            }
+            speed = 0; redraw = 1;
+        } else if (prompt_door >= 0) {
+            if (kd & KEY_B) prompt_door = -1;
+            if (kd & KEY_A) {
+                const Bldg *b = &dd->b[prompt_door];
+                float dx, dz; door_pos(b, &dx, &dz);
+                if (b->kind == K_MATCH && world_story) { prompt_door = -1; break; }
+                bgm_stop();
+                if (b->kind == K_MATCH) {
+                    static const int OPP[11] = { C_VIPER, C_DANNY, C_JOE, C_STEVE, C_AUSTIN, C_REBECCA, C_MICHELLE, C_SQUID, C_MONTE, C_THIEF, C_VANE };
+                    int o = pick_cast(sub, "TONIGHT'S OPPONENT", OPP, 11, NULL);
+                    glClearColor(4, 4, 8, 31);
+                    if (o >= 0 && o != player) { int win = match_run(sub, player, o); money += win ? 60 : 20; game_save(); }
+                }
+                else if (b->kind == K_HOLO) { world_tex_free(-1); interior_run(sub, player); build_district(); }
+                else if (b->kind == K_JOE) house_run(sub, player);
+                else room_run(sub, player, b->arg);
+                glClearColor(dd->sky[0], dd->sky[1], dd->sky[2], 31);
+                bgm_start(dd->bgm);
+                px = dx; pz = dz + (b->face == 0 ? 0.6f : -0.6f); pyaw = b->face == 0 ? 0 : 180;
+                prompt_door = -1;
+            }
+            speed = 0; redraw = 1;
+        } else if (prompt_exit >= 0) {
+            const Exit *e = &dd->e[prompt_exit];
+            if (kd & KEY_B) prompt_exit = -1;
+            else if ((kd & KEY_A) && e->to != 255) {
+                cur = e->to; dd = &DIST[cur]; px = e->ax; pz = e->az; cxs = px; czs = pz + 10.5f;
+                build_district(); phone_static(); prompt_exit = -1;
+            } else if (kd & KEY_A) { sfx(SFX_BELL); prompt_exit = -1; }
+            speed = 0; redraw = 1;
+        } else {
+            if (kd & KEY_START) { if (pause_menu()) quit = 1; redraw = 1; }
+            float dx = 0, dz = 0;
+            if (kh & KEY_LEFT) dx -= 1;
+            if (kh & KEY_RIGHT) dx += 1;
+            if (kh & KEY_UP) dz -= 1;
+            if (kh & KEY_DOWN) dz += 1;
+            speed = 0;
+            if (dx || dz) {
+                float l = sqrtf(dx * dx + dz * dz), sp = run ? 0.095f : 0.05f;
+                float nx = px + dx / l * sp, nz = pz + dz / l * sp;
+                if (!blocked(nx, pz)) px = nx;
+                if (!blocked(px, nz)) pz = nz;
+                float ty = atan2f(dx, dz) * 57.3f, d2 = ty - pyaw;
+                while (d2 > 180) d2 -= 360;
+                while (d2 < -180) d2 += 360;
+                pyaw += d2 * 0.3f;
+                speed = sp; walk += run ? 0.32f : 0.2f;
+                if (((int)(walk / 3.14f)) != ((int)((walk - (run ? 0.32f : 0.2f)) / 3.14f))) sfx(SFX_STEP);
+            }
+            // walking onto a doormat or up to a bus stop opens its prompt straight away; A works too
+            int nd = -1, ne = -1;
+            for (int i = 0; i < dd->nb; i++) { float ddx, ddz; door_pos(&dd->b[i], &ddx, &ddz); float ex = ddx - px, ez = ddz - pz; if (ex * ex + ez * ez < 1.6f) nd = i; }
+            for (int i = 0; i < dd->ne; i++) { float ex = dd->e[i].x - px, ez = dd->e[i].z - pz; if (ex * ex + ez * ez < 3.0f) ne = i; }
+            static int armed = 1;
+            if (nd < 0 && ne < 0) armed = 1;
+            if (kd & KEY_A) {
+                float fx = sinf(pyaw / 57.3f), fz = cosf(pyaw / 57.3f), best = 2.4f;
+                for (int i = 0; i < nn; i++) {
+                    float ex = N[i].x - px, ez = N[i].z - pz, d = sqrtf(ex * ex + ez * ez);
+                    if (d < best && (ex * fx + ez * fz) > -0.2f) { best = d; talk_npc = i; }
+                }
+                if (talk_npc >= 0) { talk_line = 0; talk_chars = 0; }
+                else if (nd >= 0) prompt_door = nd;
+                else if (ne >= 0) prompt_exit = ne;
+            } else if (armed && (dx || dz)) {
+                if (nd >= 0) { prompt_door = nd; armed = 0; }
+                else if (ne >= 0) { prompt_exit = ne; armed = 0; }
+            }
+        }
+        for (int i = 0; i < nn; i++) npc_update(&N[i], i, px, pz);
+
+        cxs += (px - cxs) * 0.08f; czs += (pz + 10.5f - czs) * 0.08f;
+        glMatrixMode(GL_MODELVIEW);
+        glLoadIdentity();
+        float ox = cxs, oz = czs - 10.5f;
+        gluLookAt(0, 6.0f * SC, 10.5f * SC, 0, 2.0f * SC, 0, 0, 1, 0);
+        glTranslatef(-ox * SC, 0, -oz * SC);
+        for (int q = 0; q < 4; q++) {
+            if (fabsf(QC[q][0] - ox) > 44 || QC[q][1] - oz > 34 || QC[q][1] - oz < -52) continue;
+            glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); glCallList(dl_ground[q]); glPopMatrix(1);
+        }
+        for (int i = 0; i < dd->nb; i++) {
+            const Bldg *b = &dd->b[i];
+            if (b->x0 - ox > 22 || b->x1 - ox < -22 || b->z0 - oz > 14 || b->z1 - oz < -40) continue;
+            glPushMatrix(); glTranslatef((b->x0 + b->x1) * 0.5f * SC, 0, (b->z0 + b->z1) * 0.5f * SC); glCallList(dl_bldg[i]); glPopMatrix(1);
+        }
+        lights_on();
+        Pose pp;
+        walk_pose_simple(&pp, walk, speed, run);
+        draw_wrestler(me, px, pz, pyaw, &pp, 2);
+        for (int i = 0; i < nn; i++) {
+            float ex = N[i].x - ox, ez = N[i].z - oz;
+            if (fabsf(ex) > 13 || ez > 9 || ez < -22 || N[i].lk == me) continue;
+            Pose np; walk_pose_simple(&np, N[i].walk, N[i].speed, 0);
+            wr_lod = 1; draw_wrestler(N[i].lk, N[i].x, N[i].z, N[i].yaw, &np, 3 + i); wr_lod = 0;
+        }
+        glFlush(0);
+        swiWaitForVBlank();
+        if (redraw || (frame & 7) == 0) phone_draw(px, pz, pyaw);
+    }
+    bgm_stop();
+    world_tex_free(-1);
+    glClearColor(4, 4, 8, 31);
+}

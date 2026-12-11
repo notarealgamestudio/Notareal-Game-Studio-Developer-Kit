@@ -1,3 +1,19 @@
+# Jabroni Hawk is in the ICW menu now (11 December 2026)
+`ICW Indie Promotion.nds` is 1,907,076 B (md5 `c77f5d49`). Two things are new.
+
+The main menu has a fifth entry: a **JABRONI HAWK** bar across the bottom of the screen, gold when it is picked.
+Touch it, or move the pad to it, and press A. The skater starts at once, on Joe's floor, with no walk through
+story mode. Joe's house in story mode still works as before.
+
+Flips, grinds and the revert were dead: X and Y live in the ARM7's keypad register and did not reach the game.
+They do now, so Y is a flip, X is a grind or a lip trick, R is the spin and the revert, as the bar at the bottom
+says. The air works too: one ollie in the plaza showed `OLLIE + KICKFLIP + INDY` at `196 x 3` while the skater was
+in the air, then landed `PERFECT LANDING` and banked `349 x 4 = 1396`.
+
+The source now builds: `ds/icw_source` has a BlocksDS Makefile, the data files and every source file, so
+`make` there writes the ROM. See `ds/artifacts/icw_wrestling/SOURCE.md`.
+Not on the handheld yet: the ROM was seen in DeSmuME, not on the RG DS Plus.
+
 # Two N64 games rebuilt (11 December 2026)
 `BMac Goes to War.z64` is 2,101,248 B (md5 `3c6bd8a1`). Play is one view now: the camera sits at Bmac's eyes and his
 own third-person body is not drawn, so his back and the floating hands are no longer on screen together. The fists and
@@ -13,7 +29,7 @@ handheld:
 - `roms/NDS` (7) — open with DraStic
 - `roms/N64` (6) — open with the N64 core
 - `roms/SFC` (4), `roms/GB` (2), `roms/GBC` (2), `roms/GBA` (2), `roms/NES` (1), `roms/PSX` (2, open the `.cue`)
-Five files are newer than the 10 December pack: `ICW Indie Promotion.nds` (1,907,076 B `5964a74a`, every move and hold
+Five files are newer than the 10 December pack: `ICW Indie Promotion.nds` (1,907,076 B `c77f5d49`, every move and hold
 drawn as two bodies, Viper Bros ends on level 8), `Somari Maker.nds` (522,620 B `70a93626`, the spin dash), `BMac Goes to
 War.z64` (2,101,248 B `3c6bd8a1`, one first-person view), `Convenience Store 64.z64` (4,198,400 B `e5c13d10`, no
 crash before the menu) and `Tony Soprano Pro Skater - Glorified Crew.nds` (564,604 B `45378802`, the eight-pass play
@@ -21,7 +37,7 @@ fixes with all ten songs). The rest are the 10 December builds and did not chang
 and the store booted in the headless ParaLLEl N64 core. Nothing here was played on the handheld.
 
 # The wrestlers now wrestle, and Viper Bros has an ending (11 December 2026)
-The ICW file is 1,907,076 B (md5 `5964a74a`). Two things changed.
+The ICW file is 1,907,076 B (md5 `c77f5d49`). Two things changed.
 
 **The wrestling.** Every grapple move and every hold is drawn as two bodies doing that move, not two men standing near
 each other. A body slam lifts a man off the mat and drops him. A DDT puts his head under the arm and drives it into the
@@ -45,12 +61,12 @@ Copy the file from `roms/NDS` and open it with DraStic. Delete the older copy fi
 
 # One zip with both games (10 December 2026)
 `ICW_and_Tony_2026-12-10.zip` (0.9 MB) holds just two files, both in `roms/NDS`:
-- `ICW Indie Promotion.nds` 1,907,076 B `5964a74a` — the new Cruisin' the Planet: easy steering and crashes that tumble;
+- `ICW Indie Promotion.nds` 1,907,076 B `c77f5d49` — the new Cruisin' the Planet: easy steering and crashes that tumble;
 - `Tony Soprano Pro Skater - Glorified Crew.nds` 564,604 B `45378802` — the DS game with its original ten songs.
 `README.txt` inside says what changed and what was checked. Copy both files to `roms/NDS` and open them with DraStic.
 
 # Cruisin' the Planet: easy steering and real crashes (10 December, late)
-The ICW file is 1,907,076 B (md5 `5964a74a`). In the Holo Hits arcade, Cruisin' the Planet now has steering that holds:
+The ICW file is 1,907,076 B (md5 `c77f5d49`). In the Holo Hits arcade, Cruisin' the Planet now has steering that holds:
 the car stays in its lane with your thumb off the D-pad, and a bend is a small correction instead of a fight. Hitting a
 car or the guard rail wrecks the car: it spins, rolls, hops and throws sparks and dust, the camera shakes, the message
 says WRECKED!, TOTALED! or OFF THE TRACK!, the body shows damage, and after a moment the car is back on the road with the
@@ -64,12 +80,12 @@ Both Tony Soprano Pro Skater ROMs changed on 10 December, and the DS file change
 The DS game has its original soundtrack back: ten songs are inside the ROM. One plays on the title card, one in the menu, and eight take turns on the levels. The six songs of the 10 December build are gone. Older DS copies were built without songs, so they were silent. The N64 game has no music player and does not play music; its game is otherwise unchanged.
 
 # Check your ICW file first
-The ICW Indie Promotion ROM must be 1,907,076 B (md5 `5964a74a`). If yours is 1,863,044 B, it is the 9 December build: it has no John Pork, no big 6 and no big 7 in Triple T's Carved Quest, the old racing cars, and no crashes in the race. Delete it from the handheld, then copy the file from a zip below. Both 9 December packs now carry the 10 December ICW as well.
+The ICW Indie Promotion ROM must be 1,907,076 B (md5 `c77f5d49`). If yours is 1,863,044 B, it is the 9 December build: it has no John Pork, no big 6 and no big 7 in Triple T's Carved Quest, the old racing cars, and no crashes in the race. Delete it from the handheld, then copy the file from a zip below. Both 9 December packs now carry the 10 December ICW as well.
 
 # Every ROM changed today (10 December 2026)
 `Notareal_ROMs_today_2026-12-10.zip` (1.6 MB) holds all seven ROMs that changed today, in the handheld's folders:
 - `roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds` 564,604 B `45378802` — a manual starts on D-pad UP then DOWN (nose manual: DOWN then UP), a vert ramp gives you real air, X on the coping grinds it instead of stopping, Bada Bing's back wall no longer covers a vert ramp and its rope line runs along the side wall, and the dancers walk across the flat; the original ten songs are in the ROM (title, menu and eight level songs); this build also keeps the fixed vert ramps, the new button layout, Tailslide, Invert and Bluntslide
-- `roms/NDS/ICW Indie Promotion.nds` 1,907,076 B `5964a74a` — the wrestler's own face from the photo on a drawn head with hair, neck and shoulders on the picker, the Thief's mask photo, full names, a typed nickname, a taunt per wrestler, Rumble Royale, walking up the steps and between the ropes, a tap out in Last Man Standing, and the chair and kendo stick in the hand; a pin is now a race with the referee, so a singles match lasts minutes; in story mode each chapter's match is harder than the last (chapter 1's rival hits at 85% and only covers a man under 20% health, chapter 8's at 120% and under 55%); Jabroni Hawk has the same layout and the same vert ramp fix
+- `roms/NDS/ICW Indie Promotion.nds` 1,907,076 B `c77f5d49` — the wrestler's own face from the photo on a drawn head with hair, neck and shoulders on the picker, the Thief's mask photo, full names, a typed nickname, a taunt per wrestler, Rumble Royale, walking up the steps and between the ropes, a tap out in Last Man Standing, and the chair and kendo stick in the hand; a pin is now a race with the referee, so a singles match lasts minutes; in story mode each chapter's match is harder than the last (chapter 1's rival hits at 85% and only covers a man under 20% health, chapter 8's at 120% and under 55%); Jabroni Hawk has the same layout and the same vert ramp fix
 - `roms/NDS/Somari Maker.nds` 522,620 B `70a93626` — hold DOWN and tap A to charge a spin dash (each tap spins the hero faster and fills the bar; release DOWN to launch at up to 1.5x run speed); the wide loop, the Sonic tunnels, Dr. Gatorman
 - `roms/NDS/Friendship Bracelets.nds` 248,700 B `42e43279` and `roms/NDS/Hollow Chorus.nds` 330,108 B `1731d1f4` — both had an empty game-data block and booted into nothing; they boot into their own game now
 - `roms/N64/Tony Soprano Pro Skater - Glorified Crew.z64` 2,101,248 B `5d95c20b` — rebuilt from the same fixed engine as the DS build, with the ramp launch, the coping grind and the D-pad manual; its second and third flip in one air are open (B again after 4 frames gives DOUBLE and TRIPLE), so the N64 vert ramps and air combos match the DS ones
@@ -113,7 +129,7 @@ For ICW use `New_ROMs_2026-12-10.zip` below; for the rest of the library use `No
 # New ROMs (10 December 2026) — just the two skaters
 `New_ROMs_2026-12-10.zip` (1.1 MB) holds only the builds with the new button layout:
 - `roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds` 563,580 B `4d02bd4a` (Tony Soprano is on the owner's layout: B ollie, direction+Y flips with double/triple, direction+A grabs, direction+X grinds, top+X lip tricks, d-pad flat tricks, L/R spin, tap R revert, L+B nollie; the missing Tailslide, Invert and Bluntslide are real tricks now, and the TRICKS screen lists every move)
-- `roms/NDS/ICW Indie Promotion.nds` 1,907,076 B `5964a74a` (the wrestler picker shows each wrestler's own face from the photo, set on a drawn head with hair, neck and shoulders, instead of the flat face wrap, the Thief's head and menu picture come from his white-mask photo, and the picker shows the whole name instead of cutting the end off; a touch keyboard in the creator lets you type a nickname of your own; every wrestler has a taunt of his or her own, each one a different motion; Rumble Royale replaces the two out of three falls, with a new man down the ramp every 60 seconds and an elimination only by throwing a man over the top rope; the wrestlers now walk up the steel steps and step between the ropes into the ring instead of gliding through them; in Last Man Standing a tap out wins as well as the 10 count, and after the bell the winner steps between the ropes and leaves the ring; the same layout and the same new tricks for Jabroni Hawk; in a No DQ match the steel chair and the kendo stick now sit in the hand and swing with the arm instead of sitting inside the body)
+- `roms/NDS/ICW Indie Promotion.nds` 1,907,076 B `c77f5d49` (the wrestler picker shows each wrestler's own face from the photo, set on a drawn head with hair, neck and shoulders, instead of the flat face wrap, the Thief's head and menu picture come from his white-mask photo, and the picker shows the whole name instead of cutting the end off; a touch keyboard in the creator lets you type a nickname of your own; every wrestler has a taunt of his or her own, each one a different motion; Rumble Royale replaces the two out of three falls, with a new man down the ramp every 60 seconds and an elimination only by throwing a man over the top rope; the wrestlers now walk up the steel steps and step between the ropes into the ring instead of gliding through them; in Last Man Standing a tap out wins as well as the 10 count, and after the bell the winner steps between the ropes and leaves the ring; the same layout and the same new tricks for Jabroni Hawk; in a No DQ match the steel chair and the kendo stick now sit in the hand and swing with the arm instead of sitting inside the body)
 - `roms/N64/Tony Soprano Pro Skater - Glorified Crew.z64` (unchanged engine, checked as a file)
 `README.txt` inside the zip lists every button and every direction. Both DS ROMs were built with BlocksDS and checked as files: the ROM md5 matches the artifact, the header is valid, and the new move names are in the ROM. No DS emulator runs here, so neither was played.
 # All ROMs (10 December 2026) — the whole set
@@ -152,7 +168,7 @@ Friendship Bracelets and Hollow Chorus are the builds that fix the empty-data bo
 
 # ROMs (10 December 2026) — everything from today
 `Notareal_ROMs_2026-12-10.zip` (3.4 MB) holds every ROM that changed today, sorted for the handheld:
-- `roms/NDS/ICW Indie Promotion.nds` 1,907,076 B `5964a74a` (each wrestler's own face from the photo on a drawn head with hair, neck and shoulders on the picker, the Thief's white-mask face wrap from the owner's photo, the whole name on the wrestler picker, the nickname keyboard in the creator, a taunt of its own for every wrestler, and Rumble Royale in place of the two out of three falls: a new man every 60 seconds, over the top rope to eliminate; No DQ: the steel chair and the kendo stick sit in the hand and swing with the arm, and the carry pose holds them over the shoulder; Jabroni Hawk is on the owner's button layout, with the new Tailslide, Invert and Bluntslide tricks; the giant blue and grey walls are gone — the sky and skyline were past the DS vertex limit and folded into the park, so the park now has a blue sky, a tree line and grass; a real park floor with grout and stains, a powerslide, a revert, a coping grind; the vert ramps now give about 0.6 m of air over the coping on a plain run-up and about 1.6 m when you pump, with no mid-air turn and no snap back to the middle; the women's figure; LAST DAYDREAM is a top-down RPG; Viper, the Viper Bros hero and the photo faces; Triple T's Carved Quest; submissions and the lockup counter; chairs and a kendo stick in No DQ; the race drives like Get Away Drivers)
+- `roms/NDS/ICW Indie Promotion.nds` 1,907,076 B `c77f5d49` (each wrestler's own face from the photo on a drawn head with hair, neck and shoulders on the picker, the Thief's white-mask face wrap from the owner's photo, the whole name on the wrestler picker, the nickname keyboard in the creator, a taunt of its own for every wrestler, and Rumble Royale in place of the two out of three falls: a new man every 60 seconds, over the top rope to eliminate; No DQ: the steel chair and the kendo stick sit in the hand and swing with the arm, and the carry pose holds them over the shoulder; Jabroni Hawk is on the owner's button layout, with the new Tailslide, Invert and Bluntslide tricks; the giant blue and grey walls are gone — the sky and skyline were past the DS vertex limit and folded into the park, so the park now has a blue sky, a tree line and grass; a real park floor with grout and stains, a powerslide, a revert, a coping grind; the vert ramps now give about 0.6 m of air over the coping on a plain run-up and about 1.6 m when you pump, with no mid-air turn and no snap back to the middle; the women's figure; LAST DAYDREAM is a top-down RPG; Viper, the Viper Bros hero and the photo faces; Triple T's Carved Quest; submissions and the lockup counter; chairs and a kendo stick in No DQ; the race drives like Get Away Drivers)
 - `roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds` 563,580 B `4d02bd4a` (Tony Soprano is on the owner's button layout, with the new Tailslide, Invert and Bluntslide tricks; a vert air now comes back down the wall and rolls out without the bounce at the bottom; a drop-in no longer fires the board back up the ramp; the TRICKS screen is seven pages in the classic order — basic, flips, grabs, grinds, lip, flatland/wall, specials — with the RG DS Plus shoulder note. Earlier in the day it gained the Tony-only start with gabagool unlocks, a working career save, the coping grind and a pump that earns about 2.4 m more height)
 - `roms/NDS/Somari Maker.nds` (raised whole-word touch buttons, a HELP card, full-word tabs with page arrows, the door and its wall go together, Sonic x Mario art)
 - `roms/N64/Get Away Drivers.z64` (OPTIONS has SCENE SIZE: LOW 106x80, MIDDLE 160x120, HIGH 320x240, remembered in the save)

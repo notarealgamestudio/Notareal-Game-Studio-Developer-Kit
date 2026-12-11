@@ -18,15 +18,25 @@
 // Bottom screen
 static u16 *sub;
 typedef struct { int x, y, w, h; } Button;
-static const Button buttons[4] = { { 8, 40, 116, 60 }, { 132, 40, 116, 60 }, { 8, 108, 116, 60 }, { 132, 108, 116, 60 } };
+/* Five entries: the four art buttons, plus JABRONI HAWK on its own bar in the footer strip, so the whole
+ * skater is one press from the menu and needs no extra menu art. */
+static const Button buttons[5] = { { 8, 40, 116, 60 }, { 132, 40, 116, 60 }, { 8, 108, 116, 60 }, { 132, 108, 116, 60 },
+                                   { 4, 166, 248, 24 } };
 static void show_menu(int hot)
 {
     memcpy(ui_back, menu_0_bin, 256 * 192 * 2);
-    if (hot >= 0) {                                   // gold frame around the highlighted button
+    if (hot >= 0 && hot < 4) {                        // gold frame around the highlighted button
         const Button *b = &buttons[hot];
         u16 c = RGB15(31, 26, 6);
         fill_rect(ui_back, b->x - 2, b->y - 2, b->x + b->w + 2, b->y + 2, c); fill_rect(ui_back, b->x - 2, b->y + b->h - 2, b->x + b->w + 2, b->y + b->h + 2, c);
         fill_rect(ui_back, b->x - 2, b->y, b->x + 2, b->y + b->h, c); fill_rect(ui_back, b->x + b->w - 2, b->y, b->x + b->w + 2, b->y + b->h, c);
+    }
+    {   // JABRONI HAWK bar: dark, gold when picked, with the title and the control under it
+        u16 bg = hot == 4 ? RGB15(30, 22, 5) : RGB15(9, 9, 16);
+        u16 ed = hot == 4 ? RGB15(31, 30, 20) : RGB15(20, 21, 32);
+        fill_rect(ui_back, 4, 166, 252, 190, ed); fill_rect(ui_back, 5, 167, 251, 189, bg);
+        draw_text_c(ui_back, font_ui_bin, 128, 168, "JABRONI HAWK GO SKATER PRO", hot == 4 ? RGB15(31, 27, 8) : RGB15(26, 29, 36));
+        draw_text_c(ui_back, font_ui_bin, 128, 178, "JOE'S FLOOR   TAP OR A", RGB15(15, 17, 24));
     }
     ui_flip(sub);
 }
@@ -191,7 +201,7 @@ int main(void)
         if (k & KEY_TOUCH) {
             touchPosition tp;
             touch_get(&tp);
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; i < 5; i++) {
                 const Button *b = &buttons[i];
                 if (tp.px >= b->x && tp.px < b->x + b->w && tp.py >= b->y && tp.py < b->y + b->h) {
                     hot = i;
@@ -200,6 +210,7 @@ int main(void)
                     if (i == 0) { start_match(); hot = -1; show_menu(hot); }
                     if (i == 2) { caw_run(sub); hot = -1; show_menu(hot); }
                     if (i == 3) { int pk = pick_cast(sub, "EXPLORE AS...", ROSTER, 12, top_orbit); if (pk >= 0) world_run(sub, pk); hot = -1; show_menu(hot); }
+                    if (i == 4) { jabroni_hawk(sub, C_STEVE); hot = -1; show_menu(hot); }
                 }
             }
         }
@@ -207,8 +218,8 @@ int main(void)
         // buttons work too: D-pad moves the highlight, A opens it
         if (k & (KEY_LEFT | KEY_RIGHT | KEY_UP | KEY_DOWN)) {
             if (hot < 0) hot = 0;
-            else if (k & (KEY_LEFT | KEY_RIGHT)) hot ^= 1;
-            else hot ^= 2;
+            else if (k & (KEY_LEFT | KEY_UP)) hot = (hot + 4) % 5;
+            else hot = (hot + 1) % 5;
             show_menu(hot);
         }
         if ((k & KEY_A) && hot >= 0) {
@@ -217,6 +228,7 @@ int main(void)
             if (i == 0) start_match();
             if (i == 2) caw_run(sub);
             if (i == 3) { int pk = pick_cast(sub, "EXPLORE AS...", ROSTER, 12, top_orbit); if (pk >= 0) world_run(sub, pk); }
+            if (i == 4) jabroni_hawk(sub, C_STEVE);
             hot = -1; show_menu(hot);
         }
         if (k & KEY_START) { start_match(); hot = -1; show_menu(hot); }

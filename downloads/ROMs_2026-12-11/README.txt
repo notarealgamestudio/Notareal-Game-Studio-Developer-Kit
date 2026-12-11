@@ -23,7 +23,7 @@ WHAT CHANGED IN THIS SET
 
 Five files are new since the 10 December pack:
 
-  roms/NDS/ICW Indie Promotion.nds 1,907,076 B  5964a74a
+  roms/NDS/ICW Indie Promotion.nds 1,907,076 B  c77f5d49
   Every grapple move and every hold is drawn as two bodies doing
   that move. A body slam lifts a man and drops him. A DDT drives his
   head into the canvas. The sleeper hold stands behind the man. The
@@ -72,7 +72,7 @@ roms/NDS
   Cosmos Keeper.nds                          344,444  2d2b078b
   Friendship Bracelets.nds                   248,700  42e43279
   Hollow Chorus.nds                          330,108  1731d1f4
-  ICW Indie Promotion.nds                  1,907,076  5964a74a
+  ICW Indie Promotion.nds                  1,907,076  c77f5d49
   Moonlight Holler.nds                       378,236  421a1f21
   Somari Maker.nds                           522,620  70a93626
   Tony Soprano Pro Skater - Glorified Crew.nds 564,604 45378802

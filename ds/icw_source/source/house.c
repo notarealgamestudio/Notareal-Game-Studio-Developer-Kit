@@ -390,7 +390,7 @@ static void skate_draw(void)
     float lift = 0, bpitch = 0, byaw = 0, brollx = 0; int cls = MC_RUN;
     float carve = 0;
     if (!air && !bail_t && grind < 0 && !manual) {
-        carve = ((keysHeld() & KEY_RIGHT) ? 1.0f : (keysHeld() & KEY_LEFT) ? -1.0f : 0) * (spd > 0.03f ? 1 : 0);
+        carve = ((keys_held() & KEY_RIGHT) ? 1.0f : (keys_held() & KEY_LEFT) ? -1.0f : 0) * (spd > 0.03f ? 1 : 0);
         bank = -carve * 7; twist = carve * 14; ro0 += carve * 8; ro1 -= carve * 8;
         push_t += spd * 0.9f; float pp = sinf(push_t * 6.0f);
         hipB += 6 * pp; ph += pp * 0.012f * h;
@@ -616,7 +616,7 @@ static void skate_run(const Look *who)
     while (timer > 0) {
         frame++; timer--;
         input_scan();
-        u32 kd = keys_down(), kh = keysHeld(), ku = keysUp();
+        u32 kd = keys_down(), kh = keys_held(), ku = keysUp();
         if (kd & KEY_START) break;
         if (msg_t) msg_t--;
         if (bank_t && !air && grind < 0 && !manual && !bail_t && --bank_t == 0) bank();   /* the combo banks once the line stops */
@@ -921,7 +921,7 @@ void house_run(u16 *subfb, int player)
     while (1) {
         frame++;
         input_scan();
-        u32 kd = keys_down(), kh = keysHeld();
+        u32 kd = keys_down(), kh = keys_held();
         float dx = 0, dz = 0;
         if (!talk) { if (kh & KEY_LEFT) dx -= 1; if (kh & KEY_RIGHT) dx += 1; if (kh & KEY_UP) dz -= 1; if (kh & KEY_DOWN) dz += 1; }
         speed = 0;
@@ -992,3 +992,12 @@ void house_run(u16 *subfb, int player)
 #ifdef SKATE_TEST
 void skate_test(u16 *subfb) { fb = subfb; skate_run(cast_look(C_JOE)); }
 #endif
+
+/* The menu's JABRONI HAWK entry: straight into the skater on Joe's floor, with no room walk in between. */
+void jabroni_hawk(u16 *subfb, int player)
+{
+    fb = subfb;
+    if (!dl_park) build_park();
+    skate_run(cast_look(player));
+    glClearColor(4, 4, 8, 31);
+}

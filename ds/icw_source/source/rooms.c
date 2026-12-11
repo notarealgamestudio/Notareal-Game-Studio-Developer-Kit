@@ -258,7 +258,7 @@ void room_run(u16 *sub, int player, int id)
     while (1) {
         frame++;
         input_scan();
-        u32 kd = keys_down(), kh = keysHeld();
+        u32 kd = keys_down(), kh = keys_held();
         float dx = 0, dz = 0;
         if (talk < 0 && !note) { if (kh & KEY_LEFT) dx -= 1; if (kh & KEY_RIGHT) dx += 1; if (kh & KEY_UP) dz -= 1; if (kh & KEY_DOWN) dz += 1; }
         speed = 0;

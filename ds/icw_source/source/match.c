@@ -1925,7 +1925,7 @@ int match_run(u16 *subfb, int player, int opp)
     while (1) {
         frame++;
         input_scan();
-        u32 kd = keys_down(), kh = keysHeld();
+        u32 kd = keys_down(), kh = keys_held();
         int act = -1;
         if (kd & KEY_TOUCH) {
             touchPosition tp; touch_get(&tp);

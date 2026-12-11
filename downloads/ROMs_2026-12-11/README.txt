@@ -21,7 +21,15 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Newest (11 December, latest): ICW touch screen fix.
+Newest (11 December, latest): ICW ramp grind and air trick fix.
+
+  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  afb718e1
+  On a quarter pipe, X alone now grinds along the lip instead
+  of stalling in one spot. Holding X as you come down locks onto
+  a rail or the coping, so a flip can end in a grind and the
+  combo carries on.
+
+Before that (11 December): ICW touch screen fix.
 
   roms/NDS/ICW Indie Promotion.nds 1,941,892 B  03482904
   Every tap after the first one was ignored. Cutscene next buttons,
@@ -96,7 +104,7 @@ roms/NDS
   Cosmos Keeper.nds                          344,444  2d2b078b
   Friendship Bracelets.nds                   248,700  42e43279
   Hollow Chorus.nds                          330,108  1731d1f4
-  ICW Indie Promotion.nds                  1,941,892  03482904
+  ICW Indie Promotion.nds                  1,941,892  afb718e1
   Moonlight Holler.nds                       378,236  421a1f21
   Somari Maker.nds                           522,620  70a93626
   Tony Soprano Pro Skater - Glorified Crew.nds 564,604 45378802

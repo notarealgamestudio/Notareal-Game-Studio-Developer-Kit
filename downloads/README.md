@@ -1,12 +1,23 @@
 # Every ROM in one zip, current as of 11 December 2026, evening
 `Notareal_ROMs_all_updated_2026-12-11.zip` (7.3 MB, 37 ROMs, 40 MB unpacked) holds every current ROM that ships with the kit:
 DS, N64, GB, GBC, GBA, NES, SFC and PSX, in the same `roms/` layout the handheld uses, plus `README.txt` with the full
-list, sizes and md5s. The ICW ROM inside is the latest build, md5 `03482904`.
+list, sizes and md5s. The ICW ROM inside is the latest build, md5 `afb718e1`.
 
 The older `Notareal_ROMs_all_2026-12-11.zip` has the same files and is also current; keep using it if you already have it.
 
 # Finishing an ICW story now unlocks something (11 December 2026)
-`ICW Indie Promotion.nds` is 1,941,892 B (md5 `03482904`). Every story saves a reward when it reaches THE END.
+`ICW Indie Promotion.nds` is 1,941,892 B (md5 `afb718e1`). Every story saves a reward when it reaches THE END.
+
+# Jabroni Hawk: ramp grinds move, and an air trick can end in a grind (11 December 2026, latest)
+On a quarter pipe, X alone used to lock an axle stall, which holds one spot, so a ramp grind did not move. X alone is
+now a coping grind that runs along the lip. A direction on the lip still gives the stall tricks (UP nose stall, DOWN
+disaster, LEFT invert, RIGHT bluntslide).
+X held, not only pressed, now locks onto a rail or the coping as the board comes down, so a flip or a grab can end in
+a grind and the combo carries on. The landing frame also checks for a rail under the board before it counts as a
+landing. A grind that runs off the end of the lip drops into the ramp instead of bouncing in place, and a rail just
+left cannot catch again for a moment, so a long hold of X does not fill the combo with the same trick.
+Seen in DeSmuME: holding X up a quarter pipe grinds the whole lip (x 4 to 17) as one 50-50, then drops in and banks;
+a kickflip in the air then X catches the lip and grinds it (`shots/icw_skate_grind_combo.png`).
 
 # Touch screen: tapping works again (11 December 2026, latest)
 Every tap after the first one was ignored. The game copied the pen position to libnds on every frame, even after the

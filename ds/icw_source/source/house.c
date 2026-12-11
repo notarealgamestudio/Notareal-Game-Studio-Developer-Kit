@@ -53,6 +53,7 @@ static const u32 *dl_park, *dl_wh;
 // world state
 static float sx, sz, sy, vy, yaw, yawvis, spd, camyaw, spin, pitch_s, roll_s;
 static int air, vert, crouch, grab, grind = -1, gtype, gdir, bail_t, special_on, manual, over_dump, msg_t;
+static int g_last = -1, g_left;   /* the rail just left, and how long it stays off-limits: a held X must not re-lock in the same spot */
 static float gbal, gvel, gpos, mbal, mvel, grind_mult;
 static int ln_air, bank_t;       /* the combo stays open for a moment after a grind or a manual, the way THPS links tricks */
 /* The owner's layout, the same one the Tony Soprano DS skater uses: the flip, the grab, the grind and the lip trick
@@ -158,7 +159,15 @@ static void park_bounds(void)
 {
     if (sx > lim_x) sx = lim_x; else if (sx < -lim_x) sx = -lim_x;
     if (sy > 1.9f) { float dz = cop_z + 1.6f; if (sz > dz) sz = dz; else if (sz < -dz) sz = -dz; }
-    if (grind >= 0) { if (sx > lim_x - 0.05f || sx < -lim_x + 0.05f) { grind = -1; air = 1; air_t = 0; vy = 0.06f; spin = 0; sy += 0.02f; } }
+    if (grind >= 0 && (sx > lim_x - 0.05f || sx < -lim_x + 0.05f)) {
+        /* A coping grind that runs off the end of the lip drops into the ramp and rides away, the way a THPS grind
+         * off the end of the coping leaves you in the flat. Before this the skater sat on the deck at the wall and
+         * launched and landed in place: the combo climbed for as long as he stayed there. */
+        float sg = sz < 0 ? -1.0f : 1.0f;
+        grind = -1; air = 1; air_t = 0; vert = 0; vturn_done = 0; spin = 0; still_t = 20;
+        yaw = sg > 0 ? 180.0f : 0.0f; yawvis = yaw; sz = sg * (cop_z - 0.1f); vy = 0.03f;
+        if (spd < 0.09f) spd = 0.09f;
+    }
 }
 static void bail(void)
 {
@@ -651,16 +660,20 @@ static int try_grind(u32 kh, int dirx)                    // snap to the nearest
         const Rail *r = &rails[i];
         float rx = r->x1 - r->x0, rz = r->z1 - r->z0, len = sqrtf(rx * rx + rz * rz);
         float t = ((sx - r->x0) * rx + (sz - r->z0) * rz) / (len * len);
-        if (t < 0 || t > 1) continue;
+        if (t < 0.02f || t > 0.98f) continue;          /* not at the very ends, or a board that pops off an end re-locks in place */
+        if (i == g_last && g_left) continue;          /* the rail just left: ride away from it before it can catch again */
         float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz;
-        if (px * px + pz * pz < 4.6f && sy > r->h - 1.4f && sy < r->h + 2.2f) {   /* a forgiving snap, not a pixel-perfect line-up */
+        if (px * px + pz * pz < 4.6f && sy > r->h - 0.8f && sy < r->h + 2.2f) {   /* a forgiving snap, not a pixel-perfect line-up */
             grind = i; gpos = t * len; gbal = 0; gvel = 0; grab = 0; air = 0; vert = 0; manual = 0;
             if (spd < 0.12f) spd = 0.12f;                       /* on a rail he always travels: locking on from a standstill
                                                                  * used to leave him stuck on the spot until the rail ended */
             gdir = (sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) >= 0 ? 1 : -1;
             yaw = atan2f(rx * gdir, rz * gdir) * DEG; yawvis = yaw;
             { int dn = dirn(dirx, (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? -1 : 0);   /* the pad picks the trick, the list is the owner's */
-              if (r->kind == 2 && lip) { gtype = dn == 1 ? 13 : dn == 2 ? 12 : dn == 3 ? 16 : dn == 4 ? 17 : 10; stall_t = 0; hp_done = 0; }   /* a vert air on the coping: axle stall, UP nose stall, DOWN disaster, LEFT invert, RIGHT bluntslide */
+              float along = fabsf(sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) / (len > 0.01f ? len : 1.0f);
+              /* A direction on the coping is a lip trick, which is a pose that holds one spot. X alone is a coping
+               * grind that runs along the lip, so a ramp grind moves the way the owner expects a grind to move. */
+              if (r->kind == 2 && lip && dn) { gtype = dn == 1 ? 13 : dn == 2 ? 12 : dn == 3 ? 16 : dn == 4 ? 17 : 10; stall_t = 0; hp_done = 0; }   /* UP nose stall, DOWN disaster, LEFT invert, RIGHT bluntslide */
               else if (dn == 1) gtype = 1;
               else if (dn == 2) gtype = 2;
               else if (dn == 3) gtype = 4;
@@ -669,7 +682,6 @@ static int try_grind(u32 kh, int dirx)                    // snap to the nearest
               else if (dn == 7) gtype = 9;
               else if (dn == 8) gtype = 5;
               else {                                                /* X alone: parallel is a 50-50, across is a boardslide */
-                  float along = fabsf(sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) / (len > 0.01f ? len : 1.0f);
                   gtype = along > 0.55f ? 0 : 3;
               }
               add_trick(dn == 6 ? "OVERCROOK" : GRIND_N[gtype], GRIND_P[gtype]); }
@@ -702,8 +714,11 @@ static int cope_catch(u32 kh)
         yaw = atan2f(rx * gdir, rz * gdir) * DEG; yawvis = yaw;
         { int dx = (kh & KEY_RIGHT) ? 1 : (kh & KEY_LEFT) ? -1 : 0;
           int dn = dirn(dx, (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? -1 : 0);
-          gtype = dn == 1 ? 13 : dn == 2 ? 12 : dn == 3 ? 16 : dn == 4 ? 17 : 10;   /* X: axle, UP: nose stall, DOWN: disaster, LEFT: invert, RIGHT: bluntslide */
-          stall_t = 0; hp_done = 0;
+          if (dn) { gtype = dn == 1 ? 13 : dn == 2 ? 12 : dn == 3 ? 16 : dn == 4 ? 17 : 10; stall_t = 0; hp_done = 0; }   /* UP: nose stall, DOWN: disaster, LEFT: invert, RIGHT: bluntslide */
+          else {   /* X alone on the coping: a grind that travels along the lip, not a stall in one spot */
+              float along = fabsf(sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) / (len > 0.01f ? len : 1.0f);
+              gtype = along > 0.55f ? 0 : 3;
+          }
           add_trick(GRIND_N[gtype], GRIND_P[gtype]); }
         gtap_t = 0;
         board_reset(); special_on = 0;
@@ -941,10 +956,15 @@ static void skate_run(const Look *who)
                 if (grab) { grab_t++; if (kh & KEY_A) combo_pts += 3; else grab = 0; }
                 if (special_on) special_on--;
                 if (still_t) still_t--;                                 /* let go of the coping after a drop-in, or holding X sticks you to it */
-                if (kd & KEY_X) try_grind(kh, dirx);
+                /* X held, not only pressed: the board locks onto a rail or the coping as it comes past on the way down,
+                 * so a flip or a grab can end in a grind and the combo carries on, the way THPS links tricks. */
+                if ((kh & KEY_X) && try_grind(kh, dirx)) {}
                 if (grind < 0 && !still_t) cope_catch(kh);
                 float gx, gz; float gy = surf(sx, sz, &gx, &gz);
-                if (grind < 0 && sy <= gy && vy < 0) { sy = gy; land(); }
+                if (grind < 0 && sy <= gy && vy < 0) {          /* the frame the board reaches the floor: a rail under it
+                                                                 * takes the landing first, otherwise it is a landing */
+                    if (!((kh & KEY_X) && try_grind(kh, dirx))) { sy = gy; land(); }
+                }
             }
             if (grind < 0 && !bail_t) {
                 float fx = sinf(yaw / DEG), fz = cosf(yaw / DEG);
@@ -993,6 +1013,7 @@ static void skate_run(const Look *who)
             }
         }
         park_bounds();                                                     /* every state: never end a frame in the mural wall */
+        if (grind >= 0) { g_last = grind; g_left = 24; } else if (g_left) g_left--;
         for (int i = 0; i < pk_n; i++) if (!((pk_got >> i) & 1)) {          /* Marlboro Reds and Monster cans */
             float dx = PKC[i][0] - sx, dy = PKC[i][1] - (sy + 0.9f), dz = PKC[i][2] - sz;
             if (dx * dx + dy * dy + dz * dz < 1.6f) {

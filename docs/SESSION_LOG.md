@@ -1,3 +1,31 @@
+## 2026-12-11 - Freebuff - ramp grinds travel, and an air trick can end in a grind
+
+Owner: "when I try and grind the vert ramps it often will grind but then not move across the rail at the top of the vert
+ramp ... I should be able to do flips in the air and catch the rail as I land and grind the rail after an air trick
+combo the same mechanics that are in Tony hawk".
+Files changed: `ds/icw_source/source/house.c`, the ROM in `ds/artifacts/icw_wrestling`, `downloads/ROMs_2026-12-11`, the
+downloads READMEs, `docs/plan/tasks.json` (WP-7.81), `docs/TASKBOARD.md`, this log, `shots/icw_skate_grind_combo.png`.
+
+- **A coping grind now moves.** Catching the coping from a vert air always chose a lip trick, and a lip trick holds one
+  spot on purpose, so a ramp grind froze. X alone is now a coping grind that runs along the lip; the four directions
+  keep the lip stalls (UP nose stall, DOWN disaster, LEFT invert, RIGHT bluntslide).
+- **A held X locks on.** The air branch only reacted to the frame X was pressed, so holding X through a landing did
+  nothing. A held X now catches a rail or the coping as the board comes past, and the landing frame checks a rail under
+  the board before it counts as a landing, so a flip or a grab can end in a grind with the combo intact.
+- **End of the lip.** A coping grind that reaches the wall now drops into the ramp and rides away. Before it, the skater
+  sat on the deck at the wall, launched and landed in place, and the combo kept climbing (about one trick a second).
+- **No re-lock in place.** A rail just left is off-limits for 24 frames, and a snap needs a point inside the rail, not
+  its end, so a long hold of X cannot re-lock the same rail over and over.
+
+Checks: clean `make` gives `icw.nds` 1,941,892 B md5 `afb718e1`. In headless DeSmuME with a RAM state probe: holding X
+up a quarter pipe grinds the whole lip, x 4.0 to 16.9 at y 2.25, as one 50-50, then drops in, lands at 17.08 and banks
+(no second stall, no trick spam); a Y flip in the air followed by a held X gives two tricks (flip, then 50-50) and the
+grind travels to x 9.4. The shipped ROM boots to the menu and opens the skater. Screenshot of a grind combo:
+`shots/icw_skate_grind_combo.png`.
+
+NOT TESTED: the handheld; a hand-played flip into a rail (the scripted one hits the coping); a rail that is not at the
+ramp; and the feel of the travel speed with a real pad.
+
 ## 2026-12-11 - Freebuff - the stylus answers every tap again
 
 Owner: "in the story mode in the cutscenes between each match the buttons don't work on the touch screen ... now I see that

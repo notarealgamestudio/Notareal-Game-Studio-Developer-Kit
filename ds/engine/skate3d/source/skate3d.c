@@ -1250,8 +1250,10 @@ static const Grab GRABS[13] = {
     { "TAILGRAB", 90, 0, 0.30f, -28, 0, 112, 6, 34, 90, 60, 0.66f },
     { "MELON", 100, 1, 0.24f, 0, 12, 92, 30, 30, 85, 65, 0.68f },
     { "STALEFISH", 110, 0, 0.26f, 8, -14, 104, 28, 42, 72, 88, 0.64f },
-    /* METHOD: tall body, back arched, legs swept back, front hand on the toe edge, board kicked out behind */
-    { "METHOD", 150, 0, 0.28f, 18, -12, 100, 10, 20, 30, 22, 0.80f },
+    /* METHOD: tall body, back arched, legs swept back (negative hip angles put the thighs behind the pelvis
+     * instead of in front of it, which is what made every grab read as a chair sit), the front hand on the toe
+     * edge and the board kicked out behind. */
+    { "METHOD", 150, 0, 0.24f, 22, -14, 96, 8, -10, -24, -18, 0.86f },
     { "MUTE", 130, 1, 0.26f, 10, 0, 96, 20, 32, 78, 84, 0.68f },   // L held: front hand on the toe edge
     { "BENIHANA", 160, 0, 0.30f, 14, -8, 88, 26, 34, 70, 92, 0.66f }, // L + UP: board out behind, front foot on the nose
     { "CROSSBONE", 170, 1, 0.30f, 20, 10, 90, 24, 36, 96, 60, 0.58f }, // L + DOWN: legs crossed behind

@@ -38,11 +38,17 @@ both DS skaters, and the push animation is a stroke again.
 
   Grab poses: every grab used one pelvis height, 0.52 of the skater's height, with 70 to 100 degree
   hips. That is a squat, and METHOD read as sitting on a toilet. Each of the 13 grabs now carries its
-  own body height (0.58 to 0.82) and METHOD is the tall row: back arched, legs swept back, board
-  kicked out behind. A pose sheet of all 13 is at docs/shots/skate_grabs_sheet.png for review.
+  own body height (0.58 to 0.82). METHOD is 0.86 with the thighs behind the pelvis (hip angles -24
+  and -18) instead of in front of it, the torso tipped back, and the board tipped 22 degrees. From the
+  side it now reads as a tall tweak; the other grabs still crouch, and the grabbing hand does not reach
+  the deck yet.
 
-  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 573,828 0e7d0343
-  roms/NDS/ICW Indie Promotion.nds 1,949,060 1bfb2de2
+  Pose sheets, rendered from a debug build at 8 frames each: docs/shots/skate_grabs_sheet.png is all
+  13 grabs from the side and from a three-quarter front; docs/shots/method_pose_check.png is INDY and
+  METHOD at 3x.
+
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 573,828 cd63543
+  roms/NDS/ICW Indie Promotion.nds 1,949,060 dfa351f
 
   Both skaters got the same three rules: the wall keeps more of the speed,
   the air leaves at the coping, and its height comes from the speed on the
@@ -387,10 +393,10 @@ roms/NDS
   Cosmos Keeper.nds                          348,548  6f587151
   Friendship Bracelets.nds                   252,804  cc3f3abd
   Hollow Chorus.nds                          333,188  36115558
-  ICW Indie Promotion.nds                  1,949,060  1bfb2de2
+  ICW Indie Promotion.nds                  1,949,060  dfa351f
   Moonlight Holler.nds                       382,340  3e556459
   Somari Maker.nds                           523,652  0c926e07
-  Tony Soprano Pro Skater - Glorified Crew.nds 573,828 0e7d0343
+  Tony Soprano Pro Skater - Glorified Crew.nds 573,828 cd63543
 
 roms/N64
   BMac Goes to War.z64                     2,101,248  6c9a39c8

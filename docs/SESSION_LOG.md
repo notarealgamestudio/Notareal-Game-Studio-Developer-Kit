@@ -1,3 +1,30 @@
+## 2026-12-12 - Freebuff - Grab poses from the side, and METHOD as an extended tweak
+
+The owner: "The grab pose sheet still looks like a squat from behind. Render the 13 grabs from the side and a three-quarter
+front, and keep tuning METHOD until it reads as an extended tweak, not sitting."
+
+The old sheet was one view from behind, so every grab showed the same back and the same knees. The camera holds its
+heading in the air (`camyaw` does not follow `yaw` while `air`), so a side view is made by turning the skater instead:
+yaw 90 with camyaw 0 puts the same camera at the same distance and shows the profile.
+
+`docs/shots/skate_grabs_sheet.png` now has two rows at 8 frames each: the side view and a three-quarter front
+(yaw 40). `docs/shots/method_pose_check.png` is INDY and METHOD at 3x.
+
+**METHOD, three builds.** The pose is `{ lift, pitch, byaw, sh, roll, torso, hipB, hipF, body }` in `GRABS`:
+| Build | Values | What the side view showed |
+|---|---|---|
+| start | 0.28, 18, -12, 100, 10, 20, 30, 22, 0.80 | knees in front of the body, a chair sit |
+| 2 | 0.34, 26, -14, 100, 12, 30, -26, -16, 0.88 | tall, but the board was kicked so far out the hand did not read as a grab |
+| 3 (shipped) | 0.24, 22, -14, 96, 8, -10, -24, -18, 0.86 | tall trunk, thighs behind the pelvis, torso tipped back, board 22 degrees |
+
+**What it does not do yet.** The grabbing hand does not reach the deck: the shoulder and elbow angles point the arm out,
+not down. That needs a reach-to-a-board-point solve (the handoff's IK point), not another scalar. The other 12 grabs
+still crouch; they are distinct in height now, not in leg pose.
+
+Both skaters carry the same METHOD row. Shipped: Tony Soprano 573,828 md5 `cd63543`, ICW 1,949,060 md5 `dfa351f`, both
+12-12 zips, the two release entries. Both boot (frame 300: the Tony title card, an ICW match). NOT PLAYED on the
+handheld; the sheets are renderings, not play tests.
+
 ## 2026-12-12 - Freebuff - The handoff read against the code, and the grab squat fixed
 
 The owner sent `Skate_Vert_Tricks_Animation_Fix_Handoff.md` (read, not built) and asked to take a closer look. Checked

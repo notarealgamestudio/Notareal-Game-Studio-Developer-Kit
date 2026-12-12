@@ -460,6 +460,10 @@ static void door_pos(const Bldg *b, float *x, float *z) { *x = (b->x0 + b->x1) /
 static u16 *sub;
 static u16 mapbuf[256 * 192];
 static int talk_npc = -1, talk_line, talk_chars, prompt_door = -1, prompt_exit = -1;
+/* The show night: what the last match paid, and the belt once three shows are won. The belt lives for the
+ * session; the purse goes into the save with the rest of the money. */
+static int show_wins, has_belt, show_msg_t;
+static char show_msg[40];
 /* the pickup: one car, parked in the place you are in. Declared here because the phone draws its prompt. */
 typedef struct { float x, z, a, speed; } Car;
 static Car car;
@@ -521,6 +525,7 @@ static void phone_draw(float px, float pz, float pyaw)
     u16 *fb = ui_back;
     memcpy(fb, mapbuf, sizeof mapbuf);
     char b[24]; sprintf(b, "$%d", money); draw_text(fb, font_ui_bin, 214, 4, b, RGB15(31, 26, 8));
+    if (has_belt) draw_text(fb, font_ui_bin, 150, 4, "CHAMP", RGB15(31, 22, 4));
     for (int i = 0; i < nn; i++) { int x = MX(N[i].x), y = MY(N[i].z); fill_rect(fb, x - 1, y - 1, x + 2, y + 2, N[i].d->cast < 100 ? RGB15(31, 26, 6) : RGB15(24, 24, 28)); }
     int x = MX(px), y = MY(pz);
     fill_rect(fb, x - 2, y - 2, x + 3, y + 3, RGB15(8, 20, 31));
@@ -536,8 +541,12 @@ static void phone_draw(float px, float pz, float pyaw)
     } else if (prompt_door >= 0) {
         const Bldg *bd = &dd->b[prompt_door];
         draw_text_fit(fb, font_big_bin, 128, 111, bname(bd), RGB15(31, 26, 8), 240);
-        wrap_text(fb, 10, 131, 236, bd->kind == K_MATCH ? (world_story ? "Your match is tonight. Ready?" : "Tonight's card is open. Step in for a match.") : "The door's open.", 999, RGB15(31, 31, 31));
+        wrap_text(fb, 10, 131, 236, bd->kind == K_MATCH ? (world_story ? "Your match is tonight. Ready?" : has_belt ? "The champ is home. Step in and work the main event." : "Tonight's card is open. Step in for a match.") : "The door's open.", 999, RGB15(31, 31, 31));
         draw_text(fb, font_ui_bin, 6, 175, "A: ENTER   B: BACK", RGB15(20, 21, 27));
+    } else if (show_msg_t > 0) {                              /* back out of the curtain with the purse */
+        fill_rect(fb, 4, 108, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 108, 252, 109, RGB15(29, 23, 7));
+        draw_text_c(fb, font_big_bin, 128, 126, show_msg, RGB15(31, 26, 8));
+        draw_text_c(fb, font_ui_bin, 128, 148, has_belt ? "ICW CHAMPION" : "THE CARD IS OPEN TONIGHT", RGB15(31, 31, 31));
     } else if (prompt_exit >= 0) {
         const Exit *ex = &dd->e[prompt_exit];
         int locked = ex->need && !unlocks[ex->need - 1];
@@ -721,6 +730,9 @@ void world_run(u16 *subfb, int player)
 #ifdef WORLD_START_CAR
     car.z = 0; car.a = 180; in_car = 1;            // test hook: at the wheel, on the north road, facing its end
 #endif
+#ifdef WORLD_START_DOOR
+    px = -21; pz = -9.4f; pyaw = 180;               // test hook: on the mat outside the ICW Arena door
+#endif
     int quit = 0;
 
     while (!quit) {
@@ -750,7 +762,17 @@ void world_run(u16 *subfb, int player)
                     static const int OPP[11] = { C_VIPER, C_DANNY, C_JOE, C_STEVE, C_AUSTIN, C_REBECCA, C_MICHELLE, C_SQUID, C_MONTE, C_THIEF, C_VANE };
                     int o = pick_cast(sub, "TONIGHT'S OPPONENT", OPP, 11, NULL);
                     glClearColor(4, 4, 8, 31);
-                    if (o >= 0 && o != player) { int win = match_run(sub, player, o); money += win ? 60 : 20; game_save(); }
+                    if (o >= 0 && o != player) {
+                        int win = match_run(sub, player, o);
+                        int pay = win ? 250 : 75;                  /* the main event pays; a loss still pays the night */
+                        money += pay; show_wins += win;
+                        sprintf(show_msg, win ? "YOU WON  $%d" : "PAID  $%d", pay);
+                        show_msg_t = 200;
+                        if (show_wins >= 3 && !has_belt) {
+                            has_belt = 1; strcpy(show_msg, "THE ICW BELT IS YOURS"); show_msg_t = 260; sfx(SFX_CROWD);
+                        }
+                        game_save();
+                    }
                 }
                 else if (b->kind == K_HOLO) { world_tex_free(-1); interior_run(sub, player); build_district(); }
                 else if (b->kind == K_JOE) house_run(sub, player);
@@ -809,7 +831,7 @@ void world_run(u16 *subfb, int player)
             }
             // walking onto a doormat or up to a bus stop opens its prompt straight away; A works too
             int nd = -1, ne = -1;
-            for (int i = 0; i < dd->nb; i++) { float ddx, ddz; door_pos(&dd->b[i], &ddx, &ddz); float ex = ddx - px, ez = ddz - pz; if (ex * ex + ez * ez < 1.6f) nd = i; }
+            for (int i = 0; i < dd->nb; i++) { float ddx, ddz; door_pos(&dd->b[i], &ddx, &ddz); float ex = ddx - px, ez = ddz - pz; if (ex * ex + ez * ez < 4.0f) nd = i; }   /* a wide door still answers */
             for (int i = 0; i < dd->ne; i++) { float ex = dd->e[i].x - px, ez = dd->e[i].z - pz; if (ex * ex + ez * ez < 3.0f) ne = i; }
             static int armed = 1;
             if (nd < 0 && ne < 0) armed = 1;
@@ -864,6 +886,7 @@ void world_run(u16 *subfb, int player)
         }
         glFlush(0);
         swiWaitForVBlank();
+        if (show_msg_t > 0) { show_msg_t--; if (!show_msg_t) redraw = 1; }
         if (redraw || (frame & 7) == 0) phone_draw(px, pz, pyaw);
     }
     bgm_stop();

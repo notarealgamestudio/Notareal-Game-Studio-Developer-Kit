@@ -1935,6 +1935,8 @@ static void cam_follow(float ex, float ey, float ez, float lx, float ly, float l
 // ---------------------------------------------------------------- the match
 static const int BTN[4][4] = { { 8, 128, 58, 42 }, { 70, 128, 58, 42 }, { 132, 128, 58, 42 }, { 194, 128, 54, 42 } };
 
+static void end_match(int wi, const char *how);
+
 int match_run(u16 *subfb, int player, int opp)
 {
     sub = subfb;
@@ -2133,6 +2135,10 @@ int match_run(u16 *subfb, int player, int opp)
             update_sub();
             update_lms();
             rumble_check();
+#ifdef SHOW_TEST
+            { static int st; if (!match_over && ++st == 200) end_match(0, NULL); }   /* test: the show ends itself */
+            if (!match_over && frame == 1500) end_match(0, NULL);                    /* test: a known bell for the frame shots */
+#endif
             if (banner_shown == 4 && ref.state == S_IDLE && (frame & 63) == 0) banner(0);
             if (ban_timer > 0 && --ban_timer == 0 && !match_over) banner(0);
             if (!ban_timer && !match_over && fight_t >= 90 && (frame & 15) == 0) move_hint();
@@ -2155,6 +2161,9 @@ int match_run(u16 *subfb, int player, int opp)
             }
             update_ref();
             if (over_t > 120 && (kd & (KEY_START | KEY_TOUCH))) break;
+#ifdef SHOW_TEST
+            if (over_t > 140) break;                                      /* test: return to the town on its own */
+#endif
         }
 
         // ---- camera

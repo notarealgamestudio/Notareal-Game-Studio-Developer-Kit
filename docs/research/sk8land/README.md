@@ -61,6 +61,44 @@ That ring is the trick sequence buffer, so `this` sits right next to the skater.
 **Next:** exec breakpoint on `0x02052530`, read `r0` (which is `this`) and follow `this` to the skater object, then
 watch the fields it writes each frame during a jump.
 
+**The ring owner, found.** Exec breakpoint on `0x02052530` fires once per frame with `r0 = 0x02338764`. That address is a
+static object, not heap: nothing in the 4 MB holds a pointer to it. Its fields:
+
+| Offset | Meaning |
+|---|---|
+| `+0x000..+0x0ff` | the 16-slot input ring itself, 16 bytes a slot |
+| `+0x100` | ring write index (was `0xc`) |
+| `+0x104` | last d-pad direction, bit per direction |
+| `+0x110` | pad object `0x02338624` |
+| `+0x114` | pointer to `0x02338638`, a global that held `0xa18`, then `0xa1e` |
+
+The ring is a **member of a bigger object**, not a stand-alone struct. The caller shows it: at `0x0211283c` the code does
+`add r0, r4, #0x14c` then `bl 0x02052530`, so the ring is `obj+0x14c` and the object base is `0x02338618`. At the call,
+`r4 = 0x02338618`, so the base is known exactly. The object is more than `0x146c` bytes (the code uses
+`add r0, r4, #0x1000` then `+0x67c` and `+0x44c`), and `obj+0x28 == 1`, `obj+0x48` is a byte the code tests.
+
+**That object is script driven.** The same function calls `0x02126884` with `r0 = r4` and an argument built as
+`[[obj+0x44]] + (signed halfword at [[obj+0x44]+4 + 0x2c/0x2e])`. That is a bytecode interpreter call: `obj+0x44` is the
+script pointer, the script base is `[ptr]`, and the signed halfword picks the routine to run. So the skater is an actor
+whose animation and motion live in a byte stream, not in a set of named floats.
+
+## Negative result: the skater's motion is not a plain number in main RAM
+
+This was checked, not assumed. The ollie works: a real jump was taken from the tutorial state and photographed at
+crouch, release and in the air, so the flight is real. Then the whole 4 MB was dumped every frame for 26 frames across
+that jump and searched for a value that rises and falls — the shape of a jump:
+
+- **float:** 181 values moved at all in a useful range; 0 rose and fell smoothly.
+- **8.8 fixed (int16), 16.16 fixed and 8.8 fixed (int32):** 0.
+- **relaxed air-only test** (higher in the air than before and after, step under 4 units): 0.
+- The int16 hits that do exist sit at `0x02657xxx` and are pointer noise that flips between two values.
+
+The DS ARM9 has no float unit, and this engine is script driven, so the skater's height and speed are produced per
+frame by the interpreter and handed to the 3D geometry engine. Reading them needs the interpreter, not a memory scan.
+
+**Do not repeat:** scanning main RAM for the skater's position or speed as float, 8.8 or 16.16. It was tried across a
+real jump and there is nothing there.
+
 ## The hunt as it stands (second pass, same day)
 
 **The harness works and is cheap.** `reach_game.py` reaches the level, `pg.py` saves and loads a DeSmuME savestate

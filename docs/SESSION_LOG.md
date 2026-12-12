@@ -1,3 +1,25 @@
+## 2026-12-12 - Freebuff - The trick input ring's owner is found, but the skater's numbers are not in RAM
+
+Owner: break at `0x02052530`, read `r0`, follow to the skater, and pull speed, turn, ollie and spin while he jumps.
+Files: `docs/research/sk8land/README.md`, `docs/plan/tasks.json` (WP-7.99), this log. No game code changed.
+
+**Found.** `0x02052530` fires once per frame with `r0 = 0x02338764`, a static object. The ring is a member of a bigger
+object: the caller at `0x0211283c` does `add r0, r4, #0x14c` then calls, with `r4 = 0x02338618`. So the owner is
+`0x02338618`, it is over `0x146c` bytes, its ring index is at `+0x100`, its pad at `+0x110`, and it is **script driven**:
+it calls the bytecode interpreter at `0x02126884` with a routine picked from `[[obj+0x44]] + signed halfword`. The
+skater is an actor in a byte stream, not a struct of named floats.
+
+**No numbers, and the reason.** The ollie is real - photographed at crouch, release and in the air. The whole 4 MB was
+dumped every frame for 26 frames across that jump and searched for a rise-and-fall. Floats: 181 moved, 0 rose and fell.
+8.8 int16, 16.16 int32, 8.8 int32: 0. Relaxed "higher in the air than before and after": 0. The DS ARM9 has no float
+unit and this engine is script driven, so the motion is made per frame by the interpreter and passed to the geometry
+engine. Nothing was shipped: the ramps in `skate3d.c` are still untouched.
+
+Next: read the interpreter (the `obj+0x44` script, routine targets from the signed halfword) or break `0x02126884` for
+the ollie and gravity routines.
+
+NOT VERIFIED: speed, turn rate, ollie impulse, spin rate. None of them were measured.
+
 ## 2026-12-12 - Freebuff - Old-save conversion tested, two new reference ROMs identified, pad chain followed
 
 Owner: "now go back and work on the previous tasks I interrupted" - the two interrupted jobs were the movement numbers

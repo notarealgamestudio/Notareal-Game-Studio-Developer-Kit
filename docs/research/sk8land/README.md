@@ -290,24 +290,49 @@ No internals needed. Ollie on the flat, hold LEFT for the air, land, and the gam
 trick line sits at the **bottom of the top screen**, about `y 168`-`190`: the degrees at `x 8`-`45`, the score at
 `x 120`-`140`.
 
-| Trial | Hold | Air frames | Award | Score |
+| Trial | LEFT held | Air frames | Award | Score |
 |---|---|---|---|---|
-| `1`-`3`, tutorial flat | LEFT held through the air | 35, 35, 35 | **180 degrees** | **75** |
-| `spin2.py 15` | LEFT for 15 frames (about 13 in the air) | 34 | nothing | - |
-| `spin2.py 22` | LEFT for 22 frames (about 20 in the air) | 35 | **180 degrees** | **75** |
+| 1 to 3, tutorial flat | the whole air | 35, 35, 35 | **180 degrees** | **75** |
+| `spin2.py 15` | 15 frames (13 in the air) | 34 | nothing | - |
+| `spin2.py 17` | 17 frames (15 in the air) | 34 | nothing | - |
+| `spin2.py 19` | 19 frames (17 in the air) | 34 | nothing | - |
+| `spin2.py 21`, twice | 21 frames (19 in the air) | 35, 35 | nothing | - |
+| `spin2.py 22`, three times | 22 frames (20 in the air) | 34 to 35 | **180 degrees** | **75** |
 
-The ollie is the measured one: peak `61191` = `0.934` units, 35 frames off the ground.
+The ollie is the measured one: peak `61191` = `0.934` units, 35 frames off the ground, and the takeoff is 2 frames after
+the B release, so 22 frames of LEFT is 20 frames of air.
 
-**The rate, and its bounds.** The whole air is 35 frames, so `180 / 35 =` **5.1 degrees a frame**. That is a floor. A hold
-of 13 air frames awards nothing, while about 20 air frames awards the 180, so if the game needs only those 20 frames the
-rate is `180 / 20 =` **9.0 degrees a frame**. The truth is between 5.1 and 9.0.
+**The rate: 9.0 degrees a frame.** The award turns on between 21 and 22 frames of LEFT, so the model reaches 180 degrees
+in exactly **20 frames of air**: `180 / 20 =` **9.0 degrees a frame**. One frame either side gives 9.5 and 8.6, so the
+number is 9.0 to one decimal place. Both sides of the boundary were run twice and gave the same answer both times.
 
-**Why it is not tighter.** The award shows up at landing, not when the model passes 180 degrees: with the full hold the
-text appears at frame 32 while 4 frames of air are left, and with the 22-frame hold it appears at frame 38, two frames
-after landing. So the text times the commit, not the crossing, and the air time is the only firm interval.
+**Holding LEFT for the whole 35-frame air still names it 180.** So the game does not keep counting past the spin it
+awards, which is why the earlier `180 / 35 = 5.1` reading was too low.
 
-**What this settles for the engine.** Our air spin is 7 degrees a frame (`yaw -= sdir * (vert ? 6 : 7 + SV.st[4])`), which
-sits inside the measured 5.1 to 9.0. No change.
+**What this settles for the engine.** Our air spin is 7 degrees a frame (`yaw -= sdir * (vert ? 6 : 7 + SV.st[4])`). The
+real game is 9.0, so the engine is 22 per cent slow; the holding value `SV.st[4]` is what to raise.
+
+### The bone chain: every rotation basis in memory, read
+
+The spin has to live below the pose basis and the render node, so the whole machine was searched for a rotating basis. A
+bone matrix is a 3x3 whose rows are orthonormal; the test finds every 9-word window in main RAM with each row's norm near
+4096 and near-zero dot products between rows.
+
+| Where | Bases found | Fastest basis during a spin |
+|---|---|---|
+| Main RAM, 4 MB | **1,463** | 2.90 degrees a frame |
+| High region `0x027c0000`-`0x02800000` | **0** | - |
+
+The high-region test was scale free (equal row lengths, small dots) so a 1.19 or 4.12 matrix would also have been caught.
+Nothing was found there at all.
+
+Of the 1,463 in main RAM, the two fastest are **`0x2338690`** and **`0x23386cc`** - which are `obj+0x78` and `obj+0xb4`,
+the two pose bases already known. The rest are static geometry. The best of them turns 2.90 degrees a frame, which is the
+lean measured earlier, not a 9 degree spin.
+
+**So the bone chain is not in memory as rotation matrices.** Whatever carries the 9 degree spin is built straight into
+the display list that DMA3 sends to the geometry engine, and it never exists as a readable basis. That is why four
+separate scans for a spin angle came up empty.
 
 ### The stair bank in the GRIND lesson, measured
 

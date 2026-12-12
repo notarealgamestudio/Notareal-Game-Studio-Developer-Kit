@@ -212,7 +212,7 @@ The skater object is at `0x0238618` and its state is plain 16.16 fixed point. A 
 | Ollie height | **0.934 units**, peak at 17.5 frames (0.29 s up) | `obj+0x0a4` reached 61191/65536 |
 | Turn rate | **1.756 degrees a frame** (105 degrees a second) | heading of travel while holding left at top speed: -0.88, -2.63, -4.38 ... a steady -1.756 |
 | Landing on the flat | **keeps all the speed**: 0.1519 before the jump, 0.1519 after the landing | travel step over ten frames either side of an ollie |
-| Spin rate in the air | **between 5.1 and 9.0 degrees a frame** | the game names the trick: hold LEFT through a 35-frame ollie and it awards **180 degrees, score 75** (3 of 3). `180 / 35 = 5.1` is the floor; a 13-frame hold awards nothing and about 20 frames awards the 180, giving 9.0 at the top. See the subsection below |
+| Spin rate in the air | **9.0 degrees a frame** | the game names the trick: it awards **180 degrees, score 75**, when LEFT is held for 22 frames of a 35-frame ollie but not at 21. That is 20 frames of air, so `180 / 20 = 9.0`. See the subsection below |
 
 Note the ratio that matters for the ramps: the ollie impulse is about two thirds of the top speed, and the gravity is
 small, so an ollie hangs for about 0.6 s and rises about 0.9 m. Any launch much above 0.16 units a frame therefore
@@ -251,19 +251,24 @@ frame as the ollie (an earlier flight over the deck decayed by `307`, probably w
 The trick line is at the bottom of the top screen, about `y 168`-`190`. Left is the degrees, the middle is the score.
 Ollie on the flat, hold LEFT for the whole air, land, and read it:
 
-| Trial | Hold | Air frames | Award | Score |
+| Trial | LEFT held | Air frames | Award | Score |
 |---|---|---|---|---|
-| 1 to 3, tutorial flat | LEFT through the air | 35, 35, 35 | **180 degrees** | **75** |
-| tut 15 | LEFT for 15 frames | 34 | nothing | - |
-| tut 22 | LEFT for 22 frames | 35 | **180 degrees** | **75** |
+| 1 to 3, tutorial flat | the whole air | 35, 35, 35 | **180 degrees** | **75** |
+| tut 15, 17, 19 | 13 to 17 air frames | 34 | nothing | - |
+| tut 21, twice | 19 air frames | 35, 35 | nothing | - |
+| tut 22, three times | 20 air frames | 34 to 35 | **180 degrees** | **75** |
 
-So `180 / 35 =` **5.1 degrees a frame** for the whole air. That is a floor, because a hold of only 13 air frames awards
-nothing while about 20 awards the 180 - if the game needs just those 20, the rate is `180 / 20 =` **9.0**. The award
-appears at landing, not when the model crosses 180, so the text cannot time the crossing and the air is the firm interval.
+The award turns on between 21 and 22 frames of LEFT, and takeoff is 2 frames after the B release, so the model reaches
+180 degrees in **20 frames of air**: `180 / 20 =` **9.0 degrees a frame**, with 8.6 and 9.5 one frame either side. Holding
+LEFT for the whole 35-frame air still names it 180, so the game does not keep counting past the spin it awards.
 
-Our engine's 7 degrees a frame sits inside 5.1 to 9.0, so nothing changed. This is also the answer to the long search for
-a spin angle in memory: neither the actor's pose basis nor the render node carries a yaw, which is why no angle exists to
-read, while the game still knows the spin well enough to name and score it.
+Our engine's air spin is 7 degrees a frame, so it is 22 per cent slow against this and `SV.st[4]` is the value to raise.
+
+**Every rotation basis in memory was also read, to find the bone chain.** Main RAM holds 1,463 orthonormal 3x3 windows and
+none of them turns faster than 2.90 degrees a frame - the two fastest are `obj+0x78` and `obj+0xb4`, the pose bases already
+known, and 2.90 is the lean. The high region `0x027c0000`-`0x02800000` holds none at all, even with a scale-free test. So
+the bone chain is not in memory as matrices: the 9 degree spin is built straight into the display list that DMA3 sends to
+the geometry engine.
 
 ### The stair bank, measured the same way
 

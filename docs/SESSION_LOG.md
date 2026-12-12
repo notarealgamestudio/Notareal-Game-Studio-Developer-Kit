@@ -1,3 +1,36 @@
+## 2026-12-12 - Freebuff - Bone chain read (not in memory), and the spin pinned at 9.0 degrees a frame
+
+Owner: read the bone chain, and read the spin by trick name.
+Files: `docs/THPS_REFERENCE.md` section 8, `docs/research/sk8land/README.md`, probes `bones1.py`, `bones2.py`,
+`spin2.py`, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, this log. No engine change yet.
+
+**1. The spin is 9.0 degrees a frame, from the trick name.** The award turns on between 21 and 22 frames of LEFT in a
+35-frame ollie, and takeoff is 2 frames after the B release, so 180 degrees takes **20 frames of air**: `180 / 20 = 9.0`,
+with 8.6 and 9.5 one frame either side. Both sides of the boundary were run twice and agreed. This corrects last pass's
+"5.1 to 9.0" band: holding LEFT for the whole air still names the trick 180, so the game stops counting after the spin it
+awards, and dividing 180 by the whole air was wrong.
+
+| LEFT held | Air frames with LEFT | Award |
+|---|---|---|
+| 15, 17, 19 | 13, 15, 17 | nothing |
+| 21 (twice) | 19 | nothing |
+| 22 (three times) | 20 | **180 degrees, score 75** |
+
+**2. The bone chain is not in memory.** A bone is a 3x3 with orthonormal rows, so every such window was found and then
+watched through a spin. Main RAM: **1,463** bases, and none turns faster than **2.90 degrees a frame**. The two fastest are
+`0x2338690` and `0x23386cc`, which are `obj+0x78` and `obj+0xb4` - the pose bases already known - and 2.90 is the lean.
+The high region `0x027c0000`-`0x02800000`: **0** bases, even with a scale-free test that would catch a 1.19 or 4.12
+matrix.
+
+So the bone chain never exists as a readable basis: the 9 degree spin is built straight into the display list that DMA3
+sends to the geometry engine. That is the end of the read-a-number-out-of-memory route for the spin, and it explains all
+four earlier empty scans.
+
+**For the engine:** our air spin is 7 degrees a frame and the real game is 9.0, so the engine is 22 per cent slow.
+`SV.st[4]` is the value to raise. Not changed in this pass.
+
+NOT VERIFIED: anything on the handheld.
+
 ## 2026-12-12 - Freebuff - The spin, read off the game's own scoreboard
 
 Owner: stop breaking internals, land a spin in Proving Ground, read the trick name and score, and divide by the air time.

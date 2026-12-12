@@ -14,6 +14,7 @@
 #include "splash_bin.h"
 
 void snd_psg_ch(int ch, int duty, int hz, int vol, int pan);
+void snd_stop(int ch);
 void snd_noise_ch(int ch, int hz, int vol, int pan);
 void snd_master(int vol);
 void snd_vol(int ch, int vol);

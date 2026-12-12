@@ -1,3 +1,33 @@
+## 2026-12-12 - Freebuff - The other five DS games rebuilt with the ARM7 input fix
+
+The owner: "The input fix is in the shared ARM7, but only the two skate ROMs were rebuilt, so the other DS games
+still have the broken X/Y and touch word. Rebuild every DS game that links ds/arm7 and ship them in the pack."
+
+Right: `ds/arm7` is linked by every DS game in the pack except ICW, which builds `ds/engine/arm7` (already
+translated). With the old ARM7 the raw keypad register went into the mailbox word, so on the ARM9 side X read as A
+and Y as B, and the touch screen never arrived. The two skaters got the fix; the other five still had the old
+word.
+
+Each was rebuilt from its own engine and then its own data builder, so the game data is unchanged:
+- Friendship Bracelets: `ds/engine/bracelet` + `ds/tools/build_bracelet.js` -> 252,804 B md5 `cc3f3abd`
+- Cosmos Keeper: `ds/engine/godsim` + `ds/tools/build_cosmos_keeper.js` -> 348,548 B `6f587151`
+- Somari Maker: `ds/engine/maker2d` + `ds/tools/build_somari_maker.js` -> 523,652 B `0c926e07`
+- Moonlight Holler: `ds/engine/moonlight3d` (plain engine build, no data builder) -> 382,340 B `3e556459`
+- Hollow Chorus: `ds/engine/sigil` + `ds/tools/build_hollow.js` -> 333,188 B `36115558`
+
+`ds/engine/godsim/source/main.c` did not build before this pass: it calls `snd_stop()` with no prototype, and the
+implicit-declaration error stops the build. One declaration added; that and the ARM7 are the only source changes.
+
+Checked headless, 320 frames each: Friendship Bracelets shows its title and OPEN SHOP at frame 120, Cosmos Keeper
+its title and two ways in, Somari Maker its title menu, Hollow Chorus the studio logo and LOADING, and Moonlight
+Holler the studio logo. The old and new Moonlight Holler screenshots at frames 120 and 300 are byte-identical, so
+that rebuild changed only the ARM7. NOT VERIFIED: the handheld, and a button or stylus press in any of the five
+(the boot checks pressed nothing).
+
+Shipped: all five in `downloads/ROMs_2026-12-12/roms/NDS/`, the README block and full list, both 12-12 zips
+(7,349,595 B md5 `7dbf9ead`) and the five `NR_ROMS/Nintendo_DS/` entries of `releases/NOTAREAL_ROMS.zip` (42,933,787 B
+md5 `aebd2177`).
+
 ## 2026-12-12 - Freebuff - X and Y arrive, the vert air tricks work, and the ramp lip grinds in both skaters
 
 Owner: "anytime you try to grind the ledge of the vert ramps ... on Tony Soprano when I hit A it will say that it

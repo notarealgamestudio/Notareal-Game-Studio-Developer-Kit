@@ -21,7 +21,29 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Newest (12 December, latest): the air tricks and the ramp ledge grind work in
+Newest (12 December, latest): every DS game that uses the kit's own ARM7 has
+been rebuilt with the input fix, so X, Y and the touch screen now arrive.
+
+  The shared ARM7 wrote its raw keypad register (ARM7 bit order) into the
+  mailbox word, and every ARM9 side read the libnds bit order. In these games
+  X read as A and Y as B, and the touch screen never worked. The ARM7 now
+  translates the word. The two skaters were rebuilt first; these five are the
+  rest of the pack:
+
+  roms/NDS/Friendship Bracelets.nds             252,804 cc3f3abd
+  roms/NDS/Cosmos Keeper.nds                    348,548 6f587151
+  roms/NDS/Somari Maker.nds                     523,652 0c926e07
+  roms/NDS/Moonlight Holler.nds                 382,340 3e556459
+  roms/NDS/Hollow Chorus.nds                    333,188 36115558
+
+  Each game was rebuilt from its engine and then its own data builder, so the
+  game data is the same as before. The only change in each file is the ARM7.
+  Booted headless: Friendship Bracelets shows its title and OPEN SHOP, Cosmos
+  Keeper its title and two ways in, Somari Maker its title, Moonlight Holler
+  its logo (the same frame as the old file), Hollow Chorus its logo and
+  LOADING. Not played on the handheld.
+
+Before that (12 December): the air tricks and the ramp ledge grind work in
 both DS skaters. No other file changed.
 
   roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 572,804 c706cfb5
@@ -330,12 +352,12 @@ FULL LIST
 ---------
 
 roms/NDS
-  Cosmos Keeper.nds                          344,444  2d2b078b
-  Friendship Bracelets.nds                   248,700  42e43279
-  Hollow Chorus.nds                          330,108  1731d1f4
+  Cosmos Keeper.nds                          348,548  6f587151
+  Friendship Bracelets.nds                   252,804  cc3f3abd
+  Hollow Chorus.nds                          333,188  36115558
   ICW Indie Promotion.nds                  1,949,060  cf8aaac8
-  Moonlight Holler.nds                       378,236  421a1f21
-  Somari Maker.nds                           522,620  70a93626
+  Moonlight Holler.nds                       382,340  3e556459
+  Somari Maker.nds                           523,652  0c926e07
   Tony Soprano Pro Skater - Glorified Crew.nds 572,804 c706cfb5
 
 roms/N64

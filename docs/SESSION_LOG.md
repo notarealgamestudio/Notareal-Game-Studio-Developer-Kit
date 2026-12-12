@@ -1,3 +1,43 @@
+## 2026-12-12 - Freebuff - All 107 tricks are playable in both DS skaters
+
+The owner: "why would i want that visible in the game if you cant do the trick?" and chose "Make the game play all 107
+rows". The book page was over-promising: only the 16 flips and 15 grinds were read from `ds/shared/skate_tricks.h`, 27
+rows (24 MISC, 3 TOUCH) had no code at all, and the book listed 29 grabs while the engine played 13 with other points.
+
+`ds/tools/gen_trick_table.js` now gives every row a `how` line, the pad input that starts it, and the header carries it
+(`const char *name, *how`). The family rules are written in the generated header as the contract for both engines:
+
+- GRAB 29: A held + 9 pad states x (no L/R, L, R), A twice, A twice + DOWN. 29 pose rows; the 16 new looks reuse the
+  nearest old pose with their own numbers.
+- GRIND 15: the rail direction picks 8 of them (50-50, 5-0, nosegrind, tailslide, smith, feeble, crooked, overcrook),
+  X twice steps through all 15, so lipslide, hurricane, salad, suski, noseblunt and blunt are reachable.
+- LIP 8: lip gtype 10..17, direction picks 7, X twice cycles all 8.
+- MANUAL 2 and FLATLAND 10: the manual pair, then ten key combos inside a manual (POGO, HANDSTAND, CASPER and the rest).
+- MISC 24: one trigger each from the `how` text: boneless, no comply, acid drop, spine transfer, natas spin, revert, nose
+  pivot, pivot, wallplant, wallride, backflip, front flip and both doubles, roll, double roll, aggro kick, footplant, bank
+  drop, freak out, hold, endless, ped props, ped knockdown. The body flips turn the skater over ~24 frames.
+- TOUCH 3: a tap on the lower screen by height (low, middle, high) with a 30-frame cooldown.
+- FLIP 16 was already reachable and is unchanged.
+
+Both move-book pages keep all 107 rows, add an UP/DOWN cursor, and print the selected row's input and points, so the
+page teaches the trick instead of only naming it. The Tony page shows 12 tricks a page (6 rows x 2 columns, 15 px a row);
+the ICW page 10 a page and its MOVE LIST pages were rewritten for the new keys, with the long input text clipped so it
+no longer runs into the move column.
+
+Checks: `make` in `ds/engine/skate3d` then `tools/build_soprano.js` gives `glorified_crew.nds` 585,092 B md5 `9cb49025`,
+verify ok. `make` in `ds/icw_source` gives `icw.nds` 1,963,396 B md5 `d4b04a9c`. `ds/tests/test_trick_book.js` is new:
+46 checks pass (107 rows, an input line on every row, dense families for `trick_nth`, both engines read all eight types
+and print `how`). Headless DeSmuME, seen on screen: Tony book 1/9 (INDY, "IN THE AIR: HOLD A"), 6/9 (HARDFLIP, Y
+DOWN+LEFT), 8/9 (MANUAL, "GROUND: UP, DOWN"), and a run where the combo line read "OLLIE + BACKFLIP", score 310 x 2,
+with the skater upside down. ICW test build (`-DSKATE_TEST`, SELECT): book 1/11 (INDY 100), 6/11 (SMITH 170), 7/11
+(BONELESS, MISC 220, "GROUND: UP, UP, RELEASE B"), 9/11 (FREAK OUT, 60). A Tony tap on the lower screen scored
+"BOTTOM TOUCH SPECIAL" 250.
+Not tested: the Tony pages 2-5, 7 and 9 and the ICW pages 2-5, 8, 10 and 11 were not looked at; the 16 new grab poses
+were not watched; only BACKFLIP and the touch special were seen firing, so the other 105 inputs are wired and build but
+were not hand-played; PED PROPS and PED KNOCKDOWN need a level with walkers; the ICW skater is still reached with the
+`-DSKATE_TEST` build, not from the shipping menu; `node ds/tests/test_kit.js` cannot run here (no `pngjs` installed).
+
+
 ## 2026-12-12 - Freebuff - One move book the DS wrestling match reads
 
 The owner: "Do the wrestling move table now, the same way as the skate trick table: one header generated from the kit's

@@ -17,6 +17,33 @@ SLOT, name entry, CHOOSE CHARACTER (touch only), VIEW LESSONS, SKIP LESSONS, the
 level with the camera behind the skater and a 0:50 timer. The touch screen needs a held tap of about 14
 frames; a single-frame tap is ignored.
 
+## The hunt as it stands (second pass, same day)
+
+**The harness works and is cheap.** `reach_game.py` reaches the level, `pg.py` saves and loads a DeSmuME savestate
+(`game1.dst`, 11.5 MB, kept in `/tmp/sk8land`), and a run now costs half a second instead of two minutes. `hunt.py`
+and the scan snippets drive the pad and dump the 4 MB of main RAM.
+
+**The tutorial gates the skater.** On arrival the pad does almost nothing: holding UP moves him nowhere while the
+lesson is open. Six ollies (hold B, release, wait) close the lesson, and only then does he ride. A real trick was
+seen scoring on screen: **NO COMPLY 120**. So the ollie and the trick scoring both work in the emulator.
+
+**Code facts found (these are solid and reusable):**
+
+- The pad poller is ARM code at `0x0202c0ec`. It reads the key register `0x04000130` and copies it to `0x027fffa8`.
+- The board then decodes the pad into a struct at `0x027e3f18` (ARM code near `0x020281c8`).
+- `0x02028154` is the key-map lookup: it tests bits `0x10/0x20/0x80/0x40` and returns a pointer from a table.
+- The emulator binding can set read, write and exec breakpoints and read the ARM9 registers, so from here the hunt
+  can follow the code to the skater struct instead of guessing at addresses.
+
+**Negative results, so nobody repeats them:** the skater's height did not turn up as a 32-bit float, as a 20.12 or
+16.16 or 8.8 fixed point, as a 16-bit value, or as a double, using five filters: constant then rising then falling,
+strictly rising for six samples then strictly falling, return to the start value, linear motion while riding, and
+amplitude inside a jump-sized range. Every match was a audio or streaming buffer (the `0x232xxxx` and `0x20ba3xx`
+blocks change every frame and hold speech sound data).
+
+**So there are still no numbers from this game.** No lip height, no air height, no landing behaviour. The ramps in
+`skate3d.c` are unchanged, because a number that was not measured is the placeholder the handoff warns about.
+
 **The numbers hunt has started but has produced nothing yet.** A first scan of the 4 MB of main RAM found a
 cluster of floats that change while the skater rides, but a second run showed the same addresses holding
 different data, because the game's heap moves between runs. So the next pass has to work from a DeSmuME

@@ -2426,6 +2426,19 @@
       "done_when": "A real DS Tony Hawk ROM boots headless here and a scripted path reaches a level, so real physics values can be read out of it.",
       "updated": "2026-12-12",
       "notes": "Owner gave a Google Drive link. The file is a 64 MB DS ROM, title TONY HAWK PG, code YT9E: Tony Hawk's Proving Ground, not American Sk8land (AH9E). It is the better reference because the owner's plan names Proving Ground as the target. It boots in headless DeSmuME and a scripted path reaches the tutorial level: intro, SLOT SELECT, NEW SLOT, name entry, CHOOSE CHARACTER (touch only; a tap needs a 14-frame hold), VIEW LESSONS, SKIP LESSONS, skate park map, then the level with the camera behind the skater and a 0:50 timer. The path is docs/research/sk8land/reach_game.py. The ARM9 carries the same skater state strings as the Sk8land handoff (Air off Vert, Vert to Ground, Vert Transition, Bail After Plant), so both games share the engine. The number hunt started and produced no numbers: a scan of the 4 MB main RAM while riding found changing floats, but a second run had different data at the same addresses (the heap moves), so the next pass must work from a DeSmuME savestate or follow a pointer to the game's own skater struct. The ROM stays in /tmp/sk8land, is not in the repo and is not committed. No physics value was measured, so none was added to the game."
+    },
+    {
+      "id": "WP-7.98",
+      "phase": 7,
+      "title": "Proving Ground hunt: savestate harness and the code door to the skater struct",
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "suggest": "freebuff",
+      "depends": ["WP-7.97"],
+      "done_when": "A savestate in the level makes probes cheap, and the game code that reads the pad is located, so the skater struct can be reached from code rather than guessed.",
+      "updated": "2026-12-12",
+      "notes": "Owner asked for the real lip height, the air height off a quarter pipe and the landing behaviour, and to fix the ramps. Built a savestate harness: game1.dst (11.5 MB, kept in /tmp/sk8land, not in the repo) loads in 0.5 s, so a probe costs seconds. docs/research/sk8land/pg.py and hunt.py do the poking. Found that the tutorial locks the pad until six ollies; after that the skater rides and a trick scores on screen (NO COMPLY 120). Code facts: the pad poller is ARM code at 0x0202c0ec, it copies the key register 0x04000130 to 0x027fffa8; the decoded pad sits at 0x027e3f18; 0x02028154 is the key-map lookup. The emulator binding has read, write and exec breakpoints plus ARM9 registers, so the hunt can now follow the code. NOT FOUND: the skater's height. Five filters over 4 MB of main RAM, in 32-bit float, 20.12, 16.16, 8.8 fixed point, 16-bit and double, matched only sound and streaming buffers. So no lip height, no air height and no landing behaviour was measured, and the ramps in skate3d.c are unchanged on purpose: an unmeasured number is the placeholder the handoff warns about. Next: breakpoint the pad consumer chain to the skater object, then read its height during a quarter-pipe air."
     }
   ]
 }

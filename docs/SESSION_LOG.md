@@ -1,3 +1,25 @@
+## 2026-12-12 - Freebuff - Proving Ground hunt, second pass: savestate harness, code facts, still no numbers
+
+Owner: "Keep going on the Proving Ground number hunt from a savestate in the tutorial level: get the real lip
+height, the air height off a quarter pipe, and what the game does when the skater comes back down. Use them to fix
+our ramps."
+Files: `docs/research/sk8land/README.md`, `docs/research/sk8land/pg.py` (new), `docs/research/sk8land/hunt.py` (new),
+`docs/plan/tasks.json` (WP-7.98), `docs/TASKBOARD.md`, this log. **No game code changed**, because no number was
+measured.
+
+Built a savestate harness: the tutorial level is saved as `game1.dst` (11.5 MB, in `/tmp/sk8land`, not in the repo)
+and now loads in half a second, so a probe costs seconds, not two minutes of menus. Found that the tutorial locks the
+pad until six ollies are done; after that the skater rides, and a trick scores on screen (NO COMPLY 120).
+
+Found in the code: the pad poller is ARM code at `0x0202c0ec`, it copies key register `0x04000130` to `0x027fffa8`;
+the decoded pad sits at `0x027e3f18`; `0x02028154` is the key-map lookup. The emulator binding has read, write and
+exec breakpoints plus ARM9 registers, so the hunt can now follow the code instead of guessing addresses.
+
+NOT FOUND: the skater's height. Five filters over the 4 MB of main RAM found only sound and streaming buffers in
+32-bit float, 20.12/16.16/8.8 fixed point, 16-bit and double. So the lip height, the air height off a quarter pipe and
+the landing behaviour were not measured, and the ramps in `skate3d.c` are untouched. NOT VERIFIED: anything about
+the look or feel of a ramp in the game.
+
 ## 2026-12-12 - Freebuff - Proving Ground ROM: it runs, the menu path to a level, and the number hunt starts
 
 Owner: "where can I put it for you to have" then "what about a Google drive Link" and a Drive link.

@@ -1,3 +1,37 @@
+## 2026-12-12 - Freebuff - One trick table both DS skaters read
+
+The owner: "Build the one data-driven trick table both skaters read: 107 tricks in the 8 types, each with input, place,
+rotation, points and pose, so Y flips and X grinds have the full Tony Hawk set."
+
+`ds/tools/gen_trick_table.js` reads `Sk.TRICKS` out of `ds/kit/nrarcade.js` and writes `ds/shared/skate_tricks.h`:
+107 rows (grab 29, flip 16, grind 15, manual 2, misc 24, lip 8, flatland 10, touch 3), each with name, type, input code,
+place, board axis and degrees, points and pose id. The header also gives `trick_by_input`, `trick_nth` and
+`trick_count_of`. Both engines include it (`skate3d.c` and `house.c`), so the two skaters cannot drift apart.
+
+- Y flips: the hard-coded 8-way name/points/rotation chain in both engines is gone. `flip_code()` turns the pad and L/R
+  into one of 18 input codes, `flip_trick()` looks it up, and the board rotation comes from the row's axis and degrees
+  (long = roll, flat = yaw, both = roll + half yaw, wrap = pitch). The row's pose id drives the leg animation.
+- X grinds: `gname()`/`gpts()` read the table's 15 grinds for `gtype` 0..14; the three lip types (15..17) keep their
+  own names.
+- Move list: a new last page, `MOVE BOOK: 107 TRICKS, 8 TYPES`, in both games, drawn from the table (16 rows a page in
+  Tony, 12 in ICW), with the type and points on each row.
+
+Measured in headless DeSmuME on the debug build (`-DSK_QUICK -DSK_DBG`, `combo_str` and `combo_pts`):
+
+| Input | Combo name | Points |
+|---|---|---|
+| Y | KICKFLIP | 150 |
+| Y + DOWN | HEELFLIP | 150 |
+| Y + LEFT | POP SHOVE-IT | 120 |
+| Y + UP | IMPOSSIBLE | 260 |
+| Y + UP + LEFT | VARIAL KICKFLIP | 220 |
+| Y + L + UP | 360 FLIP | 300 |
+| Y + R + UP | NIGHTMARE FLIP | - |
+
+Both ROMs build clean and boot to the title and into a run in the emulator. The MOVE BOOK page was not viewed on screen.
+
+Shipped: Tony 577,924 B md5 `f0daa362`; ICW 1,953,156 B md5 `1d2dfaee`.
+
 ## 2026-12-12 - Freebuff - INPUT TEST screen in both DS skaters
 
 The owner: "Add an INPUT TEST screen to Tony Soprano and Jabroni Hawk that shows raw REG_KEYXY, keysHeld() and the

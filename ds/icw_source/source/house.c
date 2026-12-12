@@ -2,6 +2,7 @@
 // Trick rules follow the skating ROM notes in DESIGN.md 7b: ollies, flips, grabs, spins, grinds with a balance
 // meter, combos that are lost on a bail, a special meter, a 2-minute run with High / Pro / SICK score goals.
 #include "icw.h"
+#include "../../shared/skate_tricks.h"
 #include "motion.h"
 #include <string.h>
 #include <stdio.h>
@@ -659,6 +660,27 @@ static void skate_draw(void)
 /* 0..9 on a rail or ledge, 15 tailslide, 10..13 and 16..17 lip tricks on the coping, 14 the darkslide special. */
 static const char *GRIND_N[18] = { "50-50", "NOSEGRIND", "5-0 GRIND", "BOARDSLIDE", "NOSESLIDE", "SMITH GRIND", "CROOKED GRIND", "HURRICANE", "LIPSLIDE", "FEEBLE GRIND", "AXLE STALL", "ROCK TO FAKIE", "DISASTER", "NOSE STALL", "DARKSLIDE", "TAILSLIDE", "INVERT", "BLUNTSLIDE" };
 static const int GRIND_P[18] = { 100, 140, 140, 180, 200, 260, 280, 300, 240, 260, 220, 280, 320, 340, 900, 220, 360, 340 };
+
+/* ---- one move book: ds/shared/skate_tricks.h, generated from the kit's Sk.TRICKS (107 tricks, 8 types) ---- */
+static int flip_code(int dirx, int diry, u32 kh)
+{
+    int c = 0;
+    if (diry > 0) c = dirx < 0 ? 5 : dirx > 0 ? 6 : 1;
+    else if (diry < 0) c = dirx < 0 ? 7 : dirx > 0 ? 8 : 2;
+    else if (dirx < 0) c = 3; else if (dirx > 0) c = 4;
+    if (kh & KEY_L) c = c == 1 ? 9 : c == 2 ? 10 : c == 3 ? 11 : c == 4 ? 12 : c;
+    else if (kh & KEY_R) c = c == 1 ? 13 : c == 2 ? 14 : c == 3 ? 15 : c == 4 ? 16 : c;
+    return c;
+}
+static const Trick *flip_trick(int dirx, int diry, u32 kh, int again)
+{
+    int code = again ? (diry < 0 ? 18 : 17) : flip_code(dirx, diry, kh);
+    const Trick *t = trick_by_input(TT_FLIP, code);
+    return t ? t : trick_by_input(TT_FLIP, 0);
+}
+static const char *gname(int g) { const Trick *t = (g >= 0 && g < 15) ? trick_nth(TT_GRIND, g) : 0; return t ? t->name : GRIND_N[g]; }
+static const char *type_name(int t) { static const char *N[8] = { "GRAB", "FLIP", "GRIND", "MANUAL", "MISC", "LIP", "FLATLAND", "TOUCH" }; return (t >= 0 && t < 8) ? N[t] : "?"; }
+static int gpts(int g) { const Trick *t = (g >= 0 && g < 15) ? trick_nth(TT_GRIND, g) : 0; return t ? t->pts : GRIND_P[g]; }
 static const int RAIL_CYCLE[12] = { 0, 1, 2, 3, 4, 5, 6, 9, 8, 7, 15, 14 };   /* what X or A twice on a rail steps through */
 static const int LIP_CYCLE[6] = { 10, 11, 12, 13, 16, 17 };
 
@@ -705,7 +727,7 @@ static int try_grind(u32 kh, int dirx, int held)          // snap to the nearest
               else {                                                /* X alone: parallel is a 50-50, across is a boardslide */
                   gtype = along > 0.55f ? 0 : 3;
               }
-              add_trick(dn == 6 ? "OVERCROOK" : GRIND_N[gtype], GRIND_P[gtype]); }
+              add_trick(dn == 6 ? "OVERCROOK" : gname(gtype), gpts(gtype)); }
             gtap_t = 0; stall_t = 0;
             board_reset(); special_on = 0;
             return 1;
@@ -740,7 +762,7 @@ static int cope_catch(u32 kh)
               float along = fabsf(sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) / (len > 0.01f ? len : 1.0f);
               gtype = along > 0.55f ? 0 : 3;
           }
-          add_trick(GRIND_N[gtype], GRIND_P[gtype]); }
+          add_trick(gname(gtype), gpts(gtype)); }
         gtap_t = 0;
         board_reset(); special_on = 0;
         return 1;
@@ -856,7 +878,7 @@ static const MovePage MOVES[] = {
 #define NMOVES ((int)(sizeof MOVES / sizeof MOVES[0]))
 static void moves_screen(void)
 {
-    int page = 0, dirty = 1;
+    int page = 0, tpage = 0, dirty = 1;
     for (;;) {
         frame++;
         if (dirty) {
@@ -865,6 +887,16 @@ static void moves_screen(void)
             for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(3, 2 + y / 48, 6 + y / 24));
             fill_rect(fb, 0, 0, 256, 20, RGB15(18, 6, 26)); fill_rect(fb, 0, 20, 256, 21, RGB15(8, 28, 12));
             draw_text_c(fb, font_big_bin, 128, 2, "MOVE LIST", RGB15(31, 31, 31));
+            if (page == NMOVES) {                                  /* the move book: all 107 tricks from the shared table */
+                draw_text(fb, font_ui_bin, 6, 26, "MOVE BOOK: 107 TRICKS, 8 TYPES", RGB15(12, 31, 14));
+                { char pg[16]; sprintf(pg, "%d/%d", tpage + 1, (TRICK_COUNT + 11) / 12); draw_text(fb, font_ui_bin, 222, 26, pg, RGB15(31, 24, 8)); }
+                for (int i = 0; i < 12; i++) {
+                    int n = tpage * 12 + i; if (n >= TRICK_COUNT) break;
+                    const Trick *t = &TRICKS[n];
+                    draw_text(fb, font_ui_bin, 6, 40 + i * 12, t->name, RGB15(31, 24, 8));
+                    char l2[24]; sprintf(l2, "%s %d", type_name(t->type), t->pts); draw_text(fb, font_ui_bin, 116, 40 + i * 12, l2, RGB15(24, 25, 31));
+                }
+            } else {
             const MovePage *P = &MOVES[page];
             draw_text(fb, font_ui_bin, 6, 26, P->title, RGB15(12, 31, 14));
             { char pg[12]; sprintf(pg, "%d/%d", page + 1, NMOVES); draw_text(fb, font_ui_bin, 222, 26, pg, RGB15(31, 24, 8)); }
@@ -872,14 +904,15 @@ static void moves_screen(void)
                 draw_text(fb, font_ui_bin, 6, 40 + i * 12, P->row[i][0], RGB15(31, 24, 8));
                 draw_text(fb, font_ui_bin, 116, 40 + i * 12, P->row[i][1], RGB15(24, 25, 31));
             }
+            }
             draw_text(fb, font_ui_bin, 6, 182, "LEFT/RIGHT: PAGE   SELECT OR B: BACK", RGB15(18, 19, 24));
             fb = real; ui_flip(fb);
         }
         input_scan();
         u32 kd = keys_down();
         if (kd & (KEY_SELECT | KEY_B | KEY_START)) return;
-        if (kd & (KEY_RIGHT | KEY_R)) { page = (page + 1) % NMOVES; dirty = 1; }
-        if (kd & (KEY_LEFT | KEY_L)) { page = (page + NMOVES - 1) % NMOVES; dirty = 1; }
+        if (kd & (KEY_RIGHT | KEY_R)) { if (page == NMOVES) { if (tpage + 1 < (TRICK_COUNT + 11) / 12) tpage++; else { page = 0; tpage = 0; } } else page = (page + 1) % (NMOVES + 1); dirty = 1; }
+        if (kd & (KEY_LEFT | KEY_L)) { if (page == NMOVES) { if (tpage) tpage--; else page = NMOVES - 1; } else page = (page + NMOVES) % (NMOVES + 1); dirty = 1; }
         if (kd & KEY_TOUCH) { touchPosition tp; touch_get(&tp);
             if (tp.py >= 160) { if (tp.px < 128) page = (page + NMOVES - 1) % NMOVES; else page = (page + 1) % NMOVES; dirty = 1; }
             else return; }
@@ -929,8 +962,8 @@ static void skate_run(const Look *who)
             sx = r->x0 + (r->x1 - r->x0) * t; sz = r->z0 + (r->z1 - r->z0) * t; sy = r->h;
             if (special_on) special_on--;
             /* up / down on the rail steps to the next grind instead of waiting for the end of it */
-            if (IS_RAIL(gtype) && gtype < 10 && (kd & KEY_UP)) { gtype = (gtype + 1) % 10; add_trick(GRIND_N[gtype], GRIND_P[gtype]); }
-            else if (IS_RAIL(gtype) && gtype < 10 && (kd & KEY_DOWN)) { gtype = (gtype + 9) % 10; add_trick(GRIND_N[gtype], GRIND_P[gtype]); }
+            if (IS_RAIL(gtype) && gtype < 10 && (kd & KEY_UP)) { gtype = (gtype + 1) % 10; add_trick(gname(gtype), gpts(gtype)); }
+            else if (IS_RAIL(gtype) && gtype < 10 && (kd & KEY_DOWN)) { gtype = (gtype + 9) % 10; add_trick(gname(gtype), gpts(gtype)); }
             else if (gtype == 2 && special >= 100 && seq_t && seq_b == 2 && seq_a == 4 && (kd & KEY_X)) { special = 0; add_trick("5-0 OVERTURN", 1000); }   /* DOWN, RIGHT + X */
             else if (kd & (KEY_X | KEY_A)) {                            /* X or A twice on the rail or the lip: the next trick in that family, as the owner listed */
                 if (gtap_t) {
@@ -939,7 +972,7 @@ static void skate_run(const Look *who)
                     for (int k = 0; k < n; k++) if (cyc[k] == gtype) at = k;
                     gtype = cyc[(at + 1) % n];
                     if (IS_LIP(gtype)) { stall_t = 0; hp_done = 0; }
-                    add_trick(GRIND_N[gtype], GRIND_P[gtype]);
+                    add_trick(gname(gtype), gpts(gtype));
                 }
                 gtap_t = 16;
             }
@@ -1033,19 +1066,10 @@ static void skate_run(const Look *who)
                         else add_trick("OLLIE", 10); }
                     if (kd & KEY_Y && !manual && spd > 0.04f && !(kh & KEY_DOWN)) {      // flat ground flip: pop and flip together
                         air = 1; air_t = 0; vy = 0.171f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
-                        if ((kh & KEY_R) && diry > 0) { bt[2] = -360; add_trick("BONELESS", 200); }
-                        else if ((kh & KEY_R) && diry < 0) { bt[0] = 360; add_trick("NO COMPLY", 170); }
-                        else if (kh & KEY_R) { bt[1] = 180 * (dirx < 0 ? -1 : 1); add_trick("FINGERFLIP", 150); }
-                        else if ((kh & KEY_L) && dirx) { bt[1] = 720 * dirx; add_trick("360 SHOVE-IT", 160); }
-                        else if ((kh & KEY_L) && diry > 0) { bt[2] = -360; bt[1] = 180; add_trick("INWARD HEELFLIP", 240); }
-                        else if ((kh & KEY_L) && diry < 0) { bt[0] = 360; bt[1] = 180; add_trick("VARIAL KICKFLIP", 230); }
-                        else if (kh & KEY_L) { bt[2] = 720; add_trick("DOUBLE KICKFLIP", 250); }
-                        else if (diry > 0 && dirx) { bt[2] = -360; bt[1] = 180 * dirx; add_trick("VARIAL HEELFLIP", 160); }
-                        else if (diry < 0 && dirx) { bt[0] = 360; bt[1] = 180 * dirx; add_trick("HARDFLIP", 220); }
-                        else if (diry > 0) { bt[2] = -360; add_trick("HEELFLIP", 100); flip_comp[2]++; }
-                        else if (diry < 0) { bt[0] = 360; add_trick("IMPOSSIBLE", 200); }
-                        else if (dirx) { bt[1] = 360 * dirx; add_trick("POP SHOVE-IT", 120); }
-                        else { bt[2] = 360; add_trick("KICKFLIP", 100); }
+                        { const Trick *ft = flip_trick(dirx, diry, kh, 0);
+                          if (ft->axis == 1) bt[2] = ft->deg; else if (ft->axis == 2) bt[1] = ft->deg;
+                          else if (ft->axis == 3) { bt[2] = ft->deg; bt[1] = ft->deg / 2; } else if (ft->axis == 4) bt[0] = ft->deg;
+                          add_trick(ft->name, ft->pts); }
                         flip_n = 1;   /* the pop was the air's first flip: a held Y must not flip again */
                     }
                     if ((kd & KEY_X) && try_grind(kh, dirx, 0)) {}
@@ -1076,16 +1100,16 @@ static void skate_run(const Look *who)
                     if ((kh & KEY_A) && special >= 100) { add_trick("JABRONI DRIVER", 1000); special = 0; special_on = 40; bt[2] += 720; bt[1] += 360; }
                     else if (special >= 100 && seq_t && seq_b == 1 && seq_a == 2) { special = 0; special_on = 40; bt[2] += 720; grab = 1; grab_t = 0; add_trick("DOUBLE KICKFLIP INDY", 1200); }   /* UP, DOWN + Y */
                     else if (flip_n == 0 || air_t > flip_t + 3) {            /* the pad direction picks the flip; Y again inside the window doubles it */
-                        int dn = dirn(dirx, diry);
-                        const char *nm = dn == 3 ? "KICKFLIP" : dn == 4 ? "HEELFLIP" : dn == 1 ? "IMPOSSIBLE" : dn == 2 ? "POP SHOVE-IT" : dn == 5 ? "HARDFLIP" : dn == 6 ? "INWARD HEELFLIP" : dn == 7 ? "VARIAL KICKFLIP" : dn == 8 ? "VARIAL HEELFLIP" : "KICKFLIP";
-                        int pts = dn == 4 ? 100 : dn == 1 ? 200 : dn == 2 ? 120 : dn == 5 ? 220 : dn == 6 ? 240 : dn == 7 ? 230 : dn == 8 ? 160 : 100;
+                        /* the move book picks the flip: 16 flips, each with its own board rotation and pose */
+                        const Trick *ft = flip_trick(dirx, diry, kh, flip_n > 0 && air_t - flip_t < 24);
                         char nm2[40];
-                        if (flip_n > 0 && flip_n < 3 && air_t - flip_t < 24) { flip_n++; sprintf(nm2, "%s %s", flip_n == 2 ? "DOUBLE" : "TRIPLE", nm); add_trick(nm2, pts * flip_n); }
-                        else { flip_n = 1; add_trick(nm, pts); }
+                        if (flip_n > 0 && flip_n < 3 && air_t - flip_t < 24) { flip_n++; sprintf(nm2, "%s %s", flip_n == 2 ? "DOUBLE" : "TRIPLE", ft->name); add_trick(nm2, ft->pts * flip_n); }
+                        else { flip_n = 1; add_trick(ft->name, ft->pts); }
                         flip_t = air_t;
-                        if (dn == 4 || dn == 6 || dn == 8) bt[2] -= 360; else if (dn == 1) bt[0] += 360;
-                        else if (dn == 5 || dn == 7) { bt[0] += 360; bt[1] += 180; }
-                        else if (dn == 2) bt[1] += 360; else bt[2] += 360;
+                        if (ft->axis == 1) bt[2] += ft->deg;
+                        else if (ft->axis == 2) bt[1] += ft->deg;
+                        else if (ft->axis == 3) { bt[2] += ft->deg; bt[1] += ft->deg / 2; }
+                        else if (ft->axis == 4) bt[0] += ft->deg;
                         if (over_dump && !did_dumpster) { did_dumpster = 1; add_trick("DUMPSTER GAP", 500); }
                     }
                 }

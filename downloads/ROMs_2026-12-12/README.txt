@@ -21,7 +21,33 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Newest (12 December, latest): both DS skaters have an INPUT TEST screen, so
+Newest (12 December, latest): both DS skaters read one trick table, so the
+same 107 tricks in the eight types are in both games.
+
+  The table is ds/shared/skate_tricks.h. ds/tools/gen_trick_table.js writes it
+  from the kit's move book (ds/kit/nrarcade.js), so the two stay in step. Each
+  row has a name, type, input, place, board rotation, points and pose.
+    grab 29, flip 16, grind 15, manual 2, misc 24, lip 8, flatland 10, touch 3
+
+  Y flips come from the table now: 16 flips, each with its own board rotation
+  and leg pose. X grinds take their names and points from the table's 15
+  grinds. The move list has a new last page, MOVE BOOK: 107 TRICKS, 8 TYPES,
+  that shows every row with its type and points (LEFT/RIGHT to page).
+
+  Measured in headless DeSmuME on the debug build (combo name and points):
+    Y                 KICKFLIP 150
+    Y + DOWN          HEELFLIP 150
+    Y + LEFT          POP SHOVE-IT 120
+    Y + UP            IMPOSSIBLE 260
+    Y + UP + LEFT     VARIAL KICKFLIP 220
+    Y + L + UP        360 FLIP 300
+    Y + R + UP        NIGHTMARE FLIP
+  Both ROMs boot to the title and into a run in the emulator.
+
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 577,924 f0daa362
+  roms/NDS/ICW Indie Promotion.nds 1,953,156 1d2dfaee
+
+Before that (12 December): both DS skaters have an INPUT TEST screen, so
 you can check the pad on the handheld in ten seconds.
 
   How to open it:
@@ -46,8 +72,8 @@ you can check the pad on the handheld in ten seconds.
 
   Screenshots: docs/shots/input_test_tony.png and docs/shots/input_test_icw.png.
 
-  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 574,852 f844d8f9
-  roms/NDS/ICW Indie Promotion.nds 1,950,084 0158391f
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 577,924 f0daa362
+  roms/NDS/ICW Indie Promotion.nds 1,953,156 1d2dfaee
 
 Before that (12 December): the vert ramp works like a Tony Hawk pipe in
 both DS skaters, and the push animation is a stroke again.

@@ -1,3 +1,19 @@
+# Fresh DS ROMs: Somari Maker ON/OFF switch, ICW handheld, Tony Soprano (12 December 2026, latest)
+`downloads/Notareal_DS_2026-12-12.zip` holds the three DS games for `roms/NDS` and a README with the sizes and md5s.
+
+- **Somari Maker.nds** 526,724 B `ae72d3d2`: the GADGETS tab has ON/OFF SWITCH, BLOCK: SOLID ON and BLOCK: SOLID OFF.
+  Bump the switch from below and the block types swap between solid and pass-through. Seen in DeSmuME on a test course in
+  both directions; the title is on screen at frame 120. The handheld, the stylus placing the new items, and the sound were
+  not checked. Section 14 of `ds/docs/SOMARI_MAKER.md` has the detail and four screens.
+- **ICW Indie Promotion.nds** 1,984,900 B `7694c9a1`: Jabroni Hawk is on the NOTAREAL POCKET handheld list (nine games).
+  The main menu keeps its four buttons. Seen in DeSmuME: the menu at frame 120 and the nine-game list on a test build that
+  starts with the handheld bought.
+- **Tony Soprano Pro Skater - Glorified Crew.nds** 586,116 B `2cf18b6f`: the 107-trick build. Frame 120 is the NOTAREAL
+  logo, then the intro storyboard and the title; A skips the intro.
+
+The ICW hit freeze and camera shake were already in `match.c` (`thud()`, `hit_stop`, `cam_jolt`, a sound per weight), so
+that work needed no new code. Not verified for any of the three: the RG DS Plus and the sound.
+
 # ICW: Jabroni Hawk on the NOTAREAL POCKET handheld (12 December 2026, latest)
 `ICW Indie Promotion.nds` is 1,984,900 B (md5 `7694c9a1`).
 

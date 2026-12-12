@@ -932,6 +932,14 @@ int main(int argc, char **argv)
     for (int i = 0; i < 60; i++) { swiWaitForVBlank(); snd_input(); } snd_master(110);
     save_path(argc, argv); saveok = savepath[0] && fatInitDefault(); load_mkhr(); load_logic(); load_all(); load_levels();
     mode = M_TITLE; new_level(&W, 0); mus_on = music_on; mus_set(6);
+#ifdef SWITCH_TEST
+    {   // test build: a short course that shows the ON/OFF switch and both block types (switch above the start)
+        new_level(&W, TH_MEADOW); W.len = 40;
+        W.t[9][3] = T_START; W.t[8][3] = T_SWITCH;
+        for (int r = 7; r <= 9; r++) { W.t[r][10] = T_BLOCK_ON; W.t[r][14] = T_BLOCK_OFF; W.t[r][35] = T_GOAL; }
+        begin_play(&W, C_TEST, -1);
+    }
+#endif
     for (;;)
     {
         cpuStartTiming(3); touchPosition t; int was = pheld; snd_input(); scanKeys(); kh_ = keysHeld(); kd_ = keysDown(); touchRead(&t);

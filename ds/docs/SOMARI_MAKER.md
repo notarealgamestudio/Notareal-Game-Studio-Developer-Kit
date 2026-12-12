@@ -209,3 +209,32 @@ emulator because its touch panel reports a stuck pen, so the cell is shown selec
 power-up chime was not heard.
 
 ROM: `somari_maker.nds` 524,676 B, md5 `707bdf36`.
+
+---
+
+## 14. ON/OFF switch and blocks (2026-12-12)
+
+Two new parts in the GADGETS tab, plus the switch that drives them. Each tile id is appended after the Feather, so old
+`.sav` and `.nrl` levels still load.
+
+- **ON/OFF SWITCH.** Bump it from below. Every ON/OFF block in the course changes state, a strip reads `SWITCH ON` or
+  `SWITCH OFF`, and every course starts with the switch OFF.
+- **BLOCK: SOLID ON** (green frame) is solid only while the switch is on. **BLOCK: SOLID OFF** (red frame) is solid only
+  while it is off. A block that is not solid now draws as a coloured frame only, so the player can see the route before
+  it opens. A block that turns solid around the hero lifts him clear instead of trapping him.
+
+Under the hood: `sw_on` lives in `mk_art.h`, `solid_g()` in `mk_game.h` answers "solid this frame" for the movement, the
+conveyor push and the scroll crush, and `p_bump()` flips the switch.
+
+**Checked in DeSmuME** on a test course (`-DSWITCH_TEST`: switch above the start, one ON block and one OFF block):
+
+- `screens/somari_switch_before.png` - switch OFF: the ON block is a green frame (walk through it) and the OFF block is
+  solid with a red frame.
+- `screens/somari_switch_on.png` - after the bump: strip `SWITCH ON`, the ON block is solid and the OFF block is a frame.
+- `screens/somari_switch_off_again.png` - second bump: strip `SWITCH OFF`, and the two blocks swapped back.
+- `screens/somari_title_frame120.png` - the shipped build shows the title at frame 120.
+
+**Not verified:** the RG DS Plus; the stylus placing the three new items in the editor (the emulator here reports a stuck
+pen); the sound of the switch.
+
+ROM: `somari_maker.nds` 526,724 B, md5 `ae72d3d2`.

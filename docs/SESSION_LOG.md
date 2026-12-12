@@ -1,3 +1,27 @@
+## 2026-12-12 - Freebuff - Somari Maker gets the ON/OFF switch, and three fresh DS ROMs
+
+Owner: "after you've executed all of the things you planned to do on all three games we go ahead and give me the fresh ROM
+files", and chose "Build the two features first".
+
+**Somari Maker: ON/OFF switch and blocks.** Three new parts at the end of the tile list (old saves stay valid):
+`T_SWITCH`, `T_BLOCK_ON` (solid only while the switch is on) and `T_BLOCK_OFF` (solid only while it is off). All three sit
+in the GADGETS tab, which had room for exactly three more. Bump the switch from below; the strip reads `SWITCH ON` or
+`SWITCH OFF`, and the blocks swap solidity. A block that turns solid around the hero lifts him out. `solid_g()` in
+`mk_game.h` answers "solid this frame" for movement, conveyors and the scroll crush; `p_bump()` flips `sw_on`.
+
+Seen in DeSmuME on `-DSWITCH_TEST` builds: switch OFF with the OFF block solid and the ON block a green frame, then
+`SWITCH ON` with the two swapped, then `SWITCH OFF` again. Screens `ds/artifacts/somari_maker/screens/somari_switch_*.png`.
+The shipping build shows the title at frame 120. Not verified: the handheld, the stylus placing the new items, the sound.
+
+**ICW hit freeze and camera shake** was already in `match.c` (`thud()`, `hit_stop`, `cam_jolt`, one sound per weight), so
+that part needed no new code. It is in the ROM rebuilt today.
+
+**Fresh ROMs:** `Somari Maker.nds` 526,724 B md5 `ae72d3d2`; `ICW Indie Promotion.nds` 1,984,900 B md5 `7694c9a1`;
+`Tony Soprano Pro Skater - Glorified Crew.nds` 586,116 B md5 `2cf18b6f`. They are in `downloads/ROMs_2026-12-12/roms/NDS`
+and in `downloads/Notareal_DS_2026-12-12.zip`. Seen at frame 120: the Somari title, the ICW four-button menu, the
+NOTAREAL logo on Tony (its intro and title follow). Not verified: the handheld, and the sound.
+
+
 ## 2026-12-12 - Freebuff - Jabroni Hawk rides on the NOTAREAL POCKET handheld
 
 The owner: "don't put jabroni hawk on the main menu but it should be on the not a real pocket handheld list". The fifth

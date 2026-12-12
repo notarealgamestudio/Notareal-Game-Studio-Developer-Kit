@@ -10,7 +10,7 @@
 
 enum { T_AIR, T_GROUND, T_BRICK, T_HARD, T_QCOIN, T_QGROW, T_QSHOOT, T_QSTAR, T_SPIKE, T_SPRING, T_COIN, T_GOAL, T_START, T_ONEWAY, T_USED,
        T_HIDDEN, T_NOTE, T_PIPE, T_CONVL, T_CONVR, T_CHECK, T_BURNER, T_FIREBAR, T_SLOPER, T_SLOPEL, T_LOOP, T_BOOSTR, T_BOOSTL, T_KEY, T_DOOR, T_WARP, T_LIFT, T_FALL, T_TUNNEL,
-       T_FEATHER, T_NT };   // new items go on the end: the tile ids are written into .sav and .nrl level files
+       T_FEATHER, T_SWITCH, T_BLOCK_ON, T_BLOCK_OFF, T_NT };   // new items go on the end: the tile ids are written into .sav and .nrl level files
 enum { O_NONE, O_WALK, O_SHELL, O_FLY, O_SPIKER, O_BHOP, O_BTHR, O_BCHG, O_BFLM, O_BGAT, O_NO };
 #define O_WING 64
 #define O_ALT 32         // tile variant bit (tap the same item again): fast conveyor, tall burner, high spring, warp to the sub area
@@ -32,6 +32,7 @@ static const Cond CONDS[8] = {
     { "10 ENEMIES", CT_KILLS, 10 }, { "20 ENEMIES", CT_KILLS, 20 }, { "NO HITS", CT_NOHIT, 0 }, { "OPEN THE DOOR", CT_DOOR, 0 } };
 
 static int reveal;   // 1 in the editor: START marker, hidden blocks and the secret contents of ? blocks are visible
+static int sw_on;    // the ON/OFF switch: blocks marked ON are solid while it is 1, blocks marked OFF while it is 0
 static int gfrm;     // global animation frame (shared with main.c)
 static const u8 *AR(int off) { return art_bin + off; }
 static void set_pal(int th, int style) { cur_pal = (const u16 *)pal_bin + (th * NSTYLE + style) * 128; }
@@ -50,7 +51,8 @@ static const Item BAG[NTAB][NBAG] = {
       { K_TILE, T_FEATHER, "FEATHER (A:GLIDE)" } },
     { { K_OBJ, O_WALK, "WALKER (TAP AGAIN: WINGS)" }, { K_OBJ, O_SHELL, "SHELLBACK (TAP AGAIN: WINGS)" }, { K_OBJ, O_FLY, "SWOOPER" }, { K_OBJ, O_SPIKER, "SPIKER (TAP AGAIN: WINGS)" }, { 0, 0, 0 }, { 0, 0, 0 } },
     { { K_OBJ, O_BHOP, "BOSS: HOPPER" }, { K_OBJ, O_BTHR, "BOSS: THROWER" }, { K_OBJ, O_BCHG, "BOSS: CHARGER" }, { K_OBJ, O_BFLM, "BOSS: FLAMER" }, { K_OBJ, O_BGAT, "BOSS: DR. GATORMAN" }, { 0, 0, 0 } },
-    { { K_TILE, T_CONVL, "CONVEYOR LEFT (TAP AGAIN: FAST)" }, { K_TILE, T_CONVR, "CONVEYOR RIGHT (TAP AGAIN: FAST)" }, { K_TILE, T_BURNER, "FLAME BURNER (TAP AGAIN: TALL)" }, { K_TILE, T_FIREBAR, "FIRE BAR" }, { 0, 0, 0 }, { 0, 0, 0 } },
+    { { K_TILE, T_CONVL, "CONVEYOR LEFT (TAP AGAIN: FAST)" }, { K_TILE, T_CONVR, "CONVEYOR RIGHT (TAP AGAIN: FAST)" }, { K_TILE, T_BURNER, "FLAME BURNER (TAP AGAIN: TALL)" }, { K_TILE, T_FIREBAR, "FIRE BAR" },
+      { K_TILE, T_SWITCH, "ON/OFF SWITCH" }, { K_TILE, T_BLOCK_ON, "BLOCK: SOLID ON" }, { K_TILE, T_BLOCK_OFF, "BLOCK: SOLID OFF" } },
     { { K_TILE, T_LOOP, "LOOP (NEEDS SPEED)" }, { K_TILE, T_SLOPER, "SLOPE UP-RIGHT" }, { K_TILE, T_SLOPEL, "SLOPE UP-LEFT" }, { K_TILE, T_BOOSTR, "BOOST PAD RIGHT" }, { K_TILE, T_BOOSTL, "BOOST PAD LEFT" }, { K_TILE, T_TUNNEL, "TUNNEL: RUN IN LOW, OUT HIGH" } },
     { { K_TILE, T_LIFT, "LIFT (MOVES SIDEWAYS)" }, { K_TILE, T_FALL, "FALLING LIFT" }, { K_TILE, T_KEY, "KEY" }, { K_TILE, T_DOOR, "DOOR (NEEDS KEY)" }, { K_TILE, T_WARP, "WARP PIPE (TAP AGAIN: TO SUB AREA)" }, { 0, 0, 0 } },
 };
@@ -58,7 +60,7 @@ static int tab_n(int tab) { int n = 0; while (n < NBAG && BAG[tab][n].name) n++;
 // items that have a second setting on the same cell: tap the same item again to flip it (O_ALT)
 static int has_alt(int id) { return id == T_CONVL || id == T_CONVR || id == T_SPRING || id == T_BURNER || id == T_WARP; }
 
-static inline int solid_t(int t) { return t == T_GROUND || t == T_BRICK || t == T_HARD || (t >= T_QCOIN && t <= T_QSTAR) || t == T_USED || t == T_SPRING || t == T_NOTE || t == T_PIPE || t == T_CONVL || t == T_CONVR || t == T_BURNER || t == T_FIREBAR || t == T_BOOSTR || t == T_BOOSTL || t == T_DOOR || t == T_WARP; }
+static inline int solid_t(int t) { return t == T_GROUND || t == T_BRICK || t == T_HARD || (t >= T_QCOIN && t <= T_QSTAR) || t == T_USED || t == T_SPRING || t == T_NOTE || t == T_PIPE || t == T_CONVL || t == T_CONVR || t == T_BURNER || t == T_FIREBAR || t == T_BOOSTR || t == T_BOOSTL || t == T_DOOR || t == T_WARP || t == T_SWITCH || t == T_BLOCK_ON || t == T_BLOCK_OFF; }
 
 // neighbour query for autotiling: outside the level to the sides / below counts as ground so the edges blend into the frame
 static inline int nb(const u8 (*T)[LW], int len, int tx, int ty) { if (tx < 0 || tx >= len || ty >= LH) return 1; if (ty < 0) return 0; return T[ty][tx]; }
@@ -105,6 +107,20 @@ static void draw_tile(int id, int x, int y, int s, const u8 (*T)[LW], int len, i
     case T_BOOSTL: put(AR(A_BOOSTL0 + f2 * 256), 16, 16, x, y, s, 0); break;
     case T_KEY: put(AR(A_KEY), 16, 16, x, y + ((gfrm >> 3) & 1) * (s >= 12), s, 0); break;
     case T_FEATHER: put(AR(A_FEATHER), 16, 16, x, y + ((gfrm >> 2) & 1) * (s >= 12), s, 0); break;   // bobs, so it reads as a pickup
+    case T_SWITCH: {   // a lever you bump from below: it flips every ON/OFF block in the course
+        int on = sw_on, kx = on ? x + s - 6 : x + 4;
+        rect(x + 1, y + 1, s - 2, s - 2, CRGB(14, 14, 18));
+        rect(x + 2, y + 2, s - 4, 3, CRGB(26, 26, 32));
+        rect(x + s / 2 - 1, y + 6, 2, s - 11, CRGB(26, 24, 20));
+        rect(kx, y + s - 7, 3, 3, on ? CRGB(12, 30, 8) : CRGB(30, 10, 8));
+        break; }
+    case T_BLOCK_ON: case T_BLOCK_OFF: {
+        int on = (id == T_BLOCK_ON), solid = on ? sw_on : !sw_on;
+        if (reveal || solid) put(AR(A_HARD), 16, 16, x, y, s, 0);
+        rect(x, y, s, 1, on ? CRGB(6, 26, 6) : CRGB(26, 6, 6)); rect(x, y + s - 1, s, 1, on ? CRGB(6, 26, 6) : CRGB(26, 6, 6));
+        rect(x, y, 1, s, on ? CRGB(6, 26, 6) : CRGB(26, 6, 6)); rect(x + s - 1, y, 1, s, on ? CRGB(6, 26, 6) : CRGB(26, 6, 6));
+        if (solid) rect(x + s / 2 - 2, y + s / 2 - 2, 3, 3, CRGB(31, 30, 12));
+        break; }
     case T_DOOR: put(AR(A_DOOR), 16, 16, x, y, s, 0); break;
     case T_WARP: { static const u16 PC[4] = { CRGB(30, 25, 4), CRGB(6, 28, 31), CRGB(31, 12, 24), CRGB(8, 30, 8) }; int sub = draw_o && (draw_o[ty][tx] & O_ALT); put(AR(A_PIPETOP), 16, 16, x, y, s, 0); rect(x + s / 2 - 2, y + s / 2 - 1, 4, 4, 0x8000); rect(x + s / 2 - 1, y + s / 2, 2, 2, sub ? CRGB(31, 26, 4) : PC[warp_pair(T, len, tx, ty) & 3]); break; }
     case T_LIFT: case T_FALL: for (int k = 0; k < 3; k++) put(AR((id == T_FALL ? A_FALL0 : A_LIFT0) + k * 512), 16, 16, x + k * s, y, s, 0); break;

@@ -47,6 +47,8 @@ static void pg_area(int to_sub);   // main.c swaps the play layers between the m
 static u16 brk_col(void);
 static void say_p(const char *s, int t) { strncpy(pmsg, s, 27); pmsg[27] = 0; pmsg_t = t; }
 static int tile_at(int tx, int ty) { if (tx < 0 || tx >= plen) return T_HARD; if (ty < 0 || ty >= LH) return T_AIR; return pt[ty][tx]; }
+// solid for this frame: an ON block is solid only while the switch is on, an OFF block only while it is off
+static int solid_g(int t) { if (t == T_BLOCK_ON) return sw_on; if (t == T_BLOCK_OFF) return !sw_on; return solid_t(t); }
 static u16 brk_col(void) { return ((const u16 *)pal_bin)[(ptheme * NSTYLE + 1) * 128 + 11]; }
 static void part(int x, int y, int vx, int vy, int life, u16 c) { for (int i = 0; i < MAXP; i++) if (pa[i].life <= 0) { pa[i].x = x; pa[i].y = y; pa[i].vx = vx; pa[i].vy = vy; pa[i].life = life; pa[i].c = c; return; } }
 static void burst(int x, int y, int n, u16 c) { for (int i = 0; i < n; i++) part(x, y, (rnd() % 7 - 3) * 40, -(rnd() % 5) * 60 - 60, 22 + rnd() % 8, c); }
@@ -61,14 +63,14 @@ static void move_body(Body *b, Mv *m, int oneway)
     m->hitx = m->ground = m->ceil = 0; m->cx = m->cy = -1;
     b->x += b->vx;
     { int x0 = b->x >> FXS, y0 = b->y >> FXS, x1 = x0 + b->w - 1, y1 = y0 + b->h - 1, ty0 = y0 >> 4, ty1 = y1 >> 4;
-      if (b->vx > 0) { int tx = x1 >> 4; for (int ty = ty0; ty <= ty1; ty++) if (solid_t(tile_at(tx, ty))) { b->x = ((tx << 4) - b->w) << FXS; b->vx = 0; m->hitx = 1; break; } }
-      else if (b->vx < 0) { int tx = x0 >> 4; for (int ty = ty0; ty <= ty1; ty++) if (solid_t(tile_at(tx, ty))) { b->x = ((tx + 1) << 4) << FXS; b->vx = 0; m->hitx = -1; break; } } }
+      if (b->vx > 0) { int tx = x1 >> 4; for (int ty = ty0; ty <= ty1; ty++) if (solid_g(tile_at(tx, ty))) { b->x = ((tx << 4) - b->w) << FXS; b->vx = 0; m->hitx = 1; break; } }
+      else if (b->vx < 0) { int tx = x0 >> 4; for (int ty = ty0; ty <= ty1; ty++) if (solid_g(tile_at(tx, ty))) { b->x = ((tx + 1) << 4) << FXS; b->vx = 0; m->hitx = -1; break; } } }
     oldbottom = (b->y >> FXS) + b->h; b->y += b->vy;
     { int x0 = b->x >> FXS, y0 = b->y >> FXS, x1 = x0 + b->w - 1, y1 = y0 + b->h - 1, tx0 = x0 >> 4, tx1 = x1 >> 4;
-      if (b->vy > 0) { int ty = y1 >> 4; for (int tx = tx0; tx <= tx1; tx++) { int t = tile_at(tx, ty); if (solid_t(t) || (oneway && t == T_ONEWAY && oldbottom <= (ty << 4))) { b->y = ((ty << 4) - b->h) << FXS; b->vy = 0; m->ground = 1; m->cx = tx; m->cy = ty; break; } } }
-      else if (b->vy < 0) { int ty = y0 >> 4, best = -1, bd = 999, cxm = (x0 + x1) / 2; for (int tx = tx0; tx <= tx1; tx++) if (solid_t(tile_at(tx, ty)) || (hid_up && tile_at(tx, ty) == T_HIDDEN)) { int d = abs(tx * 16 + 8 - cxm); if (d < bd) { bd = d; best = tx; } }
+      if (b->vy > 0) { int ty = y1 >> 4; for (int tx = tx0; tx <= tx1; tx++) { int t = tile_at(tx, ty); if (solid_g(t) || (oneway && t == T_ONEWAY && oldbottom <= (ty << 4))) { b->y = ((ty << 4) - b->h) << FXS; b->vy = 0; m->ground = 1; m->cx = tx; m->cy = ty; break; } } }
+      else if (b->vy < 0) { int ty = y0 >> 4, best = -1, bd = 999, cxm = (x0 + x1) / 2; for (int tx = tx0; tx <= tx1; tx++) if (solid_g(tile_at(tx, ty)) || (hid_up && tile_at(tx, ty) == T_HIDDEN)) { int d = abs(tx * 16 + 8 - cxm); if (d < bd) { bd = d; best = tx; } }
           if (best >= 0) { b->y = ((ty + 1) << 4) << FXS; b->vy = 0; m->ceil = 1; m->cx = best; m->cy = ty; } } 
-      if (!m->ground && b->vy >= 0) { int ty = (y1 + 1) >> 4; for (int tx = tx0; tx <= tx1; tx++) { int t = tile_at(tx, ty); if (solid_t(t) || (oneway && t == T_ONEWAY && oldbottom <= (ty << 4))) { b->y = ((ty << 4) - b->h) << FXS; b->vy = 0; m->ground = 1; m->cx = tx; m->cy = ty; break; } } } }   // resting probe: stay 'grounded' while standing (gravity alone only crosses a pixel every few frames)
+      if (!m->ground && b->vy >= 0) { int ty = (y1 + 1) >> 4; for (int tx = tx0; tx <= tx1; tx++) { int t = tile_at(tx, ty); if (solid_g(t) || (oneway && t == T_ONEWAY && oldbottom <= (ty << 4))) { b->y = ((ty << 4) - b->h) << FXS; b->vy = 0; m->ground = 1; m->cx = tx; m->cy = ty; break; } } } }   // resting probe: stay 'grounded' while standing (gravity alone only crosses a pixel every few frames)
 }
 
 static int boxhit(const Body *a, const Body *b) { int ax = a->x >> FXS, ay = a->y >> FXS, bx = b->x >> FXS, by = b->y >> FXS; return ax < bx + b->w && bx < ax + a->w && ay < by + b->h && by < ay + a->h; }
@@ -113,6 +115,7 @@ static void area_scan(void)   // read the play layers (pt/po) into enemies, lift
 static void spawn_level(void)
 {
     area_scan();
+    sw_on = 0;   // every course starts with the switch OFF
     memset(&P, 0, sizeof P); P.b.w = 12; P.b.h = 14; P.b.x = (s32)sx0 << FXS; P.b.y = (s32)sy0 << FXS; P.dir = 1; P.inv = 30;
     P.spark = phero == 1;   // SONICHU starts each level with one spark; SOMARI has none
     camx = 0; camfx = 0; play_clear = 0; ptime_left = ptimer ? ptimer * 60 : 0;
@@ -146,6 +149,15 @@ static void p_bump(int tx, int ty)
     }
     else if (t == T_HIDDEN) { pt[ty][tx] = T_USED; sfx_bump(); P.coins++; sfx_coin(); part(tx * 16 + 6, ty * 16 - 4, 0, -260, 24, CRGB(31, 26, 4)); }
     else if (t == T_BRICK) { if (P.pw > 0) { pt[ty][tx] = T_AIR; burst(tx * 16 + 8, ty * 16 + 8, 8, brk_col()); sfx_stomp(); } else sfx_bump(); }
+    else if (t == T_SWITCH)
+    {   // bump the lever from below: every ON/OFF block in the course changes state, and a block that turns
+        // solid around the hero lifts him clear instead of trapping him inside it
+        sw_on = !sw_on; sfx_power(); part(tx * 16 + 8, ty * 16 + 14, 0, -200, 20, CRGB(31, 28, 8));
+        say_p(sw_on ? "SWITCH ON" : "SWITCH OFF", 60);
+        int x0 = P.b.x >> FXS, x1 = x0 + P.b.w - 1, y0 = P.b.y >> FXS, y1 = y0 + P.b.h - 1, row = -1;
+        for (int yy = y0 >> 4; yy <= y1 >> 4; yy++) for (int xx = x0 >> 4; xx <= x1 >> 4; xx++) if (solid_g(tile_at(xx, yy))) row = yy;
+        if (row >= 0) { P.b.y = (s32)(row * 16 - P.b.h) << FXS; P.b.vy = 0; P.ground = 1; P.coy = 0; }
+    }
 }
 
 static void en_die(En *e, int pts) { (void)pts; if (e->type >= E_WALK && e->type <= E_BGAT) p_kills++; burst((e->b.x >> FXS) + e->b.w / 2, (e->b.y >> FXS) + e->b.h / 2, 5, CRGB(30, 28, 20)); e->type = E_NONE; }
@@ -396,7 +408,7 @@ static void p_update(int kh, int kd)
     if (m.ground && m.cy >= 0) { int gt = tile_at(m.cx, m.cy);
         if (gt == T_BOOSTR || gt == T_BOOSTL) { int sg = gt == T_BOOSTR ? 1 : -1; if (P.b.vx * sg < 0x4c0) { P.b.vx = sg * 0x500; P.dir = sg; P.roll = 1; sfx_dash(); } }
         else if (gt == T_NOTE) { P.b.vy = -0x700; P.ground = 0; P.coy = 0; sfx_spring(); }
-        else if (gt == T_CONVL || gt == T_CONVR) { int sp_ = (po[m.cy][m.cx] & O_ALT) ? 0xc0 : 0x60; int dx = gt == T_CONVR ? sp_ : -sp_, nx = P.b.x + dx, xe = ((nx >> FXS) + (dx > 0 ? P.b.w - 1 : 0)) >> 4, y0 = (P.b.y >> FXS) >> 4, y1 = ((P.b.y >> FXS) + P.b.h - 1) >> 4; if (!solid_t(tile_at(xe, y0)) && !solid_t(tile_at(xe, y1))) P.b.x = nx; } }
+        else if (gt == T_CONVL || gt == T_CONVR) { int sp_ = (po[m.cy][m.cx] & O_ALT) ? 0xc0 : 0x60; int dx = gt == T_CONVR ? sp_ : -sp_, nx = P.b.x + dx, xe = ((nx >> FXS) + (dx > 0 ? P.b.w - 1 : 0)) >> 4, y0 = (P.b.y >> FXS) >> 4, y1 = ((P.b.y >> FXS) + P.b.h - 1) >> 4; if (!solid_g(tile_at(xe, y0)) && !solid_g(tile_at(xe, y1))) P.b.x = nx; } }
     if (P.ground && !P.inloop) for (int i = 0; i < nloop; i++)
     {
         int cx = loopc[i] * 16 + 40, floorY = (loopr[i] + 5) * 16, pcx = (P.b.x >> FXS) + P.b.w / 2, pb = (P.b.y >> FXS) + P.b.h, sp = abs(P.b.vx);
@@ -429,7 +441,7 @@ static void p_update(int kh, int kd)
       if (y0 > LH * 16 + 20) { p_kill_now(); }
       if (ptheme == TH_FORT && y1 > (LH - 1) * 16 + 10 && tile_at((x0 + x1) / 2 >> 4, LH - 1) == T_AIR) { P.pw = 0; P.inv = 0; P.star = 0; p_kill_now(); } }
     for (int i = 0; i < nfb && !P.dead; i++) for (int k = 1; k <= 5; k++) { int a = frm * 3 * 0x80 / 8 + 0, r = k * 6; int ox = fbx[i] * 16 + 8 + ((cosLerp(frm * 280) * r) >> 12) - 3, oy = fby[i] * 16 + 8 + ((sinLerp(frm * 280) * r) >> 12) - 3; (void)a; int x0 = P.b.x >> FXS, y0 = P.b.y >> FXS; if (ox < x0 + P.b.w && x0 < ox + 6 && oy < y0 + P.b.h && y0 < oy + 6) p_hurt(); }
-    if (pscroll && !P.dead && !P.win) { int px_ = P.b.x >> FXS; if (px_ < camx) { P.b.x = (s32)camx << FXS; px_ = camx; int y0 = (P.b.y >> FXS) >> 4, y1 = ((P.b.y >> FXS) + P.b.h - 1) >> 4; if (solid_t(tile_at((px_ + P.b.w - 1) >> 4, y0)) || solid_t(tile_at((px_ + P.b.w - 1) >> 4, y1))) p_kill_now(); } if (px_ + P.b.w > camx + 256) P.b.x = (s32)(camx + 256 - P.b.w) << FXS; }
+    if (pscroll && !P.dead && !P.win) { int px_ = P.b.x >> FXS; if (px_ < camx) { P.b.x = (s32)camx << FXS; px_ = camx; int y0 = (P.b.y >> FXS) >> 4, y1 = ((P.b.y >> FXS) + P.b.h - 1) >> 4; if (solid_g(tile_at((px_ + P.b.w - 1) >> 4, y0)) || solid_g(tile_at((px_ + P.b.w - 1) >> 4, y1))) p_kill_now(); } if (px_ + P.b.w > camx + 256) P.b.x = (s32)(camx + 256 - P.b.w) << FXS; }
     if (P.ground && P.b.vx) P.anim += abs(P.b.vx) >> 6; else if (!P.ground) P.anim = 0;
 }
 

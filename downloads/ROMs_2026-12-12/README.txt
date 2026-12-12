@@ -21,6 +21,24 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
+Latest DS set: Somari Maker gets the ON/OFF switch, and all three DS games are rebuilt.
+
+  roms/NDS/Somari Maker.nds                          526,724 B  md5 ae72d3d2
+  roms/NDS/ICW Indie Promotion.nds                 1,984,900 B  md5 7694c9a1
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 586,116 B  md5 2cf18b6f
+
+  Somari Maker: the GADGETS tab has ON/OFF SWITCH, BLOCK: SOLID ON and
+  BLOCK: SOLID OFF. Bump the switch from below and the block types swap. The
+  title is on screen at frame 120.
+
+  ICW: JABRONI HAWK is the last of the nine games on the NOTAREAL POCKET
+  handheld. Tony Soprano: the 107-trick build; frame 120 is the logo, then the
+  intro and the title.
+
+  The same three files are in downloads/Notareal_DS_2026-12-12.zip. Nothing was
+  played on the RG DS Plus.
+
+
 Latest ICW build: Jabroni Hawk is on the NOTAREAL POCKET handheld.
 
   roms/NDS/ICW Indie Promotion.nds 1,984,900 B md5 7694c9a1

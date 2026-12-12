@@ -24,8 +24,14 @@ WHAT CHANGED IN THIS SET
 Newest (12 December, latest): Tony Soprano DS was rebuilt. No other file
 changed after the 11 December pack.
 
-  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 565,628 60deee18
-  Three balance meters now: a rail, a lip and a manual each keep their own
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 566,652 141d5451
+  The camera now has one set of numbers per skater state, as the DS Sk8land
+  camera does: ground, vert air, grind, bail and a small air each get their
+  own distance, height, turn rate and aim. Grinding the camera is closer and
+  lower and follows the turn faster; in the air it holds its heading, so a
+  spin does not spin the screen. Measured in the ROM in DeSmuME.
+
+  Three balance meters: a rail, a lip and a manual each keep their own
   balance and their own stat, so a lip trick no longer wobbles the grind
   meter. The stats page has eight rows (SPEED, OLLIE, AIR, HANG TIME, SPIN,
   RAIL BAL, LIP BAL, MANUAL BAL) and a career from the four-stat build is
@@ -270,7 +276,7 @@ roms/NDS
   ICW Indie Promotion.nds                  1,944,964  2403ce70
   Moonlight Holler.nds                       378,236  421a1f21
   Somari Maker.nds                           522,620  70a93626
-  Tony Soprano Pro Skater - Glorified Crew.nds 565,628 60deee18
+  Tony Soprano Pro Skater - Glorified Crew.nds 566,652 141d5451
 
 roms/N64
   BMac Goes to War.z64                     2,101,248  6c9a39c8

@@ -2400,6 +2400,19 @@
       "done_when": "Rail, lip and manual each keep a separate balance meter with its own stat and bail tolerance, the stats page lists them, and an old four-stat career is kept.",
       "updated": "2026-12-12",
       "notes": "Owner attached TONY_SOPRANO_PRO_SKATER_HANDOFF.md ('ok here's a plan for improvements'); it is now docs/TONY_SOPRANO_UPGRADE_PLAN.md with a status row per step. Step 1 confirmed: the engine is the shared ICW 3D engine, not a placeholder. Step 2 built: lip and rail shared gbal, so a lip stall and a 50-50 wobbled the same way; now gbal/gvel (rail), lbal/lvel (lip) and mbal/mvel (manual), with bail limits 1.8 + 0.09 a point (rail), 1.3 + 0.09 (lip), 1.25 + 0.09 (manual). Stats went from 4 to 8 (SPEED, OLLIE, AIR, HANG TIME, SPIN, RAIL BAL, LIP BAL, MANUAL BAL); AIR lifts the quarter-pipe launch (0.19 + 0.008 a point), HANG TIME lowers the vert gravity (0.0064 - 0.0003, floor 0.0042); the HUD names the live meter. No SWITCH stat: no switch stance in the engine. The save record went from 37 to 41 bytes and sv_from_old() converts a four-stat career. Measured in DeSmuME: a nose stall moved lbal 0 -> 0.020 with gbal 0.000; a manual moved mbal; the record reads 41 bytes with eight slots. Tony DS 565,628 B md5 60deee18; both 12 December zips rebuilt (7,329,264 B e753a297). NOT TESTED: the handheld, the save conversion (no old save file) and the stat-to-tolerance change (the probe could not catch the coping on demand). Next plan steps: tap-icon special on the touch screen, then the creator stats, then the content checklist."
+    },
+    {
+      "id": "WP-7.96",
+      "phase": 7,
+      "title": "Tony Soprano DS: a camera per skater state, from the Sk8land handoff",
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "suggest": "freebuff",
+      "depends": ["WP-7.95"],
+      "done_when": "The follow camera picks its distance, height, turn rate and aim from the skater's state (ground, vert air, small air, grind, bail) instead of one setting, and the guide holds its heading in the air.",
+      "updated": "2026-12-12",
+      "notes": "Owner sent Sk8land_Physics_Handoff.md and extract_sk8land.py ('maybe this will help with improving physics and skaters and movement and tricks'). The handoff holds NO physics numbers: its status table says gravity, vert ramp geometry, ollie impulse, spin rates, balance rates, top speed and acceleration are all still not found, and it warns against shipping an 'Sk8land physics' preset. It is kept in docs/research/sk8land with a README that says this. What it gives: the ov11 state list (Vert, Bail, Flip, Grind, Z Air, Plant, Spine, Natas, Ground, Talkin, Cheerin', Standing, Wallplant, Air off Vert, Vert to Ground, Vert Transition, Bail Frozen, Bail After Plant) and the fact that the camera keeps Pos/Look accel numbers per state. Built: a camera state table in skate3d.c - Ground 5.5 m / 3.2 m / 6% a frame / aim 1.00 m, Vert air 6.4 / 3.6 / hold / 1.30, Grind 4.6 / 2.7 / 10% / 0.85, Bail 6.4 / 3.6 / 3% / 1.00, small air 5.6 / 3.3 / hold / 1.10 (values ours, from docs/THPS_REFERENCE.md); the view still holds its heading in the air. Measured in DeSmuME, heading 90 degrees off the camera, 3 frames: ground 15.25, grind 24.39, bail 5.32 degrees, matching the rows; the air rows could not be measured. Tony DS 566,652 B md5 141d5451; both 12 December zips rebuilt (7,329,617 B 81b7cc84). NOT TESTED: the handheld and the look of the new distance and height."
     }
   ]
 }

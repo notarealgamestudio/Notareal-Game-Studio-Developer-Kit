@@ -1409,13 +1409,23 @@ static void skate_draw(void)
     glClearColor(12, 18, 30, 31);
     if (scene == 2) glClearColor(3, 2, 4, 31); else if (scene) glClearColor(14, 20, 31, 31);
     if (g_bw && scene) glClearColor(g_bw == 2 ? 0 : 19, g_bw == 2 ? 0 : 19, g_bw == 2 ? 0 : 19, 31);
+    /* The camera has one set of numbers per skater state, the way American Sk8land's camera does: its ov11
+     * overlay carries Pos X/Y/Z, Look X/Y/Z, Pos Accel, Look Accel and Vert delay for the Vert, Ground, Grind,
+     * Bail and Wallplant states (docs/research/sk8land). States here: 0 ground, 1 vert air, 2 grind, 3 bail,
+     * 4 a small air. The distance, height, lag and aim values are our own, set from docs/THPS_REFERENCE.md. */
+    int cst = bail_t ? 3 : grind >= 0 ? 2 : (air && vert) ? 1 : air ? 4 : 0;
+    static const float CAM_DIST[5] = { 5.5f, 6.4f, 4.6f, 6.4f, 5.6f };
+    static const float CAM_HGT[5]  = { 3.2f, 3.6f, 2.7f, 3.6f, 3.3f };
+    static const float CAM_LAG[5]  = { 0.060f, 0.020f, 0.100f, 0.030f, 0.045f };   /* share of the turn taken a frame */
+    static const float CAM_AIM[5]  = { 1.00f, 1.30f, 0.85f, 1.00f, 1.10f };       /* look-at height above the skater */
     float d = yaw - camyaw; while (d > 180) d -= 360; while (d < -180) d += 360;
-    if (!air) camyaw += d * 0.06f;
+    if (!air) camyaw += d * CAM_LAG[cst];   /* in the air the view holds its heading: a spin must not spin the screen */
     float fx = sinf(camyaw / DEG), fz = cosf(camyaw / DEG);
     /* The camera sat 5.5 m behind the skater with no bounds of its own, so riding the edge put it through the wall
      * and out over the open side of the park: the whole screen became sky. Keep it inside the walls and above the
      * tree canopies (3.5 m) instead. */
-    float cdist = AX > 20 ? 4.8f : 5.5f, chgt = AX > 20 ? 2.7f : 3.2f;   /* big levels: ride closer and lower, so the skater fills the screen */
+    float cdist = CAM_DIST[cst], chgt = CAM_HGT[cst];
+    if (AX > 20) { cdist *= 0.88f; chgt *= 0.85f; }   /* big levels: ride closer and lower, so the skater fills the screen */
     float ox = -fx * cdist, oz = -fz * cdist, cy = sy * 0.6f + chgt;   /* the old follow height, now bounded and occlusion-aware */
     if (cy < chgt) cy = chgt;
     float lim = 1.0f;                    /* pull the camera in along its own line of sight instead of sliding it sideways */
@@ -1434,7 +1444,7 @@ static void skate_draw(void)
     if (is_mall && !cam_on && sy < 2.5f && sz < -4.0f) cy = 2.2f;      /* on the ground floor under the balcony: stay beneath it or the slab hides the skater */
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     if (cam_on) gluLookAt(cam_p[0] * SC, cam_p[1] * SC, cam_p[2] * SC, cam_t[0] * SC, cam_t[1] * SC, cam_t[2] * SC, 0, 1, 0);
-    else { float fox, foy; feel_shake_xy(&FEEL, &fox, &foy); feel_tick(&FEEL); gluLookAt((cx + fox) * SC, (cy + foy) * SC, cz * SC, sx * SC, (sy * 0.7f + 1.0f) * SC, sz * SC, 0, 1, 0); }
+    else { float fox, foy; feel_shake_xy(&FEEL, &fox, &foy); feel_tick(&FEEL); gluLookAt((cx + fox) * SC, (cy + foy) * SC, cz * SC, sx * SC, (sy * 0.7f + CAM_AIM[cst]) * SC, sz * SC, 0, 1, 0); }
     glCallList(scene ? dl_scene[scene] : dl_park);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(4)); glBindTexture(0, 0);
     for (int i = 0; i < 7; i++) if (!((letters >> i) & 1)) {

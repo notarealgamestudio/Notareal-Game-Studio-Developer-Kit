@@ -1,3 +1,35 @@
+## 2026-12-12 - Freebuff - Tony Soprano DS: a camera per skater state (from the Sk8land handoff)
+
+Owner: "maybe this will help with improving physics and skaters and movement and tricks making it feel more like a real
+game", with `Sk8land_Physics_Handoff.md` and `extract_sk8land.py` attached.
+Files: `docs/research/sk8land/` (both files kept plus a README), `ds/engine/skate3d/source/skate3d.c`, the ROM and its
+artifact, `downloads/ROMs_2026-12-12` and both zips, `releases/NOTAREAL_ROMS.zip`, `downloads/README.md`, the pack
+`README.txt`, `docs/plan/tasks.json` (WP-7.96), `docs/TASKBOARD.md`, this log.
+
+First: the handoff holds **no physics numbers**. Its own status table says gravity, vert ramp geometry, the ollie
+impulse, spin rates, balance rates, top speed and acceleration are all still not found. So nothing was copied as
+"Sk8land physics", and the ROM itself stays out of the repository.
+
+What it does give, and what was used: the ov11 overlay names the skater states (Vert, Bail, Flip, Grind, Z Air, Plant,
+Spine, Natas, Ground, Talkin, Cheerin', Standing, Wallplant, Air off Vert, Vert to Ground, Vert Transition, Bail Frozen,
+Bail After Plant) and shows that the camera keeps its own Pos/Look accel numbers for the Vert, Ground, Grind and Bail
+states. Our camera had one setting for everything.
+
+Changed: the camera now picks a row per state: Ground 5.5 m / 3.2 m / 6 % a frame / aim 1.00 m, Vert air 6.4 / 3.6 /
+hold / 1.30, Grind 4.6 / 2.7 / 10 % / 0.85, Bail 6.4 / 3.6 / 3 % / 1.00, small air 5.6 / 3.3 / hold / 1.10. The values
+are ours, from `docs/THPS_REFERENCE.md`; the per-state idea and the state list are the handoff's. In the air the view
+still holds its heading, so a spin does not spin the screen. The big-level scale (0.88 distance, 0.85 height) is kept.
+
+Measured in DeSmuME on the new build, heading 90 degrees away from the camera heading, after three frames: ground
+15.25 degrees, grind 24.39, bail 5.32, which match the 6 %, 10 % and 3 % rows. The air rows did not measure: the
+test skater landed or flipped its heading inside the test.
+
+Shipped: `Tony Soprano Pro Skater - Glorified Crew.nds` 566,652 B md5 `141d5451`. Both 12 December zips rebuilt with
+that file and the new `README.txt` (7,329,617 B md5 `81b7cc84`), the release zip and the pack folder too.
+
+NOT TESTED: the handheld, and the camera in motion (only the turn rate per state was measured, not the look of the
+new distance and height).
+
 ## 2026-12-12 - Freebuff - Tony Soprano DS: three balance meters and eight stats (plan step 2)
 
 Owner: "ok here's a plan for improvements", with `TONY_SOPRANO_PRO_SKATER_HANDOFF.md` attached. The plan is kept in the

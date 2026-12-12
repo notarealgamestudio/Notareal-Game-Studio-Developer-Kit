@@ -1,0 +1,72 @@
+# American Sk8land: the physics extraction handoff, and what we can use from it
+
+The owner sent `Sk8land_Physics_Handoff.md` and `extract_sk8land.py` on 12 December 2026
+("maybe this will help with improving physics and skaters and movement and tricks"). Both files are kept here
+verbatim: [Sk8land_Physics_Handoff.md](Sk8land_Physics_Handoff.md), [extract_sk8land.py](extract_sk8land.py).
+
+## Read this first: there are no numbers in it
+
+The handoff says so itself, in its status table: the ROM is unpacked and the archive format is solved, but
+**no physics values have been extracted**. Gravity, vert ramp geometry, the ollie impulse, spin rates, balance
+rates, top speed and acceleration are all still "NOT FOUND YET". The only numbers in the file are addresses,
+file sizes and overlay sizes.
+
+So this document is **not** a source of Sk8land physics, and nothing that claims to be "Sk8land physics" may be
+shipped into the kit on the back of it. That is its own warning: "Do not ship any Sk8land physics preset into
+the kit until real values are pulled, otherwise it is a placeholder."
+
+The ROM is not in this repository and must not be added (copyright). `extract_sk8land.py` needs the owner's own
+`Tony Hawk's American Sk8land (USA).nds` to produce anything.
+
+## What it does give us, and what we did with it
+
+1. **The skater state list.** The ov11 overlay names the engine's states: Vert, Bail, Flip, Grind, Z Air, Plant,
+   Spine, Natas, Ground, Talkin, Cheerin', Standing, Wallplant, Air off Vert, Vert to Ground, Vert Transition,
+   Bail Frozen, Bail After Plant. That is a real state machine, and it separates "Air off Vert" from "Vert to
+   Ground" and "Vert Transition" — the three moves our own code only has as flags (`air`, `vert`,
+   `vturn_done`).
+2. **A camera that is tuned per state.** The camera labels sit in the same overlay: Pos X/Y/Z, Look X/Y/Z,
+   Pos Max, Look Max, Pos Accel, Look Accel, Pos vOff, Look vOff, Pos vertOffset, Look vertOffset, Up interp,
+   Vert delay, Level Out, plus a `Vert`/`Ground`/`Grind`/`Bail` state axis. So the game does not run one follow
+   camera: it runs one set of numbers per state.
+3. **Confirmation of three balance meters.** The cheat menu carries Manual Balance, Rail Balance and Lip
+   Balance, which is the same split we put into `skate3d.c` on 12 December.
+4. **The trick names to aim at.** Acid drop, HIP TRANSFER, SPINE TRANSFER, FAKIE OLLIE, NOLLIE, Boneless,
+   No Comply, WalliePlant, WALLIE. We have the ollie, nollie, boneless, no comply, wallie and wallie plant.
+   Acid drop, hip transfer and spine transfer are missing.
+5. **Fixed point note.** Likely 20.12 (0x1000 = 1.0), unconfirmed. Useful only once a value is found.
+
+## What we changed because of it
+
+`skate3d.c` had one camera: 5.5 m back, 3.2 m up, 6 % of the turn a frame, no matter what the skater was doing.
+It now has a state table, one row per state, the way the Sk8land camera does:
+
+| State | Distance | Height | Turn a frame | Look-at above the skater |
+|---|---|---|---|---|
+| Ground | 5.5 m | 3.2 m | 6.0 % | 1.00 m |
+| Vert air | 6.4 m | 3.6 m | hold | 1.30 m |
+| Grind | 4.6 m | 2.7 m | 10.0 % | 0.85 m |
+| Bail | 6.4 m | 3.6 m | 3.0 % | 1.00 m |
+| Small air | 5.6 m | 3.3 m | hold | 1.10 m |
+
+The values are ours, taken from [docs/THPS_REFERENCE.md](../../THPS_REFERENCE.md); the per-state idea and the
+state list come from this handoff. In the air the view still holds its heading, so a spin does not spin the
+screen.
+
+Measured in DeSmuME on the build `141d5451`, with the heading 90 degrees away from the camera heading:
+
+| State | Camera heading after 3 frames |
+|---|---|
+| Ground | 15.25 degrees (6 % a frame) |
+| Grind | 24.39 degrees (10 % a frame) |
+| Bail | 5.32 degrees (3 % a frame) |
+| Air | not measurable: the probe's skater landed or flipped its heading inside the test |
+
+## How to get the real numbers (the handoff's own route)
+
+The fast route is a memory search in an emulator with the owner's ROM: find the skater's Y position and Y
+velocity, log the change per frame in free fall for gravity, catch the velocity on the take-off frame for the
+ollie, hold forward on the flat for top speed, hold a spin for the spin rate. The slow route is Ghidra on
+`arm9.bin` at base `0x02000000`, cross-referencing the "Phobos Gravity" label and the state labels.
+
+Both need the ROM on the machine that does the work. Nothing in this repository may hold it.

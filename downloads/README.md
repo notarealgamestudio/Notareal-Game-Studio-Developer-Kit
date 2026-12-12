@@ -1,5 +1,21 @@
-# Tony Soprano DS: three balance meters and eight stats (12 December 2026, latest)
-`Tony Soprano Pro Skater - Glorified Crew.nds` is 565,628 B (md5 `60deee18`).
+# Tony Soprano DS: a camera per skater state, and three balance meters (12 December 2026, latest)
+`Tony Soprano Pro Skater - Glorified Crew.nds` is 566,652 B (md5 `141d5451`).
+
+The Sk8land handoff the owner sent lists the states of the real DS engine and shows that its camera holds a set of
+tuning numbers for each one (Pos and Look accel, Vert delay). Our camera had one setting for everything. It now has a
+row per state: Ground 5.5 m back, 3.2 m up, 6 % of the turn a frame, aim 1.00 m; Vert air 6.4 m, 3.6 m, hold, 1.30 m;
+Grind 4.6 m, 2.7 m, 10 %, 0.85 m; Bail 6.4 m, 3.6 m, 3 %, 1.00 m; small air 5.6 m, 3.3 m, hold, 1.10 m. In the air the
+view still holds its heading, so a spin does not spin the screen.
+
+Measured in DeSmuME on the shipped ROM, heading 90 degrees away from the camera heading, after three frames: ground
+15.25 degrees, grind 24.39 degrees, bail 5.32 degrees. The air rows could not be measured in the test driver, because
+the skater landed or flipped its heading inside the test.
+
+The handoff is kept in [docs/research/sk8land](../docs/research/sk8land/README.md). It carries no physics numbers: its
+own status table says gravity, vert geometry, the ollie impulse and the movement figures are all still not found, so
+none of them were copied into this build.
+
+Below is the same build's balance work: three meters and eight stats.
 
 First step of the owner's upgrade plan. The lip tricks and the grinds used one balance meter, so a lip stall and a
 50-50 wobbled the same way and no stat could tell them apart. There are three meters now: rail, lip and manual,
@@ -54,14 +70,14 @@ level; the board now stays at x -17.000 with heading 180 and runs along the wall
 NOT TESTED: the handheld and the feel in the hands. The ROM was driven in DeSmuME only.
 
 # Every current ROM in one folder and one zip, dated 12 December (12 December 2026)
-`Notareal_ROMs_all_2026-12-12.zip` is 7,329,264 B (md5 `e753a297`) and holds the same 28 files as the 11 December pack
+`Notareal_ROMs_all_2026-12-12.zip` is 7,329,617 B (md5 `81b7cc84`) and holds the same 28 files as the 11 December pack
 except Tony Soprano DS: 26 ROMs and 2 `.cue` files in the handheld's `roms/` folders, plus `README.txt` with the full
 list, sizes and md5s. The copy `Notareal_ROMs_all_updated_2026-12-12.zip` is identical. The unpacked folder is
 `downloads/ROMs_2026-12-12`.
 
-Tony Soprano DS is the only rebuilt file: 565,628 B (`60deee18`). The rest is the 11 December set, byte for byte. The
+Tony Soprano DS is the only rebuilt file: 566,652 B (`141d5451`). The rest is the 11 December set, byte for byte. The
 newest builds inside are Jabroni Hawk `ICW Indie Promotion.nds` 1,944,964 B (md5 `2403ce70`), Tony Soprano DS
-565,628 B (`60deee18`) and Bmac 2,101,248 B (`6c9a39c8`).
+566,652 B (`141d5451`) and Bmac 2,101,248 B (`6c9a39c8`).
 
 Checked: every one of the 29 files in the zip is byte for byte the same as the file in the folder, and all 26 ROMs match
 the size and md5 in the pack's `README.txt` table.

@@ -1,3 +1,30 @@
+## 2026-12-12 - Freebuff - Proving Ground ROM: it runs, the menu path to a level, and the number hunt starts
+
+Owner: "where can I put it for you to have" then "what about a Google drive Link" and a Drive link.
+Files: `docs/research/sk8land/README.md`, `docs/research/sk8land/reach_game.py` (new), `docs/plan/tasks.json`
+(WP-7.97), `docs/TASKBOARD.md`, this log. No game code and no ROM changed in the repository.
+
+The link downloaded a 64 MB DS ROM, title `TONY HAWK PG`, code **YT9E**: *Tony Hawk's Proving Ground*, not
+*American Sk8land* (`AH9E`). It is the better reference of the two, because the owner's own plan names Proving
+Ground as the target; every number must be labelled Proving Ground.
+
+It boots and plays in headless DeSmuME here. A scripted path reaches the tutorial level, seen in the
+screenshots: intro, SLOT SELECT, NEW SLOT, name entry, CHOOSE CHARACTER, VIEW LESSONS, SKIP LESSONS, skate park
+map, then the level with the camera behind the skater and a 0:50 timer. The character screen is touch only; a
+touch needs a 14-frame hold or the game ignores it. The path is `reach_game.py` so any session can repeat it.
+
+The ARM9 carries the same skater state names as the Sk8land handoff (`Air off Vert`, `Vert to Ground`,
+`Vert Transition`, `Bail After Plant`), so the two games share the engine.
+
+The number hunt started and produced **no numbers yet**. A scan of the 4 MB of main RAM while the skater rode
+found a cluster of floats that change, but a second run showed different data at the same addresses: the heap
+moves between runs. The next pass has to work from a DeSmuRE savestate (same layout every time) or follow a
+pointer to the game's own skater struct.
+
+The ROM stays in `/tmp/sk8land` on the machine, is not in the repository and is not committed.
+
+NOT VERIFIED: any physics value. Nothing was measured, so nothing was added to the game.
+
 ## 2026-12-12 - Freebuff - Tony Soprano DS: a camera per skater state (from the Sk8land handoff)
 
 Owner: "maybe this will help with improving physics and skaters and movement and tricks making it feel more like a real

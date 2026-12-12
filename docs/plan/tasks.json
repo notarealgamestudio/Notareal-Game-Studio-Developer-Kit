@@ -2413,6 +2413,19 @@
       "done_when": "The follow camera picks its distance, height, turn rate and aim from the skater's state (ground, vert air, small air, grind, bail) instead of one setting, and the guide holds its heading in the air.",
       "updated": "2026-12-12",
       "notes": "Owner sent Sk8land_Physics_Handoff.md and extract_sk8land.py ('maybe this will help with improving physics and skaters and movement and tricks'). The handoff holds NO physics numbers: its status table says gravity, vert ramp geometry, ollie impulse, spin rates, balance rates, top speed and acceleration are all still not found, and it warns against shipping an 'Sk8land physics' preset. It is kept in docs/research/sk8land with a README that says this. What it gives: the ov11 state list (Vert, Bail, Flip, Grind, Z Air, Plant, Spine, Natas, Ground, Talkin, Cheerin', Standing, Wallplant, Air off Vert, Vert to Ground, Vert Transition, Bail Frozen, Bail After Plant) and the fact that the camera keeps Pos/Look accel numbers per state. Built: a camera state table in skate3d.c - Ground 5.5 m / 3.2 m / 6% a frame / aim 1.00 m, Vert air 6.4 / 3.6 / hold / 1.30, Grind 4.6 / 2.7 / 10% / 0.85, Bail 6.4 / 3.6 / 3% / 1.00, small air 5.6 / 3.3 / hold / 1.10 (values ours, from docs/THPS_REFERENCE.md); the view still holds its heading in the air. Measured in DeSmuME, heading 90 degrees off the camera, 3 frames: ground 15.25, grind 24.39, bail 5.32 degrees, matching the rows; the air rows could not be measured. Tony DS 566,652 B md5 141d5451; both 12 December zips rebuilt (7,329,617 B 81b7cc84). NOT TESTED: the handheld and the look of the new distance and height."
+    },
+    {
+      "id": "WP-7.97",
+      "phase": 7,
+      "title": "Proving Ground ROM: boot it, reach a level, start the physics number hunt",
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "suggest": "freebuff",
+      "depends": ["WP-7.96"],
+      "done_when": "A real DS Tony Hawk ROM boots headless here and a scripted path reaches a level, so real physics values can be read out of it.",
+      "updated": "2026-12-12",
+      "notes": "Owner gave a Google Drive link. The file is a 64 MB DS ROM, title TONY HAWK PG, code YT9E: Tony Hawk's Proving Ground, not American Sk8land (AH9E). It is the better reference because the owner's plan names Proving Ground as the target. It boots in headless DeSmuME and a scripted path reaches the tutorial level: intro, SLOT SELECT, NEW SLOT, name entry, CHOOSE CHARACTER (touch only; a tap needs a 14-frame hold), VIEW LESSONS, SKIP LESSONS, skate park map, then the level with the camera behind the skater and a 0:50 timer. The path is docs/research/sk8land/reach_game.py. The ARM9 carries the same skater state strings as the Sk8land handoff (Air off Vert, Vert to Ground, Vert Transition, Bail After Plant), so both games share the engine. The number hunt started and produced no numbers: a scan of the 4 MB main RAM while riding found changing floats, but a second run had different data at the same addresses (the heap moves), so the next pass must work from a DeSmuME savestate or follow a pointer to the game's own skater struct. The ROM stays in /tmp/sk8land, is not in the repo and is not committed. No physics value was measured, so none was added to the game."
     }
   ]
 }

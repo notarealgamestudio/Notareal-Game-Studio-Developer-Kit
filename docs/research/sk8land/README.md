@@ -4,6 +4,28 @@ The owner sent `Sk8land_Physics_Handoff.md` and `extract_sk8land.py` on 12 Decem
 ("maybe this will help with improving physics and skaters and movement and tricks"). Both files are kept here
 verbatim: [Sk8land_Physics_Handoff.md](Sk8land_Physics_Handoff.md), [extract_sk8land.py](extract_sk8land.py).
 
+## Status, 12 December 2026: the ROM the owner sent is Proving Ground, not Sk8land
+
+The owner gave a Google Drive link. The file is 64 MB, title `TONY HAWK PG`, game code **YT9E**: that is
+*Tony Hawk's Proving Ground* (DS, 2007), not *American Sk8land* (`AH9E`). It is still a Vicarious Visions DS
+Tony Hawk game, and the plan itself names Proving Ground as the one to match, so it is the better reference of
+the two. Every number pulled from it must be labelled Proving Ground.
+
+**It runs here.** Headless DeSmuME boots it, and a scripted menu path reaches the tutorial level
+(`reach_game.py` in this folder, screenshots `reach_00_intro` to `reach_10_in_game`): intro, SLOT SELECT, NEW
+SLOT, name entry, CHOOSE CHARACTER (touch only), VIEW LESSONS, SKIP LESSONS, the skate park map, then the
+level with the camera behind the skater and a 0:50 timer. The touch screen needs a held tap of about 14
+frames; a single-frame tap is ignored.
+
+**The numbers hunt has started but has produced nothing yet.** A first scan of the 4 MB of main RAM found a
+cluster of floats that change while the skater rides, but a second run showed the same addresses holding
+different data, because the game's heap moves between runs. So the next pass has to work from a DeSmuME
+savestate, which keeps the memory layout identical, or from a copy of the game's own struct found by pointer,
+not by address.
+
+The ROM stays in `/tmp/sk8land` on the machine that ran the extraction. It is **not** in this repository, no
+extracted game data is in it, and none of it is committed.
+
 ## Read this first: there are no numbers in it
 
 The handoff says so itself, in its status table: the ROM is unpacked and the archive format is solved, but

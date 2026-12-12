@@ -1,3 +1,28 @@
+## 2026-12-12 - Freebuff - The spin, read off the game's own scoreboard
+
+Owner: stop breaking internals, land a spin in Proving Ground, read the trick name and score, and divide by the air time.
+Files: `docs/THPS_REFERENCE.md` section 8, `docs/research/sk8land/README.md`, probes `spin1.py`-`spin3.py`,
+`docs/plan/tasks.json`, `docs/TASKBOARD.md`, this log. No engine change, because the measurement brackets the value we use.
+
+**The game names it: 180 degrees, score 75.** The trick line is at the bottom of the top screen, about `y 168`-`190`. Ollie
+on the flat, hold LEFT through the air, land. Three trials, three times the same answer: **180 degrees, 75**, with an air
+of 35 frames each time (peak `61191` = `0.934` units, the measured ollie).
+
+**The bounds.** `180 / 35 =` **5.1 degrees a frame** for the whole air - a floor. A hold of 15 frames (about 13 in the air)
+awards nothing; a hold of 22 frames (about 20 in the air) awards the 180. So if the game needs only those 20 frames the
+rate is `180 / 20 =` **9.0 degrees a frame**. The truth lies between 5.1 and 9.0.
+
+**Why not tighter.** The award shows up at landing, not when the model passes 180: with the full hold the text appears at
+frame 32 with 4 frames of air left, and with the 22-frame hold it appears at frame 38, two frames after landing. So the
+text times the commit, not the crossing.
+
+**What it settles.** The engine's air spin is 7 degrees a frame and 7 sits inside 5.1 to 9.0, so nothing changed. It also
+closes the long hunt for a spin angle in memory: neither the actor's pose basis nor the render node carries a yaw, yet the
+game still names and scores the spin - so the rotation is applied below both, not stored in either.
+
+NOT VERIFIED: the exact rate inside the 5.1 to 9.0 band. A tighter number needs a longer air than the 35-frame ollie,
+and none of the reachable lessons gives one.
+
 ## 2026-12-12 - Freebuff - The Proving Ground FIFO break: the model matrix has no yaw either
 
 Owner: catch the model matrix in the geometry FIFO at `0x04000400` and read the yaw of the matrix whose translation

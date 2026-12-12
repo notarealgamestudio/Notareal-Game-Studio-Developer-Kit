@@ -284,6 +284,31 @@ in RAM, why no sin/cos pair turns at the spin rate, and why the screen does not 
 lack a yaw. To settle it, the skeleton pose (the bone chain under this node, reached from `[r0,#0x4c]` in the DMA setup)
 has to be read, and that is a bigger job than one break.
 
+### The game's own spin number: it names the trick
+
+No internals needed. Ollie on the flat, hold LEFT for the air, land, and the game names the trick and scores it. The
+trick line sits at the **bottom of the top screen**, about `y 168`-`190`: the degrees at `x 8`-`45`, the score at
+`x 120`-`140`.
+
+| Trial | Hold | Air frames | Award | Score |
+|---|---|---|---|---|
+| `1`-`3`, tutorial flat | LEFT held through the air | 35, 35, 35 | **180 degrees** | **75** |
+| `spin2.py 15` | LEFT for 15 frames (about 13 in the air) | 34 | nothing | - |
+| `spin2.py 22` | LEFT for 22 frames (about 20 in the air) | 35 | **180 degrees** | **75** |
+
+The ollie is the measured one: peak `61191` = `0.934` units, 35 frames off the ground.
+
+**The rate, and its bounds.** The whole air is 35 frames, so `180 / 35 =` **5.1 degrees a frame**. That is a floor. A hold
+of 13 air frames awards nothing, while about 20 air frames awards the 180, so if the game needs only those 20 frames the
+rate is `180 / 20 =` **9.0 degrees a frame**. The truth is between 5.1 and 9.0.
+
+**Why it is not tighter.** The award shows up at landing, not when the model passes 180 degrees: with the full hold the
+text appears at frame 32 while 4 frames of air are left, and with the 22-frame hold it appears at frame 38, two frames
+after landing. So the text times the commit, not the crossing, and the air time is the only firm interval.
+
+**What this settles for the engine.** Our air spin is 7 degrees a frame (`yaw -= sdir * (vert ? 6 : 7 + SV.st[4])`), which
+sits inside the measured 5.1 to 9.0. No change.
+
 ### The stair bank in the GRIND lesson, measured
 
 The GRIND lesson (`/tmp/sk8land/grind.dst`, then `/tmp/sk8land/k.dst`) has a wide stepped bank. A sweep of eight headings

@@ -212,7 +212,7 @@ The skater object is at `0x0238618` and its state is plain 16.16 fixed point. A 
 | Ollie height | **0.934 units**, peak at 17.5 frames (0.29 s up) | `obj+0x0a4` reached 61191/65536 |
 | Turn rate | **1.756 degrees a frame** (105 degrees a second) | heading of travel while holding left at top speed: -0.88, -2.63, -4.38 ... a steady -1.756 |
 | Landing on the flat | **keeps all the speed**: 0.1519 before the jump, 0.1519 after the landing | travel step over ten frames either side of an ollie |
-| Spin rate in the air | **not measured** | no angle counter exists in main RAM; the pose writer was broken and carries no yaw. See `docs/research/sk8land/README.md` |
+| Spin rate in the air | **between 5.1 and 9.0 degrees a frame** | the game names the trick: hold LEFT through a 35-frame ollie and it awards **180 degrees, score 75** (3 of 3). `180 / 35 = 5.1` is the floor; a 13-frame hold awards nothing and about 20 frames awards the 180, giving 9.0 at the top. See the subsection below |
 
 Note the ratio that matters for the ramps: the ollie impulse is about two thirds of the top speed, and the gravity is
 small, so an ollie hangs for about 0.6 s and rises about 0.9 m. Any launch much above 0.16 units a frame therefore
@@ -245,6 +245,25 @@ more than twice the faster lip. So a quarter pipe in the DS game is not a spring
 2. **The height comes from the ramp, not the launch.** The peak was `3.62` units above the floor of a pipe about `3.4`
 units tall, yet the air above the lip itself was only `0.17`. Gravity in the air was the same `379/65536` a frame per
 frame as the ollie (an earlier flight over the deck decayed by `307`, probably while still on the curve).
+
+### The spin, read off the scoreboard
+
+The trick line is at the bottom of the top screen, about `y 168`-`190`. Left is the degrees, the middle is the score.
+Ollie on the flat, hold LEFT for the whole air, land, and read it:
+
+| Trial | Hold | Air frames | Award | Score |
+|---|---|---|---|---|
+| 1 to 3, tutorial flat | LEFT through the air | 35, 35, 35 | **180 degrees** | **75** |
+| tut 15 | LEFT for 15 frames | 34 | nothing | - |
+| tut 22 | LEFT for 22 frames | 35 | **180 degrees** | **75** |
+
+So `180 / 35 =` **5.1 degrees a frame** for the whole air. That is a floor, because a hold of only 13 air frames awards
+nothing while about 20 awards the 180 - if the game needs just those 20, the rate is `180 / 20 =` **9.0**. The award
+appears at landing, not when the model crosses 180, so the text cannot time the crossing and the air is the firm interval.
+
+Our engine's 7 degrees a frame sits inside 5.1 to 9.0, so nothing changed. This is also the answer to the long search for
+a spin angle in memory: neither the actor's pose basis nor the render node carries a yaw, which is why no angle exists to
+read, while the game still knows the spin well enough to name and score it.
 
 ### The stair bank, measured the same way
 

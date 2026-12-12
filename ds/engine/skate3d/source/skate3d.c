@@ -1899,7 +1899,13 @@ static int skate_game(void)
                         else if (up2_t) { vy *= 1.06f; add_trick("BONELESS", 200); }               /* UP, UP, then release B */
                         else if (kh & KEY_UP) { vy *= 0.93f; add_trick("NO COMPLY", 170); }        /* UP, then release B */
                         else add_trick("OLLIE", 10);
-                        if (fabsf(sx) > AX - 2.0f && sx * sinf(yaw / DEG) > 0 && spd > 0.06f) { yaw = -yaw; yawvis = yaw; add_trick("WALLIE", 120); } }
+                        /* A WALLIE at the wall used to mirror the heading (yaw = -yaw): an ollie there fired the board
+                         * straight back at the middle of the level, and since the wall now holds the board in place the
+                         * player could trigger it on every jump at the wall - the owner's "it shoots you towards the
+                         * middle", worse than before. The board turns along the wall and keeps its speed, the same rule
+                         * the wall ride uses. Measured: at x -16.9 heading 270 the board used to come out at -270 and run
+                         * 1.4 m into the level; now it runs with the wall. */
+                        if (fabsf(sx) > AX - 2.0f && sx * sinf(yaw / DEG) > 0 && spd > 0.06f) { yaw = cosf(yaw / DEG) >= 0 ? 0.0f : 180.0f; yawvis = yaw; add_trick("WALLIE", 120); } }
                     if (kd & K_FLIP && !manual && spd > 0.04f) {                         // flat ground flip: pop and flip together
                         if (bank_t && combo_n && land_win) bank();
                         air = 1; air_t = 0; vy = 0.171f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
@@ -1941,7 +1947,9 @@ static int skate_game(void)
                 air_t++;
                 if (wr_t > 0) {                                                                  /* wall ride: cling to the arena wall and slide along it, then kick off */
                     wr_t--; dirx = 0; vy = 0.0115f; spd = spd < 0.09f ? 0.09f : spd; combo_pts += 5; yaw = wr_yaw; yawvis = yaw; spin = 0;
-                    if (wr_t == 0 || (ku & K_OLLIE)) { if ((ku & K_OLLIE) && wr_t > 0) add_trick("WALLIE", 120); wr_t = 0; yaw = wr_side > 0 ? -90.0f : 90.0f; yawvis = yaw; vy = 0.13f; spd = 0.1f; }   /* B off the wall: wallie */
+                    /* Off the wall the board keeps running along it. The old line turned it to +-90 degrees, which pointed
+                     * it at the middle of the level and fired it there - the third way a wall threw the skater in. */
+                    if (wr_t == 0 || (ku & K_OLLIE)) { if ((ku & K_OLLIE) && wr_t > 0) add_trick("WALLIE", 120); wr_t = 0; yaw = wr_yaw; yawvis = yaw; vy = 0.13f; spd = 0.1f; }   /* B off the wall: wallie */
                 }
                 { int sdir = (kh & KEY_R) ? 1 : (kh & KEY_L) ? -1 : 0;   /* the shoulders spin; the pad picks the trick direction */
                   yaw -= sdir * (vert ? 6 : 7 + SV.st[3]);
@@ -2021,7 +2029,7 @@ static int skate_game(void)
                   for (int k = 0; h2 && k < 24; k++) { solid_centre(h2, &cx, &cz); float ex = nx - cx, ez = nz - cz, l = sqrtf(ex * ex + ez * ez); if (l < 0.01f) { ex = 1; ez = 0; l = 1; } nx += ex / l * 0.12f; nz += ez / l * 0.12f; h2 = solid_at(nx, nz, sy, 0.25f); } }
                 if (nx < -(AX - 1.15f) || nx > AX - 1.15f) {
                     if (air && !vert && sy > 0.35f && spd > 0.04f && wr_t == 0 && (kh & KEY_X)) { wr_t = 30; wr_side = nx > 0 ? 1 : -1; wr_yaw = cosf(yaw / DEG) >= 0 ? 0.0f : 180.0f; nx = sx; add_trick("WALL RIDE", 250); }
-                    else if (air && !vert && sy > 0.35f && (kd & K_OLLIE)) { yaw = -yaw; spin = -spin; nx = sx; vy = 0.13f; spd *= 0.9f; yawvis = yaw; add_trick("WALL PLANT", 150); }
+                    else if (air && !vert && sy > 0.35f && (kd & K_OLLIE)) { yaw = cosf(yaw / DEG) >= 0 ? 0.0f : 180.0f; nx = sx; vy = 0.13f; spd *= 0.9f; yawvis = yaw; add_trick("WALL PLANT", 150); }   /* the plant keeps the board on the wall's line, it no longer mirrors it back at the middle */
                     /* The side wall used to mirror the heading (yaw = -yaw), so touching it turned the board round 180
                      * degrees in one frame and rolled him back at the middle of the level at 60% speed - the owner's
                      * "bounce you towards the center of the level". A wall stops the board and lets it slide along the

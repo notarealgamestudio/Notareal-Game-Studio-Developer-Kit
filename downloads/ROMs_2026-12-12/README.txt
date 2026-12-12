@@ -21,16 +21,20 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Newest (12 December, latest): no game was rebuilt after the 11 December
-pack. Every file here is that same build, byte for byte, and the list
-below is the same list. This folder is dated again so there is one
-clear download of the newest set.
+Newest (12 December, latest): Tony Soprano DS was rebuilt. No other file
+changed after the 11 December pack.
 
-  No file differs from downloads/ROMs_2026-12-11. The newest files
-  are still:
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 565,628 b34304df
+  A wall no longer turns you into the level. The board still stops at the
+  wall and keeps its heading, and the three moves that mirrored the
+  heading there now run along the wall: an ollie at the wall (hold B, let
+  go), X at the wall in the air, and B in the air at the wall. Measured in
+  the ROM in DeSmuME, not on the handheld.
+
+  The other 25 ROMs and the 2 cue files are the 11 December files, byte
+  for byte. The newest of those are:
 
   roms/NDS/ICW Indie Promotion.nds                  1,944,964  2403ce70
-  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 565,628 d9e1c948
   roms/N64/BMac Goes to War.z64                     2,101,248  6c9a39c8
 
   Not tested: the handheld.
@@ -252,7 +256,7 @@ roms/NDS
   ICW Indie Promotion.nds                  1,944,964  2403ce70
   Moonlight Holler.nds                       378,236  421a1f21
   Somari Maker.nds                           522,620  70a93626
-  Tony Soprano Pro Skater - Glorified Crew.nds 565,628 d9e1c948
+  Tony Soprano Pro Skater - Glorified Crew.nds 565,628 b34304df
 
 roms/N64
   BMac Goes to War.z64                     2,101,248  6c9a39c8

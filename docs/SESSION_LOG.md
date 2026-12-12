@@ -1,3 +1,31 @@
+## 2026-12-12 - Freebuff - Tony Soprano DS: a wall keeps the board on its line
+
+Owner: "so i just tested tony soprano and it shoots you toward the middle even more now".
+Files: `ds/engine/skate3d/source/skate3d.c`, the ROM and its artifact, `downloads/ROMs_2026-12-12` and both zips,
+`releases/NOTAREAL_ROMS.zip`, `downloads/README.md`, the pack `README.txt`, `docs/plan/tasks.json` (WP-7.92),
+`docs/TASKBOARD.md`, this log.
+
+The 11 December wall fix is in his build. Measured again with a py-desmume probe: a ride into the side wall stops the
+board at x -17.0 and keeps the heading 270. Three other moves still mirrored the heading at the wall and fired the board
+at the middle of the level, and one of them fires on the release of B, so a player who crouches and lets go at the wall
+was thrown in:
+
+1. WALLIE: an ollie within 2 m of the side wall ran `yaw = -yaw`. Measured at x -16.9 heading 270: the board came out at
+   -270 and ran 1.4 m into the level.
+2. WALL RIDE: 30 frames after the board clung to the wall, the heading was set to +-90 degrees, straight at the middle.
+3. WALL PLANT: B in the air at the wall mirrored the heading the same way.
+
+All three now turn the board along the wall and keep its speed. Measured after: the same ollie leaves the board at x
+-17.000 with heading 180 and runs along the wall to z -2.25; the wall ride holds x -16.917 and runs to z -3.8; no probe
+step moves the board more than 0.16 m in x.
+
+Shipped: `Tony Soprano Pro Skater - Glorified Crew.nds` 565,628 B md5 `b34304df`. Both 12 December zips rebuilt with that
+one file (7,328,469 B md5 `c5ba0713`), the release zip and the pack folder too, and the size and md5 in both read mes
+updated.
+
+NOT TESTED: the handheld and the feel in the hands. The ROM was driven in DeSmuME only; nothing was played on the RG DS
+Plus.
+
 ## 2026-12-12 - Freebuff - every current ROM in one folder and one zip again, dated 12 December
 
 Owner: "okay preparing updated zip folder with all the new ROMs".

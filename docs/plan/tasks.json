@@ -2348,6 +2348,19 @@
       "done_when": "One folder and one zip hold every current ROM in the handheld's folders, every file in them is byte for byte the build that made it, and the pack read me says which files are the newest.",
       "updated": "2026-12-12",
       "notes": "Owner: 'okay preparing updated zip folder with all the new ROMs'. No ROM was rebuilt after the 11 December pack: no .nds, .z64, .sfc, .gb, .gbc, .gba, .nes or .bin in the repo is newer than 23:00 on 11 December, so the new folder is the 11 December set byte for byte. downloads/ROMs_2026-12-12 holds 26 ROMs plus 2 .cue (NDS 7, N64 6, SFC 4, GB 2, GBC 2, GBA 2, NES 1, PSX 2 with their cues) and a README.txt with a new top section dated 12 December that says plainly that no file changed. Notareal_ROMs_all_2026-12-12.zip is 7,328,531 B md5 fad24c4d, 38 entries holding 29 files; Notareal_ROMs_all_updated_2026-12-12.zip is identical. All 29 files inside the zip compared with the folder: 0 differences. All 26 ROMs compared with the size and md5 in the pack table: 0 differences. Newest files: ICW 2403ce70, Tony DS d9e1c948, Bmac 6c9a39c8. NOT TESTED: nothing was played, the handheld was not used."
+    },
+    {
+      "id": "WP-7.92",
+      "phase": 7,
+      "title": "Tony Soprano DS: a wall keeps the board on its line, nothing turns it into the level",
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "suggest": "freebuff",
+      "depends": ["WP-7.88"],
+      "done_when": "No move at a side wall turns the board round or points it at the middle of the level; the board runs along the wall and keeps its speed.",
+      "updated": "2026-12-12",
+      "notes": "Owner: 'so i just tested tony soprano and it shoots you toward the middle even more now'. The 11 December wall fix is in his build: a ride into the side wall stops the board at x -17.0 and keeps the heading (measured again in DeSmuME). Three moves still mirrored the heading at the wall: WALLIE (ollie within 2 m of the wall, yaw = -yaw; measured at x -16.9 heading 270 it came out at -270 and ran 1.4 m into the level, and it fires on the release of B, so crouching and letting go at the wall threw him in), WALL RIDE (the heading went to +-90 degrees 30 frames after the board clung to the wall) and WALL PLANT (B in the air at the wall). All three now turn the board along the wall and keep the speed. After: the same ollie stays at x -17.000 with heading 180 and runs along the wall to z -2.25; the wall ride holds x -16.917 and runs to z -3.8; no step moves the board more than 0.16 m in x. Tony DS 565,628 B md5 b34304df. Both 12 December zips rebuilt (7,328,469 B c5ba0713). NOT TESTED on the handheld."
     }
   ]
 }

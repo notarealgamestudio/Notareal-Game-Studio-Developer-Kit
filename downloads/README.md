@@ -1,17 +1,30 @@
-# Every current ROM in one folder and one zip, dated 12 December (12 December 2026, latest)
-`Notareal_ROMs_all_2026-12-12.zip` is 7,328,531 B (md5 `fad24c4d`) and holds the same 28 files as the 11 December pack,
-byte for byte: 26 ROMs and 2 `.cue` files in the handheld's `roms/` folders, plus `README.txt` with the full list, sizes
-and md5s. The copy `Notareal_ROMs_all_updated_2026-12-12.zip` is identical. The unpacked folder is
+# Tony Soprano DS: a wall keeps you on its line, nothing turns you into the level (12 December 2026, latest)
+`Tony Soprano Pro Skater - Glorified Crew.nds` is 565,628 B (md5 `b34304df`).
+
+Riding into a wall already stopped the board and kept the heading. Three other moves still mirrored the heading at the
+wall and fired the board at the middle of the level, and one of them fires when you let go of B, so crouching and letting
+go at the wall threw you in: an ollie at the wall (WALLIE), X at the wall in the air (WALL RIDE, 30 frames later) and B
+in the air at the wall (WALL PLANT). All three now turn the board along the wall and keep its speed.
+
+Measured in the ROM in DeSmuME: an ollie at x -16.9 with heading 270 used to come out at -270 and run 1.4 m into the
+level; the board now stays at x -17.000 with heading 180 and runs along the wall.
+
+NOT TESTED: the handheld and the feel in the hands. The ROM was driven in DeSmuME only.
+
+# Every current ROM in one folder and one zip, dated 12 December (12 December 2026)
+`Notareal_ROMs_all_2026-12-12.zip` is 7,328,469 B (md5 `c5ba0713`) and holds the same 28 files as the 11 December pack
+except Tony Soprano DS: 26 ROMs and 2 `.cue` files in the handheld's `roms/` folders, plus `README.txt` with the full
+list, sizes and md5s. The copy `Notareal_ROMs_all_updated_2026-12-12.zip` is identical. The unpacked folder is
 `downloads/ROMs_2026-12-12`.
 
-No game was rebuilt after the 11 December pack, so no code in it is new. The newest builds inside are still Jabroni Hawk
-`ICW Indie Promotion.nds` 1,944,964 B (md5 `2403ce70`), Tony Soprano DS 565,628 B (`d9e1c948`) and Bmac
-2,101,248 B (`6c9a39c8`). The set is dated again so there is one clear download.
+Tony Soprano DS is the only rebuilt file: 565,628 B (`b34304df`). The rest is the 11 December set, byte for byte. The
+newest builds inside are Jabroni Hawk `ICW Indie Promotion.nds` 1,944,964 B (md5 `2403ce70`), Tony Soprano DS
+565,628 B (`b34304df`) and Bmac 2,101,248 B (`6c9a39c8`).
 
 Checked: every one of the 29 files in the zip is byte for byte the same as the file in the folder, and all 26 ROMs match
 the size and md5 in the pack's `README.txt` table.
 
-NOT TESTED: nothing was played. The handheld was not used.
+NOT TESTED: the handheld was not used.
 
 # Jabroni Hawk: the grabs, the 540s and the handplant work, and SELECT lists the moves (11 December 2026)
 `ICW Indie Promotion.nds` is 1,944,964 B (md5 `2403ce70`). Three things stopped the tricks from being there.

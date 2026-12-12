@@ -1,4 +1,19 @@
-# Jabroni Hawk: the grabs, the 540s and the handplant work, and SELECT lists the moves (11 December 2026, latest)
+# Every current ROM in one folder and one zip, dated 12 December (12 December 2026, latest)
+`Notareal_ROMs_all_2026-12-12.zip` is 7,328,531 B (md5 `fad24c4d`) and holds the same 28 files as the 11 December pack,
+byte for byte: 26 ROMs and 2 `.cue` files in the handheld's `roms/` folders, plus `README.txt` with the full list, sizes
+and md5s. The copy `Notareal_ROMs_all_updated_2026-12-12.zip` is identical. The unpacked folder is
+`downloads/ROMs_2026-12-12`.
+
+No game was rebuilt after the 11 December pack, so no code in it is new. The newest builds inside are still Jabroni Hawk
+`ICW Indie Promotion.nds` 1,944,964 B (md5 `2403ce70`), Tony Soprano DS 565,628 B (`d9e1c948`) and Bmac
+2,101,248 B (`6c9a39c8`). The set is dated again so there is one clear download.
+
+Checked: every one of the 29 files in the zip is byte for byte the same as the file in the folder, and all 26 ROMs match
+the size and md5 in the pack's `README.txt` table.
+
+NOT TESTED: nothing was played. The handheld was not used.
+
+# Jabroni Hawk: the grabs, the 540s and the handplant work, and SELECT lists the moves (11 December 2026)
 `ICW Indie Promotion.nds` is 1,944,964 B (md5 `2403ce70`). Three things stopped the tricks from being there.
 
 A grab opened only on a fresh press of A, so a player who held A and ollied got nothing: an A held through a whole vert

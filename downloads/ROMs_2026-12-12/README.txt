@@ -1,0 +1,296 @@
+NOTAREAL GAME STUDIO - ALL ROMS, 12 DECEMBER 2026
+=================================================
+
+This folder holds every current ROM, sorted into the folders of the
+Anbernic RG DS Plus. Copy each folder into the matching folder on the
+handheld, or copy the single file you want.
+
+  roms/NDS  -> roms/NDS  open with DraStic
+  roms/N64  -> roms/N64  open with the N64 core
+  roms/SFC  -> roms/SFC  open with the SNES core
+  roms/GB   -> roms/GB   open with Gambatte or the GB core
+  roms/GBC  -> roms/GBC  open with Gambatte or the GB core
+  roms/GBA  -> roms/GBA  open with the GBA core (mGBA)
+  roms/NES  -> roms/NES  open with the NES core
+  roms/PSX  -> roms/PSX  open the .cue file, not the .bin file
+
+Delete the older copy of a file before you copy the new one. The names
+are the same.
+
+
+WHAT CHANGED IN THIS SET
+------------------------
+
+Newest (12 December, latest): no game was rebuilt after the 11 December
+pack. Every file here is that same build, byte for byte, and the list
+below is the same list. This folder is dated again so there is one
+clear download of the newest set.
+
+  No file differs from downloads/ROMs_2026-12-11. The newest files
+  are still:
+
+  roms/NDS/ICW Indie Promotion.nds                  1,944,964  2403ce70
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 565,628 d9e1c948
+  roms/N64/BMac Goes to War.z64                     2,101,248  6c9a39c8
+
+  Not tested: the handheld.
+
+11 December: Jabroni Hawk has the grabs, the 540s and the handplant.
+
+  roms/NDS/ICW Indie Promotion.nds 1,944,964 B  2403ce70
+  A grab opened only on a fresh press of A, so holding A and ollieing scored
+  no trick at all. INDY was swapped for METHOD in a vert air, so it did not
+  exist on the ramp. The shoulders spun 7 degrees a frame, so a full air with
+  R held gave 399 degrees and printed 360 SPIN; a 540 needs 485. Now A is held
+  to grab, INDY is on A alone, and the spin is 10 a frame, so the same air is
+  580 degrees and prints 540 SPIN.
+
+  X alone on the way down was a 50-50, so the lip stall and the handplant
+  could not be found. Out of a vert air X alone is an AXLE STALL now, and A
+  in it is the HANDPLANT. From the ramp it is still a grind.
+
+  SELECT in a run opens the move list: seven pages, and the clock pauses.
+
+  Not tested: the handheld.
+
+Before that (11 December): Jabroni Hawk lets you fly off the vert ramp.
+
+  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  d58940c9
+  The game thought the X button was held on every frame. libnds's own key
+  word reported X, Y and the touch screen as held even with nothing pressed
+  (measured 0x5c00), and Jabroni Hawk read that word straight. So the rule
+  "a held X catches a rail as you come down" ran on every frame, and every
+  vert air was taken by the coping instead of being an air. The game now
+  takes only the ten buttons the ARM9 scans itself, and X and Y from the
+  ARM's mailbox, where they really arrive.
+
+  Measured in the ROM, riding up the south quarter pipe with no button
+  pressed. Before: he left the lip, rose 2.83 m, the coping took the board
+  at vy -0.032 and he stayed on the lip. Now: 62 frames in the air, peak
+  2.83 m, 0 frames grinding, then he lands back in the ramp at z -13.45 and
+  rides away. Pumped to speed 0.31 the air reaches 3.67 m with no grind.
+  Holding X still grinds the lip on the way down, but only from just above
+  it: before, a held X took the coping from two metres up.
+
+  Not tested: the handheld.
+
+Before that (11 December): the skaters no longer get bounced back
+towards the middle of the level.
+
+  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  4b9e9d37
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 565,628 B  d9e1c948
+
+  Touching the side wall of the level turned the board round 180
+  degrees in one frame and rolled it back at the middle of the level
+  at 60% of the speed. A wall now stops the board and keeps the
+  heading, so you steer away yourself, the way the Tony Hawk games
+  do it. Brushing a block or the base of a ramp also turned the board
+  by itself; it now turns only when you steer.
+
+  Measured in the Tony Soprano DS file on this computer, riding at
+  the left wall with no button pressed: before, the heading was 270
+  and became -270 in one frame and he rolled from x -12.5 back to
+  x -6.4; now the heading stays at 270 and he stops at x -17.0. The
+  ICW file does the same (stops at x -17.1, heading 270).
+
+  Not tested: the handheld. Nothing was played on the RG DS Plus.
+
+Before that (11 December): Bmac walks and looks like Halo and
+Call of Duty.
+
+  roms/N64/BMac Goes to War.z64 2,101,248 B  6c9a39c8
+  The view is first person and the movement under it now works the
+  way Halo and Call of Duty work. The D-PAD LOOKS: left and right
+  turn, up and down tilt, and the tilt stops before the picture
+  rolls over. The STICK WALKS and strafes in the frame of the view,
+  and walking never turns the picture. Forward is a little faster
+  than before, strafe is 0.85 of it and backpedal 0.75, and a
+  diagonal walk is not faster than walking straight ahead. The
+  camera bobs a little at a walk, the gun lags a turn, and a shot
+  lifts the view and it settles back.
+
+  The pad:
+    stick         walk / strafe (not the view)
+    d-pad         look: turn and tilt
+    Z             1 left punch / fire
+    A             2 right punch / rifle butt
+    C-left        3 left kick
+    C-right       4 right kick
+    C-up/C-down   step in / crouch, guard or scope
+    B reload      R grenade      L sprint
+
+Before that (11 December): air tricks on both skaters.
+
+  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  2bb722e8 (now 4b9e9d37
+  with the wall fix above)
+  A vert ramp now gives a real air: a held X only catches the
+  coping on the way down, not at the top and not from two metres
+  away, so a flip or a grab fits in the air and then links into
+  the grind.
+
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 565,628 B  ad4dda0d
+  roms/N64/Tony Soprano Pro Skater - Glorified Crew.z64 2,101,248 B  861e9bc2
+  The skater keeps a leaned, folded air pose instead of snapping
+  upright, the legs play each flip (kick, tuck, spread) so the
+  move reads on screen, and an air trick no longer turns the
+  heading round and pushes him back to the middle of the level.
+
+Before that (11 December): the ICW menu has four buttons.
+
+  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  b74f3469
+  The main menu had a fifth entry in the footer strip that jumped
+  straight into Joe's house. The owner did not ask for it, so it is
+  gone. The strip is plain, D-pad moves between MATCH, STORY, CREATE
+  and EXPLORE, and four presses wrap around.
+
+Before that (11 December): the two N64 games that still crashed.
+
+  roms/N64/BMac Goes to War.z64     2,101,248 B  033ec1fb
+  roms/N64/Get Away Drivers.z64     4,198,400 B  956322ee
+  Both files are rebuilt with the correct Nintendo 64 library.
+  The library on this machine was rebuilt at 11:10 today without the
+  kit's handheld patch, and the two games built after that carried
+  code the RG DS Plus core quits on. Convenience Store 64 was built
+  before it, so it worked. The library is patched again and both
+  games are rebuilt from it.
+
+Before that (11 December): no beep on menu picks.
+
+  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  b74f3469
+  Picking a level, starting a game and moving a line of dialogue
+  no longer beep. Coins, the bell, tricks and landings still sound.
+
+Before that (11 December): ICW ramp grind and air trick fix.
+
+  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  afb718e1
+  On a quarter pipe, X alone now grinds along the lip instead
+  of stalling in one spot. Holding X as you come down locks onto
+  a rail or the coping, so a flip can end in a grind and the
+  combo carries on.
+
+Before that (11 December): ICW touch screen fix.
+
+  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  03482904
+  Every tap after the first one was ignored. Cutscene next buttons,
+  story choices and the PRESS A results screen now answer the stylus.
+
+Before that (11 December, late): ICW quarter pipe and warehouse grind fixes.
+
+  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  83446603
+  A lip trick used to drop in and stall again for the rest of the
+  run; it now drops in once and lands in the park. Grinds in THE
+  WAREHOUSE use the ring's own apron, ropes and rails.
+
+Before that (11 December, evening): the ICW story unlocks.
+
+  roms/NDS/ICW Indie Promotion.nds 1,941,892 B  33d8ff5f
+  Finish a character's story and the reward is saved. JOE adds a
+  second, bigger JABRONI HAWK level (THE WAREHOUSE, with the ICW ring
+  in the middle) and a level menu. STEVE adds THE SOUTH FARM south of
+  the Lakewood crossing: a brown and white trailer, a garden and hens.
+  REBECCA turns BINMART into FRIENDSHIP BRACELETS. AUSTIN turns DR.
+  VANE into the HDL OFFICE (HINDU DEFENSE LEAGUE). SQUID sells Somari
+  comics at HOLO HITS.
+
+Five files are new since the 10 December pack:
+
+  roms/NDS/ICW Indie Promotion.nds 1,907,076 B  c77f5d49
+  Every grapple move and every hold is drawn as two bodies doing
+  that move. A body slam lifts a man and drops him. A DDT drives his
+  head into the canvas. The sleeper hold stands behind the man. The
+  pin is chest on chest. Viper Bros ends on level 8 with John Pork's
+  money spread.
+
+  roms/NDS/Somari Maker.nds 522,620 B  70a93626
+  Hold DOWN and tap A to charge a spin dash. Each tap spins the hero
+  faster. Release DOWN to launch. The top speed is 1.5 times a run.
+
+  roms/N64/BMac Goes to War.z64 2,101,248 B  3c6bd8a1 (then 033ec1fb, now
+  6c9a39c8 with the first-person movement above)
+  The game no longer crashes just before the menu on the RG DS Plus.
+  The menu text no longer goes through libdragon's printf code.
+
+  roms/N64/Convenience Store 64.z64 4,198,400 B  e5c13d10
+  The game no longer crashes before the menu. The music path is built
+  by hand, and the file is built with the patched library.
+
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 565,628 B  ad4dda0d
+  A manual starts on D-pad UP then DOWN. A vert ramp gives real air.
+  X on the coping grinds it. Bada Bing's back scenery is outside the
+  wall, and the dancers walk across the flat. Ten songs are in the file.
+
+The other files did not change. They are the 10 December builds.
+The ICW file sits in the 10 December pack, but the copy here is the
+11 December evening build with the story unlocks above.
+
+
+WHAT WAS CHECKED
+----------------
+
+Somari Maker was played in DeSmuME here: the spin dash charged and
+launched, and the charge bar was on the screen.
+
+Bmac and Convenience Store 64 were booted in a headless ParaLLEl N64
+core: each showed its logo and then its menu or title screen. The new
+Bmac movement was checked in 77 engine checks and in frames of the same
+source run on this computer: walking with the view held still, the look
+turning the view, the tilt at its stop, and the gun with its flash. The
+emulator here cannot move the N64 analog stick, so walking on the console
+build was not seen; nothing was played on the handheld.
+
+Nothing in this folder was played on the handheld. The handheld is the
+only place the stock core's ARM64 recompiler runs, so that test is yours.
+
+
+FULL LIST
+---------
+
+roms/NDS
+  Cosmos Keeper.nds                          344,444  2d2b078b
+  Friendship Bracelets.nds                   248,700  42e43279
+  Hollow Chorus.nds                          330,108  1731d1f4
+  ICW Indie Promotion.nds                  1,944,964  2403ce70
+  Moonlight Holler.nds                       378,236  421a1f21
+  Somari Maker.nds                           522,620  70a93626
+  Tony Soprano Pro Skater - Glorified Crew.nds 565,628 d9e1c948
+
+roms/N64
+  BMac Goes to War.z64                     2,101,248  6c9a39c8
+  Convenience Store 64.z64                 4,198,400  e5c13d10
+  Get Away Drivers.z64                     4,198,400  956322ee
+  Hollow Chorus 64.z64                     4,198,400  f2841827
+  Notareal Wrestling 64.z64                4,198,400  cf85e48a
+  Tony Soprano Pro Skater - Glorified Crew.z64 2,101,248 861e9bc2
+
+roms/SFC
+  Goodwill.sfc                             2,097,152  5ff4983a
+  Hounds Reloaded.sfc                      4,194,304  1f138e0b
+  Lakewood Run.sfc                         2,097,152  ae433416
+  Super Moonlight Holler.sfc               2,097,152  2ea6020a
+
+roms/GB
+  Lakewood Run.gb                             32,768  5ab9be0e
+  Moonlight Holler.gb                        524,288  90e331f3
+
+roms/GBC
+  Convenience Store.gbc                      524,288  4ec96d13
+  Lakewood Run.gbc                            32,768  3e9a1a88
+
+roms/GBA
+  Hollow Chorus.gba                          119,544  9e4b1d30
+  Lakewood Run.gba                            70,008  de41f2ec
+
+roms/NES
+  Lakewood Run.nes                            40,976  3181c785
+
+roms/PSX
+  domino_run.bin                           2,711,856  6e07a1fe
+  domino_run.cue                                  73  6d0bd894
+  notareal_wrestling_psx.bin                 199,920  6518b899
+  notareal_wrestling_psx.cue                      85  d2de1030
+
+28 ROM files. The md5 value is the first 8 digits of the full md5.
+The list was made on 11 December 2026, evening, and copied on
+12 December 2026 with no change. Every file in this folder was
+checked against the build that made it, and no file in the folder
+is older than its build.

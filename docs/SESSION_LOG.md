@@ -1,3 +1,26 @@
+## 2026-12-12 - Freebuff - every current ROM in one folder and one zip again, dated 12 December
+
+Owner: "okay preparing updated zip folder with all the new ROMs".
+Files: `downloads/ROMs_2026-12-12`, `downloads/Notareal_ROMs_all_2026-12-12.zip`, its copy
+`downloads/Notareal_ROMs_all_updated_2026-12-12.zip`, `downloads/README.md`, `docs/plan/tasks.json` (WP-7.91),
+`docs/TASKBOARD.md`, this log.
+
+No ROM was rebuilt after the 11 December pack (checked: no `.nds`, `.z64`, `.sfc`, `.gb`, `.gbc`, `.gba`, `.nes` or
+`.bin` in the repo is newer than 23:00 on 11 December). So the new folder is the 11 December set, byte for byte:
+26 ROMs and 2 `.cue` files - `roms/NDS` 7, `roms/N64` 6, `roms/SFC` 4, `roms/GB` 2, `roms/GBC` 2, `roms/GBA` 2,
+`roms/NES` 1, `roms/PSX` 2 `.bin` with their 2 `.cue`. The newest files are ICW `2403ce70` (1,944,964 B), Tony DS
+`d9e1c948` (565,628 B) and Bmac `6c9a39c8` (2,101,248 B).
+
+Built: `Notareal_ROMs_all_2026-12-12.zip` 7,328,531 B md5 `fad24c4d`, 38 entries holding 29 files; the `_updated_` copy
+has the same size and md5. Its `README.txt` has a new top section that says plainly that no file changed, names the three
+newest builds and is dated 12 December.
+
+Checked: all 29 files inside the zip were compared with the folder on disk - 0 differences; all 26 ROMs were compared
+with the size and md5 in the pack's table - 0 differences (the two long Tony names wrap in the table, so they were
+checked by hand: N64 2,101,248 `861e9bc2`, DS 565,628 `d9e1c948`).
+
+NOT TESTED: nothing was played. The handheld was not used.
+
 ## 2026-12-11 - Freebuff - Jabroni Hawk: the grabs, the 540s and the handplant are real now, and SELECT lists them
 
 Owner: "hand plants indy, melon, 540s don't seem to exist in the game and I basically want it to work like" the Tony

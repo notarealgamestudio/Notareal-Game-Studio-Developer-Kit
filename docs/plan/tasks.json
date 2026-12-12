@@ -2335,6 +2335,19 @@
       "done_when": "Holding A through an air grabs, INDY is reachable in a vert air, a single shoulder held through a vert air prints a 540 or more, A in a lip stall is a handplant, and SELECT shows every move the game does.",
       "updated": "2026-12-11",
       "notes": "Owner: hand plants, indy, melon and 540s do not seem to exist, and he wants it to work like the THPS recompilation. Probe of combo_str/spin/grab/grind in the ROM: a held A through a 78 frame vert air scored nothing (the grab opened on a fresh press only); RIGHT+A in a vert air gave METHOD because the map swapped INDY; R held for the whole air gave 399 degrees and printed 360 SPIN against the 485 a 540 needs. Fix in house.c: the grab opens on a held A, RIGHT+A is METHOD and A alone is INDY, the shoulders spin 10 a frame (600 a second), X alone out of a vert air is an AXLE STALL so A is the HANDPLANT, and SELECT opens a seven page move list that pauses the clock. After: A INDY, LEFT MELON, RIGHT METHOD, R 540 SPIN, X then A AXLE STALL + HANDPLANT + DROP IN; all seven pages looked at in DeSmuME. ICW 2403ce70. Tony DS stays d9e1c948 (its phantom X is unsolved, so no control change there). NOT TESTED on the handheld."
+    },
+    {
+      "id": "WP-7.91",
+      "phase": 7,
+      "title": "Every current ROM in one folder and one zip, dated 12 December",
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "suggest": "freebuff",
+      "depends": ["WP-7.90"],
+      "done_when": "One folder and one zip hold every current ROM in the handheld's folders, every file in them is byte for byte the build that made it, and the pack read me says which files are the newest.",
+      "updated": "2026-12-12",
+      "notes": "Owner: 'okay preparing updated zip folder with all the new ROMs'. No ROM was rebuilt after the 11 December pack: no .nds, .z64, .sfc, .gb, .gbc, .gba, .nes or .bin in the repo is newer than 23:00 on 11 December, so the new folder is the 11 December set byte for byte. downloads/ROMs_2026-12-12 holds 26 ROMs plus 2 .cue (NDS 7, N64 6, SFC 4, GB 2, GBC 2, GBA 2, NES 1, PSX 2 with their cues) and a README.txt with a new top section dated 12 December that says plainly that no file changed. Notareal_ROMs_all_2026-12-12.zip is 7,328,531 B md5 fad24c4d, 38 entries holding 29 files; Notareal_ROMs_all_updated_2026-12-12.zip is identical. All 29 files inside the zip compared with the folder: 0 differences. All 26 ROMs compared with the size and md5 in the pack table: 0 differences. Newest files: ICW 2403ce70, Tony DS d9e1c948, Bmac 6c9a39c8. NOT TESTED: nothing was played, the handheld was not used."
     }
   ]
 }

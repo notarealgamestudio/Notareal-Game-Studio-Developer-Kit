@@ -1117,16 +1117,20 @@ typedef struct { const char *title, *note; const char *row[16][2]; int n; } Move
 static const char *type_name(int t) { static const char *N[8] = { "GRAB", "FLIP", "GRIND", "MANUAL", "MISC", "LIP", "FLATLAND", "TOUCH" }; return (t >= 0 && t < 8) ? N[t] : "?"; }
 #define NMOVE ((int)(sizeof MOVE_PAGES / sizeof MOVE_PAGES[0]))
 static const MovePage MOVE_PAGES[] = {
-    { "BASIC CONTROLS", "RG DS PLUS: L1 / L2 = L,  R1 / R2 = R", {
-        { "B", "OLLIE / JUMP. HOLD: CROUCH" },
-        { "DIR + Y", "FLIP TRICKS" },
-        { "DIR + A", "GRAB TRICKS (HOLD IT)" },
-        { "DIR + X", "GRIND AND LIP TRICKS" },
+    { "SKATER AND BOARD CONTROLS", "", {
+        { "UP", "PUSH, ROLL FASTER" },
+        { "LEFT/RIGHT", "STEER" },
+        { "DOWN", "BRAKE, ROLL BACK" },
+        { "B", "OLLIE. HOLD: CROUCH" },
         { "L / R", "SPIN IN THE AIR" },
-        { "R", "REVERT ON A VERT LANDING" },
-        { "L + B", "NOLLIE / SWITCH" },
-        { "UP, DOWN", "MANUAL (DOWN, UP: NOSE)" },
-    }, 8 },
+        { "R", "REVERT ON RAMP" },
+        { "Y + DIR", "FLIP IN THE AIR" },
+        { "A + DIR", "GRAB, HOLD A" },
+        { "X + DIR", "GRIND OR LIP" },
+        { "UP, DOWN", "MANUAL" },
+        { "TOUCH", "3 SPECIALS BY HEIGHT" },
+        { "TRICKS", "ALL 107 MOVES" },
+    }, 12 },
     { "FLIP TRICKS (DIR + Y)", "TAP Y AGAIN QUICKLY: DOUBLE OR TRIPLE", {
         { "LEFT + Y", "KICKFLIP" },
         { "RIGHT + Y", "HEELFLIP" },
@@ -1229,20 +1233,28 @@ static void tricks_screen(void)
                 int col = i / 6, row = i % 6, x = 4 + col * 126, y = 38 + row * 15;
                 char l[40]; strcpy(l, t->name); fitw(l, 118, font_ui_bin);
                 draw_text(fb, font_ui_bin, x, y, l, i == tsel ? RGB15(31, 31, 20) : RGB15(24, 25, 31));
-                char l2[24]; sprintf(l2, "%s %d", type_name(t->type), t->pts); draw_text(fb, font_ui_bin, x + 2, y + 7, l2, i == tsel ? RGB15(31, 24, 8) : RGB15(18, 19, 24));
+                char l2[24]; sprintf(l2, "%d %s", t->pts, t->key); draw_text(fb, font_ui_bin, x + 2, y + 7, l2, i == tsel ? RGB15(31, 24, 8) : RGB15(18, 19, 24));   /* the button for this row, always on screen */
             }
-            { const Trick *s = &TRICKS[first + tsel]; char hl[48]; sprintf(hl, "%.47s", s->how); fitw(hl, 248, font_ui_bin);
+            { const Trick *s = &TRICKS[first + tsel]; char hl[64]; sprintf(hl, "%s: %s", type_name(s->type), s->how); fitw(hl, 248, font_ui_bin);
               draw_text(fb, font_ui_bin, 4, 142, hl, RGB15(12, 31, 14)); }
             draw_text_c(fb, font_ui_bin, 128, 152, "UP/DOWN: TRICK  LEFT/RIGHT: PAGES  B: BACK", RGB15(18, 19, 24));
         } else {
         const MovePage *P = &MOVE_PAGES[page];
         draw_text(fb, font_ui_bin, 4, 29, P->title, RGB15(12, 31, 14));
-        draw_text_c(fb, font_ui_bin, 128, 152, P->note, RGB15(18, 19, 24));
+        draw_text_c(fb, font_ui_bin, 128, 158, P->note, RGB15(18, 19, 24));
+        if (page == 0) {                                          /* controls: one line a move, key left of its meaning */
+            for (int i = 0; i < P->n && i < 12; i++) {
+                int y = 40 + i * 10;
+                draw_text(fb, font_ui_bin, 4, y, P->row[i][0], RGB15(31, 24, 8));
+                char l[48]; strcpy(l, P->row[i][1]); fitw(l, 180, font_ui_bin); draw_text(fb, font_ui_bin, 72, y, l, RGB15(24, 25, 31));
+            }
+        } else {
         int coln = (P->n + 1) / 2;                                 /* two columns: key on top, the move under it */
         for (int i = 0; i < P->n; i++) {
             int col = i / coln, row = i % coln, x = 4 + col * 126, y = 40 + row * 14;
             draw_text(fb, font_ui_bin, x, y, P->row[i][0], RGB15(31, 24, 8));
             char l[40]; strcpy(l, P->row[i][1]); fitw(l, 118, font_ui_bin); draw_text(fb, font_ui_bin, x + 2, y + 7, l, RGB15(24, 25, 31));
+        }
         }
         }
         hud_btn(fb, 4, 164, 60, 186, "<", RGB15(10, 22, 31), RGB15(20, 26, 31));

@@ -32,6 +32,18 @@ DOWN+LEFT), 8/9 (MANUAL, "GROUND: UP, DOWN"), and a run where the combo line rea
 with the skater upside down. ICW test build (`-DSKATE_TEST`, SELECT): book 1/11 (INDY 100), 6/11 (SMITH 170), 7/11
 (BONELESS, MISC 220, "GROUND: UP, UP, RELEASE B"), 9/11 (FREAK OUT, 60). A Tony tap on the lower screen scored
 "BOTTOM TOUCH SPECIAL" 250.
+The owner then asked to see the buttons for every move, with skater movement and board movement. Each row in
+`ds/shared/skate_tricks.h` now carries a short `key` as well as the `how` sentence (`A+UP`, `Xx2`, `LIP:X+UP`, `B@WALL`,
+`TOUCH HI`). Both books print that key beside every row, so a whole page is a button map, and the detail line prints the
+type and the full input of the selected row. The first page of the MOVE LIST in both games is now SKATER AND BOARD
+CONTROLS: UP push, LEFT/RIGHT steer, DOWN brake, B hold-crouch and release-ollie, L/R spin, R revert, then Y flips,
+A grabs (hold A), X grinds and lips, UP/DOWN manuals, the three touch specials, and TRICKS (or SELECT) for the list of
+all 107. The Tony page is drawn as one column of 12 lines, because two 126 px columns read as one mixed list.
+Seen on screen: the Tony controls page and the first book page with "100 A", "110 A+L", "120 A+UP" beside the grabs;
+the ICW controls page (UP, LEFT/RIGHT, DOWN, B, Y+DIR, A+DIR, X+DIR, UP,DOWN, L/R, R, TOUCH BY HEIGHT, SELECT) and its
+book page with "A", "A+L", "A+R", "A+UP" beside each grab. Tony ROM md5 `2cf18b6f` (585,092 B), ICW ROM md5
+`16cb6a2e`. `ds/tests/test_trick_book.js` is 48 checks: every row also needs a key of 1 to 10 letters.
+
 Not tested: the Tony pages 2-5, 7 and 9 and the ICW pages 2-5, 8, 10 and 11 were not looked at; the 16 new grab poses
 were not watched; only BACKFLIP and the touch special were seen firing, so the other 105 inputs are wired and build but
 were not hand-played; PED PROPS and PED KNOCKDOWN need a level with walkers; the ICW skater is still reached with the

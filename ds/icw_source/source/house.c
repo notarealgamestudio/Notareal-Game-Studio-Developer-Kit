@@ -854,17 +854,19 @@ static void land(void)
  * this pad. The owner could not find the grabs, the spins or the handplant without it. */
 typedef struct { const char *title; int n; const char *row[12][2]; } MovePage;
 static const MovePage MOVES[] = {
-    { "BASIC CONTROLS", 10, {
-        { "B", "OLLIE. HOLD IT: CROUCH AND PUMP" },
-        { "DIR + Y", "FLIP TRICK" },
-        { "DIR + A", "GRAB. HOLD A TO KEEP IT" },
-        { "DIR + X", "GRIND OR LIP TRICK" },
+    { "SKATER AND BOARD CONTROLS", 12, {
+        { "UP", "PUSH, ROLL FASTER" },
+        { "LEFT/RIGHT", "STEER, TURN THE BOARD" },
+        { "DOWN", "BRAKE, ROLL BACK" },
+        { "B", "OLLIE. HOLD IT: CROUCH" },
+        { "Y + DIR", "FLIP TRICK IN THE AIR" },
+        { "A + DIR", "GRAB TRICK. HOLD A" },
+        { "X + DIR", "GRIND OR LIP TRICK" },
+        { "UP, DOWN", "MANUAL (DN, UP: NOSE)" },
         { "L / R", "SPIN IN THE AIR" },
         { "R", "REVERT AFTER A LANDING" },
-        { "L + B", "NOLLIE" },
-        { "UP, DOWN", "MANUAL" },
-        { "DOWN, UP", "NOSE MANUAL" },
-        { "SELECT", "THIS LIST" },
+        { "TOUCH BY HEIGHT", "3 TOUCH SPECIALS" },
+        { "SELECT", "THIS LIST: ALL 107 MOVES" },
     } },
     { "FLIP TRICKS (IN THE AIR)", 12, {
         { "Y ALONE", "KICKFLIP" },
@@ -993,12 +995,13 @@ static void moves_screen(void)
                     const Trick *t = &TRICKS[n];
                     int y = 34 + i * 11;
                     if (i == sel) { fill_rect(fb, 2, y - 1, 253, y + 9, RGB15(10, 15, 32)); draw_text(fb, font_ui_bin, 4, y, ">", RGB15(12, 31, 14)); }
-                    draw_text(fb, font_ui_bin, 12, y, t->name, RGB15(31, 24, 8));
-                    char l2[24]; sprintf(l2, "%s %d", type_name(t->type), t->pts); draw_text(fb, font_ui_bin, 176, y, l2, RGB15(24, 25, 31));   /* 12 letters fit before the right edge */
+                    char nm[24]; snprintf(nm, 21, "%s", t->name); draw_text(fb, font_ui_bin, 12, y, nm, RGB15(31, 24, 8));
+                    draw_text(fb, font_ui_bin, 130, y, t->key, RGB15(12, 31, 14));   /* the button for this row, always on screen */
+                    { char pt[8]; sprintf(pt, "%d", t->pts); draw_text(fb, font_ui_bin, 232, y, pt, RGB15(24, 25, 31)); }
                 }
                 { const Trick *t = &TRICKS[tpage * BOOK_ROWS + (sel > BOOK_SEL_MAX ? BOOK_SEL_MAX : sel)];
                   draw_text(fb, font_ui_bin, 6, 148, t->how, RGB15(31, 28, 10));
-                  char l3[40]; sprintf(l3, "%s: %d POINTS", t->name, t->pts); draw_text(fb, font_ui_bin, 6, 160, l3, RGB15(22, 24, 30)); }
+                  char l3[48]; snprintf(l3, 40, "%s %d: %s", type_name(t->type), t->pts, t->name); draw_text(fb, font_ui_bin, 6, 160, l3, RGB15(22, 24, 30)); }
             } else {
             const MovePage *P = &MOVES[page];
             draw_text(fb, font_ui_bin, 6, 26, P->title, RGB15(12, 31, 14));

@@ -194,9 +194,42 @@ This is the one number that has resisted. What was tried, so nobody repeats it:
    LEFT in the air, keeping only words that step by the same amount every frame and do not move when idle. **Three hits,
    all the same word copied around: the vertical speed, stepping `-379` a frame.** No angle counter exists in main RAM.
 
-So the spin is applied straight into the pose or the geometry each frame and never stored as a number. The next step is a
-breakpoint on the pose writer `0x0210ef54` to read the angle it is given, or catching the matrix command in the geometry
-FIFO at `0x04000400`.
+So the spin is applied straight into the pose or the geometry each frame and never stored as a number.
+
+### The pose writer, broken: it carries no yaw
+
+`0x0210ef54` is **not a function entry**. It is the middle of a routine that starts at `0x0210eecc`, and the real builder
+is `0x01ffc26c`, which lives in the ARM9 instruction cache. The routine takes a destination in `r0`, a source vector in
+`r1` and a second vector in `r2`, and writes two 3-word basis vectors into the destination.
+
+A breakpoint on `0x0210ef54` fires **208 times in 8 frames** for the whole scene, and only twice a frame for the skater.
+Those two calls are:
+
+| Caller | Destination | Source vector |
+|---|---|---|
+| `0x0210b5b4` | `obj+0x78` | `obj+0x84` |
+| `0x020ff468` | `obj+0xb4` | `obj+0xc0` and `obj+0xcc` |
+
+The caller at `0x0210b580` stores the position first (`obj+0x9c`, `+0xa0`, `+0xa4`) and then builds the basis. The source
+vectors read `(0, 59, 4096)` on the flat and `(0, 2766, 3021)`, `(0, 734, 4030)`, `(0, 1033, 3963)` in the air: **the x
+part is always zero**. A basis built from a vector with no x part can only pitch and roll. It cannot yaw.
+
+So the skater's pose in the actor object has no heading in it at all, and the yaw seen on screen is applied further down,
+by the renderer or the camera. That is why every scan for an angle fails: the number is not in the actor.
+
+**What was tried after that, and failed:** a read breakpoint on `obj+0x78` (only two readers, both inside the same actor
+code, so no renderer reads it from main RAM); a sin/cos pair scan over the 4 MB (`249` pairs, none turning at the spin
+rate); the same scan over the high region `0x027c0000`-`0x027fffff` (`0` pairs, `0` constant-step words); and two
+screen-based methods (whole-frame rotation matching, and sprite rotation matching), which both read about `0` degrees a
+frame because a 3D model turning changes shape, not 2D orientation.
+
+**The one visual fact:** in the four screenshots `L0`-`L3`, taken 4 frames apart with LEFT held in the air, the board goes
+from pointing away to pointing sideways - roughly 90 degrees in 8 frames, about 11 degrees a frame. That is an eyeball
+estimate from the pictures, not a measurement, and it is not used anywhere in the engine.
+
+**The next step that should work:** catch the model matrix where it is handed to the 3D engine. The geometry FIFO port is
+`0x04000400`; a write breakpoint there can filter for the matrix-load command (low byte `0x10`-`0x16`) and read the
+matrix words from the registers. The skater's own matrix is the one whose translation matches `obj+0x9c`/`+0xa0`.
 
 ## Still open
 

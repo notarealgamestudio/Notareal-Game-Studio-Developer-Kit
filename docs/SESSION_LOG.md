@@ -1,3 +1,30 @@
+## 2026-12-12 - Freebuff - The pose writer carries no yaw, so the spin is still unmeasured
+
+Owner: break the pose writer `0x0210ef54` and read the angle it is given while the skater spins, to get a real
+degrees-per-frame number.
+Files: `docs/research/sk8land/README.md`, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, this log. No engine change.
+
+**The break worked, and the answer is that there is no angle there.** `0x0210ef54` is not a function entry; the routine
+starts at `0x0210eecc` and its real builder is `0x01ffc26c` in the instruction cache. It takes a destination, a source
+vector and a second vector, and writes two 3-word basis vectors. It fires 208 times in 8 frames for the whole scene and
+twice a frame for the skater: from `0x0210b5b4` into `obj+0x78` from `obj+0x84`, and from `0x020ff468` into `obj+0xb4`.
+The source vectors read `(0, 59, 4096)` on the flat and `(0, 2766, 3021)` in the air - **the x part is always zero**, so
+the basis can only pitch and roll. It cannot yaw. The caller stores the position at `obj+0x9c/+0xa0/+0xa4` just before.
+
+**So the skater's heading is not in the actor at all**; the yaw on screen is applied by the renderer or the camera. That
+explains the three earlier failures. Tried after this and also negative: a read breakpoint on `obj+0x78` (two readers,
+both inside the same actor code); a sin/cos pair scan of the 4 MB (249 pairs, none turning at the spin rate); the same
+over the high region (0 pairs, 0 constant-step words); whole-frame and sprite rotation matching on the screenshots (both
+about 0 degrees a frame, because a 3D model turning changes shape, not 2D orientation).
+
+**One visual fact, not used:** in `L0`-`L3`, 4 frames apart with LEFT held in the air, the board turns from pointing away
+to pointing sideways - about 90 degrees in 8 frames, roughly 11 degrees a frame. Eyeball estimate, not a measurement.
+
+**Next step:** catch the model matrix in the geometry FIFO (`0x04000400`), filter for the matrix-load command, and take
+the matrix whose translation matches `obj+0x9c`/`+0xa0`.
+
+NOT VERIFIED: the spin rate. Still no number.
+
 ## 2026-12-12 - Freebuff - Landing measured, spin still not, and both reference ROMs dissected to a playable state
 
 Owner: get all the measurements (cap, wedge kickers, landings, spin), then dissect the Transformers and wrestling ROMs to

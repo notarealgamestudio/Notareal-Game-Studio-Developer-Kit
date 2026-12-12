@@ -219,15 +219,43 @@ looks like a rocket next to a real ollie.
 
 Our engine now uses these three: `CF.cap = 0.152`, `CF.pop = 0.087` (so a full-speed ollie leaves at the measured
 0.101 once the engine's own `spd * 0.09` is added), `CF.grav = 0.0058`, and the ground turn is 1.76 degrees a frame
-instead of 3.2. A ramp lip launches at `pop + the rise of the surface at the lip`, capped at `pop + 0.07`, which is
-0.157 and about 2.1 m of air against the ollie's 0.9 m.
+instead of 3.2.
+
+### The quarter pipe, measured the same way
+
+The SPINE TRANSFER lesson in Proving Ground puts the skater in front of two real quarter pipes, and Tony's own text
+card for it reads "some ramps will send you straight up into the air ... and then come down right on the same ramp".
+Holding the run key into one and sampling `obj+0xa4` every frame gave this:
+
+| Frame of the flight | `obj+0xa4` | Change |
+|---|---|---|
+| 113 (last frame on the surface) | 217308 | +5548 (the ramp is still carrying him) |
+| 114 (first frame in the air) | 220033 | **+2725 = 0.042 units a frame** |
+| 115 | 222379 | +2346 |
+| 116 to 121 | 224346 ... 228496 | each step 379 smaller |
+| 121 (peak) | 228496 = **3.487 units** | - |
+| 122 | 228189 | -307, then -686, -1065 ... |
+
+Two facts fall out of that table.
+
+1. **The lip adds no pop.** The board leaves at `0.042` units a frame, which is just the speed the surface was already
+giving it on the frame before. A slower arrival on the same pipe left at `0.007`. A flat ollie leaves at `0.101` -
+more than twice the faster lip. So a quarter pipe in the DS game is not a spring: the wall does the work.
+2. **The height comes from the ramp, not the launch.** The peak was `3.62` units above the floor of a pipe about `3.4`
+units tall, yet the air above the lip itself was only `0.17`. Gravity in the air was the same `379/65536` a frame per
+frame as the ollie (an earlier flight over the deck decayed by `307`, probably while still on the curve).
+
+Our engine's ramp launch is now `vy = lastrise`, capped at the measured `0.042`, instead of a pop plus `2.6x` the rise
+capped at `0.3`. At our gravity that is about `0.17` units of air above a lip against the ollie's `0.9`, and the rest of
+a ramp's height is the ramp itself, exactly as in the reference. A level's own wedge kicker still uses its authored
+`XWedge.lv` value, which was not measured.
 
 ## 9. What this note does not know
 
 - No THPS numbers for the DS game (American Sk8land). It is a separate engine.
 - No published turn rate, spin rate, crouch-time-to-height curve, or pump gain for any version. The DS turn rate and
   ollie above are measured from a running game, not published; the spin rate is still unknown.
-- No measured ramp air from the DS game: the lip figures above are the ollie numbers carried up the surface's own rise,
-  not a measured kicker.
+- No measured **kicker** (a wedge with a lip at an angle) from the DS game: the quarter pipe was measured, and the wedge
+  kickers in our levels still use their authored launch values.
 - The THPS1 decomp authors mark the unit scale (1 unit ≈ 1 cm) and the ollie impulse as guesses.
 - Nothing official from Neversoft: no design document, no GDC talk with the camera or ramp maths.

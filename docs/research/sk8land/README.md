@@ -151,11 +151,35 @@ skater in it, so the riding state came from neither. **Holding UP on the d-pad w
 screenshots `t3` and `t4` show him a long way from where the earlier shots put him, under the bridge and past the brick
 wall. Hold UP and he accelerates to the top speed in about six frames and stays there.
 
+## The quarter pipe, measured
+
+The pause menu's VIEW LESSONS lists six lessons: CROUCH AND OLLIE, FLIP TRICKS, GRAB TRICKS, GRIND, MANUAL, SPINE
+TRANSFER. **SPINE TRANSFER** loads the skater in front of two real quarter pipes, and its text cards say "some ramps will
+send you straight up into the air ... and then come down right on the same ramp" and "these ramps are called quarter
+pipes". Each A press advances one card; there are at least two, so tap three or four times. The state after that is
+`/tmp/sk8land/spine.dst` (outside the repository).
+
+Holding the run key into a pipe and sampling `obj+0xa4` every frame:
+
+| Frame | `obj+0xa4` | Change |
+|---|---|---|
+| 113, last frame on the surface | 217308 | +5548 (the ramp still carries him) |
+| 114, first frame in the air | 220033 | **+2725 = 0.042 units a frame** |
+| 115 | 222379 | +2346 |
+| 116 to 121 | 224346 ... 228496 | every step 379 smaller |
+| 121, peak | 228496 = **3.487 units** | - |
+
+So: the lip gives back only the speed the surface was already giving (`0.042`, against a flat ollie's `0.101`), and the
+height of the air is the ramp's own height (peak `3.62` above the floor of a pipe about `3.4` tall, but only `0.17`
+above the lip). A slower arrival on the same pipe left at `0.007`. The air gravity is the same `379/65536` as the ollie.
+
+`ds/engine/skate3d/source/skate3d.c` now launches from a lip at `vy = lastrise`, capped at the measured `0.042`.
+
 ## Still open
 
 - The spin rate in the air, and whether the air turn uses the same rate as the ground.
-- A measured ramp launch: the lip figures in the engine are the ollie pop plus the surface's own rise, not a measured
-  kicker.
+- A measured **kicker** (a wedge with an angled lip): only the quarter pipe has been measured, and the wedge kickers in
+  our levels still use their authored `XWedge.lv`.
 - Nothing has been measured about brushing a wall, the pump on a transition, or the ollie stat's effect.
 
 ## The hunt as it stands (second pass, same day)

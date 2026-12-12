@@ -1,3 +1,30 @@
+## 2026-12-12 - Freebuff - The quarter pipe is measured: a lip gives back the ramp's rise, not a pop
+
+Owner: find a kicker or quarter pipe in Proving Ground, measure the real lip launch and air height, and set our ramp
+launch from that number.
+Files: `ds/engine/skate3d/source/skate3d.c`, `docs/THPS_REFERENCE.md`, `docs/research/sk8land/README.md`,
+`docs/plan/tasks.json`, `docs/TASKBOARD.md`, this log.
+
+**Found the ramps.** The tutorial room has none. The pause menu's VIEW LESSONS lists CROUCH AND OLLIE, FLIP TRICKS, GRAB
+TRICKS, GRIND, MANUAL and SPINE TRANSFER; **SPINE TRANSFER** loads two real quarter pipes, and its cards say "some ramps
+will send you straight up into the air ... and then come down right on the same ramp" and "these ramps are called quarter
+pipes". One A press per card; there are several.
+
+**Measured, frame by frame on `obj+0xa4`:** last frame on the surface 217308 (+5548, the ramp carrying him), first frame
+in the air 220033 (**+2725 = 0.042 units a frame**), then every step 379 smaller until the peak at 228496 (**3.487 units**).
+A slower arrival on the same pipe left at 0.007. So a quarter pipe on the DS adds **no pop at the lip** - 0.042 against a
+flat ollie's 0.101 - and the height of the air is the ramp's own height: peak 3.62 units above the floor of a pipe about
+3.4 units tall, but only 0.17 above the lip.
+
+**Engine change.** The lip now launches at `vy = lastrise`, capped at the measured `0.042`, instead of `pop + 2.6*rise`
+capped at 0.3. A level's own wedge kicker still uses its authored `XWedge.lv`, which is not a measured number.
+
+**Checks.** `make -j8` builds the ROM (566,652 bytes); it boots and frame 300 is the title card. Frame 120 is still the
+studio logo, unchanged from before.
+
+NOT VERIFIED: the new ramp feel on the handheld. The ROM was built and booted, not played. No kicker (angled lip) has
+been measured.
+
 ## 2026-12-12 - Freebuff - He rides, the numbers are measured, and the skater speed, gravity, ollie and turn are in
 
 Owner: get him riding, then diff real riding to find his own position. No new addresses until he moves.

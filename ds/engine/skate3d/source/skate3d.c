@@ -1971,17 +1971,19 @@ static int skate_game(void)
                             /* The lip gives height first. The old launch added only a little vy, so the run-up carried the board
                              * low across the park towards the middle: the owner saw a ramp "push him forward". A wedge now uses
                              * its own launch value (XWedge.lv), and every ramp lip rises at least 0.14 (about 0.9 m of air). */
-                            /* The numbers here are the measured ones: the pop is Proving Ground's ollie pop, and the launch
-                             * above it is the rate the surface itself was climbing at the lip (clamped to 0.07 further up),
-                             * which is what the board would keep if it simply left the surface. The old line added a made-up
-                             * 0.06 + 2.6x the rise + 0.55x the speed and capped it at 0.3, and 0.3 against this gravity threw
-                             * the board 7.7 m up, which is the ramp the owner called too strong. The largest launch is now
-                             * pop + 0.07 = 0.157, about 2.1 m, against a flat ollie of 0.9 m. */
+                            /* Measured off a real quarter pipe, not built up out of the ollie. In Proving Ground's SPINE
+                             * TRANSFER lesson the board leaves the lip with exactly the vertical speed the surface was
+                             * already giving it: on the frame it left, `obj+0xa4` rose 2725/65536 = 0.042 units a frame;
+                             * a slower arrival gave 0.007. There is no pop on top - a flat ollie leaves at 0.101, more
+                             * than twice the faster lip - and the height of a vert air comes from the ramp carrying the
+                             * board up: the peak was 3.62 units above the floor of a 3.4 unit pipe, while the air above
+                             * the lip itself was only 0.17. Our old line added a pop and 2.6x the rise on top and capped it
+                             * at 0.3, which against this gravity threw the board 7.7 m up - the ramp the owner called too
+                             * strong. Now the lip gives back only the surface's own rise. */
                             int wi = xw_at(sx, sz);
-                            air = 1; air_t = 0; vy = CF.pop + lastrise + spd * 0.09f + ((kh & K_OLLIE) ? CF.pop * 0.3f : 0);
-                            if (wi >= 0 && XW[wi].lv) { float lv = XW[wi].lv / 100.0f * (0.75f + 3.0f * spd); if (lv > vy) vy = lv; }
-                            if (vy < CF.pop) vy = CF.pop;               /* a lip never pops softer than a flat ollie */
-                            if (vy > CF.pop + 0.07f) vy = CF.pop + 0.07f;   /* the rise clamp below is 0.07, so this is the roof */
+                            air = 1; air_t = 0; vy = lastrise;
+                            if (wi >= 0 && XW[wi].lv) { float lv = XW[wi].lv / 100.0f * (0.75f + 3.0f * spd); if (lv > vy) vy = lv; }   /* a level's wedge is its own authored kicker, not a measured lip */
+                            if (vy > 0.042f) vy = 0.042f;               /* the measured lip speed: nothing may pop harder than the pipe did */
                             spd *= 0.88f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
                             sfx_noise(2600, 60); add_trick("AIR", 25);
                         }

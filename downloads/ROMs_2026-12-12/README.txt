@@ -35,12 +35,15 @@ both DS skaters. No other file changed.
   on a debug build of this tree, hands off up the south wall: KICKFLIP, then
   METHOD, then 50-50 on the coping in one air.
 
-  roms/NDS/ICW Indie Promotion.nds 1,949,060 65e18347
+  roms/NDS/ICW Indie Promotion.nds 1,949,060 cf8aaac8
   Jabroni Hawk: a vert air comes down 0.35 m inside the lip instead of 0.8 m,
   and a held X reaches 1 m for the coping, so the lip can be ground. THE
   WAREHOUSE had no coping lines at all; it has two now. A held Y flips, and
   METHOD got the same pose fix. Measured in headless DeSmuME on a -DSKATE_TEST
-  build: KICKFLIP, METHOD, then 50-50 on the coping at sy 2.93.
+  build: KICKFLIP, METHOD, then 50-50 on the coping at sy 2.93. The air spin
+  now uses the measured Proving Ground rate: 9 degrees a frame on the flat,
+  6 off a quarter pipe (ship 10 for both, so a vert air gave 780 degrees where
+  the reference gives about 470). Measured in the ROM: 6.0 and 9.0 a frame.
 
   Not played on the handheld. The two ROMs boot: frame 120 the NOTAREAL logo,
   frame 300 the Tony Soprano title card / an ICW match in the ring.
@@ -330,7 +333,7 @@ roms/NDS
   Cosmos Keeper.nds                          344,444  2d2b078b
   Friendship Bracelets.nds                   248,700  42e43279
   Hollow Chorus.nds                          330,108  1731d1f4
-  ICW Indie Promotion.nds                  1,949,060  65e18347
+  ICW Indie Promotion.nds                  1,949,060  cf8aaac8
   Moonlight Holler.nds                       378,236  421a1f21
   Somari Maker.nds                           522,620  70a93626
   Tony Soprano Pro Skater - Glorified Crew.nds 572,804 c706cfb5

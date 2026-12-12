@@ -1,5 +1,9 @@
 # Tony Hawk's American Sk8land (NDS) - Physics Extraction Handoff
 
+> SUPERSEDED for physics numbers: every measured number in this project is Proving Ground (`YT9E`), not
+> Sk8land (`AH9E`), and the addresses here do not transfer between the two binaries. Use `docs/THPS_REFERENCE.md`
+> section 8 for the values the engine reads. The "NOT FOUND YET" table below is stale.
+
 Kept verbatim from the owner's upload of 12 December 2026. See README.md in this folder for what it does and
 does not contain, and for the changes it led to. The ROM is not in this repository.
 

@@ -195,7 +195,7 @@ Tony Hawk game that was actually played** in the headless emulator. The game is 
 2007, code `YT9E`), the same Vicarious Visions engine as *American Sk8land*. The skater object was found through the pad
 library and its trick-input ring. See `docs/research/sk8land/README.md` for the whole trace.
 
-The skater object is at `0x0238618` and its state is plain 16.16 fixed point. A frame is about 1/60 s.
+The skater object is at `0x02338618` and its state is plain 16.16 fixed point. A frame is about 1/60 s.
 
 | Field | Meaning | Measured |
 |---|---|---|

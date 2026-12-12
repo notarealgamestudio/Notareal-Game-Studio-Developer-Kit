@@ -1053,9 +1053,13 @@ static void skate_run(const Look *who)
                 air_t++;
                 /* A vert air lasts about 78 frames. At 7 degrees a frame the whole air gave 399 of spin, so a 540
                  * (485) was never reachable; at 10 it is, and a pumped air reaches 720. */
+                /* Proving Ground's own trick text gives the rate: 180 degrees in 20 air frames on the flat (9.0)
+                 * and 180 in 30 off a quarter pipe (6.0). 10 here gave a 78-frame vert air 780 degrees, so the
+                 * scoreboard printed 720 where the reference prints 360. */
                 int sdir = (kh & KEY_R) ? 1 : (kh & KEY_L) ? -1 : 0;    /* the shoulders spin: the pad picks the trick now */
-                if (!vert) yaw -= sdir * 10;
-                spin += sdir * 10;
+                float srate = vert ? 6.0f : 9.0f;
+                yaw -= sdir * srate;
+                spin += sdir * srate;
                 vy -= vert ? 0.0064f : 0.011f; sy += vy;                 /* a vert air hangs longer, so there is time for a flip and a grab */
                 if (vert && !vturn_done && vy <= 0) {                     /* the apex: the wall is below the skater again */
                     vturn_done = 1; spd = spd < 0.07f ? 0.07f : spd;

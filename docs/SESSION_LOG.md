@@ -31,7 +31,16 @@ Measured in headless DeSmuME on debug builds, one vert air each:
 - ICW (`-DSKATE_TEST`): Y+LEFT -> KICKFLIP, A+RIGHT -> METHOD, X -> grind 5, `gtype` 0 at sy 2.93. Combo
   "KICKFLIP + METHOD + 50-50".
 
-Built and shipped: Tony 572,804 B md5 `c706cfb5`; ICW 1,949,060 B md5 `65e18347`. Both booted: frame 120 the
+The owner then sent `Physics_Data_Locate_and_Use_Handoff.md`. It is a Proving Ground physics handoff, not a trick
+input handoff: it names the measured numbers (`docs/THPS_REFERENCE.md` section 8), states that every number here is
+PG and not Sk8land, and that vert half-pipe geometry is still unmeasured. One value in it did not match Jabroni
+Hawk: PG's own trick text gives 9.0 deg a frame of air spin on the flat and 6.0 off a quarter pipe, while
+`house.c` used 10 for both, so a 78-frame vert air spun 780 degrees where the reference prints about 470. The rate
+is now `vert ? 6 : 9`. Measured with the state probe: 6.0 deg a frame in a vert air and 9.0 on a flat air. The
+handoff's two doc fixes are in: the `0x0238618` typo in `docs/THPS_REFERENCE.md` is `0x02338618`, and
+`docs/research/sk8land/Sk8land_Physics_Handoff.md` now says its numbers are superseded by the PG table.
+
+Built and shipped: Tony 572,804 B md5 `c706cfb5`; ICW 1,949,060 B md5 `cf8aaac8`. Both booted: frame 120 the
 NOTAREAL logo, frame 300 the Tony title card / an ICW match in the ring.
 
 NOT VERIFIED: the handheld; the METHOD pose at full size (the shots are a 20 px skater, and the deck blocks the

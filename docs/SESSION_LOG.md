@@ -1,3 +1,24 @@
+## 2026-12-12 - Freebuff - The ring at the start of a Tony run is gone
+
+Owner: "when you play Tony Soprano and you click start game it still has an annoying ringing sound that it plays that makes
+me not want to ever start".
+
+The ring was a 1320 Hz square tone at volume 50. `input_scan()` in `engine/skate3d/source/ui.c` played SFX_OK on every A or
+START press, so the press that starts a run beeped, and so did every jump. A level also played two blips (660 and 990 Hz) on
+the storyboard card before the song started.
+
+Found with a temporary `-DSND_LOG` build that copied every sound command into main RAM; a host script read the log and showed
+the 1320 Hz / volume 50 commands on each A press and nothing else yet running at the end of the run.
+
+Now: the automatic A/START beep is removed (`ui.c`), SFX_OK and SFX_UI are quiet low ticks (660 Hz vol 20, 520 Hz vol 14), and
+the two-note level-card blip is removed, so a run starts with the level's own song. Re-logged: no 1320 Hz / volume 50 command
+on any A press. Menu navigation blips stay.
+
+Tony DS rebuilt: 586,116 B, md5 `5556c598` (was `dec01367`). Copied to the artifact, `downloads/ROMs_2026-12-12/roms/NDS` and
+`downloads/Notareal_DS_2026-12-12.zip`. Not verified: heard by ear, and on the handheld. The music, the trick blips and the
+other three games were not changed.
+
+
 ## 2026-12-12 - Freebuff - The map letters read as letters, not coins
 
 Owner: "the gold squares you can't tell what the letters are it just looks like a gold coin in the game can you fix that".

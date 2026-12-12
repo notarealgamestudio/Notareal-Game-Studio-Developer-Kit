@@ -139,7 +139,8 @@ void input_scan(void)
     }
     pad_xy_down = pad_xy_now & ~pad_xy_prev; pad_xy_prev = pad_xy_now;
     sfx_tick();
-    if (keysDown() & (KEY_A | KEY_START)) sfx(SFX_OK);
+    /* No beep on A/START. It put a 1320 Hz tone on every menu press and every jump press, and the owner heard
+     * that as a ring at the start of a run. Menus play their own soft blips where they need a sound. */
     tap_now = 0;
     if (keysHeld() & KEY_TOUCH) {
         touchPosition t;

@@ -8,10 +8,11 @@
 - **ICW Indie Promotion.nds** 1,984,900 B `7694c9a1`: Jabroni Hawk is on the NOTAREAL POCKET handheld list (nine games).
   The main menu keeps its four buttons. Seen in DeSmuME: the menu at frame 120 and the nine-game list on a test build that
   starts with the handheld bought.
-- **Tony Soprano Pro Skater - Glorified Crew.nds** 586,116 B `dec01367`: the 107-trick build, and the overhead map letters
-  are gold badges with the letter itself on them, so S K A T E R S reads as letters instead of seven gold coins. The white
-  cross is you. Seen in DeSmuME on an `-DSK_QUICK` build: seven badges, each with a dark letter on gold. Frame 120 is the
-  NOTAREAL logo, then the intro storyboard and the title; A skips the intro.
+- **Tony Soprano Pro Skater - Glorified Crew.nds** 586,116 B `5556c598`: the 107-trick build. The overhead map letters are
+  gold badges with the letter itself on them, so S K A T E R S reads as letters instead of seven gold coins; the white
+  cross is you. The start is quiet now: the 1320 Hz tone that played on every A press is gone, and so is the two-note
+  blip on the level card, so a run starts with the level's own song. Frame 120 is the NOTAREAL logo, then the intro
+  storyboard and the title; A skips the intro. This is the newest ROM in the set.
 
 The ICW hit freeze and camera shake were already in `match.c` (`thud()`, `hit_stop`, `cam_jolt`, a sound per weight), so
 that work needed no new code. Not verified for any of the three: the RG DS Plus and the sound.

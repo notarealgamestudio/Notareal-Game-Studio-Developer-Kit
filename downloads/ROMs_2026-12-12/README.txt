@@ -25,7 +25,7 @@ Latest DS set: Somari Maker gets the ON/OFF switch, and all three DS games are r
 
   roms/NDS/Somari Maker.nds                          526,724 B  md5 ae72d3d2
   roms/NDS/ICW Indie Promotion.nds                 1,984,900 B  md5 7694c9a1
-  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 586,116 B  md5 dec01367
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 586,116 B  md5 5556c598
 
   Somari Maker: the GADGETS tab has ON/OFF SWITCH, BLOCK: SOLID ON and
   BLOCK: SOLID OFF. Bump the switch from below and the block types swap. The
@@ -34,7 +34,8 @@ Latest DS set: Somari Maker gets the ON/OFF switch, and all three DS games are r
   ICW: JABRONI HAWK is the last of the nine games on the NOTAREAL POCKET
   handheld. Tony Soprano: the 107-trick build; the letters on the overhead map
   are gold badges with the letter on them now, so they no longer look like coins.
-  Frame 120 is the logo, then the intro and the title.
+  Frame 120 is the logo, then the   intro and the title. No more beep when a run starts: the tone on every A press
+  and the two-note blip on the level card are gone.
 
   The same three files are in downloads/Notareal_DS_2026-12-12.zip. Nothing was
   played on the RG DS Plus.

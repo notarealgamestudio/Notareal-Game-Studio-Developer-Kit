@@ -2942,7 +2942,7 @@ static void cutscene(void)
     sfx_loop(0, 0, 0);
     scene = 0; cam_on = 0; hide_rider = 0;
     air = 0; grind = -1; grab = 0; manual = 0; board_reset(); vy = 0; spd = 0; mbal = 0; sy = 0;
-    sfx_blip(660, 40); sfx_blip(990, 40);
+    /* no two-note blip here: the level's own song is the sound of the start */
 }
 
 

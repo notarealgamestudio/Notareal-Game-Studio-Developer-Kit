@@ -452,8 +452,8 @@ void sfx(int kind)
     case SFX_BELL:  fx(soundPlayPSG(DutyCycle_12, 1760, 90, 64), 14); fx(soundPlayPSG(DutyCycle_25, 2640, 50, 64), 26); break;
     case SFX_COUNT: soundPlaySample(drum_clap_bin, SoundFormat_8Bit, drum_clap_bin_size, 14000, 110, 64, false, 0); break;
     case SFX_CROWD: fx(soundPlayNoise(3200, 60, 30), 50); fx(soundPlayNoise(4100, 50, 98), 70); break;
-    case SFX_UI:    fx(soundPlayPSG(DutyCycle_50, 880, 50, 64), 3); break;
-    case SFX_OK:    fx(soundPlayPSG(DutyCycle_50, 1320, 50, 64), 5); break;
+    case SFX_UI:    fx(soundPlayPSG(DutyCycle_50, 520, 14, 64), 3); break;   /* soft tick: 880 Hz at vol 50 rang out */
+    case SFX_OK:    fx(soundPlayPSG(DutyCycle_50, 660, 20, 64), 4); break;   /* soft: 1320 Hz at vol 50 rang out */
     case SFX_COIN:  fx(soundPlayPSG(DutyCycle_25, 1976, 60, 64), 4); fx(soundPlayPSG(DutyCycle_25, 2637, 60, 64), 14); break;
     case SFX_STEP:  fx(soundPlayNoise(900, 24, 64), 2); break;
     }

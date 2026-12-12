@@ -1,3 +1,37 @@
+## 2026-12-12 - Freebuff - 0x02126884 is a reset, not an interpreter; the object holds a pose matrix
+
+Owner: break `0x02126884` during an ollie and a fall, log the routine offset each frame, find gravity, ollie impulse and
+turn, then fix the ramps in `skate3d.c`.
+Files: `docs/research/sk8land/README.md`, `docs/plan/tasks.json`, this log. `ds/engine/skate3d/source/skate3d.c` untouched.
+
+**Correction first.** The note in the previous entry called `0x02126884` a bytecode interpreter. It is not. The live code
+reads `[r0+0x2f0]`, returns at once when that is 7, then loops `r2 = 0..0xf` clearing `r8 + r2*16 + 0x14c` and `+0x158`:
+a ring clear and state reset. A breakpoint on it fires **0 times in 3 idle frames and 0 times across a crouch and a jump**,
+so it is not a per-frame routine at all. There is no routine offset to log, and no script.
+
+**What the object holds.** A write breakpoint over 4 KB of `0x02338618` lists the per-frame writers. `obj+0x84..0x98` are a
+**1.3.12 fixed-point pose matrix** (4096 = 1.0): `(0, -4095, 59)` and `(0, 59, 4096)` idle, `(0, -3020, 2766)` and
+`(0, 2766, 3021)` in the air. `obj+0x104` is a countdown (26, 25, 24, 23), `obj+0x108` a timestamp (6566 idle, 7716 in the
+air), `obj+0x144` goes to `0x10000` (1.0 in 16.16) in the air. `obj+0x9c` and `+0xa0` read `-132.4` and `212.8` in 16.16
+and drift 0.119 units a frame with no key held - the tutorial camera orbits on its own, so these are probably the camera.
+Not proven.
+
+**No numbers, so no ramps change.** With LEFT held the pose yaw moves about 1.45 degrees a frame, but the camera turns in
+the same screenshots, and nothing yet tells the skater's matrix from the camera's. Gravity, ollie impulse and turn are
+still unmeasured, and `skate3d.c` is untouched because a guess is exactly what the handoff forbids.
+
+**Riding state: tried, not reached.** The pause menu was opened with START and mapped: CONTINUE, SAVE PROGRESS, VIEW
+LESSONS, RESTART LAST LESSON, PROGRESS, SOUND, SKATE LOUNGE, QUIT. SKATE LOUNGE opens a confirm box whose cursor starts on
+NO, so it needs UP then A; inside, VIEW LOUNGE is a still room with no skater in it (screenshot `v0`), so it cannot give
+body motion. Three crouch-and-release ollies were then done in the lesson with screenshots after each (`c0`..`c3`): he
+clearly leaves the ground in all three, but the HUD stays at `OLLIE 1/3` in every shot. So the counter is not counting
+those ollies and the lesson did not finish. No riding state yet, no speed, no turn, no gravity.
+
+Next, in order of cost: get a riding state (find what the `OLLIE 1/3` counter wants, or reach a story level), so a 4 MB
+diff finds the skater's transform without doubt; or break the pose writer `0x0210ef54` and trace its input angle.
+
+NOT VERIFIED: gravity, ollie impulse, turn rate, spin rate. Also not verified: that `obj+0x9c/+0xa0` is the camera.
+
 ## 2026-12-12 - Freebuff - The trick input ring's owner is found, but the skater's numbers are not in RAM
 
 Owner: break at `0x02052530`, read `r0`, follow to the skater, and pull speed, turn, ollie and spin while he jumps.

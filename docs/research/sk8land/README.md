@@ -77,10 +77,37 @@ The ring is a **member of a bigger object**, not a stand-alone struct. The calle
 `r4 = 0x02338618`, so the base is known exactly. The object is more than `0x146c` bytes (the code uses
 `add r0, r4, #0x1000` then `+0x67c` and `+0x44c`), and `obj+0x28 == 1`, `obj+0x48` is a byte the code tests.
 
-**That object is script driven.** The same function calls `0x02126884` with `r0 = r4` and an argument built as
-`[[obj+0x44]] + (signed halfword at [[obj+0x44]+4 + 0x2c/0x2e])`. That is a bytecode interpreter call: `obj+0x44` is the
-script pointer, the script base is `[ptr]`, and the signed halfword picks the routine to run. So the skater is an actor
-whose animation and motion live in a byte stream, not in a set of named floats.
+**Correction: `0x02126884` is not a bytecode interpreter.** The live code says otherwise. It pushes six registers, reads
+`[r0+0x2f0]` and returns at once when that equals 7, then loops `r2 = 0..0xf` doing `str r1, [r8 + r2*16 + 0x14c]` and
+`str r1, [r8 + r2*16 + 0x158]` with `r1 = 0`. That is a **ring clear plus state reset**, once per call, not a
+per-frame dispatcher. A breakpoint on it hits **0 times in 3 idle frames and 0 times across a crouch and a jump**, so it
+runs only on a state change such as a respawn or a level start. The caller at `0x0211283c` passes `r0 = obj` and
+`r1 = [[obj+0x44]] + signed halfword`, which is a routine table lookup, but the callee is a reset, not an interpreter.
+Nothing in the object is a scripted motion stream.
+
+## What the object really holds: a 1.3.12 fixed-point pose matrix
+
+A write breakpoint over 4 KB of the object (`register_write(obj, cb, 0x1000)`) shows which code writes which field each
+frame. Inside `obj+0x000..0x0ff` the steady writers are:
+
+| Field | Writer |
+|---|---|
+| `obj+0x084, +0x088, +0x08c` | `0x0210ef54, 0x0210ef60, 0x0210ef6c` |
+| `obj+0x090, +0x094, +0x098` | `0x0210ef74, 0x0210ef7c, 0x0210ef84` |
+| `obj+0x0c0..+0x0d4` | `0x02004ebc, 0x02004ecc, 0x02004ed4`, `0x020ff478` and friends |
+| `obj+0x110` | `0x0210b92c`, `0x021030e0` |
+| `obj+0x104` | `0x02108500` (a countdown: 26, 25, 24, 23 while idle) |
+| `obj+0x108` | `0x021084e4` (a running timestamp: 6566 while idle, 7716 in the air) |
+| `obj+0x144` | `0x02104968` (writes exactly `0x10000`, 1.0 in 16.16, while in the air) |
+
+The values at `+0x084..+0x098` are **1.3.12 fixed point** (4096 = 1.0): idle they read `(0, -4095, 59)` and
+`(0, 59, 4096)`, which is a basis vector rotated a tiny bit. In the air they read `(0, -3020, 2766)` and
+`(0, 2766, 3021)`. Those are pose angles, not height.
+
+The two words at `obj+0x09c` and `obj+0x0a0` advance every frame even with no key held, by about `7800` (0.119 units) a
+frame, and read `-8674908` and `13948626` (`-132.4` and `212.8` in 16.16). The camera in this tutorial orbits the skater
+on its own - the screenshots `m0`/`m1` show the view swing while he stands still - so these are almost certainly the
+camera, not the skater. **Not proven.**
 
 ## Negative result: the skater's motion is not a plain number in main RAM
 
@@ -98,6 +125,22 @@ frame by the interpreter and handed to the 3D geometry engine. Reading them need
 
 **Do not repeat:** scanning main RAM for the skater's position or speed as float, 8.8 or 16.16. It was tried across a
 real jump and there is nothing there.
+
+**Do not repeat either:** breaking `0x02126884` for the physics. It is a reset, not a per-frame routine (see above).
+
+## Still open: no number for gravity, ollie or turn
+
+The pose matrix gives the *shape* of the motion but not its cause. The turn seen while LEFT is held is about `1.45`
+degrees a frame, but the same `m0`/`m1` screenshots show the camera turning too, and nothing yet separates the skater's
+matrix from the camera's. So no turn rate is claimed.
+
+To get real numbers the next session needs one of these, in order of cost:
+
+1. a **riding state** (pass the ollie tutorial, or the pause menu's free skate), so the world position moves a long way
+   and a diff of the whole 4 MB finds the skater's own transform with no doubt;
+2. a breakpoint on the writer of the pose matrix (`0x0210ef54`) while the skater turns, and a check of whether its input
+   angle comes from the same object that holds the pad;
+3. a read breakpoint on the 3D engine's projection-matrix command in the geometry FIFO.
 
 ## The hunt as it stands (second pass, same day)
 

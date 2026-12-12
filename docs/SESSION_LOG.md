@@ -1,3 +1,33 @@
+## 2026-12-12 - Freebuff - research: how Tony Hawk's Pro Skater does the camera and the ramps
+
+Owner: "I want you to do research on how Tony Hawk Pro Skater works how the camera moves with the player and how
+the physics work in regards to the skate ramps".
+Files: `docs/THPS_REFERENCE.md` (new), `docs/plan/tasks.json` (WP-7.94), `docs/TASKBOARD.md`, this log. No game code
+and no ROM changed.
+
+Three web research passes, then a spot check of the two strongest sources by reading them here: the THPS1 N64
+recompilation notes (`mechanics.md`) and the THPS2 PS1 camera source (`CAMERA.cpp`).
+
+What the sources say, in short:
+
+- The console transition is 5-6 flat faces at about 31, 34, 54, 77 and 85 degrees with a `VERT` flag, not a curve.
+- Speed up and down a ramp is gravity projected on the face at 6500, against 13000 in the air, at a fixed 30 Hz.
+- The rule that keeps a vert air on its ramp: at 49 degrees or more the outward run-up speed becomes vertical speed,
+  so the board cannot be carried out over the coping.
+- A vert air forces a 180 turn, and that half turn is not scored.
+- The camera follows the travel line, never the board's facing, with a slow slerp that is slower when the skater is
+  slow or in the air, holds its heading while the skater turns on the spot, sits about 3.9 m back at board height,
+  pulls back with speed, and lifts and pulls back further in a big air.
+- Crouch is speed and jump in one button; letting go at the top of a ramp is the big-air input; UP/DOWN in the air
+  changes the landing; the DS game has R to level out and a double-tap quick 180.
+
+The note ends with a table of the 14 rules against what `skate3d.c` does now, and the four worth copying next (turn the
+lip speed straight up, drive the ramp with projected gravity instead of the `spd += 0.0012 + 0.0034 * slope` fudge, use
+an ollie at the lip for height, and give the camera the air branch).
+
+NOT VERIFIED: none of the DS numbers are public, so the console numbers are a design reference only. No THPS source
+publishes a turn rate, a spin rate or a pump gain.
+
 ## 2026-12-12 - Freebuff - Tony Soprano DS: a vert air comes back down the ramp, not at the middle
 
 Owner: "I would crouch down to jump onto the vert ramp and I would try to get some air to do a move and I would just get

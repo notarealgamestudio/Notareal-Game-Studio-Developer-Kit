@@ -2374,6 +2374,19 @@
       "done_when": "A vert air off the quarter pipe leaves the board at the height it is at, rises about 1.5-2.8 m over the coping, and turns the board round over several frames on the landing and on a slow roll-back, not in one frame.",
       "updated": "2026-12-12",
       "notes": "Owner: 'I would crouch down to jump onto the vert ramp and I would try to get some air to do a move and I would just get bounced back towards the middle of the map'. Measured with a py-desmume probe on the shipped build b34304df (campaign level 1, +z wall, AZ 16.2): the lip launch set sy = PK->qh, so the board popped 1.4 m up to the lip from partway up the transition; the launch vy cap was 0.26 with a 0.0042 apex float, so a 2.2 m ramp threw the board 7.08 m up for 120+ frames; land() added spd += ah*0.0014 (0.153 -> 0.261, 0.214 -> 0.320) and snapped yawvis 180 degrees in one frame; the ramp rollback at low speed (line: onramp && spd < 0.012) also snapped yawvis. Now the launch leaves sy alone, vy = 0.050 + 0.50*spd capped 0.19 (the ICW numbers), vert gravity is a flat 0.0064, and yawvis is left to swing round after a vert landing and after a ramp rollback. Measured after: peak sy 2.62 m (run-up) and 3.80 m (crouch-ollie and grab), air 65-98 frames, the swing takes 8 frames (90 degrees after frame 1, 180 by frame 8), the rollback swing takes 10 frames. Tony DS 565,628 B md5 789d4e61. Both 12 December zips rebuilt (7,328,146 B cba85fda). NOT TESTED on the handheld; the 180 degree turn itself is still there because this engine uses the heading as the travel direction."
+    },
+    {
+      "id": "WP-7.94",
+      "phase": 7,
+      "title": "Research: how THPS does the follow camera and the ramp physics",
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "suggest": "freebuff",
+      "depends": [],
+      "done_when": "A written note with sources states how the THPS camera follows the skater and how a THPS ramp and vert air are computed, and puts those rules next to what skate3d.c does now.",
+      "updated": "2026-12-12",
+      "notes": "Owner asked for the research because the ramps still have problems. docs/THPS_REFERENCE.md, from the THPS1 N64 recompilation notes (mechanics.md), the THPS2 PS1 camera source (CAMERA.cpp), the THPSource2 camera notes, the THPS1 Warehouse mesh study and the game manuals; the two strongest were read here as a spot check. Camera: follows the travel line not the board facing, slow slerp (~7.6% a frame at 30 Hz, ~3.7% when slow or in the air), holds its heading while turning on the spot, ~3.9 m back at board height, distance grows with speed, big-air branch lifts and pulls back with a ~17.6 degree down tilt. Ramps: 5-6 flat faces with a VERT flag; ground in-plane gravity 6500 against air 13000 at a fixed 30 Hz; at 49 degrees or more the outward run-up speed is turned straight up, so the board comes back down into the ramp; a vert air forces a 180 that is not scored. Gaps named in the note: our lip launch keeps a fraction of the run-up instead of turning it up, our ramp speed is a hand-tuned fudge instead of projected gravity, an ollie at the lip adds no height, and the camera has no distance or air branch. No code or ROM changed."
     }
   ]
 }

@@ -2370,6 +2370,11 @@ const Sk = {};
 /* ---------------------------------------------------------------- the move book. pts = base score, f = frames the move takes, axis = board rotation.
  * A skater can chain any complete flip into another before landing: X, X again. Z + X picks the advanced flip for that
  * direction; Z + C picks the advanced grab / grind. V fires a full-meter special. */
+/* The shape of the list is the reference's move table (Proving Ground): 107 tricks in 8 types - grab 29, flip 16,
+ * grind 15, manual 2, misc 24, lip 8, flatland 10, touch special 3. The names of the first entries are the ones the DS
+ * ROM prints; the rest are the same family of names. The points are this game's own scale: the ROM's table has no
+ * points column, it makes the score from the move plus the spin at touchdown. Every row is editable in the editor's
+ * Trick book, and a project can add or remove rows. */
 Sk.TRICKS = {
     flip: [
         { id: 'kickflip', name: 'Kickflip', pts: 150, f: 24, axis: 'long', turns: 1 },
@@ -2396,16 +2401,57 @@ Sk.TRICKS = {
         { id: 'method', name: 'Method', pts: 200, f: 22 }, { id: 'japan', name: 'Japan Air', pts: 180, f: 20 },
         { id: 'christ', name: 'Christ Air', pts: 260, f: 24 }, { id: 'benihana', name: 'Benihana', pts: 180, f: 20 },
         { id: 'crossbone', name: 'Crossbone', pts: 190, f: 20 }, { id: 'rocket', name: 'Rocket Air', pts: 210, f: 22 },
-        { id: 'coffin', name: 'Coffin', pts: 230, f: 22 }, { id: 'seatbelt', name: 'Seatbelt Air', pts: 240, f: 24 }
+        { id: 'coffin', name: 'Coffin', pts: 230, f: 22 }, { id: 'seatbelt', name: 'Seatbelt Air', pts: 240, f: 24 },
+        { id: 'airwalk', name: 'Airwalk', pts: 190, f: 20 }, { id: 'sacktap', name: 'Sacktap', pts: 170, f: 18 },
+        { id: 'cannonball', name: 'Cannonball', pts: 200, f: 22 }, { id: 'madonna', name: 'Madonna', pts: 240, f: 22 },
+        { id: 'judo', name: 'Judo', pts: 220, f: 20 }, { id: 'wraparound', name: 'Wrap Around', pts: 210, f: 20 },
+        { id: 'ollienorth', name: 'Ollie North', pts: 200, f: 20 }, { id: 'fingerflip', name: 'Fingerflip', pts: 230, f: 22 },
+        { id: 'salflip360', name: '360 Sal Flip', pts: 260, f: 24 }, { id: 'soul', name: 'Soul', pts: 210, f: 20 },
+        { id: 'roastbeef', name: 'Roast Beef', pts: 220, f: 20 }, { id: 'stinkbug', name: 'Stinkbug', pts: 230, f: 22 },
+        { id: 'tailwhipgrab', name: 'Tailwhip Grab', pts: 250, f: 24 }, { id: 'nosebone', name: 'Nosebone', pts: 200, f: 20 },
+        { id: 'crail', name: 'Crail', pts: 195, f: 20 }
     ],
     grind: [
         { id: '5050', name: '50-50', pts: 90 }, { id: '50', name: '5-0', pts: 110 }, { id: 'nose', name: 'Nosegrind', pts: 130 },
         { id: 'board', name: 'Boardslide', pts: 140 }, { id: 'lip', name: 'Lipslide', pts: 150 }, { id: 'smith', name: 'Smith', pts: 170 },
         { id: 'feeble', name: 'Feeble', pts: 170 }, { id: 'tail', name: 'Tailslide', pts: 160 }, { id: 'crook', name: 'Crooked', pts: 190 },
         { id: 'hurricane', name: 'Hurricane', pts: 210 }, { id: 'salad', name: 'Salad Grind', pts: 190 }, { id: 'suski', name: 'Suski', pts: 200 },
-        { id: 'noseblunt', name: 'Noseblunt Slide', pts: 230 }, { id: 'blunt', name: 'Blunt Slide', pts: 220 }
+        { id: 'noseblunt', name: 'Noseblunt Slide', pts: 230 }, { id: 'blunt', name: 'Blunt Slide', pts: 220 },
+        { id: 'overcrook', name: 'Overcrook', pts: 185 }
     ],
-    manual: [{ id: 'manual', name: 'Manual', pts: 40 }, { id: 'nosemanual', name: 'Nose Manual', pts: 45 }, { id: 'onefoot', name: 'One-Foot Manual', pts: 70 }],
+    manual: [{ id: 'manual', name: 'Manual', pts: 40 }, { id: 'nosemanual', name: 'Nose Manual', pts: 45 }],
+    misc: [
+        { id: 'boneless', name: 'Boneless', pts: 220 }, { id: 'nocomply', name: 'No Comply', pts: 180 },
+        { id: 'aciddrop', name: 'Acid Drop', pts: 150 }, { id: 'spinetransfer', name: 'Spine Transfer', pts: 200 },
+        { id: 'natasspin', name: 'Natas Spin', pts: 260 }, { id: 'revert', name: 'Revert', pts: 120 },
+        { id: 'nosepivot', name: 'Nose Pivot', pts: 110 }, { id: 'pivot', name: 'Pivot', pts: 100 },
+        { id: 'wallplant', name: 'Wallplant', pts: 150 }, { id: 'wallride', name: 'Wallride', pts: 250 },
+        { id: 'backflip', name: 'Backflip', pts: 300 }, { id: 'frontflip', name: 'Front Flip', pts: 300 },
+        { id: 'doublebackflip', name: 'Double Backflip', pts: 420 }, { id: 'doublefrontflip', name: 'Double Front Flip', pts: 420 },
+        { id: 'roll', name: 'Roll', pts: 130 }, { id: 'doubleroll', name: 'Double Roll', pts: 220 },
+        { id: 'aggrokick', name: 'Aggro Kick', pts: 90 }, { id: 'footplant', name: 'Footplant', pts: 160 },
+        { id: 'bankdrop', name: 'Bank Drop', pts: 120 }, { id: 'freakout', name: 'Freak Out', pts: 60 },
+        { id: 'hold', name: 'Hold', pts: 40 }, { id: 'endless', name: 'Endless', pts: 140 },
+        { id: 'pedprops', name: 'Ped Props', pts: 80 }, { id: 'pedknockdown', name: 'Ped Knockdown', pts: 100 }
+    ],
+    lip: [
+        { id: 'nosestall', name: 'Nosestall', pts: 220 }, { id: 'gymnastplant', name: 'Gymnast Plant', pts: 260 },
+        { id: 'eggplant', name: 'Eggplant', pts: 240 }, { id: 'axlestall', name: 'Axle Stall', pts: 200 },
+        { id: 'muteinvert', name: 'Mute Invert', pts: 300 }, { id: 'handplant', name: 'Handplant', pts: 280 },
+        { id: 'rocknroll', name: '180 BS Rock N Roll', pts: 250 }, { id: 'disaster', name: 'Disaster', pts: 320 }
+    ],
+    flatland: [
+        { id: 'halfcabimpossible', name: 'Half Cab Impossible', pts: 300 }, { id: 'pogo', name: 'Pogo', pts: 150 },
+        { id: 'handstand', name: 'Handstand', pts: 200 }, { id: 'casper', name: 'Casper', pts: 220 },
+        { id: 'truckstand', name: 'Truckstand', pts: 180 }, { id: 'switchfootpogo', name: 'Switchfoot Pogo', pts: 200 },
+        { id: 'anticasper', name: 'Anticasper', pts: 260 }, { id: 'torail', name: 'To Rail', pts: 210 },
+        { id: 'fingerflip180', name: 'Finger Flip 180', pts: 240 }, { id: 'handflip', name: 'Handflip', pts: 280 }
+    ],
+    touch: [
+        { id: 'bottomtouch', name: 'Bottom Touch Special', pts: 250 },
+        { id: 'middletouch', name: 'Middle Touch Special', pts: 300 },
+        { id: 'toptouch', name: 'Top Touch Special', pts: 350 }
+    ],
     spin: [{ deg: 180, name: '180', pts: 60 }, { deg: 360, name: '360', pts: 140 }, { deg: 540, name: '540', pts: 260 }, { deg: 720, name: '720', pts: 440 }, { deg: 900, name: '900', pts: 700 }, { deg: 1080, name: '1080', pts: 1050 }, { deg: 1260, name: '1260', pts: 1500 }],
     specialMoves: [
         { id: 'mctwist', name: 'McTwist', pts: 600, f: 42, axis: 'both', turns: 1 },
@@ -2559,7 +2605,7 @@ function coachOf(over) {
 function mergeTricks(base, over) {
     const out = deep(base || Sk.TRICKS);
     if (!over) return out;
-    for (const k of ['flip', 'grab', 'grind', 'manual', 'spin', 'specialMoves']) if (Array.isArray(over[k]) && over[k].length) out[k] = over[k].map(t => Object.assign({}, t));
+    for (const k of ['flip', 'grab', 'grind', 'manual', 'spin', 'specialMoves', 'misc', 'lip', 'flatland', 'touch']) if (Array.isArray(over[k]) && over[k].length) out[k] = over[k].map(t => Object.assign({}, t));
     if (over.special) out.special = Object.assign({}, out.special, over.special);
     return out;
 }

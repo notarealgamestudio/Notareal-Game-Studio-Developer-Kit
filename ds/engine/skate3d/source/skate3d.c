@@ -163,6 +163,11 @@ volatile int g_polys, g_verts; volatile u32 g_mark[24];   /* display-list size a
 #define K_GRIND KEY_X
 static int land_win, sp_drain, man_tap, man_tap_t;   /* man_tap: last of UP/DOWN tapped on the ground (1 up, -1 down), for the UP-DOWN manual */ static unsigned rep_h[24]; static int rep_n[24], rep_c;   /* THPS: plain-landing window, idle special drain, repeated tricks in a combo */
 static int air, vert, crouch, grab, grind = -1, gtype, gdir, bail_t, special_on, manual, over_dump, msg_t;
+/* The four landing clips, as the DS reference has them: LAND, HIGH_LANDING, LANDMANUAL, CROUCHEDLAND. The clip is
+ * picked by what happened (see land()), plays for land_dur frames and fades out; was_manual remembers that the air
+ * began with a manual, so that landing plays the manual clip. */
+static int land_t, land_kind, land_dur, was_manual;
+enum { LAND_PLAIN, LAND_HIGH, LAND_MANUAL, LAND_CROUCH };
 static float gbal, gvel, lbal, lvel, gpos, mbal, mvel, grind_mult;   /* three balance meters: rail (g), lip (l) and manual (m) */
 static int ln_air;      /* inside a line: the skater left a grind, manual or revert, so the next ollie must not bank the combo */
 // board animation: target / current rotation about x (impossible), y (shove-it), z (flip)
@@ -412,7 +417,7 @@ static void bail(void)
     wr_t = 0; if (!FEEL.shake_decay) feel_init(&FEEL); feel_hit(&FEEL, 0, 0.5f);
     sfx_stop_loop(); sfx_noise(700, 127); sfx_blip(110, 100); bail_t = 75; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; grab = 0; manual = 0; air = 0; vert = 0; flip_kind = 0;
     bx_w = sx; by_w = sy + 0.1f; bz_w = sz; bvx = sinf(yaw / DEG) * spd * 1.3f; bvz = cosf(yaw / DEG) * spd * 1.3f; bvy = 0.12f; bspin = 14;
-    vy = 0; special = 0; rep_c = 0; bank_t = rev_t = 0; land_win = 0; ln_air = 0; say("BAIL!");   /* THPS: a bail loses the combo and empties the special meter */ sk_m.init = 0; gap_in = -1;
+    vy = 0; special = 0; rep_c = 0; bank_t = rev_t = 0; land_win = 0; ln_air = 0; land_t = 0; was_manual = 0; say("BAIL!");   /* THPS: a bail loses the combo and empties the special meter */ sk_m.init = 0; gap_in = -1;
 }
 /* ---- the four show locations: 0 North Caldwell, 1 Satriale's, 2 Bada Bing, 3 Waste Management.
  * These used to be one low building against each side wall, which only entered frame when the follow camera swung
@@ -1181,6 +1186,14 @@ static const MovePage MOVE_PAGES[] = {
         { "B ON THE WALL", "WALLIE" },
         { "B INTO A WALL", "WALL PLANT" },
     }, 13 },
+    { "LANDINGS & BAILS", "FOUR LANDING CLIPS AND ONE BAIL, AS IN THE DS GAME", {
+        { "SMALL AIR", "LAND: A SHORT DIP" },
+        { "BIG AIR", "HIGH LANDING: DEEPEST, LONGEST" },
+        { "B HELD IN AIR", "CROUCHED LANDING: STAYS LOW" },
+        { "OUT OF A MANUAL", "LANDMANUAL: NOSE STAYS UP" },
+        { "CROOKED OR EARLY", "BAIL: TUMBLE, LIE, GET UP" },
+        { "AFTER A BAIL", "THE BODY LIES ON THE SURFACE" },
+    }, 6 },
     { "SPECIALS (GOLD BAR FULL)", "PRESS THE DIRECTIONS, THEN THE KEY", {
         { "RIGHT, DOWN + A", "THE 900" },
         { "UP, DOWN + Y", "DOUBLE KICKFLIP INDY" },
@@ -1534,6 +1547,17 @@ static void skate_draw(void)
         ph = 0.80f * h; torso = 10 - mbal * 6; sh0 = 25; sh1 = 25; ro0 = 60 + mbal * 20; ro1 = 60 - mbal * 20; bank = mbal * 6; cls = MC_DODGE;
         bpitch = manual > 0 ? -14.0f : 14.0f; hipB = manual > 0 ? 30 : 12; hipF = manual > 0 ? 12 : 30;
     }
+    if (land_t > 0 && !air && grind < 0 && !manual && !bail_t) {   /* the four landing clips: the dip fades out over land_dur frames */
+        float lt = land_t / (float)land_dur;                      /* 1 at touchdown, 0 when the landing is done */
+        static const float LOW[4] = { 0.74f, 0.50f, 0.78f, 0.60f };   /* body height: LAND, HIGH, LANDMANUAL, CROUCHED */
+        static const float ABS[4] = { 34.0f, 70.0f, 22.0f, 54.0f };   /* how deep the legs take the drop */
+        ph = (0.86f - (0.86f - LOW[land_kind]) * lt) * h;
+        hipB = 22 + ABS[land_kind] * lt; hipF = 32 + ABS[land_kind] * 0.9f * lt;
+        torso = 12 + (land_kind == LAND_HIGH ? 32 : 20) * lt; head = -4 - 8 * lt;
+        sh0 = 20 + 55 * lt; sh1 = 25 + 45 * lt; ro0 = 48 + 18 * lt; ro1 = 44 + 18 * lt; el0 = 20 + 12 * lt; el1 = 20 + 12 * lt;
+        if (land_kind == LAND_MANUAL) { bpitch = -16.0f * lt; hipB = 10; hipF = 12 + 24 * lt; }   /* landed out of a manual: nose still up */
+        cls = MC_GRAPPLE;
+    }
     // smooth scalar style; tail/nose pitch lifts the board off the deck pivot so one truck stays on the surface
     float k = 0.32f; s_ph += (ph - s_ph) * k; s_hipB += (hipB - s_hipB) * k; s_hipF += (hipF - s_hipF) * k; s_spread += (spr - s_spread) * k;
     float tpiv = fabsf(sinf((bpitch + board_pitch_extra) / DEG)) * 0.26f;
@@ -1546,12 +1570,15 @@ static void skate_draw(void)
     Pose p;
     if (bail_t) {                                       // tumbling off the board
         float bt_ = 75 - bail_t;
-        t.body = bt_ < 28 ? -90.0f * (bt_ / 28.0f) : -90; t.py = -MAT_Y - 0.9f + 0.1f; t.sh[0] = t.sh[1] = 120; t.kn[0] = 30; t.kn[1] = 10; t.hip[0] = t.hip[1] = 10; t.torso = 0;
-        if (bt_ < 28) t.py = -MAT_Y + (0.9f - 0.9f * bt_ / 28.0f) * 0.0f - 0.9f * bt_ / 28.0f * 0.55f + 0.1f;
+        t.body = bt_ < 28 ? -90.0f * (bt_ / 28.0f) : -90; t.sh[0] = t.sh[1] = 120; t.kn[0] = 30; t.kn[1] = 10; t.hip[0] = t.hip[1] = 10; t.torso = 0;
         static int lastbail;
         if (!lastbail) { motion_hit(&sk_m, 1.0f); motion_fall(&sk_m, 0.5f, 2.0f); }
         lastbail = bail_t == 75 ? 0 : 1; if (bail_t == 1) lastbail = 0;
         motion_step(&sk_m, &t, MC_FALL, &p);
+        /* The fallen body is put on the surface under it, measured from the pose, instead of a fixed drop of 0.9: the
+         * lowest part of the body touches the ground on every frame, on the flat and on a ramp alike. This is the rule
+         * the reference uses (its height word reads exactly the surface before and after an ollie, never below it). */
+        p.py = pose_ground(skater, &p, 0.0f);
     } else {
         motion_step(&sk_m, &t, cls, &p);
         solve_legs(&p, h, s_ph, s_hipB, s_hipF, s_spread, soleY);
@@ -1705,6 +1732,13 @@ static void land(void)
     float err = fabsf(bc[0] - bt[0]) + fabsf(bc[1] - bt[1]) + fabsf(bc[2] - bt[2]);
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
     if (err > 70 + SV.st[2] * 6 || sp > 72 + SV.st[2] * 3) { bail(); return; }   /* Tony Hawk forgiveness: a flip nearly round or a landing a little crooked still rolls away */
+    /* Four landing clips, as Proving Ground has them (LAND, HIGH_LANDING, LANDMANUAL, CROUCHEDLAND). The clip comes
+     * from what happened, not from one pose for every landing: a big drop absorbs deeper and stays down longer, a
+     * landing out of a manual keeps the nose up, a landing with B held stays crouched. 40 air frames is about the
+     * height where the reference switches to its high landing. */
+    land_kind = ah > 40 ? LAND_HIGH : was_manual ? LAND_MANUAL : (keysHeld() & K_OLLIE) ? LAND_CROUCH : LAND_PLAIN;
+    land_dur = land_kind == LAND_HIGH ? 22 : land_kind == LAND_CROUCH ? 18 : land_kind == LAND_MANUAL ? 12 : 10;
+    land_t = land_dur; was_manual = 0;
     /* landing grade (THPS): a board that comes round square and a straight landing earn the bonus */
     if (ah > 12 && combo_n) { float q = err / (70.0f + SV.st[2] * 6) + sp / (72.0f + SV.st[2] * 3);
         if (q < 0.35f) add_trick("PERFECT LANDING", 120); else if (q > 0.8f) add_trick("SLOPPY LANDING", 15); }
@@ -1813,7 +1847,7 @@ static int skate_game(void)
         if (combo_n == 0 && special > 0 && special < 100 && ++sp_drain >= 20) { sp_drain = 0; special--; }   /* an idle special meter drains slowly */
         if (msg_t) msg_t--;
         if (menu_arm) menu_arm--;
-        if (rev_t) rev_t--;
+        if (rev_t) rev_t--; if (land_t) land_t--;
         if (bank_t && !air && grind < 0 && !manual && !bail_t && --bank_t == 0) bank();      /* the combo stays alive for a moment after a landing: revert, manual or another trick keeps adding to it */
         if (kd & KEY_TOUCH) {                                   /* touch buttons on the bottom screen */
             touchPosition tp; touch_get(&tp);
@@ -1936,7 +1970,7 @@ static int skate_game(void)
                      * over the next frames - the one-frame 180 is the last way the ramp read as a bounce at the middle. */
                     if (onramp && spd < 0.012f && !manual) { yaw = sz > 0 ? 180 : 0; spd = 0.05f; }
                     if ((kd & KEY_R) && rev_t > 0 && !manual) { rev_t = 0; land_win = 0; add_trick("REVERT", 150); spd = spd < 0.1f ? 0.1f : spd + 0.02f; if (spd > CF.cap + SV.st[0] * 0.005f) spd = CF.cap + SV.st[0] * 0.005f; yawvis += 360; bank_t = 18; ln_air = 1; sfx_noise(1800, 50); }
-                    if (ku & K_OLLIE && manual) { manual = 0; bank_t = 45; air = 1; air_t = 0; vy = CF.pop + SV.st[1] * 0.004f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset(); ln_air = 1; add_trick("MANUAL OLLIE", 80); }
+                    if (ku & K_OLLIE && manual) { manual = 0; bank_t = 45; air = 1; air_t = 0; vy = CF.pop + SV.st[1] * 0.004f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset(); ln_air = 1; was_manual = 1; add_trick("MANUAL OLLIE", 80); }
                     if (ku & K_OLLIE && !manual && !air) { if (bank_t && combo_n && land_win && !ln_air) bank();   /* landed plain: an ollie starts a new combo. Out of a grind, manual or revert the line carries on (THPS) */
                         sfx_noise(2600, 60); air = 1; air_t = 0; vy = CF.pop + SV.st[1] * 0.004f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
                         if (kh & KEY_L) { vy *= 0.93f; add_trick("NOLLIE", 30); }                 /* L: switch / nollie */

@@ -21,7 +21,21 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Newest (12 December, latest): Tony Soprano DS was rebuilt with the measured
+Newest (12 December, latest): Tony Soprano DS rebuilt with four landings and
+a fallen body that lies on the surface. No other file changed.
+
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 571,772 deb7b75f
+  A landing now picks one of four clips, as the DS Tony Hawk game does: LAND
+  for a small air, HIGH LANDING for a big one (deeper, and it stays down
+  longer), CROUCHED LANDING while B is held, and LANDMANUAL out of a manual,
+  which keeps the nose up. The move list has a new page, LANDINGS & BAILS,
+  that names all four. A body that falls now lies ON the surface it fell on:
+  the lowest point of the pose is measured from the skeleton on every frame,
+  so the body no longer floats above the ground or sinks into it, on the flat
+  or on a ramp. The wrestling engine got the same rule for a knocked-down
+  wrestler. This build was booted to its title card in DeSmuME. Not played.
+
+Before that (12 December): Tony Soprano DS was rebuilt with the measured
 air spin. No other file changed.
 
   roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 566,652 46f0d4dc

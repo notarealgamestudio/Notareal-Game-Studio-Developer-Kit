@@ -136,15 +136,39 @@ This is the part the owner feels, so it is written as rules rather than as numbe
 
 ### What our engine does now, exactly
 
-| Place | Now | Against the rules |
+| Place | Before 12 December | Now |
 |---|---|---|
-| `skate3d.c` `land()` | sets `air = 0` and leaves `sy` where the ground clamp put it (`sy = gy` before the call) | **rule 1 is already right for the board** |
-| `skate3d.c` bail draw, `bail_t` | `t.py = -MAT_Y - 0.9f + 0.1f`, body turned to -90 over 28 frames | the body's height comes from a constant, so it sinks or floats on anything but the flat (rule 5, 6) |
-| `skate3d.c` `soleY = base_board + lift + 0.025f` | feet are solved to a sole height above the board | right idea for the standing pose; the bail branch skips `solve_legs` |
-| `ds/engine/wrestling/source/match.c` | `P_FALL.py = -0.90`, `P_LYING.py = -0.92`, `P_SIT.py = -0.90`, `P_KNEEL.py = -0.46`, `P_COVER.py = -0.70` | five fixed drops; a body on the mat, on the apron or on an object needs one number from the surface |
+| `skate3d.c` `land()` | set `air = 0` and left `sy` at the ground clamp | unchanged for the board (rule 1 was already right), and it now picks **one of four landing clips** (see section 6a) |
+| `skate3d.c` bail draw, `bail_t` | `t.py = -MAT_Y - 0.9f + 0.1f`: a constant | **fixed**: `p.py = pose_ground(skater, &p, 0)` - the lowest point of the pose sits on the surface under the skater, every frame of the tumble, flat or ramp |
+| `ds/engine/wrestling/source/match.c` | `P_FALL.py = -0.90`, `P_LYING.py = -0.92`, `P_SIT.py = -0.90`, `P_KNEEL.py = -0.46`, `P_COVER.py = -0.70` | **fixed for a body on the mat** (`S_DOWN`, `S_GETUP`, `S_PINNED`): `p.py = pose_ground(look, &p, MAT_Y + base)`. `P_SIT`, `P_KNEEL` and `P_COVER` keep their authored drops on purpose - those poses are used on top of another body, not on the mat |
 
-That table is the whole reason a body reads as sunk: the pose is authored against one floor height, and every other
-surface in the game is a different height.
+**The measurement that replaced the constants.** `pose_low()` in each engine's `wrestler.c` walks the same joint offsets
+and rotations `draw_wrestler()` sends to the GPU and returns the lowest point of the posed body as one capsule per bone
+(pelvis, thighs, shins and boots, torso, upper arms, forearms and hands, head). `pose_ground()` turns it into the pelvic
+offset that puts that point on a given surface. Checked against the two poses that were sunk:
+
+| Pose | Lowest point of the pose | `py` it needed | `py` it had | How far the body was out |
+|---|---|---|---|---|
+| Standing (`P_STAND`) | **-1.022** | 0.002 | 0.00 | 0.002 above the mat - right, and this is the check that the measurement agrees with the old look |
+| `P_LYING` (on the back) | **-0.170** | **-0.850** | -0.920 | **0.070 under the mat** |
+| `P_FALL` | **-0.170** | **-0.850** | -0.900 | **0.050 under the mat** |
+| `skate3d` bail pose | -0.170 | -2.050 from the draw origin | -2.000 | 0.050 **above** the ground (it floated, it did not sink) |
+
+So the wrestler was 5-7 cm into the canvas, and the skater's bail body hovered 5 cm over it. Both are 0 now, and on a ramp
+the same call uses the ramp's height instead of the flat's.
+
+### 6a. Four landing clips, now in the skater engine
+
+`land()` picks one from what happened, and the draw plays it for 10-22 frames while the dip fades out:
+
+| Clip | Chosen when | What it looks like |
+|---|---|---|
+| `LAND` | a small air | a short dip, 10 frames |
+| `HIGH_LANDING` | more than **40 air frames** | the deepest absorb (body at 0.50 of full height), 22 frames |
+| `LANDMANUAL` | the air began with a manual ollie | nose stays up (`bpitch -16`), 12 frames |
+| `CROUCHEDLAND` | B held at touchdown | stays low (0.60), 18 frames |
+
+The move list has a new page, **LANDINGS & BAILS**, that names all four and the bail.
 
 ## 7. Gravity and movement: both worlds, all the numbers
 
@@ -166,14 +190,20 @@ wrestling logic rate **60** with a picture every second frame, which is the budg
 
 ## 8. What to do with all of this, in order
 
-1. **Author the landing as four clips, not one** (`LAND`, `HIGH_LANDING`, `CROUCHEDLAND`, `LANDMANUAL`), chosen by air
-   height and by whether a manual is running. This is the cheapest big improvement to how a landing looks.
-2. **Move every lying pose onto the surface.** Give each lying pose one measured contact height, then place it with
-   `surface + contact`, not with `py = -0.90`. Then the same pose works on the flat, a ramp and a table.
+1. **DONE - the landing is four clips, not one** (`LAND`, `HIGH_LANDING`, `CROUCHEDLAND`, `LANDMANUAL`), chosen by air
+   height and by whether the air began with a manual. See section 6a.
+2. **DONE for the bodies that lie on the mat.** The contact height is measured from the skeleton every frame and the
+   pose is placed with `pose_ground()`, so the same pose works on the flat, a ramp and a table. `P_SIT`, `P_KNEEL` and
+   `P_COVER` are still authored by hand because they are used on top of another body.
 3. **Make the bail a chain**: tumble, fall, stay down, get up, with the getup length scaled by the air height. The
    reference uses 2.2 s for a wrestler still down; a skater's bail should be shorter, around 1.2 s.
-4. **Fill the skater's move list to the reference shape**: 107 tricks in the same eight types, and give every trick a
-   type, a base score and a spin multiplier.
+4. **DONE in the move book, open in the game.** `Sk.TRICKS` in `ds/kit/nrarcade.js` now holds **107 tricks in the same
+   eight types** (grab 29, flip 16, grind 15, manual 2, misc 24, lip 8, flatland 10, touch special 3), each with a name
+   and a base score, and the editor's Trick book shows and edits every one of them. The points are this game's own
+   scale, because the ROM's table has no points column. **Not done:** the engine only triggers flip, grab, grind, manual,
+   spin and the V specials, so the misc, lip, flatland and touch rows are a filled list the game does not play yet;
+   giving them inputs is the next step. The DS ROM's own MOVE LIST screen is a separate, static pad guide; it gained the
+   LANDINGS & BAILS page.
 5. **Draw a shadow at the contact height** under a body on the ground, a ramp or an object. One flat quad, and it is
    what tells the eye the body is touching something.
 6. **Make the new numbers editable in the editor.** The no-code rule says a value the engine uses must have an on-screen

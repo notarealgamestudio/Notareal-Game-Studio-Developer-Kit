@@ -1074,6 +1074,11 @@ static void draw_people(void)
         int cls = CLS[q->state]; if (cls == MC_IDLE && q->run && q->speed > 0.005f) cls = MC_RUN;
         motion_phys(&q->mo, q->x, q->z, q->yaw, q->look->build * q->look->height * q->look->height, q->health < 30 ? (30 - q->health) / 30.0f : 0);
         Pose p; motion_step(&q->mo, &q->pose, cls, &p); p.py += q->base;
+        /* A body that is down takes its height from its own pose, not from a fixed drop: the lowest part of the pose
+         * touches the surface every frame, so it cannot sink into the mat or float above it, and the same pose works on
+         * the mat, the apron or the floor. The cover pose is left alone: that body lies across another one. */
+        if (q->state == S_DOWN || q->state == S_GETUP || q->state == S_PINNED)
+            p.py = pose_ground(q->look, &p, MAT_Y + q->base);
         draw_wrestler(w[i].look, w[i].x, w[i].z, w[i].yaw, &p, 2 + i);
     }
     draw_wrestler(cast_look(C_REF), ref.x, ref.z, ref.yaw, &ref.pose, 4);

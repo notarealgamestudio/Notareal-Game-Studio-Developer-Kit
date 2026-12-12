@@ -1,3 +1,42 @@
+## 2026-12-12 - Freebuff - Bodies lie on the surface, four landings, and 107 moves in the book
+
+Owner: "fix sinking bodies add four landings fill move list and then brainstorm follow-ups", after the data pass that
+named the six fixes. Three of them are in the engines now, and the ROM is shipped.
+
+**1. Sinking bodies - fixed by measuring the pose, not by a constant.** `pose_low()` and `pose_ground()` are new in
+`ds/engine/skate3d/source/wrestler.c` and `ds/engine/wrestling/source/wrestler.c` (declared in both `icw.h`). They walk
+the same joint offsets and rotations `draw_wrestler()` sends to the GPU, one capsule per bone, and return the lowest
+point of the posed body and the pelvic offset that puts it on a surface. Measured against the poses that were wrong:
+standing -1.022 (py 0.002, so the measurement agrees with the old look), `P_LYING` -0.170 (py needed -0.850, it had
+-0.920, so the body was **0.070 under the mat**), `P_FALL` -0.170 (**0.050 under**), and the skater's bail body 0.050
+**above** the ground. All four are 0 now. Wrestling: `match.c` `draw_people()` places `S_DOWN`, `S_GETUP` and `S_PINNED`
+with `pose_ground(look, &p, MAT_Y + base)`, so the same pose works on the mat, the apron or the floor; `P_SIT`, `P_KNEEL`
+and `P_COVER` keep their authored drops because they are used on top of another body. Skater: the bail draw's fixed
+`t.py = -MAT_Y - 0.9f + 0.1f` and its second tumble line are gone, replaced by `p.py = pose_ground(skater, &p, 0)` after
+`motion_step`, so the falling body pivots on the surface under it, flat or ramp.
+
+**2. Four landings, as the DS game has.** `land()` now picks `LAND` (small air, 10 frames), `HIGH_LANDING` (more than
+40 air frames, body down to 0.50 of full height, 22 frames), `LANDMANUAL` (the air began with a manual ollie, nose up
+with `bpitch -16`, 12 frames) or `CROUCHEDLAND` (B held at touchdown, 0.60, 18 frames). The draw plays the clip with
+the dip fading out. The DS move list has a new page, **LANDINGS & BAILS**, that names all four and the bail.
+
+**3. The move list is filled to the reference's shape.** `Sk.TRICKS` in `ds/kit/nrarcade.js` is **107 tricks in the
+reference's eight types** - grab 29, flip 16, grind 15, manual 2, misc 24, lip 8, flatland 10, touch special 3 - with a
+name and a base score on every row. The editor's Trick book (`editor_templates.js`) shows and edits all eight groups, and
+the saved project keeps them (`S3` override list). Points are this game's scale: the ROM's move table has no points
+column. NOT done: the engine only triggers flip, grab, grind, manual, spin and the V specials, so the misc, lip,
+flatland and touch rows are a filled list the game does not play yet - giving them inputs is the follow-up.
+
+**Build and ship.** `nr_skate3d.nds` 571,772 B md5 `deb7b75f` and `nr_wrestling.nds` 1,482,620 B md5 `4463c5ad` both
+built with BlocksDS. The skate ROM booted headless: frame 120 the NOTAREAL logo, frame 300 the title card "TONY SOPRANO
+PRO SKATER / GLORIFIED CREW / THE POOL" with the skater. The wrestling build is the plain engine build (1,482,620 B
+against the shipped 1,944,964 B game), so it was **not** shipped. Shipped: `downloads/ROMs_2026-12-12/roms/NDS/Tony
+Soprano Pro Skater - Glorified Crew.nds` at 571,772 / `deb7b75f`, its README block, both 12-12 zips (7,331,874 B md5
+`7061207b`) and the NDS entry of `releases/NOTAREAL_ROMS.zip`.
+
+NOT VERIFIED: nothing was played. The four landings and the lying bodies were not seen on the handheld - only that the
+ROM builds and boots. A landing in play, a bail on a ramp and a knocked-down wrestler still need a look on the RG DS Plus.
+
 ## 2026-12-12 - Freebuff - Every move, rig, fall and landing number the three ROMs carry, in one sheet
 
 Owner: collect every piece of usable data from these ROMs for move sets, skater and wrestler bodies, open-world

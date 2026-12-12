@@ -564,6 +564,9 @@ static void taunt_pose(const W *a, Pose *o)
 // ---------------------------------------------------------------- referee and the count
 int skip_player_entrance;
 static int pin_count, pin_kick, mash, match_over, banner_shown = -1, ban_timer, player_id, opp_id, ref_distracted, ref_timer, won;
+static int hit_stop;            // frames the picture holds on a landing blow
+static float cam_jolt;          // camera shake, set by thud(), decays in cam_follow()
+static int dbg_stops, dbg_last;  // MOVE_TEST readout only
 static int pin_esc, pin_mash_seen, pins_taken[NR];   // pin_esc: frames the man on the mat has left to kick out
 static u16 *sub;
 int match_type;                       // MT_SINGLES, MT_NODQ, MT_RUMBLE, MT_CAGE, MT_LMS (set by the caller)
@@ -593,6 +596,13 @@ static void banner(int id)
 
 static void bars(void)
 {
+#ifdef MOVE_TEST
+    {   /* test readout: how many blows held the picture, and how hard the camera is ringing now */
+        char d[40]; sprintf(d, "S%d J%d L%d FREEZE %d", dbg_stops, (int)(cam_jolt * 100), dbg_last, hit_stop);
+        fill_rect(sub, 4, 106, 252, 126, RGB15(2, 2, 6));
+        draw_text(sub, font_ui_bin, 8, 110, d, RGB15(31, 26, 6));
+    }
+#endif
     if (match_type == MT_RUMBLE) {                       // up to four fighters: one bar each, stacked left of the HUD
         for (int i = 0; i < NR; i++) {
             if (!w[i].alive) continue;
@@ -651,6 +661,20 @@ static void banner_text(const char *s, u16 col)
     banner_shown = 100;
     draw_text_c(sub, font_big_bin, 128, 84, s, col);
     ban_timer = 90;
+}
+
+// ---------------------------------------------------------------- impact
+/* A landing blow holds the picture for a few frames, shakes the camera and speaks in its own weight: a slap, a
+ * smack, a thud, and a finisher that goes through the floor. The crowd answers the heavy ones by itself. */
+static int weight_of(int dmg) { return dmg >= 16 ? 2 : dmg >= 9 ? 1 : 0; }
+static void thud(int weight)
+{
+    if (weight >= 1) dbg_stops++;
+    dbg_last = weight;
+    if (weight >= 3)      { hit_stop = 7; cam_jolt = fmaxf(cam_jolt, 0.95f); sfx(SFX_HIT_FIN); crowd_react(2); }
+    else if (weight == 2) { hit_stop = 5; cam_jolt = fmaxf(cam_jolt, 0.65f); sfx(SFX_HIT_HV);  crowd_react(1); }
+    else if (weight == 1) { hit_stop = 3; cam_jolt = fmaxf(cam_jolt, 0.30f); sfx(SFX_HIT); }
+    else                  { hit_stop = 2; cam_jolt = fmaxf(cam_jolt, 0.12f); sfx(SFX_HIT_LT); }
 }
 
 // ---------------------------------------------------------------- weapons (No DQ only)
@@ -737,7 +761,7 @@ static int pull_down(W *a, W *d)
 {
     if (d->state != S_CLIMB || dist(a, d) > 1.5f) return 0;
     set_state(a, S_STRIKE, 40); a->cool = 20;
-    d->base = 0; d->pose = P_LYING; hurt(d, 8); sfx(SFX_SLAM);
+    d->base = 0; d->pose = P_LYING; hurt(d, 8); thud(2);
     set_state(d, S_DOWN, 110);
     banner_text("PULLED OFF THE CAGE!", RGB15(31, 26, 10));
     return 1;
@@ -771,16 +795,16 @@ static int land_hit(W *a, W *d, int dmg, int knock, int kind)
     if (dist(a, d) > 1.25f || !standing(d) || rel > 55) return 0;
     if (d->state == S_BLOCK) {
         if (d->t < 9) {                                       // blocked on the frame: reversal
-            set_state(a, S_KNOCK, 24); hurt(a, 6); gain(d, 12); sfx(SFX_HIT);
+            set_state(a, S_KNOCK, 24); hurt(a, 6); gain(d, 12); thud(1); crowd_react(1);
             set_state(d, S_IDLE, 0); d->cool = 4; banner_text("REVERSAL!", RGB15(31, 26, 10));
             motion_hit(&a->mo, 1.0f);
-        } else { hurt(d, dmg / 4); sfx(SFX_HIT); a->x -= sinf(a->yaw / 57.2958f) * 0.04f; a->z -= cosf(a->yaw / 57.2958f) * 0.04f; motion_hit(&d->mo, 0.25f); }
+        } else { hurt(d, dmg / 4); thud(0); a->x -= sinf(a->yaw / 57.2958f) * 0.04f; a->z -= cosf(a->yaw / 57.2958f) * 0.04f; motion_hit(&d->mo, 0.25f); }
         return 0;
     }
     if (match_type == MT_NODQ || match_type == MT_CAGE || match_type == MT_LMS) dmg += dmg / 3;
     if (a->id != player_id) dmg = dmg * cpu_pct() / 100;   // the rival hits softer in chapter 1 and harder in chapter 8
     hurt(d, dmg);
-    sfx(SFX_HIT);
+    thud(weight_of(dmg));
     gain(a, (dmg * 3 + 2) / 4);                 // momentum follows the kit's table (about 3/4 of the damage)
     if (knock) set_state(d, S_KNOCK, 26);
     else { d->sell = kind; set_state(d, S_HIT, kind == 2 ? 34 : kind == 1 ? 30 : (a->rake ? 40 : 24)); }
@@ -1021,7 +1045,7 @@ static void update_w(W *a, W *d, int idx)
             const Pose *ps[6] = { &P_STANCE, &P_STOMPU, &P_STOMP, &P_STOMPU, &P_STOMP, &P_STANCE };
             keys(&a->pose, a->t, 6, fr, ps);
             if (a->t == fr[2] || a->t == fr[4]) {
-                if (d->state == S_DOWN && dist(a, d) < 1.8f) { hurt(d, m->dmg); gain(a, m->mom); sfx(SFX_HIT); motion_hit(&d->mo, 0.5f); }
+                if (d->state == S_DOWN && dist(a, d) < 1.8f) { hurt(d, m->dmg); gain(a, m->mom); thud(1); motion_hit(&d->mo, 0.5f); }
                 motion_hit(&a->mo, 0.4f);
             }
         } else if (a->mv == 1) {                        // leap and drop the elbow
@@ -1033,7 +1057,7 @@ static void update_w(W *a, W *d, int idx)
             a->pose.py += 0.55f * k;
             if (a->t < hit && dist(a, d) > 0.7f) { a->x += fx * 0.03f; a->z += fz * 0.03f; }
             if (a->t == hit) {
-                if (d->state == S_DOWN && dist(a, d) < 1.6f) { hurt(d, m->dmg); gain(a, m->mom); sfx(SFX_SLAM); motion_hit(&d->mo, 0.9f); }
+                if (d->state == S_DOWN && dist(a, d) < 1.6f) { hurt(d, m->dmg); gain(a, m->mom); thud(2); motion_hit(&d->mo, 0.9f); }
                 motion_hit(&a->mo, 0.8f);
             }
         } else {                                        // leg drop: jump, fall back across his chest
@@ -1045,7 +1069,7 @@ static void update_w(W *a, W *d, int idx)
             a->pose.py += 0.5f * k;
             if (a->t < hit && dist(a, d) > 0.7f) { a->x += fx * 0.03f; a->z += fz * 0.03f; }
             if (a->t == hit) {
-                if (d->state == S_DOWN && dist(a, d) < 1.6f) { hurt(d, m->dmg); gain(a, m->mom); sfx(SFX_SLAM); motion_hit(&d->mo, 0.9f); }
+                if (d->state == S_DOWN && dist(a, d) < 1.6f) { hurt(d, m->dmg); gain(a, m->mom); thud(2); motion_hit(&d->mo, 0.9f); }
                 motion_hit(&a->mo, 0.7f);
             }
         }
@@ -1096,7 +1120,7 @@ static void update_w(W *a, W *d, int idx)
             if (impact) {
                 int dmg = a->fdmg ? a->fdmg : (mv == 5 ? 16 : 28);   // signature finishers keep their own damage
                 hurt(def, dmg);
-                sfx(SFX_SLAM); sfx(SFX_CROWD);
+                thud(3);
                 motion_fall(&def->mo, 0.35f, 1.2f);
             }
             if (a->t >= a->dur) {
@@ -1243,10 +1267,10 @@ static void update_w(W *a, W *d, int idx)
         } else if (a->t == 98) {
             a->base = 0;
             if (dist(a, d) < 1.3f && (d->state == S_DOWN || !standing(d) || d->state == S_HIT)) {
-                hurt(d, 20); gain(a, 14); gain(d, 6); sfx(SFX_SLAM); sfx(SFX_CROWD); motion_hit(&d->mo, 1.0f); motion_hit(&a->mo, 0.8f);
+                hurt(d, 20); gain(a, 14); gain(d, 6); thud(3); motion_hit(&d->mo, 1.0f); motion_hit(&a->mo, 0.8f);
                 banner_text("TOP ROPE CROSSBODY", RGB15(31, 26, 10));
                 a->pose = P_LYING; a->facedown = 0; a->wantpin = 1;
-            } else { hurt(a, 8); sfx(SFX_SLAM); motion_hit(&a->mo, 0.9f); a->pose = P_LYINGFD; a->facedown = 1; banner_text("MISSED!", RGB15(31, 12, 8)); }
+            } else { hurt(a, 8); thud(2); motion_hit(&a->mo, 0.9f); a->pose = P_LYINGFD; a->facedown = 1; banner_text("MISSED!", RGB15(31, 12, 8)); }
             a->t = a->dur - 70;
         } else {
             if (a->t >= a->dur - 1) { set_state(a, S_GETUP, 70); }
@@ -1903,7 +1927,9 @@ static void cam_follow(float ex, float ey, float ez, float lx, float ly, float l
 {
     cx += (ex - cx) * k; cy += (ey - cy) * k; cz += (ez - cz) * k;
     tx += (lx - tx) * k; ty += (ly - ty) * k; tzz += (lz - tzz) * k;
-    gluLookAt(cx * SC, cy * SC, cz * SC, tx * SC, ty * SC, tzz * SC, 0, 1, 0);
+    cam_jolt *= 0.90f; if (cam_jolt < 0.01f) cam_jolt = 0;      /* a blow rings the camera, then it settles */
+    float jx = ((frame & 1) ? cam_jolt : -cam_jolt) * 0.24f, jy = ((frame & 2) ? cam_jolt : -cam_jolt) * 0.13f;
+    gluLookAt((cx + jx) * SC, (cy + jy) * SC, cz * SC, (tx + jx * 0.55f) * SC, (ty + jy * 0.55f) * SC, tzz * SC, 0, 1, 0);
 }
 
 // ---------------------------------------------------------------- the match
@@ -2001,6 +2027,8 @@ int match_run(u16 *subfb, int player, int opp)
                 if (opp == C_VIPER) theme = soundPlaySample(theme_python_bin, SoundFormat_8Bit, theme_python_bin_size, 11025, 110, 64, false, 0);
                 else if (cast_theme(opp)) seq_start(cast_theme(opp));
             }
+        } else if (hit_stop > 0) {
+            hit_stop--;                              /* the picture holds: nothing moves, the camera still shakes */
         } else if (!match_over) {
             if (fight_t > 0 && fight_t < 90) { if (fight_t == 1) { banner(7); sfx(SFX_BELL); } fight_t++; if (fight_t == 40 && match_type) banner_text(MATCH_TYPE_NAME[match_type], RGB15(31, 26, 10)); if (fight_t == 90) { banner(0); if (theme >= 0) soundKill(theme); theme = -1; bgm_start(4); } }
 
@@ -2051,6 +2079,9 @@ int match_run(u16 *subfb, int player, int opp)
                   if (mt == 1800) { TP(); set_state(s, S_IDLE, 0); o->health = 100; s->spirit = 60; in_dir = 1; try_grapple(s, o); }                    // chokeslam
                   if (mt == 2100) { TP(); set_state(s, S_IDLE, 0); o->health = 100; s->health = 100; s->x = 2.4f; s->z = 2.4f; set_state(o, S_DOWN, 600); o->pose = P_LYING; try_taunt(s); }  // top rope dive
                   #undef TP
+                }
+                if (frame == 1600) {                           // fixed-frame heavy blow: the freeze and shake are measurable
+                    static int fired; if (!fired) { fired = 1; set_state(s, S_IDLE, 0); s->cool = 0; s->z = o->z + 1.0f; s->x = o->x; s->yaw = face_to(s, o); in_dir = 2; try_strike(s, o); }
                 }
 #endif
                 if (buf == 0 && s->state == S_CHAIN) { try_strike(s, o); buf = -1; buf_t = 0; }   // A again: next blow

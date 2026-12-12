@@ -365,7 +365,20 @@ void sfx(int kind)
     case SFX_TRICK: fx(soundPlayPSG(DutyCycle_25, 988, 24, 64), 3); break;
     case SFX_LAND:  fx(soundPlayNoise(1400, 30, 64), 4); break;
     case SFX_BAIL:  soundPlaySample(drum_kick_bin, SoundFormat_8Bit, drum_kick_bin_size, 8000, 70, 64, false, 0); fx(soundPlayNoise(900, 34, 64), 8); break;
+    /* The weight of a blow is in the sound: a slap, a smack, a thud, and a finisher that lands in the floor. */
+    case SFX_HIT_LT:  fx(soundPlayNoise(7400, 26, 40), 3); soundPlaySample(drum_snare_bin, SoundFormat_8Bit, drum_snare_bin_size, 17000, 52, 64, false, 0); break;
+    case SFX_HIT_HV:  soundPlaySample(drum_kick_bin, SoundFormat_8Bit, drum_kick_bin_size, 7000, 127, 64, false, 0); fx(soundPlayNoise(1300, 110, 78), 14); soundPlaySample(drum_snare_bin, SoundFormat_8Bit, drum_snare_bin_size, 8200, 104, 64, false, 0); break;
+    case SFX_HIT_FIN: soundPlaySample(drum_kick_bin, SoundFormat_8Bit, drum_kick_bin_size, 5600, 127, 64, false, 0); fx(soundPlayNoise(800, 150, 92), 18); soundPlaySample(drum_clap_bin, SoundFormat_8Bit, drum_clap_bin_size, 7000, 120, 64, false, 0); break;
     }
+}
+/* The crowd answers a big move on its own layer, so it can swell under the blow without waiting for the next frame. */
+void crowd_react(int level)
+{
+    soundEnable();
+    if (level <= 0) { fx(soundPlayNoise(2600, 26, 18), 26); return; }
+    if (level == 1) { fx(soundPlayNoise(3000, 46, 30), 50); fx(soundPlayNoise(3900, 34, 26), 72); return; }
+    fx(soundPlayNoise(2800, 80, 44), 96); fx(soundPlayNoise(4000, 64, 38), 120);
+    fx(soundPlayPSG(DutyCycle_50, 2100, 26, 34), 10); fx(soundPlayNoise(5200, 40, 22), 64);
 }
 // Background music: an original looping groove per place over a 4-bar chord progression
 // (0 menu/arena, 1 town, 2 shop, 3 farm, 4 match). Bass and melody move with the chords.

@@ -125,8 +125,10 @@ void draw_text_fit(u16 *fb, const u8 *font, int cx, int y, const char *s, u16 co
 void fill_rect(u16 *fb, int x0, int y0, int x1, int y1, u16 col);
 typedef struct { u8 on[4][16]; u8 note[2][16]; u8 tempo, key, used, pad; } Theme;
 extern Theme caw_theme;
-enum { SFX_HIT, SFX_SLAM, SFX_BELL, SFX_COUNT, SFX_CROWD, SFX_UI, SFX_OK, SFX_COIN, SFX_STEP, SFX_TRICK, SFX_LAND, SFX_BAIL };
+enum { SFX_HIT, SFX_SLAM, SFX_BELL, SFX_COUNT, SFX_CROWD, SFX_UI, SFX_OK, SFX_COIN, SFX_STEP, SFX_TRICK, SFX_LAND, SFX_BAIL,
+       SFX_HIT_LT, SFX_HIT_HV, SFX_HIT_FIN };
 void sfx(int kind);
+void crowd_react(int level);   // 0 a murmur, 1 a pop, 2 the whole building
 void sfx_tick(void);
 void bgm_start(int which);
 void bgm_stop(void);

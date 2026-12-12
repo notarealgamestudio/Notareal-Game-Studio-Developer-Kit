@@ -1,3 +1,35 @@
+## 2026-12-12 - Freebuff - Tony Soprano DS: three balance meters and eight stats (plan step 2)
+
+Owner: "ok here's a plan for improvements", with `TONY_SOPRANO_PRO_SKATER_HANDOFF.md` attached. The plan is kept in the
+repo as `docs/TONY_SOPRANO_UPGRADE_PLAN.md` with a status line per step, so the next session works from his list.
+Files: `docs/TONY_SOPRANO_UPGRADE_PLAN.md` (new), `ds/engine/skate3d/source/skate3d.c`, the ROM and its artifact,
+`downloads/ROMs_2026-12-12` and both zips, `releases/NOTAREAL_ROMS.zip`, `downloads/README.md`, the pack `README.txt`,
+`ds/tools/probe_balance.py` (new probe), `docs/plan/tasks.json` (WP-7.95), `docs/TASKBOARD.md`, this log.
+
+Plan step 1 first: the engine is the shared ICW 3D engine (`skate3d.c`, `icw.h`, `motion.c`, `caw.c`), Tony DS built with
+`PICK_STYLE 0`, so it is not a placeholder.
+
+Plan step 2, the mechanical foundation: the lip tricks and the grinds shared one balance meter (`gbal`), so a lip stall
+and a 50-50 wobbled the same way and no stat could tell them apart. There are now three meters (`gbal`/`gvel` for a
+rail, `lbal`/`lvel` for a lip, `mbal`/`mvel` for a manual) and eight stats instead of four: SPEED, OLLIE, AIR, HANG
+TIME, SPIN, RAIL BAL, LIP BAL, MANUAL BAL. Each meter has its own bail tolerance (rail 1.8 + 0.09 a point, lip 1.3 +
+0.09, manual 1.25 + 0.09), AIR lifts the quarter-pipe launch (0.19 + 0.008 a point) and HANG TIME lowers the vert
+gravity (0.0064 - 0.0003 a point, floor 0.0042). The HUD prints GRIND BAL, LIP BAL or MANUAL BAL and draws the live
+meter. No SWITCH stat: the engine has no switch stance, and a stat that changes nothing would be a lie on the menu.
+
+The career record grew from 37 bytes to 41 (st[4] to st[8]). An old record is read at the same offsets up to the fourth
+stat, so `sv_from_old()` converts it and writes it back instead of resetting the career.
+
+Measured in DeSmuME on the new build: a coping catch into a nose stall moved `lbal` 0.000 -> 0.020 with `gbal` at
+0.000, a manual moved `mbal`, and the record reads 41 bytes with eight stat slots. The ROM builds with BlocksDS and
+boots into a run (the probes drive the menu and start level 1).
+
+Shipped: `Tony Soprano Pro Skater - Glorified Crew.nds` 565,628 B md5 `60deee18`. Both 12 December zips rebuilt with
+that file and the new `README.txt` (7,329,264 B md5 `e753a297`), the release zip and the pack folder too.
+
+NOT TESTED: the handheld; the save conversion (no old save file to try); and the stat-to-tolerance change, because the
+probe could not catch the coping on demand.
+
 ## 2026-12-12 - Freebuff - research: how Tony Hawk's Pro Skater does the camera and the ramps
 
 Owner: "I want you to do research on how Tony Hawk Pro Skater works how the camera moves with the player and how

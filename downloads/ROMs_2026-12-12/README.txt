@@ -24,14 +24,21 @@ WHAT CHANGED IN THIS SET
 Newest (12 December, latest): Tony Soprano DS was rebuilt. No other file
 changed after the 11 December pack.
 
-  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 565,628 789d4e61
-  A vert ramp no longer throws you at the middle of the level. The air off
-  the lip was 7 m high on a 2.2 m ramp; it is 2.6 m now. The board no
-  longer pops a metre up to the lip when it leaves the ramp, and it no
-  longer gains speed on the landing. When it lands, or runs out of speed
-  on a ramp, the board swings round over about 8 frames instead of turning
-  180 degrees in one frame. Measured in the ROM in DeSmuME, not on the
-  handheld.
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 565,628 60deee18
+  Three balance meters now: a rail, a lip and a manual each keep their own
+  balance and their own stat, so a lip trick no longer wobbles the grind
+  meter. The stats page has eight rows (SPEED, OLLIE, AIR, HANG TIME, SPIN,
+  RAIL BAL, LIP BAL, MANUAL BAL) and a career from the four-stat build is
+  kept, not thrown away. Measured in the ROM in DeSmuME, not on the
+  handheld: a lip trick moves the lip meter and leaves the grind meter at
+  zero.
+
+  In the same file: a vert ramp no longer throws you at the middle of the
+  level. The air off the lip was 7 m high on a 2.2 m ramp; it is 2.6 m
+  now. The board no longer pops a metre up to the lip when it leaves the
+  ramp, and it no longer gains speed on the landing. When it lands, or
+  runs out of speed on a ramp, the board swings round over about 8 frames
+  instead of turning 180 degrees in one frame.
 
   The wall fix of the morning build is still in it: a wall stops the board
   and keeps its heading, and an ollie at the wall (hold B, let go), X at
@@ -263,7 +270,7 @@ roms/NDS
   ICW Indie Promotion.nds                  1,944,964  2403ce70
   Moonlight Holler.nds                       378,236  421a1f21
   Somari Maker.nds                           522,620  70a93626
-  Tony Soprano Pro Skater - Glorified Crew.nds 565,628 789d4e61
+  Tony Soprano Pro Skater - Glorified Crew.nds 565,628 60deee18
 
 roms/N64
   BMac Goes to War.z64                     2,101,248  6c9a39c8

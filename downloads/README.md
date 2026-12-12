@@ -1,4 +1,26 @@
-# Tony Soprano DS: a vert ramp no longer throws you at the middle (12 December 2026, latest)
+# Tony Soprano DS: three balance meters and eight stats (12 December 2026, latest)
+`Tony Soprano Pro Skater - Glorified Crew.nds` is 565,628 B (md5 `60deee18`).
+
+First step of the owner's upgrade plan. The lip tricks and the grinds used one balance meter, so a lip stall and a
+50-50 wobbled the same way and no stat could tell them apart. There are three meters now: rail, lip and manual,
+each with its own stat and its own tolerance (RAIL BAL 1.8 now, 2.25 at five points; LIP BAL 1.3 now, 1.75; MANUAL
+BAL 1.25 now, 1.70). The HUD prints GRIND BAL, LIP BAL or MANUAL BAL and draws the meter that is live.
+
+The stats page has eight rows: SPEED, OLLIE, AIR, HANG TIME, SPIN, RAIL BAL, LIP BAL, MANUAL BAL. AIR sets the launch
+off a quarter pipe (0.19 now, 0.23 at five points) and HANG TIME sets the gravity in that air (0.0064 now, 0.0049).
+There is no SWITCH stat: this engine has no switch stance, and a stat that changes nothing would be a lie on the
+menu.
+
+The career record grew from four stat bytes to eight. An old save carries the same fields up to the fourth stat, so
+it is read, converted and written back instead of being thrown away.
+
+Measured in DeSmuME on this build: a coping catch into a nose stall (a lip trick) moves `lbal` from 0 to 0.020 and
+leaves `gbal` at 0.000; a manual moves `mbal`; the record reads 41 bytes in memory with eight stat slots.
+
+NOT TESTED: the handheld, and the save conversion, because no old save file was available to try it. The stat-to-
+tolerance change was not measured either: the probe could not catch the coping on demand.
+
+# Tony Soprano DS: a vert ramp no longer throws you at the middle (12 December 2026)
 `Tony Soprano Pro Skater - Glorified Crew.nds` is 565,628 B (md5 `789d4e61`).
 
 An air off the quarter-pipe lip left the ramp at the lip height (the board popped up a metre when it was still at the
@@ -32,14 +54,14 @@ level; the board now stays at x -17.000 with heading 180 and runs along the wall
 NOT TESTED: the handheld and the feel in the hands. The ROM was driven in DeSmuME only.
 
 # Every current ROM in one folder and one zip, dated 12 December (12 December 2026)
-`Notareal_ROMs_all_2026-12-12.zip` is 7,328,146 B (md5 `cba85fda`) and holds the same 28 files as the 11 December pack
+`Notareal_ROMs_all_2026-12-12.zip` is 7,329,264 B (md5 `e753a297`) and holds the same 28 files as the 11 December pack
 except Tony Soprano DS: 26 ROMs and 2 `.cue` files in the handheld's `roms/` folders, plus `README.txt` with the full
 list, sizes and md5s. The copy `Notareal_ROMs_all_updated_2026-12-12.zip` is identical. The unpacked folder is
 `downloads/ROMs_2026-12-12`.
 
-Tony Soprano DS is the only rebuilt file: 565,628 B (`789d4e61`). The rest is the 11 December set, byte for byte. The
+Tony Soprano DS is the only rebuilt file: 565,628 B (`60deee18`). The rest is the 11 December set, byte for byte. The
 newest builds inside are Jabroni Hawk `ICW Indie Promotion.nds` 1,944,964 B (md5 `2403ce70`), Tony Soprano DS
-565,628 B (`789d4e61`) and Bmac 2,101,248 B (`6c9a39c8`).
+565,628 B (`60deee18`) and Bmac 2,101,248 B (`6c9a39c8`).
 
 Checked: every one of the 29 files in the zip is byte for byte the same as the file in the folder, and all 26 ROMs match
 the size and md5 in the pack's `README.txt` table.

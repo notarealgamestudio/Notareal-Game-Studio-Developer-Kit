@@ -156,7 +156,7 @@ volatile int g_polys, g_verts; volatile u32 g_mark[24];   /* display-list size a
 #define K_GRIND KEY_X
 static int land_win, sp_drain, man_tap, man_tap_t;   /* man_tap: last of UP/DOWN tapped on the ground (1 up, -1 down), for the UP-DOWN manual */ static unsigned rep_h[24]; static int rep_n[24], rep_c;   /* THPS: plain-landing window, idle special drain, repeated tricks in a combo */
 static int air, vert, crouch, grab, grind = -1, gtype, gdir, bail_t, special_on, manual, over_dump, msg_t;
-static float gbal, gvel, gpos, mbal, mvel, grind_mult;
+static float gbal, gvel, lbal, lvel, gpos, mbal, mvel, grind_mult;   /* three balance meters: rail (g), lip (l) and manual (m) */
 static int ln_air;      /* inside a line: the skater left a grind, manual or revert, so the next ollie must not bank the combo */
 // board animation: target / current rotation about x (impossible), y (shove-it), z (flip)
 static float bt[3], bc[3], board_lift, board_pitch_extra, push_t;
@@ -184,16 +184,32 @@ static const Look *skater;
  * (ds/docs/TONY_SOPRANO_SKATER_FIXES.md). FAT needs a DLDI card driver, the kit's own ARM7 (ds/arm7) carries no such
  * driver, and DraStic does not patch one in (its readme: "no automatic DLDI patching"), so FAT is the fallback and
  * never the first choice. */#define SV_LV 5
-static struct __attribute__((packed)) { u32 magic; u32 hi[SV_LV]; u8 goals[SV_LV], st[4], full, ending, skater, crc; } SV;
+static struct __attribute__((packed)) { u32 magic; u32 hi[SV_LV]; u8 goals[SV_LV], st[8], full, ending, skater, crc; } SV;
+/* The stats were four (speed, air, balance, spin). The plan needs one stat per balance meter, so there are eight now;
+ * the record grew by four bytes. A save from the four-stat build is read by the same offsets up to st[4], so it is
+ * migrated instead of thrown away (see sv_from_old). */
+static struct __attribute__((packed)) { u32 magic; u32 hi[SV_LV]; u8 goals[SV_LV], st[4], full, ending, skater, crc; } SV_OLD;
 #define SV_OFF 0                        /* byte offset of the record in the backup chip */
 #define SV_BLK 64                       /* one whole block: the smallest unit an EEPROM reads or writes */
 static u8 sv_blk[SV_BLK] __attribute__((aligned(4)));
 static char sv_path[256];
 static int sv_ok, sv_type, sv_media, free_mode;   /* sv_media 1 = cart chip, 2 = FAT file; sv_type 1/2/3 = EEPROM/EEPROM/FLASH */
 static u8 sv_crc(void) { const u8 *p = (const u8 *)&SV; u8 c = 7; for (unsigned i = 4; i < sizeof SV - 1; i++) c = (u8)(c * 31 + p[i]); return c; }
+static u8 sv_old_crc(void) { const u8 *p = (const u8 *)&SV_OLD; u8 c = 7; for (unsigned i = 4; i < sizeof SV_OLD - 1; i++) c = (u8)(c * 31 + p[i]); return c; }
+static int sv_from_old(void)
+{
+    memcpy(&SV_OLD, (const void *)&SV, sizeof SV_OLD);
+    if (SV_OLD.magic != 0x53505354 || SV_OLD.crc != sv_old_crc()) return 0;
+    memset(&SV, 0, sizeof SV); SV.magic = 0x53505354;
+    memcpy(SV.hi, SV_OLD.hi, sizeof SV.hi); memcpy(SV.goals, SV_OLD.goals, sizeof SV.goals);
+    memcpy(SV.st, SV_OLD.st, sizeof SV_OLD.st);
+    SV.full = SV_OLD.full; SV.ending = SV_OLD.ending; SV.skater = SV_OLD.skater;
+    SV.crc = sv_crc();
+    return 1;
+}
 static int sv_bits(int m) { int n = 0; for (; m; m >>= 1) n += m & 1; return n; }
 static int sv_earned(void) { int n = 0; for (int i = 0; i < SV_LV; i++) n += sv_bits(SV.goals[i] & 7) + ((SV.full >> i) & 1); return n; }
-static int sv_spent(void) { int n = 0; for (int i = 0; i < 4; i++) n += SV.st[i]; return n; }
+static int sv_spent(void) { int n = 0; for (int i = 0; i < 8; i++) n += SV.st[i]; return n; }
 static int sv_pts(void) { int p = sv_earned() - sv_spent(); return p < 0 ? 0 : p; }
 static void sv_save(void)
 {
@@ -215,14 +231,14 @@ static void sv_load(void)
     memset(&SV, 0, sizeof SV);
 #ifdef __NDS__
     if (sv_media & 1) { cardReadEeprom(SV_OFF, sv_blk, SV_BLK, sv_type); memcpy(&SV, sv_blk, sizeof SV);
-        if (SV.magic != 0x53505354 || SV.crc != sv_crc()) memset(&SV, 0, sizeof SV); }
+        if (SV.magic != 0x53505354 || SV.crc != sv_crc()) { if (!sv_from_old()) memset(&SV, 0, sizeof SV); else sv_save(); } }
     if (!(sv_media & 1) && (sv_media & 2) && sv_path[0]) {
         FILE *f = fopen(sv_path, "rb");
-        if (f) { size_t n = fread(&SV, sizeof SV, 1, f); fclose(f); if (n != 1 || SV.magic != 0x53505354 || SV.crc != sv_crc()) memset(&SV, 0, sizeof SV); }
+        if (f) { size_t n = fread(&SV, sizeof SV, 1, f); fclose(f); if (n != 1 || ((SV.magic != 0x53505354 || SV.crc != sv_crc()) && !sv_from_old())) memset(&SV, 0, sizeof SV); }
         else memset(&SV, 0, sizeof SV);
     }
 #endif
-    for (int i = 0; i < 4; i++) if (SV.st[i] > 5) SV.st[i] = 5;
+    for (int i = 0; i < 8; i++) if (SV.st[i] > 5) SV.st[i] = 5;
     if (sv_spent() > sv_earned()) memset(SV.st, 0, sizeof SV.st);
 }
 void skate_save_path(int argc, char **argv)
@@ -1029,6 +1045,8 @@ static void hud_btn(u16 *d, int x0, int y0, int x1, int y1, const char *s, u16 c
 #define BT_TY1 120
 #define BT_MY0 124
 #define BT_MY1 142
+#define IS_LIP(t)  (((t) >= 10 && (t) <= 13) || (t) == 16 || (t) == 17)
+#define IS_RAIL(t) ((t) >= 0 && !IS_LIP(t))
 static int menu_arm;                              /* the MENU button needs a second tap, so a stray touch does not throw the run away */
 static void skate_hud(void)
 {
@@ -1056,8 +1074,8 @@ static void skate_hud(void)
     sprintf(b, "%s %d/%d", PICK_WORD, gb_count, gb_n); draw_text(fb, font_ui_bin, BT_X0, 55, b, RGB15(31, 14, 22));
     for (int i = 0; i < 7; i++) { char s[2] = { LWORD[i], 0 }; draw_text(fb, font_ui_bin, BT_X0 + i * 12, 67, s, (letters >> i) & 1 ? RGB15(31, 27, 6) : RGB15(9, 9, 13)); }
     if (grind >= 0 || manual) {
-        float bb = grind >= 0 ? gbal : mbal;
-        draw_text(fb, font_ui_bin, BT_X0, 80, grind >= 0 ? "BALANCE" : "MANUAL", RGB15(22, 22, 28));
+        float bb = grind >= 0 ? (IS_LIP(gtype) ? lbal : gbal) : mbal;
+        draw_text(fb, font_ui_bin, BT_X0, 80, grind >= 0 ? (IS_LIP(gtype) ? "LIP BAL" : "GRIND BAL") : "MANUAL BAL", RGB15(22, 22, 28));
         fill_rect(fb, BT_X0, 90, BT_X1, 98, RGB15(4, 4, 6)); fill_rect(fb, 194, 88, 196, 100, RGB15(20, 20, 20));
         int bx = 195 + (int)(bb * 54); fill_rect(fb, bx - 3, 87, bx + 3, 101, fabsf(bb) > 0.7f ? RGB15(31, 8, 8) : RGB15(10, 31, 12));
     } else {
@@ -1480,7 +1498,7 @@ static void skate_draw(void)
         lift = g->lift; bpitch = g->pitch; byaw = g->byaw; cls = MC_AERIAL;
     }
     if (grind >= 0) {
-        float gs = gbal;
+        float gs = (grind >= 0 && IS_LIP(gtype)) ? lbal : gbal;
         ph = 0.66f * h; hipB = 34; hipF = 46; spr = 10; torso = 12 + gs * 5; sh0 = 12; sh1 = 22; ro0 = 62 + gs * 26; ro1 = 62 - gs * 26; el0 = 20; el1 = 20; bank = gs * 9; cls = MC_DODGE;
         if (gtype == 1) { bpitch = 20; hipB = 18; hipF = 55; ph = 0.68f * h; }           // nosegrind: tail up
         if (gtype == 2) { bpitch = -20; hipB = 55; hipF = 18; ph = 0.68f * h; }          // 5-0: nose up
@@ -1589,8 +1607,8 @@ static void skate_draw(void)
 /* grind types 0..9 on a rail or ledge, 15 tailslide, 10..13 and 16..17 lip tricks on the coping, 14 the special. */
 static const char *GRIND_N[18] = { "50-50", "NOSEGRIND", "5-0 GRIND", "BOARDSLIDE", "NOSESLIDE", "SMITH GRIND", "CROOKED GRIND", "HURRICANE", "LIPSLIDE", "FEEBLE GRIND", "AXLE STALL", "ROCK TO FAKIE", "DISASTER", "NOSE STALL", "DARKSLIDE", "TAILSLIDE", "INVERT", "BLUNTSLIDE" };
 static const int GRIND_P[18] = { 100, 140, 140, 180, 200, 260, 280, 300, 240, 260, 220, 280, 320, 340, 900, 220, 360, 340 };
-#define IS_LIP(t)  (((t) >= 10 && (t) <= 13) || (t) == 16 || (t) == 17)
-#define IS_RAIL(t) ((t) >= 0 && !IS_LIP(t))
+/* IS_LIP / IS_RAIL are defined above skate_hud, because the balance meters are drawn there and the two families use
+ * two different meters. */
 static const int RAIL_CYCLE[12] = { 0, 1, 2, 3, 4, 5, 6, 9, 8, 7, 15, 14 };   /* what X, X on a rail steps through */
 static const int LIP_CYCLE[6] = { 10, 11, 12, 13, 16, 17 };
 
@@ -1604,7 +1622,7 @@ static int try_grind(u32 kh, int dirx)                    // snap to the nearest
         if (t < 0 || t > 1) continue;
         float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz;
         if (px * px + pz * pz < 3.4f && sy > r->h - 1.2f && sy < r->h + 1.9f) {   /* a wide, forgiving snap: you do not have to line the rail up to the centimetre */
-            grind = i; gpos = t * len; gbal = 0; gvel = 0; grab = 0; air = 0; vert = 0; manual = 0;
+            grind = i; gpos = t * len; gbal = 0; gvel = 0; lbal = 0; lvel = 0; grab = 0; air = 0; vert = 0; manual = 0;
             gdir = (sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) >= 0 ? 1 : -1;
             yaw = atan2f(rx * gdir, rz * gdir) * DEG; yawvis = yaw;
             { int dn = dirn(dirx, (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? -1 : 0);   /* the pad picks the trick; the list is the owner's */
@@ -1647,7 +1665,7 @@ static int cope_catch(u32 kh, u32 kx)               /* kx is the key set that co
         if (wantx) { if (d2 > 0.6f) continue; }
         else if (!(vy <= 0.01f && d2 < 0.05f && !vert)) continue;   /* board on the pipe and coming down */
         if (sy < r->h - (wantx ? 0.9f : 0.35f) || sy > r->h + 0.9f) continue;
-        grind = i; gpos = t * len; gbal = 0; gvel = 0; grab = 0; air = 0; vert = 0; manual = 0; vy = 0;
+        grind = i; gpos = t * len; gbal = 0; gvel = 0; lbal = 0; lvel = 0; grab = 0; air = 0; vert = 0; manual = 0; vy = 0;
         gdir = (sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) >= 0 ? 1 : -1;
         yaw = atan2f(rx * gdir, rz * gdir) * DEG; yawvis = yaw;
         { int dx = (kh & KEY_RIGHT) ? 1 : (kh & KEY_LEFT) ? -1 : 0;
@@ -1799,9 +1817,11 @@ static int skate_game(void)
             const Rail *r = &RAILS[grind];
             float len = sqrtf((r->x1 - r->x0) * (r->x1 - r->x0) + (r->z1 - r->z0) * (r->z1 - r->z0));
             if (IS_RAIL(gtype)) gpos += gdir * (spd < 0.1f ? 0.1f : spd); else { stall_t++; spd = 0; }
-            if (IS_LIP(gtype)) gvel = gvel * 0.9f + (rand() % 200 - 100) * 0.000008f + gbal * 0.0004f + dirx * 0.004f;   /* a lip trick is a pose: it wobbles gently, LEFT / RIGHT hold it */
-            else { gvel = gvel * 0.88f + (rand() % 200 - 100) * 0.000004f + gbal * 0.0006f + dirx * 0.0014f * (gdir < 0 ? -1 : 1); }   /* a rail is steadier than it was, and LEFT / RIGHT now correct it properly */
-            gbal += gvel;
+            /* Three separate meters, as in Proving Ground: a rail, a lip and a manual each keep their own balance and
+             * their own stat, so one can be strong and another weak on the same character. The lip used to share the
+             * rail meter, so the two wobbled together and no stat could tell them apart. */
+            if (IS_LIP(gtype)) { lvel = lvel * 0.9f + (rand() % 200 - 100) * 0.000008f + lbal * 0.0004f + dirx * 0.004f * (1.0f + 0.10f * SV.st[6]); lbal += lvel; }
+            else { gvel = gvel * 0.88f + (rand() % 200 - 100) * 0.000004f + gbal * 0.0006f + dirx * 0.0014f * (gdir < 0 ? -1 : 1) * (1.0f + 0.10f * SV.st[5]); gbal += gvel; }
             combo_pts += gtype == 14 ? 12 : IS_LIP(gtype) ? 7 : 4; grind_mult = 1;
             float t = gpos / len;
             sx = r->x0 + (r->x1 - r->x0) * t; sz = r->z0 + (r->z1 - r->z0) * t; sy = r->h;
@@ -1816,7 +1836,7 @@ static int skate_game(void)
                     int n = IS_LIP(gtype) ? 6 : 12, at = 0;
                     for (int k = 0; k < n; k++) if (cyc[k] == gtype) at = k;
                     gtype = cyc[(at + 1) % n];
-                    if (IS_LIP(gtype)) { stall_t = 0; hp_done = 0; }
+                    if (IS_LIP(gtype)) { stall_t = 0; hp_done = 0; lbal = 0; lvel = 0; } else { gbal = 0; gvel = 0; }
                     add_trick(GRIND_N[gtype], GRIND_P[gtype]);
                 }
                 gtap_t = 16;
@@ -1824,10 +1844,10 @@ static int skate_game(void)
             if (gtap_t) gtap_t--;
             if (IS_LIP(gtype)) {                            /* lip trick: hold the balance; A, or the time running out, drops in */
                 if ((kd & K_GRAB) && !hp_done) { hp_done = 1; add_trick("HANDPLANT", 300); }
-                if (fabsf(gbal) > 1.3f) bail();
+                if (fabsf(lbal) > 1.3f + 0.09f * SV.st[6]) bail();   /* LIP BALANCE holds the pose: 1.3 now, 1.75 at five points */
                 else if ((ku & K_OLLIE) || (kd & K_OLLIE) || (kd & KEY_X) || stall_t >= 40) { grind = -1; air = 1; vert = 1; vturn_done = 1; air_t = 0; vy = 0.03f; spin = 0; spd = 0.09f; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; sz = sz > 0 ? AZ - 2.3f : -(AZ - 2.3f); vz_air = sz > 0 ? -0.02f : 0.02f; add_trick("DROP IN", 120); still_t = 20; }
             }
-            else if (fabsf(gbal) > 1.8f) bail();
+            else if (fabsf(gbal) > 1.8f + 0.09f * SV.st[5]) bail();   /* RAIL BALANCE: 1.8 now, 2.25 at five points */
             else if (IS_RAIL(gtype) && (kd & K_FLIP)) {                   /* flip out of the grind: keep rolling the way the rail runs */
                 grind = -1; air = 1; air_t = 0; vy = 0.2f; spin = 0; vert = 0; spd = spd < 0.1f ? 0.1f : spd; yawvis = yaw; board_reset(); ln_air = 1;
                 if (dirx) { bt[1] = 360 * dirx; add_trick("GRIND SHOVE-IT OUT", 120); } else { bt[2] = 360; add_trick("GRIND KICKFLIP OUT", 140); }
@@ -1865,7 +1885,7 @@ static int skate_game(void)
                     if (!manual && spd > 0.008f && manual_start) { manual = manual_start; mbal = 0; mvel = 0; bank_t = 0; land_win = 0; man_btn = 0; man_btn_t = 0;
                         add_trick(manual > 0 ? "MANUAL" : "NOSE MANUAL", 60); }
                     if (manual) {                                                          /* forgiving balance: weak drift, damped, a wide safe zone; up / down steer it back */
-                        mvel += (rand() % 200 - 100) * 0.000006f + mbal * 0.0005f - diry * manual * 0.0011f + dirx * 0.0004f;
+                        mvel += (rand() % 200 - 100) * 0.000006f + mbal * 0.0005f - diry * manual * (0.0011f + 0.00012f * SV.st[7]) + dirx * 0.0004f;   /* MANUAL BALANCE: the stat makes the correction stronger */
                         mvel *= 0.94f; mbal += mvel; if (!diry) mbal *= 0.995f; combo_pts += 2;
                         if (special >= 100 && seq_t && seq_b == 1 && seq_a == 2 && (kd & KEY_X)) { special = 0; add_trick("1-2-3-4 MANUAL", 800); }   /* UP, DOWN + X */
                         else if ((kd & KEY_X) && (kh & K_FLIP)) add_trick("TRUCK STAND", 180);
@@ -1876,7 +1896,7 @@ static int skate_game(void)
                             if (mb) { if (mb == man_btn && man_btn_t) add_trick(mb == 1 ? "POGO" : mb == 2 ? "HANDSTAND" : "CASPER", mb == 1 ? 120 : mb == 2 ? 160 : 700);
                                 man_btn = mb; man_btn_t = 16; } }
                         if (man_btn_t) man_btn_t--;
-                        if (fabsf(mbal) > 1.25f) { bail(); }
+                        if (fabsf(mbal) > 1.25f + 0.09f * SV.st[7]) { bail(); }   /* MANUAL BALANCE: 1.25 now, 1.70 at five points */
                     }
                 }   /* off the manual: a moment to ollie or manual again before it banks */
                 if (!bail_t) {
@@ -1956,10 +1976,10 @@ static int skate_game(void)
                     if (wr_t == 0 || (ku & K_OLLIE)) { if ((ku & K_OLLIE) && wr_t > 0) add_trick("WALLIE", 120); wr_t = 0; yaw = wr_yaw; yawvis = yaw; vy = 0.13f; spd = 0.1f; }   /* B off the wall: wallie */
                 }
                 { int sdir = (kh & KEY_R) ? 1 : (kh & KEY_L) ? -1 : 0;   /* the shoulders spin; the pad picks the trick direction */
-                  yaw -= sdir * (vert ? 6 : 7 + SV.st[3]);
-                  spin += sdir * (vert ? 6 : 7 + SV.st[3]); }
+                  yaw -= sdir * (vert ? 6 : 7 + SV.st[4]);
+                  spin += sdir * (vert ? 6 : 7 + SV.st[4]); }
                 if (vy > 0.3f) vy = 0.3f;   /* no ramp may launch the skater out of the sky box: a cliff-edged ramp gave a huge rise rate */
-                { float gr = CF.grav; if (vert) gr = 0.0064f; vy -= gr; }   /* the ICW vert gravity: no apex float, so the air is short and comes back down the wall */
+                { float gr = CF.grav; if (vert) { gr = 0.0064f - SV.st[3] * 0.0003f; if (gr < 0.0042f) gr = 0.0042f; } vy -= gr; }   /* HANG TIME holds the vert air: 0.0064 now, 0.0049 at five points */
                 sy += vy;
                 /* the apex: the wall is below the skater again. No turn happens here - the mid-air turn used to swing the board
                  * round at the top and aim it back at the middle of the park, which is the bounce the owner saw. The board only
@@ -2057,7 +2077,7 @@ static int skate_game(void)
                          * 0.30, so a plain run-up threw the skater several metres up a two metre ramp. Now a plain run-up gives
                          * about 0.6 m of air over the coping and a pumped one about 1.6 m. The board leaves from where it is; it
                          * is not lifted to the deck. */
-                        vy = 0.050f + spd * 0.50f; if (vy > 0.19f) vy = 0.19f;   /* the ICW launch: about 1.5 m over the coping at a run-up, 2.8 m pumped (it was 7 m here) */
+                        vy = 0.050f + spd * 0.50f + SV.st[2] * 0.012f; if (vy > 0.19f + SV.st[2] * 0.008f) vy = 0.19f + SV.st[2] * 0.008f;   /* AIR: about 1.5 m over the coping at a run-up, 0.23 at five points */
                         vz_air = sg * 0.0015f; spd *= 0.95f;   /* the wall is vertical at the lip: the board goes almost straight up */
                         if (kh & KEY_X) cope_catch(kh, kh);                          // hold X at the lip: grind the coping instead of flying off it
                     } else if (air && !vert && az >= AZ - 2.2f && sy < PK->qh - 0.2f) { nz = sg * (AZ - 2.25f); spd *= 0.7f; }   // flew into the wall below the lip: stop at it, do not turn him back towards the middle
@@ -2252,8 +2272,12 @@ static void credits_paint(void)
     for (int i = 0; i < (int)(sizeof L / sizeof L[0]); i++) draw_text_c(fb, font_ui_bin, 128, 44 + i * 12, L[i], i > 7 ? RGB15(16, 16, 22) : RGB15(24, 24, 28));
     fb = real; ui_flip(fb);
 }
-static const char *const ST_NAME[4] = { "SPEED", "AIR", "BALANCE", "SPIN" };
-static const char *const ST_HELP[4] = { "TOP SPEED", "OLLIE + VERT HEIGHT", "SAFER LANDINGS", "FASTER SPINS" };
+/* Eight stats, as the plan asks: one per balance meter, plus the real game's speed, ollie, air, hang time and spin.
+ * The old four were SPEED, AIR, BALANCE (landings) and SPIN; st[0] and st[1] keep their meaning, so a migrated save
+ * keeps the points it had. There is no SWITCH stat: this engine has no switch stance, and a stat that changes nothing
+ * would be a lie on the menu. */
+static const char *const ST_NAME[8] = { "SPEED", "OLLIE", "AIR", "HANG TIME", "SPIN", "RAIL BAL", "LIP BAL", "MANUAL BAL" };
+static const char *const ST_HELP[8] = { "TOP SPEED", "GROUND JUMP", "VERT AIR HEIGHT", "TIME IN A VERT AIR", "FASTER SPINS", "GRIND BALANCE", "LIP BALANCE", "MANUAL BALANCE" };
 static void stats_screen(void)
 {
     int sel = 0;
@@ -2262,23 +2286,23 @@ static void stats_screen(void)
         fill_rect(fb, 0, 0, 256, 192, RGB15(2, 2, 4));
         draw_text_c(fb, font_big_bin, 128, 6, "STATS", RGB15(31, 26, 4));
         sprintf(b, "POINTS TO SPEND: %d", sv_pts()); draw_text_c(fb, font_ui_bin, 128, 26, b, sv_pts() ? RGB15(10, 31, 12) : RGB15(20, 20, 26));
-        for (int i = 0; i < 4; i++) {
-            int y = 40 + i * 17;
-            if (i == sel) fill_rect(fb, 14, y - 2, 242, y + 14, RGB15(20, 14, 26));
+        for (int i = 0; i < 8; i++) {
+            int y = 36 + i * 12;
+            if (i == sel) fill_rect(fb, 14, y - 2, 242, y + 10, RGB15(20, 14, 26));
             sprintf(b, "%s", ST_NAME[i]); draw_text(fb, font_ui_bin, 20, y, b, RGB15(31, 31, 31));
             char bar[12]; for (int k = 0; k < 5; k++) bar[k] = k < SV.st[i] ? '#' : '-'; bar[5] = 0;
             draw_text(fb, font_ui_bin, 92, y, bar, RGB15(31, 26, 4));
             draw_text(fb, font_ui_bin, 124, y, ST_HELP[i], RGB15(26, 26, 31));
         }
-        draw_text_c(fb, font_ui_bin, 128, 112, "BEST RUNS", RGB15(31, 26, 4));
+        draw_text_c(fb, font_ui_bin, 128, 134, "BEST RUNS", RGB15(31, 26, 4));
         for (int i = 0; i < (CAMP_N ? CAMP_N : 1) && i < SV_LV; i++) {
             sprintf(b, "%d %-14.14s %6u  %d/3 GOALS%s", i + 1, level_name(i), (unsigned)SV.hi[i], sv_bits(SV.goals[i] & 7), (lv_full >> i) & 1 ? " CLEAN" : "");
-            draw_text(fb, font_ui_bin, 8, 124 + i * 10, b, RGB15(22, 22, 28));
+            draw_text(fb, font_ui_bin, 8, 144 + i * 8, b, RGB15(22, 22, 28));
         }
-        draw_text_c(fb, font_ui_bin, 128, 178, sv_ok ? "A SPEND  B BACK  (SAVED)" : "A SPEND  B BACK  (NOT SAVED)", RGB15(16, 16, 22));
+        draw_text_c(fb, font_ui_bin, 128, 182, sv_ok ? "A SPEND  B BACK  (SAVED)" : "A SPEND  B BACK  (NOT SAVED)", RGB15(16, 16, 22));
         fb = real; ui_flip(fb); swiWaitForVBlank(); input_scan(); u32 kd = keys_down();
-        if (kd & KEY_UP) sel = (sel + 3) % 4;
-        if (kd & KEY_DOWN) sel = (sel + 1) % 4;
+        if (kd & KEY_UP) sel = (sel + 7) % 8;
+        if (kd & KEY_DOWN) sel = (sel + 1) % 8;
         if ((kd & KEY_A) && sv_pts() > 0 && SV.st[sel] < 5) { SV.st[sel]++; sfx_blip(990, 40); sv_save(); }
         if (kd & (KEY_B | KEY_START)) break;
     }

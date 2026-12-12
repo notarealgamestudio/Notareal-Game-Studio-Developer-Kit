@@ -2387,6 +2387,19 @@
       "done_when": "A written note with sources states how the THPS camera follows the skater and how a THPS ramp and vert air are computed, and puts those rules next to what skate3d.c does now.",
       "updated": "2026-12-12",
       "notes": "Owner asked for the research because the ramps still have problems. docs/THPS_REFERENCE.md, from the THPS1 N64 recompilation notes (mechanics.md), the THPS2 PS1 camera source (CAMERA.cpp), the THPSource2 camera notes, the THPS1 Warehouse mesh study and the game manuals; the two strongest were read here as a spot check. Camera: follows the travel line not the board facing, slow slerp (~7.6% a frame at 30 Hz, ~3.7% when slow or in the air), holds its heading while turning on the spot, ~3.9 m back at board height, distance grows with speed, big-air branch lifts and pulls back with a ~17.6 degree down tilt. Ramps: 5-6 flat faces with a VERT flag; ground in-plane gravity 6500 against air 13000 at a fixed 30 Hz; at 49 degrees or more the outward run-up speed is turned straight up, so the board comes back down into the ramp; a vert air forces a 180 that is not scored. Gaps named in the note: our lip launch keeps a fraction of the run-up instead of turning it up, our ramp speed is a hand-tuned fudge instead of projected gravity, an ollie at the lip adds no height, and the camera has no distance or air branch. No code or ROM changed."
+    },
+    {
+      "id": "WP-7.95",
+      "phase": 7,
+      "title": "Tony Soprano DS: three balance meters and eight stats (owner's plan step 2)",
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "suggest": "freebuff",
+      "depends": ["WP-7.93"],
+      "done_when": "Rail, lip and manual each keep a separate balance meter with its own stat and bail tolerance, the stats page lists them, and an old four-stat career is kept.",
+      "updated": "2026-12-12",
+      "notes": "Owner attached TONY_SOPRANO_PRO_SKATER_HANDOFF.md ('ok here's a plan for improvements'); it is now docs/TONY_SOPRANO_UPGRADE_PLAN.md with a status row per step. Step 1 confirmed: the engine is the shared ICW 3D engine, not a placeholder. Step 2 built: lip and rail shared gbal, so a lip stall and a 50-50 wobbled the same way; now gbal/gvel (rail), lbal/lvel (lip) and mbal/mvel (manual), with bail limits 1.8 + 0.09 a point (rail), 1.3 + 0.09 (lip), 1.25 + 0.09 (manual). Stats went from 4 to 8 (SPEED, OLLIE, AIR, HANG TIME, SPIN, RAIL BAL, LIP BAL, MANUAL BAL); AIR lifts the quarter-pipe launch (0.19 + 0.008 a point), HANG TIME lowers the vert gravity (0.0064 - 0.0003, floor 0.0042); the HUD names the live meter. No SWITCH stat: no switch stance in the engine. The save record went from 37 to 41 bytes and sv_from_old() converts a four-stat career. Measured in DeSmuME: a nose stall moved lbal 0 -> 0.020 with gbal 0.000; a manual moved mbal; the record reads 41 bytes with eight slots. Tony DS 565,628 B md5 60deee18; both 12 December zips rebuilt (7,329,264 B e753a297). NOT TESTED: the handheld, the save conversion (no old save file) and the stat-to-tolerance change (the probe could not catch the coping on demand). Next plan steps: tap-icon special on the touch screen, then the creator stats, then the content checklist."
     }
   ]
 }

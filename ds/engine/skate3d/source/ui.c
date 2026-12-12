@@ -1,5 +1,6 @@
 // Bitmap-font text for the 16-bit bottom screen (atlases made by tools/gen_m1_assets.py).
 #include "icw.h"
+#include <stdio.h>
 
 // atlas: [H,0,0,0] then 95 x {u16 width, u16 offset} then 8-bit coverage pixels
 int text_width(const u8 *font, const char *s)
@@ -162,6 +163,50 @@ void input_scan(void)
 u32 keys_held(void) { return (keysHeld() & KEYS_ARM9) | pad_xy_now; }
 u32 keys_down(void) { return (((keysDown() & KEYS_ARM9) | pad_xy_down) & ~KEY_TOUCH) | (tap_now ? KEY_TOUCH : 0); }
 void touch_get(touchPosition *t) { *t = tap_pos; }
+
+// ---------------------------------------------------------------- input test
+/* The owner checks the pad on the handheld with this screen. It shows the raw ARM7 word from the mailbox, what
+ * libnds reports, and the word the game actually uses, plus a light for every button. Hold L+R in the pause menu
+ * to open it; B leaves. The L+R exit is armed only after the two buttons are let go once, so the press that opens
+ * the screen does not close it again. */
+void input_test(u16 *fb)
+{
+    extern u16 ui_back[256 * 192];   /* draw into the proven off-screen buffer, then flip: the same path the menus use */
+    int armed = 0;
+    for (;;) {
+        frame++;
+        input_scan();
+        u32 raw = 0, lib = keysHeld(), held = keys_held(), down = keys_down();
+        { Mailbox *mb = MAILBOX; if (mb->magic == MB_MAGIC_ARM7) raw = mb->keyxy; }
+        int both = (held & (KEY_L | KEY_R)) == (KEY_L | KEY_R);
+        if (!both) armed = 1;
+        if (both && armed) break;
+        if (down & KEY_B) break;
+        for (int y = 0; y < 192; y++) fill_rect(ui_back, 0, y, 256, y + 1, RGB15(2, 3, 6 + y / 40));
+        for (int y = 0; y < 24; y++) fill_rect(ui_back, 0, y, 256, y + 1, RGB15(8, 10, 22));
+        fill_rect(ui_back, 0, 24, 256, 26, RGB15(29, 23, 7));
+        draw_text_c(ui_back, font_big_bin, 128, 3, "INPUT TEST", RGB15(31, 31, 31));
+        char b[40];
+        sprintf(b, "ARM7 WORD   %04X", (unsigned)raw);  draw_text(ui_back, font_ui_bin, 8, 32, b, RGB15(31, 27, 8));
+        sprintf(b, "LIBNDS HELD %04X", (unsigned)lib);  draw_text(ui_back, font_ui_bin, 8, 46, b, RGB15(20, 28, 31));
+        sprintf(b, "GAME HELD   %04X", (unsigned)held); draw_text(ui_back, font_ui_bin, 8, 60, b, RGB15(20, 31, 20));
+        sprintf(b, "GAME DOWN   %04X", (unsigned)down); draw_text(ui_back, font_ui_bin, 8, 74, b, RGB15(28, 24, 31));
+        static const struct { const char *n; u32 k; } LT[13] = {
+            { "A", KEY_A }, { "B", KEY_B }, { "X", KEY_X }, { "Y", KEY_Y }, { "L", KEY_L }, { "R", KEY_R },
+            { "START", KEY_START }, { "SELECT", KEY_SELECT }, { "UP", KEY_UP }, { "DOWN", KEY_DOWN },
+            { "LEFT", KEY_LEFT }, { "RIGHT", KEY_RIGHT }, { "TOUCH", KEY_TOUCH } };
+        for (int i = 0; i < 13; i++) {
+            int cx = 8 + (i % 5) * 48, cy = 96 + (i / 5) * 30;
+            int on = (held & LT[i].k) != 0;
+            fill_rect(ui_back, cx, cy, cx + 44, cy + 20, on ? RGB15(6, 31, 8) : RGB15(10, 10, 14));
+            fill_rect(ui_back, cx, cy, cx + 44, cy + 1, on ? RGB15(20, 31, 20) : RGB15(20, 20, 26));
+            draw_text_c(ui_back, font_ui_bin, cx + 22, cy + 6, LT[i].n, on ? RGB15(0, 0, 0) : RGB15(22, 22, 28));
+        }
+        draw_text_c(ui_back, font_ui_bin, 128, 178, "B: BACK      L+R: BACK", RGB15(31, 27, 8));
+        ui_flip(fb);
+        swiWaitForVBlank();
+    }
+}
 
 // Off-screen buffer for bottom-screen redraws (draw here, then ui_flip to the screen in one copy: no flicker).
 u16 ui_back[256 * 192];

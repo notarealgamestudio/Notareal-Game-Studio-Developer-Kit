@@ -1,3 +1,35 @@
+## 2026-12-12 - Freebuff - INPUT TEST screen in both DS skaters
+
+The owner: "Add an INPUT TEST screen to Tony Soprano and Jabroni Hawk that shows raw REG_KEYXY, keysHeld() and the
+game's own held word, plus a light for every button, so I can check the pad on the handheld in ten seconds."
+
+`input_test(u16 *fb)` in both `ui.c` files (identical code). It draws into `ui_back` and flips, the same path the menus
+use; drawing straight into the screen pointer showed only the bottom rows in the harness, so the proven path is used.
+
+- Four words: `ARM7 WORD` (the mailbox `keyxy`), `LIBNDS HELD` (`keysHeld()`), `GAME HELD` (`keys_held()`), `GAME DOWN`
+  (`keys_down()`).
+- 13 lights: A B X Y L R START SELECT UP DOWN LEFT RIGHT TOUCH, green when held.
+- Opens with L+R: in Tony's pause menu (START, then L+R) and on the ICW main menu. B leaves; L+R leaves after one release,
+  so the press that opens it does not close it.
+
+Measured in headless DeSmuME on the shipped files (bottom-screen framebuffer read at `0x06200000`):
+
+| Held | ARM7 WORD | LIBNDS HELD | GAME HELD | Light |
+|---|---|---|---|---|
+| nothing | 0000 | 5C00 | 0000 | none |
+| X | 0400 | 5C00 | 0400 | X |
+| Y | 0800 | 5C00 | 0800 | Y |
+| L+R | 0000 | 5F00 | 0300 | L, R |
+
+So the ARM7 word carries libnds bit positions for X and Y, the game word follows it, and libnds's own word is the phantom
+`5C00` the handoff describes (X, Y, TOUCH, DEBUG held with nothing pressed). The screen is the proof the owner asked for.
+
+Screenshots: `docs/shots/input_test_tony.png`, `docs/shots/input_test_icw.png`.
+
+Shipped: Tony Soprano 574,852 md5 `f844d8f9`, ICW 1,950,084 md5 `0158391f`, the README block and rows, both 12-12 zips
+(7,361,737 B `1fceda7d`) and the two release entries (42,942,976 B `dc8abb57`). NOT PLAYED on the handheld: the words
+above come from the emulator, and the owner still has to press the buttons on the RG DS Plus.
+
 ## 2026-12-12 - Freebuff - Grab poses from the side, and METHOD as an extended tweak
 
 The owner: "The grab pose sheet still looks like a squat from behind. Render the 13 grabs from the side and a three-quarter

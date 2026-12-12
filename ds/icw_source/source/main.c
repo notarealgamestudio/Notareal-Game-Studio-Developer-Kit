@@ -30,8 +30,9 @@ static void show_menu(int hot)
         fill_rect(ui_back, b->x - 2, b->y - 2, b->x + b->w + 2, b->y + 2, c); fill_rect(ui_back, b->x - 2, b->y + b->h - 2, b->x + b->w + 2, b->y + b->h + 2, c);
         fill_rect(ui_back, b->x - 2, b->y, b->x + 2, b->y + b->h, c); fill_rect(ui_back, b->x + b->w - 2, b->y, b->x + b->w + 2, b->y + b->h, c);
     }
-    {   // footer strip: dark and empty, with no text and no entry
+    {   // footer strip: the pad check lives here, so the owner can reach it in one press from the menu
         fill_rect(ui_back, 4, 166, 252, 190, RGB15(20, 21, 32)); fill_rect(ui_back, 5, 167, 251, 189, RGB15(9, 9, 16));
+        draw_text_c(ui_back, font_ui_bin, 128, 174, "L+R: INPUT TEST", RGB15(31, 27, 8));
     }
     ui_flip(sub);
 }
@@ -199,6 +200,7 @@ int main(void)
 
         input_scan();
         u32 k = keys_down();
+        if ((keys_held() & (KEY_L | KEY_R)) == (KEY_L | KEY_R)) { input_test(sub); show_menu(hot); continue; }
         if (k & KEY_TOUCH) {
             touchPosition tp;
             touch_get(&tp);

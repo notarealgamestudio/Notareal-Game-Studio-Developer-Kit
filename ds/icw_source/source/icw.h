@@ -116,6 +116,7 @@ void ui_flip(u16 *dst);
 void input_scan(void);
 u32 keys_down(void);
 u32 keys_held(void);   // libnds keys plus the ARM7's X / Y buttons; use this instead of keysHeld()
+void input_test(u16 *fb);   // pad check screen: raw ARM7 word, libnds word, game word, a light per button
 void touch_get(touchPosition *t);
 int text_width(const u8 *font, const char *s);
 void draw_text(u16 *fb, const u8 *font, int x, int y, const char *s, u16 col);

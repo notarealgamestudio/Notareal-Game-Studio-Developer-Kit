@@ -21,7 +21,35 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Newest (12 December, latest): the vert ramp works like a Tony Hawk pipe in
+Newest (12 December, latest): both DS skaters have an INPUT TEST screen, so
+you can check the pad on the handheld in ten seconds.
+
+  How to open it:
+    Tony Soprano: press START to pause, then hold L+R.
+    Jabroni Hawk: on the main menu, hold L+R.
+  B leaves the screen. L+R leaves it too, after you let go once.
+
+  The screen shows four words and a light for every button:
+    ARM7 WORD   the shared ARM7's key word from the mailbox (X, Y, touch)
+    LIBNDS HELD what libnds reports on the ARM9
+    GAME HELD   the word the game uses
+    GAME DOWN   the buttons that went down this frame
+
+  Measured in headless DeSmuME on these files:
+    nothing held:  ARM7 0000, LIBNDS 5C00, GAME 0000
+    X held:        ARM7 0400, LIBNDS 5C00, GAME 0400, X light on
+    Y held:        ARM7 0800, LIBNDS 5C00, GAME 0800, Y light on
+    L+R held:      ARM7 0000, LIBNDS 5F00, GAME 0300, L and R lights on
+  LIBNDS 5C00 with nothing pressed is the fault the handoff describes: X, Y,
+  touch and debug read as held on the ARM9. The game word masks those out and
+  takes X and Y from the ARM7, so it is clean.
+
+  Screenshots: docs/shots/input_test_tony.png and docs/shots/input_test_icw.png.
+
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 574,852 f844d8f9
+  roms/NDS/ICW Indie Promotion.nds 1,950,084 0158391f
+
+Before that (12 December): the vert ramp works like a Tony Hawk pipe in
 both DS skaters, and the push animation is a stroke again.
 
   Measured on a debug build of the skate engine, riding the south quarter pipe
@@ -393,10 +421,10 @@ roms/NDS
   Cosmos Keeper.nds                          348,548  6f587151
   Friendship Bracelets.nds                   252,804  cc3f3abd
   Hollow Chorus.nds                          333,188  36115558
-  ICW Indie Promotion.nds                  1,949,060  dfa351f
+  ICW Indie Promotion.nds                  1,950,084  0158391f
   Moonlight Holler.nds                       382,340  3e556459
   Somari Maker.nds                           523,652  0c926e07
-  Tony Soprano Pro Skater - Glorified Crew.nds 573,828 cd63543
+  Tony Soprano Pro Skater - Glorified Crew.nds 574,852 f844d8f9
 
 roms/N64
   BMac Goes to War.z64                     2,101,248  6c9a39c8

@@ -1855,7 +1855,9 @@ static int skate_game(void)
             draw_text_c(fb, font_big_bin, 128, 72, "PAUSED", RGB15(31, 27, 4));
             draw_text_c(fb, font_ui_bin, 128, 96, "START: RESUME", RGB15(28, 28, 31));
             draw_text_c(fb, font_ui_bin, 128, 110, "SELECT: END RUN", RGB15(28, 28, 31));
-            for (;;) { skate_draw(); swiWaitForVBlank(); input_scan(); u32 pk = keys_down(); if (pk & KEY_START) break; if (pk & KEY_SELECT) { endrun = 1; break; } }
+            draw_text_c(fb, font_ui_bin, 128, 124, "L+R: INPUT TEST", RGB15(31, 27, 8));
+            for (;;) { skate_draw(); swiWaitForVBlank(); input_scan(); u32 pk = keys_down(); if (pk & KEY_START) break; if (pk & KEY_SELECT) { endrun = 1; break; }
+                if ((keys_held() & (KEY_L | KEY_R)) == (KEY_L | KEY_R)) { input_test(fb); skate_hud(); break; } }
             if (endrun) break;
             skate_hud(); continue;
         }

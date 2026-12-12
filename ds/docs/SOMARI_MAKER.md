@@ -162,3 +162,50 @@ check: that script already fails earlier steps (undo, hand pan, zoom, theme) tha
 spin-dash step is not reached cleanly.
 
 ROM: `somari_maker.nds` 522,620 B, md5 `70a93626`.
+
+## 13. The Feather power-up (2026-12-12)
+
+The first Somari-native power-up from `SOMARI_MAKER_SMM_GAPS.md`, built end to end.
+
+- **Item tab.** ITEMS now holds seven cells (36 px wide, so seven still fit across the 256 px bag) and the seventh is
+  `FEATHER (A:GLIDE)`. The bag art, the status line and the tap hit test all use the same 36 px cell, so the cell is
+  picked with a stylus like every other item.
+- **Art sheet.** `tools/gen_maker_art.py` draws `feather` (`spr_item(3)`, a gold vane on a white quill) next to the
+  grow, bolt and star items, so it lands in `art.bin`, in `mk_atlas.h` as `A_FEATHER`, and in the
+  `sprites_meadow/cavern/fortress.png` sheets. The tile bobs in the level the way the key does, so it reads as a pickup.
+- **Play.** Touch the feather and the hero grows if he is small and gets `pw = 3`; the HUD chip reads `FEATHER` and a
+  small feather is drawn at his back. **Hold A in the air** to glide: the fall speed is clamped to `0x70` (~0.44 px a
+  frame) until A is let go. **Press DOWN in the air** to dive: the fall speeds up past the normal cap (to `0x900`), and a
+  dive that lands on bricks smashes them, with brick debris, and the hero drops through the hole. Bumping bricks from
+  below still breaks them, as with the other power-ups. A hit takes the feather back to big (`pw = 1`), the same rule the
+  bolt has; the dive and glide flags reset.
+- **Save.** The feather is a normal tile (`T_FEATHER`), so it is written into the level layers and rides in `<rom>.sav`,
+  the eight slots, the `.nrl` export and the studio `MKLV` levels with no format change. The id was appended to the end of
+  the tile list, so an older save maps to the same tiles it did before.
+
+Two input fixes came out of testing this on the emulator, both in `source/snd.c`:
+
+- The editor took the first stylus tap and then ignored every other tap, because `snd_input()` compared the ARM7 register's
+  touch bit against the libnds key bit, which is always true, so libnds was told the screen was touched every frame. It now
+  copies the pen position only while the pen is down, like ICW.
+- The ARM9 also now takes the pen position from the ARM7 mailbox (`snd_touch`) instead of the ARM9's own SPI read, and the
+  ARM7's `0xFFFF` fill before its first poll is no longer passed to libnds as "every key held" (that phantom press started
+  a test play from the editor on the first frames).
+
+**Checked in DeSmuME,** on test builds of this source (the emulator here reports the pen stuck down, so the editor shots
+come from a build that opens on the ITEMS tab with the feather selected, and the pad keys drive play):
+
+- `ds/artifacts/somari_maker/screens/somari_feather_editor.png` - ITEMS tab, FEATHER cell selected, `PEN: FEATHER
+  (A:GLIDE)` in the status line, two feather pickups placed on the level.
+- `somari_feather_pickup.png` - the feather art in play, sitting on a brick platform.
+- `somari_feather_glide.png` - A held in the air: the debug strip reads `PW3 GLIDE`, and the hero's y went 17 -> 28 -> 44
+  over 90 emulated frames, a slow float instead of a fall.
+- `somari_feather_dive.png`, `somari_feather_dive_hole.png` - DOWN in the air over a brick pillar: the strip reads `DIVE`,
+  the brick he lands on is gone, debris flies, and he is below the top of the pillar with a hole through it.
+
+**Not verified:** not played on the RG DS Plus; the walk-into-the-feather pickup was not caught on camera (the test builds
+started with the feather already held, and the pickup tile is only seen in place); the bag cell tap was not driven on the
+emulator because its touch panel reports a stuck pen, so the cell is shown selected rather than tapped; the sound of the
+power-up chime was not heard.
+
+ROM: `somari_maker.nds` 524,676 B, md5 `707bdf36`.

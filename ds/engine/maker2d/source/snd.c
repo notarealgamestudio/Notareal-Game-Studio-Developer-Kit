@@ -12,10 +12,17 @@ void snd_sample_ch(int ch, const void *data, u32 bytes, int fmt, int hz, int vol
 void snd_stop(int ch) { if (ch >= 0) post(head(MB_KILL, ch, 0, 0), 0, 0, 0); }
 void snd_master(int vol) { post(head(MB_MASTER, 0, vol, 0), 0, 0, 0); }
 void setTransferInputData(touchPosition *touch, u16 buttons);
+touchPosition snd_touch;   // the ARM7's last pen reading (px/py on the touch screen); valid while KEY_TOUCH is held
 void snd_input(void)
 {
-    Mailbox *mb = MAILBOX; if (mb->magic != MB_MAGIC_ARM7) return; touchPosition t = { 0 }; u16 k = mb->keyxy;
-    if (!(k & KEYXY_TOUCH)) { t.rawx = mb->rawx; t.rawy = mb->rawy; t.px = mb->px; t.py = mb->py; }
+    Mailbox *mb = MAILBOX; if (mb->magic != MB_MAGIC_ARM7) return; touchPosition t = { 0 };
+    // The ARM7 fills the word with 0xFFFF before its first poll, and libnds reads that as every key held (START too),
+    // so the first frames of the game would act on a phantom press. Trust the word only after a real poll.
+    u16 k = mb->frame7 ? mb->keyxy : 0; if (k == 0xFFFF) k = 0;   // 0xFFFF = the fill the ARM7 writes before its first poll
+    // Copy the pen position only while the pen is down. The old test compared the ARM7 register's touch bit
+    // (KEYXY_TOUCH) against a word that carries KEY_TOUCH, so it was always true: libnds then saw a touch every
+    // frame and the editor took the first tap only, because every tap after it looked like the same held press.
+    if (k & KEY_TOUCH) { t.rawx = mb->rawx; t.rawy = mb->rawy; t.px = mb->px; t.py = mb->py; snd_touch = t; }
     setTransferInputData(&t, k);
 }
 void snd_psg_ch(int ch, int duty, int hz, int vol, int pan) { post(head(MB_PSG, ch, vol, pan), 0, duty, snd_t(hz * 8)); }

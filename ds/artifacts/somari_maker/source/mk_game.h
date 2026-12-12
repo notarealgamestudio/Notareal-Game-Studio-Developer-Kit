@@ -16,7 +16,7 @@ static Lf lf[MAXL]; static int nlf, nwarp, wx[8], wy[8];
 static En en[MAXE]; static Part pa[MAXP];
 static int prng = 12345; static int rnd(void) { prng = prng * 1103515245 + 12345; return (prng >> 16) & 0x7fff; }
 
-typedef struct { Body b; int keys, onlift, skid, roll, jspin, crouch, sdc, inloop, lang, lspd, ldir, lidx, intube, tidx, tidir, tprog, tspd, slope, pw, star, inv, dir, ground, coy, jbuf, dj, anim, coins, dead, deadt, win, wint, shootcd, frames, onspr, spark; } Pl;   // spark: SONICHU's one-a-level screen clear, 0 = used
+typedef struct { Body b; int keys, onlift, skid, roll, jspin, crouch, sdc, inloop, lang, lspd, ldir, lidx, intube, tidx, tidir, tprog, tspd, slope, pw, star, inv, dir, ground, coy, jbuf, dj, anim, coins, dead, deadt, win, wint, shootcd, frames, onspr, spark, glide, dive; } Pl;   // spark: SONICHU's one-a-level screen clear, 0 = used
 static Pl P; static int ptheme, phero, bosses, boss_total, boss_hpmax, pmsg_t; static char pmsg[28]; static int camx, play_clear, frm;
 static int sx0, sy0;   // start position
 
@@ -128,7 +128,7 @@ static void p_hurt(void)
 {
     if (P.star > 0 || P.inv > 0 || P.dead || P.win) return;
     p_hits++;
-    if (P.pw > 0) { P.pw = P.pw == 2 ? 1 : 0; if (P.pw == 0) p_size(0); P.inv = 100; sfx_hurt(); return; }
+    if (P.pw > 0) { P.pw = P.pw >= 2 ? 1 : 0; P.glide = P.dive = 0; if (P.pw == 0) p_size(0); P.inv = 100; sfx_hurt(); return; }
     P.dead = 1; deaths++; P.deadt = 0; P.b.vy = -(5 << FXS) / 1; P.b.vx = 0; sfx_hurt(); say_p("OUCH!", 60);
 }
 static void p_kill_now(void) { if (P.dead) return; P.pw = 0; P.star = 0; P.inv = 0; p_hurt(); }
@@ -161,6 +161,16 @@ static void boss_hit(En *e, int dmg)
     }
 }
 
+// Feather dive: a dive that lands on bricks smashes them and the hero drops through the hole. The cells checked are his
+// own row and the few pixels below his feet, so the break is always the floor he just hit.
+static void dive_break(Mv *m)
+{
+    if (P.pw != 3 || !P.dive) return;
+    int x0 = P.b.x >> FXS, x1 = x0 + P.b.w - 1, y1 = (P.b.y >> FXS) + P.b.h - 1, n = 0;
+    for (int ty = y1 >> 4; ty <= (y1 + 5) >> 4; ty++) for (int tx = x0 >> 4; tx <= x1 >> 4; tx++)
+        if (tile_at(tx, ty) == T_BRICK) { pt[ty][tx] = T_AIR; burst(tx * 16 + 8, ty * 16 + 8, 6, brk_col()); n++; }
+    if (n) { P.ground = 0; P.b.y += (s32)2 << FXS; P.b.vy = 0x300; if (m) m->ground = 0; sfx_stomp(); }
+}
 static int slope_snap(int wasg)   // 45-degree slopes: snap the feet to the slope surface (non-solid tiles, so they are walkable in both directions)
 {
     int fx = (P.b.x >> FXS) + P.b.w / 2, by = (P.b.y >> FXS) + P.b.h; if (P.b.vy < 0) return 0;
@@ -352,6 +362,15 @@ static void p_update(int kh, int kd)
     else if (P.jbuf > 0 && ptheme == TH_WATER && !P.ground) { P.b.vy = -0x3a0; P.jbuf = 0; sfx_jump(); burst((P.b.x >> FXS) + 6, (P.b.y >> FXS) + P.b.h, 3, CRGB(20, 28, 31)); }
     else if (P.jbuf > 0 && P.dj && !P.ground) { P.b.vy = -0x480; P.dj = 0; P.jbuf = 0; sfx_jump(); burst((P.b.x >> FXS) + 6, (P.b.y >> FXS) + P.b.h, 4, CRGB(24, 28, 31)); }
     P.b.vy += g; if (P.b.vy < 0 && !(kh & KEY_A)) P.b.vy += g; if (P.b.vy > tf) P.b.vy = tf;
+    // feather: hold A in the air to glide down slowly, press DOWN to dive. A dive smashes the bricks it lands on.
+    P.glide = 0;
+    if (P.pw == 3 && !P.ground)
+    {
+        if (down) { P.dive = 1; P.b.vy += 0x98; }
+        else if (!P.dive && (kh & KEY_A) && P.b.vy > 0) { P.b.vy = 0x70; P.glide = 1; }
+        if (P.b.vy > 0x900) P.b.vy = 0x900;
+    }
+    else P.dive = 0;
     // bolts
     if (P.pw == 2 && (kd & (KEY_B | KEY_Y)) && P.shootcd == 0)
     {
@@ -362,6 +381,7 @@ static void p_update(int kh, int kd)
     int ob = (P.b.y >> FXS) + P.b.h; if (P.onlift) P.b.x += (s32)lf[P.onlift - 1].dx << FXS; P.onlift = 0;
     hid_up = 1; move_body(&P.b, &m, 1); hid_up = 0;
     P.ground = m.ground; P.slope = 0; { int st = slope_snap(wasg); if (st) { P.slope = st; P.ground = 1; m.ground = 1; if (P.roll || abs(P.b.vx) > 0x30) P.b.vx += st == T_SLOPER ? -(P.roll ? 0x14 : 0x0c) : (P.roll ? 0x14 : 0x0c); } }
+    if (P.pw == 3 && P.dive) dive_break(&m);
     if (P.ground) P.jspin = 0; if (P.roll && P.ground && abs(P.b.vx) < 0x30 && !P.slope) P.roll = 0;
     if (P.b.vy >= 0) for (int i = 0; i < nlf; i++)
     {
@@ -400,6 +420,7 @@ static void p_update(int kh, int kd)
           int t = tile_at(tx, ty);
           if (t == T_KEY) { pt[ty][tx] = T_AIR; P.keys++; sfx_power(); say_p("GOT KEY", 50); }
           else if (t == T_COIN) { pt[ty][tx] = T_AIR; P.coins++; sfx_coin(); }
+          else if (t == T_FEATHER) { pt[ty][tx] = T_AIR; if (P.b.h == 14) p_size(1); P.pw = 3; P.dive = 0; P.inv = 30; sfx_power(); say_p("FEATHER! HOLD A TO GLIDE", 100); }
           else if (t == T_SPIKE && y1 > ty * 16 + 7) p_hurt();
           else if (t == T_CHECK) { if (!(cp_set && cp_tx == tx && cp_ty == ty)) { cp_set = 1; cp_tx = tx; cp_ty = ty; cp_x = tx * 16 + 2; cp_y = ty * 16 + 16 - 14; say_p("CHECKPOINT", 60); sfx_power(); } }
           else if (((tile_at(tx, ty + 1) == T_BURNER) || (tile_at(tx, ty + 2) == T_BURNER && tile_at(tx, ty + 1) != T_BURNER)) && ((frm + tx * 17) % 150) < 80) p_hurt();

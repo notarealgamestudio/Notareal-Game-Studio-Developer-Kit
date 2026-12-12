@@ -9,7 +9,8 @@
 #define NCAMP 40
 
 enum { T_AIR, T_GROUND, T_BRICK, T_HARD, T_QCOIN, T_QGROW, T_QSHOOT, T_QSTAR, T_SPIKE, T_SPRING, T_COIN, T_GOAL, T_START, T_ONEWAY, T_USED,
-       T_HIDDEN, T_NOTE, T_PIPE, T_CONVL, T_CONVR, T_CHECK, T_BURNER, T_FIREBAR, T_SLOPER, T_SLOPEL, T_LOOP, T_BOOSTR, T_BOOSTL, T_KEY, T_DOOR, T_WARP, T_LIFT, T_FALL, T_TUNNEL, T_NT };
+       T_HIDDEN, T_NOTE, T_PIPE, T_CONVL, T_CONVR, T_CHECK, T_BURNER, T_FIREBAR, T_SLOPER, T_SLOPEL, T_LOOP, T_BOOSTR, T_BOOSTL, T_KEY, T_DOOR, T_WARP, T_LIFT, T_FALL, T_TUNNEL,
+       T_FEATHER, T_NT };   // new items go on the end: the tile ids are written into .sav and .nrl level files
 enum { O_NONE, O_WALK, O_SHELL, O_FLY, O_SPIKER, O_BHOP, O_BTHR, O_BCHG, O_BFLM, O_BGAT, O_NO };
 #define O_WING 64
 #define O_ALT 32         // tile variant bit (tap the same item again): fast conveyor, tall burner, high spring, warp to the sub area
@@ -41,17 +42,19 @@ enum { K_TILE, K_OBJ };
 typedef struct { u8 kind, id; const char *name; } Item;
 enum { TAB_LAND, TAB_BLOCK, TAB_ITEM, TAB_FOE, TAB_BOSS, TAB_GIZMO, TAB_SPIN, TAB_PLAT, NTAB };
 static const char *const TAB_NAMES[NTAB] = { "GROUND", "BLOCKS", "ITEMS", "ENEMIES", "BOSSES", "GADGETS", "SPIN", "PIECES" };
-static const Item BAG[NTAB][6] = {
+#define NBAG 7
+static const Item BAG[NTAB][NBAG] = {
     { { K_TILE, T_GROUND, "GROUND" }, { K_TILE, T_BRICK, "BRICK" }, { K_TILE, T_HARD, "HARD BLOCK" }, { K_TILE, T_ONEWAY, "LEDGE (JUMP THROUGH)" }, { K_TILE, T_PIPE, "PIPE" }, { 0, 0, 0 } },
     { { K_TILE, T_QCOIN, "? BLOCK: COIN" }, { K_TILE, T_QGROW, "? BLOCK: GROW" }, { K_TILE, T_QSHOOT, "? BLOCK: BOLT" }, { K_TILE, T_QSTAR, "? BLOCK: STAR" }, { K_TILE, T_HIDDEN, "HIDDEN BLOCK" }, { K_TILE, T_NOTE, "NOTE BLOCK" } },
-    { { K_TILE, T_COIN, "COIN" }, { K_TILE, T_SPRING, "SPRING (TAP AGAIN: HIGH)" }, { K_TILE, T_SPIKE, "SPIKES" }, { K_TILE, T_START, "START" }, { K_TILE, T_GOAL, "GOAL FLAG" }, { K_TILE, T_CHECK, "CHECKPOINT" } },
+    { { K_TILE, T_COIN, "COIN" }, { K_TILE, T_SPRING, "SPRING (TAP AGAIN: HIGH)" }, { K_TILE, T_SPIKE, "SPIKES" }, { K_TILE, T_START, "START" }, { K_TILE, T_GOAL, "GOAL FLAG" }, { K_TILE, T_CHECK, "CHECKPOINT" },
+      { K_TILE, T_FEATHER, "FEATHER (A:GLIDE)" } },
     { { K_OBJ, O_WALK, "WALKER (TAP AGAIN: WINGS)" }, { K_OBJ, O_SHELL, "SHELLBACK (TAP AGAIN: WINGS)" }, { K_OBJ, O_FLY, "SWOOPER" }, { K_OBJ, O_SPIKER, "SPIKER (TAP AGAIN: WINGS)" }, { 0, 0, 0 }, { 0, 0, 0 } },
     { { K_OBJ, O_BHOP, "BOSS: HOPPER" }, { K_OBJ, O_BTHR, "BOSS: THROWER" }, { K_OBJ, O_BCHG, "BOSS: CHARGER" }, { K_OBJ, O_BFLM, "BOSS: FLAMER" }, { K_OBJ, O_BGAT, "BOSS: DR. GATORMAN" }, { 0, 0, 0 } },
     { { K_TILE, T_CONVL, "CONVEYOR LEFT (TAP AGAIN: FAST)" }, { K_TILE, T_CONVR, "CONVEYOR RIGHT (TAP AGAIN: FAST)" }, { K_TILE, T_BURNER, "FLAME BURNER (TAP AGAIN: TALL)" }, { K_TILE, T_FIREBAR, "FIRE BAR" }, { 0, 0, 0 }, { 0, 0, 0 } },
     { { K_TILE, T_LOOP, "LOOP (NEEDS SPEED)" }, { K_TILE, T_SLOPER, "SLOPE UP-RIGHT" }, { K_TILE, T_SLOPEL, "SLOPE UP-LEFT" }, { K_TILE, T_BOOSTR, "BOOST PAD RIGHT" }, { K_TILE, T_BOOSTL, "BOOST PAD LEFT" }, { K_TILE, T_TUNNEL, "TUNNEL: RUN IN LOW, OUT HIGH" } },
     { { K_TILE, T_LIFT, "LIFT (MOVES SIDEWAYS)" }, { K_TILE, T_FALL, "FALLING LIFT" }, { K_TILE, T_KEY, "KEY" }, { K_TILE, T_DOOR, "DOOR (NEEDS KEY)" }, { K_TILE, T_WARP, "WARP PIPE (TAP AGAIN: TO SUB AREA)" }, { 0, 0, 0 } },
 };
-static int tab_n(int tab) { int n = 0; while (n < 6 && BAG[tab][n].name) n++; return n; }
+static int tab_n(int tab) { int n = 0; while (n < NBAG && BAG[tab][n].name) n++; return n; }
 // items that have a second setting on the same cell: tap the same item again to flip it (O_ALT)
 static int has_alt(int id) { return id == T_CONVL || id == T_CONVR || id == T_SPRING || id == T_BURNER || id == T_WARP; }
 
@@ -101,6 +104,7 @@ static void draw_tile(int id, int x, int y, int s, const u8 (*T)[LW], int len, i
     case T_BOOSTR: put(AR(A_BOOSTR0 + f2 * 256), 16, 16, x, y, s, 0); break;
     case T_BOOSTL: put(AR(A_BOOSTL0 + f2 * 256), 16, 16, x, y, s, 0); break;
     case T_KEY: put(AR(A_KEY), 16, 16, x, y + ((gfrm >> 3) & 1) * (s >= 12), s, 0); break;
+    case T_FEATHER: put(AR(A_FEATHER), 16, 16, x, y + ((gfrm >> 2) & 1) * (s >= 12), s, 0); break;   // bobs, so it reads as a pickup
     case T_DOOR: put(AR(A_DOOR), 16, 16, x, y, s, 0); break;
     case T_WARP: { static const u16 PC[4] = { CRGB(30, 25, 4), CRGB(6, 28, 31), CRGB(31, 12, 24), CRGB(8, 30, 8) }; int sub = draw_o && (draw_o[ty][tx] & O_ALT); put(AR(A_PIPETOP), 16, 16, x, y, s, 0); rect(x + s / 2 - 2, y + s / 2 - 1, 4, 4, 0x8000); rect(x + s / 2 - 1, y + s / 2, 2, 2, sub ? CRGB(31, 26, 4) : PC[warp_pair(T, len, tx, ty) & 3]); break; }
     case T_LIFT: case T_FALL: for (int k = 0; k < 3; k++) put(AR((id == T_FALL ? A_FALL0 : A_LIFT0) + k * 512), 16, 16, x + k * s, y, s, 0); break;

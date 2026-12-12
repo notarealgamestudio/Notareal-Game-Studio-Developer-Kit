@@ -18,6 +18,7 @@ void snd_noise_ch(int ch, int hz, int vol, int pan);
 void snd_master(int vol);
 void snd_input(void);
 void snd_stop(int ch);
+extern touchPosition snd_touch;
 extern const unsigned char nr_gamedata[];
 
 #include "mk_draw.h"
@@ -354,6 +355,7 @@ static void draw_player(void)
     if (big && pose > 6) pose = 0;
     hero_pose_draw(x, bot - (big ? 28 : 16), big, phero, pose, P.dir < 0, star);
     if (P.pw == 2) rect(x + (P.dir > 0 ? 13 : 0), bot - (big ? 16 : 8), 3, 3, CRGB(10, 28, 31));
+    if (P.pw == 3) blit_sc(AR(A_FEATHER), 16, 16, x + (P.dir > 0 ? -7 : 10), bot - (big ? 25 : 13) - (P.glide ? 2 : 0), 9, 9, P.dir < 0);   // the held feather, tipped as he glides
 }
 static void hud_chip(int x, int y, int w) { rect(x, y, w, 13, 0x8000); rect(x + 1, y + 1, w - 2, 11, CRGB(2, 2, 8)); }
 static void draw_play_top(void)
@@ -363,7 +365,7 @@ static void draw_play_top(void)
     for (int i = 0; i < MAXP; i++) if (pa[i].life > 0) { rect(pa[i].x - camx, pa[i].y, 2, 2, pa[i].c); }
     hud_chip(2, 2, 60); blit(AR(A_COIN0 + ((gfrm >> 3) & 3) * 256), 16, 16, 3, 0, 0, 0); sprintf(b, "x%02d", P.coins); text(22, 4, b, C_GOLD);
     if (ptimer) { int sec = (ptime_left + 59) / 60; if (sec < 0) sec = 0; sprintf(b, "%03d", sec); hud_chip(110, 2, 36); text(116, 4, b, sec < 30 && (gfrm & 8) ? C_RED : C_WHITE); }
-    hud_chip(178, 2, 76); text(181, 4, P.pw == 2 ? "BOLT" : P.pw == 1 ? "BIG" : "SMALL", C_WHITE); if (P.star > 0) text(237, 4, "*", C_GOLD);
+    hud_chip(178, 2, 76); text(181, 4, P.pw == 3 ? "FEATHER" : P.pw == 2 ? "BOLT" : P.pw == 1 ? "BIG" : "SMALL", C_WHITE); if (P.star > 0) text(237, 4, "*", C_GOLD);
     if (play_ctx == C_CHAL) { sprintf(b, "LIVES %d", ch_lives); hud_chip(2, 17, 76); text(5, 19, b, C_WHITE); }
     if (pcond != CT_GOAL)
     {
@@ -576,7 +578,7 @@ static void edit_update(void)
             int k = (tx_ - 8) / 60; if (k >= 0 && k < TABP) { int t = tabpage * TABP + k; if (t < NTAB) { ed_tab = t; ed_idx = 0; ed_tool = TL_DRAW; ui_tap(); } }
             return;
         }
-        if (ty_ >= BAG_Y && ty_ < BAG_Y + 32) { int k = tx_ / 40; if (k < tab_n(ed_tab)) { ed_idx = k; ed_tool = TL_DRAW; ui_tap(); } return; }
+        if (ty_ >= BAG_Y && ty_ < BAG_Y + 32) { int k = tx_ / 36; if (k < tab_n(ed_tab)) { ed_idx = k; ed_tool = TL_DRAW; ui_tap(); } return; }
         if (cell_at(tx_, ty_, &c, &r))
         {
             last_c = last_r = -1; moving = 0; pan_on = 0;
@@ -666,14 +668,14 @@ static void draw_edit_bottom(void)
     rect(0, BAG_Y - 1, 256, 36, 0x8000); rect(0, BAG_Y, 256, 34, CRGB(3, 3, 8));
     for (int k = 0; k < tab_n(ed_tab); k++)
     {
-        const Item *it = &BAG[ed_tab][k]; int x = k * 40 + 1, y = BAG_Y + 1; panel(x, y, 38, 32, (k == ed_idx && ed_tool == TL_DRAW) ? CRGB(11, 11, 3) : C_BTN);
+        const Item *it = &BAG[ed_tab][k]; int x = k * 36 + 1, y = BAG_Y + 1; panel(x, y, 34, 32, (k == ed_idx && ed_tool == TL_DRAW) ? CRGB(11, 11, 3) : C_BTN);
         reveal = 1; set_pal(W.theme, W.style); draw_o = 0;
-        if (it->kind == K_OBJ) { draw_obj(it->id, x + 11, y + 8, 16, 1, 0); }
-        else if (it->id == T_LIFT || it->id == T_FALL) draw_tile(it->id, x + 4, y + 12, 10, W.t, W.len, 0, 0);
-        else if (it->id == T_LOOP) blit_sc(AR(A_RING), 64, 64, x + 7, y + 3, 24, 26, 0);
-        else if (it->id == T_TUNNEL) { blit_sc(AR(A_TUBE0), 16, 16, x + 8, y + 5, 9, 8, 0); blit_sc(AR(A_TUBE4), 16, 16, x + 8, y + 13, 9, 8, 0); blit_sc(AR(A_TUBE8), 16, 16, x + 8, y + 21, 9, 8, 0); }
-        else if (it->id == T_PIPE || it->id == T_ONEWAY || it->id == T_GOAL) { static u8 dummy[LH][LW]; dummy[1][1] = it->id == T_ONEWAY ? T_ONEWAY : T_AIR; draw_tile(it->id, x + 11, y + 8, 16, dummy, 5, 1, 1); }
-        else draw_tile(it->id, x + 11, y + 8, 16, W.t, W.len, 0, 0);
+        if (it->kind == K_OBJ) { draw_obj(it->id, x + 9, y + 8, 16, 1, 0); }
+        else if (it->id == T_LIFT || it->id == T_FALL) draw_tile(it->id, x + 3, y + 12, 10, W.t, W.len, 0, 0);
+        else if (it->id == T_LOOP) blit_sc(AR(A_RING), 64, 64, x + 5, y + 3, 24, 26, 0);
+        else if (it->id == T_TUNNEL) { blit_sc(AR(A_TUBE0), 16, 16, x + 12, y + 5, 9, 8, 0); blit_sc(AR(A_TUBE4), 16, 16, x + 12, y + 13, 9, 8, 0); blit_sc(AR(A_TUBE8), 16, 16, x + 12, y + 21, 9, 8, 0); }
+        else if (it->id == T_PIPE || it->id == T_ONEWAY || it->id == T_GOAL) { static u8 dummy[LH][LW]; dummy[1][1] = it->id == T_ONEWAY ? T_ONEWAY : T_AIR; draw_tile(it->id, x + 9, y + 8, 16, dummy, 5, 1, 1); }
+        else draw_tile(it->id, x + 9, y + 8, 16, W.t, W.len, 0, 0);
         draw_o = W.o;
     }
     rect(0, 177, 256, 15, 0x8000); rect(0, 178, 256, 14, CRGB(1, 1, 4));
@@ -897,6 +899,7 @@ static void draw_play_bottom(void)
     char b[40]; bot_bg(); set_pal(ptheme, 1); textc(128, 8, play_ctx == C_TEST ? "TEST PLAY" : play_ctx == C_CAMP ? CW.name : play_ctx == C_CHAL ? CW.name : "PLAYING", C_ACC);
     sprintf(b, "%s   COINS %02d", hname[phero], P.coins); textc(128, 22, b, C_WHITE);
     if (phero == 1) textc(128, 33, P.spark ? "R: SPARK - ALL ENEMIES ON SCREEN, ONCE" : "SPARK USED", P.spark ? C_GOLD : C_GREY);
+    else if (P.pw == 3) textc(128, 33, P.glide ? "GLIDING - LET GO OF A TO DROP" : "HOLD A: GLIDE   DOWN: DIVE", P.glide ? C_GOLD : C_WHITE);
     panel(4, 38, 248, 46, CRGB(2, 2, 7));
     for (int x = 0; x < 240; x++) { int c = x * plen / 240; for (int r = 0; r < LH; r++) { int t = pt[r][c]; if (t) px(8 + x, 42 + r * 3, t == T_GOAL ? C_WHITE : (solid_t(t) || t == T_SLOPER || t == T_SLOPEL) ? cur_pal[t == T_GROUND ? 3 : 10] : t == T_LOOP ? C_ACC : C_GOLD); } }
     rect(8 + ((P.b.x >> FXS) * 240 / (plen * 16)) - 1, 40, 3, 42, C_RED);
@@ -931,7 +934,9 @@ int main(int argc, char **argv)
     mode = M_TITLE; new_level(&W, 0); mus_on = music_on; mus_set(6);
     for (;;)
     {
-        cpuStartTiming(3); touchPosition t; int was = pheld; snd_input(); scanKeys(); kh_ = keysHeld(); kd_ = keysDown(); touchRead(&t); gfrm++;
+        cpuStartTiming(3); touchPosition t; int was = pheld; snd_input(); scanKeys(); kh_ = keysHeld(); kd_ = keysDown(); touchRead(&t);
+        if ((kh_ & KEY_TOUCH) && (snd_touch.px || snd_touch.py)) t = snd_touch;   // the ARM7 owns the touch panel: use the pen position it reads
+        gfrm++;
         // the first touch sample can still be the previous touch's position: a press counts once two samples agree, on the 3rd sample of a moving
         // stylus (a drag), or at release with the last sample
         { static int raw_was, pend, sx, sy; int raw = (kh_ & KEY_TOUCH) ? 1 : 0; pdown = prel = 0;

@@ -297,6 +297,12 @@ def spr_item(kind):
     elif kind == 1:   # bolt orb
         c.ball(8, 8, 6, 6, 88); c.ell(8, 8, 3, 3, 91)
         for y, x in ((3, 9), (4, 8), (5, 7), (6, 8), (7, 9), (8, 8), (9, 7), (10, 8), (11, 7)): c.px(x, y, 86); c.px(x + 1, y, 87)
+    elif kind == 3:   # feather: a gold vane on a white quill, tilted, so it still reads at 16 px
+        for i in range(11):
+            x = 3 + i; y = 12 - i; w = (1, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1)[i]
+            c.rect(x - w, y, x + 1, y, 22 if i % 2 else 23); c.px(x + 1, y, 24)
+        for i in range(12): c.px(3 + i, 13 - i, 30)
+        c.rect(2, 13, 3, 14, 21); c.px(1, 15, 21)
     else:   # star
         pts = []
         for i in range(10):
@@ -304,7 +310,7 @@ def spr_item(kind):
         im = Image.new('P', (16, 16), 0); ImageDraw.Draw(im).polygon(pts, fill=23); c.a = np.array(im, dtype=np.uint8)
         c.rect(7, 6, 8, 9, 24); c.px(6, 8, 21) ; c.px(9, 8, 21)
     return c.outline()
-for k in range(3): add('item%d' % k, spr_item(k))
+add('item0', spr_item(0)); add('item1', spr_item(1)); add('item2', spr_item(2)); add('feather', spr_item(3))
 # ---- enemies
 def spr_walker(f, squash=False):
     c = Cv(16, 16)

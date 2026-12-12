@@ -175,9 +175,32 @@ above the lip). A slower arrival on the same pipe left at `0.007`. The air gravi
 
 `ds/engine/skate3d/source/skate3d.c` now launches from a lip at `vy = lastrise`, capped at the measured `0.042`.
 
+## Landing: measured, and it keeps the speed
+
+Ride at the top speed (`0.1519` units a frame), ollie, land, and measure the travel step again: **0.1519 before the jump
+and 0.1519 after the landing**. A plain landing on the flat costs nothing. Our engine's `land()` already keeps `spd` for
+a plain landing (only a vert landing adds), so nothing was changed for this.
+
+## The spin: three attempts, still not measured
+
+This is the one number that has resisted. What was tried, so nobody repeats it:
+
+1. **Hold R in the air** and watch the pose matrix at `obj+0x88`/`+0x8c` (the sine and cosine pair, 1.3.12): the angle
+   turns at `-1.30` degrees a frame and speeds up to `-7.10` over 13 frames. That is a smoothed pose catching up, not a
+   rate.
+2. **Hold LEFT, then RIGHT, in the air.** Both turn the same matrix the same way (`-1.09` and `-2.57` degrees a frame on
+   average), which a spin cannot do. So that matrix is not the board's heading; it is probably the camera settling.
+3. **Scan all 4 MB for a counter.** Six idle samples to learn what moves on its own, then eleven samples while holding
+   LEFT in the air, keeping only words that step by the same amount every frame and do not move when idle. **Three hits,
+   all the same word copied around: the vertical speed, stepping `-379` a frame.** No angle counter exists in main RAM.
+
+So the spin is applied straight into the pose or the geometry each frame and never stored as a number. The next step is a
+breakpoint on the pose writer `0x0210ef54` to read the angle it is given, or catching the matrix command in the geometry
+FIFO at `0x04000400`.
+
 ## Still open
 
-- The spin rate in the air, and whether the air turn uses the same rate as the ground.
+- The spin rate in the air, and whether the air turn uses the same rate as the ground (see above: not measured).
 - A measured **kicker** (a wedge with an angled lip): only the quarter pipe has been measured, and the wedge kickers in
   our levels still use their authored `XWedge.lv`.
 - Nothing has been measured about brushing a wall, the pump on a transition, or the ollie stat's effect.

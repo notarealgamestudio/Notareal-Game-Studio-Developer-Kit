@@ -211,7 +211,8 @@ The skater object is at `0x0238618` and its state is plain 16.16 fixed point. A 
 | Gravity | **0.00578 units a frame per frame** (20.8 units a second squared) | the rise lost exactly 379/65536 every frame, for 21 frames |
 | Ollie height | **0.934 units**, peak at 17.5 frames (0.29 s up) | `obj+0x0a4` reached 61191/65536 |
 | Turn rate | **1.756 degrees a frame** (105 degrees a second) | heading of travel while holding left at top speed: -0.88, -2.63, -4.38 ... a steady -1.756 |
-| Spin rate in the air | not measured | left alone |
+| Landing on the flat | **keeps all the speed**: 0.1519 before the jump, 0.1519 after the landing | travel step over ten frames either side of an ollie |
+| Spin rate in the air | **not measured** | no angle counter exists in main RAM; see `docs/research/sk8land/README.md` for the three failed attempts |
 
 Note the ratio that matters for the ramps: the ollie impulse is about two thirds of the top speed, and the gravity is
 small, so an ollie hangs for about 0.6 s and rises about 0.9 m. Any launch much above 0.16 units a frame therefore

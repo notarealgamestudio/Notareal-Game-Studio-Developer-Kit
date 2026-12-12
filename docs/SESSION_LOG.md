@@ -1,3 +1,45 @@
+## 2026-12-12 - Freebuff - Landing measured, spin still not, and both reference ROMs dissected to a playable state
+
+Owner: get all the measurements (cap, wedge kickers, landings, spin), then dissect the Transformers and wrestling ROMs to
+rebuild the open world and the wrestling part.
+Files: `docs/research/sk8land/README.md`, `docs/THPS_REFERENCE.md`, `docs/research/transformers/**` (new),
+`docs/research/svr2010/**` (new), `docs/plan/tasks.json`, `docs/TASKBOARD.md`, this log. No engine change this time.
+
+**Landing: measured.** Ride at the top speed, ollie, land: **0.1519 units a frame before the jump and 0.1519 after the
+landing**. A plain landing on the flat costs no speed. Our `land()` already keeps `spd` for a plain landing, so nothing
+was changed.
+
+**Spin: still not measured, after three attempts.** (1) Holding R turns the pose matrix at `obj+0x88/+0x8c` from `-1.30`
+to `-7.10` degrees a frame over 13 frames - a smoothed pose, not a rate. (2) Holding LEFT and then RIGHT turns that same
+matrix the same way both times, so it is not the board's heading. (3) A scan of all 4 MB for a word that steps by the
+same amount every frame while LEFT is held, and does not move when idle, found **three copies of one word: the vertical
+speed at `-379` a frame**. There is no angle counter in main RAM. Next: break the pose writer `0x0210ef54`, or catch the
+matrix command in the geometry FIFO.
+
+**Wedge kickers: still not measured.** Only the quarter pipe has been measured; level wedges keep their authored
+`XWedge.lv`.
+
+**The two ROMs.** Both were booted headless and driven into play, and both dissections are written up with what was
+measured and what blocked them:
+
+- `docs/research/transformers/README.md` - Transformers: Autobots, code `AFZE`, 64 MB, ARM9 at `0x4000`, entry
+  `0x02000800`, 671,192 bytes. Reached the first open-world plaza (savestate `/tmp/tf/play.dst`). Pad library mapped:
+  reader `0x020268c0`, wrapper `0x0202696c`, store `0x02026920`, two pad structs at `0x02174460` and `0x020ab6b4`.
+  Streaming measured: **1,929-3,998 bytes rewritten a frame while walking, 3,157 standing still, longest run 269 bytes**,
+  so the world is re-transformed continuously and never in one big block. **No camera number**: five scans failed, and
+  the per-frame input word is not in main RAM at all (it lives at `0x027e2xxx`).
+- `docs/research/svr2010/README.md` - SmackDown vs. Raw 2010, code `CXUE`, 128 MB. Reached a live match (Triple H vs
+  Cena) after finding the gate: the "You cannot use a Card!" panel swallows all input until one `X` press. Measured:
+  **screen 30 pictures a second with logic at 60**, and a frame clock at `0x216968c` falling exactly `0.0625` units a
+  frame. **No wrestler position and no move timing**: three scans found no position, and the health band is not a clean
+  read.
+
+**No rebuild yet, on purpose.** The wrestling part (`ds/engine/wrestling/source/`) and the open world (`icw_source/`,
+`ds/engine/skate3d/source/icw.h`) both exist, but neither ROM gave a camera number or a move timing, and a rebuild on
+unmeasured numbers is what the handoff forbids. The next step for each is written at the end of its README.
+
+NOT VERIFIED: spin rate, wedge kicker launch, the Autobots camera, the SVR move timing.
+
 ## 2026-12-12 - Freebuff - The quarter pipe is measured: a lip gives back the ramp's rise, not a pop
 
 Owner: find a kicker or quarter pipe in Proving Ground, measure the real lip launch and air height, and set our ramp

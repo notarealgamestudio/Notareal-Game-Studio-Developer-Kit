@@ -1079,13 +1079,18 @@ static void skate_hud(void)
     /* overhead map: the red cross is where you are */
     fill_rect(fb, MAPX - 2, MAPY - 2, MAPX + MAPW + 2, MAPY + MAPH + 2, RGB15(8, 8, 10));
     for (int y = 0; y < MAPH; y++) memcpy(&fb[(MAPY + y) * 256 + MAPX], &mapbuf[y * MAPW], MAPW * 2);
-    for (int i = 0; i < 7; i++) if (!((letters >> i) & 1)) { int x = mpx(LET[i][0]), y = mpy(LET[i][2]); fill_rect(fb, x - 1, y - 1, x + 2, y + 2, RGB15(31, 27, 4)); }
+    for (int i = 0; i < 7; i++) if (!((letters >> i) & 1)) {   /* a letter is a letter, not a gold coin: badge + the glyph */
+        int x = mpx(LET[i][0]), y = mpy(LET[i][2]); char s[2] = { LWORD[i], 0 };
+        fill_rect(fb, x - 6, y - 7, x + 6, y + 7, RGB15(3, 2, 1));
+        fill_rect(fb, x - 5, y - 6, x + 5, y + 6, RGB15(31, 27, 4));
+        draw_text(fb, font_ui_bin, x - 4, y - 7, s, RGB15(3, 2, 1));
+    }
     for (int i = 0; i < gb_n; i++) if (!((gb_got >> i) & 1)) { int x = mpx(GB[i][0]), y = mpy(GB[i][2]); fill_rect(fb, x - 1, y - 1, x + 2, y + 2, RGB15(31, 12, 20)); }
     {
         int cx = mpx(sx), cy = mpy(sz); if (cx < MAPX + 5) cx = MAPX + 5; if (cx > MAPX + MAPW - 6) cx = MAPX + MAPW - 6; if (cy < MAPY + 5) cy = MAPY + 5; if (cy > MAPY + MAPH - 6) cy = MAPY + MAPH - 6;
         fill_rect(fb, cx - 5, cy - 2, cx + 6, cy + 3, RGB15(31, 31, 31)); fill_rect(fb, cx - 2, cy - 5, cx + 3, cy + 6, RGB15(31, 31, 31));
         fill_rect(fb, cx - 4, cy - 1, cx + 5, cy + 2, RGB15(31, 2, 2)); fill_rect(fb, cx - 1, cy - 4, cx + 2, cy + 5, RGB15(31, 2, 2));
-        int hx = cx + (int)(map_sg * sinf(yaw / DEG) * 9), hy = cy + (int)(map_sg * cosf(yaw / DEG) * 9); fill_rect(fb, hx - 1, hy - 1, hx + 2, hy + 2, RGB15(31, 27, 4));
+        int hx = cx + (int)(map_sg * sinf(yaw / DEG) * 9), hy = cy + (int)(map_sg * cosf(yaw / DEG) * 9); fill_rect(fb, hx - 1, hy - 1, hx + 2, hy + 2, RGB15(31, 31, 31));   /* white: gold now means a letter */
     }
     /* right column: score, gabagool, letters, special / balance, buttons */
     draw_text(fb, font_ui_bin, BT_X0, 27, "SCORE", RGB15(22, 22, 28)); sprintf(b, "%d", score); draw_text(fb, font_big_bin, BT_X0, 36, b, RGB15(31, 27, 8));

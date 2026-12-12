@@ -1,3 +1,18 @@
+## 2026-12-12 - Freebuff - The map letters read as letters, not coins
+
+Owner: "the gold squares you can't tell what the letters are it just looks like a gold coin in the game can you fix that".
+The overhead map in `engine/skate3d/source/skate3d.c` drew each uncollected S-K-A-T-E-R-S letter as a 3x3 gold dot, which
+is the same shape as the gabagool markers and the player heading dot.
+
+Each letter is now a 12x14 gold badge with a dark rim and its own glyph drawn in dark text, and the heading dot is white,
+so gold on the map means a letter. Seen in DeSmuME on an `-DSK_QUICK` build: seven badges reading S, S, E, K, T, A, R over
+the park map, and a white cross for the player. Shot: `ds/artifacts/tony_soprano_pro_skater/screens/map_letters_readable.png`.
+
+Tony DS rebuilt: 586,116 B, md5 `dec01367` (was `2cf18b6f`). Copied to the artifact, to
+`downloads/ROMs_2026-12-12/roms/NDS` and into `downloads/Notareal_DS_2026-12-12.zip`. Not verified: the handheld, and the
+badges over every other level (only the first park was looked at).
+
+
 ## 2026-12-12 - Freebuff - Somari Maker gets the ON/OFF switch, and three fresh DS ROMs
 
 Owner: "after you've executed all of the things you planned to do on all three games we go ahead and give me the fresh ROM

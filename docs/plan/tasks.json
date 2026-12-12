@@ -2439,6 +2439,19 @@
       "done_when": "A savestate in the level makes probes cheap, and the game code that reads the pad is located, so the skater struct can be reached from code rather than guessed.",
       "updated": "2026-12-12",
       "notes": "Owner asked for the real lip height, the air height off a quarter pipe and the landing behaviour, and to fix the ramps. Built a savestate harness: game1.dst (11.5 MB, kept in /tmp/sk8land, not in the repo) loads in 0.5 s, so a probe costs seconds. docs/research/sk8land/pg.py and hunt.py do the poking. Found that the tutorial locks the pad until six ollies; after that the skater rides and a trick scores on screen (NO COMPLY 120). Code facts: the pad poller is ARM code at 0x0202c0ec, it copies the key register 0x04000130 to 0x027fffa8; the decoded pad sits at 0x027e3f18; 0x02028154 is the key-map lookup. The emulator binding has read, write and exec breakpoints plus ARM9 registers, so the hunt can now follow the code. NOT FOUND: the skater's height. Five filters over 4 MB of main RAM, in 32-bit float, 20.12, 16.16, 8.8 fixed point, 16-bit and double, matched only sound and streaming buffers. So no lip height, no air height and no landing behaviour was measured, and the ramps in skate3d.c are unchanged on purpose: an unmeasured number is the placeholder the handoff warns about. Next: breakpoint the pad consumer chain to the skater object, then read its height during a quarter-pipe air."
+    },
+    {
+      "id": "WP-7.99",
+      "phase": 7,
+      "title": "Tony Soprano DS: pull movement numbers, and test the old-save conversion",
+      "status": "doing",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "suggest": "freebuff",
+      "depends": ["WP-7.98"],
+      "done_when": "The skater's speed, turn, ollie and spin are measured from Proving Ground, and an old four-stat career is shown converting to the eight-stat record instead of resetting.",
+      "updated": "2026-12-12",
+      "notes": "Owner: 'pull movement numbers and test save conversion, I want Tony Soprano Pro Skater to feel like a real skating game'. Two parts. Part one: follow the breakpoint chain from the decoded pad (0x027e3f18) to the skater object, then read speed, turn rate, ollie impulse and spin rate from Proving Ground. Part two: sv_from_old() has never been run against a real old save, so craft a 37-byte four-stat record with the right magic and crc and show it converting."
     }
   ]
 }

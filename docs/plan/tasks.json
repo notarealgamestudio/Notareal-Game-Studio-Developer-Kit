@@ -2361,6 +2361,19 @@
       "done_when": "No move at a side wall turns the board round or points it at the middle of the level; the board runs along the wall and keeps its speed.",
       "updated": "2026-12-12",
       "notes": "Owner: 'so i just tested tony soprano and it shoots you toward the middle even more now'. The 11 December wall fix is in his build: a ride into the side wall stops the board at x -17.0 and keeps the heading (measured again in DeSmuME). Three moves still mirrored the heading at the wall: WALLIE (ollie within 2 m of the wall, yaw = -yaw; measured at x -16.9 heading 270 it came out at -270 and ran 1.4 m into the level, and it fires on the release of B, so crouching and letting go at the wall threw him in), WALL RIDE (the heading went to +-90 degrees 30 frames after the board clung to the wall) and WALL PLANT (B in the air at the wall). All three now turn the board along the wall and keep the speed. After: the same ollie stays at x -17.000 with heading 180 and runs along the wall to z -2.25; the wall ride holds x -16.917 and runs to z -3.8; no step moves the board more than 0.16 m in x. Tony DS 565,628 B md5 b34304df. Both 12 December zips rebuilt (7,328,469 B c5ba0713). NOT TESTED on the handheld."
+    },
+    {
+      "id": "WP-7.93",
+      "phase": 7,
+      "title": "Tony Soprano DS: a vert air comes back down the ramp instead of being thrown at the middle",
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "suggest": "freebuff",
+      "depends": ["WP-7.92"],
+      "done_when": "A vert air off the quarter pipe leaves the board at the height it is at, rises about 1.5-2.8 m over the coping, and turns the board round over several frames on the landing and on a slow roll-back, not in one frame.",
+      "updated": "2026-12-12",
+      "notes": "Owner: 'I would crouch down to jump onto the vert ramp and I would try to get some air to do a move and I would just get bounced back towards the middle of the map'. Measured with a py-desmume probe on the shipped build b34304df (campaign level 1, +z wall, AZ 16.2): the lip launch set sy = PK->qh, so the board popped 1.4 m up to the lip from partway up the transition; the launch vy cap was 0.26 with a 0.0042 apex float, so a 2.2 m ramp threw the board 7.08 m up for 120+ frames; land() added spd += ah*0.0014 (0.153 -> 0.261, 0.214 -> 0.320) and snapped yawvis 180 degrees in one frame; the ramp rollback at low speed (line: onramp && spd < 0.012) also snapped yawvis. Now the launch leaves sy alone, vy = 0.050 + 0.50*spd capped 0.19 (the ICW numbers), vert gravity is a flat 0.0064, and yawvis is left to swing round after a vert landing and after a ramp rollback. Measured after: peak sy 2.62 m (run-up) and 3.80 m (crouch-ollie and grab), air 65-98 frames, the swing takes 8 frames (90 degrees after frame 1, 180 by frame 8), the rollback swing takes 10 frames. Tony DS 565,628 B md5 789d4e61. Both 12 December zips rebuilt (7,328,146 B cba85fda). NOT TESTED on the handheld; the 180 degree turn itself is still there because this engine uses the heading as the travel direction."
     }
   ]
 }

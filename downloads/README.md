@@ -1,4 +1,24 @@
-# Tony Soprano DS: a wall keeps you on its line, nothing turns you into the level (12 December 2026, latest)
+# Tony Soprano DS: a vert ramp no longer throws you at the middle (12 December 2026, latest)
+`Tony Soprano Pro Skater - Glorified Crew.nds` is 565,628 B (md5 `789d4e61`).
+
+An air off the quarter-pipe lip left the ramp at the lip height (the board popped up a metre when it was still at the
+bottom of the transition), it rose 7 m from a 2.2 m ramp, and it came back down with added speed. Every landing then
+turned the board 180 degrees in one frame and rolled it at the middle of the park.
+
+The ramp now works the way it does in Jabroni Hawk, which the owner plays: the board leaves from the height it is at,
+the launch is `0.050 + 0.50 x speed` capped at 0.19 (about 1.5 m over the coping, 2.8 m when pumped), a vert air falls
+at one gravity (0.0064, no float at the apex), and the board swings round over about 8 frames after a landing or after
+it runs out of speed on a ramp instead of snapping 180 degrees.
+
+Measured in the ROM in DeSmuME, campaign level 1, at the +z wall: the peak height of the air fell from 7.08 m to 2.62 m
+(3.80 m with a crouch-ollie and a grab), the air fell from 120+ frames to 65 to 98, and the swing after the landing takes
+8 frames (the heading is 90 degrees from the body after frame 1 and closes on 180 by frame 8).
+
+NOT TESTED: the handheld and the feel in the hands. The ROM was driven in DeSmuME only. The 180-degree turn at the end
+of a vert air is still there: this engine uses the heading as the direction of travel, so a board that lands facing the
+wall has to turn to ride back down the ramp.
+
+# Tony Soprano DS: a wall keeps you on its line, nothing turns you into the level (12 December 2026)
 `Tony Soprano Pro Skater - Glorified Crew.nds` is 565,628 B (md5 `b34304df`).
 
 Riding into a wall already stopped the board and kept the heading. Three other moves still mirrored the heading at the
@@ -12,14 +32,14 @@ level; the board now stays at x -17.000 with heading 180 and runs along the wall
 NOT TESTED: the handheld and the feel in the hands. The ROM was driven in DeSmuME only.
 
 # Every current ROM in one folder and one zip, dated 12 December (12 December 2026)
-`Notareal_ROMs_all_2026-12-12.zip` is 7,328,469 B (md5 `c5ba0713`) and holds the same 28 files as the 11 December pack
+`Notareal_ROMs_all_2026-12-12.zip` is 7,328,146 B (md5 `cba85fda`) and holds the same 28 files as the 11 December pack
 except Tony Soprano DS: 26 ROMs and 2 `.cue` files in the handheld's `roms/` folders, plus `README.txt` with the full
 list, sizes and md5s. The copy `Notareal_ROMs_all_updated_2026-12-12.zip` is identical. The unpacked folder is
 `downloads/ROMs_2026-12-12`.
 
-Tony Soprano DS is the only rebuilt file: 565,628 B (`b34304df`). The rest is the 11 December set, byte for byte. The
+Tony Soprano DS is the only rebuilt file: 565,628 B (`789d4e61`). The rest is the 11 December set, byte for byte. The
 newest builds inside are Jabroni Hawk `ICW Indie Promotion.nds` 1,944,964 B (md5 `2403ce70`), Tony Soprano DS
-565,628 B (`b34304df`) and Bmac 2,101,248 B (`6c9a39c8`).
+565,628 B (`789d4e61`) and Bmac 2,101,248 B (`6c9a39c8`).
 
 Checked: every one of the 29 files in the zip is byte for byte the same as the file in the folder, and all 26 ROMs match
 the size and md5 in the pack's `README.txt` table.

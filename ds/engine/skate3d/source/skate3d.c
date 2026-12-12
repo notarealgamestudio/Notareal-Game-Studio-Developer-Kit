@@ -1684,7 +1684,9 @@ static void land(void)
      * player brought down facing the flat, is already travelling downhill: turning it would fire it back up the ramp, which
      * is the bounce the owner still saw at the bottom of the wall. yawvis follows the turn over the next frames. */
     if (fromvert && cosf(yaw / DEG) * (sz < 0 ? -1.0f : 1.0f) > 0.0f) { yaw += 180.0f; while (yaw > 360) yaw -= 360; while (yaw < -360) yaw += 360; }
-    board_reset(); yawvis = yaw; bank_t = ln_air ? 30 : 14; land_win = 1; rev_t = (fromvert || fabsf(sz) >= 11.5f) ? 22 : 0;
+    /* yawvis is left alone after a vert landing, so the board swings round over the next frames instead of snapping
+     * 180 degrees in one frame - the snap is what reads as being flung back at the middle. ICW lands this way. */
+    board_reset(); if (!fromvert) yawvis = yaw; bank_t = ln_air ? 30 : 14; land_win = 1; rev_t = (fromvert || fabsf(sz) >= 11.5f) ? 22 : 0;
 }
 
 static int skater_sel, look_dirty, ending_on, lv_full, ending_seen;     /* 0 Tony, 1 Junior, 2 Paulie, 3 Chris, 4 Vito */
@@ -1890,7 +1892,9 @@ static int skate_game(void)
                         if (crouch && up > 0) spd += 0.0125f;  /* pump: crouch on the way up a transition and let it out at the lip, the way a halfpipe gains height */
                         if (spd > 0.32f) spd = 0.32f;          /* a pumped wall run carries more speed than a street run */
                     }
-                    if (onramp && spd < 0.012f && !manual) { yaw = sz > 0 ? 180 : 0; yawvis = yaw; spd = 0.05f; }   // out of speed on the ramp: roll back down
+                    /* out of speed on the ramp: the board rolls back down. yawvis is not snapped, so it swings round
+                     * over the next frames - the one-frame 180 is the last way the ramp read as a bounce at the middle. */
+                    if (onramp && spd < 0.012f && !manual) { yaw = sz > 0 ? 180 : 0; spd = 0.05f; }
                     if ((kd & KEY_R) && rev_t > 0 && !manual) { rev_t = 0; land_win = 0; add_trick("REVERT", 150); spd = spd < 0.1f ? 0.1f : spd + 0.02f; if (spd > CF.cap + SV.st[0] * 0.005f) spd = CF.cap + SV.st[0] * 0.005f; yawvis += 360; bank_t = 18; ln_air = 1; sfx_noise(1800, 50); }
                     if (ku & K_OLLIE && manual) { manual = 0; bank_t = 45; air = 1; air_t = 0; vy = CF.pop + SV.st[1] * 0.004f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset(); ln_air = 1; add_trick("MANUAL OLLIE", 80); }
                     if (ku & K_OLLIE && !manual && !air) { if (bank_t && combo_n && land_win && !ln_air) bank();   /* landed plain: an ollie starts a new combo. Out of a grind, manual or revert the line carries on (THPS) */
@@ -1955,7 +1959,7 @@ static int skate_game(void)
                   yaw -= sdir * (vert ? 6 : 7 + SV.st[3]);
                   spin += sdir * (vert ? 6 : 7 + SV.st[3]); }
                 if (vy > 0.3f) vy = 0.3f;   /* no ramp may launch the skater out of the sky box: a cliff-edged ramp gave a huge rise rate */
-                { float gr = CF.grav; if (vert) { gr = 0.0068f; if (fabsf(vy) < 0.04f) gr = 0.0042f; } vy -= gr; }   /* vert airs hang longer so there is time for a trick */
+                { float gr = CF.grav; if (vert) gr = 0.0064f; vy -= gr; }   /* the ICW vert gravity: no apex float, so the air is short and comes back down the wall */
                 sy += vy;
                 /* the apex: the wall is below the skater again. No turn happens here - the mid-air turn used to swing the board
                  * round at the top and aim it back at the middle of the park, which is the bounce the owner saw. The board only
@@ -2046,12 +2050,14 @@ static int skate_game(void)
                     if (!air && fabsf(sz) >= AZ - 2.2f && az < AZ - 2.2f && spd > 0.05f) {   /* off the deck and into the ramp: drop in down the wall */
                         air = 1; air_t = 0; vert = 1; vturn_done = 1; sy = PK->qh; vy = 0; spin = 0; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; nz = sg * (AZ - 2.25f); vz_air = -sg * 0.02f; board_reset();
                     } else if (!air && fabsf(sz) < AZ - 2.2f && az >= AZ - 2.2f && spd > 0.05f) {   /* with a run-up you launch off the lip; at walking pace you just roll onto the deck */
-                        air = 1; air_t = 0; vert = 1; vturn_done = 0; sy = PK->qh; spin = 0; yawvis = yaw; nz = sg * (AZ - 2.22f); board_reset();
+                        /* sy is not lifted to the lip: the board leaves from the height it is already at, so an ollie
+                         * onto the bottom of the ramp does not pop a metre up in one frame. */
+                        air = 1; air_t = 0; vert = 1; vturn_done = 0; spin = 0; yawvis = yaw; nz = sg * (AZ - 2.22f); board_reset();
                         /* The board's own speed becomes the rise. The old launch multiplied the run-up by 1.35 and capped it at
                          * 0.30, so a plain run-up threw the skater several metres up a two metre ramp. Now a plain run-up gives
                          * about 0.6 m of air over the coping and a pumped one about 1.6 m. The board leaves from where it is; it
                          * is not lifted to the deck. */
-                        vy = 0.085f + spd * 0.80f; if (vy > 0.26f) vy = 0.26f; if (vy < 0.16f) vy = 0.16f;   /* an air the owner can see: at the speed cap this is about 4 m */
+                        vy = 0.050f + spd * 0.50f; if (vy > 0.19f) vy = 0.19f;   /* the ICW launch: about 1.5 m over the coping at a run-up, 2.8 m pumped (it was 7 m here) */
                         vz_air = sg * 0.0015f; spd *= 0.95f;   /* the wall is vertical at the lip: the board goes almost straight up */
                         if (kh & KEY_X) cope_catch(kh, kh);                          // hold X at the lip: grind the coping instead of flying off it
                     } else if (air && !vert && az >= AZ - 2.2f && sy < PK->qh - 0.2f) { nz = sg * (AZ - 2.25f); spd *= 0.7f; }   // flew into the wall below the lip: stop at it, do not turn him back towards the middle

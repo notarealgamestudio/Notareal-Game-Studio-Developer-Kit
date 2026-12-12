@@ -1,3 +1,36 @@
+## 2026-12-12 - Freebuff - Tony Soprano DS: a vert air comes back down the ramp, not at the middle
+
+Owner: "I would crouch down to jump onto the vert ramp and I would try to get some air to do a move and I would just get
+bounced back towards the middle of the map".
+Files: `ds/engine/skate3d/source/skate3d.c`, the ROM and its artifact, `downloads/ROMs_2026-12-12` and both zips,
+`releases/NOTAREAL_ROMS.zip`, `downloads/README.md`, the pack `README.txt`, `ds/tools/probe_vert*.py` (new probes),
+`docs/plan/tasks.json` (WP-7.93), `docs/TASKBOARD.md`, this log.
+
+Measured on the shipped build `b34304df` with a py-desmume probe (campaign level 1, +z quarter pipe, AZ 16.2):
+
+1. The lip launch set `sy = PK->qh`, so a board that ollied onto the bottom of the transition was lifted 1.4 m to the
+   lip in one frame and launched from there.
+2. The launch was `0.085 + 0.80 * spd` capped at 0.26 with a 0.0042 gravity float near the apex, so a 2.2 m ramp threw
+   the board 7.08 m up and held it there for 120+ frames.
+3. `land()` added `spd += ah * 0.0014` (0.153 to 0.261 on a plain run-up, 0.214 to 0.320 on a crouch-ollie) and snapped
+   `yawvis` 180 degrees in one frame.
+4. Running out of speed on a ramp snapped `yawvis` 180 degrees in one frame the same way.
+
+A board that lands facing the wall has to turn to ride back down the ramp, because this engine uses the heading as the
+direction of travel. The bounce is the *way* it turns and the speed it carries, so the vert air now uses the Jabroni
+Hawk numbers, which the owner plays: no `sy` lift, `vy = 0.050 + 0.50 * spd` capped at 0.19, a flat 0.0064 vert gravity,
+and `yawvis` left alone so the board swings round over about 8 frames.
+
+Measured after on the new ROM: peak height 2.62 m on a plain run-up and 3.80 m with a crouch-ollie and a grab (was
+7.08 m), air 65 to 98 frames (was 120+), the landing swing takes 8 frames and the roll-back swing 10 frames.
+
+Shipped: `Tony Soprano Pro Skater - Glorified Crew.nds` 565,628 B md5 `789d4e61`. Both 12 December zips rebuilt with that
+one file and the new `README.txt` (7,328,146 B md5 `cba85fda`), the release zip and the pack folder too, and the size and
+md5 in both read mes updated.
+
+NOT TESTED: the handheld and the feel in the hands. The ROM was driven in DeSmuME only; nothing was played on the RG DS
+Plus.
+
 ## 2026-12-12 - Freebuff - Tony Soprano DS: a wall keeps the board on its line
 
 Owner: "so i just tested tony soprano and it shoots you toward the middle even more now".

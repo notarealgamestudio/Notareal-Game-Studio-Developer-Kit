@@ -666,11 +666,18 @@ static void banner_text(const char *s, u16 col)
 // ---------------------------------------------------------------- impact
 /* A landing blow holds the picture for a few frames, shakes the camera and speaks in its own weight: a slap, a
  * smack, a thud, and a finisher that goes through the floor. The crowd answers the heavy ones by itself. */
+static int crit_heat, crit_sell, crit_near, crit_big, crit_score;
+static char crit_grade = 'C';
+static const char *crit_line = "";
+int match_grade(void) { return crit_score; }
+char match_grade_letter(void) { return crit_grade; }
 static int weight_of(int dmg) { return dmg >= 16 ? 2 : dmg >= 9 ? 1 : 0; }
 static void thud(int weight)
 {
     if (weight >= 1) dbg_stops++;
     dbg_last = weight;
+    crit_heat += 1 + weight * 3;                 /* the crowd remembers the big ones */
+    if (weight >= 3) crit_big = 1;
     if (weight >= 3)      { hit_stop = 7; cam_jolt = fmaxf(cam_jolt, 0.95f); sfx(SFX_HIT_FIN); crowd_react(2); }
     else if (weight == 2) { hit_stop = 5; cam_jolt = fmaxf(cam_jolt, 0.65f); sfx(SFX_HIT_HV);  crowd_react(1); }
     else if (weight == 1) { hit_stop = 3; cam_jolt = fmaxf(cam_jolt, 0.30f); sfx(SFX_HIT); }
@@ -806,6 +813,7 @@ static int land_hit(W *a, W *d, int dmg, int knock, int kind)
     hurt(d, dmg);
     thud(weight_of(dmg));
     gain(a, (dmg * 3 + 2) / 4);                 // momentum follows the kit's table (about 3/4 of the damage)
+    crit_sell += knock ? 4 : 2;                  /* a blow that is sold properly reads better than one that is not */
     if (knock) set_state(d, S_KNOCK, 26);
     else { d->sell = kind; set_state(d, S_HIT, kind == 2 ? 34 : kind == 1 ? 30 : (a->rake ? 40 : 24)); }
     float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f);
@@ -1544,7 +1552,7 @@ static void update_pin(void)
     }
     if (kick) {
         if (kick == 1) banner(4);
-        if (kick == 1 && pin_count >= 2) banner_text("KICKED OUT AT 2!", RGB15(31, 26, 10));   // the near fall
+        if (kick == 1 && pin_count >= 2) { crit_near += 15; banner_text("KICKED OUT AT 2!", RGB15(31, 26, 10)); }   // the near fall
         set_state(p, S_GETUP, 70);
         set_state(a, S_GETUP, 70);
         a->pose = P_SIT;
@@ -1560,12 +1568,27 @@ static void end_match(int wi, const char *how)
     W *win = &w[wi], *los = NULL;
     for (int i = 0; i < NR; i++) if (i != wi && w[i].alive) { los = &w[i]; break; }
     if (!los) los = &w[0];
+    /* ---- the critic: heat, selling, near falls and the finish, into one grade and one line */
+    {
+        int fin = crit_big ? 25 : 8;                       /* a finish off a big move is worth more than a roll-up */
+        int sc = crit_heat + crit_sell + crit_near + fin;
+        if (crit_heat > 45) sc -= crit_heat - 45;          /* heat plateaus: a hundred strikes is not a classic */
+        if (sc > 100) sc = 100; if (sc < 0) sc = 0;
+        crit_score = sc;
+        crit_grade = sc >= 88 ? 'S' : sc >= 74 ? 'A' : sc >= 58 ? 'B' : sc >= 40 ? 'C' : 'D';
+        crit_line = crit_grade == 'S' ? "The crowd never sat down. That is a main event."
+                  : crit_grade == 'A' ? "Hot finish. They bought every near fall."
+                  : crit_grade == 'B' ? "Solid work. More heat in the middle lifts it."
+                  : crit_grade == 'C' ? "They watched. They did not stand up."
+                  : "Too quiet. Work the crowd first.";
+    }
     match_over = 1; win_idx = wi; sfx(SFX_BELL); sfx(SFX_CROWD); bgm_stop();
     exit_sx = fabsf(win->x) > fabsf(win->z);                 // which side he will leave the ring by
     exit_sg = (exit_sx ? win->x : win->z) < 0 ? -1 : 1;
-    char b[32]; strcpy(b, cast_name(win->id)); strcat(b, " WINS!");
+    char b[40]; strcpy(b, cast_name(win->id)); strcat(b, " WINS!  GRADE "); b[strlen(b)] = crit_grade; b[strlen(b) + 1] = 0;
     banner_text(b, wi == 0 ? RGB15(16, 24, 31) : RGB15(31, 14, 14)); ban_timer = 0; won = (wi == 0);
     if (how) draw_text_c(sub, font_ui_bin, 128, 104, how, RGB15(31, 28, 12));
+    draw_text_c(sub, font_ui_bin, 128, 101, crit_line, RGB15(26, 27, 31));   /* the report card line */
     set_state(&ref, S_IDLE, 0);
     if (win->state == S_COVER) { set_state(win, S_GETUP, 70); win->pose = P_SIT; }
     if (win->state == S_SUB_A) { set_state(win, S_GETUP, 70); win->pose = P_KNEEL; }   // let go of the hold and stand up to win
@@ -1941,6 +1964,7 @@ int match_run(u16 *subfb, int player, int opp)
 {
     sub = subfb;
     player_id = player; opp_id = opp; won = 0;
+    crit_heat = crit_sell = crit_near = crit_big = crit_score = 0; crit_grade = 'C'; crit_line = "";
     init_poses();
     memset(w, 0, sizeof w);
     memset(&ref, 0, sizeof ref);
@@ -2136,7 +2160,7 @@ int match_run(u16 *subfb, int player, int opp)
             update_lms();
             rumble_check();
 #ifdef SHOW_TEST
-            { static int st; if (!match_over && ++st == 200) end_match(0, NULL); }   /* test: the show ends itself */
+            { static int st; if (!match_over && ++st == 900) end_match(0, NULL); }   /* test: the show ends itself */
             if (!match_over && frame == 1500) end_match(0, NULL);                    /* test: a known bell for the frame shots */
 #endif
             if (banner_shown == 4 && ref.state == S_IDLE && (frame & 63) == 0) banner(0);

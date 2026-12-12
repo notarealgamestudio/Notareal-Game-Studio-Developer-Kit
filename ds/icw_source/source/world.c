@@ -463,7 +463,7 @@ static int talk_npc = -1, talk_line, talk_chars, prompt_door = -1, prompt_exit =
 /* The show night: what the last match paid, and the belt once three shows are won. The belt lives for the
  * session; the purse goes into the save with the rest of the money. */
 static int show_wins, has_belt, show_msg_t;
-static char show_msg[40];
+static char show_msg[40], show_sub[40] = "THE CARD IS OPEN TONIGHT";
 /* the pickup: one car, parked in the place you are in. Declared here because the phone draws its prompt. */
 typedef struct { float x, z, a, speed; } Car;
 static Car car;
@@ -546,7 +546,7 @@ static void phone_draw(float px, float pz, float pyaw)
     } else if (show_msg_t > 0) {                              /* back out of the curtain with the purse */
         fill_rect(fb, 4, 108, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 108, 252, 109, RGB15(29, 23, 7));
         draw_text_c(fb, font_big_bin, 128, 126, show_msg, RGB15(31, 26, 8));
-        draw_text_c(fb, font_ui_bin, 128, 148, has_belt ? "ICW CHAMPION" : "THE CARD IS OPEN TONIGHT", RGB15(31, 31, 31));
+        draw_text_c(fb, font_ui_bin, 128, 148, has_belt ? "ICW CHAMPION" : show_sub, RGB15(31, 31, 31));
     } else if (prompt_exit >= 0) {
         const Exit *ex = &dd->e[prompt_exit];
         int locked = ex->need && !unlocks[ex->need - 1];
@@ -764,9 +764,11 @@ void world_run(u16 *subfb, int player)
                     glClearColor(4, 4, 8, 31);
                     if (o >= 0 && o != player) {
                         int win = match_run(sub, player, o);
-                        int pay = win ? 250 : 75;                  /* the main event pays; a loss still pays the night */
+                        int grade = match_grade();
+                        int pay = (win ? 250 : 75) + grade * 2;    /* the purse and the critic's bonus */
                         money += pay; show_wins += win;
                         sprintf(show_msg, win ? "YOU WON  $%d" : "PAID  $%d", pay);
+                        sprintf(show_sub, "GRADE %c", match_grade_letter());
                         show_msg_t = 200;
                         if (show_wins >= 3 && !has_belt) {
                             has_belt = 1; strcpy(show_msg, "THE ICW BELT IS YOURS"); show_msg_t = 260; sfx(SFX_CROWD);

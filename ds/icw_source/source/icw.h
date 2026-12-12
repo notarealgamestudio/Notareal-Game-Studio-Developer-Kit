@@ -150,6 +150,8 @@ extern int caw_fin;
 extern char caw_name[20];
 void caw_init(void);
 void game_save(void);
+int match_grade(void);          // the critic's score for the match that just ended, 0..100
+char match_grade_letter(void);  // S, A, B, C or D
 extern int story_prog[8], story_align[8];
 /* One flag per story path, set the moment that character's story reaches THE END. It is saved, so the
  * unlocks (the warehouse, the south farm, the new shop signs) stay open after a reset. */

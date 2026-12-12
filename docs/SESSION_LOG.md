@@ -1,3 +1,33 @@
+## 2026-12-12 - Freebuff - One move book the DS wrestling match reads
+
+The owner: "Do the wrestling move table now, the same way as the skate trick table: one header generated from the kit's
+move list that the DS match reads, with the type, input, timing, damage and pose in the table."
+
+`ds/tools/gen_wrestle_table.js` reads `W.MOVES` out of `ds/kit/nrwrestling.js` and writes `ds/shared/wrestle_moves.h`:
+31 rows (strike 5, run 3, grapple 11, back 3, ground 4, aerial 2, finisher 3), each with the name, the type, the pad that
+starts it (input), the pose id, the kit's frame count, the contact frame (`frames * hitAt`, rounded), damage, momentum and
+range. The header also gives `wm_by_input`, `wm_nth` and `wm_count`.
+
+`ds/icw_source/source/match.c` reads it:
+
+- The four strike blows, the big boot, the three running moves (clothesline, dropkick, spear) and the three ground moves
+  (stomp, elbow drop, leg drop) take their length, contact frame and damage from the book. Their pose keys are now a share
+  of that length, so a new frame count in the kit needs no C edit.
+- B + a direction picks a grapple row (0 slam, 1 DDT, 2 neckbreaker, 3 suplex, 4 chokeslam): the banner shows the row's
+  name and the hit takes the row's damage. A DDT at half momentum still becomes the chokeslam, as before.
+- `MV_NAME[5]`, `CH_DUR`, `CH_HIT` and `CH_DMG` are gone. The four signature finishers (`FIN_NAME` in cast.c) and the
+  three submission holds (`SUB_NAME`) are not in the kit list, so they stay in C.
+
+Checks: clean `make` gives `icw.nds` 1,955,204 B md5 `fce20060` (the shipped build was 1,953,156 B). Headless DeSmuME
+(`tools/dsrun.py`): the ROM boots to the intro card and the menu, tap MATCH, SINGLES, Steve vs Viper, and over a 2700-frame
+match the banner read "CHOKESLAM", a name it can only get from the header. A `-DMOVE_TEST` build ran its scripted sequence
+for 2200 frames with no fault; the banner showed "FIGHT!", "REF DISTRACTED!", "DDT", "CHOKESLAM".
+`ds/tests/test_wrestle_table.js` is a new guard: the header matches the kit row for row (name, damage, frames, contact
+frame, momentum) and holds every pad the match reads.
+Not tested: the handheld; a hand-played strike chain at the new speed (the chain now runs at the kit's 12/16/18/22 frames
+instead of 22/24/28/40); the retimed ground and running animations were not watched frame by frame. The 12 December ROM
+folder and the zips still hold the old ICW build.
+
 ## 2026-12-12 - Freebuff - One trick table both DS skaters read
 
 The owner: "Build the one data-driven trick table both skaters read: 107 tricks in the 8 types, each with input, place,

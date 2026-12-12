@@ -2,6 +2,7 @@
 // Move lengths follow the SvR 2009 timing bands in DESIGN.md (strikes ~40 frames, grapples ~130, getups ~70).
 #include "icw.h"
 #include "motion.h"
+#include "../../shared/wrestle_moves.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -205,8 +206,17 @@ static void set_state(W *a, int s, int dur) { a->state = s; a->t = 0; a->dur = d
 static int standing(const W *a) { return a->state == S_IDLE || a->state == S_STRIKE || a->state == S_TAUNT || a->state == S_HIT || a->state == S_KICK || a->state == S_LARIAT || a->state == S_CHAIN || a->state == S_BLOCK || a->state == S_BOOT || a->state == S_SPEAR || a->state == S_SWING; }
 static int attacking(const W *a) { return a->state == S_STRIKE || a->state == S_CHAIN || a->state == S_KICK || a->state == S_LARIAT || a->state == S_DROP || a->state == S_BOOT || a->state == S_SPEAR || a->state == S_SWING; }
 static int in_dir;   // direction held when a button is pressed: 0 none, 1 up, 2 down, 3 left, 4 right
-static const int CH_DUR[4] = { 22, 24, 28, 40 }, CH_HIT[4] = { 10, 11, 16, 17 }, CH_DMG[4] = { 5, 7, 9, 11 };   // jab / forearm / elbow-knee / big roundhouse: damage from the kit's 30-move table
-static const char *MV_NAME[5] = { "SUPLEX", "BODY SLAM", "BELLY SUPLEX", "SNAP DDT", "NECKBREAKER" };
+/* ---- one move book: ds/shared/wrestle_moves.h, generated from the kit's W.MOVES (31 moves, 7 types) ----
+ * The match holds no move numbers of its own. A pad picks a row, and the row gives the name, the length, the frame
+ * the blow lands on, the damage and the pair pose. Grapples read by B + a direction: 0 slam, 1 DDT, 2 neckbreaker,
+ * 3 suplex, 4 chokeslam. A row the match has no pose for has pose -1. */
+static const WrestleMove *wmv(int type, int input)
+{
+    const WrestleMove *m = wm_by_input(type, input);
+    return m ? m : wm_nth(type, 0);
+}
+static int wdur(const WrestleMove *m) { return m ? m->frames : 20; }
+static int whit(const WrestleMove *m) { return m && m->hit ? m->hit : wdur(m) / 2; }
 static const char *const SUB_NAME[3] = { "ARM BAR", "LEG LOCK", "SLEEPER HOLD" };   // UP+B, LEFT/RIGHT+B, DOWN+B on a downed rival
 #define SUB_TAP 150      // frames a hold can be kept before the ref calls for the bell
 #define SUB_ESCAPE 60    // escape meter the defender has to fill by mashing
@@ -736,20 +746,23 @@ static int pull_down(W *a, W *d)
 static void try_strike(W *a, W *d)
 {
     if (a->state == S_STRIKE && a->t >= 14 && a->t <= 36) { a->combo = 1; return; }   // A again: follow with a kick
-    if (a->state == S_CHAIN && a->cn < 3 && a->t >= CH_HIT[a->cn] - 2 && a->t <= CH_DUR[a->cn] - 2) { a->combo = 1; return; }   // chain the next blow
+    if (a->state == S_CHAIN && a->cn < 3) {
+        const WrestleMove *m = wmv(WM_STRIKE, a->cn);
+        if (a->t >= whit(m) - 2 && a->t <= wdur(m) - 2) { a->combo = 1; return; }   // chain the next blow
+    }
     if (a->state != S_IDLE || a->cool) return;
     if (pull_down(a, d)) return;
     if (d->state == S_DOWN && dist(a, d) < 1.7f) {                 // ground attacks: A stomps, UP + A drops an elbow
         a->yaw = face_to(a, d); a->mv = in_dir == 1 ? 1 : in_dir == 2 ? 2 : 0;     // A stomps, UP+A elbow drop, DOWN+A leg drop
         set_state(a, S_GROUND, a->mv == 1 ? 56 : a->mv == 2 ? 50 : 40); a->cool = 6; return;
     }
-    if (a->run) { a->chit = 0; if (in_dir == 1) set_state(a, S_SPEAR, 46); else set_state(a, S_LARIAT, 40); a->run = 0; a->cool = 20; return; }   // running: A clothesline, UP+A spear
+    if (a->run) { a->chit = 0; if (in_dir == 1) set_state(a, S_SPEAR, wdur(wmv(WM_RUN, 2))); else set_state(a, S_LARIAT, wdur(wmv(WM_RUN, 0))); a->run = 0; a->cool = 20; return; }   // running: A clothesline, UP+A spear
     a->rake = (a != &w[0]) && cast_heel(a->id) && ref_distracted;   // heels only cheat when the ref looks away
     if (match_type == MT_NODQ && (rand() & 3) == 0) a->rake = 1;     // anything goes
     a->combo = 0;
-    if (in_dir == 2 && !a->rake) { set_state(a, S_BOOT, 32); a->cool = 10; return; }                  // DOWN+A: big boot
+    if (in_dir == 2 && !a->rake) { set_state(a, S_BOOT, wdur(wmv(WM_STRIKE, 3))); a->cool = 10; return; }   // DOWN+A: big boot
     if (a->rake) { set_state(a, S_STRIKE, 40); a->cool = 10; return; }
-    a->cn = 0; a->chit = 0; set_state(a, S_CHAIN, CH_DUR[0]); a->cool = 0;
+    a->cn = 0; a->chit = 0; set_state(a, S_CHAIN, wdur(wmv(WM_STRIKE, 0))); a->cool = 0;
 }
 
 static int land_hit(W *a, W *d, int dmg, int knock, int kind)
@@ -783,7 +796,7 @@ static void try_grapple(W *a, W *d)
     if (pull_down(a, d)) return;
     if (match_type == MT_RUMBLE && rope_near(d) && dist(a, d) < 1.45f) { toss_out(a, d); return; }   // near the ropes: throw him out
     if (d->state == S_DOWN && dist(a, d) < 1.7f) { try_submit(a, d); return; }   // B on a downed rival: lock a submission
-    if (a->run) { set_state(a, S_DROP, 40); a->run = 0; a->cool = 24; return; }   // running + grapple: dropkick
+    if (a->run) { set_state(a, S_DROP, wdur(wmv(WM_RUN, 1))); a->run = 0; a->cool = 24; return; }   // running + grapple: dropkick
     if (dist(a, d) < 1.35f && standing(d) && d->state != S_HIT) {
         a->mv = in_dir; d->mv = rand() % 5;
         set_state(a, S_LOCK_A, 24);
@@ -913,11 +926,13 @@ static void update_w(W *a, W *d, int idx)
         break;
     }
     case S_LARIAT: {
-        static const int fr[5] = { 0, 12, 18, 26, 40 };   // arm cocked back, swept through, held across the chest
+        const WrestleMove *m = wmv(WM_RUN, 0);            // the running clothesline row
+        int dur = wdur(m), hit = whit(m);
+        int fr[5] = { 0, dur * 30 / 100, dur * 45 / 100, dur * 65 / 100, dur };   // arm cocked back, swept through, held across the chest
         const Pose *ps[5] = { &P_STANCE, &P_LARIATW, &P_LARIAT, &P_LARIAT, &P_STANCE };
         keys(&a->pose, a->t, 5, fr, ps);
-        if (a->t < 18) { float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f); a->x += fx * 0.04f; a->z += fz * 0.04f; }
-        if (a->t == 18) land_hit(a, d, 14, 1, 2);
+        if (a->t < hit) { float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f); a->x += fx * 0.04f; a->z += fz * 0.04f; }
+        if (a->t == hit) land_hit(a, d, m->dmg, 1, 2);
         if (a->t >= a->dur) set_state(a, S_IDLE, 0);
         break;
     }
@@ -940,20 +955,24 @@ static void update_w(W *a, W *d, int idx)
         break;
     }
     case S_BOOT: {
-        static const int fr[4] = { 0, 9, 14, 32 };
+        const WrestleMove *m = wmv(WM_STRIKE, 3);         // the big boot row
+        int dur = wdur(m), hit = whit(m);
+        int fr[4] = { 0, dur * 28 / 100, dur * 44 / 100, dur };
         const Pose *ps[4] = { &P_STANCE, &P_BOOTW, &P_BOOT, &P_STANCE };
         keys(&a->pose, a->t, 4, fr, ps);
-        if (a->t < 14 && dist(a, d) > 0.9f) { a->x += sinf(a->yaw / 57.2958f) * 0.04f; a->z += cosf(a->yaw / 57.2958f) * 0.04f; }
-        if (a->t == 14) { land_hit(a, d, 11, 1, 2); motion_hit(&a->mo, 0.5f); }
+        if (a->t < hit && dist(a, d) > 0.9f) { a->x += sinf(a->yaw / 57.2958f) * 0.04f; a->z += cosf(a->yaw / 57.2958f) * 0.04f; }
+        if (a->t == hit) { land_hit(a, d, m->dmg, 1, 2); motion_hit(&a->mo, 0.5f); }
         if (a->t >= a->dur) set_state(a, S_IDLE, 0);
         break;
     }
     case S_SPEAR: {
-        static const int fr[4] = { 0, 8, 16, 46 };
+        const WrestleMove *m = wmv(WM_RUN, 2);             // the spear row
+        int dur = wdur(m), hit = whit(m);
+        int fr[4] = { 0, dur * 17 / 100, dur * 35 / 100, dur };
         const Pose *ps[4] = { &P_STANCE, &P_SPEARW, &P_SPEAR, &P_SPEAR };
         keys(&a->pose, a->t, 4, fr, ps);
-        if (a->t >= 4 && a->t < 22) { a->x += sinf(a->yaw / 57.2958f) * 0.12f; a->z += cosf(a->yaw / 57.2958f) * 0.12f; }
-        if (a->t == 18) { a->chit = land_hit(a, d, 17, 1, 2); motion_hit(&a->mo, 0.9f); if (a->chit) banner_text("SPEAR!", RGB15(31, 26, 10)); }
+        if (a->t >= dur * 9 / 100 && a->t < hit) { a->x += sinf(a->yaw / 57.2958f) * 0.12f; a->z += cosf(a->yaw / 57.2958f) * 0.12f; }
+        if (a->t == hit) { a->chit = land_hit(a, d, m->dmg, 1, 2); motion_hit(&a->mo, 0.9f); if (a->chit) banner_text("SPEAR!", RGB15(31, 26, 10)); }
         if (a->t >= a->dur) {
             if (a->chit) set_state(a, S_IDLE, 0);
             else { a->pose = P_LYINGFD; a->facedown = 1; set_state(a, S_GETUP, 70); motion_fall(&a->mo, 0.3f, 1.2f); }   // missed: he hits the mat
@@ -962,60 +981,71 @@ static void update_w(W *a, W *d, int idx)
     }
     case S_CHAIN: {
         int c = a->cn;
-        static const int f0[4] = { 0, 5, 10, 22 }, f1[4] = { 0, 6, 11, 24 }, f2[4] = { 0, 8, 15, 28 }, f3[5] = { 0, 10, 16, 26, 40 };
-        static const Pose *const *none;
-        (void)none;
-        if (c == 0) { const Pose *ps[4] = { &P_STANCE, &P_JABW, &P_JAB, &P_STANCE }; keys(&a->pose, a->t, 4, f0, ps); }
-        else if (c == 1) { const Pose *ps[4] = { &P_STANCE, &P_HOOKW, &P_HOOK, &P_STANCE }; keys(&a->pose, a->t, 4, f1, ps); }
-        else if (c == 2) { const Pose *ps[4] = { &P_STANCE, &P_KNEEW, &P_KNEE, &P_STANCE }; keys(&a->pose, a->t, 4, f2, ps); }
-        else { const Pose *ps[5] = { &P_STANCE, &P_ROUNDW, &P_ROUND, &P_ROUND, &P_STANCE }; keys(&a->pose, a->t, 5, f3, ps); }
-        if (a->t < CH_HIT[c] && a->t > 3 && dist(a, d) > 0.85f) {            // step into range with the blow
+        const WrestleMove *m = wmv(WM_STRIKE, c);          // A chain step c comes from the book
+        int dur = wdur(m), hit = whit(m);
+        /* the blow keeps its shape at any length: the key frames are a share of the kit's frame count */
+        static const unsigned char KF[4][5] = { { 0, 23, 45, 100, 100 }, { 0, 25, 46, 100, 100 },
+                                                { 0, 29, 54, 100, 100 }, { 0, 25, 40, 65, 100 } };
+        int fr[5], n = c == 3 ? 5 : 4;
+        const Pose *ps[5];
+        if (c == 0) { ps[0] = &P_STANCE; ps[1] = &P_JABW; ps[2] = &P_JAB; ps[3] = &P_STANCE; }
+        else if (c == 1) { ps[0] = &P_STANCE; ps[1] = &P_HOOKW; ps[2] = &P_HOOK; ps[3] = &P_STANCE; }
+        else if (c == 2) { ps[0] = &P_STANCE; ps[1] = &P_KNEEW; ps[2] = &P_KNEE; ps[3] = &P_STANCE; }
+        else { ps[0] = &P_STANCE; ps[1] = &P_ROUNDW; ps[2] = &P_ROUND; ps[3] = &P_ROUND; ps[4] = &P_STANCE; }
+        for (int k = 0; k < n; k++) fr[k] = dur * KF[c][k] / 100;
+        fr[n - 1] = dur;
+        keys(&a->pose, a->t, n, fr, ps);
+        if (a->t < hit && a->t > 3 && dist(a, d) > 0.85f) {            // step into range with the blow
             float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f); a->x += fx * 0.045f; a->z += fz * 0.045f;
         }
-        if (a->t < CH_HIT[c]) a->yaw = wrap180(a->yaw + wrap180(face_to(a, d) - a->yaw) * 0.25f);
-        if (a->t == CH_HIT[c]) {
-            if (land_hit(a, d, CH_DMG[c] + (rand() & 1), c == 3, c == 2 ? 1 : c == 3 ? 2 : 0)) {
+        if (a->t < hit) a->yaw = wrap180(a->yaw + wrap180(face_to(a, d) - a->yaw) * 0.25f);
+        if (a->t == hit) {
+            if (land_hit(a, d, m->dmg, c == 3, c == 2 ? 1 : c == 3 ? 2 : 0)) {
                 a->chit++;
                 if (c == 3 && a->chit == 4) { banner_text("4-HIT COMBO!", RGB15(31, 26, 10)); hurt(d, 4); gain(a, 8); }
             }
             motion_hit(&a->mo, 0.2f + 0.1f * c);
         }
         if (a->t >= a->dur) {
-            if (a->combo && c < 3) { a->combo = 0; a->cn = c + 1; set_state(a, S_CHAIN, CH_DUR[c + 1]); a->pose = a->pose; }
+            if (a->combo && c < 3) { a->combo = 0; a->cn = c + 1; set_state(a, S_CHAIN, wdur(wmv(WM_STRIKE, c + 1))); }
             else { a->combo = 0; a->cool = 8; set_state(a, S_IDLE, 0); }
         }
         break;
     }
     case S_GROUND: {
         float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f);
-        if (!a->mv) {                                   // two stomps
-            static const int fr[6] = { 0, 8, 14, 22, 28, 40 };
+        const WrestleMove *m = wmv(WM_GROUND, a->mv);      // 0 stomp, 1 elbow drop, 2 leg drop
+        int dur = wdur(m), hit = whit(m);
+        if (!a->mv) {                                   // two stomps, both in the stomp row's frame count
+            int fr[6] = { 0, dur * 20 / 100, dur * 35 / 100, dur * 55 / 100, dur * 70 / 100, dur };
             const Pose *ps[6] = { &P_STANCE, &P_STOMPU, &P_STOMP, &P_STOMPU, &P_STOMP, &P_STANCE };
             keys(&a->pose, a->t, 6, fr, ps);
-            if (a->t == 14 || a->t == 28) {
-                if (d->state == S_DOWN && dist(a, d) < 1.8f) { hurt(d, 6); gain(a, 5); sfx(SFX_HIT); motion_hit(&d->mo, 0.5f); }
+            if (a->t == fr[2] || a->t == fr[4]) {
+                if (d->state == S_DOWN && dist(a, d) < 1.8f) { hurt(d, m->dmg); gain(a, m->mom); sfx(SFX_HIT); motion_hit(&d->mo, 0.5f); }
                 motion_hit(&a->mo, 0.4f);
             }
         } else if (a->mv == 1) {                        // leap and drop the elbow
-            static const int fr[5] = { 0, 14, 28, 36, 56 };
+            int a0 = dur * 25 / 100, b0 = dur * 50 / 100, c0 = dur * 65 / 100;
+            int fr[5] = { 0, a0, b0, c0, dur };
             const Pose *ps[5] = { &P_STANCE, &P_ELBU, &P_ELBU, &P_ELBD, &P_STANCE };
             keys(&a->pose, a->t, 5, fr, ps);
-            float k = a->t < 14 ? a->t / 14.0f : a->t < 28 ? 1.0f : a->t < 36 ? 1.0f - (a->t - 28) / 8.0f : 0;
+            float k = a->t < a0 ? a->t / (float)a0 : a->t < b0 ? 1.0f : a->t < c0 ? 1.0f - (a->t - b0) / (float)(c0 - b0) : 0;
             a->pose.py += 0.55f * k;
-            if (a->t < 30 && dist(a, d) > 0.7f) { a->x += fx * 0.03f; a->z += fz * 0.03f; }
-            if (a->t == 36) {
-                if (d->state == S_DOWN && dist(a, d) < 1.6f) { hurt(d, 11); gain(a, 8); sfx(SFX_SLAM); motion_hit(&d->mo, 0.9f); }
+            if (a->t < hit && dist(a, d) > 0.7f) { a->x += fx * 0.03f; a->z += fz * 0.03f; }
+            if (a->t == hit) {
+                if (d->state == S_DOWN && dist(a, d) < 1.6f) { hurt(d, m->dmg); gain(a, m->mom); sfx(SFX_SLAM); motion_hit(&d->mo, 0.9f); }
                 motion_hit(&a->mo, 0.8f);
             }
         } else {                                        // leg drop: jump, fall back across his chest
-            static const int fr[5] = { 0, 12, 24, 34, 50 };
+            int a0 = dur * 24 / 100, b0 = dur * 48 / 100, c0 = dur * 68 / 100;
+            int fr[5] = { 0, a0, b0, c0, dur };
             const Pose *ps[5] = { &P_STANCE, &P_ELBU, &P_ELBU, &P_LEGD, &P_STANCE };
             keys(&a->pose, a->t, 5, fr, ps);
-            float k = a->t < 12 ? a->t / 12.0f : a->t < 24 ? 1.0f : a->t < 34 ? 1.0f - (a->t - 24) / 10.0f : 0;
+            float k = a->t < a0 ? a->t / (float)a0 : a->t < b0 ? 1.0f : a->t < c0 ? 1.0f - (a->t - b0) / (float)(c0 - b0) : 0;
             a->pose.py += 0.5f * k;
-            if (a->t < 26 && dist(a, d) > 0.7f) { a->x += fx * 0.03f; a->z += fz * 0.03f; }
-            if (a->t == 34) {
-                if (d->state == S_DOWN && dist(a, d) < 1.6f) { hurt(d, 12); gain(a, 9); sfx(SFX_SLAM); motion_hit(&d->mo, 0.9f); }
+            if (a->t < hit && dist(a, d) > 0.7f) { a->x += fx * 0.03f; a->z += fz * 0.03f; }
+            if (a->t == hit) {
+                if (d->state == S_DOWN && dist(a, d) < 1.6f) { hurt(d, m->dmg); gain(a, m->mom); sfx(SFX_SLAM); motion_hit(&d->mo, 0.9f); }
                 motion_hit(&a->mo, 0.7f);
             }
         }
@@ -1024,16 +1054,19 @@ static void update_w(W *a, W *d, int idx)
     }
     case S_DROP: {
         float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f);
-        if (a->t < 6) {                                  // crouch first: the leap reads as a decision, not a twitch
+        const WrestleMove *m = wmv(WM_RUN, 1);             // the dropkick row (running + grapple)
+        int dur = wdur(m), hit = whit(m);
+        int cr = dur * 15 / 100, ra = dur * 20 / 100, fa = dur * 55 / 100;
+        if (a->t < cr) {                                 // crouch first: the leap reads as a decision, not a twitch
             Pose w = P_DROPKW; pose_lerp(&a->pose, &a->pose, &w, 0.55f);
             break;
         }
         Pose q = P_DROPK;
-        if (a->t < 8) { float k = a->t / 8.0f; q.body = -72 * k; q.py = 0.30f * k; }
-        else if (a->t > 22) { float k = (a->t - 22) / 8.0f; if (k > 1) k = 1; q.body = -72 - 18 * k; q.py = 0.30f - 1.22f * k * k; }
+        if (a->t < ra) { float k = a->t / (float)ra; q.body = -72 * k; q.py = 0.30f * k; }
+        else if (a->t > fa) { float k = (a->t - fa) / (float)ra; if (k > 1) k = 1; q.body = -72 - 18 * k; q.py = 0.30f - 1.22f * k * k; }
         pose_lerp(&a->pose, &a->pose, &q, 0.7f);
-        if (a->t < 20) { a->x += fx * 0.075f; a->z += fz * 0.075f; }
-        if (a->t == 12) { if (!(land_hit(a, d, 15, 1, 2))) { /* whiffed */ } else motion_hit(&d->mo, 1.0f); }
+        if (a->t < hit) { a->x += fx * 0.075f; a->z += fz * 0.075f; }
+        if (a->t == hit) { if (land_hit(a, d, m->dmg, 1, 2)) motion_hit(&d->mo, 1.0f); }
         if (a->t >= a->dur) { a->pose = P_LYING; set_state(a, S_GETUP, 70); a->facedown = 0; motion_fall(&a->mo, 0.3f, 1.2f); }
         break;
     }
@@ -1061,7 +1094,7 @@ static void update_w(W *a, W *d, int idx)
             int mv = a->pairmv;
             int impact = (mv == 0 && a->t == 80) || ((mv == 1 || mv == 2 || mv == 3 || mv == 5) && a->t == 46) || (mv == 4 && a->t == 88);
             if (impact) {
-                int dmg = a->fdmg ? a->fdmg : (mv == 4 ? 24 : mv == 3 ? 20 : mv == 5 ? 16 : 28);
+                int dmg = a->fdmg ? a->fdmg : (mv == 5 ? 16 : 28);   // signature finishers keep their own damage
                 hurt(def, dmg);
                 sfx(SFX_SLAM); sfx(SFX_CROWD);
                 motion_fall(&def->mo, 0.35f, 1.2f);
@@ -1100,6 +1133,11 @@ static void update_w(W *a, W *d, int idx)
                 int win = (a->spirit + 30 + (rand() % 40)) >= (d->spirit + (rand() % 40));
                 W *att = win ? a : d, *def = win ? d : a;
                 def->yaw = wrap180(att->yaw + 180);
+                /* B + a direction picks a row of the move book: the row gives the name, the damage and the pose */
+                const WrestleMove *gm = wmv(WM_GRAPPLE, att->mv);
+                int pose = gm->pose;
+                if (pose == 1 && att->spirit >= 50) pose = 4;                    // a DDT at half momentum becomes the chokeslam
+                const WrestleMove *g2 = wmv(WM_GRAPPLE, pose);
                 if (att->spirit >= 100) {
                     att->fdmg = def->fdmg = 0;
                     att->fin = cast_fin(att->id);   // 0 slam, 1 DDT, 2 neckbreaker
@@ -1108,23 +1146,17 @@ static void update_w(W *a, W *d, int idx)
                     set_state(def, S_FIN_D, att->fin ? 100 : 130);
                     att->spirit = 0; att->fin_ready = 0;
                     banner_text(FIN_NAME[att->fin], RGB15(31, 26, 10));
-                } else if (att->mv == 1 || att->mv >= 3) {
-                    att->fin = att->mv == 1 ? 0 : att->mv == 3 ? 1 : 2;
-                    if (att->mv == 1 && att->spirit >= 50) att->fin = 4;                  // power slam: spirit 50+ makes it a chokeslam
-                    def->fin = att->fin;
-                    def->fdmg = att->fin == 4 ? 24 : att->mv == 1 ? 15 : att->mv == 3 ? 20 : 17;   // body slam 15, DDT 20, neckbreaker 17 (kit table) att->fdmg = def->fdmg;
-                    set_state(att, S_FIN_A, (att->fin && att->fin != 4) ? 100 : 130);
-                    set_state(def, S_FIN_D, (att->fin && att->fin != 4) ? 100 : 130);
-                    gain(att, 14);
-                    banner_text(att->fin == 4 ? "CHOKESLAM" : MV_NAME[att->mv], RGB15(31, 26, 10));
+                    att->pairmv = def->pairmv = (att->mv == 2) ? 3 : (att->fin == 1) ? 1 : (att->fin == 2) ? 2
+                                              : (att->fin == 3) ? 5 : 0;
                 } else {
-                    att->fin = def->fin = 0; att->fdmg = def->fdmg = 0;
-                    if (att->mv == 2) banner_text(MV_NAME[2], RGB15(31, 26, 10));
-                    set_state(att, S_SUPLEX_A, 130);
-                    set_state(def, S_SUPLEX_D, 130);
+                    att->fin = def->fin = pose;
+                    att->fdmg = def->fdmg = g2->dmg;                            // damage from the move book
+                    if (pose == 0 || pose == 3) { set_state(att, S_SUPLEX_A, 130); set_state(def, S_SUPLEX_D, 130); }
+                    else { set_state(att, S_FIN_A, pose == 4 ? 130 : 100); set_state(def, S_FIN_D, pose == 4 ? 130 : 100); }
+                    gain(att, 14);
+                    banner_text(g2->name, RGB15(31, 26, 10));
+                    att->pairmv = def->pairmv = pose;
                 }
-                att->pairmv = def->pairmv = (att->mv == 2) ? 3 : (att->fin == 4) ? 4 : (att->fin == 1) ? 1
-                                          : (att->fin == 2) ? 2 : (att->fin == 3) ? 5 : 0;
             }
         }
         break;
@@ -1294,7 +1326,7 @@ static void ai(W *a, W *d)
 #ifdef MOVE_TEST
     (void)a; (void)d; return;
 #endif
-    if (a->state == S_CHAIN) { if (a->cn < 3 && a->t >= CH_HIT[a->cn] - 2 && !a->combo && (rand() % 5) == 0) a->combo = 1; a->speed = 0; return; }
+    if (a->state == S_CHAIN) { const WrestleMove *m = wmv(WM_STRIKE, a->cn); if (a->cn < 3 && a->t >= whit(m) - 2 && !a->combo && (rand() % 5) == 0) a->combo = 1; a->speed = 0; return; }
     if (a->state == S_LOCK_D) { if (a->t < 8 && (rand() % 4) == 0) reverse_lock(a, d); a->speed = 0; return; }   // he can counter the lockup too
     if (a->state != S_IDLE) { a->speed = 0; return; }
     int sk = cpu_skill();                             // 0 at chapter 1, 7 at chapter 8: how sharp he is

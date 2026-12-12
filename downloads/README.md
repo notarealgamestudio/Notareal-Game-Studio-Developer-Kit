@@ -1,3 +1,20 @@
+# ICW: Jabroni Hawk on the NOTAREAL POCKET handheld (12 December 2026, latest)
+`ICW Indie Promotion.nds` is 1,984,900 B (md5 `7694c9a1`).
+
+The owner asked for the skater on the NOTAREAL POCKET handheld, and not on the main menu. The handheld list in
+`ds/icw_source/source/world.c` had eight arcade cabinets; it now has nine games, and JABRONI HAWK is the last one,
+under AIR HOCKEY. Picking it opens the whole skater, and the level menu with THE WAREHOUSE when Joe's story is done.
+The not-owned line was too long for the screen and lost letters at both sides; it now reads
+`HANDHELD - $60 AT WALTON OR SHAWN'S`. The main menu keeps its four art buttons.
+
+Seen in DeSmuME: the shipped ROM at frame 120 is the four-button menu with `SEASON 1 - WEEK 1 - THROWDOWN` in the
+footer and no JABRONI HAWK bar; in the town the START menu shows the short $60 line. A test build with the handheld
+already bought shows `PLAY THE HANDHELD`, the nine-game list with JABRONI HAWK gold at the bottom, and
+`JABRONI HAWK GO SKATER PRO` running after A (score 906). The four shots are in
+`ds/artifacts/icw_wrestling/screens/40` to `43`. Not tested: the RG DS Plus, the sound, and buying the handheld for
+$60 on a normal save. The ROMs folder `ROMs_2026-12-12` and `ds/artifacts/icw_wrestling` carry the new file; the
+older zips were not repacked.
+
 # Tony Soprano DS: a camera per skater state, and three balance meters (12 December 2026, latest)
 `Tony Soprano Pro Skater - Glorified Crew.nds` is 566,652 B (md5 `141d5451`).
 

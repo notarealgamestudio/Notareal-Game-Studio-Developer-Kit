@@ -1,3 +1,27 @@
+## 2026-12-12 - Freebuff - Jabroni Hawk rides on the NOTAREAL POCKET handheld
+
+The owner: "don't put jabroni hawk on the main menu but it should be on the not a real pocket handheld list". The fifth
+main-menu bar removed on 11 December (commit `d3f1705`) stays out, and the skater is now one of the handheld's games.
+
+`ds/icw_source/source/world.c`:
+
+- The START-menu list `G[9]` ends with `JABRONI HAWK`. To fit nine rows the rows are 16 px instead of 17, so the
+  footer line still clears the last row.
+- Picking it stops the town music, calls `jabroni_hawk(sub, player)` (the skater, plus the level menu with THE
+  WAREHOUSE once Joe's story is done), then restores the town sky and music. `pause_menu` takes `player` for this.
+- The line shown before you own the handheld was longer than the screen and lost letters on both sides; it now reads
+  `HANDHELD - $60 AT WALTON OR SHAWN'S`.
+
+`ds/icw_source/source/main.c` gains a guarded `HH_TEST` block that sets `has_handheld = 1` at boot, so a test build can
+open the list without buying the handheld.
+
+Checks: `make` with BlocksDS gives `icw.nds` 1,984,900 B, md5 `7694c9a1`. In DeSmuME on the shipped ROM, frame 120 is
+the four-button main menu (footer `SEASON 1 - WEEK 1 - THROWDOWN`, no JABRONI HAWK bar), and the town START menu shows
+the short $60 line. On the `HH_TEST` build: `PLAY THE HANDHELD`, the nine-game NOTAREAL POCKET list with JABRONI HAWK
+gold at the bottom, and `JABRONI HAWK GO SKATER PRO` running after A. Screens: `ds/artifacts/icw_wrestling/screens/40` to
+`43`. Not verified: the RG DS Plus, the sound, and the $60 purchase on a normal save (the list needs the handheld).
+
+
 ## 2026-12-12 - Freebuff - All 107 tricks are playable in both DS skaters
 
 The owner: "why would i want that visible in the game if you cant do the trick?" and chose "Make the game play all 107

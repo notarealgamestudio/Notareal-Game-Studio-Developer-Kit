@@ -21,8 +21,10 @@ into a `_bin.h` header, and links the sources in `source/`. The installed toolch
 `tools/gen_story.py` in the release pack, and both files are committed here. The cast faces are `fc_*.bin`;
 `tools/gen_faces_photo.py` rebuilds them from the photos in `refs/photos`.
 
-Where the game is: the main menu's fifth bar, JABRONI HAWK, goes straight into the skater (Joe's floor). In story
-mode, walk into JOE'S HOUSE in Lakewood and press A at the console on the floor.
+Where the game is: in EXPLORE, walk into JOE'S HOUSE in Lakewood and press A at the console on the floor. Once you
+own the NOTAREAL POCKET handheld ($60 at Walton Market or Shawn's), START opens it and JABRONI HAWK is the last
+game on its list. The main menu stays at its four art buttons; a fifth JABRONI HAWK bar was added for testing on
+2026-12-11 and removed the same day, because the owner did not ask for it.
 
 ## Story unlocks
 

@@ -21,6 +21,23 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
+Latest ICW build: Jabroni Hawk is on the NOTAREAL POCKET handheld.
+
+  roms/NDS/ICW Indie Promotion.nds 1,984,900 B md5 7694c9a1
+
+  The $60 handheld sold at Walton Market and Shawn's now lists nine games.
+  JABRONI HAWK is the last one, under AIR HOCKEY. Once you own the
+  handheld, press START in the town and pick PLAY THE HANDHELD. The old
+  handheld line did not fit on the screen when you did not own one; it now
+  reads HANDHELD - $60 AT WALTON OR SHAWN'S. The main menu keeps its four
+  buttons and has no JABRONI HAWK bar. The game is still on the console on
+  Joe's floor too.
+
+  Seen in a DS emulator: menu at frame 120, the handheld list with nine
+  games, and the skater running after A. The handheld screens came from a
+  test build that starts with the handheld bought. Nothing was played on
+  the RG DS Plus.
+
 Newest (12 December, latest): both DS skaters read one trick table, so the
 same 107 tricks in the eight types are in both games.
 

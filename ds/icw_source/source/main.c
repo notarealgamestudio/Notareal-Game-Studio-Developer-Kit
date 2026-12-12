@@ -185,6 +185,9 @@ int main(void)
 #ifdef ROOM_TEST
     { void room_run(u16 *, int, int); room_run(sub, C_STEVE, ROOM_TEST); }
 #endif
+#ifdef HH_TEST
+    { extern int has_handheld; has_handheld = 1; }    // test build: the handheld is bought, so its game list can be checked
+#endif
     int hot = -1, cam = 0;
     show_menu(hot);
     bgm_start(0);

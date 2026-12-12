@@ -1171,10 +1171,10 @@
       "done_when": "the gameplay items for this game in docs/GAME_UPGRADE_PLAN.md work in the shipped ROM, shown by a bot",
       "suggest": "either",
       "depends": [],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": ""
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-12",
+      "notes": "2026-12-12 (Freebuff): the owner asked for Jabroni Hawk on the NOTAREAL POCKET handheld and NOT on the main menu. The START-menu handheld list in ds/icw_source/source/world.c now holds nine games, with JABRONI HAWK last (16 px rows); picking it calls jabroni_hawk(sub, player), so the warehouse level menu comes with it when Joe's story is done. The not-owned line was too long and clipped, so it reads 'HANDHELD - $60 AT WALTON OR SHAWN'S'. The fifth main-menu bar stays out (removed 2026-12-11, commit d3f1705). Seen in DeSmuME: the shipped ROM boots to the four-button menu at frame 120; an HH_TEST build (has_handheld = 1) shows PLAY THE HANDHELD, the nine-game list with JABRONI HAWK gold, and the skater running after A. NOT VERIFIED: the RG DS Plus, audio, and the $60 purchase path on a normal save."
     },
     {
       "id": "WP-7.18",

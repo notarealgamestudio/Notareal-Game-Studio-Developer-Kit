@@ -672,12 +672,12 @@ static void npc_update(Npc *n, int i, float px, float pz)
 }
 
 // START menu: resume, the handheld (if owned), quit to title. Returns 1 to leave the world.
-static int pause_menu(void)
+static int pause_menu(int player)
 {
-    static const char *G[8] = { "HOUNDS: DESERT OPS", "VIPER BROS", "PILLMAN", "LAST DREAM", "CRUISIN' THE PLANET", "DIRT ROAD BRAWLER", "TRIPLE T'S CARVED QUEST", "AIR HOCKEY" };
+    static const char *G[9] = { "HOUNDS: DESERT OPS", "VIPER BROS", "PILLMAN", "LAST DREAM", "CRUISIN' THE PLANET", "DIRT ROAD BRAWLER", "TRIPLE T'S CARVED QUEST", "AIR HOCKEY", "JABRONI HAWK" };
     int sel = 0, mode = 0, dirty = 1;
     while (1) {
-        int n = mode ? 8 : 3;
+        int n = mode ? 9 : 3;
         if (dirty) {
             dirty = 0;
             u16 *fb = ui_back;
@@ -685,8 +685,8 @@ static int pause_menu(void)
             fill_rect(fb, 0, 0, 256, 24, RGB15(8, 3, 14)); fill_rect(fb, 0, 24, 256, 26, RGB15(29, 23, 7));
             draw_text_c(fb, font_big_bin, 128, 4, mode ? "NOTAREAL POCKET" : "PAUSED", RGB15(31, 31, 31));
             for (int i = 0; i < n; i++) {
-                const char *s = mode ? G[i] : i == 0 ? "RESUME" : i == 1 ? (has_handheld ? "PLAY THE HANDHELD" : "HANDHELD (NOT OWNED - $60 AT WALTON OR SHAWN'S)") : world_story ? "(FINISH TONIGHT'S MATCH TO LEAVE)" : "QUIT TO TITLE";
-                int y0 = mode ? 30 + i * 17 : 44 + i * 36, h = mode ? 15 : 28;
+                const char *s = mode ? G[i] : i == 0 ? "RESUME" : i == 1 ? (has_handheld ? "PLAY THE HANDHELD" : "HANDHELD - $60 AT WALTON OR SHAWN'S") : world_story ? "(FINISH TONIGHT'S MATCH TO LEAVE)" : "QUIT TO TITLE";
+                int y0 = mode ? 30 + i * 16 : 44 + i * 36, h = mode ? 15 : 28;
                 fill_rect(fb, 12, y0, 244, y0 + h, i == sel ? RGB15(24, 18, 4) : RGB15(5, 5, 10));
                 draw_text_c(fb, mode || i == 1 ? font_ui_bin : font_big_bin, 128, y0 + (h - 13) / 2, s, RGB15(31, 31, 31));
             }
@@ -699,10 +699,15 @@ static int pause_menu(void)
         if (k & KEY_UP) { sel = (sel + n - 1) % n; dirty = 1; }
         if (k & KEY_DOWN) { sel = (sel + 1) % n; dirty = 1; }
         if (k & KEY_A) pick = sel;
-        if (k & KEY_TOUCH) { touchPosition tp; touch_get(&tp); for (int i = 0; i < n; i++) { int y0 = mode ? 30 + i * 17 : 44 + i * 36, h = mode ? 15 : 28; if (tp.py >= y0 && tp.py < y0 + h) pick = i; } }
+        if (k & KEY_TOUCH) { touchPosition tp; touch_get(&tp); for (int i = 0; i < n; i++) { int y0 = mode ? 30 + i * 16 : 44 + i * 36, h = mode ? 15 : 28; if (tp.py >= y0 && tp.py < y0 + h) pick = i; } }
         if (k & (KEY_B | KEY_START)) { if (mode) { mode = 0; sel = 1; dirty = 1; } else return 0; }
         if (pick >= 0) {
-            if (mode) { bgm_stop(); arcade_free(sub, pick, 1); glClearColor(dd->sky[0], dd->sky[1], dd->sky[2], 31); bgm_start(dd->bgm); dirty = 1; }
+            if (mode) {
+                bgm_stop();
+                if (pick == 8) jabroni_hawk(sub, player);          /* the skater rides on the handheld too */
+                else arcade_free(sub, pick, 1);
+                glClearColor(dd->sky[0], dd->sky[1], dd->sky[2], 31); bgm_start(dd->bgm); dirty = 1;
+            }
             else if (pick == 0) return 0;
             else if (pick == 1) { if (has_handheld) { mode = 1; sel = 0; } dirty = 1; }
             else if (!world_story) return 1;
@@ -797,7 +802,7 @@ void world_run(u16 *subfb, int player)
             speed = 0; redraw = 1;
         } else if (in_car) {
             /* driving: the pad drives the pickup, the camera sits behind the car, the player is in the seat */
-            if (kd & KEY_START) { if (pause_menu()) quit = 1; redraw = 1; }
+            if (kd & KEY_START) { if (pause_menu(player)) quit = 1; redraw = 1; }
             if (kd & KEY_A) {                                   /* step out on the driver's side */
                 in_car = 0; car.speed = 0;
                 float sx2 = car.x + cosf(car.a / 57.3f) * 1.7f, sz2 = car.z - sinf(car.a / 57.3f) * 1.7f;
@@ -812,7 +817,7 @@ void world_run(u16 *subfb, int player)
                 near_car = 0; redraw = 1;
             }
         } else {
-            if (kd & KEY_START) { if (pause_menu()) quit = 1; redraw = 1; }
+            if (kd & KEY_START) { if (pause_menu(player)) quit = 1; redraw = 1; }
             float dx = 0, dz = 0;
             if (kh & KEY_LEFT) dx -= 1;
             if (kh & KEY_RIGHT) dx += 1;

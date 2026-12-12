@@ -22,6 +22,17 @@ confirm, B to go back; in the match A strikes, B grapples, Y pins, X taunts.
 No ARM toolchain is installed in this workspace, so the engine binary here is the prebuilt one: data-only
 changes (roster, looks, faces, match type, rules byte) ship by re-exporting the ROM from the studio's Fight tab.
 
+## Current build (12 December 2026)
+
+`icw_wrestling.nds` is 1,984,900 B (md5 `7694c9a1`). The NOTAREAL POCKET handheld you buy for $60 at Walton Market or
+Shawn's now lists JABRONI HAWK as its ninth and last game, so the skater rides on the handheld. The main menu keeps its
+four art buttons and no fifth bar.
+
+Screens `40` to `43` show the four-button main menu, the `PLAY THE HANDHELD` menu line, the nine-game NOTAREAL POCKET
+list with JABRONI HAWK selected, and the skater running after A. The menu shot is the shipped ROM. The three handheld
+shots come from an `HH_TEST` build that starts with the handheld already bought, because the list only opens when you
+own it.
+
 ## Importing an art pack (tools/wrestle_art_pack.js)
 
 One command puts a character art pack into the ROM and photographs the result. It is the command-line twin of

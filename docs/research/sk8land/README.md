@@ -51,6 +51,16 @@ at `+8`, `+0xc`, `+0x10`. So the game does not have one global pad: each system 
 library itself. The useful breakpoint is a *read* on `+0xc` once per frame: the first non-library reader is that
 system's input handler, and its registers point at the skater object.
 
+**The readers, and one that matters (same day).** A read breakpoint on the held word (`+8`) of all four pad objects
+gave 31 readers. One object, `0x02338624`, is read by `0x0202c15c` (the d-pad decode) and by a family of reads inside
+`0x02052530`. That function is the input-event converter: it takes the d-pad direction, compares it with the last one
+at `this+0x104`, and on a change pushes an event into a 16-slot ring at `this+0x100`: index at `+0x100`, slot stride
+`0x10`, direction at slot `+0`, and it advances the index with `and r1,r1,#0xf`. The pad pointer lives at `this+0x110`.
+That ring is the trick sequence buffer, so `this` sits right next to the skater.
+
+**Next:** exec breakpoint on `0x02052530`, read `r0` (which is `this`) and follow `this` to the skater object, then
+watch the fields it writes each frame during a jump.
+
 ## The hunt as it stands (second pass, same day)
 
 **The harness works and is cheap.** `reach_game.py` reaches the level, `pg.py` saves and loads a DeSmuME savestate

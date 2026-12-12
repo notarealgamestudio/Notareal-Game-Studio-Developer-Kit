@@ -1,3 +1,32 @@
+## 2026-12-12 - Freebuff - Old-save conversion tested, two new reference ROMs identified, pad chain followed
+
+Owner: "now go back and work on the previous tasks I interrupted" - the two interrupted jobs were the movement numbers
+and the save conversion test, plus the two ROM links.
+Files: `ds/tests/save_convert.c` (new), `docs/research/DS_REFERENCES.md` (new), `docs/research/sk8land/README.md`,
+`docs/plan/tasks.json` (WP-7.99), `docs/TASKBOARD.md`, this log. No game code changed.
+
+**Save conversion: PASS.** The game cannot be driven to an old save in the emulator (a crafted 37-byte record
+imported into the emulated chip never reached the game's memory, twice, with and without a reset), so the conversion
+was tested where it lives: `ds/tests/save_convert.c` copies `sv_from_old()` and the two checksums out of
+`skate3d.c` and runs them on a real four-stat record. 17 checks pass with gcc: every old field survives (best scores,
+goal flags, four stats, clean levels, ending, skater), the four new stats start at zero, the new checksum is right, a
+damaged record is refused, and a new-format record is not taken for an old one. NOT VERIFIED: the same conversion
+through the cartridge chip on the handheld.
+
+**The two new ROMs:** the Transformers link is a `.7z` holding **Transformers: Autobots (U)** (XenoPhobia release,
+64 MB). The wrestling link is **WWE SmackDown vs. Raw 2010** (title `SMACKDOWN 10`, code `CXUE`, 128 MB). Both
+identified, neither booted yet. Recorded in `docs/research/DS_REFERENCES.md` with what each is for.
+
+**Pad chain, one step further.** A read breakpoint on the held word of the four pad objects gave 31 readers. Pad
+`0x02338624` is read by `0x02052530`, the input-event converter: it compares the current d-pad direction with the last
+one at `this+0x104` and pushes an event into a 16-slot ring at `this+0x100` (stride `0x10`, index wrapped with
+`and r1,r1,#0xf`). The pad pointer is at `this+0x110`. That ring is the trick sequence buffer, so `this` is next to the
+skater. Also seen: one reader runs from `0x01fff8e4`, in the ARM9 instruction cache, which is why breakpoints on RAM
+copies of hot functions never fired.
+
+NOT VERIFIED: any skater speed, turn rate, ollie or spin number. Those still need the `this` pointer that owns that
+input ring.
+
 ## 2026-12-12 - Freebuff - Proving Ground: the address mapping was wrong, and the pad code is at 0x0202c0dc
 
 Owner passed on a review that said `0x0202c0ec` is a bytecode interpreter and the real pad poller is `0x0203cb18`.

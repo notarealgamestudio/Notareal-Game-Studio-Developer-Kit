@@ -461,22 +461,26 @@ static void skate_hud(void)
     fb = real; ui_flip(fb);
 }
 
-// ---- grabs: name, points, which hand, board lift/pitch/yaw while held, arm reach
-typedef struct { const char *name; int pts; int hand; float lift, pitch, byaw, sh, roll, torso, hipB, hipF; } Grab;
+// ---- grabs: name, points, which hand, board lift/pitch/yaw while held, arm reach, body height
+// `body` is the pelvis height as a fraction of the skater's full height. It was one constant 0.52 for every
+// grab (hips at half height with 70 to 100 degree hips), so every grab read as a squat and METHOD as sitting
+// on a toilet. A grab is a reach, not a crouch, so each row carries its own body height.
+typedef struct { const char *name; int pts; int hand; float lift, pitch, byaw, sh, roll, torso, hipB, hipF, body; } Grab;
 static const Grab GRABS[13] = {
-    { "INDY", 80, 0, 0.26f, 6, 0, 100, 10, 38, 70, 80 },          // trailing hand, toe edge between the feet
-    { "NOSEGRAB", 90, 1, 0.30f, 28, 0, 112, 6, 34, 60, 90 },
-    { "TAILGRAB", 90, 0, 0.30f, -28, 0, 112, 6, 34, 90, 60 },
-    { "MELON", 100, 1, 0.24f, 0, 12, 92, 30, 30, 85, 65 },
-    { "STALEFISH", 110, 0, 0.26f, 8, -14, 104, 28, 42, 72, 88 },
-    { "METHOD", 150, 0, 0.28f, 18, -12, 100, 10, 30, 70, 80 },   // an indy tweak: same upright grab, board kicked out behind. The old row folded him into a squat mid-air
-    { "MUTE", 130, 1, 0.26f, 10, 0, 96, 20, 32, 78, 84 },          // L: front hand on the toe edge
-    { "BENIHANA", 160, 0, 0.30f, 14, -8, 88, 26, 34, 70, 92 },     // L + up
-    { "CROSSBONE", 170, 1, 0.30f, 20, 10, 90, 24, 36, 96, 60 },    // L + down
-    { "JAPAN AIR", 190, 0, 0.32f, 20, 0, 80, 40, -10, 90, 100 },   // R: rear hand tucks under, board tweaked
-    { "STIFFY", 150, 1, 0.30f, 10, 0, 90, 20, 20, 80, 76 },        // R + up: knees locked straight
-    { "CHICKEN SALAD", 175, 0, 0.28f, 12, 8, 94, 22, 30, 84, 82 }, // R + down
-    { "CRAIL", 165, 1, 0.26f, -14, 0, 96, 18, 34, 76, 88 },        // R + side
+    { "INDY", 80, 0, 0.26f, 6, 0, 100, 10, 38, 70, 80, 0.62f },     // trailing hand, toe edge between the feet
+    { "NOSEGRAB", 90, 1, 0.30f, 28, 0, 112, 6, 34, 60, 90, 0.66f },
+    { "TAILGRAB", 90, 0, 0.30f, -28, 0, 112, 6, 34, 90, 60, 0.66f },
+    { "MELON", 100, 1, 0.24f, 0, 12, 92, 30, 30, 85, 65, 0.68f },
+    { "STALEFISH", 110, 0, 0.26f, 8, -14, 104, 28, 42, 72, 88, 0.64f },
+    /* METHOD: tall body, back arched, legs swept back, front hand on the toe edge, board kicked out behind */
+    { "METHOD", 150, 0, 0.28f, 18, -12, 100, 10, 20, 30, 22, 0.80f },
+    { "MUTE", 130, 1, 0.26f, 10, 0, 96, 20, 32, 78, 84, 0.68f },   // L: front hand on the toe edge
+    { "BENIHANA", 160, 0, 0.30f, 14, -8, 88, 26, 34, 70, 92, 0.66f }, // L + up
+    { "CROSSBONE", 170, 1, 0.30f, 20, 10, 90, 24, 36, 96, 60, 0.58f }, // L + down
+    { "JAPAN AIR", 190, 0, 0.32f, 20, 0, 80, 40, -10, 90, 100, 0.66f }, // R: rear hand tucks under, board tweaked
+    { "STIFFY", 150, 1, 0.30f, 10, 0, 90, 20, 20, 80, 76, 0.82f },  // R + up: knees locked straight
+    { "CHICKEN SALAD", 175, 0, 0.28f, 12, 8, 94, 22, 30, 84, 82, 0.66f }, // R + down
+    { "CRAIL", 165, 1, 0.26f, -14, 0, 96, 18, 34, 76, 88, 0.66f }, // R + side
 };
 
 static void draw_board(float lift)
@@ -551,9 +555,8 @@ static void skate_draw(void)
     }
     if (grab > 0) {
         const Grab *g = &GRABS[grab - 1];
-        /* METHOD (6) is a tweak, not a tuck: the pelvis stays high and the legs sweep back. The old shared 0.52
-         * pelvis with 100 degree hips folded him into a squat, which the owner read as the skater sitting down. */
-        ph = 0.52f * h; hipB = g->hipB; hipF = g->hipF; spr = 16; torso = g->torso; head = -14;
+        /* each grab carries its own pelvis height now: the shared 0.52 with 70 to 100 degree hips read as a squat */
+        ph = g->body * h; hipB = g->hipB; hipF = g->hipF; spr = 16; torso = g->torso; head = -14;
         sh0 = 30; sh1 = 30; ro0 = 40; ro1 = 40; el0 = 30; el1 = 30;
         if (g->hand) { sh1 = g->sh; ro1 = g->roll; el1 = 5; sh0 = 10; ro0 = 80; } else { sh0 = g->sh; ro0 = g->roll; el0 = 5; sh1 = 10; ro1 = 80; }
         lift = g->lift; bpitch = g->pitch; byaw = g->byaw; cls = MC_AERIAL;

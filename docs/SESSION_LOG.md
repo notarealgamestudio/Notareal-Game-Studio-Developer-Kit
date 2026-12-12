@@ -1,3 +1,28 @@
+## 2026-12-12 - Freebuff - The handoff read against the code, and the grab squat fixed
+
+The owner sent `Skate_Vert_Tricks_Animation_Fix_Handoff.md` (read, not built) and asked to take a closer look. Checked
+its claims against this tree:
+
+- **Stale:** section 2, "X and Y never reach the game". `ds/arm7/source/main.c` now translates the keypad word into
+  the libnds bits and clears the pen on lift; that landed this morning and every DS game was rebuilt with it. The
+  handoff's proposed single shared input layer is still right, but the dead-button cause is gone.
+- **Stale:** section 7, items 1-3 (lip speed, ramp gravity fudge, ollie at the lip). The lip now launches from the
+  coping at 0.80 of the coping speed and B at the lip adds the ollie pop; measured in the commit before this one.
+- **Right, and now fixed:** section 5, the grab squat. `if (grab > 0)` set `ph = 0.52f * h` for all 13 grabs with
+  70 to 100 degree hips. All 13 now carry their own body height (`body` in `Grab`, 0.58 to 0.82); METHOD is the tall
+  row (0.80, hips 30/22, torso 20), not the seated one. Both skaters.
+- **Right, not started:** the INPUT TEST screen (section 2.1), the data-driven trick table (section 6) and the move
+  cards for wrestling (section 9). These are the next three pieces of work.
+
+A pose sheet of all 13 grabs, rendered from a debug build at 10 frames each, is in `docs/shots/skate_grabs_sheet.png`.
+It shows the taller bodies, but from behind the camera the legs still read close together between INDY and MELON.
+The handoff asks for the owner's approval of the sheet before a ROM is called finished, so this is "built, awaiting
+owner test", not done.
+
+Shipped: Tony Soprano 573,828 md5 `0e7d0343`, ICW 1,949,060 md5 `1bfb2de2`, the README block and rows, both 12-12
+zips, and the two release entries. Both boot (frame 300: the Tony title card, an ICW match). NOT PLAYED on the
+handheld; the pose sheet is a rendering, not a play test.
+
 ## 2026-12-12 - Freebuff - Vert ramps work like a Tony Hawk pipe in both skaters
 
 The owner: "how are we going to resolve the problem for correct animation movement for skating and wrestling games,

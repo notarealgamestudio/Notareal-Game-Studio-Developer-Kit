@@ -36,8 +36,13 @@ both DS skaters, and the push animation is a stroke again.
   speed tracks the ride, and the launch itself is 0.80 of the speed at the
   coping instead of a fixed pop plus half speed.
 
-  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 573,828 1db241ab
-  roms/NDS/ICW Indie Promotion.nds 1,949,060 446dab4b
+  Grab poses: every grab used one pelvis height, 0.52 of the skater's height, with 70 to 100 degree
+  hips. That is a squat, and METHOD read as sitting on a toilet. Each of the 13 grabs now carries its
+  own body height (0.58 to 0.82) and METHOD is the tall row: back arched, legs swept back, board
+  kicked out behind. A pose sheet of all 13 is at docs/shots/skate_grabs_sheet.png for review.
+
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 573,828 0e7d0343
+  roms/NDS/ICW Indie Promotion.nds 1,949,060 1bfb2de2
 
   Both skaters got the same three rules: the wall keeps more of the speed,
   the air leaves at the coping, and its height comes from the speed on the
@@ -382,10 +387,10 @@ roms/NDS
   Cosmos Keeper.nds                          348,548  6f587151
   Friendship Bracelets.nds                   252,804  cc3f3abd
   Hollow Chorus.nds                          333,188  36115558
-  ICW Indie Promotion.nds                  1,949,060  446dab4b
+  ICW Indie Promotion.nds                  1,949,060  1bfb2de2
   Moonlight Holler.nds                       382,340  3e556459
   Somari Maker.nds                           523,652  0c926e07
-  Tony Soprano Pro Skater - Glorified Crew.nds 573,828 1db241ab
+  Tony Soprano Pro Skater - Glorified Crew.nds 573,828 0e7d0343
 
 roms/N64
   BMac Goes to War.z64                     2,101,248  6c9a39c8

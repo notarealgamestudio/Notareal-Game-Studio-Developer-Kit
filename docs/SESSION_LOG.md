@@ -1,3 +1,29 @@
+## 2026-12-12 - Freebuff - Proving Ground: the address mapping was wrong, and the pad code is at 0x0202c0dc
+
+Owner passed on a review that said `0x0202c0ec` is a bytecode interpreter and the real pad poller is `0x0203cb18`.
+Files: `docs/research/sk8land/README.md`, `docs/plan/tasks.json` (WP-7.99 notes), `docs/TASKBOARD.md`, this log.
+No game code changed. No physics number measured yet.
+
+Found the mistake behind all the bad static answers: `arm9.bin` is the decrypted ARM9 image and starts at RAM
+`0x02000000`, so file offset is address minus `0x02000000`, with no extra `0x4000`. The 32 bytes at RAM `0x0202c0ec`
+sit at file offset `0x2c0ec` exactly. Every earlier disassembly added `0x4000` and read the wrong bytes.
+
+With the right mapping: `0x0202c0dc` is the pad reader. It reads the shared keys and the hardware key register
+`0x04000130`, ORs them, and masks with `0x2fff`. `0x0202c130` is the held/pressed/released edge detector. `0x0202c154`
+decodes the d-pad direction. `0x0202c18c` clears up+down and left+right when both are pressed. Exec breakpoints hit
+`0x0202c0e4`, `0x0202c0ec` and `0x0202c0fc` 90 times in 30 frames with `r0 = 0x2fff` and `lr = 0x0202c240`.
+
+`0x0203cb18` is a small struct setter (`push {r4,r5,r6,lr}`, stores three arguments at `+0x14`, `+0x1c`, `+0x24`, byte
+swaps at `+0x18`, `+0x44`, `+0x51`). It never reads the key register and its exec breakpoint did not fire once in 30
+frames of riding. So the correction did not hold, and the original address was right after all.
+
+New lead: the pad library fills **four** pad objects, one per system - `0x020c3f74`, `0x021bc558`, `0x021bc588`,
+`0x02338624` - each once a frame. A read breakpoint on one of their pressed words is the next step to the skater.
+
+NOT VERIFIED: the skater's height, speed, turn rate, ollie and spin. The save-conversion test is written
+(`ds/tools/test_save_convert.py`) but was not finished: its last run found the career magic three times in RAM and the
+checksum check did not match, so nothing is claimed about it.
+
 ## 2026-12-12 - Freebuff - Proving Ground hunt, second pass: savestate harness, code facts, still no numbers
 
 Owner: "Keep going on the Proving Ground number hunt from a savestate in the tutorial level: get the real lip

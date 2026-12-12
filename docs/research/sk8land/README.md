@@ -17,6 +17,40 @@ SLOT, name entry, CHOOSE CHARACTER (touch only), VIEW LESSONS, SKIP LESSONS, the
 level with the camera behind the skater and a 0:50 timer. The touch screen needs a held tap of about 14
 frames; a single-frame tap is ignored.
 
+## Address mapping, and the pad code (third pass, same day)
+
+**The mapping mistake that made every static answer wrong.** `arm9.bin` is the decrypted ARM9 image and it starts at
+RAM `0x02000000`, so **file offset = RAM address − 0x02000000**. Do not add the ROM's `0x4000` header offset on top.
+Evidence: the 32 bytes at RAM `0x0202c0ec` are at file offset `0x2c0ec`, and the 32 bytes at RAM `0x02000000` are at
+file offset `0`. With the wrong offset the bytes look like data, which is why disassembly "found" garbage.
+
+**The pad code, at the right addresses:**
+
+| Address | What it does |
+|---|---|
+| `0x0202c0dc` | reads the pad: `ldrh` from the shared keys, `ldrh` from the hardware key register `0x04000130`, `orr` the two, `eor`/`and` with the mask in the literal pool = **`0x2fff`**, then returns the keys in `r0` |
+| `0x0202c130` | edge detect: stores held, pressed and released words at `+8`, `+0xc`, `+0x10` of the pad struct |
+| `0x0202c154` | decodes the d-pad to a direction index 0..8 from the held word |
+| `0x0202c18c` | dead zone: clears up+down (`0x30`) and left+right (`0xc0`) when both are pressed |
+| `0x0202c240` | the wrapper that calls `0x0202c0dc` once a frame (its return address is what `lr` shows) |
+
+**Runtime proof (exec breakpoints now work):** breaking on `0x0202c0e4`, `0x0202c0ec` and `0x0202c0fc` gave 90 hits in
+30 frames, three per frame, with `r0 = 0x2fff` at `0x0202c0fc`, `r0 = 0x027fffa8` and `r1 = 0x04000130` at
+`0x0202c0ec`, and `lr = 0x0202c240`. So this is the pad reader and it runs once a frame.
+
+**`0x0203cb18` is not the pad reader.** With the right mapping it disassembles as
+`push {r4,r5,r6,lr}; mov r6,r0; mov r0,#0; sub lr,r0,#1; str r1,[r6,#0x14]; ... swpb r2,r0,[ip]` — a small function
+that stores three arguments into a struct at `+0x14`, `+0x1c`, `+0x24` and swaps bytes at `+0x18`, `+0x44`, `+0x51`.
+It never touches `0x04000130`, and an exec breakpoint on it did not fire once in 30 frames of riding.
+
+**Four pad structs, one per system.** An exec breakpoint on `0x0202c130` showed the pad library filling four objects,
+20 times in 20 frames each: `0x020c3f74`, `0x021bc558`, `0x021bc588` and `0x02338624`. Each holds held/pressed/released
+at `+8`, `+0xc`, `+0x10`. So the game does not have one global pad: each system (skater, menus, camera) owns one.
+
+**Next:** a write breakpoint on one of those `+0xc` words fires from `0x0202c144` with `lr = 0x0202c1dc`, which is the
+library itself. The useful breakpoint is a *read* on `+0xc` once per frame: the first non-library reader is that
+system's input handler, and its registers point at the skater object.
+
 ## The hunt as it stands (second pass, same day)
 
 **The harness works and is cheap.** `reach_game.py` reaches the level, `pg.py` saves and loads a DeSmuME savestate

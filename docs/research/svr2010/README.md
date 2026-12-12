@@ -67,6 +67,81 @@ The biggest believable movements over a 70-frame walk, for the next session to s
 (1.3.12, `-4.78` units at once — so it is a shared value copied into four places, not four coordinates), and
 `0x230ad54` stepped `22272 → 2816`. None of them is proven to be a wrestler.
 
+## Second pass: the pad is found, the ring is measured, the roots are not
+
+This pass ran the route that worked in Proving Ground. It got further than the first one and it still did not find the two
+wrestler roots. Everything below is measured.
+
+### The pad, found and proved
+
+A read breakpoint on the key register `0x04000130` fires from **`0x01ff86a4`**, inside a routine that starts at
+`0x01ff8650` in the ARM9 instruction cache. It reads `0x04000130` and a mirror, ORs them, XORs and ANDs with a mask, and
+hands the key word to `0x0200deec`. That is the pad reader.
+
+The pad struct itself was found without tracing the library, by dumping RAM three times: nothing held, UP held, nothing
+held again. A word that is equal in the first and last dump and different in the middle one is a key state. Twelve words
+passed, and the clearest is:
+
+| Address | Nothing held | UP held | Meaning |
+|---|---|---|---|
+| `0x21691bc` | `e00017ff` | `e04017ff` | held keys; UP is bit `0x00400000` |
+| `0x21691c0` | `17ff0000` | `17040000` | the same keys, inverted |
+| `0x20b09e0` | `00000000` | `00000040` | a second copy, UP as bit `0x40` |
+
+`0x21691bc` is read twice a frame by `0x020c4e50`, which keeps a four-entry history of six-byte input records. That is an
+input-history helper, not the match handler, so the chain stopped there.
+
+**The pad does reach the match:** `START` opens the PAUSE box ("Do you want to quit the match?"), photographed as
+`/tmp/wr/pt_1.png`. The "You cannot use a Card!" panel stays on the touch screen through all of this and does **not**
+block the pad - the first pass was wrong to call it a gate.
+
+### The ring, measured
+
+Scanning the transform region for 3-word vectors with a height near the mat turned up the ring's own geometry: the ropes
+sit at `+-2.81` and `+-4.35` units and the corners at `+-2.0`. So **the ring is 8.7 units square** (ropes at `+-4.35`),
+and a wrestler's root must be inside that.
+
+### Why the roots are still missing
+
+- The region `0x22d2xxx`-`0x22d3xxx` is a **matrix stack**, not a list of positions. It holds 4x3 matrices in 1.3.12
+  fixed point, and they are written by the matrix multiply at `0x02001ff0`, called from `0x02025abc`.
+- A promising pair, `0x22d3154` and `0x22d31e4`, sat exactly `2.28` units apart on every one of 20 samples and their
+  midpoint is the vector at `0x2169a48`. That looked like two wrestlers with the camera looking between them. It is not:
+  a distance that never changes means two rows of one matrix, so the pair was ruled out.
+- A pair test over 935 in-ring candidates (two vectors whose distance changes, as two wrestlers' must) returned 407,173
+  pairs, all noise: the distances jump to 5.79 or collapse to 0.00 between samples.
+- No pointer anywhere in RAM points at the transform region, so it is a static buffer, not heap objects with owners.
+- A scan for a health word (a value that only falls while the AI beats the player) found 238 words, all in `0x20a3xxx`,
+  and every one of them changes once and then holds - a buffer refill, not health.
+
+### What is not verified
+
+- **The wrestler roots are still not found**, so no move start, impact or end position, no walk speed, and no move
+  length.
+- The ring size above is measured from geometry vectors; that those vectors are the ropes is an inference from their
+  values (`+-2.81`, `+-4.35`, `+-2.0`), not from a named structure.
+
+### The next thing to try
+
+1. Break the **matrix multiply** `0x02001ff0` and read its three arguments: the destination is a matrix in the stack, and
+   the two sources are the parent transform and the local one. The parent chain ends at the wrestler's root.
+2. Or break the **pad reader's caller** in the match: `0x01ff8650` is called once a frame from somewhere that also owns
+   the match state; that caller's object is the match, and the match holds both wrestlers.
+
+### Probes added in this pass
+
+| File | What it does |
+|---|---|
+| `pad1.py` | read breakpoint on `0x04000130`: finds the pad reader `0x01ff86a4` |
+| `pad2.py`-`pad5.py` | disassemble the reader, its helpers and the touch layer |
+| `pad6.py` | the three-dump trick that found the pad struct `0x21691bc` |
+| `pad7.py`-`pad9.py` | readers of the pad words |
+| `move1.py`, `move2.py` | proof that the wrestlers move and that `X` does not clear the card panel |
+| `padtest.py` | proof that the pad reaches the match: `START` pauses it |
+| `panel1.py` | long X hold, repeated X taps and touches: the panel stays |
+| `scan5.py`-`scan15.py` | the position hunts, including the ring measurement (`scan11.py`) and the pair tests |
+| `owner1.py`-`owner3.py` | who writes the transform vectors, and the pad consumer at `0x020c4e50` |
+
 ## What is not verified
 
 - **No wrestler position was found**, so the start, impact and end positions of a move are not measured.

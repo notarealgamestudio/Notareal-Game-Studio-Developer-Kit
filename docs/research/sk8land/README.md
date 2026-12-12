@@ -231,6 +231,36 @@ estimate from the pictures, not a measurement, and it is not used anywhere in th
 `0x04000400`; a write breakpoint there can filter for the matrix-load command (low byte `0x10`-`0x16`) and read the
 matrix words from the registers. The skater's own matrix is the one whose translation matches `obj+0x9c`/`+0xa0`.
 
+### The stair bank in the GRIND lesson, measured
+
+The GRIND lesson (`/tmp/sk8land/grind.dst`, then `/tmp/sk8land/k.dst`) has a wide stepped bank. A sweep of eight headings
+from `k.dst`, 400 frames each, found one launch: turn LEFT for 26 frames (45 degrees at the measured 1.756 a frame), then
+hold UP. He leaves the flat at frame 284. Sampling `obj+0xa4`, `obj+0x9c` and `obj+0xa0` every frame gave:
+
+| Frame | `obj+0xa4` | Change | Travel step |
+|---|---|---|---|
+| 276 to 283 | 0 | 0 | 0.1002 |
+| 284 | 1899 | +1899 | 0.1002 |
+| 285 to 294 | 4667 ... 29581 | **+2768 every frame = 0.0422** | 0.0891 |
+| 295 to 305 | 34028 ... 81554 | +4447, then 4973 falling by 49 | 0.0769 down to 0.0556 |
+| 306 to 315 | 86374 ... 131249 | +4820, then 5386 falling by 100 | 0.0486 down to 0.0224 |
+| 316 to 331 | 136158 ... **167595 = 2.557** | +4909, then 4223 falling by 306 | 0.0092 |
+| 332 to 339 | 167512 ... 158356 | -83, -390, -696, -1002 ... | 0.0092 |
+
+The screenshots `kick283`, `kick290`, `kick300` and `kick310` show the surface: a wide stepped bank with horizontal slats,
+not a small kicker with a lip. The collision is smooth even though the art is stepped.
+
+- **Slope 25 degrees.** It lifts him `0.0422` a frame while he travels `0.0891`, so `0.474`. That is the same rise the
+  quarter pipe lip gives (`0.0416`), so one number covers a ramp surface.
+- **Climbing costs speed.** `0.1002` on the flat, `0.0891` on the slope, `0.0092` at the top. Our engine keeps the speed.
+- **The fall is `306/65536` a frame per frame**, against `379` for the flat ollie and the quarter pipe. Two numbers for
+  gravity in one game, so `CF.grav = 0.0058` stays and neither is exact.
+- **Peak 2.557 units**, 36 frames after the bank starts lifting him.
+
+**No small kicker was found.** The two lessons reachable from the pause menu (OLLIE, SPINE TRANSFER) and the GRIND lesson
+were swept; the only launch surfaces are the quarter pipes and this bank. A wedge with an angled lip is still unmeasured,
+so `XWedge.lv` keeps its authored value.
+
 ## Still open
 
 - The spin rate in the air, and whether the air turn uses the same rate as the ground (see above: not measured).

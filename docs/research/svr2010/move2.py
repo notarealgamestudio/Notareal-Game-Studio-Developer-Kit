@@ -1,38 +1,21 @@
-"""Live match: clear the card panel with X, throw one strike, and watch the health band frame by frame."""
+"""move2.py - clear the card panel with X, then check that UP moves the player."""
 import sys
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 import numpy as np
 from svr import SVR
 from desmume.controls import Keys, keymask
 
-p = SVR(state='/tmp/wr/match_k.dst')
-p.cycle(30)
-p.tap('X', 10, 60)
-p.cycle(90)
-p.save('/tmp/wr/live.dst')
-
-
-def bars():
-    im = np.asarray(p.emu.screenshot().convert('RGB'), dtype=np.int16)
-    b = (im[2:8].sum(2) > 380)
-    return int(b[:, :128].sum()), int(b[:, 128:].sum())
-
-
-clock = p.w(0x216968c)
-rows = [bars()]
-p.cycle(1)
-for f in range(2):
-    rows.append(bars()); p.cycle(1)
-p.emu.input.keypad_add_key(keymask(Keys.KEY_A))
-for f in range(4):
-    rows.append(bars()); p.cycle(1)
-p.emu.input.keypad_rm_key(keymask(Keys.KEY_A))
-for f in range(60):
-    rows.append(bars()); p.cycle(1)
-print('clock before %d after %d (frames %d)' % (clock, p.w(0x216968c), (p.w(0x216968c) - clock)))
-print('f  left right')
-for f, (l, r) in enumerate(rows):
-    print('%2d %4d %5d' % (f, l, r))
-p.shot('/tmp/wr/mv2_end.png')
-p.save('/tmp/wr/live2.dst')
-print('done')
+p = SVR(state='/tmp/wr/live.dst')
+p.cycle(20)
+p.tap('X', 8, 40)
+p.cycle(20)
+p.shot('/tmp/wr/mv_c.png')
+a = np.asarray(p.emu.screenshot().convert('L'), dtype=np.int16)
+p.emu.input.keypad_add_key(keymask(Keys.KEY_UP))
+p.cycle(60)
+p.emu.input.keypad_rm_key(keymask(Keys.KEY_UP))
+p.cycle(10)
+p.shot('/tmp/wr/mv_d.png')
+b = np.asarray(p.emu.screenshot().convert('L'), dtype=np.int16)
+print('changed pixels after X:', int((np.abs(a - b) > 12).sum()))
+p.save('/tmp/wr/live3.dst')

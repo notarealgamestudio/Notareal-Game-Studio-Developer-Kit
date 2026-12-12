@@ -212,7 +212,7 @@ The skater object is at `0x0238618` and its state is plain 16.16 fixed point. A 
 | Ollie height | **0.934 units**, peak at 17.5 frames (0.29 s up) | `obj+0x0a4` reached 61191/65536 |
 | Turn rate | **1.756 degrees a frame** (105 degrees a second) | heading of travel while holding left at top speed: -0.88, -2.63, -4.38 ... a steady -1.756 |
 | Landing on the flat | **keeps all the speed**: 0.1519 before the jump, 0.1519 after the landing | travel step over ten frames either side of an ollie |
-| Spin rate in the air | **not measured** | no angle counter exists in main RAM; see `docs/research/sk8land/README.md` for the three failed attempts |
+| Spin rate in the air | **not measured** | no angle counter exists in main RAM; the pose writer was broken and carries no yaw. See `docs/research/sk8land/README.md` |
 
 Note the ratio that matters for the ramps: the ollie impulse is about two thirds of the top speed, and the gravity is
 small, so an ollie hangs for about 0.6 s and rises about 0.9 m. Any launch much above 0.16 units a frame therefore
@@ -245,6 +245,34 @@ more than twice the faster lip. So a quarter pipe in the DS game is not a spring
 2. **The height comes from the ramp, not the launch.** The peak was `3.62` units above the floor of a pipe about `3.4`
 units tall, yet the air above the lip itself was only `0.17`. Gravity in the air was the same `379/65536` a frame per
 frame as the ollie (an earlier flight over the deck decayed by `307`, probably while still on the curve).
+
+### The stair bank, measured the same way
+
+The GRIND lesson in Proving Ground has a wide stepped bank. Riding into it at 45 degrees and sampling `obj+0xa4` and the
+travel step every frame gave this:
+
+| Frame | `obj+0xa4` | Change | Travel step |
+|---|---|---|---|
+| 276 to 283 (on the flat) | 0 | 0 | 0.1002 |
+| 284 (first frame on the bank) | 1899 | +1899 | 0.1002 |
+| 285 to 294 (climbing) | 4667 ... 29581 | **+2768 every frame = 0.0422** | 0.0891 |
+| 295 to 305 (top of the bank) | 34028 ... 81554 | +4447, then 4973 falling by 49 a frame | 0.0769 down to 0.0556 |
+| 306 to 315 | 86374 ... 131249 | +4820, then 5386 falling by 100 a frame | 0.0486 down to 0.0224 |
+| 316 to 331 (top, then over) | 136158 ... **167595 = 2.557** | +4909, then 4223 falling by 306 a frame | 0.0092 |
+| 332 to 339 (falling) | 167512 ... 158356 | -83, -390, -696, -1002 ... | 0.0092 |
+
+Four facts fall out of that table.
+
+1. **The bank is a straight 25 degree slope.** It lifts the skater `0.0422` units a frame while he travels `0.0891`, so
+the slope is `0.474`, about 25 degrees. That is the same rise the quarter pipe lip gives (`0.0416`), so the game uses one
+number for a ramp surface, not a curve.
+2. **Climbing costs speed.** The travel step falls from `0.1002` on the flat to `0.0891` on the slope and to `0.0092` at
+the top. Our engine keeps the speed on a ramp; the real game does not.
+3. **The fall is `306/65536` a frame per frame, not 379.** The last eight frames of the drop lose `306` every frame,
+while the flat ollie and the quarter pipe both lost `379`. Two different numbers for gravity in one game, so the engine
+should keep `0.0058` and not treat either as exact.
+4. **The peak is 2.557 units**, reached 36 frames after the bank starts lifting him, and the bank itself is about that
+tall. The air above the top is small, the same shape as the quarter pipe: the ramp does the work, not the launch.
 
 Our engine's ramp launch is now `vy = lastrise`, capped at the measured `0.042`, instead of a pop plus `2.6x` the rise
 capped at `0.3`. At our gravity that is about `0.17` units of air above a lip against the ollie's `0.9`, and the rest of

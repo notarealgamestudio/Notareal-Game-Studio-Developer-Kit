@@ -93,6 +93,55 @@ burst of tens of KB in one frame) appeared during the walking done here, so eith
 or the loader spreads a block over many frames. Catching a block load needs a longer walk into a new area, watching for
 a spike, which was outside the time available for this pass.
 
+## Second pass: the pad route, and the finding that the world moves
+
+This pass copied the route that found the skater in Proving Ground: put a read breakpoint on the pad struct and follow
+the reader to the object that owns the player. It did not reach the player, but it did settle how this engine stores
+position, which matters more for the open-world rebuild.
+
+**The held word is only read by the library.** A read breakpoint on `+8` of both pad structs fires only at `0x02026930`
+(inside the wrapper, `lr 0x020269a4`). So the gameplay code reads another word or a copy.
+
+**The other words, and their readers** (`cam2.py`):
+
+| Pad | Word | Reader | Registers |
+|---|---|---|---|
+| `0x020ab6b4` (gameplay) | `+0x18` | `0x02036144` | `r4 0x0228cc80`, `r5 0x0228cacc` |
+| `0x020ab6b4` (gameplay) | `+0x18` | `0x020d95c0` | `r4 0x0216fcf8`, `r5 0x022445ec` |
+| `0x02174460` (menu) | `+0x10` | `0x020e2f48`, `0x020e3038`, `0x020e31a0`, `0x020e3ae0`, `0x020e3b1c` | `r0 0x0217445c` |
+| `0x02174460` (menu) | `+0x10` | `0x0202d5dc` (the copy helper) | `r3 0x027e2dbc` / `0x027e2da4` |
+
+**None of those objects holds the player.** `cam5.py` and `cam6.py` applied a walk-only filter to every object those
+readers carry (`0x02209ae4`, `0x022cfa90`, `0x021714d4`, `0x0228cc80`, `0x0228cacc`, `0x022445ec`, `0x0216fcf8`,
+`0x020ab3e4`, `0x021740a4`) and found **no field that changes only while walking**. The walk is real: two screenshots
+`/tmp/tf/cam_a.png` and `/tmp/tf/cam_b.png` differ by 18,932 pixels and the camera has visibly moved up the plaza.
+
+**There is no position ramp anywhere.** `cam10.py` sampled the whole 4 MB five times, ten frames apart, while walking:
+
+- monotone 32-bit ramps with a step between 40 and 200,000: **0**;
+- monotone 16-bit ramps: **615**, and every one tested (`0x22cfe90`, `0x2156244`, `0x22e34d4`, `0x226bbd8`, `0x22eb92c`)
+  **keeps ramping when the character stops**, so they are clocks, not places;
+- the same scan over the high region `0x027c0000`-`0x027fffff`, float and fixed: **0**.
+
+So the player does not move through a stored coordinate. **The world is re-transformed under a player that stays put**,
+which is exactly what the first pass saw from the other side (about 10,000 words rewritten per 20 frames standing still).
+That is the single most useful fact here for the ICW open world: it is how a DS game avoids 16-bit vertex wrap on a
+large map, and it means a camera in this engine is a **fixed rig**, not a moving object.
+
+## The renderer: where the camera would have to be
+
+`cam7.py`-`cam16.py` went after the 3D engine instead of the player.
+
+- The geometry port `0x04000400` is written by **DMA**, not by a store, so the command words never sit in a register.
+- The transfer is started from code in the instruction cache at `0x01ff9b88`. That code reads a context pointer from
+  `r7`, takes the display list from `[ctx+0x4c]` and its length from `[ctx+0x50]`, and programs DMA3.
+- The context is **`0x022909fc`**. Its display list is embedded at `ctx+0x1b0` = **`0x02290bac`**, 2,247 words.
+- The list is **not a plain GX command stream**: a byte-by-byte parse with the standard command lengths stops at byte 5
+  on an unknown opcode `0x00`, and a word-by-word parse does not line up either. The instruction-cache code expands it
+  into FIFO words, so decoding it needs that expander, not the GX table.
+- The four structs the context points at (`0x02097498`, `0x020afbc0`, `0x02290b38`, `0x02251b40`) are a resource table,
+  packed data and the list header. **None of them is a camera.**
+
 ## The follow camera: what was tried, and why there is no number yet
 
 The camera is visible on screen — it sits behind and above Ironhide, and it moves with him — but **no camera number was
@@ -117,13 +166,18 @@ object led to one object that owned it, and that object held the skater's positi
 copy destinations are in the high region `0x027e2xxx`, and the two pad structs are read by code that has not been
 followed to a player object yet.
 
-**The next step, in order of cost:**
+**The next step, in order of cost** (updated after the second pass - the first two of the old list are now known to be
+dead ends, because there is no player position to find):
 
-1. Follow `0x020d1a38` and `0x020d1a98` (the input copy callers) into the gameplay controller, and find the object that
-   receives the copied keys. That object is where the player's move direction is decided, and its owner is the player.
-2. Set a write breakpoint over that object (4 KB) while walking; the fields it writes are the position and the heading.
-3. Once the player's position is known, a read breakpoint on it gives the camera code, because the camera reads it
-   every frame; the camera struct is then one step away.
+1. **Break the display-list builder, not the player.** The list at `0x02290bac` is filled by the code that calls
+   `0x01ff9b88`; walk one frame up from there to the function that writes `ctx+0x1b0`. That function is the scene
+   submit, and the camera is one of its arguments.
+2. **Find the view matrix as a constant.** Because the world moves under a fixed player, the camera rig is fixed: its
+   distance, height and pitch are constants in the code or in a static struct. Search the ARM9 for the code that builds
+   a 4x4 from a look-at (a cross product and a normalise) and read its literals.
+3. **Decode the list with the expander.** Disassemble the instruction-cache routine at `0x01ff9a40`-`0x01ff9b88` to
+   learn the list format, then read the matrices out of it directly. That gives the view matrix, and the camera position
+   is its translation.
 
 ## Scripts here
 
@@ -139,14 +193,31 @@ followed to a player object yet.
 | `probe6.py` | 4 KB page histogram of the walk-only words |
 | `turn_probe.py` | turn in place and look for a heading |
 | `stream_probe.py` | bytes rewritten per frame, and the longest contiguous run |
+| `cam1.py` | read breakpoint on the pad held word (`+8`) of both structs |
+| `cam2.py` | read breakpoints on every other pad word, to find the gameplay readers |
+| `cam3.py` | who calls those readers, and the objects in their registers |
+| `cam4.py`-`cam6.py` | steady-ramp and walk-only filters over those objects |
+| `cam7.py` | first writes to the geometry port, to learn how it is fed |
+| `cam8.py`, `cam9.py` | read the DMA registers, then catch the display list at the moment the transfer starts |
+| `cam10.py` | monotone 32-bit and 16-bit ramp scan of the 4 MB while walking |
+| `cam11.py` | the same scan over the high region `0x027c0000`-`0x027fffff` |
+| `cam12.py` | walk, then stop, to tell a position from a clock |
+| `cam13.py` | attempt to parse the display list as a GX command stream (fails, see above) |
+| `cam14.py` | disassembly of the DMA submit path in the instruction cache |
+| `cam15.py` | the render context `0x022909fc` and its embedded display list |
+| `cam16.py` | the four structs the render context points at |
 
 ## What is not verified
 
 - **No camera number at all**: no distance, height, pitch, lag, turn rate, or lift in a fast move or a jump. The camera
-  is visible and behaves like a normal trailing camera on screen; that is all that can be said.
+  is visible and behaves like a normal trailing camera on screen; that is all that can be said. Two passes and sixteen
+  probes have not produced one number.
 - **No world streaming block size and no draw distance.**
-- **No player position**: the character's transform is not a plain float or 16.16 value that changes steadily, in main
-  RAM, on the frames sampled.
+- **No player position**, and after the second pass that is now explained rather than a gap: the world is re-transformed
+  under a player that does not move, so there is no player coordinate to find. What is still missing is the *world*
+  transform, which is rebuilt every frame and therefore is not a ramp either.
+- **The display list format is unknown.** It is not the standard GX command stream, so the matrices inside it cannot be
+  read yet.
 - The claim that `0x020268c0` is the only button reader rests on the two `0x04000130` literals in the image and one
   exec breakpoint from `0x0202696c`; the ARM7 side of the input path was not examined.
 - The game ran on the emulator's interpreter here, so long runs were slow; a run of hundreds of frames for streaming was

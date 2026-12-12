@@ -1,3 +1,40 @@
+## 2026-12-12 - Freebuff - Stair bank measured; Autobots and SVR both give a real fact and no number
+
+Owner: find the Autobots camera, find the wrestlers' position, measure a kicker, and get any data that helps Tony Soprano
+or ICW.
+Files: `docs/THPS_REFERENCE.md` section 8, `docs/research/sk8land/README.md`, `docs/research/transformers/README.md`,
+`docs/research/svr2010/README.md`, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, this log. No engine change.
+
+**1. The kicker: measured a stair bank, not a kicker.** The GRIND lesson has a wide stepped bank. A sweep of eight
+headings, 400 frames each, found one launch at 45 degrees. `obj+0xa4` rises `2768/65536 = 0.0422` a frame while the travel
+step is `0.0891`, so the slope is `0.474`, about 25 degrees - the same rise the quarter pipe lip gives. Climbing costs
+speed: `0.1002` on the flat, `0.0891` on the slope, `0.0092` at the top. The peak is `167595 = 2.557` units, 36 frames
+after the bank starts lifting him. The fall loses `306/65536` a frame per frame, against `379` for the flat ollie and the
+quarter pipe, so the game has two gravity numbers and `CF.grav = 0.0058` stays. Screenshots `kick283`-`kick310` show the
+surface is stepped art over a smooth collision. **No small kicker was found** in the three lessons reachable, so a wedge
+with an angled lip is still unmeasured.
+
+**2. Autobots camera: not found, but the reason is worth more.** The pad route dead-ends: the held word is read only from
+inside the pad wrapper. A walk-only filter over every object the pad readers carry found no field that changes only while
+walking, and five samples ten frames apart across the whole 4 MB found **no monotone 32-bit ramp** (615 monotone 16-bit
+ramps are clocks; the high region has none). So the player does not move through a stored coordinate: **the world is
+re-transformed under a player that stays put.** That is how a DS game avoids 16-bit vertex wrap on a large map, and it
+means the camera is a fixed rig. The renderer is mapped: the geometry port is fed by DMA started from `0x01ff9b88`, the
+context is `0x022909fc`, and its display list is `0x02290bac`, 2,247 words, not a plain command stream.
+
+**3. Wrestler position: not found, but the ring is measured.** The pad reader is `0x01ff8650` (read breakpoint on
+`0x04000130` fires from `0x01ff86a4`), and the pad struct is **`0x21691bc`** (held keys; UP is bit `0x00400000`). The
+"You cannot use a Card!" panel does **not** block the pad - the earlier note was wrong. The ropes sit at plus and minus
+2.81 and 4.35 units, so **the ring is 8.7 units square**. The region `0x22d2xxx`-`0x22d3xxx` is a matrix stack of 4x3
+matrices in 1.3.12 written by `0x02001ff0`, and no pointer in RAM points at it, so there is no owner to follow.
+
+**4. Data for Tony Soprano and ICW.** The Autobots world-transform trick is the big one: an open world on the DS can keep
+the player at the origin and move the world, which removes the 16-bit wrap problem and makes the camera a fixed rig. The
+ring size (8.7 units square) and the two gravity numbers are the other two.
+
+NOT VERIFIED: the Autobots camera, the wrestler positions, a small kicker, and the spin rate. Nothing was played on the
+handheld.
+
 ## 2026-12-12 - Freebuff - The pose writer carries no yaw, so the spin is still unmeasured
 
 Owner: break the pose writer `0x0210ef54` and read the angle it is given while the skater spins, to get a real

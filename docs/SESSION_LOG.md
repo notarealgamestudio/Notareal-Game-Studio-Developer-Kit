@@ -1,3 +1,35 @@
+## 2026-12-12 - Freebuff - The SVR matrix multiply: convention read, and the list is camera-relative
+
+Owner: break the SVR matrix multiply at `0x02001ff0` and read its three arguments, so the parent chain ends at the
+wrestler roots.
+Files: `docs/research/svr2010/README.md`, new probes `mtx1.py`-`mtx6.py`, `docs/plan/tasks.json`, `docs/TASKBOARD.md`,
+this log. No engine change.
+
+**The break gave the convention, not a root.** `0x02001ff0` is **not** a function entry: an exec breakpoint there fires
+**0 times in 20 frames** while the screen is changing. The disassembly still gives the calling convention, which is the
+useful part: `out[i] = A[0]*B[i] + A[1]*B[0x10+i] + A[2]*B[0x20+i] + A[3]*B[0x30+i]`, so `r0` = A row-major, `r1` = B
+**column-major at a 16-byte stride**, `r2` = out (or a stack buffer at `sp+0xa8` when `r2 == r1`), and the `lsr #0xc`
+proves **1.3.12** fixed point.
+
+**The writer the previous note named is a packer.** The call that writes `0x22d3154` returns to `0x02025abc`, and the
+instruction is `bl 0x02001fbc`. That routine copies 3 of every 4 words four times - it converts a column-major 4x4 into a
+packed 4x3. It runs 57 times in 2 frames, walking a **48-byte grid from `0x22d2e30`**. Each slot is three rotation rows
+of norm 4096 and a translation row.
+
+**The chain does not end at a wrestler.** Tracking those translation rows for 40 frames while holding UP, every slot
+swings 5 to 12 units: slot 0 from 17.30,13.10,-13.31 to 7.77,4.82,9.00; slot 7 from 20.04,16.68,-10.37 to 12.47,1.38,5.02.
+A walking wrestler covers at most 6 units, so the list is the **camera-relative scene**, rebuilt around the camera each
+frame. These are not the objects' own positions - the same trap as Autobots.
+
+**Found on the way, and it is the next step:** the game's own pad reader is **`0x020c4e50`** (a read breakpoint on the held
+word `0x21691bc` fires from it, `r0 = 0x21691a8`, `r1 = 0x27e3840`), and its caller is **`0x020f0598`**. That is the input
+handler, and the object it is called with is the match.
+
+**Tool note for later passes:** exec breakpoints do not fire in this DeSmuME binding on this ROM. Read and write
+breakpoints do.
+
+NOT VERIFIED: the wrestler positions. Still no root, so no walk speed and no move timing.
+
 ## 2026-12-12 - Freebuff - Stair bank measured; Autobots and SVR both give a real fact and no number
 
 Owner: find the Autobots camera, find the wrestlers' position, measure a kicker, and get any data that helps Tony Soprano

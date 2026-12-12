@@ -103,8 +103,9 @@ and a wrestler's root must be inside that.
 
 ### Why the roots are still missing
 
-- The region `0x22d2xxx`-`0x22d3xxx` is a **matrix stack**, not a list of positions. It holds 4x3 matrices in 1.3.12
-  fixed point, and they are written by the matrix multiply at `0x02001ff0`, called from `0x02025abc`.
+- The region `0x22d2xxx`-`0x22d3xxx` is a **matrix stack**, not a list of positions. It holds packed 4x3 matrices in
+  1.3.12 fixed point on a 48-byte grid from `0x22d2e30`, written by the packer at `0x02001fbc` called from `0x02025abc`.
+  The section below corrects the earlier note that called `0x02001ff0` the writer.
 - A promising pair, `0x22d3154` and `0x22d31e4`, sat exactly `2.28` units apart on every one of 20 samples and their
   midpoint is the vector at `0x2169a48`. That looked like two wrestlers with the camera looking between them. It is not:
   a distance that never changes means two rows of one matrix, so the pair was ruled out.
@@ -121,10 +122,64 @@ and a wrestler's root must be inside that.
 - The ring size above is measured from geometry vectors; that those vectors are the ropes is an inference from their
   values (`+-2.81`, `+-4.35`, `+-2.0`), not from a named structure.
 
-### The next thing to try
+## The matrix multiply, broken: the convention, and why no root comes out
 
-1. Break the **matrix multiply** `0x02001ff0` and read its three arguments: the destination is a matrix in the stack, and
-   the two sources are the parent transform and the local one. The parent chain ends at the wrestler's root.
+**`0x02001ff0` is not a function entry.** An exec breakpoint there fires **0 times in 20 frames** while the screen is
+visibly changing. The writes it was credited with are real, but the address is the middle of the routine.
+
+**The convention, from the disassembly.** The routine at `0x02001ff0` computes one output element per four multiplies:
+
+```
+out[i] = A[0]*B[i] + A[1]*B[0x10+i] + A[2]*B[0x20+i] + A[3]*B[0x30+i]      i = 0..11
+```
+
+so `r0` is A, row-major; `r1` is B, **column-major with a 16-byte stride**; `r2` is the output, and when `r2 == r1` the
+result goes to a stack buffer at `sp+0xa8`. The `lsr #0xc` after each `smull`/`smlal` pair proves the result is **1.3.12
+fixed point**. That is the number to use if the chain is ever rebuilt.
+
+**Why the parent chain does not end at a wrestler.** The call that writes the stack word `0x22d3154` returns to
+`0x02025abc`, and the instruction before it is `bl 0x02001fbc` at `0x02025ab8`. That routine is not the multiply - it is a
+**packer**:
+
+```
+0x02001fbc  ldm r0!, {r2,r3,ip}   ; read 3 of every 4 words
+0x02001fc0  add r0, r0, #4
+0x02001fc4  stm r1!, {r2,r3,ip}   ; write them packed
+... four times, then bx lr
+```
+
+It runs **57 times in 2 frames**, each time with `r1` one step up a **48-byte grid from `0x22d2e30`**, converting a
+column-major 4x4 (stride 16) into a packed 4x3 (stride 12). Each packed matrix is three rotation rows of norm about 4096
+and a translation row, for example at `0x22d2e30`:
+
+```
+3974   318   942      -950  2374  3200      -294 -3324  2376      68731  59327 -50342
+```
+
+**All of those translations move together, and that is the answer.** Tracking the translation row of the first 15 slots
+for 40 frames while holding UP gives, in 1.3.12 units:
+
+| Slot | Address | First | Last |
+|---|---|---|---|
+| 0 | `0x22d2e30` | 17.30, 13.10, -13.31 | 7.77, 4.82, 9.00 |
+| 7 | `0x22d2f80` | 20.04, 16.68, -10.37 | 12.47, 1.38, 5.02 |
+| 12 | `0x22d3070` | 12.86, 13.76, -11.15 | 4.41, 2.31, 4.65 |
+
+Every slot swings by 5 to 12 units in 40 frames, while a walking wrestler covers at most 6. So this list is the
+**camera-relative scene**, rebuilt each frame around the camera, and no slot in it is a wrestler root. These are not the
+objects' own positions - the same trap as Autobots, where the world moves under a fixed player.
+
+**The next step that has not been tried.** The game's own pad reader is `0x020c4e50` (a read breakpoint on the held word
+`0x21691bc` fires from it, with `r0 = 0x21691a8` and `r1 = 0x27e3840`), and its caller is at `0x020f0598`. That is the
+input handler, and the object it is called with is the match. Break `0x020f0598` and read `r0`.
+
+**Tool note:** exec breakpoints do not fire in this DeSmuME binding on this ROM, but read and write breakpoints do. Use
+those.
+
+## The next thing to try
+
+1. Break `0x020f0598`, the caller of the game's pad reader `0x020c4e50`, and read `r0`: that object is the match, and the
+   match holds both wrestlers.
 2. Or break the **pad reader's caller** in the match: `0x01ff8650` is called once a frame from somewhere that also owns
    the match state; that caller's object is the match, and the match holds both wrestlers.
 
@@ -137,6 +192,12 @@ and a wrestler's root must be inside that.
 | `pad6.py` | the three-dump trick that found the pad struct `0x21691bc` |
 | `pad7.py`-`pad9.py` | readers of the pad words |
 | `move1.py`, `move2.py` | proof that the wrestlers move and that `X` does not clear the card panel |
+| `mtx1.py` | exec breakpoint on `0x02001ff0`: 0 hits, so it is mid-function |
+| `mtx2.py` | registers at the write to `0x22d3154`, and which stack words move while walking |
+| `mtx3.py` | read breakpoint on the pad held word: finds the game reader `0x020c4e50` |
+| `mtx4.py` | disassembles the caller at `0x02025abc`: the call is `bl 0x02001fbc` |
+| `mtx5.py` | breaks `0x02001fbc`: it is the packer, 57 calls in 2 frames on a 48-byte grid |
+| `mtx6.py` | tracks the translation rows of that grid: they all move with the camera |
 | `padtest.py` | proof that the pad reaches the match: `START` pauses it |
 | `panel1.py` | long X hold, repeated X taps and touches: the panel stays |
 | `scan5.py`-`scan15.py` | the position hunts, including the ring measurement (`scan11.py`) and the pair tests |

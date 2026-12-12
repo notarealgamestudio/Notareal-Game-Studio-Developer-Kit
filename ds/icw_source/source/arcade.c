@@ -1398,65 +1398,82 @@ static void cruise_hud(void)
     else printf("\x1b[3;1H%-20s", "                    ");
 }
 
-// ================================================================ Dirt Road Brawler (one-on-one fighter)
+// ================================================================ Dirt Road Brawler (rural Kentucky fighter)
+// Title screen, fighter select and an eight-fight gauntlet, in the layout of the arcade fighters: two health
+// bars in the top corners, the round clock between them, one round pip per round won, and FIGHT! / K.O. over
+// the road. The challenge screen (arcade / gauntlet) is the ladder: six locals, a mirror of yourself, then
+// Sheriff Bob. The coin panel on the lower screen keeps showing the move list while you fight.
+#define BR_FIGHTS 8
+#define BR_NLOOK 7
+enum { BRB_TITLE, BRB_SELECT, BRB_FIGHT, BRB_ROUND_END, BRB_FIGHT_END, BRB_LOSE, BRB_END };
 typedef struct { float x; int st, t, hp, face; } Ft;      // st: 0 idle 1 punch 2 kick 3 block 4 hit 5 down
 static Ft fa, fb;
-static Look fl[2];
-static int fl_ready, br_round, br_score, br_wait;
-static void br_new(void) { fa = (Ft){ -1.5f, 0, 0, 100, 1 }; fb = (Ft){ 1.5f, 0, 0, 100, -1 }; br_wait = 90; }
-static void brawl_init(void)
+static Look br_lk[BR_NLOOK];
+static int br_lk_ready, br_sel, br_state, br_fight, br_round, br_timer, br_wait;
+static int br_wins[2], br_msg_t, br_dirty, br_end_t, br_cont, br_score, br_foe;
+static int br_power[2], br_speed[2], br_grit[2];
+static const char *BR_FN[BR_NLOOK] = { "DUSTY", "BIG HOSS", "REBECCA", "CLETUS", "MERLE", "JOLENE", "SHERIFF BOB" };
+static const int BR_ST[BR_NLOOK][3] = { { 7, 7, 7 }, { 10, 4, 8 }, { 5, 10, 6 }, { 6, 7, 5 }, { 8, 5, 6 }, { 5, 9, 4 }, { 9, 6, 9 } };
+static const signed char BR_LADDER[BR_FIGHTS] = { 2, 0, 1, 3, 4, 5, -1, 6 };   // -1: a mirror of your own fighter
+
+// ---- a 5x7 block font, so the title, FIGHT! and K.O. can be drawn big in the 3D scene
+static const unsigned char BRF[37][7] = {
+    { 0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 }, { 0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E },   // A B
+    { 0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E }, { 0x1E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1E },   // C D
+    { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F }, { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10 },   // E F
+    { 0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0E }, { 0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 },   // G H
+    { 0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E }, { 0x01, 0x01, 0x01, 0x01, 0x01, 0x11, 0x0E },   // I J
+    { 0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11 }, { 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F },   // K L
+    { 0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11 }, { 0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11 },   // M N
+    { 0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E }, { 0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10 },   // O P
+    { 0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D }, { 0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11 },   // Q R
+    { 0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E }, { 0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04 },   // S T
+    { 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E }, { 0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04 },   // U V
+    { 0x11, 0x11, 0x11, 0x15, 0x15, 0x1B, 0x11 }, { 0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11 },   // W X
+    { 0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04 }, { 0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F },   // Y Z
+    { 0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E }, { 0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E },   // 0 1
+    { 0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F }, { 0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E },   // 2 3
+    { 0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02 }, { 0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E },   // 4 5
+    { 0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E }, { 0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08 },   // 6 7
+    { 0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E }, { 0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C },   // 8 9
+    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 },                                                  // space
+};
+static const unsigned char BRF_DOT[7] = { 0, 0, 0, 0, 0, 0x0C, 0x0C };
+static const unsigned char BRF_BANG[7] = { 0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04 };
+static const unsigned char BRF_APOS[7] = { 0x04, 0x04, 0x08, 0, 0, 0, 0 };
+static const unsigned char BRF_COMMA[7] = { 0, 0, 0, 0, 0x0C, 0x04, 0x08 };
+static const unsigned char *br_glyph(char c)
 {
-    if (!fl_ready) {
-        fl_ready = 1;
-        npc_look(&fl[0], 0, 2, HAIR_SHORT, 2, 0, 1, 0, 1, 4, 1.0f, 1.05f);     // Dusty: red shirt, blue jeans
-        npc_look(&fl[1], 0, 5, HAIR_BALD, 0, 1, 4, 3, 9, 4, 1.05f, 1.2f);       // Big Hoss
-    }
-    br_round = 0; br_score = 0; br_new();
+    if (c >= 'A' && c <= 'Z') return BRF[c - 'A'];
+    if (c >= '0' && c <= '9') return BRF[26 + c - '0'];
+    if (c == '.') return BRF_DOT;
+    if (c == '!') return BRF_BANG;
+    if (c == '\'') return BRF_APOS;
+    if (c == ',') return BRF_COMMA;
+    return BRF[36];
 }
-static void brawl_cont(void) { fa.hp = 100; fa.st = 0; br_wait = 60; }
-static int brawl_score(void) { return br_score; }
-static void br_attack(Ft *a, Ft *d, int dmgp, int dmgk)
+// block text centred on cx, pixel size px, standing at y, on the plane z
+static void br_text(const char *s, float cx, float y, float z, float px, int r, int g, int b)
 {
-    int hitf = a->st == 1 ? 7 : 13; float rng = a->st == 1 ? 1.25f : 1.6f;
-    if ((a->st == 1 || a->st == 2) && a->t == hitf && fabsf(a->x - d->x) < rng && d->st != 5) {
-        int dmg = a->st == 1 ? dmgp : dmgk;
-        if (d->st == 3) dmg /= 4; else { d->st = 4; d->t = 0; }
-        d->hp -= dmg; d->x += a->face * 0.25f;
-        if (d->hp <= 0) { d->hp = 0; d->st = 5; d->t = 0; }
+    int n = (int)strlen(s); if (n <= 0) return;
+    float total = n * 6 * px - px, x0 = cx - total / 2;
+    for (int i = 0; i < n; i++) {
+        const unsigned char *gl = br_glyph(s[i]);
+        for (int row = 0; row < 7; row++)
+            for (int col = 0; col < 5; col++)
+                if (gl[row] & (16 >> col)) {
+                    float x = x0 + i * 6 * px + col * px, yy = y + (6 - row) * px;
+                    box(x, yy, z, x + px, yy + px, z + 0.02f, r, g, b);
+                }
     }
 }
-static void br_step(Ft *f) { f->t++; if ((f->st == 1 && f->t > 18) || (f->st == 2 && f->t > 28) || (f->st == 4 && f->t > 16)) { f->st = 0; f->t = 0; } }
-static int brawl_tick(u32 kd, u32 kh)
+// a red drop shadow and the cream face, the same word twice
+static void br_text_big(const char *s, float cx, float y, float z, float px)
 {
-    if (br_wait) { br_wait--; return 1; }
-    if (fa.st == 0 || fa.st == 3) {
-        fa.st = (kh & KEY_L) || (kh & KEY_DOWN) ? 3 : 0;
-        if (fa.st == 0) {
-            if (kh & KEY_LEFT) fa.x -= 0.05f;
-            if (kh & KEY_RIGHT) fa.x += 0.05f;
-            if (kd & KEY_A) { fa.st = 1; fa.t = 0; }
-            if (kd & KEY_B) { fa.st = 2; fa.t = 0; }
-        }
-    }
-    float dist = fb.x - fa.x;
-    if (fb.st == 0 || fb.st == 3) {                               // CPU
-        fb.st = 0;
-        int ag = 3 + br_round * 2;
-        if (dist > 1.5f) fb.x -= 0.03f + br_round * 0.004f;
-        else if ((fa.st == 1 || fa.st == 2) && rand() % 100 < 20 + br_round * 8) fb.st = 3;
-        else if (rand() % 100 < ag) { fb.st = (rand() & 1) ? 1 : 2; fb.t = 0; }
-        else if (dist < 0.9f) fb.x += 0.03f;
-    }
-    if (fa.x < -5) fa.x = -5;
-    if (fb.x > 5) fb.x = 5;
-    if (fb.x - fa.x < 0.8f) { float m = (0.8f - (fb.x - fa.x)) / 2; fa.x -= m; fb.x += m; }
-    br_attack(&fa, &fb, 7, 12); br_attack(&fb, &fa, 6 + br_round, 10 + br_round);
-    br_step(&fa); br_step(&fb);
-    if (fb.st == 5 && fb.t > 100) { br_round++; br_score += 1000 + fa.hp * 10; int hp = fa.hp + 30; br_new(); fa.hp = hp > 100 ? 100 : hp; }
-    if (fa.st == 5 && fa.t > 100) return 0;
-    if (fa.st == 5 || fb.st == 5) { fa.t++; fb.t++; }
-    return 1;
+    br_text(s, cx + px * 1.4f, y - px * 0.9f, z, px, 120, 16, 14);
+    br_text(s, cx, y, z, px, 250, 226, 170);
 }
+
 static void br_pose(const Ft *f, Pose *p)
 {
     memset(p, 0, sizeof *p);
@@ -1483,34 +1500,292 @@ static void br_smooth(int i, const Ft *f, Pose *p)
     }
     Pose t = *p; motion_step(&br_mo[i], &t, CLS[f->st < 6 ? f->st : 0], p);
 }
-static void brawl_draw(int attract)
+// ---- title scene: a dirt road at sunset, a barn, a windmill, a pickup and the sign
+static void br_title_draw(void)
 {
-    glClearColor(18, 22, 30, 31);
+    glClearColor(34, 12, 4, 31);
+    gluLookAt(0, 3.4f * SC, 12.5f * SC, 0, 1.7f * SC, -2.0f * SC, 0, 1, 0);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glBindTexture(0, 0);
+    box(-30, -0.2f, -18, 30, 0, 4, 96, 76, 44);                                  // the dirt
+    box(-30, -0.1f, -18, -5, 0.02f, 4, 70, 112, 50); box(5, -0.1f, -18, 30, 0.02f, 4, 70, 112, 50);
+    box(-30, 0, -18.2f, 30, 2.2f, -18, 58, 74, 44);                              // the far bank
+    for (int i = 0; i < 8; i++) {                                                 // the sun: an eight-sided disc
+        float a = i * 0.785f;
+        box(cosf(a) * 1.5f - 0.75f, 4.4f + sinf(a) * 1.5f - 0.75f, -17.6f, cosf(a) * 1.5f + 0.75f, 4.4f + sinf(a) * 1.5f + 0.75f, -17.5f, 255, 186, 74);
+    }
+    box(-7.6f, 0, -14, -0.4f, 4.2f, -9.2f, 168, 38, 36);                          // barn
+    box(-7.9f, 4.2f, -14.3f, -0.1f, 4.6f, -8.9f, 92, 26, 24);
+    box(-6.2f, 0, -9.2f, -1.8f, 2.6f, -9.0f, 236, 228, 210);                      // barn door
+    box(-5.9f, 2.6f, -9.15f, -2.1f, 3.1f, -9.0f, 150, 40, 36);
+    box(8.4f, 0, -13, 8.9f, 7.0f, -12.5f, 150, 150, 158);                         // windmill tower
+    for (int i = 0; i < 4; i++) {                                                 // its blades turn
+        float a = frame * 0.02f + i * 1.571f;
+        box(8.65f + cosf(a) * 0.15f, 7.0f + sinf(a) * 0.15f, -12.4f, 8.65f + cosf(a) * 1.9f + 0.12f, 7.0f + sinf(a) * 1.9f + 0.12f, -12.35f, 236, 232, 220);
+    }
+    for (int i = 0; i < 12; i++) {                                                // fence posts either side
+        float x = -16 + i * 2.9f;
+        if (x > -8 && x < 0) continue;
+        box(x, 0, -6.4f, x + 0.16f, 1.25f, -6.2f, 128, 96, 58);
+    }
+    box(-16, 0.55f, -6.32f, -8.2f, 0.70f, -6.28f, 140, 106, 62);
+    box(0.2f, 0.55f, -6.32f, 15.8f, 0.70f, -6.28f, 140, 106, 62);
+    box(2.6f, 0, -4.6f, 6.6f, 1.55f, -2.4f, 176, 52, 44);                          // the pickup
+    box(3.4f, 0.55f, -2.5f, 5.8f, 1.30f, -2.35f, 150, 40, 34);
+    box(2.9f, 0.95f, -4.55f, 4.2f, 1.52f, -2.5f, 220, 226, 230);
+    box(2.5f, -0.02f, -4.4f, 3.1f, 0.55f, -2.6f, 26, 24, 26); box(6.1f, -0.02f, -4.4f, 6.7f, 0.55f, -2.6f, 26, 24, 26);
+    box(3.2f, 0.05f, -2.35f, 3.9f, 0.30f, -2.3f, 255, 230, 150);                   // headlights
+    for (int i = 0; i < 3; i++) box(-10 + i * 9.0f, 0, -15.5f, -9.8f + i * 9.0f, 5.5f, -15.3f, 74, 58, 40);   // poles
+}
+
+// ---- select scene: four fighters on the road, the boss on the right
+static void br_select_draw(void)
+{
+    glClearColor(22, 12, 8, 31);
+    gluLookAt(0, 1.75f * SC, 7.2f * SC, 0, 1.0f * SC, 0, 0, 1, 0);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glBindTexture(0, 0);
+    box(-14, -0.2f, -6, 14, 0, 3, 96, 78, 46);
+    box(-14, 0, -7, 14, 3.2f, -6.6f, 70, 96, 48);
+    box(-3.4f, 0, -6.6f, 3.4f, 2.4f, -6.4f, 120, 62, 40);                          // barn doors behind them
+    for (int i = 0; i < 7; i++) box(-12.0f + i * 4.0f, 0, -5.2f, -11.8f + i * 4.0f, 1.2f, -5.0f, 130, 98, 58);
+    lights_on();
+    for (int i = 0; i < 4; i++) {
+        int li = i == 3 ? 6 : i;                                                    // the fourth card is the boss
+        Pose p; Ft d = { 0, 0, 0, 100, 1 };
+        if (i == br_sel) d.st = 0;
+        br_pose(&d, &p);
+        if (i != br_sel) { p.head = sinf(frame * 0.05f + i) * 3; }
+        draw_wrestler(&br_lk[li], -3.3f + i * 2.2f, 0, 0, &p, 2 + (i & 1));
+        box(-3.75f + i * 2.2f, -0.01f, -0.75f, -2.85f + i * 2.2f, 0.02f, 0.75f, i == br_sel ? 30 : 60, i == br_sel ? 90 : 60, i == br_sel ? 40 : 62);
+    }
+    glFlush(0);
+}
+
+// ---- fight scene: the dirt road, the barn, the windmill and a fence, two fighters facing off
+static void br_fight_draw(int attract)
+{
+    glClearColor(24, 26, 34, 31);
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     float mid = attract ? 0 : (fa.x + fb.x) / 2;
     gluLookAt(mid * SC, 1.5f * SC, 5.4f * SC, mid * SC, 1.0f * SC, 0, 0, 1, 0);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glBindTexture(0, 0);
-    box(-10, -0.1f, -1.5f, 10, 0, 1.5f, 150, 110, 64);                        // the dirt road
-    box(-10, -0.1f, -8, 10, -0.02f, -1.5f, 80, 140, 60); box(-10, -0.1f, 1.5f, 10, -0.02f, 4, 80, 140, 60);
+    box(-16, 1.8f, -14, 16, 7.4f, -14.1f, 26, 34, 52);                              // the evening sky
+    box(-16, 0.9f, -13.9f, 16, 1.9f, -13.8f, 226, 128, 62);                         // sunset band
+    for (int i = 0; i < 8; i++) { float a = i * 0.785f;
+        box(cosf(a) * 1.1f - 0.55f, 2.2f + sinf(a) * 1.1f - 0.55f, -13.7f, cosf(a) * 1.1f + 0.55f, 2.2f + sinf(a) * 1.1f + 0.55f, -13.6f, 255, 196, 96); }
+    box(-10, -0.1f, -1.5f, 10, 0, 1.5f, 150, 110, 64);                              // the dirt road
+    box(-10, -0.1f, -9, -1.5f, -0.02f, -1.5f, 74, 120, 52);
+    box(1.5f, -0.1f, -9, 10, -0.02f, -1.5f, 74, 120, 52);
     for (int i = -4; i <= 4; i++) { box(i * 2.2f - 0.06f, 0, -1.9f, i * 2.2f + 0.06f, 0.9f, -1.8f, 110, 80, 50); }
     box(-10, 0.5f, -1.88f, 10, 0.58f, -1.82f, 120, 90, 56); box(-10, 0.2f, -1.88f, 10, 0.28f, -1.82f, 120, 90, 56);
-    box(-7, 0, -7, -3, 3, -5, 170, 40, 40); box(-7.3f, 3, -7.2f, -2.7f, 3.3f, -4.8f, 90, 30, 30);        // barn
+    box(-7, 0, -7, -3, 3, -5, 170, 40, 40); box(-7.3f, 3, -7.2f, -2.7f, 3.3f, -4.8f, 90, 30, 30);   // barn
     box(-5.5f, 0, -5, -4.5f, 1.8f, -4.95f, 250, 250, 240);
-    box(4.6f, 0, -6, 4.8f, 4, -5.8f, 110, 110, 120);                                                      // windmill
-    for (int i = 0; i < 4; i++) { float a = frame * 0.03f + i * 1.571f; box(4.7f + cosf(a) * 0.1f, 4 + sinf(a) * 0.1f, -5.7f, 4.7f + cosf(a) * 1.3f + 0.1f, 4 + sinf(a) * 1.3f + 0.1f, -5.65f, 230, 230, 230); }
+    box(4.6f, 0, -6, 4.8f, 4, -5.8f, 110, 110, 120);                                // windmill
+    for (int i = 0; i < 4; i++) { float a = frame * 0.03f + i * 1.571f;
+        box(4.7f + cosf(a) * 0.1f, 4 + sinf(a) * 0.1f, -5.7f, 4.7f + cosf(a) * 1.3f + 0.1f, 4 + sinf(a) * 1.3f + 0.1f, -5.65f, 230, 230, 230); }
     lights_on();
     Pose p;
-    if (attract) { Ft d = { 0, 0, 0, 100, 1 }; d.st = (frame / 30) % 3; d.t = frame % 30 < 18 ? frame % 30 : 0; br_pose(&d, &p); draw_wrestler(&fl[0], -1, 0, 90, &p, 2); d.st = 0; br_pose(&d, &p); draw_wrestler(&fl[1], 1, 0, -90, &p, 3); }
-    else { br_pose(&fa, &p); br_smooth(0, &fa, &p); draw_wrestler(&fl[0], fa.x, 0, 90, &p, 2); br_pose(&fb, &p); br_smooth(1, &fb, &p); draw_wrestler(&fl[1], fb.x, 0, -90, &p, 3); }
+    if (attract) { Ft d = { 0, 0, 0, 100, 1 }; d.st = (frame / 30) % 3; d.t = frame % 30 < 18 ? frame % 30 : 0; br_pose(&d, &p); draw_wrestler(&br_lk[0], -1, 0, 90, &p, 2); d.st = 0; br_pose(&d, &p); draw_wrestler(&br_lk[6], 1, 0, -90, &p, 3); }
+    else { br_pose(&fa, &p); br_smooth(0, &fa, &p); draw_wrestler(&br_lk[br_sel], fa.x, 0, 90, &p, 2);
+           br_pose(&fb, &p); br_smooth(1, &fb, &p); draw_wrestler(&br_lk[br_foe], fb.x, 0, -90, &p, 3); }
+    // the big words, over the road and behind the fighters
+    if (attract) { }
+    else if (br_state == BRB_FIGHT && br_wait > 20) br_text_big("FIGHT!", mid, 2.15f, -1.2f, 0.15f);
+    else if (br_state == BRB_ROUND_END) br_text_big("K.O.", mid, 2.15f, -1.2f, 0.17f);
+    else if (br_state == BRB_FIGHT_END) br_text_big("YOU WIN", mid, 2.15f, -1.2f, 0.14f);
+    else if (br_state == BRB_LOSE) br_text_big("CONTINUE", mid, 2.15f, -1.2f, 0.13f);
     glFlush(0);
 }
-static void bar(int hp) { for (int i = 0; i < 10; i++) printf("%c", i * 10 < hp ? '#' : '.'); }
+
+// ---- ladder and rounds
+static void br_looks(void)
+{
+    if (br_lk_ready) return;
+    br_lk_ready = 1;
+    npc_look(&br_lk[0], 0, 2, HAIR_SHORT, 2, 0, 1, 0, 1, 4, 1.00f, 1.02f);        // DUSTY
+    npc_look(&br_lk[1], 0, 5, HAIR_BALD, 0, 1, 4, 3, 9, 4, 1.10f, 1.22f);          // BIG HOSS
+    npc_look(&br_lk[2], 1, 1, HAIR_LONG, 3, 1, 0, 6, 2, 5, 0.90f, 0.92f);          // REBECCA
+    npc_look(&br_lk[3], 0, 3, HAIR_MULLET, 1, 0, 1, 4, 7, 9, 0.97f, 1.00f);        // CLETUS
+    npc_look(&br_lk[4], 0, 4, HAIR_BUN, 2, 0, 1, 2, 0, 6, 0.95f, 1.04f);           // MERLE
+    npc_look(&br_lk[5], 1, 0, HAIR_PONY, 5, 1, 0, 8, 3, 2, 0.92f, 0.95f);          // JOLENE
+    npc_look(&br_lk[6], 0, 3, HAIR_SHORT, 0, 1, 2, 5, 9, 1, 1.06f, 1.12f);         // SHERIFF BOB
+}
+static void br_new_round(void)
+{
+    fa = (Ft){ -1.5f, 0, 0, 100, 1 }; fb = (Ft){ 1.5f, 0, 0, 100, -1 };
+    br_timer = 60 * 60; br_wait = 70; br_msg_t = 0; br_dirty = 1;
+}
+static void br_start_fight(int n)
+{
+    br_looks();
+    br_fight = n; br_round = 0; br_wins[0] = br_wins[1] = 0;
+    br_foe = BR_LADDER[n] < 0 ? br_sel : BR_LADDER[n];
+    br_power[0] = BR_ST[br_sel][0]; br_speed[0] = BR_ST[br_sel][1]; br_grit[0] = BR_ST[br_sel][2];
+    br_power[1] = BR_ST[br_foe][0]; br_speed[1] = BR_ST[br_foe][1]; br_grit[1] = BR_ST[br_foe][2];
+    if (n == BR_FIGHTS - 1) { br_power[1] += 1; br_grit[1] += 1; }                  // the sheriff is the boss
+    br_state = BRB_FIGHT; br_new_round();
+}
+static void brawl_init(void)
+{
+    br_looks();
+    br_state = BRB_TITLE; br_sel = 0; br_fight = 0; br_score = 0; br_msg_t = br_wait = br_end_t = br_cont = 0;
+    br_dirty = 1;
+    br_new_round();
+}
+static void brawl_cont(void)
+{
+    if (br_state == BRB_LOSE || br_state == BRB_FIGHT || br_state == BRB_ROUND_END) br_start_fight(br_fight);
+    else { br_state = BRB_TITLE; br_dirty = 1; }
+}
+static int brawl_score(void) { return br_score; }
+
+// ---- fighting
+static int br_dmg(int side, int base) { int v = base * (6 + br_power[side]) / 13; return v < 2 ? 2 : v; }
+static void br_attack(Ft *a, Ft *d, int dmgp, int dmgk, int side)
+{
+    int hitf = a->st == 1 ? 7 : 13; float rng = a->st == 1 ? 1.25f : 1.6f;
+    if ((a->st == 1 || a->st == 2) && a->t == hitf && fabsf(a->x - d->x) < rng && d->st != 5) {
+        int dmg = br_dmg(side, a->st == 1 ? dmgp : dmgk);
+        if (d->st == 3) dmg /= 4; else { d->st = 4; d->t = 0; }
+        dmg -= (br_grit[side ? 0 : 1] - 7) / 2; if (dmg < 1) dmg = 1;
+        d->hp -= dmg; d->x += a->face * 0.25f;
+        if (d->hp <= 0) { d->hp = 0; d->st = 5; d->t = 0; }
+    }
+}
+static void br_step(Ft *f) { f->t++; if ((f->st == 1 && f->t > 18) || (f->st == 2 && f->t > 28) || (f->st == 4 && f->t > 16)) { f->st = 0; f->t = 0; } }
+static void br_end_round(int winner) { br_wins[winner]++; br_state = BRB_ROUND_END; br_msg_t = 0; br_dirty = 1; }
+static int brawl_tick(u32 kd, u32 kh)
+{
+    br_looks();
+    if (br_state == BRB_TITLE) {
+        if (kd & (KEY_START | KEY_A)) { br_state = BRB_SELECT; br_dirty = 1; }
+        return 1;
+    }
+    if (br_state == BRB_SELECT) {
+        if (kd & (KEY_LEFT | KEY_L)) { br_sel = br_sel > 0 ? br_sel - 1 : 2; br_dirty = 1; }
+        if (kd & (KEY_RIGHT | KEY_R)) { br_sel = br_sel < 2 ? br_sel + 1 : 0; br_dirty = 1; }
+        if (kd & (KEY_A | KEY_START)) { br_score = 0; br_start_fight(0); }
+        else if (kd & KEY_B) { br_state = BRB_TITLE; br_dirty = 1; }
+        return 1;
+    }
+    if (br_state == BRB_ROUND_END) {
+        br_msg_t++;
+        if (br_msg_t > 110) {
+            if (br_wins[0] >= 2) { br_score += 1000 + fa.hp * 10 + br_fight * 250; br_state = BRB_FIGHT_END; br_msg_t = 0; br_dirty = 1; }
+            else if (br_wins[1] >= 2) { br_state = BRB_LOSE; br_msg_t = 0; br_cont = 9; br_dirty = 1; }
+            else { br_round++; br_state = BRB_FIGHT; br_new_round(); }
+        }
+        return 1;
+    }
+    if (br_state == BRB_FIGHT_END) {
+        br_msg_t++;
+        if (br_msg_t > 130) {
+            if (br_fight + 1 >= BR_FIGHTS) { br_state = BRB_END; br_end_t = 0; br_dirty = 1; }
+            else br_start_fight(br_fight + 1);
+        }
+        return 1;
+    }
+    if (br_state == BRB_LOSE) {
+        if (br_msg_t == 0) { br_msg_t = 1; br_cont = 9; }
+        else { br_msg_t++; if ((br_msg_t % 60) == 0 && br_cont > 0) { br_cont--; br_dirty = 1; } }
+        if (kd & (KEY_START | KEY_A)) { br_start_fight(br_fight); return 1; }
+        if (br_cont <= 0) return 0;                 // the coin panel offers one more continue
+        return 1;
+    }
+    if (br_state == BRB_END) {
+        br_end_t++;
+        if (br_end_t > 260 || (kd & (KEY_START | KEY_A))) { br_state = BRB_TITLE; br_dirty = 1; br_score = 0; }
+        return 1;
+    }
+    // ---- BRB_FIGHT
+    if (br_wait) { br_wait--; return 1; }
+    if (br_timer > 0) br_timer--;
+    if (fa.st == 0 || fa.st == 3) {
+        fa.st = (kh & KEY_L) || (kh & KEY_DOWN) ? 3 : 0;
+        if (fa.st == 0) {
+            float sp = 0.030f + br_speed[0] * 0.0035f;
+            if (kh & KEY_LEFT) fa.x -= sp;
+            if (kh & KEY_RIGHT) fa.x += sp;
+            if (kd & KEY_A) { fa.st = 1; fa.t = 0; }
+            if (kd & KEY_B) { fa.st = 2; fa.t = 0; }
+        }
+    }
+    float dist = fb.x - fa.x;
+    if (fb.st == 0 || fb.st == 3) {
+        fb.st = 0;
+        int ag = 3 + br_round * 2 + br_fight;
+        float sp = 0.022f + br_speed[1] * 0.0030f;
+        if (dist > 1.5f) fb.x -= sp;
+        else if ((fa.st == 1 || fa.st == 2) && rand() % 100 < 20 + br_round * 8) fb.st = 3;
+        else if (rand() % 100 < ag) { fb.st = (rand() & 1) ? 1 : 2; fb.t = 0; }
+        else if (dist < 0.9f) fb.x += sp;
+    }
+    if (fa.x < -5) fa.x = -5;
+    if (fb.x > 5) fb.x = 5;
+    if (fb.x - fa.x < 0.8f) { float m = (0.8f - (fb.x - fa.x)) / 2; fa.x -= m; fb.x += m; }
+    br_attack(&fa, &fb, 7, 12, 0); br_attack(&fb, &fa, 6 + br_round, 10 + br_round, 1);
+    br_step(&fa); br_step(&fb);
+    if (fa.st == 5 || fb.st == 5) { fa.t++; fb.t++; }
+    if (br_timer == 0) { br_end_round(fa.hp > fb.hp ? 0 : 1); return 1; }
+    if (fb.st == 5 && fb.t > 100) { br_end_round(0); return 1; }
+    if (fa.st == 5 && fa.t > 100) { br_end_round(1); return 1; }
+    return 1;
+}
+static void brawl_draw(int attract)
+{
+    if (attract) { br_fight_draw(1); return; }
+    switch (br_state) {
+    case BRB_TITLE: br_title_draw(); br_text_big("DIRT ROAD", 0, 3.5f, -2.4f, 0.13f); br_text_big("BRAWLER", 0, 2.55f, -2.4f, 0.15f); glFlush(0); break;
+    case BRB_SELECT: br_select_draw(); break;
+    case BRB_END: br_title_draw(); br_text_big("CHAMP '94", 0, 3.2f, -2.4f, 0.16f);
+                   br_text("THE DIRT ROAD IS YOURS", 0, 2.1f, -2.4f, 0.06f, 250, 226, 170); glFlush(0); break;
+    default: br_fight_draw(0); break;
+    }
+}
 static void brawl_hud(void)
 {
-    printf("\x1b[1;1HDUSTY "); bar(fa.hp);
-    printf("\x1b[2;1HHOSS  "); bar(fb.hp);
-    printf("  RD %d", br_round + 1);
-    printf("\x1b[10;11H%s", br_wait > 30 ? "  FIGHT!  " : fb.st == 5 ? "   K.O.   " : fa.st == 5 ? " YOU LOSE " : "          ");
+    const char *n0 = BR_FN[br_sel], *n1 = BR_FN[br_foe];
+    char bar0[16], bar1[16];
+    if (br_dirty) { printf("\x1b[2J"); br_dirty = 0; }
+    if (br_state == BRB_TITLE) {
+        printf("\x1b[1;1H%-32s\x1b[2;1H%-32s\x1b[3;1H%-32s\x1b[4;1H%-32s", "", "", "", "");
+        printf("\x1b[18;1H%-32s", "   MOONLIGHT HOLLER, KENTUCKY");
+        printf("\x1b[20;1H%-32s", (frame & 32) ? "          PRESS START" : "");
+        printf("\x1b[23;1H%-32s", "A PUNCH B KICK L/DOWN BLOCK");
+        return;
+    }
+    if (br_state == BRB_SELECT) {
+        static int br_sel_last = -1;                  /* clear once per choice, then rewrite the same cells */
+        if (br_sel_last != br_sel) {
+            br_sel_last = br_sel; consoleClear();
+            printf("\x1b[1;7HCHOOSE YOUR FIGHTER");
+            printf("\x1b[22;1H< > CHOOSE   A: FIGHT   B: TITLE");
+        }
+        int st = br_sel == 3 ? 6 : br_sel;
+        char l2[40]; sprintf(l2, "POWER %d  SPEED %d  GRIT %d", BR_ST[st][0], BR_ST[st][1], BR_ST[st][2]);
+        printf("\x1b[19;1H%-32s", BR_FN[st]);
+        printf("\x1b[20;1H%-32s", l2);
+        return;
+    }
+    if (br_state == BRB_END) {
+        printf("\x1b[1;1H%-32s\x1b[2;1H%-32s\x1b[3;1H%-32s\x1b[4;1H%-32s", "", "", "", "");
+        printf("\x1b[17;8HALL EIGHT FIGHTS WON");
+        printf("\x1b[19;12HCHAMP '94");
+        printf("\x1b[21;11H%s", (frame & 32) ? "PRESS START" : "           ");
+        return;
+    }
+    // ---- fight, round end, fight end and the continue: the two bars, the clock, the pips
+    int secs = (br_timer + 59) / 60;
+    for (int i = 0; i < 13; i++) { bar0[i] = i * 100 / 13 < fa.hp ? '=' : ' '; bar1[i] = i * 100 / 13 < fb.hp ? '=' : ' '; }
+    bar0[13] = bar1[13] = 0;
+    printf("\x1b[1;1H%-13s\x1b[1;14H%02d\x1b[1;20H%13s", n0, secs, n1);
+    printf("\x1b[2;1H%s\x1b[2;20H%s", bar0, bar1);
+    printf("\x1b[3;1H%s%s\x1b[3;29H%s%s", br_wins[0] > 0 ? "* " : "  ", br_wins[0] > 1 ? "*" : " ", br_wins[1] > 1 ? "* " : "  ", br_wins[1] > 0 ? "*" : " ");
+    printf("\x1b[4;7HFIGHT %d OF %d   ROUND %d", br_fight + 1, BR_FIGHTS, br_round + 1);
+    if (br_state == BRB_ROUND_END) printf("\x1b[13;13H%s", br_wins[0] + br_wins[1] ? "ROUND OVER" : "");
+    if (br_state == BRB_FIGHT_END) printf("\x1b[13;5H%s BEATS %s", n0, n1);
+    if (br_state == BRB_LOSE) printf("\x1b[13;11HCONTINUE? %d", br_cont);
+    printf("\x1b[22;4HA PUNCH  B KICK  L/DOWN BLOCK");
+    printf("\x1b[23;6H%s", br_state == BRB_LOSE ? "START OR A: CONTINUE" : "< > WALK IN FOR A HIT");
 }
 
 // ================================================================ Air Hockey (first to seven)

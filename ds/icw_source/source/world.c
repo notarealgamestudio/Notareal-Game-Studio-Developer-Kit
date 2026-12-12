@@ -116,11 +116,68 @@ static const NpcDef N_SF[] = {
     { 102, 6, 4, "FARMHAND", { "The hens lay in the morning. The rooster does his talking at four.", "Rebecca's the boss out here. Steve thinks he is. It's cute.", "", "" } },
     { 103, 14, 8, "HEN", { "Bawk.", "", "", "" } },
 };
-static const District DIST[4] = {
+// ---------------------------------------------------------------- the second place at the end of each town road
+// One more place for each of the four districts. The car drives to the end of the road and arrives here; the road
+// runs back to the town it belongs to. Same data style as above, so the phone map, the doors and the prompts all work.
+static const Bldg B_R1[] = {
+    { -32, -24, -12, -12, 4.5f, fa_quickmart_bin, 214, 190, 150, 0, "ROUTE 9 DINER", K_ROOM, 0 },
+    { 6, -26, 20, -14, 4.2f, fa_vane_bin, 150, 150, 164, 0, "GAS AND GARAGE", K_ROOM, 2 },
+    { 24, 12, 36, 22, 3.4f, fa_trailer_bin, 150, 108, 82, 1, "MOTEL OFFICE", K_ROOM, 11 },
+};
+static const Exit E_R1[] = { { 0, 36, "THE ROAD BACK", "The road runs north to Lakewood. Drive to the end of it.", 0, -21, -5 } };
+static const NpcDef N_R1[] = {
+    { 100, -3, 4, "TRUCKER", { "Diesel is cheaper here than at the plaza.", "The diner does a chicken fried steak the size of a hubcap.", "", "" } },
+    { 101, 6, 2, "MECHANIC", { "Your truck is fine. Your alignment is a rumour.", "That road north will shake the fillings out of you.", "", "" } },
+};
+static const Bldg B_R2[] = {
+    { -34, -22, -18, -10, 4.0f, fa_binmart_bin, 190, 190, 196, 0, "STORAGE 1-12", K_ROOM, 4 },
+    { 4, -24, 20, -12, 4.4f, fa_shawns_bin, 120, 96, 74, 0, "HAUL YARD", K_ROOM, 6 },
+};
+static const Exit E_R2[] = { { 34, 4, "THE ROAD BACK", "East again to Prince Royal Plaza. Drive to the end of the road.", 1, -5, -6 } };
+static const NpcDef N_R2[] = {
+    { 102, -2, 2, "WATCHMAN", { "Twelve units. Eleven locks. One key, and I lost it.", "The Goodwill gets the good stuff. This yard gets the mattresses.", "", "" } },
+};
+static const Bldg B_R3[] = {
+    { -30, -26, -16, -14, 4.0f, fa_barn_bin, 172, 54, 40, 0, "BAIT AND TACKLE", K_ROOM, 12 },
+    { 10, 8, 24, 20, 3.6f, fa_farmhouse_bin, 236, 230, 210, 1, "CREEK HOUSE", K_ROOM, 10 },
+};
+static const Exit E_R3[] = { { 0, -36, "THE ROAD BACK", "North to Moonlight Holler. Drive to the end of the road.", 2, 0, 26 } };
+static const NpcDef N_R3[] = {
+    { 102, -4, 2, "FISHERMAN", { "Creek is up. Bass do not care.", "The bridge is covered because the cows used it before the trucks did.", "", "" } },
+};
+static const Bldg B_R4[] = {
+    { -28, -26, -14, -14, 6.0f, fa_barn_bin, 160, 60, 44, 0, "HAY BARN", K_ROOM, 9 },
+    { 12, -24, 22, -14, 3.2f, fa_barn_bin, 172, 54, 40, 0, "SILO SHED", K_ROOM, 12 },
+};
+static const Exit E_R4[] = { { 0, -36, "THE FARM GATE", "North to the South Farm. Drive to the end of the road.", 3, 0, -28 } };
+static const NpcDef N_R4[] = {
+    { C_REBECCA, 2, 4, "REBECCA", { "This is the far field. The hens will not come out here.", "Good hay year. Bad road year. Same as always.", "", "" } },
+};
+static const District DIST[8] = {
     { "LAKEWOOD", 0, B_LW, N_(B_LW), E_LW, N_(E_LW), N_LW, N_(N_LW), { 12, 16, 26 }, 1, -21, -5 },
     { "PRINCE ROYAL PLAZA", 1, B_PZ, N_(B_PZ), E_PZ, N_(E_PZ), N_PZ, N_(N_PZ), { 16, 22, 30 }, 1, -5, -6 },
     { "MOONLIGHT HOLLER", 2, B_FM, N_(B_FM), E_FM, N_(E_FM), N_FM, N_(N_FM), { 22, 20, 18 }, 3, 0, 26 },
     { "THE SOUTH FARM", 3, B_SF, N_(B_SF), E_SF, N_(E_SF), N_SF, N_(N_SF), { 8, 15, 22 }, 3, 0, -28 },
+    { "ROUTE 9 TRUCK STOP", 4, B_R1, N_(B_R1), E_R1, N_(E_R1), N_R1, N_(N_R1), { 20, 17, 15 }, 1, 0, 28 },
+    { "PLAZA STORAGE YARD", 4, B_R2, N_(B_R2), E_R2, N_(E_R2), N_R2, N_(N_R2), { 18, 19, 22 }, 1, 0, 26 },
+    { "HOLLER CREEK BRIDGE", 4, B_R3, N_(B_R3), E_R3, N_(E_R3), N_R3, N_(N_R3), { 22, 21, 17 }, 3, 0, 26 },
+    { "THE FAR FIELD", 4, B_R4, N_(B_R4), E_R4, N_(E_R4), N_R4, N_(N_R4), { 10, 16, 21 }, 3, 0, 26 },
+};
+
+/* the car and the road out of each place.
+ * end: 0 north (z=-40), 1 south (z=+40), 2 east (x=+40), 3 west (x=-40). axis: 0 the road runs north-south, 1 east-west.
+ * to: the place reached by driving to that end. A pair points at each other with opposite ends, so the car always
+ * arrives at the far end of the other place's road, facing in. */
+typedef struct { float carx, carz, cara, lane; u8 end, axis, to; } Road;   // lane: the road centre across the axis
+static const Road ROAD[8] = {
+    { 2.2f, 8.0f, 180, 0, 0, 0, 4 },    // Lakewood: car by the crossroads, the road leaves north
+    { 0.0f, 18.0f, 90, 18, 3, 1, 5 },    // Plaza: car on the strip road, the road leaves west
+    { 2.0f, 20.0f, 180, 0, 1, 0, 6 },    // Holler: car on the farm lane, the road leaves south
+    { -1.8f, 2.0f, 0, 0, 0, 0, 7 },      // South Farm: car on the lane, the road leaves north
+    { 2.0f, 30.0f, 180, 0, 1, 0, 0 },    // Route 9: the road leaves south, back to Lakewood
+    { 0.0f, 2.0f, 90, 0, 2, 1, 1 },      // Storage yard: the road leaves east, back to the plaza
+    { 0.0f, -30.0f, 0, 0, 0, 0, 2 },     // Creek bridge: the road leaves north, back to the holler
+    { 0.0f, 30.0f, 180, 0, 1, 0, 3 },    // Far field: the road leaves south, back to the farm
 };
 
 // ---------------------------------------------------------------- runtime state
@@ -128,7 +185,7 @@ typedef struct { const Look *lk; float x, z, yaw, hx, hz, walk, speed; int timer
 static Npc N[10];
 static int nn, cur;
 static const District *dd;
-static int tGrass, tRoad, tRoadEW, tWalk, tField, btex[4][8];
+static int tGrass, tRoad, tRoadEW, tWalk, tField, btex[8][8];
 
 /* A finished story changes a shop: the sign on the building, the name on the phone map and the door prompt
  * all come from here, so they can never disagree. */
@@ -156,7 +213,7 @@ static const void *btex_for(const Bldg *b)
     return b->tex;
 }
 static u32 wpool[26000];
-static const u32 *dl_ground[4], *dl_bldg[8], *dl_props;
+static const u32 *dl_ground[8], *dl_bldg[8], *dl_props;
 static const float QC[4][2] = { { -20, -20 }, { 20, -20 }, { -20, 20 }, { 20, 20 } };
 static float gox, goz;
 static int gq;
@@ -228,7 +285,7 @@ static void world_tex_load(void)
 static void del_tex(int *t) { if (*t) { glDeleteTextures(1, t); *t = 0; } }
 static void world_tex_free(int keep_district)
 {
-    for (int d = 0; d < 4; d++) if (d != keep_district) for (int i = 0; i < 8; i++) del_tex(&btex[d][i]);
+    for (int d = 0; d < 8; d++) if (d != keep_district) for (int i = 0; i < 8; i++) del_tex(&btex[d][i]);
     if (keep_district < 0) { del_tex(&tGrass); del_tex(&tRoad); del_tex(&tRoadEW); del_tex(&tWalk); del_tex(&tField); }
 }
 
@@ -247,8 +304,11 @@ static void build_district(void)
         static const float CUT1[4][4] = { { -40, -12, 40, -9 }, { -40, 14, 40, 22 }, { -40, -9, 40, 10 }, { -1, 10.4f, 5, 13.6f } };
         static const float CUT2[6][4] = { { -38, 4, -10, 36 }, { 10, 12, 24, 36 }, { -3, -12, 3, 40 }, { 26, 16, 39, 38 }, { -8, 12, -4, 16 }, { -40, -40, -39.99f, -39.99f } };
         static const float CUT3[1][4] = { { -3.5f, -40, 3.5f, 40 } };
+        static const float CUTV[1][4] = { { -4.2f, -40, 4.2f, 40 } };      /* second place: the road runs north-south */
+        static const float CUTH[1][4] = { { -40, -4.2f, 40, 4.2f } };      /* second place: the road runs east-west */
         BIND(tGrass); BEGIN(GL_QUADS); C(230, 240, 220);
-        if (g == 0) grass_cut(CUT0, 11, 8); else if (g == 1) grass_cut(CUT1, 4, 8); else if (g == 2) grass_cut(CUT2, 5, 8); else grass_cut(CUT3, 1, 8);
+        if (g == 0) grass_cut(CUT0, 11, 8); else if (g == 1) grass_cut(CUT1, 4, 8); else if (g == 2) grass_cut(CUT2, 5, 8);
+        else if (g == 3) grass_cut(CUT3, 1, 8); else grass_cut(ROAD[cur].axis ? CUTH : CUTV, 1, 8);
         END();
         if (g == 0) {
             BIND(tWalk); BEGIN(GL_QUADS); C(255, 255, 255);
@@ -292,7 +352,7 @@ static void build_district(void)
             gtree(-34, -8, 1.3f); gtree(34, -8, 1.2f); gtree(-36, -34, 1.4f); gtree(36, -32, 1.1f); gtree(20, 6, 1.0f);
             gbox(-2, 0, 30, 2, 1.3f, 31.8f, 170, 40, 40); gbox(-1.2f, 1.3f, 30.2f, 0.4f, 2.0f, 31.6f, 150, 30, 30);                 // the truck
             gbox(-8, 0, 12, -4, 0.03f, 16, 150, 110, 64);                                                                           // the brawling spot
-        } else {
+        } else if (g == 3) {
             /* ---- The South Farm: the lane, the garden, the hen yard and the trailer skirt ---- */
             BIND(tRoad); BEGIN(GL_QUADS); C(214, 184, 136); gquad(-3, -40, 3, 40, 0, 8); END();
             BIND(0);
@@ -327,6 +387,42 @@ static void build_district(void)
             gbox(9.6f, 0, -14.6f, 20.4f, 0.2f, -14.2f, 150, 110, 64);                                                                  // coop ramp
             gbox(23, 0, 4, 24, 1.2f, 5, 120, 92, 60); gbox(23.05f, 0.5f, 4.05f, 23.95f, 1.1f, 4.95f, 60, 70, 140);                    // feed bin
             gtree(-32, -14, 1.2f); gtree(32, -16, 1.3f); gtree(-33, 24, 1.1f); gtree(30, 30, 1.2f);
+        } else {
+            /* ---- a back road out of the town: the same road surface, grass, trees and this place's own props ---- */
+            if (ROAD[cur].axis) {
+                BIND(tRoadEW); BEGIN(GL_QUADS); C(214, 184, 136); gquad(-40, -4, 40, 4, 0, 8); END();
+                BIND(0);
+                for (int i = -6; i <= 6; i++) { gbox(i * 5.4f - 0.08f, 0.02f, -5.0f, i * 5.4f + 0.08f, 0.5f, -4.85f, 120, 96, 62); }
+                for (int i = 0; i < 5; i++) { gtree(-30 + i * 15.0f, -14 - (i % 2) * 6, 1.1f); gtree(-24 + i * 13.0f, 16 + (i % 3) * 5, 1.0f); }
+            } else {
+                BIND(tRoad); BEGIN(GL_QUADS); C(214, 184, 136); gquad(-4, -40, 4, 40, 0, 8); END();
+                BIND(0);
+                for (int i = -6; i <= 6; i++) { gbox(-5.0f, 0.02f, i * 5.4f - 0.08f, -4.85f, 0.5f, i * 5.4f + 0.08f, 120, 96, 62); }
+                for (int i = 0; i < 5; i++) { gtree(-14 - (i % 2) * 6, -30 + i * 15.0f, 1.1f); gtree(16 + (i % 3) * 5, -24 + i * 13.0f, 1.0f); }
+            }
+            if (cur == 4) {                                                        // ROUTE 9: diner sign, pumps, a big rig
+                gbox(-8.0f, 0, 6.0f, -7.6f, 5.0f, 6.4f, 96, 96, 104); gbox(-9.4f, 4.6f, 6.1f, -6.2f, 6.2f, 6.3f, 250, 210, 70);
+                gbox(8.0f, 0, 4.0f, 10.4f, 0.18f, 9.0f, 200, 200, 206); gbox(8.4f, 0.18f, 4.6f, 9.0f, 1.9f, 5.2f, 210, 60, 50);
+                gbox(9.4f, 0.18f, 4.6f, 10.0f, 1.9f, 5.2f, 210, 60, 50); gbox(8.4f, 1.9f, 4.6f, 10.0f, 2.1f, 5.2f, 230, 230, 220);
+                gbox(14.0f, 0, 20.0f, 18.4f, 3.2f, 23.0f, 160, 40, 36); gbox(18.4f, 0, 20.2f, 30.0f, 3.4f, 22.8f, 220, 214, 198);
+                gbox(17.9f, 0.6f, 20.6f, 18.5f, 2.6f, 22.4f, 90, 140, 170);
+            } else if (cur == 5) {                                                 // STORAGE: a row of unit doors and a fence
+                for (int i = 0; i < 6; i++) { float x = -34 + i * 3.6f; gbox(x, 0, -12.0f, x + 3.2f, 3.0f, -11.6f, 178, 178, 182); gbox(x + 0.2f, 0, -11.6f, x + 3.0f, 2.6f, -11.4f, 120, 124, 130); }
+                for (int i = 0; i < 12; i++) { float z = -34 + i * 6.0f; gbox(-38.0f, 0, z, -37.7f, 1.6f, z + 0.3f, 150, 150, 156); }
+                gbox(-37.9f, 1.3f, -34.0f, -37.6f, 1.5f, 32.0f, 160, 160, 166); gbox(6.0f, 0, 8.0f, 9.0f, 1.6f, 11.0f, 150, 120, 60);
+                gbox(6.4f, 1.6f, 8.4f, 8.6f, 2.8f, 10.6f, 90, 120, 90);
+            } else if (cur == 6) {                                                 // CREEK BRIDGE: a covered bridge over the water
+                gbox(-6.0f, 0, -12.0f, 6.0f, 3.4f, -4.0f, 130, 96, 58);            // the bridge deck and shed sides
+                gbox(-6.2f, 3.4f, -12.0f, 6.2f, 3.8f, -4.0f, 96, 66, 44);          // roof
+                gbox(-3.6f, 0, -11.6f, 3.6f, 0.02f, -4.4f, 60, 110, 150);          // the creek under it
+                gbox(-6.2f, 0, -4.2f, -5.8f, 1.6f, -3.8f, 150, 150, 156); gbox(5.8f, 0, -4.2f, 6.2f, 1.6f, -3.8f, 150, 150, 156);
+                gbox(-30.0f, 0, 14.0f, -29.6f, 3.2f, 14.4f, 96, 70, 50); gbox(-30.4f, 3.0f, 13.6f, -29.2f, 4.0f, 14.8f, 210, 60, 50);
+            } else {                                                               // FAR FIELD: hay, a silo, a water trough
+                for (int i = 0; i < 7; i++) gbox(-26.0f + i * 7.0f, 0, 14.0f, -24.0f + i * 7.0f, 1.3f, 16.0f, 200, 176, 96);
+                gbox(24.0f, 0, -6.0f, 30.0f, 7.0f, 0.0f, 190, 190, 196); gbox(23.8f, 7.0f, -6.2f, 30.2f, 7.6f, 0.2f, 150, 150, 156);
+                gbox(-12.0f, 0, 6.0f, -8.0f, 0.7f, 8.0f, 120, 120, 126); gbox(-11.6f, 0.2f, 6.4f, -8.4f, 0.6f, 7.6f, 60, 110, 150);
+                gbox(-24.0f, 0, -6.0f, -23.6f, 4.6f, -5.6f, 96, 70, 50);
+            }
         }
         dl_ground[gq] = rec_end();
     }
@@ -364,6 +460,10 @@ static void door_pos(const Bldg *b, float *x, float *z) { *x = (b->x0 + b->x1) /
 static u16 *sub;
 static u16 mapbuf[256 * 192];
 static int talk_npc = -1, talk_line, talk_chars, prompt_door = -1, prompt_exit = -1;
+/* the pickup: one car, parked in the place you are in. Declared here because the phone draws its prompt. */
+typedef struct { float x, z, a, speed; } Car;
+static Car car;
+static int in_car, near_car, road_moved;
 #define MX(x) (128 + (int)((x) * 2.6f))
 #define MY(z) (96 + (int)((z) * 1.6f))
 
@@ -379,6 +479,10 @@ static void phone_static(void)
     if (dd->ground == 2) { fill_rect(fb, MX(-3), MY(-12), MX(3), 166, RGB15(18, 14, 9)); fill_rect(fb, MX(26), MY(16), 252, 160, RGB15(6, 12, 22)); }
     if (dd->ground == 3) { fill_rect(fb, MX(-3), 24, MX(3), 166, RGB15(18, 14, 9));                                                     // farm lane
                            fill_rect(fb, MX(-14), MY(17), MX(-3), MY(20), RGB15(24, 18, 8)); fill_rect(fb, MX(6), MY(2), MX(21), MY(17), RGB15(14, 22, 12)); }
+    if (dd->ground == 4) {                                                                                                               // back road out of town
+        if (ROAD[cur].axis) fill_rect(fb, 4, MY(-4), 252, MY(4), RGB15(18, 14, 9)); else fill_rect(fb, MX(-4), 24, MX(4), 166, RGB15(18, 14, 9));
+        fill_rect(fb, MX(car.x) - 1, MY(car.z) - 1, MX(car.x) + 2, MY(car.z) + 2, RGB15(28, 8, 8));
+    }
     for (int i = 0; i < dd->nb; i++) {
         const Bldg *b = &dd->b[i];
         int x0 = MX(b->x0), x1 = MX(b->x1), y0 = MY(b->z0), y1 = MY(b->z1);
@@ -445,7 +549,12 @@ static void phone_draw(float px, float pz, float pyaw)
         draw_text(fb, font_ui_bin, 10, 119, "GOAL", RGB15(31, 26, 8));
         wrap_text(fb, 10, 132, 236, world_goal, 999, RGB15(31, 31, 31));
         draw_text(fb, font_ui_bin, 6, 175, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
-    } else draw_text(fb, font_ui_bin, 6, 175, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
+    } else if (in_car) {
+        char sp2[28]; sprintf(sp2, "SPEED %d KMH", (int)(fabsf(car.speed) * 216.0f));
+        fill_rect(fb, 4, 156, 252, 168, RGB15(1, 1, 3)); draw_text(fb, font_ui_bin, 10, 159, sp2, RGB15(31, 26, 8));
+        draw_text(fb, font_ui_bin, 6, 175, "UP: GAS  DOWN: BRAKE  LEFT/RIGHT: STEER  A: OUT", RGB15(20, 21, 27));
+    } else if (near_car) draw_text(fb, font_ui_bin, 6, 175, "A: DRIVE THE PICKUP   B: WALK ON", RGB15(31, 26, 8));
+    else draw_text(fb, font_ui_bin, 6, 175, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
     ui_flip(sub);
 }
 
@@ -454,6 +563,77 @@ static int blocked(float x, float z)
     if (x < -38.5f || x > 38.5f || z < -38.5f || z > 38.5f) return 1;
     for (int i = 0; i < dd->nb; i++) { const Bldg *b = &dd->b[i]; if (x > b->x0 - 0.4f && x < b->x1 + 0.4f && z > b->z0 - 0.4f && z < b->z1 + 0.4f) return 1; }
     return 0;
+}
+
+// ---------------------------------------------------------------- the pickup (the Convenience Store 64 car, in these units)
+// The car is 4.2 long and 1.9 wide; car_free tests its four corners, so a wall stops the body, not a point in the middle.
+static int car_free(float x, float z, float a)
+{
+    float s = sinf(a / 57.3f), c = cosf(a / 57.3f);
+    for (int i = -1; i <= 1; i += 2) for (int j = -1; j <= 1; j += 2) {
+        float wx = x + s * 1.9f * i - c * 0.85f * j, wz = z + c * 1.9f * i + s * 0.85f * j;
+        if (blocked(wx, wz)) return 0;
+    }
+    return 1;
+}
+static void car_step(float gas, float brake, float steer)
+{
+    if (gas) car.speed += car.speed < 0 ? 0.060f : 0.030f;          // about 65 km/h at the top
+    if (brake) car.speed -= car.speed > 0 ? 0.065f : 0.022f;         // the brake is also reverse
+    if (!gas && !brake) car.speed *= 0.985f;
+    if (car.speed > 0.30f) car.speed = 0.30f;
+    if (car.speed < -0.10f) car.speed = -0.10f;
+    float grip = fabsf(car.speed) > 0.12f ? 1.0f : fabsf(car.speed) / 0.12f;   // no turning on the spot
+    if (car.speed < 0) grip = -grip;
+    car.a += steer * 2.4f * grip;
+    float nx = car.x + sinf(car.a / 57.3f) * car.speed, nz = car.z + cosf(car.a / 57.3f) * car.speed;
+    if (car_free(nx, car.z, car.a)) car.x = nx; else car.speed *= -0.20f;      // a wall stops the car and rocks it back
+    if (car_free(car.x, nz, car.a)) car.z = nz; else car.speed *= -0.20f;
+}
+static void car_park(void) { car.x = ROAD[cur].carx; car.z = ROAD[cur].carz; car.a = ROAD[cur].cara; car.speed = 0; }
+static void car_draw(void)
+{
+    glPushMatrix();
+    glTranslatef(car.x * SC, 0, car.z * SC);
+    glRotateY(car.a);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
+    glBindTexture(0, 0);
+    box(-0.95f, 0.30f, -2.10f, 0.95f, 0.98f, 2.10f, 152, 36, 34);              // body
+    box(-0.86f, 0.98f, 0.10f, 0.86f, 1.72f, 1.55f, 146, 32, 30);              // cab
+    box(-0.78f, 1.12f, 1.50f, 0.78f, 1.66f, 1.58f, 96, 150, 186);             // windscreen
+    box(-0.80f, 1.12f, 0.14f, 0.80f, 1.62f, 0.20f, 96, 150, 186);             // rear window
+    box(-0.86f, 0.98f, -2.02f, 0.86f, 1.22f, 0.05f, 128, 30, 28);             // bed sides
+    box(-0.86f, 0.98f, -2.02f, 0.86f, 1.06f, 0.05f, 110, 26, 24);             // bed floor
+    for (int i = -1; i <= 1; i += 2) for (int j = -1; j <= 1; j += 2) {
+        float wx0 = i > 0 ? 0.75f : -1.05f, wz0 = j > 0 ? 1.05f : -1.65f;
+        box(wx0, 0, wz0, wx0 + 0.30f, 0.56f, wz0 + 0.60f, 42, 42, 46);
+    }
+    box(-0.80f, 0.55f, 2.08f, -0.45f, 0.82f, 2.14f, 250, 240, 190);          // headlights
+    box(0.45f, 0.55f, 2.08f, 0.80f, 0.82f, 2.14f, 250, 240, 190);
+    box(-0.80f, 0.55f, -2.12f, -0.45f, 0.82f, -2.06f, 220, 60, 50);           // tail lights
+    box(0.45f, 0.55f, -2.12f, 0.80f, 0.82f, -2.06f, 220, 60, 50);
+    glPopMatrix(1);
+}
+/* driving to the end of the road of this place loads its second place and puts the car on that road, facing in. */
+static void road_travel(void)
+{
+    const Road *r = &ROAD[cur]; float lim = 34.0f; int hit = 0;   /* before the map edge stops the car, so the change always fires */
+    if (r->axis == 0) { if (fabsf(car.x - r->lane) < 5.0f && ((r->end == 0 && car.z < -lim) || (r->end == 1 && car.z > lim))) hit = 1; }
+    else { if (fabsf(car.z - r->lane) < 5.0f && ((r->end == 2 && car.x > lim) || (r->end == 3 && car.x < -lim))) hit = 1; }
+    if (!hit) return;
+    cur = r->to; dd = &DIST[cur];
+    build_district(); phone_static();
+    { const Road *n = &ROAD[cur]; float t = 33.0f;
+      if (n->axis == 0) {
+          car.x = n->lane;
+          if (n->end == 0) { car.z = -t; car.a = 0; } else { car.z = t; car.a = 180; }
+      } else {
+          car.z = n->lane;
+          if (n->end == 2) { car.x = t; car.a = 270; } else { car.x = -t; car.a = 90; }
+      } }
+    car.speed = 0.10f;
+    in_car = 1; near_car = 0; road_moved = 1;
+    talk_npc = -1; prompt_door = -1; prompt_exit = -1;
 }
 
 static void walk_pose_simple(Pose *p, float walk, float speed, int run)
@@ -535,8 +715,12 @@ void world_run(u16 *subfb, int player)
     phone_static();
     const Look *me = cast_look(player);
     float px = dd->sx, pz = dd->sz, pyaw = 180, walk = 0, speed = 0;
-    float cxs = px, czs = pz + 10.5f;
+    float camyaw = pyaw;
     talk_npc = -1; prompt_door = -1; prompt_exit = -1;
+    in_car = 0; near_car = 0; car_park();
+#ifdef WORLD_START_CAR
+    car.z = 0; car.a = 180; in_car = 1;            // test hook: at the wheel, on the north road, facing its end
+#endif
     int quit = 0;
 
     while (!quit) {
@@ -582,10 +766,27 @@ void world_run(u16 *subfb, int player)
             if (kd & KEY_B) prompt_exit = -1;
             else if ((kd & KEY_A) && e->need && !unlocks[e->need - 1]) { sfx(SFX_BELL); redraw = 1; }   // locked gate: no trip
             else if ((kd & KEY_A) && e->to != 255) {
-                cur = e->to; dd = &DIST[cur]; px = e->ax; pz = e->az; cxs = px; czs = pz + 10.5f;
+                cur = e->to; dd = &DIST[cur]; px = e->ax; pz = e->az; camyaw = pyaw;
                 build_district(); phone_static(); prompt_exit = -1;
+                in_car = 0; car_park();
             } else if (kd & KEY_A) { sfx(SFX_BELL); prompt_exit = -1; }
             speed = 0; redraw = 1;
+        } else if (in_car) {
+            /* driving: the pad drives the pickup, the camera sits behind the car, the player is in the seat */
+            if (kd & KEY_START) { if (pause_menu()) quit = 1; redraw = 1; }
+            if (kd & KEY_A) {                                   /* step out on the driver's side */
+                in_car = 0; car.speed = 0;
+                float sx2 = car.x + cosf(car.a / 57.3f) * 1.7f, sz2 = car.z - sinf(car.a / 57.3f) * 1.7f;
+                if (!blocked(sx2, sz2)) { px = sx2; pz = sz2; } else { px = car.x; pz = car.z; }
+                near_car = 1; redraw = 1;
+            } else {
+                float gas = (kh & KEY_UP) ? 1.0f : 0.0f, brake = (kh & KEY_DOWN) ? 1.0f : 0.0f;
+                float steer = ((kh & KEY_LEFT) ? 1.0f : 0.0f) - ((kh & KEY_RIGHT) ? 1.0f : 0.0f);
+                car_step(gas, brake, steer);
+                road_travel();                                  /* the end of the road loads its second place */
+                px = car.x; pz = car.z; pyaw = car.a;
+                near_car = 0; redraw = 1;
+            }
         } else {
             if (kd & KEY_START) { if (pause_menu()) quit = 1; redraw = 1; }
             float dx = 0, dz = 0;
@@ -612,7 +813,9 @@ void world_run(u16 *subfb, int player)
             for (int i = 0; i < dd->ne; i++) { float ex = dd->e[i].x - px, ez = dd->e[i].z - pz; if (ex * ex + ez * ez < 3.0f) ne = i; }
             static int armed = 1;
             if (nd < 0 && ne < 0) armed = 1;
-            if (kd & KEY_A) {
+            { float dcx = car.x - px, dcz = car.z - pz; near_car = dcx * dcx + dcz * dcz < 7.0f; }
+            if ((kd & KEY_A) && near_car) { in_car = 1; car.speed = 0; near_car = 0; talk_npc = -1; prompt_door = -1; prompt_exit = -1; }
+            else if (kd & KEY_A) {
                 float fx = sinf(pyaw / 57.3f), fz = cosf(pyaw / 57.3f), best = 2.4f;
                 for (int i = 0; i < nn; i++) {
                     float ex = N[i].x - px, ez = N[i].z - pz, d = sqrtf(ex * ex + ez * ez);
@@ -628,28 +831,34 @@ void world_run(u16 *subfb, int player)
         }
         for (int i = 0; i < nn; i++) npc_update(&N[i], i, px, pz);
 
-        cxs += (px - cxs) * 0.08f; czs += (pz + 10.5f - czs) * 0.08f;
+        float wy = in_car ? car.a : pyaw;                      /* the camera follows the way the player or the car faces */
+        if (road_moved) { camyaw = wy; road_moved = 0; }        /* a new place: no long swing from the old heading */
+        { float d = wy - camyaw; while (d > 180) d -= 360; while (d < -180) d += 360; camyaw += d * (in_car ? 0.10f : 0.16f); }
+        float scy = sinf(camyaw / 57.3f), ccy = cosf(camyaw / 57.3f);
+        float dist = in_car ? 9.5f : 7.5f, chgt = in_car ? 5.8f : 4.8f;    /* high and far enough to see a door and its sign ahead */
+        float camx = px - scy * dist, camz = pz - ccy * dist;
+        while (dist > 2.6f && blocked(camx, camz)) { dist -= 0.5f; camx = px - scy * dist; camz = pz - ccy * dist; }
         glMatrixMode(GL_MODELVIEW);
         glLoadIdentity();
-        float ox = cxs, oz = czs - 10.5f;
-        gluLookAt(0, 6.0f * SC, 10.5f * SC, 0, 2.0f * SC, 0, 0, 1, 0);
-        glTranslatef(-ox * SC, 0, -oz * SC);
+        float ox = px, oz = pz;
+        gluLookAt(camx * SC, chgt * SC, camz * SC, (px + scy * 4.0f) * SC, 2.2f * SC, (pz + ccy * 4.0f) * SC, 0, 1, 0);
         for (int q = 0; q < 4; q++) {
-            if (fabsf(QC[q][0] - ox) > 44 || QC[q][1] - oz > 34 || QC[q][1] - oz < -52) continue;
             glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); glCallList(dl_ground[q]); glPopMatrix(1);
         }
         for (int i = 0; i < dd->nb; i++) {
             const Bldg *b = &dd->b[i];
-            if (b->x0 - ox > 22 || b->x1 - ox < -22 || b->z0 - oz > 14 || b->z1 - oz < -40) continue;
-            glPushMatrix(); glTranslatef((b->x0 + b->x1) * 0.5f * SC, 0, (b->z0 + b->z1) * 0.5f * SC); glCallList(dl_bldg[i]); glPopMatrix(1);
+            float bx = (b->x0 + b->x1) * 0.5f, bz = (b->z0 + b->z1) * 0.5f;
+            if ((bx - px) * (bx - px) + (bz - pz) * (bz - pz) > 2300.0f) continue;
+            glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); glCallList(dl_bldg[i]); glPopMatrix(1);
         }
         lights_on();
         Pose pp;
         walk_pose_simple(&pp, walk, speed, run);
-        draw_wrestler(me, px, pz, pyaw, &pp, 2);
+        car_draw();
+        if (!in_car) draw_wrestler(me, px, pz, pyaw, &pp, 2);
         for (int i = 0; i < nn; i++) {
             float ex = N[i].x - ox, ez = N[i].z - oz;
-            if (fabsf(ex) > 13 || ez > 9 || ez < -22 || N[i].lk == me) continue;
+            if (N[i].lk == me || ex * ex + ez * ez > 400.0f) continue;
             Pose np; walk_pose_simple(&np, N[i].walk, N[i].speed, 0);
             wr_lod = 1; draw_wrestler(N[i].lk, N[i].x, N[i].z, N[i].yaw, &np, 3 + i); wr_lod = 0;
         }

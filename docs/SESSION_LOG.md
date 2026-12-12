@@ -2986,3 +2986,9 @@ Shipped: `ds/artifacts/icw_wrestling/icw_wrestling.nds`, `downloads/ROMs_2026-12
 `downloads/Notareal_ROMs_all_2026-12-11.zip` and `releases/NOTAREAL_ROMS.zip` all carry md5 `c77f5d49`, checked after
 packing. NOT VERIFIED: the handheld; X (grind, lip trick) and the revert; the vert-ramp air; Joe's room walk on the
 shipped menus.
+
+## ICW: camera, car, road places, vert ramps, Dirt Road Brawler
+- `world.c`: camera follows the facing (7.5 back / 4.8 high on foot, 9.5 / 5.8 driving) and pulls in near walls, so building doors and signs stay in view. A driveable pickup (A to enter and leave) with gas, brake, reverse, steer and building collision. Eight places joined in four pairs; driving to a road end loads the partner place and puts the car at that end. Seen on the emulator: the wheel, 25-64 km/h, and Lakewood -> Route 9 Truck Stop.
+- `house.c`: vert camera rises and pulls back over the wall, vert air scores VERT AIR / BIG AIR, a release in the top of the wall gives a vert pop. Seen: BIG AIR + PERFECT LANDING, ACID DROP.
+- `arcade.c`: Dirt Road Brawler has a title screen, a fighter select and an eight-fight gauntlet with two health bars, a clock, round pips and FIGHT n OF 8. Seen: coin panel, title, select, fight HUD.
+- Known gaps: the select screen draws no fighter portraits and LEFT/RIGHT did not change the pick in the test; the console text rows still show leftovers at the top of the select screen.

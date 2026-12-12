@@ -544,7 +544,14 @@ static void skate_draw(void)
     if (!air) camyaw += d * 0.06f;
     float fx = sinf(camyaw / DEG), fz = cosf(camyaw / DEG);
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
-    gluLookAt((sx - fx * 5.5f) * SC, (sy * 0.6f + 3.2f) * SC, (sz - fz * 5.5f) * SC, sx * SC, (sy * 0.7f + 1.0f) * SC, sz * SC, 0, 1, 0);
+    /* A vert air used to keep the street camera: 3.2 m up, 5.5 m back, while the skater went 3 m over a 2.2 m
+     * wall. The camera stayed under the coping, so the deck and the plywood filled the view and hid the trick.
+     * Over the wall the camera now rises with the skater and pulls back a little, and it stays on the park side
+     * because it is behind the run-up heading. */
+    float camd = vert ? 6.4f : 5.5f;
+    float ey = vert ? (sy * 0.85f + 3.6f) : (sy * 0.6f + 3.2f);
+    float ty = vert ? (sy * 0.85f + 0.9f) : (sy * 0.7f + 1.0f);
+    gluLookAt((sx - fx * camd) * SC, ey * SC, (sz - fz * camd) * SC, sx * SC, ty * SC, sz * SC, 0, 1, 0);
     glCallList(big && dl_wh ? dl_wh : dl_park);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(4)); glBindTexture(0, 0);
     for (int i = 0; i < 7; i++) if (!((letters >> i) & 1)) {
@@ -843,6 +850,10 @@ static void land(void)
                                                          * bailed a landing the eye reads as square */
     int half = (int)(fabsf(spin) + 55) / 180;
     if (half) { char b[16]; sprintf(b, "%d SPIN", half * 180); add_trick(b, half * 150); }
+    /* A vert air paid nothing on its own: rolling up the wall and flying out of it scored zero unless a flip or a grab
+     * was pressed, so the biggest move in the park did not show on the scoreboard. The Tony Soprano skater pays for the
+     * height, and this one does too now: 22 frames of air is a vert air, 44 is a big one. */
+    if (fromvert && ah > 22) add_trick(ah > 44 ? "BIG AIR" : "VERT AIR", ah * 4);
     /* landing grade: a board that comes round square and a straight landing pay more */
     if (ah > 12 && combo_n) { float q = err / 25.0f + sp / 55.0f; if (q < 0.35f) add_trick("PERFECT LANDING", 120); else if (q > 0.8f) add_trick("SLOPPY LANDING", 15); }
     board_reset(); if (!fromvert) yawvis = yaw;
@@ -1213,7 +1224,15 @@ static void skate_run(const Look *who)
                         if (kh & KEY_L) { vy *= 0.93f; add_trick("NOLLIE", 30); }                 /* L: switch / nollie */
                         else if (up2_t) { vy *= 1.06f; add_row(TT_MISC, 0); }                      /* UP, UP, then release B: BONELESS */
                         else if (kh & KEY_UP) { vy *= 0.93f; add_row(TT_MISC, 1); }                 /* UP, then release B: NO COMPLY */
-                        else add_trick("OLLIE", 10); }
+                        else add_trick("OLLIE", 10);
+                        /* Pumping a quarter pipe is hold B up the wall and let go. That ollie used to fly like a flat
+                         * one, so its air came out lower than rolling off the lip with no ollie at all. A release in
+                         * the top of the wall, heading up it, is a vert pop now: it leaves from where the board is and
+                         * the wall pulls it back in on the way down. */
+                        { float sgz = sz < 0 ? -1.0f : 1.0f, upw = cosf(yaw / DEG) * -sgz;
+                          if (sy > 0.6f && fabsf(sz) > cop_z - 1.4f && fabsf(sz) < cop_z && upw > 0.25f) {
+                              vert = 1; vturn_done = 0; vz_air = sgz * 0.0015f; still_t = 20;
+                          } } }
                     if (kd & KEY_Y && !manual && spd > 0.04f && !(kh & KEY_DOWN)) {      // flat ground flip: pop and flip together
                         air = 1; air_t = 0; vy = 0.171f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
                         { const Trick *ft = flip_trick(dirx, diry, kh, 0);

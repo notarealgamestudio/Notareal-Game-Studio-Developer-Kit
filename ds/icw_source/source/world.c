@@ -860,9 +860,14 @@ void world_run(u16 *subfb, int player)
         }
         for (int i = 0; i < nn; i++) npc_update(&N[i], i, px, pz);
 
-        float wy = in_car ? car.a : pyaw;                      /* the camera follows the way the player or the car faces */
-        if (road_moved) { camyaw = wy; road_moved = 0; }        /* a new place: no long swing from the old heading */
-        { float d = wy - camyaw; while (d > 180) d -= 360; while (d < -180) d += 360; camyaw += d * (in_car ? 0.10f : 0.16f); }
+        /* Walking keeps the camera heading the town was entered with. It used to swing round behind the walker, so
+         * every press turned the whole world until the walker was going up the screen again: LEFT and RIGHT then
+         * moved him the opposite way on screen, and the pad never matched what you saw. With the heading held still,
+         * UP is up the screen, RIGHT is right, and LEFT is left. The car still gets a chase camera. */
+        if (in_car) {
+            if (road_moved) { camyaw = car.a; road_moved = 0; }        /* a new place: no long swing from the old heading */
+            else { float d = car.a - camyaw; while (d > 180) d -= 360; while (d < -180) d += 360; camyaw += d * 0.10f; }
+        } else if (road_moved) { camyaw = 180; road_moved = 0; }
         float scy = sinf(camyaw / 57.3f), ccy = cosf(camyaw / 57.3f);
         float dist = in_car ? 9.5f : 7.5f, chgt = in_car ? 5.8f : 4.8f;    /* high and far enough to see a door and its sign ahead */
         float camx = px - scy * dist, camz = pz - ccy * dist;

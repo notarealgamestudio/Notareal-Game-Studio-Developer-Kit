@@ -5,9 +5,11 @@
   Bump the switch from below and the block types swap between solid and pass-through. Seen in DeSmuME on a test course in
   both directions; the title is on screen at frame 120. The handheld, the stylus placing the new items, and the sound were
   not checked. Section 14 of `ds/docs/SOMARI_MAKER.md` has the detail and four screens.
-- **ICW Indie Promotion.nds** 1,984,900 B `7694c9a1`: Jabroni Hawk is on the NOTAREAL POCKET handheld list (nine games).
-  The main menu keeps its four buttons. Seen in DeSmuME: the menu at frame 120 and the nine-game list on a test build that
-  starts with the handheld bought.
+- **ICW Indie Promotion.nds** 1,984,900 B `3bb5fa74`: the town controls now match the screen. The walking camera used
+  to swing round behind the walker, which turned the world on every press and made LEFT and RIGHT look swapped; it holds
+  its heading now, so UP is up the screen and RIGHT is right. Jabroni Hawk is on the NOTAREAL POCKET handheld list (nine
+  games) and the main menu keeps its four buttons. Seen in DeSmuME: the logo at frame 120, then the menu; holding RIGHT
+  walked him right past the ICW Arena, holding LEFT walked him left, and UP opened the arena door prompt.
 - **Tony Soprano Pro Skater - Glorified Crew.nds** 586,116 B `5556c598`: the 107-trick build. The overhead map letters are
   gold badges with the letter itself on them, so S K A T E R S reads as letters instead of seven gold coins; the white
   cross is you. The start is quiet now: the 1320 Hz tone that played on every A press is gone, and so is the two-note
@@ -18,7 +20,7 @@ The ICW hit freeze and camera shake were already in `match.c` (`thud()`, `hit_st
 that work needed no new code. Not verified for any of the three: the RG DS Plus and the sound.
 
 # ICW: Jabroni Hawk on the NOTAREAL POCKET handheld (12 December 2026, latest)
-`ICW Indie Promotion.nds` is 1,984,900 B (md5 `7694c9a1`).
+`ICW Indie Promotion.nds` is 1,984,900 B (md5 `3bb5fa74`).
 
 The owner asked for the skater on the NOTAREAL POCKET handheld, and not on the main menu. The handheld list in
 `ds/icw_source/source/world.c` had eight arcade cabinets; it now has nine games, and JABRONI HAWK is the last one,

@@ -1,3 +1,27 @@
+## 2026-12-12 - Freebuff - The town pad in ICW matches the screen
+
+Owner: "the icw game doesn't allow me to hit the right button so I can't go to quick Mart Joe's house or Walton market or go
+to the Green Dot", then: "I see what it is the controls are inverted so it's just an awkward controller layout I can go that
+direction by hitting the opposite direction buttons".
+
+Cause: the walking camera in `icw_source/source/world.c` lerped its heading toward `pyaw` every frame. Every press turned
+his whole body, the camera swung round behind him, and the world rotated until he was going up the screen again, so the
+button that matched the screen was never the button pressed. The shops, rooms and interiors use fixed cameras and were fine;
+so were the car (chase camera) and the arena.
+
+Now the walking camera keeps the heading it entered the town with (`camyaw` only moves in the car), so UP is up the screen,
+RIGHT is right, LEFT is left, and DOWN is toward the camera. On a district change it resets to 180.
+
+Seen in DeSmuME (`-DWORLD_TEST=0` build, four runs, keys held 160 frames): holding RIGHT moved him right, the ICW Arena sign
+slid left on screen; holding LEFT moved him left; holding UP walked him onto the arena door and opened its prompt. The camera
+no longer rotates in any of the three. Shots: `ds/artifacts/icw_wrestling/screens/walk_before.png`, `walk_right.png`,
+`walk_left.png`.
+
+Shipping ICW rebuilt: 1,984,900 B, md5 `3bb5fa74` (was `7694c9a1`). Copied to the artifact, `downloads/ROMs_2026-12-12/roms/NDS`
+and `downloads/Notareal_DS_2026-12-12.zip`. Not verified: on the handheld, and the drive from the town to the far places was
+not walked to the door (the direction check was made outside the arena).
+
+
 ## 2026-12-12 - Freebuff - The ring at the start of a Tony run is gone
 
 Owner: "when you play Tony Soprano and you click start game it still has an annoying ringing sound that it plays that makes

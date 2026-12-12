@@ -1,3 +1,28 @@
+## 2026-12-12 - Freebuff - The full ICW game rebuilt, so the knocked-down wrestler fix reaches the handheld
+
+The engine build in `ds/engine/wrestling` is not the game: the shipped **ICW Indie Promotion** is built from
+`ds/icw_source` (its own `match.c`, `icw.h`, `wrestler.c`, plus story, world, house and arcade code), and the shipped
+1,944,964 B file was byte-identical to `ds/icw_source/icw.nds` (md5 `2403ce70`) - so that tree is the game, and the
+5-7 cm sinking was still in it.
+
+The same ground-contact rule from the earlier pass is now in that tree: `pose_low()` / `pose_ground()` added to
+`ds/icw_source/source/wrestler.c` and declared in its `icw.h`, and `match.c`'s `draw_people()` places `S_DOWN`,
+`S_GETUP` and `S_PINNED` with `pose_ground(q->look, &p, MAT_Y + q->base)`. `S_TOSSED` is left alone (that body is
+still in the air) and `S_COVER` keeps its pose (that body lies across another one).
+
+Built: `icw.nds` **1,949,060 B** md5 **`2d36baad`**, 4,096 B larger than the old game (one ROM block). Booted headless:
+frame 120 the NOTAREAL logo, frame 300 a match in the ring, and the menu (MATCH / STORY / CREATE / EXPLORE) after it.
+900 frames ran clean, and the same run on the old shipped ROM gives byte-identical screenshots at frames 700 and 900, so
+the new build behaves the same as the old one outside a knockdown.
+
+Shipped: `downloads/ROMs_2026-12-12/roms/NDS/ICW Indie Promotion.nds` at 1,949,060 / `2d36baad`, its README block, both
+12-12 zips (7,333,716 B md5 `4ded3d77`) and the `NR_ROMS/Nintendo_DS/icw_wrestling.nds` entry of
+`releases/NOTAREAL_ROMS.zip`.
+
+NOT VERIFIED: no knockdown was seen. The attract frames 150-420 are pixel-identical between the old and new builds
+(no body was down in them), and a playable match needs a savestate there is not one of, so the lying pose on the mat is
+still unlooked at. Check a pin or a slam on the RG DS Plus.
+
 ## 2026-12-12 - Freebuff - Bodies lie on the surface, four landings, and 107 moves in the book
 
 Owner: "fix sinking bodies add four landings fill move list and then brainstorm follow-ups", after the data pass that

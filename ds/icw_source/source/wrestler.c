@@ -256,6 +256,84 @@ static void leg(const Look *lk, const u32 *const *dl, int side, const Pose *p)
     glPopMatrix(1);
 }
 
+/* ---- ground contact ------------------------------------------------------------------------------------------
+ * draw_wrestler puts the pelvis at MAT_Y + 1.02*h + py, turns it by body / hipy / bank, then scales the meshes by h.
+ * The meshes are solid lathes, so for any pose the lowest point sits a fixed distance below the pelvis: one capsule
+ * per bone, with the radius its mesh gives it. pose_low() measures that distance and pose_ground() turns it into the
+ * py that puts the lowest part of the pose exactly on a surface. That is the rule the reference ROM uses (the origin
+ * sits on the surface and the pose carries the body), and it is what stops a lying body sinking into the mat or
+ * floating above it, on the flat, on the apron or on a ramp. */
+typedef struct { float m[9]; } PgRot;
+typedef struct { PgRot r; float t[3]; } PgMv;
+static void pg_r3(PgRot *o, const PgRot *a, const PgRot *b)
+{ for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) o->m[r * 3 + c] = a->m[r * 3] * b->m[c] + a->m[r * 3 + 1] * b->m[3 + c] + a->m[r * 3 + 2] * b->m[6 + c]; }
+static PgRot pg_rx(float d) { float c = cosf(d * 0.017453293f), s = sinf(d * 0.017453293f); PgRot r = { { 1, 0, 0, 0, c, -s, 0, s, c } }; return r; }
+static PgRot pg_ry(float d) { float c = cosf(d * 0.017453293f), s = sinf(d * 0.017453293f); PgRot r = { { c, 0, s, 0, 1, 0, -s, 0, c } }; return r; }
+static PgRot pg_rz(float d) { float c = cosf(d * 0.017453293f), s = sinf(d * 0.017453293f); PgRot r = { { c, -s, 0, s, c, 0, 0, 0, 1 } }; return r; }
+static PgMv pg_rot(PgMv a, PgRot r) { PgMv o; pg_r3(&o.r, &a.r, &r); o.t[0] = a.t[0]; o.t[1] = a.t[1]; o.t[2] = a.t[2]; return o; }
+static PgMv pg_tr(PgMv a, float x, float y, float z)
+{
+    PgMv o = a;
+    o.t[0] = a.t[0] + a.r.m[0] * x + a.r.m[1] * y + a.r.m[2] * z;
+    o.t[1] = a.t[1] + a.r.m[3] * x + a.r.m[4] * y + a.r.m[5] * z;
+    o.t[2] = a.t[2] + a.r.m[6] * x + a.r.m[7] * y + a.r.m[8] * z;
+    return o;
+}
+/* lowest point of a capsule (a to b, radius r) along y: the axis end, minus the radius the axis does not already
+ * cover - nothing for a vertical bone (its end is the low point) and the full radius for a horizontal one */
+static float pg_cap(const float *a, const float *b, float r)
+{
+    float dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = sqrtf(dx * dx + dy * dy + dz * dz);
+    float s = l > 0.0001f ? fabsf(dy) / l : 0; if (s > 1) s = 1;
+    return (a[1] < b[1] ? a[1] : b[1]) - r * sqrtf(1 - s * s);
+}
+static float pg_seg(PgMv m, float x0, float y0, float z0, float x1, float y1, float z1, float r)
+{
+    float a[3], b[3];
+    for (int i = 0; i < 3; i++) {
+        a[i] = m.r.m[i * 3] * x0 + m.r.m[i * 3 + 1] * y0 + m.r.m[i * 3 + 2] * z0 + m.t[i];
+        b[i] = m.r.m[i * 3] * x1 + m.r.m[i * 3 + 1] * y1 + m.r.m[i * 3 + 2] * z1 + m.t[i];
+    }
+    return pg_cap(a, b, r);
+}
+/* The lowest point of the posed body, in body units below the pelvis (negative). Built from the same joint offsets and
+ * rotations draw_wrestler sends to the GPU, so the number always matches what is on screen. */
+float pose_low(const Look *lk, const Pose *p)
+{
+    float low = 4.0f, v;
+    PgMv body = { { { 1, 0, 0, 0, 1, 0, 0, 0, 1 } }, { 0, 0, 0 } };
+    body = pg_rot(pg_rot(pg_rot(body, pg_rz(p->bank)), pg_ry(p->hipy)), pg_rx(p->body));
+    v = pg_seg(body, 0, 0.08f, 0, 0, -0.15f, 0, 0.11f); if (v < low) low = v;                  /* pelvis */
+    float hx = (lk->fem ? 0.108f : 0.092f) * lk->build, hw = (lk->fem ? 0.172f : 0.218f) * lk->build;
+    for (int s = 0; s < 2; s++) {
+        float sd = s ? -1.0f : 1.0f;
+        PgMv leg = pg_tr(body, sd * hx, -0.08f, 0);
+        leg = pg_rot(pg_rot(leg, pg_rz(s ? -p->hroll[s] : p->hroll[s])), pg_rx(-p->hip[s]));
+        v = pg_seg(leg, 0, 0, 0, 0, -0.44f, 0, 0.075f); if (v < low) low = v;                    /* thigh */
+        PgMv shin = pg_tr(pg_rot(leg, pg_rx(p->kn[s])), 0, -0.44f, 0);
+        v = pg_seg(shin, 0, 0, 0, 0, -0.50f, 0, 0.06f); if (v < low) low = v;                    /* shin and boot */
+    }
+    PgMv tor = pg_tr(body, 0, 0.06f, 0);
+    tor = pg_rot(pg_rot(tor, pg_ry(p->twist)), pg_rx(p->torso));
+    v = pg_seg(tor, 0, 0, 0, 0, 0.56f, 0, 0.17f); if (v < low) low = v;                         /* torso and shoulders */
+    for (int s = 0; s < 2; s++) {
+        float sd = s ? -1.0f : 1.0f;
+        PgMv arm = pg_tr(tor, sd * hw, 0.47f, 0);
+        arm = pg_rot(pg_rot(arm, pg_rz(s ? -p->roll[s] : p->roll[s])), pg_rx(-p->sh[s]));
+        v = pg_seg(arm, 0, 0, 0, 0, -0.30f, 0, 0.05f); if (v < low) low = v;                     /* upper arm */
+        PgMv fore = pg_tr(pg_rot(arm, pg_rx(-p->el[s])), 0, -0.30f, 0);
+        v = pg_seg(fore, 0, 0, 0, 0, -0.36f, 0, 0.045f); if (v < low) low = v;                  /* forearm and hand */
+    }
+    PgMv head = pg_tr(tor, 0, 0.60f, 0.005f); head = pg_rot(head, pg_rx(p->head));
+    v = pg_seg(head, 0, 0, 0, 0, 0.26f, 0, 0.115f); if (v < low) low = v;                       /* head */
+    return low;
+}
+/* The pelvic offset that puts the lowest point of the pose on `surface` (a world height). */
+float pose_ground(const Look *lk, const Pose *p, float surface)
+{
+    return surface - MAT_Y - 1.02f * lk->height - lk->height * pose_low(lk, p);
+}
+
 void draw_wrestler(const Look *lk, float x, float z, float yaw, const Pose *p, int polyid)
 {
     if (!lk->dl[0]) build_look((Look *)lk);

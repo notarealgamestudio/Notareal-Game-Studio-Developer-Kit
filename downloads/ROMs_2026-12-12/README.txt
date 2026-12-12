@@ -21,8 +21,8 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Newest (12 December, latest): Tony Soprano DS rebuilt with four landings and
-a fallen body that lies on the surface. No other file changed.
+Newest (12 December, latest): both DS games that show a fallen body were
+rebuilt. No other file changed.
 
   roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 571,772 deb7b75f
   A landing now picks one of four clips, as the DS Tony Hawk game does: LAND
@@ -34,6 +34,14 @@ a fallen body that lies on the surface. No other file changed.
   so the body no longer floats above the ground or sinks into it, on the flat
   or on a ramp. The wrestling engine got the same rule for a knocked-down
   wrestler. This build was booted to its title card in DeSmuME. Not played.
+
+  roms/NDS/ICW Indie Promotion.nds 1,949,060 2d36baad
+  The FULL ICW game (not the plain engine test build), rebuilt with the same
+  rule: a knocked-down wrestler now lies ON the mat instead of 5 to 7 cm
+  inside it, because the height of the lowest part of the pose is measured
+  from the skeleton every frame. The lying pose works on the mat, the apron
+  or the floor, and the man doing the pinning is left as he was. This build
+  was booted to its menu in DeSmuME. Not played.
 
 Before that (12 December): Tony Soprano DS was rebuilt with the measured
 air spin. No other file changed.

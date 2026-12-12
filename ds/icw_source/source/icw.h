@@ -99,6 +99,9 @@ enum { HAIR_SHORT, HAIR_MOHAWK, HAIR_LONG, HAIR_PONY, HAIR_BUN, HAIR_BALD, HAIR_
 
 void draw_wrestler(const Look *lk, float x, float z, float yaw, const Pose *p, int polyid);
 void pose_lerp(Pose *out, const Pose *a, const Pose *b, float t);
+/* ground contact: the lowest point of a pose, and the pelvic offset that puts it on a surface (wrestler.c) */
+float pose_low(const Look *lk, const Pose *p);
+float pose_ground(const Look *lk, const Pose *p, float surface);
 void lights_on(void);
 int match_run(u16 *subfb, int player, int opp);
 enum { MT_SINGLES, MT_NODQ, MT_RUMBLE, MT_CAGE, MT_LMS, MT_COUNT };

@@ -119,7 +119,7 @@ camera or a clock cannot do all three. `obj+0x0a4` is his height above the groun
 | Ollie impulse | `0.101` units a frame | first jump frame, `+0x0a4` rose by `6621/65536` |
 | Gravity | `0.00578` units a frame per frame | the rise lost exactly `379/65536` on every frame for 21 frames |
 | Ollie height | `0.934` units, peak 17.5 frames after the pop | `+0x0a4` reached `61191/65536` |
-| Turn rate | `1.756` degrees a frame | heading of travel with left held at top speed: a steady `-1.756` |
+| Turn rate | `1.756` degrees a frame, at a standstill as well as at speed | heading of travel with left held: a steady `-1.756` at top speed, and the same from a stop (see below) |
 | Spin rate in the air | **9.0 degrees a frame** (flat ollie), **6.0 off the quarter pipe** | the game's own trick text: 180 in 20 air frames flat, 180 in 30 off the pipe |
 
 These set `CF.cap`, `CF.pop`, `CF.grav` and the ground turn in `ds/engine/skate3d/source/skate3d.c`, and the ramp lip
@@ -392,7 +392,8 @@ The timing decides it:
 
 **On the flat the same method gives 9.0** (180 degrees in 20 air frames, hold 22 but not 21). So the spin off a
 quarter pipe turns at **two thirds of the flat rate**: 6.0 against 9.0 degrees a frame. That is the same split our
-engine already carries (`vert ? 6 : 7`): the vert value 6 is right, and the flat value 7 is still 22 per cent slow.
+engine carried (`vert ? 6 : 7`): the vert value 6 is right, and the flat value 7 was 22 per cent slow. The engine now uses
+`vert ? 6 : 9.0f + SV.st[4]`.
 
 **What is not exact.** The trick text steps in 180 degrees and holds each label for a while (the 180 label stayed 28
 frames), so the rate can be read only to about plus or minus 0.5 degrees a frame. The lesson also keeps the total score
@@ -400,9 +401,39 @@ display at 0; the 50 is the trick's own points line, the same place the flat oll
 
 Probes: `spin_vert18.py` (the label timing, LEFT or RIGHT), `spin_vert19.py` (the hold sweep at air frame 76).
 
+### The ground turn: 1.755 degrees a frame, standing still as well as rolling
+
+The turn is read off the two 16.16 position words, so the only thing that can move is the skater himself. Rolling first:
+hold the run key 60 frames, then keep it and hold LEFT; each frame's travel heading steps by
+
+| Frames of the roll | Heading step a frame |
+|---|---|
+| 20 frames in a row, at speed | `-1.751`, `-1.755`, `-1.745`, `-1.764`, `-1.761` ... mean **-1.756** |
+
+The same leaves the board turning at one rate whatever its speed, and RIGHT mirrors it.
+
+From a standstill, the turn has to be frozen before it can be measured: hold LEFT for N frames at rest, release it,
+then press the run key and read the heading of the straight run that follows.
+
+| LEFT held at rest | Heading reached | Step from the run before |
+|---|---|---|
+| 30 frames | -59.15 degrees | - |
+| 40 frames | -76.33 | **-1.72 a frame** |
+| 50 frames | -93.85 | **-1.75 a frame** |
+| 60 frames | -113.09 | -1.92 (he has reached the ramp: height 1.997) |
+| 70 frames | -140.26 | -2.72 (on the pipe: height 2.285) |
+
+The three frames 30 to 50 fit one line: heading = `-6.3 - 1.752 * N`, so **the still turn is 1.75 degrees a frame**, the
+same as the rolling turn. The last two rows climb the quarter pipe, so they are not a turn rate. The 20-frame run is left
+out because the pipe blocks the ride from that heading (he moved 0.079 units).
+
+**So the ground turn needs no speed curve**: one rate, 1.75-1.76 a frame, from a stop to top speed. Our engine's
+`yaw -= dirx * 1.76f` is right as it stands. Probes: `turn3.py` does both halves; `turn1.py` and `turn2.py` were the
+scratch runs that found the pipe in the way.
+
 ## Still open
 
-- The spin rate on the ground, and whether a hip or spine transfer uses the same rate again (not measured).
+- Whether a hip or spine transfer uses the same rate again as the air spin (not measured).
 - A measured **kicker** (a wedge with an angled lip): only the quarter pipe has been measured, and the wedge kickers in
   our levels still use their authored `XWedge.lv`.
 - Nothing has been measured about brushing a wall, the pump on a transition, or the ollie stat's effect.

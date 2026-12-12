@@ -21,8 +21,19 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Newest (12 December, latest): Tony Soprano DS was rebuilt. No other file
-changed after the 11 December pack.
+Newest (12 December, latest): Tony Soprano DS was rebuilt with the measured
+air spin. No other file changed.
+
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 566,652 46f0d4dc
+  The air spin on the flat was 7 degrees a frame against the 9 that Tony
+  Hawk's Proving Ground shows in its own trick text: it awards a 180 when
+  LEFT is held for 20 frames of air, so 180 / 20 = 9.0. Off a quarter pipe
+  it stays at 6, which the same trick text gave (180 in 30 air frames). The
+  turn on the ground was measured again and is 1.75 degrees a frame from a
+  stop as well as at top speed, so its number did not change. This build
+  was booted to its title card in DeSmuME. Not played.
+
+Before that (12 December): Tony Soprano DS with the camera per skater state.
 
   roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 566,652 141d5451
   The camera now has one set of numbers per skater state, as the DS Sk8land
@@ -276,7 +287,7 @@ roms/NDS
   ICW Indie Promotion.nds                  1,944,964  2403ce70
   Moonlight Holler.nds                       378,236  421a1f21
   Somari Maker.nds                           522,620  70a93626
-  Tony Soprano Pro Skater - Glorified Crew.nds 566,652 141d5451
+  Tony Soprano Pro Skater - Glorified Crew.nds 566,652 46f0d4dc
 
 roms/N64
   BMac Goes to War.z64                     2,101,248  6c9a39c8

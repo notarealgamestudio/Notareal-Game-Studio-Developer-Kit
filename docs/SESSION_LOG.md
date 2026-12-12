@@ -1,3 +1,46 @@
+## 2026-12-12 - Freebuff - The ground turn is one rate (1.75) and the flat air spin is now the measured 9.0
+
+Owner: "the other data is critical to us being able to get this done because the game needs to function properly", after
+the pass that measured 9.0 on the flat and 6.0 on the pipe.
+Files: `ds/engine/skate3d/source/skate3d.c`, its ROM, `docs/research/sk8land/README.md` (new ground-turn section),
+`docs/THPS_REFERENCE.md` section 8 (new subsection and the engine line), probe `turn3.py`,
+`downloads/ROMs_2026-12-12/README.txt`, both 12 December zips, `releases/NOTAREAL_ROMS.zip`, `docs/plan/tasks.json`
+(WP-7.99), `docs/TASKBOARD.md`, this log.
+
+**1. The ground turn, measured from a stop and on the roll: 1.75 degrees a frame, one rate.** The turn is read off the
+two 16.16 position words, so only the skater can move it. Rolling at top speed the travel heading steps `-1.756` a frame
+over 20 frames in a row, and RIGHT mirrors it. From a standstill the turn has to be frozen first: hold LEFT at rest for N
+frames, release it, press the run key and read the heading of the straight run.
+
+| LEFT held at rest | Heading | Rate from the run before |
+|---|---|---|
+| 30 frames | -59.15 degrees | - |
+| 40 frames | -76.33 | -1.72 a frame |
+| 50 frames | -93.85 | -1.75 a frame |
+| 60 frames | -113.09 | not a turn: on the ramp, height 1.997 |
+| 70 frames | -140.26 | not a turn: on the pipe, height 2.285 |
+
+Rows 30 to 50 fit `heading = -6.3 - 1.752 * N`, so the still turn is 1.75 a frame, the same as the rolling turn. **The
+turn does not scale with speed**, which is what the engine already does (`yaw -= dirx * 1.76f`), so that line was left
+alone. Two scratch probes (`turn1.py`, `turn2.py`) had to find the pipe in the way first: a run that faces the pipe moves
+0.079 units and its heading means nothing.
+
+**2. The flat air spin is now 9.0 in the engine.** `ds/engine/skate3d/source/skate3d.c` spun at `vert ? 6 : 7 + SV.st[4]`;
+the measured flat rate is 9.0 (180 degrees in 20 air frames of the game's own trick text) and the vert rate 6 is right, so
+the line is now `vert ? 6 : 9.0f + SV.st[4]`, with a comment naming the measurement. This is the one skater number the
+game did not match.
+
+**3. Built and shipped.** `make` with the BlocksDS toolchain already in `/tmp/bd` builds `nr_skate3d.nds`, 566,652 B,
+md5 `46f0d4dc`. It was booted headless in DeSmuME: frame 120 is the studio logo, frame 300 is the title card with the
+skater. **Not played.** Copied to `downloads/ROMs_2026-12-12/roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds`; both
+12 December zips rebuilt (7,329,851 B, md5 `dfcfabcb`, 38 entries) and the release zip's NDS entry replaced.
+
+**Still not measured:** whether a hip or spine transfer uses the air spin rate again, and a wedge kicker with an angled
+lip (only quarter pipes and one 25 degree stair bank are measured, so `XWedge.lv` keeps its authored value).
+
+NOT VERIFIED: anything on the handheld, and the spin rate as our own ROM prints it - the number came from Proving Ground,
+not from a trick text read out of our build.
+
 ## 2026-12-12 - Freebuff - The quarter-pipe spin is 6.0 degrees a frame, against 9.0 on the flat
 
 Owner: measure whether a spin off the quarter pipe turns at the same 9.0 degrees a frame as a flat ollie, with the trick

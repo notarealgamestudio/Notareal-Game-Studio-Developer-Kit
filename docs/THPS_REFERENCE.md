@@ -210,7 +210,7 @@ The skater object is at `0x0238618` and its state is plain 16.16 fixed point. A 
 | Ollie impulse | **0.101 units a frame** (6.1 units a second) | first frame of the jump: `obj+0x0a4` rose by 6621/65536 |
 | Gravity | **0.00578 units a frame per frame** (20.8 units a second squared) | the rise lost exactly 379/65536 every frame, for 21 frames |
 | Ollie height | **0.934 units**, peak at 17.5 frames (0.29 s up) | `obj+0x0a4` reached 61191/65536 |
-| Turn rate | **1.756 degrees a frame** (105 degrees a second) | heading of travel while holding left at top speed: -0.88, -2.63, -4.38 ... a steady -1.756 |
+| Turn rate | **1.756 degrees a frame** (105 degrees a second), at a standstill as well as at speed | heading of travel while holding left at top speed: -0.88, -2.63, -4.38 ... a steady -1.756; from a stop, the same rate |
 | Landing on the flat | **keeps all the speed**: 0.1519 before the jump, 0.1519 after the landing | travel step over ten frames either side of an ollie |
 | Spin rate in the air, flat | **9.0 degrees a frame** | the game names the trick: it awards **180 degrees, score 75**, when LEFT is held for 22 frames of a 35-frame ollie but not at 21. That is 20 frames of air, so `180 / 20 = 9.0`. See the subsection below |
 | Spin rate in the air, off a quarter pipe | **6.0 degrees a frame** | the game's own text reads 180 at air frame 30 and 360 at air frame 60 (`180 / 30` and `360 / 60`), and a 29-frame hold earns nothing while a 30-frame hold earns 180 |
@@ -222,6 +222,24 @@ looks like a rocket next to a real ollie.
 Our engine now uses these three: `CF.cap = 0.152`, `CF.pop = 0.087` (so a full-speed ollie leaves at the measured
 0.101 once the engine's own `spd * 0.09` is added), `CF.grav = 0.0058`, and the ground turn is 1.76 degrees a frame
 instead of 3.2.
+
+### The ground turn: one rate, standing or rolling
+
+The turn is read off the two 16.16 position words, so nothing but the skater can move the number. Rolling at top speed the
+travel heading steps **-1.756** degrees a frame, steady over 20 frames, and RIGHT mirrors it. From a standstill the turn has
+to be frozen first: hold LEFT at rest for N frames, release it, then press the run key and read the heading of the straight
+run.
+
+| LEFT held at rest | Heading reached | Rate from the run before |
+|---|---|---|
+| 30 frames | -59.15 degrees | - |
+| 40 frames | -76.33 | -1.72 a frame |
+| 50 frames | -93.85 | -1.75 a frame |
+| 60 frames | -113.09 | not a turn: he is on the ramp, height 1.997 |
+| 70 frames | -140.26 | not a turn: on the pipe, height 2.285 |
+
+The rows 30 to 50 fit `heading = -6.3 - 1.752 * N`, so the still turn is **1.75 degrees a frame**, the same as the
+rolling turn. The turn does not scale with speed, which is what our engine already does (`yaw -= dirx * 1.76f`).
 
 ### The quarter pipe, measured the same way
 
@@ -263,7 +281,8 @@ The award turns on between 21 and 22 frames of LEFT, and takeoff is 2 frames aft
 180 degrees in **20 frames of air**: `180 / 20 =` **9.0 degrees a frame**, with 8.6 and 9.5 one frame either side. Holding
 LEFT for the whole 35-frame air still names it 180, so the game does not keep counting past the spin it awards.
 
-Our engine's air spin is 7 degrees a frame, so it is 22 per cent slow against this and `SV.st[4]` is the value to raise.
+Our engine's air spin was 7 degrees a frame, 22 per cent slow against this. It is now `9.0f + SV.st[4]`, with the vert
+air left at 6.
 
 ### The spin off the quarter pipe, same method: 6.0 degrees a frame
 

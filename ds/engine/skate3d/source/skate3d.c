@@ -2005,8 +2005,10 @@ static int skate_game(void)
                     if (wr_t == 0 || (ku & K_OLLIE)) { if ((ku & K_OLLIE) && wr_t > 0) add_trick("WALLIE", 120); wr_t = 0; yaw = wr_yaw; yawvis = yaw; vy = 0.13f; spd = 0.1f; }   /* B off the wall: wallie */
                 }
                 { int sdir = (kh & KEY_R) ? 1 : (kh & KEY_L) ? -1 : 0;   /* the shoulders spin; the pad picks the trick direction */
-                  yaw -= sdir * (vert ? 6 : 7 + SV.st[4]);
-                  spin += sdir * (vert ? 6 : 7 + SV.st[4]); }
+                  /* Proving Ground's own trick text gives the rate: 180 degrees in 20 air frames on the flat (9.0) and
+                   * 180 in 30 off a quarter pipe (6.0). The flat value was 7 here, 22 per cent slow. */
+                  yaw -= sdir * (vert ? 6 : 9.0f + SV.st[4]);
+                  spin += sdir * (vert ? 6 : 9.0f + SV.st[4]); }
                 if (vy > 0.3f) vy = 0.3f;   /* no ramp may launch the skater out of the sky box: a cliff-edged ramp gave a huge rise rate */
                 { float gr = CF.grav; if (vert) { gr = 0.0064f - SV.st[3] * 0.0003f; if (gr < 0.0042f) gr = 0.0042f; } vy -= gr; }   /* HANG TIME holds the vert air: 0.0064 now, 0.0049 at five points */
                 sy += vy;

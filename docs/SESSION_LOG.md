@@ -1,3 +1,59 @@
+## 2026-12-12 - Freebuff - Every move, rig, fall and landing number the three ROMs carry, in one sheet
+
+Owner: collect every piece of usable data from these ROMs for move sets, skater and wrestler bodies, open-world
+movement, gravity and physics, and the way bodies fall, get thrown and land without sinking into the ground or a ramp.
+Files: `docs/research/DS_BODY_AND_LANDING_DATA.md` (new, the sheet), `docs/research/sk8land/MOVES_AND_RIG.md` (new),
+`docs/research/svr2010/MOVES_AND_RIG.md` (new), `docs/research/transformers/OPEN_WORLD_DATA.md` (new),
+`docs/research/DS_REFERENCES.md` (links), `docs/plan/tasks.json` (WP-7.99), `docs/TASKBOARD.md`, this log. No engine
+change and no ROM data in the repository.
+
+Three extraction passes ran at once, one per ROM. Every number below has its offset or its command in the area note.
+
+**1. The skater's move set is a real table.** Proving Ground keeps **115 records of 12 bytes** at file `0x9405c`: a name
+pointer, a move id (595-700) and a type. Eight are category headers, so there are **107 tricks in 8 types** - grab 29,
+flip 16, grind 15, manual 2, misc 24, lip 8, flatland 10, touch special 3 - and the misc bucket is where Spine
+Transfer, Revert, Wallride, Wallplant, Boneless and Natas Spin belong. Scores are not in the table: the game makes them
+from the trick and the spin at touchdown (NOSEGRAB 300, FS 180 JAPAN 385). The combo queue is 4 tricks, printed in the
+ROM as "too many tricks (max is 4)".
+
+**2. The clips are the body's real move set.** **208 named `ANIM_*` clips and 214 ids**: 34 flips, 9 grabs, 8 grinds,
+22 slides, 5 lip stalls, 10 ride clips, 7 air clips, and the ones that matter for how a landing looks - **four landing
+clips** (`LAND`, `LANDMANUAL`, `HIGH_LANDING`, `CROUCHEDLAND`) and **five bail clips** (`SOFTBAIL`, `BAIL2FALL`,
+`FALLBACK`, `FALLBACK_RESUME`, `SPLAT`) plus `GETUP`. The walking crowd is 17 people made of three meshes each
+(Body, Head, Legs) with five variants of every clip, so a crowd does not move in step.
+
+**3. The wrestler is two models with a named rig.** SvR 2010 has a normal NitroFS: **6,548 files**, **2,074 move clips**
+(`FG` 750, `BG` 176, `TA` 140 ...), and **1,822 of them are numbered `_0`/`_1` pairs** where the second is much bigger,
+so a move is a giver clip and a taker clip. The container is `ABCA` then one or more `BCA0` NSBCA sections. A wrestler
+is a body model and a head model (`Cena_B.nsbmd` 16,454 B, `Cena_H.nsbmd` 7,571 B) for 33 characters, and the bones
+read in the clear: `root`, `kosi` (waist), `une` (chest), `_sakotsu`, `ninou`, `l_hiz`, `_momo`, `_ash`. **There is no
+move name anywhere in the ROM** - six name searches return 0 hits - so the game picks moves by group code and takes the
+name from the menu.
+
+**4. A measured fall.** Triple H throws Cena in the playable state: the throw lands at **logic frame 65**, the biggest
+picture change is **34,233 pixels in one update** (idle sway is 600-2,000), the body is flat on its back with every
+contact on the mat and a shadow under it, and it is **still down 134 logic frames (2.2 s)** later. **No hit-stop**: the
+picture changes on every screen update. Picture 30, logic 60.
+
+**5. The landing rule that stops the sinking.** Proving Ground's height word reads exactly **1.875** standing and
+exactly **1.875** on the frame the ollie lands (frame 34), then holds for 20 frames: the game puts the **origin on the
+surface** and lets the pose carry the feet, so it never pushes a body under the floor and never floats it. Our engine
+gets this right for the board (`sy = gy` before `land()`) and wrong for a body: the skater's bail uses a fixed
+`t.py = -MAT_Y - 0.9`, and the wrestling poses use fixed drops (`P_FALL` -0.90, `P_LYING` -0.92, `P_SIT` -0.90,
+`P_KNEEL` -0.46, `P_COVER` -0.70). One authored floor height is why a body reads as sunk on anything else.
+
+**6. The open world.** Autobots: the scene transforms at **30 Hz** while the game reads the pad at 60, main RAM holds
+**1,528** scene matrices with **310 moving** during a walk, the world data rewritten is **9,930-13,172 words over 40
+frames** (about 1.0-1.3 KB a frame), the render list region is byte-identical over 40 frames of walking (0 of 6,144
+words), and all world data is in one 57.9 MB Alchemy container at `0x235c00`.
+
+The sheet ends with the six things to do next, in order: four landing clips instead of one, lying poses placed by a
+measured contact height instead of a constant, the bail as a chain with a getup, the move list filled to the reference
+shape, a shadow at the contact height, and every one of those numbers editable in the editor.
+
+NOT VERIFIED: anything on the handheld; clip length in frames (both games), the move-to-clip map, the rig hierarchy,
+whether the board is its own node, the bail trigger, and any world position for a skater or a wrestler.
+
 ## 2026-12-12 - Freebuff - The ground turn is one rate (1.75) and the flat air spin is now the measured 9.0
 
 Owner: "the other data is critical to us being able to get this done because the game needs to function properly", after

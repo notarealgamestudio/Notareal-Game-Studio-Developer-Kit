@@ -12,6 +12,17 @@ extraction. No ROM, no decompressed game asset and no extracted table is committ
 | Transformers drive link (second) | **Transformers: Autobots** (DS, 2007), XenoPhobia release, file `1161 - Transformers - Autobots (U)(XenoPhobia).nds`, sent as a `.7z` | 64 MB | open 3D world: how the camera follows the player, how the world streams | downloaded and unpacked; not booted yet |
 | Wrestling drive link (third) | **WWE SmackDown vs. Raw 2010** (DS, 2009), title `SMACKDOWN 10`, code `CXUE` | 128 MB | how a wrestler moves through a move, timing and impact | downloaded; not booted yet |
 
+## The extracted data, in one place
+
+- `docs/research/DS_BODY_AND_LANDING_DATA.md` - **read this first.** Move sets, skeletons, falls, landings, gravity and
+the rules that stop a body sinking into the floor, for both the skater and the wrestler.
+- `docs/research/sk8land/MOVES_AND_RIG.md` - 107 tricks with their types, 208 animation clips, the ped rig, the measured
+  ollie and landing.
+- `docs/research/svr2010/MOVES_AND_RIG.md` - 2,074 move clips in pairs, the wrestler model and bone names, a measured
+  throw and a body still down 2.2 s later.
+- `docs/research/transformers/OPEN_WORLD_DATA.md` - how the open world moves: 1,528 scene matrices, 30 Hz scene, 1.0-1.3
+  KB of world data a frame.
+
 ## Why each one is the right pick
 
 - **Proving Ground** is the Vicarious Visions DS Tony Hawk engine. The owner's own upgrade plan names it as the target,

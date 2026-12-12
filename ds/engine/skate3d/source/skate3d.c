@@ -95,7 +95,14 @@ static Rail rl[16]; static int nrl;
 static const u32 *dl_park;
 static int lm_which;
 // game config (SKCF section); defaults give the plaza with the stock skater
-static struct { int park, seconds, goal; float cap, pop, grav; int sex, skin, hair, hairc, eyes, beard, top, pants, boots; float height, build; u16 deck; char title[32]; } CF = { 0, 120, 0, 0.17f, 0.171f, 0.011f, 0, 2, 0, 1, 1, 0, 1, 2, 4, 1.0f, 1.0f, 0, "SKATE SESSION" };
+/* cap, pop and grav come from Tony Hawk's Proving Ground on the DS, read out of its skater object in a real run (see
+ * docs/THPS_REFERENCE.md and docs/research/sk8land/README.md for the addresses and the frame-by-frame table).
+ *   cap  = 0.152 units a frame, the steady speed while the run key is held;
+ *   grav = 0.0058 units a frame per frame, the step the vertical speed lost on every frame of a jump;
+ *   pop  = 0.087, chosen so that a full-speed ollie leaves at 0.101 units a frame, the value measured in the air.
+ * Before this the same three were 0.17, 0.171 and 0.011, so an ollie climbed about 1.5 m against Proving Ground's 0.9 m
+ * and the ramps threw the board much higher again. */
+static struct { int park, seconds, goal; float cap, pop, grav; int sex, skin, hair, hairc, eyes, beard, top, pants, boots; float height, build; u16 deck; char title[32]; } CF = { 0, 120, 0, 0.152f, 0.087f, 0.0058f, 0, 2, 0, 1, 1, 0, 1, 2, 4, 1.0f, 1.0f, 0, "SKATE SESSION" };
 static void select_level(int i)
 {
     const unsigned char *p = CAMP[i];
@@ -1876,7 +1883,10 @@ static int skate_game(void)
                 // ----- on the ground / ramp surface
                 float gx, gz; float gy = surf(sx, sz, &gx, &gz);
                 sy = gy; { int wi = xw_at(sx, sz); if (wi >= 0 && XW[wi].esc) sz += XW[wi].esc * 0.045f; }      /* escalators carry you */
-                if (!manual) yaw -= dirx * 3.2f; yawvis += (yaw - yawvis) * 0.5f;
+                /* Turn rate: 1.76 degrees a frame. Measured on Proving Ground by holding the left d-pad while rolling at the
+                 * top speed and reading the heading of travel off the two 16.16 position words: a steady 1.756 degrees a
+                 * frame with the speed unchanged. It was 3.2 here, nearly twice as quick as the reference. */
+                if (!manual) yaw -= dirx * 1.76f; yawvis += (yaw - yawvis) * 0.5f;
                 int onramp = PK->qh > 0 && fabsf(sz) >= AZ - 4.2f && fabsf(sz) < AZ - 2.2f;     // the curved transition (the deck behind it is flat)
                 /* manual: tap UP then DOWN (nose manual: DOWN then UP); a second UP tap arms the boneless.
                  * The owner could not make one on a slow D-pad, so the window is 36 frames (0.6 s) and the second
@@ -1942,7 +1952,7 @@ static int skate_game(void)
                         if (fabsf(sx) > AX - 2.0f && sx * sinf(yaw / DEG) > 0 && spd > 0.06f) { yaw = cosf(yaw / DEG) >= 0 ? 0.0f : 180.0f; yawvis = yaw; add_trick("WALLIE", 120); } }
                     if (kd & K_FLIP && !manual && spd > 0.04f) {                         // flat ground flip: pop and flip together
                         if (bank_t && combo_n && land_win) bank();
-                        air = 1; air_t = 0; vy = 0.171f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
+                        air = 1; air_t = 0; vy = CF.pop + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset();   /* same measured pop as the ollie: this line still held the old 0.171 */
                         if (diry > 0 && dirx) { bt[2] = -360; bt[1] = 180 * dirx; add_trick("VARIAL HEELFLIP", 160); flip_comp[2]++; flip_kind = 8; }
                         else if (diry < 0 && dirx) { bt[0] = 360; bt[1] = 180 * dirx; add_trick("HARDFLIP", 220); flip_kind = 5; }
                         else if (diry > 0) { bt[2] = -360; add_trick("HEELFLIP", 100); flip_comp[2]++; flip_kind = 4; }
@@ -1961,10 +1971,17 @@ static int skate_game(void)
                             /* The lip gives height first. The old launch added only a little vy, so the run-up carried the board
                              * low across the park towards the middle: the owner saw a ramp "push him forward". A wedge now uses
                              * its own launch value (XWedge.lv), and every ramp lip rises at least 0.14 (about 0.9 m of air). */
+                            /* The numbers here are the measured ones: the pop is Proving Ground's ollie pop, and the launch
+                             * above it is the rate the surface itself was climbing at the lip (clamped to 0.07 further up),
+                             * which is what the board would keep if it simply left the surface. The old line added a made-up
+                             * 0.06 + 2.6x the rise + 0.55x the speed and capped it at 0.3, and 0.3 against this gravity threw
+                             * the board 7.7 m up, which is the ramp the owner called too strong. The largest launch is now
+                             * pop + 0.07 = 0.157, about 2.1 m, against a flat ollie of 0.9 m. */
                             int wi = xw_at(sx, sz);
-                            air = 1; air_t = 0; vy = 0.06f + lastrise * 2.6f + spd * 0.55f + ((kh & K_OLLIE) ? 0.03f : 0);
+                            air = 1; air_t = 0; vy = CF.pop + lastrise + spd * 0.09f + ((kh & K_OLLIE) ? CF.pop * 0.3f : 0);
                             if (wi >= 0 && XW[wi].lv) { float lv = XW[wi].lv / 100.0f * (0.75f + 3.0f * spd); if (lv > vy) vy = lv; }
-                            if (vy < 0.14f) vy = 0.14f; if (vy > 0.3f) vy = 0.3f;
+                            if (vy < CF.pop) vy = CF.pop;               /* a lip never pops softer than a flat ollie */
+                            if (vy > CF.pop + 0.07f) vy = CF.pop + 0.07f;   /* the rise clamp below is 0.07, so this is the roof */
                             spd *= 0.88f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
                             sfx_noise(2600, 60); add_trick("AIR", 25);
                         }

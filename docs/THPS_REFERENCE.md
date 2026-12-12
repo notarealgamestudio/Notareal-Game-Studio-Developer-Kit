@@ -188,9 +188,46 @@ Read in `ds/engine/skate3d/source/skate3d.c` after the build of 12 December (`78
    and add a downward tilt so the board stays in frame. Our current `camyaw` already holds in the air, which is
    right; the distance and the tilt are the missing parts.
 
-## 8. What this note does not know
+## 8. Measured on the DS itself (Proving Ground), 12 December 2026
+
+Everything above is console THPS or a manual. This section is different: these numbers were **read out of a real DSM
+Tony Hawk game that was actually played** in the headless emulator. The game is *Tony Hawk's Proving Ground* (DS,
+2007, code `YT9E`), the same Vicarious Visions engine as *American Sk8land*. The skater object was found through the pad
+library and its trick-input ring. See `docs/research/sk8land/README.md` for the whole trace.
+
+The skater object is at `0x0238618` and its state is plain 16.16 fixed point. A frame is about 1/60 s.
+
+| Field | Meaning | Measured |
+|---|---|---|
+| `obj+0x09c` | world x, 16.16 | moved only when turning, constant while riding straight |
+| `obj+0x0a0` | world z, 16.16 | steady 9953 (0.1519) a frame while riding |
+| `obj+0x0a4` | height above the ground, 16.16 | 0 on the ground, 61191 (0.934) at the top of an ollie |
+
+| Quantity | Value | How it was read |
+|---|---|---|
+| Top speed | **0.1519 units a frame** (9.1 units a second) | 24 frames of `obj+0x0a0` while holding the run key: 0.1519, 0.1519, ... |
+| Acceleration to top speed | 0.103 to 0.152 in 5 frames, about 0.0018 a frame per frame | the same table, first six frames |
+| Ollie impulse | **0.101 units a frame** (6.1 units a second) | first frame of the jump: `obj+0x0a4` rose by 6621/65536 |
+| Gravity | **0.00578 units a frame per frame** (20.8 units a second squared) | the rise lost exactly 379/65536 every frame, for 21 frames |
+| Ollie height | **0.934 units**, peak at 17.5 frames (0.29 s up) | `obj+0x0a4` reached 61191/65536 |
+| Turn rate | **1.756 degrees a frame** (105 degrees a second) | heading of travel while holding left at top speed: -0.88, -2.63, -4.38 ... a steady -1.756 |
+| Spin rate in the air | not measured | left alone |
+
+Note the ratio that matters for the ramps: the ollie impulse is about two thirds of the top speed, and the gravity is
+small, so an ollie hangs for about 0.6 s and rises about 0.9 m. Any launch much above 0.16 units a frame therefore
+looks like a rocket next to a real ollie.
+
+Our engine now uses these three: `CF.cap = 0.152`, `CF.pop = 0.087` (so a full-speed ollie leaves at the measured
+0.101 once the engine's own `spd * 0.09` is added), `CF.grav = 0.0058`, and the ground turn is 1.76 degrees a frame
+instead of 3.2. A ramp lip launches at `pop + the rise of the surface at the lip`, capped at `pop + 0.07`, which is
+0.157 and about 2.1 m of air against the ollie's 0.9 m.
+
+## 9. What this note does not know
 
 - No THPS numbers for the DS game (American Sk8land). It is a separate engine.
-- No published turn rate, spin rate, crouch-time-to-height curve, or pump gain for any version.
+- No published turn rate, spin rate, crouch-time-to-height curve, or pump gain for any version. The DS turn rate and
+  ollie above are measured from a running game, not published; the spin rate is still unknown.
+- No measured ramp air from the DS game: the lip figures above are the ollie numbers carried up the surface's own rise,
+  not a measured kicker.
 - The THPS1 decomp authors mark the unit scale (1 unit ≈ 1 cm) and the ollie impulse as guesses.
 - Nothing official from Neversoft: no design document, no GDC talk with the camera or ramp maths.

@@ -1,3 +1,41 @@
+## 2026-12-12 - Freebuff - He rides, the numbers are measured, and the skater speed, gravity, ollie and turn are in
+
+Owner: get him riding, then diff real riding to find his own position. No new addresses until he moves.
+Files: `ds/engine/skate3d/source/skate3d.c` (the numbers), `docs/THPS_REFERENCE.md` (section 8, the measured table),
+`docs/research/sk8land/README.md`, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, this log.
+
+**Riding.** The `OLLIE 1/3` counter still does not move for three real ollies, and SKATE LOUNGE's VIEW LOUNGE is a still
+room, so neither was the way in. **Holding UP on the flat makes him ride** - screenshots `t3`/`t4` place him under the
+bridge well away from the brick wall.
+
+**His position, found.** `obj+0x9c` and `obj+0xa0` are world x and z in 16.16 and `obj+0xa4` is his height. Last turn's
+note called the first two "probably the camera"; that was wrong. The test: UP makes `+0xa0` climb steadily, DOWN makes
+the climb slow, LEFT starts `+0x9c` moving. A camera or a clock cannot do all three.
+
+**Measured**, 60 frames a second, from the frame-by-frame table:
+
+| Quantity | Value |
+|---|---|
+| Top speed | 0.1519 units a frame (9.1 a second), constant to four places over 24 frames |
+| Speed build | 0.103 to 0.152 in five frames |
+| Ollie impulse | 0.101 units a frame |
+| Gravity | 0.00578 units a frame per frame (the rise lost 379/65536 on every frame for 21) |
+| Ollie height | 0.934 units, peak 17.5 frames after the pop |
+| Turn | 1.756 degrees a frame at top speed |
+
+**Engine change.** `CF.cap` 0.17 to 0.152, `CF.pop` 0.171 to 0.087 (0.101 at full speed once the engine's own
+`spd * 0.09` is added), `CF.grav` 0.011 to 0.0058, ground turn 3.2 to 1.76 degrees a frame, the flat flip no longer uses
+the old hard-coded 0.171, and a ramp lip now launches at `pop + the surface's own rise` capped at `pop + 0.07` instead
+of the made-up `0.06 + 2.6*rise + 0.55*spd` capped at 0.3. At the old gravity that 0.3 threw the board about 7.7 m;
+the new roof is about 2.1 m against an ollie of 0.9 m.
+
+**Checks.** `make -j8` in `ds/engine/skate3d` builds `nr_skate3d.nds` (566,652 bytes). The ROM boots in DeSmuME here and
+frame 300 shows the title card with the skater behind it. Frame 120 shows the studio logo, so the boot film still runs
+past the two-second rule; that predates this change and was not touched.
+
+NOT VERIFIED: that the new numbers feel right on the handheld. The ROM was built and booted, not played. The spin rate
+was not measured. The ramp figure is the ollie pop carried up the surface rise, not a measured kicker.
+
 ## 2026-12-12 - Freebuff - 0x02126884 is a reset, not an interpreter; the object holds a pose matrix
 
 Owner: break `0x02126884` during an ollie and a fall, log the routine offset each frame, find gravity, ollie impulse and

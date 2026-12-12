@@ -104,10 +104,26 @@ The values at `+0x084..+0x098` are **1.3.12 fixed point** (4096 = 1.0): idle the
 `(0, 59, 4096)`, which is a basis vector rotated a tiny bit. In the air they read `(0, -3020, 2766)` and
 `(0, 2766, 3021)`. Those are pose angles, not height.
 
-The two words at `obj+0x09c` and `obj+0x0a0` advance every frame even with no key held, by about `7800` (0.119 units) a
-frame, and read `-8674908` and `13948626` (`-132.4` and `212.8` in 16.16). The camera in this tutorial orbits the skater
-on its own - the screenshots `m0`/`m1` show the view swing while he stands still - so these are almost certainly the
-camera, not the skater. **Not proven.**
+**The two words at `obj+0x09c` and `obj+0x0a0` are the skater's own world position, x and z, in 16.16.** They read
+`-132.4` and `212.8`. This was called "probably the camera" for one turn and that was wrong. The test that settled it:
+hold the run key and `+0x0a0` climbs steadily; hold back and the climb slows; hold left and `+0x09c` starts moving. A
+camera or a clock cannot do all three. `obj+0x0a4` is his height above the ground in 16.16: `0` on the flat, `61191`
+(`0.934`) at the top of an ollie.
+
+### The measured numbers (one run, 60 frames a second)
+
+| Quantity | Value | Source in the trace |
+|---|---|---|
+| Top speed | `0.1519` units a frame (9.1 a second) | `+0x0a0` over 24 frames of the run key, constant to four places |
+| Speed build | `0.103` to `0.152` in five frames | the first six frames of the same table |
+| Ollie impulse | `0.101` units a frame | first jump frame, `+0x0a4` rose by `6621/65536` |
+| Gravity | `0.00578` units a frame per frame | the rise lost exactly `379/65536` on every frame for 21 frames |
+| Ollie height | `0.934` units, peak 17.5 frames after the pop | `+0x0a4` reached `61191/65536` |
+| Turn rate | `1.756` degrees a frame | heading of travel with left held at top speed: a steady `-1.756` |
+| Spin rate in the air | not measured | - |
+
+These set `CF.cap`, `CF.pop`, `CF.grav` and the ground turn in `ds/engine/skate3d/source/skate3d.c`, and the ramp lip
+launch. See `docs/THPS_REFERENCE.md` section 8.
 
 ## Negative result: the skater's motion is not a plain number in main RAM
 
@@ -128,19 +144,19 @@ real jump and there is nothing there.
 
 **Do not repeat either:** breaking `0x02126884` for the physics. It is a reset, not a per-frame routine (see above).
 
-## Still open: no number for gravity, ollie or turn
+## How he was made to ride
 
-The pose matrix gives the *shape* of the motion but not its cause. The turn seen while LEFT is held is about `1.45`
-degrees a frame, but the same `m0`/`m1` screenshots show the camera turning too, and nothing yet separates the skater's
-matrix from the camera's. So no turn rate is claimed.
+The tutorial's `OLLIE 1/3` counter never moved, and the pause menu's SKATE LOUNGE turned out to be a still room with no
+skater in it, so the riding state came from neither. **Holding UP on the d-pad while on the flat makes him ride.** The
+screenshots `t3` and `t4` show him a long way from where the earlier shots put him, under the bridge and past the brick
+wall. Hold UP and he accelerates to the top speed in about six frames and stays there.
 
-To get real numbers the next session needs one of these, in order of cost:
+## Still open
 
-1. a **riding state** (pass the ollie tutorial, or the pause menu's free skate), so the world position moves a long way
-   and a diff of the whole 4 MB finds the skater's own transform with no doubt;
-2. a breakpoint on the writer of the pose matrix (`0x0210ef54`) while the skater turns, and a check of whether its input
-   angle comes from the same object that holds the pad;
-3. a read breakpoint on the 3D engine's projection-matrix command in the geometry FIFO.
+- The spin rate in the air, and whether the air turn uses the same rate as the ground.
+- A measured ramp launch: the lip figures in the engine are the ollie pop plus the surface's own rise, not a measured
+  kicker.
+- Nothing has been measured about brushing a wall, the pump on a transition, or the ollie stat's effect.
 
 ## The hunt as it stands (second pass, same day)
 

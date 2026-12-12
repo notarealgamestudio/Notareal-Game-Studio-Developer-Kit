@@ -1759,12 +1759,13 @@ static void brawl_hud(void)
         return;
     }
     if (br_state == BRB_SELECT) {
-        printf("\x1b[2J"); br_dirty = 0;                                    /* the coin panel and the last card go with the clear */
+        if (br_dirty) { printf("\x1b[2J"); br_dirty = 0; }                  /* a new card clears what the coin panel wrote */
         int st = br_card();
         char l2[40]; sprintf(l2, "POWER %d  SPEED %d  GRIT %d", BR_ST[st][0], BR_ST[st][1], BR_ST[st][2]);
-        printf("\x1b[0;1H%-30s\x1b[1;1H%-30s", "", "");                      /* the wrapper's SCORE line does not belong here */
-        printf("\x1b[2;5HCHOOSE YOUR FIGHTER");
-        printf("\x1b[16;1H%-30s\x1b[17;1H%-30s", "", BR_FN[st]);
+        printf("\x1b[0;1H%-30s\x1b[1;1H%-30s\x1b[3;1H%-30s", "", "", "");      /* the wrapper's SCORE line and stale rows */
+        printf("\x1b[2;1H%-30s", "    CHOOSE YOUR FIGHTER");
+        printf("\x1b[16;1H%-30s\x1b[18;1H%-30s", "", "");
+        printf("\x1b[17;1H%-30s", BR_FN[st]);
         printf("\x1b[19;1H%-30s", l2);
         printf("\x1b[22;1H%-30s", "<> PICK  A: FIGHT  B: BACK");
         return;

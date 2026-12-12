@@ -59,14 +59,22 @@ static void service(void)
 static void input(void)
 {
     Mailbox *mb = MAILBOX;
-    u16 keys = REG_KEYXY | KEYXY_TOUCH;              // KEYXY_TOUCH set = not touching
+    /* REG_KEYXY uses the ARM7 bit layout (X bit 0, Y bit 1, touch bit 7, all active low); every ARM9 side
+     * and libnds read active-high KEY_* bits (X bit 10, Y bit 11, TOUCH bit 12). Passing the raw register meant
+     * X and Y never arrived at all, so the Y flip and the X grind did nothing in Tony Soprano Pro Skater. This is
+     * the same translation the other ARM7 (ds/engine/arm7) already does. */
+    u16 xy = REG_KEYXY, keys = 0;
+    if (!(xy & KEYXY_X)) keys |= KEY_X;
+    if (!(xy & KEYXY_Y)) keys |= KEY_Y;
     if (touchPenDown()) {
         touchPosition t;
         touchReadXY(&t);
         if (t.rawx && t.rawy) {
             mb->rawx = t.rawx; mb->rawy = t.rawy; mb->px = t.px; mb->py = t.py;
-            keys &= ~KEYXY_TOUCH;
+            keys |= KEY_TOUCH;
         }
+    } else {
+        mb->rawx = mb->rawy = 0; mb->px = mb->py = 0;   /* pen lifted: no stale spot for a reader to take as a live touch */
     }
     mb->keyxy = keys;
     mb->frame7++;

@@ -1,3 +1,43 @@
+## 2026-12-12 - Freebuff - X and Y arrive, the vert air tricks work, and the ramp lip grinds in both skaters
+
+Owner: "anytime you try to grind the ledge of the vert ramps ... on Tony Soprano when I hit A it will say that it
+ did method as a trick and all it does is make it look like my skater is taking a shit midair ... the X and Y
+buttons don't do anything at all ... there's almost no tricks available", then "on Tony Soprano and Jabroni Hawk
+I still can't do tricks in the air on the vert ramp".
+
+Root cause of X and Y: `ds/arm7/source/main.c` put `REG_KEYXY | KEYXY_TOUCH` into `mb->keyxy`. That is the ARM7
+bit order (X bit 0, Y bit 1, active low); every ARM9 side reads libnds bits (KEY_X bit 10, KEY_Y bit 11). So X and
+Y never arrived in any ROM built on that ARM7, and Tony Soprano is one. ICW uses `ds/engine/arm7`, which already
+translated the word - that is why Jabroni Hawk had X and Y. `ds/arm7` translates it the same way now and clears the
+stored pen spot on lift. `ds/engine/skate3d/source/ui.c` has `keys_held()` reading X/Y from the mailbox, and
+`skate3d.c` / `caw.c` use it instead of libnds `keysHeld()`.
+
+Tony Soprano air input: a held Y counts for the first flip (the old 4-frame gate ate a press at the lip); a held A
+grabs (the old code needed a fresh press) and A alone is INDY (the vert swap to METHOD is gone); X held in the air
+calls `try_grind(held)` and `cope_catch`, which only take a line while the board comes down, and a rail under the
+landing frame takes it before `land()`. The vert-air descent sits 0.05 m from the coping, so a held X takes it.
+
+Jabroni Hawk: the held-X reach is 0.6 -> 1.0 m in `cope_catch` and 0.25 -> 1.0 in `try_grind`, and the vert air
+pulls in to `cop_z - 0.35` instead of `-0.8`, so the lip the board comes down on is inside the catch. THE WAREHOUSE
+(`RAILS_BIG`) had no kind-2 rails at all, so its coping could not be ground: two coping lines added, `NRB` 12 -> 14.
+A held Y counts for the first flip; the flat pop spends it, so a held Y does not flip twice.
+
+METHOD: the row used `ph` 0.52 with hips 100/95 and torso -26, a folded squat the owner read as sitting down. It is
+an INDY body now (hand 0, lift 0.28, pitch 18, byaw -12, torso 30, hips 70/80).
+
+Measured in headless DeSmuME on debug builds, one vert air each:
+- Tony (`-DSK_QUICK -DSK_DBG`, south wall, hands off): Y+LEFT -> KICKFLIP (`flip_n` 1), A+RIGHT -> METHOD (grab 6),
+  X on the descent -> grind 5, `gtype` 0 (50-50) at z -13.95, sy 2.5. Combo "KICKFLIP + METHOD + 50-50".
+- ICW (`-DSKATE_TEST`): Y+LEFT -> KICKFLIP, A+RIGHT -> METHOD, X -> grind 5, `gtype` 0 at sy 2.93. Combo
+  "KICKFLIP + METHOD + 50-50".
+
+Built and shipped: Tony 572,804 B md5 `c706cfb5`; ICW 1,949,060 B md5 `65e18347`. Both booted: frame 120 the
+NOTAREAL logo, frame 300 the Tony title card / an ICW match in the ring.
+
+NOT VERIFIED: the handheld; the METHOD pose at full size (the shots are a 20 px skater, and the deck blocks the
+legs in the vert shot); the WAREHOUSE coping grind in play (that level sits behind Joe's story unlock and the
+`SKATE_TEST` build starts on Joe's floor).
+
 ## 2026-12-12 - Freebuff - The full ICW game rebuilt, so the knocked-down wrestler fix reaches the handheld
 
 The engine build in `ds/engine/wrestling` is not the game: the shipped **ICW Indie Promotion** is built from

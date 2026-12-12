@@ -21,7 +21,31 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Newest (12 December, latest): both DS games that show a fallen body were
+Newest (12 December, latest): the air tricks and the ramp ledge grind work in
+both DS skaters. No other file changed.
+
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 572,804 c706cfb5
+  X and Y did nothing at all: the shared ARM7 wrote its raw key register (ARM7
+  bit order) into the mailbox, and every ARM9 side read the libnds bit order,
+  so X and Y never arrived. The ARM7 translates the word now. In a vert air a
+  held Y flips, a held A grabs (A alone is INDY, not METHOD), and a held X takes
+  the coping on the way down. Y pressed at the lip is no longer lost to a
+  timing gate. METHOD no longer folds the skater into a squat: it is an INDY
+  tweak, and the move list names it on RIGHT + A. Measured in headless DeSmuME
+  on a debug build of this tree, hands off up the south wall: KICKFLIP, then
+  METHOD, then 50-50 on the coping in one air.
+
+  roms/NDS/ICW Indie Promotion.nds 1,949,060 65e18347
+  Jabroni Hawk: a vert air comes down 0.35 m inside the lip instead of 0.8 m,
+  and a held X reaches 1 m for the coping, so the lip can be ground. THE
+  WAREHOUSE had no coping lines at all; it has two now. A held Y flips, and
+  METHOD got the same pose fix. Measured in headless DeSmuME on a -DSKATE_TEST
+  build: KICKFLIP, METHOD, then 50-50 on the coping at sy 2.93.
+
+  Not played on the handheld. The two ROMs boot: frame 120 the NOTAREAL logo,
+  frame 300 the Tony Soprano title card / an ICW match in the ring.
+
+Before that (12 December): both DS games that show a fallen body were
 rebuilt. No other file changed.
 
   roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 571,772 deb7b75f
@@ -306,10 +330,10 @@ roms/NDS
   Cosmos Keeper.nds                          344,444  2d2b078b
   Friendship Bracelets.nds                   248,700  42e43279
   Hollow Chorus.nds                          330,108  1731d1f4
-  ICW Indie Promotion.nds                  1,944,964  2403ce70
+  ICW Indie Promotion.nds                  1,949,060  65e18347
   Moonlight Holler.nds                       378,236  421a1f21
   Somari Maker.nds                           522,620  70a93626
-  Tony Soprano Pro Skater - Glorified Crew.nds 566,652 46f0d4dc
+  Tony Soprano Pro Skater - Glorified Crew.nds 572,804 c706cfb5
 
 roms/N64
   BMac Goes to War.z64                     2,101,248  6c9a39c8

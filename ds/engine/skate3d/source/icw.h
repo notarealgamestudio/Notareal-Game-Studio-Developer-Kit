@@ -121,6 +121,7 @@ extern u16 ui_back[256 * 192];
 void ui_flip(u16 *dst);
 void input_scan(void);
 u32 keys_down(void);
+u32 keys_held(void);
 void touch_get(touchPosition *t);
 int text_width(const u8 *font, const char *s);
 void draw_text(u16 *fb, const u8 *font, int x, int y, const char *s, u16 col);

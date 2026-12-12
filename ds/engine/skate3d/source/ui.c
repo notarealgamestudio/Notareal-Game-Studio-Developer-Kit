@@ -122,13 +122,21 @@ int keyboard(u16 *fb, char *name, int maxlen, void (*top)(void))
 // ---------------------------------------------------------------- input layer
 // On real hardware the touch position is not valid on the first frame the pen lands, so a "tap" is reported
 // on the first frame of a touch that has a valid position; if the pen lifts before that, on release.
+#include "../../../shared/mailbox.h"
 static touchPosition tap_pos;
 static int tap_now, tap_fired, tap_was, tap_seen;
+static u32 pad_xy_now, pad_xy_prev, pad_xy_down;
 
 void input_scan(void)
 {
     snd_input();
     scanKeys();
+    {   /* X and Y sit in the ARM7's own keypad register, so libnds's ARM9 key state does not carry them.
+         * Read them straight from the mailbox every frame, the same way the ICW skater does. */
+        Mailbox *mb = MAILBOX;
+        pad_xy_now = mb->magic == MB_MAGIC_ARM7 ? (mb->keyxy & (KEY_X | KEY_Y)) : 0;
+    }
+    pad_xy_down = pad_xy_now & ~pad_xy_prev; pad_xy_prev = pad_xy_now;
     sfx_tick();
     if (keysDown() & (KEY_A | KEY_START)) sfx(SFX_OK);
     tap_now = 0;
@@ -147,7 +155,12 @@ void input_scan(void)
     }
 }
 
-u32 keys_down(void) { return (keysDown() & ~KEY_TOUCH) | (tap_now ? KEY_TOUCH : 0); }
+/* libnds's key word cannot be trusted for X and Y in this build (the kit's ARM7 sends them over the mailbox),
+ * and a held X read as true on every frame was what made the coping grab every vert air. Only the ten
+ * buttons the ARM9 scans itself are taken from libnds; X and Y come from the mailbox. */
+#define KEYS_ARM9 0x03FFu      /* A B SELECT START RIGHT LEFT UP DOWN R L */
+u32 keys_held(void) { return (keysHeld() & KEYS_ARM9) | pad_xy_now; }
+u32 keys_down(void) { return (((keysDown() & KEYS_ARM9) | pad_xy_down) & ~KEY_TOUCH) | (tap_now ? KEY_TOUCH : 0); }
 void touch_get(touchPosition *t) { *t = tap_pos; }
 
 // Off-screen buffer for bottom-screen redraws (draw here, then ui_flip to the screen in one copy: no flicker).

@@ -31,7 +31,7 @@ static const Rail RAILS[NRAIL] = { { -12, -6, -2, -6, 0.7f, 0 }, { 4, 6, 14, 6, 
  * ropes are grind lines. */
 #define BIG_X 26.0f
 #define BIG_Z 20.0f
-#define NRB 12
+#define NRB 14
 static const Rail RAILS_BIG[NRB] = {
     { -5.5f, -4.5f, 5.5f, -4.5f, 0.62f, 1 }, { -5.5f, 4.5f, 5.5f, 4.5f, 0.62f, 1 },        // ring apron, four sides
     { -5.5f, -4.5f, -5.5f, 4.5f, 0.62f, 1 }, { 5.5f, -4.5f, 5.5f, 4.5f, 0.62f, 1 },
@@ -39,6 +39,9 @@ static const Rail RAILS_BIG[NRB] = {
     { -4.4f, -3.4f, -4.4f, 3.4f, 1.05f, 0 }, { 4.4f, -3.4f, 4.4f, 3.4f, 1.05f, 0 },
     { -24, -12, -14, -12, 0.8f, 0 }, { 14, -12, 24, -12, 0.8f, 0 },                        // warehouse rails
     { -24, 8, -18, 8, 0.8f, 0 }, { 18, 8, 24, 8, 0.8f, 0 },
+    /* the two quarter pipes had no grind line on their lips at all, so the coping could not be ground in this
+     * level: the board came down the wall and the run went on. Every vert wall has a coping line now. */
+    { -BIG_X, -BIG_Z, BIG_X, -BIG_Z, 2.25f, 2 }, { -BIG_X, BIG_Z, BIG_X, BIG_Z, 2.25f, 2 },
 };
 static int big;                                  // 0 Joe's floor park, 1 the warehouse
 static float lim_x = PARK_X, cop_z = 14.0f;      // play area half width and coping distance of the level in play
@@ -466,7 +469,7 @@ static const Grab GRABS[13] = {
     { "TAILGRAB", 90, 0, 0.30f, -28, 0, 112, 6, 34, 90, 60 },
     { "MELON", 100, 1, 0.24f, 0, 12, 92, 30, 30, 85, 65 },
     { "STALEFISH", 110, 0, 0.26f, 8, -14, 104, 28, 42, 72, 88 },
-    { "METHOD", 150, 1, 0.34f, 18, 0, 70, 70, -26, 100, 95 },     // back arched, board kicked out behind
+    { "METHOD", 150, 0, 0.28f, 18, -12, 100, 10, 30, 70, 80 },   // an indy tweak: same upright grab, board kicked out behind. The old row folded him into a squat mid-air
     { "MUTE", 130, 1, 0.26f, 10, 0, 96, 20, 32, 78, 84 },          // L: front hand on the toe edge
     { "BENIHANA", 160, 0, 0.30f, 14, -8, 88, 26, 34, 70, 92 },     // L + up
     { "CROSSBONE", 170, 1, 0.30f, 20, 10, 90, 24, 36, 96, 60 },    // L + down
@@ -547,6 +550,8 @@ static void skate_draw(void)
     }
     if (grab > 0) {
         const Grab *g = &GRABS[grab - 1];
+        /* METHOD (6) is a tweak, not a tuck: the pelvis stays high and the legs sweep back. The old shared 0.52
+         * pelvis with 100 degree hips folded him into a squat, which the owner read as the skater sitting down. */
         ph = 0.52f * h; hipB = g->hipB; hipF = g->hipF; spr = 16; torso = g->torso; head = -14;
         sh0 = 30; sh1 = 30; ro0 = 40; ro1 = 40; el0 = 30; el1 = 30;
         if (g->hand) { sh1 = g->sh; ro1 = g->roll; el1 = 5; sh0 = 10; ro0 = 80; } else { sh0 = g->sh; ro0 = g->roll; el0 = 5; sh1 = 10; ro1 = 80; }
@@ -671,7 +676,7 @@ static int try_grind(u32 kh, int dirx, int held)          // snap to the nearest
         /* A vert air is pinned 0.1 m from the coping line, so a held X used to take the lip from two metres up on every
          * descent: the air became a grind. A held X may only take the coping when the board is nearly on it. */
         if (held && r->kind == 2 && sy > r->h + 0.45f) continue;
-        if (d2 < (held ? 0.25f : 4.6f) && sy > r->h - 0.8f && sy < r->h + 2.2f) {   /* a forgiving snap, not a pixel-perfect line-up */
+        if (d2 < (held ? 1.0f : 4.6f) && sy > r->h - 0.8f && sy < r->h + 2.2f) {   /* a forgiving snap, not a pixel-perfect line-up. A held X reaches 1 m, so the lip a vert air comes down 0.35 m inside can be taken. */
             grind = i; gpos = t * len; gbal = 0; gvel = 0; grab = 0; air = 0; vert = 0; manual = 0;
             if (spd < 0.12f) spd = 0.12f;                       /* on a rail he always travels: locking on from a standstill
                                                                  * used to leave him stuck on the spot until the rail ended */
@@ -718,9 +723,9 @@ static int cope_catch(u32 kh)
         float t = ((sx - r->x0) * rx + (sz - r->z0) * rz) / (len * len);
         if (t < 0 || t > 1) continue;
         float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz, d2 = px * px + pz * pz;
-        if (wantx) { if (vy > -0.03f || d2 > 0.6f) continue; }    /* held X catches the coping on the way down, never at or above the top of the air */
+        if (wantx) { if (vy > -0.03f || d2 > 1.0f) continue; }    /* held X catches the coping on the way down, never at or above the top of the air. 1.0 m: a vert air is pinned 0.35 m inside the lip, so 0.6 m never reached it and the lip could not be ground. */
         else if (!(vy <= 0.01f && d2 < 0.05f && !vert)) continue;   /* board on the pipe and coming down */
-        if (sy < r->h - (wantx ? 0.9f : 0.35f) || sy > r->h + (wantx ? 0.45f : 0.9f)) continue;   /* a held X only takes the lip from just above it */
+        if (sy < r->h - (wantx ? 1.0f : 0.35f) || sy > r->h + (wantx ? 0.75f : 0.9f)) continue;   /* a held X takes the lip from just above it */
         grind = i; gpos = t * len; gbal = 0; gvel = 0; grab = 0; air = 0; vert = 0; manual = 0; vy = 0;
         gdir = (sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) >= 0 ? 1 : -1;
         yaw = atan2f(rx * gdir, rz * gdir) * DEG; yawvis = yaw;
@@ -1036,6 +1041,7 @@ static void skate_run(const Look *who)
                         else if (diry < 0) { bt[0] = 360; add_trick("IMPOSSIBLE", 200); }
                         else if (dirx) { bt[1] = 360 * dirx; add_trick("POP SHOVE-IT", 120); }
                         else { bt[2] = 360; add_trick("KICKFLIP", 100); }
+                        flip_n = 1;   /* the pop was the air's first flip: a held Y must not flip again */
                     }
                     if ((kd & KEY_X) && try_grind(kh, dirx, 0)) {}
                     if (!big && fabsf(sx) < 2.0f && fabsf(sz) < 1.4f && spd > 0.08f && gz * (sz < 0 ? -1.0f : 1.0f) < 0 && fabsf(sz) < 0.5f) {  // kicker lip: launch
@@ -1057,10 +1063,10 @@ static void skate_run(const Look *who)
                 if (vert && vy < 0) vz_air -= (sz < 0 ? -1.0f : 1.0f) * 0.0010f;   /* falling: the curve of the wall draws the board back in, so it lands on the transition */
                 if (vert) { float dy = yaw - yawvis; while (dy > 180) dy -= 360; while (dy < -180) dy += 360; yawvis += dy * 0.2f; }
                 else yawvis = yaw;
-                if (kd & KEY_Y) {
+                if ((kd & KEY_Y) || ((kh & KEY_Y) && flip_n == 0 && air_t > 1)) {   /* a held Y counts for the first flip: hold Y and ollie, as in THPS. Further flips need a fresh press. */
                     if ((kh & KEY_A) && special >= 100) { add_trick("JABRONI DRIVER", 1000); special = 0; special_on = 40; bt[2] += 720; bt[1] += 360; }
                     else if (special >= 100 && seq_t && seq_b == 1 && seq_a == 2) { special = 0; special_on = 40; bt[2] += 720; grab = 1; grab_t = 0; add_trick("DOUBLE KICKFLIP INDY", 1200); }   /* UP, DOWN + Y */
-                    else if (air_t > flip_t + 3) {                         /* the pad direction picks the flip; Y again inside the window doubles it */
+                    else if (flip_n == 0 || air_t > flip_t + 3) {            /* the pad direction picks the flip; Y again inside the window doubles it */
                         int dn = dirn(dirx, diry);
                         const char *nm = dn == 3 ? "KICKFLIP" : dn == 4 ? "HEELFLIP" : dn == 1 ? "IMPOSSIBLE" : dn == 2 ? "POP SHOVE-IT" : dn == 5 ? "HARDFLIP" : dn == 6 ? "INWARD HEELFLIP" : dn == 7 ? "VARIAL KICKFLIP" : dn == 8 ? "VARIAL HEELFLIP" : "KICKFLIP";
                         int pts = dn == 4 ? 100 : dn == 1 ? 200 : dn == 2 ? 120 : dn == 5 ? 220 : dn == 6 ? 240 : dn == 7 ? 230 : dn == 8 ? 160 : 100;
@@ -1102,7 +1108,7 @@ static void skate_run(const Look *who)
                 float nx = sx + fx * spd, nz = sz + fz * spd;
                 if (air && vert) {
                     nx = sx + fx * spd * 0.22f; nz = sz + vz_air;
-                    if (vy < 0 && fabsf(nz) < cop_z - 0.8f) { nz = sz < 0 ? -(cop_z - 0.8f) : cop_z - 0.8f; vz_air = 0; }   /* the ramp catches the board: a vert air comes down the wall, never onto the flat */
+                    if (vy < 0 && fabsf(nz) < cop_z - 0.35f) { nz = sz < 0 ? -(cop_z - 0.35f) : cop_z - 0.35f; vz_air = 0; }   /* the ramp catches the board 0.35 m inside the lip, close enough for a held X to take the coping; never onto the flat */
                 }
                 over_dump = !big && air && sy > 1.0f && nx > 6.8f && nx < 9.2f && nz > -5.8f && nz < -4.2f;
 #define IN_DUMP(x, z, m) ((x) > 6.75f - (m) && (x) < 9.25f + (m) && (z) > -5.85f - (m) && (z) < -4.15f + (m))

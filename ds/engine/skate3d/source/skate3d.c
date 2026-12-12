@@ -411,7 +411,7 @@ static void bank(void)
     char b[48]; sprintf(b, "%d x %d = %d", combo_pts, combo_n, total); say(b);
     combo_pts = combo_n = 0; combo_str[0] = 0; rep_c = 0; bank_t = 0; land_win = 0; ln_air = 0;
 }
-static void board_reset(void) { for (int i = 0; i < 3; i++) bt[i] = bc[i] = 0; flip_comp[0] = flip_comp[1] = flip_comp[2] = 0; board_lift = 0; board_pitch_extra = 0; }
+static void board_reset(void) { for (int i = 0; i < 3; i++) bt[i] = bc[i] = 0; flip_comp[0] = flip_comp[1] = flip_comp[2] = 0; board_lift = 0; board_pitch_extra = 0; flip_n = 0; flip_t = 0; flip_kind = 0; }
 static void bail(void)
 {
     wr_t = 0; if (!FEEL.shake_decay) feel_init(&FEEL); feel_hit(&FEEL, 0, 0.5f);
@@ -1135,14 +1135,14 @@ static const MovePage MOVE_PAGES[] = {
     }, 11 },
     { "GRAB TRICKS (DIR + A)", "A GRAB SCORES WHILE YOU HOLD IT", {
         { "LEFT + A", "MELON" },
-        { "RIGHT + A", "INDY. IN VERT: METHOD" },
+        { "RIGHT + A", "METHOD" },
         { "UP + A", "NOSEGRAB" },
         { "DOWN + A", "TAILGRAB" },
         { "UP + LEFT + A", "CROSSBONE" },
         { "UP + RIGHT + A", "MUTE" },
         { "DOWN + LEFT + A", "BENIHANA" },
         { "DOWN + RIGHT + A", "JAPAN AIR" },
-        { "A ALONE", "INDY" },
+        { "A ALONE OR HELD", "INDY" },
     }, 9 },
     { "GRIND TRICKS (DIR + X)", "SIDE IS LEFT OR RIGHT", {
         { "X, PARALLEL", "50-50" },
@@ -1247,7 +1247,7 @@ static const Grab GRABS[13] = {
     { "TAILGRAB", 90, 0, 0.30f, -28, 0, 112, 6, 34, 90, 60 },
     { "MELON", 100, 1, 0.24f, 0, 12, 92, 30, 30, 85, 65 },
     { "STALEFISH", 110, 0, 0.26f, 8, -14, 104, 28, 42, 72, 88 },
-    { "METHOD", 150, 1, 0.34f, 18, 0, 70, 70, -26, 100, 95 },     // back arched, board kicked out behind
+    { "METHOD", 150, 0, 0.28f, 18, -12, 100, 10, 30, 70, 80 },   // an indy tweak: same upright grab, board kicked out behind. The old row folded him into a squat mid-air
     { "MUTE", 130, 1, 0.26f, 10, 0, 96, 20, 32, 78, 84 },          // L held: front hand on the toe edge
     { "BENIHANA", 160, 0, 0.30f, 14, -8, 88, 26, 34, 70, 92 },     // L + UP: board out behind, front foot on the nose
     { "CROSSBONE", 170, 1, 0.30f, 20, 10, 90, 24, 36, 96, 60 },    // L + DOWN: legs crossed behind
@@ -1522,6 +1522,8 @@ static void skate_draw(void)
     }
     if (grab > 0) {
         const Grab *g = &GRABS[grab - 1];
+        /* METHOD (6) is a tweak, not a tuck: the pelvis stays high and the legs sweep back. The old shared 0.52
+         * pelvis with 100 degree hips folded him into a squat, which the owner read as the skater sitting down. */
         ph = 0.52f * h; hipB = g->hipB; hipF = g->hipF; spr = 16; torso = g->torso; head = -14;
         sh0 = 30; sh1 = 30; ro0 = 40; ro1 = 40; el0 = 30; el1 = 30;
         if (g->hand) { sh1 = g->sh; ro1 = g->roll; el1 = 5; sh0 = 10; ro0 = 80; } else { sh0 = g->sh; ro0 = g->roll; el0 = 5; sh1 = 10; ro1 = 80; }
@@ -1656,8 +1658,12 @@ static const int GRIND_P[18] = { 100, 140, 140, 180, 200, 260, 280, 300, 240, 26
 static const int RAIL_CYCLE[12] = { 0, 1, 2, 3, 4, 5, 6, 9, 8, 7, 15, 14 };   /* what X, X on a rail steps through */
 static const int LIP_CYCLE[6] = { 10, 11, 12, 13, 16, 17 };
 
-static int try_grind(u32 kh, int dirx)                    // snap to the nearest rail / ledge / coping line
+/* held = 1 means X is held, not pressed this frame. A held X is how a THPS player takes a ledge on the way
+ * down out of an air, so it reaches a little further and it only works while the board is coming down: a held
+ * X used to take the coping the moment the air started, which turned every vert air into a grind. */
+static int try_grind(u32 kh, int dirx, int held)          // snap to the nearest rail / ledge / coping line
 {
+    if (held && air && vy > -0.02f) return 0;             /* held X: on the way down, not at the top of the air */
     int lip = vert;                                       /* captured first: snapping to a rail clears the vert flag */
     for (int i = 0; i < NRAIL; i++) {
         const Rail *r = &RAILS[i];
@@ -1665,7 +1671,7 @@ static int try_grind(u32 kh, int dirx)                    // snap to the nearest
         float t = ((sx - r->x0) * rx + (sz - r->z0) * rz) / (len * len);
         if (t < 0 || t > 1) continue;
         float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz;
-        if (px * px + pz * pz < 3.4f && sy > r->h - 1.2f && sy < r->h + 1.9f) {   /* a wide, forgiving snap: you do not have to line the rail up to the centimetre */
+        if (px * px + pz * pz < (held ? 0.9f : 3.4f) && sy > r->h - 1.2f && sy < r->h + 1.9f) {   /* a wide, forgiving snap: you do not have to line the rail up to the centimetre */
             grind = i; gpos = t * len; gbal = 0; gvel = 0; lbal = 0; lvel = 0; grab = 0; air = 0; vert = 0; manual = 0;
             gdir = (sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) >= 0 ? 1 : -1;
             yaw = atan2f(rx * gdir, rz * gdir) * DEG; yawvis = yaw;
@@ -1696,9 +1702,9 @@ static int try_grind(u32 kh, int dirx)                    // snap to the nearest
 
 /* Ollie onto the coping and grind it. X catches the pipe from a little way off; with no X only the board touching
  * it, coming down, locks on. A vert air is left alone, so the ramp still throws you out and back. */
-static int cope_catch(u32 kh, u32 kx)               /* kx is the key set that counts as the wide catch: a held X must not re-stick the board */
+static int cope_catch(u32 kh)
 {
-    int wantx = (kx & KEY_X) != 0;
+    int wantx = (kh & KEY_X) != 0;
     for (int i = 0; i < NRAIL; i++) {
         const Rail *r = &RAILS[i];
         if (r->kind != 2) continue;
@@ -1706,9 +1712,9 @@ static int cope_catch(u32 kh, u32 kx)               /* kx is the key set that co
         float t = ((sx - r->x0) * rx + (sz - r->z0) * rz) / (len * len);
         if (t < 0 || t > 1) continue;
         float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz, d2 = px * px + pz * pz;
-        if (wantx) { if (d2 > 0.6f) continue; }
+        if (wantx) { if (vy > -0.02f || d2 > 1.0f) continue; }   /* held X: the coping on the way down, and only near it */
         else if (!(vy <= 0.01f && d2 < 0.05f && !vert)) continue;   /* board on the pipe and coming down */
-        if (sy < r->h - (wantx ? 0.9f : 0.35f) || sy > r->h + 0.9f) continue;
+        if (sy < r->h - (wantx ? 1.0f : 0.35f) || sy > r->h + (wantx ? 0.75f : 0.9f)) continue;
         grind = i; gpos = t * len; gbal = 0; gvel = 0; lbal = 0; lvel = 0; grab = 0; air = 0; vert = 0; manual = 0; vy = 0;
         gdir = (sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) >= 0 ? 1 : -1;
         yaw = atan2f(rx * gdir, rz * gdir) * DEG; yawvis = yaw;
@@ -1736,7 +1742,7 @@ static void land(void)
      * from what happened, not from one pose for every landing: a big drop absorbs deeper and stays down longer, a
      * landing out of a manual keeps the nose up, a landing with B held stays crouched. 40 air frames is about the
      * height where the reference switches to its high landing. */
-    land_kind = ah > 40 ? LAND_HIGH : was_manual ? LAND_MANUAL : (keysHeld() & K_OLLIE) ? LAND_CROUCH : LAND_PLAIN;
+    land_kind = ah > 40 ? LAND_HIGH : was_manual ? LAND_MANUAL : (keys_held() & K_OLLIE) ? LAND_CROUCH : LAND_PLAIN;
     land_dur = land_kind == LAND_HIGH ? 22 : land_kind == LAND_CROUCH ? 18 : land_kind == LAND_MANUAL ? 12 : 10;
     land_t = land_dur; was_manual = 0;
     /* landing grade (THPS): a board that comes round square and a straight landing earn the bonus */
@@ -1833,7 +1839,7 @@ static int skate_game(void)
     while (timer > 0 || ((air || grind >= 0 || manual || bail_t || (combo_n && bank_t)) && overtime < 600)) {
         frame++; if (timer > 0) { if (--timer == 0 && (air || grind >= 0 || manual || combo_n)) say("TIME UP - FINISH IT"); } else overtime++;
         input_scan();
-        u32 kd = keys_down(), kh = keysHeld(), ku = keysUp();
+        u32 kd = keys_down(), kh = keys_held(), ku = keysUp();
         if (kd & KEY_START) {                                    /* THPS pause: START resumes, SELECT ends the run */
             int endrun = 0; sfx_stop_loop();
             fill_rect(fb, 40, 60, 216, 132, RGB15(2, 2, 6)); fill_rect(fb, 40, 60, 216, 62, RGB15(31, 27, 4));
@@ -1993,9 +1999,9 @@ static int skate_game(void)
                         else if (diry < 0) { bt[0] = 360; add_trick("IMPOSSIBLE", 200); flip_kind = 1; }
                         else if (dirx) { bt[1] = 360 * dirx; add_trick("POP SHOVE-IT", 120); flip_kind = 2; }
                         else { bt[2] = 360; add_trick("KICKFLIP", 100); flip_kind = 3; }
-                        flip_t = 0;   /* the legs play this trick from the first air frame */
+                        flip_t = 0; flip_n = 1;   /* the legs play this trick from the first air frame, and the air's first flip is spent */
                     }
-                    if ((kd & KEY_X) && try_grind(kh, dirx)) {}
+                    if ((kd & KEY_X) && try_grind(kh, dirx, 0)) {}
                     {   /* ramp launch: rolling up a ramp the ground rises every frame; when the surface stops rising (the lip, or the apex
                          * of a spine) that rise rate carries into the air with a little pop on top, so a kicker throws the skater up and
                          * forward in proportion to speed and slope, whichever way it is hit */
@@ -2052,10 +2058,12 @@ static int skate_game(void)
                 if (vert && !vturn_done && vy <= 0) { vturn_done = 1; spd = spd < 0.07f ? 0.07f : spd; }
                 if (vert && vturn_done && spd < 0.13f) spd += 0.0015f;
                 if (vert) { float dy = yaw - yawvis; while (dy > 180) dy -= 360; while (dy < -180) dy += 360; yawvis += dy * 0.2f; } else yawvis = yaw;
-                if (kd & K_FLIP) {
+                /* A held Y counts for the first flip of the air, so Y pressed at the lip is not lost to a timing gate.
+                 * Further flips (double, triple) need a fresh press inside the window. */
+                if ((kd & K_FLIP) || ((kh & K_FLIP) && flip_n == 0 && air_t > 1)) {
                     if ((kh & K_GRAB) && special >= 100) { add_trick(vert ? "SATELLITE AIR" : "JABRONI DRIVER", vert ? 1100 : 1000); special = 0; special_on = 40; bt[2] += 720; bt[1] += 360; }
                     else if (special >= 100 && seq_t && seq_b == 1 && seq_a == 2) { special = 0; special_on = 40; bt[2] += 720; grab = 1; grab_t = 0; add_trick("DOUBLE KICKFLIP INDY", 1200); }   /* UP, DOWN + Y */
-                    else if (air_t > flip_t + 4) {                          /* the pads direction picks the flip; Y again inside the window doubles it */
+                    else if (flip_n == 0 || air_t > flip_t + 4) {            /* the pads direction picks the flip; Y again inside the window doubles it */
                         int dn = dirn(dirx, diry);
                         const char *nm = dn == 3 ? "KICKFLIP" : dn == 4 ? "HEELFLIP" : dn == 1 ? "IMPOSSIBLE" : dn == 2 ? "POP SHOVE-IT" : dn == 5 ? "HARDFLIP" : dn == 6 ? "INWARD HEELFLIP" : dn == 7 ? "VARIAL KICKFLIP" : dn == 8 ? "VARIAL HEELFLIP" : "KICKFLIP";
                         int pts = dn == 4 ? 100 : dn == 1 ? 200 : dn == 2 ? 120 : dn == 5 ? 220 : dn == 6 ? 240 : dn == 7 ? 230 : dn == 8 ? 160 : 100;
@@ -2069,23 +2077,28 @@ static int skate_game(void)
                         if (over_dump && !did_dumpster) { did_dumpster = 1; add_trick("GAP BONUS", 500); }
                     }
                 }
-                if (kd & K_GRAB && !grab) {
+                /* A grab starts on a HELD A, the way THPS plays: hold A and ollie and the grab is there in the air.
+                 * A fresh press only used to work, so a held A gave no grab, and A alone in a vert air was swapped
+                 * for METHOD. A alone is INDY now, and the pad picks the rest. */
+                if (!grab && (kh & K_GRAB)) {
                     if (special >= 100 && seq_t && seq_b == 4 && seq_a == 2) { special = 0; special_on = 40; bt[1] += 900; add_trick("THE 900", 1500); }   /* RIGHT, DOWN + A */
                     else {
                         int dn = dirn(dirx, diry);                       /* the pads direction picks the grab, as in the owner's list */
-                        int gi = dn == 3 ? 4 : dn == 4 ? 1 : dn == 1 ? 2 : dn == 2 ? 3 : dn == 5 ? 9 : dn == 6 ? 7 : dn == 7 ? 8 : dn == 8 ? 10 : 1;
-                        if (vert && gi == 1) gi = 6;
+                        int gi = dn == 3 ? 4 : dn == 4 ? 6 : dn == 1 ? 2 : dn == 2 ? 3 : dn == 5 ? 9 : dn == 6 ? 7 : dn == 7 ? 8 : dn == 8 ? 10 : 1;
                         grab = gi; grab_t = 0; add_trick(GRABS[gi - 1].name, GRABS[gi - 1].pts);
                     }
                 }
                 if (grab) { grab_t++; if (kh & K_GRAB) combo_pts += 3; else grab = 0; }
                 if (special_on) special_on--;
                 if (still_t) still_t--;                                 /* let go of the coping after a drop-in, or holding X sticks you to it */
-                if (kd & KEY_X) try_grind(kh, dirx);
-                if (grind < 0 && !still_t) cope_catch(kh, kd);   /* only a fresh X press catches: holding it used to stall on the coping again and again, which is the "stuck" grind */
+                if ((kh & K_GRIND) && try_grind(kh, dirx, 1)) {}   /* a held X takes a rail, a ledge or the coping on the way down */
+                if (grind < 0 && !still_t) cope_catch(kh);
                 float gx, gz; float gy = surf(sx, sz, &gx, &gz);
                 { int g = in_gap(sx, sz); if (g) gap_in = g - 1; }
-                if (grind < 0 && sy <= gy && vy < 0) { sy = gy; land(); }
+                if (grind < 0 && sy <= gy && vy < 0) {          /* the frame the board reaches the surface: a rail under it
+                                                                 * takes the landing first, otherwise it is a landing */
+                    if (!((kh & K_GRIND) && try_grind(kh, dirx, 1))) { sy = gy; land(); }
+                }
             }
             if (grind < 0 && !bail_t) {
                 float fx = sinf(yaw / DEG), fz = cosf(yaw / DEG);
@@ -2144,7 +2157,7 @@ static int skate_game(void)
                          * is not lifted to the deck. */
                         vy = 0.050f + spd * 0.50f + SV.st[2] * 0.012f; if (vy > 0.19f + SV.st[2] * 0.008f) vy = 0.19f + SV.st[2] * 0.008f;   /* AIR: about 1.5 m over the coping at a run-up, 0.23 at five points */
                         vz_air = sg * 0.0015f; spd *= 0.95f;   /* the wall is vertical at the lip: the board goes almost straight up */
-                        if (kh & KEY_X) cope_catch(kh, kh);                          // hold X at the lip: grind the coping instead of flying off it
+                        if (kh & KEY_X) cope_catch(kh);                          // hold X: catch the coping on the way down, not on the launch frame
                     } else if (air && !vert && az >= AZ - 2.2f && sy < PK->qh - 0.2f) { nz = sg * (AZ - 2.25f); spd *= 0.7f; }   // flew into the wall below the lip: stop at it, do not turn him back towards the middle
                 }
                 sx = nx; sz = nz;

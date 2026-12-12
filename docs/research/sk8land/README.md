@@ -120,7 +120,7 @@ camera or a clock cannot do all three. `obj+0x0a4` is his height above the groun
 | Gravity | `0.00578` units a frame per frame | the rise lost exactly `379/65536` on every frame for 21 frames |
 | Ollie height | `0.934` units, peak 17.5 frames after the pop | `+0x0a4` reached `61191/65536` |
 | Turn rate | `1.756` degrees a frame | heading of travel with left held at top speed: a steady `-1.756` |
-| Spin rate in the air | not measured | - |
+| Spin rate in the air | **9.0 degrees a frame** (flat ollie), **6.0 off the quarter pipe** | the game's own trick text: 180 in 20 air frames flat, 180 in 30 off the pipe |
 
 These set `CF.cap`, `CF.pop`, `CF.grav` and the ground turn in `ds/engine/skate3d/source/skate3d.c`, and the ramp lip
 launch. See `docs/THPS_REFERENCE.md` section 8.
@@ -364,9 +364,45 @@ not a small kicker with a lip. The collision is smooth even though the art is st
 were swept; the only launch surfaces are the quarter pipes and this bank. A wedge with an angled lip is still unmeasured,
 so `XWedge.lv` keeps its authored value.
 
+### The spin off the quarter pipe: 6.0 degrees a frame, not 9.0
+
+The same trick-name method works on the pipe, and it gives a different answer. Two facts had to be found first.
+
+- **The skater object is still `0x2338618` in the lesson**, but only after the text cards are cleared: four taps of A
+  (8 frames held, 30 apart). Before that the pad is ignored and the object does not move.
+- **Riding up a pipe and coming back down scores nothing.** The air has to be made with B at the lip: pressed on frame
+  112 from the state, held 10 frames. That gives a peak of 6.09 units against 3.39 for the ride up, and the skater spins.
+
+Then the game names the spin (bottom-left of the top screen, `y` about 166-192):
+
+| LEFT held from takeoff | What the game shows | Score |
+|---|---|---|
+| 16 frames | **180 degrees**, at air frame 76 | 0 (the lesson keeps the total at 0) |
+| 29 frames | 180 degrees, at air frame 76 | 0 |
+| 30 frames and longer | **180 degrees in the air**, at air frame 32 | 0 |
+| 52 frames and longer | **360 degrees** ("FS 360") | **50** |
+
+The timing decides it:
+
+- With LEFT (or RIGHT - both give the same frames) held for the whole 85-frame air, the text reads **180 at air frame
+  32** and **360 at air frame 60**. That is 28 frames between the two labels.
+- The label appears about 2 frames after the model passes the step, so 180 is passed at air frame 30 and 360 at 60.
+  `180 / 30 =` **6.0**, and `360 / 60 =` 6.0. The two agree.
+- The smallest hold that earns the label confirms it: 29 frames of LEFT is not enough, 30 is. `180 / 30 = 6.0`.
+
+**On the flat the same method gives 9.0** (180 degrees in 20 air frames, hold 22 but not 21). So the spin off a
+quarter pipe turns at **two thirds of the flat rate**: 6.0 against 9.0 degrees a frame. That is the same split our
+engine already carries (`vert ? 6 : 7`): the vert value 6 is right, and the flat value 7 is still 22 per cent slow.
+
+**What is not exact.** The trick text steps in 180 degrees and holds each label for a while (the 180 label stayed 28
+frames), so the rate can be read only to about plus or minus 0.5 degrees a frame. The lesson also keeps the total score
+display at 0; the 50 is the trick's own points line, the same place the flat ollie's 75 sits.
+
+Probes: `spin_vert18.py` (the label timing, LEFT or RIGHT), `spin_vert19.py` (the hold sweep at air frame 76).
+
 ## Still open
 
-- The spin rate in the air, and whether the air turn uses the same rate as the ground (see above: not measured).
+- The spin rate on the ground, and whether a hip or spine transfer uses the same rate again (not measured).
 - A measured **kicker** (a wedge with an angled lip): only the quarter pipe has been measured, and the wedge kickers in
   our levels still use their authored `XWedge.lv`.
 - Nothing has been measured about brushing a wall, the pump on a transition, or the ollie stat's effect.

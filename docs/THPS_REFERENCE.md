@@ -212,7 +212,8 @@ The skater object is at `0x0238618` and its state is plain 16.16 fixed point. A 
 | Ollie height | **0.934 units**, peak at 17.5 frames (0.29 s up) | `obj+0x0a4` reached 61191/65536 |
 | Turn rate | **1.756 degrees a frame** (105 degrees a second) | heading of travel while holding left at top speed: -0.88, -2.63, -4.38 ... a steady -1.756 |
 | Landing on the flat | **keeps all the speed**: 0.1519 before the jump, 0.1519 after the landing | travel step over ten frames either side of an ollie |
-| Spin rate in the air | **9.0 degrees a frame** | the game names the trick: it awards **180 degrees, score 75**, when LEFT is held for 22 frames of a 35-frame ollie but not at 21. That is 20 frames of air, so `180 / 20 = 9.0`. See the subsection below |
+| Spin rate in the air, flat | **9.0 degrees a frame** | the game names the trick: it awards **180 degrees, score 75**, when LEFT is held for 22 frames of a 35-frame ollie but not at 21. That is 20 frames of air, so `180 / 20 = 9.0`. See the subsection below |
+| Spin rate in the air, off a quarter pipe | **6.0 degrees a frame** | the game's own text reads 180 at air frame 30 and 360 at air frame 60 (`180 / 30` and `360 / 60`), and a 29-frame hold earns nothing while a 30-frame hold earns 180 |
 
 Note the ratio that matters for the ramps: the ollie impulse is about two thirds of the top speed, and the gravity is
 small, so an ollie hangs for about 0.6 s and rises about 0.9 m. Any launch much above 0.16 units a frame therefore
@@ -263,6 +264,31 @@ The award turns on between 21 and 22 frames of LEFT, and takeoff is 2 frames aft
 LEFT for the whole 35-frame air still names it 180, so the game does not keep counting past the spin it awards.
 
 Our engine's air spin is 7 degrees a frame, so it is 22 per cent slow against this and `SV.st[4]` is the value to raise.
+
+### The spin off the quarter pipe, same method: 6.0 degrees a frame
+
+The trick line is in the same place in the SPINE TRANSFER lesson, so the pipe can be measured the same way. Two things
+come first: the lesson cards must be cleared (four taps of A) or the pad is ignored, and riding up a pipe and back down
+scores nothing - the air has to be made with B at the lip (pressed on frame 112 from the state, held 10 frames; peak 6.09
+units against 3.39 for the ride up).
+
+| LEFT held from takeoff | What the game shows | Score |
+|---|---|---|
+| 29 frames | 180 degrees at air frame 76 (the landing) | 0 |
+| 30 frames | **180 degrees in the air, air frame 32** | 0 |
+| 52 frames | **360 degrees ("FS 360")** | **50** |
+| the whole air | 180 at air frame 32, then 360 at air frame 60 | 0 then 50 |
+
+LEFT and RIGHT give the same frames. The label appears about 2 frames after the model passes the step, so the model turns
+180 degrees in **30 frames of air** and 360 in **60**: `180 / 30 =` **6.0 degrees a frame**, and `360 / 60` gives the same.
+The smallest hold that earns the 180 (30 frames, not 29) confirms it.
+
+So the pipe spin is **two thirds of the flat rate**: 6.0 against 9.0 degrees a frame. Our engine already splits the two
+(`vert ? 6 : 7`), and this says the vert value 6 is right while the flat value 7 is slow.
+
+**What is not exact:** the text steps in 180 degrees and holds each label (the 180 label stayed 28 frames), so the rate
+reads to about plus or minus 0.5 degrees a frame. The lesson keeps its total score at 0; the 50 is the trick's own points
+line, the same place the flat ollie's 75 sits.
 
 **Every rotation basis in memory was also read, to find the bone chain.** Main RAM holds 1,463 orthonormal 3x3 windows and
 none of them turns faster than 2.90 degrees a frame - the two fastest are `obj+0x78` and `obj+0xb4`, the pose bases already

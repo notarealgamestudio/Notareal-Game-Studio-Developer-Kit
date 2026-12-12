@@ -1,3 +1,39 @@
+## 2026-12-12 - Freebuff - The quarter-pipe spin is 6.0 degrees a frame, against 9.0 on the flat
+
+Owner: measure whether a spin off the quarter pipe turns at the same 9.0 degrees a frame as a flat ollie, with the trick
+name and score, because the engine uses a different value on vert.
+Files: `docs/research/sk8land/README.md`, probes `spin_vert18.py` and `spin_vert19.py`,
+`docs/THPS_REFERENCE.md` section 8, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, this log. No engine change.
+
+**1. Reaching a scoring air on the pipe.** The SPINE TRANSFER lesson still uses the skater object `0x2338618`, but the pad
+is ignored until the text cards are cleared: four taps of A (8 frames held, 30 apart). Riding UP into a pipe and coming
+back down scores nothing at all - six input timings gave no trick text. The air must be made with B at the lip: pressed
+on frame 112 from the state and held 10 frames. That gives a peak of 6.09 units, against 3.39 for the ride up, and the
+skater spins.
+
+**2. The game names the spin, and the timing gives the rate.**
+
+| LEFT held from takeoff | What the game shows | Score |
+|---|---|---|
+| 29 frames | 180 degrees, at air frame 76 (the landing) | 0 |
+| 30 frames | **180 degrees in the air, air frame 32** | 0 |
+| 52 frames | **360 degrees, "FS 360"** | **50** |
+| the whole air | 180 at air frame 32, then 360 at air frame 60 | 0, then 50 |
+
+LEFT and RIGHT give the same frames. The label appears about 2 frames after the model passes the step, so the model turns
+180 degrees in **30 frames of air** and 360 in **60**: `180 / 30 =` **6.0 degrees a frame**, and `360 / 60` agrees. The
+smallest hold that earns the 180 - 30 frames, not 29 - gives the same. The lesson keeps its total score at 0; the 50 is
+the trick's own points line, the same place the flat ollie's 75 sits.
+
+**3. The answer: no, the pipe spin is slower.** The flat ollie turns 180 in 20 air frames (**9.0**); the pipe turns 180 in
+30 (**6.0**), two thirds of the flat rate. That is the direction our engine already has (`vert ? 6 : 7`): the vert value 6
+is right and the flat value 7 is still 22 per cent slow. Not changed in this pass, as asked.
+
+**What is not exact:** the trick text steps in 180 degrees and holds each label (the 180 label stayed 28 frames), so the
+rate reads to about plus or minus 0.5 degrees a frame.
+
+NOT VERIFIED: anything on the handheld.
+
 ## 2026-12-12 - Freebuff - Bone chain read (not in memory), and the spin pinned at 9.0 degrees a frame
 
 Owner: read the bone chain, and read the spin by trick name.

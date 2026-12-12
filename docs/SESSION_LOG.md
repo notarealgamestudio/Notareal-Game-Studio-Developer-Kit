@@ -1,3 +1,31 @@
+## 2026-12-12 - Freebuff - The Proving Ground FIFO break: the model matrix has no yaw either
+
+Owner: catch the model matrix in the geometry FIFO at `0x04000400` and read the yaw of the matrix whose translation
+matches `obj+0x9c`/`+0xa0`, for a real spin rate.
+Files: `docs/research/sk8land/README.md`, new probes `fifo1.py`-`fifo3.py`, `docs/plan/tasks.json`, `docs/TASKBOARD.md`,
+this log. No engine change.
+
+**The break fires but cannot read the commands.** A write breakpoint on `0x04000400` hits 206,617 times in 4 frames, but
+the matrix commands never pass through the CPU: `0x01ff94a0`-`0x01ff94d4` programs **DMA3** from a display list
+(`[r0+0x4c]` source, `[r0+0x50]` length). The bytes caught are the flush writes, and the command values are not in the
+registers there.
+
+**Found on the way: the skater's render node.** Each flush carries the node pointer in `r4`, and the two skater nodes are
+**`0x232d01c`** and **`0x232d054`**, 0x38 apart, written twice a frame. Layout: 9 words of 3x3 basis in 1.3.12 (each row
+of norm 4096) at `+0x00`-`+0x20`, then 3 words of position in 16.16 at `+0x24`-`+0x2c`. The position there matches
+`obj+0x9c`, `obj+0xa0`, `obj+0xa4` exactly. A second copy of the same node sits at `0x232a680`.
+
+**Measured: the basis tilts, it does not yaw.** Sample every frame with LEFT held in the air: row 0 goes from
+`(-4096, 0, 0)` to `(-3497, 891, -354)` over 13 frames, so its x falls 1.000 to 0.854 while y and z move too - a roll and
+pitch of about 2.4 degrees a frame. Row 2, the axis that would carry a heading, moves only 6.7 degrees in 13 frames
+(about 0.5 a frame). A yaw would move both rows in the x-z plane with y unchanged. Neither does.
+
+**So the spin rate stays unmeasured, and now the reason is structural:** the actor's pose basis has no yaw, and the render
+node's basis has no yaw. The visible spin has to come from the skeleton animation, which is a separate stream.
+
+NOT VERIFIED: that the spin is animation-driven. That is the remaining question, and reading the bone chain under
+`[r0+0x4c]` is the work it needs.
+
 ## 2026-12-12 - Freebuff - The SVR matrix multiply: convention read, and the list is camera-relative
 
 Owner: break the SVR matrix multiply at `0x02001ff0` and read its three arguments, so the parent chain ends at the

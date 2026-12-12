@@ -227,9 +227,62 @@ frame because a 3D model turning changes shape, not 2D orientation.
 from pointing away to pointing sideways - roughly 90 degrees in 8 frames, about 11 degrees a frame. That is an eyeball
 estimate from the pictures, not a measurement, and it is not used anywhere in the engine.
 
-**The next step that should work:** catch the model matrix where it is handed to the 3D engine. The geometry FIFO port is
-`0x04000400`; a write breakpoint there can filter for the matrix-load command (low byte `0x10`-`0x16`) and read the
-matrix words from the registers. The skater's own matrix is the one whose translation matches `obj+0x9c`/`+0xa0`.
+**The next step, tried: the geometry FIFO.** Result below.
+
+### The FIFO break, and the render node it found
+
+A write breakpoint on the geometry FIFO port `0x04000400` **does fire** - 206,617 times in 4 frames. But it does not
+catch the matrix commands. The code at `0x01ff9450` programs **DMA3** and the FIFO is fed by that DMA:
+
+```
+0x01ff94a0  ldr r0, [r6, #8]      ; a scene struct
+0x01ff94a4  ldr r1, [r0, #0x4c]   ; display list offset
+0x01ff94a8  ldr r3, [r0, #0x50]   ; display list length
+0x01ff94bc  mov r0, #0x3c00000
+0x01ff94c0  rsb r0, r0, #0        ; DMA control word
+0x01ff94c4  str r1, [r2]          ; source
+0x01ff94cc  str r1, [r2, #4]      ; destination
+0x01ff94d0  orr r0, r0, r3, lsr #2
+0x01ff94d4  str r0, [r2, #8]      ; count
+```
+
+So the bytes we caught are the flush writes, not the command stream, and the command values are not in the registers at
+that point. The matrix payload cannot be read this way.
+
+**What the break did find: the skater's render node, and its layout.** Every FIFO flush carries the node pointer in `r4`,
+and the two skater nodes are **`0x232d01c`** and **`0x232d054`**, 0x38 bytes apart, written twice a frame. Their layout
+is:
+
+| Words | Meaning |
+|---|---|
+| `+0x00` to `+0x20` | 3x3 basis, 9 words, 1.3.12, each row of norm 4096 |
+| `+0x24` to `+0x2c` | position, 16.16: x, z, height |
+
+These are the words that carry the skater's position, and they match `obj+0x9c`, `obj+0xa0`, `obj+0xa4` exactly. The
+window at `0x232a680` is a second copy of the same node, so the scene holds the skater twice.
+
+**The basis tilts but does not yaw, and that is the answer to the spin.** Sampling the node every frame with LEFT held in
+the air:
+
+| Word | First frame | Frame 13 | Change |
+|---|---|---|---|
+| row0 x | -4096 | -3497 | cos goes 1.000 to 0.854 |
+| row0 y | 0 | 891 | 0.000 to 0.218 |
+| row0 z | 0 | -354 | 0.000 to -0.086 |
+| row2 x | 0 | -465 | -0.114 |
+| row2 z | 4096 | 3981 | 0.972 |
+
+Row 0 swings 31 degrees in 13 frames (about 2.4 a frame) but its **y** component moves too, so this is a roll and pitch,
+not a heading change. Row 2, the axis that would carry a heading, moves only 6.7 degrees in 13 frames (about 0.5 a
+frame). A spin of the whole model would move both rows in the x-z plane with y unchanged. Neither does.
+
+So the model matrix carries **no yaw**, exactly like the actor's pose basis. The visible spin is not a rotation of the
+root transform - it has to come from the skeleton animation, which is a separate data stream. That is why no angle exists
+in RAM, why no sin/cos pair turns at the spin rate, and why the screen does not rotate.
+
+**What this does not prove:** that the spin is animation-driven. It proves the root transform and the render node both
+lack a yaw. To settle it, the skeleton pose (the bone chain under this node, reached from `[r0,#0x4c]` in the DMA setup)
+has to be read, and that is a bigger job than one break.
 
 ### The stair bank in the GRIND lesson, measured
 

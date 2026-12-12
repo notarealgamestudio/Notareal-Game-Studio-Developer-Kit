@@ -1541,6 +1541,7 @@ static void br_title_draw(void)
 static void br_select_draw(void)
 {
     glClearColor(22, 12, 8, 31);
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     gluLookAt(0, 1.75f * SC, 7.2f * SC, 0, 1.0f * SC, 0, 0, 1, 0);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glBindTexture(0, 0);
     box(-14, -0.2f, -6, 14, 0, 3, 96, 78, 46);
@@ -1559,6 +1560,8 @@ static void br_select_draw(void)
     }
     glFlush(0);
 }
+
+static int br_card(void);
 
 // ---- fight scene: the dirt road, the barn, the windmill and a fence, two fighters facing off
 static void br_fight_draw(int attract)
@@ -1585,7 +1588,7 @@ static void br_fight_draw(int attract)
     lights_on();
     Pose p;
     if (attract) { Ft d = { 0, 0, 0, 100, 1 }; d.st = (frame / 30) % 3; d.t = frame % 30 < 18 ? frame % 30 : 0; br_pose(&d, &p); draw_wrestler(&br_lk[0], -1, 0, 90, &p, 2); d.st = 0; br_pose(&d, &p); draw_wrestler(&br_lk[6], 1, 0, -90, &p, 3); }
-    else { br_pose(&fa, &p); br_smooth(0, &fa, &p); draw_wrestler(&br_lk[br_sel], fa.x, 0, 90, &p, 2);
+    else { br_pose(&fa, &p); br_smooth(0, &fa, &p); draw_wrestler(&br_lk[br_card()], fa.x, 0, 90, &p, 2);
            br_pose(&fb, &p); br_smooth(1, &fb, &p); draw_wrestler(&br_lk[br_foe], fb.x, 0, -90, &p, 3); }
     // the big words, over the road and behind the fighters
     if (attract) { }
@@ -1609,6 +1612,7 @@ static void br_looks(void)
     npc_look(&br_lk[5], 1, 0, HAIR_PONY, 5, 1, 0, 8, 3, 2, 0.92f, 0.95f);          // JOLENE
     npc_look(&br_lk[6], 0, 3, HAIR_SHORT, 0, 1, 2, 5, 9, 1, 1.06f, 1.12f);         // SHERIFF BOB
 }
+static int br_card(void) { return br_sel == 3 ? 6 : br_sel; }   // card 4 is the boss, SHERIFF BOB
 static void br_new_round(void)
 {
     fa = (Ft){ -1.5f, 0, 0, 100, 1 }; fb = (Ft){ 1.5f, 0, 0, 100, -1 };
@@ -1618,8 +1622,9 @@ static void br_start_fight(int n)
 {
     br_looks();
     br_fight = n; br_round = 0; br_wins[0] = br_wins[1] = 0;
-    br_foe = BR_LADDER[n] < 0 ? br_sel : BR_LADDER[n];
-    br_power[0] = BR_ST[br_sel][0]; br_speed[0] = BR_ST[br_sel][1]; br_grit[0] = BR_ST[br_sel][2];
+    int me = br_card();
+    br_foe = BR_LADDER[n] < 0 ? me : BR_LADDER[n];
+    br_power[0] = BR_ST[me][0]; br_speed[0] = BR_ST[me][1]; br_grit[0] = BR_ST[me][2];
     br_power[1] = BR_ST[br_foe][0]; br_speed[1] = BR_ST[br_foe][1]; br_grit[1] = BR_ST[br_foe][2];
     if (n == BR_FIGHTS - 1) { br_power[1] += 1; br_grit[1] += 1; }                  // the sheriff is the boss
     br_state = BRB_FIGHT; br_new_round();
@@ -1661,8 +1666,8 @@ static int brawl_tick(u32 kd, u32 kh)
         return 1;
     }
     if (br_state == BRB_SELECT) {
-        if (kd & (KEY_LEFT | KEY_L)) { br_sel = br_sel > 0 ? br_sel - 1 : 2; br_dirty = 1; }
-        if (kd & (KEY_RIGHT | KEY_R)) { br_sel = br_sel < 2 ? br_sel + 1 : 0; br_dirty = 1; }
+        if (kd & (KEY_LEFT | KEY_L)) { br_sel = (br_sel + 3) % 4; br_dirty = 1; }    // four cards, including the boss
+        if (kd & (KEY_RIGHT | KEY_R)) { br_sel = (br_sel + 1) % 4; br_dirty = 1; }
         if (kd & (KEY_A | KEY_START)) { br_score = 0; br_start_fight(0); }
         else if (kd & KEY_B) { br_state = BRB_TITLE; br_dirty = 1; }
         return 1;
@@ -1743,27 +1748,25 @@ static void brawl_draw(int attract)
 }
 static void brawl_hud(void)
 {
-    const char *n0 = BR_FN[br_sel], *n1 = BR_FN[br_foe];
+    const char *n0 = BR_FN[br_card()], *n1 = BR_FN[br_foe];
     char bar0[16], bar1[16];
     if (br_dirty) { printf("\x1b[2J"); br_dirty = 0; }
     if (br_state == BRB_TITLE) {
-        printf("\x1b[1;1H%-32s\x1b[2;1H%-32s\x1b[3;1H%-32s\x1b[4;1H%-32s", "", "", "", "");
-        printf("\x1b[18;1H%-32s", "   MOONLIGHT HOLLER, KENTUCKY");
-        printf("\x1b[20;1H%-32s", (frame & 32) ? "          PRESS START" : "");
-        printf("\x1b[23;1H%-32s", "A PUNCH B KICK L/DOWN BLOCK");
+        printf("\x1b[0;1H%-30s\x1b[1;1H%-30s\x1b[2;1H%-30s\x1b[3;1H%-30s", "", "", "", "");
+        printf("\x1b[18;1H%-30s", "  MOONLIGHT HOLLER, KY");
+        printf("\x1b[20;1H%-30s", (frame & 32) ? "        PRESS START" : "");
+        printf("\x1b[23;1H%-30s", "A PUNCH B KICK L/DOWN BLOCK");
         return;
     }
     if (br_state == BRB_SELECT) {
-        static int br_sel_last = -1;                  /* clear once per choice, then rewrite the same cells */
-        if (br_sel_last != br_sel) {
-            br_sel_last = br_sel; consoleClear();
-            printf("\x1b[1;7HCHOOSE YOUR FIGHTER");
-            printf("\x1b[22;1H< > CHOOSE   A: FIGHT   B: TITLE");
-        }
-        int st = br_sel == 3 ? 6 : br_sel;
+        printf("\x1b[2J"); br_dirty = 0;                                    /* the coin panel and the last card go with the clear */
+        int st = br_card();
         char l2[40]; sprintf(l2, "POWER %d  SPEED %d  GRIT %d", BR_ST[st][0], BR_ST[st][1], BR_ST[st][2]);
-        printf("\x1b[19;1H%-32s", BR_FN[st]);
-        printf("\x1b[20;1H%-32s", l2);
+        printf("\x1b[0;1H%-30s\x1b[1;1H%-30s", "", "");                      /* the wrapper's SCORE line does not belong here */
+        printf("\x1b[2;5HCHOOSE YOUR FIGHTER");
+        printf("\x1b[16;1H%-30s\x1b[17;1H%-30s", "", BR_FN[st]);
+        printf("\x1b[19;1H%-30s", l2);
+        printf("\x1b[22;1H%-30s", "<> PICK  A: FIGHT  B: BACK");
         return;
     }
     if (br_state == BRB_END) {

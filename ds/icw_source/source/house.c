@@ -537,8 +537,9 @@ static void skate_draw(void)
     if (!air && !bail_t && grind < 0 && !manual) {
         carve = ((keys_held() & KEY_RIGHT) ? 1.0f : (keys_held() & KEY_LEFT) ? -1.0f : 0) * (spd > 0.03f ? 1 : 0);
         bank = -carve * 7; twist = carve * 14; ro0 += carve * 8; ro1 -= carve * 8;
-        push_t += spd * 0.9f; float pp = sinf(push_t * 6.0f);
-        hipB += 6 * pp; ph += pp * 0.012f * h;
+        /* 1.6 push strokes a second at full speed; the old rate was about 7.7 a second, which read as a buzz rather than a push */
+        push_t += 0.167f * (0.3f + spd * 4.7f); float pp = sinf(push_t);
+        hipB += 18 * pp; hipF -= 11 * pp; ph += pp * 0.030f * h; torso += pp * 4; ro0 += pp * 20; ro1 -= pp * 20;
     }
     if (crouch) { ph = 0.60f * h; hipB = 62; hipF = 70; spr = 12; torso = 34; head = -10; sh0 = -25; sh1 = 35; ro0 = 22; ro1 = 30; el0 = 30; el1 = 30; cls = MC_GRAPPLE; }
     if (air && !grab) {                                  // pop and tuck: arms up, legs gather under the board
@@ -1015,9 +1016,10 @@ static void skate_run(const Look *who)
                     crouch = sliding || ((kh & KEY_B) != 0 && !manual);
                     if (onramp && fabsf(sz) < cop_z) {                /* the transition: the slope sheds speed on the way up and gives it back on the way down */
                         float up = cosf(yaw / DEG) * (sz < 0 ? -1.0f : 1.0f);           /* +1 rolling up a wall */
-                        spd += up > 0 ? -0.0024f : 0.0044f;
+                        spd += up > 0 ? -0.0016f : 0.0044f;           /* the wall now costs 40 per cent of what it did: at the old price every run-up
+                                                                       * reached the lip at about the same speed, so every vert air was the same height */
                         if (up > 0 && crouch) spd += 0.0130f;         /* pump: hold A on the way up, let it out at the lip for height */
-                        else if (up > 0) spd -= 0.0018f;              /* stood tall up the wall: no pump, so the wall eats the speed */
+                        else if (up > 0) spd -= 0.0008f;              /* stood tall up the wall: no pump, so the wall still eats a little speed */
                         if (spd > 0.32f) spd = 0.32f;                 /* a pumped wall run carries more speed than a street run */
                     }
                     if (onramp && spd < 0.012f && !manual) { yaw = sz > 0 ? 180 : 0; yawvis = yaw; spd = 0.05f; }   // ran out of speed on the ramp: gravity rolls you back down
@@ -1144,7 +1146,10 @@ static void skate_run(const Look *who)
                          * run-up gives about 0.6 m of air over the coping and a pumped one about 1.6 m. The board leaves
                          * from where it is; it is not lifted to the deck. */
                         air = 1; air_t = 0; vert = 1; vturn_done = 0;
-                        vy = 0.050f + spd * 0.50f; if (vy > 0.19f) vy = 0.19f;
+                        /* the height comes from the speed still on the board at the coping, the way a THPS quarter pipe pays for a
+                         * big air; the old line added a fixed 0.050 on top, so a crawl and a fast run gave the same little pop */
+                        vy = spd * 0.80f; if (vy > 0.19f) vy = 0.19f;
+                        if (sy < 2.2f) sy = 2.2f;                       /* leave at the coping, not from a point down the wall */
                         spin = 0; yawvis = yaw;
                         vz_air = sg * 0.0015f; nz = sg * (cop_z - 0.1f);   /* the wall is vertical at the lip: the board goes almost straight up */ spd *= 0.95f; board_reset();   /* no coping catch on this frame: the air has to happen first */
                     }

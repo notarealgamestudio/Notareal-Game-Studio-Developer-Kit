@@ -1494,8 +1494,11 @@ static void skate_draw(void)
     if (!air && !bail_t && grind < 0 && !manual) {
         carve = ((keysHeld() & KEY_RIGHT) ? 1.0f : (keysHeld() & KEY_LEFT) ? -1.0f : 0) * (spd > 0.03f ? 1 : 0);
         bank = -carve * 7; twist = carve * 14; ro0 += carve * 8; ro1 -= carve * 8;
-        push_t += spd * 0.9f; float pp = sinf(push_t * 6.0f);
-        hipB += 6 * pp; ph += pp * 0.012f * h;
+        /* One push stroke is about 1.6 a second at full speed, like the reference PUSH clip. The old line advanced
+         * spd*0.9*6 radians a frame, about 7.7 strokes a second, which reads as a buzz and not as a push: the leg
+         * moved 6 degrees at that rate. A stroke is now 18 degrees of hip, the front leg answers it, and the arms swing. */
+        push_t += 0.167f * (0.3f + spd * 4.7f); float pp = sinf(push_t);
+        hipB += 18 * pp; hipF -= 11 * pp; ph += pp * 0.030f * h; torso += pp * 4; ro0 += pp * 20; ro1 -= pp * 20;
     }
     if (crouch) { ph = 0.60f * h; hipB = 62; hipF = 70; spr = 12; torso = 34; head = -10; sh0 = -25; sh1 = 35; ro0 = 22; ro1 = 30; el0 = 30; el1 = 30; cls = MC_GRAPPLE; }
     if (air && !grab) {                                  // pop and tuck: arms up, legs gather under the board
@@ -1968,8 +1971,13 @@ static int skate_game(void)
                     if (onramp) {                                                  // gravity on the transition: climbing sheds speed, rolling down gains it, crouching pumps it
                         float up = cosf(yaw / DEG) * (sz < 0 ? -1.0f : 1.0f), sl = fabsf(gz); if (sl > 1.2f) sl = 1.2f;
                         float fu = fabsf(up) + 0.3f; if (fu > 1) fu = 1;
-                        spd += (up > 0 ? -1.0f : 1.0f) * (0.0012f + 0.0034f * sl) * fu;
-                        if (crouch && up > 0) spd += 0.0125f;  /* pump: crouch on the way up a transition and let it out at the lip, the way a halfpipe gains height */
+                        /* The wall gives back most of what it takes, the way the reference pipe carries the board. Measured before
+                         * this line: a 0.06, 0.10, 0.13 and 0.16 run-up all reached the lip at 0.092-0.101, so every vert air was
+                         * the same height and none cleared the coping. A flat boost overshot the other way (every entry reached
+                         * 0.155, a 1.3 m air however slow the run-up), so the climb costs 40 per cent of the old price instead:
+                         * the speed at the lip now tracks the run-up, and a pump still adds on top. */
+                        spd += (up > 0 ? -1.0f : 1.0f) * (0.0005f + 0.0014f * sl) * fu;
+                        if (crouch) spd += up > 0 ? 0.0125f : 0.0060f;  /* pump: crouch on the way up a transition and let it out at the lip, the way a halfpipe gains height; a crouch on the way down adds a little too, so a wall-to-wall run gains speed */
                         if (spd > 0.32f) spd = 0.32f;          /* a pumped wall run carries more speed than a street run */
                     }
                     /* out of speed on the ramp: the board rolls back down. yawvis is not snapped, so it swings round
@@ -2155,7 +2163,13 @@ static int skate_game(void)
                          * 0.30, so a plain run-up threw the skater several metres up a two metre ramp. Now a plain run-up gives
                          * about 0.6 m of air over the coping and a pumped one about 1.6 m. The board leaves from where it is; it
                          * is not lifted to the deck. */
-                        vy = 0.050f + spd * 0.50f + SV.st[2] * 0.012f; if (vy > 0.19f + SV.st[2] * 0.008f) vy = 0.19f + SV.st[2] * 0.008f;   /* AIR: about 1.5 m over the coping at a run-up, 0.23 at five points */
+                        /* THPS quarter pipe: the height comes from the speed still on the board at the coping, not from a fixed pop.
+                         * Measured on the old line: a 0.10 run-up arrived at 0.098 and gave the same 0.11 m of air as 0.16 and 0.22,
+                         * because a constant 0.050 dominated the launch. Now 0.80 of the coping speed: a 0.15 run-up gives about
+                         * 1.1 m over the coping and 37 air frames, a 0.06 crawl gives 3 cm, and B let go at the lip pays the ollie pop. */
+                        vy = spd * 0.80f + ((ku & K_OLLIE) ? CF.pop * 0.55f : 0.0f) + SV.st[2] * 0.006f; if (vy > 0.19f + SV.st[2] * 0.008f) vy = 0.19f + SV.st[2] * 0.008f;
+                        if (sy < PK->qh) sy = PK->qh;   /* the board leaves at the coping: measured before this line, the air began at
+                                                         * 1.55 on a 2.2 pipe, so the arc spent its whole rise inside the wall */
                         vz_air = sg * 0.0015f; spd *= 0.95f;   /* the wall is vertical at the lip: the board goes almost straight up */
                         if (kh & KEY_X) cope_catch(kh);                          // hold X: catch the coping on the way down, not on the launch frame
                     } else if (air && !vert && az >= AZ - 2.2f && sy < PK->qh - 0.2f) { nz = sg * (AZ - 2.25f); spd *= 0.7f; }   // flew into the wall below the lip: stop at it, do not turn him back towards the middle

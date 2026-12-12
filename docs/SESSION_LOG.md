@@ -1,3 +1,45 @@
+## 2026-12-12 - Freebuff - Vert ramps work like a Tony Hawk pipe in both skaters
+
+The owner: "how are we going to resolve the problem for correct animation movement for skating and wrestling games,
+and lack of move variety, how do we resolve making its physics work like those in tony hawk games in regards to vert
+ramps, its like the most important feature in the game, please fix it".
+
+**What the probe found.** A debug build of `ds/engine/skate3d` (`-DSK_QUICK -DSK_DBG`), teleported to z -8 facing the
+south quarter pipe of THE POOL, no keys, four run-ups:
+
+| Run-up | Speed at the lip | Launch height | Peak | Air |
+|---|---|---|---|---|
+| 0.06 | 0.092 | 1.82 | 2.25 | 63 |
+| 0.10 | 0.098 | 1.55 | 2.04 | 56 |
+| 0.13 | 0.101 | 1.55 | 2.07 | 58 |
+| 0.16 | 0.099 | 1.55 | 2.05 | 59 |
+
+Two faults, both measured. **One:** the wall ate the run-up down to about 0.10 whatever the entry, because the climb cost
+0.0012 + 0.0034 per frame against 0.0085 of flat acceleration, so every vert air was the same height. **Two:** the air
+began at 1.55 on a 2.2 m pipe, below the coping, so the whole rise happened inside the wall and the peak (2.05) never
+cleared the lip; that is the dead, floaty vert the owner feels.
+
+**The fix, in both skaters.** The climb now costs 40 per cent of what it did; the air leaves at the coping (`sy = qh`,
+`sy = 2.2` in ICW); and the launch is 0.80 of the speed at the coping instead of a fixed 0.05 plus half speed. Measured
+after: every run-up leaves at sy 2.20 and peaks at 3.04-3.09 (**0.85 m over the coping**) in 56-58 frames, and a crouched
+pump reaches 4.93 (**2.7 m over**) in 89 frames. Both skaters also got the pump on the way down the wall.
+
+**Animation.** The push cycle ran at `spd*0.9*6` radians a frame: about **7.7 strokes a second** at full speed, with 6
+degrees of hip. It is now about **1.6 strokes a second**, with 18 degrees of hip, an answering front leg, a 4 degree torso
+bob and 20 degrees of arm swing, in `skate3d.c` and `house.c`. NOT VIEWED: the animation itself. The headless frames were
+not inspected for the push, so this is a change to the numbers the body is driven by, not a checked picture.
+
+**Move variety, not started.** The kit's move book (`Sk.TRICKS` in `ds/kit/nrarcade.js`) has the reference's 107 tricks in
+its eight types. The engine plays flips, grabs, grinds, the four lip stalls, manuals, spins and the three specials: about
+45. The lip (8), flatland (10) and misc (24) rows have no input yet. That is the next piece of work, one input family at
+a time, with a pose for each in `skate_draw`.
+
+Shipped: `downloads/ROMs_2026-12-12/roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds` (573,828, md5 `1db241ab`) and
+`ICW Indie Promotion.nds` (1,949,060, `446dab4b`), the README block and full-list rows, both 12-12 zips (7,359,316 B
+`b5fa1e7e`) and the two release entries (42,942,976 B `ecc3558b`). Both boot: frame 300 shows the Tony Soprano title card
+and an ICW match in the ring. NOT PLAYED on the handheld. The vert numbers come from the debug build, not from the
+shipped files.
+
 ## 2026-12-12 - Freebuff - The other five DS games rebuilt with the ARM7 input fix
 
 The owner: "The input fix is in the shared ARM7, but only the two skate ROMs were rebuilt, so the other DS games

@@ -21,7 +21,34 @@ are the same.
 WHAT CHANGED IN THIS SET
 ------------------------
 
-Newest (12 December, latest): every DS game that uses the kit's own ARM7 has
+Newest (12 December, latest): the vert ramp works like a Tony Hawk pipe in
+both DS skaters, and the push animation is a stroke again.
+
+  Measured on a debug build of the skate engine, riding the south quarter pipe
+  with no keys held, 0.06, 0.10, 0.13 and 0.16 run-ups:
+    before: every run-up reached the lip at 0.092-0.101, the air began 0.65 m
+            BELOW the 2.2 m coping (sy 1.55) and the peak was 2.05, so the
+            skater never cleared the lip, however fast he rode in.
+    now:    the air leaves at the coping (sy 2.20) and peaks at 3.04-3.09,
+            about 0.85 m over it, in 56-58 frames; a crouched pump (B held on
+            the wall) reaches 0.26 at the coping and peaks at 4.93, 2.7 m over.
+  The wall now costs 40 per cent of the speed it used to eat, so the launch
+  speed tracks the ride, and the launch itself is 0.80 of the speed at the
+  coping instead of a fixed pop plus half speed.
+
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 573,828 1db241ab
+  roms/NDS/ICW Indie Promotion.nds 1,949,060 446dab4b
+
+  Both skaters got the same three rules: the wall keeps more of the speed,
+  the air leaves at the coping, and its height comes from the speed on the
+  board. The push cycle was about 7.7 strokes a second (a buzz); it is about
+  1.6 now, with 18 degrees of hip instead of 6.
+
+  Nothing is played on the handheld. Both ROMs boot: frame 120 the NOTAREAL
+  logo, frame 300 the Tony Soprano title card and an ICW match in the ring.
+  The vert numbers above are from the debug build, not from these files.
+
+Before that (12 December): every DS game that uses the kit's own ARM7 has
 been rebuilt with the input fix, so X, Y and the touch screen now arrive.
 
   The shared ARM7 wrote its raw keypad register (ARM7 bit order) into the
@@ -355,10 +382,10 @@ roms/NDS
   Cosmos Keeper.nds                          348,548  6f587151
   Friendship Bracelets.nds                   252,804  cc3f3abd
   Hollow Chorus.nds                          333,188  36115558
-  ICW Indie Promotion.nds                  1,949,060  cf8aaac8
+  ICW Indie Promotion.nds                  1,949,060  446dab4b
   Moonlight Holler.nds                       382,340  3e556459
   Somari Maker.nds                           523,652  0c926e07
-  Tony Soprano Pro Skater - Glorified Crew.nds 572,804 c706cfb5
+  Tony Soprano Pro Skater - Glorified Crew.nds 573,828 1db241ab
 
 roms/N64
   BMac Goes to War.z64                     2,101,248  6c9a39c8

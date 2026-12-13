@@ -72,7 +72,8 @@ plateau — no logo, no cut-scene — as the repository rule requires.
   A sword hit stuns it, and a heavy one knocks it back 1.8 m. At 0 health it sinks into the ground, the panel counts a
   kill, and a new husk wakes at the first post 6 s later.
 - **One armoured brute.** It runs the same states and the same code as the husk, with different numbers: 180 health,
-  20 damage, sight 13 m, patrol 1.0 m/s, chase 2.0 m/s, a 0.62 s wind-up, a 3.1 m strike and a 1.32× body. Its first
+  14 damage, sight 13 m, patrol 1.0 m/s, chase 1.8 m/s, a 0.85 s wind-up, a 1.05 s recovery, a 3.1 m strike and a
+  1.32× body. Its first
   post is in view of the spawn, so it arrives while Ash is busy with the husk. It **blocks**: inside 3.6 m and in front
   of Ash it raises an iron shield, and the guard meter (100 of 100) takes the hit. A blocked light swing does 4 damage
   and costs 30 guard; a blocked heavy does 9 and costs 56. At 0 guard the guard breaks: the brute is stunned for 1.3 s,
@@ -80,15 +81,35 @@ plateau — no logo, no cut-scene — as the repository rule requires.
   after 1.4 s without a hit, so a light swing is wasted on a fresh guard. A hit from behind is never blocked. It falls,
   sinks, and wakes at its first post 9 s later. The frame 120 boot check shows both melee enemies on the plateau, and
   the panel counts all three from the first frame.
-- **One archer.** Same states, same code, another table row: 70 health, sight 15 m, patrol 1.2 m/s, chase 2.6 m/s, a
-  0.70 s draw and a 1.30 s recovery, so it fires about every 2 s. It holds a **stand-off of 7 m**: it walks in until it
-  is that far away, backs off if Ash closes, and shoots an **arrow** at 15 m/s aimed at his chest for 7 damage. The
+- **One archer.** Same states, same code, another table row: 70 health, sight 13.5 m, patrol 1.2 m/s, chase 2.6 m/s, a
+  0.95 s draw and a 2.20 s recovery, so it fires about every 3.2 s. It holds a **stand-off of 8.5 m**: it walks in until
+  it is that far away, backs off if Ash closes, and shoots an **arrow** at 15 m/s aimed at his chest for 5 damage. The
   arrow is a drawn shaft that flies and lands, and the shield blocks it like any other blow. At 0 health it falls and
-  is back at its first post 7 s later. Its first post is 15 m from the spawn, so it opens the fight from behind Ash.
-- **A shield for Ash.** Holding `Y` on the ground raises a shield: 6 stamina a second while it is up, 35 % walking
-  speed, and a blow that comes at his **front** costs no health (the arms pay 9 % of the damage in stamina plus 4).
-  While the shield is up Ash turns to face the nearest enemy, so the pad alone keeps the shield between him and the
-  fight. A blow from the side or the back still lands.
+  is back at its first post 7 s later. Its first post is 19 m from the spawn, outside its own sight, so the archer
+  joins the fight after the husk and the brute and not at the same moment.
+- **A shield for Ash.** Holding `Y` on the ground raises a **round shield**: 6 stamina a second while it is up, 35 %
+  walking speed, and a blow that comes at his front **or either shoulder** (about 220°) costs no health (the arms pay
+  60 % of the damage in stamina plus 2.5). While the shield is up Ash turns to face the nearest enemy at any distance,
+  so the pad alone keeps the shield between him and the fight, and only a blow from behind the shoulder line lands. The
+  stamina number now sits next to the bar on the panel, so a shield that is running out can be seen.
+- **The fight is tuned for a shield player.** These are the second-pass numbers. The first pass killed Ash on the
+  plateau in about 20 s of sword work, and a player who held `Y` from the spawn lost 7 health to every arrow that came
+  at his side and went down at about 90 s. The second pass gives the archer 5 damage and a 3.2 s cycle, the brute
+  14 damage behind a 0.85 s wind-up and a 1.05 s recovery, and the shield the wide arc and the low block cost. Same
+  scripted input in both runs (hold `Y` from frame 60, no attack, stand at the spawn), read back from the panel:
+
+  | Time with the shield up | First pass | Second pass |
+  | --- | --- | --- |
+  | 25 s | 72 | 95 |
+  | 45–50 s | 34 at 50 s | 80 at 45 s |
+  | 60–65 s | 14 at 60 s | 65 at 65 s |
+  | 80 s | 2 | 65 |
+  | 90 s | 2, then Ash went down | 65 |
+  | 120 s | 100 after the respawn | 65 |
+
+  The second pass loses some health while the three enemies settle around the shield, then holds 65 from 65 s to 120 s,
+  and Ash never went down. Evidence: `shots/stevie3d_tuning_before.png` (2/100 at 80 s) and
+  `shots/stevie3d_tuning_after.png` (65/100 at 120 s).
 - **One sword.** `A` is the sword. A tap swings light (0.34 s, 16 damage, 2.6 m, 4 stamina, 1 point of wear); holding
   `A` for 0.3 s and letting go swings heavy (0.62 s, 36 damage, 3.3 m, 20 stamina, a wide 72° arc, 3 points of wear).
   The swing turns Ash toward the nearest target inside 4 m, so the pad alone can land a hit. The blade is a drawn box

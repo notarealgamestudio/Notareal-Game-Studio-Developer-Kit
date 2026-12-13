@@ -28,7 +28,7 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
 
 | Function | Purpose | Gotchas |
 | --- | --- | --- |
-| `FK[]` table | one row per enemy kind: health, damage, sight, speeds, reach, body, radius, wind-up, wake, stand-off | A new enemy is a row, not a new state machine |
+| `FK[]` table | one row per enemy kind: health, damage, sight, speeds, reach, body, radius, wind-up, wake, recovery, stand-off | A new enemy is a row, not a new state machine |
 | `foe_update(i, dt)` | the shared state machine | `sees` uses a wider cone for the brute; the archer takes the `ranged` branch inside `FOE_CHASE` |
 | `spawn_arrow(i)`, `arrow_update(dt)` | the archer's shot | Aimed at Ash's chest, so a still target is hit |
 | `start_swing(heavy)` | begins a swing and spends stamina and sword wear | Refuses when blocking, broken or mid-swing |

@@ -1,3 +1,55 @@
+## 2026-12-13 - Freebuff - Legend Of Stevie: the fight tuned so a shield player survives
+
+Owner: "Three enemies on the plateau kill Ash in about twenty seconds. Tune the archer and brute timings so a player
+who uses the shield survives, and show the before and after numbers from the panel."
+
+Files inspected: `ds/engine/stevie3d/source/main.c` (the `FoeKind` table, `foe_update`, `hurt_ash`, the shield facing in
+`step`, `hud`), `ds/tools/dsrun.py`, `ds/tools/readpanel.py`, `docs/LEGEND_OF_STEVIE.md`, `docs/STATUS.md`.
+
+Files changed: `ds/engine/stevie3d/source/main.c`, `ds/engine/stevie3d/nr_stevie3d.nds` (110,468 B, md5
+`fc96d7e0e7a70552b11f80fcc3a3a904`), `docs/LEGEND_OF_STEVIE.md`, `docs/STATUS.md`,
+`docs/joy-knowledge/{functions,problems-and-fixes}.md`, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `docs/SESSION_LOG.md`,
+`ds/kit/nrknowledge.js`, `shots/stevie3d_tuning_before.png`, `shots/stevie3d_tuning_after.png`.
+
+Done:
+
+- **Each enemy kind now owns its recovery time.** `FoeKind` gained a `rec` field, and `FOE_RECOVER` takes `k->rec` instead
+  of the hard-coded `ranged ? 1.30 : 0.6`. Husk 0.60 s, brute 1.05 s, archer 2.20 s.
+- **The archer is slower and much less deadly.** 7 → 5 damage, a 0.70 → 0.95 s draw, a 1.30 → 2.20 s recovery (a shot
+  about every 3.2 s), sight 15 → 13.5 m, a stand-off of 7 → 8.5 m, and its first post moved to `{-13, 32}`, 19 m from
+  the spawn and outside its own sight, so it no longer opens the fight from behind Ash.
+- **The brute telegraphs its blow.** 20 → 14 damage, a 0.62 → 0.85 s wind-up, a 1.05 s recovery and a 2.0 → 1.8 m/s
+  chase.
+- **The shield had a real facing bug, and that was the real killer.** Its facing test compared a *squared* distance with
+  20, so it only turned Ash inside 4.5 m; the archer stood 7 m away, so every arrow hit his side whatever the player did.
+  It now faces the nearest enemy at any distance, covers about 220° (front and both shoulders, so one raised shield can
+  hold against enemies on both sides), and a block costs 60 % of the damage + 2.5 stamina instead of 90 % + 4.
+- **The panel shows the stamina number** next to the bar (new, at x = 188, y = 62), so a shield that is running out can
+  be seen.
+
+Commands and results: `make -j8` in `ds/engine/stevie3d` → the ROM above. Two scripted runs in `ds/` with
+`python3 tools/dsrun.py`, both holding `Y` from frame 60 to the end, no attack, standing at the spawn; every shot read
+back with `ds/tools/readpanel.py` (whole-row pixel match, distance 0 = exact):
+
+| Time with the shield up | Old ROM | New ROM |
+| --- | --- | --- |
+| 25 s | 72/100 | 95/100 |
+| 30 s | 53/100 | 90/100 |
+| 50 s | 34/100 | 80/100 (45 s) |
+| 60 s | 14/100 | 65/100 (65 s) |
+| 80 s | 2/100 | 65/100 |
+| 100 s | `ASH IS DOWN`, then 100/100 after the respawn | 65/100 |
+| 120 s | 100/100 (after the death) | 65/100 |
+
+The old run went down between 90 s and 100 s. The new run loses some health while the three enemies settle around the
+shield, then holds 65/100 from 65 s to 120 s and never goes down. Stamina stayed above 84 in every sampled new frame.
+The after run also shows the stagger: `ARCHER 70/70 PATROL` at 15 s while the husk and the brute are already in the
+fight, so the archer joins last.
+
+Not verified: any of this on the RG DS Plus, the frame rate, audio, the chest repair of a broken sword, and the stylus.
+The fight numbers are still constants in `source/main.c`; the editable data file and the on-screen tuning page are the
+next step.
+
 ## 2026-12-13 - Freebuff - Legend Of Stevie: a third enemy (archer), Ash's shield, and a sword that wears out
 
 Owner: "hopefully this will be a little more detailed of a plan to help you expand upon what you've already done"

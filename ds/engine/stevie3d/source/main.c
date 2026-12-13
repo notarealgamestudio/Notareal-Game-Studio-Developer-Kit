@@ -210,23 +210,23 @@ typedef struct
 {
     const char *name, *sees, *falls, *wakes, *hits;
     int maxhp, dmg, blocks, ranged;
-    // sight m, walk, run, strike m, body, radius, wind-up s, wake s, ranged stand-off m
-    float sight, patrol, chase, strike, scale, rad, wind, wait, keep;
+    // sight m, walk, run, strike m, body, radius, wind-up s, wake s, recover s, ranged stand-off m
+    float sight, patrol, chase, strike, scale, rad, wind, wait, rec, keep;
 } FoeKind;
 static const FoeKind FK[FOE_N] =
 {
     { "HUSK",  "THE HUSK SAW YOU",  "THE HUSK FALLS",  "ANOTHER HUSK WAKES",       "THE HUSK HIT YOU",
-      100, 12, 0, 0, 16.0f, 1.5f, 3.6f, 2.9f, 1.00f, 0.55f, 0.45f, 6.0f, 0.0f },
+      100, 12, 0, 0, 16.0f, 1.5f, 3.6f, 2.9f, 1.00f, 0.55f, 0.45f, 6.0f, 0.60f, 0.0f },
     { "BRUTE", "THE BRUTE SAW YOU", "THE BRUTE FALLS", "THE BRUTE RISES",          "THE BRUTE HIT YOU",
-      180, 20, 1, 0, 13.0f, 1.0f, 2.0f, 3.1f, 1.32f, 0.80f, 0.62f, 9.0f, 0.0f },
+      180, 14, 1, 0, 13.0f, 1.0f, 1.8f, 3.1f, 1.32f, 0.80f, 0.85f, 9.0f, 1.05f, 0.0f },
     { "ARCHER", "THE ARCHER SAW YOU", "THE ARCHER FALLS", "ANOTHER ARCHER STEPS OUT", "THE ARCHER HIT YOU",
-      70, 7, 0, 1, 15.0f, 1.2f, 2.6f, 0.0f, 0.95f, 0.50f, 0.70f, 7.0f, 7.0f },
+      70, 5, 0, 1, 13.5f, 1.2f, 2.6f, 0.0f, 0.95f, 0.50f, 0.95f, 7.0f, 2.20f, 8.5f },
 };
 static const float POST[FOE_N][FOE_POSTS][2] =
 {
     { { -3.5f, 4.0f }, { 5.0f, -3.0f }, { -8.0f, -9.0f } },     // husk posts
     { { 7.0f, 9.0f }, { -9.0f, 5.0f }, { -1.0f, -9.0f } },      // brute posts, the first one in view of the spawn
-    { { -12.0f, 26.0f }, { 14.0f, 30.0f }, { -18.0f, -4.0f } }, // archer posts, the first one in sight of the spawn
+    { { -13.0f, 32.0f }, { 14.0f, 30.0f }, { -18.0f, -4.0f } }, // archer posts, the first one out of sight of the spawn
 };
 
 typedef struct { float x, y, z, vx, vy, vz, t; int live; } Arrow;
@@ -311,10 +311,11 @@ static void hurt_ash(float dmg, float kx, float kz, const char *who)
 {
     if (hp <= 0.0f) return;
     float dd = sqrtf(kx * kx + kz * kz);
-    // the shield takes a blow that comes at Ash's front; the arms pay for it out of stamina
-    if (blocking && stamina > 2.0f && dd > 0.01f && (-kx / dd) * sinf(yaw) - (-kz / dd) * cosf(yaw) > 0.15f)
+    // the shield is a broad round shield: it covers the front and both shoulders (about 220 degrees) and only the
+    // back is open, so one raised shield can hold against three enemies that stand around him. The arms pay stamina.
+    if (blocking && stamina > 2.0f && dd > 0.01f && (-kx / dd) * sinf(yaw) - (-kz / dd) * cosf(yaw) > -0.35f)
     {
-        stamina -= dmg * 0.9f + 4.0f;
+        stamina -= dmg * 0.6f + 2.5f;             // a block is cheap enough that three enemies cannot drain the shield dry
         if (stamina < 0.0f) stamina = 0.0f;
         hurtT = 0.12f;
         px += kx / dd * 0.10f; pz += kz / dd * 0.10f;
@@ -463,7 +464,7 @@ static void foe_update(int i, float dt)
                 if (k->ranged) spawn_arrow(i);
                 else if (d < k->strike) hurt_ash((float)k->dmg, dx, dz, k->hits);
             }
-            f->state = FOE_RECOVER; f->t = k->ranged ? 1.30f : 0.6f;
+            f->state = FOE_RECOVER; f->t = k->rec;               // each kind rests for its own time, from the table
         }
         break;
     case FOE_RECOVER:
@@ -856,6 +857,7 @@ static void hud(void)
     sprintf(b, "GEOM LOAD %d%% OF DS LIMIT AT 60 FPS", vertCount * 60 / (VERTS_PER_SEC / 100)); text(6, 50, b, vertCount * 60 / (VERTS_PER_SEC / 100) > 100 ? red : gr);
     text(6, 62, "STAMINA", gr); rect(64, 62, 120, 6, RGB15(4, 4, 6) | BIT(15));
     rect(64, 62, (int)(120 * stamina / 100.0f), 6, stamina > 25 ? grn : red);
+    sprintf(b, "%d", (int)(stamina + 0.5f)); text(188, 62, b, stamina > 25 ? wh : red);
     sprintf(b, "X %d  Z %d  Y %d  %s%s", (int)px, (int)pz, (int)py, climbing ? "CLIMB " : "", onground ? "GROUND" : "AIR");
     text(6, 72, b, gr);
     int mx = 6, my = 86, ms = 4;
@@ -984,17 +986,29 @@ static void step(float dt)
     float gy = ground(px, pz);
     if (py <= gy) { py = gy; vy = 0; onground = 1; } else onground = 0;
     if (onground && !climbing && stamina < 100.0f) { stamina += 22.0f * dt; if (stamina > 100.0f) stamina = 100.0f; }
-    // a raised shield turns Ash toward the nearest threat, so the blow lands on the shield and not on his back
+    // A raised shield turns Ash toward the nearest enemy, so the body behind the shield is the one about to swing.
+    // The old test compared a squared distance with 20, so it only turned him inside 4.5 m and walked into blows
+    // with his side open; an arrow is only faced when no enemy is left to face.
     if (blocking)
     {
-        float best = 20.0f; int bi = -1;
+        float best = 1e9f, tx = px, tz = pz; int have = 0;
         for (int i = 0; i < FOE_N; i++)
         {
             if (foe[i].state == FOE_DEAD) continue;
             float ddx = foe[i].x - px, ddz = foe[i].z - pz, dd = ddx * ddx + ddz * ddz;
-            if (dd < best) { best = dd; bi = i; }
+            if (dd >= best) continue;
+            best = dd; tx = foe[i].x; tz = foe[i].z; have = 1;
         }
-        if (bi >= 0) yaw = atan2f(foe[bi].x - px, -(foe[bi].z - pz));
+        if (!have)
+            for (int i = 0; i < ARROW_N; i++)
+            {
+                Arrow *a = &arrow[i];
+                if (!a->live) continue;
+                float ddx = a->x - px, ddz = a->z - pz, dd = ddx * ddx + ddz * ddz;
+                if (dd >= best) continue;
+                best = dd; tx = a->x; tz = a->z; have = 1;
+            }
+        if (have) yaw = atan2f(tx - px, -(tz - pz));
     }
     combat_update(dt);
 }

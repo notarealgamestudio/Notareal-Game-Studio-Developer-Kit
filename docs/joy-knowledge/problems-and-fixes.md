@@ -45,6 +45,22 @@ VERIFY: Guard 171/180 GUARD, break at 162/180 OPEN, 0/180 DEAD; shots/stevie3d_b
 ```
 
 ```
+PROBLEM: Three enemies on a plateau kill the player in about twenty seconds, even with the shield up.
+CONTEXT: stevie3d fight; archer and brute timings; shield facing.
+CAUSE: Three things together. The archer fired every 2 s for 7 damage and could see the spawn from 14 m; the brute
+    wound up in 0.62 s for 20 damage; and the shield's facing test compared a squared distance with 20, so it only
+    turned Ash inside 4.5 m. Every arrow from the archer 7 m away hit his side, and the brute's blows came faster than
+    a player could answer. Holding Y still lost health every few seconds and Ash went down at about 90 s.
+FIX: Stagger the archer (first post 19 m out, outside its 13.5 m sight), slow the archer to a 0.95 s draw, a 2.20 s
+    recovery and 5 damage, slow the brute to a 0.85 s wind-up, a 1.05 s recovery, 14 damage and a 1.8 m/s chase, give
+    each kind its own recover time in the kind table, face the nearest enemy over any distance, widen the block to the
+    front and both shoulders (about 220°), and cut the block cost from 90 % of the damage + 4 to 60 % + 2.5 stamina.
+VERIFY: Same scripted run (hold Y from frame 60, no attack, 120 s), panel read back: first pass 72 at 25 s, 34 at 50 s,
+    14 at 60 s, 2 at 80 s, down before 100 s; second pass 95, 80, 65, 65, 65 and never down. Shots
+    stevie3d_tuning_before.png and stevie3d_tuning_after.png.
+```
+
+```
 PROBLEM: A broken sword left Ash with no attack.
 CONTEXT: stevie3d fight, sword wear.
 CAUSE: Wear counted down with no path back.

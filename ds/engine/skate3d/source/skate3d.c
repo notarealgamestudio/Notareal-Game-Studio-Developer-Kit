@@ -117,16 +117,16 @@ static void select_level(int i)
 }
 // bottom-screen combo coach (SKCH section): seven move cards. The defaults mirror kit/nrkit.js SKATE_COACH.
 typedef struct { char name[16], combo[16], hint[16]; } Coach;
-static Coach COACH[7] = {                                     /* the owner's pad: B ollie, DIR + Y flip, DIR + A grab, DIR + X grind, UP/DOWN manual, L/R spin */
+static Coach COACH[7] = {                                     /* the owner's pad: B ollie, DIR + Y flip, DIR + A grab, DIR + X grind, UP/DOWN manual, LEFT/RIGHT spin */
     { "OLLIE", "HOLD, RELEASE", "HOLD B, RELEASE" },
     { "KICKFLIP", "IN AIR", "LEFT + Y IN AIR" },
     { "GRAB", "IN AIR", "DIR + A IN AIR" },
     { "GRIND", "NEAR RAIL", "DIR + X AT RAIL" },
     { "MANUAL", "ON GROUND", "TAP UP THEN DOWN" },
-    { "SPIN", "IN AIR", "L / R IN AIR" },
+    { "SPIN", "IN AIR", "LEFT / RIGHT IN AIR" },
     { "SPECIAL", "METER FULL", "FULL BAR + KEY" }
 };
-static const char *COACH_GLYPH[7] = { "B", "Y", "A", "X", "D-PAD", "L/R", "GOLD" };
+static const char *COACH_GLYPH[7] = { "B", "Y", "A", "X", "D-PAD", "D-PAD", "GOLD" };
 static void load_coach(void)
 {
     const NrgHeader *H = (const NrgHeader *)nr_gamedata; if (!H->used) return;
@@ -153,7 +153,7 @@ static void load_cfg(void)
 
 // world state
 static float sx, sz, sy, vy, yaw, yawvis, spd, camyaw, spin, pitch_s, roll_s;
-static float spin_acc;      /* the spin rate of this air, degrees a frame: it builds while the shoulder is held */
+static float spin_acc;      /* the spin rate of this air, degrees a frame: it builds while LEFT or RIGHT is held */
 static char air_last[64];   /* the last flip or grab of this air, so the spin is named with it (540 KICKFLIP) */
 static int wr_t, wr_side, hp_done; static float wr_yaw;          // wall ride timer / side / heading, handplant done
 static float vz_air;                                  // sideways drift of a vert air: out over the coping, then pulled back into the ramp
@@ -1118,18 +1118,18 @@ static void skate_hud(void)
 }
 /* The move list: opened with the TRICKS button, pauses the run until BACK (or B) is tapped.
  * It follows the owner's list, section for section and key on top with the move under it. Every row is a move this
- * engine really does on this pad. A DS ROM reads two shoulder buttons (L and R), so on the RG DS Plus the L1 and L2
- * buttons both arrive as L, and R1 and R2 both arrive as R; that is why the depth of the list sits on L and R. */
+ * engine really does on this pad. The air spin is on LEFT and RIGHT, as the owner asked: the direction buttons turn
+ * him and the two top shoulder buttons stay L and R. */
 typedef struct { const char *title, *note; const char *row[16][2]; int n; } MovePage;
 static const char *type_name(int t) { static const char *N[8] = { "GRAB", "FLIP", "GRIND", "MANUAL", "MISC", "LIP", "FLATLAND", "TOUCH" }; return (t >= 0 && t < 8) ? N[t] : "?"; }
 #define NMOVE ((int)(sizeof MOVE_PAGES / sizeof MOVE_PAGES[0]))
 static const MovePage MOVE_PAGES[] = {
     { "SKATER AND BOARD CONTROLS", "", {
         { "UP", "PUSH, ROLL FASTER" },
-        { "LEFT/RIGHT", "STEER" },
+        { "LEFT/RIGHT", "STEER. IN AIR: SPIN" },
         { "DOWN", "BRAKE, ROLL BACK" },
         { "B", "OLLIE. HOLD: CROUCH" },
-        { "L / R", "SPIN IN THE AIR" },
+        { "L / R", "NATAS SPIN ON A WALL" },
         { "R", "REVERT ON RAMP" },
         { "Y + DIR", "FLIP IN THE AIR" },
         { "A + DIR", "GRAB, HOLD A" },
@@ -2237,11 +2237,11 @@ static int skate_game(void)
                      * it at the middle of the level and fired it there - the third way a wall threw the skater in. */
                     if (wr_t == 0 || (ku & K_OLLIE)) { if ((ku & K_OLLIE) && wr_t > 0) add_trick("WALLIE", 120); wr_t = 0; yaw = wr_yaw; yawvis = yaw; vy = 0.13f; spd = 0.1f; }   /* B off the wall: wallie */
                 }
-                { int sdir = (kh & KEY_R) ? 1 : (kh & KEY_L) ? -1 : 0;   /* the shoulders spin; the pad picks the trick direction */
-                  /* The turn starts at the measured rate (180 degrees in 20 air frames on the flat, 30 off a pipe)
-                   * and builds while the shoulder is held, the way a spin carries in the reference: +0.5 a frame to
-                   * a top of 20. The reference lands the spin at about 14 degrees a frame on a 30 Hz step (about
-                   * 7 on our 60); here an air is about a second, so the build is what lets a 540, 720 or 900 fit. */
+                { int sdir = (kh & KEY_RIGHT) ? 1 : (kh & KEY_LEFT) ? -1 : 0;   /* the pad turns the board in the air; L and R stay L and R */
+                  /* The owner asked for the direction buttons to turn him in the air, and the same in Jabroni Hawk
+                   * (icw house.c). The turn starts at the measured rate (180 degrees in 20 air frames on the flat,
+                   * 30 off a pipe) and builds while the pad is held, the way a spin carries in the reference:
+                   * +0.5 a frame to a top of 20. */
                   float base = vert ? 7.0f : 9.0f + SV.st[4];
                   if (sdir && spin_acc < base) spin_acc = base;
                   if (sdir) { spin_acc += 0.50f; if (spin_acc > 20.0f) spin_acc = 20.0f; }

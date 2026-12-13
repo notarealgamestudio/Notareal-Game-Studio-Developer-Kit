@@ -818,3 +818,25 @@ The code change that took the INPUT TEST screen out of `ui.c` did not rebuild th
 "THE POOL" level card at frame 300; the pause menu was not opened, so the START/SELECT menu was not looked at.
 
 The pack `downloads/Notareal_ROMs_all_updated_2026-12-13.zip` was made again with this ROM (7,394,460 B).
+
+## The air spin is on the direction buttons (2026-12-13, fourth pass)
+
+The owner asked for the direction buttons to turn him in the air and said the two top buttons are L and R, not left and
+right. Jabroni Hawk already turned on the D-pad; this skater still read `KEY_L` and `KEY_R` for the spin and gave the pad
+only the flip and grab direction.
+
+`sdir` now reads `KEY_LEFT` and `KEY_RIGHT`, so LEFT and RIGHT turn the board in the air, and they still pick the flip
+(after Y) and the grab row (after A, with L or R as the row modifier). L and R keep the nollie (L + B), the revert and the
+Natas spin. The coach card reads `LEFT / RIGHT IN AIR`, the move list says `LEFT/RIGHT  STEER. IN AIR: SPIN`, and its
+L / R row is now the Natas spin.
+
+Driven in DeSmuME with `ds/tools/skatebot.py` on `nr_skate3d.nds`, an ollie then 16 frames held:
+
+* RIGHT: yaw 0 to -147.0 degrees.
+* LEFT: yaw 0 to +217.5 degrees.
+* R alone: yaw stayed 0.0.
+* L alone: yaw stayed 0.0.
+
+ROM `glorified_crew.nds` 585,092 B, md5 `493fc4782ef210d6d92b2e1fb6053e4c`, sections SKCF/SKPK/SKLV/SKCH/SKLM/ASET/MUSC.
+Not checked: the flip and grab rows after this change, the feel on the handheld, and Jabroni Hawk in a played air (its
+code already read the D-pad and is unchanged).

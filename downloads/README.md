@@ -1,9 +1,9 @@
 # ROM pack (13 December 2026, latest): `Notareal_ROMs_all_updated_2026-12-13.zip`
-7,394,460 B, 38 files, the same `roms/<console>` layout as before, with a fresh `README.txt` (size and md5 per file, and
+7,394,527 B, 38 files, the same `roms/<console>` layout as before, with a fresh `README.txt` (size and md5 per file, and
 which core opens which folder). New in it: **Somari Maker** 526,724 B `098b9cce` (the Sonic x Mario art repaint),
 **ICW Indie Promotion** 2,012,548 B `de3d9251` (new arena floor and crowd textures, John Pork's money spread) and
-**Tony Soprano Pro Skater** 585,092 B `88188327` (the control test screen is out of the pause menu; the shipped build
-before this pack still had it). N64, SNES, GB, GBA, NES and PSX ROMs are unchanged: their toolchains are not installed
+**Tony Soprano Pro Skater** 585,092 B `493fc478` (the control test screen is out of the pause menu, and LEFT /
+RIGHT now spin the skater in the air while the top L and R stay L and R). N64, SNES, GB, GBA, NES and PSX ROMs are unchanged: their toolchains are not installed
 on the build machine. The three DS games for `roms/NDS` are also in `Notareal_DS_2026-12-12.zip` below.
 
 # Fresh DS ROMs: Somari Maker ON/OFF switch, ICW handheld, Tony Soprano (13 December 2026)

@@ -1,3 +1,16 @@
+## 2026-12-13 - Freebuff - The air spin moves to the direction buttons in Tony Soprano
+
+Owner: "do you understand the difference between the left and right buttons on the directional pad and the l and r
+buttons on the top, i gave you instructions you ignored". He had already asked for the direction buttons to turn him in
+the air; Jabroni Hawk (icw house.c) did it, and this skater still spun on L and R.
+
+`sdir` in `ds/engine/skate3d/source/skate3d.c` reads `KEY_LEFT` / `KEY_RIGHT` now. L and R keep the nollie, the revert
+and the Natas spin. The coach card and the move list were changed to match. Driven in DeSmuME with `skatebot.py`: an
+ollie then 16 frames of RIGHT turned yaw 0 to -147.0, LEFT 0 to +217.5, and R or L alone left yaw at 0.0.
+
+ROM `glorified_crew.nds` 585,092 B, md5 `493fc478`. The pack `Notareal_ROMs_all_updated_2026-12-13.zip` was made again
+(7,394,527 B). Not checked: the flip and grab rows after the change, the handheld.
+
 ## 2026-12-13 - Freebuff - The shipped Tony Soprano ROM still had the pad screen
 
 The INPUT TEST screen was taken out of `ui.c` earlier today, but this game's ROM was not built again after that. The

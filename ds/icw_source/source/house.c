@@ -64,7 +64,7 @@ static float gbal, gvel, gpos, mbal, mvel, grind_mult;
 static int ln_air, bank_t;       /* the combo stays open for a moment after a grind or a manual, the way THPS links tricks */
 /* The owner's layout, the same one the Tony Soprano DS skater uses: the flip, the grab, the grind and the lip trick
  * come from one direction table, manuals and flatland sit on d-pad taps, the specials on two directions then a button,
- * and only the spin, the nollie and the revert stay on the two shoulder buttons. */
+ * and only the nollie and the revert stay on the two shoulder buttons. */
 static int flip_n, flip_t, man_tap, man_tap_t, man_btn, man_btn_t, up2_t, seq_a, seq_b, seq_t, gtap_t;
 static int atap_t, flat_t, flat_id, manual_t, grind_t, hold_done, endless_done, bank_tap_t, touch_cd, wall_done;   /* timers for the move book rows */
 static float body_ang; static int body_t, body_dir;                                             /* a body flip: backflip and front flip */

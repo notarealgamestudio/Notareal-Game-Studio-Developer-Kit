@@ -237,4 +237,25 @@ conveyor push and the scroll crush, and `p_bump()` flips the switch.
 **Not verified:** the RG DS Plus; the stylus placing the three new items in the editor (the emulator here reports a stuck
 pen); the sound of the switch.
 
-ROM: `somari_maker.nds` 526,724 B, md5 `ae72d3d2`.
+ROM: `somari_maker.nds` 526,724 B, md5 `e1c94d06`.
+
+## 15. The stylus answers every tap (2026-12-13)
+
+Owner: "you messed up the touch screen on somari as well". The stylus worked for the first tap only: the title took one
+tap and nothing after it answered.
+
+Cause: the tap detector took the pen bit from the ARM9's own key word (`keysHeld()`), and that word reports `X`, `Y` and
+`TOUCH` as held on every frame (measured `0x5C00` with no key down). So the detector saw one endless press. It counted
+the first press, then ignored everything, because a press that never lifts can not start again.
+
+Fix in `source/main.c` and `source/snd.c`: `snd_input()` now keeps the ARM7's key word in `snd_keys`, and the loop takes
+the pen bit from it. The ten plain buttons still come from libnds; `X` and `Y` come from the ARM7 word too, so they
+follow the same rule. The tap rule itself is unchanged (two samples within 6 px, or the third sample of a drag).
+
+**Checked in DeSmuME:** tap at frame 160 opens the menu, tap at frame 230 opens `BUILD LEVELS`
+(`screens/somari_second_tap.png`). Before the fix the second tap did nothing. A tap at `y = 29` opens `BUILD LEVELS` and
+one at `y = 108` opens `100 LIVES CHALLENGE`, so the pen position matches the picture.
+
+**Not verified:** the stylus on the RG DS Plus.
+
+ROM: `somari_maker.nds` 526,724 B, md5 `e1c94d06`.

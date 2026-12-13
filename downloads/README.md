@@ -1,11 +1,14 @@
-# Fresh DS ROMs: Somari Maker ON/OFF switch, ICW handheld, Tony Soprano (12 December 2026, latest)
+# Fresh DS ROMs: Somari Maker ON/OFF switch, ICW handheld, Tony Soprano (13 December 2026, latest)
 `downloads/Notareal_DS_2026-12-12.zip` holds the three DS games for `roms/NDS` and a README with the sizes and md5s.
 
-- **Somari Maker.nds** 526,724 B `ae72d3d2`: the GADGETS tab has ON/OFF SWITCH, BLOCK: SOLID ON and BLOCK: SOLID OFF.
+- **Somari Maker.nds** 526,724 B `e1c94d06`: the stylus answers every tap again (it answered the first tap only, because
+  the tap detector read the pen bit from the ARM9 key word, which says X, Y and TOUCH are held all the time). Seen in
+  DeSmuME: a tap opens the menu, the next tap opens BUILD LEVELS. Section 15 of `ds/docs/SOMARI_MAKER.md` has the detail.
+  The ROM also has the GADGETS tab ON/OFF SWITCH, BLOCK: SOLID ON and BLOCK: SOLID OFF.
   Bump the switch from below and the block types swap between solid and pass-through. Seen in DeSmuME on a test course in
   both directions; the title is on screen at frame 120. The handheld, the stylus placing the new items, and the sound were
-  not checked. Section 14 of `ds/docs/SOMARI_MAKER.md` has the detail and four screens.
-- **ICW Indie Promotion.nds** 2,011,524 B `3799c5fd`: the town pad follows the screen. The buttons are turned by the
+  The stylus on the handheld was not checked.
+- **ICW Indie Promotion.nds** 2,011,524 B `5cae619f`: the town pad follows the screen. The buttons are turned by the
   camera heading, so UP is the way the camera looks, DOWN is back toward you, and RIGHT and LEFT are your right and
   left, whichever way the town was entered or the car was left. Jabroni Hawk is on the NOTAREAL POCKET handheld list (nine
   games) and the main menu keeps its four buttons. Seen in DeSmuME: the logo at frame 120, then the menu; on a build
@@ -15,7 +18,9 @@
   shop) and three new interiors. Talking to people now offers three answers, and each one moves a friendship count that is
   saved. As SQUID or AUSTIN, at friendship 2 or more, a fourth answer, ASK HER OUT, starts a relationship with JANICE,
   HEMAVATI or MARIAH. Seen in DeSmuME: Ponyville and its map, the club sign and its inside, Janice's question and answers,
-  FRIEND 2, ASK HER OUT at friendship 4, the money go $120 to $180 and JANICE appear in the phone title bar.
+  FRIEND 2, ASK HER OUT at friendship 4, the money go $120 to $180 and JANICE appear in the phone title bar. This build:
+  the roster picker's page 2 also opens with the D-pad (RIGHT on the last tile, LEFT on the first), because the owner's
+  L button did not answer; L and R still work here.
 - **Tony Soprano Pro Skater - Glorified Crew.nds** 586,116 B `5556c598`: the 107-trick build. The overhead map letters are
   gold badges with the letter itself on them, so S K A T E R S reads as letters instead of seven gold coins; the white
   cross is you. The start is quiet now: the 1320 Hz tone that played on every A press is gone, and so is the two-note
@@ -26,7 +31,7 @@ The ICW hit freeze and camera shake were already in `match.c` (`thud()`, `hit_st
 that work needed no new code. Not verified for any of the three: the RG DS Plus and the sound.
 
 # ICW: Jabroni Hawk on the NOTAREAL POCKET handheld (12 December 2026, latest)
-`ICW Indie Promotion.nds` is 2,011,524 B (md5 `3799c5fd`).
+`ICW Indie Promotion.nds` is 2,011,524 B (md5 `5cae619f`).
 
 The owner asked for the skater on the NOTAREAL POCKET handheld, and not on the main menu. The handheld list in
 `ds/icw_source/source/world.c` had eight arcade cabinets; it now has nine games, and JABRONI HAWK is the last one,

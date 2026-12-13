@@ -994,8 +994,13 @@ colours, build, height, `.fin`, `.heel`. No other file needs to change. `cast_th
 if the new wrestler should have an entrance song.
 
 **The second page.** `pick_cast()` in `cast.c` now shows twelve per page (six across, two rows). More than twelve makes
-`PAGE 1/2` (or more); L and R switch pages and start the page on its first tile, the D-pad stays inside the page, and the
-footer reads `L/R: PAGE   D-PAD + A: PICK   B: BACK`. `ROSTER[24]` in `main.c` holds page 1 (the original twelve) and page
+`PAGE 1/2` (or more); L and R switch pages and start the page on its first tile, and the footer reads
+`L/R: PAGE   D-PAD + A: PICK   B: BACK`.
+
+**The D-pad turns the page too (2026-12-13).** The owner reported that `L` did nothing on his handheld. L and R do work
+here (an `L` press on page 1 showed `PAGE 2/2`), so the code path was right; to give the second page a way in that does
+not need a shoulder button, `RIGHT` on the last tile now opens the next page and `LEFT` on the first tile opens the
+previous page. Inside a page the D-pad still moves one tile. `ROSTER[24]` in `main.c` holds page 1 (the original twelve) and page
 2 (the twelve slots), so `CHOOSE YOUR WRESTLER`, `CHOOSE YOUR OPPONENT` and `EXPLORE AS...` all have two pages. The story
 list (`STORY[9]`) is unchanged: a slot needs a written story before it belongs there.
 
@@ -1008,4 +1013,7 @@ list (`STORY[9]`) is unchanged: a slot needs a written story before it belongs t
 
 NOT CHECKED: a match played as a slot or against one; the L/R page keys on real hardware; the touch tapping on page 2.
 
-ROM `icw.nds` 2,011,524 B, md5 `3799c5fd` (was 2,010,500 B, `c6d49bb5`).
+ROM `icw.nds` 2,011,524 B, md5 `5cae619f` (was `3799c5fd`; the twelve slots first shipped as `3799c5fd`).
+
+**Seen in DeSmuME (2026-12-13):** `EXPLORE AS...` on `PAGE 1/2` with STEVE highlighted; one `LEFT` shows `PAGE 2/2` with
+`SLOT 12` highlighted (`screens/roster_page2_dpad.png`).

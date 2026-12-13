@@ -13,6 +13,7 @@ void snd_stop(int ch) { if (ch >= 0) post(head(MB_KILL, ch, 0, 0), 0, 0, 0); }
 void snd_master(int vol) { post(head(MB_MASTER, 0, vol, 0), 0, 0, 0); }
 void setTransferInputData(touchPosition *touch, u16 buttons);
 touchPosition snd_touch;   // the ARM7's last pen reading (px/py on the touch screen); valid while KEY_TOUCH is held
+u16 snd_keys;              // the ARM7's last key word: the only honest source for X, Y and TOUCH
 void snd_input(void)
 {
     Mailbox *mb = MAILBOX; if (mb->magic != MB_MAGIC_ARM7) return; touchPosition t = { 0 };
@@ -22,6 +23,7 @@ void snd_input(void)
     // Copy the pen position only while the pen is down. The old test compared the ARM7 register's touch bit
     // (KEYXY_TOUCH) against a word that carries KEY_TOUCH, so it was always true: libnds then saw a touch every
     // frame and the editor took the first tap only, because every tap after it looked like the same held press.
+    snd_keys = k;
     if (k & KEY_TOUCH) { t.rawx = mb->rawx; t.rawy = mb->rawy; t.px = mb->px; t.py = mb->py; snd_touch = t; }
     setTransferInputData(&t, k);
 }

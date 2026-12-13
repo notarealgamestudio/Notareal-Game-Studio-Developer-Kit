@@ -1,3 +1,26 @@
+## 2026-12-13 - Freebuff - Somari answers every tap, and the ICW page 2 answers the D-pad
+
+Owner: "the l button didnt seem to work by the way, also you messed up the touch screen on somari as well".
+
+**Somari Maker: the touch stopped after the first tap.** The tap detector read the pen bit from the ARM9's own key word,
+and that word reports `X`, `Y` and `TOUCH` as held on every frame (`0x5C00` with no key down), so the detector saw one
+endless press: the title took the first tap and nothing after it answered. `snd_input()` now keeps the ARM7 key word in
+`snd_keys` and the loop takes the pen bit, and `X` / `Y`, from it; the ten plain buttons stay with libnds. Seen in
+DeSmuME: a tap at frame 160 opens the menu and a tap at frame 230 opens `BUILD LEVELS`; before the fix the second tap did
+nothing. A tap at `y = 29` opens `BUILD LEVELS` and one at `y = 108` opens `100 LIVES CHALLENGE`, so the pen position
+matches the picture. Detail in section 15 of `ds/docs/SOMARI_MAKER.md`.
+
+**ICW: the D-pad turns the roster page.** `L` does switch pages here (an `L` press on page 1 showed `PAGE 2/2`), so the
+code path was right and the handheld did not answer the shoulder button. `RIGHT` on the last tile now opens the next
+page and `LEFT` on the first tile opens the previous page. Seen in DeSmuME: `PAGE 1/2` with STEVE, one `LEFT` gives
+`PAGE 2/2` with `SLOT 12` highlighted. Detail in section 10 of `ds/docs/ICW_FIXES.md`.
+
+Not checked: the shoulder button or the stylus on the RG DS Plus.
+
+ROMs: `somari_maker.nds` 526,724 B md5 `e1c94d06` (was `ae72d3d2`); `icw.nds` 2,011,524 B md5 `5cae619f` (was
+`3799c5fd`). Copied to the artifacts, `downloads/ROMs_2026-12-12/roms/NDS/` and `downloads/Notareal_DS_2026-12-12.zip`.
+
+
 ## 2026-12-12 - Freebuff - The L+R pad test is off the ICW menu, and twelve wrestler slots are ready
 
 Owner: "I plan on making 12 more wrestlers, so we will need a 2nd screen of wrestlers to choose from I will send you the list

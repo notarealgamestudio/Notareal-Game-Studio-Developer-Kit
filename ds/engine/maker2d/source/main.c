@@ -19,6 +19,7 @@ void snd_master(int vol);
 void snd_input(void);
 void snd_stop(int ch);
 extern touchPosition snd_touch;
+extern u16 snd_keys;   // the ARM7 key word: X, Y and the pen bit are only true here
 extern const unsigned char nr_gamedata[];
 
 #include "mk_draw.h"
@@ -942,12 +943,19 @@ int main(int argc, char **argv)
 #endif
     for (;;)
     {
-        cpuStartTiming(3); touchPosition t; int was = pheld; snd_input(); scanKeys(); kh_ = keysHeld(); kd_ = keysDown(); touchRead(&t);
-        if ((kh_ & KEY_TOUCH) && (snd_touch.px || snd_touch.py)) t = snd_touch;   // the ARM7 owns the touch panel: use the pen position it reads
+        cpuStartTiming(3); touchPosition t; int was = pheld; snd_input(); scanKeys();
+        /* The ARM9 key word reports X, Y and TOUCH as held on every frame (measured 0x5C00 with no key down),
+         * so the pen bit was always true: the tap detector saw one endless press and answered the first tap only.
+         * The ten plain buttons come from libnds; X, Y and the pen come from the ARM7 word, as ICW does. */
+        { u16 xy = snd_keys & (KEY_X | KEY_Y); static u16 xy_prev;
+          kh_ = (keysHeld() & 0x03FFu) | xy; kd_ = (keysDown() & 0x03FFu) | (xy & ~xy_prev); xy_prev = xy; }
+        int pen = (snd_keys & KEY_TOUCH) != 0;
+        touchRead(&t);
+        if (pen && (snd_touch.px || snd_touch.py)) t = snd_touch;   // the ARM7 owns the touch panel: use the pen position it reads
         gfrm++;
         // the first touch sample can still be the previous touch's position: a press counts once two samples agree, on the 3rd sample of a moving
         // stylus (a drag), or at release with the last sample
-        { static int raw_was, pend, sx, sy; int raw = (kh_ & KEY_TOUCH) ? 1 : 0; pdown = prel = 0;
+        { static int raw_was, pend, sx, sy; int raw = pen; pdown = prel = 0;
           if (raw) { if (!raw_was) { pend = 1; sx = t.px; sy = t.py; } else if (pend) { if ((abs(t.px - sx) <= 6 && abs(t.py - sy) <= 6) || ++pend >= 3) { pend = 0; pdown = 1; } sx = t.px; sy = t.py; } }
           if (!raw && raw_was) { if (pend) { pend = 0; pdown = 1; lastx = sx; lasty = sy; } prel = 1; }
           pheld = raw && !pend; raw_was = raw; (void)was; }

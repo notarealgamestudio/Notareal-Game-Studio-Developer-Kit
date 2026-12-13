@@ -184,8 +184,20 @@ int pick_cast(u16 *sub, const char *title, const int *ids, int n, void (*top)(vo
             page = (page + ((k & KEY_R) ? 1 : pages - 1)) % pages;
             cur = page * per; dirty = 1;
         }
-        if (k & KEY_RIGHT) { int q = (cur - page * per + 1) % per; if (page * per + q < n) cur = page * per + q; dirty = 1; }
-        if (k & KEY_LEFT) { int q = (cur - page * per + per - 1) % per; if (page * per + q < n) cur = page * per + q; else { q = per - 1; while (q > 0 && page * per + q >= n) q--; cur = page * per + q; } dirty = 1; }
+        /* Past the last tile the D-pad turns the page too, so the second screen does not depend on the shoulder
+         * buttons alone (the owner reported that L did nothing on his handheld). */
+        if (k & KEY_RIGHT) {
+            int q = cur - page * per + 1;
+            if (q < per && page * per + q < n) cur = page * per + q;
+            else if (pages > 1) cur = ((page + 1) % pages) * per;
+            dirty = 1;
+        }
+        if (k & KEY_LEFT) {
+            int q = cur - page * per - 1;
+            if (q >= 0) cur = page * per + q;
+            else if (pages > 1) { int p2 = (page + pages - 1) % pages, q2 = per - 1; while (q2 > 0 && p2 * per + q2 >= n) q2--; cur = p2 * per + q2; }
+            dirty = 1;
+        }
         if (k & KEY_DOWN) { int q = cur - page * per + cols; if (q < per && page * per + q < n) cur += cols; dirty = 1; }
         if (k & KEY_UP) { int q = cur - page * per - cols; if (q >= 0) cur -= cols; dirty = 1; }
         if (k & KEY_TOUCH) {

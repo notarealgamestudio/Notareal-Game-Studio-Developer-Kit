@@ -1,3 +1,29 @@
+## 2026-12-13 - Freebuff - Jabroni Hawk: a faster spin, Tony Hawk spin combos, and ramps that keep the speed
+
+Owner: "The body spin needs to move faster so that you can do a 360 kickflip, a 360 heelflip, a 180, a 540, a 900, a
+720 ... I don't want my momentum to stay the same or slow down when I go up the ramps."
+
+Files changed: `ds/icw_source/source/house.c`; the ROM `ds/icw_source/icw.nds` and
+`ds/artifacts/icw_wrestling/icw_wrestling.nds` (2,011,524 B, md5 `3252ac8b838b06d853ee6081147ba13c`);
+`ds/docs/ICW_FIXES.md` section 18; `docs/SESSION_LOG.md`; `ds/kit/nrknowledge.js`; two shots.
+
+Done:
+
+- **The spin builds from the measured rate to a top of 20 degrees a frame** (7 off the lip, 9 on the flat, +0.5 a frame).
+  A flat ollie turns about 530 degrees, a 60-frame vert air about 1,000, so 540, 720 and 900 are reachable.
+- **The spin is named with the flip or grab**: `540 KICKFLIP`, `360 HEELFLIP`, `720 INDY`, 200 points a half turn. The
+  move list says to press Y for the flip and keep the direction held to spin.
+- **The ramp keeps the momentum**: no speed loss up a wall, pump +0.014, +0.006 coming down, top speed 0.44, a landing
+  pays air time back up to 0.44, and the flat bleeds it at half the old rate. The launch lift stays at 0.19 so the air
+  still comes down on the ramp.
+
+Commands and results: `make -j8` in `ds/icw_source` links clean. In DeSmuME a `-DSKATE_TEST` build shows
+`OLLIE + KICKFLIP + 540 KICKFLIP`, 760 points, from crouch, a flat kickflip and a held RIGHT. A pumped run into the far
+quarter pipe went from 223 points to 1,629 in one air.
+
+Not checked: a landed 720 or 900 (a fixed-length spin bails; the release has to be timed), the feel in the hands, the
+RG DS Plus, and whether 0.44 is too fast for the small floor.
+
 ## 2026-12-13 - Freebuff - ICW: the pad turns the town view, B stops running, the roster stops flipping to its blank page, and Jabroni Hawk spins with the D-pad
 
 Owner: "the right trigger would make you run, but now the B button also makes you run ... I want the left and right buttons

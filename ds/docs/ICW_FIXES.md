@@ -1067,3 +1067,36 @@ ROM: `ds/icw_source/icw.nds` and `ds/artifacts/icw_wrestling/icw_wrestling.nds`,
 
 Not checked: the RG DS Plus (DraStic) and the feel in the hands; the B-run removal was read in the source, not measured
 against the old speed; the vert landing heading was seen only as a clean landing, not frame by frame.
+
+## 18. Jabroni Hawk: a fast spin, Tony Hawk spin combos, and ramps that keep the momentum (2026-12-13)
+
+Owner: "The body spin needs to move faster so that you can do a 360 kickflip, a 360 heelflip, a 180, a 540, a 900, a
+720 ... I don't want my momentum to stay the same or slow down when I go up the ramps. That's not how physics works."
+
+`ds/icw_source/source/house.c`:
+
+* **The spin builds.** It starts at the measured Sk8land rate (7 degrees a frame off the lip, 9 on the flat), gains half a
+  degree a frame while LEFT or RIGHT is held, and tops out at 20. A flat ollie now turns about 530 degrees and a 60-frame
+  vert air about 1,000, so 180, 360, 540, 720 and 900 are all reachable. The top is held at 20 so a landing still has
+  about three frames of slack to come round square; at 24 a single frame decided between a clean landing and a bail.
+* **The spin is named with the trick.** `air_last` remembers the last flip or grab of the air and `land()` names the pair
+  as the Tony Hawk scoreboard does: `540 KICKFLIP`, `360 HEELFLIP`, `720 INDY`, or a plain `540 SPIN` when no trick was
+  made. A half turn pays 200 points. The move list now says `Y + DIR: FLIP, THEN DIR: SPIN`, so the way to a 360 kickflip
+  is on the page: press Y for the flip, then keep the direction held to turn.
+* **The ramp keeps the momentum.** Rolling up a wall no longer sheds speed, the pump adds 0.014 a frame, the way back
+  down adds 0.006, and the top speed is 0.44 instead of 0.32. A vert landing pays the air time back up to 0.44, and the
+  speed a pump builds now bleeds off the flat at half the old rate, so a line can carry it into the next ramp. The launch
+  lift stays at 0.19, because a taller air was landing past the ramp.
+
+Checked in DeSmuME with `-DSKATE_TEST` builds and `ds/tools/dsrun.py`:
+* `--keys "30-39:B,40-42:Y,45-99:RIGHT"` (crouch, a flat kickflip, then hold RIGHT): the bottom screen reads
+  `OLLIE + KICKFLIP + 540 KICKFLIP`, 760 points (`shots/icw_540_kickflip.png`). Before this change the same input gave a
+  360 at most, and the spin was listed on its own line.
+* A run into the far quarter pipe with the pump held on the wall scored `BACKFLIP + BIG AIR + SLOPPY LANDING`, 1,629
+  points from one air (`shots/icw_ramp_air.png`); before the speed change the same run paid 223.
+* A fixed 56-frame spin off the lip bailed: at a fast rate the landing has to be timed, as it does in the Tony Hawk games.
+  No landed 720 or 900 was captured; the harness presses keys on fixed frames and cannot time the release.
+
+ROM: `ds/artifacts/icw_wrestling/icw_wrestling.nds`, 2,011,524 B, md5 `3252ac8b838b06d853ee6081147ba13c`.
+
+Not checked: a landed 720 or 900, the feel in the hands, the RG DS Plus, and whether 0.44 is too fast for the small floor.

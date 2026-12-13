@@ -56,6 +56,8 @@ static const u32 *dl_park, *dl_wh;
 
 // world state
 static float sx, sz, sy, vy, yaw, yawvis, spd, camyaw, spin, pitch_s, roll_s;
+static float spin_acc;      /* how fast the body turns this air, degrees a frame: it builds while the pad is held */
+static char air_last[24];   /* the last flip or grab this air, so the spin can be named with it (540 KICKFLIP) */
 static int air, vert, crouch, grab, grind = -1, gtype, gdir, bail_t, special_on, manual, over_dump, msg_t;
 static int g_last = -1, g_left;   /* the rail just left, and how long it stays off-limits: a held X must not re-lock in the same spot */
 static float gbal, gvel, gpos, mbal, mvel, grind_mult;
@@ -837,7 +839,7 @@ static void land(void)
 {
     int ah = air_t, fromvert = vert; air = 0; vert = 0; vy = 0; grab = 0; air_t = 0; vturn_done = 0; sfx(SFX_LAND);
     if (fromvert) {
-        spd += ah * 0.0014f; if (spd > 0.32f) spd = 0.32f;   /* a big air comes back with the speed it earned, so you can pump the next wall */
+        spd += ah * 0.0014f; if (spd > 0.44f) spd = 0.44f;   /* a big air comes back with the speed it earned, so you can pump the next wall */
         /* A vert landing turns the board round to ride back down the wall, as every Tony Hawk game does (a vert
          * air forces at least a 180). The heading now comes from the wall the air came off, so a spin made during
          * the air no longer throws the landing heading off: a half turn that already faces down the wall is left
@@ -848,10 +850,16 @@ static void land(void)
     }
     float err = fabsf(bc[0] - bt[0]) + fabsf(bc[1] - bt[1]) + fabsf(bc[2] - bt[2]);
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
+    /* The spin is named with the trick it was made with, as the Tony Hawk scoreboard does: 540 KICKFLIP,
+     * 360 HEELFLIP, 720 INDY. With no flip or grab it is a plain 180 / 360 / 900 SPIN. The name is taken before
+     * the landing check, because a bail returns early. */
+    int half = (int)(fabsf(spin) + 55) / 180;
+    char spin_name[48] = "";
+    if (half) { if (air_last[0]) snprintf(spin_name, sizeof spin_name, "%d %s", half * 180, air_last); else sprintf(spin_name, "%d SPIN", half * 180); }
+    spin_acc = 0; air_last[0] = 0;
     if (err > 42 || sp > 70) { bail(); return; }        /* a full flip needs about 12 frames; the old 25 degree window
                                                          * bailed a landing the eye reads as square */
-    int half = (int)(fabsf(spin) + 55) / 180;
-    if (half) { char b[16]; sprintf(b, "%d SPIN", half * 180); add_trick(b, half * 150); }
+    if (spin_name[0]) add_trick(spin_name, half * 200);
     /* A vert air paid nothing on its own: rolling up the wall and flying out of it scored zero unless a flip or a grab
      * was pressed, so the biggest move in the park did not show on the scoreboard. The Tony Soprano skater pays for the
      * height, and this one does too now: 22 frames of air is a vert air, 44 is a big one. */
@@ -872,7 +880,7 @@ static const MovePage MOVES[] = {
         { "LEFT/RIGHT", "STEER, TURN THE BOARD" },
         { "DOWN", "BRAKE, ROLL BACK" },
         { "B", "OLLIE. HOLD IT: CROUCH" },
-        { "Y + DIR", "FLIP TRICK IN THE AIR" },
+        { "Y + DIR", "FLIP, THEN DIR: SPIN" },
         { "A + DIR", "GRAB TRICK. HOLD A" },
         { "X + DIR", "GRIND OR LIP TRICK" },
         { "UP, DOWN", "MANUAL (DN, UP: NOSE)" },
@@ -1057,6 +1065,7 @@ static void skate_run(const Look *who)
     vz_air = 0; vturn_done = 0;
     score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = 120 * 60; special_on = 0;
     pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0; ln_air = 0; bank_t = 0; pk_place();
+    spin_acc = 0; air_last[0] = 0;
     atap_t = flat_t = flat_id = body_t = body_dir = grind_t = hold_done = endless_done = bank_tap_t = touch_cd = wall_done = 0;
     body_ang = 0; manual_t = 0; ped_down_t = 0; ped_near = 0; ped_x = 0; ped_z = 6.0f;
     int prev_bgm = bgm_now(); bgm_start(5);                  /* punk rock for the run */
@@ -1209,17 +1218,19 @@ static void skate_run(const Look *who)
                     } else {
                         slide_t = 0;
                         if (kh & KEY_DOWN && !manual) spd -= 0.006f; else if (spd < 0.20f && !onramp) spd += 0.010f;
-                        else if (!onramp && spd > 0.20f) spd -= 0.0012f;   /* the speed a pump builds on the wall bleeds slowly off on the flat */
+                        else if (!onramp && spd > 0.20f) spd -= 0.0006f;   /* the speed a pump builds on the wall bleeds off on the flat, but slowly, so a line can carry it into the next ramp */
                     }
                     if (spd < 0) spd = 0;
                     crouch = sliding || ((kh & KEY_B) != 0 && !manual);
-                    if (onramp && fabsf(sz) < cop_z) {                /* the transition: the slope sheds speed on the way up and gives it back on the way down */
+                    if (onramp && fabsf(sz) < cop_z) {                /* the transition: the wall no longer eats the run-up */
                         float up = cosf(yaw / DEG) * (sz < 0 ? -1.0f : 1.0f);           /* +1 rolling up a wall */
-                        spd += up > 0 ? -0.0016f : 0.0044f;           /* the wall now costs 40 per cent of what it did: at the old price every run-up
-                                                                       * reached the lip at about the same speed, so every vert air was the same height */
-                        if (up > 0 && crouch) spd += 0.0130f;         /* pump: hold A on the way up, let it out at the lip for height */
-                        else if (up > 0) spd -= 0.0008f;              /* stood tall up the wall: no pump, so the wall still eats a little speed */
-                        if (spd > 0.32f) spd = 0.32f;                 /* a pumped wall run carries more speed than a street run */
+                        /* The owner: "I don't want my momentum to stay the same or slow down when I go up the
+                         * ramps." A plain roll-up keeps the speed it came in with, the pump builds it faster
+                         * than before, and the way back down adds more, so a wall-to-wall line keeps earning
+                         * bigger airs, the way a pumped halfpipe does. */
+                        spd += up > 0 ? 0.0f : 0.0060f;
+                        if (up > 0 && crouch) spd += 0.0140f;         /* pump: hold B on the way up, let it out at the lip for height */
+                        if (spd > 0.44f) spd = 0.44f;                 /* a pumped wall run carries more speed than a street run */
                     }
                     if (onramp && spd < 0.012f && !manual) { yaw = sz > 0 ? 180 : 0; yawvis = yaw; spd = 0.05f; }   // ran out of speed on the ramp: gravity rolls you back down
                     if (ku & KEY_B && !manual && !(kh & KEY_DOWN)) { bank_t = 0; air = 1; air_t = 0; vy = 0.185f + spd * 0.10f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
@@ -1240,7 +1251,7 @@ static void skate_run(const Look *who)
                         { const Trick *ft = flip_trick(dirx, diry, kh, 0);
                           if (ft->axis == 1) bt[2] = ft->deg; else if (ft->axis == 2) bt[1] = ft->deg;
                           else if (ft->axis == 3) { bt[2] = ft->deg; bt[1] = ft->deg / 2; } else if (ft->axis == 4) bt[0] = ft->deg;
-                          add_trick(ft->name, ft->pts); }
+                          add_trick(ft->name, ft->pts); snprintf(air_last, sizeof air_last, "%s", ft->name); }
                         flip_n = 1;   /* the pop was the air's first flip: a held Y must not flip again */
                     }
                     if ((kd & KEY_X) && try_grind(kh, dirx, 0)) {}
@@ -1261,16 +1272,16 @@ static void skate_run(const Look *who)
                     if (kh & KEY_UP) { int dbl = body_t && body_dir > 0; add_row(TT_MISC, dbl ? 12 : 10); body_dir = 1; body_t = 24; body_ang = 0; }    /* BACKFLIP, DOUBLE */
                     else if (kh & KEY_DOWN) { int dbl = body_t && body_dir < 0; add_row(TT_MISC, dbl ? 13 : 11); body_dir = -1; body_t = 24; body_ang = 0; }   /* FRONT FLIP, DOUBLE */
                 }
-                /* A vert air lasts about 78 frames. At 7 degrees a frame the whole air gave 399 of spin, so a 540
-                 * (485) was never reachable; at 10 it is, and a pumped air reaches 720. */
-                /* Proving Ground's own trick text gives the rate: 180 degrees in 20 air frames on the flat (9.0)
-                 * and 180 in 30 off a quarter pipe (6.0). 10 here gave a 78-frame vert air 780 degrees, so the
-                 * scoreboard printed 720 where the reference prints 360. */
-                /* The pad turns the body and the board, the way Sk8land does (the D-pad spins, the shoulders are
-                 * the modifier keys). It used to be L and R that spun, which left the player unable to turn
-                 * mid-air with the pad. */
                 int sdir = (kh & KEY_RIGHT) ? 1 : (kh & KEY_LEFT) ? -1 : 0;
-                float srate = vert ? 6.0f : 9.0f;
+                /* The turn starts at the measured Sk8land rate and builds while the pad is held, the way a spin
+                 * carries in the Tony Hawk games: 7 degrees a frame off the lip building by half a degree a frame
+                 * to a top of 20. A flat ollie then turns about 530 degrees, a 60-frame vert air about 1,000, so
+                 * 180, 360, 540, 720 and 900 are all reachable. At a flat 6 / 9 the most an air could do was a
+                 * 360. The top rate is held at 20 so a landing still has about three frames of slack to come
+                 * round square. */
+                if (sdir && spin_acc < (vert ? 7.0f : 9.0f)) spin_acc = vert ? 7.0f : 9.0f;
+                if (sdir) { spin_acc += 0.50f; if (spin_acc > 20.0f) spin_acc = 20.0f; }
+                float srate = sdir ? spin_acc : 0.0f;
                 yaw -= sdir * srate;
                 spin += sdir * srate;
                 vy -= vert ? 0.0064f : 0.011f; sy += vy;                 /* a vert air hangs longer, so there is time for a flip and a grab */
@@ -1287,8 +1298,8 @@ static void skate_run(const Look *who)
                         /* the move book picks the flip: 16 flips, each with its own board rotation and pose */
                         const Trick *ft = flip_trick(dirx, diry, kh, flip_n > 0 && air_t - flip_t < 24);
                         char nm2[40];
-                        if (flip_n > 0 && flip_n < 3 && air_t - flip_t < 24) { flip_n++; sprintf(nm2, "%s %s", flip_n == 2 ? "DOUBLE" : "TRIPLE", ft->name); add_trick(nm2, ft->pts * flip_n); }
-                        else { flip_n = 1; add_trick(ft->name, ft->pts); }
+                        if (flip_n > 0 && flip_n < 3 && air_t - flip_t < 24) { flip_n++; sprintf(nm2, "%s %s", flip_n == 2 ? "DOUBLE" : "TRIPLE", ft->name); add_trick(nm2, ft->pts * flip_n); snprintf(air_last, sizeof air_last, "%s", nm2); }
+                        else { flip_n = 1; add_trick(ft->name, ft->pts); snprintf(air_last, sizeof air_last, "%s", ft->name); }
                         flip_t = air_t;
                         if (ft->axis == 1) bt[2] += ft->deg;
                         else if (ft->axis == 2) bt[1] += ft->deg;
@@ -1307,6 +1318,7 @@ static void skate_run(const Look *who)
                     if (atap_t) code = (kh & KEY_DOWN) ? 28 : 27;       /* A twice in the air: the last two grabs */
                     if (code > 28) code = 0;
                     grab = code + 1; grab_t = 0; add_row(TT_GRAB, code);
+                    { const Trick *gt = trick_nth(TT_GRAB, code); if (gt) snprintf(air_last, sizeof air_last, "%s", gt->name); }   /* a spin made with it is named 540 INDY */
                 }
                 if (kd & KEY_A) atap_t = 16; else if (atap_t) atap_t--;
                 if (grab) { grab_t++; if (kh & KEY_A) combo_pts += 3; else grab = 0; }
@@ -1362,7 +1374,9 @@ static void skate_run(const Look *who)
                         air = 1; air_t = 0; vert = 1; vturn_done = 0;
                         /* the height comes from the speed still on the board at the coping, the way a THPS quarter pipe pays for a
                          * big air; the old line added a fixed 0.050 on top, so a crawl and a fast run gave the same little pop */
-                        vy = spd * 0.80f; if (vy > 0.19f) vy = 0.19f;
+                        vy = spd * 0.80f; if (vy > 0.19f) vy = 0.19f;   /* the lift stays where it was tuned: the extra speed of a pumped
+                                                                        * line is kept on the board and across the flat, not thrown into a taller
+                                                                        * air that lands past the ramp */
                         if (sy < 2.2f) sy = 2.2f;                       /* leave at the coping, not from a point down the wall */
                         spin = 0; yawvis = yaw;
                         vz_air = sg * 0.0015f; nz = sg * (cop_z - 0.1f);   /* the wall is vertical at the lip: the board goes almost straight up */ spd *= 0.95f; board_reset();   /* no coping catch on this frame: the air has to happen first */

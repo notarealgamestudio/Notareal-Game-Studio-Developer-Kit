@@ -1160,3 +1160,39 @@ and the arms show behind them. The test build and its hook were removed before t
 ROM: `icw_wrestling.nds` 2,012,548 B, md5 `778f20d9af24e4a53294341b77607f88`.
 
 **Not checked:** the pose at a real level end (it is the same `john_pork(..., 1, 0)` call) and the handheld.
+
+## 22. A new arena floor and crowd texture (2026-12-13)
+
+Owner: "all prerender graphics should be improved on all the games to the point its possible".
+
+The pre-rendered art of the DS games is the ring, the crowd and the wrestler pictures. Two of those textures were the
+weak ones:
+
+* **Floor** (`tex_floor.bin`, 64x64, 4 bpp, 16 colours, repeats 8x8 over the 30 m floor). It was near-black noise, so the
+  arena floor read as an empty dark sheet. It is polished concrete now: four slabs per tile with a lit joint, a tone per
+  slab, aggregate speckle, scuffs, and a light blur so it looks worn and shiny.
+* **Crowd** (`tex_crowd.bin`, 128x64, 8 bpp, repeats along three stands). It was a flat confetti of coloured dots. It is
+  five rows of people now: shoulders and torso in team colours, modelled heads with hair and skin tones, a raised arm on
+  some, a hand-made sign on a few, a rail along the front and a darker band at the top. It repeats: a person that crosses
+  the edge is drawn again on the other side.
+
+Both are written by a new tool, `ds/tools/gen_ring_tex.py` (Pillow draws at 3x or 4x, then it quantises to the engine's
+256 or 16 colour table and writes the `PT` header, the RGB555 table and the pixels). The files keep their exact size and
+format, so nothing in the engine changed. The mat, apron and tron keep their art: they carry the ICW logo, the sponsor
+boards and the `ICW THROWDOWN LIVE` screen.
+
+**Checked in DeSmuME** on a `-DMATCH_TEST` build: a match starts and the floor under the ring is the new pale concrete
+(`ds/artifacts/icw_wrestling/screens/icw_arena_floor_crowd.png`), and the entrance camera shows it from the stage
+(`icw_arena_entrance_floor.png`). The crowd is behind the camera in both shots, so its look in play is **not checked by
+eye**; the PNG of the texture is.
+
+ROM: `icw_wrestling.nds` 2,012,548 B, md5 `de3d92516524046eccadaeda80c2f5e1`.
+
+**Not checked:** the crowd on screen, the handheld.
+
+### Other games
+
+Only the DS toolchain is installed on the build machine, so only the DS ROMs can be rebuilt here. This turn also redrew
+the Somari Maker tiles, items, decor and six backgrounds (section 16 of `ds/docs/SOMARI_MAKER.md`). The N64, SNES, GB,
+GBA, NES and PSX ROMs are unchanged: their toolchains (libdragon, PVSnesLib) are not installed, and the N64 art tools
+(`ds/tools/wr64_assets.py`, `ds/engine/store64/tools/gen_store_art.py`) would write art that no ROM here could carry.

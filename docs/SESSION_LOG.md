@@ -1,3 +1,29 @@
+## 2026-12-13 - Freebuff - Art pass on the prerendered graphics, and a ROM pack
+
+Owner: "all prerender graphics should be improved on all the games to the point its possible, then give me the updated rom
+files".
+
+What was actually redrawn and rebuilt here:
+
+* **Somari Maker.** Tiles, items, decor and all six backgrounds repainted in the Sonic x Mario blend inside
+  `tools/gen_maker_art.py`: checker soil under a Mario grass cap (slopes too), checker brick and blocks, ring, mushroom
+  with ring spots, item monitor, star, checker decor, and Mario clouds over checker hills in every theme. Seen on the
+  title and menu in DeSmuME. 526,724 B, md5 `098b9cce`.
+* **ICW Indie Promotion.** New `ds/tools/gen_ring_tex.py` repaints the arena floor (polished concrete slabs with joints
+  and wear, was near-black noise) and the crowd (five rows of people in team colours with signs and raised arms, was
+  coloured confetti). Same `PT` format and byte size, no engine change. Seen in a `-DMATCH_TEST` match in DeSmuME.
+  2,012,548 B, md5 `de3d9251`.
+* **Viper Bros.** John Pork's money spread is two fans of bills in raised hands now, not a green box across his chest.
+
+**Limit:** only the ARM (DS) toolchain is installed here. The N64, SNES, GB, GBA, NES and PSX ROMs cannot be rebuilt in
+this workspace (libdragon and PVSnesLib are not installed), so their prerendered art is unchanged and they ship as the
+current builds. That is the "to the point it is possible" line for this machine.
+
+**Pack:** `downloads/Notareal_ROMs_all_updated_2026-12-13.zip` (7,391,011 B, 38 files) holds every ROM in the same
+`roms/<console>` layout as before, with a fresh `README.txt` listing each file, its size and md5, and which core opens
+which folder. The DS folder carries the three ROMs above plus the unchanged Cosmos Keeper, Friendship Bracelets,
+Hollow Chorus, Moonlight Holler and Tony Soprano.
+
 ## 2026-12-13 - Freebuff - John Pork's money spread reads as cash, and a Somari Maker art repaint
 
 Owner: "you cant tell what john pork is doing in his money spread animations it looks like hes holding a green box on

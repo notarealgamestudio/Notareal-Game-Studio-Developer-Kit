@@ -1,4 +1,11 @@
-# Fresh DS ROMs: Somari Maker ON/OFF switch, ICW handheld, Tony Soprano (13 December 2026, latest)
+# ROM pack (13 December 2026, latest): `Notareal_ROMs_all_updated_2026-12-13.zip`
+7,391,011 B, 38 files, the same `roms/<console>` layout as before, with a fresh `README.txt` (size and md5 per file, and
+which core opens which folder). New in it: **Somari Maker** 526,724 B `098b9cce` (the Sonic x Mario art repaint) and
+**ICW Indie Promotion** 2,012,548 B `de3d9251` (new arena floor and crowd textures, John Pork's money spread). N64, SNES,
+GB, GBA, NES and PSX ROMs are unchanged: their toolchains are not installed on the build machine. The three DS games for
+`roms/NDS` are also in `Notareal_DS_2026-12-12.zip` below.
+
+# Fresh DS ROMs: Somari Maker ON/OFF switch, ICW handheld, Tony Soprano (13 December 2026)
 # ICW storyline document (13 December 2026)
 `ICW_STORYLINE.docx` (also `ds/docs/ICW_STORYLINE.md`) has every ICW story: each character's chapters in order, the
 matches and opponents, all dialogue, both answers to each choice, and what happens after a win and after a loss. It is

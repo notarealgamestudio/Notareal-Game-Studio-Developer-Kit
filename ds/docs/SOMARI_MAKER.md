@@ -259,3 +259,37 @@ one at `y = 108` opens `100 LIVES CHALLENGE`, so the pen position matches the pi
 **Not verified:** the stylus on the RG DS Plus.
 
 ROM: `somari_maker.nds` 526,724 B, md5 `e1c94d06`.
+
+## 16. The Sonic x Mario art repaint (2026-12-13)
+
+Owner: "improve upon the graphic design of somari maker, blending level design and background and sprite art blending
+sonic and mario art styles".
+
+The blend is drawn by the art generator now, so a plain `python3 tools/gen_maker_art.py` gives the whole look. Palette
+indices are still the theme roles, so all six themes and four art styles recolour it.
+
+* **Ground and slopes:** Sonic Green Hill soil (two tones in 8 px checks with hard seams and grit) under a six pixel
+  Mario grass cap with a bright lip, a dark underside and scalloped tufts. Exposed sides and bottoms get their own rim,
+  so the 16 autotile cells join cleanly. A slope wears the same grass cap down its diagonal.
+* **Bricks and blocks:** Mario brick bond with Sonic checker shading (neighbouring bricks one tone apart), a bright top
+  lip and mortar. The hard block is a Mario bevel with a Sonic checker stud. The ? block has corner rivets and a checker
+  band along its bottom, the used block a checker metal face.
+* **Items:** the coin is a gold ring that turns, with a Mario sparkle. Grow is a Mario mushroom whose spots are gold
+  rings. Bolt is a Sonic item monitor with a dark screen and scan lines. The star has checker shading and eyes. The
+  feather keeps its shape.
+* **Decor:** bush, tree, dead tree, tomb and coral wear checker shading; the tree is a Green Hill canopy over a striped
+  trunk.
+* **Backgrounds (all six):** Mario rounded clouds with a pale base, over layered hills and a Sonic checker band along the
+  near ground, with theme pieces: cave crystals and stalactites, sky islands, fortress towers over a glowing lava band,
+  a crescent moon and graves, kelp and bubbles. Every 256 px strip is seamless where it wraps.
+
+`tools/art_blend.py` is a thin wrapper now: it runs the generator, because the blend is no longer a repaint on top.
+The generator also works without the Poppins font: `make_logo()` keeps the logo it drew last time instead of stopping.
+
+**Checked:** rebuild is clean, the sheets and backgrounds were looked at as PNGs, and the title and menu were seen in
+DeSmuME on the shipped ROM.
+
+ROM: `somari_maker.nds` 526,724 B, md5 `098b9ccefab699045c144b3b39678de0`.
+
+**Not checked:** the new art in a played level (the editor and the play screen were not photographed after the
+repaint), the handheld.

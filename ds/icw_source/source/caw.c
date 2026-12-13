@@ -327,13 +327,15 @@ static void change(int o, int d)
 }
 
 // ---- save / load
-typedef struct { int opt[O_N]; char name[20]; Theme theme; int prog[8], align[8], money, handheld, toys, unlocks[UN_COUNT]; } SaveData;
+typedef struct { int opt[O_N]; char name[20]; Theme theme; int prog[8], align[8], money, handheld, toys, unlocks[UN_COUNT];
+                 signed char fr[24], lover, lover_gift; } SaveData;
 static int save_status;    // 0 none, 1 saved, -1 no card
 static void do_save(void)
 {
     SaveData s; memcpy(s.opt, opt, sizeof opt); memcpy(s.name, caw_name, 20); s.theme = caw_theme;
     memcpy(s.prog, story_prog, sizeof s.prog); memcpy(s.align, story_align, sizeof s.align); s.money = money; s.handheld = has_handheld; s.toys = toys;
     memcpy(s.unlocks, unlocks, sizeof s.unlocks);
+    memcpy(s.fr, friend_pts, sizeof s.fr); s.lover = lover; s.lover_gift = lover_gift;
     save_status = save_write(&s, sizeof s) ? 1 : -1;
 }
 static void do_load(void)
@@ -343,6 +345,7 @@ static void do_load(void)
         memcpy(opt, s.opt, sizeof opt); memcpy(caw_name, s.name, 20); caw_theme = s.theme;
         memcpy(story_prog, s.prog, sizeof s.prog); memcpy(story_align, s.align, sizeof s.align); money = s.money; has_handheld = s.handheld; toys = s.toys;
         memcpy(unlocks, s.unlocks, sizeof s.unlocks);
+        memcpy(friend_pts, s.fr, sizeof s.fr); lover = s.lover; lover_gift = s.lover_gift;
     }
 }
 

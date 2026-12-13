@@ -194,7 +194,52 @@ static const Use U_HO[] = { { 2.0f, -2.5f, U_LOOK, 0, "THE PAINTING", "A single 
     { -2.9f, 1.3f, U_LOOK, 0, "THE COUCH", "The couch sits where it always sat. The clients still use it." },
     { 0.2f, -2.2f, U_LOOK, 0, "THE HDL DESK", "The new plaque reads HINDU DEFENSE LEAGUE. The files are named after people now, not camera angles." } };
 
-static const Room ROOMS[13] = {
+// ---- Ponyville, the next town over ------------------------------------------------------------------
+// ---- THE PALOMINO: the stage, the pole, the bar and the booths (Mariah dances here on Saturdays)
+static const Prop P_PAL[] = {
+    { -6.0f, -4.9f, 6.0f, -3.4f, 0, 1.0f, 120, 70, 40 }, { -5.8f, -3.4f, 5.8f, -3.3f, 1.0f, 1.06f, 230, 220, 200 },
+    { -5.6f, -4.9f, -4.2f, -4.5f, 1.06f, 1.5f, 240, 200, 60 }, { -3.6f, -4.9f, -2.2f, -4.5f, 1.06f, 1.5f, 60, 190, 100 },
+    { -1.6f, -4.9f, -0.2f, -4.5f, 1.06f, 1.5f, 200, 80, 200 }, { 0.4f, -4.9f, 1.8f, -4.5f, 1.06f, 1.5f, 240, 120, 40 },
+    { -5.4f, 1.8f, -1.2f, 4.6f, 0, 0.45f, 90, 30, 60 }, { -3.4f, 0.45f, -3.2f, 4.1f, 0, 3.4f, 210, 190, 120 },
+    { -1.4f, 0.45f, -1.3f, 4.0f, 0.45f, 0.5f, 240, 220, 140 },
+    { 2.0f, 1.4f, 3.2f, 2.6f, 0, 0.75f, 90, 40, 60 }, { 4.0f, 1.4f, 5.2f, 2.6f, 0, 0.75f, 90, 40, 60 },
+    { 2.4f, -0.6f, 3.6f, 0.6f, 0, 0.75f, 90, 40, 60 }, { 4.0f, -2.6f, 5.6f, -1.0f, 0, 1.6f, 40, 30, 50 },
+    { 4.2f, -2.4f, 5.4f, -1.2f, 1.6f, 1.68f, 250, 40, 90 },
+};
+static const Use U_PAL[] = { { -3.3f, 4.0f, U_LOOK, 0, "THE STAGE", "The Palomino's stage. Velvet curtain, one working spotlight, a tip jar with a wrestling sticker on it." },
+    { 4.6f, -2.0f, U_LOOK, 0, "THE JUKEBOX", "Every song on it is about trucks or heartbreak. Two of them are about both." },
+    { 0, -3.6f, U_LOOK, 0, "THE BAR", "Bottles in a row, and a framed photo of Mariah in her ring gear with the ICW belt." } };
+static const RNpc N_PAL[] = { { 101, 0.6f, -3.0f, "BARTENDER", { "Stage door's past the stage. Mariah's out front between numbers.", "No, the pole doesn't come with a cover charge. The cover charge comes with the pole.", "The belt behind me is a copy. The real one's at the arena." } } };
+
+// ---- HEMAVATI'S BELTS: the workbench, the leather, the display case (she makes the ICW championship)
+static const Prop P_BLT[] = {
+    { -4.6f, -3.6f, 4.6f, -2.4f, 0, 1.0f, 130, 96, 60 }, { -4.4f, -2.4f, 4.4f, -2.3f, 1.0f, 1.06f, 210, 180, 130 },
+    { -4.0f, -3.4f, -3.2f, -2.8f, 1.06f, 1.4f, 230, 210, 170 }, { -2.2f, -3.4f, -1.0f, -2.8f, 1.06f, 1.2f, 40, 40, 46 },
+    { 0.6f, -3.4f, 1.8f, -2.8f, 1.06f, 1.15f, 160, 110, 70 }, { 2.6f, -3.4f, 4.0f, -2.8f, 1.06f, 1.3f, 220, 60, 70 },
+    { -4.6f, 0.4f, -3.0f, 1.8f, 0, 1.6f, 40, 30, 24 }, { -4.4f, 0.6f, -3.2f, 1.6f, 0.6f, 1.5f, 240, 200, 70 },
+    { 1.0f, 0.2f, 4.4f, 1.2f, 0, 1.4f, 60, 46, 34 }, { 1.2f, 0.3f, 4.2f, 1.1f, 0.5f, 1.35f, 250, 220, 100 },
+    { 1.4f, 0.4f, 2.4f, 1.0f, 0.7f, 1.1f, 200, 40, 50 }, { 2.6f, 0.4f, 3.6f, 1.0f, 0.7f, 1.1f, 40, 80, 170 },
+};
+static const Use U_BLT[] = { { 0, -2.9f, U_LOOK, 0, "THE WORKBENCH", "A half-finished belt: gold plates on leather, the tool marks still warm. This is the belt the ICW champion wears." },
+    { 2.7f, 0.7f, U_LOOK, 0, "THE DISPLAY CASE", "Three championship belts on loan, and one empty hook with a card that reads FOR THE NEXT CHAMPION." } };
+static const RNpc N_BLT[] = { { 100, -1.4f, 1.6f, "APPRENTICE", { "Hemavati's out front. I'm on rivets. Do not touch the rivets.", "She's made every belt this company ever had. Including the one that got stolen.", "The gold is real. The leather is realer." } } };
+
+// ---- JANICE'S HOUSE: the superfan's front room, every wall covered in ICW
+static const Prop P_JAN[] = {
+    { -4.6f, 2.0f, 4.6f, 3.6f, 0, 0.7f, 150, 40, 60 }, { -4.4f, 2.1f, 4.4f, 3.5f, 0.7f, 0.95f, 190, 60, 80 },
+    { -3.6f, 2.1f, -2.6f, 2.5f, 0.95f, 1.35f, 220, 190, 110 }, { -0.4f, 2.1f, 0.6f, 2.5f, 0.95f, 1.35f, 220, 190, 110 }, { 2.8f, 2.1f, 3.8f, 2.5f, 0.95f, 1.35f, 220, 190, 110 },
+    { -1.6f, 0.4f, 1.6f, 1.6f, 0, 0.45f, 120, 90, 60 }, { -1.2f, 0.45f, 1.2f, 1.5f, 0.45f, 0.5f, 190, 160, 120 },
+    { 2.6f, -3.4f, 4.6f, -1.4f, 0, 0.6f, 50, 46, 50 }, { 2.7f, -3.3f, 4.5f, -1.5f, 0.6f, 1.5f, 30, 80, 140 },
+    { -4.6f, -3.6f, 0.4f, -2.9f, 0, 2.4f, 60, 40, 30 }, { -4.4f, -2.9f, 0.2f, -2.86f, 0.8f, 2.2f, 240, 220, 140 },
+    { -4.0f, -2.86f, -3.2f, -2.8f, 1.0f, 1.6f, 250, 210, 80 }, { -2.6f, -2.86f, -1.8f, -2.8f, 1.0f, 1.6f, 250, 210, 80 },
+    { -0.6f, -2.86f, 0.2f, -2.8f, 1.0f, 1.6f, 250, 210, 80 },
+};
+static const Use U_JAN[] = { { -3.6f, -2.4f, U_LOOK, 0, "THE BELT WALL", "Three belts under glass, all signed. One says TO JANICE, THE ONLY FAN WHO NEVER ASKED FOR ANYTHING BUT A PICTURE." },
+    { 3.5f, -2.6f, U_LOOK, 0, "THE TELEVISION", "Every ICW show since 1994, taped and labelled. The labels are in her handwriting. The shows are all there." },
+    { 0, 1.0f, U_LOOK, 0, "THE COFFEE TABLE", "A stack of programmes, a pen for autographs, and one photograph face down." } };
+static const RNpc N_JAN[] = { { 102, -0.8f, 2.6f, "HOUSEKEEPER", { "She's out front waving at cars again. Lovely woman. Huge fan.", "Mind the carpet. The carpet is newer than the arena.", "" } } };
+
+static const Room ROOMS[16] = {
     { "QUICK MART", 12, 9, { 220, 220, 210 }, { 230, 226, 216 }, P_QM, N_(P_QM), U_QM, N_(U_QM), N_QM, N_(N_QM), 2 },
     { "WALTON MARKET", 16, 12, { 200, 204, 210 }, { 196, 200, 214 }, P_WM, N_(P_WM), U_WM, N_(U_WM), N_WM, N_(N_WM), 2 },
     { "DR. VANE'S OFFICE", 8, 7, { 90, 60, 50 }, { 150, 140, 150 }, P_VO, N_(P_VO), U_VO, N_(U_VO), N_VO, N_(N_VO), 3 },
@@ -208,6 +253,9 @@ static const Room ROOMS[13] = {
     { "THE FARMHOUSE", 9, 7, { 170, 130, 90 }, { 236, 230, 210 }, P_FH, N_(P_FH), U_FH, N_(U_FH), N_FH, N_(N_FH), 3 },
     { "STEVE & REBECCA'S TRAILER", 9, 7, { 150, 112, 80 }, { 214, 206, 194 }, P_TR, N_(P_TR), U_TR, N_(U_TR), N_TR, N_(N_TR), 3 },
     { "THE CHICKEN COOP", 10, 8, { 150, 120, 84 }, { 170, 150, 120 }, P_CK, N_(P_CK), U_CK, N_(U_CK), N_CK, N_(N_CK), 3 },
+    { "THE PALOMINO", 14, 11, { 70, 20, 50 }, { 40, 16, 36 }, P_PAL, N_(P_PAL), U_PAL, N_(U_PAL), N_PAL, N_(N_PAL), 3 },
+    { "HEMAVATI'S BELTS", 10, 8, { 160, 130, 90 }, { 214, 180, 120 }, P_BLT, N_(P_BLT), U_BLT, N_(U_BLT), N_BLT, N_(N_BLT), 2 },
+    { "JANICE'S HOUSE", 12, 9, { 220, 190, 150 }, { 240, 226, 200 }, P_JAN, N_(P_JAN), U_JAN, N_(U_JAN), N_JAN, N_(N_JAN), 2 },
 };
 
 // Two rooms change with a finished story. They are whole records, so the name, the props and the people
@@ -248,19 +296,23 @@ static void build(const Room *r)
     rec_pool(NULL);
 }
 
-static Look town[5];
+static Look town[8];
 const Look *town_look(int i)
 {
     static int ready;
     if (!ready) {
         ready = 1;
+        /* 5, 6 and 7 are the three women of Ponyville: JANICE, HEMAVATI and MARIAH. */
+        npc_look(&town[5], 1, 1, HAIR_LONG, 4, 3, 0, 6, 8, 4, 0.93f, 0.90f);
+        npc_look(&town[6], 1, 3, HAIR_BUN, 1, 2, 0, 4, 9, 1, 0.90f, 0.93f);
+        npc_look(&town[7], 1, 4, HAIR_CURLY, 0, 5, 0, 8, 4, 2, 0.94f, 0.95f);
         for (int k = 0; k < 5; k++) {
             int sex = k & 1;
             npc_look(&town[k], sex, (k * 3 + 1) % 8, sex ? (k == 1 ? HAIR_PONY : HAIR_LONG) : (k == 2 ? HAIR_BALD : HAIR_SHORT), (k * 5) % 7, k % 5, sex ? 0 : k % 5,
                      (k * 3 + 2) % 10, (k + 2) % 10 == 5 ? 2 : (k + 2) % 10, 4, 0.94f + 0.03f * k, 0.9f + 0.06f * k);
         }
     }
-    return &town[i % 5];
+    return &town[i % 8];
 }
 
 static void wrap2(u16 *fb, int x, int y, int w, const char *s, u16 col)

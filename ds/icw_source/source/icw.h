@@ -166,6 +166,11 @@ void house_run(u16 *sub, int player);
 void jabroni_hawk(u16 *sub, int player);   // the whole skater, straight from the main menu
 void intro_run(u16 *sub);
 extern int money;
+/* The open world keeps a friendship count for every named wrestler you talk to, and at most one romance.
+ * Both go into the save file, so a friendship you make in Ponyville is still there after a reset. */
+extern signed char friend_pts[24];   // one slot per person you can befriend; the NpcDef names its slot
+extern signed char lover;       // 0 nobody, 1 JANICE, 2 HEMAVATI, 3 MARIAH
+extern signed char lover_gift;  // 1 once her present has been paid
 typedef struct {
     const char *title, *tag, *help;
     void (*init)(void); void (*cont)(void);

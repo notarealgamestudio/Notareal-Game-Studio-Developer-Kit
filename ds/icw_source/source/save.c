@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define SAVE_MAGIC 0x33574349   // "ICW3": the record now holds the story unlocks, so an old file is refused
+#define SAVE_MAGIC 0x34574349   // "ICW4": the record now holds friendships and the romance, so an old file is refused
 static int fat_state;           // 0 untried, 1 ok, -1 unavailable
 
 static int fat_ok(void)

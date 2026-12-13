@@ -917,3 +917,61 @@ the feel in the hands.
 ROM `icw_wrestling.nds` 1,907,076 B, md5 `5964a74a`, header intact (`HOMEBREW`, ARM9 at 16,384, entry `0x02000800`).
 `make` exits 0 with no `match.c` or `arcade.c` warning. The artifact, the nine download zips that carry ICW and
 `releases/NOTAREAL_ROMS.zip` (ROM plus the whole `ds/icw_source` tree) were repacked and md5-checked.
+
+## 9. Ponyville, the road ends, friendships and the romance (world.c, rooms.c, save.c, caw.c, tools/gen_ponyville_signs.py)
+
+Owner: "every drivable direction should lead to different areas with buildings npcs and new content, npc dialog gives you
+multiple choice responses so you can develop friendships with different people, if you play as squid or austin you can
+even have romantic relationships with 1 of 3 female npcs in the new areas, Janice, the rich superfan of ICW, Hemavati the
+woman that designs the wrestling championship belts, or Mariah, the woman that dances at the strip club in the next town
+over".
+
+**Roads go four ways.** `Road` in `world.c` held one destination (`to`). It now holds `to[4]`, one per end of the road
+(north, south, east and west; 255 = no road that way), so the two ends of the same road are two different places. Driving
+to an end arrives at the opposite end of the new road, facing into the map. What the network does now:
+
+| from | north | south | east | west |
+|------|-------|-------|------|------|
+| Lakewood | Route 9 | - | - | - |
+| Route 9 Truck Stop | Ponyville | Lakewood | - | - |
+| Ponyville | - | Route 9 | - | - |
+| Prince Royal Plaza | - | - | - | Storage Yard |
+| Plaza Storage Yard | - | - | Plaza | - |
+| Moonlight Holler | Far Field | Creek Bridge | - | - |
+| Creek Bridge | Holler | - | - | - |
+| Far Field | - | South Farm | - | - |
+| South Farm | Far Field | - | - | - |
+
+**Ponyville, the next town over** (district 8, `ground` 5). A paved main street with sidewalks, lamps and a neon marquee.
+Five buildings, all with doors that work: THE PALOMINO (the club, room 13), HEMAVATI'S BELTS (room 14), JANICE'S HOUSE
+(room 15), PONYVILLE MOTEL (the trailer room 11) and PAWN AND PAWN (Shawn's room 6). Three new rooms in `rooms.c` carry
+the club stage, the belt workbench and Janice's belt wall. The three new storefront signs are made by
+`ds/icw_source/tools/gen_ponyville_signs.py` (`fa_pal`, `fa_belts`, `fa_janice`), so the club does not wear another
+shop's sign.
+
+**Choices and friendship.** An `NpcDef` now carries a question (`q`), up to three answers (`opt`), the reply to each
+(`reply`), the friendship step for each (`fr`), the friendship slot (`fs`) and a romance slot (`love`). After the greeting
+the phone shows the question and the answers; UP/DOWN picks one, A says it. `friend_pts[24]` holds one count per person and
+is shown as `FRIEND n` in the dialog. Ten people in the old town and on the roads have a question (Cliff, Heather, Joe,
+Rebecca, Steve, the trucker, the mechanic, the watchman, the fisherman, the Ponyville doorman), plus the three women.
+Friendship and the romance are saved (`SaveData` in `caw.c`; the save magic is now `ICW4`, so an old file is refused).
+
+**The romance.** Only SQUID or AUSTIN can ask, only at friendship 2 or more, and only while no one else is already their
+partner. Then a fourth answer, ASK HER OUT, appears. The answer sets `lover` (1 Janice, 2 Hemavati, 3 Mariah), adds 3
+friendship points, pays a one-time $60 present, and puts her name in the phone's title bar. JANICE is the rich superfan
+outside her house, HEMAVATI the belt maker outside her shop, MARIAH outside the Palomino.
+
+**Checked in DeSmuME here**, on test builds (spawn moved by a temporary edit, no debug define worked through `DEFINES`):
+- Ponyville renders with the street, the lamps, the sidewalks, the marquee and five labelled buildings; the phone map
+  draws the street. The Palomino sign and door prompt work and A opens the club interior (stage, bar, booths, bartender).
+- Janice's greeting, then the question with three answers and the highlighted row; answering gives `FRIEND 2`; a second
+  visit at friendship 4 shows a fourth row, ASK HER OUT; choosing it shows her answer, moves the money from $120 to $180
+  and puts JANICE in the phone title bar.
+- Driving with world start hooks: Lakewood, hold UP, arrive at ROUTE 9 TRUCK STOP, keep holding UP, arrive at PONYVILLE.
+- Shipping ROM boots to the NOTAREAL logo at frame 120 and the ICW THROWDOWN title ring right after.
+
+NOT CHECKED: the handheld; the other two roads (Holler to Far Field and Creek, Plaza to Storage) were not driven; the
+Hemavati and Mariah conversations were not opened; the romance was not tested as Austin; the old save is refused (that
+was not run); the palettes of the night street on real hardware.
+
+ROM `icw.nds` 2,010,500 B, md5 `c6d49bb5` (was 1,984,900 B, `b7748d80`).

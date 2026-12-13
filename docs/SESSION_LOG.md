@@ -1,3 +1,30 @@
+## 2026-12-12 - Freebuff - Ponyville, four-way roads, choices, friendships and the romance (ICW)
+
+Owner: "every drivable direction should lead to different areas with buildings npcs and new content, npc dialog gives you
+multiple choice responses so you can develop friendships with different people, if you play as squid or austin you can
+even have romantic relationships with 1 of 3 female npcs in the new areas, Janice, the rich superfan of ICW, Hemavati the
+woman that designs the wrestling championship belts, or Mariah, the woman that dances at the strip club in the next town
+over".
+
+Built: a road now has a place at every end (`Road.to[4]`), so north and south of the same road are different towns; a new
+district, PONYVILLE, the next town over (main street, five buildings, three new interiors, three new storefront signs), with
+JANICE, HEMAVATI and MARIAH; a question, three answers and a friendship step for ten more people; and a romance that only
+SQUID or AUSTIN can start, at friendship 2 or more, with one partner at a time. Friendships and the romance go into the
+save; the save magic is ICW4, so an old save file is refused.
+
+Seen in DeSmuME on test builds: Ponyville renders and its map is drawn; the Palomino sign, door prompt and interior work;
+Janice's question and answers work, `FRIEND 2` after one answer, a fourth row ASK HER OUT at friendship 4, her answer, the
+money went $120 -> $180 and JANICE shows in the phone title bar; driving Lakewood -> Route 9 -> Ponyville works; the
+shipping ROM boots to the logo at frame 120, then the title ring. Detail and the connection table: section 9 of
+`ds/docs/ICW_FIXES.md`.
+
+Not checked: the handheld; the Holler, Plaza and farm roads; the Hemavati and Mariah conversations; the romance as AUSTIN;
+that an old save is refused.
+
+Shipping ICW rebuilt: 2,010,500 B, md5 `c6d49bb5` (was 1,984,900 B, `b7748d80`). Copied to the artifact,
+`downloads/ROMs_2026-12-12/roms/NDS/ICW Indie Promotion.nds` and `downloads/Notareal_DS_2026-12-12.zip`.
+
+
 ## 2026-12-12 - Freebuff - The ICW town pad goes with the wrestler, not the map
 
 Owner: "can you make the direction stay with your character instead of the map so the directional buttons are the

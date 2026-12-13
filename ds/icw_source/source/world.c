@@ -22,6 +22,9 @@
 #include "fa_shawns_bin.h"
 #include "fa_buffet_bin.h"
 #include "fa_pizza_bin.h"
+#include "fa_pal_bin.h"
+#include "fa_belts_bin.h"
+#include "fa_janice_bin.h"
 #include "fa_barn_bin.h"
 #include "fa_farmhouse_bin.h"
 #include "w_grass_bin.h"
@@ -44,7 +47,14 @@ extern int has_handheld;
 enum { K_MATCH, K_HOLO, K_JOE, K_ROOM };
 typedef struct { float x0, z0, x1, z1, h; const void *tex; u8 r, g, b, face; const char *name; u8 kind, arg; } Bldg;   // face 0: door on the south wall, 1: north
 typedef struct { float x, z; const char *label, *msg; u8 to; float ax, az; u8 need; } Exit;   // need: 1 + the story unlock that opens it, 0 always open
-typedef struct { u8 cast; float x, z; const char *name; const char *lines[4]; } NpcDef;                              // cast >= 100: townsperson
+/* One person in the street. `lines` is the greeting, shown a line at a time on A. `q` is the question that
+ * follows it: the phone then offers up to three answers, each with its own reply and a friendship step.
+ * cast >= 100 is a townsperson (their look comes from town_look), love is the romance slot: 1 JANICE,
+ * 2 HEMAVATI, 3 MARIAH. */
+typedef struct {
+    u8 cast; float x, z; const char *name; const char *lines[4];
+    const char *q; const char *opt[3], *reply[3]; signed char fr[3]; u8 love, fs;
+} NpcDef;
 typedef struct { const char *name; int ground; const Bldg *b; int nb; const Exit *e; int ne; const NpcDef *n; int nn; u8 sky[3]; int bgm; float sx, sz; } District;
 #define N_(a) (int)(sizeof a / sizeof a[0])
 
@@ -61,9 +71,18 @@ static const Exit E_LW[] = { { 36, -6, "BUS STOP", "Route 2 to Prince Royal Plaz
                              { -36, -6, "STEVE'S TRUCK", "The farm truck, engine running. A: ride out to Moonlight Holler.", 2, 0, 28 },
                              { 0, 31, "SOUTH GATE", "A farm track runs south under a wooden gate.", 3, 0, -28, 1 + UN_STEVE } };
 static const NpcDef N_LW[] = {
-    { C_CLIFF, -18, -8, "CLIFF", { "There you are! Doors open at seven.", "I booked a great show tonight. I think. I booked something.", "Wait, is tonight Tuesday? Doesn't matter. Wrestle good.", "Head in the big doors when you're ready." } },
-    { C_HEATHER, 12, -6, "HEATHER", { "Hey! Tip: hold R and tap A for a running clothesline.", "Taunting fills your spirit bar. A full bar means your finisher.", "Heels only cheat when the ref looks away. Watch for it.", "Every building's open. Look for the yellow ENTER sign over the door." } },
-    { C_JOE, 15, 10, "JOE", { "Oh. It's you. Were you following me?", "Kidding. Mostly. You going to the show tonight?", "I set a high score on Hounds and somebody unplugged it.", "That's not a coincidence. Think about it." } },
+    { C_CLIFF, -18, -8, "CLIFF", { "There you are! Doors open at seven.", "I booked a great show tonight. I think. I booked something.", "Wait, is tonight Tuesday? Doesn't matter. Wrestle good.", "Head in the big doors when you're ready." },
+        .q = "HOW IS THE CARD TONIGHT?", .opt = { "IT'LL BE A GOOD SHOW", "I NEED A SPOT ON IT", "WHO MAIN EVENTS?" },
+        .reply = { "He writes GOOD SHOW on his hand so he will not forget.", "He says name the finish and he will find you a slot.", "You. Probably. He says that to everyone, but he means it tonight." },
+        .fr = { 2, 2, 1 }, .fs = 1 },
+    { C_HEATHER, 12, -6, "HEATHER", { "Hey! Tip: hold R and tap A for a running clothesline.", "Taunting fills your spirit bar. A full bar means your finisher.", "Heels only cheat when the ref looks away. Watch for it.", "Every building's open. Look for the yellow ENTER sign over the door." },
+        .q = "WANT ANOTHER TIP?", .opt = { "HOW DO I FINISH A MATCH", "WHO ELSE IS ON TONIGHT", "THANKS FOR THE HELP" },
+        .reply = { "Wear them down first. Finish when the bar is full, not before.", "Viper. Always Viper. He has not lost since the leaning tower.", "She says no problem, and means it. Most people mean the other thing." },
+        .fr = { 2, 1, 2 }, .fs = 2 },
+    { C_JOE, 15, 10, "JOE", { "Oh. It's you. Were you following me?", "Kidding. Mostly. You going to the show tonight?", "I set a high score on Hounds and somebody unplugged it.", "That's not a coincidence. Think about it." },
+        .q = "SO WHAT DO YOU WANT?", .opt = { "TO HANG OUT", "ABOUT THE UNPLUGGING", "NOTHING. JUST SAYING HI" },
+        .reply = { "He looks at the ground, then says fine. After the show.", "He has a list. He will not show you the list yet.", "He nods once. That is a lot, from Joe." },
+        .fr = { 2, 1, 1 }, .fs = 3 },
     { 100, -8, -6, "FAN", { "No way! Can I get a picture after the show?", "I drove from Tacoma for this.", "", "" } },
     { 101, -26, -6, "FAN", { "I heard on a wrestling podcast this place is the real deal.", "They said indie shows are where it's at now.", "", "" } },
     { 102, 4, 6, "FAN", { "Viper stole my nachos last week. Allegedly.", "Somebody beat him for me, okay?", "", "" } },
@@ -97,8 +116,14 @@ static const Exit E_FM[] = { { 0, 34, "STEVE'S TRUCK", "The truck back to Lakewo
                              { 30, 6, "THE WINDMILL", "It still turns. Some days that's enough. Somebody scratched DIRT ROAD BRAWLER CHAMP '94 into the post.", 255, 0, 0 },
                              { -6, 14, "THE DIRT ROAD", "The old brawling spot. The grass never grew back. The cabinet's in the barn.", 255, 0, 0 } };
 static const NpcDef N_FM[] = {
-    { C_REBECCA, 16, -10, "REBECCA", { "Welcome to Moonlight Holler. Mind the guinea pigs. They run the place.", "I work Goodwill mornings and the ring on weekends. The farm gets what's left.", "Harvest Brawl's in the barn. The whole town comes.", "" } },
-    { C_STEVE, -18, -10, "STEVE", { "Corn came in at half this year.", "Wrestling pays the feed bill. So does the Dirt Road Brawler cabinet, a quarter at a time.", "", "" } },
+    { C_REBECCA, 16, -10, "REBECCA", { "Welcome to Moonlight Holler. Mind the guinea pigs. They run the place.", "I work Goodwill mornings and the ring on weekends. The farm gets what's left.", "Harvest Brawl's in the barn. The whole town comes.", "" },
+        .q = "WHAT BRINGS YOU OUT HERE?", .opt = { "THE HARVEST BRAWL", "THE QUIET", "YOU, HONESTLY" },
+        .reply = { "Good. The barn needs a crowd and the crowd needs a reason.", "She laughs. Out here quiet is a full-time job.", "She says that is the first honest answer she has had all week." },
+        .fr = { 2, 1, 2 }, .fs = 4 },
+    { C_STEVE, -18, -10, "STEVE", { "Corn came in at half this year.", "Wrestling pays the feed bill. So does the Dirt Road Brawler cabinet, a quarter at a time.", "", "" },
+        .q = "WANT TO SEE THE FARM?", .opt = { "I'D LIKE THAT", "MAYBE LATER", "HOW BAD WAS THE CORN" },
+        .reply = { "He walks you to the fence and talks for an hour. It is the best hour of his month.", "He nods and says the greenhouse is warm the day it rains.", "Half. He says it twice, quietly, the second time." },
+        .fr = { 2, 0, 1 }, .fs = 5 },
     { 102, 4, 4, "NEIGHBOR", { "Best eggs in the county. Worst roads.", "That windmill's been turning since before the plaza was a plaza.", "", "" } },
 };
 // ---------------------------------------------------------------- The South Farm (opens when Steve's story is finished)
@@ -124,36 +149,82 @@ static const Bldg B_R1[] = {
     { 6, -26, 20, -14, 4.2f, fa_vane_bin, 150, 150, 164, 0, "GAS AND GARAGE", K_ROOM, 2 },
     { 24, 12, 36, 22, 3.4f, fa_trailer_bin, 150, 108, 82, 1, "MOTEL OFFICE", K_ROOM, 11 },
 };
-static const Exit E_R1[] = { { 0, 36, "THE ROAD BACK", "The road runs north to Lakewood. Drive to the end of it.", 0, -21, -5 } };
+static const Exit E_R1[] = { { 0, 36, "THE ROAD OUT", "North runs to Ponyville. South runs back to Lakewood. Drive to either end of the road.", 0, -21, -5 } };
 static const NpcDef N_R1[] = {
-    { 100, -3, 4, "TRUCKER", { "Diesel is cheaper here than at the plaza.", "The diner does a chicken fried steak the size of a hubcap.", "", "" } },
-    { 101, 6, 2, "MECHANIC", { "Your truck is fine. Your alignment is a rumour.", "That road north will shake the fillings out of you.", "", "" } },
+    { 100, -3, 4, "TRUCKER", { "Diesel is cheaper here than at the plaza.", "The diner does a chicken fried steak the size of a hubcap.", "", "" },
+        .q = "WHERE ARE YOU HEADED?", .opt = { "PONYVILLE", "LAKEWOOD", "WHEREVER" },
+        .reply = { "He says mind the club crowd and buy Mariah a hot dog.", "He says the south road will shake the fillings out of you.", "He says that is the only honest plan anyone has told him all week." },
+        .fr = { 2, 1, 1 }, .fs = 6 },
+    { 101, 6, 2, "MECHANIC", { "Your truck is fine. Your alignment is a rumour.", "That road north will shake the fillings out of you.", "", "" },
+        .q = "SHE HOLDS UP A WRENCH", .opt = { "FIX THE ALIGNMENT", "HOW MUCH", "I WALK EVERYWHERE" },
+        .reply = { "Twenty minutes and a coffee. She will not take money for it.", "She says for a wrestler, free. For the guy who beat Viper, double free.", "She says good. The road is a liar anyway." },
+        .fr = { 2, 1, 1 }, .fs = 7 },
 };
 static const Bldg B_R2[] = {
     { -34, -22, -18, -10, 4.0f, fa_binmart_bin, 190, 190, 196, 0, "STORAGE 1-12", K_ROOM, 4 },
     { 4, -24, 20, -12, 4.4f, fa_shawns_bin, 120, 96, 74, 0, "HAUL YARD", K_ROOM, 6 },
 };
-static const Exit E_R2[] = { { 34, 4, "THE ROAD BACK", "East again to Prince Royal Plaza. Drive to the end of the road.", 1, -5, -6 } };
+static const Exit E_R2[] = { { 34, 4, "THE ROAD BACK", "East again to Prince Royal Plaza. Drive to either end of the road.", 1, -5, -6 } };
 static const NpcDef N_R2[] = {
-    { 102, -2, 2, "WATCHMAN", { "Twelve units. Eleven locks. One key, and I lost it.", "The Goodwill gets the good stuff. This yard gets the mattresses.", "", "" } },
+    { 102, -2, 2, "WATCHMAN", { "Twelve units. Eleven locks. One key, and I lost it.", "The Goodwill gets the good stuff. This yard gets the mattresses.", "", "" },
+        .q = "DID YOU LOSE SOMETHING?", .opt = { "I LOST A KEY ONCE", "WHAT IS IN UNIT TWELVE", "JUST PASSING THROUGH" },
+        .reply = { "He says they should start a club. He is serious.", "He says a belt. He says it too quickly, and then changes the subject.", "He writes that down as well, because he writes everything down." },
+        .fr = { 2, 2, 0 }, .fs = 8 },
 };
 static const Bldg B_R3[] = {
     { -30, -26, -16, -14, 4.0f, fa_barn_bin, 172, 54, 40, 0, "BAIT AND TACKLE", K_ROOM, 12 },
     { 10, 8, 24, 20, 3.6f, fa_farmhouse_bin, 236, 230, 210, 1, "CREEK HOUSE", K_ROOM, 10 },
 };
-static const Exit E_R3[] = { { 0, -36, "THE ROAD BACK", "North to Moonlight Holler. Drive to the end of the road.", 2, 0, 26 } };
+static const Exit E_R3[] = { { 0, -36, "THE ROAD BACK", "North to Moonlight Holler. Drive to either end of the road.", 2, 0, 26 } };
 static const NpcDef N_R3[] = {
-    { 102, -4, 2, "FISHERMAN", { "Creek is up. Bass do not care.", "The bridge is covered because the cows used it before the trucks did.", "", "" } },
+    { 102, -4, 2, "FISHERMAN", { "Creek is up. Bass do not care.", "The bridge is covered because the cows used it before the trucks did.", "", "" },
+        .q = "HAVE YOU EVER FISHED?", .opt = { "NEVER", "NOT SINCE I WAS A KID", "ONLY FOR TROUT" },
+        .reply = { "He hands you a rod and says nobody starts at the end.", "He says that is the best answer there is, and hands you a rod.", "He nods once. Nobody lies about trout." },
+        .fr = { 2, 2, 1 }, .fs = 9 },
 };
 static const Bldg B_R4[] = {
     { -28, -26, -14, -14, 6.0f, fa_barn_bin, 160, 60, 44, 0, "HAY BARN", K_ROOM, 9 },
     { 12, -24, 22, -14, 3.2f, fa_barn_bin, 172, 54, 40, 0, "SILO SHED", K_ROOM, 12 },
 };
-static const Exit E_R4[] = { { 0, -36, "THE FARM GATE", "North to the South Farm. Drive to the end of the road.", 3, 0, -28 } };
+static const Exit E_R4[] = { { 0, -36, "THE FARM GATE", "South to the South Farm. Drive to either end of the road.", 3, 0, -28 } };
 static const NpcDef N_R4[] = {
     { C_REBECCA, 2, 4, "REBECCA", { "This is the far field. The hens will not come out here.", "Good hay year. Bad road year. Same as always.", "", "" } },
 };
-static const District DIST[8] = {
+// ---------------------------------------------------------------- Ponyville, the next town over
+// The road from Route 9 runs in past a motel. Ponyville has the club (Mariah dances there), the belt shop
+// (Hemavati makes the ICW championship in it) and the house of the company's richest superfan, Janice.
+static const Bldg B_PV[] = {
+    { -34, -14, -20, -2, 5.5f, fa_pal_bin, 66, 28, 58, 0, "THE PALOMINO", K_ROOM, 13 },
+    { -16, -14, -6, -2, 4.0f, fa_belts_bin, 206, 176, 96, 0, "HEMAVATI'S BELTS", K_ROOM, 14 },
+    { 6, -16, 22, -4, 4.6f, fa_janice_bin, 216, 196, 168, 0, "JANICE'S HOUSE", K_ROOM, 15 },
+    { 26, -14, 36, -4, 3.6f, fa_trailer_bin, 150, 108, 82, 0, "PONYVILLE MOTEL", K_ROOM, 11 },
+    { 20, 12, 36, 24, 4.0f, fa_shawns_bin, 120, 96, 74, 1, "PAWN AND PAWN", K_ROOM, 6 },
+};
+static const Exit E_PV[] = { { -18, 30, "NIGHT BUS", "The night bus back to Lakewood. A: ride it.", 0, 0, 26 },
+                             { -27, 2, "THE ALLEY", "The stage door, a bouncer, and a sign that says NO WRESTLERS AFTER TWO.", 255, 0, 0 } };
+static const NpcDef N_PV[] = {
+    { 105, 14, 2, "JANICE", { "Oh my god. Oh my GOD. You're a wrestler. You're in ICW.",
+        "I have every programme since 1994. Every one. I keep them in the dry.", "I don't want anything. A picture is plenty. Really.", "" },
+        "WHAT DO YOU THINK OF HER WALL", { "BEST WALL I'VE EVER SEEN", "YOU COULD OPEN A MUSEUM", "I CAME TO SEE YOU" },
+        { "She goes pink to the ears and writes it down.", "She writes MUSEUM on her hand and underlines it twice.", "She says it back to you slowly, like she is learning the words." },
+        { 2, 1, 2 }, 1 },
+    { 106, -11, 2, "HEMAVATI", { "Mind the leather. It is older than you and worth more.", "I make the belts. The gold is real. The stories are better.",
+        "Every champion since '94 wore something I cut and stitched myself.", "" },
+        "SHE LOOKS UP FROM THE BENCH", { "SHOW ME HOW IT IS MADE", "WHO IS THE NEXT CHAMPION", "YOU SHOULD WEAR ONE" },
+        { "So she does: rivets, dye, brass. An afternoon is gone.", "She says not yet, and taps the empty hook on the wall.", "She laughs and says she only makes them. She does not wear them." },
+        { 2, 1, 2 }, 2 },
+    { 107, -30, 0, "MARIAH", { "You're the wrestler, right? I dance here Saturdays. The rest of the week I'm a person.",
+        "Half this club came to the arena for the last show. The other half is still in here.", "You look like you're going to say something stupid. Go ahead.", "" },
+        "SHE WAITS FOR IT", { "YOU WERE THE BEST THING I SAW", "I CAME TO SEE YOU DANCE", "I'D RATHER JUST TALK" },
+        { "She covers her face with both hands, then checks whether you meant it.", "She says the next song is hers, and to sit where you can see.", "She says that is the first time anyone here asked for that." },
+        { 2, 1, 2 }, 3 },
+    { 100, -22, 2, "DOORMAN", { "Two drink minimum. Or one drink and a good story.", "The bouncer's out tonight. I'm the bouncer. I'm also the coat check.", "Mariah goes on in ten. She is the only reason half of them are here.", "" },
+        "HE ASKS WHAT YOU WANT", { "A TABLE FOR ONE", "WHERE IS THE STAGE", "JUST PASSING THROUGH" },
+        { "He points at the good table by the stage, then says it is taken.", "Through the red door. Mind the step.", "Nobody just passes through Ponyville, he says." }, { 1, 1, 0 }, 0, 10 },
+    { 101, 2, 6, "WAITRESS", { "The diner across the road is open all night. Half the club eats there at three.", "Mariah does the early number and then sits at the counter. She tips too much.", "", "" } },
+    { 102, 26, 8, "PAWN BROKER", { "Buying and selling. Mostly selling.", "A fella sold me a championship belt last month. Wouldn't look me in the eye.", "", "" } },
+};
+static const District DIST[9] = {
     { "LAKEWOOD", 0, B_LW, N_(B_LW), E_LW, N_(E_LW), N_LW, N_(N_LW), { 12, 16, 26 }, 1, -21, -5 },
     { "PRINCE ROYAL PLAZA", 1, B_PZ, N_(B_PZ), E_PZ, N_(E_PZ), N_PZ, N_(N_PZ), { 16, 22, 30 }, 1, -5, -6 },
     { "MOONLIGHT HOLLER", 2, B_FM, N_(B_FM), E_FM, N_(E_FM), N_FM, N_(N_FM), { 22, 20, 18 }, 3, 0, 26 },
@@ -162,22 +233,27 @@ static const District DIST[8] = {
     { "PLAZA STORAGE YARD", 4, B_R2, N_(B_R2), E_R2, N_(E_R2), N_R2, N_(N_R2), { 18, 19, 22 }, 1, 0, 26 },
     { "HOLLER CREEK BRIDGE", 4, B_R3, N_(B_R3), E_R3, N_(E_R3), N_R3, N_(N_R3), { 22, 21, 17 }, 3, 0, 26 },
     { "THE FAR FIELD", 4, B_R4, N_(B_R4), E_R4, N_(E_R4), N_R4, N_(N_R4), { 10, 16, 21 }, 3, 0, 26 },
+    { "PONYVILLE", 5, B_PV, N_(B_PV), E_PV, N_(E_PV), N_PV, N_(N_PV), { 9, 7, 18 }, 2, 0, 26 },
 };
 
 /* the car and the road out of each place.
  * end: 0 north (z=-40), 1 south (z=+40), 2 east (x=+40), 3 west (x=-40). axis: 0 the road runs north-south, 1 east-west.
  * to: the place reached by driving to that end. A pair points at each other with opposite ends, so the car always
  * arrives at the far end of the other place's road, facing in. */
-typedef struct { float carx, carz, cara, lane; u8 end, axis, to; } Road;   // lane: the road centre across the axis
-static const Road ROAD[8] = {
-    { 2.2f, 8.0f, 180, 0, 0, 0, 4 },    // Lakewood: car by the crossroads, the road leaves north
-    { 0.0f, 18.0f, 90, 18, 3, 1, 5 },    // Plaza: car on the strip road, the road leaves west
-    { 2.0f, 20.0f, 180, 0, 1, 0, 6 },    // Holler: car on the farm lane, the road leaves south
-    { -1.8f, 2.0f, 0, 0, 0, 0, 7 },      // South Farm: car on the lane, the road leaves north
-    { 2.0f, 30.0f, 180, 0, 1, 0, 0 },    // Route 9: the road leaves south, back to Lakewood
-    { 0.0f, 2.0f, 90, 0, 2, 1, 1 },      // Storage yard: the road leaves east, back to the plaza
-    { 0.0f, -30.0f, 0, 0, 0, 0, 2 },     // Creek bridge: the road leaves north, back to the holler
-    { 0.0f, 30.0f, 180, 0, 1, 0, 3 },    // Far field: the road leaves south, back to the farm
+typedef struct { float carx, carz, cara, lane; u8 axis, to[4]; } Road;   // lane: the road centre across the axis
+/* to[0..3] is the place the road reaches at its north, south, east and west end (255 = no road that way), so
+ * every direction you can drive goes somewhere different. You come in at the opposite end of the new road,
+ * facing into the map. */
+static const Road ROAD[9] = {
+    { 2.2f, 8.0f, 180, 0, 0, { 4, 255, 255, 255 } },      // Lakewood: north to Route 9
+    { 0.0f, 18.0f, 90, 18, 1, { 255, 255, 255, 5 } },     // Plaza: west to the storage yard
+    { 2.0f, 20.0f, 180, 0, 0, { 7, 6, 255, 255 } },       // Holler: north to the far field, south to the creek
+    { -1.8f, 2.0f, 0, 0, 0, { 7, 255, 255, 255 } },       // South Farm: north to the far field
+    { 2.0f, 30.0f, 180, 0, 0, { 8, 0, 255, 255 } },       // Route 9: north to Ponyville, south to Lakewood
+    { 0.0f, 2.0f, 90, 0, 1, { 255, 255, 1, 255 } },       // Storage yard: east to the plaza
+    { 0.0f, -30.0f, 0, 0, 0, { 2, 255, 255, 255 } },      // Creek bridge: north to the holler
+    { 0.0f, 30.0f, 180, 0, 0, { 255, 3, 255, 255 } },     // Far field: south to the South Farm
+    { 2.0f, 30.0f, 180, 0, 0, { 255, 4, 255, 255 } },     // Ponyville: south to Route 9
 };
 
 // ---------------------------------------------------------------- runtime state
@@ -185,7 +261,7 @@ typedef struct { const Look *lk; float x, z, yaw, hx, hz, walk, speed; int timer
 static Npc N[10];
 static int nn, cur;
 static const District *dd;
-static int tGrass, tRoad, tRoadEW, tWalk, tField, btex[8][8];
+static int tGrass, tRoad, tRoadEW, tWalk, tField, btex[9][8];
 
 /* A finished story changes a shop: the sign on the building, the name on the phone map and the door prompt
  * all come from here, so they can never disagree. */
@@ -285,7 +361,7 @@ static void world_tex_load(void)
 static void del_tex(int *t) { if (*t) { glDeleteTextures(1, t); *t = 0; } }
 static void world_tex_free(int keep_district)
 {
-    for (int d = 0; d < 8; d++) if (d != keep_district) for (int i = 0; i < 8; i++) del_tex(&btex[d][i]);
+    for (int d = 0; d < 9; d++) if (d != keep_district) for (int i = 0; i < 8; i++) del_tex(&btex[d][i]);
     if (keep_district < 0) { del_tex(&tGrass); del_tex(&tRoad); del_tex(&tRoadEW); del_tex(&tWalk); del_tex(&tField); }
 }
 
@@ -308,7 +384,8 @@ static void build_district(void)
         static const float CUTH[1][4] = { { -40, -4.2f, 40, 4.2f } };      /* second place: the road runs east-west */
         BIND(tGrass); BEGIN(GL_QUADS); C(230, 240, 220);
         if (g == 0) grass_cut(CUT0, 11, 8); else if (g == 1) grass_cut(CUT1, 4, 8); else if (g == 2) grass_cut(CUT2, 5, 8);
-        else if (g == 3) grass_cut(CUT3, 1, 8); else grass_cut(ROAD[cur].axis ? CUTH : CUTV, 1, 8);
+        else if (g == 3) grass_cut(CUT3, 1, 8); else if (g == 4) grass_cut(ROAD[cur].axis ? CUTH : CUTV, 1, 8);
+        else { static const float CUT5[1][4] = { { -7, -40, 7, 40 } }; grass_cut(CUT5, 1, 8); }
         END();
         if (g == 0) {
             BIND(tWalk); BEGIN(GL_QUADS); C(255, 255, 255);
@@ -387,7 +464,7 @@ static void build_district(void)
             gbox(9.6f, 0, -14.6f, 20.4f, 0.2f, -14.2f, 150, 110, 64);                                                                  // coop ramp
             gbox(23, 0, 4, 24, 1.2f, 5, 120, 92, 60); gbox(23.05f, 0.5f, 4.05f, 23.95f, 1.1f, 4.95f, 60, 70, 140);                    // feed bin
             gtree(-32, -14, 1.2f); gtree(32, -16, 1.3f); gtree(-33, 24, 1.1f); gtree(30, 30, 1.2f);
-        } else {
+        } else if (g == 4) {
             /* ---- a back road out of the town: the same road surface, grass, trees and this place's own props ---- */
             if (ROAD[cur].axis) {
                 BIND(tRoadEW); BEGIN(GL_QUADS); C(214, 184, 136); gquad(-40, -4, 40, 4, 0, 8); END();
@@ -423,6 +500,22 @@ static void build_district(void)
                 gbox(-12.0f, 0, 6.0f, -8.0f, 0.7f, 8.0f, 120, 120, 126); gbox(-11.6f, 0.2f, 6.4f, -8.4f, 0.6f, 7.6f, 60, 110, 150);
                 gbox(-24.0f, 0, -6.0f, -23.6f, 4.6f, -5.6f, 96, 70, 50);
             }
+        } else {
+            /* ---- PONYVILLE: a paved main street between two sidewalks, lamps, a neon marquee, a bus shelter ---- */
+            BIND(tWalk); BEGIN(GL_QUADS); C(255, 255, 255); gquad(-7, -40, -4, 40, 0, 12); gquad(4, -40, 7, 40, 0, 12); END();
+            BIND(tRoad); BEGIN(GL_QUADS); C(214, 184, 136); gquad(-4, -40, 4, 40, 0, 8); END();
+            BIND(0);
+            for (int i = -4; i <= 4; i++) {
+                float z = i * 8.0f;
+                gbox(-4.5f, 0, z - 0.1f, -4.2f, 3.4f, z + 0.1f, 90, 90, 100); gbox(-4.8f, 3.4f, z - 0.3f, -3.9f, 3.55f, z + 0.3f, 250, 240, 200);
+                gbox(4.2f, 0, z - 0.1f, 4.5f, 3.4f, z + 0.1f, 90, 90, 100); gbox(3.9f, 3.4f, z - 0.3f, 4.8f, 3.55f, z + 0.3f, 250, 240, 200);
+            }
+            gbox(-30.5f, 5.6f, -3.2f, -23.5f, 7.4f, -3.0f, 210, 40, 90);      // the Palomino's marquee
+            gbox(-29.0f, 5.9f, -3.1f, -25.0f, 7.1f, -2.9f, 250, 220, 120);
+            gbox(-27.0f, 0, -1.4f, -26.7f, 2.6f, -1.1f, 150, 30, 40);            // the stage door
+            gbox(-2.4f, 0, 28.0f, -1.6f, 2.6f, 28.4f, 60, 110, 200); gbox(-2.6f, 2.6f, 27.8f, -1.4f, 2.8f, 29.0f, 60, 110, 200);   // bus shelter
+            gbox(-11.0f, 0, 1.0f, -10.6f, 1.3f, 1.4f, 120, 120, 126);            // a bin outside the belt shop
+            for (int i = 0; i < 4; i++) gbox(-34.0f + i * 4.0f, 0, 26.0f, -33.0f + i * 4.0f, 1.6f, 26.2f, 70, 70, 78);
         }
         dl_ground[gq] = rec_end();
     }
@@ -460,6 +553,14 @@ static void door_pos(const Bldg *b, float *x, float *z) { *x = (b->x0 + b->x1) /
 static u16 *sub;
 static u16 mapbuf[256 * 192];
 static int talk_npc = -1, talk_line, talk_chars, prompt_door = -1, prompt_exit = -1;
+static int talk_stage, talk_sel, talk_ans;      /* 0 the greeting, 1 the answers, 2 their answer back */
+static char talk_buf[120];                      /* the reply that depends on what you just said */
+static int who_player;                          /* the wrestler picked for the town (SQUID and AUSTIN can date) */
+/* the friendships and the one romance; both go into the save file */
+signed char friend_pts[24];
+signed char love_pts[4];
+signed char lover, lover_gift;
+static const char *const LOVER_NAME[4] = { "", "JANICE", "HEMAVATI", "MARIAH" };
 /* The show night: what the last match paid, and the belt once three shows are won. The belt lives for the
  * session; the purse goes into the save with the rest of the money. */
 static int show_wins, has_belt, show_msg_t;
@@ -486,6 +587,10 @@ static void phone_static(void)
     if (dd->ground == 4) {                                                                                                               // back road out of town
         if (ROAD[cur].axis) fill_rect(fb, 4, MY(-4), 252, MY(4), RGB15(18, 14, 9)); else fill_rect(fb, MX(-4), 24, MX(4), 166, RGB15(18, 14, 9));
         fill_rect(fb, MX(car.x) - 1, MY(car.z) - 1, MX(car.x) + 2, MY(car.z) + 2, RGB15(28, 8, 8));
+    }
+    if (dd->ground == 5) {                                                                                                               // Ponyville main street
+        fill_rect(fb, MX(-4), 24, MX(4), 166, RGB15(18, 14, 9));
+        fill_rect(fb, MX(-7), 24, MX(-4), 166, RGB15(22, 22, 26)); fill_rect(fb, MX(4), 24, MX(7), 166, RGB15(22, 22, 26));
     }
     for (int i = 0; i < dd->nb; i++) {
         const Bldg *b = &dd->b[i];
@@ -520,23 +625,87 @@ static void wrap_text(u16 *fb, int x, int y, int w, const char *s, int n, u16 co
     line[ll] = 0; draw_text(fb, font_ui_bin, x, y, line, col);
 }
 
+/* ---- the choices in a conversation ---------------------------------------------------------------
+ * A question with up to three answers, each with its own reply and a friendship step. The three women
+ * of Ponyville add a fourth answer, ASK HER OUT, but only for SQUID or AUSTIN, only at friendship 2 or
+ * more, and only while nobody else is already your partner. */
+static int npc_pts(const NpcDef *d)
+{
+    if (d->love) return love_pts[d->love];
+    return d->fs ? friend_pts[d->fs] : 0;
+}
+static void npc_pts_set(const NpcDef *d, int v)
+{
+    if (v < 0) v = 0;
+    if (v > 9) v = 9;
+    if (d->love) love_pts[d->love] = v;
+    else if (d->fs && d->fs < 24) friend_pts[d->fs] = v;
+}
+static int can_ask(const NpcDef *d)
+{
+    if (!d->love || lover) return 0;
+    if (who_player != C_SQUID && who_player != C_AUSTIN) return 0;
+    return npc_pts(d) >= 2;
+}
+static int talk_nopt(const NpcDef *d)
+{
+    int n = 0;
+    while (n < 3 && d->opt[n]) n++;
+    return n + (can_ask(d) ? 1 : 0);
+}
+static const char *talk_opt_text(const NpcDef *d, int i) { return i < 3 ? d->opt[i] : "ASK HER OUT"; }
+static void talk_apply(const NpcDef *d, int i)
+{
+    talk_buf[0] = 0;
+    if (i < 3) { npc_pts_set(d, npc_pts(d) + d->fr[i]); return; }
+    lover = d->love;                                                     /* the date */
+    npc_pts_set(d, npc_pts(d) + 3);
+    if (d->love == 1) strcpy(talk_buf, "\"You're asking me?\" She looks behind her, as if it is for someone else. \"Yes. I'll drive.\"");
+    else if (d->love == 2) strcpy(talk_buf, "\"I work late,\" she says. Then: \"Come by after. Bring nothing.\"");
+    else strcpy(talk_buf, "\"Saturday, after the last number,\" she says. \"Buy me a hot dog, not a flower.\"");
+    if (!lover_gift) {
+        lover_gift = 1; money += 60;                                     /* her present: the bus home and then some */
+        strcat(talk_buf, " She presses $60 into your hand and will not take it back.");
+    }
+}
+static const char *talk_reply_text(const NpcDef *d, int i) { return i < 3 ? (d->reply[i] ? d->reply[i] : "") : talk_buf; }
+
 static void phone_draw(float px, float pz, float pyaw)
 {
     u16 *fb = ui_back;
     memcpy(fb, mapbuf, sizeof mapbuf);
     char b[24]; sprintf(b, "$%d", money); draw_text(fb, font_ui_bin, 214, 4, b, RGB15(31, 26, 8));
     if (has_belt) draw_text(fb, font_ui_bin, 150, 4, "CHAMP", RGB15(31, 22, 4));
+    else if (lover) draw_text(fb, font_ui_bin, 150, 4, LOVER_NAME[lover], RGB15(31, 12, 20));
     for (int i = 0; i < nn; i++) { int x = MX(N[i].x), y = MY(N[i].z); fill_rect(fb, x - 1, y - 1, x + 2, y + 2, N[i].d->cast < 100 ? RGB15(31, 26, 6) : RGB15(24, 24, 28)); }
     int x = MX(px), y = MY(pz);
     fill_rect(fb, x - 2, y - 2, x + 3, y + 3, RGB15(8, 20, 31));
     int fx = x + (int)(sinf(pyaw / 57.3f) * 6), fy = y + (int)(cosf(pyaw / 57.3f) * 4);
     fill_rect(fb, fx - 1, fy - 1, fx + 1, fy + 1, RGB15(31, 31, 31));
-    if (talk_npc >= 0 || prompt_door >= 0 || prompt_exit >= 0) { fill_rect(fb, 4, 108, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 108, 252, 109, RGB15(29, 23, 7)); }
-    if (talk_npc >= 0) {
+    int tbox = (talk_npc >= 0 && talk_stage == 1) ? 84 : 108;
+    if (talk_npc >= 0 || prompt_door >= 0 || prompt_exit >= 0) { fill_rect(fb, 4, tbox, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, tbox, 252, tbox + 1, RGB15(29, 23, 7)); }
+    if (talk_npc >= 0 && talk_stage == 1) {                       /* the question and its answers */
+        const NpcDef *d = N[talk_npc].d;
+        int tx = 10;
+        if (d->cast < 100) { const u16 *pp = cast_portrait(d->cast); for (int yy = 0; yy < 40; yy++) for (int xx = 0; xx < 40; xx++) fb[(90 + yy) * 256 + 8 + xx] = pp[yy * 46 + xx] | BIT(15); tx = 54; }
+        draw_text(fb, font_big_bin, tx, 87, d->name, RGB15(31, 26, 8));
+        if (d->love || d->fs) { char hb[16]; sprintf(hb, "FRIEND %d", npc_pts(d)); draw_text(fb, font_ui_bin, 186, 90, hb, RGB15(31, 14, 20)); }
+        wrap_text(fb, 10, 104, 226, d->q, 999, RGB15(24, 25, 31));
+        int n = talk_nopt(d);
+        for (int i = 0; i < n; i++) {
+            int y = 122 + i * 11;
+            if (i == talk_sel) fill_rect(fb, 8, y - 1, 248, y + 10, RGB15(20, 16, 4));
+            char lb[64]; sprintf(lb, "%c %s", i == talk_sel ? '>' : ' ', talk_opt_text(d, i));
+            draw_text(fb, font_ui_bin, 10, y, lb, i == talk_sel ? RGB15(31, 28, 12) : RGB15(22, 23, 28));
+        }
+        draw_text(fb, font_ui_bin, 6, 175, "UP/DOWN: PICK   A: SAY IT   B: WALK AWAY", RGB15(20, 21, 27));
+    } else if (talk_npc >= 0) {
         const NpcDef *d = N[talk_npc].d; int tx = 10;
+        const char *line = talk_stage == 2 ? talk_reply_text(d, talk_ans) : d->lines[talk_line];
         if (d->cast < 100) { const u16 *pp = cast_portrait(d->cast); for (int yy = 0; yy < 46; yy++) for (int xx = 0; xx < 46; xx++) fb[(116 + yy) * 256 + 8 + xx] = pp[yy * 46 + xx] | BIT(15); tx = 60; }
         draw_text(fb, font_big_bin, tx, 111, d->name, RGB15(31, 26, 8));
-        wrap_text(fb, tx, 131, 246 - tx, d->lines[talk_line], talk_chars, RGB15(31, 31, 31));
+        if (d->love || d->fs) { char hb[16]; sprintf(hb, "FRIEND %d", npc_pts(d)); draw_text(fb, font_ui_bin, 186, 114, hb, RGB15(31, 14, 20)); }
+        wrap_text(fb, tx, 131, 246 - tx - 10, line, talk_chars, RGB15(31, 31, 31));
         draw_text(fb, font_ui_bin, 6, 175, "A: NEXT", RGB15(20, 21, 27));
     } else if (prompt_door >= 0) {
         const Bldg *bd = &dd->b[prompt_door];
@@ -623,23 +792,26 @@ static void car_draw(void)
     box(0.45f, 0.55f, -2.12f, 0.80f, 0.82f, -2.06f, 220, 60, 50);
     glPopMatrix(1);
 }
-/* driving to the end of the road of this place loads its second place and puts the car on that road, facing in. */
+/* Driving to any end of this place's road loads whatever that direction leads to, and puts the car at the
+ * opposite end of the new road, facing in. Each direction has its own place (ROAD.to), so north and south of
+ * the same road are two different towns. */
 static void road_travel(void)
 {
-    const Road *r = &ROAD[cur]; float lim = 34.0f; int hit = 0;   /* before the map edge stops the car, so the change always fires */
-    if (r->axis == 0) { if (fabsf(car.x - r->lane) < 5.0f && ((r->end == 0 && car.z < -lim) || (r->end == 1 && car.z > lim))) hit = 1; }
-    else { if (fabsf(car.z - r->lane) < 5.0f && ((r->end == 2 && car.x > lim) || (r->end == 3 && car.x < -lim))) hit = 1; }
-    if (!hit) return;
-    cur = r->to; dd = &DIST[cur];
+    const Road *r = &ROAD[cur]; float lim = 34.0f; int d = -1;   /* before the map edge stops the car, so the change always fires */
+    if (fabsf(car.x - r->lane) < 5.0f && car.z < -lim) d = 0;
+    else if (fabsf(car.x - r->lane) < 5.0f && car.z > lim) d = 1;
+    else if (fabsf(car.z - r->lane) < 5.0f && car.x > lim) d = 2;
+    else if (fabsf(car.z - r->lane) < 5.0f && car.x < -lim) d = 3;
+    if (d < 0 || r->to[d] == 255) return;             /* no road that way: the map edge stops the car */
+    cur = r->to[d]; dd = &DIST[cur];
     build_district(); phone_static();
     { const Road *n = &ROAD[cur]; float t = 33.0f;
-      if (n->axis == 0) {
-          car.x = n->lane;
-          if (n->end == 0) { car.z = -t; car.a = 0; } else { car.z = t; car.a = 180; }
-      } else {
-          car.z = n->lane;
-          if (n->end == 2) { car.x = t; car.a = 270; } else { car.x = -t; car.a = 90; }
-      } }
+      int e = d == 0 ? 1 : d == 1 ? 0 : d == 2 ? 3 : 2;        /* the end you come in at */
+      if (n->axis == (e < 2 ? 0 : 1)) {
+          if (e < 2) { car.x = n->lane; car.z = e == 0 ? -t : t; car.a = e == 0 ? 0 : 180; }
+          else { car.z = n->lane; car.x = e == 2 ? t : -t; car.a = e == 2 ? 270 : 90; }
+      } else { car.x = n->carx; car.z = n->carz; car.a = n->cara; }   /* the roads cross: park at the usual spot */
+    }
     car.speed = 0.10f;
     in_car = 1; near_car = 0; road_moved = 1;
     talk_npc = -1; prompt_door = -1; prompt_exit = -1;
@@ -719,6 +891,7 @@ static int pause_menu(int player)
 void world_run(u16 *subfb, int player)
 {
     sub = subfb;
+    who_player = player;
 #ifdef WORLD_START_DISTRICT
     cur = WORLD_START_DISTRICT;                     // test hook: boot straight into one district
 #else
@@ -748,12 +921,24 @@ void world_run(u16 *subfb, int player)
 
         if (talk_npc >= 0) {
             const NpcDef *d = N[talk_npc].d;
-            int len = strlen(d->lines[talk_line]);
-            if (talk_chars < len) talk_chars++;
-            if (kd & KEY_A) {
-                if (talk_chars < len) talk_chars = len;
-                else if (++talk_line >= 4 || !d->lines[talk_line][0]) talk_npc = -1;
-                else talk_chars = 0;
+            if (talk_stage == 1) {                                     /* pick an answer */
+                int n = talk_nopt(d);
+                if (kd & KEY_UP) talk_sel = (talk_sel + n - 1) % n;
+                if (kd & KEY_DOWN) talk_sel = (talk_sel + 1) % n;
+                if (kd & KEY_A) { talk_ans = talk_sel; talk_apply(d, talk_sel); talk_stage = 2; talk_chars = 0; game_save(); }
+                else if (kd & KEY_B) talk_npc = -1;
+            } else {
+                const char *line = talk_stage == 2 ? talk_reply_text(d, talk_ans) : d->lines[talk_line];
+                int len = strlen(line);
+                if (talk_chars < len) talk_chars++;
+                if (kd & KEY_A) {
+                    if (talk_chars < len) talk_chars = len;
+                    else if (talk_stage == 2) { talk_stage = 0; talk_npc = -1; }
+                    else if (++talk_line >= 4 || !d->lines[talk_line][0]) {
+                        if (d->q) { talk_stage = 1; talk_sel = 0; }
+                        else talk_npc = -1;
+                    } else talk_chars = 0;
+                } else if (kd & KEY_B) { talk_stage = 0; talk_npc = -1; }
             }
             speed = 0; redraw = 1;
         } else if (prompt_door >= 0) {
@@ -852,7 +1037,7 @@ void world_run(u16 *subfb, int player)
                     float ex = N[i].x - px, ez = N[i].z - pz, d = sqrtf(ex * ex + ez * ez);
                     if (d < best && (ex * fx + ez * fz) > -0.2f) { best = d; talk_npc = i; }
                 }
-                if (talk_npc >= 0) { talk_line = 0; talk_chars = 0; }
+                if (talk_npc >= 0) { talk_line = 0; talk_chars = 0; talk_stage = 0; talk_sel = 0; talk_ans = 0; }
                 else if (nd >= 0) prompt_door = nd;
                 else if (ne >= 0) prompt_exit = ne;
             } else if (armed && (dx || dz)) {

@@ -24,7 +24,7 @@ WHAT CHANGED IN THIS SET
 Latest DS set: Somari Maker gets the ON/OFF switch, and all three DS games are rebuilt.
 
   roms/NDS/Somari Maker.nds                          526,724 B  md5 ae72d3d2
-  roms/NDS/ICW Indie Promotion.nds                 1,984,900 B  md5 b7748d80
+  roms/NDS/ICW Indie Promotion.nds                 2,010,500 B  md5 c6d49bb5
   roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 586,116 B  md5 5556c598
 
   Somari Maker: the GADGETS tab has ON/OFF SWITCH, BLOCK: SOLID ON and
@@ -43,11 +43,17 @@ Latest DS set: Somari Maker gets the ON/OFF switch, and all three DS games are r
 
 Latest ICW build: Jabroni Hawk is on the NOTAREAL POCKET handheld.
 
-  roms/NDS/ICW Indie Promotion.nds 1,984,900 B md5 b7748d80
+  roms/NDS/ICW Indie Promotion.nds 2,010,500 B md5 c6d49bb5
 
   The town controls follow you, not the map: the pad is turned by the camera
   heading, so UP is the way you look on screen, DOWN is back toward you, and
   RIGHT and LEFT are your right and left, whatever way the town was entered.
+  New: each end of a road leads to a different place, and north of Route 9 is
+  PONYVILLE, the next town over (the Palomino club, Hemavati's belt shop,
+  Janice's house, a motel, a pawn shop, three new interiors). People now put a
+  question and three answers to you, and your answer moves a friendship count
+  that is saved. As SQUID or AUSTIN, at friendship 2 or more, a fourth answer,
+  ASK HER OUT, starts a relationship with JANICE, HEMAVATI or MARIAH.
 
   The $60 handheld sold at Walton Market and Shawn's now lists nine games.
   JABRONI HAWK is the last one, under AIR HOCKEY. Once you own the

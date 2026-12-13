@@ -5,12 +5,17 @@
   Bump the switch from below and the block types swap between solid and pass-through. Seen in DeSmuME on a test course in
   both directions; the title is on screen at frame 120. The handheld, the stylus placing the new items, and the sound were
   not checked. Section 14 of `ds/docs/SOMARI_MAKER.md` has the detail and four screens.
-- **ICW Indie Promotion.nds** 1,984,900 B `b7748d80`: the town pad follows the screen. The buttons are turned by the
+- **ICW Indie Promotion.nds** 2,010,500 B `c6d49bb5`: the town pad follows the screen. The buttons are turned by the
   camera heading, so UP is the way the camera looks, DOWN is back toward you, and RIGHT and LEFT are your right and
   left, whichever way the town was entered or the car was left. Jabroni Hawk is on the NOTAREAL POCKET handheld list (nine
   games) and the main menu keeps its four buttons. Seen in DeSmuME: the logo at frame 120, then the menu; on a build
   whose camera looked east, holding UP walked him east and away from the camera, which is where the button points on
-  screen.
+  screen. New this build: a road now leads to a different place at each end, so north of Route 9 is PONYVILLE, the next
+  town over: a main street with five buildings (the Palomino club, Hemavati's belt shop, Janice's house, a motel, a pawn
+  shop) and three new interiors. Talking to people now offers three answers, and each one moves a friendship count that is
+  saved. As SQUID or AUSTIN, at friendship 2 or more, a fourth answer, ASK HER OUT, starts a relationship with JANICE,
+  HEMAVATI or MARIAH. Seen in DeSmuME: Ponyville and its map, the club sign and its inside, Janice's question and answers,
+  FRIEND 2, ASK HER OUT at friendship 4, the money go $120 to $180 and JANICE appear in the phone title bar.
 - **Tony Soprano Pro Skater - Glorified Crew.nds** 586,116 B `5556c598`: the 107-trick build. The overhead map letters are
   gold badges with the letter itself on them, so S K A T E R S reads as letters instead of seven gold coins; the white
   cross is you. The start is quiet now: the 1320 Hz tone that played on every A press is gone, and so is the two-note
@@ -21,7 +26,7 @@ The ICW hit freeze and camera shake were already in `match.c` (`thud()`, `hit_st
 that work needed no new code. Not verified for any of the three: the RG DS Plus and the sound.
 
 # ICW: Jabroni Hawk on the NOTAREAL POCKET handheld (12 December 2026, latest)
-`ICW Indie Promotion.nds` is 1,984,900 B (md5 `b7748d80`).
+`ICW Indie Promotion.nds` is 2,010,500 B (md5 `c6d49bb5`).
 
 The owner asked for the skater on the NOTAREAL POCKET handheld, and not on the main menu. The handheld list in
 `ds/icw_source/source/world.c` had eight arcade cabinets; it now has nine games, and JABRONI HAWK is the last one,

@@ -1,3 +1,50 @@
+## 2026-12-13 - Freebuff - Legend Of Stevie: a bottom-screen level page that moves the plateau
+
+Owner: "Add a bottom-screen level page where I can move the spawn point, enemy patrol posts, the chest and props on the
+map and see the change live in play."
+
+Files inspected: `ds/engine/stevie3d/source/main.c` (layout constants, the fight state, `hud`, `step`, the touch block),
+`ds/tools/dsrun.py`, `ds/tools/readpanel.py`, `docs/LEGEND_OF_STEVIE.md`, `docs/STATUS.md`.
+
+Files changed: `ds/engine/stevie3d/source/main.c`, `ds/engine/stevie3d/nr_stevie3d.nds` (115,588 B, md5
+`a3294d23edb0b6ea5541ee6be0bcce4f`), `docs/LEGEND_OF_STEVIE.md`, `docs/STATUS.md`, `docs/joy-knowledge/*.md`,
+`docs/plan/tasks.json`, `docs/TASKBOARD.md`, `docs/SESSION_LOG.md`, `ds/kit/nrknowledge.js`, and three shots
+(`shots/stevie3d_level_page.png`, `_chest.png`, `_chest_open.png`).
+
+Done:
+
+- **The layout is data now.** `POST` and `PILL` are copies of `POST_DEF` and `PILL_DEF`, `spawnX/spawnZ` replaces the
+two `0, 18` literals (both the boot position and the respawn), and `layout_defaults()` puts the defaults in place at
+boot. The chest is still `chest.x/z`, now reachable from the page.
+- **A level page on the bottom screen.** `SELECT` swaps the panel for a 120 m map around Ash: spawn ring, nine patrol
+posts in their enemy colours, chest, four props, live enemy outlines and Ash. `L/R` pick a marker, the pad moves it at
+26 m/s, `A` puts Ash 2.2 m from it, `B` restores its default, `X` cycles the draw radius and `SELECT` closes. The
+panel gained a `LEVEL` tab; the page has `RADIUS` and `CLOSE` touch buttons.
+- **Why 120 m and not the whole world.** The first map covered 384 m; every marker sat in a 13 px blob. The map now
+shows 120 m (1.4 px per metre), keeps off-map markers on the edge, and prints the exact `X/Z` and height beside it.
+- **Live, not applied on close.** The page writes the same variables the 3D draw, the collision, the enemy patrol and
+the respawn read, so a moved chest or post changes the world that frame. The fight keeps running while the page is
+open.
+- **A shared ARM7 change was tried and reverted.** Reading the pen bit from `REG_KEYXY` and scaling the raw 12-bit
+position made the mailbox publish the pen, but no tap reached the page in the harness, so the shared ARM7 is
+unchanged and the stylus path stays written and unverified.
+
+Commands and results: `make -j8` in `ds/engine/stevie3d` (BlocksDS) → the ROM above. Runs with `python3 tools/dsrun.py`
+and panel rows read with `ds/tools/readpanel.py` (whole-row pixel match, distance 0 = exact):
+
+- `--keys "60-70:SELECT"` → the page at frame 120, title `LEVEL MAP - 120 M - SELECT CLOSES`, `HUSK POST 1 OF 3`,
+  `X -4  Z 4`.
+- `--keys "60-70:SELECT,100-160:RIGHT"` → `X 9  Z 4` (the post moved 12.5 m; the emulator runs about 30 game steps a
+  second, so a 60-frame hold is about half a game second).
+- A throwaway build with `sel = 10` (the only change) and `--keys "...UP...A...SELECT...A"` → chest `X 4  Z 2`, then
+  `CHEST OPEN: MAX HP +25` and `ASH HP 125/125` after the page closed and the sword swung.
+- No-key boot: frame 120 is the plateau, `ASH HP 100/100`, `RUNNING`; no boot film.
+
+Not verified: the stylus on the page or the `LEVEL` tab (`--taps` did not change the page), the spawn and prop markers
+individually, the frame rate on hardware, audio, and the layout after a reboot (there is no save).
+
+Next task: WP-9.1 — save the layout (a save file for the four arrays), then move the fight numbers onto a page.
+
 ## 2026-12-13 - Freebuff - Legend Of Stevie: the fight tuned so a shield player survives
 
 Owner: "Three enemies on the plateau kill Ash in about twenty seconds. Tune the archer and brute timings so a player

@@ -31,7 +31,7 @@ BLOCKSDSEXT=/tmp/bd/thirdparty/blocksds/external \
 PATH=/tmp/bd/toolchain/gcc-arm-none-eabi/bin:$PATH make -j8
 ```
 
-Result: `nr_stevie3d.nds`, **110,468 bytes**, md5 `09532badf7a72104e0acc03ea10fc049`. It boots straight into the
+Result: `nr_stevie3d.nds`, **115,588 bytes**, md5 `a3294d23edb0b6ea5541ee6be0bcce4f`. It boots straight into the
 plateau — no logo, no cut-scene — as the repository rule requires.
 
 ## 2. What the prototype proves
@@ -138,6 +138,25 @@ The DS 3D engine accepts about **614,400 vertices per second**; the table conver
 scene and the same counts, so the emulator's timing is not a DS measurement. The polygon and vertex counts, the
 sector count and the memory use are exact; the frame rate must be measured on the RG DS Plus.
 
+### Experiment E — the level page (move the layout on the bottom screen)
+
+- `SELECT` swaps the bottom screen for a **level page**: a top-down map of the 120 m around Ash, with the spawn point,
+  the nine patrol posts (red husk, gold brute, green archer), the chest and the four stone props. Enemies are drawn
+  where they stand and Ash is a cyan square, so a moved post or prop is seen at once.
+- **L / R** pick a marker, the **D-pad** moves it at 26 m/s, **A** puts Ash 2.2 m south of it for a close look, **B**
+  puts it back to its default, **X** changes the draw radius and `SELECT` closes the page. The panel's `LEVEL` tab and
+  the page's `RADIUS` and `CLOSE` buttons are touch controls; the stylus path is written and not yet seen (§7).
+- The map shows **120 m**, not the whole 384 m world: at world scale every marker fell inside a 13 px blob. A marker
+  outside the window stops on the map edge but can still be picked and moved back in, so a post can be sent anywhere.
+- The page edits the **same variables the game reads**: `POST` (copied from `POST_DEF` at boot), `chest`, `PILL`, and
+  `spawnX/spawnZ` (used when Ash goes down). Nothing is copied on close, so the 3D view and every enemy change live.
+- **Seen:** `SELECT` at frame 60 shows the page (`shots/stevie3d_level_page.png`); one 60-frame `RIGHT` hold moved the
+  husk's first post from x = -3.5 to x = 9 and the page read `X 9  Z 4`; a test build with the chest selected moved it
+  from `(3.5, 10.5)` to `(3.5, 2)`, `A` put Ash beside it, and a swing opened it: `CHEST OPEN: MAX HP +25`, Ash
+  `125/125` (`shots/stevie3d_level_page_chest_open.png`).
+- **The layout is not saved.** A reboot restores every default; `B` restores one marker at a time. A save file is the
+  next step, not a claim of this one.
+
 ### Memory and assets in the ROM
 
 | Item | Size |
@@ -147,7 +166,7 @@ sector count and the memory use are exact; the frame rate must be measured on th
 | Pre-built pine meshes (4 sizes) | 0.9 KB |
 | Tree positions (up to 720 trees) | 5.7 KB |
 | Mountain ring (2 × 65 points) | 0.8 KB |
-| ROM | 110,468 bytes |
+| ROM | 115,588 bytes |
 
 ## 3. Controls in this build
 
@@ -159,7 +178,12 @@ sector count and the memory use are exact; the frame rate must be measured on th
 | Y | **Shield on the ground** (blocks a blow from the front), **paraglider in the air** (drains stamina) |
 | X | Run |
 | L / R | Turn the camera |
-| SELECT | Next draw radius (1–4), then coarser near detail |
+| SELECT | Open or close the level page |
+| X on the level page | Next draw radius (1–4), then coarser near detail |
+| Level page: L / R | Pick the previous / next marker (spawn, 9 posts, chest, 4 props) |
+| Level page: D-pad | Move the picked marker (26 m/s) |
+| Level page: A / B | Put Ash beside the marker / restore the marker's default |
+| LEVEL tab (touch) | Open the page; its `RADIUS` and `CLOSE` buttons are touch controls (written, not verified) |
 | START | Pause |
 | Steep ground | Climb is automatic now: it is slow and it drains stamina (it was the `A` key) |
 | Stylus drag | Turn the camera (wired, **not verified** — see §7) |
@@ -177,14 +201,15 @@ Working now: terrain, texture, distance haze, mountain backdrop, sector streamin
 walk/run/jump/climb/glide animation, third-person camera, ground and pillar collision, on-screen map of the streamed
 sectors, timer, and the fight loop: three enemy types on one state machine (a quick patrolling husk, a slow armoured
 brute that blocks, breaks and wakes again, and an archer that shoots arrows from a stand-off), one sword with light and
-heavy swings that wears out and breaks, Ash's own shield, one chest with a reward and a spare sword, and Ash's health,
-death and respawn.
+heavy swings that wears out and breaks, Ash's own shield, one chest with a reward and a spare sword, Ash's health,
+death and respawn, and a level page that moves the spawn, the nine patrol posts, the chest and the four props with a
+live view of the result.
 
-Not in the ROM yet, and not claimed: a dodge roll, combos, a second weapon, a bow for Ash, item drops and an inventory,
-cooking, shrines, towers, NPCs, Stevie, horses, quests, dialogue, save files, audio, models loaded from a file, a
-streaming loader that reads sectors from NitroFS (heights are generated at boot), and the bottom-screen menus the
-specification lists. Every fight number is still a constant in `source/main.c`; the data-file tuning and the on-screen
-tuning page the handoff asks for are not written yet.
+Not in the ROM yet, and not claimed: a saved layout (the level page resets at boot), a dodge roll, combos, a second
+weapon, a bow for Ash, item drops and an inventory, cooking, shrines, towers, NPCs, Stevie, horses, quests, dialogue,
+save files, audio, models loaded from a file, a streaming loader that reads sectors from NitroFS (heights are generated
+at boot), and the bottom-screen menus the specification lists. Every fight number is still a constant in
+`source/main.c`; the data-file tuning and the on-screen tuning page the handoff asks for are not written yet.
 
 ## 5. Rules that came out of this prototype
 
@@ -234,7 +259,9 @@ These are now project rules for `stevie3d`, because each one cost a broken build
    brute). ~~**A third enemy, a player block and weapon durability.**~~ **Done** (the archer, the shield, the wear
    counter). Next in the fight: a dodge roll, a bow for Ash, and an item that the chest actually puts in an inventory.
    The numbers still live in `source/main.c`, so the next engine job is to move them into an editable data file with an
-   on-screen tuning page, as the handoff's rule 4 and the studio's no-code rule both require.
+   on-screen tuning page, as the handoff's rule 4 and the studio's no-code rule both require. The level page already
+   moves the spawn, posts, chest and props; the fight numbers are the next group to put on a page, and the layout needs
+   a save file before an edit survives a reboot.
 
 ## 7. Verification, honestly
 
@@ -275,7 +302,16 @@ These are now project rules for `stevie3d`, because each one cost a broken build
 - The emulator runs this ROM at about 30 frames a second, so a scripted hold of 27 frames was not 0.3 s of game time.
   The fight numbers above are from frames where the panel showed them; the frame rate itself is still not a DS measure.
 - Seen in the ROM bytes: 107,396 bytes, md5 above, builds from a clean `make`.
-- **Not verified:** the stylus. The pen bits now reach the ROM through the mailbox (rule 10) like `X` and `Y`, but no
-  run has put a pen position on screen, so the camera-drag path is still written and untested; the panel buttons were
-  therefore replaced by `SELECT`. A run of `ds/tools/dsrun.py --taps` is the next test.
+- Seen in DeSmuME, the level page, on this ROM (`a3294d…`): `SELECT` opens it, the map draws the spawn, all nine posts,
+  the chest, four props, three live enemies and Ash; a 60-frame `RIGHT` hold moved the husk's first post to `X 9  Z 4`
+  on the page; `SELECT` closes it again and the panel returns. On a test build whose only difference was `sel = 10`,
+  the chest moved from `(3.5, 10.5)` to `(3.5, 2)`, `A` put Ash 2.2 m from it, and a swing after closing the page read
+  `CHEST OPEN: MAX HP +25` with `ASH HP 125/125`. Shots: `shots/stevie3d_level_page.png`,
+  `shots/stevie3d_level_page_chest.png`, `shots/stevie3d_level_page_chest_open.png`.
+- **Not verified:** the stylus on the level page, and the page's touch buttons. `dsrun.py --taps` put pen down on the
+  panel's `LEVEL` tab and on the chest marker, but no tap changed the page, so the pad path is the proven one and the
+  touch path is written and untested. The same applies to the camera drag.
+- **Not verified:** the spawn and prop markers individually (they use the same pick-and-move code as the chest and the
+  posts, but no frame showed Ash respawning at a moved spawn, or a moved pillar).
+- **Not saved:** the layout lives in RAM only, so a reboot restores the defaults. There is no save file in this ROM.
 - **Not verified:** any frame rate or performance on real hardware; audio (this ROM has no sound); the DSi and 3DS.

@@ -21,7 +21,7 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
 | --- | --- | --- |
 | `person(x, y, z, yaw, sc, anim, glide)` | Ash from boxes, with the shield when `blocking` | Called with `(0,0,0)` because the world is drawn relative to him |
 | `qbox_sc(cx, y0, cz, hx, h, hz, s, c, col)` | one shaded box | `s`/`c` are the sine and cosine of the yaw, not radians |
-| `step(dt)` | all input and movement for one frame | Reads the mailbox key word (see below), not only `keysHeld()` |
+| `step(dt)` | all input and movement for one frame | Reads the mailbox key word (see below), not only `keysHeld()`; with the level page open it hands input to `level_input()` and returns |
 | `render()` | camera, projection, draw order | `gluLookAt` is given the camera offset, not Ash's position |
 
 ## Fight
@@ -46,3 +46,16 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
 | `hud()` | the whole bottom screen | Drawn at 10 Hz, not 60 |
 | `text(x, y, s, col)` | 6 px advance, 8 × 8 glyphs from `font.bin` | Glyphs overlap by 2 px, so read the panel by matching a whole row |
 | `rect`, `px2` | fill helpers on `botb` | Copied to VRAM by `dmaCopy` |
+
+## Level page
+
+| Function | Purpose | Gotchas |
+| --- | --- | --- |
+| `level_page()` | draws the 120 m map, the markers, the legend and the buttons | Runs instead of `hud()` while `levelPage` is set |
+| `level_input(dt, kh, kd, t, pen)` | picks and moves a marker, A/B, radius, page buttons | Called after the death test, so Ash still respawns while the page is open |
+| `marker_get(s, &x, &z)` / `marker_set(s, x, z)` | read or write one marker | `s` 0 spawn, 1..9 posts, 10 chest, 11..14 props |
+| `marker_reset(s)` | put one marker back to its default | Uses `POST_DEF`, `PILL_DEF`, `CHEST_X/Z`, `(0, 18)` |
+| `marker_label(s)` / `marker_sub(s, buf)` / `marker_col(s)` | the name, the `n OF m` line and the colour | The label starts at x = 180; keep it to 12 characters |
+| `map_sx/map_sy(wx, wz)` | world → map pixel | Clamps to the map edge; uses `MAP_SPAN` 120 m around Ash |
+| `map_wx/map_wz(sx, sy)` | map pixel → world | Inverse of the unclamped map; used by a pen drag |
+| `layout_defaults()` | copies the defaults into the live arrays | Called first in `setup_world()`, before enemies spawn |

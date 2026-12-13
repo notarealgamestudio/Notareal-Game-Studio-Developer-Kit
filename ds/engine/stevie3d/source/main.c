@@ -185,6 +185,7 @@ static void person(float x, float y, float z, float yaw, float sc, float anim, i
 
 // ------------------------------------------------------------------ state
 static float px, py, pz, vy, yaw, camyaw = 0.35f, campitch = 0.42f;
+static float spawnX = 0.0f, spawnZ = 18.0f;      // the level page can move this; Ash comes back here when he goes down
 static int onground = 1, gliding, climbing, paused;
 static float stamina = 100.0f, anim;
 static int radius = 2, coarseLod = 1;   // coarse LOD past the first ring keeps the vertex budget
@@ -222,12 +223,13 @@ static const FoeKind FK[FOE_N] =
     { "ARCHER", "THE ARCHER SAW YOU", "THE ARCHER FALLS", "ANOTHER ARCHER STEPS OUT", "THE ARCHER HIT YOU",
       70, 5, 0, 1, 13.5f, 1.2f, 2.6f, 0.0f, 0.95f, 0.50f, 0.95f, 7.0f, 2.20f, 8.5f },
 };
-static const float POST[FOE_N][FOE_POSTS][2] =
+static const float POST_DEF[FOE_N][FOE_POSTS][2] =
 {
     { { -3.5f, 4.0f }, { 5.0f, -3.0f }, { -8.0f, -9.0f } },     // husk posts
     { { 7.0f, 9.0f }, { -9.0f, 5.0f }, { -1.0f, -9.0f } },      // brute posts, the first one in view of the spawn
     { { -13.0f, 32.0f }, { 14.0f, 30.0f }, { -18.0f, -4.0f } }, // archer posts, the first one out of sight of the spawn
 };
+static float POST[FOE_N][FOE_POSTS][2];          // copied from POST_DEF, then moved on the level page
 
 typedef struct { float x, y, z, vx, vy, vz, t; int live; } Arrow;
 static Arrow arrow[ARROW_N];
@@ -236,8 +238,10 @@ static int arrowNext;
 typedef struct { float x, z, y, yaw, t, anim, hurt, lost, guard, gcd; int hp, state, post, kind, guarding, broke; } Foe;
 static Foe foe[FOE_N];
 
+#define CHEST_X 3.5f
+#define CHEST_Z 10.5f
 typedef struct { float x, z, t; int open; } Chest;
-static Chest chest = { 3.5f, 10.5f, 0.0f, 0 };
+static Chest chest = { CHEST_X, CHEST_Z, 0.0f, 0 };
 
 static float hp = 100.0f, maxhp = 100.0f, deadT, msgT;
 static const char *msg;
@@ -245,6 +249,9 @@ static float swT;                       // seconds into the current swing, 0 = n
 static int swHeavy, swHitChest, kills;
 static int swHit[FOE_N];                 // a swing hits each target once
 static int dur = DUR_MAX, broken;        // sword swings left, and whether it has broken
+static int levelPage, sel = 1;           // bottom screen on the level map, and the marker it edits
+static void level_page(void);
+static void level_input(float dt, u32 kh, u32 kd, touchPosition t, int pen);
 
 static float sw_angle(void)
 {
@@ -629,7 +636,8 @@ static void draw_terrain(void)
 static s16 tx[MAXT], tz[MAXT], ty[MAXT];
 static u8 tsc[MAXT]; static unsigned tseed[MAXT]; static int ntree;
 typedef struct { float x, z, r; } Pillar;
-static const Pillar PILL[4] = { { -14, 26, 1.2f }, { 16, 20, 1.4f }, { 2, 61, 1.0f }, { -30, 44, 1.6f } };
+static const Pillar PILL_DEF[4] = { { -14, 26, 1.2f }, { 16, 20, 1.4f }, { 2, 61, 1.0f }, { -30, 44, 1.6f } };
+static Pillar PILL[4];                           // copied from PILL_DEF, then moved on the level page
 static unsigned hsh(int a, int b, int c)
 {
     unsigned h = (unsigned)a * 374761393u + (unsigned)b * 668265263u + (unsigned)c * 2246822519u;
@@ -869,7 +877,10 @@ static void hud(void)
     }
     rect(mx + (int)((px + SPAN * 0.5f) / 24.0f) * ms, my + (int)((pz + SPAN * 0.5f) / 24.0f) * ms, 3, 3, RGB15(31, 31, 31) | BIT(15));
     text(78, 86, texFail ? "TEXTURE FAILED" : "GREEN = STREAMED SECTORS", texFail ? red : gr);
-    sprintf(b, "RADIUS %d %s  SELECT NEXT", radius, coarseLod ? "COARSE" : "FINE"); text(78, 94, b, wh);
+    sprintf(b, "RADIUS %d %s  X ON LEVEL", radius, coarseLod ? "COARSE" : "FINE"); text(78, 94, b, wh);
+    rect(196, 1, 56, 12, RGB15(7, 9, 8) | BIT(15));
+    rect(196, 1, 56, 1, gr); rect(196, 12, 56, 1, gr); rect(196, 1, 1, 12, gr); rect(251, 1, 1, 12, gr);
+    text(209, 3, "LEVEL", wh);
     text(78, 102, paused ? "PAUSED" : (blocking ? "SHIELD UP" : "RUNNING"), paused ? gold : grn);
     sprintf(b, "ASH HP %d/%d", (int)(hp + 0.5f), (int)(maxhp + 0.5f)); text(78, 112, b, wh);
     rect(78, 121, 172, 6, RGB15(4, 4, 6) | BIT(15));
@@ -881,7 +892,7 @@ static void hud(void)
     text(78, 166, msg && msgT > 0.0f ? msg
         : (broken ? "SWORD BROKEN - GO TO THE CHEST" : (chest.open ? "CHEST OPEN" : "SWING NEAR THE CHEST TO OPEN IT")), gold);
     text(6, 174, "PAD MOVE B JUMP X RUN Y SHIELD-GLIDE", gr);
-    text(6, 184, "A SWORD TAP/HOLD  L/R CAM  START PAUSE", gr);
+    text(6, 184, "A SWORD L/R CAM START PAUSE SELECT PAGE", gr);
 }
 
 // ------------------------------------------------------------------ game step
@@ -900,12 +911,16 @@ static void step(float dt)
     static int lx = -1, ly = -1, drag, penWas;
     static int aWas; static float aHold;
 
-    if (kd & KEY_SELECT) { radius++; if (radius > 4) { radius = 1; coarseLod ^= 1; } }
-    int pen = (kh & KEY_TOUCH) ? 1 : 0;              // sample the pen state, so a quick tap is never missed
+    if (kd & KEY_SELECT) { levelPage ^= 1; blocking = 0; }
+    // Take the pen bit straight from the mailbox. The merged key word above carries it too, but the ARM7's
+    // frame counter starts late here, and a tap must not wait for it; 0xFFFF is the fill before the first poll.
+    int pen = ((mb->keyxy & KEY_TOUCH) && mb->keyxy != 0xFFFF) ? 1 : 0;
+    int tabHit = pen && t.px >= 196 && t.px <= 252 && t.py >= 1 && t.py <= 13;
+    if (pen && !penWas && tabHit) { levelPage = 1; blocking = 0; }   // the LEVEL tab on the panel is a touch button too
     if (pen && !penWas) drag = 1;
     if (pen)
     {
-        if (drag && lx >= 0) { camyaw += (t.px - lx) * 0.012f; campitch -= (t.py - ly) * 0.008f; }
+        if (drag && !levelPage && !tabHit && lx >= 0) { camyaw += (t.px - lx) * 0.012f; campitch -= (t.py - ly) * 0.008f; }
         lx = t.px; ly = t.py;
     }
     else lx = ly = -1;
@@ -919,8 +934,14 @@ static void step(float dt)
         if (swT > 0.0f) swT = 0.0f;
         combat_update(dt);
         if (deadT <= 0.0f)
-        { px = 0; pz = 18; py = ground(px, pz); vy = 0; onground = 1; hp = maxhp; stamina = 100.0f;
-          dur = DUR_MAX; broken = 0; }        // going down is a reset: full health and a fresh sword
+        { px = spawnX; pz = spawnZ; py = ground(px, pz); vy = 0; onground = 1; hp = maxhp; stamina = 100.0f;
+          dur = DUR_MAX; broken = 0; }        // going down is a reset: full health and a fresh sword, at the spawn marker
+        return;
+    }
+    if (levelPage)
+    {
+        level_input(dt, kh, kd, t, pen);
+        combat_update(dt);                        // the fight keeps running, so a moved post or prop is seen at once
         return;
     }
 
@@ -1038,9 +1059,203 @@ static void render(void)
     glFlush(0);
 }
 
+// ------------------------------------------------------------------ level page
+// SELECT swaps the bottom screen to a top-down map. The pad, or the stylus, moves one marker at a time: the spawn
+// point, the nine patrol posts, the chest and the four stone props. Each move writes the same value the game reads
+// every frame, so the 3D view behind the page changes at once and the enemies walk to their new posts.
+// 0 spawn, 1..9 posts, 10 chest, 11..14 props
+#define SEL_N (1 + FOE_N * FOE_POSTS + 1 + 4)
+#define MAP_X 6
+#define MAP_Y 14
+#define MAP_W 168
+#define MAP_H 168
+#define MAP_SPAN 120.0f                          // the map shows 120 m around Ash, not the whole 384 m world
+static int map_rawx(float wx) { return MAP_X + (int)((wx - px + MAP_SPAN * 0.5f) * ((float)MAP_W / MAP_SPAN)); }
+static int map_rawy(float wz) { return MAP_Y + (int)((wz - pz + MAP_SPAN * 0.5f) * ((float)MAP_H / MAP_SPAN)); }
+// a marker outside the window stays on the edge, so it can still be picked and pulled back in
+static int map_sx(float wx) { int v = map_rawx(wx); return v < MAP_X ? MAP_X : (v > MAP_X + MAP_W - 1 ? MAP_X + MAP_W - 1 : v); }
+static int map_sy(float wz) { int v = map_rawy(wz); return v < MAP_Y ? MAP_Y : (v > MAP_Y + MAP_H - 1 ? MAP_Y + MAP_H - 1 : v); }
+static float map_wx(int sx) { return px - MAP_SPAN * 0.5f + (sx - MAP_X) * (MAP_SPAN / (float)MAP_W); }
+static float map_wz(int sy) { return pz - MAP_SPAN * 0.5f + (sy - MAP_Y) * (MAP_SPAN / (float)MAP_H); }
+static void marker_get(int s, float *x, float *z)
+{
+    if (s <= 0) { *x = spawnX; *z = spawnZ; return; }
+    if (s <= FOE_N * FOE_POSTS)
+    { int i = (s - 1) / FOE_POSTS, p = (s - 1) % FOE_POSTS; *x = POST[i][p][0]; *z = POST[i][p][1]; return; }
+    if (s == FOE_N * FOE_POSTS + 1) { *x = chest.x; *z = chest.z; return; }
+    int k = s - (FOE_N * FOE_POSTS + 2); *x = PILL[k].x; *z = PILL[k].z;
+}
+static void marker_set(int s, float x, float z)
+{
+    if (x < -SPAN * 0.5f + 3) x = -SPAN * 0.5f + 3;
+    if (x >  SPAN * 0.5f - 3) x =  SPAN * 0.5f - 3;
+    if (z < -SPAN * 0.5f + 3) z = -SPAN * 0.5f + 3;
+    if (z >  SPAN * 0.5f - 3) z =  SPAN * 0.5f - 3;
+    if (s <= 0) { spawnX = x; spawnZ = z; return; }
+    if (s <= FOE_N * FOE_POSTS)
+    { int i = (s - 1) / FOE_POSTS, p = (s - 1) % FOE_POSTS; POST[i][p][0] = x; POST[i][p][1] = z; return; }
+    if (s == FOE_N * FOE_POSTS + 1) { chest.x = x; chest.z = z; return; }
+    int k = s - (FOE_N * FOE_POSTS + 2); PILL[k].x = x; PILL[k].z = z;
+}
+static void marker_reset(int s)
+{
+    if (s <= 0) { spawnX = 0.0f; spawnZ = 18.0f; return; }
+    if (s <= FOE_N * FOE_POSTS)
+    { int i = (s - 1) / FOE_POSTS, p = (s - 1) % FOE_POSTS; POST[i][p][0] = POST_DEF[i][p][0]; POST[i][p][1] = POST_DEF[i][p][1]; return; }
+    if (s == FOE_N * FOE_POSTS + 1) { chest.x = CHEST_X; chest.z = CHEST_Z; return; }
+    int k = s - (FOE_N * FOE_POSTS + 2); PILL[k] = PILL_DEF[k];
+}
+static const char *marker_label(int s)
+{
+    if (s <= 0) return "SPAWN POINT";
+    if (s <= FOE_N * FOE_POSTS)
+    { int i = (s - 1) / FOE_POSTS; return i == 0 ? "HUSK POST" : (i == 1 ? "BRUTE POST" : "ARCHER POST"); }
+    if (s == FOE_N * FOE_POSTS + 1) return "CHEST";
+    return "PROP";
+}
+static const char *marker_sub(int s, char *b)
+{
+    if (s <= 0) return "ASH RESPAWN";
+    if (s <= FOE_N * FOE_POSTS) { sprintf(b, "%d OF %d", (s - 1) % FOE_POSTS + 1, FOE_POSTS); return b; }
+    if (s == FOE_N * FOE_POSTS + 1) return "SWING OPENS";
+    sprintf(b, "%d OF 4", s - (FOE_N * FOE_POSTS + 2) + 1); return b;
+}
+static u16 marker_col(int s)
+{
+    if (s <= 0) return RGB15(28, 28, 30) | BIT(15);
+    if (s <= FOE_N * FOE_POSTS)
+    { int i = (s - 1) / FOE_POSTS; return i == 0 ? RGB15(29, 7, 5) | BIT(15) : (i == 1 ? RGB15(30, 24, 10) | BIT(15) : RGB15(11, 24, 13) | BIT(15)); }
+    if (s == FOE_N * FOE_POSTS + 1) return RGB15(26, 20, 6) | BIT(15);
+    return RGB15(17, 18, 20) | BIT(15);
+}
+static void level_page(void)
+{
+    char b[40];
+    float mx, mz;
+    const u16 bg = RGB15(2, 2, 4) | BIT(15), wh = RGB15(28, 28, 30) | BIT(15),
+              gr = RGB15(15, 16, 18) | BIT(15), gold = RGB15(28, 22, 8) | BIT(15),
+              line = RGB15(5, 9, 7) | BIT(15);
+    fbp = botb; rect(0, 0, 256, 192, bg);
+    text(6, 3, "LEVEL MAP - 120 M - SELECT CLOSES", gold);
+    rect(MAP_X - 1, MAP_Y - 1, MAP_W + 2, MAP_H + 2, RGB15(8, 10, 9) | BIT(15));
+    rect(MAP_X, MAP_Y, MAP_W, MAP_H, RGB15(3, 6, 4) | BIT(15));
+    for (int i = 0; i <= GRID; i++)
+    {
+        int gx = map_rawx(-SPAN * 0.5f + i * SEC), gz = map_rawy(-SPAN * 0.5f + i * SEC);
+        if (gx >= MAP_X && gx < MAP_X + MAP_W) rect(gx, MAP_Y, 1, MAP_H, line);
+        if (gz >= MAP_Y && gz < MAP_Y + MAP_H) rect(MAP_X, gz, MAP_W, 1, line);
+    }
+    for (int i = 0; i < 4; i++) rect(map_sx(PILL[i].x) - 2, map_sy(PILL[i].z) - 2, 5, 5, RGB15(17, 18, 20) | BIT(15));
+    rect(map_sx(chest.x) - 3, map_sy(chest.z) - 2, 6, 5, RGB15(26, 20, 6) | BIT(15));
+    for (int i = 0; i < FOE_N; i++) for (int p = 0; p < FOE_POSTS; p++)
+    {
+        int x = map_sx(POST[i][p][0]), y = map_sy(POST[i][p][1]);
+        u16 c = marker_col(1 + i * FOE_POSTS + p);
+        rect(x - 2, y - 2, 5, 5, c);
+        rect(x - 1, y - 1, 1, 1, RGB15(2, 2, 4) | BIT(15));
+        if (foe[i].state != FOE_DEAD && foe[i].post == p)
+        { rect(x - 4, y - 4, 9, 1, c); rect(x - 4, y + 4, 9, 1, c); rect(x - 4, y - 4, 1, 9, c); rect(x + 4, y - 4, 1, 9, c); }
+    }
+    for (int i = 0; i < FOE_N; i++)
+    {
+        int x = map_sx(foe[i].x), y = map_sy(foe[i].z);
+        u16 c = marker_col(1 + i * FOE_POSTS);
+        rect(x - 3, y - 3, 7, 1, c); rect(x - 3, y + 3, 7, 1, c); rect(x - 3, y - 3, 1, 7, c); rect(x + 3, y - 3, 1, 7, c);
+    }
+    {
+        int x = map_sx(spawnX), y = map_sy(spawnZ);
+        rect(x - 4, y - 4, 9, 1, wh); rect(x - 4, y + 4, 9, 1, wh); rect(x - 4, y - 4, 1, 9, wh); rect(x + 4, y - 4, 1, 9, wh);
+    }
+    rect(map_sx(px) - 1, map_sy(pz) - 1, 3, 3, RGB15(8, 26, 28) | BIT(15));
+    marker_get(sel, &mx, &mz);
+    {
+        int x = map_sx(mx), y = map_sy(mz);
+        u16 c = ((hudFrames >> 3) & 1) ? wh : gold;
+        rect(x - 5, y - 5, 11, 1, c); rect(x - 5, y + 5, 11, 1, c);
+        rect(x - 5, y - 5, 1, 11, c); rect(x + 5, y - 5, 1, 11, c);
+    }
+    text(180, 14, marker_label(sel), gold);
+    text(180, 24, marker_sub(sel, b), wh);
+    sprintf(b, "X %d  Z %d", (int)(mx + (mx < 0 ? -0.5f : 0.5f)), (int)(mz + (mz < 0 ? -0.5f : 0.5f))); text(180, 40, b, wh);
+    sprintf(b, "H %d M", (int)(ground(mx, mz) + 0.5f)); text(180, 50, b, gr);
+    {
+        const u16 lc[6] = { wh, marker_col(1), marker_col(4), marker_col(7), marker_col(10), marker_col(11) };
+        const char *ln[6] = { "SPAWN", "HUSK", "BRUTE", "ARCHER", "CHEST", "PROP" };
+        for (int i = 0; i < 6; i++) { rect(180, 67 + i * 10, 6, 6, lc[i]); text(190, 66 + i * 10, ln[i], gr); }
+    }
+    rect(180, 130, 72, 14, RGB15(7, 9, 8) | BIT(15));
+    rect(180, 130, 72, 1, gr); rect(180, 143, 72, 1, gr); rect(180, 130, 1, 14, gr); rect(251, 130, 1, 14, gr);
+    sprintf(b, "RADIUS %d", radius); text(186, 133, b, wh);
+    rect(180, 146, 72, 14, RGB15(7, 9, 8) | BIT(15));
+    rect(180, 146, 72, 1, gr); rect(180, 159, 72, 1, gr); rect(180, 146, 1, 14, gr); rect(251, 146, 1, 14, gr);
+    text(186, 149, "CLOSE", wh);
+    text(180, 164, "L/R PICK", gr);
+    text(180, 173, "X RADIUS", gr);
+    text(180, 182, "A GO  B BACK", gr);
+    text(6, 183, "120 M VIEW  SECTOR 24 M  LINES", gr);
+}
+static void level_input(float dt, u32 kh, u32 kd, touchPosition t, int pen)
+{
+    static int pPen, pDrag;
+    float x, z, mx = 0.0f, mz = 0.0f;
+    if (kd & KEY_L) sel = (sel + SEL_N - 1) % SEL_N;
+    if (kd & KEY_R) sel = (sel + 1) % SEL_N;
+    if (kd & KEY_X) { radius++; if (radius > 4) { radius = 1; coarseLod ^= 1; } }
+    if (kd & KEY_B) marker_reset(sel);
+    if (kd & KEY_A)
+    {
+        marker_get(sel, &x, &z);
+        px = x; pz = z + 2.2f;                  // stand just south of the marker, close enough for a sword swing
+        if (px < -SPAN * 0.5f + 2) px = -SPAN * 0.5f + 2;
+        if (px >  SPAN * 0.5f - 2) px =  SPAN * 0.5f - 2;
+        if (pz < -SPAN * 0.5f + 2) pz = -SPAN * 0.5f + 2;
+        if (pz >  SPAN * 0.5f - 2) pz =  SPAN * 0.5f - 2;
+        py = ground(px, pz); vy = 0; onground = 1;
+        yaw = atan2f(x - px, -(z - pz));
+    }
+    if (kh & KEY_LEFT) mx -= 1;
+    if (kh & KEY_RIGHT) mx += 1;
+    if (kh & KEY_UP) mz -= 1;
+    if (kh & KEY_DOWN) mz += 1;
+    if (mx != 0.0f || mz != 0.0f)
+    {
+        marker_get(sel, &x, &z);
+        marker_set(sel, x + mx * 26.0f * dt, z + mz * 26.0f * dt);
+    }
+    if (pen && !pPen)
+    {
+        if (t.px >= 180 && t.px <= 252 && t.py >= 130 && t.py <= 143)
+        { radius++; if (radius > 4) { radius = 1; coarseLod ^= 1; } }
+        else if (t.px >= 180 && t.px <= 252 && t.py >= 146 && t.py <= 159) levelPage = 0;
+        else if (t.px >= MAP_X && t.px < MAP_X + MAP_W && t.py >= MAP_Y && t.py < MAP_Y + MAP_H)
+        {
+            int best = -1, bd = 12 * 12;         // a tap picks the marker under the pen, then the pen drags it
+            for (int s = 0; s < SEL_N; s++)
+            {
+                marker_get(s, &x, &z);
+                int dx = map_sx(x) - t.px, dy = map_sy(z) - t.py, d = dx * dx + dy * dy;
+                if (d < bd) { bd = d; best = s; }
+            }
+            if (best >= 0) { sel = best; pDrag = 1; }
+        }
+    }
+    if (pen && pDrag && t.px >= MAP_X && t.px < MAP_X + MAP_W && t.py >= MAP_Y && t.py < MAP_Y + MAP_H)
+        marker_set(sel, map_wx(t.px), map_wz(t.py));
+    if (!pen) pDrag = 0;
+    pPen = pen;
+}
+
 // ------------------------------------------------------------------ setup
+static void layout_defaults(void)
+{
+    memcpy(POST, POST_DEF, sizeof POST);
+    memcpy(PILL, PILL_DEF, sizeof PILL);
+    spawnX = 0.0f; spawnZ = 18.0f;
+    chest.x = CHEST_X; chest.z = CHEST_Z;
+}
 static void setup_world(void)
 {
+    layout_defaults();
     for (int i = 0; i < 512; i++) SIN[i] = (s16)(sinf(i * 6.2831853f / 512.0f) * 4096.0f);
     for (int z = 0; z < HNV; z++) for (int x = 0; x < HNV; x++)
         H[z * HNV + x] = hcalc((int)(x * CELL - SPAN * 0.5f), (int)(z * CELL - SPAN * 0.5f));
@@ -1073,7 +1288,7 @@ int main(void)
 
     setup_world();
     grassTex = mk_grass();
-    px = 0; pz = 18; py = ground(px, pz);
+    px = spawnX; pz = spawnZ; py = ground(px, pz);
     for (int i = 0; i < FOE_N; i++)
     {
         foe[i].kind = i;
@@ -1085,7 +1300,7 @@ int main(void)
 
     for (;;)
     {
-        if ((hudFrames & 7) == 0) { hud(); dmaCopy(botb, botv, sizeof botb); }   // panel at 10 Hz, not 60
+        if ((hudFrames & 7) == 0) { if (levelPage) level_page(); else hud(); dmaCopy(botb, botv, sizeof botb); }   // 10 Hz
         hudFrames++;
         step(1.0f / 60.0f);
         render();

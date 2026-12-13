@@ -61,6 +61,28 @@ VERIFY: Same scripted run (hold Y from frame 60, no attack, 120 s), panel read b
 ```
 
 ```
+PROBLEM: The level map put every marker in one 13 px blob.
+CONTEXT: stevie3d level page, first draw.
+CAUSE: The map covered the whole 384 m world at 0.44 px per metre, while all the posts, the chest and the props sit
+    within 30 m of the spawn. Every marker overlapped and the pad moved a marker by less than one pixel a step.
+FIX: Show 120 m around Ash (1.4 px per metre), keep markers outside the window on the map edge, and print the exact
+    X/Z of the picked marker beside the map. Move the camera drag off the page, so the pen edits the map instead.
+VERIFY: The markers spread over the middle of the map, a post moved from -3.5 to 9 read X 9 Z 4, and the chest could be
+    picked and moved; shots/stevie3d_level_page.png.
+```
+
+```
+PROBLEM: A tap on the level page did nothing, even though the pen bit reached the mailbox.
+CONTEXT: stevie3d level page, ds/arm7 custom ARM7, DeSmuME harness.
+CAUSE: Not settled. The mailbox had KEY_TOUCH and the position, but the ARM9 never saw the tap as a press on the page;
+    the ARM7 frame counter also started late here (3 at frame 70), which the step() guard treats as not ready.
+FIX: None shipped. An ARM7 change to read the pen bit straight from REG_KEYXY and scale the 12-bit position was tried
+    and reverted unverified, because a shared ARM7 must not change on an unproven test.
+VERIFY: Not verified. The pad path is proven; the touch path stays written and untested, and the page must keep a pad
+    equivalent for every touch control (it does: L/R, D-pad, A, B, X, SELECT).
+```
+
+```
 PROBLEM: A broken sword left Ash with no attack.
 CONTEXT: stevie3d fight, sword wear.
 CAUSE: Wear counted down with no path back.

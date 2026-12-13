@@ -21,6 +21,23 @@ editable data file (and an on-screen tuning page) is the next engine job — see
 Call `hurt_ash(dmg, kx, kz, message)` with `kx, kz` pointing **away** from the blow (Ash's knockback direction). The
 shield test turns that into the direction of the blow and blocks it when it comes at Ash's front.
 
+## Move the level layout
+
+1. In the ROM, press `SELECT`: the bottom screen becomes the level page.
+2. `L` / `R` pick a marker (spawn, nine posts, chest, four props), the pad moves it, `A` puts Ash beside it, `B` puts
+   it back, `X` changes the draw radius, `SELECT` closes the page.
+3. The values live in `POST[]`, `PILL[]`, `chest.x/z` and `spawnX/Z`. Their defaults are `POST_DEF`, `PILL_DEF`,
+   `CHEST_X/Z` and `(0, 18)`, copied by `layout_defaults()` at boot. A change lasts until the ROM restarts; there is no
+   save file yet.
+
+## Add a marker to the level page
+
+1. Extend `SEL_N` and the index mapping in `marker_get`, `marker_set`, `marker_reset`, `marker_label` and `marker_sub`.
+2. Draw it in `level_page()` with `map_sx`/`map_sy` and give it a colour in `marker_col`.
+3. Keep the label at most 12 characters; it starts at x = 180 and the screen ends at 255.
+4. Test it with a throwaway build whose `sel` starts at the new index: the harness drops some short `L` presses, so
+   cycling nine markers is not a reliable test route.
+
 ## Test a fight change
 
 1. `python3 ds/tools/dsrun.py engine/stevie3d/nr_stevie3d.nds /tmp/x 700 --keys "300-660:Y" --shots 400,690`

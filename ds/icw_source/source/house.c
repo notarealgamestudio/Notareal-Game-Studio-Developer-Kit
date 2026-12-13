@@ -842,7 +842,7 @@ static void land(void)
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
     /* The spin is named with the trick it was made with, as the Tony Hawk scoreboard does: 540 KICKFLIP,
      * 360 HEELFLIP, 720 INDY. With no flip or grab it is a plain 180 / 360 / 900 SPIN. */
-    int half = (int)(fabsf(spin) + 55) / 180;
+    int half = (int)(fabsf(spin) + 132) / 180;   /* the reference banks a half turn up to 132 degrees past it */
     char spin_name[48] = "";
     if (half) { if (air_last[0]) snprintf(spin_name, sizeof spin_name, "%d %s", half * 180, air_last); else sprintf(spin_name, "%d SPIN", half * 180); }
     /* The heading the board travelled on, whatever the body did in the air. A body turn never steers the board,
@@ -870,8 +870,10 @@ static void land(void)
      * was pressed, so the biggest move in the park did not show on the scoreboard. The Tony Soprano skater pays for the
      * height, and this one does too now: 22 frames of air is a vert air, 44 is a big one. */
     if (fromvert && ah > 22) add_trick(ah > 44 ? "BIG AIR" : "VERT AIR", ah * 4);
-    /* landing grade: a board that comes round square and a straight landing pay more */
-    if (ah > 12 && combo_n) { float q = err / 25.0f + sp / 55.0f; if (q < 0.35f) add_trick("PERFECT LANDING", 120); else if (q > 0.8f) add_trick("SLOPPY LANDING", 15); }
+    /* landing grade: a board that comes round square and a straight landing pay more. The grade is the flip error, as
+     * the reference has it; where the spin stopped is not a fault, because the reference never punishes a spin (a spin
+     * never bails and never makes a landing sloppy), so the spin only nudges the grade by a fifth of a step. */
+    if (ah > 12 && combo_n) { float q = err / 42.0f + sp / 400.0f; if (q < 0.35f) add_trick("PERFECT LANDING", 120); else if (q > 0.8f) add_trick("SLOPPY LANDING", 15); }
     board_reset(); if (!fromvert) yawvis = yaw;
     if (ln_air) { ln_air = 0; bank_t = 40; } else bank_t = 18;   /* TSPP style: the combo stays open for a moment on any clean landing, so a revert, an ollie or a manual can link it on */
     rev_t = 12;

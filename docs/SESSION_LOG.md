@@ -38,8 +38,23 @@ Three Fix register entries added (`ds-skate-phantom-xy`, `ds-skate-spin-never-ba
 plan 01 has the table. The rest of the handoff (Somari Maker, ICW faces, trick table, pose sheets, Jabroni Hawk plan
 file) is listed but not started.
 
-Not checked: a landed 720/900 by eye, a real ride up a quarter pipe to the new lip speed in Tony Soprano (the harness
-teleported the skater), the RG DS Plus, the feel in the hands.
+Second pass, same day (`main` after this commit): the owner asked for the games to keep improving and for the INPUT TEST
+screen to leave the build. Done:
+- **The INPUT TEST screen is deleted** from Tony Soprano DS (function, header line and the L+R pause entry). The mailbox
+  fix stays; the numbers it produced are in plan 01 and `shots/tony_input_test_*.png`.
+- **A spin no longer makes a landing sloppy** in either skater. The grade was the flip error plus the spin distance past a
+  half turn, so a clean 540 that stopped 60 degrees out read SLOPPY LANDING. The grade is the flip error now, as the
+  reference has it; the spin only nudges it.
+- **The half-turn bank is the reference's `(spin + 132) / 180`** in both skaters, so 150 degrees pays 180 and 500 pays 540.
+- **The coping catch in Tony Soprano is proved**, not broken: X held through a 63 frame vert air caught the coping at frame
+  63 (grind 6, lip trick 20, 220 points, `shots/tony_coping.png`). The old "coping does not work" read came from a test
+  window that ended before the board fell back to the coping.
+- A 150 degree vert air landed as `180 SPIN + BIG AIR`, 486 points, with no SLOPPY LANDING row in DeSmuME.
+
+Rebuilt ROMs: ICW 2,011,524 B md5 `40a3c461b2c85d76bb86d825d3299322`; Tony Soprano 585,092 B md5
+`b9cc6a7547e2ecf2e0b55bb7c598e3bd`.
+
+Not checked: a landed 720/900 by eye, the coping from a slow (low) air, the RG DS Plus, the feel in the hands.
 
 ## 2026-12-13 - Freebuff - Jabroni Hawk: a faster spin, Tony Hawk spin combos, and ramps that keep the speed
 

@@ -786,3 +786,22 @@ scored (score 4,814 to 6,510) and the screen read `848 x 2 = 1696` - no bail. Th
 
 Not checked: a real ride up a quarter pipe to the new lip speed (the harness teleported the skater rather than riding the
 wall), a landed 720/900 by eye, the handheld.
+
+## Second pass the same day: the pad screen out, the landing grade fixed, the coping proved
+
+* **The INPUT TEST screen is gone from the game.** It was a support screen behind L+R in the pause menu, made to prove
+  the pad, and the owner does not want it in a shipped build. The pause menu is START to resume and SELECT to end the run
+  again. The mailbox fix in `keys_held()` stays, and the numbers it produced are kept in
+  `ds/docs/plans/01_TONY_SOPRANO_PRO_SKATER.md` and `shots/tony_input_test_*.png`.
+* **A spin no longer marks the landing sloppy.** The grade was the flip error plus the spin's distance past a half turn
+  over 72 degrees, so a clean 540 that stopped 60 degrees past square read SLOPPY LANDING. The grade is the flip error
+  alone now (the spin nudges it by a fifth of a step), which is what the reference does - a spin never bails.
+* **The half-turn bank matches the reference:** `(spin + 132) / 180` instead of `+ 55`, so a 150 degree air pays 180 and a
+  500 degree air pays 540.
+* **The coping catch works, and it is now proved.** A 0.285 run-up into the far quarter pipe threw a 63 frame vert air;
+  X held on the way down caught the coping at frame 63 - `grind` 6, lip trick 20, 220 points, and the skater stands on the
+  deck (`shots/tony_coping.png`). The earlier "coping does not work" read was a test window that ended before the board
+  came back down to the coping, not a code fault.
+* `air_last` is 64 bytes now, so a long trick name cannot be cut short on the scoreboard.
+
+Not checked: the coping on a short (low speed) air, the feel in the hands, the handheld.

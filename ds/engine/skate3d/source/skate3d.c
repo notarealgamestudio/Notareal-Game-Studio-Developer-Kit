@@ -154,7 +154,7 @@ static void load_cfg(void)
 // world state
 static float sx, sz, sy, vy, yaw, yawvis, spd, camyaw, spin, pitch_s, roll_s;
 static float spin_acc;      /* the spin rate of this air, degrees a frame: it builds while the shoulder is held */
-static char air_last[24];   /* the last flip or grab of this air, so the spin is named with it (540 KICKFLIP) */
+static char air_last[64];   /* the last flip or grab of this air, so the spin is named with it (540 KICKFLIP) */
 static int wr_t, wr_side, hp_done; static float wr_yaw;          // wall ride timer / side / heading, handplant done
 static float vz_air;                                  // sideways drift of a vert air: out over the coping, then pulled back into the ramp
 static int vturn_done, rev_t, bank_t, stall_t, still_t; static float vhold;   /* still_t: no coping grab for a moment after a drop-in */
@@ -1879,16 +1879,18 @@ static void land(void)
     land_kind = ah > 40 ? LAND_HIGH : was_manual ? LAND_MANUAL : (keys_held() & K_OLLIE) ? LAND_CROUCH : LAND_PLAIN;
     land_dur = land_kind == LAND_HIGH ? 22 : land_kind == LAND_CROUCH ? 18 : land_kind == LAND_MANUAL ? 12 : 10;
     land_t = land_dur; was_manual = 0;
-    /* landing grade (THPS): a board that comes round square and a straight landing earn the bonus */
-    if (ah > 12 && combo_n) { float q = err / (70.0f + SV.st[2] * 6) + sp / (72.0f + SV.st[2] * 3);
+    /* landing grade (THPS): a board that comes round square and a straight landing earn the bonus. The grade is the
+     * flip error, as the reference has it: a spin never bails and never makes a landing sloppy, so the spin only
+     * nudges the grade by a fifth of a step instead of a step of its own. */
+    if (ah > 12 && combo_n) { float q = err / (70.0f + SV.st[2] * 6) + sp / 400.0f;
         if (q < 0.35f) add_trick("PERFECT LANDING", 120); else if (q > 0.8f) add_trick("SLOPPY LANDING", 15); }
     if (gap_in >= 0) { if (!in_gap(sx, sz)) add_trick(XG[gap_in].name, XG[gap_in].pts); gap_in = -1; }
     /* The spin is named with the trick it was made with, as the reference scoreboard does: 540 KICKFLIP, 360
      * HEELFLIP, 720 INDY. With no trick it is a plain 540 SPIN. It also pays the reference's spin multiplier:
      * 180 1.5x, 360 2x, 540 3x, 720 5x, 900 9x, and two more for every half turn past that. */
-    int half = (int)(fabsf(spin) + 55) / 180;
+    int half = (int)(fabsf(spin) + 132) / 180;   /* the reference banks a half turn up to 132 degrees past it */
     if (half) {
-        char b[48];
+        char b[80];
         if (air_last[0]) snprintf(b, sizeof b, "%d %s", half * 180, air_last); else sprintf(b, "%d SPIN", half * 180);
         static const int SPIN_MULT[6] = { 0, 15, 20, 30, 50, 90 };
         int m = half < 6 ? SPIN_MULT[half] : 90 + (half - 5) * 20;
@@ -1991,9 +1993,7 @@ static int skate_game(void)
             draw_text_c(fb, font_big_bin, 128, 72, "PAUSED", RGB15(31, 27, 4));
             draw_text_c(fb, font_ui_bin, 128, 96, "START: RESUME", RGB15(28, 28, 31));
             draw_text_c(fb, font_ui_bin, 128, 110, "SELECT: END RUN", RGB15(28, 28, 31));
-            draw_text_c(fb, font_ui_bin, 128, 124, "L+R: INPUT TEST", RGB15(31, 27, 8));
-            for (;;) { skate_draw(); swiWaitForVBlank(); input_scan(); u32 pk = keys_down(); if (pk & KEY_START) break; if (pk & KEY_SELECT) { endrun = 1; break; }
-                if ((keys_held() & (KEY_L | KEY_R)) == (KEY_L | KEY_R)) { input_test(fb); skate_hud(); break; } }
+            for (;;) { skate_draw(); swiWaitForVBlank(); input_scan(); u32 pk = keys_down(); if (pk & KEY_START) break; if (pk & KEY_SELECT) { endrun = 1; break; } }
             if (endrun) break;
             skate_hud(); continue;
         }

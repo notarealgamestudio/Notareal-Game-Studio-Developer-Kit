@@ -1119,3 +1119,18 @@ Seen in DeSmuME (`-DSKATE_TEST`): crouch, flat kickflip, hold RIGHT → `OLLIE +
 and a clean roll-away. No spin bail in any run after the change.
 
 Not checked: a landed 540/720/900 in a vert air, the handheld.
+
+## 20. Landing grade and the half-turn bank (2026-12-13, second pass)
+
+Two things made a clean spin look like a bad landing and a barely-turned spin look like a good one.
+
+* **A spin marked the landing sloppy.** The grade added `spin-off-the-half-turn / 55` to the flip error, so a 360 that
+  stopped 45 degrees past square scored SLOPPY LANDING and lost its bonus, with the board square and the skater standing.
+  The reference never punishes a spin: a spin cannot bail and cannot make a landing sloppy. The grade is the flip error
+  now (over the same 42 degrees that bail), and the spin only nudges it by a fifth of a step.
+* **The name dropped halves the reference keeps.** A spin counted a half turn only within 55 degrees of square. The
+  reference banks a half up to 132 degrees past it (`(spin + 132) / 180`), so a 150 degree air pays 180 and a 500 degree
+  air pays 540. That is now the rule here.
+
+Checked after the change in Tony Soprano DS (same code, same rules): a 150 degree vert air landed as `180 SPIN + BIG AIR`,
+486 points, no SLOPPY LANDING row.

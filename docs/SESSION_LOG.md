@@ -29,6 +29,15 @@ Commands and results: both engines build clean with BlocksDS. ICW `-DSKATE_TEST`
 KICKFLIP + SLOPPY LANDING`, clean roll-away. Tony Soprano via `ds/tools/skatebot.py`: `spin` 497 degrees in one air, the
 landing scored (4,814 to 6,510), screen `848 x 2 = 1696`, no bail.
 
+Also this turn: the owner shared Claude's handoff (`ds/docs/handoffs/HANDOFF_SOMARI_SKATE_ICW.md` is now in the repo).
+Its top skating item asked to prove the phantom X as the cause of dead X/Y tricks in Tony Soprano DS. **It is not.**
+The INPUT TEST screen in `ds/engine/skate3d/source/ui.c` was photographed (pause menu, L+R): nothing held reads ARM7
+`0000` / libnds `5C00` / game `0000`; X held reads `0400` / `5C00` / `0400`; Y held reads `0800` / `5C00` / `0800`. The
+mailbox fix is already in that engine, so the pad delivers X and Y. Shots committed in `shots/tony_input_test_*.png`.
+Three Fix register entries added (`ds-skate-phantom-xy`, `ds-skate-spin-never-bails`, `ds-skate-ramp-keeps-speed`), and
+plan 01 has the table. The rest of the handoff (Somari Maker, ICW faces, trick table, pose sheets, Jabroni Hawk plan
+file) is listed but not started.
+
 Not checked: a landed 720/900 by eye, a real ride up a quarter pipe to the new lip speed in Tony Soprano (the harness
 teleported the skater), the RG DS Plus, the feel in the hands.
 

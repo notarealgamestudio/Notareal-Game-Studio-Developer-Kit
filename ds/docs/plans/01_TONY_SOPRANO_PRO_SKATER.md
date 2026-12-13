@@ -146,3 +146,30 @@ Owner on the RG DS Plus: B should crouch and pick up speed; it froze on vert gri
 - Vanishing geometry: the DS draws 6144 vertices a frame; North Caldwell's level list alone was 5462 vertices. Now 3256 (strips for ramps, big tiled floor quads, single-face paint lines, flat murals, fewer posts); Satriale's 3460. Near plane 0.05 -> 0.25 (floor markings flickered).
 - Solid props: lamp posts, planters/flower beds, benches, trees, hydrant, crates, velvet-rope posts, Barone dumpsters and truck.
 Not verified: real hardware (DraStic), levels 2-4 vertex counts beyond Satriale's, the Mall level has no show landmark (it is indoors), feel by hand.
+
+## 13 December 2026: the handoff's section 3.3, checked against the ROM
+
+Claude's handoff (`ds/docs/handoffs/HANDOFF_SOMARI_SKATE_ICW.md`) marked the phantom X as "VERIFY" and guessed it was why
+X and Y tricks feel dead here. **Item 1 is closed: the pad is fine and the mailbox fix is already in this engine.**
+
+`ds/engine/skate3d/source/ui.c` takes only the ten ARM9 buttons from libnds and takes X and Y from the ARM7 mailbox
+(`keys_held()`), and it carries an INPUT TEST screen (pause menu, L+R) that prints the raw ARM7 word, the libnds word and
+the word the game uses. Photographed in DeSmuME with `ds/tools/skatebot.py` (`shots/tony_input_test_none.png`,
+`shots/tony_input_test_x.png`, `shots/tony_input_test_y.png`):
+
+| Input | ARM7 WORD | LIBNDS HELD | GAME HELD |
+|---|---|---|---|
+| nothing held | `0000` | `5C00` | `0000` |
+| X held | `0400` | `5C00` | `0400` |
+| Y held | `0800` | `5C00` | `0800` |
+
+So libnds really does report X, Y and touch with nothing pressed, and the game word does not. What is left of "X and Y
+tricks feel dead" is what `skate3d.c` does with those keys in each state, not the pad. No code change needed for item 1.
+
+Also done since the handoff was written (commit `72a38ac`): the THPS spin, landing and ramp rules in both skaters - a spin
+never bails, it is named with the flip or grab and pays the 1.5x/2x/3x/5x/9x multiplier, the spin builds to 20 degrees a
+frame, and a ramp keeps the run-up. See `icw_fixes.md` section 19 and `docs/THPS_REFERENCE.md` section 10.
+
+Still open from section 3.3: item 2 (the full trick table on X and Y and a drive that proves every trick), item 3 (the
+Sk8land-referenced vert numbers), item 4 (the coping grind needs a real vert test), item 5 (pose sheets per trick),
+item 6 (the N64 footer and HUD hints). Not tested: RG DS Plus / DraStic, audio by ear.

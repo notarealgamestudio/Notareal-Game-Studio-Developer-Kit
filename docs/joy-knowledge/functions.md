@@ -1,0 +1,48 @@
+# Legend Of Stevie — the functions in `ds/engine/stevie3d/source/main.c`
+
+One file holds the whole prototype: world, Ash, camera, the fight and the touch panel. Read the sections in this order.
+
+## World
+
+| Function | Purpose | Inputs → output | Gotchas |
+| --- | --- | --- | --- |
+| `hcalc(wx, wz)` | height of the plateau at a world point | metres → v16 height | Uses the 512-entry `SIN` table, never `sinf()`, or boot takes seconds |
+| `ground(x, z)` | bilinear height sample for Ash, foes, camera | metres → metres | Clamps to the heightfield edge |
+| `gslope(x, z)` | local slope | metres → rise per metre | Used for climb, tree placement, slow ground |
+| `mk_grass()` | builds the 64 × 64 grass texture in RAM and uploads it | — → texture id | Reports failure in `texFail`, shown on the panel |
+| `build_tree_meshes()`, `tree_cones()` | pines built once, drawn by integer adds | — | Per-frame `sinf()` per tree was 50 ms of a 66 ms frame |
+| `mk_mountains()`, `draw_mountains()` | two-ridge backdrop that follows the camera | — | Backdrop only; it cannot be walked to |
+| `draw_terrain()` | emits the sectors inside the draw radius | — | Fills `polyCount`, `vertCount`, `secCount` |
+| `draw_trees()` | draws nearby pines | — | Culls by squared distance, no square root |
+
+## Ash and the camera
+
+| Function | Purpose | Gotchas |
+| --- | --- | --- |
+| `person(x, y, z, yaw, sc, anim, glide)` | Ash from boxes, with the shield when `blocking` | Called with `(0,0,0)` because the world is drawn relative to him |
+| `qbox_sc(cx, y0, cz, hx, h, hz, s, c, col)` | one shaded box | `s`/`c` are the sine and cosine of the yaw, not radians |
+| `step(dt)` | all input and movement for one frame | Reads the mailbox key word (see below), not only `keysHeld()` |
+| `render()` | camera, projection, draw order | `gluLookAt` is given the camera offset, not Ash's position |
+
+## Fight
+
+| Function | Purpose | Gotchas |
+| --- | --- | --- |
+| `FK[]` table | one row per enemy kind: health, damage, sight, speeds, reach, body, radius, wind-up, wake, stand-off | A new enemy is a row, not a new state machine |
+| `foe_update(i, dt)` | the shared state machine | `sees` uses a wider cone for the brute; the archer takes the `ranged` branch inside `FOE_CHASE` |
+| `spawn_arrow(i)`, `arrow_update(dt)` | the archer's shot | Aimed at Ash's chest, so a still target is hit |
+| `start_swing(heavy)` | begins a swing and spends stamina and sword wear | Refuses when blocking, broken or mid-swing |
+| `hit_foe(i, heavy)` | damage, guard, guard break, stun, death | Tests `guarding` on the enemy that was hit |
+| `hurt_ash(dmg, kx, kz, who)` | damage to Ash | `kx, kz` point away from the blow; the shield tests the front |
+| `open_chest()`, `take_sword()` | the chest reward and the repair | `take_sword` needs a broken sword and Ash within 3 m |
+| `combat_update(dt)` | swing timing, arrows, enemies, chest | Called even while Ash is down |
+| `draw_foe(i)` | enemy body, weapon, bar, guard bar | The bar turns to face `camyaw` |
+| `barquad(...)` | one billboard bar segment | Coordinates are relative to Ash |
+
+## Panel
+
+| Function | Purpose | Gotchas |
+| --- | --- | --- |
+| `hud()` | the whole bottom screen | Drawn at 10 Hz, not 60 |
+| `text(x, y, s, col)` | 6 px advance, 8 × 8 glyphs from `font.bin` | Glyphs overlap by 2 px, so read the panel by matching a whole row |
+| `rect`, `px2` | fill helpers on `botb` | Copied to VRAM by `dmaCopy` |

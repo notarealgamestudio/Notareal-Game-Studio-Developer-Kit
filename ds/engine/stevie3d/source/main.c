@@ -3,8 +3,9 @@
 //   B: Ash as a blocky 3D character with a third-person camera, walk/run, jump, climb, glide and collision.
 //   C: sector streaming - 16 x 16 sectors of 24 m, drawn at a coarser level of detail with distance, with a live
 //      count of sectors, polygons and vertices on the touch screen.
-//   Fight: two enemies on one state machine - a quick husk and a slower armoured brute that blocks with a guard -
-//      one sword (light and heavy swing) and one chest that opens when a swing reaches it.
+//   Fight: three enemies on one state machine - a quick husk, a slower armoured brute that blocks with a guard, and
+//      an archer that keeps its distance and shoots arrows - one sword with a light and a heavy swing that wears out,
+//      a shield (Y on the ground), and one chest that opens when a swing reaches it and holds a fresh sword.
 // The touch screen is also the benchmark panel: the draw radius and the level of detail change at run time.
 // No boot film: the plateau is on screen in the first frame. Nothing in this file needs a data block.
 #include <nds.h>
@@ -12,6 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "font_bin.h"
+#include "../../../shared/mailbox.h"
 
 #define SEC     24.0f                 // metres per sector
 #define SECN    12                    // cells per sector side
@@ -31,6 +33,7 @@ static u16 gramp[26];
 static int polyCount, vertCount, secCount, grassTex, texFail, frames, hudFrames;
 static int msEmu, fps10 = 600, dbgX, dbgY, dbgK;
 static float hurtT;                   // seconds left of Ash's hit flash; person() is drawn before the combat state
+static int blocking;                  // Y on the ground: the shield is up (person() reads it before the state block)
 
 // ------------------------------------------------------------------ helpers
 static u16 shade(u16 c, int f)
@@ -171,6 +174,8 @@ static void person(float x, float y, float z, float yaw, float sc, float anim, i
         qbox_sc(x + c * 0.5f * sc, y + 1.75f * sc, z - s * 0.5f * sc, 0.7f * sc, 0.06f * sc, 0.35f * sc, s, c, RGB15(22, 10, 6) | BIT(15));
         qbox_sc(x - c * 0.5f * sc, y + 1.75f * sc, z + s * 0.5f * sc, 0.7f * sc, 0.06f * sc, 0.35f * sc, s, c, RGB15(22, 10, 6) | BIT(15));
     }
+    if (blocking)                                                                 // the shield Ash raises with Y
+        qbox_sc(x + s * 0.44f * sc, y + 0.42f * sc, z - c * 0.44f * sc, 0.27f * sc, 0.66f * sc, 0.05f * sc, s, c, RGB15(13, 19, 25) | BIT(15));
     else
     {
         qbox_sc(x + c * 0.33f * sc, y + 0.72f * sc, z - s * 0.33f * sc, 0.06f * sc, 0.5f * sc, 0.07f * sc, sinf(sw), cosf(sw), skin);
@@ -184,38 +189,49 @@ static int onground = 1, gliding, climbing, paused;
 static float stamina = 100.0f, anim;
 static int radius = 2, coarseLod = 1;   // coarse LOD past the first ring keeps the vertex budget
 
-// ------------------------------------------------------------------ combat: sword, two enemy kinds, chest
-// Two enemies share one state machine. The husk is quick and fragile. The armoured brute is slower, has more health
+// ------------------------------------------------------------------ combat: sword, three enemy kinds, chest
+// Three enemies share one state machine. The husk is quick and fragile. The armoured brute is slower, has more health
 // and raises a shield guard, so light swings bounce off it: hit it from behind, or break the guard with heavy swings.
+// The archer stays back and shoots, so Ash must close on it behind his own shield.
 #define LIGHT_DMG   16
 #define HEAVY_DMG   36
 #define LIGHT_REACH 2.6f
 #define HEAVY_REACH 3.3f
 #define LIGHT_TIME  0.34f
 #define HEAVY_TIME  0.62f
-#define FOE_N       2
+#define FOE_N       3
 #define FOE_POSTS   3
-enum { FOE_HUSK, FOE_BRUTE };
+#define ARROW_N     4
+#define DUR_MAX     30                      // sword swings before it breaks: 1 a light swing, 3 a heavy one
+enum { FOE_HUSK, FOE_BRUTE, FOE_ARCHER };
 enum { FOE_PATROL, FOE_ALERT, FOE_CHASE, FOE_WINDUP, FOE_RECOVER, FOE_STUN, FOE_DEAD };
 
 typedef struct
 {
     const char *name, *sees, *falls, *wakes, *hits;
-    int maxhp, dmg, blocks;
-    float sight, patrol, chase, strike, scale, rad, wait;   // sight m, walk, run, strike m, body, radius, wake s
+    int maxhp, dmg, blocks, ranged;
+    // sight m, walk, run, strike m, body, radius, wind-up s, wake s, ranged stand-off m
+    float sight, patrol, chase, strike, scale, rad, wind, wait, keep;
 } FoeKind;
-static const FoeKind FK[2] =
+static const FoeKind FK[FOE_N] =
 {
-    { "HUSK",  "THE HUSK SAW YOU",  "THE HUSK FALLS",  "ANOTHER HUSK WAKES", "THE HUSK HIT YOU",
-      100, 12, 0, 16.0f, 1.5f, 3.6f, 2.9f, 1.00f, 0.55f, 6.0f },
-    { "BRUTE", "THE BRUTE SAW YOU", "THE BRUTE FALLS", "THE BRUTE RISES",    "THE BRUTE HIT YOU",
-      180, 20, 1, 13.0f, 1.0f, 2.0f, 3.1f, 1.32f, 0.80f, 9.0f },
+    { "HUSK",  "THE HUSK SAW YOU",  "THE HUSK FALLS",  "ANOTHER HUSK WAKES",       "THE HUSK HIT YOU",
+      100, 12, 0, 0, 16.0f, 1.5f, 3.6f, 2.9f, 1.00f, 0.55f, 0.45f, 6.0f, 0.0f },
+    { "BRUTE", "THE BRUTE SAW YOU", "THE BRUTE FALLS", "THE BRUTE RISES",          "THE BRUTE HIT YOU",
+      180, 20, 1, 0, 13.0f, 1.0f, 2.0f, 3.1f, 1.32f, 0.80f, 0.62f, 9.0f, 0.0f },
+    { "ARCHER", "THE ARCHER SAW YOU", "THE ARCHER FALLS", "ANOTHER ARCHER STEPS OUT", "THE ARCHER HIT YOU",
+      70, 7, 0, 1, 15.0f, 1.2f, 2.6f, 0.0f, 0.95f, 0.50f, 0.70f, 7.0f, 7.0f },
 };
 static const float POST[FOE_N][FOE_POSTS][2] =
 {
     { { -3.5f, 4.0f }, { 5.0f, -3.0f }, { -8.0f, -9.0f } },     // husk posts
     { { 7.0f, 9.0f }, { -9.0f, 5.0f }, { -1.0f, -9.0f } },      // brute posts, the first one in view of the spawn
+    { { -12.0f, 26.0f }, { 14.0f, 30.0f }, { -18.0f, -4.0f } }, // archer posts, the first one in sight of the spawn
 };
+
+typedef struct { float x, y, z, vx, vy, vz, t; int live; } Arrow;
+static Arrow arrow[ARROW_N];
+static int arrowNext;
 
 typedef struct { float x, z, y, yaw, t, anim, hurt, lost, guard, gcd; int hp, state, post, kind, guarding, broke; } Foe;
 static Foe foe[FOE_N];
@@ -228,6 +244,7 @@ static const char *msg;
 static float swT;                       // seconds into the current swing, 0 = no swing
 static int swHeavy, swHitChest, kills;
 static int swHit[FOE_N];                 // a swing hits each target once
+static int dur = DUR_MAX, broken;        // sword swings left, and whether it has broken
 
 static float sw_angle(void)
 {
@@ -239,10 +256,12 @@ static float sw_angle(void)
 }
 static void start_swing(int heavy)
 {
-    if (swT > 0.0f || hp <= 0.0f) return;
+    if (swT > 0.0f || hp <= 0.0f || blocking || broken) return;
     float cost = heavy ? 20.0f : 4.0f;
     if (stamina < cost) return;
     stamina -= cost;
+    dur -= heavy ? 3 : 1;                      // the sword wears out; a broken one swings no more
+    if (dur <= 0) { dur = 0; broken = 1; }
     // a small aim assist: the swing turns Ash toward the nearest live enemy inside 4 m, so the pad alone can land a hit
     float best = 16.0f; int bi = -1;
     for (int i = 0; i < FOE_N; i++)
@@ -291,6 +310,17 @@ static void hit_foe(int i, int heavy)
 static void hurt_ash(float dmg, float kx, float kz, const char *who)
 {
     if (hp <= 0.0f) return;
+    float dd = sqrtf(kx * kx + kz * kz);
+    // the shield takes a blow that comes at Ash's front; the arms pay for it out of stamina
+    if (blocking && stamina > 2.0f && dd > 0.01f && (-kx / dd) * sinf(yaw) - (-kz / dd) * cosf(yaw) > 0.15f)
+    {
+        stamina -= dmg * 0.9f + 4.0f;
+        if (stamina < 0.0f) stamina = 0.0f;
+        hurtT = 0.12f;
+        px += kx / dd * 0.10f; pz += kz / dd * 0.10f;
+        msg = "SHIELD BLOCKED THE BLOW"; msgT = 1.2f;
+        return;
+    }
     hp -= dmg; hurtT = 0.40f;
     float d = sqrtf(kx * kx + kz * kz);
     if (d > 0.01f) { px += kx / d * 0.45f; pz += kz / d * 0.45f; }
@@ -303,6 +333,14 @@ static void open_chest(void)
     chest.open = 1; chest.t = 0.001f;
     maxhp += 25.0f; hp = maxhp;
     msg = "CHEST OPEN: MAX HP +25"; msgT = 3.5f;
+}
+// A broken sword is replaced at the chest, so the loop never leaves Ash unarmed.
+static void take_sword(void)
+{
+    float dx = chest.x - px, dz = chest.z - pz;
+    if (!broken || dx * dx + dz * dz > 3.0f * 3.0f) return;
+    dur = DUR_MAX; broken = 0;
+    msg = "A FRESH SWORD FROM THE CHEST"; msgT = 2.6f;
 }
 static const char *foe_state(int i)
 {
@@ -321,6 +359,31 @@ static const char *foe_state(int i)
     case FOE_RECOVER: return "RECOVER";
     case FOE_STUN:    return "STUNNED";
     default:          return "DEAD";
+    }
+}
+// The archer's arrow: a straight shot at 15 m/s with a slight drop, blocked by the shield like any other blow.
+static void spawn_arrow(int i)
+{
+    Foe *f = &foe[i];
+    float dx = px - f->x, dz = pz - f->z, d = sqrtf(dx * dx + dz * dz);
+    if (d < 0.2f) return;
+    Arrow *a = &arrow[arrowNext]; arrowNext = (arrowNext + 1) % ARROW_N;
+    a->x = f->x + dx / d * 0.5f; a->z = f->z + dz / d * 0.5f; a->y = f->y + 1.15f;
+    a->vx = dx / d * 15.0f; a->vz = dz / d * 15.0f; a->t = 1.6f; a->live = 1;
+    // aim at Ash's chest, so a still target is hit and a moving one can still be missed
+    a->vy = ((py + 0.9f) - a->y) / (d / 15.0f);
+}
+static void arrow_update(float dt)
+{
+    for (int i = 0; i < ARROW_N; i++)
+    {
+        Arrow *a = &arrow[i];
+        if (!a->live) continue;
+        a->x += a->vx * dt; a->z += a->vz * dt; a->y += a->vy * dt; a->t -= dt;
+        float dx = a->x - px, dz = a->z - pz;
+        if (dx * dx + dz * dz < 0.36f && fabsf(a->y - (py + 0.9f)) < 0.9f)
+        { a->live = 0; hurt_ash((float)FK[FOE_ARCHER].dmg, a->vx, a->vz, FK[FOE_ARCHER].hits); continue; }
+        if (a->t <= 0.0f || a->y < ground(a->x, a->z)) a->live = 0;
     }
 }
 static void foe_update(int i, float dt)
@@ -372,21 +435,35 @@ static void foe_update(int i, float dt)
         break;
     case FOE_CHASE:
         f->yaw = atan2f(dx, -dz);
+        if (k->ranged)
+        {
+            // the archer closes only until its stand-off distance, and backs away if Ash gets close
+            float mv = k->chase * dt;
+            if (d > k->keep + 1.0f) { f->x += dx / d * mv; f->z += dz / d * mv; f->anim += dt * 7.0f; }
+            else if (d < k->keep - 2.0f) { f->x -= dx / d * mv; f->z -= dz / d * mv; f->anim += dt * 7.0f; }
+            if (d < k->keep + 2.5f) { f->state = FOE_WINDUP; f->t = k->wind; }
+            else if (f->lost > 3.0f) f->state = FOE_PATROL;
+            break;
+        }
         if (d > 2.0f)
         {
             float mv = k->chase * dt;
             f->x += dx / d * mv; f->z += dz / d * mv;
             f->anim += dt * (k->chase > 3.0f ? 9.0f : 6.0f);
         }
-        if (d < 2.1f) { f->state = FOE_WINDUP; f->t = k->blocks ? 0.62f : 0.45f; }
+        if (d < 2.1f) { f->state = FOE_WINDUP; f->t = k->wind; }
         else if (f->lost > 2.0f) f->state = FOE_PATROL;
         break;
     case FOE_WINDUP:
         f->t -= dt;
         if (f->t <= 0.0f)
         {
-            if (d < k->strike && hp > 0.0f) hurt_ash((float)k->dmg, dx, dz, k->hits);
-            f->state = FOE_RECOVER; f->t = 0.6f;
+            if (hp > 0.0f)
+            {
+                if (k->ranged) spawn_arrow(i);
+                else if (d < k->strike) hurt_ash((float)k->dmg, dx, dz, k->hits);
+            }
+            f->state = FOE_RECOVER; f->t = k->ranged ? 1.30f : 0.6f;
         }
         break;
     case FOE_RECOVER:
@@ -420,6 +497,7 @@ static void combat_update(float dt)
 {
     if (hurtT > 0.0f) hurtT -= dt;
     if (msgT > 0.0f) msgT -= dt;
+    arrow_update(dt);
     if (swT > 0.0f)
     {
         swT += dt;
@@ -657,6 +735,15 @@ static void draw_foe(int i)
         if (f->guarding)
             qbox_sc(fx + s * 0.56f * sc, fy + 0.30f * sc + bob, fz - c * 0.56f * sc, 0.36f * sc, 0.78f * sc, 0.05f * sc, s, c, iron);
     }
+    else if (k->ranged)
+    {
+        // a bow held out front, drawn back in the wind-up, plus one arrow in the hand
+        float bend = (f->state == FOE_WINDUP) ? 0.0f : 0.20f;
+        qbox_sc(fx + s * 0.40f * sc, fy + 0.75f * sc + bob, fz - c * 0.40f * sc, 0.035f * sc, 0.62f * sc, 0.035f * sc, s, c, wood);
+        qbox_sc(fx + c * 0.14f * sc + s * (0.40f - bend) * sc, fy + 0.98f * sc + bob, fz - s * 0.14f * sc - c * (0.40f - bend) * sc, 0.30f * sc, 0.02f * sc, 0.02f * sc, s, c, wood);
+        if (f->state == FOE_WINDUP)
+            qbox_sc(fx + s * 0.55f * sc, fy + 1.02f * sc + bob, fz - c * 0.55f * sc, 0.012f * sc, 0.012f * sc, 0.34f * sc, s, c, iron);
+    }
     else
     {
         // club: raised in the wind-up, down in the recovery
@@ -674,7 +761,8 @@ static void draw_foe(int i)
         barquad(x0, z0, x1, z1, top, bot, RGB15(3, 3, 4) | BIT(15));
         float kk = (float)f->hp / (float)k->maxhp;
         float ex = x0 + (x1 - x0) * 0.96f * kk, ez = z0 + (z1 - z0) * 0.96f * kk;
-        barquad(x0, z0, ex, ez, top - 0.02f, bot + 0.02f, brute ? RGB15(22, 27, 31) | BIT(15) : RGB15(29, 7, 5) | BIT(15));
+        barquad(x0, z0, ex, ez, top - 0.02f, bot + 0.02f, brute ? RGB15(22, 27, 31) | BIT(15)
+            : (k->ranged ? RGB15(11, 24, 13) | BIT(15) : RGB15(29, 7, 5) | BIT(15)));
         if (k->blocks && f->guard < 99.5f)
         {
             float gt = bot - 0.03f, gb = gt - 0.06f, g = f->guard / 100.0f;
@@ -692,6 +780,16 @@ static void draw_sword(void)
     qbox_sc(s * hand, y, -c * hand, 0.05f, 0.05f, 0.05f, s, -c, grip);                              // hand and grip
     qbox_sc(s * (hand + 0.06f), y - 0.01f, -c * (hand + 0.06f), 0.14f, 0.04f, 0.04f, s, -c, gold);  // guard
     qbox_sc(s * (hand + 0.06f + blade), y, -c * (hand + 0.06f + blade), 0.045f, 0.05f, blade, s, -c, steel);
+}
+static void draw_arrows(void)
+{
+    for (int i = 0; i < ARROW_N; i++)
+    {
+        Arrow *a = &arrow[i];
+        if (!a->live) continue;
+        float ay = atan2f(a->vx, -a->vz), s = sinf(ay), c = cosf(ay);
+        qbox_sc(a->x - px, a->y - py, a->z - pz, 0.012f, 0.012f, 0.30f, s, -c, RGB15(24, 20, 12) | BIT(15));
+    }
 }
 
 static void draw_ruins_and_player(void)
@@ -724,6 +822,7 @@ static void draw_ruins_and_player(void)
         qbox_sc(PILL[i].x - px, ground(PILL[i].x, PILL[i].z) + 6.9f - py, PILL[i].z - pz, PILL[i].r * 1.2f, 0.35f, PILL[i].r * 1.2f, 0.2955f, 0.9553f, RGB15(14, 15, 16) | BIT(15));
     draw_chest();
     for (int i = 0; i < FOE_N; i++) draw_foe(i);
+    draw_arrows();
     draw_sword();
     person(0.0f, 0.0f, 0.0f, yaw, 1.0f, anim, gliding);
     glEnd();
@@ -751,7 +850,7 @@ static void hud(void)
     const u16 grn = RGB15(10, 26, 10) | BIT(15), red = RGB15(28, 8, 8) | BIT(15);
     fbp = botb; rect(0, 0, 256, 192, bg);
     text(6, 4, "LEGEND OF STEVIE", gold);
-    text(6, 14, "PROTOTYPE A+B+C  FIGHT: HUSK + BRUTE", gr);
+    text(6, 14, "PROTO A+B+C FIGHT: HUSK BRUTE ARCHER", gr);
     sprintf(b, "FPS %d.%d   EMU FRAME %d.%d MS (NOT DS)", fps10 / 10, fps10 % 10, msEmu / 10, msEmu % 10); text(6, 28, b, wh);
     sprintf(b, "POLYS %d  VERTS %d  SECTORS %d", polyCount, vertCount, secCount); text(6, 40, b, wh);
     sprintf(b, "GEOM LOAD %d%% OF DS LIMIT AT 60 FPS", vertCount * 60 / (VERTS_PER_SEC / 100)); text(6, 50, b, vertCount * 60 / (VERTS_PER_SEC / 100) > 100 ? red : gr);
@@ -767,18 +866,19 @@ static void hud(void)
         rect(mx + sx * ms, my + sz * ms, ms - 1, ms - 1, d <= radius ? RGB15(8, 22, 9) | BIT(15) : RGB15(4, 7, 5) | BIT(15));
     }
     rect(mx + (int)((px + SPAN * 0.5f) / 24.0f) * ms, my + (int)((pz + SPAN * 0.5f) / 24.0f) * ms, 3, 3, RGB15(31, 31, 31) | BIT(15));
-    text(78, 86, "GREEN = STREAMED SECTORS", gr);
+    text(78, 86, texFail ? "TEXTURE FAILED" : "GREEN = STREAMED SECTORS", texFail ? red : gr);
     sprintf(b, "RADIUS %d %s  SELECT NEXT", radius, coarseLod ? "COARSE" : "FINE"); text(78, 94, b, wh);
-    text(78, 102, texFail ? "TEXTURE FAILED" : "GRASS TEXTURE OK", texFail ? red : gr);
-    text(78, 110, paused ? "PAUSED" : "RUNNING", paused ? gold : grn);
-    sprintf(b, "ASH HP %d/%d", (int)(hp + 0.5f), (int)(maxhp + 0.5f)); text(78, 120, b, wh);
-    rect(78, 129, 172, 6, RGB15(4, 4, 6) | BIT(15));
-    rect(78, 129, (int)(172 * hp / maxhp), 6, hp > maxhp * 0.3f ? grn : red);
-    sprintf(b, "HUSK  %d/%d  %s", foe[0].hp, FK[0].maxhp, foe_state(0)); text(78, 138, b, wh);
-    sprintf(b, "BRUTE %d/%d  %s", foe[1].hp, FK[1].maxhp, foe_state(1)); text(78, 147, b, RGB15(30, 24, 10) | BIT(15));
-    sprintf(b, "KILLS %d   CHEST %s", kills, chest.open ? "OPEN" : "SHUT"); text(78, 156, b, chest.open ? gold : gr);
-    text(78, 165, msg && msgT > 0.0f ? msg : "HIT THE CHEST TO OPEN IT", gold);
-    text(6, 174, "PAD MOVE  B JUMP  X RUN  Y GLIDE", gr);
+    text(78, 102, paused ? "PAUSED" : (blocking ? "SHIELD UP" : "RUNNING"), paused ? gold : grn);
+    sprintf(b, "ASH HP %d/%d", (int)(hp + 0.5f), (int)(maxhp + 0.5f)); text(78, 112, b, wh);
+    rect(78, 121, 172, 6, RGB15(4, 4, 6) | BIT(15));
+    rect(78, 121, (int)(172 * hp / maxhp), 6, hp > maxhp * 0.3f ? grn : red);
+    sprintf(b, "HUSK   %d/%d  %s", foe[0].hp, FK[0].maxhp, foe_state(0)); text(78, 130, b, wh);
+    sprintf(b, "BRUTE  %d/%d  %s", foe[1].hp, FK[1].maxhp, foe_state(1)); text(78, 139, b, RGB15(30, 24, 10) | BIT(15));
+    sprintf(b, "ARCHER %d/%d  %s", foe[2].hp, FK[2].maxhp, foe_state(2)); text(78, 148, b, RGB15(12, 26, 12) | BIT(15));
+    sprintf(b, "KILLS %d   SWORD %d/%d", kills, dur, DUR_MAX); text(78, 157, b, broken ? red : gr);
+    text(78, 166, msg && msgT > 0.0f ? msg
+        : (broken ? "SWORD BROKEN - GO TO THE CHEST" : (chest.open ? "CHEST OPEN" : "SWING NEAR THE CHEST TO OPEN IT")), gold);
+    text(6, 174, "PAD MOVE B JUMP X RUN Y SHIELD-GLIDE", gr);
     text(6, 184, "A SWORD TAP/HOLD  L/R CAM  START PAUSE", gr);
 }
 
@@ -786,7 +886,15 @@ static void hud(void)
 static void step(float dt)
 {
     scanKeys(); u32 kh = keysHeld(), kd = keysDown();
-    touchPosition t; touchRead(&t); dbgX = t.px; dbgY = t.py; dbgK = kh;
+    // The custom ARM7 (ds/arm7) publishes X, Y and the pen in the shared mailbox, not in libnds's key word, so
+    // keysHeld() never carries them. Read the same word the other engines read, or the run key, the shield and the
+    // stylus do nothing. 0xFFFF is the fill the ARM7 writes before its first poll.
+    Mailbox *mb = MAILBOX;
+    static u32 kxWas;
+    u32 kx = (mb->magic == MB_MAGIC_ARM7 && mb->frame7) ? (u32)(mb->keyxy & (KEY_X | KEY_Y | KEY_TOUCH)) : 0;
+    kh |= kx; kd |= (kx & ~kxWas); kxWas = kx;
+    touchPosition t = { mb->px, mb->py, mb->rawx, mb->rawy };
+    dbgX = t.px; dbgY = t.py; dbgK = kh;
     static int lx = -1, ly = -1, drag, penWas;
     static int aWas; static float aHold;
 
@@ -808,9 +916,15 @@ static void step(float dt)
         deadT -= dt; anim += dt * 2.0f;
         if (swT > 0.0f) swT = 0.0f;
         combat_update(dt);
-        if (deadT <= 0.0f) { px = 0; pz = 18; py = ground(px, pz); vy = 0; onground = 1; hp = maxhp; stamina = 100.0f; }
+        if (deadT <= 0.0f)
+        { px = 0; pz = 18; py = ground(px, pz); vy = 0; onground = 1; hp = maxhp; stamina = 100.0f;
+          dur = DUR_MAX; broken = 0; }        // going down is a reset: full health and a fresh sword
         return;
     }
+
+    // Y is the shield on the ground and the paraglider in the air. A raised shield spends stamina slowly.
+    blocking = ((kh & KEY_Y) && onground && swT <= 0.0f && hp > 0.0f && stamina > 2.0f) ? 1 : 0;
+    if (blocking) { stamina -= 6.0f * dt; if (stamina < 0.0f) stamina = 0.0f; }
 
     // A is the sword: a tap swings light, holding it and letting go swings heavy
     if (kh & KEY_A) { if (!aWas) aHold = 0.0f; aHold += dt; }
@@ -834,6 +948,7 @@ static void step(float dt)
     climbing = moving && slope > 1.2f && stamina > 1.0f;         // steep ground is climbed automatically now
     float speed = (kh & KEY_X) ? 9.0f : 5.0f;
     if (swT > 0.0f) speed *= 0.35f;                             // a swing slows Ash down
+    if (blocking) speed *= 0.35f;                                // so does a raised shield
     if (climbing) { speed *= 0.55f; stamina -= 18.0f * dt; }
     else if (slope > 1.4f) speed *= 0.6f;                       // steep ground is slow, not a wall
     float dx = (fx * mf + rx * mr) * speed * dt, dz = (fz * mf + rz * mr) * speed * dt;
@@ -857,6 +972,7 @@ static void step(float dt)
         float ddx = px - chest.x, ddz = pz - chest.z, d = sqrtf(ddx * ddx + ddz * ddz), rr = 0.62f + 0.35f;
         if (d < rr && d > 0.001f) { px = chest.x + ddx / d * rr; pz = chest.z + ddz / d * rr; }
     }
+    take_sword();
     if (onground) py = ground(px, pz);
     if (moving) { anim += dt * (speed > 6.0f ? 13.0f : 8.0f); if (swT <= 0.0f) yaw = atan2f(dx, -dz); }
 
@@ -868,6 +984,18 @@ static void step(float dt)
     float gy = ground(px, pz);
     if (py <= gy) { py = gy; vy = 0; onground = 1; } else onground = 0;
     if (onground && !climbing && stamina < 100.0f) { stamina += 22.0f * dt; if (stamina > 100.0f) stamina = 100.0f; }
+    // a raised shield turns Ash toward the nearest threat, so the blow lands on the shield and not on his back
+    if (blocking)
+    {
+        float best = 20.0f; int bi = -1;
+        for (int i = 0; i < FOE_N; i++)
+        {
+            if (foe[i].state == FOE_DEAD) continue;
+            float ddx = foe[i].x - px, ddz = foe[i].z - pz, dd = ddx * ddx + ddz * ddz;
+            if (dd < best) { best = dd; bi = i; }
+        }
+        if (bi >= 0) yaw = atan2f(foe[bi].x - px, -(foe[bi].z - pz));
+    }
     combat_update(dt);
 }
 

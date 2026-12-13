@@ -11,6 +11,8 @@ The first fight loop runs in the same ROM since 2026-12-13: **one husk** (patrol
 death, respawn), **one sword** with a light and a heavy swing, and **one chest** that opens when a swing reaches it.
 That is the specification's first playable build, not only movement. **Two enemy types** run since the same day: the
 husk above and a **slow armoured brute** with 180 health that raises a shield guard, so a plain swing bounces off it.
+The same day added a **third type, an archer** that keeps its distance and shoots arrows, a **shield for Ash** (`Y` on
+the ground), and a **sword that wears out** until it breaks.
 
 ## 1. Decision: BlocksDS + libnds 3D, with Nitro Engine kept optional
 
@@ -29,7 +31,7 @@ BLOCKSDSEXT=/tmp/bd/thirdparty/blocksds/external \
 PATH=/tmp/bd/toolchain/gcc-arm-none-eabi/bin:$PATH make -j8
 ```
 
-Result: `nr_stevie3d.nds`, **107,396 bytes**, md5 `590a4aab799e8e1d7875e784f9624b5d`. It boots straight into the
+Result: `nr_stevie3d.nds`, **110,468 bytes**, md5 `09532badf7a72104e0acc03ea10fc049`. It boots straight into the
 plateau — no logo, no cut-scene — as the repository rule requires.
 
 ## 2. What the prototype proves
@@ -76,15 +78,28 @@ plateau — no logo, no cut-scene — as the repository rule requires.
   and costs 30 guard; a blocked heavy does 9 and costs 56. At 0 guard the guard breaks: the brute is stunned for 1.3 s,
   the panel says `GUARD BROKEN - STRIKE NOW` and shows `OPEN`, and full damage lands. Guard builds back at 55 a second
   after 1.4 s without a hit, so a light swing is wasted on a fresh guard. A hit from behind is never blocked. It falls,
-  sinks, and wakes at its first post 9 s later. The frame 120 boot check shows both enemies on the plateau.
-- **One sword.** `A` is the sword. A tap swings light (0.34 s, 16 damage, 2.6 m, 4 stamina); holding `A` for 0.3 s and
-  letting go swings heavy (0.62 s, 36 damage, 3.3 m, 20 stamina, a wide 72° arc). The swing turns Ash toward the
-  nearest target inside 4 m, so the pad alone can land a hit. The blade is a drawn box with a gold guard, and it sweeps
-  through 3.2 radians.
+  sinks, and wakes at its first post 9 s later. The frame 120 boot check shows both melee enemies on the plateau, and
+  the panel counts all three from the first frame.
+- **One archer.** Same states, same code, another table row: 70 health, sight 15 m, patrol 1.2 m/s, chase 2.6 m/s, a
+  0.70 s draw and a 1.30 s recovery, so it fires about every 2 s. It holds a **stand-off of 7 m**: it walks in until it
+  is that far away, backs off if Ash closes, and shoots an **arrow** at 15 m/s aimed at his chest for 7 damage. The
+  arrow is a drawn shaft that flies and lands, and the shield blocks it like any other blow. At 0 health it falls and
+  is back at its first post 7 s later. Its first post is 15 m from the spawn, so it opens the fight from behind Ash.
+- **A shield for Ash.** Holding `Y` on the ground raises a shield: 6 stamina a second while it is up, 35 % walking
+  speed, and a blow that comes at his **front** costs no health (the arms pay 9 % of the damage in stamina plus 4).
+  While the shield is up Ash turns to face the nearest enemy, so the pad alone keeps the shield between him and the
+  fight. A blow from the side or the back still lands.
+- **One sword.** `A` is the sword. A tap swings light (0.34 s, 16 damage, 2.6 m, 4 stamina, 1 point of wear); holding
+  `A` for 0.3 s and letting go swings heavy (0.62 s, 36 damage, 3.3 m, 20 stamina, a wide 72° arc, 3 points of wear).
+  The swing turns Ash toward the nearest target inside 4 m, so the pad alone can land a hit. The blade is a drawn box
+  with a gold guard, and it sweeps through 3.2 radians.
+- **The sword wears out.** It lasts **30 points**, shown as `SWORD n/30` on the panel. At 0 it breaks: no more swings,
+  the row turns red and the message reads `SWORD BROKEN - GO TO THE CHEST`. A broken sword is replaced by walking within
+  3 m of the chest, or by going down and coming back at the spawn, so the loop never leaves Ash unarmed.
 - **One chest.** It sits between the spawn point and the patrol. Any swing inside 2.6 m opens it: the lid stands up and
-  the light inside shows. It gives **+25 maximum health** and heals Ash fully, once.
+  the light inside shows. It gives **+25 maximum health** and heals Ash fully, once. It also holds a fresh sword.
 - **Ash can lose.** At 100 health the husk needs nine blows. At 0 Ash is down for 2 s, then he is back at the spawn
-  point with full health, so the loop always continues.
+  point with full health and a fresh sword, so the loop always continues.
 - Everything above is drawn relative to Ash (see rule 7), including the husk's health bar, which turns to face the
   camera.
 
@@ -111,7 +126,7 @@ sector count and the memory use are exact; the frame rate must be measured on th
 | Pre-built pine meshes (4 sizes) | 0.9 KB |
 | Tree positions (up to 720 trees) | 5.7 KB |
 | Mountain ring (2 × 65 points) | 0.8 KB |
-| ROM | 107,396 bytes |
+| ROM | 110,468 bytes |
 
 ## 3. Controls in this build
 
@@ -120,7 +135,7 @@ sector count and the memory use are exact; the frame rate must be measured on th
 | D-pad | Move Ash, camera-relative |
 | A | Sword: tap = light swing, hold 0.3 s and release = heavy swing |
 | B | Jump |
-| Y | Glide in the air (drains stamina) |
+| Y | **Shield on the ground** (blocks a blow from the front), **paraglider in the air** (drains stamina) |
 | X | Run |
 | L / R | Turn the camera |
 | SELECT | Next draw radius (1–4), then coarser near detail |
@@ -128,24 +143,27 @@ sector count and the memory use are exact; the frame rate must be measured on th
 | Steep ground | Climb is automatic now: it is slow and it drains stamina (it was the `A` key) |
 | Stylus drag | Turn the camera (wired, **not verified** — see §7) |
 
-The bottom screen shows Ash's health, the health and state of **both enemies** (a white `HUSK` row and a gold `BRUTE`
-row, which reads `GUARD` while the shield is up and `OPEN` when the guard is down), the kill count, the chest state,
-the stamina bar, the streamed-sector map and the polygon, vertex and sector counts. Both enemies are drawn on the top
-screen with a bar over the head; the brute's bar is steel, the husk's is red, and a second thin teal bar shows how much
-brute guard is left.
+The bottom screen shows Ash's health, the health and state of **all three enemies** (a white `HUSK` row, a gold `BRUTE`
+row and a green `ARCHER` row; `GUARD` while the brute's shield is up, `OPEN` when its guard is down), the kill count,
+the sword wear as `SWORD n/30`, the stamina bar, the streamed-sector map and the polygon, vertex and sector counts. All
+three are drawn on the top screen with a bar over the head; the brute's bar is steel, the husk's is red, the archer's
+is green, and a second thin teal bar shows how much brute guard is left. The archer also draws its bow, and its arrow
+is a shaft that crosses the plateau.
 
 ## 4. What is in the ROM, and what is not
 
 Working now: terrain, texture, distance haze, mountain backdrop, sector streaming with a live budget panel, Ash with
 walk/run/jump/climb/glide animation, third-person camera, ground and pillar collision, on-screen map of the streamed
-sectors, timer, and the fight loop: two enemy types on one state machine (a quick patrolling husk and a slow armoured
-brute that blocks, breaks and wakes again), one sword with light and heavy swings, one chest with a reward, and Ash's
-own health, death and respawn.
+sectors, timer, and the fight loop: three enemy types on one state machine (a quick patrolling husk, a slow armoured
+brute that blocks, breaks and wakes again, and an archer that shoots arrows from a stand-off), one sword with light and
+heavy swings that wears out and breaks, Ash's own shield, one chest with a reward and a spare sword, and Ash's health,
+death and respawn.
 
-Not in the ROM yet, and not claimed: a third enemy type, a second weapon, a player block or dodge, combos, weapon
-durability, item drops and an inventory, cooking, shrines, towers, NPCs, Stevie, horses, quests, dialogue, save files,
-audio, models loaded from a file, a streaming loader that reads sectors from NitroFS (heights are generated at boot),
-and the bottom-screen menus the specification lists.
+Not in the ROM yet, and not claimed: a dodge roll, combos, a second weapon, a bow for Ash, item drops and an inventory,
+cooking, shrines, towers, NPCs, Stevie, horses, quests, dialogue, save files, audio, models loaded from a file, a
+streaming loader that reads sectors from NitroFS (heights are generated at boot), and the bottom-screen menus the
+specification lists. Every fight number is still a constant in `source/main.c`; the data-file tuning and the on-screen
+tuning page the handoff asks for are not written yet.
 
 ## 5. Rules that came out of this prototype
 
@@ -173,6 +191,16 @@ These are now project rules for `stevie3d`, because each one cost a broken build
    wind-up → recover → stun → dead. Only the `FoeKind` numbers (health, damage, sight, speeds, strike reach, body scale,
    radius, wake time) and one `blocks` flag differ. Copy the state machine for a new enemy and the two drift apart;
    add a row and they stay in step. Anything the panel prints for one must be printed per enemy (both rows, both bars).
+   A ranged enemy is the same rule again: one `ranged` flag plus a `keep` distance, and the shot replaces the sword
+   blow inside `FOE_WINDUP` — no new state, no new function.
+10. **`keysHeld()` does not carry X, Y or the stylus in this engine.** The custom ARM7 (`ds/arm7`) publishes those
+    bits in the shared mailbox (`shared/mailbox.h`) and never writes libnds's key word, so `X` (run), `Y` (shield and
+    paraglider) and the pen did nothing in this ROM until `step()` read `MAILBOX->keyxy` too. Any DS engine that uses
+    this ARM7 must read the mailbox for those three, or its controls are silently dead. Verified by the panel: `Y`
+    did nothing (`SHIELD UP` never appeared, stamina never moved) until the mailbox read was added.
+11. **An honest reset beats a dead end.** A sword that breaks with no way back leaves the player with no attack, so a
+    break has to hand out a new sword: the chest is the repair point, and going down also restores it with health.
+    Test the break by driving the wear counter to 0 and reading the panel, not by pressing `A` a few times.
 
 ## 6. Next three steps
 
@@ -182,13 +210,30 @@ These are now project rules for `stevie3d`, because each one cost a broken build
 2. **Stream sectors from ROM.** Move heights, textures and object lists out of the boot code and into one file per
    sector; load the sectors the player is about to enter, keep a small cache, and prove the seams are invisible.
 3. ~~**One enemy, one sword, one chest.**~~ **Done** (Experiment D). ~~**Two enemy types.**~~ **Done** (the armoured
-   brute). Next in the fight: a player block and dodge, weapon durability, a third enemy type, and an item that the
-   chest actually puts in an inventory.
+   brute). ~~**A third enemy, a player block and weapon durability.**~~ **Done** (the archer, the shield, the wear
+   counter). Next in the fight: a dodge roll, a bow for Ash, and an item that the chest actually puts in an inventory.
+   The numbers still live in `source/main.c`, so the next engine job is to move them into an editable data file with an
+   on-screen tuning page, as the handoff's rule 4 and the studio's no-code rule both require.
 
 ## 7. Verification, honestly
 
-- Seen in DeSmuME: the plateau, grass texture, mountain band, trees, Ash, walking, running, jump, climb, glide,
-  `SELECT` changing the radius (25 → 49 sectors) with the polygon count rising from 2,154 to 3,540, and the pause.
+- Seen in DeSmuME: the plateau, grass texture, mountain band, trees, Ash, walking, jump, climb and the pause,
+  `SELECT` changing the radius (25 → 49 sectors) with the polygon count rising from 2,154 to 3,540.
+- **Corrected claim:** `X` (run), `Y` (glide) and the stylus were listed as working in earlier entries of this document.
+  They were not: the key word that libnds gives this ROM carries neither bit (rule 10). The run and glide code was
+  written, but nothing proved it until the mailbox read went in.
+- Seen in DeSmuME, the archer and the shield, on this ROM (`09532bad…`): from the first panel the archer is at
+  `70/70`, prints `THE ARCHER SAW YOU`, and the panel reads `CHASE → ATTACK → RECOVER` as it draws and fires; Ash
+  loses 7 a hit (`AN ARROW HIT YOU`). Holding `Y` shows `SHIELD UP` in the state row, and blows at his front print
+  `SHIELD BLOCKED THE BLOW` while his health holds; blows from the side still land. Screenshots:
+  `shots/stevie3d_archer.png` (all three enemies engaged, archer `ATTACK`), `shots/stevie3d_shield.png` (`SHIELD UP`,
+  `SHIELD BLOCKED THE BLOW`), `shots/stevie3d_three_enemies_boot.png` (frame 120, no keys).
+- Seen in DeSmuME, the sword wear, on the same ROM: the panel counts down `SWORD 30/30 → 27/30` on a heavy swing and
+  `→ 18/30 → 3/30` over a run of them; at `0/30` the row is red, no swing starts, and the message reads
+  `SWORD BROKEN - GO TO THE CHEST`; after Ash went down the panel showed `30/30` again at the spawn. Screenshot:
+  `shots/stevie3d_sword_broken.png` (`SWORD 0/30`, the broken message).
+- Not seen: the chest repair of a broken sword. In every run where the wear reached 0 Ash was pushed off the chest or
+  went down in the same second, so the `within 3 m of the chest` path is written and not proven.
 - Seen in DeSmuME, fight loop, with the scripted pad in `ds/tools/dsrun.py`: the husk patrols, prints `THE HUSK SAW YOU`,
   chases and strikes (Ash 100 → 88); a light tap takes the husk 100 → 84 (`HIT`); a held swing takes it 84 → 48
   (`HEAVY HIT`); repeated hits reach 0/100 `DEAD`, the panel counts `KILLS 1` and prints `THE HUSK FALLS`; 6 s later a
@@ -204,9 +249,12 @@ These are now project rules for `stevie3d`, because each one cost a broken build
   Screenshots: `shots/stevie3d_brute.png` (guard up, 171/180, `BLOCKED`), `shots/stevie3d_brute_open.png` (guard
   broken, 162/180 `OPEN`), `shots/stevie3d_brute_down.png` (`THE BRUTE FALLS`, 0/180). Frame 120 of a no-key boot is
   the plateau with both enemies on it.
+- The harness also drops short key presses: taps of 2–3 frames landed about half the time, so every claim above comes
+  from a frame where the panel shows the result, never from the number of presses sent.
 - The emulator runs this ROM at about 30 frames a second, so a scripted hold of 27 frames was not 0.3 s of game time.
   The fight numbers above are from frames where the panel showed them; the frame rate itself is still not a DS measure.
 - Seen in the ROM bytes: 107,396 bytes, md5 above, builds from a clean `make`.
-- **Not verified:** the stylus. In the harness the pen position stayed `0,0` and the touch bit never set for this ROM,
-  so the camera-drag path is written but untested; the panel buttons were therefore replaced by `SELECT`.
+- **Not verified:** the stylus. The pen bits now reach the ROM through the mailbox (rule 10) like `X` and `Y`, but no
+  run has put a pen position on screen, so the camera-drag path is still written and untested; the panel buttons were
+  therefore replaced by `SELECT`. A run of `ds/tools/dsrun.py --taps` is the next test.
 - **Not verified:** any frame rate or performance on real hardware; audio (this ROM has no sound); the DSi and 3DS.

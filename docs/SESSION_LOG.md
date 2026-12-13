@@ -1,3 +1,45 @@
+## 2026-12-13 - Freebuff - Legend Of Stevie: a third enemy (archer), Ash's shield, and a sword that wears out
+
+Owner: "hopefully this will be a little more detailed of a plan to help you expand upon what you've already done"
+(with `LEGEND_OF_STEVIE_FREEBUFF_HANDOFF.md` attached).
+
+Files inspected: `ds/engine/stevie3d/source/main.c`, `ds/shared/mailbox.h`, `ds/arm7/source/main.c`,
+`docs/LEGEND_OF_STEVIE.md`, `docs/plan/tasks.json`, `ds/tools/dsrun.py`, `ds/editor/build_editor.py`.
+
+Files changed: `ds/engine/stevie3d/source/main.c`, `ds/engine/stevie3d/nr_stevie3d.nds`, `docs/LEGEND_OF_STEVIE.md`,
+new `docs/STATUS.md`, new `docs/joy-knowledge/` (functions, build-steps, problems-and-fixes, how-to-extend), new
+`ds/tools/readpanel.py`, `docs/plan/tasks.json`, `docs/TASKBOARD.md`, `docs/SESSION_LOG.md`,
+`ds/kit/nrknowledge.js`, and four shots (`shots/stevie3d_archer.png`, `shots/stevie3d_shield.png`,
+`shots/stevie3d_sword_broken.png`, `shots/stevie3d_three_enemies_boot.png`).
+
+Done, against the handoff's phase 5 combat list:
+
+- **Third enemy, the archer.** One more `FoeKind` row plus a `ranged` flag and a `keep` distance; the same
+  patrol/alert/chase/wind-up/recover/stun/dead states. 70 health, sight 15 m, 0.70 s draw, 1.30 s recovery, 7 damage,
+  a 7 m stand-off (it backs off when Ash closes) and an arrow at 15 m/s aimed at his chest. It falls and returns 7 s
+  later. The panel gained a green `ARCHER` row and the whole bottom screen was re-spaced to fit it.
+- **Ash's shield.** `Y` on the ground raises it: 6 stamina a second, 35 % walking speed, a frontal blow costs no health
+  (the arms pay stamina), and Ash turns to face the nearest enemy while it is up. `Y` in the air is still the glider.
+- **Sword wear.** 30 points, 1 per light swing and 3 per heavy. At 0 it breaks: `SWORD 0/30` in red, no more swings, and
+  `SWORD BROKEN - GO TO THE CHEST`. A new sword comes from within 3 m of the chest, and Ash comes back with one after
+  going down.
+- **Real input bug found and fixed.** `X` (run), `Y` (shield, glider) and the stylus never worked in this ROM: libnds's
+  key word here has only the ten low buttons, and the custom ARM7 publishes X, Y and the pen only in the shared mailbox.
+  `step()` now reads `MAILBOX->keyxy` and the pen position too. This also corrects an earlier claim in
+  `docs/LEGEND_OF_STEVIE.md` that glide was seen working.
+
+Commands and results: `make -j8` in `ds/engine/stevie3d` → `nr_stevie3d.nds`, 110,468 B, md5
+`09532badf7a72104e0acc03ea10fc049`. Runs in `ds/` with `python3 tools/dsrun.py` and the panel read back with the new
+`ds/tools/readpanel.py` (whole-row pixel match against `data/font.bin`; distance 0 = exact): `ARCHER 70/70` and
+`THE ARCHER SAW YOU` from frame 120 with `CHASE -> ATTACK -> RECOVER` and Ash 100 → 81 → 49; `SHIELD UP` at row 102
+with `SHIELD BLOCKED THE BLOW` and health holding; `SWORD 30/30 → 27 → 18 → 3 → 0/30`, then the broken message, then
+`30/30` after a death; `ASH IS DOWN` and `KILLS 1` in the same fight. Frame 120 of a no-key boot is the plateau.
+
+Not verified: the chest repair of a broken sword (Ash was pushed off the chest or went down at the moment of every
+break), the stylus drag (the pen bits now arrive, but no run has put a pen position on screen), any frame rate on
+hardware, and audio. The fight numbers are still constants in `source/main.c`; the handoff's editable data file with an
+on-screen tuning page is the next engine job. `test_kit.js` still cannot run here (missing `pngjs`).
+
 ## 2026-12-13 - Freebuff - Legend Of Stevie: a second enemy type, the armoured brute that blocks
 
 Owner: "Add a second enemy type to the plateau so the fight has variety: a slower armoured brute with more health that

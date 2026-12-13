@@ -837,6 +837,8 @@ Driven in DeSmuME with `ds/tools/skatebot.py` on `nr_skate3d.nds`, an ollie then
 * R alone: yaw stayed 0.0.
 * L alone: yaw stayed 0.0.
 
+With the pad held, the trick rows still fire: Y + RIGHT after an ollie gave `flip_n` 1, and A + RIGHT gave `grab` 28, both
+with yaw at -90 degrees, so the spin and the trick run together. The same run checked `statics ok: True`.
+
 ROM `glorified_crew.nds` 585,092 B, md5 `493fc4782ef210d6d92b2e1fb6053e4c`, sections SKCF/SKPK/SKLV/SKCH/SKLM/ASET/MUSC.
-Not checked: the flip and grab rows after this change, the feel on the handheld, and Jabroni Hawk in a played air (its
-code already read the D-pad and is unchanged).
+Not checked: the feel on the handheld, and Jabroni Hawk in a played air (its code already read the D-pad and is unchanged).

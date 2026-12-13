@@ -5,7 +5,7 @@
   Bump the switch from below and the block types swap between solid and pass-through. Seen in DeSmuME on a test course in
   both directions; the title is on screen at frame 120. The handheld, the stylus placing the new items, and the sound were
   not checked. Section 14 of `ds/docs/SOMARI_MAKER.md` has the detail and four screens.
-- **ICW Indie Promotion.nds** 2,010,500 B `c6d49bb5`: the town pad follows the screen. The buttons are turned by the
+- **ICW Indie Promotion.nds** 2,011,524 B `3799c5fd`: the town pad follows the screen. The buttons are turned by the
   camera heading, so UP is the way the camera looks, DOWN is back toward you, and RIGHT and LEFT are your right and
   left, whichever way the town was entered or the car was left. Jabroni Hawk is on the NOTAREAL POCKET handheld list (nine
   games) and the main menu keeps its four buttons. Seen in DeSmuME: the logo at frame 120, then the menu; on a build
@@ -26,7 +26,7 @@ The ICW hit freeze and camera shake were already in `match.c` (`thud()`, `hit_st
 that work needed no new code. Not verified for any of the three: the RG DS Plus and the sound.
 
 # ICW: Jabroni Hawk on the NOTAREAL POCKET handheld (12 December 2026, latest)
-`ICW Indie Promotion.nds` is 2,010,500 B (md5 `c6d49bb5`).
+`ICW Indie Promotion.nds` is 2,011,524 B (md5 `3799c5fd`).
 
 The owner asked for the skater on the NOTAREAL POCKET handheld, and not on the main menu. The handheld list in
 `ds/icw_source/source/world.c` had eight arcade cabinets; it now has nine games, and JABRONI HAWK is the last one,

@@ -30,10 +30,6 @@ static void show_menu(int hot)
         fill_rect(ui_back, b->x - 2, b->y - 2, b->x + b->w + 2, b->y + 2, c); fill_rect(ui_back, b->x - 2, b->y + b->h - 2, b->x + b->w + 2, b->y + b->h + 2, c);
         fill_rect(ui_back, b->x - 2, b->y, b->x + 2, b->y + b->h, c); fill_rect(ui_back, b->x + b->w - 2, b->y, b->x + b->w + 2, b->y + b->h, c);
     }
-    {   // footer strip: the pad check lives here, so the owner can reach it in one press from the menu
-        fill_rect(ui_back, 4, 166, 252, 190, RGB15(20, 21, 32)); fill_rect(ui_back, 5, 167, 251, 189, RGB15(9, 9, 16));
-        draw_text_c(ui_back, font_ui_bin, 128, 174, "L+R: INPUT TEST", RGB15(31, 27, 8));
-    }
     ui_flip(sub);
 }
 
@@ -47,7 +43,11 @@ static void top_orbit(void)
     draw_scene();
     glFlush(0);
 }
-static const int ROSTER[12] = { C_STEVE, C_REBECCA, C_AUSTIN, C_JOE, C_SQUID, C_MONTE, C_MICHELLE, C_VIPER, C_DANNY, C_VANE, C_THIEF, C_CAW };
+/* Page 1 is the original twelve. Page 2 is the twelve open slots (C_SLOT1 .. C_SLOT12), so a new wrestler
+ * shows up on the second page of the picker as soon as its Def in cast.c has a name. */
+static const int ROSTER[24] = { C_STEVE, C_REBECCA, C_AUSTIN, C_JOE, C_SQUID, C_MONTE, C_MICHELLE, C_VIPER, C_DANNY, C_VANE, C_THIEF, C_CAW,
+                                C_SLOT1, C_SLOT2, C_SLOT3, C_SLOT4, C_SLOT5, C_SLOT6, C_SLOT7, C_SLOT8, C_SLOT9, C_SLOT10, C_SLOT11, C_SLOT12 };
+#define ROSTER_N ((int)(sizeof ROSTER / sizeof ROSTER[0]))
 static const int STORY[9] = { C_STEVE, C_REBECCA, C_AUSTIN, C_JOE, C_SQUID, C_MONTE, C_MICHELLE, C_VANE, C_CAW };
 
 static int pick_match_type(void)
@@ -102,9 +102,9 @@ static void start_match(void)
 {
     int mt = pick_match_type();
     if (mt < 0) return;
-    int p = pick_cast(sub, "CHOOSE YOUR WRESTLER", ROSTER, 12, top_orbit);
+    int p = pick_cast(sub, "CHOOSE YOUR WRESTLER", ROSTER, ROSTER_N, top_orbit);
     if (p < 0) return;
-    int o = pick_cast(sub, "CHOOSE YOUR OPPONENT", ROSTER, 12, top_orbit);
+    int o = pick_cast(sub, "CHOOSE YOUR OPPONENT", ROSTER, ROSTER_N, top_orbit);
     if (o < 0 || o == p) { if (o == p) o = p == C_VIPER ? C_STEVE : C_VIPER; else return; }
     match_type = mt;
     match_level = -1;                              // a one-off match uses the normal balance, not a story chapter
@@ -203,7 +203,6 @@ int main(void)
 
         input_scan();
         u32 k = keys_down();
-        if ((keys_held() & (KEY_L | KEY_R)) == (KEY_L | KEY_R)) { input_test(sub); show_menu(hot); continue; }
         if (k & KEY_TOUCH) {
             touchPosition tp;
             touch_get(&tp);
@@ -215,7 +214,7 @@ int main(void)
                     if (i == 1) { int pk = pick_wrestler(); if (pk >= 0) story_run(sub, pk); hot = -1; show_menu(hot); }
                     if (i == 0) { start_match(); hot = -1; show_menu(hot); }
                     if (i == 2) { caw_run(sub); hot = -1; show_menu(hot); }
-                    if (i == 3) { int pk = pick_cast(sub, "EXPLORE AS...", ROSTER, 12, top_orbit); if (pk >= 0) world_run(sub, pk); hot = -1; show_menu(hot); }
+                    if (i == 3) { int pk = pick_cast(sub, "EXPLORE AS...", ROSTER, ROSTER_N, top_orbit); if (pk >= 0) world_run(sub, pk); hot = -1; show_menu(hot); }
                 }
             }
         }
@@ -232,7 +231,7 @@ int main(void)
             if (i == 1) { int pk = pick_wrestler(); if (pk >= 0) story_run(sub, pk); }
             if (i == 0) start_match();
             if (i == 2) caw_run(sub);
-            if (i == 3) { int pk = pick_cast(sub, "EXPLORE AS...", ROSTER, 12, top_orbit); if (pk >= 0) world_run(sub, pk); }
+            if (i == 3) { int pk = pick_cast(sub, "EXPLORE AS...", ROSTER, ROSTER_N, top_orbit); if (pk >= 0) world_run(sub, pk); }
             hot = -1; show_menu(hot);
         }
         if (k & KEY_START) { start_match(); hot = -1; show_menu(hot); }

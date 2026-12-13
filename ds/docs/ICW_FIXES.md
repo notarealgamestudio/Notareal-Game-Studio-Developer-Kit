@@ -975,3 +975,37 @@ Hemavati and Mariah conversations were not opened; the romance was not tested as
 was not run); the palettes of the night street on real hardware.
 
 ROM `icw.nds` 2,010,500 B, md5 `c6d49bb5` (was 1,984,900 B, `b7748d80`).
+
+## 10. The pad-check shortcut is gone, and there is room for twelve more wrestlers (main.c, cast.c, icw.h, ui.c)
+
+Owner: "I plan on making 12 more wrestlers, so we will need a 2nd screen of wrestlers to choose from I will send you the list
+of wrestlers next but prepare the screen and the space in the code for 12 new wrestlers but you left some kind of l r test
+on the start menu for some reason remove that".
+
+**The L+R test is out.** The start menu drew a footer strip reading `L+R: INPUT TEST` and opened the pad screen when both
+shoulder buttons were held. The strip, the shortcut and the `input_test()` screen in `ui.c` are deleted, so nothing on the
+menu mentions it and there is no hidden way in.
+
+**Twelve open slots.** `C_SLOT1 .. C_SLOT12` are new cast ids before `C_COUNT` (now 29). Each has a `Def` in `cast.c` with a
+placeholder name (`SLOT 01` .. `SLOT 12`), a plain look in colours that differ, a gold plus portrait and a finisher number.
+A slot already works everywhere a wrestler does: the roster picker, a match (it has no entrance theme until one is set), the
+town, the arena. To finish a wrestler, change its `Def` line: name, face `.bin` and portrait `.bin`, skin, hairstyle, gear
+colours, build, height, `.fin`, `.heel`. No other file needs to change. `cast_theme()` needs a preset in `P[]` in `cast.c`
+if the new wrestler should have an entrance song.
+
+**The second page.** `pick_cast()` in `cast.c` now shows twelve per page (six across, two rows). More than twelve makes
+`PAGE 1/2` (or more); L and R switch pages and start the page on its first tile, the D-pad stays inside the page, and the
+footer reads `L/R: PAGE   D-PAD + A: PICK   B: BACK`. `ROSTER[24]` in `main.c` holds page 1 (the original twelve) and page
+2 (the twelve slots), so `CHOOSE YOUR WRESTLER`, `CHOOSE YOUR OPPONENT` and `EXPLORE AS...` all have two pages. The story
+list (`STORY[9]`) is unchanged: a slot needs a written story before it belongs there.
+
+**Checked in DeSmuME here:**
+- The start menu shows the four art buttons, a gold frame on the highlighted one, and no L+R strip or text
+  (`ds/artifacts/icw_wrestling/screens/start_menu.png`).
+- `EXPLORE AS...` shows `PAGE 1/2` with the original twelve; R turns to `PAGE 2/2` with twelve gold-plus tiles named
+  `SLOT 01` .. `SLOT 12` (`ds/artifacts/icw_wrestling/screens/roster_page2.png`).
+- Picking SLOT 01 on page 2 loads Lakewood with the slot as the walker; no crash.
+
+NOT CHECKED: a match played as a slot or against one; the L/R page keys on real hardware; the touch tapping on page 2.
+
+ROM `icw.nds` 2,011,524 B, md5 `3799c5fd` (was 2,010,500 B, `c6d49bb5`).

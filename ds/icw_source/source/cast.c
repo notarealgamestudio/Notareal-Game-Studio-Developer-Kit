@@ -52,6 +52,17 @@ static int th_ready;
 
 const char *FIN_NAME[4] = { "BARN BURNER!", "GRAVEYARD SHIFT!", "SNAKE BITE!", "FOREHEAD TAP!" };
 
+/* The twelve open slots carry this plate until a real face arrives: a gold plus on a dark plate. */
+static u16 slot_por[46 * 46];
+static void open_portrait(void)
+{
+    if (slot_por[0]) return;
+    for (int y = 0; y < 46; y++) for (int x = 0; x < 46; x++)
+        slot_por[y * 46 + x] = (x < 2 || y < 2 || x > 43 || y > 43) ? RGB15(4, 4, 7) : RGB15(13, 14, 20);
+    for (int y = 20; y < 26; y++) for (int x = 11; x < 35; x++) slot_por[y * 46 + x] = RGB15(31, 26, 8);
+    for (int y = 11; y < 35; y++) for (int x = 20; x < 26; x++) slot_por[y * 46 + x] = RGB15(31, 26, 8);
+}
+
 static void defs(void)
 {
     if (defs_ready) return;
@@ -73,6 +84,22 @@ static void defs(void)
     D[C_HEATHER]  = (Def){ "HEATHER", fc_heather_bin, por_heather_bin, SKIN_HEATHER, HAIR_LONG, 1, 0.88f, 0.90f, R8(72, 136, 240), R8(72, 136, 240), R8(40, 80, 180), R8(28, 28, 32), R8(28, 28, 32), R8(240, 130, 180), .lodonly = 1 };
     D[C_DEX]      = (Def){ "DEX", fc_dex_bin, por_dex_bin, SKIN_DEX, HAIR_BUN, 0, 1.15f, 1.02f, R8(16, 14, 14), R8(16, 14, 14), R8(120, 60, 160), R8(28, 28, 32), R8(28, 28, 32), R8(255, 220, 90), .lodonly = 1 };
     D[C_CAW]      = (Def){ "", 0, caw_portrait };
+    /* ---- the twelve open slots. A slot already works everywhere a wrestler does: the roster pages, a match,
+     * the entrance (it has no theme until one is set) and the town. Fill its name, face, portrait and colours
+     * here and it is a finished wrestler; nothing else changes. */
+    open_portrait();
+    D[C_SLOT1]  = (Def){ "SLOT 01", 0, slot_por, SKIN_STEVE, HAIR_SHORT,  0, 1.00f, 1.00f, R8(52, 36, 28),  R8(52, 36, 28),  R8(200, 40, 44), R8(46, 46, 60), R8(24, 24, 28), R8(240, 240, 240), .fin = 0 };
+    D[C_SLOT2]  = (Def){ "SLOT 02", 0, slot_por, SKIN_JOE,   HAIR_LONG,   0, 0.94f, 0.99f, R8(18, 16, 20),  R8(18, 16, 20),  R8(40, 80, 180), R8(28, 28, 32), R8(28, 28, 32), R8(230, 190, 40), .fin = 1 };
+    D[C_SLOT3]  = (Def){ "SLOT 03", 0, slot_por, SKIN_DANNY, HAIR_CURLY,  0, 1.18f, 1.06f, R8(132, 86, 56), R8(98, 60, 38),  R8(30, 40, 80),  R8(28, 28, 32), R8(28, 28, 32), R8(110, 110, 120), .sleeveless = 1, .fin = 2 };
+    D[C_SLOT4]  = (Def){ "SLOT 04", 0, slot_por, SKIN_REBECCA, HAIR_PONY, 1, 0.90f, 0.94f, R8(44, 30, 26),  R8(44, 30, 26),  R8(120, 60, 160), R8(50, 74, 130), R8(64, 40, 24), R8(226, 170, 60), .fin = 3 };
+    D[C_SLOT5]  = (Def){ "SLOT 05", 0, slot_por, SKIN_MICHELLE, HAIR_LONG, 1, 0.92f, 0.92f, R8(60, 40, 32), R8(60, 40, 32),  R8(200, 40, 44), R8(28, 28, 32), R8(28, 28, 32), R8(240, 130, 180), .fin = 0 };
+    D[C_SLOT6]  = (Def){ "SLOT 06", 0, slot_por, SKIN_VANE,  HAIR_BUN,    1, 0.90f, 1.01f, R8(156, 156, 164), R8(156, 156, 164), R8(28, 28, 34), R8(28, 28, 34), R8(20, 20, 22), R8(180, 24, 48), .fin = 1 };
+    D[C_SLOT7]  = (Def){ "SLOT 07", 0, slot_por, SKIN_SQUID, HAIR_SHORT,  0, 1.24f, 1.04f, R8(176, 146, 92), R8(176, 146, 92), R8(40, 130, 60), R8(28, 28, 32), R8(28, 28, 32), R8(240, 240, 240), .fin = 2 };
+    D[C_SLOT8]  = (Def){ "SLOT 08", 0, slot_por, SKIN_STEVE, HAIR_BALD,   0, 1.20f, 0.98f, 0, 0, R8(236, 236, 230), R8(26, 26, 30), R8(20, 20, 22), R8(40, 90, 200), .vest = 1, .fin = 3 };
+    D[C_SLOT9]  = (Def){ "SLOT 09", 0, slot_por, SKIN_JOE,   HAIR_MOHAWK, 0, 1.02f, 1.05f, R8(220, 180, 60),  R8(220, 180, 60), R8(30, 30, 36), R8(44, 44, 56), R8(200, 200, 200), R8(160, 30, 30), .sleeveless = 1, .fin = 0 };
+    D[C_SLOT10] = (Def){ "SLOT 10", 0, slot_por, SKIN_DEX,   HAIR_BUN,    0, 1.10f, 1.03f, R8(16, 14, 14),  R8(16, 14, 14),  R8(120, 60, 160), R8(28, 28, 32), R8(28, 28, 32), R8(255, 220, 90), .fin = 1 };
+    D[C_SLOT11] = (Def){ "SLOT 11", 0, slot_por, SKIN_CLIFF, HAIR_SHORT,  0, 1.08f, 0.97f, R8(120, 84, 56),  R8(120, 84, 56), R8(40, 80, 180), R8(190, 170, 130), R8(60, 40, 30), R8(240, 240, 240), .fin = 2 };
+    D[C_SLOT12] = (Def){ "SLOT 12", 0, slot_por, SKIN_VIPER, HAIR_SHORT,  0, 1.14f, 1.07f, R8(90, 160, 110), R8(90, 160, 110), R8(220, 180, 50), R8(28, 28, 32), R8(200, 60, 40), R8(250, 250, 250), .fin = 3 };
 }
 
 const char *cast_name(int id) { defs(); return id == C_CAW ? caw_name : D[id].name; }
@@ -116,10 +143,14 @@ const Look *cast_look(int id)
 }
 
 // ---------------------------------------------------------------- roster grid (bottom screen); returns a cast id or -1
+/* Twelve wrestlers fit on a page (six across, two rows). More than twelve makes a second page: L and R switch
+ * pages, the D-pad stays inside the page, and the footer says which page you are on. */
 int pick_cast(u16 *sub, const char *title, const int *ids, int n, void (*top)(void))
 {
     int cur = 0, dirty = 1, cols = n > 10 ? 6 : 5, cw = n > 10 ? 42 : 50, rh = n > 10 ? 66 : 68;
+    int per = cols * 2, pages = (n + per - 1) / per;
     while (1) {
+        int page = cur / per;
         if (dirty) {
             dirty = 0;
             u16 *fb = ui_back;
@@ -127,8 +158,10 @@ int pick_cast(u16 *sub, const char *title, const int *ids, int n, void (*top)(vo
             for (int y = 0; y < 24; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(25 - y / 2, 3, 5));
             fill_rect(fb, 0, 24, 256, 26, RGB15(29, 23, 7));
             draw_text_c(fb, font_big_bin, 128, 3, title, RGB15(31, 31, 31));
-            for (int i = 0; i < n; i++) {
-                int x0 = 3 + (i % cols) * cw, y0 = 32 + (i / cols) * rh, pw = cw - 4;
+            if (pages > 1) { char pb[20]; sprintf(pb, "PAGE %d/%d", page + 1, pages); draw_text(fb, font_ui_bin, 196, 4, pb, RGB15(31, 26, 8)); }
+            for (int i = page * per; i < n && i < (page + 1) * per; i++) {
+                int q = i - page * per;
+                int x0 = 3 + (q % cols) * cw, y0 = 32 + (q / cols) * rh, pw = cw - 4;
                 if (i == cur) fill_rect(fb, x0 - 2, y0 - 2, x0 + pw + 2, y0 + 60, RGB15(31, 25, 6));
                 fill_rect(fb, x0, y0, x0 + pw, y0 + 58, RGB15(2, 2, 5));
                 const u16 *pp = cast_portrait(ids[i]);
@@ -140,21 +173,30 @@ int pick_cast(u16 *sub, const char *title, const int *ids, int n, void (*top)(vo
                 draw_text_fit(fb, font_ui_bin, x0 + pw / 2, y0 + 46, nm, i == cur ? RGB15(31, 28, 12) : RGB15(26, 26, 30), cw - 3);
             }
             fill_rect(fb, 0, 172, 256, 192, RGB15(2, 2, 5)); fill_rect(fb, 0, 172, 256, 173, RGB15(29, 23, 7));
-            draw_text(fb, font_ui_bin, 6, 177, "TAP, OR D-PAD + A      B: BACK", RGB15(20, 21, 27));
+            draw_text(fb, font_ui_bin, 6, 177, pages > 1 ? "L/R: PAGE   D-PAD + A: PICK   B: BACK" : "TAP, OR D-PAD + A      B: BACK", RGB15(20, 21, 27));
             ui_flip(sub);
         }
         input_scan();
         u32 k = keys_down();
         if (k & KEY_B) return -1;
         if (k & (KEY_A | KEY_START)) return ids[cur];
-        if (k & KEY_RIGHT) { cur = (cur + 1) % n; dirty = 1; }
-        if (k & KEY_LEFT) { cur = (cur + n - 1) % n; dirty = 1; }
-        if (k & (KEY_DOWN | KEY_UP)) { int c = cur + ((k & KEY_DOWN) ? cols : -cols); if (c >= 0 && c < n) { cur = c; dirty = 1; } }
+        if (pages > 1 && (k & (KEY_L | KEY_R))) {
+            page = (page + ((k & KEY_R) ? 1 : pages - 1)) % pages;
+            cur = page * per; dirty = 1;
+        }
+        if (k & KEY_RIGHT) { int q = (cur - page * per + 1) % per; if (page * per + q < n) cur = page * per + q; dirty = 1; }
+        if (k & KEY_LEFT) { int q = (cur - page * per + per - 1) % per; if (page * per + q < n) cur = page * per + q; else { q = per - 1; while (q > 0 && page * per + q >= n) q--; cur = page * per + q; } dirty = 1; }
+        if (k & KEY_DOWN) { int q = cur - page * per + cols; if (q < per && page * per + q < n) cur += cols; dirty = 1; }
+        if (k & KEY_UP) { int q = cur - page * per - cols; if (q >= 0) cur -= cols; dirty = 1; }
         if (k & KEY_TOUCH) {
             touchPosition tp; touch_get(&tp);
-            for (int i = 0; i < n; i++) {
-                int x0 = 3 + (i % cols) * cw, y0 = 32 + (i / cols) * rh;
-                if (tp.px >= x0 - 2 && tp.px < x0 + cw - 2 && tp.py >= y0 - 2 && tp.py < y0 + 60) return ids[i];
+            for (int i = page * per; i < n && i < (page + 1) * per; i++) {
+                int q = i - page * per;
+                int x0 = 3 + (q % cols) * cw, y0 = 32 + (q / cols) * rh;
+                if (tp.px >= x0 - 2 && tp.px < x0 + cw - 2 && tp.py >= y0 - 2 && tp.py < y0 + 60) {
+                    if (i == cur) return ids[i];
+                    cur = i; dirty = 1;
+                }
             }
         }
         frame++;

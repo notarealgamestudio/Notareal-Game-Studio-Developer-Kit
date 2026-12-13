@@ -24,7 +24,7 @@ WHAT CHANGED IN THIS SET
 Latest DS set: Somari Maker gets the ON/OFF switch, and all three DS games are rebuilt.
 
   roms/NDS/Somari Maker.nds                          526,724 B  md5 ae72d3d2
-  roms/NDS/ICW Indie Promotion.nds                 2,010,500 B  md5 c6d49bb5
+  roms/NDS/ICW Indie Promotion.nds                 2,011,524 B  md5 3799c5fd
   roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 586,116 B  md5 5556c598
 
   Somari Maker: the GADGETS tab has ON/OFF SWITCH, BLOCK: SOLID ON and
@@ -43,7 +43,7 @@ Latest DS set: Somari Maker gets the ON/OFF switch, and all three DS games are r
 
 Latest ICW build: Jabroni Hawk is on the NOTAREAL POCKET handheld.
 
-  roms/NDS/ICW Indie Promotion.nds 2,010,500 B md5 c6d49bb5
+  roms/NDS/ICW Indie Promotion.nds 2,011,524 B md5 3799c5fd
 
   The town controls follow you, not the map: the pad is turned by the camera
   heading, so UP is the way you look on screen, DOWN is back toward you, and

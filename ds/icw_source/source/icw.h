@@ -116,7 +116,6 @@ void ui_flip(u16 *dst);
 void input_scan(void);
 u32 keys_down(void);
 u32 keys_held(void);   // libnds keys plus the ARM7's X / Y buttons; use this instead of keysHeld()
-void input_test(u16 *fb);   // pad check screen: raw ARM7 word, libnds word, game word, a light per button
 void touch_get(touchPosition *t);
 int text_width(const u8 *font, const char *s);
 void draw_text(u16 *fb, const u8 *font, int x, int y, const char *s, u16 col);
@@ -184,7 +183,10 @@ void room_run(u16 *sub, int player, int id);
 void arcade_play(int cab);
 void camera_reset(void);
 const Look *cast_look(int id);
-enum { C_STEVE, C_AUSTIN, C_CAW, C_VIPER, C_JOE, C_MICHELLE, C_DANNY, C_REBECCA, C_CLIFF, C_REF, C_SQUID, C_VANE, C_THIEF, C_MONTE, C_HEATHER, C_DEX, C_COUNT };
+/* C_SLOT1 .. C_SLOT12 are the twelve open places for the next wrestlers. Every list, picker page, match and
+ * entrance reads the cast by id, so filling a slot's Def in cast.c and its name is all a new wrestler needs. */
+enum { C_STEVE, C_AUSTIN, C_CAW, C_VIPER, C_JOE, C_MICHELLE, C_DANNY, C_REBECCA, C_CLIFF, C_REF, C_SQUID, C_VANE, C_THIEF, C_MONTE, C_HEATHER, C_DEX,
+       C_SLOT1, C_SLOT2, C_SLOT3, C_SLOT4, C_SLOT5, C_SLOT6, C_SLOT7, C_SLOT8, C_SLOT9, C_SLOT10, C_SLOT11, C_SLOT12, C_COUNT };
 const char *cast_name(int id);
 const void *cast_portrait(int id);
 int cast_fin(int id);

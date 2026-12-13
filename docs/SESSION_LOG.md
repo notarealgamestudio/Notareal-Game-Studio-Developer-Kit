@@ -1,3 +1,24 @@
+## 2026-12-12 - Freebuff - The L+R pad test is off the ICW menu, and twelve wrestler slots are ready
+
+Owner: "I plan on making 12 more wrestlers, so we will need a 2nd screen of wrestlers to choose from I will send you the list
+of wrestlers next but prepare the screen and the space in the code for 12 new wrestlers but you left some kind of l r test
+on the start menu for some reason remove that".
+
+Removed: the `L+R: INPUT TEST` strip on the start menu, the L+R shortcut and the whole `input_test()` screen in `ui.c`.
+
+Added: `C_SLOT1 .. C_SLOT12` before `C_COUNT`, twelve placeholder `Def`s in `cast.c` (name, look, gold-plus portrait, fin),
+a two-page roster picker in `cast.c` (twelve per page, L/R to switch, `PAGE 1/2` in the corner) and `ROSTER[24]` in
+`main.c`, which puts the twelve slots on page 2 of `CHOOSE YOUR WRESTLER`, `CHOOSE YOUR OPPONENT` and `EXPLORE AS...`.
+
+Seen in DeSmuME: the menu with no L+R strip or text; `PAGE 1/2` then `PAGE 2/2` with twelve gold-plus `SLOT` tiles; picking
+SLOT 01 loads Lakewood with the slot. Detail in section 10 of `ds/docs/ICW_FIXES.md`.
+
+Not checked: a match as or against a slot; L/R on the handheld; tapping on page 2.
+
+Shipping ICW rebuilt: 2,011,524 B, md5 `3799c5fd` (was 2,010,500 B, `c6d49bb5`). Copied to the artifact,
+`downloads/ROMs_2026-12-12/roms/NDS/ICW Indie Promotion.nds` and `downloads/Notareal_DS_2026-12-12.zip`.
+
+
 ## 2026-12-12 - Freebuff - Ponyville, four-way roads, choices, friendships and the romance (ICW)
 
 Owner: "every drivable direction should lead to different areas with buildings npcs and new content, npc dialog gives you

@@ -182,8 +182,12 @@ int pick_cast(u16 *sub, const char *title, const int *ids, int n, void (*top)(vo
         if (k & KEY_B) return -1;
         if (k & (KEY_A | KEY_START)) return ids[cur];
         /* Page keys: R is the next page; L, or SELECT, is the previous one. The held word is read as well as the
-         * down edge, because a quick tap can land between two reads of the ARM7's key word and leave no edge. */
-        { u32 pg_now = kh & (KEY_L | KEY_R | KEY_SELECT), pg = (k | pg_now) & ~pg_prev; pg_prev = pg_now;
+         * down edge, because a quick tap can land between two reads of the ARM7's key word and leave no edge.
+         * BOTH words are masked to the three page keys. The down edge was not masked, so every button or stylus
+         * tap counted as a page press: a tap on a wrestler flipped the page to 2 (the open slots), which is
+         * what the owner saw. */
+        { u32 pgmask = KEY_L | KEY_R | KEY_SELECT;
+          u32 pg_now = kh & pgmask, pg = ((k & pgmask) | pg_now) & ~pg_prev; pg_prev = pg_now;
           if (pages > 1 && pg) {
               page = (page + (((pg & KEY_R) && !(pg & KEY_L)) ? 1 : pages - 1)) % pages;
               cur = page * per; dirty = 1;

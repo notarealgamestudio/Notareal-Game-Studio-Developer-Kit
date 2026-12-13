@@ -1,3 +1,19 @@
+## 2026-12-13 - Freebuff - ICW: a tap on a wrestler no longer flips the roster to page 2
+
+Owner: "the touch screen still doesnt work for the wrestler menu, if you click a wrestler it goes to the 2nd screen for
+wrestlers not created yet".
+
+Cause: in `pick_cast()` the page-key test masked the held word but not the down edge, so `pg` was nonzero for any
+press, including the pen (`KEY_TOUCH`). A tap flipped the page to 2 (the open slots) and then picked the tile under
+the pen there. Both words are masked to L, R and SELECT now.
+
+Seen in DeSmuME on the shipped build: one tap on AUSTIN keeps `1/2` and frames him, the next tap returns him and the
+opponent picker opens, and one `R` still shows `2/2` while one `SELECT` comes back. Shots in
+`ds/artifacts/icw_wrestling/screens/roster_tap_*.png` and `roster_page2_after_R.png`.
+
+ROM `icw_wrestling.nds` 2,012,548 B, md5 `caf8b4f3`, pack made again (7,394,461 B). Not checked: the handheld, a tap
+on page 2, a tap during a match.
+
 ## 2026-12-13 - Freebuff - The air spin moves to the direction buttons in Tony Soprano
 
 Owner: "do you understand the difference between the left and right buttons on the directional pad and the l and r

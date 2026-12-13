@@ -1196,3 +1196,40 @@ Only the DS toolchain is installed on the build machine, so only the DS ROMs can
 the Somari Maker tiles, items, decor and six backgrounds (section 16 of `ds/docs/SOMARI_MAKER.md`). The N64, SNES, GB,
 GBA, NES and PSX ROMs are unchanged: their toolchains (libdragon, PVSnesLib) are not installed, and the N64 art tools
 (`ds/tools/wr64_assets.py`, `ds/engine/store64/tools/gen_store_art.py`) would write art that no ROM here could carry.
+
+## 23. A stylus tap on a wrestler flipped the page (2026-12-13)
+
+Owner: "the touch screen still doesnt work for the wrestler menu, if you click a wrestler it goes to the 2nd screen for
+wrestlers not created yet".
+
+**Cause.** In `pick_cast()` (`ds/icw_source/source/cast.c`) the page-key test masked the held word but not the down edge:
+
+```c
+u32 pg_now = kh & (KEY_L | KEY_R | KEY_SELECT), pg = (k | pg_now) & ~pg_prev;
+```
+
+`k` is every key (and `KEY_TOUCH` on a tap), so `pg` was nonzero for any press: A, B, a D-pad press, or the pen. A tap
+therefore flipped the page to 2 (the twelve open slots), and the tap then picked the tile under the pen on that page. The
+roster has 24 entries, so page 2 is the empty half.
+
+Found with a temporary debug line in the picker: a tap at (108,61) on page 1 showed `pg1 kh1000` right after the page
+block ran, where `KEY_L` is 0x200, `KEY_R` 0x100, `KEY_SELECT` 0x4 and `KEY_TOUCH` 0x1000, so the 1 came from bit 0 of
+the unmasked word.
+
+**Fix.** Both words are masked to the three page keys:
+
+```c
+u32 pgmask = KEY_L | KEY_R | KEY_SELECT;
+u32 pg_now = kh & pgmask, pg = ((k & pgmask) | pg_now) & ~pg_prev; pg_prev = pg_now;
+```
+
+**Seen in DeSmuME** (`ds/tools/dsrun.py`, shipped build; menu `DOWN`, `A`, `A` to the picker):
+
+* One tap at (107,60) on page 1: the header stays `1/2` and AUSTIN is framed — `screens/roster_tap_selects_austin.png`.
+* A second tap on him: the picker returns AUSTIN and `CHOOSE YOUR OPPONENT` opens —
+  `screens/roster_tap_confirm_opponent.png`.
+* One `R` still opens `PAGE 2/2` with SLOT 1 framed (`screens/roster_page2_after_R.png`), and one `SELECT` returns to
+  `PAGE 1/2`.
+
+ROM `icw_wrestling.nds` 2,012,548 B, md5 `caf8b4f3e63daded2c24e72ced75efed`. Not checked: the pen on the handheld, a
+tap on a wrestler on page 2, and a tap during a match.

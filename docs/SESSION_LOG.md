@@ -1,3 +1,34 @@
+## 2026-12-13 - Freebuff - Legend Of Stevie: three 3D experiments before the engine is locked
+
+Owner: the full *Legend Of Stevie* specification (Nintendo DS 3D open-world, Ash, Stevie, maximum ambition), which
+asks for proof first: A large textured terrain with distant mountains, B an animated character with camera and
+collision, C several loaded sectors with stable performance. Also asks for the technical asset specification.
+
+Built `ds/engine/stevie3d/` from scratch on **BlocksDS + libnds 3D** and put all three experiments in one ROM:
+
+- 384 x 384 m heightfield, 2 m cells, 193 x 193 heights built at boot from a sine table (a `sinf()` version needed
+  2-4 s to boot and broke the two-second rule). Textured with a 64 x 64 grass tile (8 KB VRAM) and hazed into the sky.
+  Distant range = a two-ridge camera-centred backdrop at 380 m and 480 m, not walkable geometry.
+- Ash as 13 boxes: walk 5 m/s, run 9 (X), jump (B), climb steep ground (A, stamina), glide (Y, stamina), third-person
+  camera with ground clamp, heightfield and pillar collision.
+- 16 x 16 sectors of 24 m, 2 m cells inside the first ring and 4 m outside, radius 1-4 on SELECT. The panel shows
+  polygons, vertices, sectors and the load against the DS limit of 614,400 vertices/s.
+
+Measured in DeSmuME: radius 2 = 25 sectors / 2,154 polygons / 7,860 vertices (76 % of the 60 fps vertex budget,
+38 % at 30 fps); radius 3 = 49 sectors / 3,540 polygons / 13,856 vertices (135 % at 60 fps, 67 % at 30 fps).
+ROM `nr_stevie3d.nds` **98,180 B** md5 `5f36df0cfcd640ff24889732ca2e2d80`, boots straight into the plateau (frame 60
+is the game, no boot film). Screenshots `shots/stevie3d_spawn.png`, `shots/stevie3d_walk.png`, `shots/stevie3d_radius.png`.
+
+Wrote `docs/LEGEND_OF_STEVIE.md` (engine decision, experiment results, six rules learned the hard way, next steps)
+and `docs/STEVIE_ASSET_SPEC.md` (triangle, texture, rig, pose, memory and naming budgets for Ash, Stevie, NPCs,
+enemies, terrain, trees, mountains, shrines, towers and dungeons).
+
+**Not checked:** the stylus in this ROM - the harness pen stayed `0,0` and the touch bit never set, so the camera-drag
+path is written but untested and the benchmark panel is driven by `SELECT`; any frame rate on real hardware; audio,
+enemies, quests and saves, none of which exist yet.
+
+Next: load Ash from a `.nr3d` file, stream sectors from NitroFS, then one enemy, one sword and one chest.
+
 ## 2026-12-13 - Freebuff - Every ICW story on one page: matches and all dialogue
 
 Owner: "can you make me a document file with all of the icw storyline like for each person's storyline who are their

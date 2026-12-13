@@ -1,0 +1,142 @@
+# Legend Of Stevie — engine decision and first 3D prototype
+
+Added 2026-12-13. This is the working plan for the owner's *Legend Of Stevie* specification: a 3D open-world
+adventure for the original Nintendo DS, Ash as the player, Stevie as the sister he is looking for.
+
+The first thing the specification asks for is proof, not menus: **three small experiments** (A: large textured
+terrain with distant mountains, B: an animated character with a camera and collision, C: several loaded terrain
+sectors with stable performance) before the engine is locked. Those three now run in one ROM and are measured below.
+
+## 1. Decision: BlocksDS + libnds 3D, with Nitro Engine kept optional
+
+| Option | Verdict | Why |
+| --- | --- | --- |
+| **BlocksDS + libnds 3D** | **Chosen** | Installs here, builds a bootable `.nds`, documents the DS 3D hardware directly, and gives full control of the vertex budget, fog, culling and fixed-point maths. The prototype below is built and booted with it. |
+| Nitro Engine | Not adopted yet | It gives models, animations and collision, but it would decide the scene architecture for us and it is not installed in this workspace. It is still the best candidate for the *model and animation layer* once Ash's mesh and rig exist (see `docs/STEVIE_ASSET_SPEC.md`). |
+| Custom software renderer | Rejected | The DS 3D core rasterises for free; a software renderer would spend the CPU the open world needs. |
+
+The engine lives in `ds/engine/stevie3d/` and is built exactly like the other DS engines:
+
+```
+cd ds/engine/stevie3d
+WONDERFUL_TOOLCHAIN=/tmp/bd BLOCKSDS=/tmp/bd/thirdparty/blocksds/core \
+BLOCKSDSEXT=/tmp/bd/thirdparty/blocksds/external \
+PATH=/tmp/bd/toolchain/gcc-arm-none-eabi/bin:$PATH make -j8
+```
+
+Result: `nr_stevie3d.nds`, **98,180 bytes**, md5 `5f36df0cfcd640ff24889732ca2e2d80`. It boots straight into the
+plateau — no logo, no cut-scene — as the repository rule requires.
+
+## 2. What the prototype proves
+
+### Experiment A — large textured terrain with distant mountains
+
+- One heightfield of **384 × 384 m**, sampled every 2 m (193 × 193 heights), generated at boot from a sine mix plus
+  a northern ridge and an eastern rise. Boot is instant because the height function uses a 512-entry sine table
+  instead of `sinf()` (the first version spent 2–4 s in `sinf()` and broke the two-second rule).
+- Terrain is drawn as textured quads, 2 m cells near the player, 4 m cells past the first sector ring. The texture is
+  a **64 × 64 direct-colour grass tile (8 KB of VRAM)** built in RAM at boot and uploaded once.
+- Each quad is tinted by height (grass → rock → snow) and by slope, and hazed toward the sky colour with distance, so
+  the far edge of the world blends into the backdrop instead of ending in a visible square.
+- The mountain range is a **two-ridge ring drawn around the camera** at 380 m and 480 m, 64 segments per ridge,
+  generated once. It is a backdrop, not world geometry: it never moves relative to the player, so it cannot be walked
+  to. Real distant terrain must use the streaming system instead (see §6).
+
+### Experiment B — Ash, camera and collision
+
+- Ash is 10 coloured boxes (about 60 quads): boots, tunic, head, hair, two arms, and a paraglider wing when gliding.
+- Third-person camera 6.5 m behind, pitch 0.42, clamped above the ground so a hill cannot swallow it.
+- Movement is camera-relative (D-pad), walk 5 m/s, run 9 m/s (X), jump (B), climb steep ground while stamina lasts
+  (A), glide in the air (Y). Stamina drains when climbing and gliding and refills on the ground.
+- Collision: heightfield sampling for the ground, circle collision for the four stone pillars. Ash can walk every
+  slope (steep ground is slower), which matches the "climb anything" goal better than invisible walls.
+
+### Experiment C — sector streaming
+
+- The world is **16 × 16 sectors of 24 m**. Only sectors inside the draw radius are emitted; each sector is drawn at
+  2 m cells inside the first ring and 4 m cells outside it.
+- `SELECT` cycles the draw radius 1 → 4, which also flips the near-ring detail between fine and coarse. The touch
+  screen shows the count of drawn sectors, polygons and vertices, and the geometry load against the DS limit.
+
+Measured in DeSmuME on this machine with the panel on screen:
+
+| Draw radius | Sectors | Polygons | Vertices | Vertex load at 60 fps | Vertex load at 30 fps |
+| --- | --- | --- | --- | --- | --- |
+| 2 | 25 | 2,154 | 7,860 | 76 % | 38 % |
+| 3 | 49 | 3,540 | 13,856 | 135 % | 67 % |
+
+The DS 3D engine accepts about **614,400 vertices per second**; the table converts the counted vertices at 60 and at
+30 frames per second against that figure. That is a hard number from the hardware, not a timing from an emulator.
+
+**Frame time is not claimed.** The on-screen millisecond readout in DeSmuME moved between 1.6 and 33 ms for the same
+scene and the same counts, so the emulator's timing is not a DS measurement. The polygon and vertex counts, the
+sector count and the memory use are exact; the frame rate must be measured on the RG DS Plus.
+
+### Memory and assets in the ROM
+
+| Item | Size |
+| --- | --- |
+| Heights (193 × 193 × 2 bytes) | 72.5 KB |
+| Grass texture (64 × 64 direct colour) | 8 KB VRAM |
+| Pre-built pine meshes (4 sizes) | 0.9 KB |
+| Tree positions (up to 720 trees) | 5.7 KB |
+| Mountain ring (2 × 65 points) | 0.8 KB |
+| ROM | 98,180 bytes |
+
+## 3. Controls in this build
+
+| Control | Action |
+| --- | --- |
+| D-pad | Move Ash, camera-relative |
+| B | Jump |
+| A | Climb (drains stamina) |
+| Y | Glide in the air (drains stamina) |
+| X | Run |
+| L / R | Turn the camera |
+| SELECT | Next draw radius (1–4), then coarser near detail |
+| START | Pause |
+| Stylus drag | Turn the camera (wired, **not verified** — see §7) |
+
+## 4. What is in the ROM, and what is not
+
+Working now: terrain, texture, distance haze, mountain backdrop, sector streaming with a live budget panel, Ash with
+walk/run/jump/climb/glide animation, third-person camera, ground and pillar collision, on-screen map of the streamed
+sectors, timer.
+
+Not in the ROM yet, and not claimed: enemies, combat, weapons, items, cooking, shrines, towers, NPCs, horses, quests,
+dialogue, save files, audio, models loaded from a file, a streaming loader that reads sectors from NitroFS (heights are
+generated at boot), and the bottom-screen menus the specification lists.
+
+## 5. Rules that came out of this prototype
+
+These are now project rules for `stevie3d`, because each one cost a broken build in this session:
+
+1. **One GL fixed-point scale.** GL vertices are 20.12 fixed point. At `SC = 1/64` one metre is 64 v16 units, so a
+   vertex can sit up to **±512 m** from the camera origin. Every distant object must be drawn relative to the
+   camera, never in absolute world coordinates, or it silently lands behind the player.
+2. **No `sinf()`/`cosf()` per vertex.** Build tree, mountain and pillar meshes once at boot; per-frame trig on a DS
+   costs more than the geometry it produces (it was 50 ms of a 66 ms frame).
+3. **No antialiasing.** `glEnable(GL_ANTIALIAS)` is the most expensive option on this GPU and is off.
+4. **Draw the touch panel at 10 Hz**, not 60; redrawing 49,152 pixels and 98 KB of DMA every frame is a visible cost.
+5. **Cull the back faces of terrain** (`POLY_CULL_BACK`) and leave props `POLY_CULL_NONE`.
+6. **Count and show the budget.** Every scene prints polygons, vertices, sectors and the load against
+   614,400 vertices/s. A scene that cannot show its budget is not finished.
+
+## 6. Next three steps
+
+1. **Ash from a file, not from boxes.** Build the mesh and rig to `docs/STEVIE_ASSET_SPEC.md`, convert it to a
+   `.nr3d` binary, and load it from NitroFS. That is the real test of the model pipeline and the point where Nitro
+   Engine gets benchmarked against plain libnds on the same model.
+2. **Stream sectors from ROM.** Move heights, textures and object lists out of the boot code and into one file per
+   sector; load the sectors the player is about to enter, keep a small cache, and prove the seams are invisible.
+3. **One enemy, one sword, one chest.** The specification's first playable build needs a real fight before the world
+   grows: patrol, sight, attack, hit reaction, weapon durability, chest open.
+
+## 7. Verification, honestly
+
+- Seen in DeSmuME: the plateau, grass texture, mountain band, trees, Ash, walking, running, jump, climb, glide,
+  `SELECT` changing the radius (25 → 49 sectors) with the polygon count rising from 2,154 to 3,540, and the pause.
+- Seen in the ROM bytes: 98,180 bytes, md5 above, builds from a clean `make`.
+- **Not verified:** the stylus. In the harness the pen position stayed `0,0` and the touch bit never set for this ROM,
+  so the camera-drag path is written but untested; the panel buttons were therefore replaced by `SELECT`.
+- **Not verified:** any frame rate or performance on real hardware; audio (this ROM has no sound); the DSi and 3DS.

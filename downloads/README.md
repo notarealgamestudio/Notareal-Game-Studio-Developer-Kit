@@ -1,4 +1,9 @@
 # Fresh DS ROMs: Somari Maker ON/OFF switch, ICW handheld, Tony Soprano (13 December 2026, latest)
+# ICW storyline document (13 December 2026)
+`ICW_STORYLINE.docx` (also `ds/docs/ICW_STORYLINE.md`) has every ICW story: each character's chapters in order, the
+matches and opponents, all dialogue, both answers to each choice, and what happens after a win and after a loss. It is
+made from the game scripts by `ds/icw_source/tools/dump_story.py`, so a story edit can be dumped again.
+
 `downloads/Notareal_DS_2026-12-12.zip` holds the three DS games for `roms/NDS` and a README with the sizes and md5s.
 
 - **Somari Maker.nds** 526,724 B `e1c94d06`: the stylus answers every tap again (it answered the first tap only, because

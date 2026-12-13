@@ -1,3 +1,22 @@
+## 2026-12-13 - Freebuff - Every ICW story on one page: matches and all dialogue
+
+Owner: "can you make me a document file with all of the icw storyline like for each person's storyline who are their
+matches and what is the dialogue in between each match".
+
+Added `ds/docs/ICW_STORYLINE.md` and `downloads/ICW_STORYLINE.docx`: 10 stories (Steve, Rebecca, Austin, Joe, Squid,
+Michelle, Dr. Vane, Monte, and the male and the female rookie), 72 chapters and 74 matches. Each chapter lists its title,
+the line under the title, every spoken line in play order, every choice with both answers and the face or heel points it
+gives, the goal line, the match and its opponent, the win and loss scenes with the purse, and the end card. Face and heel
+routes are both listed where a chapter splits.
+
+The text is not typed by hand: `ds/icw_source/tools/dump_story.py` reads `story.c` (chapter 1-2 C macros) and
+`story_gen.h` (chapters 3-8), follows the label and goto branches, and writes the Markdown, plus the `.docx` with
+`--docx`. Checked: all 682 spoken and narration lines in the scripts appear in the document, chapter count 72 and match
+count 74 match the scripts, and the five parts of the `.docx` parse as XML. Not checked: opening the `.docx` in Word or
+on the handheld. Run it again after a story edit: `cd ds/icw_source && python3 tools/dump_story.py --docx
+../../downloads/ICW_STORYLINE.docx`.
+
+
 ## 2026-12-13 - Freebuff - Somari answers every tap, and the ICW page 2 answers the D-pad
 
 Owner: "the l button didnt seem to work by the way, also you messed up the touch screen on somari as well".

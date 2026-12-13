@@ -12,12 +12,15 @@ matches the picture. Detail in section 15 of `ds/docs/SOMARI_MAKER.md`.
 
 **ICW: the D-pad turns the roster page.** `L` does switch pages here (an `L` press on page 1 showed `PAGE 2/2`), so the
 code path was right and the handheld did not answer the shoulder button. `RIGHT` on the last tile now opens the next
-page and `LEFT` on the first tile opens the previous page. Seen in DeSmuME: `PAGE 1/2` with STEVE, one `LEFT` gives
-`PAGE 2/2` with `SLOT 12` highlighted. Detail in section 10 of `ds/docs/ICW_FIXES.md`.
+page and `LEFT` on the first tile opens the previous page, `SELECT` also turns the page, and the page keys now answer the
+held word as well as the down edge, so a quick tap cannot be lost. The hidden L+R "leave the cabinet" combo in
+`interior.c` is gone too, since the owner asked for that test to be out. Seen in DeSmuME: `PAGE 1/2` with STEVE, one
+`LEFT` gives `PAGE 2/2` with `SLOT 12` highlighted; on the newer build one `SELECT` gives `PAGE 2/2` and `L` gives
+`PAGE 1/2`. Detail in section 10 of `ds/docs/ICW_FIXES.md`.
 
 Not checked: the shoulder button or the stylus on the RG DS Plus.
 
-ROMs: `somari_maker.nds` 526,724 B md5 `e1c94d06` (was `ae72d3d2`); `icw.nds` 2,011,524 B md5 `5cae619f` (was
+ROMs: `somari_maker.nds` 526,724 B md5 `e1c94d06` (was `ae72d3d2`); `icw.nds` 2,011,524 B md5 `05acfd94` (was
 `3799c5fd`). Copied to the artifacts, `downloads/ROMs_2026-12-12/roms/NDS/` and `downloads/Notareal_DS_2026-12-12.zip`.
 
 

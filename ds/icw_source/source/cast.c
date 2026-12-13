@@ -149,6 +149,7 @@ int pick_cast(u16 *sub, const char *title, const int *ids, int n, void (*top)(vo
 {
     int cur = 0, dirty = 1, cols = n > 10 ? 6 : 5, cw = n > 10 ? 42 : 50, rh = n > 10 ? 66 : 68;
     int per = cols * 2, pages = (n + per - 1) / per;
+    u32 pg_prev = 0;
     while (1) {
         int page = cur / per;
         if (dirty) {
@@ -177,13 +178,16 @@ int pick_cast(u16 *sub, const char *title, const int *ids, int n, void (*top)(vo
             ui_flip(sub);
         }
         input_scan();
-        u32 k = keys_down();
+        u32 k = keys_down(), kh = keys_held();
         if (k & KEY_B) return -1;
         if (k & (KEY_A | KEY_START)) return ids[cur];
-        if (pages > 1 && (k & (KEY_L | KEY_R))) {
-            page = (page + ((k & KEY_R) ? 1 : pages - 1)) % pages;
-            cur = page * per; dirty = 1;
-        }
+        /* Page keys: R is the next page; L, or SELECT, is the previous one. The held word is read as well as the
+         * down edge, because a quick tap can land between two reads of the ARM7's key word and leave no edge. */
+        { u32 pg_now = kh & (KEY_L | KEY_R | KEY_SELECT), pg = (k | pg_now) & ~pg_prev; pg_prev = pg_now;
+          if (pages > 1 && pg) {
+              page = (page + (((pg & KEY_R) && !(pg & KEY_L)) ? 1 : pages - 1)) % pages;
+              cur = page * per; dirty = 1;
+          } }
         /* Past the last tile the D-pad turns the page too, so the second screen does not depend on the shoulder
          * buttons alone (the owner reported that L did nothing on his handheld). */
         if (k & KEY_RIGHT) {

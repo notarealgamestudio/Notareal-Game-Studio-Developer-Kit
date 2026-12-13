@@ -25,15 +25,15 @@ Latest DS set (13 December 2026): the Somari stylus answers every tap again, and
 D-pad as well as L and R.
 
   roms/NDS/Somari Maker.nds                          526,724 B  md5 e1c94d06
-  roms/NDS/ICW Indie Promotion.nds                 2,011,524 B  md5 5cae619f
+  roms/NDS/ICW Indie Promotion.nds                 2,011,524 B  md5 05acfd94
   roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds 586,116 B  md5 5556c598
 
   Somari Maker: the stylus answers every tap again (it answered the first tap
   only). Seen in DeSmuME: one tap opens the menu, the next opens BUILD LEVELS.
   The GADGETS tab also has ON/OFF SWITCH, BLOCK: SOLID ON and BLOCK: SOLID OFF.
 
-  ICW: the roster page 2 opens with RIGHT on the last tile or LEFT on the
-  first, as well as L and R. JABRONI HAWK is the last of the nine games on the
+  ICW: the roster page 2 opens with RIGHT on the last tile, LEFT on the first
+  or SELECT, as well as L and R. JABRONI HAWK is the last of the nine games on the
   NOTAREAL POCKET handheld. Tony Soprano: the 107-trick build; the letters on the overhead map
   are gold badges with the letter on them now, so they no longer look like coins.
   Frame 120 is the logo, then the   intro and the title. No more beep when a run starts: the tone on every A press
@@ -45,7 +45,7 @@ D-pad as well as L and R.
 
 Latest ICW build: Jabroni Hawk is on the NOTAREAL POCKET handheld.
 
-  roms/NDS/ICW Indie Promotion.nds 2,011,524 B md5 5cae619f
+  roms/NDS/ICW Indie Promotion.nds 2,011,524 B md5 05acfd94
 
   The town controls follow you, not the map: the pad is turned by the camera
   heading, so UP is the way you look on screen, DOWN is back toward you, and

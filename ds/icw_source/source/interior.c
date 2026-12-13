@@ -173,8 +173,6 @@ void arcade_play(int cab)
             if (tp.py >= 112 && tp.py < 160) act = tp.px < 128 ? 1 : 2;
         }
         if (kd & KEY_SELECT) act = 1;
-        if ((kh & KEY_L) && (kh & KEY_R) && cab != 5) act = 2;
-        if ((kh & KEY_L) && (kh & KEY_R) && (kh & KEY_SELECT)) act = 2;
         if (act == 2 || ((kd & KEY_B) && !playing)) break;
         if (act == 1 && money > 0 && !freeplay) { money--; credits++; sfx(SFX_COIN); panel(cab, credits, playing); }
         consoleSelect(&topCon);

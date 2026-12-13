@@ -1225,9 +1225,10 @@ u32 pg_now = kh & pgmask, pg = ((k & pgmask) | pg_now) & ~pg_prev; pg_prev = pg_
 
 **Seen in DeSmuME** (`ds/tools/dsrun.py`, shipped build; menu `DOWN`, `A`, `A` to the picker):
 
-* One tap at (107,60) on page 1: the header stays `1/2` and AUSTIN is framed — `screens/roster_tap_selects_austin.png`.
-* A second tap on him: the picker returns AUSTIN and `CHOOSE YOUR OPPONENT` opens —
-  `screens/roster_tap_confirm_opponent.png`.
+* One tap at (107,60) on page 1 picks AUSTIN at once and `CHOOSE YOUR OPPONENT` opens —
+  `screens/roster_one_tap_opponent.png`. Before the owner asked for a single tap, the first tap only framed him
+  (`screens/roster_tap_selects_austin.png`) and the second confirmed him
+  (`screens/roster_tap_confirm_opponent.png`).
 * One `R` still opens `PAGE 2/2` with SLOT 1 framed (`screens/roster_page2_after_R.png`), and one `SELECT` returns to
   `PAGE 1/2`.
 

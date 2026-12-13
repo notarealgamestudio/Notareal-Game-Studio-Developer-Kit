@@ -216,8 +216,10 @@ int pick_cast(u16 *sub, const char *title, const int *ids, int n, void (*top)(vo
                 int q = i - page * per;
                 int x0 = 3 + (q % cols) * cw, y0 = 32 + (q / cols) * rh;
                 if (tp.px >= x0 - 2 && tp.px < x0 + cw - 2 && tp.py >= y0 - 2 && tp.py < y0 + 60) {
-                    if (i == cur) return ids[i];
-                    cur = i; dirty = 1;
+                    /* One tap picks the wrestler under the pen. It used to only move the cursor and wait for a
+                     * second tap, which read as a dead screen on the handheld. */
+                    cur = i;
+                    return ids[i];
                 }
             }
         }

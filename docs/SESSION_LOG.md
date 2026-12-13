@@ -1,3 +1,37 @@
+## 2026-12-13 - Freebuff - The Tony Hawk spin, landing and ramp rules, in both DS skaters
+
+Owner: "take some time to understand what i want from the physics of the game and how skateboarding games work, do the
+research, and make sure jabroni hawk on icw and tony soprano are both fixed".
+
+Research: the THPS1 N64 and THPS2 PSX decompilations, the THPS1 mechanics page, the Sk8land manual and FAQs, and the
+Proving Ground measurements already in `docs/THPS_REFERENCE.md`. The rules are written up in that file's new section 10.
+The facts that changed the code: a spin **never bails** (only a flip over 26.4 degrees off round, or a sideways board over
+66.4 degrees off the travel line); the spin **builds** to 14 degrees a frame on a 30 Hz step; it pays **1.5x / 2x / 3x /
+5x / 9x** for 180 / 360 / 540 / 720 / 900; the scoreboard names it with the trick (`360 KICKFLIP`); and a comma is a queue
+with one multiplier per trick.
+
+Files changed: `ds/icw_source/source/house.c`, `ds/engine/skate3d/source/skate3d.c`, `ds/artifacts/icw_wrestling/icw_wrestling.nds`
+(2,011,524 B, md5 `5033071db9aeb5622fe89202c6587f68`), `ds/engine/skate3d/nr_skate3d.nds` (587,140 B, md5
+`07b2f8da47fa1479c5dc17c18591d3ad`), `docs/THPS_REFERENCE.md`, `ds/docs/ICW_FIXES.md` (section 19),
+`ds/docs/TONY_SOPRANO_SKATER_FIXES.md`, `docs/SESSION_LOG.md`, `ds/kit/nrknowledge.js`.
+
+Done:
+- **A spin no longer bails** in either skater; a short spin pays fewer half turns, and the landing heading comes from the
+  travel line, so a body turn never steers the board.
+- **The spin is named with the flip or grab and pays the reference multiplier** (`540 KICKFLIP`, 900 = 9x).
+- **Both spin rates build** to 20 degrees a frame while held (7 off the lip, 9 on the flat, +0.5 a frame). In Tony
+  Soprano the spin stays on L/R, because its D-pad picks the flip and grab direction; in Jabroni Hawk it is on the D-pad.
+- **The ramp keeps the momentum** in both: no loss up the wall, pump +0.014, way down +0.006, top speed 0.44, landing pays
+  air time back, halved flat bleed. Tony Soprano's lip also turns the board's speed up the wall now (`spd * 0.85`, capped
+  0.19) instead of launching on the surface rise alone, which was a 13-frame air.
+
+Commands and results: both engines build clean with BlocksDS. ICW `-DSKATE_TEST` in DeSmuME: `OLLIE + KICKFLIP + 360
+KICKFLIP + SLOPPY LANDING`, clean roll-away. Tony Soprano via `ds/tools/skatebot.py`: `spin` 497 degrees in one air, the
+landing scored (4,814 to 6,510), screen `848 x 2 = 1696`, no bail.
+
+Not checked: a landed 720/900 by eye, a real ride up a quarter pipe to the new lip speed in Tony Soprano (the harness
+teleported the skater), the RG DS Plus, the feel in the hands.
+
 ## 2026-12-13 - Freebuff - Jabroni Hawk: a faster spin, Tony Hawk spin combos, and ramps that keep the speed
 
 Owner: "The body spin needs to move faster so that you can do a 360 kickflip, a 360 heelflip, a 180, a 540, a 900, a

@@ -1100,3 +1100,22 @@ Checked in DeSmuME with `-DSKATE_TEST` builds and `ds/tools/dsrun.py`:
 ROM: `ds/artifacts/icw_wrestling/icw_wrestling.nds`, 2,011,524 B, md5 `3252ac8b838b06d853ee6081147ba13c`.
 
 Not checked: a landed 720 or 900, the feel in the hands, the RG DS Plus, and whether 0.44 is too fast for the small floor.
+
+## 19. Jabroni Hawk: Tony Hawk landing and scoring rules (2026-12-13)
+
+After the spin was made fast, the owner asked for the same ramp and street combos the Tony Hawk games have, and for both
+skaters to be fixed. `docs/THPS_REFERENCE.md` section 10 now lists the traced rules.
+
+`ds/icw_source/source/house.c`:
+* **A spin no longer bails.** Only a flip that is nowhere near round (the sum of the board angles over 42°) puts the
+  skater down. A spin that comes up short scores fewer half turns, as the reference does; it used to bail above 70° off
+  square, which at a fast rate was one frame of timing.
+* **The spin pays the reference multiplier:** 180 1.5×, 360 2×, 540 3×, 720 5×, 900 9×, and two more per half turn past
+  900, on a 100-point base. It was a flat 150 a half turn.
+* **The landing heading is the travel line.** `yaw` is set from `yaw - spin`, so a body turn never steers the board and
+  a 360 lands just as it left. A vert air that still points up the wall is turned back down it, once, on the landing.
+
+Seen in DeSmuME (`-DSKATE_TEST`): crouch, flat kickflip, hold RIGHT → `OLLIE + KICKFLIP + 360 KICKFLIP + SLOPPY LANDING`
+and a clean roll-away. No spin bail in any run after the change.
+
+Not checked: a landed 540/720/900 in a vert air, the handheld.

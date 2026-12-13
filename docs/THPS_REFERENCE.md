@@ -357,3 +357,28 @@ a ramp's height is the ramp itself, exactly as in the reference. A level's own w
   kickers in our levels still use their authored launch values.
 - The THPS1 decomp authors mark the unit scale (1 unit ≈ 1 cm) and the ollie impulse as guesses.
 - Nothing official from Neversoft: no design document, no GDC talk with the camera or ramp maths.
+
+## 10. Spin, landing and scoring, copied into both DS skaters (13 December 2026)
+
+The owner: "the same kind of ramp skating and street skating combos with these spins that are possible on the Tony Hawk
+game." These are the rules that were traced in the decompilations and are now in `ds/icw_source/house.c` (Jabroni Hawk)
+and `ds/engine/skate3d/source/skate3d.c` (Tony Soprano DS).
+
+| Rule | Reference | Where it came from |
+|---|---|---|
+| The spin builds while the stick or shoulder is held | terminal **160 angle units a frame = 14.06°/frame at 30 Hz**, reached in about 16 frames on the stick and 2 on the shoulder "spin faster" keys | THPS2 PSX `CBruce::HandleSpin` (lean cap `0xA0000`, `TurnAngle = mLeanAngle >> 12`); THPS1 `thps1-tricks.md` |
+| A spin never bails | only a **flip** more than **26.4°** off round puts you down, and a sideways board over **66.4°** off the travel line above **30 units/frame** | `HandleBailOnLanding` (`0xED4` of 4096), `HandleBailPerpendicular`; THPS1 mechanics page |
+| A short spin is paid, not punished | half turns are banked from 180° up; **132° past the last half still pays as a half** | `Get180s`, `mTallyAngles` |
+| Spin points are a multiplier | **1×, 1.5×, 2×, 3×, 5×, 9×** for 0, 180, 360, 540, 720, 900; 1080 = 11×, 1260 = 13× | `Spin_Mult_Values[6] = {0,1,2,4,8,16}`, `(mult+2)/2` |
+| The scoreboard names the pair | `sprintf("%d %s", spins * 180, trick)` → **360 KICKFLIP**, **540 INDY**, chained with ` + ` | `CPanelData` / `PANEL.cpp` |
+| A combo is a queue, one multiplier per trick | up to 19 tricks, each +1×, repeats worth 100/75/50/25 %; perfect landing 1.5×, sloppy 0.75× | `PANEL.cpp`, `TotalTrickScore` |
+| Up a ramp costs speed, down gives it back | in-plane gravity **6500** (against 13000 in the air), projected on the face: uphill decelerates, downhill accelerates; the vert lip turns the outward speed **straight up** at 49° or more | `DoOnGroundPhysics`, `CVectorRotateToPlane`; thpSkate3 49° note |
+
+**What the owner asked for that is not the reference:** "I don't want my momentum to stay the same or slow down when I go
+up the ramps." The reference does shed speed on the climb. Both DS skaters now keep the run-up on the way up, add speed
+coming down, and let the pump build it, so a wall-to-wall line keeps earning bigger airs. The launch height stays bounded
+(0.19) so the air still comes back down on the ramp.
+
+**Why the spin is faster here than the reference:** the reference's 14°/frame runs at 30 Hz and a vert air lasts about
+2 s, which is enough for a 900. Our airs are about one second, so the spin starts at the measured rate and builds to
+**20°/frame** while held. That is what puts 540, 720 and 900 inside an air the DS park can give.

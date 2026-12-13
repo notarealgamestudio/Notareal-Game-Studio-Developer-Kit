@@ -153,6 +153,8 @@ static void load_cfg(void)
 
 // world state
 static float sx, sz, sy, vy, yaw, yawvis, spd, camyaw, spin, pitch_s, roll_s;
+static float spin_acc;      /* the spin rate of this air, degrees a frame: it builds while the shoulder is held */
+static char air_last[24];   /* the last flip or grab of this air, so the spin is named with it (540 KICKFLIP) */
 static int wr_t, wr_side, hp_done; static float wr_yaw;          // wall ride timer / side / heading, handplant done
 static float vz_air;                                  // sideways drift of a vert air: out over the coping, then pulled back into the ramp
 static int vturn_done, rev_t, bank_t, stall_t, still_t; static float vhold;   /* still_t: no coping grab for a moment after a drop-in */
@@ -1866,7 +1868,10 @@ static void land(void)
     sfx_noise(900, 90); air = 0; vert = 0; vy = 0; grab = 0; air_t = 0; vturn_done = 0; flip_kind = 0;
     float err = fabsf(bc[0] - bt[0]) + fabsf(bc[1] - bt[1]) + fabsf(bc[2] - bt[2]);
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
-    if (err > 70 + SV.st[2] * 6 || sp > 72 + SV.st[2] * 3) { bail(); return; }   /* Tony Hawk forgiveness: a flip nearly round or a landing a little crooked still rolls away */
+    /* Tony Hawk's landing rule: a spin never bails. Only a flip that is nowhere near round puts you down; a spin
+     * that comes up short just scores fewer half turns. This used to bail a spin more than 72 degrees off square,
+     * which at a fast spin rate was one frame of timing. */
+    if (err > 70 + SV.st[2] * 6) { bail(); return; }
     /* Four landing clips, as Proving Ground has them (LAND, HIGH_LANDING, LANDMANUAL, CROUCHEDLAND). The clip comes
      * from what happened, not from one pose for every landing: a big drop absorbs deeper and stays down longer, a
      * landing out of a manual keeps the nose up, a landing with B held stays crouched. 40 air frames is about the
@@ -1878,10 +1883,20 @@ static void land(void)
     if (ah > 12 && combo_n) { float q = err / (70.0f + SV.st[2] * 6) + sp / (72.0f + SV.st[2] * 3);
         if (q < 0.35f) add_trick("PERFECT LANDING", 120); else if (q > 0.8f) add_trick("SLOPPY LANDING", 15); }
     if (gap_in >= 0) { if (!in_gap(sx, sz)) add_trick(XG[gap_in].name, XG[gap_in].pts); gap_in = -1; }
+    /* The spin is named with the trick it was made with, as the reference scoreboard does: 540 KICKFLIP, 360
+     * HEELFLIP, 720 INDY. With no trick it is a plain 540 SPIN. It also pays the reference's spin multiplier:
+     * 180 1.5x, 360 2x, 540 3x, 720 5x, 900 9x, and two more for every half turn past that. */
     int half = (int)(fabsf(spin) + 55) / 180;
-    if (half) { char b[16]; sprintf(b, "%d SPIN", half * 180); add_trick(b, half * 150); if (fromvert) combo_pts += half * 100; }
+    if (half) {
+        char b[48];
+        if (air_last[0]) snprintf(b, sizeof b, "%d %s", half * 180, air_last); else sprintf(b, "%d SPIN", half * 180);
+        static const int SPIN_MULT[6] = { 0, 15, 20, 30, 50, 90 };
+        int m = half < 6 ? SPIN_MULT[half] : 90 + (half - 5) * 20;
+        add_trick(b, 100 * m / 10); if (fromvert) combo_pts += half * 100;
+    }
+    spin_acc = 0; air_last[0] = 0;
     if (fromvert && ah > 22) add_trick(ah > 44 ? "BIG AIR" : "VERT AIR", ah * 4);
-    if (fromvert) { spd += ah * 0.0014f; if (spd > 0.32f) spd = 0.32f; }   /* a big air comes back down with the speed it earned: momentum builds from ramp to ramp */
+    if (fromvert) { spd += ah * 0.0014f; if (spd > 0.44f) spd = 0.44f; }   /* a big air comes back down with the speed it earned: momentum builds from ramp to ramp */
     /* the spin never changed where the skater was travelling: the travel heading is yaw + spin, so landing fakie (a half turn) keeps going the same way */
     yaw += spin; spin = 0;
     /* A vert landing turns the board round only while the board is still heading up the wall. A drop-in, or an air the
@@ -1959,6 +1974,7 @@ static int skate_game(void)
         if (next_song < 0) next_song = (CAMP_N ? CAMP_I : CF.park) % pool;
         mus_playlist(first, pool); mus_play(first + next_song % pool); next_song = (next_song + 1) % pool; }          /* each level has its own song; with fewer songs than levels they wrap */
     sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
+    spin_acc = 0; air_last[0] = 0;
     score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = free_mode ? 99 * 3600 : CF.seconds * 60; best_combo = best_grind = best_manual = best_spin = gframes = mframes = 0; goal_done[0] = goal_done[1] = goal_done[2] = 0; special_on = 0;
     pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0; rev_t = bank_t = stall_t = vturn_done = 0; ln_air = 0;
     gap_in = -1; walkers_reset(); gb_place(); map_build(); menu_arm = 0;
@@ -2108,7 +2124,7 @@ static int skate_game(void)
                     if (spd < 0) spd = 0;
                     crouch = (kh & K_OLLIE) != 0 && !manual;
                     if (crouch && !onramp && spd < (CF.cap + SV.st[0] * 0.005f) * 1.15f) spd += 0.004f;   /* crouched: tuck and pick up speed */
-                    if (!onramp && spd > CF.cap + SV.st[0] * 0.005f) spd -= 0.003f;   /* the speed a pump builds on the wall bleeds off on the flat */
+                    if (!onramp && spd > CF.cap + SV.st[0] * 0.005f) spd -= 0.0015f;   /* the speed a pump builds on the wall bleeds off on the flat, slowly, so a line carries it into the next ramp */
                     /* Table misc moves that start on the ground. */
                     if (!manual) {
                         if ((kd & K_OLLIE) && spd < 0.06f) { if (kh & KEY_LEFT) add_misc(6); else if (kh & KEY_RIGHT) add_misc(7); }   /* NOSE PIVOT / PIVOT */
@@ -2126,9 +2142,13 @@ static int skate_game(void)
                          * the same height and none cleared the coping. A flat boost overshot the other way (every entry reached
                          * 0.155, a 1.3 m air however slow the run-up), so the climb costs 40 per cent of the old price instead:
                          * the speed at the lip now tracks the run-up, and a pump still adds on top. */
-                        spd += (up > 0 ? -1.0f : 1.0f) * (0.0005f + 0.0014f * sl) * fu;
-                        if (crouch) spd += up > 0 ? 0.0125f : 0.0060f;  /* pump: crouch on the way up a transition and let it out at the lip, the way a halfpipe gains height; a crouch on the way down adds a little too, so a wall-to-wall run gains speed */
-                        if (spd > 0.32f) spd = 0.32f;          /* a pumped wall run carries more speed than a street run */
+                        /* The owner: "I don't want my momentum to stay the same or slow down when I go up the
+                         * ramps." The climb no longer takes speed off the board: a plain roll-up keeps what it
+                         * came in with, the pump builds more, and the way down adds, so a wall-to-wall line keeps
+                         * earning bigger airs. */
+                        if (up <= 0) spd += (0.0005f + 0.0014f * sl) * fu;
+                        if (crouch) spd += up > 0 ? 0.0140f : 0.0060f;  /* pump: crouch on the way up a transition and let it out at the lip, the way a halfpipe gains height; a crouch on the way down adds a little too, so a wall-to-wall run gains speed */
+                        if (spd > 0.44f) spd = 0.44f;          /* a pumped wall run carries more speed than a street run */
                     }
                     /* out of speed on the ramp: the board rolls back down. yawvis is not snapped, so it swings round
                      * over the next frames - the one-frame 180 is the last way the ramp read as a bounce at the middle. */
@@ -2161,7 +2181,7 @@ static int skate_game(void)
                         { const Trick *ft = flip_trick(dirx, diry, kh, 0);
                           if (ft->axis == 1) bt[2] = ft->deg; else if (ft->axis == 2) bt[1] = ft->deg;
                           else if (ft->axis == 3) { bt[2] = ft->deg; bt[1] = ft->deg / 2; } else if (ft->axis == 4) bt[0] = ft->deg;
-                          add_trick(ft->name, ft->pts); flip_kind = ft->pose; }
+                          add_trick(ft->name, ft->pts); flip_kind = ft->pose; snprintf(air_last, sizeof air_last, "%s", ft->name); }
                         flip_t = 0; flip_n = 1;   /* the legs play this trick from the first air frame, and the air's first flip is spent */
                     }
                     }
@@ -2186,8 +2206,14 @@ static int skate_game(void)
                              * strong. Now the lip gives back only the surface's own rise. */
                             int wi = xw_at(sx, sz);
                             air = 1; air_t = 0; vy = lastrise;
+                            /* A quarter pipe's lip is a wall, and a wall turns the board's speed straight up (the
+                             * reference's 49 degree rule). The rise rate alone is only the shallow last face of
+                             * the wall, about 0.042 at the measured arrival, which gave a 13-frame air: too short
+                             * for the 540, 720 and 900 the owner asked for. The speed the board brings to the lip
+                             * now makes the air, up to the same 0.19 the ICW skater uses. */
+                            if (spd * 0.85f > vy) vy = spd * 0.85f;
                             if (wi >= 0 && XW[wi].lv) { float lv = XW[wi].lv / 100.0f * (0.75f + 3.0f * spd); if (lv > vy) vy = lv; }   /* a level's wedge is its own authored kicker, not a measured lip */
-                            if (vy > 0.042f) vy = 0.042f;               /* the measured lip speed: nothing may pop harder than the pipe did */
+                            if (vy > 0.19f) vy = 0.19f;
                             spd *= 0.88f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
                             sfx_noise(2600, 60); add_trick("AIR", 25);
                             if (kh & K_OLLIE) { for (int ri = 0; ri < PK->nramp; ri++) { const Ramp *rr = &PK->ramp[ri]; if (rr->kind == 0 && fabsf(sx - rr->x) < rr->hw + 0.6f && fabsf(sz - rr->z) < rr->hd + 0.6f) { add_misc(3); break; } } }   /* SPINE TRANSFER over a spine */
@@ -2212,10 +2238,16 @@ static int skate_game(void)
                     if (wr_t == 0 || (ku & K_OLLIE)) { if ((ku & K_OLLIE) && wr_t > 0) add_trick("WALLIE", 120); wr_t = 0; yaw = wr_yaw; yawvis = yaw; vy = 0.13f; spd = 0.1f; }   /* B off the wall: wallie */
                 }
                 { int sdir = (kh & KEY_R) ? 1 : (kh & KEY_L) ? -1 : 0;   /* the shoulders spin; the pad picks the trick direction */
-                  /* Proving Ground's own trick text gives the rate: 180 degrees in 20 air frames on the flat (9.0) and
-                   * 180 in 30 off a quarter pipe (6.0). The flat value was 7 here, 22 per cent slow. */
-                  yaw -= sdir * (vert ? 6 : 9.0f + SV.st[4]);
-                  spin += sdir * (vert ? 6 : 9.0f + SV.st[4]); }
+                  /* The turn starts at the measured rate (180 degrees in 20 air frames on the flat, 30 off a pipe)
+                   * and builds while the shoulder is held, the way a spin carries in the reference: +0.5 a frame to
+                   * a top of 20. The reference lands the spin at about 14 degrees a frame on a 30 Hz step (about
+                   * 7 on our 60); here an air is about a second, so the build is what lets a 540, 720 or 900 fit. */
+                  float base = vert ? 7.0f : 9.0f + SV.st[4];
+                  if (sdir && spin_acc < base) spin_acc = base;
+                  if (sdir) { spin_acc += 0.50f; if (spin_acc > 20.0f) spin_acc = 20.0f; }
+                  float rate = sdir ? spin_acc : 0.0f;
+                  yaw -= sdir * rate;
+                  spin += sdir * rate; }
                 if (vy > 0.3f) vy = 0.3f;   /* no ramp may launch the skater out of the sky box: a cliff-edged ramp gave a huge rise rate */
                 { float gr = CF.grav; if (vert) { gr = 0.0064f - SV.st[3] * 0.0003f; if (gr < 0.0042f) gr = 0.0042f; } vy -= gr; }   /* HANG TIME holds the vert air: 0.0064 now, 0.0049 at five points */
                 sy += vy;
@@ -2234,8 +2266,8 @@ static int skate_game(void)
                         /* the move book picks the flip: 16 flips, each with its own board rotation and pose */
                         const Trick *ft = flip_trick(dirx, diry, kh, flip_n > 0 && air_t - flip_t < 24);
                         char nm2[40];
-                        if (flip_n > 0 && flip_n < 3 && air_t - flip_t < 24) { flip_n++; sprintf(nm2, "%s %s", flip_n == 2 ? "DOUBLE" : "TRIPLE", ft->name); add_trick(nm2, ft->pts * flip_n); }
-                        else { flip_n = 1; add_trick(ft->name, ft->pts); }
+                        if (flip_n > 0 && flip_n < 3 && air_t - flip_t < 24) { flip_n++; sprintf(nm2, "%s %s", flip_n == 2 ? "DOUBLE" : "TRIPLE", ft->name); add_trick(nm2, ft->pts * flip_n); snprintf(air_last, sizeof air_last, "%s", nm2); }
+                        else { flip_n = 1; add_trick(ft->name, ft->pts); snprintf(air_last, sizeof air_last, "%s", ft->name); }
                         flip_t = air_t; flip_kind = ft->pose;
                         if (ft->axis == 1) bt[2] += ft->deg;
                         else if (ft->axis == 2) bt[1] += ft->deg;
@@ -2252,11 +2284,11 @@ static int skate_game(void)
                     else if (grab_n && air_t - grab_n < 24) {                 /* a second A press in the same air: the last two grab rows */
                         int code = (kh & KEY_DOWN) ? 28 : 27;
                         const Trick *gt = trick_nth(TT_GRAB, code);
-                        if (gt) { grab = code + 1; grab_t = 0; grab_n = 0; add_trick(gt->name, gt->pts); }
+                        if (gt) { grab = code + 1; grab_t = 0; grab_n = 0; add_trick(gt->name, gt->pts); snprintf(air_last, sizeof air_last, "%s", gt->name); }
                     } else {
                         int code = grab_code(dirx, diry, kh);           /* direction x L/R picks the row, as the move book prints it */
                         const Trick *gt = trick_nth(TT_GRAB, code);
-                        if (gt) { grab = code + 1; grab_t = 0; grab_n = air_t ? air_t : 1; add_trick(gt->name, gt->pts); }
+                        if (gt) { grab = code + 1; grab_t = 0; grab_n = air_t ? air_t : 1; add_trick(gt->name, gt->pts); snprintf(air_last, sizeof air_last, "%s", gt->name); }
                     }
                 }
                 /* Body flips: a fresh B with UP or DOWN turns the whole body over; the second one in the same air is a double. */

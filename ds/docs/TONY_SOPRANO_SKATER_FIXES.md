@@ -760,3 +760,29 @@ DOUBLE" (B, five frames, B gives `combo_n == 2` and the DOUBLE name) and "Z drop
 from `n64/` first) and `make` in `engine/skate3d`, then `node tools/build_soprano.js`: `glorified_crew.nds` 563,580 B md5
 `4d02bd4a`, `glorified_crew.z64` 2,101,248 B md5 `368b1969`, both verify ok with SKCF,SKPK,SKLV,SKCH,SKLM(,ASET) and the
 N64 compat scan PASS. Not checked: played. No DS emulator and no N64 core run here, so no grind and no combo was seen.
+
+## The Tony Hawk spin, landing and ramp rules, in this skater too (2026-12-13)
+
+The owner: "make sure jabroni hawk on icw and tony soprano are both fixed" - the fast spin, the spin plus trick combos
+and the ramps. `docs/THPS_REFERENCE.md` section 10 lists the rules and the decompiled sources.
+
+`ds/engine/skate3d/source/skate3d.c`:
+* **The spin builds.** It starts at the measured rate (7 off the lip, 9 + the spin stat on the flat) and adds 0.5 a frame
+  while R or L is held, to a top of 20. The spin key is still L/R here, because this game's pad uses the D-pad for the
+  flip and grab direction and its coach card says L/R. Measured in DeSmuME: `spin` reached 497 degrees in one air.
+* **A spin no longer bails.** Only a flip that is nowhere near round (over `70 + 6 x the landing stat`) puts the skater
+  down. A short spin scores fewer half turns.
+* **The spin is named with the trick and pays the multiplier:** 180 1.5x, 360 2x, 540 3x, 720 5x, 900 9x, two more per
+  half past that, on a 100-point base. `air_last` keeps the last flip or grab of the air, so a landing reads
+  `540 KICKFLIP`. Measured: a 500-odd degree air banked 1,696 points as part of a two-trick combo.
+* **The ramp keeps the momentum.** The climb no longer takes speed (`up > 0` costs 0), the pump adds 0.014, and the top
+  speed is 0.44 instead of 0.32; the landing pays air time back up to 0.44 and the flat bleeds that at half the old rate.
+* **The quarter pipe lip makes the air.** It launched with the surface rise alone (`lastrise`, about 0.042), which gave a
+  13-frame air - too short for a 540, let alone a 900. The board's speed now turns up the wall (`spd * 0.85`), capped at
+  the same 0.19 as the ICW skater, so a fast line gets the time to spin. The wedge kickers keep their own authored value.
+
+Seen in DeSmuME with `ds/tools/skatebot.py`: a synthetic vert air held on R reached 497 degrees in one air, the landing
+scored (score 4,814 to 6,510) and the screen read `848 x 2 = 1696` - no bail. The game boots and plays.
+
+Not checked: a real ride up a quarter pipe to the new lip speed (the harness teleported the skater rather than riding the
+wall), a landed 720/900 by eye, the handheld.

@@ -838,28 +838,34 @@ static int cope_catch(u32 kh)
 static void land(void)
 {
     int ah = air_t, fromvert = vert; air = 0; vert = 0; vy = 0; grab = 0; air_t = 0; vturn_done = 0; sfx(SFX_LAND);
-    if (fromvert) {
-        spd += ah * 0.0014f; if (spd > 0.44f) spd = 0.44f;   /* a big air comes back with the speed it earned, so you can pump the next wall */
-        /* A vert landing turns the board round to ride back down the wall, as every Tony Hawk game does (a vert
-         * air forces at least a 180). The heading now comes from the wall the air came off, so a spin made during
-         * the air no longer throws the landing heading off: a half turn that already faces down the wall is left
-         * alone, and a full turn is brought back round. yawvis is left alone, so the board swings over a few
-         * frames instead of snapping. */
-        yaw = sz > 0 ? 180.0f : 0.0f;
-        while (yaw > 360) yaw -= 360; while (yaw < -360) yaw += 360;
-    }
     float err = fabsf(bc[0] - bt[0]) + fabsf(bc[1] - bt[1]) + fabsf(bc[2] - bt[2]);
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
     /* The spin is named with the trick it was made with, as the Tony Hawk scoreboard does: 540 KICKFLIP,
-     * 360 HEELFLIP, 720 INDY. With no flip or grab it is a plain 180 / 360 / 900 SPIN. The name is taken before
-     * the landing check, because a bail returns early. */
+     * 360 HEELFLIP, 720 INDY. With no flip or grab it is a plain 180 / 360 / 900 SPIN. */
     int half = (int)(fabsf(spin) + 55) / 180;
     char spin_name[48] = "";
     if (half) { if (air_last[0]) snprintf(spin_name, sizeof spin_name, "%d %s", half * 180, air_last); else sprintf(spin_name, "%d SPIN", half * 180); }
+    /* The heading the board travelled on, whatever the body did in the air. A body turn never steers the board,
+     * so a 360 lands just like it left, and a vert air that still points up the wall is turned back down it (the
+     * forced 180 of every Tony Hawk game). yawvis is left alone on a vert landing, so the board swings round over
+     * a few frames instead of snapping. */
+    float travel = yaw - spin; spin = 0;
+    if (fromvert && cosf(travel / DEG) * (sz < 0 ? -1.0f : 1.0f) > 0.0f) travel += 180.0f;
+    while (travel > 360) travel -= 360; while (travel < -360) travel += 360;
+    yaw = travel;
+    if (fromvert) { spd += ah * 0.0014f; if (spd > 0.44f) spd = 0.44f; }   /* a big air comes back with the speed it earned, so you can pump the next wall */
     spin_acc = 0; air_last[0] = 0;
-    if (err > 42 || sp > 70) { bail(); return; }        /* a full flip needs about 12 frames; the old 25 degree window
-                                                         * bailed a landing the eye reads as square */
-    if (spin_name[0]) add_trick(spin_name, half * 200);
+    /* Tony Hawk's landing rule: a spin never bails. Only a flip that is nowhere near round (26 degrees in the
+     * reference) puts you down, and a spin that comes up short simply scores fewer half turns. Our old test
+     * bailed a spin more than 70 degrees off square, which at a fast rate was one frame of timing. */
+    if (err > 42) { bail(); return; }
+    if (spin_name[0]) {
+        /* The spin pays a multiplier, as the reference does: 180 1.5x, 360 2x, 540 3x, 720 5x, 900 9x, and two
+         * more for every half turn past that. */
+        static const int SPIN_MULT[6] = { 0, 15, 20, 30, 50, 90 };
+        int m = half < 6 ? SPIN_MULT[half] : 90 + (half - 5) * 20;
+        add_trick(spin_name, 100 * m / 10);
+    }
     /* A vert air paid nothing on its own: rolling up the wall and flying out of it scored zero unless a flip or a grab
      * was pressed, so the biggest move in the park did not show on the scoreboard. The Tony Soprano skater pays for the
      * height, and this one does too now: 22 frames of air is a vert air, 44 is a big one. */

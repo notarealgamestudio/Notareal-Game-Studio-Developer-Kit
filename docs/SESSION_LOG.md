@@ -1,3 +1,27 @@
+## 2026-12-12 - Freebuff - The ICW town pad goes with the wrestler, not the map
+
+Owner: "can you make the direction stay with your character instead of the map so the directional buttons are the
+direction you go".
+
+The previous fix held the walking camera still, but the pad still moved him along the world axes (UP = north on the map).
+The camera does not always look north: it kept the heading the player walked in when he changed district, and the car's
+heading when he stepped out, so the same press could go a different way on screen. That is the inversion he felt.
+
+Now in `icw_source/source/world.c` the pad is turned by the camera heading `camyaw`: UP is the way the camera looks
+(away from you, up the screen), DOWN is back toward you, RIGHT and LEFT are your right and left. The wrestler still turns
+to face the way he walks. With the camera at 180, the usual heading, the result is the same as before; on any other
+heading it is now correct. The camera still keeps its heading while walking (no swing), and the car keeps its chase camera.
+
+Seen in DeSmuME on a throwaway build whose camera looked east (`camyaw = 90`, intro skipped): holding UP for 100 frames
+moved him east on the minimap and away from the camera in the 3D view. Shots: `ds/artifacts/icw_wrestling/screens/
+cam_east_before.png` (frame 120) and `cam_east_after.png` (frame 260). The shipping ROM (camera at 180) boots to the
+NOTAREAL logo at frame 120 and the ICW THROWDOWN menu right after. Not verified: the handheld, a walk on every heading,
+DOWN and the diagonals, and the test build was thrown away after the run.
+
+Shipping ICW rebuilt: 1,984,900 B, md5 `b7748d80` (was `3bb5fa74`). Same size, new contents. Copied to the artifact,
+`downloads/ROMs_2026-12-12/roms/NDS/ICW Indie Promotion.nds` and `downloads/Notareal_DS_2026-12-12.zip`.
+
+
 ## 2026-12-12 - Freebuff - The town pad in ICW matches the screen
 
 Owner: "the icw game doesn't allow me to hit the right button so I can't go to quick Mart Joe's house or Walton market or go

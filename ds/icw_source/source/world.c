@@ -818,11 +818,13 @@ void world_run(u16 *subfb, int player)
             }
         } else {
             if (kd & KEY_START) { if (pause_menu(player)) quit = 1; redraw = 1; }
-            float dx = 0, dz = 0;
-            if (kh & KEY_LEFT) dx -= 1;
-            if (kh & KEY_RIGHT) dx += 1;
-            if (kh & KEY_UP) dz -= 1;
-            if (kh & KEY_DOWN) dz += 1;
+            /* The pad goes with the wrestler, not with the map: UP is the way you look on screen, DOWN is
+             * back toward you, LEFT and RIGHT are your left and right. The pad is turned by the camera
+             * heading, so it stays true whatever way the town was entered from. */
+            float pu = ((kh & KEY_UP) ? 1.0f : 0.0f) - ((kh & KEY_DOWN) ? 1.0f : 0.0f);
+            float pr = ((kh & KEY_RIGHT) ? 1.0f : 0.0f) - ((kh & KEY_LEFT) ? 1.0f : 0.0f);
+            float fx0 = sinf(camyaw / 57.3f), fz0 = cosf(camyaw / 57.3f);
+            float dx = fx0 * pu - fz0 * pr, dz = fz0 * pu + fx0 * pr;
             speed = 0;
             if (dx || dz) {
                 float l = sqrtf(dx * dx + dz * dz), sp = run ? 0.095f : 0.05f;

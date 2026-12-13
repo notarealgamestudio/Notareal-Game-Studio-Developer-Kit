@@ -1,3 +1,22 @@
+## 2026-12-13 - Freebuff - John Pork's money spread reads as cash, and a Somari Maker art repaint
+
+Owner: "you cant tell what john pork is doing in his money spread animations it looks like hes holding a green box on
+viper bros".
+
+**Viper Bros money spread.** `arcade.c` drew five green slabs that each ran the full width of his body at chest height,
+so they met in the middle as one green box, with his arms down and the pistol still drawn. The pose is its own branch of
+`john_pork()` now: arms up and out with a fist at each end, and a fan of four wide bills in each fist (light top edge,
+pale printed band, two greens, waving). The gun is not drawn in this pose. Checked in DeSmuME on a `-DJP_POSE_TEST`
+build that shows his three poses side by side: `ds/artifacts/icw_wrestling/screens/john_pork_money_spread.png`.
+`icw_wrestling.nds` 2,012,548 B, md5 `778f20d9af24e4a53294341b77607f88`. Not checked: the pose at a real level end
+(the same call) and the handheld. Detail in section 21 of `ds/docs/ICW_FIXES.md`.
+
+**Somari Maker art (started, not finished).** The tiles, items, decor and all six backgrounds were repainted in the
+Sonic x Mario blend inside `tools/gen_maker_art.py` (the blend now lives in the generator; `tools/art_blend.py` just runs
+it). Seen on the title and menu in DeSmuME. The ROM is built (526,724 B, md5 `098b9ccefab699045c144b3b39678de0`), but the
+request that followed it (an art pass plus a zip of all the updated ROMs) was stopped by the owner, so the zip was not
+made and the docs for that pass are not written.
+
 ## 2026-12-13 - Freebuff - The Tony Hawk spin, landing and ramp rules, in both DS skaters
 
 Owner: "take some time to understand what i want from the physics of the game and how skateboarding games work, do the

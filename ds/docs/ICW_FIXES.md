@@ -1134,3 +1134,29 @@ Two things made a clean spin look like a bad landing and a barely-turned spin lo
 
 Checked after the change in Tony Soprano DS (same code, same rules): a 150 degree vert air landed as `180 SPIN + BIG AIR`,
 486 points, no SLOPPY LANDING row.
+
+## 21. John Pork's money spread reads as cash (2026-12-13)
+
+Owner: "you cant tell what john pork is doing in his money spread animations it looks like hes holding a green box on
+viper bros".
+
+**Cause.** In `arcade.c` the money pose drew five green slabs that each ran the full width of his body (`a - 0.66` to
+`a + 0.66`), stacked 0.17 apart at chest height. They met in the middle and made one green rectangle. His arms stayed
+at his sides and the pose still drew the pistol, so nothing said "cash".
+
+**Fix.** The money pose is its own branch of `john_pork()` now:
+
+* Both arms come up and out from the shoulder in two steps (upper arm to the elbow, forearm down to the fist), drawn in
+  front of the body, with a pink fist at the end of each.
+* Each fist holds a fan of **four wide bills** (`0.40` wide, `0.20` tall), each one further out and higher than the last,
+  with a light top edge and a pale printed band across the middle. The two green tones alternate so the bills separate.
+* The fans wave a little (`sinf(t * 0.22f)`), so the pose moves like a man showing the money off.
+* The pistol and the gun arm are not drawn in this pose, and the old green slabs are gone.
+
+**Checked in DeSmuME** on a `-DJP_POSE_TEST` build that draws his three poses side by side (gun, ground punch, money
+spread): `ds/artifacts/icw_wrestling/screens/john_pork_money_spread.png`. Both fans of bills read as money in each hand
+and the arms show behind them. The test build and its hook were removed before the shipped ROM was built.
+
+ROM: `icw_wrestling.nds` 2,012,548 B, md5 `778f20d9af24e4a53294341b77607f88`.
+
+**Not checked:** the pose at a real level end (it is the same `john_pork(..., 1, 0)` call) and the handheld.

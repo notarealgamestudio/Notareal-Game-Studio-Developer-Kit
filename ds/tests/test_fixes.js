@@ -22,7 +22,7 @@ ok(F.about('tab-without-button') && /nav button/.test(F.about('tab-without-butto
 const hitsTouch = F.list('bottom screen buttons ds');
 ok(hitsTouch.length && hitsTouch[0].id === 'ds-touch-pad-vs-scene-buttons', 'searching for the DS screen finds the DS fix first');
 ok(F.list('ci python3').some(f => f.id === 'python3-in-blocksds'), 'searching for a CI problem finds the CI fix');
-ok(F.list('zzzz-nothing').length === 0, 'a search with no match returns nothing');
+ok(F.list('zzzzz-qqqqq').length === 0, 'a search with no match returns nothing');   // words with no entry: 'nothing' is in the phantom-X fix text
 ok(F.list().length >= 12, 'no query lists them all');
 ok(/Fixes already made/.test(F.prompt('the ds rom bottom screen is empty')), 'the prompt block hands the fix to a model');
 

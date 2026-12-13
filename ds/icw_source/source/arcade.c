@@ -358,18 +358,26 @@ static void john_pork(float a, float y, int t, int money, int punch)   // from t
         Q(a + 0.30f, y + 0.10f, a + 0.58f, y + 0.34f, 0.12f, 240, 158, 170);   // fist on the ground
         Q(a + 0.62f, y + 0.02f, a + 0.72f, y + 0.22f, 0.13f, 150, 110, 70);    // dust
         Q(a - 0.70f, y + 0.02f, a - 0.60f, y + 0.20f, 0.13f, 150, 110, 70);
+    } else if (money) {
+        // the money spread: both arms out, a fan of wide green bills in each fist, waving as he shows it off
+        float wv = sinf(t * 0.22f) * 0.04f;
+        for (int d = -1; d <= 1; d += 2) {
+            for (int i = 0; i < 4; i++) {                                       // four bills, each one further out and up
+                float x0 = a + d * (0.50f + i * 0.13f), x1 = a + d * (0.90f + i * 0.13f);
+                float ny = y + 1.00f + i * 0.15f + wv * (1 + i * 0.4f);
+                Q(x0, ny, x1, ny + 0.20f, 0.14f + i * 0.004f, i & 1 ? 76 : 92, i & 1 ? 172 : 188, i & 1 ? 100 : 108);   // the bill
+                Q(x0, ny + 0.15f, x1, ny + 0.20f, 0.142f + i * 0.004f, 150, 226, 150);      // lit top edge
+                Q(x0 + d * 0.06f, ny + 0.07f, x1 - d * 0.06f, ny + 0.11f, 0.144f + i * 0.004f, 226, 244, 210);   // the printed band on the bill
+            }
+            Q(d < 0 ? a - 0.50f : a + 0.24f, y + 1.24f, d < 0 ? a - 0.24f : a + 0.50f, y + 1.38f, 0.175f, 54, 92, 152);   // upper arm, out to the side
+            Q(d < 0 ? a - 0.64f : a + 0.46f, y + 1.06f, d < 0 ? a - 0.46f : a + 0.64f, y + 1.26f, 0.176f, 54, 92, 152);   // forearm, down to the fist
+            Q(d < 0 ? a - 0.72f : a + 0.56f, y + 0.98f, d < 0 ? a - 0.56f : a + 0.72f, y + 1.14f, 0.178f, 240, 158, 170);  // the fist round the bundle
+        }
     } else {
         Q(a - 0.66f, y + 0.78f, a - 0.52f, y + 1.30f, 0.11f, 54, 92, 152);    // back arm
         Q(a + 0.52f, y + 0.78f, a + 0.66f, y + 1.30f, 0.11f, 54, 92, 152);    // gun arm
         Q(a + 0.62f, y + 0.88f, a + 0.90f, y + 0.98f, 0.12f, 40, 40, 46);      // the pistol
         Q(a + 0.88f, y + 0.85f, a + 1.02f, y + 0.94f, 0.125f, 90, 90, 96);
-    }
-    if (money) {                                                          // the money spread: a fan of green notes in both hands
-        for (int i = 0; i < 5; i++) {
-            float up = -0.34f + i * 0.17f;
-            Q(a - 0.66f + i * 0.03f, y + 0.66f + up, a + 0.66f - i * 0.03f, y + 0.82f + up, 0.145f, 92, 188, 108);
-        }
-        Q(a - 0.10f, y + 0.98f, a + 0.10f, y + 1.06f, 0.15f, 130, 210, 140);  // the band round the notes
     }
     Q(a - 0.42f, y + 1.42f, a + 0.42f, y + 2.16f, 0.13f, 244, 176, 168);  // pig head
     Q(a - 0.56f, y + 1.90f, a - 0.34f, y + 2.24f, 0.12f, 236, 160, 154);  // ears

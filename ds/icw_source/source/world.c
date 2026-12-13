@@ -917,7 +917,7 @@ void world_run(u16 *subfb, int player)
         frame++;
         input_scan();
         u32 kd = keys_down(), kh = keys_held();
-        int run = (kh & (KEY_R | KEY_B)) != 0, redraw = 0;
+        int run = (kh & KEY_R) != 0, redraw = 0;     /* R runs. B used to run as well, which the owner did not ask for. */
 
         if (talk_npc >= 0) {
             const NpcDef *d = N[talk_npc].d;
@@ -1003,13 +1003,14 @@ void world_run(u16 *subfb, int player)
             }
         } else {
             if (kd & KEY_START) { if (pause_menu(player)) quit = 1; redraw = 1; }
-            /* The pad goes with the wrestler, not with the map: UP is the way you look on screen, DOWN is
-             * back toward you, LEFT and RIGHT are your left and right. The pad is turned by the camera
-             * heading, so it stays true whatever way the town was entered from. */
+            /* The pad walks and turns the view: UP walks the way you look, DOWN backs up, and LEFT and RIGHT
+             * turn your point of view (and so the walking line) left and right. Turning used to be impossible:
+             * the view was fixed until the car drove or a new place loaded. */
+            if (kh & KEY_LEFT) camyaw += 2.2f;
+            if (kh & KEY_RIGHT) camyaw -= 2.2f;
             float pu = ((kh & KEY_UP) ? 1.0f : 0.0f) - ((kh & KEY_DOWN) ? 1.0f : 0.0f);
-            float pr = ((kh & KEY_RIGHT) ? 1.0f : 0.0f) - ((kh & KEY_LEFT) ? 1.0f : 0.0f);
             float fx0 = sinf(camyaw / 57.3f), fz0 = cosf(camyaw / 57.3f);
-            float dx = fx0 * pu - fz0 * pr, dz = fz0 * pu + fx0 * pr;
+            float dx = fx0 * pu, dz = fz0 * pu;
             speed = 0;
             if (dx || dz) {
                 float l = sqrtf(dx * dx + dz * dz), sp = run ? 0.095f : 0.05f;

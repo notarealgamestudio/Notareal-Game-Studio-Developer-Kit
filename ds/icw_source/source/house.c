@@ -462,7 +462,7 @@ static void skate_hud(void)
     fill_rect(fb, 0, 156, 256, 192, RGB15(2, 2, 4)); fill_rect(fb, 0, 156, 256, 157, RGB15(8, 28, 12));
     draw_text(fb, font_ui_bin, 4, 159, "B OLLIE  Y+DIR FLIP  A+DIR GRAB", RGB15(20, 21, 27));
     draw_text(fb, font_ui_bin, 4, 171, "X+DIR GRIND/LIP  UP,DOWN MANUAL", RGB15(20, 21, 27));
-    draw_text(fb, font_ui_bin, 4, 183, "L/R SPIN  R REVERT  SELECT MOVES", RGB15(20, 21, 27));
+    draw_text(fb, font_ui_bin, 4, 183, "LEFT/RIGHT SPIN  R REVERT  SELECT MOVES", RGB15(20, 21, 27));
     fb = real; ui_flip(fb);
 }
 
@@ -838,10 +838,12 @@ static void land(void)
     int ah = air_t, fromvert = vert; air = 0; vert = 0; vy = 0; grab = 0; air_t = 0; vturn_done = 0; sfx(SFX_LAND);
     if (fromvert) {
         spd += ah * 0.0014f; if (spd > 0.32f) spd = 0.32f;   /* a big air comes back with the speed it earned, so you can pump the next wall */
-        /* A vert landing turns the board round to ride back down the wall. This is the only place the heading
-         * changes: the turn used to happen at the top of the air, which is what looked like a bounce back towards
-         * the middle of the park. yawvis is left alone, so the board swings round over a few frames. */
-        yaw = 180.0f - yaw + 2.0f * spin;
+        /* A vert landing turns the board round to ride back down the wall, as every Tony Hawk game does (a vert
+         * air forces at least a 180). The heading now comes from the wall the air came off, so a spin made during
+         * the air no longer throws the landing heading off: a half turn that already faces down the wall is left
+         * alone, and a full turn is brought back round. yawvis is left alone, so the board swings over a few
+         * frames instead of snapping. */
+        yaw = sz > 0 ? 180.0f : 0.0f;
         while (yaw > 360) yaw -= 360; while (yaw < -360) yaw += 360;
     }
     float err = fabsf(bc[0] - bt[0]) + fabsf(bc[1] - bt[1]) + fabsf(bc[2] - bt[2]);
@@ -874,7 +876,7 @@ static const MovePage MOVES[] = {
         { "A + DIR", "GRAB TRICK. HOLD A" },
         { "X + DIR", "GRIND OR LIP TRICK" },
         { "UP, DOWN", "MANUAL (DN, UP: NOSE)" },
-        { "L / R", "SPIN IN THE AIR" },
+        { "LEFT / RIGHT", "SPIN IN THE AIR" },
         { "R", "REVERT AFTER A LANDING" },
         { "TOUCH BY HEIGHT", "3 TOUCH SPECIALS" },
         { "SELECT", "THIS LIST: ALL 107 MOVES" },
@@ -967,7 +969,7 @@ static const MovePage MOVES[] = {
         { "B TWICE ON A BANK", "DOUBLE ROLL" },
         { "A AT THE BANK EDGE", "BANK DROP" },
         { "HOLD X AT THE WALL", "WALLRIDE" },
-        { "L/R ON THE WALL", "NATAS SPIN" },
+        { "LEFT/RIGHT ON WALL", "NATAS SPIN" },
         { "Y NEAR THE PED", "PED PROPS" },
         { "HIT THE PED", "PED KNOCKDOWN" },
     } },
@@ -1264,7 +1266,10 @@ static void skate_run(const Look *who)
                 /* Proving Ground's own trick text gives the rate: 180 degrees in 20 air frames on the flat (9.0)
                  * and 180 in 30 off a quarter pipe (6.0). 10 here gave a 78-frame vert air 780 degrees, so the
                  * scoreboard printed 720 where the reference prints 360. */
-                int sdir = (kh & KEY_R) ? 1 : (kh & KEY_L) ? -1 : 0;    /* the shoulders spin: the pad picks the trick now */
+                /* The pad turns the body and the board, the way Sk8land does (the D-pad spins, the shoulders are
+                 * the modifier keys). It used to be L and R that spun, which left the player unable to turn
+                 * mid-air with the pad. */
+                int sdir = (kh & KEY_RIGHT) ? 1 : (kh & KEY_LEFT) ? -1 : 0;
                 float srate = vert ? 6.0f : 9.0f;
                 yaw -= sdir * srate;
                 spin += sdir * srate;

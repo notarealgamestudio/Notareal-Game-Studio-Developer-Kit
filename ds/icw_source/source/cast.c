@@ -174,7 +174,7 @@ int pick_cast(u16 *sub, const char *title, const int *ids, int n, void (*top)(vo
                 draw_text_fit(fb, font_ui_bin, x0 + pw / 2, y0 + 46, nm, i == cur ? RGB15(31, 28, 12) : RGB15(26, 26, 30), cw - 3);
             }
             fill_rect(fb, 0, 172, 256, 192, RGB15(2, 2, 5)); fill_rect(fb, 0, 172, 256, 173, RGB15(29, 23, 7));
-            draw_text(fb, font_ui_bin, 6, 177, pages > 1 ? "L/R: PAGE   D-PAD + A: PICK   B: BACK" : "TAP, OR D-PAD + A      B: BACK", RGB15(20, 21, 27));
+            draw_text(fb, font_ui_bin, 6, 177, pages > 1 ? "L/R: PAGE   D-PAD: PICK   A: OK  B: BACK" : "TAP, OR D-PAD + A      B: BACK", RGB15(20, 21, 27));
             ui_flip(sub);
         }
         input_scan();
@@ -188,18 +188,20 @@ int pick_cast(u16 *sub, const char *title, const int *ids, int n, void (*top)(vo
               page = (page + (((pg & KEY_R) && !(pg & KEY_L)) ? 1 : pages - 1)) % pages;
               cur = page * per; dirty = 1;
           } }
-        /* Past the last tile the D-pad turns the page too, so the second screen does not depend on the shoulder
-         * buttons alone (the owner reported that L did nothing on his handheld). */
+        /* LEFT and RIGHT walk the cursor round the page it is on and stop at that page's ends. They used to
+         * roll onto the next page at the last tile, which pushed the pick onto the page of open slots that has
+         * no wrestlers yet: the owner saw an empty screen and could not get a pick. Only L, R and SELECT change
+         * the page now, and the footer says so. */
         if (k & KEY_RIGHT) {
             int q = cur - page * per + 1;
-            if (q < per && page * per + q < n) cur = page * per + q;
-            else if (pages > 1) cur = ((page + 1) % pages) * per;
+            if (q >= per || page * per + q >= n) q = 0;      // round the page, never onto the next one
+            cur = page * per + q;
             dirty = 1;
         }
         if (k & KEY_LEFT) {
             int q = cur - page * per - 1;
-            if (q >= 0) cur = page * per + q;
-            else if (pages > 1) { int p2 = (page + pages - 1) % pages, q2 = per - 1; while (q2 > 0 && p2 * per + q2 >= n) q2--; cur = p2 * per + q2; }
+            if (q < 0) { q = per - 1; while (q > 0 && page * per + q >= n) q--; }
+            cur = page * per + q;
             dirty = 1;
         }
         if (k & KEY_DOWN) { int q = cur - page * per + cols; if (q < per && page * per + q < n) cur += cols; dirty = 1; }

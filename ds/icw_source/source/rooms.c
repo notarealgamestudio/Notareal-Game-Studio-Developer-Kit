@@ -370,7 +370,7 @@ void room_run(u16 *sub, int player, int id)
         if (talk < 0 && !note) { if (kh & KEY_LEFT) dx -= 1; if (kh & KEY_RIGHT) dx += 1; if (kh & KEY_UP) dz -= 1; if (kh & KEY_DOWN) dz += 1; }
         speed = 0;
         if (dx || dz) {
-            float l = sqrtf(dx * dx + dz * dz), sp = (kh & (KEY_R | KEY_B)) ? 0.075f : 0.045f;
+            float l = sqrtf(dx * dx + dz * dz), sp = (kh & KEY_R) ? 0.075f : 0.045f;   /* R runs; B is not a run key */
             for (int axis = 0; axis < 2; axis++) {
                 float nx = px + (axis == 0 ? dx / l * sp : 0), nz = pz + (axis == 1 ? dz / l * sp : 0);
                 int ok = nx > -w + 0.35f && nx < w - 0.35f && nz > -d + 0.35f && nz < d + 0.4f;

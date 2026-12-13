@@ -1,3 +1,33 @@
+## 2026-12-13 - Freebuff - ICW: the pad turns the town view, B stops running, the roster stops flipping to its blank page, and Jabroni Hawk spins with the D-pad
+
+Owner: "the right trigger would make you run, but now the B button also makes you run ... I want the left and right buttons
+to now turn your point of view ... [the picker] tries to force you to this second menu that's still blank ... when you get
+air from the vert ramp, you're not able to turn mid-air ... I want to use the directional buttons. The L and R should work
+the way the Tony Hawk games work."
+
+Files changed: `ds/icw_source/source/world.c`, `rooms.c`, `cast.c`, `house.c`; the ROM `ds/icw_source/icw.nds` and
+`ds/artifacts/icw_wrestling/icw_wrestling.nds` (2,011,524 B, md5 `d5069318a3cb15f5571093157ef3740d`); `ds/docs/ICW_FIXES.md`
+section 17; `docs/SESSION_LOG.md`; `ds/kit/nrknowledge.js` (three new entries); six shots in `shots/`.
+
+Done:
+
+- **Town view on the pad.** LEFT and RIGHT turn `camyaw` by 2.2 degrees a frame and UP/DOWN walk along the new view, so the
+  player can look around the town. The view used to be fixed until the car drove or a new place loaded.
+- **B is not a run key.** The town and the rooms run on R only, as the HUD already said.
+- **Roster picker.** LEFT and RIGHT move the cursor round the page it is on; they no longer flip to page 2 (the open slots)
+  at the last tile, which is the blank screen the owner hit. L/R/SELECT are the page keys and the footer says so.
+- **Jabroni Hawk air spin on the D-pad at the measured Sk8land rate** (9 degrees a frame flat, 6 in a vert air). L and R
+  keep the Tony Hawk jobs: flip and grab modifiers, nollie and revert. A vert landing now comes down the wall it left
+  (`yaw = sz > 0 ? 180 : 0`) instead of `180 - yaw + 2 * spin`, which counted the spin twice.
+
+Commands and results: `make -j8` in `ds/icw_source` (BlocksDS) links clean; `python3 ds/tools/dsrun.py` with a
+`-DSKATE_TEST` build shows `OLLIE + 360 SPIN` after holding RIGHT through an ollie; a `-DWORLD_TEST=0` build shows the view
+swing left and back right from one spot; the shipped build keeps the picker on `PAGE 1/2` through 14 RIGHT presses and
+opens `CHOOSE YOUR OPPONENT`. A vert air still scores `BIG AIR` with RIGHT held.
+
+Not checked: the RG DS Plus and the feel in the hands; the old B-run speed was not measured against the new one; the vert
+landing heading was only seen as a clean landing.
+
 ## 2026-12-13 - Freebuff - Legend Of Stevie: a bottom-screen level page that moves the plateau
 
 Owner: "Add a bottom-screen level page where I can move the spawn point, enemy patrol posts, the chest and props on the

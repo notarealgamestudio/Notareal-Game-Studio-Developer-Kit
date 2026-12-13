@@ -1021,3 +1021,49 @@ ROM `icw.nds` 2,011,524 B, md5 `05acfd94` (was `3799c5fd`; the twelve slots firs
 **Seen in DeSmuME (2026-12-13):** `EXPLORE AS...` on `PAGE 1/2` with STEVE highlighted; one `LEFT` shows `PAGE 2/2` with
 `SLOT 12` highlighted (`screens/roster_page2_dpad.png`); on the newer build one `SELECT` shows `PAGE 2/2`
 (`screens/roster_page2_select.png`) and one `L` shows `PAGE 1/2` again.
+
+## 17. Pad turns the town view, B stops running, the roster stays on its page, and the air spin moves to the D-pad (2026-12-13)
+
+Owner: "the right trigger would make you run, but now the B button also makes you run ... I want the left and right buttons
+to now turn your point of view ... [the picker] tries to force you to this second menu that's still blank ... when you get
+air from the vert ramp, you're not able to turn mid-air ... I want to use the directional buttons. The L and R should work
+the way the Tony Hawk games work."
+
+`ds/icw_source/source/world.c` (the open town) and `rooms.c`:
+* **B is not a run key.** `run = (kh & KEY_R) != 0` in the town and `sp = (kh & KEY_R)` in the rooms. The HUD already said
+  `R: RUN`.
+* **The D-pad turns the view.** LEFT adds and RIGHT subtracts 2.2 degrees a frame to `camyaw`; UP walks the way the view
+  looks and DOWN backs up. The walk vector is built after the turn, so the pad always matches the screen. Before this the
+  view was fixed until the car drove or a new place loaded, and LEFT/RIGHT strafed.
+
+`ds/icw_source/source/cast.c` (the wrestler picker):
+* LEFT and RIGHT now walk the cursor round the page it is on and stop at that page's ends. They used to flip the page at
+  the last tile, which pushed the player onto page 2 (the open slots, still unnamed), so the pick looked impossible.
+* L, R and SELECT are the only page keys. The footer now reads `L/R: PAGE   D-PAD: PICK   A: OK  B: BACK`.
+
+`ds/icw_source/source/house.c` (Jabroni Hawk):
+* **The air spin is on the D-pad.** `sdir` reads KEY_LEFT / KEY_RIGHT and keeps the measured rates: 9 degrees a frame on the
+  flat, 6 in a vert air. L and R no longer spin; they stay the trick modifiers (flip and grab variants), with L the nollie
+  and R the revert, which is the Tony Hawk pad. The HUD line and the move list now read `LEFT/RIGHT SPIN`.
+* **The vert landing comes down the wall it left.** `land()` set `yaw = 180 - yaw + 2 * spin`, which counted the spin twice
+  and could send the board back up the wall after a 180. It now sets the heading from the wall (`yaw = sz > 0 ? 180 : 0`),
+  so a half turn that already faces down the transition is left alone and a full turn is brought round.
+
+Checked in DeSmuME with `ds/tools/dsrun.py`:
+* `-DSKATE_TEST` build, `--keys "30-39:B,40-99:RIGHT"` (crouch, ollie, then hold RIGHT in the air): the HUD shows
+  `OLLIE + 360 SPIN` and the score. Holding RIGHT in the air did nothing before this change. Shots:
+  `shots/icw_air_spin_midair.png`, `shots/icw_air_spin_dpad.png`.
+* `-DWORLD_TEST=0` build, `--keys "880-940:LEFT,960-1010:RIGHT"`: the view swings about 90 degrees left and then back right
+  from the same spot in Lakewood (`shots/icw_world_view_before.png`, `_left.png`, `_right.png`). The bottom line reads
+  `R: RUN`.
+* Shipped build, `--keys "850-853:DOWN,880-883:A,920-923:A"` then 14 separate RIGHT presses: the picker stays on
+  `PAGE 1/2` with the cursor wrapped round page 1, and `A` then opens `CHOOSE YOUR OPPONENT`
+  (`shots/icw_roster_page1.png`). Before this change the 13th RIGHT press showed the unnamed slot page.
+* A vert air still scores (`BIG AIR` on landing) with RIGHT held in the air; the spin at the measured 6 degrees a frame was
+  too short to reach 180 there, so the air paid as a big air, not as a spin.
+
+ROM: `ds/icw_source/icw.nds` and `ds/artifacts/icw_wrestling/icw_wrestling.nds`, 2,011,524 B, md5
+`d5069318a3cb15f5571093157ef3740d`.
+
+Not checked: the RG DS Plus (DraStic) and the feel in the hands; the B-run removal was read in the source, not measured
+against the old speed; the vert landing heading was seen only as a clean landing, not frame by frame.

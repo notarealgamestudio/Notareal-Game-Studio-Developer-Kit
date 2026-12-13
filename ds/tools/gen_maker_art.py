@@ -15,7 +15,7 @@ def logo_font():
     for p in [os.environ.get('NR_ART_FONT', ''), '/usr/share/fonts/truetype/google-fonts/Poppins-Bold.ttf',
               '/tmp/fonts/Poppins-Bold.ttf', os.path.join(ROOT, 'tools', 'fonts', 'Poppins-Bold.ttf')]:
         if p and os.path.exists(p): return p
-    raise SystemExit('gen_maker_art: Poppins-Bold.ttf not found - set NR_ART_FONT to the font path')
+    return None   # no Poppins here: make_logo() then keeps the logo it drew last time
 OUTP = os.path.join(ROOT, 'library', 'somari_maker'); os.makedirs(OUTP, exist_ok=True)
 DATA = os.path.join(ROOT, 'engine', 'maker2d', 'data'); SRC = os.path.join(ROOT, 'engine', 'maker2d', 'source')
 def hx(s): s = s.lstrip('#'); return tuple(int(s[i:i + 2], 16) for i in (0, 2, 4))
@@ -128,15 +128,19 @@ def add(name, cv): SPR.append((name, cv)); return cv
 
 # ------------------------------------------------------------------ tiles
 def tile_ground(mask):     # bit0 N solid, 1 E, 2 S, 3 W
+    # Sonic Green Hill soil: two tones in 8 px checks with hard seams between them, under a Mario grass cap
     c = Cv(16, 16); r = random.Random(mask * 31 + 5)
-    c.rect(0, 0, 15, 15, 6)
-    for _ in range(26): c.px(r.randrange(16), r.randrange(16), r.choice((5, 7, 7, 8, 5)))
-    for _ in range(4): x, y = r.randrange(2, 13), r.randrange(6, 13); c.rect(x, y, x + 1, y, 8); c.px(x, y + 1, 5)
-    if not mask & 1:     # exposed top: grass / frost cap
-        c.rect(0, 0, 15, 4, 3); c.rect(0, 0, 15, 1, 4); c.rect(0, 4, 15, 4, 2)
+    for y in range(16):
+        for x in range(16): c.px(x, y, 7 if ((x >> 3) + (y >> 3)) & 1 else 6)
+    c.rect(0, 0, 15, 0, 5); c.rect(0, 8, 15, 8, 5); c.rect(0, 0, 0, 15, 5); c.rect(8, 0, 8, 15, 5)
+    for _ in range(8): c.px(r.randrange(16), r.randrange(16), r.choice((5, 8)))
+    for _ in range(3):
+        x, y = r.randrange(2, 12), r.randrange(8, 14); c.rect(x, y, x + 1, y, 8); c.px(x, y + 1, 5)
+    if not mask & 1:     # open sky: Mario grass cap with a bright lip and scalloped tufts over the checker soil
+        c.rect(0, 0, 15, 5, 3); c.rect(0, 0, 15, 1, 4); c.rect(0, 4, 15, 5, 2)
         for x in range(16):
-            if (x * 5 + mask) % 4 in (0, 1): c.px(x, 5, 2); c.px(x, 6, 1 if x % 2 else 2)
-            if (x * 7) % 5 == 0: c.px(x, 7, 1)
+            if (x * 5 + mask) % 4 in (0, 1): c.px(x, 6, 2); c.px(x, 7, 1 if x % 2 else 2)
+            if (x * 7) % 5 == 0: c.px(x, 8, 1)
         for x in range(0, 16, 3): c.px(x, 2, 4); c.px(x + 1, 1, 4)
     if not mask & 8: c.rect(0, 0, 0, 15, OUTLINE); c.rect(1, 5 if not mask & 1 else 0, 1, 15, 5)
     if not mask & 2: c.rect(15, 0, 15, 15, OUTLINE); c.rect(14, 5 if not mask & 1 else 0, 14, 15, 5)
@@ -147,34 +151,46 @@ def tile_ground(mask):     # bit0 N solid, 1 E, 2 S, 3 W
     return c
 for m in range(16): add('ground%d' % m, tile_ground(m))
 def tile_brick():
+    # Mario brick bond with Sonic checker shading: neighbouring bricks sit one tone apart, bright top lip on each
     c = Cv(16, 16); c.rect(0, 0, 15, 15, 10)
     for row in range(2):
         y = row * 8; c.rect(0, y + 7, 15, y + 7, 9); c.rect(0, y, 15, y, 12)
-        off = 4 if row else 0
-        for x in range(off, 16, 8): c.rect(x, y, x, y + 7, 9); c.rect(x + 1, y + 1, x + 6, y + 1, 11)
+        off = 4 if row else 0; k = 0
+        for x in range(off, 16, 8):
+            k += 1; body = 11 if (row + k) & 1 else 10
+            c.rect(x + 1, y + 1, min(15, x + 6), y + 6, body); c.rect(x + 1, y + 1, min(15, x + 6), y + 1, 12)
+            c.rect(x, y, x, y + 7, 9); c.px(min(15, x + 5), y + 5, 9); c.px(min(15, x + 2), y + 6, 9)
     c.rect(0, 0, 15, 0, OUTLINE); c.rect(0, 15, 15, 15, OUTLINE); c.rect(0, 0, 0, 15, OUTLINE); c.rect(15, 0, 15, 15, OUTLINE); return c
 add('brick', tile_brick())
 def tile_hard():
+    # Mario bevel block with a Sonic checker stud in the middle
     c = Cv(16, 16); c.rect(0, 0, 15, 15, 15); c.rect(1, 1, 14, 1, 16); c.rect(1, 1, 1, 14, 16); c.rect(2, 14, 14, 14, 13); c.rect(14, 2, 14, 14, 13)
-    for x, y in ((3, 3), (12, 3), (3, 12), (12, 12)): c.rect(x, y, x + 1, y + 1, 16); c.px(x + 1, y + 1, 13)
-    c.rect(5, 5, 10, 10, 14); c.rect(5, 5, 10, 5, 15); c.rect(5, 10, 10, 10, 13)
+    for x, y in ((3, 3), (12, 3), (3, 12), (12, 12)): c.rect(x, y, x, y, 16); c.px(x + 1, y + 1, 13)
+    c.rect(4, 4, 11, 11, 14); c.rect(5, 5, 10, 5, 16); c.rect(5, 5, 5, 10, 16)
+    for y in range(5, 11):
+        for x in range(5, 11): c.px(x, y, 16 if ((x >> 1) + (y >> 1)) & 1 else 14)
     c.rect(0, 0, 15, 0, OUTLINE); c.rect(0, 15, 15, 15, OUTLINE); c.rect(0, 0, 0, 15, OUTLINE); c.rect(15, 0, 15, 15, OUTLINE); return c
 add('hard', tile_hard())
 QGLYPH = ['..###..', '.#...#.', '.....#.', '....#..', '...#...', '.......', '...#...']
 def tile_q(f):
     c = Cv(16, 16); c.rect(0, 0, 15, 15, 23); c.rect(1, 1, 14, 1, 24); c.rect(1, 1, 1, 14, 24); c.rect(2, 14, 14, 14, 22); c.rect(14, 2, 14, 14, 22)
-    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)): c.px(x, y, 22)
+    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)): c.px(x, y, 21); c.px(x + (1 if x < 8 else -1), y + 1, 24)   # rivets
+    for y in range(11, 14):    # Sonic checker band along the bottom edge
+        for x in range(2, 14): c.px(x, y, 22 if ((x >> 1) + (y >> 1)) & 1 else 21)
     for y, row in enumerate(QGLYPH):
         for x, ch in enumerate(row):
             if ch == '#': c.px(4 + x + 1, 3 + y + 1, 21); c.px(4 + x, 3 + y, 30 if f != 3 else 24)
     for k in range(16):    # shimmer
         x = (f * 6 - 4 + k)
-        if 0 <= x < 15 and 1 <= k < 15 and f != 0: c.px(x, k, 24 if c.a[k, x] == 23 else c.a[k, x])
+        if 0 <= x < 15 and 1 <= k < 11 and f != 0: c.px(x, k, 24 if c.a[k, x] == 23 else c.a[k, x])
     c.rect(0, 0, 15, 0, OUTLINE); c.rect(0, 15, 15, 15, OUTLINE); c.rect(0, 0, 0, 15, OUTLINE); c.rect(15, 0, 15, 15, OUTLINE); return c
 for f in range(4): add('q%d' % f, tile_q(f))
 def tile_used():
+    # spent block: Sonic metal plate with a checker face and rivets
     c = Cv(16, 16); c.rect(0, 0, 15, 15, 27); c.rect(1, 1, 14, 1, 28); c.rect(1, 1, 1, 14, 28); c.rect(2, 14, 14, 14, 26); c.rect(14, 2, 14, 14, 26)
-    for x, y in ((3, 3), (11, 3), (3, 11), (11, 11)): c.rect(x, y, x + 1, y + 1, 26)
+    for y in range(3, 13):
+        for x in range(3, 13): c.px(x, y, 27 if ((x >> 1) + (y >> 1)) & 1 else 26)
+    for x, y in ((3, 3), (12, 3), (3, 12), (12, 12)): c.rect(x, y, x, y, 28)
     c.rect(0, 0, 15, 0, OUTLINE); c.rect(0, 15, 15, 15, OUTLINE); c.rect(0, 0, 0, 15, OUTLINE); c.rect(15, 0, 15, 15, OUTLINE); return c
 add('used', tile_used())
 def tile_spikes():
@@ -192,9 +208,18 @@ def tile_spring(sq):
     return c.outline()
 add('spring0', tile_spring(0)); add('spring1', tile_spring(1))
 def tile_coin(f):
-    c = Cv(16, 16); w = (6, 4, 1, 4)[f]; c.ell(7.5, 8, w, 6.5, 23); c.ell(7.5, 8, max(w - 1, 0), 5, 22 if w > 1 else 23)
-    if w > 2: c.rect(7 - w // 3, 5, 7 - w // 3, 11, 24); c.px(5, 4, 30)
-    if w > 3: c.rect(6, 6, 8, 10, 22); c.rect(7, 6, 7, 10, 23)
+    # a Sonic gold RING that turns, with a Mario sparkle on the face-on frame
+    c = Cv(16, 16); w = (7.0, 4.8, 1.3, 4.8)[f]
+    if w < 1.6:
+        c.rect(7, 2, 8, 13, 23); c.rect(7, 2, 7, 13, 24); c.rect(8, 2, 8, 13, 22); c.px(12, 3, 30); c.px(13, 4, 30)
+        return c.outline()
+    for y in range(16):
+        for x in range(16):
+            o = ((x - 7.5) / w) ** 2 + ((y - 7.5) / 6.6) ** 2
+            i = ((x - 7.5) / max(w - 2.6, .4)) ** 2 + ((y - 7.5) / 3.9) ** 2
+            if o <= 1 and i > 1: c.px(x, y, 24 if (x - 7.5) + (y - 7.5) < -6 else 23 if (x > 7.5) == (y < 7.5) else 22)
+    c.px(5, 3, 30); c.px(6, 2, 30)
+    if f == 0: c.px(12, 12, 30); c.px(13, 11, 30)
     return c.outline()
 for f in range(4): add('coin%d' % f, tile_coin(f))
 def tile_goal(top, f):
@@ -292,23 +317,39 @@ def tile_lift(part, fall):
 for p in range(3): add('lift%d' % p, tile_lift(p, 0)); add('fall%d' % p, tile_lift(p, 1))
 def spr_item(kind):
     c = Cv(16, 16)
-    if kind == 0:   # bloom bulb (grow)
-        c.ball(8, 9, 5.5, 5, 92); c.ell(8, 11, 3, 2.5, 95); c.rect(7, 2, 8, 5, 93); c.ell(5, 3, 2.5, 1.6, 94); c.ell(11, 3, 2.5, 1.6, 94); c.px(6, 8, 30); c.px(10, 8, 30); c.px(6, 9, 29); c.px(10, 9, 29)
-    elif kind == 1:   # bolt orb
-        c.ball(8, 8, 6, 6, 88); c.ell(8, 8, 3, 3, 91)
-        for y, x in ((3, 9), (4, 8), (5, 7), (6, 8), (7, 9), (8, 8), (9, 7), (10, 8), (11, 7)): c.px(x, y, 86); c.px(x + 1, y, 87)
+    if kind == 0:   # GROW: a Mario mushroom whose spots are Sonic gold rings
+        c.ball(8, 7, 6.4, 5.4, 84); c.rect(1, 7, 14, 7, 84); c.rect(2, 8, 13, 8, 83)
+        c.ball(8, 5, 4.6, 2.4, 86)
+        for cx, cy in ((4.6, 6.4), (10.8, 6.5)):
+            for y in range(int(cy) - 2, int(cy) + 3):
+                for x in range(int(cx) - 3, int(cx) + 4):
+                    d = ((x - cx) ** 2 + (y - cy) ** 2) ** .5
+                    if 1.1 <= d <= 2.2: c.px(x, y, 30 if d > 1.9 else 24)
+        for y in range(8, 14): c.rect(4, y, 11, y, 28 if y < 12 else 26)
+        c.rect(4, 8, 4, 13, 30); c.rect(11, 8, 11, 13, 26)
+        c.px(6, 10, 31); c.px(9, 10, 31); c.px(6, 11, 29); c.px(9, 11, 29)
+    elif kind == 1:   # BOLT: a Sonic item monitor showing a Mario bolt on a dark screen
+        c.rect(1, 1, 14, 14, 26); c.rect(1, 1, 14, 1, 28); c.rect(1, 1, 1, 14, 28); c.rect(2, 14, 14, 14, 25); c.rect(14, 2, 14, 14, 25)
+        c.rect(3, 3, 12, 12, 31)
+        for y in range(4, 12, 2):
+            for x in range(4, 12): c.px(x, y, 29)
+        for y, x in ((4, 9), (5, 8), (6, 7), (7, 7), (7, 8), (8, 8), (8, 9), (9, 9), (10, 8), (11, 7)): c.px(x, y, 87); c.px(x + 1, y, 86)
+        c.px(4, 4, 30); c.px(13, 3, 30)
     elif kind == 3:   # feather: a gold vane on a white quill, tilted, so it still reads at 16 px
         for i in range(11):
             x = 3 + i; y = 12 - i; w = (1, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1)[i]
             c.rect(x - w, y, x + 1, y, 22 if i % 2 else 23); c.px(x + 1, y, 24)
         for i in range(12): c.px(3 + i, 13 - i, 30)
         c.rect(2, 13, 3, 14, 21); c.px(1, 15, 21)
-    else:   # star
+    else:   # STAR: Mario star with Sonic checker shading and eyes
         pts = []
         for i in range(10):
             r = 7 if i % 2 == 0 else 3; a = -math.pi / 2 + i * math.pi / 5; pts.append((8 + r * math.cos(a), 8.5 + r * math.sin(a)))
         im = Image.new('P', (16, 16), 0); ImageDraw.Draw(im).polygon(pts, fill=23); c.a = np.array(im, dtype=np.uint8)
-        c.rect(7, 6, 8, 9, 24); c.px(6, 8, 21) ; c.px(9, 8, 21)
+        for y in range(16):
+            for x in range(16):
+                if c.a[y, x] and ((x >> 1) + (y >> 1)) & 1: c.px(x, y, 24)
+        c.px(6, 8, 21); c.px(9, 8, 21); c.px(6, 9, 21); c.px(9, 9, 21); c.rect(7, 11, 8, 11, 22)
     return c.outline()
 add('item0', spr_item(0)); add('item1', spr_item(1)); add('item2', spr_item(2)); add('feather', spr_item(3))
 # ---- enemies
@@ -472,9 +513,24 @@ for hh in range(2):
     for p in range(HERO_BPOSES): add('hero%db%d' % (hh, p), hero(hh, 1, p))
 # ---- decor
 def decor_bush(th):
-    c = Cv(32, 16); c.ball(9, 11, 8, 6, 108); c.ball(21, 10, 9, 7, 108); c.ball(15, 8, 8, 7, 109); return c.outline()
+    # Mario bush shape with a Sonic checker weave in the lower half
+    c = Cv(32, 16)
+    for cx, cy, rx, ry in ((8, 10, 8, 5.5), (16, 8, 8.5, 7), (24, 10, 7.5, 5.5)): c.ell(cx, cy, rx, ry, 109)
+    c.rect(0, 11, 31, 15, 109)
+    for y in range(6, 15):
+        for x in range(1, 31): c.px(x, y, 110 if ((x >> 1) + (y >> 1)) & 1 else 109)
+    c.ell(8, 7, 5, 2.4, 111); c.ell(16, 5.5, 5.5, 2.8, 111); c.ell(24, 7, 4.5, 2.2, 111)
+    return c.outline()
 def decor_tree(th):
-    c = Cv(32, 48); c.rect(14, 22, 17, 47, 113); c.rect(14, 22, 14, 47, 114); c.ball(16, 14, 13, 13, 108); c.ball(9, 20, 7, 6, 108); c.ball(23, 19, 7, 6, 108); return c.outline()
+    # Green Hill tree: checker canopy over a striped trunk
+    c = Cv(32, 48)
+    c.rect(13, 26, 18, 46, 113); c.rect(13, 26, 13, 46, 114); c.rect(18, 26, 18, 46, 112); c.rect(11, 45, 20, 46, 113)
+    c.ball(16, 15, 14, 13, 108); c.ball(7, 22, 8, 6, 108); c.ball(25, 21, 8, 6, 108)
+    for y in range(0, 30):
+        for x in range(32):
+            if c.a[y, x] in (108, 109, 110): c.px(x, y, 110 if ((x >> 1) + (y >> 1)) & 1 else 109)
+    c.ell(11, 7, 6, 3.2, 111); c.ell(21, 6, 5, 2.6, 111)
+    return c.outline()
 def decor_crystal(th):
     c = Cv(32, 32)
     for x, h, w, col in ((6, 22, 4, 108), (13, 30, 5, 112), (21, 18, 4, 108), (26, 12, 3, 112)):
@@ -487,9 +543,14 @@ def decor_torch(f):
     c = Cv(16, 32); c.rect(6, 12, 9, 31, 110); c.rect(6, 12, 6, 31, 111); c.rect(4, 8, 11, 12, 109); c.ellipse = None
     c.ell(8, 4 - f, 3, 5, 116 if f else 117); c.ell(8, 5 - f, 1.6, 3, 119); return c.outline()
 def decor_tomb(th):
-    c = Cv(16, 24); c.rect(2, 8, 13, 23, 110); c.ell(7.5, 8, 6, 5, 110); c.rect(2, 8, 4, 23, 111); c.rect(7, 6, 8, 14, 109); c.rect(5, 9, 10, 9, 109); return c.outline()
+    c = Cv(16, 24); c.rect(2, 8, 13, 23, 110); c.ell(7.5, 8, 6, 5, 110); c.rect(2, 8, 4, 23, 111)
+    for y in range(16, 23):
+        for x in range(2, 14): c.px(x, y, 111 if ((x >> 1) + (y >> 1)) & 1 else 110)
+    c.rect(7, 6, 8, 14, 109); c.rect(5, 9, 10, 9, 109); return c.outline()
 def decor_deadtree(th):
-    c = Cv(32, 48); c.rect(14, 18, 17, 47, 110); c.rect(15, 18, 15, 47, 111)
+    c = Cv(32, 48); c.rect(14, 18, 17, 47, 110)
+    for y in range(18, 48):
+        for x in (14, 15, 16, 17): c.px(x, y, 111 if ((x + y) >> 1) & 1 else 110)
     for i in range(10): c.px(14 - i, 22 - i, 110); c.px(13 - i, 22 - i, 110); c.px(18 + i, 14 - i // 2 - 1, 110); c.px(19 + i, 14 - i // 2, 110)
     for i in range(6): c.px(8 - i // 2, 12 - i, 110); c.px(24 + i // 2, 6 - i, 110)
     return c.outline()
@@ -508,17 +569,22 @@ add('d_weed0', decor_weed(0)); add('d_weed1', decor_weed(1)); add('d_coral', dec
 
 # ---- Sonic-style speed pieces: slopes, spin balls, loop ring, boost pads
 def tile_slope(right):
+    # 45 degree slope: the same Mario grass cap and Sonic checker soil as the ground, so a slope reads as ground
     c = Cv(16, 16); r = random.Random(11)
     for x in range(16):
-        xx = x if right else 15 - x; top = 15 - xx
+        top = 15 - (x if right else 15 - x)
         for y in range(top, 16):
-            d = y - top; c.px(x, y, 4 if d == 0 else 3 if d < 2 else 2 if d < 4 else 6 if (x + y) % 5 else 5)
-        if top < 15 and r.random() < .4: c.px(x, min(15, top + 6), 7)
-    for x in range(16):
-        xx = x if right else 15 - x; top = 15 - xx
+            d = y - top
+            if d == 0: col = 4
+            elif d < 2: col = 3
+            elif d < 4: col = 2
+            else: col = (7 if ((x >> 3) + (y >> 3)) & 1 else 6) if (x * y) % 11 else 5
+            c.px(x, y, col)
+        if r.random() < .3: c.px(x, min(15, top + 7), 8)
         if top > 0: c.px(x, top - 1, OUTLINE)
     if right: c.rect(15, 0, 15, 15, OUTLINE)
     else: c.rect(0, 0, 0, 15, OUTLINE)
+    c.rect(0, 15, 15, 15, OUTLINE)
     return c
 add('sloper', tile_slope(1)); add('slopel', tile_slope(0))
 def spr_ball(h, f):
@@ -622,45 +688,97 @@ def i_lock(c):
 for n, f in (('play', i_play), ('erase', i_erase), ('hand', i_hand), ('undo', i_undo), ('redo', i_redo), ('menu', i_menu), ('save', i_save), ('world', i_world), ('zoom', i_zoom), ('bag', i_bag), ('pen', i_pen), ('sub', i_sub), ('main', i_main), ('left', i_left), ('right', i_right), ('up', i_up), ('down', i_down), ('lock', i_lock)): ic(n, f)
 
 # ------------------------------------------------------------------ backgrounds: 256x96 indexed strips (tileable), bg roles 96-119
+# ---- background helpers: Mario round clouds and mounds over Sonic checker bands, in every theme
+def bg_cloud(c, x, y, s):
+    c.ell(x, y, 7 * s, 4.4 * s, 105); c.ell(x - 6 * s, y + 1.4 * s, 4.4 * s, 3 * s, 105); c.ell(x + 6 * s, y + 1.2 * s, 4.2 * s, 3 * s, 105)
+    c.ell(x - 1 * s, y - 2.2 * s, 4.6 * s, 3.2 * s, 106); c.ell(x + 4 * s, y - 1.4 * s, 3.2 * s, 2.6 * s, 106)
+    c.rect(int(x - 10 * s), int(y + 3 * s), int(x + 10 * s), int(y + 4 * s), 104)
+    for k in range(-9, 10, 3): c.px(int(x + k * s), int(y + 4 * s), 105)
+    c.px(int(x - 3 * s), int(y - 4 * s), 107)
+
+def bg_hill(c, base, amp, per, ph, col):
+    for x in range(c.w):
+        y = int(base - amp * (math.sin((x / c.w) * 2 * math.pi * per + ph) * .5 + .5 * math.sin((x / c.w) * 2 * math.pi * per * 2 + ph * 1.7) * .4 + .5))
+        for yy in range(max(y, 0), c.h): c.px(x, yy, col + (3 if yy < y + 2 else 2 if yy < y + 5 else 1 if yy < y + 14 else 0))
+
+def bg_checker(c, y0, t):
+    for y in range(y0, c.h):
+        for x in range(c.w): c.px(x, y, t[1] if ((x >> 2) + (y >> 2)) & 1 else t[0])
+    c.rect(0, y0, c.w - 1, y0, t[2]); c.rect(0, y0 + 1, c.w - 1, y0 + 1, t[1])
+
+def bg_mound(c, x, y, rx, ry, t):
+    c.ell(x, y, rx, ry, t[1]); c.ell(x, y, rx, ry, t[1])
+    for yy in range(max(0, int(y - ry)), min(c.h, int(y + ry) + 1)):
+        for xx in range(max(0, int(x - rx)), min(c.w, int(x + rx) + 1)):
+            if c.a[yy, xx] == t[1] and ((xx >> 2) + (yy >> 2)) & 1: c.px(xx, yy, t[0])
+    for xx in range(max(0, int(x - rx)), min(c.w, int(x + rx) + 1)):   # bright grass lip on the crown
+        for yy in range(max(0, int(y - ry)), min(c.h, int(y + ry * .5))):
+            if c.a[yy, xx] in (t[0], t[1]) and c.a[max(0, yy - 1), xx] == 0: c.px(xx, yy, t[2])
+    c.ell(x - rx * .25, y - ry * .5, rx * .5, ry * .34, t[2])
+
 def strip_bg(th):
     W, H = 256, 96; c = Cv(W, H); r = random.Random(th * 13 + 2); name = THEMES[th]['name']
-    def hill(base, amp, per, ph, col, hl):
-        for x in range(W):
-            y = int(base - amp * (math.sin((x / W) * 2 * math.pi * per + ph) * .5 + .5 * math.sin((x / W) * 2 * math.pi * per * 2 + ph * 1.7) * .4 + .5))
-            for yy in range(max(y, 0), H): c.px(x, yy, col + (hl if yy < y + 2 else 1 if yy < y + 6 else 0))
-    if name == 'MEADOW': hill(52, 24, 1, 0.4, 96, 2); hill(70, 20, 2, 1.7, 100, 2)
+    near = (108, 109, 111)
+    if name == 'MEADOW':
+        bg_hill(c, 46, 22, 1, .4, 96); bg_hill(c, 64, 18, 2, 1.7, 100)
+        for x, y, s in ((28, 20, 1.4), (96, 12, 1.2), (164, 24, 1.4), (230, 14, 1.2)): bg_cloud(c, x, y, s)
+        bg_checker(c, 80, near)
+        for x in (18, 74, 130, 186, 242): bg_mound(c, x, 88, 15, 9, near)
     elif name == 'CAVERN':
-        hill(60, 22, 3, .3, 96, 1)
+        bg_hill(c, 58, 20, 3, .3, 96)
         for x in range(0, W, 16):
-            hh = 16 + r.randrange(24)
-            for y in range(hh): w = max(0, 3 - y // 7); c.rect(x + 8 - w, 95 - y, x + 8 + w, 95 - y, 99 if y > hh * .7 else 98 if y > hh * .3 else 97)
-        for x in (24, 90, 150, 218): hh = 14 + r.randrange(10); c.rect(x, 95 - hh, x + 1, 95, 118); c.rect(x - 1, 95 - hh // 2, x + 2, 95, 117)
+            hh = 12 + r.randrange(20)
+            for y in range(hh):
+                w = max(0, 4 - y // 6); c.rect(x + 8 - w, y, x + 8 + w, y, 99 if y > hh * .7 else 98)
+        for x, y in ((26, 34), (74, 24), (140, 40), (198, 28), (236, 46)):
+            for k in range(12): c.rect(x, y - k, x, y - k, 118 if k > 5 else 117); c.px(x - 1, y - k, 119)
+        bg_checker(c, 82, near)
+        for x in (14, 70, 128, 190, 246): bg_mound(c, x, 86, 16, 10, near)
     elif name == 'SKY':
-        for k in range(18):
-            x, y, rr = r.randrange(W), 62 + r.randrange(30), 10 + r.randrange(14)
-            for dx in (-W, 0, W): c.ball(x + dx, y, rr, rr * .7, 104)
-        c.rect(0, 88, 255, 95, 105)
+        for k in range(20):
+            x, y, rr = r.randrange(W), 50 + r.randrange(30), 9 + r.randrange(11)
+            for dx in (-W, 0, W): c.ball(x + dx, y, rr, rr * .72, 104)
+        for x, y, s in ((36, 16, 1.4), (132, 10, 1.3), (214, 22, 1.4)): bg_cloud(c, x, y, s)
+        bg_checker(c, 76, near)
+        for x in (24, 96, 168, 240): bg_mound(c, x, 84, 14, 9, near)
     elif name == 'FORTRESS':
-        hill(70, 10, 2, .2, 96, 1)
+        bg_hill(c, 68, 12, 2, .2, 96)
         for x in range(0, W, 64):
-            c.rect(x + 8, 38, x + 40, 95, 100 + 1); c.rect(x + 8, 38, x + 40, 39, 103)
-            for k in range(0, 33, 8): c.rect(x + 8 + k, 30, x + 12 + k, 38, 101)
-            c.rect(x + 20, 52, x + 26, 66, 118); c.rect(x + 21, 54, x + 25, 64, 119)
-        c.rect(0, 86, 255, 95, 117); [c.px(x, 86 + (x % 3), 119) for x in range(0, W, 2)]
+            c.rect(x + 8, 34, x + 40, 95, 101); c.rect(x + 8, 34, x + 40, 34, 103); c.rect(x + 8, 34, x + 8, 95, 102)
+            for k in range(0, 33, 8): c.rect(x + 8 + k, 26, x + 12 + k, 34, 101); c.rect(x + 8 + k, 26, x + 8 + k, 34, 102)
+            c.rect(x + 20, 48, x + 26, 64, 118); c.rect(x + 21, 50, x + 25, 62, 119)
+        bg_cloud(c, 40, 14, 1.3); bg_cloud(c, 180, 18, 1.3)
+        for y in range(86, 96): c.rect(0, y, 255, y, 116 if y < 88 else 117 if y < 92 else 118)
+        for x in range(0, W, 2): c.px(x, 86 + (x % 3), 119)
+        for x in range(1, W, 5): c.px(x, 90 + (x % 4), 119)
     elif name == 'HAUNT':
-        hill(64, 20, 2, 1.0, 96, 2); hill(78, 14, 3, .2, 100, 1)
-        for x in (30, 100, 170, 230):
-            c.rect(x, 62, x + 8, 79, 103 - 3 + 2); c.ell(x + 4, 62, 4.5, 4, 101); c.rect(x + 3, 62, x + 5, 70, 100)
+        bg_hill(c, 60, 20, 2, 1.0, 96); bg_hill(c, 76, 14, 3, .2, 100)
+        c.ball(206, 16, 11, 11, 104); c.ell(212, 14, 9, 9, 0)
+        for x in (18, 44, 96, 150, 186, 236):
+            hh = 10 + (x % 7); c.rect(x, 88 - hh, x + 5, 95, 101); c.ell(x + 2.5, 88 - hh, 3, 3, 101); c.rect(x, 95, x + 5, 95, 100)
+        bg_cloud(c, 70, 22, 1.3); bg_cloud(c, 240, 30, 1.2)
+        bg_checker(c, 88, near)
     else:   # UNDERWATER
-        hill(70, 14, 2, .6, 96, 2); hill(84, 10, 3, 2.2, 100, 2)
-        for x in range(0, W, 21): hh = 8 + r.randrange(14); [c.rect(x + int(math.sin(y * .5) * 1.5), 95 - y, x + 1 + int(math.sin(y * .5) * 1.5), 95 - y, 109 + (y % 3 == 0)) for y in range(hh)]
+        bg_hill(c, 66, 16, 2, .6, 96); bg_hill(c, 82, 10, 3, 2.2, 100)
+        for x in range(0, W, 21):
+            hh = 10 + r.randrange(16)
+            for y in range(hh):
+                xx = x + int(math.sin(y * .5) * 1.5); c.px(xx, 95 - y, 109 + (y % 3 == 0)); c.px(xx + 1, 95 - y, 108 + (y % 3 == 0))
+        for x, y in ((40, 30), (120, 22), (200, 36)):
+            c.px(x, y, 107); c.px(x + 1, y, 106); c.px(x, y + 1, 106)
+        bg_checker(c, 86, near)
+    for y in range(H): c.px(W - 1, y, c.a[y, 0])   # keep the 256 px strip seamless when it wraps
     return c
 BG = [strip_bg(t) for t in range(NTH)]
 
 # ------------------------------------------------------------------ logo
 def make_logo():
+    font = logo_font()
+    if not font:
+        p = os.path.join(OUTP, 'logo.png')
+        if os.path.exists(p): return np.array(Image.open(p).convert('RGBA'))
     W, H = 232, 92; big = Image.new('RGBA', (W * 2, H * 2), (0, 0, 0, 0)); d = ImageDraw.Draw(big)
-    fb = ImageFont.truetype(logo_font(), 78)
+    fb = ImageFont.truetype(font, 78)
     def line(txt, y, c1, c2):
         tw = d.textlength(txt, font=fb); x = (W * 2 - tw) / 2
         mask = Image.new('L', big.size, 0); ImageDraw.Draw(mask).text((x, y), txt, font=fb, fill=255)

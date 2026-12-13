@@ -23,7 +23,7 @@ ck('art comes from the generated atlas, not hand-placed rects', /art_bin/.test(m
 ck('four distinct boss AIs', ['case E_BHOP:', 'case E_BTHR:', 'case E_BCHG:', 'case E_BFLM:'].every(t => game.includes(t)));
 ck('? blocks: coin, grow, bolt, star', ['T_QCOIN', 'T_QGROW', 'T_QSHOOT', 'T_QSTAR'].every(t => art.includes(t)));
 ck('goal only opens when the boss is down', /if \(bosses > 0\)[^;]*DEFEAT THE BOSS/.test(game));
-ck('hurt chain bolt -> big -> small -> out', /P\.pw = P\.pw == 2 \? 1 : 0/.test(game));
+ck('hurt chain bolt -> big -> small -> out', /P\.pw = P\.pw >= 2 \? 1 : 0/.test(game));
 ck('hero B has a double jump', /P\.dj = fast/.test(game) && /P\.jbuf > 0 && P\.dj/.test(game));
 ck('SONICHU: one screen-clearing spark a level, fired with R', /static void do_spark/.test(game) && /P\.spark = phero == 1/.test(game) && /P\.spark && \(kd & KEY_R\)/.test(game) && main.includes('SPARK'));
 ck('world gimmicks: ice, low gravity, lava, floaty haunt, swimming', /TH_CAVERN \? 0x03/.test(game) && /TH_SKY \? 0x1a/.test(game) && /TH_FORT/.test(game) && /E_PODO/.test(game) && /ptheme == TH_WATER/.test(game));

@@ -1,3 +1,12 @@
+## 2026-12-13 - Freebuff - The shipped Tony Soprano ROM still had the pad screen
+
+The INPUT TEST screen was taken out of `ui.c` earlier today, but this game's ROM was not built again after that. The
+shipped `glorified_crew.nds` (586,116 B) still held the string `INPUT TEST` twice. Built again with
+`node ds/tools/build_soprano.js`: 585,092 B, md5 `88188327`, 0 hits, sections SKCF/SKPK/SKLV/SKCH/SKLM/ASET/MUSC,
+and the N64 build from the same run also has 0 hits. Seen in DeSmuME: the logo, then the "THE POOL" level card at
+frame 300; the pause menu itself was not opened. The ROM pack `Notareal_ROMs_all_updated_2026-12-13.zip` was made
+again with it (7,394,460 B, 38 files).
+
 ## 2026-12-13 - Freebuff - Art pass on the prerendered graphics, and a ROM pack
 
 Owner: "all prerender graphics should be improved on all the games to the point its possible, then give me the updated rom

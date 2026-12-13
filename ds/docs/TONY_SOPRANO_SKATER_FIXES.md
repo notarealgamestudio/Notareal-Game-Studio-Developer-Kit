@@ -805,3 +805,16 @@ wall), a landed 720/900 by eye, the handheld.
 * `air_last` is 64 bytes now, so a long trick name cannot be cut short on the scoreboard.
 
 Not checked: the coping on a short (low speed) air, the feel in the hands, the handheld.
+
+## The shipped ROM still had the pad screen (2026-12-13, third pass)
+
+The code change that took the INPUT TEST screen out of `ui.c` did not rebuild this game's ROM. The build in
+`ds/artifacts/tony_soprano_pro_skater/glorified_crew.nds` was made before that change and still held the screen: the string
+`INPUT TEST` appeared twice in its bytes, and the file was 586,116 B.
+
+`node ds/tools/build_soprano.js` built it again from the current engine: 585,092 B, md5 `881883279d0f84cd02ccf1bed7a00f9d`,
+0 hits for `INPUT TEST`, and the verify step reads the sections SKCF, SKPK, SKLV, SKCH, SKLM, ASET and MUSC. The N64 build
+(`glorified_crew.z64`, 2,101,248 B) was built in the same run and also has 0 hits. Seen in DeSmuME: the logo, then the
+"THE POOL" level card at frame 300; the pause menu was not opened, so the START/SELECT menu was not looked at.
+
+The pack `downloads/Notareal_ROMs_all_updated_2026-12-13.zip` was made again with this ROM (7,394,460 B).

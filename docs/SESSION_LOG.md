@@ -1,3 +1,46 @@
+## 2026-12-13 - Freebuff - Legend Of Stevie: a second enemy type, the armoured brute that blocks
+
+Owner: "Add a second enemy type to the plateau so the fight has variety: a slower armoured brute with more health that
+can block, sharing the husk's states, with both shown on the bottom screen."
+
+Files inspected: `ds/engine/stevie3d/source/main.c` (the whole fight block, the panel, the collision loop and the
+setup), `docs/LEGEND_OF_STEVIE.md`, `docs/plan/tasks.json` (WP-9.1), `ds/kit/nrknowledge.js`, `ds/tools/dsrun.py`.
+
+Files changed: `ds/engine/stevie3d/source/main.c`, `ds/engine/stevie3d/nr_stevie3d.nds`, `docs/LEGEND_OF_STEVIE.md`,
+`docs/plan/tasks.json`, `docs/TASKBOARD.md`, `docs/SESSION_LOG.md`, `ds/kit/nrknowledge.js`, and three new shots
+(`shots/stevie3d_brute.png`, `shots/stevie3d_brute_open.png`, `shots/stevie3d_brute_down.png`).
+
+Done: a second enemy shares the husk's state machine. One foe array, one `FoeKind` table, one update function.
+
+- Brute numbers: 180 health, 20 damage, sight 13 m, patrol 1.0 m/s, chase 2.0 m/s, 0.62 s wind-up, 3.1 m strike,
+  1.32x body, 0.80 m collision radius, wakes 9 s after death. Its first post is in view of the spawn, and its sight
+  cone is wider than the husk's, so it comes for Ash instead of walking away.
+- Block: inside 3.6 m and in front of Ash it raises an iron shield. The guard meter is 100. A blocked light swing does
+  4 damage and takes 30 guard, a blocked heavy does 9 and takes 56. At 0 guard the guard breaks: 1.3 s stun, the panel
+  says `GUARD BROKEN - STRIKE NOW` and shows `OPEN`, and full damage lands. Guard builds back at 55/s after 1.4 s, and
+  a hit from behind is never blocked, so circling works.
+- Panel: a white `HUSK` row and a gold `BRUTE` row with health and state (`GUARD`, `OPEN`, the usual states). The brute
+  also has a steel bar and a thin teal guard bar over its head; the husk keeps its red bar. The controls hint and the
+  `SELECT` hint were shortened to make the room.
+- Heavy swings now hit both enemies if both are in the arc, and the aim assist picks the nearest live enemy.
+
+Commands and results: `make -j8` in `ds/engine/stevie3d` (the BlocksDS toolchain was still in `/tmp/bd`) →
+`nr_stevie3d.nds`, 107,396 B, md5 `590a4aab799e8e1d7875e784f9624b5d`. `python3 tools/dsrun.py` in `ds/` with scripted
+keys → launched heavy swings and light taps, then read the panel from the frames: `BRUTE 180/180` on the first frame,
+`THE BRUTE SAW YOU`, 180 → 171 on a blocked heavy with `BLOCKED - SWING AGAIN` and state `GUARD`, guard break at
+162/180 with `GUARD BROKEN - STRIKE NOW` and `OPEN`, `THE BRUTE HIT YOU` for 20 (Ash 100 → 80), `BLOCKED` on a light
+tap at the guard, 0/180 `DEAD` with `THE BRUTE FALLS` and `KILLS 2`, and `180/180 PATROL` at its first post 9 s later.
+Frame 120 of a no-key boot is the plateau with both enemies, so there is still no boot film. The message strings were
+checked by matching the panel's pixels against the ROM's font, so the quoted text is exact. `node ds/tests/test_docs.js`
+and `node ds/tests/test_knowledge.js` were re-run after the doc and knowledge edits, and `ds/tools/gen_taskboard.js`
+regenerated the board.
+
+Not finished: no player block or dodge, no weapon durability, no third enemy type, and the chest still gives health
+rather than an inventory item. `test_kit.js` still cannot run here (missing `pngjs`).
+
+Verified on: DeSmuME in this workspace only (headless, scripted keys). Not verified: the stylus, any frame rate or the
+fight on the RG DS Plus, and audio (the ROM has no sound).
+
 ## 2026-12-13 - Freebuff - Legend Of Stevie: one husk, one sword, one chest, so the build has a real fight
 
 Owner: "Add one enemy with patrol, sight and attack, one sword with a light and heavy swing, and one chest, so the

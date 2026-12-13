@@ -9,7 +9,8 @@ sectors with stable performance) before the engine is locked. Those three now ru
 
 The first fight loop runs in the same ROM since 2026-12-13: **one husk** (patrol, sight, chase, attack, hit reaction,
 death, respawn), **one sword** with a light and a heavy swing, and **one chest** that opens when a swing reaches it.
-That is the specification's first playable build, not only movement.
+That is the specification's first playable build, not only movement. **Two enemy types** run since the same day: the
+husk above and a **slow armoured brute** with 180 health that raises a shield guard, so a plain swing bounces off it.
 
 ## 1. Decision: BlocksDS + libnds 3D, with Nitro Engine kept optional
 
@@ -28,7 +29,7 @@ BLOCKSDSEXT=/tmp/bd/thirdparty/blocksds/external \
 PATH=/tmp/bd/toolchain/gcc-arm-none-eabi/bin:$PATH make -j8
 ```
 
-Result: `nr_stevie3d.nds`, **105,348 bytes**, md5 `ec7eb176ca55b58d22b0316cddc5d2d6`. It boots straight into the
+Result: `nr_stevie3d.nds`, **107,396 bytes**, md5 `590a4aab799e8e1d7875e784f9624b5d`. It boots straight into the
 plateau — no logo, no cut-scene — as the repository rule requires.
 
 ## 2. What the prototype proves
@@ -68,6 +69,14 @@ plateau — no logo, no cut-scene — as the repository rule requires.
   `THE HUSK SAW YOU`, chases at 3.6 m/s, winds up for 0.45 s and strikes for 12 damage inside 2.9 m, then recovers.
   A sword hit stuns it, and a heavy one knocks it back 1.8 m. At 0 health it sinks into the ground, the panel counts a
   kill, and a new husk wakes at the first post 6 s later.
+- **One armoured brute.** It runs the same states and the same code as the husk, with different numbers: 180 health,
+  20 damage, sight 13 m, patrol 1.0 m/s, chase 2.0 m/s, a 0.62 s wind-up, a 3.1 m strike and a 1.32× body. Its first
+  post is in view of the spawn, so it arrives while Ash is busy with the husk. It **blocks**: inside 3.6 m and in front
+  of Ash it raises an iron shield, and the guard meter (100 of 100) takes the hit. A blocked light swing does 4 damage
+  and costs 30 guard; a blocked heavy does 9 and costs 56. At 0 guard the guard breaks: the brute is stunned for 1.3 s,
+  the panel says `GUARD BROKEN - STRIKE NOW` and shows `OPEN`, and full damage lands. Guard builds back at 55 a second
+  after 1.4 s without a hit, so a light swing is wasted on a fresh guard. A hit from behind is never blocked. It falls,
+  sinks, and wakes at its first post 9 s later. The frame 120 boot check shows both enemies on the plateau.
 - **One sword.** `A` is the sword. A tap swings light (0.34 s, 16 damage, 2.6 m, 4 stamina); holding `A` for 0.3 s and
   letting go swings heavy (0.62 s, 36 damage, 3.3 m, 20 stamina, a wide 72° arc). The swing turns Ash toward the
   nearest target inside 4 m, so the pad alone can land a hit. The blade is a drawn box with a gold guard, and it sweeps
@@ -102,7 +111,7 @@ sector count and the memory use are exact; the frame rate must be measured on th
 | Pre-built pine meshes (4 sizes) | 0.9 KB |
 | Tree positions (up to 720 trees) | 5.7 KB |
 | Mountain ring (2 × 65 points) | 0.8 KB |
-| ROM | 98,180 bytes |
+| ROM | 107,396 bytes |
 
 ## 3. Controls in this build
 
@@ -119,18 +128,22 @@ sector count and the memory use are exact; the frame rate must be measured on th
 | Steep ground | Climb is automatic now: it is slow and it drains stamina (it was the `A` key) |
 | Stylus drag | Turn the camera (wired, **not verified** — see §7) |
 
-The bottom screen shows Ash's health, the husk's health and state, the kill count, the chest state, the stamina bar,
-the streamed-sector map and the polygon, vertex and sector counts.
+The bottom screen shows Ash's health, the health and state of **both enemies** (a white `HUSK` row and a gold `BRUTE`
+row, which reads `GUARD` while the shield is up and `OPEN` when the guard is down), the kill count, the chest state,
+the stamina bar, the streamed-sector map and the polygon, vertex and sector counts. Both enemies are drawn on the top
+screen with a bar over the head; the brute's bar is steel, the husk's is red, and a second thin teal bar shows how much
+brute guard is left.
 
 ## 4. What is in the ROM, and what is not
 
 Working now: terrain, texture, distance haze, mountain backdrop, sector streaming with a live budget panel, Ash with
 walk/run/jump/climb/glide animation, third-person camera, ground and pillar collision, on-screen map of the streamed
-sectors, timer, and the fight loop: one patrolling husk that sees, chases, attacks, takes hit reactions, dies and
-reseats, one sword with light and heavy swings, one chest with a reward, and Ash's own health, death and respawn.
+sectors, timer, and the fight loop: two enemy types on one state machine (a quick patrolling husk and a slow armoured
+brute that blocks, breaks and wakes again), one sword with light and heavy swings, one chest with a reward, and Ash's
+own health, death and respawn.
 
-Not in the ROM yet, and not claimed: more than one enemy, a second weapon, shields, blocking, combos, dodge, enemy
-variety, item drops and an inventory, cooking, shrines, towers, NPCs, Stevie, horses, quests, dialogue, save files,
+Not in the ROM yet, and not claimed: a third enemy type, a second weapon, a player block or dodge, combos, weapon
+durability, item drops and an inventory, cooking, shrines, towers, NPCs, Stevie, horses, quests, dialogue, save files,
 audio, models loaded from a file, a streaming loader that reads sectors from NitroFS (heights are generated at boot),
 and the bottom-screen menus the specification lists.
 
@@ -156,6 +169,10 @@ These are now project rules for `stevie3d`, because each one cost a broken build
 8. **Hold and release needs a long enough hold on the emulator.** The harness presses a key for N frames, but the ROM
    runs slower than the emulator's frame counter here, so a 27-frame hold was not 0.3 s of game time and the swing
    came out light. Test a held input with 60 frames before believing it, and keep the rule itself in game seconds.
+9. **A second enemy is a table row, not a second state machine.** The husk and the brute share patrol → alert → chase →
+   wind-up → recover → stun → dead. Only the `FoeKind` numbers (health, damage, sight, speeds, strike reach, body scale,
+   radius, wake time) and one `blocks` flag differ. Copy the state machine for a new enemy and the two drift apart;
+   add a row and they stay in step. Anything the panel prints for one must be printed per enemy (both rows, both bars).
 
 ## 6. Next three steps
 
@@ -164,8 +181,9 @@ These are now project rules for `stevie3d`, because each one cost a broken build
    Engine gets benchmarked against plain libnds on the same model.
 2. **Stream sectors from ROM.** Move heights, textures and object lists out of the boot code and into one file per
    sector; load the sectors the player is about to enter, keep a small cache, and prove the seams are invisible.
-3. ~~**One enemy, one sword, one chest.**~~ **Done** (Experiment D). Next in the fight: weapon durability, a block
-   and a dodge, two enemy types, and an item that the chest actually puts in an inventory.
+3. ~~**One enemy, one sword, one chest.**~~ **Done** (Experiment D). ~~**Two enemy types.**~~ **Done** (the armoured
+   brute). Next in the fight: a player block and dodge, weapon durability, a third enemy type, and an item that the
+   chest actually puts in an inventory.
 
 ## 7. Verification, honestly
 
@@ -178,9 +196,17 @@ These are now project rules for `stevie3d`, because each one cost a broken build
   up, and Ash is at 125/125. Left standing, Ash falls to 16/100 and comes back at the spawn point with full health.
   Screenshots: `shots/stevie3d_fight.png` (light swing, 84/100), `shots/stevie3d_heavy.png` (heavy hit, 48/100),
   `shots/stevie3d_chest.png` (chest open, 125/125).
+- Seen in DeSmuME, the armoured brute, on this ROM (`590a4aab…`): the panel shows `BRUTE 180/180` from the first frame
+  and prints `THE BRUTE SAW YOU`; a blocked heavy takes it 180 → 171 with `BLOCKED - SWING AGAIN` and state `GUARD`;
+  the second blocked heavy breaks the guard at 162/180 with `GUARD BROKEN - STRIKE NOW` and state `OPEN`; it hits Ash
+  for 20 (`THE BRUTE HIT YOU`, Ash 100 → 80); a light tap on the guard shows `BLOCKED`; at 0/180 it prints
+  `THE BRUTE FALLS`, the panel counts `KILLS 2`, and the brute is back at `180/180 PATROL` at its first post 9 s later.
+  Screenshots: `shots/stevie3d_brute.png` (guard up, 171/180, `BLOCKED`), `shots/stevie3d_brute_open.png` (guard
+  broken, 162/180 `OPEN`), `shots/stevie3d_brute_down.png` (`THE BRUTE FALLS`, 0/180). Frame 120 of a no-key boot is
+  the plateau with both enemies on it.
 - The emulator runs this ROM at about 30 frames a second, so a scripted hold of 27 frames was not 0.3 s of game time.
   The fight numbers above are from frames where the panel showed them; the frame rate itself is still not a DS measure.
-- Seen in the ROM bytes: 98,180 bytes, md5 above, builds from a clean `make`.
+- Seen in the ROM bytes: 107,396 bytes, md5 above, builds from a clean `make`.
 - **Not verified:** the stylus. In the harness the pen position stayed `0,0` and the touch bit never set for this ROM,
   so the camera-drag path is written but untested; the panel buttons were therefore replaced by `SELECT`.
 - **Not verified:** any frame rate or performance on real hardware; audio (this ROM has no sound); the DSi and 3DS.

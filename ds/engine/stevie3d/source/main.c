@@ -3,8 +3,8 @@
 //   B: Ash as a blocky 3D character with a third-person camera, walk/run, jump, climb, glide and collision.
 //   C: sector streaming - 16 x 16 sectors of 24 m, drawn at a coarser level of detail with distance, with a live
 //      count of sectors, polygons and vertices on the touch screen.
-//   Fight: one husk (patrol, sight, attack, hit reaction, death, respawn), one sword (light and heavy swing) and one
-//      chest that opens when a swing reaches it.
+//   Fight: two enemies on one state machine - a quick husk and a slower armoured brute that blocks with a guard -
+//      one sword (light and heavy swing) and one chest that opens when a swing reaches it.
 // The touch screen is also the benchmark panel: the draw radius and the level of detail change at run time.
 // No boot film: the plateau is on screen in the first frame. Nothing in this file needs a data block.
 #include <nds.h>
@@ -184,21 +184,41 @@ static int onground = 1, gliding, climbing, paused;
 static float stamina = 100.0f, anim;
 static int radius = 2, coarseLod = 1;   // coarse LOD past the first ring keeps the vertex budget
 
-// ------------------------------------------------------------------ combat: sword, husk, chest
-// One enemy and one weapon with fixed numbers, so the fight can be counted and measured like the terrain.
-#define FOE_MAXHP   100
+// ------------------------------------------------------------------ combat: sword, two enemy kinds, chest
+// Two enemies share one state machine. The husk is quick and fragile. The armoured brute is slower, has more health
+// and raises a shield guard, so light swings bounce off it: hit it from behind, or break the guard with heavy swings.
 #define LIGHT_DMG   16
 #define HEAVY_DMG   36
-#define FOE_HIT     12          // damage one husk blow does to Ash
 #define LIGHT_REACH 2.6f
 #define HEAVY_REACH 3.3f
 #define LIGHT_TIME  0.34f
 #define HEAVY_TIME  0.62f
+#define FOE_N       2
+#define FOE_POSTS   3
+enum { FOE_HUSK, FOE_BRUTE };
 enum { FOE_PATROL, FOE_ALERT, FOE_CHASE, FOE_WINDUP, FOE_RECOVER, FOE_STUN, FOE_DEAD };
 
-typedef struct { float x, z, y, yaw, t, anim, hurt, lost; int hp, state, post; } Foe;
-static Foe foe;
-static const float FOE_POST[3][2] = { { -3.5f, 4.0f }, { 5.0f, -3.0f }, { -8.0f, -9.0f } };
+typedef struct
+{
+    const char *name, *sees, *falls, *wakes, *hits;
+    int maxhp, dmg, blocks;
+    float sight, patrol, chase, strike, scale, rad, wait;   // sight m, walk, run, strike m, body, radius, wake s
+} FoeKind;
+static const FoeKind FK[2] =
+{
+    { "HUSK",  "THE HUSK SAW YOU",  "THE HUSK FALLS",  "ANOTHER HUSK WAKES", "THE HUSK HIT YOU",
+      100, 12, 0, 16.0f, 1.5f, 3.6f, 2.9f, 1.00f, 0.55f, 6.0f },
+    { "BRUTE", "THE BRUTE SAW YOU", "THE BRUTE FALLS", "THE BRUTE RISES",    "THE BRUTE HIT YOU",
+      180, 20, 1, 13.0f, 1.0f, 2.0f, 3.1f, 1.32f, 0.80f, 9.0f },
+};
+static const float POST[FOE_N][FOE_POSTS][2] =
+{
+    { { -3.5f, 4.0f }, { 5.0f, -3.0f }, { -8.0f, -9.0f } },     // husk posts
+    { { 7.0f, 9.0f }, { -9.0f, 5.0f }, { -1.0f, -9.0f } },      // brute posts, the first one in view of the spawn
+};
+
+typedef struct { float x, z, y, yaw, t, anim, hurt, lost, guard, gcd; int hp, state, post, kind, guarding, broke; } Foe;
+static Foe foe[FOE_N];
 
 typedef struct { float x, z, t; int open; } Chest;
 static Chest chest = { 3.5f, 10.5f, 0.0f, 0 };
@@ -206,7 +226,8 @@ static Chest chest = { 3.5f, 10.5f, 0.0f, 0 };
 static float hp = 100.0f, maxhp = 100.0f, deadT, msgT;
 static const char *msg;
 static float swT;                       // seconds into the current swing, 0 = no swing
-static int swHeavy, swHitFoe, swHitChest, kills;
+static int swHeavy, swHitChest, kills;
+static int swHit[FOE_N];                 // a swing hits each target once
 
 static float sw_angle(void)
 {
@@ -222,38 +243,59 @@ static void start_swing(int heavy)
     float cost = heavy ? 20.0f : 4.0f;
     if (stamina < cost) return;
     stamina -= cost;
-    // a small aim assist: the swing turns Ash toward the nearest target, so the pad alone can land a hit
-    if (foe.state != FOE_DEAD)
+    // a small aim assist: the swing turns Ash toward the nearest live enemy inside 4 m, so the pad alone can land a hit
+    float best = 16.0f; int bi = -1;
+    for (int i = 0; i < FOE_N; i++)
     {
-        float dx = foe.x - px, dz = foe.z - pz;
-        if (dx * dx + dz * dz < 16.0f) yaw = atan2f(dx, -dz);
+        if (foe[i].state == FOE_DEAD) continue;
+        float dx = foe[i].x - px, dz = foe[i].z - pz, d2 = dx * dx + dz * dz;
+        if (d2 < best) { best = d2; bi = i; }
     }
+    if (bi >= 0) yaw = atan2f(foe[bi].x - px, -(foe[bi].z - pz));
     else if (!chest.open)
     {
         float dx = chest.x - px, dz = chest.z - pz;
         if (dx * dx + dz * dz < 9.0f) yaw = atan2f(dx, -dz);
     }
-    swHeavy = heavy; swT = 0.0001f; swHitFoe = 0; swHitChest = 0;
+    swHeavy = heavy; swT = 0.0001f; swHitChest = 0; swHit[0] = swHit[1] = 0;
 }
-static void hit_foe(int heavy)
+static void hit_foe(int i, int heavy)
 {
-    foe.hp -= heavy ? HEAVY_DMG : LIGHT_DMG;
-    foe.hurt = 0.16f;
-    float dx = foe.x - px, dz = foe.z - pz, d = sqrtf(dx * dx + dz * dz), kb = heavy ? 1.8f : 0.5f;
+    Foe *f = &foe[i]; const FoeKind *k = &FK[f->kind];
+    float dx = f->x - px, dz = f->z - pz, d = sqrtf(dx * dx + dz * dz);
     if (d < 0.01f) { dx = sinf(yaw); dz = -cosf(yaw); d = 1.0f; }
-    foe.x += dx / d * kb; foe.z += dz / d * kb;
-    if (foe.hp <= 0)
-    { foe.hp = 0; foe.state = FOE_DEAD; foe.t = 0.0f; kills++; msg = "THE HUSK FALLS"; msgT = 2.6f; }
-    else { foe.state = FOE_STUN; foe.t = heavy ? 0.65f : 0.40f; msg = heavy ? "HEAVY HIT" : "HIT"; msgT = 0.9f; }
+    int blocked = k->blocks && f->guarding && f->state != FOE_STUN;
+    f->hp -= blocked ? (heavy ? HEAVY_DMG : LIGHT_DMG) * 25 / 100 : (heavy ? HEAVY_DMG : LIGHT_DMG);
+    f->hurt = 0.16f;
+    if (blocked)
+    {
+        f->guard -= heavy ? 56.0f : 30.0f;         // a guard wears down, then it breaks and the brute is open
+        f->gcd = 0.0f;
+        if (f->guard <= 0.0f)
+        {
+            f->guard = 0.0f; f->guarding = 0; f->broke = 1;
+            f->state = FOE_STUN; f->t = 1.3f;
+            msg = "GUARD BROKEN - STRIKE NOW"; msgT = 2.4f;
+        }
+        else { msg = heavy ? "BLOCKED - SWING AGAIN" : "BLOCKED"; msgT = 0.9f; }
+    }
+    else
+    {
+        float kb = (heavy ? 1.8f : 0.5f) / k->scale;    // the brute is heavy: it barely moves
+        f->x += dx / d * kb; f->z += dz / d * kb;
+        if (f->hp > 0) { f->state = FOE_STUN; f->t = heavy ? 0.65f : 0.40f; msg = heavy ? "HEAVY HIT" : "HIT"; msgT = 0.9f; }
+    }
+    if (f->hp <= 0)
+    { f->hp = 0; f->state = FOE_DEAD; f->t = 0.0f; f->guarding = 0; kills++; msg = k->falls; msgT = 2.6f; }
 }
-static void hurt_ash(float dmg, float kx, float kz)
+static void hurt_ash(float dmg, float kx, float kz, const char *who)
 {
     if (hp <= 0.0f) return;
     hp -= dmg; hurtT = 0.40f;
     float d = sqrtf(kx * kx + kz * kz);
     if (d > 0.01f) { px += kx / d * 0.45f; pz += kz / d * 0.45f; }
     if (hp <= 0.0f) { hp = 0.0f; deadT = 2.0f; msg = "ASH IS DOWN"; msgT = 2.5f; }
-    else { msg = "THE HUSK HIT YOU"; msgT = 1.4f; }
+    else { msg = who; msgT = 1.4f; }
 }
 static void open_chest(void)
 {
@@ -262,9 +304,15 @@ static void open_chest(void)
     maxhp += 25.0f; hp = maxhp;
     msg = "CHEST OPEN: MAX HP +25"; msgT = 3.5f;
 }
-static const char *foe_name(void)
+static const char *foe_state(int i)
 {
-    switch (foe.state)
+    const Foe *f = &foe[i];
+    if (FK[f->kind].blocks && f->state != FOE_DEAD)
+    {
+        if (f->broke && f->state == FOE_STUN) return "OPEN";
+        if (f->guarding) return "GUARD";
+    }
+    switch (f->state)
     {
     case FOE_PATROL:  return "PATROL";
     case FOE_ALERT:   return "ALERT";
@@ -275,76 +323,98 @@ static const char *foe_name(void)
     default:          return "DEAD";
     }
 }
-static void foe_update(float dt)
+static void foe_update(int i, float dt)
 {
-    if (foe.hurt > 0.0f) foe.hurt -= dt;
-    if (foe.state == FOE_DEAD)
+    Foe *f = &foe[i]; const FoeKind *k = &FK[f->kind];
+    if (f->hurt > 0.0f) f->hurt -= dt;
+    if (f->state == FOE_DEAD)
     {
-        foe.t += dt;
-        if (foe.t > 1.0f) foe.y -= dt * 1.5f;                       // sinks into the ground, then wakes again
-        if (foe.t > 6.0f)
+        f->t += dt;
+        if (f->t > 1.0f) f->y -= dt * 1.5f;                       // sinks into the ground, then wakes again
+        if (f->t > k->wait)
         {
-            foe.x = FOE_POST[0][0]; foe.z = FOE_POST[0][1]; foe.y = ground(foe.x, foe.z);
-            foe.hp = FOE_MAXHP; foe.state = FOE_PATROL; foe.t = 0.0f; foe.post = 0; foe.lost = 0.0f;
-            msg = "ANOTHER HUSK WAKES"; msgT = 2.0f;
+            f->x = POST[i][0][0]; f->z = POST[i][0][1]; f->y = ground(f->x, f->z);
+            f->hp = k->maxhp; f->state = FOE_PATROL; f->t = 0.0f; f->post = 0; f->lost = 0.0f;
+            f->guard = 100.0f; f->guarding = 0; f->broke = 0; f->gcd = 0.0f;
+            msg = k->wakes; msgT = 2.0f;
         }
         return;
     }
-    foe.y = ground(foe.x, foe.z);
-    float dx = px - foe.x, dz = pz - foe.z, d = sqrtf(dx * dx + dz * dz);
+    f->y = ground(f->x, f->z);
+    float dx = px - f->x, dz = pz - f->z, d = sqrtf(dx * dx + dz * dz);
     if (d < 0.001f) d = 0.001f;
-    int sees = hp > 0.0f && d < 16.0f && (d < 4.0f || (dx * sinf(foe.yaw) - dz * cosf(foe.yaw)) / d > 0.15f);
-    if (sees) foe.lost = 0.0f; else foe.lost += dt;
+    float dot = (dx * sinf(f->yaw) - dz * cosf(f->yaw)) / d;
+    // the brute is slow and hard to look away from: a wider cone than the husk, so it still comes for Ash
+    int sees = hp > 0.0f && d < k->sight && (d < 4.0f || dot > (k->blocks ? -0.35f : 0.15f));
+    if (sees) f->lost = 0.0f; else f->lost += dt;
 
-    switch (foe.state)
+    switch (f->state)
     {
     case FOE_PATROL:
     {
-        float ax = FOE_POST[foe.post][0] - foe.x, az = FOE_POST[foe.post][1] - foe.z;
+        float ax = POST[i][f->post][0] - f->x, az = POST[i][f->post][1] - f->z;
         float ad = sqrtf(ax * ax + az * az);
-        if (ad < 0.7f) foe.post = (foe.post + 1) % 3;
+        if (ad < 0.7f) f->post = (f->post + 1) % FOE_POSTS;
         else
         {
-            foe.yaw = atan2f(ax, -az);
-            float mv = 1.5f * dt;
-            foe.x += ax / ad * mv; foe.z += az / ad * mv;
-            foe.anim += dt * 5.0f;
+            f->yaw = atan2f(ax, -az);
+            float mv = k->patrol * dt;
+            f->x += ax / ad * mv; f->z += az / ad * mv;
+            f->anim += dt * 5.0f;
         }
-        if (sees) { foe.state = FOE_ALERT; foe.t = 0.35f; msg = "THE HUSK SAW YOU"; msgT = 1.8f; }
+        if (sees) { f->state = FOE_ALERT; f->t = 0.35f; msg = k->sees; msgT = 1.8f; }
         break;
     }
     case FOE_ALERT:
-        foe.yaw = atan2f(dx, -dz);
-        foe.t -= dt;
-        if (foe.t <= 0.0f) foe.state = FOE_CHASE;
+        f->yaw = atan2f(dx, -dz);
+        f->t -= dt;
+        if (f->t <= 0.0f) f->state = FOE_CHASE;
         break;
     case FOE_CHASE:
-        foe.yaw = atan2f(dx, -dz);
-        if (d > 2.0f) { float mv = 3.6f * dt; foe.x += dx / d * mv; foe.z += dz / d * mv; foe.anim += dt * 9.0f; }
-        if (d < 2.1f) { foe.state = FOE_WINDUP; foe.t = 0.45f; }
-        else if (foe.lost > 2.0f) foe.state = FOE_PATROL;
+        f->yaw = atan2f(dx, -dz);
+        if (d > 2.0f)
+        {
+            float mv = k->chase * dt;
+            f->x += dx / d * mv; f->z += dz / d * mv;
+            f->anim += dt * (k->chase > 3.0f ? 9.0f : 6.0f);
+        }
+        if (d < 2.1f) { f->state = FOE_WINDUP; f->t = k->blocks ? 0.62f : 0.45f; }
+        else if (f->lost > 2.0f) f->state = FOE_PATROL;
         break;
     case FOE_WINDUP:
-        foe.t -= dt;
-        if (foe.t <= 0.0f)
+        f->t -= dt;
+        if (f->t <= 0.0f)
         {
-            if (d < 2.9f && hp > 0.0f) hurt_ash(FOE_HIT, dx, dz);
-            foe.state = FOE_RECOVER; foe.t = 0.6f;
+            if (d < k->strike && hp > 0.0f) hurt_ash((float)k->dmg, dx, dz, k->hits);
+            f->state = FOE_RECOVER; f->t = 0.6f;
         }
         break;
     case FOE_RECOVER:
-        foe.t -= dt;
-        if (foe.t <= 0.0f) foe.state = sees ? FOE_CHASE : FOE_PATROL;
+        f->t -= dt;
+        if (f->t <= 0.0f) f->state = sees ? FOE_CHASE : FOE_PATROL;
         break;
     case FOE_STUN:
-        foe.t -= dt;
-        if (foe.t <= 0.0f) foe.state = sees ? FOE_CHASE : FOE_PATROL;
+        f->t -= dt;
+        if (f->t <= 0.0f) f->state = sees ? FOE_CHASE : FOE_PATROL;
         break;
     }
-    if (foe.x < -SPAN * 0.5f + 2) foe.x = -SPAN * 0.5f + 2;
-    if (foe.x >  SPAN * 0.5f - 2) foe.x =  SPAN * 0.5f - 2;
-    if (foe.z < -SPAN * 0.5f + 2) foe.z = -SPAN * 0.5f + 2;
-    if (foe.z >  SPAN * 0.5f - 2) foe.z =  SPAN * 0.5f - 2;
+    // guard: only the brute. It raises the shield at close range while it faces Ash, and the guard wears down.
+    if (k->blocks)
+    {
+        f->gcd += dt;
+        if (f->guard < 100.0f && f->gcd > 1.4f)
+        {
+            f->guard += dt * 55.0f;
+            if (f->guard > 100.0f) f->guard = 100.0f;
+        }
+        if (f->guard > 25.0f) f->broke = 0;
+        f->guarding = (f->guard > 0.0f && d < 3.6f && dot > 0.30f &&
+                       (f->state == FOE_CHASE || f->state == FOE_ALERT || f->state == FOE_WINDUP));
+    }
+    if (f->x < -SPAN * 0.5f + 2) f->x = -SPAN * 0.5f + 2;
+    if (f->x >  SPAN * 0.5f - 2) f->x =  SPAN * 0.5f - 2;
+    if (f->z < -SPAN * 0.5f + 2) f->z = -SPAN * 0.5f + 2;
+    if (f->z >  SPAN * 0.5f - 2) f->z =  SPAN * 0.5f - 2;
 }
 static void combat_update(float dt)
 {
@@ -356,14 +426,13 @@ static void combat_update(float dt)
         float a0 = swHeavy ? 0.20f : 0.07f, a1 = swHeavy ? 0.40f : 0.18f;
         if (swT >= a0 && swT <= a1)
         {
-            if (!swHitFoe && foe.state != FOE_DEAD)
+            for (int i = 0; i < FOE_N; i++)
             {
-                float rx = foe.x - px, rz = foe.z - pz, d = sqrtf(rx * rx + rz * rz);
-                if (d < (swHeavy ? HEAVY_REACH : LIGHT_REACH))
-                {
-                    float dot = d > 0.01f ? (rx * sinf(yaw) - rz * cosf(yaw)) / d : 1.0f;
-                    if (dot > (swHeavy ? 0.30f : 0.62f)) { hit_foe(swHeavy); swHitFoe = 1; }
-                }
+                if (swHit[i] || foe[i].state == FOE_DEAD) continue;
+                float rx = foe[i].x - px, rz = foe[i].z - pz, d = sqrtf(rx * rx + rz * rz);
+                if (d >= (swHeavy ? HEAVY_REACH : LIGHT_REACH)) continue;
+                float dot = d > 0.01f ? (rx * sinf(yaw) - rz * cosf(yaw)) / d : 1.0f;
+                if (dot > (swHeavy ? 0.30f : 0.62f)) { hit_foe(i, swHeavy); swHit[i] = 1; }
             }
             if (!swHitChest && !chest.open)
             {
@@ -373,7 +442,7 @@ static void combat_update(float dt)
         }
         if (swT > (swHeavy ? HEAVY_TIME : LIGHT_TIME)) swT = 0.0f;
     }
-    foe_update(dt);
+    for (int i = 0; i < FOE_N; i++) foe_update(i, dt);
     if (chest.open && chest.t < 1.0f) { chest.t += dt * 2.0f; if (chest.t > 1.0f) chest.t = 1.0f; }
 }
 
@@ -542,47 +611,77 @@ static void draw_chest(void)
         qbox_sc(cx, cy + 0.92f, cz, 0.34f, 0.05f, 0.24f, 0.0f, 1.0f, trim);       // light inside
     }
 }
-static void draw_foe(void)
+static void barquad(float x0, float z0, float x1, float z1, float top, float bot, u16 col)
 {
-    if (foe.state == FOE_DEAD && foe.t > 3.2f) return;
-    float fx = foe.x - px, fz = foe.z - pz, fy = foe.y - py, s = sinf(foe.yaw), c = cosf(foe.yaw);
-    float bob = sinf(foe.anim * 2.0f) * 0.05f;
-    u16 hide = RGB15(11, 8, 6) | BIT(15), rag = RGB15(19, 10, 6) | BIT(15);
-    u16 skin = RGB15(13, 19, 9) | BIT(15), eye = RGB15(31, 8, 4) | BIT(15), wood = RGB15(12, 8, 4) | BIT(15);
-    if (foe.hurt > 0.0f) { hide = shade(hide, 27); rag = shade(rag, 27); skin = shade(skin, 27); }
+    glColor(col);
+    glVertex3v16(floattov16(x0 * SC), floattov16(top * SC), floattov16(z0 * SC));
+    glVertex3v16(floattov16(x0 * SC), floattov16(bot * SC), floattov16(z0 * SC));
+    glVertex3v16(floattov16(x1 * SC), floattov16(bot * SC), floattov16(z1 * SC));
+    glVertex3v16(floattov16(x1 * SC), floattov16(top * SC), floattov16(z1 * SC));
+    polyCount++; vertCount += 4;
+}
+static void draw_foe(int i)
+{
+    Foe *f = &foe[i]; const FoeKind *k = &FK[f->kind];
+    if (f->state == FOE_DEAD && f->t > 3.2f) return;
+    float sc = k->scale, fx = f->x - px, fz = f->z - pz, fy = f->y - py;
+    float s = sinf(f->yaw), c = cosf(f->yaw), bob = sinf(f->anim * 2.0f) * 0.05f * sc;
+    int brute = (f->kind == FOE_BRUTE);
+    u16 hide = brute ? RGB15(14, 16, 20) | BIT(15) : RGB15(11, 8, 6) | BIT(15);
+    u16 rag  = brute ? RGB15(19, 8, 8) | BIT(15)   : RGB15(19, 10, 6) | BIT(15);
+    u16 skin = brute ? RGB15(17, 18, 13) | BIT(15) : RGB15(13, 19, 9) | BIT(15);
+    u16 eye  = brute ? RGB15(31, 22, 4) | BIT(15)  : RGB15(31, 8, 4) | BIT(15);
+    u16 iron = RGB15(20, 21, 24) | BIT(15), wood = RGB15(12, 8, 4) | BIT(15);
+    if (f->hurt > 0.0f) { hide = shade(hide, 27); rag = shade(rag, 27); skin = shade(skin, 27); iron = shade(iron, 27); }
     // legs, spaced across the facing direction
-    qbox_sc(fx + c * 0.17f, fy, fz - s * 0.17f, 0.10f, 0.55f, 0.11f, s, c, hide);
-    qbox_sc(fx - c * 0.17f, fy, fz + s * 0.17f, 0.10f, 0.55f, 0.11f, s, c, hide);
-    // ragged body, head, two eyes, two horns
-    qbox_sc(fx, fy + 0.48f + bob, fz, 0.30f, 0.72f, 0.22f, s, c, rag);
-    qbox_sc(fx + s * 0.06f, fy + 1.28f + bob, fz - c * 0.06f, 0.19f, 0.26f, 0.19f, s, c, skin);
-    qbox_sc(fx + c * 0.09f + s * 0.19f, fy + 1.36f + bob, fz - s * 0.09f - c * 0.19f, 0.045f, 0.05f, 0.02f, s, c, eye);
-    qbox_sc(fx - c * 0.09f + s * 0.19f, fy + 1.36f + bob, fz + s * 0.09f - c * 0.19f, 0.045f, 0.05f, 0.02f, s, c, eye);
-    qbox_sc(fx + c * 0.12f, fy + 1.54f + bob, fz - s * 0.12f, 0.04f, 0.14f, 0.04f, s, c, hide);
-    qbox_sc(fx - c * 0.12f, fy + 1.54f + bob, fz + s * 0.12f, 0.04f, 0.14f, 0.04f, s, c, hide);
-    // club: raised in the wind-up, down in the recovery
-    float ca = foe.yaw + (foe.state == FOE_WINDUP ? -1.1f : (foe.state == FOE_RECOVER ? 0.7f : 0.0f));
-    float cs = sinf(ca), cc = cosf(ca);
-    qbox_sc(fx + cs * 0.55f, fy + 0.95f + bob, fz - cc * 0.55f, 0.05f, 0.05f, 0.26f, cs, -cc, wood);
-    qbox_sc(fx + cs * 0.85f, fy + 0.95f + bob, fz - cc * 0.85f, 0.10f, 0.10f, 0.14f, cs, -cc, hide);
-    // health bar over its head, turned to face the camera
-    if (foe.state != FOE_DEAD)
+    qbox_sc(fx + c * 0.17f * sc, fy, fz - s * 0.17f * sc, 0.11f * sc, 0.55f * sc, 0.12f * sc, s, c, hide);
+    qbox_sc(fx - c * 0.17f * sc, fy, fz + s * 0.17f * sc, 0.11f * sc, 0.55f * sc, 0.12f * sc, s, c, hide);
+    // body, head, two eyes, two horns
+    qbox_sc(fx, fy + 0.48f * sc + bob, fz, 0.30f * sc, 0.72f * sc, 0.24f * sc, s, c, rag);
+    qbox_sc(fx + s * 0.06f * sc, fy + 1.28f * sc + bob, fz - c * 0.06f * sc, 0.19f * sc, 0.26f * sc, 0.19f * sc, s, c, skin);
+    qbox_sc(fx + c * 0.09f * sc + s * 0.19f * sc, fy + 1.36f * sc + bob, fz - s * 0.09f * sc - c * 0.19f * sc, 0.045f * sc, 0.05f * sc, 0.03f * sc, s, c, eye);
+    qbox_sc(fx - c * 0.09f * sc + s * 0.19f * sc, fy + 1.36f * sc + bob, fz + s * 0.09f * sc - c * 0.19f * sc, 0.045f * sc, 0.05f * sc, 0.03f * sc, s, c, eye);
+    qbox_sc(fx + c * 0.12f * sc, fy + 1.54f * sc + bob, fz - s * 0.12f * sc, 0.04f * sc, 0.14f * sc, 0.04f * sc, s, c, hide);
+    qbox_sc(fx - c * 0.12f * sc, fy + 1.54f * sc + bob, fz + s * 0.12f * sc, 0.04f * sc, 0.14f * sc, 0.04f * sc, s, c, hide);
+    if (brute)
     {
-        float barx = cosf(camyaw) * 0.62f, barz = sinf(camyaw) * 0.62f;
-        float top = fy + 1.85f, bot = top - 0.11f;
-        glColor(RGB15(3, 3, 4) | BIT(15));
-        glVertex3v16(floattov16((fx - barx) * SC), floattov16(top * SC), floattov16((fz - barz) * SC));
-        glVertex3v16(floattov16((fx - barx) * SC), floattov16(bot * SC), floattov16((fz - barz) * SC));
-        glVertex3v16(floattov16((fx + barx) * SC), floattov16(bot * SC), floattov16((fz + barz) * SC));
-        glVertex3v16(floattov16((fx + barx) * SC), floattov16(top * SC), floattov16((fz + barz) * SC));
-        polyCount++; vertCount += 4;
-        float half = 1.24f * (float)foe.hp / (float)FOE_MAXHP;
-        glColor(RGB15(29, 7, 5) | BIT(15));
-        glVertex3v16(floattov16((fx - 0.62f) * SC), floattov16((top - 0.02f) * SC), floattov16((fz - 0.02f) * SC));
-        glVertex3v16(floattov16((fx - 0.62f) * SC), floattov16((bot + 0.02f) * SC), floattov16((fz - 0.02f) * SC));
-        glVertex3v16(floattov16((fx - 0.62f + half) * SC), floattov16((bot + 0.02f) * SC), floattov16((fz + 0.02f) * SC));
-        glVertex3v16(floattov16((fx - 0.62f + half) * SC), floattov16((top - 0.02f) * SC), floattov16((fz + 0.02f) * SC));
-        polyCount++; vertCount += 4;
+        // iron plate on the chest, a plate on each shoulder, and a hammer
+        qbox_sc(fx + s * 0.24f * sc, fy + 0.50f * sc + bob, fz - c * 0.24f * sc, 0.30f * sc, 0.60f * sc, 0.04f * sc, s, c, iron);
+        qbox_sc(fx + c * 0.30f * sc, fy + 1.10f * sc + bob, fz - s * 0.30f * sc, 0.10f * sc, 0.16f * sc, 0.14f * sc, s, c, iron);
+        qbox_sc(fx - c * 0.30f * sc, fy + 1.10f * sc + bob, fz + s * 0.30f * sc, 0.10f * sc, 0.16f * sc, 0.14f * sc, s, c, iron);
+        float ha = f->yaw + (f->state == FOE_WINDUP ? -1.2f : (f->state == FOE_RECOVER ? 0.8f : 0.0f));
+        float hs = sinf(ha), hc = cosf(ha);
+        qbox_sc(fx + hs * 0.68f, fy + 1.0f + bob, fz - hc * 0.68f, 0.06f, 0.06f, 0.28f, hs, -hc, wood);
+        qbox_sc(fx + hs * 1.00f, fy + 1.0f + bob, fz - hc * 1.00f, 0.17f, 0.17f, 0.17f, hs, -hc, iron);
+        // shield guard: a plate held in front while it blocks
+        if (f->guarding)
+            qbox_sc(fx + s * 0.56f * sc, fy + 0.30f * sc + bob, fz - c * 0.56f * sc, 0.36f * sc, 0.78f * sc, 0.05f * sc, s, c, iron);
+    }
+    else
+    {
+        // club: raised in the wind-up, down in the recovery
+        float ca = f->yaw + (f->state == FOE_WINDUP ? -1.1f : (f->state == FOE_RECOVER ? 0.7f : 0.0f));
+        float cs = sinf(ca), cc = cosf(ca);
+        qbox_sc(fx + cs * 0.55f, fy + 0.95f + bob, fz - cc * 0.55f, 0.05f, 0.05f, 0.26f, cs, -cc, wood);
+        qbox_sc(fx + cs * 0.85f, fy + 0.95f + bob, fz - cc * 0.85f, 0.10f, 0.10f, 0.14f, cs, -cc, hide);
+    }
+    // health bar over its head, turned to face the camera; the brute also shows how much guard is left
+    if (f->state != FOE_DEAD)
+    {
+        float bw = 0.62f * sc, ux = cosf(camyaw), uz = sinf(camyaw);
+        float top = fy + 1.88f * sc, bot = top - 0.11f;
+        float x0 = fx - ux * bw, z0 = fz - uz * bw, x1 = fx + ux * bw, z1 = fz + uz * bw;
+        barquad(x0, z0, x1, z1, top, bot, RGB15(3, 3, 4) | BIT(15));
+        float kk = (float)f->hp / (float)k->maxhp;
+        float ex = x0 + (x1 - x0) * 0.96f * kk, ez = z0 + (z1 - z0) * 0.96f * kk;
+        barquad(x0, z0, ex, ez, top - 0.02f, bot + 0.02f, brute ? RGB15(22, 27, 31) | BIT(15) : RGB15(29, 7, 5) | BIT(15));
+        if (k->blocks && f->guard < 99.5f)
+        {
+            float gt = bot - 0.03f, gb = gt - 0.06f, g = f->guard / 100.0f;
+            barquad(x0, z0, x1, z1, gt, gb, RGB15(3, 3, 4) | BIT(15));
+            float gx = x0 + (x1 - x0) * 0.96f * g, gz = z0 + (z1 - z0) * 0.96f * g;
+            barquad(x0, z0, gx, gz, gt - 0.01f, gb + 0.01f, RGB15(12, 26, 28) | BIT(15));
+        }
     }
 }
 static void draw_sword(void)
@@ -624,7 +723,7 @@ static void draw_ruins_and_player(void)
     for (int i = 0; i < 4; i++)
         qbox_sc(PILL[i].x - px, ground(PILL[i].x, PILL[i].z) + 6.9f - py, PILL[i].z - pz, PILL[i].r * 1.2f, 0.35f, PILL[i].r * 1.2f, 0.2955f, 0.9553f, RGB15(14, 15, 16) | BIT(15));
     draw_chest();
-    draw_foe();
+    for (int i = 0; i < FOE_N; i++) draw_foe(i);
     draw_sword();
     person(0.0f, 0.0f, 0.0f, yaw, 1.0f, anim, gliding);
     glEnd();
@@ -652,7 +751,7 @@ static void hud(void)
     const u16 grn = RGB15(10, 26, 10) | BIT(15), red = RGB15(28, 8, 8) | BIT(15);
     fbp = botb; rect(0, 0, 256, 192, bg);
     text(6, 4, "LEGEND OF STEVIE", gold);
-    text(6, 14, "PROTOTYPE A+B+C + FIGHT LOOP", gr);
+    text(6, 14, "PROTOTYPE A+B+C  FIGHT: HUSK + BRUTE", gr);
     sprintf(b, "FPS %d.%d   EMU FRAME %d.%d MS (NOT DS)", fps10 / 10, fps10 % 10, msEmu / 10, msEmu % 10); text(6, 28, b, wh);
     sprintf(b, "POLYS %d  VERTS %d  SECTORS %d", polyCount, vertCount, secCount); text(6, 40, b, wh);
     sprintf(b, "GEOM LOAD %d%% OF DS LIMIT AT 60 FPS", vertCount * 60 / (VERTS_PER_SEC / 100)); text(6, 50, b, vertCount * 60 / (VERTS_PER_SEC / 100) > 100 ? red : gr);
@@ -669,18 +768,18 @@ static void hud(void)
     }
     rect(mx + (int)((px + SPAN * 0.5f) / 24.0f) * ms, my + (int)((pz + SPAN * 0.5f) / 24.0f) * ms, 3, 3, RGB15(31, 31, 31) | BIT(15));
     text(78, 86, "GREEN = STREAMED SECTORS", gr);
-    sprintf(b, "RADIUS %d  %s", radius, coarseLod ? "LOD COARSE" : "LOD FINE"); text(78, 94, b, wh);
+    sprintf(b, "RADIUS %d %s  SELECT NEXT", radius, coarseLod ? "COARSE" : "FINE"); text(78, 94, b, wh);
     text(78, 102, texFail ? "TEXTURE FAILED" : "GRASS TEXTURE OK", texFail ? red : gr);
     text(78, 110, paused ? "PAUSED" : "RUNNING", paused ? gold : grn);
     sprintf(b, "ASH HP %d/%d", (int)(hp + 0.5f), (int)(maxhp + 0.5f)); text(78, 120, b, wh);
     rect(78, 129, 172, 6, RGB15(4, 4, 6) | BIT(15));
     rect(78, 129, (int)(172 * hp / maxhp), 6, hp > maxhp * 0.3f ? grn : red);
-    sprintf(b, "HUSK %d/%d  %s", foe.hp, FOE_MAXHP, foe_name()); text(78, 138, b, wh);
-    sprintf(b, "KILLS %d   CHEST %s", kills, chest.open ? "OPEN" : "SHUT"); text(78, 147, b, chest.open ? gold : gr);
-    text(78, 156, msg && msgT > 0.0f ? msg : "HIT THE CHEST TO OPEN IT", gold);
-    text(6, 164, "PAD MOVE  B JUMP  X RUN  Y GLIDE", gr);
-    text(6, 174, "A: TAP LIGHT, HOLD+RELEASE HEAVY", gr);
-    text(6, 184, "L/R CAM  START PAUSE  SELECT RADIUS", gr);
+    sprintf(b, "HUSK  %d/%d  %s", foe[0].hp, FK[0].maxhp, foe_state(0)); text(78, 138, b, wh);
+    sprintf(b, "BRUTE %d/%d  %s", foe[1].hp, FK[1].maxhp, foe_state(1)); text(78, 147, b, RGB15(30, 24, 10) | BIT(15));
+    sprintf(b, "KILLS %d   CHEST %s", kills, chest.open ? "OPEN" : "SHUT"); text(78, 156, b, chest.open ? gold : gr);
+    text(78, 165, msg && msgT > 0.0f ? msg : "HIT THE CHEST TO OPEN IT", gold);
+    text(6, 174, "PAD MOVE  B JUMP  X RUN  Y GLIDE", gr);
+    text(6, 184, "A SWORD TAP/HOLD  L/R CAM  START PAUSE", gr);
 }
 
 // ------------------------------------------------------------------ game step
@@ -749,13 +848,14 @@ static void step(float dt)
         if (d < rr && d > 0.001f) { px = PILL[i].x + ddx / d * rr; pz = PILL[i].z + ddz / d * rr; }
     }
     {
-        float bx[2] = { chest.x, foe.x }, bz[2] = { chest.z, foe.z }, br[2] = { 0.62f, 0.55f };
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < FOE_N; i++)
         {
-            if (i == 1 && foe.state == FOE_DEAD) continue;
-            float ddx = px - bx[i], ddz = pz - bz[i], d = sqrtf(ddx * ddx + ddz * ddz), rr = br[i] + 0.35f;
-            if (d < rr && d > 0.001f) { px = bx[i] + ddx / d * rr; pz = bz[i] + ddz / d * rr; }
+            if (foe[i].state == FOE_DEAD) continue;
+            float ddx = px - foe[i].x, ddz = pz - foe[i].z, d = sqrtf(ddx * ddx + ddz * ddz), rr = FK[foe[i].kind].rad + 0.35f;
+            if (d < rr && d > 0.001f) { px = foe[i].x + ddx / d * rr; pz = foe[i].z + ddz / d * rr; }
         }
+        float ddx = px - chest.x, ddz = pz - chest.z, d = sqrtf(ddx * ddx + ddz * ddz), rr = 0.62f + 0.35f;
+        if (d < rr && d > 0.001f) { px = chest.x + ddx / d * rr; pz = chest.z + ddz / d * rr; }
     }
     if (onground) py = ground(px, pz);
     if (moving) { anim += dt * (speed > 6.0f ? 13.0f : 8.0f); if (swT <= 0.0f) yaw = atan2f(dx, -dz); }
@@ -832,8 +932,12 @@ int main(void)
     setup_world();
     grassTex = mk_grass();
     px = 0; pz = 18; py = ground(px, pz);
-    foe.x = FOE_POST[0][0]; foe.z = FOE_POST[0][1]; foe.y = ground(foe.x, foe.z);
-    foe.yaw = 3.0f; foe.hp = FOE_MAXHP; foe.state = FOE_PATROL;
+    for (int i = 0; i < FOE_N; i++)
+    {
+        foe[i].kind = i;
+        foe[i].x = POST[i][0][0]; foe[i].z = POST[i][0][1]; foe[i].y = ground(foe[i].x, foe[i].z);
+        foe[i].yaw = 3.0f; foe[i].hp = FK[i].maxhp; foe[i].state = FOE_PATROL; foe[i].guard = 100.0f;
+    }
     timerStart(2, ClockDivider_1024, 0, NULL);
     u16 lastT = TIMER2_DATA; u32 ticks = 0;
 

@@ -7,6 +7,10 @@ The first thing the specification asks for is proof, not menus: **three small ex
 terrain with distant mountains, B: an animated character with a camera and collision, C: several loaded terrain
 sectors with stable performance) before the engine is locked. Those three now run in one ROM and are measured below.
 
+The first fight loop runs in the same ROM since 2026-12-13: **one husk** (patrol, sight, chase, attack, hit reaction,
+death, respawn), **one sword** with a light and a heavy swing, and **one chest** that opens when a swing reaches it.
+That is the specification's first playable build, not only movement.
+
 ## 1. Decision: BlocksDS + libnds 3D, with Nitro Engine kept optional
 
 | Option | Verdict | Why |
@@ -24,7 +28,7 @@ BLOCKSDSEXT=/tmp/bd/thirdparty/blocksds/external \
 PATH=/tmp/bd/toolchain/gcc-arm-none-eabi/bin:$PATH make -j8
 ```
 
-Result: `nr_stevie3d.nds`, **98,180 bytes**, md5 `5f36df0cfcd640ff24889732ca2e2d80`. It boots straight into the
+Result: `nr_stevie3d.nds`, **105,348 bytes**, md5 `ec7eb176ca55b58d22b0316cddc5d2d6`. It boots straight into the
 plateau — no logo, no cut-scene — as the repository rule requires.
 
 ## 2. What the prototype proves
@@ -58,6 +62,23 @@ plateau — no logo, no cut-scene — as the repository rule requires.
 - `SELECT` cycles the draw radius 1 → 4, which also flips the near-ring detail between fine and coarse. The touch
   screen shows the count of drawn sectors, polygons and vertices, and the geometry load against the DS limit.
 
+### Experiment D — the first fight loop
+
+- **One husk.** It walks a three-post patrol at 1.5 m/s, sees Ash inside 16 m (or 4 m in any direction), says
+  `THE HUSK SAW YOU`, chases at 3.6 m/s, winds up for 0.45 s and strikes for 12 damage inside 2.9 m, then recovers.
+  A sword hit stuns it, and a heavy one knocks it back 1.8 m. At 0 health it sinks into the ground, the panel counts a
+  kill, and a new husk wakes at the first post 6 s later.
+- **One sword.** `A` is the sword. A tap swings light (0.34 s, 16 damage, 2.6 m, 4 stamina); holding `A` for 0.3 s and
+  letting go swings heavy (0.62 s, 36 damage, 3.3 m, 20 stamina, a wide 72° arc). The swing turns Ash toward the
+  nearest target inside 4 m, so the pad alone can land a hit. The blade is a drawn box with a gold guard, and it sweeps
+  through 3.2 radians.
+- **One chest.** It sits between the spawn point and the patrol. Any swing inside 2.6 m opens it: the lid stands up and
+  the light inside shows. It gives **+25 maximum health** and heals Ash fully, once.
+- **Ash can lose.** At 100 health the husk needs nine blows. At 0 Ash is down for 2 s, then he is back at the spawn
+  point with full health, so the loop always continues.
+- Everything above is drawn relative to Ash (see rule 7), including the husk's health bar, which turns to face the
+  camera.
+
 Measured in DeSmuME on this machine with the panel on screen:
 
 | Draw radius | Sectors | Polygons | Vertices | Vertex load at 60 fps | Vertex load at 30 fps |
@@ -88,24 +109,30 @@ sector count and the memory use are exact; the frame rate must be measured on th
 | Control | Action |
 | --- | --- |
 | D-pad | Move Ash, camera-relative |
+| A | Sword: tap = light swing, hold 0.3 s and release = heavy swing |
 | B | Jump |
-| A | Climb (drains stamina) |
 | Y | Glide in the air (drains stamina) |
 | X | Run |
 | L / R | Turn the camera |
 | SELECT | Next draw radius (1–4), then coarser near detail |
 | START | Pause |
+| Steep ground | Climb is automatic now: it is slow and it drains stamina (it was the `A` key) |
 | Stylus drag | Turn the camera (wired, **not verified** — see §7) |
+
+The bottom screen shows Ash's health, the husk's health and state, the kill count, the chest state, the stamina bar,
+the streamed-sector map and the polygon, vertex and sector counts.
 
 ## 4. What is in the ROM, and what is not
 
 Working now: terrain, texture, distance haze, mountain backdrop, sector streaming with a live budget panel, Ash with
 walk/run/jump/climb/glide animation, third-person camera, ground and pillar collision, on-screen map of the streamed
-sectors, timer.
+sectors, timer, and the fight loop: one patrolling husk that sees, chases, attacks, takes hit reactions, dies and
+reseats, one sword with light and heavy swings, one chest with a reward, and Ash's own health, death and respawn.
 
-Not in the ROM yet, and not claimed: enemies, combat, weapons, items, cooking, shrines, towers, NPCs, horses, quests,
-dialogue, save files, audio, models loaded from a file, a streaming loader that reads sectors from NitroFS (heights are
-generated at boot), and the bottom-screen menus the specification lists.
+Not in the ROM yet, and not claimed: more than one enemy, a second weapon, shields, blocking, combos, dodge, enemy
+variety, item drops and an inventory, cooking, shrines, towers, NPCs, Stevie, horses, quests, dialogue, save files,
+audio, models loaded from a file, a streaming loader that reads sectors from NitroFS (heights are generated at boot),
+and the bottom-screen menus the specification lists.
 
 ## 5. Rules that came out of this prototype
 
@@ -121,6 +148,14 @@ These are now project rules for `stevie3d`, because each one cost a broken build
 5. **Cull the back faces of terrain** (`POLY_CULL_BACK`) and leave props `POLY_CULL_NONE`.
 6. **Count and show the budget.** Every scene prints polygons, vertices, sectors and the load against
    614,400 vertices/s. A scene that cannot show its budget is not finished.
+7. **One coordinate convention, and the camera follows it.** All world geometry is drawn relative to Ash (x and z
+   minus his position, y minus his height) and the camera sits at its offset from him, looking at the origin. The
+   first version drew terrain, trees and pillars relative to Ash but placed the camera at his absolute position, so
+   the whole world slid past at twice the walking speed. Any new object — the husk, the chest, its health bar — uses
+   the same subtraction; a prop drawn in coordinates of its own would drift away.
+8. **Hold and release needs a long enough hold on the emulator.** The harness presses a key for N frames, but the ROM
+   runs slower than the emulator's frame counter here, so a 27-frame hold was not 0.3 s of game time and the swing
+   came out light. Test a held input with 60 frames before believing it, and keep the rule itself in game seconds.
 
 ## 6. Next three steps
 
@@ -129,13 +164,22 @@ These are now project rules for `stevie3d`, because each one cost a broken build
    Engine gets benchmarked against plain libnds on the same model.
 2. **Stream sectors from ROM.** Move heights, textures and object lists out of the boot code and into one file per
    sector; load the sectors the player is about to enter, keep a small cache, and prove the seams are invisible.
-3. **One enemy, one sword, one chest.** The specification's first playable build needs a real fight before the world
-   grows: patrol, sight, attack, hit reaction, weapon durability, chest open.
+3. ~~**One enemy, one sword, one chest.**~~ **Done** (Experiment D). Next in the fight: weapon durability, a block
+   and a dodge, two enemy types, and an item that the chest actually puts in an inventory.
 
 ## 7. Verification, honestly
 
 - Seen in DeSmuME: the plateau, grass texture, mountain band, trees, Ash, walking, running, jump, climb, glide,
   `SELECT` changing the radius (25 → 49 sectors) with the polygon count rising from 2,154 to 3,540, and the pause.
+- Seen in DeSmuME, fight loop, with the scripted pad in `ds/tools/dsrun.py`: the husk patrols, prints `THE HUSK SAW YOU`,
+  chases and strikes (Ash 100 → 88); a light tap takes the husk 100 → 84 (`HIT`); a held swing takes it 84 → 48
+  (`HEAVY HIT`); repeated hits reach 0/100 `DEAD`, the panel counts `KILLS 1` and prints `THE HUSK FALLS`; 6 s later a
+  new husk is back at 100/100 and chasing. A swing next to the chest opens it: `CHEST OPEN: MAX HP +25`, the lid stands
+  up, and Ash is at 125/125. Left standing, Ash falls to 16/100 and comes back at the spawn point with full health.
+  Screenshots: `shots/stevie3d_fight.png` (light swing, 84/100), `shots/stevie3d_heavy.png` (heavy hit, 48/100),
+  `shots/stevie3d_chest.png` (chest open, 125/125).
+- The emulator runs this ROM at about 30 frames a second, so a scripted hold of 27 frames was not 0.3 s of game time.
+  The fight numbers above are from frames where the panel showed them; the frame rate itself is still not a DS measure.
 - Seen in the ROM bytes: 98,180 bytes, md5 above, builds from a clean `make`.
 - **Not verified:** the stylus. In the harness the pen position stayed `0,0` and the touch bit never set for this ROM,
   so the camera-drag path is written but untested; the panel buttons were therefore replaced by `SELECT`.

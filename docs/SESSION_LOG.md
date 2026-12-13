@@ -1,3 +1,52 @@
+## 2026-12-13 - Freebuff - Legend Of Stevie: one husk, one sword, one chest, so the build has a real fight
+
+Owner: "Add one enemy with patrol, sight and attack, one sword with a light and heavy swing, and one chest, so the
+first playable build has a real fight loop instead of only movement."
+
+Files inspected: `ds/engine/stevie3d/source/main.c`, `ds/engine/stevie3d/Makefile`, `docs/LEGEND_OF_STEVIE.md`,
+`docs/STEVIE_ASSET_SPEC.md`, `docs/COORDINATION.md`, `docs/plan/tasks.json`, `ds/tools/dsrun.py`,
+`docs/EMULATORS.md` (toolchain steps; `/tmp` was reset, so BlocksDS was reinstalled through the Wonderful Toolchain
+bootstrap and the `blocksds` pacman repo).
+
+Files changed: `ds/engine/stevie3d/source/main.c`, `ds/engine/stevie3d/nr_stevie3d.nds`, `docs/LEGEND_OF_STEVIE.md`,
+`docs/plan/tasks.json`, `docs/TASKBOARD.md`, `docs/SESSION_LOG.md`, `ds/kit/nrknowledge.js`, and three new shots
+(`shots/stevie3d_fight.png`, `shots/stevie3d_heavy.png`, `shots/stevie3d_chest.png`).
+
+Done: the fight loop in the same ROM.
+
+- Husk: 3-post patrol at 1.5 m/s, sight 16 m (or 4 m all round), `THE HUSK SAW YOU`, chase 3.6 m/s, 0.45 s wind-up,
+  12 damage inside 2.9 m, recover 0.6 s. Sword hits stun it; death sinks it, counts a kill, and a new husk wakes at the
+  first post 6 s later. Health bar over its head, turned to the camera.
+- Sword: `A` tap = light (0.34 s, 16, 2.6 m, 4 stamina); `A` held 0.3 s and released = heavy (0.62 s, 36, 3.3 m,
+  20 stamina, 72 degree arc). The swing turns Ash toward the nearest target inside 4 m. Climb became automatic
+  (steep ground, slow, drains stamina) so `A` could be the sword.
+- Chest: any swing inside 2.6 m opens the lid and gives +25 maximum health plus a full heal, once.
+- Ash: 100 health (125 after the chest), knocked back 0.45 m per husk blow, down for 2 s at 0 and back at the spawn
+  with full health. The panel now shows his health bar, the husk's health and state, kills and the chest state.
+- Fixed a real bug the new objects exposed: terrain, trees and pillars were drawn relative to Ash while the camera was
+  at his absolute position, so the world slid past at twice the walking speed. Everything is relative to Ash now,
+  camera included.
+
+Commands and results: `make -j8` in `ds/engine/stevie3d` with the reinstalled BlocksDS → `nr_stevie3d.nds`, 105,348 B,
+md5 `ec7eb176ca55b58d22b0316cddc5d2d6`. `python3 tools/dsrun.py engine/stevie3d/nr_stevie3d.nds ...` in `ds/` with the
+scripted pad → the panel showed husk 100 → 84 (`HIT`), 84 → 48 (`HEAVY HIT`), 0/100 `DEAD` with `KILLS 1` and `THE HUSK
+FALLS`, a husk back at 100/100 about six seconds later, `CHEST OPEN: MAX HP +25` with 125/125 and the lid open, and Ash
+at 16/100 then back at the spawn with full health. Frame 120 is the game, no boot film. `node ds/tests/test_docs.js` and
+`node ds/tests/test_knowledge.js` re-run after the doc and knowledge edits.
+
+Not finished: the fight has one enemy type, no durability, block, dodge or inventory item. `test_kit.js` still cannot
+run here (missing `pngjs`).
+
+Verified on: DeSmuME in this workspace only (headless, scripted keys).
+
+Limits, risks, assumptions: the emulator runs this ROM at about 30 frames a second, so a scripted hold of 27 frames was
+under 0.3 s of game time and came out as a light swing; a 60-frame hold gave the heavy hit. Frame rate, the stylus and
+the RG DS Plus are still unmeasured. The DS does not have a real camera inside the husk's attack: it tests distance and
+the swing's own arc only.
+
+Next task: WP-9.1 — weapon durability, block and dodge, a second enemy type, and an item the chest puts in an inventory;
+then Ash from a `.nr3d` file and sectors streamed from NitroFS.
+
 ## 2026-12-13 - Freebuff - Legend Of Stevie: three 3D experiments before the engine is locked
 
 Owner: the full *Legend Of Stevie* specification (Nintendo DS 3D open-world, Ash, Stevie, maximum ambition), which

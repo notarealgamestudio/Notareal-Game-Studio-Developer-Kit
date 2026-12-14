@@ -1,3 +1,41 @@
+## 2026-12-14 - Freebuff - Somari Maker: the ten Mario Maker 3DS upgrades
+
+Owner: "fantastic do all of those things and once somari maker is finished give me a zip file with all the updated ROMs".
+
+All ten upgrades from `docs/SOMARI_MAKER_SMM3DS.md` are in `ds/engine/maker2d/source/main.c`:
+1. Two medals per course. The clear byte carries bit0 cleared, bit1 medal one, bit2 medal two, so a save from before
+   still reads as cleared. Medal one is the clear; medal two is every coin, or no hits when the course has no coins, and
+   its condition is shown as `SECOND MEDAL: HIDDEN` until medal one is earned.
+2. Lessons: menu row CREDITS / MUSIC / LESSONS, eight pages (one per tab, three lines each), TRY IT opens the editor on
+   that tab with a fresh level, and the finished pages persist in a new `u8 lessons` byte.
+3. Slot cards keep their thumbnail and now show the theme and state.
+4. `part_locked()`: bosses, loop, tunnel, ON/OFF switch and warp pipe need 16 medals; the cell draws a lock and the tap
+   and the paint are refused.
+5. A typed share code: the level is trimmed to its last used column, packed with the save packer, written in base 32, and
+   read back through a 32-key pad (12 characters a pass) or from a `.code` file on the card. A 90-wide test course is
+   103 characters; a course too big says so.
+6. EXPORT refuses a slot that was never cleared.
+7. LUCKY (or X) on the campaign screen picks an uncleared course at random.
+8. The editor's top bar counts parts against the 2200 cap and the objects, red past the cap.
+9. Start and goal carry a frame on the editor's top-screen view.
+10. The play HUD carries the medal row with the live coin count.
+
+The save magic moved to `SOMARIMK3` for the lessons byte; a `SOMARIMK2` file is read field by field through a shorter
+`SaveX_OLD`, so old levels survive.
+
+Seen in DeSmuME (shots `shots/somari_maker_menu.png`, `_lessons.png`, `_lesson_page.png`, `_campaign_medals.png`,
+`_editor_pins.png`, `_play_medals.png`, `_code.png`): the menu with the LESSONS button and `0/80 MEDALS`, the lesson
+list and a page, the campaign grid with the LUCKY button and the hidden-medal line, the editor with the BOSSES tab
+locked, the start pin, the `244/2200P 0F` bar, the campaign medal row, and a 103-character code. A test build that
+decodes its own code and re-encodes it printed `ROUND TRIP OK` with the tiles, name and theme intact.
+
+ROM 537,988 B, md5 `d7d3bfdbc371618336d41780dc44a9de`; artifact `ds/artifacts/somari_maker/somari_maker.nds`, md5
+`643886065036235d15b06d58a5c33a5e`. `node ds/tests/test_somari_maker.js` is 41 of 41.
+
+Not checked: a medal actually handed out (needs a full campaign clear in the harness), the chip and SD save paths (this
+emulator gives this ROM no chip and no card), the tapped keypad, and hardware. Zip of the current ROMs:
+`releases/NOTAREAL_ROMS_2026-12-14.zip`.
+
 ## 2026-12-14 - Freebuff - Somari Maker: a save that works on the handheld, and the 3DS lesson
 
 Owner: "now find a in-game save solution for somari maker after you do a deep dive of how to improve upon somari maker by

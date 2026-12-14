@@ -143,3 +143,32 @@ Where: the play HUD in `mk_game.h`/`main.c`.
 
 The cart save chip is now the first medium (see `docs/SAVES.md`), the SD file stays as the second, and the whole
 92 KB save is packed to about 5 KB before it goes near a chip. Numbers and caveats are in that document.
+
+## 7. Where the ten upgrades stand (2026-12-14)
+
+All ten are built into `ds/engine/maker2d/source/main.c`. ROM 537,988 B, md5 `d7d3bfdbc371618336d41780dc44a9de`
+(artifact `ds/artifacts/somari_maker/somari_maker.nds`, md5 `643886065036235d15b06d58a5c33a5e`).
+
+| # | Upgrade | State | How it reads on screen |
+|---|---------|-------|------------------------|
+| 1 | Two medals per course, the second hidden | built | `ccleared[k]` keeps bit0 cleared, bit1 medal one, bit2 medal two; medal one is the clear, medal two is every coin (or no hits when the course has no coins) and its condition is only named after medal one is earned. Campaign screen shows the two dots per cell used to, plus `SECOND MEDAL: HIDDEN` / `MEDAL 2: ALL n COINS`. Shots `shots/somari_maker_campaign_medals.png`. |
+| 2 | Lessons, one per tab | built | Menu row is now CREDITS / MUSIC / LESSONS. Eight pages, one per tab, each with three lines of plain words; TRY IT opens the editor on that tab with a fresh level and ticks the page in the save. Shots `shots/somari_maker_lessons.png`, `shots/somari_maker_lesson_page.png`. |
+| 3 | Course cards with thumbnails | built | The slot grid already drew a per-level minimap; each card now carries the name, the theme and its state. Shot `shots/somari_maker_code.png` shows the grid with a filled slot. |
+| 4 | Basic parts from boot, exotic parts by medals | built | `part_locked()`: bosses, the loop, the tunnel, the ON/OFF switch and the warp pipe stay locked until 16 medals, then everything opens. Locked cells draw a lock and refuse the tap and the paint. Seen on the BOSSES tab at 0 medals in `shots/somari_maker_editor_pins.png`. |
+| 5 | A typed share code | built | Slots screen has CODE: the level is trimmed to its last used column, packed with the save packer and written in base 32 (a 90-wide test course is 103 characters, shown as 5 rows). TYPE opens a 32-key pad that appends 12 characters a pass; DONE decodes into the slot; SAVE TO SD / LOAD FROM SD carry the same text. A course too big for one screen of text says so. Shot `shots/somari_maker_code.png`. |
+| 6 | No export of an unproven course | built | EXPORT refuses a slot that was never cleared: `CLEAR IT BEFORE SHARING`. |
+| 7 | Random campaign pick | built | LUCKY (or X) on the campaign screen picks an uncleared open course at random; when all are cleared it says so and still picks one. |
+| 8 | Limits on the editor bar | built | The top bar counts what the level holds, right-aligned: `n/2200P nF` (parts against the cap, then objects), red past the cap. Shot `shots/somari_maker_editor_pins.png`. |
+| 9 | Start / goal pins on the editor top screen | built | The start draws a green frame and the goal a white frame over the tile in the top-screen view, so neither is lost in a long course. Same shot. |
+| 10 | Medal row on the play HUD | built | Campaign play draws a panel under the minimap: MEDAL 1 and MEDAL 2 with their dots, the live coin count against the total, and the hidden medal's condition in words. Shot `shots/somari_maker_play_medals.png`. |
+
+Save format: the progress struct gained one byte for the lesson ticks, so the magic is now `SOMARIMK3`. A `SOMARIMK2`
+file is read through a shorter `SaveX_OLD` record field by field, so old levels, clears and challenge numbers survive.
+
+Checked here: the ROM builds, boots to the title and the menu (`shots/somari_maker_menu.png`, `NO SAVE` in red as
+before), every screen above was photographed in DeSmuME, the code round trip decodes a 90-wide course back to the same
+tiles and re-encodes to the same text, and `node ds/tests/test_somari_maker.js` is 41 of 41.
+
+Not checked here: a medal actually being handed out (it needs a full campaign clear through the harness), the chip and
+SD save paths (this emulator gives this ROM no chip and no card), the tapped keypad of the code screen (no stylus in the
+harness), and anything on the owner's handheld.

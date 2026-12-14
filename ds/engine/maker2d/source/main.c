@@ -28,7 +28,8 @@ extern const unsigned char nr_gamedata[];
 #include "mk_levels.h"
 #include "mk_music.h"
 
-enum { M_TITLE, M_MENU, M_SLOTS, M_CAMP, M_CHAL, M_CRED, M_EDIT, M_SET, M_KEYB, M_PLAY };
+enum { M_TITLE, M_MENU, M_SLOTS, M_CAMP, M_CHAL, M_CRED, M_EDIT, M_SET, M_KEYB, M_PLAY, M_LESSON, M_CODE };
+static int lesson_sel, lesson_open;
 enum { C_TEST, C_SLOT, C_CAMP, C_CHAL };
 static Slot S[NSLOT], W, CW;      // the eight saved levels; W = level being edited; CW = generated campaign/challenge level
 static Slot SUB, PSUB; static int ed_area;   // SUB: the area not being edited (sub area); PSUB: the sub area of the level in play
@@ -41,8 +42,16 @@ static void vbl_isr(void) { vbl_count++; }
 static int kh_, kd_, pheld, pdown, prel, tx_ = -50, ty_ = -50, lastx, lasty;
 
 // ---- progress (saved): campaign clears + best times, challenge stats
-typedef struct { char magic[10]; u8 unlocked, hero; u8 ccleared[NCAMP]; u16 cbest[NCAMP]; u16 ch_runs, ch_levels, ch_clears, ch_best; } SaveX;
+// ccleared[k] carries three things in one byte: bit0 = the course is cleared, bit1 = medal one, bit2 = medal two (the
+// hidden one). Old saves already used the byte as a plain flag, so every bit test of the whole byte still reads true.
+typedef struct { char magic[10]; u8 unlocked, hero; u8 ccleared[NCAMP]; u16 cbest[NCAMP]; u16 ch_runs, ch_levels, ch_clears, ch_best; u8 lessons; } SaveX;
+typedef struct { char magic[10]; u8 unlocked, hero; u8 ccleared[NCAMP]; u16 cbest[NCAMP]; u16 ch_runs, ch_levels, ch_clears, ch_best; } SaveX_OLD;   // a save from before the lessons
 static SaveX X;
+#define MEDALS_TOTAL (NCAMP * 2)
+static int medal_bits(int k) { return k < 0 || k >= NCAMP ? 0 : ((X.ccleared[k] >> 1) & 3); }
+static int medal_count(void) { int n = 0; for (int k = 0; k < NCAMP; k++) n += (medal_bits(k) & 1) + ((medal_bits(k) >> 1) & 1); return n; }
+static int lesson_done(int i) { return (X.lessons >> i) & 1; }
+static int lessons_done(void) { int n = 0; for (int i = 0; i < 8; i++) n += lesson_done(i); return n; }
 static int ch_lives, ch_level, ch_over, ch_last_deaths, ch_this_clears;
 
 // ---- debug probes for the headless test (read with nm + a RAM dump)
@@ -198,7 +207,7 @@ static int mksv_chip_read(u8 *pk, int cap, int *outn)
 static u8 mksv_raw[sizeof(SaveX) + sizeof(S) + sizeof(XS)];
 static void mksv_image(void)
 {
-    memcpy(X.magic, "SOMARIMK2", 10); X.unlocked = unlocked; X.hero = hero_sel;
+    memcpy(X.magic, "SOMARIMK3", 10); X.unlocked = unlocked; X.hero = hero_sel;
     u8 *p = mksv_raw; memcpy(p, &X, sizeof X); p += sizeof X;
     memcpy(p, S, sizeof S); p += sizeof S; memcpy(p, XS, sizeof XS);
 }
@@ -236,13 +245,28 @@ static void load_all(void)
     }
     if (!got)
     {
-        FILE *f; SaveX h;
+        FILE *f;
         if (!saveok || !savepath[0]) return;
         f = fopen(savepath, "rb"); if (!f) return;
-        if (fread(&h, sizeof h, 1, f) == 1 && !memcmp(h.magic, "SOMARIMK2", 9) && fread(S, sizeof S, 1, f) == 1) X = h;
+        int n = (int)fread(mksv_raw, 1, sizeof mksv_raw, f); fclose(f);
+        // A save written before the medals and lessons is one byte shorter: its progress struct has no lessons field, so
+        // the levels start one byte earlier. Read it field by field and keep every level.
+        if (n >= (int)sizeof(SaveX) && !memcmp(mksv_raw, "SOMARIMK3", 9))
+        {
+            memcpy(&X, mksv_raw, sizeof X);
+            memcpy(S, mksv_raw + sizeof X, sizeof S);
+            if (n >= (int)(sizeof X + sizeof S + sizeof XS)) memcpy(XS, mksv_raw + sizeof X + sizeof S, sizeof XS); else memset(XS, 0, sizeof XS);
+        }
+        else if (n >= (int)sizeof(SaveX_OLD) && !memcmp(mksv_raw, "SOMARIMK2", 9))
+        {
+            SaveX_OLD o; memcpy(&o, mksv_raw, sizeof o);
+            memset(&X, 0, sizeof X); memcpy(X.magic, "SOMARIMK3", 10);
+            X.unlocked = o.unlocked; X.hero = o.hero; memcpy(X.ccleared, o.ccleared, sizeof X.ccleared); memcpy(X.cbest, o.cbest, sizeof X.cbest);
+            X.ch_runs = o.ch_runs; X.ch_levels = o.ch_levels; X.ch_clears = o.ch_clears; X.ch_best = o.ch_best;
+            memcpy(S, mksv_raw + sizeof o, sizeof S);
+            if (n >= (int)(sizeof o + sizeof S + sizeof XS)) memcpy(XS, mksv_raw + sizeof o + sizeof S, sizeof XS); else memset(XS, 0, sizeof XS);
+        }
         else memset(S, 0, sizeof S);
-        if (fread(XS, sizeof XS, 1, f) != 1) memset(XS, 0, sizeof XS);   // older saves have no sub areas
-        fclose(f);
     }
     unlocked = X.unlocked ? 1 : 0; hero_sel = unlocked ? (X.hero & 1) : 0;
 }
@@ -328,8 +352,10 @@ static void new_level(Slot *s, int theme)
 static int has_t(const Slot *s, int id) { for (int r = 0; r < LH; r++) for (int c = 0; c < s->len; c++) if (s->t[r][c] == id) return 1; return 0; }
 static int valid_level(const Slot *s) { return has_t(s, T_START) && has_t(s, T_GOAL); }
 static int here_c = -1;
+static int coin_total;                 // coins in the course: the hidden second medal wants all of them
 static void begin_play(const Slot *s, int ctx, int from_col)
 {
+    coin_total = 0; for (int r = 0; r < LH; r++) for (int c = 0; c < s->len; c++) if (s->t[r][c] == T_COIN) coin_total++;
     memcpy(pt, s->t, sizeof pt); memcpy(po, s->o, sizeof po); ptheme = s->theme; phero = hero_sel; plen = s->len; pscroll = s->scroll; ptimer = s->timer; cp_set = 0; trail_n = 0; tcount = 0; deaths = 0; ch_last_deaths = 0;
     spawn_level(); play_ctx = ctx; mode = M_PLAY; reveal = 0; pmsg_t = 0; frm = 0; last_hit_t = 0; logic_begin();
     // course rules + the intro card
@@ -539,6 +565,7 @@ static void draw_play_top(void)
 static int edit_ver, ed_ver_seen = -1, ed_tool, ed_tab, ed_idx, ed_zoom = 1, ed_sx, ed_sy, ed_vx, ed_vy, pan_lx, pan_ly, pan_on, last_c = -1, last_r = -1, moving, mv_o, mv_t, mv_fc, mv_fr, have_trail;
 static int tabpage, help_t;   // tab page (four full-word tabs at a time) and the help card
 #define TABP 4
+#define PARTS_MAX 2200                 // shown on the editor's bar: what the level may hold before it is too much
 static char emsg[28]; static int emsg_t;
 enum { TL_DRAW, TL_ERASE, TL_PAN, TL_MOVE, TL_STAMP, TL_FILL };
 static const int CSZ[3] = { 16, 12, 8 };
@@ -562,6 +589,15 @@ static void do_undo(void) { if (!u_n) { say_e("NOTHING TO UNDO", 40); return; } 
 static void do_redo(void) { if (!r_n) { say_e("NOTHING TO REDO", 40); return; } snap_to(&us[(u_head + u_n) & 31]); if (u_n < 32) u_n++; else u_head = (u_head + 1) & 31; r_n--; snap_from(&rs[(r_head + r_n) & 31]); edit_ver++; W.cleared = 0; say_e("REDO", 30); }
 
 static int is_boss(int o) { return (o & 63) >= O_BHOP && o < O_LOOPMARK; }
+// Parts open in two waves, as Mario Maker 3DS opens its toolset: everything a course needs on the first boot, and the
+// exotic parts (bosses, loops, tunnels, the ON/OFF switch, the warp pipe) earned with medals.
+#define PARTS_MEDALS 16
+static int part_locked(const Item *it)
+{
+    if (medal_count() >= PARTS_MEDALS) return 0;
+    if (it->kind == K_OBJ) return it->id >= O_BHOP;
+    return it->id == T_LOOP || it->id == T_TUNNEL || it->id == T_SWITCH || it->id == T_WARP;
+}
 static void remove_loop_at(int c, int r)   // erase a whole loop given any of its cells
 {
     int k = W.o[r][c] - O_LOOPMARK; if (k < 0 || k > 24) return; int ac = c - (k % 5), ar = r - (k / 5);
@@ -618,6 +654,7 @@ static int put_obj(int c, int r, int id)
 static void paint(int c, int r, int first)
 {
     const Item *it = &BAG[ed_tab][ed_idx];
+    if (part_locked(it)) { if (first) say_e("MEDALS UNLOCK THIS PART", 70); return; }
     if (ed_tool == TL_ERASE) { if (W.t[r][c] || W.o[r][c]) { edit_ver++; if (W.o[r][c] >= O_LOOPMARK) remove_loop_at(c, r); else if (W.t[r][c] == T_TUNNEL) remove_tube_at(c, r); W.t[r][c] = 0; W.o[r][c] = 0; W.cleared = 0; sfx_stomp(); } return; }
     if (it->kind == K_TILE) { if (it->id == T_LOOP) { if (first && W.o[r][c] < O_LOOPMARK) { put_tile(c, r, T_LOOP); sfx_bump(); } }
         else if (it->id == T_TUNNEL) { if (first) { put_tube(c, r); sfx_bump(); } }
@@ -726,7 +763,16 @@ static void edit_update(void)
             int k = (tx_ - 8) / 60; if (k >= 0 && k < TABP) { int t = tabpage * TABP + k; if (t < NTAB) { ed_tab = t; ed_idx = 0; ed_tool = TL_DRAW; ui_tap(); } }
             return;
         }
-        if (ty_ >= BAG_Y && ty_ < BAG_Y + 32) { int k = tx_ / 36; if (k < tab_n(ed_tab)) { ed_idx = k; ed_tool = TL_DRAW; ui_tap(); } return; }
+        if (ty_ >= BAG_Y && ty_ < BAG_Y + 32)
+        {
+            int k = tx_ / 36;
+            if (k < tab_n(ed_tab))
+            {
+                if (part_locked(&BAG[ed_tab][k])) { say_e("MEDALS UNLOCK THIS PART", 90); ui_tap(); return; }
+                ed_idx = k; ed_tool = TL_DRAW; ui_tap();
+            }
+            return;
+        }
         if (cell_at(tx_, ty_, &c, &r))
         {
             last_c = last_r = -1; moving = 0; pan_on = 0;
@@ -777,9 +823,9 @@ static void draw_help(void)   // the building card: every tool in plain words
     ctext(128, 28, "BUILDING - QUICK HELP", C_GOLD);
     static const char *L[] = { "PEN: TAP OR DRAG TO PAINT", "ERASE: TAP A TILE", "FILL: PAINT THE WHOLE ROW",
         "STAMP: TAP COPY, TAP PASTE", "MOVE: DRAG THINGS AROUND", "HAND: DRAG TO SCROLL",
-        "ZOOM: TAP FOR TILE SIZE", "UNDO/REDO: RING ARROWS", "PLAY: TRY THE LEVEL",
-        "MENU: THEME, NAME, WIN", "TAP TO CLOSE" };
-    for (int i = 0; i < 11; i++) text(12, 42 + i * 10, L[i], i == 10 ? C_GREY : C_WHITE);
+        "ZOOM: TAP FOR TILE SIZE", "UNDO/REDO: RING ARROWS", "PLAY: TRY FROM THE START",
+        "X=FROM HERE: TRY AT THE VIEW", "MEDALS UNLOCK A LOCKED PART", "MENU: THEME, NAME, WIN", "TAP TO CLOSE" };
+    for (int i = 0; i < 13; i++) text(12, 40 + i * 9, L[i], i == 12 ? C_GREY : C_WHITE);
 }
 static void draw_edit_bottom(void)
 {
@@ -816,7 +862,9 @@ static void draw_edit_bottom(void)
     rect(0, BAG_Y - 1, 256, 36, 0x8000); rect(0, BAG_Y, 256, 34, CRGB(3, 3, 8));
     for (int k = 0; k < tab_n(ed_tab); k++)
     {
-        const Item *it = &BAG[ed_tab][k]; int x = k * 36 + 1, y = BAG_Y + 1; panel(x, y, 34, 32, (k == ed_idx && ed_tool == TL_DRAW) ? CRGB(11, 11, 3) : C_BTN);
+        const Item *it = &BAG[ed_tab][k]; int x = k * 36 + 1, y = BAG_Y + 1; int lk = part_locked(it);
+        panel(x, y, 34, 32, (k == ed_idx && ed_tool == TL_DRAW) ? CRGB(11, 11, 3) : C_BTN);
+        if (lk) { rect(x + 1, y + 1, 32, 30, CRGB(4, 4, 8)); icon(A_UI_LOCK, x + 9, y + 8); continue; }
         reveal = 1; set_pal(W.theme, W.style); draw_o = 0;
         if (it->kind == K_OBJ) { draw_obj(it->id, x + 9, y + 8, 16, 1, 0); }
         else if (it->id == T_LIFT || it->id == T_FALL) draw_tile(it->id, x + 3, y + 12, 10, W.t, W.len, 0, 0);
@@ -839,7 +887,17 @@ static void draw_edit_top(void)
     int c = cs(), cx = ed_sx * 16 / c + (256 * 16 / c) / 2 - 128; if (cx < 0) cx = 0; if (cx > W.len * 16 - 256) cx = W.len * 16 - 256;
     fb = TOPFB; reveal = 1; draw_world(cx, W.t, W.o, W.theme, W.style, W.len, 0); draw_static_objs(cx, W.o, W.len); reveal = 0;
     { int fx = ed_sx * 16 / c - cx, fy = ed_sy * 16 / c, fw = 256 * 16 / c, fh = VH * 16 / c; if (fx < 0) { fw += fx; fx = 0; } if (fx + fw > 255) fw = 255 - fx; if (fy + fh > 191) fh = 191 - fy; frame(fx, fy, fw, fh, CRGB(31, 31, 8)); }
-    char b[48]; sprintf(b, "%s  %s", W.name, THEME_NAMES[W.theme]); rect(0, 0, 256, 11, 0x8000); rect(0, 0, 256, 10, CRGB(1, 1, 4)); text(4, 1, b, C_WHITE);     if (W.cleared) text(200, 1, "CLEARED", C_GRN); else text(160, 1, "X=FROM HERE", C_GREY);
+    char b[48]; sprintf(b, "%s  %s", W.name, THEME_NAMES[W.theme]); rect(0, 0, 256, 11, 0x8000); rect(0, 0, 256, 10, CRGB(1, 1, 4)); text(4, 1, b, C_WHITE);
+    {   // course limits shown while building, so a big course never surprises the player at save time
+        int parts = 0, foes = 0;
+        for (int r = 0; r < LH; r++) for (int c = 0; c < W.len; c++) { if (W.t[r][c]) parts++; if (W.o[r][c] && W.o[r][c] < O_LOOPMARK) foes++; }
+        sprintf(b, "%d/%dP %dF", parts, PARTS_MAX, foes);
+        text(254 - (int)strlen(b) * 8, 1, b, parts > PARTS_MAX ? C_RED : C_GREY);
+    }
+    if (W.cleared) text(6, 1, "CLEARED", C_GRN);
+    for (int r = 0; r < LH; r++) for (int cc = 0; cc < W.len; cc++)   // pins: the start and the goal, so a maker never loses them
+    { int t = W.t[r][cc]; if (t != T_START && t != T_GOAL) continue; int x = cc * 16 - cx, y = r * 16; if (x < -16 || x > 250 || y > 170) continue;
+      rect(x, y, 16, 16, 0x8000); rect(x + 1, y + 1, 14, 14, t == T_START ? C_GRN : 0x7FFF); rect(x + 3, y + 3, 10, 10, 0x8000); rect(x + 5, y + 5, 6, 6, t == T_START ? C_GRN : C_WHITE); }
     if (ban_t > 0) { panel(20, 70, 216, 50, CRGB(2, 2, 8)); textc(128, 78, "NEW CHARACTER UNLOCKED", C_GOLD); textc(128, 94, hname[1], C_WHITE); hero_scaled(112, 100, 16, 16, 0, 1, 0); }
 }
 
@@ -908,6 +966,65 @@ static void settings_update(void)
     else if (hit(174, 168, 78, 18, tx_, ty_)) mode = M_EDIT;
 }
 
+// ---- lessons: one short page per tab, the Mario Maker 3DS way of teaching the maker instead of the player. A lesson
+// opens the editor on its own tab with a fresh level, and a finished page keeps a tick in the save.
+typedef struct { const char *title, *a, *b, *c; int tab; } Lesson;
+static const Lesson LESSON[8] =
+{
+    { "1 THE GROUND", "THE PEN PAINTS THE FLOOR",   "SPIN ROLLS ON FLAT GROUND",  "DRAG TO DRAW A LONG FLOOR" },
+    { "2 BLOCKS",    "? BLOCKS GIVE POWER WHEN HIT", "AGAIN FOR A SECOND SETTING", "LIKE A HIGH SPRING" },
+    { "3 ITEMS",     "COIN, SPRING, START AND GOAL", "A COURSE NEEDS START AND GOAL", "TAP START, THEN THE FLOOR" },
+    { "4 ENEMIES",   "TAP AN ENEMY, THEN THE LEVEL", "A WALKER CHASES YOU ON SIGHT", "TAP IT AGAIN FOR WINGS" },
+    { "5 BOSSES",    "ONE BOSS PER COURSE",           "FIVE HITS BREAK A BOSS",      "IT STAYS DOWN IN THAT RUN" },
+    { "6 GADGETS",   "THE SWITCH FLIPS ON AND OFF",  "BLOCKS ARE SOLID ONE WAY",    "TAP AGAIN FOR A TALL FLAME" },
+    { "7 SPIN",      "A LOOP NEEDS SPEED AND FLOOR", "THE TUNNEL: RUN IN LOW AND",  "COME OUT HIGH, OR DROP IN" },
+    { "8 PIECES",    "LIFT, KEY, DOOR AND WARP PIPE", "A WARP PIPE LEADS TO THE SUB", "AREA, AND IT SAVES TOO" },
+};
+static void draw_lesson(void)
+{
+    char b[40]; bot_bg();
+    if (!lesson_open)
+    {
+        textc(128, 4, "LESSONS - TAP ONE", C_ACC);
+        for (int i = 0; i < 8; i++)
+        {
+            int x = 8 + (i & 1) * 122, y = 18 + (i >> 1) * 34, dn = lesson_done(i);
+            panel(x, y, 116, 30, dn ? CRGB(4, 13, 6) : CRGB(6, 6, 14));
+            text(x + 6, y + 4, LESSON[i].title, dn ? C_GRN : C_WHITE);
+            text(x + 6, y + 16, dn ? "DONE - TAP AGAIN" : "TAP TO READ", C_GREY);
+        }
+        btn(10, 168, 60, 20, "BACK", C_BTN); sprintf(b, "%d/8 DONE", lessons_done()); textc(180, 174, b, C_GOLD);
+    }
+    else
+    {
+        const Lesson *L = &LESSON[lesson_sel];
+        panel(10, 18, 236, 104, CRGB(2, 2, 8));
+        textc(128, 26, L->title, C_GOLD);
+        text(20, 44, L->a, C_WHITE); text(20, 60, L->b, C_WHITE); text(20, 76, L->c, C_GREY);
+        textc(128, 100, lesson_done(lesson_sel) ? "YOU HAVE READ THIS ONE" : "TRY IT OPENS THE EDITOR", lesson_done(lesson_sel) ? C_GRN : C_ACC);
+        btn(10, 130, 76, 24, "TRY IT", CRGB(5, 12, 5)); btn(90, 130, 76, 24, "NEXT", C_BTN); btn(170, 130, 76, 24, "BACK", C_BTN);
+    }
+}
+static void lesson_update(void)
+{
+    if (kd_ & KEY_B) { if (lesson_open) lesson_open = 0; else mode = M_MENU; return; }
+    if (!pdown) return;
+    if (!lesson_open)
+    {
+        for (int i = 0; i < 8; i++) if (hit(8 + (i & 1) * 122, 18 + (i >> 1) * 34, 116, 30, tx_, ty_)) { lesson_sel = i; lesson_open = 1; ui_tap(); return; }
+        if (hit(10, 168, 60, 20, tx_, ty_)) mode = M_MENU;
+        return;
+    }
+    if (hit(10, 130, 76, 24, tx_, ty_))   // TRY IT: a fresh level, the editor open on the lesson's tab
+    {
+        new_level(&W, 0); memset(&SUB, 0, sizeof SUB); ed_area = 0; ed_tab = LESSON[lesson_sel].tab; ed_idx = 0; ed_tool = TL_DRAW;
+        edit_ver++; ed_sx = 0; ed_sy = LH * 12 - VH; ed_zoom = 1; clamp_scroll(); u_n = r_n = 0; emsg_t = 0; have_trail = 0; st_ok = 0;
+        X.lessons |= (u8)(1 << lesson_sel); save_all(); mode = M_EDIT; ui_tap(); return;
+    }
+    if (hit(90, 130, 76, 24, tx_, ty_)) { lesson_sel = (lesson_sel + 1) % 8; ui_tap(); return; }
+    if (hit(170, 130, 76, 24, tx_, ty_)) { lesson_open = 0; ui_tap(); }
+}
+
 // ---- title / menus
 static void draw_scene_top(int logo_y)
 {
@@ -928,9 +1045,10 @@ static void draw_menu_bottom(void)
     if (mksv_type() > 0) text(190, 3, (char *)(mksv_note[0] ? mksv_note : "CART"), C_GRN);
     else if (!saveok) text(190, 3, "NO SAVE", C_RED);
     sprintf(b, "%d/8 BUILT", nused()); btn2(10, 14, 236, 30, "BUILD LEVELS", b, CRGB(5, 12, 22));
-    sprintf(b, "%d/40 CLEARED", ncamp()); btn2(10, 48, 236, 30, "CAMPAIGN", b, CRGB(5, 14, 6));
+    sprintf(b, "%d/40 CLEARED   %d/80 MEDALS", ncamp(), medal_count()); btn2(10, 48, 236, 30, "CAMPAIGN", b, CRGB(5, 14, 6));
     sprintf(b, "BEST %d  CLEAR RATE %d%%", X.ch_best, X.ch_levels ? X.ch_clears * 100 / X.ch_levels : 0); btn2(10, 82, 236, 30, "100 LIVES CHALLENGE", b, CRGB(18, 5, 5));
-    btn(10, 116, 114, 22, "CREDITS", C_BTN); btn(132, 116, 114, 22, music_lbl(), C_BTN);
+    btn(10, 116, 76, 22, "CREDITS", C_BTN); btn(90, 116, 76, 22, music_lbl(), C_BTN);
+    btn(170, 116, 76, 22, "LESSONS", lessons_done() ? CRGB(4, 12, 5) : CRGB(10, 9, 3));
     sprintf(b, "HERO: %s", unlocked ? hname[hero_sel] : hname[0]); btn(10, 144, 236, 22, b, unlocked ? CRGB(12, 10, 3) : C_BTN);
     if (!unlocked) { sprintf(b, "SAVE %d MORE TO UNLOCK HERO 2", 4 - nused() > 0 ? 4 - nused() : 0); textc(128, 172, b, C_GREY); }
     else textc(128, 172, hero_sel ? "DOUBLE JUMP + ONE SPARK A LEVEL (R)" : "THE ALL-ROUNDER", C_GREY);
@@ -941,9 +1059,111 @@ static void menu_update(void)
     if (hit(10, 14, 236, 30, tx_, ty_)) { mode = M_SLOTS; ui_tap(); }
     else if (hit(10, 48, 236, 30, tx_, ty_)) { mode = M_CAMP; ui_tap(); }
     else if (hit(10, 82, 236, 30, tx_, ty_)) { mode = M_CHAL; ch_over = 0; ui_tap(); }
-    else if (hit(10, 116, 114, 22, tx_, ty_)) { mode = M_CRED; ui_tap(); }
-    else if (hit(132, 116, 114, 22, tx_, ty_)) { music_sel = (music_sel + 1) % (NSONG + 2); music_apply(); ui_tap(); }
+    else if (hit(10, 116, 76, 22, tx_, ty_)) { mode = M_CRED; ui_tap(); }
+    else if (hit(90, 116, 76, 22, tx_, ty_)) { music_sel = (music_sel + 1) % (NSONG + 2); music_apply(); ui_tap(); }
+    else if (hit(170, 116, 76, 22, tx_, ty_)) { lesson_open = 0; lesson_sel = 0; mode = M_LESSON; ui_tap(); }
     else if (hit(10, 144, 236, 22, tx_, ty_) && unlocked) { hero_sel ^= 1; save_all(); ui_tap(); }
+}
+// ---- course codes. Two players with no server can still pass a course on: the level is trimmed to its last used column,
+// packed, and written in base 32 as text. A small course types in about a minute; a big one says so and points at the SD
+// file export instead, which is the honest limit of a code without a network.
+static char code_buf[240], code_typ[14]; static int code_typing;
+static u8 code_img[LH * LW * 2 + 24], code_pk[160];
+static const char B32[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+static void b32_enc(const u8 *d, int n, char *out)
+{
+    int bits = 0, o = 0; u32 v = 0;
+    for (int i = 0; i < n; i++) { v = (v << 8) | d[i]; bits += 8; while (bits >= 5) { out[o++] = B32[(v >> (bits - 5)) & 31]; bits -= 5; } }
+    if (bits) out[o++] = B32[(v << (5 - bits)) & 31];
+    out[o] = 0;
+}
+static int b32_dec(const char *s, u8 *out, int cap)
+{
+    int bits = 0, o = 0; u32 v = 0;
+    for (; *s; s++) { int ch = *s; if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch == ' ' || ch == '-') continue; const char *p = strchr(B32, ch); if (!p) return 0;
+        v = (v << 5) | (u32)(p - B32); bits += 5; if (bits >= 8) { if (o >= cap) return 0; out[o++] = (u8)((v >> (bits - 8)) & 255); bits -= 8; } }
+    return o;
+}
+static int code_make(void)
+{
+    const Slot *s = &S[sel];
+    if (!slot_ok(s)) { code_buf[0] = 0; return 0; }
+    int last = 30;
+    for (int c = s->len - 1; c >= 0; c--) { int any = 0; for (int r = 0; r < LH; r++) if (s->t[r][c] || s->o[r][c]) { any = 1; break; } if (any) { last = c + 1; break; } }
+    if (last > s->len) last = s->len; if (last < 30) last = 30;
+    u8 *p = code_img;
+    *p++ = (u8)last; *p++ = s->theme; *p++ = s->style; *p++ = s->win; *p++ = s->scroll; *p++ = (u8)(s->timer & 255); *p++ = (u8)(s->timer >> 8);
+    memcpy(p, s->name, 14); p += 14;
+    for (int r = 0; r < LH; r++) { memcpy(p, s->t[r], last); p += last; }
+    for (int r = 0; r < LH; r++) { memcpy(p, s->o[r], last); p += last; }
+    int n = mksv_pack(code_img, (int)(p - code_img), code_pk, sizeof code_pk);
+    if (n <= 0) { code_buf[0] = 0; return 0; }
+    b32_enc(code_pk, n, code_buf);
+    return (int)strlen(code_buf);
+}
+static int code_take(void)
+{
+    static Slot tmp;
+    int n = b32_dec(code_buf, code_pk, sizeof code_pk); if (n <= 0) return 0;
+    int raw = mksv_unpack(code_pk, n, code_img, sizeof code_img); if (raw < 21) return 0;
+    u8 *p = code_img; int last = *p++; int theme = *p++, style = *p++, win = *p++, scroll = *p++; int tm = *p; p++; tm |= *p << 8; p++;
+    if (last < 30 || last > LW || theme >= TH_N || style >= NSTYLE || raw != 21 + LH * last * 2) return 0;
+    memset(&tmp, 0, sizeof tmp); tmp.len = (u8)last; tmp.theme = (u8)theme; tmp.style = (u8)style; tmp.win = (u8)win; tmp.scroll = (u8)scroll; tmp.timer = (u16)tm;
+    memcpy(tmp.name, p, 14); tmp.name[13] = 0; p += 14;
+    for (int r = 0; r < LH; r++) { memcpy(tmp.t[r], p, last); p += last; }
+    for (int r = 0; r < LH; r++) { memcpy(tmp.o[r], p, last); p += last; }
+    if (!valid_level(&tmp)) return 0;
+    tmp.used = 1; S[sel] = tmp; memset(&XS[sel], 0, sizeof XS[sel]);
+    save_all();
+    return 1;
+}
+static void draw_code(void)
+{
+    char b[40]; bot_bg(); textc(128, 4, "COURSE CODE", C_ACC);
+    if (!code_typing)
+    {
+        textc(128, 17, S[sel].used ? "THIS SLOT AS A CODE - READ IT OUT" : "EMPTY SLOT - TYPE A CODE", C_GREY);
+        for (int i = 0; i < 8; i++) { char r[26]; strncpy(r, code_buf + i * 24, 24); r[24] = 0; if (r[0]) text(4, 28 + i * 10, r, C_GOLD); }
+        if (emsg_t > 0) textc(128, 110, emsg, C_GOLD); else { sprintf(b, "%d CHARS", (int)strlen(code_buf)); textc(128, 110, b, C_GREY); }
+        btn(6, 122, 78, 20, "MAKE", CRGB(5, 12, 5)); btn(90, 122, 78, 20, "TYPE", CRGB(5, 8, 18)); btn(174, 122, 76, 20, "BACK", C_BTN);
+        btn(6, 148, 116, 20, "SAVE TO SD", C_BTN); btn(130, 148, 120, 20, "LOAD FROM SD", C_BTN);
+        textc(128, 176, "A CODE IS TEXT: A FRIEND TYPES IT", C_GREY);
+    }
+    else
+    {
+        textc(128, 8, "TYPE THE CODE", C_ACC);
+        panel(8, 20, 240, 16, CRGB(2, 2, 7)); text(12, 24, code_typ, C_GOLD);
+        for (int r = 0; r < 4; r++) for (int k = 0; k < 10; k++) { int i = r * 10 + k; if (i >= 32) break; char s[2] = { B32[i], 0 }; btn(8 + k * 24, 44 + r * 24, 23, 22, s, C_BTN); }
+        btn(8, 146, 76, 22, "ADD", CRGB(5, 12, 5)); btn(90, 146, 76, 22, "DEL", CRGB(8, 3, 3)); btn(172, 146, 76, 22, "DONE", C_BTN);
+    }
+}
+static void code_update(void)
+{
+    if (emsg_t > 0) emsg_t--;
+    if (kd_ & KEY_B) { if (code_typing) code_typing = 0; else mode = M_SLOTS; return; }
+    if (!pdown) return;
+    if (!code_typing)
+    {
+        if (hit(6, 122, 78, 20, tx_, ty_)) { int n = code_make(); if (n) { sprintf(emsg, "CODE READY"); emsg_t = 90; } else { strcpy(emsg, "COURSE TOO BIG FOR A CODE"); emsg_t = 120; } ui_tap(); return; }
+        if (hit(90, 122, 78, 20, tx_, ty_)) { code_buf[0] = 0; code_typ[0] = 0; code_typing = 1; ui_tap(); return; }
+        if (hit(174, 122, 76, 20, tx_, ty_)) { mode = M_SLOTS; return; }
+        if (hit(6, 148, 116, 20, tx_, ty_))
+        {   // save the code as text next to the ROM, so it can also travel by card
+            char p[140]; if (!saveok || !savepath[0]) say_e("NO SD CARD", 70);
+            else { strcpy(p, savepath); char *d = strrchr(p, '.'); if (d) *d = 0; sprintf(p + strlen(p), "_lv%d.code", sel + 1); FILE *f = fopen(p, "wb");
+                if (f) { fwrite(code_buf, 1, strlen(code_buf), f); fclose(f); say_e("CODE SAVED TO SD", 90); } else say_e("SAVE FAILED", 70); } return; }
+        if (hit(130, 148, 120, 20, tx_, ty_))
+        {
+            char p[140]; if (!saveok || !savepath[0]) say_e("NO SD CARD", 70);
+            else { strcpy(p, savepath); char *d = strrchr(p, '.'); if (d) *d = 0; sprintf(p + strlen(p), "_lv%d.code", sel + 1); FILE *f = fopen(p, "rb");
+                if (f) { int n = (int)fread(code_buf, 1, sizeof code_buf - 1, f); code_buf[n] = 0; fclose(f); say_e(code_take() ? "COURSE LOADED" : "BAD CODE", 120); } else say_e("NO CODE FILE", 70); } return; }
+        return;
+    }
+    for (int r = 0; r < 4; r++) for (int k = 0; k < 10; k++) { int i = r * 10 + k; if (i >= 32) break;
+        if (hit(8 + k * 24, 44 + r * 24, 23, 22, tx_, ty_)) { int n = (int)strlen(code_typ); if (n < 12) { code_typ[n] = B32[i]; code_typ[n + 1] = 0; } ui_tap(); return; } }
+    if (hit(8, 146, 76, 22, tx_, ty_)) { strncat(code_buf, code_typ, sizeof code_buf - strlen(code_buf) - 1); code_typ[0] = 0; ui_tap(); return; }
+    if (hit(90, 146, 76, 22, tx_, ty_)) { int n = (int)strlen(code_typ); if (n) code_typ[n - 1] = 0; ui_tap(); return; }
+    if (hit(172, 146, 76, 22, tx_, ty_)) { strncat(code_buf, code_typ, sizeof code_buf - strlen(code_buf) - 1); code_typ[0] = 0; code_typing = 0; say_e(code_take() ? "COURSE LOADED" : "BAD CODE", 120); return; }
 }
 static u16 mini_c(int th, int st, int t) { const u16 *p = (const u16 *)pal_bin + (th * NSTYLE + st) * 128; return t == T_GROUND ? p[3] : t == T_GOAL ? C_WHITE : (t == T_COIN || t == T_QCOIN) ? C_GOLD : t == T_LOOP ? C_ACC : p[10]; }
 static void draw_slots(void)
@@ -961,7 +1181,7 @@ static void draw_slots(void)
         else { textc(x + 29, y + 16, "EMPTY", C_GREY); sprintf(b, "SLOT %d", i + 1); textc(x + 29, y + 32, b, CRGB(10, 10, 14)); }
     }
     btn(6, 128, 78, 20, "BUILD", CRGB(5, 12, 5)); btn(90, 128, 78, 20, "PLAY", S[sel].used ? CRGB(5, 12, 5) : CRGB(3, 3, 6)); btn(174, 128, 76, 20, confirm_t > 0 ? "ERASE?" : "ERASE", confirm_t > 0 ? CRGB(16, 3, 3) : CRGB(8, 3, 3));
-    btn(6, 152, 78, 18, "EXPORT", C_BTN); btn(90, 152, 78, 18, "IMPORT", C_BTN); btn(174, 152, 76, 18, "BACK", C_BTN);
+    btn(6, 152, 58, 18, "EXPORT", C_BTN); btn(68, 152, 58, 18, "IMPORT", C_BTN); btn(130, 152, 58, 18, "CODE", C_BTN); btn(192, 152, 58, 18, "BACK", C_BTN);
     if (emsg_t > 0) textc(128, 176, emsg, C_GOLD); else { sprintf(b, "%d/8 BUILT", nused()); textc(128, 176, b, C_GREY); }
 }
 static void slots_update(void)
@@ -975,13 +1195,14 @@ static void slots_update(void)
     {
         for (int i = 0; i < NSLOT; i++) if (hit(6 + (i & 3) * 62, 18 + (i >> 2) * 54, 58, 50, tx_, ty_)) { sel = i; ui_tap(); }
         if (hit(6, 128, 78, 20, tx_, ty_)) build = 1; if (hit(90, 128, 78, 20, tx_, ty_)) play = 1; if (hit(174, 128, 76, 20, tx_, ty_)) erase = 1;
-        if (hit(174, 152, 76, 18, tx_, ty_)) { mode = M_MENU; ui_tap(); return; }
-        if (hit(6, 152, 78, 18, tx_, ty_))
+        if (hit(192, 152, 58, 18, tx_, ty_)) { mode = M_MENU; ui_tap(); return; }
+        if (hit(130, 152, 58, 18, tx_, ty_)) { code_buf[0] = 0; code_typing = 0; emsg_t = 0; if (S[sel].used) code_make(); mode = M_CODE; ui_tap(); return; }
+        if (hit(6, 152, 58, 18, tx_, ty_))
         {
-            char p[140]; if (!S[sel].used) say_e("NOTHING IN THIS SLOT", 70); else if (!saveok || !savepath[0]) say_e("NO SD CARD", 70);
+            char p[140]; if (!S[sel].used) say_e("NOTHING IN THIS SLOT", 70); else if (!S[sel].cleared) say_e("CLEAR IT BEFORE SHARING", 100); else if (!saveok || !savepath[0]) say_e("NO SD CARD", 70);
             else { lvl_path(p, sel); FILE *f = fopen(p, "wb"); if (f) { fwrite(&S[sel], sizeof(Slot), 1, f); fwrite(&XS[sel], sizeof(XS[sel]), 1, f); fclose(f); say_e("EXPORTED TO SD", 90); } else say_e("EXPORT FAILED", 70); }   // the sub area rides along after the level
         }
-        if (hit(90, 152, 78, 18, tx_, ty_))
+        if (hit(68, 152, 58, 18, tx_, ty_))
         {
             char p[140]; static Slot tmp; if (!saveok || !savepath[0]) say_e("NO SD CARD", 70);
             else { lvl_path(p, sel); FILE *f = fopen(p, "rb"); if (f && fread(&tmp, sizeof(Slot), 1, f) == 1 && slot_ok(&tmp) && valid_level(&tmp)) { tmp.used = 1; S[sel] = tmp; if (fread(&XS[sel], sizeof(XS[sel]), 1, f) != 1) memset(&XS[sel], 0, sizeof XS[sel]); save_all(); say_e("IMPORTED", 90); } else say_e("NO LEVEL FILE FOR SLOT", 90); if (f) fclose(f); }
@@ -994,16 +1215,29 @@ static void slots_update(void)
 static int camp_open(int k) { return k == 0 || X.ccleared[k - 1] || X.ccleared[k]; }
 static void draw_camp(void)
 {
-    char b[40]; bot_bg(); textc(128, 5, "CAMPAIGN", C_ACC);
+    char b[64]; bot_bg(); textc(128, 5, "CAMPAIGN", C_ACC); btn(6, 2, 54, 14, "LUCKY", CRGB(8, 6, 2));
     for (int k = 0; k < NCAMP; k++)
     {
-        int x = 8 + (k % 8) * 30, y = 18 + (k / 8) * 25; int open = camp_open(k); panel(x, y, 28, 23, k == camp_sel ? CRGB(12, 11, 3) : X.ccleared[k] ? CRGB(4, 14, 6) : C_BTN);
-        if (open) { sprintf(b, "%d-%d", k / 5 + 1, k % 5 + 1); textc(x + 14, y + 3, b, (k % 5 == 4) ? C_RED : C_WHITE); if (X.ccleared[k]) { sprintf(b, "%d", X.cbest[k]); textc(x + 14, y + 13, b, C_GOLD); } }
+        int x = 8 + (k % 8) * 30, y = 18 + (k / 8) * 23; int open = camp_open(k); panel(x, y, 28, 21, k == camp_sel ? CRGB(12, 11, 3) : X.ccleared[k] ? CRGB(4, 14, 6) : C_BTN);
+        if (open)
+        {
+            int mb = medal_bits(k);
+            sprintf(b, "%d-%d", k / 5 + 1, k % 5 + 1); textc(x + 14, y + 1, b, (k % 5 == 4) ? C_RED : C_WHITE);
+            if (X.ccleared[k]) { sprintf(b, "%d", X.cbest[k]); textc(x + 14, y + 8, b, C_GOLD); }
+            rect(x + 9, y + 15, 4, 4, (mb & 1) ? C_GOLD : CRGB(6, 6, 10)); rect(x + 16, y + 15, 4, 4, (mb & 2) ? C_GOLD : CRGB(6, 6, 10));
+        }
         else icon(A_UI_LOCK, x + 6, y + 3);
     }
-    camp_level(&CW, camp_sel); sprintf(b, "%s  %s", CW.name, THEME_NAMES[CW.theme]); textc(128, 146, b, C_WHITE);
-    sprintf(b, "%d%s%s", CW.timer, CW.scroll ? " AUTOSCROLL" : "", camp_sel % 5 == 4 ? " BOSS" : ""); textc(128, 157, b, C_GREY);
-    btn(20, 168, 100, 20, "PLAY", camp_open(camp_sel) ? CRGB(5, 12, 5) : CRGB(3, 3, 6)); btn(136, 168, 100, 20, "BACK", C_BTN);
+    camp_level(&CW, camp_sel); sprintf(b, "%s  %s", CW.name, THEME_NAMES[CW.theme]); textc(128, 137, b, C_WHITE);
+    // the second medal's condition stays hidden until the first medal is earned, as Mario Maker 3DS does it
+    { int mb = medal_bits(camp_sel); int coins = 0; for (int r = 0; r < LH; r++) for (int c = 0; c < CW.len; c++) if (CW.t[r][c] == T_COIN) coins++;
+      if (!(mb & 1)) strcpy(b, "SECOND MEDAL: HIDDEN");
+      else if (mb & 2) strcpy(b, "BOTH MEDALS EARNED");
+      else if (coins > 0) sprintf(b, "MEDAL 2: ALL %d COINS", coins);
+      else strcpy(b, "MEDAL 2: NO HITS"); }
+    textc(128, 147, b, (medal_bits(camp_sel) & 2) ? C_GOLD : C_GREY);
+    sprintf(b, "%ds%s%s   %d/80 MEDALS", CW.timer, CW.scroll ? " AUTO" : "", camp_sel % 5 == 4 ? " BOSS" : "", medal_count()); textc(128, 157, b, C_GREY);
+    btn(20, 170, 100, 18, "PLAY", camp_open(camp_sel) ? CRGB(5, 12, 5) : CRGB(3, 3, 6)); btn(136, 170, 100, 18, "BACK", C_BTN);
 }
 static void camp_update(void)
 {
@@ -1012,10 +1246,17 @@ static void camp_update(void)
     int play = (kd_ & KEY_A) != 0;
     if (pdown)
     {
-        for (int k = 0; k < NCAMP; k++) if (hit(8 + (k % 8) * 30, 18 + (k / 8) * 25, 28, 23, tx_, ty_)) { camp_sel = k; ui_tap(); }
-        if (hit(20, 168, 100, 20, tx_, ty_)) play = 1; if (hit(136, 168, 100, 20, tx_, ty_)) { mode = M_MENU; return; }
+        for (int k = 0; k < NCAMP; k++) if (hit(8 + (k % 8) * 30, 18 + (k / 8) * 23, 28, 21, tx_, ty_)) { camp_sel = k; ui_tap(); }
+        if (hit(20, 170, 100, 18, tx_, ty_)) play = 1; if (hit(136, 170, 100, 18, tx_, ty_)) { mode = M_MENU; return; }
     }
     if (play && camp_open(camp_sel)) { camp_level(&CW, camp_sel); memset(&PSUB, 0, sizeof PSUB); begin_play(&CW, C_CAMP, -1); }
+    if ((kd_ & KEY_X) || (pdown && hit(6, 2, 54, 14, tx_, ty_)))   // LUCKY: one uncleared open course, drawn at random
+    {
+        int pick = -1, n = 0; for (int k = 0; k < NCAMP; k++) if (camp_open(k) && !X.ccleared[k]) n++;
+        if (n > 0) { int r = (int)(vbl_count * 2654435761u) % n; for (int k = 0; k < NCAMP; k++) if (camp_open(k) && !X.ccleared[k] && r-- == 0) { pick = k; break; } }
+        if (pick < 0) { pick = (int)(vbl_count * 2654435761u) % NCAMP; say_e("ALL CLEARED - A RANDOM ONE", 60); }
+        camp_sel = pick; ui_tap();
+    }
 }
 static void ch_next_level(void)
 {
@@ -1054,13 +1295,37 @@ static void draw_play_bottom(void)
     for (int x = 0; x < 240; x++) { int c = x * plen / 240; for (int r = 0; r < LH; r++) { int t = pt[r][c]; if (t) px(8 + x, 42 + r * 3, t == T_GOAL ? C_WHITE : (solid_t(t) || t == T_SLOPER || t == T_SLOPEL) ? cur_pal[t == T_GROUND ? 3 : 10] : t == T_LOOP ? C_ACC : C_GOLD); } }
     rect(8 + ((P.b.x >> FXS) * 240 / (plen * 16)) - 1, 40, 3, 42, C_RED);
     frame(8 + camx * 240 / (plen * 16), 40, 256 * 240 / (plen * 16), 42, C_ACC);
+    if (play_ctx == C_CAMP)   // the medal row: medal one is the clear, medal two hides its condition until medal one is earned
+    {
+        int mb = medal_bits(camp_sel);
+        panel(4, 86, 248, 28, CRGB(3, 3, 9));
+        text(10, 90, "MEDAL 1", C_WHITE); rect(70, 91, 6, 6, (mb & 1) ? C_GOLD : CRGB(6, 6, 10));
+        text(82, 90, "MEDAL 2", C_WHITE); rect(142, 91, 6, 6, (mb & 2) ? C_GOLD : CRGB(6, 6, 10));
+        if (mb & 1) { if (coin_total > 0) sprintf(b, "%d/%d", P.coins, coin_total); else strcpy(b, p_hits ? "LOST" : "KEPT"); text(154, 90, b, (coin_total > 0 ? P.coins >= coin_total : p_hits == 0) ? C_GRN : C_WHITE); }
+        else text(154, 90, "HIDDEN", C_GREY);
+        if (coin_total > 0) { sprintf(b, "%d COINS FOR THE HIDDEN MEDAL", coin_total); textc(128, 100, b, C_GREY); }
+        else textc(128, 100, "NO HITS FOR THE HIDDEN MEDAL", C_GREY);
+    }
     btn(70, 120, 116, 30, "STOP", CRGB(10, 3, 3));
 }
 static void play_end(int cleared)
 {
     if (play_ctx == C_TEST) { mode = M_EDIT; edit_ver++; if (cleared) { W.cleared = 1; say_e("CLEARED! SAVE TO KEEP", 150); } mus_off(); return; }
     if (play_ctx == C_SLOT) { if (cleared) { S[sel].cleared = 1; save_all(); } mode = M_SLOTS; mus_set(6); return; }
-    if (play_ctx == C_CAMP) { if (cleared) { int sec = tcount / 60; X.ccleared[camp_sel] = 1; if (!X.cbest[camp_sel] || sec < X.cbest[camp_sel]) X.cbest[camp_sel] = (u16)sec; save_all(); if (camp_sel < NCAMP - 1) camp_sel++; } mode = M_CAMP; mus_set(6); return; }
+    if (play_ctx == C_CAMP)
+    {
+        if (cleared)
+        {
+            int sec = tcount / 60;
+            // medal one for the clear, medal two for the hidden condition: every coin, or no hits when the course has none.
+            // The byte keeps bit0 = cleared, bit1 = medal one, bit2 = medal two, and an earned medal two is never lost.
+            int hidden = (coin_total > 0) ? (P.coins >= coin_total) : (p_hits == 0);
+            X.ccleared[camp_sel] = (u8)(1 | 2 | (hidden ? 4 : 0) | (X.ccleared[camp_sel] & 4));
+            if (!X.cbest[camp_sel] || sec < X.cbest[camp_sel]) X.cbest[camp_sel] = (u16)sec;
+            save_all(); if (camp_sel < NCAMP - 1) camp_sel++;
+        }
+        mode = M_CAMP; mus_set(6); return;
+    }
     if (cleared) { X.ch_clears++; ch_this_clears++; ch_level++; if (ch_this_clears > X.ch_best) X.ch_best = (u16)ch_this_clears; save_all(); ch_next_level(); } else { ch_over = 1; mode = M_CHAL; mus_set(6); save_all(); }
 }
 static void play_update(int steps)
@@ -1082,6 +1347,28 @@ int main(int argc, char **argv)
     for (int i = 0; i < 60; i++) { swiWaitForVBlank(); snd_input(); } snd_master(110);
     save_path(argc, argv); saveok = savepath[0] && fatInitDefault(); load_mkhr(); load_logic(); load_all(); load_levels();
     mode = M_TITLE; new_level(&W, 0); mus_on = music_on; mus_set(6);
+#ifdef MK_START
+    {   // test hooks for the harness: -DMK_START=2 lessons, 3 campaign, 4 editor, 5 course code, 6 play a campaign level
+        if (MK_START == 2) mode = M_LESSON;
+        else if (MK_START == 3) mode = M_CAMP;
+        else if (MK_START == 4) { mode = M_EDIT; ed_tab = 4; ed_idx = 0; edit_ver++; ed_sy = LH * 12 - VH; clamp_scroll();
+            for (int c = 0; c < 120; c++) W.t[LH - 1][c] = T_GROUND; W.t[LH - 2][2] = T_START; W.t[LH - 2][60] = T_GOAL; W.t[LH - 2][20] = T_COIN; }
+        else if (MK_START == 7) { mode = M_LESSON; lesson_open = 1; lesson_sel = 0; }
+        else if (MK_START == 5 || MK_START == 8 || MK_START == 9)
+        {
+            sel = 0; S[0].used = 1; memcpy(S[0].name, "MY LEVEL", 8); S[0].len = 120; S[0].theme = 2;
+            for (int c = 0; c < 90; c++) S[0].t[LH - 1][c] = T_GROUND; S[0].t[LH - 2][2] = T_START; S[0].t[LH - 2][70] = T_GOAL; S[0].t[LH - 2][20] = T_COIN; S[0].o[LH - 3][40] = 1;
+            if (MK_START == 8) mode = M_SLOTS;
+            else { code_buf[0] = 0; int before = code_make(); if (MK_START == 5) mode = M_CODE;
+                else { char a[240]; strncpy(a, code_buf, sizeof a - 1); a[sizeof a - 1] = 0;
+                    int ok = code_take() && S[0].t[LH - 1][89] == T_GROUND && S[0].t[LH - 2][70] == T_GOAL && S[0].t[LH - 2][2] == T_START && S[0].o[LH - 3][40] == 1 && !memcmp(S[0].name, "MY LEVEL", 9) && S[0].theme == 2;
+                    int again = code_make(); ok = ok && again == before && !strcmp(a, code_buf);
+                    strcpy(emsg, ok ? "ROUND TRIP OK" : "ROUND TRIP BAD"); emsg_t = 600; mode = M_CODE; } }
+        }
+        else if (MK_START == 5) { mode = M_CODE; code_buf[0] = 0; }
+        else if (MK_START == 6) { camp_level(&CW, 0); memset(&PSUB, 0, sizeof PSUB); begin_play(&CW, C_CAMP, -1); }
+    }
+#endif
 #ifdef SWITCH_TEST
     {   // test build: a short course that shows the ON/OFF switch and both block types (switch above the start)
         new_level(&W, TH_MEADOW); W.len = 40;
@@ -1121,6 +1408,8 @@ int main(int argc, char **argv)
         case M_SLOTS: slots_update(); if (mode == M_SLOTS) { if ((gfrm & 1) == 0 || fresh) { draw_scene_top(14); drawt = 1; } if (fresh || any || emsg_t > 0 || confirm_t > 0) { draw_slots(); drawb = 1; } } break;
         case M_CAMP: camp_update(); if (mode == M_CAMP) { if ((gfrm & 1) == 0 || fresh) { draw_scene_top(14); drawt = 1; } if (fresh || any) { draw_camp(); drawb = 1; } } break;
         case M_CHAL: chal_update(); if (mode == M_CHAL) { if ((gfrm & 1) == 0 || fresh) { draw_scene_top(14); drawt = 1; } if (fresh || any) { draw_chal(); drawb = 1; } } break;
+        case M_LESSON: lesson_update(); if (mode == M_LESSON) { if (fresh || any || (gfrm & 15) == 0) { draw_lesson(); drawb = 1; } if (fresh || (gfrm & 7) == 0) { draw_scene_top(14); drawt = 1; } } break;
+        case M_CODE: code_update(); if (mode == M_CODE) { if (fresh || any || emsg_t > 0) { draw_code(); drawb = 1; } if (fresh || (gfrm & 7) == 0) { draw_scene_top(14); drawt = 1; } } break;
         case M_CRED: if (pdown && hit(78, 130, 100, 28, tx_, ty_)) mode = M_MENU; if (kd_ & KEY_B) mode = M_MENU; if (mode == M_CRED) { if ((gfrm & 1) == 0 || fresh) { draw_cred_top(); drawt = 1; } if (fresh) { draw_cred_bottom(); drawb = 1; } } break;
         case M_EDIT: edit_update();         if (pdown) { flash_x = tx_; flash_y = ty_; flash_t = 5; } else if (flash_t > 0) flash_t--;
         if (mode == M_EDIT) {

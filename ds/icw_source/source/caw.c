@@ -20,7 +20,8 @@ static int caw_tex;
 #define CC8(r, g, b) RGB15((r) >> 3, (g) >> 3, (b) >> 3)
 typedef struct { u8 r, g, b; } C3;
 
-static const C3 SKIN[8] = { {250,220,200}, {238,196,170}, {226,180,150}, {200,150,110}, {164,112,80}, {140,96,66}, {110,70,48}, {80,52,36} };
+static const C3 SKIN[9] = { {250,220,200}, {238,196,170}, {226,180,150}, {200,150,110}, {164,112,80}, {140,96,66}, {110,70,48}, {80,52,36},
+                            {168,96,64} };   // tone 9: Austin's own tone, for a townsperson with the same skin (Hemavati). The creator still offers 8 tones.
 static const C3 HAIRC[8] = { {18,14,14}, {46,32,26}, {100,64,40}, {150,70,40}, {220,180,110}, {170,140,90}, {150,150,150}, {72,136,240} };
 static const char *HAIRC_N[8] = { "BLACK", "DARK BROWN", "BROWN", "AUBURN", "BLONDE", "DIRTY BLONDE", "GREY", "BLUE" };
 static const C3 EYES[5] = { {90,60,30}, {40,24,16}, {70,110,170}, {70,120,70}, {130,100,50} };

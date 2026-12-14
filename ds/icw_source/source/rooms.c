@@ -401,7 +401,7 @@ const Look *town_look(int i)
         ready = 1;
         /* 5, 6 and 7 are the three women of Ponyville: JANICE, HEMAVATI and MARIAH. */
         npc_look(&town[5], 1, 1, HAIR_LONG, 4, 3, 0, 6, 8, 4, 0.93f, 0.90f);
-        npc_look(&town[6], 1, 3, HAIR_BUN, 1, 2, 0, 4, 9, 1, 0.90f, 0.93f);
+        npc_look(&town[6], 1, 8, HAIR_BUN, 1, 2, 0, 4, 9, 1, 0.90f, 0.93f);   // Hemavati: tone 9 is Austin's tone
         npc_look(&town[7], 1, 4, HAIR_CURLY, 0, 5, 0, 8, 4, 2, 0.94f, 0.95f);
         for (int k = 0; k < 5; k++) {
             int sex = k & 1;

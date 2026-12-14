@@ -1,6 +1,6 @@
 # ROM pack (14 December 2026, latest): `Notareal_ROMs_all_updated_2026-12-14.zip`
-7,472,505 B, 38 files, the same `roms/<console>` layout, with a fresh `README.txt` (size and md5 per file). New in it:
-**ICW Indie Promotion** 2,059,652 B `f98e9b4b`. The Lakewood crossing now opens east and west as well as north: THE
+7,473,024 B, 38 files, the same `roms/<console>` layout, with a fresh `README.txt` (size and md5 per file). New in it:
+**ICW Indie Promotion** 2,059,652 B `f3db53af` (Hemavati now has Austin's skin tone). The Lakewood crossing now opens east and west as well as north: THE
 BLOCKS and WEST END, two new streets of houses, shops and flats, and Lakewood itself gains LAKEWOOD LOFTS, the gym and
 the crossroads diner. The town has a clock, every person with a schedule walks to work in the morning and home at
 night, and you can take a job at four shops and rent a flat you furnish from the Walton Market furniture aisle. Every

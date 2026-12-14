@@ -1358,3 +1358,24 @@ the night rule so a late shift is possible.
 
 **Not checked:** the third belt (Extreme) on the bottom screen, a title changing hands, and the handheld.
 
+## 27. Hemavati has Austin's skin tone (2026-12-14)
+
+Owner: "Hemavati is an indian girl and should be the same skin tone as austin".
+
+Hemavati is a townsperson, not a cast member: the street and the shop both draw her from `town_look(6)` in `rooms.c`.
+That call asked for skin index 3 of the creator's eight-tone table, a mid tan.
+
+Austin's tone is `SKIN_AUSTIN` in `skin_gen.h`, `RGB15(21,12,8)`. No table tone matched it, so a ninth entry was added
+to `SKIN[]` in `caw.c`: `{168,96,64}`. `168>>3=21`, `96>>3=12`, `64>>3=8`, so `CC8` makes exactly Austin's value, and
+`paint_face()` paints her face from the same entry. The new tone is the last one, and the creator's `OPT_MAX[O_SKIN]`
+stays 8, so the player still gets the same eight tones.
+
+`town_look(6)` now asks for tone 9. One look feeds her body in the street and her portrait card, so they cannot differ.
+
+ROM `icw_wrestling.nds` 2,059,652 B, md5 `f3db53af`. Seen in DeSmuME with a test build that starts at her shop door: her
+face and arms are Austin's deep brown. Not checked: the handheld, and a side-by-side with Austin in one frame.
+
+**Found on the way, not fixed:** Janice, Hemavati and Mariah are cast ids 105..107, and `date_run()` hands that id to
+`cast_name()` and `cast_portrait()`, which index `D[id]` with no bounds check. A date with any of them reads past the
+cast table. Guard both functions before relying on those dates.
+

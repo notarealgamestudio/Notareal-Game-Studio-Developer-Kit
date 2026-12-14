@@ -1,3 +1,19 @@
+## 2026-12-14 - Freebuff - Hemavati has Austin's skin tone
+
+Owner: "Hemavati is an indian girl and should be the same skin tone as austin".
+
+Hemavati is a townsperson (`world.c` cast 106), so her body and painted face come from `town_look(6)` in `rooms.c`.
+That used skin index 3 of the creator's tone table. The table had no tone equal to Austin's `SKIN_AUSTIN`
+(`RGB15(21,12,8)`), so a ninth entry `{168,96,64}` was added to `SKIN[]` in `caw.c`. Its 5-bit value is exactly Austin's,
+and it is the last entry, so the creator still offers its eight tones. `town_look(6)` now asks for tone 9.
+
+ROM `icw_wrestling.nds` 2,059,652 B, md5 `f3db53af`. Seen in DeSmuME: Hemavati at the door of HEMAVATI'S BELTS, her
+face and arms in Austin's deep brown tone. Not checked: the handheld, and a side-by-side with Austin in the same frame.
+
+A bug noticed on the way, not fixed: the Ponyville women are cast ids 105..107, and `date_run()` passes that id to
+`cast_name()` / `cast_portrait()`, which read `D[id]` with no bounds check. Dating Janice, Hemavati or Mariah therefore
+reads past the cast table. It needs a guard before those dates can be trusted.
+
 ## 2026-12-14 - Freebuff - ICW: the owner's belt paintings in the game, and the last schedules
 
 Owner: "I added artwork to the GitHub for belt designs continue building everything that I asked".

@@ -10,6 +10,7 @@
 // No boot film: the plateau is on screen in the first frame. Nothing in this file needs a data block.
 #include <nds.h>
 #include <math.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 #include "font_bin.h"
@@ -189,21 +190,32 @@ static float spawnX = 0.0f, spawnZ = 18.0f;      // the level page can move this
 static int onground = 1, gliding, climbing, paused;
 static float stamina = 100.0f, anim;
 static int radius = 2, coarseLod = 1;   // coarse LOD past the first ring keeps the vertex budget
+static int page, sel = 1;               // bottom screen: 0 panel, 1 level map, 2 fight numbers; and the marker it edits
+static int svDirty, svType = -2, svOK;  // a page changed something; the save chip type (-2 = not asked yet)
+static float svMsgT;
+static const char *svMsg;
+static void sv_save(void);
+static void page_cycle(void);
+static void page_close(void);
 
 // ------------------------------------------------------------------ combat: sword, three enemy kinds, chest
 // Three enemies share one state machine. The husk is quick and fragile. The armoured brute is slower, has more health
 // and raises a shield guard, so light swings bounce off it: hit it from behind, or break the guard with heavy swings.
 // The archer stays back and shoots, so Ash must close on it behind his own shield.
-#define LIGHT_DMG   16
-#define HEAVY_DMG   36
-#define LIGHT_REACH 2.6f
-#define HEAVY_REACH 3.3f
-#define LIGHT_TIME  0.34f
-#define HEAVY_TIME  0.62f
 #define FOE_N       3
 #define FOE_POSTS   3
 #define ARROW_N     4
-#define DUR_MAX     30                      // sword swings before it breaks: 1 a light swing, 3 a heavy one
+#define PL_N        13                      // Ash and sword numbers: the first rows of the tune page
+// Every fight number is a variable with a default, not a #define read at compile time, so the tune page changes the
+// game on the spot and the save file keeps the change. The defaults are the second-pass balance from 2026-12-13.
+static float lightDmg = 16.0f, heavyDmg = 36.0f;
+static float lightReach = 2.6f, heavyReach = 3.3f;
+static float lightTime = 0.34f, heavyTime = 0.62f;
+static float wearMax = 30.0f;               // sword swings before it breaks: 1 a light swing, 3 a heavy one
+static float chestBonus = 25.0f;
+static float walkSpd = 5.0f, runSpd = 9.0f, jumpV = 7.4f;
+static float staminaMax = 100.0f, shieldDrain = 6.0f;
+static float plDef[PL_N];                   // the defaults, captured at boot for the B key
 enum { FOE_HUSK, FOE_BRUTE, FOE_ARCHER };
 enum { FOE_PATROL, FOE_ALERT, FOE_CHASE, FOE_WINDUP, FOE_RECOVER, FOE_STUN, FOE_DEAD };
 
@@ -214,7 +226,7 @@ typedef struct
     // sight m, walk, run, strike m, body, radius, wind-up s, wake s, recover s, ranged stand-off m
     float sight, patrol, chase, strike, scale, rad, wind, wait, rec, keep;
 } FoeKind;
-static const FoeKind FK[FOE_N] =
+static const FoeKind FK_DEF[FOE_N] =
 {
     { "HUSK",  "THE HUSK SAW YOU",  "THE HUSK FALLS",  "ANOTHER HUSK WAKES",       "THE HUSK HIT YOU",
       100, 12, 0, 0, 16.0f, 1.5f, 3.6f, 2.9f, 1.00f, 0.55f, 0.45f, 6.0f, 0.60f, 0.0f },
@@ -230,6 +242,7 @@ static const float POST_DEF[FOE_N][FOE_POSTS][2] =
     { { -13.0f, 32.0f }, { 14.0f, 30.0f }, { -18.0f, -4.0f } }, // archer posts, the first one out of sight of the spawn
 };
 static float POST[FOE_N][FOE_POSTS][2];          // copied from POST_DEF, then moved on the level page
+static FoeKind FK[FOE_N];                       // live copy of FK_DEF: the tune page edits this one
 
 typedef struct { float x, y, z, vx, vy, vz, t; int live; } Arrow;
 static Arrow arrow[ARROW_N];
@@ -248,15 +261,16 @@ static const char *msg;
 static float swT;                       // seconds into the current swing, 0 = no swing
 static int swHeavy, swHitChest, kills;
 static int swHit[FOE_N];                 // a swing hits each target once
-static int dur = DUR_MAX, broken;        // sword swings left, and whether it has broken
-static int levelPage, sel = 1;           // bottom screen on the level map, and the marker it edits
+static int dur = 30, broken;             // sword swings left (from wearMax at boot), and whether it has broken
+static void tune_page(void);
+static void tune_input(float dt, u32 kh, u32 kd);
 static void level_page(void);
 static void level_input(float dt, u32 kh, u32 kd, touchPosition t, int pen);
 
 static float sw_angle(void)
 {
     if (swT <= 0.0f) return 0.0f;
-    float k = swT / (swHeavy ? HEAVY_TIME : LIGHT_TIME);
+    float k = swT / (swHeavy ? heavyTime : lightTime);
     if (k > 1.0f) k = 1.0f;
     k = k * k * (3.0f - 2.0f * k);                 // ease in and out, no per-frame trigonometry table needed
     return -1.3f + 3.2f * k;
@@ -291,7 +305,8 @@ static void hit_foe(int i, int heavy)
     float dx = f->x - px, dz = f->z - pz, d = sqrtf(dx * dx + dz * dz);
     if (d < 0.01f) { dx = sinf(yaw); dz = -cosf(yaw); d = 1.0f; }
     int blocked = k->blocks && f->guarding && f->state != FOE_STUN;
-    f->hp -= blocked ? (heavy ? HEAVY_DMG : LIGHT_DMG) * 25 / 100 : (heavy ? HEAVY_DMG : LIGHT_DMG);
+    int dmg = (int)(heavy ? heavyDmg : lightDmg);
+    f->hp -= blocked ? dmg * 25 / 100 : dmg;
     f->hurt = 0.16f;
     if (blocked)
     {
@@ -339,7 +354,7 @@ static void open_chest(void)
 {
     if (chest.open) return;
     chest.open = 1; chest.t = 0.001f;
-    maxhp += 25.0f; hp = maxhp;
+    maxhp += chestBonus; hp = maxhp;
     msg = "CHEST OPEN: MAX HP +25"; msgT = 3.5f;
 }
 // A broken sword is replaced at the chest, so the loop never leaves Ash unarmed.
@@ -347,7 +362,7 @@ static void take_sword(void)
 {
     float dx = chest.x - px, dz = chest.z - pz;
     if (!broken || dx * dx + dz * dz > 3.0f * 3.0f) return;
-    dur = DUR_MAX; broken = 0;
+    dur = (int)wearMax; broken = 0;
     msg = "A FRESH SWORD FROM THE CHEST"; msgT = 2.6f;
 }
 static const char *foe_state(int i)
@@ -516,7 +531,7 @@ static void combat_update(float dt)
             {
                 if (swHit[i] || foe[i].state == FOE_DEAD) continue;
                 float rx = foe[i].x - px, rz = foe[i].z - pz, d = sqrtf(rx * rx + rz * rz);
-                if (d >= (swHeavy ? HEAVY_REACH : LIGHT_REACH)) continue;
+                if (d >= (swHeavy ? heavyReach : lightReach)) continue;
                 float dot = d > 0.01f ? (rx * sinf(yaw) - rz * cosf(yaw)) / d : 1.0f;
                 if (dot > (swHeavy ? 0.30f : 0.62f)) { hit_foe(i, swHeavy); swHit[i] = 1; }
             }
@@ -526,7 +541,7 @@ static void combat_update(float dt)
                 if (rx * rx + rz * rz < 2.6f * 2.6f) { open_chest(); swHitChest = 1; }
             }
         }
-        if (swT > (swHeavy ? HEAVY_TIME : LIGHT_TIME)) swT = 0.0f;
+        if (swT > (swHeavy ? heavyTime : lightTime)) swT = 0.0f;
     }
     for (int i = 0; i < FOE_N; i++) foe_update(i, dt);
     if (chest.open && chest.t < 1.0f) { chest.t += dt * 2.0f; if (chest.t > 1.0f) chest.t = 1.0f; }
@@ -859,13 +874,13 @@ static void hud(void)
     const u16 grn = RGB15(10, 26, 10) | BIT(15), red = RGB15(28, 8, 8) | BIT(15);
     fbp = botb; rect(0, 0, 256, 192, bg);
     text(6, 4, "LEGEND OF STEVIE", gold);
-    text(6, 14, "PROTO A+B+C FIGHT: HUSK BRUTE ARCHER", gr);
+    text(6, 14, "PROTO A+B+C: HUSK BRUTE ARCHER", gr);
     sprintf(b, "FPS %d.%d   EMU FRAME %d.%d MS (NOT DS)", fps10 / 10, fps10 % 10, msEmu / 10, msEmu % 10); text(6, 28, b, wh);
     sprintf(b, "POLYS %d  VERTS %d  SECTORS %d", polyCount, vertCount, secCount); text(6, 40, b, wh);
     sprintf(b, "GEOM LOAD %d%% OF DS LIMIT AT 60 FPS", vertCount * 60 / (VERTS_PER_SEC / 100)); text(6, 50, b, vertCount * 60 / (VERTS_PER_SEC / 100) > 100 ? red : gr);
     text(6, 62, "STAMINA", gr); rect(64, 62, 120, 6, RGB15(4, 4, 6) | BIT(15));
-    rect(64, 62, (int)(120 * stamina / 100.0f), 6, stamina > 25 ? grn : red);
-    sprintf(b, "%d", (int)(stamina + 0.5f)); text(188, 62, b, stamina > 25 ? wh : red);
+    rect(64, 62, (int)(120 * stamina / staminaMax), 6, stamina > staminaMax * 0.25f ? grn : red);
+    sprintf(b, "%d", (int)(stamina + 0.5f)); text(188, 62, b, stamina > staminaMax * 0.25f ? wh : red);
     sprintf(b, "X %d  Z %d  Y %d  %s%s", (int)px, (int)pz, (int)py, climbing ? "CLIMB " : "", onground ? "GROUND" : "AIR");
     text(6, 72, b, gr);
     int mx = 6, my = 86, ms = 4;
@@ -881,6 +896,9 @@ static void hud(void)
     rect(196, 1, 56, 12, RGB15(7, 9, 8) | BIT(15));
     rect(196, 1, 56, 1, gr); rect(196, 12, 56, 1, gr); rect(196, 1, 1, 12, gr); rect(251, 1, 1, 12, gr);
     text(209, 3, "LEVEL", wh);
+    rect(196, 15, 56, 12, RGB15(7, 9, 8) | BIT(15));
+    rect(196, 15, 56, 1, gr); rect(196, 26, 56, 1, gr); rect(196, 15, 1, 12, gr); rect(251, 15, 1, 12, gr);
+    text(212, 17, "TUNE", wh);
     text(78, 102, paused ? "PAUSED" : (blocking ? "SHIELD UP" : "RUNNING"), paused ? gold : grn);
     sprintf(b, "ASH HP %d/%d", (int)(hp + 0.5f), (int)(maxhp + 0.5f)); text(78, 112, b, wh);
     rect(78, 121, 172, 6, RGB15(4, 4, 6) | BIT(15));
@@ -888,7 +906,7 @@ static void hud(void)
     sprintf(b, "HUSK   %d/%d  %s", foe[0].hp, FK[0].maxhp, foe_state(0)); text(78, 130, b, wh);
     sprintf(b, "BRUTE  %d/%d  %s", foe[1].hp, FK[1].maxhp, foe_state(1)); text(78, 139, b, RGB15(30, 24, 10) | BIT(15));
     sprintf(b, "ARCHER %d/%d  %s", foe[2].hp, FK[2].maxhp, foe_state(2)); text(78, 148, b, RGB15(12, 26, 12) | BIT(15));
-    sprintf(b, "KILLS %d   SWORD %d/%d", kills, dur, DUR_MAX); text(78, 157, b, broken ? red : gr);
+    sprintf(b, "KILLS %d   SWORD %d/%d", kills, dur, (int)wearMax); text(78, 157, b, broken ? red : gr);
     text(78, 166, msg && msgT > 0.0f ? msg
         : (broken ? "SWORD BROKEN - GO TO THE CHEST" : (chest.open ? "CHEST OPEN" : "SWING NEAR THE CHEST TO OPEN IT")), gold);
     text(6, 174, "PAD MOVE B JUMP X RUN Y SHIELD-GLIDE", gr);
@@ -911,16 +929,18 @@ static void step(float dt)
     static int lx = -1, ly = -1, drag, penWas;
     static int aWas; static float aHold;
 
-    if (kd & KEY_SELECT) { levelPage ^= 1; blocking = 0; }
+    if (kd & KEY_SELECT) { page_cycle(); blocking = 0; }
     // Take the pen bit straight from the mailbox. The merged key word above carries it too, but the ARM7's
     // frame counter starts late here, and a tap must not wait for it; 0xFFFF is the fill before the first poll.
     int pen = ((mb->keyxy & KEY_TOUCH) && mb->keyxy != 0xFFFF) ? 1 : 0;
     int tabHit = pen && t.px >= 196 && t.px <= 252 && t.py >= 1 && t.py <= 13;
-    if (pen && !penWas && tabHit) { levelPage = 1; blocking = 0; }   // the LEVEL tab on the panel is a touch button too
+    int tabTune = pen && t.px >= 196 && t.px <= 252 && t.py >= 15 && t.py <= 27;
+    if (pen && !penWas && tabHit) { page = 1; blocking = 0; }    // the LEVEL tab on the panel is a touch button too
+    if (pen && !penWas && tabTune) { page = 2; blocking = 0; }   // and so is TUNE
     if (pen && !penWas) drag = 1;
     if (pen)
     {
-        if (drag && !levelPage && !tabHit && lx >= 0) { camyaw += (t.px - lx) * 0.012f; campitch -= (t.py - ly) * 0.008f; }
+        if (drag && page == 0 && !tabHit && !tabTune && lx >= 0) { camyaw += (t.px - lx) * 0.012f; campitch -= (t.py - ly) * 0.008f; }
         lx = t.px; ly = t.py;
     }
     else lx = ly = -1;
@@ -934,20 +954,26 @@ static void step(float dt)
         if (swT > 0.0f) swT = 0.0f;
         combat_update(dt);
         if (deadT <= 0.0f)
-        { px = spawnX; pz = spawnZ; py = ground(px, pz); vy = 0; onground = 1; hp = maxhp; stamina = 100.0f;
-          dur = DUR_MAX; broken = 0; }        // going down is a reset: full health and a fresh sword, at the spawn marker
+        { px = spawnX; pz = spawnZ; py = ground(px, pz); vy = 0; onground = 1; hp = maxhp; stamina = staminaMax;
+          dur = (int)wearMax; broken = 0; }   // going down is a reset: full health and a fresh sword, at the spawn marker
         return;
     }
-    if (levelPage)
+    if (page == 1)
     {
         level_input(dt, kh, kd, t, pen);
         combat_update(dt);                        // the fight keeps running, so a moved post or prop is seen at once
         return;
     }
+    if (page == 2)
+    {
+        tune_input(dt, kh, kd);
+        combat_update(dt);                        // a changed number is in the fight on the next swing
+        return;
+    }
 
     // Y is the shield on the ground and the paraglider in the air. A raised shield spends stamina slowly.
     blocking = ((kh & KEY_Y) && onground && swT <= 0.0f && hp > 0.0f && stamina > 2.0f) ? 1 : 0;
-    if (blocking) { stamina -= 6.0f * dt; if (stamina < 0.0f) stamina = 0.0f; }
+    if (blocking) { stamina -= shieldDrain * dt; if (stamina < 0.0f) stamina = 0.0f; }
 
     // A is the sword: a tap swings light, holding it and letting go swings heavy
     if (kh & KEY_A) { if (!aWas) aHold = 0.0f; aHold += dt; }
@@ -969,7 +995,7 @@ static void step(float dt)
     float len = sqrtf(mf * mf + mr * mr); if (len > 0) { mf /= len; mr /= len; }
     float slope = gslope(px, pz);
     climbing = moving && slope > 1.2f && stamina > 1.0f;         // steep ground is climbed automatically now
-    float speed = (kh & KEY_X) ? 9.0f : 5.0f;
+    float speed = (kh & KEY_X) ? runSpd : walkSpd;
     if (swT > 0.0f) speed *= 0.35f;                             // a swing slows Ash down
     if (blocking) speed *= 0.35f;                                // so does a raised shield
     if (climbing) { speed *= 0.55f; stamina -= 18.0f * dt; }
@@ -999,14 +1025,14 @@ static void step(float dt)
     if (onground) py = ground(px, pz);
     if (moving) { anim += dt * (speed > 6.0f ? 13.0f : 8.0f); if (swT <= 0.0f) yaw = atan2f(dx, -dz); }
 
-    if ((kd & KEY_B) && onground) { vy = 7.4f; onground = 0; }
+    if ((kd & KEY_B) && onground) { vy = jumpV; onground = 0; }
     gliding = (!onground && (kh & KEY_Y) && stamina > 1.0f && vy < 2.0f);
     if (gliding) { vy -= 2.4f * dt; stamina -= 7.0f * dt; if (vy < -2.4f) vy = -2.4f; }
     else vy -= 22.0f * dt;
     py += vy * dt;
     float gy = ground(px, pz);
     if (py <= gy) { py = gy; vy = 0; onground = 1; } else onground = 0;
-    if (onground && !climbing && stamina < 100.0f) { stamina += 22.0f * dt; if (stamina > 100.0f) stamina = 100.0f; }
+    if (onground && !climbing && stamina < staminaMax) { stamina += 22.0f * dt; if (stamina > staminaMax) stamina = staminaMax; }
     // A raised shield turns Ash toward the nearest enemy, so the body behind the shield is the one about to swing.
     // The old test compared a squared distance with 20, so it only turned him inside 4.5 m and walked into blows
     // with his side open; an arrow is only faced when no enemy is left to face.
@@ -1087,6 +1113,7 @@ static void marker_get(int s, float *x, float *z)
 }
 static void marker_set(int s, float x, float z)
 {
+    svDirty = 1;                                  // the save file keeps the new place
     if (x < -SPAN * 0.5f + 3) x = -SPAN * 0.5f + 3;
     if (x >  SPAN * 0.5f - 3) x =  SPAN * 0.5f - 3;
     if (z < -SPAN * 0.5f + 3) z = -SPAN * 0.5f + 3;
@@ -1096,6 +1123,15 @@ static void marker_set(int s, float x, float z)
     { int i = (s - 1) / FOE_POSTS, p = (s - 1) % FOE_POSTS; POST[i][p][0] = x; POST[i][p][1] = z; return; }
     if (s == FOE_N * FOE_POSTS + 1) { chest.x = x; chest.z = z; return; }
     int k = s - (FOE_N * FOE_POSTS + 2); PILL[k].x = x; PILL[k].z = z;
+}
+// The map and the tune page are the editor; a save file is what makes an edit stick. Closing a page writes the save
+// when a page changed anything.
+static void page_close(void) { if (svDirty) sv_save(); page = 0; }
+static void page_cycle(void)
+{
+    int next = (page + 1) % 3;
+    if (page != 0 && svDirty) sv_save();
+    page = next;
 }
 static void marker_reset(int s)
 {
@@ -1226,7 +1262,7 @@ static void level_input(float dt, u32 kh, u32 kd, touchPosition t, int pen)
     {
         if (t.px >= 180 && t.px <= 252 && t.py >= 130 && t.py <= 143)
         { radius++; if (radius > 4) { radius = 1; coarseLod ^= 1; } }
-        else if (t.px >= 180 && t.px <= 252 && t.py >= 146 && t.py <= 159) levelPage = 0;
+        else if (t.px >= 180 && t.px <= 252 && t.py >= 146 && t.py <= 159) page_close();
         else if (t.px >= MAP_X && t.px < MAP_X + MAP_W && t.py >= MAP_Y && t.py < MAP_Y + MAP_H)
         {
             int best = -1, bd = 12 * 12;         // a tap picks the marker under the pen, then the pen drags it
@@ -1245,6 +1281,288 @@ static void level_input(float dt, u32 kh, u32 kd, touchPosition t, int pen)
     pPen = pen;
 }
 
+// ------------------------------------------------------------------ fight numbers page
+// Every number the fight uses is on this page: Ash and the sword first, then all twelve numbers of the husk, the
+// brute and the archer. UP/DOWN picks a row, LEFT/RIGHT changes the value (hold it for faster), B puts one row back,
+// SELECT closes and writes the save. The page edits the same variables the fight reads, so a new number is in the
+// next swing and nothing is copied on close. This is the studio's no-code rule for the engine: the game's numbers
+// are a page, not a source file.
+#define TUNE_N    (PL_N + FOE_N * 12)
+#define TUNE_ROWS 11
+typedef struct { const char *name; float lo, hi, step; } PlField;
+static const PlField PLF[PL_N] =
+{
+    { "LIGHT DAMAGE",  1, 99, 1 }, { "HEAVY DAMAGE", 1, 199, 1 },
+    { "LIGHT REACH", 0.5f, 6, 0.5f }, { "HEAVY REACH", 0.5f, 6, 0.5f },
+    { "LIGHT TIME", 0.1f, 2, 0.05f }, { "HEAVY TIME", 0.1f, 2, 0.05f },
+    { "SWORD WEAR",    1, 200, 1 }, { "CHEST HEALTH", 0, 100, 5 },
+    { "WALK SPEED",    1, 20, 1 }, { "RUN SPEED", 1, 30, 1 }, { "JUMP", 1, 20, 1 },
+    { "STAMINA MAX",  10, 200, 10 }, { "SHIELD DRAIN", 0, 30, 1 },
+};
+typedef struct { int off; int isInt; float lo, hi, step; } FoeField;
+static const FoeField FKF[12] =
+{
+    { offsetof(FoeKind, maxhp),  1,  10, 999,  10 },
+    { offsetof(FoeKind, dmg),    1,   1, 99,   1 },
+    { offsetof(FoeKind, sight),  0,   2, 40,   1 },
+    { offsetof(FoeKind, patrol), 0,   0, 8,    0.5f },
+    { offsetof(FoeKind, chase),  0, 0.5f, 14,  0.5f },
+    { offsetof(FoeKind, strike), 0,   1, 6,    0.5f },
+    { offsetof(FoeKind, scale),  0, 0.6f, 2.5f, 0.1f },
+    { offsetof(FoeKind, rad),    0, 0.2f, 2,   0.1f },
+    { offsetof(FoeKind, wind),   0, 0.1f, 3,   0.1f },
+    { offsetof(FoeKind, wait),   0,   2, 30,   1 },
+    { offsetof(FoeKind, rec),    0, 0.2f, 5,   0.2f },
+    { offsetof(FoeKind, keep),   0,   0, 20,   1 },
+};
+static const char *const FKF_NAME[12] =
+{
+    "HP", "DAMAGE", "SIGHT", "PATROL", "CHASE", "STRIKE",
+    "BODY", "RADIUS", "WIND-UP", "WAKE", "RECOVER", "KEEP",
+};
+static int tsel, ttop;
+
+static float *pl_ptr(int i)
+{
+    static float *const P[PL_N] =
+    {
+        &lightDmg, &heavyDmg, &lightReach, &heavyReach, &lightTime, &heavyTime, &wearMax,
+        &chestBonus, &walkSpd, &runSpd, &jumpV, &staminaMax, &shieldDrain,
+    };
+    return P[i];
+}
+static int tune_foe(int i) { return (i - PL_N) / 12; }
+static int tune_field(int i) { return (i - PL_N) % 12; }
+static float tune_get(int i)
+{
+    if (i < PL_N) return *pl_ptr(i);
+    const FoeField *q = &FKF[tune_field(i)];
+    char *b = (char *)&FK[tune_foe(i)] + q->off;
+    return q->isInt ? (float)*(int *)b : *(float *)b;
+}
+static float tune_def(int i)
+{
+    if (i < PL_N) return plDef[i];
+    const FoeField *q = &FKF[tune_field(i)];
+    const char *b = (const char *)&FK_DEF[tune_foe(i)] + q->off;
+    return q->isInt ? (float)*(const int *)b : *(const float *)b;
+}
+static float tune_lo(int i) { return i < PL_N ? PLF[i].lo : FKF[tune_field(i)].lo; }
+static float tune_hi(int i) { return i < PL_N ? PLF[i].hi : FKF[tune_field(i)].hi; }
+static float tune_step(int i) { return i < PL_N ? PLF[i].step : FKF[tune_field(i)].step; }
+static void tune_set(int i, float v)
+{
+    float lo = tune_lo(i), hi = tune_hi(i), st = tune_step(i);
+    float n = (v - lo) / st;                    // snap to the step, so 0.05 steps do not drift or print 30.000001
+    v = lo + (float)(int)(n < 0 ? n - 0.5f : n + 0.5f) * st;
+    if (v < lo) v = lo;
+    if (v > hi) v = hi;
+    if (i < PL_N) *pl_ptr(i) = v;
+    else
+    {
+        int f = tune_foe(i);
+        const FoeField *q = &FKF[tune_field(i)];
+        char *b = (char *)&FK[f] + q->off;
+        if (q->isInt) *(int *)b = (int)(v + 0.5f); else *(float *)b = v;
+        if (foe[f].hp > FK[f].maxhp) foe[f].hp = FK[f].maxhp;
+    }
+    if (stamina > staminaMax) stamina = staminaMax;
+    if (dur > (int)wearMax) dur = (int)wearMax;
+    svDirty = 1;
+}
+static void tune_nudge(int i, int dir) { tune_set(i, tune_get(i) + dir * tune_step(i)); }
+static const char *tune_label(int i)
+{
+    static char b[32];
+    if (i < PL_N) return PLF[i].name;
+    sprintf(b, "%s %s", FK_DEF[tune_foe(i)].name, FKF_NAME[tune_field(i)]);
+    return b;
+}
+static void tune_value(char *b, int i)
+{
+    float v = tune_get(i), st = tune_step(i);
+    if (st >= 1.0f) sprintf(b, "%d", (int)(v + (v < 0 ? -0.5f : 0.5f)));
+    else if (st >= 0.1f) sprintf(b, "%.1f", v);
+    else sprintf(b, "%.2f", v);
+}
+static void tune_input(float dt, u32 kh, u32 kd)
+{
+    static int tdir, vdirWas; static float thold, tacc, vhold, vacc;
+    int vdir = (kh & KEY_UP) ? -1 : ((kh & KEY_DOWN) ? 1 : 0);
+    if (vdir == 0) { vdirWas = 0; vhold = 0.0f; vacc = 0.0f; }
+    else if (vdir != vdirWas)
+    {
+        vdirWas = vdir; vhold = 0.0f; vacc = 0.0f;
+        tsel += vdir; if (tsel < 0) tsel = TUNE_N - 1; if (tsel >= TUNE_N) tsel = 0;
+    }
+    else
+    {
+        vhold += dt;
+        if (vhold > 0.35f)
+        {
+            vacc += dt;
+            while (vacc > 0.05f)
+            {
+                vacc -= 0.05f;
+                tsel += vdir; if (tsel < 0) tsel = TUNE_N - 1; if (tsel >= TUNE_N) tsel = 0;
+            }
+        }
+    }
+    if (kd & KEY_B)
+    {
+        tune_set(tsel, tune_def(tsel));
+        if (tsel >= PL_N) foe[tune_foe(tsel)].hp = FK[tune_foe(tsel)].maxhp;
+    }
+    int dir = (kh & KEY_LEFT) ? -1 : ((kh & KEY_RIGHT) ? 1 : 0);
+    if (dir == 0) { tdir = 0; thold = 0.0f; tacc = 0.0f; }
+    else if (dir != tdir) { tdir = dir; thold = 0.0f; tacc = 0.0f; tune_nudge(tsel, dir); }
+    else
+    {
+        thold += dt;
+        if (thold > 0.40f)
+        {
+            tacc += dt;
+            while (tacc > 0.06f) { tacc -= 0.06f; tune_nudge(tsel, dir); }
+        }
+    }
+    if (tsel < ttop) ttop = tsel;
+    if (tsel >= ttop + TUNE_ROWS) ttop = tsel - TUNE_ROWS + 1;
+    if (ttop > TUNE_N - TUNE_ROWS) ttop = TUNE_N - TUNE_ROWS;
+    if (ttop < 0) ttop = 0;
+}
+static void tune_page(void)
+{
+    char b[40];
+    const u16 bg = RGB15(2, 2, 4) | BIT(15), wh = RGB15(28, 28, 30) | BIT(15),
+              gr = RGB15(15, 16, 18) | BIT(15), gold = RGB15(28, 22, 8) | BIT(15),
+              red = RGB15(28, 8, 8) | BIT(15), bar = RGB15(9, 12, 9) | BIT(15);
+    fbp = botb; rect(0, 0, 256, 192, bg);
+    text(6, 3, "FIGHT NUMBERS - SELECT CLOSES AND SAVES", gold);
+    text(6, 13, "UP/DOWN PICK  LEFT/RIGHT CHANGE  B DEFAULT", gr);
+    for (int r = 0; r < TUNE_ROWS; r++)
+    {
+        int i = ttop + r;
+        if (i >= TUNE_N) break;
+        int y = 25 + r * 12;
+        if (i == tsel)
+        {
+            rect(2, y - 2, 252, 11, RGB15(11, 13, 9) | BIT(15));
+            rect(2, y - 2, 2, 11, gold);
+        }
+        text(8, y, tune_label(i), i == tsel ? wh : gr);
+        tune_value(b, i);
+        text(200, y, b, i == tsel ? gold : wh);
+    }
+    rect(246, 25, 3, TUNE_ROWS * 12 - 2, bar);
+    {
+        int h = (TUNE_ROWS * 12 - 2) * TUNE_ROWS / TUNE_N;
+        int y = 25 + (TUNE_ROWS * 12 - 2 - h) * ttop / (TUNE_N - TUNE_ROWS > 0 ? TUNE_N - TUNE_ROWS : 1);
+        rect(246, y, 3, h < 3 ? 3 : h, wh);
+    }
+    if (svType > 0) text(6, 162, "THEY ARE LIVE, AND THE SAVE KEEPS THEM", gr);
+    else { sprintf(b, "NO SAVE CHIP (TYPE %d) - LIVE ONLY", svType); text(6, 162, b, red); }
+    text(6, 172, svMsg && svMsgT > 0.0f ? svMsg : "SAVE KEEPS THE LAYOUT TOO", svMsg && svMsgT > 0.0f ? gold : gr);
+    sprintf(b, "ROW %d OF %d", tsel + 1, TUNE_N);
+    text(6, 182, b, gr);
+}
+
+// ------------------------------------------------------------------ save file (cartridge EEPROM)
+// The level page and the fight-number page both write to the cartridge save, so an edit is still there after a
+// power-off. libnds's cardReadEeprom/cardWriteEeprom do the chip work: type 1 is 512 bytes in 8-byte writes, type 2
+// is 8 KB in 128-byte pages, type 3 is flash and needs a sector erase first. With no chip the pages still work and
+// the panel says so. The record carries a magic word and a checksum, so a blank or damaged save starts from the
+// defaults instead of loading rubbish.
+#define SV_MAGIC 0x31565453u                    // "STV1"
+#define SV_BUF   512
+typedef struct
+{
+    u32 magic, crc;
+    float spawn[2];
+    float post[FOE_N][FOE_POSTS][2];
+    float pill[4][2];
+    float chestx, chestz;
+    float pl[PL_N];
+    float fk[FOE_N][12];
+} StevSave;
+static u32 sv_crc(const u8 *p, u32 n)
+{
+    u32 h = 2166136261u;
+    for (u32 i = 0; i < n; i++) { h ^= p[i]; h *= 16777619u; }
+    return h;
+}
+static u32 sv_unit(int t) { return t == 2 ? 128 : (t == 3 ? 256 : 8); }
+// Not every emulator or cartridge answers the ID probe that cardEepromGetType() sends. When it says "no chip", write
+// eight test bytes near the end of the smallest chip and read them back for type 1, then for type 2. The test sits at
+// the far end of the chip, not at the start, so it cannot damage the record this code reads at address 0.
+static int sv_type(void)
+{
+    if (svType != -2) return svType;
+    svType = cardEepromGetType();
+    if (svType > 0) return svType;
+    static const u8 pat[8] = { 0x53, 0x54, 0x56, 0x31, 0xA5, 0x5A, 0x11, 0x22 };
+    static u8 w[256], back[256];
+    svType = -1;
+    for (int t = 1; t <= 2; t++)
+    {
+        u32 unit = sv_unit(t), at = t == 1 ? 512 - unit : 8192 - unit;
+        memset(w, 0, sizeof w); memcpy(w, pat, 8);
+        memset(back, 0, sizeof back);
+        cardWriteEeprom(at, w, unit, t);
+        cardReadEeprom(at, back, unit, t);
+        if (!memcmp(back, pat, 8)) { svType = t; break; }
+    }
+    return svType;
+}
+static void sv_fill(StevSave *s)
+{
+    memset(s, 0, sizeof *s);
+    s->magic = SV_MAGIC;
+    s->spawn[0] = spawnX; s->spawn[1] = spawnZ;
+    memcpy(s->post, POST, sizeof s->post);
+    memcpy(s->pill, PILL, sizeof s->pill);
+    s->chestx = chest.x; s->chestz = chest.z;
+    for (int i = 0; i < PL_N; i++) s->pl[i] = *pl_ptr(i);
+    for (int f = 0; f < FOE_N; f++) for (int k = 0; k < 12; k++) s->fk[f][k] = tune_get(PL_N + f * 12 + k);
+    s->crc = sv_crc((u8 *)s + 8, sizeof *s - 8);
+}
+static void sv_save(void)
+{
+    static StevSave s; static u8 buf[SV_BUF];
+    int t = sv_type();
+    svDirty = 0;
+    if (t <= 0) { svOK = 0; svMsg = "NO SAVE CHIP"; svMsgT = 2.2f; return; }
+    if (sizeof s > SV_BUF) { svOK = 0; return; }
+    sv_fill(&s);
+    u32 unit = sv_unit(t), n = ((u32)sizeof s + unit - 1) / unit * unit;
+    memset(buf, 0, sizeof buf); memcpy(buf, &s, sizeof s);
+    if (t == 3) cardEepromSectorErase(0);
+    for (u32 a = 0; a < n; a += unit) cardWriteEeprom(a, buf + a, unit, t);
+    svOK = 1; svMsg = "SAVED TO THE CARTRIDGE"; svMsgT = 2.6f;
+}
+static void sv_load(void)
+{
+    static StevSave s; static u8 buf[SV_BUF];
+    int t = sv_type();
+    if (t <= 0 || sizeof s > SV_BUF) return;
+    u32 unit = sv_unit(t), n = ((u32)sizeof s + unit - 1) / unit * unit;
+    memset(buf, 0, sizeof buf);
+    for (u32 a = 0; a < n; a += unit) cardReadEeprom(a, buf + a, unit, t);
+    memcpy(&s, buf, sizeof s);
+    if (s.magic != SV_MAGIC || s.crc != sv_crc((u8 *)&s + 8, sizeof s - 8)) return;   // blank or damaged: defaults
+    spawnX = s.spawn[0]; spawnZ = s.spawn[1];
+    memcpy(POST, s.post, sizeof POST);
+    memcpy(PILL, s.pill, sizeof PILL);
+    chest.x = s.chestx; chest.z = s.chestz;
+    for (int i = 0; i < PL_N; i++) *pl_ptr(i) = s.pl[i];
+    for (int f = 0; f < FOE_N; f++) for (int k = 0; k < 12; k++) tune_set(PL_N + f * 12 + k, s.fk[f][k]);
+    svDirty = 0; svOK = 1;
+}
+static void tune_defaults(void)
+{
+    memcpy(FK, FK_DEF, sizeof FK);
+    for (int i = 0; i < PL_N; i++) plDef[i] = *pl_ptr(i);
+}
+
 // ------------------------------------------------------------------ setup
 static void layout_defaults(void)
 {
@@ -1256,6 +1574,8 @@ static void layout_defaults(void)
 static void setup_world(void)
 {
     layout_defaults();
+    tune_defaults();
+    sv_load();                                    // a saved layout and tune replace the defaults, if the chip answers
     for (int i = 0; i < 512; i++) SIN[i] = (s16)(sinf(i * 6.2831853f / 512.0f) * 4096.0f);
     for (int z = 0; z < HNV; z++) for (int x = 0; x < HNV; x++)
         H[z * HNV + x] = hcalc((int)(x * CELL - SPAN * 0.5f), (int)(z * CELL - SPAN * 0.5f));
@@ -1288,6 +1608,7 @@ int main(void)
 
     setup_world();
     grassTex = mk_grass();
+    dur = (int)wearMax; stamina = staminaMax;      // the save file may have changed both
     px = spawnX; pz = spawnZ; py = ground(px, pz);
     for (int i = 0; i < FOE_N; i++)
     {
@@ -1300,9 +1621,20 @@ int main(void)
 
     for (;;)
     {
-        if ((hudFrames & 7) == 0) { if (levelPage) level_page(); else hud(); dmaCopy(botb, botv, sizeof botb); }   // 10 Hz
+        if ((hudFrames & 7) == 0)
+        {
+            if (page == 1) level_page(); else if (page == 2) tune_page(); else hud();
+            dmaCopy(botb, botv, sizeof botb);      // 10 Hz
+        }
         hudFrames++;
         step(1.0f / 60.0f);
+        // Some cartridges and emulators do not answer the save probe on the very first frame. Ask again a second in,
+        // then twice more, and load what the chip holds before the player has had time to change anything.
+        if ((frames == 60 || frames == 180 || frames == 400) && svType <= 0)
+        {
+            svType = -2;
+            if (sv_type() > 0 && !svOK) sv_load();
+        }
         render();
         u16 now = TIMER2_DATA; ticks += (u16)(now - lastT); lastT = now;
         msEmu = ticks * 1000 / 32768; ticks = 0;

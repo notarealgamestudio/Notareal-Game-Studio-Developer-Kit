@@ -83,6 +83,31 @@ VERIFY: Not verified. The pad path is proven; the touch path stays written and u
 ```
 
 ```
+PROBLEM: The save page reports no cartridge chip, so nothing survives a reboot in the emulator.
+CONTEXT: stevie3d save file; BlocksDS libnds card EEPROM; py-desmume harness with --save 1, 2 and 5.
+CAUSE: Not settled. cardEepromGetType() returns -1 and an 8-byte write-and-read test near the end of the chip also
+    fails, so the ROM never sees an EEPROM device; DeSmuME prints "BackupDevice: size = 64 Kbit" only when the type is
+    set after the ROM is open, which is also after the boot probe has run. py-desmume's backup export also returns
+    False, so a .dsv could not be carried between two runs.
+FIX: Partial. sv_type() falls back to a write-and-read test for type 1 then type 2 at the far end of the chip, and the
+    probe is repeated at frames 60, 180 and 400. The record carries a magic word and a checksum, so a blank or damaged
+    save is refused instead of loading rubbish.
+VERIFY: Not verified. Every run printed NO SAVE CHIP (TYPE -1) - LIVE ONLY. The first thing to try on the RG DS Plus
+    is DraStic with its save type set to EEPROM 64K; if the page then shows a type, change a number, power off and look
+    for it again.
+```
+
+```
+PROBLEM: A fight number was still a #define, so changing it meant a source edit and a rebuild.
+CONTEXT: stevie3d fight balance; the studio's no-code rule.
+CAUSE: LIGHT_DMG, HEAVY_TIME, DUR_MAX and the FK[] table were compile-time constants.
+FIX: Turn them into variables with defaults (lightDmg, heavyTime, wearMax, chestBonus, walkSpd, ...), make FK a live
+    copy of FK_DEF, and add a 49-row page that edits them through offsetof() on one small field table. Snap each value
+    to its step, or 0.05 s fields drift and print 0.30000001.
+VERIFY: The page at row 14, one LEFT, panel HUSK 90/90; shots/stevie3d_tune_page.png and stevie3d_tune_live.png.
+```
+
+```
 PROBLEM: A broken sword left Ash with no attack.
 CONTEXT: stevie3d fight, sword wear.
 CAUSE: Wear counted down with no path back.

@@ -1,3 +1,27 @@
+## 2026-12-14 - Freebuff - Legend Of Stevie: the fight numbers are a page, and a save file for it
+
+Owner: "now let's get back to work on legend of Stevie".
+
+SELECT now cycles three bottom screens: the panel, the level map and a new fight-number page. The page lists all 49
+numbers the fight reads - 13 for Ash and the sword (light and heavy damage, reach and time, sword wear, chest health,
+walk, run, jump, stamina maximum, shield drain) and 12 for each enemy kind (health, damage, sight, patrol, chase,
+strike, body, radius, wind-up, wake, recover, stand-off). UP/DOWN picks a row and holds to scroll, LEFT/RIGHT changes
+the value and holds to repeat, B puts one row back, SELECT closes and writes the save. The compile-time #defines are
+gone: the numbers are variables, the enemy table is a live copy of its default table, and each value snaps to its
+step. Closing a page writes a 264-byte record (magic, checksum, spawn, nine posts, four props, chest, 13 player and 36
+enemy numbers) to the cartridge EEPROM, and boot reads it back.
+
+ROM `nr_stevie3d.nds` 122,756 B, md5 `fbd14dda13f1e09b59ab31c0718e504d`. Seen in DeSmuME: row 14 `HUSK HP 100` of 49
+after thirteen DOWN presses, one LEFT made it 90, and the panel then read `HUSK 90/90 CHASE`, so the page changes the
+number the fight uses; the three-screen cycle goes back to the panel; frame 120 of a no-key boot is still the plateau.
+Shots: `shots/stevie3d_tune_page.png`, `shots/stevie3d_tune_live.png`, `shots/stevie3d_boot_tune.png`.
+
+Not checked: the save. `cardEepromGetType()` and a fallback eight-byte write-and-read test both return -1 in DeSmuME at
+save types 1, 2 and 5, with retries at frames 60, 180 and 400, so the page prints `NO SAVE CHIP (TYPE -1) - LIVE ONLY`;
+no frame has shown a number surviving a restart, and py-desmume's backup export returned False so a `.dsv` could not
+carry a save between runs. Also not checked: the TUNE touch tab, the stylus, and hardware. `ds/tools/dsrun.py` gained
+`--save`, `--savin` and `--savout` for this work.
+
 ## 2026-12-14 - Freebuff - Six life-sim paths checked in DeSmuME, six faults fixed
 
 Owner: "Check the date place menu, the warm line, the $50 favour, the gift, the sell key and the partner in the flat

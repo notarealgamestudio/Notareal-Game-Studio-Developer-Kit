@@ -31,7 +31,7 @@ BLOCKSDSEXT=/tmp/bd/thirdparty/blocksds/external \
 PATH=/tmp/bd/toolchain/gcc-arm-none-eabi/bin:$PATH make -j8
 ```
 
-Result: `nr_stevie3d.nds`, **115,588 bytes**, md5 `a3294d23edb0b6ea5541ee6be0bcce4f`. It boots straight into the
+Result: `nr_stevie3d.nds`, **122,756 bytes**, md5 `fbd14dda13f1e09b59ab31c0718e504d`. It boots straight into the
 plateau — no logo, no cut-scene — as the repository rule requires.
 
 ## 2. What the prototype proves
@@ -154,8 +154,35 @@ sector count and the memory use are exact; the frame rate must be measured on th
   husk's first post from x = -3.5 to x = 9 and the page read `X 9  Z 4`; a test build with the chest selected moved it
   from `(3.5, 10.5)` to `(3.5, 2)`, `A` put Ash beside it, and a swing opened it: `CHEST OPEN: MAX HP +25`, Ash
   `125/125` (`shots/stevie3d_level_page_chest_open.png`).
-- **The layout is not saved.** A reboot restores every default; `B` restores one marker at a time. A save file is the
-  next step, not a claim of this one.
+- **The layout is not saved.** A reboot restores every default; `B` restores one marker at a time. The save file in
+  §2F is written for it and untested (see §7).
+
+### Experiment F — the fight-number page, so the game's numbers are not in the source (2026-12-14)
+
+- `SELECT` now cycles three bottom screens: the panel, the level map and the **fight-number page**. The page lists all
+  **49 numbers** the fight reads: 13 for Ash and the sword (light and heavy damage, reach and time, sword wear, chest
+  health, walk, run, jump, stamina maximum, shield drain) and 12 for each enemy kind (health, damage, sight, patrol,
+  chase, strike, body scale, radius, wind-up, wake, recover, ranged stand-off).
+- **UP/DOWN** picks a row, and holding it scrolls (0.35 s, then every 0.05 s). **LEFT/RIGHT** changes the value, with the
+  same hold to repeat. **B** puts one row back to its default. The values snap to their step, so a 0.05 s field cannot
+  drift into `0.30000001`. **SELECT** closes the page and writes the save.
+- The page edits the **same variables the fight reads**, and the macros that used to hold these numbers
+  (`LIGHT_DMG`, `HEAVY_TIME`, `DUR_MAX`, the `FK[]` table) are gone: `FK` is a live copy of `FK_DEF`. So a new number is
+  in the next swing with no rebuild and nothing copied on close.
+- **Seen:** `shots/stevie3d_tune_page.png` (the page with row 14 `HUSK HP 100` picked out of 49), and
+  `shots/stevie3d_tune_live.png` (after one `LEFT` the panel reads `HUSK 90/90 CHASE`, so the changed number is the one
+  the fight is using). `shots/stevie3d_boot_tune.png` is frame 120 of a no-key boot: the plateau, as the boot rule needs.
+
+### The save file (written, not verified)
+
+- Closing a page writes a **264-byte record** to the cartridge EEPROM: a magic word, a checksum, the spawn, the nine
+  posts, the four props, the chest, the 13 player numbers and the 36 enemy numbers. A blank or damaged record is
+  refused and the game starts from the defaults.
+- `ds/tools/dsrun.py` gained `--save`, `--savin` and `--savout`, so the harness can force a save type and carry a
+  `.dsv` between runs. **The save is not proven:** in DeSmuME this ROM reports save chip type `-1` (no EEPROM) both
+  with the ID probe and with the 8-byte write-and-read test the code falls back to, at save types 1, 2 and 5, and the
+  probe was repeated at frames 60, 180 and 400 in case the chip was only ready later. Until a run shows the chip, the
+  page prints `NO SAVE CHIP (TYPE -1) - LIVE ONLY` and nothing survives a power-off.
 
 ### Memory and assets in the ROM
 
@@ -178,12 +205,15 @@ sector count and the memory use are exact; the frame rate must be measured on th
 | Y | **Shield on the ground** (blocks a blow from the front), **paraglider in the air** (drains stamina) |
 | X | Run |
 | L / R | Turn the camera |
-| SELECT | Open or close the level page |
+| SELECT | Cycle the bottom screen: panel → level page → fight numbers → panel (a page close writes the save) |
 | X on the level page | Next draw radius (1–4), then coarser near detail |
+| Fight numbers: UP/DOWN | Pick a row (hold to scroll) |
+| Fight numbers: LEFT/RIGHT | Change the value (hold to repeat), B puts the row back |
 | Level page: L / R | Pick the previous / next marker (spawn, 9 posts, chest, 4 props) |
 | Level page: D-pad | Move the picked marker (26 m/s) |
 | Level page: A / B | Put Ash beside the marker / restore the marker's default |
 | LEVEL tab (touch) | Open the page; its `RADIUS` and `CLOSE` buttons are touch controls (written, not verified) |
+| TUNE tab (touch) | Open the fight-number page (written, not verified) |
 | START | Pause |
 | Steep ground | Climb is automatic now: it is slow and it drains stamina (it was the `A` key) |
 | Stylus drag | Turn the camera (wired, **not verified** — see §7) |
@@ -205,11 +235,12 @@ heavy swings that wears out and breaks, Ash's own shield, one chest with a rewar
 death and respawn, and a level page that moves the spawn, the nine patrol posts, the chest and the four props with a
 live view of the result.
 
-Not in the ROM yet, and not claimed: a saved layout (the level page resets at boot), a dodge roll, combos, a second
-weapon, a bow for Ash, item drops and an inventory, cooking, shrines, towers, NPCs, Stevie, horses, quests, dialogue,
-save files, audio, models loaded from a file, a streaming loader that reads sectors from NitroFS (heights are generated
-at boot), and the bottom-screen menus the specification lists. Every fight number is still a constant in
-`source/main.c`; the data-file tuning and the on-screen tuning page the handoff asks for are not written yet.
+Not in the ROM yet, and not claimed: a save that is proven on a chip (written, see §2F and §7), a dodge roll, combos,
+a second weapon, a bow for Ash, item drops and an inventory, cooking, shrines, towers, NPCs, Stevie, horses, quests,
+dialogue, audio, models loaded from a file, a streaming loader that reads sectors from NitroFS (heights are generated
+at boot), and the bottom-screen menus the specification lists. Every fight number is now on the fight-number page, and
+the layout and the numbers go to the cartridge save when a page closes — but the defaults also live in `source/main.c`,
+so a different starting plateau still means a source edit.
 
 ## 5. Rules that came out of this prototype
 
@@ -250,6 +281,9 @@ These are now project rules for `stevie3d`, because each one cost a broken build
 
 ## 6. Next three steps
 
+0. **Prove the save.** Open the page on the RG DS Plus in DraStic and see whether it prints a chip type above 0. If it
+   does, change one number, power off, and check it is still there; if it does not, the chip probe needs the emulator's
+   save type forced, and the layout stays in RAM until then. Everything else below waits on money and art, not code.
 1. **Ash from a file, not from boxes.** Build the mesh and rig to `docs/STEVIE_ASSET_SPEC.md`, convert it to a
    `.nr3d` binary, and load it from NitroFS. That is the real test of the model pipeline and the point where Nitro
    Engine gets benchmarked against plain libnds on the same model.
@@ -313,5 +347,14 @@ These are now project rules for `stevie3d`, because each one cost a broken build
   touch path is written and untested. The same applies to the camera drag.
 - **Not verified:** the spawn and prop markers individually (they use the same pick-and-move code as the chest and the
   posts, but no frame showed Ash respawning at a moved spawn, or a moved pillar).
-- **Not saved:** the layout lives in RAM only, so a reboot restores the defaults. There is no save file in this ROM.
 - **Not verified:** any frame rate or performance on real hardware; audio (this ROM has no sound); the DSi and 3DS.
+- Seen in DeSmuME, the fight-number page, on this ROM (`fbd14d…`): `SELECT` twice opens it, the list shows all 49 rows
+  with their values, thirteen `DOWN` presses leave row 14 (`HUSK HP 100`, printed as `ROW 14 OF 49`), one `LEFT` shows
+  `90`, `SELECT` closes it and the panel reads `HUSK 90/90 CHASE`. `SELECT` a third time returns to the panel, so the
+  three-screen cycle works in both directions. Shots: `shots/stevie3d_tune_page.png`, `shots/stevie3d_tune_live.png`.
+  Frame 120 of a no-key boot is still the plateau (`shots/stevie3d_boot_tune.png`).
+- **Not verified: the save file.** `cardEepromGetType()` and the write-and-read fallback both return `-1` in this
+  emulator at save types 1, 2 and 5, and a retry at frames 60, 180 and 400 does not change that, so the tune page prints
+  `NO SAVE CHIP (TYPE -1) - LIVE ONLY`. The record, its checksum and the refusal of a bad record are written and not
+  run; no frame has shown a number surviving a restart. `--savout` also exported no `.dsv` (`backup.export_file`
+  returned False), so the harness could not carry a save between two runs either.

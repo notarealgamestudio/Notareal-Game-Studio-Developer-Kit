@@ -12,9 +12,22 @@
 
 ## Change a fight number
 
-Every value is a constant in `source/main.c` today: `LIGHT_DMG`, `HEAVY_DMG`, `LIGHT_REACH`, `HEAVY_REACH`, the swing
-times, `DUR_MAX`, `FK[]`, the chest position. Change the constant, rebuild, and read the panel. Moving these into an
-editable data file (and an on-screen tuning page) is the next engine job — see `docs/STATUS.md`.
+1. In the ROM, press `SELECT` twice: the bottom screen becomes the fight-number page (49 rows).
+2. `UP`/`DOWN` picks a row (hold to scroll), `LEFT`/`RIGHT` changes the value (hold to repeat), `B` puts the row back.
+3. The game reads the same variable, so the next swing uses the new number. `SELECT` closes the page and writes the save.
+4. The defaults are the initialisers of `lightDmg`, `heavyDmg`, the rest of the `PL_` block, and the `FK_DEF[]` table in
+   `source/main.c`; `tune_defaults()` copies `FK_DEF` into the live `FK` at boot and records `plDef[]`.
+5. The save is unproven on a chip (see `docs/STATUS.md`): if the page prints `NO SAVE CHIP`, a reboot restores the
+   defaults and only the in-run change is real.
+
+## Add a number to the fight-number page
+
+1. Ash or sword: add a variable, its pointer to `pl_ptr()`, then a row in `PLF[]` (name, low, high, step) and its default
+   to the initialiser list. `PL_N` is the row count, so update it.
+2. Enemy: add the field to `FoeKind`, a row to `FKF[]` with `offsetof()`, `isInt` and the limits, a name to `FKF_NAME[]`,
+   and a value to every `FK_DEF[]` row. `TUNE_N` grows by itself.
+3. Keep the page at 11 visible rows (`TUNE_ROWS`); the scroll bar and the `ROW n OF m` line follow the table.
+4. Read the value back with `ds/tools/readpanel.py` or a screenshot, not your eye on the small font.
 
 ## Add a blow that the shield can block
 
@@ -27,8 +40,8 @@ shield test turns that into the direction of the blow and blocks it when it come
 2. `L` / `R` pick a marker (spawn, nine posts, chest, four props), the pad moves it, `A` puts Ash beside it, `B` puts
    it back, `X` changes the draw radius, `SELECT` closes the page.
 3. The values live in `POST[]`, `PILL[]`, `chest.x/z` and `spawnX/Z`. Their defaults are `POST_DEF`, `PILL_DEF`,
-   `CHEST_X/Z` and `(0, 18)`, copied by `layout_defaults()` at boot. A change lasts until the ROM restarts; there is no
-   save file yet.
+   `CHEST_X/Z` and `(0, 18)`, copied by `layout_defaults()` at boot. Closing the page writes the save; whether the chip
+   answers is printed on the fight-number page (`NO SAVE CHIP` when it does not).
 
 ## Add a marker to the level page
 
@@ -41,5 +54,7 @@ shield test turns that into the direction of the blow and blocks it when it come
 ## Test a fight change
 
 1. `python3 ds/tools/dsrun.py engine/stevie3d/nr_stevie3d.nds /tmp/x 700 --keys "300-660:Y" --shots 400,690`
+   The harness runs this ROM at about one frame a second, so keep a run under about 250 frames or the 5-minute command
+   limit cuts it. `--save 2` (or 5) forces a save type, `--savin`/`--savout` carry a `.dsv` between runs.
 2. `python3 ds/tools/readpanel.py /tmp/x_00690.png 157 "KILLS 0   SWORD 30/30"`
 3. Quote only numbers that a frame showed, and say plainly what no frame showed.
